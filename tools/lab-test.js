@@ -45,6 +45,10 @@ check('id 형식(대문자·공백) 실패', LB.validate(Object.assign({}, ok, {
 check('기준일 형식 실패', LB.validate(Object.assign({}, ok, { asof: '2026/10/31' })).length > 0);
 check('표본 수 0 실패', LB.validate(Object.assign({}, ok, { n: 0 })).length > 0);
 check('출처 javascript: 주소 실패', LB.validate(Object.assign({}, ok, { sources: [{ name: 'x', url: 'javascript:alert(1)' }] })).length > 0);
+check('출처가 목록이 아니면 실패(던지지 않음)', LB.validate(Object.assign({}, ok, { sources: { name: 'x' } })).length > 0);
+check('수정 이력이 목록이 아니면 실패', LB.validate(Object.assign({}, ok, { changes: { date: '2026-11-01', note: 'x' } })).length > 0);
+check('한계가 글자 하나(목록 아님)면 실패', LB.validate(Object.assign({}, ok, { limits: '한계' })).length > 0);
+check('잘못된 연구 하나가 목록 전체를 깨지 않음', LB.visible({ studies: [ok, Object.assign({}, ok, { id: 'z-bad', sources: { name: 'x' } }), null] }, false).length === 1);
 const b = Object.assign({}, ok, { id: 'b-older', asof: '2026-09-30', changes: [{ date: '2026-10-05', note: '숫자 고침' }] });
 const dr = Object.assign({}, ok, { id: 'c-draft', asof: '2026-11-30', status: 'draft' });
 const bad = Object.assign({}, ok, { id: 'd-bad', method: '' });

@@ -19,6 +19,9 @@
     var err = [];
     if (!s || typeof s !== 'object') return ['연구 자료가 비어 있어요'];
     REQ.forEach(function (k) { var v = s[k]; if (v == null || v === '' || (Array.isArray(v) && !v.length)) err.push(k + ' 없음'); });
+    ['sources', 'limits', 'changes'].forEach(function (k) { if (s[k] != null && !Array.isArray(s[k])) err.push(k + ' 는 목록(배열)'); });
+    if (err.length) return err;
+    (s.limits || []).forEach(function (x, i) { if (typeof x !== 'string' || !x) err.push('limits[' + i + '] 글자'); });
     if (s.id && !ID_RE.test(s.id)) err.push('id 형식');
     if (s.asof && !DATE_RE.test(s.asof)) err.push('asof 형식');
     if (s.n != null && !(typeof s.n === 'number' && s.n > 0)) err.push('n 은 0보다 큰 숫자');
@@ -30,7 +33,7 @@
   /** 보여 줄 연구: 필수 칸을 갖춘 것만, draft 는 미리 보기에서만, 최근 기준일 순 */
   function visible(data, preview) {
     var list = (data && data.studies) || [];
-    return list.filter(function (s) { return !validate(s).length && (s.status !== 'draft' || preview); })
+    return list.filter(function (s) { try { return !validate(s).length && (s.status !== 'draft' || preview); } catch (e) { return false; } })
       .slice().sort(function (a, b) { return a.asof < b.asof ? 1 : a.asof > b.asof ? -1 : (a.id < b.id ? -1 : 1); });
   }
   function find(data, id, preview) { var v = visible(data, preview); for (var i = 0; i < v.length; i++) if (v[i].id === id) return v[i]; return null; }
