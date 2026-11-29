@@ -1,5 +1,5 @@
 /* 집예보 연구소(lab/) 자동 확인 — 실행: node tools/lab-test.js </dev/null
-   ① 숨김: LAB_ENABLED 가 true 가 아니면 준비 중 · 검색 제외 · 메뉴·사이트맵 어디에도 링크 없음 · config.js 에 LAB_ENABLED: true 없음
+   ① 공개(2026-11-29 대표 결정): LAB_ENABLED: true · 목록·방법 검색 허용 · 사이트맵·전체 기능 링크 · 상세(?id=)는 L-3 전까지 검색 제외
    ② 문구: ~요 말투 · 다른 회사 이름 없음 · 투자 권유 없음
    ③ 계산(assets/lab-core.js): 필수 칸 검사 · draft 는 미리 보기에서만 · 기준일 최근 순 · 수정 이력 모음 · 글자 탈출(XSS) · 위험한 링크 막기
    ④ 자료 lab/studies.json: 형식 · 들어 있는 연구는 모두 필수 칸 통과 */
@@ -11,24 +11,22 @@ const LB = require('../assets/lab-core.js');
 let pass = 0, fail = 0;
 function check(name, cond, extra) { if (cond) pass++; else { fail++; console.log('  실패:', name, extra !== undefined ? JSON.stringify(extra).slice(0, 600) : ''); } }
 
-/* ---------- ① 숨김 ---------- */
+/* ---------- ① 공개(2026-11-29 대표 결정) ---------- */
 const PAGES = ['lab/index.html', 'lab/r/index.html', 'lab/about/index.html'];
 const cfg = read('assets/config.js');
-check('config: LAB_ENABLED 켜짐 없음(켜기는 대표 승인)', !/LAB_ENABLED:\s*true/.test(cfg));
+check('config: LAB_ENABLED: true(대표 결정으로 공개)', /\n  LAB_ENABLED: true,/.test(cfg));
 PAGES.forEach(p => {
   const h = read(p);
-  check(p + ': 검색 제외(noindex)', /<meta name="robots" content="noindex, nofollow">/.test(h));
-  check(p + ': 꺼져 있으면 준비 중 · ?preview=lab / ?preview=off', /준비 중이에요/.test(h) && /CFG\.LAB_ENABLED === true \|\| preview\(\)/.test(h) && /preview=lab/.test(h) && /preview=off/.test(h));
+  check(p + ': 스위치를 끄면 준비 중 · ?preview=lab / ?preview=off', /준비 중이에요/.test(h) && /CFG\.LAB_ENABLED === true \|\| preview\(\)/.test(h) && /preview=lab/.test(h) && /preview=off/.test(h));
   check(p + ': config.js·lab-core.js 불러옴', /assets\/config\.js\?v=\d+/.test(h) && /assets\/lab-core\.js\?v=\d+/.test(h));
   check(p + ': ~요 말투(습니다 없음)', !/습니다|합니다/.test(h));
   check(p + ': 투자 권유 없음', !/사세요|추천 매물|수익 보장|투자하세요/.test(h));
 });
-const walk = (d, out) => { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { if (e.name.startsWith('.') || e.name === 'node_modules') return; const p = path.join(d, e.name); if (e.isDirectory()) { if (!(d === ROOT && /^(apt|cy|comm|sitemaps|data|tools|docs|design|lab)$/.test(e.name))) walk(p, out); } else if (/\.html$/.test(e.name)) out.push(p); }); return out; };
-const linking = walk(ROOT, []).map(p => path.relative(ROOT, p)).filter(p => /href="(\.\.\/|\.\/|\/)*lab\//.test(read(p)));
-check('꺼짐: lab/ 밖 화면에 lab/ 로 가는 링크 없음', linking.length === 0, linking);
-const sm = ['sitemap.xml'].concat(fs.readdirSync(path.join(ROOT, 'sitemaps')).map(f => 'sitemaps/' + f)).filter(f => /\.xml$/.test(f));
-check('사이트맵에 lab 주소 없음', sm.every(f => !/\/lab\//.test(read(f))));
-check('메뉴(tabbar.js)에 lab 없음', !/lab\//.test(read('assets/tabbar.js')));
+check('목록·방법 화면은 검색 허용', ['lab/index.html', 'lab/about/index.html'].every(p => !/noindex/.test(read(p))));
+check('상세(?id=)는 고유 주소(L-3) 전까지 검색 제외', /noindex/.test(read('lab/r/index.html')));
+const pm = read('sitemaps/pages.xml');
+check('사이트맵: lab/ · lab/about/', /\/lab\/<\/loc>/.test(pm) && /\/lab\/about\/<\/loc>/.test(pm) && !/\/lab\/r\//.test(pm));
+check('전체 기능 목록에 연구소 링크', /href="\.\.\/lab\/" data-track="all_lab"/.test(read('all/index.html')));
 
 /* ---------- ② 문구 ---------- */
 const all = PAGES.map(read).join('\n') + read('assets/lab-core.js');
