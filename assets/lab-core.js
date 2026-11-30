@@ -45,8 +45,10 @@
     return out.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
   }
 
+  /** 연구 주소: 공개 연구는 고유 정적 주소 r/<id>/(L-3, tools/lab-build.js 가 만듦), 미리 보기(draft)는 r/?id= (검색 제외) */
+  function href(s) { return s.status === 'draft' ? 'r/?id=' + encodeURIComponent(s.id) : 'r/' + encodeURIComponent(s.id) + '/'; }
   function card(s, base) {
-    return '<a class="lcard" href="' + esc(base) + 'r/?id=' + encodeURIComponent(s.id) + '">' +
+    return '<a class="lcard" href="' + esc(base) + href(s) + '">' +
       (s.status === 'draft' ? '<span class="tag dr">미리 보기</span>' : '') +
       '<b>' + esc(s.title) + '</b><p>' + esc(s.summary) + '</p>' +
       '<small>기준일 ' + esc(s.asof) + ' · 표본 ' + num(s.n) + '건</small></a>';
@@ -79,7 +81,7 @@
       '</article>';
   }
 
-  var API = { REQ: REQ, esc: esc, safeUrl: safeUrl, validate: validate, visible: visible, find: find, allChanges: allChanges, listHtml: listHtml, detailHtml: detailHtml, tableHtml: tableHtml };
+  var API = { REQ: REQ, href: href, esc: esc, safeUrl: safeUrl, validate: validate, visible: visible, find: find, allChanges: allChanges, listHtml: listHtml, detailHtml: detailHtml, tableHtml: tableHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_LAB = API;
 })(typeof window !== 'undefined' ? window : null);
