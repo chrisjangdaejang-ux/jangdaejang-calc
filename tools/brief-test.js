@@ -586,12 +586,24 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   check('v80 감시: 회복 메일도 한 번만', at('08:30').length === 0 && ops().length === 2);
   props.BRIEF_SENT = '2026-12-02';
   check('v80 감시: 발송이 끝났으면 09:40 뒤 경보 없음', at('09:50').length === 0 && ops().length === 2);
-  check('v80 감시: 10시 뒤에는 쉼', at('10:10').length === 0 && gh.length === 2);
+  check('v80 감시: 10시 30분 뒤에는 쉼', at('10:40').length === 0 && gh.length === 2);
   // 다음 날: 자료는 정상인데 아침 발송이 안 끝남 / 자료 주소를 못 읽음
   delete props.BRIEF_WATCH; day = ixDate = '2026-12-03'; props.BRIEF_SENT = '2026-12-02';
   check('v80 감시: 자료 정상인 날은 요청·경보 없음', at('06:40').length === 0 && gh.length === 2);
   const s1 = at('09:40');
   check('v80 감시: 09:40 뒤 아침 발송 미완료면 경보 한 번', s1.join() === 'send-alert' && /발송이 아직/.test(ops()[ops().length - 1][1]) && at('10:00').length === 0, s1);
+  delete props.BRIEF_WATCH;
+  check('v80 감시: 트리거가 09:30·10:00에 돌아도 10:00에 발송 미완료 확인', at('09:30').length === 0 && at('10:00').join() === 'send-alert');
+  // 메일이 잠깐 실패하면 경보를 보낸 것으로 적지 않고 다음 실행에서 다시
+  delete props.BRIEF_WATCH; day = '2026-12-05'; ixDate = '2026-12-04'; const SM = ctx.MailApp.sendEmail; let nm0 = ops().length;
+  ctx.MailApp.sendEmail = () => { throw new Error('메일 한도'); };
+  const fz = at('06:30'); check('v80 감시: 경보 메일 실패면 기록 안 함', fz.indexOf('alert') < 0 && !JSON.parse(props.BRIEF_WATCH).alert, [fz, props.BRIEF_WATCH]);
+  ctx.MailApp.sendEmail = SM;
+  check('v80 감시: 다음 실행에서 경보 다시 보냄', at('07:00').join() === 'alert' && ops().length === nm0 + 1);
+  ixDate = '2026-12-05'; ctx.MailApp.sendEmail = () => { throw new Error('메일 한도'); };
+  check('v80 감시: 회복 메일 실패면 기록 안 함', at('07:30').length === 0 && !JSON.parse(props.BRIEF_WATCH).ok);
+  ctx.MailApp.sendEmail = SM;
+  check('v80 감시: 다음 실행에서 회복 메일 보냄', at('08:00').join() === 'recovered' && ops().length === nm0 + 2);
   delete props.BRIEF_WATCH; delete props.GH_WATCH_TOKEN; ixDown = true; props.BRIEF_SENT = '2026-12-04';
   NOW = Date.parse('2026-12-04T06:45:00+09:00'); const d1 = T.briefWatch();
   check('v80 감시: 공개 자료 주소를 못 읽어도 경보(토큰 없음 안내)', d1.join() === 'alert' && /읽지 못했어요/.test(ops()[ops().length - 1][2]) && /GH_WATCH_TOKEN\)이 없어/.test(ops()[ops().length - 1][2]), d1);
