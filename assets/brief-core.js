@@ -120,6 +120,13 @@
       const k = new Date(d.getTime() + 9 * 3600000);
       return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일(${DAYS[k.getUTCDay()]})`;
     },
+    /** 자료 실패 ≠ 거래 없음(P0 #67): 엔진 market.json status='degraded' 이면 {on, why, basis:'11/26~11/27 신고분'|''}, 아니면 null */
+    degInfo(M) {
+      if (!M || M.status !== 'degraded') return null;
+      const b = M.basis || {}, f = s => s ? `${+String(s).slice(5, 7)}/${+String(s).slice(8, 10)}` : '';
+      const basis = b.to ? (b.from && b.from !== b.to ? `${f(b.from)}~${f(b.to)}` : f(b.to)) + ' 신고분' : '';
+      return { on: true, why: (M.fail && M.fail.why) || '국토교통부 매매 자료 제공 지연', basis: basis };
+    },
     /** 확인 기간 문구 — 엔진 brief.window_text 와 같은 규칙 */
     windowText(w) {
       if (!w || !w.to) return '';

@@ -1,6 +1,13 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
+ * v79 변경 요약 (v78 위에 — 대표 승인 2026-11-30 '메일 서버 수정 선배포'. 결제·유료 스위치는 그대로)
+ *  - 모닝 브리핑 자료 실패 ≠ 거래 없음(엔진 market.json status='degraded'): 메일 맨 위 '보완 브리핑' 안내, 신고가·하락 TOP 은 '최근 정상 자료(○/○~○/○ 신고분) 기준' 표시,
+ *    빈 칸은 '이번에는 없어요' 대신 '자료 제공 지연으로 확인하지 못했어요', 동네 칸은 '새 매매 확인 지연'. 제목 앞에 [보완].
+ *  - 복구 후 추가 브리핑 briefRecover(트리거 매시간, 함수 briefRecoverInstall 한 번 실행): 오늘 아침 보완 브리핑을 보냈고(BRIEF_DEG=오늘) 그 뒤 자료가 회복되면(status ok)
+ *    10~20시 사이 이메일 구독자에게 한 번만 '[추가]' 메일. 중복 방지: 날짜 잠금 BRIEF_EXTRA + 보낸 사람 목록 BRIEF_EXTRA_DONE(중간에 멈춰도 이어서, 두 번 보내지 않음).
+ *  - 되돌리기: 배포 관리에서 v78 로 되돌리면 지금과 같음(시트 칸 변경 없음). 시험: node tools/brief-test.js </dev/null
+ *
  * v78 변경 요약 (v77 위에 — 카카오톡 브랜드 메시지가 꺼져 있어 지금 서비스에는 영향 없음)
  *  - 아침 8시 5분 브랜드 메시지 브리핑이 실패하면 10분마다 다시, 첫 시도 25분 뒤(보통 08:30)에도 안 되면 광고 없는 알림톡 브리핑으로 바로 대신 보냄
  *    (대표 결정 2026-11-27 '저녁까지 못 나가면 안 됨'). 알림톡도 12:00까지 안 되면 발송기록·운영자 메일. 시험: node tools/brief-bm-test.js </dev/null
@@ -3919,7 +3926,7 @@ function briefPiece(S, a, pro, apts, thr) {
   const dn = a.dn || '', tr = (S.trades || []).filter(t => !dn || t.d === dn), lines = (S.lines || {})[dn] || (S.lines || {})[''] || {};
   const nm = S.name + (dn ? ' ' + dn : ''), mine = tr.filter(t => apts.indexOf(t.a) >= 0);
   const pick = mine.concat(tr.filter(t => t.hi && mine.indexOf(t) < 0)).concat(tr.filter(t => !t.hi && mine.indexOf(t) < 0)).slice(0, 3);
-  return { nm: nm, n: tr.length, hi: tr.filter(t => t.hi).length, fact: lines.fact || '', cmp: lines.cmp || '', so: lines.so || '',
+  return { nm: nm, n: tr.length, hi: tr.filter(t => t.hi).length, none: !!(((S.win || {}).t || {}).none), fact: lines.fact || '', cmp: lines.cmp || '', so: lines.so || '',
     mine: mine.length, items: pick.map(t => `${apts.indexOf(t.a) >= 0 ? '[관심 단지] ' : ''}${t.a} ${t.b} ${bWon(t.p)}${t.hi ? ' (신고가)' : t.dr != null && t.dr <= -10 ? ` (최근 2년 최고가보다 ${Math.abs(t.dr).toFixed(0)}% 낮음)` : ''}`),
     urgent: bUrgent(S, thr).filter(u => (!dn || u.d === dn) && !u.sus).slice(0, 2).map(u => `${apts.indexOf(u.a) >= 0 ? '[관심 단지] ' : ''}${u.a} ${u.b} ${bWon(u.p)} — 최근 3개월 같은 평형 중간값 ${bWon(u.med)}보다 ${Math.abs(u.disc).toFixed(0)}% 낮음${u.x ? ' (직거래)' : ''}`),
     gap: (S.gap || []).filter(g => (!dn || g.d === dn) && (apts.indexOf(g.a) >= 0 || (S.gap || []).indexOf(g) < 2)).slice(0, 2).map(g => `${g.a} ${g.b} 전세가율 ${Math.round(g.jr0)}% → ${Math.round(g.jr)}% (${g.dlt > 0 ? '갭 기회·전세 위험 함께 확인' : '보증금은 더 안전, 갭 부담 커짐'})`),
@@ -3952,9 +3959,24 @@ function bScoreDiff(sc) {
   if (!isFinite(d)) return '';
   return `${Math.abs(d).toFixed(1)}%p ${d > 0 ? '더 올랐어요' : d < 0 ? '덜 올랐어요' : '같게 올랐어요'}`;
 }
+/* v79 자료 실패 ≠ 거래 없음: 엔진이 새 매매를 한 곳도 확인 못 한 날 market.json status='degraded'(+ basis 최근 정상 자료 기간) */
+function bDeg(M) { return !!(M && M.status === 'degraded'); }
+function bBasis(M) {
+  const b = (M && M.basis) || {}, md = d => d ? `${+String(d).slice(5, 7)}/${+String(d).slice(8, 10)}` : '';
+  if (!b.to) return '';
+  return (b.from && b.from !== b.to ? `${md(b.from)}~${md(b.to)}` : md(b.to)) + ' 신고분';
+}
+function bDegBanner(M, extra) {
+  if (extra) return `<div style="background:#ECFDF3;border:1px solid #B7E4C7;border-radius:12px;padding:12px 14px;margin:0 0 14px;line-height:1.6"><b>추가 브리핑 — 자료가 들어왔어요</b><br><span style="font-size:13.5px">오늘 아침에는 국토교통부 매매 자료 제공이 지연돼 최근 정상 자료로 보내 드렸어요. 지금 새로 확인한 거래로 다시 정리했어요.</span></div>`;
+  if (!bDeg(M)) return '';
+  const bs = bBasis(M), why = (M.fail && M.fail.why) || '국토교통부 매매 자료 제공 지연';
+  return `<div style="background:#FFF7E6;border:1px solid #F5D9A8;border-radius:12px;padding:12px 14px;margin:0 0 14px;line-height:1.6"><b>보완 브리핑 — ${bEsc(why)}</b><br><span style="font-size:13.5px">오늘은 새 매매 거래를 확인하지 못했어요. 거래가 없었다는 뜻이 아니에요. ${bs ? `신고가·하락은 최근 정상 자료(${bEsc(bs)}) 기준이에요. ` : ''}자료가 들어오면 오늘 안에 추가 브리핑으로 알려 드려요.</span></div>`;
+}
 function briefMarketHtml(M, ub) {
   if (!M) return '';
-  const li = a => a.length ? '<ol style="margin:4px 0 8px;padding-left:20px;line-height:1.6">' + a.map(x => `<li>${bEsc(x)}</li>`).join('') + '</ol>' : '<p style="margin:4px 0 8px;color:#4E5968">이번에는 없어요.</p>';
+  const deg = bDeg(M), bs = deg ? bBasis(M) : '';
+  const li = (a, trade) => a.length ? '<ol style="margin:4px 0 8px;padding-left:20px;line-height:1.6">' + a.map(x => `<li>${bEsc(x)}</li>`).join('') + '</ol>' : `<p style="margin:4px 0 8px;color:#4E5968">${trade && deg ? '국토교통부 자료 제공 지연으로 오늘은 확인하지 못했어요.' : '이번에는 없어요.'}</p>`;
+  const tb = deg ? ` <span style="font-size:12.5px;color:#B45309;font-weight:500">${bs ? `최근 정상 자료(${bEsc(bs)}) 기준` : '오늘 확인 지연'}</span>` : '';
   const kr = M.kr || {}, se = M.seoul || {}, cy = M.cy || {};
   const BN = ['60㎡ 이하', '60~85㎡', '85㎡ 초과'];
   const cyo = (M.cyopp || []).filter(n => (n.low || []).length).slice(0, 3).map(n => `${n.n} (${[n.sd, n.g].filter(Boolean).join(' ')}) · ${n.low.map(b => BN[b.b]).join('·')} · 접수 ${String(n.rc[0]).slice(4, 6)}/${String(n.rc[0]).slice(6, 8)}`);
@@ -3967,8 +3989,8 @@ function briefMarketHtml(M, ub) {
     <div style="font-size:17px;font-weight:900;margin:0 0 6px">① 오늘의 부동산 시장 <span style="font-size:12.5px;color:#4E5968;font-weight:500">전국 공통</span></div>
     ${(M.lines || []).map(x => `<p style="margin:0 0 6px;line-height:1.6">${bEsc(x)}</p>`).join('')}
     ${M.pnews && (M.pnews.items || []).length ? `<div style="margin:6px 0 10px"><b>새로 발표된 정책·교통·공급 소식</b> <span style="font-size:12.5px;color:#4E5968">정부·지자체 공식 보도자료 ${M.pnews.n}건 · 제목은 원문 그대로</span>${briefPnHtml(M.pnews, 6)}</div>` : ''}
-    <b>전국 신고가 TOP</b>${li((kr.hi || []).slice(0, 3).map(bTop))}<b>전국 큰 하락 TOP</b>${li((kr.drop || []).filter(x => !x.sus && !x.x).slice(0, 3).map(bTop))}
-    <b>서울 신고가 TOP</b>${li((se.hi || []).slice(0, 3).map(bTop))}
+    <b>전국 신고가 TOP</b>${tb}${li((kr.hi || []).slice(0, 3).map(bTop), 1)}<b>전국 큰 하락 TOP</b>${tb}${li((kr.drop || []).filter(x => !x.sus && !x.x).slice(0, 3).map(bTop), 1)}
+    <b>서울 신고가 TOP</b>${tb}${li((se.hi || []).slice(0, 3).map(bTop), 1)}
     ${(M.rise || []).length ? `<b>상승 전환 신호 TOP</b>${li(M.rise.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${bRiseLine(r)}`))}` : ''}
     ${M.rank && (M.rank.up || []).length ? `<b>미래가치 순위가 크게 오른 단지</b>${li(M.rank.up.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${r.b} ${r.r0}위 → ${r.r1}위`))}` : ''}
     ${cyo.length ? `<b>청약 기회(주변 시세 대비 분양가 하위 구간에 가까움)</b>${li(cyo)}` : ''}${my.length ? `<b>내 가점 ${ub.cy.score}점으로 넣어 볼 만한 단지</b>${li(my)}` : ''}
@@ -4051,10 +4073,11 @@ function briefWeeklyHtml(pieces, M) {
 }
 /* v52 상승 전환 한 줄: 엔진이 만든 글(r.t — 평형 ㎡·평, 3개월 구간 실제 거래 중간값, 근거 거래 수)을 그대로. 예전 자료는 변화율만 */
 function bRiseLine(r) { return r.t ? String(r.t) : `${r.b} 최근 3개월 ${r.chg > 0 ? '+' : ''}${r.chg}%`; }
-function briefMail(to, date, pieces, s, pro, M, ub, extra, ad, tail, done) {
-  const title = ((ad || tail ? '(광고) ' : '') + `[${SITE_NAME}] ${date.slice(5).replace('-', '/')} ${BRIEF_NAME} — ${pieces.map(p => p.nm).join(', ')}`).slice(0, 120);
+function briefMail(to, date, pieces, s, pro, M, ub, extra, ad, tail, done, kind) {
+  const tag = kind === 'extra' ? '[추가] ' : bDeg(M) ? '[보완] ' : '';   // v79 보완(자료 지연)·추가(복구 뒤) 브리핑
+  const title = ((ad || tail ? '(광고) ' : '') + tag + `[${SITE_NAME}] ${date.slice(5).replace('-', '/')} ${BRIEF_NAME} — ${pieces.map(p => p.nm).join(', ')}`).slice(0, 120);
   const body = pieces.map(p => `<div style="border:1px solid #E5E8EB;border-radius:12px;padding:14px 16px;margin:0 0 12px">
-      <div style="font-size:17px;font-weight:900;margin:0 0 6px">${bEsc(p.nm)} <span style="font-size:13px;color:#2F6BFF">새 매매 ${p.n}건 · 신고가 ${p.hi}건</span></div>
+      <div style="font-size:17px;font-weight:900;margin:0 0 6px">${bEsc(p.nm)} <span style="font-size:13px;color:#2F6BFF">${p.none && !p.n ? '새 매매 확인 지연(거래 없음 아님)' : `새 매매 ${p.n}건 · 신고가 ${p.hi}건`}</span></div>
       ${p.pn ? `<div style="background:#FBF8EF;border:1px solid #EFE6CC;border-radius:10px;padding:10px 12px;margin:0 0 8px"><b style="color:#191F28">내 동네 관련 발표</b> <span style="font-size:12.5px;color:#4E5968">이 동네 이름이 나온 정부·지자체 보도자료</span>${briefPnHtml(p.pn, 3)}</div>` : ''}
       <p style="margin:0 0 6px;line-height:1.6">${bEsc(p.fact)}</p>${p.cmp ? `<p style="margin:0 0 6px;line-height:1.6;color:#3E4754">${bEsc(p.cmp)}</p>` : ''}${p.so ? `<p style="margin:0 0 6px;line-height:1.6;color:#3E4754">${bEsc(p.so)}</p>` : ''}
       ${p.items.length ? '<ul style="margin:6px 0;padding-left:18px;line-height:1.6">' + p.items.map(x => `<li>${bEsc(x)}</li>`).join('') + '</ul>' : ''}
@@ -4062,7 +4085,7 @@ function briefMail(to, date, pieces, s, pro, M, ub, extra, ad, tail, done) {
       ${p.pro.length ? '<div style="background:#F4F7FF;border-radius:10px;padding:10px 12px;margin:8px 0"><b>손님께 할 이야기</b><ol style="margin:6px 0 0;padding-left:18px;line-height:1.6">' + p.pro.map(x => `<li>${bEsc(x)}</li>`).join('') + '</ol></div>' : ''}
       <a href="${p.url}" style="display:inline-block;margin-top:6px;background:#2F6BFF;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">전체 브리핑 보기</a></div>`).join('');
   const html = `<div style="font-family:'Noto Sans KR',sans-serif;max-width:600px;margin:auto;color:#191F28">
-    <div style="font-weight:900;font-size:19px;margin:6px 0 12px">${bEsc(SITE_NAME)} <span style="color:#2F6BFF">모닝 브리핑</span></div>${extra || ''}${briefWeeklyHtml(pieces, M)}${briefMarketHtml(M, ub)}
+    <div style="font-weight:900;font-size:19px;margin:6px 0 12px">${bEsc(SITE_NAME)} <span style="color:#2F6BFF">모닝 브리핑</span></div>${bDegBanner(M, kind === 'extra')}${extra || ''}${briefWeeklyHtml(pieces, M)}${briefMarketHtml(M, ub)}
     ${briefKitHtml(pieces, pro, date)}<div style="font-size:17px;font-weight:900;margin:4px 0 8px">② 내 관심 지역 · ③ 내 관심 단지</div>${body}
     <p style="font-size:12.5px;color:#4E5968;line-height:1.6">국토교통부 실거래 공개 자료에 새로 올라온 거래를 동네별로 모았어요. 신고가는 같은 단지·같은 평형의 이전 최고가를 넘은 거래예요.<br>
     이 메일은 ${bEsc(s.product)}(이용 기간 ${s.start} ~ ${s.end})을 신청하신 분께 보내 드려요. 받는 방법 바꾸기·해지: <a href="${BRIEF_WEB}manage/">${BRIEF_WEB}manage/</a></p>
@@ -4096,6 +4119,7 @@ function briefDaily() {
   brief.has = g => (g in cache); brief.put = (g, S, W) => { wkc[g] = W || null; if (S && W && W.date === S.date) S.wk = W; cache[g] = S; };   // v48 운영자 계정 미리 받기(bPrefetch)
   const M = bFetchJson(BRIEF_DATA + 'market.json');      // 전국 공통 — 하루 1번만 받아 모든 구독자에게 같은 내용
   const WKM = M ? bFetchJson(BRIEF_DATA + 'wk/market.json') : null; if (M && WKM && WKM.date === M.date) M.wk = WKM;   // v41 전국 문장(7시 공개분, 날짜가 같을 때만)
+  if (bDeg(M)) P.setProperty('BRIEF_DEG', date);        // v79 오늘 보완 브리핑 — 자료가 회복되면 briefRecover 가 추가 브리핑
   const AD = briefAdToday(now);                         // v29 오늘 진행 중인 브리핑 광고(없으면 null) — 메일에는 이른 아침 광고 동의자에게만
   const cxc = {}, cxOf = g => (g in cxc) ? cxc[g] : (cxc[g] = bFetchJson(BRIEF_DATA + 'cx/' + g + '.json'));   // v27 손님 단지 자료 — 동네마다 한 번만 받음
   let AXM = null; try { AXM = axMorning(now); } catch (e) { AXM = null; }   // v44 관심 단지·청약 알림 — 이메일 브리핑에 함께 넣어 한 통만
@@ -4210,6 +4234,48 @@ function bPrefetch(gs, brief) {
     const js = r => { try { return r && r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; } catch (e) { return null; } };
     part.forEach((g, j) => { const S = js(res[j]); if (S) brief.put(g, S, js(res[part.length + j])); });
   }
+}
+/* v79 복구 후 추가 브리핑(대표 승인 2026-11-30): 아침에 보완 브리핑(BRIEF_DEG=오늘)을 보냈고 그 뒤 엔진이 자료를 회복해 market.json 이 status ok 로 바뀌면
+   10~20시 사이 오늘 아침 메일을 받은 이메일 구독자에게 한 번만. 광고·동네 파트너 칸 없음(정보성). 중복 방지: 보낸 id 를 BRIEF_EXTRA_DONE 에 하나씩 적고, 다 보내면 BRIEF_EXTRA=오늘.
+   돌려줌: 보낸 통 수 또는 건너뛴 이유(글자) */
+const BRIEF_EXTRA_FROM = 10, BRIEF_EXTRA_TO = 20;
+function briefRecoverInstall() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'briefRecover').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('briefRecover').timeBased().everyHours(1).create();
+}
+function briefRecover() {
+  const P = PropertiesService.getScriptProperties(), now = new Date(), date = ymd(now), h = Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH'));
+  if (P.getProperty('BRIEF_DEG') !== date) return 'not-degraded';
+  if (P.getProperty('BRIEF_EXTRA') === date) return 'done';
+  if (P.getProperty('BRIEF_SENT') !== date) return 'morning-not-done';
+  if (h < BRIEF_EXTRA_FROM || h >= BRIEF_EXTRA_TO) return 'time';
+  const M = bFetchJson(BRIEF_DATA + 'market.json?v=' + Date.now());
+  if (!M || M.date !== date || bDeg(M) || !((M.kr || {}).n > 0)) return 'not-recovered';
+  const lock = LockService.getScriptLock(); try { lock.waitLock(20000); } catch (e) { return 'busy'; }
+  try {
+    if (P.getProperty('BRIEF_EXTRA') === date) return 'done';
+    const pg = parseJ(P.getProperty('BRIEF_EXTRA_DONE'), {}) || {}, done = pg.d === date && Array.isArray(pg.ids) ? pg.ids : [];
+    const mark = id => { done.push(id); P.setProperty('BRIEF_EXTRA_DONE', JSON.stringify({ d: date, ids: done })); };
+    const um = userBriefMap(), cache = {}, brief = g => (g in cache) ? cache[g] : (cache[g] = bFetchJson(BRIEF_DATA + g + '.json?v=' + Date.now()));
+    const t0 = Date.now(); let sent = 0, stop = false;
+    bRows().forEach(o => {
+      if (stop) return;
+      const s = briefState(o, now);
+      if (!s.active || s.channel !== 'email' || String(o.r[BC['최근발송일']]).slice(0, 10) !== date || done.indexOf(s.id) >= 0) return;
+      if (Date.now() - t0 > BRIEF_ADM_TIME || mailLeftNow() < BRIEF_ADM_MAIL_MIN) { stop = true; return; }
+      const ub = um[String(o.r[BC['카카오id']])] || { areas: [], apts: [] }, myApts = (ub.apts || []).slice(0, s.apts), urg = s.urgPick && ub.urg ? ub.urg : BRIEF_URG.def;
+      const pieces = (ub.areas || []).slice(0, Math.min(s.areas, BRIEF_ADM_CHUNK)).map(a => { const S = brief(a.g); return S ? briefPiece(S, a, s.pro, myApts, urg) : null; }).filter(Boolean);
+      mark(s.id);                                          // 보내기 전에 적음 — 오류가 나도 같은 사람에게 두 번 가지 않게
+      if (!pieces.length) return;
+      pieces.forEach(p => { p.url += `&src=mail_extra&k=${bKey(s.id)}&day=${date}`; });
+      const to = String(o.r[BC['연락처']]).replace(/^'/, '');
+      try { const r = briefMail(to, date, pieces, s, s.pro, M, Object.assign({}, ub, { apts: myApts }), '', null, '', null, 'extra');
+        if (r && r.ok === false) bLog([date, s.id, s.channel, '추가 브리핑 못 보냄: ' + String(r.why || '').slice(0, 60), pieces.length]); else { sent++; bLog([date, s.id, s.channel, '추가 브리핑 보냄', pieces.length]); } }
+      catch (e) { bLog([date, s.id, s.channel, '추가 브리핑 못 보냄: ' + String(e.message || e).slice(0, 60), pieces.length]); }
+    });
+    if (!stop) P.setProperty('BRIEF_EXTRA', date);
+    return sent;
+  } finally { lock.releaseLock(); }
 }
 /* 만료 3일 전·마지막 날 안내 (자동 결제 없음 — 이어 받으려면 새 이용권) */
 function briefExpiry(now) {

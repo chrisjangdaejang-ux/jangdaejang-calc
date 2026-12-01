@@ -92,7 +92,7 @@ const MARKET = { date: '2026-11-21', name: '집예보 모닝 브리핑', win: { 
     { t: '경인선 철도지하화 종합계획 반영', d: '2026-11-19', org: '인천광역시', u: 'javascript:alert(1)', c: '교통', rg: '인천' }] } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;')   // 결제 흐름 검증은 판매를 연 상태로(잠금은 tools/paid-lock-test.js)
-  + '\n;globalThis.__T = { BC, OC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_TRIAL, BRIEF_NAME, SITE_NAME, bProdKey, briefPublic, briefStats, briefSeen, bKey, hashOf, cleanBrief, briefDaily, briefState, bRows, briefAreas, briefInterest, briefCleanup, briefMarketHtml, briefPnHtml, bChangeAmt, bBrokerNo, bUrgent, briefWeeklyHtml, briefPiece, bRiseLine };', ctx);
+  + '\n;globalThis.__T = { BC, OC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_TRIAL, BRIEF_NAME, SITE_NAME, bProdKey, briefPublic, briefStats, briefSeen, bKey, hashOf, cleanBrief, briefDaily, briefState, bRows, briefAreas, briefInterest, briefCleanup, briefMarketHtml, briefPnHtml, bChangeAmt, bBrokerNo, bUrgent, briefWeeklyHtml, briefPiece, bRiseLine, briefRecover, briefMail, bDeg, bBasis };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
 const get = p => JSON.parse(ctx.doGet({ parameter: p }).s);
@@ -190,6 +190,36 @@ check('이름은 SITE_NAME 한 곳에서', T.BRIEF_NAME === T.SITE_NAME + ' 모�
 check('예전 이름 행도 인식', T.bProdKey('아침 브리핑 중개사용 1개월') === 'brief_pro' && T.bProdKey('아침 브리핑 7일 체험') === 'trial' && T.bProdKey(T.BRIEF_PRICE.brief.name) === 'brief' && T.bProdKey('다른 상품') === '');
 check('메일: 링크에 열람 표시(구독 id 해시, 연락처 없음)', !!m && /src=mail&amp;k=[0-9a-f]{10}|src=mail&k=[0-9a-f]{10}/.test(m[0].htmlBody) && !/me@example\.com/.test(m[0].htmlBody.split('src=mail')[1] || ''));
 check('메일: [지역·단지 바꾸기] 버튼', !!m && /지역·단지 바꾸기/.test(m[0].htmlBody));
+// v79 자료 실패 ≠ 거래 없음(대표 승인 2026-11-30) — 보완 브리핑 표시·복구 후 추가 브리핑(하루 한 번)
+{ const DEG = Object.assign({}, MARKET, { status: 'degraded', fail: { src: 'apt_trade', why: '국토교통부 매매 자료 제공 지연' }, basis: { date: '2026-11-27', from: '2026-11-26', to: '2026-11-27' },
+    kr: Object.assign({}, MARKET.kr, { stale: true }), seoul: { n: 0, nhi: 0, hi: [], drop: [] } });
+  const h = T.briefMarketHtml(DEG, {}), h0 = T.briefMarketHtml(MARKET, {});
+  check('v79 보완: 신고가·하락 TOP 에 최근 정상 자료 기준 기간', /최근 정상 자료\(11\/26~11\/27 신고분\) 기준/.test(h) && !/최근 정상 자료/.test(h0));
+  check("v79 보완: 빈 거래 칸은 '이번에는 없어요' 대신 확인 지연", /서울 신고가 TOP[\s\S]{0,300}자료 제공 지연으로 오늘은 확인하지 못했어요/.test(h) && !/서울 신고가 TOP[\s\S]{0,300}이번에는 없어요/.test(h));
+  check('v79 정상 날은 그대로(이번에는 없어요)', /서울 신고가 TOP<\/b><p[^>]*>이번에는 없어요/.test(h0));
+  const S0 = Object.assign({}, BRIEF['11320'], { win: { t: { none: true, to: '2026-11-27' } } });
+  check('v79 동네 칸: 확인 못 한 날은 거래 없음과 구분', T.briefPiece(S0, { g: '11320' }, false, [], 10).none === true && T.briefPiece(BRIEF['11320'], { g: '11320' }, false, [], 10).none === false);
+  const before = mails.length;
+  T.briefMail('x@example.com', '2026-11-21', [Object.assign(T.briefPiece(S0, { g: '11320' }, false, [], 10), { url: 'u' })], { product: 'p', start: 's', end: 'e', id: 'X' }, false, DEG, {}, '', null, '');
+  const dm = mails[before] && mails[before][0];
+  check('v79 보완 메일: 제목 [보완]·맨 위 안내·동네 칸 확인 지연', !!dm && /^\[보완\] /.test(dm.subject) && /보완 브리핑 — 국토교통부 매매 자료 제공 지연/.test(dm.htmlBody) && /거래가 없었다는 뜻이 아니에요/.test(dm.htmlBody) && /새 매매 확인 지연/.test(dm.htmlBody), dm && dm.subject);
+  // 복구 후 추가 브리핑
+  const N0 = NOW, n0 = mails.length, extra = () => mails.slice(n0).filter(a => a[0] && /^\[추가\] /.test(a[0].subject || ''));
+  delete props.BRIEF_DEG; NOW = Date.parse('2026-11-21T11:00:00+09:00');
+  check('v79 추가: 아침이 정상이었으면 보내지 않음', T.briefRecover() === 'not-degraded' && extra().length === 0);
+  props.BRIEF_DEG = '2026-11-21'; NOW = Date.parse('2026-11-21T09:30:00+09:00');
+  check('v79 추가: 10시 전에는 보내지 않음', T.briefRecover() === 'time');
+  NOW = Date.parse('2026-11-21T11:00:00+09:00'); MARKET.status = 'degraded';
+  check('v79 추가: 자료가 아직 지연이면 보내지 않음', T.briefRecover() === 'not-recovered' && extra().length === 0);
+  MARKET.status = 'ok';
+  const r1 = T.briefRecover();
+  check('v79 추가: 회복되면 아침 메일 받은 이메일 구독자에게 [추가] 한 통', r1 === 1 && extra().length === 1 && extra()[0][0].to === 'me@example.com' && /추가 브리핑 — 자료가 들어왔어요/.test(extra()[0][0].htmlBody) && !/보완 브리핑 —/.test(extra()[0][0].htmlBody), r1);
+  check('v79 추가: 광고 표시 없음(정보성)', !/^\(광고\)/.test(extra()[0][0].subject));
+  check('v79 추가: 두 번 실행해도 한 번만(날짜 잠금)', T.briefRecover() === 'done' && extra().length === 1 && props.BRIEF_EXTRA === '2026-11-21');
+  delete props.BRIEF_EXTRA;
+  check('v79 추가: 잠금이 풀려도 보낸 사람 목록으로 다시 안 보냄', T.briefRecover() === 0 && extra().length === 1);
+  check('v79 추가: 발송기록에 남김', sheets['발송기록'].rows.some(x => x[3] === '추가 브리핑 보냄'));
+  delete MARKET.status; delete props.BRIEF_DEG; delete props.BRIEF_EXTRA; delete props.BRIEF_EXTRA_DONE; NOW = N0; mails.length = before; }
 check('공개 통계: 구독자 10명 미만이면 숫자 없음', T.briefPublic().n === null);
 check('열람 기록: 잘못된 값 거절·같은 날 한 번만', !T.briefSeen({ k: 'xx', d: '2026-11-21' }).ok && T.briefSeen({ k: 'abcdef0123', d: '2026-11-21' }).ok && T.briefSeen({ k: 'abcdef0123', d: '2026-11-21' }).ok && sheets['브리핑열람'].rows.length === 2);
 (() => { const sh = sheets['브리핑구독']; for (let i = 0; i < 12; i++) { const r = []; r[T.BC['id']] = 'X' + i; r[T.BC['상품']] = i < 11 ? T.BRIEF_PRICE.brief.name : '아침 브리핑 7일 체험'; r[T.BC['상태']] = i < 11 ? '이용' : '체험';
