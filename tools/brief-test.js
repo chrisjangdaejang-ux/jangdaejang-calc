@@ -92,7 +92,7 @@ const MARKET = { date: '2026-11-21', name: '집예보 모닝 브리핑', win: { 
     { t: '경인선 철도지하화 종합계획 반영', d: '2026-11-19', org: '인천광역시', u: 'javascript:alert(1)', c: '교통', rg: '인천' }] } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;')   // 결제 흐름 검증은 판매를 연 상태로(잠금은 tools/paid-lock-test.js)
-  + '\n;globalThis.__T = { BC, OC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_TRIAL, BRIEF_NAME, SITE_NAME, bProdKey, briefPublic, briefStats, briefSeen, bKey, hashOf, cleanBrief, briefDaily, briefState, bRows, briefAreas, briefInterest, briefCleanup, briefMarketHtml, briefPnHtml, bChangeAmt, bBrokerNo, bUrgent, briefWeeklyHtml, briefPiece, bRiseLine, briefRecover, briefMail, bDeg, bBasis };', ctx);
+  + '\n;globalThis.__T = { BC, OC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_TRIAL, BRIEF_NAME, SITE_NAME, bProdKey, briefPublic, briefStats, briefSeen, bKey, hashOf, cleanBrief, briefDaily, briefState, bRows, briefAreas, briefInterest, briefCleanup, briefMarketHtml, briefPnHtml, bChangeAmt, bBrokerNo, bUrgent, briefWeeklyHtml, briefPiece, bRiseLine, briefRecover, briefMail, bDeg, bBasis, briefWatch };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
 const get = p => JSON.parse(ctx.doGet({ parameter: p }).s);
@@ -555,6 +555,47 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   check('v53 SES 장애: 실패 원인도 발송기록에', day('2027-09-07').some(x => /메일 서비스 실패\(ses 500|연달아 실패/.test(x[3])));
   ['MAIL_PROVIDER', 'MAIL_API_KEY', 'MAIL_API_SECRET', 'MAIL_FROM'].forEach(k => delete props[k]);
   ctx.UrlFetchApp.fetch = RF; delete ctx.UrlFetchApp.fetchAll; U.computeDigest = oldD; U.computeHmacSha256Signature = oldH;
+}
+
+{ // v80 브리핑 자료 독립 감시(#68): GitHub 정기 실행이 빠진 날 — 다시 실행 요청·운영자 경보·회복 알림
+  const RF = ctx.UrlFetchApp.fetch, N0 = NOW, m0 = mails.length, gh = [];
+  let ixDate = '2026-12-01', ghCode = 204, ixDown = false;
+  ctx.UrlFetchApp.fetch = (url, opt) => {
+    const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
+    if (url.indexOf('api.github.com') >= 0) { gh.push({ url, opt }); return send(ghCode, {}); }
+    if (/data\/brief\/index\.json/.test(url)) return ixDown ? send(404, {}) : send(200, { date: ixDate });
+    return RF(url, opt);
+  };
+  let day = '2026-12-02';
+  const at = t => { NOW = Date.parse(day + 'T' + t + ':00+09:00'); return T.briefWatch(); };
+  const ops = () => mails.slice(m0).filter(a => typeof a[0] === 'string' && /\[집예보 운영\]/.test(a[1]));
+  delete props.BRIEF_WATCH; delete props.GH_WATCH_TOKEN; props.BRIEF_SENT = '2026-12-01';
+  check('v80 감시: 05:40 전에는 아무것도 안 함(마지막 확인 시각만)', at('05:10').length === 0 && gh.length === 0 && /05:10/.test(props.BRIEF_WATCH));
+  check('v80 감시: 토큰이 없으면 다시 실행 요청 안 함', at('05:40').length === 0 && gh.length === 0);
+  props.GH_WATCH_TOKEN = 'ghp_FAKE';
+  const k1 = at('06:00');
+  check('v80 감시: 오늘 자료가 없으면 timing 감시(watchdog.yml)를 GitHub 밖에서 다시 실행 요청', k1[0] === 'kick:204' && gh.length === 1 && /jangdaejang-timing\/actions\/workflows\/watchdog\.yml\/dispatches$/.test(gh[0].url)
+    && gh[0].opt.method === 'post' && JSON.parse(gh[0].opt.payload).ref === 'main' && gh[0].opt.headers.Authorization === 'Bearer ghp_FAKE', k1);
+  check('v80 감시: 40분 안에는 다시 요청 안 함', at('06:20').length === 0 && gh.length === 1);
+  const a1 = at('06:40');
+  check('v80 감시: 06:30 뒤에도 없으면 두 번째 요청 + 운영자 경보 한 통', a1.join() === 'kick:204,alert' && gh.length === 2 && ops().length === 1 && /아직 없어요/.test(ops()[0][1]) && /2번 다시 돌리라고/.test(ops()[0][2]) && /공개 자료 날짜 2026-12-01/.test(ops()[0][2]), a1);
+  check('v80 감시: 경보 본문에 토큰 값 없음', !/ghp_FAKE/.test(JSON.stringify(ops())));
+  check('v80 감시: 하루 최대 2번 요청·경보도 한 번만', at('07:30').length === 0 && gh.length === 2 && ops().length === 1);
+  ixDate = '2026-12-02';
+  check('v80 감시: 경보 뒤 자료가 오면 회복 메일 한 통', at('08:00').join() === 'recovered' && ops().length === 2 && /회복/.test(ops()[1][1]));
+  check('v80 감시: 회복 메일도 한 번만', at('08:30').length === 0 && ops().length === 2);
+  props.BRIEF_SENT = '2026-12-02';
+  check('v80 감시: 발송이 끝났으면 09:40 뒤 경보 없음', at('09:50').length === 0 && ops().length === 2);
+  check('v80 감시: 10시 뒤에는 쉼', at('10:10').length === 0 && gh.length === 2);
+  // 다음 날: 자료는 정상인데 아침 발송이 안 끝남 / 자료 주소를 못 읽음
+  delete props.BRIEF_WATCH; day = ixDate = '2026-12-03'; props.BRIEF_SENT = '2026-12-02';
+  check('v80 감시: 자료 정상인 날은 요청·경보 없음', at('06:40').length === 0 && gh.length === 2);
+  const s1 = at('09:40');
+  check('v80 감시: 09:40 뒤 아침 발송 미완료면 경보 한 번', s1.join() === 'send-alert' && /발송이 아직/.test(ops()[ops().length - 1][1]) && at('10:00').length === 0, s1);
+  delete props.BRIEF_WATCH; delete props.GH_WATCH_TOKEN; ixDown = true; props.BRIEF_SENT = '2026-12-04';
+  NOW = Date.parse('2026-12-04T06:45:00+09:00'); const d1 = T.briefWatch();
+  check('v80 감시: 공개 자료 주소를 못 읽어도 경보(토큰 없음 안내)', d1.join() === 'alert' && /읽지 못했어요/.test(ops()[ops().length - 1][2]) && /GH_WATCH_TOKEN\)이 없어/.test(ops()[ops().length - 1][2]), d1);
+  ctx.UrlFetchApp.fetch = RF; NOW = N0; mails.length = m0; delete props.BRIEF_WATCH; delete props.BRIEF_SENT;
 }
 
 console.log(`모닝 브리핑 서버 로직 검증: ${pass}개 통과, ${fail}개 실패`);

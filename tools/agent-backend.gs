@@ -1,6 +1,15 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
+ * v80 변경 요약 (v79 위에 — #68 P0-5. 결제·유료 스위치·발송 내용은 그대로)
+ *  - 브리핑 자료 독립 감시 briefWatch(GitHub 밖 Apps Script 시간 트리거, 30분마다 — 함수 briefWatchInstall 한 번 실행). 2026-12-01 GitHub 정기 실행(cron)이
+ *    통째로 빠져 GitHub 안 감시(watchdog.yml)도 같이 멈춘 일 대비. 05:40~10:00(한국 시각)에만 일함:
+ *    ① 05:40 이후 공개 index.json 날짜가 오늘이 아니면 — 스크립트 속성 GH_WATCH_TOKEN(대표가 넣는 값: timing 저장소 Actions 쓰기만 되는 세밀한 토큰)이 있을 때만
+ *       timing '정기 실행 감시'(watchdog.yml)를 수동 실행 요청(감시가 빠진 브리핑·수집을 골라 다시 돌림, 이미 성공한 건 건너뜀). 하루 최대 2번·40분 간격. 토큰이 없으면 경보만.
+ *    ② 06:30 이후에도 오늘 자료가 없으면 운영자 메일 경보 하루 1번 ③ 09:40 이후 아침 발송(BRIEF_SENT)이 오늘이 아니면 '발송 미완료' 경보 1번
+ *    ④ 경보 뒤 자료가 오늘 것으로 바뀌면 '회복' 메일 1번. 상태(마지막 확인 시각 = 감시가 살아 있다는 표시)는 스크립트 속성 BRIEF_WATCH.
+ *  - 되돌리기: briefWatch 트리거만 지우면 지금과 같음(시트 칸 변경 없음). 시험: node tools/brief-test.js </dev/null
+ *
  * v79 변경 요약 (v78 위에 — 대표 승인 2026-11-30 '메일 서버 수정 선배포'. 결제·유료 스위치는 그대로)
  *  - 모닝 브리핑 자료 실패 ≠ 거래 없음(엔진 market.json status='degraded'): 메일 맨 위 '보완 브리핑' 안내, 신고가·하락 TOP 은 '최근 정상 자료(○/○~○/○ 신고분) 기준' 표시,
  *    빈 칸은 '이번에는 없어요' 대신 '자료 제공 지연으로 확인하지 못했어요', 동네 칸은 '새 매매 확인 지연'. 제목 앞에 [보완].
@@ -4276,6 +4285,53 @@ function briefRecover() {
     if (!stop && !pend) P.setProperty('BRIEF_EXTRA', date);
     return sent;
   } finally { lock.releaseLock(); }
+}
+/* v80 브리핑 자료 독립 감시(#68) — 맨 위 v80 설명. 돌려줌: 이번에 한 일(글자 목록, 없으면 빈 배열) */
+const BW_FROM = 5 * 60 + 40, BW_TO = 10 * 60, BW_ALERT = 6 * 60 + 30, BW_SEND = 9 * 60 + 40, BW_KICK_MAX = 2, BW_KICK_GAP = 40;
+const BW_DISPATCH = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-timing/actions/workflows/watchdog.yml/dispatches';
+function briefWatchInstall() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'briefWatch').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('briefWatch').timeBased().everyMinutes(30).create();
+}
+function briefWatch() {
+  const P = PropertiesService.getScriptProperties(), now = new Date(), date = ymd(now);
+  const hm = Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm'), mins = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  let st = parseJ(P.getProperty('BRIEF_WATCH'), null) || {};
+  if (st.d !== date) st = { d: date, kick: [] };
+  if (!Array.isArray(st.kick)) st.kick = [];
+  st.last = date + ' ' + hm;                                // 감시가 살아 있다는 표시(마지막 확인 시각)
+  const did = [], save = () => P.setProperty('BRIEF_WATCH', JSON.stringify(st));
+  if (mins < BW_FROM || mins >= BW_TO) { save(); return did; }
+  const ix = bFetchJson(BRIEF_DATA + 'index.json'), ok = !!(ix && ix.date === date);
+  const seen = ix ? '공개 자료 날짜 ' + String(ix.date || '없음') : '공개 자료 주소를 읽지 못했어요';
+  const owner = Session.getEffectiveUser().getEmail(), mail = (sub, lines) => { try { MailApp.sendEmail(owner, `[${SITE_NAME} 운영] ${sub}`, lines.join('\n')); return true; } catch (e) { return false; } };
+  if (ok) {
+    if (st.alert && !st.ok) { mail(`모닝 브리핑 자료 회복 (${date})`, [`오늘(${date}) 브리핑 자료가 ${hm}에 확인됐어요.`, '아침 발송(7시·9시 실행)이 이 자료로 나가요. 이미 9시가 지났으면 발송기록 시트를 확인해 주세요.']); did.push('recovered'); }
+    st.ok = hm;
+  } else {
+    const tok = P.getProperty('GH_WATCH_TOKEN'), lastKick = st.kick.length ? st.kick[st.kick.length - 1] : -1e9;
+    if (tok && st.kick.length < BW_KICK_MAX && mins - lastKick >= BW_KICK_GAP) {
+      let code = 0;
+      try { code = UrlFetchApp.fetch(BW_DISPATCH, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+        payload: JSON.stringify({ ref: 'main', inputs: { dry_run: 'false' } }) }).getResponseCode(); } catch (e) { code = -1; }
+      st.kick.push(mins); st.kickCode = code; did.push('kick:' + code);
+    }
+    if (mins >= BW_ALERT && !st.alert) {
+      const kicked = st.kick.length ? `GitHub 밖에서 '정기 실행 감시'를 ${st.kick.length}번 다시 돌리라고 요청했어요(마지막 응답 ${st.kickCode === 204 ? '접수됨' : String(st.kickCode)}).` : (tok ? '' : '자동 다시 실행 토큰(GH_WATCH_TOKEN)이 없어 다시 돌리기는 하지 않았어요.');
+      mail(`모닝 브리핑 자료가 아직 없어요 (${date} ${hm})`, [`오늘 아침 브리핑 자료가 아직 만들어지지 않았어요(${seen}).`, kicked,
+        'GitHub 정기 실행이 빠졌거나 늦는 경우가 많아요. 확인: timing 저장소 Actions → \'모닝 브리핑 (매일 새벽)\' 실행 기록, 없으면 Run workflow(수동 실행).',
+        '자료가 늦으면 7시 실행은 건너뛰고 9시 실행이 보내요(9시에도 없으면 어제 자료를 날짜를 밝혀 보냄).'].filter(Boolean));
+      st.alert = hm; did.push('alert');
+    }
+  }
+  if (mins >= BW_SEND && !st.sendAlert && P.getProperty('BRIEF_SENT') !== date) {
+    mail(`모닝 브리핑 아침 발송이 아직 끝나지 않았어요 (${date} ${hm})`, [`9시 실행 뒤에도 오늘 발송 완료 표시(BRIEF_SENT)가 없어요. ${seen}.`,
+      '운영자 계정 나눠 보내기·메일 한도·월요일 성적표 대기로 이어 보내는 중일 수 있어요. 발송기록 시트에서 오늘 줄을 확인해 주세요.']);
+    st.sendAlert = hm; did.push('send-alert');
+  }
+  save();
+  return did;
 }
 /* 만료 3일 전·마지막 날 안내 (자동 결제 없음 — 이어 받으려면 새 이용권) */
 function briefExpiry(now) {
