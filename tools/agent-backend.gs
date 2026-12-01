@@ -3,10 +3,10 @@
  *
  * v80 변경 요약 (v79 위에 — #68 P0-5. 결제·유료 스위치·발송 내용은 그대로)
  *  - 브리핑 자료 독립 감시 briefWatch(GitHub 밖 Apps Script 시간 트리거, 30분마다 — 함수 briefWatchInstall 한 번 실행). 2026-12-01 GitHub 정기 실행(cron)이
- *    통째로 빠져 GitHub 안 감시(watchdog.yml)도 같이 멈춘 일 대비. 05:40~10:30(한국 시각)에만 일함(30분 트리거가 어느 분에 돌아도 09:40 확인이 한 번은 들게):
+ *    통째로 빠져 GitHub 안 감시(watchdog.yml)도 같이 멈춘 일 대비. 05:40~11:00(한국 시각)에만 일함(30분 트리거가 어느 분에 돌아도 10:20 확인이 한 번은 들게):
  *    ① 05:40 이후 공개 index.json 날짜가 오늘이 아니면 — 스크립트 속성 GH_WATCH_TOKEN(대표가 넣는 값: timing 저장소 Actions 쓰기만 되는 세밀한 토큰)이 있을 때만
  *       timing '정기 실행 감시'(watchdog.yml)를 수동 실행 요청(감시가 빠진 브리핑·수집을 골라 다시 돌림, 이미 성공한 건 건너뜀). 하루 최대 2번·40분 간격. 토큰이 없으면 경보만.
- *    ② 06:30 이후에도 오늘 자료가 없으면 운영자 메일 경보 하루 1번 ③ 09:40 이후 아침 발송(BRIEF_SENT)이 오늘이 아니면 '발송 미완료' 경보 1번
+ *    ② 06:30 이후에도 오늘 자료가 없으면 운영자 메일 경보 하루 1번 ③ 10:20 이후 아침 발송(BRIEF_SENT)이 오늘이 아니면 '발송 미완료' 경보 1번
  *    ④ 경보 뒤 자료가 오늘 것으로 바뀌면 '회복' 메일 1번. 상태(마지막 확인 시각 = 감시가 살아 있다는 표시)는 스크립트 속성 BRIEF_WATCH.
  *  - 되돌리기: briefWatch 트리거만 지우면 지금과 같음(시트 칸 변경 없음). 시험: node tools/brief-test.js </dev/null
  *
@@ -4287,7 +4287,8 @@ function briefRecover() {
   } finally { lock.releaseLock(); }
 }
 /* v80 브리핑 자료 독립 감시(#68) — 맨 위 v80 설명. 돌려줌: 이번에 한 일(글자 목록, 없으면 빈 배열) */
-const BW_FROM = 5 * 60 + 40, BW_TO = 10 * 60 + 30, BW_ALERT = 6 * 60 + 30, BW_SEND = 9 * 60 + 40, BW_KICK_MAX = 2, BW_KICK_GAP = 40;
+// 발송 미완료 확인은 10:20 — briefInstall 의 9시 트리거(atHour(9), 분은 구글이 정함)가 09:5x 에 시작해도 끝날 시간을 둠
+const BW_FROM = 5 * 60 + 40, BW_TO = 11 * 60, BW_ALERT = 6 * 60 + 30, BW_SEND = 10 * 60 + 20, BW_KICK_MAX = 2, BW_KICK_GAP = 40;
 const BW_DISPATCH = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-timing/actions/workflows/watchdog.yml/dispatches';
 function briefWatchInstall() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'briefWatch').forEach(t => ScriptApp.deleteTrigger(t));
@@ -4326,7 +4327,7 @@ function briefWatch() {
     }
   }
   if (mins >= BW_SEND && !st.sendAlert && P.getProperty('BRIEF_SENT') !== date) {
-    if (mail(`모닝 브리핑 아침 발송이 아직 끝나지 않았어요 (${date} ${hm})`, [`9시 실행 뒤에도 오늘 발송 완료 표시(BRIEF_SENT)가 없어요. ${seen}.`,
+    if (mail(`모닝 브리핑 아침 발송이 아직 끝나지 않았어요 (${date} ${hm})`, [`9시대 실행(정확한 분은 구글이 정해 10시 가까이 돌 수 있음) 뒤에도 오늘 발송 완료 표시(BRIEF_SENT)가 없어요. ${seen}.`,
       '운영자 계정 나눠 보내기·메일 한도·월요일 성적표 대기로 이어 보내는 중일 수 있어요. 발송기록 시트에서 오늘 줄을 확인해 주세요.'])) { st.sendAlert = hm; did.push('send-alert'); }
   }
   save();
