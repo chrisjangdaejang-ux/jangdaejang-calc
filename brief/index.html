@@ -84,6 +84,7 @@ h1{font-size:clamp(25px,6vw,34px);margin:4px 0 6px}
 .tg{display:inline-block;font-size:12.5px;font-weight:800;border-radius:6px;padding:1px 6px;margin:3px 4px 0 0;white-space:nowrap}
 .tg.hi{background:var(--neg-l);color:var(--neg)}.tg.dn{background:#E8F0FD;color:var(--down)}.tg.x{background:var(--gray);color:var(--sub2)}.tg.mine{background:#FFF6DB;color:#8A6A00}
 .tl li.mine{background:#FFFCF2}
+.deg{background:#FFF7E6;border:1px solid #F5D9A8;color:#5B3A00;border-radius:14px;padding:12px 14px;margin:0 0 12px;font-size:14.5px;line-height:1.6}
 .empty{padding:16px;border:1px dashed var(--line);border-radius:14px;color:var(--sub);font-size:15px;line-height:1.6;text-align:center}
 .box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px;font-size:15px;line-height:1.6}
 .box b{font-weight:800}
@@ -322,17 +323,19 @@ function foldBox(items, n, id){ return `<div id="${id}">${items.slice(0, n).join
 function bindMore(){ document.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const id = b.dataset.more; $(id).insertAdjacentHTML('beforeend', $(id + '-t').innerHTML); b.remove(); }); }
 function marketHtml(M){
   if (!M) return '';
-  const K = M[MKT_SCOPE] || {}, wt = B.windowText(M.win) || '새로 올라온';
+  const K = M[MKT_SCOPE] || {}, dg = B.degInfo(M), wt = dg ? (dg.basis ? `최근 정상 자료(${dg.basis})` : '최근 정상 자료') : (B.windowText(M.win) || '새로 올라온');
+  const miss = '국토교통부 자료 제공 지연으로 오늘은 확인하지 못했어요. 거래가 없었다는 뜻이 아니에요.';
   const old = S0date && M.date !== S0date ? ` · ${esc(B.dateLabel(M.date))} 자료` : '';
   let h = `<section class="part" id="mkt" aria-labelledby="h-m"><h2 id="h-m"><span class="no">1</span>오늘의 부동산 시장 <small>전국 공통${old}</small></h2>
     <p class="sub">동네와 상관없이 모든 구독자에게 같은 내용이에요. ${esc(B.windowDetail(M.win).replace('처음 보인 거래', '처음 보인 전국 거래'))}.</p>
+    ${dg ? `<div class="deg" role="status"><b>보완 브리핑 — ${esc(dg.why)}</b><br>오늘은 새 매매 거래를 확인하지 못했어요. 거래가 없었다는 뜻이 아니에요. ${dg.basis ? `신고가·하락은 최근 정상 자료(${esc(dg.basis)}) 기준이에요. ` : ''}자료가 들어오면 오늘 안에 추가 브리핑으로 알려 드려요.</div>` : ''}
     <div class="one"><h2>오늘의 한 줄</h2>${(M.lines || []).map((x, i) => `<p class="${i ? 'c' : ''}">${esc(x)}</p>`).join('')}</div>
     ${pnewsHtml(M.pnews)}
     <div class="seg" role="group" aria-label="지역"><button type="button" data-ms="kr" aria-pressed="${MKT_SCOPE === 'kr'}">전국</button><button type="button" data-ms="seoul" aria-pressed="${MKT_SCOPE === 'seoul'}">서울</button></div>
     <div class="mk2"><div class="sec" style="margin:0"><h2>${esc(wt)} 신고가 TOP <small>${K.nhi || 0}건 중 1억 원 이상 · 이전 최고가보다 많이 오른 순</small></h2>
-      ${(K.hi || []).length ? fold(K.hi.map(mktTopLi), 3, 'mh') : '<div class="empty">이번에는 신고가가 없어요.</div>'}</div>
+      ${(K.hi || []).length ? fold(K.hi.map(mktTopLi), 3, 'mh') : `<div class="empty">${dg ? miss : '이번에는 신고가가 없어요.'}</div>`}</div>
     <div class="sec" style="margin:0"><h2>큰 하락 거래 TOP <small>${K.ndrop || 0}건 중 하락률 순</small></h2>
-      ${(K.drop || []).length ? fold(K.drop.map(mktTopLi), 3, 'md') : '<div class="empty">최근 2년 최고가보다 10% 넘게 낮은 1억 원 이상 거래가 없어요.</div>'}</div></div>
+      ${(K.drop || []).length ? fold(K.drop.map(mktTopLi), 3, 'md') : `<div class="empty">${dg ? miss : '최근 2년 최고가보다 10% 넘게 낮은 1억 원 이상 거래가 없어요.'}</div>`}</div></div>
     <p class="sub" style="margin-top:6px">큰 하락 = 같은 단지·같은 평형 최근 2년 최고가보다 10% 넘게 낮은 거래(1억 원 이상, 직거래·원룸형·튀는 최고가 제외). 급매 레이더와 같은 기준으로 최근 3개월 같은 평형 중간값보다 30% 넘게 싼 거래(지분·가족 간 거래 등일 수 있음)는 '특수 거래 의심'으로 표시하고 맨 아래로 내렸어요${K.nsus ? `(${K.nsus}건)` : ''}. 신고가도 최근 1년 같은 평형 거래보다 지나치게 비싸면 '특수 거래 의심', 최근 1년 같은 평형 거래가 드물어 오래된 최고가와 비교한 경우는 '비교 거래 적음'으로 표시하고 맨 아래로 내렸어요.</p>`;
   /* 상승 전환 신호(전국) */
   if ((M.rise || []).length) h += `<div class="sec"><h2>상승 전환 신호 TOP <small>전국 · 300세대 이상</small></h2><p class="sub">최근 6개월 거래량 증가가 그 시·도 상위 20%이고, 같은 평형 실제 거래 중간값(3개월씩, 1~2층·직거래 빼고 구간마다 3건 이상)이 내리다가 최근 3개월 다시 오른 단지예요.</p>
@@ -476,11 +479,11 @@ function render(S, M){
     ${v.n ? list(B.sortMine(v.trades, apts), tradeLi, 8, 'lt') : `<div class="empty">${w.none ? '오늘은 국토부 자료를 새로 확인하지 못했어요. 내일 다시 알려 드려요.' : w.first ? '오늘부터 새로 올라오는 거래를 모아요.' : '새로 올라온 아파트 매매가 없어요.'}</div>`}</section>`;
   /* 최고가 대비 하락 */
   h += `<section class="sec" aria-labelledby="h-d"><h2 id="h-d">최근 2년 최고가보다 많이 내린 거래</h2><p class="sub">같은 단지·같은 평형의 최근 2년 최고가보다 10% 넘게 낮은 새 거래예요(직거래·원룸형 제외).</p>
-    ${v.drops.length ? list(v.drops, tradeLi, 5, 'ld') : '<div class="empty">이번에는 없어요.</div>'}</section>`;
+    ${v.drops.length ? list(v.drops, tradeLi, 5, 'ld') : `<div class="empty">${w.none ? '오늘은 국토부 자료를 새로 확인하지 못했어요(거래 없음 아님).' : '이번에는 없어요.'}</div>`}</section>`;
   /* 급매 레이더 */
   const UG = B.myUrg(), ug = B.urgentFor(S, UG).filter(u => !dn || u.d === dn);   // 급매 기준: 중개사 플러스가 구독 관리에서 정한 값(없으면 10%)
   h += `<section class="sec" aria-labelledby="h-u"><h2 id="h-u">급매 레이더 <small>${ug.length}건</small></h2><p class="sub">새로 올라온 매매 중 같은 단지·같은 평형의 최근 3개월 거래 중간값보다 ${UG}% 넘게 싼 거래예요${UG !== B.URG.def ? '(내가 정한 기준)' : ''}(그 3개월 거래가 3건 이상일 때만). 직거래와 30% 넘게 싼 거래(지분·가족 간 거래 등일 수 있음)는 따로 표시해요.</p>
-    ${ug.length ? fold(ug.map(u => { const x = B.urgentText(u), mine = apts.includes(u.a); return `<li class="${mine ? 'mine' : ''}"><div class="nm"><b>${esc(x.name)}</b><small>${esc(u.d)} · 전용 ${u.ar}㎡${u.f != null ? ' · ' + u.f + '층' : ''}</small>${mine ? '<span class="tg mine">관심 단지</span>' : ''}${x.tags.map(t => `<span class="tg x">${esc(t)}</span>`).join('')}<small>${esc(x.sub)}</small></div><div class="pr"><b>${esc(x.price)}</b><small>${esc(x.when)}</small></div></li>`; }), 4, 'lu') : '<div class="empty">이번에는 없어요.</div>'}</section>`;
+    ${ug.length ? fold(ug.map(u => { const x = B.urgentText(u), mine = apts.includes(u.a); return `<li class="${mine ? 'mine' : ''}"><div class="nm"><b>${esc(x.name)}</b><small>${esc(u.d)} · 전용 ${u.ar}㎡${u.f != null ? ' · ' + u.f + '층' : ''}</small>${mine ? '<span class="tg mine">관심 단지</span>' : ''}${x.tags.map(t => `<span class="tg x">${esc(t)}</span>`).join('')}<small>${esc(x.sub)}</small></div><div class="pr"><b>${esc(x.price)}</b><small>${esc(x.when)}</small></div></li>`; }), 4, 'lu') : `<div class="empty">${w.none ? '오늘은 국토부 자료를 새로 확인하지 못했어요(거래 없음 아님).' : '이번에는 없어요.'}</div>`}</section>`;
   /* 전세가율 급변 */
   const gp = (S.gap || []).filter(g => !dn || g.d === dn);
   h += `<section class="sec" aria-labelledby="h-g"><h2 id="h-g">전세가율이 크게 바뀐 단지 <small>최근 3개월 vs 3개월 전</small></h2><p class="sub">같은 단지·같은 평형의 최근 3개월 전세 중간값을 최근 6개월 매매 중간값으로 나눈 값이 5%p 넘게 바뀐 곳이에요(전세 3건·매매 2건 이상).</p>

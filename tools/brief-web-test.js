@@ -2,6 +2,8 @@
 const B = require('../assets/brief-core.js');
 let pass = 0, fail = 0;
 const check = (n, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); ok ? pass++ : (fail++, console.log('  실패:', n, JSON.stringify(got), '≠', JSON.stringify(want))); };
+check('P0 자료 지연 표시(degInfo)', [B.degInfo({ status: 'ok' }), B.degInfo(null), B.degInfo({ status: 'degraded', basis: { from: '2026-11-26', to: '2026-11-27' } }), B.degInfo({ status: 'degraded', fail: { why: '사유' } })],
+  [null, null, { on: true, why: '국토교통부 매매 자료 제공 지연', basis: '11/26~11/27 신고분' }, { on: true, why: '사유', basis: '' }]);
 check('주소 해석(구)', B.parseD('11710'), { g: '11710', dn: '' });
 check('주소 해석(동)', B.parseD('11710-잠실동'), { g: '11710', dn: '잠실동' });
 check('잘못된 주소', [B.parseD('1171'), B.parseD('11710-<b>'), B.parseD('')], [null, null, null]);
