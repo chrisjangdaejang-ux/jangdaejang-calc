@@ -4310,7 +4310,7 @@ function briefWatch() {
     if (st.alert && !st.ok) {                             // 회복 메일이 실패하면 다음 실행에서 다시(보낸 뒤에만 st.ok 기록)
       if (mail(`모닝 브리핑 자료 회복 (${date})`, [`오늘(${date}) 브리핑 자료가 ${hm}에 확인됐어요.`, '아침 발송(7시·9시 실행)이 이 자료로 나가요. 이미 9시가 지났으면 발송기록 시트를 확인해 주세요.'])) { st.ok = hm; did.push('recovered'); }
     } else if (!st.ok) st.ok = hm;
-  } else {
+  } else if (!st.ok) {                                   // 오늘 자료를 이미 한 번 확인한 날은 잠깐 못 읽어도 '자료 없음'이 아님(다시 실행·경보 안 함)
     const tok = P.getProperty('GH_WATCH_TOKEN'), lastKick = st.kick.length ? st.kick[st.kick.length - 1] : -1e9;
     if (tok && st.kick.length < BW_KICK_MAX && mins - lastKick >= BW_KICK_GAP) {
       let code = 0;

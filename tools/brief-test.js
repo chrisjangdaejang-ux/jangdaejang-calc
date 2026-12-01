@@ -605,6 +605,11 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   check('v80 감시: 회복 메일 실패면 기록 안 함', at('07:30').length === 0 && !JSON.parse(props.BRIEF_WATCH).ok);
   ctx.MailApp.sendEmail = SM;
   check('v80 감시: 다음 실행에서 회복 메일 보냄', at('08:00').join() === 'recovered' && ops().length === nm0 + 2);
+  // 오늘 자료를 이미 확인한 뒤 잠깐 못 읽는 것은 '자료 없음'이 아님(경보·다시 실행 없음 — 회복 메일 없이 경보만 남는 일 방지)
+  delete props.BRIEF_WATCH; day = ixDate = '2026-12-06'; props.GH_WATCH_TOKEN = 'ghp_FAKE'; const g0 = gh.length, o0 = ops().length;
+  const f1 = at('06:00'); ixDown = true; const f2 = at('06:30'); ixDown = false; const f3 = at('07:00');
+  check('v80 감시: 정상 확인 뒤 일시 읽기 실패는 경보·다시 실행 안 함', f1.length + f2.length + f3.length === 0 && gh.length === g0 && ops().length === o0, [f1, f2, f3]);
+  delete props.GH_WATCH_TOKEN;
   delete props.BRIEF_WATCH; delete props.GH_WATCH_TOKEN; ixDown = true; props.BRIEF_SENT = '2026-12-04';
   NOW = Date.parse('2026-12-04T06:45:00+09:00'); const d1 = T.briefWatch();
   check('v80 감시: 공개 자료 주소를 못 읽어도 경보(토큰 없음 안내)', d1.join() === 'alert' && /읽지 못했어요/.test(ops()[ops().length - 1][2]) && /GH_WATCH_TOKEN\)이 없어/.test(ops()[ops().length - 1][2]), d1);
