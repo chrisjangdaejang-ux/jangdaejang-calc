@@ -212,6 +212,9 @@ check('메일: [지역·단지 바꾸기] 버튼', !!m && /지역·단지 바꾸
   NOW = Date.parse('2026-11-21T11:00:00+09:00'); MARKET.status = 'degraded';
   check('v79 추가: 자료가 아직 지연이면 보내지 않음', T.briefRecover() === 'not-recovered' && extra().length === 0);
   MARKET.status = 'ok';
+  const SV = BRIEF['11710'], SV2 = BRIEF['11320']; delete BRIEF['11710']; delete BRIEF['11320'];
+  check('v79 추가: 동네 자료를 잠깐 못 받으면 보낸 것으로 적지 않고 잠금도 안 걸음', T.briefRecover() === 0 && extra().length === 0 && props.BRIEF_EXTRA !== '2026-11-21' && !props.BRIEF_EXTRA_DONE, props.BRIEF_EXTRA_DONE);
+  BRIEF['11710'] = SV; BRIEF['11320'] = SV2;
   const r1 = T.briefRecover();
   check('v79 추가: 회복되면 아침 메일 받은 이메일 구독자에게 [추가] 한 통', r1 === 1 && extra().length === 1 && extra()[0][0].to === 'me@example.com' && /추가 브리핑 — 자료가 들어왔어요/.test(extra()[0][0].htmlBody) && !/보완 브리핑 —/.test(extra()[0][0].htmlBody), r1);
   check('v79 추가: 광고 표시 없음(정보성)', !/^\(광고\)/.test(extra()[0][0].subject));

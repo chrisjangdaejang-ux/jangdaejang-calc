@@ -4257,7 +4257,7 @@ function briefRecover() {
     const pg = parseJ(P.getProperty('BRIEF_EXTRA_DONE'), {}) || {}, done = pg.d === date && Array.isArray(pg.ids) ? pg.ids : [];
     const mark = id => { done.push(id); P.setProperty('BRIEF_EXTRA_DONE', JSON.stringify({ d: date, ids: done })); };
     const um = userBriefMap(), cache = {}, brief = g => (g in cache) ? cache[g] : (cache[g] = bFetchJson(BRIEF_DATA + g + '.json?v=' + Date.now()));
-    const t0 = Date.now(); let sent = 0, stop = false;
+    const t0 = Date.now(); let sent = 0, stop = false, pend = false;
     bRows().forEach(o => {
       if (stop) return;
       const s = briefState(o, now);
@@ -4265,15 +4265,15 @@ function briefRecover() {
       if (Date.now() - t0 > BRIEF_ADM_TIME || mailLeftNow() < BRIEF_ADM_MAIL_MIN) { stop = true; return; }
       const ub = um[String(o.r[BC['카카오id']])] || { areas: [], apts: [] }, myApts = (ub.apts || []).slice(0, s.apts), urg = s.urgPick && ub.urg ? ub.urg : BRIEF_URG.def;
       const pieces = (ub.areas || []).slice(0, Math.min(s.areas, BRIEF_ADM_CHUNK)).map(a => { const S = brief(a.g); return S ? briefPiece(S, a, s.pro, myApts, urg) : null; }).filter(Boolean);
+      if (!pieces.length) { pend = true; return; }         // 동네 자료를 잠깐 못 받음 — 이 분은 다음 실행(1시간 뒤)에 다시, 오늘 잠금도 걸지 않음
       mark(s.id);                                          // 보내기 전에 적음 — 오류가 나도 같은 사람에게 두 번 가지 않게
-      if (!pieces.length) return;
       pieces.forEach(p => { p.url += `&src=mail_extra&k=${bKey(s.id)}&day=${date}`; });
       const to = String(o.r[BC['연락처']]).replace(/^'/, '');
       try { const r = briefMail(to, date, pieces, s, s.pro, M, Object.assign({}, ub, { apts: myApts }), '', null, '', null, 'extra');
         if (r && r.ok === false) bLog([date, s.id, s.channel, '추가 브리핑 못 보냄: ' + String(r.why || '').slice(0, 60), pieces.length]); else { sent++; bLog([date, s.id, s.channel, '추가 브리핑 보냄', pieces.length]); } }
       catch (e) { bLog([date, s.id, s.channel, '추가 브리핑 못 보냄: ' + String(e.message || e).slice(0, 60), pieces.length]); }
     });
-    if (!stop) P.setProperty('BRIEF_EXTRA', date);
+    if (!stop && !pend) P.setProperty('BRIEF_EXTRA', date);
     return sent;
   } finally { lock.releaseLock(); }
 }
