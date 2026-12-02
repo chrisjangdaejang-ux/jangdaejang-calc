@@ -13,6 +13,8 @@
   var on = ENABLED || /[?&]preview=rates(&|$)/.test(location.search);
   var box = document.getElementById('rateTable');
   if (!on || !box) return;
+  /* 금리 단추: 누르는 칸 44px(#79·#49 UI 1차) — 기본 회색 단추 대신 흰 바탕 남색 글자 칩 */
+  if (!document.getElementById('rtpCss')) { var st = document.createElement('style'); st.id = 'rtpCss'; st.textContent = '#rateTable .rtp{min-height:var(--touch,44px);min-width:64px;padding:0 10px;margin:2px 0;border:1px solid var(--line,#E5E8EB);border-radius:10px;background:#fff;color:var(--blue,#4338CA);font:inherit;font-size:14.5px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-tap-highlight-color:transparent}#rateTable .rtp:hover{background:var(--blue-l,#EEEDFB);border-color:#C7C3F2}#rateTable .rtp:active{background:var(--blue-l,#EEEDFB)}#rateTable td.num{white-space:nowrap}'; document.head.appendChild(st); }
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var pct = function (v) { return v == null || !isFinite(+v) ? '-' : (+v).toFixed(2) + '%'; };
