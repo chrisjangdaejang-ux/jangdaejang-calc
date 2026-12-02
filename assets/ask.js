@@ -117,7 +117,8 @@
     /* 단지가 정해졌을 때: 말로 물었고 1곳이면 카드, 아니면 화면 이동 */
     function finish(picks, hint) {
       if (VOICE && picks.length === 1) {
-        const p = voiceCard(picks[0], hint, RUN);
+        /* 후보 단추로 고를 때마다 새 요청 번호 — 다운로드 중 다른 후보를 누르면 앞 선택의 카드는 버림 */
+        const p = voiceCard(picks[0], hint, finish.inRun ? RUN : ++RUN);
         /* 후보 단추를 눌러 고른 경우(누른 순간이라 소리 가능)는 여기서 읽기 — 음성 제어와 같은 규칙(멈추기 단추·화면 숨김·새 요청) */
         if (!finish.inRun && VC) { const tok = VC.begin(); p.then(t => VC.speakFor(tok, t)); }
         return p;

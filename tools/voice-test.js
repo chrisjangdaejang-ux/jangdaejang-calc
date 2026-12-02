@@ -85,6 +85,7 @@ if (bad) process.exit(1);
   t(/VOICE && r\.segs\.length === 1/.test(ask) && /앞으로의 전망이 아니에요/.test(ask), '말로 물은 단지 1곳은 같은 화면 카드 + 전망 아님 표시');
   t(/submit', \(\) => \{ VOICE = false; \}/.test(ask), '글로 적어 보내면 예전처럼 화면 이동');
   t(/x\[2\] === d\.apt && \(!d\.jibun \|\| String\(x\[8\]\) === String\(d\.jibun\)\)\)/.test(ask) && !/\|\| rows\.find\(x => x\[3\] === band\)/.test(ask), '지번까지 같은 단지 행만(다른 지번으로 대신하지 않음)');
+  t(/voiceCard\(picks\[0\], hint, finish\.inRun \? RUN : \+\+RUN\)/.test(ask), '후보를 다시 고르면 앞 카드 요청 무효화');
   t(/if \(my !== RUN\) return null;/.test(ask), '시세 받는 사이 새로 물었으면 지난 카드로 덮어쓰지 않음');
   t(/VC\.begin\(\); p\.then\(t => VC\.speakFor\(tok, t\)\)/.test(ask), '후보 단추로 고른 뒤 읽기도 음성 제어 규칙(멈추기·숨김·새 요청)');
   console.log(`voice(카드): ${ok} ok, ${bad} fail`);
