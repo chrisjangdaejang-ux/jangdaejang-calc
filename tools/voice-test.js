@@ -109,7 +109,7 @@ if (bad) process.exit(1);
   t(/id="qtext"/.test(pol) && /알아듣지 못한 질문 글: 받은 날부터 90일/.test(pol) && /기기\(브라우저 저장소\)에만 저장합니다\. 대화 한 줄마다 적은 날부터 30일/.test(pol), '방침: 질문 글 90일·대화 기록 기기 30일');
   t(/const TEXT_KEEP_DAYS = 90;/.test(gs) && /function logMiss\(rows\) \{\n  if \(!rows\.length\) return;\n  try \{ textLogPrune\(\); \}/.test(gs) && /textLogPrune\(\); \} catch \(e\) \{\}   \/\/ v81/.test(gs), '서버: 검색실패·길잡이미매칭 90일 지난 줄 삭제(방침과 같은 기간)');
   t(/else if \(sv\) ls\.del\(CK\)/.test(gd), '30일 지난 대화 기록은 기기에서 지움');
-  t(/const fresh = \(list, now\) => \(list \|\| \[\]\)\.filter\(m => m && \(m\.at \|\| 0\) >= now - KEEP\)/.test(gd) && /LOG = fresh\(LOG, now\)/.test(gd), '대화 기록은 줄마다 30일(계속 대화해도 오래된 줄 지움)');
+  t(/const fresh = \(list, now\) => \(list \|\| \[\]\)\.filter\(m => m && \(m\.at \|\| 0\) >= now - KEEP\)/.test(gd) && /LOG = fresh\(LOG, now\)/.test(gd) && /sv0\.log\.length !== LOG\.length\) save\(\)/.test(gd), '대화 기록은 줄마다 30일(계속 대화해도 오래된 줄 지움)');
   t(/function briefWatch\(\) \{\n  try \{ textLogPrune\(\); \}/.test(gs), '질문 글 90일 삭제는 새 질문이 없어도 매일(감시 트리거)');
   t(/바로 앞 대화 몇 줄도 함께/.test(itemsAi) && /금액/.test(itemsAi) && /금액\(예: 현금 3억\) 같은 값은 가리지 않고/.test(pol), 'AI 전송: 앞 대화·문장 속 금액 포함을 안내·방침에 명시');
   t(/ko\.find\(v => v\.localService\)/.test(src), '읽기 목소리는 기기 안 목소리 먼저');

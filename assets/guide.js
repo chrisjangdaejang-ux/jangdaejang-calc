@@ -869,6 +869,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const KEEP = 30 * 864e5;
     const fresh = (list, now) => (list || []).filter(m => m && (m.at || 0) >= now - KEEP);
     const save = () => { const now = Date.now(); LOG.forEach(m => { if (m && !m.at) m.at = now; }); LOG = fresh(LOG, now); ls.set(CK, JSON.stringify({ st: ST, log: LOG.slice(-60), t: now })); };
+    /* 열 때 30일 지난 줄을 걸렀으면 기기 저장소에도 바로 반영(보기만 하고 나가도 지워지게) */
+    try { const sv0 = jget(CK); if (ST && sv0 && Array.isArray(sv0.log) && sv0.log.length !== LOG.length) save(); } catch (e) {}
     el.innerHTML = `<div class="gchat"><div class="gch-hd"><b>${esc(site())} 길잡이</b><a href="#" data-form="1">양식으로 보기</a><button type="button" data-reset="1">처음부터</button></div>${aiOn() ? `<p class="gch-ai">AI가 질문을 이해하는 데 도움을 받아요. 숫자는 ${esc(site())} 계산이에요</p>` : ''}
       <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="자유롭게 적어 주세요"><button type="submit">보내기</button></form></div>`;
     el.hidden = false;
