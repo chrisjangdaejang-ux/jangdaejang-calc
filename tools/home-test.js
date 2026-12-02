@@ -156,7 +156,8 @@ check('소개 글: 연수 계산 문구 없음', /년간 공공 통계|\$\{yrs\}
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const a = html.indexOf('<div class="hero">'), b = html.indexOf('</div>\n', html.indexOf('<h1>', a)), hero = html.slice(a, html.indexOf('\n  </div>', a));
   const vis = hero.replace(/<[^>]+>/g, ' ');
-  check('소개 글: 새 문구 1문단', vis.includes('우리 동네와 단지가 앞으로 다른 곳보다 더 오를 가능성이 높은지 미리 보여 드려요.'), true, '');
+  /* 대표 결정 2026-12-02: 종합 점수 비공개 동안 '더 오를 가능성을 미리 보여 드려요'는 사실과 달라 1문단을 바꿈 */
+  check('소개 글: 새 문구 1문단', vis.includes('시세·대출·세금·청약·전세 안전을 무료로 계산해 드려요. 단지별 미래가치 예측은 과거 자료로 맞는지 확인하는 중이에요 — 기준을 넘은 것만 공개해요.'), true, '');
   check('소개 글: 2문단(집예보만 쓰는 지표 + 쉬운 말 풀이)', vis.replace(/\s+/g, ' ').includes('역세권·학군·입주량 같은 기본 통계는 물론, 집값이 떨어질 때 얼마나 덜 빠졌는지 보는 ‘하락기 방어력’ , 새 역이 계획에서 개통까지 어느 단계인지 보는 ‘신설역 단계’ 처럼 집예보만 쓰는 지표 까지 과거에 그대로 대입해 보고, 맞은 것과 맞지 않은 것을 집값 요인 성적표 에 모두 공개해요. 확정된 값이 아니라 가능성이니, 결정할 때 참고 자료로 써 주세요.'), true, '');
   check('소개 글: "맞았던 것만 골라" 같은 과장 없음(누수 없는 재구축 2026-11-27)', /맞았던 것만/.test(vis), false, '');
   check('소개 글: 지표 이름은 강조 + 용어 풀이 링크', /<a class="kw" href="guide\/terms\/#drop-defense"[^>]*>‘하락기 방어력’<\/a>/.test(hero) && /<a class="kw" href="guide\/terms\/#new-station"[^>]*>‘신설역 단계’<\/a>/.test(hero), true, '');
