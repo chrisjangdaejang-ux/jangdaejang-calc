@@ -1,0 +1,68 @@
+/* 말로 묻기·소리로 답하기 시험: node tools/voice-test.js */
+const fs = require('fs'), path = require('path');
+let ok = 0, bad = 0;
+const t = (c, m) => { if (c) ok++; else { bad++; console.log('FAIL', m); } };
+
+// 가짜 브라우저(기기 저장·말 바꾸기·읽기)
+const store = {};
+const spoken = [];
+global.self = global;
+global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+global.speechSynthesis = { speak: u => spoken.push(u.text), cancel: () => {}, getVoices: () => [{ lang: 'ko-KR', name: 'Google 한국의' }] };
+global.SpeechSynthesisUtterance = function (x) { this.text = x; };
+const V = require('../assets/voice.js');
+
+t(V.enabled() === false, '기본은 꺼짐(출시 날 VOICE_ENABLED)');
+global.JDJ_SITE = { VOICE_ENABLED: true };
+t(V.enabled() === true, 'VOICE_ENABLED 로 켜짐');
+t(V.canListen() === false, '말→글 기능 없는 브라우저는 마이크를 붙이지 않음');
+t(V.attach({ form: {}, input: {}, doc: {} }) === null, '지원 안 하면 attach 없음');
+
+t(V.mode() === 'both', '기본 답 방식 = 소리+글');
+V.setMode('text'); t(V.mode() === 'text' && store.jdjVoiceMode === 'text', '글만 선택 기억');
+V.setMode('both'); t(V.mode() === 'both', '소리+글로 되돌림');
+const saveGet = global.localStorage.getItem, saveSet = global.localStorage.setItem;
+global.localStorage.getItem = () => { throw new Error('blocked'); }; global.localStorage.setItem = () => { throw new Error('blocked'); };
+V.setMode('text'); t(V.mode() === 'text', '기기 저장이 막혀도 글만 선택 유지');
+V.setMode('both'); t(V.mode() === 'both', '기기 저장이 막혀도 되돌림 유지');
+global.localStorage.getItem = saveGet; global.localStorage.setItem = saveSet;
+
+// 읽기 좋은 말
+const s1 = V.toSpeech(['헬리오시티 84㎡ 최근 시세', '가격 범위 12억~14억', '1년 변화 +3.2%p']);
+t(s1.includes('제곱미터') && s1.includes('12억에서 14억') && s1.includes('퍼센트포인트'), '단위·범위·퍼센트포인트 읽기: ' + s1);
+t(V.toSpeech('12,300만 원').includes('12300'), '천 단위 쉼표 없애기');
+t(!/[›<>]/.test(V.toSpeech('<b>자세히 보기 ›</b>')), '기호·태그 없음');
+const long = V.toSpeech(Array(40).fill('아주 긴 설명 문장이에요').join(' '));
+t(long.length < 330 && long.endsWith('나머지는 화면 글로 보여 드릴게요.'), '긴 답은 앞부분만 읽고 화면 안내');
+
+// 길잡이 대화 답 → 읽을 문장(내 말·준비 중 표시는 빼고, 카드는 제목+숫자 3개까지)
+const said = V.fromChat([
+  { who: 'me', t: '전세 만기 2월인데' },
+  { who: 'bot', t: '…', typing: 1 },
+  { who: 'bot', t: '알겠어요. ‘전세 만기’ 기준으로 바로 계산해 볼게요.' },
+  { who: 'bot', t: '', card: { head: '재계약이 유리해 보여요', ex: '집이 1채라고 보고 계산했어요', nums: [{ k: '같은 동 보증금 중간값', v: '4억 1,000만 원' }, { k: '내 보증금', v: '3억 8,000만 원' }, { k: '차이', v: '+3,000만 원' }, { k: '넷째', v: 'x' }] } }
+]);
+t(said.length === 6 && said[0].startsWith('알겠어요') && said[1] === '재계약이 유리해 보여요' && said[2] === '집이 1채라고 보고 계산했어요' && !said.includes('넷째 x'), '대화 답 읽을 문장: ' + JSON.stringify(said));
+
+// 읽기
+t(V.speak('안녕하세요') === true && spoken.pop() === '안녕하세요', '소리로 읽기');
+t(V.speak('') === false, '빈 글은 읽지 않음');
+
+// 안내·연결: 개인정보 안내 문구, 화면 연결, 숫자를 지어내지 않음(AI 호출 없음)
+t(/저장하지 않아요/.test(V.NOTICE) && /서버를 거칠 수 있어요/.test(V.NOTICE), '목소리 처리 안내 문구');
+const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'voice.js'), 'utf8');
+t(!/fetch\(|XMLHttpRequest|sendBeacon|guideAI|anthropic|openai/i.test(src), '음성 모듈은 서버로 아무것도 보내지 않음');
+const g = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8'), a = fs.readFileSync(path.join(__dirname, '..', 'assets', 'ask.js'), 'utf8');
+t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: 'chat'/.test(g) && /fromChat\(LOG\.slice\(n0\)\)/.test(g), '길잡이 대화창 연결');
+t(/JDJ_VOICE\.attach\(\{ form: f, input: q, from/.test(a), '단지 찾기 칸 연결');
+for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
+  const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const iv = h.indexOf('voice.js?v='), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
+  t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
+}
+t(/if \(my !== REQ \|\| doc\.hidden\) return;/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤 끝난 답은 읽지 않음');
+const cfg = fs.readFileSync(path.join(__dirname, '..', 'assets', 'config.js'), 'utf8');
+t(/VOICE_ENABLED: (false|true),/.test(cfg), 'config 스위치');
+
+console.log(`voice: ${ok} ok, ${bad} fail`);
+if (bad) process.exit(1);

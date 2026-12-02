@@ -188,6 +188,8 @@
       paint();
     }
     f.addEventListener('submit', e => { e.preventDefault(); run(q.value); });
+    /* 말로 묻기: 말한 문장으로 같은 찾기 — 화면에 남는 안내 문장을 소리로도(단지 화면으로 넘어가면 그 화면 글로) */
+    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: f, input: q, from, onVoice: async v => { await run(v); return msg.textContent || (cbox.textContent || '').trim().slice(0, 120); } });
 
     /* 많이 찾는 단지: 실제 조회 집계만(최소 조회 수 이상), 없으면 예시 질문 */
     function exChips() {
