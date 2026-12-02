@@ -869,6 +869,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="자유롭게 적어 주세요"><button type="submit">보내기</button></form></div>`;
     el.hidden = false;
     const log = el.querySelector('.gch-log'), inp = el.querySelector('input');
+    /* 말로 묻기(대표 결정 2026-12-02): 말한 문장을 그대로 보내고, 이번에 새로 나온 답(글·계산 카드 숫자)만 소리로 읽음 — '글만' 방식이면 읽지 않음 */
+    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: el.querySelector('form'), input: inp, from: 'chat', barAfter: el.querySelector('.gch-hd'),
+      onVoice: async v => { inp.value = ''; const n0 = LOG.length; await send(v); return root.JDJ_VOICE.fromChat(LOG.slice(n0)); } });
     const DD = { D: null, IX: null };
     function paint() {
       log.innerHTML = LOG.map((m, i) => m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
