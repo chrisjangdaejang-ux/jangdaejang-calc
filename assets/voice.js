@@ -162,12 +162,20 @@
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_ask', from: o.from || '', mode: mode() }); } catch (e) {}
       let say = null;
       try { say = await o.onVoice(text); } catch (e) { say = null; }
-      if (my !== REQ || doc.hidden) return;   // 기다리는 사이 화면을 숨겼거나 새로 물었으면 지난 답은 읽지 않음
-      if (mode() === 'both' && say) { const t = toSpeech(say); if (t && speak(t, () => { if (stopB) stopB.hidden = true; }) && stopB) stopB.hidden = false; }
+      speakFor(my, say);   // 기다리는 사이 화면을 숨겼거나 새로 물었으면 지난 답은 읽지 않음
     });
     /* 화면을 떠나거나 숨기면 소리 멈춤 */
     doc.addEventListener('visibilitychange', () => { if (doc.hidden) { REQ++; stop(); if (stopB) stopB.hidden = true; } });
-    return { btn, bar };
+    /* 다른 경로(후보 단추로 고른 뒤 등)에서 읽을 때도 같은 규칙: begin() 으로 요청 번호를 받고, speakFor(번호, 문장) 은
+       그사이 새 요청·화면 숨김이 있었거나 '글만' 이면 읽지 않고, 읽는 동안 '소리 멈추기' 단추를 보여 줌 */
+    function begin() { return ++REQ; }
+    function speakFor(tok, said) {
+      if (tok !== REQ || doc.hidden || mode() !== 'both' || !said) return false;
+      const t = toSpeech(said); if (!t) return false;
+      const ok = speak(t, () => { if (stopB) stopB.hidden = true; }); if (ok && stopB) stopB.hidden = false;
+      return ok;
+    }
+    return { btn, bar, begin, speakFor };
   }
 
   const API = { NOTICE, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, abort, unlock, attach };

@@ -60,9 +60,34 @@ for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const iv = h.indexOf('voice.js?v='), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
-t(/if \(my !== REQ \|\| doc\.hidden\) return;/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤 끝난 답은 읽지 않음');
+t(/if \(tok !== REQ \|\| doc\.hidden \|\| mode\(\) !== 'both'/.test(src) && /speakFor\(my, say\)/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤·새 요청 뒤 끝난 답은 읽지 않음(모든 읽기 경로 공통)');
 const cfg = fs.readFileSync(path.join(__dirname, '..', 'assets', 'config.js'), 'utf8');
 t(/VOICE_ENABLED: (false|true),/.test(cfg), 'config 스위치');
 
 console.log(`voice: ${ok} ok, ${bad} fail`);
 if (bad) process.exit(1);
+
+/* 음성 2차: 단지 1곳 요약 카드(실거래 사실만, 전망 없음) */
+{
+  const M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js');
+  const months = Array.from({ length: 24 }, (_, i) => { const t = 2024 * 12 + 10 + i; return String(Math.floor(t / 12)) + String(t % 12 + 1).padStart(2, '0'); });   // 2024-11 ~ 2026-10
+  const s = months.map((_, i) => 4000 + i * 10);           // 평당가(만원/3.3㎡) 꾸준히 오름
+  const cnt = months.map(() => String.fromCharCode(48 + 2)).join('');   // 달마다 2건
+  const u = ['11710', '잠실동', '테스트엘스', '84㎡대', 84.8, 48, s, cnt, '19'];
+  const f = A.voiceFacts('테스트엘스', u, months, M);
+  t(f && f.head === '테스트엘스 84㎡대', '카드 제목');
+  t(f && f.nums[0].k === '최근 시세' && /억/.test(f.nums[0].v), '최근 시세 금액: ' + (f && f.nums[0].v));
+  t(f && f.nums.some(n => n.k === '1년 전보다' && /^\+/.test(n.v)), '1년 변화 + 표시');
+  t(f && f.nums.some(n => n.k === '최근 1년 거래' && n.v === '24건'), '1년 거래 수');
+  t(f && f.say.join(' ').includes('올랐어요') && !/전망|오를 |예상|미래/.test(f.say.join(' ')), '읽을 문장: 지난 사실만, 전망 없음');
+  t(A.voiceFacts('x', null, months, M) === null && A.voiceFacts('x', ['a', 'b', 'c', '84㎡대', 84, 0, null, ''], months, M) === null, '자료 없으면 카드 없음(지어내지 않음)');
+  const ask = fs.readFileSync(path.join(__dirname, '..', 'assets', 'ask.js'), 'utf8');
+  t(/VOICE && r\.segs\.length === 1/.test(ask) && /앞으로의 전망이 아니에요/.test(ask), '말로 물은 단지 1곳은 같은 화면 카드 + 전망 아님 표시');
+  t(/submit', \(\) => \{ VOICE = false; \}/.test(ask), '글로 적어 보내면 예전처럼 화면 이동');
+  t(/x\[2\] === d\.apt && \(!d\.jibun \|\| String\(x\[8\]\) === String\(d\.jibun\)\)\)/.test(ask) && !/\|\| rows\.find\(x => x\[3\] === band\)/.test(ask), '지번까지 같은 단지 행만(다른 지번으로 대신하지 않음)');
+  t(/voiceCard\(picks\[0\], hint, inRun \? RUN : \+\+RUN\)/.test(ask) && !/finish\.inRun/.test(ask), '후보를 다시 고르면 앞 카드 요청 무효화');
+  t(/if \(my !== RUN\) return null;/.test(ask), '시세 받는 사이 새로 물었으면 지난 카드로 덮어쓰지 않음');
+  t(/VC\.begin\(\); p\.then\(t => VC\.speakFor\(tok, t\)\)/.test(ask), '후보 단추로 고른 뒤 읽기도 음성 제어 규칙(멈추기·숨김·새 요청)');
+  console.log(`voice(카드): ${ok} ok, ${bad} fail`);
+  if (bad) process.exit(1);
+}
