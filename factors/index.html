@@ -96,7 +96,7 @@
   const F = await FX.load();
   if (!F || !F.factors) { $('box').innerHTML = '<p class="pend">성적표 자료를 아직 받지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; $('score').textContent = ''; return; }
   let H = new URLSearchParams(location.search).get('h') || '2'; if (!FX.H.includes(H)) H = '2';
-  const ORDER = [['up', '꾸준히 더 올랐어요', 'var(--pos,#0E7C66)'], ['down', '꾸준히 덜 올랐어요', 'var(--neg)'], ['mixed', '시기·장세마다 방향이 달랐어요', '#B8860B'], ['none', '일관된 차이가 없었어요', 'var(--sub3)'], ['few', '사례가 모자라 판단하지 않았어요', 'var(--line)']];
+  const ORDER = [['up', '꾸준히 더 올랐어요', 'var(--pos,#0E7C66)'], ['down', '꾸준히 덜 올랐어요', 'var(--neg)'], ['mixed', '시기·장세마다 방향이 달랐어요', '#B8860B'], ['none', '일관된 차이가 없었어요', 'var(--sub3)'], ['few', '사례가 모자라 판단하지 않았어요', 'var(--line)'], ['hold', '검증 방법에 문제가 발견돼 다시 확인하고 있어요(그때까지 결과를 보여 드리지 않아요)', '#9CA3AF']];
   const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
   function draw() {
     document.querySelectorAll('#hz button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.h === H)));
@@ -106,6 +106,7 @@
       const L = rows.filter(r => r.v === v).sort((a, b) => Math.abs((b.l && b.l.b.avg) || 0) - Math.abs((a.l && a.l.b.avg) || 0));
       if (!L.length) continue;
       o += `<section class="fg"><h3><span class="dot" style="background:${c}"></span>${esc(t)} <small style="font-weight:500;color:var(--sub2)">${L.length}개</small></h3><ul class="fl">` + L.map(r => {
+        if (v === 'hold') return `<li><b>${esc(r.f.name)}</b><span class="ef flat">재검증 중</span><small>${esc(r.f.hold || '검증 방법을 다시 확인하고 있어요.')}</small></li>`;
         const b = r.l && r.l.b, cls = !b ? 'flat' : v === 'up' ? 'up' : v === 'down' ? 'down' : 'flat';
         return `<li><b>${esc(r.f.name)}</b><span class="ef ${cls}">${b ? sg(b.avg) + '%p' : '-'}</span><small>${r.l ? esc(r.l.text) : '해당 단지가 적어 잴 수 없었어요.'}${r.f.src ? ' · 자료: ' + esc(r.f.src) : ''}</small></li>`;
       }).join('') + '</ul></section>';
@@ -119,7 +120,7 @@
     + [s2, s3].filter(Boolean).map(s => `<li>${esc(s.text)}</li>`).join('')
     + `<li>1년 점수는 어떤 방법으로도 같은 구 평균과 차이가 없어 내지 않아요. 5년 이상은 이 방법으로 맞춰 볼 시기가 모자라요.</li></ul>`
     + (s2 && s2.ok ? `<p style="margin:8px 0 0">2년 점수는 우리 기준을 넘어 단지 화면·첫 화면 순위에 써요.</p>`
-      : `<p style="margin:8px 0 0">합친 점수가 아직 기준을 넘지 못해, 단지 화면의 점수는 <b>참고용</b>으로 성적과 함께 보여 드리고, 첫 화면 추천은 위의 <b>꾸준히 더 오른 요인</b>별 목록으로 보여 드려요.</p>`);
+      : `<p style="margin:8px 0 0">합친 점수가 아직 기준을 넘지 못해 단지 화면에 점수를 보여 드리지 않아요. 기준을 넘으면 바로 보여 드리고, 그 전까지는 위의 <b>꾸준히 더 오른 요인</b>과 실제 적중 기록을 보여 드려요.</p>`);
   $('untested').innerHTML = (F.untested || []).map(u => `<li><b>${esc(u.name)}</b> — ${esc(u.why)}</li>`).join('');
 })();
 </script>
