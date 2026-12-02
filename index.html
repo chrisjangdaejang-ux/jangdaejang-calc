@@ -167,7 +167,7 @@
 .pl-rule{margin:10px 0 0;font-size:13px;color:var(--sub2);line-height:1.55}
 .pl-rule b{color:var(--sub)}
 .pl-why{margin:8px 0 0;font-size:13px;color:var(--sub2);line-height:1.55}
-.pl-why summary{cursor:pointer;display:inline-flex;align-items:center;min-height:40px;font-weight:700;color:var(--sub)}
+.pl-why summary{cursor:pointer;display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--sub)}
 .pl-why p{margin:2px 0 0}
 .pl-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}
 .pl-more{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--blue-l);color:var(--blue);font-size:14.5px;font-weight:800;text-decoration:none;white-space:nowrap}
@@ -262,8 +262,17 @@
 .myh{margin:22px 20px 0;padding:14px 14px 4px;border-radius:20px;background:var(--gray2);border:1px solid var(--line)}
 .myh-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 4px}
 .myh-hd h2{margin:0;font-size:18px;font-weight:800;letter-spacing:-.4px}
-.myh-hd a{display:inline-flex;align-items:center;min-height:40px;font-size:14px;font-weight:700;color:var(--blue);text-decoration:none;white-space:nowrap}
+.myh-hd a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:700;color:var(--blue);text-decoration:none;white-space:nowrap}
 .myh .wrow,.myh .qz{margin:0 0 10px}.myh #proCard{margin:0 0 10px}
+/* UI 1차 개편(#49, 대표 결정 2026-11-30 · 계획서 4~6장): 회색 바탕 + 흰 카드.
+   홈 A·B: 처음 온 사람은 지금처럼 검색 → 기능 격자(A). 내 집·관심 단지를 저장한 사람은 '내 집 예보'를 검색 바로 아래, 기능 격자 위로 올림(B · 휴대폰·태블릿). PC는 오른쪽 칸 그대로 */
+body.lay-home{background:var(--page)}
+body.lay-home .myh,body.lay-home .agband{background:#fff}
+body.lay-home .sit>a{background:#fff;border:1px solid var(--line2)}
+body.lay-home .sit>a:hover,body.lay-home .sit>a.swpick-on{background:var(--blue-l)}
+@media(min-width:1024px){body.lay-home .hcalc{background:#fff}}
+.qh>.myh{margin:16px 0 0}
+.hrow{background:var(--blue-l);border:1px solid #D9D6F5}.hrow .ic{background:#fff;color:var(--blue)}.hrow .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .qz .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .svc{margin:36px 20px 0}
 .svc-hd{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:12px}
@@ -316,6 +325,7 @@
   <div class="jas jas-top jas-in" data-ad-slot="home_top" data-ad-cat="home" data-ad-top></div>
   <section class="myh" aria-labelledby="myhT">
     <div class="myh-hd"><h2 id="myhT">내 집 · 할 일</h2><a href="mine/" data-track="home_my_mine">내 집 예보 보기 ›</a></div>
+  <a class="wrow hrow" id="hRow" href="mine/" data-track="home_b_myhome" hidden></a>
   <a class="wrow" id="wRow" href="my/watch/" data-track="home_to_watch" hidden></a>
   <div id="proCard" hidden aria-label="집예보가 먼저 챙겨 드려요"></div>
   <a class="qz pqc" id="taCard" href="mine/calendar/#ta" data-track="home_to_tenant_alert"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5h4"/></svg></span><span><b>전세 만기 알림 받기</b><small>세입자라면 만기 6·4·2개월 전에 보증금이 내린 동네와 갱신 협상 정보를 알려 드려요</small></span><span class="go" aria-hidden="true">›</span></a>
@@ -504,7 +514,7 @@ addEventListener('DOMContentLoaded', () => {
     const rows = (ft.lists[S.fx][S.g] || []).slice(0, 3).map(i => ft.rows[i]);
     const nm = id => (FX.byId(FXD, id) || {}).name || id;
     const st = x => window.JDJ_WATCH ? JDJ_WATCH.star({sd: S.sd, code: x[0], dong: x[1], jibun: x[2], apt: x[3], band: x[4]}, {small: true}) : '';
-    $('plBody').innerHTML = `<div class="pl-chips" role="group" aria-label="요인" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">${here.map(id => `<button type="button" data-fx="${esc(id)}" aria-pressed="${id === S.fx}" style="min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:${id === S.fx ? 'var(--blue)' : '#fff'};color:${id === S.fx ? '#fff' : 'var(--sub)'};font-weight:700;font-size:14px">${esc(nm(id))}</button>`).join('')}</div>
+    $('plBody').innerHTML = `<div class="pl-chips" role="group" aria-label="요인" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">${here.map(id => `<button type="button" data-fx="${esc(id)}" aria-pressed="${id === S.fx}" style="min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:${id === S.fx ? 'var(--blue)' : '#fff'};color:${id === S.fx ? '#fff' : 'var(--sub)'};font-weight:700;font-size:14px">${esc(nm(id))}</button>`).join('')}</div>
       <p class="pl-cnt">${esc(place())}에서 <b>${esc(f.name)}</b>에 해당하는 단지 ${(ft.n[S.fx][S.g] || 0).toLocaleString()}곳 · 최근 1년 거래가 많은 순이에요(오를 순서가 아니에요)</p>
       <ol class="pl-list">${rows.map((x, i) => `<li><a href="${esc(R.mineUrl(S.sd, [x[0], x[1], x[2], x[3]].join('|'), x[4]))}" data-track="home_pulse_ftop">
         <span class="pl-rk">${i + 1}</span>
@@ -695,6 +705,26 @@ addEventListener('DOMContentLoaded', () => {
 <script>/* 관심 지역 새 공고 배지(관심 지역을 정한 사람만 공고 자료를 받음). 상태는 분양 화면과 같은 공용 함수(sale-status.js)로 */ addEventListener('DOMContentLoaded', () => { if (window.JDJ_AREA) JDJ_AREA.badge(document.querySelector('a[data-track="home_to_bunyang"]')); });</script>
 <script src="./assets/brief-cta.js?v=2" defer></script>
 <script src="./assets/proactive.js?v=2" defer></script>
+<script>/* 홈 B안(#49): 이 기기에 내 집(jdj_myhome)·관심 단지(jdj_watch)가 있으면 '내 집 예보'를 먼저. 저장값은 읽기만 하고 바꾸지 않음 */
+(function(){
+  var ld = function(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  var esc = function(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var hm = ld('jdj_myhome'), homes = hm && Array.isArray(hm.list) ? hm.list.filter(function(x){ return x && x.apt; }) : [], w = ld('jdj_watch'), nw = Array.isArray(w) ? w.length : 0;
+  if (!homes.length && !nw) return;
+  document.body.classList.add('home-b');
+  if (homes.length) {
+    var h = homes[0], el = document.getElementById('hRow');
+    el.innerHTML = '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/></svg></span><span><b>' + esc(h.apt) + (h.band ? ' · ' + esc(h.band) : '') + (homes.length > 1 ? ' 외 ' + (homes.length - 1) + '곳' : '') + '</b><small>내 집 시세·추이·미래가치·전세가율 예보 보기</small></span><span class="go" aria-hidden="true">›</span>';
+    el.hidden = false;
+    document.getElementById('myhT').textContent = '내 집 예보 · 할 일';
+  }
+  var myh = document.querySelector('.myh'), qh = document.getElementById('q'), sit = document.getElementById('sit');
+  if (!myh || !qh || !sit || !window.matchMedia) return;
+  var home = myh.parentNode, next = myh.nextSibling, mq = matchMedia('(max-width:1023px)');
+  var place = function(){ if (mq.matches) qh.insertBefore(myh, sit); else home.insertBefore(myh, next); };
+  place(); if (mq.addEventListener) mq.addEventListener('change', place);
+})();
+</script>
 <script>/* 집예보가 먼저 챙겨 드려요(assets/config.js PROACTIVE_ENABLED 가 꺼져 있으면 칸이 생기지 않음) */ addEventListener('DOMContentLoaded', () => { if (window.JDJ_PRO) JDJ_PRO.mount(document.getElementById('proCard'), 'home'); });</script>
 <script src="./assets/ads-proto.js?v=3" data-page="home" defer></script>
 <script src="./assets/ad-slot.js?v=8" defer></script>
