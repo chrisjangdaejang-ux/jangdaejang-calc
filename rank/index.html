@@ -39,7 +39,7 @@
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
 <script src="../assets/watch.js?v=9"></script>
-<script src="../assets/tabbar.js?v=8" defer></script>
+<script src="../assets/tabbar.js?v=9" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
@@ -181,6 +181,9 @@ document.querySelector('.tabs').addEventListener('keydown', e => {
 /* '점수 많이 바뀐 단지' 탭: 비교할 두 달치 자료(rank.json)가 이 시·도에 생길 때까지 탭 자체를 숨김 — 자료가 생기면 자동으로 보여요(2026-11-26 결정) */
 function moveOk(){ return !!(RK && R.moves(RK, S.sd)); }
 function syncMove(){ const t = $('tb-move'); if (t) t.hidden = !moveOk(); if (S.t === 'move' && RK !== undefined && !moveOk()) S.t = 'price'; }
+/* 종합 점수는 비공개(#60, 대표 결정 2026-11-30)라 데이터 쪽에서 rank.json 을 만들지 않아요 → 없는 파일을 매번 불러 콘솔 404 가 나던 것(engine #79)을 막으려고 RANK_MOVES 가 켜질 때만 불러요. 켜는 것은 공개 재검증 뒤 대표 승인. */
+const RANK_MOVES = false;
+if (!RANK_MOVES) { RK = null; RKload = Promise.resolve(null); }
 if (!RKload) RKload = J(DATA + 'rank.json').then(j => { RK = j || null; const was = S.t; syncMove(); if (IX && (was === 'move' || S.t !== was)) go(); });
 function go(why){
   syncMove();
