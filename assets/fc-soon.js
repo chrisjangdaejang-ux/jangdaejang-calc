@@ -5,8 +5,8 @@
 (function (root) {
   'use strict';
   const STAGES = [
-    { s: 'done', t: '시세 추정과 그 오차 공개', d: '추정값이 실제 거래와 얼마나 달랐는지 매달 공개해요', href: 'track/' },
-    { s: 'done', t: '예측 적중 기록 공개', d: '과거에 낸 결과가 맞았는지, 틀린 것까지 그대로 보여 드려요', href: 'track/' },
+    { s: 'done', t: '시세 추정과 그 오차 공개', d: '추정값이 실제 거래와 얼마나 달랐는지 매달 공개해요', href: '#accl' },
+    { s: 'done', t: '과거 자료로 다시 계산한 적중 기록 공개', d: '매달 그때까지 나온 자료로만 점수를 다시 매겨 본 결과예요. 당시 실제로 발표한 예측이 아니며, 틀린 것까지 그대로 보여 드려요', href: 'track/' },
     { s: 'now', t: '집값 요인 다시 검증', d: '그때 알 수 없던 정보가 섞이지 않았는지, 사라진 사업이 빠지지 않았는지 처음부터 다시 따져요', href: 'factors/' },
     { s: 'now', t: '청약 예상 커트라인 적중률 검증', d: '과거 공고마다 그 전 자료만으로 범위를 다시 내고 실제 당첨 가점과 견줘요', href: 'chungyak/' },
     { s: 'next', t: '단지별 미래가치 예측', d: '두 AI가 따로 계산해 같은 결과가 나오고, 미리 정한 기준을 넘을 때만 공개해요' }
@@ -22,7 +22,7 @@
       : '<b>집예보의 미래예측, 지금 검증하고 있어요</b><p>단지별 미래가치 예측은 과거 자료로 검증을 통과한 것만 공개해요. 그동안 시세·세금·대출·전세 안전·청약은 지금 바로 무료로 쓸 수 있어요.</p>';
     const list = cy ? '' : '<ol class="fcs-l">' + STAGES.map(x => {
       const inner = `<span class="fcs-m ${x.s}">${MARK[x.s]}</span><span class="fcs-t"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span>`;
-      return `<li>${x.href ? `<a href="${esc(base + x.href)}" data-track="fcsoon_${esc(x.href.replace(/\W/g, ''))}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
+      return `<li>${x.href ? `<a href="${esc(base + x.href)}" data-track="fcsoon_${esc(x.href.replace(/\W/g, '') || 'x')}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
     }).join('') + '</ol>';
     return `<div class="fcs-h"><span class="fcs-e">미래예측 준비 현황</span>${head}</div>${list}`;
   }
@@ -44,6 +44,10 @@
     if (!els.length) return 0;
     if (!doc.getElementById('fcsCss')) { const st = doc.createElement('style'); st.id = 'fcsCss'; st.textContent = CSS; doc.head.appendChild(st); }
     els.forEach(el => { el.classList.add('fcs'); el.innerHTML = html(el.getAttribute('data-fc-soon'), el.getAttribute('data-base') || ''); });
+    /* 시세 오차는 홈의 접힌 칸(#accl, home-core drawAcc) — 같은 화면이면 펼쳐서 보여 주고, 다른 화면이면 홈 #accl 로 간 뒤 펼침 */
+    const openAcc = () => { const d = doc.getElementById('accl'); if (d) { d.hidden = false; d.open = true; d.scrollIntoView && d.scrollIntoView({ block: 'start' }); } };
+    doc.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.fcs a[href$="#accl"]'); if (a && doc.getElementById('accl')) { e.preventDefault(); openAcc(); } });
+    if (typeof location !== 'undefined' && location.hash === '#accl') setTimeout(openAcc, 800);
     return els.length;
   }
 
