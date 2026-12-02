@@ -115,12 +115,12 @@
     }
     const say_ = t => { LAST_SAY = t; return t; };
     /* 단지가 정해졌을 때: 말로 물었고 1곳이면 카드, 아니면 화면 이동 */
-    function finish(picks, hint) {
+    function finish(picks, hint, inRun) {   // inRun: run() 안에서 부른 경우(말로 물은 흐름 — 읽기는 voice.js attach 가 맡음). 호출마다 인자로(공유 표시 없음)
       if (VOICE && picks.length === 1) {
         /* 후보 단추로 고를 때마다 새 요청 번호 — 다운로드 중 다른 후보를 누르면 앞 선택의 카드는 버림 */
-        const p = voiceCard(picks[0], hint, finish.inRun ? RUN : ++RUN);
+        const p = voiceCard(picks[0], hint, inRun ? RUN : ++RUN);
         /* 후보 단추를 눌러 고른 경우(누른 순간이라 소리 가능)는 여기서 읽기 — 음성 제어와 같은 규칙(멈추기 단추·화면 숨김·새 요청) */
-        if (!finish.inRun && VC) { const tok = VC.begin(); p.then(t => VC.speakFor(tok, t)); }
+        if (!inRun && VC) { const tok = VC.begin(); p.then(t => VC.speakFor(tok, t)); }
         return p;
       }
       go(picks, hint);
@@ -222,7 +222,7 @@
       CUR = r;
       if (r.more) say(`단지는 한 번에 ${root.JDJ_ASK_CORE.MAX}곳까지 비교해요. 앞의 ${root.JDJ_ASK_CORE.MAX}곳으로 보여 드릴게요.`);
       if (r.segs.every(s => s.chosen)) {
-        if (VOICE && r.segs.length === 1) { finish.inRun = true; try { await finish([r.segs[0].chosen], r.hint); } finally { finish.inRun = false; } return; }
+        if (VOICE && r.segs.length === 1) { await finish([r.segs[0].chosen], r.hint, true); return; }
         say(r.segs.length === 1 ? `${r.segs[0].chosen.apt} 시세 화면으로 이동해요…` : `${r.segs.map(s => s.chosen.apt).join(', ')} 비교 화면으로 이동해요…`); go(r.segs.map(s => s.chosen), r.hint); return;
       }
       paint();
