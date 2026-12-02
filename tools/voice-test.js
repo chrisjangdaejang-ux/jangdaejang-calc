@@ -51,13 +51,13 @@ t(V.speak('') === false, '빈 글은 읽지 않음');
 // 안내·연결: 개인정보 안내 문구, 화면 연결, 숫자를 지어내지 않음(AI 호출 없음)
 t(/저장하지 않아요/.test(V.NOTICE) && /서버를 거칠 수 있어요/.test(V.NOTICE), '목소리 처리 안내 문구');
 const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'voice.js'), 'utf8');
-t(!/fetch\(|XMLHttpRequest|sendBeacon|guideAI|anthropic|openai/i.test(src), '음성 모듈은 서버로 아무것도 보내지 않음');
+t(!/fetch\(|XMLHttpRequest|sendBeacon|guideAI|api\.anthropic|api\.openai/i.test(src), '음성 모듈은 서버로 아무것도 보내지 않음');
 const g = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8'), a = fs.readFileSync(path.join(__dirname, '..', 'assets', 'ask.js'), 'utf8');
 t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: 'chat'/.test(g) && /fromChat\(LOG\.slice\(n0\)\)/.test(g), '길잡이 대화창 연결');
 t(/JDJ_VOICE\.attach\(\{ form: f, input: q, from/.test(a), '단지 찾기 칸 연결');
 for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const iv = h.indexOf('voice.js?v='), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
+  const iv = h.indexOf('voice.js?v=5'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
 t(/if \(tok !== REQ \|\| doc\.hidden \|\| mode\(\) !== 'both'/.test(src) && /speakFor\(my, say\)/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤·새 요청 뒤 끝난 답은 읽지 않음(모든 읽기 경로 공통)');
@@ -89,5 +89,27 @@ if (bad) process.exit(1);
   t(/if \(my !== RUN\) return null;/.test(ask), '시세 받는 사이 새로 물었으면 지난 카드로 덮어쓰지 않음');
   t(/VC\.begin\(\); p\.then\(t => VC\.speakFor\(tok, t\)\)/.test(ask), '후보 단추로 고른 뒤 읽기도 음성 제어 규칙(멈추기·숨김·새 요청)');
   console.log(`voice(카드): ${ok} ok, ${bad} fail`);
+  if (bad) process.exit(1);
+}
+
+/* 개인정보: 첫 사용 안내·동의, 실제 처리와 방침·서버 기간이 같은지(대표 지시 2026-12-02) */
+{
+  const V2 = require('../assets/voice.js');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'voice.js'), 'utf8');
+  const pol = fs.readFileSync(path.join(__dirname, '..', 'privacy', 'index.html'), 'utf8');
+  const gs = fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8');
+  const gd = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
+  const items = V2.consentItems(false).map(x => x.join(' ')).join(' '), itemsAi = V2.consentItems(true).map(x => x.join(' ')).join(' ');
+  t(/if \(!consented\(\)\) \{ showConsent\(\); return; \}/.test(src), '동의 전에는 마이크가 듣지 않음(안내 먼저)');
+  t(/동의하지 않아도 글로 적어/.test(src) && /data-ok="0">다음에/.test(src), '동의 안 해도 글로 이용 가능 + [다음에]');
+  t(/목소리를 받지도 저장하지도 않아요/.test(items) && /90일/.test(items) && /30일/.test(items), '안내: 음성 미저장·질문 90일·대화 30일');
+  t(!/Anthropic/.test(items) && /Anthropic, 미국/.test(itemsAi), 'AI 전송 안내는 AI 를 켰을 때만');
+  t(!/음성과 질문을 받거나 저장하지 않습니다/.test(pol), '방침에 실제와 다른 문장(질문 미저장) 없음');
+  t(/id="voice" data-voice-only hidden/.test(pol) && /S\.VOICE_ENABLED===true/.test(pol), '방침 음성 항목: 기능 켜는 날 보임');
+  t(/id="qtext"/.test(pol) && /알아듣지 못한 질문 글: 받은 날부터 90일/.test(pol) && /기기\(브라우저 저장소\)에만 30일/.test(pol), '방침: 질문 글 90일·대화 기록 기기 30일');
+  t(/const TEXT_KEEP_DAYS = 90;/.test(gs) && /function logMiss\(rows\) \{\n  if \(!rows\.length\) return;\n  try \{ textLogPrune\(\); \}/.test(gs) && /textLogPrune\(\); \} catch \(e\) \{\}   \/\/ v81/.test(gs), '서버: 검색실패·길잡이미매칭 90일 지난 줄 삭제(방침과 같은 기간)');
+  t(/else if \(sv\) ls\.del\(CK\)/.test(gd), '30일 지난 대화 기록은 기기에서 지움');
+  t(/ko\.find\(v => v\.localService\)/.test(src), '읽기 목소리는 기기 안 목소리 먼저');
+  console.log(`voice(개인정보): ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 }

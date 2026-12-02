@@ -1,6 +1,11 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
+ * v81 변경 요약 (v80 위에 다시 배포. 따로 실행할 함수 없음 — 시트 칸 변경 없음. 대표 지시 2026-12-02 '불필요한 개인정보는 저장하지 않음')
+ *  - 질문 글 보관 기간 90일: '검색실패'(단지 검색 결과 없음 검색어)·'길잡이미매칭'(가린 문장) 시트에서 90일 지난 줄을 하루 한 번 지움(textLogPrune —
+ *    새 줄을 적을 때 그날 처음이면 실행, 트리거 없음). 개인정보처리방침 '질문 글' 항목과 같은 기간(TEXT_KEEP_DAYS).
+ *  - 되돌리기: 배포 관리에서 v80. 시험: node tools/voice-test.js </dev/null
+ *
  * v80 변경 요약 (v79 위에 — #68 P0-5. 결제·유료 스위치·발송 내용은 그대로)
  *  - 브리핑 자료 독립 감시 briefWatch(GitHub 밖 Apps Script 시간 트리거, 30분마다 — 함수 briefWatchInstall 한 번 실행). 2026-12-01 GitHub 정기 실행(cron)이
  *    통째로 빠져 GitHub 안 감시(watchdog.yml)도 같이 멈춘 일 대비. 05:40~11:00(한국 시각)에만 일함(30분 트리거가 어느 분에 돌아도 10:20 확인이 한 번은 들게):
@@ -927,8 +932,26 @@ function cleanQuery(q) {
   if (/\d{6,}|\d{2,4}[-.\s]\d{3,4}[-.\s]\d{4}|@|https?:/i.test(t) || !/[가-힣a-z]/i.test(t)) return '';
   return t.replace(/[<>=+]/g, '');                                   // 시트 수식으로 읽히지 않게
 }
+/* v81 질문 글 보관 기간: 90일 지난 줄은 지움(개인정보처리방침과 같은 기간). 시트는 시각 순서로 쌓이므로 앞에서부터 오래된 줄 수만큼 한 번에 지움.
+   하루 한 번만(스크립트 캐시 표시) — 적는 요청이 없으면 다음 요청 때 지움 */
+const TEXT_KEEP_DAYS = 90;
+function textLogPrune(now) {
+  now = now || new Date();
+  const C = CacheService.getScriptCache(), key = 'tlp' + Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd');
+  if (C.get(key)) return 0;
+  C.put(key, '1', 21600);
+  const cut = now.getTime() - TEXT_KEEP_DAYS * 864e5; let gone = 0;
+  [SH_SQ, SH_GD].forEach(name => {
+    const sh = book().getSheetByName(name); if (!sh || sh.getLastRow() < 2) return;
+    const ts = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+    let k = 0; while (k < ts.length && ts[k][0] instanceof Date && ts[k][0].getTime() < cut) k++;
+    if (k) { sh.deleteRows(2, k); gone += k; }
+  });
+  return gone;
+}
 function logMiss(rows) {
   if (!rows.length) return;
+  try { textLogPrune(); } catch (e) {}
   const ss = book();
   let sh = ss.getSheetByName(SH_SQ);
   if (!sh) { sh = ss.insertSheet(SH_SQ); sh.appendRow(['시각', '검색어', '화면']); }
@@ -11639,6 +11662,7 @@ function gdMiss(b) {
   if (n >= GD_RATE) return { ok: true, n: 0 };
   c.put(mk, String(n + 1), 120);
   const g = /^[a-z]{1,12}$/.test(String(b.g || '')) ? String(b.g) : '';
+  try { textLogPrune(); } catch (e) {}   // v81 90일 지난 질문 글 지우기(하루 한 번)
   withLock(() => { const sh = gdSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setValues([[new Date(), cellSafe(k), g, pv ? 'y' : '']]); });
   return { ok: true, n: 1 };
 }

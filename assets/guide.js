@@ -863,14 +863,15 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     if (!el || !on()) return false;
     chatCss(); document.body.classList.add('gchat-on');   // 대화 중에는 아래 탭 줄을 숨겨 입력창이 가려지지 않게
     let ST = null, LOG = [];
-    try { const sv = jget(CK); if (sv && sv.st && Date.now() - (sv.t || 0) < 30 * 864e5) { ST = sv.st; LOG = sv.log || []; } } catch (e) {}
+    /* 대화 기록은 이 기기에만 30일 — 지난 기록은 읽지 않고 바로 지움(개인정보처리방침 '대화 기록'과 같은 기간) */
+    try { const sv = jget(CK); if (sv && sv.st && Date.now() - (sv.t || 0) < 30 * 864e5) { ST = sv.st; LOG = sv.log || []; } else if (sv) ls.del(CK); } catch (e) {}
     const save = () => ls.set(CK, JSON.stringify({ st: ST, log: LOG.slice(-60), t: Date.now() }));
     el.innerHTML = `<div class="gchat"><div class="gch-hd"><b>${esc(site())} 길잡이</b><a href="#" data-form="1">양식으로 보기</a><button type="button" data-reset="1">처음부터</button></div>${aiOn() ? `<p class="gch-ai">AI가 질문을 이해하는 데 도움을 받아요. 숫자는 ${esc(site())} 계산이에요</p>` : ''}
       <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="자유롭게 적어 주세요"><button type="submit">보내기</button></form></div>`;
     el.hidden = false;
     const log = el.querySelector('.gch-log'), inp = el.querySelector('input');
     /* 말로 묻기(대표 결정 2026-12-02): 말한 문장을 그대로 보내고, 이번에 새로 나온 답(글·계산 카드 숫자)만 소리로 읽음 — '글만' 방식이면 읽지 않음 */
-    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: el.querySelector('form'), input: inp, from: 'chat', barAfter: el.querySelector('.gch-hd'),
+    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: el.querySelector('form'), input: inp, from: 'chat', base: BASE, barAfter: el.querySelector('.gch-hd'),
       onVoice: async v => { inp.value = ''; const n0 = LOG.length; await send(v); return root.JDJ_VOICE.fromChat(LOG.slice(n0)); } });
     const DD = { D: null, IX: null };
     function paint() {
