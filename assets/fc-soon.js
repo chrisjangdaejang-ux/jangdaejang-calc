@@ -1,0 +1,57 @@
+/* 미래예측 준비 현황 카드 — 대표 결정 2026-12-02: 1차 출시(무료 기능)는 미래예측 없이, 다만 '검증 중'임을 잘 보이게.
+   원칙: 검증을 통과한 것만 공개. 날짜 약속·'오른다'·'보장' 같은 표현을 쓰지 않음(표시광고 — 변호사 질문지 1장 3번).
+   단계 상태(done/now/next)는 아래 STAGES 한곳에서만 바꿈. 화면: <section data-fc-soon></section>, 청약은 data-fc-soon="cy".
+   브라우저 window.JDJ_FCSOON, node require 둘 다(시험: node tools/fc-soon-test.js). */
+(function (root) {
+  'use strict';
+  const STAGES = [
+    { s: 'done', t: '시세 추정과 그 오차 공개', d: '추정값이 실제 거래와 얼마나 달랐는지 매달 공개해요', href: 'track/' },
+    { s: 'done', t: '예측 적중 기록 공개', d: '과거에 낸 결과가 맞았는지, 틀린 것까지 그대로 보여 드려요', href: 'track/' },
+    { s: 'now', t: '집값 요인 다시 검증', d: '그때 알 수 없던 정보가 섞이지 않았는지, 사라진 사업이 빠지지 않았는지 처음부터 다시 따져요', href: 'factors/' },
+    { s: 'now', t: '청약 예상 커트라인 적중률 검증', d: '과거 공고마다 그 전 자료만으로 범위를 다시 내고 실제 당첨 가점과 견줘요', href: 'chungyak/' },
+    { s: 'next', t: '단지별 미래가치 예측', d: '두 AI가 따로 계산해 같은 결과가 나오고, 미리 정한 기준을 넘을 때만 공개해요' }
+  ];
+  const MARK = { done: '공개 중', now: '검증 중', next: '준비 중' };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  function html(mode, base) {
+    base = base || '';
+    const cy = mode === 'cy';
+    const head = cy
+      ? '<b>청약 예상 커트라인, 맞았는지 검증하고 있어요</b><p>지금 범위는 같은 지역·면적대의 과거 당첨 가점으로 만든 참고값이에요. 과거 공고로 적중률을 재고 있고, 결과가 나오면 이 화면에 함께 보여 드릴게요.</p>'
+      : '<b>집예보의 미래예측, 지금 검증하고 있어요</b><p>단지별 미래가치 예측은 과거 자료로 검증을 통과한 것만 공개해요. 그동안 시세·세금·대출·전세 안전·청약은 지금 바로 무료로 쓸 수 있어요.</p>';
+    const list = cy ? '' : '<ol class="fcs-l">' + STAGES.map(x => {
+      const inner = `<span class="fcs-m ${x.s}">${MARK[x.s]}</span><span class="fcs-t"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span>`;
+      return `<li>${x.href ? `<a href="${esc(base + x.href)}" data-track="fcsoon_${esc(x.href.replace(/\W/g, ''))}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
+    }).join('') + '</ol>';
+    return `<div class="fcs-h"><span class="fcs-e">미래예측 준비 현황</span>${head}</div>${list}`;
+  }
+
+  const CSS = '.fcs{margin:0 0 16px;padding:16px 18px;border-radius:18px;background:#fff;border:1.5px solid #c9d8f5}'
+    + '.fcs-e{display:inline-block;font-size:12.5px;font-weight:800;color:#1f5fd6;background:#eaf1ff;border-radius:999px;padding:3px 10px;margin-bottom:6px}'
+    + '.fcs-h b{display:block;font-size:17px;line-height:1.4}.fcs-h p{margin:4px 0 0;font-size:14.5px;line-height:1.6;color:var(--sub,#555)}'
+    + '.fcs-l{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}'
+    + '.fcs-l a,.fcs-l div{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;min-height:44px;text-decoration:none;color:inherit;border-top:1px solid var(--line,#eee)}'
+    + '.fcs-m{flex:none;font-size:12px;font-weight:800;border-radius:6px;padding:2px 7px;margin-top:2px}'
+    + '.fcs-m.done{background:#e7f6ec;color:#17803d}.fcs-m.now{background:#fff3dc;color:#9a5b00}.fcs-m.next{background:#eef0f3;color:#555}'
+    + '.fcs-t b{display:block;font-size:14.5px}.fcs-t small{display:block;font-size:13px;color:var(--sub2,#777);line-height:1.5}'
+    + '@media (prefers-color-scheme:dark){.fcs{background:#1b1f27;border-color:#33456b}.fcs-e{background:#22324f;color:#9cbcff}}';
+
+  function mount(doc) {
+    doc = doc || (typeof document !== 'undefined' ? document : null);
+    if (!doc) return 0;
+    const els = doc.querySelectorAll('[data-fc-soon]');
+    if (!els.length) return 0;
+    if (!doc.getElementById('fcsCss')) { const st = doc.createElement('style'); st.id = 'fcsCss'; st.textContent = CSS; doc.head.appendChild(st); }
+    els.forEach(el => { el.classList.add('fcs'); el.innerHTML = html(el.getAttribute('data-fc-soon'), el.getAttribute('data-base') || ''); });
+    return els.length;
+  }
+
+  const API = { STAGES, MARK, html, mount };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else {
+    root.JDJ_FCSOON = API;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mount());
+    else mount();
+  }
+})(typeof self !== 'undefined' ? self : this);

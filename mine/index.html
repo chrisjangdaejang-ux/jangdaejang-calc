@@ -17,11 +17,11 @@
 <script src="../assets/biz.js?v=3" defer></script>
 <title>집예보 내 집 시세 — 우리 아파트 실거래 시세·추이·미래가치 점수</title>
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/">
-<meta name="description" content="국토교통부 아파트 실거래가로 우리 단지 평형별 최근 시세, 1·3년 가격 추이, 거래량, 같은 동·구 대비 위치, 미래가치 점수를 확인하고 내 집으로 저장해 두세요.">
+<meta name="description" content="국토교통부 아파트 실거래가로 우리 단지 평형별 최근 시세, 1·3년 가격 추이, 거래량, 같은 동·구 대비 위치를 확인하고 내 집으로 저장해 두세요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
 <meta property="og:title" content="집예보 내 집 시세 — 우리 아파트 지금 얼마일까?">
-<meta property="og:description" content="실거래 시세·추이·거래량·같은 동·구 대비 위치·미래가치 점수를 한 화면에. 내 집 저장은 이 기기에만.">
+<meta property="og:description" content="실거래 시세·추이·거래량·같은 동·구 대비 위치를 한 화면에. 내 집 저장은 이 기기에만.">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/">
 <meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/mine.png">
 <meta property="og:image:width" content="1200">
@@ -29,7 +29,7 @@
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="집예보 내 집 시세 — 우리 아파트 지금 얼마일까?">
-<meta name="twitter:description" content="실거래 시세·추이·거래량·같은 동·구 대비 위치·미래가치 점수를 한 화면에. 내 집 저장은 이 기기에만.">
+<meta name="twitter:description" content="실거래 시세·추이·거래량·같은 동·구 대비 위치를 한 화면에. 내 집 저장은 이 기기에만.">
 <meta name="twitter:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/mine.png">
 <script>window.JDJ_CONFIG = { tool:'mine', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../assets/track.js?v=3"></script>
@@ -270,8 +270,9 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
 <main class="wrap">
   <span class="tag" id="mineTag">내 집 시세</span>
   <h1 id="mineH1">우리 집, <em>지금 얼마</em>일까요?<br>앞으로는 어떨까요?</h1>
-  <p class="lead" id="mineLead">국토교통부 아파트 실거래가로 평형별 최근 시세, 1·3년 가격 추이, 거래량, 같은 동·구 대비 위치와 미래가치 점수를 보여 드려요. 내 집으로 저장하면 다음에 들어왔을 때 바로 확인할 수 있어요. 빌라(연립·다세대)·오피스텔·상가·건물 시세는 아래 탭에서 볼 수 있어요.</p>
+  <p class="lead" id="mineLead">국토교통부 아파트 실거래가로 평형별 최근 시세, 1·3년 가격 추이, 거래량, 같은 동·구 대비 위치를 보여 드려요. 미래가치 예측은 과거 자료로 검증을 통과한 것만 공개해요(지금 검증 중). 내 집으로 저장하면 다음에 들어왔을 때 바로 확인할 수 있어요. 빌라(연립·다세대)·오피스텔·상가·건물 시세는 아래 탭에서 볼 수 있어요.</p>
 
+  <section data-fc-soon data-base="../" aria-label="미래예측 준비 현황"></section>
   <section id="askBox" aria-label="단지 이름으로 물어보기"></section>
 
   <div class="mtabs" role="tablist" aria-label="부동산 종류" id="mtabs"><button type="button" role="tab" data-t="a" class="on" aria-selected="true">아파트</button><button type="button" role="tab" data-t="v" aria-selected="false">빌라</button><button type="button" role="tab" data-t="o" aria-selected="false">오피스텔</button><button type="button" role="tab" data-t="c" aria-selected="false">상가·건물</button></div>
@@ -1014,5 +1015,6 @@ init();
 </script>
 <script src="../assets/ad-slot.js?v=8" defer></script>
 <script src="../assets/guide-next.js?v=11" defer></script>
+<script src="../assets/fc-soon.js?v=1" defer></script>
 </body>
 </html>
