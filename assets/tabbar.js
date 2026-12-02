@@ -64,7 +64,9 @@
     function side(c) { R.classList.toggle('jside-c', c); tg.setAttribute('aria-expanded', c ? 'false' : 'true'); tg.setAttribute('aria-label', c ? '메뉴 펼치기' : '메뉴 접기'); tg.querySelector('span').textContent = c ? '메뉴 펼치기' : '메뉴 접기'; }
     var sc = false; try { sc = localStorage.getItem('jdj_side_c') === '1'; } catch (e) {}
     side(sc);
-    tg.addEventListener('click', function () { var c = !R.classList.contains('jside-c'); side(c); try { localStorage.setItem('jdj_side_c', c ? '1' : '0'); } catch (e) {} });
+    tg.addEventListener('click', function () { var c = !R.classList.contains('jside-c'); side(c); try { localStorage.setItem('jdj_side_c', c ? '1' : '0'); } catch (e) {}
+      /* 본문 폭이 바뀌므로 지도(map/ 의 resize → MAP.relayout)·그래프가 크기를 다시 재게 창 크기 바뀜 알림 */
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {} });
     /* 첫 화면은 맨 위 찾기 칸이 이미 있고, 지도는 머리줄이 꽉 차 있어 넣지 않음 */
     var hd = document.querySelector('header.top');
     if (hd && p !== B && !document.body.classList.contains('jm-full') && !hd.querySelector('.jsrch')) {
