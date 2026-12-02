@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
+<link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="집예보">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- 미래가치(value/) — 하단 탭 '미래가치'. UI/UX 1차 개편(engine #49, 대표 승인 2026-11-30) 계획서 4장 '미래가치 모음 화면'.
+     기존 화면으로 들어가는 문만 모은 화면이에요(새 계산·새 숫자 없음). 맨 위는 미래예측 준비 현황(assets/fc-soon.js — 단계 상태는 그 파일 한곳에서). -->
+<script src="../assets/pwa.js?v=3" defer></script>
+<script src="../assets/biz.js?v=3" defer></script>
+<script src="../assets/kchat.js?v=4" defer></script>
+<script src="../assets/fc-soon.js?v=2" defer></script>
+<title>미래가치 — 집예보</title>
+<link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/value/">
+<meta name="description" content="단지의 앞날을 따져 볼 때 쓰는 화면을 모았어요. 단지 시세·비교, 집값 요인 성적표, 과거 적중 기록, 점수 읽는 법, 주간 순위, 시장 온도.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="집예보">
+<meta property="og:title" content="미래가치 — 집예보">
+<meta property="og:description" content="집값 요인 성적표, 과거 적중 기록, 시장 온도를 한곳에 모았어요.">
+<meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/value/">
+<meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/default.png">
+<meta property="og:locale" content="ko_KR">
+<script>window.JDJ_CONFIG = { tool:'value', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
+<script src="../assets/track.js?v=3"></script>
+<script src="../assets/stat.js?v=8"></script>
+<script src="../assets/agents.js"></script>
+<script src="../assets/config.js?v=17"></script>
+<script src="../assets/auth.js?v=11"></script>
+<script src="../assets/tabbar.js?v=8" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/aplus.css?v=50">
+<link rel="stylesheet" href="../assets/layout.css?v=5">
+<style>
+body{background:var(--bg2,#F3F5F9)}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px 24px}
+.ahd{padding:24px 0 12px}
+.ahd h1{margin:0;font-size:26px;letter-spacing:-.8px}
+.ahd p{margin:6px 0 0;color:var(--sub2);font-size:15px;line-height:1.55}
+.vgrid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:4px}
+.ag{margin:0;padding:14px 16px 4px;background:#fff;border:1px solid var(--line);border-radius:20px}
+.ag h2{margin:0 0 2px;font-size:18px;font-weight:800;letter-spacing:-.4px}
+.ag>p{margin:0 0 4px;color:var(--sub2);font-size:14px;line-height:1.5}
+.arow{display:flex;align-items:center;gap:12px;min-height:62px;padding:10px 0;border-bottom:1px solid var(--line2);color:var(--text);text-decoration:none}
+.arow:last-child{border-bottom:0}
+.arow .ic{width:40px;height:40px;border-radius:12px;background:var(--blue-l);color:var(--blue);display:flex;align-items:center;justify-content:center;flex:none}
+.arow .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ag.gold .arow .ic{background:#FBF5E3;color:#6E520C}
+.arow .tx{flex:1;min-width:0}
+.arow b{display:block;font-size:16px;line-height:1.4}
+.arow small{display:block;font-size:14px;color:var(--sub2);line-height:1.45}
+.arow .go{color:#8B95A1;font-size:20px;flex:none}
+.arow:hover b{color:var(--blue)}
+.arow:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:12px}
+@media(min-width:768px){.vgrid{grid-template-columns:1fr 1fr}}
+@media(min-width:1024px){.ahd h1{font-size:32px}.vgrid{grid-template-columns:1fr 1fr 1fr}}
+</style>
+<script src="../assets/back.js?v=8" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>집예보</a>
+  <div class="badge plain">미래가치</div>
+</header>
+<main class="wrap">
+  <div class="ahd"><h1>미래가치</h1><p>단지의 앞날을 따져 볼 때 쓰는 화면을 모았어요. 예측은 과거 자료로 다시 계산한 적중 기록과 함께 보여 드리고, 효과가 없었던 조건도 숨기지 않아요.</p></div>
+  <section data-fc-soon data-base="../" aria-label="미래예측 준비 현황"></section>
+  <div class="vgrid">
+  <section class="ag" id="v-danji" aria-labelledby="v-danjiT"><h2 id="v-danjiT">단지 살펴보기</h2>
+    <a class="arow" href="../mine/" data-track="value_mine"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span><span class="tx"><b>내 집 시세</b><small>단지별 실거래 시세와 흐름</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="arow" href="../ask/" data-track="value_ask"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/></svg></span><span class="tx"><b>단지 비교</b><small>두세 단지 흐름을 나란히</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="arow" href="../map/" data-track="value_map"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span><span class="tx"><b>지도로 단지 찾기</b><small>단지 시세·전세가율을 지도에서</small></span><span class="go" aria-hidden="true">›</span></a>
+  </section>
+  <section class="ag" id="v-proof" aria-labelledby="v-proofT"><h2 id="v-proofT">근거와 기록</h2>
+    <a class="arow" href="../factors/" data-track="value_factors"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg></span><span class="tx"><b>집값 요인 성적표</b><small>알려진 조건마다 과거에 실제로 더 올랐는지</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="arow" href="../track/" data-track="value_track"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></svg></span><span class="tx"><b>예측 적중 기록</b><small>과거 자료로 다시 매겨 본 결과, 틀린 것까지</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="arow" href="../track/detail/" data-track="value_track_detail"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3v14H6z"/><path d="M9 11h6M9 15h6"/></svg></span><span class="tx"><b>상세 성적표</b><small>기간·지역별로 나눠 본 적중 기록</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="arow" href="../guide/method/" data-track="value_method"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.7-.9 1.3v.5"/><path d="M12 16.6h.01"/></svg></span><span class="tx"><b>점수 읽는 법</b><small>어떤 항목을 어떻게 보는지</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="arow" href="../guide/terms/" data-track="value_terms"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19.5V6a2 2 0 0 1 2-2h12v14H6a2 2 0 0 0-2 2z"/><path d="M8 8h6"/></svg></span><span class="tx"><b>용어 풀이</b><small>화면에 나오는 말을 쉽게</small></span><span class="go" aria-hidden="true">›</span></a>
+  </section>
+  <section class="ag" id="v-area" aria-labelledby="v-areaT"><h2 id="v-areaT">지역 흐름</h2>
+    <a class="arow" href="../rank/" data-track="value_rank"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M9 20V8h6v12"/><path d="M3 20v-7h6M15 11h6v9"/></svg></span><span class="tx"><b>주간 순위</b><small>구별 시세 변동과 순위</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="arow" href="../temp/" data-track="value_temp"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 10v7"/></svg></span><span class="tx"><b>시장 온도</b><small>우리 지역 아파트 시장 분위기</small></span><span class="go" aria-hidden="true">›</span></a>
+    <a class="arow" href="../weekly/" data-track="value_weekly"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span class="tx"><b>주간 실거래 동향</b><small>지난주 우리 지역 아파트값</small></span><span class="go" aria-hidden="true">›</span></a>
+  </section>
+  <section class="ag gold" id="v-more" aria-labelledby="v-moreT"><h2 id="v-moreT">더 자세히</h2>
+    <a class="arow" href="../premium/" data-track="value_premium"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3 3v14H6z"/><path d="M9 11h6M9 15h6"/></svg></span><span class="tx"><b>미래가치 상세 리포트</b><small>보유 기간별 근거·적중 기록 상세 · 유료</small></span><span class="go" aria-hidden="true">›</span></a>
+  </section>
+  </div>
+</main>
+<footer class="foot">국토교통부 실거래가 등 공공기관 공식 자료 기준<br>★ 집예보 · <a href="../">홈</a> · <a href="../about/">분석 방법</a></footer>
+</body>
+</html>
