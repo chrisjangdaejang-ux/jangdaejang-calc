@@ -56,6 +56,7 @@
       if (m.card) {
         const c = m.card;
         if (c.head) out.push(c.head);
+        if (c.ex) out.push(c.ex);   // 가정·예시 설명(예: '1주택으로 계산했어요')은 숫자보다 먼저 — 화면과 같은 조건으로 듣게
         (c.nums || []).slice(0, 3).forEach(n => { if (n && n.k && n.v != null) out.push(`${n.k} ${n.v}`); });
       } else if (m.t && m.t !== '…') out.push(m.t);
     });
@@ -143,10 +144,10 @@
     paintMode();
     seg.forEach(b => b.addEventListener('click', () => { setMode(b.dataset.m); paintMode(); if (stopB) stopB.hidden = true; }));
     if (stopB) stopB.addEventListener('click', () => { stop(); stopB.hidden = true; });
-    let busy = false;
+    let busy = false, REQ = 0;
     btn.addEventListener('click', async () => {
       if (busy) { abort(); return; }
-      stop(); msg.textContent = '';
+      stop(); msg.textContent = ''; const my = ++REQ;
       if (mode() === 'both') unlock();
       ls.set(NK, '1');
       busy = true; btn.classList.add('on'); btn.setAttribute('aria-label', '듣는 중 — 누르면 멈춰요');
@@ -160,10 +161,11 @@
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_ask', from: o.from || '', mode: mode() }); } catch (e) {}
       let say = null;
       try { say = await o.onVoice(text); } catch (e) { say = null; }
+      if (my !== REQ || doc.hidden) return;   // 기다리는 사이 화면을 숨겼거나 새로 물었으면 지난 답은 읽지 않음
       if (mode() === 'both' && say) { const t = toSpeech(say); if (t && speak(t, () => { if (stopB) stopB.hidden = true; }) && stopB) stopB.hidden = false; }
     });
     /* 화면을 떠나거나 숨기면 소리 멈춤 */
-    doc.addEventListener('visibilitychange', () => { if (doc.hidden) stop(); });
+    doc.addEventListener('visibilitychange', () => { if (doc.hidden) { REQ++; stop(); if (stopB) stopB.hidden = true; } });
     return { btn, bar };
   }
 

@@ -35,9 +35,9 @@ const said = V.fromChat([
   { who: 'me', t: '전세 만기 2월인데' },
   { who: 'bot', t: '…', typing: 1 },
   { who: 'bot', t: '알겠어요. ‘전세 만기’ 기준으로 바로 계산해 볼게요.' },
-  { who: 'bot', t: '', card: { head: '재계약이 유리해 보여요', nums: [{ k: '같은 동 보증금 중간값', v: '4억 1,000만 원' }, { k: '내 보증금', v: '3억 8,000만 원' }, { k: '차이', v: '+3,000만 원' }, { k: '넷째', v: 'x' }] } }
+  { who: 'bot', t: '', card: { head: '재계약이 유리해 보여요', ex: '집이 1채라고 보고 계산했어요', nums: [{ k: '같은 동 보증금 중간값', v: '4억 1,000만 원' }, { k: '내 보증금', v: '3억 8,000만 원' }, { k: '차이', v: '+3,000만 원' }, { k: '넷째', v: 'x' }] } }
 ]);
-t(said.length === 5 && said[0].startsWith('알겠어요') && said[1] === '재계약이 유리해 보여요' && !said.includes('넷째 x'), '대화 답 읽을 문장: ' + JSON.stringify(said));
+t(said.length === 6 && said[0].startsWith('알겠어요') && said[1] === '재계약이 유리해 보여요' && said[2] === '집이 1채라고 보고 계산했어요' && !said.includes('넷째 x'), '대화 답 읽을 문장: ' + JSON.stringify(said));
 
 // 읽기
 t(V.speak('안녕하세요') === true && spoken.pop() === '안녕하세요', '소리로 읽기');
@@ -55,6 +55,7 @@ for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const iv = h.indexOf('voice.js?v='), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
+t(/if \(my !== REQ \|\| doc\.hidden\) return;/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤 끝난 답은 읽지 않음');
 const cfg = fs.readFileSync(path.join(__dirname, '..', 'assets', 'config.js'), 'utf8');
 t(/VOICE_ENABLED: (false|true),/.test(cfg), 'config 스위치');
 
