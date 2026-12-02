@@ -139,7 +139,7 @@
       /* 맞춤 권유 한 줄 */
       '.bcta-n{position:relative;display:block;margin:16px 0;max-width:100%}' +
       '.bcta-n[hidden]{display:none!important}' +
-      '.bcta-n .bn-a{display:flex;align-items:center;gap:12px;padding:12px 40px 12px 14px;border-radius:14px;background:#FFF9EA;border:1px solid #EED9A4;color:#191F28;text-decoration:none}' +
+      '.bcta-n .bn-a{display:flex;align-items:center;gap:12px;padding:12px 44px 12px 14px;border-radius:14px;background:#FFF9EA;border:1px solid #EED9A4;color:#191F28;text-decoration:none}' +
       '.bcta-n .bn-a:hover{border-color:#D9B95C}' +
       '.bcta-n .bn-ic{flex:none;width:36px;height:36px;border-radius:10px;background:#FFE7A8;display:inline-flex;align-items:center;justify-content:center}' +
       '.bcta-n .bn-ic svg{width:21px;height:21px;fill:none;stroke:#9A6B00;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}' +
@@ -147,7 +147,7 @@
       '.bcta-n .bn-t b{font-size:15px;font-weight:800;line-height:1.4;word-break:keep-all}' +
       '.bcta-n .bn-t small{font-size:12.5px;color:#4E5968;line-height:1.45;word-break:keep-all}' +
       '.bcta-n .bn-go{flex:none;font-size:13.5px;font-weight:800;color:#4338CA;white-space:nowrap}' +
-      '.bcta-n .bn-x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;background:none;color:#5F6B7A;font-size:20px;line-height:1;border-radius:8px;cursor:pointer}' +
+      '.bcta-n .bn-x{position:absolute;top:0;right:0;width:var(--touch,44px);height:var(--touch,44px);border:0;background:none;color:#5F6B7A;font-size:20px;line-height:1;border-radius:12px;cursor:pointer}' +   /* 누르는 칸 44px(#79) — × 자리는 예전(30px, 위·오른쪽 6px)과 같은 곳 */
       '.bcta-n .bn-x:hover{background:rgba(0,0,0,.05)}' +
       '@media(max-width:420px){.bcta-n .bn-go{display:none}}' +
       /* 관심 단지 알림 줄 안 한 줄 */
