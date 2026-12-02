@@ -1,3 +1,4 @@
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');   /* 글꼴 Pretendard(대표 결정 2026-11-30, #49 — 무료 글꼴, 못 받으면 아래 Noto Sans KR·기기 글꼴로 그대로 보임) */
 /* 집예보 공통 디자인 (docs/design_guide.md '0. 색' — 2026-11-26 로고 남색으로 통일)
    - 바탕 흰색, 본문 짙은 회색, 강조는 집예보 남색 #4338CA(누를 수 있는 것), 오름 빨강·내림 파랑은 숫자에만, 금색은 로고 별·배지·점수 링 같은 작은 장식에만.
    - 각 페이지의 예전 색 이름(--cream, --olive …)은 아래에서 새 색으로 이어 주므로 페이지 안의 규칙은 그대로 동작한다. */
@@ -12,10 +13,13 @@
   --cream:#FFFFFF; --cream2:#F2F4F6; --olive:#4338CA; --olive2:#4338CA;
   --gold:#B8942A; --gold2:#EEEDFB; --ink:#191F28; --muted:#4E5968;
   --red:#C2410C; --green:#0E7A4F; --amber:#9A5B00; --card:#FFFFFF;
+  /* UI 1차 개편(#49) 공통 값: 화면 바탕 회색 + 카드 흰색, 누르는 칸 최소 높이, 글꼴 */
+  --page:#F3F5F9; --touch:44px;
+  --font:'Pretendard Variable',Pretendard,'Noto Sans KR',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:#fff;color:var(--text);font-family:'Noto Sans KR',system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;word-break:keep-all}
+body{margin:0;background:#fff;color:var(--text);font-family:var(--font);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;word-break:keep-all}
 a{color:var(--blue)}
 :focus-visible{outline:3px solid rgba(67,56,202,.45);outline-offset:2px}
 
