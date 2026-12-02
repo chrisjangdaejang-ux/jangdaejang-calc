@@ -26,8 +26,9 @@
   function canListen() { return !!Rec(); }
   function canSpeak() { return !!(root.speechSynthesis && root.SpeechSynthesisUtterance); }
   /* 답 방식: both = 소리+글(기본), text = 글만 */
-  function mode() { return ls.get(MK) === 'text' ? 'text' : 'both'; }
-  function setMode(m) { ls.set(MK, m === 'text' ? 'text' : 'both'); if (m === 'text') stop(); }
+  let MODE = null;   // 지금 고른 방식은 메모리에 — 기기 저장이 막힌 브라우저(사생활 보호 모드 등)에서도 '글만'이 지켜지게. 저장은 다음 방문용
+  function mode() { if (MODE) return MODE; return ls.get(MK) === 'text' ? 'text' : 'both'; }
+  function setMode(m) { MODE = m === 'text' ? 'text' : 'both'; ls.set(MK, MODE); if (MODE === 'text') stop(); }
 
   /* 읽기 좋은 말로: 기호·단위를 소리 내기 쉬운 말로, 너무 길면 앞부분만(나머지는 화면 글로) */
   function toSpeech(parts, max) {

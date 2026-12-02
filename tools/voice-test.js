@@ -21,6 +21,11 @@ t(V.attach({ form: {}, input: {}, doc: {} }) === null, '지원 안 하면 attach
 t(V.mode() === 'both', '기본 답 방식 = 소리+글');
 V.setMode('text'); t(V.mode() === 'text' && store.jdjVoiceMode === 'text', '글만 선택 기억');
 V.setMode('both'); t(V.mode() === 'both', '소리+글로 되돌림');
+const saveGet = global.localStorage.getItem, saveSet = global.localStorage.setItem;
+global.localStorage.getItem = () => { throw new Error('blocked'); }; global.localStorage.setItem = () => { throw new Error('blocked'); };
+V.setMode('text'); t(V.mode() === 'text', '기기 저장이 막혀도 글만 선택 유지');
+V.setMode('both'); t(V.mode() === 'both', '기기 저장이 막혀도 되돌림 유지');
+global.localStorage.getItem = saveGet; global.localStorage.setItem = saveSet;
 
 // 읽기 좋은 말
 const s1 = V.toSpeech(['헬리오시티 84㎡ 최근 시세', '가격 범위 12억~14억', '1년 변화 +3.2%p']);
