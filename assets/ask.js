@@ -67,6 +67,7 @@
     + '.jask .pop .chip{min-height:44px;font-size:14px;font-weight:600}'
     + '.jask .tp{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:14px;border-radius:14px;background:#fff;border:1.5px solid #4338CA;text-decoration:none;color:#191F28}'
     + '.jask .tp b{font-size:16px;font-weight:800;color:#3730A3}.jask .tp small{font-size:13.5px;color:#4E5968;line-height:1.5}.jask .tp:hover{background:#F5F4FD}'
+    + '.jask .vc small{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;color:#3E4754}.jask .vc small strong{color:#191F28}.jask .vc .vcn{display:block;font-size:12.5px;color:#6B7684;margin-top:4px}'
     + '.jask .note{font-size:13px;color:#4E5968;margin:10px 0 0;line-height:1.5}'
     + '@media(max-width:420px){.jask{padding:16px 14px}.jask form button{padding:0 14px}}';
   function css() { if (document.getElementById('jaskCss')) return; const s = document.createElement('style'); s.id = 'jaskCss'; s.textContent = CSS; document.head.appendChild(s); }
@@ -87,7 +88,40 @@
       <p class="note">국토교통부 실거래가와 공공 데이터를 정해진 규칙으로 계산해 보여 드려요. 입력한 문장은 저장하거나 보내지 않아요.</p>`;
     const f = el.querySelector('form'), q = el.querySelector('input'), msg = el.querySelector('.msg'), cbox = el.querySelector('.cands'), pop = el.querySelector('.pop');
     const say = (t, err) => { msg.textContent = t || ''; msg.classList.toggle('err', !!err); };
-    let RUN = 0, CUR = null;
+    let RUN = 0, CUR = null, VOICE = false, LAST_SAY = null;
+    /* 말로 물은 단지 1곳: 화면을 넘기지 않고 이 자리에 요약 카드(소리로 읽을 수 있게 — 휴대폰은 새 화면에서 소리를 못 냄) */
+    async function voiceCard(d, hint) {
+      const A = root.JDJ_ASK_CORE, M = root.JDJ_MINE;
+      say(`${d.apt} 시세를 계산하는 중이에요…`);
+      let f = null;
+      try {
+        await index();
+        const j = await get('g' + d.code, DATA + 'price/' + d.code + '.json');
+        const rows = (j.units || []).filter(x => x[0] === d.code && x[1] === d.dong && x[2] === d.apt);
+        const band = A.pickBand({ bands: rows }, hint);
+        const u = rows.find(x => x[3] === band && (!d.jibun || String(x[8]) === String(d.jibun))) || rows.find(x => x[3] === band);
+        f = A.voiceFacts(d.apt, u, IX.months, M);
+      } catch (e) { f = null; }
+      const url = A.target([{ d, band: hint ? A.pickBand(d, hint) : '' }], hint, from);
+      if (!f) { say(`${d.apt} 시세를 바로 계산하지 못했어요. 아래 단추로 단지 화면을 열어 주세요.`); cbox.innerHTML = `<a class="tp" href="${esc(url)}"><b>${esc(d.apt)} 시세 화면 열기 ›</b></a>`; return say_(msg.textContent); }
+      say('');
+      cbox.innerHTML = `<div class="tp vc" role="region" aria-label="${esc(f.head)} 요약"><b>${esc(f.head)}</b>${f.nums.map(n => `<small><span>${esc(n.k)}</span> <strong>${esc(n.v)}</strong></small>`).join('')}`
+        + `<small class="vcn">국토교통부 실거래 기준 지난 기록이에요(앞으로의 전망이 아니에요)${f.stale ? ' · 최근 달 거래가 없어 그 전 달 값' : ''}.</small></div>`
+        + `<a class="tp" href="${esc(url)}" data-track="ask_voice_more"><b>${esc(d.apt)} 자세히 보기 ›</b><small>평형별 시세·그래프·전세·같은 동 비교</small></a>`;
+      if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_card', from }); } catch (e) {}
+      return say_(f.say);
+    }
+    const say_ = t => { LAST_SAY = t; return t; };
+    /* 단지가 정해졌을 때: 말로 물었고 1곳이면 카드, 아니면 화면 이동 */
+    function finish(picks, hint) {
+      if (VOICE && picks.length === 1) {
+        const p = voiceCard(picks[0], hint);
+        /* 후보 단추를 눌러 고른 경우(누른 순간이라 소리 가능)는 여기서 바로 읽기 */
+        if (!finish.inRun) p.then(t => { const V = root.JDJ_VOICE; if (t && V && V.mode() === 'both') V.speak(V.toSpeech(t)); });
+        return p;
+      }
+      go(picks, hint);
+    }
 
     function go(picks, hint) {
       const A = root.JDJ_ASK_CORE;
@@ -106,7 +140,7 @@
     function paint() {
       const r = CUR; if (!r) { cbox.innerHTML = ''; return; }
       const open = r.segs.map((s, i) => [s, i]).filter(([s]) => !s.chosen);
-      if (!open.length) { go(r.segs.map(s => s.chosen), r.hint); return; }
+      if (!open.length) { finish(r.segs.map(s => s.chosen), r.hint); return; }
       say(`${open.length === r.segs.length && r.segs.length === 1 ? '' : '찾은 단지: ' + r.segs.filter(s => s.chosen).map(s => s.chosen.apt).join(', ') + '. '}아래에서 어느 단지인지 골라 주세요.`);
       cbox.innerHTML = open.map(([s, i]) => `<div class="cg"><b>‘${esc(s.q)}’ — 어느 단지인가요?</b><div class="row">${s.cands.map((d, k) => `<button type="button" class="chip" data-s="${i}" data-k="${k}">${label(d)}</button>`).join('')}</div></div>`).join('');
     }
@@ -184,12 +218,16 @@
       r.segs.forEach(s => { s.chosen = s.pick || (s.cands.length === 1 ? s.cands[0] : null); });
       CUR = r;
       if (r.more) say(`단지는 한 번에 ${root.JDJ_ASK_CORE.MAX}곳까지 비교해요. 앞의 ${root.JDJ_ASK_CORE.MAX}곳으로 보여 드릴게요.`);
-      if (r.segs.every(s => s.chosen)) { say(r.segs.length === 1 ? `${r.segs[0].chosen.apt} 시세 화면으로 이동해요…` : `${r.segs.map(s => s.chosen.apt).join(', ')} 비교 화면으로 이동해요…`); go(r.segs.map(s => s.chosen), r.hint); return; }
+      if (r.segs.every(s => s.chosen)) {
+        if (VOICE && r.segs.length === 1) { finish.inRun = true; try { await finish([r.segs[0].chosen], r.hint); } finally { finish.inRun = false; } return; }
+        say(r.segs.length === 1 ? `${r.segs[0].chosen.apt} 시세 화면으로 이동해요…` : `${r.segs.map(s => s.chosen.apt).join(', ')} 비교 화면으로 이동해요…`); go(r.segs.map(s => s.chosen), r.hint); return;
+      }
       paint();
     }
     f.addEventListener('submit', e => { e.preventDefault(); run(q.value); });
     /* 말로 묻기: 말한 문장으로 같은 찾기 — 화면에 남는 안내 문장을 소리로도(단지 화면으로 넘어가면 그 화면 글로) */
-    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: f, input: q, from, onVoice: async v => { await run(v); return msg.textContent || (cbox.textContent || '').trim().slice(0, 120); } });
+    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: f, input: q, from, onVoice: async v => { VOICE = true; LAST_SAY = null; await run(v); return LAST_SAY || msg.textContent || (cbox.textContent || '').trim().slice(0, 120); } });
+    f.addEventListener('submit', () => { VOICE = false; }, true);   // 글로 적어 보내면 예전처럼 화면 이동
 
     /* 많이 찾는 단지: 실제 조회 집계만(최소 조회 수 이상), 없으면 예시 질문 */
     function exChips() {
@@ -202,7 +240,7 @@
       if (!items.length) return;
       pop.innerHTML = `<span>많이 찾는 단지<small style="font-weight:500"> (${esc(j.period || '최근 집계')})</small></span>` + items.map(x => `<button type="button" class="chip" data-q="${esc(x.apt)}">${esc(x.apt)}</button>`).join('');
     }).catch(() => {});
-    pop.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; q.value = b.dataset.q; run(b.dataset.q); });
+    pop.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; VOICE = false; q.value = b.dataset.q; run(b.dataset.q); });
     return { run };
   }
   root.JDJ_ASK = { mount, ask, groups: () => GROUPS, index };

@@ -420,7 +420,27 @@
     return Object.values(IX.sgg || {}).some(v => v && v.name && (v.name === w || v.name.split(' ').pop() === w || v.name.replace(/\s/g, '') === w || v.name.split(' ').pop() === w + '구'));
   }
 
-  const API = { TOPICS, topic, topicWord, regionOf, regionWord, MAX, ymText, ageText, pctDiff, turnover, winner, monthsBetween, offSeries, chartData, STOP, ALIAS, clean, bandHint, exact, search, segment, resolve, parse, pickBand, keyOf, parseKey, packList, unpackList, target, avgDeal, jeonseOf, summary, shareHead, pctTop };
+  /* 말로 물은 단지 1곳 요약(음성 2차, 대표 결정 2026-12-02): 같은 화면 카드 + 읽을 문장.
+     지금까지의 실거래 사실만(최근 시세·1년 변화·1년 범위·1년 거래 수) — 미래가치·전망은 넣지 않음(종합 점수 비공개).
+     u = 구 시세 파일(price/{구}.json)의 그 단지·평형 행, months = index.json months, M = mine-core */
+  function voiceFacts(apt, u, months, M) {
+    if (!u || !Array.isArray(u[6]) || !M) return null;
+    const sm = M.bandSummary(u, months); if (!sm || !(sm.price > 0)) return null;
+    const ym = s => s ? `${String(s).slice(0, 4)}년 ${+String(s).slice(4, 6)}월` : '';
+    const nums = [{ k: '최근 시세', v: M.won(sm.price) + (sm.at ? ` (${ym(sm.at)} 기준)` : '') }];
+    const say = [`${apt} ${sm.band} 최근 시세는 ${M.won(sm.price)}이에요${sm.at ? `. ${ym(sm.at)} 실거래 기준이에요` : ''}.`];
+    if (sm.ch1 && isFinite(sm.ch1.pct)) {
+      const p = Math.round(sm.ch1.pct * 1000) / 10;
+      nums.push({ k: '1년 전보다', v: p === 0 ? '변화 없음' : `${p > 0 ? '+' : ''}${p}%` });
+      say.push(p === 0 ? '1년 전과 같은 수준이에요.' : `1년 전보다 ${Math.abs(p)}% ${p > 0 ? '올랐' : '내렸'}어요.`);
+    }
+    if (sm.range && sm.range.lo > 0 && sm.range.hi > sm.range.lo) nums.push({ k: '최근 1년 범위', v: `${M.won(sm.range.lo)} ~ ${M.won(sm.range.hi)}` });
+    nums.push({ k: '최근 1년 거래', v: `${(sm.cnt12 || 0).toLocaleString('ko-KR')}건` });
+    say.push(`최근 1년 거래는 ${(sm.cnt12 || 0).toLocaleString('ko-KR')}건이에요.`);
+    return { head: `${apt} ${sm.band}`, nums, say, at: sm.at, stale: !!sm.stale };
+  }
+
+  const API = { voiceFacts, TOPICS, topic, topicWord, regionOf, regionWord, MAX, ymText, ageText, pctDiff, turnover, winner, monthsBetween, offSeries, chartData, STOP, ALIAS, clean, bandHint, exact, search, segment, resolve, parse, pickBand, keyOf, parseKey, packList, unpackList, target, avgDeal, jeonseOf, summary, shareHead, pctTop };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ASK_CORE = API;
 })(typeof self !== 'undefined' ? self : this);

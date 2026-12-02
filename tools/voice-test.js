@@ -66,3 +66,24 @@ t(/VOICE_ENABLED: (false|true),/.test(cfg), 'config 스위치');
 
 console.log(`voice: ${ok} ok, ${bad} fail`);
 if (bad) process.exit(1);
+
+/* 음성 2차: 단지 1곳 요약 카드(실거래 사실만, 전망 없음) */
+{
+  const M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js');
+  const months = Array.from({ length: 24 }, (_, i) => { const t = 2024 * 12 + 10 + i; return String(Math.floor(t / 12)) + String(t % 12 + 1).padStart(2, '0'); });   // 2024-11 ~ 2026-10
+  const s = months.map((_, i) => 4000 + i * 10);           // 평당가(만원/3.3㎡) 꾸준히 오름
+  const cnt = months.map(() => String.fromCharCode(48 + 2)).join('');   // 달마다 2건
+  const u = ['11710', '잠실동', '테스트엘스', '84㎡대', 84.8, 48, s, cnt, '19'];
+  const f = A.voiceFacts('테스트엘스', u, months, M);
+  t(f && f.head === '테스트엘스 84㎡대', '카드 제목');
+  t(f && f.nums[0].k === '최근 시세' && /억/.test(f.nums[0].v), '최근 시세 금액: ' + (f && f.nums[0].v));
+  t(f && f.nums.some(n => n.k === '1년 전보다' && /^\+/.test(n.v)), '1년 변화 + 표시');
+  t(f && f.nums.some(n => n.k === '최근 1년 거래' && n.v === '24건'), '1년 거래 수');
+  t(f && f.say.join(' ').includes('올랐어요') && !/전망|오를 |예상|미래/.test(f.say.join(' ')), '읽을 문장: 지난 사실만, 전망 없음');
+  t(A.voiceFacts('x', null, months, M) === null && A.voiceFacts('x', ['a', 'b', 'c', '84㎡대', 84, 0, null, ''], months, M) === null, '자료 없으면 카드 없음(지어내지 않음)');
+  const ask = fs.readFileSync(path.join(__dirname, '..', 'assets', 'ask.js'), 'utf8');
+  t(/VOICE && r\.segs\.length === 1/.test(ask) && /앞으로의 전망이 아니에요/.test(ask), '말로 물은 단지 1곳은 같은 화면 카드 + 전망 아님 표시');
+  t(/submit', \(\) => \{ VOICE = false; \}/.test(ask), '글로 적어 보내면 예전처럼 화면 이동');
+  console.log(`voice(카드): ${ok} ok, ${bad} fail`);
+  if (bad) process.exit(1);
+}
