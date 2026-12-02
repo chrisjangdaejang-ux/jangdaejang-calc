@@ -88,20 +88,22 @@
       <p class="note">국토교통부 실거래가와 공공 데이터를 정해진 규칙으로 계산해 보여 드려요. 입력한 문장은 저장하거나 보내지 않아요.</p>`;
     const f = el.querySelector('form'), q = el.querySelector('input'), msg = el.querySelector('.msg'), cbox = el.querySelector('.cands'), pop = el.querySelector('.pop');
     const say = (t, err) => { msg.textContent = t || ''; msg.classList.toggle('err', !!err); };
-    let RUN = 0, CUR = null, VOICE = false, LAST_SAY = null;
+    let RUN = 0, CUR = null, VOICE = false, LAST_SAY = null, VC = null;
     /* 말로 물은 단지 1곳: 화면을 넘기지 않고 이 자리에 요약 카드(소리로 읽을 수 있게 — 휴대폰은 새 화면에서 소리를 못 냄) */
-    async function voiceCard(d, hint) {
+    async function voiceCard(d, hint, my) {
       const A = root.JDJ_ASK_CORE, M = root.JDJ_MINE;
       say(`${d.apt} 시세를 계산하는 중이에요…`);
       let f = null;
       try {
         await index();
         const j = await get('g' + d.code, DATA + 'price/' + d.code + '.json');
-        const rows = (j.units || []).filter(x => x[0] === d.code && x[1] === d.dong && x[2] === d.apt);
+        /* 같은 동·같은 이름이라도 지번이 다르면 다른 단지 — 고른 단지(지번)의 행만, 없으면 자료 없음(다른 단지로 대신하지 않음) */
+        const rows = (j.units || []).filter(x => x[0] === d.code && x[1] === d.dong && x[2] === d.apt && (!d.jibun || String(x[8]) === String(d.jibun)));
         const band = A.pickBand({ bands: rows }, hint);
-        const u = rows.find(x => x[3] === band && (!d.jibun || String(x[8]) === String(d.jibun))) || rows.find(x => x[3] === band);
+        const u = rows.find(x => x[3] === band);
         f = A.voiceFacts(d.apt, u, IX.months, M);
       } catch (e) { f = null; }
+      if (my !== RUN) return null;   // 시세를 받는 사이 새로 물었으면 지난 카드로 덮어쓰지 않음
       const url = A.target([{ d, band: hint ? A.pickBand(d, hint) : '' }], hint, from);
       if (!f) { say(`${d.apt} 시세를 바로 계산하지 못했어요. 아래 단추로 단지 화면을 열어 주세요.`); cbox.innerHTML = `<a class="tp" href="${esc(url)}"><b>${esc(d.apt)} 시세 화면 열기 ›</b></a>`; return say_(msg.textContent); }
       say('');
@@ -115,9 +117,9 @@
     /* 단지가 정해졌을 때: 말로 물었고 1곳이면 카드, 아니면 화면 이동 */
     function finish(picks, hint) {
       if (VOICE && picks.length === 1) {
-        const p = voiceCard(picks[0], hint);
-        /* 후보 단추를 눌러 고른 경우(누른 순간이라 소리 가능)는 여기서 바로 읽기 */
-        if (!finish.inRun) p.then(t => { const V = root.JDJ_VOICE; if (t && V && V.mode() === 'both') V.speak(V.toSpeech(t)); });
+        const p = voiceCard(picks[0], hint, RUN);
+        /* 후보 단추를 눌러 고른 경우(누른 순간이라 소리 가능)는 여기서 읽기 — 음성 제어와 같은 규칙(멈추기 단추·화면 숨김·새 요청) */
+        if (!finish.inRun && VC) { const tok = VC.begin(); p.then(t => VC.speakFor(tok, t)); }
         return p;
       }
       go(picks, hint);
@@ -226,7 +228,7 @@
     }
     f.addEventListener('submit', e => { e.preventDefault(); run(q.value); });
     /* 말로 묻기: 말한 문장으로 같은 찾기 — 화면에 남는 안내 문장을 소리로도(단지 화면으로 넘어가면 그 화면 글로) */
-    if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: f, input: q, from, onVoice: async v => { VOICE = true; LAST_SAY = null; await run(v); return LAST_SAY || msg.textContent || (cbox.textContent || '').trim().slice(0, 120); } });
+    if (root.JDJ_VOICE) VC = root.JDJ_VOICE.attach({ form: f, input: q, from, onVoice: async v => { VOICE = true; LAST_SAY = null; await run(v); return LAST_SAY || msg.textContent || (cbox.textContent || '').trim().slice(0, 120); } });
     f.addEventListener('submit', () => { VOICE = false; }, true);   // 글로 적어 보내면 예전처럼 화면 이동
 
     /* 많이 찾는 단지: 실제 조회 집계만(최소 조회 수 이상), 없으면 예시 질문 */
