@@ -1,7 +1,10 @@
 /* 집예보 하단 탭(휴대폰·PC 공통): 홈 · 지도 · 미래가치 · 내 집 · 전체 (5개를 넘기지 않음)
    UI/UX 1차 개편(대표 승인 2026-11-30, engine #49 계획서 4장): '고민 찾기' 칸을 빼고 '미래가치'(value/ 모음 화면)를 넣음.
    고민 찾기는 모든 화면 머리줄 오른쪽 '찾기' 버튼(돋보기)으로 옮김 — 누르면 첫 화면 찾기 칸(./#q, 길잡이가 켜지면 solve/)으로.
-   <script src="assets/tabbar.js?v=8" defer></script> 만 넣으면 휴대폰은 화면 맨 아래, PC(1024px 이상)는 머리줄 로고 오른쪽에 붙는다(지금 화면 탭은 보라).
+   <script src="assets/tabbar.js?v=9" defer></script> 만 넣으면 휴대폰은 화면 맨 아래, PC(1024px 이상)는 왼쪽 세로 메뉴가 된다(지금 화면 탭은 보라).
+   PC 세로 메뉴(#49 ③, 계획서 '왼쪽 세로 메뉴(접기 가능)'): 1024~1279px은 좁은 줄(그림 위 글자, 76px), 1280px 이상은 넓은 메뉴(200px)이고
+   맨 아래 '메뉴 접기'로 좁은 줄로 바꿀 수 있다(이 기기에만 기억 — localStorage jdj_side_c). 본문은 body 왼쪽 여백만큼 오른쪽으로 비켜난다.
+   머리줄 '찾기'는 PC에서 검색창 모양(돋보기 + '단지·고민 찾기')으로 넓힌다 — 누르면 휴대폰과 같은 곳으로 간다.
    본문이 탭에 가리지 않게 body 아래 여백을 탭 높이만큼 더한다. 지도 화면은 body.jm-full 로 여백 대신 지도 높이에서 뺀다. */
 (function () {
   'use strict';
@@ -31,30 +34,43 @@
       '.jtab a.on{color:#4338CA}.jtab a.on svg{stroke-width:2.3}' +
       'body.jtab-pad{padding-bottom:calc(58px + env(safe-area-inset-bottom))}' +
       '.jdjpwa{bottom:calc(70px + env(safe-area-inset-bottom))!important}' +
-      '@media print{.jtab{display:none}}' +
+      '.jside-t{display:none}@media print{.jtab{display:none}}' +
       /* 머리줄 '찾기'(통합 검색 입구): 누르는 칸 44px, 휴대폰은 돋보기만, PC는 글자 함께 */
       '.jtop-s>.brand{margin-right:auto}.jtop-s>.badge{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jsrch{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;margin:-4px -6px -4px 0;padding:0 10px;border-radius:12px;color:#333D4B;text-decoration:none;font-size:15px;font-weight:700}' +
       '.jsrch svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}.jsrch span{position:absolute;left:-9999px}.jsrch:hover{background:#F2F4F6}.jsrch:focus-visible{outline:3px solid #4338CA;outline-offset:-3px}' +
       '@media(max-width:400px){.jtop-s{gap:8px}.jtop-s .jdj-right{gap:4px}}@media(min-width:1024px){.jsrch{margin-right:0;padding:0 14px;background:#F2F4F6}.jsrch span{position:static}.jsrch svg{width:18px;height:18px}}@media print{.jsrch{display:none}}' +
-      /* PC(1024px 이상): 아래 탭 대신 머리줄 안 로고 오른쪽에 가로 메뉴(docs/design_guide.md) */
-      '@media(min-width:1024px){.jtab{top:0;bottom:auto;left:150px;right:auto;height:68px;padding:0;background:none;border:0;backdrop-filter:none;z-index:45}' +
-      '.jtab nav{max-width:none;gap:2px;align-items:center}.jtab a{flex:none;flex-direction:row;gap:6px;min-height:44px;padding:0 12px;border-radius:10px;font-size:15px}' +
-      '.jtab a svg{width:18px;height:18px}.jtab a:hover{background:#F2F4F6}.jtab a.on{background:#EEEDFB}' +
-      'body.jtab-pad{padding-bottom:0}.jdjpwa{bottom:16px!important}}' +
-      '@media(min-width:1024px) and (max-width:1279px){.jtab a svg{display:none}.jtab a{padding:0 10px}}@media print{.jtab{display:none}body.jtab-pad{padding-bottom:0}}';
+      /* PC(1024px 이상): 아래 탭 대신 왼쪽 세로 메뉴. --jsw = 메뉴 폭(본문 왼쪽 여백과 같음) */
+      '@media(min-width:1024px){:root{--jsw:76px}.jtab{top:0;bottom:0;right:auto;width:var(--jsw);flex-direction:column;justify-content:flex-start;padding:12px 8px;background:#fff;border-top:0;border-right:1px solid #E5E8EB;backdrop-filter:none;z-index:45;overflow-y:auto;overscroll-behavior:contain}' +
+      '.jtab nav{flex-direction:column;max-width:none;gap:4px}.jtab a{flex:none;min-height:60px;padding:6px 2px;border-radius:12px;font-size:12.5px;gap:4px}' +
+      '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:#F2F4F6}.jtab a.on{background:#EEEDFB}' +
+            'body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:var(--jsw)}.jdjpwa{bottom:16px!important}' +
+      '.jsrch{min-width:240px;justify-content:flex-start;gap:8px;padding:0 16px;border:1px solid #E5E8EB;border-radius:999px;background:#F2F4F6;color:#4E5968;font-weight:500}.jsrch:hover{background:#E9ECEF}}' +
+      '@media(min-width:1280px){:root{--jsw:200px}.jtab{padding:12px}.jtab a{flex-direction:row;justify-content:flex-start;min-height:48px;padding:0 14px;gap:12px;font-size:15.5px}' +
+      '.jside-t{display:flex;align-items:center;gap:10px;margin-top:auto;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:#4E5968;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left}' +
+      '.jside-t:hover{background:#F2F4F6}.jside-t:focus-visible{outline:3px solid #4338CA;outline-offset:-3px}.jside-t svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}' +
+      'html.jside-c{--jsw:76px}html.jside-c .jtab{padding:12px 8px}html.jside-c .jtab a{flex-direction:column;justify-content:center;min-height:60px;padding:6px 2px;gap:4px;font-size:12.5px}' +
+      'html.jside-c .jside-t{justify-content:center;padding:0}html.jside-c .jside-t span{position:absolute;left:-9999px}html.jside-c .jside-t svg{transform:scaleX(-1)}}' +
+      '@media print{.jtab{display:none}body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:0}}';
     document.head.appendChild(st);
     var w = document.createElement('div'); w.className = 'jtab';
     w.innerHTML = '<nav aria-label="주요 화면">' + T.map(function (t) {
       var on = t[0] === cur;
       return '<a href="' + B + t[0] + '" data-track="' + t[3] + '"' + (on ? ' class="on" aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + t[2] + '</svg>' + t[1] + '</a>';
-    }).join('') + '</nav>';
+    }).join('') + '</nav>' +
+      '<button type="button" class="jside-t" data-track="side_toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/><path d="M19 5v14"/></svg><span>메뉴 접기</span></button>';
     document.body.appendChild(w);
+    /* PC 넓은 화면: 메뉴 접기·펼치기(이 기기에만 기억) */
+    var R = document.documentElement, tg = w.querySelector('.jside-t');
+    function side(c) { R.classList.toggle('jside-c', c); tg.setAttribute('aria-expanded', c ? 'false' : 'true'); tg.setAttribute('aria-label', c ? '메뉴 펼치기' : '메뉴 접기'); tg.querySelector('span').textContent = c ? '메뉴 펼치기' : '메뉴 접기'; }
+    var sc = false; try { sc = localStorage.getItem('jdj_side_c') === '1'; } catch (e) {}
+    side(sc);
+    tg.addEventListener('click', function () { var c = !R.classList.contains('jside-c'); side(c); try { localStorage.setItem('jdj_side_c', c ? '1' : '0'); } catch (e) {} });
     /* 첫 화면은 맨 위 찾기 칸이 이미 있고, 지도는 머리줄이 꽉 차 있어 넣지 않음 */
     var hd = document.querySelector('header.top');
     if (hd && p !== B && !document.body.classList.contains('jm-full') && !hd.querySelector('.jsrch')) {
       var a = document.createElement('a');
       a.className = 'jsrch'; a.href = gon() ? B + 'solve/' : B + '#q'; a.setAttribute('data-track', 'top_search'); a.setAttribute('aria-label', '단지·고민 찾기');
-      a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><span>찾기</span>';
+      a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><span>단지·고민 찾기</span>';
       hd.classList.add('jtop-s'); hd.appendChild(a);
     }
     if (!document.body.classList.contains('jm-full')) document.body.classList.add('jtab-pad');
