@@ -864,8 +864,11 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     chatCss(); document.body.classList.add('gchat-on');   // 대화 중에는 아래 탭 줄을 숨겨 입력창이 가려지지 않게
     let ST = null, LOG = [];
     /* 대화 기록은 이 기기에만 30일 — 지난 기록은 읽지 않고 바로 지움(개인정보처리방침 '대화 기록'과 같은 기간) */
-    try { const sv = jget(CK); if (sv && sv.st && Date.now() - (sv.t || 0) < 30 * 864e5) { ST = sv.st; LOG = sv.log || []; } else if (sv) ls.del(CK); } catch (e) {}
-    const save = () => ls.set(CK, JSON.stringify({ st: ST, log: LOG.slice(-60), t: Date.now() }));
+    try { const sv = jget(CK), now = Date.now(); if (sv && sv.st && now - (sv.t || 0) < 30 * 864e5) { ST = sv.st; LOG = (sv.log || []).map(m => m && !m.at ? Object.assign(m, { at: sv.t || now }) : m).filter(m => m && m.at >= now - 30 * 864e5); } else if (sv) ls.del(CK); } catch (e) {}
+    /* 대화 기록은 줄마다 30일(at) — 계속 대화해도 30일 지난 줄은 지움(개인정보처리방침 '대화 기록 30일') */
+    const KEEP = 30 * 864e5;
+    const fresh = (list, now) => (list || []).filter(m => m && (m.at || 0) >= now - KEEP);
+    const save = () => { const now = Date.now(); LOG.forEach(m => { if (m && !m.at) m.at = now; }); LOG = fresh(LOG, now); ls.set(CK, JSON.stringify({ st: ST, log: LOG.slice(-60), t: now })); };
     el.innerHTML = `<div class="gchat"><div class="gch-hd"><b>${esc(site())} 길잡이</b><a href="#" data-form="1">양식으로 보기</a><button type="button" data-reset="1">처음부터</button></div>${aiOn() ? `<p class="gch-ai">AI가 질문을 이해하는 데 도움을 받아요. 숫자는 ${esc(site())} 계산이에요</p>` : ''}
       <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="자유롭게 적어 주세요"><button type="submit">보내기</button></form></div>`;
     el.hidden = false;

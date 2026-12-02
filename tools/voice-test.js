@@ -57,7 +57,7 @@ t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: 'c
 t(/JDJ_VOICE\.attach\(\{ form: f, input: q, from/.test(a), '단지 찾기 칸 연결');
 for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const iv = h.indexOf('voice.js?v=5'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
+  const iv = h.indexOf('voice.js?v=6'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
 t(/if \(tok !== REQ \|\| doc\.hidden \|\| mode\(\) !== 'both'/.test(src) && /speakFor\(my, say\)/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤·새 요청 뒤 끝난 답은 읽지 않음(모든 읽기 경로 공통)');
@@ -106,9 +106,12 @@ if (bad) process.exit(1);
   t(!/Anthropic/.test(items) && /Anthropic, 미국/.test(itemsAi), 'AI 전송 안내는 AI 를 켰을 때만');
   t(!/음성과 질문을 받거나 저장하지 않습니다/.test(pol), '방침에 실제와 다른 문장(질문 미저장) 없음');
   t(/id="voice" data-voice-only hidden/.test(pol) && /S\.VOICE_ENABLED===true/.test(pol), '방침 음성 항목: 기능 켜는 날 보임');
-  t(/id="qtext"/.test(pol) && /알아듣지 못한 질문 글: 받은 날부터 90일/.test(pol) && /기기\(브라우저 저장소\)에만 30일/.test(pol), '방침: 질문 글 90일·대화 기록 기기 30일');
+  t(/id="qtext"/.test(pol) && /알아듣지 못한 질문 글: 받은 날부터 90일/.test(pol) && /기기\(브라우저 저장소\)에만 저장합니다\. 대화 한 줄마다 적은 날부터 30일/.test(pol), '방침: 질문 글 90일·대화 기록 기기 30일');
   t(/const TEXT_KEEP_DAYS = 90;/.test(gs) && /function logMiss\(rows\) \{\n  if \(!rows\.length\) return;\n  try \{ textLogPrune\(\); \}/.test(gs) && /textLogPrune\(\); \} catch \(e\) \{\}   \/\/ v81/.test(gs), '서버: 검색실패·길잡이미매칭 90일 지난 줄 삭제(방침과 같은 기간)');
   t(/else if \(sv\) ls\.del\(CK\)/.test(gd), '30일 지난 대화 기록은 기기에서 지움');
+  t(/const fresh = \(list, now\) => \(list \|\| \[\]\)\.filter\(m => m && \(m\.at \|\| 0\) >= now - KEEP\)/.test(gd) && /LOG = fresh\(LOG, now\)/.test(gd), '대화 기록은 줄마다 30일(계속 대화해도 오래된 줄 지움)');
+  t(/function briefWatch\(\) \{\n  try \{ textLogPrune\(\); \}/.test(gs), '질문 글 90일 삭제는 새 질문이 없어도 매일(감시 트리거)');
+  t(/바로 앞 대화 몇 줄도 함께/.test(itemsAi) && /금액/.test(itemsAi) && /금액\(예: 현금 3억\) 같은 값은 가리지 않고/.test(pol), 'AI 전송: 앞 대화·문장 속 금액 포함을 안내·방침에 명시');
   t(/ko\.find\(v => v\.localService\)/.test(src), '읽기 목소리는 기기 안 목소리 먼저');
   console.log(`voice(개인정보): ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);

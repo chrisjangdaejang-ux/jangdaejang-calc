@@ -3,7 +3,7 @@
  *
  * v81 변경 요약 (v80 위에 다시 배포. 따로 실행할 함수 없음 — 시트 칸 변경 없음. 대표 지시 2026-12-02 '불필요한 개인정보는 저장하지 않음')
  *  - 질문 글 보관 기간 90일: '검색실패'(단지 검색 결과 없음 검색어)·'길잡이미매칭'(가린 문장) 시트에서 90일 지난 줄을 하루 한 번 지움(textLogPrune —
- *    새 줄을 적을 때 그날 처음이면 실행, 트리거 없음). 개인정보처리방침 '질문 글' 항목과 같은 기간(TEXT_KEEP_DAYS).
+ *    v80 briefWatch 30분 트리거에서 매일 실행 + 새 줄을 적을 때도 확인. 새 질문이 없어도 지워짐). 개인정보처리방침 '질문 글' 항목과 같은 기간(TEXT_KEEP_DAYS).
  *  - 되돌리기: 배포 관리에서 v80. 시험: node tools/voice-test.js </dev/null
  *
  * v80 변경 요약 (v79 위에 — #68 P0-5. 결제·유료 스위치·발송 내용은 그대로)
@@ -4318,6 +4318,7 @@ function briefWatchInstall() {
   ScriptApp.newTrigger('briefWatch').timeBased().everyMinutes(30).create();
 }
 function briefWatch() {
+  try { textLogPrune(); } catch (e) {}   // v81 질문 글 90일 삭제를 새 질문이 없어도 매일 돌게(30분 감시 트리거에 얹음 — 하루 한 번만 실제로 지움)
   const P = PropertiesService.getScriptProperties(), now = new Date(), date = ymd(now);
   const hm = Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm'), mins = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
   let st = parseJ(P.getProperty('BRIEF_WATCH'), null) || {};
