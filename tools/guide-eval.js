@@ -66,6 +66,7 @@ if (require.main === module) {
   const arg = k => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
   const { D, ctx } = loadData(), S = sets(arg('set')), all = [];
   for (const s of S) all.push(...s.items.map(x => Object.assign({ set: s.name }, x)));
+  if (!all.length) { console.log('  채점할 문항이 없어요(묶음 이름 확인: ' + (arg('set') || '전체') + ')'); process.exit(1); }
   const R = run(all, D, ctx);
   console.log(`집예보 자체 AI 채점 — 문항 ${R.n}개(${S.map(s => s.name + ' ' + s.items.length).join(' · ')})`);
   console.log(`  고민 맞음 ${R.intent}/${R.n} (${R.rate.intent}%) · 되묻기로 고를 수 있음 ${R.clarify} · 값 맞음 ${R.slotGood}/${R.slotN} (${R.rate.slots}%) · 처리 ${R.handled}/${R.n} (${R.rate.handled}%)`);

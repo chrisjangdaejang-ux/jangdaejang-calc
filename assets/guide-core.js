@@ -95,7 +95,7 @@
     ['여의도', '영등포구'], ['상계동', '노원구'], ['중계동', '노원구'], ['하계동', '노원구'], ['고덕', '강동구'], ['둔촌', '강동구'], ['명일동', '강동구'], ['왕십리', '성동구'], ['성수동', '성동구'], ['옥수동', '성동구'], ['금호동', '성동구'],
     ['아현', '마포구'], ['공덕', '마포구'], ['상암', '마포구'], ['이촌', '용산구'], ['한남', '용산구'], ['흑석', '동작구'], ['사당', '동작구'], ['길음', '성북구'], ['미아', '강북구'], ['신림', '관악구'], ['봉천', '관악구'],
     ['마곡', '강서구'], ['등촌', '강서구'], ['신도림', '구로구'], ['창동', '도봉구'], ['은평뉴타운', '은평구'], ['불광', '은평구'], ['수색동', '은평구'], ['답십리', '동대문구'], ['청량리', '동대문구'], ['이문동', '동대문구'], ['휘경', '동대문구'],
-    ['판교', '성남시 분당구'], ['정자동', '성남시 분당구'], ['송도', '연수구'], ['센텀', '해운대구'], ['마린시티', '해운대구']];
+    ['판교', '성남시 분당구'], ['송도', '연수구'], ['센텀', '해운대구'], ['마린시티', '해운대구']];
   /* 재개발 단계 낱말 → 단계 번호(redev-core STAGES) */
   const STAGE_W = [['관리처분', '8'], ['사업시행', '7'], ['조합설립', '5'], ['추진위', '4'], ['구역지정', '3'], ['정비구역', '3'], ['이주', '9'], ['착공', '10']];
   /** 문장 → {money:{role:만원}, moneys:[{v, role}], date, endMonth, houses, kids, newly, own, rel, deal, area, myscore, stage, region:{code,name}, sido}
@@ -151,10 +151,14 @@
     /* 낱말 머리에서만('질문 정리'의 '문정'은 아님), 시·도를 함께 썼으면 그 시·도의 구만('부산 송도'는 인천 연수구가 아님) — Codex P2 */
     if (!best) {
       const said = ((ctx && ctx.sido) || []).filter(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0).map(s => s.name);
+      const cities = [...new Set(sgg.map(x => String(x.name || '')).filter(n => n.indexOf(' ') > 0).map(n => n.split(' ')[0]))].filter(c => flat.indexOf(c.replace(/시$/, '')) >= 0);
       for (const [w, nm] of REGION_ALIAS) {
         if (!new RegExp('(^|[^가-힣A-Za-z0-9])' + w).test(raw)) continue;
         const g = sgg.find(x => String(x.name || '').replace(/\s/g, '') === nm.replace(/\s/g, ''));
-        if (g && (!said.length || said.indexOf(g.sido) >= 0)) { best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; break; }
+        if (!g || (said.length && said.indexOf(g.sido) < 0)) continue;
+        /* 시 이름(수원·성남·고양…)을 함께 썼으면 그 시의 구만 — '수원 ○○동'을 성남시 구로 읽지 않음(Codex P2) */
+        if (cities.length && !cities.some(c => String(g.name).indexOf(c + ' ') === 0)) continue;
+        best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; break;
       }
     }
     if (best) out.region = { code: best.code, name: best.name, sido: best.sido, short: best.short };

@@ -47,6 +47,11 @@ check("'집 두 채 가격 합산 15억' 은 소득이 아님 · '부부합산 8
 check("'디딤돌 대출 질문 정리해 주세요' 의 '문정' 은 지역 아님", reg('디딤돌 대출 질문 정리해 주세요') === null, reg('디딤돌 대출 질문 정리해 주세요'));
 check("'부산 송도' 는 인천 연수구가 아님 · '인천 송도' 는 연수구", reg('부산 송도 아파트 취득세 얼마') === null && reg('인천 송도 아파트 취득세') === '연수구');
 check("'아파트 8억 정도로 알아보는데' 는 집값 · '4억 정도로 재개발' 은 현금", (m => m.cash === 30000 && m.price === 80000)(G.extract('현금 3억 있어요. 서울 송파구 아파트 8억 정도로 알아보는데 대출 한도는?', ctx).money) && G.extract('4억 정도로 재개발 들어갈 곳', ctx).money.cash === 40000);
+{ const C2 = Object.assign({}, ctx, { sgg: ctx.sgg.concat([{ code: '41111', name: '수원시 장안구', sido: '경기도', short: '경기' }]) });
+  const rg = q => (G.extract(q, C2).region || {}).name || null;
+  check("'수원 정자동' 은 성남시 분당구가 아님 · '수원 판교' 같은 다른 시 이름이면 비움", rg('경기 수원 정자동 아파트 5억 디딤돌 되나요') !== '성남시 분당구' && rg('수원 판교 아파트') === null && rg('판교 아파트') === '성남시 분당구'); }
+{ const cp = require('child_process'); let code = 0; try { cp.execFileSync('node', [path.join(__dirname, 'guide-eval.js'), '--set=없는묶음', '--min=0.9'], { stdio: 'ignore' }); } catch (e) { code = e.status; }
+  check('없는 묶음을 채점하면 실패로 끝남(빈 채점이 통과로 보이지 않게)', code === 1, code); }
 check("'결혼 3년차' 는 신혼, '결혼 10년차' 는 아님", G.extract('결혼 3년차 디딤돌', ctx).newly === 'y' && G.extract('결혼 10년차 디딤돌', ctx).newly === undefined);
 
 /* ⑤ 처리 비율 바닥 */
