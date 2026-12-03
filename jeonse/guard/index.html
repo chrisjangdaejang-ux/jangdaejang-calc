@@ -24,8 +24,8 @@
 <script src="../../assets/stat.js?v=8"></script>
 <script src="../../assets/config.js?v=17"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/guard-core.js?v=3"></script>
-<script src="../../assets/products.js?v=4"></script>
+<script src="../../assets/guard-core.js?v=4"></script>
+<script src="../../assets/products.js?v=5"></script>
 <script src="../../assets/auth.js?v=11"></script>
 <script src="../../assets/diag.js?v=1"></script>
 <script src="../../assets/reg-upload.js?v=1"></script>
@@ -79,7 +79,7 @@
       <div><span class="k">더 지킬 집</span><b data-gd-extra></b><small>무료 수를 넘는 집 1곳 · 한 달(30일) · 부가세 포함</small></div>
       <div><span class="k">등기 바로 확인</span><b data-gd-read></b><small>지금 등기부를 바로 열어 쉽게 읽는 등기부로 풀어 드려요 · 1건</small></div>
     </div>
-    <p class="gd-pn">무료 자리는 지키는 기간이 끝나거나 그만두면 다시 쓸 수 있어요. 무료 수를 넘는 집만 계약 만기까지 필요한 달 수만큼 한 번에 결제해요(최대 <span data-gd-max></span>개월). 예) 12개월이면 <b data-gd-ex12></b>.</p>
+    <p class="gd-pn">무료 자리는 지키는 기간이 끝나거나 그만두면 다시 쓸 수 있어요. 무료 수를 넘는 집만 필요한 달 수만큼 한 번에 결제해요(최대 <span data-gd-max></span>개월 = 90일, 만기가 더 남았으면 끝난 뒤 다시 신청). 예) 3개월이면 <b data-gd-ex12></b>.</p>
   </section>
 
   <section class="panel gd-apply" id="apply" aria-labelledby="applyT">
@@ -152,7 +152,7 @@ const today = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toIS
 /* 무료 수·가격 채우기(한 곳: config GUARD) */
 const fill = (a, v) => document.querySelectorAll('[' + a + ']').forEach(e => e.textContent = v);
 fill('data-gd-free', C.freeHomes); fill('data-gd-freesub', G.freeAllow(C, true));
-fill('data-gd-extra', '월 ' + G.won(C.extra)); fill('data-gd-read', G.won(C.read)); fill('data-gd-max', C.maxMonths); fill('data-gd-ex12', G.won(G.price(12, C)));
+fill('data-gd-extra', '월 ' + G.won(C.extra)); fill('data-gd-read', G.won(C.read)); fill('data-gd-max', C.maxMonths); fill('data-gd-ex12', G.won(G.price(3, C)));
 $('types').innerHTML = G.ORDER.filter(id => id !== 'other').map(id => { const w = G.what(id); return `<a class="gd-type lv-${w.lv}" href="what/#${w.id}"><span class="gd-chip">${esc(w.lvT)}</span><b>${esc(w.n)}</b><small>${esc(w.why[0])}</small></a>`; }).join('');
 $('freeSteps').innerHTML = G.FREE_STEPS.map(s => `<li>${esc(s)}</li>`).join('');
 if (window.JDJ_REGUP) JDJ_REGUP.mount($('regup'), { base: JB.SITE });
@@ -169,14 +169,14 @@ function mode(){
   return G.cta(SITE, SRV) === 'open' ? 'pay' : 'payclosed';
 }
 /* 기간 */
-function fillMonths(n){ const pay = Q && Q.pay; $('months').innerHTML = Array.from({ length: C.maxMonths }, (_, i) => i + 1).map(m => `<option value="${m}"${m === n ? ' selected' : ''}>${m}개월${pay ? ' · ' + G.won(G.price(m, C)) : ''}</option>`).join(''); }
-fillMonths(12);
+function fillMonths(n){ const pay = Q && Q.pay; $('months').innerHTML = Array.from({ length: pay ? C.maxMonths : C.freeMaxMonths }, (_, i) => i + 1).map(m => `<option value="${m}"${m === n ? ' selected' : ''}>${m}개월${pay ? ' · ' + G.won(G.price(m, C)) : ''}</option>`).join(''); }
+fillMonths(3);
 function sumShow(){
   const m = +$('months').value, e = $('end').value, d = G.days(today(), e), pay = Q && Q.pay;
-  $('sum').innerHTML = `<b>${m}개월 · ${pay ? G.won(G.price(m, C)) : '회원 무료'}</b>${e ? (d > 0 ? ` · 만기까지 ${d}일 남았어요${d > C.maxMonths * C.days ? ` (최대 ${C.maxMonths}개월까지 한 번에 신청돼요)` : ''}` : ' · 만기일이 오늘이거나 지났어요') : ''}`;
+  $('sum').innerHTML = `<b>${m}개월 · ${pay ? G.won(G.price(m, C)) : '회원 무료'}</b>${e ? (d > 0 ? ` · 만기까지 ${d}일 남았어요${pay && d > C.maxMonths * C.days ? ` (한 번에 최대 ${C.maxMonths}개월(90일)까지 신청돼요. 끝나면 다시 신청해 주세요)` : ''}` : ' · 만기일이 오늘이거나 지났어요') : ''}`;
   sync();
 }
-$('end').addEventListener('change', () => { const n = G.monthsTo(today(), $('end').value, C); if (n) fillMonths(n); sumShow(); });
+$('end').addEventListener('change', () => { const n = G.monthsTo(today(), $('end').value, C, !(Q && Q.pay)); if (n) fillMonths(n); sumShow(); });
 $('months').onchange = sumShow;
 function who(){
   const md = mode(), el = $('who');
@@ -198,7 +198,7 @@ function sync(){
 }
 ['mail', 'agree', 'uniq'].forEach(id => $(id).addEventListener('input', () => { if (id === 'uniq') PICK = null; sync(); }));
 $('agree').onchange = sync;
-function quota(){ if (!API || !logged()) return Promise.resolve(); return post('guardQuota', { s: G.sess() }).then(j => { Q = j && j.ok ? j : null; fillMonths(+$('months').value || 12); sumShow(); }); }
+function quota(){ if (!API || !logged()) return Promise.resolve(); return post('guardQuota', { s: G.sess() }).then(j => { Q = j && j.ok ? j : null; fillMonths(Q && Q.pay ? Math.min(+$('months').value || 3, C.maxMonths) : (+$('months').value || 3)); sumShow(); }); }
 sumShow();
 if (API) fetch(API + '?action=guardConfig').then(r => r.json()).then(j => { SRV = j; sync(); if (G.ctaFree(SRV) === 'open') quota(); }).catch(() => {});
 if (AU && AU.onChange) AU.onChange(() => { Q = null; sync(); quota(); });

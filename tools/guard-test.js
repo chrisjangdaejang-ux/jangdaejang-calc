@@ -27,17 +27,17 @@ check('② 대표 확정 값(11:01): 회원 1곳 · 구독자 3곳 무료 · 추
 check('② 무료·확정 값에 "대표 확정 전"·"pending" 표시 없음', !/freeHomes[^\n]*(확정 전|pending|미정)/i.test(read('assets/config.js') + GS));
 const C = G.cfgOf(SC);
 check('② 무료 자리: 회원 1 · 구독자 3 · 다 쓰면 유료', G.plan(C, 0, false).left === 1 && G.plan(C, 1, false).pay && G.plan(C, 1, true).left === 2 && G.plan(C, 3, true).pay && G.cfgOf({ freeHomes: 0 }).freeHomes === 0);
-check('② 추가 집 판매가 = 달 수 × 900원, 범위 밖은 0', G.price(12, C) === 10800 && G.price(0, C) === 0 && G.price(25, C) === 0);
+check('② 추가 집 판매가 = 달 수 × 900원, 범위 밖은 0(#86 최대 3개월 = 90일)', G.price(3, C) === 2700 && G.price(0, C) === 0 && G.price(4, C) === 0 && G.price(12, C) === 0 && C.maxMonths === 3);
 /* 업체 원가표는 서버에만(JG_VCOST) */
 const VC = vm.runInNewContext('(' + (GS.match(/const JG_VCOST = (\{[^;]*\});/) || [])[1] + ')');
 const DG = VC.deunggigo, AP = VC.apick;
 check('② 1순위 업체 원가: 열람 90 + 법원 1,100 = 1,190원 · 알림 월 100원(정가 1,000원) · 업체 문자 건별 0원', DG.readWon === DG.readSvc + DG.readCourt && G.readCostOf(DG) === 1190 && DG.monthWon === 100 && DG.monthList === 1000 && DG.sendWon === 0);
 check('② 1순위 업체 지킴이 원가: 30일 100원 · 12개월 1,200원 · 정가 12,000원', G.costOf(DG, 30) === 100 && G.costOf(DG, 360) === 1200 && G.costOf(DG, 360, { list: true }) === 12000);
 check('② 2순위 업체 원가(그대로): 30일 2,035원 · 다시 등록 +55원 · 열람 1,430원', G.costOf(AP, 30) === 2035 && G.costOf(AP, 30, { rereg: 1 }) - G.costOf(AP, 30) === 55 && G.readCostOf(AP) === 1430);
-check('② 1순위 업체(할인가)면 추가 집 모든 기간에서 수수료 빼고 남음', [...Array(24)].every((_, i) => G.margin(i + 1, C, DG).left > 0), G.margin(1, C, DG));
+check('② 1순위 업체(할인가)면 추가 집 모든 기간에서 수수료 빼고 남음', [...Array(C.maxMonths)].every((_, i) => G.margin(i + 1, C, DG).left > 0), G.margin(1, C, DG));
 check('② 열람 1,500원: 1순위 업체로 남음(1,500 − 1,190 − 수수료)', SC.read - G.readCostOf(DG) - Math.round(SC.read * 0.033) > 0);
 check('② 알려 둘 손해(문서와 같게): 정가 1,000원이면 추가 집 900원은 손해 · 2순위 업체면 추가 집 손해', G.margin(1, C, DG, { list: true }).left < 0 && G.margin(1, C, AP).left < 0);
-check('② 만기까지 달 수(30일 올림·최대 24)', G.monthsTo('2026-11-27', '2027-11-27', C) === 13 && G.monthsTo('2026-11-27', '2026-12-10', C) === 1 && G.monthsTo('2026-11-27', '2030-01-01', C) === 24 && G.monthsTo('2026-11-27', '2026-11-01', C) === 0);
+check('② 만기까지 달 수(30일 올림·최대 3 = 90일, #86)', G.monthsTo('2026-11-27', '2027-11-27', C) === 3 && G.monthsTo('2026-11-27', '2026-12-10', C) === 1 && G.monthsTo('2026-11-27', '2027-01-20', C) === 2 && G.monthsTo('2026-11-27', '2030-01-01', C) === 3 && G.monthsTo('2026-11-27', '2026-11-01', C) === 0);
 if (SPV) {
   check('② 중개사 열람 묶음: 건당 1,500원보다 싸고 1순위 업체 원가+수수료보다 비쌈', SPV.pro.packs.every(p => p.won / p.n < SC.read && p.won / p.n - G.readCostOf(DG) - p.won / p.n * 0.033 > 0), SPV.pro.packs);
   check('② 중개사 지킴이 다건 할인도 1순위 업체(할인가)로 남음', SPV.pro.watchOff.every(o => SC.extra * (100 - o.pct) / 100 - G.costOf(DG, 30) - SC.extra * 0.033 > 0));
@@ -118,8 +118,10 @@ E.props.GUARD_VENDOR = 'apick'; E.props.APICK_API_KEY = 'test-vendor-key'; E.pro
 check('⑥ 열림: guardConfig.open=true', JSON.parse(E.get({ action: 'guardConfig' }).s).open === true);
 const bad = E.post({ action: 'guardOrder', product: 'watch', items: [{ no: '1234-5678-901234' }, { no: '1111-2222-333333' }], months: 12, email: 'me@example.com', agree: true });
 check('⑥ 손님은 한 번에 한 곳(여러 곳은 중개사 도구)', !bad.ok && /한 곳씩/.test(bad.err), bad);
-const o = E.post({ action: 'guardOrder', product: 'watch', items: [{ no: '1234-5678-901234', label: '가상아파트 101동' }], months: 12, email: 'me@example.com', phone: '010-1234-5678', agree: true });
-check('⑥ 추가 집 주문 금액 = 서버 가격표(12개월 10,800원)', o.ok && o.amount === 10800, o);
+const o = E.post({ action: 'guardOrder', product: 'watch', items: [{ no: '1234-5678-901234', label: '가상아파트 101동' }], months: 3, email: 'me@example.com', phone: '010-1234-5678', agree: true });
+check('⑥ 추가 집 주문 금액 = 서버 가격표(3개월 2,700원)', o.ok && o.amount === 2700, o);
+const o12 = E.post({ action: 'guardOrder', product: 'watch', items: [{ no: '1234-5678-901234' }], months: 12, email: 'me@example.com', agree: true });
+check('⑥ #86: 4개월 이상(90일 초과) 주문은 서버가 거절', !o12.ok && /1~3개월/.test(o12.err), o12);
 const rowTxt = () => JSON.stringify(E.sheets['지킴이'].rows);
 check('⑥ 시트에 이메일·휴대폰 원문 없음(암호화 + 가림)', !rowTxt().includes('me@example.com') && !rowTxt().includes('01012345678'));
 calls.length = 0;
@@ -134,7 +136,7 @@ const again = E.post({ action: 'guardRegister', paymentKey: 'pk_2', orderId: o2.
 check('⑥ 두 번 눌러도 다시 승인·등록 안 함(같은 열쇠)', again.ok && again.token === reg.token && calls.length === 0, calls);
 check('⑥ 다른 결제키로는 거절', !E.post({ action: 'guardRegister', paymentKey: 'pk_x', orderId: o2.orderId, amount: o2.amount }).ok);
 const st = E.post({ action: 'guardStatus', o: reg.orderId, t: reg.token });
-check('⑥ 상태: 지켜보는 중 · 기간 3개월(90일)', st.ok && st.state === '지켜보는 중' && st.start === '2026-11-27' && st.end === '2027-02-25', st);
+check('⑥ 상태: 지켜보는 중 · 기간 3개월(시작일 포함 90일)', st.ok && st.state === '지켜보는 중' && st.start === '2026-11-27' && st.end === '2027-02-24', st);   // #86: 시작일 포함 90일
 check('⑥ 상태: 열쇠가 틀리면 거절', !E.post({ action: 'guardStatus', o: reg.orderId, t: 'x'.repeat(40) }).ok);
 /* 업체 실패 → 자동 취소 */
 vendorFail = true;
@@ -286,7 +288,7 @@ check('⑧ 해석 화면은 결제·로그인 없이(무료) — 서버 호출 �
 check('⑧ 지킴이 화면: 무료 신청 순서·해석 링크·내가 뗀 등기부 올리기가 결제 칸 밖에', /id="free"/.test(read('jeonse/guard/index.html')) && /JDJ_REGUP\.mount/.test(read('jeonse/guard/index.html')) && /href="what\/"/.test(read('jeonse/guard/index.html')));
 check('⑧ 달력: 세입자 전입·확정일자 확인(이사 7일 뒤) · 보증보험 확인(만기 3개월 전)', (() => { const CC = require('../assets/cal-core.js'); const ev = CC.events([{ key: '11440|망원동||가상|60㎡ 이하', name: '가상', cal: { t: 'jeonse', cs: '2026-12-01', ce: '2028-12-01' } }], '2026-11-27', { ahead: 800 }); return ev.some(e => e.k === 'tchk' && e.d === '2026-12-08') && ev.some(e => e.k === 'tins' && e.d === '2028-09-01'); })());
 const SW = read('sw.js');
-check('⑧ 서비스 워커: 지킴이 화면·파일', /'\.\/jeonse\/guard\/'/.test(SW) && /'\.\/jeonse\/guard\/what\/'/.test(SW) && /guard-core\.js\?v=3/.test(SW) && /guard\.css\?v=3/.test(SW) && /reg-upload\.js\?v=1/.test(SW));
+check('⑧ 서비스 워커: 지킴이 화면·파일', /'\.\/jeonse\/guard\/'/.test(SW) && /'\.\/jeonse\/guard\/what\/'/.test(SW) && /guard-core\.js\?v=4/.test(SW) && /guard\.css\?v=3/.test(SW) && /reg-upload\.js\?v=1/.test(SW));
 check('⑧ 사이트맵: 지킴이·해석 화면', /jeonse\/guard\//.test(read('sitemap.xml') + (fs.existsSync(path.join(ROOT, 'sitemaps/pages.xml')) ? read('sitemaps/pages.xml') : '')));
 
 console.log(`\n내 전셋집 지킴이 확인: ${pass}개 통과, ${fail}개 실패`);

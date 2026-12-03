@@ -128,7 +128,7 @@ select,input[type=number]{font:inherit;font-size:16px;min-height:46px;border:1px
     <div class="money"><label for="bud">광고에 쓸 돈(총액)</label><input type="number" id="bud" inputmode="numeric" min="0" step="10" value="100" aria-describedby="budH"><span>만 원</span></div>
     <div class="chips" id="quick" role="group" aria-label="예산 빠른 선택" style="margin-top:10px"></div>
     <div class="row"><span id="perL" style="font-size:14.5px;font-weight:700;color:var(--sub)">원하는 기간</span><div class="chips" id="per" role="group" aria-labelledby="perL"></div></div>
-    <p class="hint" id="budH">모든 금액은 VAT 별도예요. 고른 금액을 넘는 구성은 만들지 않아요. 기간은 원하는 기간으로 참고해요(광고는 1주 단위).</p></section>
+    <p class="hint" id="budH">모든 금액은 VAT 별도예요. 고른 금액을 넘는 구성은 만들지 않아요. 기간은 원하는 기간으로 참고해요(광고는 1주 단위, 최대 12주 = 84일).</p></section>
 
   <section class="res" id="res" aria-live="polite" hidden></section>
 </main>
@@ -136,9 +136,9 @@ select,input[type=number]{font:inherit;font-size:16px;min-height:46px;border:1px
 
 <script src="../../assets/config.js?v=17"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/ad-prices.js?v=3"></script>
+<script src="../../assets/ad-prices.js?v=4"></script>
 <script src="../../assets/ad-slot.js?v=8"></script>
-<script src="../../assets/ad-plan-core.js?v=8"></script>
+<script src="../../assets/ad-plan-core.js?v=9"></script>
 <script>
 var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
 /* 광고 설계 도우미 화면 — 계산은 assets/ad-plan-core.js, 가격은 assets/ad-prices.js 한 곳 */
@@ -190,7 +190,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     if (!local && S.sgg) S.sgg = '';
     const nt = window.JDJ_AD_PRICES.PRICES.native.tiers;
     $('regH').hidden = !(U && local);
-    $('regH').textContent = `지역을 고르면 결과 아래 카드를 그 지역 화면에 먼저 보여 주고, 지역 단가(시·도 월 ${A.won(nt[1].month)} · 시·군·구 월 ${A.won(nt[2].month)})로 계산해요.`;
+    $('regH').textContent = `지역을 고르면 결과 아래 카드를 그 지역 화면에 먼저 보여 주고, 지역 단가(시·도 30일 ${A.won(nt[1].month)} · 시·군·구 30일 ${A.won(nt[2].month)})로 계산해요.`;
     $('soonRow').hidden = !(U && U.id === 'bunyang');
     draw();
   }
@@ -204,15 +204,15 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     if (r.kind === 'etc') {
       h = `<h2>업종을 먼저 살펴볼게요</h2><p class="sum">업종마다 실릴 수 있는 자리가 달라서, 기타 업종은 심사 뒤에 맞는 자리를 알려 드려요. 문의에 하시는 일을 적어 주세요.</p>`;
     } else if (r.kind === 'broker') {
-      h = `<h2>공인중개사는 '지역 제휴 중개사'가 맞아요</h2><p class="sum">광고 칸이 아니라, 이용자가 그 동네 단지를 볼 때 사무소가 '제휴·광고' 표시와 함께 보이는 상품이에요. 1년 결제예요.</p>
-        <table class="plan"><thead><tr><th>상품</th><th>기간</th><th>금액(VAT 별도)</th><th>이유</th></tr></thead><tbody>${r.plans.map(p => `<tr><td data-l="상품"><b>지역 제휴 중개사 ${esc(p.label)}</b>${r.pick && r.pick.label === p.label ? '<span class="st">추천</span>' : ''}</td><td data-l="기간">1년</td><td class="m" data-l="금액">${W(p.year)}<small>월 ${W(p.month)} 꼴</small></td><td data-l="이유"><span class="why">${p.label === '프리미엄' ? '매물이 있는 단지(최대 10곳) 카드에서 사무소가 맨 앞에 보여요.' : '사무소가 있는 구와 원하는 구 2곳의 단지 카드·결과 화면에 사무소가 보여요.'}</span></td></tr>`).join('')}</tbody></table>
-        ${r.pick ? `<p class="note">${S.totalMan}만 원이면 <b>${esc(r.pick.label)}</b>(1년 ${W(r.pick.year)})까지 돼요.</p>` : `<p class="note">가장 싼 것은 기본 월 ${W(r.cheapest.month)} 꼴(1년 ${W(r.cheapest.year)})이에요.</p>`}`;
+      h = `<h2>공인중개사는 '지역 제휴 중개사'가 맞아요</h2><p class="sum">광고 칸이 아니라, 이용자가 그 동네 단지를 볼 때 사무소가 '제휴·광고' 표시와 함께 보이는 상품이에요. 30일 또는 90일 이용권이고 자동 결제는 없어요.</p>
+        <table class="plan"><thead><tr><th>상품</th><th>기간</th><th>금액(VAT 별도)</th><th>이유</th></tr></thead><tbody>${r.plans.map(p => `<tr><td data-l="상품"><b>지역 제휴 중개사 ${esc(p.label)}</b>${r.pick && r.pick.label === p.label ? '<span class="st">추천</span>' : ''}</td><td data-l="기간">30일 · 90일</td><td class="m" data-l="금액">30일 ${W(p.month)}<small>90일 ${W(p.d90)}(10% 할인)</small></td><td data-l="이유"><span class="why">${p.label === '프리미엄' ? '매물이 있는 단지(최대 10곳) 카드에서 사무소가 맨 앞에 보여요.' : '사무소가 있는 구와 원하는 구 2곳의 단지 카드·결과 화면에 사무소가 보여요.'}</span></td></tr>`).join('')}</tbody></table>
+        ${r.pick ? `<p class="note">${S.totalMan}만 원이면 <b>${esc(r.pick.label)}</b>(${r.pick.days}일 ${W(r.pick.amount)})까지 돼요.</p>` : `<p class="note">가장 싼 것은 기본 30일 ${W(r.cheapest.month)}이에요.</p>`}`;
     } else if (r.kind === 'none') {
       h = `<h2>이 업종·목적에 맞는 자리가 아직 없어요</h2><p class="sum">목적을 바꿔 보시거나, 문의 주시면 맞는 방법을 함께 찾아 드려요.</p>`;
     } else if (r.kind === 'short') {
       h = `<h2>이 예산으로는 들어가는 자리가 없어요</h2><p class="sum">광고에 쓸 돈 ${W(r.budget)}으로 원하는 기간 ${r.weeks}주에 들어가는 자리가 없어요.</p>
         <div class="extra">${r.cheapest ? `가장 싼 자리는 <b>${esc(r.cheapest.name)}</b>이고, ${r.cheapest.weeks}주에 <b>${W(r.cheapest.cost)}</b>이 필요해요. 광고에 쓸 돈을 <b>${Math.ceil(r.cheapest.cost / 10000)}만 원</b> 이상으로 해 보세요.` : ''}
-        ${r.regionHint ? `<br>동네 업체라면 위에서 <b>광고할 지역</b>을 골라 보세요. 결과 아래 카드를 그 지역 화면에 시·군·구 월 <b>${W(r.regionHint.month)}</b>(시·도 월 ${W(r.regionHint.sidoMonth)})에 실을 수 있어요.` : ''}
+        ${r.regionHint ? `<br>동네 업체라면 위에서 <b>광고할 지역</b>을 골라 보세요. 결과 아래 카드를 그 지역 화면에 시·군·구 30일 <b>${W(r.regionHint.month)}</b>(시·도 30일 ${W(r.regionHint.sidoMonth)})에 실을 수 있어요.` : ''}
         ${r.shorter ? `<br>기간을 <b>${r.shorter.weeks}주</b>로 줄이면 <b>${esc(r.shorter.name)}</b>를 ${W(r.shorter.cost)}에 할 수 있어요. <button type="button" class="btn ghost" id="toShort" data-w="${r.shorter.weeks}" style="min-height:40px;margin-top:8px">${r.shorter.weeks}주 구성 보기</button>` : ''}</div>`;
     } else {
       const order = r.plans.slice().sort((x, y) => (y.id === r.rec) - (x.id === r.rec));   // 휴대폰: 추천 안을 맨 위에

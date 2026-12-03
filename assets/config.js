@@ -54,7 +54,7 @@
      켜는 날: node tools/land-launch.js --apply (이 값 + 검색 제외 해제 + 첫 화면 단추·전체 기능 줄·사이트맵, docs/launch_checklist.md). 서버 쪽 설정은 없어요.
    GUARD: 내 전셋집 지킴이(jeonse/guard/ — 등기 변동 감시) 무료 수·가격(대표 승인 2026-11-27 10:59 · 값 확정 11:01).
      freeHomes = 카카오 간편 로그인 회원이 무료로 지킬 수 있는 집 수(1) · freeHomesSubscriber = 모닝 브리핑 구독자는 이만큼 무료(3)
-     extra = 무료 수를 넘는 집 1곳 한 달(30일) 값(900원) · read = '등기 바로 확인'(쉽게 읽는 등기부 포함) 1건 값(1,500원) · maxMonths = 한 번에 신청할 수 있는 최대 달 수.
+     extra = 무료 수를 넘는 집 1곳 한 달(30일) 값(900원) · read = '등기 바로 확인'(쉽게 읽는 등기부 포함) 1건 값(1,500원) · maxMonths = 한 번에 신청할 수 있는 최대 달 수(#86 결제 대행사 심사: 3개월 = 90일까지).
      서버 tools/agent-backend.gs 의 JG_PRICE 도 같은 값으로 바꿔야 해요(무료 수·결제 금액은 서버가 정하고 대조 · node tools/guard-test.js 가 두 값을 비교).
      업체 원가는 서버 JG_VCOST(엔진 docs/pricing_policy.md 원가표). 회원 무료는 서버 GUARD_ENABLED + 업체 키가 있으면 열리고(결제 없음),
      추가 집·등기 바로 확인 결제 버튼은 PAID_OPEN + 서버 GUARD_ENABLED + 업체 키가 모두 있을 때만 열려요.
@@ -93,7 +93,7 @@ window.JDJ_SITE = {
   PAY_REVIEW: true,
   ADS_PROTO: false,
   LEADS_ENABLED: false,
-  GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 24 }
+  GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 3, freeMaxMonths: 24 }
 };
 /* 서비스 이름 채우기: 화면의 [data-site-name] 칸은 SITE_NAME, [data-brief-name] 칸은 '{SITE_NAME} 모닝 브리핑'(값이 있으면 뒤에 붙임) */
 (function () {

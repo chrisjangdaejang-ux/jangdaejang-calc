@@ -123,8 +123,9 @@ const plansOf = r => (r.plans || []).filter(p => p.items);
 
 /* ⑧ 가격 한 곳 */
 {
-  check('모든 자리 1·2·4·8주 금액이 단가표에서 나옴', A.ITEMS.every(it => [1, 2, 4, 8].every(n => A.priceOf(it, n) > 0)), '');
-  check('하루 단위 없음(원하는 기간 1·2·4·8주)', JSON.stringify(A.PERIODS) === '[1,2,4,8]', '');
+  check('모든 자리 1·2·4·8·12주 금액이 단가표에서 나옴', A.ITEMS.every(it => [1, 2, 4, 8, 12].every(n => A.priceOf(it, n) > 0)), '');
+  check('하루 단위 없음(원하는 기간 1·2·4·8·12주, 최대 84일)', JSON.stringify(A.PERIODS) === '[1,2,4,8,12]', '');
+  check('#86: 13주 이상(90일 초과) 금액은 없음', A.ITEMS.every(it => [13, 26, 52].every(n => A.priceOf(it, n) == null)), '');
   check('계산 파일에 금액 숫자를 직접 쓰지 않음', !/\b[1-9]\d{4,}\b/.test(core.replace(/10000/g, '')), (core.match(/\b[1-9]\d{4,}\b/g) || []).filter(x => x !== '10000'));
 }
 
@@ -148,34 +149,34 @@ const plansOf = r => (r.plans || []).filter(p => p.items);
   const q8 = { industry: 'dev', purpose: 'bunyang', totalMan: 300, weeks: 8, sido: '서울특별시' };
   const ad = read('ad/index.html'), opts = (ad.match(/<select id="period">([\s\S]*?)<\/select>/) || [])[1] || '';
   const atN = q => { const r = A.plan(q, {}); return A.formFill(q, Object.assign({ kind: r.kind }, r.plans.find(p => p.weeks === q.weeks))); };   // 원하는 기간 그대로인 안(넓게·집중)
-  check("8주 구성 → 문의 폼 희망 기간 '8주(2개월)'(목록에 있음)", atN(q8).period === '8주(2개월)' && opts.includes('<option>8주(2개월)</option>'), atN(q8).period);
-  check('원하는 기간 1·2·4·8주가 모두 문의 폼 목록에 그대로', [1, 2, 4, 8].every(w => opts.includes('<option>' + atN(Object.assign({}, q8, { weeks: w })).period + '</option>')), '');
+  check("8주 구성 → 문의 폼 희망 기간 '8주(56일)'(목록에 있음)", atN(q8).period === '8주(56일)' && opts.includes('<option>8주(56일)</option>'), atN(q8).period);
+  check('원하는 기간 1·2·4·8·12주가 모두 문의 폼 목록에 그대로', [1, 2, 4, 8, 12].every(w => opts.includes('<option>' + atN(Object.assign({}, q8, { weeks: w })).period + '</option>')), '');
   check("목록에 없는 기간(16주 등)은 '미정·협의' + 문의 내용에 주 수", A.formFill(q8, { kind: 'items', weeks: 16, items: [] }).period === '미정·협의' && /기간: 16주/.test(A.formFill(q8, { kind: 'items', weeks: 16, items: [] }).memo), '');
-  check("장기 할인 기간 12·26·52주 → 문의 폼 '3개월'·'6개월'·'1년'(목록에 있음)", [12, 26, 52].map(w => A.formFill(q8, { kind: 'items', weeks: w, items: [] }).period).join() === '3개월,6개월,1년' && ['3개월', '6개월', '1년'].every(x => opts.includes('<option>' + x + '</option>')), '');
-  check("예전 서버가 8주를 거절하면 '미정·협의'로 다시 보내고 내용에 적음", /\[희망 기간: 8주\(2개월\)\]/.test(ad) && /period: '미정·협의'/.test(ad), '');
-  check('서버 v38: AQ_PERIOD 에 8주(2개월)', /const AQ_PERIOD = \[[^\]]*'8주\(2개월\)'/.test(read('tools/agent-backend.gs')) && /백엔드 \(v(3[89]|[4-9]\d):/.test(read('tools/agent-backend.gs')), '');
+  check("#86: 문의 폼에 3개월·6개월·1년 없음, 12주 → '12주(84일)'", A.formFill(q8, { kind: 'items', weeks: 12, items: [] }).period === '12주(84일)' && ['3개월', '6개월', '1년'].every(x => !opts.includes('<option>' + x + '</option>')), '');
+  check("예전 서버가 새 기간을 거절하면 '미정·협의'로 다시 보내고 내용에 적음", /\[희망 기간: ' \+ body\.period \+ '\]/.test(ad) && /period: '미정·협의'/.test(ad), '');
+  check('서버 v81: AQ_PERIOD 에 8주(56일)·90일, 3개월·6개월·1년은 거절 목록', /const AQ_PERIOD = \[[^\]]*'8주\(56일\)'[^\]]*'90일'/.test(read('tools/agent-backend.gs')) && /const AQ_PERIOD_LONG = \['3개월', '6개월', '1년'\]/.test(read('tools/agent-backend.gs')), '');
 }
 
-/* QA 2026-11-21: 공인중개사 문의는 1년 결제 — 문의 폼 희망 기간·내용이 '1개월·4주'로 가던 문제 / 보고 주기 문구가 /ad/(기간 종료 뒤 보고서)와 같게 */
+/* #86: 공인중개사 문의는 30일·90일 이용권 — 예산 안의 가장 좋은 90일 상품, 안 되면 30일 / 보고 주기 문구가 /ad/(기간 종료 뒤 보고서)와 같게 */
 {
   const q = { industry: 'broker', purpose: 'consult', totalMan: 60, weeks: 4 }, r = A.plan(q), f = A.formFill(q, r);
-  check('공인중개사 문의: 희망 기간 1년·내용 기간 1년', f.period === '1년' && /기간: 1년/.test(f.memo) && !/기간: 4주/.test(f.memo), f);
+  check('공인중개사 문의: 60만 원이면 프리미엄 90일 132,300원 · 희망 기간 90일', r.pick && r.pick.label === '프리미엄' && r.pick.days === 90 && r.pick.amount === 132300 && f.period === '90일' && /기간: 90일/.test(f.memo) && !/1년/.test(f.memo), f);
+  const q5 = { industry: 'broker', purpose: 'consult', totalMan: 5, weeks: 4 }, r5 = A.plan(q5);
+  const r3 = A.plan({ industry: 'broker', purpose: 'consult', totalMan: 3, weeks: 4 });
+  check('공인중개사 5만 원 → 프리미엄 30일 49,000원 · 3만 원 → 기본 30일 29,000원(90일은 예산 밖)', r5.pick && r5.pick.days === 30 && r5.pick.amount === 49000 && r3.pick && r3.pick.label === '기본' && r3.pick.days === 30 && r3.pick.amount === 29000, [r5.pick, r3.pick]);
   const ph = fs.readFileSync(path.join(__dirname, '..', 'ad', 'plan', 'index.html'), 'utf8');
   check('보고 주기: 매주 보고 약속 없음(/ad/ 집행 기준은 기간 종료 뒤 요약)', !/노출·클릭 수를 매주/.test(ph), null);
 }
-/* 장기 할인(대표 승인 2026-11-21): 상단 배너·브리핑 지면 — 3개월 = 4주×3×90%, 1년 = 4주×13×80%, 만 원 반올림 / 월 단가 상품은 기간 할인표 */
+/* #86 묶음 할인(대표 승인 2026-12-01): 상단 배너·브리핑 지면·분양 단지 — 8주 = 4주×2×95%, 12주 = 4주×3×90% / 30일 단가 상품은 60일 5%·90일 10% */
 {
-  const L = k => [PR.longWeeksPrice(k, 'm3').total, PR.longWeeksPrice(k, 'y1').total];
-  check('장기 할인: 홈 상단 405만·1,560만 / 카테고리 216만·832만 / 분양·청약 243만·936만 / 브리핑 216만·832만',
-    [L('home_top'), L('cat_top'), L('cat_top_bun'), L('brief_ad')].join('|') === '4050000,15600000|2160000,8320000|2430000,9360000|2160000,8320000', [L('home_top'), L('cat_top'), L('cat_top_bun'), L('brief_ad')]);
-  const M6 = k => PR.longWeeksPrice(k, 'm6').total;
-  check('장기 할인 6개월(26주) = 4주×6.5×85%: 홈 829만 / 카테고리 442만 / 분양·청약 497만 / 브리핑 442만', [M6('home_top'), M6('cat_top'), M6('cat_top_bun'), M6('brief_ad')].join() === '8290000,4420000,4970000,4420000' && PR.weeksPrice(PR.PRICES.home_top, 26) === 8290000, [M6('home_top'), M6('cat_top'), M6('cat_top_bun'), M6('brief_ad')]);
-  check('장기 할인: 기간이 길수록 주당 금액이 같거나 낮음(6개월에 2주 공짜 없음)', ['home_top', 'cat_top', 'cat_top_bun', 'brief_ad'].every(k => { const L = PR.PRICES.longWeeks, w = ['m3', 'm6', 'y1'].map(id => PR.longWeeksPrice(k, id).total / L[id].weeks); return w[0] >= w[1] && w[1] >= w[2] && PR.PRICES[k].weeks[4] / 4 >= w[0]; }));
-  check('장기 할인: 모두 만 원 단위', ['home_top', 'cat_top', 'cat_top_bun', 'brief_ad'].every(k => ['m3', 'm6', 'y1'].every(id => PR.longWeeksPrice(k, id).total % 10000 === 0)));
-  check('장기 할인: 도우미 12주·52주 금액 = 장기 할인 금액, 분양 단지 광고는 대상 아님', PR.weeksPrice(PR.PRICES.cat_top, 12) === 2160000 && PR.weeksPrice(PR.PRICES.home_top, 52) === 15600000 && PR.longWeeksPrice('bunyang', 'm3') === null);
-  check('월 단가 상품 12주·52주 = 3개월 10%·1년 25% 기간 할인', PR.tierWeeks(500000, 12) === 1350000 && PR.tierWeeks(500000, 52) === 4500000);
+  const W = k => [PR.weeksPrice(PR.PRICES[k], 8), PR.weeksPrice(PR.PRICES[k], 12)];
+  check('묶음 할인: 홈 상단 285만·405만 / 카테고리 152만·216만 / 분양·청약 171만·243만 / 브리핑 152만·216만 / 분양 단지 171만·243만',
+    [W('home_top'), W('cat_top'), W('cat_top_bun'), W('brief_ad'), W('bunyang')].join('|') === '2850000,4050000|1520000,2160000|1710000,2430000|1520000,2160000|1710000,2430000', [W('home_top'), W('cat_top'), W('cat_top_bun'), W('brief_ad'), W('bunyang')]);
+  check('묶음 할인: 기간이 길수록 주당 금액이 같거나 낮음', ['home_top', 'cat_top', 'cat_top_bun', 'brief_ad', 'bunyang'].every(k => { const p = PR.PRICES[k], w = [4, 8, 12].map(n => PR.weeksPrice(p, n) / n); return w[0] >= w[1] && w[1] >= w[2]; }));
+  check('13주·26주·52주(90일 초과) 금액 없음', ['home_top', 'cat_top', 'brief_ad', 'bunyang'].every(k => [13, 26, 52].every(n => PR.weeksPrice(PR.PRICES[k], n) === null)));
+  check('30일 단가 상품 4·8·12주 = 30·60·90일 금액(전국 50만 → 50만·95만·135만)', PR.tierWeeks(500000, 4) === 500000 && PR.tierWeeks(500000, 8) === 950000 && PR.tierWeeks(500000, 12) === 1350000 && PR.tierWeeks(500000, 52) === null);
   const q = { industry: 'move', purpose: 'brand', totalMan: 1000, weeks: 4 }, r = A.plan(q), lg = r.plans.find(p => p.id === 'long');
-  check("오래 노출: 총액 1,000만 원이면 1년(52주) 장기 할인 구성, 합계 ≤ 총액", lg && lg.weeks === 52 && lg.total <= 10000000 && lg.items.every(x => x.cost === A.priceOf(A.ITEMS.find(i => i.id === x.id), 52, r.scope)), lg && [lg.weeks, lg.total]);
+  check("오래 노출: 총액 1,000만 원이어도 최대 12주(84일), 합계 ≤ 총액", lg && lg.weeks === 12 && lg.total <= 10000000 && lg.items.every(x => x.cost === A.priceOf(A.ITEMS.find(i => i.id === x.id), 12, r.scope)), lg && [lg.weeks, lg.total]);
 }
 const bad = rows.filter(r => !r.ok);
 rows.forEach(r => console.log((r.ok ? '  ok  ' : '  FAIL') + ' ' + r.name + (r.ok ? '' : '  → ' + JSON.stringify(r.got).slice(0, 400))));

@@ -148,7 +148,7 @@ const doc = read('docs/ad_slots.md');
   const slotSec = adp.slice(adp.indexOf('id="slots"'), adp.indexOf('id="target"'));
   const PX = require('../assets/ad-prices.js').PRICES, wk = k => JSON.stringify(PX[k] && PX[k].weeks);
   check('/ad/: 홈 상단 = 가장 비싼 자리 · 단가표 1주 50만·4주 150만(위치 안내는 단가표에서 읽음)', adp.includes('가장 비싼 자리') && adp.includes("WK('home_top'), '가장 비싼 자리', 1]") && wk('home_top') === '{"1":500000,"4":1500000}', wk('home_top'));
-  check('단가표: 브리핑 지면 광고 1주(7일) 25만·4주 80만, /ad/ 과금 1주·4주', /text: '1주\(7일\) 25만 원 · 4주 80만 원'/.test(read('assets/ad-prices.js')) && wk('brief_ad') === '{"1":250000,"4":800000}' && adp.includes('<td data-l="과금">1주 · 4주 정액(7일 단위)</td>'), wk('brief_ad'));
+  check('단가표: 브리핑 지면 광고 1주(7일) 25만·4주 80만, /ad/ 과금 1·4·8·12주(#86 최대 12주)', /text: '1주\(7일\) 25만 원 · 4주 80만 원'/.test(read('assets/ad-prices.js')) && wk('brief_ad') === '{"1":250000,"4":800000}' && adp.includes('<td data-l="과금">1·4·8·12주 정액(7일 단위, 최대 12주)</td>'), wk('brief_ad'));
   check('/ad/: 브리핑 광고 하루 1개 노출 규칙은 그대로', adp.includes('하루 한 광고주만 실려요') && adp.includes('(하루 1개 광고주)'), '');
   check('단가표: 카테고리 상단 1주 25만·4주 80만, 분양·청약 1주 28만·4주 90만(하루 단위 없음) · 위치 안내가 단가표에서 읽음', wk('cat_top') === '{"1":250000,"4":800000}' && wk('cat_top_bun') === '{"1":280000,"4":900000}' && adp.includes("WK('cat_top')]") && adp.includes("WK('cat_top_bun')]"), [wk('cat_top'), wk('cat_top_bun')]);
   check('/ad/ 문의 폼: 상단 배너 가격 표시(단가표에서 채움)', adp.includes('홈 상단 배너<small class="pp" data-wk="home_top"></small>') && adp.includes('<small class="pp" data-wk="cat_top"></small><small class="pp" data-wk="cat_top_bun" data-pre="분양·청약 "></small>') && /el\.textContent = \(el\.dataset\.pre \|\| ''\) \+ WK\(el\.dataset\.wk\)/.test(adp), '');

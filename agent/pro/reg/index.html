@@ -16,8 +16,8 @@
 <script src="../../../assets/agents.js"></script>
 <script src="../../../assets/auth.js?v=11"></script>
 <script src="../../../assets/pro-tools-core.js?v=3"></script>
-<script src="../../../assets/guard-core.js?v=3"></script>
-<script src="../../../assets/products.js?v=4"></script>
+<script src="../../../assets/guard-core.js?v=4"></script>
+<script src="../../../assets/products.js?v=5"></script>
 <script src="../../../assets/diag.js?v=1"></script>
 <script src="../../../assets/reg-upload.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -112,7 +112,7 @@ function mountUp(){
 $('docCopy').onclick = () => { const t = '[갑구]\n' + $('docGap').value + '\n\n[을구]\n' + $('docEul').value; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { $('docCopy').textContent = '복사했어요'; }).catch(() => {}); };
 $('print').onclick = () => window.print();
 /* ---------- 여러 매물 ---------- */
-$('bMonths').innerHTML = Array.from({ length: G.cfg().maxMonths }, (_, i) => `<option value="${i + 1}"${i === 11 ? ' selected' : ''}>${i + 1}개월</option>`).join('');
+$('bMonths').innerHTML = Array.from({ length: G.cfg().maxMonths }, (_, i) => `<option value="${i + 1}"${i === G.cfg().maxMonths - 1 ? ' selected' : ''}>${i + 1}개월</option>`).join('');
 function parseBulk(t){ const seen = {}; return String(t || '').split(/\r?\n/).map(l => l.split(/[,\t]/)).map(a => ({ no: G.uniq(a[0]), label: String(a[1] || '').trim().slice(0, 60) })).filter(x => x.no && !seen[x.no] && (seen[x.no] = 1)).slice(0, 50); }
 function priceShow(){
   ITEMS = parseBulk($('bulk').value); const n = ITEMS.length, P = (SRV && SRV.price) || null, pro = P && P.pro, m = +$('bMonths').value, C = G.cfg();
