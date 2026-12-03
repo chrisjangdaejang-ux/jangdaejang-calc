@@ -193,10 +193,10 @@ tr.fin td{font-weight:900;border-top:2px solid var(--text);border-bottom:0}
 
   <div class="grid">
     <!-- 입력 -->
-    <div class="panel" id="form">
+    <div class="panel" id="form" data-wiz="loan" data-wiz-res="#res">
       <h2>내 조건 입력<small>입력한 값은 이 기기 화면에서만 계산하고 어디에도 보내지 않아요.</small></h2>
 
-      <div class="field">
+      <div class="field" data-wiz-step="1" data-wiz-q="어디에 집을 사려고 하세요?" data-wiz-need="sido,sgg" data-wiz-msg="시·도와 시·군·구를 골라 주세요. 지역마다 빌릴 수 있는 비율이 달라요.">
         <label for="sido">살 집의 지역</label>
         <div class="two">
           <select id="sido" aria-label="시·도"><option value="">시·도</option></select>
@@ -206,7 +206,7 @@ tr.fin td{font-weight:900;border-top:2px solid var(--text);border-bottom:0}
         <div class="hint" id="rgHint"></div>
       </div>
 
-      <div class="field">
+      <div class="field" data-wiz-step="2" data-wiz-q="집값은 얼마쯤이에요?" data-wiz-need="price" data-wiz-msg="집값을 넣거나 금액 버튼을 눌러 주세요. 대강이어도 괜찮아요.">
         <label for="price">집값(매매가)</label>
         <div class="inp"><input id="price" inputmode="numeric" placeholder="예: 60,000" autocomplete="off"><span class="unit">만원</span></div>
         <div class="chips" data-for="price" aria-label="자주 쓰는 금액"><button type="button" data-v="30000">3억</button><button type="button" data-v="50000">5억</button><button type="button" data-v="80000">8억</button><button type="button" data-v="100000">10억</button><button type="button" data-v="150000">15억</button></div>
@@ -218,7 +218,7 @@ tr.fin td{font-weight:900;border-top:2px solid var(--text);border-bottom:0}
         <div class="prefill" id="prefill" role="status"></div>
       </div>
 
-      <div class="field">
+      <div class="field" data-wiz-step="3" data-wiz-q="지금 집이 있으세요?">
         <div class="lb" id="ownLbl">지금 가진 집 <details class="term"><summary>생애최초란?</summary><div><b>생애최초</b>는 나와 가족(세대원) 모두 지금까지 한 번도 집을 가진 적이 없는 경우예요. 이때는 집값 대비 더 많이(LTV 70~80%) 빌릴 수 있어요.</div></details></div>
         <div class="seg c4" id="own" role="group" aria-labelledby="ownLbl">
           <button type="button" data-v="none" class="on">무주택<small>일반</small></button>
@@ -229,7 +229,7 @@ tr.fin td{font-weight:900;border-top:2px solid var(--text);border-bottom:0}
         <div class="hint" id="ownHint"></div>
       </div>
 
-      <div class="field">
+      <div class="field" data-wiz-step="4" data-wiz-q="연소득은 얼마예요?" data-wiz-need="income" data-wiz-msg="세금 떼기 전 연소득을 넣거나 금액 버튼을 눌러 주세요.">
         <label for="income">연소득(세전) <details class="term"><summary>DSR이란?</summary><div><b>DSR(총부채원리금상환비율)</b>은 1년 동안 갚는 모든 대출의 원금과 이자를 연소득으로 나눈 비율이에요. 은행은 40%, 저축은행·보험사 같은 2금융권은 50%를 넘게 빌려줄 수 없어요. 예를 들어 연소득이 7,000만 원이면 은행에서는 1년에 2,800만 원까지만 갚도록 빌려줘요.</div></details></label>
         <div class="inp"><input id="income" inputmode="numeric" placeholder="예: 7,000" autocomplete="off"><span class="unit">만원</span></div>
         <div class="chips" data-for="income"><button type="button" data-v="5000">5천</button><button type="button" data-v="7000">7천</button><button type="button" data-v="10000">1억</button><button type="button" data-v="15000">1억 5천</button></div>
@@ -256,7 +256,7 @@ tr.fin td{font-weight:900;border-top:2px solid var(--text);border-bottom:0}
         <div class="hint" id="rtHint"></div>
       </div>
 
-      <div class="two">
+      <div class="two" data-wiz-step="5" data-wiz-q="예상 대출 금리는 몇 %예요?" data-wiz-need="rate" data-wiz-msg="예상 금리를 넣거나 금리 버튼을 눌러 주세요. 잘 모르시면 4.5%로 시작해 보세요." data-wiz-tip="금리 방식·다른 대출·빌리는 곳은 결과를 본 뒤 입력 칸에서 바꿀 수 있어요(처음엔 변동금리·은행 기준).">
         <div class="field">
           <label for="rate">예상 대출 금리</label>
           <div class="inp"><input id="rate" inputmode="decimal" placeholder="예: 4.5" autocomplete="off"><span class="unit">%</span></div>
@@ -266,8 +266,8 @@ tr.fin td{font-weight:900;border-top:2px solid var(--text);border-bottom:0}
           <select id="term"></select>
         </div>
       </div>
-      <div class="chips" data-for="rate" style="margin:-10px 0 6px"><button type="button" data-v="4">4.0%</button><button type="button" data-v="4.5">4.5%</button><button type="button" data-v="5">5.0%</button><button type="button" data-v="5.5">5.5%</button></div>
-      <div class="hint" id="rateHint" style="margin-bottom:16px"></div>
+      <div class="chips" data-for="rate" data-wiz-step="5" style="margin:-10px 0 6px"><button type="button" data-v="4">4.0%</button><button type="button" data-v="4.5">4.5%</button><button type="button" data-v="5">5.0%</button><button type="button" data-v="5.5">5.5%</button></div>
+      <div class="hint" id="rateHint" data-wiz-step="5" style="margin-bottom:16px"></div>
 
       <div class="field">
         <div class="lb" id="lenLbl">빌리는 곳</div>
@@ -611,5 +611,6 @@ fetch(DATA + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Pr
 <script src="../assets/loan-rates.js?v=3"></script>
 <script src="../assets/ad-slot.js?v=8" defer></script>
 <script src="../assets/guide-next.js?v=12" defer></script>
+<script src="../assets/step-wizard.js?v=1" defer></script>
 </body>
 </html>
