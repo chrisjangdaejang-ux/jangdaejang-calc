@@ -726,7 +726,7 @@ addEventListener('DOMContentLoaded', () => {
   var myh = document.querySelector('.myh'), qh = document.getElementById('q'), sit = document.getElementById('sit');
   if (!myh || !qh || !sit || !window.matchMedia) return;
   var home = myh.parentNode, next = myh.nextSibling, mq = matchMedia('(max-width:1023px)');
-  var place = function(){ if (mq.matches) qh.insertBefore(myh, sit); else home.insertBefore(myh, next); };
+  var place = function(){ if (mq.matches) qh.insertBefore(myh, sit.parentNode === qh ? sit : null); else home.insertBefore(myh, next); };   // 길잡이가 메뉴(sit)를 길잡이 칸으로 옮겼으면 질문 칸 맨 끝(원래 메뉴 자리)에(Codex P2)
   place(); if (mq.addEventListener) mq.addEventListener('change', place);
 })();
 </script>
