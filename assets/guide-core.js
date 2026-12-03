@@ -73,7 +73,8 @@
     if (/(보증금|전세금|전세)\S{0,2}$/.test(before)) return 'dep';                  // 바로 앞 말이 먼저('보증금 4억 연봉 9천' 의 4억은 보증금)
     /* 바로 앞이 '현금·가진 돈·모은 돈'이면 현금('가진 돈 3억 연봉 7천'의 3억 · '연봉 7천에 현금 3억'의 3억 — 앞쪽 연봉에 끌려가지 않게, 2026-12-03 상담 칸 점검) */
     if (/(현금|가진돈|모은돈|모아둔돈|예산|자금|저축|예금)\S{0,2}$/.test(before)) return 'cash';
-    if (/(연봉|연소득|소득|월급|버는|벌어|수입)\S{0,3}$/.test(before) || /^(연봉|소득|벌)/.test(after) && !/(보증금|전세|월세)/.test(before.slice(-4))) return 'income';
+    if (/^짜리/.test(after)) return 'price';   // '12억짜리' 는 집값(앞에 연소득이 있어도 — 2026-12-04 채점기 #141)
+    if (/(연봉|연소득|소득|월급|버는|벌어|수입|합산|합쳐)\S{0,3}$/.test(before) || /^(연봉|소득|벌)/.test(after) && !/(보증금|전세|월세)/.test(before.slice(-4))) return 'income';
     { const li = Math.max(before.lastIndexOf('연봉'), before.lastIndexOf('소득'), before.lastIndexOf('월급'), before.lastIndexOf('수입')),
         lc = Math.max(before.lastIndexOf('현금'), before.lastIndexOf('가진'), before.lastIndexOf('모은'), before.lastIndexOf('예산'), before.lastIndexOf('자금'), before.lastIndexOf('저축'), before.lastIndexOf('예금'));
       if (li >= 0 && li > lc) return 'income'; }
@@ -82,9 +83,15 @@
     if (/(취득가|샀|산값|매수가|분양가|분양받)/.test(before) || /^(에샀|에산|주고샀|주고산|에매수|에분양|에사서|에구입)/.test(after)) return 'acqp';
     if (/^(되면|될때|에팔|팔면|에매도|면팔|이면팔|까지오르|으로오르|로오르)/.test(after) || /(팔면|매도가|팔값|팔때)\S{0,2}$/.test(before)) return 'salep';
     if (/(보증금|전세금|전세|보증)/.test(before)) return 'dep';
-    if (/(현금|모은|가진|예산|자금|모아|저축|예금)/.test(before) || /^(있|모았|가지|정도있|모아|으로|로집|로아파트|가지고)/.test(after)) return 'cash';
+    if (/(현금|모은|가진|예산|자금|모아|저축|예금)/.test(before) || /^(있|모았|가지|정도있|정도로|모아|으로|로집|로아파트|가지고)/.test(after)) return 'cash';
     return 'price';
   }
+  /* 널리 쓰는 동네·생활권 이름 → 시·군·구(개체 사전 1차, engine #141). 한 시·군·구에 거의 다 들어가는 이름만(여러 구에 걸친 '강남권'·'마용성' 같은 묶음은 길잡이 좁히기가 따로 맡아요) */
+  const REGION_ALIAS = [['목동', '양천구'], ['잠실', '송파구'], ['문정', '송파구'], ['대치', '강남구'], ['압구정', '강남구'], ['개포', '강남구'], ['도곡', '강남구'], ['반포', '서초구'], ['잠원', '서초구'], ['방배', '서초구'],
+    ['여의도', '영등포구'], ['상계동', '노원구'], ['중계동', '노원구'], ['하계동', '노원구'], ['고덕', '강동구'], ['둔촌', '강동구'], ['명일동', '강동구'], ['왕십리', '성동구'], ['성수동', '성동구'], ['옥수동', '성동구'], ['금호동', '성동구'],
+    ['아현', '마포구'], ['공덕', '마포구'], ['상암', '마포구'], ['이촌', '용산구'], ['한남', '용산구'], ['흑석', '동작구'], ['사당', '동작구'], ['길음', '성북구'], ['미아', '강북구'], ['신림', '관악구'], ['봉천', '관악구'],
+    ['마곡', '강서구'], ['등촌', '강서구'], ['신도림', '구로구'], ['창동', '도봉구'], ['은평뉴타운', '은평구'], ['불광', '은평구'], ['수색동', '은평구'], ['답십리', '동대문구'], ['청량리', '동대문구'], ['이문동', '동대문구'], ['휘경', '동대문구'],
+    ['판교', '성남시 분당구'], ['정자동', '성남시 분당구'], ['송도', '연수구'], ['센텀', '해운대구'], ['마린시티', '해운대구']];
   /* 재개발 단계 낱말 → 단계 번호(redev-core STAGES) */
   const STAGE_W = [['관리처분', '8'], ['사업시행', '7'], ['조합설립', '5'], ['추진위', '4'], ['구역지정', '3'], ['정비구역', '3'], ['이주', '9'], ['착공', '10']];
   /** 문장 → {money:{role:만원}, moneys:[{v, role}], date, endMonth, houses, kids, newly, own, rel, deal, area, myscore, stage, region:{code,name}, sido}
@@ -112,7 +119,7 @@
     if (h) out.houses = Math.min(4, +h[1]);
     if (/무주택/.test(flat)) out.own = 'none'; else if (/(생애최초|첫집|생초|처음집)/.test(flat)) out.own = 'first'; else if (/(1주택|한채|집한채)/.test(flat)) out.own = 'one'; else if (out.houses >= 2) out.own = 'multi';
     const k = /(아이|자녀|애)\s*(\d)/.exec(raw); if (k) out.kids = +k[2];
-    if (/신혼/.test(flat)) out.newly = 'y';
+    if (/신혼/.test(flat)) out.newly = 'y'; else { const mr = /결혼(한지)?(\d)년/.exec(flat); if (mr && +mr[2] <= 7) out.newly = 'y'; }   // 신혼 = 혼인 7년 안(정책대출 기준)
     if (/(신생아|출산|아이낳|애낳)/.test(flat)) out.baby = 'y';
     if (/맞벌이/.test(flat)) out.dual = 'y';
     if (/(배우자|아내|남편|와이프|부인)/.test(flat)) out.rel = 'spouse'; else if (/(미성년|어린)/.test(flat)) out.rel = 'minor'; else if (/(아들|딸|자녀|자식|손주|손자|손녀)/.test(flat)) out.rel = 'child'; else if (/(부모님께|부모에게|어머니께|아버지께)/.test(flat)) out.rel = 'parent';
@@ -135,6 +142,12 @@
         const sdHit = g.short && flat.indexOf(g.short) >= 0 ? 1 : 0, s2 = c.length * 2 + sdHit * 3 + (c === nm.replace(/\s/g, '') ? 1 : 0);
         if (!best || s2 > best.sc) best = { sc: s2, code: g.code, name: nm, sido: g.sido, short: g.short };
       }
+    }
+    /* 시·군·구 이름이 없으면 널리 쓰는 동네 이름(개체 사전 REGION_ALIAS)으로 — '목동'→양천구, '판교'→성남시 분당구 */
+    if (!best) for (const [w, nm] of REGION_ALIAS) {
+      if (flat.indexOf(w) < 0) continue;
+      const g = sgg.find(x => String(x.name || '') === nm || String(x.name || '').replace(/\s/g, '') === nm.replace(/\s/g, ''));
+      if (g) { best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; break; }
     }
     if (best) out.region = { code: best.code, name: best.name, sido: best.sido, short: best.short };
     const sd = ((ctx && ctx.sido) || []).find(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0);
