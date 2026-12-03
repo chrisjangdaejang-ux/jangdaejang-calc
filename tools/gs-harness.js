@@ -31,7 +31,8 @@ module.exports = function makeEnv(o) {
     SpreadsheetApp: { getActive: () => book, openById: () => book },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => (o.cache ? cache[k] || null : null), put: (k, v) => { if (o.cache) cache[k] = v; }, remove: k => { delete cache[k]; } }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    /* 스크립트 잠금: E.lockBusy=true 면 다른 실행이 쥐고 있는 것으로(tryLock 실패) · held 는 이 실행이 쥐고 있는지 */
+    LockService: { getScriptLock: () => ({ waitLock() { E.held = true; }, tryLock() { if (E.lockBusy) return false; E.held = true; return true; }, hasLock() { return !!E.held; }, releaseLock() { E.held = false; } }) },
     MailApp: { sendEmail: m => { E.quota--; mails.push(m); }, getRemainingDailyQuota: () => E.quota },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
     ScriptApp: { getProjectTriggers: () => [], deleteTrigger() {}, getService: () => ({ getUrl: () => 'https://script.example/exec' }), WeekDay: { MONDAY: 'MONDAY' },

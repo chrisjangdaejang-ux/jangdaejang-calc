@@ -975,6 +975,12 @@ function textLogPrune(now) {
   now = now || new Date();
   const C = CacheService.getScriptCache(), key = 'tlp' + Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd');
   if (C.get(key)) return 0;
+  /* 두 실행(검색 실패 요청·briefWatch)이 겹쳐 같은 줄 번호로 지우지 않게 조회~삭제~완료 표시를 스크립트 잠금 안에서.
+     이미 잠금을 쥔 실행(withLock 안)에서 부르면 그대로 진행하고 풀지 않음. 잠금을 못 얻으면 이번엔 건너뜀(표시를 안 적어 다음에 다시) */
+  const L = LockService.getScriptLock(), had = L.hasLock();
+  if (!had && !L.tryLock(10000)) return 0;
+  try {
+  if (C.get(key)) return 0;
   const cut = now.getTime() - TEXT_KEEP_DAYS * 864e5; let gone = 0;
   [SH_SQ, SH_GD].forEach(name => {
     const sh = book().getSheetByName(name); if (!sh || sh.getLastRow() < 2) return;
@@ -988,6 +994,7 @@ function textLogPrune(now) {
   });
   C.put(key, '1', 21600);
   return gone;
+  } finally { if (!had) L.releaseLock(); }
 }
 function logMiss(rows) {
   if (!rows.length) return;

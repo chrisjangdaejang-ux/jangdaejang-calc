@@ -127,6 +127,17 @@ if (bad) process.exit(1);
     let threw = false; try { E2.ctx.textLogPrune(); } catch (e) { threw = true; }
     s2.deleteRows = real;
     t(threw && E2.ctx.textLogPrune() === 1, '지우다 실패하면 하루 표시를 남기지 않아 같은 날 다시 지움');
+    t(!E2.held, '지운 뒤 잠금을 풂');
+    /* 다른 실행이 잠금을 쥐고 있으면 이번엔 건너뛰고(표시 안 적음) 풀린 뒤 다시 — 겹친 두 실행이 같은 줄 번호로 지워 최근 줄을 지우는 일 없음(Codex 지적) */
+    const E3 = require('./gs-harness')({ now: '2026-12-03T10:00:00+09:00', cache: true });
+    const s3 = E3.ctx.SpreadsheetApp.getActive().insertSheet('검색실패'); s3.rows.push(['시각', '검색어', '화면'], [D('2026-08-01T00:00:00+09:00'), 'a', ''], [D('2026-11-30T00:00:00+09:00'), 'e', '']);
+    E3.lockBusy = true;
+    t(E3.ctx.textLogPrune() === 0 && s3.rows.length === 3, '잠금을 못 얻으면 지우지 않음');
+    E3.lockBusy = false;
+    t(E3.ctx.textLogPrune() === 1 && s3.rows.map(r => r[1]).join('') === '검색어e', '잠금이 풀리면 같은 날 다시 지움(최근 줄은 남음)');
+    E3.held = true;   // 이미 잠금을 쥔 실행(withLock 안)에서 불러도 진행하고 잠금을 풀지 않음
+    s3.rows.push([D('2026-08-02T00:00:00+09:00'), 'z', '']); E3.ctx.CacheService.getScriptCache().remove('tlp20261203');
+    t(E3.ctx.textLogPrune() === 1 && E3.held === true, '잠금 안에서 불러도 바깥 잠금을 풀지 않음');
   }
   console.log(`voice(개인정보): ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
