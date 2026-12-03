@@ -73,8 +73,11 @@
     if (/(보증금|전세금|전세)\S{0,2}$/.test(before)) return 'dep';                  // 바로 앞 말이 먼저('보증금 4억 연봉 9천' 의 4억은 보증금)
     /* 바로 앞이 '현금·가진 돈·모은 돈'이면 현금('가진 돈 3억 연봉 7천'의 3억 · '연봉 7천에 현금 3억'의 3억 — 앞쪽 연봉에 끌려가지 않게, 2026-12-03 상담 칸 점검) */
     if (/(현금|가진돈|모은돈|모아둔돈|예산|자금|저축|예금)\S{0,2}$/.test(before)) return 'cash';
-    if (/^짜리/.test(after)) return 'price';   // '12억짜리' 는 집값(앞에 연소득이 있어도 — 2026-12-04 채점기 #141)
-    if (/(연봉|연소득|소득|월급|버는|벌어|수입|합산|합쳐)\S{0,3}$/.test(before) || /^(연봉|소득|벌)/.test(after) && !/(보증금|전세|월세)/.test(before.slice(-4))) return 'income';
+    /* '12억짜리' 는 집값(앞에 연소득이 있어도 — 2026-12-04 채점기 #141). 월세·공시·산 값·팔 값·보증금이 바로 앞이면 그 말이 먼저(Codex P2) */
+    if (/^짜리/.test(after) && !/(월세|공시|취득가|샀|산값|매수가|분양가|분양받|팔면|매도가|팔값|팔때|보증금|전세)\S{0,4}$/.test(before)) return 'price';
+    /* '부부합산 8천'·'소득 합쳐서 9천' 은 소득 — 합산·합쳐 낱말만으로는 소득으로 보지 않음('집 두 채 가격 합산 15억'은 집값, Codex P2) */
+    if (/(부부|맞벌이|둘이|소득|연봉|월급|수입)\S{0,4}(합산|합쳐서?|합치면)\S{0,2}$/.test(before)) return 'income';
+    if (/(연봉|연소득|소득|월급|버는|벌어|수입)\S{0,3}$/.test(before) || /^(연봉|소득|벌)/.test(after) && !/(보증금|전세|월세)/.test(before.slice(-4))) return 'income';
     { const li = Math.max(before.lastIndexOf('연봉'), before.lastIndexOf('소득'), before.lastIndexOf('월급'), before.lastIndexOf('수입')),
         lc = Math.max(before.lastIndexOf('현금'), before.lastIndexOf('가진'), before.lastIndexOf('모은'), before.lastIndexOf('예산'), before.lastIndexOf('자금'), before.lastIndexOf('저축'), before.lastIndexOf('예금'));
       if (li >= 0 && li > lc) return 'income'; }
@@ -144,10 +147,14 @@
       }
     }
     /* 시·군·구 이름이 없으면 널리 쓰는 동네 이름(개체 사전 REGION_ALIAS)으로 — '목동'→양천구, '판교'→성남시 분당구 */
-    if (!best) for (const [w, nm] of REGION_ALIAS) {
-      if (flat.indexOf(w) < 0) continue;
-      const g = sgg.find(x => String(x.name || '') === nm || String(x.name || '').replace(/\s/g, '') === nm.replace(/\s/g, ''));
-      if (g) { best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; break; }
+    /* 낱말 머리에서만('질문 정리'의 '문정'은 아님), 시·도를 함께 썼으면 그 시·도의 구만('부산 송도'는 인천 연수구가 아님) — Codex P2 */
+    if (!best) {
+      const said = ((ctx && ctx.sido) || []).filter(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0).map(s => s.name);
+      for (const [w, nm] of REGION_ALIAS) {
+        if (!new RegExp('(^|[^가-힣A-Za-z0-9])' + w).test(raw)) continue;
+        const g = sgg.find(x => String(x.name || '').replace(/\s/g, '') === nm.replace(/\s/g, ''));
+        if (g && (!said.length || said.indexOf(g.sido) >= 0)) { best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; break; }
+      }
     }
     if (best) out.region = { code: best.code, name: best.name, sido: best.sido, short: best.short };
     const sd = ((ctx && ctx.sido) || []).find(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0);
