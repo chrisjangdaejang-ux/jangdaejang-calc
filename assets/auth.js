@@ -203,7 +203,7 @@
 .jdj-gate p{margin:0 0 10px;font-size:14.5px;color:#3E4754;line-height:1.55;word-break:keep-all}
 .jdj-gate .jdj-kbtn{width:100%;max-width:360px}
 .jdj-right{display:flex;align-items:center;gap:8px}
-.jdj-acct{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 12px;border-radius:999px;font-size:13.5px;font-weight:700;text-decoration:none;white-space:nowrap;border:1px solid #E5E8EB;color:#3E4754;background:#fff;max-width:132px;overflow:hidden;text-overflow:ellipsis}
+.jdj-acct{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 12px;border-radius:999px;font-size:13.5px;font-weight:700;text-decoration:none;white-space:nowrap;border:1px solid #E5E8EB;color:#3E4754;background:#fff;max-width:132px;overflow:hidden;text-overflow:ellipsis}
 .jdj-acct.out{background:#FEE500;border-color:#FEE500;color:rgba(0,0,0,.85);max-width:none;padding:0 10px;font-size:13px}
 @media(max-width:400px){.jdj-right .badge{display:none}}`;
   function style() {
