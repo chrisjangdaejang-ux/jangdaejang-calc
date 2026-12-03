@@ -86,6 +86,7 @@
     if (/(취득가|샀|산값|매수가|분양가|분양받)/.test(before) || /^(에샀|에산|주고샀|주고산|에매수|에분양|에사서|에구입)/.test(after)) return 'acqp';
     if (/^(되면|될때|에팔|팔면|에매도|면팔|이면팔|까지오르|으로오르|로오르)/.test(after) || /(팔면|매도가|팔값|팔때)\S{0,2}$/.test(before)) return 'salep';
     if (/(보증금|전세금|전세|보증)/.test(before)) return 'dep';
+    if (/^정도로/.test(after) && /(아파트|집|빌라|주택|오피스텔|단지|매물)\S{0,4}$/.test(before)) return 'price';   // '아파트 8억 정도로 알아보는데' 는 집값(Codex P2)
     if (/(현금|모은|가진|예산|자금|모아|저축|예금)/.test(before) || /^(있|모았|가지|정도있|정도로|모아|으로|로집|로아파트|가지고)/.test(after)) return 'cash';
     return 'price';
   }
