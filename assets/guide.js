@@ -947,6 +947,19 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const mem = memory(IX);
       if (!ST || !ST.id || ST.done && qv === undefined) {
         const s0 = C().chatStart(t, D, ctx, mem);
+        /* 고민이 아니면 단지 이름부터(첫 화면 칸과 같게 — 다른 화면 맨 위 상담 칸에서 '헬리오시티'처럼 물어도 단지 시세로, Codex P2) */
+        if (!s0.id && t.split(/\s+/).length <= 4 && root.JDJ_ASK && root.JDJ_ASK_CORE && root.JDJ_MINE) {
+          LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+          const res = await root.JDJ_ASK.ask(t).catch(() => null); LOG.pop();
+          const picks = res && res.segs && (res.skipped || []).length <= 1 ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
+          if (picks.length) {
+            const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
+            const F0 = await danjiFacts(dj, IX, { fast: true }).catch(() => null);
+            const url = root.JDJ_ASK_CORE.target(picks.map(d => ({ d, band: dj.band })), res.hint, 'home');
+            bot('', { card: danjiCard(F0, picks), links: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }], sid: 'danji' });
+            bot('다른 단지나 고민도 편하게 적어 주세요.'); ST = null; save(); paint(); return;
+          }
+        }
         /* 규칙이 못 알아들었거나(고민 없음) 비슷한 고민이 여럿이라 애매할 때만 AI */
         const weak = s0.id && s0.r && s0.r.top && s0.r.top.score < 5 && (s0.r.alts || []).length > 0;
         if ((!s0.id || weak) && t && aiOn()) {

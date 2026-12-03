@@ -277,6 +277,7 @@ check('기능 플래그 GUIDE_ENABLED=true(2026-12-03 대표 승인 출시)', /G
   check('상담 칸: 길잡이 꺼지면 안 만듦 · 첫 화면·solve/ 제외 · 상담 창은 solve/?chat=1&embed=1', /if \(gon\(\) && p !== B && !\/\^solve\\\/\/\.test\(rel\)\) aiTop/.test(tb) && /solve\/\?chat=1&embed=1/.test(tb), true);
   check('상담 창 안(embed): 머리줄·탭을 만들지 않고 링크는 원래 탭에서', /embed=1/.test(tb) && /window\.top\.location\.href = a\.href/.test(read('solve/index.html')), true); }
 check('서버 기록(못 알아들은 문장·👍👎)은 GUIDE_LOG 켤 때만(방침 보강 전까지 안 보냄) · 미리 보기는 그대로', /GUIDE_LOG:\s*false/.test(cfg) && /if \(!logOn\(\)\) return;/.test(read('assets/guide.js')) && /if \(logOn\(\)\) try \{ fetch\(api[^\n]*gdFb/.test(read('assets/guide.js')));
+check('상담 대화: 고민이 아니면 단지 이름부터(JDJ_ASK) — AI 보다 먼저', (g => g.indexOf('고민이 아니면 단지 이름부터') > 0 && g.indexOf('고민이 아니면 단지 이름부터') < g.indexOf('애매할 때만 AI') && /root\.JDJ_ASK\.ask\(t\)/.test(g))(read('assets/guide.js')));
 const gjs = read('assets/guide.js');
 check('미리 보기 ?preview=guide · 끄기 ?preview=off', /preview/.test(gjs) && /'guide'/.test(gjs) && /'off'/.test(gjs));
 check('꺼져 있으면 아무 칸도 안 만듦(on() 확인)', /function on\(\)/.test(gjs) && /GUIDE_ENABLED === true/.test(gjs));
