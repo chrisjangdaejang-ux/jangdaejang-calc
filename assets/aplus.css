@@ -142,6 +142,10 @@ table td{border-bottom:1px solid var(--line2)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.top{position:static;backdrop-filter:none}}
 .inp input,.field .inp input{border:0;box-shadow:none;min-height:0;background:transparent}
+/* 계산기 입력 칸 통일(#49 ⑧) — 칸 모양(모서리 14px·높이 52px)을 계산기마다 같게, 숫자 칸은 칸 높이 전체를 눌러도 입력되게.
+   div.inp.inp 처럼 두 번 써서 화면별 <style> 순서와 상관없이 적용(입력창 자체에 .inp 를 쓰는 브리핑 화면은 제외). */
+div.inp.inp{border-radius:14px;min-height:52px;cursor:text}
+div.inp.inp>input{align-self:stretch}
 
 /* 사업자 정보 바닥글 (assets/biz.js) */
 .bizinfo{margin-top:14px;padding-top:14px;border-top:1px solid var(--line2);font-size:13.5px;line-height:1.7;color:var(--sub2)}
