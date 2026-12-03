@@ -1,6 +1,11 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
+ * v82 변경 요약 (v81 위에 다시 배포. 따로 실행할 함수 없음 — 시트 칸 변경 없음. 대표 지시 2026-12-02 '불필요한 개인정보는 저장하지 않음')
+ *  - 질문 글 보관 기간 90일: '검색실패'(단지 검색 결과 없음 검색어)·'길잡이미매칭'(가린 문장) 시트에서 90일 지난 줄을 하루 한 번 지움(textLogPrune —
+ *    v80 briefWatch 30분 트리거에서 매일 실행 + 새 줄을 적을 때도 확인. 새 질문이 없어도 지워짐). 개인정보처리방침 '질문 글' 항목과 같은 기간(TEXT_KEEP_DAYS).
+ *  - 되돌리기: 배포 관리에서 v81. 시험: node tools/voice-test.js </dev/null
+ *
  * v81 변경 요약 (v80 위에 — #86 결제 대행사(NHN KCP) 재심사: 파는 모든 기간 상품 최대 90일. PAID_OPEN·결제 잠금·자동 결제는 그대로(켜지 않음))
  *  - 새 공통 검사 kcpTermCheck({days, discounts, usedDays}): 90일 초과·잘못된 기간·할인 두 개 이상을 거절(화면 assets/ad-prices.js checkOrder 와 같은 규칙).
  *  - 분양 광고 신청(adApply): 노출 기간 한 번에 최대 90일(시작일·종료일 포함, 예전 1년) · 창립 광고주 할인과 다른 할인(b.disc) 같이 신청하면 거절.
@@ -9,7 +14,6 @@
  *  - 공인중개사 제휴 신청(apply): 이용 기간 term 30·90일만(없으면 30일) · 그 밖은 거절 · 창립 제휴(b.founding)는 90일에만, 다른 할인과 같이 못 씀. 시트 '메모'에 '이용 기간 N일' 기록.
  *  - 동네 파트너: 연간(12개월) 요금제 새 가입·바꾸기 거절(예전 연간 가입자의 월간 바꾸기·해지는 그대로). 전셋집 지킴이: 한 번에 최대 3개월(JG_PRICE.maxMonths 24 → 3).
  *  - 되돌리기: 배포 관리에서 v80 으로 되돌리면 지금과 같음(시트 칸 변경 없음). 시험: node tools/kcp-90days-test.js
- *
  * v80 변경 요약 (v79 위에 — #68 P0-5. 결제·유료 스위치·발송 내용은 그대로)
  *  - 브리핑 자료 독립 감시 briefWatch(GitHub 밖 Apps Script 시간 트리거, 30분마다 — 함수 briefWatchInstall 한 번 실행). 2026-12-01 GitHub 정기 실행(cron)이
  *    통째로 빠져 GitHub 안 감시(watchdog.yml)도 같이 멈춘 일 대비. 05:40~11:00(한국 시각)에만 일함(30분 트리거가 어느 분에 돌아도 10:20 확인이 한 번은 들게):
@@ -959,8 +963,42 @@ function cleanQuery(q) {
   if (/\d{6,}|\d{2,4}[-.\s]\d{3,4}[-.\s]\d{4}|@|https?:/i.test(t) || !/[가-힣a-z]/i.test(t)) return '';
   return t.replace(/[<>=+]/g, '');                                   // 시트 수식으로 읽히지 않게
 }
+/* v82 질문 글 보관 기간: 90일 지난 줄은 지움(개인정보처리방침과 같은 기간). 시트 전체를 훑어 날짜가 90일 지난 줄을 모두 지움
+   (중간에 날짜가 아닌 줄이 있어도 멈추지 않음 — G-24 지적 1). 붙어 있는 줄은 한 번에, 아래쪽부터 지워 줄 번호가 밀리지 않게.
+   하루 한 번만 — 다 지운 **뒤에** 캐시 표시(일시 오류면 같은 날 다음 요청에서 다시 시도, G-24 지적 2) */
+const TEXT_KEEP_DAYS = 90;
+function textLogAt(v) {
+  if (v instanceof Date) return v.getTime();
+  const t = Date.parse(String(v == null ? '' : v)); return isNaN(t) ? null : t;
+}
+function textLogPrune(now) {
+  now = now || new Date();
+  const C = CacheService.getScriptCache(), key = 'tlp' + Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd');
+  if (C.get(key)) return 0;
+  /* 두 실행(검색 실패 요청·briefWatch)이 겹쳐 같은 줄 번호로 지우지 않게 조회~삭제~완료 표시를 스크립트 잠금 안에서.
+     이미 잠금을 쥔 실행(withLock 안)에서 부르면 그대로 진행하고 풀지 않음. 잠금을 못 얻으면 이번엔 건너뜀(표시를 안 적어 다음에 다시) */
+  const L = LockService.getScriptLock(), had = L.hasLock();
+  if (!had && !L.tryLock(10000)) return 0;
+  try {
+  if (C.get(key)) return 0;
+  const cut = now.getTime() - TEXT_KEEP_DAYS * 864e5; let gone = 0;
+  [SH_SQ, SH_GD].forEach(name => {
+    const sh = book().getSheetByName(name); if (!sh || sh.getLastRow() < 2) return;
+    const ts = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+    const old = ts.map(r => { const t = textLogAt(r[0]); return t != null && t < cut; });
+    for (let i = old.length - 1; i >= 0; i--) {
+      if (!old[i]) continue;
+      let j = i; while (j > 0 && old[j - 1]) j--;
+      sh.deleteRows(2 + j, i - j + 1); gone += i - j + 1; i = j;
+    }
+  });
+  C.put(key, '1', 21600);
+  return gone;
+  } finally { if (!had) L.releaseLock(); }
+}
 function logMiss(rows) {
   if (!rows.length) return;
+  try { textLogPrune(); } catch (e) {}
   const ss = book();
   let sh = ss.getSheetByName(SH_SQ);
   if (!sh) { sh = ss.insertSheet(SH_SQ); sh.appendRow(['시각', '검색어', '화면']); }
@@ -4332,6 +4370,7 @@ function briefWatchInstall() {
   ScriptApp.newTrigger('briefWatch').timeBased().everyMinutes(30).create();
 }
 function briefWatch() {
+  try { textLogPrune(); } catch (e) {}   // v82 질문 글 90일 삭제를 새 질문이 없어도 매일 돌게(30분 감시 트리거에 얹음 — 하루 한 번만 실제로 지움)
   const P = PropertiesService.getScriptProperties(), now = new Date(), date = ymd(now);
   const hm = Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm'), mins = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
   let st = parseJ(P.getProperty('BRIEF_WATCH'), null) || {};
@@ -11633,7 +11672,7 @@ function ptOpen(b) {
    - 받는 것: 가린 문장(k, 60자까지)·화면 이름(g)·미리 보기 여부(pv). 방문자 번호·금액·답·연락처는 받지 않음.
    - gdMask 는 assets/guide-core.js 의 mask 와 같은 규칙(tools/guide-test.js 가 같은 예문으로 둘 다 확인).
    ===================================================================== */
-const GUIDE_ENABLED = false;
+const GUIDE_ENABLED = true;   // v82 2026-12-03 대표 승인(engine #49·#138) — 화면 config GUIDE_LOG 를 켜는 날(방침 12.10 시행)부터 실제로 문장이 들어와요. 90일 뒤 자동 삭제(textLogPrune)
 const SH_GD = '길잡이미매칭', GDH = ['시각', '문장', '화면', '미리보기'];
 const GD_ACTIONS = { gdMiss: 1, gdAdmin: 1, gdFb: 1, guideAI: 1 };   // guideAI: v71 길잡이 AI 상담(맨 아래)
 const SH_GDF = '길잡이만족도', GDFH = ['시각', '시나리오', '값', '화면', '미리보기'];
@@ -11678,6 +11717,7 @@ function gdMiss(b) {
   if (n >= GD_RATE) return { ok: true, n: 0 };
   c.put(mk, String(n + 1), 120);
   const g = /^[a-z]{1,12}$/.test(String(b.g || '')) ? String(b.g) : '';
+  try { textLogPrune(); } catch (e) {}   // v82 90일 지난 질문 글 지우기(하루 한 번)
   withLock(() => { const sh = gdSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setValues([[new Date(), cellSafe(k), g, pv ? 'y' : '']]); });
   return { ok: true, n: 1 };
 }

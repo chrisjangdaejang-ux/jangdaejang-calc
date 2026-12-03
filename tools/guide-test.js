@@ -296,12 +296,12 @@ const gs = read('tools/agent-backend.gs');
 check('서버: gdMiss·gdAdmin 처리', /GD_ACTIONS/.test(gs) && /function gdMiss/.test(gs) && /function gdAdmin/.test(gs));
 check('서버: 화면과 같은 가리기 규칙을 서버에서도 한 번 더', /function gdMask/.test(gs));
 check('서버: 주간 운영 메일 한 줄(gdWeekLine)·월요일', /function gdWeekLine/.test(gs) && /gdWeekLine\(/.test(gs.slice(gs.indexOf('function reportWeekly'))));
-check('서버: GUIDE_ENABLED 스위치 — 화면은 켰지만 서버 기록(못 알아들은 문장·만족도)은 개인정보처리방침 보강(웹 #13·서버 v81) 뒤에 켬', /const GUIDE_ENABLED = false/.test(gs));
+check('서버: GUIDE_ENABLED true(v82) — 실제 기록은 화면 GUIDE_LOG 를 켤 때부터(방침 12.10 시행)', /const GUIDE_ENABLED = true;/.test(gs) && /GUIDE_LOG:\s*false/.test(cfg));
 check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admin/index.html')) && /gdAdmin/.test(read('solve/admin/index.html')));
 
 /* 서버(가짜 시트·메일) */
 {
-  const SV = require('./gs-harness')({ now: '2026-11-30T07:10:00+09:00' });
+  const SV = require('./gs-harness')({ now: '2026-11-30T07:10:00+09:00', patch: gs => gs.replace('const GUIDE_ENABLED = true;', 'const GUIDE_ENABLED = false;') });   // 꺼진 상태(미리 보기만 적음) 규칙 시험
   const ex = ['010-1234-5678로 연락 주세요 전세 문제', '저는 홍길동인데 집을 언제 사나요', '잠실동 123-45 빌라 깡통전세', '101동 1203호 전세', '지붕 누수 하자 보수 요구', 'abc@naver.com 전세 보증'];
   check('서버 gdMask = 화면 mask(같은 예문)', ex.every(t => SV.ctx.gdMask(t) === G.mask(t)), ex.map(t => [SV.ctx.gdMask(t), G.mask(t)]));
   let j = SV.post({ action: 'gdMiss', k: '지붕 누수 하자 보수 요구', g: 'home', pv: 0 });
@@ -575,7 +575,7 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
 }
 /* 서버 만족도 */
 {
-  const SV = require('./gs-harness')({ now: '2026-11-30T07:10:00+09:00' });
+  const SV = require('./gs-harness')({ now: '2026-11-30T07:10:00+09:00', patch: gs => gs.replace('const GUIDE_ENABLED = true;', 'const GUIDE_ENABLED = false;') });   // 꺼진 상태(미리 보기만 적음) 규칙 시험
   check('서버: 꺼져 있으면 만족도 안 적음', SV.post({ action: 'gdFb', s: 'budget', v: 1, w: 'top', pv: 0 }).n === 0 && !SV.sheets['길잡이만족도']);
   SV.post({ action: 'gdFb', s: 'budget', v: 1, w: 'top', pv: 1 }); SV.post({ action: 'gdFb', s: 'budget', v: -1, w: 'solve', pv: 1 }); SV.post({ action: 'gdFb', s: 'cy_where', v: 1, w: 'top', pv: 1 });
   check('서버: 이상한 값은 거절', SV.post({ action: 'gdFb', s: 'x<y', v: 5, pv: 1 }).ok === false);

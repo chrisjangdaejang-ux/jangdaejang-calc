@@ -8,8 +8,23 @@
    브라우저 window.JDJ_VOICE, node require 둘 다(시험: node tools/voice-test.js). */
 (function (root) {
   'use strict';
-  const MK = 'jdjVoiceMode', NK = 'jdjVoiceNote', PV = 'jdjPvVoice';
+  const MK = 'jdjVoiceMode', NK = 'jdjVoiceNote', PV = 'jdjPvVoice', OK = 'jdjVoiceOk';
   const NOTICE = '말한 내용은 글자로 바꾸려고 쓰시는 브라우저 회사(구글·애플 등) 서버를 거칠 수 있어요. 집예보는 목소리를 받거나 저장하지 않아요.';
+  /* 처음 말로 묻기 전 안내·동의(대표 지시 2026-12-02). 실제 처리와 같은 내용만 — 엔진 docs/legal/2026-12-02-voice-ai-privacy.md 표와 일치.
+     판(VER)을 올리면 이미 동의한 분께도 다시 보여 줌. 동의 기록은 이 기기에만(서버로 보내지 않음) */
+  const CONSENT_VER = '2026-12-02';
+  function consentItems(ai) {
+    return [
+      ['목소리', '말한 소리는 쓰시는 브라우저(크롬은 구글, 사파리는 애플)가 글자로 바꿔요. 이때 그 회사 서버를 거칠 수 있어요. 집예보는 목소리를 받지도 저장하지도 않아요.'],
+      ['바뀐 글(질문)', '계산은 이 기기 안에서 해요. 집예보가 알아듣지 못한 질문만 전화번호·주소·이름처럼 보이는 말을 가리거나 빼고 서비스 개선용으로 90일 보관하고 지워요(모두 걸러 내지는 못하니 개인정보는 말하지 말아 주세요).'
+        + (ai ? ' 길잡이가 알아듣기 어려운 질문은 AI 서비스(Anthropic, 미국)에 보내 뜻만 읽어요. 이때 바로 앞 대화 몇 줄도 함께 가요. 전화번호·주소·이름은 가리지만 문장 속 금액(예: 현금 3억) 같은 값은 그대로 갈 수 있어요.' : '')],
+      ['대화 기록', '길잡이 대화 내용은 이 기기에만 저장되고, 말한 날부터 30일이 지난 줄은 지워져요. [처음부터]를 누르면 바로 지워져요.'],
+      ['소리로 읽기', '답을 읽는 소리는 가능하면 이 기기 안에서 만들어요(기기에 한국어 목소리가 없으면 브라우저 회사 서버를 거칠 수 있어요). 조용한 곳에서는 \'글로만 답하기\'를 고르세요.']
+    ];
+  }
+  let OK_MEM = false;
+  function consented() { return OK_MEM || ls.get(OK) === CONSENT_VER; }
+  function setConsent() { OK_MEM = true; ls.set(OK, CONSENT_VER); }
   const ls = {
     get(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; } },
     set(k, v) { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (e) {} }
@@ -69,7 +84,9 @@
     if (!canSpeak()) return null;
     if (VOICE) return VOICE;
     const vs = root.speechSynthesis.getVoices() || [];
-    VOICE = vs.find(v => /^ko(-|_)?KR/i.test(v.lang) && /google|yuna|sora|heami|female/i.test(v.name)) || vs.find(v => /^ko/i.test(v.lang)) || null;
+    /* 이 기기 안에서 만드는 목소리(localService) 먼저 — 읽는 글이 브라우저 회사 서버로 가지 않게(개인정보 최소화). 없으면 브라우저 목소리 */
+    const ko = vs.filter(v => /^ko/i.test(v.lang));
+    VOICE = ko.find(v => v.localService) || ko.find(v => /^ko(-|_)?KR/i.test(v.lang) && /google|yuna|sora|heami|female/i.test(v.name)) || ko[0] || null;
     return VOICE;
   }
   /* 휴대폰 브라우저는 '누른 순간'에만 소리를 낼 수 있어서, 마이크 단추를 누를 때 빈 소리로 미리 열어 둠 */
@@ -124,6 +141,10 @@
     + '.jv-seg{display:inline-flex;border:1px solid #d1d6db;border-radius:999px;overflow:hidden}.jv-seg button{font:inherit;font-size:13px;font-weight:700;min-height:36px;padding:0 12px;border:0;background:#fff;color:#4e5968;cursor:pointer}'
     + '.jv-seg button[aria-pressed="true"]{background:#eaf1ff;color:#1f5fd6}'
     + '.jv-stop{font:inherit;font-size:13px;font-weight:700;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #d1d6db;background:#fff;cursor:pointer}'
+    + '.jv-ok{margin-top:8px;padding:14px 16px;border-radius:14px;border:1.5px solid #c9d8f5;background:#fff;font-size:14px;line-height:1.55;color:#333}.jv-ok b{display:block;font-size:15.5px;margin-bottom:6px}'
+    + '.jv-ok ul{margin:0;padding-left:18px}.jv-ok li{margin:4px 0}.jv-ok-s{font-size:12.5px;color:#6b7684;margin:8px 0 0}.jv-ok-b{display:flex;gap:8px;margin-top:10px}'
+    + '.jv-ok-b button{font:inherit;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #d1d6db;background:#fff;cursor:pointer}.jv-ok-b button[data-ok="1"]{background:#1f5fd6;color:#fff;border-color:#1f5fd6}'
+    + '@media (prefers-color-scheme:dark){.jv-ok{background:#1b1f27;color:#e5e8eb;border-color:#33456b}}'
     + '.jv-note{flex-basis:100%;font-size:12.5px;line-height:1.5;color:var(--sub2,#6b7684)}.jv-msg{flex-basis:100%;font-size:13.5px;color:#c2410c;font-weight:700}.jv-msg:empty{display:none}'
     + '@media (prefers-color-scheme:dark){.jv-mic,.jv-seg button,.jv-stop{background:#1b1f27;color:#9cbcff;border-color:#33456b}.jv-seg button[aria-pressed="true"]{background:#22324f}}';
   function css(doc) { if (doc.getElementById('jvCss')) return; const s = doc.createElement('style'); s.id = 'jvCss'; s.textContent = CSS; doc.head.appendChild(s); }
@@ -137,7 +158,7 @@
     const btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'jv-mic'; btn.setAttribute('aria-label', '말로 묻기'); btn.innerHTML = MIC;
     const sub = o.form.querySelector('button[type="submit"]'); o.form.insertBefore(btn, sub || null);
     const bar = doc.createElement('div'); bar.className = 'jv-bar';
-    bar.innerHTML = `<span>말로 물으면</span><span class="jv-seg" role="group" aria-label="답 방식"><button type="button" data-m="both">소리+글로 답하기</button><button type="button" data-m="text">글로만 답하기</button></span>${canSpeak() ? '<button type="button" class="jv-stop" hidden>소리 멈추기</button>' : ''}<span class="jv-msg" role="status" aria-live="polite"></span>${ls.get(NK) ? '' : `<span class="jv-note">${NOTICE}</span>`}`;
+    bar.innerHTML = `<span>말로 물으면</span><span class="jv-seg" role="group" aria-label="답 방식"><button type="button" data-m="both">소리+글로 답하기</button><button type="button" data-m="text">글로만 답하기</button></span>${canSpeak() ? '<button type="button" class="jv-stop" hidden>소리 멈추기</button>' : ''}<span class="jv-msg" role="status" aria-live="polite"></span>`;
     (o.barAfter || o.form).insertAdjacentElement('afterend', bar);
     const seg = bar.querySelectorAll('[data-m]'), stopB = bar.querySelector('.jv-stop'), msg = bar.querySelector('.jv-msg');
     if (!canSpeak()) { seg[0].disabled = true; seg[0].title = '이 브라우저는 소리로 읽기를 지원하지 않아요'; }
@@ -146,8 +167,26 @@
     seg.forEach(b => b.addEventListener('click', () => { setMode(b.dataset.m); paintMode(); if (stopB) stopB.hidden = true; }));
     if (stopB) stopB.addEventListener('click', () => { stop(); stopB.hidden = true; });
     let busy = false, REQ = 0;
+    /* 처음 한 번: 안내를 보여 주고 [동의하고 말로 묻기]를 눌러야 시작(동의 단추를 누른 순간 바로 듣기 시작) */
+    const ask = doc.createElement('div'); ask.className = 'jv-ok'; ask.hidden = true; ask.setAttribute('role', 'dialog'); ask.setAttribute('aria-label', '말로 묻기 전 안내');
+    bar.insertAdjacentElement('afterend', ask);
+    function showConsent() {
+      const ai = !!(root.JDJ_SITE && root.JDJ_SITE.AI_ENABLED === true);
+      ask.innerHTML = '<b>말로 묻기 전에 알려 드려요</b><ul>' + consentItems(ai).map(x => `<li><strong>${x[0]}</strong> ${x[1]}</li>`).join('') + '</ul>'
+        + `<p class="jv-ok-s">동의하지 않아도 글로 적어 물으면 똑같이 쓸 수 있어요. <a href="${o.base || ''}privacy/#voice">개인정보처리방침 자세히</a></p>`
+        + '<div class="jv-ok-b"><button type="button" data-ok="1">동의하고 말로 묻기</button><button type="button" data-ok="0">다음에</button></div>';
+      ask.hidden = false;
+      const y = ask.querySelector('[data-ok="1"]'); if (y && y.focus) y.focus();
+    }
+    ask.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-ok]'); if (!b) return;
+      ask.hidden = true;
+      if (b.dataset.ok === '1') { setConsent(); if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'voice_consent', from: o.from || '' }); } catch (e2) {} btn.click(); }
+      else { msg.textContent = '글로 적어 물어보셔도 돼요.'; }
+    });
     btn.addEventListener('click', async () => {
       if (busy) { abort(); return; }
+      if (!consented()) { showConsent(); return; }
       stop(); msg.textContent = ''; const my = ++REQ;
       if (mode() === 'both') unlock();
       ls.set(NK, '1');
@@ -178,7 +217,7 @@
     return { btn, bar, begin, speakFor };
   }
 
-  const API = { NOTICE, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, abort, unlock, attach };
+  const API = { NOTICE, CONSENT_VER, consentItems, consented, setConsent, enabled, canListen, canSpeak, mode, setMode, toSpeech, fromChat, speak, stop, speaking, listen, abort, unlock, attach };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOICE = API;
 })(typeof self !== 'undefined' ? self : this);

@@ -10,7 +10,7 @@ module.exports = function makeEnv(o) {
   function makeSheet() {
     const rows = [];
     const sh = { rows, getDataRange() { return { getValues: () => rows.map(r => r.slice()) }; }, getLastRow() { return rows.length; },
-      appendRow(r) { rows.push(r.slice()); }, deleteRow(i) { rows.splice(i - 1, 1); }, clear() { rows.length = 0; }, setFrozenRows() {},
+      appendRow(r) { rows.push(r.slice()); }, deleteRow(i) { rows.splice(i - 1, 1); }, deleteRows(i, n) { rows.splice(i - 1, n); }, clear() { rows.length = 0; }, setFrozenRows() {},
       getRange(r, c, nr, nc) { const rg = {
         setValues(v) { v.forEach((line, i) => line.forEach((x, j) => { (rows[r - 1 + i] = rows[r - 1 + i] || [])[c - 1 + j] = x; })); return rg; },
         setValue(x) { (rows[r - 1] = rows[r - 1] || [])[c - 1] = x; return rg; }, getValue() { return (rows[r - 1] || [])[c - 1]; },
@@ -31,7 +31,8 @@ module.exports = function makeEnv(o) {
     SpreadsheetApp: { getActive: () => book, openById: () => book },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({ get: k => (o.cache ? cache[k] || null : null), put: (k, v) => { if (o.cache) cache[k] = v; }, remove: k => { delete cache[k]; } }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    /* 스크립트 잠금: E.lockBusy=true 면 다른 실행이 쥐고 있는 것으로(tryLock 실패) · held 는 이 실행이 쥐고 있는지 */
+    LockService: { getScriptLock: () => ({ waitLock() { E.held = true; }, tryLock() { if (E.lockBusy) return false; E.held = true; return true; }, hasLock() { return !!E.held; }, releaseLock() { E.held = false; } }) },
     MailApp: { sendEmail: m => { E.quota--; mails.push(m); }, getRemainingDailyQuota: () => E.quota },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
     ScriptApp: { getProjectTriggers: () => [], deleteTrigger() {}, getService: () => ({ getUrl: () => 'https://script.example/exec' }), WeekDay: { MONDAY: 'MONDAY' },
