@@ -49,7 +49,7 @@
 <script src="assets/ask.js?v=11" defer></script>
 <script src="assets/check-core.js?v=1" defer></script>
 <script src="assets/guide-core.js?v=15" defer></script>
-<script src="assets/guide.js?v=25" defer></script>
+<script src="assets/guide.js?v=26" defer></script>
 <script src="assets/rank-core.js?v=10" defer></script>
 <script src="assets/home-core.js?v=6" defer></script>
 <script src="assets/fc-soon.js?v=2" defer></script>
@@ -237,7 +237,9 @@
 .qh{padding:22px 20px 0}
 .qh .tagline{margin:0 0 4px;font-size:15.5px;font-weight:800;letter-spacing:-.3px;line-height:1.4;color:var(--blue)}
 .qh h1{margin:0;font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1.25}
-.qh.g-on .qh-t{position:absolute;left:-9999px}.qh.g-on .sit,.qh.g-on>.tagline{display:none}
+.qh.g-on .qh-t{position:absolute;left:-9999px}.qh.g-on>.tagline{display:none}
+/* 길잡이가 켜져도 원래 분야 바로 가기(nav.sit)는 항상 보임 — 길잡이 입력창 바로 아래로 옮겨 하나만 둠(대표 지시 2026-12-03, #49) */
+.gtop nav.sit{margin-top:8px}
 .qh #guideTop{margin-top:0}
 .qh .askwrap.jask{margin:14px 0 0}
 /* 상황 단추 9개 = 3칸 × 3줄(휴대폰·PC 같은 배치, 혼자 남는 칸 없음). dense: '이사 갈 집' 펼침 칸이 끼어도 같은 줄 빈칸이 생기지 않게 */
@@ -724,7 +726,7 @@ addEventListener('DOMContentLoaded', () => {
   var myh = document.querySelector('.myh'), qh = document.getElementById('q'), sit = document.getElementById('sit');
   if (!myh || !qh || !sit || !window.matchMedia) return;
   var home = myh.parentNode, next = myh.nextSibling, mq = matchMedia('(max-width:1023px)');
-  var place = function(){ if (mq.matches) qh.insertBefore(myh, sit); else home.insertBefore(myh, next); };
+  var place = function(){ if (mq.matches) qh.insertBefore(myh, sit.parentNode === qh ? sit : null); else home.insertBefore(myh, next); };   // 길잡이가 메뉴(sit)를 길잡이 칸으로 옮겼으면 질문 칸 맨 끝(원래 메뉴 자리)에(Codex P2)
   place(); if (mq.addEventListener) mq.addEventListener('change', place);
 })();
 </script>
@@ -746,6 +748,6 @@ addEventListener('DOMContentLoaded', function () {
   })();
 });</script>
 <script>/* 고민 해결 길잡이(assets/guide.js): GUIDE_ENABLED 이거나 ?preview=guide 일 때만 맨 위 입력창 + 상황 단추(단지 이름 물어보기 칸과 하나로) */
-addEventListener('DOMContentLoaded', function () { if (window.JDJ_GUIDE && JDJ_GUIDE.on() && JDJ_GUIDE.mountTop(document.getElementById('guideTop')) !== false) document.getElementById('q').classList.add('g-on'); });</script>
+addEventListener('DOMContentLoaded', function () { if (window.JDJ_GUIDE && JDJ_GUIDE.on() && JDJ_GUIDE.mountTop(document.getElementById('guideTop'), { sit: document.getElementById('sit') }) !== false) document.getElementById('q').classList.add('g-on'); });</script>
 </body>
 </html>
