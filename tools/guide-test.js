@@ -263,9 +263,21 @@ check('이름 가림(○○ 씨)', !/김철수/.test(M('김철수 씨가 전세�
 check('보통 문장은 그대로', M('지붕 누수 하자 보수 요구') === '지붕 누수 하자 보수 요구');
 check('가린 뒤 남는 게 없으면 빈 글', M('010-1234-5678') === '');
 
+/* 상담 칸 점검(2026-12-03): 앞쪽 '연봉'에 끌려 현금을 소득으로 읽던 문제 */
+{ const X = t => G.extract(t, { today: '2026-12-03' }).money;
+  check("'연봉 7천에 현금 3억' → 소득 7천·현금 3억", JSON.stringify(X('연봉 7천에 현금 3억 있으면 서울 아파트 얼마까지 살 수 있어?')) === JSON.stringify({ income: 7000, cash: 30000 }), X('연봉 7천에 현금 3억 있으면'));
+  check("'가진 돈 3억 연봉 7천' → 현금 3억·소득 7천", X('가진 돈 3억 연봉 7천 서울').cash === 30000 && X('가진 돈 3억 연봉 7천 서울').income === 7000, X('가진 돈 3억 연봉 7천 서울'));
+  check("'보증금 4억 연봉 9천'은 그대로(보증금·소득)", X('보증금 4억 연봉 9천').dep === 40000 && X('보증금 4억 연봉 9천').income === 9000); }
+
 /* ---------- ⑤ 화면·서버 ---------- */
 const cfg = read('assets/config.js');
-check('기능 플래그 GUIDE_ENABLED=false', /GUIDE_ENABLED:\s*false/.test(cfg));
+check('기능 플래그 GUIDE_ENABLED=true(2026-12-03 대표 승인 출시)', /GUIDE_ENABLED:\s*true/.test(cfg));
+{ const tb = read('assets/tabbar.js'), on = /GUIDE_ENABLED:\s*true/.test(cfg);
+  check('모든 화면 맨 위 상담 칸(tabbar aiTop): GUIDE_LIVE 가 config.js GUIDE_ENABLED 와 같음', new RegExp('var GUIDE_LIVE = ' + on + ';').test(tb), true);
+  check('상담 칸: 길잡이 꺼지면 안 만듦 · 첫 화면·solve/ 제외 · 상담 창은 solve/?chat=1&embed=1', /if \(gon\(\) && p !== B && !\/\^solve\\\/\/\.test\(rel\)\) aiTop/.test(tb) && /solve\/\?chat=1&embed=1/.test(tb), true);
+  check('상담 창 안(embed): 머리줄·탭을 만들지 않고 링크는 원래 탭에서', /embed=1/.test(tb) && /window\.top\.location\.href = a\.href/.test(read('solve/index.html')), true); }
+check('서버 기록(못 알아들은 문장·👍👎)은 GUIDE_LOG 켤 때만(방침 보강 전까지 안 보냄) · 미리 보기는 그대로', /GUIDE_LOG:\s*false/.test(cfg) && /if \(!logOn\(\)\) return;/.test(read('assets/guide.js')) && /if \(logOn\(\)\) try \{ fetch\(api[^\n]*gdFb/.test(read('assets/guide.js')));
+check('상담 대화: 고민이 아니면 단지 이름부터(JDJ_ASK) — AI 보다 먼저', (g => g.indexOf('고민이 아니면 단지 이름부터') > 0 && g.indexOf('고민이 아니면 단지 이름부터') < g.indexOf('애매할 때만 AI') && /root\.JDJ_ASK\.ask\(t\)/.test(g))(read('assets/guide.js')));
 const gjs = read('assets/guide.js');
 check('미리 보기 ?preview=guide · 끄기 ?preview=off', /preview/.test(gjs) && /'guide'/.test(gjs) && /'off'/.test(gjs));
 check('꺼져 있으면 아무 칸도 안 만듦(on() 확인)', /function on\(\)/.test(gjs) && /GUIDE_ENABLED === true/.test(gjs));
@@ -273,7 +285,7 @@ const home = read('index.html');
 check('첫 화면: 맨 위 길잡이 칸·스크립트', /id="guideTop"/.test(home) && /guide\.js/.test(home) && /guide-core\.js/.test(home));
 check('첫 화면: 길잡이가 켜지면 단지 물어보기 칸과 통합(숨김)', /askBox/.test(gjs));
 const solve = read('solve/index.html');
-check('solve/ 화면: 꺼져 있으면 준비 중·검색 제외', /noindex/.test(solve) && /준비 중/.test(solve));
+check('solve/ 화면: 출시 — 검색 허용(noindex 없음)·사이트맵·꺼졌을 때 준비 중 문구는 유지', !/noindex/.test(solve) && /준비 중/.test(solve) && /calc\/solve\/</.test(read('sitemaps/pages.xml')));
 check('solve/ OG·제목에 집예보', /<title>[^<]*집예보/.test(solve));
 check('금액은 기기에만: 서버로 보내는 건 못 알아들은 문장(gdMiss)뿐', (gjs.match(/action:\s*'gd\w+'/g) || []).every(x => /gdMiss|gdFb/.test(x)) && !/action: 'gdFb'[^}]*(cash|income|price|dep)/.test(gjs) && /mask\(/.test(gjs));
 check('이어서 하기 상태는 기기(localStorage jdj_guide)', /jdj_guide/.test(gjs));
@@ -284,7 +296,7 @@ const gs = read('tools/agent-backend.gs');
 check('서버: gdMiss·gdAdmin 처리', /GD_ACTIONS/.test(gs) && /function gdMiss/.test(gs) && /function gdAdmin/.test(gs));
 check('서버: 화면과 같은 가리기 규칙을 서버에서도 한 번 더', /function gdMask/.test(gs));
 check('서버: 주간 운영 메일 한 줄(gdWeekLine)·월요일', /function gdWeekLine/.test(gs) && /gdWeekLine\(/.test(gs.slice(gs.indexOf('function reportWeekly'))));
-check('서버: GUIDE_ENABLED 스위치', /const GUIDE_ENABLED = false/.test(gs));
+check('서버: GUIDE_ENABLED 스위치 — 화면은 켰지만 서버 기록(못 알아들은 문장·만족도)은 개인정보처리방침 보강(웹 #13·서버 v81) 뒤에 켬', /const GUIDE_ENABLED = false/.test(gs));
 check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admin/index.html')) && /gdAdmin/.test(read('solve/admin/index.html')));
 
 /* 서버(가짜 시트·메일) */

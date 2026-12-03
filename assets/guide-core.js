@@ -71,8 +71,12 @@
     const before = raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 8).replace(/\s/g, '');
     if (/월세보증금\S{0,2}$/.test(before) || /(반전세|월세)\S{0,3}보증금\S{0,2}$/.test(before)) return 'wdep';
     if (/(보증금|전세금|전세)\S{0,2}$/.test(before)) return 'dep';                  // 바로 앞 말이 먼저('보증금 4억 연봉 9천' 의 4억은 보증금)
+    /* 바로 앞이 '현금·가진 돈·모은 돈'이면 현금('가진 돈 3억 연봉 7천'의 3억 · '연봉 7천에 현금 3억'의 3억 — 앞쪽 연봉에 끌려가지 않게, 2026-12-03 상담 칸 점검) */
+    if (/(현금|가진돈|모은돈|모아둔돈|예산|자금|저축|예금)\S{0,2}$/.test(before)) return 'cash';
     if (/(연봉|연소득|소득|월급|버는|벌어|수입)\S{0,3}$/.test(before) || /^(연봉|소득|벌)/.test(after) && !/(보증금|전세|월세)/.test(before.slice(-4))) return 'income';
-    if (/(연봉|연소득|소득|월급|수입)/.test(before)) return 'income';
+    { const li = Math.max(before.lastIndexOf('연봉'), before.lastIndexOf('소득'), before.lastIndexOf('월급'), before.lastIndexOf('수입')),
+        lc = Math.max(before.lastIndexOf('현금'), before.lastIndexOf('가진'), before.lastIndexOf('모은'), before.lastIndexOf('예산'), before.lastIndexOf('자금'), before.lastIndexOf('저축'), before.lastIndexOf('예금'));
+      if (li >= 0 && li > lc) return 'income'; }
     if (/월세\S{0,3}$/.test(before) && !/보증금\S{0,2}$/.test(before)) return 'wrent';
     if (/(공시)/.test(before)) return 'pub';
     if (/(취득가|샀|산값|매수가|분양가|분양받)/.test(before) || /^(에샀|에산|주고샀|주고산|에매수|에분양|에사서|에구입)/.test(after)) return 'acqp';
