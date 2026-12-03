@@ -829,8 +829,8 @@
     const list = E.L.policyLoans({ price: +a.price, g, own: a.own === 'first' ? 'first' : a.own, income: +a.income, kids: +a.kids || 0, newly: a.newly === 'y', baby: a.baby === 'y', dual: a.dual === 'y', small: a.over85 === 'y' ? false : true });
     const ok = list.filter(x => x.ok);
     return {
-      head: ok.length ? `${ok.map(x => x.name).join(' · ')} 조건에 맞아요 — 예상 한도 최대 ${won(Math.max(...ok.map(x => x.est)))}` : '넣은 조건으로는 맞는 정책 대출이 없어요',
-      nums: list.map(x => ({ k: x.name, v: x.ok ? `가능 · 최대 ${won(x.est)}` : '조건 안 맞음', s: x.conds.map(c => (c.ok ? '✓ ' : '✗ ') + c.t).join(' · ') + (x.extra ? ' · ' + x.extra : '') })),
+      head: ok.length ? `넣은 조건으로는 ${ok.map(x => x.name).join(' · ')} 자격에 맞아요 — 예상 한도 최대 ${won(Math.max(...ok.map(x => x.est)))}` : '넣은 조건으로는 맞는 정책 대출이 없어요',
+      nums: list.map(x => ({ k: x.name, v: x.ok ? `조건 맞음 · 최대 ${won(x.est)}` : '조건 안 맞음', s: x.conds.map(c => (c.ok ? '✓ ' : '✗ ') + c.t).join(' · ') + (x.extra ? ' · ' + x.extra : '') })),
       warn: ['순자산·소득 증빙·주택 가격 기준일은 상품마다 달라요. 신청 전에 상품 안내에서 한 번 더 확인해 주세요.', '정책 대출도 소득 기준 심사(DTI)를 따로 해요.'],
       note: `집값 ${won(+a.price)} · 연 소득 ${won(+a.income)} · 자녀 ${a.kids || 0}명${a.newly === 'y' ? ' · 신혼' : ''}${a.baby === 'y' ? ' · 2년 안 출산' : ''}`,
       src: ['nhuf', 'hf', 'loan'] };

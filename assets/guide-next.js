@@ -1,7 +1,7 @@
 /* 결과 화면 끝 '이어서 하면 좋은 것' 3개 + 고민 상담 시드 글 → 고민 해결 길잡이 링크 (공통 부품)
    - 켜짐: assets/config.js GUIDE_ENABLED === true, 또는 대표 미리 보기(주소 끝 ?preview=guide 로 한 번 열면 이 기기에서만 · ?preview=off 로 끔).
      꺼져 있으면 아무 칸도 만들지 않아요(자리 [data-gnext]·[data-gseed] 는 비어 있는 채로 숨김).
-   - 자리: <div data-gnext="loan" hidden></div> — 값은 assets/guide/scenarios.json 의 after 표 키(loan·buy·report·switch·rentsw·tax·transfer·chungyak·jeonse·mine·zone·calendar).
+   - 자리: <div data-gnext="loan" hidden></div> — 값은 assets/guide/scenarios.json 의 after 표 키(loan·buy·report·switch·rentsw·tax·transfer·chungyak·jeonse·mine·zone·calendar·villa).
      고민 상담 질문 화면(counsel/)은 시드 글에 <div data-gseed="s01"> 를 두고, counsel/seed.json 의 guide 값으로 이어지는 길잡이를 보여 줘요.
    - 조건 검색 화면 위쪽 '말로 물어보기' 입구: <div data-gask="report" hidden></div>(report·buy) — 꺼져 있으면 숨김.
    - 개인 값은 다루지 않아요(링크만). window.JDJ_GNEXT = { on, mount } */
