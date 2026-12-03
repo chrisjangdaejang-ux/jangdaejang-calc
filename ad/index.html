@@ -721,7 +721,7 @@ function cellHtml(key, pid) {
     if (p.note) subs.push(esc(p.note));
     return `<span class="ln"><b>${n}주 ${man(a)}</b></span>${subs.length ? `<small>${subs.join(' · ')}</small>` : ''}`;
   }
-  if (p.text) return `<span class="ln"><b>${esc(p.text)}</b></span><small>기간과 관계없는 고정 요금이에요${p.note ? ' · ' + esc(p.note) : ''}</small>`;
+  if (p.text) return `<span class="ln"><b>${esc(p.text)}</b></span><small>${key === 'agent' ? '30일·90일 이용권 요금이에요(기간 칸과 관계없이 같아요)' : '기간과 관계없는 고정 요금이에요'}${p.note ? ' · ' + esc(p.note) : ''}</small>`;
   if (p.tiers && p.tiers.length) {
     return p.tiers.map(t => {
       const q = periodPrice(t.month, pid); if (!q) return '';

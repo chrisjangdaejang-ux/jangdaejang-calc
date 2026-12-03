@@ -61,6 +61,7 @@ function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  
   check('③ agent/ 표·화면 숫자가 같은 값', ['29,000원', '49,000원', '19,000원', '78,300원', '132,300원', '51,300원', '60,900원', '102,900원', '39,900원'].every(x => page.includes(x))
     && /basic:\{name:'기본', d30:29000, d90:78300, found:60900\}/.test(page) && /premium:\{name:'프리미엄', d30:49000, d90:132300, found:102900\}/.test(page) && /member:\{name:'소속 상담', d30:19000, d90:51300, found:39900\}/.test(page));
   check('③ agent/ 에 연간 결제·1년 금액 없음', !/연간|1년|348,000|588,000|228,000|243,600|411,600|159,600/.test(page.replace(/<script[^>]*src=[^>]*><\/script>/g, '')));
+  check('③ /ad/ 단가표 제휴 칸에 "30일·90일 이용권" 안내', /key === 'agent' \? '30일·90일 이용권 요금이에요/.test(read('ad/index.html')));
   check('③ agent/ 신청 때 이용 기간(30·90일) 함께 보냄', /name="term" value="30"/.test(page) && /name="term" value="90"/.test(page) && /term:termVal\(\)/.test(page));
 }
 
