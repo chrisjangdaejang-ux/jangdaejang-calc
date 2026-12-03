@@ -136,10 +136,9 @@
 .gchip:hover,.gchip.on{border-color:#4338CA;color:#3730A3;background:#F5F4FD}
 .gsitq{margin:18px 0 8px;font-size:15.5px;font-weight:800;color:#191F28}
 .gsits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.gsits button{font:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 12px;border:1.5px solid #E5E8EB;border-radius:14px;background:#fff;color:#191F28;cursor:pointer;text-align:left}
-.gsits button b{font-size:15px;font-weight:800;line-height:1.3;word-break:keep-all}.gsits button small{font-size:12.5px;color:#4E5968;line-height:1.35;word-break:keep-all}
-.gsits button[aria-pressed="true"]{border-color:#4338CA;background:#F5F4FD}.gsits button[aria-pressed="true"] b{color:#3730A3}
-.gsits button:hover{border-color:#4338CA}
+.gsits a{font:inherit;text-decoration:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:10px 12px;border:1.5px solid #E5E8EB;border-radius:14px;background:#fff;color:#191F28;cursor:pointer;text-align:left}
+.gsits a b{font-size:15px;font-weight:800;line-height:1.3;word-break:keep-all}.gsits a small{font-size:12.5px;color:#4E5968;line-height:1.35;word-break:keep-all}
+.gsits a:hover{border-color:#4338CA}
 .glist{display:grid;gap:8px;margin-top:10px}.glist:empty{display:none}
 .glist a{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 14px;border-radius:14px;background:#fff;border:1.5px solid #D4D1F5;color:#191F28;text-decoration:none}
 .glist a:hover{border-color:#4338CA}.glist a b{display:block;font-size:15.5px;font-weight:800;line-height:1.4}.glist a small{display:block;font-size:13px;color:#4E5968;margin-top:1px}.glist a .go{margin-left:auto;color:#4338CA;font-weight:800;font-size:20px;flex:none}
@@ -163,7 +162,7 @@
 .gex{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.gex li a,.gex li{display:flex;align-items:center;gap:10px}.gex li a{flex:1;min-height:52px;padding:8px 12px;border-radius:12px;border:1px solid #E5E8EB;color:#191F28;text-decoration:none}.gex li>span.nm{flex:1;padding:6px 12px}.gex b{display:block;font-size:15px}.gex small{display:block;font-size:12.5px;color:#4E5968}.gex .v{margin-left:auto;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
 .gnq{margin:12px 0 0;padding:12px;border-radius:14px;background:#F5F4FD;border:1.5px solid #D4D1F5}.gnq .t{margin:0 0 8px;font-size:15.5px;font-weight:900}.gnq .o{display:flex;flex-wrap:wrap;gap:6px}.gnq .o button,.gnq .sk{font:inherit;font-size:14px;font-weight:800;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid #C9C6F2;background:#fff;color:#3730A3;cursor:pointer}.gnq .fr{display:inline-flex;gap:4px}.gnq .fr input{width:110px;font:inherit;min-height:44px;padding:0 10px;border:1.5px solid #C9C6F2;border-radius:12px}.gnq select{font:inherit;min-height:44px;border:1.5px solid #C9C6F2;border-radius:12px;padding:0 8px;background:#fff}.gnq .sk{margin-top:8px;border-color:transparent;background:none;color:#4E5968;text-decoration:underline}
 .galts .al{font-size:13.5px;font-weight:700;color:#4E5968;align-self:center}
-@media(max-width:560px){.gsits{grid-template-columns:repeat(2,minmax(0,1fr))}.gsits button{min-height:48px;justify-content:center}.gsits button small{display:none}.gsits button:last-child:nth-child(odd){grid-column:1/-1}.gpri .gchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-right:-14px;padding-right:14px}.gpri .gchip{flex:none;white-space:nowrap}.gtop{margin:12px 16px 0;padding:18px 14px 16px}.gtop h2{font-size:20px}.gtop form button{padding:0 16px}}
+@media(max-width:560px){.gsits{grid-template-columns:repeat(2,minmax(0,1fr))}.gsits a{min-height:48px;justify-content:center}.gsits a small{display:none}.gsits a:last-child:nth-child(odd){grid-column:1/-1}.gpri .gchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-right:-14px;padding-right:14px}.gpri .gchip{flex:none;white-space:nowrap}.gtop{margin:12px 16px 0;padding:18px 14px 16px}.gtop h2{font-size:20px}.gtop form button{padding:0 16px}}
 @media(min-width:1024px){.gtop{margin:20px 0 0}}
 
 .gflow{max-width:640px;margin:0 auto;padding:8px 20px 24px}
@@ -296,6 +295,9 @@
   const featOn = f => !f.flag || (root.JDJ_SITE && root.JDJ_SITE[f.flag] === true) || preview();
 
   /* ---------- 첫 화면 맨 위 ---------- */
+  /* 상황 단추 → 그 분야 화면(대표 지적 2026-12-03: '재개발·투자'를 눌러도 재개발 화면으로 안 넘어감) */
+  const CAT_HOME = { buy: ['buy/', '내 집 마련 계산기'], move: ['switch/', '갈아타기 계산기'], rent: ['jeonse/', '전월세 전망·전세사기 예방'], cy: ['chungyak/', '청약 가점 계산기'],
+    tax: ['tax/', '부동산 세금 계산기'], redev: ['villa/', '재개발·빌라 체크(구역 지도·입주권)'], loan: ['loan/', '대출 한도 계산기'] };
   const EXAMPLES = ['전세 만기 어떡하죠?', '3억 있는데 얼마짜리 집 살 수 있어요?', '일시적 2주택 언제까지 팔아야 해요?'];
   function mountTop(el, opt) {
     if (!el || !on()) return false;
@@ -311,23 +313,14 @@
         <div class="msg" role="status" aria-live="polite"></div><div class="gans"></div><div class="gchips galts"></div>
         ${R ? `<a class="gres" href="${esc(solveUrl(R.sc.id, '&resume=1'))}" data-track="guide_resume"><span><b>이어서 하기: ${esc(R.sc.t)}</b><small>지난번 답이 이 기기에 남아 있어요</small></span><span class="go">›</span></a>` : ''}
         <p class="gsitq">지금 어떤 상황이세요?</p>
-        <div class="gsits" role="group" aria-label="상황 고르기">${D.cats.map(c => `<button type="button" data-cat="${esc(c.id)}" aria-pressed="false"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></button>`).join('')}</div>
+        <nav class="gsits" aria-label="상황별로 시작하기">${D.cats.map(c => CAT_HOME[c.id] ? `<a href="${esc(BASE + CAT_HOME[c.id][0])}" data-cat="${esc(c.id)}" data-track="guide_sit_home_${esc(c.id)}"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></a>` : '').join('')}</nav>
         <div class="glist" aria-live="polite"></div>
         <div class="gpri"><span>상담에서 가장 많이 받는 고민</span><div class="gchips">${D.sc.filter(s => s.pri).sort((x, y) => (y.lead ? 1 : 0) - (x.lead ? 1 : 0)).map(s => `<a class="gchip" href="${esc(solveUrl(s.id, '&from=top'))}" data-track="guide_pri_${esc(s.id)}">${esc(s.t)}</a>`).join('')}</div></div>`;
       el.hidden = false;
       idle(() => { warm().then(() => { if (root.JDJ_ASK) idle(() => root.JDJ_ASK.ask('헬리오시티').catch(() => null)); }); });   // 서울 단지 목록까지 미리
       const f = el.querySelector('form'), q = el.querySelector('input'), msg = el.querySelector('.msg'), alts = el.querySelector('.galts'), list = el.querySelector('.glist'), ans = el.querySelector('.gans');
       const say = (t, err) => { msg.textContent = t || ''; msg.classList.toggle('err', !!err); };
-      el.querySelector('.gsits').addEventListener('click', e => {
-        const b = e.target.closest('[data-cat]'); if (!b) return;
-        const was = b.getAttribute('aria-pressed') === 'true';
-        el.querySelectorAll('.gsits button').forEach(x => x.setAttribute('aria-pressed', 'false'));
-        if (was) { list.innerHTML = ''; return; }
-        b.setAttribute('aria-pressed', 'true');
-        const cat = b.dataset.cat;
-        list.innerHTML = D.sc.filter(s => s.cat === cat).map(s => `<a href="${esc(solveUrl(s.id, '&from=sit'))}" data-track="guide_sit_${esc(s.id)}"><span><b>${esc(s.t)}</b><small>${esc(s.sub || '')}</small></span><span class="go">›</span></a>`).join('');
-        stat('guide_sit', { cat });
-      });
+      /* 상황 단추는 그 분야 화면으로 바로 이동(대표 지시 2026-12-03 — 누르면 질문 목록만 펼쳐져 화면으로 안 넘어가 불편) */
       /* 길잡이로 넘길 값: 문장에서 뽑은 값 + 이미 채운 답(금액은 이 탭에만) */
       const hand = (id, text, a, from, slots) => { try { sessionStorage.setItem(IN, JSON.stringify({ q: text, a: a ? stripA(a) : null, from: from || null, slots: slots || null, t: Date.now() })); } catch (e) {} };
       ans.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); if (a && ans._h) hand(a.dataset.go, ans._h.text, ans._h.a, ans._h.from, ans._h.slots); });
