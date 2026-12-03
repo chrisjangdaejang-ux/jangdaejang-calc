@@ -83,7 +83,8 @@ const JOURNEYS = {
   /* 첫 화면 '단지 이름으로 물어보기': 없는 이름·한 단지·두 단지 비교 */
   async ask(page, v) {
     await open(page, '');
-    const q = page.locator('#jaskQ'), go = page.locator('button:has-text("물어보기")').first();
+    /* 첫 화면 찾기 칸(#askBox)의 단추 글자는 '찾기'(#49 홈 개편) — 글자 대신 칸 안 제출 단추로 찾음 */
+    const q = page.locator('#jaskQ'), go = page.locator('#askBox form button[type="submit"]').first();
     await q.fill('ㅇ'); await go.click(); await sleep(500);
     ok(await feedbackNear(page, go, '두 글자 이상'), '한 글자만 넣으면 단추 가까이 "두 글자 이상" 안내');
     await q.fill('zzzz없는단지'); await go.click(); await sleep(5000);
@@ -183,7 +184,9 @@ const JOURNEYS = {
     if (Wy) {
       ok(Wy.top, '"왜 안 쓰나요?"가 뺀 항목 목록보다 위에 있음');
       ok(Wy.text.includes(`새 후보 ${Wy.rec.tried}개`) && Wy.text.includes(`새로 채택한 항목 ${Wy.rec.adopted}개`), `후보 ${Wy.rec.tried}개 · 채택 ${Wy.rec.adopted}개가 재학습 기록과 같음`);
-      ok(/인구 증가/.test(Wy.text) && /향후 2년 입주 물량/.test(Wy.text), '① 구 점수에 쓰는 인구 증가·입주 물량 이름이 보임');
+      /* '향후 2년 입주 물량'(gsupl)은 미래 정보 문제로 공개 보류(엔진 #105, 2026-12-03 대표 승인) — 화면에 '쓰는 항목'으로 다시 나오면 안 돼요 */
+      ok(/인구 증가/.test(Wy.text), '① 구 점수에 쓰는 인구 증가 이름이 보임');
+      ok(!Wy.rows.some(r => /향후 2년 입주 물량/.test(r[0]) && /^(사용|구 점수에 사용)/.test(r[1])), "① 공개 보류한 '향후 2년 입주 물량'은 '사용'으로 나오지 않음(#105)");
       ok(Wy.rows.length >= 10 && Wy.rows.every(r => r.length === 3 && /^(사용|구 점수에 사용|제외)/.test(r[1]) && r[2]), '표: 후보·결과(사용/구 점수에 사용/제외)·한 줄 이유');
       const c = (Wy.cnt.match(/사용 (\d+) · 구 점수에 사용 (\d+) · 제외 (\d+)/) || []).slice(1).map(Number), all = c.reduce((a, b) => a + b, 0);
       ok(all === Wy.rows.length, `표 위 개수 합(${all})이 표 줄 수(${Wy.rows.length})와 같음`);
@@ -336,31 +339,40 @@ JOURNEYS.dongne = async function (page, v, mock) {
 /* 재개발·재건축 구역 지도: 사업 종류·단계 거르기 → 구역 카드 → 단계 이력·착공 예상(맞힌 기록/참고)·이주 주변 전세·미래가치 링크
    (공개 데이터에 data/redev/zones.json 이 아직 없으면 server.js 가 tools/e2e/fallback/ 사본을 줌) */
 JOURNEYS.redev = async function (page, v) {
+  /* 휴대폰은 거르기 단추가 아래에서 올라오는 시트(#fSheet) 안에 있어요 — [거르기]로 열고 누르고, 목록을 볼 때는 [구역 보기]로 닫음(PC는 늘 보임) */
+  const sheetOpen = () => page.evaluate(() => { const s = document.getElementById('fSheet'); return !!s && s.classList.contains('open'); });
+  const chip = async (sel, t) => {
+    if (await page.locator('#fOpen').isVisible().catch(() => false) && !(await sheetOpen())) { await page.locator('#fOpen').click(); await sleep(500); }
+    await page.locator(sel, { hasText: t }).first().click();
+  };
+  const closeSheet = async () => { if (await sheetOpen()) { await page.locator('#fDone').click(); await sleep(700); } };
   await open(page, 'villa/');
   ok(/구역 지도/.test(await txt(page, 'a.zmap')), '빌라 화면에서 구역 지도로 가는 칸');
   await open(page, 'villa/zone/'); await sleep(1500);
   ok(/구역 \d+곳/.test(await txt(page, '#sum')), '구역 수 요약');
   ok(await page.locator('#map .leaflet-container, #map.leaflet-container').count() > 0 || await page.locator('#map').count() > 0, '지도 칸');
-  await page.locator('#fType button', { hasText: '재개발' }).first().click(); await sleep(400);
+  await chip('#fType button', '재개발'); await sleep(400);
   const t1 = await txt(page, '#list');
   ok(/재개발/.test(t1) && !/NaN|undefined/.test(t1), '재개발로 거르면 재개발 구역 카드');
-  await page.locator('#fType button', { hasText: '전체' }).first().click();
-  await page.locator('#fStage button', { hasText: '관리처분·이주' }).click(); await sleep(400);
+  await chip('#fType button', '전체');
+  await chip('#fStage button', '관리처분·이주'); await sleep(400);
   ok(/지금 단계: (관리처분인가|이주)/.test(await txt(page, '#list')), '관리처분·이주로 거르면 그 단계 구역만');
-  await page.locator('#fQuick button', { hasText: '맞힌 기록 있는 예상만' }).click(); await sleep(400);
+  await chip('#fQuick button', '맞힌 기록 있는 예상만'); await sleep(400);
   ok(/맞힌 기록 있음/.test(await txt(page, '#list')), '맞힌 기록 있는 예상만 보면 배지 보임');
-  await page.locator('#fQuick button', { hasText: '이주 앞둔 구역 주변 전세' }).click(); await sleep(400);
+  await chip('#fQuick button', '이주 앞둔 구역 주변 전세'); await sleep(400);
+  await closeSheet();
   await page.locator('#list [data-more]').first().click(); await sleep(400);
   const det = await txt(page, '#list .det');
   ok(/단계 이력\(실제 날짜\)/.test(det) && /\d{4}년 \d{1,2}월/.test(det), '단계 이력에 실제 날짜');
   ok(/착공 예상/.test(det) && /번 중 \d+번 맞았어요/.test(det), '착공 예상 + 과거로 돌아가 맞혀 본 성적');
   ok(/이주 앞둔 구역 주변 전세/.test(det) && /이주 때문이라고 볼 근거는 아니에요/.test(det), '이주 주변 전세 + 원인 단정 없음');
   ok(/양도세/.test(det) && /취득세/.test(det), '세금 계산기 링크');
-  await page.locator('#fQuick button', { hasText: '맞힌 기록 있는 예상만' }).click();
-  await page.locator('#fQuick button', { hasText: '이주 앞둔 구역 주변 전세' }).click();
-  await page.locator('#fStage button', { hasText: '전체' }).first().click(); await sleep(300);
-  await page.locator('#fQuick button', { hasText: '착공 예상 빠른 순' }).click(); await sleep(300);
+  await chip('#fQuick button', '맞힌 기록 있는 예상만');
+  await chip('#fQuick button', '이주 앞둔 구역 주변 전세');
+  await chip('#fStage button', '전체'); await sleep(300);
+  await chip('#fQuick button', '착공 예상 빠른 순'); await sleep(300);
   ok(/참고/.test(await txt(page, '#list')), '검증 못 한 예상은 참고로 표시');
+  await closeSheet();
   await page.locator('#how summary').click(); await sleep(200);
   ok(/과거로 돌아가 맞혀 보기/.test(await txt(page, '#how')) && /번 중 \d+번 맞았어요/.test(await txt(page, '#how')), '방법 설명: 전체 맞힌 비율');
   if (process.env.REDEV_SHOT) {
@@ -549,7 +561,8 @@ JOURNEYS.predict = async function (page, v, mock) {
   await open(page, ''); await sleep(2500);
   ok(await page.locator('#pqCard').isVisible() && /이번 주 예측 맞히기/.test(await txt(page, '#pqCard')), '첫 화면: 작은 카드 "이번 주 예측 맞히기"');
   await open(page, 'quiz/'); await sleep(2500);
-  ok(/카카오 간편 로그인하고 예측하기/.test(await txt(page, '#pqMe')), '로그인 전: 예측은 로그인 뒤에 남긴다는 안내·단추');
+  /* 로그인 없이도 고를 수 있고(이 기기에만), 로그인하면 포인트·순위가 계정에 쌓인다는 안내·단추 */
+  ok(/카카오 간편 로그인하고 (예측하기|포인트 받기)/.test(await txt(page, '#pqMe')), '로그인 전: 로그인하면 포인트가 계정에 쌓인다는 안내·단추');
   ok(await page.locator('#pqOpen .pc').count() === W.open.length, `받는 문제 ${W.open.length}개가 보임`);
   ok(/60%/.test(await txt(page, '#pqOpen .pc')) && /40%/.test(await txt(page, '#pqOpen .pc')), '고른 사람 비율(12:8 → 60%·40%)');
   ok(/마감/.test(await txt(page, '#pqOpen .pc .kd')), '문제마다 마감 시각');
@@ -625,7 +638,7 @@ JOURNEYS.tswitch = async function (page, v, mock) {
   ok(await page.locator('nav.swtabs a[href="rent/"]').isVisible(), "갈아타기: '전월세' 탭이 보임");
   await open(page, 'jeonse/'); await sleep(800);
   const cta = page.locator('#tswCta');
-  ok(await cta.isVisible() && /전세 갈아타기/.test(await cta.innerText()), "전월세 첫 화면: '전세 갈아타기' 단추가 보임");
+  ok(await cta.isVisible() && /(전세 갈아타기|이사 갈 집 구하기)/.test(await cta.innerText()), "전월세 첫 화면: '이사 갈 집 구하기'(전세 갈아타기) 단추가 보임");
   const cb = await cta.boundingBox(), tb = await page.locator('a.tacta').boundingBox();
   ok(cb && tb && cb.y < tb.y, "'전세 갈아타기' 단추가 '전세 만기 알림 받기'보다 위(먼저 보임)");
   await cta.click(); await page.waitForURL(/switch\/rent\//, { timeout: 15000 }).catch(() => {}); await sleep(3000);
@@ -647,7 +660,7 @@ JOURNEYS.tswitch = async function (page, v, mock) {
   await page.locator('#goBtn').click(); await sleep(9000);
   let r = await txt(page, '#res');
   ok(/내 예산 12억 5,000만 원/.test(r), '예산 = 보증금 + 현금 + 전세대출(12억 5,000만 원)');
-  ok(/예산 근처 더 나은 집 \d+곳/.test(r) && /지금 단지 최근 전세/.test(r), '결과: 예산 근처 더 나은 집 수 · 지금 단지 최근 전세');
+  ok(/(예산 근처 더 나은 집 \d[\d,]*곳|\d[\d,]*곳\s*예산 근처 더 나은 집)/.test(r) && /지금 단지 최근 전세/.test(r), '결과: 예산 근처 더 나은 집 수 · 지금 단지 최근 전세');
   ok(/보증금만으로 찾아요/.test(r) && await page.locator('#costSeg [data-cost="dep"][aria-pressed="true"]').count() === 1, "예산 계산 기본 = '보증금만으로 찾기', 내 예산 칸에 한 줄 표시");
   const near = await page.locator('#res .cand').evaluateAll(cs => cs.filter(c => !/반전세로 가능해요/.test(c.innerText)).map(c => (c.querySelector('.pr b') || {}).innerText || ''));
   ok(near.map(won).every(v => v != null && v >= 125000 * 0.85 - 1 && v <= 125000) && /예산 근처\(10억 6,250만 원 이상/.test(r), "더 나은 집(전세)은 예산의 85~100%인 곳만 · 기준 금액 안내");
@@ -655,7 +668,7 @@ JOURNEYS.tswitch = async function (page, v, mock) {
   await page.locator('#costSeg [data-cost="all"]').click(); await sleep(400);
   ok(/중개보수·이사비를 뺀 금액으로 찾아요/.test(await txt(page, '#res')), "'이사 비용까지 포함해서 찾기' → 내 예산 칸 문구가 바뀜");
   await page.locator('#costSeg [data-cost="dep"]').click(); await sleep(300);
-  ok(/중개보수\(상한\) [\d억만 ,원]+/.test(r) && /이사비 300만 원/.test(r) && /(이사에 새로 드는 돈|이사하고 남는 돈)/.test(r), '카드마다 이사에 드는 돈(보증금 차액·중개보수·이사비)');
+  ok(/중개보수\(상한·부가세 포함\) [\d억만 ,원]+/.test(r) && /이사비 300만 원/.test(r) && /(이사에 새로 드는 돈|이사하고 남는 돈)/.test(r), '카드마다 이사에 드는 돈(보증금 차액·중개보수·이사비)');
   ok(/주차 대수 자료가 아직 없어/.test(r) && /반려동물 허용 여부는 공개 자료가 없어요/.test(r), '주차·반려동물: 자료 없음 안내(걸러 내는 척하지 않음)');
   ok(/대중교통: 역 거리 두 배/.test(r) && /자녀 중·고: 학군 두 배/.test(r), '통근수단·가구 형태에 맞춘 무게 안내');
   ok(await page.locator('#res .cand').count() > 0, '더 나은 집 카드가 하나 이상');
@@ -720,11 +733,12 @@ JOURNEYS.swpick = async function (page, v) {
   await a.focus(); await page.keyboard.press('Enter'); await sleep(300);
   const st = await page.evaluate(() => { const a = document.querySelector('a[data-track="home_to_switch"]'), b = document.getElementById('swPick');
     const hs = b ? [...b.querySelectorAll('a[data-pick]')].map(x => x.getBoundingClientRect().height) : [];
-    const last = document.querySelector('nav.menu>a:last-of-type').getBoundingClientRect().width;
-    return { path: location.pathname, exp: a.getAttribute('aria-expanded'), pick: document.activeElement.dataset.pick, hs, full: !!b && Math.abs(b.getBoundingClientRect().width - last) < 2, over: document.documentElement.scrollWidth > innerWidth }; });
+    /* 첫 화면 기능 격자(nav.sit, #49 홈 개편 3칸 격자): 펼친 칸은 격자 한 줄 전체(맨 왼쪽 칸 왼쪽 끝 ~ 맨 오른쪽 칸 오른쪽 끝) */
+    const rs = [...document.querySelectorAll('nav.sit>a')].map(x => x.getBoundingClientRect()), L0 = Math.min(...rs.map(r => r.left)), R0 = Math.max(...rs.map(r => r.right)), br = b && b.getBoundingClientRect();
+    return { path: location.pathname, exp: a.getAttribute('aria-expanded'), pick: document.activeElement.dataset.pick, hs, full: !!b && Math.abs(br.left - L0) < 2 && Math.abs(br.right - R0) < 2, over: document.documentElement.scrollWidth > innerWidth }; });
   ok(/\/$/.test(st.path) && st.exp === 'true' && st.pick === 'own', '이사 갈 집 칸: Enter 로 두 단추 펼침·첫 단추로 포커스(이동 안 함)');
   ok(st.hs.length === 2 && st.hs.every(h => h >= 44), '펼친 두 단추 높이 44px 이상');
-  ok(st.full && !st.over, '펼친 칸이 한 줄 전체·마지막 메뉴 칸도 한 줄 전체(격자 안 깨짐)');
+  ok(st.full && !st.over, '펼친 칸이 기능 격자 한 줄 전체(격자 안 깨짐)·가로 넘침 없음');
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.evaluate(() => document.getElementById('swPick').scrollIntoView({ block: 'center' })); await sleep(300); await page.screenshot({ path: path.join(SHOTS, `home_switch_pick_${v.width}.png`) }); }
   await page.keyboard.press('Escape'); await sleep(100);
   ok(await page.evaluate(() => document.activeElement.dataset.track === 'home_to_switch' && document.activeElement.getAttribute('aria-expanded') === 'false'), 'Escape 로 접고 칸으로 포커스');
