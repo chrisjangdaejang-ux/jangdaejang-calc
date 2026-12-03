@@ -558,7 +558,7 @@ function stressLine(r){
 }
 function polCard(p){
   const src = p.src.map(id => R.SRC[id]).filter(Boolean)[0];
-  return `<div class="pc${p.ok ? ' ok' : ''}"><h3><span>${esc(p.name)}</span><span class="st">${p.ok ? '조건에 맞아요' : '조건이 안 맞아요'}</span></h3>
+  return `<div class="pc${p.ok ? ' ok' : ''}"><h3><span>${esc(p.name)}</span><span class="st">${p.ok ? '넣은 조건으로는 맞아요' : '넣은 조건으로는 안 맞아요'}</span></h3>
     <ul>${p.conds.map(c => `<li class="${c.ok ? '' : 'no'}">${esc(c.t)}</li>`).join('')}${p.extra ? `<li>${esc(p.extra)}(직접 확인)</li>` : ''}</ul>
     <div class="amt">상품 최대 ${won(p.cap)} · 이 집 기준 예상 <b>${won(p.est)}</b> <small>(집값 × LTV ${pct(p.ltv)}와 상품 최대 중 작은 금액 · DTI ${pct(p.dti)} 이내 심사 따로)</small></div>
     ${p.rate && p.rate.v ? `<div class="hint">${esc(p.rate.kind)} 연 ${p.rate.v}%(${fd(p.rate.pub)} 공시)${S.g === 'reg' ? ` · 규제지역 ${p.rate.regPlus}%p 더함` : ''}</div>` : p.rate && p.rate.lo ? `<div class="hint">특례 금리 연 ${p.rate.lo}~${p.rate.hi}%(소득·기간별)</div>` : ''}
