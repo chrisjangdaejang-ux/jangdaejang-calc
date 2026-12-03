@@ -312,10 +312,12 @@
           <input id="gdQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="예: ${esc(EXAMPLES[0])}"><button type="submit">찾아보기</button></form>
         <div class="msg" role="status" aria-live="polite"></div><div class="gans"></div><div class="gchips galts"></div>
         ${R ? `<a class="gres" href="${esc(solveUrl(R.sc.id, '&resume=1'))}" data-track="guide_resume"><span><b>이어서 하기: ${esc(R.sc.t)}</b><small>지난번 답이 이 기기에 남아 있어요</small></span><span class="go">›</span></a>` : ''}
-        <p class="gsitq">지금 어떤 상황이세요?</p>
-        <nav class="gsits" aria-label="상황별로 시작하기">${D.cats.map(c => CAT_HOME[c.id] ? `<a href="${esc(BASE + CAT_HOME[c.id][0])}" data-cat="${esc(c.id)}" data-track="guide_sit_home_${esc(c.id)}"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></a>` : '').join('')}</nav>
+        <p class="gsitq">바로 가기 · 지금 어떤 상황이세요?</p>
+        ${opt.sit ? '<div class="gsitslot"></div>' : `<nav class="gsits" aria-label="상황별로 시작하기">${D.cats.map(c => CAT_HOME[c.id] ? `<a href="${esc(BASE + CAT_HOME[c.id][0])}" data-cat="${esc(c.id)}" data-track="guide_sit_home_${esc(c.id)}"><b>${esc(c.t)}</b><small>${esc(c.d)}</small></a>` : '').join('')}</nav>`}
         <div class="glist" aria-live="polite"></div>
         <div class="gpri"><span>상담에서 가장 많이 받는 고민</span><div class="gchips">${D.sc.filter(s => s.pri).sort((x, y) => (y.lead ? 1 : 0) - (x.lead ? 1 : 0)).map(s => `<a class="gchip" href="${esc(solveUrl(s.id, '&from=top'))}" data-track="guide_pri_${esc(s.id)}">${esc(s.t)}</a>`).join('')}</div></div>`;
+      /* 첫 화면은 원래 분야 바로 가기(nav.sit)를 그대로 옮겨 씀 — 같은 단추가 두 벌 생기지 않고, 길잡이를 켜도 끄도 같은 메뉴·같은 주소(대표 지시 2026-12-03) */
+      { const slot = el.querySelector('.gsitslot'); if (slot && opt.sit) slot.replaceWith(opt.sit); }
       el.hidden = false;
       idle(() => { warm().then(() => { if (root.JDJ_ASK) idle(() => root.JDJ_ASK.ask('헬리오시티').catch(() => null)); }); });   // 서울 단지 목록까지 미리
       const f = el.querySelector('form'), q = el.querySelector('input'), msg = el.querySelector('.msg'), alts = el.querySelector('.galts'), list = el.querySelector('.glist'), ans = el.querySelector('.gans');

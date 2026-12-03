@@ -177,6 +177,10 @@ check('소개 글: 연수 계산 문구 없음', /년간 공공 통계|\$\{yrs\}
   check('상황 단추: 상가·건물(mine/?t=c) 포함·전체 기능 마지막', [/href="mine\/\?t=c" data-track="home_to_comm">[\s\S]*?상가·건물<\/a>/.test(sit), sitA[sitA.length - 1]], [true, 'data-track="home_to_all"'], '');
   const cols = +((html.match(/\.sit\{display:grid;grid-template-columns:repeat\((\d+),/) || [])[1] || 0);
   const sitGrid = sitA.length - (sit.match(/<a class="sit-all"/g) || []).length;   // 전체 기능을 한 줄 전체 너비(sit-all)로 빼면 칸 수에서 뺌(토지 출시 — tools/land-launch.js)
+  /* 대표 지시 2026-12-03(#49): 길잡이를 켜도·미리 보기여도 원래 분야 바로 가기는 항상 보이고, 같은 단추가 두 벌 생기지 않음 */
+  const gjs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
+  check('분야 바로 가기: 길잡이 켜짐(g-on)에도 숨기지 않음', /\.g-on[^{}]*\.sit[^{}]*\{[^}]*display:none/.test(html), false, '');
+  check('분야 바로 가기: 길잡이 칸에 원래 메뉴(nav.sit)를 옮겨 씀(중복 메뉴 없음)', /mountTop\(document\.getElementById\('guideTop'\), \{ sit: document\.getElementById\('sit'\) \}\)/.test(html) && /slot\.replaceWith\(opt\.sit\)/.test(gjs), true, '');
   check('상황 단추: 칸 수로 나누어 떨어짐(혼자 남는 단추 없음)', cols > 0 && sitGrid % cols === 0 && (!/class="sit-all"/.test(sit) || /\.sit>a\.sit-all\{grid-column:1\/-1/.test(html)), true, '');
   check('상황별로 찾기: 상가·건물 시세 줄', /class="srow" href="mine\/\?t=c" data-track="home_svc_comm"/.test(html), true, '');
   check('홈: 화면 제목(h1)은 "무엇이 고민이세요?" 하나', (html.match(/<h1[ >]/g) || []).length === 1 && /<h1 class="qh-t" id="qhT">무엇이 고민이세요\?<\/h1>/.test(html), true, '');
