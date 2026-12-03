@@ -64,18 +64,18 @@
   function filled(id) {
     var f = document.getElementById(id);
     if (!f || f.disabled) return true;                        // 없는 칸·잠긴 칸(예: 시·군·구가 하나뿐)은 묻지 않음
-    if (f.tagName === 'SELECT') return f.options.length <= 1 || f.value !== '';
+    if (f.tagName === 'SELECT') return f.value !== '';   // 목록을 불러오는 중(빈 선택지만)도 '아직 안 고름'
     var v = parseFloat(String(f.value || '').replace(/[^0-9.]/g, ''));
     return isFinite(v) && v > 0;
   }
-  function missing() {
+  function missing(at) {
     var need = [];
-    stepEls(nums[idx]).forEach(function (p) { var s = p.getAttribute('data-wiz-need'); if (s) need = need.concat(s.split(',')); });
+    stepEls(nums[at == null ? idx : at]).forEach(function (p) { var s = p.getAttribute('data-wiz-need'); if (s) need = need.concat(s.split(',')); });
     for (var i = 0; i < need.length; i++) if (!filled(need[i].trim())) return need[i].trim();
     return '';
   }
-  function msgOf() {
-    var m = ''; stepEls(nums[idx]).forEach(function (p) { m = m || p.getAttribute('data-wiz-msg') || ''; });
+  function msgOf(at) {
+    var m = ''; stepEls(nums[at == null ? idx : at]).forEach(function (p) { m = m || p.getAttribute('data-wiz-msg') || ''; });
     return m || '이 질문에 답해 주시면 다음으로 넘어갈 수 있어요.';
   }
   function show(n, focus) {
@@ -120,7 +120,9 @@
   bNext.addEventListener('click', function () {
     var miss = missing();
     if (miss) { err.textContent = msgOf(); var f = document.getElementById(miss); if (f && !f.disabled) f.focus(); return; }
-    if (idx < N - 1) show(idx + 1, true); else close(true);
+    if (idx < N - 1) { show(idx + 1, true); return; }
+    for (var k = 0; k < N; k++) if (missing(k)) { show(k, true); err.textContent = msgOf(k); return; }   // 끝내기 전에 앞 질문도 다시 확인
+    close(true);
   });
   box.addEventListener('keydown', function (e) {
     if (!on) return;
