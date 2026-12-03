@@ -136,7 +136,7 @@ const again = E.post({ action: 'guardRegister', paymentKey: 'pk_2', orderId: o2.
 check('⑥ 두 번 눌러도 다시 승인·등록 안 함(같은 열쇠)', again.ok && again.token === reg.token && calls.length === 0, calls);
 check('⑥ 다른 결제키로는 거절', !E.post({ action: 'guardRegister', paymentKey: 'pk_x', orderId: o2.orderId, amount: o2.amount }).ok);
 const st = E.post({ action: 'guardStatus', o: reg.orderId, t: reg.token });
-check('⑥ 상태: 지켜보는 중 · 기간 3개월(시작일 포함 90일)', st.ok && st.state === '지켜보는 중' && st.start === '2026-11-27' && st.end === '2027-02-24', st);   // #86: 시작일 포함 90일
+check('⑥ 상태: 지켜보는 중 · 기간 3개월(90일)', st.ok && st.state === '지켜보는 중' && st.start === '2026-11-27' && st.end === '2027-02-25', st);   // 종료일 = 멈추는 날 → 지키는 날 11/27~2/24 = 90일
 check('⑥ 상태: 열쇠가 틀리면 거절', !E.post({ action: 'guardStatus', o: reg.orderId, t: 'x'.repeat(40) }).ok);
 /* 업체 실패 → 자동 취소 */
 vendorFail = true;

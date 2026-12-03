@@ -12429,7 +12429,7 @@ function jgRegister(b) {
   C.rows.forEach(o => {
     const st = String(o.r[JGC['상태']]);
     if (st === JG_ST.on || st === JG_ST.rereg || st === JG_ST.fail) { if (st !== JG_ST.fail) ok++; return; }      // 이미 처리(새로 고침·두 번 누름)
-    const start = ymd(new Date()), end = ymd(addDays(new Date(), Number(o.r[JGC['개월']]) * 30 - 1)), days = Number(o.r[JGC['개월']]) * 30;   // #86: 시작일 포함 N×30일(3개월 = 90일, 끝나는 날 = 시작일 + 89일)
+    const start = ymd(new Date()), end = ymd(addDays(new Date(), Number(o.r[JGC['개월']]) * 30)), days = Number(o.r[JGC['개월']]) * 30;   // '종료일' = 감시가 멈추는 날(그날 아침 정리 — end <= today) → 지키는 날은 시작일부터 N×30일(3개월 = 90일)
     const v = jgRegisterVendor(jgNo(o), days, o.row);
     withLock(() => {
       if (v.ok) { jgSet(o.row, '업체번호', v.id); jgSet(o.row, '상태', JG_ST.on); jgSet(o.row, '시작일', start); jgSet(o.row, '종료일', end); jgSet(o.row, '등록횟수', 1); ok++; }
