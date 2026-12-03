@@ -86,7 +86,9 @@
 
   /* ---------- 못 알아들은 문장 ---------- */
   const SENT = new Set();
+  const logOn = () => preview() || !!(root.JDJ_SITE && root.JDJ_SITE.GUIDE_LOG === true);
   function logMiss(text, where) {
+    if (!logOn()) return;   // 서버 기록은 개인정보처리방침 보강(웹 #13·서버 v81) 뒤 config GUIDE_LOG 를 켤 때부터(미리 보기는 그대로)
     const k = C().mask(text); if (!k || SENT.has(k)) return;
     SENT.add(k);
     const api = (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || ''; if (!api) return;
@@ -272,7 +274,7 @@
       box.innerHTML = '<span>의견 고마워요. 길잡이를 다듬는 데 쓸게요.</span>';
       stat('guide_fb', { s: id, v });
       const api = (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || ''; if (!api) return;
-      try { fetch(api, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'gdFb', s: id, v, w: box.dataset.w, pv: preview() ? 1 : 0 }) }).catch(() => {}); } catch (x) {}
+      if (logOn()) try { fetch(api, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'gdFb', s: id, v, w: box.dataset.w, pv: preview() ? 1 : 0 }) }).catch(() => {}); } catch (x) {}
     }));
   }
   function instHtml(c, D, o) {
@@ -1006,7 +1008,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const a = e.target.closest('a'); if (a && ST && ST.id && /solve\/\?s=/.test(a.getAttribute('href') || '')) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} }
     });
     el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; ls.del(CK); start0(); });
-    el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} location.href = solveUrl(ST.id, '&from=chat'); } else location.href = BASE + 'solve/'; });
+    el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} (root.JDJ_EMBED ? root.top : root).location.href = solveUrl(ST.id, '&from=chat'); } else (root.JDJ_EMBED ? root.top : root).location.href = BASE + 'solve/'; });
     /* 휴대폰 키보드가 열리면 입력창을 키보드 위로 */
     if (root.visualViewport) { const vv = root.visualViewport, bar = el.querySelector('.gch-in'); const fit = () => { if (matchMedia('(max-width:600px)').matches) bar.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
     function start0() {

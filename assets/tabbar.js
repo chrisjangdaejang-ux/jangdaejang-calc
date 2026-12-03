@@ -11,7 +11,9 @@
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   if (typeof document === 'undefined' || document.querySelector('.jtab')) return;
   var B = JB.SITE;
-  function gon() { try { return !!(window.JDJ_SITE && window.JDJ_SITE.GUIDE_ENABLED === true) || localStorage.getItem('jdj_guide_preview') === '1'; } catch (e) { return false; } }
+  /* 길잡이 켜짐: assets/config.js GUIDE_ENABLED 와 같은 값(설정 파일을 싣지 않는 화면 — 세금·청약·내 집 마련 등 — 도 같게. tools/guide-test.js 가 두 값을 대조) */
+  var GUIDE_LIVE = true;
+  function gon() { try { var S = window.JDJ_SITE; return (S ? S.GUIDE_ENABLED === true : GUIDE_LIVE) || localStorage.getItem('jdj_guide_preview') === '1'; } catch (e) { return GUIDE_LIVE; } }
   var T = [
     ['', '홈', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>', 'tab_home'],
     ['map/', '지도', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>', 'tab_map'],
@@ -20,6 +22,7 @@
     ['all/', '전체', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'tab_all']
   ];
   function start() {
+    if (/[?&]embed=1(&|$)/.test(location.search) && window.top !== window) return;   // 다른 화면 위 상담 창(iframe) 안에서는 탭·머리줄을 만들지 않음
     var p = location.pathname.replace(/index\.html$/, ''), cur = '';
     T.forEach(function (t) { if (t[0] && p.indexOf(B + t[0]) === 0) cur = t[0]; });
     var rel = p.slice(B.length);
@@ -76,6 +79,67 @@
       hd.classList.add('jtop-s'); hd.appendChild(a);
     }
     if (!document.body.classList.contains('jm-full')) document.body.classList.add('jtab-pad');
+    if (gon() && p !== B && !/^solve\//.test(rel)) aiTop(hd, rel);
+  }
+  /* 모든 주요 화면 맨 위 'AI 상담'(대표 지시 2026-12-03, engine #49): 머리줄 바로 아래 질문 칸 → 같은 화면 위에 상담 창(길잡이 대화 solve/?chat=1)을 띄움.
+     휴대폰은 전체 화면 시트, PC(1024px 이상)는 오른쪽 패널. 닫으면 보던 화면·스크롤·입력값이 그대로(새 화면으로 넘어가지 않음).
+     답의 숫자는 늘 집예보 계산기 결과(길잡이 규칙 엔진 — AI_ENABLED 이면 못 알아들은 문장만 AI 가 해석). 대화의 '자세히 보기'·계산기 단추는 창 밖(이 탭)에서 열림.
+     기존 직접 입력·메뉴는 그대로 둠(대체하지 않음). 지도는 머리줄이 꽉 차 있어 질문 칸 대신 머리줄 단추로. 길잡이가 꺼져 있으면 아무것도 만들지 않음. */
+  function aiTop(hd, rel) {
+    var map = document.body.classList.contains('jm-full'), sb = hd && hd.querySelector('.jsrch');
+    var st = document.createElement('style');
+    st.textContent = '.jai{display:flex;align-items:center;gap:8px;max-width:960px;margin:10px auto 0;padding:0 16px}' +
+      '.jai form{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:4px 4px 4px 14px;border:1.5px solid #C9C6F2;border-radius:16px;background:#fff;box-shadow:0 2px 10px rgba(67,56,202,.06)}' +
+      '.jai form:focus-within{border-color:#4338CA}.jai svg{flex:none;width:20px;height:20px;stroke:#4338CA;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+      '.jai input{flex:1;min-width:0;min-height:44px;border:0;outline:0;font:inherit;font-size:16px;color:#191F28;background:none}.jai input::placeholder{color:#8B95A1}' +
+      '.jai button{flex:none;min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:12px;background:#4338CA;color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer}.jai button:focus-visible,.jaip-x:focus-visible{outline:3px solid #4338CA;outline-offset:2px}' +
+      '@media(max-width:400px){.jai{padding:0 12px}.jai button{padding:0 12px}}@media print{.jai,.jaip{display:none!important}}' +
+      '.jaip{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:#fff}.jaip[hidden]{display:none}' +
+      '.jaip-h{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 6px 0 16px;border-bottom:1px solid #EEF1F5;padding-top:env(safe-area-inset-top)}.jaip-h b{flex:1;font-size:16px;font-weight:900;color:#191F28}' +
+      '.jaip-x{min-width:44px;min-height:44px;border:0;border-radius:12px;background:none;color:#333D4B;font-size:24px;line-height:1;cursor:pointer}.jaip-x:hover{background:#F2F4F6}' +
+      '.jaip iframe{flex:1;width:100%;border:0}.jai-bg{display:none}html.jai-lock,html.jai-lock body{overflow:hidden}' +
+      '@media(min-width:1024px){.jaip{left:auto;width:440px;border-left:1px solid #E5E8EB;box-shadow:-8px 0 30px rgba(25,31,40,.12)}html.jai-lock,html.jai-lock body{overflow:auto}}';
+    document.head.appendChild(st);
+    var P = null, fr = null;
+    function close(back) { if (!P || P.hidden) return; P.hidden = true; document.documentElement.classList.remove('jai-lock'); if (back !== false && history.state && history.state.jai) { P._ign = true; history.back(); } if (P._from && P._from.focus) try { P._from.focus({ preventScroll: true }); } catch (e) {} }   // 닫아도 보던 자리 그대로(스크롤 이동 없음)
+    function open(text, from) {
+      try { if (text) sessionStorage.setItem('jdj_guide_chat_in', text); } catch (e) {}
+      if (!P) {
+        P = document.createElement('div'); P.className = 'jaip'; P.setAttribute('role', 'dialog'); P.setAttribute('aria-modal', 'true'); P.setAttribute('aria-label', '집예보 상담');
+        P.innerHTML = '<div class="jaip-h"><b>집예보 상담</b><button type="button" class="jaip-x" aria-label="상담 닫기" data-track="ai_top_close">×</button></div>';
+        document.body.appendChild(P);
+        P.querySelector('.jaip-x').addEventListener('click', function () { close(); });
+        P.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+        window.addEventListener('popstate', function () { if (P._ign) { P._ign = false; return; } close(false); });   // 뒤로 가기 = 상담 창 닫기(닫기 단추가 부른 back 은 건너뜀)
+      }
+      if (!fr || text) {
+        if (fr) fr.remove();
+        fr = document.createElement('iframe'); fr.title = '집예보 상담 대화'; fr.setAttribute('allow', 'microphone; autoplay');
+        fr.src = B + 'solve/?chat=1&embed=1&from=' + encodeURIComponent((rel.split('/')[0] || 'home').slice(0, 20));
+        P.appendChild(fr);
+      }
+      P._from = from; P.hidden = false; document.documentElement.classList.add('jai-lock');
+      try { history.pushState({ jai: 1 }, ''); } catch (e) {}
+      P.querySelector('.jaip-x').focus();
+    }
+    window.JDJ_AI_TOP = { open: open, close: close };
+    if (map) {   // 지도: 머리줄 단추가 상담 창을 엶
+      if (!hd) return;
+      var mb = document.createElement('button'); mb.type = 'button'; mb.className = 'jsrch jai-map'; mb.setAttribute('aria-label', '집예보에 물어보기'); mb.setAttribute('data-track', 'ai_top_map');
+      mb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.9L12 18.5l-1.8-5.8L4.5 10.8 10.2 9z"/></svg><span>물어보기</span>';
+      mb.style.cssText = 'border:0;background:none;cursor:pointer;font:inherit;color:#4338CA';
+      hd.classList.add('jtop-s'); hd.appendChild(mb); mb.addEventListener('click', function () { open('', mb); });
+      return;
+    }
+    if (sb) sb.remove();   // 질문 칸이 머리줄 바로 아래에 있으니 머리줄 '찾기'는 하나로(단지 이름도 이 칸에서)
+    var w = document.createElement('div'); w.className = 'jai';
+    w.innerHTML = '<form role="search" novalidate><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.9L12 18.5l-1.8-5.8L4.5 10.8 10.2 9z"/></svg>' +
+      '<label for="jaiQ" style="position:absolute;left:-9999px">집예보에 물어보기</label><input id="jaiQ" type="search" enterkeyhint="send" autocomplete="off" placeholder="' + (window.matchMedia && matchMedia('(max-width:599px)').matches ? '무엇이든 물어보세요' : '무엇이든 물어보세요 · 예: 현금 3억, 연봉 7천이면 얼마짜리 집까지?') + '">' +
+      '<button type="submit" data-track="ai_top_ask">물어보기</button></form>';
+    function place() { if (hd && hd.parentNode) { if (hd.nextElementSibling !== w) hd.parentNode.insertBefore(w, hd.nextSibling); } else if (!w.parentNode) document.body.insertBefore(w, document.body.firstChild); }
+    place(); window.addEventListener('load', place);   // 뒤로 가기 줄(back.js)이 나중에 머리줄 밑에 들어와도 상담 칸이 늘 머리줄 바로 아래
+    var f = w.querySelector('form'), q = w.querySelector('input');
+    f.addEventListener('submit', function (e) { e.preventDefault(); var t = q.value.trim(); q.value = ''; open(t, q); });
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();

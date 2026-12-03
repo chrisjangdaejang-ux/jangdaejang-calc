@@ -11,8 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <!-- 고민 해결 길잡이(solve/) — assets/config.js GUIDE_ENABLED 가 false 면 '준비 중'만 보여요(대표 미리 보기: 주소 끝 ?preview=guide · 끄기 ?preview=off).
-     출시하는 날: config.js·서버 tools/agent-backend.gs 의 GUIDE_ENABLED 를 true 로 + 아래 robots 줄을 지우고 sitemap.xml 에 solve/ 를 넣어요(tools/guide-test.js 가 출시 전 상태를 확인). -->
-<meta name="robots" content="noindex">
+     출시(2026-12-03 대표 승인, engine #49): config.js 켬·robots 줄 지움·sitemaps/pages.xml 에 넣음. 서버 기록(gdMiss·gdFb)은 개인정보처리방침 보강(웹 #13·서버 v81) 뒤에 켬. 서버 tools/agent-backend.gs 의 GUIDE_ENABLED 를 true 로 + 아래 robots 줄을 지우고 sitemap.xml 에 solve/ 를 넣어요(tools/guide-test.js 가 출시 전 상태를 확인). -->
 <script src="../assets/pwa.js?v=3" defer></script>
 <title>고민 해결 길잡이 — 집예보</title>
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/solve/">
@@ -28,7 +27,7 @@
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/agents.js"></script>
-<script src="../assets/config.js?v=17"></script>
+<script src="../assets/config.js?v=18"></script>
 <script src="../assets/voice.js?v=4"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/reg-zones.js?v=1"></script>
@@ -50,8 +49,8 @@
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=15"></script>
-<script src="../assets/guide.js?v=26"></script>
+<script src="../assets/guide-core.js?v=16"></script>
+<script src="../assets/guide.js?v=27"></script>
 <script src="../assets/tabbar.js?v=9" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -79,6 +78,19 @@
   var G = window.JDJ_GUIDE, on = !!(G && G.on());
   document.getElementById('soon').hidden = on;
   var q = new URLSearchParams(location.search), chat = q.get('chat') === '1' || (!q.get('s') && !q.get('form'));
+  /* 다른 화면 맨 위 '집예보에 물어보기'가 띄운 상담 창(iframe, assets/tabbar.js aiTop): 머리줄·꼬리말을 숨기고, 링크는 창 밖(원래 탭)에서 열기 */
+  var emb = q.get('embed') === '1' && window.top !== window;
+  if (emb) {
+    window.JDJ_EMBED = true; document.documentElement.classList.add('embed');
+    var es = document.createElement('style'); es.textContent = 'html.embed header.top,html.embed .foot,html.embed .jbk{display:none!important}html.embed .gchat{min-height:100vh;border:0!important;box-shadow:none!important;margin-top:0!important}';
+    document.head.appendChild(es);
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented) return;
+      var h = a.getAttribute('href'); if (!h || h.charAt(0) === '#' || a.hasAttribute('data-form')) return;
+      if (a.target === '_blank') return;
+      e.preventDefault(); try { window.top.location.href = a.href; } catch (x) { location.href = a.href; }
+    });
+  }
   if (on) { if (chat) G.mountChat(document.getElementById('flow')); else G.mountFlow(document.getElementById('flow')); }
 })();
 </script>
