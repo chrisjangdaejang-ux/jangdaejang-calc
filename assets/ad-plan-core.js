@@ -1,5 +1,5 @@
 /* 집예보 '광고 설계 도우미'(/ad/plan/) 계산 — 화면·테스트(tools/ad-plan-test.js) 공용, DOM 없음.
-   - 가격은 assets/ad-prices.js(PRICES) 한 곳에서 읽어요. 하루 단위는 없고 1주부터.
+   - 가격은 assets/ad-prices.js(PRICES) 한 곳에서 읽어요. 하루 단위는 없고 1주부터 최대 12주(84일)까지 — 결제 대행사 심사 기준 90일 이내(#86).
    - 자리별 받을 수 있는 업종은 assets/ad-slot.js 의 CATS(= docs/ad_slots.md 표)와 /ad/ 업종 심사를 그대로 따라요. 맞는 자리만 조합해요.
    - 숫자를 지어내지 않아요: 노출·클릭 수는 실제 집계(stats)가 있을 때만, 브리핑 구독자 수는 서버 공개 집계(10명 미만이면 없음)일 때만 보여 줘요.
    - 구성안 3개(오래 노출·넓게 노출·집중 노출)와 [추천]. '최고 효율'은 실제 최근 4주 클릭당 비용이 있을 때만.
@@ -25,8 +25,8 @@
     { id: 'brand', label: '브랜드 알리기' },
     { id: 'region', label: '특정 지역 고객 모으기', region: 'sgg' }
   ];
-  var PERIODS = [1, 2, 4, 8];   // 주 (고르는 기간)
-  var LONG = [52, 26, 12, 8, 4, 2, 1];   // 52주(1년)·26주(6개월)·12주(3개월)는 장기 할인 금액(ad-prices.js longWeeks·period)으로 계산 
+  var PERIODS = [1, 2, 4, 8, 12];   // 주 (고르는 기간) — 12주(84일)가 가장 길어요(90일 이내)
+  var LONG = [12, 8, 4, 2, 1];   // 8주·12주는 묶음 할인(ad-prices.js multiWeeks·period 60일·90일)으로 계산. 90일을 넘는 구성은 만들지 않아요
   var QUICK = [30, 50, 100, 200, 300];   // 만 원
 
   /* 자리 목록. cat 이 있으면 광고 칸(ad-slot.js CATS 업종 규칙), ind 가 있으면 그 상품의 업종 규칙(/ad/ 상품 설명).
@@ -173,11 +173,13 @@
     var out = { ok: false, kind: 'items', plans: [], items: [], total: 0, left: budget, budget: budget, weeks: n, scope: scope, rec: '', recWhy: '', best: null };
     if (!I || !U) { out.kind = 'none'; return out; }
     if (I.id === 'etc') { out.kind = 'etc'; return out; }
-    if (I.id === 'broker') {   // 공인중개사: 광고 칸이 아니라 지역 제휴 중개사(1년 결제). 1년 금액이 총액 안이어야
+    if (I.id === 'broker') {   // 공인중개사: 광고 칸이 아니라 지역 제휴 중개사(30일·90일 이용권, 자동 결제 없음). 금액이 총액 안이어야
       out.kind = 'broker';
-      var plans = (PR.PRICES.agent && PR.PRICES.agent.plans) || [];
-      var fit = plans.filter(function (p) { return p.year <= budgetFor(q.totalMan); });   // 1년 결제 금액이 총액 안
-      out.plans = plans; out.pick = fit.length ? fit[fit.length - 1] : null; out.ok = !!out.pick;
+      var plans = ((PR.PRICES.agent && PR.PRICES.agent.plans) || []).filter(function (p) { return p.id !== 'member'; });   // 사무소(대표) 상품만 — 소속 상담은 agent/ 에서
+      var B = budgetFor(q.totalMan);
+      var fit90 = plans.filter(function (p) { return p.d90 <= B; }), fit30 = plans.filter(function (p) { return p.month <= B; });
+      var pk = fit90.length ? fit90[fit90.length - 1] : fit30.length ? fit30[fit30.length - 1] : null;
+      out.plans = plans; out.pick = pk ? Object.assign({ days: fit90.length ? 90 : 30, amount: fit90.length ? pk.d90 : pk.month }, pk) : null; out.ok = !!out.pick;
       out.cheapest = plans.length ? plans[0] : null;
       return out;
     }
@@ -233,7 +235,7 @@
   }
 
   /** [이 구성으로 문의하기] → /ad/ 문의 폼에 채울 값 */
-  var PERIOD_TXT = { 1: '1주', 2: '2주', 4: '1개월', 8: '8주(2개월)', 12: '3개월', 26: '6개월', 52: '1년' };   // /ad/ 문의 폼 희망 기간 목록과 같게(서버 v38 AQ_PERIOD)
+  var PERIOD_TXT = { 1: '1주(7일)', 2: '2주(14일)', 4: '4주(28일)', 8: '8주(56일)', 12: '12주(84일)' };   // /ad/ 문의 폼 희망 기간 목록과 같게(서버 AQ_PERIOD · 최대 90일)
   function won(n) { n = Math.round(+n || 0); var m = n / 10000; return (Number.isInteger(m) ? m.toLocaleString('ko-KR') : String(+m.toFixed(1))) + '만 원'; }
   /** r: plan() 결과(추천 안) 또는 그 안의 구성안 하나(plans[i]) */
   function formFill(q, r) {
@@ -244,14 +246,14 @@
     if (r.kind === 'broker') prods = ['agent'];
     if (!prods.length) prods = ['etc'];
     var region = [q.sido, q.sgg].filter(Boolean).join(' ');
-    var lines = ['[광고 설계 도우미]', '업종: ' + (I.label || ''), '목적: ' + (U.label || ''), region ? '지역: ' + region : '', '기간: ' + (r.kind === 'broker' ? '1년(지역 제휴 중개사는 1년 결제)' : r.weeks + '주'), '광고에 쓸 돈(총액): ' + (+q.totalMan || 0) + '만 원'];
-    if (r.kind === 'broker' && r.pick) lines.push('구성: 지역 제휴 중개사 ' + r.pick.label + ' — 1년 ' + won(r.pick.year) + '(월 ' + won(r.pick.month) + ' 꼴)');
+    var lines = ['[광고 설계 도우미]', '업종: ' + (I.label || ''), '목적: ' + (U.label || ''), region ? '지역: ' + region : '', '기간: ' + (r.kind === 'broker' ? (r.pick ? r.pick.days : 30) + '일(지역 제휴 중개사는 30일·90일 이용권)' : r.weeks + '주'), '광고에 쓸 돈(총액): ' + (+q.totalMan || 0) + '만 원'];
+    if (r.kind === 'broker' && r.pick) lines.push('구성: 지역 제휴 중개사 ' + r.pick.label + ' — ' + r.pick.days + '일 ' + won(r.pick.amount) + (r.pick.days === 90 ? '(30일 ' + won(r.pick.month) + ' × 3에서 10% 할인)' : ''));
     if (r.label) lines.push('구성안: ' + r.label + (r.head ? ' — ' + r.head : ''));
     (r.items || []).forEach(function (x) { lines.push('구성: ' + x.name + ' · ' + x.weeks + '주 · ' + won(x.cost) + (x.tier ? ' (' + x.tier + ')' : '')); });
     if ((r.items || []).length) lines.push('합계: ' + won(r.total) + ' (VAT 별도)');
     if (r.kind === 'short' && r.shorter) lines.push('참고: ' + r.shorter.weeks + '주로 줄이면 ' + r.shorter.name + ' ' + won(r.shorter.cost));
     if (r.adTarget) lines.push('함께 보고 싶은 것: 광고 지역 추천 리포트');
-    return { prods: prods, region: region, period: r.kind === 'broker' ? '1년' : (PERIOD_TXT[r.weeks] || '미정·협의'),   // 공인중개사(지역 제휴 중개사)는 1년 결제
+    return { prods: prods, region: region, period: r.kind === 'broker' ? ((r.pick ? r.pick.days : 30) + '일') : (PERIOD_TXT[r.weeks] || '미정·협의'),   // 공인중개사(지역 제휴 중개사)는 30일·90일
       memo: lines.filter(Boolean).join('\n').slice(0, 1000) };
   }
 

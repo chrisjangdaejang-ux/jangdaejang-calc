@@ -12,7 +12,7 @@
 const JG_V = 'guard-2026-11-27b';
 /* 기본 값(대표 확정 2026-11-27 11:01) — 화면은 assets/config.js GUARD 가 있으면 그 값을 씀.
    extra = 무료 수를 넘는 집 1곳 한 달(30일) 값 · read = 등기 바로 확인 1건 · freeHomes = 로그인 회원 무료 집 수 · freeHomesSubscriber = 모닝 브리핑 구독자 무료 집 수 */
-const JG_DEF = { extra: 900, read: 1500, freeHomes: 1, freeHomesSubscriber: 3, days: 30, maxMonths: 24, maxRereg: 10 };
+const JG_DEF = { extra: 900, read: 1500, freeHomes: 1, freeHomesSubscriber: 3, days: 30, maxMonths: 3, freeMaxMonths: 24, maxRereg: 10 };   // #86 결제 대행사 심사: 돈 내는 기간은 한 번에 최대 3개월(90일) · 회원 무료는 판매가 아니라 그대로 24개월
 const JG_LV = { r: '위험', y: '주의', g: '괜찮아요', n: '확인 필요' };
 /* 변동 종류 — 등기 목적 글자에서 앞에서부터 먼저 맞는 것(경매 > 압류 > 예고등기 > 소유권 > 신탁 > 임차권 > 근저당 > 말소) */
 const JG_TYPES = [
@@ -46,7 +46,7 @@ function jgOkDate(v) { return /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.t
 /** 오늘 → 만기일 일수(만기일 포함 안 함). 날짜가 틀리면 0 */
 function jgDays(today, end) { return jgOkDate(today) && jgOkDate(end) ? Math.max(0, Math.round((jgT(end) - jgT(today)) / 864e5)) : 0; }
 /** 신청할 달 수: 만기까지 남은 날을 30일 단위로 올림, 1~maxMonths */
-function jgMonthsTo(today, end, c) { c = jgCfg(c); const d = jgDays(today, end); return d > 0 ? Math.min(c.maxMonths, Math.max(1, Math.ceil(d / c.days))) : 0; }
+function jgMonthsTo(today, end, c, free) { c = jgCfg(c); const d = jgDays(today, end); return d > 0 ? Math.min(free ? c.freeMaxMonths : c.maxMonths, Math.max(1, Math.ceil(d / c.days))) : 0; }
 /** 무료 수를 넘는 집 1곳의 판매가(원) — 달 수 × 월 900원 */
 function jgPrice(months, c) { c = jgCfg(c); const m = Math.round(Number(months)); return m >= 1 && m <= c.maxMonths ? m * c.extra : 0; }
 /** 회원이 무료로 지킬 수 있는 집 수 — 모닝 브리핑 구독자면 더 많음 */
