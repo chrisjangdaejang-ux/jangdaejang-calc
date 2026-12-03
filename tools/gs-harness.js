@@ -10,7 +10,7 @@ module.exports = function makeEnv(o) {
   function makeSheet() {
     const rows = [];
     const sh = { rows, getDataRange() { return { getValues: () => rows.map(r => r.slice()) }; }, getLastRow() { return rows.length; },
-      appendRow(r) { rows.push(r.slice()); }, deleteRow(i) { rows.splice(i - 1, 1); }, clear() { rows.length = 0; }, setFrozenRows() {},
+      appendRow(r) { rows.push(r.slice()); }, deleteRow(i) { rows.splice(i - 1, 1); }, deleteRows(i, n) { rows.splice(i - 1, n); }, clear() { rows.length = 0; }, setFrozenRows() {},
       getRange(r, c, nr, nc) { const rg = {
         setValues(v) { v.forEach((line, i) => line.forEach((x, j) => { (rows[r - 1 + i] = rows[r - 1 + i] || [])[c - 1 + j] = x; })); return rg; },
         setValue(x) { (rows[r - 1] = rows[r - 1] || [])[c - 1] = x; return rg; }, getValue() { return (rows[r - 1] || [])[c - 1]; },

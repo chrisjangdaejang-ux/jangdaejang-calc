@@ -202,7 +202,7 @@
     document.head.appendChild(st);
   })();
   /* 모닝 브리핑 권유(assets/brief-cta.js): 광고 칸이 있는 화면이면 함께 불러옴(맞춤 권유·바닥 띠·누름 기록) */
-  if (!document.querySelector('script[src*="brief-cta.js"]')) { var bs = document.createElement('script'); bs.src = B + 'assets/brief-cta.js?v=2'; bs.defer = true; document.head.appendChild(bs); }
+  if (!document.querySelector('script[src*="brief-cta.js"]')) { var bs = document.createElement('script'); bs.src = B + 'assets/brief-cta.js?v=3'; bs.defer = true; document.head.appendChild(bs); }
   /* 휴대폰 한 화면(화면 높이만큼) 안에 이 칸 말고 광고가 이미 2개면 true — 상단 배너가 먼저 자리를 잡고, 나머지 칸이 비켜 감 */
   function crowded(el) {
     if (!mobile()) return false;

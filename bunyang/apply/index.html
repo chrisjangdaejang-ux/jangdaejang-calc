@@ -70,7 +70,7 @@ h1{font-size:clamp(26px,6.5vw,34px);margin:8px 0 10px}
 [hidden]{display:none!important}
 </style>
 <script src="../../assets/back.js?v=8" defer></script>
-<script src="../../assets/tabbar.js?v=8" defer></script>
+<script src="../../assets/tabbar.js?v=9" defer></script>
 </head>
 <body>
 <header class="top">
@@ -152,7 +152,7 @@ h1{font-size:clamp(26px,6.5vw,34px);margin:8px 0 10px}
         <div class="f"><label for="gx2">함께 노출할 시·군·구 2 (선택)</label><input id="gx2" maxlength="30" placeholder="예: 하남시"><small>현장 구 말고 2곳까지 · 목록·알림에 적용</small></div>
       </div>
       <div class="agree" style="margin-top:12px">
-        <label><input type="checkbox" id="founding"> <span><b>창립 광고주 조건으로 신청</b> — 런칭가 적용 + 기간 종료 뒤 노출·클릭·상담 신청 보고서 제공 (선착순, 운영자 확인 뒤 확정)</span></label>
+        <label><input type="checkbox" id="founding"> <span><b>창립 광고주 조건으로 신청</b> — 런칭가 적용(다른 할인과 겹치지 않음) + 기간 종료 뒤 노출·클릭·상담 신청 보고서 제공 (선착순, 운영자 확인 뒤 확정)</span></label>
         <label><input type="checkbox" id="partner"> <span><b>판매 파트너 모집 희망</b> — 제휴 공인중개사·분양대행업체에게 ‘판매 가능한 분양 현장’으로 알려 드려요 (조건은 개별 협의)</span></label>
       </div>
     </div>
@@ -165,7 +165,7 @@ h1{font-size:clamp(26px,6.5vw,34px);margin:8px 0 10px}
         <small>지금은 분양·재개발·빌라 화면부터 노출되고, 다른 화면은 순차적으로 열려요.</small></div>
       <div class="g" style="margin-top:12px">
         <div class="f"><label for="start">희망 시작일 <i>*</i></label><input id="start" type="date" required></div>
-        <div class="f"><label for="end">희망 종료일 <i>*</i></label><input id="end" type="date" required><small>한 번에 최대 1년</small></div>
+        <div class="f"><label for="end">희망 종료일 <i>*</i></label><input id="end" type="date" required><small>한 번에 최대 90일(시작일·종료일 포함) · 자동 연장 없음</small></div>
       </div>
     </div>
 
@@ -233,7 +233,7 @@ function check() {
   if (!$('start').value || !$('end').value) return ['start', '희망 기간을 골라 주세요.'];
   if ($('start').value < ymd(new Date())) return ['start', '희망 시작일은 오늘 이후로 골라 주세요.'];
   if ($('end').value < $('start').value) return ['end', '희망 종료일은 시작일 이후로 골라 주세요.'];
-  if ((new Date($('end').value) - new Date($('start').value)) / 86400000 > 366) return ['end', '노출 기간은 한 번에 1년까지 신청할 수 있어요.'];
+  if (Math.round((new Date($('end').value) - new Date($('start').value)) / 86400000) + 1 > 90) return ['end', '노출 기간은 한 번에 최대 90일(시작일·종료일 포함)까지 신청할 수 있어요.'];
   const house = HOUSING.includes($('kind').value);
   if (!$('dev').value.trim()) return ['dev', '사업주체(시행사)를 입력해 주세요.'];
   if (house && !$('bld').value.trim()) return ['bld', '시공사를 입력해 주세요.'];

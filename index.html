@@ -38,9 +38,9 @@
 <script src="assets/track.js?v=3"></script>
 <script src="assets/stat.js?v=8"></script>
 <script src="assets/agents.js"></script>
-<script src="assets/config.js?v=17"></script>
-<script src="assets/voice.js?v=6"></script>
-<script src="assets/auth.js?v=11"></script>
+<script src="assets/config.js?v=18"></script>
+<script src="assets/voice.js?v=7"></script>
+<script src="assets/auth.js?v=12"></script>
 <script src="assets/sale-status.js?v=1" defer></script>
 <script src="assets/area-watch.js?v=9" defer></script>
 <script src="assets/mine-core.js?v=25" defer></script>
@@ -48,11 +48,11 @@
 <script src="assets/ask-core.js?v=12" defer></script>
 <script src="assets/ask.js?v=12" defer></script>
 <script src="assets/check-core.js?v=1" defer></script>
-<script src="assets/guide-core.js?v=15" defer></script>
-<script src="assets/guide.js?v=27" defer></script>
+<script src="assets/guide-core.js?v=16" defer></script>
+<script src="assets/guide.js?v=28" defer></script>
 <script src="assets/rank-core.js?v=10" defer></script>
 <script src="assets/home-core.js?v=6" defer></script>
-<script src="assets/fc-soon.js?v=2" defer></script>
+<script src="assets/fc-soon.js?v=3" defer></script>
 <script src="assets/factors-core.js?v=1" defer></script>
 <script src="assets/brief-core.js?v=12" defer></script>
 <script src="assets/today-core.js?v=1" defer></script>
@@ -68,7 +68,7 @@
 <link rel="stylesheet" href="./assets/aplus.css?v=50">
 <link rel="stylesheet" href="./assets/layout.css?v=5">
 <script src="./assets/nw.js?v=1" defer></script>
-<script src="./assets/tabbar.js?v=8" defer></script>
+<script src="./assets/tabbar.js?v=9" defer></script>
 <script src="./assets/share.js?v=15" defer></script>
 <script src="./assets/share-head.js?v=2" defer></script>
 <script src="./assets/chiprow.js?v=2"></script>
@@ -237,7 +237,9 @@
 .qh{padding:22px 20px 0}
 .qh .tagline{margin:0 0 4px;font-size:15.5px;font-weight:800;letter-spacing:-.3px;line-height:1.4;color:var(--blue)}
 .qh h1{margin:0;font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1.25}
-.qh.g-on .qh-t{position:absolute;left:-9999px}.qh.g-on .sit,.qh.g-on>.tagline{display:none}
+.qh.g-on .qh-t{position:absolute;left:-9999px}.qh.g-on>.tagline{display:none}
+/* 길잡이가 켜져도 원래 분야 바로 가기(nav.sit)는 항상 보임 — 길잡이 입력창 바로 아래로 옮겨 하나만 둠(대표 지시 2026-12-03, #49) */
+.gtop nav.sit{margin-top:8px}
 .qh #guideTop{margin-top:0}
 .qh .askwrap.jask{margin:14px 0 0}
 /* 상황 단추 9개 = 3칸 × 3줄(휴대폰·PC 같은 배치, 혼자 남는 칸 없음). dense: '이사 갈 집' 펼침 칸이 끼어도 같은 줄 빈칸이 생기지 않게 */
@@ -706,7 +708,7 @@ addEventListener('DOMContentLoaded', () => {
 <footer class="foot notice">국토교통부 실거래가 등 공공기관 공식 자료 기준 · 2026년 11월 대출 규제 반영<br>★ 집예보 · <a href="agent/" data-track="agent_join_click">공인중개사 제휴</a> · <a href="#" onclick="window.JDJ_PWA&&JDJ_PWA.install();return false">홈 화면에 추가</a></footer>
 <script>/* 맨 위 찾기 칸(assets/ask.js, 길잡이가 꺼진 동안): 단지 1곳 → 내 집 시세, 2~3곳 → 단지 비교, 단지가 아닌 질문(청약·세금·전월세 등) → 맞는 화면. 하단 탭 '고민 찾기'(#q)로 오면 칸에 바로 손이 가게 */ addEventListener('DOMContentLoaded', () => { if (window.JDJ_ASK) JDJ_ASK.mount(document.getElementById('askBox'), {from:'home', bare:true, ph:'예: 헬리오시티 · 전세 만기', btn:'찾기'}); if (location.hash === '#q') { var i = document.getElementById('jaskQ'); if (i) setTimeout(function () { i.focus(); }, 60); } });</script>
 <script>/* 관심 지역 새 공고 배지(관심 지역을 정한 사람만 공고 자료를 받음). 상태는 분양 화면과 같은 공용 함수(sale-status.js)로 */ addEventListener('DOMContentLoaded', () => { if (window.JDJ_AREA) JDJ_AREA.badge(document.querySelector('a[data-track="home_to_bunyang"]')); });</script>
-<script src="./assets/brief-cta.js?v=2" defer></script>
+<script src="./assets/brief-cta.js?v=3" defer></script>
 <script src="./assets/proactive.js?v=2" defer></script>
 <script>/* 홈 B안(#49): 이 기기에 내 집(jdj_myhome)·관심 단지(jdj_watch)가 있으면 '내 집 예보'를 먼저. 저장값은 읽기만 하고 바꾸지 않음 */
 (function(){
@@ -724,7 +726,7 @@ addEventListener('DOMContentLoaded', () => {
   var myh = document.querySelector('.myh'), qh = document.getElementById('q'), sit = document.getElementById('sit');
   if (!myh || !qh || !sit || !window.matchMedia) return;
   var home = myh.parentNode, next = myh.nextSibling, mq = matchMedia('(max-width:1023px)');
-  var place = function(){ if (mq.matches) qh.insertBefore(myh, sit); else home.insertBefore(myh, next); };
+  var place = function(){ if (mq.matches) qh.insertBefore(myh, sit.parentNode === qh ? sit : null); else home.insertBefore(myh, next); };   // 길잡이가 메뉴(sit)를 길잡이 칸으로 옮겼으면 질문 칸 맨 끝(원래 메뉴 자리)에(Codex P2)
   place(); if (mq.addEventListener) mq.addEventListener('change', place);
 })();
 </script>
@@ -746,6 +748,6 @@ addEventListener('DOMContentLoaded', function () {
   })();
 });</script>
 <script>/* 고민 해결 길잡이(assets/guide.js): GUIDE_ENABLED 이거나 ?preview=guide 일 때만 맨 위 입력창 + 상황 단추(단지 이름 물어보기 칸과 하나로) */
-addEventListener('DOMContentLoaded', function () { if (window.JDJ_GUIDE && JDJ_GUIDE.on() && JDJ_GUIDE.mountTop(document.getElementById('guideTop')) !== false) document.getElementById('q').classList.add('g-on'); });</script>
+addEventListener('DOMContentLoaded', function () { if (window.JDJ_GUIDE && JDJ_GUIDE.on() && JDJ_GUIDE.mountTop(document.getElementById('guideTop'), { sit: document.getElementById('sit') }) !== false) document.getElementById('q').classList.add('g-on'); });</script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 /* 미래예측 준비 현황 카드 — 대표 결정 2026-12-02: 1차 출시(무료 기능)는 미래예측 없이, 다만 '검증 중'임을 잘 보이게.
    원칙: 검증을 통과한 것만 공개. 날짜 약속·'오른다'·'보장' 같은 표현을 쓰지 않음(표시광고 — 변호사 질문지 1장 3번).
    단계 상태(done/now/next)는 아래 STAGES 한곳에서만 바꿈. 화면: <section data-fc-soon></section>, 청약은 data-fc-soon="cy".
+   data-fc-soon="short"(미래가치 모음 화면, #49 ⑥): 제목·안내·단계 개수(공개 중 2 · 검증 중 2 · 준비 중 1)는 늘 보이고, 단계 설명 목록만 '단계별로 보기'로 접음 — 아래 화면 문이 첫 화면에 보이게.
    브라우저 window.JDJ_FCSOON, node require 둘 다(시험: node tools/fc-soon-test.js). */
 (function (root) {
   'use strict';
@@ -20,10 +21,16 @@
     const head = cy
       ? '<b>청약 예상 커트라인, 맞았는지 검증하고 있어요</b><p>지금 범위는 같은 지역·면적대의 과거 당첨 가점으로 만든 참고값이에요. 과거 공고로 적중률을 재고 있고, 결과가 나오면 이 화면에 함께 보여 드릴게요.</p>'
       : '<b>집예보의 미래예측, 지금 검증하고 있어요</b><p>단지별 미래가치 예측은 과거 자료로 검증을 통과한 것만 공개해요. 그동안 시세·세금·대출·전세 안전·청약은 지금 바로 무료로 쓸 수 있어요.</p>';
+    const short = mode === 'short';
     const list = cy ? '' : '<ol class="fcs-l">' + STAGES.map(x => {
       const inner = `<span class="fcs-m ${x.s}">${MARK[x.s]}</span><span class="fcs-t"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span>`;
       return `<li>${x.href ? `<a href="${esc(base + x.href)}" data-track="fcsoon_${esc(x.href.replace(/\W/g, '') || 'x')}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
     }).join('') + '</ol>';
+    if (short && list) {
+      const n = k => STAGES.filter(x => x.s === k).length;
+      const cnt = ['done', 'now', 'next'].filter(n).map(k => `<span class="fcs-m ${k}">${MARK[k]} ${n(k)}</span>`).join('');
+      return `<div class="fcs-h"><span class="fcs-e">미래예측 준비 현황</span>${head}</div><div class="fcs-c" aria-label="단계 개수">${cnt}</div><details class="fcs-d"><summary>단계별로 보기 (${STAGES.length})</summary>${list}</details>`;
+    }
     return `<div class="fcs-h"><span class="fcs-e">미래예측 준비 현황</span>${head}</div>${list}`;
   }
 
@@ -35,6 +42,10 @@
     + '.fcs-m{flex:none;font-size:12px;font-weight:800;border-radius:6px;padding:2px 7px;margin-top:2px}'
     + '.fcs-m.done{background:#e7f6ec;color:#17803d}.fcs-m.now{background:#fff3dc;color:#9a5b00}.fcs-m.next{background:#eef0f3;color:#555}'
     + '.fcs-t b{display:block;font-size:14.5px}.fcs-t small{display:block;font-size:13px;color:var(--sub2,#777);line-height:1.5}'
+    + '.fcs-c{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.fcs-c .fcs-m{margin:0;font-size:12.5px;padding:3px 8px}'
+    + '.fcs-d summary{display:flex;align-items:center;min-height:44px;margin-top:6px;font-size:14.5px;font-weight:700;color:var(--blue,#4338CA);cursor:pointer;list-style:none}'
+    + '.fcs-d summary::-webkit-details-marker{display:none}.fcs-d summary::after{content:"";width:8px;height:8px;margin-left:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s}'
+    + '.fcs-d[open] summary::after{transform:rotate(-135deg) translateY(-2px)}.fcs-d summary:focus-visible{outline:3px solid var(--blue,#4338CA);outline-offset:2px;border-radius:8px}.fcs-d .fcs-l{margin-top:4px}'
     + '@media (prefers-color-scheme:dark){.fcs{background:#1b1f27;border-color:#33456b}.fcs-e{background:#22324f;color:#9cbcff}}';
 
   function mount(doc) {

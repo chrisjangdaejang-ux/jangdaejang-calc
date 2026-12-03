@@ -38,7 +38,7 @@
 <script src="../assets/consult-sheet.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=17"></script>
-<script src="../assets/auth.js?v=11"></script>
+<script src="../assets/auth.js?v=12"></script>
 <script src="../assets/kchat.js?v=4"></script>
 <script src="../assets/region-notes.js"></script>
 <script src="../tax/adjusted-areas.js?v=3"></script>
@@ -82,7 +82,7 @@ h1 em{font-style:normal;color:var(--gold)}
 /* 날짜 칸: 두 칸이 나란히 있어 좁은 화면에서 연도가 잘리던 문제 — 글자·여백을 줄임 */
 .inp input[type=date]{font-size:15px;padding:11px 8px;font-variant-numeric:tabular-nums}
 @media(max-width:380px){.inp input[type=date]{font-size:14px;padding:11px 6px;letter-spacing:-.3px}}
-select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
 select:focus{outline:0;border-color:var(--gold)}
 .seg{display:grid;gap:6px}
 .seg.c2{grid-template-columns:1fr 1fr}.seg.c3{grid-template-columns:1fr 1fr 1fr}
@@ -149,7 +149,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 .btn.done{background:var(--green);cursor:default}
 .xlink{display:block;margin-top:14px;text-align:center;font-size:14px;color:var(--olive);font-weight:700}
 .sellbox .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sellbox select{width:100%;padding:10px;border:1px solid var(--line,#DCCFA8);border-radius:7px;font:inherit;font-size:16px;font-weight:700;background:#fff}
+.sellbox select{width:100%;padding:10px;border:1px solid var(--line,#DCCFA8);border-radius:12px;font:inherit;font-size:16px;font-weight:700;background:#fff}
 .aglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:12px}
 .agc{border:1.5px solid #DCCFA8;border-radius:10px;padding:11px 13px;background:#fff}
 .agc b{font-size:16px}
@@ -170,7 +170,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 @media(max-width:640px){.gap .pick{grid-template-columns:1fr}}
 .gap .pk{border:1.5px solid #DCCFA8;border-radius:10px;padding:12px;background:#fff}
 .gap .pk h3{margin:0 0 8px;font-size:16px}
-.gap .pk select,.gap .pk input,.gap .af input{width:100%;padding:9px 10px;border:1px solid #DCCFA8;border-radius:7px;font:inherit;font-size:15px;margin-bottom:6px;background:#fff}
+.gap .pk select,.gap .pk input,.gap .af input{width:100%;padding:9px 10px;border:1px solid #DCCFA8;border-radius:12px;font:inherit;font-size:16px;margin-bottom:6px;background:#fff}
 .gap .res{max-height:180px;overflow:auto;border:1px solid #EFE6CC;border-radius:7px}
 .gap .res:empty{display:none}
 .gap .res div{padding:7px 10px;border-bottom:1px solid #F3EDD9;cursor:pointer;font-size:14.5px}
@@ -296,7 +296,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 .chips button{font:inherit;font-size:14px;font-weight:700;border:1.5px solid var(--line);background:#fff;color:var(--sub2);border-radius:999px;padding:6px 12px;cursor:pointer;line-height:1.25;min-height:44px}
 .chips button small{font-weight:500;font-size:12.5px;margin-left:4px}
 .chips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
-.fl select{width:auto;max-width:100%;padding:8px 10px;font-size:15px}
+.fl select{width:auto;max-width:100%;padding:8px 10px;font-size:16px}
 @media(max-width:420px){.fl{grid-template-columns:1fr;gap:4px}}
 .fnote{font-size:13.5px;color:var(--sub2);margin:4px 0 12px;min-height:1em}
 .rc .nums.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -310,7 +310,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 .nearHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:22px 0 10px;border-top:1px solid var(--line);padding-top:16px}
 .nearHead h3{margin:0;font-size:16px;font-weight:900}
 .nearHead h3 small{font-size:13.5px;color:#A23B2A;font-weight:700;margin-left:4px}
-.nearHead select{width:auto;padding:7px 10px;font-size:14.5px}
+.nearHead select{width:auto;padding:7px 10px;font-size:16px}
 .nr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;margin-bottom:8px}
 .nr b{font-size:15.5px;word-break:keep-all}
 .nr .loc{font-size:13px;color:var(--sub2)}
@@ -332,7 +332,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 @media(max-width:1023px){body.jtab-pad .toast{bottom:calc(82px + env(safe-area-inset-bottom))}}   /* 아래 탭 메뉴 위로 */
 </style>
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
-<script src="../assets/tabbar.js?v=8" defer></script>
+<script src="../assets/tabbar.js?v=9" defer></script>
 <script src="../assets/nw.js?v=1" defer></script>
 <style id="tone">/* 색 규칙: 금색은 로고 별·헤더 배지·점수 링에만, 나머지 강조는 파랑. 버튼 모서리 14px·알약 999px */
 :root{--gold:#4338CA}
@@ -361,7 +361,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 <div class="wrap">
   <nav class="swtabs" aria-label="갈아타기 종류"><a href="./" aria-current="page" data-track="swtab_own">자가<small>집을 팔고 살 때</small></a><a href="rent/" data-track="swtab_rent">전월세<small>이사 갈 집 구하기</small></a></nav>
   <div class="hero">
-    <span class="tag">FREE TOOL · 1주택자 갈아타기</span>
+    <span class="tag">1주택자 갈아타기 계산기 · 무료</span>
     <h1>지금 집 팔면,<br><em>어디까지</em> 갈 수 있을까?</h1>
     <p class="lead">양도세를 내고 대출을 갚은 뒤 손에 남는 돈, 새 대출로 살 수 있는 집값, 지금 갈 수 있는 단지와 조금만 더 있으면 되는 단지, 자녀 입학 시기에 맞춘 갈아타기 루트까지 한 번에 보여 드려요. 단지마다 미래가치와 과거에 맞은 횟수도 함께 보여 드려요.</p>
   </div>

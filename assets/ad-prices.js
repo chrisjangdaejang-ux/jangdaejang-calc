@@ -1,48 +1,57 @@
-/* 집예보 광고 단가 — 한 곳(/ad/ 상품 카드·단가표·위치 안내·문의 폼, /ad/plan/ 광고 설계 도우미가 같이 읽음).
-   하루 단위 판매는 없고 1주부터예요. 모든 금액은 원 단위 숫자, VAT 별도. */
+/* 집예보 광고 단가 — 한 곳(/ad/ 상품 카드·단가표·위치 안내·문의 폼, /ad/plan/ 광고 설계 도우미, /agent/ 제휴 요금이 같이 읽음).
+   하루 단위 판매는 없고 7일(1주)부터예요. 모든 금액은 원 단위 숫자, VAT 별도.
+   ★ 결제 대행사(PG) 심사 기준(#86, 대표 승인 2026-12-01): 파는 모든 기간 상품은 한 번에 최대 90일까지예요.
+     6개월·1년 기간권, 장기 선결제, 3회 이용권처럼 90일을 넘는 상품·연장 우회는 팔지 않아요. 자동 결제(정기 결제)도 없어요 — 끝나면 이용자가 직접 다시 사요.
+     90일은 달력 3개월(91~92일)과 달라요. 12주 = 84일이에요. */
 /* PRICE-CORE:START ─────────────────────────────────────────────
-   ★ 단가·할인·할증·집행 기준은 아래 PRICES 한 곳에서만 고치면 페이지 전체(상품 카드·단가표·기간 선택·패키지·집행 가이드)에 반영돼요.
-     모든 금액은 원 단위 숫자, VAT 별도. (tools/ad-test.js 가 이 구간을 떼어 계산을 검증해요)
-     weeks : 주 단위 상품 금액 {주 수: 금액}            — 분양 단지 광고·분양 집중 패키지
-     tiers : 월 단가 상품 [{label, month}]               — 기간 할인표(period)를 따라 1주~1년 금액 계산
+   ★ 단가·할인·집행 기준은 아래 PRICES 한 곳에서만 고치면 페이지 전체(상품 카드·단가표·기간 선택·패키지·집행 가이드)에 반영돼요.
+     모든 금액은 원 단위 숫자, VAT 별도. (tools/ad-test.js · tools/kcp-90days-test.js 가 이 구간을 떼어 계산을 검증해요)
+     weeks : 주 단위 상품 금액 {주 수: 금액}            — 분양 단지 광고·상단 배너·브리핑 지면. 8주·12주는 multiWeeks 할인
+     tiers : 월 단가 상품 [{label, month}]               — 기간표(period)를 따라 7일·14일·30일·60일·90일 금액 계산
      text  : 금액 대신 그대로 보여 줄 문구(고정 요금)    — 지역 제휴 중개사
      비어 있으면 '문의 시 안내'로 보여요.
    ───────────────────────────────────────────────────────────── */
+const MAX_DAYS = 90;   // 한 번에 살 수 있는 가장 긴 이용 기간(일) — 결제 대행사 심사 기준
 const PRICES = {
-  bunyang:      { weeks: { 1: 300000, 2: 500000, 4: 900000 }, pass3: 10, launchOff: 50 },   // 분양 단지 광고(목록 상단 카드·추천 현장) · pass3 = 3회 이용권 할인(%) · launchOff = 창립 광고주 할인(%)
-  /* 분양 프리미엄 — tiers[].month = 정가(월), launch = 창립 광고주 런칭가(월). 기간 할인(period)은 둘 다 똑같이 적용 */
+  bunyang:      { weeks: { 1: 300000, 2: 500000, 4: 900000 }, launchOff: 50 },   // 분양 단지 광고(목록 상단 카드·추천 현장) · launchOff = 창립 광고주 할인(%) — 8주·12주는 multiWeeks
+  /* 분양 프리미엄 — tiers[].month = 정가(30일), launch = 창립 광고주 런칭가(30일).
+     정가에는 기간표(period) 할인, 런칭가에는 기간 할인을 더하지 않아요(할인은 하나만) */
   bunyang_pin:    { tiers: [{ label: '시·군·구 1곳', month: 1500000 }], launch: 490000 },                     // 지도 프리미엄 마커
   bunyang_alert:  { tiers: [{ label: '시·군·구 1곳 · 사이트 알림', month: 600000 }], launch: 190000, per: { label: '카카오톡 1건(준비 중)', list: 300, launch: 150 } },
-  bunyang_lead:   { tiers: [{ label: '월 정액(건수 제한 없음)', month: 1500000 }], launch: 490000, per: { label: '상담 신청 1건', list: 50000, launch: 20000 } },
+  bunyang_lead:   { tiers: [{ label: '30일 정액(건수 제한 없음)', month: 1500000 }], launch: 490000, per: { label: '상담 신청 1건', list: 50000, launch: 20000 } },
   bunyang_report: { once: { label: '현장 1곳 · 1회', list: 990000, launch: 290000 } },
-  pkg_found:      { tiers: [{ label: '', month: 4000000 }], launch: 1290000 },                                 // 창립 광고주 분양 패키지(마커+상단 카드+상담 월정액+리포트)
+  pkg_found:      { tiers: [{ label: '', month: 4000000 }], launch: 1290000 },                                 // 창립 광고주 분양 패키지(마커+상단 카드+상담 정액+리포트)
   bunyang_more: { perWeek: 200000 },                                         // 분양 광고 노출 화면 확장(청약·내 집 마련·갈아타기) — 준비 중, 1주당 추가
-  agent:        { plans: [{ label: '기본', month: 29000, year: 348000 }, { label: '프리미엄', month: 49000, year: 588000 }], text: '기본 월 29,000원 · 프리미엄 월 49,000원 · 1년 결제', note: '연 348,000원 · 588,000원 (소속 공인중개사 상담 전용 월 19,000원) · 제휴 페이지 공개 요금 그대로예요' },  // agent/ 페이지와 같게
+  /* 지역 제휴 중개사(agent/ 페이지와 같게): 30일·90일 이용권, 90일은 30일 × 3에서 10% 할인.
+     창립 제휴(선착순 100곳)는 처음 90일만 30일 × 3에서 30% 할인 — 90일 10% 할인과 겹치지 않아요 */
+  agent:        { plans: [{ id: 'member', label: '소속 상담', month: 19000, d90: 51300, found90: 39900 }, { id: 'basic', label: '기본', month: 29000, d90: 78300, found90: 60900 }, { id: 'premium', label: '프리미엄', month: 49000, d90: 132300, found90: 102900 }],
+                  text: '30일 기본 29,000원 · 프리미엄 49,000원 (90일 10% 할인)', note: '90일 78,300원 · 132,300원 · 소속 공인중개사 상담 전용 30일 19,000원(90일 51,300원) · 창립 제휴는 처음 90일 30% 할인 · 자동 결제 없음' },
   agent_top:    { soon: true, tiers: [{ label: '1등급 구', month: 150000 }, { label: '2등급 구', month: 90000 }, { label: '3등급 구', month: 50000 }] },   // 시·군·구 우선 노출 — 준비 중
   native:       { tiers: [{ label: '전국', month: 500000 }, { label: '시·도', month: 300000 }, { label: '시·군·구', month: 150000 }] },  // 결과 하단 카드 — 바로 가능(광고 칸 assets/ad-slot.js, 지역 칸 region)
-  jeonse:       { tiers: [{ label: '전국 단독', month: 800000 }], note: '1년 계약 시 다음 해 업종 우선 연장권' },   // 체크리스트 스폰서(업종당 1구좌) — 바로 가능
-  pkg_bunyang:  { weeks: { 4: 1500000 } },                    // 패키지: 분양 집중
+  jeonse:       { tiers: [{ label: '전국 단독', month: 800000 }], note: '업종당 1구좌' },   // 체크리스트 스폰서(업종당 1구좌) — 바로 가능
+  pkg_bunyang:  { weeks: { 4: 1500000 } },                    // 패키지: 분양 집중(4주 묶음만)
   pkg_local:    { tiers: [{ label: '', month: 200000 }] },     // 패키지: 지역 밀착
   pkg_jeonse:   { tiers: [{ label: '', month: 1100000 }] },    // 패키지: 전월세 안심
-  period:       { w1: 30, w2: 55, m3: 10, m6: 15, y1: 25 },   // 1주·2주 = 월 단가의 %, 3개월·6개월·1년 = 할인 %
+  period:       { w1: 30, w2: 55, m2: 5, m3: 10 },            // 7일·14일 = 30일 단가의 %, 60일·90일 = 할인 % (60일 = 30일 × 2 × 95%, 90일 = 30일 × 3 × 90%)
   roundTo:      1000,                                          // 계산 금액은 천 원 단위 반올림
   surcharge:    { region: 0, near: 20, service: 10, kind: 10 },  // 타겟팅 할증(%) — region 0 = 없음(지역 상품을 따로 둠)
   brief_ad:     { text: '1주(7일) 25만 원 · 4주 80만 원', note: '구독자 1,000명까지 기준 · 1주(7일) 단위', weeks: { 1: 250000, 4: 800000 } },
   /* 광고 칸(assets/ad-slot.js, docs/ad_slots.md) 상단 배너 — 1주부터(하루 단위 없음). 대표 승인 2026-11-21 */
   home_top:     { weeks: { 1: 500000, 4: 1500000 } },          // 홈 상단 배너(가장 비싼 자리)
   cat_top:      { weeks: { 1: 250000, 4: 800000 } },           // 카테고리 상단 배너(지도·순위·세금·빌라·전월세·갈아타기)
-  cat_top_bun:  { weeks: { 1: 280000, 4: 900000 } },           // 분양·청약 상단 배너   // 모닝 브리핑 지면 광고 — 정식 상품(대표 승인 2026-11-21)
-  /* 광고 칸 카드 두 자리(docs/ad_slots.md 표 가격 그대로) — 월 단가, 기간 할인(period) 똑같이 적용 */
+  cat_top_bun:  { weeks: { 1: 280000, 4: 900000 } },           // 분양·청약 상단 배너
+  /* 광고 칸 카드 두 자리(docs/ad_slots.md 표 가격 그대로) — 30일 단가, 기간표(period) 똑같이 적용 */
   list_card:    { tiers: [{ label: '시·도', month: 300000 }] },                                                            // 목록 사이 카드(순위·분양 목록 10번째 뒤)
   end_card:     { tiers: [{ label: '전국', month: 500000 }, { label: '시·도', month: 300000 }, { label: '중개사 화면', month: 150000 }] },   // 페이지 끝 카드(홈·순위·세금·빌라·갈아타기·중개사 화면 맨 아래 · 브리핑 화면은 브리핑 지면 광고에 포함)
-  /* 주 단위 상품 장기 할인(대표 승인 2026-11-21): 4주 금액 × 묶음 수에서 할인, 만 원 단위 반올림.
-     3개월 = 12주 = 4주 × 3 × 90%, 6개월 = 26주 = 4주 × 6.5 × 85%, 1년 = 52주 = 4주 × 13 × 80% */
-  longWeeks:    { keys: ['home_top', 'cat_top', 'cat_top_bun', 'brief_ad'], m3: { weeks: 12, mult: 3, off: 10 }, m6: { weeks: 26, mult: 6.5, off: 15 }, y1: { weeks: 52, mult: 13, off: 20 }, roundTo: 10000 },
+  /* 주 단위 상품 묶음 할인(#86 대표 승인 2026-12-01): 4주 금액 × 묶음 수에서 할인. 8주(56일) = 4주 × 2 × 95%, 12주(84일) = 4주 × 3 × 90%.
+     12주가 가장 긴 기간이에요(13주 = 91일이라 팔지 않아요). 표의 금액이 정확히 나오도록 반올림하지 않아요 */
+  multiWeeks:   { keys: ['home_top', 'cat_top', 'cat_top_bun', 'brief_ad', 'bunyang'], 8: { mult: 2, off: 5 }, 12: { mult: 3, off: 10 } },
   guide:        { minSpend: 0, minWeeks: 1, firstWeekOff: 50 }   // 최소 집행 금액(0 = 없음), 최소 기간(주), 첫 광고 첫 주 할인(%)
 };
+/* 고를 수 있는 기간 — 월 단가 상품은 7·14·30·60·90일, 주 단위 상품은 같은 칸에서 1·2·4·8·12주(wk) */
 const PERIODS = [
-  { id: 'w1', label: '1주', weeks: 1 }, { id: 'w2', label: '2주', weeks: 2 }, { id: 'm1', label: '1개월', months: 1 },
-  { id: 'm3', label: '3개월', months: 3 }, { id: 'm6', label: '6개월', months: 6 }, { id: 'y1', label: '1년', months: 12 }
+  { id: 'w1', label: '7일', weeks: 1, days: 7, wk: 1 }, { id: 'w2', label: '14일', weeks: 2, days: 14, wk: 2 }, { id: 'm1', label: '30일', months: 1, days: 30, wk: 4 },
+  { id: 'm2', label: '60일', months: 2, days: 60, wk: 8 }, { id: 'm3', label: '90일', months: 3, days: 90, wk: 12 }
 ];
 function rnd(n) { const u = PRICES.roundTo || 1; return Math.round(n / u) * u; }
 /* 450만 원 · 37.5만 원 · 6.75만 원 · 5,000원 · 1억 2,000만 원 */
@@ -52,52 +61,96 @@ function man(n) {
   if (n >= 1e4 && n % 100 === 0) { const v = n / 1e4; return (Number.isInteger(v) ? v.toLocaleString('ko-KR') : String(+v.toFixed(2))) + '만 원'; }
   return n.toLocaleString('ko-KR') + '원';
 }
-/* 할인율(%): 그 기간 이하에서 가장 긴 할인 구간 (예: 4개월 → 3개월 할인율) */
-function rateOf(months) { const R = PRICES.period; return months >= 12 ? R.y1 : months >= 6 ? R.m6 : months >= 3 ? R.m3 : 0; }
-/* 월 단가 상품의 기간 금액 → { total, list(정가), off(할인액), rate, perMonth(월 꼴), pct(1·2주: 월 단가의 %) } */
+/* 할인율(%): 60일 5%, 90일 10%, 그 밖 0. 90일(3단위)을 넘는 기간은 팔지 않아요 */
+function rateOf(months) { const R = PRICES.period; return months === 3 ? R.m3 : months === 2 ? R.m2 : 0; }
+/* 월 단가 상품의 기간 금액 → { total, list(정가), off(할인액), rate, perMonth(30일 꼴), pct(7·14일: 30일 단가의 %), days } · 없는 기간은 null */
 function periodPrice(month, pid) {
   const p = PERIODS.find(x => x.id === pid), R = PRICES.period;
-  if (!p || !(month > 0)) return null;
-  if (p.weeks) { const pct = p.weeks === 1 ? R.w1 : R.w2; return { total: rnd(month * pct / 100), pct, weeks: p.weeks, months: 0, off: 0, rate: 0 }; }
+  if (!p || !(month > 0) || !(p.days <= MAX_DAYS)) return null;
+  if (p.weeks) { const pct = p.weeks === 1 ? R.w1 : R.w2; return { total: rnd(month * pct / 100), pct, weeks: p.weeks, months: 0, off: 0, rate: 0, days: p.days }; }
   const list = month * p.months, rate = rateOf(p.months), total = rnd(list * (100 - rate) / 100);
-  return { total, list, off: list - total, rate, months: p.months, perMonth: Math.round(total / p.months) };
+  return { total, list, off: list - total, rate, months: p.months, perMonth: Math.round(total / p.months), days: p.days };
 }
-/* 주 단위 상품: 고른 기간에 맞는 주 수(1주·2주·그 외 4주, 없으면 가장 긴 것) */
-function weekKey(p, pid) {
-  const want = pid === 'w1' ? 1 : pid === 'w2' ? 2 : 4, ks = Object.keys(p.weeks).map(Number).sort((a, b) => a - b);
-  return ks.includes(want) ? want : ks[ks.length - 1];
+/* 런칭가(창립 광고주): 7·14일은 같은 비율, 30·60·90일은 런칭가 × 30일 수 — 기간 할인을 더하지 않아요(할인은 하나만) */
+function launchPeriod(launch, pid) {
+  const p = PERIODS.find(x => x.id === pid);
+  if (!p || !(launch > 0)) return null;
+  if (p.weeks) return periodPrice(launch, pid);
+  const total = rnd(launch * p.months);
+  return { total, list: total, off: 0, rate: 0, months: p.months, perMonth: Math.round(total / p.months), days: p.days };
 }
+/* 주 단위 상품: 고른 기간 칸에 맞는 주 수(7일→1, 14일→2, 30일→4, 60일→8, 90일→12) */
+function weekKey(p, pid) { const x = PERIODS.find(q => q.id === pid); return x ? x.wk : 4; }
 function launchWeek(amount) { return rnd(amount * (100 - (PRICES.bunyang.launchOff || 0)) / 100); }
-function passPrice(amount) { const list = amount * 3; return { list, total: rnd(list * (100 - (PRICES.bunyang.pass3 || 0)) / 100) }; }
 /* 첫 광고 첫 주 할인 금액 */
 function firstWeekPrice(oneWeek) { return rnd(oneWeek * (100 - (PRICES.guide.firstWeekOff || 0)) / 100); }
-/* 1주 광고 뒤 1개월 이상 연장: 연장 금액 − 첫 주 결제액 */
-function extendPrice(month, pid, paidFirstWeek) { const q = periodPrice(month, pid); return q && q.months >= 1 ? Math.max(0, q.total - paidFirstWeek) : null; }
-/* 장기 할인 주 단위 상품의 3개월·6개월·1년 금액 → { total, list(할인 전 = 4주 × 묶음), off, rate, weeks } 또는 null(대상 아님) */
-function longWeeksPrice(key, pid) {
-  const L = PRICES.longWeeks, p = PRICES[key], t = L && L[pid];
-  if (!t || !p || !p.weeks || !p.weeks[4] || L.keys.indexOf(key) < 0) return null;
-  const list = p.weeks[4] * t.mult, u = L.roundTo || 1, total = Math.round(list * (100 - t.off) / 100 / u) * u;
-  return { total, list, off: list - total, rate: t.off, weeks: t.weeks };
+/* 첫 7일 광고 뒤 30·60·90일로 연장: 연장 기간은 첫 7일 시작일부터 세요(첫 7일 포함, 합계 최대 90일).
+   금액 = 그 기간 금액 − 첫 주 결제액. 7·14일이거나, 이미 쓴 날(usedDays, 기본 7)이 그 기간보다 길거나, 90일을 넘으면 null */
+function extendPrice(month, pid, paidFirstWeek, usedDays) {
+  const q = periodPrice(month, pid), used = usedDays == null ? 7 : +usedDays;
+  if (!q || !(q.months >= 1) || !(used >= 0) || used >= q.days || q.days > MAX_DAYS) return null;
+  return Math.max(0, q.total - paidFirstWeek);
 }
-function longKeyOf(p) { const L = PRICES.longWeeks; if (!L) return ''; for (const k of L.keys) if (PRICES[k] === p) return k; return ''; }
-/* 주 단위 상품 n주 금액: 정해진 주 수가 있으면 그 값, 없으면 긴 묶음부터 채워 더함(8주 = 4주×2, 2주 = 1주×2). 못 맞추면 null */
+/* 주 단위 상품의 8주·12주 묶음 금액 → { total, list(할인 전 = 4주 × 묶음), off, rate, weeks, days } 또는 null(대상 아님) */
+function multiWeeksPrice(key, n) {
+  const L = PRICES.multiWeeks, p = PRICES[key], t = L && L[n];
+  if (!t || !p || !p.weeks || !p.weeks[4] || L.keys.indexOf(key) < 0) return null;
+  const list = p.weeks[4] * t.mult, total = Math.round(list * (100 - t.off) / 100);
+  return { total, list, off: list - total, rate: t.off, weeks: n, days: n * 7 };
+}
+function multiKeyOf(p) { const L = PRICES.multiWeeks; if (!L) return ''; for (const k of L.keys) if (PRICES[k] === p) return k; return ''; }
+/* 주 단위 상품 n주 금액: 정해진 주 수가 있으면 그 값, 8·12주는 묶음 할인, 4주 이하는 짧은 묶음을 더함(2주 = 1주×2). 12주(84일)를 넘거나 못 맞추면 null */
 function weeksPrice(p, n) {
-  if (!p || !p.weeks || !(n > 0)) return null;
+  if (!p || !p.weeks || !(n > 0) || n * 7 > MAX_DAYS) return null;
   if (p.weeks[n]) return p.weeks[n];
-  { const k = longKeyOf(p), L = PRICES.longWeeks; if (k) for (const id of ['m3', 'm6', 'y1']) if (L[id].weeks === n) return longWeeksPrice(k, id).total; }   // 12·26·52주 = 장기 할인
+  { const k = multiKeyOf(p); if (k) { const q = multiWeeksPrice(k, n); if (q) return q.total; } }
+  if (n > 4) return null;
   const ks = Object.keys(p.weeks).map(Number).sort((a, b) => b - a); let left = n, sum = 0;
   for (const k of ks) while (left >= k) { sum += p.weeks[k]; left -= k; }
   return left ? null : sum;
 }
-/* 월 단가 상품 n주 금액: 1주·2주는 기간표(월 단가의 %), 4주 = 1개월, 8주 = 1개월×2. 그 밖은 null */
+/* 창립 광고주 주 단위 금액: 4주 이하 = 그 금액의 50%, 8·12주 = 4주 × 묶음의 50%(묶음 할인과 겹치지 않음) */
+function launchWeeks(p, n) {
+  if (!p || !p.weeks || !(n > 0) || n * 7 > MAX_DAYS) return null;
+  if (n > 4) { const k = multiKeyOf(p), t = k && PRICES.multiWeeks[n]; return t ? launchWeek(p.weeks[4] * t.mult) : null; }
+  const a = weeksPrice(p, n); return a ? launchWeek(a) : null;
+}
+/* 월 단가 상품 n주 금액(광고 설계 도우미): 1주 = 7일, 2주 = 14일, 4주 = 30일, 8주 = 60일, 12주 = 90일 금액. 그 밖은 null */
 function tierWeeks(month, n) {
-  if (n === 1 || n === 2) { const q = periodPrice(month, 'w' + n); return q && q.total; }
-  const LP = { 12: 'm3', 26: 'm6', 52: 'y1' }[n]; if (LP) { const q = periodPrice(month, LP); return q && q.total; }   // 3개월·6개월·1년 = 기간 할인(period)
-  if (n > 0 && n % 4 === 0) { const q = periodPrice(month, 'm1'); return q && q.total * (n / 4); }
-  return null;
+  const pid = { 1: 'w1', 2: 'w2', 4: 'm1', 8: 'm2', 12: 'm3' }[n]; if (!pid) return null;
+  const q = periodPrice(month, pid); return q && q.total;
+}
+/* 중도 해지 일할 환불(지역 제휴 중개사 — agent/ 환불 규정): 이용한 날 × 30일 정가 ÷ 30 을 뺀 나머지(할인가로 냈어도 정가 기준, 0원 아래 없음, 원 단위 반올림).
+   노출 시작 전(usedDays 0)이면 전액. o = { paid, month(30일 정가), usedDays, days(산 기간) } */
+function refundOf(o) {
+  o = o || {};
+  const paid = Math.max(0, Math.round(+o.paid || 0)), used = Math.max(0, Math.floor(+o.usedDays || 0)), days = +o.days || 30;
+  if (!(paid > 0) || !(days > 0) || days > MAX_DAYS) return 0;
+  if (used >= days) return 0;
+  return Math.max(0, paid - Math.round((+o.month || 0) * used / 30));
+}
+/* 이용 기간 끝나는 날(시작일 포함 days 일): '2026-12-01' + 90일 → '2027-02-28' */
+function endDate(startYmd, days) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(startYmd || '')); if (!m || !(days >= 1) || days > MAX_DAYS) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + days - 1));
+  return d.toISOString().slice(0, 10);
+}
+/* 부가세 10% 더한 금액(원 단위 반올림) — 화면 가격은 모두 VAT 별도 */
+function withVat(n) { return Math.round((+n || 0) * 1.1); }
+/* 주문 확인(화면·서버 같은 규칙): o = { days, discounts: ['launch'|'first'|'found'|'period'...], usedDays }
+   → { ok } 또는 { ok:false, err } — 90일 초과·잘못된 기간·할인 두 개 이상은 거절 */
+function checkOrder(o) {
+  o = o || {};
+  const d = Number(o.days);
+  if (!Number.isInteger(d) || d < 1) return { ok: false, err: '이용 기간을 다시 골라 주세요.' };
+  if (d > MAX_DAYS) return { ok: false, err: '이용 기간은 한 번에 최대 90일까지예요.' };
+  const used = o.usedDays == null ? 0 : Number(o.usedDays);
+  if (!(used >= 0) || (used > 0 && used >= d)) return { ok: false, err: '연장 기간은 이미 이용한 날을 포함해 세요(최대 90일).' };
+  const disc = (Array.isArray(o.discounts) ? o.discounts : []).filter(Boolean);
+  if (disc.length > 1) return { ok: false, err: '할인은 한 가지만 적용돼요.' };
+  return { ok: true };
 }
 /* PRICE-CORE:END */
-var JDJ_AD_PRICE_API = { PRICES, PERIODS, rnd, man, rateOf, periodPrice, weekKey, weeksPrice, tierWeeks, longWeeksPrice };
+var JDJ_AD_PRICE_API = { PRICES, PERIODS, MAX_DAYS, rnd, man, rateOf, periodPrice, launchPeriod, weekKey, weeksPrice, launchWeeks, tierWeeks, multiWeeksPrice, firstWeekPrice, extendPrice, launchWeek, checkOrder, refundOf, endDate, withVat };
 if (typeof window !== 'undefined') window.JDJ_AD_PRICES = JDJ_AD_PRICE_API;
 if (typeof module !== 'undefined' && module.exports) module.exports = JDJ_AD_PRICE_API;

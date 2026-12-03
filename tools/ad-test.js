@@ -115,7 +115,7 @@ const bad = [
   ['승인인데 공고일 없음', { pdate: '' }], ['공고일 형식', { pdate: '2026/11/01' }], ['없는 날짜', { pdate: '2026-02-30' }],
   ['공고 URL http', { url: 'http://x.com' }], ['공고 URL 없음', { url: '' }], ['이미지 URL data:', { img: 'data:image/png;base64,AAA' }],
   ['노출 위치 없음', { pos: [] }], ['노출 위치 엉뚱', { pos: ['admin'] }], ['시작일 과거', { start: day(-2) }], ['종료<시작', { end: day(-1), start: day(0) }],
-  ['기간 1년 초과', { start: day(1), end: day(400) }], ['동의 하나 빠짐', { agree: { label: true, score: true, stop: false, legal: true } }], ['법정 표기 동의 없음', { agree: { label: true, score: true, stop: true } }],
+  ['기간 90일 초과(91일)', { start: day(1), end: day(91) }], ['창립 할인 + 다른 할인 같이', { founding: true, disc: ['first'] }], ['동의 하나 빠짐', { agree: { label: true, score: true, stop: false, legal: true } }], ['법정 표기 동의 없음', { agree: { label: true, score: true, stop: true } }],
   ['사업주체 없음', { dev: '' }], ['아파트 시공사 없음', { bld: '' }], ['상품 엉뚱', { prod: ['vip'] }], ['청약홈 번호 9자리', { no: '202600037' }],
   ['상담 연결인데 이메일 없음', { prod: ['top', 'lead'], agree: { label: true, score: true, stop: true, legal: true, lead: true } }],
   ['상담 연결 동의 없음', { prod: ['lead'], leadMail: 'sales@example.com' }],
@@ -243,11 +243,11 @@ check('중개사 목록(list) 동작', get({ action: 'list' }).ok === true);
 cacheMap.clear();
 const mailsBefore = mails.length;
 const aq = () => ({ action: 'adInquiry', type: 'inquiry', company: '(주)테스트이사', manager: '김담당', contact: '010-9876-5432',
-  products: ['native', 'jeonse'], region: '서울 강동구', period: '3개월', memo: '이사 업체입니다.\n견적 부탁드려요.', agree: { privacy: true } });
+  products: ['native', 'jeonse'], region: '서울 강동구', period: '90일', memo: '이사 업체입니다.\n견적 부탁드려요.', agree: { privacy: true } });
 const aqBad = [
   ['회사명 없음', { company: '' }], ['회사명 수식', { company: '=1+1' }], ['담당자 없음', { manager: ' ' }],
   ['연락처 없음', { contact: '' }], ['연락처 엉뚱', { contact: '12345' }], ['이메일 형식', { contact: 'a@b' }], ['영문 섞인 번호', { contact: '010-1234-567a' }],
-  ['관심 상품 없음', { products: [] }], ['관심 상품 엉뚱', { products: ['admin'] }], ['기간 엉뚱', { period: '10년' }],
+  ['관심 상품 없음', { products: [] }], ['관심 상품 엉뚱', { products: ['admin'] }], ['기간 엉뚱', { period: '10년' }], ['기간 90일 초과(3개월)', { period: '3개월' }], ['기간 6개월', { period: '6개월' }], ['기간 1년', { period: '1년' }],
   ['문의 내용 1001자', { memo: '가'.repeat(1001) }], ['문의 내용 수식', { memo: '@SUM(A1)' }], ['지역 수식', { region: '+cmd' }],
   ['동의 없음', { agree: null }], ['동의 false', { agree: { privacy: false } }], ['유형 엉뚱', { type: 'spam' }], ['숨은 칸(봇)', { hp: 'x' }]
 ];
@@ -266,7 +266,7 @@ check('이메일 연락처·상품 중복 제거·선택 칸 비움', r.ok && aq
 r = post(Object.assign(aq(), { contact: '070 1234 5678' }));
 check('070 번호 정리', r.ok && aqRows()[2][AQ['연락처']] === '070-1234-5678', r);
 r = post(Object.assign(aq(), { products: ['home_top', 'cat_top', 'native'], period: '8주(2개월)' }));
-check('v38: 희망 기간 8주(2개월)·상단 배너 상품 그대로 저장', r.ok && aqRows()[3][AQ['희망기간']] === '8주(2개월)' && aqRows()[3][AQ['관심상품']] === '홈 상단 배너,카테고리 상단 배너,결과 하단 카드', r.ok ? aqRows()[3][AQ['희망기간']] : r);
+check('v81: 예전 값 8주(2개월) → 8주(56일)로 바꿔 저장·상단 배너 상품 그대로', r.ok && aqRows()[3][AQ['희망기간']] === '8주(56일)' && aqRows()[3][AQ['관심상품']] === '홈 상단 배너,카테고리 상단 배너,결과 하단 카드', r.ok ? aqRows()[3][AQ['희망기간']] : r);
 check('분양 광고 시트에는 문의가 섞이지 않음', rows().every(x => !String(x[0]).startsWith('AQ')));
 check('공개 광고 목록에 문의 정보 없음', !JSON.stringify(get({ action: 'adList' })).includes('테스트이사'));
 cacheMap.set('aqday:' + ymd(new Date()), '40');
@@ -280,28 +280,28 @@ check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
   const m = fs.readFileSync(path.join(__dirname, '..', 'assets', 'ad-prices.js'), 'utf8').match(/\/\* PRICE-CORE:START[\s\S]*?\/\* PRICE-CORE:END \*\//);   // 단가 한 곳: assets/ad-prices.js
   check('PRICE-CORE 구간 있음(assets/ad-prices.js) · ad/ 가 그 파일을 읽음', !!m && /assets\/ad-prices\.js\?v=\d+/.test(html));
   const pc = {}; vm.createContext(pc);
-  vm.runInContext(m[0] + '\n;globalThis.__P = { PRICES, PERIODS, rnd, man, rateOf, periodPrice, weekKey, passPrice, firstWeekPrice, extendPrice, launchWeek };', pc);
+  vm.runInContext(m[0] + '\n;globalThis.__P = { PRICES, PERIODS, rnd, man, rateOf, periodPrice, launchPeriod, weekKey, firstWeekPrice, extendPrice, launchWeek, weeksPrice };', pc);
   const P = pc.__P, pp = (mo, id) => P.periodPrice(mo, id);
-  check('기간 6개(1주~1년)', P.PERIODS.map(x => x.label).join() === '1주,2주,1개월,3개월,6개월,1년');
+  check('기간 5개(7일~90일, #86)', P.PERIODS.map(x => x.label).join() === '7일,14일,30일,60일,90일' && P.PERIODS.every(x => x.days <= 90));
   check('분양 광고 1·2·4주 = 30·50·90만', P.PRICES.bunyang.weeks[1] === 300000 && P.PRICES.bunyang.weeks[2] === 500000 && P.PRICES.bunyang.weeks[4] === 900000);
-  check('3회 이용권 10%: 4주×3 = 243만', P.passPrice(900000).total === 2430000 && P.passPrice(900000).list === 2700000);
-  check('분양 광고 기간 매핑(1주→1, 2주→2, 그 외→4, 패키지는 4주)', P.weekKey(P.PRICES.bunyang, 'w1') === 1 && P.weekKey(P.PRICES.bunyang, 'w2') === 2 && P.weekKey(P.PRICES.bunyang, 'y1') === 4 && P.weekKey(P.PRICES.pkg_bunyang, 'w1') === 4);
+  check('3회 이용권 없앰 · 대신 12주 묶음 243만', !P.PRICES.bunyang.pass3 && P.weeksPrice(P.PRICES.bunyang, 12) === 2430000 && P.weeksPrice(P.PRICES.bunyang, 8) === 1710000);
+  check('주 단위 기간 매핑(7일→1, 14일→2, 30일→4, 60일→8, 90일→12)', ['w1', 'w2', 'm1', 'm2', 'm3'].map(id => P.weekKey(P.PRICES.bunyang, id)).join() === '1,2,4,8,12');
   const nat = P.PRICES.native.tiers.map(t => t.month).join(), top = P.PRICES.agent_top.tiers.map(t => t.month).join();
   check('결과 하단 카드 50·30·15만, 우선 노출 1·2·3등급 15·9·5만, 체크리스트 80만', nat === '500000,300000,150000' && top === '150000,90000,50000' && P.PRICES.jeonse.tiers[0].month === 800000);
   check('패키지 150만(4주)·20만·110만', P.PRICES.pkg_bunyang.weeks[4] === 1500000 && P.PRICES.pkg_local.tiers[0].month === 200000 && P.PRICES.pkg_jeonse.tiers[0].month === 1100000);
   check('중개사는 공개 요금 문구(기본 29,000·프리미엄 49,000원)', /29,000원/.test(P.PRICES.agent.text) && /49,000원/.test(P.PRICES.agent.text) && /29,000원/.test(fs.readFileSync(path.join(__dirname, '..', 'agent', 'index.html'), 'utf8')) && /19,000원/.test(fs.readFileSync(path.join(__dirname, '..', 'agent', 'index.html'), 'utf8')) && /49,000원/.test(fs.readFileSync(path.join(__dirname, '..', 'agent', 'index.html'), 'utf8')));
-  const want = { w1: 150000, w2: 275000, m1: 500000, m3: 1350000, m6: 2550000, y1: 4500000 };
+  const want = { w1: 150000, w2: 275000, m1: 500000, m2: 950000, m3: 1350000 };
   for (const id in want) check(`50만 원 ${id} = ${want[id]}`, pp(500000, id).total === want[id], pp(500000, id));
-  check('1년 할인액 150만·월 37.5만 꼴', pp(500000, 'y1').off === 1500000 && pp(500000, 'y1').perMonth === 375000 && pp(500000, 'y1').rate === 25);
-  check('3개월 10%·6개월 15% 할인율', pp(500000, 'm3').rate === 10 && pp(500000, 'm6').rate === 15 && pp(500000, 'm1').rate === 0);
+  check('90일 할인액 15만·30일 45만 꼴', pp(500000, 'm3').off === 150000 && pp(500000, 'm3').perMonth === 450000 && pp(500000, 'm3').rate === 10);
+  check('60일 5%·90일 10% 할인율 · 6개월·1년 없음', pp(500000, 'm2').rate === 5 && pp(500000, 'm3').rate === 10 && pp(500000, 'm1').rate === 0 && pp(500000, 'm6') === null && pp(500000, 'y1') === null);
   check('9만 원: 2주 49,500 → 천 원 반올림 50,000', pp(90000, 'w2').total === 50000);
-  check('9만 원: 1주 27,000 · 1년 81만(월 67,500 꼴)', pp(90000, 'w1').total === 27000 && pp(90000, 'y1').total === 810000 && pp(90000, 'y1').perMonth === 67500);
+  check('9만 원: 7일 27,000 · 90일 24.3만(30일 81,000 꼴)', pp(90000, 'w1').total === 27000 && pp(90000, 'm3').total === 243000 && pp(90000, 'm3').perMonth === 81000);
   check('모든 기간 금액은 천 원 단위', P.PERIODS.every(x => [90000, 150000, 200000, 300000, 500000, 800000, 1100000, 123456].every(mo => pp(mo, x.id).total % 1000 === 0)));
-  check('긴 기간일수록 월 꼴 금액이 같거나 작음', ['m1', 'm3', 'm6', 'y1'].map(id => pp(800000, id).perMonth).every((v, i, a) => !i || v <= a[i - 1]));
+  check('긴 기간일수록 30일 꼴 금액이 같거나 작음', ['m1', 'm2', 'm3'].map(id => pp(800000, id).perMonth).every((v, i, a) => !i || v <= a[i - 1]));
   check('잘못된 입력', pp(0, 'm1') === null && pp(500000, 'x') === null);
   check('첫 주 50% 할인: 9만 → 4.5만', P.firstWeekPrice(90000) === 45000);
-  check('연장 차감: 시·도 1년 270만 − 4.5만 = 265.5만', P.extendPrice(300000, 'y1', 45000) === 2655000);
-  check('연장 차감은 1개월 이상만', P.extendPrice(300000, 'w2', 45000) === null && P.extendPrice(300000, 'm1', 45000) === 255000);
+  check('연장 차감: 시·도 90일 81만 − 4.5만 = 76.5만(첫 7일 포함 90일)', P.extendPrice(300000, 'm3', 45000) === 765000);
+  check('연장 차감은 30일 이상만 · 90일 넘는 연장 없음', P.extendPrice(300000, 'w2', 45000) === null && P.extendPrice(300000, 'm1', 45000) === 255000 && P.extendPrice(300000, 'y1', 45000) === null);
   check('취소·환불 불가 안내', /결제 후에는 취소·중도 해지·환불이 되지 않아요/.test(html) && !/cancelEx/.test(html));
   check('표시: 450만 원·37.5만 원·6.75만 원·5,000원·1억 2,000만 원', P.man(4500000) === '450만 원' && P.man(375000) === '37.5만 원' && P.man(67500) === '6.75만 원' && P.man(5000) === '5,000원' && P.man(120000000) === '1억 2,000만 원', [P.man(4500000), P.man(375000), P.man(67500), P.man(120000000)]);
   check('할증: 서비스·종류 +10, 단지 주변 +20, 지역 0', P.PRICES.surcharge.service === 10 && P.PRICES.surcharge.kind === 10 && P.PRICES.surcharge.near === 20 && P.PRICES.surcharge.region === 0);
@@ -315,7 +315,7 @@ check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
     && BP.bunyang_report.once.list === 990000 && BP.bunyang_report.once.launch === 290000 && BP.pkg_found.tiers[0].month === 4000000 && BP.pkg_found.launch === 1290000);
   check('런칭가는 정가보다 낮음', ['bunyang_pin', 'bunyang_alert', 'bunyang_lead', 'pkg_found'].every(k => BP[k].launch < BP[k].tiers[0].month) && BP.bunyang_report.once.launch < BP.bunyang_report.once.list);
   check('창립 광고주 분양 단지 광고 50%: 4주 90만 → 45만', P.launchWeek(900000) === 450000);
-  check('런칭가에도 기간 할인: 마커 49만 × 3개월 10% = 132.3만', pp(490000, 'm3').total === 1323000);
+  check('런칭가에는 기간 할인 없음(할인은 하나만): 마커 49만 × 90일 = 147만', P.launchPeriod(490000, 'm3').total === 1470000 && P.launchPeriod(490000, 'm3').rate === 0);
   check('분양 프리미엄 상품 카드·단가표 칸', ['bunyang_pin', 'bunyang_alert', 'bunyang_lead', 'bunyang_report', 'pkg_found'].every(k => html.includes(`data-price="${k}"`) || html.includes(`data-pk="${k}"`)) && ['bunyang_pin', 'bunyang_alert', 'bunyang_lead', 'bunyang_report'].every(k => html.includes(`data-pp="${k}"`)));
   check('광고 상품 페이지: 광고성 정보·야간 발송·점수 무관 문구', /제50조/.test(html) && /오후 9시~오전 8시에는 보내지 않아요/.test(html) && /미래가치 점수·추천·순위에 반영되지 않아요/.test(html));
   /* QA 2026-11-21: 단가표 금액 칸 — 주 단위 상품(브리핑 지면·상단 배너)이 '기간과 관계없는 고정 요금'으로 나오던 문제 */
@@ -326,13 +326,13 @@ check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
     const C = (k, id) => cc.__C(k, id).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     const wk = ['brief_ad', 'home_top', 'cat_top', 'cat_top_bun', 'bunyang'];
     check('단가표: 주 단위 상품은 기간마다 금액이 바뀌고 고정 요금 문구 없음', wk.every(k => P.PERIODS.every(x => !/기간과 관계없는/.test(C(k, x.id)))), wk.map(k => C(k, 'w2')));
-    check('단가표: 브리핑 지면 1주 25만·2주 50만(1주×2)·1개월 80만', /^1주 25만 원/.test(C('brief_ad', 'w1')) && /^2주 50만 원/.test(C('brief_ad', 'w2')) && /^4주 80만 원/.test(C('brief_ad', 'm1')), [C('brief_ad', 'w1'), C('brief_ad', 'w2'), C('brief_ad', 'm1')]);
+    check('단가표: 브리핑 지면 1주 25만·2주 50만(1주×2)·30일 칸 4주 80만', /^1주 25만 원/.test(C('brief_ad', 'w1')) && /^2주 50만 원/.test(C('brief_ad', 'w2')) && /^4주 80만 원/.test(C('brief_ad', 'm1')), [C('brief_ad', 'w1'), C('brief_ad', 'w2'), C('brief_ad', 'm1')]);
     check('단가표: 홈 상단 1주 50만·4주 150만, 카테고리 상단 4주 80만, 분양·청약 상단 4주 90만', /^1주 50만 원/.test(C('home_top', 'w1')) && /^4주 150만 원/.test(C('home_top', 'm1')) && /^4주 80만 원/.test(C('cat_top', 'm1')) && /^4주 90만 원/.test(C('cat_top_bun', 'm1')));
     check('목록 사이 카드 월 시·도 30만 · 페이지 끝 카드 월 전국 50만·시·도 30만·중개사 화면 15만(ad-prices.js 한 곳)', P.PRICES.list_card.tiers.map(t => t.month).join() === '300000' && P.PRICES.end_card.tiers.map(t => t.month).join() === '500000,300000,150000');
     check('목록 사이·페이지 끝 카드: 상품 소개·단가표·문의 폼에 모두 있음', ['list_card', 'end_card'].every(k => html.includes(`data-price="${k}"`) && html.includes(`data-pp="${k}"`) && html.includes(`value="${k}"`)) && /PRICES\.list_card\.tiers/.test(html) && /PRICES\.end_card\.tiers/.test(html));
     check('목록 사이·페이지 끝 카드: 재배포 전 서버에도 기타·제휴로 함께 접수', /\['brief_ad', 'home_top', 'cat_top', 'list_card', 'end_card'\]/.test(html));
     check('서버 v39: 관심 상품 목록 사이·페이지 끝 카드', /AQ_PROD\.list_card = '목록 사이 카드'; AQ_PROD\.end_card = '페이지 끝 카드'/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')));
-    check('단가표 장기 할인: 홈 상단 3개월 12주 405만·1년 52주 1,560만, 브리핑 1년 832만, 분양·청약 3개월 243만', /^12주 405만 원/.test(C('home_top', 'm3')) && /^52주 1,560만 원/.test(C('home_top', 'y1')) && /^52주 832만 원/.test(C('brief_ad', 'y1')) && /^12주 243만 원/.test(C('cat_top_bun', 'm3')) && /^26주 829만 원/.test(C('home_top', 'm6')) && /15%/.test(C('home_top', 'm6')), [C('home_top', 'm3'), C('home_top', 'y1')]);
+    check('단가표 묶음 할인(#86): 홈 상단 60일 칸 8주 285만·90일 칸 12주 405만, 브리핑 12주 216만, 분양·청약 12주 243만, 분양 단지 8주 171만', /^8주 285만 원/.test(C('home_top', 'm2')) && /^12주 405만 원/.test(C('home_top', 'm3')) && /^12주 216만 원/.test(C('brief_ad', 'm3')) && /^12주 243만 원/.test(C('cat_top_bun', 'm3')) && /^8주 171만 원/.test(C('bunyang', 'm2')) && /10%/.test(C('home_top', 'm3')), ['home_top', 'brief_ad', 'bunyang'].map(k => C(k, 'm3')));
     check("단가표: 어느 상품·기간에도 '문의 시 안내' 없음", Object.keys(P.PRICES).filter(k => html.includes(`data-pp="${k}"`)).every(k => P.PERIODS.every(x => !/문의 시 안내/.test(C(k, x.id)) && C(k, x.id))), Object.keys(P.PRICES).filter(k => html.includes(`data-pp="${k}"`)).flatMap(k => P.PERIODS.filter(x => /문의 시 안내/.test(C(k, x.id)) || !C(k, x.id)).map(x => k + ':' + x.id)));
     check('2주 상단 배너 = 1주 × 2', /^2주 100만 원/.test(C('home_top', 'w2')) && /^2주 50만 원/.test(C('cat_top', 'w2')));
     check('단가표에 상단 배너 3줄(홈·카테고리·분양·청약)', ['home_top', 'cat_top', 'cat_top_bun'].every(k => html.includes(`data-pp="${k}"`)));

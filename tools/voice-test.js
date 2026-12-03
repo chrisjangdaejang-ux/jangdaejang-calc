@@ -57,7 +57,7 @@ t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: 'c
 t(/JDJ_VOICE\.attach\(\{ form: f, input: q, from/.test(a), '단지 찾기 칸 연결');
 for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const iv = h.indexOf('voice.js?v=6'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
+  const iv = h.indexOf('voice.js?v=7'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
 t(/if \(tok !== REQ \|\| doc\.hidden \|\| mode\(\) !== 'both'/.test(src) && /speakFor\(my, say\)/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤·새 요청 뒤 끝난 답은 읽지 않음(모든 읽기 경로 공통)');
@@ -107,12 +107,27 @@ if (bad) process.exit(1);
   t(!/음성과 질문을 받거나 저장하지 않습니다/.test(pol), '방침에 실제와 다른 문장(질문 미저장) 없음');
   t(/id="voice" data-voice-only hidden/.test(pol) && /S\.VOICE_ENABLED===true/.test(pol), '방침 음성 항목: 기능 켜는 날 보임');
   t(/id="qtext"/.test(pol) && /알아듣지 못한 질문 글: 받은 날부터 90일/.test(pol) && /기기\(브라우저 저장소\)에만 저장합니다\. 대화 한 줄마다 적은 날부터 30일/.test(pol), '방침: 질문 글 90일·대화 기록 기기 30일');
-  t(/const TEXT_KEEP_DAYS = 90;/.test(gs) && /function logMiss\(rows\) \{\n  if \(!rows\.length\) return;\n  try \{ textLogPrune\(\); \}/.test(gs) && /textLogPrune\(\); \} catch \(e\) \{\}   \/\/ v81/.test(gs), '서버: 검색실패·길잡이미매칭 90일 지난 줄 삭제(방침과 같은 기간)');
+  t(/const TEXT_KEEP_DAYS = 90;/.test(gs) && /function logMiss\(rows\) \{\n  if \(!rows\.length\) return;\n  try \{ textLogPrune\(\); \}/.test(gs) && /textLogPrune\(\); \} catch \(e\) \{\}   \/\/ v82/.test(gs), '서버: 검색실패·길잡이미매칭 90일 지난 줄 삭제(방침과 같은 기간)');
   t(/else if \(sv\) ls\.del\(CK\)/.test(gd), '30일 지난 대화 기록은 기기에서 지움');
   t(/const fresh = \(list, now\) => \(list \|\| \[\]\)\.filter\(m => m && \(m\.at \|\| 0\) >= now - KEEP\)/.test(gd) && /LOG = fresh\(LOG, now\)/.test(gd) && /sv0\.log\.length !== LOG\.length\) save\(\)/.test(gd), '대화 기록은 줄마다 30일(계속 대화해도 오래된 줄 지움)');
   t(/function briefWatch\(\) \{\n  try \{ textLogPrune\(\); \}/.test(gs), '질문 글 90일 삭제는 새 질문이 없어도 매일(감시 트리거)');
   t(/바로 앞 대화 몇 줄도 함께/.test(itemsAi) && /금액/.test(itemsAi) && /금액\(예: 현금 3억\) 같은 값은 가리지 않고/.test(pol), 'AI 전송: 앞 대화·문장 속 금액 포함을 안내·방침에 명시');
   t(/ko\.find\(v => v\.localService\)/.test(src), '읽기 목소리는 기기 안 목소리 먼저');
+  /* 90일 지우기 동작(G-24 지적 1·2): 중간에 날짜 아닌 줄이 있어도 뒤의 오래된 줄까지 · 실패하면 같은 날 다시 */
+  {
+    const E = require('./gs-harness')({ now: '2026-12-03T10:00:00+09:00', cache: true }), D = d => new Date(Date.parse(d));
+    const sh = E.sheets['검색실패'] = (E.ctx.SpreadsheetApp.getActive().insertSheet('검색실패'));
+    sh.rows.push(['시각', '검색어', '화면'], [D('2026-08-01T00:00:00+09:00'), 'a', ''], ['이상한 줄', 'b', ''], [D('2026-08-20T00:00:00+09:00'), 'c', ''], ['2026-08-25 10:00', 'd', ''], [D('2026-11-30T00:00:00+09:00'), 'e', '']);
+    const n = E.ctx.textLogPrune();
+    t(n === 3 && sh.rows.map(r => r[1]).join('') === '검색어be', `90일 지난 줄 모두 지움(날짜 아닌 줄 뒤도) — ${n}줄, 남은 ${sh.rows.map(r => r[1]).join(',')}`);
+    t(E.ctx.textLogPrune() === 0, '같은 날 두 번째는 건너뜀(하루 한 번)');
+    const E2 = require('./gs-harness')({ now: '2026-12-03T10:00:00+09:00', cache: true });
+    const s2 = E2.ctx.SpreadsheetApp.getActive().insertSheet('검색실패'); s2.rows.push(['시각', '검색어', '화면'], [D('2026-08-01T00:00:00+09:00'), 'a', '']);
+    const real = s2.deleteRows; s2.deleteRows = () => { throw new Error('일시 오류'); };
+    let threw = false; try { E2.ctx.textLogPrune(); } catch (e) { threw = true; }
+    s2.deleteRows = real;
+    t(threw && E2.ctx.textLogPrune() === 1, '지우다 실패하면 하루 표시를 남기지 않아 같은 날 다시 지움');
+  }
   console.log(`voice(개인정보): ${ok} ok, ${bad} fail`);
   if (bad) process.exit(1);
 }

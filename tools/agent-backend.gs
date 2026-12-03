@@ -1,11 +1,19 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
- * v81 변경 요약 (v80 위에 다시 배포. 따로 실행할 함수 없음 — 시트 칸 변경 없음. 대표 지시 2026-12-02 '불필요한 개인정보는 저장하지 않음')
+ * v82 변경 요약 (v81 위에 다시 배포. 따로 실행할 함수 없음 — 시트 칸 변경 없음. 대표 지시 2026-12-02 '불필요한 개인정보는 저장하지 않음')
  *  - 질문 글 보관 기간 90일: '검색실패'(단지 검색 결과 없음 검색어)·'길잡이미매칭'(가린 문장) 시트에서 90일 지난 줄을 하루 한 번 지움(textLogPrune —
  *    v80 briefWatch 30분 트리거에서 매일 실행 + 새 줄을 적을 때도 확인. 새 질문이 없어도 지워짐). 개인정보처리방침 '질문 글' 항목과 같은 기간(TEXT_KEEP_DAYS).
- *  - 되돌리기: 배포 관리에서 v80. 시험: node tools/voice-test.js </dev/null
+ *  - 되돌리기: 배포 관리에서 v81. 시험: node tools/voice-test.js </dev/null
  *
+ * v81 변경 요약 (v80 위에 — #86 결제 대행사(NHN KCP) 재심사: 파는 모든 기간 상품 최대 90일. PAID_OPEN·결제 잠금·자동 결제는 그대로(켜지 않음))
+ *  - 새 공통 검사 kcpTermCheck({days, discounts, usedDays}): 90일 초과·잘못된 기간·할인 두 개 이상을 거절(화면 assets/ad-prices.js checkOrder 와 같은 규칙).
+ *  - 분양 광고 신청(adApply): 노출 기간 한 번에 최대 90일(시작일·종료일 포함, 예전 1년) · 창립 광고주 할인과 다른 할인(b.disc) 같이 신청하면 거절.
+ *  - 광고 문의(adInquiry) 희망 기간: 1주(7일)·2주(14일)·4주(28일)·30일·8주(56일)·60일·12주(84일)·90일·미정·협의. 예전 화면 값 1주·2주·1개월·8주(2개월)는
+ *    새 이름으로 바꿔 받고, 3개월·6개월·1년은 거절('최대 90일').
+ *  - 공인중개사 제휴 신청(apply): 이용 기간 term 30·90일만(없으면 30일) · 그 밖은 거절 · 창립 제휴(b.founding)는 90일에만, 다른 할인과 같이 못 씀. 시트 '메모'에 '이용 기간 N일' 기록.
+ *  - 동네 파트너: 연간(12개월) 요금제 새 가입·바꾸기 거절(예전 연간 가입자의 월간 바꾸기·해지는 그대로). 전셋집 지킴이: 한 번에 최대 3개월(JG_PRICE.maxMonths 24 → 3).
+ *  - 되돌리기: 배포 관리에서 v80 으로 되돌리면 지금과 같음(시트 칸 변경 없음). 시험: node tools/kcp-90days-test.js
  * v80 변경 요약 (v79 위에 — #68 P0-5. 결제·유료 스위치·발송 내용은 그대로)
  *  - 브리핑 자료 독립 감시 briefWatch(GitHub 밖 Apps Script 시간 트리거, 30분마다 — 함수 briefWatchInstall 한 번 실행). 2026-12-01 GitHub 정기 실행(cron)이
  *    통째로 빠져 GitHub 안 감시(watchdog.yml)도 같이 멈춘 일 대비. 05:40~11:00(한국 시각)에만 일함(30분 트리거가 어느 분에 돌아도 10:20 확인이 한 번은 들게):
@@ -611,7 +619,23 @@ const SH_A = '중개사', SH_L = '로그';
 const H = ['id','등록번호','사무소명','대표자','전화','카카오','소개','시도','사무소구코드','사무소구','사무소동',
            '추가구','단지','관리코드','신청일','승인','만료일','메모','수정일','상품','사업자번호','계산서메일','노출지역',
            '유형','중개사명','자격증번호'];
-/* 대표(개업공인중개사): 기본 월 29,000원 · 프리미엄 월 49,000원 / 소속공인중개사: 상담 월 19,000원 (연간 결제, 부가세 별도) */
+/* 대표(개업공인중개사): 기본 30일 29,000원 · 프리미엄 30일 49,000원 / 소속공인중개사: 상담 30일 19,000원 (부가세 별도)
+   #86: 30일·90일 이용권만(90일 = 30일 × 3 × 90%, 창립 제휴 처음 90일 = 30일 × 3 × 70%), 자동 결제 없음. 값은 웹 assets/ad-prices.js PRICES.agent 와 같게 */
+const AGENT_TERMS = [30, 90];
+const AGENT_PRICE = { 기본: { d30: 29000, d90: 78300, found90: 60900 }, 프리미엄: { d30: 49000, d90: 132300, found90: 102900 }, '소속 상담': { d30: 19000, d90: 51300, found90: 39900 } };
+/* #86 공통 기간·할인 검사(웹 assets/ad-prices.js checkOrder 와 같은 규칙): 90일 초과·잘못된 기간·할인 두 개 이상 거절 */
+const KCP_MAX_DAYS = 90;
+function kcpTermCheck(o) {
+  o = o || {};
+  const d = Number(o.days);
+  if (!Number.isInteger(d) || d < 1) throw new Error('이용 기간을 다시 골라 주세요.');
+  if (d > KCP_MAX_DAYS) throw new Error('이용 기간은 한 번에 최대 90일까지예요.');
+  const used = o.usedDays == null ? 0 : Number(o.usedDays);
+  if (!(used >= 0) || (used > 0 && used >= d)) throw new Error('연장 기간은 이미 이용한 날을 포함해 세요(최대 90일).');
+  const disc = (Array.isArray(o.discounts) ? o.discounts : []).filter(Boolean);
+  if (disc.length > 1) throw new Error('할인은 한 가지만 적용돼요.');
+  return d;
+}
 const PLAN = { basic: '기본', premium: '프리미엄', member: '소속 상담' };
 const TYPE = { owner: '대표', member: '소속' };
 const COL = Object.fromEntries(H.map((h, i) => [h, i]));
@@ -828,6 +852,13 @@ function apply(b) {
   const og = str(b.og, 5), extras = validRegions(og, b.extras);
   const regions = [og].concat(extras);
   const plan = type === TYPE.member ? PLAN.member : (b.plan === 'premium' ? PLAN.premium : PLAN.basic);
+  /* #86: 이용 기간 30·90일만(없으면 30일 — 예전 화면). 창립 제휴는 처음 90일에만, 다른 할인과 겹치지 않음 */
+  const term = b.term == null || b.term === '' ? 30 : Number(b.term);
+  if (AGENT_TERMS.indexOf(term) < 0) throw new Error('이용 기간은 30일 또는 90일 중에서 골라 주세요(한 번에 최대 90일).');
+  const founding = b.founding === true;
+  if (founding && term !== 90) throw new Error('창립 제휴 할인은 처음 90일 이용권에만 적용돼요.');
+  kcpTermCheck({ days: term, discounts: [founding ? 'found' : '', term === 90 && !founding ? 'period' : ''].concat(Array.isArray(b.disc) ? b.disc : []) });
+  const AP = AGENT_PRICE[plan] || AGENT_PRICE.기본, amt = founding ? AP.found90 : term === 90 ? AP.d90 : AP.d30;
   const danji = plan === PLAN.premium ? validDanji(b.danji, regions, []) : [];
   const full = regions.filter(g => slotCount(g, '', list) >= SLOT);
   const id = 'A' + Utilities.getUuid().replace(/-/g, '').slice(0, 7).toUpperCase();
@@ -838,7 +869,7 @@ function apply(b) {
   row[COL['시도']] = str(b.sido, 20); row[COL['사무소구코드']] = og; row[COL['사무소구']] = str(b.ogName, 30);
   row[COL['사무소동']] = str(b.dong, 30); row[COL['추가구']] = JSON.stringify(extras); row[COL['단지']] = JSON.stringify(danji);
   row[COL['관리코드']] = code; row[COL['신청일']] = new Date(); row[COL['승인']] = false; row[COL['만료일']] = '';
-  row[COL['메모']] = full.length ? '대기(자리 마감): ' + full.join(',') : ''; row[COL['수정일']] = new Date();
+  row[COL['메모']] = (full.length ? '대기(자리 마감): ' + full.join(',') + ' · ' : '') + `이용 기간 ${term}일 · ${amt.toLocaleString()}원(부가세 별도${founding ? ', 창립 제휴' : ''})`; row[COL['수정일']] = new Date();
   row[COL['상품']] = plan; row[COL['사업자번호']] = str(b.biz, 20); row[COL['계산서메일']] = str(b.mail, 80);
   const rname = regionNames(regions, b.names);
   row[COL['노출지역']] = rname;
@@ -849,12 +880,12 @@ function apply(b) {
   if (NOTIFY) {
     try {
       MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[장대장 제휴] 새 신청: ${office}`,
-        `[${type}] ${type === TYPE.member ? name + ' (소속) · ' : ''}${office} (대표 ${ceo}) ${phone}\n상품 ${plan}\n등록번호 ${reg}${lic ? ' · 자격증번호 ' + lic : ''}\n`
+        `[${type}] ${type === TYPE.member ? name + ' (소속) · ' : ''}${office} (대표 ${ceo}) ${phone}\n상품 ${plan} · 이용 기간 ${term}일 · ${amt.toLocaleString()}원(부가세 별도${founding ? ', 창립 제휴' : ''})\n등록번호 ${reg}${lic ? ' · 자격증번호 ' + lic : ''}\n`
         + `확인: 사무소 등록·영업 상태는 국가공간정보포털(부동산중개업 조회), ${type === TYPE.member ? '소속 여부·자격은 같은 조회 화면의 소속공인중개사 목록과 큐넷 자격증 진위확인으로 ' : ''}확인하세요.\n`
-        + `사업자번호 ${str(b.biz, 20)} / 계산서 ${str(b.mail, 80)}\n지역 ${rname} (사무소 ${str(b.ogName, 30)} ${str(b.dong, 30)})\n시트에서 확인 후 승인 체크와 만료일을 입력하세요.\n${book().getUrl()}`);
+        + `사업자번호 ${str(b.biz, 20)} / 계산서 ${str(b.mail, 80)}\n지역 ${rname} (사무소 ${str(b.ogName, 30)} ${str(b.dong, 30)})\n시트에서 확인 후 승인 체크와 만료일(승인일부터 최대 ${term}일, 90일을 넘기지 마세요)을 입력하세요.\n${book().getUrl()}`);
     } catch (e) {}
   }
-  return { ok: true, id: id, code: code, waitlist: full };
+  return { ok: true, id: id, code: code, waitlist: full, term: term, amount: amt };
 }
 
 function findMe(b, list) {
@@ -932,21 +963,30 @@ function cleanQuery(q) {
   if (/\d{6,}|\d{2,4}[-.\s]\d{3,4}[-.\s]\d{4}|@|https?:/i.test(t) || !/[가-힣a-z]/i.test(t)) return '';
   return t.replace(/[<>=+]/g, '');                                   // 시트 수식으로 읽히지 않게
 }
-/* v81 질문 글 보관 기간: 90일 지난 줄은 지움(개인정보처리방침과 같은 기간). 시트는 시각 순서로 쌓이므로 앞에서부터 오래된 줄 수만큼 한 번에 지움.
-   하루 한 번만(스크립트 캐시 표시) — 적는 요청이 없으면 다음 요청 때 지움 */
+/* v82 질문 글 보관 기간: 90일 지난 줄은 지움(개인정보처리방침과 같은 기간). 시트 전체를 훑어 날짜가 90일 지난 줄을 모두 지움
+   (중간에 날짜가 아닌 줄이 있어도 멈추지 않음 — G-24 지적 1). 붙어 있는 줄은 한 번에, 아래쪽부터 지워 줄 번호가 밀리지 않게.
+   하루 한 번만 — 다 지운 **뒤에** 캐시 표시(일시 오류면 같은 날 다음 요청에서 다시 시도, G-24 지적 2) */
 const TEXT_KEEP_DAYS = 90;
+function textLogAt(v) {
+  if (v instanceof Date) return v.getTime();
+  const t = Date.parse(String(v == null ? '' : v)); return isNaN(t) ? null : t;
+}
 function textLogPrune(now) {
   now = now || new Date();
   const C = CacheService.getScriptCache(), key = 'tlp' + Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd');
   if (C.get(key)) return 0;
-  C.put(key, '1', 21600);
   const cut = now.getTime() - TEXT_KEEP_DAYS * 864e5; let gone = 0;
   [SH_SQ, SH_GD].forEach(name => {
     const sh = book().getSheetByName(name); if (!sh || sh.getLastRow() < 2) return;
     const ts = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
-    let k = 0; while (k < ts.length && ts[k][0] instanceof Date && ts[k][0].getTime() < cut) k++;
-    if (k) { sh.deleteRows(2, k); gone += k; }
+    const old = ts.map(r => { const t = textLogAt(r[0]); return t != null && t < cut; });
+    for (let i = old.length - 1; i >= 0; i--) {
+      if (!old[i]) continue;
+      let j = i; while (j > 0 && old[j - 1]) j--;
+      sh.deleteRows(2 + j, i - j + 1); gone += i - j + 1; i = j;
+    }
   });
+  C.put(key, '1', 21600);
   return gone;
 }
 function logMiss(rows) {
@@ -1588,7 +1628,7 @@ const AD_PROD = { top: '목록 상단 카드·추천 현장', pin: '지도 프�
 const AD_HOUSING = ['아파트', '도시형생활주택', '민간임대', '무순위·잔여세대'];   // 주택법·주택공급에 관한 규칙: 입주자모집공고 승인 뒤에만 노출
 const AD_VAT = ['포함', '별도', '해당 없음'];
 const AD_LEAD_KEEP_DAYS = 183;   // 상담 신청 정보: 광고주 전달 후 6개월 보관 뒤 파기(개인정보처리방침과 같음)
-const AD_MAX_DAYS = 366;      // 한 번에 신청할 수 있는 최대 노출 기간(일)
+const AD_MAX_DAYS = 90;       // 한 번에 신청할 수 있는 최대 노출 기간(일, 시작일·종료일 포함) — #86 결제 대행사 심사 기준(예전 366)
 const AD_DAILY = 30;          // 하루 전체 신청 상한(스팸 방지)
 
 function adDispatch(b) {
@@ -1695,7 +1735,8 @@ function adApply(b) {
   const t0 = ymd(new Date());
   if (start < t0) throw new Error('희망 시작일은 오늘 이후로 골라 주세요.');
   if (end < start) throw new Error('희망 종료일은 시작일 이후로 골라 주세요.');
-  if ((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000 > AD_MAX_DAYS) throw new Error('노출 기간은 한 번에 1년까지 신청할 수 있습니다.');
+  if (Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1 > AD_MAX_DAYS) throw new Error('노출 기간은 한 번에 최대 90일(시작일·종료일 포함)까지 신청할 수 있어요.');
+  kcpTermCheck({ days: Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1, discounts: [b.founding === true ? 'launch' : ''].concat(Array.isArray(b.disc) ? b.disc : []) });   // #86: 창립 광고주 할인과 다른 할인을 같이 못 씀
   const ag = b.agree || {};
   if (!(ag.label === true && ag.score === true && ag.stop === true)) throw new Error('필수 동의 3가지에 모두 동의해 주세요.');
   /* v16: 상품·필수 표기 */
@@ -1941,7 +1982,9 @@ const AQ_PROD = { bunyang: '분양 단지 광고', bunyang_pro: '분양 프리�
 AQ_PROD.brief_ad = BRIEF_NAME + ' 지면 광고';
 AQ_PROD.list_card = '목록 사이 카드'; AQ_PROD.end_card = '페이지 끝 카드';   // v39: ad/ 문의 폼 광고 칸 카드 두 자리(재배포 전 서버는 함께 보내는 'etc'로 접수)
 AQ_PROD.home_top = '홈 상단 배너'; AQ_PROD.cat_top = '카테고리 상단 배너';   // v36: ad/ 문의 폼 상단 배너 두 자리(재배포 전 서버는 함께 보내는 'etc'로 접수)   // v26: ad/ 문의 폼 '모닝 브리핑 지면 광고'(재배포 전 서버는 함께 보내는 'etc'로 접수)
-const AQ_PERIOD = ['', '1주', '2주', '1개월', '8주(2개월)', '3개월', '6개월', '1년', '미정·협의'];   // v38: 8주(2개월) — 광고 설계 도우미 8주 구성
+const AQ_PERIOD = ['', '1주(7일)', '2주(14일)', '4주(28일)', '30일', '8주(56일)', '60일', '12주(84일)', '90일', '미정·협의'];   // v81 #86: 최대 90일(예전 3개월·6개월·1년 없앰)
+const AQ_PERIOD_OLD = { '1주': '1주(7일)', '2주': '2주(14일)', '1개월': '30일', '8주(2개월)': '8주(56일)' };   // 예전 화면(캐시)에서 온 값 → 새 이름
+const AQ_PERIOD_LONG = ['3개월', '6개월', '1년'];   // 90일을 넘을 수 있는 예전 값 — 거절
 const AQ_DAILY = 40;          // 하루 전체 문의 상한(스팸 방지)
 
 function aqSheet() {
@@ -2059,7 +2102,9 @@ function adInquiry(b) {
   const products = (Array.isArray(b.products) ? b.products : []).map(String).filter((p, i, a) => AQ_PROD[p] && a.indexOf(p) === i);
   if (!products.length) throw new Error('관심 상품을 하나 이상 골라 주세요.');
   const region = adText(b.region, 60, '지역', false);
-  const period = String(b.period || '');
+  let period = String(b.period || '');
+  if (AQ_PERIOD_LONG.indexOf(period) >= 0) throw new Error('희망 기간은 한 번에 최대 90일까지예요. 다시 골라 주세요.');
+  if (AQ_PERIOD_OLD[period]) period = AQ_PERIOD_OLD[period];
   if (AQ_PERIOD.indexOf(period) < 0) throw new Error('희망 기간을 다시 골라 주세요.');
   const memo = String(b.memo == null ? '' : b.memo).replace(/[\u0000-\u0009\u000B-\u001F\u007F<>]/g, ' ').trim();
   if (memo.length > 1000) throw new Error('문의 내용은 1,000자 이내로 입력해 주세요.');
@@ -4318,7 +4363,7 @@ function briefWatchInstall() {
   ScriptApp.newTrigger('briefWatch').timeBased().everyMinutes(30).create();
 }
 function briefWatch() {
-  try { textLogPrune(); } catch (e) {}   // v81 질문 글 90일 삭제를 새 질문이 없어도 매일 돌게(30분 감시 트리거에 얹음 — 하루 한 번만 실제로 지움)
+  try { textLogPrune(); } catch (e) {}   // v82 질문 글 90일 삭제를 새 질문이 없어도 매일 돌게(30분 감시 트리거에 얹음 — 하루 한 번만 실제로 지움)
   const P = PropertiesService.getScriptProperties(), now = new Date(), date = ymd(now);
   const hm = Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm'), mins = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
   let st = parseJ(P.getProperty('BRIEF_WATCH'), null) || {};
@@ -7258,7 +7303,8 @@ function dpApply(b) {
   dpAgreeOk(b);
   const a = dpClean(b);
   const picks = (Array.isArray(b.picks) ? b.picks : []).map(String).filter((k, i, x) => /^\d{5}\|[가-힣0-9·.]{1,20}$/.test(k) && k !== a.key && x.indexOf(k) === i);
-  const cap = dpCap(), bill = dpBillOn(), plan = b.plan === 'y' ? 'y' : 'm', listing = b.tier === 'listing';
+  if (b.plan === 'y') throw new Error('연간 요금제는 팔지 않아요. 한 번에 한 달씩 결제해요(최대 90일 기준).');   // #86 결제 대행사 심사: 90일 넘는 선결제 금지
+  const cap = dpCap(), bill = dpBillOn(), plan = 'm', listing = b.tier === 'listing';
   if (listing && !DP_RULE.listingTier) throw new Error('일반 등록은 아직 받지 않아요.');
   if (picks.length + 1 > cap) throw new Error(bill ? `동은 사무소 동을 합쳐 ${DP_RULE.max}개까지 고를 수 있어요.` : `지금은 시범 운영이라 사무소 동을 합쳐 ${DP_RULE.incl}개 동까지 고를 수 있어요. 동 추가(월 ${DP_RULE.extra.toLocaleString()}원)는 정식 결제가 열리면 할 수 있어요.`);
   const far = picks.filter(k => !dpNearOk(a.key, k));
@@ -7541,7 +7587,8 @@ function dpCancel(b) {
 /** 요금제 바꾸기(월간 ↔ 연간): 다음 결제일부터 */
 function dpPlan(b) {
   const u = sessionUser(b.s), me = dpMeOf(u); if (!me || !dpHolds(me)) throw new Error('파트너 정보를 찾지 못했어요.');
-  const plan = b.plan === 'y' ? 'y' : 'm';
+  if (b.plan === 'y') throw new Error('연간 요금제는 팔지 않아요. 한 번에 한 달씩 결제해요(최대 90일 기준).');   // #86: 월간 → 연간 바꾸기 막음(연간 → 월간은 그대로 됨)
+  const plan = 'm';
   dpSet(me.row, '요금제', DP_PLAN[plan]); dpSet(me.row, '수정일', new Date());
   return { ok: true, plan: plan, from: me.next || '', price: dpPriceOf(me, null, plan) };
 }
@@ -11618,7 +11665,7 @@ function ptOpen(b) {
    - 받는 것: 가린 문장(k, 60자까지)·화면 이름(g)·미리 보기 여부(pv). 방문자 번호·금액·답·연락처는 받지 않음.
    - gdMask 는 assets/guide-core.js 의 mask 와 같은 규칙(tools/guide-test.js 가 같은 예문으로 둘 다 확인).
    ===================================================================== */
-const GUIDE_ENABLED = false;
+const GUIDE_ENABLED = true;   // v82 2026-12-03 대표 승인(engine #49·#138) — 화면 config GUIDE_LOG 를 켜는 날(방침 12.10 시행)부터 실제로 문장이 들어와요. 90일 뒤 자동 삭제(textLogPrune)
 const SH_GD = '길잡이미매칭', GDH = ['시각', '문장', '화면', '미리보기'];
 const GD_ACTIONS = { gdMiss: 1, gdAdmin: 1, gdFb: 1, guideAI: 1 };   // guideAI: v71 길잡이 AI 상담(맨 아래)
 const SH_GDF = '길잡이만족도', GDFH = ['시각', '시나리오', '값', '화면', '미리보기'];
@@ -11663,7 +11710,7 @@ function gdMiss(b) {
   if (n >= GD_RATE) return { ok: true, n: 0 };
   c.put(mk, String(n + 1), 120);
   const g = /^[a-z]{1,12}$/.test(String(b.g || '')) ? String(b.g) : '';
-  try { textLogPrune(); } catch (e) {}   // v81 90일 지난 질문 글 지우기(하루 한 번)
+  try { textLogPrune(); } catch (e) {}   // v82 90일 지난 질문 글 지우기(하루 한 번)
   withLock(() => { const sh = gdSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setValues([[new Date(), cellSafe(k), g, pv ? 'y' : '']]); });
   return { ok: true, n: 1 };
 }
@@ -11974,7 +12021,7 @@ function aiUsage(days) {
 const JG_V = 'guard-2026-11-27b';
 /* 기본 값(대표 확정 2026-11-27 11:01) — 화면은 assets/config.js GUARD 가 있으면 그 값을 씀.
    extra = 무료 수를 넘는 집 1곳 한 달(30일) 값 · read = 등기 바로 확인 1건 · freeHomes = 로그인 회원 무료 집 수 · freeHomesSubscriber = 모닝 브리핑 구독자 무료 집 수 */
-const JG_DEF = { extra: 900, read: 1500, freeHomes: 1, freeHomesSubscriber: 3, days: 30, maxMonths: 24, maxRereg: 10 };
+const JG_DEF = { extra: 900, read: 1500, freeHomes: 1, freeHomesSubscriber: 3, days: 30, maxMonths: 3, freeMaxMonths: 24, maxRereg: 10 };   // #86 결제 대행사 심사: 돈 내는 기간은 한 번에 최대 3개월(90일) · 회원 무료는 판매가 아니라 그대로 24개월
 const JG_LV = { r: '위험', y: '주의', g: '괜찮아요', n: '확인 필요' };
 /* 변동 종류 — 등기 목적 글자에서 앞에서부터 먼저 맞는 것(경매 > 압류 > 예고등기 > 소유권 > 신탁 > 임차권 > 근저당 > 말소) */
 const JG_TYPES = [
@@ -12008,7 +12055,7 @@ function jgOkDate(v) { return /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.t
 /** 오늘 → 만기일 일수(만기일 포함 안 함). 날짜가 틀리면 0 */
 function jgDays(today, end) { return jgOkDate(today) && jgOkDate(end) ? Math.max(0, Math.round((jgT(end) - jgT(today)) / 864e5)) : 0; }
 /** 신청할 달 수: 만기까지 남은 날을 30일 단위로 올림, 1~maxMonths */
-function jgMonthsTo(today, end, c) { c = jgCfg(c); const d = jgDays(today, end); return d > 0 ? Math.min(c.maxMonths, Math.max(1, Math.ceil(d / c.days))) : 0; }
+function jgMonthsTo(today, end, c, free) { c = jgCfg(c); const d = jgDays(today, end); return d > 0 ? Math.min(free ? c.freeMaxMonths : c.maxMonths, Math.max(1, Math.ceil(d / c.days))) : 0; }
 /** 무료 수를 넘는 집 1곳의 판매가(원) — 달 수 × 월 900원 */
 function jgPrice(months, c) { c = jgCfg(c); const m = Math.round(Number(months)); return m >= 1 && m <= c.maxMonths ? m * c.extra : 0; }
 /** 회원이 무료로 지킬 수 있는 집 수 — 모닝 브리핑 구독자면 더 많음 */
@@ -12077,7 +12124,7 @@ const GUARD_ENABLED = false;                         // 서버 안전 스위치 
 /* 판매가·무료 수(대표 확정 2026-11-27 11:01) — assets/config.js GUARD 와 같은 값(node tools/guard-test.js 가 비교).
    자동 지킴이: 로그인 회원 무료 freeHomes 곳(모닝 브리핑 구독자 freeHomesSubscriber 곳) · 그보다 많은 집은 집 1곳마다 월 extra 원 · 등기 바로 확인 1건 read 원.
    pro 는 중개사·전문가 묶음 할인(제안, 대표 확정 전 — 1,500원 아래로 내려가지 않게 다시 잡음) */
-const JG_PRICE = { extra: 900, read: 1500, corp: 1500, freeHomes: 1, freeHomesSubscriber: 3, maxMonths: 24,
+const JG_PRICE = { extra: 900, read: 1500, corp: 1500, freeHomes: 1, freeHomesSubscriber: 3, maxMonths: 3, freeMaxMonths: 24,   // #86: 돈 내는 기간은 한 번에 최대 3개월(90일) — 만기가 더 남으면 끝난 뒤 다시 신청 · 회원 무료는 24개월 그대로
   pro: { packs: [{ n: 10, won: 14500 }, { n: 30, won: 42000 }, { n: 100, won: 135000 }], watchOff: [{ n: 5, pct: 10 }, { n: 20, pct: 15 }], freeReads: 3, maxItems: 50 } };
 /* 업체 원가표(서버만 — 화면 파일에는 업체 이름을 쓰지 않음). 원 단위, 부가세 별도. 근거·확인 날짜: 엔진 docs/vendors/registry.md · docs/pricing_policy.md
    deunggigo(등등기고, deunggigo.kr — 2026-11-27 공개 페이지·API 가이드 확인): 열람 = 수수료 90 + 법원 1,100(2026-11-23부터) = 1,190 · 변동 알림 1곳 월 100(할인가, 정가 1,000) ·
@@ -12261,7 +12308,7 @@ function jgFree(b) {
   if (b.agree !== true) throw jgErr('안내에 동의해 주세요.');
   const no = jgUniq(b.items && b.items[0] && b.items[0].no), label = uText(b.items && b.items[0] && b.items[0].label, 60);
   if (!no) throw jgErr('등기 고유번호(14자리)를 확인해 주세요.');
-  const months = Math.round(Number(b.months)); if (!(months >= 1 && months <= JG_PRICE.maxMonths)) throw jgErr(`기간은 1~${JG_PRICE.maxMonths}개월 중에서 골라 주세요.`);
+  const months = Math.round(Number(b.months)); if (!(months >= 1 && months <= JG_PRICE.freeMaxMonths)) throw jgErr(`기간은 1~${JG_PRICE.freeMaxMonths}개월 중에서 골라 주세요.`);   // 회원 무료(판매 아님)
   const email = parseContact(b.email); if (!email || email.kind !== 'email') throw jgErr('알림 받을 이메일을 확인해 주세요.');
   let phone = null; if (String(b.phone || '').trim()) { phone = parseContact(b.phone); if (!phone || phone.kind !== 'phone') throw jgErr('휴대폰 번호를 확인해 주세요(비워 둬도 돼요).'); }
   const c = CacheService.getScriptCache(), ck = 'jgfr:' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmm'), n = Number(c.get(ck) || 0);
@@ -12415,7 +12462,7 @@ function jgRegister(b) {
   C.rows.forEach(o => {
     const st = String(o.r[JGC['상태']]);
     if (st === JG_ST.on || st === JG_ST.rereg || st === JG_ST.fail) { if (st !== JG_ST.fail) ok++; return; }      // 이미 처리(새로 고침·두 번 누름)
-    const start = ymd(new Date()), end = ymd(addDays(new Date(), Number(o.r[JGC['개월']]) * 30)), days = Number(o.r[JGC['개월']]) * 30;
+    const start = ymd(new Date()), end = ymd(addDays(new Date(), Number(o.r[JGC['개월']]) * 30)), days = Number(o.r[JGC['개월']]) * 30;   // '종료일' = 감시가 멈추는 날(그날 아침 정리 — end <= today) → 지키는 날은 시작일부터 N×30일(3개월 = 90일)
     const v = jgRegisterVendor(jgNo(o), days, o.row);
     withLock(() => {
       if (v.ok) { jgSet(o.row, '업체번호', v.id); jgSet(o.row, '상태', JG_ST.on); jgSet(o.row, '시작일', start); jgSet(o.row, '종료일', end); jgSet(o.row, '등록횟수', 1); ok++; }

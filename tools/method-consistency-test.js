@@ -91,6 +91,9 @@ check('④ 빠졌다는데 아직 구 점수에 쓰면 잡아냄', T.whyAudit(Ob
 check('#why 화면이 같은 계산(T.why)과 기록 개수(R.tried·R.adopted)를 쓰고 숫자를 손으로 적지 않음',
   [/T\.why\(EX, I, 2\)/.test(page), /R\.tried/.test(page), /R\.adopted/.test(page), !/후보 28개|28개 살펴봄|채택 0개/.test(page), /id="why"/.test(page)], [true, true, true, true, true]);
 
+/* #79(2026-12-03): 구 점수를 단지 점수에 안 넣을 때(used.region 빔) ①에 빈 칩 대신 '지금은 넣지 않아요' 문장 — '구 점수는 단지 점수에도 반영돼요'라고 말하지 않음 */
+check('#why ①: 구 점수 안 쓸 때 빈 칩 대신 안내 문장(반영된다고 말하지 않음)', [/W\.regionUsed\.length \? `<p>이런 요소는[\s\S]*?단지 점수에도 함께 반영돼요[\s\S]*?: `<p>[\s\S]*?지금은 구 점수가[\s\S]*?단지 점수에 넣지 않아요/.test(page), /지금은 구 점수가[^`]*(시험|통과|검증|채점)/.test(page)], [true, false]);
+
 /* ---------- 2부: 실제 공개 자료 ---------- */
 const ORIGIN = (process.env.DATA_ORIGIN || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/').replace(/\/?$/, '/');
 const LOCAL = process.env.METHOD_DATA_DIR;   // 손으로 받아 둔 공개 자료 폴더로 확인할 때(선택)

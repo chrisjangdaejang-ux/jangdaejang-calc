@@ -44,6 +44,7 @@
    GUIDE_ENABLED: '고민 해결 길잡이'(solve/ — 고민을 적거나 상황 단추를 고르면 짧은 질문 → 내 조건으로 계산한 해법 카드 → 다음 단계, 결과 화면 끝 '이어서 하면 좋은 것') 켜기.
      false 면 첫 화면은 예전 '단지 이름으로 물어보기' 그대로이고 solve/ 는 '준비 중'(검색 제외). 대표 미리 보기: 주소 끝 ?preview=guide (끄기 ?preview=off).
      켜는 날은 서버 tools/agent-backend.gs 의 GUIDE_ENABLED 도 함께 true 로. 운영자 화면: solve/admin/(못 알아들은 고민 빈도순).
+     2026-12-03 화면만 먼저 켬(대표 승인, engine #49). GUIDE_LOG: 못 알아들은 문장·👍👎를 서버로 보내 기록 — 개인정보처리방침 보강(웹 #13)·서버 v81(90일 삭제) 배포 뒤 서버 GUIDE_ENABLED 와 함께 true.
    AI_ENABLED: 길잡이 대화창(solve/?chat=1)의 AI 상담 — 규칙이 못 알아들은 문장만 서버(guideAI)가 AI 로 '어느 고민인지·문장 속 값·되물을 질문'을 읽어 줘요.
      숫자는 늘 집예보 계산기 결과(AI 가 만들지 않음). false 면 AI 를 부르지 않아요. 운영자 미리 보기: 주소 끝 ?preview=ai(운영자 카카오 간편 로그인 기기만 서버가 받음, 끄기 ?preview=off).
      켜는 날은 서버 tools/agent-backend.gs 의 AI_ENABLED 도 함께 true 로 + 스크립트 속성 ANTHROPIC_API_KEY 필요(없으면 서버가 AI 를 끈 채 규칙 방식으로). 사용량: solve/admin/.
@@ -54,7 +55,7 @@
      켜는 날: node tools/land-launch.js --apply (이 값 + 검색 제외 해제 + 첫 화면 단추·전체 기능 줄·사이트맵, docs/launch_checklist.md). 서버 쪽 설정은 없어요.
    GUARD: 내 전셋집 지킴이(jeonse/guard/ — 등기 변동 감시) 무료 수·가격(대표 승인 2026-11-27 10:59 · 값 확정 11:01).
      freeHomes = 카카오 간편 로그인 회원이 무료로 지킬 수 있는 집 수(1) · freeHomesSubscriber = 모닝 브리핑 구독자는 이만큼 무료(3)
-     extra = 무료 수를 넘는 집 1곳 한 달(30일) 값(900원) · read = '등기 바로 확인'(쉽게 읽는 등기부 포함) 1건 값(1,500원) · maxMonths = 한 번에 신청할 수 있는 최대 달 수.
+     extra = 무료 수를 넘는 집 1곳 한 달(30일) 값(900원) · read = '등기 바로 확인'(쉽게 읽는 등기부 포함) 1건 값(1,500원) · maxMonths = 한 번에 신청할 수 있는 최대 달 수(#86 결제 대행사 심사: 3개월 = 90일까지).
      서버 tools/agent-backend.gs 의 JG_PRICE 도 같은 값으로 바꿔야 해요(무료 수·결제 금액은 서버가 정하고 대조 · node tools/guard-test.js 가 두 값을 비교).
      업체 원가는 서버 JG_VCOST(엔진 docs/pricing_policy.md 원가표). 회원 무료는 서버 GUARD_ENABLED + 업체 키가 있으면 열리고(결제 없음),
      추가 집·등기 바로 확인 결제 버튼은 PAID_OPEN + 서버 GUARD_ENABLED + 업체 키가 모두 있을 때만 열려요.
@@ -83,7 +84,8 @@ window.JDJ_SITE = {
   MOVE_ENABLED: false,
   PROACTIVE_ENABLED: false,
   PRO_TOOLS_ENABLED: false,
-  GUIDE_ENABLED: false,
+  GUIDE_ENABLED: true,
+  GUIDE_LOG: false,
   AI_ENABLED: false,
   VOICE_ENABLED: false,
   LAND_ENABLED: false,
@@ -93,7 +95,7 @@ window.JDJ_SITE = {
   PAY_REVIEW: true,
   ADS_PROTO: false,
   LEADS_ENABLED: false,
-  GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 24 }
+  GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 3, freeMaxMonths: 24 }
 };
 /* 서비스 이름 채우기: 화면의 [data-site-name] 칸은 SITE_NAME, [data-brief-name] 칸은 '{SITE_NAME} 모닝 브리핑'(값이 있으면 뒤에 붙임) */
 (function () {

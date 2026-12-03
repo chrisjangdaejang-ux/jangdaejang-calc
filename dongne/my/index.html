@@ -17,7 +17,7 @@
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/config.js?v=17"></script>
-<script src="../../assets/auth.js?v=11"></script>
+<script src="../../assets/auth.js?v=12"></script>
 <script src="../../assets/savefb.js?v=1"></script>
 <script src="../../assets/reg-zones.js?v=1"></script>
 <script src="../../assets/region-pick.js?v=3"></script>
@@ -25,8 +25,8 @@
 <script src="../../assets/dongne-core.js?v=2"></script>
 <script src="../../assets/billing.js?v=1"></script>
 <script src="../../assets/dongne.js?v=2"></script>
-<script src="../../assets/products.js?v=4"></script>
-<script src="../../assets/tabbar.js?v=8" defer></script>
+<script src="../../assets/products.js?v=5"></script>
+<script src="../../assets/tabbar.js?v=9" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
@@ -143,7 +143,7 @@ select,.f input[type=text],.f input[type=tel],.f input[type=email]{min-height:46
     h += '</div><div class="acts">';
     if (cfg.billing && (me.pay === '카드대기' || me.pay === '시범')) h += (window.JDJ_PRODUCTS ? JDJ_PRODUCTS.box('dongne', { mode: 'info' }) : '') + '<button type="button" class="btn primary" id="cardGo">카드 등록하기</button>';
     if (cfg.billing && (me.pay === '재시도' || me.pay === '실패' || me.pay === '정상')) h += '<button type="button" class="btn" id="cardGo">카드 다시 등록하기</button>';
-    if (cfg.billing && me.pay !== '해지예정') h += '<button type="button" class="btn" id="planGo">' + (me.plan === 'y' ? '월간으로 바꾸기' : '연간으로 바꾸기(2개월 할인)') + '</button>';
+    if (cfg.billing && me.pay !== '해지예정' && me.plan === 'y') h += '<button type="button" class="btn" id="planGo">월간으로 바꾸기</button>';   // #86: 연간(12개월 선결제)은 새로 고를 수 없어요 — 예전 연간 가입자만 월간으로 바꾸기
     h += me.pay === '해지예정' ? '<button type="button" class="btn" id="undoGo">해지 취소</button>' : '<button type="button" class="btn" id="byeGo">해지하기</button>';
     return h + '</div><p style="margin-top:8px">해지는 버튼 한 번이면 바로 돼요. 해지해도 그달 말까지는 지금처럼 보여요.' + (me.founding ? ' 창립 파트너 혜택은 해지하거나 결제가 끊긴 지 30일이 지나면 사라지고 다시 가입해도 돌려받지 못해요.' : '') + '</p><div id="payMsg"></div></section>';
   }
