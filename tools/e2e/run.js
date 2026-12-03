@@ -668,7 +668,7 @@ JOURNEYS.tswitch = async function (page, v, mock) {
   await page.locator('#costSeg [data-cost="all"]').click(); await sleep(400);
   ok(/중개보수·이사비를 뺀 금액으로 찾아요/.test(await txt(page, '#res')), "'이사 비용까지 포함해서 찾기' → 내 예산 칸 문구가 바뀜");
   await page.locator('#costSeg [data-cost="dep"]').click(); await sleep(300);
-  ok(/중개보수\(상한[^)]*\) [\d억만 ,원]+/.test(r) && /이사비 300만 원/.test(r) && /(이사에 새로 드는 돈|이사하고 남는 돈)/.test(r), '카드마다 이사에 드는 돈(보증금 차액·중개보수·이사비)');
+  ok(/중개보수\(상한·부가세 포함\) [\d억만 ,원]+/.test(r) && /이사비 300만 원/.test(r) && /(이사에 새로 드는 돈|이사하고 남는 돈)/.test(r), '카드마다 이사에 드는 돈(보증금 차액·중개보수·이사비)');
   ok(/주차 대수 자료가 아직 없어/.test(r) && /반려동물 허용 여부는 공개 자료가 없어요/.test(r), '주차·반려동물: 자료 없음 안내(걸러 내는 척하지 않음)');
   ok(/대중교통: 역 거리 두 배/.test(r) && /자녀 중·고: 학군 두 배/.test(r), '통근수단·가구 형태에 맞춘 무게 안내');
   ok(await page.locator('#res .cand').count() > 0, '더 나은 집 카드가 하나 이상');
