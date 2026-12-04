@@ -279,7 +279,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   function detail(z) {
     const tl = R.timeline(z, D).map(r => `<li class="${r.est ? 'est' : ''}"><b>${esc(r.name)}</b> ${esc(r.at)}${r.est ? (r.ok ? ' <span class="bd ok">맞힌 기록 있음</span>' : ' <span class="bd ref">참고</span>') : ''}${r.plain ? `<small>${esc(r.plain)}</small>` : ''}</li>`).join('');
     let h = `<div class="det"><h4>단계 이력(실제 날짜)</h4>${tl ? `<ul class="tl">${tl}</ul>` : '<p class="note">원자료에 단계 날짜가 없어요.</p>'}`;
-    if (z.t !== 'nt') h += `<p class="note">날짜: 서울시 정비사업 추진현황(${esc(R.ym(D.asof))} 기준) — 인가 날짜는 처음 받은 날 기준이에요.</p>`;
+    if (z.t !== 'nt') { const am = RC && RC.monthsIn ? RC.monthsIn(D.asof, new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) : null; h += `<p class="note">날짜: 서울시 정비사업 추진현황(${esc(R.ym(D.asof))} 기준${am ? ', ' + am + '개월 전' : ''}) — 인가 날짜는 처음 받은 날 기준이에요.${am != null && am >= 3 ? ` <b style="color:#8A4B00">그 뒤 바뀐 단계는 반영되지 않았을 수 있어요 — <a href="${JB.SITE}villa/z/${encodeURIComponent(RC.slug(z.id))}/#zs-gosi">구역 페이지 고시 목록</a>·구청에서 확인해 주세요.</b>` : ''}</p>`; }
     else if (z.srcs && z.srcs.length) h += `<p class="note">출처: ${z.srcs.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">발표·보도 ${i + 1} ↗</a>`).join(' · ')}</p>`;
     const s = R.speed(z, D);
     if (s.state === 'est') h += `<h4>착공 예상은 어떻게 나왔나요</h4><p class="note">${esc(s.who)} 구역 기준이에요. ${esc(s.why)}</p>`;

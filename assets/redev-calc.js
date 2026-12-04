@@ -2,7 +2,7 @@
    (화면: villa/calc/ · villa/z/ — node tools/redev-calc-test.js 로 확인)
    원칙: 집예보가 가정값을 넣지 않아요. 계산은 사용자가 넣은 숫자로만 하고, 완공 뒤 가치 범위는
          가까운 새 아파트의 실제 거래(국토교통부 실거래, data/price/{구}.json)로만 만들어요(거래가 없으면 범위 없음).
-   금액 단위: 만원. window.JDJ_RCALC = { money, calc, sens, comps, afterRange, rights, slug, slugs, monthsIn, won } */
+   금액 단위: 만원. window.JDJ_RCALC = { money, calc, sens, comps, afterRange, rights, slug, slugs, monthsIn, fresh, won } */
 (function (root) {
   'use strict';
   var LAW = {
@@ -190,7 +190,19 @@
     return m >= 0 ? m : null;
   }
 
-  var api = { money: money, calc: calc, sens: sens, comps: comps, afterRange: afterRange, rights: rights, regReady: regReady, slug: slug, slugs: slugs, monthsIn: monthsIn, won: won, num: num, LAW: LAW, median: median, trades: trades };
+  /** 단계 자료 신선도(C3): 구역 단계 값의 원천 기준일(asof)이 오늘에서 몇 개월 전인지 + 그 기준일 뒤 고시 건수.
+      z: 구역 상세 자료(st.s 가 가리키는 src 의 dk==='asof' 인 d), today 'YYYY-MM-DD'.
+      반환 { d:'YYYYMM'|'YYYY-MM-DD', name, months, level:'ok'|'old'|'stale', after:n } 또는 null(기준일 없음).
+      ok: 3개월 미만 · old: 3~5개월 · stale: 6개월 이상(단계가 바뀌었을 수 있으니 고시 확인 권유) */
+  function fresh(z, today) {
+    var s = z && z.src && z.st && z.src[z.st.s];
+    if (!s || s.dk !== 'asof' || !s.d) return null;
+    var m = monthsIn(s.d, today); if (m == null) return null;
+    var a = String(s.d).replace(/-/g, ''), end = a.length >= 8 ? a.slice(0, 8) : a.slice(0, 6) + '99';
+    var after = (z.gosi || []).filter(function (g) { var d = String((g && g.d) || '').replace(/-/g, ''); return /^\d{8}/.test(d) && d.slice(0, 8) > end; }).length;
+    return { d: s.d, name: s.name || '', months: m, level: m >= 6 ? 'stale' : m >= 3 ? 'old' : 'ok', after: after };
+  }
+  var api = { money: money, calc: calc, sens: sens, comps: comps, afterRange: afterRange, rights: rights, regReady: regReady, slug: slug, slugs: slugs, monthsIn: monthsIn, fresh: fresh, won: won, num: num, LAW: LAW, median: median, trades: trades };
   root.JDJ_RCALC = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
