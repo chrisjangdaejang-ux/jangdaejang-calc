@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" type="image/png" href="../../assets/icons/favicon-48.png">
+<link rel="apple-touch-icon" href="../../assets/icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="집예보">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="../../assets/pwa.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=3" defer></script>
+<title>대출 갈아타기 손익 — 중도상환수수료까지 넣은 이자 절약액·손익분기 | 집예보</title>
+<link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/loan/refi/">
+<meta name="description" content="지금 대출을 더 낮은 금리로 갈아타면 실제로 얼마가 남는지 계산해요. 중도상환수수료·인지세·기타 비용을 빼고, 몇 달 만에 본전인지, 수수료가 끝날 때까지 기다리는 게 나은지도 비교해요. 입력한 숫자는 이 기기 밖으로 보내지 않아요.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="집예보">
+<meta property="og:title" content="대출 갈아타기 손익 — 수수료 빼고 얼마 남나">
+<meta property="og:description" content="중도상환수수료·인지세까지 넣은 대출 갈아타기 손익과 본전 시점을 계산해요.">
+<meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/loan/refi/">
+<meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/tax.png">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<script>window.JDJ_CONFIG = { tool:'loan', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
+<script src="../../assets/track.js?v=3"></script>
+<script src="../../assets/stat.js?v=8"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/aplus.css?v=50">
+<script src="../../assets/nw.js?v=1" defer></script>
+<script src="../../assets/back.js?v=8" defer></script>
+<script src="../../assets/tabbar.js?v=9" defer></script>
+<style>
+.wrap{max-width:560px;margin:0 auto;padding:0 0 40px}
+[hidden]{display:none!important}
+.hero{padding:14px 20px 4px;display:flex;flex-direction:column;gap:8px}
+.hero h1{margin:0;font-size:26px;line-height:1.3}
+.hero p{margin:0;font-size:16px;color:var(--sub);line-height:1.6}
+.q{margin:16px 20px 0;padding:20px 18px;border-radius:20px;background:var(--gray);display:flex;flex-direction:column;gap:12px}
+.q .meta{display:flex;justify-content:space-between;font-size:14px;color:var(--sub2)}
+.q .meta b{color:var(--blue)}
+.q .ql{font-size:21px;font-weight:700;letter-spacing:-.4px;line-height:1.4;margin:0}
+.q .sl{font-size:15px;font-weight:700;color:var(--sub);margin:4px 0 -4px}
+.opts{display:grid;gap:8px}
+.opts.c2{grid-template-columns:1fr 1fr}
+.opt{display:block;width:100%;text-align:left;font:inherit;font-size:16px;font-weight:700;padding:12px 14px;border:2px solid #fff;background:#fff;border-radius:14px;cursor:pointer;color:var(--text);min-height:52px}
+.opt small{display:block;font-size:13.5px;font-weight:500;color:var(--sub2);line-height:1.45}
+.opt.on{border-color:var(--blue);background:var(--blue-l)}
+.opt.on small{color:var(--blue)}
+.help{font-size:14px;color:var(--sub2);line-height:1.6}
+.err{font-size:14px;color:var(--neg);font-weight:700}.err:empty{display:none}
+.nav{display:flex;gap:8px}
+.nav .btn{min-height:54px;border-radius:16px;font-size:17px}
+.nav .prev{flex:0 0 96px;background:#fff}.nav .next{flex:1}
+.box{display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:6px 14px;border:2px solid transparent}
+.box:focus-within{border-color:var(--blue)}
+.box input,.box select{border:0;outline:none;font:inherit;font-size:19px;font-weight:700;flex:1;min-width:0;color:var(--text);background:transparent;min-height:44px;box-shadow:none;padding:0}
+.box span{font-size:16px;font-weight:700;color:var(--sub);white-space:nowrap}
+.conv{font-size:14px;color:var(--blue);font-weight:700;min-height:1em;margin-top:-4px}
+.tog{display:flex;align-items:center;gap:10px;font-size:15.5px;font-weight:700;background:#fff;border-radius:14px;padding:12px 14px;min-height:52px;cursor:pointer;line-height:1.45}
+.tog input{width:20px;height:20px;flex:none}
+.sec{margin:16px 20px 0}
+.card{border:1px solid var(--line);border-radius:18px;background:#fff;padding:16px}
+.card h2{margin:0 0 4px;font-size:18px}
+.law{font-size:13.5px;color:var(--sub3);line-height:1.6}
+.law a{color:var(--sub2)}
+.notice{margin:18px 20px 0;font-size:13.5px;color:var(--sub2);line-height:1.6;background:var(--gray2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.backbar{margin:14px 20px 0}
+.backbar a{font-size:15px;color:var(--sub2);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.chip{display:inline-flex;align-items:center;font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.chip.in{background:#E9ECF1;color:#191F28}.chip.out{background:var(--pos-l);color:var(--pos)}.chip.check{background:#FFF4E0;color:#A15C07}
+.foot2{margin:24px 0 0}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#fff;border-radius:14px;padding:4px}
+.seg2 button{font:inherit;font-size:16px;font-weight:700;min-height:48px;border:0;border-radius:11px;background:transparent;color:var(--sub);cursor:pointer}
+.seg2 button.on{background:var(--blue);color:#fff}
+.fl label,.fl .lb{display:block;font-size:14.5px;font-weight:700;color:var(--sub);margin-bottom:4px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.f2>*{min-width:0}
+.box input[type=date]{font-size:17px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--line2)}
+.tl li:first-child{border-top:0}
+.tl .d{font-weight:900;font-size:15px;font-variant-numeric:tabular-nums;line-height:1.35}
+.tl .d small{display:block;font-size:13px;font-weight:700;color:var(--sub2)}
+.tl .d small.soon{color:#A15C07}
+.tl b{font-size:16px;line-height:1.45;display:block}
+.tl p{margin:4px 0 0;font-size:14.5px;line-height:1.6;color:var(--sub)}
+.tl .k{display:inline-flex;font-size:12.5px;font-weight:800;border-radius:999px;padding:2px 9px;margin-top:6px}
+.tl .k.law{background:#FDECEC;color:#B42318}.tl .k.tip{background:#E9ECF1;color:#3E4754}
+.tl li.past{opacity:.55}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.xl{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:#fff;text-decoration:none;color:var(--text);min-height:64px;margin-top:8px}
+.xl b{display:block;font-size:16px}.xl small{display:block;font-size:14px;color:var(--sub2);line-height:1.5}.xl .go{margin-left:auto;color:#B0B8C1;font-size:20px}
+</style>
+<style>
+.res{margin:16px 20px 0}
+.big{font-size:30px;font-weight:900;letter-spacing:-.6px;line-height:1.25;margin:4px 0}
+.big.pos{color:var(--pos)}.big.neg{color:var(--neg)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px 12px;font-size:15.5px;margin-top:10px}
+.kv dt{color:var(--sub)}.kv dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.kv .tot{border-top:1px solid var(--line2);padding-top:8px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pills button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid #fff;background:#fff;color:var(--sub);cursor:pointer}
+.pills button.on{border-color:var(--blue);background:var(--blue-l);color:var(--blue)}
+.f3{display:grid;grid-template-columns:1fr 1fr;gap:8px}.f3>*{min-width:0}
+@media(min-width:720px){.wrap{max-width:720px}.f3{grid-template-columns:1fr 1fr 1fr}}
+.verdict{font-size:16.5px;line-height:1.6;margin:8px 0 0}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>집예보</a>
+  <div class="badge plain">대출 한도</div>
+</header>
+<main class="wrap">
+  <div class="backbar"><a href="../">‹ 대출 한도로</a></div>
+  <div class="hero">
+    <div class="eyebrow">대출 갈아타기 손익 · 규칙 확인 2026년 12월 4일</div>
+    <h1>금리 낮은 대출로 바꾸면<br><em>수수료 빼고 얼마 남는지</em> 알려 드려요</h1>
+    <p>중도상환수수료·인지세·그 밖의 비용을 먼저 빼고, 앞으로 아끼는 이자와 비교해요. 몇 달 만에 본전이 되는지, 수수료가 끝날 때까지 기다리는 게 나은지도 보여 드려요.</p>
+  </div>
+  <div class="q" id="form">
+    <div class="f3">
+      <div class="fl"><label for="bal">남은 대출금</label><div class="box"><input id="bal" inputmode="numeric" value="30000"><span>만 원</span></div><div class="conv" id="balC"></div></div>
+      <div class="fl"><label for="cur">지금 금리</label><div class="box"><input id="cur" inputmode="decimal" value="4.5"><span>%</span></div></div>
+      <div class="fl"><label for="nw">새 대출 금리</label><div class="box"><input id="nw" inputmode="decimal" value="3.9"><span>%</span></div></div>
+      <div class="fl"><label for="yrs">남은 기간</label><div class="box"><input id="yrs" inputmode="numeric" value="25"><span>년</span></div></div>
+      <div class="fl"><label for="ela">대출 받은 지</label><div class="box"><input id="ela" inputmode="numeric" value="12"><span>개월</span></div></div>
+      <div class="fl"><label for="typ">갚는 방식</label><div class="box"><select id="typ"><option value="eq">원리금균등</option><option value="pr">원금균등</option><option value="bl">만기일시</option></select></div></div>
+    </div>
+    <div class="fl"><span class="lb">중도상환수수료율 <small style="font-weight:500">(약정서·은행 앱에 적힌 값)</small></span>
+      <div class="pills" id="feeP" role="group" aria-label="중도상환수수료율"><button type="button" data-v="0">없음</button><button type="button" data-v="0.6" class="on">0.6%</button><button type="button" data-v="0.8">0.8%</button><button type="button" data-v="1.2">1.2%</button><button type="button" data-v="1.4">1.4%</button></div>
+      <p class="help" style="margin:6px 0 0">2025년 1월 13일 이후 맺은 대출은 은행 주택담보대출 평균이 0.5~0.7%대로 내려갔고, 그 전에 맺은 대출은 1.2~1.4%가 많았어요. 대출 받고 3년이 지나면 수수료가 없어요.</p></div>
+    <div class="fl"><span class="lb">앞으로 이 대출을 얼마나 더 갖고 있을까요</span>
+      <div class="pills" id="horP" role="group" aria-label="보유 기간"><button type="button" data-v="12">1년</button><button type="button" data-v="36">3년</button><button type="button" data-v="60" class="on">5년</button><button type="button" data-v="120">10년</button><button type="button" data-v="0">끝까지</button></div></div>
+    <div class="fl"><label for="oth">그 밖의 비용 (선택: 감정평가·말소·법무사 등)</label><div class="box"><input id="oth" inputmode="numeric" value="0"><span>만 원</span></div></div>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+  <div id="out" hidden>
+    <div class="res card" id="sum"></div>
+    <div class="res card" id="det"></div>
+    <div class="res card" id="wait" hidden></div>
+    <div class="sec" id="next">
+      <a class="xl" href="../" data-track="refi_to_loan"><span><b>새 대출 한도 다시 보기</b><small>갈아타기는 새 대출이라 DSR·LTV를 다시 심사해요</small></span><span class="go" aria-hidden="true">›</span></a>
+      <a class="xl" href="../checklist/" data-track="refi_to_checklist"><span><b>잔금일 체크리스트</b><small>대출 신청·등기 기한을 날짜로</small></span><span class="go" aria-hidden="true">›</span></a>
+    </div>
+  </div>
+  <p class="notice">계산은 매달 남은 원금 × 금리 ÷ 12로 이자를 셈한 추정이에요. 변동금리는 앞으로 금리가 그대로라고 보고 계산했어요. 중도상환수수료는 '상환금액 × 수수료율 × 남은 수수료 기간 ÷ 3년'으로 셈했는데, 은행마다 날짜 단위·면제 한도(매년 일부 면제 등)가 달라 약정서가 기준이에요. 인지세는 은행과 반씩 내는 것으로 봤어요. 갈아탈 때 한도가 줄 수 있으니 새 은행 심사 결과를 꼭 확인하세요. 입력한 숫자는 이 기기 밖으로 보내지 않아요.</p>
+</main>
+<footer class="foot notice foot2" style="border-radius:0;border-left:0;border-right:0">근거: <a href="https://www.law.go.kr/법령/금융소비자보호법" target="_blank" rel="noopener">금융소비자보호법 제20조 제1항 제4호</a>(대출일부터 3년 안에 갚을 때만 중도상환수수료), <a href="https://www.fsc.go.kr/edu/news/83839" target="_blank" rel="noopener">금융위원회 보도자료 2025.1.9</a>(1월 13일부터 실제 비용 안에서만), <a href="https://www.law.go.kr/법령/인지세법" target="_blank" rel="noopener">인지세법 제3조</a><br>★ 집예보 · <a href="../">대출 한도 계산</a></footer>
+<script src="../../assets/refi-core.js?v=1"></script>
+<script>
+(function(){
+  'use strict';
+  const R = window.JDJ_REFI, $ = id => document.getElementById(id);
+  const won = v => { v = Math.round(v); const s = v < 0 ? '−' : ''; v = Math.abs(v); const e = Math.floor(v / 1e8), m = Math.round((v % 1e8) / 1e4); if (e && m) return s + e + '억 ' + m.toLocaleString() + '만 원'; if (e) return s + e + '억 원'; if (m) return s + m.toLocaleString() + '만 원'; return s + v.toLocaleString() + '원'; };
+  const num = id => { const x = parseFloat(String($(id).value).replace(/[^0-9.]/g, '')); return isFinite(x) ? x : NaN; };
+  const QS = new URLSearchParams(location.search);
+  const st = { fee: 0.6, hor: 60 };
+  [['bal', 'b'], ['cur', 'c'], ['nw', 'n'], ['yrs', 'y'], ['ela', 'e']].forEach(([id, k]) => { const v = QS.get(k); if (v && isFinite(+v)) $(id).value = v; });
+  function pills(id, key) { $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[key] = +b.dataset.v; $(id).querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); run(); }); }
+  pills('feeP', 'fee'); pills('horP', 'hor');
+  ['bal', 'cur', 'nw', 'yrs', 'ela', 'typ', 'oth'].forEach(id => $(id).addEventListener('input', run));
+  let LAST = null;
+  function run() {
+    $('err').textContent = '';
+    const bal = num('bal') * 1e4, yrs = num('yrs');
+    $('balC').textContent = bal > 0 ? won(bal) : '';
+    const o = { balance: bal, curRate: num('cur'), newRate: num('nw'), months: Math.round(yrs * 12), type: $('typ').value, feeRate: st.fee, elapsed: num('ela') || 0, otherCost: (num('oth') || 0) * 1e4, horizon: st.hor };
+    if (!(bal > 0) || !(yrs > 0) || !(o.curRate >= 0) || !(o.newRate >= 0)) { $('out').hidden = true; $('err').textContent = bal > 0 || !$('bal').value ? '' : '숫자를 확인해 주세요.'; return; }
+    if (o.curRate > 30 || o.newRate > 30) { $('out').hidden = true; $('err').textContent = '금리는 연 % 숫자로 넣어 주세요(예: 4.5).'; return; }
+    const W = R.waitCompare(o), r = W.now; LAST = r;
+    const hl = st.hor ? (st.hor / 12) + '년' : '남은 기간 끝까지';
+    const cls = r.verdict === 'gain' ? 'pos' : r.verdict === 'loss' ? 'neg' : '';
+    const head = r.verdict === 'gain' ? '갈아타면 ' + hl + ' 동안 <b>' + won(r.net) + '</b> 아껴요' : r.verdict === 'loss' ? '지금 갈아타면 ' + hl + ' 동안 <b>' + won(-r.net) + '</b> 손해예요' : hl + ' 동안 거의 본전이에요';
+    $('sum').innerHTML = '<h2>' + hl + ' 기준 손익</h2><div class="big ' + cls + '">' + (r.net >= 0 ? '+' : '') + won(r.net) + '</div><p class="verdict">' + head + '.' +
+      (r.breakEven ? (r.breakEven <= r.horizon ? ' 비용은 <b>' + r.breakEven + '개월</b> 만에 아낀 이자로 메워져요.' : ' 적어도 <b>' + r.breakEven + '개월</b>은 갖고 있어야 본전이에요.') : ' 새 금리가 높거나 같아서 비용을 메우지 못해요.') +
+      (o.type !== 'bl' ? ' 첫 달 납입액은 ' + won(r.payCur) + ' → ' + won(r.payNew) + ' (' + (r.monthlyDiff >= 0 ? '−' : '+') + won(Math.abs(r.monthlyDiff)) + ').' : ' 매달 이자는 ' + won(r.payCur) + ' → ' + won(r.payNew) + '.') + '</p>';
+    $('det').innerHTML = '<h2>계산 내용</h2><dl class="kv">' +
+      '<dt>아끼는 이자 (' + hl + ')</dt><dd>' + won(r.saved) + '</dd>' +
+      '<dt>중도상환수수료' + (r.feeFree ? ' (3년 지나 없음)' : ' (남은 ' + r.feeLeft + '개월분)') + '</dt><dd>−' + won(r.fee) + '</dd>' +
+      '<dt>인지세 내 몫 (전체 ' + won(r.stampTotal) + '의 절반)</dt><dd>−' + won(r.stamp) + '</dd>' +
+      (r.other ? '<dt>그 밖의 비용</dt><dd>−' + won(r.other) + '</dd>' : '') +
+      '<dt class="tot">남는 돈</dt><dd class="tot">' + won(r.net) + '</dd></dl>' +
+      '<p class="law">출처: <a href="' + R.SRC.fee.url + '" target="_blank" rel="noopener">' + R.SRC.fee.nm + ' ↗</a> · <a href="' + R.SRC.feeReform.url + '" target="_blank" rel="noopener">' + R.SRC.feeReform.nm + ' ↗</a> · ' + R.SRC.stamp.nm + '</p>';
+    const w = W.wait;
+    if (w && r.fee > 0) {
+      const better = w.net > r.net;
+      $('wait').innerHTML = '<h2>수수료가 끝나는 ' + w.months + '개월 뒤에 갈아타면?</h2><p class="verdict">수수료 ' + won(w.feeSaved) + '는 아끼지만, 기다리는 동안 이자 ' + won(w.lostSaving) + '를 더 내요. 같은 기간으로 보면 ' +
+        (better ? '<b>기다리는 편이 ' + won(w.net - r.net) + ' 더 나아요</b>.' : '<b>지금 갈아타는 편이 ' + won(r.net - w.net) + ' 더 나아요</b>.') + ' (그때 새 금리가 지금과 같다고 본 계산이에요.)</p>';
+      $('wait').hidden = false;
+    } else $('wait').hidden = true;
+    $('out').hidden = false;
+  }
+  run();
+  window.JDJ_REFI_UI = { run, last: () => LAST };
+})();
+</script>
+</body>
+</html>
