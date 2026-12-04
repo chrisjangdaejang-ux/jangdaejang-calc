@@ -59,6 +59,7 @@ check('전세가율 모름(null·받는 중)은 구간을 고르면 빠지고, �
   check('전세가율 80% 이상 → 맞는 평형 없음', C.pick(d, months, { jr: 'j80', jrOf }), null, '');
   check('전세가율 구간 + 소형 필터 함께', C.pick(d, months, { size: 's', jr: 'j6080', jrOf }), null, '두 조건 모두 맞아야');
   const MP = fs.readFileSync(path.join(__dirname, '..', 'map', 'index.html'), 'utf8');
+  check('지도: 단지 카드도 지도에 보인 평형(전세가율 필터 포함)으로 열림', MP.includes('|| C.pick(d, IX.months, FOPT()) || C.pick(d, IX.months, { size: S.size, price: S.price })'), true, 'Codex P2(웹 PR #30): openCard 가 전세가율 필터를 무시하던 문제');
   check('지도: 세대수·전세가율 칸이 주소(hh·jg)에 남음', [MP.includes("p.set('hh', S.hh)"), MP.includes("p.set('jg', S.jg)"), MP.includes('id="fHh"'), MP.includes('id="fJr"')], [true, true, true, true], 'map/index.html saveUrl·drawControls');
 }
 

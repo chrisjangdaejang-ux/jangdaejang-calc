@@ -1265,7 +1265,7 @@ function reveal(lat, lng){
 }
 function closeSheet(){ $('sheet').hidden = true; document.body.classList.remove('has-sheet'); SEL = null; render(); }
 function openCard(d, band, keep){
-  const b = (band && d.bands.find(u => u[3] === band) ? C.bandInfo(d.bands.find(u => u[3] === band), IX.months) : null) || C.pick(d, IX.months, { size: S.size, price: S.price }) || C.bandInfo(d.bands[0], IX.months);
+  const b = (band && d.bands.find(u => u[3] === band) ? C.bandInfo(d.bands.find(u => u[3] === band), IX.months) : null) || C.pick(d, IX.months, FOPT()) || C.pick(d, IX.months, { size: S.size, price: S.price }) || C.bandInfo(d.bands[0], IX.months);   // 지도에 보인 평형(세대수·전세가율 필터 포함)을 카드도 그대로 — 안 맞으면 예전처럼 평형·가격만
   SEL = { d, band: b.band };
   if (!keep) render();
   setTimeout(() => cardJr(d, b), 0);
