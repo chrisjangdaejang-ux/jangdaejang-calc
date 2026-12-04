@@ -37,6 +37,7 @@ function moneyAudit(msgs, trace, userVals) {
   const walk = v => { if (typeof v === 'number' && isFinite(v)) { ok.add(won(Math.round(v))); ok.add(won(-Math.round(v)).replace(/^-/, '')); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
   walk(trace.vals); (userVals || []).forEach(walk);
   ok.add('12억 원');   // 1세대 1주택 비과세 기준(소득세법 제89조 — 법 숫자)
+  ok.add('14억 원');   // 2027년분~ 실거주 1주택 종부세 공제(종합부동산세법 개정 — 법 숫자, 문장은 tax-engine compTax 공제액에서 만듦)
   const rx = /(\d+억(?: [\d,]+만)? 원|[\d,]+만 원)/g, bad = [];
   for (const m of msgs) { const s = JSON.stringify(m.hy || {}); let x; while ((x = rx.exec(s))) if (!ok.has(x[1])) bad.push(x[1]); }
   return bad;
@@ -78,7 +79,7 @@ function moneyAudit(msgs, trace, userVals) {
   check('가리기: 넘기는 칸은 문장·대화·이어 묻는 칸 이름·도구 이름·기준일뿐(기기 번호·관심 목록 없음)', Object.keys(mock.last).sort().join(',') === 'pending,text,today,tools,turns');
 
   /* ---------- ③ 허용 도구 목록 ---------- */
-  for (const n of ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'chungyak', 'redev_stage']) check(`도구 목록: ${n}`, TL.NAMES.indexOf(n) >= 0);
+  for (const n of ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'comp_tax', 'chungyak', 'redev_stage']) check(`도구 목록: ${n}`, TL.NAMES.indexOf(n) >= 0);
   check('도구: 목록 밖 거부(send_email)', TL.checkCall({ tool: 'send_email', args: {} }).why === 'tool');
   check('도구: __proto__·constructor 거부', TL.checkCall({ tool: '__proto__', args: {} }).ok === false && TL.checkCall({ tool: 'constructor', args: {} }).ok === false);
   check('도구: 금액이 글자면 거부', TL.checkCall({ tool: 'loan_limit', args: { price: '9억' } }).why === 'args');
@@ -142,7 +143,17 @@ function moneyAudit(msgs, trace, userVals) {
   const nx = r2.msgs.find(m => m.hy && m.hy.kind === 'next');
   check('흐름①-2: 다음 행동 버튼(비교·갈아타기 계산·양도세)', nx && nx.hy.links.length === 3 && nx.hy.links.some(l => l.href === 'switch/'));
   const due = AS.dueFrom(nx.card, TODAY);
-  check('흐름①-2: [챙겨 줘] — 내 비서 dueFrom 이 날짜를 찾음(토지거래허가 지정 기한)', due.length === 1 && due[0].d === '2026-12-31', due);
+  check('흐름①-2: [챙겨 줘] — 내 비서 dueFrom 이 날짜를 찾음(토지거래허가 지정 기한 먼저, 종부세 과세기준일 다음)', due.length === 2 && due[0].d === '2026-12-31' && due[1].d === '2027-06-01' && /종부세/.test(due[1].t), due);
+  { const vb = vars.items.find(v => /가진 동안/.test(v.t));
+    check('흐름①-2: 놓친 변수 — 종부세 개정(#167): 살 집이 12억 넘으면 실거주 14억·비거주 12억 공제를 짚고 금액은 만들지 않음', vb && /종부세/.test(vb.d) && vb.d.indexOf('14억 원') >= 0 && vb.d.indexOf('12억 원') >= 0 && /공시가격을 알려 주시면/.test(vb.d) && /국회 통과/.test(vb.src), vb); }
+  /* comp_tax 도구 = tax-engine compTax 그대로(공시가격은 사용자가 말한 값만) */
+  for (const [a, p] of [[{ price: 160000, year: 2027, resident: 'y' }, { year: 2027, resident: true }], [{ price: 160000, year: 2027, resident: 'n' }, { year: 2027, resident: false }], [{ price: 200000, age: 65, years: 10 }, { age: 65, years: 10 }], [{ price: 200000, year: 2027, resident: 'y', age: 65, years: 10 }, { year: 2027, resident: true, age: 65, years: 10 }]]) {
+    const r = await TL.run({ tool: 'comp_tax', args: a }, E), d = T.compTax(Object.assign({ prices: [a.price * 1e4], one: true }, p));
+    check(`도구: 종부세 comp_tax = compTax (${JSON.stringify(a)})`, r.ok && r.value.total_won === d.total && r.value.lowerBound === !!d.lowerBound, [r.value, d.total]);
+  }
+  { const r = await TL.run({ tool: 'comp_tax', args: { price: 130000, year: 2027, resident: 'y' } }, E), r2b = await TL.run({ tool: 'comp_tax', args: { price: 130000, year: 2027 } }, E);
+    check('도구: 종부세 — 공시 13억 실거주는 2027년분 없음, 실거주 모르면 12억 공제로 계산하고 되묻기 표시', r.ok && r.value.none && r.value.total === 0 && r2b.value.total > 0 && r2b.value.askResident && r2b.value.lowerBound, [r.value, r2b.value]); }
+  check('도구: 종부세 — 공시가격 없으면 거부(시세로 짐작하지 않음)', TL.checkCall({ tool: 'comp_tax', args: { year: 2027 } }).why === 'args');
   check('흐름①-2: 맞춤 소식용 단지(살 집) 표시', nx.dj && nx.dj.code === '11710' && nx.dj.apt === '주공아파트 5단지');
   check('흐름①-2: 금액 감사(도구 결과 값만)', moneyAudit(r2.msgs, r2.trace, [r2.hst.slots]).length === 0, moneyAudit(r2.msgs, r2.trace, [r2.hst.slots]));
   check('흐름①-2: 권유 말 없음', !G.BAD.test(allText(r2.msgs)));

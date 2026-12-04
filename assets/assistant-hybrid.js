@@ -189,12 +189,29 @@
     const ln1 = await need1(R, 'ln1', { tool: 'loan_limit', args: { price: buy, code: B.code, own: 'one', income: s.income } }, E, log);
     const tt = E.T.tempTwoDeadline(tx.value.acqDate, tx.value.saleAdj, E.today, rg.ok && rg.value.adj);
     vars.push({ t: '먼저 팔까, 먼저 살까', d: `먼저 팔면 대출 최대 ${won(ln.value.max)}(무주택), 먼저 사면 ${won(ln1.ok ? ln1.value.max : 0)}(기존 집 처분 조건)이에요. 먼저 사면 ${J(nA, '을/를')} 새 집 잔금일부터 ${tt.years}년 안에 팔아야 비과세·대출 약정을 지켜요.`, src: '대출 규칙·소득세법 시행령 제155조' });
-    vars.push({ t: '살 때 세금·비용', d: `${J(nB, '을/를')} 사면 취득세(세율 ${Math.round(at.value.rate * 10000) / 100}%) ${J(won(at.value.total), '과/와')} 중개보수 ${J(won(fd.value.buyFee), '이/가')} 더 들어요 — 위 계산에 넣었어요.`, src: '지방세법 제11조' });
+    const buyV = { t: '살 때 세금·비용', d: `${J(nB, '을/를')} 사면 취득세(세율 ${Math.round(at.value.rate * 10000) / 100}%) ${J(won(at.value.total), '과/와')} 중개보수 ${J(won(fd.value.buyFee), '이/가')} 더 들어요 — 위 계산에 넣었어요.`, src: '지방세법 제11조' };
+    /* 종부세 개정(엔진 #167 — tax-engine 과세 연도 규칙표 CPT_RULES): 공시가격은 보통 시세보다 낮아, 사는 가격이 12억 원 이하면 1주택 종부세는 없음 → 12억 넘을 때만 짚음.
+       공시가격을 모르니 금액은 만들지 않고 규칙(실거주 14억·비거주 12억)과 계산 화면만 — 금액은 comp_tax 도구(공시가격을 받으면) */
+    const cr = E.T.CPT_RULES && E.T.compTax && E.T.CPT_RULES.find(r => r.id !== 'cpt-now' && r.from === 2027);
+    let cptDue = null;
+    if (cr) {
+      /* 공제액도 엔진에서(규칙표가 바뀌면 문장도 따라 바뀜) — 만원 */
+      const dedOf = (year, resident) => Math.round(E.T.compTax({ prices: [1e4], one: true, year, resident }).ded / 1e4);
+      const dIn = dedOf(cr.from, true), dOut = dedOf(cr.from, false), dNow = dedOf(2026);
+      if (buy > dOut) {
+        buyV.t = '살 때·가진 동안 세금';
+        buyV.d += ` 가진 동안에는 종부세도 봐야 해요: ${cr.from}년분부터 1주택은 공시가격 기준 실제로 살면 ${won(dIn)}, 안 살고 세를 주면 ${won(dOut)}까지 종부세가 없어요(지금은 ${dNow === dOut ? '둘 다 ' : ''}${won(dNow)}). 사는 가격이 ${won(buy)}이라 공시가격이 ${won(dOut)}을 넘을 수 있어요 — 공시가격을 알려 주시면 ${cr.from - 1}년분·${cr.from}년분을 나란히 계산해 드려요.`;
+        buyV.src += ` · 종합부동산세법 개정(${cr.status === 'passed' ? '국회 통과 2026.12.2 — 공포·시행령으로 다시 확인' : '확정'})`;
+        cptDue = { d: `${cr.from}-06-01`, t: `종부세 과세기준일 — ${cr.from}년분부터 실거주 1주택 공제 ${won(dIn)}` };
+      }
+    }
+    vars.push(buyV);
     if (rg.ok && rg.value.thp) {
       vars.push({ t: '토지거래허가구역', d: `${B.dong} 아파트는 토지거래허가구역이에요${rg.value.thp.until ? `(${T.isoKo(rg.value.thp.until)}까지 지정)` : ''}. 구청 허가를 받아야 살 수 있고, 허가받은 대로 직접 살아야 해요 — 세입자가 있는 채로 사기 어려워요.`, src: (rg.src[0] && rg.src[0].t) || '' });
       if (rg.value.thp.until && rg.value.thp.until > E.today) due.push({ d: rg.value.thp.until, t: '토지거래허가구역 지정 기한 — 연장 발표 확인' });
     }
     if (rg.ok && rg.value.ovh) vars.push({ t: '재건축 조합원 자격', d: '투기과열지구 재건축 단지는 조합설립인가 뒤에 사면 조합원이 못 될 수 있어요. 사기 전에 구역 단계와 예외 조건을 꼭 확인하세요.', src: '도시 및 주거환경정비법 제39조' });
+    if (cptDue) due.push(cptDue);   // 토지거래허가 기한 등 더 가까운 날 뒤에
     msgs.push({ hy: { kind: 'vars', tag: '놓치기 쉬운 것', head: '결정 전에 함께 보세요', items: vars.slice(0, 4), asOf: [rg.ok ? rg.asOf : ''].filter(Boolean) } });
     const cmpHref = E.cmpHref ? E.cmpHref(A, B) : 'ask/';
     msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '두 단지 나란히 비교', href: cmpHref }, { t: '갈아타기 계산(먼저 팔기·먼저 사기)', href: 'switch/' }, { t: '양도세 자세히', href: 'tax/' }],

@@ -2,7 +2,7 @@
    언어모델 계획(assets/llm-gateway.js)은 이 목록에 있는 도구만, 정해진 인자 모양으로만 부를 수 있어요. 목록 밖 도구·이상한 인자는 거부해요(validate).
    도구는 모두 이미 쓰고 있는 검증된 엔진을 그대로 불러요(새 계산식을 만들지 않음):
      단지 찾기·최근 실거래·단지 비교 → assets/ask-core.js·mine-core.js(국토교통부 실거래)
-     양도세·취득세 → tax/tax-engine.js(calcCGT·acqTax) · 조정대상지역 → tax/adjusted-areas.js
+     양도세·취득세·종부세 → tax/tax-engine.js(calcCGT·acqTax·compTax) · 조정대상지역 → tax/adjusted-areas.js
      대출 한도·이자 → assets/loan-core.js(limit) · 중개보수 → loan-core brokerSale
      갈아타기 순자금 → 위 결과를 더하고 빼기만 · 규제(토지거래허가·투기과열) → assets/reg-zones.js
      청약·재개발 단계 → assets/guide-core.js solve(길잡이와 같은 계산)
@@ -156,6 +156,19 @@
       return { ok: true, value: { adj: s.adj === true, ovh: s.ovh === true, thp: thp ? { from: thp.f, until: thp.until || null, sub: thp.sub } : null },
         basis: [s.adj === true ? '조정대상지역' : '', s.ovh === true ? '투기과열지구' : '', thp ? `토지거래허가구역(${thp.sub}, ${isoKo(thp.f)}부터${thp.until ? ` ${isoKo(thp.until)}까지 지정` : ''})` : ''].filter(Boolean),
         asOf: R.basis(), assume: [], src: so ? [{ t: so.nm, url: so.url }] : [] };
+    } };
+
+  /* 종부세: tax-engine compTax 그대로(engine #167 과세 연도 규칙표). 공시가격은 사용자가 말한 값만 — 시세로 공시가격을 짐작하지 않음.
+     2027년분~는 국회 통과·공포 전 개정법으로 계산한 하한(lowerBound) → '적어도'. 실거주 여부를 모르면 12억 공제로 계산하고 되묻기 표시 */
+  TOOLS.comp_tax = { t: '종부세', args: { price: { type: 'money', req: 1 }, year: { type: 'int', min: 2026, max: 2030 }, one: { type: 'enum', opts: ['y', 'n'] }, resident: { type: 'enum', opts: ['y', 'n'] }, age: { type: 'int', min: 19, max: 110 }, years: { type: 'int', min: 0, max: 60 } },
+    run(a, E) {
+      const year = a.year || 2026, one = a.one !== 'n';
+      const r = E.T.compTax({ prices: [a.price * 1e4], one, year, resident: a.resident === 'y' ? true : a.resident === 'n' ? false : undefined, age: a.age || 0, years: a.years || 0 });
+      const rule = (E.T.CPT_RULES || []).find(x => x.id === r.rule) || {};
+      return { ok: true, value: { year, total_won: r.total, total: man(r.total), lowerBound: !!r.lowerBound, ded: man(r.ded), base: man(r.base), none: r.base <= 0, askResident: one && year >= 2027 && a.resident == null, status: r.status },
+        basis: [`${year}년분 · 공시가격 ${won(a.price)} − 공제 ${won(man(r.ded))} = ${r.base > 0 ? '과세' : '공제 안이라 종부세 없음'}`, r.base > 0 ? `공정시장가액비율 ${Math.round(r.fmr * 100)}% · 세율 ${r.rateText}` : '', one && r.credit ? `고령·장기보유 세액공제 ${Math.round(r.creditRate * 100)}%` : ''].filter(Boolean),
+        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [one ? '우리 세대 집이 이 집 하나(1세대 1주택)라고 보고 계산했어요' : '', r.lowerBound ? `${year}년분은 국회 통과(2026.12.2)·공포 전 개정법으로 계산한 하한이에요 — 실제는 이보다 많을 수 있어요` : '', rule.status === 'passed' ? rule.what : ''].concat(r.notes.filter(n => !/하한/.test(n))).filter(Boolean),
+        src: [{ t: '종합부동산세법 제8·9조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/종합부동산세법' }] };
     } };
 
   /* 청약·재개발 단계: 길잡이 계산(guide-core solve) 그대로 — 카드 숫자를 값으로 */
