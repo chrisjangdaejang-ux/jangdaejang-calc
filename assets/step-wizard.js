@@ -3,6 +3,7 @@
            질문이 될 바로 아래 칸에 data-wiz-step="1" data-wiz-q="질문 문구"
            필수면 data-wiz-need="입력id[,입력id]" data-wiz-msg="빈칸일 때 안내".
    같은 번호를 여러 칸에 붙이면 한 질문에 함께 보여요. 번호 없는 칸은 질문하는 동안만 숨기고, 끝나면 그대로 다시 보여요.
+   입력 칸이 여러 묶음(STEP 1·2 패널 등)에 나뉘어 있으면 바깥 묶음에 data-wiz-deep 을 붙여요 — 안쪽 어디에 있는 칸이든 질문이 돼요.
    계산은 화면의 원래 입력 칸 값만 써요(이 파일은 보이기·숨기기만 함 — 값·계산식을 바꾸지 않음). */
 (function () {
   'use strict';
@@ -10,7 +11,8 @@
   if (!box || box.__wiz) return;
   box.__wiz = 1;
   var KEY = box.getAttribute('data-wiz') || 'calc';
-  var parts = [].slice.call(box.querySelectorAll(':scope > [data-wiz-step]'));
+  var DEEP = box.hasAttribute('data-wiz-deep');
+  var parts = [].slice.call(box.querySelectorAll(DEEP ? '[data-wiz-step]' : ':scope > [data-wiz-step]'));
   var nums = parts.map(function (p) { return +p.getAttribute('data-wiz-step'); })
     .filter(function (n, i, a) { return n > 0 && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
   var N = nums.length;
@@ -23,7 +25,7 @@
     '.wiz-start small{display:block;font-size:13px;font-weight:500;color:var(--sub2,#4E5968);margin-top:2px}',
     '.wiz-start .go{margin-left:auto;font-size:20px}',
     '.wiz-head,.wiz-nav,.wiz-err,.wiz-tip{display:none}',
-    '[data-wiz].wiz-on>*:not(.wiz-head):not(.wiz-nav):not(.wiz-err):not(.wiz-tip):not(.wiz-cur){display:none!important}',
+    '[data-wiz]:not([data-wiz-deep]).wiz-on>*:not(.wiz-head):not(.wiz-nav):not(.wiz-err):not(.wiz-tip):not(.wiz-cur){display:none!important}',
     '[data-wiz].wiz-on{background:var(--gray,#F2F4F6);border-color:transparent}',
     '[data-wiz].wiz-on .wiz-head,[data-wiz].wiz-on .wiz-tip{display:block}',
     '[data-wiz].wiz-on .wiz-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}',
@@ -40,7 +42,11 @@
     '.wiz-nav .prev{flex:0 0 96px}',
     '.wiz-nav .next{flex:1;background:var(--blue,#4338CA);border-color:var(--blue,#4338CA);color:#fff}',
     '.wiz-nav .all{flex:1 0 100%;min-height:48px;font-size:15px;background:transparent;border:0;color:var(--blue,#4338CA);text-decoration:underline;text-underline-offset:3px}',
-    '[data-wiz].wiz-on .wiz-cur .inp input{font-size:22px}'
+    '[data-wiz].wiz-on .wiz-cur .inp input{font-size:22px}',
+    '[data-wiz].wiz-on .wiz-hide{display:none!important}',
+    '.wiz-start[hidden]{display:none!important}',
+    '[data-wiz][data-wiz-deep].wiz-on{border-radius:16px;padding:16px}',
+    '[data-wiz][data-wiz-deep].wiz-on .wiz-path{background:transparent;border:0;box-shadow:none;padding:0;margin:0}'
   ].join('\n');
   document.head.appendChild(css);
 
@@ -54,8 +60,9 @@
   var err = el('div', 'wiz-err'); err.setAttribute('role', 'alert');
   var tip = el('p', 'wiz-tip');
   var nav = el('div', 'wiz-nav', '<button type="button" class="prev">이전</button><button type="button" class="next">다음</button><button type="button" class="all">질문 없이 한 화면에서 모두 입력하기</button>');
-  box.insertBefore(start, first);
-  box.insertBefore(head, first);
+  var at = DEEP ? box.firstChild : first;   // 여러 묶음이면 맨 위에
+  box.insertBefore(start, at);
+  box.insertBefore(head, at);
   box.appendChild(err); box.appendChild(tip); box.appendChild(nav);
   var bPrev = nav.querySelector('.prev'), bNext = nav.querySelector('.next'), bAll = nav.querySelector('.all');
 
@@ -78,10 +85,23 @@
     var m = ''; stepEls(nums[at == null ? idx : at]).forEach(function (p) { m = m || p.getAttribute('data-wiz-msg') || ''; });
     return m || '이 질문에 답해 주시면 다음으로 넘어갈 수 있어요.';
   }
+  var UI = [start, head, err, tip, nav];
+  function unhide() { [].forEach.call(box.querySelectorAll('.wiz-hide,.wiz-path'), function (e) { e.classList.remove('wiz-hide', 'wiz-path'); }); }
+  function hideRest(cur) {   // 여러 묶음 모드: 지금 질문 칸과 그 바깥 묶음만 남기고 숨김
+    unhide();
+    (function walk(node) {
+      [].forEach.call(node.children, function (c) {
+        if (UI.indexOf(c) >= 0 || cur.indexOf(c) >= 0) return;
+        if (cur.some(function (p) { return c.contains(p); })) { c.classList.add('wiz-path'); walk(c); }
+        else c.classList.add('wiz-hide');
+      });
+    })(box);
+  }
   function show(n, focus) {
     idx = Math.max(0, Math.min(N - 1, n));
     var cur = stepEls(nums[idx]);
     parts.forEach(function (p) { p.classList.toggle('wiz-cur', cur.indexOf(p) >= 0); });
+    if (DEEP) hideRest(cur);
     head.querySelector('.no').textContent = '질문 ' + (idx + 1) + ' / ' + N;
     var bar = head.querySelector('.bar'); bar.setAttribute('aria-valuenow', idx + 1); bar.firstChild.style.width = ((idx + 1) / N * 100) + '%';
     head.querySelector('.q').textContent = cur[0].getAttribute('data-wiz-q') || '';
@@ -104,6 +124,7 @@
   function close(done) {
     on = false; box.classList.remove('wiz-on'); start.hidden = false;
     parts.forEach(function (p) { p.classList.remove('wiz-cur'); });
+    if (DEEP) unhide();
     err.textContent = '';
     if (done) {
       track('done');

@@ -6,7 +6,7 @@ const js = fs.readFileSync(path.join(ROOT, 'assets/step-wizard.js'), 'utf8');
 ok(!/\.value\s*=(?!=)/.test(js), 'wizard must not write input values (보이기·숨기기만)');
 ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(js), 'wizard must not send anything');
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-for (const page of ['loan/index.html']) {
+for (const page of ['loan/index.html', 'switch/index.html']) {
   const h = fs.readFileSync(path.join(ROOT, page), 'utf8');
   const m = h.match(/<script src="\.\.\/assets\/step-wizard\.js\?v=(\d+)"/);
   ok(m, page + ' loads step-wizard.js');
@@ -18,5 +18,8 @@ for (const page of ['loan/index.html']) {
   for (const n of uniq) ok(new RegExp(`data-wiz-step="${n}" data-wiz-q="[^"]+"`).test(h), page + ` step ${n} has question`);
   for (const x of h.matchAll(/data-wiz-need="([^"]+)"/g)) for (const id of x[1].split(',')) ok(h.includes(`id="${id.trim()}"`), page + ' need id exists: ' + id);
 }
+ok(/data-wiz-deep/.test(js) && /hideRest/.test(js), 'deep mode (여러 묶음) supported');
+const sh = fs.readFileSync(path.join(ROOT, 'switch/index.html'), 'utf8');
+ok(/data-wiz="switch" data-wiz-deep/.test(sh), 'switch uses deep mode');
 console.log(fail ? `step-wizard-test: ${fail} FAIL` : 'step-wizard-test: ok');
 process.exit(fail ? 1 : 0);
