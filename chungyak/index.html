@@ -314,24 +314,24 @@ td{border-bottom:1px solid var(--line2)}
 
     <!-- 2. 자격 간이 체크 -->
     <h2 class="sec" id="eligH">1순위·특별공급 세부 진단<small>몇 가지만 더 고르시면 1순위와 특별공급 8가지(신혼부부·생애최초·다자녀·노부모 부양·신생아·기관추천·청년·이전기관)의 해당 가능성과 이유, 선정 방식, 당첨 뒤 내는 서류를 안내해 드려요</small></h2>
-    <div class="box">
+    <div class="box" data-wiz="chungyak" data-wiz-deep data-wiz-res="#elig">
       <div class="grid2">
-        <div><label for="eSido">청약하려는 지역</label><select id="eSido"></select></div>
-        <div><label for="eReg">규제 지역 여부</label><select id="eReg"><option value="n">일반 지역</option><option value="y">투기과열지구·청약과열지역</option><option value="u" selected>잘 모르겠어요</option></select></div>
-        <div><label for="eKind">주택 종류</label><select id="eKind"><option value="p">민영주택(대부분의 아파트)</option><option value="g">국민주택(LH·SH 등 공공분양)</option></select></div>
-        <div><label for="eSize">희망 전용면적(민영 예치금 기준)</label><select id="eSize"><option value="0">85㎡ 이하</option><option value="1">102㎡ 이하</option><option value="2">135㎡ 이하</option><option value="3">모든 면적</option></select></div>
-        <div><label for="eDep">청약통장 납입 인정금액(만원)</label><input type="number" id="eDep" inputmode="numeric" min="0" placeholder="예: 300"></div>
-        <div><label for="eCnt">납입 인정 횟수(국민주택용)</label><input type="number" id="eCnt" inputmode="numeric" min="0" placeholder="예: 24"></div>
-        <div><label for="eHead">세대주인가요?</label><select id="eHead"><option value="y">예</option><option value="n">아니요</option><option value="u" selected>잘 모르겠어요</option></select></div>
-        <div><label for="eWin">최근 5년 안에 세대원 누구라도 당첨된 적</label><select id="eWin"><option value="n">없어요</option><option value="y">있어요</option><option value="u" selected>잘 모르겠어요</option></select></div>
-        <div><label for="eHouse">세대가 가진 주택 수</label><select id="eHouse"><option value="0">0채</option><option value="1">1채</option><option value="2">2채 이상</option></select></div>
-        <div><label for="eEver">세대원 모두 과거에 집을 가진 적이 없나요?</label><select id="eEver"><option value="y">예, 한 번도 없어요</option><option value="n">아니요, 있어요</option><option value="u" selected>잘 모르겠어요</option></select></div>
-        <div><label for="eKids">미성년 자녀 수(태아 포함)</label><select id="eKids"><option>0</option><option>1</option><option>2</option><option>3</option><option value="4">4명 이상</option></select></div>
-        <div><label for="eBaby">2세 미만 자녀(태아 포함)</label><select id="eBaby"><option value="n">없어요</option><option value="y">있어요</option></select></div>
-        <div><label for="eTax">근로·사업 소득세 납부 5년 이상</label><select id="eTax"><option value="y">예</option><option value="n">아니요</option><option value="u" selected>잘 모르겠어요</option></select></div>
-        <div><label for="eOld">만 65세 이상 부모(배우자 부모 포함)를 같은 등본에 올리고 실제로 함께 살며 3년 이상 부양</label><select id="eOld"><option value="n">아니요</option><option value="y">예</option></select></div>
-        <div><label for="eInst">기관추천 대상인가요?</label><select id="eInst"><option value="n">아니요</option><option value="merit">국가유공자·보훈 대상(유족 포함)</option><option value="dis">장애인</option><option value="mil">장기복무 군인·제대군인</option><option value="sme">중소기업 근로자</option><option value="etc">북한이탈주민·다문화가족 등 그 밖의 대상</option><option value="u">잘 모르겠어요</option></select></div>
-        <div><label for="eReloc">세종·혁신도시·산업단지 등으로 옮겨 온 기관·기업에 다니나요?</label><select id="eReloc"><option value="n">아니요</option><option value="y">예, 대상 확인을 받았어요</option><option value="u">잘 모르겠어요</option></select></div>
+        <div data-wiz-step="1" data-wiz-q="어느 지역에 청약하려고 하세요?" data-wiz-tip="지역과 규제 여부에 따라 1순위 조건(통장 가입 기간·납입 횟수)이 달라져요. 규제 여부를 모르면 그대로 두셔도 돼요."><label for="eSido">청약하려는 지역</label><select id="eSido"></select></div>
+        <div data-wiz-step="1"><label for="eReg">규제 지역 여부</label><select id="eReg"><option value="n">일반 지역</option><option value="y">투기과열지구·청약과열지역</option><option value="u" selected>잘 모르겠어요</option></select></div>
+        <div data-wiz-step="2" data-wiz-q="어떤 집에 청약하세요?" data-wiz-tip="민영주택은 납입 금액(예치금), 국민주택은 납입 횟수로 1순위를 봐요."><label for="eKind">주택 종류</label><select id="eKind"><option value="p">민영주택(대부분의 아파트)</option><option value="g">국민주택(LH·SH 등 공공분양)</option></select></div>
+        <div data-wiz-step="2"><label for="eSize">희망 전용면적(민영 예치금 기준)</label><select id="eSize"><option value="0">85㎡ 이하</option><option value="1">102㎡ 이하</option><option value="2">135㎡ 이하</option><option value="3">모든 면적</option></select></div>
+        <div data-wiz-step="3" data-wiz-q="청약통장에 얼마나, 몇 번 넣었나요?" data-wiz-tip="청약홈이나 은행 앱의 ‘납입 인정’ 금액·횟수예요. 모르면 비워 두셔도 돼요."><label for="eDep">청약통장 납입 인정금액(만원)</label><input type="number" id="eDep" inputmode="numeric" min="0" placeholder="예: 300"></div>
+        <div data-wiz-step="3"><label for="eCnt">납입 인정 횟수(국민주택용)</label><input type="number" id="eCnt" inputmode="numeric" min="0" placeholder="예: 24"></div>
+        <div data-wiz-step="4" data-wiz-q="세대주인지, 최근 당첨된 적이 있는지 알려 주세요" data-wiz-tip="‘잘 모르겠어요’를 고르면 확인할 점을 함께 알려 드려요."><label for="eHead">세대주인가요?</label><select id="eHead"><option value="y">예</option><option value="n">아니요</option><option value="u" selected>잘 모르겠어요</option></select></div>
+        <div data-wiz-step="4"><label for="eWin">최근 5년 안에 세대원 누구라도 당첨된 적</label><select id="eWin"><option value="n">없어요</option><option value="y">있어요</option><option value="u" selected>잘 모르겠어요</option></select></div>
+        <div data-wiz-step="5" data-wiz-q="세대가 가진 집은 몇 채인가요?" data-wiz-tip="생애최초 특별공급은 세대원 모두 한 번도 집을 가진 적이 없어야 해요."><label for="eHouse">세대가 가진 주택 수</label><select id="eHouse"><option value="0">0채</option><option value="1">1채</option><option value="2">2채 이상</option></select></div>
+        <div data-wiz-step="5"><label for="eEver">세대원 모두 과거에 집을 가진 적이 없나요?</label><select id="eEver"><option value="y">예, 한 번도 없어요</option><option value="n">아니요, 있어요</option><option value="u" selected>잘 모르겠어요</option></select></div>
+        <div data-wiz-step="6" data-wiz-q="자녀가 있나요?" data-wiz-tip="태아도 포함해요. 다자녀·신생아·신혼부부 특별공급에 쓰여요."><label for="eKids">미성년 자녀 수(태아 포함)</label><select id="eKids"><option>0</option><option>1</option><option>2</option><option>3</option><option value="4">4명 이상</option></select></div>
+        <div data-wiz-step="6"><label for="eBaby">2세 미만 자녀(태아 포함)</label><select id="eBaby"><option value="n">없어요</option><option value="y">있어요</option></select></div>
+        <div data-wiz-step="7" data-wiz-q="소득세 납부와 부모 부양을 알려 주세요" data-wiz-tip="생애최초는 소득세 5년 이상, 노부모 부양은 같은 등본에서 3년 이상 함께 살며 부양한 경우예요."><label for="eTax">근로·사업 소득세 납부 5년 이상</label><select id="eTax"><option value="y">예</option><option value="n">아니요</option><option value="u" selected>잘 모르겠어요</option></select></div>
+        <div data-wiz-step="7"><label for="eOld">만 65세 이상 부모(배우자 부모 포함)를 같은 등본에 올리고 실제로 함께 살며 3년 이상 부양</label><select id="eOld"><option value="n">아니요</option><option value="y">예</option></select></div>
+        <div data-wiz-step="8" data-wiz-q="기관추천·이전기관 대상인가요?" data-wiz-tip="대부분은 ‘아니요’예요. 해당하면 추천 기관 확인이 따로 필요해요."><label for="eInst">기관추천 대상인가요?</label><select id="eInst"><option value="n">아니요</option><option value="merit">국가유공자·보훈 대상(유족 포함)</option><option value="dis">장애인</option><option value="mil">장기복무 군인·제대군인</option><option value="sme">중소기업 근로자</option><option value="etc">북한이탈주민·다문화가족 등 그 밖의 대상</option><option value="u">잘 모르겠어요</option></select></div>
+        <div data-wiz-step="8"><label for="eReloc">세종·혁신도시·산업단지 등으로 옮겨 온 기관·기업에 다니나요?</label><select id="eReloc"><option value="n">아니요</option><option value="y">예, 대상 확인을 받았어요</option><option value="u">잘 모르겠어요</option></select></div>
       </div>
       <div id="elig" style="margin-top:12px"></div>
     </div>
@@ -406,6 +406,7 @@ td{border-bottom:1px solid var(--line2)}
 <script src="cy-engine.js?v=8"></script>
 <script src="../assets/cy-price.js?v=10"></script>
 <script src="../assets/narrative.js?v=30"></script>
+<script src="../assets/step-wizard.js?v=2" defer></script>
 <script>
 var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
 /* 계산 엔진은 cy-engine.js (node 테스트: tools/chungyak-test.js) */
