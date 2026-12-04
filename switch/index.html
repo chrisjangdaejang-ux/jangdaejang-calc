@@ -49,6 +49,7 @@
 <script src="../assets/mine-core.js?v=25"></script>
 <script src="../assets/price-sheet.js?v=27"></script>
 <script src="switch-core.js?v=8"></script>
+<script src="../assets/step-wizard.js?v=2" defer></script>
 <script src="../assets/narrative.js?v=30"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -369,20 +370,20 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 
   <div class="grid">
     <!-- 입력 -->
-    <div>
+    <div data-wiz="switch" data-wiz-deep data-wiz-res=".result.rf-v">
       <div class="panel">
         <h2><span class="step">STEP 1</span> 지금 집 (팔 집)</h2>
-        <div class="field homepk gap">
+        <div class="field homepk gap" data-wiz-step="1" data-wiz-q="지금 집은 얼마에 팔릴 것 같아요?" data-wiz-tip="정확하지 않아도 괜찮아요. 대강 넣고 나중에 바꿔도 돼요.">
           <label>지금 집 찾기 <span class="muted" style="font-weight:500">(선택)</span></label>
           <div class="pk" id="pkHome"></div>
           <div class="hint">단지와 평형을 고르면 최근 실거래 기준 시세가 예상 매도가에 들어가고, 위치로 조정대상지역 여부를 판정해요.</div>
         </div>
-        <div class="field">
+        <div class="field" data-wiz-step="1" data-wiz-need="sale" data-wiz-msg="예상 매도가를 넣거나 위에서 단지를 골라 주세요.">
           <label for="sale">예상 매도가 (지금 시세)</label>
           <div class="inp"><input id="sale" inputmode="numeric" value="130,000"><span class="unit">만원</span></div>
           <div class="hint" data-for="sale"></div>
         </div>
-        <div class="field">
+        <div class="field" data-wiz-step="2" data-wiz-q="지금 집은 언제, 얼마에 샀어요?" data-wiz-need="acq,acqDate" data-wiz-msg="산 가격과 산 날을 넣어 주세요. 양도세 계산에 필요해요.">
           <label for="acq">산 가격 (취득가)</label>
           <div class="inp"><input id="acq" inputmode="numeric" value="70,000"><span class="unit">만원</span></div>
           <div class="hint" data-for="acq"></div>
@@ -393,7 +394,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
           <div class="hint" id="expHint"></div>
         </div>
         <div class="row2">
-          <div class="field">
+          <div class="field" data-wiz-step="2">
             <label for="acqDate">산 날 (취득일)</label>
             <div class="inp"><input id="acqDate" type="date" value="2018-06-01" max="2099-12-31"></div>
           </div>
@@ -402,12 +403,12 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
             <div class="inp"><input id="saleDate" type="date" max="2099-12-31"></div>
           </div>
         </div>
-        <div class="field">
+        <div class="field" data-wiz-step="3" data-wiz-q="실제로 몇 년 살았고, 집은 모두 몇 채예요?">
           <label for="live">실제로 산 기간 (실거주)</label>
           <div class="inp"><input id="live" inputmode="decimal" value="8"><span class="unit">년</span></div>
           <div class="hint" id="holdHint"></div>
         </div>
-        <div class="field">
+        <div class="field" data-wiz-step="3">
           <label>지금 가진 주택 수 (이 집 포함)</label>
           <div class="seg c3" id="houses">
             <button data-v="1" class="on">1주택<small>이 집만</small></button>
@@ -415,7 +416,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
             <button data-v="3">3주택 이상</button>
           </div>
         </div>
-        <div class="field">
+        <div class="field" data-wiz-step="4" data-wiz-q="살 때 조정대상지역이었나요?" data-wiz-tip="위에서 단지를 고르셨다면 위치로 이미 골라 두었어요.">
           <label>살 때 조정대상지역이었나요?</label>
           <div class="seg c2" id="adj">
             <button data-v="y" class="on">예<small>2년 거주해야 비과세</small></button>
@@ -423,7 +424,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
           </div>
           <div class="hint" id="adjHint"></div>
         </div>
-        <div class="field" id="sadjBox" hidden>
+        <div class="field" id="sadjBox" hidden data-wiz-step="4">
           <label>팔 때 조정대상지역인가요?</label>
           <div class="seg c2" id="sadj">
             <button data-v="y" class="on">예<small>다주택 중과 대상</small></button>
@@ -431,7 +432,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
           </div>
           <div class="hint" id="sadjHint"></div>
         </div>
-        <div class="field">
+        <div class="field" data-wiz-step="5" data-wiz-q="지금 집에 남은 주택담보대출은 얼마예요?" data-wiz-tip="없으면 0으로 두세요.">
           <label for="oldLoan">남은 주택담보대출 잔액</label>
           <div class="inp"><input id="oldLoan" inputmode="numeric" value="20,000"><span class="unit">만원</span></div>
           <div class="hint" data-for="oldLoan"></div>
@@ -444,7 +445,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 
       <div class="panel">
         <h2><span class="step">STEP 2</span> 갈아탈 집</h2>
-        <div class="field">
+        <div class="field" data-wiz-step="6" data-wiz-q="어디로 옮기고, 현금은 얼마나 보탤 수 있어요?">
           <label for="region">갈아탈 지역</label>
           <select id="region">
             <option value="seoul">서울 (25개구 전역 규제지역)</option>
@@ -454,7 +455,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
           </select>
           <div class="hint" id="regionHint"></div>
         </div>
-        <div class="field">
+        <div class="field" data-wiz-step="6">
           <label for="extra">추가로 보탤 현금 (예금·주식 등)</label>
           <div class="inp"><input id="extra" inputmode="numeric" value="5,000"><span class="unit">만원</span></div>
           <div class="hint" data-for="extra"></div>
@@ -464,7 +465,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
           <div class="inp"><input id="etc" inputmode="numeric" value="1,000"><span class="unit">만원</span></div>
           <div class="hint" data-for="etc"></div>
         </div>
-        <div class="field">
+        <div class="field" data-wiz-step="7" data-wiz-q="연소득과 예상 대출 금리는요?" data-wiz-need="income,rate" data-wiz-msg="세전 연소득과 예상 금리를 넣어 주세요. 금리를 모르면 4.0%로 두세요." data-wiz-tip="금리 유형·대출 기간·새 집 면적·가족 일정은 끝난 뒤 화면에서 바꿀 수 있어요.">
           <label for="income">연소득 (세전, 부부합산 가능)</label>
           <div class="inp"><input id="income" inputmode="numeric" value="9,000"><span class="unit">만원</span></div>
           <div class="hint" data-for="income"></div>
@@ -482,7 +483,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
           </div>
         </div>
         <div class="row2">
-          <div class="field">
+          <div class="field" data-wiz-step="7">
             <label for="rate">예상 대출금리</label>
             <div class="inp"><input id="rate" inputmode="decimal" value="4.0"><span class="unit">%</span></div>
           </div>
