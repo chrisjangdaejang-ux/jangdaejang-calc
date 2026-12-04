@@ -28,7 +28,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=4"></script>
+<script src="../assets/assistant-core.js?v=5"></script>
 <script src="../assets/amem.js?v=2"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=1"></script>
@@ -57,6 +57,7 @@
 <script src="../assets/llm-gateway.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=1"></script>
 <script src="../assets/assistant-hybrid.js?v=2"></script>
+<script src="../assets/assistant-cy.js?v=1"></script>
 <script src="../assets/tabbar.js?v=10" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -311,6 +312,7 @@ body{background:var(--page)}
   function render(m) {
     if (!m) return null;
     if (m.am) return msgHtml(m.am, m.push);
+    if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
     if (m.hy) return HYB ? HYB.html(m.hy, { esc: esc, href: href }) : null;
     if (m.more) return '<div class="gb bot am"><details class="more"><summary>소식 ' + m.more.length + '개 더 보기</summary><ul>' + m.more.map(function (x) { return '<li>' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</li>'; }).join('') + '</ul></details></div>';
     if (m.hello) return '<div class="gb bot am hello"><span class="who" style="display:block;font-size:12px;font-weight:800;color:#5B3FB0;margin-bottom:2px">내 비서</span><p class="bd">' + esc(m.t) + '</p></div>';
@@ -323,7 +325,7 @@ body{background:var(--page)}
     }
     if (m.care) {
       var cc = m.care, on = planHas(cc);
-      return '<div class="gb bot am care"><span class="k pl">챙길 날</span><h3>' + esc(A.dateKoY(cc.d) + ' — ' + cc.t) + '</h3><p class="bd">이 날 알려 드릴까요? 한 달 전·일주일 전·하루 전·당일에 이 대화창으로 먼저 말씀드릴게요.</p>' + (cc.w ? '<p class="bd" style="color:#9A3412">주의: ' + esc(cc.w) + '</p>' : '')
+      return '<div class="gb bot am care"><span class="k pl">챙길 날</span><h3>' + esc(A.dateKoY(cc.d) + ' — ' + cc.t) + '</h3><p class="bd">이 날 알려 드릴까요? ' + (cc.rd && cc.rd.length ? cc.rd.map(function (n) { return n === 30 ? '한 달 전' : n === 7 ? '일주일 전' : n === 1 ? '하루 전' : '당일'; }).join('·') : '한 달 전·일주일 전·하루 전·당일') + '에 이 대화창으로 먼저 말씀드릴게요.</p>' + (cc.w ? '<p class="bd" style="color:#9A3412">주의: ' + esc(cc.w) + '</p>' : '')
         + (on ? '<span class="ok">챙겨 둘게요 ✓ 내 일정에 넣었어요' + (consent() === 'on' ? '' : ' · 휴대폰 알림까지 받으려면 [맞춤 소식 받기]를 눌러 주세요') + '</span>'
           : '<div class="ac"><button type="button" class="p" data-care="' + esc(m.id) + '">챙겨 줘</button><button type="button" data-open="plans">내 일정 보기</button></div>') + '</div>';
     }
@@ -354,6 +356,43 @@ body{background:var(--page)}
     }).catch(function () { return null; });
   }
 
+  /* ---------- 청약 여정(engine #172 — 39 문서 2-A): 가점 계산 뒤 비서가 먼저 '당첨 가능성이 있는 단지를 알려 드릴까요? [네]' ----------
+     계산은 assets/assistant-cy.js + chungyak/cy-engine.js 그대로, 상태(되묻기 답)는 이 휴대폰 대화 줄 meta.cy 에만. 바깥 전송·비용 0원 */
+  var ACY = window.JDJ_ACY, CYE = window.JDJ_CYE, CYN = null;
+  if (ACY) { var cyCss = document.createElement('style'); cyCss.textContent = (HYB && !HY ? HYB.CSS : '') + ACY.CSS; document.head.appendChild(cyCss); }
+  function cyNotices() {
+    return CYN || (CYN = J(JB.DATA + 'data/chungyak/notices.json').then(function (j) { return j && j.rows ? j : J(SITE + 'cy/notices.json'); }).then(function (j) { var r = (j && j.rows) || []; if (!r.length) CYN = null; return r; }));
+  }
+  /** 가점 계산을 마쳤을 때 한 번(같은 날 같은 점수는 다시 묻지 않음) */
+  function cyOffer(P, add) {
+    if (!ACY || !P || P.my == null) return null;
+    var key = TODAY + ':' + P.my;
+    if (TS.meta.cyOff === key) return null;
+    TS.meta.cyOff = key; TS.meta.cy = P;
+    var m = ACY.offer(P); T('asst_cy', { v: 'offer' });
+    if (add) add.push(m); else if (CHAT) CHAT.push([m]);
+    return m;
+  }
+  /** 대화 줄 버튼(data-cy) */
+  function cyClick(b) {
+    var v = b.getAttribute('data-cy'), box = b.closest('[data-mid]'), mm = box && CHAT ? CHAT.find(box.getAttribute('data-mid')) : null;
+    if (mm && mm.cy) { if (mm.cy.done) return; mm.cy.done = b.textContent; }
+    var P = TS.meta.cy;
+    var me = { who: 'me', t: b.textContent };
+    if (v === 'no' || v === 'nobuy') { CHAT.push([me, { who: 'bot', t: v === 'no' ? '알겠어요. 언제든 ‘청약 당첨 가능성’이라고 물어보시면 이어서 볼게요.' : '알겠어요. 청약 일정은 [챙겨 줘]로 계속 챙겨 드릴게요.' }]); T('asst_cy', { v: v }); return; }
+    if (v === 'buy') { T('asst_cy', { v: 'buy' }); bump(); CHAT.send(ACY.BUY_Q); return; }
+    if (!P) { CHAT.push([me, { who: 'bot', t: '청약 가점부터 다시 계산해 주세요. ‘청약 당첨 가능성’이라고 물어보시면 돼요.' }]); return; }
+    CHAT.push([me]);
+    cyNotices().then(function (rows) {
+      var R;
+      if (v === 'go') R = ACY.start(P, rows, CYE, TODAY);
+      else { var p = v.split(':'); R = ACY.answer(P, p[1], p.slice(2).join(':'), rows, CYE, TODAY); }
+      TS.meta.cy = R.P;
+      var log = CHAT.log(), out = R.msgs.filter(function (m) { return !m.care || !TH.has(log, m.id); });
+      CHAT.push(out); T('asst_cy', { v: v === 'go' ? 'go' : 'ans' });
+    }).catch(function () { CHAT.push([{ who: 'bot', t: '청약 공고 자료를 잠시 불러오지 못했어요. 조금 뒤 다시 눌러 주세요.' }]); });
+  }
+
   /* ---------- 하나의 대화창(길잡이 — 외부 AI 끔) ---------- */
   var CHAT = G && G.mountChat($('chat'), {
     hybrid: HY ? hybrid : null,
@@ -364,6 +403,8 @@ body{background:var(--page)}
     onTurn: function (fresh, S0) {
       var add = [], cards = fresh.filter(function (m) { return m && m.who === 'bot' && m.card; });
       if (!cards.length) return add;
+      /* 청약 가점 계산을 마쳤으면(길잡이 '청약 당첨 가능성') 다음 단계를 먼저 제안 */
+      if (ACY && CYE && S0 && S0.id === 'cy_where' && S0.done && cards.some(function (m) { return m.sid === 'cy_where'; })) cyOffer(ACY.profileFromGuide(S0.a, CYE, TODAY), add);
       var log = CHAT ? CHAT.log() : [];
       /* 대화 결론 챙기기: 답에 날짜가 있으면 [챙겨 줘] */
       cards.forEach(function (m) { A.dueFrom(m.card, TODAY).forEach(function (d) { var id = 'care:' + d.d + ':' + d.k; if (!TH.has(log, id) && !add.some(function (x) { return x.id === id; })) add.push({ who: 'bot', care: d, id: id }); }); });
@@ -380,6 +421,8 @@ body{background:var(--page)}
     }
   });
   function bump() { if (CHAT) CHAT.push([]); }   // 줄 상태가 바뀌었을 때 저장 + 다시 그리기
+  /* 청약 가점 화면(chungyak/)에서 [내 비서와 이어서 보기]로 왔으면: 이 휴대폰에 저장된 가점으로 바로 제안 */
+  if (CHAT && ACY && CYE && /[?&]from=cy(&|$)/.test(location.search)) { cyOffer(ACY.profileFrom(LSO, CYE, TODAY)); try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])from=cy(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
 
   /* ---------- 맞춤 소식(찾아본 단지·지역 챙기기 + 휴대폰 알림) — 버튼 하나 ---------- */
   var WHY = { support: '이 브라우저는 휴대폰 알림을 받을 수 없어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', ios: '아이폰은 사파리 아래 공유 → 홈 화면에 추가 뒤 그 아이콘으로 열면 휴대폰 알림도 받을 수 있어요.',
@@ -416,6 +459,7 @@ body{background:var(--page)}
 
   /* ---------- 대화 줄 안 버튼 ---------- */
   $('chat').addEventListener('click', function (e) {
+    var cyb = e.target.closest('[data-cy]'); if (cyb && ACY) { cyClick(cyb); return; }
     var b = e.target.closest('[data-act]');
     if (b) {
       var m = CHAT.find(b.getAttribute('data-id'));
@@ -427,7 +471,7 @@ body{background:var(--page)}
     if (cb) {
       var cm = CHAT.find(cb.getAttribute('data-care')); if (!cm || !cm.care) return;
       if (!planHas(cm.care)) {
-        var r = A.addPlan(plans, { d: cm.care.d, k: cm.care.k, t: cm.care.t, g: '', n: '' });
+        var r = A.addPlan(plans, { d: cm.care.d, k: cm.care.k, t: cm.care.t, g: '', n: '', rd: cm.care.rd });
         if (r.full) { CHAT.push([{ who: 'bot', t: '내 일정은 ' + A.MAX_PLANS + '개까지예요. [내 일정]에서 지난 일정을 지우고 다시 눌러 주세요.' }]); return; }
         plans = r.list; warnSave(A.savePlans(st, plans).ok); T('asst_care', { k: cm.care.k });
       }

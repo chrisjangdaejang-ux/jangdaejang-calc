@@ -80,7 +80,7 @@
     return (Array.isArray(a) ? a : []).map(x => {
       if (!x || !isDate(x.d) || !KINDS[x.k]) return null;
       const done = Array.isArray(x.done) ? x.done.filter(i => Number.isInteger(i) && i >= 0 && i < KINDS[x.k].todo.length).filter((v, i, z) => z.indexOf(v) === i) : [];
-      return { id: txt(x.id, 20) || String(x.d).replace(/-/g, '') + x.k, d: String(x.d), k: x.k, g: CODE.test(String(x.g || '')) ? String(x.g) : '', n: txt(x.n, 30), t: txt(String(x.t || '').replace(/[\d\s.-]{7,}/g, ' ').replace(/[@:/]/g, ''), 30), done };   // t = 대화 카드의 날 이름(예: 세금이 줄어드는 날) — 긴 숫자(전화 등)는 지워요
+      return { id: txt(x.id, 20) || String(x.d).replace(/-/g, '') + x.k, d: String(x.d), k: x.k, g: CODE.test(String(x.g || '')) ? String(x.g) : '', n: txt(x.n, 30), t: txt(String(x.t || '').replace(/[\d\s.-]{7,}/g, ' ').replace(/[@:/]/g, ''), 30), done, ...(Array.isArray(x.rd) && x.rd.length ? { rd: x.rd.filter((v, i, z) => PLAN_DAYS.indexOf(v) >= 0 && z.indexOf(v) === i).sort((a, b) => b - a) } : {}) };   // rd: 알려 드릴 날(청약 여정 [챙겨 줘] — 일주일 전·하루 전), 없으면 PLAN_DAYS   // t = 대화 카드의 날 이름(예: 세금이 줄어드는 날) — 긴 숫자(전화 등)는 지워요
     }).filter(Boolean).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).slice(0, MAX_PLANS);
   }
   function loadPlans(st) { return cleanPlans(jparse(st.get(KEYS.plans), [])); }
@@ -302,7 +302,7 @@
     const nameOf = g => { const a = prefs.areas.find(x => x.g === g); const S = briefs[g]; return (a && a.n) || (S && S.name) || ''; };
     /* ② 내 일정 */
     cleanPlans(ctx.plans).forEach(x => {
-      const n = dday(x.d, today); if (PLAN_DAYS.indexOf(n) < 0) return;
+      const n = dday(x.d, today); if ((x.rd && x.rd.length ? x.rd : PLAN_DAYS).indexOf(n) < 0) return;
       const k = KINDS[x.k], when = n === 0 ? '오늘' : n === 1 ? '내일' : n === 7 ? '일주일 뒤' : '한 달 뒤';
       let body = '', at = '';
       if (x.g) {
