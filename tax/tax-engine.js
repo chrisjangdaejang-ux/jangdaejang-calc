@@ -513,23 +513,48 @@
          두 공제 합계 80% 한도(제9조 제9항).
      - 세부담상한: 제10조 — 개인, 직전 연도 총세액상당액(재산세+종부세)의 150%. 법인(2.7%·5% 세율 적용)은 적용 없음.
      - 농어촌특별세: 농어촌특별세법 제5조 제1항 제8호 — 종부세 납부세액의 20%.
-     - 국회 심의 중인 2026 세제개편안(1주택 공제 14억, 공정시장가액비율 70~80%, 세율 일원화, 세액공제 거주 기준 등, 2027년분~)은 미반영. */
+     - 2026 세제개편(종합부동산세법 일부개정법률안, 2026.12.2 국회 본회의 가결 — 재석 257·찬성 163 · 공포 전, engine #167):
+         과세 연도(year) 기준 규칙표 CPT_RULES(아래). year 를 주지 않으면 2026년 과세분(지금 법) 그대로.
+         2027년분~ 확인된 것: 1세대1주택 기본공제 실거주 14억·비거주 12억(과세 기준선 공시 14억), 공정시장가액비율 법정 하한 60→70%,
+         과세표준 6억~12억 구간 1.0→1.3%, 2주택 이하 최고세율 2.7→3.5%(2027)·5.0%(2028~, 주택 수 차등 없애고 0.5~5.0% 하나로),
+         1세대1주택 고령자·장기보유 세액공제 금액 한도 800만(2027)·600만(2028~), 세부담상한 150% 유지.
+         확인 못 한 것(공포 원문·시행령 대기): 실제 공정시장가액비율(시행령 — 70%로 계산), 12억 초과 구간 중간 세율, 주택가액 기준 일원화의
+         구간, 다주택 공제 9억 변경 여부, 실거주 정의(1년 이상 거주 후 부득이 사유로 떠난 기간 최대 4년 인정 등) →
+         그래서 2027년분 이후 금액은 '적어도 이만큼'(하한 추정, lowerBound)으로만 내고 화면도 그렇게 말해요. 공제·비과세 판정은 확정값. */
   const CPT_BRK = [[3e8, 0.005, 0], [6e8, 0.007, 600000], [12e8, 0.010, 2400000], [25e8, 0.013, 6000000], [50e8, 0.015, 11000000], [94e8, 0.020, 36000000], [Infinity, 0.027, 101800000]];
   const CPT_BRK3 = [[3e8, 0.005, 0], [6e8, 0.007, 600000], [12e8, 0.010, 2400000], [25e8, 0.020, 14400000], [50e8, 0.030, 39400000], [94e8, 0.040, 89400000], [Infinity, 0.050, 183400000]];
   const CPT_FMR = 0.60;
   const ageCredit = a => a >= 70 ? 0.40 : a >= 65 ? 0.30 : a >= 60 ? 0.20 : 0;
   const holdCredit = y => y >= 15 ? 0.50 : y >= 10 ? 0.40 : y >= 5 ? 0.20 : 0;
-  /** p: { prices:[공시가격...], corp(법인), one(1세대1주택), age(만 나이), years(보유 연수), prevTotal(작년 재산세+종부세, 선택) } */
+  /* 과세 연도 기준 종부세 규칙표(engine #167) — status: law(시행 중) · passed(국회 통과·공포 전) */
+  const brk = rates => { const caps = [3e8, 6e8, 12e8, 25e8, 50e8, 94e8, Infinity]; let d = 0; return caps.map((c, i) => { if (i) d += caps[i - 1] * (rates[i] - rates[i - 1]); return [c, rates[i], Math.round(d)]; }); };
+  const CPT_RULES = [
+    { id: 'cpt-now', from: 0, to: 2026, status: 'law', what: '1세대1주택 12억·그 밖 9억 공제, 공정시장가액비율 60%, 2주택 이하 0.5~2.7%·3주택 이상 0.5~5.0%' },
+    { id: 'cpt-2027', from: 2027, to: 2027, status: 'passed', capCredit: 800e4, top: 0.035,
+      what: '실거주 1주택 공제 14억(안 살면 12억), 공정시장가액비율 70% 이상, 6억~12억 구간 1.3%, 최고세율 3.5%, 1주택 세액공제 800만 원 한도' },
+    { id: 'cpt-2028', from: 2028, to: 9999, status: 'passed', capCredit: 600e4, top: 0.05,
+      what: '주택 수 차등 없이 0.5~5.0% 하나의 세율표, 1주택 세액공제 600만 원 한도(그 밖은 2027년과 같음)' }
+  ];
+  const cptRule = y => CPT_RULES.find(r => y >= r.from && y <= r.to) || CPT_RULES[0];
+  /* 2027년분~ 하한 세율표: 확인된 값(6억~12억 1.3%, 최고세율)과 지금 세율 중 큰 값 — 세율은 오르기만 한다고 보도된 개정이라 '적어도'로만 써요 */
+  const cptLowBrk = (rule, heavy) => brk(heavy ? [0.005, 0.007, 0.013, 0.020, 0.030, 0.040, 0.050] : [0.005, 0.007, 0.013, 0.013, 0.015, 0.020, rule.top]);
+  /** p: { prices:[공시가격...], corp(법인), one(1세대1주택), age(만 나이), years(보유 연수), prevTotal(작년 재산세+종부세, 선택),
+   *      year(과세 연도, 기본 2026), resident(1세대1주택을 실제로 살고 있는지 — 2027년분부터 14억/12억을 가름) } */
   function compTax(p) {
     const prices = (p.prices || []).filter(x => x > 0), n = prices.length, sum = prices.reduce((s, x) => s + x, 0);
     const one = !p.corp && !!p.one && n === 1;
-    const ded = p.corp ? 0 : one ? 12 * EOK : 9 * EOK;
-    const R = { n, sum, one, ded, notes: [] };
-    const base = Math.max(0, won((sum - ded) * CPT_FMR));
-    const heavy = n >= 3;
+    const year = p.year || 2026, rule = cptRule(year), next = rule.id !== 'cpt-now';
+    const ded = p.corp ? 0 : one ? (next && p.resident === true ? 14 * EOK : 12 * EOK) : 9 * EOK;
+    const fmr = next ? 0.70 : CPT_FMR;
+    const R = { n, sum, one, ded, notes: [], year, rule: rule.id, status: rule.status, fmr, lowerBound: false };
+    if (next && one && p.resident !== true) R.notes.push(year + '년분부터 실제로 사는 1주택은 14억 원을 빼요. ' + (p.resident === false ? '안 사는 집이라 12억 원으로 계산했어요.' : '실제로 사는지 몰라 12억 원으로 계산했어요 — 살고 있으면 더 적어져요.'));
+    const base = Math.max(0, won((sum - ded) * fmr));
+    const heavy = n >= 3 && !(next && year >= 2028);
     let calc;
     if (p.corp) calc = won(base * (heavy ? 0.05 : 0.027));
-    else calc = won(progressive(base, heavy ? CPT_BRK3 : CPT_BRK));
+    const tbl = next ? cptLowBrk(rule, heavy) : heavy ? CPT_BRK3 : CPT_BRK;
+    if (!p.corp) calc = won(progressive(base, tbl));
+    if (next && base > 0) { R.lowerBound = true; R.notes.push(year + '년분 금액은 국회 통과(2026.12.2)·공포 전 개정법으로 계산한 하한이에요 — 공정시장가액비율 70%·확인된 세율만 넣어 실제는 이보다 많을 수 있어요(시행령·공포 원문 확인 전).'); }
     // 재산세 (주택별)
     const props = prices.map(pr => propertyTax({ price: pr, one }));
     const propSum = props.reduce((s, x) => s + x.tax, 0);
@@ -541,14 +566,15 @@
     if (base > 0 && propStd > 0) propDed = Math.min(calc, propSum, won(propSum * (base * ptr * 0.004) / propStd));
     const afterDed = calc - propDed;
     let creditRate = 0, credit = 0;
-    if (one) { creditRate = Math.min(0.8, ageCredit(p.age || 0) + holdCredit(p.years || 0)); credit = won(afterDed * creditRate); }
+    if (one) { creditRate = Math.min(0.8, ageCredit(p.age || 0) + holdCredit(p.years || 0)); credit = won(afterDed * creditRate);
+      if (rule.capCredit && credit > rule.capCredit) { R.notes.push('세액공제가 ' + year + '년분 한도 ' + man(rule.capCredit) + '을 넘어 한도까지만 뺐어요.'); credit = rule.capCredit; } }
     let tax = afterDed - credit, capCut = 0;
     if (!p.corp && p.prevTotal > 0) {
       const lim = won(p.prevTotal * 1.5), now = propSum + tax;
       if (now > lim) { capCut = Math.min(tax, now - lim); tax -= capCut; R.notes.push('세부담상한: 올해 재산세+종부세가 작년 합계의 150%(' + man(lim) + ')를 넘는 부분 ' + man(capCut) + '을 뺐습니다.'); }
     }
     const farm = won(tax * 0.2);
-    return Object.assign(R, { base, heavy, rateText: p.corp ? (heavy ? '5.0%' : '2.7%') + ' 단일' : Math.round(((heavy ? CPT_BRK3 : CPT_BRK).find(([c]) => base <= c) || [0, 0])[1] * 1000) / 10 + '%' + (heavy ? ' (3주택 이상)' : ''),
+    return Object.assign(R, { base, heavy, rateText: p.corp ? (heavy ? '5.0%' : '2.7%') + ' 단일' : Math.round((tbl.find(([c]) => base <= c) || [0, 0])[1] * 1000) / 10 + '%' + (heavy ? ' (3주택 이상)' : ''),
       calc, props, propSum, propDed, ptr, afterDed, creditRate, ageRate: one ? ageCredit(p.age || 0) : 0, holdRate: one ? holdCredit(p.years || 0) : 0, credit, capCut, tax, farm, total: tax + farm,
       holdTotal: tax + farm + props.reduce((s, x) => s + x.total, 0) });
   }
@@ -681,7 +707,7 @@
   SCOPE.order = SCOPE.cgt;
 
   const API = { calcCGT, timeline, lawAdvice, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
-    propertyTax, fireTax, compTax, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE,
+    propertyTax, fireTax, compTax, CPT_RULES, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE,
     CONST: { HIGH_PRICE, BASIC_DED, GRACE_FROM, GRACE_TO, BRACKETS, PT_BRK, PT_BRK_ONE, CPT_BRK, CPT_BRK3, CPT_FMR, GIFT_BRK, GIFT_DED, FIRST_MAX, FIRST_CAP, FIRST_CAP_SMALL, FIRST_TO, CHECKED: AS_OF } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_TAX = API;

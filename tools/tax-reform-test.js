@@ -117,5 +117,27 @@ check('[챙겨 줘] 주의 문구: 개편 영향 있으면 세무 전문가 확�
   check('화면 문구에 투자 권유·단정 표현 없음', ![c0, c1].some(c => /(사세요|파세요|무조건|반드시 오릅|확실히)/.test(JSON.stringify(c))));
 }
 
+/* ---------- ⑤ 종부세 과세 연도 규칙표(engine #167, 2026.12.2 국회 통과·공포 전) ---------- */
+{
+  const ct = (pr, o) => T.compTax(Object.assign({ prices: pr.map(x => x * EOK) }, o || {}));
+  check('종부세: year 없으면 2026년분 지금 법 그대로(1주택 15억 60세·8년 414,720)', ct([15], { one: true, age: 60, years: 8 }).total === 414720 && ct([15], { one: true, age: 60, years: 8 }).rule === 'cpt-now');
+  check('종부세 2027: 실거주 1주택 공시 14억 → 종부세 없음(공제 14억)', ct([14], { one: true, year: 2027, resident: true }).total === 0 && ct([14], { one: true, year: 2027, resident: true }).ded === 14 * EOK);
+  check('종부세 2027: 안 사는 1주택 14억 → 12억 공제·과세', ct([14], { one: true, year: 2027, resident: false }).ded === 12 * EOK && ct([14], { one: true, year: 2027, resident: false }).total > 0);
+  check('종부세 2027: 실거주 모르면 12억으로 계산 + 되묻는 주석', ct([14], { one: true, year: 2027 }).ded === 12 * EOK && /실제로 사는지 몰라/.test(ct([14], { one: true, year: 2027 }).notes.join(' ')));
+  const r15 = ct([15], { one: true, year: 2027, resident: true }), n15 = ct([15], { one: true, year: 2027, resident: false });
+  check('종부세 2027: 보도 사례 공시 15억 → 공제 뒤 실거주 1억·비거주 3억', r15.sum - r15.ded === 1 * EOK && n15.sum - n15.ded === 3 * EOK, [r15.ded, n15.ded]);
+  check('종부세 2027: 공정시장가액비율 70%(법정 하한) → 실거주 15억 과세표준 7천만', r15.base === 0.7 * EOK && r15.fmr === 0.7, r15.base);
+  check('종부세 2027: 6억~12억 구간 1.3%(과세표준 10억 → 880만 = 3억×0.5%+3억×0.7%+4억×1.3%, 지금 법이면 640만)', Math.abs(ct([9 + 10 / 0.7], { year: 2027 }).calc - 880e4) <= 1, ct([9 + 10 / 0.7], { year: 2027 }).calc);
+  check('종부세 2027·2028: 과세되면 하한(lowerBound) 표시·주석, 비과세면 아님', r15.lowerBound === true && /하한/.test(r15.notes.join(' ')) && ct([14], { one: true, year: 2027, resident: true }).lowerBound === false);
+  const big = ct([60], { one: true, year: 2027, resident: true, age: 72, years: 16 }), big8 = ct([60], { one: true, year: 2028, resident: true, age: 72, years: 16 });
+  check('종부세 세액공제 한도: 2027 800만·2028 600만', big.credit === 800e4 && big8.credit === 600e4, [big.credit, big8.credit]);
+  check('종부세: 같은 조건이면 2027년분 ≥ 2026년분(안 사는 1주택·다주택)', ct([20], { one: true, year: 2027, resident: false }).total >= ct([20], { one: true }).total && ct([10, 15], { year: 2027 }).total >= ct([10, 15]).total);
+  check('종부세 규칙표: 연도별 3개·상태 law/passed', T.CPT_RULES.map(r => r.id + ':' + r.status).join(',') === 'cpt-now:law,cpt-2027:passed,cpt-2028:passed');
+  const ui = fs.readFileSync(path.join(ROOT, 'tax/tax-ui.js'), 'utf8');
+  check('세금 화면: 종부세 결과에 2027년분(실거주 14억·안 살면 12억) 나란히 + 공포 전·하한 안내', /year: 2027, resident: true/.test(ui) && /year: 2027, resident: false/.test(ui) && /공포 전/.test(ui) && /적어도/.test(ui));
+  const cd = require(path.join(ROOT, 'tax/changes-data.js'));
+  check('세법 바뀌는 날: 종부세 2027 항목(국회 통과·공포 전) — 예전 입법예고 항목은 없앰', cd.LIST.some(x => x.id === 'cpt-2027' && /14억/.test(x.what)) && !cd.LIST.some(x => x.id === 'cpt-bill'));
+}
+
 console.log(`tax-reform-test: ${pass} 통과, ${fail} 실패`);
 if (fail) process.exit(1);
