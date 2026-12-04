@@ -36,6 +36,11 @@
   const addY = (iso, n) => addM(iso, n * 12);
   const diffD = (a, b) => Math.round((dayT(b) - dayT(a)) / 864e5);
   const okDate = v => /^(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(v || ''));
+  /* 실제로 산 기간(rs) 말: 'none'(안 살았음) · 'acq'(산 날부터 쭉 살았음) · ''(모름) */
+  const rsWord = flat => /(안살|살지않|살진않|거주안|거주하지않|실거주안|세를줬|세줬|전세줬|월세줬|임대줬|세입자가살|전세놓|월세놓|전세를놓|월세를놓)/.test(flat) ? 'none'
+    : /(쭉살|계속살|줄곧살|산날부터살|사자마자살|입주해서살|실거주중|들어가살고|지금살고|살고있)/.test(flat) ? 'acq' : '';
+  /** 전입일: 'acq' 면 산 날, 날짜면 그날, 'none'·모름이면 null */
+  const rsDate = a => a && a.rs === 'acq' ? (okDate(a.acq) ? a.acq : null) : a && okDate(a.rs) ? a.rs : null;
   const todayKst = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); };
 
   /* ---------- 문장 다듬기 ---------- */
@@ -45,6 +50,8 @@
     let flat = raw.replace(/\s/g, '');
     const add = [];
     for (const [from, to] of ((lex && lex.syn) || [])) if (flat.indexOf(from) >= 0 && add.indexOf(to) < 0) add.push(to);
+    /* 'A 팔고 B 사는 건 어떨까' — 팔고와 사 사이에 단지 이름이 끼어도 갈아타기로(대표 실사용 12/4 18:34) */
+    if (!/언제팔고/.test(flat) && /팔고(?!나서|다른|난|면|무엇|뭘|뭐)[^|]{0,40}?(사는|살까|사면|사려|사도|사고싶|사야|살지|매수|갈아|옮겨|이사)/.test(flat) && add.indexOf('팔고사') < 0) add.push('팔고사');
     return { raw, flat, hay: flat + '|' + add.join('|') };
   }
 
@@ -83,6 +90,8 @@
       if (li >= 0 && li > lc) return 'income'; }
     if (/월세\S{0,3}$/.test(before) && !/보증금\S{0,2}$/.test(before)) return 'wrent';
     if (/(공시)/.test(before)) return 'pub';
+    if (/^(되면|될때|에팔|팔면|에매도|면팔|이면팔)/.test(after)) return 'salep';   // '…샀는데 40억 되면' — 앞의 '샀'보다 뒤의 '되면'이 먼저(대표 실사용 12/4)
+    if (/^에(20\d\d년(\d{1,2}월)?(\d{1,2}일)?에?)?(샀|산|매수|구입|사서|취득)/.test(raw.slice(m.i + m.s.length, m.i + m.s.length + 20).replace(/\s/g, ''))) return 'acqp';
     if (/(취득가|샀|산값|매수가|분양가|분양받)/.test(before) || /^(에샀|에산|주고샀|주고산|에매수|에분양|에사서|에구입)/.test(after)) return 'acqp';
     if (/^(되면|될때|에팔|팔면|에매도|면팔|이면팔|까지오르|으로오르|로오르)/.test(after) || /(팔면|매도가|팔값|팔때)\S{0,2}$/.test(before)) return 'salep';
     if (/(보증금|전세금|전세|보증)/.test(before)) return 'dep';
@@ -183,10 +192,16 @@
     if (sl.sido) put('csido', sl.sido);
     if (sl.date) (/(새집|신규|잔금|새아파트)/.test(sl.raw || '') ? ['newd', 'mdate', 'acq', 'end', 'regd'] : ['acq', 'end', 'mdate', 'newd', 'regd']).some(k => put(k, sl.date));
     if (sl.endMonth && has('end') && !a.end) { a.endMonth = sl.endMonth; from.endMonth = F; }
+    /* '2017년 6월에 샀는데'처럼 달만 말한 산 날: 그달 말일로(혜택이 생기는 날을 앞당기지 않게 — 보수적으로), 출처에 밝힘 */
+    if (sl.endMonth && has('acq') && !a.acq && !has('end') && /(샀|매수|취득|구입|사서|산집|분양받)/.test(sl.raw || '')) { const [yy, mm] = sl.endMonth.split('-').map(Number), last = new Date(Date.UTC(yy, mm, 0)).getUTCDate(); a.acq = `${sl.endMonth}-${String(last).padStart(2, '0')}`; from.acq = F + '(날짜는 그달 말일로 봤어요)'; }
     if (sl.myscore != null && sc.id === 'cy_where') { a.myscore = sl.myscore; from.myscore = F; }
     put('rel', sl.rel); put('deal', sl.deal); put('stage', sl.stage);
     put('own', sl.own); put('kids', sl.kids != null ? String(Math.min(3, sl.kids)) : null); put('newly', sl.newly); put('baby', sl.baby); put('dual', sl.dual);
     if (sl.area) put('over85', sl.area > 85 ? 'y' : 'n');
+    /* 양도세 되묻기 칸(must): 주택 수(hh)·실제로 산 기간(rs) — 문장에 있으면 채워요 */
+    const must = sc.must || [];
+    if (must.indexOf('hh') >= 0 && a.hh == null) { const hv = sl.houses ? (sl.houses >= 3 ? '3' : String(sl.houses)) : sl.own === 'one' ? '1' : /(1세대1주택|일세대일주택|이집하나|집은이거하나|한채뿐|이것만)/.test(sl.raw || '') ? '1' : ''; if (hv) { a.hh = hv; from.hh = F; } }
+    if (must.indexOf('rs') >= 0 && (a.rs == null || a.rs === '')) { const rv = rsWord(sl.raw || ''); if (rv) { a.rs = rv; from.rs = F; } }
     if (sl.houses && has('houses')) put('houses', sl.houses >= 3 ? '3' : sl.houses === 2 ? (/일시적/.test(sl.raw || '') ? '2t' : '2') : '1');
     if (sl.rtype && has('rtype')) { if (sl.rtype === 's') put('rtype', 's4'); else if (a.regd) put('rtype', a.regd >= '2020-08-18' ? 'l10' : 'l8'); }
     if (sl.area) { a.area = sl.area; }
@@ -305,8 +320,11 @@
     if (sc.id === 'find_home') { const k = narrowNext(D, sc.id, st.nf || {}); if (!k) return null; const q = D.narrow.q[k]; return { key: k, nf: 1, q, quick: q.opts.slice() }; }
     if (XB(sc)) return root.JDJ_GBUDGET.chatQ(sc.id, st.nf || {});
     if (sc.ext === 'redev' && root.JDJ_GREDEV) return root.JDJ_GREDEV.chatQ(sc.id, st.nf || {});
-    if (Q && Q.exact) return null;
     const known = k => st.a[k] != null && st.a[k] !== '';
+    /* 결과를 크게 바꾸는 조건(must — 양도세: 주택 수·실제로 산 기간·살 때 조정대상지역)은 계산이 끝나도 먼저 되물어요(대표 실사용 12/4 18:20) */
+    const mk = (sc.must || []).find(k => D.q[k] && !known(k) && st.skip.indexOf(k) < 0 && !(k === 'adj' && st.a.region) && !(k === 'rs' && (st.a.hh === '2' || st.a.hh === '3')));   // 다주택이면 실거주 기간은 비과세·거주 공제에 쓰이지 않아요
+    if (mk) { const q = D.q[mk]; return { key: mk, q, must: 1, quick: (q.type === 'choice' ? q.opts.slice() : q.type === 'yesno3' ? [['y', '네'], ['n', '아니요']] : (q.quick || []).slice()).concat([['?', '잘 모르겠어요']]) }; }
+    if (Q && Q.exact) return null;
     const CYF = ['birth', 'married', 'homeown', 'deps', 'accd'];
     const cand = ((Q && Q.need) || []).concat(sc.ask || []).filter((k, i, arr) => arr.indexOf(k) === i && D.q[k] && !known(k) && st.skip.indexOf(k) < 0 && condOk(sc, st.a, k)
       && !(k === 'adj' && st.a.region) && !(st.a.myscore != null && CYF.indexOf(k) >= 0) && D.q[k].type !== 'houses');
@@ -362,6 +380,7 @@
         if (st.a[k] == null || st.a[k] === '') {
           if (q.type === 'money') { const ms = moneys(t + (/^\s*\d+(\.\d+)?\s*$/.test(t) ? '' : '')); if (ms.length) st.a[k] = ms[0].v; else if (/^\d+(\.\d+)?$/.test(flat.replace(/(정도|쯤|원|만원)$/, ''))) { const v = +flat.replace(/[^\d.]/g, ''); st.a[k] = PRICE_K.indexOf(k) >= 0 && v <= 100 ? Math.round(v * 10000) : v; } }
           else if (q.type === 'num') { const m = /(\d+(\.\d+)?)/.exec(t); if (m) st.a[k] = +m[1]; else if (/(없|0)/.test(flat)) st.a[k] = 0; }
+          else if (q.type === 'date' && k === 'rs' && rsWord(flat)) st.a[k] = rsWord(flat);
           else if (q.type === 'date') { if (sl.date) st.a[k] = sl.date; else if (sl.endMonth && k === 'end') { st.a.endMonth = sl.endMonth; } else { const ym = /(20\d\d)\s*[.년\-/]\s*(\d{1,2})/.exec(t); if (ym) st.a[k] = `${ym[1]}-${String(ym[2]).padStart(2, '0')}-01`; } }
           else if (q.type === 'yesno' || q.type === 'yesno3') { if (YES_RX.test(flat)) st.a[k] = 'y'; else if (NO_RX.test(flat)) st.a[k] = 'n'; }
           else if (q.type === 'choice') {
@@ -375,8 +394,35 @@
     }
     const r = classify(t, D, ctx);
     if (r.top && r.top.score >= 5 && (!sc || r.top.id !== sc.id)) return { ok: false, switched: r.top.id };
+    /* 끝났거나 묻는 질문이 없으면 같은 고민도 새로 시작 · 묻는 중이라도 같은 고민을 뚜렷하게 다시 물으면 새로 시작(대표 실사용 12/4 18:34 '잘 모르겠어요' 반복) */
+    if (r.top && (st.done || !nx || r.top.score >= 5)) return { ok: false, switched: r.top.id };
     st.tries = (st.tries || 0) + 1;
     return { ok: false };
+  }
+  /** 못 알아들었을 때 되짚기: 문장에서 알아들은 것(단지 이름·금액·날짜·지역·집 수)을 말하고, 가장 가까운 고민 2~3개를 단추로.
+      opt {names:[단지 이름], n: 앞서 못 알아들은 횟수(같은 문장 되풀이 안 함)} → {t, quick:[['@id', 제목]], heard:[…]} */
+  function missHelp(text, D, ctx, opt) {
+    opt = opt || {};
+    const sl = extract(text, ctx), heard = [];
+    (opt.names || []).forEach(n => heard.push(`‘${n}’`));
+    (sl.moneys || []).slice(0, 2).forEach(m => heard.push(won(m.v)));
+    if (sl.date) heard.push(ko(sl.date)); else if (sl.endMonth) heard.push(`${sl.endMonth.slice(0, 4)}년 ${+sl.endMonth.slice(5, 7)}월`);
+    if (sl.region) heard.push(sl.region.name);
+    if (sl.houses) heard.push(`집 ${sl.houses}채`);
+    const r = classify(text, D, ctx), seen = {}, near = [];
+    (r.scores || []).forEach(x => { if (!seen[x.id] && near.length < 3) { seen[x.id] = 1; near.push(x.id); } });
+    /* 알아들은 것으로 가까운 고민 보태기: 단지 둘 → 갈아타기, 금액+날짜 → 언제 팔까, 단지 하나 → 신고가·급매 */
+    const hint = [];
+    if ((opt.names || []).length >= 2) hint.push('switch_order');
+    if ((sl.moneys || []).length && (sl.date || sl.endMonth)) hint.push('sell_when');
+    if ((opt.names || []).length === 1) hint.push('high_bargain');
+    if ((sl.moneys || []).length && !hint.length) hint.push('budget');
+    hint.concat(D.sc.filter(x => x.pri).map(x => x.id)).forEach(id => { if (!seen[id] && near.length < 3 && D.sc.some(x => x.id === id)) { seen[id] = 1; near.push(id); } });
+    const quick = near.slice(0, 3).map(id => ['@' + id, D.sc.find(x => x.id === id).t]);
+    const ALT = ['어떤 걸 계산해 드릴지 아래에서 가장 가까운 것을 골라 주세요.', '아래 중 하나를 누르시면 바로 이어서 계산해 드릴게요.', '조금 더 짧게, 예를 들어 ‘은마 팔고 잠실 엘스 살까’처럼 말씀해 주셔도 돼요.'];
+    const n = Math.max(0, +opt.n || 0), tail = ALT[n % ALT.length];
+    const t = heard.length ? `${heard.join(' · ')}까지는 알아들었어요. ${tail}` : (n ? '제가 아직 정확히 못 알아들었어요. ' : '이 고민은 아직 제가 바로 계산하지 못해요. ') + tail;
+    return { t, quick, heard };
   }
   /** 못 알아들었을 때 예시 */
   function chatHint(nx) {
@@ -409,7 +455,7 @@
     let h = fill(href, Object.assign({}, a, { price: a.price || a.newprice || '' }));
     const base = h.replace(/#.*$/, ''), join = (head, P) => { P = P.filter(Boolean); return P.length ? base + '#' + head + P.join(';') : h; };
     const kind = n.tax || (/^tax\/#order/.test(href) ? 'order' : /^tax\/#gift/.test(href) ? 'gift' : /^tax\/transfer\//.test(href) ? 'transfer' : /^chungyak\/(\?|$)/.test(href) ? 'cy' : '');
-    if (kind === 'cgt') return join('cgt;', [kv('sd', tr.sd), kv('gu', tr.gu), okDate(a.acq) ? kv('ad', a.acq) : '', kv('ap', mInt(a.acqp)), kv('sp', mInt(a.salep)), kv('rm', residM(a.rs, a.acq, today)), 'hs=1', a.adj === 'y' || a.adj === 'n' ? kv('ask', a.adj) : '']);
+    if (kind === 'cgt') return join('cgt;', [kv('sd', tr.sd), kv('gu', tr.gu), okDate(a.acq) ? kv('ad', a.acq) : '', kv('ap', mInt(a.acqp)), kv('sp', mInt(a.salep)), kv('rm', residM(rsDate(a), a.acq, today)), 'hs=' + (['2', '3'].indexOf(String(a.hh)) >= 0 ? a.hh : '1'), a.adj === 'y' || a.adj === 'n' ? kv('ask', a.adj) : '']);
     if (kind === 'acq') return join('acq;', [kv('pr', mInt(a.price)), kv('sd', tr.sd), kv('gu', tr.gu), a.over85 === 'y' ? 'o85=1' : '', a.own === 'first' || scId === 'first_home' ? 'fh=1' : '', a.houses ? kv('n', ({ '1': 1, '2t': 2, '2': 2, '3': 3 })[a.houses]) : '']);
     if (kind === 'prop') return join('prop;', [kv('std', mInt(a.pub)), a.one === 'y' || a.one === 'n' ? kv('one', a.one) : '']);
     if (kind === 'order') {
@@ -418,7 +464,7 @@
       return join('order;', hs.concat(hs.length ? [kv('st', addM(today, 1)), 'iv=12'] : []));
     }
     if (kind === 'gift') return join('gift;', [kv('rel', a.rel), kv('gv', mInt(a.value)), kv('std', mInt(a.pub)), kv('gd', mInt(a.gdebt)), kv('pr', mInt(a.prior)), kv('sd', tr.sd), kv('gu', tr.gu), a.donorone === 'y' ? 'one=1' : '']);
-    if (kind === 'transfer') { const P = [kv('mk', mInt(a.value || a.salep)), kv('std', mInt(a.pub)), kv('ap', mInt(a.acqp)), okDate(a.acq) ? kv('ad', a.acq) : '', kv('sd', tr.sd), kv('gu', tr.gu), kv('rm', residM(a.rs, a.acq, today)),
+    if (kind === 'transfer') { const P = [kv('mk', mInt(a.value || a.salep)), kv('std', mInt(a.pub)), kv('ap', mInt(a.acqp)), okDate(a.acq) ? kv('ad', a.acq) : '', kv('sd', tr.sd), kv('gu', tr.gu), kv('rm', residM(rsDate(a), a.acq, today)),
         a.rel === 'minor' ? 'mn=1' : a.rel === 'child' ? 'mn=0' : '', kv('pr', mInt(a.prior)), kv('db', mInt(a.gdebt))].filter(Boolean); return P.length && P[0].indexOf('mk=') === 0 ? base + '#' + P.join(';') : h; }
     if (kind === 'cy') {
       let sc = a.myscore != null && a.myscore !== '' ? +a.myscore : null;
@@ -543,11 +589,25 @@
   S.sellWhen = (a, E) => {
     const miss = need(a, ['acq', 'acqp', 'salep']); if (miss.length) return { need: miss };
     const T = E.T, today = E.today, adj = a.adj === 'y' ? true : a.adj === 'n' ? false : adjAt(E, a.region, a.acq) === true;
-    const rsM = a.rs && okDate(a.rs) ? Math.max(0, Math.floor(diffD(a.rs < a.acq ? a.acq : a.rs, today) / 30.4375)) : 0;
-    const h = { acqDate: a.acq, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: rsM, living: !!a.rs, houses: 1, acqAdj: adj,
-      adjAt: d => adjAt(E, a.region, d) === true };
+    /* 주택 수(hh)·실제로 산 기간(rs): 대화가 되물어 채워요(scenarios.json must). 모르면 조건별로 나눠 보여 줘요 */
+    const hhKnown = ['1', '2', '3'].indexOf(String(a.hh)) >= 0, houses = hhKnown ? +a.hh : 1;
+    const rs0 = rsDate(a), rsKnown = a.rs === 'none' || !!rs0;
+    const mkH = (hs, rsd) => { const rsM = rsd ? Math.max(0, Math.floor(diffD(rsd < a.acq ? a.acq : rsd, today) / 30.4375)) : 0;
+      return { acqDate: a.acq, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: rsM, living: !!rsd, houses: hs, acqAdj: adj, adjAt: d => adjAt(E, a.region, d) === true }; };
+    const h = mkH(houses, rs0);
     const tl = T.timeline(h, { today, months: 60 }), now = tl.now, best = tl.best;
-    const hold2 = addY(a.acq, 2), live2 = adj && a.rs ? addY(a.rs < a.acq ? a.acq : a.rs, 2) : null;
+    const hold2 = addY(a.acq, 2), live2 = adj && rs0 ? addY(rs0 < a.acq ? a.acq : rs0, 2) : null;
+    /* 조건을 모를 때: 결과를 크게 바꾸는 갈래 2~3개를 같은 엔진으로 계산 */
+    const alt = [];
+    const one = (lab, hs, rsd) => { const r = T.calcCGT(Object.assign(mkH(hs, rsd), { saleDate: today, salePrice: a.salep * 1e4, acqPrice: a.acqp * 1e4, acqDate: a.acq, saleAdj: adjAt(E, a.region, today) === true }));
+      alt.push({ k: lab, v: wonW(r.total), s: r.exempt === 'full' ? '비과세' : r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p · 장기보유특별공제 없음` : `장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%${r.ltdTable === 2 ? '(보유+거주)' : r.ltdTable === 1 ? '(보유만)' : ''}${r.exempt === 'partial' ? ' · 12억 원 넘는 부분만 과세' : ''}`, t: r.total }); };
+    if (!hhKnown || (houses === 1 && !rsKnown)) {
+      if (houses === 1 || !hhKnown) {
+        if (!rsKnown) { one('1주택 · 산 날부터 쭉 살았다면', 1, a.acq); one('1주택 · 안 살았다면', 1, null); }
+        else one('1주택이라면', 1, rs0);
+      }
+      if (!hhKnown) one('2주택이라면', 2, rs0);
+    }
     const nums = [
       { k: '오늘 팔 때 세금', v: wonW(now.total), s: `양도세 + 지방소득세 · 차익 ${wonW(now.r.gain)}${now.r.exempt === 'full' ? ' · 비과세' : now.r.exempt === 'partial' ? ' · 12억 원 넘는 부분만 과세' : ''}` },
       { k: '세금이 가장 적은 날(5년 안)', v: best.date === today ? '오늘' : ko(best.date), s: `${wonW(best.total)}${best.total < now.total ? ` · 오늘보다 ${wonW(now.total - best.total)} 적어요` : ''}` },
@@ -560,15 +620,27 @@
     if (a.facts && a.facts.fv != null) ref.push({ k: '미래가치 점수(2년 보유 기준)', v: `${a.facts.fv}점`, s: `${a.facts.fvBase || '같은 시·도 아파트'} 중 순위 점수예요. 가격 예측이 아니라 평균보다 더 오를 가능성 순위예요` });
     if (a.facts && a.facts.track) ref.push({ k: '이 점수의 과거 성적', v: `${a.facts.track.n}번 중 ${a.facts.track.hit}번 맞음`, s: '같은 방법을 과거에 그대로 써 봤을 때 점수 상위 단지가 같은 구 평균보다 더 오른 경우예요' });
     if (a.facts && a.facts.price) ref.push({ k: '최근 실거래 시세', v: won(a.facts.price), s: `${a.facts.at ? a.facts.at.slice(0, 4) + '년 ' + (+a.facts.at.slice(4, 6)) + '월' : ''} 국토교통부 실거래 기준` });
+    if (alt.length >= 2) {
+      const lo = Math.min.apply(null, alt.map(x => x.t)), hi = Math.max.apply(null, alt.map(x => x.t));
+      return {
+        head: `조건에 따라 오늘 팔 때 세금이 ${wonW(lo)} ~ ${wonW(hi)}로 크게 달라져요`,
+        ex: `${!hhKnown ? '집이 몇 채인지' : ''}${!hhKnown && !rsKnown ? '와 ' : ''}${!rsKnown ? '실제로 산 기간' : ''}을 몰라서 조건별로 나눠 계산했어요. 알려 주시면 세금이 줄어드는 날까지 정확히 계산해 드려요`,
+        nums: alt.slice(0, 3).map(x => ({ k: x.k, v: x.v, s: x.s })).concat([nums[2]]), alt, table: null, ref,
+        warn: ['1세대 1주택은 12억 원까지 비과세이고, 장기보유특별공제는 보유 기간과 실제로 산 기간을 따로 따져요. 다주택이면 비과세가 없고 조정대상지역에서는 세금이 더 붙어요.'],
+        note: `취득 ${ko(a.acq)} · 취득가 ${won(a.acqp)} · 팔 가격 ${won(a.salep)} · 살 때 조정대상지역 ${adj ? '맞음' : '아님'}${hhKnown ? ` · ${houses}주택` : ''}`,
+        src: ['own1', 'cgt_law', 'cgt_easy']
+      };
+    }
     return {
       head: best.total < now.total ? `${ko(best.date)}부터 팔면 오늘보다 세금이 ${wonW(now.total - best.total)} 줄어요` : `지금 조건이면 오늘 팔아도 5년 안 다른 날보다 세금이 늘지 않아요`,
+      due: best.total < now.total && best.date > today ? [{ d: best.date, t: '세금이 줄어드는 날' }] : [],
       nums, table, ref,
       warn: [
         '비과세·장기보유특별공제는 하루 차이로 갈려요. 잔금일을 기준일보다 여유 있게 잡아 주세요.',
         '팔기 전에 새 집을 먼저 사면 일시적 2주택 처분 기한이 생겨요. 순서를 먼저 정해 두세요.',
         '집값은 지금 가격 그대로라고 보고 세금만 비교했어요. 언제 팔지는 세금과 함께 시세 흐름·자금 계획을 같이 보고 정해 주세요.'
       ],
-      note: `취득 ${ko(a.acq)} · 취득가 ${won(a.acqp)} · 팔 가격 ${won(a.salep)} · 1세대 1주택 · 살 때 조정대상지역 ${adj ? '맞음' : '아님'}${a.rs ? ` · 전입 ${ko(a.rs)}` : ''}`,
+      note: `취득 ${ko(a.acq)} · 취득가 ${won(a.acqp)} · 팔 가격 ${won(a.salep)} · ${houses === 1 ? '1세대 1주택' : houses + '주택'} · 살 때 조정대상지역 ${adj ? '맞음' : '아님'}${rs0 ? ` · 전입 ${ko(rs0)}` : a.rs === 'none' ? ' · 실거주 안 함' : ''}`,
       src: ['own1', 'cgt_law', 'cgt_easy']
     };
   };
@@ -1282,7 +1354,7 @@
     return { kind: 'none', say };
   }
 
-  const API = { aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

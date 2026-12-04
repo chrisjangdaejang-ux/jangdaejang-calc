@@ -29,7 +29,7 @@
   const cache = {};
   const getJ = (k, url) => cache[k] || (cache[k] = fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(url); return r.json(); }).catch(e => { delete cache[k]; throw e; }));
   function load() {
-    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=15'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
+    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=16'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
       .then(([sc, lex]) => Object.assign({}, sc, { lex }));
   }
   const ix = () => getJ('ix', DATA + 'index.json');
@@ -456,6 +456,12 @@
   }
   const stripA = a => { const o = {}; Object.keys(a).forEach(k => { if (k !== 'facts' && k[0] !== '_') o[k] = a[k]; }); return o; };
   /** 문장 속 단지 이름(거의 모든 낱말이 단지 이름으로 풀릴 때만 · 서울 → 경기·인천 → 나머지) */
+  /** 문장 속 단지 이름(못 알아들었을 때 되짚기용) — 이름만, 최대 3개 */
+  async function dnames(text) {
+    if (!root.JDJ_ASK) return [];
+    const r = await Promise.race([root.JDJ_ASK.ask(text).catch(() => null), new Promise(res => setTimeout(() => res(null), 4000))]);
+    return r && r.segs ? r.segs.filter(x => x.pick).map(x => x.pick.apt).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3) : [];
+  }
   async function danjiOf(text) {
     if (!root.JDJ_ASK || text.split(/\s+/).length > 8) return null;
     const r = await root.JDJ_ASK.ask(text).catch(() => null);
@@ -843,6 +849,9 @@
 .gch-in{position:sticky;bottom:0;background:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid #EEF1F5;display:flex;gap:8px;z-index:5}
 .gch-in input{flex:1;min-width:0;font:inherit;font-size:16px;min-height:50px;padding:0 14px;border:1.5px solid #D4D1F5;border-radius:14px}.gch-in button{font:inherit;font-weight:800;min-height:50px;padding:0 18px;border:0;border-radius:14px;background:#4338CA;color:#fff;cursor:pointer}
 .gtyping{align-self:flex-start;color:#6B7684;font-size:13px}
+.gch-log>*{scroll-margin-bottom:96px;scroll-margin-top:84px}
+.gday{align-self:center;display:flex;align-items:center;gap:8px;width:100%;color:#6B7684;font-size:12.5px;font-weight:700;margin:6px 0 2px}.gday:before,.gday:after{content:'';flex:1;height:1px;background:#E5E8EB}
+.gb.flash{animation:gflash 2.4s ease-out}@keyframes gflash{0%,40%{box-shadow:0 0 0 3px #F5C77E}100%{box-shadow:0 0 0 0 transparent}}
 .gch-ai{margin:-4px 0 10px;font-size:12.5px;line-height:1.5;color:#4E5968;background:#F5F4FD;border-radius:10px;padding:6px 10px}
 body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
 @media(max-width:600px){.gchat{min-height:calc(100vh - 120px);padding:4px 12px 0}.gch-in{position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.05)}.gch-log{padding-bottom:84px}}
@@ -857,24 +866,29 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
   }
   /** 대화창. o(선택 — 내 비서 화면이 씀): {ck 기기 저장 키, keep()=false 면 대화 기록을 저장하지 않음, noAI 외부 AI 끔, noMiss 못 알아들은 문장 서버 기록 안 함,
-      title 머리 글, head 머리 오른쪽 추가 HTML, pre() 대화 맨 위에 먼저 그릴 HTML(비서가 먼저 건 말), greet {t, quick} 첫인사, noScrollFirst}
-      돌려줌: 붙였으면 {repaint, send}(참), 꺼져 있으면 false */
+      title 머리 글, head 머리 오른쪽 추가 HTML, pre() 대화 맨 위에 먼저 그릴 HTML(비서가 먼저 건 말), greet {t, quick} 첫인사, noScrollFirst,
+      store {load()→{st, log}, save(st, log)} 대화 줄을 부르는 쪽이 저장(내 비서 — 상한·기간은 그쪽), render(m) 비서 메시지 등 직접 그릴 줄(HTML 또는 null),
+      onTurn(새 줄들, 상태) 한 번 묻고 답한 뒤, days 날짜 구분선, noTools 머리의 [양식]·[처음부터] 숨김, ph 입력칸 안내 글}
+      돌려줌: 붙였으면 {repaint, send, push(줄들), clear(), log(), find(id)}(참), 꺼져 있으면 false */
   function mountChat(el, o) {
     o = o || {};
     if (!el || !(on() || o.force)) return false;
     const CKx = o.ck || CK, keep = () => !o.keep || !!o.keep(), AI = () => !o.noAI && aiOn();
     chatCss(); document.body.classList.add('gchat-on');   // 대화 중에는 아래 탭 줄을 숨겨 입력창이 가려지지 않게
     let ST = null, LOG = [];
+    const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     /* 대화 기록은 이 기기에만 30일 — 지난 기록은 읽지 않고 바로 지움(개인정보처리방침 '대화 기록'과 같은 기간) */
-    try { if (!keep()) throw 0; const sv = jget(CKx), now = Date.now(); if (sv && sv.st && now - (sv.t || 0) < 30 * 864e5) { ST = sv.st; LOG = (sv.log || []).map(m => m && !m.at ? Object.assign(m, { at: sv.t || now }) : m).filter(m => m && m.at >= now - 30 * 864e5); } else if (sv) ls.del(CKx); } catch (e) {}
+    if (o.store) { try { const sv = o.store.load() || {}; ST = sv.st || null; LOG = Array.isArray(sv.log) ? sv.log : []; } catch (e) {} }
+    else try { if (!keep()) throw 0; const sv = jget(CKx), now = Date.now(); if (sv && sv.st && now - (sv.t || 0) < 30 * 864e5) { ST = sv.st; LOG = (sv.log || []).map(m => m && !m.at ? Object.assign(m, { at: sv.t || now }) : m).filter(m => m && m.at >= now - 30 * 864e5); } else if (sv) ls.del(CKx); } catch (e) {}
     /* 대화 기록은 줄마다 30일(at) — 계속 대화해도 30일 지난 줄은 지움(개인정보처리방침 '대화 기록 30일') */
     const KEEP = 30 * 864e5;
     const fresh = (list, now) => (list || []).filter(m => m && (m.at || 0) >= now - KEEP);
-    const save = () => { if (!keep()) { ls.del(CKx); return; } const now = Date.now(); LOG.forEach(m => { if (m && !m.at) m.at = now; }); LOG = fresh(LOG, now); ls.set(CKx, JSON.stringify({ st: ST, log: LOG.slice(-60), t: now })); };
+    const save = () => { if (o.store) { const now = Date.now(); LOG.forEach(m => { if (m && !m.at) m.at = now; if (m && !m.id) m.id = uid(); }); try { o.store.save(ST, LOG.filter(m => m && !m.typing)); } catch (e) {} return; }
+      if (!keep()) { ls.del(CKx); return; } const now = Date.now(); LOG.forEach(m => { if (m && !m.at) m.at = now; }); LOG = fresh(LOG, now); ls.set(CKx, JSON.stringify({ st: ST, log: LOG.slice(-60), t: now })); };
     /* 열 때 30일 지난 줄을 걸렀으면 기기 저장소에도 바로 반영(보기만 하고 나가도 지워지게) */
-    try { const sv0 = keep() ? jget(CKx) : null; if (ST && sv0 && Array.isArray(sv0.log) && sv0.log.length !== LOG.length) save(); } catch (e) {}
-    el.innerHTML = `<div class="gchat"><div class="gch-hd"><b>${esc(o.title || site() + ' 길잡이')}</b>${o.head || ''}<a href="#" data-form="1">양식으로 보기</a><button type="button" data-reset="1">처음부터</button></div>${AI() ? `<p class="gch-ai">AI가 질문을 이해하는 데 도움을 받아요. 숫자는 ${esc(site())} 계산이에요</p>` : ''}
-      <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="자유롭게 적어 주세요"><button type="submit">보내기</button></form></div>`;
+    if (!o.store) try { const sv0 = keep() ? jget(CKx) : null; if (ST && sv0 && Array.isArray(sv0.log) && sv0.log.length !== LOG.length) save(); } catch (e) {}
+    el.innerHTML = `<div class="gchat"><div class="gch-hd"><b>${esc(o.title || site() + ' 길잡이')}</b>${o.head || ''}${o.noTools ? '' : '<a href="#" data-form="1">양식으로 보기</a><button type="button" data-reset="1">처음부터</button>'}</div>${AI() ? `<p class="gch-ai">AI가 질문을 이해하는 데 도움을 받아요. 숫자는 ${esc(site())} 계산이에요</p>` : ''}
+      <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="${esc(o.ph || '자유롭게 적어 주세요')}"><button type="submit">보내기</button></form></div>`;
     el.hidden = false;
     const log = el.querySelector('.gch-log'), inp = el.querySelector('input');
     /* 말로 묻기(대표 결정 2026-12-02): 말한 문장을 그대로 보내고, 이번에 새로 나온 답(글·계산 카드 숫자)만 소리로 읽음 — '글만' 방식이면 읽지 않음 */
@@ -882,14 +896,22 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       onVoice: async v => { inp.value = ''; const n0 = LOG.length; await send(v); return root.JDJ_VOICE.fromChat(LOG.slice(n0)); } });
     const DD = { D: null, IX: null };
     let painted = 0;
-    function paint() {
-      log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
+    const dayOf = at => { const d = new Date((at || Date.now()) + 9 * 3600e3); return d.toISOString().slice(0, 10); };
+    const dayKo = iso => { const d = new Date(iso + 'T00:00:00Z'); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일`; };
+    function paint(noScroll) {
+      let lastDay = '';
+      const one = (m, i) => { const h = o.render ? o.render(m, i, LOG) : null; if (h != null) return h; return m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
         : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
-        : `<div class="gb bot"><span class="who">${esc(site())}</span>${esc(m.t)}</div>${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`).join('');
+        : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}</div>${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
+      log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => {
+        let h = one(m, i);
+        if (o.days && m && !m.typing) { const d = dayOf(m.at); if (d !== lastDay) { h = `<div class="gday" role="separator"><span>${esc(dayKo(d))}</span></div>` + h; lastDay = d; } }
+        return m && m.id && h ? h.replace(/^((?:<div class="gday"[^>]*>.*?<\/div>)?<(div|section|p))/, `$1 data-mid="${esc(m.id)}"`) : h;
+      }).join('');
       fbWire(log);
-      const last = log.lastElementChild; if (last && last.scrollIntoView && (painted++ || !o.noScrollFirst)) last.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      const last = log.lastElementChild; if (!noScroll && last && last.scrollIntoView && (painted++ || !o.noScrollFirst)) last.scrollIntoView({ block: 'end', behavior: painted > 1 ? 'smooth' : 'auto' });
     }
-    const bot = (t, extra) => LOG.push(Object.assign({ who: 'bot', t }, extra || {}));
+    const bot = (t, extra) => LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, extra || {}));
     async function think(D, IX) {
       const sc = D.sc.find(x => x.id === ST.id); if (!sc) return;
       let card = null, Q = null;
@@ -925,10 +947,12 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       const nx = C().chatNext(ST, D, Q);
       const links = [{ t: '자세히 보기', href: solveUrl(sc.id, '&from=chat'), hand: 1 }];
-      if (card) { const n0 = (sc.next || []).find(n => n.k === 'calc'); if (n0) links.push({ t: n0.t, href: hrefOf(n0, a, sc.id) }); bot('', { card, links, sid: sc.id }); }
+      /* 결과를 크게 바꾸는 조건(must)을 되묻는 동안에는 카드를 아직 보여 주지 않아요 — 한 가지 가정으로 낸 숫자가 답처럼 보이지 않게(대표 실사용 12/4 18:20) */
+      if (card && !(nx && nx.must)) { const n0 = (sc.next || []).find(n => n.k === 'calc'); if (n0) links.push({ t: n0.t, href: hrefOf(n0, a, sc.id) }); bot('', { card, links, sid: sc.id, due: card.due || undefined }); }
+      try { const AM = root.JDJ_AMEM; if (AM) { if (a.region && a.region.code) AM.add('area', { g: a.region.code, n: a.region.name }); if (a.danji && a.danji.code && a.danji.apt) AM.add('search', { code: a.danji.code, dong: a.danji.dong, apt: a.danji.apt, band: a.danji.band }); } } catch (e) {}   // 챙길 단지·지역(맞춤 소식에 동의했을 때만 적혀요)
       if (nx) {
         ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0, ext: nx.ext ? 1 : 0 };
-        const pre = card && Q && !Q.exact && card.ex ? '지금은 예시로 계산했어요. ' : (sc.id === 'find_home' || sc.ext) && ST._n ? '조금 더 좁혀 볼게요. ' : '';
+        const pre = nx.must && !ST.mustSaid ? (ST.mustSaid = 1, '세금은 집이 몇 채인지, 실제로 산 기간이 얼마인지에 따라 몇억 원씩 달라져요. 정확히 계산하려고 먼저 여쭤볼게요. ') : card && Q && !Q.exact && card.ex ? '지금은 예시로 계산했어요. ' : (sc.id === 'find_home' || sc.ext) && ST._n ? '조금 더 좁혀 볼게요. ' : '';
         bot(pre + nx.q.t, { quick: nx.quick.map(x => [String(x[0]), x[1]]) });
       } else {
         ST.asked = null; ST.done = true;
@@ -950,7 +974,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null });
-    async function send(text, qv, qlabel) {
+    let send = send1;
+    async function send1(text, qv, qlabel) {
       if (qv !== undefined && String(qv)[0] === '~') { text = String(qv).slice(1); qv = undefined; }
       const t = String(text || '').trim(); if (!t && qv === undefined) return;
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX;
@@ -969,7 +994,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
             const F0 = await danjiFacts(dj, IX, { fast: true }).catch(() => null);
             const url = root.JDJ_ASK_CORE.target(picks.map(d => ({ d, band: dj.band })), res.hint, 'home');
-            bot('', { card: danjiCard(F0, picks), links: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }], sid: 'danji' });
+            bot('', { card: danjiCard(F0, picks), links: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }], sid: 'danji', dj: { code: dj.code, dong: dj.dong, apt: dj.apt, band: dj.band } });
+            try { if (root.JDJ_AMEM) picks.slice(0, 3).forEach(d => root.JDJ_AMEM.add('search', { code: d.code, dong: d.dong, apt: d.apt, band: d === d0 ? dj.band : '' })); } catch (e) {}
             bot('다른 단지나 고민도 편하게 적어 주세요.'); ST = null; save(); paint(); return;
           }
         }
@@ -991,7 +1017,14 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!s0.id) {
           const F = await feats().catch(() => null), fl = F ? C().findFeatures(t, F, D.lex).filter(featOn) : [];
           if (fl.length) bot('이 화면이 도움이 될 것 같아요.', { card: { head: fl[0].t, nums: [], ex: fl[0].d }, links: fl.slice(0, 3).map(f => ({ t: f.t, href: BASE + f.url })) });
-          else { if (!o.noMiss) logMiss(t, 'solve'); bot('아직 이 고민은 잘 모르겠어요. 아래에서 가까운 것을 골라 주시거나, 예를 들어 ‘전세 만기 2월인데 재계약할까요?’처럼 말씀해 주세요.', { quick: D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]) }); }
+          else {
+            if (!o.noMiss) logMiss(t, 'solve');
+            /* 못 알아들어도 같은 문장을 되풀이하지 않고, 알아들은 것(단지·금액·날짜·지역)을 되짚고 가장 가까운 고민 2~3개를 단추로(대표 실사용 12/4 18:34) */
+            const names = await dnames(t);
+            const prevMiss = LOG.filter(m => m && m.miss).length;
+            const H = C().missHelp(t, D, ctx, { names, n: prevMiss });
+            bot(H.t, { quick: H.quick, miss: 1 });
+          }
           ST = null; save(); paint(); return;
         }
         if (s0.r && s0.r.slots && s0.r.slots.region) s0.r.slots.region = regionOf(IX, s0.r.slots.region.code);
@@ -999,6 +1032,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region;
         const sc = D.sc.find(x => x.id === ST.id);
         bot(`알겠어요. ‘${sc.t}’ 기준으로 바로 계산해 볼게요.`);
+        /* 갈아타기에 단지 이름이 둘 나오면: 두 단지 나란히 비교 + 갈아타기 계산을 함께 제안 */
+        if (sc.id === 'switch_order' && root.JDJ_ASK && root.JDJ_ASK_CORE) {
+          const res = await root.JDJ_ASK.ask(t.replace(/(팔고|팔아서|사는\s*(건|게)|사려고|살까요?|어떨까요?|어때요?|갈아타(기|고|려고)?|옮겨\s*가?|싶어요?|하면|으로|로|\?)/g, ' ').replace(/\s+/g, ' ').trim()).catch(() => null);
+          const picks = res && res.segs ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
+          if (picks.length >= 2) bot('', { card: { head: `${picks[0].apt} → ${picks[1].apt}, 두 단지를 먼저 나란히 볼까요?`, ex: '시세·점수를 나란히 본 뒤, 갈아타기 계산으로 먼저 팔지 먼저 살지와 대출 한도를 확인해 보세요' },
+            links: [{ t: '두 단지 나란히 비교', href: root.JDJ_ASK_CORE.target(picks.slice(0, 2).map(d => ({ d, band: '' })), res.hint, 'home') }, { t: '갈아타기 계산', href: BASE + 'switch/' }], sid: 'switch_order' });
+        }
       } else {
         if (qv !== undefined && String(qv)[0] === '@') { ST = C().chatStart('', D, ctx, mem); ST.id = String(qv).slice(1); ST.a = {}; ST.from = {}; ST.skip = []; const sc = D.sc.find(x => x.id === ST.id); (sc.ask || []).forEach(k => { if (mem.m[k] != null) ST.a[k] = mem.m[k]; }); if (sc.id === 'find_home') ST.nf = C().narrowInit({}, D, ''); else if (GXon(sc)) ST.nf = XM(sc).init(sc.id, {}, D); bot(`알겠어요. ‘${sc.t}’ 기준으로 볼게요.`); }
         else {
@@ -1028,13 +1068,14 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       LOG.pop();
       await think(D, IX); save(); paint();
     }
+    if (o.onTurn) { const send0 = send; send = async (t, qv, ql) => { const n0 = LOG.length; await send0(t, qv, ql); try { const add = o.onTurn(LOG.slice(n0), ST); if (add && add.length) { add.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); save(); paint(); } } catch (e) {} }; }
     el.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = inp.value; inp.value = ''; send(v); });
     log.addEventListener('click', e => {
       const b = e.target.closest('[data-qv]'); if (b) { send('', b.dataset.qv, b.textContent); return; }
       const a = e.target.closest('a'); if (a && ST && ST.id && /solve\/\?s=/.test(a.getAttribute('href') || '')) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} }
     });
-    el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; ls.del(CKx); start0(); });
-    el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} (root.JDJ_EMBED ? root.top : root).location.href = solveUrl(ST.id, '&from=chat'); } else (root.JDJ_EMBED ? root.top : root).location.href = BASE + 'solve/'; });
+    if (el.querySelector('[data-reset]')) el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; ls.del(CKx); start0(); });
+    if (el.querySelector('[data-form]')) el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} (root.JDJ_EMBED ? root.top : root).location.href = solveUrl(ST.id, '&from=chat'); } else (root.JDJ_EMBED ? root.top : root).location.href = BASE + 'solve/'; });
     /* 휴대폰 키보드가 열리면 입력창을 키보드 위로 */
     if (root.visualViewport) { const vv = root.visualViewport, bar = el.querySelector('.gch-in'); const fit = () => { if (matchMedia('(max-width:600px)').matches) bar.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
     function start0() {
@@ -1046,7 +1087,10 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     }
     start0();
     warm();
-    return { repaint: paint, send };
+    return { repaint: paint, send,
+      push(list) { (list || []).forEach(m => { if (m) LOG.push(Object.assign({ id: uid(), at: Date.now() }, m)); }); save(); paint(); },
+      clear() { ST = null; LOG = []; save(); start0(); },
+      log: () => LOG.slice(), find: id => LOG.find(m => m && m.id === id) || null, state: () => ST };
   }
 
   root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm };

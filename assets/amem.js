@@ -100,14 +100,14 @@
   function add(k, x) { let ls = null; try { ls = root.localStorage; } catch (e) { ls = null; } return note(ls, k, x); }
 
   /* ---------- 알림용 한 벌(IndexedDB) — 서비스 워커는 localStorage 를 못 읽어서, 알림 문장을 기기 안에서 만들 때 필요한 것만 ----------
-     snap = {areas:[시·군·구 코드 ≤6], danji:[{code,dong,apt,band} ≤20], plans:[{d,k,g} ≤20], t} — 금액·질문·비교 주소는 넣지 않아요. 이 기기 안에만. */
-  function snap(prefs, sum, plans, watch) {
+     snap = {areas:[시·군·구 코드 ≤6], danji:[{code,dong,apt,band} ≤20], plans:[{id,d,k,g,t(날 이름)} ≤20], pv(미리 보기 주소로 열기), t} — 금액·질문·비교 주소는 넣지 않아요. 이 기기 안에만. */
+  function snap(prefs, sum, plans, watch, pv) {
     const areas = [], dj = [], seen = {};
     ((prefs && prefs.areas) || []).forEach(a => { if (a && CODE.test(String(a.g)) && areas.indexOf(a.g) < 0) areas.push(String(a.g)); });
     ((sum && sum.areas) || []).forEach(c => { if (CODE.test(String(c)) && areas.indexOf(c) < 0) areas.push(String(c)); });
     ((watch || []).concat((sum && sum.danji) || [])).forEach(d => { const o = danji(d); if (o && !seen[did(o)]) { seen[did(o)] = 1; dj.push(o); } });
-    const pl = (plans || []).filter(p => p && ISO.test(String(p.d))).slice(0, 20).map(p => ({ d: p.d, k: String(p.k || '').slice(0, 10), g: CODE.test(String(p.g || '')) ? String(p.g) : '' }));
-    return { areas: areas.slice(0, 6), danji: dj.slice(0, 20), plans: pl, t: Date.now() };
+    const pl = (plans || []).filter(p => p && ISO.test(String(p.d))).slice(0, 20).map(p => ({ id: txt(p.id, 20), d: p.d, k: String(p.k || '').slice(0, 10), g: CODE.test(String(p.g || '')) ? String(p.g) : '', t: txt(p.t, 30) }));
+    return { areas: areas.slice(0, 6), danji: dj.slice(0, 20), plans: pl, pv: pv ? 1 : 0, t: Date.now() };
   }
   function mirror(data) {
     return new Promise(res => {

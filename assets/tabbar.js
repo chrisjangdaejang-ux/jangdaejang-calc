@@ -79,7 +79,7 @@
       hd.classList.add('jtop-s'); hd.appendChild(a);
     }
     if (!document.body.classList.contains('jm-full')) document.body.classList.add('jtab-pad');
-    if (gon() && p !== B && !/^solve\//.test(rel)) aiTop(hd, rel);
+    if (gon() && p !== B && !/^solve\//.test(rel) && !document.documentElement.hasAttribute('data-no-ai-top')) aiTop(hd, rel);   // 화면 안에 이미 대화창이 있으면(data-no-ai-top) 맨 위 질문 칸·옆 창을 만들지 않음 — 질문창 하나로
   }
   /* 모든 주요 화면 맨 위 'AI 상담'(대표 지시 2026-12-03, engine #49): 머리줄 바로 아래 질문 칸 → 같은 화면 위에 상담 창(길잡이 대화 solve/?chat=1)을 띄움.
      휴대폰은 전체 화면 시트, PC(1024px 이상)는 오른쪽 패널. 닫으면 보던 화면·스크롤·입력값이 그대로(새 화면으로 넘어가지 않음).

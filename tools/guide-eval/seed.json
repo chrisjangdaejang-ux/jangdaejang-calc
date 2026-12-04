@@ -44,6 +44,10 @@
     { "id": "m02", "cat": "move", "q": "8억 아파트 매매 복비 얼마예요", "sc": "broker_fee", "slots": { "price": 80000 } },
     { "id": "m03", "cat": "move", "q": "다음 달 이사인데 뭐부터 준비해야 해요", "sc": "move_time" },
     { "id": "m04", "cat": "move", "q": "분당 아파트 팔고 송파로 갈아타고 싶어요", "sc": "switch_order", "ok": ["sell_when"], "slots": { "region": "송파구" } },
+    { "id": "m05", "cat": "move", "q": "대치 은마 팔고 잠실 주공5단지 사면 어떨지 궁금해요", "sc": "switch_order", "ok": ["sell_when"] },
+    { "id": "m06", "cat": "move", "q": "갈아타기 고민 중이에요", "sc": "switch_order" },
+    { "id": "m07", "cat": "move", "q": "갖고 있는 아파트 언제 팔고 뭘 사야 할지", "sc": "sell_when", "ok": ["switch_order"] },
+    { "id": "m08", "cat": "move", "q": "은마 20억에 2017년 6월에 샀는데 40억 되면 언제 팔까", "sc": "sell_when", "ok": ["transfer_tax"], "slots": { "acqp": 200000, "salep": 400000 } },
 
     { "id": "c01", "cat": "cy", "q": "가점 42점 무주택 6년인데 서울 청약 넣을 만한 데 있어요", "sc": "cy_where", "slots": { "myscore": 42, "sido": "서울특별시" } },
     { "id": "c02", "cat": "cy", "q": "분양 홍보 문자 왔는데 중도금 무이자라네요 괜찮은 건가요", "sc": "ad_check" },

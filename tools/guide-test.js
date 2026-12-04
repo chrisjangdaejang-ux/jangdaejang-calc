@@ -274,7 +274,7 @@ const cfg = read('assets/config.js');
 check('기능 플래그 GUIDE_ENABLED=true(2026-12-03 대표 승인 출시)', /GUIDE_ENABLED:\s*true/.test(cfg));
 { const tb = read('assets/tabbar.js'), on = /GUIDE_ENABLED:\s*true/.test(cfg);
   check('모든 화면 맨 위 상담 칸(tabbar aiTop): GUIDE_LIVE 가 config.js GUIDE_ENABLED 와 같음', new RegExp('var GUIDE_LIVE = ' + on + ';').test(tb), true);
-  check('상담 칸: 길잡이 꺼지면 안 만듦 · 첫 화면·solve/ 제외 · 상담 창은 solve/?chat=1&embed=1', /if \(gon\(\) && p !== B && !\/\^solve\\\/\/\.test\(rel\)\) aiTop/.test(tb) && /solve\/\?chat=1&embed=1/.test(tb), true);
+  check('상담 칸: 길잡이 꺼지면 안 만듦 · 첫 화면·solve/ 제외 · 상담 창은 solve/?chat=1&embed=1', /if \(gon\(\) && p !== B && !\/\^solve\\\/\/\.test\(rel\) && !document\.documentElement\.hasAttribute\('data-no-ai-top'\)\) aiTop/.test(tb) && /solve\/\?chat=1&embed=1/.test(tb), true);
   check('상담 창 안(embed): 머리줄·탭을 만들지 않고 링크는 원래 탭에서', /embed=1/.test(tb) && /window\.top\.location\.href = a\.href/.test(read('solve/index.html')), true); }
 check('서버 기록(못 알아들은 문장·👍👎)은 GUIDE_LOG 켤 때만(방침 보강 전까지 안 보냄) · 미리 보기는 그대로', /GUIDE_LOG:\s*false/.test(cfg) && /if \(!logOn\(\)\) return;/.test(read('assets/guide.js')) && /if \(logOn\(\)\) try \{ fetch\(api[^\n]*gdFb/.test(read('assets/guide.js')));
 check('상담 대화: 고민이 아니면 단지 이름부터(JDJ_ASK) — AI 보다 먼저', (g => g.indexOf('고민이 아니면 단지 이름부터') > 0 && g.indexOf('고민이 아니면 단지 이름부터') < g.indexOf('애매할 때만 AI') && /root\.JDJ_ASK\.ask\(t\)/.test(g))(read('assets/guide.js')));
@@ -532,6 +532,30 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
   CONV.forEach(([name, msgs, ok]) => { let c; try { c = converse(msgs); } catch (e) { c = { err: String(e.stack || e) }; } const pass2 = !c.err && ok(c); if (pass2) nc++; else console.log(`    대화 빗나감 ${name}: ${c.err || JSON.stringify({ id: c.st.id, a: c.st.a, nf: c.st.nf, asked: c.asked, head: c.last && c.last.head })}`); });
   console.log(`  대화 시나리오: ${nc}/${CONV.length} 끝까지 맞게`);
   check('대화 시나리오 10개 끝까지', nc === CONV.length, nc);
+  /* 대표 실사용 12/4 18:34 회귀: '잘 모르겠어요' 반복 · 갈아타기 표현 · 같은 고민 다시 묻기 */
+  const cl = q => (G.classify(q, DN, CTXn).top || {}).id || null;
+  check('회귀: \'은마아파트 팔고 잠실주공5단지 사는건 어떨까?\' → 갈아타기', cl('은마아파트 팔고 잠실주공5단지 사는건 어떨까?') === 'switch_order', G.classify('은마아파트 팔고 잠실주공5단지 사는건 어떨까?', DN, CTXn).scores);
+  check('회귀: \'갈아타기\' 한 낱말 → 갈아타기', cl('갈아타기') === 'switch_order');
+  check('회귀: \'은마 팔고 잠실 엘스로 갈아타고 싶어요\'·\'지금 집 팔고 잠실로 옮겨 가려는데\' → 갈아타기', cl('은마 팔고 잠실 엘스로 갈아타고 싶어요') === 'switch_order' && cl('지금 집 팔고 잠실로 옮겨 가려는데') === 'switch_order');
+  check('회귀: 대표 고민 제목 \'가진 아파트를 언제 팔고, 무엇을 살까요?\'는 그대로 언제 팔까', cl('가진 아파트를 언제 팔고, 무엇을 살까요?') === 'sell_when');
+  {
+    const s1 = G.chatStart('가진 아파트를 언제 팔고, 무엇을 살까요?', DN, CTXn, MEM); s1.done = true; s1.asked = null;
+    const r1 = G.chatAnswer(s1, '가진 아파트를 언제 팔고, 무엇을 살까요?', DN, CTXn);
+    check('회귀: 계산이 끝난 고민과 같은 고민을 다시 물으면 새로 시작(실패 아님)', r1.switched === 'sell_when', r1);
+    const s2 = G.chatStart('가진 아파트를 언제 팔고, 무엇을 살까요?', DN, CTXn, MEM); s2.asked = { key: 'acq' };
+    const r2 = G.chatAnswer(s2, '가진 아파트를 언제 팔고, 무엇을 살까요?', DN, CTXn);
+    check('회귀: 묻는 중이라도 같은 고민을 뚜렷하게 다시 물으면 새로 시작', r2.switched === 'sell_when', r2);
+    const s3 = G.chatStart('대출 얼마까지 받을 수 있어요', DN, CTXn, MEM); s3.asked = { key: 'price' };
+    check('회귀: 묻는 중 답이 아닌 애매한 말은 그대로 되묻기(전환 기준 유지)', !G.chatAnswer(s3, '음…', DN, CTXn).switched);
+  }
+  {
+    const h0 = G.missHelp('은마 20억 어쩌지', DN, CTXn, { names: ['은마'], n: 0 }), h1 = G.missHelp('은마 20억 어쩌지', DN, CTXn, { names: ['은마'], n: 1 });
+    check('회귀: 못 알아들어도 알아들은 것(단지·금액)을 되짚고 가까운 고민 2~3개 단추', /‘은마’/.test(h0.t) && /20억 원/.test(h0.t) && h0.quick.length >= 2 && h0.quick.length <= 3 && h0.quick.every(q => /^@/.test(q[0])), h0);
+    check('회귀: 못 알아들은 말이 이어져도 같은 안내 문장을 되풀이하지 않음', h0.t !== h1.t);
+    const h2 = G.missHelp('은마 잠실엘스 어때', DN, CTXn, { names: ['은마', '잠실엘스'], n: 0 });
+    check('회귀: 단지 이름이 둘이면 갈아타기를 가까운 고민으로', h2.quick.some(q => q[0] === '@switch_order'), h2.quick);
+    check('회귀: 아무것도 못 알아들어도 \'아직 이 고민은 잘 모르겠어요\' 고정 문장 없음', !/아직 이 고민은 잘 모르겠어요/.test(G.missHelp('흠', DN, CTXn, {}).t) && !/아직 이 고민은 잘 모르겠어요/.test(read('assets/guide.js')));
+  }
   const gj = read('assets/guide.js');
   check('대화 화면: 기기 저장(jdj_guide_chat)·처음부터·양식으로 보기·대화로 보기·빠른 답 단추·입력창 아래 고정', /jdj_guide_chat/.test(gj) && /처음부터/.test(gj) && /양식으로 보기/.test(gj) && /대화로 보기/.test(gj) && /data-qv/.test(gj) && /position:fixed;left:0;right:0;bottom:0/.test(gj) && /visualViewport/.test(gj));
   check('첫 화면 입력 → 대화창(solve/?chat=1)', /solve\/\?chat=1/.test(gj) && /mountChat/.test(read('solve/index.html')));

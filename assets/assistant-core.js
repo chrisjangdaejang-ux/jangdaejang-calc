@@ -26,6 +26,8 @@
     balance: { t: '잔금', todo: ['잔금 직전에 등기부를 한 번 더 확인해요', '관리비·공과금 정산을 마쳐요', '열쇠와 현관 비밀번호를 받아요', '전세·월세라면 이사 당일 전입신고와 확정일자를 받아요', '집을 샀다면 취득세는 잔금일부터 60일 안에 신고·납부해요'] },
     cy: { t: '청약', todo: ['청약홈에서 공고문의 자격 조건을 다시 읽어요', '청약통장 가입 기간과 납입 횟수를 확인해요', '무주택 기간·부양가족 수를 서류 기준으로 맞춰 봐요', '당첨자 발표일과 계약일을 일정에 함께 적어요', '계약금 마련 계획을 미리 세워요'] },
     loan: { t: '대출 만기', todo: ['만기 1~2달 전에 지금 은행에 연장 조건(금리·한도)을 물어봐요', '다른 은행으로 갈아탈 때 드는 중도상환수수료를 확인해요', '소득·신용 서류(원천징수영수증 등)를 미리 준비해요', '금리가 바뀌면 달마다 갚는 돈이 얼마나 달라지는지 계산해 봐요', '연장이 어려울 때를 대비해 갚을 돈 마련 계획을 세워요'] },
+    jeonse: { t: '전세 만기', todo: ['만기 6~2개월 전에 집주인에게 재계약·이사 뜻을 알려요(계약갱신요구권은 이때만 쓸 수 있어요)', '같은 단지 최근 전세 실거래로 보증금이 적당한지 확인해요', '이사한다면 새 집 계약 전에 등기부로 빚(근저당)을 확인해요', '보증금을 돌려받는 날과 새 집 잔금일을 맞춰요', '전세보증보험에 들었다면 만기 전 반환 절차를 확인해요'] },
+    day: { t: '챙길 날', todo: ['그날 무엇을 해야 하는지 다시 확인해요', '필요한 서류를 미리 모아요', '금액이 걸린 일이면 계산기로 다시 계산해 봐요', '헷갈리면 전문가와 한 번 더 확인해요', '하루 전에 이 대화창에서 남은 할 일을 다시 확인해요'] },
     tax: { t: '세금 기한', todo: ['어떤 세금인지(취득세·양도세·재산세·종부세) 고지서나 안내문을 확인해요', '신고·납부 기한 날짜를 다시 확인해요 — 넘기면 가산세가 붙어요', '필요한 서류(매매계약서·필요경비 영수증 등)를 모아요', '세금 계산기로 대략 얼마인지 미리 계산해 봐요', '금액이 크거나 헷갈리면 세무사와 꼭 확인해요'] }
   };
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -78,7 +80,7 @@
     return (Array.isArray(a) ? a : []).map(x => {
       if (!x || !isDate(x.d) || !KINDS[x.k]) return null;
       const done = Array.isArray(x.done) ? x.done.filter(i => Number.isInteger(i) && i >= 0 && i < KINDS[x.k].todo.length).filter((v, i, z) => z.indexOf(v) === i) : [];
-      return { id: txt(x.id, 20) || String(x.d).replace(/-/g, '') + x.k, d: String(x.d), k: x.k, g: CODE.test(String(x.g || '')) ? String(x.g) : '', n: txt(x.n, 30), done };
+      return { id: txt(x.id, 20) || String(x.d).replace(/-/g, '') + x.k, d: String(x.d), k: x.k, g: CODE.test(String(x.g || '')) ? String(x.g) : '', n: txt(x.n, 30), t: txt(String(x.t || '').replace(/[\d\s.-]{7,}/g, ' ').replace(/[@:/]/g, ''), 30), done };   // t = 대화 카드의 날 이름(예: 세금이 줄어드는 날) — 긴 숫자(전화 등)는 지워요
     }).filter(Boolean).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).slice(0, MAX_PLANS);
   }
   function loadPlans(st) { return cleanPlans(jparse(st.get(KEYS.plans), [])); }
@@ -239,7 +241,7 @@
   /* ---------- ④ 내 일정 보기 ---------- */
   function planView(x, today) {
     const k = KINDS[x.k], n = dday(x.d, today);
-    return { id: x.id, kind: k.t, d: x.d, date: dateKo(x.d), dd: n, label: ddayLabel(n), area: x.n, g: x.g, past: n < 0,
+    return { id: x.id, kind: x.t || k.t, d: x.d, date: dateKo(x.d), dd: n, label: ddayLabel(n), area: x.n, g: x.g, past: n < 0,
       todo: k.todo.map((t, i) => ({ i, t, done: x.done.includes(i) })), left: k.todo.length - x.done.length };
   }
   function plansView(list, today) {
@@ -269,6 +271,8 @@
            ② 내 일정 D-7·D-1·오늘 ③ 기억한 단지(내 집·관심·검색·비교) 새 실거래·신고가 ④ 전세 갱신 변동 ⑤ 비교했던 두 단지 가격 차 변화
            ⑥ 기억한 지역 청약 공고·부동산원 주간 지수·정부 발표 ⑦ 수집 실패는 '자료 없음(수집 실패) — 거래 없음 아님'(0건과 섞지 않음) */
   const PLAN_LINK = {
+    jeonse: [{ t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }],
+    day: [{ t: '내 일정 달력', href: 'mine/calendar/' }],
     visit: [{ t: '단지 시세 확인', href: 'mine/' }, { t: '출퇴근 길 보기', href: 'map/' }],
     contract: [{ t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '집 살 때 드는 돈 계산', href: 'buy/' }],
     balance: [{ t: '취득세·드는 돈 계산', href: 'buy/' }, { t: '전세 계약 체크리스트', href: 'jeonse/checklist/' }],
@@ -276,7 +280,11 @@
     loan: [{ t: '대출 한도·이자 계산', href: 'loan/' }, { t: '대출 서류 체크리스트', href: 'loan/checklist/' }],
     tax: [{ t: '세금 계산', href: 'tax/' }, { t: '양도세 계산', href: 'tax/transfer/' }]
   };
+  /** 내 일정을 먼저 알려 드리는 날: 한 달 전·일주일 전·하루 전·당일 */
+  const PLAN_DAYS = [30, 7, 1, 0];
   const PLAN_TIP = {
+    jeonse: '만기 6~2개월 전이 재계약·이사 뜻을 알리는 기간이에요. 같은 단지 최근 전세 거래로 보증금을 확인해 보세요.',
+    day: '그날 해야 할 일과 필요한 서류를 미리 확인해 두세요. 금액이 걸린 일이면 계산기로 다시 계산해 보세요.',
     visit: '가기 전에 그 단지 최근 실거래가를 확인하고, 출퇴근 시간대에 한 번 직접 다녀와 보세요.',
     contract: '계약 당일 등기부를 새로 떼어 빚(근저당)을 확인하고, 계약금은 집주인 본인 계좌로 보내세요.',
     balance: '잔금 직전에 등기부를 한 번 더 확인하고, 집을 샀다면 취득세는 잔금일부터 60일 안에 내야 해요.',
@@ -294,8 +302,8 @@
     const nameOf = g => { const a = prefs.areas.find(x => x.g === g); const S = briefs[g]; return (a && a.n) || (S && S.name) || ''; };
     /* ② 내 일정 */
     cleanPlans(ctx.plans).forEach(x => {
-      const n = dday(x.d, today); if (n !== 7 && n !== 1 && n !== 0) return;
-      const k = KINDS[x.k], when = n === 0 ? '오늘' : n === 1 ? '내일' : '일주일 뒤';
+      const n = dday(x.d, today); if (PLAN_DAYS.indexOf(n) < 0) return;
+      const k = KINDS[x.k], when = n === 0 ? '오늘' : n === 1 ? '내일' : n === 7 ? '일주일 뒤' : '한 달 뒤';
       let body = '', at = '';
       if (x.g) {
         const S = briefs[x.g], area = x.n || nameOf(x.g);
@@ -306,7 +314,7 @@
           at = L.basis || '';
         }
       }
-      out.push({ id: 'plan-' + x.id + '-' + n, kind: 'plan', pri: n <= 1 ? 100 : 60, head: `${when} ${dateKo(x.d)} ${k.t}${x.n ? ' — ' + x.n : ''} 일정이 있어요 · ${ddayLabel(n)}`,
+      out.push({ id: 'plan-' + x.id + '-' + n, kind: 'plan', pri: n <= 1 ? 100 : n === 7 ? 60 : 50, head: `${when} ${dateKo(x.d)} ${x.t || k.t}${x.n ? ' — ' + x.n : ''} ${x.t ? '이에요' : '일정이 있어요'} · ${ddayLabel(n)}`,
         body, at, nums: [], tip: PLAN_TIP[x.k], links: (PLAN_LINK[x.k] || []).slice(), ask: [['#plans', '그날 할 일 체크리스트 보기']], plan: x.id });
     });
     if (qaMode(ctx.qa, (ctx.M && ctx.M.date) || today) === 'hold' || Object.keys(briefs).some(g => briefs[g] && qaMode(ctx.qa, briefs[g].date) === 'hold')) {
@@ -396,18 +404,43 @@
   /** 알림(푸시) 한 줄 — 서비스 워커가 기기 안에서 만듦. 숫자는 메시지 머리 그대로, 차단이면 숫자 없이 */
   function pushText(msgs) {
     const m = (msgs || [])[0];
-    if (!m) return { title: '내 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' };
-    if (m.kind === 'hold') return { title: '내 비서', body: '오늘 자료를 확인하고 있어요. 확인이 끝나면 화면에서 보여 드릴게요.' };
+    if (!m) return { title: '내 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.', m: null };
+    if (m.kind === 'hold') return { title: '내 비서', body: '오늘 자료를 확인하고 있어요. 확인이 끝나면 화면에서 보여 드릴게요.', m };
     const more = msgs.length > 1 ? ` 외 ${Math.min(3, msgs.length) - 1}가지` : '';
-    return { title: '내 비서', body: (m.head + more).slice(0, 110) };
+    return { title: '내 비서', body: (m.head + more).slice(0, 110), m };
   }
+
+  /* ---------- 대화 결론 챙기기(3단계 — 대표 12/4 18:28) ----------
+     길잡이 계산 카드에 날짜가 있으면(세금 줄어드는 날·비과세 2년 되는 날·전세 만기·잔금일 …) '이 날 알려 드릴까요? [챙겨 줘]' → 내 일정(D-30·D-7·D-1·당일) */
+  const KO_DATE = /(20\d\d)년\s*(\d{1,2})월\s*(\d{1,2})일/;
+  const koIso = v => { const m = KO_DATE.exec(String(v || '')); if (!m) return ''; const d = `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`; return isDate(d) ? d : ''; };
+  function dueKind(t) {
+    t = String(t || '');
+    return /(세금|비과세|양도|보유|거주|장기보유|중과|종부세|재산세|취득세|신고)/.test(t) ? 'tax' : /(전세|만기|갱신|재계약|보증금)/.test(t) ? 'jeonse' : /잔금/.test(t) ? 'balance'
+      : /계약/.test(t) ? 'contract' : /(청약|당첨|발표)/.test(t) ? 'cy' : /(대출|금리)/.test(t) ? 'loan' : 'day';
+  }
+  const cleanLabel = t => txt(String(t || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' '), 30).trim();
+  /** 카드 → 챙길 날 [{d, k, t}] (오늘 뒤 날짜만, 같은 날 하나, 최대 2개) */
+  function dueFrom(card, today) {
+    if (!card || typeof card !== 'object') return [];
+    today = today || todayKST();
+    const out = [], add = (d, t) => { if (d && d > today && !out.some(x => x.d === d) && out.length < 2) out.push({ d, k: dueKind(t), t: cleanLabel(t) || '챙길 날' }); };
+    (Array.isArray(card.due) ? card.due : []).forEach(x => x && add(isDate(x.d) ? x.d : '', x.t));
+    (Array.isArray(card.nums) ? card.nums : []).forEach(n => n && /날|일$|만기|기한|잔금/.test(String(n.k || '')) && add(koIso(n.v) || (isDate(n.v) ? n.v : ''), n.k));
+    if (!out.length && KO_DATE.test(String(card.head || ''))) add(koIso(card.head), /(전세|만기)/.test(card.head) ? '전세 만기 준비' : /(세금|팔면)/.test(card.head) ? '세금이 줄어드는 날' : '챙길 날');
+    return out;
+  }
+  /** 'YYYY-MM-DD' → '2031년 6월 4일(수)' */
+  const dateKoY = iso => ISO.test(String(iso || '')) ? `${iso.slice(0, 4)}년 ${dateKo(iso)}` : '';
+  /** 대화 줄에 넣는 비서 메시지 열쇠: 날마다 다시 나오는 종류(자료 없음·확인 중·오늘의 한 줄)는 날짜를 붙여 하루 한 번 */
+  const msgKey = (m, today) => 'p:' + String(m && m.id || '') + (/^(fail|hold|today)$/.test(String(m && m.kind)) ? '@' + (today || todayKST()) : '');
 
   /** 인사 한 줄(이름 없이) */
   function greet(ms) { const h = new Date((ms == null ? Date.now() : ms) + 9 * 3600e3).getUTCHours(); return h < 11 ? '좋은 아침이에요' : h < 17 ? '좋은 오후예요' : '오늘 하루도 수고 많으셨어요'; }
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, watchNews, officials, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, PLAN_LINK };
+    todayLine, watchNews, officials, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

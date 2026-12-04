@@ -92,13 +92,13 @@
     return post(openBody(s.id)).then(function () { return true; });
   }
   /** 시험 알림: 서버 없이 이 기기에서만 */
-  function test(title, body) {
+  function test(title, body, url) {
     if (!support()) return Promise.resolve({ ok: false, why: ios() && !standalone() ? 'ios' : 'support' });
     return Notification.requestPermission().then(function (perm) {
       if (perm !== 'granted') return { ok: false, why: 'denied' };
       return reg().then(function (r) {
         if (!r) return { ok: false, why: 'support' };
-        return r.showNotification(title, { body: body, tag: 'jdj-asst', icon: JB.SITE + 'assets/icons/icon-192.png', badge: JB.SITE + 'assets/icons/icon-192.png', data: { u: location.pathname + '?from=push' } }).then(function () { return { ok: true }; });
+        return r.showNotification(title, { body: body, tag: 'jdj-asst', icon: JB.SITE + 'assets/icons/icon-192.png', badge: JB.SITE + 'assets/icons/icon-192.png', data: { u: url || location.pathname + '?from=push' } }).then(function () { return { ok: true }; });
       });
     }).catch(function () { return { ok: false, why: 'support' }; });
   }

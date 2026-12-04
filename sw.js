@@ -2,11 +2,11 @@
    주소는 모두 이 파일 위치 기준(./) — 예전 주소(github.io/jangdaejang-calc/)와 새 도메인 첫 화면(/) 모두 같은 파일로 동작 */
 const BASE = new URL('./', self.location).pathname;   // 예전 주소에선 jangdaejang-calc 폴더, 새 도메인에선 맨 앞(/)
 const DATA_PATH = '/jangdaejang-data/';               // 예전 주소에서만 같은 주소(새 도메인에서는 다른 사이트라 캐시 안 함)
-const V = 'jdj-v407';
+const V = 'jdj-v408';
 const SHELL = ['./', './all/', './value/', './buy/', './switch/', './switch/rent/', './assets/switch-pick.js?v=1', './buy/report/', './villa/', './villa/zone/', './assets/redev-core.js?v=3', './villa/z/', './villa/calc/', './assets/redev-calc.js?v=2', './assets/redev-zone.js?v=2', './assets/redev-zone.css?v=1', './assets/redev-calc-page.js?v=2', './chungyak/', './bunyang/', './bunyang/agency/', './bunyang/check/', './assets/adcheck-core.js?v=1', './assets/adcheck-view.js?v=1', './partner/', './tax/', './tax/transfer/', './tax/count/', './tax/cost/', './tax/changes/', './loan/checklist/', './loan/refi/', './assets/refi-core.js?v=1', './premium/', './premium/r/', './mine/', './check/', './assets/check-core.js?v=1', './ask/', './map/', './rank/', './jeonse/', './jeonse/checklist/', './jeonse/safety/', './assets/jsafe-core.js?v=4', './jeonse/guard/', './jeonse/guard/what/', './assets/guard-core.js?v=4', './assets/reg-upload.js?v=1', './assets/guard.css?v=3', './assets/diag.js?v=1', './assets/diag.css?v=1', './terms/', './refund/', './privacy/', './about/', './track/', './guide/method/', './factors/', './ad/', './login/', './brief/', './brief/subscribe/', './brief/manage/', './weekly/', './temp/', './press/',
   './tax/tax-engine.js?v=4', './tax/tax-verified.js?v=1', './tax/tax-trust.js?v=3', './tax/house-count.js?v=1', './tax/changes-data.js?v=1', './assets/closing-core.js?v=1', './assets/buy-total.js?v=1', './assets/loan-rates.js?v=3', './assets/step-wizard.js?v=2', './assets/reg-zones.js?v=1', './tax/adjusted-areas.js?v=3', './tax/tax-ui.js?v=10', './tax/transfer-engine.js?v=3', './tax/transfer/transfer-ui.js?v=5', './assets/gongsi.js?v=4', './assets/tax-box.js?v=11', './assets/consult-sheet.js?v=1', './switch/switch-core.js?v=8', './assets/tswitch-core.js?v=3', './assets/rec-core.js?v=9', './assets/rent-core.js?v=6', './assets/hug-core.js?v=1', './assets/kk-core.js?v=1', './assets/mine-core.js?v=25', './assets/ask-core.js?v=12', './assets/ask.js?v=12', './assets/price-sheet.js?v=27', './assets/offi-core.js?v=7', './assets/offi-view.js?v=17', './assets/bldmap-core.js?v=2', './assets/bldmap.js?v=2', './assets/comm-core.js?v=7', './assets/comm-view.js?v=15', './assets/villa-core.js?v=1', './assets/villa-view.js?v=8', './assets/community.js?v=5', './assets/counsel-core.js?v=5', './assets/counsel.js?v=6', './assets/dongne-core.js?v=2', './assets/dongne.js?v=2', './assets/savefb.js?v=1', './tax/offi-tax.js?v=1', './assets/plain-words.js?v=21', './chungyak/cy-engine.js?v=8',
   './assets/agents.js', './assets/lead.js?v=4', './assets/config.js?v=18', './assets/auth.js?v=12', './assets/area-watch.js?v=9', './assets/ads.js?v=7', './assets/kchat.js?v=4', './assets/vendor/qrcode-generator.js?v=1.4.4', './assets/region-notes.js', './assets/policy-view.js?v=3', './assets/devproj-view.js?v=4', './assets/narrative.js?v=30', './assets/products.js?v=5', './assets/premium-teaser.js?v=2', './assets/track.js?v=3', './assets/stat.js?v=8', './assets/brief-core.js?v=12', './assets/weekly-core.js?v=6', './assets/weekly-view.js?v=9', './assets/weekly.css?v=5', './assets/press-view.js?v=3', './assets/broker-tools.js?v=7', './agent/listing/', './agent/content/', './agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=3', './assets/pro-tools.css?v=3',
-  './assets/pwa.js?v=3', './assets/fc-soon.js?v=3', './assets/voice.js?v=7', './assets/pay.js?v=9', './assets/pay.css?v=6', './chungyak/price/', './assets/cy-price.js?v=10', './assets/cy-plan.js?v=4', './assets/cy-price.css?v=5', './assets/biz.js?v=3', './track/detail/', './assets/trackrec-core.js?v=2', './assets/track-core.js?v=5', './assets/sale-status.js?v=1', './assets/og/default.png', './loan/', './assets/loan-rules.js?v=4', './assets/loan-core.js?v=6', './assets/share.js?v=15', './assets/share-head.js?v=2', './assets/client-brief.js?v=7', './assets/aplus.css?v=50', './assets/ad-slot.js?v=8', './assets/brief-cta.js?v=3', './assets/ad-prices.js?v=4', './assets/ad-plan-core.js?v=9', './ad/plan/', './assets/nw.js?v=1', './assets/map-core.js?v=7', './assets/mapjump.js?v=4', './assets/region-core.js?v=3', './assets/temp-core.js?v=1', './assets/temp-view.js?v=1', './assets/map-engine.js?v=3', './assets/devmap-view.js?v=3', './assets/tabbar.js?v=9', './assets/layout.css?v=5', './assets/layout.js?v=1', './assets/result.css?v=3', './assets/result.js?v=1', './assets/back.js?v=8', './land/', './assets/land-core.js?v=2', './assets/chiprow.js?v=2', './assets/rank-core.js?v=10', './assets/home-core.js?v=6', './assets/today-core.js?v=1', './assets/quiz-core.js?v=1', './assets/quiz-pick.js?v=1', './assets/watch-core.js?v=2', './assets/amem.js?v=1', './assets/watch.js?v=10', './my/watch/', './assets/alerts-core.js?v=5', './mine/calendar/', './assets/cal-core.js?v=5', './assets/predict-core.js?v=3', './quiz/hall/', './my/alerts/', './my/memory/', './alerts/', './assets/proactive.js?v=2', './solve/', './assets/guide-core.js?v=17', './assets/guide.js?v=30', './assets/guide-next.js?v=12', './assets/guide-redev.js?v=6', './assets/guide-budget.js?v=4', './data/redev-budget.json', './assets/guide/scenarios.json?v=15', './assets/guide/lexicon.json?v=3', './assets/guide/features.json?v=3', './my/report/', './assets/report-core.js?v=5', './quiz/', './assets/strength.js?v=6', './assets/conf.js?v=4', './assets/life-view.js?v=3', './assets/fac-view.js?v=1', './assets/factors-core.js?v=1', './assets/pro-report.js?v=7', './assets/pro.css?v=5', './assets/src-box.js?v=3', './assets/map-geo.json', './assets/leaflet/leaflet.js', './assets/leaflet/leaflet.css', './assets/icons/icon-192.png'];
+  './assets/pwa.js?v=3', './assets/fc-soon.js?v=3', './assets/voice.js?v=7', './assets/pay.js?v=9', './assets/pay.css?v=6', './chungyak/price/', './assets/cy-price.js?v=10', './assets/cy-plan.js?v=4', './assets/cy-price.css?v=5', './assets/biz.js?v=3', './track/detail/', './assets/trackrec-core.js?v=2', './assets/track-core.js?v=5', './assets/sale-status.js?v=1', './assets/og/default.png', './loan/', './assets/loan-rules.js?v=4', './assets/loan-core.js?v=6', './assets/share.js?v=15', './assets/share-head.js?v=2', './assets/client-brief.js?v=7', './assets/aplus.css?v=50', './assets/ad-slot.js?v=8', './assets/brief-cta.js?v=3', './assets/ad-prices.js?v=4', './assets/ad-plan-core.js?v=9', './ad/plan/', './assets/nw.js?v=1', './assets/map-core.js?v=7', './assets/mapjump.js?v=4', './assets/region-core.js?v=3', './assets/temp-core.js?v=1', './assets/temp-view.js?v=1', './assets/map-engine.js?v=3', './assets/devmap-view.js?v=3', './assets/tabbar.js?v=10', './assets/layout.css?v=5', './assets/layout.js?v=1', './assets/result.css?v=3', './assets/result.js?v=1', './assets/back.js?v=8', './land/', './assets/land-core.js?v=2', './assets/chiprow.js?v=2', './assets/rank-core.js?v=10', './assets/home-core.js?v=6', './assets/today-core.js?v=1', './assets/quiz-core.js?v=1', './assets/quiz-pick.js?v=1', './assets/watch-core.js?v=2', './assets/amem.js?v=2', './assets/watch.js?v=10', './my/watch/', './assets/alerts-core.js?v=5', './mine/calendar/', './assets/cal-core.js?v=5', './assets/predict-core.js?v=3', './quiz/hall/', './my/alerts/', './my/memory/', './alerts/', './assets/proactive.js?v=2', './solve/', './assets/guide-core.js?v=18', './assets/guide.js?v=31', './assets/guide-next.js?v=12', './assets/guide-redev.js?v=6', './assets/guide-budget.js?v=4', './data/redev-budget.json', './assets/guide/scenarios.json?v=16', './assets/guide/lexicon.json?v=3', './assets/guide/features.json?v=3', './my/report/', './assets/report-core.js?v=5', './quiz/', './assets/strength.js?v=6', './assets/conf.js?v=4', './assets/life-view.js?v=3', './assets/fac-view.js?v=1', './assets/factors-core.js?v=1', './assets/pro-report.js?v=7', './assets/pro.css?v=5', './assets/src-box.js?v=3', './assets/map-geo.json', './assets/leaflet/leaflet.js', './assets/leaflet/leaflet.css', './assets/icons/icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
@@ -40,9 +40,11 @@ self.addEventListener('fetch', e => {
 /* ---------- 내 비서 알림(웹 푸시 — engine #162, 비공개 엔진 docs/collab/37-ai-assistant-launch.md 6·10장) ----------
    서버(무료 웹 푸시 중계)는 문장 없는 '깨우기 신호'만 보내요. 알림 문장은 여기서(기기 안에서) 만들어요:
    공개 브리핑 자료(qa.json·지역 파일)를 받고, '내 비서' 화면이 이 기기 IndexedDB(jdj_asst/kv/snap)에 남긴 관심 지역·단지·일정으로 계산(assets/assistant-core.js pushText).
-   품질검사 차단이면 숫자 없이 '자료 확인 중'. 계산이 안 되면 숫자 없는 기본 문장. 알림을 누르면 '내 비서' 대화창을 열어요(이미 열린 창이 있으면 그 창으로). */
-try { importScripts('./assets/assistant-core.js?v=2'); } catch (e) {}
-const ASST_URL = BASE + 'assistant/?from=push';   // 알림을 눌렀을 때만 여는 주소(캐시 목록 SHELL 에는 넣지 않음 — 일반 공개 전)
+   품질검사 차단이면 숫자 없이 '자료 확인 중'. 계산이 안 되면 숫자 없는 기본 문장.
+   알림이 만든 메시지는 이 기기 IndexedDB(jdj_asst/kv/inbox, 최근 20개)에 남겨 '내 비서' 대화 줄에 그대로 쌓여요(assets/asst-thread.js inboxTake).
+   알림을 누르면 '내 비서' 대화창의 그 메시지로(#m=<메시지 id>) — 이미 열린 창이 있으면 그 창을 앞으로 가져와 그 메시지로 옮겨요. */
+try { importScripts('./assets/assistant-core.js?v=3'); } catch (e) {}
+const ASST_URL = BASE + 'assistant/';   // 알림을 눌렀을 때만 여는 주소(캐시 목록 SHELL 에는 넣지 않음 — 일반 공개 전에는 미리 보기 주소로)
 const ASST_DATA = (BASE !== '/' ? DATA_PATH : 'https://chrisjangdaejang-ux.github.io' + DATA_PATH) + 'data/brief/';   // 화면과 같은 규칙(예전 주소는 같은 사이트, 새 도메인은 공개 자료 주소)
 function asstSnap() {
   return new Promise(res => {
@@ -54,28 +56,50 @@ function asstSnap() {
     } catch (e) { res(null); }
   });
 }
+function asstUrl(pv, id) { return ASST_URL + (pv ? '?preview=assistant' : '') + (id ? '#m=' + encodeURIComponent(id) : ''); }
+/* 알림 메시지를 대화 줄용으로 남기기(최근 20개) — 문장·숫자는 이 기기에서 만든 것뿐 */
+function asstKeep(item) {
+  return new Promise(res => {
+    try {
+      const rq = indexedDB.open('jdj_asst', 1);
+      rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) {} };
+      rq.onsuccess = () => { try { const db = rq.result, tx = db.transaction('kv', 'readwrite'), kv = tx.objectStore('kv'), g = kv.get('inbox'); g.onsuccess = () => { const a = (Array.isArray(g.result) ? g.result : []).filter(x => x && x.id !== item.id); a.push(item); kv.put(a.slice(-20), 'inbox'); }; tx.oncomplete = () => { db.close(); res(true); }; tx.onerror = () => { db.close(); res(false); }; } catch (e) { res(false); } };
+      rq.onerror = () => res(false);
+    } catch (e) { res(false); }
+  });
+}
 async function asstText() {
   const A = self.JDJ_ASSIST, J = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!A) return { title: '내 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' };
   const sn = await asstSnap(), qa = await J(ASST_DATA + 'qa.json');
   if (!sn) return A.pushText([]);
+  const out = await asstMsgs(A, sn, qa, J);
+  out.pv = sn.pv;
+  return out;
+}
+async function asstMsgs(A, sn, qa, J) {
   const today = A.todayKST(), codes = [];
   (sn.areas || []).concat((sn.danji || []).map(d => d.code), (sn.plans || []).map(p => p.g)).forEach(g => { if (/^\d{5}$/.test(String(g)) && codes.indexOf(g) < 0 && codes.length < 6) codes.push(g); });
   const briefs = {};
   await Promise.all(codes.map(g => J(ASST_DATA + g + '.json').then(S => { briefs[g] = S && S.g === g ? S : null; })));
   const msgs = A.proactive({ today, qa, briefs, prefs: { areas: (sn.areas || []).filter(g => briefs[g]).map(g => ({ g, n: briefs[g].name, sd: briefs[g].sd || '' })), topics: [] }, plans: sn.plans || [], watch: sn.danji || [] });
-  return A.pushText(msgs);
+  const p = A.pushText(msgs), m = p.m;
+  if (m) { p.id = A.msgKey(m, today); await asstKeep({ id: p.id, kind: m.kind, head: String(m.head || '').slice(0, 160), body: String(m.body || '').slice(0, 400), at: String(m.at || '').slice(0, 120), tip: String(m.tip || '').slice(0, 300), t: Date.now() }); }
+  delete p.m;
+  return p;
 }
 self.addEventListener('push', e => {
   e.waitUntil(asstText().catch(() => ({ title: '내 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
-    .then(t => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', icon: BASE + 'assets/icons/icon-192.png', badge: BASE + 'assets/icons/icon-192.png', data: { u: ASST_URL } })));
+    .then(t => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', icon: BASE + 'assets/icons/icon-192.png', badge: BASE + 'assets/icons/icon-192.png', data: { u: asstUrl(t.pv, t.id) } })));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const u = new URL((e.notification.data && e.notification.data.u) || ASST_URL, self.location).href;
+  const path = x => x.split('#')[0].split('?')[0], mid = (/#m=([^&]+)/.exec(u) || [])[1] || '';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
-    const c = cs.find(x => x.url.split('?')[0] === u.split('?')[0]);
-    if (c) return c.focus();
+    const c = cs.find(x => path(x.url) === path(u));
+    /* 이미 열린 '내 비서' 창: 앞으로 가져오고 그 메시지로(화면이 알림 메시지를 대화 줄에 넣고 옮겨요) */
+    if (c) return c.focus().then(w => { try { (w || c).postMessage({ t: 'jdj-asst-open', m: mid ? decodeURIComponent(mid) : '' }); } catch (x) {} return w; });
     return self.clients.openWindow(u);
   }));
 });

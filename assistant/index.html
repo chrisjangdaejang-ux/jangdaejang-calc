@@ -8,15 +8,18 @@
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
-<title>내 비서 — 나를 기억하고 먼저 챙겨 주는 부동산 비서</title>
-<meta name="description" content="검색·비교·관심 단지·내 일정을 기억해 두고, 변화가 생기면 먼저 말을 걸어 분석과 해결 방법을 알려 드려요.">
-<!-- 내 비서 2단계(앱 안 채팅 — engine #162, 비공개 엔진 docs/collab/37-ai-assistant-launch.md 8장 대표 결정 2026-12-04 16:53).
+<title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
+<meta name="description" content="무엇이든 물어보면 계산해서 답하고, 찾아본 단지·지역과 챙길 날을 먼저 알려 드려요.">
+<!-- 내 비서 3단계(하나의 대화창 — engine #162, 비공개 엔진 docs/collab/37-ai-assistant-launch.md 8장 대표 결정·12장 대표 실사용 12/4 저녁).
      assets/config.js ASSISTANT_ENABLED 가 true 가 아니면 '준비 중'만 보여요(대표 미리 보기: 주소 끝 ?preview=assistant, 끄기 ?preview=off). 검색 제외(noindex).
      첫 화면·메뉴·사이트맵 어디에도 링크를 넣지 않아요(일반 공개는 기능 검증 + 실제 이용 시험 뒤 대표 보고).
-     - 비서가 먼저 말을 걸어요: 인사 + 오늘 나에게 중요한 것 1~3개(근거 숫자·기준일·원문/화면 링크 + '이렇게 해 보세요' + 버튼). 계산: assets/assistant-core.js proactive
-     - 물으면 길잡이 대화(assets/guide.js mountChat — 자체 규칙·계산 엔진, 외부 AI 끔 noAI)로 실제 계산·자료 카드로 답해요.
-     - 기억은 동의한 사람만, 이 기기 안에만(assets/amem.js). [기억 끄기]·[전체 지우기]는 늘 보여요. 대화 기록도 동의했을 때만 이 기기에 30일.
-     - 알림(웹 푸시)은 assets/asst-push.js — 서버에는 기기 알림 주소만(중요 알림 따로 동의 시 시·군·구 코드 최대 3개). 문장은 휴대폰이 만들어요(sw.js).
+     - 하나의 대화 줄: 비서가 먼저 보낸 메시지(아침 소식·신고가·일정)와 묻고 답한 것(계산 카드 포함)이 시간 순서로, 날짜 구분선과 함께 쌓여요.
+       이 휴대폰 안(assets/asst-thread.js — localStorage jdj_asst_thread, 최근 500개·180일)에만 저장, [대화 지우기]로 지워요. 다음 날 열어도 그대로 남아 있어요.
+     - 물으면 길잡이 대화(assets/guide.js mountChat — 자체 규칙·계산 엔진, 외부 AI 끔 noAI)가 이 대화 줄 안에서 답해요(옆 창 아님).
+     - [맞춤 소식 받기] 버튼 하나: ① 찾아본 단지·지역 챙겨 두기 동의(assets/amem.js, 이 기기 안에만) ② 휴대폰 알림 허용 요청(assets/asst-push.js).
+       첫 쓸모 있는 답 바로 뒤 대화 속에서 한 번만 물어요. [그만 받기]·[저장한 내용 지우기]는 늘 보여요.
+     - 답에 날짜가 있으면(세금 줄어드는 날·전세 만기 등) '이 날 알려 드릴까요? [챙겨 줘]' → 내 일정, 한 달 전·일주일 전·하루 전·당일에 먼저 메시지(+알림).
+     - 알림을 누르면 이 화면의 그 메시지로(주소 끝 #m=메시지 id — sw.js notificationclick).
      숫자: 공개 브리핑 자료(jangdaejang-data data/brief/) 그대로 · 품질검사 qa.json 차단이면 숫자 대신 '자료 확인 중'. 시험: tools/assistant-test.js -->
 <script>window.JDJ_CONFIG = { tool:'assistant', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../assets/pwa.js?v=3" defer></script>
@@ -25,9 +28,10 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=2"></script>
-<script src="../assets/amem.js?v=1"></script>
-<script src="../assets/asst-push.js?v=1"></script>
+<script src="../assets/assistant-core.js?v=3"></script>
+<script src="../assets/amem.js?v=2"></script>
+<script src="../assets/asst-push.js?v=2"></script>
+<script src="../assets/asst-thread.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/reg-zones.js?v=1"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
@@ -48,9 +52,9 @@
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=17"></script>
-<script src="../assets/guide.js?v=30"></script>
-<script src="../assets/tabbar.js?v=9" defer></script>
+<script src="../assets/guide-core.js?v=18"></script>
+<script src="../assets/guide.js?v=31"></script>
+<script src="../assets/tabbar.js?v=10" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
@@ -63,13 +67,23 @@ body{background:var(--page)}
 .soon{text-align:center;padding:60px 10px}.soon p{color:var(--sub2)}
 .lay{display:grid;gap:14px;align-items:start}
 @media(min-width:1000px){.lay{grid-template-columns:minmax(0,1fr) 340px}.side{position:sticky;top:12px}}
-@media(max-width:999px){.side{order:-1}.wrap{padding-bottom:96px}}   /* 휴대폰: 기억 칸·설정 단추를 대화 위에(늘 먼저 보이게) */
+/* 휴대폰: 대화가 먼저 — 맞춤 소식·설정은 맨 위 한 줄(누르면 펼침), 입력칸은 아래 고정 */
+.setbar{display:none}
+.memlist:empty,.smsg:empty{display:none}
+@media(max-width:999px){.side{order:-1}.wrap{padding-bottom:96px}
+  .setbar{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;font:inherit;font-size:14px;font-weight:800;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--text);cursor:pointer;text-align:left}
+  .setbar .dot{width:9px;height:9px;border-radius:50%;background:var(--sub3);flex:none}.setbar .dot.on{background:#14A06B}
+  .setbar span.t{margin-right:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.setbar em{font-style:normal;color:var(--blue);flex:none}
+  .side>.sbody{display:none}.side.open>.sbody{display:grid;gap:12px}
+  .side .mem{display:flex;flex-direction:column;gap:8px}.side .mem #memTx{order:-1;margin:0;font-size:14px;color:var(--text)}.side .mem .lb{display:none}.side .mem .row,.side .mem .row2{justify-content:flex-start;margin:0}.side .mem .memlist{margin:0}}
+@media(min-width:1000px){.side>.sbody{display:grid;gap:12px}}
 .side{display:grid;gap:12px;min-width:0}
 .main{min-width:0}
-/* 기억·도구 줄(늘 보임) */
+/* 맞춤 소식·도구 줄 */
 .mem{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .mem .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.mem .lb{font-size:14.5px;font-weight:800;margin-right:auto;display:flex;align-items:center;gap:6px}
+.mem .lb{font-size:14.5px;font-weight:800;margin-right:auto;display:flex;align-items:center;gap:6px;min-width:0}
+.mem .row2{display:flex;justify-content:flex-end;margin-top:8px}
 .mem .dot{width:9px;height:9px;border-radius:50%;background:var(--sub3);flex:none}.mem .dot.on{background:#14A06B}
 .mem p{margin:6px 0 0;font-size:13px;color:var(--sub2);line-height:1.55}
 .mbtn{font:inherit;font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid #D4D1F5;background:#fff;color:#3730A3;cursor:pointer;white-space:nowrap}
@@ -120,6 +134,9 @@ body{background:var(--page)}
 .pushbtns label{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;cursor:pointer}
 .pushbtns label input{flex:none;margin-top:3px}
 .warnbox{background:#FFF4E5;border:1px solid #F5C77E;color:#7A4A00;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.6;margin:0 0 10px}
+/* 대화창 머리: [대화 지우기] */
+#chat .gch-hd .clr{border-color:#F3C2C2;color:#B42318}
+.lderr{margin:0 0 10px}
 /* 대화창 안 — 비서가 먼저 거는 말 */
 #chat .gchat{max-width:none;margin:0;min-height:0}
 @media(min-width:900px){#chat .gchat{margin-top:0}}
@@ -141,6 +158,9 @@ body{background:var(--page)}
 .am .more summary{font-size:14px;font-weight:800;color:var(--blue);cursor:pointer;min-height:40px;display:flex;align-items:center}
 .am .more li{font-size:14px;line-height:1.55;padding:4px 0;border-top:1px solid #EEF1F5}
 .am .more ul{list-style:none;margin:0;padding:0}
+.am.offer,.am.care{border-color:#C9C6F2;background:#FBFAFF}
+.am .ok{display:block;margin-top:8px;font-size:14px;font-weight:800;color:#0E7A4F}
+.am .ac button.p{background:#4338CA;color:#fff;border-color:#4338CA}
 .disc{font-size:12.5px;color:var(--sub2);line-height:1.65;margin:12px 0 0}
 [hidden]{display:none!important}
 </style>
@@ -154,29 +174,31 @@ body{background:var(--page)}
 
 <main class="wrap" id="app">
   <div id="pv" class="pvbar" hidden><b>운영자 미리 보기</b> · 아직 아무에게도 보이지 않아요. 끄려면 주소 끝에 <code>?preview=off</code>를 붙여 열어요.</div>
-  <p class="warnbox" id="stwarn" hidden>이 기기에 저장할 수 없어요(사생활 보호 모드 등). 고른 내용은 이 화면을 닫으면 사라져요.</p>
+  <p class="warnbox" id="stwarn" hidden>이 휴대폰에 저장할 수 없어요(사생활 보호 모드 등). 대화와 고른 내용은 이 화면을 닫으면 사라져요.</p>
 
   <div class="lay">
-    <div class="main"><div id="chat"></div></div>
-    <aside class="side" aria-label="내 비서 설정">
+    <div class="main"><p class="warnbox lderr" id="lderr" hidden>오늘 자료를 불러오지 못했어요 — 인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요. 거래가 없다는 뜻이 아니에요. 질문은 그대로 하실 수 있어요.</p><div id="chat"></div></div>
+    <aside class="side" id="side" aria-label="맞춤 소식과 설정">
+      <button type="button" class="setbar" id="setbar" aria-expanded="false" aria-controls="sbody"><span class="dot" id="sbDot"></span><span class="t" id="sbT">맞춤 소식: 꺼져 있어요</span><em>설정 ▾</em></button>
+      <div class="sbody" id="sbody">
       <section class="mem" id="mem" aria-labelledby="memT">
-        <div class="row"><span class="lb" id="memT"><span class="dot" id="memDot"></span><span id="memLb">기억: 아직 묻지 않았어요</span></span>
-          <button type="button" class="mbtn p" id="memOn" hidden>기억 켜기</button>
-          <button type="button" class="mbtn" id="memOff">기억 끄기</button>
-          <button type="button" class="mbtn warn" id="memClear">전체 지우기</button></div>
-        <p id="memTx">검색·비교한 단지, 관심 단지, 내 집, 물어본 질문(개인정보를 가린 문장)을 <b>이 기기 안에만</b> 기억해요. 서버로 보내지 않아요.</p>
+        <div class="row"><span class="lb" id="memT"><span class="dot" id="memDot"></span><span id="memLb">맞춤 소식: 꺼져 있어요</span></span>
+          <button type="button" class="mbtn p" id="subOn">맞춤 소식 받기</button>
+          <button type="button" class="mbtn" id="subOff" hidden>그만 받기</button></div>
+        <p id="memTx">내가 찾아본 단지·지역에 새 소식이 생기면 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>
         <ul class="memlist" id="memList"></ul>
+        <div class="row2"><button type="button" class="mbtn warn" id="memClear">저장한 내용 지우기</button></div>
         <p class="smsg" id="memMsg" role="status"></p>
       </section>
-      <div class="tools" role="group" aria-label="내 비서 설정 열기">
-        <button type="button" data-pan="setup" aria-expanded="false" aria-controls="setup">관심 바꾸기</button>
+      <div class="tools" role="group" aria-label="설정 열기">
+        <button type="button" data-pan="setup" aria-expanded="false" aria-controls="setup">관심 지역·단지</button>
         <button type="button" data-pan="plans" aria-expanded="false" aria-controls="plans">내 일정</button>
-        <button type="button" data-pan="push" aria-expanded="false" aria-controls="push">알림 받기</button>
+        <button type="button" data-pan="push" aria-expanded="false" aria-controls="push">알림 설정</button>
       </div>
 
       <section class="pan" id="setup" hidden aria-labelledby="setT">
-        <h2 id="setT">무엇을 챙겨 드릴까요? <button type="button" class="x" data-close>닫기</button></h2>
-        <p>고른 내용은 <b>이 기기 안에만</b> 저장돼요. 서버로 보내지 않아요.</p>
+        <h2 id="setT">관심 지역·단지 <button type="button" class="x" data-close>닫기</button></h2>
+        <p>골라 두지 않아도 괜찮아요. 물어보신 단지·지역은 맞춤 소식을 받는 동안 자동으로 챙겨 둬요. 고른 내용은 <b>이 휴대폰 안에만</b> 저장돼요.</p>
         <div class="step">
           <h3>1. 관심 지역 <small>시·군·구, 최대 3곳</small></h3>
           <div class="pick">
@@ -194,7 +216,7 @@ body{background:var(--page)}
 
       <section class="pan" id="plans" hidden aria-labelledby="plT">
         <h2 id="plT">내 일정 <button type="button" class="x" data-close>닫기</button></h2>
-        <p>날짜를 넣으면 일주일 전·하루 전·당일에 비서가 먼저 알려 드려요. 이 기기 안에만 저장돼요.</p>
+        <p>날짜를 넣으면 한 달 전·일주일 전·하루 전·당일에 비서가 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>
         <div class="pform">
           <div><label for="pd">날짜</label><input type="date" id="pd"></div>
           <div><label for="pk">종류</label><select id="pk"></select></div>
@@ -206,30 +228,30 @@ body{background:var(--page)}
       </section>
 
       <section class="pan" id="push" hidden aria-labelledby="puT">
-        <h2 id="puT">알림 받기 <button type="button" class="x" data-close>닫기</button></h2>
+        <h2 id="puT">알림 설정 <button type="button" class="x" data-close>닫기</button></h2>
         <p class="pushst" id="pushSt">불러오는 중…</p>
         <p class="warnbox" id="iosTip" hidden>아이폰은 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤, 홈 화면에 생긴 아이콘으로 열어야 알림을 받을 수 있어요(iOS 16.4 이상).</p>
         <div class="pushbtns">
-          <label><input type="checkbox" id="pushU"><span>중요한 일(관심 지역 신고가·청약 공고 등)은 바로 알려 주세요 — 이때만 관심 지역 <b>시·군·구 코드</b>(최대 3개)를 서버에 보내요.</span></label>
-          <button type="button" class="btn primary" id="pushOn">아침 알림 받기</button>
+          <label><input type="checkbox" id="pushU"><span>중요한 소식(관심 지역 신고가·청약 공고 등)은 바로 알려 주세요 — 이때만 관심 지역(구 단위)을 알림 서버에 알려 줘요. 단지 이름은 알려 주지 않아요.</span></label>
+          <button type="button" class="btn primary" id="pushOn" hidden>휴대폰 알림 켜기</button>
           <button type="button" class="btn ghost" id="pushTest">시험 알림 보내기</button>
-          <button type="button" class="btn ghost" id="pushOff" hidden>알림 끄기</button>
+          <button type="button" class="btn ghost" id="pushOff" hidden>휴대폰 알림 끄기</button>
         </div>
         <p class="smsg" id="pushMsg" role="status"></p>
-        <p class="hint">알림에는 문장을 담아 보내지 않아요. 서버는 '깨우기 신호'만 보내고, 알림 문장은 이 휴대폰이 공개 자료와 이 기기에 저장된 관심 정보로 직접 만들어요.</p>
+        <p class="hint">알림에는 내용을 담아 보내지 않아요. 알림 서버는 '새 소식이 있어요'라는 신호만 보내고, 알림 문장은 이 휴대폰이 공개 자료와 이 휴대폰에 저장된 관심 정보로 직접 만들어요.</p>
         <p class="hint">같은 소식을 메일로도 받고 싶으면(원하는 분만) <a id="mailLink" href="#">메일로도 받기</a></p>
       </section>
-
+      </div>
     </aside>
   </div>
-  <p class="disc">숫자는 모두 공개 자료(국토교통부 실거래 공개 자료·한국부동산원·한국은행·청약홈·정부와 지자체 보도자료)에 있는 값을 그대로 보여 드려요. 자료를 받지 못한 날은 '거래 0건'이 아니라 '자료 없음(수집 실패)'으로 따로 알려 드려요. 정보 안내이고 투자 권유가 아니에요. 계약·세금·대출은 전문가와 꼭 확인하세요.</p>
+  <p class="disc">숫자는 모두 공개 자료(국토교통부 실거래 공개 자료·한국부동산원·한국은행·청약홈·정부와 지자체 보도자료)에 있는 값을 그대로 보여 드려요. 자료를 받지 못한 날은 '거래 0건'이 아니라 '자료 없음(수집 실패)'으로 따로 알려 드려요. 대화 내용과 고른 내용은 이 휴대폰 안에만 저장되고(대화는 최근 500개·180일) 서버로 보내지 않아요. [대화 지우기]로 언제든 지울 수 있어요. 정보 안내이고 투자 권유가 아니에요. 계약·세금·대출은 전문가와 꼭 확인하세요.</p>
 </main>
 <footer class="foot">★ <span data-site-name></span> · <a href="../">홈</a></footer>
 
 <script>
 (function () {
   'use strict';
-  var A = window.JDJ_ASSIST, MEM = window.JDJ_AMEM, PUSH = window.JDJ_APUSH, G = window.JDJ_GUIDE, CFG = window.JDJ_SITE || {}, WC = window.JDJ_WATCH_CORE, app = document.getElementById('app');
+  var A = window.JDJ_ASSIST, MEM = window.JDJ_AMEM, PUSH = window.JDJ_APUSH, TH = window.JDJ_ATHREAD, G = window.JDJ_GUIDE, CFG = window.JDJ_SITE || {}, WC = window.JDJ_WATCH_CORE, app = document.getElementById('app');
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   var LSO = null; try { LSO = window.localStorage; } catch (e) { LSO = null; }
   var st = A.store(LSO);
@@ -242,6 +264,7 @@ body{background:var(--page)}
     return;
   }
   if (CFG.ASSISTANT_ENABLED !== true) document.getElementById('pv').hidden = false;
+  document.documentElement.setAttribute('data-no-ai-top', '1');   // 이 화면의 대화창 하나로 묻고 답해요(맨 위 질문 칸·옆 상담 창 없음)
 
   var $ = function (id) { return document.getElementById(id); }, esc = A.esc;
   var DATA = JB.DATA + 'data/brief/', SITE = JB.SITE;
@@ -257,13 +280,21 @@ body{background:var(--page)}
   function homes() { try { var j = JSON.parse((LSO && LSO.getItem('jdj_myhome')) || 'null'); return (j && Array.isArray(j.list) ? j.list : []).map(function (h) { return { code: h.code, dong: h.dong, apt: h.apt, band: h.band }; }); } catch (e) { return []; } }
   function opt(v, t, sel) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }
   function href(h) { return /^https?:\/\//.test(h) ? h : SITE + h; }
+  function areaName(g) { var a = (IX && IX.areas || []).filter(function (x) { return x.g === g; })[0]; return a ? a.name : ''; }
   $('mailLink').href = SITE + 'brief/subscribe/';
 
-  /* ---------- 비서가 먼저 거는 말(대화창 맨 위) ---------- */
+  /* ---------- 대화 줄(이 휴대폰 안 — assets/asst-thread.js) ---------- */
+  var TS = TH.load(LSO);
+  var store = {
+    load: function () { return { st: TS.st, log: TS.log }; },
+    save: function (s2, log) { TS.st = s2; TS.log = TH.trim(log); warnSave(TH.save(LSO, TS)); }
+  };
+
+  /* ---------- 비서가 먼저 보내는 메시지 모양 ---------- */
   var KTAG = { hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'] };
-  function msgHtml(m) {
+  function msgHtml(m, push) {
     var k = KTAG[m.kind] || ['of', '소식'];
-    return '<div class="gb bot am"><span class="k ' + k[0] + '">' + esc(k[1]) + '</span><h3>' + esc(m.head) + '</h3>'
+    return '<div class="gb bot am"><span class="k ' + k[0] + '">' + esc(k[1]) + (push ? ' · 알림' : '') + '</span><h3>' + esc(m.head) + '</h3>'
       + (m.body ? '<p class="bd">' + esc(m.body) + '</p>' : '')
       + (m.nums && m.nums.length ? '<div class="mn">' + m.nums.map(function (n) { return '<div><small>' + esc(n.k) + '</small><b>' + esc(n.v) + '</b></div>'; }).join('') + '</div>' : '')
       + (m.at ? '<span class="at">기준: ' + esc(m.at) + '</span>' : '')
@@ -272,60 +303,117 @@ body{background:var(--page)}
         + (m.ask || []).map(function (q) { return q[0].charAt(0) === '#' ? '<button type="button" data-open="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>' : '')
       + '</div>';
   }
-  function site() { return (CFG.SITE_NAME || '').trim(); }
-  function pre() {
-    var h = '', c = consent();
-    var hello = MSGS ? A.opener(MSGS) : A.greet() + '. 오늘 챙길 소식을 살펴보고 있어요…';
-    h += '<div class="gb bot am hello"><span class="who" style="display:block;font-size:12px;font-weight:800;color:#5B3FB0;margin-bottom:2px">내 비서 · ' + esc(A.dateKo(TODAY)) + '</span><p class="bd">' + esc(hello) + '</p>'
-      + '<span class="at">저는 ' + esc(site() ? site() + '의 ' : '') + 'AI 비서예요. 공개 자료로 계산한 숫자만 보여 드리고, 바깥으로 연락하거나 대신 신청하지는 않아요.</span></div>';
-    if (c === '') h += '<div class="gb bot am ask"><h3>기억해도 될까요?</h3><p class="bd">허락해 주시면 검색·비교한 단지, 관심 단지, 내 집, 물어본 질문(개인정보는 가린 문장)을 <b>이 기기 안에만</b> 기억해 두고, 관련된 변화가 생기면 먼저 알려 드려요. 서버로 보내지 않고, 언제든 [기억 끄기]·[전체 지우기]로 멈추거나 지울 수 있어요.</p>'
-      + '<div class="ac"><button type="button" class="p" data-mem="on">기억해도 돼요</button><button type="button" data-mem="no">괜찮아요</button></div></div>';
-    if (LOADERR) h += msgHtml({ kind: 'fail', head: '오늘 자료를 불러오지 못했어요', body: '인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요 — 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.', tip: '', links: [], ask: [] });
-    else if (MSGS) {
-      var top = MSGS.slice(0, 3);
-      if (!prefs.areas.length) h += '<div class="gb bot am"><p class="bd">관심 지역이나 관심 단지를 알려 주시면 새 거래·공식 발표·일정을 챙겨 드릴게요.</p><div class="ac"><button type="button" class="p" data-open="setup">관심 고르기</button><button type="button" data-open="plans">일정 넣기</button></div></div>';
-      h += top.map(msgHtml).join('');
-      if (MSGS.length > 3) h += '<div class="gb bot am"><details class="more"><summary>소식 ' + (MSGS.length - 3) + '개 더 보기</summary><ul>' + MSGS.slice(3).map(function (m) { return '<li>' + esc(m.head) + (m.at ? ' <span class="at" style="display:inline">· ' + esc(m.at) + '</span>' : '') + '</li>'; }).join('') + '</ul></details></div>';
+  function planHas(c) { return plans.some(function (p) { return p.d === c.d && (p.t || '') === (c.t || ''); }); }
+  /** 대화 줄에서 비서 메시지·제안 줄 그리기(길잡이 기본 말풍선이 아닌 것만) */
+  function render(m) {
+    if (!m) return null;
+    if (m.am) return msgHtml(m.am, m.push);
+    if (m.more) return '<div class="gb bot am"><details class="more"><summary>소식 ' + m.more.length + '개 더 보기</summary><ul>' + m.more.map(function (x) { return '<li>' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</li>'; }).join('') + '</ul></details></div>';
+    if (m.hello) return '<div class="gb bot am hello"><span class="who" style="display:block;font-size:12px;font-weight:800;color:#5B3FB0;margin-bottom:2px">내 비서</span><p class="bd">' + esc(m.t) + '</p></div>';
+    if (m.offer) {
+      var c = consent(), done = m.done || (c === 'on' ? 'on' : c === 'no' ? 'no' : '');
+      return '<div class="gb bot am offer"><h3>' + esc(m.dj ? '이 단지 소식, 앞으로 먼저 알려 드릴까요?' : '이런 소식, 앞으로 먼저 알려 드릴까요?') + '</h3>'
+        + '<p class="bd">물어보신 단지·지역에 새 거래·신고가·공식 발표가 생기면 이 대화창과 휴대폰 알림으로 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>'
+        + (done === 'on' ? '<span class="ok">맞춤 소식을 받고 있어요 ✓</span>' : done === 'no' ? '<span class="ok" style="color:var(--sub2)">알겠어요. 마음이 바뀌면 [맞춤 소식 받기]를 눌러 주세요.</span>'
+          : '<div class="ac"><button type="button" class="p" data-act="sub" data-id="' + esc(m.id) + '">맞춤 소식 받기</button><button type="button" data-act="nosub" data-id="' + esc(m.id) + '">괜찮아요</button></div>') + '</div>';
     }
-    return h;
+    if (m.care) {
+      var cc = m.care, on = planHas(cc);
+      return '<div class="gb bot am care"><span class="k pl">챙길 날</span><h3>' + esc(A.dateKoY(cc.d) + ' — ' + cc.t) + '</h3><p class="bd">이 날 알려 드릴까요? 한 달 전·일주일 전·하루 전·당일에 이 대화창으로 먼저 말씀드릴게요.</p>'
+        + (on ? '<span class="ok">챙겨 둘게요 ✓ 내 일정에 넣었어요' + (consent() === 'on' ? '' : ' · 휴대폰 알림까지 받으려면 [맞춤 소식 받기]를 눌러 주세요') + '</span>'
+          : '<div class="ac"><button type="button" class="p" data-care="' + esc(m.id) + '">챙겨 줘</button><button type="button" data-open="plans">내 일정 보기</button></div>') + '</div>';
+    }
+    return null;
   }
 
-  /* ---------- 대화창(길잡이 — 외부 AI 끔) ---------- */
+  /* ---------- 하나의 대화창(길잡이 — 외부 AI 끔) ---------- */
   var CHAT = G && G.mountChat($('chat'), {
-    force: true, noAI: true, noMiss: true, ck: 'jdj_asst_chat', keep: function () { return consent() === 'on'; },
-    title: '내 비서', pre: pre, noScrollFirst: true,
-    greet: { t: '궁금한 게 있으면 아래 칸에 편하게 물어보세요. 단지 이름이나 고민(예: 전세 만기 재계약)을 적으면 바로 계산해 드려요.', quick: [['@buy_when', '내 집 마련, 언제 살까'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] }
+    force: true, noAI: true, noMiss: true, title: '내 비서', who: '내 비서', noTools: true, days: true, store: store, render: render, ph: '무엇이든 물어보세요',
+    head: '<button type="button" class="clr" data-clr="1">대화 지우기</button>',
+    greet: { t: '안녕하세요, 저는 AI 비서예요. 단지 이름이나 집 고민을 무엇이든 물어보세요 — 바로 계산해서 답해 드릴게요. 공개 자료로 계산한 숫자만 보여 드리고, 바깥으로 연락하거나 대신 신청하지는 않아요.',
+      quick: [['@sell_when', '언제 팔면 좋을까'], ['@buy_when', '내 집 마련, 언제 살까'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] },
+    onTurn: function (fresh, S0) {
+      var add = [], cards = fresh.filter(function (m) { return m && m.who === 'bot' && m.card; });
+      if (!cards.length) return add;
+      var log = CHAT ? CHAT.log() : [];
+      /* 대화 결론 챙기기: 답에 날짜가 있으면 [챙겨 줘] */
+      cards.forEach(function (m) { A.dueFrom(m.card, TODAY).forEach(function (d) { var id = 'care:' + d.d + ':' + d.k; if (!TH.has(log, id) && !add.some(function (x) { return x.id === id; })) add.push({ who: 'bot', care: d, id: id }); }); });
+      /* 맞춤 소식: 첫 쓸모 있는 답 바로 뒤 대화 속에서 한 번만 */
+      if (consent() === '' && !TS.meta.offer) {
+        /* 이 답에 나온 단지·지역 — [맞춤 소식 받기]를 누르면 바로 챙겨요(동의 전에는 적지 않음) */
+        var djs = cards.map(function (m) { return m.dj; }).filter(function (d) { return d && d.code && d.apt; }).slice(0, 3), ars = [], a0 = (S0 && S0.a) || {};
+        if (a0.danji && a0.danji.code && a0.danji.apt) djs.push({ code: a0.danji.code, dong: a0.danji.dong, apt: a0.danji.apt, band: a0.danji.band });
+        if (a0.region && a0.region.code) ars.push({ g: a0.region.code, n: a0.region.name });
+        TS.meta.offer = TODAY; add.push({ who: 'bot', offer: 1, dj: djs.length ? 1 : 0, djs: djs, areas: ars, id: 'offer:' + Date.now().toString(36) }); T('asst_offer', {});
+      }
+      if (consent() === 'on') setTimeout(refresh, 300);   // 물어본 단지·지역을 바로 챙겨요
+      return add;
+    }
   });
-  function repaint() { if (CHAT && CHAT.repaint) CHAT.repaint(); }
+  function bump() { if (CHAT) CHAT.push([]); }   // 줄 상태가 바뀌었을 때 저장 + 다시 그리기
+
+  /* ---------- 맞춤 소식(찾아본 단지·지역 챙기기 + 휴대폰 알림) — 버튼 하나 ---------- */
+  var WHY = { support: '이 브라우저는 휴대폰 알림을 받을 수 없어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', ios: '아이폰은 사파리 아래 공유 → 홈 화면에 추가 뒤 그 아이콘으로 열면 휴대폰 알림도 받을 수 있어요.',
+    denied: '휴대폰 알림이 막혀 있어요. 브라우저 주소창 왼쪽 자물쇠 → 알림 → 허용으로 바꾸면 알림도 받을 수 있어요.', nokey: '휴대폰 알림은 아직 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', server: '휴대폰 알림 신청이 잠시 안 됐어요. 조금 뒤 [알림 설정]에서 다시 눌러 주세요.' };
+  function within(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(function () { res({ ok: false, why: 'server' }); }, ms); })]); }
+  function pushSub() { return within(PUSH.subscribe({ morning: true, urgent: $('pushU').checked, codes: prefs.areas.map(function (a) { return a.g; }) }, preview()), 10000); }
+  function subOn() {
+    warnSave(MEM.allow(LSO, TODAY)); T('asst_sub', { v: 'on' });
+    $('memMsg').textContent = '맞춤 소식을 켰어요. 휴대폰 알림 허용을 묻는 창이 뜨면 [허용]을 눌러 주세요.';
+    drawMem(); bump(); refresh();
+    return pushSub().then(function (r) {
+      $('memMsg').textContent = r.ok ? '맞춤 소식을 켰어요. 새 소식이 생기면 휴대폰 알림으로도 먼저 알려 드릴게요.' : '맞춤 소식을 켰어요. ' + (WHY[r.why] || WHY.server);
+      T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); return r;
+    });
+  }
+  function subOff() {
+    MEM.off(LSO, TODAY); T('asst_sub', { v: 'off' });
+    return within(PUSH.unsubscribe(), 8000).then(function () { $('memMsg').textContent = '맞춤 소식을 그만 받아요. 챙겨 둔 단지·지역도 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.'; drawMem(); drawPush(); bump(); refresh(); });
+  }
+  $('subOn').addEventListener('click', subOn);
+  $('subOff').addEventListener('click', subOff);
+  $('memClear').addEventListener('click', function () { MEM.clear(LSO); $('memMsg').textContent = '저장한 단지·지역·질문을 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.'; T('asst_sub', { v: 'clear' }); drawMem(); refresh(); });
+  function drawMem() {
+    var c = consent(), on = c === 'on', S = MEM.summary(LSO), lb = on ? '맞춤 소식: 받는 중' : '맞춤 소식: 꺼져 있어요';
+    $('memDot').className = 'dot' + (on ? ' on' : ''); $('sbDot').className = 'dot' + (on ? ' on' : '');
+    $('memLb').textContent = lb; $('sbT').textContent = lb;
+    $('subOn').hidden = on; $('subOff').hidden = !on;
+    var items = [];
+    S.danji.slice(0, 6).forEach(function (d) { items.push(d.apt + (d.band ? ' ' + d.band : '')); });
+    S.areas.forEach(function (g) { var n = areaName(g); if (n && items.length < 9 && !S.danji.some(function (d) { return d.code === g; })) items.push(n); });
+    $('memList').innerHTML = on ? (items.length ? items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') : '<li>아직 챙겨 둔 단지·지역이 없어요 — 물어보시면 챙겨 둘게요</li>') : '';
+  }
+  $('setbar').addEventListener('click', function () { var o = !$('side').classList.contains('open'); $('side').classList.toggle('open', o); $('setbar').setAttribute('aria-expanded', String(o)); $('setbar').querySelector('em').textContent = o ? '닫기 ▴' : '설정 ▾'; });
+
+  /* ---------- 대화 줄 안 버튼 ---------- */
   $('chat').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mem]'); if (b) { setMem(b.getAttribute('data-mem')); return; }
+    var b = e.target.closest('[data-act]');
+    if (b) {
+      var m = CHAT.find(b.getAttribute('data-id'));
+      if (b.getAttribute('data-act') === 'sub') { if (m) m.done = 'on'; subOn(); if (m) { (m.djs || []).forEach(function (d) { MEM.add('search', d); }); (m.areas || []).forEach(function (x) { MEM.add('area', x); }); drawMem(); refresh(); } }
+      else { if (m) m.done = 'no'; warnSave(MEM.deny(LSO, TODAY)); T('asst_sub', { v: 'no' }); drawMem(); bump(); }
+      return;
+    }
+    var cb = e.target.closest('[data-care]');
+    if (cb) {
+      var cm = CHAT.find(cb.getAttribute('data-care')); if (!cm || !cm.care) return;
+      if (!planHas(cm.care)) {
+        var r = A.addPlan(plans, { d: cm.care.d, k: cm.care.k, t: cm.care.t, g: '', n: '' });
+        if (r.full) { CHAT.push([{ who: 'bot', t: '내 일정은 ' + A.MAX_PLANS + '개까지예요. [내 일정]에서 지난 일정을 지우고 다시 눌러 주세요.' }]); return; }
+        plans = r.list; warnSave(A.savePlans(st, plans).ok); T('asst_care', { k: cm.care.k });
+      }
+      bump(); refresh(); return;
+    }
+    if (e.target.closest('[data-clr]')) {
+      if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { CHAT.clear(); T('asst_clear', {}); }
+      return;
+    }
     var o = e.target.closest('[data-open]'); if (o) { openPan(o.getAttribute('data-open')); return; }
   });
 
-  /* ---------- 기억(동의) ---------- */
-  function drawMem() {
-    var c = consent(), on = c === 'on', S = MEM.summary(LSO);
-    $('memDot').className = 'dot' + (on ? ' on' : '');
-    $('memLb').textContent = on ? '기억: 켜짐' : c === 'no' ? '기억: 꺼짐' : '기억: 아직 묻지 않았어요';
-    $('memOn').hidden = on; $('memOff').hidden = !on;
-    var items = [];
-    S.danji.slice(0, 6).forEach(function (d) { items.push(d.apt + (d.band ? ' ' + d.band : '')); });
-    if (S.cmps.length) items.push('비교 ' + S.cmps.length + '번');
-    if (S.qs.length) items.push('질문 ' + S.qs.length + '개');
-    $('memList').innerHTML = on ? (items.length ? items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') : '<li>아직 기억한 것이 없어요</li>') : '';
-  }
-  function setMem(v) {
-    if (v === 'on') { warnSave(MEM.allow(LSO, TODAY)); $('memMsg').textContent = '이제부터 이 기기 안에만 기억해요.'; }
-    if (v === 'no') { warnSave(MEM.deny(LSO, TODAY)); $('memMsg').textContent = '기억하지 않을게요. 마음이 바뀌면 [기억 켜기]를 눌러 주세요.'; try { LSO && LSO.removeItem('jdj_asst_chat'); } catch (e) {} }
-    T('asst_mem', { v: v });
-    drawMem(); refresh();
-  }
-  $('memOn').addEventListener('click', function () { setMem('on'); });
-  $('memOff').addEventListener('click', function () { MEM.off(LSO, TODAY); try { LSO && LSO.removeItem('jdj_asst_chat'); } catch (e) {} $('memMsg').textContent = '기억을 껐고, 기억한 것도 모두 지웠어요. 관심 단지 목록·내 집은 그대로예요.'; T('asst_mem', { v: 'off' }); drawMem(); refresh(); });
-  $('memClear').addEventListener('click', function () { MEM.clear(LSO); try { LSO && LSO.removeItem('jdj_asst_chat'); } catch (e) {} $('memMsg').textContent = '기억한 것을 모두 지웠어요. 관심 단지 목록·내 집은 그대로예요.'; T('asst_mem', { v: 'clear' }); drawMem(); refresh(); });
-
   /* ---------- 패널 ---------- */
   function openPan(id) {
+    if (!$('side').classList.contains('open') && window.matchMedia && matchMedia('(max-width:999px)').matches) $('setbar').click();
     ['setup', 'plans', 'push'].forEach(function (p) { $(p).hidden = p !== id || !$(p).hidden; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-pan]'), function (b) { b.setAttribute('aria-expanded', String(!$(b.getAttribute('data-pan')).hidden)); });
     if (id === 'setup' && !$('setup').hidden) openSetup();
@@ -336,7 +424,7 @@ body{background:var(--page)}
   Array.prototype.forEach.call(document.querySelectorAll('[data-pan]'), function (b) { b.addEventListener('click', function () { openPan(b.getAttribute('data-pan')); }); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) { b.addEventListener('click', function () { var p = b.closest('.pan'); p.hidden = true; Array.prototype.forEach.call(document.querySelectorAll('[data-pan="' + p.id + '"]'), function (x) { x.setAttribute('aria-expanded', 'false'); }); }); });
 
-  /* 관심 고르기 */
+  /* 관심 지역·단지 */
   function sdList() { var s = []; (IX && IX.areas || []).forEach(function (a) { if (s.indexOf(a.sd) < 0) s.push(a.sd); }); return s; }
   function fillSd() { var s = sdList(); $('sd').innerHTML = s.length ? opt('', '시·도 고르기') + s.map(function (x) { return opt(x, x); }).join('') : opt('', '지역 목록을 불러오지 못했어요'); }
   function fillGg() { var sd = $('sd').value, g = (IX && IX.areas || []).filter(function (a) { return a.sd === sd; }); $('gg').disabled = !g.length; $('gg').innerHTML = g.length ? opt('', '시·군·구 고르기') + g.map(function (a) { return opt(a.g, a.name); }).join('') : opt('', '시·도를 먼저 골라요'); }
@@ -363,7 +451,6 @@ body{background:var(--page)}
   $('areas').addEventListener('click', function (e) { var b = e.target.closest('[data-del]'); if (!b) return; draft = A.cleanPrefs(Object.assign({}, draft, { areas: draft.areas.filter(function (a) { return a.g !== b.getAttribute('data-del'); }) })); drawAreas(); });
   $('topics').addEventListener('click', function (e) { var b = e.target.closest('[data-tp]'); if (!b) return; var k = b.getAttribute('data-tp'), i = draft.topics.indexOf(k); if (i >= 0) draft.topics.splice(i, 1); else draft.topics.push(k); drawTopics(); });
   $('saveP').addEventListener('click', function () {
-    if (!draft.areas.length) { $('amsg').textContent = '관심 지역을 한 곳 이상 넣어 주세요.'; return; }
     var boxes = Array.prototype.slice.call(document.querySelectorAll('[data-apt]'));
     if (boxes.length) { var on = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-apt'); }); draft.allApts = on.length === boxes.length; draft.apts = draft.allApts ? [] : on; }
     var r = A.savePrefs(st, draft, TODAY); prefs = r.p; warnSave(r.ok);
@@ -385,7 +472,7 @@ body{background:var(--page)}
         + '<button type="button" class="del" data-pdel="' + esc(p.id) + '" aria-label="' + esc(p.date + ' ' + p.kind) + ' 일정 지우기">지우기</button></div>'
         + '<details' + (!p.past && p.dd <= 7 ? ' open' : '') + '><summary>그날 할 일 ' + (p.todo.length - p.left) + '/' + p.todo.length + '</summary>'
         + p.todo.map(function (t) { return '<label class="' + (t.done ? 'done' : '') + '"><input type="checkbox" data-pid="' + esc(p.id) + '" data-ti="' + t.i + '"' + (t.done ? ' checked' : '') + '><span>' + esc(t.t) + '</span></label>'; }).join('') + '</details></div>';
-    }).join('') : '<p class="hint" style="margin-top:10px">임장·계약·잔금·청약·대출 만기·세금 기한을 넣으면 남은 날과 그날 할 일을 챙겨 드려요.</p>';
+    }).join('') : '<p class="hint" style="margin-top:10px">임장·계약·잔금·청약·대출 만기·세금 기한·전세 만기를 넣으면 남은 날과 그날 할 일을 챙겨 드려요. 대화 중 나온 날짜는 [챙겨 줘]로 바로 넣을 수 있어요.</p>';
   }
   $('addP').addEventListener('click', function () {
     var d = $('pd').value, k = $('pk').value, g = $('pg').value, a = prefs.areas.filter(function (x) { return x.g === g; })[0];
@@ -396,33 +483,62 @@ body{background:var(--page)}
     plans = r.list; warnSave(A.savePlans(st, plans).ok); drawPlans(); refresh();
     T('asst_plan', { k: k });
   });
-  $('planList').addEventListener('click', function (e) { var b = e.target.closest('[data-pdel]'); if (!b) return; plans = A.delPlan(plans, b.getAttribute('data-pdel')); warnSave(A.savePlans(st, plans).ok); drawPlans(); refresh(); });
+  $('planList').addEventListener('click', function (e) { var b = e.target.closest('[data-pdel]'); if (!b) return; plans = A.delPlan(plans, b.getAttribute('data-pdel')); warnSave(A.savePlans(st, plans).ok); drawPlans(); bump(); refresh(); });
   $('planList').addEventListener('change', function (e) { var c = e.target.closest('[data-pid]'); if (!c) return; plans = A.toggleTodo(plans, c.getAttribute('data-pid'), +c.getAttribute('data-ti')); warnSave(A.savePlans(st, plans).ok); drawPlans(); });
 
-  /* 알림 */
-  var WHY = { support: '이 브라우저는 알림을 받을 수 없어요. 안드로이드 크롬·PC 크롬·엣지에서 열어 주세요.', ios: '아이폰은 먼저 홈 화면에 추가한 뒤 그 아이콘으로 열어 주세요.', denied: '알림이 막혀 있어요. 브라우저 주소창 왼쪽 자물쇠 → 알림 → 허용으로 바꿔 주세요.',
-    nokey: '알림 보내는 준비가 아직 끝나지 않았어요. 지금은 [시험 알림 보내기]로 모양만 볼 수 있어요.', server: '잠시 뒤 다시 눌러 주세요.' };
+  /* 알림 설정 */
   function drawPush() {
-    var s = PUSH.state();
+    var s = PUSH.state(), on = consent() === 'on';
     $('iosTip').hidden = !(s.ios && !s.standalone);
-    $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '아침 알림을 받고 있어요' + (s.u ? ' · 중요한 일 바로 알림 켜짐' : '') + '.' : '아직 알림을 받지 않아요. 아래 [아침 알림 받기]를 누르면 브라우저가 허락을 물어요.';
-    $('pushOn').hidden = s.on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
+    $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
+    $('pushOn').hidden = s.on || !on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
   }
-  $('pushOn').addEventListener('click', function () {
-    $('pushMsg').textContent = '';
-    var codes = prefs.areas.map(function (a) { return a.g; });
-    PUSH.subscribe({ morning: true, urgent: $('pushU').checked, codes: codes }, preview()).then(function (r) { $('pushMsg').textContent = r.ok ? '아침 알림을 신청했어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); });
-  });
-  $('pushOff').addEventListener('click', function () { PUSH.unsubscribe().then(function () { $('pushMsg').textContent = '알림을 껐어요. 서버의 기기 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
+  $('pushOn').addEventListener('click', function () { $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
+  $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
   $('pushTest').addEventListener('click', function () {
-    var p = A.pushText(MSGS || []);
-    PUSH.test(p.title, p.body).then(function (r) { $('pushMsg').textContent = r.ok ? '시험 알림을 띄웠어요. 알림을 누르면 이 화면이 열려요.' : WHY[r.why] || WHY.server; });
+    var p = A.pushText(MSGS || []), id = 'test:' + Date.now().toString(36);
+    CHAT.push([{ who: 'bot', am: { kind: p.m ? p.m.kind : 'today', head: p.m ? p.m.head : '시험 알림이에요', body: p.m ? p.m.body : '알림을 누르면 이 대화창의 이 메시지로 와요.', at: p.m ? p.m.at : '', nums: [], links: [], ask: [] }, id: id, push: 1 }]);
+    var url = location.pathname + location.search + '#m=' + encodeURIComponent(id);
+    within(PUSH.test(p.title, p.body, url), 8000).then(function (r) { $('pushMsg').textContent = r.ok ? '시험 알림을 띄웠어요. 알림을 누르면 이 대화창의 그 메시지로 와요.' : WHY[r.why] || WHY.server; });
   });
 
-  /* ---------- 자료 받기 → 먼저 챙기기 계산 ---------- */
+  /* ---------- 알림을 누르고 들어왔을 때: 대화창의 그 메시지로 + 잠깐 강조 ---------- */
+  var goneTo = '';
+  function goMsg(id) {
+    if (!id) return false;
+    var el = document.querySelector('#chat [data-mid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    if (!el) return false;
+    goneTo = id;
+    setTimeout(function () { el.scrollIntoView({ block: 'end', behavior: 'auto' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }, 60);
+    return true;
+  }
+  function bottom() { var l = document.querySelector('#chat .gch-log'), last = l && l.lastElementChild; if (last) last.scrollIntoView({ block: 'end' }); }
+  function takeInbox() {
+    return TH.inboxTake().then(function (items) {
+      var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
+        return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, nums: [], links: [], ask: [] } };
+      });
+      if (add.length) CHAT.push(add);
+      return add.length;
+    });
+  }
+  function fromHash() {
+    var id = TH.hashId(location.hash); if (!id || id === goneTo) return;
+    T('asst_open', { v: 'push' });
+    if (!goMsg(id)) bottom();
+  }
+  if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
+    var d = e.data || {}; if (d.t !== 'jdj-asst-open') return;
+    takeInbox().then(function () { refresh(); if (!goMsg(d.m)) bottom(); });
+  });
+  window.addEventListener('hashchange', function () { goneTo = ''; fromHash(); });
+
+  /* ---------- 자료 받기 → 먼저 챙기기 계산 → 대화 줄에 새 메시지 ---------- */
+  var busy = 0;
   function refresh() {
     drawMem();
-    if (!IX) { repaint(); return; }
+    if (!IX) return Promise.resolve();
+    var my = ++busy;
     var on = consent() === 'on', sum = on ? MEM.summary(LSO) : { danji: [], areas: [], cmps: [], qs: [] };
     var wl = watchOn(prefs), hm = on ? homes() : [], have = {}, codes = [];
     (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
@@ -433,22 +549,30 @@ body{background:var(--page)}
     (on ? watchAll() : []).forEach(function (d) { add(d.code); });
     sum.danji.forEach(function (d) { add(d.code); }); sum.cmps.forEach(function (c) { c.ds.forEach(function (d) { add(d.code); }); }); sum.areas.forEach(add);
     var briefs = {}, wks = {};
-    Promise.all(codes.map(function (g) { return J(DATA + g + '.json').then(function (S) { briefs[g] = S && S.g === g ? S : null; }); })
+    return Promise.all(codes.map(function (g) { return J(DATA + g + '.json').then(function (S) { briefs[g] = S && S.g === g ? S : null; }); })
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))).then(function () {
+      if (my !== busy) return;
       MSGS = A.proactive({ today: TODAY, qa: QA, M: M, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
-      repaint();
-      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl));   // 알림 문장용 한 벌(이 기기 안 IndexedDB)
+      var log = CHAT.log(), fresh = MSGS.filter(function (m) { return !TH.has(log, A.msgKey(m, TODAY)); });
+      var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), 3);
+      if (rows.length) {
+        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: A.opener(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
+        CHAT.push(rows);
+      }
+      drawMem();
+      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });
   }
 
   /* ---------- 시작 ---------- */
   warnSave(st.ok()); drawMem();
-  if (/[?&]from=push(&|$)/.test(location.search)) T('asst_open', { v: 'push' });
   try { PUSH.touch(); } catch (e) {}
+  var hid = TH.hashId(location.hash);
+  takeInbox().then(function () { if (hid) fromHash(); });
   Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json')]).then(function (r) {
-    IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX;
-    refresh();
-  });
+    IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
+    return refresh();
+  }).then(function () { if (hid) { goneTo = ''; fromHash(); } });
 })();
 </script>
 </body>

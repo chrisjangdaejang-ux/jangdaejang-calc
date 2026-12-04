@@ -44,7 +44,7 @@ const hits = [];
 })('');
 check('첫 화면·메뉴·전체 기능·사이트맵 어디에도 assistant/ 링크 없음', hits.length === 0, hits.slice(0, 10));
 const swSrc = read('sw.js'), swShell = (/const SHELL = \[([\s\S]*?)\];/.exec(swSrc) || [])[1] || '';
-check('서비스 워커: 캐시 목록(SHELL)에는 내 비서 없음 · 주소는 알림 누를 때 여는 ASST_URL 한 곳만', !/assistant/.test(swShell) && (swSrc.match(/assistant\//g) || []).length === 1 && /const ASST_URL = BASE \+ 'assistant\/\?from=push'/.test(swSrc));
+check('서비스 워커: 캐시 목록(SHELL)에는 내 비서 없음 · 주소는 알림 누를 때 여는 ASST_URL 한 곳만', !/assistant/.test(swShell) && (swSrc.match(/assistant\//g) || []).length === 1 && /const ASST_URL = BASE \+ 'assistant\/';/.test(swSrc));
 check('이전으로 줄(back.js)에는 이름표만(링크 아님)', (read('assets/back.js').match(/assistant\//g) || []).length === 1 && /'assistant\/': \['내 비서'\]/.test(read('assets/back.js')));
 check('첫 화면·전체 기능·하단 탭에 내 비서 글자 없음', !/내 비서/.test(read('index.html') + read('all/index.html') + read('assets/tabbar.js')));
 check('사이트맵·robots 에 없음', !/assistant/.test(read('sitemap.xml') + read('robots.txt') + (fs.existsSync(path.join(ROOT, 'sitemaps')) ? fs.readdirSync(path.join(ROOT, 'sitemaps')).map(f => read('sitemaps/' + f)).join('') : '')));
@@ -58,7 +58,7 @@ check('~요 말투(습니다·합니다 없음)', !/습니다|합니다|십시�
 check('투자 권유·수익 보장 없음', !/사세요|매수 추천|추천 매물|수익 보장|투자하세요|오를 거예요|오를 것|무조건/.test(shown));
 check('서비스 이름은 data-site-name 으로(화면에 하드코딩 없음)', !/집예보/.test(page.replace(/<!--[\s\S]*?-->/g, '')));
 check('투자 권유 아님 안내', /투자 권유가 아니에요/.test(page));
-check('기기 안 저장·서버 전송 없음 안내', /이 기기 안에만/.test(page) && /서버로 보내지 않아요/.test(page));
+check('휴대폰 안 저장·서버 전송 없음 안내', /이 휴대폰 안에만/.test(page) && /서버로 보내지 않아요/.test(page));
 
 /* ---------- ③ 저장 실패 대비·서버 전송 없음 ---------- */
 const bad = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('blocked'); } };
@@ -159,7 +159,7 @@ check('할 일 체크: 저장 · 다시 누르면 해제', A.plansView(PL, '2026
 check('일정 지우기', A.delPlan(PL, id).length === 2);
 check('일정 최대 20개', (() => { let L = []; for (let i = 0; i < 25; i++) L = A.addPlan(L, { d: '2026-12-' + String(1 + (i % 28)).padStart(2, '0'), k: 'visit' }, 100 + i).list; return L.length === 20 && A.addPlan(L, { d: '2026-12-30', k: 'visit' }).full; })());
 check('일정 저장·읽기(이 기기)', (() => { const r = A.savePlans(s3, PL); return r.ok && A.loadPlans(s3).length === PL.length; })());
-check('일정에는 날짜·종류·지역·체크만(자유 메모 칸 없음)', Object.keys(A.cleanPlans([{ d: '2026-12-05', k: 'visit', memo: '집주인 010-0000-0000', name: '홍길동' }])[0]).sort().join() === 'd,done,g,id,k,n');
+check('일정에는 날짜·종류·지역·체크·날 이름(t)만(자유 메모·이름 칸 없음, 날 이름의 긴 숫자는 지움)', (() => { const c = A.cleanPlans([{ d: '2026-12-05', k: 'visit', memo: '집주인 010-0000-0000', name: '홍길동', t: '세금 줄어드는 날 010-0000-0000' }])[0]; return Object.keys(c).sort().join() === 'd,done,g,id,k,n,t' && !/0000|홍길동/.test(JSON.stringify(c)); })());
 check('잔금 할 일: 취득세 60일 · 전입신고·확정일자', A.KINDS.balance.todo.some(t => /60일/.test(t)) && A.KINDS.balance.todo.some(t => /전입신고와 확정일자/.test(t)));
 
 /* ---------- ④ ⑤ 다음 행동 ---------- */
@@ -177,14 +177,14 @@ check('화면: 품질검사 결과(qa.json)·시장 자료·목록을 읽음', /
 /* ---------- ⑥ 2단계: 채팅 화면 ---------- */
 const gjs = read('assets/guide.js');
 check('채팅: 길잡이 대화창(mountChat)을 그대로 씀 · 외부 AI 끔(noAI) · 못 알아들은 문장도 서버로 안 보냄(noMiss)', /G\.mountChat\(\$\('chat'\), \{/.test(page) && /noAI: true, noMiss: true/.test(page));
-check('채팅: 대화 기록은 동의했을 때만 이 기기에(keep)', /keep: function \(\) \{ return consent\(\) === 'on'; \}/.test(page) && /const save = \(\) => \{ if \(!keep\(\)\) \{ ls\.del\(CKx\); return; \}/.test(gjs));
+check('채팅: 대화 줄은 이 휴대폰 안에만(store — asst-thread.js) · 길잡이는 store 가 있으면 그쪽으로 저장', /store: store/.test(page) && /TH\.save\(LSO, TS\)/.test(page) && /if \(o\.store\) \{/.test(gjs));
 check('길잡이: 옵션이 없으면 예전과 같음(외부 AI 판단 aiOn, 기록 키 jdj_guide_chat)', /const CKx = o\.ck \|\| CK, keep = \(\) => !o\.keep \|\| !!o\.keep\(\), AI = \(\) => !o\.noAI && aiOn\(\);/.test(gjs) && /CK = 'jdj_guide_chat'/.test(gjs));
 check('길잡이: 외부 AI 를 부르는 곳은 모두 AI() 확인 뒤', !/&& aiOn\(\)\) \{/.test(gjs.slice(gjs.indexOf('function mountChat'))) && (gjs.slice(gjs.indexOf('function mountChat')).match(/&& AI\(\)\)/g) || []).length === 2);
-check('채팅: 비서가 먼저 말 걸기(pre) · AI 비서임을 처음에 밝힘 · 바깥으로 연락·대신 신청 안 함', /pre: pre/.test(page) && /AI 비서예요/.test(page) && /바깥으로 연락하거나 대신 신청하지는 않아요/.test(page));
+check('채팅: AI 비서임을 처음에 밝힘 · 바깥으로 연락·대신 신청 안 함 · 입력칸 \'무엇이든 물어보세요\'', /저는 AI 비서예요/.test(page) && /바깥으로 연락하거나 대신 신청하지는 않아요/.test(page) && /ph: '무엇이든 물어보세요'/.test(page));
 check('채팅: 메시지마다 기준(at)·이렇게 해 보세요(tip)·버튼(links/ask)', /기준: ' \+ esc\(m\.at\)/.test(page) && /이렇게 해 보세요/.test(page) && /m\.links/.test(page) && /data-qv/.test(page));
-check('채팅: 처음에 \'기억해도 될까요?\' · [기억 끄기]·[전체 지우기] 늘 보이는 칸', /기억해도 될까요\?/.test(page) && /id="memOff">기억 끄기</.test(page) && /id="memClear">전체 지우기</.test(page) && !/id="mem" hidden/.test(page));
+check('채팅: [맞춤 소식 받기]·[그만 받기]·[저장한 내용 지우기] 늘 보이는 칸', /id="subOn">맞춤 소식 받기</.test(page) && /id="subOff" hidden>그만 받기</.test(page) && /id="memClear">저장한 내용 지우기</.test(page) && !/id="mem" hidden/.test(page));
 check('채팅: 메일은 원하는 사람만 — 기존 모닝 브리핑 신청 길', /brief\/subscribe\//.test(page) && /원하는 분만/.test(page));
-check('채팅: 일정 종류 6가지(임장·계약·잔금·청약·대출 만기·세금 기한)', Object.keys(A.KINDS).map(k => A.KINDS[k].t).join() === '임장,계약,잔금,청약,대출 만기,세금 기한');
+check('채팅: 일정 종류 8가지(임장·계약·잔금·청약·대출 만기·전세 만기·챙길 날·세금 기한)', Object.keys(A.KINDS).map(k => A.KINDS[k].t).join() === '임장,계약,잔금,청약,대출 만기,전세 만기,챙길 날,세금 기한');
 
 /* ---------- ⑥ 기억(동의) ---------- */
 const MEMC = require('../assets/amem.js');
@@ -207,7 +207,7 @@ check('기억: [기억 끄기] = 동의 거둠 + 모두 지움 → 그 뒤 기�
 check('기억: 동의 없이 남은 값이 있어도 읽지 않음', MEMC.parse(JSON.stringify({ v: 1, on: '', it: [{ k: 'search', code: '99110', apt: 'x', at: NOW }] }), NOW).it.length === 0);
 check('기억: 저장이 막혀도 멈추지 않음(false)', MEMC.note(bad, 'search', DJ, NOW) === false && MEMC.consent(bad) === '' && MEMC.allow(bad) === false);
 check('기억: 비교는 두 곳 이상 · 다시 보기 주소는 ?k= 모양만', (() => { const L = mkLs(); MEMC.allow(L, '2026-12-04'); const a = MEMC.note(L, 'cmp', { ds: [DJ] }, NOW), b = MEMC.note(L, 'cmp', { ds: [DJ, Object.assign({}, DJ, { apt: '보기아파트', p: 75000 })], u: 'javascript:alert(1)' }, NOW); const c = MEMC.list(L, NOW).find(x => x.k === 'cmp'); return !a && b && c.u === '' && c.ds[1].p === 75000 && !('jibun' in c.ds[0]); })());
-check('기억: 알림용 한 벌(snap)에는 지역·단지·일정만(금액·질문·비교 주소 없음)', (() => { const sn = MEMC.snap({ areas: [{ g: '99110', n: '가나구' }] }, { areas: ['99120'], danji: [Object.assign({ kinds: ['own'] }, DJ)], cmps: [{ ds: [DJ], u: '?k=x' }], qs: [{ t: '질문' }] }, [{ d: '2026-12-05', k: 'visit', g: '99110', n: '가나구', done: [1] }], []); return Object.keys(sn).sort().join() === 'areas,danji,plans,t' && Object.keys(sn.danji[0]).sort().join() === 'apt,band,code,dong' && Object.keys(sn.plans[0]).sort().join() === 'd,g,k' && !/질문|\?k=|90000|123-4/.test(JSON.stringify(sn)); })());
+check('기억: 알림용 한 벌(snap)에는 지역·단지·일정만(금액·질문·비교 주소 없음)', (() => { const sn = MEMC.snap({ areas: [{ g: '99110', n: '가나구' }] }, { areas: ['99120'], danji: [Object.assign({ kinds: ['own'] }, DJ)], cmps: [{ ds: [DJ], u: '?k=x' }], qs: [{ t: '질문' }] }, [{ d: '2026-12-05', k: 'visit', g: '99110', n: '가나구', done: [1] }], []); return Object.keys(sn).sort().join() === 'areas,danji,plans,pv,t' && Object.keys(sn.danji[0]).sort().join() === 'apt,band,code,dong' && Object.keys(sn.plans[0]).sort().join() === 'd,g,id,k,t' && !/질문|\?k=|90000|123-4/.test(JSON.stringify(sn)); })());
 const amemSrc = read('assets/amem.js');
 check('기억 파일: 서버로 보내는 코드 없음', !/fetch\(|XMLHttpRequest|sendBeacon|method\s*:/.test(amemSrc));
 check('기록 함수: 검색(mine)·내 집(mine)·비교(ask)·관심 단지(watch.js)·길잡이 질문(guide.js) — 모두 JDJ_AMEM 이 있을 때만', /JDJ_AMEM\.add\('search'/.test(read('mine/index.html')) && /JDJ_AMEM\.add\('own', \{code:h\.code, dong:h\.dong, apt:h\.apt, band:h\.band\}\)/.test(read('mine/index.html')) && /JDJ_AMEM\.add\('cmp'/.test(read('ask/index.html')) && /root\.JDJ_AMEM\.add\('watch'/.test(read('assets/watch.js')) && /root\.JDJ_AMEM\.add\('q', \{ t: C\(\)\.mask\(t\) \}\)/.test(gjs));
@@ -290,6 +290,109 @@ check('서버: 180일 정리 — 도착·열림 모두 180일 넘은 신청만 �
 check('서버: 만료(410) 보고는 바로 삭제 · [알림 끄기]도 바로 삭제', (() => { GS.post({ action: 'pushDone', tok: 'T'.repeat(32), ok: [], gone: ['e'.repeat(32)] }); const a = GS.sheets['알림신청'].rows.length === 2; GS.post({ action: 'pushUnsub', e: EP }); return a && GS.sheets['알림신청'].rows.length === 1; })());
 check('서버: 열림 표시는 기기 번호만으로', (() => { const r = GS.post({ action: 'pushSub', e: EP, m: 1, pv: 1 }); GS.now = Date.parse('2026-12-06T09:00:00+09:00'); GS.post({ action: 'pushOpen', id: r.id }); return GS.sheets['알림신청'].rows[1][6] === '2026-12-06'; })());
 check('서버: 공개 열쇠 조회(pushKey)는 스크립트 속성 값만 돌려줌', (() => { GS.props.VAPID_PUBLIC_KEY = 'BAbc_-12'; return JSON.parse(GS.get({ action: 'pushKey' }).s).key === 'BAbc_-12'; })());
+
+
+/* ---------- ⑦ 3단계(대표 실사용 2026-12-04 저녁): 하나의 대화창 · 대화가 남아 있음 · 알림 → 그 메시지 · 맞춤 소식 한 버튼 · [챙겨 줘] · 세금 되묻기 ---------- */
+const TH = require('../assets/asst-thread.js');
+const thSrc = read('assets/asst-thread.js');
+{
+  const L = mkLs(), t0 = NOW;
+  const o = TH.load(L, t0);
+  o.log.push({ who: 'me', t: '은마 언제 팔까', id: 'c1', at: t0 }, { who: 'bot', card: { head: '조건에 따라 달라요' }, id: 'c2', at: t0 + 1 }, { who: 'bot', am: { kind: 'hi', head: '신고가' }, id: 'p:x', at: t0 + 2 });
+  o.meta.offer = '2026-12-04';
+  check('대화 줄: 저장 → 다시 열기(새로고침)에 그대로 복원(순서·카드·비서 메시지)', TH.save(L, o, t0) && (() => { const r = TH.load(L, t0 + 1000); return r.log.map(m => m.id).join() === 'c1,c2,p:x' && r.log[1].card.head === '조건에 따라 달라요' && r.meta.offer === '2026-12-04'; })());
+  check('대화 줄: 다음 날 열어도 남아 있음(하루 뒤 그대로)', TH.load(L, t0 + 864e5).log.length === 3);
+  check('대화 줄: 180일 지나면 그 줄만 지움', (() => { const r = TH.trim([{ id: 'a', at: t0 - 181 * 864e5 }, { id: 'b', at: t0 - 179 * 864e5 }], t0); return r.map(m => m.id).join() === 'b'; })());
+  check('대화 줄: 최근 500개 상한(오래된 것부터 지움)', (() => { const big = []; for (let i = 0; i < 620; i++) big.push({ id: 'm' + i, at: t0 - 620 + i }); const r = TH.trim(big, t0); return r.length === 500 && r[0].id === 'm120' && r[499].id === 'm619'; })());
+  check('대화 줄: 같은 id 는 하나 · 입력 중 표시(…)는 저장 안 함', TH.trim([{ id: 'a', at: t0 }, { id: 'a', at: t0 + 1 }, { who: 'bot', t: '…', typing: 1, at: t0 }], t0).length === 1);
+  check('대화 줄: [대화 지우기] = 대화만 지움(맞춤 소식 동의·내 일정은 다른 저장소)', TH.clear(L, true) && TH.load(L).log.length === 0 && TH.load(L).meta.offer === '2026-12-04' && TH.KEY === 'jdj_asst_thread' && TH.KEY !== MEMC.KEY && TH.KEY !== A.KEYS.plans);
+  check('대화 줄: 깨진 값이면 빈 대화(멈추지 않음)', TH.parse('{x', t0).log.length === 0 && TH.parse(null).log.length === 0);
+  check('대화 줄: 저장 공간이 모자라면 오래된 절반을 덜어 내고 다시 저장', (() => { const m = {}; const lim = { getItem: k => m[k] || null, setItem: (k, v) => { if (String(v).length > 4000) throw new Error('quota'); m[k] = v; } }; const big = []; for (let i = 0; i < 100; i++) big.push({ id: 'q' + i, t: 'x'.repeat(60), at: t0 + i }); return TH.save(lim, { log: big }, t0 + 200) && TH.load(lim, t0 + 200).log.length < 100 && TH.load(lim, t0 + 200).log.slice(-1)[0].id === 'q99'; })());
+  check('대화 줄: 저장이 막혀도 멈추지 않음(false)', TH.save(null, { log: [] }) === false && TH.save(bad, { log: [] }) === false);
+  check('대화 줄 파일: 서버로 보내는 코드 없음', !/fetch\(|XMLHttpRequest|sendBeacon|method\s*:/.test(thSrc));
+  const msgs = [{ id: 'tr-1', kind: 'hi', head: 'A 신고가' }, { id: 'fail-99110', kind: 'fail', head: '자료 없음' }, { id: 'off-1', kind: 'rone', head: '주간' }, { id: 'off-2', kind: 'policy', head: '발표' }, { id: 'off-3', kind: 'rate', head: '금리' }];
+  const key = m => A.msgKey(m, '2026-12-04');
+  const r1 = TH.mergeMsgs([], msgs, key, t0, 3);
+  check('비서 메시지 → 대화 줄: 새 것 3개 + 나머지는 \'소식 n개 더\' 한 줄', r1.length === 4 && r1[3].more.length === 2 && r1[0].id === 'p:tr-1');
+  check('비서 메시지 → 대화 줄: 이미 넣은 것은 다시 넣지 않음(더 보기 안의 것 포함)', TH.mergeMsgs(r1, msgs, key, t0 + 5, 3).length === 0);
+  check('비서 메시지 열쇠: 자료 없음·확인 중·오늘의 한 줄은 날마다 한 번, 거래·발표는 한 번', A.msgKey({ id: 'fail-1', kind: 'fail' }, '2026-12-04') === 'p:fail-1@2026-12-04' && A.msgKey({ id: 'tr-1', kind: 'hi' }, '2026-12-04') === 'p:tr-1');
+  check('알림 주소 #m=<id> 읽기', TH.hashId('#m=' + encodeURIComponent('p:tr-1|가')) === 'p:tr-1|가' && TH.hashId('#x=1') === '' && TH.hashId('') === '');
+}
+/* 알림 누르면 그 메시지로 */
+check('서비스 워커: 알림 메시지를 이 기기 대화 줄용(inbox)에 남김 · 알림 주소에 #m=메시지 id', /asstKeep\(\{ id: p\.id/.test(swSrc) && /kv\.put\(a\.slice\(-20\), 'inbox'\)/.test(swSrc) && /'#m=' \+ encodeURIComponent\(id\)/.test(swSrc) && /p\.id = A\.msgKey\(m, today\)/.test(swSrc));
+check('서비스 워커: 공개 전에는 미리 보기 주소(?preview=assistant)로 · 공개 뒤에는 assistant/', /ASST_URL \+ \(pv \? '\?preview=assistant' : ''\)/.test(swSrc) && /pv: pv \? 1 : 0/.test(amemSrc));
+check('서비스 워커: 이미 열린 내 비서 창이 있으면 그 창을 앞으로 + 그 메시지로(postMessage)', /path\(x\.url\) === path\(u\)/.test(swSrc) && /c\.focus\(\)/.test(swSrc) && /postMessage\(\{ t: 'jdj-asst-open', m:/.test(swSrc) && /openWindow\(u\)/.test(swSrc));
+check('화면: #m 로 열면 그 메시지로 옮기고 잠깐 강조 · 없으면 맨 아래로 · 알림 메시지는 대화 줄에 남김', /function goMsg\(id\)/.test(page) && /classList\.add\('flash'\)/.test(page) && /if \(!goMsg\(id\)\) bottom\(\)/.test(page) && /TH\.inboxTake\(\)/.test(page) && /addEventListener\('message'/.test(page) && /data-mid=/.test(gjs));
+check('화면: 시험 알림도 대화 줄에 메시지를 남기고 그 메시지 주소로', /'#m=' \+ encodeURIComponent\(id\)/.test(page) && /PUSH\.test\(p\.title, p\.body, url\)/.test(page) && /data: \{ u: url \|\|/.test(apSrc));
+/* 하나의 대화창 */
+check('하나의 대화창: 비서 메시지·질문·답이 같은 대화 줄(store·render·날짜 구분선) · 옆 창 아님', /days: true, store: store, render: render/.test(page) && /CHAT\.push\(rows\)/.test(page) && /class="gday"/.test(gjs) && !/pre: pre/.test(page));
+check('길잡이 다른 화면은 그대로(옵션 없으면 기록 키 jdj_guide_chat·[처음부터]·[양식으로 보기])', /CK = 'jdj_guide_chat'/.test(gjs) && /o\.noTools \? '' : '<a href="#" data-form="1">양식으로 보기<\/a><button type="button" data-reset="1">처음부터<\/button>'/.test(gjs));
+/* 금지 단어 */
+{
+  const vis = page.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  const BAN = /기억|깨우기|시·군·구 코드|전체 지우기|관심 바꾸기|양식으로 보기|처음부터/;
+  check('화면 어디에도 \'기억\'·\'깨우기 신호\'·\'시·군·구 코드\'·\'전체 지우기\' 같은 말 없음(내 비서 화면·비서 문구)', !BAN.test(vis) && !BAN.test(core.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/^\s*\*.*$/gm, '')), (vis.match(BAN) || [])[0]);
+  check('맞춤 소식: 버튼 하나로(예전 기억 켜기·아침 알림 받기 버튼 없음) · 상태 \'받는 중 / 꺼져 있어요\'', !/id="memOn"|id="memOff"|아침 알림 받기/.test(page) && /맞춤 소식: 받는 중/.test(page) && /맞춤 소식: 꺼져 있어요/.test(page));
+  const fn = page.slice(page.indexOf('function subOn()'), page.indexOf('function subOff()'));
+  check('맞춤 소식 받기 한 번 = ① 찾아본 단지·지역 챙겨 두기 동의 ② 휴대폰 알림 허용 요청', /MEM\.allow\(LSO, TODAY\)/.test(fn) && /pushSub\(\)/.test(fn) && /PUSH\.subscribe\(/.test(page));
+  check('맞춤 소식 설명 문구 · 중요 알림은 구 단위만 알림 서버에', /내가 찾아본 단지·지역에 새 소식이 생기면 먼저 알려 드려요\. 이 휴대폰 안에만 저장돼요\./.test(page) && /관심 지역\(구 단위\)을 알림 서버에 알려 줘요/.test(page));
+  check('물어보기 먼저: 첫 화면에 관심 고르기 안내 없음 · 맞춤 소식은 첫 쓸모 있는 답 뒤 대화 속 한 번(meta.offer)', !/관심 고르기/.test(vis) && /if \(consent\(\) === '' && !TS\.meta\.offer\)/.test(page) && /이 단지 소식, 앞으로 먼저 알려 드릴까요\?/.test(page));
+}
+/* [챙겨 줘] */
+{
+  const card = { head: '2031년 6월 4일부터 팔면 오늘보다 세금이 1억 원 줄어요', due: [{ d: '2031-06-04', t: '세금이 줄어드는 날' }], nums: [{ k: '세금이 가장 적은 날(5년 안)', v: '2031년 6월 4일' }, { k: '보유 2년 차는 날', v: '2019년 6월 30일' }, { k: '거주 2년 차는 날', v: '2027년 3월 2일' }] };
+  const due = A.dueFrom(card, '2026-12-04');
+  check('[챙겨 줘]: 답 카드의 날짜(세금 줄어드는 날·거주 2년 되는 날)를 찾음 · 지난 날은 뺌 · 최대 2개', due.length === 2 && due[0].d === '2031-06-04' && due[0].k === 'tax' && due[1].d === '2027-03-02' && due.every(d => d.d > '2026-12-04'), due);
+  check('[챙겨 줘]: 전세 만기 카드 → 전세 만기 종류', A.dueFrom({ head: '2027년 2월 28일 만기 — 재계약 뜻은 2026년 12월 28일까지 알려요', nums: [{ k: '전세 만기', v: '2027년 2월 28일' }] }, '2026-12-04')[0].k === 'jeonse');
+  check('[챙겨 줘]: 날짜 없는 카드는 없음', A.dueFrom({ head: '대출 6억 원', nums: [{ k: '최대 대출', v: '6억 원' }] }, '2026-12-04').length === 0);
+  const pl = A.addPlan([], { d: due[0].d, k: due[0].k, t: due[0].t }, NOW).list;
+  check('[챙겨 줘] → 내 일정에 저장(날 이름 그대로)', pl.length === 1 && pl[0].t === '세금이 줄어드는 날' && pl[0].k === 'tax');
+  const at = n => { const d = new Date(Date.parse('2031-06-04T00:00:00Z') - n * 864e5).toISOString().slice(0, 10); return A.proactive({ today: d, plans: pl, briefs: {} }).filter(m => m.kind === 'plan'); };
+  check('[챙겨 줘] → 한 달 전·일주일 전·하루 전·당일에 먼저 메시지', [30, 7, 1, 0].every(n => at(n).length === 1 && /세금이 줄어드는 날/.test(at(n)[0].head)) && [29, 8, 2, 31].every(n => at(n).length === 0) && /한 달 뒤/.test(at(30)[0].head) && /D-30/.test(at(30)[0].head));
+  check('[챙겨 줘] → 알림 문장(첫 메시지)에도 · 알림용 한 벌에 날 이름·id 포함', A.pushText(at(7)).body.indexOf('세금이 줄어드는 날') >= 0 && MEMC.snap({}, {}, pl, [], 0).plans[0].t === '세금이 줄어드는 날' && MEMC.snap({}, {}, pl, [], 0).plans[0].id === pl[0].id);
+  check('화면: 답에 날짜가 있으면 \'이 날 알려 드릴까요? [챙겨 줘]\' · 누르면 addPlan', /이 날 알려 드릴까요\?/.test(page) && />챙겨 줘</.test(page) && /A\.addPlan\(plans, \{ d: cm\.care\.d, k: cm\.care\.k, t: cm\.care\.t/.test(page) && /A\.dueFrom\(m\.card, TODAY\)/.test(page));
+  check('대화에 나온 단지·지역은 맞춤 소식 받는 중이면 챙길 목록에(길잡이가 JDJ_AMEM.add — 동의 없으면 적지 않음)', /AM\.add\('area', \{ g: a\.region\.code/.test(gjs) && /root\.JDJ_AMEM\.add\('search', \{ code: d\.code/.test(gjs));
+  /* 관심 지역 0곳이어도 챙긴 단지·지역으로 아침 메시지 */
+  const S1 = F.areas['99110'];
+  const pm = A.proactive({ today: S1.date, briefs: { '99110': S1 }, prefs: { areas: [] }, mem: { danji: [], areas: ['99110'], cmps: [], qs: [] } });
+  check('관심 지역을 안 골라도 챙겨 둔 지역으로 아침 메시지가 만들어짐', pm.length >= 1 && A.pushText(pm).m !== null, pm.map(m => m.kind));
+}
+/* 세금 되묻기(길잡이 — 대표 '은마 20억 2017-06 → 40억 언제 팔까') */
+{
+  const GC = require('../assets/guide-core.js'), TX = require('../tax/tax-engine.js'), ADJ = require('../tax/adjusted-areas.js');
+  const SCJ = JSON.parse(read('assets/guide/scenarios.json')), LEX = JSON.parse(read('assets/guide/lexicon.json'));
+  const D = { sc: SCJ.sc, lex: LEX, q: SCJ.q, narrow: SCJ.narrow };
+  const CTX = { today: '2026-12-04', sgg: [{ code: '11680', name: '강남구', sido: '서울특별시', short: '서울' }, { code: '11710', name: '송파구', sido: '서울특별시', short: '서울' }] };
+  const E = { T: TX, ADJ, today: '2026-12-04' };
+  const run = (first, answers) => {
+    let st = GC.chatStart(first, D, CTX, { m: {}, from: {} }); const asked = [], shown = [];
+    const step = () => { const sc = D.sc.find(x => x.id === st.id), a = Object.assign({}, st.a); if (a.adj === '?') a.adj = null; const Q = GC.quick(sc, a, E), nx = GC.chatNext(st, D, Q); if (Q && Q.card && !(nx && nx.must)) shown.push(Q.card); st.asked = nx ? { key: nx.key } : null; if (nx) asked.push(nx.key + (nx.must ? '!' : '')); return nx; };
+    step(); for (const v of answers) { GC.chatAnswer(st, Array.isArray(v) ? '' : v, D, CTX, Array.isArray(v) ? v[0] : undefined); step(); }
+    return { st, asked, shown, last: shown[shown.length - 1] };
+  };
+  const Q0 = '은마 20억에 2017년 6월에 샀는데 40억 되면 언제 팔까 강남구';
+  const c0 = run(Q0, []);
+  check('세금 되묻기: 산 값·팔 값·산 날이 문장에 다 있어도 주택 수부터 먼저 물음(카드는 아직 안 보여 줌)', c0.st.a.acqp === 200000 && c0.st.a.salep === 400000 && /^2017-06-/.test(c0.st.a.acq) && c0.asked[0] === 'hh!' && c0.shown.length === 0, c0);
+  const c1 = run(Q0, [['1'], ['acq']]);
+  check('세금 되묻기: 주택 수 → 실제로 산 기간 순서로 묻고 끝나면 카드', c1.asked.join() === 'hh!,rs!' && c1.shown.length === 1 && !c1.st.asked);
+  const c2 = run(Q0, [['?'], ['?']]);
+  check('세금 되묻기: 모르면 \'조건별로 이렇게 달라요\' 세 갈래(1주택·쭉 살았음 / 1주택·안 살았음 / 2주택)', c2.last && /조건에 따라/.test(c2.last.head) && c2.last.alt.length === 3 && c2.last.alt[0].t < c2.last.alt[1].t && c2.last.alt[1].t < c2.last.alt[2].t, c2.last && c2.last.alt);
+  check('세금 되묻기: 갈래 숫자는 같은 엔진(calcCGT)으로 — 1주택 안 살았음 = 예전에 낸 4억 9,449만 원', c2.last && c2.last.alt[1].v === '4억 9,449만 원', c2.last && c2.last.alt[1]);
+  const c3 = run('은마 20억에 2017년 6월에 샀는데 40억 되면 언제 팔까 강남구 집은 이거 하나고 안 살았어요', []);
+  check('세금 되묻기: 문장에 \'1주택·안 살았어요\'가 있으면 묻지 않고 바로 계산', c3.st.a.hh === '1' && c3.st.a.rs === 'none' && c3.shown.length === 1 && c3.asked.length === 0, c3.asked);
+  const c4 = run(Q0, [['2']]);
+  check('세금 되묻기: 2주택이면 실거주는 묻지 않고(비과세·거주공제 없음) 다주택으로 계산', c4.asked.join() === 'hh!' && /2주택/.test(c4.last.note), c4.asked);
+  check('세금 되묻기: 답한 말로도(\'산 날부터 쭉 살았어요\'·\'안 살았어요\')', (() => { const c = run(Q0, [['1'], '산 날부터 쭉 살았어요']); return c.st.a.rs === 'acq' && c.shown.length === 1; })());
+  check('세금 되묻기: 화면은 되묻는 동안 카드를 숨기고 이유를 먼저 말함', /if \(card && !\(nx && nx\.must\)\)/.test(gjs) && /세금은 집이 몇 채인지, 실제로 산 기간이 얼마인지에 따라 몇억 원씩 달라져요/.test(gjs));
+  /* tax-engine 비과세·장기보유특별공제(보유·거주 구분)를 공개 사례(국세청 「2026 주택과 세금」 — tax/tax-verified.js 의 cgt 쪽수)와 대조 */
+  const TV = require('../tax/tax-verified.js'), EOK = 1e8;
+  const cg = p => TX.calcCGT(Object.assign({ expenses: 0, residMonths: 0, houses: 1, acqAdj: false, saleAdj: false }, p));
+  check('공개 사례 p.207: 1세대1주택 15억(취득 5억) → 12억 넘는 부분만 과세 양도차익 2억', cg({ acqDate: '2020-01-01', acqPrice: 5 * EOK, saleDate: '2026-01-02', salePrice: 15 * EOK }).taxableGain === 200000000 && TV.by.cgt.ntsPages.indexOf(207) >= 0);
+  check('공개 사례 p.213 표2: 보유 3년·거주 2년 20% · 보유·거주 5년 40% · 10년 80%', cg({ acqDate: '2023-01-02', acqPrice: 10 * EOK, saleDate: '2026-01-02', salePrice: 15 * EOK, residMonths: 24 }).ltdRate === 0.2 && cg({ acqDate: '2021-01-02', acqPrice: 10 * EOK, saleDate: '2026-01-02', salePrice: 15 * EOK, residMonths: 60 }).ltdRate === 0.4 && cg({ acqDate: '2016-01-02', acqPrice: 10 * EOK, saleDate: '2026-01-02', salePrice: 15 * EOK, residMonths: 120 }).ltdRate === 0.8);
+  check('공개 사례 p.189: 다주택·보유 7년 → 표1(보유만) 14% 공제액 6,020만 원', cg({ acqDate: '2019-01-01', acqPrice: 3 * EOK, saleDate: '2026-01-02', salePrice: 8 * EOK, expenses: 7e7, houses: 2 }).ltd === 60200000);
+  check('보유·거주 구분: 같은 1주택이라도 안 살았으면 표1(보유만), 2년 넘게 살았으면 표2(보유+거주)', (() => { const a = cg({ acqDate: '2017-06-30', acqPrice: 20 * EOK, saleDate: '2026-12-04', salePrice: 40 * EOK }), b = cg({ acqDate: '2017-06-30', acqPrice: 20 * EOK, saleDate: '2026-12-04', salePrice: 40 * EOK, residMonths: 113 }); return a.ltdTable === 1 && b.ltdTable === 2 && b.total < a.total; })());
+  check('길잡이 갈래 숫자 = 엔진 직접 계산(1주택 쭉 살았음)', (() => { const r = cg({ acqDate: c2.st.a.acq, acqPrice: 20 * EOK, saleDate: '2026-12-04', salePrice: 40 * EOK, residMonths: Math.floor(GC.diffD(c2.st.a.acq, '2026-12-04') / 30.4375), acqAdj: c2.last && /맞음/.test(c2.last.note), saleAdj: true }); return c2.last.alt[0].t === r.total; })(), c2.last && c2.last.alt[0]);
+}
 
 console.log(`assistant-test: ${pass} 통과, ${fail} 실패`);
 if (fail) process.exit(1);
