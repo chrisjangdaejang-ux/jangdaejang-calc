@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>알림 열쇠 만들기(운영자용)</title>
+<!-- 내 비서 알림(웹 푸시) 준비 — 운영자(대표)만 한 번 쓰는 화면. engine #162, 엔진 docs/collab/37-ai-assistant-launch.md 10장.
+     이 기기 브라우저 안에서만 열쇠를 만들어요(인터넷으로 보내지 않음 — 이 파일에는 서버로 보내는 코드가 없어요). 어디에도 링크하지 않아요. -->
+<style>
+body{font-family:system-ui,-apple-system,'Noto Sans KR',sans-serif;max-width:760px;margin:0 auto;padding:24px 16px;color:#191F28;line-height:1.6}
+h1{font-size:24px;margin:0 0 8px}p{margin:0 0 12px}
+button{font:inherit;font-size:17px;font-weight:800;min-height:52px;padding:0 22px;border:0;border-radius:14px;background:#4338CA;color:#fff;cursor:pointer}
+.box{border:1px solid #E5E8EB;border-radius:14px;padding:12px 14px;margin:12px 0}
+.box b{display:block;font-size:15px;margin-bottom:4px}
+.box code{display:block;word-break:break-all;background:#F2F4F6;border-radius:8px;padding:8px 10px;font-size:14px;user-select:all}
+.box small{display:block;color:#4E5968;font-size:13px;margin-top:4px}
+.warn{background:#FFF4E5;border:1px solid #F5C77E;color:#7A4A00;border-radius:12px;padding:10px 14px;font-size:14px}
+</style>
+</head>
+<body>
+<h1>알림 열쇠 만들기</h1>
+<p>[열쇠 만들기]를 누르면 이 브라우저 안에서 세 가지 값을 만들어요. 인터넷으로 보내지 않아요. 아래 칸 이름 그대로 GitHub Secrets 와 Apps Script 스크립트 속성에 붙여 넣어 주세요.</p>
+<p class="warn"><b>비밀 열쇠·연결 토큰</b>은 다른 사람에게 보내거나 채팅·메일에 붙이지 마세요. 붙여 넣은 뒤에는 이 창을 닫으면 사라져요.</p>
+<p><button type="button" id="go">열쇠 만들기</button></p>
+<div id="out"></div>
+<script>
+(function () {
+  'use strict';
+  function b64u(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function box(name, v, where) { return '<div class="box"><b>' + name + '</b><code>' + v + '</code><small>' + where + '</small></div>'; }
+  document.getElementById('go').addEventListener('click', function () {
+    crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']).then(function (k) {
+      return Promise.all([crypto.subtle.exportKey('raw', k.publicKey), crypto.subtle.exportKey('jwk', k.privateKey)]);
+    }).then(function (r) {
+      var tok = new Uint8Array(32); crypto.getRandomValues(tok);
+      document.getElementById('out').innerHTML =
+        box('VAPID_PUBLIC_KEY', b64u(r[0]), '공개 열쇠 — GitHub Secrets 와 Apps Script 스크립트 속성 두 곳에 같은 값') +
+        box('VAPID_PRIVATE_KEY', r[1].d, '비밀 열쇠 — GitHub Secrets 한 곳에만') +
+        box('PUSH_TOKEN', b64u(tok.buffer), '연결 토큰 — GitHub Secrets 와 Apps Script 스크립트 속성 두 곳에 같은 값');
+    }).catch(function () { document.getElementById('out').innerHTML = '<p class="warn">이 브라우저에서는 만들 수 없어요. PC 크롬이나 엣지에서 다시 열어 주세요.</p>'; });
+  });
+})();
+</script>
+</body>
+</html>

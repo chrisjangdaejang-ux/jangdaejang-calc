@@ -184,7 +184,7 @@ check('화면 config.js AI_ENABLED: false', /AI_ENABLED:\s*false/.test(cfg));
 check('키는 스크립트 속성 ANTHROPIC_API_KEY 에서만(저장소에 키 없음)', /getProperty\('ANTHROPIC_API_KEY'\)/.test(gs) && !/sk-ant-/.test(gs + cfg + gjs + core));
 check('미리 보기 ?preview=ai · 끄기 ?preview=off', /q === 'ai'/.test(gjs) && /jdj_guide_ai/.test(gjs));
 check('대화창 안내 한 줄', /AI가 질문을 이해하는 데 도움을 받아요\. 숫자는 \$\{esc\(site\(\)\)\} 계산이에요/.test(gjs));
-check('규칙 먼저: 못 알아들었거나 애매할 때만 AI(aiAsk 두 곳)', (gjs.match(/await aiAsk\(/g) || []).length === 2 && /!s0\.id \|\| weak/.test(gjs) && /!r\.ok && t && aiOn\(\)/.test(gjs));
+check('규칙 먼저: 못 알아들었거나 애매할 때만 AI(aiAsk 두 곳)', (gjs.match(/await aiAsk\(/g) || []).length === 2 && /!s0\.id \|\| weak/.test(gjs) && /!r\.ok && t && AI\(\)/.test(gjs) && /AI = \(\) => !o\.noAI && aiOn\(\)/.test(gjs));
 check('9초 넘으면 끊고 규칙 방식(AbortController)', /AbortController/.test(gjs) && /9000/.test(gjs));
 check('한도·꺼짐 답을 받으면 그날은 더 안 부름', /jdj_gd_ai_off/.test(gjs));
 check('화면 파일에 AI 회사·모델 이름 없음', !/(Claude|클로드|Anthropic|haiku|GPT)/i.test(gjs + read('solve/index.html')));

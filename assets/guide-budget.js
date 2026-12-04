@@ -612,7 +612,7 @@
     H.stat('guide_solve', { s: ID });
     draw(); save();
     try { X = await load(H); } catch (e) { X = null; }
-    if (!root.JDJ_WATCH && H.script) { try { if (!root.JDJ_WATCH_CORE) await H.script('assets/watch-core.js?v=2'); await H.script('assets/watch.js?v=9'); } catch (e) {} }
+    if (!root.JDJ_WATCH && H.script) { try { if (!root.JDJ_WATCH_CORE) await H.script('assets/watch-core.js?v=2'); await H.script('assets/watch.js?v=10'); } catch (e) {} }
     draw(true);
   }
   /** 대화창 미니 카드 */

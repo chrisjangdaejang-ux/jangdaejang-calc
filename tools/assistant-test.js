@@ -4,6 +4,9 @@
    ③ 저장 실패 대비: 기기 저장이 막혀도 멈추지 않고 이번 화면에서만 기억 · 서버 전송 없음
    ④ 카드 계산(assets/assistant-core.js): 오늘의 한 줄·관심 단지 새 거래·공식 발표·내 일정·다음 행동
    ⑤ 품질검사 차단(hold)·보완(supplement)·수집 실패·거래 0건을 서로 다르게 표시(엔진 36-incident-qa-policy.md)
+   ⑥ 2단계(대표 결정 2026-12-04 16:53): 앱 안 채팅(길잡이 대화창 재사용·외부 AI 끔) · 동의 하에 기기 안 기억(assets/amem.js — 동의 없음=기록 0·지우기·상한)
+      · 먼저 챙기기 규칙(일정 D-7·D-1·당일, 기억한 단지 신고가·새 거래·전세, 비교 단지 가격 차, 공식 발표, 차단·실패≠0건)
+      · 알림(웹 푸시): 서버로 보내는 칸이 정해진 것뿐 · 깨우기 신호에 내용 없음 · 서버 v85 보관·180일 정리(알림 신청만)
    자료: tools/fixtures/assistant-brief.json(가짜 지역·단지, 지번 없음) */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -35,10 +38,13 @@ const hits = [];
     if (!/\.(html|js|xml|txt|json|webmanifest)$/.test(f) || rel === 'assets/assistant-core.js' || rel === 'assets/config.js' || rel === 'assets/back.js') continue;
     if (st.size > 3e6) continue;
     const s = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    if (rel === 'sw.js') continue;   // 서비스 워커는 아래에서 따로: 알림을 눌렀을 때 여는 주소 한 곳만(캐시 목록 SHELL 에는 없음)
     if (/assistant\//.test(s) || /preview=assistant/.test(s)) hits.push(rel);
   }
 })('');
-check('첫 화면·메뉴·전체 기능·사이트맵·서비스 워커 어디에도 assistant/ 링크 없음', hits.length === 0, hits.slice(0, 10));
+check('첫 화면·메뉴·전체 기능·사이트맵 어디에도 assistant/ 링크 없음', hits.length === 0, hits.slice(0, 10));
+const swSrc = read('sw.js'), swShell = (/const SHELL = \[([\s\S]*?)\];/.exec(swSrc) || [])[1] || '';
+check('서비스 워커: 캐시 목록(SHELL)에는 내 비서 없음 · 주소는 알림 누를 때 여는 ASST_URL 한 곳만', !/assistant/.test(swShell) && (swSrc.match(/assistant\//g) || []).length === 1 && /const ASST_URL = BASE \+ 'assistant\/\?from=push'/.test(swSrc));
 check('이전으로 줄(back.js)에는 이름표만(링크 아님)', (read('assets/back.js').match(/assistant\//g) || []).length === 1 && /'assistant\/': \['내 비서'\]/.test(read('assets/back.js')));
 check('첫 화면·전체 기능·하단 탭에 내 비서 글자 없음', !/내 비서/.test(read('index.html') + read('all/index.html') + read('assets/tabbar.js')));
 check('사이트맵·robots 에 없음', !/assistant/.test(read('sitemap.xml') + read('robots.txt') + (fs.existsSync(path.join(ROOT, 'sitemaps')) ? fs.readdirSync(path.join(ROOT, 'sitemaps')).map(f => read('sitemaps/' + f)).join('') : '')));
@@ -71,7 +77,7 @@ check('깨진 저장 값이어도 기본값', (() => { mem.jdj_asst = '{깨짐';
 check('화면: localStorage 직접 접근은 try 안에서만', !/[^.]localStorage\.(get|set|remove)Item/.test(page.replace(/LSO \? LSO\.getItem/g, '')) && /try \{ LSO = window\.localStorage; \} catch/.test(page));
 check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|JDJ_AUTH|auth\.update/.test(page + core));
 check('계산 파일은 자료를 직접 받지 않음(fetch 없음)', !/fetch\(/.test(core));
-check('이용 기록에는 개수·종류만(지역 이름·단지 이름 없음)', (page.match(/T\('asst_[a-z]+', \{[^}]*\}/g) || []).every(s => !/\.n\b|\.g\b|apt|name/.test(s)) && (page.match(/T\('asst_/g) || []).length === 2);
+check('이용 기록에는 개수·종류만(지역 이름·단지 이름 없음)', (page.match(/T\('asst_[a-z]+', \{[^}]*\}/g) || []).every(s => !/\.n\b|\.g\b|apt|name/.test(s)) && (page.match(/T\('asst_/g) || []).length >= 2);
 check('가짜 자료에 지번 칸(j) 없음', !/"j"\s*:/.test(read('tools/fixtures/assistant-brief.json')));
 
 /* ---------- ④ 고르기 ---------- */
@@ -165,8 +171,125 @@ check('다음 행동: 관심 단지가 없으면 비교는 단지 이름으로 �
 /* ---------- ⑤ 표현 구분(실패 ≠ 0건) ---------- */
 check('실패 문구에는 0건이 없고, 0건 문구에는 정상 확인이 있음',
   ['fail', 'delay', 'missing'].every(s => !/0건/.test(A.failText({ st: s, last: '12/1' })) && /아니에요/.test(A.failText({ st: s, last: '12/1' }))) && /정상 확인/.test(L2.label));
-check('화면: 실패·0건·차단·보완 배지가 서로 다름', /badge\('f', '자료 없음'\)/.test(page) && /badge\('z', '거래 0건\(정상 확인\)'\)/.test(page) && /badge\('h', '자료 확인 중'\)/.test(page) && /badge\('f', '보완'\)/.test(page));
+check('화면: 실패·차단·신고가·새 거래 표시가 서로 다름', /fail: \['f', '자료 없음'\]/.test(page) && /hold: \['h', '자료 확인 중'\]/.test(page) && /hi: \['hi', '신고가'\]/.test(page) && /trade: \['tr', '새 거래'\]/.test(page));
 check('화면: 품질검사 결과(qa.json)·시장 자료·목록을 읽음', /DATA \+ 'qa\.json'/.test(page) && /DATA \+ 'market\.json'/.test(page) && /DATA \+ 'index\.json'/.test(page) && /DATA \+ 'wk\/'/.test(page));
+
+/* ---------- ⑥ 2단계: 채팅 화면 ---------- */
+const gjs = read('assets/guide.js');
+check('채팅: 길잡이 대화창(mountChat)을 그대로 씀 · 외부 AI 끔(noAI) · 못 알아들은 문장도 서버로 안 보냄(noMiss)', /G\.mountChat\(\$\('chat'\), \{/.test(page) && /noAI: true, noMiss: true/.test(page));
+check('채팅: 대화 기록은 동의했을 때만 이 기기에(keep)', /keep: function \(\) \{ return consent\(\) === 'on'; \}/.test(page) && /const save = \(\) => \{ if \(!keep\(\)\) \{ ls\.del\(CKx\); return; \}/.test(gjs));
+check('길잡이: 옵션이 없으면 예전과 같음(외부 AI 판단 aiOn, 기록 키 jdj_guide_chat)', /const CKx = o\.ck \|\| CK, keep = \(\) => !o\.keep \|\| !!o\.keep\(\), AI = \(\) => !o\.noAI && aiOn\(\);/.test(gjs) && /CK = 'jdj_guide_chat'/.test(gjs));
+check('길잡이: 외부 AI 를 부르는 곳은 모두 AI() 확인 뒤', !/&& aiOn\(\)\) \{/.test(gjs.slice(gjs.indexOf('function mountChat'))) && (gjs.slice(gjs.indexOf('function mountChat')).match(/&& AI\(\)\)/g) || []).length === 2);
+check('채팅: 비서가 먼저 말 걸기(pre) · AI 비서임을 처음에 밝힘 · 바깥으로 연락·대신 신청 안 함', /pre: pre/.test(page) && /AI 비서예요/.test(page) && /바깥으로 연락하거나 대신 신청하지는 않아요/.test(page));
+check('채팅: 메시지마다 기준(at)·이렇게 해 보세요(tip)·버튼(links/ask)', /기준: ' \+ esc\(m\.at\)/.test(page) && /이렇게 해 보세요/.test(page) && /m\.links/.test(page) && /data-qv/.test(page));
+check('채팅: 처음에 \'기억해도 될까요?\' · [기억 끄기]·[전체 지우기] 늘 보이는 칸', /기억해도 될까요\?/.test(page) && /id="memOff">기억 끄기</.test(page) && /id="memClear">전체 지우기</.test(page) && !/id="mem" hidden/.test(page));
+check('채팅: 메일은 원하는 사람만 — 기존 모닝 브리핑 신청 길', /brief\/subscribe\//.test(page) && /원하는 분만/.test(page));
+check('채팅: 일정 종류 6가지(임장·계약·잔금·청약·대출 만기·세금 기한)', Object.keys(A.KINDS).map(k => A.KINDS[k].t).join() === '임장,계약,잔금,청약,대출 만기,세금 기한');
+
+/* ---------- ⑥ 기억(동의) ---------- */
+const MEMC = require('../assets/amem.js');
+function mkLs() { const m = {}; return { m, getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; }
+const NOW = Date.parse('2026-12-04T09:00:00+09:00'), DJ = { code: '99110', dong: '가동', apt: '시험숲마을', band: '84㎡대', jibun: '123-4', bp: 90000 };
+let L0 = mkLs();
+check('기억: 처음엔 묻지 않은 상태', MEMC.consent(L0) === '');
+check('기억: 동의 없음 = 기록 0(어떤 종류도 적지 않음)', ['search', 'watch', 'own', 'q', 'cmp', 'area'].every(k => MEMC.note(L0, k, k === 'q' ? { t: '전세 만기 질문' } : k === 'area' ? { g: '99110' } : k === 'cmp' ? { ds: [DJ, DJ] } : DJ, NOW) === false) && Object.keys(L0.m).length === 0);
+MEMC.deny(L0, '2026-12-04');
+check('기억: \'괜찮아요\'(거절) 뒤에도 기록 0', MEMC.consent(L0) === 'no' && MEMC.note(L0, 'search', DJ, NOW) === false && MEMC.list(L0, NOW).length === 0);
+MEMC.allow(L0, '2026-12-04');
+check('기억: 동의 뒤 적힘', MEMC.consent(L0) === 'on' && MEMC.note(L0, 'search', DJ, NOW) === true && MEMC.list(L0, NOW).length === 1);
+check('기억: 단지는 code·dong·apt·band 만(지번·매수가 없음)', (() => { MEMC.note(L0, 'own', DJ, NOW); const it = MEMC.list(L0, NOW); return it.every(x => !('jibun' in x) && !('bp' in x)) && !/123-4|90000/.test(L0.m.jdj_amem); })());
+check('기억: 같은 단지 두 번이면 하나(최근 것)', (() => { MEMC.note(L0, 'search', DJ, NOW + 1000); return MEMC.list(L0, NOW + 1000).filter(x => x.k === 'search').length === 1; })());
+check('기억: 질문은 가린 문장만(전화·메일·동 호수·긴 숫자)', (() => { MEMC.note(L0, 'q', { t: '010-1234-5678 a@b.co 101동 1203호 전세 만기 재계약' }, NOW); const q = MEMC.list(L0, NOW).find(x => x.k === 'q'); return q && !/1234|5678|a@b|1203/.test(q.t) && /전세 만기 재계약/.test(q.t); })());
+check('기억: 종류마다 개수 상한(검색 20·질문 20·내 집 5)', (() => { const L = mkLs(); MEMC.allow(L, '2026-12-04'); for (let i = 0; i < 30; i++) { MEMC.note(L, 'search', Object.assign({}, DJ, { apt: '단지' + i }), NOW + i); MEMC.note(L, 'q', { t: '질문 ' + i + '번 전세' }, NOW + i); MEMC.note(L, 'own', Object.assign({}, DJ, { apt: '내집' + i }), NOW + i); } const it = MEMC.list(L, NOW + 99); return it.filter(x => x.k === 'search').length === 20 && it.filter(x => x.k === 'q').length === 20 && it.filter(x => x.k === 'own').length === 5 && it.find(x => x.k === 'search').apt === '단지29'; })());
+check('기억: 기간 상한(질문 30일·나머지 180일 지나면 지움)', (() => { const L = mkLs(); MEMC.allow(L, '2026-12-04'); MEMC.note(L, 'q', { t: '오래된 전세 질문' }, NOW - 31 * 864e5); MEMC.note(L, 'search', DJ, NOW - 181 * 864e5); MEMC.note(L, 'watch', DJ, NOW - 100 * 864e5); const it = MEMC.list(L, NOW); return it.length === 1 && it[0].k === 'watch'; })());
+check('기억: [전체 지우기] = 기억만 지움(동의는 그대로)', (() => { MEMC.clear(L0); return MEMC.list(L0, NOW).length === 0 && MEMC.consent(L0) === 'on'; })());
+check('기억: [기억 끄기] = 동의 거둠 + 모두 지움 → 그 뒤 기록 0', (() => { MEMC.note(L0, 'search', DJ, NOW); MEMC.off(L0, '2026-12-04'); return MEMC.consent(L0) === 'no' && MEMC.list(L0, NOW).length === 0 && MEMC.note(L0, 'search', DJ, NOW) === false && !/시험숲마을/.test(L0.m.jdj_amem); })());
+check('기억: 동의 없이 남은 값이 있어도 읽지 않음', MEMC.parse(JSON.stringify({ v: 1, on: '', it: [{ k: 'search', code: '99110', apt: 'x', at: NOW }] }), NOW).it.length === 0);
+check('기억: 저장이 막혀도 멈추지 않음(false)', MEMC.note(bad, 'search', DJ, NOW) === false && MEMC.consent(bad) === '' && MEMC.allow(bad) === false);
+check('기억: 비교는 두 곳 이상 · 다시 보기 주소는 ?k= 모양만', (() => { const L = mkLs(); MEMC.allow(L, '2026-12-04'); const a = MEMC.note(L, 'cmp', { ds: [DJ] }, NOW), b = MEMC.note(L, 'cmp', { ds: [DJ, Object.assign({}, DJ, { apt: '보기아파트', p: 75000 })], u: 'javascript:alert(1)' }, NOW); const c = MEMC.list(L, NOW).find(x => x.k === 'cmp'); return !a && b && c.u === '' && c.ds[1].p === 75000 && !('jibun' in c.ds[0]); })());
+check('기억: 알림용 한 벌(snap)에는 지역·단지·일정만(금액·질문·비교 주소 없음)', (() => { const sn = MEMC.snap({ areas: [{ g: '99110', n: '가나구' }] }, { areas: ['99120'], danji: [Object.assign({ kinds: ['own'] }, DJ)], cmps: [{ ds: [DJ], u: '?k=x' }], qs: [{ t: '질문' }] }, [{ d: '2026-12-05', k: 'visit', g: '99110', n: '가나구', done: [1] }], []); return Object.keys(sn).sort().join() === 'areas,danji,plans,t' && Object.keys(sn.danji[0]).sort().join() === 'apt,band,code,dong' && Object.keys(sn.plans[0]).sort().join() === 'd,g,k' && !/질문|\?k=|90000|123-4/.test(JSON.stringify(sn)); })());
+const amemSrc = read('assets/amem.js');
+check('기억 파일: 서버로 보내는 코드 없음', !/fetch\(|XMLHttpRequest|sendBeacon|method\s*:/.test(amemSrc));
+check('기록 함수: 검색(mine)·내 집(mine)·비교(ask)·관심 단지(watch.js)·길잡이 질문(guide.js) — 모두 JDJ_AMEM 이 있을 때만', /JDJ_AMEM\.add\('search'/.test(read('mine/index.html')) && /JDJ_AMEM\.add\('own', \{code:h\.code, dong:h\.dong, apt:h\.apt, band:h\.band\}\)/.test(read('mine/index.html')) && /JDJ_AMEM\.add\('cmp'/.test(read('ask/index.html')) && /root\.JDJ_AMEM\.add\('watch'/.test(read('assets/watch.js')) && /root\.JDJ_AMEM\.add\('q', \{ t: C\(\)\.mask\(t\) \}\)/.test(gjs));
+check('기록 함수: watch.js 를 쓰는 화면은 모두 amem.js 를 먼저 불러옴', (() => { const pages = []; (function walk(d) { for (const f of fs.readdirSync(path.join(ROOT, d))) { const rel = d ? d + '/' + f : f; if (['.git', 'node_modules', 'tools'].includes(f)) continue; if (fs.statSync(path.join(ROOT, rel)).isDirectory()) walk(rel); else if (f === 'index.html') pages.push(rel); } })(''); return pages.filter(p => /assets\/watch\.js\?v=/.test(read(p))).every(p => { const s = read(p); return s.indexOf('assets/amem.js') >= 0 && s.indexOf('assets/amem.js') < s.indexOf('assets/watch.js?v='); }); })());
+
+/* ---------- ⑥ 먼저 챙기기 ---------- */
+const PR = { areas: [{ g: '99110', n: '가나구', sd: '가상' }], topics: [] };
+const BR = { '99110': S1, '99120': S2, '99130': S3 };
+const base = (o) => Object.assign({ today: '2026-12-04', briefs: BR, prefs: PR, plans: [], watch: [], homes: [], mem: {}, M: F.market, wks: F.wk }, o);
+const P1 = A.proactive(base({ plans: [{ d: '2026-12-05', k: 'visit', g: '99110', n: '가나구' }, { d: '2026-12-11', k: 'loan', g: '', n: '' }, { d: '2026-12-07', k: 'contract', g: '99120', n: '다라구' }, { d: '2026-12-04', k: 'tax', g: '', n: '' }] }));
+const pl = P1.filter(m => m.kind === 'plan');
+check('먼저 챙기기: 일정 D-1·D-7·당일만(D-3 은 조용히)', pl.length === 3 && pl.some(m => /내일 12월 5일\(토\) 임장/.test(m.head) && /D-1/.test(m.head)) && pl.some(m => /일주일 뒤 .*대출 만기/.test(m.head) && /D-7/.test(m.head)) && pl.some(m => /오늘 .*세금 기한/.test(m.head)) && !pl.some(m => /계약/.test(m.head)), pl.map(m => m.head));
+check('먼저 챙기기: 일정 메시지 = 그 동네 숫자(기준일) + 해결 제안 + 계산기·체크리스트', (() => { const m = pl.find(x => /임장/.test(x.head)); return /가나구에는 어제 새로 올라온 아파트 매매가 5건/.test(m.body) && /12월 4일\(금\) 기준/.test(m.at) && m.tip && m.links[0].href === 'mine/' && m.ask[0][0] === '#plans'; })());
+check('먼저 챙기기: 일정 D-1 이 맨 위(가장 중요)', P1[0].kind === 'plan' && P1[0].pri === 100);
+check('먼저 챙기기: 일정 동네가 정상 0건이면 0건(정상 확인), 수집 실패면 거래 없음 아님', (() => { const z = A.proactive(base({ plans: [{ d: '2026-12-05', k: 'visit', g: '99120', n: '다라구' }] })).find(m => m.kind === 'plan'), f = A.proactive(base({ plans: [{ d: '2026-12-05', k: 'visit', g: '99130', n: '마바구' }] })).find(m => m.kind === 'plan'); return /0건이에요\(자료는 정상으로 받았어요\)/.test(z.body) && /수집 실패/.test(f.body) && /거래가 없다는 뜻이 아니에요/.test(f.body) && !/0건/.test(f.body); })());
+const P2 = A.proactive(base({ watch: WL }));
+const hi2 = P2.find(m => m.kind === 'hi');
+check('먼저 챙기기: 관심 단지 신고가 → 숫자(거래가·이전 최고)·기준일·해결 제안', hi2 && /시험숲마을 84㎡대 신고가 9억 8,000만 원/.test(hi2.head) && hi2.nums.some(n => n.k === '이전 최고' && n.v === '9억 1,000만 원') && /7,000만 원 높은 신고가/.test(hi2.body) && /12월 4일\(금\) 기준/.test(hi2.at) && /대출 한도/.test(hi2.tip) && hi2.pri === 90, hi2);
+check('먼저 챙기기: 관심 단지 새 거래·전세 갱신 변동(+5%)', P2.some(m => m.kind === 'trade' && /보기아파트 84㎡대/.test(m.head)) && P2.some(m => m.kind === 'rent' && /\+5%/.test(m.body) && m.links[0].href === 'jeonse/safety/'));
+check('먼저 챙기기: 관심 단지 지역 수집 실패 → 자료 없음(거래 없음 아님) 한 번, 0건이라 말하지 않음', (() => { const f = P2.filter(m => m.kind === 'fail'); return f.length === 1 && /마바구/.test(f[0].head) && /거래가 없다는 뜻이 아니에요/.test(f[0].body) && !/0건/.test(f[0].body + f[0].head); })());
+check('먼저 챙기기: 정상 0건 단지는 조용히(메시지 없음 — 실패로 바꾸지 않음)', !P2.some(m => /예시타운/.test(m.head)));
+check('먼저 챙기기: 내 집(동의 시) 신고가가 관심 단지보다 위 · 내 집 시세·갈아타기 연결', (() => { const m = A.proactive(base({ homes: [{ code: '99110', dong: '가동', apt: '시험숲마을', band: '84㎡대' }] })).find(x => x.kind === 'hi'); return m.pri === 95 && m.links[0].href === 'mine/' && m.links[1].href === 'switch/' && /내 집인/.test(m.body); })());
+check('먼저 챙기기: 기억한 검색 단지도 챙김(동의 시 mem)', A.proactive(base({ mem: { danji: [{ code: '99110', dong: '나동', apt: '보기아파트', band: '84㎡대', kinds: ['search'] }] } })).some(m => m.kind === 'trade' && /찾아본 단지인 보기아파트/.test(m.body)));
+const CM = { cmps: [{ ds: [{ code: '99110', dong: '가동', apt: '시험숲마을', band: '84㎡대', p: 90000 }, { code: '99110', dong: '나동', apt: '보기아파트', band: '84㎡대', p: 75000 }], u: '?k=abc' }] };
+const gap = A.proactive(base({ mem: CM })).find(m => m.kind === 'gap');
+check('먼저 챙기기: 비교했던 두 단지 가격 차 변화(1억 5,000만 → 2억 3,000만) · 한 건 기준이라 이르다고 밝힘 · 다시 비교', gap && /8,000만 원 벌어졌어요/.test(gap.head) && gap.nums[0].v === '1억 5,000만 원' && gap.nums[1].v === '2억 3,000만 원' && /거래 한 건 기준/.test(gap.body) && gap.links[0].href === 'ask/?k=abc', gap);
+check('먼저 챙기기: 가격 차 변화가 500만 원 미만이면 조용히', !A.proactive(base({ mem: { cmps: [{ ds: [{ code: '99110', dong: '가동', apt: '시험숲마을', band: '84㎡대', p: 97800 }, { code: '99110', dong: '나동', apt: '보기아파트', band: '84㎡대', p: 75800 }] }] } })).some(m => m.kind === 'gap'));
+check('먼저 챙기기: 동의 없으면(mem 비어 있음) 비교·검색 기억 메시지 없음', !A.proactive(base({})).some(m => m.kind === 'gap' || /찾아본 단지/.test(m.body || '')));
+check('먼저 챙기기: 기억한 지역의 청약 공고 → 청약 가점 계산 + 원문', (() => { const m = A.proactive(base({ prefs: {}, mem: { areas: ['99110'] } })).find(x => x.kind === 'cy'); return m && /관심 지역에 청약 공고/.test(m.head) && m.links[0].href === 'chungyak/' && m.links.some(l => l.ext); })());
+const H = A.proactive(base({ watch: WL, qa: F.qa.hold, plans: [{ d: '2026-12-05', k: 'visit', g: '99110', n: '가나구' }] }));
+check('먼저 챙기기: 품질검사 차단 → 숫자 메시지 없이 \'자료 확인 중\' 하나 + 일정 알림(숫자 없이)', H.some(m => m.kind === 'hold') && H.every(m => m.kind === 'hold' || m.kind === 'plan') && H.filter(m => m.kind !== 'plan').every(m => !/\d+억|\d+건|\d+,\d{3}만/.test(m.head + m.body)) && /자료 확인 중/.test(H.find(m => m.kind === 'plan').body), H.map(m => m.head + '|' + m.body));
+check('먼저 챙기기: 보완(supplement) → 실패 목록 지역은 수집 실패로', A.proactive(base({ qa: F.qa.supplement, watch: WL })).some(m => m.kind === 'fail' && /다라구|마바구/.test(m.head)));
+check('먼저 챙기기: 숫자 메시지는 모두 기준(at) 있음 · 링크는 사이트 안 화면이거나 https 원문', P2.concat(P1).filter(m => (m.nums || []).length).every(m => m.at) && P2.concat(P1, [gap]).every(m => (m.links || []).every(l => /^https:\/\//.test(l.href) || fs.existsSync(path.join(ROOT, l.href.split('?')[0], 'index.html')))));
+check('먼저 챙기기: 아무것도 없으면 오늘의 한 줄(관심 지역)', (() => { const m = A.proactive(base({ M: null, wks: {}, briefs: { '99110': Object.assign({}, S1, { rone: null }) } })); return m.length === 1 && m[0].kind === 'today' && /5건/.test(m[0].body); })());
+check('첫인사: 챙길 것 개수(최대 3)', /오늘 챙겨 드릴 것이 3가지 있어요/.test(A.opener(P2, Date.parse('2026-12-03T23:00:00Z'))) && /좋은 아침이에요/.test(A.opener(P2, Date.parse('2026-12-03T23:00:00Z'))) && /새 소식이 없어요/.test(A.opener([])));
+check('먼저 챙기기 문구: ~요 말투 · 투자 권유 없음 · 다른 회사 이름 없음', P1.concat(P2, [gap], H).every(m => { const t = [m.head, m.body, m.tip].join(' '); return !/습니다|합니다|사세요|파세요|매수 추천|오를 거예요/.test(t) && !RIVAL.test(t); }));
+
+/* ---------- ⑥ 알림(푸시) ---------- */
+const AP = require('../assets/asst-push.js'), PW = require('./push-wake.js');
+const sb = AP.subBody('https://fcm.googleapis.com/fcm/send/x', { morning: true, urgent: false, codes: ['99110'] }, true);
+check('알림 신청: 서버로 보내는 칸은 action·e(기기 알림 주소)·m·g·pv 뿐', Object.keys(sb).sort().join() === 'action,e,g,m,pv' && sb.g.length === 0);
+check('알림 신청: 시·군·구 코드는 중요 알림에 따로 동의했을 때만, 5자리 최대 3개', (() => { const b = AP.subBody('https://fcm.googleapis.com/x', { urgent: true, codes: ['99110', '99110', '1', '99120', '99130', '99140', '가나구'] }); return JSON.stringify(b.g) === '["99110","99120","99130"]'; })());
+check('알림 끄기·열림 표시: 칸이 정해진 것뿐(열림은 기기 번호만)', Object.keys(AP.unsubBody('e')).sort().join() === 'action,e' && JSON.stringify(AP.openBody('ab<x>12')) === '{"action":"pushOpen","id":"ab12"}');
+const apSrc = read('assets/asst-push.js');
+check('알림 화면 코드: 관심 단지·이름·문장을 보내는 칸 없음(POST 몸통은 subBody·unsubBody·openBody 만)', (apSrc.match(/post\(/g) || []).length === 4 && /post\(subBody\(/.test(apSrc) && /post\(unsubBody\(/.test(apSrc) && /post\(openBody\(/.test(apSrc) && !/apt|danji|msg|title:/.test(apSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/showNotification\(title, \{[^}]*\}/, '')));
+check('알림: 비밀 열쇠는 화면·설정에 없음(공개 열쇠 칸만)', /PUSH_PUBLIC_KEY: '',/.test(cfg) && !/PRIVATE/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|[A-Z_]+:.*비밀).*$/gm, '')) && !/VAPID_PRIVATE_KEY/.test(apSrc + page));
+const pwSrc = read('tools/push-wake.js');
+check('깨우기 신호: 내용(payload) 없음 — sendNotification(구독, null, …) · 로그에 기기 주소 없음', PW.sendArgs({ e: 'https://fcm.googleapis.com/x', id: 'a' }, 'm', { pub: 'p', priv: 'k' })[1] === null && Object.keys(PW.sendArgs({ e: 'https://x/y' }, 'm', { pub: 'p', priv: 'k' })[0]).join() === 'endpoint' && !/console\.log\([^)]*(\.e\b|endpoint|items\[)/.test(pwSrc));
+check('깨우기 신호: 품질검사 차단·오늘 자료 없음이면 보내지 않음', PW.gate({ date: '2026-12-04', mode: 'hold' }, '2026-12-04').go === false && PW.gate({ date: '2026-12-03', mode: 'normal' }, '2026-12-04').go === false && PW.gate(null, '2026-12-04').go === false && PW.gate({ date: '2026-12-04', mode: 'supplement' }, '2026-12-04').go === true);
+check('깨우기 신호: 중요 알림은 신고가 나온 지역만(수집 실패 지역 빼고)', JSON.stringify(PW.urgentCodes({ areas: [{ g: '99110', hi: 1 }, { g: '99120', hi: 0 }, { g: '99130', hi: 2 }] }, { areas_fail: ['99130'] })) === '["99110"]');
+check('깨우기 신호: 결과 나누기(도착·만료 지움·실패 그대로)', (() => { const a = { ok: [], gone: [], err: 0 }; PW.sortResult('a', 201, a); PW.sortResult('b', 410, a); PW.sortResult('c', 404, a); PW.sortResult('d', 500, a); return a.ok.join() === 'a' && a.gone.join() === 'b,c' && a.err === 1; })());
+check('서비스 워커: push → 기기 안에서 문장 만들기(받은 내용 안 읽음) · 누르면 내 비서 열기', /addEventListener\('push'/.test(swSrc) && /addEventListener\('notificationclick'/.test(swSrc) && !/e\.data\.(json|text)/.test(swSrc) && /A\.pushText\(msgs\)/.test(swSrc) && /openWindow\(u\)/.test(swSrc) && !/JDJ_AGENTS|script\.google/.test(swSrc));
+check('알림 문장: 차단이면 숫자 없음 · 아니면 가장 중요한 한 줄 + 나머지 개수', (() => { const h = A.pushText(H.filter(m => m.kind === 'hold')), n = A.pushText(P2); return !/\d/.test(h.body) && /자료를 확인하고 있어요/.test(h.body) && /시험숲마을 84㎡대 신고가 9억 8,000만 원 외 2가지/.test(n.body); })());
+check('열쇠 만들기 화면: 브라우저 안에서만(서버로 보내지 않음) · 검색 제외 · 어디에도 링크 없음', (() => { const k = read('tools/push-keys.html'); return /noindex/.test(k) && !/fetch\(|XMLHttpRequest|sendBeacon|<form/.test(k) && /generateKey/.test(k); })());
+
+/* ---------- ⑥ 서버 v85(알림 신청 보관·180일 정리) ---------- */
+const gsSrc = read('tools/agent-backend.gs');
+check('서버: 파일 맨 위 v85 변경 요약', gsSrc.indexOf('v85 변경 요약') > 0 && gsSrc.indexOf('v85 변경 요약') < gsSrc.indexOf('v84 변경 요약'));
+check('서버: 알림신청 칸은 정해진 것뿐(기기번호·알림주소·아침·지역·만든날·마지막도착·마지막열림)', /PUSHH = \['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'\]/.test(gsSrc) && /const PUSH_OPEN = false;/.test(gsSrc) && /PUSH_KEEP_DAYS = 180/.test(gsSrc));
+check('서버: 180일 정리는 알림신청 시트만(다른 시트를 지우지 않음)', (() => { const b = gsSrc.slice(gsSrc.indexOf('function pushPrune'), gsSrc.indexOf('function pushPrune') + 1200); return /getSheetByName\(SH_PUSH\)/.test(b) && !/getSheetByName\((?!SH_PUSH)/.test(b) && !/deleteSheet|clear\(/.test(b); })());
+const GS = require('./gs-harness')({ now: '2026-12-04T09:00:00+09:00' });
+GS.props.PUSH_TOKEN = 'T'.repeat(32);
+const EP = 'https://fcm.googleapis.com/fcm/send/abc123';
+const r1 = GS.post({ action: 'pushSub', e: EP, m: 1, g: [], pv: 0 });
+check('서버: 공개 전(PUSH_OPEN=false)에는 일반 신청을 받지 않음', r1.ok === false && r1.code === 'closed' && !GS.sheets['알림신청'].rows.slice(1).length);
+const r2 = GS.post({ action: 'pushSub', e: EP, m: 1, g: ['99110', 'x', '11680', '11650', '11710'], pv: 1, apt: '시험숲마을', name: '홍길동' });
+const prow = GS.sheets['알림신청'].rows[1];
+check('서버: 미리 보기 신청 → 기기 번호만 돌려줌 · 저장 칸 7개 · 이름·단지 등 다른 값 저장 안 함 · 코드 최대 3개', r2.ok && /^[0-9a-f]{32}$/.test(r2.id) && prow.length === 7 && !/시험숲마을|홍길동/.test(JSON.stringify(GS.sheets)) && prow[3] === '99110,11680,11650', prow);
+check('서버: 푸시 중계 주소가 아니면 거절', GS.post({ action: 'pushSub', e: 'https://evil.example/x', pv: 1 }).ok === false);
+check('서버: 목록 읽기는 비밀 토큰이 맞아야(GitHub Actions 전용)', GS.post({ action: 'pushList', tok: 'wrong', mode: 'm' }).ok === false && (() => { const L = GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'm' }); return L.ok && L.total === 1 && L.items[0].e === EP && Object.keys(L.items[0]).sort().join() === 'e,id'; })());
+check('서버: 중요 알림 목록은 코드가 겹치는 기기만', GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'u', g: ['11650'] }).total === 1 && GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'u', g: ['26110'] }).total === 0);
+GS.post({ action: 'pushDone', tok: 'T'.repeat(32), ok: [r2.id], gone: [] });
+check('서버: 도착 보고 → 마지막 도착일', GS.sheets['알림신청'].rows[1][5] === '2026-12-04');
+GS.sheets['알림신청'].rows.push(['k' + 'f'.repeat(32), 'https://fcm.googleapis.com/old', 1, '', '2026-05-01', '2026-05-20', '2026-06-01']);
+GS.sheets['알림신청'].rows.push(['k' + 'e'.repeat(32), 'https://fcm.googleapis.com/open', 1, '', '2026-01-01', '', '2026-11-30']);
+GS.sheets['관심단지'] = { rows: [['x']], getLastRow: () => 1 };
+delete GS.props.PUSH_PRUNE;
+const del = GS.ctx.pushPrune();
+check('서버: 180일 정리 — 도착·열림 모두 180일 넘은 신청만 지움(최근 열림 있으면 유지) · 다른 시트 그대로', del === 1 && GS.sheets['알림신청'].rows.length === 3 && GS.sheets['알림신청'].rows.some(r => /open$/.test(r[1])) && GS.sheets['관심단지'].rows.length === 1);
+check('서버: 만료(410) 보고는 바로 삭제 · [알림 끄기]도 바로 삭제', (() => { GS.post({ action: 'pushDone', tok: 'T'.repeat(32), ok: [], gone: ['e'.repeat(32)] }); const a = GS.sheets['알림신청'].rows.length === 2; GS.post({ action: 'pushUnsub', e: EP }); return a && GS.sheets['알림신청'].rows.length === 1; })());
+check('서버: 열림 표시는 기기 번호만으로', (() => { const r = GS.post({ action: 'pushSub', e: EP, m: 1, pv: 1 }); GS.now = Date.parse('2026-12-06T09:00:00+09:00'); GS.post({ action: 'pushOpen', id: r.id }); return GS.sheets['알림신청'].rows[1][6] === '2026-12-06'; })());
+check('서버: 공개 열쇠 조회(pushKey)는 스크립트 속성 값만 돌려줌', (() => { GS.props.VAPID_PUBLIC_KEY = 'BAbc_-12'; return JSON.parse(GS.get({ action: 'pushKey' }).s).key === 'BAbc_-12'; })());
 
 console.log(`assistant-test: ${pass} 통과, ${fail} 실패`);
 if (fail) process.exit(1);

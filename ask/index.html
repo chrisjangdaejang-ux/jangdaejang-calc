@@ -38,7 +38,8 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/watch.js?v=9"></script>
+<script src="../assets/amem.js?v=1"></script>
+<script src="../assets/watch.js?v=10"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
@@ -503,6 +504,9 @@ async function main(){
     ITEMS = await Promise.all(KEYS.map((k, i) => load(k, BANDS[i] || '').catch(() => ({ k, miss: true }))));
   } catch (e) { $('res').innerHTML = '<div class="empty">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
   render();
+  /* 내 비서 기억(동의한 사람만·이 기기 안에만): 비교한 단지와 그때 공개 시세 — 나중에 가격 차가 바뀌면 비서가 먼저 알려 드려요 */
+  if (window.JDJ_AMEM) { try { const rk = /[?&]k=([^&]*)/.exec(location.search), rb = /[?&]b=([^&]*)/.exec(location.search);
+    JDJ_AMEM.add('cmp', { ds: ITEMS.filter(x => !x.miss).map(x => ({ code: x.code, dong: x.dong, apt: x.apt, band: x.band, p: x.price ? x.price.v : null, pa: x.price ? x.price.at : '' })), u: rk ? '?k=' + rk[1] + (rb ? '&b=' + rb[1] : '') : '' }); } catch (e) {} }
 }
 main();
 })();

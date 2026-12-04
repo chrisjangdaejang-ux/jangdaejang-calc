@@ -100,6 +100,7 @@
     save(r.list);
     setOps(C.addOp(ops(), r.added ? 'add' : 'del', p, Date.now()));
     stat(r.added ? 'watch_add' : 'watch_remove');
+    if (r.added && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('watch', C.clean(p) || p); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 이 기기 안에만(assets/amem.js — 동의 없으면 아무것도 안 적음)
     /* 넣은 직후 한 번: 이 동네 새 거래를 모닝 브리핑으로(assets/brief-cta.js — 구독 중이거나 이 화면에서 이미 권유했으면 빈 줄) */
     const bl = r.added && root.JDJ_BRIEFCTA && root.JDJ_BRIEFCTA.starLine ? root.JDJ_BRIEFCTA.starLine(C.clean(p) || p) : '';
     toast(r.added ? `관심 목록에 넣었어요. <a href="${BASE}my/watch/">관심 목록 보기 ›</a>${bl}` : '관심 목록에서 뺐어요.', bl ? 7000 : 0);

@@ -44,7 +44,8 @@
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/proactive.js?v=2"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/watch.js?v=9"></script>
+<script src="../assets/amem.js?v=1"></script>
+<script src="../assets/watch.js?v=10"></script>
 <script src="../assets/kchat.js?v=4"></script>
 <script src="../assets/plain-words.js?v=21"></script>
 <script src="../assets/products.js?v=5"></script>
@@ -530,6 +531,7 @@ async function showDanji(key, band, opt){
   if (!d.bands.some(x => x[3] === S.band)) S.band = d.bands[0][3];
   CUR = { d, map, units: su, g: sg, hf };
   render(d, map, su);
+  if (window.JDJ_AMEM) { try { JDJ_AMEM.add('search', {code:d.code, dong:d.dong, apt:d.apt, band:S.band}); } catch (e) {} }   // 내 비서 기억: 동의한 사람만·이 기기 안에만(지번·금액 없이)
   if (opt && opt.scroll) $('res').scrollIntoView({behavior:'smooth', block:'start'});
   stat(d);
 }
@@ -834,6 +836,7 @@ function wireResult(d, u, sm, AT){
     if (!r.ok) return void SF.err('saveBtn', r.full ? `내 집은 최대 ${M.MAX_HOMES}개까지 저장돼요. 위 '내 집'에서 하나를 지운 뒤 다시 눌러 주세요.` : '저장하지 못했어요. 입력값을 확인해 주세요.', { msg });
     if (!saveHomes(r.list)) return void SF.err('saveBtn', '이 브라우저에서는 저장할 수 없어요(사생활 보호 모드 등).', { msg });
     renderHomes();
+    if (window.JDJ_AMEM) { try { JDJ_AMEM.add('own', {code:h.code, dong:h.dong, apt:h.apt, band:h.band}); } catch (e) {} }   // 내 비서 기억: 단지·평형만(매수가·매수 시기는 적지 않음)
     SF.ok('saveBtn', '저장했어요. 다음에 들어오면 위 \'내 집\'에서 바로 보여 드려요.', { msg, next: '내 집 정보 고치기' });
   };
 }

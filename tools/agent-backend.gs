@@ -1,6 +1,17 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
+ * v85 변경 요약 (v84 위에 — engine #162 '내 비서' 알림(웹 푸시) 신청 보관. 대표 결정 2026-12-04 16:53. 결제·PAID_OPEN·유료 스위치·브리핑 발송은 그대로)
+ *  - 새 시트 '알림신청'(처음 신청 때 자동 생성): 기기 번호(알림 주소의 SHA-256)·기기 알림 주소·아침 여부·(중요 알림 동의 시만) 시·군·구 코드 최대 3개·만든 날·마지막 도착일·마지막 열림일.
+ *    이름·연락처·관심 단지·알림 문장은 받지 않아요(문장은 이용자 휴대폰이 만듦). 주소는 브라우저 회사 푸시 중계(fcm·mozilla·apple·windows)만 받아요.
+ *  - 새 action: pushSub(신청) · pushUnsub(끄기 — 바로 삭제) · pushOpen(앱 열림 표시, 하루 한 번) · pushList/pushDone(GitHub Actions 전용, 스크립트 속성 PUSH_TOKEN 필요)
+ *    · GET action=pushKey(공개 열쇠 — 스크립트 속성 VAPID_PUBLIC_KEY, 공개해도 되는 값).
+ *  - 180일 정리 pushPrune: 마지막 도착·열림·만든 날 중 가장 늦은 날이 180일 넘게 지난 '알림 신청' 줄만 지움(briefWatch 30분 트리거 안에서 하루 한 번 + pushList 때).
+ *    관심 단지·내 집·계정 자료는 함께 지우지 않음. 만료(404·410) 보고는 바로 삭제.
+ *  - PUSH_OPEN=false: 운영자 미리 보기(pv=1) 신청만 최대 20개(운영자 기기 시험용). 일반 공개는 개인정보처리방침 공개·7일 공지 뒤 대표 승인으로 true.
+ *  - 되돌리기: 배포 관리에서 v84. 시트 '알림신청'·스크립트 속성 PUSH_TOKEN·VAPID_PUBLIC_KEY·PUSH_PRUNE 은 지워도 됨.
+ *  - 시험: node tools/assistant-test.js </dev/null (v85 칸)
+ *
  * v84 변경 요약 (v83 위에 — 대표 승인 2026-12-04 15:05 모닝 브리핑 #66 발송 전 자동 품질검사·#68 실패 시 1·3·6시간 자동 재수집. 결제·PAID_OPEN·유료 스위치는 그대로)
  *  - 엔진이 브리핑을 만들 때 함께 공개하는 품질 검사 결과(data/brief/qa.json — 개인정보 없음, 동네 코드·건수·날짜만)를 발송 전에 읽음:
  *    ① mode='hold'(사전 장애 시험을 통과한 차단 검사만: 날짜 틀림·숫자 불일치·원자료와 다름) → 아침 발송을 멈추고(BRIEF_HOLD=오늘) 운영자 메일 한 통.
@@ -760,6 +771,7 @@ function doGet(e) {
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
   if (act === 'alertOff') return alertOff(e.parameter);                              // v44 알림 메일의 끄기 링크(원클릭)
+  if (act === 'pushKey') return out({ ok: true, key: String(PropertiesService.getScriptProperties().getProperty('VAPID_PUBLIC_KEY') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120) });   // v85 웹 푸시 공개 열쇠(공개 값)
   return out({ ok: false, err: 'unknown' });
 }
 
@@ -800,6 +812,7 @@ function doPost(e) {
   if (b.action === 'bpPut') { try { return out(bpPut(b)); } catch (x) { return out({ ok: false, err: String(x.message || x) }); } }
   if (b.action === 'dwPut') { try { return out(dwPut(b)); } catch (x) { dwAlert('서버 오류', ['주간 현장 보고서를 처리하다 멈췄어요: ' + String(x.message || x).slice(0, 200)]); return out({ ok: false, err: 'server' }); } }   // v34
   if (DV_ACTIONS[b.action]) return out(dvDispatch(b));
+  if (PUSH_ACTIONS[b.action]) return out(pushDispatch(b));       // v85 내 비서 알림(웹 푸시) 신청
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -4455,6 +4468,7 @@ function briefWatchInstall() {
 }
 function briefWatch() {
   try { textLogPrune(); } catch (e) {}   // v82 질문 글 90일 삭제를 새 질문이 없어도 매일 돌게(30분 감시 트리거에 얹음 — 하루 한 번만 실제로 지움)
+  try { pushPrune(); } catch (e) {}      // v85 알림 신청 180일 정리(하루 한 번, 알림 신청 줄만)
   let cw = []; try { cw = collectWatch(new Date()); } catch (e) { cw = ['collect-error']; }   // v84 #68 1·3·6시간 재수집(하루 종일)
   const r = briefWatchMorning(); return cw.concat(r);
 }
@@ -13384,4 +13398,96 @@ function landSelfTest() {
     const x = landVwCall(k, pnu, 5);
     Logger.log(names[k] + ': ' + (x.ok ? '정상 (' + x.rows.length + '줄)' : '오류 — ' + x.why));
   });
+}
+
+/* ===================== v85 내 비서 알림(웹 푸시) 신청 보관 — engine #162, 엔진 docs/collab/37-ai-assistant-launch.md 10장 =====================
+   보관하는 것(시트 '알림신청'): 기기 번호(알림 주소를 SHA-256 으로 바꾼 값), 기기 알림 주소(브라우저가 만든 푸시 주소), 아침 알림 여부,
+     (중요 알림에 따로 동의한 사람만) 시·군·구 코드 최대 3개, 만든 날, 마지막 알림 도착일, 마지막 앱 열림일. 이름·연락처·관심 단지·문장은 받지도 저장하지도 않아요.
+   보내는 곳은 여기가 아니에요: 매일 아침 GitHub Actions(calc 저장소 tools/push-wake.js)가 pushList 로 주소를 읽어 문장 없는 '깨우기 신호'를 보내고,
+     pushDone 으로 결과(도착·만료)를 알려 줘요. 비밀 토큰 PUSH_TOKEN(스크립트 속성 = GitHub Secrets 같은 값)이 맞아야 읽을 수 있어요.
+   지우기: ① 사용자가 [알림 끄기](pushUnsub) ② 푸시 중계가 만료(404·410)라고 알려 주면 바로 ③ 180일 동안 알림 도착·앱 열림이 모두 없으면(pushPrune — briefWatch 안에서 하루 한 번).
+     ③은 '알림 신청' 줄만 지워요. 관심 단지·내 집·계정 자료(다른 시트·이용자 기기)는 절대 함께 지우지 않아요.
+   켜기: PUSH_OPEN=false 동안은 운영자 미리 보기(pv=1)에서 온 신청만 최대 PUSH_PV_MAX 개 받아요(개인정보처리방침 공개 + 7일 공지 뒤 대표 승인으로 true). */
+const PUSH_OPEN = false;
+const PUSH_PV_MAX = 20;
+const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'];
+const PUSH_KEEP_DAYS = 180;
+const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1 };
+/* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
+const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
+function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('').slice(0, 32); }
+function pushSheet() { return uSheet(SH_PUSH, PUSHH); }
+function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, PUSHH.length).getValues(); }
+function pushTok(b) { const t = PropertiesService.getScriptProperties().getProperty('PUSH_TOKEN') || ''; return t.length >= 24 && String(b.tok || '') === t; }
+function pushCodes(g) { return (Array.isArray(g) ? g : []).map(String).filter((c, i, a) => /^\d{5}$/.test(c) && a.indexOf(c) === i).slice(0, 3); }
+function pushDispatch(b) {
+  try {
+    if (b.action === 'pushList') return pushTok(b) ? pushList(b) : { ok: false, err: 'auth' };
+    return withLock(() => {
+      if (b.action === 'pushSub') return pushSub(b);
+      if (b.action === 'pushUnsub') return pushUnsub(b);
+      if (b.action === 'pushOpen') return pushOpen(b);
+      if (b.action === 'pushDone') return pushTok(b) ? pushDone(b) : { ok: false, err: 'auth' };
+      return { ok: false, err: 'unknown' };
+    });
+  } catch (x) { return { ok: false, err: 'server' }; }
+}
+/** 신청·바꾸기 {e: 알림 주소, m: 아침 0/1, g: 시·군·구 코드(중요 알림 동의 시), pv} → {ok, id} */
+function pushSub(b) {
+  const e = String(b.e || '').slice(0, 800);
+  if (!PUSH_HOSTS.test(e)) return { ok: false, err: '알림 주소가 올바르지 않아요.' };
+  const sh = pushSheet(), rows = pushRows(sh), id = pushId(e), today = ymd(new Date());
+  const m = Number(b.m) === 0 ? 0 : 1, g = pushCodes(b.g).join(',');
+  const i = rows.findIndex(r => String(r[0]) === uKey(id));
+  if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); return { ok: true, id }; }
+  if (!PUSH_OPEN && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
+  sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today]);
+  return { ok: true, id };
+}
+function pushUnsub(b) {
+  const e = String(b.e || '').slice(0, 800); if (!e) return { ok: true, n: 0 };
+  const sh = pushSheet(), rows = pushRows(sh), k = uKey(pushId(e));
+  for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === k) sh.deleteRow(i + 2);
+  return { ok: true };
+}
+/** 앱을 열었다는 표시(하루 한 번) — 기기 번호만 */
+function pushOpen(b) {
+  const id = String(b.id || '').replace(/[^a-f0-9]/g, '').slice(0, 32); if (id.length !== 32) return { ok: true };
+  const sh = pushSheet(), rows = pushRows(sh), i = rows.findIndex(r => String(r[0]) === uKey(id));
+  if (i >= 0) sh.getRange(i + 2, 7).setValue(ymd(new Date()));
+  return { ok: true };
+}
+/** GitHub Actions 가 읽기: mode 'm'(아침 — 아침 알림 켠 기기 전부) | 'u'(중요 — g 코드와 겹치는 기기만). 한 번에 n개(최대 5000)씩 off 부터 */
+function pushList(b) {
+  try { pushPrune(); } catch (e) {}
+  const rows = pushRows(pushSheet()), want = pushCodes(b.g), off = Math.max(0, Number(b.off) || 0), n = Math.min(5000, Math.max(1, Number(b.n) || 1000));
+  const pick = rows.filter(r => b.mode === 'u' ? String(r[3] || '').split(',').some(c => want.indexOf(c) >= 0) : Number(r[2]) === 1);
+  return { ok: true, total: pick.length, items: pick.slice(off, off + n).map(r => ({ id: String(r[0]).slice(1), e: String(r[1]).replace(/^'/, '') })) };
+}
+/** 보낸 결과: ok(도착한 기기 번호들) → 마지막 도착일, gone(만료) → 바로 지움 */
+function pushDone(b) {
+  const sh = pushSheet(), rows = pushRows(sh), today = ymd(new Date());
+  const ok = {}, gone = {};
+  (Array.isArray(b.ok) ? b.ok : []).forEach(x => { ok[uKey(String(x).replace(/[^a-f0-9]/g, ''))] = 1; });
+  (Array.isArray(b.gone) ? b.gone : []).forEach(x => { gone[uKey(String(x).replace(/[^a-f0-9]/g, ''))] = 1; });
+  let del = 0;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const k = String(rows[i][0]);
+    if (gone[k]) { sh.deleteRow(i + 2); del++; }
+    else if (ok[k]) sh.getRange(i + 2, 6).setValue(today);
+  }
+  return { ok: true, del };
+}
+/** 180일 정리 — '알림 신청' 줄만(마지막 도착·마지막 열림·만든 날 중 가장 늦은 날이 180일 넘게 지난 줄). 하루 한 번 */
+function pushPrune(now) {
+  now = now || new Date();
+  const P = PropertiesService.getScriptProperties(), d = ymd(now);
+  if (P.getProperty('PUSH_PRUNE') === d) return 0;
+  P.setProperty('PUSH_PRUNE', d);
+  const sh = book().getSheetByName(SH_PUSH); if (!sh) return 0;
+  const rows = pushRows(sh), cut = ymd(new Date(now.getTime() - PUSH_KEEP_DAYS * 864e5));
+  const last = r => [r[4], r[5], r[6]].map(v => v instanceof Date ? ymd(v) : String(v || '')).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v)).sort().pop() || '';
+  let del = 0;
+  for (let i = rows.length - 1; i >= 0; i--) if (last(rows[i]) < cut) { sh.deleteRow(i + 2); del++; }
+  return del;
 }

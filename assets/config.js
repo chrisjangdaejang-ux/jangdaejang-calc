@@ -70,6 +70,9 @@
    ASSISTANT_ENABLED: 내 비서(assistant/ — 관심 지역·단지·주제와 내 일정에 맞춘 카드: 오늘의 한 줄·관심 단지 새 거래·공식 발표 요약·내 일정 D-day·다음에 할 일) 켜기.
      false 면 assistant/ 는 '준비 중'만 보이고(검색 제외) 첫 화면·메뉴·사이트맵 어디에도 링크가 없어요. 고른 것·일정은 이 기기 안에만 저장(서버 전송 없음).
      대표 미리 보기: assistant/ 주소 끝에 ?preview=assistant 를 붙여 한 번 열면 그 기기에서만 보여요(끄기 ?preview=off). 설계: 비공개 엔진 docs/collab/37-ai-assistant-launch.md(#162).
+     2단계(2026-12-04): 앱 안 채팅 — 비서가 먼저 말 걸기 + 동의한 사람만 기기 안 기억(assets/amem.js) + 알림(assets/asst-push.js·sw.js push).
+   PUSH_PUBLIC_KEY: 웹 푸시 공개 열쇠(VAPID public key — 공개해도 되는 값). 비어 있으면 서버(action=pushKey, 스크립트 속성 VAPID_PUBLIC_KEY)에서 읽고, 그것도 없으면 '알림 받기'는 준비 중·시험 알림만.
+     비밀 열쇠(VAPID_PRIVATE_KEY)는 GitHub Secrets 에만 — 이 파일·화면에는 절대 넣지 않아요.
      일반 공개는 대표 승인 뒤(엔진 37 문서 4장). 2단계(웹 푸시·메일 선택)는 서버 설정과 개인정보처리방침 항목이 함께 필요해요.
    SITE_VERIFY_DAUM: 다음 웹마스터도구 PIN 코드 줄 전체('#DaumWebMasterTool:…'). 넣으면 robots.txt 맨 아래에 붙어요. */
 window.JDJ_SITE = {
@@ -94,6 +97,7 @@ window.JDJ_SITE = {
   VOICE_ENABLED: false,
   LAND_ENABLED: true,
   ASSISTANT_ENABLED: false,
+  PUSH_PUBLIC_KEY: '',
   LAB_ENABLED: true,
   BILLING_OPEN: false,
   PAID_OPEN: false,

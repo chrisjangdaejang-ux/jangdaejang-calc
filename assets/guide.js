@@ -856,19 +856,24 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const ex = (c.ex2 || []).slice(0, 4).map(r => `<li>${esc(r[0])}<span>${esc(r[1])}</span></li>`).join('');
     return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
   }
-  function mountChat(el) {
-    if (!el || !on()) return false;
+  /** 대화창. o(선택 — 내 비서 화면이 씀): {ck 기기 저장 키, keep()=false 면 대화 기록을 저장하지 않음, noAI 외부 AI 끔, noMiss 못 알아들은 문장 서버 기록 안 함,
+      title 머리 글, head 머리 오른쪽 추가 HTML, pre() 대화 맨 위에 먼저 그릴 HTML(비서가 먼저 건 말), greet {t, quick} 첫인사, noScrollFirst}
+      돌려줌: 붙였으면 {repaint, send}(참), 꺼져 있으면 false */
+  function mountChat(el, o) {
+    o = o || {};
+    if (!el || !(on() || o.force)) return false;
+    const CKx = o.ck || CK, keep = () => !o.keep || !!o.keep(), AI = () => !o.noAI && aiOn();
     chatCss(); document.body.classList.add('gchat-on');   // 대화 중에는 아래 탭 줄을 숨겨 입력창이 가려지지 않게
     let ST = null, LOG = [];
     /* 대화 기록은 이 기기에만 30일 — 지난 기록은 읽지 않고 바로 지움(개인정보처리방침 '대화 기록'과 같은 기간) */
-    try { const sv = jget(CK), now = Date.now(); if (sv && sv.st && now - (sv.t || 0) < 30 * 864e5) { ST = sv.st; LOG = (sv.log || []).map(m => m && !m.at ? Object.assign(m, { at: sv.t || now }) : m).filter(m => m && m.at >= now - 30 * 864e5); } else if (sv) ls.del(CK); } catch (e) {}
+    try { if (!keep()) throw 0; const sv = jget(CKx), now = Date.now(); if (sv && sv.st && now - (sv.t || 0) < 30 * 864e5) { ST = sv.st; LOG = (sv.log || []).map(m => m && !m.at ? Object.assign(m, { at: sv.t || now }) : m).filter(m => m && m.at >= now - 30 * 864e5); } else if (sv) ls.del(CKx); } catch (e) {}
     /* 대화 기록은 줄마다 30일(at) — 계속 대화해도 30일 지난 줄은 지움(개인정보처리방침 '대화 기록 30일') */
     const KEEP = 30 * 864e5;
     const fresh = (list, now) => (list || []).filter(m => m && (m.at || 0) >= now - KEEP);
-    const save = () => { const now = Date.now(); LOG.forEach(m => { if (m && !m.at) m.at = now; }); LOG = fresh(LOG, now); ls.set(CK, JSON.stringify({ st: ST, log: LOG.slice(-60), t: now })); };
+    const save = () => { if (!keep()) { ls.del(CKx); return; } const now = Date.now(); LOG.forEach(m => { if (m && !m.at) m.at = now; }); LOG = fresh(LOG, now); ls.set(CKx, JSON.stringify({ st: ST, log: LOG.slice(-60), t: now })); };
     /* 열 때 30일 지난 줄을 걸렀으면 기기 저장소에도 바로 반영(보기만 하고 나가도 지워지게) */
-    try { const sv0 = jget(CK); if (ST && sv0 && Array.isArray(sv0.log) && sv0.log.length !== LOG.length) save(); } catch (e) {}
-    el.innerHTML = `<div class="gchat"><div class="gch-hd"><b>${esc(site())} 길잡이</b><a href="#" data-form="1">양식으로 보기</a><button type="button" data-reset="1">처음부터</button></div>${aiOn() ? `<p class="gch-ai">AI가 질문을 이해하는 데 도움을 받아요. 숫자는 ${esc(site())} 계산이에요</p>` : ''}
+    try { const sv0 = keep() ? jget(CKx) : null; if (ST && sv0 && Array.isArray(sv0.log) && sv0.log.length !== LOG.length) save(); } catch (e) {}
+    el.innerHTML = `<div class="gchat"><div class="gch-hd"><b>${esc(o.title || site() + ' 길잡이')}</b>${o.head || ''}<a href="#" data-form="1">양식으로 보기</a><button type="button" data-reset="1">처음부터</button></div>${AI() ? `<p class="gch-ai">AI가 질문을 이해하는 데 도움을 받아요. 숫자는 ${esc(site())} 계산이에요</p>` : ''}
       <div class="gch-log" aria-live="polite"></div><form class="gch-in" novalidate><label for="gcIn" style="position:absolute;left:-9999px">답 입력</label><input id="gcIn" type="text" autocomplete="off" enterkeyhint="send" placeholder="자유롭게 적어 주세요"><button type="submit">보내기</button></form></div>`;
     el.hidden = false;
     const log = el.querySelector('.gch-log'), inp = el.querySelector('input');
@@ -876,12 +881,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: el.querySelector('form'), input: inp, from: 'chat', base: BASE, barAfter: el.querySelector('.gch-hd'),
       onVoice: async v => { inp.value = ''; const n0 = LOG.length; await send(v); return root.JDJ_VOICE.fromChat(LOG.slice(n0)); } });
     const DD = { D: null, IX: null };
+    let painted = 0;
     function paint() {
-      log.innerHTML = LOG.map((m, i) => m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
+      log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
         : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
         : `<div class="gb bot"><span class="who">${esc(site())}</span>${esc(m.t)}</div>${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`).join('');
       fbWire(log);
-      const last = log.lastElementChild; if (last && last.scrollIntoView) last.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      const last = log.lastElementChild; if (last && last.scrollIntoView && (painted++ || !o.noScrollFirst)) last.scrollIntoView({ block: 'end', behavior: 'smooth' });
     }
     const bot = (t, extra) => LOG.push(Object.assign({ who: 'bot', t }, extra || {}));
     async function think(D, IX) {
@@ -949,6 +955,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const t = String(text || '').trim(); if (!t && qv === undefined) return;
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX;
       const prev = LOG.slice();
+      if (t && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t) }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
       const mem = memory(IX);
       if (!ST || !ST.id || ST.done && qv === undefined) {
@@ -968,7 +975,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         }
         /* 규칙이 못 알아들었거나(고민 없음) 비슷한 고민이 여럿이라 애매할 때만 AI */
         const weak = s0.id && s0.r && s0.r.top && s0.r.top.score < 5 && (s0.r.alts || []).length > 0;
-        if ((!s0.id || weak) && t && aiOn()) {
+        if ((!s0.id || weak) && t && AI()) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const rr = await aiAsk(null, prev, t, D); LOG.pop();
           const P = rr ? C().aiPlan(rr, null, D, ctx, t) : null;
@@ -984,7 +991,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!s0.id) {
           const F = await feats().catch(() => null), fl = F ? C().findFeatures(t, F, D.lex).filter(featOn) : [];
           if (fl.length) bot('이 화면이 도움이 될 것 같아요.', { card: { head: fl[0].t, nums: [], ex: fl[0].d }, links: fl.slice(0, 3).map(f => ({ t: f.t, href: BASE + f.url })) });
-          else { logMiss(t, 'solve'); bot('아직 이 고민은 잘 모르겠어요. 아래에서 가까운 것을 골라 주시거나, 예를 들어 ‘전세 만기 2월인데 재계약할까요?’처럼 말씀해 주세요.', { quick: D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]) }); }
+          else { if (!o.noMiss) logMiss(t, 'solve'); bot('아직 이 고민은 잘 모르겠어요. 아래에서 가까운 것을 골라 주시거나, 예를 들어 ‘전세 만기 2월인데 재계약할까요?’처럼 말씀해 주세요.', { quick: D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]) }); }
           ST = null; save(); paint(); return;
         }
         if (s0.r && s0.r.slots && s0.r.slots.region) s0.r.slots.region = regionOf(IX, s0.r.slots.region.code);
@@ -998,7 +1005,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           const r = C().chatAnswer(ST, t, D, ctx, qv);
           if (ST.a.region && ST.a.region.code && !ST.a.region.sd) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region;
           if (r.switched) { ST = C().chatStart(t, D, ctx, mem); const sc = D.sc.find(x => x.id === ST.id); bot(`다른 고민이네요. ‘${sc.t}’ 기준으로 볼게요.`); }
-          else if (!r.ok && t && aiOn()) {
+          else if (!r.ok && t && AI()) {
             LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
             const rr = await aiAsk(ST, prev, t, D); LOG.pop();
             const P = rr ? C().aiPlan(rr, ST, D, ctx, t) : null;
@@ -1026,19 +1033,20 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const b = e.target.closest('[data-qv]'); if (b) { send('', b.dataset.qv, b.textContent); return; }
       const a = e.target.closest('a'); if (a && ST && ST.id && /solve\/\?s=/.test(a.getAttribute('href') || '')) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} }
     });
-    el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; ls.del(CK); start0(); });
+    el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; ls.del(CKx); start0(); });
     el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} (root.JDJ_EMBED ? root.top : root).location.href = solveUrl(ST.id, '&from=chat'); } else (root.JDJ_EMBED ? root.top : root).location.href = BASE + 'solve/'; });
     /* 휴대폰 키보드가 열리면 입력창을 키보드 위로 */
     if (root.visualViewport) { const vv = root.visualViewport, bar = el.querySelector('.gch-in'); const fit = () => { if (matchMedia('(max-width:600px)').matches) bar.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
     function start0() {
       let first = null; try { first = sessionStorage.getItem(CIN); sessionStorage.removeItem(CIN); } catch (e) {}
       if (first) { ST = null; LOG = []; send(first); return; }
-      if (!LOG.length) { bot(`안녕하세요, ${site()} 길잡이예요. 어떤 고민이 있으세요? 문장 그대로 적어 주시면 바로 계산해 드리고, 필요한 것만 하나씩 여쭤볼게요.`, { quick: [['@buy_when', '내 집 마련, 언제 살까'], ['@find_home', '조건에 맞는 아파트 찾기'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] }); save(); }
+      if (!LOG.length && o.greet) { bot(o.greet.t, { quick: o.greet.quick || null }); save(); }
+      else if (!LOG.length) { bot(`안녕하세요, ${site()} 길잡이예요. 어떤 고민이 있으세요? 문장 그대로 적어 주시면 바로 계산해 드리고, 필요한 것만 하나씩 여쭤볼게요.`, { quick: [['@buy_when', '내 집 마련, 언제 살까'], ['@find_home', '조건에 맞는 아파트 찾기'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] }); save(); }
       paint();
     }
     start0();
     warm();
-    return true;
+    return { repaint: paint, send };
   }
 
   root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm };

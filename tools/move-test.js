@@ -16,7 +16,7 @@ function check(name, cond, extra) { if (cond) pass++; else { fail++; console.log
 const cfg = read('assets/config.js'), GS = read('tools/agent-backend.gs');
 check('config: MOVE_ENABLED=false', /MOVE_ENABLED:\s*false\b/.test(cfg) && !/MOVE_ENABLED:\s*true/.test(cfg));
 check('서버: MOVE_ENABLED=false · PAID_OPEN=false · BILLING_OPEN=false', /const MOVE_ENABLED = false;/.test(GS) && /const PAID_OPEN = false;/.test(GS) && /const BILLING_OPEN = false;/.test(GS));
-check('서버: v57 변경 요약', /v57 변경 요약/.test(GS.slice(0, 20000)));
+check('서버: v57 변경 요약', /v57 변경 요약/.test(GS.slice(0, 30000)));
 const pages = ['move/index.html', 'move/partner/index.html', 'move/admin/index.html', 'move/terms/index.html'];
 pages.forEach(p => check(p + ': 검색 제외(noindex)', /<meta name="robots" content="noindex, nofollow">/.test(read(p))));
 pages.filter(p => !/admin/.test(p)).forEach(p => check(p + ': 꺼져 있으면 준비 중', /준비 중이에요/.test(read(p)) && /enabled\(\)/.test(read(p))));
