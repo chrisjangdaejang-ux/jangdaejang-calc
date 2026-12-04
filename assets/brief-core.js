@@ -139,9 +139,20 @@
     windowDetail(w) {
       if (!w) return '';
       const f = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : '';
+      if (w.none && w.st === 'fail') return `국토부 자료 받기 실패 — 거래 없음 아님(마지막 정상 확인 ${f(w.to)})`;   // #66 수집 실패 ≠ 0건
       if (w.none) return `새 확인 없음(마지막 확인 ${f(w.to)})`;
       if (w.first || !w.from) return `${f(w.to)} 확인부터 모으는 중`;
-      return `${f(w.from)} 확인 뒤 ~ ${f(w.to)} 확인 사이에 처음 보인 거래`;
+      return `${f(w.from)} 확인 뒤 ~ ${f(w.to)} 확인 사이에 처음 보인 거래` + (w.st === 'part' ? '(일부 자료 받기 실패 — 더 있을 수 있어요)' : '');
+    },
+    /** #66 새 매매가 하나도 없을 때 문구 — 받기 실패·확인 안 함·정상 확인 0건을 섞지 않음 */
+    emptyTrade(w) {
+      w = w || {};
+      const f = s => s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : '';
+      if (w.none && w.st === 'fail') return `오늘은 국토부 자료 받기에 실패해 확인하지 못했어요. 거래가 없었다는 뜻이 아니에요${w.to ? `(마지막 정상 확인 ${f(w.to)})` : ''}.`;
+      if (w.none) return '오늘은 국토부 자료를 새로 확인하지 못했어요. 내일 다시 알려 드려요.';
+      if (w.first) return '오늘부터 새로 올라오는 거래를 모아요.';
+      if (w.st === 'part') return '확인된 새 매매가 없어요. 일부 자료 받기에 실패해 더 있을 수 있어요.';
+      return '새로 올라온 아파트 매매가 없어요(자료 정상 확인).';
     },
     /** 거래 꼬리표 */
     tags(t) {

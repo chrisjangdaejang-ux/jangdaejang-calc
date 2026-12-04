@@ -92,7 +92,7 @@ const MARKET = { date: '2026-11-21', name: '집예보 모닝 브리핑', win: { 
     { t: '경인선 철도지하화 종합계획 반영', d: '2026-11-19', org: '인천광역시', u: 'javascript:alert(1)', c: '교통', rg: '인천' }] } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;')   // 결제 흐름 검증은 판매를 연 상태로(잠금은 tools/paid-lock-test.js)
-  + '\n;globalThis.__T = { BC, OC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_TRIAL, BRIEF_NAME, SITE_NAME, bProdKey, briefPublic, briefStats, briefSeen, bKey, hashOf, cleanBrief, briefDaily, briefState, bRows, briefAreas, briefInterest, briefCleanup, briefMarketHtml, briefPnHtml, bChangeAmt, bBrokerNo, bUrgent, briefWeeklyHtml, briefPiece, bRiseLine, briefRecover, briefMail, bDeg, bBasis, briefWatch };', ctx);
+  + '\n;globalThis.__T = { BC, OC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_TRIAL, BRIEF_NAME, SITE_NAME, bProdKey, briefPublic, briefStats, briefSeen, bKey, hashOf, cleanBrief, briefDaily, briefState, bRows, briefAreas, briefInterest, briefCleanup, briefMarketHtml, briefPnHtml, bChangeAmt, bBrokerNo, bUrgent, briefWeeklyHtml, briefPiece, bRiseLine, briefRecover, briefMail, bDeg, bBasis, briefWatch, collectWatch, bPieceLabel, bSup, bDegBanner };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
 const get = p => JSON.parse(ctx.doGet({ parameter: p }).s);
@@ -563,6 +563,8 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   ctx.UrlFetchApp.fetch = (url, opt) => {
     const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
     if (url.indexOf('api.github.com') >= 0) { gh.push({ url, opt }); return send(ghCode, {}); }
+    if (/raw\.githubusercontent\.com\/.*source_status/.test(url)) { const a = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short' }).format(new RealDate(NOW - 3600000)).replace(' ', 'T');
+      return send(200, { status: 'ok', at: a, last_ok: a, every_h: 6 }); }   // v84 수집 상태는 정상(이 칸은 v80 아침 감시만 시험)
     if (/data\/brief\/index\.json/.test(url)) return ixDown ? send(404, {}) : send(200, { date: ixDate });
     return RF(url, opt);
   };
@@ -616,5 +618,115 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   ctx.UrlFetchApp.fetch = RF; NOW = N0; mails.length = m0; delete props.BRIEF_WATCH; delete props.BRIEF_SENT;
 }
 
+{ // v84 #66 발송 전 품질 검사(qa.json)·같은 자료 두 번 금지 / #68 1·3·6시간 재수집(collectWatch)
+  const RF = ctx.UrlFetchApp.fetch, N0 = NOW, m0 = mails.length, gh = [];
+  const ops = () => mails.slice(m0).filter(a => typeof a[0] === 'string' && /\[집예보 운영\]/.test(a[1]));
+  const subs = () => mails.slice(m0).filter(a => a[0] && typeof a[0] === 'object' && /모닝 브리핑/.test(a[0].subject || ''));
+  // 동네 칸 문구: 수집 실패 ≠ 정상 확인 0건
+  const P = (st, n, extra) => T.bPieceLabel(Object.assign({ n: n, hi: 0, st: st, none: st === 'fail' || st === 'none', last: '2026-11-24' }, extra || {}));
+  check('v84 동네 칸: 받기 실패 = 거래 없음 아님 + 마지막 정상 확인일', P('fail', 0) === '새 매매 받기 실패 — 거래 없음 아님(마지막 정상 확인 11/24)');
+  check('v84 동네 칸: 정상 확인 0건은 0건(정상 확인)', P('ok', 0) === '새 매매 0건(정상 확인)');
+  check('v84 동네 칸: 확인 안 함은 확인 지연(거래 없음 아님)', P('none', 0) === '새 매매 확인 지연(거래 없음 아님)');
+  check('v84 동네 칸: 일부 실패는 더 있을 수 있음', /더 있을 수 있음/.test(P('part', 2)) && /새 매매 2건/.test(P('part', 2)));
+  check('v84 동네 칸: 예전 자료(st 없음)는 예전 문구 그대로', P('', 3) === '새 매매 3건 · 신고가 0건');
+  const Sf = Object.assign({}, BRIEF['11320'], { win: { t: { none: true, st: 'fail', to: '2026-11-24' } } });
+  const pf = T.briefPiece(Sf, { g: '11320' }, false, [], 10);
+  check('v84 briefPiece 가 확인 상태·마지막 확인일을 넘김', pf.st === 'fail' && pf.last === '2026-11-24');
+  // 보완(일부 지역 실패): 전국 칸은 정상이지만 [보완] + 맨 위 안내
+  const MS = Object.assign({}, MARKET, { _sup: { fail: ['27110', '26350'] } });
+  check('v84 보완: bSup 참·bDeg 거짓', T.bSup(MS) && !T.bDeg(MS) && !T.bSup(MARKET));
+  const b0 = mails.length;
+  T.briefMail('x@example.com', '2026-11-22', [Object.assign(pf, { url: 'u' })], { product: 'p', start: 's', end: 'e', id: 'X' }, false, MS, {}, '', null, '');
+  const sm = mails[b0] && mails[b0][0];
+  check('v84 보완 메일: 제목 [보완] · 일부 자료 수집 지연 · 2곳 · 거래 없음 아님 · 동네 칸 받기 실패', !!sm && /^\[보완\] /.test(sm.subject) && /보완 브리핑 — 일부 자료 수집 지연/.test(sm.htmlBody)
+    && /전국 2개 시·군·구/.test(sm.htmlBody) && /거래가 없었다는 뜻이 아니에요/.test(sm.htmlBody) && /새 매매 받기 실패 — 거래 없음 아님/.test(sm.htmlBody) && !/최근 정상 자료\(/.test(sm.htmlBody), sm && sm.subject);
+  mails.length = b0;
+  // 차단(hold): 아침 발송 멈춤 → 운영자 메일 한 통 → 다시 검사 통과하면 이어 보냄(같은 사람 두 번 없음)
+  NOW = Date.parse('2026-11-22T07:10:00+09:00'); delete props.BRIEF_SENT; delete props.BRIEF_OPS; delete props.BRIEF_HOLD; delete props.BRIEF_WAIT;
+  BRIEF.qa = { date: '2026-11-22', at: '2026-11-22T05:50+09:00', mode: 'hold', fail: ['raw'], checks: [{ id: 'raw', ok: false, level: 'hold', msg: '원자료와 다름 1곳: 11710 매매 3건 ≠ 원자료 2건' }] };
+  const s0 = subs().length, h1 = T.briefDaily();
+  check('v84 차단: hold 면 아무에게도 안 보내고 BRIEF_HOLD·발송기록', h1 === 'hold' && subs().length === s0 && props.BRIEF_HOLD === '2026-11-22' && props.BRIEF_SENT !== '2026-11-22'
+    && sheets['발송기록'].rows.some(x => /발송 보류\(품질 검사 차단\)/.test(String(x[3]))), h1);
+  check('v84 차단: 운영자 메일 한 통(차단 이유 포함, 개인정보 없음)', ops().length === 1 && /발송 보류/.test(ops()[0][1]) && /원자료와 다름/.test(ops()[0][2]) && !/@/.test(ops()[0][2]));
+  NOW = Date.parse('2026-11-22T09:10:00+09:00');
+  check('v84 차단: 9시 실행도 hold 그대로 · 운영자 메일은 하루 한 번', T.briefDaily() === 'hold' && ops().length === 1);
+  NOW = Date.parse('2026-11-22T10:05:00+09:00');
+  check('v84 차단: 다시 검사도 hold 면 briefRecover 가 기다림', T.briefRecover() === 'still-hold' && subs().length === s0);
+  BRIEF.qa = { date: '2026-11-22', at: '2026-11-22T09:55+09:00', mode: 'normal', fail: [], checks: [] };
+  const rr = T.briefRecover();
+  check('v84 차단 해제: 다시 검사 통과 → 이어 보냄 + 발송 재개 메일', /^resumed:/.test(String(rr)) && props.BRIEF_SENT === '2026-11-22' && ops().some(a => /발송 재개/.test(a[1])), rr);
+  const s1 = subs().length;
+  check('v84 차단 해제: 다시 돌려도 두 번 안 보냄', T.briefRecover() === 'not-degraded' && T.briefDaily() === undefined && subs().length === s1);
+  check('v84 마지막으로 보낸 자료 날짜 기록', props.BRIEF_SENT_IX === '2026-11-22');
+  // 같은 자료 두 번 금지: 다음 날 9시에도 자료가 어제 것(이미 보냄) → 보내지 않고 대기 → 오늘 자료가 오면 이어 보냄
+  let ixDate = '2026-11-22';
+  ctx.UrlFetchApp.fetch = (url, opt) => /data\/brief\/index\.json/.test(url) ? { getResponseCode: () => 200, getContentText: () => JSON.stringify({ date: ixDate }) } : RF(url, opt);
+  NOW = Date.parse('2026-11-23T09:10:00+09:00'); delete BRIEF.qa;
+  const s2 = subs().length, w1 = T.briefDaily();
+  check('v84 같은 자료 두 번 금지: 어제 보낸 자료면 wait · 안 보냄 · 운영자 메일', w1 === 'wait' && subs().length === s2 && props.BRIEF_WAIT === '2026-11-23' && ops().some(a => /오늘 자료가 아직 없어/.test(a[1])), w1);
+  NOW = Date.parse('2026-11-23T11:05:00+09:00');
+  check('v84 대기: 자료가 아직이면 계속 기다림', T.briefRecover() === 'still-waiting' && subs().length === s2);
+  ixDate = '2026-11-23';
+  check('v84 대기: 오늘 자료가 오면 이어 보냄', /^resumed:/.test(String(T.briefRecover())) && props.BRIEF_SENT === '2026-11-23');
+  ctx.UrlFetchApp.fetch = RF;
+  // #68 collectWatch: 최초 실패 기준 1·3·6시간 재수집
+  let ST = { status: 'failed', at: '2026-12-08T05:21', reason: '04 HTTP_ERROR', every_h: 6 }, QA = null, down = false;
+  ctx.UrlFetchApp.fetch = (url, opt) => {
+    const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
+    if (url.indexOf('api.github.com') >= 0) { gh.push({ url, opt }); return send(204, {}); }
+    if (/source_status\/apt_trade/.test(url)) return down ? send(503, {}) : send(200, ST);
+    if (/source_status\/apt_rent/.test(url)) return down ? send(503, {}) : send(200, { status: 'ok', at: ST.at, every_h: 6 });
+    if (/data\/brief\/qa\.json/.test(url)) return QA ? send(200, QA) : send(404, {});
+    return RF(url, opt);
+  };
+  const cw = t => { NOW = Date.parse(t + ':00+09:00'); return T.collectWatch(new FakeDate()); };
+  delete props.COLLECT_RETRY; delete props.BRIEF_OPS; props.GH_WATCH_TOKEN = 'ghp_FAKE';
+  const o0 = ops().length;
+  check('v84 재수집: 실패 직후(1시간 전)엔 요청 안 함', cw('2026-12-08T05:50').length === 0 && gh.length === 0 && JSON.parse(props.COLLECT_RETRY).update.t0 === Date.parse('2026-12-08T05:21:00+09:00'));
+  const k1 = cw('2026-12-08T06:30');
+  check('v84 재수집: 최초 실패 1시간 뒤 update.yml 다시 실행 요청', k1.join() === 'update:retry1h:204' && gh.length === 1 && /workflows\/update\.yml\/dispatches$/.test(gh[0].url)
+    && JSON.parse(gh[0].opt.payload).ref === 'main' && gh[0].opt.headers.Authorization === 'Bearer ghp_FAKE', k1);
+  ST.at = '2026-12-08T07:40';                             // 다시 실패해도 최초 실패 시각은 그대로
+  check('v84 재수집: 2시간째는 요청 없음(최초 실패 시각 유지)', cw('2026-12-08T07:50').length === 0 && gh.length === 1 && JSON.parse(props.COLLECT_RETRY).update.t0 === Date.parse('2026-12-08T05:21:00+09:00'));
+  check('v84 재수집: 3시간 뒤 두 번째 요청', cw('2026-12-08T08:25').join() === 'update:retry3h:204' && gh.length === 2);
+  check('v84 재수집: 토큰 있으면 6시간 전엔 경보 없음', ops().length === o0);
+  const k6 = cw('2026-12-08T11:30');
+  check('v84 재수집: 6시간 뒤 세 번째 요청 + 운영자 경보 한 번', k6.join() === 'update:retry6h:204,update:alert' && gh.length === 3 && ops().length === o0 + 1 && /6시간째 실패/.test(ops()[ops().length - 1][1]) && !/ghp_FAKE/.test(JSON.stringify(ops())), k6);
+  check('v84 재수집: 그 뒤엔 요청·경보 더 없음', cw('2026-12-08T14:00').length === 0 && gh.length === 3 && ops().length === o0 + 1);
+  ST = { status: 'ok', at: '2026-12-08T14:20', every_h: 6 };
+  check('v84 재수집: 회복되면 회복 메일 한 번 + 일정 지움', cw('2026-12-08T14:30').join() === 'update:ok' && /회복/.test(ops()[ops().length - 1][1]) && !JSON.parse(props.COLLECT_RETRY).update);
+  // 정기 실행 누락(마지막 실행 9시간 넘음) → 최초 실패 = 마지막 실행 + 6시간
+  ST = { status: 'ok', at: '2026-12-09T00:21', every_h: 6 };
+  check('v84 재수집: 정기 실행 누락은 9시간 넘으면 실패로(최초 실패 = 예정 시각 06:21)', cw('2026-12-09T09:30').join() === 'update:retry3h:204');   // 1·3시간 둘 다 지났으면 한 번만 요청
+  check('v84 재수집: 누락 최초 실패 시각', JSON.parse(props.COLLECT_RETRY).update.t0 === Date.parse('2026-12-09T06:21:00+09:00') && gh.length === 4 && /update\.yml/.test(gh[3].url));
+  ST = { status: 'ok', at: '2026-12-09T09:40', every_h: 6 }; cw('2026-12-09T09:50');
+  // 토큰이 없으면 처음 본 때 바로 경보(다시 실행은 못 함)
+  delete props.GH_WATCH_TOKEN; ST = { status: 'failed', at: '2026-12-10T05:21', every_h: 6 }; const o1 = ops().length, g1 = gh.length;
+  const nt = cw('2026-12-10T05:40');
+  check('v84 재수집: 토큰 없으면 경보 바로(요청 없음)', nt.join() === 'update:alert' && gh.length === g1 && /토큰 없음/.test(ops()[ops().length - 1][1]) && ops().length === o1 + 1, nt);
+  check('v84 재수집: 토큰 없을 때 1시간 뒤도 요청 없음·경보 한 번', cw('2026-12-10T06:30').join() === 'update:skip1h' && gh.length === g1 && ops().length === o1 + 1);
+  props.GH_WATCH_TOKEN = 'ghp_FAKE'; ST = { status: 'ok', at: '2026-12-10T11:30', every_h: 6 }; cw('2026-12-10T11:40');
+  // 브리핑 품질 검사가 보완이면 brief.yml 도 1·3·6시간 규칙으로 다시 만듦(05~19시)
+  delete props.COLLECT_RETRY; QA = { date: '2026-12-11', at: '2026-12-11T05:50+09:00', mode: 'supplement', fail: ['collect'] }; ST = { status: 'ok', at: '2026-12-11T05:21', every_h: 6 };
+  const g2 = gh.length;
+  check('v84 브리핑 재생성: 1시간 뒤 brief.yml', cw('2026-12-11T06:10').length === 0 && cw('2026-12-11T06:55').join() === 'brief:retry1h:204' && gh.length === g2 + 1 && /workflows\/brief\.yml\/dispatches$/.test(gh[g2].url) && !JSON.parse(gh[g2].opt.payload).inputs);
+  QA = Object.assign({}, QA, { mode: 'normal', at: '2026-12-11T07:30+09:00' });
+  check('v84 브리핑 재생성: 다시 검사 통과면 일정 끝', cw('2026-12-11T08:00').join() === 'brief:ok' && gh.length === g2 + 1);
+  QA = { date: '2026-12-12', at: '2026-12-12T18:10+09:00', mode: 'hold', fail: ['raw'] }; ST = { status: 'ok', at: '2026-12-12T17:21', every_h: 6 };
+  check('v84 브리핑 재생성: 19시 뒤에는 다시 만들지 않음(표시만)', cw('2026-12-12T19:20').join() === 'brief:skip1h' && gh.length === g2 + 1);
+  QA = null; cw('2026-12-12T19:50');
+  // GitHub 자체 장애: 공개 상태를 2시간 넘게 못 읽으면 경보 한 번
+  ST = { status: 'ok', at: '2026-12-13T02:21', every_h: 6 }; delete props.COLLECT_RETRY; down = true; const o2 = ops().length;
+  check('v84 GitHub 장애: 2시간 전엔 경보 없음', cw('2026-12-13T03:00').length === 0 && cw('2026-12-13T04:30').length === 0 && ops().length === o2);
+  check('v84 GitHub 장애: 2시간 넘으면 경보 한 번', cw('2026-12-13T05:05').join() === 'unread-alert' && cw('2026-12-13T05:35').length === 0 && ops().length === o2 + 1 && /읽지 못해요/.test(ops()[o2][1]));
+  down = false; cw('2026-12-13T06:00');
+  check('v84 GitHub 회복: 읽기 기록 지움', !JSON.parse(props.COLLECT_RETRY).unread);
+  // briefWatch 30분 트리거가 감시를 부름(새 트리거 없음)
+  ST = { status: 'failed', at: '2026-12-14T02:00', every_h: 6 }; delete props.COLLECT_RETRY;
+  NOW = Date.parse('2026-12-14T03:10:00+09:00'); const bw = T.briefWatch();
+  check('v84 briefWatch 가 하루 종일 수집 감시(아침 감시 시간 밖에도)', bw.join() === 'update:retry1h:204', bw);
+  ctx.UrlFetchApp.fetch = RF; NOW = N0; mails.length = m0; delete BRIEF.qa;
+  ['BRIEF_HOLD', 'BRIEF_WAIT', 'BRIEF_SENT', 'BRIEF_SENT_IX', 'BRIEF_OPS', 'COLLECT_RETRY', 'GH_WATCH_TOKEN', 'BRIEF_WATCH', 'BRIEF_DEG', 'BRIEF_DEG_AT'].forEach(k => delete props[k]);
+}
 console.log(`모닝 브리핑 서버 로직 검증: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);

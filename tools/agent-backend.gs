@@ -1,6 +1,23 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
+ * v84 변경 요약 (v83 위에 — 대표 승인 2026-12-04 15:05 모닝 브리핑 #66 발송 전 자동 품질검사·#68 실패 시 1·3·6시간 자동 재수집. 결제·PAID_OPEN·유료 스위치는 그대로)
+ *  - 엔진이 브리핑을 만들 때 함께 공개하는 품질 검사 결과(data/brief/qa.json — 개인정보 없음, 동네 코드·건수·날짜만)를 발송 전에 읽음:
+ *    ① mode='hold'(사전 장애 시험을 통과한 차단 검사만: 날짜 틀림·숫자 불일치·원자료와 다름) → 아침 발송을 멈추고(BRIEF_HOLD=오늘) 운영자 메일 한 통.
+ *       briefRecover(매시간)가 자료를 다시 만든 뒤 검사가 통과하면(20시 전) 그때 보냄 + '발송 재개' 메일. 이미 받은 사람(최근발송일=오늘)에게는 다시 안 보냄.
+ *    ② mode='supplement'(일부 지역 받기 실패 등) → 제목 [보완] + 맨 위 '일부 자료 수집 지연(거래 없음 아님)' 안내. 회복되면 기존 추가 브리핑([추가]) 한 번.
+ *    ③ 동네 칸 문구: 받기 실패 '새 매매 받기 실패 — 거래 없음 아님(마지막 정상 확인 M/D)' · 정상 확인 0건 '새 매매 0건(정상 확인)' · 일부 실패 '더 있을 수 있음'.
+ *  - 같은 거래 두 번 금지: 9시에도 오늘 자료가 없을 때 '어제 이미 보낸 자료'면 다시 보내지 않고(BRIEF_WAIT) 운영자 메일 → 오늘 자료가 오면 briefRecover 가 보냄.
+ *    (아직 안 보낸 날짜의 자료면 지금처럼 날짜를 밝혀 보냄.) 마지막으로 보낸 자료 날짜는 BRIEF_SENT_IX.
+ *  - #68 수집 실패 자동 재수집 collectWatch(기존 briefWatch 30분 트리거 안에서 하루 종일 — 새 트리거·설치 함수 없음):
+ *    timing 공개 수집 상태(매매·전월세)가 실패이거나 정기 실행이 빠져(마지막 실행 6+3시간 넘음) 있으면 '최초 실패 시각'을 스크립트 속성 COLLECT_RETRY 에 적고
+ *    그 시각 기준 1·3·6시간 뒤 timing '실거래 수집 및 사이트 갱신'(update.yml)을 GitHub 밖에서 다시 실행 요청(GH_WATCH_TOKEN). 오늘 브리핑 검사가 보완·보류면
+ *    '모닝 브리핑'(brief.yml)도 같은 1·3·6시간 규칙으로 다시 만듦(05~19시) → 다시 검사 → 통과하면 추가 브리핑·보류 해제 발송.
+ *    6시간째에도 실패면 운영자 경보 1번(다음 정기 실행으로 넘김), 토큰이 없으면 실패를 처음 본 때 바로 경보(다시 실행은 못 함), 회복되면 회복 메일 1번.
+ *    GitHub 공개 자료를 2시간 넘게 못 읽으면(GitHub 자체 장애) 경보 1번. 운영자 메일은 같은 일로 하루 한 번만(BRIEF_OPS).
+ *  - 되돌리기: 배포 관리에서 v83(시트 칸 변경 없음). 새 스크립트 속성 BRIEF_HOLD·BRIEF_WAIT·BRIEF_SENT_IX·BRIEF_DEG_AT·BRIEF_OPS·COLLECT_RETRY 는 지워도 됨.
+ *  - 시험: node tools/brief-test.js </dev/null (v84 칸)
+ *
  * v83 변경 요약 (v82 위에 — engine #155 토지 필지 카드. 결제·발송 등 다른 기능은 그대로)
  *  - 새 조회 action=landParcel&pnu=<필지 고유번호 19자리>: 스크립트 속성 VWORLD_KEY 로 브이월드(국토부 국가공간정보센터) 자료를 서버가 대신 가져옴
  *    — 토지특성(면적·지목·용도지역·이용상황·지형·도로접면·공시지가)·개별공시지가 연도별·토지이용계획(규제 목록)·공유자 수.
@@ -4018,7 +4035,8 @@ function briefPiece(S, a, pro, apts, thr) {
   const dn = a.dn || '', tr = (S.trades || []).filter(t => !dn || t.d === dn), lines = (S.lines || {})[dn] || (S.lines || {})[''] || {};
   const nm = S.name + (dn ? ' ' + dn : ''), mine = tr.filter(t => apts.indexOf(t.a) >= 0);
   const pick = mine.concat(tr.filter(t => t.hi && mine.indexOf(t) < 0)).concat(tr.filter(t => !t.hi && mine.indexOf(t) < 0)).slice(0, 3);
-  return { nm: nm, n: tr.length, hi: tr.filter(t => t.hi).length, none: !!(((S.win || {}).t || {}).none), fact: lines.fact || '', cmp: lines.cmp || '', so: lines.so || '',
+  const wt = (S.win || {}).t || {};
+  return { nm: nm, n: tr.length, hi: tr.filter(t => t.hi).length, none: !!wt.none, st: wt.st || '', last: wt.to || '', fact: lines.fact || '', cmp: lines.cmp || '', so: lines.so || '',
     mine: mine.length, items: pick.map(t => `${apts.indexOf(t.a) >= 0 ? '[관심 단지] ' : ''}${t.a} ${t.b} ${bWon(t.p)}${t.hi ? ' (신고가)' : t.dr != null && t.dr <= -10 ? ` (최근 2년 최고가보다 ${Math.abs(t.dr).toFixed(0)}% 낮음)` : ''}`),
     urgent: bUrgent(S, thr).filter(u => (!dn || u.d === dn) && !u.sus).slice(0, 2).map(u => `${apts.indexOf(u.a) >= 0 ? '[관심 단지] ' : ''}${u.a} ${u.b} ${bWon(u.p)} — 최근 3개월 같은 평형 중간값 ${bWon(u.med)}보다 ${Math.abs(u.disc).toFixed(0)}% 낮음${u.x ? ' (직거래)' : ''}`),
     gap: (S.gap || []).filter(g => (!dn || g.d === dn) && (apts.indexOf(g.a) >= 0 || (S.gap || []).indexOf(g) < 2)).slice(0, 2).map(g => `${g.a} ${g.b} 전세가율 ${Math.round(g.jr0)}% → ${Math.round(g.jr)}% (${g.dlt > 0 ? '갭 기회·전세 위험 함께 확인' : '보증금은 더 안전, 갭 부담 커짐'})`),
@@ -4053,6 +4071,9 @@ function bScoreDiff(sc) {
 }
 /* v79 자료 실패 ≠ 거래 없음: 엔진이 새 매매를 한 곳도 확인 못 한 날 market.json status='degraded'(+ basis 최근 정상 자료 기간) */
 function bDeg(M) { return !!(M && M.status === 'degraded'); }
+/* v84 보완(품질 검사 supplement — 일부 지역 받기 실패 등): 전국 칸은 정상이라 bDeg 는 아니지만 제목 [보완]·맨 위 안내·추가 브리핑 대상 */
+function bSup(M) { return bDeg(M) || !!(M && M._sup); }
+const bMd = d => d ? `${+String(d).slice(5, 7)}/${+String(d).slice(8, 10)}` : '';
 function bBasis(M) {
   const b = (M && M.basis) || {}, md = d => d ? `${+String(d).slice(5, 7)}/${+String(d).slice(8, 10)}` : '';
   if (!b.to) return '';
@@ -4060,6 +4081,10 @@ function bBasis(M) {
 }
 function bDegBanner(M, extra) {
   if (extra) return `<div style="background:#ECFDF3;border:1px solid #B7E4C7;border-radius:12px;padding:12px 14px;margin:0 0 14px;line-height:1.6"><b>추가 브리핑 — 자료가 들어왔어요</b><br><span style="font-size:13.5px">오늘 아침에는 국토교통부 매매 자료 제공이 지연돼 최근 정상 자료로 보내 드렸어요. 지금 새로 확인한 거래로 다시 정리했어요.</span></div>`;
+  if (!bDeg(M) && M && M._sup) {                          // v84 일부 자료 수집 지연(전국 칸은 정상)
+    const n = (M._sup.fail || []).length;
+    return `<div style="background:#FFF7E6;border:1px solid #F5D9A8;border-radius:12px;padding:12px 14px;margin:0 0 14px;line-height:1.6"><b>보완 브리핑 — 일부 자료 수집 지연</b><br><span style="font-size:13.5px">${n ? `전국 ${n}개 시·군·구는 오늘 국토교통부 자료 받기에 실패했어요. ` : '일부 자료를 오늘 새로 받지 못했어요. '}거래가 없었다는 뜻이 아니에요. 해당 지역 칸에는 마지막 정상 확인 날짜를 적었고, 나머지는 정상 확인된 자료예요. 자료가 들어오면 오늘 안에 추가 브리핑으로 알려 드려요.</span></div>`;
+  }
   if (!bDeg(M)) return '';
   const bs = bBasis(M), why = (M.fail && M.fail.why) || '국토교통부 매매 자료 제공 지연';
   return `<div style="background:#FFF7E6;border:1px solid #F5D9A8;border-radius:12px;padding:12px 14px;margin:0 0 14px;line-height:1.6"><b>보완 브리핑 — ${bEsc(why)}</b><br><span style="font-size:13.5px">오늘은 새 매매 거래를 확인하지 못했어요. 거래가 없었다는 뜻이 아니에요. ${bs ? `신고가·하락은 최근 정상 자료(${bEsc(bs)}) 기준이에요. ` : ''}자료가 들어오면 오늘 안에 추가 브리핑으로 알려 드려요.</span></div>`;
@@ -4165,11 +4190,19 @@ function briefWeeklyHtml(pieces, M) {
 }
 /* v52 상승 전환 한 줄: 엔진이 만든 글(r.t — 평형 ㎡·평, 3개월 구간 실제 거래 중간값, 근거 거래 수)을 그대로. 예전 자료는 변화율만 */
 function bRiseLine(r) { return r.t ? String(r.t) : `${r.b} 최근 3개월 ${r.chg > 0 ? '+' : ''}${r.chg}%`; }
+/* v84 동네 칸 머리 문구 — 수집 실패 ≠ 정상 확인 0건(엔진 win.t.st: ok·part·fail·none) */
+function bPieceLabel(p) {
+  if (p.st === 'fail' && !p.n) return `새 매매 받기 실패 — 거래 없음 아님${p.last ? `(마지막 정상 확인 ${bMd(p.last)})` : ''}`;
+  if (p.none && !p.n) return '새 매매 확인 지연(거래 없음 아님)';
+  if (p.st === 'part') return `새 매매 ${p.n}건 · 신고가 ${p.hi}건(일부 자료 받기 실패 — 더 있을 수 있음)`;
+  if (p.st === 'ok' && !p.n) return '새 매매 0건(정상 확인)';
+  return `새 매매 ${p.n}건 · 신고가 ${p.hi}건`;
+}
 function briefMail(to, date, pieces, s, pro, M, ub, extra, ad, tail, done, kind) {
-  const tag = kind === 'extra' ? '[추가] ' : bDeg(M) ? '[보완] ' : '';   // v79 보완(자료 지연)·추가(복구 뒤) 브리핑
+  const tag = kind === 'extra' ? '[추가] ' : bSup(M) ? '[보완] ' : '';   // v79 보완(자료 지연)·추가(복구 뒤) 브리핑, v84 일부 지역 실패도 보완
   const title = ((ad || tail ? '(광고) ' : '') + tag + `[${SITE_NAME}] ${date.slice(5).replace('-', '/')} ${BRIEF_NAME} — ${pieces.map(p => p.nm).join(', ')}`).slice(0, 120);
   const body = pieces.map(p => `<div style="border:1px solid #E5E8EB;border-radius:12px;padding:14px 16px;margin:0 0 12px">
-      <div style="font-size:17px;font-weight:900;margin:0 0 6px">${bEsc(p.nm)} <span style="font-size:13px;color:#2F6BFF">${p.none && !p.n ? '새 매매 확인 지연(거래 없음 아님)' : `새 매매 ${p.n}건 · 신고가 ${p.hi}건`}</span></div>
+      <div style="font-size:17px;font-weight:900;margin:0 0 6px">${bEsc(p.nm)} <span style="font-size:13px;color:#2F6BFF">${bPieceLabel(p)}</span></div>
       ${p.pn ? `<div style="background:#FBF8EF;border:1px solid #EFE6CC;border-radius:10px;padding:10px 12px;margin:0 0 8px"><b style="color:#191F28">내 동네 관련 발표</b> <span style="font-size:12.5px;color:#4E5968">이 동네 이름이 나온 정부·지자체 보도자료</span>${briefPnHtml(p.pn, 3)}</div>` : ''}
       <p style="margin:0 0 6px;line-height:1.6">${bEsc(p.fact)}</p>${p.cmp ? `<p style="margin:0 0 6px;line-height:1.6;color:#3E4754">${bEsc(p.cmp)}</p>` : ''}${p.so ? `<p style="margin:0 0 6px;line-height:1.6;color:#3E4754">${bEsc(p.so)}</p>` : ''}
       ${p.items.length ? '<ul style="margin:6px 0;padding-left:18px;line-height:1.6">' + p.items.map(x => `<li>${bEsc(x)}</li>`).join('') + '</ul>' : ''}
@@ -4203,6 +4236,19 @@ function briefDaily() {
   if (P.getProperty('BRIEF_SENT') === date) return;
   const ix = bFetchJson(BRIEF_DATA + 'index.json');
   if (!ix || ix.date !== date) { if (new Date().getHours() < 9) return; }   // 오늘 자료가 아직 없으면 9시에 다시(9시에도 없으면 어제 자료 그대로 보내고 날짜를 밝힘)
+  const QA = bFetchJson(BRIEF_DATA + 'qa.json');          // v84 엔진 발송 전 품질 검사(#66) — 없으면(예전 엔진) 지금처럼
+  if (QA && ix && QA.date === ix.date && QA.mode === 'hold') {   // 차단: 날짜 틀림·숫자 불일치·원자료와 다름(사전 장애 시험 통과 검사만)
+    P.setProperty('BRIEF_HOLD', date); bHoldAlert(QA, date);
+    bLog([date, '', 'email', '발송 보류(품질 검사 차단): ' + (QA.fail || []).join(',').slice(0, 80), 0]);
+    return 'hold';
+  }
+  if (ix && ix.date !== date && P.getProperty('BRIEF_SENT_IX') === ix.date) {   // v84 어제 이미 보낸 자료 — 같은 거래를 두 번 보내지 않음
+    P.setProperty('BRIEF_WAIT', date);
+    bOps('wait', date, `모닝 브리핑 오늘 자료가 아직 없어 보내지 않았어요 (${date})`, [`9시가 지났는데 공개 브리핑 자료가 ${ix.date} 것이에요. 이미 보낸 자료라 같은 거래를 다시 보내지 않았어요.`,
+      '자료가 만들어지면 매시간 확인(briefRecover)해 20시 전까지 보내요. 확인: timing 저장소 Actions → \'모닝 브리핑 (매일 새벽)\'.']);
+    bLog([date, '', 'email', `오늘 자료 없음 — 이미 보낸 ${ix.date} 자료는 다시 보내지 않음(자료 오면 이어 보냄)`, 0]);
+    return 'wait';
+  }
   try { bbtDaily(new Date()); } catch (e) {}              // v74 구매 고객 30일 무료: 안내 메일·전환 전 별도 동의 확인(동의 없으면 결제하지 않음) — baBillDaily 보다 먼저
   try { baBillDaily(new Date()); } catch (e) {}           // v50 자동결제(잠겨 있으면 아무것도 안 함): 오늘 결제된 사람은 오늘 아침부터 받게 먼저
   const um = userBriefMap(), now = new Date(), cache = {}, ch = briefChannels();
@@ -4211,7 +4257,8 @@ function briefDaily() {
   brief.has = g => (g in cache); brief.put = (g, S, W) => { wkc[g] = W || null; if (S && W && W.date === S.date) S.wk = W; cache[g] = S; };   // v48 운영자 계정 미리 받기(bPrefetch)
   const M = bFetchJson(BRIEF_DATA + 'market.json');      // 전국 공통 — 하루 1번만 받아 모든 구독자에게 같은 내용
   const WKM = M ? bFetchJson(BRIEF_DATA + 'wk/market.json') : null; if (M && WKM && WKM.date === M.date) M.wk = WKM;   // v41 전국 문장(7시 공개분, 날짜가 같을 때만)
-  if (bDeg(M)) P.setProperty('BRIEF_DEG', date);        // v79 오늘 보완 브리핑 — 자료가 회복되면 briefRecover 가 추가 브리핑
+  if (M && QA && QA.date === M.date && QA.mode === 'supplement' && !bDeg(M)) M._sup = { fail: QA.areas_fail || [] };   // v84 일부 지역 받기 실패
+  if (bSup(M)) { P.setProperty('BRIEF_DEG', date); P.setProperty('BRIEF_DEG_AT', String((QA && QA.at) || '')); }   // v79 오늘 보완 브리핑 — 자료가 회복되면 briefRecover 가 추가 브리핑
   const AD = briefAdToday(now);                         // v29 오늘 진행 중인 브리핑 광고(없으면 null) — 메일에는 이른 아침 광고 동의자에게만
   const cxc = {}, cxOf = g => (g in cxc) ? cxc[g] : (cxc[g] = bFetchJson(BRIEF_DATA + 'cx/' + g + '.json'));   // v27 손님 단지 자료 — 동네마다 한 번만 받음
   let AXM = null; try { AXM = axMorning(now); } catch (e) { AXM = null; }   // v44 관심 단지·청약 알림 — 이메일 브리핑에 함께 넣어 한 통만
@@ -4283,7 +4330,27 @@ function briefDaily() {
   try { briefAmRecheck(now); } catch (e) {}
   briefCleanup(now);
   P.setProperty('BRIEF_SENT', date);
+  if (ix && ix.date) P.setProperty('BRIEF_SENT_IX', ix.date);     // v84 마지막으로 보낸 자료 날짜(같은 자료 두 번 금지)
+  if (P.getProperty('BRIEF_HOLD') === date || P.getProperty('BRIEF_WAIT') === date)
+    bOps('resume', date, `모닝 브리핑 발송 재개 (${date})`, [`보류·대기했던 오늘 브리핑을 ${Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm')}에 ${sent}통 보냈어요(품질 검사 통과 자료).`, '발송기록 시트 오늘 줄과 운영자 메일함 수신을 확인해 주세요.']);
   return sent;
+}
+/* v84 운영자 메일 — 같은 일(key)은 하루 한 번만. 보낸 뒤에만 기록(실패하면 다음 실행에서 다시) */
+function bOps(key, date, sub, lines) {
+  const P = PropertiesService.getScriptProperties();
+  let o = parseJ(P.getProperty('BRIEF_OPS'), null) || {};
+  if (o.d !== date || !Array.isArray(o.k)) o = { d: date, k: [] };
+  if (o.k.indexOf(key) >= 0) return false;
+  try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] ${sub}`, lines.filter(Boolean).join('\n')); } catch (e) { return false; }
+  o.k.push(key); P.setProperty('BRIEF_OPS', JSON.stringify(o));
+  return true;
+}
+/* v84 품질 검사 차단 알림(엔진 qa.json — 코드·건수·날짜만, 개인정보 없음) */
+function bHoldAlert(QA, date) {
+  const bad = (QA.checks || []).filter(c => c && !c.ok && c.level === 'hold').map(c => `- ${c.id}: ${String(c.msg || '').slice(0, 300)}`);
+  return bOps('hold', date, `모닝 브리핑 발송 보류 — 품질 검사 차단 (${date})`, [`엔진 품질 검사(${QA.at || ''})가 오늘 브리핑에서 명백한 오류를 찾아 아침 발송을 멈췄어요.`, ...bad,
+    '자동 복구: 1·3·6시간 뒤 브리핑을 다시 만들고(GH_WATCH_TOKEN 있을 때), 다시 검사를 통과하면 20시 전까지 자동으로 보내요(이미 받은 분께는 다시 안 보냄).',
+    '확인: 공개 자료 data/brief/qa.json · timing 저장소 Actions \'모닝 브리핑 (매일 새벽)\' 실행 기록.']);
 }
 /* v48 운영자 계정 발송: 지역 자료를 한꺼번에 받아(fetchAll) 메일 한 통에 BRIEF_ADM_CHUNK 곳씩. 어디까지 보냈는지 스크립트 속성 BRIEF_ADM_PROG 에 적어 두고 이어 보냄.
    돌려줌: true(다 보냄) · false(보낼 지역 자료 없음) · 'stop'(시간·메일 한도 — 다음 실행에서 이어서) */
@@ -4337,11 +4404,20 @@ function briefRecoverInstall() {
 }
 function briefRecover() {
   const P = PropertiesService.getScriptProperties(), now = new Date(), date = ymd(now), h = Number(Utilities.formatDate(now, 'Asia/Seoul', 'HH'));
+  if ((P.getProperty('BRIEF_HOLD') === date || P.getProperty('BRIEF_WAIT') === date) && P.getProperty('BRIEF_SENT') !== date) {   // v84 보류·대기했던 아침 발송 이어서
+    if (h >= BRIEF_EXTRA_TO) return 'time';
+    const ix = bFetchJson(BRIEF_DATA + 'index.json'), Q0 = bFetchJson(BRIEF_DATA + 'qa.json');
+    if (!ix || ix.date !== date) return 'still-waiting';
+    if (Q0 && Q0.date === date && Q0.mode === 'hold') return 'still-hold';
+    return 'resumed:' + briefDaily();
+  }
   if (P.getProperty('BRIEF_DEG') !== date) return 'not-degraded';
   if (P.getProperty('BRIEF_EXTRA') === date) return 'done';
   if (P.getProperty('BRIEF_SENT') !== date) return 'morning-not-done';
   if (h < BRIEF_EXTRA_FROM || h >= BRIEF_EXTRA_TO) return 'time';
-  const M = bFetchJson(BRIEF_DATA + 'market.json?v=' + Date.now());
+  const M = bFetchJson(BRIEF_DATA + 'market.json?v=' + Date.now()), QA = bFetchJson(BRIEF_DATA + 'qa.json');
+  if (QA && QA.date === date && QA.mode === 'hold') return 'qa-hold';                 // v84 다시 만든 자료가 검사를 통과해야 추가 브리핑
+  if (QA && QA.date === date && (QA.mode !== 'normal' || QA.at === P.getProperty('BRIEF_DEG_AT'))) return 'not-recovered';   // 아직 보완이거나 아침 그 자료 그대로
   if (!M || M.date !== date || bDeg(M) || !((M.kr || {}).n > 0)) return 'not-recovered';
   const lock = LockService.getScriptLock(); try { lock.waitLock(20000); } catch (e) { return 'busy'; }
   try {
@@ -4379,6 +4455,79 @@ function briefWatchInstall() {
 }
 function briefWatch() {
   try { textLogPrune(); } catch (e) {}   // v82 질문 글 90일 삭제를 새 질문이 없어도 매일 돌게(30분 감시 트리거에 얹음 — 하루 한 번만 실제로 지움)
+  let cw = []; try { cw = collectWatch(new Date()); } catch (e) { cw = ['collect-error']; }   // v84 #68 1·3·6시간 재수집(하루 종일)
+  const r = briefWatchMorning(); return cw.concat(r);
+}
+/* v84 #68 수집 실패 자동 재수집 — 맨 위 v84 설명. 돌려줌: 한 일(글자 목록) */
+const CW_SLOTS = [1, 3, 6], CW_LATE_H = 3, CW_UNREAD_H = 2;
+const CW_SRC = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-timing/main/data/source_status/';
+const CW_WF = f => `https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-timing/actions/workflows/${f}/dispatches`;
+function cwAt(s) { const t = Date.parse(String(s || '').slice(0, 16) + ':00+09:00'); return isNaN(t) ? null : t; }
+function cwKick(tok, file, inputs) {
+  try { return UrlFetchApp.fetch(CW_WF(file), { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    payload: JSON.stringify(inputs ? { ref: 'main', inputs: inputs } : { ref: 'main' }) }).getResponseCode(); } catch (e) { return -1; }
+}
+function collectWatch(nowD) {
+  const P = PropertiesService.getScriptProperties(), now = nowD.getTime(), date = ymd(nowD), hm = Utilities.formatDate(nowD, 'Asia/Seoul', 'HH:mm');
+  const hh = Number(hm.slice(0, 2)), tok = P.getProperty('GH_WATCH_TOKEN'), did = [];
+  const st = parseJ(P.getProperty('COLLECT_RETRY'), null) || {};
+  const save = () => P.setProperty('COLLECT_RETRY', JSON.stringify(st));
+  const fmt = t => Utilities.formatDate(new Date(t), 'Asia/Seoul', 'MM/dd HH:mm');
+  const mail = (key, sub, lines) => bOps('cw-' + key, date, sub, lines);
+  // ① 실거래 정기 수집(update.yml): 공개 수집 상태 — 실패 또는 정기 실행 누락
+  const src = ['apt_trade', 'apt_rent'].map(k => ({ k: k, j: bFetchJson(CW_SRC + k + '.json') }));
+  const read = src.filter(x => x.j);
+  if (!read.length) {                                    // GitHub 자체 장애 등으로 공개 자료를 못 읽음
+    st.unread = st.unread || now;
+    if (now - st.unread >= CW_UNREAD_H * 3600000 && !st.unreadAlert && mail('unread', `GitHub 공개 수집 상태를 ${CW_UNREAD_H}시간째 읽지 못해요 (${date} ${hm})`,
+      [`${fmt(st.unread)}부터 timing 공개 수집 상태(raw.githubusercontent.com)를 읽지 못했어요. GitHub 자체 장애일 수 있어요(https://www.githubstatus.com).`,
+       '이 동안은 자동 재수집 요청도 닿지 않을 수 있어요. 회복되면 감시가 다시 확인해요.'])) { st.unreadAlert = hm; did.push('unread-alert'); }
+  } else {
+    if (st.unread) { delete st.unread; delete st.unreadAlert; }
+    let bad = null, t0 = null;
+    read.forEach(x => {
+      const at = cwAt(x.j.at), every = Number(x.j.every_h) || 6;
+      let t = null, why = '';
+      if (['failed', 'quota'].indexOf(String(x.j.status)) >= 0) { t = at || now; why = `${x.k} ${x.j.status}${x.j.reason ? ' — ' + String(x.j.reason).slice(0, 80) : ''}`; }
+      else if (at && now - at > (every + CW_LATE_H) * 3600000) { t = at + every * 3600000; why = `${x.k} 정기 실행 누락(마지막 ${x.j.at})`; }
+      if (t != null && (t0 == null || t < t0)) { t0 = t; bad = why; }
+    });
+    cwTrack(st, 'update', bad, t0, now, tok, () => cwKick(tok, 'update.yml', { max_minutes: '120' }), mail, fmt, did, '실거래 정기 수집(update.yml)', true);
+  }
+  // ② 오늘 모닝 브리핑 품질 검사가 보완·보류(05~19시만 — 추가 브리핑·보류 해제 발송이 20시 전이라)
+  const QA = bFetchJson(BRIEF_DATA + 'qa.json');
+  const qbad = QA && QA.date === date && (QA.mode === 'supplement' || QA.mode === 'hold') ? `브리핑 품질 검사 ${QA.mode}(${(QA.fail || []).join(',')})` : null;
+  if (qbad || st.brief) cwTrack(st, 'brief', qbad, cwAt(QA && QA.at) || now, now, tok, () => cwKick(tok, 'brief.yml', null), mail, fmt, did, '모닝 브리핑(brief.yml)', hh >= 5 && hh < 19);
+  save();
+  return did;
+}
+/* 하나의 재수집 일정: 최초 실패 시각(t0) 기준 1·3·6시간마다 한 번씩 다시 실행 요청. 6시간째에도 실패면 경보, 토큰 없으면 처음 본 때 경보, 회복되면 회복 메일 */
+function cwTrack(st, key, bad, t0, now, tok, kick, mail, fmt, did, label, canKick) {
+  let s = st[key];
+  if (!bad) {
+    if (s) { if (s.alert && !s.okMail) { if (mail(key + '-ok', `${label} 회복`, [`${fmt(s.t0)} 실패 뒤 ${fmt(now)} 정상으로 확인됐어요(재수집 요청 ${(s.kicks || []).length}번).`])) s.okMail = 1; else return; }
+      delete st[key]; did.push(key + ':ok'); }
+    return;
+  }
+  if (!s || (s.d && now - s.t0 > 24 * 3600000)) s = st[key] = { t0: t0, why: bad, done: [], kicks: [] };   // 하루 넘게 이어지면 새 일정
+  s.why = bad;
+  const due = CW_SLOTS.filter(h => s.done.indexOf(h) < 0 && now >= s.t0 + h * 3600000);
+  if (due.length) {
+    due.forEach(h => s.done.push(h));
+    const slot = due[due.length - 1];
+    if (tok && canKick) { const code = kick(); s.kicks.push({ h: slot, code: code }); did.push(`${key}:retry${slot}h:${code}`); }
+    else did.push(`${key}:skip${slot}h`);
+  }
+  if (!tok && !s.alert) {
+    if (mail(key + '-notok', `${label} 실패 — 자동 재수집 토큰 없음`, [`${fmt(s.t0)}부터 실패: ${bad}.`, '스크립트 속성 GH_WATCH_TOKEN 이 없어 자동으로 다시 실행하지 못해요. timing 저장소 Actions 에서 해당 작업을 Run workflow(수동 실행)해 주세요.'])) { s.alert = 'notok'; did.push(key + ':alert'); }
+  } else if (tok && !s.alert && now >= s.t0 + CW_SLOTS[CW_SLOTS.length - 1] * 3600000) {
+    if (mail(key + '-6h', `${label} 6시간째 실패 — 다음 정기 실행으로 넘김`, [`${fmt(s.t0)} 최초 실패 뒤 1·3·6시간 자동 재수집을 요청했지만 아직 실패예요: ${bad}.`,
+      `요청 기록: ${(s.kicks || []).map(k => k.h + '시간 뒤 ' + (k.code === 204 ? '접수' : k.code)).join(', ') || '없음'}.`, '다음 정기 실행으로 넘겨요. 제공처(국토부) 장애인지 timing Actions 실행 기록을 확인해 주세요.'])) { s.alert = '6h'; did.push(key + ':alert'); }
+  }
+}
+/* v80 아침 브리핑 자료 감시(예전 briefWatch 본문 — 05:40~11:00) */
+function briefWatchMorning() {
   const P = PropertiesService.getScriptProperties(), now = new Date(), date = ymd(now);
   const hm = Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm'), mins = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
   let st = parseJ(P.getProperty('BRIEF_WATCH'), null) || {};
@@ -4391,6 +4540,7 @@ function briefWatch() {
   const seen = ix ? '공개 자료 날짜 ' + String(ix.date || '없음') : '공개 자료 주소를 읽지 못했어요';
   const owner = Session.getEffectiveUser().getEmail(), mail = (sub, lines) => { try { MailApp.sendEmail(owner, `[${SITE_NAME} 운영] ${sub}`, lines.join('\n')); return true; } catch (e) { return false; } };
   if (ok) {
+    try { const QA = bFetchJson(BRIEF_DATA + 'qa.json'); if (QA && QA.date === date && QA.mode === 'hold' && bHoldAlert(QA, date)) did.push('qa-hold'); } catch (e) {}   // v84 차단을 7시 발송 전에 먼저 알림
     if (st.alert && !st.ok) {                             // 회복 메일이 실패하면 다음 실행에서 다시(보낸 뒤에만 st.ok 기록)
       if (mail(`모닝 브리핑 자료 회복 (${date})`, [`오늘(${date}) 브리핑 자료가 ${hm}에 확인됐어요.`, '아침 발송(7시·9시 실행)이 이 자료로 나가요. 이미 9시가 지났으면 발송기록 시트를 확인해 주세요.'])) { st.ok = hm; did.push('recovered'); }
     } else if (!st.ok) st.ok = hm;

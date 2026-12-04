@@ -476,7 +476,7 @@ function render(S, M){
   /* 새 매매 */
   h += `<section class="sec" aria-labelledby="h-t"><h2 id="h-t">${esc(B.windowText(w) || '새로 올라온')} 매매 <small>${v.n}건${v.more ? ` · 목록은 ${v.trades.length}건만` : ''}</small></h2>
     <p class="sub">국토교통부 실거래 공개 자료에 새로 보인 거래예요. 계약일은 그보다 앞설 수 있어요(신고 기한 30일).${S.cancels && !dn ? ` 같은 기간 해제(취소) 신고 ${S.cancels}건은 빼고 셌어요.` : ''}</p>
-    ${v.n ? list(B.sortMine(v.trades, apts), tradeLi, 8, 'lt') : `<div class="empty">${w.none ? '오늘은 국토부 자료를 새로 확인하지 못했어요. 내일 다시 알려 드려요.' : w.first ? '오늘부터 새로 올라오는 거래를 모아요.' : '새로 올라온 아파트 매매가 없어요.'}</div>`}</section>`;
+    ${v.n ? list(B.sortMine(v.trades, apts), tradeLi, 8, 'lt') : `<div class="empty">${esc(B.emptyTrade(w))}</div>`}</section>`;
   /* 최고가 대비 하락 */
   h += `<section class="sec" aria-labelledby="h-d"><h2 id="h-d">최근 2년 최고가보다 많이 내린 거래</h2><p class="sub">같은 단지·같은 평형의 최근 2년 최고가보다 10% 넘게 낮은 새 거래예요(직거래·원룸형 제외).</p>
     ${v.drops.length ? list(v.drops, tradeLi, 5, 'ld') : `<div class="empty">${w.none ? '오늘은 국토부 자료를 새로 확인하지 못했어요(거래 없음 아님).' : '이번에는 없어요.'}</div>`}</section>`;
