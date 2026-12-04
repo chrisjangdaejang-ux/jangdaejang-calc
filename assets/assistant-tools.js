@@ -1,0 +1,199 @@
+/* 집예보 AI 비서 '허용 도구 목록' — 혼합형 1단계(engine #141·#142).
+   언어모델 계획(assets/llm-gateway.js)은 이 목록에 있는 도구만, 정해진 인자 모양으로만 부를 수 있어요. 목록 밖 도구·이상한 인자는 거부해요(validate).
+   도구는 모두 이미 쓰고 있는 검증된 엔진을 그대로 불러요(새 계산식을 만들지 않음):
+     단지 찾기·최근 실거래·단지 비교 → assets/ask-core.js·mine-core.js(국토교통부 실거래)
+     양도세·취득세 → tax/tax-engine.js(calcCGT·acqTax) · 조정대상지역 → tax/adjusted-areas.js
+     대출 한도·이자 → assets/loan-core.js(limit) · 중개보수 → loan-core brokerSale
+     갈아타기 순자금 → 위 결과를 더하고 빼기만 · 규제(토지거래허가·투기과열) → assets/reg-zones.js
+     청약·재개발 단계 → assets/guide-core.js solve(길잡이와 같은 계산)
+   돌려주는 모양: { ok:true, value:{…}, basis:['근거'], asOf:'기준일', assume:['가정'], src:[{t, url}] } · 못 하면 { ok:false, why, need:[칸] }
+   금액 단위: 만원(세금 엔진 결과는 원 → 만원으로 바꿔 함께 둠). 브라우저 window.JDJ_ATOOLS, node require 둘 다. */
+(function (root) {
+  'use strict';
+  const req = p => (typeof require === 'function' ? require(p) : null);
+  const ISO = /^(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+  const YM = /^(19|20)\d\d-(0[1-9]|1[0-2])$/;
+  const YY = /^(19|20)\d\d$/;
+
+  /* ---------- 인자 모양 ---------- */
+  const T_ = {
+    str: v => typeof v === 'string' && v.trim().length >= 1 && v.length <= 40 && !/[<>{}]/.test(v),
+    money: v => Number.isInteger(v) && v > 0 && v < 10000000,
+    int: (v, s) => Number.isInteger(v) && v >= (s.min == null ? 0 : s.min) && v <= (s.max == null ? 999 : s.max),
+    when: v => typeof v === 'string' && (ISO.test(v) || YM.test(v) || YY.test(v)),
+    enum: (v, s) => (s.opts || []).indexOf(v) >= 0,
+    code: v => typeof v === 'string' && /^\d{5}$/.test(v),
+    danji: v => !!v && typeof v === 'object' && /^\d{5}$/.test(String(v.code || '')) && typeof v.apt === 'string' && v.apt.length <= 40
+  };
+  /* 도구 목록 — 이름: { t 쉬운 이름, args {이름: {type, req, …}}, run(args, E) } */
+  const TOOLS = {};
+  const won = (m) => { m = Math.round(+m || 0); const neg = m < 0; m = Math.abs(m); const e = Math.floor(m / 10000), r = m % 10000; return (neg ? '-' : '') + (e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`); };
+  const man = w => Math.round((+w || 0) / 10000);
+  const ymKo = ym => { const s = String(ym || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
+  const isoKo = iso => ISO.test(String(iso || '')) ? `${iso.slice(0, 4)}년 ${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일` : String(iso || '');
+  const lastDay = (y, m) => new Date(Date.UTC(+y, +m, 0)).getUTCDate();
+  /** 'YYYY'·'YYYY-MM'·'YYYY-MM-DD' → 날짜 + 가정 글(달만이면 그달 말일, 해만이면 그해 12월 31일 — 보유 기간을 짧게 잡는 쪽) */
+  function dateOf(v) {
+    if (ISO.test(v)) return { d: v, assume: '' };
+    if (YM.test(v)) { const d = `${v}-${String(lastDay(v.slice(0, 4), v.slice(5, 7))).padStart(2, '0')}`; return { d, assume: `산 날은 달만 알려 주셔서 그달 마지막 날(${isoKo(d)})로 계산했어요` }; }
+    if (YY.test(v)) return { d: `${v}-12-31`, assume: `산 날은 해만 알려 주셔서 그해 12월 31일로 계산했어요(보유 기간을 짧게 잡은 쪽이에요)` };
+    return { d: '', assume: '' };
+  }
+  const sdOf = code => /^11/.test(code) ? '서울' : /^41/.test(code) ? '경기' : /^28/.test(code) ? '인천' : '그 밖의 지역';
+
+  /* 단지 찾기: 이름 → 한 곳(시·군·구·동 함께) 또는 후보 여럿(되묻기) */
+  TOOLS.danji_find = { t: '단지 찾기', args: { name: { type: 'str', req: 1 } },
+    async run(a, E) {
+      const r = await E.findDanji(a.name);
+      const sg = c => (E.sggName && E.sggName(c)) || '';
+      if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name } };
+      if (!r.pick) return { ok: false, why: 'many', value: { name: a.name, cands: r.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), n: d.n })) } };
+      const d = r.pick;
+      return { ok: true, value: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), said: a.name, n: d.n },
+        basis: [`'${a.name}' → ${sg(d.code)} ${d.dong} ${d.apt}(국토교통부 실거래 신고 이름)`], asOf: E.dataAt || '', assume: r.dominant ? ['같은 이름 단지 중 거래가 가장 많은 곳으로 골랐어요'] : [], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+    } };
+
+  /* 최근 실거래: 단지 → 평형 하나(말한 평형, 없으면 84㎡대) 최근 3개월 중간값·최근 거래 3건·1년 범위 */
+  TOOLS.recent_trades = { t: '최근 실거래', args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
+    async run(a, E) {
+      const units = await E.loadUnits(a.danji.code);
+      const rows = (units || []).filter(u => u[0] === a.danji.code && u[1] === a.danji.dong && u[2] === a.danji.apt && (!a.danji.jibun || String(u[8]) === String(a.danji.jibun)));
+      if (!rows.length) return { ok: false, why: 'nodata' };
+      const band = E.A.pickBand({ bands: rows }, a.area ? { area: a.area } : null), u = rows.find(x => x[3] === band) || rows[0];
+      const sm = E.M.bandSummary(u, E.months), tr = E.M.trades(u).slice(0, 3);
+      if (!sm || !sm.price) return { ok: false, why: 'nodata' };
+      return { ok: true, value: { band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
+          last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]) },
+        basis: [`${a.danji.apt} ${u[3]} 최근 3개월 실거래 중간값 ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : ''].filter(Boolean),
+        asOf: `${ymKo(sm.at)} 실거래까지(자료 ${E.dataAt || ''})`, assume: [a.area ? '' : `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : ''].filter(Boolean),
+        src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+    } };
+
+  /* 단지 비교: 두 단지 최근 실거래 결과 → 나란히(같은 기준 줄만) */
+  TOOLS.danji_compare = { t: '단지 비교', args: { a: { type: 'danji', req: 1 }, b: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
+    async run(a, E) {
+      const x = await TOOLS.recent_trades.run({ danji: a.a, area: a.area }, E), y = await TOOLS.recent_trades.run({ danji: a.b, area: a.area }, E);
+      if (!x.ok || !y.ok) return { ok: false, why: 'nodata' };
+      const pct = c => c && c.pct != null ? `${c.pct >= 0 ? '+' : ''}${Math.round(c.pct * 1000) / 10}%` : '자료 부족';
+      const rows = [
+        ['위치', `${a.a.gu || ''} ${a.a.dong}`.trim(), `${a.b.gu || ''} ${a.b.dong}`.trim()],
+        ['평형', x.value.band, y.value.band],
+        ['최근 실거래(3개월 중간값)', won(x.value.price), won(y.value.price)],
+        ['1년 전보다', pct(x.value.ch1), pct(y.value.ch1)],
+        ['최근 1년 거래', `${x.value.cnt12}건`, `${y.value.cnt12}건`],
+        ['기준 달', ymKo(x.value.at), ymKo(y.value.at)]
+      ];
+      return { ok: true, value: { head: [a.a.apt, a.b.apt], rows, gap: y.value.price - x.value.price }, basis: ['두 단지 모두 국토교통부 실거래 같은 기준(최근 3개월 중간값)'], asOf: x.asOf, assume: x.assume.concat(y.assume), src: x.src };
+    } };
+
+  /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
+  TOOLS.transfer_tax = { t: '양도세', args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
+    rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, sale_date: { type: 'when' } },
+    run(a, E) {
+      if (a.rs_months == null && !a.live) return { ok: false, why: 'need', need: ['rs'] };
+      const ad = dateOf(a.acq), today = E.today, sd = a.sale_date ? dateOf(a.sale_date).d : today;
+      if (!ad.d || ad.d > sd) return { ok: false, why: 'bad', need: ['acq'] };
+      const D = (d1, d2) => Math.round((Date.parse(d2) - Date.parse(d1)) / 864e5);
+      const resM = a.rs_months != null ? a.rs_months : a.live === 'acq' ? Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)) : 0;
+      const adjAt = d => a.code && a.gu ? E.ADJ.isAdjusted(sdOf(a.code), a.gu, d) === true : false;
+      const p = { acqDate: ad.d, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: resM, living: resM > 0, houses: a.hh, acqAdj: adjAt(ad.d), adjAt,
+        saleDate: sd, salePrice: a.salep * 1e4, saleAdj: adjAt(sd) };
+      const r = E.T.calcCGT(p);
+      const ltd = r.ltdTable === 2 ? '보유+거주' : r.ltdTable === 1 ? '보유만' : '';
+      return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: r.exempt, heavy: r.heavy || 0, ltdRate: r.ltdRate || 0, ltdTable: r.ltdTable || 0, holdY: r.holdY, residY: r.residY, residM: resM, saleDate: sd, acqDate: ad.d, acqAdj: p.acqAdj, saleAdj: p.saleAdj },
+        basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 실제로 산 기간 ${Math.floor(resM / 12)}년${resM % 12 ? ` ${resM % 12}개월` : ''}`,
+          r.exempt === 'full' ? '1세대 1주택 비과세' : r.exempt === 'partial' ? `1세대 1주택 — 12억 원 넘는 부분만 과세 · 장기보유특별공제 ${Math.round(r.ltdRate * 100)}%(${ltd})` : r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p · 장기보유특별공제 없음` : `장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%${ltd ? `(${ltd})` : ''}`],
+        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: ['지금 시행 중인 법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, '필요경비(중개보수·수리비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요', p.acqAdj ? '살 때 조정대상지역이었어요(국토교통부 공고 이력)' : ''].filter(Boolean),
+        src: [{ t: '소득세법 제89·95·104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
+    } };
+
+  /* 취득세: tax-engine acqTax 그대로 */
+  TOOLS.acq_tax = { t: '취득세', args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] } },
+    run(a, E) {
+      const adj = a.code && a.gu ? E.ADJ.isAdjusted(sdOf(a.code), a.gu, E.today) === true : false;
+      const r = E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: a.over85 === 'y' });
+      return { ok: true, value: { total_won: r.total, total: man(r.total), rate: r.rate, heavy: !!r.heavy, why: r.why },
+        basis: [`세율 ${Math.round(r.rate * 10000) / 100}% — ${r.why}`, '지방교육세·농어촌특별세 포함'], asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.houses === 1 ? '산 뒤 우리 세대 집이 이 집 하나라고 보고 계산했어요' : ''].filter(Boolean),
+        src: [{ t: '지방세법 제11조·제13조의2(국가법령정보센터)', url: 'https://www.law.go.kr/법령/지방세법' }] };
+    } };
+
+  /* 대출 한도·매달 갚을 돈: loan-core limit 그대로. 소득을 모르면 소득 심사 전 최대(담보 비율·가격대 한도)만 */
+  TOOLS.loan_limit = { t: '대출 한도·이자', args: { price: { type: 'money', req: 1 }, income: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, debt: { type: 'money' }, rate: { type: 'int', min: 1, max: 15 } },
+    run(a, E) {
+      const L = E.L, own = a.own || 'none', rate = a.rate || 4;
+      const r = L.limit({ price: a.price, code: a.code, g: a.code ? undefined : (a.group || L.ANY_GROUP), own, income: a.income || 0, debt: a.debt || 0, rate });
+      const ab = Math.floor(Math.min(r.a, r.b)), noInc = !a.income;
+      const max = noInc ? ab : Math.floor(r.L);
+      const BY = { LTV: '담보 비율(LTV)', DSR: '소득 기준(DSR)', CAP: '가격대별 최대 금액', DTI: '소득 기준(DTI)', BAN: '대출 금지 규칙' };
+      const by = noInc ? (r.b < r.a ? 'CAP' : 'LTV') : r.by;
+      const pay = max > 0 ? Math.round(L.monthly ? L.monthly(max, rate, r.term) : r.pay) : 0;
+      const OWN = { none: '무주택', first: '생애 첫 집', one: '1주택(기존 집 처분 조건)' };
+      return { ok: true, value: { max, cashNeed: Math.max(0, a.price - max), by, ltv: r.ltv, ltvAmt: Math.floor(r.a), cap: isFinite(r.b) ? Math.floor(r.b) : null, dsr: noInc ? null : Math.floor(r.d), pay, term: r.term, rate, group: r.g, noIncome: noInc, incomeNeed: r.incomeNeed || 0 },
+        basis: [`한도를 정하는 규칙: ${BY[by] || by}`, `담보 비율 ${Math.round(r.ltv * 100)}% → ${won(Math.floor(r.a))}`, isFinite(r.b) ? `가격대별 최대 ${won(Math.floor(r.b))}` : '', noInc ? '' : `소득 기준(DSR) ${won(Math.floor(r.d))}`].filter(Boolean),
+        asOf: `대출 규칙 기준일 ${L.R.ASOF} · 규제지역 ${L.R.REG_CHECKED}`, assume: [OWN[own] + ' 기준', `금리 연 ${rate}%${a.rate ? '' : '(가정)'} · ${r.term}년 원리금 균등`, noInc ? '연 소득을 몰라 소득 심사 전 최대예요 — 소득에 따라 더 줄 수 있어요' : '', a.debt ? '' : '다른 대출은 없다고 봤어요'].filter(Boolean),
+        src: [{ t: '금융위원회 가계부채 관리방안·은행업감독규정', url: 'https://www.fsc.go.kr/' }] };
+    } };
+
+  /* 갈아타기 순자금: 판 돈 − 세금 − 중개보수 − 갚을 대출 = 손에 남는 돈 → 살 집 + 취득세 + 중개보수 − 대출 = 필요한 내 돈 → 부족/여유 */
+  TOOLS.switch_funds = { t: '갈아타기 순자금', args: { sale: { type: 'money', req: 1 }, tax: { type: 'int', min: 0, max: 9999999, req: 1 }, debt: { type: 'int', min: 0, max: 9999999 }, buy: { type: 'money', req: 1 }, buy_tax: { type: 'int', min: 0, max: 9999999, req: 1 }, loan: { type: 'int', min: 0, max: 9999999, req: 1 }, cash: { type: 'int', min: 0, max: 9999999 } },
+    run(a, E) {
+      const fs = E.L.brokerSale(a.sale).broker, fb = E.L.brokerSale(a.buy).broker;
+      const net = Math.round(a.sale - a.tax - fs - (a.debt || 0));
+      const need = Math.round(a.buy + a.buy_tax + fb);
+      const own = Math.round(net + (a.cash || 0));
+      const gap = Math.round(own + a.loan - need);   // + 여유, − 부족
+      return { ok: true, value: { net, sellFee: Math.round(fs), buyFee: Math.round(fb), need, own, loan: a.loan, gap },
+        basis: [`손에 남는 돈 = 판 돈 ${won(a.sale)} − 양도세 ${won(a.tax)} − 중개보수 ${won(fs)}${a.debt ? ` − 갚을 대출 ${won(a.debt)}` : ''}`, `필요한 돈 = 살 집 ${won(a.buy)} + 취득세 ${won(a.buy_tax)} + 중개보수 ${won(fb)}`, `${gap >= 0 ? '여유' : '부족'} = 손에 남는 돈${a.cash ? ' + 가진 현금' : ''} + 대출 − 필요한 돈`],
+        asOf: '', assume: [a.debt ? '' : '지금 집에 갚을 대출은 없다고 봤어요', '중개보수는 법정 상한(부가세 포함)이에요 — 협의로 줄 수 있어요', '이사·등기·수리 비용은 따로예요'].filter(Boolean),
+        src: [{ t: '공인중개사법 시행규칙 제20조·서울특별시 조례(중개보수 상한)', url: 'https://www.law.go.kr/' }] };
+    } };
+
+  /* 규제 확인: 그 구·동이 오늘 조정대상지역·투기과열지구·토지거래허가구역인지(reg-zones 표 그대로) */
+  TOOLS.reg_check = { t: '규제 확인', args: { code: { type: 'code', req: 1 }, dong: { type: 'str' } },
+    run(a, E) {
+      const R = E.REG, s = R.status(a.code, E.today), th = R.thpRows(a.code, E.today, a.dong || '');
+      const thp = th.apt || th.dong || null, so = thp && R.srcOf ? R.srcOf(thp) : null;
+      return { ok: true, value: { adj: s.adj === true, ovh: s.ovh === true, thp: thp ? { from: thp.f, until: thp.until || null, sub: thp.sub } : null },
+        basis: [s.adj === true ? '조정대상지역' : '', s.ovh === true ? '투기과열지구' : '', thp ? `토지거래허가구역(${thp.sub}, ${isoKo(thp.f)}부터${thp.until ? ` ${isoKo(thp.until)}까지 지정` : ''})` : ''].filter(Boolean),
+        asOf: R.basis(), assume: [], src: so ? [{ t: so.nm, url: so.url }] : [] };
+    } };
+
+  /* 청약·재개발 단계: 길잡이 계산(guide-core solve) 그대로 — 카드 숫자를 값으로 */
+  function viaSolve(id, a, E) {
+    const sc = (E.SC || []).find(x => x.id === id); if (!sc || !E.G) return { ok: false, why: 'nosolver' };
+    const r = E.G.solve(sc, a, E);
+    if (!r || r.err) return { ok: false, why: 'fail' };
+    if (r.need) return { ok: false, why: 'need', need: r.need };
+    return { ok: true, value: { head: r.head, nums: (r.nums || []).slice(0, 4) }, basis: (r.nums || []).slice(0, 3).map(n => `${n.k}: ${n.v}`), asOf: r.asOf || '', assume: r.note ? [r.note] : [], src: (r.src || []).map(k => ({ t: k })) };
+  }
+  TOOLS.chungyak = { t: '청약', args: { birth: { type: 'when' }, married: { type: 'when' }, homeown: { type: 'enum', opts: ['y', 'n'] }, deps: { type: 'int', min: 0, max: 9 }, accd: { type: 'when' }, csido: { type: 'str' } },
+    run: (a, E) => viaSolve('cy_where', a, E) };
+  TOOLS.redev_stage = { t: '재개발 단계', args: { stage: { type: 'enum', opts: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], req: 1 } },
+    run: (a, E) => viaSolve('redev_stage', a, E) };
+
+  const NAMES = Object.keys(TOOLS);
+
+  /* ---------- 확인 ---------- */
+  /** 인자 하나 확인 → true/false */
+  function argOk(spec, v) { const f = T_[spec.type]; return !!f && f(v, spec); }
+  /** 도구 부르기 하나 확인: 목록 밖·필수 인자 없음·모양 틀림 → {ok:false, why} · 모르는 인자 이름은 버림 */
+  function checkCall(c) {
+    if (!c || typeof c !== 'object' || typeof c.tool !== 'string') return { ok: false, why: 'shape' };
+    const T = TOOLS[c.tool]; if (!T || !Object.prototype.hasOwnProperty.call(TOOLS, c.tool)) return { ok: false, why: 'tool', tool: String(c.tool).slice(0, 40) };
+    const args = {}, bad = [];
+    for (const [k, v] of Object.entries(c.args || {})) { if (!T.args[k]) continue; if (v == null) continue; if (argOk(T.args[k], v)) args[k] = v; else bad.push(k); }
+    const miss = Object.keys(T.args).filter(k => T.args[k].req && args[k] == null);
+    if (bad.length || miss.length) return { ok: false, why: 'args', bad, miss, tool: c.tool };
+    return { ok: true, call: { id: String(c.id || c.tool).slice(0, 20), tool: c.tool, args } };
+  }
+  /** 도구 실행(확인 뒤) → 결과. 엔진 오류는 {ok:false, why:'fail'} */
+  async function run(call, E) {
+    const ck = checkCall(call); if (!ck.ok) return Object.assign({ ok: false }, ck);
+    try { const r = await TOOLS[ck.call.tool].run(ck.call.args, E); return Object.assign({ tool: ck.call.tool }, r); }
+    catch (e) { return { ok: false, why: 'fail', tool: ck.call.tool }; }
+  }
+
+  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_ATOOLS = API;
+})(typeof window !== 'undefined' ? window : globalThis);

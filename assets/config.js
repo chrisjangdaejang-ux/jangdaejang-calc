@@ -71,6 +71,9 @@
      false 면 assistant/ 는 '준비 중'만 보이고(검색 제외) 첫 화면·메뉴·사이트맵 어디에도 링크가 없어요. 고른 것·일정은 이 기기 안에만 저장(서버 전송 없음).
      대표 미리 보기: assistant/ 주소 끝에 ?preview=assistant 를 붙여 한 번 열면 그 기기에서만 보여요(끄기 ?preview=off). 설계: 비공개 엔진 docs/collab/37-ai-assistant-launch.md(#162).
      2단계(2026-12-04): 앱 안 채팅 — 비서가 먼저 말 걸기 + 동의한 사람만 기기 안 기억(assets/amem.js) + 알림(assets/asst-push.js·sw.js push).
+   ASSISTANT_LLM: 내 비서 혼합형(engine #141·#142) — 복잡한 문장만 '무엇을 계산할지 계획'을 언어모델 창구(assets/llm-gateway.js)에 묻고, 숫자는 집예보 계산 도구(assets/assistant-tools.js)로만.
+     'mock' = 시험용 모의 응답(기기 안에서 끝, 바깥 전송·비용 0원 — 내 비서 미리 보기에서만 씀) · 'off' = 끔(자체 길잡이만).
+     실제 공급자('a'·'b')는 대표 별도 승인(#144 비용 · #145 개인정보) + 열쇠 등록 전에는 동작하지 않아요(빈 껍데기). 일반 공개 화면에서는 이 값과 상관없이 쓰지 않아요.
    PUSH_PUBLIC_KEY: 웹 푸시 공개 열쇠(VAPID public key — 공개해도 되는 값). 비어 있으면 서버(action=pushKey, 스크립트 속성 VAPID_PUBLIC_KEY)에서 읽고, 그것도 없으면 '알림 받기'는 준비 중·시험 알림만.
      비밀 열쇠(VAPID_PRIVATE_KEY)는 GitHub Secrets 에만 — 이 파일·화면에는 절대 넣지 않아요.
      일반 공개는 대표 승인 뒤(엔진 37 문서 4장). 2단계(웹 푸시·메일 선택)는 서버 설정과 개인정보처리방침 항목이 함께 필요해요.
@@ -97,6 +100,7 @@ window.JDJ_SITE = {
   VOICE_ENABLED: false,
   LAND_ENABLED: true,
   ASSISTANT_ENABLED: false,
+  ASSISTANT_LLM: 'mock',
   PUSH_PUBLIC_KEY: '',
   LAB_ENABLED: true,
   BILLING_OPEN: false,

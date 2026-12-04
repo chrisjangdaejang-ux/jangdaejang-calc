@@ -982,6 +982,15 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const prev = LOG.slice();
       if (t && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t) }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
+      /* 혼합 비서(o.hybrid — 내 비서 미리 보기만): 여러 조건·두 단지·금액 여러 개·조건 정정은 계획(언어모델 창구) + 집예보 계산 도구로 먼저.
+         못 하면(꺼짐·한도·실패·모르는 문장) null → 아래 자체 경로 그대로(engine #142) */
+      if (o.hybrid && t && qv === undefined) {
+        let H = null;
+        LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, turns: prev.filter(m => m && m.t && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t })) }); } catch (e) { H = null; }
+        LOG.pop();
+        if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
+      }
       const mem = memory(IX);
       if (!ST || !ST.id || ST.done && qv === undefined) {
         const s0 = C().chatStart(t, D, ctx, mem);

@@ -1,0 +1,167 @@
+/* 집예보 AI 비서 '언어모델 연결 창구' — 혼합형 1단계(engine #141·#142, 대표 승인 2026-12-04 10:53).
+   하는 일: 비서가 복잡한 문장(여러 조건·두 단지·조건 정정)을 받았을 때 '무엇을 계산할지 계획(JSON)'만 언어모델에게 받아 와요.
+     숫자·세금·법률·예측은 언어모델이 만들지 않아요 — 계획에 적힌 도구(assets/assistant-tools.js 허용 목록)를 집예보 계산 엔진이 실행하고,
+     답의 숫자는 모두 그 결과(값·근거·기준일·가정)에서만 나와요(assets/assistant-hybrid.js).
+   지금 상태(대표 별도 승인 전 — #144 비용 · #145 개인정보):
+     - 기본 공급자 = 'mock'(시험용 모의 응답, 기기 안에서 끝나고 바깥으로 아무것도 보내지 않음, 비용 0원).
+     - 실제 공급자 어댑터('a'·'b')는 빈 껍데기예요. 열쇠(키)와 대표 승인 표시가 없으면 동작하지 않고, 이 파일에는 바깥으로 보내는 코드가 없어요.
+   공통 처리(공급자와 상관없이 창구에서):
+     1) 보내기 전 개인정보 가리기 — guide-core aiMask(전화·메일·주민번호·주소 번지·동호수·'이름은 ○○') + 이름·호칭('저는 ○○', '○○ 씨/님')
+     2) 요청별 토큰·비용 상한(값 자리: LIMITS) · 하루 비용 상한 — 넘으면 보내지 않고 자체 경로로
+     3) 꺼짐·키 없음·한도 초과·시간 초과·응답 이상이면 { ok:false, why } → 부르는 쪽이 기존 자체 경로(guide-core 길잡이)로 자동 대체
+   브라우저 window.JDJ_LLM, node require 둘 다. 시험: node tools/assistant-hybrid-test.js */
+(function (root) {
+  'use strict';
+  const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
+
+  /* ---------- 상한(값 자리 — 실제 연결 전 대표 승인 때 확정) ----------
+     maxIn·maxOut: 한 번에 보내는·받는 글 조각(토큰) 상한 · maxWon: 한 번 비용 상한(원) · dayWon: 기기 하루 비용 상한(원) · ms: 기다리는 시간 */
+  const LIMITS = { maxIn: 3000, maxOut: 800, maxWon: 15, dayWon: 300, ms: 9000, turns: 6 };
+  /* 공급자별 단가(1백만 토큰당 달러) — 실제 값은 연결 승인 때 공식 요금표로 다시 확인(engine docs/collab/37 13장). mock 은 0 */
+  const PRICE = { mock: { in: 0, out: 0 }, a: { in: 1, out: 5 }, b: { in: 0.4, out: 1.6 } };
+  const USD = 1450;   // 1달러 = 1,450원 가정(37 문서 9장과 같은 값)
+
+  /* ---------- 개인정보 가리기 ---------- */
+  /** 보내기 전 가리기: aiMask(서버와 같은 규칙) + 이름·호칭 */
+  function mask(text, n) {
+    const G = GC();
+    let t = G ? G.aiMask(text, n || 1000) : String(text || '').slice(0, n || 1000);
+    t = t.replace(/(저는|전|제가|나는|난)\s+[가-힣]{2,4}(입니다|이에요|예요|이고|인데|라고|고|이며|임)(?=[\s.,!?]|$)/g, '$1 ○○$2')
+      .replace(/(^|[\s(])[가-힣]{2,4}\s?(씨|님)(?=[이가은는을를께에도의\s.,!?]|$)/g, '$1○○$2')
+      .replace(/\d{2,3}\s*동\s*\d{3,4}\s*호|\d{3,4}\s*호(?!선)/g, '○동 ○호')
+      .replace(/(주민|여권|운전면허|계좌)\s*(등록)?\s*번호\s*[:은는]?\s*[\d-]{6,}/g, '$1번호 [가림]');
+    return t;
+  }
+
+  /* ---------- 토큰·비용 어림 ---------- */
+  /** 글 길이로 토큰 어림(한글은 글자당 1토큰 정도로 넉넉히, 영문·숫자는 4글자당 1) */
+  function tokens(s) {
+    const t = typeof s === 'string' ? s : JSON.stringify(s || '');
+    const ko = (t.match(/[가-힣]/g) || []).length;
+    return Math.ceil(ko + (t.length - ko) / 4);
+  }
+  function wonOf(provider, tin, tout) { const p = PRICE[provider] || PRICE.a; return Math.round(((tin * p.in + tout * p.out) / 1e6) * USD * 100) / 100; }
+
+  /* ---------- 공급자 어댑터 ----------
+     모양: { id, ready(cfg) → true/false, plan(req, cfg) → Promise<계획 JSON 또는 글> }
+     계획 JSON 모양(허용 도구만 — 창구 밖에서 assistant-tools.js validate 가 다시 확인):
+       { goal: 'switch'|'loan'|'fill'|'correct'|'none', say: '한두 문장(숫자 없이)', slots: {이름: 값}, calls: [{ id, tool, args }], ask: ['칸 이름'] } */
+  const ADAPTERS = {};
+  /* 실제 공급자 빈 껍데기 — 열쇠와 대표 승인 표시(cfg.approved === true)가 있어야만 준비됨. 보내는 코드는 승인 뒤 따로 넣어요(지금은 없음) */
+  function shell(id) {
+    return { id, real: true, ready: cfg => !!(cfg && cfg.key && cfg.approved === true), plan: () => Promise.reject(new Error('not_connected')) };
+  }
+  ADAPTERS.a = shell('a');
+  ADAPTERS.b = shell('b');
+
+  /* 모의(가짜) 언어모델 — 실제 모델이 돌려줄 '계획 JSON'을 시나리오별로 미리 정해 둔 것. 바깥 전송 없음·비용 0.
+     script(시험용): 함수(req) 또는 계획 목록 — 차례로 돌려줘요(숫자를 지어내는 계획·이상한 도구 등 일부러 틀린 응답 시험) */
+  function mockAdapter() {
+    const A = { id: 'mock', real: false, script: null, calls: 0, last: null,
+      ready: () => true,
+      plan(req) {
+        A.calls++; A.last = req;
+        if (typeof A.script === 'function') return Promise.resolve(A.script(req));
+        if (Array.isArray(A.script) && A.script.length) return Promise.resolve(A.script.shift());
+        return Promise.resolve(mockPlan(req));
+      } };
+    return A;
+  }
+  /* 모의 계획: 가린 문장만 보고 정해진 모양으로 — 숫자 칸은 문장에 적힌 금액을 그대로 옮기기만(창구 밖에서 다시 확인) */
+  const NAME_CUT = /(아파트|단지를|단지는|을|를|은|는|이|가)$/;
+  function cleanName(s) { let t = String(s || '').replace(/[?!.,]/g, ' ').trim().split(/\s+/).slice(-3).join(' '); t = t.replace(/\s*(아파트)$/, ''); while (NAME_CUT.test(t) && t.length > 2 && !/단지$/.test(t)) t = t.replace(NAME_CUT, ''); return t.trim(); }
+  function josa(w, pair) { const [a, b] = pair.split('/'), c = w.charCodeAt(w.length - 1), j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0; return w + (pair === '으로/로' ? (j && j !== 8 ? a : b) : j ? a : b); }
+  function mockPlan(req) {
+    const G = GC(), t = String((req && req.text) || ''), flat = t.replace(/\s/g, ''), pend = (req && req.pending) || null;
+    const money = G ? G.extract(t, { today: req && req.today }).money : {};
+    /* ① 'A 팔고 B 사려는데' — 두 단지 갈아타기 */
+    const sw = /^(.*?)\s*(팔고|팔아서|매도하고|처분하고)\s*(.*?)\s*(사려|사고\s*싶|살까|사면|매수|사도|사는|갈아타|로\s*옮|으로\s*옮)/.exec(t);
+    if (sw) {
+      const sell = cleanName(sw[1]), buy = cleanName(sw[3]);
+      if (sell && buy) {
+        const slots = { sell_name: sell, buy_name: buy };
+        if (money.salep) slots.salep = money.salep;
+        return { goal: 'switch', say: `${josa(sell, '을/를')} 팔고 ${josa(buy, '으로/로')} 옮기는 계획이군요. 두 단지 최근 거래와 세금, 대출을 차례로 계산해 볼게요.`, slots,
+          calls: [{ id: 's', tool: 'danji_find', args: { name: sell } }, { id: 'b', tool: 'danji_find', args: { name: buy } },
+            { id: 'sp', tool: 'recent_trades', args: { danji: '$s' } }, { id: 'bp', tool: 'recent_trades', args: { danji: '$b' } }],
+          ask: ['acq', 'acqp', 'hh', 'rs'] };
+      }
+    }
+    /* ② '9억 집 사려는데 연봉 7천이면 대출 얼마' — 금액 역할을 문맥으로(집 앞 금액 = 집값, 연봉 뒤 금액 = 소득) */
+    if (/(대출|주담대|빌릴|한도)/.test(flat) && /(연봉|소득|월급)/.test(flat)) {
+      const mm = G ? G.moneys(t) : [], slots = {};
+      for (const m of mm) {
+        const after = t.slice(m.i + m.s.length, m.i + m.s.length + 6).replace(/\s/g, ''), before = t.slice(Math.max(0, m.i - 6), m.i).replace(/\s/g, '');
+        if (/(연봉|소득|월급)\S{0,2}$/.test(before)) slots.income = m.v;
+        else if (/^(짜리)?(집|아파트|주택|빌라)/.test(after) || /(집값|매매가)\S{0,2}$/.test(before)) slots.price = m.v;
+      }
+      return { goal: 'loan', say: '집값과 연 소득으로 받을 수 있는 대출을 계산해 볼게요.', slots, calls: [], ask: ['own', 'region'] };
+    }
+    /* ③ 앞 대화에 이어서: 빠진 조건 채우기·조건 정정('아 거주는 5년이었어') */
+    if (pend && pend.goal === 'loan') {
+      const slots = {}, ex = G ? G.extract(t, { today: req && req.today }) : {};
+      if (/서울/.test(flat)) slots.region = '서울'; else if (/비규제/.test(flat)) slots.region = '비규제'; else if (ex.region) slots.region = ex.region.name.split(' ').pop();
+      if (/(생애최초|첫집|생애첫|처음집)/.test(flat)) slots.own = 'first'; else if (/무주택/.test(flat)) slots.own = 'none';
+      if (money.income) slots.income = money.income; if (money.price) slots.price = money.price;
+      if (Object.keys(slots).length) return { goal: 'fill', say: '알려 주신 조건으로 다시 맞춰 볼게요.', slots, calls: [], ask: [] };
+    }
+    if (pend && pend.goal) {
+      const slots = {}, ym = /(20\d\d)\s*년\s*(?:(\d{1,2})\s*월)?/.exec(t);
+      if (ym) slots.acq = ym[2] ? `${ym[1]}-${String(ym[2]).padStart(2, '0')}` : ym[1];
+      if (money.acqp) slots.acqp = money.acqp; else if (money.price && /(샀|산|매수|구입|취득)/.test(flat)) slots.acqp = money.price;
+      if (money.salep) slots.salep = money.salep; else if (money.price && /(팔|매도)/.test(flat) && !/(샀|산값|매수|구입)/.test(flat)) slots.salep = money.price;
+      if (money.income) slots.income = money.income;
+      if (/(하나|한채|1채|1주택|이것만|그것만|이집만|이거하나)/.test(flat)) slots.hh = 1; else { const h = /(\d)\s*(채|주택)/.exec(t) || (/(두|세)\s*채/.exec(t) ? { 1: { 두: 2, 세: 3 }[/(두|세)\s*채/.exec(t)[1]] } : null); if (h) slots.hh = Math.min(3, +h[1]); }
+      const ry = /(거주|살았|살았던|실거주|산\s*기간)\D{0,8}?(\d{1,2})\s*년/.exec(t) || /(\d{1,2})\s*년\s*(동안\s*)?(거주|살았|실거주)/.exec(t);
+      if (ry) slots.rs_years = +(ry[2] && /\d/.test(ry[2]) ? ry[2] : ry[1]);
+      else if (/(쭉살|계속살|줄곧살|산날부터살|들어가살)/.test(flat)) slots.rs = 'acq';
+      else if (/(안살|살지않|거주안|세줬|전세줬|월세줬)/.test(flat)) slots.rs = 'none';
+      const correct = /(아니|정정|잘못|다시|였어|이었어|였어요|이었어요|었어|맞아|바꿔)/.test(flat);
+      if (Object.keys(slots).length) return { goal: correct ? 'correct' : 'fill', say: correct ? '말씀하신 조건으로 고쳐서 다시 계산할게요.' : '알려 주신 조건으로 이어서 계산할게요.', slots, calls: [], ask: [] };
+    }
+    return { goal: 'none' };
+  }
+  ADAPTERS.mock = mockAdapter();
+
+  /* ---------- 창구 ---------- */
+  /** cfg: { on, provider('mock'|'a'|'b'), key, approved, limits, spent(기기 오늘 쓴 비용 — 부르는 쪽이 보관) }
+      plan(req) → Promise<{ ok:true, plan, provider, tin, tout, won, sent(보낸 글) } | { ok:false, why:'off'|'nokey'|'limit'|'day'|'fail'|'timeout'|'bad' }> */
+  function create(cfg) {
+    cfg = Object.assign({ on: false, provider: 'mock' }, cfg || {});
+    const lim = Object.assign({}, LIMITS, cfg.limits || {});
+    const st = { spent: +cfg.spent || 0, log: [] };
+    const note = (r) => { st.log.push({ at: Date.now(), ok: r.ok, why: r.why || '', won: r.won || 0 }); if (st.log.length > 50) st.log.shift(); return r; };
+    function build(req) {
+      /* 보내는 것: 가린 새 문장 · 가린 최근 대화 몇 줄 · 이어서 묻는 중이면 고민 종류와 아직 필요한 칸 이름 · 허용 도구 이름 · 기준일.
+         보내지 않는 것: 기기 번호·로그인 정보·관심 단지 목록·내 일정·위치 */
+      const turns = (req.turns || []).slice(-lim.turns).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, 200) }));
+      return { text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
+        tools: (req.tools || []).slice(0, 20), today: req.today || '' };
+    }
+    async function plan(req) {
+      if (!cfg.on) return note({ ok: false, why: 'off' });
+      const ad = ADAPTERS[cfg.provider];
+      if (!ad) return note({ ok: false, why: 'off' });
+      if (!ad.ready(cfg)) return note({ ok: false, why: 'nokey' });
+      const body = build(req || {}), tin = tokens(body) + 600;   // 600 = 지침·도구 설명 몫(어림)
+      if (tin > lim.maxIn) return note({ ok: false, why: 'limit' });
+      const est = wonOf(cfg.provider, tin, lim.maxOut);
+      if (est > lim.maxWon) return note({ ok: false, why: 'limit' });
+      if (st.spent + est > lim.dayWon) return note({ ok: false, why: 'day' });
+      let out;
+      try { out = await Promise.race([ad.plan(body, cfg), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), lim.ms))]); }
+      catch (e) { return note({ ok: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'fail' }); }
+      if (typeof out === 'string') { try { out = JSON.parse(out); } catch (e) { return note({ ok: false, why: 'bad' }); } }
+      if (!out || typeof out !== 'object' || Array.isArray(out)) return note({ ok: false, why: 'bad' });
+      const tout = tokens(out);
+      if (tout > lim.maxOut) return note({ ok: false, why: 'limit' });
+      const won = wonOf(cfg.provider, tin, tout); st.spent += won;
+      return note({ ok: true, plan: out, provider: cfg.provider, tin, tout, won, sent: body });
+    }
+    return { plan, build, cfg, limits: lim, state: st, adapter: () => ADAPTERS[cfg.provider] || null };
+  }
+
+  const API = { create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_LLM = API;
+})(typeof window !== 'undefined' ? window : globalThis);

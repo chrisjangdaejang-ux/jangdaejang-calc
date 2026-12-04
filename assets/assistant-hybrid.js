@@ -1,0 +1,318 @@
+/* 집예보 AI 비서 혼합형 흐름(하네스) — 1단계(engine #141·#142·#162, 대표 승인 2026-12-04 10:53 '자체 데이터·계산 도구 + 언어모델 혼합').
+   순서: ① 고르기(route) — 단순한 질문은 지금처럼 자체 길잡이(guide-core, 비용 0원)로, 여러 조건·두 단지·금액 여러 개·조건 정정·이어지는 답만 혼합 경로로
+         ② 계획 받기 — assets/llm-gateway.js(가린 문장만, 지금은 모의 응답) → { goal, say, slots, calls }
+         ③ 확인 — 목표·칸 이름이 정해진 것인지, 금액·날짜가 사용자가 실제로 적은 값인지(지어낸 숫자는 버림), 도구가 허용 목록(assets/assistant-tools.js)에 있는지
+         ④ 실행 — 허용 도구로 실제 계산(값·근거·기준일·가정) · 계획이 빠뜨린 필수 계산은 정해진 순서로 채움
+         ⑤ 답 만들기 — 숫자는 모두 ④ 결과에서만. 언어모델 문장(say)은 숫자·권유 말이 든 문장을 통째로 빼고 앞머리 한 줄로만 씀
+      실패·한도·꺼짐이면 null 을 돌려줘 부르는 쪽(guide.js mountChat)이 기존 자체 경로로 그대로 답해요.
+   대화 상태(hst — 이 휴대폰 안 대화 줄 meta 에만): { goal, slots, need, texts(이번 상담에서 사용자가 적은 문장 — 숫자 확인용), last, at }
+   브라우저 window.JDJ_HYBRID, node require 둘 다. 시험: node tools/assistant-hybrid-test.js */
+(function (root) {
+  'use strict';
+  const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
+  const TL = () => root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
+  const GOALS = ['switch', 'loan', 'fill', 'correct', 'none'];
+  /* 칸 이름 → 모양(지어낸 값을 막는 확인 규칙의 종류) */
+  const SLOT = { sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area' };
+  const NEED_KO = { acq: '산 때', acqp: '산 가격', hh: '우리 세대 집 수', rs: '실제로 산 기간', price: '집값', income: '연 소득' };
+  const won = m => TL().won(m);
+  const flatOf = s => String(s || '').replace(/\s/g, '');
+  /** 조사: J('은마', '을/를') → '은마를' · '으로/로'는 ㄹ 받침이면 '로' */
+  function J(w, pair) {
+    w = String(w || ''); const [a, b] = pair.split('/'), c = w.charCodeAt(w.length - 1);
+    const jong = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0;
+    return w + (pair === '으로/로' ? (jong && jong !== 8 ? a : b) : jong ? a : b);
+  }
+
+  /* ---------- ① 고르기 ---------- */
+  const SELLBUY = /(팔고|팔아서|매도하고|처분하고)(?!나서)[^|]{0,40}?(사려|사고싶|살까|사면|매수|사도|사는|갈아|옮)/;
+  const SLOTW = /(거주|살았|살고|실거주|보유|샀|산\s*가격|산\s*값|연봉|소득|집값|채|주택|팔|매도|대출|현금|하나)/;
+  /** info: { guideBusy 길잡이가 되묻는 중, ruleTop 규칙 고민 id, ruleScore } → true 면 혼합 경로 */
+  function route(text, hst, info) {
+    info = info || {};
+    const t = String(text || '').trim(), f = flatOf(t), G = GC();
+    if (t.length < 2 || t.length > 400) return false;
+    const live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
+    if (live && (hst.need || []).length) return true;                        // 이어지는 답
+    if (live && SLOTW.test(f) && t.length <= 60) return true;                  // 조건 정정('아 거주는 5년이었어')
+    if (info.guideBusy) return false;                                         // 길잡이가 묻는 중이면 그 흐름 그대로
+    if (SELLBUY.test(f)) return true;                                         // 팔고 사기(두 단지)
+    if (G && G.moneys(t).length >= 2) return true;                            // 금액 둘 이상 — 역할 오인 위험(#143)
+    if (!info.ruleTop && t.length >= 8) return true;                          // 규칙이 못 알아들음
+    return false;
+  }
+
+  /* ---------- ③ 확인: 지어낸 값 막기 ---------- */
+  const HH_W = [[/(하나|한채|1채|1주택|이거하나|이집만|이것만)/, 1], [/(두채|2채|2주택)/, 2], [/(세채|3채|3주택|네채|4채)/, 3]];
+  /** 칸 값 v 가 사용자가 적은 문장들(texts)에 실제로 있는지 */
+  function grounded(k, v, texts, ctx) {
+    const G = GC(), kind = SLOT[k], all = (texts || []).join(' \n '), f = flatOf(all);
+    if (!kind || v == null || v === '') return false;
+    if (kind === 'money') { const n = Math.round(+v); if (!(n > 0 && n < 1e7)) return false; return (texts || []).some(t => G.moneys(t).some(m => m.v === n)); }
+    if (kind === 'name') { const s = flatOf(v).replace(/아파트$/, ''); return s.length >= 2 && s.length <= 30 && f.indexOf(s) >= 0; }
+    if (kind === 'when') { const m = /^(20\d\d|19\d\d)(?:-(\d\d))?(?:-(\d\d))?$/.exec(String(v)); if (!m) return false; const ds = all.match(/\d+/g) || []; return ds.some(d => d === m[1] || (d.length === 2 && '20' + d === m[1])) && (!m[2] || ds.some(d => +d === +m[2])) && (!m[3] || ds.some(d => +d === +m[3])); }
+    if (kind === 'hh') { const n = +v; if (!(n >= 1 && n <= 3)) return false; return HH_W.some(([re, h]) => h === n && re.test(f)) || new RegExp('(^|\\D)' + n + '\\s*(채|주택)').test(all); }
+    if (kind === 'rs') return v === 'acq' ? /(쭉|계속|줄곧|산날부터|들어가살|살고있|지금살)/.test(f) : v === 'none' ? /(안살|살지않|거주안|세줬|세를줬|전세줬|월세줬|세입자)/.test(f) : false;
+    if (kind === 'years') { const n = +v; return Number.isInteger(n) && n >= 0 && n <= 60 && new RegExp('(^|\\D)' + n + '\\s*년').test(all); }
+    if (kind === 'own') return v === 'none' ? /무주택|집없/.test(f) : v === 'first' ? /(생애최초|첫집|생애첫|처음집)/.test(f) : v === 'one' ? /(1주택|한채|집이있|집있)/.test(f) : false;
+    if (kind === 'area') { const n = +v; return n >= 20 && n <= 300 && (all.match(/\d+/g) || []).some(d => +d === n || Math.round(+d * 2.48) === n); }
+    return false;
+  }
+  /** 계획 다듬기 → { goal, say, slots(믿을 값만), calls(허용 목록 통과한 것만), dropped:[버린 칸], rejected:[거부한 도구] } · 쓸 수 없으면 null */
+  function sanitize(plan, texts, ctx) {
+    const G = GC(), T = TL();
+    if (!plan || typeof plan !== 'object' || GOALS.indexOf(plan.goal) < 0) return null;
+    const out = { goal: plan.goal, say: '', slots: {}, calls: [], dropped: [], rejected: [] };
+    if (plan.say) {
+      /* 단지 이름 속 숫자('잠실주공5단지')는 숫자로 보지 않게 — 사용자가 적은 이름만 잠깐 바꿔 두고 숫자 문장 빼기 */
+      const nm = ['sell_name', 'buy_name'].map(k => plan.slots && plan.slots[k]).filter(v => v && grounded('sell_name', v, texts));
+      let say = String(plan.say); nm.forEach((v, i) => { say = say.split(String(v)).join('\u0002' + 'abcdefgh'[i] + '\u0002'); });
+      say = G.aiNoNum(say, 200);
+      out.say = say.replace(/\u0002([a-h])\u0002/g, (m, c) => nm['abcdefgh'.indexOf(c)] || '').slice(0, 160);
+    }
+    for (const [k, v] of Object.entries(plan.slots && typeof plan.slots === 'object' ? plan.slots : {})) {
+      if (!SLOT[k]) { out.dropped.push(k); continue; }
+      if (grounded(k, v, texts, ctx)) out.slots[k] = SLOT[k] === 'money' || SLOT[k] === 'hh' || SLOT[k] === 'years' || SLOT[k] === 'area' ? Math.round(+v) : String(v).trim();
+      else out.dropped.push(k);
+    }
+    for (const c of (Array.isArray(plan.calls) ? plan.calls : []).slice(0, 12)) {
+      if (!c || typeof c !== 'object' || !T.TOOLS[c.tool] || !Object.prototype.hasOwnProperty.call(T.TOOLS, c.tool)) { out.rejected.push(String(c && c.tool || '?').slice(0, 40)); continue; }
+      /* 인자 속 숫자는 사용자가 적은 값이거나 앞 도구 결과($id)여야 해요 — 아니면 그 인자를 버림 */
+      const spec = T.TOOLS[c.tool].args, args = {};
+      for (const [k, v] of Object.entries(c.args || {})) {
+        if (!spec[k]) continue;
+        if (typeof v === 'string' && v[0] === '$') { args[k] = v.slice(0, 30); continue; }
+        if (spec[k].type === 'money' && !grounded('salep', v, texts)) { out.dropped.push(c.tool + '.' + k); continue; }
+        if (spec[k].type === 'int' && !(grounded('hh', v, texts) || (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v))) { out.dropped.push(c.tool + '.' + k); continue; }
+        if (spec[k].type === 'when' && !grounded('acq', v, texts)) { out.dropped.push(c.tool + '.' + k); continue; }
+        if (spec[k].type === 'str' && !grounded('sell_name', v, texts)) { out.dropped.push(c.tool + '.' + k); continue; }
+        args[k] = v;
+      }
+      out.calls.push({ id: String(c.id || c.tool).slice(0, 20), tool: c.tool, args });
+    }
+    return out;
+  }
+
+  /* ---------- ④ 실행 ---------- */
+  function resolveArgs(args, R) {
+    const o = {};
+    for (const [k, v] of Object.entries(args || {})) {
+      if (typeof v === 'string' && v[0] === '$') { const [id, fld] = v.slice(1).split('.'); const r = R[id]; if (!r || !r.ok) return null; o[k] = fld ? r.value[fld] : r.value; }
+      else o[k] = v;
+    }
+    return o;
+  }
+  async function exec(calls, E, R, log) {
+    const T = TL();
+    for (const c of calls) {
+      const args = resolveArgs(c.args, R); if (!args) { log.push({ tool: c.tool, ok: false, why: 'ref' }); continue; }
+      const ck = T.checkCall({ id: c.id, tool: c.tool, args });
+      if (!ck.ok) { log.push({ tool: c.tool, ok: false, why: ck.why, miss: ck.miss, bad: ck.bad }); continue; }
+      const r = await T.run(ck.call, E); R[c.id] = r; log.push({ tool: c.tool, ok: !!r.ok, why: r.why || '' });
+    }
+  }
+  async function need1(R, id, call, E, log) { if (R[id] && R[id].ok) return R[id]; await exec([Object.assign({ id }, call)], E, R, log); return R[id] || { ok: false }; }
+
+  /* ---------- ⑤ 답 만들기 ---------- */
+  const SRC1 = r => (r && r.src || []).slice(0, 1);
+  const pctTxt = r => `${Math.round(r * 1000) / 10}%`;
+  /** 한 줄 숫자: k 이름 · v 값(도구 결과) · s 근거 */
+  const N = (k, v, s) => ({ k, v, s: s || '' });
+  function asOfAll(rs) { const out = []; rs.forEach(r => { if (r && r.ok && r.asOf && out.indexOf(r.asOf) < 0) out.push(r.asOf); }); return out.slice(0, 4); }
+  function assumeAll(rs) { const out = []; rs.forEach(r => (r && r.ok && r.assume || []).forEach(a => { if (a && out.indexOf(a) < 0) out.push(a); })); return out.slice(0, 6); }
+  function srcAll(rs) { const out = []; rs.forEach(r => (r && r.ok && r.src || []).forEach(s => { if (s && s.t && !out.some(x => x.t === s.t)) out.push(s); })); return out.slice(0, 5); }
+  const placeOf = d => d ? `${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}` : '';
+
+  /** 갈아타기(두 단지) */
+  async function composeSwitch(H, E, R, log, ctx) {
+    const s = H.slots, T = TL(), msgs = [];
+    const fs = await need1(R, 's', { tool: 'danji_find', args: { name: s.sell_name } }, E, log);
+    const fb = await need1(R, 'b', { tool: 'danji_find', args: { name: s.buy_name } }, E, log);
+    for (const [r, nm] of [[fs, s.sell_name], [fb, s.buy_name]]) if (!r.ok) {
+      const c = (r.value && r.value.cands) || [];
+      return { msgs: [{ hy: { kind: 'ask', t: c.length ? `‘${nm}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 동 이름과 함께 다시 적어 주세요.` : `‘${nm}’ 단지를 실거래 자료에서 찾지 못했어요. 단지 이름을 조금 다르게(동 이름과 함께) 적어 주세요.`, quick: c.slice(0, 3).map(d => [`~${d.dong} ${d.apt}`, `${d.gu} ${d.dong} ${d.apt}`]) } }], need: ['pick'] };
+    }
+    const sp = await need1(R, 'sp', { tool: 'recent_trades', args: { danji: fs.value, area: s.area } }, E, log);
+    const bp = await need1(R, 'bp', { tool: 'recent_trades', args: { danji: fb.value, area: s.area } }, E, log);
+    if (!sp.ok || !bp.ok) return { msgs: [{ hy: { kind: 'ask', t: '두 단지 중 최근 실거래 자료가 없는 곳이 있어 계산을 멈췄어요. 단지 이름을 확인해 주세요.' } }], need: [] };
+    const sale = s.salep || sp.value.price, buy = s.buyp || bp.value.price, A = fs.value, B = fb.value;
+    /* 화면 이름: 사용자가 부른 이름(실거래 신고 이름이 다르면 '이렇게 이해했어요'에 함께) */
+    const nA = s.sell_name || A.apt, nB = s.buy_name || B.apt;
+    const at = await need1(R, 'at', { tool: 'acq_tax', args: { price: buy, houses: 1, code: B.code, gu: B.gu, over85: bp.value.area > 85 ? 'y' : 'n' } }, E, log);
+    const ln = await need1(R, 'ln', { tool: 'loan_limit', args: { price: buy, code: B.code, own: 'none', income: s.income } }, E, log);
+    const rg = await need1(R, 'rg', { tool: 'reg_check', args: { code: B.code, dong: B.dong } }, E, log);
+    const understood = [`파는 집: ${A.gu ? A.gu + ' ' : ''}${A.dong} ${nA}${flatOf(A.apt) !== flatOf(nA) ? `(실거래 신고 이름 ‘${A.apt}’)` : ''}`, `살 집: ${B.gu ? B.gu + ' ' : ''}${B.dong} ${nB}${flatOf(B.apt) !== flatOf(nB) ? `(실거래 신고 이름 ‘${B.apt}’)` : ''}`,
+      s.salep ? `파는 가격: ${won(s.salep)}(말씀하신 금액)` : `파는 가격: 최근 실거래 ${J(won(sp.value.price), '으로/로')} 봤어요`, s.buyp ? `사는 가격: ${won(s.buyp)}(말씀하신 금액)` : ''].filter(Boolean);
+    const need = [];
+    if (!s.acq) need.push('acq'); if (!s.acqp) need.push('acqp'); if (!s.hh) need.push('hh'); if (!s.rs && s.rs_years == null) need.push('rs');
+    const priceNums = [N(`${nA} 최근 실거래(파는 가격)`, won(sp.value.price), `${sp.value.band} · ${T.ymKo(sp.value.at)}까지 3개월 중간값`), N(`${nB} 최근 실거래(사는 가격)`, won(bp.value.price), `${bp.value.band} · ${T.ymKo(bp.value.at)}까지 3개월 중간값`)];
+    if (need.length) {
+      /* 정보 먼저: 세금 빼기 전 차이 + 대출·취득세 → 그다음 꼭 필요한 조건만 묻기 */
+      const f0 = await need1(R, 'f0', { tool: 'switch_funds', args: { sale, tax: 0, buy, buy_tax: at.ok ? at.value.total : 0, loan: ln.ok ? ln.value.max : 0, debt: s.debt, cash: s.cash } }, E, log);
+      const g0 = f0.ok ? f0.value.gap : 0, rs = [sp, bp, at, ln, f0];
+      msgs.push({ hy: { kind: 'card', tag: '먼저 알아본 것', head: g0 < 0 ? `양도세를 빼기 전에도 약 ${won(-g0)} 모자라요` : `양도세를 빼기 전에는 약 ${won(g0)} 남아요 — 세금에 따라 달라져요`,
+        nums: priceNums.concat([N('살 때 대출 최대', won(ln.value.max), ln.value.noIncome ? '소득 심사 전 · 무주택(먼저 팔고 사는 순서)' : ln.basis[0]), N('살 때 취득세(지방교육세 포함)', won(at.value.total), `세율 ${Math.round(at.value.rate * 10000) / 100}% · 산 뒤 1주택 기준`), N('세금 빼기 전 차이', (g0 < 0 ? '부족 ' : '여유 ') + won(Math.abs(g0)), '판 돈 − 중개보수 + 대출 − (사는 가격 + 취득세 + 중개보수)')]),
+        asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) } });
+      const qs = need.map(k => NEED_KO[k]);
+      const ex = `예: ${!s.acq || !s.acqp ? '2012년 3월에 9억에 샀고, ' : ''}${!s.hh ? '집은 이거 하나, ' : ''}${need.indexOf('rs') >= 0 ? '쭉 살았어요' : ''}`.replace(/, $/, '');
+      msgs.push({ hy: { kind: 'ask', t: `양도세는 ${qs.join('·')}에 따라 몇억 원씩 달라져요. 정확히 계산하려고 이것만 여쭤볼게요. 한 문장으로 적어 주셔도 돼요. ${ex}`,
+        quick: s.acq && s.acqp ? (need.indexOf('hh') >= 0 ? [[`~${nA} 하나예요`, `${nA} 하나예요`], ['~2채예요', '2채예요']] : [['~쭉 살았어요', '산 날부터 쭉 살았어요'], ['~안 살았어요', '안 살았어요']]) : [] } });
+      return { msgs, need, understood };
+    }
+    /* 조건이 다 모였으면: 양도세 → 손에 남는 돈 → 부족/여유 → 두 단지 비교 → 놓친 변수 → 다음 행동 */
+    const tx = await need1(R, 'tx', { tool: 'transfer_tax', args: { acq: s.acq, acqp: s.acqp, salep: sale, hh: s.hh, rs_months: s.rs_years != null ? s.rs_years * 12 : undefined, live: s.rs_years == null ? s.rs : undefined, code: A.code, gu: A.gu } }, E, log);
+    if (!tx.ok) return { msgs: [{ hy: { kind: 'ask', t: '양도세를 계산하지 못했어요. 산 때(연·월)와 산 가격을 다시 적어 주세요.' } }], need: ['acq', 'acqp'] };
+    const fd = await need1(R, 'fd', { tool: 'switch_funds', args: { sale, tax: tx.value.total, buy, buy_tax: at.value.total, loan: ln.value.max, debt: s.debt, cash: s.cash } }, E, log);
+    const cm = await need1(R, 'cm', { tool: 'danji_compare', args: { a: A, b: B, area: s.area } }, E, log);
+    const gap = fd.value.gap, rs = [tx, fd, sp, bp, at, ln];
+    const card = { kind: 'card', tag: '갈아타기 계산', head: gap >= 0 ? `계산상 가능해 보여요 — 약 ${won(gap)} 남아요` : `이 조건이면 약 ${won(-gap)} 모자라요`,
+      nums: [N(`${nA} 판 돈`, won(sale), s.salep ? '말씀하신 가격' : '최근 실거래 중간값'), N('양도세(지방소득세 포함)', won(tx.value.total), tx.basis[1]), N('손에 남는 돈', won(fd.value.net), `중개보수 ${won(fd.value.sellFee)} 뺌`),
+        N(`${nB} 사는 데 드는 돈`, won(fd.value.need), `집값 + 취득세 ${won(at.value.total)} + 중개보수 ${won(fd.value.buyFee)}`), N('대출 최대', won(ln.value.max), ln.value.noIncome ? '소득 심사 전 최대' : ln.basis[0]), N(gap >= 0 ? '여유' : '부족', won(Math.abs(gap)), fd.basis[2])],
+      basis: tx.basis.concat(fd.basis.slice(0, 2)), asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) };
+    if (H.changed && H.changed.length && H.last) {
+      card.changed = H.changed.map(c => `${c.k}: ${c.from} → ${c.to}`);
+      card.diff = [`양도세 ${won(H.last.tax)} → ${won(tx.value.total)}`, `${H.last.gap >= 0 ? '여유' : '부족'} ${won(Math.abs(H.last.gap))} → ${gap >= 0 ? '여유' : '부족'} ${won(Math.abs(gap))}`];
+    }
+    msgs.push({ hy: card });
+    if (cm.ok) msgs.push({ hy: { kind: 'cmp', tag: '두 단지 비교', head: `${nA} vs ${nB}`, rows: [['', nA, nB]].concat(cm.value.rows), asOf: [cm.asOf], src: SRC1(cm) } });
+    /* 놓친 변수(묻지 않았지만 결정에 중요한 것) — 내부 도구·규칙표·공식 발표 상태로만 */
+    const vars = [], due = [];
+    if (s.hh === 1 && tx.value.ltdTable === 2) vars.push({ t: '세제 개편안(정부안 — 국회 처리 확인 필요)', d: '정부 2026 세제개편안은 2028년부터 1주택 장기보유특별공제를 거주 중심으로 바꾸고, 2029년부터 공제 한도를 두는 내용이에요. 위 양도세는 지금 법으로 계산했어요 — 2028년 이후에 팔면 달라질 수 있어요.', src: '기획재정부 2026 세제개편안 발표(2026.7.30)' });
+    const ln1 = await need1(R, 'ln1', { tool: 'loan_limit', args: { price: buy, code: B.code, own: 'one', income: s.income } }, E, log);
+    const tt = E.T.tempTwoDeadline(tx.value.acqDate, tx.value.saleAdj, E.today, rg.ok && rg.value.adj);
+    vars.push({ t: '먼저 팔까, 먼저 살까', d: `먼저 팔면 대출 최대 ${won(ln.value.max)}(무주택), 먼저 사면 ${won(ln1.ok ? ln1.value.max : 0)}(기존 집 처분 조건)이에요. 먼저 사면 ${J(nA, '을/를')} 새 집 잔금일부터 ${tt.years}년 안에 팔아야 비과세·대출 약정을 지켜요.`, src: '대출 규칙·소득세법 시행령 제155조' });
+    vars.push({ t: '살 때 세금·비용', d: `${J(nB, '을/를')} 사면 취득세(세율 ${Math.round(at.value.rate * 10000) / 100}%) ${J(won(at.value.total), '과/와')} 중개보수 ${J(won(fd.value.buyFee), '이/가')} 더 들어요 — 위 계산에 넣었어요.`, src: '지방세법 제11조' });
+    if (rg.ok && rg.value.thp) {
+      vars.push({ t: '토지거래허가구역', d: `${B.dong} 아파트는 토지거래허가구역이에요${rg.value.thp.until ? `(${T.isoKo(rg.value.thp.until)}까지 지정)` : ''}. 구청 허가를 받아야 살 수 있고, 허가받은 대로 직접 살아야 해요 — 세입자가 있는 채로 사기 어려워요.`, src: (rg.src[0] && rg.src[0].t) || '' });
+      if (rg.value.thp.until && rg.value.thp.until > E.today) due.push({ d: rg.value.thp.until, t: '토지거래허가구역 지정 기한 — 연장 발표 확인' });
+    }
+    if (rg.ok && rg.value.ovh) vars.push({ t: '재건축 조합원 자격', d: '투기과열지구 재건축 단지는 조합설립인가 뒤에 사면 조합원이 못 될 수 있어요. 사기 전에 구역 단계와 예외 조건을 꼭 확인하세요.', src: '도시 및 주거환경정비법 제39조' });
+    msgs.push({ hy: { kind: 'vars', tag: '놓치기 쉬운 것', head: '결정 전에 함께 보세요', items: vars.slice(0, 4), asOf: [rg.ok ? rg.asOf : ''].filter(Boolean) } });
+    const cmpHref = E.cmpHref ? E.cmpHref(A, B) : 'ask/';
+    msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '두 단지 나란히 비교', href: cmpHref }, { t: '갈아타기 계산(먼저 팔기·먼저 사기)', href: 'switch/' }, { t: '양도세 자세히', href: 'tax/' }],
+      quick: [['~거주는 5년이었어요', '산 기간 고치기'], ['~팔 가격을 바꿔 볼게요', '파는 가격 바꾸기']] }, card: { head: `${nA} → ${nB} 갈아타기`, due }, dj: { code: B.code, dong: B.dong, apt: B.apt, band: bp.value.band } });
+    H.last = { tax: tx.value.total, gap, ts: Date.now() };
+    return { msgs, need: [], understood };
+  }
+
+  /** 대출(집값 + 연 소득) — 금액 역할을 문맥으로 구분해 '이렇게 이해했어요'에 먼저 보여 줌 */
+  async function composeLoan(H, E, R, log) {
+    const s = H.slots, msgs = [];
+    if (!s.price) return { msgs: [{ hy: { kind: 'ask', t: '살 집 가격을 알려 주세요. 예: 9억 집' } }], need: ['price'] };
+    const own = s.own || 'none';
+    const regs = s.group ? [[s.group, s.code]] : [['reg', null], ['capfree', null]];
+    const out = [];
+    for (const [g, code] of regs) { const r = await need1(R, 'l_' + g, { tool: 'loan_limit', args: Object.assign({ price: s.price, own, income: s.income }, code ? { code } : { group: g }) }, E, log); out.push([g, r]); }
+    const GN = { reg: '서울 등 규제지역', capfree: '수도권 비규제지역', local: '지방' };
+    const r0 = out[0][1]; if (!r0.ok) return null;
+    const same = out.length > 1 && out.every(([, r]) => r.ok && r.value.max === r0.value.max);
+    if (same) out.length = 1;
+    const BYK = { LTV: '담보 비율(LTV)', DSR: '연 소득 기준(DSR)', CAP: '가격대별 최대 금액', DTI: '연 소득 기준(DTI)', BAN: '대출 금지 규칙' };
+    const head = same ? `지역과 상관없이 최대 ${won(r0.value.max)}까지 빌릴 수 있어요 — ${BYK[r0.value.by] || '대출 규칙'}이 한도를 정해요` : out.length > 1 ? `${GN.reg}이면 최대 ${won(out[0][1].value.max)}, ${GN.capfree}이면 최대 ${won(out[1][1].value.max)}까지 빌릴 수 있어요` : `최대 ${won(r0.value.max)}까지 빌릴 수 있어요`;
+    const nums = [];
+    out.forEach(([g, r]) => { if (r.ok) nums.push(N(`${out.length > 1 ? GN[g] + ' · ' : ''}대출 최대`, won(r.value.max), r.basis[0]), N(`${out.length > 1 ? GN[g] + ' · ' : ''}매달 갚을 돈`, won(r.value.pay), `${r.value.term}년 · 연 ${r.value.rate}%`)); });
+    nums.push(N(out.length > 1 ? '필요한 내 돈(규제지역 기준)' : '필요한 내 돈', won(r0.value.cashNeed), '집값 − 대출 · 취득세·중개보수는 따로'));
+    const rs = out.map(x => x[1]);
+    msgs.push({ hy: { kind: 'card', tag: '대출 한도', head, nums, basis: r0.basis, asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) } });
+    const ask = [];
+    let ownMatters = false;
+    if (!s.own) { const rf = await need1(R, 'l_first', { tool: 'loan_limit', args: Object.assign({ price: s.price, own: 'first', income: s.income }, s.code ? { code: s.code } : { group: s.group || 'reg' }) }, E, log); ownMatters = rf.ok && rf.value.max !== r0.value.max; }
+    if (!s.group && !same) ask.push('어느 지역 집인지');
+    if (!s.own && ownMatters && !s.group) ask.push('생애 첫 집인지');
+    if (ask.length) msgs.push({ hy: { kind: 'ask', t: `${ask.join('·')}에 따라 한도가 달라져요. 알려 주시면 하나로 정확히 맞춰 드릴게요.`, quick: [['~서울이에요', '서울이에요'], ['~경기 비규제 지역이에요', '경기 비규제 지역'], ['~생애 첫 집이에요', '생애 첫 집이에요']] } });
+    msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '대출 한도 자세히', href: 'loan/' }, { t: '이 예산으로 살 수 있는 단지', href: 'buy/' }] }, card: { head: '대출 한도', due: [] } });
+    return { msgs, need: ask.length ? ['region'] : [] };
+  }
+
+  /* ---------- 전체 ---------- */
+  /** create({ gw(창구), E(엔진·자료), D(길잡이 자료 — 선택) }) → { route, handle } */
+  function create(o) {
+    const gw = o.gw, E = o.E;
+    /** handle(text, hst, info) → Promise<{ msgs, hst, trace } | { fallback: 이유 } | null> */
+    async function handle(text, hst, info) {
+      info = info || {};
+      const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
+      if (!route(t, hst, info)) return null;
+      const G = GC(), T = TL(), live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
+      const pending = live ? { goal: hst.goal, need: hst.need || [], known: Object.keys(hst.slots || {}) } : null;
+      const P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today });
+      if (!P || !P.ok) return { fallback: (P && P.why) || 'fail' };
+      const texts = (live ? (hst.texts || []) : []).concat([t]).slice(-8);
+      const S = sanitize(P.plan, [t].concat(live ? hst.texts || [] : []), { today: E.today });
+      if (!S || S.goal === 'none') return { fallback: 'none', trace: S };
+      let H;
+      if (S.goal === 'fill' || S.goal === 'correct') {
+        if (!live) return { fallback: 'nopending', trace: S };
+        H = hst; H.texts = texts; H.changed = [];
+        const prev = Object.assign({}, hst.slots);
+        /* 이번 문장의 값만 믿어요(지난 문장 값을 다시 채우지 않게) */
+        const S1 = sanitize(P.plan, [t], { today: E.today }) || S;
+        const ex = G.extract(t, { today: E.today });
+        const add = Object.assign({}, S1.slots);
+        if (H.goal === 'loan') { if (add.price == null && ex.money.price) add.price = ex.money.price; if (add.income == null && ex.money.income) add.income = ex.money.income; if (!add.own && ex.own && ex.own !== 'multi') add.own = ex.own; }
+        if (H.goal === 'switch') { if (add.acqp == null && ex.money.acqp) add.acqp = ex.money.acqp; if (!add.acq && (ex.date || ex.endMonth)) add.acq = ex.date || ex.endMonth; }
+        if (add.rs_years != null) { delete H.slots.rs; }
+        if (add.rs) { delete H.slots.rs_years; }
+        const KO = { hh: '집 수', rs: '실제로 산 기간', rs_years: '실제로 산 기간', acq: '산 때', acqp: '산 가격', salep: '파는 가격', income: '연 소득', price: '집값', own: '집 보유', buyp: '사는 가격' };
+        const show = (k, v) => v == null ? '모름' : k === 'rs' ? (v === 'acq' ? '산 날부터 쭉' : v === 'none' ? '안 살았음' : v) : k === 'rs_years' ? `${v}년` : SLOT[k] === 'money' ? won(v) : k === 'hh' ? `${v}채` : String(v);
+        for (const [k, v] of Object.entries(add)) {
+          const rsOld = prev.rs_years != null ? show('rs_years', prev.rs_years) : prev.rs != null ? show('rs', prev.rs) : null;
+          const oldTxt = k === 'rs' || k === 'rs_years' ? rsOld : prev[k] != null ? show(k, prev[k]) : null, newTxt = show(k, v);
+          if (S.goal === 'correct' && oldTxt != null && oldTxt !== newTxt) H.changed.push({ k: KO[k] || k, from: oldTxt, to: newTxt });
+          H.slots[k] = v;
+        }
+        if (H.goal === 'loan' && (/서울/.test(flatOf(t)) || (ex.region && /^11/.test(ex.region.code)))) H.slots.group = 'reg';
+        else if (H.goal === 'loan' && /비규제/.test(flatOf(t))) H.slots.group = 'capfree';
+        else if (H.goal === 'loan' && ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); }
+        if (!Object.keys(add).length && !H.slots.group) return { fallback: 'none', trace: S };
+      } else {
+        H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
+        if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시') H.slots.group = 'reg'; }
+        if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name)) return { fallback: 'none', trace: S };
+      }
+      H.at = Date.now();
+      const R = {}, log = [];
+      await exec(S.calls.filter(c => (H.goal === 'switch' ? ['danji_find', 'recent_trades', 'danji_compare'] : ['loan_limit']).indexOf(c.tool) >= 0), E, R, log);
+      const lead = S.say ? [{ hy: { kind: 'lead', t: S.say } }] : [];
+      const C = H.goal === 'switch' ? await composeSwitch(H, E, R, log) : H.goal === 'loan' ? await composeLoan(H, E, R, log) : null;
+      if (!C) return { fallback: 'compose', trace: S };
+      H.need = C.need || [];
+      const und = H.goal === 'switch' ? C.understood : H.goal === 'loan' ? [H.slots.price ? `집값: ${won(H.slots.price)}` : '', H.slots.income ? `연 소득: ${won(H.slots.income)}` : '연 소득: 아직 모름', H.slots.own ? `집 보유: ${{ none: '무주택', first: '생애 첫 집', one: '1주택' }[H.slots.own]}` : '', H.slots.group ? `지역: ${{ reg: '서울 등 규제지역', capfree: '수도권 비규제지역', local: '지방' }[H.slots.group]}` : ''].filter(Boolean) : [];
+      const und2 = (H.goal === 'switch' ? [H.slots.acq ? `산 때: ${H.slots.acq}` : '', H.slots.acqp ? `산 가격: ${won(H.slots.acqp)}` : '', H.slots.hh ? `우리 세대 집: ${H.slots.hh}채` : '', H.slots.rs_years != null ? `실제로 산 기간: ${H.slots.rs_years}년` : H.slots.rs === 'acq' ? '실제로 산 기간: 산 날부터 쭉' : H.slots.rs === 'none' ? '실제로 산 기간: 안 살았음' : ''] : []).filter(Boolean);
+      const msgs = lead.concat(und && und.length ? [{ hy: { kind: 'und', items: (und || []).concat(und2) } }] : []).concat(C.msgs).map(m => Object.assign({ who: 'bot' }, m));
+      delete H.changed;
+      const vals = {}; Object.keys(R).forEach(k => { if (R[k] && R[k].ok) vals[k] = R[k].value; });
+      return { msgs, hst: H, trace: { plan: S, log, provider: P.provider, won: P.won, sent: P.sent, vals } };
+    }
+    return { route, handle };
+  }
+
+  /* ---------- 화면(대화 줄 한 칸) ---------- */
+  /** m.hy → HTML. h: { esc, href } */
+  function html(hy, h) {
+    const e = h.esc, href = h.href || (x => x);
+    const meta = c => (c.asOf && c.asOf.length ? `<p class="hy-m"><b>기준</b> ${c.asOf.map(e).join(' · ')}</p>` : '') + (c.assume && c.assume.length ? `<p class="hy-m"><b>가정</b> ${c.assume.map(e).join(' · ')}</p>` : '') + (c.src && c.src.length ? `<p class="hy-m"><b>근거</b> ${c.src.map(s => s.url ? `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.t)}</a>` : e(s.t)).join(' · ')}</p>` : '');
+    const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
+    if (hy.kind === 'lead') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}</div>`;
+    if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘거주는 5년이었어요’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
+    if (hy.kind === 'ask') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}${qk(hy.quick)}</div>`;
+    if (hy.kind === 'card') return `<div class="gb bot am hy"><span class="k tr">${e(hy.tag || '계산')}</span><h3>${e(hy.head)}</h3>`
+      + (hy.changed ? `<p class="hy-ch"><b>바뀐 조건</b> ${hy.changed.map(e).join(' · ')}<br><b>달라진 결과</b> ${hy.diff.map(e).join(' · ')}</p>` : '')
+      + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}</div>`;
+    if (hy.kind === 'cmp') return `<div class="gb bot am hy"><span class="k of">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><div class="hy-tw"><table class="hy-t"><tbody>${hy.rows.map((r, i) => `<tr${i === 0 ? ' class="h"' : ''}><th scope="${i === 0 ? 'col' : 'row'}">${e(r[0])}</th><td>${e(r[1])}</td><td>${e(r[2])}</td></tr>`).join('')}</tbody></table></div>${meta(hy)}</div>`;
+    if (hy.kind === 'vars') return `<div class="gb bot am hy"><span class="k hi">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><ol class="hy-v">${hy.items.map(v => `<li><b>${e(v.t)}</b>${e(v.d)}${v.src ? `<small>근거: ${e(v.src)}</small>` : ''}</li>`).join('')}</ol>${meta(hy)}</div>`;
+    if (hy.kind === 'next') return `<div class="gb bot am hy"><h3>${e(hy.head)}</h3><div class="ac">${(hy.links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${e(href(l.href))}">${e(l.t)} ›</a>`).join('')}${(hy.quick || []).map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div></div>`;
+    return '';
+  }
+  const CSS = '.hy .k{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;margin-bottom:6px;background:#EEEDFB;color:#3730A3}'
+    + '.hy.und ul{margin:4px 0 2px;padding-left:18px;font-size:14px;line-height:1.55}.hy-m{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:#4E5968;overflow-wrap:anywhere}.hy-m b{color:#191F28;margin-right:3px}'
+    + '.hy-n{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.hy-n div{background:#F7F8FA;border-radius:10px;padding:8px 10px;min-width:0}.hy-n dt{font-size:12.5px;color:#4E5968}.hy-n dd{margin:2px 0 0;font-size:15.5px;font-weight:800;overflow-wrap:anywhere}.hy-n small{display:block;font-size:11.5px;font-weight:500;color:#6B7684;line-height:1.4;margin-top:2px}'
+    + '.hy-ch{background:#FFF7E6;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.55;margin:6px 0}'
+    + '.hy-tw{overflow-x:auto;margin-top:8px}.hy-t{width:100%;border-collapse:collapse;font-size:13.5px}.hy-t th,.hy-t td{padding:6px 6px;border-bottom:1px solid #EEF0F3;text-align:left;vertical-align:top;overflow-wrap:anywhere}.hy-t th{color:#4E5968;font-weight:600;width:34%}.hy-t tr.h td{font-weight:800}'
+    + '.hy-v{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.55}.hy-v li{margin-bottom:8px}.hy-v b{display:block}.hy-v small{display:block;font-size:12px;color:#6B7684}'
+    + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
+
+  const API = { create, route, grounded, sanitize, html, CSS, SLOT, GOALS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_HYBRID = API;
+})(typeof window !== 'undefined' ? window : globalThis);
