@@ -121,10 +121,21 @@
     (RT ? RT.cards : []).forEach(function (c) { if (c.k === 'transfer' && c.v === 'on') out.push(['warn', '지금 사면 원칙적으로 조합원이 될 수 없는 단계예요(투기과열지구, 예외 확인 필요).']); if (c.k === 'live' && c.v === 'on') out.push(['info', '토지거래허가구역이라 허가를 받고 직접 살아야 해요.']); });
     var sd = stageDate(z), m = sd ? C.monthsIn(sd.d, TODAY) : null;
     if (!sd && lv) out.push(['info', '지금 단계의 날짜 자료가 없어 얼마나 머물렀는지 알 수 없어요.']);
-    var src = z.src && z.st && z.src[z.st.s], asof = src && src.dk === 'asof' ? src.d : null, am = asof ? C.monthsIn(asof, TODAY) : null;
-    if (am != null && am >= 6) out.push(['info', '단계 자료가 ' + am + '개월 전 기준이에요. 그 뒤 바뀐 단계는 아직 반영되지 않았을 수 있어요.']);
+    var F = C.fresh(z, TODAY);
+    if (F && F.level === 'stale') out.push(['warn', '단계 자료가 ' + F.months + '개월 전(' + ymd(F.d) + ') 기준이에요. 그 뒤 바뀐 단계는 아직 반영되지 않았을 수 있어요. 사고팔기 전에 구청 고시로 지금 단계를 꼭 확인해 주세요.']);
     void m;
     return out;
+  }
+  /* C3 단계 기준일 줄: 머리 '지금 단계' 바로 아래 — 기준일·몇 개월 전·기준일 뒤 고시 건수·확인 방법 */
+  function freshLine(z) {
+    var F = C.fresh(z, TODAY);
+    if (!F) return '';
+    var cls = F.level === 'ok' ? '' : ' ' + F.level, ago = F.months === 0 ? '이번 달' : F.months + '개월 전';
+    var t = '<b>단계 자료 ' + esc(ymd(F.d)) + ' 기준</b>(' + ago + ' · ' + esc(shortName(F.name)) + ')';
+    if (F.level !== 'ok') t += ' — 그 뒤 단계가 바뀌었을 수 있어요.';
+    if (F.after) t += ' <a href="#zs-gosi">기준일 뒤 고시 ' + F.after + '건 보기 ›</a>';
+    else if (F.level !== 'ok') t += ' <a href="#zs-gosi">최근 고시 확인 ›</a>';
+    return '<p class="zfresh' + cls + '" role="note">' + t + '</p>';
   }
   function detailPage(id) {
     app.hidden = false;
@@ -155,6 +166,7 @@
       (lv && lv <= 10 && !z.small ? '<div class="lvbar" aria-hidden="true">' + Array.from({ length: 10 }, function (_, i) { return '<i class="' + (i < lv ? 'on' : '') + '"></i>'; }).join('') + '</div>' : '') +
       '<p class="zstg">지금 단계: <b>' + esc((z.st && z.st.nm) || (lv ? R.STAGES[lv] : '') || '확인 필요') + '</b>' + (lv && lv <= 10 && !z.small ? ' <small>(10단계 중 ' + lv + '단계)</small>' : '') + '</p>' +
       '<p class="zmon">' + (sd ? esc(ymd(sd.d)) + '부터 · <b>지금 단계 ' + (mon != null ? mon + '개월째' : '') + '</b>' : '지금 단계의 날짜 자료가 없어요') + (z.st && z.st.chk ? ' <span class="bd warn">확인 필요</span>' : '') + '</p>' +
+      freshLine(z) +
       (z.gosi_stage ? '<p class="note">고시 기준으로는 더 뒤 단계예요: ' + esc(ymd(z.gosi_stage.d)) + ' ' + esc(z.gosi_stage.nm || '') + ' — <a href="' + esc(z.gosi_stage.url) + '" target="_blank" rel="noopener">고시 원문 ↗</a> (공식 단계 값은 바꾸지 않았어요)</p>' : '') +
       '</section>');
     // ② 숫자 4칸

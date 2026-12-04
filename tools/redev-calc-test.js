@@ -105,6 +105,19 @@ eq(C.monthsIn('2026-05-28', '2026-11-27'), 5, '날짜가 덜 지났으면 내림
 eq(C.monthsIn('', '2026-11-27'), null, '날짜 없으면 null');
 eq(C.monthsIn('202701', '2026-11-27'), null, '미래 날짜는 null');
 
+
+/* ⑦-2 단계 자료 신선도(C3) */
+const ZF = { st: { v: 9, s: 'seoul_file' }, src: { seoul_file: { name: '서울시 정비사업 추진현황', d: '202606', dk: 'asof' }, seoul_plan: { d: '2026-12-02', dk: 'got' } },
+  gosi: [{ d: '2026-06-30' }, { d: '2026-07-01' }, { d: '2026-11-20' }, { d: '' }] };
+eq(C.fresh(ZF, '2026-12-04'), { d: '202606', name: '서울시 정비사업 추진현황', months: 6, level: 'stale', after: 2 }, '6개월 전 → stale, 기준월 뒤 고시 2건(같은 달은 제외)');
+eq(C.fresh(ZF, '2026-09-04').level, 'old', '3개월 → old');
+eq(C.fresh(ZF, '2026-07-04').level, 'ok', '1개월 → ok');
+eq(C.fresh({ st: { s: 'seoul_plan' }, src: ZF.src }, '2026-12-04'), null, '받은 날(got) 원천은 기준일 경고 없음');
+eq(C.fresh({ st: { s: 'x' }, src: {} }, '2026-12-04'), null, '원천 없음 → null');
+eq(C.fresh({ st: { s: 'e' }, src: { e: { d: '2026-06-15', dk: 'asof' } }, gosi: [{ d: '2026-06-15' }, { d: '2026-06-16' }] }, '2026-12-04').after, 1, '날짜 기준일은 그날 뒤만 셈');
+has(read('assets/redev-zone.js'), 'freshLine(z)', '구역 페이지 머리에 단계 기준일 줄');
+has(read('villa/zone/index.html'), '구역 페이지 고시 목록', '구역 지도 자세히: 오래된 단계 자료 확인 안내');
+
 /* ⑧ 구역 페이지 틀: 엔진 _ztpl 이 바꾸는 표시 */
 const TPL = read('villa/z/index.html');
 for (const re of [/<title>.*?<\/title>/s, /<meta name="description" content="[^"]*">/, /<link rel="canonical" href="[^"]*">/, /<meta property="og:title" content="[^"]*">/,
