@@ -43,8 +43,18 @@
   /* 신축(준공 N년 이내)·역 거리(도보 N분 이내) — 단지 단위 조건. year = 준공 연수 기준 해(자료 갱신 해) */
   const AGES = [{ id: 0, t: '준공 전체' }, { id: 5, t: '5년 이내 신축' }, { id: 10, t: '10년 이내' }];
   const STATION = 10;
+  /* 세대수(단지 전체, K-apt·건축물대장 값 fx.hh) — 값이 없는 단지는 조건을 고르면 빠져요 */
+  const HHS = [{ id: 0, t: '세대수 전체' }, { id: 300, t: '300세대 이상' }, { id: 500, t: '500세대 이상' }, { id: 1000, t: '1,000세대 이상' }];
+  /* 전세가율 구간(0~1, 내 집 시세와 같은 기준 jrNow — 화면이 구 파일을 받아 opt.jrOf 로 넘겨 줌). 80% 이상은 깡통전세 주의 구간 */
+  const JRS = [{ id: '', t: '전세가율 전체' }, { id: 'j60', t: '전세가율 60% 미만', lo: 0, hi: 0.6 }, { id: 'j6080', t: '전세가율 60~80%', lo: 0.6, hi: 0.8 }, { id: 'j80', t: '전세가율 80% 이상', lo: 0.8, hi: Infinity }];
+  /** 전세가율 v(0~1, 모르면 null·undefined)가 구간 id 에 드는지 — 구간을 안 골랐으면 늘 true, 골랐는데 값을 모르면 false(추정으로 메우지 않음) */
+  function jrOk(id, v) {
+    const r = JRS.find(x => x.id === id); if (!r || !r.id) return true;
+    return typeof v === 'number' && v > 0 && v >= r.lo && v < r.hi;
+  }
   function danjiOk(d, opt) {
     if (opt.age > 0 && !(d.by && (opt.year || 0) - d.by <= opt.age)) return false;
+    if (opt.hh > 0 && !(d.hh >= opt.hh)) return false;
     if (opt.station > 0 && !(d.sub != null && d.sub <= opt.station)) return false;
     return true;
   }
@@ -69,7 +79,7 @@
     return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), at: li >= 0 && months ? months[li] : '',
       fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0 };
   }
-  /** 단지에서 지금 필터에 맞는 대표 평형 하나. opt = {size, price, band(이 평형을 먼저), age·year(신축), station(역 도보 분)} — 맞는 평형(또는 단지 조건)이 없으면 null
+  /** 단지에서 지금 필터에 맞는 대표 평형 하나. opt = {size, price, band(이 평형을 먼저), age·year(신축), station(역 도보 분), hh(세대수 이상), jr·jrOf(d, band)(전세가율 구간)} — 맞는 평형(또는 단지 조건)이 없으면 null
       대표: 고른 평형 → (전체 평형이면) 최근 시세 있는 평형 중 전용 84㎡에 가장 가까운 것 → 거래 많은 것 */
   function pick(d, months, opt) {
     opt = opt || {};
@@ -77,6 +87,7 @@
     let c = d.bands.map(u => bandInfo(u, months));
     if (opt.size) c = c.filter(b => sizeOf(b.area) === opt.size);
     if (opt.price) c = c.filter(b => priceOk(opt.price, b.price));
+    if (opt.jr && typeof opt.jrOf === 'function') c = c.filter(b => jrOk(opt.jr, opt.jrOf(d, b.band)));
     if (!c.length) return null;
     if (opt.band) { const b = c.find(x => x.band === opt.band); if (b) return b; }
     const priced = c.filter(b => b.price > 0), pool = priced.length ? priced : c;
@@ -229,7 +240,7 @@
   /** 동그라미 안 구 이름: '수원시 장안구' → '장안구'(같은 시·도 안에서 보므로) */
   const shortGu = n => { const t = String(n || '').split(' '); return t.length > 1 ? t[t.length - 1] : t[0]; };
 
-  const API = { circleBox, shortGu, gather, declutter, settle, textW, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, danjiOk, MODES, danjiList, bandInfo, pick, groups, cluster, sidosIn, inBox,
+  const API = { circleBox, shortGu, gather, declutter, settle, textW, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, groups, cluster, sidosIn, inBox,
     eokShort, ppyText, pct, tone, TONES, mainText, groupText, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPC = API;

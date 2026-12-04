@@ -33,7 +33,7 @@
 <script src="../assets/life-view.js?v=3"></script>
 <script src="../assets/fac-view.js?v=1"></script>
 <script src="../assets/mine-core.js?v=25"></script>
-<script src="../assets/map-core.js?v=6"></script>
+<script src="../assets/map-core.js?v=7"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
@@ -421,7 +421,7 @@ const Q = new URLSearchParams(location.search);
 /* 상가·건물·땅 실거래 지도(?k=bld · ?k=land): 같은 화면을 assets/bldmap.js 가 넘겨받음 — 아래 아파트 지도 코드는 돌리지 않음 */
 if (window.JDJ_BMAP && JDJ_BMAP.isOn()) { JDJ_BMAP.start(); return; }
 const S = { mode: ['price','fv','jr','reg'].includes(Q.get('m')) ? Q.get('m') : 'price', size: ['s','m','l'].includes(Q.get('sz')) ? Q.get('sz') : '',
-  price: (C.priceOf(Q.get('pr')) || {}).id || '', age: [5,10].includes(+Q.get('ag')) ? +Q.get('ag') : 0, stn: Q.get('sn') === '1', fut: Q.get('fu') !== '0', bun: Q.get('ly') === 'bun' || Q.get('ly') === 'all', nb: Q.get('nb') === '1' };
+  price: (C.priceOf(Q.get('pr')) || {}).id || '', age: [5,10].includes(+Q.get('ag')) ? +Q.get('ag') : 0, stn: Q.get('sn') === '1', hh: C.HHS.some(h => h.id && h.id === +Q.get('hh')) ? +Q.get('hh') : 0, jg: C.JRS.some(j => j.id && j.id === Q.get('jg')) ? Q.get('jg') : '', fut: Q.get('fu') !== '0', bun: Q.get('ly') === 'bun' || Q.get('ly') === 'all', nb: Q.get('nb') === '1' };
 /* '지도에서 보기'(assets/mapjump.js): 결과 화면에서 오면 그 집에 맞춰 열고, 표시 핀·카드·돌아가기, 주변 역·학교를 켬 */
 const MJ = window.JDJ_MAPJ, F = MJ ? MJ.parse(Q) : { on: false, items: [] };
 S.poi = Q.get('po') ? Q.get('po') === '1' : F.on;
@@ -431,8 +431,9 @@ const SD = {};                       // 시·도 id → {st:'wait'|'ok'|'err', l
 const PINS = new Map();              // 지금 지도에 올린 말풍선 key → {h, html}
 let LAY = { fut: null, bun: null, nb: null }, NB_OK = false;   // fut: 개발·교통 예정(기본으로 켜짐, 확대 9 이상에서 보임)   // NB_OK: 신축 공사 중 자료가 공개돼 있을 때만 칩을 보여 줌(건축HUB 승인 전엔 파일이 없음)
 
-/* 단지 필터(평형·가격대·준공·역 거리) — 길잡이 '조건에 맞는 아파트 찾기'와 같은 함수(assets/map-core.js pick·danjiOk) */
-const FOPT = () => ({ size: S.size, price: S.price, age: S.age, station: S.stn ? C.STATION : 0, year: +(String((IX && IX.updated) || '').slice(0, 4)) || new Date().getFullYear() });
+/* 단지 필터(평형·가격대·준공·역 거리·세대수·전세가율) — 길잡이 '조건에 맞는 아파트 찾기'와 같은 함수(assets/map-core.js pick·danjiOk)
+   전세가율은 내 집 시세와 같은 기준(구 파일 price/h) — 받는 중인 구의 단지는 잠시 빠졌다가 받으면 다시 그려요 */
+const FOPT = () => ({ size: S.size, price: S.price, age: S.age, station: S.stn ? C.STATION : 0, ...(S.hh ? { hh: S.hh } : {}), ...(S.jg ? { jr: S.jg, jrOf: typeof hjOf === "function" ? hjOf : null } : {}), year: +(String((IX && IX.updated) || '').slice(0, 4)) || new Date().getFullYear() });
 /* ---------- 이름 ---------- */
 const sggOf = code => (IX && IX.sgg[code]) || {};
 const sidoOf = code => (IX && IX.sido.find(s => s.name === sggOf(code).sido)) || {};
@@ -446,6 +447,8 @@ function drawControls(){
   $('fil').innerHTML = C.SIZES.map(z => `<button type="button" class="chip${S.size === z.id ? ' on' : ''}" data-sz="${z.id}" aria-pressed="${S.size === z.id}"${z.d ? ` title="${z.d}"` : ''}>${z.t}</button>`).join('')
     + `<select class="chip${S.price ? ' on' : ''}" id="fPrice" aria-label="가격대">${C.PRICES.concat(C.PRICES.some(p => p.id === S.price) ? [] : [C.priceOf(S.price)]).filter(Boolean).map(p => `<option value="${p.id}"${S.price === p.id ? ' selected' : ''}>${p.t}</option>`).join('')}</select>`
     + `<select class="chip${S.age ? ' on' : ''}" id="fAge" aria-label="준공">${C.AGES.map(a => `<option value="${a.id}"${S.age === a.id ? ' selected' : ''}>${a.t}</option>`).join('')}</select>`
+    + `<select class="chip${S.hh ? ' on' : ''}" id="fHh" aria-label="세대수">${C.HHS.map(h => `<option value="${h.id}"${S.hh === h.id ? ' selected' : ''}>${h.t}</option>`).join('')}</select>`
+    + `<select class="chip${S.jg ? ' on' : ''}" id="fJr" aria-label="전세가율" title="같은 평형 최근 3개월 전세 ÷ 매매(내 집 시세와 같은 기준). 80% 이상은 깡통전세를 조심할 구간이에요">${C.JRS.map(j => `<option value="${j.id}"${S.jg === j.id ? ' selected' : ''}>${j.t}</option>`).join('')}</select>`
     + `<button type="button" class="chip${S.stn ? ' on' : ''}" data-sn="1" aria-pressed="${S.stn}" title="단지에서 가장 가까운 지하철역까지 걸어서 ${C.STATION}분 이내">역 ${C.STATION}분</button>`
     + `<span class="lgrp" role="group" aria-label="지도에 함께 보기"><span class="lgl">지도에 함께 보기</span>`
     + `<button type="button" class="chip lay fu${S.fut ? ' on' : ''}" data-ly="fut" aria-pressed="${S.fut}" title="공식 발표에 적힌 예정 연도만 보여 줘요">개발·교통 예정</button>`
@@ -455,6 +458,8 @@ function drawControls(){
     + `</span>`;
   $('fPrice').onchange = e => { S.price = e.target.value; after(); };
   $('fAge').onchange = e => { S.age = +e.target.value || 0; after(); };
+  $('fHh').onchange = e => { S.hh = +e.target.value || 0; after(); };
+  $('fJr').onchange = e => { S.jg = e.target.value; after(); };
 }
 $('mode').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; S.mode = b.dataset.m; after(); });
 $('fil').addEventListener('click', e => {
@@ -714,15 +719,15 @@ function render(){
     msg = wait ? '구별 미래가치 순위 자료를 불러오는 중이에요…' : S.mode === 'price' ? INFO('구 전체 아파트 평당가(전용 3.3㎡당, 최근 3개월 실거래 중간값)예요.', '평당가 기준', '구별 평당가 · 최근 3개월 실거래') : S.mode === 'jr' ? INFO('구 전체 아파트 전세가율(집값 대비 전셋값)이에요.', '전세가율 기준', '구별 전세가율(집값 대비 전셋값)') : INFO('구별 미래가치 순위(같은 시·도 안 지역 흐름 점수)예요. 구를 누르면 이유가 보여요. 파랑 상위권 · 회색 중위권 · 주황 하위권', '순위 기준', '구별 미래가치 순위 · 누르면 이유');
   } else {
     const ids = viewIds(bb), wait = ensure(ids);   // (djc·showName 은 아래 겹침 정리 뒤 말풍선으로)
-    const items = [];
+    const items = [], fo = FOPT(), jgCodes = new Set();   // jgCodes: 전세가율 구간을 골랐는데 아직 구 파일을 안 받은 구
     for (const id of ids) {
       const s = SD[id]; if (!s || s.st !== 'ok') continue;
-      for (const d of s.list) { if (!C.inBox(bb, d.lat, d.lng, 0.15)) continue; const b = C.pick(d, IX.months, FOPT()); if (b) items.push({ d, b }); }
+      for (const d of s.list) { if (!C.inBox(bb, d.lat, d.lng, 0.15)) continue; if (S.jg && (!HJ[d.code] || HJ[d.code] === 'wait')) jgCodes.add(d.code); const b = C.pick(d, IX.months, fo); if (b) items.push({ d, b }); }
     }
     /* 전세가율 보기: 내 집 시세와 같은 기준 값으로 바꿔 씀(구 파일을 받는 중이면 잠시 '불러오는 중') */
-    let jrWait = 0;
+    let jrWait = jgCodes.size ? ensureHJ([...jgCodes]) : 0;
     if (S.mode === 'jr') {
-      jrWait = ensureHJ([...new Set(items.map(x => x.d.code))]);
+      jrWait += ensureHJ([...new Set(items.map(x => x.d.code))]);
       for (const x of items) { const v = hjOf(x.d, x.b.band); x.b = Object.assign({}, x.b, { jr: v == null ? null : v }); }
     }
     if (lv === 'dong') {
@@ -1260,7 +1265,7 @@ function reveal(lat, lng){
 }
 function closeSheet(){ $('sheet').hidden = true; document.body.classList.remove('has-sheet'); SEL = null; render(); }
 function openCard(d, band, keep){
-  const b = (band && d.bands.find(u => u[3] === band) ? C.bandInfo(d.bands.find(u => u[3] === band), IX.months) : null) || C.pick(d, IX.months, { size: S.size, price: S.price }) || C.bandInfo(d.bands[0], IX.months);
+  const b = (band && d.bands.find(u => u[3] === band) ? C.bandInfo(d.bands.find(u => u[3] === band), IX.months) : null) || C.pick(d, IX.months, FOPT()) || C.pick(d, IX.months, { size: S.size, price: S.price }) || C.bandInfo(d.bands[0], IX.months);   // 지도에 보인 평형(세대수·전세가율 필터 포함)을 카드도 그대로 — 안 맞으면 예전처럼 평형·가격만
   SEL = { d, band: b.band };
   if (!keep) render();
   setTimeout(() => cardJr(d, b), 0);
@@ -1573,7 +1578,7 @@ function saveUrl(z){
     const c = MAP.center(), u = new URL(location.href), p = u.searchParams;
     p.set('lat', c.lat.toFixed(5)); p.set('lng', c.lng.toFixed(5)); p.set('z', String(Math.round(z)));
     S.mode !== 'price' ? p.set('m', S.mode) : p.delete('m'); S.size ? p.set('sz', S.size) : p.delete('sz'); S.price ? p.set('pr', S.price) : p.delete('pr');
-    S.age ? p.set('ag', S.age) : p.delete('ag'); S.stn ? p.set('sn', '1') : p.delete('sn');
+    S.age ? p.set('ag', S.age) : p.delete('ag'); S.stn ? p.set('sn', '1') : p.delete('sn'); S.hh ? p.set('hh', S.hh) : p.delete('hh'); S.jg ? p.set('jg', S.jg) : p.delete('jg');
     S.bun ? p.set('ly', 'bun') : p.delete('ly'); S.fut ? p.delete('fu') : p.set('fu', '0');
     S.nb ? p.set('nb', '1') : p.delete('nb');
     S.poi === F.on ? p.delete('po') : p.set('po', S.poi ? '1' : '0');

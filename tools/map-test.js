@@ -46,6 +46,23 @@ check('대형 + 가격 필터 → 맞는 평형 없음(null)', C.pick(d, months,
 check('소형 필터 → 59㎡대', C.pick(d, months, { size: 's' }).band, '59㎡대', '');
 check('평형 지정이 먼저', C.pick(d, months, { band: '59㎡대' }).band, '59㎡대', '');
 
+/* 2026-12-04 #109 A4: 세대수·전세가율 필터(경쟁 지도 기본 필터) */
+check('세대수 1,000 이상 → 1,000세대 단지 통과 / 300 이상 통과', [!!C.pick(d, months, { hh: 1000 }), !!C.pick(d, months, { hh: 300 })], [true, true], 'fx.hh = 1000');
+check('세대수 모르는 단지는 세대수 조건에서 빠짐', C.pick(Object.assign({}, d, { hh: null }), months, { hh: 300 }), null, '없는 값을 메우지 않음');
+check('세대수 999 → 1,000 이상 조건에서 빠짐', C.pick(Object.assign({}, d, { hh: 999 }), months, { hh: 1000 }), null, '');
+check('전세가율 구간 경계: 0.6 → 60~80% / 0.8 → 80% 이상 / 0.5999 → 60% 미만', [C.jrOk('j6080', 0.6), C.jrOk('j60', 0.6), C.jrOk('j80', 0.8), C.jrOk('j6080', 0.8), C.jrOk('j60', 0.5999)], [true, false, true, false, true], '아래 경계 포함·위 경계 제외');
+check('전세가율 모름(null·받는 중)은 구간을 고르면 빠지고, 안 고르면 통과', [C.jrOk('j60', null), C.jrOk('j60', undefined), C.jrOk('', null)], [false, false, true], '추정으로 메우지 않음');
+{
+  const JR = { '59㎡대': 0.55, '84㎡대': 0.72 }, jrOf = (dd, band) => JR[band];
+  check('전세가율 60~80% → 그 구간 평형(84㎡대)이 대표', C.pick(d, months, { jr: 'j6080', jrOf }).band, '84㎡대', '구간에 맞는 평형만 남김');
+  check('전세가율 60% 미만 → 59㎡대', C.pick(d, months, { jr: 'j60', jrOf }).band, '59㎡대', '');
+  check('전세가율 80% 이상 → 맞는 평형 없음', C.pick(d, months, { jr: 'j80', jrOf }), null, '');
+  check('전세가율 구간 + 소형 필터 함께', C.pick(d, months, { size: 's', jr: 'j6080', jrOf }), null, '두 조건 모두 맞아야');
+  const MP = fs.readFileSync(path.join(__dirname, '..', 'map', 'index.html'), 'utf8');
+  check('지도: 단지 카드도 지도에 보인 평형(전세가율 필터 포함)으로 열림', MP.includes('|| C.pick(d, IX.months, FOPT()) || C.pick(d, IX.months, { size: S.size, price: S.price })'), true, 'Codex P2(웹 PR #30): openCard 가 전세가율 필터를 무시하던 문제');
+  check('지도: 세대수·전세가율 칸이 주소(hh·jg)에 남음', [MP.includes("p.set('hh', S.hh)"), MP.includes("p.set('jg', S.jg)"), MP.includes('id="fHh"'), MP.includes('id="fJr"')], [true, true, true, true], 'map/index.html saveUrl·drawControls');
+}
+
 /* 말 */
 check('금액 줄임: 11.4억 / 9,800만 / 125억', [C.eokShort(114000), C.eokShort(9800), C.eokShort(1250000)], ['11.4억', '9,800만', '125억'], '');
 check('평당가 문구', C.ppyText(4520), '평당 4,520만', '');
