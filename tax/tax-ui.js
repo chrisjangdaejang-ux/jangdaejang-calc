@@ -155,7 +155,7 @@
     ];
     if (r.exempt === 'partial') rows.push(['12억 초과분 과세 양도차익', krw(r.taxableGain)]);
     if (r.exempt !== 'full' && r.gain > 0) {
-      rows.push(['장기보유특별공제 ' + pct(r.ltdRate), '−' + krw(r.ltd)], ['양도소득금액', krw(r.income)], ['기본공제', '−' + krw(Math.min(2500000, r.income))],
+      rows.push([(r.ltdName || '장기보유특별공제') + ' ' + pct(r.ltdRate) + (r.ltdCapped ? ' (한도 ' + krw(r.ltdCap) + ')' : ''), '−' + krw(r.ltd)], ['양도소득금액', krw(r.income)], ['기본공제', '−' + krw(Math.min(r.basicDed != null ? r.basicDed : 2500000, r.income))],
         ['과세표준', krw(r.base)], ['세율', r.rateText], ['양도소득세', krw(r.tax)], ['지방소득세 (10%)', krw(r.local)]);
     }
     rows.push(['합계', krw(r.total)]);
@@ -164,12 +164,12 @@
       '<div class="big">' + krw(r.total) + '</div>' + pill +
       '<div class="stats"><div class="stat"><div class="k">양도차익</div><div class="v">' + krw(r.gain) + '</div></div>' +
       '<div class="stat"><div class="k">보유 · 거주</div><div class="v">' + r.holdY + '년 · ' + Math.floor(r.residM / 12) + '년 ' + (r.residM % 12) + '개월</div></div>' +
-      '<div class="stat"><div class="k">장기보유특별공제</div><div class="v">' + pct(r.ltdRate) + '</div></div>' +
+      '<div class="stat"><div class="k">' + (r.ltdName || '장기보유특별공제') + '</div><div class="v">' + pct(r.ltdRate) + '</div></div>' +
       '<div class="stat"><div class="k">조정대상지역 (취득 · 양도)</div><div class="v">' + (h.acqAdj ? '예' : '아니요') + ' · ' + (h.adjAt(saleDate) === true ? '예' : '아니요') + '</div></div></div>' +
       '<details class="how"><summary>계산 근거 펼쳐 보기</summary><table class="calc">' +
       rows.map((x, i) => '<tr' + (i === rows.length - 1 ? ' class="tot"' : '') + '><td>' + x[0] + '</td><td>' + x[1] + '</td></tr>').join('') +
       '</table><ul>' + r.reasons.concat(r.notes).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
-      '<p class="law">세율: 소득세법 제55조(6~45%, 누진공제), 제104조(주택 1년 미만 70%, 2년 미만 60%, 조정대상지역 2주택 +20%p·3주택 +30%p — 한시 배제는 2026.5.9 종료). 비과세: 제89조, 시행령 제154조(2년 보유, 취득 당시 조정대상지역이면 2년 거주, 보유기간은 취득일부터 기산), 제155조(일시적 2주택). 장기보유특별공제: 제95조 표1·표2. 지방소득세: 지방세법 제103조의3.</p></details>';
+      '<p class="law">세율: 소득세법 제55조(6~45%, 누진공제), 제104조(주택 1년 미만 70%, 2년 미만 60%, 조정대상지역 2주택 +20%p·3주택 +30%p — 한시 배제는 2026.5.9 종료). 비과세: 제89조, 시행령 제154조(2년 보유, 취득 당시 조정대상지역이면 2년 거주, 보유기간은 취득일부터 기산), 제155조(일시적 2주택). 장기보유특별공제: 제95조 표1·표2. 2028년 양도분부터 장기거주 소득공제·공제 한도(2028년 20억, 2029년부터 10억)·10년 거주 1주택 기본공제 2,500만 원, 2027~2028년 다주택 중과 한시 완화: 2026년 12월 2일 국회 통과(공포 전) 개정 소득세법 — 팔 날짜 기준으로 계산해요. 지방소득세: 지방세법 제103조의3.</p></details>';
     $('wiz').hidden = true; $('cgtOut').hidden = false;
     $('tlPanel').hidden = false;
     drawTimeline(h);
@@ -182,7 +182,9 @@
   $('gChips').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; growth = +b.dataset.g; $('gChips').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); drawTimeline(TLH); });
   function drawTimeline(h) {
     TLH = h;
-    TL = T.timeline(Object.assign({}, h), { today: TODAY, months: 60, growth });
+    /* 세법 개편 점검(엔진 #166): 지금 법 그대로·바뀐 세법 두 결과를 같이 — '늦게 팔면 준다'가 틀리지 않게 */
+    const LA = T.lawAdvice ? T.lawAdvice(Object.assign({}, h), { today: TODAY, months: 60, growth }, krw) : null;
+    TL = LA ? LA.main : T.timeline(Object.assign({}, h), { today: TODAY, months: 60, growth });
     const svg = $('tlChart'), W = 340, H = 190, L = 46, R = 10, Tp = 12, B = 30;
     const pts = TL.points, maxV = Math.max(10000, ...pts.map(p => p.total)) * 1.08;
     const x = m => L + (W - L - R) * m / 60, y = v => Tp + (H - Tp - B) * (1 - v / maxV);
@@ -202,9 +204,11 @@
     svg._x = x; svg._y = y; svg._L = L; svg._W = W - L - R;
     // 가장 유리한 시점
     const b = TL.best, now = TL.now;
-    $('tlBest').innerHTML = b.total < now.total
+    const lawHtml = LA && LA.touches ? (LA.lead ? '<b style="color:#C2410C">' + esc(LA.lead) + '.</b><br>' : '') + (LA.upLine ? esc(LA.upLine) + '.<br>' : '')
+      + '<small>팔 날별 세금 — ' + LA.rows.map(x => dKo(x[0]) + ' 예전 법 ' + krw(x[1]) + ' · 바뀐 세법 ' + krw(x[2])).join(' / ') + '. 결정 전 세무 전문가와 확인해 주세요.</small><br>' : '';
+    $('tlBest').innerHTML = lawHtml + (b.total < now.total
       ? '<b>' + dKo(b.date) + '</b> 이후에 팔면 오늘보다 <b>' + krw(now.total - b.total) + '</b> 적게 계산돼요(예상 ' + krw(b.total) + '). 그 사이 시세 변화와 보유 비용은 따로 따져 보세요.'
-      : '앞으로 5년 안에서는 <b>오늘 파는 경우의 세금이 가장 적어요</b>' + (TL.events.some(e => !e.good) ? '. 아래 표의 기한을 넘기면 세금이 늘어나요.' : '.');
+      : '앞으로 5년 안에서는 <b>오늘 파는 경우의 세금이 가장 적어요</b>' + (TL.events.some(e => !e.good) ? '. 아래 표의 기한을 넘기면 세금이 늘어나요.' : '.'));
     $('tlEv').innerHTML = TL.events.length ? TL.events.map(ev => '<li><b>' + dKo(ev.date) + '</b><div>' + esc(ev.label) + '<small>' + krw(ev.before) + ' → <span class="' + (ev.good ? 'g' : 'w') + '">' + krw(ev.after) + '</span></small></div></li>').join('')
       : '<li><b>변동 없음</b><div>앞으로 5년 안에 비과세 요건이나 공제율이 바뀌는 날이 없어요.<small>시세 변화 가정을 바꿔 보세요.</small></div></li>';
     pick(+$('tlSlider').value);

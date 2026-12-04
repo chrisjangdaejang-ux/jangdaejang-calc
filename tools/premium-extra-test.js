@@ -26,7 +26,7 @@ const eng = (h, o) => T.calcCGT(Object.assign({ acqDate: today, acqPrice: 1e9, s
 R.rows.forEach(r => check(`${r.h}년: 양도세 = 엔진 calcCGT 결과(원 단위)`, r.cgt === eng(r.h).total, [r.cgt, eng(r.h).total]));
 check('1년: 2년 안 60% 단기 세율', R.rows[0].tag === '2년 안 60%' && eng(1).kind === 'short60', R.rows[0]);
 check('2년(거주 2년): 1주택 비과세 요건 충족 → 12억 넘는 부분만', R.rows[1].exempt === 'partial' && R.rows[1].tag === '12억 넘는 부분만', R.rows[1]);
-check('3년: 장기보유특별공제 표2(보유 12% + 거주 8%)가 엔진 그대로', eng(3).ltdRate === 0.2 && R.rows[2].cgt === eng(3).total);
+check('3년(2029년 양도분): 장기거주 소득공제 거주 2년 × 8% = 16%(보유 공제 없음 — 2026.12.2 국회 통과 개정)가 엔진 그대로', eng(3).ltdRate === 0.16 && R.rows[2].cgt === eng(3).total);
 const pt = T.propertyTax({ price: 8e8, one: true }).total;
 const ct = y => T.compTax({ prices: [8e8], one: true, age: 0, years: y }).total;
 check('보유세 한 해 = 재산세 + 종부세(엔진)', R.rows[0].hold1 === pt + ct(0), [R.rows[0].hold1, pt, ct(0)]);

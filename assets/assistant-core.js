@@ -424,10 +424,12 @@
   function dueFrom(card, today) {
     if (!card || typeof card !== 'object') return [];
     today = today || todayKST();
-    const out = [], add = (d, t) => { if (d && d > today && !out.some(x => x.d === d) && out.length < 2) out.push({ d, k: dueKind(t), t: cleanLabel(t) || '챙길 날' }); };
-    (Array.isArray(card.due) ? card.due : []).forEach(x => x && add(isDate(x.d) ? x.d : '', x.t));
+    /* w: 이 날짜에 붙는 주의(세법 개편 — 엔진 #166). 확정 전·공포 전이면 [챙겨 줘] 제안에 함께 보여 줘요 */
+    const out = [], add = (d, t, w) => { if (d && d > today && !out.some(x => x.d === d) && out.length < 2) out.push(Object.assign({ d, k: dueKind(t), t: cleanLabel(t) || '챙길 날' }, w ? { w: txt(String(w), 140) } : {})); };
+    (Array.isArray(card.due) ? card.due : []).forEach(x => x && add(isDate(x.d) ? x.d : '', x.t, x.w));
     (Array.isArray(card.nums) ? card.nums : []).forEach(n => n && /날|일$|만기|기한|잔금/.test(String(n.k || '')) && add(koIso(n.v) || (isDate(n.v) ? n.v : ''), n.k));
-    if (!out.length && KO_DATE.test(String(card.head || ''))) add(koIso(card.head), /(전세|만기)/.test(card.head) ? '전세 만기 준비' : /(세금|팔면)/.test(card.head) ? '세금이 줄어드는 날' : '챙길 날');
+    // 머리글 날짜가 '오히려 세금이 늘어요' 날이면 챙길 날로 제안하지 않아요
+    if (!out.length && KO_DATE.test(String(card.head || '')) && !/늘(어요| 수 있어요)/.test(String(card.head))) add(koIso(card.head), /(전세|만기)/.test(card.head) ? '전세 만기 준비' : /(세금|팔면)/.test(card.head) ? '세금이 줄어드는 날' : '챙길 날');
     return out;
   }
   /** 'YYYY-MM-DD' → '2031년 6월 4일(수)' */

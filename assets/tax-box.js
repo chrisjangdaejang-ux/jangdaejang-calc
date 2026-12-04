@@ -35,7 +35,7 @@
     if (window.JDJ_TAX && window.JDJ_ADJ) return Promise.resolve();
     if (loading) return loading;
     const add = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-    loading = (window.JDJ_REG ? Promise.resolve() : add(BASE + 'assets/reg-zones.js?v=1')).then(() => window.JDJ_ADJ ? null : add(BASE + 'tax/adjusted-areas.js?v=3')).then(() => window.JDJ_TAX ? null : add(BASE + 'tax/tax-engine.js?v=4'))
+    loading = (window.JDJ_REG ? Promise.resolve() : add(BASE + 'assets/reg-zones.js?v=1')).then(() => window.JDJ_ADJ ? null : add(BASE + 'tax/adjusted-areas.js?v=3')).then(() => window.JDJ_TAX ? null : add(BASE + 'tax/tax-engine.js?v=5'))
       .then(() => window.JDJ_GONGSI ? null : add(BASE + 'assets/gongsi.js?v=4').catch(() => null));     // 공시가격 자료는 없어도 세금 칸은 그대로
     return loading;
   }

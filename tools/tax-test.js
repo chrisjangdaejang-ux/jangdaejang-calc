@@ -59,7 +59,7 @@ let tt = { newAcqDate: '2026-09-01', newAdj: true, oldAdjAtNewAcq: true };
 r = cg({ acqDate: '2020-01-01', acqPrice: 7 * E, saleDate: '2028-08-31', salePrice: 11 * E, houses: 2, residMonths: 36, acqAdj: true, saleAdj: true, tempTwo: tt });
 check('일시적 2주택 2년 안 양도 → 비과세', r.total, 0, '시행령 제155조 (2026.10.1 시행 개정)');
 r = cg({ acqDate: '2020-01-01', acqPrice: 7 * E, saleDate: '2028-09-02', salePrice: 11 * E, houses: 2, residMonths: 36, acqAdj: true, saleAdj: true, tempTwo: tt });
-check('일시적 2주택 2년 지나 양도 → 중과', r.heavy, 0.2, '기한 경과 시 2주택 중과');
+check('일시적 2주택 2년 지나 양도(2028년) → 중과(2028년 한시 완화 +10%p)', r.heavy, 0.1, '기한 경과 시 2주택 중과 · 2026.12.2 국회 통과 개정 소득세법');
 tt = { newAcqDate: '2026-07-01', newAdj: true, oldAdjAtNewAcq: true };
 check('2026.8.3 이전 신규 취득은 3년', T.tempTwoDeadline('2020-01-01', true, '2026-07-01', true).years, 3, '개정 시행령 경과규정');
 
@@ -90,12 +90,12 @@ const H = [
 const cmp = T.compareOrders(H, { today: '2026-11-17', start: '2027-01-15', interval: 12, growth: 0 });
 check('매도 순서 경우의 수', cmp.results.length, 6, '3! = 6');
 check('가장 적은 순서가 맨 앞', cmp.results.every(x => x.total >= cmp.best.total), true, '');
-// 손계산: B(2027, 3주택, 비조정 → 중과 없음, 보유 9년 18%) → C(2028, 2주택 조정 → 중과) → A(2029, 1주택)
+// 손계산(팔 날짜 기준 세법 — 2026.12.2 국회 통과 개정 반영): B(2027, 3주택, 비조정 → 중과 없음, 보유 9년 18%) → C(2028, 2주택 조정 → 2028년 한시 완화 +10%p) → A(2029, 1주택)
 const bc = cmp.results.find(x => x.order.join('') === '120');
 const tB = Math.floor((1 * E * 0.82 - 2500000) * 0.24 - 5760000);   // 보유 9년 18%, 7,950만×24%−576만
-const tC = Math.floor((3 * E - 2500000) * 0.58 - 19940000);
-// A: 1주택, 거주 5년, 보유 14년 → 40%+20%=60%, 과세차익 10억×8/20=4억
-const tA = Math.floor((4 * E * 0.4 - 2500000) * 0.38 - 19940000);
+const tC = Math.floor((3 * E - 2500000) * 0.48 - 19940000);
+// A: 1주택, 거주 5년, 보유 14년 → 2029년 양도분 장기거주 소득공제 거주 5년 × 8% = 40%(보유 공제 없음), 과세차익 10억×8/20=4억
+const tA = Math.floor((4 * E * 0.6 - 2500000) * 0.38 - 19940000);
 check('순서 B→C→A 총세액(지방세 포함) 손계산 일치', bc.total, [tB, tC, tA].reduce((s, t) => s + t + Math.floor(t * 0.1), 0), '연도별 1건씩');
 
 // 15. 재산세 (지방세법 제110조·제111조·제111조의2·제112조·제151조, 시행령 제109조)
@@ -160,9 +160,10 @@ const ms = Date.now() - t0;
 check('매도 순서 5채 경우의 수', c5.results.length, 120, '5! = 120');
 check('  └ 120가지 계산 1초 이내 (' + ms + 'ms)', ms < 1000, true, '');
 check('  └ 가장 적은 순서가 맨 앞', c5.results.every(x => x.total >= c5.best.total), true, '');
-// 손계산 A→B→C→D→E: 매년 1채, 비조정 → 중과 없음, 장특공 표1 24·26·28·30%, 마지막 E(6억)는 1주택 비과세
-const tl = [Math.floor((1 * E * 0.76 - 2500000) * 0.24 - 5760000), Math.floor((2 * E * 0.74 - 2500000) * 0.35 - 15440000),
-  Math.floor((3 * E * 0.72 - 2500000) * 0.38 - 19940000), Math.floor((0.5 * E * 0.70 - 2500000) * 0.15 - 1260000)];
+// 손계산 A→B→C→D→E: 매년 1채, 비조정 → 중과 없음, 마지막 E(6억)는 1주택 비과세. 팔 날짜 기준 세법(2026.12.2 국회 통과 개정):
+//   2027 A 표1 보유 12년 24% · 2028 B 보유 연 1%(13년 13%, 안 살았음) · 2029 C·2030 D 보유기간 공제 없음(안 살았으면 0%)
+const tl = [Math.floor((1 * E * 0.76 - 2500000) * 0.24 - 5760000), Math.floor((2 * E * 0.87 - 2500000) * 0.38 - 19940000),
+  Math.floor((3 * E - 2500000) * 0.38 - 19940000), Math.floor((0.5 * E - 2500000) * 0.15 - 1260000)];
 const o5 = c5.results.find(x => x.order.join('') === '01234');
 check('  └ 순서 A→B→C→D→E 총세액 손계산 일치', o5.total, tl.reduce((s, t) => s + t + Math.floor(t * 0.1), 0), '4채 과세 + 마지막 비과세');
 check('  └ 가장 유리한 순서의 마지막은 차익 큰 E', c5.best.sales[4].name, 'E', '마지막 1주택 비과세');

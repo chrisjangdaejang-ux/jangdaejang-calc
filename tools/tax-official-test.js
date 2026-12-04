@@ -52,8 +52,8 @@ check('C13', '거주 24개월 → 비과세', r.total, 0, '시행령 제154조 �
 let tt = { newAcqDate: '2024-05-01', newAdj: true, oldAdjAtNewAcq: true };
 r = cg({ acqDate: '2015-01-01', acqPrice: 5 * E, saleDate: '2027-05-01', salePrice: 9 * E, houses: 2, residMonths: 60, acqAdj: false, saleAdj: true, tempTwo: tt });
 check('C14', '일시적 2주택 3년(2026.8.3 이전 신규 취득) 마지막 날 → 비과세', r.total, 0, '시행령 제155조 제1항, 2026.10.1 개정 경과규정');
-r = cg({ acqDate: '2015-01-01', acqPrice: 5 * E, saleDate: '2027-05-02', salePrice: 9 * E, houses: 2, residMonths: 60, acqAdj: false, saleAdj: true, tempTwo: tt });
-check('C15', '  └ 하루 지남 → 2주택 중과', r.heavy, 0.2, '제104조 제7항 제1호');
+r = cg({ acqDate: '2015-01-01', acqPrice: 5 * E, saleDate: '2027-05-02', salePrice: 9 * E, houses: 2, residMonths: 60, acqAdj: false, saleAdj: true, tempTwo: tt, law: 'current' });
+check('C15', '  └ 하루 지남 → 2주택 중과(현행 조문 — 2027년 한시 완화는 tools/tax-reform-test.js)', r.heavy, 0.2, '제104조 제7항 제1호');
 r = cg({ acqDate: '2026-01-10', acqPrice: 5 * E, saleDate: '2026-12-01', salePrice: 9 * E, houses: 2, saleAdj: false, tempTwo: { newAcqDate: '2026-06-01', newAdj: false, oldAdjAtNewAcq: false } });
 check('C16', '종전 집 취득 1년 안에 새 집 취득 → 일시적 2주택 불가', r.exemptOK, false, '시행령 제155조 제1항 "1년 이상이 지난 후"');
 check('C17', '일시적 2주택 조정→조정 2026.8.4 이후 취득 → 2년', T.tempTwoDeadline('2020-01-01', true, '2026-08-04', true).years, 2, '시행령 제155조 개정(2026.10.1 시행)');

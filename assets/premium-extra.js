@@ -76,7 +76,7 @@
       var r = T.calcCGT({ acqDate: today, acqPrice: o.buy * 10000, saleDate: sale, salePrice: o.sale * 10000, expenses: 0,
         residMonths: Math.min(o.resid || 0, h) * 12, houses: Math.min(3, Math.max(1, o.houses || 1)), acqAdj: adj, saleAdj: adj, tempTwo: null });
       var tag = r.gain <= 0 ? '차익 없음' : r.exempt === 'full' ? '비과세' : r.exempt === 'partial' ? '12억 넘는 부분만' : r.heavy ? '중과 +' + Math.round(r.heavy * 100) + '%p'
-        : r.kind === 'short70' ? '1년 안 70%' : r.kind === 'short60' ? '2년 안 60%' : r.ltdRate ? '장기보유공제 ' + Math.round(r.ltdRate * 100) + '%' : '';
+        : r.kind === 'short70' ? '1년 안 70%' : r.kind === 'short60' ? '2년 안 60%' : r.ltdRate ? (/거주/.test(r.ltdName || '') ? '장기거주공제 ' : '장기보유공제 ') + Math.round(r.ltdRate * 100) + '%' : '';
       return { h: h, hold1: hold1, holdSum: holdSum, cgt: r.total, tag: tag, total: (holdSum || 0) + r.total, gain: r.gain, exempt: r.exempt };
     });
     return { rows: rows, one: one, adjAsk: o.adj === 'ask' };
@@ -141,9 +141,9 @@
         if (saleSame && o.buy === o.sale) notes.push('산 가격과 팔 가격이 같으면 차익이 없어 양도세가 0원이에요. 팔 가격을 바꾸면 기간별 양도세가 바로 다시 계산돼요.');
         sec.querySelector('[data-o="tbl"]').innerHTML = '<div class="tblwrap"><table class="pr-tbl px-tax"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
           (notes.length ? '<ul class="px-notes">' + notes.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '');
-        sec.querySelector('[data-o="how"]').textContent = '세금 계산 화면과 같은 계산 엔진으로 ' + dayKo(T.AS_OF) + ' 시행 법령 기준으로 계산했어요. ' +
+        sec.querySelector('[data-o="how"]').textContent = '세금 계산 화면과 같은 계산 엔진으로 ' + dayKo(T.AS_OF) + ' 시행 법령에, 2026년 12월 2일 국회를 통과한 개정 소득세법(2028년에 판 집부터 장기거주 소득공제·공제 한도, 2027~2028년 다주택 중과 한시 완화 — 공포 전)을 팔 날짜 기준으로 더해 계산했어요. ' +
           '1주택 비과세(2년 보유, 조정대상지역에서 산 집은 2년 거주)·12억 원 넘는 부분 과세·장기보유특별공제(보유 3년부터)·단기 보유 세율·다주택 중과는 엔진 규칙 그대로예요. ' +
-          '양도세는 필요경비 0원, 기본공제 250만 원, 지방소득세 10% 포함이에요. 팔 때도 지금 규제지역 지정이 그대로라고 봤어요. 법이 바뀌면 결과도 달라져요. ' +
+          '양도세는 필요경비 0원, 기본공제 250만 원(10년 넘게 살았고 30억 원 이하에 파는 1주택은 2028년부터 2,500만 원), 지방소득세 10% 포함이에요. 팔 때도 지금 규제지역 지정이 그대로라고 봤어요. 법이 바뀌면 결과도 달라져요. ' +
           '적용 조항 — ' + lawText(T) + '. 실제 신고 전에는 홈택스·위택스나 세무사와 확인해 주세요.';
         if (save && opt.persist !== false) {
           st.houses = o.houses; st.resid = o.resid;

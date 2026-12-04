@@ -595,7 +595,9 @@
     const mkH = (hs, rsd) => { const rsM = rsd ? Math.max(0, Math.floor(diffD(rsd < a.acq ? a.acq : rsd, today) / 30.4375)) : 0;
       return { acqDate: a.acq, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: rsM, living: !!rsd, houses: hs, acqAdj: adj, adjAt: d => adjAt(E, a.region, d) === true }; };
     const h = mkH(houses, rs0);
-    const tl = T.timeline(h, { today, months: 60 }), now = tl.now, best = tl.best;
+    /* 세법 개편(2028년 장기거주 소득공제·한도) 점검: 지금 법·바뀐 법 두 결과를 같이 계산 — '늦게 팔면 준다'가 틀리지 않게(엔진 #166) */
+    const LA = T.lawAdvice ? T.lawAdvice(h, { today, months: 60 }, wonW) : null;
+    const tl = LA ? LA.main : T.timeline(h, { today, months: 60 }), now = tl.now, best = tl.best;
     const hold2 = addY(a.acq, 2), live2 = adj && rs0 ? addY(rs0 < a.acq ? a.acq : rs0, 2) : null;
     /* 조건을 모를 때: 결과를 크게 바꾸는 갈래 2~3개를 같은 엔진으로 계산 */
     const alt = [];
@@ -626,20 +628,29 @@
         head: `조건에 따라 오늘 팔 때 세금이 ${wonW(lo)} ~ ${wonW(hi)}로 크게 달라져요`,
         ex: `${!hhKnown ? '집이 몇 채인지' : ''}${!hhKnown && !rsKnown ? '와 ' : ''}${!rsKnown ? '실제로 산 기간' : ''}을 몰라서 조건별로 나눠 계산했어요. 알려 주시면 세금이 줄어드는 날까지 정확히 계산해 드려요`,
         nums: alt.slice(0, 3).map(x => ({ k: x.k, v: x.v, s: x.s })).concat([nums[2]]), alt, table: null, ref,
-        warn: ['1세대 1주택은 12억 원까지 비과세이고, 장기보유특별공제는 보유 기간과 실제로 산 기간을 따로 따져요. 다주택이면 비과세가 없고 조정대상지역에서는 세금이 더 붙어요.'],
+        warn: ['1세대 1주택은 12억 원까지 비과세이고, 장기보유특별공제는 보유 기간과 실제로 산 기간을 따로 따져요. 다주택이면 비과세가 없고 조정대상지역에서는 세금이 더 붙어요.',
+          '2028년에 판 집부터 공제가 실제로 산 기간 중심으로 바뀌고 한도(2028년 20억 원, 2029년부터 10억 원)가 생겨요(2026년 12월 2일 국회 통과, 공포 전). 늦게 판다고 세금이 꼭 줄지는 않아요. 팔기 전에 세무 전문가와 확인해 주세요.'],
         note: `취득 ${ko(a.acq)} · 취득가 ${won(a.acqp)} · 팔 가격 ${won(a.salep)} · 살 때 조정대상지역 ${adj ? '맞음' : '아님'}${hhKnown ? ` · ${houses}주택` : ''}`,
         src: ['own1', 'cgt_law', 'cgt_easy']
       };
     }
+    const lawW = [];
+    if (LA && LA.touches) {
+      const r0 = LA.rows.filter(r => r[0] > today), worst = r0.reduce((m, r) => (r[2] - r[1] > (m ? m[2] - m[1] : 0) ? r : m), null);
+      nums.splice(2, 0, worst ? { k: `${ko(worst[0])}에 팔면 — 바뀐 세법`, v: wonW(worst[2]), s: `예전 법(지금 법 그대로)이면 ${wonW(worst[1])} · ${LA.statusText}${LA.pending ? '' : '(공포 전)'}` }
+        : { k: '세법 개편 영향', v: '5년 안에는 없음', s: '이 집은 바뀐 세법을 넣어도 세금이 같아요' });
+      if (LA.upLine) lawW.push(LA.upLine + '. 팔기 전에 세무 전문가와 꼭 확인해 주세요.');
+    }
     return {
-      head: best.total < now.total ? `${ko(best.date)}부터 팔면 오늘보다 세금이 ${wonW(now.total - best.total)} 줄어요` : `지금 조건이면 오늘 팔아도 5년 안 다른 날보다 세금이 늘지 않아요`,
-      due: best.total < now.total && best.date > today ? [{ d: best.date, t: '세금이 줄어드는 날' }] : [],
+      head: LA ? (LA.lead || LA.head) : best.total < now.total ? `${ko(best.date)}부터 팔면 오늘보다 세금이 ${wonW(now.total - best.total)} 줄어요` : `지금 조건이면 오늘 팔아도 5년 안 다른 날보다 세금이 늘지 않아요`,
+      ex: LA && LA.lead ? LA.head + (LA.pending ? '' : '(바뀐 세법 기준)') + '.' : undefined,
+      due: best.total < now.total && best.date > today ? [Object.assign({ d: best.date, t: '세금이 줄어드는 날' }, LA && LA.dueWarn ? { w: LA.dueWarn } : {})] : [],
       nums, table, ref,
-      warn: [
+      warn: lawW.concat([
         '비과세·장기보유특별공제는 하루 차이로 갈려요. 잔금일을 기준일보다 여유 있게 잡아 주세요.',
         '팔기 전에 새 집을 먼저 사면 일시적 2주택 처분 기한이 생겨요. 순서를 먼저 정해 두세요.',
         '집값은 지금 가격 그대로라고 보고 세금만 비교했어요. 언제 팔지는 세금과 함께 시세 흐름·자금 계획을 같이 보고 정해 주세요.'
-      ],
+      ]),
       note: `취득 ${ko(a.acq)} · 취득가 ${won(a.acqp)} · 팔 가격 ${won(a.salep)} · ${houses === 1 ? '1세대 1주택' : houses + '주택'} · 살 때 조정대상지역 ${adj ? '맞음' : '아님'}${rs0 ? ` · 전입 ${ko(rs0)}` : a.rs === 'none' ? ' · 실거주 안 함' : ''}`,
       src: ['own1', 'cgt_law', 'cgt_easy']
     };
