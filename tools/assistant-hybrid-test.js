@@ -38,6 +38,7 @@ function moneyAudit(msgs, trace, userVals) {
   walk(trace.vals); (userVals || []).forEach(walk);
   ok.add('12억 원');   // 1세대 1주택 비과세 기준(소득세법 제89조 — 법 숫자)
   ok.add('14억 원');   // 2027년분~ 실거주 1주택 종부세 공제(종합부동산세법 개정 — 법 숫자, 문장은 tax-engine compTax 공제액에서 만듦)
+  ok.add('800만 원'); ok.add('600만 원');   // 2027·2028년분 1주택 종부세 세액공제 한도(개정법 숫자 — tax-engine CPT_RULES what 문장 그대로)
   const rx = /(\d+억(?: [\d,]+만)? 원|[\d,]+만 원)/g, bad = [];
   for (const m of msgs) { const s = JSON.stringify(m.hy || {}); let x; while ((x = rx.exec(s))) if (!ok.has(x[1])) bad.push(x[1]); }
   return bad;
@@ -239,6 +240,59 @@ function moneyAudit(msgs, trace, userVals) {
   check('연결: 실제 공급자는 키·승인 없이 만듦(key 빈 값·approved false)', /key: '', approved: false/.test(page));
   check('연결: 상담 상태는 대화 줄 meta 에만 · [대화 지우기]가 함께 지움', /TS\.meta\.hy = r\.hst/.test(page) && /TS\.meta\.hy = null; CHAT\.clear\(\)/.test(page));
   check('연결: 비서 메시지 그리기(m.hy)', /if \(m\.hy\) return HYB \? HYB\.html\(m\.hy/.test(page));
+
+  /* ---------- ④-2 종부세 흐름(goal hold, engine #167·#141): 2026년분·2027년분 나란히, 숫자는 compTax 그대로 ---------- */
+  {
+    const cmp = (pub, p) => T.compTax(Object.assign({ prices: [pub * 1e4], one: true }, p));
+    const vtx = d => d.base <= 0 ? '없음' : `${d.lowerBound ? '적어도 ' : ''}${won(Math.round(d.total / 1e4))}`;
+    const q = '공시 16억 집에 살고 있는데 내년 종부세 얼마나 나와요?';
+    check('종부세: 혼합 경로로 감(규칙 경로는 올해분만)', HYB.route(q, null, { ruleTop: 'hold_tax' }));
+    check('종부세: 그냥 "종부세 얼마"는 자체 경로 그대로', !HYB.route('공시 16억 종부세 얼마', null, { ruleTop: 'hold_tax' }));
+    const h1 = await HY.handle(q, null, { ruleTop: 'hold_tax' });
+    const c1 = findHy(h1.msgs, 'card', '종부세');
+    const e26 = cmp(160000, { year: 2026 }), e27 = cmp(160000, { year: 2027, resident: true });
+    check('종부세①: 2026년분 = compTax(2026)', numOf(c1, '2026년분') === vtx(e26), [numOf(c1, '2026년분'), vtx(e26)]);
+    check('종부세①: 2027년분 실거주 = compTax(2027, 실거주) · 하한 표시', numOf(c1, '2027년분 · 실제로 살면') === vtx(e27) && /적어도/.test(vtx(e27)), [numOf(c1, '2027년분'), vtx(e27)]);
+    check('종부세①: 살고 있다고 했으니 비거주 줄은 없음 · 되묻지 않음', !c1.nums.some(n => /세를 주면/.test(n.k)) && h1.hst.slots.resident === 'y' && !(h1.hst.need || []).length);
+    check('종부세①: 이렇게 이해했어요(공시가격·실거주·1주택 가정)', /공시가격: 16억 원/.test(allText(h1.msgs)) && /1세대 1주택/.test(allText(h1.msgs)));
+    check('종부세①: 고쳐 말하기 예시도 종부세에 맞게(사실 세를 줬어요)', /사실 세를 줬어요/.test(HYB.html(h1.msgs.find(m => m.hy && m.hy.kind === 'und').hy, { esc: x => String(x) })));
+    check('종부세①: 나이·보유 기간 세액공제 되묻기', /세액공제/.test(allText(h1.msgs)));
+    const nx = h1.msgs.find(m => m.hy && m.hy.kind === 'next'), dd = AS.dueFrom(nx.card, TODAY);
+    check('종부세①: [챙겨 줘] 2027-06-01 과세기준일', dd.length === 1 && dd[0].d === '2027-06-01', dd);
+    check('종부세①: 공포 전 하한 안내(가정)', /공포 전/.test(allText(h1.msgs)));
+    check('종부세①: 금액 감사(도구 결과 값만)', moneyAudit(h1.msgs, h1.trace, [h1.hst.slots]).length === 0, moneyAudit(h1.msgs, h1.trace, [h1.hst.slots]));
+    check('종부세①: 권유 말 없음', !G.BAD.test(allText(h1.msgs)));
+    /* 나이·보유 기간 채우기 → 세액공제 반영 */
+    const h1b = await HY.handle('67세, 12년 보유했어요', h1.hst, {});
+    const c1b = findHy(h1b.msgs, 'card', '종부세'), e27b = cmp(160000, { year: 2027, resident: true, age: 67, years: 12 });
+    check('종부세①-2: 나이·보유 기간 채우면 compTax(age, years)와 같음', c1b && numOf(c1b, '2027년분 · 실제로 살면') === vtx(e27b) && h1b.hst.slots.age === 67 && h1b.hst.slots.hold_years === 12, [c1b && numOf(c1b, '2027년분'), vtx(e27b), h1b.hst && h1b.hst.slots]);
+    /* 정정: 사실 세 줬어요 → 비거주로 다시 */
+    const h1c = await HY.handle('아 사실 세를 줬어요', h1b.hst, {});
+    const c1c = findHy(h1c.msgs, 'card', '종부세'), e27c = cmp(160000, { year: 2027, resident: false, age: 67, years: 12 });
+    check('종부세①-3: 정정(세 줬어요) → 비거주로 다시 계산 · 바뀐 조건 표시', c1c && numOf(c1c, '2027년분 · 세를 주면') === vtx(e27c) && (c1c.changed || []).some(x => /실제로 사는지/.test(x)), [c1c && c1c.nums, vtx(e27c), c1c && c1c.changed]);
+    /* 실거주 모름 → 두 갈래 + 되묻기 */
+    const h2 = await HY.handle('공시가격 13억 아파트 2027년 종부세 바뀐다던데', null, { ruleTop: 'hold_tax' });
+    const c2 = findHy(h2.msgs, 'card', '종부세');
+    check('종부세②: 실거주 모르면 두 갈래(살면 없음·세 주면 compTax 비거주)', c2 && numOf(c2, '2027년분 · 실제로 살면') === '없음' && numOf(c2, '2027년분 · 세를 주면') === vtx(cmp(130000, { year: 2027, resident: false })), c2 && c2.nums);
+    check('종부세②: 지금 살고 계신지 되묻기(빠른 답 단추)', (h2.hst.need || []).indexOf('resident') >= 0 && /살고 계신가요/.test(allText(h2.msgs)));
+    const h2b = await HY.handle('살고 있어요', h2.hst, {});
+    const c2b = findHy(h2b.msgs, 'card', '종부세');
+    check('종부세②-2: "살고 있어요" → 2027년분 없음으로 확정', c2b && /2027년분 없음/.test(c2b.head) && h2b.hst.slots.resident === 'y', c2b && c2b.head);
+    /* 시세만 말하면 공시가격을 짐작하지 않고 되묻기 */
+    const h3 = await HY.handle('시세 25억 아파트 실거주인데 내년 종부세 얼마나 나와요', null, { ruleTop: 'hold_tax' });
+    check('종부세③: 시세만 말하면 공시가격을 묻고 금액은 만들지 않음', !findHy(h3.msgs, 'card', '종부세') && /공시가격을 짐작해 계산하지 않을게요/.test(allText(h3.msgs)) && (h3.hst.need || []).indexOf('pub') >= 0, allText(h3.msgs).slice(0, 300));
+    const h3b = await HY.handle('18억이요', h3.hst, {});
+    const c3b = findHy(h3b.msgs, 'card', '종부세');
+    check('종부세③-2: 공시가격 답(18억이요) → 계산', c3b && numOf(c3b, '2027년분 · 실제로 살면') === vtx(cmp(180000, { year: 2027, resident: true })), c3b && c3b.nums);
+    /* 나이 숫자가 금액에 붙지 않음(guide-core moneys — '20억 65세') */
+    const h4 = await HY.handle('공시가 20억 65세 10년 보유 실거주 내년 종부세', null, { ruleTop: 'hold_tax' });
+    const c4 = findHy(h4.msgs, 'card', '종부세');
+    check('종부세④: "공시가 20억 65세" → 공시가격 20억·나이 65·보유 10년(2026년분 68만 원 사례와 같음)', h4.hst.slots.pub === 200000 && h4.hst.slots.age === 65 && h4.hst.slots.hold_years === 10 && numOf(c4, '2026년분') === vtx(cmp(200000, { year: 2026, age: 65, years: 10 })), [h4.hst.slots, c4 && c4.nums]);
+    check('금액 읽기: "20억 65세"의 65는 나이(20억 65만 원 아님)', G.moneys('공시가 20억 65세').map(m => m.v).join() === '200000' && G.moneys('20억 5000만 원').map(m => m.v).join() === '205000' && G.moneys('3억 5천').map(m => m.v).join() === '35000');
+    /* 여러 채면 1주택 계산을 하지 않음 */
+    const h5 = await HY.handle('집이 2채인데 공시 10억 실거주 집 내년 종부세', null, { ruleTop: 'hold_tax' });
+    check('종부세⑤: 2채면 1주택 공제로 계산하지 않고 계산기로', !findHy(h5.msgs, 'card', '종부세') && /여러 채/.test(allText(h5.msgs)));
+  }
 
   /* ---------- ⑧ #143 독립 문항(있을 때만) ---------- */
   const EV = require('./guide-eval.js'), sets = fs.readdirSync(path.join(__dirname, 'guide-eval')).filter(f => /^set-chatgpt-[\w-]+\.json$/.test(f));

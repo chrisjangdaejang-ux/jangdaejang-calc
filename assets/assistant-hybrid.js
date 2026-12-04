@@ -11,10 +11,10 @@
   'use strict';
   const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
   const TL = () => root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
-  const GOALS = ['switch', 'loan', 'fill', 'correct', 'none'];
+  const GOALS = ['switch', 'loan', 'hold', 'fill', 'correct', 'none'];
   /* 칸 이름 → 모양(지어낸 값을 막는 확인 규칙의 종류) */
-  const SLOT = { sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area' };
-  const NEED_KO = { acq: '산 때', acqp: '산 가격', hh: '우리 세대 집 수', rs: '실제로 산 기간', price: '집값', income: '연 소득' };
+  const SLOT = { sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area', pub: 'money', resident: 'res', year: 'year', age: 'age', hold_years: 'years' };
+  const NEED_KO = { acq: '산 때', acqp: '산 가격', hh: '우리 세대 집 수', rs: '실제로 산 기간', price: '집값', income: '연 소득', pub: '공시가격', resident: '실제로 사는지' };
   const won = m => TL().won(m);
   const flatOf = s => String(s || '').replace(/\s/g, '');
   /** 조사: J('은마', '을/를') → '은마를' · '으로/로'는 ㄹ 받침이면 '로' */
@@ -27,6 +27,11 @@
   /* ---------- ① 고르기 ---------- */
   const SELLBUY = /(팔고|팔아서|매도하고|처분하고)(?!나서)[^|]{0,40}?(사려|사고싶|살까|사면|매수|사도|사는|갈아|옮)/;
   const SLOTW = /(거주|살았|살고|실거주|보유|샀|산\s*가격|산\s*값|연봉|소득|집값|채|주택|팔|매도|대출|현금|하나)/;
+  const HOLD = /(종부세|종합부동산세|보유세)/;
+  const HOLD_CUE = /(내년|후년|2027|2028|2029|개정|바뀌|바뀐|달라지|살고|실거주|거주중|직접살|안살|안사는|세줬|세를줬|세주|세를주|세입자|전세줬|월세줬|전세놓|월세놓|비거주)/;
+  /* 실제로 사는지: '안 살고'가 '살고'에 걸리지 않게 '안 산다' 쪽을 먼저 봐요 */
+  const RES_N = /(안살|안사는|살지않|거주안|비거주|세줬|세를줬|세주|세를주|세입자|전세줬|월세줬|전세놓|월세놓)/;
+  const RES_Y = /(살고있|살고있는|살고있어|실거주|거주중|직접살|들어가살|쭉살|지금살|사는집|살아요)/;
   /** info: { guideBusy 길잡이가 되묻는 중, ruleTop 규칙 고민 id, ruleScore } → true 면 혼합 경로 */
   function route(text, hst, info) {
     info = info || {};
@@ -36,6 +41,7 @@
     if (live && (hst.need || []).length) return true;                        // 이어지는 답
     if (live && SLOTW.test(f) && t.length <= 60) return true;                  // 조건 정정('아 거주는 5년이었어')
     if (info.guideBusy) return false;                                         // 길잡이가 묻는 중이면 그 흐름 그대로
+    if (HOLD.test(f) && HOLD_CUE.test(f)) return true;                        // 종부세 + 내년·실거주 여부 — 2026·2027년분 나란히(#167, 규칙 경로는 올해분만)
     if (SELLBUY.test(f)) return true;                                         // 팔고 사기(두 단지)
     if (G && G.moneys(t).length >= 2) return true;                            // 금액 둘 이상 — 역할 오인 위험(#143)
     if (!info.ruleTop && t.length >= 8) return true;                          // 규칙이 못 알아들음
@@ -55,6 +61,9 @@
     if (kind === 'rs') return v === 'acq' ? /(쭉|계속|줄곧|산날부터|들어가살|살고있|지금살)/.test(f) : v === 'none' ? /(안살|살지않|거주안|세줬|세를줬|전세줬|월세줬|세입자)/.test(f) : false;
     if (kind === 'years') { const n = +v; return Number.isInteger(n) && n >= 0 && n <= 60 && new RegExp('(^|\\D)' + n + '\\s*년').test(all); }
     if (kind === 'own') return v === 'none' ? /무주택|집없/.test(f) : v === 'first' ? /(생애최초|첫집|생애첫|처음집)/.test(f) : v === 'one' ? /(1주택|한채|집이있|집있)/.test(f) : false;
+    if (kind === 'res') return v === 'n' ? RES_N.test(f) : v === 'y' ? !RES_N.test(f) && RES_Y.test(f) : false;
+    if (kind === 'year') { const n = +v, y0 = +String((ctx && ctx.today) || '').slice(0, 4); if (!(n >= 2026 && n <= 2030)) return false; return new RegExp('(^|\\D)' + n + '(\\D|$)').test(all) || (y0 > 0 && ((n === y0 + 1 && /내년/.test(f)) || (n === y0 && /올해|금년/.test(f)) || (n === y0 + 2 && /후년/.test(f)))); }
+    if (kind === 'age') { const n = +v; return Number.isInteger(n) && n >= 19 && n <= 110 && new RegExp('(^|\\D)' + n + '\\s*(세|살)').test(all); }
     if (kind === 'area') { const n = +v; return n >= 20 && n <= 300 && (all.match(/\d+/g) || []).some(d => +d === n || Math.round(+d * 2.48) === n); }
     return false;
   }
@@ -72,7 +81,7 @@
     }
     for (const [k, v] of Object.entries(plan.slots && typeof plan.slots === 'object' ? plan.slots : {})) {
       if (!SLOT[k]) { out.dropped.push(k); continue; }
-      if (grounded(k, v, texts, ctx)) out.slots[k] = SLOT[k] === 'money' || SLOT[k] === 'hh' || SLOT[k] === 'years' || SLOT[k] === 'area' ? Math.round(+v) : String(v).trim();
+      if (grounded(k, v, texts, ctx)) out.slots[k] = ['money', 'hh', 'years', 'area', 'year', 'age'].indexOf(SLOT[k]) >= 0 ? Math.round(+v) : String(v).trim();
       else out.dropped.push(k);
     }
     for (const c of (Array.isArray(plan.calls) ? plan.calls : []).slice(0, 12)) {
@@ -249,6 +258,54 @@
     return { msgs, need: ask.length ? ['region'] : [] };
   }
 
+  /** 종부세(공시가격 1채) — 지금 법 과세 연도와 개정 첫해(CPT_RULES)를 나란히(엔진 #167).
+      숫자는 모두 comp_tax(= tax-engine compTax). 공시가격은 사용자가 말한 값만 — 시세로 짐작하지 않음. 실제로 사는지 모르면 두 갈래 모두 */
+  async function composeHold(H, E, R, log) {
+    const s = H.slots, msgs = [], y0 = +String(E.today || '').slice(0, 4) || 2026;
+    const resKo = { y: '살고 있음', n: '세를 줌(안 살고 있음)' };
+    const understood = [s.pub ? `공시가격: ${won(s.pub)}` : '', s.resident ? `실제로 사는지: ${resKo[s.resident]}` : '실제로 사는지: 아직 모름', s.hh >= 2 ? `우리 세대 집: ${s.hh}채 이상` : '우리 세대 집: 이 집 하나(1세대 1주택)로 봤어요', s.age ? `나이: 만 ${s.age}세` : '', s.hold_years != null ? `가진 기간: ${s.hold_years}년` : ''].filter(Boolean);
+    if (s.hh >= 2) {
+      msgs.push({ hy: { kind: 'ask', t: '집이 여러 채면 모든 집의 공시가격을 합쳐 계산하고, 1주택 공제·고령·장기보유 세액공제가 없어요. 세금 계산기에서 집마다 공시가격을 넣어 주세요.' } });
+      msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '종부세 계산(여러 채)', href: 'tax/' }] } });
+      return { msgs, need: [], understood };
+    }
+    if (!s.pub) {
+      msgs.push({ hy: { kind: 'ask', t: `종부세는 시세가 아니라 공시가격으로 계산해요.${s.mkt ? ' 말씀하신 금액은 시세라서 공시가격을 짐작해 계산하지 않을게요.' : ''} 공시가격을 알려 주시면 ${y0}년분과 내년분을 나란히 계산해 드려요. 예: 공시가격 16억`, quick: [] } });
+      msgs.push({ hy: { kind: 'next', head: '공시가격 찾기', links: [{ t: '부동산 공시가격 알리미', href: 'https://www.realtyprice.kr/' }] } });
+      return { msgs, need: ['pub'], understood };
+    }
+    const cr = (E.T.CPT_RULES || []).filter(r => r.from > y0).sort((a, b) => a.from - b.from)[0];
+    const y1 = cr ? cr.from : y0 + 1;
+    const base = { price: s.pub, age: s.age, years: s.hold_years };
+    const call = (id, a) => need1(R, id, { tool: 'comp_tax', args: Object.assign({}, base, a) }, E, log);
+    const c0 = await call('c0', { year: y0 });
+    if (!c0.ok) return null;
+    const ys = s.resident ? [[s.resident, await call('c1' + s.resident, { year: y1, resident: s.resident })]] : [['y', await call('c1y', { year: y1, resident: 'y' })], ['n', await call('c1n', { year: y1, resident: 'n' })]];
+    if (ys.some(([, r]) => !r.ok)) return null;
+    let c2 = null;
+    if (s.year && s.year > y1 && s.resident) c2 = await call('c2', { year: s.year, resident: s.resident });
+    const vt = r => r.value.none ? '없음' : `${r.value.lowerBound ? '적어도 ' : ''}${won(r.value.total)}`;
+    const lab = { y: '실제로 살면', n: '세를 주면(안 살면)' };
+    const head = s.resident ? `${y0}년분 ${vt(c0)} → ${y1}년분 ${vt(ys[0][1])}${ys[0][1].value.none ? '(종부세 없음)' : ''}`
+      : `${y1}년분은 실제로 사는지에 따라 달라요 — 살면 ${vt(ys[0][1])}, 세를 주면 ${vt(ys[1][1])}`;
+    const nums = [N(`${y0}년분(지금 법)`, vt(c0), c0.basis[0])].concat(ys.map(([k, r]) => N(`${y1}년분 · ${lab[k]}`, vt(r), r.basis[0])));
+    if (c2 && c2.ok) nums.push(N(`${s.year}년분 · ${lab[s.resident]}`, vt(c2), c2.basis[0]));
+    const rs = [c0].concat(ys.map(x => x[1]), c2 ? [c2] : []);
+    const card = { kind: 'card', tag: '종부세', head, nums, basis: [c0.basis[1] || '', `${y1}년분부터 1주택 공제가 실제로 사는지에 따라 나뉘어요(종합부동산세법 개정${cr && cr.status === 'passed' ? ' — 국회 통과 2026.12.2, 공포·시행령으로 다시 확인' : ''})`].filter(Boolean),
+      asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) };
+    if (H.changed && H.changed.length && H.last) { card.changed = H.changed.map(c => `${c.k}: ${c.from} → ${c.to}`); card.diff = [`${y1}년분 ${H.last.v1} → ${vt(ys[0][1])}`]; }
+    msgs.push({ hy: card });
+    const ask = [];
+    if (!s.resident) ask.push({ t: `${y1}년분은 그 집에 실제로 사는지에 따라 공제가 달라져요. 지금 살고 계신가요?`, quick: [['~지금 살고 있어요', '살고 있어요'], ['~세를 줬어요', '세를 줬어요']] });
+    const taxed = ys.some(([, r]) => !r.value.none) || !c0.value.none;
+    if (taxed && (!s.age || s.hold_years == null)) ask.push({ t: '만 60세 이상이거나 5년 넘게 가졌으면 세액공제로 더 줄어요. 나이와 가진 기간을 알려 주시면 다시 계산할게요. 예: 67세, 12년 보유', quick: [] });
+    if (ask.length) msgs.push({ hy: { kind: 'ask', t: ask.map(a => a.t).join(' '), quick: ask.reduce((q, a) => q.concat(a.quick), []).slice(0, 3) } });
+    msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '종부세 자세히 계산', href: 'tax/' }, { t: '세법 바뀌는 날', href: 'tax/changes/' }] },
+      card: { head: '종부세 개정 확인', due: cr ? [{ d: `${y1}-06-01`, t: `종부세 과세기준일 — ${y1}년분 개정 첫해` }] : [] } });
+    H.last = { v1: vt(ys[0][1]), ts: Date.now() };
+    return { msgs, need: s.resident ? [] : ['resident'], understood };
+  }
+
   /* ---------- 전체 ---------- */
   /** create({ gw(창구), E(엔진·자료), D(길잡이 자료 — 선택) }) → { route, handle } */
   function create(o) {
@@ -275,11 +332,16 @@
         const ex = G.extract(t, { today: E.today });
         const add = Object.assign({}, S1.slots);
         if (H.goal === 'loan') { if (add.price == null && ex.money.price) add.price = ex.money.price; if (add.income == null && ex.money.income) add.income = ex.money.income; if (!add.own && ex.own && ex.own !== 'multi') add.own = ex.own; }
+        if (H.goal === 'hold') {
+          if (add.pub == null && ex.money.pub) add.pub = ex.money.pub;
+          /* 공시가격을 묻는 중에 금액 하나만 적으면('16억이요') 그 금액 — '시세'라고 하면 쓰지 않음 */
+          if (add.pub == null && (H.need || []).indexOf('pub') >= 0 && !/(시세|매매|실거래|호가)/.test(flatOf(t))) { const mm = G.moneys(t); if (mm.length === 1) add.pub = mm[0].v; }
+        }
         if (H.goal === 'switch') { if (add.acqp == null && ex.money.acqp) add.acqp = ex.money.acqp; if (!add.acq && (ex.date || ex.endMonth)) add.acq = ex.date || ex.endMonth; }
         if (add.rs_years != null) { delete H.slots.rs; }
         if (add.rs) { delete H.slots.rs_years; }
-        const KO = { hh: '집 수', rs: '실제로 산 기간', rs_years: '실제로 산 기간', acq: '산 때', acqp: '산 가격', salep: '파는 가격', income: '연 소득', price: '집값', own: '집 보유', buyp: '사는 가격' };
-        const show = (k, v) => v == null ? '모름' : k === 'rs' ? (v === 'acq' ? '산 날부터 쭉' : v === 'none' ? '안 살았음' : v) : k === 'rs_years' ? `${v}년` : SLOT[k] === 'money' ? won(v) : k === 'hh' ? `${v}채` : String(v);
+        const KO = { pub: '공시가격', resident: '실제로 사는지', age: '나이', hold_years: '가진 기간', year: '과세 연도', hh: '집 수', rs: '실제로 산 기간', rs_years: '실제로 산 기간', acq: '산 때', acqp: '산 가격', salep: '파는 가격', income: '연 소득', price: '집값', own: '집 보유', buyp: '사는 가격' };
+        const show = (k, v) => v == null ? '모름' : k === 'resident' ? ({ y: '살고 있음', n: '세를 줌' }[v] || v) : k === 'age' ? `만 ${v}세` : k === 'hold_years' ? `${v}년` : k === 'year' ? `${v}년분` : k === 'rs' ? (v === 'acq' ? '산 날부터 쭉' : v === 'none' ? '안 살았음' : v) : k === 'rs_years' ? `${v}년` : SLOT[k] === 'money' ? won(v) : k === 'hh' ? `${v}채` : String(v);
         for (const [k, v] of Object.entries(add)) {
           const rsOld = prev.rs_years != null ? show('rs_years', prev.rs_years) : prev.rs != null ? show('rs', prev.rs) : null;
           const oldTxt = k === 'rs' || k === 'rs_years' ? rsOld : prev[k] != null ? show(k, prev[k]) : null, newTxt = show(k, v);
@@ -294,17 +356,18 @@
         H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
         if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시') H.slots.group = 'reg'; }
         if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name)) return { fallback: 'none', trace: S };
+        if (S.goal === 'hold') { const ex = G.extract(t, { today: E.today }); if (H.slots.pub == null && ex.money.pub) H.slots.pub = ex.money.pub; if (H.slots.pub == null && ex.money.price) H.slots.mkt = ex.money.price; }
       }
       H.at = Date.now();
       const R = {}, log = [];
-      await exec(S.calls.filter(c => (H.goal === 'switch' ? ['danji_find', 'recent_trades', 'danji_compare'] : ['loan_limit']).indexOf(c.tool) >= 0), E, R, log);
+      await exec(S.calls.filter(c => (H.goal === 'switch' ? ['danji_find', 'recent_trades', 'danji_compare'] : H.goal === 'hold' ? ['comp_tax'] : ['loan_limit']).indexOf(c.tool) >= 0), E, R, log);
       const lead = S.say ? [{ hy: { kind: 'lead', t: S.say } }] : [];
-      const C = H.goal === 'switch' ? await composeSwitch(H, E, R, log) : H.goal === 'loan' ? await composeLoan(H, E, R, log) : null;
+      const C = H.goal === 'switch' ? await composeSwitch(H, E, R, log) : H.goal === 'loan' ? await composeLoan(H, E, R, log) : H.goal === 'hold' ? await composeHold(H, E, R, log) : null;
       if (!C) return { fallback: 'compose', trace: S };
       H.need = C.need || [];
-      const und = H.goal === 'switch' ? C.understood : H.goal === 'loan' ? [H.slots.price ? `집값: ${won(H.slots.price)}` : '', H.slots.income ? `연 소득: ${won(H.slots.income)}` : '연 소득: 아직 모름', H.slots.own ? `집 보유: ${{ none: '무주택', first: '생애 첫 집', one: '1주택' }[H.slots.own]}` : '', H.slots.group ? `지역: ${{ reg: '서울 등 규제지역', capfree: '수도권 비규제지역', local: '지방' }[H.slots.group]}` : ''].filter(Boolean) : [];
+      const und = H.goal === 'switch' || H.goal === 'hold' ? C.understood : H.goal === 'loan' ? [H.slots.price ? `집값: ${won(H.slots.price)}` : '', H.slots.income ? `연 소득: ${won(H.slots.income)}` : '연 소득: 아직 모름', H.slots.own ? `집 보유: ${{ none: '무주택', first: '생애 첫 집', one: '1주택' }[H.slots.own]}` : '', H.slots.group ? `지역: ${{ reg: '서울 등 규제지역', capfree: '수도권 비규제지역', local: '지방' }[H.slots.group]}` : ''].filter(Boolean) : [];
       const und2 = (H.goal === 'switch' ? [H.slots.acq ? `산 때: ${H.slots.acq}` : '', H.slots.acqp ? `산 가격: ${won(H.slots.acqp)}` : '', H.slots.hh ? `우리 세대 집: ${H.slots.hh}채` : '', H.slots.rs_years != null ? `실제로 산 기간: ${H.slots.rs_years}년` : H.slots.rs === 'acq' ? '실제로 산 기간: 산 날부터 쭉' : H.slots.rs === 'none' ? '실제로 산 기간: 안 살았음' : ''] : []).filter(Boolean);
-      const msgs = lead.concat(und && und.length ? [{ hy: { kind: 'und', items: (und || []).concat(und2) } }] : []).concat(C.msgs).map(m => Object.assign({ who: 'bot' }, m));
+      const msgs = lead.concat(und && und.length ? [{ hy: Object.assign({ kind: 'und', items: (und || []).concat(und2) }, H.goal === 'hold' ? { fix: H.slots.resident === 'n' ? '사실 살고 있어요' : '사실 세를 줬어요' } : {}) }] : []).concat(C.msgs).map(m => Object.assign({ who: 'bot' }, m));
       delete H.changed;
       const vals = {}; Object.keys(R).forEach(k => { if (R[k] && R[k].ok) vals[k] = R[k].value; });
       return { msgs, hst: H, trace: { plan: S, log, provider: P.provider, won: P.won, sent: P.sent, vals } };
@@ -319,7 +382,7 @@
     const meta = c => (c.asOf && c.asOf.length ? `<p class="hy-m"><b>기준</b> ${c.asOf.map(e).join(' · ')}</p>` : '') + (c.assume && c.assume.length ? `<p class="hy-m"><b>가정</b> ${c.assume.map(e).join(' · ')}</p>` : '') + (c.src && c.src.length ? `<p class="hy-m"><b>근거</b> ${c.src.map(s => s.url ? `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.t)}</a>` : e(s.t)).join(' · ')}</p>` : '');
     const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
     if (hy.kind === 'lead') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}</div>`;
-    if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘거주는 5년이었어요’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
+    if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘${e(hy.fix || '거주는 5년이었어요')}’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
     if (hy.kind === 'ask') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}${qk(hy.quick)}</div>`;
     if (hy.kind === 'card') return `<div class="gb bot am hy"><span class="k tr">${e(hy.tag || '계산')}</span><h3>${e(hy.head)}</h3>`
       + (hy.changed ? `<p class="hy-ch"><b>바뀐 조건</b> ${hy.changed.map(e).join(' · ')}<br><b>달라진 결과</b> ${hy.diff.map(e).join(' · ')}</p>` : '')

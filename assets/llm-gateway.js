@@ -45,7 +45,7 @@
   /* ---------- 공급자 어댑터 ----------
      모양: { id, ready(cfg) → true/false, plan(req, cfg) → Promise<계획 JSON 또는 글> }
      계획 JSON 모양(허용 도구만 — 창구 밖에서 assistant-tools.js validate 가 다시 확인):
-       { goal: 'switch'|'loan'|'fill'|'correct'|'none', say: '한두 문장(숫자 없이)', slots: {이름: 값}, calls: [{ id, tool, args }], ask: ['칸 이름'] } */
+       { goal: 'switch'|'loan'|'hold'|'fill'|'correct'|'none', say: '한두 문장(숫자 없이)', slots: {이름: 값}, calls: [{ id, tool, args }], ask: ['칸 이름'] } */
   const ADAPTERS = {};
   /* 실제 공급자 빈 껍데기 — 열쇠와 대표 승인 표시(cfg.approved === true)가 있어야만 준비됨. 보내는 코드는 승인 뒤 따로 넣어요(지금은 없음) */
   function shell(id) {
@@ -96,6 +96,24 @@
         else if (/^(짜리)?(집|아파트|주택|빌라)/.test(after) || /(집값|매매가)\S{0,2}$/.test(before)) slots.price = m.v;
       }
       return { goal: 'loan', say: '집값과 연 소득으로 받을 수 있는 대출을 계산해 볼게요.', slots, calls: [], ask: ['own', 'region'] };
+    }
+    /* ④ 종부세 — '공시 16억 집에 살고 있는데 내년 종부세'(공시가격·실제로 사는지·과세 연도·나이·가진 기간) · 앞 대화가 종부세면 이어서 채우기/정정 */
+    const holdQ = /(종부세|종합부동산세|보유세)/.test(flat);
+    if (holdQ || (pend && pend.goal === 'hold')) {
+      const slots = {}, y0 = +String((req && req.today) || '').slice(0, 4) || 2026;
+      if (money.pub) slots.pub = money.pub;
+      if (/(안살|안사는|살지않|거주안|비거주|세줬|세를줬|세주|세를주|세입자|전세줬|월세줬|전세놓|월세놓)/.test(flat)) slots.resident = 'n';
+      else if (/(살고있|실거주|거주중|직접살|들어가살|쭉살|지금살|사는집|살아요)/.test(flat)) slots.resident = 'y';
+      const yy = /(20[23]\d)\s*년/.exec(t);
+      if (yy && +yy[1] >= 2026 && +yy[1] <= 2030) slots.year = +yy[1]; else if (/내년/.test(flat)) slots.year = y0 + 1; else if (/후년/.test(flat)) slots.year = y0 + 2;
+      const ag = /(\d{2,3})\s*(세|살)/.exec(t); if (ag) slots.age = +ag[1];
+      const hy = /(\d{1,2})\s*년\s*(째\s*)?(보유|가지|가졌|갖고|됐|넘게)/.exec(t) || /보유\s*(기간\s*)?(\d{1,2})\s*년/.exec(t);
+      if (hy) slots.hold_years = +(/^\d+$/.test(hy[1]) ? hy[1] : hy[2]);
+      if (/(두채|2채|2주택|세채|3채|다주택)/.test(flat)) slots.hh = /(세채|3채)/.test(flat) ? 3 : 2; else if (/(한채|1채|1주택|이집하나|하나뿐)/.test(flat)) slots.hh = 1;
+      if (pend && pend.goal === 'hold' && !holdQ) {
+        const correct = /(아니|정정|잘못|다시|였어|이었어|었어|바꿔|사실)/.test(flat);
+        if (Object.keys(slots).length || (pend.need || []).indexOf('pub') >= 0) return { goal: correct ? 'correct' : 'fill', say: correct ? '말씀하신 조건으로 고쳐서 다시 계산할게요.' : '알려 주신 조건으로 이어서 계산할게요.', slots, calls: [], ask: [] };
+      } else if (holdQ) return { goal: 'hold', say: '종부세는 공시가격과 실제로 사는지에 따라 달라져요. 지금 법과 바뀌는 법으로 나란히 계산해 볼게요.', slots, calls: [], ask: ['pub', 'resident'] };
     }
     /* ③ 앞 대화에 이어서: 빠진 조건 채우기·조건 정정('아 거주는 5년이었어') */
     if (pend && pend.goal === 'loan') {
