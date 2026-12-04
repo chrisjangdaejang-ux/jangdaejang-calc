@@ -12,17 +12,14 @@ let pass = 0, fail = 0;
 function check(name, cond, extra) { if (cond) pass++; else { fail++; console.log('  실패:', name, extra !== undefined ? JSON.stringify(extra).slice(0, 600) : ''); } }
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/* ---------- ① 숨김 ---------- */
+/* ---------- ① 출시됨(2026-12-04 — 토지 과거 거래 2006-01~ 채우기 완료 후 대표 승인 11/26대로 켬) ---------- */
 const cfg = read('assets/config.js'), page = read('land/index.html');
-check('config: LAND_ENABLED=false', /LAND_ENABLED: false,/.test(cfg) && !/LAND_ENABLED: true/.test(cfg));
-check('land/: 검색 제외(noindex)', /<meta name="robots" content="noindex, nofollow">/.test(page));
+check('config: LAND_ENABLED=true(출시됨)', /LAND_ENABLED: true,/.test(cfg) && !/LAND_ENABLED: false/.test(cfg));
+check('land/: 검색 열림(noindex 없음)', !/<meta name="robots"/.test(page));
 check('land/: 꺼져 있으면 준비 중 · 미리 보기 ?preview=land / ?preview=off', /준비 중이에요/.test(page) && /CFG\.LAND_ENABLED === true \|\| preview\(\)/.test(page) && /preview=land/.test(page) && /preview=off/.test(page));
 check('land/: config.js 를 불러옴(설정 값 읽기)', /assets\/config\.js\?v=\d+/.test(page) && /assets\/land-core\.js\?v=\d+/.test(page));
-const walk = (d, out) => { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { if (e.name.startsWith('.') || e.name === 'node_modules') return; const p = path.join(d, e.name); if (e.isDirectory()) { if (!(d === ROOT && /^(apt|cy|comm|sitemaps|data|tools|docs|design|land)$/.test(e.name))) walk(p, out); } else if (/\.html$/.test(e.name)) out.push(p); }); return out; };
-const linking = walk(ROOT, []).map(p => path.relative(ROOT, p)).filter(p => /href="(\.\.\/|\.\/)?land\//.test(read(p)));
-check('꺼짐: land/ 밖 화면에 land/ 로 가는 링크 없음(첫 화면·전체 기능 포함)', linking.length === 0, linking);
-const sm = ['sitemap.xml'].concat(fs.readdirSync(path.join(ROOT, 'sitemaps')).map(f => 'sitemaps/' + f)).filter(f => /\.xml$/.test(f));
-check('사이트맵에 land 주소 없음', sm.every(f => !/\/land\//.test(read(f))));
+check('출시됨: 첫 화면·전체 기능에 land/ 링크', /href="land\/" data-track="home_to_land"/.test(read('index.html')) && /href="\.\.\/land\/" data-track="all_land"/.test(read('all/index.html')));
+check('출시됨: 사이트맵에 land 주소', /\/land\/<\/loc>/.test(read('sitemaps/pages.xml')));
 const draft = read('land/draft/index.html');
 check('예전 시안 주소: 검색 제외 + land/ 로 넘김(주소 뒤 값 그대로)', /noindex/.test(draft) && /location\.replace\('\.\.\/' \+ location\.search\)/.test(draft) && draft.length < 1500);
 check('광고 칸 land_end 는 결과 뒤', /data-ad-slot="land_end"[^>]*data-ad-after="#res"/.test(page));
@@ -88,20 +85,8 @@ check('금액·면적 글자', L.won(30000000) === '3,000만 원' && L.won(12345
 
 /* ---------- ④ 출시 도우미 ---------- */
 const LL = require('./land-launch.js');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'land-launch-'));
-['assets/config.js', 'land/index.html', 'index.html', 'solve/index.html', 'all/index.html', 'sitemaps/pages.xml', 'sw.js'].forEach(f => { fs.mkdirSync(path.dirname(path.join(tmp, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f)); });
-const P = LL.plan({ root: tmp });
-check('출시: 7개 파일', eq([...P.out.keys()].sort(), ['all/index.html', 'assets/config.js', 'index.html', 'land/index.html', 'sitemaps/pages.xml', 'solve/index.html', 'sw.js']), [...P.out.keys()]);
-const o = f => P.out.get(f);
-check('출시: 첫 화면·solve/ 설정 파일 번호도 land/ 와 같게', [o('index.html'), o('solve/index.html')].every(t => /config\.js\?v=(\d+)/.exec(t)[1] === /config\.js\?v=(\d+)/.exec(o('land/index.html'))[1]));
-check('출시: LAND_ENABLED=true · land/ 검색 열림 · config.js 판 +1', /LAND_ENABLED: true,/.test(o('assets/config.js')) && !/<meta name="robots"/.test(o('land/index.html')) && +(o('land/index.html').match(/config\.js\?v=(\d+)/) || [])[1] === +(page.match(/config\.js\?v=(\d+)/) || [])[1] + 1);
-const h = o('index.html'), sit = (h.match(/<nav class="sit" id="sit"[\s\S]*?<\/nav>/) || [''])[0], tiles = sit.match(/<a [^>]*data-track="home_to_[a-z]+"/g) || [];
-check('출시: 첫 화면 토지 단추는 상가·건물 바로 다음 · 3×3 + 전체 기능 한 줄', /data-track="home_to_comm">[^\n]*<\/a>\n\s*<a href="land\/" data-track="home_to_land">/.test(sit) && tiles.filter(t => !/sit-all/.test(t)).length === 9 && /class="sit-all" href="all\/"/.test(tiles[tiles.length - 1]) && /\.sit>a\.sit-all\{grid-column:1\/-1/.test(h), tiles);
-check('출시: 상황별로 찾기 줄 · 전체 기능 줄 · 사이트맵 · sw +1', /data-track="home_svc_land"/.test(h) && /href="\.\.\/land\/" data-track="all_land"/.test(o('all/index.html')) && /재개발·빌라·상가·토지/.test(o('all/index.html')) && /\/land\/<\/loc>/.test(o('sitemaps/pages.xml')) && /jdj-v(\d+)/.exec(o('sw.js'))[1] - /jdj-v(\d+)/.exec(read('sw.js'))[1] === 1);
-P.out.forEach((v, f) => fs.writeFileSync(path.join(tmp, f), v));
-const P2 = LL.plan({ root: tmp });
-check('출시: 두 번 돌려도 같은 결과(바뀔 파일 없음)', P2.out.size === 0, [...P2.out.keys()]);
-fs.rmSync(tmp, { recursive: true, force: true });
+const P = LL.plan({});
+check('출시 도우미: 이미 출시 상태라 다시 돌려도 바뀔 파일 없음', P.out.size === 0, [...P.out.keys()]);
 const doc = read('docs/launch_checklist.md');
 check('출시 체크리스트: 땅 위험 신호 체크 절차', /## '땅 위험 신호 체크' 출시하는 날/.test(doc) && /node tools\/land-launch\.js --apply/.test(doc));
 

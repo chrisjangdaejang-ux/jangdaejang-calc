@@ -38,7 +38,7 @@
 <script src="assets/track.js?v=3"></script>
 <script src="assets/stat.js?v=8"></script>
 <script src="assets/agents.js"></script>
-<script src="assets/config.js?v=18"></script>
+<script src="assets/config.js?v=19"></script>
 <script src="assets/voice.js?v=7"></script>
 <script src="assets/auth.js?v=12"></script>
 <script src="assets/sale-status.js?v=1" defer></script>
@@ -252,6 +252,7 @@
 .sit>a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:68px;white-space:nowrap;padding:8px 2px;border-radius:14px;background:var(--gray);color:var(--text);text-decoration:none;font-size:14px;font-weight:700;line-height:1.3;text-align:center;word-break:keep-all}
 .sit>a .ic{display:flex;color:var(--blue)}.sit>a .ic svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .sit>a:hover,.sit>a.swpick-on{background:var(--blue-l);color:var(--blue)}
+.sit>a.sit-all{grid-column:1/-1;flex-direction:row;min-height:46px;gap:8px}
 @media(max-width:350px){.sit>a{font-size:13px}}
 /* PC: 3줄이 되었으니 단추 높이를 조금 낮춰 오른쪽 칸과 균형(공용 layout.css 의 84px 대신) */
 @media(min-width:1024px){body.lay-home .sit>a{min-height:76px;gap:6px}}
@@ -322,7 +323,8 @@ body.lay-home .sit>a:hover,body.lay-home .sit>a.swpick-on{background:var(--blue-
     <a href="loan/" data-track="home_to_loan"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span>대출</a>
     <a href="villa/" data-track="home_to_villa"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V10l5-4 5 4v10"/><path d="M14 20v-7h6v7M2.5 20h19"/></svg></span>재개발·빌라</a>
     <a href="mine/?t=c" data-track="home_to_comm"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M5 9.5V20h14V9.5M4 9.5h16"/><path d="M10 20v-5h4v5"/></svg></span>상가·건물</a>
-    <a href="all/" data-track="home_to_all"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg></span>전체 기능</a>
+    <a href="land/" data-track="home_to_land"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 19.5 9 9.5l4 5.5 3-3.5 5.5 8z"/><path d="M15 4.5v5M15 4.5h4l-1 1.5 1 1.5h-4"/></svg></span>토지</a>
+    <a class="sit-all" href="all/" data-track="home_to_all"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg></span>전체 기능</a>
     </nav>
   </section>
   <div class="h-act">
@@ -380,6 +382,7 @@ body.lay-home .sit>a:hover,body.lay-home .sit>a.swpick-on{background:var(--blue-
       <a class="srow" href="rank/" data-track="home_to_rank"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M9 20V8h6v12"/><path d="M3 20v-7h6M15 11h6v9"/></svg></span><span class="tx"><b>우리 구는 몇 위?</b><small>구별 시세 상승·하락 순위와 미래가치 순위</small></span><span class="go" aria-hidden="true">›</span></a>
       <a class="srow" href="ask/" data-track="home_to_ask"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/></svg></span><span class="tx"><b>단지 비교</b><small>두세 단지 흐름과 점수를 나란히</small></span><span class="go" aria-hidden="true">›</span></a>
       <a class="srow" href="mine/?t=c" data-track="home_svc_comm"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M5 9.5V20h14V9.5M4 9.5h16"/><path d="M10 20v-5h4v5"/></svg></span><span class="tx"><b>상가·건물 시세</b><small>상가·통건물 실거래와 상권 흐름</small></span><span class="go" aria-hidden="true">›</span></a>
+      <a class="srow" href="land/" data-track="home_svc_land"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 19.5 9 9.5l4 5.5 3-3.5 5.5 8z"/><path d="M15 4.5v5M15 4.5h4l-1 1.5 1 1.5h-4"/></svg></span><span class="tx"><b>땅 위험 신호 체크</b><small>기획부동산 지분거래·주변 땅 실거래 비교</small></span><span class="go" aria-hidden="true">›</span></a>
       <a class="srow" href="map/?k=bld" data-track="home_svc_bmap"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span><span class="tx"><b>상가·건물 거래 지도</b><small>동네별 상가·통건물 실거래를 지도에서</small></span><span class="go" aria-hidden="true">›</span></a>
     </div>
     <div class="sg"><h3><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 12.5v4M10 14.5h4"/></svg></span>집을 사기 전</h3>

@@ -88,7 +88,7 @@ window.JDJ_SITE = {
   GUIDE_LOG: false,
   AI_ENABLED: false,
   VOICE_ENABLED: false,
-  LAND_ENABLED: false,
+  LAND_ENABLED: true,
   LAB_ENABLED: true,
   BILLING_OPEN: false,
   PAID_OPEN: false,
