@@ -67,6 +67,10 @@
      ad/console/ 광고주 관리 화면) 켜기. false 면 화면 어디에도 단추·링크가 없고 세 화면은 '준비 중'(검색 제외). 단가·등급·자동 환불 규칙은 assets/leads-core.js 한 곳.
      대표 미리 보기: 주소 끝 ?preview=leads 로 한 번 열면 그 기기에서만 '예시 흐름'(서버로 보내지 않음)이 보여요(끄기 ?preview=off).
      켜는 날은 서버 tools/agent-backend.gs 의 LEADS_ENABLED 도 함께 true + 함수 setupLeads 한 번 실행. 변호사 검토(엔진 docs/legal_review.md) 전에는 켜지 않아요.
+   ASSISTANT_ENABLED: 내 비서(assistant/ — 관심 지역·단지·주제와 내 일정에 맞춘 카드: 오늘의 한 줄·관심 단지 새 거래·공식 발표 요약·내 일정 D-day·다음에 할 일) 켜기.
+     false 면 assistant/ 는 '준비 중'만 보이고(검색 제외) 첫 화면·메뉴·사이트맵 어디에도 링크가 없어요. 고른 것·일정은 이 기기 안에만 저장(서버 전송 없음).
+     대표 미리 보기: assistant/ 주소 끝에 ?preview=assistant 를 붙여 한 번 열면 그 기기에서만 보여요(끄기 ?preview=off). 설계: 비공개 엔진 docs/collab/37-ai-assistant-launch.md(#162).
+     일반 공개는 대표 승인 뒤(엔진 37 문서 4장). 2단계(웹 푸시·메일 선택)는 서버 설정과 개인정보처리방침 항목이 함께 필요해요.
    SITE_VERIFY_DAUM: 다음 웹마스터도구 PIN 코드 줄 전체('#DaumWebMasterTool:…'). 넣으면 robots.txt 맨 아래에 붙어요. */
 window.JDJ_SITE = {
   SITE_URL: 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc',
@@ -89,6 +93,7 @@ window.JDJ_SITE = {
   AI_ENABLED: false,
   VOICE_ENABLED: false,
   LAND_ENABLED: true,
+  ASSISTANT_ENABLED: false,
   LAB_ENABLED: true,
   BILLING_OPEN: false,
   PAID_OPEN: false,

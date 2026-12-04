@@ -1,0 +1,270 @@
+/* 내 비서(assistant/) 계산 — 화면 없음. 화면(assistant/index.html)과 시험(tools/assistant-test.js)이 함께 써요.
+   설계: 비공개 엔진 docs/collab/37-ai-assistant-launch.md (engine #162). 원칙: 36-incident-qa-policy.md
+   - 고른 것(관심 지역·단지·주제)과 내 일정은 이 기기 안(localStorage)에만 저장해요. 서버로 보내지 않아요.
+   - 숫자는 모두 공개 브리핑 자료(jangdaejang-data data/brief/ — 엔진이 매일 새벽 만드는 것)에 있는 값을 그대로 써요. 새로 추측하지 않아요.
+   - 품질검사(data/brief/qa.json): 차단(hold)이면 숫자 카드를 숨기고 '자료 확인 중', 보완(supplement)이면 기준일을 밝혀요.
+   - 수집 실패와 거래 0건을 섞지 않아요: 받기 실패 = '자료 없음(수집 실패) — 거래 없음 아님', 정상 확인 0건 = '거래 0건(정상 확인)'.
+   - 투자 권유·수익 보장 문구 없음. 다른 회사 이름 없음.
+   자료 모양(엔진 brief 출력):
+     index.json  {date, areas:[{g, name, sd, n, hi, r, to}]}
+     {g}.json    {g, name, sd, date, ref, win:{t:{from,to,fresh,none,st}}, trades:[{d,a,b,ar,dt,p,f,hi,pm,pmd}] (최대 40건), ntr, nhi,
+                  rents:[{d,a,b,dt,dep,mo,ty,pre}], rone:{ws:{at,chg}, wj:{at,chg}}, temp:{t, why, lm, asof}, lines}
+     wk/{g}.json {w, from, to, status:'prov'|..., url, lines:[...], date}
+     market.json {date, status, rate:{base:{ym,v,chg}}, pnews:{items:[{t,d,org,u,rg}]}, cy:{rows:[{n,k,sd,gn,g,rc,pw,u}]}}
+     qa.json     {date, mode:'normal'|'supplement'|'hold', areas_fail:[g...]}
+   window.JDJ_ASSIST */
+(function (root) {
+  'use strict';
+  const KEYS = { prefs: 'jdj_asst', plans: 'jdj_asst_plan', pv: 'jdj_assistant_preview' };
+  const MAX_AREAS = 3, MAX_APTS = 10, MAX_PLANS = 20;
+  const TOPICS = [['buy', '매매'], ['jeonse', '전세'], ['cy', '청약'], ['tax', '세금'], ['loan', '대출'], ['redev', '재개발'], ['land', '토지']];
+  const TOPIC_KEYS = TOPICS.map(t => t[0]);
+  /* 내 일정 종류와 그날 할 일(일반적인 확인 순서 — 숫자 예측 없음) */
+  const KINDS = {
+    visit: { t: '임장', todo: ['가기 전에 그 단지·동네 최근 실거래가를 확인해요', '출퇴근 시간대 교통과 길 막힘을 직접 겪어 봐요', '낮과 저녁의 소음·밝기를 함께 살펴요', '외벽·주차장·쓰레기장 같은 관리 상태를 봐요', '학교·마트·병원까지 걸리는 시간을 재 봐요'] },
+    contract: { t: '계약', todo: ['계약 당일 등기부를 새로 떼어 집주인과 빚(근저당)을 확인해요', '신분증으로 집주인 본인인지 확인해요', '계약금은 집주인 본인 이름의 계좌로 보내요', '수리·잔금일·대출 조건 같은 약속은 특약으로 글로 남겨요', '중개사무소가 등록된 곳인지 확인해요'] },
+    balance: { t: '잔금', todo: ['잔금 직전에 등기부를 한 번 더 확인해요', '관리비·공과금 정산을 마쳐요', '열쇠와 현관 비밀번호를 받아요', '전세·월세라면 이사 당일 전입신고와 확정일자를 받아요', '집을 샀다면 취득세는 잔금일부터 60일 안에 신고·납부해요'] },
+    cy: { t: '청약', todo: ['청약홈에서 공고문의 자격 조건을 다시 읽어요', '청약통장 가입 기간과 납입 횟수를 확인해요', '무주택 기간·부양가족 수를 서류 기준으로 맞춰 봐요', '당첨자 발표일과 계약일을 일정에 함께 적어요', '계약금 마련 계획을 미리 세워요'] }
+  };
+  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const R_ONE = 'https://www.reb.or.kr/r-one/', KOSIS = 'https://kosis.kr/', APPLY = 'https://www.applyhome.co.kr/';
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const txt = (s, n) => String(s == null ? '' : s).replace(/[<>]/g, '').trim().slice(0, n);
+  const ISO = /^\d{4}-\d{2}-\d{2}$/, CODE = /^\d{5}$/;
+  const isDate = s => ISO.test(String(s || '')) && !isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+
+  /* ---------- 이 기기 저장(막혀 있으면 이번 화면에서만 기억) ---------- */
+  function store(ls) {
+    const mem = {}; let ok = true;
+    const S = {
+      get(k) { if (k in mem) return mem[k]; try { return ls ? ls.getItem(k) : null; } catch (e) { ok = false; return null; } },
+      set(k, v) {
+        mem[k] = v;
+        try { if (!ls) throw new Error('no storage'); if (v == null) ls.removeItem(k); else ls.setItem(k, v); delete mem[k]; return true; } catch (e) { ok = false; return false; }
+      },
+      ok() { return ok; }
+    };
+    return S;
+  }
+  const jparse = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
+
+  /* ---------- 고른 것 ---------- */
+  function cleanPrefs(p) {
+    p = p && typeof p === 'object' ? p : {};
+    const seen = {};
+    const areas = (Array.isArray(p.areas) ? p.areas : []).map(a => a && ({ g: CODE.test(String(a.g || '')) ? String(a.g) : '', n: txt(a.n, 30), sd: txt(a.sd, 12) }))
+      .filter(a => a && a.g && a.n && !seen[a.g] && (seen[a.g] = 1)).slice(0, MAX_AREAS);
+    const topics = (Array.isArray(p.topics) ? p.topics : []).filter((k, i, a) => TOPIC_KEYS.includes(k) && a.indexOf(k) === i);
+    const apts = (Array.isArray(p.apts) ? p.apts : []).map(x => txt(x, 160)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, MAX_APTS);
+    return { areas, topics, apts, allApts: p.allApts !== false, t: ISO.test(String(p.t || '')) ? String(p.t) : '' };
+  }
+  const hasPrefs = p => !!(p && p.t);
+  function loadPrefs(st) { return cleanPrefs(jparse(st.get(KEYS.prefs), null)); }
+  function savePrefs(st, p, today) { const c = cleanPrefs(Object.assign({}, p, { t: today })); const ok = st.set(KEYS.prefs, JSON.stringify(c)); return { p: c, ok }; }
+  /** 넣기: 이미 있으면 그대로, 3곳이 차면 full */
+  function addArea(p, a) {
+    const c = cleanPrefs(p);
+    if (c.areas.some(x => x.g === a.g)) return { p: c, added: false };
+    if (c.areas.length >= MAX_AREAS) return { p: c, added: false, full: true };
+    const n = cleanPrefs(Object.assign({}, c, { areas: c.areas.concat([a]) }));
+    return { p: n, added: n.areas.length > c.areas.length };
+  }
+
+  /* ---------- 내 일정 ---------- */
+  function cleanPlans(a) {
+    return (Array.isArray(a) ? a : []).map(x => {
+      if (!x || !isDate(x.d) || !KINDS[x.k]) return null;
+      const done = Array.isArray(x.done) ? x.done.filter(i => Number.isInteger(i) && i >= 0 && i < KINDS[x.k].todo.length).filter((v, i, z) => z.indexOf(v) === i) : [];
+      return { id: txt(x.id, 20) || String(x.d).replace(/-/g, '') + x.k, d: String(x.d), k: x.k, g: CODE.test(String(x.g || '')) ? String(x.g) : '', n: txt(x.n, 30), done };
+    }).filter(Boolean).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).slice(0, MAX_PLANS);
+  }
+  function loadPlans(st) { return cleanPlans(jparse(st.get(KEYS.plans), [])); }
+  function savePlans(st, list) { const c = cleanPlans(list); return { list: c, ok: st.set(KEYS.plans, JSON.stringify(c)) }; }
+  function addPlan(list, x, nowMs) {
+    const c = cleanPlans(list);
+    if (c.length >= MAX_PLANS) return { list: c, added: false, full: true };
+    const one = cleanPlans([Object.assign({}, x, { id: String(nowMs || Date.now()).slice(-10) + (x.k || ''), done: [] })])[0];
+    if (!one) return { list: c, added: false };
+    return { list: cleanPlans(c.concat([one])), added: true };
+  }
+  function toggleTodo(list, id, i) {
+    return cleanPlans(list).map(x => x.id !== id ? x : Object.assign({}, x, { done: x.done.includes(i) ? x.done.filter(v => v !== i) : x.done.concat([i]) }));
+  }
+  const delPlan = (list, id) => cleanPlans(list).filter(x => x.id !== id);
+
+  /* ---------- 날짜 ---------- */
+  /** 한국 시간 오늘 'YYYY-MM-DD' */
+  const todayKST = ms => new Date((ms == null ? Date.now() : ms) + 9 * 3600e3).toISOString().slice(0, 10);
+  const dayNum = iso => Math.round(Date.parse(iso + 'T00:00:00Z') / 86400e3);
+  const dday = (d, today) => dayNum(d) - dayNum(today);
+  const ddayLabel = n => n > 0 ? 'D-' + n : n === 0 ? '오늘' : (-n) + '일 지남';
+  function dateKo(iso) { if (!ISO.test(String(iso || ''))) return ''; const d = new Date(iso + 'T00:00:00Z'); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${DAYS[d.getUTCDay()]})`; }
+  const md = iso => ISO.test(String(iso || '')) ? `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}` : '';
+  const ymd8 = s => /^\d{8}$/.test(String(s || '')) ? `${+String(s).slice(4, 6)}/${+String(s).slice(6, 8)}` : '';
+  const ymKo = ym => /^\d{6}$/.test(String(ym || '')) ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월` : '';
+  /** 부동산원 공표 주 '202649' → '2026년 49주' */
+  const wkKo = w => /^\d{6}$/.test(String(w || '')) ? `${String(w).slice(0, 4)}년 ${+String(w).slice(4)}주` : '';
+
+  /* ---------- 숫자 모양 ---------- */
+  function won(m) {
+    if (m == null || m === '' || !isFinite(+m)) return '';
+    m = Math.round(Number(m)); const e = Math.floor(m / 10000), r = m % 10000;
+    if (e && r) return `${e}억 ${r.toLocaleString('ko-KR')}만 원`;
+    if (e) return `${e}억 원`;
+    return `${r.toLocaleString('ko-KR')}만 원`;
+  }
+  const pct = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(2).replace(/0$/, '') + '%';
+  const pp = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(2).replace(/0$/, '') + '%p';
+
+  /* ---------- 품질검사·자료 상태 ---------- */
+  /** qa.json → 'hold'(차단) · 'sup'(보완) · 'ok'(통과) · 'none'(검사 결과 없음 — 예전 방식 그대로) */
+  function qaMode(qa, date) {
+    if (!qa || typeof qa !== 'object' || !qa.date || (date && qa.date !== date)) return 'none';
+    return qa.mode === 'hold' ? 'hold' : qa.mode === 'supplement' ? 'sup' : 'ok';
+  }
+  /** 한 지역 자료 상태: {st:'ok'|'fail'|'delay'|'part'|'missing', last:'m/d'}
+      missing = 이 기기가 자료 파일을 받지 못함(서버·네트워크) — 역시 거래 없음 아님 */
+  function areaState(S, qa, M) {
+    if (!S) return { st: 'missing', last: '' };
+    const w = (S.win && S.win.t) || {}, last = md(w.to || S.date);
+    if (M && M.status === 'degraded') return { st: 'fail', last: md((M.basis && M.basis.to) || w.to || '') || last };
+    if (w.none && w.st === 'fail') return { st: 'fail', last };
+    if (w.none) return { st: 'delay', last };
+    if (qaMode(qa, S.date) === 'sup' && Array.isArray(qa.areas_fail) && qa.areas_fail.map(String).includes(String(S.g))) return { st: 'fail', last: '' };   // 오늘 받기 실패 — 마지막 정상일을 모르면 밝히지 않음
+    if (w.st === 'part') return { st: 'part', last };
+    return { st: 'ok', last };
+  }
+  /** 수집 실패·지연 문구(거래 없음과 섞지 않음) */
+  function failText(st, last) {
+    if (st.st === 'missing') return '자료를 불러오지 못했어요 — 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.';
+    if (st.st === 'fail') return `자료 없음(수집 실패) — 거래가 없다는 뜻이 아니에요${st.last ? `(마지막 정상 확인 ${st.last})` : ''}.`;
+    if (st.st === 'delay') return `새 자료 확인 지연 — 거래가 없다는 뜻이 아니에요${st.last ? `(마지막 확인 ${st.last})` : ''}.`;
+    return '';
+  }
+  const HOLD_TEXT = '자료 확인 중이에요. 오늘 자료가 품질검사를 다시 통과하면 바로 보여 드릴게요.';
+  /** 확인 기간: '어제 새로 올라온' · '11/27 이후 새로 올라온' */
+  function windowText(w) {
+    if (!w || !w.to) return '최근 새로 올라온';
+    if (!w.from) return '처음 확인한';
+    return (dayNum(w.to) - dayNum(w.from)) <= 1 ? '어제 새로 올라온' : `${md(w.from)} 이후 새로 올라온`;
+  }
+
+  /* ---------- ① 오늘의 한 줄 ---------- */
+  /** 지역 한 곳 → {state:'hold'|'fail'|'zero'|'ok', area, num, label, sub, why, whyAt, basis, sup}
+      숫자 1개 = 공개 자료의 새 매매 건수(ntr) 그대로 · 이유 1개 = 공개 자료의 시장 온도 설명(temp.why) 그대로(없으면 지난 30일 비교 문장) */
+  function todayLine(S, ctx) {
+    ctx = ctx || {};
+    const mode = qaMode(ctx.qa, S ? S.date : ctx.date);
+    const area = S ? S.name : (ctx.name || '');
+    if (mode === 'hold') return { state: 'hold', area, text: HOLD_TEXT };
+    const st = areaState(S, ctx.qa, ctx.M);
+    const basis = S ? `국토교통부 실거래 공개 자료 · ${dateKo(S.date)} 기준` : '';
+    const sup = mode === 'sup' ? `일부 지역 자료가 늦어 정상 확인된 자료만 썼어요(${S ? md((S.win && S.win.t && S.win.t.to) || S.date) : ''} 기준).` : '';
+    if (st.st === 'fail' || st.st === 'delay' || st.st === 'missing') return { state: 'fail', area, text: failText(st), basis, sup };
+    const n = S.ntr != null ? S.ntr : (S.trades || []).length, hi = S.nhi != null ? S.nhi : (S.trades || []).filter(t => t.hi).length;
+    const w = windowText(S.win && S.win.t);
+    let why = '', whyAt = '';
+    if (S.temp && S.temp.why && S.temp.t) { why = `시장 온도 '${S.temp.t}' — ${S.temp.why}`; whyAt = `${ymKo(S.temp.lm)} 계약까지 국토교통부 실거래 · ${md(S.temp.asof)} 기준`; }
+    else if (S.lines && S.lines[''] && S.lines[''].cmp) { why = S.lines[''].cmp; whyAt = S.ref ? `${md(S.ref)}까지 계약 기준` : ''; }
+    const part = st.st === 'part' ? ' 일부 자료가 늦어 더 있을 수 있어요.' : '';
+    if (n === 0) return { state: 'zero', area, num: '0건', label: `${w} 아파트 매매(정상 확인)`, sub: '거래 0건이에요 — 자료는 정상으로 받았어요.' + part, why, whyAt, basis, sup };
+    return { state: 'ok', area, num: n.toLocaleString('ko-KR') + '건', label: `${w} 아파트 매매`, sub: (hi ? `그중 신고가 ${hi}건이에요.` : '그중 신고가는 없어요.') + part, why, whyAt, basis, sup };
+  }
+
+  /* ---------- ② 내 관심 단지 새 거래·신고가·전세 ---------- */
+  const sameApt = (t, p) => t && t.a === p.apt && t.b === p.band && (!p.dong || !t.d || t.d === p.dong);
+  /** list = 관심 단지(watch-core 모양 {code, dong, apt, band}), briefs = {g: S | null(받기 실패)}
+      → [{p, state:'hold'|'fail'|'new'|'zero', trades:[…], rents:[…], note}] */
+  function watchNews(list, briefs, ctx) {
+    ctx = ctx || {};
+    return (list || []).map(p => {
+      const S = briefs[p.code];
+      if (qaMode(ctx.qa, S ? S.date : ctx.date) === 'hold') return { p, state: 'hold', note: HOLD_TEXT, trades: [], rents: [] };
+      const st = areaState(S, ctx.qa, ctx.M);
+      if (st.st === 'fail' || st.st === 'delay' || st.st === 'missing') return { p, state: 'fail', note: failText(st), trades: [], rents: [] };
+      const trades = (S.trades || []).filter(t => sameApt(t, p)).map(t => ({
+        price: won(t.p), when: ymd8(t.dt) + ' 계약', floor: t.f != null ? t.f + '층' : '', hi: !!t.hi,
+        sub: t.hi && t.pm ? `이전 최고 ${won(t.pm)}보다 높아요` : (t.dr != null && t.m2 ? `최근 2년 최고 ${won(t.m2)}보다 ${pct(t.dr)}` : '')
+      }));
+      const rents = (S.rents || []).filter(t => sameApt(t, p)).map(t => ({
+        price: (t.mo ? `보증금 ${won(t.dep)} · 월 ${won(t.mo)}` : `전세 ${won(t.dep)}`), when: ymd8(t.dt) + ' 계약', ty: t.ty || '',
+        sub: t.pre != null && t.pre !== '' ? `갱신 전 ${won(t.pre)}` : ''
+      }));
+      const w = windowText(S.win && S.win.t), cut = (S.trades || []).length < (S.ntr || 0);
+      const part = st.st === 'part' ? ' 일부 자료가 늦어 더 있을 수 있어요.' : '';
+      if (trades.length || rents.length) return { p, state: 'new', trades, rents, note: `${w} 거래예요(${dateKo(S.date)} 기준).` + part };
+      return { p, state: 'zero', trades, rents,
+        note: cut ? `${w} 거래 ${S.ntr}건 중 공개 목록 ${(S.trades || []).length}건에는 이 단지가 없어요.` + part
+                  : `${w} 거래 0건이에요(정상 확인, ${dateKo(S.date)} 기준).` + part };
+    });
+  }
+
+  /* ---------- ③ 공식 발표 요약(이미 공개 자료에 있는 것만) ---------- */
+  const shortSd = s => String(s || '').replace(/(특별자치시|특별자치도|통합특별시|특별시|광역시)$/, '').replace(/^경상/, '경').replace(/^충청/, '충').replace(/^전라/, '전');
+  /** areas = 내 관심 지역 [{g, n, sd}], briefs = {g: S}, wks = {g: W}, M = market.json, topics = 관심 주제
+      → [{kind, t, body, at, url, src}] 내 지역 숫자 먼저 */
+  function officials(areas, briefs, wks, M, topics, ctx) {
+    ctx = ctx || {};
+    const out = [], tp = (topics && topics.length) ? topics : TOPIC_KEYS, on = k => tp.includes(k);
+    if (qaMode(ctx.qa, M ? M.date : ctx.date) === 'hold') return [];
+    (areas || []).forEach(a => {
+      const S = briefs[a.g];
+      if (S && S.rone && S.rone.ws && isFinite(S.rone.ws.chg)) out.push({ kind: 'rone', t: `${S.name} 주간 아파트 가격(한국부동산원)`,
+        body: `매매가격지수가 지난주보다 ${pct(S.rone.ws.chg)}${S.rone.wj && isFinite(S.rone.wj.chg) ? `, 전세가격지수는 ${pct(S.rone.wj.chg)}` : ''} 움직였어요.`,
+        at: `${wkKo(S.rone.ws.at)} 공표`, url: R_ONE, src: '한국부동산원 주간 아파트가격동향' });
+      const W = wks[a.g];
+      if (W && Array.isArray(W.lines) && W.lines[0]) out.push({ kind: 'weekly', t: `${a.n} 지난주 실거래 동향`, body: W.lines[0],
+        at: `${md(W.from)}~${md(W.to)} 계약${W.status === 'prov' ? '(잠정 — 신고 기한 30일이라 늘 수 있어요)' : ''}`, url: W.url || '', src: '국토교통부 실거래 공개 자료로 집예보가 집계' });
+    });
+    if (!M) return out;
+    const gs = (areas || []).map(a => a.g), sds = (areas || []).map(a => shortSd(a.sd));
+    if (on('cy') && M.cy && Array.isArray(M.cy.rows)) {
+      M.cy.rows.filter(r => gs.includes(String(r.g)) || (!r.g && sds.includes(shortSd(r.sd)))).slice(0, 4).forEach(r => out.push({ kind: 'cy', t: `청약 공고 — ${r.n}`,
+        body: `${r.gn || r.sd} · ${r.k}${r.hh ? ` · ${Number(r.hh).toLocaleString('ko-KR')}세대` : ''}${r.rc && r.rc[0] ? ` · 접수 ${ymd8(r.rc[0])}${r.rc[1] && r.rc[1] !== r.rc[0] ? '~' + ymd8(r.rc[1]) : ''}` : ''}${r.pw ? ` · 발표 ${ymd8(r.pw)}` : ''}`,
+        at: `청약홈 공고 · ${md(M.date)} 확인`, url: /^https:\/\//.test(String(r.u || '')) ? r.u : APPLY, src: '청약홈(한국부동산원)' }));
+    }
+    if ((on('loan') || on('buy')) && M.rate && M.rate.base && isFinite(M.rate.base.v)) {
+      const b = M.rate.base, m = M.rate.mort;
+      out.push({ kind: 'rate', t: '금리', body: `한국은행 기준금리 ${b.v}%${isFinite(b.chg) && b.chg !== 0 ? `(직전보다 ${pp(b.chg)})` : '(직전과 같아요)'}${m && isFinite(m.v) ? ` · 은행 주택담보대출 평균 금리 ${m.v}%(${ymKo(m.ym)})` : ''}.`,
+        at: `${ymKo(b.ym)} 기준`, url: KOSIS, src: '한국은행(KOSIS 국가통계포털)' });
+    }
+    const pn = M.pnews && Array.isArray(M.pnews.items) ? M.pnews.items : [];
+    pn.filter(x => !x.rg || x.rg === '전국' || sds.includes(shortSd(x.rg))).slice(0, 3).forEach(x => out.push({ kind: 'policy', t: x.t, body: x.org ? `${x.org} 발표${x.c ? ` · ${x.c}` : ''}` : '', at: `${md(x.d)} 발표`, url: /^https:\/\//.test(String(x.u || '')) ? x.u : '', src: x.org || '공식 보도자료' }));
+    return out;
+  }
+
+  /* ---------- ④ 내 일정 보기 ---------- */
+  function planView(x, today) {
+    const k = KINDS[x.k], n = dday(x.d, today);
+    return { id: x.id, kind: k.t, d: x.d, date: dateKo(x.d), dd: n, label: ddayLabel(n), area: x.n, g: x.g, past: n < 0,
+      todo: k.todo.map((t, i) => ({ i, t, done: x.done.includes(i) })), left: k.todo.length - x.done.length };
+  }
+  function plansView(list, today) {
+    const v = cleanPlans(list).map(x => planView(x, today));
+    return v.filter(x => !x.past).concat(v.filter(x => x.past).reverse());   // 다가오는 일정 먼저, 지난 일정은 뒤에(최근 것부터)
+  }
+
+  /* ---------- ⑤ 다음 행동 ---------- */
+  const CALC = { buy: ['buy/', '집 살 때 드는 돈 계산'], jeonse: ['jeonse/safety/', '전세 안전 확인'], cy: ['chungyak/', '청약 가점 계산'], tax: ['tax/', '세금 계산'],
+    loan: ['loan/', '대출 한도 계산'], redev: ['villa/', '재개발 구역·분담금'], land: ['land/', '땅 위험 신호 체크'] };
+  /** → [{t, sub, href}] (href 는 사이트 안 경로, 맨 앞 / 없이) */
+  function actions(prefs, nWatch) {
+    const p = cleanPrefs(prefs), a = p.areas[0], out = [];
+    if (a) out.push({ t: '자세히 보기', sub: `${a.n} 오늘 브리핑 전체`, href: 'brief/?d=' + a.g });
+    out.push(nWatch ? { t: '비교하기', sub: `관심 단지 ${nWatch}곳 한눈에`, href: 'my/watch/' } : { t: '비교하기', sub: '단지 두 곳 나란히 보기', href: 'ask/' });
+    const k = p.topics.find(x => CALC[x]) || 'buy';
+    out.push({ t: '계산하기', sub: CALC[k][1], href: CALC[k][0] });
+    out.push({ t: '말로 묻기', sub: '궁금한 걸 문장으로 물어보기', href: 'solve/' });
+    return out;
+  }
+
+  /** 인사 한 줄(이름 없이) */
+  function greet(ms) { const h = new Date((ms == null ? Date.now() : ms) + 9 * 3600e3).getUTCHours(); return h < 11 ? '좋은 아침이에요' : h < 17 ? '좋은 오후예요' : '오늘 하루도 수고 많으셨어요'; }
+
+  const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
+    cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
+    todayLine, watchNews, officials, planView, plansView, actions, greet, shortSd };
+  root.JDJ_ASSIST = A;
+  if (typeof module !== 'undefined') module.exports = A;
+})(typeof window !== 'undefined' ? window : globalThis);
