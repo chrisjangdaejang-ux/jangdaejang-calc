@@ -1,0 +1,24 @@
+name: 내 비서 알림(깨우기 신호)
+on:
+  schedule:
+    - cron: '40 22 * * *'   # 매일 07:40 KST 아침 알림
+    - cron: '10 9 * * *'    # 매일 18:10 KST 중요 알림(중요 알림 동의 + 그 지역 신고가)
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'm(아침) 또는 u(중요)', required: false, default: 'm' }
+permissions: { contents: read }
+concurrency: { group: asst-push, cancel-in-progress: false }
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save web-push@3.6.7
+      - run: node tools/push-wake.js --mode=${{ github.event.inputs.mode || (github.event.schedule == '10 9 * * *' && 'u' || 'm') }}
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
