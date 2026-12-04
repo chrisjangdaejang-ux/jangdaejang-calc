@@ -1,6 +1,13 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
+ * v83 변경 요약 (v82 위에 — engine #155 토지 필지 카드. 결제·발송 등 다른 기능은 그대로)
+ *  - 새 조회 action=landParcel&pnu=<필지 고유번호 19자리>: 스크립트 속성 VWORLD_KEY 로 브이월드(국토부 국가공간정보센터) 자료를 서버가 대신 가져옴
+ *    — 토지특성(면적·지목·용도지역·이용상황·지형·도로접면·공시지가)·개별공시지가 연도별·토지이용계획(규제 목록)·공유자 수.
+ *    키는 화면에 나가지 않음. 받은 지번(필지 번호)은 시트·로그 어디에도 저장하지 않음(6시간 캐시만, 같은 필지 재조회 절약). 소유자 이름 등 개인정보 칸은 버림.
+ *  - 대표 확인용 함수 landSelfTest: 편집기에서 한 번 실행 → 실행 로그에 자료별 '정상/오류 이유'만 나옴(키·필지 번호는 안 나옴).
+ *  - 되돌리기: 배포 관리에서 v82.
+ *
  * v82 변경 요약 (v81 위에 다시 배포. 따로 실행할 함수 없음 — 시트 칸 변경 없음. 대표 지시 2026-12-02 '불필요한 개인정보는 저장하지 않음')
  *  - 질문 글 보관 기간 90일: '검색실패'(단지 검색 결과 없음 검색어)·'길잡이미매칭'(가린 문장) 시트에서 90일 지난 줄을 하루 한 번 지움(textLogPrune —
  *    v80 briefWatch 30분 트리거에서 매일 실행 + 새 줄을 적을 때도 확인. 새 질문이 없어도 지워짐). 개인정보처리방침 '질문 글' 항목과 같은 기간(TEXT_KEEP_DAYS).
@@ -734,6 +741,7 @@ function doGet(e) {
   if (act === 'leadExc') return ldExcLink(e.parameter);                            // v77 대표 요약 메일의 [환불]/[유지] 한 번 누르기
   if (act === 'leadConfig') return out(ldDispatch({ action: 'leadConfig' }));      // v77 분양 상담 연결 열림 여부·단가
   if (act === 'guardConfig') return out(jgConfig());                                 // v73 지킴이 열림 여부·가격
+  if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
   if (act === 'alertOff') return alertOff(e.parameter);                              // v44 알림 메일의 끄기 링크(원클릭)
   return out({ ok: false, err: 'unknown' });
 }
@@ -13172,4 +13180,58 @@ function setupLeads() {
   ScriptApp.getProjectTriggers().filter(t => ['leadDaily', 'leadMonthly'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('leadDaily').timeBased().everyHours(1).create();
   ScriptApp.newTrigger('leadMonthly').timeBased().onMonthDay(1).atHour(9).create();
+}
+
+
+/* ===================== v83 토지 필지 카드(engine #155) =====================
+   브이월드 데이터 API(국토교통부 국가공간정보센터, 무료). 키는 스크립트 속성 VWORLD_KEY, 등록 주소는 VWORLD_DOMAIN(없으면 상수).
+   개인정보: 받은 pnu 는 저장·기록하지 않음. 응답에서 허용한 칸만 골라 돌려줌(소유자 이름·주소 같은 칸은 원래 없거나 버림). */
+const LAND_VW = {
+  feat:  { path: 'getLandCharacteristics', keep: ['stdrYear','lndpclAr','lndcgrCodeNm','prposArea1Nm','prposArea2Nm','ladUseSittnNm','tpgrphHgCodeNm','tpgrphFrmCodeNm','roadSideCodeNm','pblntfPclnd','lastUpdtDt'] },
+  price: { path: 'getIndvdLandPriceAttr',  keep: ['stdrYear','stdrMt','pblntfPclnd','pblntfDe','lastUpdtDt'] },
+  use:   { path: 'getLandUseAttr',         keep: ['prposAreaDstrcCodeNm','prposAreaDstrcCode','cnflcAtNm','cnflcAt','lastUpdtDt'] },
+  own:   { path: 'getPossessionAttr',      keep: ['posesnSeCodeNm','cnrsPsnCo','ownshipChgCauseCodeNm','ownshipChgDe','lastUpdtDt'] }
+};
+function landVwCall(kind, pnu, rows) {
+  const P = PropertiesService.getScriptProperties(), key = P.getProperty('VWORLD_KEY');
+  if (!key) return { ok: false, why: 'no_key' };
+  const host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim(), d = LAND_VW[kind];
+  let j;
+  try { j = dpGetJson('https://api.vworld.kr/ned/data/' + d.path + '?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host) + '&pnu=' + encodeURIComponent(pnu) + '&format=json&numOfRows=' + (rows || 100) + '&pageNo=1'); }
+  catch (e) { return { ok: false, why: 'connect' }; }
+  if (!j || j.http) return { ok: false, why: 'http ' + (j && j.http) };
+  if (j.bad) return { ok: false, why: 'format' };
+  let arr = null, err = null;
+  (function find(o, depth) {
+    if (!o || typeof o !== 'object' || depth > 4 || arr) return;
+    if (o.resultCode && String(o.resultCode) !== 'INFO-000' && String(o.resultCode) !== '00') err = String(o.resultCode) + ' ' + String(o.resultMsg || '').slice(0, 60);
+    if (Array.isArray(o.field)) { arr = o.field; return; }
+    Object.keys(o).forEach(k => find(o[k], depth + 1));
+  })(j, 0);
+  if (!arr) return err ? { ok: false, why: err } : { ok: true, rows: [] };
+  return { ok: true, rows: arr.map(r => { const x = {}; d.keep.forEach(k => { if (r[k] !== undefined && r[k] !== '') x[k] = r[k]; }); return x; }) };
+}
+function landParcel(p) {
+  const pnu = String((p || {}).pnu || '').replace(/\D/g, '');
+  if (pnu.length !== 19) return { ok: false, err: 'pnu' };
+  const C = CacheService.getScriptCache(), ck = 'lp1_' + pnu, hit = C.get(ck);
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const r = { ok: true, v: 83 };
+  ['feat', 'price', 'use', 'own'].forEach(k => { r[k] = landVwCall(k, pnu); });
+  if (r.feat.ok === false && r.feat.why === 'no_key') return { ok: false, err: 'no_key' };
+  if (r.own && r.own.ok) {                                            // 공유자 수만(소유 구분·공유인수) — 이름 등은 처음부터 고르지 않음
+    const o = r.own.rows[0] || {}; r.own = { ok: true, kind: o.posesnSeCodeNm || '', co: +o.cnrsPsnCo || 0, at: o.lastUpdtDt || '' };
+  }
+  if (r.price && r.price.ok) r.price.rows.sort((a, b) => String(a.stdrYear).localeCompare(String(b.stdrYear)));
+  try { C.put(ck, JSON.stringify(r), 21600); } catch (e) {}
+  return r;
+}
+/** 대표 확인용: 편집기 위 함수 목록에서 landSelfTest 를 고르고 '실행' → 아래 '실행 로그'에 자료별 결과. 시험 필지는 서울시청 부지(공공 건물). */
+function landSelfTest() {
+  const pnu = '1114010300100310000', names = { feat: '토지특성', price: '개별공시지가', use: '토지이용계획', own: '공유자 수' };
+  if (!PropertiesService.getScriptProperties().getProperty('VWORLD_KEY')) { Logger.log('VWORLD_KEY 가 스크립트 속성에 없어요.'); return; }
+  Object.keys(names).forEach(k => {
+    const x = landVwCall(k, pnu, 5);
+    Logger.log(names[k] + ': ' + (x.ok ? '정상 (' + x.rows.length + '줄)' : '오류 — ' + x.why));
+  });
 }
