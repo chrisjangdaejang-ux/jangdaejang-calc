@@ -177,7 +177,15 @@
     if (cm.ok) msgs.push({ hy: { kind: 'cmp', tag: '두 단지 비교', head: `${nA} vs ${nB}`, rows: [['', nA, nB]].concat(cm.value.rows), asOf: [cm.asOf], src: SRC1(cm) } });
     /* 놓친 변수(묻지 않았지만 결정에 중요한 것) — 내부 도구·규칙표·공식 발표 상태로만 */
     const vars = [], due = [];
-    if (s.hh === 1 && tx.value.ltdTable === 2) vars.push({ t: '세제 개편안(정부안 — 국회 처리 확인 필요)', d: '정부 2026 세제개편안은 2028년부터 1주택 장기보유특별공제를 거주 중심으로 바꾸고, 2029년부터 공제 한도를 두는 내용이에요. 위 양도세는 지금 법으로 계산했어요 — 2028년 이후에 팔면 달라질 수 있어요.', src: '기획재정부 2026 세제개편안 발표(2026.7.30)' });
+    if (E.T.REFORM && E.T.CGT_RULES) {
+      /* 2026 세제개편(엔진 #166 — tax-engine 양도일 기준 규칙표): 같은 조건으로 파는 날만 바꿔 계산(집값은 그대로라고 가정) */
+      const at2 = d => need1(R, 'tx' + d.slice(0, 4), { tool: 'transfer_tax', args: { acq: s.acq, acqp: s.acqp, salep: sale, hh: s.hh, rs_months: s.rs_years != null ? s.rs_years * 12 : undefined, live: s.rs_years == null ? s.rs : undefined, code: A.code, gu: A.gu, sale_date: d } }, E, log);
+      const y8 = await at2('2028-01-01'), y9 = await at2('2029-01-01');
+      if (y8.ok && y9.ok && (y8.value.total !== tx.value.total || y9.value.total !== tx.value.total)) {
+        const st = E.T.REFORM.status === 'passed' ? `${E.T.REFORM.note || '국회 통과'} — 공포·시행령으로 다시 확인` : E.T.REFORM.status === 'bill' ? '정부안 — 국회 처리 확인 필요' : '확정';
+        vars.push({ t: `세법 개정(${st})`, d: `같은 값에 팔아도 파는 날에 따라 양도세가 달라져요: 오늘 ${won(tx.value.total)} · 2028년 1월 1일 이후 ${won(y8.value.total)} · 2029년 1월 1일 이후 ${won(y9.value.total)}. 장기보유 공제가 거주 중심으로 바뀌고 공제 한도가 생기기 때문이에요(집값은 지금 그대로라고 보고 계산).`, src: '소득세법 개정 — 양도일 기준 규칙표(tax-engine)' });
+      }
+    } else if (s.hh === 1 && tx.value.ltdTable === 2) vars.push({ t: '세제 개편안(정부안 — 국회 처리 확인 필요)', d: '정부 2026 세제개편안은 2028년부터 1주택 장기보유특별공제를 거주 중심으로 바꾸고, 2029년부터 공제 한도를 두는 내용이에요. 위 양도세는 지금 법으로 계산했어요 — 2028년 이후에 팔면 달라질 수 있어요.', src: '기획재정부 2026 세제개편안 발표(2026.7.30)' });
     const ln1 = await need1(R, 'ln1', { tool: 'loan_limit', args: { price: buy, code: B.code, own: 'one', income: s.income } }, E, log);
     const tt = E.T.tempTwoDeadline(tx.value.acqDate, tx.value.saleAdj, E.today, rg.ok && rg.value.adj);
     vars.push({ t: '먼저 팔까, 먼저 살까', d: `먼저 팔면 대출 최대 ${won(ln.value.max)}(무주택), 먼저 사면 ${won(ln1.ok ? ln1.value.max : 0)}(기존 집 처분 조건)이에요. 먼저 사면 ${J(nA, '을/를')} 새 집 잔금일부터 ${tt.years}년 안에 팔아야 비과세·대출 약정을 지켜요.`, src: '대출 규칙·소득세법 시행령 제155조' });

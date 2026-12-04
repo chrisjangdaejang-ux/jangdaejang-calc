@@ -132,7 +132,9 @@ function moneyAudit(msgs, trace, userVals) {
   const cmp = findHy(r2.msgs, 'cmp');
   check('흐름①-2: 두 단지 비교 카드(같은 기준 줄)', cmp && cmp.rows.some(r => /최근 실거래/.test(r[0]) && r[1] === won(emP) && r[2] === won(jjP)), cmp);
   const vars = findHy(r2.msgs, 'vars');
-  check('흐름①-2: 놓친 변수 — 세제 개편안(정부안·국회 확인 필요, 현행법 계산이라고 밝힘)', vars && vars.items.some(v => /세제 개편안/.test(v.t) && /정부안/.test(v.t) && /지금 법으로 계산/.test(v.d)), vars);
+  { const v8 = vars && vars.items.find(v => /세법 개정/.test(v.t));
+    const cgtAt = d => T.calcCGT({ acqDate: '2012-03-31', acqPrice: 90000 * 1e4, price: emP * 1e4, expenses: 0, residMonths: Math.floor(Math.round((Date.parse(d) - Date.parse('2012-03-31')) / 864e5) / 30.4375), living: true, houses: 1, acqAdj: adjA('2012-03-31'), adjAt: adjA, saleDate: d, salePrice: emP * 1e4, saleAdj: adjA(d) }).total;
+    check('흐름①-2: 놓친 변수 — 세법 개정(#166 규칙표): 2028·2029년에 팔 때 양도세 = calcCGT(양도일만 바꿈)·상태 표시', v8 && v8.d.indexOf(won(Math.round(cgtAt('2028-01-01') / 1e4))) >= 0 && v8.d.indexOf(won(Math.round(cgtAt('2029-01-01') / 1e4))) >= 0 && /통과|정부안|확정/.test(v8.t), [v8, cgtAt('2028-01-01'), cgtAt('2029-01-01')]); }
   check('흐름①-2: 놓친 변수 — 갈아타기 순서(먼저 팔기·먼저 사기 대출, 처분 기한)', vars.items.some(v => /먼저 팔까/.test(v.t) && /년 안에 팔아야/.test(v.d)));
   check('흐름①-2: 놓친 변수 — 취득세', vars.items.some(v => /취득세/.test(v.d)));
   check('흐름①-2: 놓친 변수 — 토지거래허가구역(reg-zones 표)', vars.items.some(v => /토지거래허가구역/.test(v.t)));
