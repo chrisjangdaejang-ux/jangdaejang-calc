@@ -31,7 +31,7 @@
 
   /* 중도상환수수료: elapsed(지난 개월), window(수수료 기간, 기본 36) */
   function prepayFee(amount, ratePct, elapsed, window) {
-    amount = n(amount); ratePct = n(ratePct); elapsed = Math.max(0, n(elapsed) || 0); window = n(window) || 36;
+    amount = n(amount); ratePct = n(ratePct); elapsed = Math.max(0, Math.floor(n(elapsed) || 0)); window = Math.round(n(window)) || 36;
     if (!(amount > 0) || !(ratePct > 0)) return { fee: 0, left: Math.max(0, window - elapsed), free: !(ratePct > 0) };
     var left = Math.max(0, window - elapsed);
     return { fee: Math.round(amount * ratePct / 100 * left / window), left: left, free: left === 0 };
@@ -98,6 +98,8 @@
     if (!now.waitFree) return { now: now, wait: null };
     var w = now.waitFree, S0 = schedule(n(o.balance), n(o.curRate), Math.round(n(o.months)), o.type);
     if (w >= S0.length) return { now: now, wait: null };
+    /* 보유 기간 안에 수수료가 안 끝나면: 기다리는 쪽은 그 기간 안에 갈아타지 못함(손익 0) */
+    if (o.horizon && w >= Math.round(n(o.horizon))) return { now: now, wait: { months: w, net: 0, beyond: true, lostSaving: Math.round(sumI(S0, now.horizon) - sumI(schedule(n(o.balance), n(o.newRate), Math.round(n(o.newMonths)) || Math.round(n(o.months)), o.newType || o.type), now.horizon)), feeSaved: now.fee } };
     var balAfter = S0[w - 1].bal;
     var rest = Object.assign({}, o, { balance: balAfter, months: Math.round(n(o.months)) - w, elapsed: (n(o.elapsed) || 0) + w,
       newMonths: o.newMonths ? Math.max(1, Math.round(n(o.newMonths)) - w) : undefined,

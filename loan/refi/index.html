@@ -188,7 +188,8 @@
     const w = W.wait;
     if (w && r.fee > 0) {
       const better = w.net > r.net;
-      $('wait').innerHTML = '<h2>수수료가 끝나는 ' + w.months + '개월 뒤에 갈아타면?</h2><p class="verdict">수수료 ' + won(w.feeSaved) + '는 아끼지만, 기다리는 동안 이자 ' + won(w.lostSaving) + '를 더 내요. 같은 기간으로 보면 ' +
+      if (w.beyond) $('wait').innerHTML = '<h2>수수료가 끝나는 ' + w.months + '개월 뒤에 갈아타면?</h2><p class="verdict">고른 보유 기간(' + hl + ') 안에는 수수료가 끝나지 않아요. 기다리면 그 기간 동안 갈아타지 못해 손익은 0이에요. ' + (r.net > 0 ? '<b>지금 갈아타는 편이 ' + won(r.net) + ' 더 나아요</b>.' : '<b>지금은 갈아타지 않는 편이 나아요</b>.') + '</p>';
+      else $('wait').innerHTML = '<h2>수수료가 끝나는 ' + w.months + '개월 뒤에 갈아타면?</h2><p class="verdict">수수료 ' + won(w.feeSaved) + '는 아끼지만, 기다리는 동안 이자 ' + won(w.lostSaving) + '를 더 내요. 같은 기간으로 보면 ' +
         (better ? '<b>기다리는 편이 ' + won(w.net - r.net) + ' 더 나아요</b>.' : '<b>지금 갈아타는 편이 ' + won(r.net - w.net) + ' 더 나아요</b>.') + ' (그때 새 금리가 지금과 같다고 본 계산이에요.)</p>';
       $('wait').hidden = false;
     } else $('wait').hidden = true;

@@ -45,6 +45,10 @@ const W = R.waitCompare(base);
 check('기다리기: 수수료 끝까지 24개월', W.wait && W.wait.months, 24);
 check('기다리기: 아끼는 수수료 = 지금 수수료', W.wait.feeSaved, 1200000);
 check('수수료 기간 끝났으면 기다리기 비교 없음', R.waitCompare(Object.assign({}, base, { elapsed: 40 })).wait, null);
+const Wb = R.waitCompare(Object.assign({}, base, { horizon: 12 }));
+check('기다리기: 보유 1년 < 수수료 남은 24개월 → 기간 안에 못 갈아탐(손익 0)', [Wb.wait.beyond, Wb.wait.net], [true, 0]);
+check('대출 받은 지 소수(12.5개월) → 오류 없이 12개월로', R.waitCompare(Object.assign({}, base, { elapsed: 12.5 })).wait.months, 24);
+check('수수료: 소수 개월은 버림', R.prepayFee(3e8, 0.6, 12.9).fee, 1200000);
 /* 만기일시 손계산: 1억, 5%→4%, 12개월, 수수료 없음, 끝까지 → 이자 차 100만 − 인지세 3.5만 = 96.5만 */
 r = R.calc({ balance: 1e8, curRate: 5, newRate: 4, months: 12, type: 'bl', feeRate: 0 });
 check('만기일시 1억 5%→4% 1년: 남는 돈 96.5만', r.net, 965000);
