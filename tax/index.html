@@ -18,7 +18,7 @@
 <meta name="description" content="언제 팔면 양도세가 줄어드는지 날짜별로 보여 드려요. 1세대1주택 비과세·12억 고가주택·일시적 2주택·장기보유특별공제·다주택 중과(2026년 11월 시행 기준)와 다주택 매도 순서 비교(최대 5채), 취득세·재산세·종합부동산세·증여세까지 브라우저 안에서 계산해요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
-<meta property="og:title" content="집예보 부동산 세금 계산기 — 언제, 어떤 순서로 팔면 세금이 줄어들까?">
+<meta property="og:title" content="집예보 부동산 세금 계산기 — 부동산 세금 계산·매도 전략 비교">
 <meta property="og:description" content="양도세 매도 타이밍 그래프 · 다주택 매도 순서 비교 · 취득세 · 재산세 · 종부세 · 증여세. 회원가입 없이 무료, 입력값은 이 기기 밖으로 보내지 않아요.">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/tax/">
 <meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/tax.png">
@@ -26,7 +26,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="집예보 부동산 세금 계산기 — 언제, 어떤 순서로 팔면 세금이 줄어들까?">
+<meta name="twitter:title" content="집예보 부동산 세금 계산기 — 부동산 세금 계산·매도 전략 비교">
 <meta name="twitter:description" content="양도세 매도 타이밍 그래프 · 다주택 매도 순서 비교 · 취득세 · 재산세 · 종부세 · 증여세. 회원가입 없이 무료, 입력값은 이 기기 밖으로 보내지 않아요.">
 <meta name="twitter:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/tax.png">
 <script>window.JDJ_CONFIG = { tool:'tax', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
@@ -190,23 +190,23 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
 <section id="vHome">
   <div class="hero">
     <div class="eyebrow">부동산 세금 계산기 · 2026년 11월 시행 세법 기준</div>
-    <h1>언제, 어떤 순서로 팔면<br><em>세금이 줄어드는지</em> 보여 드려요</h1>
+    <h1>부동산 세금 계산·<br><em>매도 전략 비교</em></h1>
     <p>비과세 요건이 채워지는 날, 장기보유특별공제가 오르는 날을 날짜로 계산해 드려요. 결정은 직접 하시고, 유리한 시점과 순서를 비교해 보세요.</p>
   </div>
   <div class="tvbw" data-tvb-slot="all"></div>
-  <a class="hcgo" href="count/" data-track="tax_to_count"><span><b>계산 전에 주택 수부터 세어 보세요</b><small>오피스텔·분양권·입주권·상속 주택이 세금마다 다르게 세져요. 질문 몇 개로 취득세·양도세·종부세 주택 수를 따로 알려 드려요</small></span><span class="go" aria-hidden="true">›</span></a>
+  <a class="hcgo" href="count/" data-track="tax_to_count"><span><b>세목별 주택 수 확인</b><small>오피스텔·분양권·입주권·상속 주택이 세금마다 다르게 세져요. 질문 몇 개로 취득세·양도세·종부세 주택 수를 따로 알려 드려요</small></span><span class="go" aria-hidden="true">›</span></a>
   <div class="jas jas-top jas-in" data-ad-slot="tax_top" data-ad-cat="tax" data-ad-top></div>
   <div class="rows">
-    <button type="button" class="row" data-go="cgt"><span class="num">1</span><div><b>양도세 · 매도 타이밍<span class="newb">차별점</span></b><small>한 채의 양도세와, 앞으로 5년 동안 달마다 달라지는 예상 세금</small></div><span class="go" aria-hidden="true">›</span></button>
+    <button type="button" class="row" data-go="cgt"><span class="num">1</span><div><b>양도소득세 · 매도 시점 분석<span class="newb">차별점</span></b><small>한 채의 양도세와, 앞으로 5년 동안 달마다 달라지는 예상 세금</small></div><span class="go" aria-hidden="true">›</span></button>
     <button type="button" class="row" data-go="order"><span class="num">2</span><div><b>다주택 매도 순서 비교</b><small>최대 5채, 가능한 순서(최대 120가지) 전부의 총 세금 비교</small></div><span class="go" aria-hidden="true">›</span></button>
     <button type="button" class="row" data-go="acq"><span class="num">3</span><div><b>취득세</b><small>주택 수·조정대상지역·가격 구간별 세율</small></div><span class="go" aria-hidden="true">›</span></button>
     <button type="button" class="row" data-go="prop"><span class="num">4</span><div><b>재산세<span class="newb" data-new="2026-11-19">새로</span></b><small>공시가격으로 올해 재산세, 7월·9월에 나눠 낼 금액</small></div><span class="go" aria-hidden="true">›</span></button>
     <button type="button" class="row" data-go="cpt"><span class="num">5</span><div><b>종합부동산세<span class="newb" data-new="2026-11-19">새로</span></b><small>공시가격 합계·1세대1주택·나이·보유기간으로 12월 종부세</small></div><span class="go" aria-hidden="true">›</span></button>
     <button type="button" class="row" data-go="gift"><span class="num">6</span><div><b>증여세<span class="newb" data-new="2026-11-19">새로</span></b><small>부동산 증여 시 증여세와 증여 취득세, 부담부증여까지 함께</small></div><span class="go" aria-hidden="true">›</span></button>
-    <a class="row" href="transfer/" data-track="tax_to_transfer"><span class="num">7</span><div><b>넘기는 방법 비교<span class="newb" data-new="2026-11-20">새로</span></b><small>제3자 양도 · 자녀에게 싸게 팔기 · 증여 · 상속까지 보유, 부모·자녀 세금과 준비할 돈을 조항과 함께</small></div><span class="go" aria-hidden="true">›</span></a>
-    <a class="row" href="count/" data-track="tax_to_count_row"><span class="num">8</span><div><b>주택 수 판정 도우미<span class="newb" data-new="2026-11-26">새로</span></b><small>오피스텔·분양권·입주권·상속 주택·지방 저가주택까지, 세금마다 몇 채로 세는지 조문과 함께</small></div><span class="go" aria-hidden="true">›</span></a>
-    <a class="row" href="cost/" data-track="tax_to_cost"><span class="num">9</span><div><b>집 살 때·팔 때 드는 돈<span class="newb" data-new="2026-11-26">새로</span></b><small>취득세에 국민주택채권·인지세·등기 수수료·법무사 보수·중개보수까지 한 번에</small></div><span class="go" aria-hidden="true">›</span></a>
-    <a class="row" href="changes/" data-track="tax_to_changes"><span class="num">10</span><div><b>세법 바뀌는 날<span class="newb" data-new="2026-11-26">새로</span></b><small>곧 끝나거나 새로 시작하는 부동산 세금 규정을 날짜순으로, 공식 원문 링크와 함께</small></div><span class="go" aria-hidden="true">›</span></a>
+    <a class="row" href="transfer/" data-track="tax_to_transfer"><span class="num">7</span><div><b>양도·증여·상속 비교<span class="newb" data-new="2026-11-20">새로</span></b><small>제3자 양도 · 자녀에게 저가 양도 · 증여 · 상속까지 보유, 부모·자녀 세금과 준비할 돈을 조항과 함께</small></div><span class="go" aria-hidden="true">›</span></a>
+    <a class="row" href="count/" data-track="tax_to_count_row"><span class="num">8</span><div><b>주택 수 판정<span class="newb" data-new="2026-11-26">새로</span></b><small>오피스텔·분양권·입주권·상속 주택·지방 저가주택까지, 세금마다 몇 채로 세는지 조문과 함께</small></div><span class="go" aria-hidden="true">›</span></a>
+    <a class="row" href="cost/" data-track="tax_to_cost"><span class="num">9</span><div><b>부동산 매매 부대비용<span class="newb" data-new="2026-11-26">새로</span></b><small>취득세에 국민주택채권·인지세·등기 수수료·법무사 보수·중개보수까지 한 번에</small></div><span class="go" aria-hidden="true">›</span></a>
+    <a class="row" href="changes/" data-track="tax_to_changes"><span class="num">10</span><div><b>세법 변경 일정<span class="newb" data-new="2026-11-26">새로</span></b><small>곧 끝나거나 새로 시작하는 부동산 세금 규정을 날짜순으로, 공식 원문 링크와 함께</small></div><span class="go" aria-hidden="true">›</span></a>
     <div class="row soon" aria-disabled="true"><span class="num">11</span><div><b>보유 vs 매도 지역 전망<span class="soonb">곧 추가</span></b><small>계속 보유할 때 예상 시세와 매도 후 세금을 나란히</small></div></div>
   </div>
   <p class="trust">입력하신 숫자는 이 기기 안에서만 계산하고 서버로 보내지 않아요.</p>
@@ -216,7 +216,7 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
 <section id="vCgt" hidden>
   <div class="backbar"><button type="button" data-go="home">‹ 처음으로</button></div>
   <form class="q" id="wiz" novalidate>
-    <div class="meta"><b id="wStep">질문 1 / 7</b><span>양도세 · 매도 타이밍</span></div>
+    <div class="meta"><b id="wStep">질문 1 / 7</b><span>양도소득세 · 매도 시점 분석</span></div>
     <div class="progress" role="progressbar" aria-label="질문 진행"><i id="wBar" style="width:14%"></i></div>
 
     <div class="wq" data-q="houses">
@@ -228,7 +228,7 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
         <button type="button" class="opt" data-v="3">3채 이상<small>팔려는 집 포함</small></button>
       </div>
       <div class="help">부부·함께 사는 가족을 합친 세대 기준이에요. 실제로 사람이 사는 오피스텔, 2021년 이후 얻은 분양권, 조합원 입주권도 주택처럼 세요. 여러 채의 순서를 정하시려면 처음 화면의 '다주택 매도 순서 비교'가 더 정확해요.</div>
-      <a class="cntgo" href="count/" data-track="tax_cgt_to_count">몇 채로 세는지 헷갈리면 — 주택 수 판정 도우미 ›</a>
+      <a class="cntgo" href="count/" data-track="tax_cgt_to_count">몇 채로 세는지 헷갈리면 — 주택 수 판정 ›</a>
     </div>
 
     <div class="wq" data-q="region" hidden>
@@ -295,8 +295,8 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
   <div id="cgtOut" hidden>
     <div class="sec result rf-v rf-in" id="cgtRes"></div>
     <div class="panel" id="tlPanel">
-      <h2>언제 팔면 세금이 줄어들까요?</h2>
-      <p class="desc">오늘부터 5년 동안 매달 같은 날 판다고 가정한 예상 세금(지방소득세 포함)이에요. 막대를 밀어 날짜를 골라 보세요.</p>
+      <h2>매도 시점별 예상 양도소득세</h2>
+      <p class="desc">향후 5년간 매월 같은 날짜에 매도한다고 가정해 예상 양도소득세(지방소득세 포함)를 비교해요. 날짜를 선택하면 해당 시점의 계산 결과를 확인할 수 있어요.</p>
       <div class="chips" id="gChips">시세 변화 가정 <button type="button" class="chip on" data-g="0">그대로</button><button type="button" class="chip" data-g="3">연 3% 상승</button><button type="button" class="chip" data-g="-3">연 3% 하락</button></div>
       <svg class="chart" id="tlChart" viewBox="0 0 340 190" role="img" aria-label="월별 예상 양도세 그래프"></svg>
       <div class="slidebox"><input type="range" id="tlSlider" min="0" max="60" value="0" aria-label="매도 시점 고르기 (오늘부터 개월)"></div>
@@ -306,17 +306,17 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
       <p class="law" style="margin-top:12px">2027년 이후 양도분은 국회에서 심의 중인 2026년 세제개편안(다주택 중과 한시 완화, 2028년 장기보유특별공제 거주 중심 개편 등)이 통과되면 달라질 수 있어, 현재 시행 중인 법으로 계산했어요.</p>
     </div>
     <div class="soonc"><b>보유 vs 매도 지역 전망 — 곧 추가</b><br>계속 보유할 때 이 지역의 예상 시세 흐름과, 지금 팔 때의 세후 금액을 나란히 비교해 드릴 예정이에요.</div>
-    <div class="btns sec"><button type="button" class="btn ghost" id="cgtEdit">입력 고치기</button><a class="btn ghost" href="cost/" data-track="tax_cgt_to_cost">팔 때 드는 돈</a><button type="button" class="btn ghost" data-go="order">매도 순서 비교</button><button type="button" class="btn ghost" data-go="acq">취득세</button></div>
+    <div class="btns sec"><button type="button" class="btn ghost" id="cgtEdit">입력 고치기</button><a class="btn ghost" href="cost/" data-track="tax_cgt_to_cost">매도 부대비용</a><button type="button" class="btn ghost" data-go="order">매도 순서 비교</button><button type="button" class="btn ghost" data-go="acq">취득세</button></div>
   </div>
 </section>
 
 <!-- 2. 다주택 매도 순서 -->
 <section id="vOrder" hidden>
   <div class="backbar"><button type="button" data-go="home">‹ 처음으로</button></div>
-  <div class="hero" style="padding-top:6px"><div class="eyebrow">다주택 매도 순서 비교</div><h1 style="font-size:24px">어떤 집부터 팔아야<br>세금이 가장 적을까요?</h1><p>세대가 가진 집을 모두(최대 5채) 넣어 주시면 가능한 순서를 전부(5채면 120가지) 계산해 비교해 드려요. 마지막에 남는 집은 1세대1주택 비과세 요건을 따져 반영해요.</p></div>
+  <div class="hero" style="padding-top:6px"><div class="eyebrow">다주택 매도 순서 비교</div><h1 style="font-size:24px">다주택 매도 순서별<br>예상 세금 비교</h1><p>세대가 가진 집을 모두(최대 5채) 넣어 주시면 가능한 순서를 전부(5채면 120가지) 계산해 비교해 드려요. 마지막에 남는 집은 1세대1주택 비과세 요건을 따져 반영해요.</p></div>
   <p class="why">순서가 중요한 이유: 몇 채를 가진 상태에서 파느냐에 따라 중과(+20·30%p) 여부가 달라지고, 마지막에 남는 한 채만 비과세를 받을 수 있기 때문이에요.</p>
   <div id="hList"></div>
-  <button type="button" class="btn ghost addh" id="hAdd">집 한 채 더 넣기</button>
+  <button type="button" class="btn ghost addh" id="hAdd">주택 추가</button>
   <div class="q">
     <div class="fl"><label for="oStart">첫 번째 매도 예정일</label><div class="box"><input type="date" id="oStart"></div></div>
     <div class="fl"><label>집과 집 사이 매도 간격</label><div class="quick" id="oInt"><button type="button" data-v="1">1개월</button><button type="button" data-v="6">6개월</button><button type="button" data-v="12" class="on">1년</button><button type="button" data-v="24">2년</button></div></div>
@@ -336,7 +336,7 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
   <div class="hero" style="padding-top:6px"><div class="eyebrow">취득세 간단 계산</div><h1 style="font-size:24px">이 집을 사면 취득세는 얼마일까요?</h1></div>
   <div class="q">
     <div class="fl"><label for="aPrice">매수 가격</label><div class="box"><input id="aPrice" inputmode="numeric" autocomplete="off" placeholder="90,000"><span>만 원</span></div><div class="conv" id="aPriceC"></div></div>
-    <div class="fl"><label>이 집을 사고 나면 세대의 주택 수</label><div class="quick" id="aN"><button type="button" data-v="1" class="on">1채</button><button type="button" data-v="2">2채</button><button type="button" data-v="3">3채</button><button type="button" data-v="4">4채 이상</button></div><a class="cntgo" href="count/?buy=1" data-track="tax_acq_to_count">오피스텔·분양권이 있으면 — 주택 수 판정 도우미 ›</a></div>
+    <div class="fl"><label>이 집을 사고 나면 세대의 주택 수</label><div class="quick" id="aN"><button type="button" data-v="1" class="on">1채</button><button type="button" data-v="2">2채</button><button type="button" data-v="3">3채</button><button type="button" data-v="4">4채 이상</button></div><a class="cntgo" href="count/?buy=1" data-track="tax_acq_to_count">오피스텔·분양권이 있으면 — 주택 수 판정 ›</a></div>
     <div class="fl"><label>사려는 집 위치</label><div class="selrow"><select id="aSido" aria-label="시·도"></select><select id="aGu" aria-label="시·군·구"></select></div><div class="help" id="aAdjTxt"></div></div>
     <label class="tog" id="aTempW" hidden><input type="checkbox" id="aTemp"> 이사용이에요 (기존 집을 기한 안에 팔 예정, 일시적 2주택 — 기존 집도 조정대상지역이면 2년, 아니면 3년)</label>
     <label class="tog"><input type="checkbox" id="aOver"> 전용면적 85㎡ 초과예요 (농어촌특별세 부과)</label>
