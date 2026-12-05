@@ -92,14 +92,18 @@
 
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
   TOOLS.transfer_tax = { t: '양도세', args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
-    rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, sale_date: { type: 'when' } },
+    rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
       if (a.rs_months == null && !a.live) return { ok: false, why: 'need', need: ['rs'] };
       const ad = dateOf(a.acq), today = E.today, sd = a.sale_date ? dateOf(a.sale_date).d : today;
       if (!ad.d || ad.d > sd) return { ok: false, why: 'bad', need: ['acq'] };
       const D = (d1, d2) => Math.round((Date.parse(d2) - Date.parse(d1)) / 864e5);
       const resM = a.rs_months != null ? a.rs_months : a.live === 'acq' ? Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)) : 0;
-      const adjAt = d => a.code && a.gu ? E.ADJ.isAdjusted(sdOf(a.code), a.gu, d) === true : false;
+      const adjRaw = d => a.code && a.gu ? E.ADJ.isAdjusted(sdOf(a.code), a.gu, d) : false;
+      /* 살 때 조정대상지역이었는지 표로 판단 못 하는 곳(지방·경기 일부의 2023.1.4 이전 — 'ask')이고 결과가 달라지면(1주택·2017.8.3 이후 취득·거주 2년 미만) 묻기
+         (300문항 채점 12/5: 부산 해운대 2021년 취득을 비조정으로 보고 비과세라고 하던 것 — 2020.11.20~2022.9.26 조정대상지역) */
+      if (!a.acq_adj && adjRaw(ad.d) === 'ask' && a.hh === 1 && ad.d >= '2017-08-03' && resM < 24) return { ok: false, why: 'need', need: ['adj'] };
+      const adjAt = d => d === ad.d && a.acq_adj ? a.acq_adj === 'y' : adjRaw(d) === true;
       const p = { acqDate: ad.d, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: resM, living: resM > 0, houses: a.hh, acqAdj: adjAt(ad.d), adjAt,
         saleDate: sd, salePrice: a.salep * 1e4, saleAdj: adjAt(sd) };
       const r = E.T.calcCGT(p);
@@ -112,12 +116,14 @@
     } };
 
   /* 취득세: tax-engine acqTax 그대로 */
-  TOOLS.acq_tax = { t: '취득세', args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] } },
+  /* temp: 일시적 2주택(예전 집을 기한 안에 팔 예정 — 1주택 세율) · first: 생애최초(본인·배우자 집 가진 적 없음 — 12억 이하 200만 원 한도 감면). 300문항 채점 12/5: 두 경우를 넣을 칸이 없어 8%·감면 없음으로 계산하던 것 */
+  TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면).',
+    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
       const adj = a.code && a.gu ? E.ADJ.isAdjusted(sdOf(a.code), a.gu, E.today) === true : false;
-      const r = E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: a.over85 === 'y' });
+      const r = E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: a.over85 === 'y', temp: a.temp === 'y' && a.houses === 2, first: a.first === 'y' });
       return { ok: true, value: { total_won: r.total, total: man(r.total), rate: r.rate, heavy: !!r.heavy, why: r.why },
-        basis: [`세율 ${Math.round(r.rate * 10000) / 100}% — ${r.why}`, '지방교육세·농어촌특별세 포함'], asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.houses === 1 ? '산 뒤 우리 세대 집이 이 집 하나라고 보고 계산했어요' : ''].filter(Boolean),
+        basis: [`세율 ${Math.round(r.rate * 10000) / 100}% — ${r.why}`, '지방교육세·농어촌특별세 포함'].concat(r.relief ? [`생애최초 감면 ${won(man(r.relief))}`] : []), asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.houses === 1 ? '산 뒤 우리 세대 집이 이 집 하나라고 보고 계산했어요' : '', a.houses === 2 && adj && a.temp !== 'y' ? '예전 집을 계속 가진다고 보고 계산했어요 — 기한 안에 팔 예정(일시적 2주택)이면 1~3%로 줄어요' : ''].concat((r.notes || []).slice(0, 1)).filter(Boolean),
         src: [{ t: '지방세법 제11조·제13조의2(국가법령정보센터)', url: 'https://www.law.go.kr/법령/지방세법' }] };
     } };
 
@@ -224,8 +230,20 @@
     if (r.need) return { ok: false, why: 'need', need: r.need };
     return { ok: true, value: { head: r.head, nums: (r.nums || []).slice(0, 4) }, basis: (r.nums || []).slice(0, 3).map(n => `${n.k}: ${n.v}`), asOf: r.asOf || '', assume: r.note ? [r.note] : [], src: (r.src || []).map(k => ({ t: k })) };
   }
-  TOOLS.chungyak = { t: '청약', args: { birth: { type: 'when' }, married: { type: 'when' }, homeown: { type: 'enum', opts: ['y', 'n'] }, deps: { type: 'int', min: 0, max: 9 }, accd: { type: 'when' }, csido: { type: 'str' } },
-    run: (a, E) => viaSolve('cy_where', a, E) };
+  /* married: 혼인신고일(YYYY-MM-DD 등) 또는 'n'(미혼) — 길잡이 칸(married y/n + marDate)으로 바꿔 넘겨요. 만 30세 전 혼인이면 혼인신고일부터 무주택기간을 세요(주택공급에 관한 규칙 별표1).
+     300문항 채점 12/5: 날짜를 그대로 넘겨 기혼도 미혼으로 계산되던 것 · 미혼을 넣을 방법이 없던 것 */
+  TOOLS.chungyak = { t: '청약', d: 'married 는 혼인신고일(예: 2018-05-20) 또는 미혼이면 n.', args: { birth: { type: 'when' }, married: { type: 'str' }, homeown: { type: 'enum', opts: ['y', 'n'] }, deps: { type: 'int', min: 0, max: 9 }, accd: { type: 'when' }, csido: { type: 'str' } },
+    run(a, E) {
+      const b = Object.assign({}, a), m = String(a.married || '').trim();
+      if (m) {
+        if (/^(n|no|미혼|아니요|아니오)$/i.test(m)) { b.married = 'n'; b.marDate = ''; }
+        else if (ISO.test(m) || YM.test(m) || YY.test(m)) { b.married = 'y'; b.marDate = dateOf(m).d; }
+        else if (/^(y|yes|기혼|네|예)$/i.test(m)) b.married = 'y';
+        else return { ok: false, why: 'args', need: ['married'] };
+      }
+      ['birth', 'accd'].forEach(k => { if (b[k] && !ISO.test(b[k])) b[k] = dateOf(b[k]).d; });
+      return viaSolve('cy_where', b, E);
+    } };
   TOOLS.redev_stage = { t: '재개발 단계', args: { stage: { type: 'enum', opts: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], req: 1 } },
     run: (a, E) => viaSolve('redev_stage', a, E) };
 

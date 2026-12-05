@@ -14,6 +14,8 @@
   const GOALS = ['switch', 'loan', 'hold', 'fill', 'correct', 'none'];
   /* 칸 이름 → 모양(지어낸 값을 막는 확인 규칙의 종류) */
   const SLOT = { sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area', pub: 'money', resident: 'res', year: 'year', age: 'age', hold_years: 'years' };
+  /* 지방(수도권·규제지역 아님) 시·도 이름 — 대출 규칙이 수도권과 달라요(LTV 70%·집값별 최대 없음·스트레스 금리 낮음). 300문항 채점 12/5: '대구 4억'을 수도권으로 계산하던 것 */
+  const LOCAL_RX = /(부산|대구|광주광역|대전|울산|세종|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|창원|청주|천안|전주|포항|김해|구미|원주|춘천|여수|순천|목포|진주|양산|거제|아산)/;
   const NEED_KO = { acq: '산 때', acqp: '산 가격', hh: '우리 세대 집 수', rs: '실제로 산 기간', price: '집값', income: '연 소득', pub: '공시가격', resident: '실제로 사는지' };
   const won = m => TL().won(m);
   const flatOf = s => String(s || '').replace(/\s/g, '');
@@ -25,10 +27,10 @@
   }
 
   /* ---------- ① 고르기 ---------- */
-  const SELLBUY = /(팔고|팔아서|매도하고|처분하고)(?!나서)[^|]{0,40}?(사려|사고싶|살까|사면|매수|사도|사는|갈아|옮)/;
+  const SELLBUY = /(팔고|팔아서|매도하고|처분하고)(?!나서)[^|]{0,40}?(사려|사고싶|살까|사면|매수|사도|사는|사요|살거|산다|갈아|옮|가면|가려|가고싶|이사)/;   // '사요'·'가면'(300문항 채점 12/5)
   const SLOTW = /(거주|살았|살고|실거주|보유|샀|산\s*가격|산\s*값|연봉|소득|집값|채|주택|팔|매도|대출|현금|하나)/;
   const HOLD = /(종부세|종합부동산세|보유세)/;
-  const HOLD_CUE = /(내년|후년|2027|2028|2029|개정|바뀌|바뀐|달라지|살고|실거주|거주중|직접살|안살|안사는|세줬|세를줬|세주|세를주|세입자|전세줬|월세줬|전세놓|월세놓|비거주)/;
+  const HOLD_CUE = /(내년|후년|2027|2028|2029|개정|바뀌|바뀐|달라지|살고|실거주|거주중|직접살|안살|안사는|세줬|세를줬|세주|세를주|세입자|전세줬|월세줬|전세놓|월세놓|비거주|\d{2}세|\d{2}살|년보유|년째|년가진|년가졌|보유\d|세액공제|고령)/;   // 나이·가진 기간이 있으면 세액공제까지(300문항 채점 12/5)
   /* 실제로 사는지: '안 살고'가 '살고'에 걸리지 않게 '안 산다' 쪽을 먼저 봐요 */
   const RES_N = /(안살|안사는|살지않|거주안|비거주|세줬|세를줬|세주|세를주|세입자|전세줬|월세줬|전세놓|월세놓)/;
   const RES_Y = /(살고있|살고있는|살고있어|실거주|거주중|직접살|들어가살|쭉살|지금살|사는집|살아요)/;
@@ -154,7 +156,11 @@
     }
     const sp = await need1(R, 'sp', { tool: 'recent_trades', args: { danji: fs.value, area: s.area } }, E, log);
     const bp = await need1(R, 'bp', { tool: 'recent_trades', args: { danji: fb.value, area: s.area } }, E, log);
-    if (!sp.ok || !bp.ok) return { msgs: [{ hy: { kind: 'ask', t: '두 단지 중 최근 실거래 자료가 없는 곳이 있어 계산을 멈췄어요. 단지 이름을 확인해 주세요.' } }], need: [] };
+    if (!sp.ok || !bp.ok) {
+      /* 실거래 자료가 없어도 찾은 두 단지의 상세 화면으로는 바로(engine #176) */
+      const dl = [[fs.value, s.sell_name], [fb.value, s.buy_name]].map(([d, n]) => ({ t: `${n || d.apt} 단지 정보 보기(시세·실거래·점수)`, href: T.danjiHref ? T.danjiHref(d) : '' })).filter(l => l.href);
+      return { msgs: [{ hy: { kind: 'ask', t: `${!sp.ok ? (s.sell_name || fs.value.apt) : (s.buy_name || fb.value.apt)}의 최근 실거래 자료가 없어 계산을 멈췄어요. 단지 이름이 맞는지 확인해 주시거나, 팔 가격·살 가격을 직접 알려 주세요.` } }].concat(dl.length ? [{ hy: { kind: 'next', head: '단지 자세히 보기', links: dl } }] : []), need: [] };
+    }
     const sale = s.salep || sp.value.price, buy = s.buyp || bp.value.price, A = fs.value, B = fb.value;
     /* 화면 이름: 사용자가 부른 이름(실거래 신고 이름이 다르면 '이렇게 이해했어요'에 함께) */
     const nA = s.sell_name || A.apt, nB = s.buy_name || B.apt;
@@ -177,6 +183,9 @@
       const ex = `예: ${!s.acq || !s.acqp ? '2012년 3월에 9억에 샀고, ' : ''}${!s.hh ? '집은 이거 하나, ' : ''}${need.indexOf('rs') >= 0 ? '쭉 살았어요' : ''}`.replace(/, $/, '');
       msgs.push({ hy: { kind: 'ask', t: `양도세는 ${qs.join('·')}에 따라 몇억 원씩 달라져요. 정확히 계산하려고 이것만 여쭤볼게요. 한 문장으로 적어 주셔도 돼요. ${ex}`,
         quick: s.acq && s.acqp ? (need.indexOf('hh') >= 0 ? [[`~${nA} 하나예요`, `${nA} 하나예요`], ['~2채예요', '2채예요']] : [['~쭉 살았어요', '산 날부터 쭉 살았어요'], ['~안 살았어요', '안 살았어요']]) : [] } });
+      /* 묻는 중에도 말한 두 단지의 상세 화면으로 바로(engine #176 — 단지를 말하면 늘 링크) */
+      const djA = [[B, nB, bp.value.band], [A, nA, sp.value.band]].map(([d, n, b]) => ({ t: `${n} 단지 정보 보기(시세·실거래·점수)`, href: T.danjiHref ? T.danjiHref(d, b) : '' })).filter(l => l.href);
+      if (djA.length) msgs.push({ hy: { kind: 'next', head: '단지 자세히 보기', links: djA }, dj: { code: B.code, dong: B.dong, apt: B.apt, band: bp.value.band } });
       return { msgs, need, understood };
     }
     /* 조건이 다 모였으면: 양도세 → 손에 남는 돈 → 부족/여유 → 두 단지 비교 → 놓친 변수 → 다음 행동 */
@@ -367,6 +376,7 @@
       let ok = true;
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
       else if (sp.type === 'when') ok = grounded('acq', v, texts);
+      else if (name === 'chungyak' && k === 'married') ok = /^(n|no|미혼)$/i.test(String(v)) ? /(미혼|싱글|결혼안|혼인안|안했|결혼전)/.test(flatOf(texts.join(' '))) : grounded('acq', v, texts);   // 혼인신고일 또는 미혼(문장에 있을 때만)
       else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
       else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || (k === 'area' && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
@@ -482,6 +492,7 @@
         }
         if (H.goal === 'loan' && (/서울/.test(flatOf(t)) || (ex.region && /^11/.test(ex.region.code)))) H.slots.group = 'reg';
         else if (H.goal === 'loan' && /비규제/.test(flatOf(t))) H.slots.group = 'capfree';
+        else if (H.goal === 'loan' && LOCAL_RX.test(flatOf(t))) H.slots.group = 'local';
         else if (H.goal === 'loan' && ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); }
         /* 공시가격을 묻는 중에 단지 이름('은마 34평')을 적으면 그 단지 공시가격으로 */
         let dnSet = false;
@@ -489,7 +500,7 @@
         if (!Object.keys(add).length && !H.slots.group && !dnSet) return chatOr('none');
       } else {
         H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
-        if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시') H.slots.group = 'reg'; }
+        if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (H.slots.price == null && ex.money.price) H.slots.price = ex.money.price; if (H.slots.income == null && ex.money.income) H.slots.income = ex.money.income; if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시' || /서울/.test(flatOf(t))) H.slots.group = 'reg'; else if (LOCAL_RX.test(flatOf(t))) H.slots.group = 'local'; else if (/비규제/.test(flatOf(t))) H.slots.group = 'capfree'; }
         if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name)) return chatOr('none');
         if (S.goal === 'hold') { const ex = G.extract(t, { today: E.today }); if (H.slots.pub == null && ex.money.pub) H.slots.pub = ex.money.pub; if (H.slots.pub == null && ex.money.price) H.slots.mkt = ex.money.price; }
       }

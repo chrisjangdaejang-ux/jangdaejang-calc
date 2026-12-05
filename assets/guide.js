@@ -377,7 +377,7 @@
         if (short && root.JDJ_ASK && root.JDJ_MINE) {
           if (final) say('단지 이름인지 찾아보는 중이에요…');
           const res = await root.JDJ_ASK.ask(text).catch(() => null); if (my !== RUN) return;
-          const picks = res && res.segs && (res.skipped || []).length <= 1 ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
+          const picks = res && res.segs && (res.skipped || []).length <= (t.split(/\s+/).length <= 4 ? 1 : 3) ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
           if (picks.length) {
             const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
             const F0 = await danjiFacts(dj, IX, { fast: true }); if (my !== RUN) return;
@@ -841,7 +841,7 @@
 .gb.bot{align-self:flex-start;background:#F2F4F6;color:#191F28;border-bottom-left-radius:6px}
 .gb.bot .who{display:block;font-size:12px;font-weight:800;color:#5B3FB0;margin-bottom:2px}
 .gb.card{background:#fff;border:2px solid #4338CA;max-width:96%;white-space:normal}
-.gb.card h3{margin:0 0 6px;font-size:16.5px;font-weight:900;line-height:1.45}.gb.card .exn{margin:0 0 6px;font-size:12.5px;color:#7A5C0F;background:#FBF8EF;border-radius:8px;padding:5px 8px}
+.gb.card h3{margin:0 0 6px;font-size:16.5px;font-weight:900;line-height:1.45}.gb.card .msr{margin:4px 0 6px;font-size:12px;color:#6B7684;line-height:1.5;overflow-wrap:anywhere}.gb.card .msr a{color:#4E5968}.gb.card .exn{margin:0 0 6px;font-size:12.5px;color:#7A5C0F;background:#FBF8EF;border-radius:8px;padding:5px 8px}
 .gb.card .mn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.gb.card .mn div{background:#F5F4FD;border-radius:10px;padding:8px}.gb.card .mn small{display:block;font-size:12px;color:#4E5968}.gb.card .mn b{display:block;font-size:15.5px;font-weight:900}
 .gb.card ul{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.gb.card li{padding:5px 0;border-bottom:1px solid #EEF1F5;display:flex;gap:8px}.gb.card li span{margin-left:auto;font-weight:800;white-space:nowrap}
 .gb.card .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.gb.card .ac a{font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;text-decoration:none;display:inline-flex;align-items:center}.gb.card .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}
@@ -857,13 +857,16 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
 @media(max-width:600px){.gchat{min-height:calc(100vh - 120px);padding:4px 12px 0}.gch-in{position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.05)}.gch-log{padding-bottom:84px}}
 @media(min-width:900px){.gchat{border:1px solid #E5E8EB;border-radius:22px;margin-top:10px;padding:10px 20px 0;box-shadow:0 4px 20px rgba(25,31,40,.06)}}`;
   function chatCss() { css(); if (document.getElementById('gdChatCss')) return; const x = document.createElement('style'); x.id = 'gdChatCss'; x.textContent = CHAT_CSS; document.head.appendChild(x); }
-  function miniCard(c, links) {
+  function miniCard(c, links, D) {
     if (!c) return '';
+    /* 출처·기준일 한 줄(내 비서 300문항 채점 12/5 — 대화 카드에 근거·기준일이 없었음) */
+    const s0 = D && D.src ? (c.src || []).map(k => D.src[k]).filter(Boolean)[0] : null;
+    const meta = s0 || c.asOf ? `<p class="msr">${s0 ? `출처: <a href="${esc(/^https?:/.test(s0.url) ? s0.url : BASE + s0.url)}" target="_blank" rel="noopener">${esc(s0.nm)}</a>${(c.src || []).length > 1 ? ` 외 ${(c.src || []).length - 1}개` : ''}` : ''}${s0 && c.asOf ? ' · ' : ''}${c.asOf ? esc(c.asOf) : ''}</p>` : '';
     const nums = (c.nums || []).slice(0, 4).map(n => `<div><small>${esc(n.k)}</small><b>${esc(n.v)}</b></div>`).join('');
     const tb = (c.tables || [])[0], ki = tb ? (tb.head.indexOf('판정') >= 0 ? tb.head.indexOf('판정') : tb.head.length - 1) : 0, cv = x => x && typeof x === 'object' ? x.t : (x == null ? '' : x);
     const rows = tb ? tb.rows.slice(0, 4).map(r => `<li>${esc(cv(r[0]))}<span>${esc(cv(r[ki]))}</span></li>`).join('') : '';
     const ex = (c.ex2 || []).slice(0, 4).map(r => `<li>${esc(r[0])}<span>${esc(r[1])}</span></li>`).join('');
-    return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
+    return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
   }
   /** 대화창. o(선택 — 내 비서 화면이 씀): {ck 기기 저장 키, keep()=false 면 대화 기록을 저장하지 않음, noAI 외부 AI 끔, noMiss 못 알아들은 문장 서버 기록 안 함,
       title 머리 글, head 머리 오른쪽 추가 HTML, pre() 대화 맨 위에 먼저 그릴 HTML(비서가 먼저 건 말), greet {t, quick} 첫인사, noScrollFirst,
@@ -901,7 +904,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     function paint(noScroll) {
       let lastDay = '';
       const one = (m, i) => { const h = o.render ? o.render(m, i, LOG) : null; if (h != null) return h; return m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
-        : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
+        : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links, DD.D)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
         : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}</div>${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
       log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => {
         let h = one(m, i);
@@ -1039,10 +1042,12 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (!ST || !ST.id || ST.done && qv === undefined) {
         const s0 = C().chatStart(t, D, ctx, mem);
         /* 고민이 아니면 단지 이름부터(첫 화면 칸과 같게 — 다른 화면 맨 위 상담 칸에서 '헬리오시티'처럼 물어도 단지 시세로, Codex P2) */
-        if (!s0.id && t.split(/\s+/).length <= 4 && root.JDJ_ASK && root.JDJ_ASK_CORE && root.JDJ_MINE) {
+        /* 긴 문장이어도 시세 질문('파크리오 최근 실거래가 알려 주세요')이면 단지부터(300문항 채점 12/5) */
+        const priceQ = /(시세|실거래|얼마|신고가|급매|매매가|호가)/.test(t);
+        if (!s0.id && (t.split(/\s+/).length <= 4 || priceQ) && root.JDJ_ASK && root.JDJ_ASK_CORE && root.JDJ_MINE) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const res = await root.JDJ_ASK.ask(t).catch(() => null); LOG.pop();
-          const picks = res && res.segs && (res.skipped || []).length <= 1 ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
+          const picks = res && res.segs && (res.skipped || []).length <= (t.split(/\s+/).length <= 4 ? 1 : 3) ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
           if (picks.length) {
             const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
             const F0 = await danjiFacts(dj, IX, { fast: true }).catch(() => null);
@@ -1067,6 +1072,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           }
           if (P && P.kind === 'ask' && !s0.id) { aiQuestion(P); ST = null; save(); paint(); return; }
         }
+        /* 계산 고민이 아닌 안내(주택연금 가입 기준 등 — guide-core infoAnswer, 공식 기준만) */
+        const IA = !s0.id && C().infoAnswer ? C().infoAnswer(t) : null;
+        if (IA) { bot('', { card: IA, links: [{ t: '한국주택금융공사 주택연금 안내', href: D.src.hf_pension.url, ext: 1 }], sid: IA.id }); bot('나이·공시가격을 알려 주시면 가입 기준에 맞는지 바로 짚어 드려요. 다른 고민도 편하게 적어 주세요.'); ST = null; save(); paint(); return; }
         if (!s0.id) {
           const F = await feats().catch(() => null), fl = F ? C().findFeatures(t, F, D.lex).filter(featOn) : [];
           if (fl.length) bot('이 화면이 도움이 될 것 같아요.', { card: { head: fl[0].t, nums: [], ex: fl[0].d }, links: fl.slice(0, 3).map(f => ({ t: f.t, href: BASE + f.url })) });

@@ -1,0 +1,191 @@
+/* 내 비서 상담 300문항 — 규칙·도구 경로 실행기(engine [교차검증] 비서 상담 300문항, 엔진 docs/collab/41-assistant-eval.md)
+   실행: node tools/assistant-eval/run.js </dev/null                 → 요약(분야별 통과율) + 틀린 문항
+         node tools/assistant-eval/run.js --json=out.json            → 문항별 답·채점 결과 파일
+         node tools/assistant-eval/run.js --only=cpt-01,cgt-03       → 몇 문항만
+   하는 일(바깥 호출 없음, 비용 0원):
+     ① 대화 경로 — 내 비서 화면과 같은 순서: 혼합 경로(assets/assistant-hybrid.js, 언어모델 자리는 모의 응답) → 못 하면 규칙 길잡이(assets/guide-core.js)
+        → 못 알아들으면 짧은 문장은 단지 찾기(ask-core), 아니면 되짚기(missHelp). 화면에 보일 글·되묻는 칸·링크·출처·기준일을 '답 기록'으로 모아요.
+     ② 도구 경로 — 문항에 call 이 있으면 허용 도구(assets/assistant-tools.js)를 언어모델이 부르는 모양 그대로 불러 값을 기대값(ref.js 따로 계산)과 비교.
+     ③ 채점 — grade.js(실제 AI·ChatGPT 답도 같은 채점기). 자료: tools/fixtures/assistant-hybrid.json(강남·송파 단지·은마 공시가격). 오늘 = 2026-12-05 고정. */
+'use strict';
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..', '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const G = require('../../assets/guide-core.js'), TL = require('../../assets/assistant-tools.js'), HYB = require('../../assets/assistant-hybrid.js'), LLM = require('../../assets/llm-gateway.js');
+const M = require('../../assets/mine-core.js'), AC = require('../../assets/ask-core.js'), GS = require('../../assets/gongsi.js');
+const T = require('../../tax/tax-engine.js'), L = require('../../assets/loan-core.js'), ADJ = require('../../tax/adjusted-areas.js'), REG = require('../../assets/reg-zones.js');
+const CY = require('../../chungyak/cy-engine.js'), RD = require('../../assets/redev-core.js'), H0 = require('../../assets/hug-core.js');
+const GRADE = require('./grade.js');
+try { globalThis.JDJ_GBUDGET = require('../../assets/guide-budget.js'); } catch (e) { /* 없으면 예산 시나리오는 질문만 */ }
+try { globalThis.JDJ_GREDEV = require('../../assets/guide-redev.js'); } catch (e) { /* 재개발 시나리오 질문만 */ }
+
+const TODAY = '2026-12-05';
+/* 화면 guide.js 가 긴 시세 질문도 단지부터 찾는지(2026-12-05 이후) — 예전 코드로 '고치기 전' 점수를 잴 때도 같은 실행기를 쓰려고 파일을 보고 정해요 */
+const GUIDE_PRICEQ = /const priceQ = /.test(read('assets/guide.js'));
+const FX = JSON.parse(read('tools/fixtures/assistant-hybrid.json'));
+const SC = JSON.parse(read('assets/guide/scenarios.json')), LEX = JSON.parse(read('assets/guide/lexicon.json'));
+const CTXJ = JSON.parse(read('tools/guide-eval/ctx.json'));
+const D = { sc: SC.sc, lex: LEX, q: SC.q, narrow: SC.narrow, src: SC.src };
+const ctx = { sgg: CTXJ.sgg, sido: CTXJ.sido, today: TODAY };
+
+/* 단지 목록(화면 ask.js find 와 같게: 이름이 맞는 단지 → 없으면 가장 비슷한 단지) */
+const GR = new Map(); for (const [k, d] of M.groupDanji(FX.list.map(M.listRow))) { d.sd = 's11'; GR.set('s11|' + k, d); }
+function envOf() {
+  return { T, L, ADJ, REG, M, A: AC, G, SC: SC.sc, RD, CY, H: H0, today: TODAY, months: FX.months, dataAt: FX.cut,
+    sggName: c => (FX.sgg[c] || {}).name || '',
+    findDanji: async n => { const r = AC.parse(n, GR); let s = r.segs.find(x => x.pick || (x.cands || []).length); if (!s) s = AC.loose(GR, n); return s ? { pick: s.pick, cands: s.cands, dominant: s.dominant, loose: !!s.loose } : null; },
+    gongsi: { load: async c => (FX.gongsi || {})[c] || null, pick: GS.pick },
+    loadUnits: async c => FX.units.filter(u => u[0] === c), cmpHref: () => 'ask/?k=eval',
+    cyNotices: [], cyRows: [] };
+}
+
+/* 화면 글 모으기: 객체 안의 모든 글자(링크 주소 제외) */
+function textOf(v, out) {
+  out = out || [];
+  if (v == null) return out;
+  if (typeof v === 'string' || typeof v === 'number') { out.push(String(v)); return out; }
+  if (Array.isArray(v)) { v.forEach(x => textOf(x, out)); return out; }
+  if (typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'href' || k === 'url' || k === 'id' || k === 'sid') continue; textOf(x, out); }
+  return out;
+}
+function linksOfObj(v, out) {
+  out = out || [];
+  if (!v || typeof v !== 'object') return out;
+  if (Array.isArray(v)) { v.forEach(x => linksOfObj(x, out)); return out; }
+  if (typeof v.href === 'string') out.push(v.href);
+  for (const x of Object.values(v)) if (x && typeof x === 'object') linksOfObj(x, out);
+  return out;
+}
+
+/** 대화 한 번(첫 문장 + 이어지는 문장들) → 답 기록 { route, text, asks, links, src, asOf, tools, turns } */
+async function converse(texts, E) {
+  const HY = HYB.create({ gw: LLM.create({ on: true, provider: 'mock' }), E, live: () => false });
+  let hst = null, ST = null;
+  const rec = { route: '', routes: [], text: '', asks: [], links: [], src: 0, asOf: 0, tools: [], cards: 0 };
+  const push = (s) => { rec.text += (rec.text ? '\n' : '') + s; };
+  for (let i = 0; i < texts.length; i++) {
+    const t = texts[i];
+    /* ① 혼합 경로(첫 문장 또는 혼합 상담이 이어지는 중) */
+    if (!ST || ST.done) {
+      const r0 = G.classify(t, D, ctx);
+      let H = null;
+      try { H = await HY.handle(t, hst, { guideBusy: false, ruleTop: r0.top ? r0.top.id : null }); } catch (e) { H = null; }
+      if (H && H.msgs && H.msgs.length) {
+        hst = H.hst; const route = 'hy:' + (hst && hst.goal || '?');
+        rec.routes.push(route); rec.route = rec.routes[0];
+        H.msgs.forEach(m => { push(textOf(m.hy).join(' ')); linksOfObj(m.hy).forEach(h => rec.links.push(h)); if (m.hy && m.hy.src && m.hy.src.length) rec.src++; if (m.hy && m.hy.asOf && m.hy.asOf.length) rec.asOf++; if (m.hy && m.hy.kind === 'card') rec.cards++; });
+        (hst && hst.need || []).forEach(k => rec.asks.push(k));
+        if (H.trace && H.trace.log) H.trace.log.forEach(l => rec.tools.push(l.tool));
+        Object.keys((H.trace && H.trace.vals) || {}).forEach(() => {});
+        continue;
+      }
+    }
+    /* ② 규칙 길잡이 */
+    const mem = { m: {}, from: {} };
+    if (ST && !ST.done && ST.asked) {
+      const r = G.chatAnswer(ST, t, D, ctx);
+      if (r.switched) ST = G.chatStart(t, D, ctx, mem);
+    } else {
+      const s0 = G.chatStart(t, D, ctx, mem);
+      if (!s0.id) {
+        /* 짧은 문장(또는 시세 질문)이면 단지 이름부터 — 화면 guide.js send1 과 같은 조건(JDJ_ASK.ask = ask-core parse, 건너뛴 말 1개 이하·시세 질문은 3개 이하) */
+        const short = t.split(/\s+/).length <= 4, priceQ = GUIDE_PRICEQ && /(시세|실거래|얼마|신고가|급매|매매가|호가)/.test(t);
+        if (short || priceQ) {
+          const pr = AC.parse(t, GR), picks = (pr.skipped || []).length <= (short ? 1 : 3) ? pr.segs.filter(x => x.pick).map(x => x.pick) : [];
+          if (picks.length) {
+            const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
+            rec.routes.push('danji'); rec.route = rec.routes[0];
+            push(`${d.apt}${tr.ok ? ' ' + tr.basis.join(' ') : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; }
+            rec.links.push(TL.danjiHref({ code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, sd: d.sd }));
+            ST = null; continue;
+          }
+        }
+        /* 계산 고민이 아닌 안내(주택연금 등 — 화면 guide.js 와 같은 순서: 단지 → 안내 → 되짚기) · 기능 화면 찾기(features.json)는 흉내 내지 않음 */
+        const IA = G.infoAnswer ? G.infoAnswer(t) : null;
+        if (IA) {
+          rec.routes.push('info'); rec.route = rec.routes[0];
+          push(textOf({ head: IA.head, nums: IA.nums, ex: IA.ex, warn: IA.warn }).join(' '));
+          const x = (IA.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; push(`${x ? '출처: ' + x.nm : ''}${IA.asOf ? ' · ' + IA.asOf : ''}`); if (x) rec.src++; if (IA.asOf) rec.asOf++;
+          push('나이·공시가격을 알려 주시면 가입 기준에 맞는지 바로 짚어 드려요. 다른 고민도 편하게 적어 주세요.'); rec.asks.push('any');
+          ST = null; continue;
+        }
+        const H = G.missHelp(t, D, ctx, { names: [], n: 0 });
+        rec.routes.push('miss'); rec.route = rec.routes[0]; push(H.t + (H.quick && H.quick.length ? ' ' + H.quick.map(x => x[1]).join(' · ') : ''));
+        if (H.quick && H.quick.length) rec.asks.push('any');   // 가까운 고민을 골라 달라고 되물음
+        ST = null; continue;
+      }
+      ST = s0; delete ST.r;
+    }
+    const sc = D.sc.find(x => x.id === ST.id);
+    rec.routes.push(sc.id); if (!rec.route) rec.route = sc.id;
+    let card = null, Q = null;
+    if (sc.ext === 'budget' && globalThis.JDJ_GBUDGET) { const nx = globalThis.JDJ_GBUDGET.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); push(nx.q && nx.q.t || ''); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
+    if (sc.ext === 'redev' && globalThis.JDJ_GREDEV) { const nx = globalThis.JDJ_GREDEV.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); push(nx.q && nx.q.t || ''); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
+    if (sc.id === 'find_home') { const nx = G.chatNext(ST, D, null); if (nx) { rec.asks.push(nx.key); push(nx.q && nx.q.t || ''); ST.asked = { key: nx.key, nf: 1 }; } continue; }
+    /* 재산세·종부세: 공시가격을 묻기 전에 단지 이름 → 공시가격 자료(화면 guide.js gsAuto 와 같은 순서) */
+    if (sc.id === 'prop_tax' && (ST.a.pub == null || ST.a.pub === '') && !ST.gsDone) {
+      ST.gsDone = 1;
+      const nt = AC.nameText(t);
+      if (nt.name) {
+        const f = await E.findDanji(nt.name);
+        if (f && f.pick) {
+          const d = f.pick, gf = await E.gongsi.load(d.code);
+          if (gf && gf.u) {
+            const o = { code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt };
+            if (nt.hint && nt.hint.area) o.area = nt.hint.area; else { const rows = gf.u[`${d.code}|${d.dong}|${d.jibun}|${d.apt}`] || gf.u[`${d.code}|${d.dong}|${d.jibun}`] || []; const top = rows.slice().sort((x, y) => (y[2] || 0) - (x[2] || 0))[0]; if (top) o.band = top[0]; }
+            const g = GS.pick(gf, o);
+            if (g) { ST.a.pub = g.v; push(`${d.apt} 공시가격 ${G.won(g.v)}으로 계산할게요 ${g.band} ${GS.dayKo ? GS.dayKo(g.d) : g.d} 기준 국토교통부 공동주택 공시가격`); rec.links.push(`mine/?d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&b=${encodeURIComponent(g.band)}&from=asst`); rec.src++; rec.asOf++; }
+          }
+        }
+      }
+    }
+    try { Q = G.quick(sc, Object.assign({}, ST.a), envOf()); card = Q && Q.card; } catch (e) { card = null; }
+    const nx = G.chatNext(ST, D, Q);
+    if (card && !(nx && nx.must)) {
+      push(textOf({ head: card.head, nums: card.nums, ex: card.ex, ex2: card.ex2, note: card.note, warn: card.warn, table: card.table, sub: card.sub, lines: card.lines }).join(' '));
+      /* 화면이 카드 아래에 보여 주는 출처 이름(scenarios.json src) */
+      { const x = (card.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; if (x || card.asOf) push(`${x ? '출처: ' + x.nm : ''}${card.asOf ? ' · ' + card.asOf : ''}`); }
+      if (card.src && card.src.length) rec.src++;
+      if (card.asOf) rec.asOf++;
+      rec.cards++;
+      rec.tools.push('solve:' + sc.solve);
+    }
+    if (nx) { rec.asks.push(nx.key); push(nx.q && nx.q.t || ''); ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0 }; }
+    else { ST.asked = null; ST.done = true; if (sc.expert && card) push('세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요.'); }
+  }
+  return rec;
+}
+
+/** 도구 한 번 → { ok, value, basis, asOf, src } */
+async function callTool(call, E) { return TL.run({ id: 'c', tool: call.tool, args: call.args }, E); }
+
+async function runAll(cases, opt) {
+  opt = opt || {};
+  const out = [];
+  for (const c of cases) {
+    const E = envOf();
+    const turns = [c.q].concat(c.then || []);
+    let ans;
+    try { ans = await converse(turns, E); } catch (e) { ans = { route: 'error', routes: ['error'], text: String(e && e.stack || e).slice(0, 300), asks: [], links: [], src: 0, asOf: 0, tools: [] }; }
+    let tool = null;
+    if (c.call) { try { tool = await callTool(c.call, E); } catch (e) { tool = { ok: false, why: 'throw:' + e.message }; } }
+    /* 개인정보: 서버로 보내는 글(언어모델 창구 가리기)·이 기기 기억(길잡이 가리기)에 남는 글 */
+    const sent = { llm: LLM.mask(c.q), mem: G.mask(c.q) };
+    const g = GRADE.gradeOne(c, Object.assign({ mode: 'rule' }, ans), { tool, sent });
+    out.push({ id: c.id, cat: c.cat, q: c.q, ans, tool: tool ? { ok: tool.ok, why: tool.why, value: tool.value, need: tool.need } : null, g });
+  }
+  return out;
+}
+
+if (require.main === module) {
+  (async () => {
+    const arg = k => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
+    const all = GRADE.loadCases();   // cases.json + cases-*.json
+    const only = arg('only') ? arg('only').split(',') : null;
+    const cases = only ? all.filter(c => only.indexOf(c.id) >= 0) : all;
+    const rows = await runAll(cases);
+    const S = GRADE.summary(rows);
+    console.log(GRADE.report(S, { verbose: !!process.argv.includes('--v') }));
+    const out = arg('json'); if (out) fs.writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), today: TODAY, summary: S.byCat, total: S.total, rows }, null, 1));
+  })();
+}
+module.exports = { runAll, converse, envOf, TODAY, D, ctx };

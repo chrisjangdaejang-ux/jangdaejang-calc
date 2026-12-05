@@ -77,18 +77,33 @@
   }
   /* 모의 계획: 가린 문장만 보고 정해진 모양으로 — 숫자 칸은 문장에 적힌 금액을 그대로 옮기기만(창구 밖에서 다시 확인) */
   const NAME_CUT = /(아파트|단지를|단지는|을|를|은|는|이|가)$/;
-  function cleanName(s) { let t = String(s || '').replace(/[?!.,]/g, ' ').trim().split(/\s+/).slice(-3).join(' '); t = t.replace(/\s*(아파트)$/, ''); while (NAME_CUT.test(t) && t.length > 2 && !/단지$/.test(t)) t = t.replace(NAME_CUT, ''); return t.trim(); }
+  /* 앞 문장·금액('25억에')은 이름에서 빼요(300문항 채점 12/5) */
+  function cleanName(s) { let t = String(s || '').split(/[?!.。]\s/).pop().replace(/[?!.,]/g, ' ').trim().split(/\s+/).filter(w => !/\d/.test(w) || /단지|차$/.test(w)).slice(-3).join(' '); t = t.replace(/\s*(아파트)$/, ''); while (NAME_CUT.test(t) && t.length > 2 && !/단지$/.test(t)) t = t.replace(NAME_CUT, ''); return t.trim(); }
   function josa(w, pair) { const [a, b] = pair.split('/'), c = w.charCodeAt(w.length - 1), j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0; return w + (pair === '으로/로' ? (j && j !== 8 ? a : b) : j ? a : b); }
+  /** 문장 속 갈아타기·양도세 조건(산 때·산 값·팔 값·연 소득·집 수·실제로 산 기간) — 앞 대화 이어 채우기와 첫 문장에서 함께 써요 */
+  function condSlots(t, money, flat) {
+      const slots = {}, ym = /(20\d\d)\s*년\s*(?:(\d{1,2})\s*월)?/.exec(t);
+      if (ym) slots.acq = ym[2] ? `${ym[1]}-${String(ym[2]).padStart(2, '0')}` : ym[1];
+      if (money.acqp) slots.acqp = money.acqp; else if (money.price && /(샀|산|매수|구입|취득)/.test(flat)) slots.acqp = money.price;
+      if (money.salep) slots.salep = money.salep; else if (money.price && /(팔|매도)/.test(flat) && !/(샀|산값|매수|구입)/.test(flat)) slots.salep = money.price;
+      if (money.income) slots.income = money.income;
+      if (/(하나|한채|1채|1주택|이것만|그것만|이집만|이거하나)/.test(flat)) slots.hh = 1; else { const h = /(\d)\s*(채|주택)/.exec(t) || (/(두|세)\s*채/.exec(t) ? { 1: { 두: 2, 세: 3 }[/(두|세)\s*채/.exec(t)[1]] } : null); if (h) slots.hh = Math.min(3, +h[1]); }
+      const ry = /(거주|살았|살았던|실거주|산\s*기간)\D{0,8}?(\d{1,2})\s*년/.exec(t) || /(\d{1,2})\s*년\s*(동안\s*)?(거주|살았|실거주)/.exec(t);
+      if (ry) slots.rs_years = +(ry[2] && /\d/.test(ry[2]) ? ry[2] : ry[1]);
+      else if (/(쭉살|계속살|줄곧살|산날부터살|들어가살)/.test(flat)) slots.rs = 'acq';
+      else if (/(안살|살지않|거주안|세줬|전세줬|월세줬)/.test(flat)) slots.rs = 'none';
+      return slots;
+  }
   function mockPlan(req) {
     const G = GC(), t = String((req && req.text) || ''), flat = t.replace(/\s/g, ''), pend = (req && req.pending) || null;
     const money = G ? G.extract(t, { today: req && req.today }).money : {};
     /* ① 'A 팔고 B 사려는데' — 두 단지 갈아타기 */
-    const sw = /^(.*?)\s*(팔고|팔아서|매도하고|처분하고)\s*(.*?)\s*(사려|사고\s*싶|살까|사면|매수|사도|사는|갈아타|로\s*옮|으로\s*옮)/.exec(t);
+    const sw = /^(.*?)\s*(팔고|팔아서|매도하고|처분하고)\s*(.*?)\s*(사려|사고\s*싶|살까|사면|매수|사도|사는|사요|갈아타|로\s*옮|으로\s*옮|가면|가려)/.exec(t);
     if (sw) {
       const sell = cleanName(sw[1]), buy = cleanName(sw[3]);
       if (sell && buy) {
-        const slots = { sell_name: sell, buy_name: buy };
-        if (money.salep) slots.salep = money.salep;
+        const slots = Object.assign(condSlots(t, money, flat), { sell_name: sell, buy_name: buy });   // 한 문장에 산 때·산 값·집 수·거주까지 있으면 함께(300문항 채점 12/5)
+        delete slots.salep; if (money.salep) slots.salep = money.salep;
         return { goal: 'switch', say: `${josa(sell, '을/를')} 팔고 ${josa(buy, '으로/로')} 옮기는 계획이군요. 두 단지 최근 거래와 세금, 대출을 차례로 계산해 볼게요.`, slots,
           calls: [{ id: 's', tool: 'danji_find', args: { name: sell } }, { id: 'b', tool: 'danji_find', args: { name: buy } },
             { id: 'sp', tool: 'recent_trades', args: { danji: '$s' } }, { id: 'bp', tool: 'recent_trades', args: { danji: '$b' } }],
@@ -132,16 +147,7 @@
       if (Object.keys(slots).length) return { goal: 'fill', say: '알려 주신 조건으로 다시 맞춰 볼게요.', slots, calls: [], ask: [] };
     }
     if (pend && pend.goal) {
-      const slots = {}, ym = /(20\d\d)\s*년\s*(?:(\d{1,2})\s*월)?/.exec(t);
-      if (ym) slots.acq = ym[2] ? `${ym[1]}-${String(ym[2]).padStart(2, '0')}` : ym[1];
-      if (money.acqp) slots.acqp = money.acqp; else if (money.price && /(샀|산|매수|구입|취득)/.test(flat)) slots.acqp = money.price;
-      if (money.salep) slots.salep = money.salep; else if (money.price && /(팔|매도)/.test(flat) && !/(샀|산값|매수|구입)/.test(flat)) slots.salep = money.price;
-      if (money.income) slots.income = money.income;
-      if (/(하나|한채|1채|1주택|이것만|그것만|이집만|이거하나)/.test(flat)) slots.hh = 1; else { const h = /(\d)\s*(채|주택)/.exec(t) || (/(두|세)\s*채/.exec(t) ? { 1: { 두: 2, 세: 3 }[/(두|세)\s*채/.exec(t)[1]] } : null); if (h) slots.hh = Math.min(3, +h[1]); }
-      const ry = /(거주|살았|살았던|실거주|산\s*기간)\D{0,8}?(\d{1,2})\s*년/.exec(t) || /(\d{1,2})\s*년\s*(동안\s*)?(거주|살았|실거주)/.exec(t);
-      if (ry) slots.rs_years = +(ry[2] && /\d/.test(ry[2]) ? ry[2] : ry[1]);
-      else if (/(쭉살|계속살|줄곧살|산날부터살|들어가살)/.test(flat)) slots.rs = 'acq';
-      else if (/(안살|살지않|거주안|세줬|전세줬|월세줬)/.test(flat)) slots.rs = 'none';
+      const slots = condSlots(t, money, flat);
       const correct = /(아니|정정|잘못|다시|였어|이었어|였어요|이었어요|었어|맞아|바꿔)/.test(flat);
       if (Object.keys(slots).length) return { goal: correct ? 'correct' : 'fill', say: correct ? '말씀하신 조건으로 고쳐서 다시 계산할게요.' : '알려 주신 조건으로 이어서 계산할게요.', slots, calls: [], ask: [] };
     }
