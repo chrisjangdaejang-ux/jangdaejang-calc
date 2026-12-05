@@ -308,6 +308,59 @@
     return { msgs, need: s.resident ? [] : ['resident'], understood };
   }
 
+  /* ---------- v86 실제 AI 도구 왕복 상담(engine #141·#142 — 대표 승인 2026-12-05 09:12 내부 시험) ----------
+     계획 경로(갈아타기·대출·종부세)에 맞지 않는 질문만. 실제 AI 가 연결돼 있을 때만(모의 응답에서는 지금처럼 자체 경로).
+     AI 가 부르는 도구 인자도 지어낸 값이면 실행하지 않고 '사용자에게 물어보라'고 돌려줘요: 금액·날짜·이름은 사용자 글에, 단지는 앞 단지 찾기 결과에, 정수는 사용자 글이나 앞 도구 결과에 있어야 해요. */
+  function groundArgs(name, args, texts, prior) {
+    const T = TL(), spec = (T.TOOLS[name] || {}).args || {}, out = {}, miss = [];
+    const priorNums = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).match(/\d+/g) || []).forEach(d => priorNums.add(+d)));
+    for (const [k, v] of Object.entries(args || {})) {
+      const sp = spec[k]; if (!sp || v == null) continue;
+      let ok = true;
+      if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
+      else if (sp.type === 'when') ok = grounded('acq', v, texts);
+      else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
+      else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
+      else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts);
+      if (ok) out[k] = v; else miss.push(k);
+    }
+    return { args: out, miss };
+  }
+  /** 검색용 단지 페이지 주소(엔진 scripts/seo_pages.py 와 같은 규칙: apt/{시군구}/{sha1('시군구|법정동|지번|단지명') 앞 8자}-{이름}/) — 답의 바로가기는 #176 상세 화면(assistant-tools danjiHref → mine/) */
+  async function sha1hex(s) {
+    if (root.crypto && root.crypto.subtle && root.TextEncoder) { const b = await root.crypto.subtle.digest('SHA-1', new root.TextEncoder().encode(s)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); }
+    return require('crypto').createHash('sha1').update(s, 'utf8').digest('hex');
+  }
+  async function aptPageHref(d) {
+    if (!d || !/^\d{5}$/.test(String(d.code || '')) || !d.apt) return '';
+    const id = (await sha1hex(`${d.code}|${d.dong || ''}|${d.jibun || ''}|${d.apt}`)).slice(0, 8);
+    const slug = String(d.apt).replace(/[^0-9A-Za-z가-힣]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'apt';
+    return `apt/${d.code}/${id}-${slug}/`;
+  }
+  const TOOL_LINK = { transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], reg_check: ['지도에서 보기', 'map/'] };
+  /** 답에 붙일 기존 화면 링크(#176): 단지 상세 → 계산기·청약·지도 */
+  async function linksOf(results) {
+    const L = [], seen = {};
+    const put = (t, href) => { if (href && !seen[href] && L.length < 4) { seen[href] = 1; L.push({ t, href }); } };
+    const T = TL();
+    for (const x of results) if (x.tool === 'danji_find' && x.r && x.r.ok) put(`${x.r.value.apt} 단지 정보 보기(시세·실거래·점수)`, T.danjiHref ? T.danjiHref(x.r.value) : await aptPageHref(x.r.value));
+    for (const x of results) if (x.r && x.r.ok && TOOL_LINK[x.tool]) put(TOOL_LINK[x.tool][0], TOOL_LINK[x.tool][1]);
+    if (!L.length) put('지도에서 찾아보기', 'map/');
+    return L;
+  }
+  async function chatAnswer(gw, E, t, info, hst) {
+    const T = TL(), texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))), prior = [];
+    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today }, async (name, args) => {
+      const g = groundArgs(name, args, texts, prior);
+      if (g.miss.length) { const o = { ok: false, why: 'ask_user', need: g.miss }; prior.push({ tool: name, r: o }); return o; }
+      const res = await T.run({ id: 'c', tool: name, args: g.args }, E); prior.push({ tool: name, r: res }); return res;
+    });
+    if (!r || !r.ok) return { fallback: (r && r.why) || 'chat' };
+    const rs = r.results.map(x => x.r);
+    const msg = { who: 'bot', hy: { kind: 'ai', t: r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) } };
+    return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, tools: r.results.map(x => x.tool), pick: r.pick } };
+  }
+
   /* ---------- 전체 ---------- */
   /** create({ gw(창구), E(엔진·자료), D(길잡이 자료 — 선택) }) → { route, handle } */
   function create(o) {
@@ -323,7 +376,10 @@
       if (!P || !P.ok) return { fallback: (P && P.why) || 'fail' };
       const texts = (live ? (hst.texts || []) : []).concat([t]).slice(-8);
       const S = sanitize(P.plan, [t].concat(live ? hst.texts || [] : []), { today: E.today });
-      if (!S || S.goal === 'none') return { fallback: 'none', trace: S };
+      if (!S || S.goal === 'none') {
+        if (P.live && gw.chat) { const C = await chatAnswer(gw, E, t, info, hst); if (C.msgs) return C; return { fallback: 'chat:' + C.fallback, trace: S }; }   // v86 실제 AI 상담(도구 왕복)
+        return { fallback: 'none', trace: S };
+      }
       let H;
       if (S.goal === 'fill' || S.goal === 'correct') {
         if (!live) return { fallback: 'nopending', trace: S };
@@ -372,7 +428,7 @@
       const msgs = lead.concat(und && und.length ? [{ hy: Object.assign({ kind: 'und', items: (und || []).concat(und2) }, H.goal === 'hold' ? { fix: H.slots.resident === 'n' ? '사실 살고 있어요' : '사실 세를 줬어요' } : {}) }] : []).concat(C.msgs).map(m => Object.assign({ who: 'bot' }, m));
       delete H.changed;
       const vals = {}; Object.keys(R).forEach(k => { if (R[k] && R[k].ok) vals[k] = R[k].value; });
-      return { msgs, hst: H, trace: { plan: S, log, provider: P.provider, won: P.won, sent: P.sent, vals } };
+      return { msgs, hst: H, trace: { plan: S, log, provider: P.provider, live: !!P.live, model: P.model || '', tier: P.tier || '', pick: P.pick || '', won: P.won, sent: P.sent, vals } };
     }
     return { route, handle };
   }
@@ -383,6 +439,8 @@
     const e = h.esc, href = h.href || (x => x);
     const meta = c => (c.asOf && c.asOf.length ? `<p class="hy-m"><b>기준</b> ${c.asOf.map(e).join(' · ')}</p>` : '') + (c.assume && c.assume.length ? `<p class="hy-m"><b>가정</b> ${c.assume.map(e).join(' · ')}</p>` : '') + (c.src && c.src.length ? `<p class="hy-m"><b>근거</b> ${c.src.map(s => s.url ? `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.t)}</a>` : e(s.t)).join(' · ')}</p>` : '');
     const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
+    if (hy.kind === 'ai') return `<div class="gb bot am hy"><span class="who">내 비서</span><div class="hy-ai">${String(hy.t || '').split(/\n{2,}/).map(p => `<p>${e(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>${meta(hy)}`
+      + (hy.links && hy.links.length ? `<div class="ac">${hy.links.map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${e(href(l.href))}">${e(l.t)} ›</a>`).join('')}</div>` : '') + '</div>';
     if (hy.kind === 'lead') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}</div>`;
     if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘${e(hy.fix || '거주는 5년이었어요')}’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
     if (hy.kind === 'ask') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}${qk(hy.quick)}</div>`;
@@ -400,9 +458,10 @@
     + '.hy-ch{background:#FFF7E6;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.55;margin:6px 0}'
     + '.hy-tw{overflow-x:auto;margin-top:8px}.hy-t{width:100%;border-collapse:collapse;font-size:13.5px}.hy-t th,.hy-t td{padding:6px 6px;border-bottom:1px solid #EEF0F3;text-align:left;vertical-align:top;overflow-wrap:anywhere}.hy-t th{color:#4E5968;font-weight:600;width:34%}.hy-t tr.h td{font-weight:800}'
     + '.hy-v{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.55}.hy-v li{margin-bottom:8px}.hy-v b{display:block}.hy-v small{display:block;font-size:12px;color:#6B7684}'
+    + '.hy-ai p{margin:0 0 8px;font-size:15px;line-height:1.65;overflow-wrap:anywhere}.hy-ai p:last-child{margin-bottom:0}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, grounded, sanitize, html, CSS, SLOT, GOALS };
+  const API = { create, route, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

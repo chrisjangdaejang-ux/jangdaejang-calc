@@ -74,6 +74,8 @@
    ASSISTANT_LLM: 내 비서 혼합형(engine #141·#142) — 복잡한 문장만 '무엇을 계산할지 계획'을 언어모델 창구(assets/llm-gateway.js)에 묻고, 숫자는 집예보 계산 도구(assets/assistant-tools.js)로만.
      'mock' = 시험용 모의 응답(기기 안에서 끝, 바깥 전송·비용 0원 — 내 비서 미리 보기에서만 씀) · 'off' = 끔(자체 길잡이만).
      실제 공급자('a'·'b')는 대표 별도 승인(#144 비용 · #145 개인정보) + 열쇠 등록 전에는 동작하지 않아요(빈 껍데기). 일반 공개 화면에서는 이 값과 상관없이 쓰지 않아요.
+     'server' = (v86, 대표 승인 2026-12-05 09:12 내부 시험) 서버(Apps Script action=llm)가 OpenAI GPT-6 Luna·GPT-6.2 Sol 을 대신 불러요. 키는 서버 스크립트 속성 OPENAI_API_KEY 에만.
+       내 비서 미리 보기 설정 안 'AI 시험 연결' 칸에 시험 코드(서버 LLM_TEST_CODE 와 같은 값)를 넣은 기기만 실제 AI. 키·코드가 없으면 지금처럼 모의 응답.
    PUSH_PUBLIC_KEY: 웹 푸시 공개 열쇠(VAPID public key — 공개해도 되는 값). 비어 있으면 서버(action=pushKey, 스크립트 속성 VAPID_PUBLIC_KEY)에서 읽고, 그것도 없으면 '알림 받기'는 준비 중·시험 알림만.
      비밀 열쇠(VAPID_PRIVATE_KEY)는 GitHub Secrets 에만 — 이 파일·화면에는 절대 넣지 않아요.
      일반 공개는 대표 승인 뒤(엔진 37 문서 4장). 2단계(웹 푸시·메일 선택)는 서버 설정과 개인정보처리방침 항목이 함께 필요해요.
@@ -100,7 +102,7 @@ window.JDJ_SITE = {
   VOICE_ENABLED: false,
   LAND_ENABLED: true,
   ASSISTANT_ENABLED: false,
-  ASSISTANT_LLM: 'mock',
+  ASSISTANT_LLM: 'server',
   PUSH_PUBLIC_KEY: '',
   LAB_ENABLED: true,
   BILLING_OPEN: false,

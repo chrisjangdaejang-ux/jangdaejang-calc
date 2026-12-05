@@ -237,7 +237,7 @@ function moneyAudit(msgs, trace, userVals) {
   check('화면: 다른 서비스·AI 회사 이름 없음', !/(호갱|직방|아실|리치고|네이버|ChatGPT|GPT|Claude|클로드|Gemini|제미나이|OpenAI|Anthropic)/i.test(screen + read('assets/assistant-tools.js')));
   check('화면: 새 파일에 내 비서 주소(링크) 없음', !/assistant\//.test(read('assets/llm-gateway.js') + read('assets/assistant-tools.js') + read('assets/assistant-hybrid.js')));
   const page = read('assistant/index.html'), cfg = read('assets/config.js');
-  check('연결: ASSISTANT_ENABLED=false 그대로 · ASSISTANT_LLM 기본 mock', /ASSISTANT_ENABLED: false,/.test(cfg) && /ASSISTANT_LLM: 'mock',/.test(cfg));
+  check('연결: ASSISTANT_ENABLED=false 그대로 · ASSISTANT_LLM server(v86 — 키·시험 코드 없으면 모의 응답)', /ASSISTANT_ENABLED: false,/.test(cfg) && /ASSISTANT_LLM: 'server',/.test(cfg));
   check('연결: 내 비서 화면이 창구·도구·흐름을 불러옴', /assets\/llm-gateway\.js\?v=\d+/.test(page) && /assets\/assistant-tools\.js\?v=\d+/.test(page) && /assets\/assistant-hybrid\.js\?v=\d+/.test(page));
   check('연결: 미리 보기에서만 혼합형(preview() && ASSISTANT_LLM)', /preview\(\) && CFG\.ASSISTANT_LLM && CFG\.ASSISTANT_LLM !== 'off'/.test(page) && /hybrid: HY \? hybrid : null/.test(page));
   check('연결: 실제 공급자는 키·승인 없이 만듦(key 빈 값·approved false)', /key: '', approved: false/.test(page));

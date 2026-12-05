@@ -9,7 +9,12 @@
      1) 보내기 전 개인정보 가리기 — guide-core aiMask(전화·메일·주민번호·주소 번지·동호수·'이름은 ○○') + 이름·호칭('저는 ○○', '○○ 씨/님')
      2) 요청별 토큰·비용 상한(값 자리: LIMITS) · 하루 비용 상한 — 넘으면 보내지 않고 자체 경로로
      3) 꺼짐·키 없음·한도 초과·시간 초과·응답 이상이면 { ok:false, why } → 부르는 쪽이 기존 자체 경로(guide-core 길잡이)로 자동 대체
-   브라우저 window.JDJ_LLM, node require 둘 다. 시험: node tools/assistant-hybrid-test.js */
+   (v86 — 대표 승인 2026-12-05 09:12 OpenAI 혼합형 내부 시험) 실제 연결 'server' 창구:
+     - 열쇠(키)는 화면에 없어요. 서버(Apps Script action=llm)가 스크립트 속성 OPENAI_API_KEY 로 대신 불러요. 화면은 시험 코드(기기 localStorage)·익명 기기 번호만 보냄.
+     - 서버가 '키 없음·시험 코드 없음/틀림'이면 지금처럼 모의 응답(mockFallback). 한도 초과·실패면 { ok:false } → 자체 경로(길잡이)로 즉시 대체.
+     - 모델 나누기 pickModel: 기본 GPT-6 Luna, 복합 상담(여러 고민·세금/대출/갈아타기/은퇴 설계·조건 정정·긴 문장)·Luna 확신 낮음은 GPT-6.2 Sol.
+     - chat(): 도구 왕복 상담(최대 4번) — 서버가 돌려준 도구 요청을 이 기기의 집예보 계산 도구로 실행해 결과를 다시 보냄 → 최종 답의 숫자는 numGuard 로 도구 결과·사용자 글과 대조(없는 숫자 문장은 뺌).
+   브라우저 window.JDJ_LLM, node require 둘 다. 시험: node tools/assistant-hybrid-test.js · node tools/assistant-llm-test.js */
 (function (root) {
   'use strict';
   const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
@@ -18,7 +23,10 @@
      maxIn·maxOut: 한 번에 보내는·받는 글 조각(토큰) 상한 · maxWon: 한 번 비용 상한(원) · dayWon: 기기 하루 비용 상한(원) · ms: 기다리는 시간 */
   const LIMITS = { maxIn: 3000, maxOut: 800, maxWon: 15, dayWon: 300, ms: 9000, turns: 6 };
   /* 공급자별 단가(1백만 토큰당 달러) — 실제 값은 연결 승인 때 공식 요금표로 다시 확인(engine docs/collab/37 13장). mock 은 0 */
-  const PRICE = { mock: { in: 0, out: 0 }, a: { in: 1, out: 5 }, b: { in: 0.4, out: 1.6 } };
+  const PRICE = { mock: { in: 0, out: 0 }, a: { in: 1, out: 5 }, b: { in: 0.4, out: 1.6 },
+    luna: { in: 0.10, cin: 0.01, out: 0.50 }, sol: { in: 2.00, cin: 0.10, out: 10.00 } };   // v86 OpenAI 공식 가격표(2026-12-05 확인) — 서버 LLM_PRICE 와 같은 값
+  const MODELS = { luna: 'gpt-6-luna', sol: 'gpt-6.2-sol' };
+  const ROUNDS = 4, CONF_MIN = 0.6;
   const USD = 1450;   // 1달러 = 1,450원 가정(37 문서 9장과 같은 값)
 
   /* ---------- 개인정보 가리기 ---------- */
@@ -141,13 +149,77 @@
   }
   ADAPTERS.mock = mockAdapter();
 
+  /* ---------- v86 모델 나누기 ----------
+     기본 Luna(인사·간단 질문·요약·되묻기 답). 아래 중 하나면 6.2 Sol: 고민 종류 2개 이상 · 조건 정정 · 아주 긴 문장
+     · (상담 chat 만) 세금/대출/갈아타기/은퇴 '설계'(금액 2개 이상 또는 60자 이상) — 계획(plan)은 숫자·문장을 집예보 계산 흐름이 만들어 Luna 로 충분(확신 낮으면 Sol).
+     Luna 계획의 확신(conf)이 CONF_MIN 보다 낮으면 같은 질문을 Sol 로 한 번 더(plan 안에서). 근거·비용 계산: 엔진 docs/collab/37 14장. */
+  const INTENTS = [['tax', /(양도세|취득세|종부세|종합부동산세|보유세|세금|비과세|증여|상속)/], ['loan', /(대출|주담대|DSR|LTV|한도|금리|이자)/i], ['switch', /(갈아타|팔고|팔아서|매도하고|처분하고|옮기)/],
+    ['retire', /(은퇴|노후|연금|주택연금|생활비)/], ['cy', /(청약|가점|특공|특별공급)/], ['redev', /(재개발|재건축|조합|몸테크|빌라)/], ['rent', /(전세|월세|보증금|재계약)/]];
+  const CORRECT = /(아니|정정|잘못|였어|이었어|었어요|바꿔|사실은|다시\s*계산)/;
+  function pickModel(req, kind) {
+    const t = String((req && req.text) || ''), f = t.replace(/\s/g, ''), G = GC();
+    const hit = INTENTS.filter(([, re]) => re.test(f)).map(([k]) => k);
+    const money = G ? G.moneys(t).length : (t.match(/\d+\s*(억|천|만)/g) || []).length;
+    const pending = !!(req && req.pending && req.pending.goal);
+    if (hit.length >= 2) return { tier: 'sol', why: 'multi:' + hit.join('+') };
+    if (pending && CORRECT.test(f)) return { tier: 'sol', why: 'correct' };
+    if (kind === 'chat' && hit.some(k => ['tax', 'loan', 'switch', 'retire'].indexOf(k) >= 0) && (money >= 2 || t.length >= 60)) return { tier: 'sol', why: 'design:' + hit.join('+') };
+    if (t.length >= 160) return { tier: 'sol', why: 'long' };
+    return { tier: 'luna', why: hit.length ? 'simple:' + hit[0] : 'simple' };
+  }
+  /** 도구 설명(OpenAI function 모양) — assistant-tools.js 허용 목록에서 그대로 만들어요(새 도구 없음) */
+  function toolDefs(TL) {
+    TL = TL || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
+    if (!TL) return [];
+    const ty = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액만)' } : s.type === 'int' ? { type: 'integer', minimum: s.min, maximum: s.max }
+      : s.type === 'when' ? { type: 'string', description: 'YYYY 또는 YYYY-MM 또는 YYYY-MM-DD' } : s.type === 'enum' ? { type: 'string', enum: s.opts } : s.type === 'code' ? { type: 'string', description: '시·군·구 코드 5자리' }
+      : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };
+    return TL.NAMES.map(n => { const T = TL.TOOLS[n], props = {}, req = [];
+      Object.keys(T.args).forEach(k => { props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
+      return { name: n, description: `${T.t} — 집예보 계산 도구(공개 자료·법령 규칙). 결과의 value·basis·asOf·assume 만 근거로 써요.`, parameters: { type: 'object', properties: props, required: req } }; });
+  }
+  /* ---------- v86 지어낸 숫자 막기 ----------
+     답 문장의 숫자가 도구 결과·사용자 글(·오늘 날짜)에 있는 수이거나 그 수의 흔한 표기(만 원 → 억·만, 비율 → %, 원 → 만 원)일 때만 남겨요. 아니면 그 문장을 통째로 뺌. */
+  /* '5천만'·'3천' 처럼 천 단위 말을 숫자로(5천만 → 5000만) 바꾼 뒤 숫자만 뽑아요 */
+  const numsOf = s => (String(s || '').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d+(?:\.\d+)?)\s*천/g, (m, n) => String(Math.round(+n * 1000))).match(/\d+(?:\.\d+)?/g) || []);
+  const nrm = x => String(Math.round(+x * 100) / 100);
+  function allowSet(sources) {
+    const A = new Set(), add = x => { if (isFinite(+x)) A.add(nrm(x)); };
+    (sources || []).forEach(src => numsOf(typeof src === 'string' ? src : JSON.stringify(src)).forEach(t => {
+      const x = +t; add(x); add(Math.round(x));
+      if (Number.isInteger(x) && x >= 10000) { add(Math.floor(x / 10000)); add(x % 10000); add(Math.round(x / 1000) / 10); add(Math.round(x / 100) / 100); }   // 만 원 → 억
+      if (Number.isInteger(x) && x >= 1e5) { const m = Math.round(x / 1e4); add(m); add(Math.floor(m / 1e4)); add(m % 1e4); add(Math.round(m / 1000) / 10); }   // 원 → 만 원 → 억
+      if (x > 0 && x < 1) { add(x * 100); add(Math.round(x * 1000) / 10); add(Math.round(x * 100)); }                                          // 비율 → %
+    }));
+    return A;
+  }
+  function numGuard(text, sources) {
+    const A = allowSet(sources), dropped = [];
+    const lines = String(text || '').replace(/\r/g, '').split(/\n/).map(line => {
+      const parts = line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001');   // '1. ' 같은 목록 번호에서는 자르지 않음
+      return parts.filter(p => {
+        const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, '');       // 목록 번호는 숫자로 보지 않음
+        const bad = numsOf(body).filter(t => !A.has(nrm(t)));
+        if (bad.length) { dropped.push({ s: p.slice(0, 80), n: bad.slice(0, 3) }); return false; }
+        return true;
+      }).join(' ');
+    });
+    return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), dropped };
+  }
+
+  /* ---------- v86 실제 연결 'server' 창구(서버 대신 호출) ----------
+     cfg: { post(body) → Promise<응답 JSON>, code(시험 코드), dev(익명 기기 번호) } — 키는 없음 */
+  ADAPTERS.server = { id: 'server', real: true, ready: cfg => !!(cfg && typeof cfg.post === 'function' && cfg.code && cfg.dev) };
+  const MOCK_WHY = { nokey: 1, nocode: 1, code: 1 };                 // 이 이유면 모의 응답(지금처럼)
+  const LIMIT_WHY = { budget: 'limit', day: 'day', dev: 'day', long: 'limit' };
+
   /* ---------- 창구 ---------- */
   /** cfg: { on, provider('mock'|'a'|'b'), key, approved, limits, spent(기기 오늘 쓴 비용 — 부르는 쪽이 보관) }
       plan(req) → Promise<{ ok:true, plan, provider, tin, tout, won, sent(보낸 글) } | { ok:false, why:'off'|'nokey'|'limit'|'day'|'fail'|'timeout'|'bad' }> */
   function create(cfg) {
     cfg = Object.assign({ on: false, provider: 'mock' }, cfg || {});
-    const lim = Object.assign({}, LIMITS, cfg.limits || {});
-    const st = { spent: +cfg.spent || 0, log: [] };
+    const lim = Object.assign({ msLive: 25000 }, LIMITS, cfg.limits || {});
+    const st = { spent: +cfg.spent || 0, log: [], live: false, why: '' };   // live: 마지막 요청이 실제 AI 였는지(운영자 표시용)
     const note = (r) => { st.log.push({ at: Date.now(), ok: r.ok, why: r.why || '', won: r.won || 0 }); if (st.log.length > 50) st.log.shift(); return r; };
     function build(req) {
       /* 보내는 것: 가린 새 문장 · 가린 최근 대화 몇 줄 · 이어서 묻는 중이면 고민 종류와 아직 필요한 칸 이름 · 허용 도구 이름 · 기준일.
@@ -156,12 +228,37 @@
       return { text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
         tools: (req.tools || []).slice(0, 20), today: req.today || '' };
     }
+    const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
+    async function srv(o) {
+      try { const r = await race(cfg.post(Object.assign({ action: 'llm', code: cfg.code, dev: cfg.dev }, o)), lim.msLive); return r && typeof r === 'object' ? r : { ok: false, why: 'bad' }; }
+      catch (e) { return { ok: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'fail' }; }
+    }
+    /* 실제 연결: 계획 받기(Luna 확신이 낮으면 Sol 로 한 번 더). 돌려줌: 창구 결과 또는 { mock: 이유 } */
+    async function planLive(req, body, tin) {
+      const pick = pickModel(req, 'plan');
+      let r = await srv({ kind: 'plan', tier: pick.tier, req: body });
+      if (!r.ok) { if (MOCK_WHY[r.why] && cfg.mockFallback) return { mock: r.why }; return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why }); }
+      let won = +r.won || 0, esc = '';
+      if (r.tier === 'luna' && pick.tier === 'luna' && r.plan && (+r.plan.conf || 0) < CONF_MIN) {
+        const r2 = await srv({ kind: 'plan', tier: 'sol', req: body });
+        if (r2.ok && r2.plan) { won += +r2.won || 0; r = r2; esc = 'lowconf'; }
+      }
+      if (!r.plan || typeof r.plan !== 'object') return note({ ok: false, why: 'bad' });
+      st.spent += won; st.live = true; st.why = '';
+      return note({ ok: true, plan: r.plan, provider: 'server', live: true, model: r.model, tier: r.tier, pick: pick.why + (esc ? '>' + esc : ''), tin, tout: tokens(r.plan), won, sent: body });
+    }
     async function plan(req) {
       if (!cfg.on) return note({ ok: false, why: 'off' });
-      const ad = ADAPTERS[cfg.provider];
+      let ad = ADAPTERS[cfg.provider];
       if (!ad) return note({ ok: false, why: 'off' });
-      if (!ad.ready(cfg)) return note({ ok: false, why: 'nokey' });
+      if (!ad.ready(cfg)) { if (!cfg.mockFallback) return note({ ok: false, why: 'nokey' }); st.why = 'nocode'; ad = ADAPTERS.mock; }
       const body = build(req || {}), tin = tokens(body) + 600;   // 600 = 지침·도구 설명 몫(어림)
+      if (ad.id === 'server') {
+        if (tin > lim.maxIn) return note({ ok: false, why: 'limit' });
+        const L = await planLive(req || {}, body, tin);
+        if (!L.mock) return L;
+        st.live = false; st.why = L.mock; ad = ADAPTERS.mock;          // 키·시험 코드가 아직 없으면 지금처럼 모의 응답
+      }
       if (tin > lim.maxIn) return note({ ok: false, why: 'limit' });
       const est = wonOf(cfg.provider, tin, lim.maxOut);
       if (est > lim.maxWon) return note({ ok: false, why: 'limit' });
@@ -173,13 +270,47 @@
       if (!out || typeof out !== 'object' || Array.isArray(out)) return note({ ok: false, why: 'bad' });
       const tout = tokens(out);
       if (tout > lim.maxOut) return note({ ok: false, why: 'limit' });
-      const won = wonOf(cfg.provider, tin, tout); st.spent += won;
-      return note({ ok: true, plan: out, provider: cfg.provider, tin, tout, won, sent: body });
+      const won = wonOf(ad.id, tin, tout); st.spent += won; if (!ad.real) st.live = false;
+      return note({ ok: true, plan: out, provider: ad.id, live: false, tin, tout, won, sent: body });
     }
-    return { plan, build, cfg, limits: lim, state: st, adapter: () => ADAPTERS[cfg.provider] || null };
+    /** v86 도구 왕복 상담 — runTool(name, args) → Promise<도구 결과>. 실제 연결일 때만(모의 응답에는 없음 → { ok:false, why:'nolive' })
+        돌려줌: { ok, text(숫자 확인을 거친 답), dropped, results[{tool, args, r}], won, tier, model, rounds } */
+    async function chat(req, runTool) {
+      if (!cfg.on) return note({ ok: false, why: 'off' });
+      const ad = ADAPTERS[cfg.provider];
+      if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
+      const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = toolDefs();
+      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat([String((req && req.today) || '')]);
+      const results = [], srcs = [];
+      let items = null, won = 0, tier = pick.tier, model = '';
+      for (let round = 1; round <= ROUNDS; round++) {
+        const r = await srv(round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round, tools: defs, items });
+        if (!r.ok) { if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; } return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why }); }
+        won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
+        if (r.step === 'final') {
+          st.spent += won;
+          const G = numGuard(r.text, srcs.concat(userTexts));
+          if (!G.text) return note({ ok: false, why: 'num', won });
+          return note({ ok: true, text: G.text, dropped: G.dropped, results, won, tier, model, rounds: round, pick: pick.why, live: true });
+        }
+        items = (Array.isArray(r.items) ? r.items : []).slice();
+        for (const c of (r.calls || []).slice(0, 6)) {
+          let args = {}; try { args = JSON.parse(c.arguments || '{}'); } catch (e) { args = {}; }
+          let out; try { out = await runTool(c.name, args); } catch (e) { out = { ok: false, why: 'error' }; }
+          out = out && typeof out === 'object' ? out : { ok: false, why: 'empty' };
+          results.push({ tool: c.name, args, r: out });
+          const slim = { ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume };
+          const s = JSON.stringify(slim).slice(0, 6000); srcs.push(s);
+          items.push({ type: 'function_call_output', call_id: c.call_id, output: s });
+        }
+      }
+      st.spent += won;
+      return note({ ok: false, why: 'rounds', won });
+    }
+    return { plan, chat, build, cfg, limits: lim, state: st, adapter: () => ADAPTERS[cfg.provider] || null, live: () => st.live };
   }
 
-  const API = { create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter };
+  const API = { create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

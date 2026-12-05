@@ -1,7 +1,10 @@
 /* 내 비서 알림 — '깨우기 신호' 보내기(GitHub Actions 에서 하루 1~2번). engine #162, 엔진 docs/collab/37-ai-assistant-launch.md 10장.
    - 문장을 보내지 않아요: 웹 푸시 내용(payload) 없이 신호만 → 휴대폰의 서비스 워커(sw.js push)가 공개 자료 + 기기 안 관심 정보로 알림 문장을 직접 만들어요.
      그래서 서버·푸시 중계·GitHub 어디에도 관심 단지나 알림 문장이 남지 않아요.
-   - 품질검사(data/brief/qa.json)가 '차단'이거나 오늘 자료가 아직 없으면 보내지 않아요(36-incident-qa-policy.md). 같은 날 같은 종류는 푸시 중계의 topic 으로 하나만 남아요.
+   - 품질검사(data/brief/qa.json)가 '차단'이면 보내지 않아요(36-incident-qa-policy.md). 같은 날 같은 종류는 푸시 중계의 topic 으로 하나만 남아요.
+   - (v86 — 2026-12-05 '자료 미확보로 중단·재시도 없음' 고침) 오늘 자료(qa)가 아직 없으면 바로 끝내지 않고 최대 15분 동안 2분 30초마다 다시 확인해요(워크플로 제한 20분 안).
+     그래도 없으면 끝내고, 구글 감시(서버 pushWatch — 30분마다)가 자료가 준비된 뒤 이 작업을 다시 실행시켜요.
+   - 하루 한 번: 다 보낸 뒤 서버에 '오늘 보냄'(pushDone fin:1 — 대상·도착·만료·실패 숫자)을 남기고, 서버가 오늘 이미 보냈다고 하면(pushList sent) 보내지 않아요(--force 로만 다시).
    - 모드: --mode=m 아침(아침 알림 켠 기기 전부) · --mode=u 중요(오늘 신고가가 나온 시·군·구 코드와 겹치는 기기만 — 중요 알림 따로 동의한 기기).
    - 기록(로그)에는 건수만 — 기기 알림 주소는 찍지 않아요.
    필요(환경 변수 — GitHub Secrets): PUSH_TOKEN, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY. 선택: PUSH_API(없으면 assets/agents.js 주소), VAPID_SUBJECT, DATA_BASE.
@@ -19,6 +22,18 @@ function gate(qa, today) {
   if (qa.date !== today) return { go: false, why: `오늘 자료 아직 없음(qa ${qa.date})` };
   if (qa.mode === 'hold') return { go: false, why: '품질검사 차단 — 보내지 않음' };
   return { go: true, why: qa.mode === 'supplement' ? '보완(기기에서 기준일을 밝혀 만듦)' : '정상' };
+}
+/** v86 오늘 자료가 생길 때까지 기다리기: 'qa 없음'·'오늘 자료 아직 없음'만 다시 확인(차단은 바로 끝) → {g, qa, tries}
+    o: { tries(기본 7 = 처음 + 6번 · 2분 30초 간격 → 최대 15분), gapMs, sleep(ms), log } */
+async function waitGate(getQa, today, o) {
+  o = Object.assign({ tries: 7, gapMs: 150000, sleep: ms => new Promise(r => setTimeout(r, ms)), log: () => {} }, o || {});
+  let qa = null, g = null;
+  for (let i = 0; i < o.tries; i++) {
+    qa = await getQa(); g = gate(qa, today);
+    if (g.go || /차단/.test(g.why)) return { g, qa, tries: i + 1 };
+    if (i < o.tries - 1) { o.log(`품질검사: ${g.why} — ${Math.round(o.gapMs / 1000)}초 뒤 다시 확인(${i + 1}/${o.tries - 1})`); await o.sleep(o.gapMs); }
+  }
+  return { g, qa, tries: o.tries };
 }
 /** 중요 알림 대상 시·군·구: 오늘 브리핑 목록에서 신고가가 나온 곳(실패 지역 제외) */
 function urgentCodes(ix, qa) {
@@ -44,25 +59,31 @@ async function main() {
   const mode = (process.argv.find(a => a.startsWith('--mode=')) || '--mode=m').slice(7) === 'u' ? 'u' : 'm';
   const tok = process.env.PUSH_TOKEN || '', keys = { pub: process.env.VAPID_PUBLIC_KEY || '', priv: process.env.VAPID_PRIVATE_KEY || '' };
   if (!tok || !keys.pub || !keys.priv) { console.log('준비 안 됨: GitHub Secrets PUSH_TOKEN·VAPID_PUBLIC_KEY·VAPID_PRIVATE_KEY 가 필요해요. 보내지 않고 끝.'); return; }
-  const today = todayKST(), qa = await J(DATA_BASE + 'qa.json'), g = gate(qa, today);
-  console.log(`모드 ${mode === 'm' ? '아침' : '중요'} · ${today} · 품질검사: ${g.why}`);
-  if (!g.go) return;
+  const force = process.argv.indexOf('--force') >= 0, src = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' ? 'dispatch' : process.env.GITHUB_EVENT_NAME === 'schedule' ? 'schedule' : 'manual';
+  const today = todayKST(), api = apiUrl(); if (!api) { console.log('서버 주소 없음 — 끝'); return; }
+  const fin = (o) => post(api, Object.assign({ action: 'pushDone', tok, fin: 1, mode, src, ok: [], gone: [] }, o)).catch(() => null);
+  if (!force) { const L0 = await post(api, { action: 'pushList', tok, mode, g: [], off: 0, n: 1 }).catch(() => null); if (L0 && L0.sent === today) { console.log(`오늘(${today}) ${mode === 'm' ? '아침' : '중요'} 알림은 이미 보냈어요 — 건너뜀`); return; } }
+  const W = await waitGate(() => J(DATA_BASE + 'qa.json'), today, { log: s => console.log(s), gapMs: +process.env.PUSH_GAP_MS || 150000, tries: +process.env.PUSH_TRIES || 7 }), g = W.g, qa = W.qa;
+  console.log(`모드 ${mode === 'm' ? '아침' : '중요'} · ${today} · 품질검사: ${g.why} · 확인 ${W.tries}번`);
+  if (!g.go) { console.log('보내지 않고 끝 — 자료가 준비되면 구글 감시(pushWatch)가 이 작업을 다시 실행해요.'); return; }
   let codes = [];
-  if (mode === 'u') { codes = urgentCodes(await J(DATA_BASE + 'index.json'), qa); console.log(`중요 알림 지역 ${codes.length}곳`); if (!codes.length) return; }
-  const api = apiUrl(); if (!api) { console.log('서버 주소 없음 — 끝'); return; }
+  if (mode === 'u') { codes = urgentCodes(await J(DATA_BASE + 'index.json'), qa); console.log(`중요 알림 지역 ${codes.length}곳`); if (!codes.length) { await fin({ total: 0, why: '오늘 신고가 지역 없음' }); return; } }
   const webpush = require('web-push');
-  const acc = { ok: [], gone: [], err: 0 }; let off = 0, total = 0;
+  const acc = { ok: [], gone: [], err: 0 }; let off = 0, total = 0, listed = false;
   for (;;) {
     const L = await post(api, { action: 'pushList', tok, mode, g: codes.slice(0, 50), off, n: 1000 });
     if (!L || !L.ok) { console.log('목록 읽기 실패: ' + (L && L.err || '응답 없음')); break; }
-    total = L.total; const items = L.items || []; if (!items.length) break;
+    listed = true; total = L.total; const items = L.items || []; if (!items.length) break;
     for (let i = 0; i < items.length; i += 20) {
       await Promise.all(items.slice(i, i + 20).map(it => webpush.sendNotification(...sendArgs(it, mode, keys)).then(r => sortResult(it.id, r.statusCode, acc)).catch(e => sortResult(it.id, e && e.statusCode, acc))));
     }
     off += items.length; if (off >= total) break;
   }
   for (let i = 0; i < Math.max(acc.ok.length, acc.gone.length); i += 500) await post(api, { action: 'pushDone', tok, ok: acc.ok.slice(i, i + 500), gone: acc.gone.slice(i, i + 500) }).catch(() => null);
+  /* 목록을 읽었을 때만 '오늘 보냄'. 목록을 못 읽었거나 하나도 도착하지 않고 실패만 있으면 기록만 남기고(fin:2) 감시가 다시 깨우게 둠 */
+  const allFail = total > 0 && !acc.ok.length && acc.err > 0;
+  if (listed) await fin({ fin: allFail ? 2 : 1, total, nOk: acc.ok.length, nGone: acc.gone.length, err: acc.err, why: allFail ? '모두 실패 — 다시 시도 대기' : g.why });
   console.log(`대상 ${total} · 도착 ${acc.ok.length} · 만료 지움 ${acc.gone.length} · 이번 실패 ${acc.err}`);
 }
-module.exports = { gate, urgentCodes, sendArgs, sortResult, todayKST };
+module.exports = { gate, waitGate, urgentCodes, sendArgs, sortResult, todayKST, main };
 if (require.main === module) main().catch(e => { console.log('멈춤: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
