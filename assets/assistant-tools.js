@@ -206,7 +206,19 @@
     catch (e) { return { ok: false, why: 'fail', tool: ck.call.tool }; }
   }
 
-  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf };
+  /** 단지 → 기존 단지 상세 화면(내 집 시세: 시세·실거래·평형·미래가치 점수·학교·교통) 주소 — 사이트 안 상대 경로(engine #176, 대표 12/5 08:49 '추천 단지는 그 페이지로').
+      d = { code, dong, jibun?, apt, sd? } · sd 를 모르면 빼요(mine/ 이 시·군·구 코드로 시·도를 찾아요) · 단지가 아니면 '' */
+  function danjiHref(d, band) {
+    if (!d || !/^\d{5}$/.test(String(d.code || '')) || !d.apt || typeof d.apt !== 'string') return '';
+    const q = [];
+    if (d.sd && /^s\d{2}$/.test(String(d.sd))) q.push('sd=' + d.sd);
+    q.push('d=' + encodeURIComponent([String(d.code), d.dong || '', d.jibun || '', d.apt].join('|')));
+    if (band) q.push('b=' + encodeURIComponent(String(band)));
+    q.push('from=asst');
+    return 'mine/?' + q.join('&');
+  }
+
+  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -967,7 +967,7 @@ function navSetup(){
       const t = tOf(q), on = document.querySelector('#mtabs .on'), cur = on ? on.dataset.t : 'a';
       if (t !== cur){ const b = document.querySelector('#mtabs [data-t="' + t + '"]'); if (b) b.click(); }
       if (t !== 'a'){ const f = (window.JDJ_MINE_NAV || {})[t]; if (f) await f(q); return; }
-      const qsd = q.get('sd'), d = q.get('d') || '';
+      const d = q.get('d') || '', qsd = q.get('sd') || (/^\d{5}\|/.test(d) ? sdOfCode(d.slice(0, 5)) : '');   /* sd 없이 단지만 넘겨 와도(내 비서 등, engine #176) 코드로 시·도 */
       if (d){
         if (qsd && qsd !== S.sd && IX.sido.some(s => s.id === qsd)) await pickSido(qsd, d.split('|')[0], d);
         if (GROUPS[S.sd] && GROUPS[S.sd].has(d) && (d !== S.dkey || (q.get('b') || '') !== S.band || $('res').hidden)) await showDanji(d, q.get('b'), {ar: +q.get('a') || 0});
@@ -994,8 +994,8 @@ async function init(){
   if (AU) AU.onChange(() => { homesNote(); renderFavs(); if (CUR && !$('res').hidden) render(CUR.d, CUR.map, CUR.units); });
   const q = new URLSearchParams(location.search), qsd = q.get('sd'), qd = q.get('d') || '';
   const homes = loadHomes();
-  let sd = (qsd && IX.sido.some(s => s.id === qsd)) ? qsd : (homes[0] ? homes[0].sd : (IX.sido.find(s => s.short === '서울') || IX.sido[0]).id);
   const code = qd.split('|')[0];
+  let sd = (qsd && IX.sido.some(s => s.id === qsd)) ? qsd : ((/^\d{5}$/.test(code) && sdOfCode(code)) || (homes[0] ? homes[0].sd : (IX.sido.find(s => s.short === '서울') || IX.sido[0]).id));
   await pickSido(sd, /^\d{5}$/.test(code) ? code : '', qd);
   if (qd && GROUPS[sd] && GROUPS[sd].has(qd)) showDanji(qd, q.get('b'), {ar: +q.get('a') || 0});
   else if (qd && GROUPS[sd]) {                                     // 예전 주소(단지 이름이 바뀌었거나 여러 지번이 한 단지로 묶인 경우): 같은 동에서 그 이름을 별칭으로 가진 단지

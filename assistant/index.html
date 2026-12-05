@@ -281,7 +281,7 @@ body{background:var(--page)}
   function consent() { return MEM.consent(LSO); }
   function watchAll() { if (!WC) return []; try { return WC.parse(LSO ? LSO.getItem(WC.KEY) : '[]'); } catch (e) { return []; } }
   function watchOn(p) { var all = watchAll(); return p.allApts ? all : all.filter(function (x) { return p.apts.indexOf(WC.idOf(x)) >= 0; }); }
-  function homes() { try { var j = JSON.parse((LSO && LSO.getItem('jdj_myhome')) || 'null'); return (j && Array.isArray(j.list) ? j.list : []).map(function (h) { return { code: h.code, dong: h.dong, apt: h.apt, band: h.band }; }); } catch (e) { return []; } }
+  function homes() { try { var j = JSON.parse((LSO && LSO.getItem('jdj_myhome')) || 'null'); return (j && Array.isArray(j.list) ? j.list : []).map(function (h) { return { code: h.code, dong: h.dong, apt: h.apt, band: h.band, sd: h.sd || '', jibun: h.jibun || '' }; }); } catch (e) { return []; } }
   function opt(v, t, sel) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }
   function href(h) { return /^https?:\/\//.test(h) ? h : SITE + h; }
   function areaName(g) { var a = (IX && IX.areas || []).filter(function (x) { return x.g === g; })[0]; return a ? a.name : ''; }

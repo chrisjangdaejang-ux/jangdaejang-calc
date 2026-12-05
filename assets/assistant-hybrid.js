@@ -223,7 +223,9 @@
     if (cptDue) due.push(cptDue);   // 토지거래허가 기한 등 더 가까운 날 뒤에
     msgs.push({ hy: { kind: 'vars', tag: '놓치기 쉬운 것', head: '결정 전에 함께 보세요', items: vars.slice(0, 4), asOf: [rg.ok ? rg.asOf : ''].filter(Boolean) } });
     const cmpHref = E.cmpHref ? E.cmpHref(A, B) : 'ask/';
-    msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '두 단지 나란히 비교', href: cmpHref }, { t: '갈아타기 계산(먼저 팔기·먼저 사기)', href: 'switch/' }, { t: '양도세 자세히', href: 'tax/' }],
+    /* 기존 단지 상세 화면으로 바로(engine #176) — 살 집 먼저 */
+    const djL = [[B, nB, bp.value.band], [A, nA, sp.value.band]].map(([d, n, b]) => ({ t: `${n} 단지 정보 보기(시세·실거래·점수)`, href: T.danjiHref ? T.danjiHref(d, b) : '' })).filter(l => l.href);
+    msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: djL.concat([{ t: '두 단지 나란히 비교', href: cmpHref }, { t: '갈아타기 계산(먼저 팔기·먼저 사기)', href: 'switch/' }, { t: '양도세 자세히', href: 'tax/' }]),
       quick: [['~거주는 5년이었어요', '산 기간 고치기'], ['~팔 가격을 바꿔 볼게요', '파는 가격 바꾸기']] }, card: { head: `${nA} → ${nB} 갈아타기`, due }, dj: { code: B.code, dong: B.dong, apt: B.apt, band: bp.value.band } });
     H.last = { tax: tx.value.total, gap, ts: Date.now() };
     return { msgs, need: [], understood };

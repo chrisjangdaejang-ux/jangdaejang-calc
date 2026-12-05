@@ -293,6 +293,13 @@
     tax: '기한을 넘기면 가산세가 붙어요. 계산기로 대략 금액을 확인하고, 헷갈리면 세무사와 확인하세요.'
   };
   const djId = d => [d.code, d.dong || '', d.apt, d.band || ''].join('|');
+  /** 단지 상세 화면 주소(assets/assistant-tools.js danjiHref 와 같은 규칙 — 그 파일이 없을 때도 같은 모양) */
+  const djHref = (d, band) => {
+    const AT = root.JDJ_ATOOLS || (typeof require === 'function' ? (() => { try { return require('./assistant-tools.js'); } catch (e) { return null; } })() : null);
+    if (AT && AT.danjiHref) return AT.danjiHref(d, band);
+    if (!d || !/^\d{5}$/.test(String(d.code || '')) || !d.apt) return '';
+    return 'mine/?d=' + encodeURIComponent([String(d.code), d.dong || '', d.jibun || '', d.apt].join('|')) + (band ? '&b=' + encodeURIComponent(band) : '') + '&from=asst';
+  };
   const sameDj = (t, d) => t && t.a === d.apt && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
   const REL = { own: '내 집', watch: '관심 단지', search: '찾아본 단지', cmp: '비교한 단지' };
   const won0 = m => won(Math.abs(m));
@@ -322,7 +329,7 @@
       return out.sort((a, b) => b.pri - a.pri);
     }
     /* 기억한 단지 모으기: 내 집 > 관심 > 비교 > 검색 (어디서 왔는지 rel) */
-    const dj = {}, addDj = (d, rel) => { if (!d || !d.code || !d.apt) return; const id = djId(d); const o = dj[id] || (dj[id] = { code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', rels: [] }); if (o.rels.indexOf(rel) < 0) o.rels.push(rel); };
+    const dj = {}, addDj = (d, rel) => { if (!d || !d.code || !d.apt) return; const id = djId(d); const o = dj[id] || (dj[id] = { code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', sd: d.sd || '', jibun: d.jibun || '', rels: [] }); if (!o.sd && d.sd) o.sd = d.sd; if (!o.jibun && d.jibun) o.jibun = d.jibun; if (o.rels.indexOf(rel) < 0) o.rels.push(rel); };
     (ctx.homes || []).forEach(d => addDj(d, 'own'));
     (ctx.watch || []).forEach(d => addDj(d, 'watch'));
     (mem.danji || []).forEach(d => (d.kinds || []).forEach(k => addDj(d, k === 'own' ? 'own' : k === 'watch' ? 'watch' : 'search')));
@@ -335,7 +342,9 @@
       const at = `국토교통부 실거래 공개 자료 · ${dateKo(S.date)} 기준`;
       const trades = (S.trades || []).filter(t => sameDj(t, d));
       const ownish = rel === 'own';
-      const links = ownish ? [{ t: '내 집 시세 다시 보기', href: 'mine/' }, { t: '갈아타기 계산', href: 'switch/' }] : [{ t: '관심 단지 한눈에', href: 'my/watch/' }, { t: '대출 한도 계산', href: 'loan/' }];
+      /* 이 단지 상세 화면으로 바로(engine #176) — 메뉴 첫 화면이 아니라 그 단지 */
+      const dh = djHref(d, d.band);
+      const links = ownish ? [{ t: '내 집 시세 다시 보기', href: dh || 'mine/' }, { t: '갈아타기 계산', href: 'switch/' }] : [{ t: `${d.apt} 단지 정보 보기`, href: dh || 'mine/' }, { t: '관심 단지 한눈에', href: 'my/watch/' }, { t: '대출 한도 계산', href: 'loan/' }];
       if (trades.length) {
         const hi = trades.find(t => t.hi), t0 = hi || trades[0];
         const nums = [{ k: '거래가', v: won(t0.p) }, { k: '계약일', v: ymd8(t0.dt) + (t0.f != null ? ` · ${t0.f}층` : '') }];
@@ -353,7 +362,7 @@
         out.push({ id: 'rt-' + id + '-' + S.date, kind: 'rent', pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
           body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${won(r.pre)}보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.`,
           nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
-          links: [{ t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
+          links: [{ t: `${d.apt} 단지 정보 보기`, href: djHref(d, d.band) || 'mine/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
       }
     });
     /* ⑤ 비교했던 두 단지 가격 차 변화 — 새 거래 1건 기준(흐름 판단은 이르다고 밝힘), 차이 변화 500만 원 이상만 */

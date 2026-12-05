@@ -142,7 +142,10 @@ function moneyAudit(msgs, trace, userVals) {
   check('흐름①-2: 놓친 변수 — 토지거래허가구역(reg-zones 표)', vars.items.some(v => /토지거래허가구역/.test(v.t)));
   check('흐름①-2: 놓친 변수는 4개까지(과잉 정보 방지)', vars.items.length <= 4);
   const nx = r2.msgs.find(m => m.hy && m.hy.kind === 'next');
-  check('흐름①-2: 다음 행동 버튼(비교·갈아타기 계산·양도세)', nx && nx.hy.links.length === 3 && nx.hy.links.some(l => l.href === 'switch/'));
+  check('흐름①-2: 다음 행동 버튼(비교·갈아타기 계산·양도세)', nx && nx.hy.links.length === 5 && nx.hy.links.some(l => l.href === 'switch/'));
+  /* engine #176: 두 단지 모두 그 단지 상세 화면(시세·실거래·점수)으로 바로 — 살 집 먼저 */
+  check('흐름①-2: 단지 바로가기 — 살 집·파는 집 상세(mine/?d=코드|동|지번|이름&b=평형)', nx.hy.links[0].href.indexOf('mine/?') === 0 && /d=11710\|잠실동\|/.test(decodeURIComponent(nx.hy.links[0].href)) && /d=11680\|대치동\|316\|은마/.test(decodeURIComponent(nx.hy.links[1].href)) && /&b=/.test(nx.hy.links[0].href) && /단지 정보 보기/.test(nx.hy.links[0].t), nx.hy.links);
+  check('흐름①-2: 단지 바로가기 화면 그림(HTML)에 링크가 실제로 나옴', (() => { const h = HYB.html(nx.hy, { esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') }); return /href="mine\/\?/.test(h) && /단지 정보 보기/.test(h); })());
   const due = AS.dueFrom(nx.card, TODAY);
   check('흐름①-2: [챙겨 줘] — 내 비서 dueFrom 이 날짜를 찾음(토지거래허가 지정 기한 먼저, 종부세 과세기준일 다음)', due.length === 2 && due[0].d === '2026-12-31' && due[1].d === '2027-06-01' && /종부세/.test(due[1].t), due);
   { const vb = vars.items.find(v => /가진 동안/.test(v.t));
