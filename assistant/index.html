@@ -200,7 +200,7 @@ body{background:var(--page)}
       <section class="mem llmbox" id="llmBox" hidden aria-labelledby="llmT">
         <div class="row"><span class="lb" id="llmT">AI 시험 연결(운영자)</span><span class="llmst" id="llmSt">시험 응답</span></div>
         <p class="llmtx">대표가 정한 시험 코드를 이 기기에 한 번 넣으면 실제 AI(GPT-6 Luna·GPT-6.2 Sol)로 답해요. 코드는 이 기기에만 저장돼요.</p>
-        <div class="row"><input id="llmCode" type="password" autocomplete="off" inputmode="text" placeholder="시험 코드" aria-label="AI 시험 코드"><button type="button" class="mbtn p" id="llmSave">저장</button><button type="button" class="mbtn" id="llmDel">지우기</button></div>
+        <div class="row"><input id="llmCode" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" placeholder="시험 코드" aria-label="AI 시험 코드"><button type="button" class="mbtn p" id="llmSave">저장</button><button type="button" class="mbtn" id="llmDel">지우기</button></div>
         <p class="smsg" id="llmMsg" role="status"></p>
       </section>
       <div class="tools" role="group" aria-label="설정 열기">
@@ -374,7 +374,9 @@ body{background:var(--page)}
     };
     if (CFG.ASSISTANT_LLM === 'server') {
       $('llmBox').hidden = false;
-      $('llmSave').addEventListener('click', function () { var v = String($('llmCode').value || '').trim(); if (v.length < 6) { $('llmMsg').textContent = '시험 코드는 6자 이상이에요.'; return; } st.set(LLM_KEY, v); $('llmCode').value = ''; $('llmMsg').textContent = '저장했어요. 확인 중…'; llmCheck(); });
+      $('llmSave').addEventListener('click', function () { $('llmCode').blur(); setTimeout(llmSaveNow, 60); });
+      var llmSaveNow = function () { var v = String($('llmCode').value || '').replace(/\s+/g, ''); if (v.length < 6) { $('llmMsg').textContent = v.length ? ('지금 ' + v.length + '자만 들어갔어요. 시험 코드는 6자 이상이에요 — 입력 후 키보드의 [완료]를 누르고 다시 저장해 주세요.') : '시험 코드 칸이 비어 있어요. 코드를 넣은 뒤 저장해 주세요.'; return; } st.set(LLM_KEY, v); $('llmCode').value = ''; $('llmMsg').textContent = '저장했어요. 확인 중…'; llmCheck(); };
+      $('llmCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('llmCode').blur(); setTimeout(llmSaveNow, 60); } });
       $('llmDel').addEventListener('click', function () { st.set(LLM_KEY, null); llmCheck(); $('llmMsg').textContent = '이 기기에서 시험 코드를 지웠어요.'; });
       llmCheck();
     }
