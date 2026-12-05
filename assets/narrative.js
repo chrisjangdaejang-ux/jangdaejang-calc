@@ -1266,10 +1266,10 @@
   function sentences(t) { return String(t || '').split(/(?<=[.?!])\s+/).map(s => s.trim()).filter(Boolean); }
   function lint(N) {
     const bad = [], all = [];
-    const NM = (N.names || []).slice().sort((a, b) => b.length - a.length);
+    const NM = [...new Set(N.names || [])].sort((a, b) => b.length - a.length);
     const check = (where, t, needNum) => {
       if (!t) return;
-      for (const nm of NM) t = t.split(nm).join('〇');      /* 단지·동 이름 속 글자(예: 세계수영)는 금지어 검사에서 뺀다 */
+      NM.forEach((nm, i) => { t = t.split(nm).join('〇' + String.fromCharCode(0x24B6 + i % 26)); });   /* 단지·동 이름 속 글자(예: 세계수영)는 금지어 검사에서 뺀다 — 이름마다 다른 표(Ⓐ·Ⓑ…, 숫자 아님)라 이름만 다른 두 문장을 '반복'으로 잘못 보지 않음 */
       for (const w of BANNED) if (t.includes(w)) bad.push(`${where}: 금지어 '${w}' — ${t}`);
       if (needNum && !/\d/.test(t)) bad.push(`${where}: 숫자 없음 — ${t}`);
       for (const s of sentences(t)) all.push([where, s]);

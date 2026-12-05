@@ -187,10 +187,11 @@ has(st, 'nar_open:', 'stat.js 이벤트 허용');
   if (fs.existsSync(path.join(D, 'index.json'))) {
     const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(D, f))); } catch (e) { return null; } };
     const IXr = rd('index.json'), EVr = rd('evidence.json'), MHr = rd('model_h.json'), SPr = rd('supply.json'), Mr = rd('model.json') || {};
-    let n = 0, probs = [];
+    let n = 0, tot = 0, probs = [];
     for (const sd of IXr.sido) {
       const S = rd(sd.id + '.json'); if (!S) continue;
       for (const u of S.units) {
+        tot++;
         const f = u.find(y => y && typeof y === 'object' && !Array.isArray(y)); if (!f || f.fv == null) continue;
         const Rr = N.build(f, { apt: u[2], dong: u[1], code: u[0], band: u[3], area: u[4], IX: IXr, EV: EVr, MH: MHr, SP: SPr, PL, year: 2026, s: u[6], regionUsed: !!(Mr.region && Mr.region.used) });
         n++; const L = N.lint(Rr); if (L.length) probs.push(`${sd.short} ${u[2]} ${u[3]}: ${L[0]}`);
@@ -198,7 +199,10 @@ has(st, 'nar_open:', 'stat.js 이벤트 허용');
       }
     }
     if (probs.length) console.log(probs.slice(0, 10).join('\n'));
-    eq([n > 1000, probs.length], [true, 0], `실제 자료 전국 ${n}개 단지·평형 문장 규칙`);
+    /* C-21(#60): 독립 검증을 통과하지 못한 종합 점수(fv)는 공개 자료에서 빠진다 → 점수가 하나도 없으면 이 검사는 건너뜀(점수가 다시 공개되면 자동으로 다시 검사) */
+    eq(tot > 1000, true, `실제 자료 전국 단지·평형 ${tot}개 읽힘`);
+    if (n === 0) console.log('(공개 자료에 종합 점수가 없어 — C-21 비공개 — 전국 단지 문장 검사는 건너뜀)');
+    else eq([n > 1000, probs.length], [true, 0], `실제 자료 전국 ${n}개 단지·평형 문장 규칙`);
   } else console.log('(실제 자료 저장소가 옆에 없어 전국 단지 검사는 건너뜀)');
 }
 
