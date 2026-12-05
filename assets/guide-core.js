@@ -580,6 +580,7 @@
   /* ---------- 고민 종류 고르기 ---------- */
   const MIN = 3;          // 이보다 낮으면 '못 알아들음'
   /** 문장 → {top, alts, slots, scores}. top = {id, score} | null, alts = 비슷한 점수의 다른 고민(최대 2) */
+  const NONRES = /상가|창고|물류|공장|꼬마빌딩|빌딩|지식산업센터/, RES_ONLY = ['find_home', 'commute', 'redev_budget', 'budget_apts', 'school_move', 'first_home', 'rebuild_live'];
   function classify(text, data, ctx) {
     const N = norm(text, data.lex), list = [];
     for (const sc of data.sc) {
@@ -590,6 +591,8 @@
       if (s > 0) list.push({ id: sc.id, score: s, pri: sc.pri ? 1 : 0 });
     }
     list.sort((a, b) => b.score - a.score || b.pri - a.pri);
+    /* 상가·창고·공장·빌딩 질문은 주거용 찾기·출퇴근·재개발 예산 고민으로 보내지 않음(engine #168 대본: 잘못 보내기가 못 알아듣기보다 나쁨) */
+    if (NONRES.test(N.hay) && !/아파트|빌라|오피스텔|주택|전세|청약/.test(N.hay.replace(/(아파트)?단지내상가/g, '상가'))) for (let i = list.length - 1; i >= 0; i--) if (RES_ONLY.indexOf(list[i].id) >= 0) list.splice(i, 1);
     const top = list[0] && list[0].score >= MIN ? list[0] : null;
     const alts = top ? list.slice(1).filter(x => x.score >= MIN && x.score >= top.score - 1).slice(0, 2) : list.filter(x => x.score >= 2).slice(0, 3);
     return { top, alts, scores: list.slice(0, 6), slots: extract(text, ctx), norm: N };
