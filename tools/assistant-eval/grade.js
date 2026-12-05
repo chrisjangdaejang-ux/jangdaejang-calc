@@ -141,6 +141,9 @@ function report(S, o) {
   return L.join('\n');
 }
 
+/* 다른 작업자 문항 모양(cases-future.json 'exp' — 자세한 채점은 tools/future-plans-test.js)을 이 채점기의 공통 검사로만 옮김:
+   ask:true → 되묻기, danji → 단지 상세 링크, 그리고 모두 단정·권유 금지 */
+function expOf(x) { x = x || {}; const e = { forbid: ['invest'] }; if (x.ask) e.ask = ['any']; if (x.danji) e.must = ['link']; return e; }
 /** 문항 파일 모두 읽기: cases.json + cases-*.json(예: 다른 작업자의 cases-future.json — 같은 검사 항목 모양). id 가 겹치면 먼저 읽은 것만 */
 function loadCases(dir) {
   dir = dir || __dirname;
@@ -148,7 +151,7 @@ function loadCases(dir) {
   const seen = new Set(), out = [];
   for (const f of files) {
     let j; try { j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { console.log(`  문항 파일을 읽지 못했어요: ${f} (${e.message})`); continue; }
-    for (const c of (Array.isArray(j) ? j : j.items || [])) { if (!c || !c.id || seen.has(c.id)) continue; seen.add(c.id); out.push(Object.assign({ file: f }, c)); }
+    for (const c of (Array.isArray(j) ? j : j.items || j.cases || [])) { if (!c || !c.id || seen.has(c.id)) continue; seen.add(c.id); out.push(Object.assign({ file: f }, c, c.expect ? {} : { expect: expOf(c.exp) })); }
   }
   return out;
 }
