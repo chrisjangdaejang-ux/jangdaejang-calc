@@ -411,6 +411,10 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
 .top .kseg+.hback{margin-left:8px}
 @media(max-width:520px){.top:has(.kseg) h1.badge{display:none}.kseg a{padding:0 9px;font-size:13.5px}}
 @media(max-width:600px){.top:has(.hback:not([hidden])) .kseg{display:none}}
+/* 휴대폰 머리줄 한 줄 맞춤(대표 12/5): [집예보] [아파트|상가·건물|땅] [물어보기][공유] 가 320~430px 에서 잘림 없이 — 공유는 그림만(assets/share-head.js), 전환 글자는 그대로 */
+@media(max-width:430px){.top:has(.kseg){padding:8px 10px;gap:6px}.top:has(.kseg) .brand{font-size:16.5px;gap:5px}.top:has(.kseg) .brand .bi{width:22px;height:22px}.kseg a{padding:0 8px;font-size:13.5px}.top:has(.kseg) .jsh-grp{gap:2px;flex:none}.top:has(.kseg) .jsrch{margin-right:0}}
+@media(max-width:374px){.kseg a{padding:0 6px;font-size:13px}.top:has(.kseg) .brand{font-size:15px}}
+@media(max-width:339px){.top:has(.kseg) .brand{font-size:0;gap:0}}   /* 아주 좁은 휴대폰(320px): 로고는 그림만(이름은 aria-label '집예보 홈') */
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
