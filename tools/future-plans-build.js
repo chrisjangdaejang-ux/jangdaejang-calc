@@ -77,7 +77,8 @@ function main() {
     note: '단계·목표 시기는 국토교통부·국가철도공단·지자체·정부 정책브리핑 원문(official) 또는 공공기관 발표를 전한 언론 보도(press)로 확인한 것만 실었어요. 목표 시기는 목표일 뿐이고 바뀔 수 있어요.',
     stageKo: { plan: '계획 발표(착공 전)', prelim: '예비타당성조사 통과(착공 전)', basic: '기본계획·설계(착공 전)', start: '공사 중', part: '일부 개통', open: '개통', zone: '구역 지정', union: '조합 설립', permit: '인허가(사업시행·관리처분)', move: '이주·철거 준비' },
     lines: lines.concat(extraLines), areas, unverified, stations: stationNames.map(n => [n].concat(ST[n].map(v => +v.toFixed(5)))),
-    hist: fs.existsSync(path.join(DD, 'rail.json')) ? Object.assign({ near: 700, far: 2000, src: '집예보 엔진 철도 사건 분석(rail.json) — 역 700m 안 동 vs 같은 구 2km 밖 평당가 격차가 사건 12~7개월 전 → 6~17개월 뒤 얼마나 변했는지(%p, 역 수 평균)', caveat: '평균값이고 엔진 재검증에서 통계적으로 확실한 효과로 확인되지 않았어요(보류) — 개별 단지 예측에 쓰지 않아요' }, J('rail.json').summary) : null,
+    /* 철도 가격 효과 숫자(엔진 rail.json)는 싣지 않아요 — 엔진 공개 보류 요인(leakfree.HOLD rp·rs·ro, 노선 목록 전수 정리 뒤 재검증) */
+    hist: null,
     count: { lines: lines.length + extraLines.length, areas: areas.length, zones: areas.filter(a => a.zone).length, unverified: unverified.length, lineStations: nSt, lineStationsXY: nStXY } };
 
   /* 역 주변 시세(대안 지역 찾기용) — 84㎡대(없으면 74·59㎡대) 최근 실거래 평당가 × 전용면적 */

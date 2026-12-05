@@ -284,7 +284,7 @@
         alts = FC.alts(D, FU.SP, { price: a.price, home: xy, commute: cxy, exclude: entries.filter(e => e.it.type === 'line' && (FC.RANK[e.it.stage] || 0) < 5).map(e => e.it.id) }).map(x => ({ station: x.n + '역', plan: x.plan.say, median: x.price, danji_n: x.cnt, band: x.band, top: { apt: x.top[0][3], price: x.top[0][5], to_station_m: x.top[0][6] }, home_m: x.dHome, work_m: x.dWork, href: danjiHref({ code: x.top[0][0], dong: x.top[0][1], jibun: x.top[0][2], apt: x.top[0][3], sd: x.top[0][7] }, x.top[0][4]) }));
       }
       const src = []; entries.slice(0, 6).forEach(e => FC.srcList(e.it, [].concat(e.it.stageSrc || [], e.it.due ? [e.it.due.src] : [])).forEach(s => { if (s && s.url && !src.some(x => x.url === s.url)) src.push({ t: `${s.org} — ${s.title}`, url: s.url }); }));
-      return { ok: true, value: { target: tgt, found: plans.length, plans, alts, hist: D.hist ? { start18: D.hist.start.after18, startN: D.hist.start.n18, open18: D.hist.open.after18, openN: D.hist.open.n18, caveat: D.hist.caveat } : null },
+      return { ok: true, value: { target: tgt, found: plans.length, plans, alts },
         basis: plans.map(p => `${p.name}: ${p.now}${p.due ? ` · ${p.due}(${p.dueBasis})` : ' · 공식 목표 시기 없음'}`).slice(0, 4).concat(plans.length ? [] : ['반경 안에서 확인된 계획이 없어요(철도 2km·개발 3km·정비구역 1km)']),
         asOf: `미래 계획 확인일 ${D.checked}${FU.SP && alts.length ? ` · 시세 실거래 ${FU.SP.dataTo}까지` : ''}`,
         assume: ['목표 시기는 목표일 뿐이고 바뀔 수 있어요', '걸어서·차로 시간은 직선거리로 어림한 값이에요(직선 × 1.3·1.4)'].concat(alts.length ? ['대안 지역은 같은 시세대 비교용이지 추천이 아니에요'] : []),

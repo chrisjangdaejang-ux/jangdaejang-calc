@@ -170,7 +170,7 @@
   /* ---------- 주의사항 규칙 ---------- */
   /** it(노선·개발), ctx { dm 역까지 직선 m, st 역, D } → [{ k, t }] (k: pre·delay·target·walk·priced·noise·src·risk·nodue) */
   function cautions(D, it, ctx) {
-    ctx = ctx || {}; const out = [], r = RANK[it.stage] || 1, H = D.hist || null;
+    ctx = ctx || {}; const out = [], r = RANK[it.stage] || 1;
     const add = (k, t) => { if (t && !out.some(x => x.t === t)) out.push({ k, t }); };
     if (it.type === 'line' && r <= 3) add('pre', '아직 착공 전 계획이에요. 예산·설계 단계에서 늦어지거나, 노선·역이 바뀌거나, 취소될 수도 있어요.');
     if (it.type === 'area' && it.zone && r <= 3) add('pre', '정비사업은 조합 설립·사업시행·관리처분 인가를 거쳐야 해서 단계마다 몇 년씩 걸리거나 멈출 수 있어요.');
@@ -181,7 +181,7 @@
       add('walk', `가까운 ${ctx.st.n}역까지 직선 ${km(ctx.dm)}예요. 실제 걷는 길은 보통 더 길어서 걸어서 약 ${walkMin(ctx.dm)}분(어림)이에요${ctx.dm > 1000 ? ' — 1km가 넘으면 버스·자전거를 함께 타야 할 수 있어요' : ''}. 출입구 위치는 아직 정해지지 않았을 수 있어요.`);
       if (ctx.st.xy && ctx.st.basis === 'press') add('stsrc', `${ctx.st.n}역은 공개 노선도 기준이에요 — 실시설계에서 위치가 바뀔 수 있어요.`);
     }
-    if (it.type === 'line' && r >= 2 && r <= 5 && H && H.start && H.open) add('priced', `발표·착공 소식은 이미 가격에 반영됐을 수 있어요. 집예보가 수도권 철도 사업을 분석해 보니, 착공 전후로 역 근처(700m) 아파트값이 같은 구 다른 곳보다 평균 ${H.start.after18}%p 더 올랐고(역 ${H.start.n18}곳), 개통 뒤 1년 반 동안은 평균 ${H.open.after18}%p였어요(역 ${H.open.n18}곳). 평균일 뿐이고 통계적으로 확실한 효과로 확인되지는 않았어요.`);
+    if (it.type === 'line' && r >= 2 && r <= 5) add('priced', '발표·착공 소식은 이미 가격에 반영됐을 수 있어요. 철도 소식이 가격에 얼마나 영향을 줬는지는 집예보가 노선 목록(취소·지연 노선 포함)을 다시 정리해 검증하고 있어서, 아직 숫자로 말씀드리지 않아요.');
     if (it.type === 'area' && !it.zone && r >= 1) add('priced', '큰 개발 소식은 발표 때 이미 가격에 반영됐을 수 있어요. 완공 시기·실제 입주 업체·교통 대책이 확정되는지 함께 보세요.');
     if (r === 4 || (it.type === 'line' && r === 5)) add('noise', '공사 기간에는 소음·먼지·교통 통제로 불편할 수 있어요. 공사장(역·환기구·출입구)과 가까울수록 더해요.');
     if (it.kind === '공공주택지구·신도시') add('supply', '신도시 입주가 한꺼번에 시작되면 주변 전세·매매 물량이 늘어 한동안 가격이 약할 수 있어요. 교통망이 입주보다 늦게 열리는 경우도 많아요.');

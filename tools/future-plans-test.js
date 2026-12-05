@@ -47,6 +47,7 @@ const BAN = /(무조건\s*(오|사|파)|반드시\s*오르|확실히\s*오르|�
   check('자료집: GTX-B 2031년 목표(보도)·2030 → 2031 지연', (() => { const b = D.lines.find(x => x.id === 'gtx_b'); return b.due.y === 2031 && b.src[b.due.src].basis === 'press' && /2030/.test(b.delays[0].from); })());
   check('자료집: GTX-C·신안산선은 공식 개통 목표 없음(연도 지어내지 않음)', !D.lines.find(x => x.id === 'gtx_c').due && !D.lines.find(x => x.id === 'sinansan').due);
   check('자료집: 확인 못 한 계획 목록', D.unverified.length >= 5);
+  check('공개 보류: 철도 가격 효과 숫자(엔진 leakfree.HOLD rp·rs·ro) 싣지 않음', !D.hist && !/after18|3\.06%p|-0\.5%p/.test(read('data/plans/future-plans.json') + read('assets/future-core.js') + read('assets/assistant-future.js') + read('assets/assistant-tools.js')));
   check('역 주변 시세: 500곳 이상·단지 링크용 칸', SP.rows.length >= 500 && SP.rows.every(r => r[6].length && /^\d{5}$/.test(r[6][0][0])));
 
   /* ---------- ② 계산 ---------- */
@@ -134,7 +135,7 @@ const BAN = /(무조건\s*(오|사|파)|반드시\s*오르|확실히\s*오르|�
       }
       /* 지어낸 연도 막기: 답의 연도는 답에 나온 계획 자료·사용자 글·기준일에 있는 것만 */
       const shown = D.lines.concat(D.areas).filter(it => S.indexOf(it.name) >= 0);
-      const ok = new Set(yearsOf(JSON.stringify(shown) + c.q + (c.f || []).join(' ') + D.checked + JSON.stringify(D.hist) + JSON.stringify(SP.asof) + SP.dataTo + FX.cut + FX.dataTo + JSON.stringify(FX.months.slice(-3))));
+      const ok = new Set(yearsOf(JSON.stringify(shown) + c.q + (c.f || []).join(' ') + D.checked + JSON.stringify(SP.asof) + SP.dataTo + FX.cut + FX.dataTo + JSON.stringify(FX.months.slice(-3))));
       const badY = yearsOf(S).filter(y => !ok.has(y));
       if (badY.length) why.push('자료에 없는 연도: ' + badY.slice(0, 3).join(','));
     }
