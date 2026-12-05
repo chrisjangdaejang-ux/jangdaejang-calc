@@ -1,7 +1,7 @@
 /* 새 홈(미리 보기) — 대표 지시 2026-12-05 10:07 "홈 화면에 글씨가 너무 많으면 계속 보려는 마음이 안 생긴다"(엔진 docs/collab/00-PRIORITIES.md 1-2 · 40-home-simplify.md · #49)
    켜는 조건(index.html 머리의 작은 스크립트가 이 파일을 실음): assets/config.js HOME2_ENABLED === true 또는 이 기기 미리 보기(주소 끝 ?preview=home2, 끄기 ?preview=off).
    꺼져 있으면 이 파일은 실리지도 않아요 — 지금 홈 그대로.
-   구성(휴대폰 390×844 첫 화면): ① 한 줄 인사·브랜드 ② 무엇이든 물어보세요(질문을 들고 내 비서로) ③ 오늘 나에게 중요한 것 1장 ④ 바로가기 8개 + 전체 기능
+   구성(휴대폰 390×844 첫 화면): ① 한 줄 인사·브랜드 ② 부동산 무엇이든 물어보세요(질문을 들고 내 비서로) ③ 오늘 나에게 중요한 것 1장 ④ 바로가기 8개 + 전체 기능
      스크롤 아래: 오늘의 집값 소식 요약(숫자 3개 + 한 줄, [더 보기]를 누르면 지금 홈의 소식·우리 지역 지금 카드를 그대로 펼침) · 모닝 브리핑·알림 띠 · 바닥(사업자 정보는 접기)
    기능은 하나도 없애지 않아요: 지금 홈의 나머지(상황별로 찾기·소개 글·상가·빌라 시세 줄 등)는 전체 기능(all/)·하단 메뉴·내 비서에서 찾을 수 있어요(tools/home2-test.js 가 확인).
    숫자는 공개 자료(jangdaejang-data) 그대로 — 자료가 없으면 숫자를 지어내지 않고 '아직 받지 못했어요'로. */
@@ -72,9 +72,9 @@
     m.innerHTML =
       '<section class="h2-ask" aria-labelledby="h2T">'
       + '<p class="h2-hi"><span id="h2Hi">' + esc(greet()) + '</span> · <b>오늘의 집값, 내일의 집예보</b></p>'
-      + '<h1 id="h2T">무엇이든 물어보세요</h1>'
+      + '<h1 id="h2T">부동산 무엇이든 물어보세요</h1>'
       + '<form class="h2-f" id="h2F" role="search" novalidate><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>'
-      + '<label for="h2Q" style="position:absolute;left:-9999px">질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="단지 이름이나 집 고민">'
+      + '<label for="h2Q" style="position:absolute;left:-9999px">질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="단지명이나 부동산 고민">'
       + '<button type="submit" data-track="home2_ask">묻기</button></form>'
       + '<div class="h2-ex" role="group" aria-label="이렇게 물어보세요">' + EX.map(function (t) { return '<button type="button" data-ex="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
       + '</section>'
