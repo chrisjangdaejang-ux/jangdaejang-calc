@@ -6,6 +6,7 @@
      대출 한도·이자 → assets/loan-core.js(limit) · 중개보수 → loan-core brokerSale
      갈아타기 순자금 → 위 결과를 더하고 빼기만 · 규제(토지거래허가·투기과열) → assets/reg-zones.js
      청약·재개발 단계 → assets/guide-core.js solve(길잡이와 같은 계산)
+     거래량(단독·다가구 매매·전월세, 분양권·입주권) → assets/volume-core.js query(국토교통부 실거래 신고 건수)
    돌려주는 모양: { ok:true, value:{…}, basis:['근거'], asOf:'기준일', assume:['가정'], src:[{t, url}] } · 못 하면 { ok:false, why, need:[칸] }
    금액 단위: 만원(세금 엔진 결과는 원 → 만원으로 바꿔 함께 둠). 브라우저 window.JDJ_ATOOLS, node require 둘 다. */
 (function (root) {
@@ -300,6 +301,21 @@
         asOf: `미래 계획 확인일 ${D.checked}${FU.SP && alts.length ? ` · 시세 실거래 ${FU.SP.dataTo}까지` : ''}`,
         assume: ['목표 시기는 목표일 뿐이고 바뀔 수 있어요', '걸어서·차로 시간은 직선거리로 어림한 값이에요(직선 × 1.3·1.4)'].concat(alts.length ? ['대안 지역은 같은 시세대 비교용이지 추천이 아니에요'] : []),
         src: src.slice(0, 5).concat(alts.length ? [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] : []) };
+    } };
+
+  /* 거래량(engine docs/collab/43 — 대표 12/5 17:49 '단독·다가구, 분양권·입주권 거래량이 있어야 전문적인 상담'): 종류·지역(시·군·구 또는 시·도, 없으면 전국)·동·기간(최근 n개월, 기본 3)
+     → 최근 n개월 건수 vs 1년 전 같은 때(국토교통부 실거래 신고 건수 그대로) · 동 최근 12개월 · 가운데 거래가 · 최근 거래 3건 · 분양권 많은 단지. assets/volume-core.js query 그대로 */
+  TOOLS.trade_volume = { t: '거래량(단독·다가구·분양권·입주권)', d: 'kind: house 단독·다가구 매매, house_rent 단독·다가구 전월세, presale 분양권+입주권, bunyang 분양권, ipju 입주권. region 에 구·시·군 이름이나 시·도 이름(없으면 전국). 거래가 늘고 줄었다는 사실만 말하고 값이 오른다·내린다는 말은 하지 마세요.',
+    args: { kind: { type: 'enum', opts: ['house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12 } },
+    async run(a, E) {
+      const V = (E && E.VOL) || root.JDJ_VOL || req('./volume-core.js'); if (!V) return { ok: false, why: 'nodata' };
+      let code = a.code || '';
+      if (!code && a.region) {
+        const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null;
+        code = ex && ex.region && ex.region.code ? ex.region.code : V.sidOf(a.region);
+        if (!code && !/전국|우리나라|대한민국/.test(a.region)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region } };
+      }
+      return V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months });
     } };
 
   const NAMES = Object.keys(TOOLS);

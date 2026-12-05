@@ -15,6 +15,9 @@ const M = require('../../assets/mine-core.js'), AC = require('../../assets/ask-c
 const T = require('../../tax/tax-engine.js'), L = require('../../assets/loan-core.js'), ADJ = require('../../tax/adjusted-areas.js'), REG = require('../../assets/reg-zones.js');
 const CY = require('../../chungyak/cy-engine.js'), RD = require('../../assets/redev-core.js'), H0 = require('../../assets/hug-core.js');
 const GRADE = require('./grade.js');
+const VOL = require('../../assets/volume-core.js'), AVOL = require('../../assets/asst-volume.js');
+/* 거래량 상담(cases-volume.json, engine 43 문서): 화면이 받는 공개 자료 대신 tools/fixtures/volume.json(엔진 volume_feed.py 실제 출력 일부) */
+try { const VF = JSON.parse(read('tools/fixtures/volume.json')); VOL.setFetch(async u => { const m = /data\/(house|presale)\/(\w+)\.json/.exec(u); return m && VF[m[1]] ? VF[m[1]][m[2]] || null : null; }); } catch (e) { /* 자료 없으면 거래량 문항은 '자료 없음' */ }
 try { globalThis.JDJ_GBUDGET = require('../../assets/guide-budget.js'); } catch (e) { /* 없으면 예산 시나리오는 질문만 */ }
 try { globalThis.JDJ_GREDEV = require('../../assets/guide-redev.js'); } catch (e) { /* 재개발 시나리오 질문만 */ }
 
@@ -41,7 +44,7 @@ function envOf() {
     findDanji: async n => { const r = AC.parse(n, GR); let s = r.segs.find(x => x.pick || (x.cands || []).length); if (!s) s = AC.loose(GR, n); return s ? { pick: s.pick, cands: s.cands, dominant: s.dominant, loose: !!s.loose } : null; },
     gongsi: { load: async c => (FX.gongsi || {})[c] || null, pick: GS.pick },
     loadUnits: async c => FX.units.filter(u => u[0] === c), cmpHref: () => 'ask/?k=eval',
-    cyNotices: [], cyRows: [], future: FUT || undefined };
+    cyNotices: [], cyRows: [], future: FUT || undefined, VOL, sggList: ctx.sgg, sidoList: ctx.sido };
 }
 
 /* 화면 글 모으기: 객체 안의 모든 글자(링크 주소 제외) */
@@ -79,6 +82,20 @@ async function converse(texts, E) {
         const x = (IA.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; push(`${x ? '출처: ' + x.nm : ''}${IA.asOf ? ' · ' + IA.asOf : ''}`); if (x) rec.src++; if (IA.asOf) rec.asOf++; rec.cards++;
         if (!IA.cont) { if (IA.ask) { push(IA.ask.t + (IA.ask.why ? ' ' + IA.ask.why : '')); rec.asks.push(IA.ask.key, 'any'); rec.askN++; } ST = null; continue; }
         rec.routes.pop(); rec.route = rec.routes[0] || '';   // 바로잡은 뒤 계산을 이어서 — 고른 고민은 계산 쪽
+      }
+    }
+    /* ⓪-2 거래량 질문(화면 guide.js 와 같은 순서 — 안내 카드 다음, 혼합 경로보다 먼저): assets/asst-volume.js */
+    const volQ = rec.volPend && (!ST || ST.done) && !/(분양권|입주권|전매|단독|다가구)/.test(t) && t.length <= 30 && (G.extract(t, ctx).region || VOL.sidOf(t)) ? AVOL.follow(rec.volPend, t) : t;
+    rec.volPend = '';
+    if ((!ST || ST.done) && AVOL.detect(volQ)) {
+      const VA = await AVOL.answer(volQ, { G, ctx, VOL });
+      if (VA && VA.ask) { rec.routes.push('volume'); if (!rec.route) rec.route = 'volume'; push(VA.ask.t + ' ' + VA.ask.why); rec.asks.push('region'); rec.askN++; rec.volPend = volQ; ST = null; continue; }
+      if (VA && VA.card) {
+        rec.routes.push('volume'); if (!rec.route) rec.route = 'volume';
+        push(textOf({ head: VA.card.head, ex: VA.card.ex, nums: VA.card.nums, ex2: VA.card.ex2 }).join(' ')); push(VA.card.asOf || '');
+        if (VA.r && VA.r.ok) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('trade_volume'); }
+        (VA.links || []).forEach(l => rec.links.push(l.href));
+        ST = null; continue;
       }
     }
     /* ① 혼합 경로(첫 문장 또는 혼합 상담이 이어지는 중) */

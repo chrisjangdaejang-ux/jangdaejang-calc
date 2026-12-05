@@ -1018,7 +1018,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
-    let send = send1;
+    let send = send1, VPEND = '';   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     async function send1(text, qv, qlabel) {
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
@@ -1044,6 +1044,25 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           bot('', { card: IA, links: (s0 && /^https?:/.test(s0.url) ? [{ t: '공식 안내 보기', href: s0.url, ext: 1 }] : []), sid: IA.id });
           if (!IA.cont) { bot(IA.ask ? IA.ask.t : '다른 고민도 편하게 적어 주세요.', { quick: sc0 ? [['@' + sc0.id, `${sc0.t.replace(/[?？]$/, '')} — 계산해 보기`]] : null, why: IA.ask && IA.ask.why ? IA.ask.why : undefined }); ST = null; save(); paint(); return; }
           paint();   // 바로잡은 뒤 말씀하신 금액으로 계산도 이어서
+        }
+      }
+      /* 거래량 질문(단독·다가구 매매·전월세, 분양권·입주권 — engine 43 문서, 대표 12/5 17:49): 국토교통부 실거래 신고 건수로 바로 답(assets/asst-volume.js, 비용 0원).
+         세금·자격·전매 제한 질문은 가로채지 않음(asst-volume NOT). 길잡이가 묻는 중이 아닐 때만 */
+      const volQ = VPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !/(분양권|입주권|전매|단독|다가구)/.test(t) && t.length <= 30 && root.JDJ_AVOL && (C().extract(t, ctx).region || (root.JDJ_VOL && root.JDJ_VOL.sidOf(t))) ? root.JDJ_AVOL.follow(VPEND, t) : t;   // 지역을 되물은 뒤 '강남구'처럼 지역만 적으면 앞 질문과 합침
+      VPEND = '';
+      if (volQ && qv === undefined && (!ST || !ST.id || ST.done) && /(분양권|입주권|전매|단독|다가구)/.test(volQ)) {
+        if (!root.JDJ_VOL) await script('assets/volume-core.js?v=1');
+        if (!root.JDJ_AVOL) await script('assets/asst-volume.js?v=1');
+        if (root.JDJ_AVOL && root.JDJ_AVOL.detect(volQ)) {
+          LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+          const VA = await root.JDJ_AVOL.answer(volQ, { G: C(), ctx }).catch(() => null); LOG.pop();
+          if (VA && VA.ask) { VPEND = volQ; bot(VA.ask.t, { why: VA.ask.why }); ST = null; save(); paint(); return; }
+          if (VA && VA.card) {
+            stat('guide_volume', { k: VA.kind });
+            bot('', { card: VA.card, links: (VA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'volume' });
+            bot('다른 지역·종류도 물어봐 주세요. 예: ‘성북구 입주권 거래 1년 동안 몇 건이에요?’');
+            ST = null; save(); paint(); return;
+          }
         }
       }
       if (o.hybrid && t && qv === undefined) {

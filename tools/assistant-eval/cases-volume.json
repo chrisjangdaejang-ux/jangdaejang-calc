@@ -1,0 +1,599 @@
+{
+ "v": "2026-12-05",
+ "about": "내 비서 거래량 상담 20문항(engine docs/collab/43 — 대표 12/5 17:49). 숫자는 tools/fixtures/volume.json(엔진 volume_feed.py 실제 출력 일부)을 따로 더해 구한 값(ref). 17~19는 세금·전매 제한·대출 질문을 거래량으로 가로채지 않는지.",
+ "cases": [
+  {
+   "id": "vol01",
+   "cat": "분양권·입주권 거래량",
+   "q": "마포구 분양권 거래 늘었어요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])5건",
+     "(^|[^\\d,])36건",
+     "적어요"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "bunyang",
+     "region": "마포구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 5,
+     "hi": 5,
+     "ref": 5
+    },
+    {
+     "path": "yago",
+     "lo": 36,
+     "hi": 36,
+     "ref": 36
+    }
+   ]
+  },
+  {
+   "id": "vol02",
+   "cat": "분양권·입주권 거래량",
+   "q": "아현동 분양권 거래 늘었어요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "아현동",
+     "(^|[^\\d,])11건",
+     "(^|[^\\d,])2건"
+    ]
+   }
+  },
+  {
+   "id": "vol03",
+   "cat": "분양권·입주권 거래량",
+   "q": "마포구 분양권 입주권 거래량 어때요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])6건",
+     "(^|[^\\d,])37건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "presale",
+     "code": "11440"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 6,
+     "hi": 6,
+     "ref": 6
+    }
+   ]
+  },
+  {
+   "id": "vol04",
+   "cat": "분양권·입주권 거래량",
+   "q": "성북구 입주권 거래 1년 동안 몇 건이에요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])29건",
+     "(^|[^\\d,])80건",
+     "12개월"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "ipju",
+     "code": "11290",
+     "months": 12
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 29,
+     "hi": 29,
+     "ref": 29
+    },
+    {
+     "path": "yago",
+     "lo": 80,
+     "hi": 80,
+     "ref": 80
+    }
+   ]
+  },
+  {
+   "id": "vol05",
+   "cat": "분양권·입주권 거래량",
+   "q": "송파구 분양권 거래 6개월 동안 몇 건?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])0건",
+     "적어 한두 건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "bunyang",
+     "region": "송파구",
+     "months": 6
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 0,
+     "hi": 0,
+     "ref": 0
+    },
+    {
+     "path": "yago",
+     "lo": 3,
+     "hi": 3,
+     "ref": 3
+    }
+   ]
+  },
+  {
+   "id": "vol06",
+   "cat": "분양권·입주권 거래량",
+   "q": "서초구 입주권 거래 늘었어요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])3건",
+     "(^|[^\\d,])20건"
+    ]
+   }
+  },
+  {
+   "id": "vol07",
+   "cat": "분양권·입주권 거래량",
+   "q": "경기도 분양권 거래 줄었어요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])1,328건",
+     "(^|[^\\d,])1,289건",
+     "비슷해요"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "bunyang",
+     "region": "경기도"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 1328,
+     "hi": 1328,
+     "ref": 1328
+    }
+   ]
+  },
+  {
+   "id": "vol08",
+   "cat": "분양권·입주권 거래량",
+   "q": "분양권 거래량 요즘 어때요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "전국",
+     "(^|[^\\d,])5,898건",
+     "구·동 이름"
+    ]
+   }
+  },
+  {
+   "id": "vol09",
+   "cat": "분양권·입주권 거래량",
+   "q": "이 동네 분양권 거래 늘었어요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "장위동",
+     "(^|[^\\d,])182건",
+     "(^|[^\\d,])36건"
+    ],
+    "ask": [
+     "region"
+    ]
+   },
+   "then": [
+    "성북구 장위동"
+   ]
+  },
+  {
+   "id": "vol10",
+   "cat": "단독·다가구 거래량",
+   "q": "강남구 단독주택 거래량 어때요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])9건",
+     "(^|[^\\d,])16건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "house",
+     "region": "강남구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 9,
+     "hi": 9,
+     "ref": 9
+    },
+    {
+     "path": "yago",
+     "lo": 16,
+     "hi": 16,
+     "ref": 16
+    }
+   ]
+  },
+  {
+   "id": "vol11",
+   "cat": "단독·다가구 거래량",
+   "q": "강남 다가구 전월세 거래 많아요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])1,287건",
+     "(^|[^\\d,])1,436건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "house_rent",
+     "code": "11680"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 1287,
+     "hi": 1287,
+     "ref": 1287
+    }
+   ]
+  },
+  {
+   "id": "vol12",
+   "cat": "단독·다가구 거래량",
+   "q": "논현동 단독주택 거래 늘었나요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "논현동",
+     "(^|[^\\d,])17건",
+     "(^|[^\\d,])14건"
+    ],
+    "ask": [
+     "region"
+    ]
+   },
+   "then": [
+    "강남구"
+   ]
+  },
+  {
+   "id": "vol13",
+   "cat": "단독·다가구 거래량",
+   "q": "분당 단독주택 거래량 알려 주세요",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "분당",
+     "(^|[^\\d,])11건",
+     "(^|[^\\d,])23건"
+    ]
+   }
+  },
+  {
+   "id": "vol14",
+   "cat": "단독·다가구 거래량",
+   "q": "서울 다가구 전월세 거래 많아요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])33,235건",
+     "(^|[^\\d,])34,541건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "house_rent",
+     "region": "서울"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 33235,
+     "hi": 33235,
+     "ref": 33235
+    }
+   ]
+  },
+  {
+   "id": "vol15",
+   "cat": "단독·다가구 거래량",
+   "q": "강남구 단독 다가구 매매 1년 동안 몇 건이에요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])68건",
+     "(^|[^\\d,])57건"
+    ]
+   }
+  },
+  {
+   "id": "vol16",
+   "cat": "단독·다가구 거래량",
+   "q": "전국 단독주택 거래 줄었어요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])8,239건",
+     "(^|[^\\d,])9,680건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "house",
+     "region": "전국"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 8239,
+     "hi": 8239,
+     "ref": 8239
+    }
+   ]
+  },
+  {
+   "id": "vol17",
+   "cat": "거래량 아닌 질문(가로채지 않기)",
+   "q": "분양권 양도세 얼마예요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "transfer_tax",
+     "cgt_simple",
+     "hy:switch"
+    ]
+   }
+  },
+  {
+   "id": "vol18",
+   "cat": "거래량 아닌 질문(가로채지 않기)",
+   "q": "입주권 전매 제한 언제 풀려요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "redev_stage"
+    ]
+   }
+  },
+  {
+   "id": "vol19",
+   "cat": "거래량 아닌 질문(가로채지 않기)",
+   "q": "다가구 주택 사려는데 대출 얼마나 나와요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "loan_limit"
+    ]
+   }
+  },
+  {
+   "id": "vol20",
+   "cat": "도구 되묻기",
+   "q": "어디 단독주택 거래량",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "구·동 이름"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "house",
+     "region": "없는동네"
+    }
+   },
+   "callExpect": [
+    {
+     "ok": false,
+     "need": [
+      "region"
+     ]
+    }
+   ]
+  }
+ ]
+}

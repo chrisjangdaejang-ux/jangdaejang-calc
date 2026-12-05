@@ -3,6 +3,7 @@
    JDJ_TEMPV.overview(el)       전국·시·도 한눈에(누르면 temp/ 화면) — 주간 동향·temp/
    JDJ_TEMPV.full(el, code)     전체 칸(단계 눈금·이유·지표·신고 진행 중·공식 통계·월별 기록 그래프·출처) — temp/
    JDJ_TEMPV.load()             temp/index.json (한 번만 받음)
+   + 단독·다가구·분양권·입주권 거래량 참고 줄(assets/volume-core.js — 필요할 때 불러옴, 온도 계산에는 넣지 않음, engine 43 문서)
    공통 원칙: 숫자는 자료 그대로, 사라·팔라는 말 없음, 자료가 없으면 칸을 숨김. */
 (function (root) {
   'use strict';
@@ -60,6 +61,15 @@
     if (typeof document === 'undefined' || document.getElementById('tmpcss')) return;
     const s = document.createElement('style'); s.id = 'tmpcss'; s.textContent = CSS; document.head.appendChild(s);
   }
+  /* 단독·다가구·분양권·입주권 거래량(engine 43 문서 — assets/volume-core.js, 국토교통부 실거래 신고 건수): 온도 계산에는 넣지 않는 참고 줄. 자료가 없으면 아무것도 안 그림 */
+  let VP = null;
+  function volIdx() {
+    if (VP) return VP;
+    const go = () => { const V = root.JDJ_VOL; return V ? Promise.all([V.load('house', 'index'), V.load('presale', 'index')]).then(a => ({ V, IH: a[0], IP: a[1] })) : null; };
+    if (root.JDJ_VOL) return (VP = go());
+    if (typeof document === 'undefined') return Promise.resolve(null);
+    return (VP = new Promise(res => { const x = document.createElement('script'); x.src = ((root.JDJ_BASE || {}).SITE || '/') + 'assets/volume-core.js?v=1'; x.onload = () => res(go()); x.onerror = () => res(null); document.head.appendChild(x); }));
+  }
   const chip = (l, txt) => `<span class="tmp-chip" style="--tc:${T.COLORS[l] || '#8B95A1'};--tf:${T.FG[l] || '#4E5968'}"><i aria-hidden="true"></i>${esc(txt || T.LABELS[l] || '')}</span>`;
   const DIR = { v: ['적음', '평소', '많음'], u: ['낮음', '평소', '높음'], nh: ['드묾', '평소', '잦음'] };
 
@@ -71,7 +81,8 @@
     const I = await load(), r = T.region(I, code), s = T.summary(I, r);
     if (!s || s.l == null) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
-    el.innerHTML = `<div class="tmp tmp-mini" style="--tb:${s.bg}">${chip(s.l)}<div><b>${esc(r.nm)} 이번 주 시장 온도</b> · ${esc(s.short)}<small>${esc(s.why)}</small><small>${esc(s.basis)} · <a href="${esc(T.pageUrl(code))}" data-track="${esc(o.track || 'temp_mini')}">시장 온도 자세히 보기 ›</a></small></div></div>`;
+    el.innerHTML = `<div class="tmp tmp-mini" style="--tb:${s.bg}">${chip(s.l)}<div><b>${esc(r.nm)} 이번 주 시장 온도</b> · ${esc(s.short)}<small>${esc(s.why)}</small><small>${esc(s.basis)} · <a href="${esc(T.pageUrl(code))}" data-track="${esc(o.track || 'temp_mini')}">시장 온도 자세히 보기 ›</a></small><small class="tmp-vol" hidden></small></div></div>`;
+    volIdx().then(X => { const sm = el.querySelector('.tmp-vol'); if (!X || !sm) return; const t = X.V.line(X.IH, X.IP, code || 'kr'); if (t) { sm.textContent = t + ' (국토교통부 실거래 신고 건수, 온도 계산에는 넣지 않았어요)'; sm.hidden = false; } }).catch(() => {});
   }
 
   /** 전국·시·도 한눈에 */
@@ -86,7 +97,9 @@
     const href = c => o.onPick ? '#' : T.pageUrl(c);
     el.innerHTML = `<div class="tmp tmp-ov">${kr && kr.l != null ? `<a class="kr" href="${esc(href('kr'))}" data-code="kr" data-track="temp_ov_kr"><span>전국</span>${chip(kr.l)}</a>` : ''}
       ${T.sidoList(I).map(x => `<a href="${esc(href(x.id))}" data-code="${esc(x.id)}" data-track="temp_ov_sd">${esc(x.short)}${x.l != null ? chip(x.l) : '<span class="tmp-chip">자료 적음</span>'}</a>`).join('')}</div>
-      <p class="tmp-basis">${esc(T.span(((I.kr.c || {}).v || {}).from, ((I.kr.c || {}).v || {}).to))} 계약 국토교통부 실거래 기준 · ${esc(String(I.asof || '').replace(/-/g, '.'))} 계산 · 지역마다 그 지역의 지난 기록과 비교한 단계예요</p>`;
+      <p class="tmp-basis">${esc(T.span(((I.kr.c || {}).v || {}).from, ((I.kr.c || {}).v || {}).to))} 계약 국토교통부 실거래 기준 · ${esc(String(I.asof || '').replace(/-/g, '.'))} 계산 · 지역마다 그 지역의 지난 기록과 비교한 단계예요</p>
+      <p class="tmp-basis tmp-vol" hidden></p>`;
+    volIdx().then(X => { const p = el.querySelector('.tmp-vol'); if (!X || !p) return; const t = X.V.line(X.IH, X.IP, 'kr'); if (t) { p.textContent = '전국 ' + t + ' (국토교통부 실거래 신고 건수, 온도 계산에는 넣지 않았어요)'; p.hidden = false; } }).catch(() => {});
     if (o.onPick) el.querySelectorAll('a[data-code]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); o.onPick(a.getAttribute('data-code')); }));
   }
 
@@ -129,6 +142,7 @@
       ${cs.length ? `<h3 class="tmp-sub">온도를 정한 실거래 숫자</h3><ul class="tmp-rows">${cs.map(c => `<li><b>${esc(c.t)}${dir(c)}</b><span class="v">${esc(c.v)}</span><small>${esc(c.s)}</small></li>`).join('')}</ul>` : ''}
       ${pd.length ? `<div class="tmp-pend"><b>신고 진행 중</b><br>${pd.map(p => esc(p.t)).join('<br>')}<br><small>계약 뒤 30일 안에 신고하므로 최근 달 숫자는 계속 늘어요. 예상 범위는 지난 신고 속도로 계산한 값이에요.</small></div>` : ''}
       ${of.length ? `<h3 class="tmp-sub">함께 보는 공식 통계·참고 <small style="font-weight:500;color:#6B7684">(온도 계산에는 넣지 않았어요)</small></h3><ul class="tmp-rows">${of.map(c => `<li><b>${esc(c.t)}</b><span class="v">${esc(c.v)}</span><small>${esc(c.s)}</small></li>`).join('')}</ul>` : ''}
+      <div class="tmp-volw" hidden></div>
       <h3 class="tmp-sub">월별 기록 <small style="font-weight:500;color:#6B7684">아파트 매매 거래 건수 · 막대 색 = 그달 온도</small></h3>
       <div class="tmp-seg" role="group" aria-label="기간 고르기"><button type="button" data-p="36" aria-pressed="false">3년</button><button type="button" data-p="120" aria-pressed="true">10년</button><button type="button" data-p="0" aria-pressed="false">전체</button></div>
       <div class="tmp-chart" id="tmpChart"><p class="tmp-basis">불러오는 중이에요</p></div>
@@ -136,6 +150,8 @@
       <div class="tmp-leg">${T.LABELS.map((x, i) => `<span><i style="background:${T.COLORS[i]}"></i>${esc(x)}</span>`).join('')}<span><i style="background:#C9CED6"></i>온도 없음(지난 기록이 짧거나 거래가 적음)</span></div>
       <p class="tmp-src">출처: ${esc(Object.values(I.src || {}).map(x => x.nm).join(' · '))}. 포털 매물 수는 쓰지 않고 공공 자료만 써요. 단계는 그 지역의 지난 기록 안에서 지금 숫자가 어디쯤인지로 정해요(구마다 기준이 달라요). 사고팔기를 권하는 정보가 아니에요.</p>
     </section>`;
+    volIdx().then(X => { const w = el.querySelector('.tmp-volw'); if (!X || !w) return; const rs = X.V.rows(X.IH, X.IP, code || 'kr'); if (!rs.length) return;
+      w.innerHTML = `<h3 class="tmp-sub">단독·다가구·분양권 거래량 <small style="font-weight:500;color:#6B7684">(최근 3개월 · 온도 계산에는 넣지 않았어요)</small></h3><ul class="tmp-rows">${rs.map(c => `<li><b>${esc(c.t)}</b><span class="v">${esc(c.v)}</span><small>${esc(c.s)}</small></li>`).join('')}</ul><p class="tmp-basis">국토교통부 실거래 신고 건수 그대로(계약 해제 거래 뺌). 거래가 늘거나 줄었다는 사실이지 값이 오르거나 내린다는 뜻은 아니에요.</p>`; w.hidden = false; }).catch(() => {});
     const F = await file(T.fileOf(I, code));
     const h = T.histOf(F, code);
     const box = el.querySelector('#tmpChart'), tip = el.querySelector('#tmpTip');
@@ -175,5 +191,5 @@
       <p class="tmp-basis">${esc(T.backtestText(I))} 같은 달 여러 구를 함께 세서 사례끼리 겹쳐요 — 숫자는 경향만 봐 주세요.</p>`;
   }
 
-  root.JDJ_TEMPV = { load, mini, overview, full, backtest, chartSvg };
+  root.JDJ_TEMPV = { load, mini, overview, full, backtest, chartSvg, volIdx };
 })(typeof window !== 'undefined' ? window : globalThis);

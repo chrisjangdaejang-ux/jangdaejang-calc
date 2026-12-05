@@ -54,10 +54,12 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=22"></script>
-<script src="../assets/guide.js?v=34"></script>
+<script src="../assets/guide.js?v=35"></script>
 <script src="../assets/llm-gateway.js?v=6"></script>
 <script src="../assets/future-core.js?v=2"></script>
-<script src="../assets/assistant-tools.js?v=6"></script>
+<script src="../assets/volume-core.js?v=1"></script>
+<script src="../assets/asst-volume.js?v=1"></script>
+<script src="../assets/assistant-tools.js?v=7"></script>
 <script src="../assets/assistant-future.js?v=4"></script>
 <script src="../assets/assistant-hybrid.js?v=8"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
@@ -389,7 +391,7 @@ body{background:var(--page)}
       llmCheck();
     }
   }
-  function hyIx() { return HYIX || (HYIX = J(RAW + 'index.json').then(function (ix) { if (!ix) { HYIX = null; return null; } HYE.months = ix.months || []; HYE.dataAt = ix.updated || ''; HYE.sggName = function (c) { return ((ix.sgg || {})[c] || {}).name || ''; }; return ix; })); }
+  function hyIx() { return HYIX || (HYIX = J(RAW + 'index.json').then(function (ix) { if (!ix) { HYIX = null; return null; } HYE.months = ix.months || []; HYE.dataAt = ix.updated || ''; HYE.sggName = function (c) { return ((ix.sgg || {})[c] || {}).name || ''; }; HYE.sggList = Object.keys(ix.sgg || {}).map(function (c) { var g = ix.sgg[c], sd = (ix.sido || []).filter(function (x) { return x.name === g.sido; })[0] || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; }); HYE.sidoList = (ix.sido || []).map(function (x) { return { name: x.name, short: x.short, id: x.id }; }); return ix; })); }
   /** 미래 계획 자료(한 번만) — 못 불러오면 그 상담만 빠지고 나머지는 그대로 */
   function futLoad() {
     if (!HYE || HYE.future.D) return Promise.resolve();

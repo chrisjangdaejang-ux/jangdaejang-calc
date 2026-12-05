@@ -1,0 +1,188 @@
+/* 단독·다가구·분양권·입주권 거래량 공용(engine docs/collab/43-volume-house-presale.md — 대표 지시 2026-12-05 17:49 '거래량이 있어야 전문적인 상담')
+   자료(공개, 엔진 scripts/volume_feed.py — 국토교통부 실거래가 공개시스템 원자료를 세기만):
+     data/house/index.json   {v, to, ok, m0, kr:{nm, t[], r[]}, sid:{sNN:{nm, t[], r[]}}, g:{시군구:{nm, sid, from, t[25], r[25]}}}   t 매매 · r 전월세(월별 건수, 마지막 칸 = to)
+     data/presale/index.json {… b[] 분양권 · i[] 입주권 …}
+     data/house/{시군구}.json   t:{n,d,g,p,pp} r:{n,j,w,dp} e:{동:{t12,t12b,r12,r12b,p36,pp36}} rt rr (최근 거래)
+     data/presale/{시군구}.json s:{b,i,p,pp} e:{동:{b12,i12,b12b,i12b}} cx:[단지 묶음] rt
+   비교 기준 달 ok = to 의 전달(계약 뒤 30일 안 신고라 가장 최근 달은 아직 늘어나는 중). 비교는 'ok 까지 최근 n개월' vs '1년 전 같은 n개월'.
+   원칙: 숫자는 파일 값 그대로(더하기·나누기만). 거래가 늘거나 줄었다는 사실만 — 값이 오른다·내린다·사라·팔라는 말 없음.
+   화면(시장 온도 assets/temp-view.js·첫 화면 오늘의 집값 소식)·내 비서 도구(assets/assistant-tools.js trade_volume)·tools/volume-test.js 가 함께 씀. window.JDJ_VOL / node require */
+(function (root) {
+  'use strict';
+  const JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { const g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+  const DATA = JB.DATA + 'data/';
+  /* 종류: f 파일 폴더 · k 월별 칸(여럿이면 더함) · nm 화면 이름 */
+  const KINDS = {
+    house: { f: 'house', k: ['t'], fk: ['t', 'n'], nm: '단독·다가구 매매' },
+    house_rent: { f: 'house', k: ['r'], fk: ['r', 'n'], nm: '단독·다가구 전월세' },
+    presale: { f: 'presale', k: ['b', 'i'], fk: ['s', 'b', 'i'], nm: '분양권·입주권' },
+    bunyang: { f: 'presale', k: ['b'], fk: ['s', 'b'], nm: '분양권' },
+    ipju: { f: 'presale', k: ['i'], fk: ['s', 'i'], nm: '입주권' }
+  };
+  const SRC = { t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' };
+  /* 시·도 id(sNN) — 엔진 common.SIDO 순서(공개 index.json sid 와 같음) */
+  const SIDO = ['서울특별시', '부산광역시', '대구광역시', '인천광역시', '전남광주통합특별시', '대전광역시', '울산광역시', '세종특별자치시', '경기도', '강원특별자치도', '충청북도', '충청남도', '전북특별자치도', '경상북도', '경상남도', '제주특별자치도'];
+  const SIDO_SHORT = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '경북', '경남', '제주'];
+  /** 시·도 이름(긴·짧은) → 'sNN' | '' */
+  function sidOf(name) { const f = String(name || '').replace(/\s/g, ''); let i = SIDO.findIndex(x => f.indexOf(x) >= 0); if (i < 0) i = SIDO_SHORT.findIndex(x => f.indexOf(x) >= 0); if (i < 0 && /전남|전라남도/.test(f)) i = 4; return i >= 0 ? `s${String(i).padStart(2, '0')}` : ''; }
+  let fetchJ = (u) => (typeof fetch === 'function' ? fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null));
+  const C = {};
+  /** 파일 받기(한 번만): f 'house'|'presale', name 'index'|시군구 코드 */
+  function load(f, name) {
+    if (!/^(house|presale)$/.test(f) || !/^(index|\d{5})$/.test(String(name))) return Promise.resolve(null);
+    const u = DATA + f + '/' + name + '.json';
+    return C[u] || (C[u] = fetchJ(u).then(j => { if (!j) delete C[u]; return j; }));
+  }
+  /** 시험·서버용: 받는 함수 바꾸기(node) */
+  function setFetch(fn) { fetchJ = fn; Object.keys(C).forEach(k => delete C[k]); }
+
+  const ymAdd = (ym, n) => { let y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6) + n; while (m > 12) { y++; m -= 12; } while (m < 1) { y--; m += 12; } return `${y}${String(m).padStart(2, '0')}`; };
+  const ymKo = ym => ym ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월` : '';
+  /** '2026년 8~10월' / '2025년 12월~2026년 2월' */
+  function span(a, b) {
+    if (!a || !b) return ymKo(a || b);
+    return a === b ? ymKo(a) : String(a).slice(0, 4) === String(b).slice(0, 4) ? `${String(a).slice(0, 4)}년 ${+String(a).slice(4)}~${+String(b).slice(4)}월` : `${ymKo(a)}~${ymKo(b)}`;
+  }
+  const n0 = v => Math.round(+v || 0).toLocaleString('ko-KR');
+  const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
+
+  /** 월별 배열 합(같은 길이, 칸 이름 여럿) */
+  function addArr(o, ks) {
+    const a = ks.map(k => o && o[k]).filter(Array.isArray); if (!a.length) return null;
+    const L = Math.max(...a.map(x => x.length)), out = new Array(L).fill(0);
+    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] += +v || 0; }); });
+    return out;
+  }
+  /** index.json 안의 지역 칸: 'kr' · 'sNN' · 시군구 5자리 */
+  function node(I, code) {
+    if (!I) return null;
+    if (!code || code === 'kr' || code === '00') return I.kr || null;
+    if (/^s\d\d$/.test(code)) return (I.sid || {})[code] || null;
+    return (I.g || {})[code] || null;
+  }
+  /** 월별 배열(마지막 칸 = to) 에서 ok 달까지 최근 n개월 vs 1년 전 같은 n개월 vs 바로 앞 n개월
+      → {now, yago, prev, pct(1년 전 대비 %, 1년 전이 0이면 null), from, to(=ok), yfrom, yto, few} */
+  function cmp(arr, to, ok, n) {
+    n = Math.max(1, Math.min(12, n || 3));
+    if (!Array.isArray(arr) || !arr.length || !to) return null;
+    const back = Math.max(0, (+String(to).slice(0, 4) * 12 + +String(to).slice(4)) - (+String(ok || to).slice(0, 4) * 12 + +String(ok || to).slice(4)));
+    const j = arr.length - 1 - back, i = j - n + 1;
+    if (i < 0) return null;
+    const sum = (a, b) => a < 0 ? null : arr.slice(a, b + 1).reduce((s, v) => s + (+v || 0), 0);
+    const now = sum(i, j), yago = sum(i - 12, j - 12), prev = sum(i - n, j - n);
+    const pct = yago ? Math.round((now - yago) / yago * 100) : null;
+    const okm = ymAdd(to, -back);
+    return { now, yago, prev, pct, n, from: ymAdd(okm, -(n - 1)), to: okm, yfrom: ymAdd(okm, -(n - 1) - 12), yto: ymAdd(okm, -12), few: (now || 0) + (yago || 0) < 10 };
+  }
+  /** 늘었어요/줄었어요/비슷해요(±10% 안) — 1년 전이 0이면 null */
+  function dirKo(c) {
+    if (!c || c.yago == null) return '';
+    if (!c.yago) return c.now ? '1년 전 같은 때는 거래가 없었어요' : '1년 전과 같이 거래가 없어요';
+    if (c.pct >= 10) return `1년 전 같은 때보다 ${c.pct}% 많아요`;
+    if (c.pct <= -10) return `1년 전 같은 때보다 ${-c.pct}% 적어요`;
+    return '1년 전 같은 때와 비슷해요';
+  }
+  const pctTxt = c => c && c.pct != null ? `${c.pct > 0 ? '+' : c.pct < 0 ? '−' : ''}${Math.abs(c.pct)}%` : '-';
+
+  /** 지역 요약 한 줄(시장 온도 mini·지역 분석) — IH/IP = house·presale index.json. 자료가 없으면 '' */
+  function line(IH, IP, code, n) {
+    n = n || 3;
+    const parts = [];
+    const h = node(IH, code), p = node(IP, code);
+    const ch = h && cmp(h.t, IH.to, IH.ok, n), cp = p && cmp(addArr(p, ['b', 'i']), IP.to, IP.ok, n);
+    if (ch) parts.push(`단독·다가구 매매 ${n0(ch.now)}건(1년 전 ${n0(ch.yago)}건)`);
+    if (cp && (cp.now || cp.yago)) parts.push(`분양권·입주권 ${n0(cp.now)}건(1년 전 ${n0(cp.yago)}건)`);
+    if (!parts.length) return '';
+    return `최근 ${n}개월(${span((ch || cp).from, (ch || cp).to)}) ${parts.join(' · ')}`;
+  }
+  /** 지역 상세 줄(시장 온도 전체 칸) → [{t, v, s}] */
+  function rows(IH, IP, code, n) {
+    n = n || 3;
+    const out = [];
+    const h = node(IH, code), p = node(IP, code);
+    const put = (I, arr, nm) => { const c = arr && cmp(arr, I.to, I.ok, n); if (c && (c.now || c.yago)) out.push({ t: nm, v: `${n0(c.now)}건`, s: `${span(c.from, c.to)} 계약 · ${dirKo(c)}(1년 전 ${n0(c.yago)}건)${c.few ? ' · 거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : ''}` }); };
+    if (h) { put(IH, h.t, '단독·다가구 매매'); put(IH, h.r, '단독·다가구 전월세'); }
+    if (p) { put(IP, p.b, '아파트 분양권 전매'); put(IP, p.i, '아파트 입주권 전매'); }
+    return out;
+  }
+
+  /* ---------- 내 비서 거래량 조회(assistant-tools trade_volume) ---------- */
+  /** 문장 속 동 이름 → 파일 e 의 열쇠(가장 긴 것) */
+  function dongIn(text, file) {
+    const f = String(text || '').replace(/\s/g, ''); let best = '';
+    Object.keys((file && file.e) || {}).forEach(d => {
+      const bare = d.replace(/(동|가|리|읍|면)$/, '').replace(/\d+$/, '');
+      if ((f.indexOf(d) >= 0 || (bare.length >= 2 && f.indexOf(bare + '동') >= 0)) && d.length > best.length) best = d;
+    });
+    return best;
+  }
+  /** 문장 → 종류(house·house_rent·presale·bunyang·ipju) 또는 '' */
+  function kindOf(text) {
+    const f = String(text || '').replace(/\s/g, '');
+    const b = /분양권/.test(f), i = /입주권/.test(f);
+    if (b && !i) return 'bunyang';
+    if (i && !b) return 'ipju';
+    if (b || i || /전매/.test(f)) return 'presale';
+    if (/(단독|다가구|단독주택|주택매매)/.test(f)) return /(전세|월세|전월세|임대|세입자)/.test(f) ? 'house_rent' : 'house';
+    return '';
+  }
+  /** 거래량 조회 — o {kind, code(시군구 5자리 | 'sNN' | 'kr'), dong, months} · 돌려줌 { ok, value, basis, asOf, assume, src } (assistant-tools 결과 모양) */
+  async function query(o) {
+    o = o || {};
+    const K = KINDS[o.kind]; if (!K) return { ok: false, why: 'args', need: ['kind'] };
+    const n = Math.max(1, Math.min(12, o.months || 3));
+    const code = o.code || 'kr';
+    const I = await load(K.f, 'index');
+    if (!I) return { ok: false, why: 'nodata' };
+    const nd = node(I, code);
+    const nm = nd ? nd.nm : '';
+    let arr = null, F = null, dong = '', dsum = null;
+    if (/^\d{5}$/.test(code)) {
+      F = await load(K.f, code);
+      if (!F && !nd) return { ok: false, why: 'noregion', value: { code } };
+      if (F) {
+        const base = K.fk[0] === 's' ? F.s : F[K.fk[0]];
+        arr = K.fk.length > 2 ? addArr(base, K.fk.slice(1)) : base && base[K.fk[1]];
+        if (o.dong) { dong = F.e && F.e[o.dong] ? o.dong : dongIn(o.dong, F); }
+      }
+    }
+    if (!arr) { if (!nd) return { ok: false, why: 'noregion', value: { code } }; arr = addArr(nd, K.k); }
+    const to = (F && F.to) || I.to, ok = (F && F.ok) || I.ok;
+    const c = cmp(arr, to, ok, n);
+    if (!c) return { ok: false, why: 'nodata' };
+    const area = nm || (F && F.nm) || '전국';
+    /* 동: 최근 12개월 vs 그 전 12개월(동 칸이 그 기간만 있음) */
+    if (dong && F && F.e[dong]) {
+      const e = F.e[dong];
+      const ks = K.f === 'house' ? (o.kind === 'house_rent' ? ['r12', 'r12b'] : ['t12', 't12b']) : o.kind === 'bunyang' ? [['b12'], ['b12b']] : o.kind === 'ipju' ? [['i12'], ['i12b']] : [['b12', 'i12'], ['b12b', 'i12b']];
+      const g = k => Array.isArray(k) ? k.reduce((s, x) => s + (+e[x] || 0), 0) : +e[k] || 0;
+      const now = g(ks[0]), yago = g(ks[1]);
+      dsum = { dong, now, yago, pct: yago ? Math.round((now - yago) / yago * 100) : null, from: ymAdd(ok, -11), to: ok, p36: e.p36 != null ? e.p36 : null, pp36: e.pp36 != null ? e.pp36 : null };
+    }
+    const monthly = [];
+    for (let k = Math.min(12, arr.length) - 1; k >= 0; k--) { const idx = arr.length - 1 - k; monthly.push([ymAdd(to, -k), arr[idx]]); }
+    /* 가운데 거래가(시군구 파일만 — 최근 n개월 월별 가운데값 중 가장 최근 값) */
+    let med = null;
+    if (F && o.kind !== 'house_rent') {
+      const P = K.f === 'house' ? F.t : F.s, back = Math.max(0, (+String(to).slice(0, 4) * 12 + +String(to).slice(4)) - (+String(ok).slice(0, 4) * 12 + +String(ok).slice(4)));
+      for (let k = 0; k < n + 2 && P && P.p; k++) { const v = P.p[P.p.length - 1 - back - k]; if (v != null) { med = { v, pp: P.pp ? P.pp[P.pp.length - 1 - back - k] : null, ym: ymAdd(ok, -k) }; break; } }
+    }
+    const recent = F ? (F.rt || []).filter(r => K.f === 'house' ? o.kind !== 'house_rent' : (o.kind === 'presale' || (o.kind === 'bunyang' ? r[7] === '분' : r[7] === '입'))).filter(r => !dong || r[1] === dong).slice(0, 3)
+      .map(r => K.f === 'house' ? { date: r[0], dong: r[1], type: r[2], area: r[4], land: r[5], amt: r[7] } : { date: r[0], dong: r[1], apt: r[2], area: r[4], floor: r[5], amt: r[6], kind: r[7] === '입' ? '입주권' : '분양권' }) : [];
+    const rrent = F && o.kind === 'house_rent' ? (F.rr || []).filter(r => !dong || r[1] === dong).slice(0, 3).map(r => ({ date: r[0], dong: r[1], type: r[2], area: r[3], dep: r[4], rent: r[5] })) : [];
+    const tk = o.kind === 'ipju' ? x => x.i12 : o.kind === 'bunyang' ? x => x.b12 : x => x.b12 + x.i12;   // 물어본 종류 거래가 많은 단지 순
+    const top = F && K.f === 'presale' ? (F.cx || []).filter(x => (!dong || x.e === dong) && tk(x) > 0).sort((a, b) => tk(b) - tk(a)).slice(0, 3).map(x => ({ apt: x.a, dong: x.e, b12: x.b12, i12: x.i12 })) : [];
+    const value = { kind: o.kind, kindKo: K.nm, area, code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
+      say: dirKo(c), monthly, med, recent: recent.concat(rrent), top, dongSum: dsum };
+    const basis = [`${area} ${K.nm} ${span(c.from, c.to)} 계약 ${n0(c.now)}건 — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`];
+    if (dsum) basis.push(`${dong} 최근 12개월(${span(dsum.from, dsum.to)}) ${n0(dsum.now)}건 — 그 전 12개월 ${n0(dsum.yago)}건`);
+    if (med) basis.push(`가운데 거래가 ${won(med.v)}(${ymKo(med.ym)} 계약${K.f === 'presale' ? ', 크기 섞임' : ', 집 크기 섞임'})`);
+    return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String((F && F.v) || I.v || '').replace(/-/g, '.')})`,
+      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
+      src: [SRC] };
+  }
+
+  const API = { DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, query };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_VOL = API;
+})(typeof window !== 'undefined' ? window : globalThis);

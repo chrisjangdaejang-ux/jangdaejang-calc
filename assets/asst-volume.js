@@ -1,0 +1,90 @@
+/* 내 비서·길잡이 '거래량' 상담(engine docs/collab/43 — 대표 지시 2026-12-05 17:49 "단독·다가구주택, 분양권·입주권 거래량이 있어야 전문적인 상담이 가능하다")
+   "이 동네 분양권 거래 늘었어요?" · "마포구 단독주택 거래량" · "강남 다가구 전월세 거래 많아요?" 같은 문장 → 정해진 순서로 바로 답(비용 0원, 바깥 전송 없음)
+     ① 종류(분양권·입주권·둘 다·단독·다가구 매매·전월세) ② 지역(시·군·구 → 없으면 시·도 → 없으면 전국) ③ 동(그 시·군·구 자료에 있는 동 이름) ④ 기간(최근 n개월, 기본 3)
+     → assets/volume-core.js query(국토교통부 실거래 신고 건수 그대로): 최근 n개월 vs 1년 전 같은 때 · 동 최근 12개월 · 가운데 거래가 · 최근 거래 · 분양권 많은 단지
+   원칙: 거래가 늘고 줄었다는 사실만. 값이 오른다·내린다·사라·팔라는 말 없음. 세금·자격·전매 제한 질문은 가로채지 않음(길잡이 그대로).
+   화면 모양: 길잡이 카드(assets/guide.js miniCard — head·ex·nums·ex2·asOf) · 혼합 비서(assets/assistant-hybrid.js html kind 'card') 둘 다 만들어 줌.
+   window.JDJ_AVOL / node require — 시험 tools/volume-test.js · 채점 tools/assistant-eval/cases-volume.json */
+(function (root) {
+  'use strict';
+  const VOL = () => root.JDJ_VOL || (typeof require === 'function' ? require('./volume-core.js') : null);
+  const flat = s => String(s || '').replace(/\s/g, '');
+  const VOLW = /(거래|팔렸|팔리|건수|몇\s*건|활발|뜸|늘었|늘어|줄었|줄어|많아|많이|많나|적어|적나|분위기|동향|움직임|추이|매매량|손바뀜)/;
+  /* 세금·자격·전매 제한·대출·청약 신청 같은 고민은 길잡이 몫 */
+  const NOT = /(양도세|취득세|종부세|재산세|세금|비과세|자격|가점|당첨|대출|청약\s*(넣|신청|해도)|조합원|분담금|감정\s*평가|이주비|다물권|명의|전매\s*(제한|가능|금지|풀|돼|되나|할\s*수)|언제부터\s*팔|증여|상속|계약서|등기|사기)/;
+  /** 거래량 질문인지 → 종류 이름 또는 '' */
+  function detect(text) {
+    const t = String(text || '').trim(), V = VOL(); if (!V || t.length < 4 || t.length > 300) return '';
+    const k = V.kindOf(t); if (!k) return '';
+    if (NOT.test(t)) return '';
+    return VOLW.test(t) ? k : '';
+  }
+  /** 문장 속 기간(개월) — 없으면 3 */
+  function monthsOf(text) {
+    const f = flat(text);
+    const m = /(\d{1,2})개월/.exec(f); if (m && +m[1] >= 1 && +m[1] <= 12) return +m[1];
+    if (/(1년|일년|한해|작년대비|올해)/.test(f)) return 12;
+    if (/(반년|6달|여섯달)/.test(f)) return 6;
+    return 3;
+  }
+  /** 답 만들기. E: { G(guide-core), VOL?, ctx:{sgg, sido} } → { kind, r(query 결과), card, hy, links } | null */
+  async function answer(text, E) {
+    const V = (E && E.VOL) || VOL(), kind = detect(text); if (!V || !kind) return null;
+    const ctx = (E && E.ctx) || { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] };
+    const G = E && E.G, ex = G && G.extract ? G.extract(text, ctx) : null;
+    let code = ex && ex.region && ex.region.code ? ex.region.code : '';
+    if (!code) { const s = V.sidOf(text); if (s) code = s; }
+    /* 지역을 못 찾았는데 '○○동'·'이 동네'처럼 특정 동네를 가리키면 전국 숫자 대신 되묻기(같은 동 이름이 여러 지역에 있어서) */
+    if (!code) {
+      const f = flat(text), dw = /([가-힣]{1,5}\d?동)(?!네)/.exec(String(text || '').replace(/(이동|동네|동향|동안|움직|변동|자동)/g, ' '));
+      if (dw || /(이|우리|저|그|요|여기)동네|여기|이지역|우리지역|이근처|우리구/.test(f)) {
+        const w = dw ? dw[1] : '';
+        return { kind, ask: { key: 'region', t: w ? `‘${w}’이 어느 구·시에 있는 동인가요? ‘강남구 ${w}’처럼 함께 적어 주세요.` : '어느 동네가 궁금하세요? ‘마포구’, ‘성북구 장위동’처럼 구·동 이름을 적어 주세요.',
+          why: '이걸 여쭤보는 이유: 같은 동 이름이 여러 지역에 있고 동네마다 거래 숫자가 크게 달라서, 맞는 지역을 알아야 정확한 숫자를 보여 드려요' }, card: null, links: [] };
+      }
+    }
+    let dong = '';
+    if (/^\d{5}$/.test(code)) { const F = await V.load(V.KINDS[kind].f, code); dong = F ? V.dongIn(text, F) : ''; }
+    const n = monthsOf(text);
+    const r = await V.query({ kind, code: code || 'kr', dong, months: n });
+    if (!r || !r.ok) return { kind, r, card: { head: '거래량 자료를 아직 불러오지 못했어요', ex: '잠시 뒤 다시 물어봐 주세요. 국토교통부 실거래 신고 자료로 매일 새로 세요.', nums: [] }, links: [], hy: null };
+    const v = r.value, W = V.won, N = V.n0;
+    const where = `${v.area}${v.dong ? ' ' + v.dong : ''}`;
+    const nums = [{ k: `${v.dong ? v.area + ' ' : ''}최근 ${v.months}개월(${V.span(v.from, v.to)})`, v: `${N(v.now)}건` }, { k: '1년 전 같은 때', v: `${N(v.yago)}건` }];
+    if (v.dongSum) nums.push({ k: `${v.dong} 최근 12개월`, v: `${N(v.dongSum.now)}건`, s: `그 전 12개월 ${N(v.dongSum.yago)}건` });
+    if (v.med && v.med.v) nums.push({ k: `가운데 거래가(${V.ymKo(v.med.ym)})`, v: W(v.med.v), s: kind === 'house' ? '집 크기 섞임' : '평형 섞임' });
+    else nums.push({ k: `그 앞 ${v.months}개월`, v: `${N(v.prev)}건` });
+    const ex2 = v.top && v.top.length ? v.top.map(x => [`${x.apt}(${x.dong})`, `최근 12개월 분양권 ${N(x.b12)}건 · 입주권 ${N(x.i12)}건`])
+      : (v.recent || []).map(x => [`${String(x.date).slice(0, 4)}.${String(x.date).slice(4, 6)}.${String(x.date).slice(6, 8)} ${x.dong}${x.apt ? ' ' + x.apt : x.type ? ' ' + x.type : ''}`, x.dep != null ? `보증금 ${W(x.dep)}${x.rent ? ` · 월세 ${N(x.rent)}만 원` : ''}` : `${W(x.amt)}${x.kind ? ` · ${x.kind}` : ''}`]);
+    const say = `${v.area} ${v.kindKo} 거래는 ${V.span(v.from, v.to)} 계약 ${N(v.now)}건으로, ${v.say}.`
+      + (v.dongSum ? ` ${v.dong}만 보면 최근 12개월 ${N(v.dongSum.now)}건(그 전 12개월 ${N(v.dongSum.yago)}건)이에요.` : '')
+      + (v.few ? ' 거래가 적어 한두 건으로도 비율이 크게 바뀌어요.' : '')
+      + ' 거래가 늘거나 줄었다는 사실이지, 값이 오르거나 내린다는 뜻은 아니에요.'
+      + (code ? '' : ' 구·동 이름을 함께 적어 주시면 그 동네 숫자로 보여 드려요.');
+    const asOf = `국토교통부 실거래 신고 기준 · ${r.asOf}`;
+    const links = [];
+    const T = root.JDJ_TEMP;
+    links.push({ t: `${v.area === '전국' ? '전국' : v.area} 시장 온도 보기`, href: T && T.pageUrl ? T.pageUrl(code || 'kr') : 'temp/' + (code ? '?g=' + encodeURIComponent(code) : '') });
+    if (kind === 'ipju' || kind === 'presale') links.push({ t: '재개발 구역 보기', href: 'redev/' });
+    if (kind === 'house' || kind === 'house_rent') links.push({ t: '빌라·주택 보기', href: 'villa/' });
+    links.push({ t: '국토교통부 실거래가 공개시스템', href: V.SRC.url, ext: 1 });
+    const card = { head: `${where} ${v.kindKo} 거래량`, ex: say, nums: nums.slice(0, 4), ex2: ex2.slice(0, 3), asOf };
+    const hy = { kind: 'card', tag: '거래량', head: card.head, nums: nums.slice(0, 4).map(x => ({ k: x.k, v: x.v, s: x.s })), asOf: [r.asOf], assume: r.assume, src: r.src };
+    return { kind, r, card, hy, say, links, code: code || 'kr' };
+  }
+  /** 되물은 뒤 이어지는 답(지역만 적음)을 앞 질문과 합치기: '강남구' + '논현동 단독주택 거래 늘었나요?' */
+  function follow(prevQ, text) { return `${String(text || '').trim()} ${String(prevQ || '').trim()}`.trim(); }
+  /** 혼합 비서 경로(assistant-hybrid handle 맨 앞): 거래량 질문이면 { msgs, hst, trace } */
+  async function maybe(text, hst, E) {
+    if (!detect(text)) return null;
+    const A = await answer(text, E); if (!A) return null;
+    if (A.ask) return { msgs: [{ who: 'bot', hy: { kind: 'ask', t: A.ask.t, why: A.ask.why } }], hst: null, trace: { local: 'volume', kind: A.kind, ask: 'region' } };
+    const msgs = [{ who: 'bot', hy: { kind: 'lead', t: A.say || A.card.ex } }];
+    if (A.hy) msgs.push({ who: 'bot', hy: A.hy });
+    msgs.push({ who: 'bot', hy: { kind: 'next', head: '더 볼 곳', links: A.links.filter(l => !l.ext).map(l => ({ t: l.t, href: l.href })) } });
+    return { msgs, hst: null, trace: { local: 'volume', kind: A.kind, tools: ['trade_volume'] } };
+  }
+  const API = { detect, answer, maybe, follow, monthsOf, NOT, VOLW };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_AVOL = API;
+})(typeof window !== 'undefined' ? window : globalThis);

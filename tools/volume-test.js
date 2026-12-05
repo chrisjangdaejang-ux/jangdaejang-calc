@@ -1,0 +1,93 @@
+/* 단독·다가구·분양권·입주권 거래량 자동 검증(engine docs/collab/43 — 대표 12/5 17:49) — 실행: node tools/volume-test.js </dev/null
+   ① assets/volume-core.js: 월별 비교(끝 달 = 신고가 거의 끝난 달), 늘었어요/줄었어요 문장, 지역 칸, 시·도 이름, 동 찾기, 조회 결과 모양
+   ② assets/asst-volume.js: 거래량 질문만 받음(세금·전매 제한·대출은 길잡이 몫), 지역 되묻기, 이어지는 답 합치기
+   ③ 내 비서 도구 trade_volume(assets/assistant-tools.js): 허용 목록·인자·결과, 서버 허용 목록(tools/agent-backend.gs)
+   ④ 화면 연결: 시장 온도(temp-view mini·full·overview)·첫 화면 오늘의 집값 소식·길잡이(guide.js)·내 비서 화면, 버전 번호·서비스 워커
+   자료: tools/fixtures/volume.json(엔진 scripts/volume_feed.py 실제 출력 일부) */
+'use strict';
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const V = require('../assets/volume-core.js'), AV = require('../assets/asst-volume.js'), TL = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js');
+const FX = JSON.parse(rd('tools/fixtures/volume.json'));
+V.setFetch(async u => { const m = /data\/(house|presale)\/(\w+)\.json/.exec(u); return m && FX[m[1]] ? FX[m[1]][m[2]] || null : null; });
+const CTX = JSON.parse(rd('tools/guide-eval/ctx.json'));
+let pass = 0, fail = 0;
+function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info).slice(0, 300)); } }
+
+(async () => {
+  /* ① 계산 */
+  const arr = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 9];   // 25달, 마지막(to) = 신고 중
+  const c = V.cmp(arr, '202611', '202610', 3);
+  check('비교: 끝 달(신고 중) 빼고 ok 달까지 3개월', c.now === 6 && c.yago === 3 && c.prev === 6 && c.to === '202610' && c.from === '202608', c);
+  check('비교: 1년 전 대비 %', c.pct === 100 && V.dirKo(c) === '1년 전 같은 때보다 100% 많아요', [c.pct, V.dirKo(c)]);
+  check('비교: ±10% 안은 비슷해요', V.dirKo({ now: 105, yago: 100, pct: 5 }) === '1년 전 같은 때와 비슷해요');
+  check('비교: 1년 전 0건이면 비율 없음', V.cmp([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], '202611', '202610', 3).pct === null);
+  check('비교: 앞이 모자라면 null', V.cmp([1, 2], '202611', '202610', 3) === null);
+  check('비교: 거래가 적으면 few', c.few === true && V.cmp(arr.map(x => x * 10), '202611', '202610', 3).few === false);
+  check('시·도 이름 → sNN', V.sidOf('서울 분양권') === 's00' && V.sidOf('경기도') === 's08' && V.sidOf('제주특별자치도') === 's15' && V.sidOf('없는곳') === '');
+  check('종류 고르기', V.kindOf('분양권 거래') === 'bunyang' && V.kindOf('입주권') === 'ipju' && V.kindOf('분양권 입주권') === 'presale' && V.kindOf('다가구 전월세') === 'house_rent' && V.kindOf('단독주택 매매') === 'house' && V.kindOf('아파트 거래') === '');
+  const HI = FX.house.index, PI = FX.presale.index;
+  check('index: 시군구 칸 25달·전국·시도 칸', HI.g['11680'].t.length === 25 && Array.isArray(HI.kr.t) && HI.sid.s00 && PI.sid.s08);
+  const ln = V.line(HI, PI, '11440');
+  check('지역 한 줄(시장 온도 mini)', /^최근 3개월\(\d{4}년 \d{1,2}~\d{1,2}월\) 단독·다가구 매매 \d+건\(1년 전 \d+건\) · 분양권·입주권 \d+건\(1년 전 \d+건\)$/.test(ln), ln);
+  const rs = V.rows(HI, PI, 'kr');
+  check('지역 상세 줄 4개(전국)', rs.length === 4 && rs.every(r => /건$/.test(r.v) && /계약/.test(r.s)), rs);
+  check('동 찾기', V.dongIn('아현동 분양권', FX.presale['11440']) === '아현동' && V.dongIn('마포구', FX.presale['11440']) === '');
+  const q = await V.query({ kind: 'bunyang', code: '11440', dong: '아현동' });
+  check('조회: 마포구 분양권(따로 더한 값 5·36)', q.ok && q.value.now === 5 && q.value.yago === 36, q.value);
+  check('조회: 동 최근 12개월(아현동 11·2)', q.value.dongSum && q.value.dongSum.now === 11 && q.value.dongSum.yago === 2, q.value.dongSum);
+  check('조회: 근거·기준일·출처·가정', q.basis.length >= 2 && /계약까지/.test(q.asOf) && q.src[0].url === 'https://rt.molit.go.kr/' && q.assume.some(a => /오르거나 내린다는 뜻이 아니/.test(a)));
+  check('조회: 분양권만 물으면 최근 거래도 분양권만', q.value.recent.every(r => r.kind === '분양권'));
+  const qi = await V.query({ kind: 'ipju', code: '11290', months: 12 });
+  check('조회: 입주권 많은 단지 순(입주권 0건 단지 뺌)', qi.ok && qi.value.top.every(x => x.i12 > 0) && qi.value.top.every((x, i, a) => !i || a[i - 1].i12 >= x.i12), qi.value.top);
+  check('조회: 시·도·전국', (await V.query({ kind: 'house_rent', code: 's00' })).value.now === 33235 && (await V.query({ kind: 'house' })).value.area === '전국');
+  check('조회: 없는 종류는 되묻기', (await V.query({ kind: 'apt' })).ok === false);
+
+  /* ② 대화 */
+  for (const t of ['마포구 분양권 거래 늘었어요?', '강남 다가구 전월세 거래 많아요?', '성북구 입주권 거래 몇 건이에요', '단독주택 거래량 어때요'])
+    check(`거래량 질문: ${t}`, !!AV.detect(t));
+  for (const t of ['분양권 양도세 얼마예요?', '입주권 전매 제한 언제 풀려요?', '다가구 주택 사려는데 대출 얼마나 나와요?', '분양권 취득세', '입주권 자격 되나요', '아파트 거래 늘었어요?'])
+    check(`거래량 아님: ${t}`, !AV.detect(t));
+  const E = { G, ctx: { sgg: CTX.sgg, sido: CTX.sido }, VOL: V };
+  const a1 = await AV.answer('아현동 분양권 거래 늘었어요?', E);
+  check('답: 동네 이름 → 구 + 동', a1 && a1.card && /마포구 아현동/.test(a1.card.head) && a1.card.nums.length <= 4 && /국토교통부/.test(a1.card.asOf), a1 && a1.card);
+  check('답: 사실만(오른다·내린다·사라·팔라 없음)', !/(오릅니다|내립니다|오를 거|떨어질 거|사세요|파세요|매수하세요|매도하세요|추천)/.test(JSON.stringify(a1.card)));
+  const a2 = await AV.answer('논현동 단독주택 거래 늘었나요?', E);
+  check('답: 구를 모르는 동은 되묻기(이유 한 줄)', a2 && a2.ask && /논현동/.test(a2.ask.t) && /이걸 여쭤보는 이유/.test(a2.ask.why), a2);
+  const a3 = await AV.answer(AV.follow('논현동 단독주택 거래 늘었나요?', '강남구'), E);
+  check('답: 되물은 뒤 지역을 합쳐 답', a3 && a3.card && /강남구 논현동/.test(a3.card.head), a3 && a3.card);
+  const a4 = await AV.answer('분양권 거래량 요즘 어때요?', E);
+  check('답: 지역 없으면 전국 + 구·동 안내', a4 && /전국/.test(a4.card.head) && /구·동 이름/.test(a4.card.ex));
+  check('기간 읽기', AV.monthsOf('6개월 동안') === 6 && AV.monthsOf('1년 동안') === 12 && AV.monthsOf('요즘') === 3);
+  const mh = await AV.maybe('마포구 분양권 거래 늘었어요?', null, E);
+  check('혼합 비서 모양(lead·card·next)', mh && mh.msgs.map(m => m.hy.kind).join(',') === 'lead,card,next');
+
+  /* ③ 도구 */
+  check('도구: trade_volume 허용 목록', TL.NAMES.indexOf('trade_volume') >= 0);
+  check('도구: 인자 확인(종류 필수·기간 1~12)', !TL.checkCall({ tool: 'trade_volume', args: {} }).ok && !TL.checkCall({ tool: 'trade_volume', args: { kind: 'house', months: 24 } }).ok && TL.checkCall({ tool: 'trade_volume', args: { kind: 'ipju', code: '11290', months: 12 } }).ok);
+  const TE = { G, sggList: CTX.sgg, sidoList: CTX.sido, VOL: V };
+  const t1 = await TL.run({ tool: 'trade_volume', args: { kind: 'house', region: '강남구' } }, TE);
+  check('도구: 구 이름 → 강남구 9·16건', t1.ok && t1.value.code === '11680' && t1.value.now === 9 && t1.value.yago === 16, t1.value);
+  const t2 = await TL.run({ tool: 'trade_volume', args: { kind: 'bunyang', region: '없는동네' } }, TE);
+  check('도구: 모르는 지역은 되묻기(이유 줄)', !t2.ok && t2.need[0] === 'region' && /이걸 여쭤보는 이유/.test((t2.ask || {}).why || ''), t2);
+  const gs = rd('tools/agent-backend.gs');
+  check('서버(v88): 허용 도구·지시문 11', /const LLM_TOOL_NAMES = \[[^\]]*'trade_volume'/.test(gs) && /'11\. 단독·다가구[^']*trade_volume/.test(gs));
+
+  /* ④ 화면 연결·버전 */
+  const tv = rd('assets/temp-view.js');
+  check('시장 온도: mini·full·overview 에 거래량 줄(온도 계산엔 안 넣음)', /tmp-vol/.test(tv) && /tmp-volw/.test(tv) && (tv.match(/volIdx\(\)\.then/g) || []).length === 3 && /온도 계산에는 넣지 않았어요/.test(tv));
+  const home = rd('index.html');
+  check('첫 화면 오늘의 집값 소식: 전국 거래량 한 줄', /id="t3Vol"/.test(home) && /assets\/volume-core\.js\?v=1/.test(home) && /VC\.line\(IH, IPr, 'kr'\)/.test(home));
+  const gd = rd('assets/guide.js');
+  check('길잡이: 거래량 질문을 안내 카드 다음·혼합 경로 앞에서 받음', gd.indexOf('JDJ_AVOL.detect(volQ)') > gd.indexOf('C().infoAnswer(t)') && gd.indexOf('JDJ_AVOL.detect(volQ)') < gd.indexOf('if (o.hybrid && t && qv === undefined)'));
+  const as = rd('assistant/index.html');
+  check('내 비서 화면: 거래량 부품·지역 목록', /volume-core\.js\?v=1/.test(as) && /asst-volume\.js\?v=1/.test(as) && /HYE\.sggList = /.test(as));
+  const sw = rd('sw.js');
+  check('서비스 워커: 새 파일·바뀐 버전', sw.includes("'./assets/volume-core.js?v=1'") && sw.includes("'./assets/asst-volume.js?v=1'") && sw.includes("'./assets/temp-view.js?v=2'") && sw.includes("'./assets/guide.js?v=35'"));
+  const vers = new Set(); (function walk(d) { for (const f of fs.readdirSync(path.join(ROOT, d))) { if (/^(node_modules|\.git|tools)$/.test(f)) continue; const p = path.join(d, f), st = fs.statSync(path.join(ROOT, p)); if (st.isDirectory()) walk(p); else if (/\.(html|js)$/.test(f)) (rd(p).match(/volume-core\.js\?v=\d+/g) || []).forEach(x => vers.add(x)); } })('.');
+  check('volume-core.js 버전이 모든 곳에서 같음', vers.size === 1, [...vers]);
+  const NEW = rd('assets/volume-core.js') + rd('assets/asst-volume.js');
+  check('새 파일: 다른 서비스 이름 없음', !/(호갱|직방|아실|리치고|밸류맵|네이버|다방|부동산114)/.test(NEW));
+  console.log(`거래량 시험 ${pass}/${pass + fail}`);
+  process.exit(fail ? 1 : 0);
+})();
