@@ -590,12 +590,20 @@
       for (const a of hit) for (const b of hit) if (a !== b && b.indexOf(a) >= 0) { const w = sc.kw.find(x => String(x[0]).toLowerCase() === a); if (w) { s -= w[1]; break; } }
       if (s > 0) list.push({ id: sc.id, score: s, pri: sc.pri ? 1 : 0 });
     }
+    /* 문장 모양 가산(engine #141 · ChatGPT 사용자 질문 v2): 낱말 하나로는 갈리지 않는 세 가지 고민
+       ① 금액 + 대출 + 추천·후보·목록 = 예산형 추천 단지(대출 한도만 묻는 말은 제외)
+       ② 지역 + 단지·아파트 + 찾기·검색·보기 + 조건(억·평·㎡·년) = 조건으로 단지 찾기
+       ③ 이사 + 체크리스트·챙길 일·준비·전후 = 이사 준비 일정 */
+    const H = N.hay, slots = extract(text, ctx), add = (id, v) => { const e = list.find(x => x.id === id); if (e) e.score += v; else list.push({ id, score: v, pri: 0 }); };
+    if (/\d+억/.test(H) && /대출|담보|주담대/.test(H) && /추천|후보|리스트|목록|괜찮은곳/.test(H) && !/한도|얼마까지|얼마나빌|dsr|ltv|빌라|재개발|오피스텔|상가/.test(H)) add('budget_apts', 8);
+    if (slots.region && /단지|아파트/.test(H) && /찾|검색|보여|보고싶|리스트|목록/.test(H) && /\d+(억|평|㎡|년)/.test(H) && !/대출|담보|추천|학교|학군|출퇴근|통근|재개발|재건축|전세|월세|청약|세금|양도|취득/.test(H)) add('find_home', 6);
+    if (/이사|이삿날|공과금/.test(H) && /체크리스트|챙길|챙겨|준비|전후|무엇부터|뭐부터|공과금|이삿날/.test(H) && !/전세사기|등기부|확정일자|대항력|돌려받|견적만/.test(H)) add('move_time', 6);
     list.sort((a, b) => b.score - a.score || b.pri - a.pri);
     /* 상가·창고·공장·빌딩 질문은 주거용 찾기·출퇴근·재개발 예산 고민으로 보내지 않음(engine #168 대본: 잘못 보내기가 못 알아듣기보다 나쁨) */
     if (NONRES.test(N.hay) && !/아파트|빌라|오피스텔|주택|전세|청약/.test(N.hay.replace(/(아파트)?단지내상가/g, '상가'))) for (let i = list.length - 1; i >= 0; i--) if (RES_ONLY.indexOf(list[i].id) >= 0) list.splice(i, 1);
     const top = list[0] && list[0].score >= MIN ? list[0] : null;
     const alts = top ? list.slice(1).filter(x => x.score >= MIN && x.score >= top.score - 1).slice(0, 2) : list.filter(x => x.score >= 2).slice(0, 3);
-    return { top, alts, scores: list.slice(0, 6), slots: extract(text, ctx), norm: N };
+    return { top, alts, scores: list.slice(0, 6), slots, norm: N };
   }
 
   /* ---------- 질문 순서 ---------- */

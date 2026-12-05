@@ -541,6 +541,11 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
    ['두 집 다 팔 생각인데 어느 집 먼저 정리할까', null],
    ['무주택자가 지금 집 사도 괜찮을까', 'buy_when'], ['올해 아파트 구입할까 내년에 구입할까', 'buy_when'], ['내 자금으로 집 살 수 있는 범위 계산 부탁', 'budget']]
     .forEach(([q, want]) => check(`회귀 v2: '${q}' → ${want || '(갈아타기 아님)'}`, want ? cl(q) === want : cl(q) !== 'switch_order', G.classify(q, DN, CTXn).scores));
+  /* ChatGPT 사용자 질문 v2(12/6): 문장 모양 가산 — 금액+대출+추천 = 예산형 추천 단지, 지역+조건+찾기 = 단지 찾기, 이사+챙길 일 = 이사 준비(낱말 하나로 갈리지 않던 것) */
+  [['현금 9억에 담보대출 받아서 서울 추천 단지', 'budget_apts'], ['자기자본 5억이랑 대출로 살 서울 아파트 후보 목록', 'budget_apts'], ['현금 5억이면 대출 한도 얼마까지 나와', 'loan_limit'],
+   ['마포구 84㎡ 12억 이하 아파트 검색', 'find_home'], ['송파구 30평대 15억 미만 단지 보여줘', 'find_home'],
+   ['다음 달 이사인데 챙길 일 정리해줘', 'move_time'], ['이삿날 전후 준비할 것', 'move_time'], ['전입신고하고 확정일자 받는 순서', 'contract_check']]
+    .forEach(([q, want]) => check(`회귀 v2-모양: '${q}' → ${want}`, cl(q) === want, G.classify(q, DN, CTXn).scores));
   check('회귀: \'은마 팔고 잠실 엘스로 갈아타고 싶어요\'·\'지금 집 팔고 잠실로 옮겨 가려는데\' → 갈아타기', cl('은마 팔고 잠실 엘스로 갈아타고 싶어요') === 'switch_order' && cl('지금 집 팔고 잠실로 옮겨 가려는데') === 'switch_order');
   check('회귀: 대표 고민 제목 \'가진 아파트를 언제 팔고, 무엇을 살까요?\'는 그대로 언제 팔까', cl('가진 아파트를 언제 팔고, 무엇을 살까요?') === 'sell_when');
   {
