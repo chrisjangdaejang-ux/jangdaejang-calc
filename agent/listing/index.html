@@ -26,6 +26,8 @@
 <script src="../../tax/adjusted-areas.js?v=4"></script>
 <script src="../../assets/pro-report.js?v=7"></script>
 <script src="../../assets/broker-tools.js?v=7"></script>
+<script src="../../assets/taskboard-core.js?v=1"></script>
+<script src="../../assets/taskboard.js?v=1"></script>
 <script src="../../assets/conf.js?v=4"></script>
 <script src="../../assets/life-view.js?v=4"></script>
 <script src="../../assets/fac-view.js?v=1"></script>
@@ -279,6 +281,8 @@ async function make(){
     JDJ.track && JDJ.track('agent_listing_make', { sgg: ST.g, ask: ST.ask > 0 ? 1 : 0, role: PROF.get().role });
     if (!u.soft) showQuota();
     await render(PROF.get());
+    /* 맡긴 작업 상태판(중개사 대시보드)에 결과 남기기 — 이 기기 안에만(assets/taskboard.js) */
+    if (window.JDJ_TB && !$('acts').hidden) JDJ_TB.proDone('listing', { t: `${ST.a} ${ST.b} 매물 설명서`, text: $('out').innerText.slice(0, 20000), link: link() });
   } finally { $('make').disabled = false; }
 }
 

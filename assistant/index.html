@@ -28,10 +28,12 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=5"></script>
+<script src="../assets/assistant-core.js?v=6"></script>
 <script src="../assets/amem.js?v=2"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=1"></script>
+<script src="../assets/taskboard-core.js?v=1"></script>
+<script src="../assets/taskboard.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
@@ -171,9 +173,15 @@ body{background:var(--page)}
 .am .more li{font-size:14px;line-height:1.55;padding:4px 0;border-top:1px solid #EEF1F5}
 .am .more ul{list-style:none;margin:0;padding:0}
 .am.offer,.am.care{border-color:#C9C6F2;background:#FBFAFF}
+.am .tbl{margin:6px 0 0;padding:0 0 0 18px;font-size:14.5px;line-height:1.6;color:#191F28}.am .tbl li{padding:2px 0;word-break:keep-all}
 .am .ok{display:block;margin-top:8px;font-size:14px;font-weight:800;color:#0E7A4F}
 .am .ac button.p{background:#4338CA;color:#fff;border-color:#4338CA}
 .disc{font-size:12.5px;color:var(--sub2);line-height:1.65;margin:12px 0 0}
+/* 한 번 누름 버튼 줄(입력창 바로 위 — assets/taskboard.js .tb-qb) */
+#chat .gch-in{flex-wrap:wrap}
+@media(max-width:600px){#chat .gch-log{padding-bottom:150px}#chat .gch-log>*{scroll-margin-bottom:160px}}
+.tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tools button.tk{background:#FFFBF2;border-color:#F5C77E;color:#8A4B00}
 [hidden]{display:none!important}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
@@ -209,10 +217,23 @@ body{background:var(--page)}
         <p class="smsg" id="llmMsg" role="status"></p>
       </section>
       <div class="tools" role="group" aria-label="설정 열기">
-        <button type="button" data-pan="setup" aria-expanded="false" aria-controls="setup">관심 지역·단지</button>
+        <button type="button" data-pan="tasks" aria-expanded="false" aria-controls="tasks" id="tkBtn">맡긴 일</button>
         <button type="button" data-pan="plans" aria-expanded="false" aria-controls="plans">내 일정</button>
+        <button type="button" data-pan="setup" aria-expanded="false" aria-controls="setup">관심 지역·단지</button>
         <button type="button" data-pan="push" aria-expanded="false" aria-controls="push">알림 설정</button>
+        <button type="button" data-pan="handoff" aria-expanded="false" aria-controls="handoff">다른 기기에서 이어 보기</button>
       </div>
+
+      <section class="pan tb-pan" id="tasks" hidden aria-labelledby="tkT">
+        <h2 id="tkT">맡긴 일 <span class="n" id="tkN"></span> <button type="button" class="x" data-close>닫기</button></h2>
+        <div id="tkList"></div>
+        <p class="tb-note">맡긴 일은 이 기기에 저장되고, 비서를 열 때마다 확인해요. 휴대폰 알림을 켜 두면 아침에 먼저 알려 드려요.</p>
+      </section>
+
+      <section class="pan" id="handoff" hidden aria-labelledby="hoT">
+        <h2 id="hoT">다른 기기에서 이어 보기 <button type="button" class="x" data-close>닫기</button></h2>
+        <div id="hoBox"></div>
+      </section>
 
       <section class="pan" id="setup" hidden aria-labelledby="setT">
         <h2 id="setT">관심 지역·단지 <button type="button" class="x" data-close>닫기</button></h2>
@@ -302,23 +323,24 @@ body{background:var(--page)}
   $('mailLink').href = SITE + 'brief/subscribe/';
 
   /* ---------- 대화 줄(이 휴대폰 안 — assets/asst-thread.js) ---------- */
-  var TS = TH.load(LSO);
+  var TS = TH.load(LSO), HOLOCK = false;   // HOLOCK: 다른 기기 내용을 막 합쳤을 때(다시 열기 전) 옛 대화 줄로 덮어쓰지 않게
   var store = {
     load: function () { return { st: TS.st, log: TS.log }; },
-    save: function (s2, log) { TS.st = s2; TS.log = TH.trim(log); warnSave(TH.save(LSO, TS)); }
+    save: function (s2, log) { if (HOLOCK) return; TS.st = s2; TS.log = TH.trim(log); warnSave(TH.save(LSO, TS)); }
   };
 
   /* ---------- 비서가 먼저 보내는 메시지 모양 ---------- */
-  var KTAG = { hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'] };
+  var KTAG = { hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'], brief: ['tr', '오늘 브리핑'] };
   function msgHtml(m, push) {
     var k = KTAG[m.kind] || ['of', '소식'];
     return '<div class="gb bot am"><span class="k ' + k[0] + '">' + esc(k[1]) + (push ? ' · 알림' : '') + '</span><h3>' + esc(m.head) + '</h3>'
       + (m.body ? '<p class="bd">' + esc(m.body) + '</p>' : '')
       + (m.nums && m.nums.length ? '<div class="mn">' + m.nums.map(function (n) { return '<div><small>' + esc(n.k) + '</small><b>' + esc(n.v) + '</b></div>'; }).join('') + '</div>' : '')
+      + (m.list && m.list.length ? '<ul class="tbl">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
       + (m.at ? '<span class="at">기준: ' + esc(m.at) + '</span>' : '')
       + (m.tip ? '<p class="tip"><b>이렇게 해 보세요</b> · ' + esc(m.tip) + '</p>' : '')
       + ((m.links && m.links.length) || (m.ask && m.ask.length) ? '<div class="ac">' + (m.links || []).map(function (l, i) { return '<a class="' + (i === 0 ? 'p' : '') + '" href="' + esc(href(l.href)) + '"' + (l.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(l.t) + (l.ext ? ' ↗' : ' ›') + '</a>'; }).join('')
-        + (m.ask || []).map(function (q) { return q[0].charAt(0) === '#' ? '<button type="button" data-open="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>' : '')
+        + (m.ask || []).map(function (q) { return q[0].charAt(0) === '!' ? '<button type="button" class="p" data-tbadd="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : q[0].charAt(0) === '#' ? '<button type="button" data-open="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>' : '')
       + '</div>';
   }
   function planHas(c) { return plans.some(function (p) { return p.d === c.d && (p.t || '') === (c.t || ''); }); }
@@ -540,16 +562,19 @@ body{background:var(--page)}
       return;
     }
     var o = e.target.closest('[data-open]'); if (o) { openPan(o.getAttribute('data-open')); return; }
+    var ta = e.target.closest('[data-tbadd]'); if (ta) { tbAdd({ k: ta.getAttribute('data-tbadd') }, true); ta.disabled = true; ta.textContent = '맡겼어요 ✓'; return; }
   });
 
   /* ---------- 패널 ---------- */
   function openPan(id) {
     if (!$('side').classList.contains('open') && window.matchMedia && matchMedia('(max-width:999px)').matches) $('setbar').click();
-    ['setup', 'plans', 'push'].forEach(function (p) { $(p).hidden = p !== id || !$(p).hidden; });
+    ['setup', 'plans', 'push', 'tasks', 'handoff'].forEach(function (p) { $(p).hidden = p !== id || !$(p).hidden; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-pan]'), function (b) { b.setAttribute('aria-expanded', String(!$(b.getAttribute('data-pan')).hidden)); });
     if (id === 'setup' && !$('setup').hidden) openSetup();
     if (id === 'plans' && !$('plans').hidden) { drawPlanForm(); drawPlans(); }
     if (id === 'push' && !$('push').hidden) drawPush();
+    if (id === 'tasks' && !$('tasks').hidden) { drawTasks(); T('tb_open', {}); }
+    if (id === 'handoff' && !$('handoff').hidden) hoMount();
     var el = $(id); if (!el.hidden && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-pan]'), function (b) { b.addEventListener('click', function () { openPan(b.getAttribute('data-pan')); }); });
@@ -614,7 +639,7 @@ body{background:var(--page)}
     plans = r.list; warnSave(A.savePlans(st, plans).ok); drawPlans(); refresh();
     T('asst_plan', { k: k });
   });
-  $('planList').addEventListener('click', function (e) { var b = e.target.closest('[data-pdel]'); if (!b) return; plans = A.delPlan(plans, b.getAttribute('data-pdel')); warnSave(A.savePlans(st, plans).ok); drawPlans(); bump(); refresh(); });
+  $('planList').addEventListener('click', function (e) { var b = e.target.closest('[data-pdel]'); if (!b) return; plans = A.delPlan(plans, b.getAttribute('data-pdel')); warnSave(A.savePlans(st, plans).ok); drawPlans(); bump(); refresh(); drawTasks(); });
   $('planList').addEventListener('change', function (e) { var c = e.target.closest('[data-pid]'); if (!c) return; plans = A.toggleTodo(plans, c.getAttribute('data-pid'), +c.getAttribute('data-ti')); warnSave(A.savePlans(st, plans).ok); drawPlans(); });
 
   /* 알림 설정 */
@@ -690,10 +715,147 @@ body{background:var(--page)}
         if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: A.opener(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
         CHAT.push(rows);
       }
-      drawMem();
+      drawMem(); drawTasks(); drawQuick();
       MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });
   }
+
+  /* ---------- 맡긴 일 상태판 · 한 번 누름 버튼 · 다른 기기에서 이어 보기 (engine 45 문서 — 대표 12/5 18:43) ----------
+     계산은 assets/taskboard-core.js, 그리기는 assets/taskboard.js. 모두 이 기기 안(localStorage jdj_tasks·jdj_asst_plan·jdj_asst_thread)에만 — 서버로 보내지 않아요.
+     [챙겨 줘](내 일정)·맞춤 소식(알림 요청)·정해 둔 때 다시 확인하는 일(오늘 브리핑·이번 주 청약·단지 시세)을 한 목록으로 보여 줘요. */
+  var TBC = window.JDJ_TBC, TBU = window.JDJ_TB;
+  if (TBU) TBU.css();
+  var tasks = TBC ? TBC.loadTasks(LSO) : [];
+  function saveT(list) { if (!TBC) return; var r = TBC.saveTasks(LSO, list); tasks = r.list; warnSave(r.ok); }
+  function lastBot(pred) { var log = CHAT ? CHAT.log() : []; for (var i = log.length - 1; i >= 0; i--) if (log[i] && log[i].who === 'bot' && pred(log[i])) return log[i]; return null; }
+  function planMsg(pid) { var m = lastBot(function (x) { return x.am && x.am.plan === pid; }); return m ? { t: m.am.head, mid: m.id } : null; }
+  function newsMsg() { var m = lastBot(function (x) { return x.am && x.am.kind !== 'plan' && x.am.kind !== 'cy' && String(x.id || '').indexOf('tb:') !== 0 && String(x.id || '').indexOf('test:') !== 0; }); return m ? { t: m.am.head, mid: m.id } : null; }
+  function myDanji() { var a = watchAll().map(function (d) { return { apt: d.apt, code: d.code }; }); if (consent() === 'on') MEM.summary(LSO).danji.forEach(function (d) { a.push({ apt: d.apt, code: d.code }); }); return a.filter(function (d) { return d && d.apt; }); }
+  function boardItems() {
+    if (!TBC) return [];
+    var ps = { on: false }; try { ps = PUSH.state(); } catch (e) {}
+    return TBC.board({ now: Date.now(), today: TODAY, plans: plans, KINDS: A.KINDS, tasks: tasks, consent: consent(), push: ps, loadErr: LOADERR, planMsg: planMsg, lastNews: newsMsg() });
+  }
+  function drawTasks() {
+    if (!TBC || !TBU) return;
+    var it = boardItems(), S = TBC.summary(it);
+    $('tkN').textContent = S.n ? S.n + '개' : '';
+    $('tkBtn').textContent = S.n ? '맡긴 일 ' + S.n : '맡긴 일'; $('tkBtn').classList.toggle('tk', S.chk > 0);
+    $('tkList').innerHTML = (it.length ? TBU.boardHtml(it) : '') + (S.n ? '' : TBU.examplesHtml(TBC.examples({ danji: myDanji() })));
+  }
+  /* 한 번 누름 버튼 줄 — 입력창 바로 위, 가로로 넘겨요(상황에 맞는 것 먼저, 최대 6개) */
+  var QB = [];
+  function drawQuick() {
+    if (!TBC || !TBU || !CHAT) return;
+    var form = document.querySelector('#chat .gch-in'); if (!form) return;
+    var bar = form.querySelector('.tb-qb');
+    if (!bar) { bar = document.createElement('div'); bar.className = 'tb-qb'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '한 번 누름 질문'); form.insertBefore(bar, form.firstChild); bar.addEventListener('click', qbClick); }
+    var h = new Date(Date.now() + 9 * 3600e3).getUTCHours(), S = TBC.summary(boardItems());
+    QB = TBC.quick({ hour: h, danji: myDanji(), homes: homes(), topics: prefs.topics, cy: !!TS.meta.cy, plans: plans, nTasks: S.n });
+    bar.innerHTML = TBU.quickHtml(QB);
+  }
+  function qbClick(e) {
+    var b = e.target.closest('[data-qb]'); if (!b) return; e.preventDefault();
+    var q = QB[+b.getAttribute('data-qb')]; if (!q) return;
+    T('tb_quick', { v: q.id });
+    if (q.a === 'send') CHAT.send(q.v);
+    else if (q.a === 'qv') CHAT.send('', q.v, q.t);
+    else if (q.a === 'run') runKind(q.v, null);
+    else if (q.a === 'open') openPan(q.v);
+  }
+  /* 오늘 브리핑(먼저 챙기기 계산 결과 MSGS 요약) */
+  function briefMsg() {
+    var E = { nums: [], links: [], ask: [] };
+    if (LOADERR || !IX) return { ok: false, am: Object.assign({ kind: 'fail', head: '오늘 자료를 불러오지 못했어요', body: '거래가 없다는 뜻은 아니에요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.' }, E) };
+    var all = MSGS || [], L = all.filter(function (m) { return m.kind !== 'hold'; });
+    if (all.some(function (m) { return m.kind === 'hold'; })) return { ok: true, am: Object.assign({ kind: 'hold', head: '오늘 자료를 확인하고 있어요', body: A.HOLD_TEXT }, E) };
+    if (!L.length) { var has = prefs.areas.length || consent() === 'on'; return { ok: true, am: { kind: 'brief', head: '오늘은 새로 알려 드릴 소식이 없어요', body: has ? '관심 지역·단지에 새 거래·신고가·공식 발표가 생기면 바로 알려 드릴게요.' : '관심 지역을 골라 두면 그 지역 새 거래·신고가를 아침마다 정리해 드려요.', nums: [], links: [], ask: has ? [] : [['#setup', '관심 지역 고르기']] } }; }
+    return { ok: true, am: { kind: 'brief', head: '오늘 챙길 소식 ' + L.length + '개예요', body: '', list: L.slice(0, 4).map(function (m) { return m.head; }), at: L[0].at || '', nums: [], links: [], ask: [] } };
+  }
+  /** 오늘 브리핑·이번 주 청약을 대화 줄에 — task 가 없으면(버튼으로 한 번) 끝에 [매일 아침 맡기기] */
+  function runKind(k, task) {
+    var id = 'tb:' + k + ':' + TODAY + ':' + Date.now().toString(36);
+    var me = task ? null : { who: 'me', t: k === 'brief' ? '오늘 브리핑' : '이번 주 청약' };
+    var offer = task ? [] : tasks.some(function (t) { return t.k === k; }) ? [['#tasks', '맡긴 일 보기']] : [['!' + k, k === 'brief' ? '매일 아침 맡기기' : '매주 월요일 맡기기']];
+    var go = k === 'cyweek' ? cyNotices().then(function (rows) { if (!rows || !rows.length) throw new Error('cy'); return { ok: true, am: TBC.cyWeekMsg(TBC.cyWeek(rows, TODAY), '') }; }) : Promise.resolve(briefMsg());
+    return go.catch(function () { return { ok: false, am: { kind: 'fail', head: k === 'cyweek' ? '청약 공고 자료를 잠시 불러오지 못했어요' : '오늘 자료를 불러오지 못했어요', body: '공고·거래가 없다는 뜻은 아니에요. 조금 뒤 다시 확인할게요.', nums: [], links: [], ask: [] } }; })
+      .then(function (r) { r.am.ask = (r.am.ask || []).concat(offer); CHAT.push((me ? [me] : []).concat([{ who: 'bot', am: r.am, id: id }])); if (!task) setTimeout(function () { goMsg(id); }, 60); return { ok: r.ok !== false, t: r.am.head, mid: id }; });
+  }
+  /** 같은 질문 다시 계산(단지 시세 등) — 길잡이 답의 첫 카드 제목·숫자 한 개가 마지막 결과 */
+  function askQ(t) {
+    var n0 = CHAT.log().length;
+    return Promise.resolve(CHAT.send(t.q)).then(function () {
+      var fresh = CHAT.log().slice(n0).filter(function (m) { return m.who === 'bot'; }), c = fresh.filter(function (m) { return m.card; })[0] || fresh[0];
+      if (!c) return { ok: false };
+      return { ok: true, t: c.card ? c.card.head + (c.card.nums && c.card.nums[0] ? ' · ' + c.card.nums[0].k + ' ' + c.card.nums[0].v : '') : String(c.t || '').slice(0, 80), mid: c.id };
+    });
+  }
+  var running = {};
+  function runTask(t, show) {
+    if (!t || !TBC || running[t.id]) return Promise.resolve();
+    running[t.id] = 1; saveT(TBC.startTask(tasks, t.id, Date.now())); drawTasks();
+    var p = t.k === 'q' ? askQ(t) : runKind(t.k, t);
+    return p.then(function (r) { saveT(TBC.doneTask(tasks, t.id, Date.now(), r)); if (show && r && r.mid) setTimeout(function () { goMsg(r.mid); }, 80); }, function () { saveT(TBC.doneTask(tasks, t.id, Date.now(), { ok: false })); })
+      .then(function () { delete running[t.id]; drawTasks(); drawQuick(); });
+  }
+  /** 다음 확인 시각이 지난 일: 오늘 브리핑·이번 주 청약은 열 때 바로(자체 계산), 질문 다시 계산은 '확인 필요'로 두고 [지금 확인] */
+  function runDue() {
+    if (!TBC) return;
+    return TBC.dueTasks(tasks, Date.now()).filter(function (t) { return t.k !== 'q'; }).reduce(function (p, t) { return p.then(function () { return runTask(t); }); }, Promise.resolve());
+  }
+  /** 맡기기. ranNow = 방금 버튼으로 한 번 실행한 결과가 있음(다시 실행하지 않고 그 결과를 마지막 결과로) */
+  function tbAdd(x, ranNow) {
+    if (!TBC) return;
+    if (x.k === 'news') { if (consent() !== 'on') subOn().then(drawTasks); T('tb_add', { k: 'news' }); return; }
+    var r = TBC.addTask(tasks, x, Date.now());
+    if (r.full) { CHAT.push([{ who: 'bot', t: '맡긴 일은 ' + TBC.MAX_TASKS + '개까지예요. [맡긴 일]에서 그만 챙길 일을 빼고 다시 맡겨 주세요.' }]); return; }
+    if (r.dup) { drawTasks(); return; }
+    var list = r.list;
+    if (ranNow) { var lm = lastBot(function (m) { return m.am && String(m.id || '').indexOf('tb:' + x.k + ':') === 0; }); list = TBC.doneTask(list, r.task.id, Date.now(), { ok: true, t: lm ? lm.am.head : '', mid: lm ? lm.id : '' }); }
+    saveT(list); T('tb_add', { k: x.k }); drawTasks(); drawQuick();
+    if (!ranNow) runTask(tasks.filter(function (t) { return t.id === r.task.id; })[0], true);
+  }
+  $('tkList').addEventListener('click', function (e) {
+    var ex = e.target.closest('[data-tb-ex]');
+    if (ex) { var E = TBC.examples({ danji: myDanji() })[+ex.getAttribute('data-tb-ex')]; if (E) tbAdd(E, false); return; }
+    var b = e.target.closest('[data-tb-act]'); if (!b) return;
+    var act = b.getAttribute('data-tb-act'), id = b.getAttribute('data-tb-id'), it = boardItems().filter(function (x) { return x.id === id; })[0]; if (!it) return;
+    T('tb_act', { v: act, s: it.src });
+    if (act === 'view') { if (it.mid && goMsg(it.mid)) return; if (it.src === 'plan') { openPan('plans'); return; } bottom(); return; }
+    if (act === 'run') { runTask(tasks.filter(function (t) { return t.id === it.ref; })[0], true); return; }
+    if (act === 'stop') {
+      if (it.src === 'news') { if (window.confirm('새 소식 먼저 알려 주기를 그만할까요? 챙겨 둔 단지·지역도 함께 지워져요.')) subOff().then(drawTasks); return; }
+      if (!window.confirm('이 일을 그만 챙길까요?\n' + it.title)) return;
+      if (it.src === 'plan') { plans = A.delPlan(plans, it.ref); warnSave(A.savePlans(st, plans).ok); bump(); refresh(); }
+      else saveT(TBC.delTask(tasks, it.ref));
+      drawTasks(); drawQuick();
+    }
+  });
+  /* 다른 기기에서 이어 보기 — QR·글·파일 + 6자리 확인 코드(서버를 거치지 않아요). 주소 끝 #hx= 로 열리면 받기 칸을 바로 */
+  var HO = null, HX = '';
+  (function () { var mm = /[#&]hx=([^&]+)/.exec(location.hash); if (!mm) return; HX = mm[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} })();
+  function hoMount() {
+    if (HO || !TBU || !TBC) return;
+    HO = TBU.mountHandoff($('hoBox'), {
+      hx: HX ? '#hx=' + HX : '',
+      link: function () { return location.origin + location.pathname + (preview() && CFG.ASSISTANT_ENABLED !== true ? '?preview=assistant' : ''); },
+      collect: function () { return { log: CHAT ? CHAT.log() : TS.log, plans: plans, tasks: tasks, prefs: A.hasPrefs(prefs) ? prefs : null }; },
+      apply: function (d) {
+        var R = TBC.merge({ log: CHAT ? CHAT.log() : TS.log, plans: plans, tasks: tasks, prefs: A.hasPrefs(prefs) ? prefs : null }, d);
+        HOLOCK = true; TS.log = TH.trim(R.log); warnSave(TH.save(LSO, TS));
+        plans = A.savePlans(st, R.plans).list; saveT(R.tasks);
+        if (R.prefs && !A.hasPrefs(prefs)) prefs = A.savePrefs(st, R.prefs, TODAY).p;
+        return Promise.resolve(R);
+      },
+      after: function () { setTimeout(function () { location.reload(); }, 1500); }
+    });
+    HX = '';
+  }
+  function hxOpen() { T('asst_open', { v: 'handoff' }); if ($('handoff').hidden) openPan('handoff'); setTimeout(function () { if (HO) HO.focus(); }, 300); }
+  if (HX) hxOpen();
+  /* 이미 열린 화면에서 QR 주소로 다시 열렸을 때(주소 끝만 바뀜) */
+  window.addEventListener('hashchange', function () { var mm = /[#&]hx=([^&]+)/.exec(location.hash); if (!mm) return; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} if (HO) { HO.fill('#hx=' + mm[1]); hxOpen(); } else { HX = mm[1]; hxOpen(); } });
+  drawTasks(); drawQuick();
 
   /* ---------- 시작 ---------- */
   warnSave(st.ok()); drawMem();
@@ -703,7 +865,7 @@ body{background:var(--page)}
   Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json')]).then(function (r) {
     IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
     return refresh();
-  }).then(function () { if (hid) { goneTo = ''; fromHash(); } });
+  }).then(function () { if (hid) { goneTo = ''; fromHash(); } return runDue(); });
 })();
 </script>
 </body>

@@ -20,6 +20,8 @@
 <script src="../../assets/brief-core.js?v=12"></script>
 <script src="../../assets/pro-report.js?v=7"></script>
 <script src="../../assets/broker-tools.js?v=7"></script>
+<script src="../../assets/taskboard-core.js?v=1"></script>
+<script src="../../assets/taskboard.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
@@ -132,6 +134,7 @@ async function make(){
     JDJ.track && JDJ.track('agent_content_make', { sgg: g, role: PROF.get().role });
     if (!u.soft) showQuota();
     await draw();
+    if (window.JDJ_TB && B) JDJ_TB.proDone('weekly', { t: `${K.name} 주간 지역 리포트`, text: B.text + (C && C.text ? '\n\n[인스타 글]\n' + C.text : '') });   // 맡긴 작업 상태판(이 기기 안에만)
   } finally { $('make').disabled = false; }
 }
 let B = null, C = null;

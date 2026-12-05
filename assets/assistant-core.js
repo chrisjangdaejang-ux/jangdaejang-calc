@@ -31,6 +31,8 @@
     tax: { t: '세금 기한', todo: ['어떤 세금인지(취득세·양도세·재산세·종부세) 고지서나 안내문을 확인해요', '신고·납부 기한 날짜를 다시 확인해요 — 넘기면 가산세가 붙어요', '필요한 서류(매매계약서·필요경비 영수증 등)를 모아요', '세금 계산기로 대략 얼마인지 미리 계산해 봐요', '금액이 크거나 헷갈리면 세무사와 꼭 확인해요'] }
   };
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  /** '전세 만기예요'·'잔금일이에요' — 끝 글자 받침에 맞춰(한글이 아니면 '이에요') */
+  const ieyo = w => { const c = String(w || '').trim().slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 === 0 ? '예요' : '이에요'; };
   const R_ONE = 'https://www.reb.or.kr/r-one/', KOSIS = 'https://kosis.kr/', APPLY = 'https://www.applyhome.co.kr/';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -321,7 +323,7 @@
           at = L.basis || '';
         }
       }
-      out.push({ id: 'plan-' + x.id + '-' + n, kind: 'plan', pri: n <= 1 ? 100 : n === 7 ? 60 : 50, head: `${when} ${dateKo(x.d)} ${x.t || k.t}${x.n ? ' — ' + x.n : ''} ${x.t ? '이에요' : '일정이 있어요'} · ${ddayLabel(n)}`,
+      out.push({ id: 'plan-' + x.id + '-' + n, kind: 'plan', pri: n <= 1 ? 100 : n === 7 ? 60 : 50, head: `${when} ${dateKo(x.d)} ${x.t || k.t}${x.n ? ' — ' + x.n : ''}${x.t ? ieyo(x.n || x.t) : ' 일정이 있어요'} · ${ddayLabel(n)}`,
         body, at, nums: [], tip: PLAN_TIP[x.k], links: (PLAN_LINK[x.k] || []).slice(), ask: [['#plans', '그날 할 일 체크리스트 보기']], plan: x.id });
     });
     if (qaMode(ctx.qa, (ctx.M && ctx.M.date) || today) === 'hold' || Object.keys(briefs).some(g => briefs[g] && qaMode(ctx.qa, briefs[g].date) === 'hold')) {

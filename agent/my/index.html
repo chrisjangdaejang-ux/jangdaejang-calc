@@ -21,6 +21,8 @@
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/mine-core.js?v=25"></script>
 <script src="../../assets/agent-tools-core.js?v=2"></script>
+<script src="../../assets/taskboard-core.js?v=1"></script>
+<script src="../../assets/taskboard.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
@@ -92,6 +94,8 @@ label.f{display:block;font-size:13.5px;font-weight:700;color:#4E5968;margin:10px
 <div class="wrap">
   <h1>중개사 대시보드</h1>
   <p class="lead" id="lead">받은 매수·매도 문의, 고객 관심 단지 변화, 적정 가격 근거표를 한곳에서 써요.</p>
+  <div id="tbPro"></div>
+  <script>/* 맡긴 작업 상태판 + 바로 맡기기 버튼(손님 리포트·매물 설명서·주간 지역 리포트·근거표) — 결과는 이 기기 안에만(assets/taskboard.js) */ if (window.JDJ_TB) JDJ_TB.mountPro(document.getElementById('tbPro'), { set: 'agent', title: '맡긴 작업', dock: true });</script>
 
   <div class="box" id="loginBox" hidden>
     <h2>로그인 <small>제휴 신청 때 받은 관리코드로</small></h2>

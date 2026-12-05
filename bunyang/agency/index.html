@@ -27,6 +27,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
 <script src="../../assets/nw.js?v=1" defer></script>
+<script src="../../assets/taskboard-core.js?v=1"></script>
+<script src="../../assets/taskboard.js?v=1"></script>
 <style>
 .wrap{max-width:960px;margin:0 auto;padding:28px 20px 60px}
 h1{font-size:clamp(28px,6.5vw,40px);margin:8px 0 12px;line-height:1.3}
@@ -141,6 +143,9 @@ h2.t{font-size:clamp(22px,4.6vw,28px);font-weight:900;letter-spacing:-.6px;line-
       <a href="#what">맡는 일</a><a href="#scope">현장별 업무 범위</a><a href="#fee">수수료</a><a href="#rules">원칙</a><a href="#flow">진행 절차</a><a href="#ask">의뢰</a>
     </nav>
   </div>
+
+  <div id="tbPro"></div>
+  <script>/* 분양대행 맡긴 작업 상태판 + 바로 맡기기 버튼(현장 보고서·광고 지역 추천·분양가 리포트·의뢰) — 이 기기 안에만(assets/taskboard.js) */ if (window.JDJ_TB) JDJ_TB.mountPro(document.getElementById('tbPro'), { set: 'bunyang', title: '맡긴 작업', dock: true });</script>
 
   <section id="what">
     <div class="sh">WHAT WE DO</div>
@@ -310,7 +315,8 @@ $('form').addEventListener('submit', async e => {
     const r = await JDJ_AGENTS.post(body);
     $('form').hidden = true; $('done').hidden = false;
     $('done').innerHTML = `<div class="done"><b>의뢰가 접수됐어요</b><br>접수 번호 ${esc(r.id)} · ${esc(body.company)}<br>영업일 기준 2일 안에 남겨 주신 연락처로 연락드릴게요.</div>`;
-    if (window.jdjStat) jdjStat('feature_use', { feature: 'agency_apply' });   // 회사·연락처·현장 정보는 보내지 않음
+    if (window.jdjStat) jdjStat('feature_use', { feature: 'agency_apply' });
+    if (window.JDJ_TB) { JDJ_TB.proDone('agency', { t: `분양대행 의뢰 접수 ${r.id}`, text: `분양대행 의뢰 접수 번호 ${r.id}\n회사: ${body.company}\n현장: ${body.addr}\n유형: ${body.kind} · ${body.units}세대\n분양 시작 희망: ${body.start}\n\n영업일 기준 2일 안에 연락드려요.` }); const tp = document.getElementById('tbPro'); if (tp && tp.__tb) tp.__tb.draw(); }   // 맡긴 작업 상태판(이 기기 안에만)   // 회사·연락처·현장 정보는 보내지 않음
     $('ask').scrollIntoView(); JDJ_SAVEFB.toast('✓ 의뢰가 접수됐어요.');
   } catch (err) {
     const msg = String(err && err.message || '');

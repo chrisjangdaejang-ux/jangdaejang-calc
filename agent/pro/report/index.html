@@ -25,6 +25,8 @@
 <script src="../../../assets/pro-report.js?v=7"></script>
 <script src="../../../assets/broker-tools.js?v=7"></script>
 <script src="../../../assets/pro-tools-core.js?v=3"></script>
+<script src="../../../assets/taskboard-core.js?v=1"></script>
+<script src="../../../assets/taskboard.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../../assets/aplus.css?v=50">
@@ -134,7 +136,7 @@ async function make(){
   history.replaceState(null, '', '?' + PT.encodeUnit(ST) + (PT.preview() ? '&preview=pro-tools' : ''));
   JDJ.track && JDJ.track('agent_pro_report_make', { sgg: ST.g, named: ME && ME.ready ? 1 : 0 });
   $('make').disabled = true;
-  try { await render(); } finally { $('make').disabled = false; }
+  try { await render(); if (window.JDJ_TB && LAST && !$('acts').hidden && !SH && !PLAIN) JDJ_TB.proDone('client', { t: `${LAST.apt} ${LAST.band} 손님 리포트`, text: $('out').innerText.slice(0, 20000) }); } finally { $('make').disabled = false; }   // 맡긴 작업 상태판에 결과(이 기기 안에만)
 }
 
 /* ---------- 리포트 ---------- */

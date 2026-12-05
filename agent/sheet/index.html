@@ -21,6 +21,8 @@
 <script src="../../assets/price-sheet.js?v=27"></script>
 <script src="../../assets/rank-core.js?v=10"></script>
 <script src="../../assets/agent-tools-core.js?v=2"></script>
+<script src="../../assets/taskboard-core.js?v=1"></script>
+<script src="../../assets/taskboard.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
@@ -193,7 +195,7 @@ function make(){
   ST = Object.assign({}, base, { ask, note: n.v, ag: me ? me.id : (ST.ag || '') });
   history.replaceState(null, '', '?' + G.encode(ST));
   JDJ.track && JDJ.track('agent_sheet_make', { sgg: ST.g, ask: ask > 0 ? 1 : 0, ag: me ? 1 : 0 });
-  render();
+  render().then(() => { if (window.JDJ_TB && !$('acts').hidden) JDJ_TB.proDone('sheet', { t: `${ST.apt} ${ST.band} 적정 가격 근거표`, text: $('out').innerText.slice(0, 20000), link: link() }); });   // 맡긴 작업 상태판(이 기기 안에만)
 }
 
 /* ---------- 근거표 ---------- */
