@@ -44,9 +44,15 @@
     var u = (base || JB.DATA + 'data/') + 'devmap.json';
     return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
+  /* 날짜 정밀도(연/월/일)를 유지하되 확인되지 않은 문자열·존재하지 않는 날짜는 거부. */
+  function sourceDate(v) {
+    var m = /^(20\d{2})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/.exec(String(v || ''));
+    if (!m) return false;
+    return !m[3] || +m[3] <= new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate();
+  }
   /* 예정 연도: 자료에 공식 출처·날짜가 함께 있을 때만(자료 검사를 지나온 것도 한 번 더 확인) */
   function dues(it) {
-    return (it && it.due || []).filter(function (d) { return d && d.say && d.src && d.src.official && safeUrl(d.src.url) && d.src.date && /20\d\d/.test(d.say); });
+    return (it && it.due || []).filter(function (d) { return d && d.say && d.src && d.src.official === true && safeUrl(d.src.url) && sourceDate(d.src.date) && /20\d\d/.test(d.say); });
   }
   function shortName(it) {
     var n = String(it.short || it.name || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();

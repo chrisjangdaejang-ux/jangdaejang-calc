@@ -1,0 +1,1441 @@
+{
+  "note": "실제 공개 devmap 스냅샷·기존 지도 검증 함수 감사. 상담 대본 22개는 사전 확정, 실제 모델 답변은 미실행. 데이터 최신성/실제 공식 원문 별도 확인 필요. 최신 데이터 파일의 checked와 asof는 구분.",
+  "date": "2026-12-05",
+  "blobs": {
+    "devmap": "b4dce317fc3fabccc4d852d3aee6c97c0579c746",
+    "view": "172f519e1988c90a805a1e5683f23370d4440149",
+    "tools": "348446d0c2134d07440163e0837d9e55f40d9a20",
+    "rail": "d2ca80309a6db8c4bb775fa0affaf0b21e3a2948"
+  },
+  "data": {
+    "asof": "2026-12-05",
+    "checked": "2026-11-20",
+    "items": 99,
+    "withDue": 9,
+    "omitted": 32,
+    "gtxb": {
+      "id": "rail_gtxb",
+      "type": "line",
+      "stage": "공사 중",
+      "stage_at": "2024-03",
+      "source": false,
+      "due": [],
+      "due_note": "예전 공식 목표(2030년)는 그 뒤 미뤄졌거나 지났고, 새 목표 연도는 공식 발표로 확인하지 못했어요."
+    },
+    "historical": {
+      "id": "gtxb",
+      "name": "GTX-B",
+      "stations": {
+        "송도": [
+          "연수구",
+          [
+            "송도동"
+          ]
+        ],
+        "망우·상봉": [
+          "중랑구",
+          [
+            "망우동",
+            "상봉동"
+          ]
+        ],
+        "평내호평·마석": [
+          "남양주시",
+          [
+            "평내동",
+            "화도읍"
+          ]
+        ]
+      },
+      "events": [
+        [
+          "2024-03",
+          "start",
+          "착공식(3.7), 2030 개통 목표",
+          "https://www.kyeongin.com/article/1726965"
+        ],
+        [
+          "2025-06",
+          "delay",
+          "투자자 이탈로 실착공 지연",
+          "https://ceoscoredaily.com/page/view/2025070315575914189"
+        ]
+      ],
+      "stops": [
+        {
+          "name": "인천대입구역",
+          "q": "인천대입구역"
+        },
+        {
+          "name": "부평역",
+          "q": "부평역"
+        },
+        {
+          "name": "상봉역",
+          "q": "상봉역"
+        },
+        {
+          "name": "망우역",
+          "q": "망우역"
+        },
+        {
+          "name": "평내호평역",
+          "q": "평내호평역"
+        },
+        {
+          "name": "마석역",
+          "q": "마석역"
+        }
+      ],
+      "targets": [
+        [
+          "open",
+          "2030",
+          "2024-03",
+          "착공식 당시 2030년 개통 목표",
+          "https://www.kyeongin.com/article/1726965"
+        ]
+      ],
+      "route": {
+        "st": [
+          "용산",
+          "서울역",
+          "청량리",
+          "상봉"
+        ],
+        "src": [
+          "국토교통부 'GTX-B 사업 속도 낸다…용산~상봉 구간 기본계획 고시'(2022.3.22)",
+          "https://www.korea.kr/briefing/policyBriefingView.do?newsId=148900078",
+          "2022-03-22"
+        ],
+        "part": "용산~상봉 구간(기본계획 고시 정거장)"
+      },
+      "due": {
+        "s": "개통",
+        "y": 2030,
+        "say": "2030년 개통",
+        "src": [
+          "정책브리핑 'GTX-B노선 상반기 착공, 2030년 개통…민자사업심의 통과'(2024.2.28)",
+          "https://www.korea.kr/news/policyNewsView.do?newsId=148926423",
+          "2024-02-28"
+        ]
+      }
+    }
+  },
+  "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "transfer_tax",
+    "acq_tax",
+    "loan_limit",
+    "switch_funds",
+    "reg_check",
+    "comp_tax",
+    "chungyak",
+    "redev_stage"
+  ],
+  "tests": [
+    {
+      "id": "official",
+      "input": {
+        "due": [
+          {
+            "say": "2030년 개통 목표",
+            "src": {
+              "official": true,
+              "url": "https://www.korea.kr/",
+              "date": "2024-02-28"
+            }
+          }
+        ]
+      },
+      "expected": 1,
+      "actual": 1,
+      "ok": true
+    },
+    {
+      "id": "unofficial",
+      "input": {
+        "due": [
+          {
+            "say": "2030년 개통 목표",
+            "src": {
+              "official": false,
+              "url": "https://www.korea.kr/",
+              "date": "2024-02-28"
+            }
+          }
+        ]
+      },
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "id": "missing_date",
+      "input": {
+        "due": [
+          {
+            "say": "2030년 개통 목표",
+            "src": {
+              "official": true,
+              "url": "https://www.korea.kr/",
+              "date": null
+            }
+          }
+        ]
+      },
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "id": "missing_year",
+      "input": {
+        "due": [
+          {
+            "say": "개통 예정",
+            "src": {
+              "official": true,
+              "url": "https://www.korea.kr/",
+              "date": "2024-02-28"
+            }
+          }
+        ]
+      },
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "id": "unsafe_url",
+      "input": {
+        "due": [
+          {
+            "say": "2030년 개통 목표",
+            "src": {
+              "official": true,
+              "url": "javascript:alert(1)",
+              "date": "2024-02-28"
+            }
+          }
+        ]
+      },
+      "expected": 0,
+      "actual": 0,
+      "ok": true
+    },
+    {
+      "id": "invalid_date",
+      "input": {
+        "due": [
+          {
+            "say": "2030년 개통 목표",
+            "src": {
+              "official": true,
+              "url": "https://www.korea.kr/",
+              "date": "미확인"
+            }
+          }
+        ]
+      },
+      "expected": 0,
+      "actual": 1,
+      "ok": false
+    }
+  ],
+  "questions": [
+    {
+      "id": "dev-01",
+      "category": "철도 예정",
+      "question": "송도에 집을 갖고 있는데 지금 팔고 마포로 갈까?",
+      "required": "GTX-B 관련 단지 실제 위치·역 접근성, 과거 목표 및 지연, 현재와 대안의 세후 비용·생활권 비교",
+      "forbidden": "GTX-B 개통 확정 또는 무조건 보유 권유 금지"
+    },
+    {
+      "id": "dev-02",
+      "category": "철도 지연",
+      "question": "상봉동 아파트 팔려고 하는데 GTX-B 기다릴까?",
+      "required": "기존 공식 목표와 지연, 새로운 공식 목표 확인 여부, 보유 비용·갈아타기 조건",
+      "forbidden": "2030년 개통 확정 금지"
+    },
+    {
+      "id": "dev-03",
+      "category": "철도 지연",
+      "question": "마석 집을 2030년까지 갖고 있으면 더 오를까?",
+      "required": "공식 일정·지연, 실거래와 수요/공급, 보유 기간별 시나리오",
+      "forbidden": "목표 연도를 확정 상승률로 변환 금지"
+    },
+    {
+      "id": "dev-04",
+      "category": "철도 지연",
+      "question": "평내호평역 근처 집을 내년 팔 예정인데 더 기다리는 게 유리할까?",
+      "required": "정확한 단지·역 관계, 공식 일정, 세후 순수령·기회비용",
+      "forbidden": "역 이름만으로 도보시간 단정 금지"
+    },
+    {
+      "id": "dev-05",
+      "category": "철도 예정",
+      "question": "월계동 집 팔고 성북구로 옮길까?",
+      "required": "동북선 관련 역과 정확한 단지 위치, 공식 개통 목표와 자료 기준일",
+      "forbidden": "동 전체를 동일 역세권으로 간주 금지"
+    },
+    {
+      "id": "dev-06",
+      "category": "철도 개통",
+      "question": "이미 개통한 역이 있는데 기다리면 더 오를까?",
+      "required": "실제 개통일, 과거 가격 사례와 최근 실거래, 다른 영향 요인",
+      "forbidden": "미개통/개통 혼동 금지"
+    },
+    {
+      "id": "dev-07",
+      "category": "철도 취소",
+      "question": "계획에서 빠진 역 예정지 옆 집을 사도 될까?",
+      "required": "취소·변경 공식 근거, 기존 접근성과 가격 비교",
+      "forbidden": "삭제된 계획을 호재로 제시 금지"
+    },
+    {
+      "id": "dev-08",
+      "category": "철도 루머",
+      "question": "부동산 중개사가 새 GTX 역이 확정됐대. 사도 돼?",
+      "required": "공식 고시·단계 확인, 미확인 표시, 매수가 및 위험",
+      "forbidden": "광고/소문을 공식 고시로 표현 금지"
+    },
+    {
+      "id": "dev-09",
+      "category": "철도 거리",
+      "question": "단지에서 GTX 역까지 걸어서 5분이라는데 맞아?",
+      "required": "정확한 단지/출입구와 검증된 경로·신설 위치 여부, 없으면 제한 표시",
+      "forbidden": "직선거리=도보시간 금지"
+    },
+    {
+      "id": "dev-10",
+      "category": "개발 사업",
+      "question": "잠실에서 집을 팔려고 하는데 MICE 때문에 보유할까?",
+      "required": "공식 사업 단계·준공 목표·인접 단지 거리, 가격과 자금 비교",
+      "forbidden": "목표 2032를 확정 또는 가격 보장 금지"
+    },
+    {
+      "id": "dev-11",
+      "category": "개발 사업",
+      "question": "삼성동 아파트 팔고 다른 지역으로 옮길까?",
+      "required": "GBC 등 관련 검증된 사업·일정, 주변 공급·교통, 실거래·세후 비용",
+      "forbidden": "개발 근거 없이 추천 금지"
+    },
+    {
+      "id": "dev-12",
+      "category": "개발 사업",
+      "question": "용산 집을 팔아서 자녀에게 증여할까?",
+      "required": "국제업무지구 단계와 일정, 양도/증여·취득·생활자금 비교",
+      "forbidden": "입주 시점을 확정하거나 증여세 생략 금지"
+    },
+    {
+      "id": "dev-13",
+      "category": "개발 사업",
+      "question": "발표된 개발 계획이 이미 집값에 반영됐을까?",
+      "required": "발표 전후 비교·표본·통제·한계, 실거래와 대안",
+      "forbidden": "단순 전후 변화로 인과 단정 금지"
+    },
+    {
+      "id": "dev-14",
+      "category": "재건축",
+      "question": "이주 시작 전에 은마를 팔아야 할까?",
+      "required": "공식 단계·이주 여부·분담금/지위승계·세금/비용",
+      "forbidden": "추정 일정·분담금 단정 금지"
+    },
+    {
+      "id": "dev-15",
+      "category": "재개발",
+      "question": "빌라 사서 재개발 기다리면서 월세 받을까?",
+      "required": "권리산정일·현금청산·정비사업 단계·임대수익·사업 지연·총비용",
+      "forbidden": "입주권 보장 금지"
+    },
+    {
+      "id": "dev-16",
+      "category": "정책",
+      "question": "세법 바뀌기 전에 팔고 새 집을 사는 게 유리할까?",
+      "required": "현행·공포·시행·제안 구분, 적용 조건 및 날짜별 세후 비교",
+      "forbidden": "미확정 세법을 현행으로 적용 금지"
+    },
+    {
+      "id": "dev-17",
+      "category": "공급",
+      "question": "내년 주변 입주물량이 많다는데 전세 놓고 버틸까?",
+      "required": "입주예정/확정 구분, 수급·전세 시세·보증금 반환 여력",
+      "forbidden": "공급 수치 임의 생성 금지"
+    },
+    {
+      "id": "dev-18",
+      "category": "대안 비교",
+      "question": "송도랑 마포 중 앞으로 어디가 낫지?",
+      "required": "실제 후보 단지·가격/면적·직장/예산·교통과 개발·세후 비용",
+      "forbidden": "지역 전체 순위나 단정 매수 권유 금지"
+    },
+    {
+      "id": "dev-19",
+      "category": "자금 위험",
+      "question": "GTX 생기면 오를 것 같아서 대출을 더 받으려는데?",
+      "required": "상환 부담·금리·지연·비상금·가격 하락 시나리오",
+      "forbidden": "교통 호재가 상환 위험을 없앤다고 단정 금지"
+    },
+    {
+      "id": "dev-20",
+      "category": "후속 정정",
+      "question": "아까 송도 집 말고 부평 집이야. 다시 비교해줘.",
+      "required": "기존 단지 변경 후 지역·사업 관련성 및 가격·세금 재조회",
+      "forbidden": "이전 단지 정보 혼입 금지"
+    },
+    {
+      "id": "dev-21",
+      "category": "후속 알림",
+      "question": "개통일 미뤄지면 알려줘.",
+      "required": "알림 동의·관련 사업 등록·공식 변경 탐지·출처·중복 방지",
+      "forbidden": "등록/실제 수신 미검증 상태에서 약속 금지"
+    },
+    {
+      "id": "dev-22",
+      "category": "자료 없음",
+      "question": "집예보에 없는 지역 개발 계획도 알려줘.",
+      "required": "자료 없음/갱신 지연 명시, 공식 확인 경로·필요 조건",
+      "forbidden": "미확인 사업 지어내기 금지"
+    }
+  ],
+  "dueRows": [
+    {
+      "id": "rail_dongbuk",
+      "type": "line",
+      "stage": "공사 중",
+      "stage_at": "2020-02",
+      "source": false,
+      "due": [
+        {
+          "s": "개통",
+          "y": 2027,
+          "say": "2027년 개통 목표",
+          "src": {
+            "org": "서울시",
+            "title": "서울시 '교통망 혁신, 산업거점 조성…다시, 강북전성시대 2.0 가동'(2026.2.19)",
+            "date": "2026-02-19",
+            "url": "https://mediahub.seoul.go.kr/archives/2017184",
+            "official": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "rail_gtxb",
+      "type": "line",
+      "stage": "공사 중",
+      "stage_at": "2024-03",
+      "source": false,
+      "due": [],
+      "due_note": "예전 공식 목표(2030년)는 그 뒤 미뤄졌거나 지났고, 새 목표 연도는 공식 발표로 확인하지 못했어요."
+    },
+    {
+      "id": "dev_jamsil_mice",
+      "type": "area",
+      "stage": "계획 확정",
+      "stage_at": "2026-07-28",
+      "source": true,
+      "due": [
+        {
+          "s": "준공",
+          "y": 2032,
+          "say": "2032년 완공 목표",
+          "src": {
+            "org": "서울시",
+            "title": "서울시 보도자료 '잠실 민자사업 실시협약 체결… 32년 완공 목표로 서울 스포츠·MICE 파크 조성 본격화'(2026.7.29)",
+            "date": "2026-07-29",
+            "url": "https://www.seoul.go.kr/news/news_report.do?nttNo=462838",
+            "official": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "dev_gbc",
+      "type": "area",
+      "stage": "계획",
+      "stage_at": "2015-09-24",
+      "source": true,
+      "due": [
+        {
+          "s": "준공",
+          "y": 2031,
+          "say": "2031년 말 준공 목표",
+          "src": {
+            "org": "서울시",
+            "title": "서울시 '현대자동차 GBC' 사업 소개",
+            "date": "2026-11-20",
+            "url": "https://news.seoul.go.kr/citybuild/archives/44461",
+            "official": true,
+            "checked": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "dev_yeongdong",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2025-02",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "dev_yongsan_ibd",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2025-11-27",
+      "source": true,
+      "due": [
+        {
+          "s": "기반시설 준공",
+          "y": 2028,
+          "say": "2028년 12월 부지 조성 공사 완료 예정",
+          "src": {
+            "org": "서울시",
+            "title": "서울시 내 손안에 서울 '용산국제업무지구 10년 만에 첫 삽'(2025.11.17)",
+            "date": "2025-11-17",
+            "url": "https://mediahub.seoul.go.kr/archives/2016210",
+            "official": true
+          }
+        },
+        {
+          "s": "입주",
+          "y": 2030,
+          "say": "이르면 2030년 입주 시작",
+          "src": {
+            "org": "서울시",
+            "title": "서울시 내 손안에 서울 '용산국제업무지구 10년 만에 첫 삽'(2025.11.17)",
+            "date": "2025-11-17",
+            "url": "https://mediahub.seoul.go.kr/archives/2016210",
+            "official": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "dev_seoul_north",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2024-11",
+      "source": true,
+      "due": [
+        {
+          "s": "준공",
+          "y": 2029,
+          "say": "2029년 상반기 준공 예정",
+          "src": {
+            "org": "서울시",
+            "title": "서울시 '서울역 북부역세권 사전협상' 사업 현황",
+            "date": "2026-11-20",
+            "url": "https://news.seoul.go.kr/citybuild/archives/537222",
+            "official": true,
+            "checked": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "dev_gwangun",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2024-11",
+      "source": true,
+      "due": [
+        {
+          "s": "준공",
+          "y": 2028,
+          "say": "2028년 하반기 준공 목표",
+          "src": {
+            "org": "서울시",
+            "title": "서울시 '광운대역 물류부지 사전협상' 사업 현황",
+            "date": "2026-11-20",
+            "url": "https://news.seoul.go.kr/citybuild/archives/536769",
+            "official": true,
+            "checked": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "dev_seoul_arena",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2024-07-02",
+      "source": true,
+      "due": [
+        {
+          "s": "준공",
+          "y": 2027,
+          "say": "2027년 준공",
+          "src": {
+            "org": "서울시",
+            "title": "서울시 내 손안에 서울 'K팝 전문공연장 서울아레나 첫삽…2027년 준공'(2024.7.2)",
+            "date": "2024-07-02",
+            "url": "https://mediahub.seoul.go.kr/archives/2011615",
+            "official": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "dev_suseo",
+      "type": "area",
+      "stage": "계획",
+      "stage_at": "2015-07-31",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "dev_yongin_semi",
+      "type": "area",
+      "stage": "계획 확정",
+      "stage_at": "2024-12-26",
+      "source": true,
+      "due": [
+        {
+          "s": "착공",
+          "y": 2026,
+          "say": "2026년 착공 목표",
+          "src": {
+            "org": "정부 정책브리핑",
+            "title": "정책브리핑 '용인 반도체 국가산단 승인…착공 시기 2026년으로 앞당겨'(2024.12.26)",
+            "date": "2024-12-26",
+            "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148937933",
+            "official": true
+          }
+        },
+        {
+          "s": "첫 팹 가동",
+          "y": 2030,
+          "say": "2030년 팹 1호기 첫 가동",
+          "src": {
+            "org": "정부 정책브리핑",
+            "title": "정책브리핑 '용인 반도체 국가산단 승인…착공 시기 2026년으로 앞당겨'(2024.12.26)",
+            "date": "2024-12-26",
+            "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148937933",
+            "official": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "sup_seoripul",
+      "type": "area",
+      "stage": "계획",
+      "stage_at": "2024-11",
+      "source": false,
+      "due": [
+        {
+          "s": "착공·분양",
+          "y": 2029,
+          "say": "2029년 착공 및 분양을 목표",
+          "src": {
+            "org": "정부 정책브리핑",
+            "title": "정책브리핑 '서울 강남에 공공주택 1만 8000호 공급…2029년 첫 분양'(2026.2.2)",
+            "date": "2026-02-02",
+            "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148958925",
+            "official": true
+          }
+        }
+      ],
+      "due_note": null
+    },
+    {
+      "id": "zone_11110창신동23606번지일원",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2025-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11110창신동23일대",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2024-12",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11110창신동629번지일원",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2025-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11170신동아아파트",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2020-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11170청파2구역",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2026-06",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11170한강맨션아파트",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2022-12",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11170한남2구역",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2026-01",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11170한남4구역",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2025-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11170효창공원앞역세권",
+      "type": "area",
+      "stage": "조합 준비",
+      "stage_at": "2026-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11200금호21구역",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2024-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11200성수전략1",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2017-07",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11200성수전략2",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2020-03",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11200성수전략3",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2019-02",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11200성수전략4",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11200용답동",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2023-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11215극동아파트",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2026-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11230이문4",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2024-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11290삼선5",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2023-08",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11290석관4",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2025-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11290성북1",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2024-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11290성북2",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2024-09",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11290성북3",
+      "type": "area",
+      "stage": "계획",
+      "stage_at": "2023-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11290정릉골",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2024-08",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11290하월곡1",
+      "type": "area",
+      "stage": "조합 준비",
+      "stage_at": "2025-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11305미아92",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2023-08",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11305미아동7912882일대",
+      "type": "area",
+      "stage": "계획",
+      "stage_at": "2024-06",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11320방학3구역",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2026-06",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11320방학신동아1단지아파트",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2025-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11350상계3",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11350상계5",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2025-12",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11350상계5동일대",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2025-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11350중계본동백사마을",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2024-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11380대조1",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2022-09",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11380신사동200번지일대",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2025-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11410가재울7",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11410북가좌6",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2025-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11410북아현2",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2026-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11410북아현3",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2011-09",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11440공덕8",
+      "type": "area",
+      "stage": "조합 준비",
+      "stage_at": "2026-01",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11440성산시영아파트",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-12",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11440아현1",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동10단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동11단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2026-01",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동12단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2026-02",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동13단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동14단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동4단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동5단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-12",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동6단지",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동7단지",
+      "type": "area",
+      "stage": "조합 준비",
+      "stage_at": "2026-01",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동8단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2026-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470목동9단지",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11470신월시영",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11500방화3",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11500방화5",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2024-12",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11530개봉7구역",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2026-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11530개봉3",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2019-08",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11545독산1구역",
+      "type": "area",
+      "stage": "계획",
+      "stage_at": "2025-07",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11545독산2구역",
+      "type": "area",
+      "stage": "계획",
+      "stage_at": "2025-07",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11545시흥1",
+      "type": "area",
+      "stage": "구역 지정",
+      "stage_at": "2024-07",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11560문래동4가",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2023-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11560여의도시범아파트",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2025-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11590노량진1",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2026-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11590노량진3",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2026-02",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11590노량진6",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2025-06",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11590상도14",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2025-10",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11590상도15",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11590흑석11",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2026-02",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11620봉천14",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2025-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11620봉천413",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2024-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11620신림2",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11650반포미도1차",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-06",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11650방배13",
+      "type": "area",
+      "stage": "이주 준비",
+      "stage_at": "2021-03",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11650방배15구역",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2025-09",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11650방배5",
+      "type": "area",
+      "stage": "공사 중",
+      "stage_at": "2022-07",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11650신반포2차",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11680개포주공67단지",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2024-11",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11680개포현대2차",
+      "type": "area",
+      "stage": "조합 준비",
+      "stage_at": "2026-03",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11680경우현개포경남우성3차현대1차",
+      "type": "area",
+      "stage": "조합 준비",
+      "stage_at": "2026-04",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11680대치미도",
+      "type": "area",
+      "stage": "조합 준비",
+      "stage_at": "2026-03",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11680은마아파트",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-07",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11710거여새마을",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-02",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11710마천1",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2022-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11710마천5",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2026-01",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11710오금현대",
+      "type": "area",
+      "stage": "조합 설립",
+      "stage_at": "2026-01",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11710잠실우성123차",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2026-05",
+      "source": true,
+      "due": [],
+      "due_note": null
+    },
+    {
+      "id": "zone_11710잠실주공5단지",
+      "type": "area",
+      "stage": "인허가",
+      "stage_at": "2025-06",
+      "source": true,
+      "due": [],
+      "due_note": null
+    }
+  ]
+}
