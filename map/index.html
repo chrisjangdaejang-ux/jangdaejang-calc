@@ -1290,7 +1290,7 @@ function barChart(el, bars, div, title){
 /* 휴대폰 카드 3단계: mid(처음, 화면 약 60%) · full(지도 칸 전체 — 위 검색·탭·칩은 가림) · peek(이름·시세 한 줄).
    손잡이·제목 줄을 위아래로 끌거나 누르면 단계가 바뀌고, 중간 단계에서 카드 안을 위로 스크롤하면 펼쳐짐. 아래로 끌어 작게 → 한 번 더 내리면 닫힘.
    열 때 기록 한 칸을 쌓아 휴대폰 뒤로 가기 = 카드 닫기(지도는 그대로). PC(900px 이상)는 오른쪽 옆 패널 — 단계 없음 */
-const SH = { st: 'mid', pushed: false, backing: false, nopush: false };
+const SH = { st: 'mid', want: 'mid', pushed: false, backing: false, nopush: false };
 const wideS = () => innerWidth >= 900;
 const wrapH = () => $('mwrap').clientHeight;
 function sheetNat(el){ const o = el.style.height, c = el.className; el.classList.remove('st-peek'); el.style.height = 'auto'; const n = el.scrollHeight; el.style.height = o; el.className = c; void el.offsetHeight; return n; }   // 재고 나서 원래 높이로 되돌려 둬야 다음 단계로 부드럽게 움직임
@@ -1300,8 +1300,9 @@ function sheetHs(el){
   const peek = Math.min(W, (hd ? hd.offsetHeight : 80) + (pk && getComputedStyle(pk).display === 'none' ? 26 : 0));
   return { peek, mid: Math.min(mid, nat), full: W, canFull: nat > mid + 8 };
 }
-function setSheet(st, anim){
+function setSheet(st, anim, fit){
   const el = $('sheet'); if (el.hidden) return;
+  if (!fit) SH.want = st;   // 사용자가 고른 단계 — 내용이 잠깐 짧아도(평형 바꾼 뒤 실거래 불러오는 중) 다 불러오면 그 단계로 되돌림(engine #186)
   if (wideS()) { SH.st = 'mid'; el.classList.remove('st-full', 'st-peek', 'st-mid', 'anim'); el.style.height = ''; document.body.classList.remove('sheet-full', 'sheet-big'); $('mwrap').style.removeProperty('--shh'); return; }
   el.classList.toggle('anim', !!anim);
   if (st === 'full' && !sheetHs(el).canFull) st = 'mid';
@@ -1319,7 +1320,7 @@ function setSheet(st, anim){
   if (st === 'peek') el.scrollTop = 0;
 }
 let fitT = 0;
-function fitSheet(){ cancelAnimationFrame(fitT); fitT = requestAnimationFrame(() => { if (!$('sheet').hidden && !DRAG) setSheet(SH.st, false); }); }
+function fitSheet(){ cancelAnimationFrame(fitT); fitT = requestAnimationFrame(() => { if (!$('sheet').hidden && !DRAG) setSheet(SH.want || SH.st, false, true); }); }
 /* 카드 머리(손잡이 + 이름 줄 + 작게 단계의 시세 한 줄)를 한 묶음으로 — 스크롤해도 맨 위에 고정 */
 function sheetHead(el){
   if (el.querySelector('.shead')) return;
@@ -1339,7 +1340,7 @@ function showSheet(){
   el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-sheet');
   el.querySelector('.x').onclick = () => closeSheet();
   const mv = el.querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true);
-  setSheet(was && SH.st === 'full' ? 'full' : 'mid', !was);
+  setSheet(was && (SH.st === 'full' || SH.want === 'full') ? 'full' : 'mid', !was);
   if (!was && !SH.nopush && !SH.pushed && history.pushState) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} }
   SH.nopush = false;
   if (!was && wideS() && MAP) MAP.relayout();

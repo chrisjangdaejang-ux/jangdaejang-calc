@@ -14,7 +14,7 @@ const vOf = (s, f) => { const m = new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\
 
 /* ---------- ① 코드 ---------- */
 check('3단계 CSS(중간·펼침·작게)', /\.sheet\.st-peek>:not\(\.shead\)/.test(map) && /\.sheet\.st-full \.mapv/.test(map) && /body\.sheet-big \.jbk/.test(map));
-check('단계 바꾸기 함수 · 중간 = 화면 60%', /function setSheet\(st, anim\)/.test(map) && /innerHeight \* 0\.6/.test(map));
+check('단계 바꾸기 함수 · 중간 = 화면 60%', /function setSheet\(st, anim(, fit)?\)/.test(map) && /setSheet\(SH\.want \|\| SH\.st, false, true\)/.test(map) && /innerHeight \* 0\.6/.test(map));
 check('손잡이 끌기(pointer) · 누르기 · 키보드', /addEventListener\('pointerdown'/.test(map) && /tapNext/.test(map) && /e\.detail === 0/.test(map));
 check('중간 단계에서 카드 안 스크롤하면 펼침', /SH\.st === 'mid' && !DRAG && el\.scrollTop > 6/.test(map));
 check('뒤로 가기 = 카드 닫기(기록 한 칸)', /history\.pushState\(\{ jms: 1 \}/.test(map) && /addEventListener\('popstate'/.test(map) && /closeSheet\(true\)/.test(map));
@@ -65,7 +65,7 @@ const sleep = ms => new Promise(ok => setTimeout(ok, ms));
     await p.waitForFunction(() => document.querySelectorAll('#trV tbody tr').length > 0, null, { timeout: 5000 }).catch(() => {});
     await sleep(700);
   };
-  for (const [w, h] of [[390, 844], [360, 740]]) {
+  for (const [w, h] of [[390, 844], [360, 740], [360, 640], [412, 915]]) {
     const tag = `${w}×${h}`, ctx = await br.newContext({ viewport: { width: w, height: h }, locale: 'ko-KR', isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e.message || e)));
@@ -85,6 +85,13 @@ const sleep = ms => new Promise(ok => setTimeout(ok, ms));
     check(`${tag} 손잡이 누르기 → 중간`, s.st === 'mid', s.st);
     await p.evaluate(() => { const e = document.getElementById('sheet'); e.scrollTop = 60; e.dispatchEvent(new Event('scroll')); }); await sleep(450); s = await st(p);
     check(`${tag} 카드 안을 위로 스크롤 → 펼침`, s.st === 'full', s.st);
+    {   // engine #186 완료 기준: 펼친 채로 평형 바꾸기·비교에 담기 해도 펼침 유지(다시 작아지지 않음)
+      const other = await p.evaluate(() => { const b = [...document.querySelectorAll('#sheet .bands button')].find(x => !x.classList.contains('on')); return b ? b.dataset.b : null; });
+      if (other) { await p.locator(`#sheet .bands button[data-b="${other}"]`).click(); await sleep(450); s = await st(p);
+        check(`${tag} 펼친 채 평형 바꾸기 → 펼침 유지`, s.st === 'full' && !s.hidden, s.st); }
+      if (await p.locator('#addCmp').count()) { await p.locator('#addCmp').click(); await sleep(450); s = await st(p);
+        check(`${tag} 펼친 채 비교에 담기 → 펼침 유지`, s.st === 'full' && !s.hidden, s.st); }
+    }
     await p.locator('#sheet .mapv').click(); await sleep(450); s = await st(p);
     check(`${tag} '지도 보기' → 작게`, s.st === 'peek', s.st);
     await p.evaluate(() => history.back()); await sleep(600); s = await st(p);
