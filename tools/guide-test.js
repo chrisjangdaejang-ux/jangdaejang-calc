@@ -536,6 +536,11 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
   const cl = q => (G.classify(q, DN, CTXn).top || {}).id || null;
   check('회귀: \'은마아파트 팔고 잠실주공5단지 사는건 어떨까?\' → 갈아타기', cl('은마아파트 팔고 잠실주공5단지 사는건 어떨까?') === 'switch_order', G.classify('은마아파트 팔고 잠실주공5단지 사는건 어떨까?', DN, CTXn).scores);
   check('회귀: \'갈아타기\' 한 낱말 → 갈아타기', cl('갈아타기') === 'switch_order');
+  /* ChatGPT 사용자 질문 v2(12/5): 한자어로 판다(매각·처분·매도)·'A에서 B로 옮기면' → 갈아타기, 매수 시기·예산 다른 말 */
+  [['은마를 매각한 다음에 잠실 엘스로 이사하고 싶어', 'switch_order'], ['잠실 리센츠에서 대치 은마로 옮기면 어때', 'switch_order'], ['래미안대치팰리스 매도하고 헬리오시티를 구입하려면', 'switch_order'],
+   ['두 집 다 팔 생각인데 어느 집 먼저 정리할까', null],
+   ['무주택자가 지금 집 사도 괜찮을까', 'buy_when'], ['올해 아파트 구입할까 내년에 구입할까', 'buy_when'], ['내 자금으로 집 살 수 있는 범위 계산 부탁', 'budget']]
+    .forEach(([q, want]) => check(`회귀 v2: '${q}' → ${want || '(갈아타기 아님)'}`, want ? cl(q) === want : cl(q) !== 'switch_order', G.classify(q, DN, CTXn).scores));
   check('회귀: \'은마 팔고 잠실 엘스로 갈아타고 싶어요\'·\'지금 집 팔고 잠실로 옮겨 가려는데\' → 갈아타기', cl('은마 팔고 잠실 엘스로 갈아타고 싶어요') === 'switch_order' && cl('지금 집 팔고 잠실로 옮겨 가려는데') === 'switch_order');
   check('회귀: 대표 고민 제목 \'가진 아파트를 언제 팔고, 무엇을 살까요?\'는 그대로 언제 팔까', cl('가진 아파트를 언제 팔고, 무엇을 살까요?') === 'sell_when');
   {
