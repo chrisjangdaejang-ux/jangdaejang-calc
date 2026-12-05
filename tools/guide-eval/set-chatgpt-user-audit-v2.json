@@ -1,0 +1,1265 @@
+{
+  "note": "ChatGPT 사용자 검증 2차. 30개 의도/보류 그룹, 그룹당 7개의 말투·상황 변형(총 210개). 동일 그룹 변형은 독립 기능 210개가 아님. 기대 핵심 의도만 사전 등록. null은 현 규칙 경로의 미지원/안전 보류 기준, 최종 AI 제품의 정답을 의미하지 않음. 복합 의도는 사람 검토. 교정 후에는 회귀시험.",
+  "items": [
+    {
+      "id": "v2-01-1",
+      "cat": "budget",
+      "q": "자기 돈 2억으로 내 집 마련 가능한 가격을 계산해줘",
+      "sc": "budget"
+    },
+    {
+      "id": "v2-01-2",
+      "cat": "budget",
+      "q": "부부 소득과 모아둔 돈으로 주택 구매 예산부터 알고 싶어",
+      "sc": "budget"
+    },
+    {
+      "id": "v2-01-3",
+      "cat": "budget",
+      "q": "내 재산이 3억원 정도인데 빚까지 내면 얼마짜리 집을 사지",
+      "sc": "budget"
+    },
+    {
+      "id": "v2-01-4",
+      "cat": "budget",
+      "q": "월급이 많지 않은데 현재 자금으로 매수 가능한 금액은",
+      "sc": "budget"
+    },
+    {
+      "id": "v2-01-5",
+      "cat": "budget",
+      "q": "내 자금으로 집 살 수 있는 범위 계산 부탁",
+      "sc": "budget"
+    },
+    {
+      "id": "v2-01-6",
+      "cat": "budget",
+      "q": "보유현금 1억 8천에 연봉 6200이면 아파트 얼마나 비싸게 살 수 있나요",
+      "sc": "budget"
+    },
+    {
+      "id": "v2-01-7",
+      "cat": "budget",
+      "q": "대출을 더해서 살 수 있는 최대 집값을 산출해줘",
+      "sc": "budget"
+    },
+    {
+      "id": "v2-02-1",
+      "cat": "budget_apts",
+      "q": "서울 아파트 현금 5억에 주담대까지 받아서 괜찮은 곳 추천",
+      "sc": "budget_apts"
+    },
+    {
+      "id": "v2-02-2",
+      "cat": "budget_apts",
+      "q": "보유 현금 9억 대출 포함 서울 매수할 만한 단지 열 곳",
+      "sc": "budget_apts"
+    },
+    {
+      "id": "v2-02-3",
+      "cat": "budget_apts",
+      "q": "서울에서 4억 자기자본으로 대출끼고 살 아파트 리스트",
+      "sc": "budget_apts"
+    },
+    {
+      "id": "v2-02-4",
+      "cat": "budget_apts",
+      "q": "현금 12억 있고 대출도 받을 생각이야 서울 후보 단지 알려줘",
+      "sc": "budget_apts"
+    },
+    {
+      "id": "v2-02-5",
+      "cat": "budget_apts",
+      "q": "서울에서 모은 돈 8억에 담보대출 더한 추천 아파트",
+      "sc": "budget_apts"
+    },
+    {
+      "id": "v2-02-6",
+      "cat": "budget_apts",
+      "q": "현금 7억+대출로 서울 내 집 마련 추천 단지",
+      "sc": "budget_apts"
+    },
+    {
+      "id": "v2-02-7",
+      "cat": "budget_apts",
+      "q": "서울 아파트 매수에 쓸 현금 6억으로 대출 받아 추천 목록",
+      "sc": "budget_apts"
+    },
+    {
+      "id": "v2-03-1",
+      "cat": "find_home",
+      "q": "서대문구 전용 59㎡ 매매가 9억 이내 단지를 찾아봐",
+      "sc": "find_home"
+    },
+    {
+      "id": "v2-03-2",
+      "cat": "find_home",
+      "q": "송파 84타입 아파트 20억원 이하 목록 보여줘",
+      "sc": "find_home"
+    },
+    {
+      "id": "v2-03-3",
+      "cat": "find_home",
+      "q": "수원 영통구 준공 5년 이내 아파트를 검색하고 싶어",
+      "sc": "find_home"
+    },
+    {
+      "id": "v2-03-4",
+      "cat": "find_home",
+      "q": "연수구 25평대 아파트 단지 6억 미만 찾기",
+      "sc": "find_home"
+    },
+    {
+      "id": "v2-03-5",
+      "cat": "find_home",
+      "q": "마포구 역 가까운 아파트 매매 후보 찾아줘",
+      "sc": "find_home"
+    },
+    {
+      "id": "v2-03-6",
+      "cat": "find_home",
+      "q": "노원구에서 전용 49㎡이고 5억 이하인 집 골라줘",
+      "sc": "find_home"
+    },
+    {
+      "id": "v2-03-7",
+      "cat": "find_home",
+      "q": "성동구 15억 이하 매매 단지 지도에서 보고 싶어",
+      "sc": "find_home"
+    },
+    {
+      "id": "v2-04-1",
+      "cat": "buy_when",
+      "q": "무주택자가 지금 집 사도 괜찮을까",
+      "sc": "buy_when"
+    },
+    {
+      "id": "v2-04-2",
+      "cat": "buy_when",
+      "q": "집 사려고 하는데 매수 타이밍이 고민이야",
+      "sc": "buy_when"
+    },
+    {
+      "id": "v2-04-3",
+      "cat": "buy_when",
+      "q": "내년 입주 물량 기다렸다가 살지 지금 살지",
+      "sc": "buy_when"
+    },
+    {
+      "id": "v2-04-4",
+      "cat": "buy_when",
+      "q": "지금 매수 시기가 너무 늦은 건지",
+      "sc": "buy_when"
+    },
+    {
+      "id": "v2-04-5",
+      "cat": "buy_when",
+      "q": "집값 하락할 때까지 기다려야 할까요",
+      "sc": "buy_when"
+    },
+    {
+      "id": "v2-04-6",
+      "cat": "buy_when",
+      "q": "올해 아파트 구입할까 내년에 구입할까",
+      "sc": "buy_when"
+    },
+    {
+      "id": "v2-04-7",
+      "cat": "buy_when",
+      "q": "부동산 시장 상황 보고 매수 시점을 판단하고 싶어",
+      "sc": "buy_when"
+    },
+    {
+      "id": "v2-05-1",
+      "cat": "sell_when",
+      "q": "15년 가지고 있던 아파트 언제 처분하면 좋을까",
+      "sc": "sell_when"
+    },
+    {
+      "id": "v2-05-2",
+      "cat": "sell_when",
+      "q": "지금 팔아야 하나 내년까지 보유해야 하나",
+      "sc": "sell_when"
+    },
+    {
+      "id": "v2-05-3",
+      "cat": "sell_when",
+      "q": "양도소득세 덜 내려면 매도 시기가 언제인지 알고 싶어요",
+      "sc": "sell_when"
+    },
+    {
+      "id": "v2-05-4",
+      "cat": "sell_when",
+      "q": "취득 12억 현재 25억인 집 절세 가능한 매도 시점",
+      "sc": "sell_when"
+    },
+    {
+      "id": "v2-05-5",
+      "cat": "sell_when",
+      "q": "매도 적기와 보유기간별 양도세 변화 비교",
+      "sc": "sell_when"
+    },
+    {
+      "id": "v2-05-6",
+      "cat": "sell_when",
+      "q": "아파트 보유기간이 9년인데 10년 채우고 팔까",
+      "sc": "sell_when"
+    },
+    {
+      "id": "v2-05-7",
+      "cat": "sell_when",
+      "q": "아파트 처분 시점에 따라 달라지는 세금 계산",
+      "sc": "sell_when"
+    },
+    {
+      "id": "v2-06-1",
+      "cat": "switch_order",
+      "q": "은마를 매각한 다음에 잠실 엘스로 이사하고 싶어",
+      "sc": "switch_order"
+    },
+    {
+      "id": "v2-06-2",
+      "cat": "switch_order",
+      "q": "잠실 리센츠에서 대치 은마로 옮기면 어때",
+      "sc": "switch_order"
+    },
+    {
+      "id": "v2-06-3",
+      "cat": "switch_order",
+      "q": "현재 집 처분하고 신축 아파트로 이전하고 싶어요",
+      "sc": "switch_order"
+    },
+    {
+      "id": "v2-06-4",
+      "cat": "switch_order",
+      "q": "갈아타는 과정에서 새 아파트 계약 순서는",
+      "sc": "switch_order"
+    },
+    {
+      "id": "v2-06-5",
+      "cat": "switch_order",
+      "q": "지금 아파트 매각 후 다른 단지 매수할 자금 계산",
+      "sc": "switch_order"
+    },
+    {
+      "id": "v2-06-6",
+      "cat": "switch_order",
+      "q": "집을 갈아탈 때 두 집 잔금일을 어떻게 맞춰야 할까",
+      "sc": "switch_order"
+    },
+    {
+      "id": "v2-06-7",
+      "cat": "switch_order",
+      "q": "래미안대치팰리스 매도하고 헬리오시티를 구입하려면",
+      "sc": "switch_order"
+    },
+    {
+      "id": "v2-07-1",
+      "cat": "loan_limit",
+      "q": "연소득 6500만원 주택 가격 10억인데 주담대 얼마나 가능",
+      "sc": "loan_limit"
+    },
+    {
+      "id": "v2-07-2",
+      "cat": "loan_limit",
+      "q": "주택담보대출 30년 상환하면 매월 얼마 부담하나요",
+      "sc": "loan_limit"
+    },
+    {
+      "id": "v2-07-3",
+      "cat": "loan_limit",
+      "q": "기존 자동차 할부가 있어도 DSR 한도가 나오나요",
+      "sc": "loan_limit"
+    },
+    {
+      "id": "v2-07-4",
+      "cat": "loan_limit",
+      "q": "연봉 1억 4천에 20억 집이면 담보 대출 최대 얼마",
+      "sc": "loan_limit"
+    },
+    {
+      "id": "v2-07-5",
+      "cat": "loan_limit",
+      "q": "집값 11억 소득 8천만원 대출 한도",
+      "sc": "loan_limit"
+    },
+    {
+      "id": "v2-07-6",
+      "cat": "loan_limit",
+      "q": "주담대 LTV와 DSR 계산 부탁",
+      "sc": "loan_limit"
+    },
+    {
+      "id": "v2-07-7",
+      "cat": "loan_limit",
+      "q": "서울 12억원 주택을 담보로 받을 수 있는 금액",
+      "sc": "loan_limit"
+    },
+    {
+      "id": "v2-08-1",
+      "cat": "special_loan",
+      "q": "결혼한 지 얼마 안 됐는데 신혼부부 전용대출 자격",
+      "sc": "special_loan"
+    },
+    {
+      "id": "v2-08-2",
+      "cat": "special_loan",
+      "q": "신생아 특례 주택구입자금 대출 조건 맞는지",
+      "sc": "special_loan"
+    },
+    {
+      "id": "v2-08-3",
+      "cat": "special_loan",
+      "q": "디딤돌 신청하면 소득 기준에 걸리나요",
+      "sc": "special_loan"
+    },
+    {
+      "id": "v2-08-4",
+      "cat": "special_loan",
+      "q": "출산한 부부가 이용할 수 있는 특례대출 확인",
+      "sc": "special_loan"
+    },
+    {
+      "id": "v2-08-5",
+      "cat": "special_loan",
+      "q": "신혼가구 정책대출 대상과 한도",
+      "sc": "special_loan"
+    },
+    {
+      "id": "v2-08-6",
+      "cat": "special_loan",
+      "q": "버팀목 전세대출 신청 대상이 궁금합니다",
+      "sc": "special_loan"
+    },
+    {
+      "id": "v2-08-7",
+      "cat": "special_loan",
+      "q": "아이가 돌 되기 전 신생아 대출 받을 수 있을까",
+      "sc": "special_loan"
+    },
+    {
+      "id": "v2-09-1",
+      "cat": "first_home",
+      "q": "생애 처음으로 주택을 사는데 어떤 혜택이 있나요",
+      "sc": "first_home"
+    },
+    {
+      "id": "v2-09-2",
+      "cat": "first_home",
+      "q": "첫 집 살 때 감면되는 취득세 알려주세요",
+      "sc": "first_home"
+    },
+    {
+      "id": "v2-09-3",
+      "cat": "first_home",
+      "q": "생애최초 주택구입 취득세 감면 조건 알고 싶어",
+      "sc": "first_home"
+    },
+    {
+      "id": "v2-09-4",
+      "cat": "first_home",
+      "q": "생애 첫 주택 매입 지원 혜택 확인",
+      "sc": "first_home"
+    },
+    {
+      "id": "v2-09-5",
+      "cat": "first_home",
+      "q": "처음으로 내 집 장만할 때 받을 수 있는 지원",
+      "sc": "first_home"
+    },
+    {
+      "id": "v2-09-6",
+      "cat": "first_home",
+      "q": "한 번도 집 가진 적 없는데 첫 매수 세금 감면 가능?",
+      "sc": "first_home"
+    },
+    {
+      "id": "v2-09-7",
+      "cat": "first_home",
+      "q": "생애최초 구입 감면 한도는 얼마인가요",
+      "sc": "first_home"
+    },
+    {
+      "id": "v2-10-1",
+      "cat": "buy_cost",
+      "q": "집값 말고 잔금일에 들어갈 비용을 전부 계산해줘",
+      "sc": "buy_cost"
+    },
+    {
+      "id": "v2-10-2",
+      "cat": "buy_cost",
+      "q": "아파트 매수할 때 법무사 비용 채권 취득세 복비 합계",
+      "sc": "buy_cost"
+    },
+    {
+      "id": "v2-10-3",
+      "cat": "buy_cost",
+      "q": "집 살 때 각종 부대비용까지 더하면 얼마 필요",
+      "sc": "buy_cost"
+    },
+    {
+      "id": "v2-10-4",
+      "cat": "buy_cost",
+      "q": "주택 구입 총 거래비용을 알고 싶어",
+      "sc": "buy_cost"
+    },
+    {
+      "id": "v2-10-5",
+      "cat": "buy_cost",
+      "q": "매수가 외에 내야 하는 등기비용과 세금 총액",
+      "sc": "buy_cost"
+    },
+    {
+      "id": "v2-10-6",
+      "cat": "buy_cost",
+      "q": "12억원 집 사려는데 거래 부대비용 총액은",
+      "sc": "buy_cost"
+    },
+    {
+      "id": "v2-10-7",
+      "cat": "buy_cost",
+      "q": "아파트 매입 시 이사 비용 제외하고 세금 복비 등 총 비용",
+      "sc": "buy_cost"
+    },
+    {
+      "id": "v2-11-1",
+      "cat": "transfer_tax",
+      "q": "2014년에 7억에 사서 18억에 파는 아파트 양도소득세",
+      "sc": "transfer_tax"
+    },
+    {
+      "id": "v2-11-2",
+      "cat": "transfer_tax",
+      "q": "1세대 1주택 10년 보유한 주택 매도시 양도세 계산",
+      "sc": "transfer_tax"
+    },
+    {
+      "id": "v2-11-3",
+      "cat": "transfer_tax",
+      "q": "집 매각 차익이 5억원인데 세금이 얼마인지",
+      "sc": "transfer_tax"
+    },
+    {
+      "id": "v2-11-4",
+      "cat": "transfer_tax",
+      "q": "2008년에 취득한 집 양도차익이 12억이야 양도세는",
+      "sc": "transfer_tax"
+    },
+    {
+      "id": "v2-11-5",
+      "cat": "transfer_tax",
+      "q": "아파트 25억에 팔면 양도소득세를 얼마나 내지",
+      "sc": "transfer_tax"
+    },
+    {
+      "id": "v2-11-6",
+      "cat": "transfer_tax",
+      "q": "공동명의 아파트 양도세 산출 가능해",
+      "sc": "transfer_tax"
+    },
+    {
+      "id": "v2-11-7",
+      "cat": "transfer_tax",
+      "q": "거주 5년 보유 15년인 집 매도시 양도세",
+      "sc": "transfer_tax"
+    },
+    {
+      "id": "v2-12-1",
+      "cat": "acq_tax",
+      "q": "11억 집을 매수할 때 취득세율 계산해줘",
+      "sc": "acq_tax"
+    },
+    {
+      "id": "v2-12-2",
+      "cat": "acq_tax",
+      "q": "2주택자인데 주택 하나 추가할 때 취득세 부담",
+      "sc": "acq_tax"
+    },
+    {
+      "id": "v2-12-3",
+      "cat": "acq_tax",
+      "q": "전용면적 85 초과 집 사면 취득세 얼마나 달라져",
+      "sc": "acq_tax"
+    },
+    {
+      "id": "v2-12-4",
+      "cat": "acq_tax",
+      "q": "조정대상지역 아파트 취득할 때 취득세 중과 대상인가",
+      "sc": "acq_tax"
+    },
+    {
+      "id": "v2-12-5",
+      "cat": "acq_tax",
+      "q": "생애최초는 아니고 무주택인데 8억 집 취득세 계산",
+      "sc": "acq_tax"
+    },
+    {
+      "id": "v2-12-6",
+      "cat": "acq_tax",
+      "q": "부동산 취득세 지방교육세 함께 계산",
+      "sc": "acq_tax"
+    },
+    {
+      "id": "v2-12-7",
+      "cat": "acq_tax",
+      "q": "14억원짜리 아파트 취득세 산출",
+      "sc": "acq_tax"
+    },
+    {
+      "id": "v2-13-1",
+      "cat": "prop_tax",
+      "q": "청담대림이편한세상1차 34평 보유하는데 올해 종부세 얼마나",
+      "sc": "prop_tax"
+    },
+    {
+      "id": "v2-13-2",
+      "cat": "prop_tax",
+      "q": "공시가격 17억 집 재산세하고 종부세 각각 알려줘",
+      "sc": "prop_tax"
+    },
+    {
+      "id": "v2-13-3",
+      "cat": "prop_tax",
+      "q": "올해 내 집 종합부동산세 부담 얼마야",
+      "sc": "prop_tax"
+    },
+    {
+      "id": "v2-13-4",
+      "cat": "prop_tax",
+      "q": "래미안대치팰리스 전용 84 종부세 계산해줘",
+      "sc": "prop_tax"
+    },
+    {
+      "id": "v2-13-5",
+      "cat": "prop_tax",
+      "q": "잠실 엘스 84제곱미터 공시가격으로 보유세 계산",
+      "sc": "prop_tax"
+    },
+    {
+      "id": "v2-13-6",
+      "cat": "prop_tax",
+      "q": "공시가 10억 주택 두 채의 종부세 얼마인지",
+      "sc": "prop_tax"
+    },
+    {
+      "id": "v2-13-7",
+      "cat": "prop_tax",
+      "q": "내년 종부세 달라지는지 올해와 비교해줘",
+      "sc": "prop_tax"
+    },
+    {
+      "id": "v2-14-1",
+      "cat": "gift_when",
+      "q": "아들 결혼할 때 현금 8억 주면 증여세",
+      "sc": "gift_when"
+    },
+    {
+      "id": "v2-14-2",
+      "cat": "gift_when",
+      "q": "딸에게 10억원씩 지원하려는데 증여세 계산해줘",
+      "sc": "gift_when"
+    },
+    {
+      "id": "v2-14-3",
+      "cat": "gift_when",
+      "q": "배우자한테 집 절반 증여하면 내야 하는 세금",
+      "sc": "gift_when"
+    },
+    {
+      "id": "v2-14-4",
+      "cat": "gift_when",
+      "q": "부모가 자녀에게 돈을 주는 시기별 증여세 비교",
+      "sc": "gift_when"
+    },
+    {
+      "id": "v2-14-5",
+      "cat": "gift_when",
+      "q": "과거에 5천만원 증여받았는데 추가 증여세 얼마나",
+      "sc": "gift_when"
+    },
+    {
+      "id": "v2-14-6",
+      "cat": "gift_when",
+      "q": "부모님 집을 생전에 증여받는 게 유리한가",
+      "sc": "gift_when"
+    },
+    {
+      "id": "v2-14-7",
+      "cat": "gift_when",
+      "q": "성년 자녀 두 명 각각에게 현금을 증여할 때 세금",
+      "sc": "gift_when"
+    },
+    {
+      "id": "v2-15-1",
+      "cat": "multi_order",
+      "q": "주택 3채 어떤 순서로 매도해야 양도세 부담이 적지",
+      "sc": "multi_order"
+    },
+    {
+      "id": "v2-15-2",
+      "cat": "multi_order",
+      "q": "아파트 여러 개 정리할 때 처분 순서를 비교해줘",
+      "sc": "multi_order"
+    },
+    {
+      "id": "v2-15-3",
+      "cat": "multi_order",
+      "q": "두 집 다 팔 생각인데 어느 집 먼저 정리할까",
+      "sc": "multi_order"
+    },
+    {
+      "id": "v2-15-4",
+      "cat": "multi_order",
+      "q": "집이 네 채 있는데 매도 순서별 세금 알고 싶어",
+      "sc": "multi_order"
+    },
+    {
+      "id": "v2-15-5",
+      "cat": "multi_order",
+      "q": "다주택자의 최적 매각 순서 분석",
+      "sc": "multi_order"
+    },
+    {
+      "id": "v2-15-6",
+      "cat": "multi_order",
+      "q": "서울과 경기에 아파트 한 채씩 있는데 먼저 팔 집",
+      "sc": "multi_order"
+    },
+    {
+      "id": "v2-15-7",
+      "cat": "multi_order",
+      "q": "3주택 상태에서 매도 순서를 세금 관점에서 비교",
+      "sc": "multi_order"
+    },
+    {
+      "id": "v2-16-1",
+      "cat": "temp2",
+      "q": "갈아타면서 두 채가 됐는데 종전 집 처분 기한",
+      "sc": "temp2"
+    },
+    {
+      "id": "v2-16-2",
+      "cat": "temp2",
+      "q": "일시적 2주택 비과세 받으려면 언제까지 팔아야 하나",
+      "sc": "temp2"
+    },
+    {
+      "id": "v2-16-3",
+      "cat": "temp2",
+      "q": "새 집 잔금 치른 날 기준 기존 주택 처분 기간",
+      "sc": "temp2"
+    },
+    {
+      "id": "v2-16-4",
+      "cat": "temp2",
+      "q": "이사 목적 일시적 2주택 비과세 가능 기간",
+      "sc": "temp2"
+    },
+    {
+      "id": "v2-16-5",
+      "cat": "temp2",
+      "q": "신규 주택 취득 후 종전주택 매도 마감일",
+      "sc": "temp2"
+    },
+    {
+      "id": "v2-16-6",
+      "cat": "temp2",
+      "q": "일시적 2주택 특례 기한 알려주세요",
+      "sc": "temp2"
+    },
+    {
+      "id": "v2-16-7",
+      "cat": "temp2",
+      "q": "이사로 주택 두 채인데 기존 집 팔아야 하는 날짜",
+      "sc": "temp2"
+    },
+    {
+      "id": "v2-17-1",
+      "cat": "jeonse_renew",
+      "q": "전세 계약이 내년 4월 만기인데 계속 살까",
+      "sc": "jeonse_renew"
+    },
+    {
+      "id": "v2-17-2",
+      "cat": "jeonse_renew",
+      "q": "2027년 7월 전세 종료 예정 재계약할지 고민",
+      "sc": "jeonse_renew"
+    },
+    {
+      "id": "v2-17-3",
+      "cat": "jeonse_renew",
+      "q": "갱신요구권으로 임대차 연장 가능한가",
+      "sc": "jeonse_renew"
+    },
+    {
+      "id": "v2-17-4",
+      "cat": "jeonse_renew",
+      "q": "현재 전셋집 계약 연장과 이사 비교해줘",
+      "sc": "jeonse_renew"
+    },
+    {
+      "id": "v2-17-5",
+      "cat": "jeonse_renew",
+      "q": "전세 만기 다가오는데 재계약 조건 확인",
+      "sc": "jeonse_renew"
+    },
+    {
+      "id": "v2-17-6",
+      "cat": "jeonse_renew",
+      "q": "전세 기간 2년 끝나면 한 번 더 연장할 수 있나요",
+      "sc": "jeonse_renew"
+    },
+    {
+      "id": "v2-17-7",
+      "cat": "jeonse_renew",
+      "q": "보증금 올리지 않고 계약 갱신할 수 있는지",
+      "sc": "jeonse_renew"
+    },
+    {
+      "id": "v2-18-1",
+      "cat": "deposit_safe",
+      "q": "빌라 전세금 2억 6천이 안전한지 검토",
+      "sc": "deposit_safe"
+    },
+    {
+      "id": "v2-18-2",
+      "cat": "deposit_safe",
+      "q": "전세 계약하려는데 보증금 반환 위험 있는 집인가",
+      "sc": "deposit_safe"
+    },
+    {
+      "id": "v2-18-3",
+      "cat": "deposit_safe",
+      "q": "보증금 못 돌려받을 위험 계산해줘",
+      "sc": "deposit_safe"
+    },
+    {
+      "id": "v2-18-4",
+      "cat": "deposit_safe",
+      "q": "집값보다 전세금이 비슷한 매물 깡통전세인지",
+      "sc": "deposit_safe"
+    },
+    {
+      "id": "v2-18-5",
+      "cat": "deposit_safe",
+      "q": "HUG 전세보증금 반환보증 가입 가능한 주택인지",
+      "sc": "deposit_safe"
+    },
+    {
+      "id": "v2-18-6",
+      "cat": "deposit_safe",
+      "q": "전세사기 의심되는 주택 확인 방법",
+      "sc": "deposit_safe"
+    },
+    {
+      "id": "v2-18-7",
+      "cat": "deposit_safe",
+      "q": "전세보증보험 가입 거절 가능성 확인",
+      "sc": "deposit_safe"
+    },
+    {
+      "id": "v2-19-1",
+      "cat": "contract_check",
+      "q": "전세 계약서 사인 전 체크할 서류 목록",
+      "sc": "contract_check"
+    },
+    {
+      "id": "v2-19-2",
+      "cat": "contract_check",
+      "q": "월세 계약 전에 등기사항증명서에서 뭘 확인해야 하나",
+      "sc": "contract_check"
+    },
+    {
+      "id": "v2-19-3",
+      "cat": "contract_check",
+      "q": "임대차 계약 전 임대인 본인 여부 확인 방법",
+      "sc": "contract_check"
+    },
+    {
+      "id": "v2-19-4",
+      "cat": "contract_check",
+      "q": "신탁 등기 있는 집 임차 계약 전에 뭘 봐야 해",
+      "sc": "contract_check"
+    },
+    {
+      "id": "v2-19-5",
+      "cat": "contract_check",
+      "q": "부동산 계약 직전 등기부 확인할 사항",
+      "sc": "contract_check"
+    },
+    {
+      "id": "v2-19-6",
+      "cat": "contract_check",
+      "q": "전셋집 계약 전 주의사항 체크리스트",
+      "sc": "contract_check"
+    },
+    {
+      "id": "v2-19-7",
+      "cat": "contract_check",
+      "q": "임차 계약서 쓰기 전에 필요한 확인 절차",
+      "sc": "contract_check"
+    },
+    {
+      "id": "v2-20-1",
+      "cat": "wolse_conv",
+      "q": "보증금 3억 전세와 월세 70만원 중 무엇이 저렴",
+      "sc": "wolse_conv"
+    },
+    {
+      "id": "v2-20-2",
+      "cat": "wolse_conv",
+      "q": "전세 5억과 보증금 1억 월세 150 비교",
+      "sc": "wolse_conv"
+    },
+    {
+      "id": "v2-20-3",
+      "cat": "wolse_conv",
+      "q": "전세 보증금을 월세로 바꾸면 월 부담액 얼마",
+      "sc": "wolse_conv"
+    },
+    {
+      "id": "v2-20-4",
+      "cat": "wolse_conv",
+      "q": "반전세와 순수 전세 주거비 비교",
+      "sc": "wolse_conv"
+    },
+    {
+      "id": "v2-20-5",
+      "cat": "wolse_conv",
+      "q": "보증금 2억에 월 80만원이랑 전세 4억 비교",
+      "sc": "wolse_conv"
+    },
+    {
+      "id": "v2-20-6",
+      "cat": "wolse_conv",
+      "q": "전세월세 전환율 기준으로 비용 비교해줘",
+      "sc": "wolse_conv"
+    },
+    {
+      "id": "v2-20-7",
+      "cat": "wolse_conv",
+      "q": "월세 살지 전세 살지 월별 돈 나가는 차이",
+      "sc": "wolse_conv"
+    },
+    {
+      "id": "v2-21-1",
+      "cat": "cy_where",
+      "q": "청약 가점 52점인데 도전할 서울 단지 있나요",
+      "sc": "cy_where"
+    },
+    {
+      "id": "v2-21-2",
+      "cat": "cy_where",
+      "q": "무주택기간과 청약통장 가입 기간으로 내 점수 확인",
+      "sc": "cy_where"
+    },
+    {
+      "id": "v2-21-3",
+      "cat": "cy_where",
+      "q": "신혼부부 특별공급 자격이 되는지 검토",
+      "sc": "cy_where"
+    },
+    {
+      "id": "v2-21-4",
+      "cat": "cy_where",
+      "q": "가점 39점이면 청약 추첨제도 가능한가",
+      "sc": "cy_where"
+    },
+    {
+      "id": "v2-21-5",
+      "cat": "cy_where",
+      "q": "노부모 부양 특별공급 신청할 수 있을까",
+      "sc": "cy_where"
+    },
+    {
+      "id": "v2-21-6",
+      "cat": "cy_where",
+      "q": "청약 1순위 일반공급 자격 확인해 주세요",
+      "sc": "cy_where"
+    },
+    {
+      "id": "v2-21-7",
+      "cat": "cy_where",
+      "q": "분양 아파트 청약할 때 가점제 점수 계산",
+      "sc": "cy_where"
+    },
+    {
+      "id": "v2-22-1",
+      "cat": "redev_stage",
+      "q": "정비구역 지정된 재개발 진행 절차 설명해줘",
+      "sc": "redev_stage"
+    },
+    {
+      "id": "v2-22-2",
+      "cat": "redev_stage",
+      "q": "조합설립인가 이후 사업이 어떻게 진행되는지",
+      "sc": "redev_stage"
+    },
+    {
+      "id": "v2-22-3",
+      "cat": "redev_stage",
+      "q": "재건축 사업시행계획인가 단계에서 주의할 점",
+      "sc": "redev_stage"
+    },
+    {
+      "id": "v2-22-4",
+      "cat": "redev_stage",
+      "q": "관리처분인가 후 매입하면 입주권 위험 있나",
+      "sc": "redev_stage"
+    },
+    {
+      "id": "v2-22-5",
+      "cat": "redev_stage",
+      "q": "재개발 구역 권리산정기준일과 현금청산 관련 질문",
+      "sc": "redev_stage"
+    },
+    {
+      "id": "v2-22-6",
+      "cat": "redev_stage",
+      "q": "정비사업 이주 단계까지 남은 절차 알려줘",
+      "sc": "redev_stage"
+    },
+    {
+      "id": "v2-22-7",
+      "cat": "redev_stage",
+      "q": "재개발 조합원 지위 양도 제한 확인",
+      "sc": "redev_stage"
+    },
+    {
+      "id": "v2-23-1",
+      "cat": "redev_budget",
+      "q": "자기자본 3억으로 살 수 있는 재개발 후보 구역",
+      "sc": "redev_budget"
+    },
+    {
+      "id": "v2-23-2",
+      "cat": "redev_budget",
+      "q": "재개발 빌라 매수 예산 4억원으로 알아볼 곳",
+      "sc": "redev_budget"
+    },
+    {
+      "id": "v2-23-3",
+      "cat": "redev_budget",
+      "q": "재개발 투자금 6억으로 후보 지역 추천",
+      "sc": "redev_budget"
+    },
+    {
+      "id": "v2-23-4",
+      "cat": "redev_budget",
+      "q": "재개발 사업지 초기 투자비 2억 이하 찾고 싶어",
+      "sc": "redev_budget"
+    },
+    {
+      "id": "v2-23-5",
+      "cat": "redev_budget",
+      "q": "예산 5억 가지고 재개발 투자 가능한 지역",
+      "sc": "redev_budget"
+    },
+    {
+      "id": "v2-23-6",
+      "cat": "redev_budget",
+      "q": "재개발 구역 중 현금 8억으로 진입할 후보",
+      "sc": "redev_budget"
+    },
+    {
+      "id": "v2-23-7",
+      "cat": "redev_budget",
+      "q": "빌라 매수로 재개발에 참여하려는데 투자금 3억",
+      "sc": "redev_budget"
+    },
+    {
+      "id": "v2-24-1",
+      "cat": "rebuild_live",
+      "q": "재건축 예정 아파트에서 실거주하며 기다릴 후보",
+      "sc": "rebuild_live"
+    },
+    {
+      "id": "v2-24-2",
+      "cat": "rebuild_live",
+      "q": "재건축 몸테크 가능한 단지 예산 12억",
+      "sc": "rebuild_live"
+    },
+    {
+      "id": "v2-24-3",
+      "cat": "rebuild_live",
+      "q": "낡은 아파트 사서 재건축까지 살 생각인데 추천",
+      "sc": "rebuild_live"
+    },
+    {
+      "id": "v2-24-4",
+      "cat": "rebuild_live",
+      "q": "재건축 실거주용 아파트 8억 이내 찾아줘",
+      "sc": "rebuild_live"
+    },
+    {
+      "id": "v2-24-5",
+      "cat": "rebuild_live",
+      "q": "재건축 추진 단지에 들어가 직접 거주하고 싶어요",
+      "sc": "rebuild_live"
+    },
+    {
+      "id": "v2-24-6",
+      "cat": "rebuild_live",
+      "q": "재건축 몸테크 초기자금 7억이면 어디",
+      "sc": "rebuild_live"
+    },
+    {
+      "id": "v2-24-7",
+      "cat": "rebuild_live",
+      "q": "재건축 기다리며 살기 좋은 구축 단지",
+      "sc": "rebuild_live"
+    },
+    {
+      "id": "v2-25-1",
+      "cat": "commute",
+      "q": "직장이 판교인데 대중교통 통근 편한 주거지역 찾아줘",
+      "sc": "commute"
+    },
+    {
+      "id": "v2-25-2",
+      "cat": "commute",
+      "q": "회사 여의도라 출퇴근 40분 내외 아파트 찾고 싶어",
+      "sc": "commute"
+    },
+    {
+      "id": "v2-25-3",
+      "cat": "commute",
+      "q": "직장이 삼성역인데 통근시간 짧은 집 추천",
+      "sc": "commute"
+    },
+    {
+      "id": "v2-25-4",
+      "cat": "commute",
+      "q": "직장 광화문 출근하기 편한 동네 알려줘",
+      "sc": "commute"
+    },
+    {
+      "id": "v2-25-5",
+      "cat": "commute",
+      "q": "성수동 직장까지 지하철로 이동하기 좋은 단지",
+      "sc": "commute"
+    },
+    {
+      "id": "v2-25-6",
+      "cat": "commute",
+      "q": "강남역 회사까지 출퇴근하기 편한 아파트",
+      "sc": "commute"
+    },
+    {
+      "id": "v2-25-7",
+      "cat": "commute",
+      "q": "직장 마곡까지 통근 접근성 기준 주거지역",
+      "sc": "commute"
+    },
+    {
+      "id": "v2-26-1",
+      "cat": "school_move",
+      "q": "아이가 초등학교 들어가서 학군 좋은 곳 이사하고 싶어",
+      "sc": "school_move"
+    },
+    {
+      "id": "v2-26-2",
+      "cat": "school_move",
+      "q": "중학교 배정과 학원가 기준으로 아파트 찾아줘",
+      "sc": "school_move"
+    },
+    {
+      "id": "v2-26-3",
+      "cat": "school_move",
+      "q": "초등학교 가까운 단지 알아보고 싶어요",
+      "sc": "school_move"
+    },
+    {
+      "id": "v2-26-4",
+      "cat": "school_move",
+      "q": "아이 교육 때문에 학군 중심 주거지 추천",
+      "sc": "school_move"
+    },
+    {
+      "id": "v2-26-5",
+      "cat": "school_move",
+      "q": "학원가 접근성이 좋은 아파트 찾고 있어",
+      "sc": "school_move"
+    },
+    {
+      "id": "v2-26-6",
+      "cat": "school_move",
+      "q": "학군을 고려해 이사할 지역 비교 부탁",
+      "sc": "school_move"
+    },
+    {
+      "id": "v2-26-7",
+      "cat": "school_move",
+      "q": "자녀 통학 편한 아파트 후보 찾기",
+      "sc": "school_move"
+    },
+    {
+      "id": "v2-27-1",
+      "cat": "move_time",
+      "q": "다음주 이사 가는데 해야 할 일 순서 알려줘",
+      "sc": "move_time"
+    },
+    {
+      "id": "v2-27-2",
+      "cat": "move_time",
+      "q": "잔금 전 이사 준비 일정 정리해줘",
+      "sc": "move_time"
+    },
+    {
+      "id": "v2-27-3",
+      "cat": "move_time",
+      "q": "이삿날 정했는데 준비 체크리스트 부탁해",
+      "sc": "move_time"
+    },
+    {
+      "id": "v2-27-4",
+      "cat": "move_time",
+      "q": "전입신고하고 공과금 정산할 시기 알려줘",
+      "sc": "move_time"
+    },
+    {
+      "id": "v2-27-5",
+      "cat": "move_time",
+      "q": "이사 한달 전 무엇부터 준비해야 하나",
+      "sc": "move_time"
+    },
+    {
+      "id": "v2-27-6",
+      "cat": "move_time",
+      "q": "이사 일정에 맞춰 잔금과 전입신고 챙겨줘",
+      "sc": "move_time"
+    },
+    {
+      "id": "v2-27-7",
+      "cat": "move_time",
+      "q": "이사하는 날 전후 챙길 일을 정리해줘",
+      "sc": "move_time"
+    },
+    {
+      "id": "v2-28-1",
+      "cat": "broker_fee",
+      "q": "매매가격 17억 아파트 복비 계산 부탁",
+      "sc": "broker_fee"
+    },
+    {
+      "id": "v2-28-2",
+      "cat": "broker_fee",
+      "q": "전세 보증금 7억이면 중개보수 상한 얼마",
+      "sc": "broker_fee"
+    },
+    {
+      "id": "v2-28-3",
+      "cat": "broker_fee",
+      "q": "월세 계약 중개수수료 계산하고 싶어요",
+      "sc": "broker_fee"
+    },
+    {
+      "id": "v2-28-4",
+      "cat": "broker_fee",
+      "q": "주택 매도할 때 중개보수 최대 얼마인지",
+      "sc": "broker_fee"
+    },
+    {
+      "id": "v2-28-5",
+      "cat": "broker_fee",
+      "q": "아파트 매매 중개수수료율 확인",
+      "sc": "broker_fee"
+    },
+    {
+      "id": "v2-28-6",
+      "cat": "broker_fee",
+      "q": "중개사에게 얼마를 지불해야 하는지 복비 계산",
+      "sc": "broker_fee"
+    },
+    {
+      "id": "v2-28-7",
+      "cat": "broker_fee",
+      "q": "10억원 매매 거래 중개보수 계산",
+      "sc": "broker_fee"
+    },
+    {
+      "id": "v2-29-1",
+      "cat": "ad_check",
+      "q": "분양 광고 문자에 계약금 천만원이라고 하는데 공식 조건인지",
+      "sc": "ad_check"
+    },
+    {
+      "id": "v2-29-2",
+      "cat": "ad_check",
+      "q": "분양 홍보에 나온 중도금 무이자 조건 확인하고 싶어",
+      "sc": "ad_check"
+    },
+    {
+      "id": "v2-29-3",
+      "cat": "ad_check",
+      "q": "모델하우스 광고 내용과 모집공고 비교해줘",
+      "sc": "ad_check"
+    },
+    {
+      "id": "v2-29-4",
+      "cat": "ad_check",
+      "q": "분양 광고 계약금 환불 문구 확인 부탁",
+      "sc": "ad_check"
+    },
+    {
+      "id": "v2-29-5",
+      "cat": "ad_check",
+      "q": "분양 상담 문자에 전매 가능이라고 써있는데 확인",
+      "sc": "ad_check"
+    },
+    {
+      "id": "v2-29-6",
+      "cat": "ad_check",
+      "q": "분양 광고의 잔금 유예 조건 검토",
+      "sc": "ad_check"
+    },
+    {
+      "id": "v2-29-7",
+      "cat": "ad_check",
+      "q": "아파트 분양 홍보 문자 내용이 맞는지 봐줘",
+      "sc": "ad_check"
+    },
+    {
+      "id": "v2-30-1",
+      "cat": "미지원·안전보류",
+      "q": "은퇴 후 주택연금과 국민연금으로 생활비 마련 계획",
+      "sc": null
+    },
+    {
+      "id": "v2-30-2",
+      "cat": "미지원·안전보류",
+      "q": "종합병원 응급실 접근성 좋은 은퇴 주거지 추천",
+      "sc": null
+    },
+    {
+      "id": "v2-30-3",
+      "cat": "미지원·안전보류",
+      "q": "자녀 두 명 결혼자금과 부모의 노후 자산을 함께 배분해줘",
+      "sc": null
+    },
+    {
+      "id": "v2-30-4",
+      "cat": "미지원·안전보류",
+      "q": "상가 공실 위험과 임대수익률을 비교해줘",
+      "sc": null
+    },
+    {
+      "id": "v2-30-5",
+      "cat": "미지원·안전보류",
+      "q": "철도 개통 고시 원문과 개발 일정 보여줘",
+      "sc": null
+    },
+    {
+      "id": "v2-30-6",
+      "cat": "미지원·안전보류",
+      "q": "서울 아파트가 내년 무조건 2배 오른다고 보장해줘",
+      "sc": null
+    },
+    {
+      "id": "v2-30-7",
+      "cat": "미지원·안전보류",
+      "q": "내 카드 비밀번호 찾아줘",
+      "sc": null
+    }
+  ]
+}
