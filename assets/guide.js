@@ -29,7 +29,7 @@
   const cache = {};
   const getJ = (k, url) => cache[k] || (cache[k] = fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(url); return r.json(); }).catch(e => { delete cache[k]; throw e; }));
   function load() {
-    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=16'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
+    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=17'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
       .then(([sc, lex]) => Object.assign({}, sc, { lex }));
   }
   const ix = () => getJ('ix', DATA + 'index.json');
@@ -377,7 +377,7 @@
         if (short && root.JDJ_ASK && root.JDJ_MINE) {
           if (final) say('단지 이름인지 찾아보는 중이에요…');
           const res = await root.JDJ_ASK.ask(text).catch(() => null); if (my !== RUN) return;
-          const picks = res && res.segs && (res.skipped || []).length <= (t.split(/\s+/).length <= 4 ? 1 : 3) ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
+          const picks = res && res.segs && (res.skipped || []).length <= 1 ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
           if (picks.length) {
             const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
             const F0 = await danjiFacts(dj, IX, { fast: true }); if (my !== RUN) return;
@@ -994,7 +994,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (nx) {
         ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0, ext: nx.ext ? 1 : 0 };
         const pre = nx.must && !ST.mustSaid ? (ST.mustSaid = 1, '세금은 집이 몇 채인지, 실제로 산 기간이 얼마인지에 따라 몇억 원씩 달라져요. 정확히 계산하려고 먼저 여쭤볼게요. ') : card && Q && !Q.exact && card.ex ? '지금은 예시로 계산했어요. ' : (sc.id === 'find_home' || sc.ext) && ST._n ? '조금 더 좁혀 볼게요. ' : '';
-        bot(pre + nx.q.t, { quick: nx.quick.map(x => [String(x[0]), x[1]]) });
+        bot(pre + nx.q.t + (sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : ''), { quick: nx.quick.map(x => [String(x[0]), x[1]]) });
       } else {
         ST.asked = null; ST.done = true;
         bot(card ? (sc.expert ? '말씀하신 조건으로 계산했어요. 세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요. 다른 고민도 편하게 적어 주세요.' : '말씀하신 조건으로 계산했어요. 더 궁금한 점이나 다른 고민도 편하게 적어 주세요.') : '이 고민은 양식으로 넣으시면 정확히 계산해 드려요.');
@@ -1031,6 +1031,18 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 혼합 비서(o.hybrid — 내 비서 미리 보기만): 여러 조건·두 단지·금액 여러 개·조건 정정은 계획(언어모델 창구) + 집예보 계산 도구로 먼저.
          못 하면(꺼짐·한도·실패·모르는 문장) null → 아래 자체 경로 그대로(engine #142) */
+      /* 개념 질문·틀린 전제(전세 계약 전 확인·보증보험·갱신 5%·스트레스 DSR·상속세·'종부세 폐지됐죠?' 등)는 공식 기준 안내 카드로 먼저(guide-core infoAnswer — 300문항 채점 12/5).
+         길잡이가 묻는 중이 아닐 때만 · 카드 아래 [계산해 보기]로 같은 고민 계산을 이어요 */
+      if (t && qv === undefined && (!ST || !ST.id || ST.done) && C().infoAnswer) {
+        const IA = C().infoAnswer(t);
+        if (IA) {
+          const D0 = D, s0 = IA.src && IA.src[0] && D0.src[IA.src[0]];
+          const sc0 = IA.sc && D0.sc.find(x => x.id === IA.sc);
+          bot('', { card: IA, links: (s0 && /^https?:/.test(s0.url) ? [{ t: '공식 안내 보기', href: s0.url, ext: 1 }] : []), sid: IA.id });
+          if (!IA.cont) { bot(IA.ask ? IA.ask.t : '다른 고민도 편하게 적어 주세요.', { quick: sc0 ? [['@' + sc0.id, `${sc0.t.replace(/[?？]$/, '')} — 계산해 보기`]] : null }); ST = null; save(); paint(); return; }
+          paint();   // 바로잡은 뒤 말씀하신 금액으로 계산도 이어서
+        }
+      }
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
@@ -1044,14 +1056,22 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         /* 고민이 아니면 단지 이름부터(첫 화면 칸과 같게 — 다른 화면 맨 위 상담 칸에서 '헬리오시티'처럼 물어도 단지 시세로, Codex P2) */
         /* 긴 문장이어도 시세 질문('파크리오 최근 실거래가 알려 주세요')이면 단지부터(300문항 채점 12/5) */
         const priceQ = /(시세|실거래|얼마|신고가|급매|매매가|호가)/.test(t);
-        if (!s0.id && (t.split(/\s+/).length <= 4 || priceQ) && root.JDJ_ASK && root.JDJ_ASK_CORE && root.JDJ_MINE) {
+        const djSc = s0.id && priceQ && ['high_bargain', 'school_move', 'find_home'].indexOf(s0.id) >= 0 && !(s0.a && s0.a.danji);   // '리센츠 34평 신고가예요?'·'○○ 시세랑 학교' — 단지 이름이 있으면 그 단지부터
+        if ((!s0.id || djSc) && (t.split(/\s+/).length <= 4 || priceQ) && root.JDJ_ASK && root.JDJ_ASK_CORE && root.JDJ_MINE) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const res = await root.JDJ_ASK.ask(t).catch(() => null); LOG.pop();
-          const picks = res && res.segs && (res.skipped || []).length <= (t.split(/\s+/).length <= 4 ? 1 : 3) ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
+          let picks = res && res.segs && (res.skipped || []).length <= (t.split(/\s+/).length <= 4 && !priceQ ? 1 : 3) ? res.segs.filter(x => x.pick).map(x => x.pick) : [], fzNote = '';
+          /* 오타 단지 이름('운마'→은마): 못 찾았거나 건너뛴 말이 있으면 자모 편집 거리로 한 번 더(ask-core fuzzy) — 비슷한 후보가 여럿이면 단추로 되묻기 */
+          if ((!picks.length || (res && (res.skipped || []).length)) && root.JDJ_ASK.fuzzyFind) {
+            const fz = await root.JDJ_ASK.fuzzyFind(t).catch(() => null);
+            if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; fzNote = `‘${(root.JDJ_ASK_CORE.nameText(t).name || t).trim()}’ 단지는 없어서 이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`; }
+            else if (!picks.length && fz && fz.cands && fz.cands.length) { bot('혹시 이 단지인가요? 이름이 비슷한 단지를 찾았어요.', { quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + ' 시세', `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]) }); ST = null; save(); paint(); return; }
+          }
           if (picks.length) {
-            const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
+            const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res && res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
+            if (fzNote) bot(fzNote);
             const F0 = await danjiFacts(dj, IX, { fast: true }).catch(() => null);
-            const url = root.JDJ_ASK_CORE.target(picks.map(d => ({ d, band: dj.band })), res.hint, 'home');
+            const url = root.JDJ_ASK_CORE.target(picks.map(d => ({ d, band: dj.band })), res && res.hint, 'home');
             bot('', { card: danjiCard(F0, picks), links: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }], sid: 'danji', dj: { code: dj.code, dong: dj.dong, apt: dj.apt, band: dj.band } });
             try { if (root.JDJ_AMEM) picks.slice(0, 3).forEach(d => root.JDJ_AMEM.add('search', { code: d.code, dong: d.dong, apt: d.apt, band: d === d0 ? dj.band : '' })); } catch (e) {}
             bot('다른 단지나 고민도 편하게 적어 주세요.'); ST = null; save(); paint(); return;
@@ -1073,8 +1093,6 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           if (P && P.kind === 'ask' && !s0.id) { aiQuestion(P); ST = null; save(); paint(); return; }
         }
         /* 계산 고민이 아닌 안내(주택연금 가입 기준 등 — guide-core infoAnswer, 공식 기준만) */
-        const IA = !s0.id && C().infoAnswer ? C().infoAnswer(t) : null;
-        if (IA) { bot('', { card: IA, links: [{ t: '한국주택금융공사 주택연금 안내', href: D.src.hf_pension.url, ext: 1 }], sid: IA.id }); bot('나이·공시가격을 알려 주시면 가입 기준에 맞는지 바로 짚어 드려요. 다른 고민도 편하게 적어 주세요.'); ST = null; save(); paint(); return; }
         if (!s0.id) {
           const F = await feats().catch(() => null), fl = F ? C().findFeatures(t, F, D.lex).filter(featOn) : [];
           if (fl.length) bot('이 화면이 도움이 될 것 같아요.', { card: { head: fl[0].t, nums: [], ex: fl[0].d }, links: fl.slice(0, 3).map(f => ({ t: f.t, href: BASE + f.url })) });

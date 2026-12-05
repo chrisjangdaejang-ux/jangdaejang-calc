@@ -14,7 +14,7 @@
   const AFU = () => root.JDJ_AFUT || (typeof require === 'function' ? require('./assistant-future.js') : null);   // 미래 계획 상담(engine #42)
   const GOALS = ['switch', 'loan', 'hold', 'fill', 'correct', 'none'];
   /* 칸 이름 → 모양(지어낸 값을 막는 확인 규칙의 종류) */
-  const SLOT = { sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area', pub: 'money', resident: 'res', year: 'year', age: 'age', hold_years: 'years' };
+  const SLOT = { cgt_tax: 'money', buy_tax: 'money', loan_amt: 'money', sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area', pub: 'money', resident: 'res', year: 'year', age: 'age', hold_years: 'years' };
   /* 지방(수도권·규제지역 아님) 시·도 이름 — 대출 규칙이 수도권과 달라요(LTV 70%·집값별 최대 없음·스트레스 금리 낮음). 300문항 채점 12/5: '대구 4억'을 수도권으로 계산하던 것 */
   const LOCAL_RX = /(부산|대구|광주광역|대전|울산|세종|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|창원|청주|천안|전주|포항|김해|구미|원주|춘천|여수|순천|목포|진주|양산|거제|아산)/;
   const NEED_KO = { acq: '산 때', acqp: '산 가격', hh: '우리 세대 집 수', rs: '실제로 산 기간', price: '집값', income: '연 소득', pub: '공시가격', resident: '실제로 사는지' };
@@ -147,8 +147,26 @@
   const placeOf = d => d ? `${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}` : '';
 
   /** 갈아타기(두 단지) */
+  /** 갈아타기 순자금만(단지 이름 없이 금액으로) — 판 값·살 값 + 말한 양도세·취득세·대출(없으면 도구로 계산, 양도세는 모르면 빼기 전으로) */
+  async function composeFunds(H, E, R, log) {
+    const s = H.slots, flat = flatOf((H.texts || []).join(' ')), taxZero = /양도세(가|는)?(없|0원|안나|비과세)/.test(flat);
+    const at = s.buy_tax != null ? null : await need1(R, 'at', { tool: 'acq_tax', args: { price: s.buyp, houses: 1 } }, E, log);
+    const ln = s.loan_amt != null ? null : await need1(R, 'ln', { tool: 'loan_limit', args: Object.assign({ price: s.buyp, own: 'none' }, /서울/.test(flat) ? { group: 'reg' } : {}) }, E, log);
+    const tax = s.cgt_tax != null ? s.cgt_tax : 0, btax = s.buy_tax != null ? s.buy_tax : at && at.ok ? at.value.total : 0, loan = s.loan_amt != null ? s.loan_amt : ln && ln.ok ? ln.value.max : 0;
+    const fd = await need1(R, 'fd', { tool: 'switch_funds', args: Object.assign({ sale: s.salep, tax, buy: s.buyp, buy_tax: btax, loan }, s.debt ? { debt: s.debt } : {}, s.cash ? { cash: s.cash } : {}) }, E, log);
+    if (!fd.ok) return null;
+    const v = fd.value, rs = [fd, at, ln].filter(Boolean), noTax = s.cgt_tax == null && !taxZero;
+    const msgs = [{ hy: { kind: 'card', tag: '갈아타기 순자금', head: v.gap >= 0 ? `약 ${won(v.gap)} 남아요${noTax ? ' — 양도세를 빼기 전이에요' : ''}` : `약 ${won(-v.gap)} 모자라요${noTax ? ' — 양도세를 빼기 전이에요' : ''}`,
+      nums: [N('판 돈', won(s.salep), '말씀하신 금액'), N('양도세', noTax ? '아직 모름' : taxZero && !tax ? '없음' : won(tax), noTax ? '산 때·가격·실제로 산 기간을 알려 주시면 계산해요' : '말씀하신 금액'), N('손에 남는 돈', won(v.net), `중개보수 ${won(v.sellFee)}${s.debt ? ` · 갚을 대출 ${won(s.debt)}` : ''} 뺌`),
+        N('사는 데 드는 돈', won(v.need), `집값 + 취득세 ${won(btax)}${s.buy_tax != null ? '(말씀하신 금액)' : '(1주택 기준 계산)'} + 중개보수 ${won(v.buyFee)}`), N('대출', won(loan), s.loan_amt != null ? '말씀하신 금액' : '소득 심사 전 최대(무주택 기준)'), N(v.gap >= 0 ? '여유' : '부족', won(Math.abs(v.gap)), fd.basis[2])],
+      basis: fd.basis, asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) } }];
+    if (noTax) msgs.push({ hy: { kind: 'ask', t: '양도세에 따라 결과가 크게 달라져요. 지금 집을 산 때·산 가격·집 수·실제로 산 기간을 알려 주시면 양도세까지 넣어 다시 계산할게요.' } });
+    msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '갈아타기 계산(먼저 팔기·먼저 사기)', href: 'switch/' }, { t: '대출 한도 자세히', href: 'loan/' }] } });
+    return { msgs, need: noTax ? ['acq', 'acqp', 'hh', 'rs'] : [], understood: [`판 값: ${won(s.salep)}`, `살 집: ${won(s.buyp)}`].concat(s.cgt_tax != null ? [`양도세: ${won(s.cgt_tax)}`] : taxZero ? ['양도세: 없음'] : [], s.buy_tax != null ? [`취득세: ${won(s.buy_tax)}`] : [], s.loan_amt != null ? [`대출: ${won(s.loan_amt)}`] : [], s.debt ? [`갚을 대출: ${won(s.debt)}`] : [], s.cash ? [`가진 현금: ${won(s.cash)}`] : []) };
+  }
   async function composeSwitch(H, E, R, log, ctx) {
     const s = H.slots, T = TL(), msgs = [];
+    if (!s.sell_name || !s.buy_name) return composeFunds(H, E, R, log);
     const fs = await need1(R, 's', { tool: 'danji_find', args: { name: s.sell_name } }, E, log);
     const fb = await need1(R, 'b', { tool: 'danji_find', args: { name: s.buy_name } }, E, log);
     for (const [r, nm] of [[fs, s.sell_name], [fb, s.buy_name]]) if (!r.ok) {
@@ -511,7 +529,7 @@
       } else {
         H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
         if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (H.slots.price == null && ex.money.price) H.slots.price = ex.money.price; if (H.slots.income == null && ex.money.income) H.slots.income = ex.money.income; if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시' || /서울/.test(flatOf(t))) H.slots.group = 'reg'; else if (LOCAL_RX.test(flatOf(t))) H.slots.group = 'local'; else if (/비규제/.test(flatOf(t))) H.slots.group = 'capfree'; }
-        if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name)) return chatOr('none');
+        if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name) && !(H.slots.salep && H.slots.buyp)) return chatOr('none');   // 단지 이름이 없어도 판 값·살 값이 있으면 순자금 계산
         if (S.goal === 'hold') { const ex = G.extract(t, { today: E.today }); if (H.slots.pub == null && ex.money.pub) H.slots.pub = ex.money.pub; if (H.slots.pub == null && ex.money.price) H.slots.mkt = ex.money.price; }
       }
       }

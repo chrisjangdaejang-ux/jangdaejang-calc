@@ -76,13 +76,13 @@
   function moneys(raw) {
     /* '3,000,000,000원'·'700000000원'처럼 원 단위로 적은 금액도(내 비서 300문항 채점 — 대표 12/5 숫자 표기 변형) · '20억 1주택'의 1은 금액이 아님(1천만으로 읽던 오류)
        '3천5백'(3,500만) · 돈 말 뒤 한글 숫자 '칠천'·'십오억' */
-    const out = [], re = /(\d+(?:\.\d+)?)\s*억(?:\s*(\d+(?:,\d{3})*)(?![,.\d])\s*(천만|천|만)?(?!\s*(?:세|살|년|개월|평|채|㎡|층|%|번|명|호|동|주택|가구|단지|차|월|일)))?|(\d+)\s*천\s*(\d)\s*백(?:\s*만)?\s*원?|(\d+(?:,\d{3})*(?:\.\d+)?)\s*(천만|천|백만|만)\s*원?|(\d{1,3}(?:,\d{3}){2,}|\d{7,})\s*원|([일이삼사오육칠팔구십백]+)\s*(억|천만|천)(?:\s*([일이삼사오육칠팔구]?)\s*(천|백)\s*만?)?/g;
+    const out = [], re = /(\d+(?:\.\d+)?)\s*억(?:\s*(\d+(?:,\d{3})*)(?![,.\d])\s*(천만|천|백만|백|만)?(?!\s*(?:세|살|년|개월|평|채|㎡|층|%|번|명|호|동|주택|가구|단지|차|월|일)))?|(\d+)\s*천\s*(\d)\s*백(?:\s*만)?\s*원?|(\d+(?:,\d{3})*(?:\.\d+)?)\s*(천만|천|백만|만)\s*원?|(\d{1,3}(?:,\d{3}){2,}|\d{7,})\s*원|([일이삼사오육칠팔구십백]+)\s*(억|천만|천)(?:\s*([일이삼사오육칠팔구]?)\s*(천|백)\s*만?)?/g;
     let m;
     while ((m = re.exec(raw))) {
       let v;
       if (m[1] != null) {
         v = parseFloat(m[1]) * 10000;
-        if (m[2]) { const n = parseFloat(m[2].replace(/,/g, '')); v += m[3] === '천' || m[3] === '천만' ? n * 1000 : (n < 10 && !m[3] ? n * 1000 : n); }
+        if (m[2]) { const n = parseFloat(m[2].replace(/,/g, '')); v += m[3] === '천' || m[3] === '천만' ? n * 1000 : m[3] === '백' || m[3] === '백만' ? n * 100 : (n < 10 && !m[3] ? n * 1000 : n); }
       } else if (m[4] != null) {
         v = +m[4] * 1000 + +m[5] * 100;
       } else if (m[8] != null) {
@@ -216,9 +216,10 @@
     const D3 = (y, m, d) => { y = Y(y); m = +m; if (!(m >= 1 && m <= 12)) return ''; const last = new Date(Date.UTC(+y, m, 0)).getUTCDate(); return `${y}-${String(m).padStart(2, '0')}-${String(d ? Math.min(+d, last) : last).padStart(2, '0')}`; };
     const set = (k, v, note) => { if (v == null || v === '' || (a[k] != null && a[k] !== '')) return; a[k] = v; from[k] = F + (note ? `(${note})` : ''); };
     let m = /(19\d\d|\d\d)년(\d{1,2})월(\d{1,2})일생/.exec(f) || /(19\d\d|\d\d)\.(\d{1,2})\.(\d{1,2})생/.exec(f);
+    /* 생일(日)이 없으면 범위만 적어 두고(birthLo~birthHi), 가점이 범위 안에서 달라질 때만 생년월일을 되물어요(대표 기본값 12/5) */
     if (m) set('birth', D3(m[1], m[2], m[3]));
-    else if ((m = /(19\d\d|\d\d)년(\d{1,2})월생/.exec(f))) set('birth', D3(m[1], m[2]), '태어난 날은 그달 마지막 날로 봤어요');
-    else if ((m = /(19\d\d|\d\d)년생/.exec(f))) set('birth', `${Y(m[1])}-12-31`, '태어난 날은 그해 12월 31일로 봤어요');
+    else if ((m = /(19\d\d|\d\d)년(\d{1,2})월생/.exec(f))) { if (!a.birth) { a.birthLo = D3(m[1], m[2], 1); a.birthHi = D3(m[1], m[2]); } }
+    else if ((m = /(19\d\d|\d\d)년생/.exec(f))) { if (!a.birth) { a.birthLo = `${Y(m[1])}-01-01`; a.birthHi = `${Y(m[1])}-12-31`; } }
     if (/(미혼|싱글|결혼안|혼인안|결혼은안|아직결혼)/.test(f)) set('married', 'n');
     else {
       const mm = /(\d{4}|\d\d)년(\d{1,2})월(?:(\d{1,2})일)?(?:에)?(?:결혼|혼인)/.exec(f) || /(?:결혼|혼인)(?:신고)?(?:은|는)?(\d{4})년(\d{1,2})월(?:(\d{1,2})일)?/.exec(f) || /(\d{4})년(?:에)?(?:결혼|혼인)/.exec(f);
@@ -230,6 +231,18 @@
     if (dp) set('deps', String(Math.min(9, +dp[1]))); else if (/부양가족(은|이)?(없|0명|없음)/.test(f)) set('deps', '0');
     const ac = /(?:청약통장|통장)(?:은|는|을)?(?:가입)?(?:은|는)?(\d{4})년(\d{1,2})월(?:(\d{1,2})일)?(?:에)?(?:가입)?/.exec(f) || /(\d{4})년(\d{1,2})월(?:(\d{1,2})일)?(?:에)?(?:청약)?통장가입/.exec(f);
     if (ac) set('accd', D3(ac[1], ac[2], ac[3]), ac[3] ? '' : '가입일은 그달 마지막 날로 봤어요');
+  }
+  /* 일시적 2주택: 한 문장의 '예전 집 산 날'·'새 집 산 날'·'둘 다 서울'을 읽어 처분 기한까지 바로(300문항 채점 12/5 — 다 적어도 산 날부터 다시 물었음).
+     날짜는 '새 집'에 가까운 것이 새 집. 일(日)이 없으면 그달·그해 마지막 날(예전 집 1년 조건을 느슨하게 보지 않는 쪽). 서울은 2025.10.16부터 25개 구 전역 조정대상지역 */
+  function t2Fill(raw, a, from, F) {
+    const f = String(raw || '').replace(/\s/g, ''), ds = [], re = /(20\d\d)년(?:(\d{1,2})월)?(?:(\d{1,2})일)?/g; let m;
+    while ((m = re.exec(f))) { const y = +m[1], mo = m[2] ? +m[2] : 12, last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); ds.push({ i: m.index, d: `${y}-${String(mo).padStart(2, '0')}-${String(m[3] ? Math.min(+m[3], last) : last).padStart(2, '0')}`, exact: !!m[3] }); }
+    const ni = f.search(/새집|새로산|새아파트|신규주택|이사갈집/); if (!ds.length || ni < 0) return;
+    const nd = ds.slice().sort((x, y) => Math.abs(x.i - ni) - Math.abs(y.i - ni))[0], od = ds.filter(x => x !== nd).sort((x, y) => x.d < y.d ? -1 : 1)[0];
+    if (!a.newd) { a.newd = nd.d; from.newd = F + (nd.exact ? '' : '(날짜는 그달 마지막 날로 봤어요)'); }
+    if (od && !a.acq) { a.acq = od.d; from.acq = F + (od.exact ? '' : '(날짜는 그달·그해 마지막 날로 봤어요)'); }
+    const seoul2 = /(둘다서울|모두서울|다서울)/.test(f) || (f.match(/서울/g) || []).length >= 2;
+    if (seoul2 && a.newd >= '2025-10-16') { if (!a.oa) { a.oa = 'y'; from.oa = F + '(서울은 2025.10.16부터 조정대상지역)'; } if (!a.na) { a.na = 'y'; from.na = F + '(서울은 2025.10.16부터 조정대상지역)'; } }
   }
   function apply(sc, sl, a0) {
     const a = Object.assign({}, a0 || {}), from = {}, asks = sc.ask || [], has = k => asks.indexOf(k) >= 0, F = '적어 주신 문장';
@@ -251,6 +264,8 @@
     if (sl.myscore != null && sc.id === 'cy_where') { a.myscore = sl.myscore; from.myscore = F; }
     put('rel', sl.rel); put('deal', sl.deal); put('stage', sl.stage);
     if (sc.id === 'cy_where') cyFill(sl.raw || '', a, from, F);
+    if (sc.id === 'temp2') t2Fill(sl.raw || '', a, from, F);
+    if (sc.id === 'acq_tax') { const fr = String(sl.raw || ''); if (/(생애최초|생애첫|생애처음|처음사는집|첫집)/.test(fr)) a.firstBuy = 'y'; if (/(빌라|다세대|연립|도시형)/.test(fr)) a.villa = 'y'; }   // 이어지는 답에서도 기억
     put('own', sl.own); put('kids', sl.kids != null ? String(Math.min(3, sl.kids)) : null); put('newly', sl.newly); put('baby', sl.baby); put('dual', sl.dual);
     if (sl.area) put('over85', sl.area > 85 ? 'y' : 'n');
     /* 양도세 되묻기 칸(must): 주택 수(hh)·실제로 산 기간(rs) — 문장에 있으면 채워요 */
@@ -705,6 +720,8 @@
       };
     }
     const lawW = [];
+    /* '10년 살았어요'처럼 햇수만 들었고 그 햇수가 공제·비과세가 갈리는 경계(2·3·10년)면 개월을 되물어요(대표 기본값 12/5) */
+    if (past && houses === 1 && [2, 3, 10].indexOf(Math.round(a.rsm / 12)) >= 0) lawW.push(`실제로 산 기간을 ‘${Math.round(a.rsm / 12)}년’으로 꽉 채워 계산했어요. ${Math.round(a.rsm / 12)}년에서 하루라도 모자라면 공제·비과세가 달라져요 — 전입한 날과 나온 날(지금도 사시면 전입일)을 알려 주시겠어요?`);
     if (LA && LA.touches) {
       const r0 = LA.rows.filter(r => r[0] > today), worst = r0.reduce((m, r) => (r[2] - r[1] > (m ? m[2] - m[1] : 0) ? r : m), null);
       nums.splice(2, 0, worst ? { k: `${ko(worst[0])}에 팔면 — 바뀐 세법`, v: wonW(worst[2]), s: `예전 법(지금 법 그대로)이면 ${wonW(worst[1])} · ${LA.statusText}${LA.pending ? '' : '(공포 전)'}` }
@@ -841,6 +858,11 @@
   /* ③ 청약 — 내 가점으로 어디에 */
   S.cyWhere = (a, E) => {
     if (a.myscore != null && a.myscore !== '') return cyCard(+a.myscore, a, E, '적어 주신 점수');
+    /* 생일 범위만 알 때: 범위 양 끝 가점이 같으면 그대로, 다르면 생년월일을 물어요 */
+    if (!a.birth && a.birthLo && a.birthHi && E.CY) {
+      const tot = b => { try { return E.CY.CY.total({ own: a.homeown === 'y', birth: b, married: a.married === 'y', marDate: a.marDate || '', deps: +a.deps || 0, accDate: a.accd, noAcc: false }, E.today).sum; } catch (e) { return null; } };
+      if (a.married && a.homeown && a.deps != null && a.accd) { const lo = tot(a.birthLo), hi = tot(a.birthHi); if (lo != null && lo === hi) a = Object.assign({}, a, { birth: a.birthHi }); }
+    }
     const miss = need(a, ['birth', 'married', 'homeown', 'deps', 'accd']); if (miss.length) return { need: miss };
     const CY = E.CY.CY, A = { own: a.homeown === 'y', birth: a.birth, married: a.married === 'y', marDate: a.marDate || '', deps: +a.deps || 0, accDate: a.accd, noAcc: false };
     const t = CY.total(A, E.today);
@@ -1014,7 +1036,7 @@
     const c = E.L.ctx({ g, own }), d = E.L.costDetail(+a.price, c, a.over85 === 'y');
     const tax = d.acq - d.relief + d.edu + d.farm;
     return {
-      head: `${won(+a.price)} 집이면 집값 말고 ${won(Math.round(tax + d.broker))}가 더 들어요`,
+      head: `${won(+a.price)} 집이면 집값 말고 ${won(Math.round(tax + d.broker))}가 더 들어요 — 세금 ${won(Math.round(tax))} + 중개보수 ${won(Math.round(d.broker))}`,
       nums: [
         { k: '취득세', v: won(Math.round(d.acq - d.relief)), s: `세율 ${d.rate}%${d.relief ? ` · 생애최초 감면 ${won(Math.round(d.relief))}` : ''}` },
         { k: '지방교육세·농어촌특별세', v: won(Math.round(d.edu + d.farm)), s: '취득세와 함께 내요' },
@@ -1026,11 +1048,17 @@
 
   S.acqTax = (a, E) => {
     /* 생애최초(본인·배우자 집 가진 적 없음)라고 하면 감면(12억 이하 200만 원 한도)까지 — 300문항 채점 12/5: '생애최초 3억 빌라'를 감면 없이 계산했음 */
-    const first = a.own === 'first' || /(생애최초|생애첫|생애처음|처음사는집|첫집)/.test(String(a._raw || '').replace(/\s/g, ''));
+    const first = a.own === 'first' || a.firstBuy === 'y' || /(생애최초|생애첫|생애처음|처음사는집|첫집)/.test(String(a._raw || '').replace(/\s/g, ''));
     if (first && (a.houses == null || a.houses === '')) a = Object.assign({}, a, { houses: '1' });
+    /* 생애최초 빌라(아파트 아닌 공동주택): 전용 60㎡ 이하·6억(수도권 밖 3억) 이하면 감면 한도 300만 원 — 면적을 모르면 물어요(대표 기본값 12/5) */
+    const villa = first && (a.villa === 'y' || /(빌라|다세대|연립|도시형)/.test(String(a._raw || '').replace(/\s/g, '')));
+    if (villa && (a.small == null || a.small === '') && a.area) a = Object.assign({}, a, { small: a.area <= 60 ? 'y' : 'n' });
+    if (villa && (a.small == null || a.small === '')) return { need: ['small'].concat(need(a, ['price'])) };
+    const capOk = a.region && a.region.code && !/^(11|28|41)/.test(a.region.code) ? +a.price <= 30000 : +a.price <= 60000;
+    const firstSmall = villa && a.small === 'y' && capOk;
     const miss = need(a, ['price', 'houses']); if (miss.length) return { need: miss };
     const adj = adjAt(E, a.region, E.today) === true, h = a.houses;
-    const r = E.T.acqTax({ price: +a.price * 1e4, houses: h === '2t' ? 2 : Math.min(3, +h || 1), adj, temp: h === '2t', over85: a.over85 === 'y', first });
+    const r = E.T.acqTax({ price: +a.price * 1e4, houses: h === '2t' ? 2 : Math.min(3, +h || 1), adj, temp: h === '2t', over85: a.over85 === 'y', first, firstSmall });
     return { head: `취득세(지방교육세 포함)는 ${wonW(r.total)}예요 — 세율 ${pct(r.rate, 2)}`,
       nums: [{ k: '취득세', v: wonW(r.acq - r.relief), s: r.why }, { k: '지방교육세', v: wonW(r.edu), s: '' }, { k: '농어촌특별세', v: wonW(r.farm), s: a.over85 === 'y' ? '전용 85㎡ 초과' : '전용 85㎡ 이하는 없어요' }],
       warn: (r.notes || []).slice(0, 2).map(yo).concat(['잔금일부터 60일 안에 신고·납부해야 해요.']),
@@ -1349,6 +1377,7 @@
     if (r && !r.need && !r.err) { const c = polish(r); if (!c.asOf) c.asOf = asOfFor(sc, E); return { card: c, exact: true }; }
     const f = Q[sc.solve];
     if (!f) return r && r.need ? { need: r.need } : null;
+    if (r && r.need && r.need.some(k => k === 'small')) return { need: r.need };   // 결과를 바꾸는 질문(빌라 면적)은 예시 카드 없이 먼저 물어요
     try { const c = f(a || {}, E); if (c) { c.id = sc.id; c.src = c.src || sc.src; const pc = polish(c); if (!pc.asOf) pc.asOf = asOfFor(sc, E); return { card: pc, exact: false, need: c.need || (r && r.need) || [] }; } } catch (e) {}
     return r && r.need ? { need: r.need } : null;
   }
@@ -1446,21 +1475,123 @@
     return { kind: 'none', say };
   }
 
-  /* ---------- 계산 고민이 아닌 안내(정해진 사실만 — 숫자는 공식 기준뿐) ----------
-     주택연금(내 비서 300문항 채점 12/5 — 은퇴 상담에서 못 알아들었음): 한국주택금융공사 가입요건(2026-12-05 확인) — 부부 중 1명 만 55세 이상,
-     부부 합산 공시가격 등 12억 원 이하(여러 채면 합산, 12억 넘는 2주택은 3년 안에 1채 처분 조건), 가입 주택에 실제로 살아야 함. 매달 받는 돈은 나이·집값·방식마다 달라 만들지 않음 */
-  function infoAnswer(text) {
-    const t = String(text || ''), f = t.replace(/\s/g, '');
-    if (!/주택연금/.test(f)) return null;
+  /* ---------- 계산 고민이 아닌 안내·틀린 전제 바로잡기(정해진 사실만 — 숫자는 법·공식 기준과 사용자가 적은 금액뿐) ----------
+     내 비서 300문항 채점(12/5): 개념 질문(전세 계약 전 확인·보증보험·확정일자·갱신 5%·스트레스 DSR·상속세·이월과세·조합원 지위·토지거래허가·농지·특별공급)과
+     틀린 전제('종부세 폐지됐죠?')를 규칙 경로가 숫자 칸부터 묻거나 바로잡지 못했음. 사실은 모두 이 파일·세금·대출·HUG 규칙표와 같은 출처(scenarios.json src).
+     topic: { id, sc(같은 고민 — 계산해 보기 단추), when(f 띄어쓰기 없앤 글, t, M 금액들), make → 카드 } · 먼저 맞는 하나만 */
+  const nn = v => Math.round(v * 10) / 10;
+  const INFO = [
+    /* ── 틀린 전제 ── */
+    { id: 'fix_cgt1', sc: 'transfer_tax', when: f => /양도세|양도소득세/.test(f) && /(폐지|무조건0|무조건영|안내도|0원이죠|없어졌|없어진|완전면제)/.test(f) && !/중과/.test(f),
+      make: () => ({ head: '1주택 양도세가 없어진 게 아니에요 — 요건을 채워야 비과세예요', nums: [{ k: '비과세 요건', v: '1세대 1주택 · 2년 보유(살 때 조정대상지역이면 2년 거주도)' }, { k: '12억 원 넘는 집', v: '12억 원을 넘는 비율만큼은 세금을 내요' }],
+        ex: '2026년 12월 2일 국회를 통과한 개정(공포 전)도 비과세를 없애지 않았어요. 2028년부터 오래 산 기간 중심으로 공제가 바뀌어요. 산 때·가격·실제로 산 기간을 알려 주시면 바로 계산해 드려요.', src: ['cgt_law', 'cgt_reform'] }) },
+    { id: 'fix_cgt_heavy', sc: 'transfer_tax', when: f => /중과/.test(f) && /(폐지|없어|영구)/.test(f),
+      make: () => ({ head: '다주택 중과는 폐지가 아니라 2027·2028년만 한시로 줄어요', nums: [{ k: '2027년 양도', v: '2주택 +5%p · 3주택 이상 +10%p(2년 이상 보유)' }, { k: '2028년 양도', v: '2주택 +10%p · 3주택 이상 +15%p' }, { k: '2029년부터', v: '원래대로 +20%p · +30%p' }],
+        ex: '조정대상지역 집을 팔 때 적용돼요(2026년 12월 2일 국회 통과·공포 전). 2026년 12월에 팔면 +20%p·+30%p예요.', src: ['cgt104', 'cgt_reform'] }) },
+    { id: 'fix_ltd', sc: 'transfer_tax', when: f => /(장기보유|장특공|장기보유특별공제)/.test(f) && /(없어|폐지|사라)/.test(f),
+      make: () => ({ head: '장기보유특별공제는 2027년이 아니라 2028년 양도분부터 바뀌어요', nums: [{ k: '2027년까지', v: '1주택 보유 연 4% + 거주 연 4%(최대 80%)' }, { k: '2028년', v: '보유 연 2% + 거주 연 6%, 공제 한도 20억 원' }, { k: '2029년부터', v: '보유 공제 없음 · 거주 연 8%, 한도 10억 원' }],
+        ex: '없어지는 게 아니라 실제로 산 기간 중심으로 바뀌어요(2026년 12월 2일 국회 통과·공포 전).', src: ['cgt_reform'] }) },
+    { id: 'fix_cpt', sc: 'prop_tax', when: f => /(종부세|종합부동산세)/.test(f) && /(폐지|없어진|없어졌|없어지|안내도|안내죠)/.test(f),
+      make: () => ({ head: '종부세는 없어지지 않아요 — 2027년분부터 1주택 공제가 실제로 사는지에 따라 달라져요', nums: [{ k: '2026년분', v: '1세대 1주택 공시가격 12억 원까지 없음' }, { k: '2027년분부터', v: '실제로 살면 14억 원 · 안 살면 12억 원까지 없음' }],
+        ex: '2026년 12월 2일 국회를 통과한 개정(공포 전)이에요. 공시가격이나 단지 이름·평형을 알려 주시면 올해분과 내년분을 나란히 계산해 드려요.', src: ['comp', 'comp_reform'] }) },
+    { id: 'fix_reg', sc: 'loan_limit', when: f => /서울/.test(f) && (/(규제지역|규제)/.test(f) && /(아니죠|아니지|풀렸|해제)/.test(f) || /ltv70/i.test(f) && /(되죠|되지|맞죠)/.test(f)),
+      make: () => { const LR = root.JDJ_LOAN_RULES || (typeof require === 'function' ? require('./loan-rules.js') : null), v = LR ? Math.round(LR.LTV.reg.none.v * 100) : 40;
+        return { head: `서울은 지금도 규제지역이에요 — 무주택 담보 비율(LTV)은 ${v}%예요`, nums: [{ k: '서울', v: '25개 구 전역 투기과열지구·조정대상지역(2025.10.16부터)' }, { k: '담보 비율', v: `무주택·처분 조건 1주택 ${v}% · 생애 첫 집 70%` }, { k: '집값별 최대', v: '15억 원 이하 6억 · 25억 원 이하 4억 · 그 위 2억' }],
+          ex: '대출 한도는 담보 비율·집값별 최대·연 소득(DSR) 중 가장 작은 값이에요. 집값과 연 소득을 알려 주시면 계산해 드려요.', src: ['policy_1015', 'loan'] }; } },
+    { id: 'multi_loan', sc: 'loan_limit', when: f => /(두채|2채|2주택|세채|3채|다주택|집이두|집두)/.test(f) && /(주담대|대출)/.test(f) && /(더사|하나더|또사|추가)/.test(f),
+      make: () => ({ head: '집이 2채 이상이면 서울 등 규제지역에서 집을 사는 주택담보대출은 받을 수 없어요', nums: [{ k: '규제지역(서울 전역 등)', v: '2주택 이상 담보 비율 0%(대출 금지)' }, { k: '규제지역 아닌 지방', v: '2주택 이상 담보 비율 60%' }],
+        ex: '1주택자는 기존 집을 6개월 안에 판다는 약정을 하면 받을 수 있어요(규제지역 40%).', src: ['fsc_dsr', 'loan'] }) },
+    /* ── 전세 ── */
+    { id: 'jeonse_ratio', sc: 'deposit_safe', when: (f, t, M) => /(전세|보증금)/.test(f) && /(매매|시세|집값)/.test(f) && M.length >= 2 && /(위험|안전|깡통|괜찮|걱정)/.test(f),
+      make: (f, t, M) => { const v = M.map(x => x.v).sort((x, y) => y - x), sale = v[0], dep = v[1], r = Math.round(dep / sale * 1000) / 10, lv = r >= 90 ? '위험' : r >= 80 ? '주의' : '괜찮은 편';
+        return { head: `전세가율(보증금 ÷ 매매 시세) ${r}% — ${lv}이에요`, nums: [{ k: '매매 시세', v: won(sale) }, { k: '보증금', v: won(dep) }, { k: '전세가율', v: `${r}%` }, { k: '전세보증보험(HUG)', v: dep <= sale * 0.9 ? '보증금이 시세의 90% 이하 — 가입 기준 안쪽(빚이 없을 때)' : '보증금이 시세의 90%를 넘어 가입이 어려워요' }],
+          ex: '80% 이상이면 집값이 조금만 내려도 돌려받기 어려울 수 있어요(깡통전세). 등기부의 빚(근저당)까지 더하면 더 높아져요. 빌라는 공시가격의 126%까지가 보증보험 기준이에요.', src: ['hug', 'lh3'], ask: { key: 'senior', t: '등기부에 근저당(빚)이 있나요? 있으면 금액을 알려 주시면 빚까지 넣어 다시 따져 드려요.' } }; } },
+    { id: 'jeonse_safe', sc: 'deposit_safe', when: f => /(보증금|전세)/.test(f) && /(안전한지|안전해|돌려받|봐주세요|봐줘|괜찮은지)/.test(f) && !/(보증보험|확정일자|전입)/.test(f),
+      make: (f, t, M) => ({ head: `${M.length ? `보증금 ${won(M[0].v)}, ` : ''}돌려받을 수 있는지는 집값과 빚을 함께 봐야 해요`, nums: [{ k: '전세가율', v: '(보증금 + 근저당) ÷ 매매 시세 — 80% 미만 괜찮은 편 · 90% 이상 위험' }, { k: '전세보증보험(HUG)', v: '보증금 + 빚이 시세의 90%(빌라는 공시가격의 126%) 이하' }],
+        ex: '계약 전에 등기부등본으로 집주인과 근저당을 확인하고, 이사 당일 전입신고와 확정일자를 받아 두세요.', src: ['hug', 'lh3'], ask: { key: 'kb', t: '이 집 매매 시세(빌라는 공시가격)와 등기부의 근저당 금액을 알려 주시면 전세가율을 계산해 드려요. 단지 이름을 알려 주셔도 돼요.' } }) },
+    { id: 'hug_ins', sc: 'deposit_safe', when: f => /(보증보험|반환보증)/.test(f),
+      make: () => { const H = root.JDJ_HUG || (typeof require === 'function' ? require('./hug-core.js') : null), c = H && H.CAP ? H.CAP : { metro: 70000, other: 50000 };
+        return { head: '전세보증보험(HUG 전세보증금반환보증) 가입 기준', nums: [{ k: '보증금', v: `수도권 ${won(c.metro)} · 그 밖 ${won(c.other)} 이하` }, { k: '보증금 + 빚', v: '주택가격의 90% 이하(공시가격으로 보면 126% 이하)' }, { k: '언제까지', v: '계약 기간의 절반이 지나기 전' }],
+          ex: '주택가격은 아파트는 시세, 빌라·단독은 공시가격의 140%로 봐요. 보증료는 보증금·전세가율에 따라 연 0.1~0.2%대예요.', src: ['hug'] }; } },
+    { id: 'lease_date', sc: 'contract_check', when: f => /(확정일자|전입신고|대항력)/.test(f),
+      make: () => ({ head: '이사한 날 바로 전입신고하고 확정일자를 받아요', nums: [{ k: '대항력', v: '전입신고 + 이사(입주) 다음 날 0시부터' }, { k: '우선변제', v: '대항력 + 확정일자 — 경매 때 순서대로 돌려받음' }, { k: '전입신고 기한', v: '이사한 날부터 14일 안(주민등록법)' }],
+        ex: '같은 날 집주인이 대출을 받으면 은행이 먼저일 수 있어요. 잔금 날 등기부를 한 번 더 확인하고, 특약에 "잔금 다음 날까지 근저당 설정 금지"를 넣어 두세요.', src: ['lh3', 'jumin16'] }) },
+    { id: 'owner_sold', sc: 'deposit_safe', when: f => /(집주인|임대인)/.test(f) && /(팔았|팔렸|매도|바뀌|바뀐)/.test(f),
+      make: () => ({ head: '대항력이 있으면 새 집주인이 보증금을 돌려줄 의무를 이어받아요', nums: [{ k: '대항력', v: '전입신고 + 입주를 마쳤으면 있음' }, { k: '새 집주인', v: '임대인 지위를 그대로 이어받음(주택임대차보호법 제3조 제4항)' }],
+        ex: '전입신고·확정일자를 받았는지, 새 등기부에 새 근저당이 생겼는지 확인해 보세요. 이어받기를 원하지 않으면 바로 알리고 보증금 반환을 요구할 수 있어요.', src: ['lh3'] }) },
+    { id: 'lease_5pct', sc: 'rent_raise', when: f => /(올려|인상|증액|5%|5퍼|오퍼)/.test(f) && /(보증금|전세|월세|집주인|갱신|재계약|신규)/.test(f) && !/(월세로|전환)/.test(f),
+      make: f => ({ head: /신규/.test(f) ? '5% 상한은 갱신할 때만이에요 — 새 계약은 정해진 상한이 없어요' : '계약갱신요구권을 쓰면 5%까지만 올려요',
+        nums: [{ k: '갱신 요구', v: '만기 6개월~2개월 전, 한 번만(2년 더)' }, { k: '올릴 수 있는 한도', v: '갱신 때 보증금·월세 5% 이내' }, { k: '새 계약', v: '집주인과 새로 합의(5% 상한 없음)' }],
+        ex: '집주인(직계가족 포함)이 직접 살겠다고 하면 거절될 수 있어요. 문자·내용증명처럼 남는 방법으로 요구해 두세요.', src: ['renew', 'lh7'] }) },
+    { id: 'lease_check', sc: 'contract_check', when: f => /(전세|전월세|월세|임대차|세입)/.test(f) && /(계약전|계약하기전|확인해야|확인할|뭘확인|무엇을확인|체크|사기|조심|주의할)/.test(f),
+      make: () => ({ head: '전세 계약 전에 꼭 확인할 것', nums: [{ k: '등기부등본', v: '집주인 이름·근저당(빚)·압류 — 계약 날·잔금 날 두 번' }, { k: '집주인 본인', v: '신분증 확인, 계약금은 집주인 이름 계좌로' }, { k: '전세가율', v: '(보증금 + 빚) ÷ 시세 80% 미만이 안전한 편' }, { k: '이사 날', v: '전입신고 + 확정일자, 전세보증보험 가입' }],
+        ex: '세금 체납은 국세·지방세 완납증명서로 확인할 수 있어요(임차인이 열람 가능). 중개사무소가 등록된 곳인지도 확인하세요.', src: ['lh3', 'hug'] }) },
+    /* ── 대출·세금 개념 ── */
+    { id: 'stress_dsr', sc: 'loan_limit', when: f => /스트레스/.test(f) && /(dsr|금리|한도)/i.test(f),
+      make: () => { const LR = root.JDJ_LOAN_RULES || (typeof require === 'function' ? require('./loan-rules.js') : null), m = LR ? LR.stressAdd('reg', 'var') : 3, l = LR ? LR.stressAdd('local', 'var') : 0.75;
+        return { head: '스트레스 DSR = 대출 한도를 정할 때만 금리를 더 높게 가정하는 것', nums: [{ k: '수도권·규제지역(변동금리)', v: `실제 금리 + ${nn(m)}%p로 한도 계산` }, { k: '지방(변동금리)', v: `+ ${nn(l)}%p` }, { k: '내는 이자', v: '실제 금리 그대로(더 내지 않음)' }],
+          ex: '연 소득으로 정해지는 한도(DSR 40%)가 줄어요. 고정금리 기간이 길수록 덜 더해요. 집값·연 소득을 알려 주시면 내 한도를 계산해 드려요.', src: ['fsc_dsr', 'loan'] }; } },
+    { id: 'inherit', sc: 'gift_when', when: f => /(상속|물려받|돌아가)/.test(f) && !/(증여할까|증여와|증여랑|팔|양도)/.test(f),
+      make: () => ({ head: '상속세는 공제가 커서 집 한 채면 안 낼 수도 있어요', nums: [{ k: '일괄공제', v: '5억 원(또는 기초공제 2억 + 인적공제)' }, { k: '배우자가 있으면', v: '배우자 상속공제 최소 5억 원(최대 30억 원)' }, { k: '세율', v: '과세표준 1억 이하 10% ~ 30억 초과 50%' }, { k: '신고 기한', v: '돌아가신 달 말일부터 6개월' }],
+        ex: '집값은 보통 시가(비슷한 집 매매가)로 평가해요. 상속인·금융재산·빚에 따라 크게 달라지니 세무사와 꼭 확인하세요.', src: ['inherit'], ask: { key: 'any', t: '배우자가 계신가요? 집 시세와 다른 재산·빚을 대략 알려 주시면 공제로 줄어드는지 짚어 드려요.' } }) },
+    { id: 'carryover', sc: 'transfer_tax', when: f => /(증여받|증여받은|물려받은)/.test(f) && /(팔|양도)/.test(f),
+      make: () => ({ head: '배우자·부모에게 증여받은 집을 10년 안에 팔면 증여한 분이 산 값으로 양도세를 계산해요(이월과세)', nums: [{ k: '대상', v: '배우자·직계존비속에게 받은 집' }, { k: '기간', v: '2023년 이후 증여분 10년(그 전 증여분 5년)' }],
+        ex: '이 경우 증여할 때 낸 증여세는 필요경비로 빼 줘요. 증여 시기와 보유 기간에 따라 달라지니 세무사와 확인하세요.', src: ['cgt97_2'] }) },
+    { id: 'redev_member', sc: 'redev_stage', when: f => /조합원/.test(f) && /(지위|양도|자격|제한)/.test(f),
+      make: () => ({ head: '투기과열지구에서는 일정 단계 뒤에 산 사람은 조합원이 못 돼요', nums: [{ k: '재건축', v: '조합설립인가 뒤에 사면 조합원 지위 없음' }, { k: '재개발', v: '관리처분계획인가 뒤에 사면 조합원 지위 없음' }, { k: '예외', v: '1세대 1주택 10년 보유·5년 거주 등(법 제39조)' }],
+        ex: '조합원이 못 되면 새 아파트 대신 현금으로 정산받아요. 사기 전에 구역 단계와 예외를 구청·조합에 꼭 확인하세요.', src: ['redev39'] }) },
+    { id: 'land_permit', sc: '', when: f => /토지거래허가/.test(f),
+      make: () => ({ head: '토지거래허가구역에서는 시장·군수·구청장 허가를 받아야 사요', nums: [{ k: '주거용 집', v: '허가받은 대로 직접 살아야 함(보통 2년) — 세 낀 집은 사기 어려움' }, { k: '확인', v: '토지이음에서 주소로 지정 여부 확인' }],
+        ex: '허가 없이 계약하면 효력이 없고, 목적대로 쓰지 않으면 이행강제금이 있어요.', src: ['toh11', 'toh17', 'eum'] }) },
+    { id: 'farm', sc: '', when: f => /(농지|밭|논|주말농장|텃밭)/.test(f) && /(사|구입|매수|조건|자격)/.test(f),
+      make: () => ({ head: '농지를 사려면 농지취득자격증명을 받아야 해요', nums: [{ k: '주말·체험 영농', v: '세대원 합쳐 1,000㎡ 미만이면 가능' }, { k: '서류', v: '농지취득자격증명(시·구·읍·면) · 체험영농 계획서' }],
+        ex: '농지는 거래 뒤 실제로 농사를 지어야 해요. 지역·면적에 따라 조건이 달라 시·군청 농지 담당과 확인하세요.', src: ['farm'] }) },
+    { id: 'land_acq', sc: 'acq_tax', when: f => /(임야|토지|땅|농지|대지)/.test(f) && /취득세/.test(f),
+      make: (f, t, M) => { const p = M.length ? M[0].v : 0;
+        return { head: p ? `땅(주택 아님) ${won(p)}을 사면 취득세 등 약 ${won(Math.round(p * 0.046))}이에요(4.6%)` : '땅(주택 아님)을 사면 취득세 등 4.6%예요', nums: [{ k: '취득세', v: '4%' }, { k: '농어촌특별세', v: '0.2%' }, { k: '지방교육세', v: '0.4%' }],
+          ex: '농지는 2년 이상 직접 농사지은 사람이 사면 줄어들고, 주택은 1~3%로 달라요. 정확한 세액은 구청 세무과·세무사에게 확인하세요.', src: ['acq11'] }; } },
+    /* ── 청약 개념 ── */
+    { id: 'cy_newly', sc: 'cy_where', when: f => /(신혼|결혼).{0,6}(특별공급|특공)/.test(f) || /(특별공급|특공).{0,6}(신혼)/.test(f) || /(일반공급|특별공급|특공).{0,12}(유리|뭐가|어느)/.test(f),
+      make: () => ({ head: '특별공급은 가점이 아니라 자격으로 뽑아요 — 신혼부부는 혼인 7년 이내 무주택이면 넣을 수 있어요', nums: [{ k: '신혼부부 특별공급', v: '혼인 7년 이내 · 무주택 · 소득·자산 기준(공고마다 표)' }, { k: '일반공급', v: '가점(무주택 기간·부양가족·통장 기간 84점) 또는 추첨' }, { k: '같은 단지', v: '특별공급과 일반공급 둘 다 넣을 수 있어요(특별공급 먼저 발표)' }],
+        ex: '가점이 낮으면 특별공급·추첨제 물량이 기회예요. 생년월일·혼인신고일·부양가족·통장 가입일을 알려 주시면 가점도 계산해 드려요.', src: ['cy_spec', 'cy_rule'] }) },
+    { id: 'cy_first', sc: 'cy_where', when: f => /생애최초/.test(f) && /(특별공급|특공)/.test(f),
+      make: () => ({ head: '생애최초 특별공급은 소득 기준이 있어요', nums: [{ k: '소득', v: '도시근로자 월평균소득 기준 이하(공고문 표 — 맞벌이·1인 가구 기준 다름)' }, { k: '그 밖', v: '세대원 모두 집을 가진 적 없음 · 소득세 5년 이상 납부' }],
+        ex: '정확한 소득 기준선은 공고마다 표로 나와요. 청약홈 공고문에서 확인하세요.', src: ['cy_spec', 'cy'] }) },
+    { id: 'cy_parent', sc: 'cy_where', when: f => /부양가족/.test(f) && /(부모|어머니|아버지|조부모)/.test(f),
+      make: () => ({ head: '부모님은 3년 이상 같은 주민등록등본에 올라 있어야 부양가족이에요', nums: [{ k: '부모·조부모', v: '최근 3년 이상 같은 등본 + 실제로 함께 거주' }, { k: '30세 이상 미혼 자녀', v: '지금 1년 이상(2027.11.25 이후 공고는 3년 이상)' }],
+        ex: '부모님이나 그 배우자가 집을 가지고 있으면 부양가족으로 못 넣어요. 당첨 뒤 건강보험 요양급여 내역 등으로 실제 거주를 확인해요.', src: ['cy_1635', 'cy_rule'] }) },
+    /* ── 일시적 2주택 일반 규칙(날짜 없이 물을 때) ── */
+    { id: 'temp2_over', sc: 'temp2', when: f => /일시적/.test(f) && /(넘기|지나|못팔|기한넘|어기)/.test(f),
+      make: () => ({ head: '처분 기한을 넘기면 예전 집 비과세를 못 받고, 취득세도 다시 매겨져요', nums: [{ k: '양도세', v: '1주택 비과세 대신 과세(조정대상지역이면 다주택 중과도 가능)' }, { k: '취득세', v: '새 집을 1주택 세율로 냈다면 중과세율(8%)과의 차액 추징' }],
+        ex: '기한은 새 집 잔금일부터 3년(두 집 모두 조정대상지역이고 2026.8.4 이후 새 집을 샀으면 2년)이에요. 날짜를 알려 주시면 정확한 마감일을 계산해 드려요.', src: ['cgt155', 'tmp26', 'acq13_2'] }) },
+    { id: 'temp2_rule', sc: 'temp2', when: f => /일시적/.test(f) && /(몇년|언제까지|기한)/.test(f) && !/\d{4}년/.test(f),
+      make: () => ({ head: '일시적 2주택은 새 집 잔금일부터 3년 안(조정→조정은 2년)에 예전 집을 팔아야 비과세예요', nums: [{ k: '기본', v: '새 집 잔금일부터 3년' }, { k: '두 집 모두 조정대상지역', v: '2026.8.4 이후 새 집을 샀으면 2년(그 전 계약분은 3년)' }, { k: '그 밖 조건', v: '예전 집을 산 뒤 1년 지나 새 집을 사야 함' }],
+        ex: '예전 집·새 집을 산 날(잔금일)을 알려 주시면 마감일을 계산해 드려요.', src: ['cgt155', 'tmp26'], ask: { key: 'acq', t: '예전 집과 새 집을 산 날(잔금일)이 언제인가요?' } }) },
+    /* ── 주택연금 ── */
+    { id: 'info_pension', sc: '', when: f => /주택연금/.test(f), make: (f, t) => pensionCard(t) }
+  ];
+  function pensionCard(t) {
     const M0 = (extract(t, {}) || {}).money || {}, pub = M0.pub || (M0.price >= 10000 ? M0.price : null), ag = /(?:만\s*)?(\d{2,3})\s*(세|살)/.exec(t), age = ag ? +ag[1] : null;
     const mine = [];
-    if (pub != null) mine.push(pub <= 120000 ? `공시가격 ${won(pub)} — 12억 원 이하라 집값 기준은 맞아요` : `공시가격 ${won(pub)} — 12억 원을 넘어 지금 집으로는 가입이 어려워요(더 작은 집으로 옮기면 가능)`);
-    if (age != null) mine.push(age >= 55 ? `만 ${age}세 — 나이 기준(부부 중 1명 만 55세 이상)은 맞아요` : `만 ${age}세 — 부부 중 1명이 만 55세가 되면 가입할 수 있어요`);
-    return { id: 'info_pension', head: mine.length ? `주택연금은 부부 중 1명 만 55세 이상, 집값은 공시가격 12억 원 이하여야 해요` : '주택연금 가입 기준: 부부 중 1명 만 55세 이상 · 부부 합산 공시가격 12억 원 이하',
-      nums: [{ k: '나이', v: '부부 중 1명 만 55세 이상' }, { k: '집값', v: '부부 합산 공시가격 12억 원 이하' }].concat(mine.map((x, i) => ({ k: i === 0 && pub != null ? '내 집' : '내 나이', v: x }))),
+    if (pub != null) mine.push({ k: '내 집', v: pub <= 120000 ? `공시가격 ${won(pub)} — 12억 원 이하라 집값 기준은 맞아요` : `공시가격 ${won(pub)} — 12억 원을 넘어 지금 집으로는 가입이 어려워요(더 작은 집으로 옮기면 가능)` });
+    if (age != null) mine.push({ k: '내 나이', v: age >= 55 ? `만 ${age}세 — 나이 기준(부부 중 1명 만 55세 이상)은 맞아요` : `만 ${age}세 — 부부 중 1명이 만 55세가 되면 가입할 수 있어요` });
+    return { head: '주택연금 가입 기준: 부부 중 1명 만 55세 이상 · 부부 합산 공시가격 12억 원 이하',
+      nums: [{ k: '나이', v: '부부 중 1명 만 55세 이상' }, { k: '집값', v: '부부 합산 공시가격 12억 원 이하' }].concat(mine),
       ex: '집이 여러 채면 공시가격을 합쳐 봐요(12억 원 넘는 2주택은 3년 안에 1채를 팔면 가입 가능). 가입한 집에 실제로 살아야 해요. 매달 받는 돈은 나이·집값·지급 방식에 따라 달라서 한국주택금융공사 예상 연금 조회로 확인해 주세요.',
       warn: ['주택연금을 받을지, 집을 줄여 이사할지는 세금·생활비·자녀 증여 계획을 함께 보고 정해 주세요. 이 안내는 가입 기준만 알려 드려요.'],
-      src: ['hf_pension'], asOf: '2026년 12월 5일 한국주택금융공사 안내 확인' };
+      src: ['hf_pension'], asOf: '2026년 12월 5일 한국주택금융공사 안내 확인', ask: pub == null || age == null ? { key: 'age', t: '나이와 공시가격을 알려 주시면 가입 기준에 맞는지 바로 짚어 드려요.' } : null };
+  }
+  /** 문장 → 안내 카드 {id, sc, head, nums, ex, warn, src, asOf, ask} | null */
+  function infoAnswer(text) {
+    const t = String(text || ''), f = t.replace(/\s/g, ''), M = moneys(t);
+    for (const it of INFO) {
+      let ok = false; try { ok = it.when(f, t, M); } catch (e) { ok = false; }
+      if (!ok) continue;
+      const c = it.make(f, t, M); if (!c) continue;
+      /* 틀린 전제 + 계산할 금액이 함께 있으면 바로잡은 뒤 계산도 이어서(cont) */
+      return Object.assign({ id: it.id, sc: it.sc || '', asOf: c.asOf || `${ko(todayKst())} 기준 안내`, cont: /^fix_/.test(it.id) && M.length > 0 }, c, { head: JOSA(c.head) });
+    }
+    return null;
   }
 
   const API = { infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };

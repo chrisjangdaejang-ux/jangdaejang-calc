@@ -31,7 +31,7 @@ const r3 = E.grade({ id: 'z3', cat: 'z', q: '연봉 8천인데 대출 한도는'
 check('값이 다르면 → 처리 아님(고민은 맞음)', r3.intent && !r3.handled && r3.slotBad.length === 1 && r3.slotBad[0].got === 8000, r3.slotBad);
 const r4 = E.grade({ id: 'z4', cat: 'z', q: '오늘 날씨 좋네요', sc: null }, D, ctx);
 check('관계없는 말을 못 알아들으면 → 맞음', r4.intent && r4.handled);
-check('되묻기는 맞음에 넣지 않음', E.run([{ id: 'z5', cat: 'z', q: '다음 달 이사인데 뭐부터 준비해야 해요', sc: 'move_time' }], D, ctx).handled === 0);
+check('되묻기는 맞음에 넣지 않음', E.run([{ id: 'z5', cat: 'z', q: '이사 가야 하나', sc: 'move_time' }], D, ctx).handled === 0);
 check('지역은 끝 낱말로도 비교', E.slotOk('region', '분당구', { region: { name: '성남시 분당구' } }) && !E.slotOk('region', '중구', { region: { name: '강남구' } }));
 
 /* ④ 동네 이름 사전 */

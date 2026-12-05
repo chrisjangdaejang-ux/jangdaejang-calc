@@ -160,6 +160,26 @@
     const c = s.filter(x => x.s >= Math.max(0.6, top.s - 0.2)).map(x => x.d);
     return c.length ? { q, pick: null, cands: c.slice(0, 6), loose: true } : null;
   }
+  /* 오타 단지 이름 찾기(내 비서 300문항 채점 12/5 — '운마'→은마, '잠실엘쓰'→잠실엘스, '도곡랙슬'→도곡렉슬):
+     한글을 자모(ㅇ·ㅡ·ㄴ…)로 풀어 편집 거리로 비교. 거래 많은 단지를 조금 앞세우고, 비슷한 후보가 여럿이면 고르지 않고 후보만(되묻기) */
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', JONG = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+  function jamo(s) { const o = []; for (const ch of String(s || '')) { const c = ch.charCodeAt(0) - 0xAC00; if (c >= 0 && c < 11172) { o.push(CHO[Math.floor(c / 588)], JUNG[Math.floor(c % 588 / 28)]); if (c % 28) o.push(JONG[c % 28]); } else o.push(ch.toLowerCase()); } return o; }
+  function editD(a, b) { const m = a.length, n = b.length; if (!m || !n) return m || n; let prev = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; }
+  const FZ_NORM = s => String(s || '').replace(/\s|아파트|\(.*?\)|[·,.\-]/g, '').toLowerCase();
+  function fuzzy(groups, q) {
+    const nm = FZ_NORM((nameText(q).name || q)); if (nm.length < 2 || nm.length > 20) return null;
+    const qa = jamo(nm), out = [];
+    for (const d of (groups && groups.values ? groups.values() : [])) {
+      let best = 0;
+      for (const n of [d.apt].concat(d.al || [])) { const na = jamo(FZ_NORM(n)); if (!na.length || Math.abs(na.length - qa.length) > 4) continue; const sim = 1 - editD(qa, na) / Math.max(qa.length, na.length); if (sim > best) best = sim; }
+      if (best >= 0.72) out.push({ d, s: best + Math.min(0.03, Math.log10((d.n || 1) + 1) / 100) });
+    }
+    if (!out.length) return null;
+    out.sort((x, y) => y.s - x.s);
+    const top = out[0], sec = out[1];
+    if (top.s >= 0.8 && (!sec || top.s - sec.s >= 0.08)) return { q, pick: top.d, cands: out.slice(1, 4).map(x => x.d), loose: true, fuzzy: true };
+    return { q, pick: null, cands: out.slice(0, 4).map(x => x.d), loose: true, fuzzy: true };
+  }
   /** 평형 고르기: 힌트(전용㎡)에 가장 가까운 평형, 없으면 84㎡대(거래가 충분할 때), 아니면 거래 가장 많은 평형 */
   function pickBand(d, hint) {
     const bs = (d && d.bands) || []; if (!bs.length) return '';
@@ -465,7 +485,7 @@
     return { head: `${apt} ${sm.band}`, nums, say, at: sm.at, stale: !!sm.stale };
   }
 
-  const API = { voiceFacts, TOPICS, topic, topicWord, regionOf, regionWord, MAX, ymText, ageText, pctDiff, turnover, winner, monthsBetween, offSeries, chartData, STOP, ALIAS, clean, bandHint, exact, search, segment, resolve, parse, loose, nameText, pickBand, keyOf, parseKey, packList, unpackList, target, avgDeal, jeonseOf, summary, shareHead, pctTop };
+  const API = { voiceFacts, TOPICS, topic, topicWord, regionOf, regionWord, MAX, ymText, ageText, pctDiff, turnover, winner, monthsBetween, offSeries, chartData, STOP, ALIAS, clean, bandHint, exact, search, segment, resolve, parse, loose, fuzzy, jamo, nameText, pickBand, keyOf, parseKey, packList, unpackList, target, avgDeal, jeonseOf, summary, shareHead, pctTop };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ASK_CORE = API;
 })(typeof self !== 'undefined' ? self : this);

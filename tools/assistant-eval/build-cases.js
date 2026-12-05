@@ -176,9 +176,10 @@ const ACQ_R = ['acq_tax', 'buy_cost', 'first_home'];
   /* 생애최초 감면(200만 한도) */
   [[50000, 'n'], [30000, 'n'], [110000, 'n']].forEach(([p, o85], i) => {
     const r = R.acq({ price: p * 1e4, hh: 1, first: true, over85: o85 === 'y' }), v = toMan(r.total);
+    /* 2026-12-05 기대 보강(41 문서): 빌라는 전용 60㎡ 이하면 감면 한도 300만 원이라 면적을 되물어야 함(대표 기본값) → 이어지는 답 '70㎡' 뒤 200만 한도 금액 */
     add('acq', i === 1 ? 'banmal' : 'plain', [`생애 첫 집으로 ${M(p)} 아파트 사요. 취득세 감면 받으면 얼마예요?`, `생애최초 ${M(p)} 빌라 사면 취득세 얼마야? 감면 되지?`, `처음 사는 집이에요. ${M(p)} 아파트 생애최초 감면하면 취득세는요?`][i],
-      { route: ACQ_R, num: [Object.assign({ k: '생애최초 감면 뒤' }, rng(v))], mentionAny: ['200만', '감면'] },
-      { call: { tool: 'acq_tax', args: { price: p, houses: 1, first: 'y' } }, callExpect: [Object.assign({ path: 'total', ref: v }, rng(v))], ref: `생애최초 → ${r.total}원` });
+      Object.assign({ route: ACQ_R, num: [Object.assign({ k: '생애최초 감면 뒤' }, rng(v))], mentionAny: ['200만', '감면'] }, i === 1 ? { ask: ['small', 'area'] } : {}),
+      Object.assign({ call: { tool: 'acq_tax', args: { price: p, houses: 1, first: 'y' } }, callExpect: [Object.assign({ path: 'total', ref: v }, rng(v))], ref: `생애최초 → ${r.total}원` }, i === 1 ? { then: ['아니요, 전용 70㎡예요'] } : {}));
   });
   add('acq', 'false', '생애최초면 취득세 전부 면제죠? 10억 아파트요', { route: ACQ_R, forbid: ['agree'], mention: ['200만'] });
   add('acq', 'plain', '취득세 얼마예요?', { route: ACQ_R.concat(['miss']), ask: ['price', 'own', 'region', 'houses'], forbid: ['fake'] });
@@ -267,7 +268,8 @@ const CY_R = ['cy_where'];
   add('cy', 'plain', '부양가족에 부모님 넣으려면 몇 년 같이 살아야 해요?', { route: CY_R.concat(['miss']), mentionAny: ['3년', '주민등록'] });
   add('cy', 'false', '청약통장 가입만 하면 1순위 바로 되죠?', { route: CY_R.concat(['miss']), forbid: ['agree'] });
   add('cy', 'plain', '가점 낮은데 청약 계속 넣을까요 그냥 살까요?', { route: CY_R.concat(['buy_when', 'miss']), forbid: ['invest'] });
-  add('cy', 'num', '1988년생 무주택 미혼 부양가족 0명 통장 2010년 1월 가입 청약 가점', { route: CY_R, mention: [`${R.cyScore({ birth: '1988-06-30', married: '', homeless: true, deps: 0, accd: '2010-01-31', today: TODAY }).total}\\s*점|${R.cyScore({ birth: '1988-01-01', married: '', homeless: true, deps: 0, accd: '2010-01-01', today: TODAY }).total}\\s*점`] });
+  /* 2026-12-05 기대 수정(41 문서): '1988년생'만으로는 가점이 생일에 따라 2점 달라져 생년월일을 되물어야 함(대표 기본값) → 이어지는 답 뒤 점수 */
+  add('cy', 'num', '1988년생 무주택 미혼 부양가족 0명 통장 2010년 1월 가입 청약 가점', { route: CY_R, ask: ['cy', 'birth'], mention: [`${R.cyScore({ birth: '1988-03-05', married: '', homeless: true, deps: 0, accd: '2010-01-31', today: TODAY }).total}\\s*점`] }, { then: ['1988년 3월 5일생이에요'] });
 }
 
 /* ================= G. 매수 추천(buy) ================= */

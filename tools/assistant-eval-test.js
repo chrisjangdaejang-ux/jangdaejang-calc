@@ -3,7 +3,7 @@
    ① 따로 계산기(ref.js)가 공식 사례(국세청 「2026 주택과 세금」·조문 산식·38 문서 정부 시뮬레이션)와 같음 — 기대값의 바탕이 맞는지
    ② 문항 파일 모양: 300개 이상 · id 겹침 없음 · 분야 20개 · 검사 항목이 있음 · 실제 AI 시험용 100개
    ③ 채점기 자체(가짜 답으로 맞음·틀림 구분, 금액 읽기 '3,000,000,000원'·'1억 2,345만 원')
-   ④ 전체 실행: 도구 값 확인은 모두 통과 · cases.json 문항 중 known-fails.json 밖 문항이 새로 틀리면 FAIL · 통과율 바닥 80%
+   ④ 전체 실행: 도구 값 확인은 모두 통과 · cases.json 문항 중 known-fails.json 밖 문항이 새로 틀리면 FAIL · 통과율 바닥 95%
    다른 작업자의 cases-*.json 은 결과만 보여 줘요(그 파일 문항이 틀려도 이 시험은 실패로 치지 않음). */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -55,7 +55,7 @@ check("금액 읽기: '3,000,000,000원'·'1억 2,345만 원'·'85만 원'", JSO
   check('도구 값 확인 모두 통과(앱 도구 = 따로 계산 ± 허용 오차)', !toolBad.length, toolBad.map(r => r.id + ': ' + r.g.fails.filter(f => f.k === 'tool').map(f => f.why).join(' / ')));
   const fresh = mine.filter(r => !r.g.pass && !known[r.id]);
   check('새로 틀린 문항 없음(known-fails.json 밖)', !fresh.length, fresh.map(r => `${r.id} "${r.q}" → ${r.g.fails.map(f => f.why).join(' / ')}`));
-  check(`통과율 80% 이상(지금 ${Math.round(S.total.pass / S.total.n * 1000) / 10}%)`, S.total.pass / S.total.n >= 0.8);
+  check(`통과율 95% 이상(지금 ${Math.round(S.total.pass / S.total.n * 1000) / 10}%)`, S.total.pass / S.total.n >= 0.95);
   const fixed = mine.filter(r => r.g.pass && known[r.id]).map(r => r.id);
   if (fixed.length) console.log(`  알림: 이제 맞히는 문항 ${fixed.length}개 — known-fails.json 에서 빼 주세요: ${fixed.join(', ')}`);
   const others = rows.filter(r => !mine.includes(r));

@@ -56,6 +56,12 @@
     return Object.assign({}, res || { skipped: [], tokens: [] }, { segs: L ? [L] : [] });
   }
 
+  /** 오타 단지 이름(ask-core fuzzy — '운마'→은마): 같은 시·도 자료를 읽은 뒤 자모 편집 거리로 */
+  async function fuzzyFind(text) {
+    await ask(text).catch(() => null);
+    return root.JDJ_ASK_CORE.fuzzy ? root.JDJ_ASK_CORE.fuzzy(GROUPS, String(text || '').trim()) : null;
+  }
+
   /* ---------- 화면 ---------- */
   const CSS = '.jask{margin:0 0 14px;padding:18px;border-radius:18px;background:#F5F4FD;border:1.5px solid #D4D1F5}'
     + '.jask h2{margin:0;font-size:19px;font-weight:900;letter-spacing:-.4px}.jask h2 small{display:block;font-size:14px;font-weight:500;color:#4E5968;margin-top:3px;letter-spacing:0}'
@@ -253,5 +259,5 @@
     pop.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; VOICE = false; q.value = b.dataset.q; run(b.dataset.q); });
     return { run };
   }
-  root.JDJ_ASK = { mount, ask, find, groups: () => GROUPS, index };
+  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index };
 })(typeof self !== 'undefined' ? self : this);

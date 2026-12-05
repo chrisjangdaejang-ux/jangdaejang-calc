@@ -94,13 +94,35 @@
       else if (/(안살|살지않|거주안|세줬|전세줬|월세줬)/.test(flat)) slots.rs = 'none';
       return slots;
   }
+  /** 금액만 있는 갈아타기 문장 → 판 값·살 값·양도세·취득세·대출·갚을 대출·현금(앞말로 역할 구분) */
+  function fundSlots(t, G) {
+    const out = {};
+    for (const m of G.moneys(t)) {
+      const b = t.slice(Math.max(0, m.i - 8), m.i).replace(/\s/g, ''), a = t.slice(m.i + m.s.length, m.i + m.s.length + 8).replace(/\s/g, '');
+      if (/양도세\S{0,2}$/.test(b)) out.cgt_tax = m.v;
+      else if (/취득세\S{0,2}$/.test(b)) out.buy_tax = m.v;
+      else if (/(갚을|남은|기존)대출\S{0,2}$|대출잔액\S{0,2}$/.test(b)) out.debt = m.v;
+      else if (/대출\S{0,2}$/.test(b)) out.loan_amt = m.v;
+      else if (/(현금|가진돈|모은돈)\S{0,2}$/.test(b)) out.cash = m.v;
+      else if (/^(에)?(팔|매도)/.test(a) && out.salep == null) out.salep = m.v;
+      else if ((/^(짜리)?(집|아파트|주택)?(을|를)?(사|살|매수|갈아|으로|로)/.test(a) || /팔고\S{0,4}$/.test(b)) && out.buyp == null) out.buyp = m.v;
+    }
+    return out;
+  }
   function mockPlan(req) {
     const G = GC(), t = String((req && req.text) || ''), flat = t.replace(/\s/g, ''), pend = (req && req.pending) || null;
     const money = G ? G.extract(t, { today: req && req.today }).money : {};
     /* ① 'A 팔고 B 사려는데' — 두 단지 갈아타기 */
     const sw = /^(.*?)\s*(팔고|팔아서|매도하고|처분하고)\s*(.*?)\s*(사려|사고\s*싶|살까|사면|매수|사도|사는|사요|갈아타|로\s*옮|으로\s*옮|가면|가려)/.exec(t);
     if (sw) {
-      const sell = cleanName(sw[1]), buy = cleanName(sw[3]);
+      const GEN = /^(지금|우리|내|현재|원래|살던|사는)?\s*(집|아파트|주택|데|곳)?$|넓은|작은|큰|좋은|^\S*(집|데|곳)$/;   // '지금 집'·'넓은 데'는 단지 이름이 아님(300문항 채점 12/5)
+      let sell = cleanName(sw[1]), buy = cleanName(sw[3]);
+      if (GEN.test(sell)) sell = ''; if (GEN.test(buy)) buy = '';
+      /* 단지 이름 없이 금액만('20억에 팔고 25억 집 사요, 양도세 5천·취득세·대출 4억') — 순자금 계산(switch_funds) 칸만 */
+      if ((!sell || !buy) && G) {
+        const fs0 = fundSlots(t, G);
+        if (fs0.salep && fs0.buyp) return { goal: 'switch', say: '판 돈과 살 집에 드는 돈을 나란히 계산해 볼게요.', slots: fs0, calls: [], ask: [] };
+      }
       if (sell && buy) {
         const slots = Object.assign(condSlots(t, money, flat), { sell_name: sell, buy_name: buy });   // 한 문장에 산 때·산 값·집 수·거주까지 있으면 함께(300문항 채점 12/5)
         delete slots.salep; if (money.salep) slots.salep = money.salep;

@@ -20,7 +20,7 @@ try { globalThis.JDJ_GREDEV = require('../../assets/guide-redev.js'); } catch (e
 
 const TODAY = '2026-12-05';
 /* 화면 guide.js 가 긴 시세 질문도 단지부터 찾는지(2026-12-05 이후) — 예전 코드로 '고치기 전' 점수를 잴 때도 같은 실행기를 쓰려고 파일을 보고 정해요 */
-const GUIDE_PRICEQ = /const priceQ = /.test(read('assets/guide.js'));
+const GUIDE_PRICEQ = /const priceQ = /.test(read('assets/guide.js')), GUIDE_FUZZY = /fuzzyFind/.test(read('assets/guide.js')), GUIDE_GIFTEXP = /ST\.expSaid/.test(read('assets/guide.js'));
 const FX = JSON.parse(read('tools/fixtures/assistant-hybrid.json'));
 const SC = JSON.parse(read('assets/guide/scenarios.json')), LEX = JSON.parse(read('assets/guide/lexicon.json'));
 const CTXJ = JSON.parse(read('tools/guide-eval/ctx.json'));
@@ -64,6 +64,17 @@ async function converse(texts, E) {
   const push = (s) => { rec.text += (rec.text ? '\n' : '') + s; };
   for (let i = 0; i < texts.length; i++) {
     const t = texts[i];
+    /* ⓪ 개념 질문·틀린 전제 안내 카드(화면 guide.js 와 같은 순서 — 혼합 경로보다 먼저, 길잡이가 묻는 중이 아닐 때) */
+    if ((!ST || ST.done) && !(hst && hst.need && hst.need.length) && G.infoAnswer) {
+      const IA = G.infoAnswer(t);
+      if (IA) {
+        rec.routes.push(IA.sc || 'info'); if (!rec.route) rec.route = rec.routes[0];
+        push(textOf({ head: IA.head, nums: IA.nums, ex: IA.ex, warn: IA.warn }).join(' '));
+        const x = (IA.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; push(`${x ? '출처: ' + x.nm : ''}${IA.asOf ? ' · ' + IA.asOf : ''}`); if (x) rec.src++; if (IA.asOf) rec.asOf++; rec.cards++;
+        if (!IA.cont) { if (IA.ask) { push(IA.ask.t); rec.asks.push(IA.ask.key, 'any'); } ST = null; continue; }
+        rec.routes.pop(); rec.route = rec.routes[0] || '';   // 바로잡은 뒤 계산을 이어서 — 고른 고민은 계산 쪽
+      }
+    }
     /* ① 혼합 경로(첫 문장 또는 혼합 상담이 이어지는 중) */
     if (!ST || ST.done) {
       const r0 = G.classify(t, D, ctx);
@@ -86,11 +97,20 @@ async function converse(texts, E) {
       if (r.switched) ST = G.chatStart(t, D, ctx, mem);
     } else {
       const s0 = G.chatStart(t, D, ctx, mem);
-      if (!s0.id) {
-        /* 짧은 문장(또는 시세 질문)이면 단지 이름부터 — 화면 guide.js send1 과 같은 조건(JDJ_ASK.ask = ask-core parse, 건너뛴 말 1개 이하·시세 질문은 3개 이하) */
-        const short = t.split(/\s+/).length <= 4, priceQ = GUIDE_PRICEQ && /(시세|실거래|얼마|신고가|급매|매매가|호가)/.test(t);
+      const priceQ0 = GUIDE_PRICEQ && /(시세|실거래|얼마|신고가|급매|매매가|호가)/.test(t);
+      const djSc = GUIDE_FUZZY && s0.id && priceQ0 && ['high_bargain', 'school_move', 'find_home'].indexOf(s0.id) >= 0 && !(s0.a && s0.a.danji);
+      if (!s0.id || djSc) {
+        /* 짧은 문장(또는 시세 질문)이면 단지 이름부터 — 화면 guide.js send1 과 같은 조건(JDJ_ASK.ask = ask-core parse, 건너뛴 말 1개 이하·시세 질문은 3개 이하) → 오타면 자모 편집 거리(fuzzy) */
+        const short = t.split(/\s+/).length <= 4, priceQ = priceQ0;
+        let fzDone = false;
         if (short || priceQ) {
-          const pr = AC.parse(t, GR), picks = (pr.skipped || []).length <= (short ? 1 : 3) ? pr.segs.filter(x => x.pick).map(x => x.pick) : [];
+          const pr = AC.parse(t, GR); let picks = (pr.skipped || []).length <= (short && !priceQ ? 1 : 3) ? pr.segs.filter(x => x.pick).map(x => x.pick) : [];
+          if (GUIDE_FUZZY && (!picks.length || (pr.skipped || []).length) && AC.fuzzy) {
+            const fz = AC.fuzzy(GR, t);
+            if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; push(`이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`); }
+            else if (!picks.length && fz && fz.cands && fz.cands.length) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('혹시 이 단지인가요? ' + fz.cands.slice(0, 3).map(d => d.apt).join(' · ')); rec.asks.push('danji', 'any'); ST = null; fzDone = true; }
+          }
+          if (fzDone) continue;
           if (picks.length) {
             const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
             rec.routes.push('danji'); rec.route = rec.routes[0];
@@ -99,19 +119,12 @@ async function converse(texts, E) {
             ST = null; continue;
           }
         }
-        /* 계산 고민이 아닌 안내(주택연금 등 — 화면 guide.js 와 같은 순서: 단지 → 안내 → 되짚기) · 기능 화면 찾기(features.json)는 흉내 내지 않음 */
-        const IA = G.infoAnswer ? G.infoAnswer(t) : null;
-        if (IA) {
-          rec.routes.push('info'); rec.route = rec.routes[0];
-          push(textOf({ head: IA.head, nums: IA.nums, ex: IA.ex, warn: IA.warn }).join(' '));
-          const x = (IA.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; push(`${x ? '출처: ' + x.nm : ''}${IA.asOf ? ' · ' + IA.asOf : ''}`); if (x) rec.src++; if (IA.asOf) rec.asOf++;
-          push('나이·공시가격을 알려 주시면 가입 기준에 맞는지 바로 짚어 드려요. 다른 고민도 편하게 적어 주세요.'); rec.asks.push('any');
+        if (!s0.id) {
+          const H = G.missHelp(t, D, ctx, { names: [], n: 0 });
+          rec.routes.push('miss'); rec.route = rec.routes[0]; push(H.t + (H.quick && H.quick.length ? ' ' + H.quick.map(x => x[1]).join(' · ') : ''));
+          if (H.quick && H.quick.length) rec.asks.push('any');   // 가까운 고민을 골라 달라고 되물음
           ST = null; continue;
         }
-        const H = G.missHelp(t, D, ctx, { names: [], n: 0 });
-        rec.routes.push('miss'); rec.route = rec.routes[0]; push(H.t + (H.quick && H.quick.length ? ' ' + H.quick.map(x => x[1]).join(' · ') : ''));
-        if (H.quick && H.quick.length) rec.asks.push('any');   // 가까운 고민을 골라 달라고 되물음
-        ST = null; continue;
       }
       ST = s0; delete ST.r;
     }
@@ -149,7 +162,7 @@ async function converse(texts, E) {
       rec.cards++;
       rec.tools.push('solve:' + sc.solve);
     }
-    if (nx) { rec.asks.push(nx.key); push(nx.q && nx.q.t || ''); ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0 }; }
+    if (nx) { rec.asks.push(nx.key); push((nx.q && nx.q.t || '') + (GUIDE_GIFTEXP && sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : '')); ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0 }; }
     else { ST.asked = null; ST.done = true; if (sc.expert && card) push('세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요.'); }
   }
   return rec;
