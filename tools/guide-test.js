@@ -546,6 +546,11 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
    ['마포구 84㎡ 12억 이하 아파트 검색', 'find_home'], ['송파구 30평대 15억 미만 단지 보여줘', 'find_home'],
    ['다음 달 이사인데 챙길 일 정리해줘', 'move_time'], ['이삿날 전후 준비할 것', 'move_time'], ['전입신고하고 확정일자 받는 순서', 'contract_check']]
     .forEach(([q, want]) => check(`회귀 v2-모양: '${q}' → ${want}`, cl(q) === want, G.classify(q, DN, CTXn).scores));
+  /* 12/6 2차 모양 가산: 여러 채+순서 = 여러 채 정리 순서, 전세+월세+비교 = 전세↔월세 비교, 계약+전+서류·확인 = 계약 전 확인(반대 사례 포함) */
+  [['아파트 세 채 있는데 먼저 팔 집 골라줘', 'multi_order'], ['집 2채 정리 순서 비교', 'multi_order'], ['은마 팔고 잠실 사는 순서', 'switch_order'],
+   ['전세 3억이랑 보증금 5천 월세 100 비교해줘', 'wolse_conv'], ['전세를 월세로 바꾸면 매달 얼마 나가', 'wolse_conv'], ['전세 연장할까 월세로 옮길까', null],
+   ['월세 계약 도장 찍기 전에 확인할 서류', 'contract_check'], ['다음 달 이사인데 챙길 일 정리해줘', 'move_time']]
+    .forEach(([q, want]) => check(`회귀 v2-모양2: '${q}' → ${want || '(전세↔월세 비교 아님)'}`, want ? cl(q) === want : cl(q) !== 'wolse_conv', G.classify(q, DN, CTXn).scores));
   check('회귀: \'은마 팔고 잠실 엘스로 갈아타고 싶어요\'·\'지금 집 팔고 잠실로 옮겨 가려는데\' → 갈아타기', cl('은마 팔고 잠실 엘스로 갈아타고 싶어요') === 'switch_order' && cl('지금 집 팔고 잠실로 옮겨 가려는데') === 'switch_order');
   check('회귀: 대표 고민 제목 \'가진 아파트를 언제 팔고, 무엇을 살까요?\'는 그대로 언제 팔까', cl('가진 아파트를 언제 팔고, 무엇을 살까요?') === 'sell_when');
   {
