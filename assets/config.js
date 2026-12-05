@@ -76,6 +76,9 @@
      실제 공급자('a'·'b')는 대표 별도 승인(#144 비용 · #145 개인정보) + 열쇠 등록 전에는 동작하지 않아요(빈 껍데기). 일반 공개 화면에서는 이 값과 상관없이 쓰지 않아요.
      'server' = (v86, 대표 승인 2026-12-05 09:12 내부 시험) 서버(Apps Script action=llm)가 OpenAI GPT-6 Luna·GPT-6.2 Sol 을 대신 불러요. 키는 서버 스크립트 속성 OPENAI_API_KEY 에만.
        내 비서 미리 보기 설정 안 'AI 시험 연결' 칸에 시험 코드(서버 LLM_TEST_CODE 와 같은 값)를 넣은 기기만 실제 AI. 키·코드가 없으면 지금처럼 모의 응답.
+   HOME2_ENABLED: 새 홈(assets/home2.js·home2.css — 대표 지시 2026-12-05 10:07 '홈에 글씨가 너무 많다': 질문 칸 하나 + 오늘 나에게 중요한 것 1장 + 바로가기 9개 + 소식 요약) 켜기.
+     false 면 지금 홈 그대로. 대표 미리 보기: 홈 주소 끝에 ?preview=home2 를 붙여 한 번 열면 그 기기에서만 새 홈(끄기 ?preview=off). 검색 노출·사이트맵은 바뀌지 않아요.
+     섹션 분류·문구: 비공개 엔진 docs/collab/40-home-simplify.md. 시험: tools/home2-test.js. 켜는 날은 대표 승인(일반 공개).
    PUSH_PUBLIC_KEY: 웹 푸시 공개 열쇠(VAPID public key — 공개해도 되는 값). 비어 있으면 서버(action=pushKey, 스크립트 속성 VAPID_PUBLIC_KEY)에서 읽고, 그것도 없으면 '알림 받기'는 준비 중·시험 알림만.
      비밀 열쇠(VAPID_PRIVATE_KEY)는 GitHub Secrets 에만 — 이 파일·화면에는 절대 넣지 않아요.
      일반 공개는 대표 승인 뒤(엔진 37 문서 4장). 2단계(웹 푸시·메일 선택)는 서버 설정과 개인정보처리방침 항목이 함께 필요해요.
@@ -102,6 +105,7 @@ window.JDJ_SITE = {
   VOICE_ENABLED: false,
   LAND_ENABLED: true,
   ASSISTANT_ENABLED: false,
+  HOME2_ENABLED: false,
   ASSISTANT_LLM: 'server',
   PUSH_PUBLIC_KEY: '',
   LAB_ENABLED: true,

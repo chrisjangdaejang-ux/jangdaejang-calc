@@ -41,6 +41,9 @@ const hits = [];
     if (rel === 'sw.js') continue;   // 서비스 워커는 아래에서 따로: 알림을 눌렀을 때 여는 주소 한 곳만(캐시 목록 SHELL 에는 없음)
     /* 예외(engine #172): 청약 가점 화면의 '내 비서와 이어서 보기'는 숨김 기본이고, 내 비서 미리 보기(jdj_assistant_preview)·켜짐일 때만 보여요 — 링크 한 곳만 */
     if (rel === 'chungyak/index.html' && (s.match(/assistant\//g) || []).length === 1 && /<a id="toAsst" hidden href="\.\.\/assistant\/\?from=cy"/.test(s) && /\$\('toAsst'\)\.hidden = !\(\(window\.JDJ_SITE && window\.JDJ_SITE\.ASSISTANT_ENABLED === true\) \|\| localStorage\.getItem\('jdj_assistant_preview'\) === '1'\)/.test(s) && !/preview=assistant/.test(s)) continue;
+    /* 예외(engine #49 새 홈 미리 보기): assets/home2.js 는 index.html 이 HOME2_ENABLED 또는 이 기기 미리 보기(?preview=home2)일 때만 실어요.
+       새 홈 일반 공개 + 내 비서 꺼짐이면 내 비서 주소를 만들지 않음(null → 길잡이 대화) — tools/home2-test.js 가 자세히 확인 */
+    if (rel === 'assets/home2.js' && /function asstOn\(\) \{ return S\.ASSISTANT_ENABLED === true \|\| lget\('jdj_assistant_preview'\) === '1'; \}/.test(s) && /var PV = S\.HOME2_ENABLED !== true;/.test(s) && /if \(PV\) return SITE \+ 'assistant\/\?preview=assistant'/.test(s) && /\n    return null;\n/.test(s)) continue;
     if (/assistant\//.test(s) || /preview=assistant/.test(s)) hits.push(rel);
   }
 })('');

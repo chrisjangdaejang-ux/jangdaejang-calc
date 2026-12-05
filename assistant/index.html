@@ -463,6 +463,14 @@ body{background:var(--page)}
   /* 청약 가점 화면(chungyak/)에서 [내 비서와 이어서 보기]로 왔으면: 이 휴대폰에 저장된 가점으로 바로 제안 */
   if (CHAT && ACY && CYE && /[?&]from=cy(&|$)/.test(location.search)) { cyOffer(ACY.profileFrom(LSO, CYE, TODAY)); try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])from=cy(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
 
+  /* 새 홈(assets/home2.js)의 '무엇이든 물어보세요'에서 왔으면(?q=질문): 그 질문을 바로 보내요. 주소에서 질문은 지워요(새로 고침 때 두 번 묻지 않게) */
+  (function () {
+    var q0 = ''; try { q0 = (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 200); } catch (e) {}
+    if (!/[?&]q=/.test(location.search)) return;
+    try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])q=[^&]*(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {}
+    if (CHAT && q0) { T('asst_open', { v: 'home_ask' }); CHAT.send(q0); }
+  })();
+
   /* ---------- 맞춤 소식(찾아본 단지·지역 챙기기 + 휴대폰 알림) — 버튼 하나 ---------- */
   var WHY = { support: '이 브라우저는 휴대폰 알림을 받을 수 없어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', ios: '아이폰은 사파리 아래 공유 → 홈 화면에 추가 뒤 그 아이콘으로 열면 휴대폰 알림도 받을 수 있어요.',
     denied: '휴대폰 알림이 막혀 있어요. 브라우저 주소창 왼쪽 자물쇠 → 알림 → 허용으로 바꾸면 알림도 받을 수 있어요.', nokey: '휴대폰 알림은 아직 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', server: '휴대폰 알림 신청이 잠시 안 됐어요. 조금 뒤 [알림 설정]에서 다시 눌러 주세요.' };
