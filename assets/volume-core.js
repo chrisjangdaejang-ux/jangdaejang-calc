@@ -9,7 +9,7 @@
    화면(시장 온도 assets/temp-view.js·첫 화면 오늘의 집값 소식)·내 비서 도구(assets/assistant-tools.js trade_volume)·tools/volume-test.js 가 함께 씀. window.JDJ_VOL / node require */
 (function (root) {
   'use strict';
-  const JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { const g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const DATA = JB.DATA + 'data/';
   /* 종류: f 파일 폴더 · k 월별 칸(여럿이면 더함) · nm 화면 이름 */
   const KINDS = {
