@@ -1,0 +1,118 @@
+/* 지도(map/) 단지 카드(아래에서 올라오는 창) 자동 확인 — 실행: node tools/map-sheet-test.js </dev/null
+   대표 지시(2026-12-05): 휴대폰에서 단지 카드 창이 너무 작아 보기 불편 → 3단계(중간 60% · 펼침 전체 · 작게) + 뒤로 가기 = 카드 닫기, PC는 옆 패널 전체 높이.
+   ① 코드 확인: 단계 CSS·끌기·스크롤 펼침·뒤로 가기 기록 칸·소식 띠 숨김·실거래 표(price-sheet.js 판 번호 = sw.js 미리 저장 판)
+   ② 화면 확인(Playwright): 시험용 작은 자료(tools/fixtures/map-sheet — 공개 자료 일부를 잘라 둔 것)로 390×844 · 360×740 · 1280×800 에서
+      단지 누르기 → 중간 높이 · 손잡이 끌어 펼침 · 아래로 끌어 중간/작게 · 손잡이 누르기 · 카드 안 스크롤로 펼침 · '지도 보기' · 뒤로 가기 · 닫기 · PC 옆 패널.
+   playwright 가 없으면 ②는 건너뜀(0으로 끝남). MAP_SHEET_SHOTS=폴더 를 주면 단계별 캡처를 남김. */
+const fs = require('fs'), path = require('path'), http = require('http');
+const ROOT = path.join(__dirname, '..'), FIX = path.join(__dirname, 'fixtures', 'map-sheet');
+let pass = 0, fail = 0;
+function check(name, ok, got) { if (ok) pass++; else { fail++; console.log('  실패:', name, got === undefined ? '' : JSON.stringify(got)); } }
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const map = read('map/index.html'), sw = read('sw.js');
+const vOf = (s, f) => { const m = new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\?v=(\\d+)').exec(s); return m ? m[1] : null; };
+
+/* ---------- ① 코드 ---------- */
+check('3단계 CSS(중간·펼침·작게)', /\.sheet\.st-peek>:not\(\.shead\)/.test(map) && /\.sheet\.st-full \.mapv/.test(map) && /body\.sheet-big \.jbk/.test(map));
+check('단계 바꾸기 함수 · 중간 = 화면 60%', /function setSheet\(st, anim\)/.test(map) && /innerHeight \* 0\.6/.test(map));
+check('손잡이 끌기(pointer) · 누르기 · 키보드', /addEventListener\('pointerdown'/.test(map) && /tapNext/.test(map) && /e\.detail === 0/.test(map));
+check('중간 단계에서 카드 안 스크롤하면 펼침', /SH\.st === 'mid' && !DRAG && el\.scrollTop > 6/.test(map));
+check('뒤로 가기 = 카드 닫기(기록 한 칸)', /history\.pushState\(\{ jms: 1 \}/.test(map) && /addEventListener\('popstate'/.test(map) && /closeSheet\(true\)/.test(map));
+check('결과로 돌아가기는 카드 기록 칸까지 건너뜀', /history\.go\(-n\)/.test(map));
+check("카드 열리면 '집예보 소식' 띠 숨김", /body\.has-sheet \.mtop \.jas-top\{display:none!important\}/.test(map));
+check('PC 옆 패널: 맨 위부터 전체 높이 · 검색 칸은 비킴', /body\.jm-full\.has-sheet \.sheet\{top:0\}/.test(map) && /body\.has-sheet \.mtop\{left:400px\}/.test(map));
+check('[시세·전망 보기][비교에 담기] 아래 고정', /\.sheet \.acts\{[^}]*position:sticky/.test(map));
+const ps = vOf(map, 'assets/price-sheet.js');
+check('실거래 표: price-sheet.js 판 = sw.js 미리 저장 판 = 다른 화면', !!ps && ps === vOf(sw, './assets/price-sheet.js') && ps === vOf(read('loan/index.html'), 'assets/price-sheet.js'), [ps, vOf(sw, './assets/price-sheet.js')]);
+check('price-sheet.js 는 mine-core.js 뒤', map.indexOf('mine-core.js') < map.indexOf('price-sheet.js'));
+check('시험용 자료 있음', ['index.json', 's00.json', 's00_xy.json', 'price/11140.json'].every(f => fs.existsSync(path.join(FIX, f))));
+console.log(`지도 단지 카드 코드 확인: ${pass}개 통과, ${fail}개 실패`);
+
+/* ---------- ② 화면 ---------- */
+let pw = null; try { pw = require('playwright'); } catch (e) {}
+if (!pw) { console.log('playwright 없음 — 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
+const OUT = process.env.MAP_SHEET_SHOTS || '';
+if (OUT) fs.mkdirSync(OUT, { recursive: true });
+const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const srv = http.createServer((q, r) => {
+  const u = decodeURIComponent(q.url.split('?')[0]);
+  let f = null;
+  if (u.startsWith('/jangdaejang-calc/')) { f = path.join(ROOT, u.slice(18)); if (u.endsWith('/')) f = path.join(f, 'index.html'); }
+  else if (u.startsWith('/jangdaejang-data/data/')) f = path.join(FIX, u.slice(23));
+  if (!f || !f.startsWith(u.startsWith('/jangdaejang-calc/') ? ROOT : FIX) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'content-type': TY[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
+});
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+(async () => {
+  await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${srv.address().port}/jangdaejang-calc/map/?lat=37.56045&lng=127.01673&z=17`;
+  const br = await pw.chromium.launch();
+  const st = p => p.evaluate(() => { const e = document.getElementById('sheet'), r = e.getBoundingClientRect(), w = document.getElementById('mwrap').getBoundingClientRect(), a = e.querySelector('.acts'), ar = a && a.getBoundingClientRect();
+    const tb = document.querySelector('.jtb, nav.tabbar, .tabbar'), jas = document.querySelector('.mtop .jas-top');
+    return { hidden: e.hidden, st: e.dataset.st || '', top: r.top, h: r.height, w: r.width, l: r.left, wt: w.top, wh: w.height, wb: w.bottom, ih: innerHeight, over: document.documentElement.scrollWidth - innerWidth,
+      actsB: ar ? ar.bottom : null, actsT: ar ? ar.top : null, jas: jas ? getComputedStyle(jas).display : 'none', jbk: (() => { const j = document.querySelector('.jbk'); return j ? getComputedStyle(j).display : 'none'; })(),
+      mapv: (() => { const m = e.querySelector('.mapv'); return m ? getComputedStyle(m).display : 'none'; })(), pk: (() => { const m = e.querySelector('.shead .pk'); return m ? getComputedStyle(m).display : 'none'; })(),
+      trades: e.querySelectorAll('#trV tbody tr').length, path: location.pathname, sh: e.scrollHeight, ch: e.clientHeight,
+      ddOver: [...e.querySelectorAll('.kv dd')].some(d => d.scrollWidth > d.clientWidth + 1), mapL: document.getElementById('map').getBoundingClientRect().left }; });
+  const shot = async (p, n) => { if (OUT) await p.screenshot({ path: path.join(OUT, n + '.png') }); };
+  const drag = async (p, dy) => { const g = await p.locator('#sheet .grab').boundingBox(); const x = g.x + g.width / 2, y = g.y + g.height / 2;
+    await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(x, y + dy * i / 8); await sleep(16); } await p.mouse.up(); await sleep(450); };
+  const tapPin = async p => { await p.waitForFunction(() => [...document.querySelectorAll('.jm-b')].some(x => /청구e편한세상/.test(x.textContent)), null, { timeout: 15000 }); await sleep(300); const b = await p.evaluate(() => { const e = [...document.querySelectorAll('.jm-b')].find(x => /청구e편한세상/.test(x.textContent)); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }); if (!b) throw new Error('청구e편한세상 말풍선 없음'); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };   // 말풍선 누르기(지도 위 표시는 크기 0 상자 안에 있어 좌표로)
+  const open = async (p) => {
+    await p.goto(base, { waitUntil: 'domcontentloaded' });
+    await tapPin(p);
+    await p.waitForFunction(() => !document.getElementById('sheet').hidden, null, { timeout: 5000 });
+    await p.waitForFunction(() => document.querySelectorAll('#trV tbody tr').length > 0, null, { timeout: 5000 }).catch(() => {});
+    await sleep(700);
+  };
+  for (const [w, h] of [[390, 844], [360, 740]]) {
+    const tag = `${w}×${h}`, ctx = await br.newContext({ viewport: { width: w, height: h }, locale: 'ko-KR', isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e.message || e)));
+    await open(p); let s = await st(p); await shot(p, `${w}-mid`);
+    check(`${tag} 처음: 중간 단계 · 화면 약 60%`, s.st === 'mid' && Math.abs(s.h - Math.round(h * 0.6)) <= 4, s);
+    check(`${tag} 처음: 아래 단추가 화면 안(아래 메뉴 위)`, s.actsB != null && s.actsB <= s.wb + 1 && s.actsT > s.top, s);
+    check(`${tag} 처음: '집예보 소식' 띠 숨김 · 이전으로 줄 접힘`, s.jas === 'none' && s.jbk === 'none', s);
+    check(`${tag} 최근 실거래 표가 카드 안에`, s.trades >= 1, s.trades);
+    check(`${tag} 가로 넘침 없음 · 시세 줄 잘림 없음`, s.over <= 0 && !s.ddOver, s);
+    await drag(p, -260); s = await st(p); await shot(p, `${w}-full`);
+    check(`${tag} 손잡이 위로 끌기 → 펼침(지도 칸 전체)`, s.st === 'full' && Math.abs(s.top - s.wt) <= 2 && Math.abs(s.h - s.wh) <= 2 && s.mapv !== 'none', s);
+    await drag(p, Math.round(s.h - h * 0.6)); s = await st(p);   // 펼친 높이 − 중간 높이만큼 내림
+    check(`${tag} 아래로 끌기 → 중간`, s.st === 'mid', s.st);
+    await drag(p, Math.round(s.h - 120)); s = await st(p); await shot(p, `${w}-peek`);
+    check(`${tag} 한 번 더 아래로 → 작게(이름·시세 한 줄)`, s.st === 'peek' && s.pk !== 'none' && s.h < 160, s);
+    await p.locator('#sheet .grab').click(); await sleep(450); s = await st(p);
+    check(`${tag} 손잡이 누르기 → 중간`, s.st === 'mid', s.st);
+    await p.evaluate(() => { const e = document.getElementById('sheet'); e.scrollTop = 60; e.dispatchEvent(new Event('scroll')); }); await sleep(450); s = await st(p);
+    check(`${tag} 카드 안을 위로 스크롤 → 펼침`, s.st === 'full', s.st);
+    await p.locator('#sheet .mapv').click(); await sleep(450); s = await st(p);
+    check(`${tag} '지도 보기' → 작게`, s.st === 'peek', s.st);
+    await p.evaluate(() => history.back()); await sleep(600); s = await st(p);
+    check(`${tag} 뒤로 가기 → 카드만 닫힘(지도 화면 그대로)`, s.hidden && /\/map\/$/.test(s.path), s);
+    await tapPin(p); await sleep(700);
+    await p.locator('#sheet .x').click(); await sleep(600); s = await st(p);
+    check(`${tag} 닫기(×) → 닫힘 · 지도 화면 그대로`, s.hidden && /\/map\/$/.test(s.path), s);
+    await drag(p, 0).catch(() => {});   // 닫힌 뒤 손잡이 없음 — 오류 없이 지나감
+    await tapPin(p); await sleep(700);
+    await p.evaluate(() => history.back()); await sleep(600); s = await st(p);
+    check(`${tag} 닫고 다시 연 뒤에도 뒤로 가기 = 카드 닫기`, s.hidden && /\/map\/$/.test(s.path), s);
+    await tapPin(p); await sleep(700); await drag(p, Math.round(h * 0.6 - 120)); await drag(p, 120); s = await st(p);
+    check(`${tag} 작게 단계에서 아래로 끌기 → 닫힘`, s.hidden && /\/map\/$/.test(s.path), s);
+    check(`${tag} 스크립트 오류 없음`, !errs.length, errs.slice(0, 3));
+    await ctx.close();
+  }
+  { const ctx = await br.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ko-KR' });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e.message || e)));
+    await open(p); const s = await st(p); await shot(p, '1280-panel');
+    check('PC: 왼쪽 옆 패널 · 지도 칸 맨 위부터 끝까지(전체 높이)', !s.hidden && Math.abs(s.top - s.wt) <= 2 && Math.abs(s.h - s.wh) <= 2 && s.w >= 380 && s.w <= 440, s);
+    check('PC: 지도는 패널 오른쪽(가리지 않음)', s.mapL >= s.l + s.w - 1, s);
+    check('PC: 카드 안 스크롤 · 아래 단추 화면 안', s.sh > s.ch && s.actsB <= s.wb + 1, s);
+    await p.evaluate(() => history.back()); await sleep(600); const s2 = await st(p);
+    check('PC: 뒤로 가기 → 패널만 닫힘', s2.hidden && /\/map\/$/.test(s2.path), s2);
+    check('PC: 가로 넘침 없음 · 스크립트 오류 없음', s.over <= 0 && !errs.length, [s.over, errs.slice(0, 3)]);
+    await ctx.close(); }
+  await br.close(); srv.close();
+  console.log(`지도 단지 카드 화면 확인 뒤: ${pass}개 통과, ${fail}개 실패${OUT ? ' → ' + OUT : ''}`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('  실패: 화면 확인', e && e.message); try { srv.close(); } catch (x) {} process.exit(1); });

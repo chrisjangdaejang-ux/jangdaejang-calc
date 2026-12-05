@@ -49,6 +49,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
+<script src="../assets/price-sheet.js?v=27"></script>
 <script src="../assets/tabbar.js?v=9" defer></script>
 <script src="../assets/chiprow.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -155,7 +156,22 @@ body.has-cmp .legend{transform:translateY(-62px)}
 /* 하단 카드 */
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:35;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.18);max-height:64%;overflow:auto;padding:8px 18px 18px;max-width:640px;margin:0 auto;overscroll-behavior:contain}
 .sheet[hidden]{display:none}
-.sheet .grab{width:40px;height:4px;border-radius:2px;background:#D1D6DB;margin:4px auto 10px}
+/* 하단 카드 3단계(휴대폰): 중간(처음, 화면 약 60%) · 펼침(머리줄 아래 ~ 아래 메뉴 위 전체) · 작게(이름·시세 한 줄). 손잡이 끌기·누르기, 카드 안 위로 스크롤하면 펼침 */
+.sheet .shead{position:sticky;top:0;z-index:4;background:#fff;margin:0 -18px;padding:0 18px 8px}
+.sheet .grab{display:block;width:100%;height:28px;margin:0;padding:0;border:0;background:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+.sheet .grab::before{content:'';display:block;width:40px;height:4px;border-radius:2px;background:#D1D6DB;margin:0 auto}
+.sheet .grab:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:8px}
+.sheet .mapv{display:none;flex:none;align-self:center;min-height:44px;padding:0 12px;margin:-6px 0 0;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:13.5px;font-weight:700;color:var(--sub);cursor:pointer;white-space:nowrap}
+.sheet .pk{display:none;margin:4px 0 0;font-size:15px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet .pk b{color:var(--text);font-weight:800;font-variant-numeric:tabular-nums}
+.sheet .sec{margin:24px 0 0;font-size:16px;font-weight:800;letter-spacing:-.2px}
+.sheet .chg{display:flex;gap:8px;margin:8px 0 0}
+.sheet .chg>div{flex:1;min-width:0;background:var(--gray2);border-radius:12px;padding:8px 12px}
+.sheet .chg small{display:block;font-size:12.5px;color:var(--sub2);font-weight:700}
+.sheet .chg b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.sheet .chg b.up{color:var(--up,#C2410C)}.sheet .chg b.dn{color:var(--down,#1D63D8)}
+.sheet .trv .jps-tbl{margin-top:8px}.sheet .trv .jps-note{font-size:12.5px;line-height:1.55}
+.sheet .trv>small{display:block;margin-top:8px;font-size:13.5px;color:var(--sub2)}
+.sheet>:last-child:not(.acts):not(.shead){margin-bottom:16px}
 .sheet .hd{display:flex;align-items:flex-start;gap:10px}
 .sheet h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.4px;line-height:1.35;flex:1;min-width:0}
 .sheet .x{flex:none;width:44px;height:44px;margin:-6px -10px 0 0;border:0;background:none;font-size:24px;color:var(--sub2);cursor:pointer}
@@ -167,7 +183,7 @@ body.has-cmp .legend{transform:translateY(-62px)}
 .sheet .kv dt{font-size:14px;color:var(--sub2);font-weight:700;white-space:nowrap}
 .sheet .kv dd{margin:0;font-size:15px;line-height:1.55;min-width:0}
 .sheet .kv dd b{font-size:19px;font-weight:800;white-space:nowrap}
-.sheet .kv dd .ppy{margin-left:6px;font-size:14px;color:var(--sub2);white-space:nowrap}
+.sheet .kv dd .ppy{display:inline-block;margin-left:6px;font-size:14px;color:var(--sub2);white-space:nowrap}   /* 좁은 폰: 평당가는 통째로 다음 줄로(잘리지 않게) */
 .sheet .kv dd small{display:block;font-size:13px;color:var(--sub3);margin-top:2px}
 .sheet .fvrow{display:flex;gap:10px;align-items:flex-start}
 .sheet .fvb{flex:none;min-width:54px;text-align:center;border-radius:10px;color:#fff;font-weight:800;font-size:17px;padding:4px 8px;white-space:nowrap}
@@ -355,7 +371,30 @@ i.lg-dot{display:inline-block;width:13px;height:13px;border-radius:50%;backgroun
 .sheet .fxl b{font-size:15.5px}.sheet .fxl span{font-size:15px;font-weight:800;white-space:nowrap}.sheet .fxl small{display:block;font-size:12.5px;color:var(--sub2);font-weight:500}
 @media(min-width:720px){.srch,.row1{max-width:860px}}
 @media(min-width:768px){.row1{flex-wrap:nowrap;align-items:flex-start}.row1>.cr-box{flex:1 1 auto}.lgrp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:1 1 100%}.lgl{padding-left:2px}}
-@media(min-width:900px){.cmpbar{left:432px;right:84px}body.has-cmp .legend{transform:none}body.has-sheet .legend,body.has-sheet .mstat,body.has-sheet .mpop{left:432px}.mtop{padding:10px 16px}.sheet{left:16px;right:auto;bottom:40px;width:400px;max-height:calc(100% - var(--mt) - 56px);border-radius:20px}}
+@media(min-width:900px){.cmpbar{left:432px;right:84px}body.has-cmp .legend{transform:none}.mtop{padding:10px 16px}
+  /* PC: 왼쪽 옆 패널(목록 칸 자리, 폭 400px) — 지도 칸 맨 위부터 아래 끝까지 전체 높이. 검색·필터 칸은 패널 오른쪽으로 비켜서 지도·조작 칸을 가리지 않음
+     (1024px 이상 목록 칸 배치는 assets/layout.css — 여기서는 높이만 맨 위부터로) */
+  .sheet{left:0;right:auto;top:0;bottom:0;width:400px;max-width:none;max-height:none;margin:0;border-radius:0;border-right:1px solid var(--line);box-shadow:2px 0 10px rgba(0,0,0,.08);padding:0 20px}
+  body.jm-full.has-sheet .sheet{top:0}
+  .sheet .shead{margin:0 -20px;padding:16px 20px 8px;border-bottom:1px solid var(--line2)}.sheet .grab{display:none}
+  .sheet .acts{bottom:0;margin-bottom:0;padding-bottom:20px}
+  body.has-sheet .mtop{left:400px}}
+/* 휴대폰·작은 창: 높이는 화면 코드(setSheet)가 단계별로 정함 — 카드 아래 [시세·전망 보기][비교에 담기]는 늘 엄지 닿는 아래에 */
+@media(max-width:899px){
+  .sheet{max-height:none;padding:0 18px;touch-action:pan-y}
+  .sheet .shead{touch-action:none}
+  .sheet .acts{bottom:0;margin-bottom:0;padding-bottom:12px}
+  .sheet.st-peek{overflow:hidden}
+  .sheet.st-peek>:not(.shead){display:none!important}
+  .sheet.st-peek .pk{display:block}
+  .sheet.st-full{border-radius:16px 16px 0 0;box-shadow:0 -1px 0 var(--line)}
+  .sheet.st-full .mapv{display:inline-flex;align-items:center}
+  /* 중간·펼침 단계: '← 이전으로' 줄·탭·칩 줄·범례·확대 단추를 잠시 접어 카드와 지도(고른 단지 자리)를 넓게 — 작게 단계·닫으면 그대로 돌아옴 */
+  body.sheet-big .jbk,body.sheet-big .mtop .row1,body.sheet-big .mside,body.sheet-big .legend,body.sheet-big .cmpbar{display:none!important}
+  body.has-sheet .mside,body.has-sheet .legend,body.has-sheet .cmpbar{bottom:calc(var(--shh,0px) + 12px)}}
+@media(max-width:899px) and (prefers-reduced-motion:no-preference){.sheet.anim{transition:height .22s ease}}
+/* 카드가 열려 있으면 위 '집예보 소식' 한 줄은 잠시 숨김(카드·지도 자리 넓게) */
+body.has-sheet .mtop .jas-top{display:none!important}
 /* 휴대폰: 지도를 더 넓게 — 위 소식 한 줄은 낮게(닫기 ✕ 가능, 이 화면에서만), 이전으로 줄 여백 줄임 */
 .mtop .jas.jas-top{position:relative}
 .mtop .jas-x{position:absolute;right:0;top:50%;width:44px;height:44px;transform:translateY(-50%);border:0;background:none;font:inherit;font-size:15px;color:var(--sub2);cursor:pointer;z-index:1}
@@ -570,7 +609,7 @@ function ensure(ids){
       SD[id] = { st: 'ok', list, byKey: new Map(list.map(d => [d.key, d])) };
       render();
       if (FOC && FOC.want.length) focusResolve();
-      else if (PENDING && PENDING.sd === id) { const d = SD[id].byKey.get(PENDING.d); const b = PENDING.b; PENDING = null; if (d) { MAP.setView(d.lat, d.lng, Math.max(MAP.zoom(), 16)); openCard(d, b); } }
+      else if (PENDING && PENDING.sd === id) { const d = SD[id].byKey.get(PENDING.d); const b = PENDING.b; PENDING = null; if (d) { MAP.setView(d.lat, d.lng, Math.max(MAP.zoom(), 16)); SH.nopush = true; openCard(d, b); } }
     });
   }
   return want;
@@ -1244,27 +1283,142 @@ function barChart(el, bars, div, title){
 }
 
 /* ---------- 하단 카드 ---------- */
+/* 휴대폰 카드 3단계: mid(처음, 화면 약 60%) · full(지도 칸 전체 — 위 검색·탭·칩은 가림) · peek(이름·시세 한 줄).
+   손잡이·제목 줄을 위아래로 끌거나 누르면 단계가 바뀌고, 중간 단계에서 카드 안을 위로 스크롤하면 펼쳐짐. 아래로 끌어 작게 → 한 번 더 내리면 닫힘.
+   열 때 기록 한 칸을 쌓아 휴대폰 뒤로 가기 = 카드 닫기(지도는 그대로). PC(900px 이상)는 오른쪽 옆 패널 — 단계 없음 */
+const SH = { st: 'mid', pushed: false, backing: false, nopush: false };
+const wideS = () => innerWidth >= 900;
+const wrapH = () => $('mwrap').clientHeight;
+function sheetNat(el){ const o = el.style.height, c = el.className; el.classList.remove('st-peek'); el.style.height = 'auto'; const n = el.scrollHeight; el.style.height = o; el.className = c; void el.offsetHeight; return n; }   // 재고 나서 원래 높이로 되돌려 둬야 다음 단계로 부드럽게 움직임
+function sheetHs(el){
+  const W = wrapH(), hd = el.querySelector('.shead'), pk = el.querySelector('.shead .pk');
+  const mid = Math.max(220, Math.min(Math.round(innerHeight * 0.6), W - 48)), nat = sheetNat(el);
+  const peek = Math.min(W, (hd ? hd.offsetHeight : 80) + (pk && getComputedStyle(pk).display === 'none' ? 26 : 0));
+  return { peek, mid: Math.min(mid, nat), full: W, canFull: nat > mid + 8 };
+}
+function setSheet(st, anim){
+  const el = $('sheet'); if (el.hidden) return;
+  if (wideS()) { SH.st = 'mid'; el.classList.remove('st-full', 'st-peek', 'st-mid', 'anim'); el.style.height = ''; document.body.classList.remove('sheet-full', 'sheet-big'); $('mwrap').style.removeProperty('--shh'); return; }
+  el.classList.toggle('anim', !!anim);
+  if (st === 'full' && !sheetHs(el).canFull) st = 'mid';
+  SH.st = st;
+  ['mid', 'full', 'peek'].forEach(k => el.classList.toggle('st-' + k, k === st));
+  const wasBig = document.body.classList.contains('sheet-big');
+  document.body.classList.toggle('sheet-full', st === 'full');
+  document.body.classList.toggle('sheet-big', st !== 'peek');   // 중간·펼침: '← 이전으로' 줄·칩 줄을 접어 카드·지도 자리를 넓힘(CSS)
+  const H = sheetHs(el);
+  el.style.height = H[st] + 'px';
+  $('mwrap').style.setProperty('--shh', H[st] + 'px');          // 작게 단계: 확대 단추·범례를 카드 위로
+  if (wasBig !== (st !== 'peek') && MAP) { MAP.relayout(); if (SEL && SEL.d) reveal(SEL.d.lat, SEL.d.lng); render(); }
+  el.dataset.st = st;
+  const g = el.querySelector('.grab'); if (g) g.setAttribute('aria-label', st === 'full' ? '카드 줄이기' : '카드 크게 펼치기');
+  if (st === 'peek') el.scrollTop = 0;
+}
+let fitT = 0;
+function fitSheet(){ cancelAnimationFrame(fitT); fitT = requestAnimationFrame(() => { if (!$('sheet').hidden && !DRAG) setSheet(SH.st, false); }); }
+/* 카드 머리(손잡이 + 이름 줄 + 작게 단계의 시세 한 줄)를 한 묶음으로 — 스크롤해도 맨 위에 고정 */
+function sheetHead(el){
+  if (el.querySelector('.shead')) return;
+  const g = el.querySelector('.grab'), hd = el.querySelector('.hd'); if (!hd) return;
+  const box = document.createElement('div'); box.className = 'shead';
+  el.insertBefore(box, g || hd);
+  const gb = document.createElement('button'); gb.type = 'button'; gb.className = 'grab'; gb.setAttribute('aria-label', '카드 크게 펼치기');
+  box.appendChild(gb); if (g) g.remove();
+  box.appendChild(hd);
+  const pk = el.querySelector(':scope > .pk'); if (pk) box.appendChild(pk);
+  const x = hd.querySelector('.x');
+  if (x && !hd.querySelector('.mapv')) x.insertAdjacentHTML('beforebegin', '<button type="button" class="mapv" data-track="map_sheet_mapview">지도 보기</button>');
+}
 function showSheet(){
-  const el = $('sheet'); if (!/id="fxMore"/.test(el.innerHTML)) el.classList.remove('mini'); el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-sheet');
-  el.querySelector('.x').onclick = closeSheet;
+  const el = $('sheet'), was = !el.hidden; if (!/id="fxMore"/.test(el.innerHTML)) el.classList.remove('mini');
+  sheetHead(el);
+  el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-sheet');
+  el.querySelector('.x').onclick = () => closeSheet();
+  const mv = el.querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true);
+  setSheet(was && SH.st === 'full' ? 'full' : 'mid', !was);
+  if (!was && !SH.nopush && !SH.pushed && history.pushState) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} }
+  SH.nopush = false;
+  if (!was && wideS() && MAP) MAP.relayout();
+  syncPanel();
   render();
 }
 /* 카드에 가린 단지를 카드 위 지도 칸 가운데쯤으로 (넓은 화면은 카드가 왼쪽이라 그대로) */
-function reveal(lat, lng){
-  requestAnimationFrame(() => {
+let RVT = 0, RVT2 = 0;
+function reveal(lat, lng, again){   // 카드가 열리며 위 칸·지도 크기가 바뀌는 동안 여러 번 불려도 마지막 한 번만 + 확대 움직임이 끝난 뒤 한 번 더 확인
+  clearTimeout(RVT); if (!again) { clearTimeout(RVT2); RVT2 = setTimeout(() => reveal(lat, lng, true), 650); }
+  RVT = setTimeout(() => requestAnimationFrame(() => {
     const sz = MAP.size(), sh = $('sheet'), p = MAP.project(lat, lng);
     if (sh.hidden) return;
-    if (innerWidth >= 900) {                                   // 넓은 화면: 카드는 왼쪽 → 오른쪽 빈 곳 가운데로
-      const L0 = sh.getBoundingClientRect().right - $('mwrap').getBoundingClientRect().left + 16;
-      if (p.x < L0 || p.y < 70 || p.y > sz.h - 90) MAP.panBy(p.x - (L0 + (sz.w - L0) / 2), p.y - (70 + (sz.h - 160) / 2));
+    if (innerWidth >= 900) {                                   // 넓은 화면: 카드는 왼쪽 옆 패널(지도는 그 오른쪽부터) → 지도 칸 가운데로
+      if (p.x < 40 || p.x > sz.w - 40 || p.y < 70 || p.y > sz.h - 90) MAP.panBy(p.x - sz.w / 2, p.y - (70 + (sz.h - 160) / 2));
       return;
     }
-    const free = sz.h - sh.offsetHeight, top = 70;             // 지도는 검색·필터 칸 아래부터(위 안내 한 줄 비움)
-    const want = Math.max(top + 30, (top + free) / 2);
+    const shH = parseFloat(sh.style.height) || sh.offsetHeight;   // 단계 높이(움직이는 중이어도 도착할 높이로)
+    const free = sz.h - shH, top = 44;                        // 지도 칸 맨 위 안내 칩 한 줄은 비움
+    if (free < 90) return;                                     // 펼친 단계: 지도가 거의 안 보이니 움직이지 않음
+    const want = Math.max(top + 24, (top + free) / 2);
     if (p.y > free - 30 || p.y < top) MAP.panBy(0, p.y - want);
-  });
+  }), 120);
 }
-function closeSheet(){ $('sheet').hidden = true; document.body.classList.remove('has-sheet'); SEL = null; render(); }
+function closeSheet(fromPop){
+  const el = $('sheet'); if (el.hidden && !SEL) return;
+  const was = SEL && SEL.d && !el.hidden ? SEL.d : null;
+  el.hidden = true; el.style.height = ''; el.classList.remove('st-full', 'st-peek', 'st-mid', 'anim'); document.body.classList.remove('has-sheet', 'sheet-full', 'sheet-big'); $('mwrap').style.removeProperty('--shh'); SEL = null;
+  if (SH.pushed && fromPop !== true) { SH.pushed = false; SH.backing = true; try { history.back(); } catch (e) { SH.backing = false; } }
+  if (fromPop === true) SH.pushed = false;
+  syncPanel(); if (MAP) MAP.relayout();
+  render();
+  if (was && MAP) setTimeout(() => {   // 접어 둔 위 칸이 돌아오며 지도가 줄어도 방금 본 단지는 지도 안에 남게
+    const sz = MAP.size(), p = MAP.project(was.lat, was.lng);
+    if (p.y < 60 || p.y > sz.h - 40 || p.x < 20 || p.x > sz.w - 20) MAP.panBy(p.x - sz.w / 2, p.y - sz.h / 2);
+  }, 200);
+}
+/* 휴대폰 뒤로 가기: 카드가 열려 있으면 카드만 닫고 지도에 남음 */
+addEventListener('popstate', () => {
+  if (SH.backing) { SH.backing = false; if (!$('sheet').hidden && !SH.pushed) { try { history.pushState({ jms: 1 }, '', location.href); SH.pushed = true; } catch (e) {} } return; }
+  if (!$('sheet').hidden) closeSheet(true);
+});
+/* 끌기: 손잡이·제목 줄(단추 말고)을 위아래로. 살짝 누르기만 하면 한 단계 바꾸기(작게→중간→펼침→중간) */
+let DRAG = null;
+(function(){
+  const el = $('sheet');
+  const tapNext = () => setSheet(SH.st === 'peek' ? 'mid' : SH.st === 'mid' ? (sheetHs(el).canFull ? 'full' : 'peek') : 'mid', true);
+  el.addEventListener('pointerdown', e => {
+    if (wideS() || el.hidden || (e.pointerType === 'mouse' && e.button)) return;
+    const hd = e.target.closest('.shead'); if (!hd) return;
+    if (e.target.closest('a,input,select,button:not(.grab)')) return;
+    DRAG = { y: e.clientY, h: el.offsetHeight, t: Date.now(), moved: false, H: sheetHs(el), from: SH.st };
+    try { hd.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  el.addEventListener('pointermove', e => {
+    if (!DRAG) return;
+    const dy = e.clientY - DRAG.y;
+    if (!DRAG.moved && Math.abs(dy) < 6) return;
+    if (!DRAG.moved) { DRAG.moved = true; el.classList.remove('anim'); if (dy < 0 && DRAG.from === 'peek') el.classList.remove('st-peek'); }
+    el.style.height = Math.max(48, Math.min(DRAG.H.full, DRAG.h - dy)) + 'px';
+  });
+  const end = e => {
+    if (!DRAG) return;
+    const D = DRAG; DRAG = null;
+    if (e.type === 'pointercancel') { setSheet(D.from, true); return; }
+    if (!D.moved) { if (e.target.closest && e.target.closest('.shead') && !e.target.closest('a,input,select,button:not(.grab)')) tapNext(); return; }
+    const dy = e.clientY - D.y, h = D.h - dy, H = D.H, fast = Math.abs(dy) / Math.max(1, Date.now() - D.t) > 0.6;
+    let to = D.from;
+    if (dy < 0) to = h > H.mid + 40 || (fast && D.from === 'mid') ? 'full' : h > H.peek + 24 ? 'mid' : D.from;
+    else if (dy > 0) to = h < H.peek - 24 || (fast && D.from === 'peek') ? 'close' : h < H.mid - 40 || (fast && D.from === 'mid') ? 'peek' : h < H.full - 40 || (fast && D.from === 'full') ? 'mid' : D.from;
+    if (to === 'close') closeSheet(); else setSheet(to, true);
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { const g = e.target.closest('.grab'); if (g && e.detail === 0) tapNext(); });   // 키보드(Enter·Space)
+  /* 중간 단계에서 카드 안을 위로 스크롤하면 펼침 */
+  el.addEventListener('scroll', () => { if (!wideS() && SH.st === 'mid' && !DRAG && el.scrollTop > 6 && sheetHs(el).canFull) setSheet('full', true); }, { passive: true });
+  /* 펼친 단계에서 맨 위까지 올라간 상태로 아래로 끌면 다시 중간으로 */
+  let ty = null;
+  el.addEventListener('touchstart', e => { ty = !wideS() && SH.st === 'full' && el.scrollTop <= 0 && !e.target.closest('.shead') ? e.touches[0].clientY : null; }, { passive: true });
+  el.addEventListener('touchmove', e => { if (ty == null) return; if (el.scrollTop > 0) { ty = null; return; } if (e.touches[0].clientY - ty > 70) { ty = null; setSheet('mid', true); } }, { passive: true });
+  /* 늦게 오는 내용(실거래·학군·전세가율)이 들어오면 중간 단계 높이를 다시 맞춤 */
+  if (window.MutationObserver) new MutationObserver(fitSheet).observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+})();
 function openCard(d, band, keep){
   const b = (band && d.bands.find(u => u[3] === band) ? C.bandInfo(d.bands.find(u => u[3] === band), IX.months) : null) || C.pick(d, IX.months, FOPT()) || C.pick(d, IX.months, { size: S.size, price: S.price }) || C.bandInfo(d.bands[0], IX.months);   // 지도에 보인 평형(세대수·전세가율 필터 포함)을 카드도 그대로 — 안 맞으면 예전처럼 평형·가격만
   SEL = { d, band: b.band };
@@ -1276,16 +1430,19 @@ function openCard(d, band, keep){
   const meta = [`${sggName(d.code)} ${d.dong}`, d.by ? `${d.by}년 준공` : '', d.hh ? `${Number(d.hh).toLocaleString('ko-KR')}세대` : ''].filter(Boolean).join(' · ');
   const cfo = f && f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, { MH, sido: sggOf(d.code).sido, cnt: M.counts(b.u[7]) }) : null;
   const inCmp = loadCmp().some(x => C.cmpId(x) === C.cmpId(d));
+  /* 순서(핵심 먼저): 이름 → 평형 → 최근 시세·전세가율·미래가치(중간 단계에서 한눈에) → 학군·생활·단지 시설 → 시세 흐름·최근 실거래(펼치면 바로) → 매물 평가 */
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2>${window.JDJ_WATCH ? JDJ_WATCH.star({ sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun || '', apt: d.apt, band: b.band }, { small: true }) : ''}<button type="button" class="x" aria-label="닫기">×</button></div>
+    <p class="pk">${esc(b.band)} · ${b.price > 0 ? `<b>${esc(M.won(b.price))}</b>` : '최근 3개월 거래 없음'}</p>
     <p class="meta">${esc(meta)}</p>
     ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
-      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(b.band)} · ${esc(M.ymLabel(b.at))} 기준 최근 3개월 실거래 중간값</small>` : '최근 3개월 실거래가 없어요<small>시세·전망 보기에서 지난 거래를 볼 수 있어요</small>'}</dd>
+      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 · 최근 3개월 실거래 중간값</small>` : '최근 3개월 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'}</dd>
+      <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
       <dt>미래가치</dt><dd>${b.fv != null ? `<div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}` : '이 평형은 미래가치 점수 자료가 없어요'}</dd>
       <dt class="lfr" hidden id="lfrK">학군·생활</dt><dd class="lfr" hidden id="lfrV"></dd>
       <dt class="fcr" hidden>단지 시설</dt><dd class="fcr" hidden id="fcrV"></dd>
-      <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
     </dl>
+    ${window.JDJ_PRICE ? `<section class="trv" id="trV" aria-label="시세 흐름과 최근 실거래"><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></section>` : ''}
     ${isFoc(d) && f && f.rl && MJ && MJ.railText(f.rl) ? `<p class="note">가까운 신설역: ${esc(MJ.railText(f.rl))}${f.rl.pl ? ' — 아직 문을 열지 않은 역이라 지도에는 위치를 찍지 않았어요' : ''}</p>` : ''}
     ${isFoc(d) && FOC.keys.size > 1 ? `<p class="note"><button type="button" class="linkb" id="fxAll" style="font:inherit;font-weight:700;color:var(--blue);background:none;border:0;padding:0;min-height:40px;cursor:pointer">비교한 ${FOC.keys.size}곳 함께 보기 ›</button></p>` : ''}
     <p class="ckmap"><a href="${JB.SITE}check/?sd=${encodeURIComponent(d.sd)}&amp;d=${encodeURIComponent(d.key)}&amp;b=${encodeURIComponent(b.band)}" data-track="map_to_check">이 단지 매물 평가하기 ›</a><small>보고 있는 매물 가격을 최근 거래와 비교해요</small></p>
@@ -1297,7 +1454,7 @@ function openCard(d, band, keep){
     const pd = p.g.get(d.key); if (!pd) return;
     const have = new Set(d.bands.map(u => u[3])), ot = pd.bands.filter(u => !have.has(u[3]));
     if (!ot.length) return;
-    const at = $('sheet').querySelector('.bands') || $('sheet').querySelector('.meta');
+    const at = $('sheet').querySelector('.kv') || $('sheet').querySelector('.meta');
     if (at) at.insertAdjacentHTML('afterend', `<p class="obands">다른 평형 ${ot.map(u => `<a href="${esc(C.mineUrl(d, u[3]))}">${esc(u[3])}</a>`).join(' · ')}<small>거래가 적어 점수는 없지만, 시세 보기에서 실거래를 볼 수 있어요</small></p>`);
   };
   if (ensurePrice([d.sd])) (function wait(n){ setTimeout(() => (PLIST[d.sd] && PLIST[d.sd].st === 'wait' && n < 40) ? wait(n + 1) : otherBands(), 250); })(0); else otherBands();
@@ -1315,11 +1472,29 @@ function openCard(d, band, keep){
     v.innerHTML = `${esc(t)}<small>${esc(JDJ_FAC.srcShort(o))}</small>`;
     $('sheet').querySelectorAll('.fcr').forEach(x => x.hidden = false);
   });
+  cardTrades(d, b);
   if (!keep) reveal(d.lat, d.lng);
   $('sheet').querySelectorAll('.bands button').forEach(x => x.onclick = () => openCard(d, x.dataset.b, true));
   if ($('fxAll')) $('fxAll').onclick = () => focusCard(true);
   if ($('addCmp')) $('addCmp').onclick = () => { saveCmp(C.cmpAdd(loadCmp(), Object.assign({}, d, { band: b.band }))); openCard(d, b.band, true); if (window.jdjStat) jdjStat('feature_use', {feature:'map_compare_add'}); };
   if (!keep && window.jdjStat) jdjStat('feature_use', {feature:'map_card'});
+}
+
+/* 펼친 카드 안 '최근 실거래' — 새 화면으로 가지 않고 바로(assets/price-sheet.js 의 구 시세 자료·거래 표를 그대로 씀).
+   1년·3년 변동(평당가 기준)은 내 집 시세·시세 한눈에 창과 같은 계산(mine-core bandSummary) */
+function cardTrades(d, b){
+  const P = window.JDJ_PRICE; if (!P || !$('trV')) return;
+  const fail = t => { const v = $('trV'); if (v && SEL && SEL.d === d && SEL.band === b.band) v.querySelector('small').textContent = t; };
+  P.loadSgg(d.code, d.sd).then(g => {
+    const v = $('trV'); if (!v || !SEL || SEL.d !== d || SEL.band !== b.band) return;
+    const u = P.findUnit(g.units || [], { sgg: d.code, dong: d.dong, apt: d.apt, band: b.band, jibun: d.jibun || '' });
+    if (!u) return fail('이 평형의 개별 거래 자료가 아직 없어요. 시세·전망 보기에서 확인해 주세요.');
+    const sm = M.bandSummary(u, IX.months), cls = c => !c ? '' : c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'dn' : '';
+    const arrow = c => !c ? '-' : (c.pct > 0.0005 ? '▲ ' : c.pct < -0.0005 ? '▼ ' : '') + M.pctTxt(c.pct);
+    const chg = sm && (sm.ch1 || sm.ch3) ? `<div class="chg"><div><small>1년 전보다</small><b class="${cls(sm.ch1)}">${esc(arrow(sm.ch1))}</b></div><div><small>3년 전보다</small><b class="${cls(sm.ch3)}">${esc(arrow(sm.ch3))}</b></div></div><p class="note">평당가 기준이에요.</p>` : '';
+    v.innerHTML = `<h3 class="sec">최근 실거래 · ${esc(b.band)}</h3>${P.tradesHtml(u, IX.months, { show: 5 })}${chg ? `<h3 class="sec">시세 흐름</h3>${chg}` : ''}`;
+    P.wireMore(v);
+  }).catch(() => fail('실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'));
 }
 
 /* ---------- '지도에서 보기'로 온 곳 (assets/mapjump.js) ----------
@@ -1432,7 +1607,7 @@ function miniCard(d, band){
 function goBack(e){
   const bk = MJ && MJ.backHref(F); if (!bk) return;
   let same = false; try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (x) {}
-  if (same && history.length > 1) { e.preventDefault(); history.back(); }
+  if (same && history.length > 1) { e.preventDefault(); const n = SH.pushed ? 2 : 1; SH.pushed = false; history.go(-n); }   // 카드를 열며 쌓은 기록 칸까지 한 번에 건너뜀
 }
 document.addEventListener('click', e => { const a = e.target.closest('a[data-back]'); if (a) goBack(e); });
 if (F.on && MJ && MJ.backHref(F)) { const hb = $('hback'); hb.href = MJ.backHref(F); hb.hidden = false; hb.dataset.back = '1'; }
@@ -1595,7 +1770,7 @@ function syncTop(){
   const h = document.querySelector('.mtop').offsetHeight;
   if (h === MT) return; MT = h;
   $('mwrap').style.setProperty('--mt', h + 'px');
-  if (MAP) { MAP.relayout(); render(); }
+  if (MAP) { MAP.relayout(); render(); if (SEL && SEL.d && !$('sheet').hidden) reveal(SEL.d.lat, SEL.d.lng); }   // 카드가 열리며 위 칸이 접히면 고른 단지를 다시 보이는 자리로
 }
 if (window.ResizeObserver) new ResizeObserver(syncTop).observe(document.querySelector('.mtop'));
 /* 지도 위 소식 한 줄: 닫기(✕) — 이번 방문 동안 지도 화면에서만 숨김(다른 화면의 소식 칸은 그대로) */
@@ -1613,9 +1788,9 @@ if (window.ResizeObserver) new ResizeObserver(syncTop).observe(document.querySel
 /* 지역 분석 칸 크기 → 지도 비키기(모바일: 아래 --mb, PC: 왼쪽 --ml) */
 let MBL = '';
 function syncPanel(){
-  const el = $('rpanel'), wide = innerWidth >= 900, on = !el.hidden, li = $('mlist'), split = !on && innerWidth >= 1024 && li && li.offsetWidth > 0;
+  const el = $('rpanel'), wide = innerWidth >= 900, on = !el.hidden, li = $('mlist'), split = !on && innerWidth >= 1024 && li && li.offsetWidth > 0, sh = $('sheet'), shw = !on && wide && !split && !sh.hidden ? sh.offsetWidth : 0;   // PC 카드 패널(왼쪽)만큼 지도를 비킴
   document.body.classList.toggle('has-rp', on);
-  const mb = on && !wide ? el.offsetHeight : 0, ml = on && wide ? el.offsetWidth : split ? li.offsetWidth : 0, k = mb + '|' + ml;
+  const mb = on && !wide ? el.offsetHeight : 0, ml = on && wide ? el.offsetWidth : split ? li.offsetWidth : shw, k = mb + '|' + ml;
   if (k === MBL) return; MBL = k;
   $('mwrap').style.setProperty('--mb', mb + 'px'); $('mwrap').style.setProperty('--ml', ml + 'px');
   if (MAP) { MAP.relayout(); render(); }
