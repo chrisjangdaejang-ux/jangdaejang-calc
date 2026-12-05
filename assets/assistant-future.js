@@ -30,7 +30,7 @@
     const lines = F.findLines(D, t), areas = F.findAreas(D, t), unv = F.findUnverified(D, t), unk = F.unknownLine(D, t), fz = lines.length ? null : F.fuzzyLine(D, t);
     const st = F.findStation(D, t), ex = F.existLine(t);
     const planWord = PLAN_W.test(t);
-    if (!planWord && !lines.length && /(팔고|팔아서|매도하고|처분하고).{0,40}(사려|사고|살까|매수|갈아|옮)/.test(t)) return null;   // 두 단지 갈아타기는 기존 갈아타기 상담(assistant-hybrid)
+    if (!planWord && !lines.length && /(팔고|팔아서|팔면|매도하고|처분하고).{0,40}(사려|사고|사면|사도|살까|살\s*수|매수|갈아|옮|가면|가려|가도|들어가)/.test(t)) return null;   // 두 단지 갈아타기('은마 팔고 잠실주공5단지 사면 돈 얼마나 남아요?')는 기존 갈아타기 상담(assistant-hybrid) — 단지 이름이 정비구역 이름과 같아도 가로채지 않음
     const askW = /(언제|단계|어디까지|진행|입주|분양|완공|준공|착공|끝나|이주|확정|생기|들어|호재|계획)/.test(t);
     const hit = lines.length || unv || unk || fz || (areas.length && askW) || (st && st.fuzzy && askW) || (planWord && /(주변|근처|인근|우리\s*동네|일대)/.test(t)) || (areas.length && (planWord || SELL_W.test(t) || HOW_W.test(t))) || (st && (planWord || SELL_W.test(t) || HOW_W.test(t))) || (planWord && /(우리\s*집|내\s*집|이\s*집|아파트|단지|동네|역)/.test(t)) || (ex && planWord);
     if (!hit) return null;

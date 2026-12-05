@@ -29,13 +29,19 @@ const ctx = { sgg: CTXJ.sgg, sido: CTXJ.sido, today: TODAY };
 
 /* 단지 목록(화면 ask.js find 와 같게: 이름이 맞는 단지 → 없으면 가장 비슷한 단지) */
 const GR = new Map(); for (const [k, d] of M.groupDanji(FX.list.map(M.listRow))) { d.sd = 's11'; GR.set('s11|' + k, d); }
+/* 미래 계획 상담(cases-future.json, engine #42): 화면 assistant/ 처럼 계획 자료집·역 시세·단지 위치를 넘겨 assistant-future 경로가 돌게(tools/future-plans-test.js 와 같은 자료) */
+const FUT = (() => { try {
+  const FF = JSON.parse(read('tools/fixtures/future-plans.json'));
+  for (const [k, d] of M.groupDanji(FF.list.map(M.listRow))) { d.sd = /^11/.test(d.code) ? 's00' : /^28/.test(d.code) ? 's03' : 's08'; if (![...GR.values()].some(x => x.code === d.code && x.apt === d.apt)) GR.set(d.sd + '|' + k, d); }
+  return { D: JSON.parse(read('data/plans/future-plans.json')), SP: JSON.parse(read('data/plans/station-prices.json')), xyOf: async d => FF.xy[`${d.code}|${d.dong}|${d.jibun || ''}`] || null };
+} catch (e) { return null; } })();
 function envOf() {
   return { T, L, ADJ, REG, M, A: AC, G, SC: SC.sc, RD, CY, H: H0, today: TODAY, months: FX.months, dataAt: FX.cut,
     sggName: c => (FX.sgg[c] || {}).name || '',
     findDanji: async n => { const r = AC.parse(n, GR); let s = r.segs.find(x => x.pick || (x.cands || []).length); if (!s) s = AC.loose(GR, n); return s ? { pick: s.pick, cands: s.cands, dominant: s.dominant, loose: !!s.loose } : null; },
     gongsi: { load: async c => (FX.gongsi || {})[c] || null, pick: GS.pick },
     loadUnits: async c => FX.units.filter(u => u[0] === c), cmpHref: () => 'ask/?k=eval',
-    cyNotices: [], cyRows: [] };
+    cyNotices: [], cyRows: [], future: FUT || undefined };
 }
 
 /* 화면 글 모으기: 객체 안의 모든 글자(링크 주소 제외) */
