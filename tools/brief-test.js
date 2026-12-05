@@ -1,6 +1,7 @@
 /* 모닝 브리핑 서버 로직(tools/agent-backend.gs v18~v22) 자동 검증 — 실행: node tools/brief-test.js
    가짜 구글 시트·토스·솔라피·공개 데이터 위에서: 동네 저장 → 7일 체험 → 이용권 주문·승인(이어 붙이기) → 아침 발송(이메일·알림톡)
    → 만료 안내 → 해지·환불 예정액 → 집계(개인정보 없음) → 연락처 정리를 확인합니다. (실제 서버에는 접속하지 않습니다.) */
+process.env.TZ = 'Asia/Seoul';   // 실제 서버(Apps Script)는 한국 시각 — 'new Date().getHours() < 9' 등이 GitHub Actions(UTC)에서도 같게
 const fs = require('fs'), vm = require('vm'), path = require('path'), crypto = require('crypto');
 
 function makeSheet() {
