@@ -247,6 +247,50 @@
   TOOLS.redev_stage = { t: '재개발 단계', args: { stage: { type: 'enum', opts: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], req: 1 } },
     run: (a, E) => viaSolve('redev_stage', a, E) };
 
+  /* 미래 계획(engine #42 — 대표 12/5 10:29): 단지(danji_find 결과)·역·노선·개발 이름 → 반경 안 철도·개발·정비 계획(단계·목표 시기·지연 이력·확실성·걸어서/차로 어림·주의사항·출처·확인일)
+     + price(만 원, 사용자가 말한 예산 또는 recent_trades 결과)를 주면 비슷한 시세에서 이미 개통했거나 목표가 확실한 역 주변 2~3곳.
+     자료: data/plans/future-plans.json(공식 발표·발표 보도로 확인한 것만) · station-prices.json — E.future = { D, SP, xyOf(d) } (assets/future-core.js 계산) */
+  TOOLS.future_plans = { t: '미래 계획(철도·개발)', d: '단지·역·노선 주변 철도·개발 계획의 단계와 공식 목표 시기, 지연 이력, 주의사항. 목표 연도는 결과의 due 에 있을 때만 말하고, 없으면 공식 목표가 없다고 말하세요. 오른다·내린다 예측 금지.',
+    args: { danji: { type: 'danji' }, place: { type: 'str' }, price: { type: 'money' }, commute: { type: 'str' } },
+    async run(a, E) {
+      const FC = (root.JDJ_FUT_CORE || req('./future-core.js')), FU = E && E.future;
+      if (!FC || !FU || !FU.D) return { ok: false, why: 'nodata' };
+      if (!a.danji && !a.place) return { ok: false, why: 'need', need: ['place'] };
+      const D = FU.D;
+      let xy = null, entries = [], tgt = '';
+      if (a.danji && FU.xyOf) { try { xy = await FU.xyOf(a.danji); } catch (e) { xy = null; } tgt = a.danji.apt; }
+      if (a.place) {
+        const ls = FC.findLines(D, a.place), st = FC.findStation(D, a.place), ar = FC.findAreas(D, a.place);
+        ls.forEach(L => entries.push({ it: L }));
+        ar.forEach(A => entries.push({ it: A }));
+        if (st && st.s && !st.fuzzy) { if (!xy) xy = st.s.xy; st.s.lines.forEach(x => { if (!entries.some(e => e.it === x.L)) entries.push({ it: x.L, st: { n: st.s.n, xy: st.s.xy } }); }); tgt = tgt || st.s.n + '역'; }
+        if (!entries.length && !xy) {
+          const U = FC.findUnverified(D, a.place), Z = FC.unknownLine(D, a.place), fz = st && st.fuzzy ? st.s.n + '역' : (FC.fuzzyLine(D, a.place) || {}).L;
+          return { ok: false, why: U ? 'unverified' : Z ? 'unknown_plan' : fz ? 'maybe' : 'notfound', value: { said: a.place, unverified: U ? U.why : '', maybe: fz ? (fz.name || fz) : '' } };
+        }
+        tgt = tgt || a.place;
+      }
+      if (xy) { const n = FC.near(D, xy); n.lines.forEach(x => { if (!entries.some(e => e.it === x.L)) entries.push({ it: x.L, dm: x.dm, st: x.st, opened: !!x.opened }); else { const e = entries.find(e => e.it === x.L); if (e.dm == null && !e.st) Object.assign(e, { dm: x.dm, st: x.st }); } }); n.areas.forEach(x => { if (!entries.some(e => e.it === x.A)) entries.push({ it: x.A, dm: x.dm }); }); }
+      const plans = entries.slice(0, 6).map(e => {
+        const it = e.it, dueSrc = it.due ? it.src[it.due.src] || {} : null;
+        return { name: it.name, kind: it.type === 'line' ? '철도' : it.kind, stage: FC.stageKo(D, it), now: it.stageSay, due: it.due ? it.due.say : null, dueBasis: dueSrc ? (dueSrc.basis === 'official' ? '공식 발표' : '공공기관 발표 보도') : null, noDue: it.due ? '' : (it.dueNote || '공식 목표 시기 없음'),
+          delays: (it.delays || []).map(d => `${d.from} → ${d.to}${d.why ? `(${d.why})` : ''}`), certainty: FC.certainty(it), progress: it.progress || '',
+          station: e.st ? e.st.n : '', dist_m: e.dm != null && e.st ? e.dm : null, walk_min: e.dm != null && e.st ? FC.walkMin(e.dm) : null, car_min: e.dm != null && e.st ? FC.carMin(e.dm) : null,
+          cautions: FC.cautions(D, it, e).map(c => c.t), checked: it.checked };
+      });
+      let alts = [];
+      if (a.price && FU.SP) {
+        let cxy = null; if (a.commute) { const s = FC.findStation(D, /역/.test(a.commute) ? a.commute : a.commute + '역'); if (s && s.s && !s.fuzzy) cxy = s.s.xy; }
+        alts = FC.alts(D, FU.SP, { price: a.price, home: xy, commute: cxy, exclude: entries.filter(e => e.it.type === 'line' && (FC.RANK[e.it.stage] || 0) < 5).map(e => e.it.id) }).map(x => ({ station: x.n + '역', plan: x.plan.say, median: x.price, danji_n: x.cnt, band: x.band, top: { apt: x.top[0][3], price: x.top[0][5], to_station_m: x.top[0][6] }, home_m: x.dHome, work_m: x.dWork, href: danjiHref({ code: x.top[0][0], dong: x.top[0][1], jibun: x.top[0][2], apt: x.top[0][3], sd: x.top[0][7] }, x.top[0][4]) }));
+      }
+      const src = []; entries.slice(0, 6).forEach(e => FC.srcList(e.it, [].concat(e.it.stageSrc || [], e.it.due ? [e.it.due.src] : [])).forEach(s => { if (s && s.url && !src.some(x => x.url === s.url)) src.push({ t: `${s.org} — ${s.title}`, url: s.url }); }));
+      return { ok: true, value: { target: tgt, found: plans.length, plans, alts, hist: D.hist ? { start18: D.hist.start.after18, startN: D.hist.start.n18, open18: D.hist.open.after18, openN: D.hist.open.n18, caveat: D.hist.caveat } : null },
+        basis: plans.map(p => `${p.name}: ${p.now}${p.due ? ` · ${p.due}(${p.dueBasis})` : ' · 공식 목표 시기 없음'}`).slice(0, 4).concat(plans.length ? [] : ['반경 안에서 확인된 계획이 없어요(철도 2km·개발 3km·정비구역 1km)']),
+        asOf: `미래 계획 확인일 ${D.checked}${FU.SP && alts.length ? ` · 시세 실거래 ${FU.SP.dataTo}까지` : ''}`,
+        assume: ['목표 시기는 목표일 뿐이고 바뀔 수 있어요', '걸어서·차로 시간은 직선거리로 어림한 값이에요(직선 × 1.3·1.4)'].concat(alts.length ? ['대안 지역은 같은 시세대 비교용이지 추천이 아니에요'] : []),
+        src: src.slice(0, 5).concat(alts.length ? [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] : []) };
+    } };
+
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */

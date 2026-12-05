@@ -11,6 +11,7 @@
   'use strict';
   const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
   const TL = () => root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
+  const AFU = () => root.JDJ_AFUT || (typeof require === 'function' ? require('./assistant-future.js') : null);   // 미래 계획 상담(engine #42)
   const GOALS = ['switch', 'loan', 'hold', 'fill', 'correct', 'none'];
   /* 칸 이름 → 모양(지어낸 값을 막는 확인 규칙의 종류) */
   const SLOT = { sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area', pub: 'money', resident: 'res', year: 'year', age: 'age', hold_years: 'years' };
@@ -395,13 +396,14 @@
     const slug = String(d.apt).replace(/[^0-9A-Za-z가-힣]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'apt';
     return `apt/${d.code}/${id}-${slug}/`;
   }
-  const TOOL_LINK = { transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], reg_check: ['지도에서 보기', 'map/'] };
+  const TOOL_LINK = { future_plans: ['지도에서 개발·교통 예정 보기', 'map/'], transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], reg_check: ['지도에서 보기', 'map/'] };
   /** 답에 붙일 기존 화면 링크(#176): 단지 상세 → 계산기·청약·지도 */
   async function linksOf(results) {
     const L = [], seen = {};
     const put = (t, href) => { if (href && !seen[href] && L.length < 4) { seen[href] = 1; L.push({ t, href }); } };
     const T = TL();
     for (const x of results) if (x.tool === 'danji_find' && x.r && x.r.ok) put(`${x.r.value.apt} 단지 정보 보기(시세·실거래·점수)`, T.danjiHref ? T.danjiHref(x.r.value) : await aptPageHref(x.r.value));
+    for (const x of results) if (x.tool === 'future_plans' && x.r && x.r.ok) (x.r.value.alts || []).forEach(a => put(`${a.top.apt}(${a.station}) 단지 정보`, a.href));
     for (const x of results) if (x.r && x.r.ok && TOOL_LINK[x.tool]) put(TOOL_LINK[x.tool][0], TOOL_LINK[x.tool][1]);
     if (!L.length) put('지도에서 찾아보기', 'map/');
     return L;
@@ -429,6 +431,8 @@
     if (st.why && { nokey: 1, nocode: 1, code: 1 }[st.why]) return false;
     return st.srvLive === true || st.live === true;
   }
+  /** 서버가 future_plans 도구를 받는지(llmStatus 의 tools — v87~) */
+  function futureLive(gw) { const st = (gw && gw.state) || {}; return Array.isArray(st.srvTools) && st.srvTools.indexOf('future_plans') >= 0; }
   function create(o) {
     const gw = o.gw, E = o.E;
     const liveOn = () => typeof o.live === 'function' ? !!o.live() : gwLive(gw);
@@ -437,6 +441,12 @@
       info = Object.assign({}, info || {});
       if (info.live == null) info.live = liveOn();
       const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
+      /* 미래 계획 상담(engine #42 — 팔까·버틸까·갈아탈까, 개통 시기·주의사항·대안 지역): 확인된 자료로 정해진 순서대로 답해요(비용 0원).
+         실제 AI 가 연결돼 있고 서버가 future_plans 도구를 받을 수 있으면(v87~) 실제 AI 가 그 도구로 상담을 이끌어요 */
+      const AF = AFU();
+      if (AF && E && E.future && E.future.D && !(info.live && futureLive(gw))) {
+        try { const fr = await AF.maybe(t, hst, E); if (fr) return fr; } catch (e) { /* 미래 계획 경로가 실패하면 아래 기존 경로 */ }
+      }
       if (!route(t, hst, info)) return null;
       const G = GC(), T = TL(), live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
       let P, S, H;
@@ -550,7 +560,7 @@
     + '.hy-ai p{margin:0 0 8px;font-size:15px;line-height:1.65;overflow-wrap:anywhere}.hy-ai p:last-child{margin-bottom:0}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, gwLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf };
+  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
