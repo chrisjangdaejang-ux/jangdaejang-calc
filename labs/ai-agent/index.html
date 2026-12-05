@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>집예보 비서 · 체험</title>
+  <link rel="stylesheet" href="demo.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="brand">집예보 비서</p>
+      <h1>집을 알아보는 데<br>무엇이 궁금하세요?</h1>
+      <p>가상 사례로 체험해요. 이 화면에서는 문의나 예약을 보내지 않아요.</p>
+    </header>
+    <form>
+      <h2>내 상황과 답변 방식</h2>
+      <label for="scenario">내 상황</label>
+      <select id="scenario">
+        <option value="rent">출퇴근을 고려해 전셋집 찾기</option>
+        <option value="report">손님에게 보여 줄 보고서 준비</option>
+      </select>
+      <label for="style">설명 길이</label>
+      <select id="style">
+        <option value="short">핵심만 간단히</option>
+        <option value="detail">근거까지 자세히</option>
+      </select>
+      <label for="voice">답 받는 방식</label>
+      <select id="voice">
+        <option value="text">글로만 보기</option>
+        <option value="local">기기에 한국어 음성이 있으면 읽기</option>
+      </select>
+      <button type="submit">가상 답변 보기</button>
+    </form>
+    <section id="answer" aria-live="polite" hidden>
+      <h2>비서의 답변</h2>
+      <p id="response"></p>
+      <p id="voice-state"></p>
+      <p class="source">근거: 화면 검토용으로 만든 가상 사례</p>
+    </section>
+  </main>
+</body>
+</html>
