@@ -95,7 +95,7 @@
   const ASK_Q = [['~1주택이에요', '1주택이에요'], ['~2주택 이상이에요', '2주택 이상이에요'], ['~출퇴근은 강남역이에요', '출퇴근은 강남역이에요(예시)']];
   function askCard(need) {
     const KO = { hh: '우리 세대 집 수(1채·2채 이상)', live: '이 집에 실제로 산 기간', acq: '산 때와 산 가격(양도세 계산용)', budget: '갈아탈 때 예산(대출 포함)', work: '출퇴근하는 곳(역·동네 이름)', family: '가족(아이 학교·부모님 등)' };
-    return M({ kind: 'ask', t: `더 정확히 비교해 드릴게요. 아는 것만 한 문장으로 알려 주세요 — ${need.map(k => KO[k]).filter(Boolean).join(' · ')}. 예: ‘1주택이고 ○○년에 5억에 사서 쭉 살았어요, 예산 7억, 출퇴근은 강남역, 초등학생 아이 하나’`, quick: ASK_Q });
+    return M({ kind: 'ask', why: '이걸 여쭤보는 이유: 집 수·실제로 산 기간에 따라 팔 때 양도세가 0원(1주택 비과세)일 수도, 수천만~수억 원일 수도 있고, 예산·출퇴근에 따라 갈아탈 곳 후보가 달라져요', t: `더 정확히 비교해 드릴게요. 아는 것만 한 문장으로 알려 주세요 — ${need.map(k => KO[k]).filter(Boolean).join(' · ')}. 예: ‘1주택이고 ○○년에 5억에 사서 쭉 살았어요, 예산 7억, 출퇴근은 강남역, 초등학생 아이 하나’`, quick: ASK_Q });
   }
   function nextCard(head, links, quick) { return M({ kind: 'next', head, links: (links || []).filter(l => l && l.href).slice(0, 4), quick: quick || [] }); }
 
@@ -145,27 +145,27 @@
   /* ---------- 처음 질문 ---------- */
   async function start(text, E, d) {
     const F = FC(), D = E.future.D, msgs = [], t = String(text || '');
-    if (d.unv) { msgs.push(M({ kind: 'ask', t: `‘${d.unv.name}’은(는) 집예보가 아직 공식 원문으로 확인하지 못한 계획이에요(${d.unv.why}). 확인되지 않은 일정은 말씀드리지 않을게요. 국토교통부·지자체 발표로 확인하시거나, 다른 노선·역 이름으로 물어봐 주세요.`, quick: [['~GTX-B 개통 언제예요?', 'GTX-B 지금 단계'], ['~신안산선 개통 언제예요?', '신안산선 지금 단계']] })); msgs.push(officialCard([])); return { msgs, hst: null }; }
+    if (d.unv) { msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 집예보는 국토교통부·지자체 공식 발표로 확인된 계획만 일정을 말씀드려서, 확인된 노선·역 이름으로 다시 찾아보려고요', t: `‘${d.unv.name}’은(는) 집예보가 아직 공식 원문으로 확인하지 못한 계획이에요(${d.unv.why}). 확인되지 않은 일정은 말씀드리지 않을게요. 국토교통부·지자체 발표로 확인하시거나, 다른 노선·역 이름으로 물어봐 주세요.`, quick: [['~GTX-B 개통 언제예요?', 'GTX-B 지금 단계'], ['~신안산선 개통 언제예요?', '신안산선 지금 단계']] })); msgs.push(officialCard([])); return { msgs, hst: null }; }
     if (d.unk && !d.lines.length) {
       const near = (D.lines || []).filter(L => /^gtx/.test(L.id)).map(L => L.name).join('·');
-      msgs.push(M({ kind: 'ask', t: `‘${d.unk}’은(는) 집예보가 확인한 공식 계획 목록에 없어요(국토교통부·지자체 발표 기준). 아직 집예보가 확인하지 못한 계획일 수도 있고, 발표된 적이 없거나 이름이 다를 수도 있어요. 그래서 일정·단계는 말씀드리지 않을게요.${/GTX/.test(d.unk) ? ` 지금 확인된 GTX는 ${near}예요.` : ''} 공식 발표가 없는 노선을 근거로 한 매물 광고는 특히 조심하세요.`, quick: [['~GTX-B 개통 언제예요?', 'GTX-B 지금 단계'], ['~우리 집 주변 개발 계획 알려 주세요', '우리 집 주변 계획']] }));
+      msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 공식 계획 목록에 없는 이름이라, 다른 이름이나 가까운 역으로 찾아야 맞는 일정을 알려 드릴 수 있어요', t: `‘${d.unk}’은(는) 집예보가 확인한 공식 계획 목록에 없어요(국토교통부·지자체 발표 기준). 아직 집예보가 확인하지 못한 계획일 수도 있고, 발표된 적이 없거나 이름이 다를 수도 있어요. 그래서 일정·단계는 말씀드리지 않을게요.${/GTX/.test(d.unk) ? ` 지금 확인된 GTX는 ${near}예요.` : ''} 공식 발표가 없는 노선을 근거로 한 매물 광고는 특히 조심하세요.`, quick: [['~GTX-B 개통 언제예요?', 'GTX-B 지금 단계'], ['~우리 집 주변 개발 계획 알려 주세요', '우리 집 주변 계획']] }));
       return { msgs, hst: null };
     }
-    if (d.fz && !d.lines.length) { msgs.push(M({ kind: 'ask', t: `혹시 ‘${d.fz.L.name}’을(를) 말씀하신 건가요?`, quick: [['~' + t.replace(d.fz.said, d.fz.L.name), `네, ${d.fz.L.name}`]] })); return { msgs, hst: null }; }
-    if (d.st && d.st.fuzzy) { msgs.push(M({ kind: 'ask', t: `혹시 ‘${d.st.s.n}역’을 말씀하신 건가요? 역 이름이 조금 달라 확인할게요.`, quick: [['~' + t.replace(d.st.said, d.st.s.n), `네, ${d.st.s.n}역`]] })); return { msgs, hst: null }; }
-    if (d.ex && !d.lines.length && !d.st && !d.areas.length) { msgs.push(M({ kind: 'ask', t: `${d.ex}은(는) 이미 운행 중인 노선이에요. 연장·새 역 계획은 집예보가 공식 발표로 확인한 목록에 없어요. 어느 역 근처 집인지 알려 주시면 그 주변 계획을 찾아 드릴게요.`, quick: [] })); return { msgs, hst: null }; }
+    if (d.fz && !d.lines.length) { msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 이름이 비슷한 다른 노선의 일정을 잘못 알려 드리지 않으려고 확인해요', t: `혹시 ‘${d.fz.L.name}’을(를) 말씀하신 건가요?`, quick: [['~' + t.replace(d.fz.said, d.fz.L.name), `네, ${d.fz.L.name}`]] })); return { msgs, hst: null }; }
+    if (d.st && d.st.fuzzy) { msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 이름이 비슷한 다른 역의 계획을 잘못 알려 드리지 않으려고 확인해요', t: `혹시 ‘${d.st.s.n}역’을 말씀하신 건가요? 역 이름이 조금 달라 확인할게요.`, quick: [['~' + t.replace(d.st.said, d.st.s.n), `네, ${d.st.s.n}역`]] })); return { msgs, hst: null }; }
+    if (d.ex && !d.lines.length && !d.st && !d.areas.length) { msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 어느 역 근처인지에 따라 주변의 확인된 계획과 거리가 달라져요', t: `${d.ex}은(는) 이미 운행 중인 노선이에요. 연장·새 역 계획은 집예보가 공식 발표로 확인한 목록에 없어요. 어느 역 근처 집인지 알려 주시면 그 주변 계획을 찾아 드릴게요.`, quick: [] })); return { msgs, hst: null }; }
     if (d.kind === 'ad') {
       const cl = F.claims(D, t), V = { ok: '맞음', diff: '다름', unknown: '확인 불가', warn: '주의' };
       msgs.push(M({ kind: 'vars', tag: '광고 확인', head: '광고 속 교통 호재, 자료와 맞춰 봤어요', items: cl.map(c => ({ t: `${V[c.verdict]} — ${c.claim}`, d: c.t })), assume: ['광고 문구는 공식 발표가 아니에요. 아래 공식 자료로 다시 확인해 주세요'] }));
     }
     const tg = await target(t, d, E);
     if (!tg.entries.length) {
-      if (tg.danji && !tg.xy) msgs.push(M({ kind: 'ask', t: `${tg.danji.apt}의 위치 자료를 찾지 못해 주변 계획을 거리로 찾을 수 없어요. 가까운 역 이름(예: 부평역)이나 노선 이름(예: GTX-B)으로 물어봐 주세요.`, quick: [] }));
+      if (tg.danji && !tg.xy) msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 집 위치를 알아야 반경 안의 확인된 계획을 거리로 찾을 수 있어요', t: `${tg.danji.apt}의 위치 자료를 찾지 못해 주변 계획을 거리로 찾을 수 없어요. 가까운 역 이름(예: 부평역)이나 노선 이름(예: GTX-B)으로 물어봐 주세요.`, quick: [] }));
       else if (tg.danji) {
-        msgs.push(M({ kind: 'ask', t: `${tg.danji.apt} 반경 2km 안에서 집예보가 확인한 새 철도 계획은 찾지 못했어요(개발 3km·정비구역 1km 안도 없음). 확인 목록에 없다고 계획이 없다는 뜻은 아니니, 궁금한 노선 이름으로 물어봐 주세요.`, quick: [['~GTX-B 개통 언제예요?', 'GTX-B 지금 단계']] }));
+        msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 다른 노선 이름으로 찾으면 확인된 계획이 나올 수 있어요', t: `${tg.danji.apt} 반경 2km 안에서 집예보가 확인한 새 철도 계획은 찾지 못했어요(개발 3km·정비구역 1km 안도 없음). 확인 목록에 없다고 계획이 없다는 뜻은 아니니, 궁금한 노선 이름으로 물어봐 주세요.`, quick: [['~GTX-B 개통 언제예요?', 'GTX-B 지금 단계']] }));
         msgs.push(nextCard('더 보기', [{ t: `${tg.danji.apt} 단지 정보 보기(시세·실거래·점수)`, href: TL().danjiHref(tg.danji) }].concat(tg.xy ? [{ t: '지도에서 개발·교통 예정 보기', href: `map/?lat=${tg.xy[1]}&lng=${tg.xy[0]}&z=13` }] : []), []));
       }
-      else msgs.push(M({ kind: 'ask', t: '어느 집·역·노선 이야기인지 알려 주세요. 예: ‘부평역 근처 아파트인데 GTX-B 개통 전에 팔까요?’, ‘신안산선 개통 언제예요?’', quick: [['~GTX-B 개통 언제예요?', 'GTX-B 지금 단계'], ['~신안산선 개통 언제예요?', '신안산선 지금 단계']] }));
+      else msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 어느 집·역·노선인지에 따라 확인된 계획과 일정이 달라져요', t: '어느 집·역·노선 이야기인지 알려 주세요. 예: ‘부평역 근처 아파트인데 GTX-B 개통 전에 팔까요?’, ‘신안산선 개통 언제예요?’', quick: [['~GTX-B 개통 언제예요?', 'GTX-B 지금 단계'], ['~신안산선 개통 언제예요?', '신안산선 지금 단계']] }));
       return { msgs, hst: null };
     }
     msgs.push(planCard(D, tg.head, tg.entries));
@@ -242,7 +242,7 @@
         asOf: [r.asOf], assume: r.assume.concat(['파는 시점이 2년·3년 보유·거주 기준일을 넘기면 세금이 크게 달라질 수 있어요 — 양도세 계산기에서 날짜를 바꿔 보세요']), src: r.src }));
     } else {
       const miss = [!P.hh ? '집 수' : '', !P.acq ? '산 때' : '', !P.acqp ? '산 가격' : '', P.live == null ? '실제로 산 기간' : '', !sale ? '팔 가격' : ''].filter(Boolean);
-      msgs.push(M({ kind: 'ask', t: `팔 때 양도세를 계산하려면 ${miss.join('·')}을(를) 더 알려 주세요. 1주택은 보유·실제로 산 기간에 따라 세금이 없을 수도, 크게 달라질 수도 있어요.`, quick: [] }));
+      msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 1주택이면 보유·실제로 산 기간에 따라 양도세가 0원일 수도, 수천만~수억 원일 수도 있어서 이 값이 있어야 팔 때 남는 돈을 계산해요', t: `팔 때 양도세를 계산하려면 ${miss.join('·')}을(를) 더 알려 주세요. 1주택은 보유·실제로 산 기간에 따라 세금이 없을 수도, 크게 달라질 수도 있어요.`, quick: [] }));
     }
     /* ② 대안 지역 — 예산(또는 지금 집 시세)과 비슷한 시세, 이미 개통·목표 확실한 역 우선 */
     const base = P.budget || (hst.price && hst.price.v) || null;
@@ -253,7 +253,7 @@
           asOf: [`실거래 ${String(E.future.SP.dataTo || '').replace(/(\d{4})(\d\d)/, '$1년 $2월')}까지(자료 ${E.future.SP.asof || ''})`], assume: ['추천이 아니라 같은 예산대에서 비교해 볼 만한 곳이에요 — 학교·생활·단지 상태는 단지 정보에서 꼭 확인하세요', P.family && P.family.indexOf('아이 학교') >= 0 ? '아이가 있으면 학교 배정·통학 거리를 먼저 확인하세요' : '', P.work ? '' : '출퇴근하는 곳을 알려 주시면 그 가까운 곳 위주로 다시 골라 드려요'].filter(Boolean),
           src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] }));
         msgs.push(nextCard('대안 지역 단지 자세히 보기', A.map(a => ({ t: `${a.top[0][3]}(${a.n}역) 단지 정보`, href: T.danjiHref({ code: a.top[0][0], dong: a.top[0][1], jibun: a.top[0][2], apt: a.top[0][3], sd: a.top[0][7] }, a.top[0][4]) })).concat(hst.danji ? [{ t: `${hst.danji.apt} 단지 정보`, href: T.danjiHref(hst.danji) }] : []), []));
-      } else msgs.push(M({ kind: 'ask', t: `${won(base)} 안팎에서 비교할 만한 역 주변(단지 3곳 이상)을 찾지 못했어요. 예산을 조금 넓혀 말씀해 주시거나 원하는 지역을 알려 주세요.`, quick: [] }));
+      } else msgs.push(M({ kind: 'ask', why: '이걸 여쭤보는 이유: 예산이나 지역을 조금 넓히면 비교할 만한 역 주변 단지가 생길 수 있어요', t: `${won(base)} 안팎에서 비교할 만한 역 주변(단지 3곳 이상)을 찾지 못했어요. 예산을 조금 넓혀 말씀해 주시거나 원하는 지역을 알려 주세요.`, quick: [] }));
     }
     hst.need = ['hh', 'live', 'acq', 'budget', 'work', 'family'].filter(k => (k === 'acq' ? !(P.acq && P.acqp) : P[k] == null));
     if (hst.need.length && hst.need.length < 6) msgs.push(askCard(hst.need.slice(0, 3)));

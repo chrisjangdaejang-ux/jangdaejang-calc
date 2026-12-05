@@ -160,7 +160,7 @@
       nums: [N('판 돈', won(s.salep), '말씀하신 금액'), N('양도세', noTax ? '아직 모름' : taxZero && !tax ? '없음' : won(tax), noTax ? '산 때·가격·실제로 산 기간을 알려 주시면 계산해요' : '말씀하신 금액'), N('손에 남는 돈', won(v.net), `중개보수 ${won(v.sellFee)}${s.debt ? ` · 갚을 대출 ${won(s.debt)}` : ''} 뺌`),
         N('사는 데 드는 돈', won(v.need), `집값 + 취득세 ${won(btax)}${s.buy_tax != null ? '(말씀하신 금액)' : '(1주택 기준 계산)'} + 중개보수 ${won(v.buyFee)}`), N('대출', won(loan), s.loan_amt != null ? '말씀하신 금액' : '소득 심사 전 최대(무주택 기준)'), N(v.gap >= 0 ? '여유' : '부족', won(Math.abs(v.gap)), fd.basis[2])],
       basis: fd.basis, asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) } }];
-    if (noTax) msgs.push({ hy: { kind: 'ask', t: '양도세에 따라 결과가 크게 달라져요. 지금 집을 산 때·산 가격·집 수·실제로 산 기간을 알려 주시면 양도세까지 넣어 다시 계산할게요.' } });
+    if (noTax) msgs.push({ hy: { kind: 'ask', t: '양도세에 따라 결과가 크게 달라져요. 지금 집을 산 때·산 가격·집 수·실제로 산 기간을 알려 주시면 양도세까지 넣어 다시 계산할게요.', why: '이걸 여쭤보는 이유: ' + '1세대 1주택 비과세면 양도세가 0원이고, 아니면 차익에 따라 수천만~수억 원이 나와서 갈아탈 때 남는 돈이 그만큼 달라져요' } });
     msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '갈아타기 계산(먼저 팔기·먼저 사기)', href: 'switch/' }, { t: '대출 한도 자세히', href: 'loan/' }] } });
     return { msgs, need: noTax ? ['acq', 'acqp', 'hh', 'rs'] : [], understood: [`판 값: ${won(s.salep)}`, `살 집: ${won(s.buyp)}`].concat(s.cgt_tax != null ? [`양도세: ${won(s.cgt_tax)}`] : taxZero ? ['양도세: 없음'] : [], s.buy_tax != null ? [`취득세: ${won(s.buy_tax)}`] : [], s.loan_amt != null ? [`대출: ${won(s.loan_amt)}`] : [], s.debt ? [`갚을 대출: ${won(s.debt)}`] : [], s.cash ? [`가진 현금: ${won(s.cash)}`] : []) };
   }
@@ -171,14 +171,14 @@
     const fb = await need1(R, 'b', { tool: 'danji_find', args: { name: s.buy_name } }, E, log);
     for (const [r, nm] of [[fs, s.sell_name], [fb, s.buy_name]]) if (!r.ok) {
       const c = (r.value && r.value.cands) || [];
-      return { msgs: [{ hy: { kind: 'ask', t: c.length ? `‘${nm}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 동 이름과 함께 다시 적어 주세요.` : `‘${nm}’ 단지를 실거래 자료에서 찾지 못했어요. 단지 이름을 조금 다르게(동 이름과 함께) 적어 주세요.`, quick: c.slice(0, 3).map(d => [`~${d.dong} ${d.apt}`, `${d.gu} ${d.dong} ${d.apt}`]) } }], need: ['pick'] };
+      return { msgs: [{ hy: { kind: 'ask', why: '이걸 여쭤보는 이유: ' + '단지마다 실거래 시세가 달라서, 맞는 단지를 알아야 판 돈·살 돈을 정확히 계산해요', t: c.length ? `‘${nm}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 동 이름과 함께 다시 적어 주세요.` : `‘${nm}’ 단지를 실거래 자료에서 찾지 못했어요. 단지 이름을 조금 다르게(동 이름과 함께) 적어 주세요.`, quick: c.slice(0, 3).map(d => [`~${d.dong} ${d.apt}`, `${d.gu} ${d.dong} ${d.apt}`]) } }], need: ['pick'] };
     }
     const sp = await need1(R, 'sp', { tool: 'recent_trades', args: { danji: fs.value, area: s.area } }, E, log);
     const bp = await need1(R, 'bp', { tool: 'recent_trades', args: { danji: fb.value, area: s.area } }, E, log);
     if (!sp.ok || !bp.ok) {
       /* 실거래 자료가 없어도 찾은 두 단지의 상세 화면으로는 바로(engine #176) */
       const dl = [[fs.value, s.sell_name], [fb.value, s.buy_name]].map(([d, n]) => ({ t: `${n || d.apt} 단지 정보 보기(시세·실거래·점수)`, href: T.danjiHref ? T.danjiHref(d) : '' })).filter(l => l.href);
-      return { msgs: [{ hy: { kind: 'ask', t: `${!sp.ok ? (s.sell_name || fs.value.apt) : (s.buy_name || fb.value.apt)}의 최근 실거래 자료가 없어 계산을 멈췄어요. 단지 이름이 맞는지 확인해 주시거나, 팔 가격·살 가격을 직접 알려 주세요.` } }].concat(dl.length ? [{ hy: { kind: 'next', head: '단지 자세히 보기', links: dl } }] : []), need: [] };
+      return { msgs: [{ hy: { kind: 'ask', why: '이걸 여쭤보는 이유: ' + '실거래 가격이 없으면 판 돈·살 돈을 짐작해야 해서, 단지 이름이나 가격을 확인해 정확히 계산하려고 해요', t: `${!sp.ok ? (s.sell_name || fs.value.apt) : (s.buy_name || fb.value.apt)}의 최근 실거래 자료가 없어 계산을 멈췄어요. 단지 이름이 맞는지 확인해 주시거나, 팔 가격·살 가격을 직접 알려 주세요.` } }].concat(dl.length ? [{ hy: { kind: 'next', head: '단지 자세히 보기', links: dl } }] : []), need: [] };
     }
     const sale = s.salep || sp.value.price, buy = s.buyp || bp.value.price, A = fs.value, B = fb.value;
     /* 화면 이름: 사용자가 부른 이름(실거래 신고 이름이 다르면 '이렇게 이해했어요'에 함께) */
@@ -200,7 +200,7 @@
         asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) } });
       const qs = need.map(k => NEED_KO[k]);
       const ex = `예: ${!s.acq || !s.acqp ? '2012년 3월에 9억에 샀고, ' : ''}${!s.hh ? '집은 이거 하나, ' : ''}${need.indexOf('rs') >= 0 ? '쭉 살았어요' : ''}`.replace(/, $/, '');
-      msgs.push({ hy: { kind: 'ask', t: `양도세는 ${qs.join('·')}에 따라 몇억 원씩 달라져요. 정확히 계산하려고 이것만 여쭤볼게요. 한 문장으로 적어 주셔도 돼요. ${ex}`,
+      msgs.push({ hy: { kind: 'ask', why: whyHy(need, s, E, { sale, region: { code: A.code, name: A.gu }, fb: '1세대 1주택 비과세면 양도세가 0원일 수도 있고, 아니면 몇억 원이 나와서 갈아탈 때 남는 돈이 그만큼 달라져요' }), t: `양도세는 ${qs.join('·')}에 따라 몇억 원씩 달라져요. 정확히 계산하려고 이것만 여쭤볼게요. 한 문장으로 적어 주셔도 돼요. ${ex}`,
         quick: s.acq && s.acqp ? (need.indexOf('hh') >= 0 ? [[`~${nA} 하나예요`, `${nA} 하나예요`], ['~2채예요', '2채예요']] : [['~쭉 살았어요', '산 날부터 쭉 살았어요'], ['~안 살았어요', '안 살았어요']]) : [] } });
       /* 묻는 중에도 말한 두 단지의 상세 화면으로 바로(engine #176 — 단지를 말하면 늘 링크) */
       const djA = [[B, nB, bp.value.band], [A, nA, sp.value.band]].map(([d, n, b]) => ({ t: `${n} 단지 정보 보기(시세·실거래·점수)`, href: T.danjiHref ? T.danjiHref(d, b) : '' })).filter(l => l.href);
@@ -209,7 +209,8 @@
     }
     /* 조건이 다 모였으면: 양도세 → 손에 남는 돈 → 부족/여유 → 두 단지 비교 → 놓친 변수 → 다음 행동 */
     const tx = await need1(R, 'tx', { tool: 'transfer_tax', args: { acq: s.acq, acqp: s.acqp, salep: sale, hh: s.hh, rs_months: s.rs_years != null ? s.rs_years * 12 : undefined, live: s.rs_years == null ? s.rs : undefined, code: A.code, gu: A.gu } }, E, log);
-    if (!tx.ok) return { msgs: [{ hy: { kind: 'ask', t: '양도세를 계산하지 못했어요. 산 때(연·월)와 산 가격을 다시 적어 주세요.' } }], need: ['acq', 'acqp'] };
+    if (!tx.ok && (tx.need || []).indexOf('adj') >= 0) return { msgs: [{ hy: { kind: 'ask', t: `${A.gu || '그 지역'}이 산 날(${T.isoKo(tx.value && tx.value.acqDate || '')}) 조정대상지역이었나요? 집예보 이력표로 판단하지 못해 여쭤봐요.`, why: tx.ask && tx.ask.why, quick: [['~네, 조정대상지역이었어요', '조정대상지역이었어요'], ['~아니요', '조정대상지역 아니었어요']] } }], need: ['adj'] };
+    if (!tx.ok) return { msgs: [{ hy: { kind: 'ask', t: '양도세를 계산하지 못했어요. 산 때(연·월)와 산 가격을 다시 적어 주세요.', why: tx.ask && tx.ask.why ? tx.ask.why : '이걸 여쭤보는 이유: ' + '산 날로 보유 기간(비과세·공제)이 정해지고, 산 값과 판 값의 차이에 세금이 붙어서 이 두 가지가 꼭 필요해요' } }], need: tx.need && tx.need.length ? tx.need : ['acq', 'acqp'] };
     const fd = await need1(R, 'fd', { tool: 'switch_funds', args: { sale, tax: tx.value.total, buy, buy_tax: at.value.total, loan: ln.value.max, debt: s.debt, cash: s.cash } }, E, log);
     const cm = await need1(R, 'cm', { tool: 'danji_compare', args: { a: A, b: B, area: s.area } }, E, log);
     const gap = fd.value.gap, rs = [tx, fd, sp, bp, at, ln];
@@ -270,10 +271,18 @@
     return { msgs, need: [], understood };
   }
 
+  /** 되묻기 이유 한 줄(대표 12/5 12:09): 아는 값으로 guide-core whyAsk 가 두 경우를 같은 엔진으로 계산한 금액 차이를 먼저, 못 하면 x.fb 설명 */
+  function whyHy(keys, s, E, x) {
+    x = x || {}; const G = GC(), W = '이걸 여쭤보는 이유: ';
+    const iso = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : /^\d{4}-\d{2}$/.test(String(v || '')) ? `${v}-${String(new Date(Date.UTC(+v.slice(0, 4), +v.slice(5, 7), 0)).getUTCDate()).padStart(2, '0')}` : /^\d{4}$/.test(String(v || '')) ? `${v}-12-31` : '';
+    const a = { acq: iso(s.acq), acqp: s.acqp, salep: x.sale || s.salep, hh: s.hh, rs: s.rs_years != null ? 'past' : s.rs === 'acq' ? 'acq' : s.rs === 'none' ? 'none' : undefined, rsm: s.rs_years != null ? s.rs_years * 12 : undefined, region: x.region, price: s.price || s.buyp };
+    if (G && G.whyAsk) for (const k of keys || []) { const w = G.whyAsk(k, a, E, x.sc); if (/ 달라져요$/.test(w) && /약 /.test(w)) return w; }
+    return W + (x.fb || (G && G.WHY_TXT && G.WHY_TXT[(keys || [])[0]]) || '이 값에 따라 계산 결과가 달라져서 정확히 맞추려고 여쭤봐요');
+  }
   /** 대출(집값 + 연 소득) — 금액 역할을 문맥으로 구분해 '이렇게 이해했어요'에 먼저 보여 줌 */
   async function composeLoan(H, E, R, log) {
     const s = H.slots, msgs = [];
-    if (!s.price) return { msgs: [{ hy: { kind: 'ask', t: '살 집 가격을 알려 주세요. 예: 9억 집' } }], need: ['price'] };
+    if (!s.price) return { msgs: [{ hy: { kind: 'ask', t: '살 집 가격을 알려 주세요. 예: 9억 집', why: '이걸 여쭤보는 이유: ' + '집값 구간에 따라 담보 비율(LTV)과 가격대별 최대 대출(15억 이하 6억 원 등)이 달라져서, 집값 없이는 한도를 계산할 수 없어요' } }], need: ['price'] };
     const own = s.own || 'none';
     const regs = s.group ? [[s.group, s.code]] : [['reg', null], ['capfree', null]];
     const out = [];
@@ -294,7 +303,7 @@
     if (!s.own) { const rf = await need1(R, 'l_first', { tool: 'loan_limit', args: Object.assign({ price: s.price, own: 'first', income: s.income }, s.code ? { code: s.code } : { group: s.group || 'reg' }) }, E, log); ownMatters = rf.ok && rf.value.max !== r0.value.max; }
     if (!s.group && !same) ask.push('어느 지역 집인지');
     if (!s.own && ownMatters && !s.group) ask.push('생애 첫 집인지');
-    if (ask.length) msgs.push({ hy: { kind: 'ask', t: `${ask.join('·')}에 따라 한도가 달라져요. 알려 주시면 하나로 정확히 맞춰 드릴게요.`, quick: [['~서울이에요', '서울이에요'], ['~경기 비규제 지역이에요', '경기 비규제 지역'], ['~생애 첫 집이에요', '생애 첫 집이에요']] } });
+    if (ask.length) msgs.push({ hy: { kind: 'ask', why: '이걸 여쭤보는 이유: ' + (!same && out.length > 1 && out[0][1].ok && out[1][1].ok ? `${won(s.price)} 집이면 규제지역은 최대 ${won(out[0][1].value.max)}, 수도권 비규제지역은 ${won(out[1][1].value.max)}까지라 약 ${won(Math.abs(out[0][1].value.max - out[1][1].value.max))} 달라져요` : '생애 첫 집이면 담보 비율(LTV)이 더 높아 같은 집값에서도 한도가 달라져요'), t: `${ask.join('·')}에 따라 한도가 달라져요. 알려 주시면 하나로 정확히 맞춰 드릴게요.`, quick: [['~서울이에요', '서울이에요'], ['~경기 비규제 지역이에요', '경기 비규제 지역'], ['~생애 첫 집이에요', '생애 첫 집이에요']] } });
     msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '대출 한도 자세히', href: 'loan/' }, { t: '이 예산으로 살 수 있는 단지', href: 'buy/' }] }, card: { head: '대출 한도', due: [] } });
     return { msgs, need: ask.length ? ['region'] : [] };
   }
@@ -305,7 +314,7 @@
     const s = H.slots, msgs = [], y0 = +String(E.today || '').slice(0, 4) || 2026, T = TL();
     const resKo = { y: '살고 있음', n: '세를 줌(안 살고 있음)' };
     if (s.hh >= 2) {
-      msgs.push({ hy: { kind: 'ask', t: '집이 여러 채면 모든 집의 공시가격을 합쳐 계산하고, 1주택 공제·고령·장기보유 세액공제가 없어요. 세금 계산기에서 집마다 공시가격을 넣어 주세요.' } });
+      msgs.push({ hy: { kind: 'ask', t: '집이 여러 채면 모든 집의 공시가격을 합쳐 계산하고, 1주택 공제·고령·장기보유 세액공제가 없어요. 세금 계산기에서 집마다 공시가격을 넣어 주세요.', why: '이걸 여쭤보는 이유: ' + '여러 채면 공시가격을 모두 합친 금액에서 9억 원만 빼고 세금을 매겨서, 집마다 공시가격이 있어야 금액을 낼 수 있어요' } });
       msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '종부세 계산(여러 채)', href: 'tax/#cpt' }] } });
       return { msgs, need: [], understood: [`우리 세대 집: ${s.hh}채 이상`] };
     }
@@ -323,14 +332,14 @@
         else if (fd.why === 'many' && fd.value && fd.value.cands && fd.value.cands.length) {
           const c = fd.value.cands.slice(0, 4);
           H.cands = c;
-          msgs.push({ hy: { kind: 'ask', t: `‘${name}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 고르시면 그 단지의 공시가격으로 바로 계산해 드려요.`, quick: c.map(d => [`~${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}`, `${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}`]) } });
+          msgs.push({ hy: { kind: 'ask', why: '이걸 여쭤보는 이유: ' + '종부세는 단지마다 다른 공시가격으로 계산해서, 단지를 골라야 세금이 정확해요', t: `‘${name}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 고르시면 그 단지의 공시가격으로 바로 계산해 드려요.`, quick: c.map(d => [`~${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}`, `${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}`]) } });
           return { msgs, need: ['danji'], understood: [`단지: ‘${name}’ — 후보가 여러 곳이에요`] };
         } else H.nf = name;
       }
     }
     const base = s.pub ? { price: s.pub } : dj ? { danji: { code: dj.code, dong: dj.dong, apt: dj.apt, jibun: dj.jibun }, area: area || undefined } : null;
     const askPub = why => {
-      msgs.push({ hy: { kind: 'ask', t: `${why}종부세는 시세가 아니라 공시가격으로 계산해요.${s.mkt ? ' 말씀하신 금액은 시세라서 공시가격을 짐작해 계산하지 않을게요.' : ''} 단지 이름과 평형을 알려 주시면 공시가격을 찾아 계산하고, 공시가격을 아시면 바로 적어 주셔도 돼요. ${y0}년분과 내년분을 나란히 계산해 드려요. 예: 은마 34평 · 공시가격 16억`, quick: [] } });
+      msgs.push({ hy: { kind: 'ask', why: '이걸 여쭤보는 이유: ' + '종부세는 시세가 아니라 공시가격(보통 시세보다 낮아요)으로 계산해서, 시세로 짐작하면 세금이 틀려져요', t: `${why}종부세는 시세가 아니라 공시가격으로 계산해요.${s.mkt ? ' 말씀하신 금액은 시세라서 공시가격을 짐작해 계산하지 않을게요.' : ''} 단지 이름과 평형을 알려 주시면 공시가격을 찾아 계산하고, 공시가격을 아시면 바로 적어 주셔도 돼요. ${y0}년분과 내년분을 나란히 계산해 드려요. 예: 은마 34평 · 공시가격 16억`, quick: [] } });
       msgs.push({ hy: { kind: 'next', head: '공시가격 찾기', links: [{ t: '부동산 공시가격 알리미', href: 'https://www.realtyprice.kr/notice/main/mainBody.htm' }] } });
       return { msgs, need: ['pub'], understood: [s.resident ? `실제로 사는지: ${resKo[s.resident]}` : ''].filter(Boolean) };
     };
@@ -369,7 +378,11 @@
     const taxed = ys.some(([, r]) => !r.value.none) || !c0.value.none;
     if (taxed && (!s.age || s.hold_years == null)) ask.push({ t: `만 60세 이상이거나 5년 넘게 가졌으면 세액공제로 더 줄어요. ${!s.age && s.hold_years == null ? '나이와 가진 기간을' : !s.age ? '나이를' : '가진 기간을'} 알려 주시면 다시 계산할게요. 예: 67세, 12년 보유`, quick: [] });
     if (taxed && !s.hh) ask.push({ t: '', quick: [['~집이 2채 이상이에요', '집이 2채 이상이에요']] });
-    if (ask.length) msgs.push({ hy: { kind: 'ask', t: ask.map(a => a.t).filter(Boolean).join(' ') || '집이 여러 채면 공시가격을 합쳐 계산해서 세금이 크게 달라져요.', quick: ask.reduce((q, a) => q.concat(a.quick), []).slice(0, 3) } });
+    /* 되묻기 이유 한 줄 — 살면/세 주면 두 경우는 이미 같은 도구로 계산한 값 */
+    const whyR = !s.resident && !same1 && ys.length === 2 ? `${y1}년분 종부세가 실제로 살면 ${vt(ys[0][1])}, 세를 주면 ${vt(ys[1][1])}라서 약 ${won(Math.abs((ys[1][1].value.total || 0) - (ys[0][1].value.total || 0)))} 달라져요`
+      : taxed && (!s.age || s.hold_years == null) ? '만 60세 이상이면 20~40%, 5년 넘게 가졌으면 20~50%를 세금에서 빼 줘서(둘 합쳐 최대 80%) 나이·가진 기간에 따라 종부세가 크게 줄 수 있어요'
+      : '집이 여러 채면 공시가격을 모두 합쳐 계산하고 1주택 공제가 없어서 세금이 크게 달라져요';
+    if (ask.length) msgs.push({ hy: { kind: 'ask', t: ask.map(a => a.t).filter(Boolean).join(' ') || '집이 여러 채면 공시가격을 합쳐 계산해서 세금이 크게 달라져요.', why: '이걸 여쭤보는 이유: ' + whyR, quick: ask.reduce((q, a) => q.concat(a.quick), []).slice(0, 3) } });
     /* 바로가기(#176): 단지 상세 화면 → 세금 계산기(공시가격 미리 넣기) → 세법 바뀌는 날 */
     const links = [];
     if (dj) { const band = gs ? gs.band : ''; const h = T.danjiHref ? T.danjiHref(dj, band) : await aptPageHref(dj); if (h) links.push({ t: `${dj.apt} 단지 정보 보기(시세·실거래·점수)`, href: h }); }
@@ -430,7 +443,7 @@
     const T = TL(), texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))), prior = [];
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today }, async (name, args) => {
       const g = groundArgs(name, args, texts, prior, { today: E.today });
-      if (g.miss.length) { const o = { ok: false, why: 'ask_user', need: g.miss }; prior.push({ tool: name, r: o }); return o; }
+      if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
       const res = await T.run({ id: 'c', tool: name, args: g.args }, E); prior.push({ tool: name, r: res }); return res;
     });
     if (!r || !r.ok) return { fallback: (r && r.why) || 'chat' };
@@ -560,7 +573,7 @@
       + (hy.links && hy.links.length ? `<div class="ac">${hy.links.map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${e(href(l.href))}">${e(l.t)} ›</a>`).join('')}</div>` : '') + '</div>';
     if (hy.kind === 'lead') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}</div>`;
     if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘${e(hy.fix || '거주는 5년이었어요')}’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
-    if (hy.kind === 'ask') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}${qk(hy.quick)}</div>`;
+    if (hy.kind === 'ask') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}${hy.why ? `<p class="hy-m hy-why">${e(hy.why)}</p>` : ''}${qk(hy.quick)}</div>`;
     if (hy.kind === 'card') return `<div class="gb bot am hy"><span class="k tr">${e(hy.tag || '계산')}</span><h3>${e(hy.head)}</h3>`
       + (hy.changed ? `<p class="hy-ch"><b>바뀐 조건</b> ${hy.changed.map(e).join(' · ')}<br><b>달라진 결과</b> ${hy.diff.map(e).join(' · ')}</p>` : '')
       + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}</div>`;

@@ -127,7 +127,7 @@
     if (root.JDJ_REG || typeof document === 'undefined') return Promise.resolve();
     if (regP) return regP;
     var b0 = root.JDJ_BASE || {}, base = b0.SITE || '/';   // 구역 화면이 먼저 정한 사이트 경로
-    regP = new Promise(function (ok) { var x = document.createElement('script'); x.src = base + 'assets/reg-zones.js?v=1'; x.onload = ok; x.onerror = ok; document.head.appendChild(x); });
+    regP = new Promise(function (ok) { var x = document.createElement('script'); x.src = base + 'assets/reg-zones.js?v=2'; x.onload = ok; x.onerror = ok; document.head.appendChild(x); });
     return regP;
   }
   function rights(pol, z) {

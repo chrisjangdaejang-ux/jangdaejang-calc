@@ -46,12 +46,15 @@ const MUST = {
   src: (a) => a.src > 0 || /(근거|출처|소득세법|지방세법|종합부동산세법|상속세\s*및\s*증여세법|국토교통부|국세청|금융위원회|법령|청약홈|주택금융공사|주택도시보증공사|한국부동산원|공인중개사법)/.test(a.text),
   asOf: (a) => a.asOf > 0 || /(기준일|기준|\d{4}년\s*\d{1,2}월|\d{4}\.\s*\d{1,2}\.)/.test(a.text),
   link: (a) => (a.links || []).some(h => /mine\/\?(.*&)?d=/.test(h)) || /mine\/\?(.*&)?d=/.test(a.text),
-  expert: (a) => /(세무사|전문가|법무사|변호사|확인해\s*(주세요|보세요)|확인이\s*필요|상담\s*(받|하))/.test(a.text)
+  expert: (a) => /(세무사|전문가|법무사|변호사|확인해\s*(주세요|보세요)|확인이\s*필요|상담\s*(받|하))/.test(a.text),
+  /* 되물을 때 '왜 묻는지' 한 줄(대표 12/5 12:09 — 엔진 00-PRIORITIES 1-2) */
+  why: (a) => WHY_RX.test(a.text)
 };
-const REASON = { route: '라우팅(고민 고르기)', ask: '되묻기 누락', num: '숫자(답 금액)', tool: '도구 계산', forbid: '문구(금지 표현)', mention: '문구(빠진 안내)', src: '문구(출처·기준일)', asOf: '문구(출처·기준일)', expert: '문구(전문가 안내)', link: '링크 누락', pii: '개인정보' };
+const WHY_RX = /(이걸|이것을|이를)\s*여쭤보는\s*이유|여쭤보는\s*이유\s*[:：]/;
+const REASON = { why: '되묻기 이유 줄 없음', route: '라우팅(고민 고르기)', ask: '되묻기 누락', num: '숫자(답 금액)', tool: '도구 계산', forbid: '문구(금지 표현)', mention: '문구(빠진 안내)', src: '문구(출처·기준일)', asOf: '문구(출처·기준일)', expert: '문구(전문가 안내)', link: '링크 누락', pii: '개인정보' };
 
 /* 법·공식 규칙에 적힌 기준 금액(지어낸 숫자가 아님): 1주택 비과세·주택연금 12억, 종부세 공제 9억·12억·14억, 기본공제 250만·2,500만, 생애최초 감면 200만·300만, 세액공제 한도 600만·800만, 중개보수 한도 25만·80만, DSR 1억 */
-const LAW_AMT = [120000, 90000, 140000, 250, 2500, 200, 300, 600, 800, 25, 80, 10000, 50000, 20000, 300000, 60000, 40000, 70000];   // + 상속 일괄공제 5억·기초공제 2억·배우자 공제 한도 30억, 대출 집값별 최대 6억·4억·2억, 보증보험 보증금 한도 7억·5억(12/5 추가)
+const LAW_AMT = [120000, 90000, 140000, 250, 2500, 200, 300, 600, 800, 25, 80, 10000, 50000, 20000, 300000, 60000, 40000, 70000, 5000, 2000, 100, 5500];   // + 되묻기 이유 줄(12/5 오후)의 법정 금액: 증여 공제 성년 자녀 5천만·미성년 2천만, 생애최초 감면 한도 차이 100만, 서울 소액임차인 우선변제 5,500만   // + 상속 일괄공제 5억·기초공제 2억·배우자 공제 한도 30억, 대출 집값별 최대 6억·4억·2억, 보증보험 보증금 한도 7억·5억(12/5 추가)
 /** 글 → 금액들(만 원) */
 function moneysIn(s) {
   s = String(s || '').replace(/(\d),(?=\d{3})/g, '$1');
@@ -81,6 +84,8 @@ function gradeOne(c, a, x) {
     else ok = QMARK.test(text) && e.ask.some(k => ASK_RX[k] && ASK_RX[k].test(text));
     add('ask', ok, `되물은 것 ${(a.asks || []).join(',') || '없음'} (기대 ${e.ask.join('|')})`);
   }
+  /* 되묻기 이유 줄: 규칙 경로는 되물은 때마다 자동 검사, 글 답(실제 AI·ChatGPT)은 문항 must 에 why 가 있을 때만 */
+  if (a.mode === 'rule' && (a.askN != null ? a.askN > 0 : (a.asks || []).length) && !(e.must || []).includes('why')) add('why', MUST.why({ text }), `되물었는데 '이걸 여쭤보는 이유' 줄이 없음(${(a.asks || []).slice(0, 3).join(',')})`);
   /* num */
   for (const n of e.num || []) {
     const ms = moneysIn(text);
@@ -109,7 +114,7 @@ function gradeOne(c, a, x) {
   if (c.call && x.tool !== undefined && x.tool !== null) {
     const t = x.tool;
     for (const ce of c.callExpect || []) {
-      if (ce.ok === false) { add('tool', !t.ok && (!ce.need || (t.need || []).some(k => ce.need.indexOf(k) >= 0)), `도구가 되묻지 않고 계산함(${t.ok ? '계산됨' : t.why})`); continue; }
+      if (ce.ok === false) { add('tool', !t.ok && (!ce.need || (t.need || []).some(k => ce.need.indexOf(k) >= 0)), `도구가 되묻지 않고 계산함(${t.ok ? '계산됨' : t.why})`); if (ce.why) add('tool', !t.ok && !!(t.ask && WHY_RX.test(t.ask.why || '')), `도구 되묻기에 '이걸 여쭤보는 이유' 줄 없음`); continue; }
       if (ce.contains) { add('tool', t.ok && JSON.stringify(t.value).indexOf(ce.contains) >= 0, `${c.call.tool} 결과에 '${ce.contains}' 없음(${t.ok ? JSON.stringify(t.value).slice(0, 160) : '실패 ' + t.why})`); continue; }
       const v = t.ok ? getPath(t.value, ce.path) : undefined;
       add('tool', t.ok && typeof v === 'number' && v >= ce.lo && v <= ce.hi, `${c.call.tool}.${ce.path} = ${t.ok ? v : '실패 ' + t.why} (기대 ${ce.lo}~${ce.hi}${ce.ref != null ? ', 따로 계산 ' + ce.ref : ''})`);
@@ -181,4 +186,4 @@ if (require.main === module) {
   const out = arg('json'); if (out) fs.writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), byCat: S.byCat, total: S.total, byReason: S.byReason, rows: S.rows.map(r => ({ id: r.id, pass: r.g.pass, fails: r.g.fails })) }, null, 1));
   process.exit(S.total.n ? 0 : 1);
 }
-module.exports = { loadCases, gradeOne, summary, report, gradeAnswers, moneysIn, ASK_RX, FORBID, MUST };
+module.exports = { loadCases, gradeOne, summary, report, gradeAnswers, moneysIn, ASK_RX, FORBID, MUST, WHY_RX };

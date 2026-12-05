@@ -66,7 +66,7 @@ function linksOfObj(v, out) {
 async function converse(texts, E) {
   const HY = HYB.create({ gw: LLM.create({ on: true, provider: 'mock' }), E, live: () => false });
   let hst = null, ST = null;
-  const rec = { route: '', routes: [], text: '', asks: [], links: [], src: 0, asOf: 0, tools: [], cards: 0 };
+  const rec = { route: '', routes: [], text: '', asks: [], links: [], src: 0, asOf: 0, tools: [], cards: 0, askN: 0 };   // askN = 화면에 실제로 보인 되묻기 말풍선 수(이유 줄 검사용)
   const push = (s) => { rec.text += (rec.text ? '\n' : '') + s; };
   for (let i = 0; i < texts.length; i++) {
     const t = texts[i];
@@ -77,7 +77,7 @@ async function converse(texts, E) {
         rec.routes.push(IA.sc || 'info'); if (!rec.route) rec.route = rec.routes[0];
         push(textOf({ head: IA.head, nums: IA.nums, ex: IA.ex, warn: IA.warn }).join(' '));
         const x = (IA.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; push(`${x ? '출처: ' + x.nm : ''}${IA.asOf ? ' · ' + IA.asOf : ''}`); if (x) rec.src++; if (IA.asOf) rec.asOf++; rec.cards++;
-        if (!IA.cont) { if (IA.ask) { push(IA.ask.t); rec.asks.push(IA.ask.key, 'any'); } ST = null; continue; }
+        if (!IA.cont) { if (IA.ask) { push(IA.ask.t + (IA.ask.why ? ' ' + IA.ask.why : '')); rec.asks.push(IA.ask.key, 'any'); rec.askN++; } ST = null; continue; }
         rec.routes.pop(); rec.route = rec.routes[0] || '';   // 바로잡은 뒤 계산을 이어서 — 고른 고민은 계산 쪽
       }
     }
@@ -89,7 +89,7 @@ async function converse(texts, E) {
       if (H && H.msgs && H.msgs.length) {
         hst = H.hst; const route = 'hy:' + (hst && hst.goal || '?');
         rec.routes.push(route); rec.route = rec.routes[0];
-        H.msgs.forEach(m => { push(textOf(m.hy).join(' ')); linksOfObj(m.hy).forEach(h => rec.links.push(h)); if (m.hy && m.hy.src && m.hy.src.length) rec.src++; if (m.hy && m.hy.asOf && m.hy.asOf.length) rec.asOf++; if (m.hy && m.hy.kind === 'card') rec.cards++; });
+        H.msgs.forEach(m => { push(textOf(m.hy).join(' ')); if (m.hy && m.hy.kind === 'ask') rec.askN++; linksOfObj(m.hy).forEach(h => rec.links.push(h)); if (m.hy && m.hy.src && m.hy.src.length) rec.src++; if (m.hy && m.hy.asOf && m.hy.asOf.length) rec.asOf++; if (m.hy && m.hy.kind === 'card') rec.cards++; });
         (hst && hst.need || []).forEach(k => rec.asks.push(k));
         if (H.trace && H.trace.log) H.trace.log.forEach(l => rec.tools.push(l.tool));
         Object.keys((H.trace && H.trace.vals) || {}).forEach(() => {});
@@ -114,7 +114,7 @@ async function converse(texts, E) {
           if (GUIDE_FUZZY && (!picks.length || (pr.skipped || []).length) && AC.fuzzy) {
             const fz = AC.fuzzy(GR, t);
             if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; push(`이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`); }
-            else if (!picks.length && fz && fz.cands && fz.cands.length) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('혹시 이 단지인가요? ' + fz.cands.slice(0, 3).map(d => d.apt).join(' · ')); rec.asks.push('danji', 'any'); ST = null; fzDone = true; }
+            else if (!picks.length && fz && fz.cands && fz.cands.length) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('혹시 이 단지인가요? ' + fz.cands.slice(0, 3).map(d => d.apt).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; ST = null; fzDone = true; }
           }
           if (fzDone) continue;
           if (picks.length) {
@@ -127,8 +127,8 @@ async function converse(texts, E) {
         }
         if (!s0.id) {
           const H = G.missHelp(t, D, ctx, { names: [], n: 0 });
-          rec.routes.push('miss'); rec.route = rec.routes[0]; push(H.t + (H.quick && H.quick.length ? ' ' + H.quick.map(x => x[1]).join(' · ') : ''));
-          if (H.quick && H.quick.length) rec.asks.push('any');   // 가까운 고민을 골라 달라고 되물음
+          rec.routes.push('miss'); rec.route = rec.routes[0]; push(H.t + (H.quick && H.quick.length ? ' ' + H.quick.map(x => x[1]).join(' · ') + (H.why ? ' ' + H.why : '') : ''));
+          if (H.quick && H.quick.length) { rec.asks.push('any'); rec.askN++; }   // 가까운 고민을 골라 달라고 되물음
           ST = null; continue;
         }
       }
@@ -137,9 +137,9 @@ async function converse(texts, E) {
     const sc = D.sc.find(x => x.id === ST.id);
     rec.routes.push(sc.id); if (!rec.route) rec.route = sc.id;
     let card = null, Q = null;
-    if (sc.ext === 'budget' && globalThis.JDJ_GBUDGET) { const nx = globalThis.JDJ_GBUDGET.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); push(nx.q && nx.q.t || ''); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
-    if (sc.ext === 'redev' && globalThis.JDJ_GREDEV) { const nx = globalThis.JDJ_GREDEV.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); push(nx.q && nx.q.t || ''); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
-    if (sc.id === 'find_home') { const nx = G.chatNext(ST, D, null); if (nx) { rec.asks.push(nx.key); push(nx.q && nx.q.t || ''); ST.asked = { key: nx.key, nf: 1 }; } continue; }
+    if (sc.ext === 'budget' && globalThis.JDJ_GBUDGET) { const nx = globalThis.JDJ_GBUDGET.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); rec.askN++; push((nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
+    if (sc.ext === 'redev' && globalThis.JDJ_GREDEV) { const nx = globalThis.JDJ_GREDEV.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); rec.askN++; push((nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
+    if (sc.id === 'find_home') { const nx = G.chatNext(ST, D, null); if (nx) { rec.asks.push(nx.key); rec.askN++; push((nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1 }; } continue; }
     /* 재산세·종부세: 공시가격을 묻기 전에 단지 이름 → 공시가격 자료(화면 guide.js gsAuto 와 같은 순서) */
     if (sc.id === 'prop_tax' && (ST.a.pub == null || ST.a.pub === '') && !ST.gsDone) {
       ST.gsDone = 1;
@@ -168,7 +168,7 @@ async function converse(texts, E) {
       rec.cards++;
       rec.tools.push('solve:' + sc.solve);
     }
-    if (nx) { rec.asks.push(nx.key); push((nx.q && nx.q.t || '') + (GUIDE_GIFTEXP && sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : '')); ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0 }; }
+    if (nx) { rec.asks.push(nx.key); rec.askN++; push((nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '') + (GUIDE_GIFTEXP && sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : '')); ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0 }; }
     else { ST.asked = null; ST.done = true; if (sc.expert && card) push('세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요.'); }
   }
   return rec;

@@ -150,6 +150,18 @@
     head: { t: '지금 세대주인가요? 노부모 부양 특별공급과 투기과열지구 1순위에 필요해요.', o: [['y', '네, 세대주예요'], ['n', '아니요']] },
     inc: { t: '우리 가구 한 달 소득이 도시근로자 평균(전년도 가구원 수별)과 비교해 어느 정도인가요? 몰라도 괜찮아요.', o: [['100', '평균 이하'], ['140', '평균의 1.4배 이하'], ['160', '평균의 1.6배 이하'], ['over', '그보다 많아요'], ['u', '잘 모르겠어요']] }
   };
+  /* 되묻기 이유 한 줄(대표 12/5 12:09) — 어떤 특별공급 자격·순위가 갈리는지 */
+  const WHY = {
+    mar: '혼인 7년 안이면 신혼부부 특별공급을 넣을 수 있어서, 넣을 수 있는 물량이 달라져요',
+    kids: '자녀 수에 따라 다자녀 특별공급(미성년 2명 이상) 자격과 배점이 달라져요',
+    baby: '2세 미만 자녀가 있으면 신생아 특별공급(우선 공급)을 넣을 수 있어요',
+    old: '만 65세 이상 부모님을 3년 이상 모셨으면 노부모 부양 특별공급을 넣을 수 있고, 일반공급 가점 부양가족에도 들어가요',
+    ever: '세대원 모두 집을 가진 적이 없으면 생애최초 특별공급(추첨)을 넣을 수 있어요',
+    tax: '생애최초 특별공급은 소득세를 5년 이상 낸 사람만 넣을 수 있어요',
+    head: '노부모 부양 특별공급과 투기과열지구 1순위는 세대주여야 해서 넣을 수 있는 곳이 달라져요',
+    inc: '특별공급은 소득 기준(도시근로자 평균의 1.4~1.6배 등)을 넘으면 넣을 수 없어서 자격이 갈려요',
+    sido: '해당 지역에 사는 사람에게 먼저 공급해서(해당지역 우선), 시·도에 따라 당첨 기회가 달라져요'
+  };
   /** 다음에 물을 칸(없으면 null) — 이미 아는 값은 다시 묻지 않음 */
   function nextAsk(P, M) {
     if (P.own) return null;                                       // 특별공급은 모두 무주택세대구성원 — 물을 필요 없음
@@ -173,7 +185,7 @@
     if (P.A && P.A.marDate) { const m = P.A.marDate.replace(/-/g, ''); return +m.slice(0, 4) >= +String(P.today || '').slice(0, 4) - 7; }
     return true;
   }
-  function askMsg(key) { const q = QS[key]; return { who: 'bot', id: 'cyq:' + key + ':' + Date.now().toString(36), cy: { k: 'ask', key, t: q.t, o: q.o } }; }
+  function askMsg(key) { const q = QS[key]; return { who: 'bot', id: 'cyq:' + key + ':' + Date.now().toString(36), cy: { k: 'ask', key, t: q.t, o: q.o, why: WHY[key] ? '이걸 여쭤보는 이유: ' + WHY[key] : '' } }; }
   /** 답 넣기 → 새 P */
   function setAns(P, key, v) {
     const Q = QS[key]; if (!Q || !Q.o.some(o => o[0] === v)) return P;
@@ -308,7 +320,7 @@
   function sidoAsk(rows, CYE, today) {
     const cnt = {}; (rows || []).filter(n => openNow(n, today)).forEach(n => { const s = CYE.noticeSido(n); cnt[s] = (cnt[s] || 0) + 1; });
     const o = Object.keys(cnt).sort((a, b) => (CYE.CAPITAL.indexOf(b) >= 0) - (CYE.CAPITAL.indexOf(a) >= 0) || cnt[b] - cnt[a]).slice(0, 5).map(s => [s, `${shortSd(s)} ${cnt[s]}곳`]);
-    return { who: 'bot', id: 'cyq:sido:' + Date.now().toString(36), cy: { k: 'ask', key: 'sido', t: '어느 시·도에 청약을 넣을 생각이세요? 주민등록 주소가 있는 곳이 보통 유리해요(해당지역 우선).', o: o.concat([['all', '전국 보기']]) } };
+    return { who: 'bot', id: 'cyq:sido:' + Date.now().toString(36), cy: { k: 'ask', key: 'sido', t: '어느 시·도에 청약을 넣을 생각이세요? 주민등록 주소가 있는 곳이 보통 유리해요(해당지역 우선).', o: o.concat([['all', '전국 보기']]), why: '이걸 여쭤보는 이유: ' + WHY.sido } };
   }
   /** 되묻기가 남았으면 질문, 다 모였으면 ② ③ ④ + 챙길 날 */
   function cont(P, M, CYE, today, first) {
@@ -356,7 +368,7 @@
     const chosen = done ? `<span class="ok">${e(done)} ✓</span>` : '';
     if (c.k === 'offer') return `<div class="gb bot am cy"><span class="k of">청약 다음 단계</span><h3>이 가점(${e(c.my)}점)으로 당첨 가능성이 있는 단지를 알려 드릴까요?</h3><p class="bd">지금 접수 예정·접수 중인 공고 중 내 지역·자격에 맞는 곳을 고르고, 과거 같은 지역·비슷한 평형의 실제 당첨 가점과 나란히 보여 드려요.</p>${done ? chosen : `<div class="ac">${btn('go', '네', 1)}${btn('no', '나중에')}</div>`}</div>`;
     if (c.k === 'lead') return c.t ? `<div class="gb bot hy"><span class="who">내 비서</span>${e(c.t)}${c.link ? `<div class="ac"><a class="p" href="${e(href(c.link.href))}">${e(c.link.t)} ›</a></div>` : ''}</div>` : '';
-    if (c.k === 'ask') return `<div class="gb bot hy cy"><span class="who">내 비서</span>${e(c.t)}${done ? `<div>${chosen}</div>` : `<div class="ac">${c.o.map(o => btn('a:' + c.key + ':' + o[0], o[1])).join('')}</div>`}</div>`;
+    if (c.k === 'ask') return `<div class="gb bot hy cy"><span class="who">내 비서</span>${e(c.t)}${c.why ? `<p class="hy-m hy-why">${e(c.why)}</p>` : ''}${done ? `<div>${chosen}</div>` : `<div class="ac">${c.o.map(o => btn('a:' + c.key + ':' + o[0], o[1])).join('')}</div>`}</div>`;
     if (c.k === 'match') {
       const it = c.items.map(x => `<li><div class="cyj-h"><a href="${e(href('cy/' + x.no + '/'))}">${e(x.n)}</a><span class="cyj-k">${e(x.k)}</span></div>`
         + `<div class="cyj-s">${e(x.loc)}${x.sch ? ' · ' + e(x.sch) : ''}</div>${x.area ? `<div class="cyj-s">${e(AREA[x.area])}</div>` : ''}`

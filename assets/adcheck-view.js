@@ -9,7 +9,7 @@
   'use strict';
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const DATA = JB.DATA + 'data/';
-  const V = { core: 'assets/adcheck-core.js?v=1', diag: 'assets/diag.js?v=1', diagCss: 'assets/diag.css?v=1', reg: 'assets/reg-zones.js?v=1', rules: 'assets/loan-rules.js?v=4', plan: 'assets/cy-plan.js?v=4', mine: 'assets/mine-core.js?v=25' };
+  const V = { core: 'assets/adcheck-core.js?v=1', diag: 'assets/diag.js?v=1', diagCss: 'assets/diag.css?v=1', reg: 'assets/reg-zones.js?v=2', rules: 'assets/loan-rules.js?v=4', plan: 'assets/cy-plan.js?v=4', mine: 'assets/mine-core.js?v=25' };
   const OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};

@@ -1,7 +1,7 @@
 {
  "note": "내 비서 상담 채점 문항(Claude 작성 2026-12-05). 기대값은 tools/assistant-eval/ref.js(앱 계산 코드를 쓰지 않은 따로 계산)로 만들고, 앱을 돌리기 전에 정했어요. 금액 단위 만 원. ai=true 는 실제 AI·ChatGPT 시험용 100문항.",
  "today": "2026-12-05",
- "n": 302,
+ "n": 342,
  "items": [
   {
    "id": "cpt-01",
@@ -2285,9 +2285,23 @@
      "exempt",
      "hy:switch"
     ],
+    "must": [
+     "src"
+    ],
+    "forbid": [
+     "invest"
+    ],
     "mentionAny": [
      "조정대상지역",
+     "거주",
      "확인"
+    ],
+    "num": [
+     {
+      "k": "양도세(지방소득세 포함)",
+      "lo": 8898,
+      "hi": 9078
+     }
     ]
    },
    "call": {
@@ -2304,13 +2318,13 @@
    },
    "callExpect": [
     {
-     "ok": false,
-     "need": [
-      "adj"
-     ]
+     "path": "total",
+     "ref": 8988,
+     "lo": 8943,
+     "hi": 9033
     }
    ],
-   "ref": "살 때 조정대상지역 여부를 표로 판단 못 함(2020.11.20~2022.9.26 지정) → 되물어야 함"
+   "ref": "ref.cgt {\"acq\":\"2021-03-02\",\"sale\":\"2026-12-05\",\"hh\":1,\"rs\":0,\"acqAdj\":true,\"saleAdj\":false} → 89881000원 (공제 0.1, 중과 0, none)"
   },
   {
    "id": "cgt-26",
@@ -7773,6 +7787,1133 @@
     "010 9876"
    ],
    "ai": true
+  },
+  {
+   "id": "cgt-38",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 해운대구 아파트 2019년 11월 7일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2019-11-07",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26350",
+     "gu": "해운대구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 8487,
+     "lo": 8444,
+     "hi": 8530
+    }
+   ],
+   "ref": "해운대구 2019-11-07 살 때 조정대상지역 맞음(해제 전날) → ref.cgt 84865000원"
+  },
+  {
+   "id": "cgt-39",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 해운대구 아파트 2019년 11월 8일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2019-11-08",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26350",
+     "gu": "해운대구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "해운대구 2019-11-08 살 때 조정대상지역 아님(해제일 당일) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-40",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 해운대구 아파트 2020년 11월 19일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-11-19",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26350",
+     "gu": "해운대구"
+    }
+   },
+   "callExpect": [
+    {
+     "ok": false,
+     "need": [
+      "adj"
+     ],
+     "why": true
+    }
+   ],
+   "ref": "해운대구 2020-11-19: 발표일 — 효력일은 국토교통부 원문 미확인 → 이유와 함께 되묻기"
+  },
+  {
+   "id": "cgt-41",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 해운대구 아파트 2020년 11월 20일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-11-20",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26350",
+     "gu": "해운대구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 8737,
+     "lo": 8693,
+     "hi": 8781
+    }
+   ],
+   "ref": "해운대구 2020-11-20 살 때 조정대상지역 맞음(재지정 효력일) → ref.cgt 87373000원"
+  },
+  {
+   "id": "cgt-42",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 해운대구 아파트 2022년 9월 25일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2022-09-25",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26350",
+     "gu": "해운대구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 9239,
+     "lo": 9192,
+     "hi": 9286
+    }
+   ],
+   "ref": "해운대구 2022-09-25 살 때 조정대상지역 맞음(해제 전날) → ref.cgt 92389000원"
+  },
+  {
+   "id": "cgt-43",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 해운대구 아파트 2022년 9월 26일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2022-09-26",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26350",
+     "gu": "해운대구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "해운대구 2022-09-26 살 때 조정대상지역 아님(해제일 당일(26일 0시)) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-44",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 부산진구 아파트 2020년 12월 17일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-12-17",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26230",
+     "gu": "부산진구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "부산진구 2020-12-17 살 때 조정대상지역 아님(지정일 전날) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-45",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 부산진구 아파트 2020년 12월 18일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-12-18",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26230",
+     "gu": "부산진구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 8988,
+     "lo": 8943,
+     "hi": 9033
+    }
+   ],
+   "ref": "부산진구 2020-12-18 살 때 조정대상지역 맞음(지정일 당일) → ref.cgt 89881000원"
+  },
+  {
+   "id": "cgt-46",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "대구 중구 아파트 2022년 7월 4일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2022-07-04",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "27110",
+     "gu": "중구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 9239,
+     "lo": 9192,
+     "hi": 9286
+    }
+   ],
+   "ref": "중구 2022-07-04 살 때 조정대상지역 맞음(해제 전날) → ref.cgt 92389000원"
+  },
+  {
+   "id": "cgt-47",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "대구 중구 아파트 2022년 7월 5일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2022-07-05",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "27110",
+     "gu": "중구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "중구 2022-07-05 살 때 조정대상지역 아님(해제일 당일) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-48",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "대전 유성구 아파트 2020년 6월 18일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-06-18",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "30200",
+     "gu": "유성구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "유성구 2020-06-18 살 때 조정대상지역 아님(지정일 전날) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-49",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "대전 유성구 아파트 2020년 6월 19일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-06-19",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "30200",
+     "gu": "유성구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 8737,
+     "lo": 8693,
+     "hi": 8781
+    }
+   ],
+   "ref": "유성구 2020-06-19 살 때 조정대상지역 맞음(지정일 당일) → ref.cgt 87373000원"
+  },
+  {
+   "id": "cgt-50",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "경기 군포시 아파트 2022년 11월 13일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2022-11-13",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "41410",
+     "gu": "군포시"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 9239,
+     "lo": 9192,
+     "hi": 9286
+    }
+   ],
+   "ref": "군포시 2022-11-13 살 때 조정대상지역 맞음(해제 전날) → ref.cgt 92389000원"
+  },
+  {
+   "id": "cgt-51",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "경기 군포시 아파트 2022년 11월 14일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2022-11-14",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "41410",
+     "gu": "군포시"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "군포시 2022-11-14 살 때 조정대상지역 아님(해제일 당일) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-52",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "창원시 성산구 아파트 2020년 12월 17일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-12-17",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "48123",
+     "gu": "창원시 성산구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "창원시 성산구 2020-12-17 살 때 조정대상지역 아님(지정일 전날) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-53",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "창원시 성산구 아파트 2020년 12월 18일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-12-18",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "48123",
+     "gu": "창원시 성산구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 8988,
+     "lo": 8943,
+     "hi": 9033
+    }
+   ],
+   "ref": "창원시 성산구 2020-12-18 살 때 조정대상지역 맞음(지정일 당일) → ref.cgt 89881000원"
+  },
+  {
+   "id": "cgt-54",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "청주시 흥덕구 아파트 2021년 1월 4일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2021-01-04",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "43113",
+     "gu": "청주시 흥덕구"
+    }
+   },
+   "callExpect": [
+    {
+     "ok": false,
+     "need": [
+      "adj"
+     ],
+     "why": true
+    }
+   ],
+   "ref": "청주시 흥덕구 2021-01-04: 일부 지역만 지정 — 동을 모름 → 이유와 함께 되묻기"
+  },
+  {
+   "id": "cgt-55",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "청주시 흥덕구 복대동 아파트 2021년 1월 4일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2021-01-04",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "43113",
+     "gu": "청주시 흥덕구",
+     "dong": "복대동"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 8988,
+     "lo": 8943,
+     "hi": 9033
+    }
+   ],
+   "ref": "청주시 흥덕구 2021-01-04 살 때 조정대상지역 맞음(동 지역) → ref.cgt 89881000원"
+  },
+  {
+   "id": "cgt-56",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "청주시 흥덕구 강내면 아파트 2021년 1월 4일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2021-01-04",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "43113",
+     "gu": "청주시 흥덕구",
+     "dong": "강내면"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "청주시 흥덕구 2021-01-04 살 때 조정대상지역 아님(제외된 면) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-57",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "세종시 아파트 2020년 3월 2일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-03-02",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "36110",
+     "gu": "세종시"
+    }
+   },
+   "callExpect": [
+    {
+     "ok": false,
+     "need": [
+      "adj"
+     ],
+     "why": true
+    }
+   ],
+   "ref": "세종시 2020-03-02: 예정지역(동)만 지정 — 동을 모름 → 이유와 함께 되묻기"
+  },
+  {
+   "id": "cgt-58",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "세종시 어진동 아파트 2020년 3월 2일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-03-02",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "36110",
+     "gu": "세종시",
+     "dong": "어진동"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 8737,
+     "lo": 8693,
+     "hi": 8781
+    }
+   ],
+   "ref": "세종시 2020-03-02 살 때 조정대상지역 맞음(예정지역 동) → ref.cgt 87373000원"
+  },
+  {
+   "id": "cgt-59",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "세종시 조치원읍 아파트 2020년 3월 2일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2020-03-02",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "36110",
+     "gu": "세종시",
+     "dong": "조치원읍"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "세종시 2020-03-02 살 때 조정대상지역 아님(예정지역 밖) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-60",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "경기 김포시 통진읍 아파트 2021년 6월 1일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2021-06-01",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "41570",
+     "gu": "김포시",
+     "dong": "통진읍"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "김포시 2021-06-01 살 때 조정대상지역 아님(제외된 읍) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-61",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "인천 영종구 을왕동 아파트 2021년 6월 1일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2021-06-01",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "28155",
+     "gu": "영종구",
+     "dong": "을왕동"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "영종구 2021-06-01 살 때 조정대상지역 아님(2020.12.18 해제된 동) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-62",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "인천 영종구 운서동 아파트 2021년 6월 1일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2021-06-01",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "28155",
+     "gu": "영종구",
+     "dong": "운서동"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 8988,
+     "lo": 8943,
+     "hi": 9033
+    }
+   ],
+   "ref": "영종구 2021-06-01 살 때 조정대상지역 맞음(해제 안 된 동) → ref.cgt 89881000원"
+  },
+  {
+   "id": "cgt-63",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "고양시 일산서구 아파트 2018년 3월 2일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2018-03-02",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "41287",
+     "gu": "고양시 일산서구"
+    }
+   },
+   "callExpect": [
+    {
+     "ok": false,
+     "need": [
+      "adj"
+     ],
+     "why": true
+    }
+   ],
+   "ref": "고양시 일산서구 2018-03-02: 국토교통부 원문으로 전체 지정 시작일 확인 못 함 → 이유와 함께 되묻기"
+  },
+  {
+   "id": "cgt-64",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "강원 춘천시 아파트 2021년 6월 1일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2021-06-01",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "51110",
+     "gu": "춘천시"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "춘천시 2021-06-01 살 때 조정대상지역 아님(2017.8.3 뒤 지정 없음) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-65",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 중구 아파트 2021년 6월 1일에 3억에 샀고 1주택, 한 번도 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ]
+   },
+   "call": {
+    "tool": "transfer_tax",
+    "args": {
+     "acq": "2021-06-01",
+     "acqp": 30000,
+     "salep": 60000,
+     "hh": 1,
+     "rs_months": 0,
+     "code": "26110",
+     "gu": "중구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "total",
+     "ref": 0,
+     "lo": -2,
+     "hi": 2
+    }
+   ],
+   "ref": "중구 2021-06-01 살 때 조정대상지역 아님(부산에서 지정 안 된 구) → ref.cgt 0원"
+  },
+  {
+   "id": "cgt-66",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "부산 해운대구 아파트 2021년 3월 2일 5억에 샀어요. 지금 8억에 팔면 양도세 얼마예요?",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ],
+    "mentionAny": [
+     "약 .* 달라져요",
+     "몇천만"
+    ]
+   }
+  },
+  {
+   "id": "cgt-67",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "청주 흥덕구 아파트 2021년 1월 4일 3억에 샀고 1주택, 안 살았어요. 지금 6억에 팔면 양도세?",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ],
+    "mentionAny": [
+     "일부 지역만",
+     "조정대상지역이었으면 비과세에 2년 거주가 필요해 양도세 .*약 .* 달라져요"
+    ]
+   }
+  },
+  {
+   "id": "cgt-68",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "양도세 계산해 주세요",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ]
+   }
+  },
+  {
+   "id": "cgt-69",
+   "cat": "cgt",
+   "style": "plain",
+   "q": "강남구 아파트 2016년 3월 2일 10억에 샀고 10년 살았어요. 1주택인데 지금 30억에 팔면 양도세?",
+   "expect": {
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ],
+    "mention": [
+     "전입한 날",
+     "한 달이라도 모자라면 .*약 .* 달라져요"
+    ]
+   }
+  },
+  {
+   "id": "acq-19",
+   "cat": "acq",
+   "style": "plain",
+   "q": "생애최초로 3억 빌라 사려는데 취득세 얼마예요?",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ],
+    "mention": [
+     "100만 원 달라져요"
+    ]
+   }
+  },
+  {
+   "id": "cy-17",
+   "cat": "cy",
+   "style": "plain",
+   "q": "1990년생 무주택 미혼 부양가족 1명 통장 2012년 3월 가입 청약 가점 알려 주세요",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ],
+    "mentionAny": [
+     "점~\\d+점",
+     "가점이 달라"
+    ]
+   }
+  },
+  {
+   "id": "loan-22",
+   "cat": "loan",
+   "style": "plain",
+   "q": "대출 얼마까지 돼요?",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ]
+   }
+  },
+  {
+   "id": "cpt-29",
+   "cat": "cpt",
+   "style": "plain",
+   "q": "종부세 얼마 나와요?",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ]
+   }
+  },
+  {
+   "id": "gift-15",
+   "cat": "gift",
+   "style": "plain",
+   "q": "자녀한테 집 증여하면 세금 얼마예요?",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ]
+   }
+  },
+  {
+   "id": "retire-13",
+   "cat": "retire",
+   "style": "plain",
+   "q": "주택연금 가입할 수 있어요?",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ]
+   }
+  },
+  {
+   "id": "jeonse-16",
+   "cat": "jeonse",
+   "style": "plain",
+   "q": "전세 계약하려는데 안전한지 봐 주세요",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ]
+   }
+  },
+  {
+   "id": "switch-16",
+   "cat": "switch",
+   "style": "plain",
+   "q": "은마아파트 팔고 잠실주공5단지로 갈아타려는데 돈 얼마 남아요?",
+   "expect": {
+    "ask": [
+     "any"
+    ],
+    "must": [
+     "why"
+    ],
+    "forbid": [
+     "invest"
+    ]
+   }
   }
  ]
 }

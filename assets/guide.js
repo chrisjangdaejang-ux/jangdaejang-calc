@@ -223,8 +223,8 @@
   const solveUrl = (id, extra) => BASE + 'solve/?s=' + encodeURIComponent(id) + (extra || '');
 
   /* ---------- 미리 불러오기(첫 카드를 1초 안에) ---------- */
-  const ENGINES = ['assets/reg-zones.js?v=1', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=3', 'assets/loan-core.js?v=6', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
-  const ENG_OK = { 'assets/reg-zones.js?v=1': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=3': 'JDJ_ADJ', 'assets/loan-core.js?v=6': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
+  const ENGINES = ['assets/reg-zones.js?v=2', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=6', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
+  const ENG_OK = { 'assets/reg-zones.js?v=2': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=6': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
   function script(src) { return new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); }); }
   let WARM = null;
   /** 계산 엔진·고민 자료·지역 자료·청약 당첨 가점(기억한 시·도 또는 서울)·서울 단지 목록을 쉬는 동안 미리 */
@@ -649,7 +649,7 @@
     const a = S.a, E = ENG();
     if ((S.sc.ask || []).indexOf('adj') >= 0 && a.adj == null && a.region && a.acq && E.ADJ) {
       const sd = a.region.short === '서울' || a.region.short === '경기' ? a.region.short : '그 밖의 지역';
-      const v = E.ADJ.isAdjusted(sd, a.region.name, a.acq); if (v === true || v === false) { a.adj = v ? 'y' : 'n'; S.from.adj = '국토교통부 조정대상지역 공고 이력'; }
+      const v = E.ADJ.isAdjusted(sd, a.region.name, a.acq, { code: a.region.code }); if (v === true || v === false) { a.adj = v ? 'y' : 'n'; S.from.adj = '국토교통부 조정대상지역 공고 이력'; }
     }
     if ((S.sc.ask || []).indexOf('szone') >= 0 && a.szone == null && a.region && /^11/.test(a.region.code)) { a.szone = 'seoul'; S.from.szone = '고른 지역'; }
     if (S.facts && S.facts.price) ['salep', 'kb', 'value'].forEach(k => { if ((S.sc.ask || []).indexOf(k) >= 0 && (a[k] == null || a[k] === '')) { a[k] = S.facts.price; S.from[k] = `${S.facts.apt} 최근 실거래 시세`; } });
@@ -840,6 +840,7 @@
 .gb.me{align-self:flex-end;background:#4338CA;color:#fff;border-bottom-right-radius:6px}
 .gb.bot{align-self:flex-start;background:#F2F4F6;color:#191F28;border-bottom-left-radius:6px}
 .gb.bot .who{display:block;font-size:12px;font-weight:800;color:#5B3FB0;margin-bottom:2px}
+.gb .gwhy{display:block;margin-top:6px;font-size:13px;line-height:1.5;color:#4E5968;white-space:normal}
 .gb.card{background:#fff;border:2px solid #4338CA;max-width:96%;white-space:normal}
 .gb.card h3{margin:0 0 6px;font-size:16.5px;font-weight:900;line-height:1.45}.gb.card .msr{margin:4px 0 6px;font-size:12px;color:#6B7684;line-height:1.5;overflow-wrap:anywhere}.gb.card .msr a{color:#4E5968}.gb.card .exn{margin:0 0 6px;font-size:12.5px;color:#7A5C0F;background:#FBF8EF;border-radius:8px;padding:5px 8px}
 .gb.card .mn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.gb.card .mn div{background:#F5F4FD;border-radius:10px;padding:8px}.gb.card .mn small{display:block;font-size:12px;color:#4E5968}.gb.card .mn b{display:block;font-size:15.5px;font-weight:900}
@@ -905,7 +906,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       let lastDay = '';
       const one = (m, i) => { const h = o.render ? o.render(m, i, LOG) : null; if (h != null) return h; return m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
         : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links, DD.D)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
-        : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}</div>${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
+        : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}${m.why ? `<small class="gwhy">${esc(m.why)}</small>` : ''}</div>${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
       log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => {
         let h = one(m, i);
         if (o.days && m && !m.typing) { const d = dayOf(m.at); if (d !== lastDay) { h = `<div class="gday" role="separator"><span>${esc(dayKo(d))}</span></div>` + h; lastDay = d; } }
@@ -931,7 +932,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!sg) return null;
         if (!sg.pick) {
           ST.gsC = sg.cands.slice(0, 4).map(c => ({ sd: c.sd, code: c.code, dong: c.dong, jibun: c.jibun, apt: c.apt })); ST.gsHint = hint;
-          bot(`‘${nt.name}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 고르시면 그 단지 공시가격으로 바로 계산해 드려요.`, { quick: ST.gsC.map((c, i) => ['#gs' + i, `${(regionOf(IX, c.code) || {}).name || ''} ${c.dong} ${c.apt}`.trim()]) });
+          bot(`‘${nt.name}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 고르시면 그 단지 공시가격으로 바로 계산해 드려요.`, { quick: ST.gsC.map((c, i) => ['#gs' + i, `${(regionOf(IX, c.code) || {}).name || ''} ${c.dong} ${c.apt}`.trim()]), why: (C().WHY || '') + '종부세·재산세는 단지마다 다른 공시가격으로 계산해서, 단지를 골라야 세금이 정확해요' });
           return { ask: 1 };
         }
         d = sg.pick;
@@ -955,7 +956,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     async function think(D, IX) {
       const sc = D.sc.find(x => x.id === ST.id); if (!sc) return;
       if (sc.id === 'prop_tax' && (ST.a.pub == null || ST.a.pub === '') && ST.gsQ && !ST.gsDone) { let g = null; try { g = await gsAuto(IX); } catch (e) { g = null; } if (g && g.ask) { ST.asked = null; return; } }
-      let card = null, Q = null;
+      let card = null, Q = null, EW = null;
       const a = Object.assign({}, ST.a); ['adj', 'oa', 'na'].forEach(k => { if (a[k] === '?') a[k] = null; });
       if (sc.id === 'find_home') {
         const sd = (IX.sido || []).find(x => x.name === (ST.nf.sido || '서울특별시')) || {};
@@ -982,7 +983,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (sc.ext === 'budget' && root.JDJ_GBUDGET) { if (!ST.nf) ST.nf = root.JDJ_GBUDGET.init(sc.id, {}, D); try { card = await root.JDJ_GBUDGET.chatCard(ST, gxH({ sc }, D, IX)); } catch (e) { card = null; } ST._n = card ? card.n : 0; }
         else if (root.JDJ_GREDEV) { if (!ST.nf) ST.nf = root.JDJ_GREDEV.init(sc.id, {}, D); try { card = await root.JDJ_GREDEV.chatCard(ST, gxH({ sc }, D, IX)); } catch (e) { card = null; } ST._n = card ? card.n : 0; }
       } else {
-        const E = await env(sc, a, IX);
+        const E = await env(sc, a, IX); EW = E;
         if (a.danji && !a.facts) a.facts = await danjiFacts(a.danji, IX, { fast: true });
         Q = C().quick(sc, a, E); card = Q && Q.card;
       }
@@ -994,7 +995,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (nx) {
         ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0, ext: nx.ext ? 1 : 0 };
         const pre = nx.must && !ST.mustSaid ? (ST.mustSaid = 1, '세금은 집이 몇 채인지, 실제로 산 기간이 얼마인지에 따라 몇억 원씩 달라져요. 정확히 계산하려고 먼저 여쭤볼게요. ') : card && Q && !Q.exact && card.ex ? '지금은 예시로 계산했어요. ' : (sc.id === 'find_home' || sc.ext) && ST._n ? '조금 더 좁혀 볼게요. ' : '';
-        bot(pre + nx.q.t + (sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : ''), { quick: nx.quick.map(x => [String(x[0]), x[1]]) });
+        /* 되묻기 이유 한 줄(대표 12/5 12:09): 두 경우를 같은 엔진으로 계산한 금액 차이, 못 하면 무엇이 달라지는지 */
+        const why = C().whyAsk ? C().whyAsk(nx.key, a, EW, sc.id, nx.q) : '';
+        bot(pre + nx.q.t + (sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : ''), { quick: nx.quick.map(x => [String(x[0]), x[1]]), why: why || undefined });
       } else {
         ST.asked = null; ST.done = true;
         bot(card ? (sc.expert ? '말씀하신 조건으로 계산했어요. 세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요. 다른 고민도 편하게 적어 주세요.' : '말씀하신 조건으로 계산했어요. 더 궁금한 점이나 다른 고민도 편하게 적어 주세요.') : '이 고민은 양식으로 넣으시면 정확히 계산해 드려요.');
@@ -1014,7 +1017,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     }
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
-    const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null });
+    const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
     let send = send1;
     async function send1(text, qv, qlabel) {
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
@@ -1039,7 +1042,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           const D0 = D, s0 = IA.src && IA.src[0] && D0.src[IA.src[0]];
           const sc0 = IA.sc && D0.sc.find(x => x.id === IA.sc);
           bot('', { card: IA, links: (s0 && /^https?:/.test(s0.url) ? [{ t: '공식 안내 보기', href: s0.url, ext: 1 }] : []), sid: IA.id });
-          if (!IA.cont) { bot(IA.ask ? IA.ask.t : '다른 고민도 편하게 적어 주세요.', { quick: sc0 ? [['@' + sc0.id, `${sc0.t.replace(/[?？]$/, '')} — 계산해 보기`]] : null }); ST = null; save(); paint(); return; }
+          if (!IA.cont) { bot(IA.ask ? IA.ask.t : '다른 고민도 편하게 적어 주세요.', { quick: sc0 ? [['@' + sc0.id, `${sc0.t.replace(/[?？]$/, '')} — 계산해 보기`]] : null, why: IA.ask && IA.ask.why ? IA.ask.why : undefined }); ST = null; save(); paint(); return; }
           paint();   // 바로잡은 뒤 말씀하신 금액으로 계산도 이어서
         }
       }
@@ -1065,7 +1068,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           if ((!picks.length || (res && (res.skipped || []).length)) && root.JDJ_ASK.fuzzyFind) {
             const fz = await root.JDJ_ASK.fuzzyFind(t).catch(() => null);
             if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; fzNote = `‘${(root.JDJ_ASK_CORE.nameText(t).name || t).trim()}’ 단지는 없어서 이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`; }
-            else if (!picks.length && fz && fz.cands && fz.cands.length) { bot('혹시 이 단지인가요? 이름이 비슷한 단지를 찾았어요.', { quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + ' 시세', `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]) }); ST = null; save(); paint(); return; }
+            else if (!picks.length && fz && fz.cands && fz.cands.length) { bot('혹시 이 단지인가요? 이름이 비슷한 단지를 찾았어요.', { quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + ' 시세', `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; }
           }
           if (picks.length) {
             const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res && res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
@@ -1102,7 +1105,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             const names = await dnames(t);
             const prevMiss = LOG.filter(m => m && m.miss).length;
             const H = C().missHelp(t, D, ctx, { names, n: prevMiss });
-            bot(H.t, { quick: H.quick, miss: 1 });
+            bot(H.t, { quick: H.quick, miss: 1, why: H.quick && H.quick.length ? H.why : undefined });
           }
           ST = null; save(); paint(); return;
         }
@@ -1138,7 +1141,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           if (!r.ok && !r.switched) {
             const nx = ST.asked ? (ST.asked.nf ? { key: ST.asked.key, nf: 1, q: ST.asked.ext && XM(D.sc.find(x => x.id === ST.id)) ? XM(D.sc.find(x => x.id === ST.id)).Q[ST.asked.key] : D.narrow.q[ST.asked.key] } : { key: ST.asked.key, q: D.q[ST.asked.key] }) : null;
             if (!nx) { ST.done = true; save(); return send(t); }
-            bot('제가 잘 못 알아들었어요. ' + C().chatHint(nx), { quick: (C().chatNext(Object.assign({}, ST, { asked: null }), D, null) || { quick: [] }).quick.map(x => [String(x[0]), x[1]]) });
+            bot('제가 잘 못 알아들었어요. ' + C().chatHint(nx), { quick: (C().chatNext(Object.assign({}, ST, { asked: null }), D, null) || { quick: [] }).quick.map(x => [String(x[0]), x[1]]), why: C().whyAsk && nx ? C().whyAsk(nx.key, ST.a, null, ST.id, nx.q) : undefined });
             save(); paint(); return;
           }
         }

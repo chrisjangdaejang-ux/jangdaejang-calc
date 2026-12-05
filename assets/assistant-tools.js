@@ -92,17 +92,28 @@
 
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
   TOOLS.transfer_tax = { t: '양도세', args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
-    rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] } },
+    rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
-      if (a.rs_months == null && !a.live) return { ok: false, why: 'need', need: ['rs'] };
+      if (a.rs_months == null && !a.live) {
+        /* 실제로 산 기간을 모를 때: 쭉 살았을 때·안 살았을 때 두 번 계산해 차이를 '이걸 여쭤보는 이유'로(대표 12/5 12:09) */
+        let why = '';
+        try { const x = TOOLS.transfer_tax.run(Object.assign({}, a, { live: 'acq' }), E), y = TOOLS.transfer_tax.run(Object.assign({}, a, { live: 'none' }), E);
+          if (x.ok && y.ok && x.value.total !== y.value.total) why = `이걸 여쭤보는 이유: 산 날부터 쭉 사셨으면 양도세 ${won(x.value.total)}, 안 사셨으면 ${won(y.value.total)} — 약 ${won(Math.abs(x.value.total - y.value.total))} 달라져요`; } catch (e) { why = ''; }
+        return { ok: false, why: 'need', need: ['rs'], ask: { key: 'rs', t: '그 집에 실제로 사셨나요? 산 기간(전입일)을 알려 주세요', why: why || '이걸 여쭤보는 이유: 실제로 산 기간에 따라 비과세(살 때 조정대상지역이면 2년 거주)와 장기보유특별공제가 달라져요' } };
+      }
       const ad = dateOf(a.acq), today = E.today, sd = a.sale_date ? dateOf(a.sale_date).d : today;
       if (!ad.d || ad.d > sd) return { ok: false, why: 'bad', need: ['acq'] };
       const D = (d1, d2) => Math.round((Date.parse(d2) - Date.parse(d1)) / 864e5);
       const resM = a.rs_months != null ? a.rs_months : a.live === 'acq' ? Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)) : 0;
-      const adjRaw = d => a.code && a.gu ? E.ADJ.isAdjusted(sdOf(a.code), a.gu, d) : false;
-      /* 살 때 조정대상지역이었는지 표로 판단 못 하는 곳(지방·경기 일부의 2023.1.4 이전 — 'ask')이고 결과가 달라지면(1주택·2017.8.3 이후 취득·거주 2년 미만) 묻기
-         (300문항 채점 12/5: 부산 해운대 2021년 취득을 비조정으로 보고 비과세라고 하던 것 — 2020.11.20~2022.9.26 조정대상지역) */
-      if (!a.acq_adj && adjRaw(ad.d) === 'ask' && a.hh === 1 && ad.d >= '2017-08-03' && resM < 24) return { ok: false, why: 'need', need: ['adj'] };
+      const adjRaw = d => a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', d, { code: a.code, dong: a.dong }) : false;
+      /* 살 때 조정대상지역이었는지 이력표(assets/reg-zones.js — 국토교통부 발표로 확인한 것만)로 판단 못 하는 곳('ask': 일부 지역만 지정·원문 미확인)이고
+         결과가 달라지면(1주택·2017.8.3 이후 취득·거주 2년 미만) 묻기 — 두 경우를 실제로 계산해 '이걸 여쭤보는 이유'에 금액 차이(대표 12/5 12:09) */
+      if (!a.acq_adj && adjRaw(ad.d) === 'ask' && a.hh === 1 && ad.d >= '2017-08-03' && resM < 24) {
+        const one = y => { try { return E.T.calcCGT({ acqDate: ad.d, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: resM, living: resM > 0, houses: 1, acqAdj: y, adjAt: d => d === ad.d ? y : adjRaw(d) === true, saleDate: sd, salePrice: a.salep * 1e4, saleAdj: adjRaw(sd) === true }).total; } catch (e) { return null; } };
+        const ty = one(true), tn = one(false), inf = E.ADJ.info ? E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }) : null;
+        const why = '이걸 여쭤보는 이유: ' + (inf && inf.why ? inf.why + '. ' : '') + (ty != null && tn != null && ty !== tn ? `살 때 조정대상지역이었으면 비과세에 2년 거주가 필요해 양도세 ${won(man(ty))}, 아니었으면 ${won(man(tn))} — 약 ${won(Math.abs(man(ty) - man(tn)))} 달라져요` : '살 때 조정대상지역이었으면 비과세를 받으려면 2년 이상 살아야 해요');
+        return { ok: false, why: 'need', need: ['adj'], value: { acqDate: ad.d, if_adj: ty != null ? man(ty) : null, if_not: tn != null ? man(tn) : null }, ask: { key: 'adj', t: '살 때(취득일) 그 지역이 조정대상지역이었나요?', why }, src: inf && inf.src && inf.src.u ? [{ t: inf.src.t, url: inf.src.u }] : [] };
+      }
       const adjAt = d => d === ad.d && a.acq_adj ? a.acq_adj === 'y' : adjRaw(d) === true;
       const p = { acqDate: ad.d, acqPrice: a.acqp * 1e4, price: a.salep * 1e4, expenses: 0, residMonths: resM, living: resM > 0, houses: a.hh, acqAdj: adjAt(ad.d), adjAt,
         saleDate: sd, salePrice: a.salep * 1e4, saleAdj: adjAt(sd) };
@@ -111,7 +122,7 @@
       return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: r.exempt, heavy: r.heavy || 0, ltdRate: r.ltdRate || 0, ltdTable: r.ltdTable || 0, holdY: r.holdY, residY: r.residY, residM: resM, saleDate: sd, acqDate: ad.d, acqAdj: p.acqAdj, saleAdj: p.saleAdj },
         basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 실제로 산 기간 ${Math.floor(resM / 12)}년${resM % 12 ? ` ${resM % 12}개월` : ''}`,
           r.exempt === 'full' ? '1세대 1주택 비과세' : r.exempt === 'partial' ? `1세대 1주택 — 12억 원 넘는 부분만 과세 · 장기보유특별공제 ${Math.round(r.ltdRate * 100)}%(${ltd})` : r.heavy ? `다주택 중과 +${Math.round(r.heavy * 100)}%p · 장기보유특별공제 없음` : `장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%${ltd ? `(${ltd})` : ''}`],
-        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: ['지금 시행 중인 법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, '필요경비(중개보수·수리비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요', p.acqAdj ? '살 때 조정대상지역이었어요(국토교통부 공고 이력)' : ''].filter(Boolean),
+        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: ['지금 시행 중인 법으로 계산했어요', ad.assume, a.sale_date ? '' : `오늘(${isoKo(today)}) 판다고 보고 계산했어요`, '필요경비(중개보수·수리비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요', a.acq_adj ? (a.acq_adj === 'y' ? '살 때 조정대상지역이었다고 말씀하신 대로 계산했어요' : '살 때 조정대상지역이 아니었다고 말씀하신 대로 계산했어요') : p.acqAdj ? ((E.ADJ.info && E.ADJ.info(sdOf(a.code || ''), a.gu || '', ad.d, { code: a.code, dong: a.dong }).why) || '살 때 조정대상지역이었어요(국토교통부 공고 이력)') : ''].filter(Boolean),
         src: [{ t: '소득세법 제89·95·104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
     } };
 
@@ -120,7 +131,7 @@
   TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면).',
     args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
-      const adj = a.code && a.gu ? E.ADJ.isAdjusted(sdOf(a.code), a.gu, E.today) === true : false;
+      const adj = a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', E.today, { code: a.code }) === true : false;
       const r = E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: a.over85 === 'y', temp: a.temp === 'y' && a.houses === 2, first: a.first === 'y' });
       return { ok: true, value: { total_won: r.total, total: man(r.total), rate: r.rate, heavy: !!r.heavy, why: r.why },
         basis: [`세율 ${Math.round(r.rate * 10000) / 100}% — ${r.why}`, '지방교육세·농어촌특별세 포함'].concat(r.relief ? [`생애최초 감면 ${won(man(r.relief))}`] : []), asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.houses === 1 ? '산 뒤 우리 세대 집이 이 집 하나라고 보고 계산했어요' : '', a.houses === 2 && adj && a.temp !== 'y' ? '예전 집을 계속 가진다고 보고 계산했어요 — 기한 안에 팔 예정(일시적 2주택)이면 1~3%로 줄어요' : ''].concat((r.notes || []).slice(0, 1)).filter(Boolean),
@@ -309,7 +320,17 @@
   /** 도구 실행(확인 뒤) → 결과. 엔진 오류는 {ok:false, why:'fail'} */
   async function run(call, E) {
     const ck = checkCall(call); if (!ck.ok) return Object.assign({ ok: false }, ck);
-    try { const r = await TOOLS[ck.call.tool].run(ck.call.args, E); return Object.assign({ tool: ck.call.tool }, r); }
+    try {
+      const r = await TOOLS[ck.call.tool].run(ck.call.args, E);
+      /* 되묻는 결과(need)에는 언제나 '이걸 여쭤보는 이유' 한 줄 — 언어모델이 그대로 전하게(서버 v87 규칙, 대표 12/5 12:09) */
+      if (r && !r.ok && r.need && r.need.length && !(r.ask && r.ask.why)) {
+        const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js');
+        const WHY_T = { place: '단지·역·노선에 따라 확인된 계획과 거리가 달라서, 어디 이야기인지 알아야 정확히 찾아요', pick: '같은 이름 단지가 여러 곳이라 시세·공시가격이 달라져요', adj: '살 때 조정대상지역이었으면 비과세를 받으려면 2년 이상 살아야 해요' };
+        const k = r.need[0], w = WHY_T[k] ? '이걸 여쭤보는 이유: ' + WHY_T[k] : G && G.whyAsk ? G.whyAsk(k, {}, null) : '';
+        if (w) r.ask = Object.assign({ key: k }, r.ask || {}, { why: w });
+      }
+      return Object.assign({ tool: ck.call.tool }, r);
+    }
     catch (e) { return { ok: false, why: 'fail', tool: ck.call.tool }; }
   }
 
