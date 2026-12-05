@@ -164,7 +164,7 @@
     rows.push({ k: 'univ', label: '주변 대학 재학생 수', ok: false, note: '대학알리미 자료를 아직 연결하지 못했어요(확인 불가)', src: '' });
     const to = u && turnover(u.to);
     if (to) rows.push({ k: 'to', label: '전월세 계약 회전(추정)', ok: true, value: `최근 1년 ${to.n}건`,
-      note: `원자료로 확인된 서로 다른 층·면적 ${to.k}곳 기준 약 ${to.r}회 — 실제 호실 수가 아니라 추정이에요`, src: src.rent });
+      note: `원자료에서 확인된 층·면적 조합 ${to.k}개당 약 ${to.r}건 — 실제 호실 수나 공실률이 아니에요`, src: src.rent });
     else if (u) rows.push({ k: 'to', label: '전월세 계약 회전(추정)', ok: false, note: '계약이 적어 추정하지 않았어요', src: src.rent });
     return rows;
   }
@@ -172,7 +172,8 @@
   function supplyRows(s, ix) {
     const sp = s && s.sup, m = M(), rows = [];
     rows.push({ k: 'ofc', label: '오피스텔·도시형생활주택·민간임대 입주 예정(앞으로 2년)', ok: true,
-      value: sp && sp.o ? `${sp.o.toLocaleString()}실·세대` : '공고 없음',
+      value: sp && sp.o ? `${sp.o.toLocaleString()}실·세대` : '수집된 공고 없음',
+      note: '청약홈에서 확보한 공고 기준이며 전체 신규 공급량은 아닙니다.',
       list: (sp && sp.rows || []).map(r => ({ name: r[0], n: r[1], mv: m.ymKo(r[2]), k: r[3] })), src: (ix && ix.src || {}).sup });
     if (sp && sp.apt) rows.push({ k: 'apt', label: '아파트 입주 예정(앞으로 2년, 참고)', ok: true, value: `${sp.apt.toLocaleString()}세대`, src: '청약홈 분양 공고' });
     rows.push({ k: 'stay', label: '생활형숙박시설 입주 예정', ok: false, note: '청약홈에 없는 시설이라 공식 목록을 아직 확인하지 못했어요(확인 불가)' });
