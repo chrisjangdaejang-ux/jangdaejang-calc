@@ -37,6 +37,7 @@
 <script src="../assets/loan-rules.js?v=4"></script>
 <script src="../tax/tax-engine.js?v=5"></script>
 <script src="../tax/adjusted-areas.js?v=3"></script>
+<script src="../assets/gongsi.js?v=4"></script>
 <script src="../assets/loan-core.js?v=6"></script>
 <script src="../assets/rec-core.js?v=9"></script>
 <script src="../assets/hug-core.js?v=1"></script>
@@ -46,17 +47,17 @@
 <script src="../assets/plain-words.js?v=21"></script>
 <script src="../assets/mine-core.js?v=25"></script>
 <script src="../assets/map-core.js?v=7"></script>
-<script src="../assets/ask-core.js?v=12"></script>
-<script src="../assets/ask.js?v=12"></script>
+<script src="../assets/ask-core.js?v=13"></script>
+<script src="../assets/ask.js?v=13"></script>
 <script src="../assets/price-sheet.js?v=27"></script>
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=20"></script>
-<script src="../assets/guide.js?v=31"></script>
-<script src="../assets/llm-gateway.js?v=3"></script>
-<script src="../assets/assistant-tools.js?v=1"></script>
-<script src="../assets/assistant-hybrid.js?v=3"></script>
+<script src="../assets/guide.js?v=32"></script>
+<script src="../assets/llm-gateway.js?v=4"></script>
+<script src="../assets/assistant-tools.js?v=2"></script>
+<script src="../assets/assistant-hybrid.js?v=4"></script>
 <script src="../assets/assistant-cy.js?v=1"></script>
 <script src="../assets/tabbar.js?v=10" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -351,7 +352,9 @@ body{background:var(--page)}
     var UNITS = {};
     HYE = { T: window.JDJ_TAX, L: window.JDJ_LOAN, ADJ: window.JDJ_ADJ, REG: window.JDJ_REG, M: window.JDJ_MINE, A: window.JDJ_ASK_CORE, G: window.JDJ_GUIDE_CORE, RD: window.JDJ_REDEV, CY: window.JDJ_CYE, SC: [],
       today: TODAY, months: [], dataAt: '', sggName: function () { return ''; },
-      findDanji: function (name) { return window.JDJ_ASK ? window.JDJ_ASK.ask(name).then(function (r) { var s0 = r && r.segs && r.segs[0]; return s0 ? { pick: s0.pick, cands: s0.cands, dominant: s0.dominant } : null; }).catch(function () { return null; }) : Promise.resolve(null); },
+      /* 단지 찾기: 이름이 맞는 단지가 없으면 가장 비슷한 단지(ask.js find — 오타·'1차' 덧붙임) */
+      findDanji: function (name) { var AK = window.JDJ_ASK; return AK ? (AK.find || AK.ask)(name).then(function (r) { var s0 = r && r.segs && (r.segs.filter(function (x) { return x.pick || (x.cands || []).length; })[0] || null); return s0 ? { pick: s0.pick, cands: s0.cands, dominant: s0.dominant, loose: !!s0.loose } : null; }).catch(function () { return null; }) : Promise.resolve(null); },
+      gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
       loadUnits: function (code) { return UNITS[code] || (UNITS[code] = J(RAW + 'price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); },
       cmpHref: function (a, b) { try { return window.JDJ_ASK_CORE.target([{ d: a, band: '' }, { d: b, band: '' }], null, 'home').replace(SITE, ''); } catch (e) { return 'ask/'; } } };
     /* v86 실제 AI(OpenAI) 내부 시험 — 키는 서버(Apps Script)에만. 이 기기는 시험 코드·익명 기기 번호만 보내요. 키·코드가 없으면 지금처럼 모의 응답 */
@@ -369,8 +372,9 @@ body{background:var(--page)}
     };
     var llmCheck = function () {
       var code = st.get(LLM_KEY) || ''; HYGW.cfg.code = code;
-      if (!code) { llmShow(false, ''); return; }
-      llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { llmShow(false, ''); });
+      if (!code) { HYGW.state.srvLive = false; llmShow(false, ''); return; }
+      /* srvLive: 실제 AI 연결됨이면 대화를 실제 AI 경로가 이끌어요(assistant-hybrid route — 짧은 인사·단추·단순 숫자 답만 길잡이) */
+      llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, ''); });
     };
     if (CFG.ASSISTANT_LLM === 'server') {
       $('llmBox').hidden = false;

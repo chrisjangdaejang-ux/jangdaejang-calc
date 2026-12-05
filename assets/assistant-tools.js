@@ -39,6 +39,10 @@
     if (YY.test(v)) return { d: `${v}-12-31`, assume: `산 날은 해만 알려 주셔서 그해 12월 31일로 계산했어요(보유 기간을 짧게 잡은 쪽이에요)` };
     return { d: '', assume: '' };
   }
+  /** '…을/를' 조사 */
+  const J0 = w => { w = String(w || ''); const c = w.charCodeAt(w.length - 1), j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0; return w + (j ? '을' : '를'); };
+  /** 문장에서 단지 이름 부분만 + 평형 힌트 — ask-core nameText 그대로(길잡이 guide.js 도 같은 규칙) */
+  function danjiText(t, AC) { AC = AC || req('./ask-core.js'); return AC && AC.nameText ? AC.nameText(t) : { name: '', hint: null }; }
   const sdOf = code => /^11/.test(code) ? '서울' : /^41/.test(code) ? '경기' : /^28/.test(code) ? '인천' : '그 밖의 지역';
 
   /* 단지 찾기: 이름 → 한 곳(시·군·구·동 함께) 또는 후보 여럿(되묻기) */
@@ -49,8 +53,8 @@
       if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name } };
       if (!r.pick) return { ok: false, why: 'many', value: { name: a.name, cands: r.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), n: d.n })) } };
       const d = r.pick;
-      return { ok: true, value: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), said: a.name, n: d.n },
-        basis: [`'${a.name}' → ${sg(d.code)} ${d.dong} ${d.apt}(국토교통부 실거래 신고 이름)`], asOf: E.dataAt || '', assume: r.dominant ? ['같은 이름 단지 중 거래가 가장 많은 곳으로 골랐어요'] : [], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+      return { ok: true, value: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), said: a.name, n: d.n, loose: !!r.loose },
+        basis: [`'${a.name}' → ${sg(d.code)} ${d.dong} ${d.apt}(국토교통부 실거래 신고 이름)`], asOf: E.dataAt || '', assume: r.dominant ? ['같은 이름 단지 중 거래가 가장 많은 곳으로 골랐어요'] : r.loose ? [`이름이 똑같은 단지가 없어 가장 비슷한 ${sg(d.code)} ${d.dong} ${J0(d.apt)} 골랐어요 — 다른 단지면 알려 주세요`] : [], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
 
   /* 최근 실거래: 단지 → 평형 하나(말한 평형, 없으면 84㎡대) 최근 3개월 중간값·최근 거래 3건·1년 범위 */
@@ -158,17 +162,58 @@
         asOf: R.basis(), assume: [], src: so ? [{ t: so.nm, url: so.url }] : [] };
     } };
 
-  /* 종부세: tax-engine compTax 그대로(engine #167 과세 연도 규칙표). 공시가격은 사용자가 말한 값만 — 시세로 공시가격을 짐작하지 않음.
+  /* 공시가격 찾기(engine #162 — 대표 12/5 09:51 '공시가격 집예보에 있지 않나?'): 단지(danji_find 결과)·평형 → 국토교통부 공동주택 공시가격(매년 1월 1일 기준)
+     같은 평형 호별 중간값(assets/gongsi.js — jangdaejang-data data/gongsi/{시군구}.json). 평형을 모르면 호 수가 가장 많은 평형. 자료가 없으면 null(지어내지 않음)
+     E.gongsi = { load(code) → 시군구 파일, pick(file, o) } (브라우저 window.JDJ_GONGSI) */
+  async function gongsiOf(E, d, area) {
+    const GS = E && E.gongsi;
+    if (!GS || !d || !/^\d{5}$/.test(String(d.code || '')) || !d.dong || d.jibun == null || d.jibun === '') return null;
+    let f = null; try { f = await GS.load(d.code); } catch (e) { f = null; }
+    if (!f || !f.u) return null;
+    const o = { code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt };
+    let dflt = false;
+    if (area > 0) o.area = area;
+    else {
+      const base = `${d.code}|${d.dong}|${d.jibun}`, rows = f.u[`${base}|${d.apt}`] || f.u[base] || [];
+      const top = rows.slice().sort((x, y) => (y[2] || 0) - (x[2] || 0))[0]; if (!top) return null;
+      o.band = top[0]; dflt = true;
+    }
+    const r = GS.pick(f, o);
+    return r ? Object.assign(r, { dflt, apt: d.apt }) : null;
+  }
+  const dayKo = d => ISO.test(String(d || '')) ? isoKo(d) : '';
+  /** 공시가격 자동 조회 결과 → 한 줄 설명(만 원 금액은 모두 자료 값) */
+  function gongsiLine(g) {
+    if (!g) return '';
+    const rng = g.lo && g.hi && g.lo !== g.hi ? `층에 따라 ${won(g.lo)}~${won(g.hi)}` : g.n > 1 && g.min !== g.max ? `호에 따라 ${won(g.min)}~${won(g.max)}` : '';
+    return `${won(g.v)}(${g.band} ${g.n > 1 ? `${g.n.toLocaleString('ko-KR')}호 ` : ''}중간값${rng ? `, ${rng}` : ''})`;
+  }
+
+  /* 종부세: tax-engine compTax 그대로(engine #167 과세 연도 규칙표). 공시가격은 사용자가 말한 값, 아니면 집예보 공시가격 자료(국토교통부 공동주택 공시가격)에서 단지·평형으로 찾은 값 — 시세로 공시가격을 짐작하지 않음.
      2027년분~는 국회 통과·공포 전 개정법으로 계산한 하한(lowerBound) → '적어도'. 실거주 여부를 모르면 12억 공제로 계산하고 되묻기 표시 */
-  TOOLS.comp_tax = { t: '종부세', args: { price: { type: 'money', req: 1 }, year: { type: 'int', min: 2026, max: 2030 }, one: { type: 'enum', opts: ['y', 'n'] }, resident: { type: 'enum', opts: ['y', 'n'] }, age: { type: 'int', min: 19, max: 110 }, years: { type: 'int', min: 0, max: 60 } },
-    run(a, E) {
+  TOOLS.comp_tax = { t: '종부세', d: '공시가격(price)을 모르면 묻지 말고 danji(danji_find 결과)와 area(전용㎡, 34평이면 84)를 넣으세요 — 국토교통부 공시가격 같은 평형 중간값으로 계산해요.',
+    args: { price: { type: 'money' }, danji: { type: 'danji' }, area: { type: 'int', min: 20, max: 300 }, year: { type: 'int', min: 2026, max: 2030 }, one: { type: 'enum', opts: ['y', 'n'] }, resident: { type: 'enum', opts: ['y', 'n'] }, age: { type: 'int', min: 19, max: 110 }, years: { type: 'int', min: 0, max: 60 } },
+    async run(a, E) {
       const year = a.year || 2026, one = a.one !== 'n';
-      const r = E.T.compTax({ prices: [a.price * 1e4], one, year, resident: a.resident === 'y' ? true : a.resident === 'n' ? false : undefined, age: a.age || 0, years: a.years || 0 });
+      let price = a.price, gs = null;
+      if (!(price > 0)) {
+        if (!a.danji) return { ok: false, why: 'need', need: ['pub'] };
+        gs = await gongsiOf(E, a.danji, a.area);
+        if (!gs) return { ok: false, why: 'nogongsi', need: ['pub'], value: { danji: a.danji.apt } };
+        price = gs.v;
+      }
+      const r = E.T.compTax({ prices: [price * 1e4], one, year, resident: a.resident === 'y' ? true : a.resident === 'n' ? false : undefined, age: a.age || 0, years: a.years || 0 });
       const rule = (E.T.CPT_RULES || []).find(x => x.id === r.rule) || {};
-      return { ok: true, value: { year, total_won: r.total, total: man(r.total), lowerBound: !!r.lowerBound, ded: man(r.ded), base: man(r.base), none: r.base <= 0, askResident: one && year >= 2027 && a.resident == null, status: r.status },
-        basis: [`${year}년분 · 공시가격 ${won(a.price)} − 공제 ${won(man(r.ded))} = ${r.base > 0 ? '과세' : '공제 안이라 종부세 없음'}`, r.base > 0 ? `공정시장가액비율 ${Math.round(r.fmr * 100)}% · 세율 ${r.rateText}` : '', one && r.credit ? `고령·장기보유 세액공제 ${Math.round(r.creditRate * 100)}%` : ''].filter(Boolean),
-        asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [one ? '우리 세대 집이 이 집 하나(1세대 1주택)라고 보고 계산했어요' : '', r.lowerBound ? `${year}년분은 국회 통과(2026.12.2)·공포 전 개정법으로 계산한 하한이에요 — 실제는 이보다 많을 수 있어요` : '', rule.status === 'passed' ? rule.what : ''].concat(r.notes.filter(n => !/하한/.test(n))).filter(Boolean),
-        src: [{ t: '종합부동산세법 제8·9조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/종합부동산세법' }] };
+      const gy = gs && gs.y ? +gs.y : 0;
+      return { ok: true, value: { year, price, total_won: r.total, total: man(r.total), lowerBound: !!r.lowerBound, ded: man(r.ded), base: man(r.base), none: r.base <= 0, askResident: one && year >= 2027 && a.resident == null, status: r.status,
+          pub: gs ? { v: gs.v, lo: gs.lo, mid: gs.mid, hi: gs.hi, min: gs.min, max: gs.max, n: gs.n, band: gs.band, area: gs.area, d: gs.d, y: gs.y, dflt: gs.dflt, auto: true } : null },
+        basis: [`${year}년분 · 공시가격 ${won(price)} − 공제 ${won(man(r.ded))} = ${r.base > 0 ? '과세' : '공제 안이라 종부세 없음'}`, r.base > 0 ? `공정시장가액비율 ${Math.round(r.fmr * 100)}% · 세율 ${r.rateText}` : '', one && r.credit ? `고령·장기보유 세액공제 ${Math.round(r.creditRate * 100)}%` : '',
+          gs ? `공시가격 ${gongsiLine(gs)} — ${dayKo(gs.d) || gs.y + '년'} 기준 국토교통부 공동주택 공시가격` : ''].filter(Boolean),
+        asOf: `세법 기준일 ${E.T.AS_OF}${gs && gs.d ? ` · 공시가격 ${dayKo(gs.d)} 기준` : ''}`,
+        assume: [one ? '우리 세대 집이 이 집 하나(1세대 1주택)라고 보고 계산했어요' : '', gs ? '공시가격은 같은 평형 여러 호의 중간값이에요 — 우리 집 동·층에 따라 조금 달라요' : '', gs && gs.dflt ? `평형을 말씀하지 않아 이 단지에서 가장 흔한 ${gs.band} 기준이에요` : '',
+          gs && gy && year > gy ? `${year}년분도 ${gy}년 공시가격 그대로라고 보고 계산했어요(새 공시가격은 보통 그해 4월 말 발표)` : '',
+          r.lowerBound ? `${year}년분은 국회 통과(2026.12.2)·공포 전 개정법으로 계산한 하한이에요 — 실제는 이보다 많을 수 있어요` : '', rule.status === 'passed' ? rule.what : ''].concat(r.notes.filter(n => !/하한/.test(n))).filter(Boolean),
+        src: [{ t: '종합부동산세법 제8·9조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/종합부동산세법' }].concat(gs ? [{ t: '국토교통부 공동주택 공시가격(부동산공시가격알리미)', url: 'https://www.realtyprice.kr/notice/main/mainBody.htm' }] : []) };
     } };
 
   /* 청약·재개발 단계: 길잡이 계산(guide-core solve) 그대로 — 카드 숫자를 값으로 */
@@ -218,7 +263,7 @@
     return 'mine/?' + q.join('&');
   }
 
-  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref };
+  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

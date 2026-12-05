@@ -176,7 +176,7 @@
       : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };
     return TL.NAMES.map(n => { const T = TL.TOOLS[n], props = {}, req = [];
       Object.keys(T.args).forEach(k => { props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
-      return { name: n, description: `${T.t} — 집예보 계산 도구(공개 자료·법령 규칙). 결과의 value·basis·asOf·assume 만 근거로 써요.`, parameters: { type: 'object', properties: props, required: req } }; });
+      return { name: n, description: `${T.t} — 집예보 계산 도구(공개 자료·법령 규칙). 결과의 value·basis·asOf·assume 만 근거로 써요.${T.d ? ' ' + T.d : ''}`, parameters: { type: 'object', properties: props, required: req } }; });
   }
   /* ---------- v86 지어낸 숫자 막기 ----------
      답 문장의 숫자가 도구 결과·사용자 글(·오늘 날짜)에 있는 수이거나 그 수의 흔한 표기(만 원 → 억·만, 비율 → %, 원 → 만 원)일 때만 남겨요. 아니면 그 문장을 통째로 뺌. */

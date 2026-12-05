@@ -14,7 +14,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = p => { try { return fs.readFileSync(path.join(ROOT, p), 'utf8'); } catch (e) { return ''; } };
 const LLM = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js'), TL = require('../assets/assistant-tools.js');
 const G = require('../assets/guide-core.js'), M = require('../assets/mine-core.js'), AC = require('../assets/ask-core.js');
-const T = require('../tax/tax-engine.js'), L = require('../assets/loan-core.js'), ADJ = require('../tax/adjusted-areas.js'), REG = require('../assets/reg-zones.js'), AS = require('../assets/assistant-core.js');
+const GS = require('../assets/gongsi.js'), T = require('../tax/tax-engine.js'), L = require('../assets/loan-core.js'), ADJ = require('../tax/adjusted-areas.js'), REG = require('../assets/reg-zones.js'), AS = require('../assets/assistant-core.js');
 const FX = JSON.parse(read('tools/fixtures/assistant-hybrid.json'));
 const SC = JSON.parse(read('assets/guide/scenarios.json')), LEX = JSON.parse(read('assets/guide/lexicon.json'));
 let pass = 0, fail = 0;
@@ -24,7 +24,9 @@ const TODAY = '2026-12-04';
 const GR = new Map(); for (const [k, d] of M.groupDanji(FX.list.map(M.listRow))) { d.sd = 's00'; GR.set('s00|' + k, d); }
 const E = { T, L, ADJ, REG, M, A: AC, G, SC: SC.sc, RD: require('../assets/redev-core.js'), CY: require('../chungyak/cy-engine.js'), today: TODAY, months: FX.months, dataAt: FX.cut,
   sggName: c => (FX.sgg[c] || {}).name || '',
-  findDanji: async n => { const r = AC.parse(n, GR), s = r.segs[0]; return s ? { pick: s.pick, cands: s.cands, dominant: s.dominant } : null; },
+  /* 화면(assistant/index.html)과 같게: ask.js find — 이름이 맞는 단지가 없으면 가장 비슷한 단지(ask-core loose) */
+  findDanji: async n => { const r = AC.parse(n, GR); let s = r.segs.find(x => x.pick || (x.cands || []).length); if (!s) s = AC.loose(GR, n); return s ? { pick: s.pick, cands: s.cands, dominant: s.dominant, loose: !!s.loose } : null; },
+  gongsi: { load: async c => (FX.gongsi || {})[c] || null, pick: GS.pick },
   loadUnits: async c => FX.units.filter(u => u[0] === c), cmpHref: () => 'ask/?k=test' };
 const unitOf = (apt, dong, band) => FX.units.find(u => u[2] === apt && u[1] === dong && u[3] === band);
 const won = TL.won;
@@ -157,7 +159,7 @@ function moneyAudit(msgs, trace, userVals) {
   }
   { const r = await TL.run({ tool: 'comp_tax', args: { price: 130000, year: 2027, resident: 'y' } }, E), r2b = await TL.run({ tool: 'comp_tax', args: { price: 130000, year: 2027 } }, E);
     check('도구: 종부세 — 공시 13억 실거주는 2027년분 없음, 실거주 모르면 12억 공제로 계산하고 되묻기 표시', r.ok && r.value.none && r.value.total === 0 && r2b.value.total > 0 && r2b.value.askResident && r2b.value.lowerBound, [r.value, r2b.value]); }
-  check('도구: 종부세 — 공시가격 없으면 거부(시세로 짐작하지 않음)', TL.checkCall({ tool: 'comp_tax', args: { year: 2027 } }).why === 'args');
+  check('도구: 종부세 — 공시가격도 단지도 없으면 계산하지 않고 공시가격을 물음(시세로 짐작하지 않음)', (await TL.run({ tool: 'comp_tax', args: { year: 2027 } }, E)).why === 'need' && (await TL.run({ tool: 'comp_tax', args: { year: 2027, danji: { code: '11680', dong: '청담동', jibun: '99-99', apt: '없는단지' } } }, E)).why === 'nogongsi');
   check('흐름①-2: 맞춤 소식용 단지(살 집) 표시', nx.dj && nx.dj.code === '11710' && nx.dj.apt === '주공아파트 5단지');
   check('흐름①-2: 금액 감사(도구 결과 값만)', moneyAudit(r2.msgs, r2.trace, [r2.hst.slots]).length === 0, moneyAudit(r2.msgs, r2.trace, [r2.hst.slots]));
   check('흐름①-2: 권유 말 없음', !G.BAD.test(allText(r2.msgs)));
@@ -295,6 +297,98 @@ function moneyAudit(msgs, trace, userVals) {
     /* 여러 채면 1주택 계산을 하지 않음 */
     const h5 = await HY.handle('집이 2채인데 공시 10억 실거주 집 내년 종부세', null, { ruleTop: 'hold_tax' });
     check('종부세⑤: 2채면 1주택 공제로 계산하지 않고 계산기로', !findHy(h5.msgs, 'card', '종부세') && /여러 채/.test(allText(h5.msgs)));
+  }
+
+  /* ---------- ④-3 실제 AI 연결됨 + 공시가격 자동 조회(engine #162 — 대표 12/5 09:51 '청담대리이편한세상1차 34평 … 올해 종부세 얼마 나오지?' → 공시가격을 물음) ---------- */
+  {
+    const Q = '청담대리이편한세상1차 34평 가지고 있는데 올해 종부세 얼마 나오지?';
+    const PUB = 160100;   // FX.gongsi 11680|청담동|30-33 84㎡대 중간값(국토교통부 2026-01-01) — 청담대림이-편한세상
+    const cmp = (pub, p) => T.compTax(Object.assign({ prices: [pub * 1e4], one: true }, p));
+    const vtx = d => d.base <= 0 ? '없음' : `${d.lowerBound ? '적어도 ' : ''}${won(Math.round(d.total / 1e4))}`;
+    /* 고르기 */
+    check('연결됨: 규칙이 알아들은 종부세 질문도 실제 AI 경로로', HYB.route(Q, null, { ruleTop: 'prop_tax', live: true }));
+    check('연결 안 됨: 지금 동작 그대로(규칙 경로)', !HYB.route(Q, null, { ruleTop: 'prop_tax' }) && !HYB.route(Q, null, { ruleTop: 'prop_tax', live: false }));
+    check('연결됨: 짧은 인사·맞장구는 규칙 경로', !HYB.route('안녕하세요', null, { live: true }) && !HYB.route('감사합니다!', null, { live: true }) && !HYB.route('네', null, { live: true }));
+    check('연결됨: 단추 응답은 규칙 경로', !HYB.route('강남구 청담동 청담2차이-편한세상', null, { live: true, btn: true }));
+    check('연결됨: 길잡이가 묻는 중 단순 숫자 답(16억이요·5년)은 규칙 경로, 새 질문은 AI 경로', !HYB.route('16억이요', null, { live: true, guideBusy: true }) && !HYB.route('5년', null, { live: true, guideBusy: true }) && HYB.route('은마 팔고 잠실 사면 양도세 얼마예요?', null, { live: true, guideBusy: true }));
+    check('연결됨: 단순 질문(취득세 얼마예요)도 AI 경로 — 품질 우선(00-PRIORITIES 1-1)', HYB.route('취득세 얼마예요', null, { ruleTop: 'acq_tax', live: true }));
+    /* 문장에서 단지 이름·평형 */
+    const dt = TL.danjiText(Q, AC);
+    check('이름 뽑기: 세금·보유·질문 말 빼고 단지 이름만 + 34평 → 전용 84㎡', dt.name === '청담대리이편한세상1차' && dt.hint && dt.hint.area === 84, dt);
+    check('단지 찾기: 오타(대리)·1차 덧붙임도 가장 비슷한 단지 한 곳(청담대림이-편한세상)', (await E.findDanji('청담대리이편한세상1차')).pick.apt === '청담대림이-편한세상');
+    /* 연결됨(모의 서버 응답 — 계획 goal hold, 공시가격 칸 없음) */
+    const posts = [];
+    const mkGw = planOf => { const g = LLM.create({ on: true, provider: 'server', mockFallback: true, code: 'jdj-test-2026', dev: 'abcdefabcdef1234', post: async b => { posts.push(b); return b.kind === 'plan' ? { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.2, plan: planOf(b) } : { ok: false, why: 'fail' }; } }); g.state.srvLive = true; return g; };
+    const gwL = mkGw(() => ({ goal: 'hold', say: '종부세를 계산해 볼게요.', slots: { area: 34 }, calls: [], ask: ['pub'], conf: 0.9 }));
+    const HL = HYB.create({ gw: gwL, E });
+    check('연결됨 판단: 서버 창구 + 시험 코드 + 서버 live', HL.live() === true && HYB.gwLive(gwL) && !HYB.gwLive(LLM.create({ on: true, provider: 'mock' })));
+    const L1 = await HL.handle(Q, null, { ruleTop: 'prop_tax', guideBusy: false, turns: [] });
+    const cL = L1 && L1.msgs && findHy(L1.msgs, 'card', '종부세'), txtL = L1 && L1.msgs ? allText(L1.msgs) : '';
+    check('연결됨①: 혼합 경로(실제 AI 계획)로 답함', !!cL && L1.trace.live === true && L1.trace.provider === 'server' && posts.length === 1 && posts[0].kind === 'plan', L1 && (L1.trace || L1));
+    check('연결됨①: 공시가격을 묻지 않음', !/공시가격은 얼마|공시가격을 알려 주시면/.test(txtL) && (L1.hst.need || []).indexOf('pub') < 0, txtL.slice(0, 400));
+    check('연결됨①: 공시가격 자동 조회 값(84㎡대 중간값 16억 100만 원)으로 계산', L1.hst.slots.pub === PUB && numOf(cL, '공시가격') === won(PUB), [L1.hst.slots, cL && cL.nums]);
+    check('연결됨①: 2026년분 = compTax(공시 16억 100만)', numOf(cL, '2026년분') === vtx(cmp(PUB, { year: 2026 })), [numOf(cL, '2026년분'), vtx(cmp(PUB, { year: 2026 }))]);
+    check('연결됨①: 2027년분 실거주·비거주 나란히(#167 14억·12억)', numOf(cL, '2027년분 · 실제로 살면') === vtx(cmp(PUB, { year: 2027, resident: true })) && numOf(cL, '2027년분 · 세를 주면') === vtx(cmp(PUB, { year: 2027, resident: false })), cL && cL.nums);
+    check('연결됨①: "공시가격은 ○○(평형 중간값, 층에 따라 ○~○)로 계산했어요 — 다르면 알려 주세요"', /공시가격은 16억 100만 원\(84㎡대 150호 중간값, 층에 따라 15억 4,000만 원~16억 2,300만 원\)으로 계산했어요/.test(txtL) && /2026년 1월 1일 기준 국토교통부 공동주택 공시가격/.test(txtL) && /다르면/.test(txtL), txtL.slice(0, 600));
+    check('연결됨①: 기준일·출처(부동산공시가격알리미) 표시', cL.asOf.some(a => /공시가격 2026년 1월 1일 기준/.test(a)) && cL.src.some(x => /공시가격/.test(x.t)), [cL.asOf, cL.src]);
+    check('연결됨①: 이렇게 이해했어요 — 찾은 단지(말씀하신 이름 함께)·공시가격', /단지: 강남구 청담동 청담대림이-편한세상\(말씀하신 ‘청담대리이편한세상1차’/.test(txtL) && /집예보 공시가격 자료에서 찾았어요/.test(txtL), txtL.slice(0, 500));
+    check('연결됨①: 가장 비슷한 단지로 골랐다고 알림', /가장 비슷한/.test(txtL));
+    check('연결됨①: 필요한 것만 되묻기(실거주·나이·보유 기간)', /살고 계신가요/.test(txtL) && /나이와 가진 기간/.test(txtL) && (L1.hst.need || []).indexOf('resident') >= 0);
+    const nx = findHy(L1.msgs, 'next');
+    check('연결됨①: 단지 상세 화면(#176)·종부세 계산기(공시가격 미리 넣기) 링크', nx && nx.links[0].href === TL.danjiHref({ sd: 's00', code: '11680', dong: '청담동', jibun: '30-33', apt: '청담대림이-편한세상' }, '84㎡대') && nx.links.some(l => l.href === `tax/#cpt;std=${PUB};gs=2026-01-01`), nx && nx.links);
+    check('연결됨①: 금액 감사(도구 결과 값만)', moneyAudit(L1.msgs, L1.trace, [L1.hst.slots]).length === 0, moneyAudit(L1.msgs, L1.trace, [L1.hst.slots]));
+    check('연결됨①: 권유 말 없음', !G.BAD.test(txtL));
+    /* 이어서: 살고 있어요 → 공시가격은 다시 찾지 않고 같은 값 */
+    const L1b = await HL.handle('지금 살고 있어요', L1.hst, { turns: [] });
+    const cL1b = L1b && L1b.msgs && findHy(L1b.msgs, 'card', '종부세'); if (!cL1b) console.log('  L1b:', JSON.stringify(L1b).slice(0, 600));
+    check('연결됨①-2: "살고 있어요" → 같은 공시가격으로 2027년분 실거주 확정', cL1b && numOf(cL1b, '2027년분 · 실제로 살면') === vtx(cmp(PUB, { year: 2027, resident: true })) && L1b.hst.slots.resident === 'y' && L1b.hst.slots.pub === PUB, cL1b && cL1b.nums);
+    /* 고쳐 말하기: 공시가격 15억 → 그 값으로(자동 값 안내 빠짐) */
+    const L1c = await HL.handle('아 공시가격 15억이었어요', L1b.hst, { turns: [] });
+    const cL1c = L1c && L1c.msgs && findHy(L1c.msgs, 'card', '종부세');
+    check('연결됨①-3: 공시가격을 고치면 그 값으로 다시 계산', cL1c && L1c.hst.slots.pub === 150000 && numOf(cL1c, '2026년분') === vtx(cmp(150000, { year: 2026 })) && !numOf(cL1c, '공시가격(집예보'), cL1c && cL1c.nums);
+    /* 후보가 여럿 → 지역과 함께 단추로 되묻기 → 고르면 그 단지 공시가격 */
+    const L2 = await HL.handle('청담편한세상 34평 올해 종부세 얼마예요', null, { ruleTop: 'prop_tax', turns: [] });
+    const a2 = L2 && L2.msgs && findHy(L2.msgs, 'ask');
+    check('후보 여럿: 단추(구·동·단지)로 되묻고 공시가격은 묻지 않음', a2 && a2.quick.length >= 2 && a2.quick.every(q => /^~강남구 청담동 /.test(q[0])) && !/공시가격은 얼마/.test(allText(L2.msgs)) && (L2.hst.need || []).join() === 'danji' && !findHy(L2.msgs, 'card', '종부세'), a2);
+    const pick2 = a2.quick.find(q => /청담2차/.test(q[0]));
+    const L2b = await HL.handle(pick2[0].slice(1), L2.hst, { turns: [], btn: true });
+    const c2b = L2b && L2b.msgs && findHy(L2b.msgs, 'card', '종부세');
+    check('후보 고르기: 고른 단지(청담2차 84㎡대 13억 9,300만 원) 공시가격으로 계산 · 계획 요청 없이(비용 0원)', c2b && L2b.hst.slots.pub === 139300 && numOf(c2b, '2026년분') === vtx(cmp(139300, { year: 2026 })) && L2b.trace.provider === 'local', [L2b && (L2b.trace || L2b), c2b && c2b.nums]);
+    /* 평형을 말하지 않으면 가장 흔한 평형 + 가정 표시 */
+    const L3 = await HL.handle('은마 가지고 있는데 내년 종부세 얼마 나와요', null, { ruleTop: 'prop_tax', turns: [] });
+    const c3 = L3 && L3.msgs && findHy(L3.msgs, 'card', '종부세');
+    check('평형 모름: 호 수가 가장 많은 평형(은마 74㎡대 23억 5,800만 원) + 가정 표시', c3 && L3.hst.slots.pub === 235800 && /가장 흔한 74㎡대 기준/.test(allText(L3.msgs)), [L3 && L3.hst && L3.hst.slots, c3 && c3.assume]);
+    check('2027년분: 올해 공시가격 그대로라고 본 가정 표시', /2027년분도 2026년 공시가격 그대로/.test(allText(L3.msgs)));
+    /* 연결 안 됨(모의 응답): 종부세+내년이면 지금처럼 혼합 경로 — 공시가격 자동 조회는 같이 */
+    const L4 = await HY.handle('청담대림 34평 살고 있는데 내년 종부세 얼마예요', null, { ruleTop: 'prop_tax' });
+    const c4 = L4 && L4.msgs && findHy(L4.msgs, 'card', '종부세');
+    check('모의 응답(연결 안 됨)도 공시가격 자동 조회', c4 && L4.hst.slots.pub === PUB && numOf(c4, '2027년분 · 실제로 살면') === vtx(cmp(PUB, { year: 2027, resident: true })), c4 && c4.nums);
+    /* 계획이 실패하면 null 이 아니라 fallback(길잡이 대체) */
+    const gwF = LLM.create({ on: true, provider: 'server', mockFallback: true, code: 'jdj-test-2026', dev: 'abcdefabcdef1234', post: async () => ({ ok: false, why: 'budget' }) }); gwF.state.srvLive = true;
+    const F1 = await HYB.create({ gw: gwF, E }).handle(Q, null, { ruleTop: 'prop_tax' });
+    check('연결됨인데 한도 초과 → 길잡이 대체(fallback)', F1 && F1.fallback === 'limit', F1);
+    /* 실제 AI 상담(도구 왕복): 계획 none → danji_find(오타 이름) → comp_tax(danji, area 84 — 34평) → 공시가격 자동 */
+    let stp = 0; const seen = [];
+    const gwC = LLM.create({ on: true, provider: 'server', mockFallback: true, code: 'jdj-test-2026', dev: 'abcdefabcdef1234', post: async b => {
+      seen.push(b);
+      if (b.kind === 'plan') return { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.2, plan: { goal: 'none', say: '', slots: {}, calls: [], ask: [], conf: 0.9 } };
+      stp++;
+      if (stp === 1) return { ok: true, step: 'tool', tier: 'luna', model: 'gpt-6-luna', won: 0.3, calls: [{ call_id: 'c1', name: 'danji_find', arguments: '{"name":"청담대리이편한세상1차"}' }], items: [{ role: 'user', content: 'x' }] };
+      if (stp === 2) { const v = JSON.parse(b.items.filter(x => x.type === 'function_call_output')[0].output).value; return { ok: true, step: 'tool', tier: 'luna', model: 'gpt-6-luna', won: 0.3, calls: [{ call_id: 'c2', name: 'comp_tax', arguments: JSON.stringify({ danji: { code: v.code, dong: v.dong, apt: v.apt, jibun: v.jibun }, area: 84, year: 2026 }) }], items: b.items }; }
+      const o = JSON.parse(b.items.filter(x => x.type === 'function_call_output').pop().output);
+      return { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.4, text: `공시가격 ${won(o.value.price)} 기준으로 2026년분 종부세는 ${won(o.value.total)}이에요.` };
+    } }); gwC.state.srvLive = true;
+    const C1 = await HYB.create({ gw: gwC, E }).handle('청담대리이편한세상1차 34평 종부세가 궁금해요 어떻게 되나요', null, { ruleTop: 'prop_tax', turns: [] });
+    const aiC = C1 && C1.msgs && findHy(C1.msgs, 'ai');
+    const ctOut = seen.length >= 3 ? JSON.parse(seen[seen.length - 1].items.filter(x => x.type === 'function_call_output').pop().output) : {};
+    check('AI 상담: comp_tax 가 단지·34평(84㎡)만으로 공시가격 자동 조회(사용자에게 묻지 않음)', ctOut.ok && ctOut.value.price === PUB && ctOut.value.pub && ctOut.value.pub.auto, ctOut);
+    check('AI 상담: 답 숫자 통과(공시가격·세액이 도구 결과에 있음) + 단지 상세·종부세 계산기 링크', aiC && /16억 100만 원/.test(aiC.t) && aiC.links.some(l => /^mine\/\?/.test(l.href)) && aiC.links.some(l => /종부세 계산기/.test(l.t)), aiC);
+    const defs = LLM.toolDefs(TL), dC = defs.find(d => d.name === 'comp_tax');
+    /* 화면 연결: 실제 AI 연결됨 표시(srvLive)·공시가격 자료·비슷한 단지 찾기 · 길잡이(대체 경로)도 같은 자동 조회 */
+    const pg = read('assistant/index.html'), gj = read('assets/guide.js');
+    check('화면: 내 비서가 공시가격 자료(gongsi.js)·비슷한 단지 찾기(ask.js find)를 씀 · 서버 live 면 srvLive', /assets\/gongsi\.js\?v=\d+/.test(pg) && /gongsi: window\.JDJ_GONGSI/.test(pg) && /AK\.find \|\| AK\.ask/.test(pg) && /HYGW\.state\.srvLive = !!\(r && r\.ok && r\.live\)/.test(pg));
+    check('길잡이(대체 경로): 재산세·종부세는 공시가격을 묻기 전에 자동 조회 · 후보는 #gsN 단추 · 단추 응답 표시(btn)', /sc\.id === 'prop_tax' && \(ST\.a\.pub == null/.test(gj) && /async function gsAuto/.test(gj) && /AC\.nameText/.test(gj) && /\^#gs\\d\$/.test(gj) && /ruleTop: r0\.top \? r0\.top\.id : null, btn,/.test(gj));
+    check('도구 설명: comp_tax 는 공시가격이 선택(단지·평형이면 자동 조회) · 설명 300자 안(서버 자름)', dC && dC.parameters.required.indexOf('price') < 0 && dC.parameters.properties.danji && dC.parameters.properties.area && /묻지 말고/.test(dC.description) && dC.description.length <= 300, dC);
   }
 
   /* ---------- ⑧ #143 독립 문항(있을 때만) ---------- */

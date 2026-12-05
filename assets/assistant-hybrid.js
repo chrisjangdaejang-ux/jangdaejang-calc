@@ -32,7 +32,10 @@
   /* 실제로 사는지: '안 살고'가 '살고'에 걸리지 않게 '안 산다' 쪽을 먼저 봐요 */
   const RES_N = /(안살|안사는|살지않|거주안|비거주|세줬|세를줬|세주|세를주|세입자|전세줬|월세줬|전세놓|월세놓)/;
   const RES_Y = /(살고있|살고있는|살고있어|실거주|거주중|직접살|들어가살|쭉살|지금살|사는집|살아요)/;
-  /** info: { guideBusy 길잡이가 되묻는 중, ruleTop 규칙 고민 id, ruleScore } → true 면 혼합 경로 */
+  /* 실제 AI 연결됨일 때 혼합 경로로 보내지 않는 것: 아주 짧은 인사·맞장구, 길잡이가 묻는 중의 단순한 숫자·예/아니요 답 */
+  const GREET = /^(안녕(하세요|하십니까|히계세요)?|안뇽|하이|헬로|hi|hello|고마워(요)?|고맙습니다|감사(해요|합니다)?|땡큐|ㄱㅅ|ㅎㅇ|네|넵|넹|예|응|ㅇㅇ|ㅇㅋ|오케이|ok|okay|좋아(요)?|알겠(어요|습니다)?|그래(요)?|아니(요)?|아뇨|수고(하세요|하셨어요)?|반가워(요)?|반갑습니다)[!.~?ㅎㅋ^]*$/i;
+  const SIMPLE_ANS = /^(약\s*)?[\d\s,.]+\s*(억|천|만|원|년|월|일|세|살|평|㎡|채|개|명|%|퍼센트)?[\d\s,.억천만원]*\s*(이요|요|이에요|예요|입니다|정도|쯤)?[.!]?$|^(네|넵|예|응|아니요|아뇨|아니|맞아요|맞아|있어요|없어요|있음|없음|하나|하나요|한\s*채|두\s*채)[요.!]?$/;
+  /** info: { guideBusy 길잡이가 되묻는 중, ruleTop 규칙 고민 id, ruleScore, live 실제 AI 연결됨(시험 코드·서버 live), btn 단추로 보낸 글 } → true 면 혼합 경로 */
   function route(text, hst, info) {
     info = info || {};
     const t = String(text || '').trim(), f = flatOf(t), G = GC();
@@ -40,6 +43,14 @@
     const live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
     if (live && (hst.need || []).length) return true;                        // 이어지는 답
     if (live && SLOTW.test(f) && t.length <= 60) return true;                  // 조건 정정('아 거주는 5년이었어')
+    /* 실제 AI 가 연결된 기기(engine #162 — 대표 12/5 09:51, 00-PRIORITIES 1-1 품질 우선): 아주 짧은 인사·단추 응답·이어지는 단순 숫자 답만 빼고 혼합 경로(언어모델 + 내부 도구)가 대화를 이끌어요.
+       규칙 길잡이는 실패·한도 초과·꺼짐일 때 대체 경로로만(handle 이 null·fallback 을 돌려주면 부르는 쪽이 길잡이로) */
+    if (info.live) {
+      if (info.btn) return false;
+      if (GREET.test(f) && t.length <= 12) return false;
+      if (info.guideBusy && SIMPLE_ANS.test(t)) return false;
+      return true;
+    }
     if (info.guideBusy) return false;                                         // 길잡이가 묻는 중이면 그 흐름 그대로
     if (HOLD.test(f) && HOLD_CUE.test(f)) return true;                        // 종부세 + 내년·실거주 여부 — 2026·2027년분 나란히(#167, 규칙 경로는 올해분만)
     if (SELLBUY.test(f)) return true;                                         // 팔고 사기(두 단지)
@@ -263,55 +274,92 @@
   /** 종부세(공시가격 1채) — 지금 법 과세 연도와 개정 첫해(CPT_RULES)를 나란히(엔진 #167).
       숫자는 모두 comp_tax(= tax-engine compTax). 공시가격은 사용자가 말한 값만 — 시세로 짐작하지 않음. 실제로 사는지 모르면 두 갈래 모두 */
   async function composeHold(H, E, R, log) {
-    const s = H.slots, msgs = [], y0 = +String(E.today || '').slice(0, 4) || 2026;
+    const s = H.slots, msgs = [], y0 = +String(E.today || '').slice(0, 4) || 2026, T = TL();
     const resKo = { y: '살고 있음', n: '세를 줌(안 살고 있음)' };
-    const understood = [s.pub ? `공시가격: ${won(s.pub)}` : '', s.resident ? `실제로 사는지: ${resKo[s.resident]}` : '실제로 사는지: 아직 모름', s.hh >= 2 ? `우리 세대 집: ${s.hh}채 이상` : '우리 세대 집: 이 집 하나(1세대 1주택)로 봤어요', s.age ? `나이: 만 ${s.age}세` : '', s.hold_years != null ? `가진 기간: ${s.hold_years}년` : ''].filter(Boolean);
     if (s.hh >= 2) {
       msgs.push({ hy: { kind: 'ask', t: '집이 여러 채면 모든 집의 공시가격을 합쳐 계산하고, 1주택 공제·고령·장기보유 세액공제가 없어요. 세금 계산기에서 집마다 공시가격을 넣어 주세요.' } });
-      msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '종부세 계산(여러 채)', href: 'tax/' }] } });
-      return { msgs, need: [], understood };
+      msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '종부세 계산(여러 채)', href: 'tax/#cpt' }] } });
+      return { msgs, need: [], understood: [`우리 세대 집: ${s.hh}채 이상`] };
     }
-    if (!s.pub) {
-      msgs.push({ hy: { kind: 'ask', t: `종부세는 시세가 아니라 공시가격으로 계산해요.${s.mkt ? ' 말씀하신 금액은 시세라서 공시가격을 짐작해 계산하지 않을게요.' : ''} 공시가격을 알려 주시면 ${y0}년분과 내년분을 나란히 계산해 드려요. 예: 공시가격 16억`, quick: [] } });
-      msgs.push({ hy: { kind: 'next', head: '공시가격 찾기', links: [{ t: '부동산 공시가격 알리미', href: 'https://www.realtyprice.kr/' }] } });
-      return { msgs, need: ['pub'], understood };
+    /* 공시가격을 말하지 않았으면 묻지 않고 집예보 공시가격 자료에서 찾기(engine #162 — 대표 12/5 09:51 '공시가격 집예보에 있지 않나?'):
+       단지 이름(계획 칸 → 문장에서 이름 부분) → danji_find(오타·'1차'도 가장 비슷한 단지) → comp_tax(danji, 평형) 가 국토교통부 공시가격 같은 평형 중간값으로 계산 */
+    const all = (H.texts || []).join(' '), dt = T.danjiText(all, E.A);
+    const area = (dt.hint && dt.hint.area) || (s.area >= 40 ? s.area : null) || (H.gs && H.gs.area) || null;
+    if (H.gs && s.pub !== H.gs.v) H.gs = null;                                // 사용자가 공시가격을 고치면 그 값으로
+    let dj = H.dj || null;
+    if (!s.pub && !dj) {
+      const name = H.dname || s.sell_name || s.buy_name || T.danjiText((H.texts || [])[0] || '', E.A).name || dt.name;
+      if (name) {
+        const fd = await need1(R, 'hd', { tool: 'danji_find', args: { name: String(name).slice(0, 40) } }, E, log);
+        if (fd.ok) { dj = H.dj = fd.value; H.cands = null; }
+        else if (fd.why === 'many' && fd.value && fd.value.cands && fd.value.cands.length) {
+          const c = fd.value.cands.slice(0, 4);
+          H.cands = c;
+          msgs.push({ hy: { kind: 'ask', t: `‘${name}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 고르시면 그 단지의 공시가격으로 바로 계산해 드려요.`, quick: c.map(d => [`~${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}`, `${d.gu ? d.gu + ' ' : ''}${d.dong} ${d.apt}`]) } });
+          return { msgs, need: ['danji'], understood: [`단지: ‘${name}’ — 후보가 여러 곳이에요`] };
+        } else H.nf = name;
+      }
     }
+    const base = s.pub ? { price: s.pub } : dj ? { danji: { code: dj.code, dong: dj.dong, apt: dj.apt, jibun: dj.jibun }, area: area || undefined } : null;
+    const askPub = why => {
+      msgs.push({ hy: { kind: 'ask', t: `${why}종부세는 시세가 아니라 공시가격으로 계산해요.${s.mkt ? ' 말씀하신 금액은 시세라서 공시가격을 짐작해 계산하지 않을게요.' : ''} 단지 이름과 평형을 알려 주시면 공시가격을 찾아 계산하고, 공시가격을 아시면 바로 적어 주셔도 돼요. ${y0}년분과 내년분을 나란히 계산해 드려요. 예: 은마 34평 · 공시가격 16억`, quick: [] } });
+      msgs.push({ hy: { kind: 'next', head: '공시가격 찾기', links: [{ t: '부동산 공시가격 알리미', href: 'https://www.realtyprice.kr/notice/main/mainBody.htm' }] } });
+      return { msgs, need: ['pub'], understood: [s.resident ? `실제로 사는지: ${resKo[s.resident]}` : ''].filter(Boolean) };
+    };
+    if (!base) return askPub(H.nf ? `‘${H.nf}’ 단지를 실거래 자료에서 찾지 못했어요. ` : '');
     const cr = (E.T.CPT_RULES || []).filter(r => r.from > y0).sort((a, b) => a.from - b.from)[0];
     const y1 = cr ? cr.from : y0 + 1;
-    const base = { price: s.pub, age: s.age, years: s.hold_years };
-    const call = (id, a) => need1(R, id, { tool: 'comp_tax', args: Object.assign({}, base, a) }, E, log);
+    const call = (id, a) => need1(R, id, { tool: 'comp_tax', args: Object.assign({}, base, { age: s.age, years: s.hold_years }, a) }, E, log);
     const c0 = await call('c0', { year: y0 });
-    if (!c0.ok) return null;
+    if (!c0.ok) {
+      if (dj && c0.why === 'nogongsi') { H.dj = null; return askPub(`${dj.gu ? dj.gu + ' ' : ''}${dj.dong} ${dj.apt}${area ? `(전용 약 ${area}㎡)` : ''}은 집예보 공시가격 자료에서 찾지 못했어요. `); }
+      return null;
+    }
+    const gs = c0.value.pub;
+    if (gs) { s.pub = c0.value.price; H.gs = gs; }
     const ys = s.resident ? [[s.resident, await call('c1' + s.resident, { year: y1, resident: s.resident })]] : [['y', await call('c1y', { year: y1, resident: 'y' })], ['n', await call('c1n', { year: y1, resident: 'n' })]];
     if (ys.some(([, r]) => !r.ok)) return null;
     let c2 = null;
     if (s.year && s.year > y1 && s.resident) c2 = await call('c2', { year: s.year, resident: s.resident });
     const vt = r => r.value.none ? '없음' : `${r.value.lowerBound ? '적어도 ' : ''}${won(r.value.total)}`;
     const lab = { y: '실제로 살면', n: '세를 주면(안 살면)' };
+    const same1 = ys.length === 2 && ys[0][1].value.total === ys[1][1].value.total;
     const head = s.resident ? `${y0}년분 ${vt(c0)} → ${y1}년분 ${vt(ys[0][1])}${ys[0][1].value.none ? '(종부세 없음)' : ''}`
-      : `${y1}년분은 실제로 사는지에 따라 달라요 — 살면 ${vt(ys[0][1])}, 세를 주면 ${vt(ys[1][1])}`;
-    const nums = [N(`${y0}년분(지금 법)`, vt(c0), c0.basis[0])].concat(ys.map(([k, r]) => N(`${y1}년분 · ${lab[k]}`, vt(r), r.basis[0])));
+      : same1 ? `${y0}년분 ${vt(c0)} → ${y1}년분 ${vt(ys[0][1])}`
+      : `${y0}년분 ${vt(c0)} · ${y1}년분은 실제로 사는지에 따라 달라요 — 살면 ${vt(ys[0][1])}, 세를 주면 ${vt(ys[1][1])}`;
+    const nums = [N(`${y0}년분(지금 법)`, vt(c0), c0.basis[0])].concat((same1 ? ys.slice(0, 1) : ys).map(([k, r]) => N(`${y1}년분${same1 ? '(바뀌는 법)' : ' · ' + lab[k]}`, vt(r), r.basis[0])));
     if (c2 && c2.ok) nums.push(N(`${s.year}년분 · ${lab[s.resident]}`, vt(c2), c2.basis[0]));
+    if (gs) nums.unshift(N('공시가격(집예보 자료)', won(gs.v), `${gs.band} ${gs.n > 1 ? gs.n.toLocaleString('ko-KR') + '호 ' : ''}중간값 · ${T.isoKo(gs.d)} 기준`));
     const rs = [c0].concat(ys.map(x => x[1]), c2 ? [c2] : []);
     const card = { kind: 'card', tag: '종부세', head, nums, basis: [c0.basis[1] || '', `${y1}년분부터 1주택 공제가 실제로 사는지에 따라 나뉘어요(종합부동산세법 개정${cr && cr.status === 'passed' ? ' — 국회 통과 2026.12.2, 공포·시행령으로 다시 확인' : ''})`].filter(Boolean),
       asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) };
     if (H.changed && H.changed.length && H.last) { card.changed = H.changed.map(c => `${c.k}: ${c.from} → ${c.to}`); card.diff = [`${y1}년분 ${H.last.v1} → ${vt(ys[0][1])}`]; }
+    if (gs) msgs.push({ hy: { kind: 'lead', t: `공시가격은 ${T.gongsiLine(gs)}으로 계산했어요 — ${T.isoKo(gs.d)} 기준 국토교통부 공동주택 공시가격이에요. 우리 집 공시가격이 다르면 ‘공시가격 15억’처럼 알려 주세요.` } });
     msgs.push({ hy: card });
     const ask = [];
-    if (!s.resident) ask.push({ t: `${y1}년분은 그 집에 실제로 사는지에 따라 공제가 달라져요. 지금 살고 계신가요?`, quick: [['~지금 살고 있어요', '살고 있어요'], ['~세를 줬어요', '세를 줬어요']] });
+    if (!s.resident && !same1) ask.push({ t: `${y1}년분은 그 집에 실제로 사는지에 따라 공제가 달라져요. 지금 살고 계신가요?`, quick: [['~지금 살고 있어요', '살고 있어요'], ['~세를 줬어요', '세를 줬어요']] });
     const taxed = ys.some(([, r]) => !r.value.none) || !c0.value.none;
-    if (taxed && (!s.age || s.hold_years == null)) ask.push({ t: '만 60세 이상이거나 5년 넘게 가졌으면 세액공제로 더 줄어요. 나이와 가진 기간을 알려 주시면 다시 계산할게요. 예: 67세, 12년 보유', quick: [] });
-    if (ask.length) msgs.push({ hy: { kind: 'ask', t: ask.map(a => a.t).join(' '), quick: ask.reduce((q, a) => q.concat(a.quick), []).slice(0, 3) } });
-    msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links: [{ t: '종부세 자세히 계산', href: 'tax/' }, { t: '세법 바뀌는 날', href: 'tax/changes/' }] },
-      card: { head: '종부세 개정 확인', due: cr ? [{ d: `${y1}-06-01`, t: `종부세 과세기준일 — ${y1}년분 개정 첫해` }] : [] } });
+    if (taxed && (!s.age || s.hold_years == null)) ask.push({ t: `만 60세 이상이거나 5년 넘게 가졌으면 세액공제로 더 줄어요. ${!s.age && s.hold_years == null ? '나이와 가진 기간을' : !s.age ? '나이를' : '가진 기간을'} 알려 주시면 다시 계산할게요. 예: 67세, 12년 보유`, quick: [] });
+    if (taxed && !s.hh) ask.push({ t: '', quick: [['~집이 2채 이상이에요', '집이 2채 이상이에요']] });
+    if (ask.length) msgs.push({ hy: { kind: 'ask', t: ask.map(a => a.t).filter(Boolean).join(' ') || '집이 여러 채면 공시가격을 합쳐 계산해서 세금이 크게 달라져요.', quick: ask.reduce((q, a) => q.concat(a.quick), []).slice(0, 3) } });
+    /* 바로가기(#176): 단지 상세 화면 → 세금 계산기(공시가격 미리 넣기) → 세법 바뀌는 날 */
+    const links = [];
+    if (dj) { const band = gs ? gs.band : ''; const h = T.danjiHref ? T.danjiHref(dj, band) : await aptPageHref(dj); if (h) links.push({ t: `${dj.apt} 단지 정보 보기(시세·실거래·점수)`, href: h }); }
+    links.push({ t: '종부세 계산기에서 자세히', href: s.pub ? `tax/#cpt;std=${s.pub}${gs && /^\d{4}-\d{2}-\d{2}$/.test(gs.d || '') ? ';gs=' + gs.d : ''}` : 'tax/#cpt' }, { t: '세법 바뀌는 날', href: 'tax/changes/' });
+    msgs.push({ hy: { kind: 'next', head: '다음에 해 볼 것', links },
+      card: { head: '종부세 개정 확인', due: cr ? [{ d: `${y1}-06-01`, t: `종부세 과세기준일 — ${y1}년분 개정 첫해` }] : [] }, dj: dj ? { code: dj.code, dong: dj.dong, apt: dj.apt, band: gs ? gs.band : '' } : undefined });
     H.last = { v1: vt(ys[0][1]), ts: Date.now() };
-    return { msgs, need: s.resident ? [] : ['resident'], understood };
+    const understood = [dj ? `단지: ${dj.gu ? dj.gu + ' ' : ''}${dj.dong} ${dj.apt}${dj.said && flatOf(dj.said) !== flatOf(dj.apt) ? `(말씀하신 ‘${dj.said}’${dj.loose ? ' — 이름이 똑같은 단지가 없어 가장 비슷한 단지로 찾았어요' : ''})` : ''}${gs ? ` · ${gs.band}` : ''}` : '',
+      gs ? `공시가격: ${won(gs.v)} — 집예보 공시가격 자료에서 찾았어요` : `공시가격: ${won(s.pub)}`,
+      s.resident ? `실제로 사는지: ${resKo[s.resident]}` : '실제로 사는지: 아직 모름', s.hh === 1 ? '우리 세대 집: 이 집 하나(1세대 1주택)' : '우리 세대 집: 이 집 하나(1세대 1주택)로 봤어요', s.age ? `나이: 만 ${s.age}세` : '', s.hold_years != null ? `가진 기간: ${s.hold_years}년` : ''].filter(Boolean);
+    return { msgs, need: s.resident || same1 ? [] : ['resident'], understood };
   }
 
   /* ---------- v86 실제 AI 도구 왕복 상담(engine #141·#142 — 대표 승인 2026-12-05 09:12 내부 시험) ----------
      계획 경로(갈아타기·대출·종부세)에 맞지 않는 질문만. 실제 AI 가 연결돼 있을 때만(모의 응답에서는 지금처럼 자체 경로).
      AI 가 부르는 도구 인자도 지어낸 값이면 실행하지 않고 '사용자에게 물어보라'고 돌려줘요: 금액·날짜·이름은 사용자 글에, 단지는 앞 단지 찾기 결과에, 정수는 사용자 글이나 앞 도구 결과에 있어야 해요. */
-  function groundArgs(name, args, texts, prior) {
+  function groundArgs(name, args, texts, prior, ctx) {
+    const y0 = +String((ctx && ctx.today) || '').slice(0, 4) || 0;
     const T = TL(), spec = (T.TOOLS[name] || {}).args || {}, out = {}, miss = [];
     const priorNums = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).match(/\d+/g) || []).forEach(d => priorNums.add(+d)));
     for (const [k, v] of Object.entries(args || {})) {
@@ -321,7 +369,7 @@
       else if (sp.type === 'when') ok = grounded('acq', v, texts);
       else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
-      else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts);
+      else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || (k === 'area' && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
       if (ok) out[k] = v; else miss.push(k);
     }
     return { args: out, miss };
@@ -351,7 +399,7 @@
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))), prior = [];
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today }, async (name, args) => {
-      const g = groundArgs(name, args, texts, prior);
+      const g = groundArgs(name, args, texts, prior, { today: E.today });
       if (g.miss.length) { const o = { ok: false, why: 'ask_user', need: g.miss }; prior.push({ tool: name, r: o }); return o; }
       const res = await T.run({ id: 'c', tool: name, args: g.args }, E); prior.push({ tool: name, r: res }); return res;
     });
@@ -363,24 +411,45 @@
 
   /* ---------- 전체 ---------- */
   /** create({ gw(창구), E(엔진·자료), D(길잡이 자료 — 선택) }) → { route, handle } */
+  /** 실제 AI 연결됨: 서버 창구(시험 코드·기기 번호 있음) + 서버가 live 라고 알려 줌(설정 칸 확인 srvLive 또는 마지막 요청이 실제 AI). 키·코드 없음(nokey·nocode·code)이면 아님 */
+  function gwLive(gw) {
+    if (!gw || !gw.cfg || gw.cfg.on === false || gw.cfg.provider !== 'server') return false;
+    const ad = gw.adapter ? gw.adapter() : null, st = gw.state || {};
+    if (!ad || !ad.ready || !ad.ready(gw.cfg)) return false;
+    if (st.why && { nokey: 1, nocode: 1, code: 1 }[st.why]) return false;
+    return st.srvLive === true || st.live === true;
+  }
   function create(o) {
     const gw = o.gw, E = o.E;
+    const liveOn = () => typeof o.live === 'function' ? !!o.live() : gwLive(gw);
     /** handle(text, hst, info) → Promise<{ msgs, hst, trace } | { fallback: 이유 } | null> */
     async function handle(text, hst, info) {
-      info = info || {};
+      info = Object.assign({}, info || {});
+      if (info.live == null) info.live = liveOn();
       const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
       if (!route(t, hst, info)) return null;
       const G = GC(), T = TL(), live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
+      let P, S, H;
+      /* 종부세 단지 후보 고르기(단추·이름) — 계획 없이 바로 그 단지 공시가격으로(비용 0원) */
+      if (live && hst.goal === 'hold' && (hst.need || []).indexOf('danji') >= 0) {
+        P = { ok: true, provider: 'local', live: false, model: '', tier: '', pick: 'danji', won: 0 }; S = { goal: 'hold', say: '', slots: {}, calls: [] };
+        H = hst; H.changed = []; H.need = [];
+        const c = (hst.cands || []).find(d => flatOf(t).indexOf(flatOf(d.apt)) >= 0 && (!d.dong || flatOf(t).indexOf(flatOf(d.dong)) >= 0)) || (hst.cands || []).find(d => flatOf(t).indexOf(flatOf(d.apt)) >= 0);
+        if (c) { H.dj = Object.assign({}, c, { said: c.apt }); H.cands = null; }
+        else { H.dname = T.danjiText(t, E.A).name || t; H.dj = null; H.texts = (H.texts || []).concat([t]).slice(-8); }
+      } else {
       const pending = live ? { goal: hst.goal, need: hst.need || [], known: Object.keys(hst.slots || {}) } : null;
-      const P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today });
+      P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today });
       if (!P || !P.ok) return { fallback: (P && P.why) || 'fail' };
       const texts = (live ? (hst.texts || []) : []).concat([t]).slice(-8);
-      const S = sanitize(P.plan, [t].concat(live ? hst.texts || [] : []), { today: E.today });
-      if (!S || S.goal === 'none') {
+      S = sanitize(P.plan, [t].concat(live ? hst.texts || [] : []), { today: E.today });
+      const chatOr = async why => {
         if (P.live && gw.chat) { const C = await chatAnswer(gw, E, t, info, hst); if (C.msgs) return C; return { fallback: 'chat:' + C.fallback, trace: S }; }   // v86 실제 AI 상담(도구 왕복)
-        return { fallback: 'none', trace: S };
-      }
-      let H;
+        return { fallback: why, trace: S };
+      };
+      if (!S || S.goal === 'none') return chatOr('none');
+      /* 종부세 상담 중에 새 단지 이름 없이 조건만 말하면('지금 살고 있어요') 계획이 hold 로 와도 이어서 채우기(찾은 단지·공시가격 유지) */
+      if (S.goal === 'hold' && live && hst.goal === 'hold' && !T.danjiText(t, E.A).name) S.goal = S.slots.pub != null && hst.slots && hst.slots.pub != null ? 'correct' : 'fill';
       if (S.goal === 'fill' || S.goal === 'correct') {
         if (!live) return { fallback: 'nopending', trace: S };
         H = hst; H.texts = texts; H.changed = [];
@@ -394,6 +463,11 @@
           if (add.pub == null && ex.money.pub) add.pub = ex.money.pub;
           /* 공시가격을 묻는 중에 금액 하나만 적으면('16억이요') 그 금액 — '시세'라고 하면 쓰지 않음 */
           if (add.pub == null && (H.need || []).indexOf('pub') >= 0 && !/(시세|매매|실거래|호가)/.test(flatOf(t))) { const mm = G.moneys(t); if (mm.length === 1) add.pub = mm[0].v; }
+          /* 계획이 칸을 빠뜨려도 이 문장에 적힌 조건(실제로 사는지·나이·가진 기간)은 직접 읽어요 */
+          const ft = flatOf(t);
+          if (add.resident == null) { if (RES_N.test(ft)) add.resident = 'n'; else if (RES_Y.test(ft)) add.resident = 'y'; }
+          if (add.age == null) { const ag = /(\d{2,3})\s*(세|살)/.exec(t); if (ag && +ag[1] >= 19 && +ag[1] <= 110) add.age = +ag[1]; }
+          if (add.hold_years == null) { const hy = /(\d{1,2})\s*년\s*(째\s*)?(보유|가지|가졌|갖고|됐|넘게)/.exec(t) || /보유\s*(기간\s*)?(\d{1,2})\s*년/.exec(t); if (hy) add.hold_years = +(/^\d+$/.test(hy[1]) ? hy[1] : hy[2]); }
         }
         if (H.goal === 'switch') { if (add.acqp == null && ex.money.acqp) add.acqp = ex.money.acqp; if (!add.acq && (ex.date || ex.endMonth)) add.acq = ex.date || ex.endMonth; }
         if (add.rs_years != null) { delete H.slots.rs; }
@@ -409,12 +483,16 @@
         if (H.goal === 'loan' && (/서울/.test(flatOf(t)) || (ex.region && /^11/.test(ex.region.code)))) H.slots.group = 'reg';
         else if (H.goal === 'loan' && /비규제/.test(flatOf(t))) H.slots.group = 'capfree';
         else if (H.goal === 'loan' && ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); }
-        if (!Object.keys(add).length && !H.slots.group) return { fallback: 'none', trace: S };
+        /* 공시가격을 묻는 중에 단지 이름('은마 34평')을 적으면 그 단지 공시가격으로 */
+        let dnSet = false;
+        if (H.goal === 'hold' && add.pub == null && (H.need || []).indexOf('pub') >= 0) { const dn = T.danjiText(t, E.A); if (dn.name) { H.dname = dn.name; H.dj = null; H.nf = null; dnSet = true; } }
+        if (!Object.keys(add).length && !H.slots.group && !dnSet) return chatOr('none');
       } else {
         H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
         if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시') H.slots.group = 'reg'; }
-        if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name)) return { fallback: 'none', trace: S };
+        if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name)) return chatOr('none');
         if (S.goal === 'hold') { const ex = G.extract(t, { today: E.today }); if (H.slots.pub == null && ex.money.pub) H.slots.pub = ex.money.pub; if (H.slots.pub == null && ex.money.price) H.slots.mkt = ex.money.price; }
+      }
       }
       H.at = Date.now();
       const R = {}, log = [];
@@ -430,7 +508,7 @@
       const vals = {}; Object.keys(R).forEach(k => { if (R[k] && R[k].ok) vals[k] = R[k].value; });
       return { msgs, hst: H, trace: { plan: S, log, provider: P.provider, live: !!P.live, model: P.model || '', tier: P.tier || '', pick: P.pick || '', won: P.won, sent: P.sent, vals } };
     }
-    return { route, handle };
+    return { route, handle, live: liveOn };
   }
 
   /* ---------- 화면(대화 줄 한 칸) ---------- */
@@ -461,7 +539,7 @@
     + '.hy-ai p{margin:0 0 8px;font-size:15px;line-height:1.65;overflow-wrap:anywhere}.hy-ai p:last-child{margin-bottom:0}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf };
+  const API = { create, route, gwLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

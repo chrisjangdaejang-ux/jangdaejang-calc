@@ -135,6 +135,31 @@
     }
     return { segs: segs.slice(0, MAX), more: segs.length > MAX, skipped: sg.skipped, hint: c.hint, tokens: c.tokens.map(x => x.t) };
   }
+  /** 문장에서 단지 이름 부분만(세금·보유·질문 말 빼기): '청담대림이편한세상1차 34평 가지고 있는데 올해 종부세 얼마 나오지?' → '청담대림이편한세상1차'
+      평형('34평'·'84㎡')은 따로 hint(bandHint) — 이름이 없으면 ''. 내 비서 종부세 공시가격 자동 조회(assistant-hybrid·guide.js, engine #162) */
+  const NONAME_P = /^(종부세|종합부동산세|재산세|보유세|양도세|취득세|증여세|세금|얼마|나오|나와|나올|가지고|갖고|가졌|있는데|있어|있습|있나|있고|살고|살아|실거주|거주|세주|세줬|계산|알려|궁금|해줘|해주|공시가|되나|될까|인가|인데)/;
+  const NONAME = /^(올해|금년|내년|후년|이번|대략|대충|정도|내야|낼|가진|보유|보유중|소유|사는|전세|월세|하면|우리|저희|제|내|저|나|집|한채|두채|세채|하나|시세|좀|혹시|그럼|그러면|만약|지금|현재|기준|분|년분|어떻게|매매가|가격)(은|는|이|가|을|를|도|만|요|에|의)?$/;
+  function nameText(t) {
+    const toks = String(t || '').replace(/[?!？！.,，~"'“”‘’()]/g, ' ').split(/\s+/).filter(Boolean), out = [];
+    let hint = null, done = false;
+    for (const w of toks) {
+      const h = bandHint(w); if (h) { hint = hint || h; if (out.length) done = true; continue; }
+      if (done) continue;
+      if (/^\d+(평|평형|㎡|m2|억|천|만|원|세|살|년|월|일|채)/.test(w) || /^\d+$/.test(w) || NONAME_P.test(w) || NONAME.test(w)) { if (out.length) done = true; continue; }
+      if (w.length < 2) { if (out.length) done = true; continue; }
+      out.push(w); if (out.length >= 3) done = true;
+    }
+    return { name: out.join(' '), hint };
+  }
+  /** 이름이 맞는 단지가 없을 때(오타·'1차'처럼 덧붙인 말): mine-core suggestDanji 로 가장 비슷한 단지.
+      한 곳이 뚜렷하면 pick(loose 표시 — 답에 '가장 비슷한 단지로 골랐어요'), 비슷한 곳이 여럿이면 후보(cands). 없으면 null */
+  function loose(groups, q) {
+    const s = M().suggestDanji(groups, q, 6); if (!s.length) return null;
+    const top = s[0], sec = s[1];
+    if (top.s >= 0.8 && (!sec || top.s - sec.s >= 0.2)) return { q, pick: top.d, cands: [], loose: true };
+    const c = s.filter(x => x.s >= Math.max(0.6, top.s - 0.2)).map(x => x.d);
+    return c.length ? { q, pick: null, cands: c.slice(0, 6), loose: true } : null;
+  }
   /** 평형 고르기: 힌트(전용㎡)에 가장 가까운 평형, 없으면 84㎡대(거래가 충분할 때), 아니면 거래 가장 많은 평형 */
   function pickBand(d, hint) {
     const bs = (d && d.bands) || []; if (!bs.length) return '';
@@ -440,7 +465,7 @@
     return { head: `${apt} ${sm.band}`, nums, say, at: sm.at, stale: !!sm.stale };
   }
 
-  const API = { voiceFacts, TOPICS, topic, topicWord, regionOf, regionWord, MAX, ymText, ageText, pctDiff, turnover, winner, monthsBetween, offSeries, chartData, STOP, ALIAS, clean, bandHint, exact, search, segment, resolve, parse, pickBand, keyOf, parseKey, packList, unpackList, target, avgDeal, jeonseOf, summary, shareHead, pctTop };
+  const API = { voiceFacts, TOPICS, topic, topicWord, regionOf, regionWord, MAX, ymText, ageText, pctDiff, turnover, winner, monthsBetween, offSeries, chartData, STOP, ALIAS, clean, bandHint, exact, search, segment, resolve, parse, loose, nameText, pickBand, keyOf, parseKey, packList, unpackList, target, avgDeal, jeonseOf, summary, shareHead, pctTop };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ASK_CORE = API;
 })(typeof self !== 'undefined' ? self : this);

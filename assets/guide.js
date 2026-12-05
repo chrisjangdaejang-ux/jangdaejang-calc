@@ -912,8 +912,46 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const last = log.lastElementChild; if (!noScroll && last && last.scrollIntoView && (painted++ || !o.noScrollFirst)) last.scrollIntoView({ block: 'end', behavior: painted > 1 ? 'smooth' : 'auto' });
     }
     const bot = (t, extra) => LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, extra || {}));
+    /* 재산세·종부세: 공시가격을 묻기 전에 집예보 공시가격 자료에서 찾기(engine #162 — 대표 12/5 09:51 '공시가격 집예보에 있지 않나?').
+       문장 속 단지 이름(ask-core nameText) → 단지 찾기(오타·'1차'도 가장 비슷한 단지 — ask.js find) → 국토교통부 공동주택 공시가격 같은 평형 호별 중간값(assets/gongsi.js).
+       후보가 여럿이면 구·동과 함께 단추로 되묻기(#gsN). 자료가 없으면 지금처럼 공시가격을 물어요(지어내지 않음) */
+    async function gsAuto(IX) {
+      ST.gsDone = 1;
+      const AC = root.JDJ_ASK_CORE, AK = root.JDJ_ASK;
+      if (!AC || !AC.nameText || !AK) return null;
+      const nt = AC.nameText(ST.gsQ || ''), hint = nt.hint || ST.gsHint || null;
+      let d = ST.gsPick || null;
+      if (!d) {
+        if (!nt.name) return null;
+        const res = await Promise.race([(AK.find || AK.ask)(nt.name).catch(() => null), new Promise(r => setTimeout(() => r(null), 6000))]);
+        const sg = res && res.segs ? res.segs.find(x => x.pick || (x.cands || []).length) : null;
+        if (!sg) return null;
+        if (!sg.pick) {
+          ST.gsC = sg.cands.slice(0, 4).map(c => ({ sd: c.sd, code: c.code, dong: c.dong, jibun: c.jibun, apt: c.apt })); ST.gsHint = hint;
+          bot(`‘${nt.name}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요? 고르시면 그 단지 공시가격으로 바로 계산해 드려요.`, { quick: ST.gsC.map((c, i) => ['#gs' + i, `${(regionOf(IX, c.code) || {}).name || ''} ${c.dong} ${c.apt}`.trim()]) });
+          return { ask: 1 };
+        }
+        d = sg.pick;
+      }
+      if (!root.JDJ_GONGSI) await script('assets/gongsi.js?v=4');
+      const GS = root.JDJ_GONGSI; if (!GS) return null;
+      const f = await GS.load(d.code).catch(() => null); if (!f || !f.u) return null;
+      const o = { code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt }; let dflt = false;
+      if (hint && hint.area) o.area = hint.area;
+      else { const b0 = `${d.code}|${d.dong}|${d.jibun}`, rows = f.u[`${b0}|${d.apt}`] || f.u[b0] || []; const top = rows.slice().sort((x, y) => (y[2] || 0) - (x[2] || 0))[0]; if (!top) return null; o.band = top[0]; dflt = true; }
+      const g = GS.pick(f, o); if (!g) return null;
+      ST.a.pub = g.v; ST.from.pub = `집예보 공시가격 자료(${d.apt} ${g.band} 중간값)`;
+      const W = v => GS.man(v), rng = g.lo && g.hi && g.lo !== g.hi ? `층에 따라 ${W(g.lo)}~${W(g.hi)}` : '';
+      const gu = (regionOf(IX, d.code) || {}).name || '';
+      const href = `${BASE}mine/?${d.sd ? 'sd=' + encodeURIComponent(d.sd) + '&' : ''}d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&b=${encodeURIComponent(g.band)}&from=asst`;
+      bot('', { card: { head: `${d.apt} 공시가격 ${W(g.v)}으로 계산할게요`, nums: [{ k: '공시가격(같은 평형 중간값)', v: W(g.v), s: `${g.band}${g.n > 1 ? ` ${g.n.toLocaleString('ko-KR')}호` : ''}${rng ? ' · ' + rng : ''}` }],
+        ex: `${GS.dayKo(g.d) || g.y + '년'} 기준 국토교통부 공동주택 공시가격이에요(${gu ? gu + ' ' : ''}${d.dong} ${d.apt}${dflt ? ` · 평형을 말씀하지 않아 가장 흔한 ${g.band} 기준` : ''}). 우리 집 공시가격이 다르면 알려 주세요.` },
+        links: [{ t: `${d.apt} 단지 정보 보기`, href }, { t: '부동산공시가격알리미에서 확인', href: GS.ALIMI, ext: 1 }], sid: 'prop_tax' });
+      return { ok: 1 };
+    }
     async function think(D, IX) {
       const sc = D.sc.find(x => x.id === ST.id); if (!sc) return;
+      if (sc.id === 'prop_tax' && (ST.a.pub == null || ST.a.pub === '') && ST.gsQ && !ST.gsDone) { let g = null; try { g = await gsAuto(IX); } catch (e) { g = null; } if (g && g.ask) { ST.asked = null; return; } }
       let card = null, Q = null;
       const a = Object.assign({}, ST.a); ['adj', 'oa', 'na'].forEach(k => { if (a[k] === '?') a[k] = null; });
       if (sc.id === 'find_home') {
@@ -976,18 +1014,24 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null });
     let send = send1;
     async function send1(text, qv, qlabel) {
-      if (qv !== undefined && String(qv)[0] === '~') { text = String(qv).slice(1); qv = undefined; }
+      const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
+      if (btn) { text = String(qv).slice(1); qv = undefined; }
       const t = String(text || '').trim(); if (!t && qv === undefined) return;
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX;
       const prev = LOG.slice();
       if (t && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t) }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
+      /* 재산세·종부세 단지 후보 고르기(#gsN) → 그 단지 공시가격으로 계산 */
+      if (qv !== undefined && /^#gs\d$/.test(String(qv)) && ST && ST.gsC) {
+        ST.gsPick = ST.gsC[+String(qv).slice(3)] || null; ST.gsC = null; ST.gsDone = 0;
+        if (ST.gsPick) { await think(D, IX); save(); paint(); return; }
+      }
       /* 혼합 비서(o.hybrid — 내 비서 미리 보기만): 여러 조건·두 단지·금액 여러 개·조건 정정은 계획(언어모델 창구) + 집예보 계산 도구로 먼저.
          못 하면(꺼짐·한도·실패·모르는 문장) null → 아래 자체 경로 그대로(engine #142) */
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, turns: prev.filter(m => m && m.t && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t })) }); } catch (e) { H = null; }
+        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, turns: prev.filter(m => m && m.t && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t })) }); } catch (e) { H = null; }
         LOG.pop();
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
       }
@@ -1016,7 +1060,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           const P = rr ? C().aiPlan(rr, null, D, ctx, t) : null;
           if (P && P.kind === 'off') { bot(P.say || AI_OFF_MSG, { quick: pri4(D) }); ST = null; save(); paint(); return; }
           if (P && P.kind === 'start') {
-            ST = aiStart(P, t, D, ctx, mem); const sc = D.sc.find(x => x.id === ST.id);
+            ST = aiStart(P, t, D, ctx, mem); ST.gsQ = t; const sc = D.sc.find(x => x.id === ST.id);
             bot((P.say ? P.say + ' ' : '') + `‘${sc.t}’ 기준으로 계산해 볼게요.`);
             LOG.push({ who: 'bot', t: '…', typing: 1 }); paint(); LOG.pop();
             await think(D, IX); save(); paint(); return;
@@ -1037,7 +1081,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           ST = null; save(); paint(); return;
         }
         if (s0.r && s0.r.slots && s0.r.slots.region) s0.r.slots.region = regionOf(IX, s0.r.slots.region.code);
-        ST = s0; delete ST.r;
+        ST = s0; delete ST.r; ST.gsQ = t;
         if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region;
         const sc = D.sc.find(x => x.id === ST.id);
         bot(`알겠어요. ‘${sc.t}’ 기준으로 바로 계산해 볼게요.`);

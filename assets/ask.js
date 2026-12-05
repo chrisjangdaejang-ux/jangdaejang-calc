@@ -48,6 +48,13 @@
     }
     return res;
   }
+  /** 내 비서용 단지 찾기: ask 와 같고, 이름이 맞는 단지가 하나도 없으면 가장 비슷한 단지(오타·'1차' 덧붙임 — ask-core loose) */
+  async function find(text) {
+    const res = await ask(text);
+    if (res && res.segs.some(s => s.pick || (s.cands || []).length)) return res;
+    const L = root.JDJ_ASK_CORE.loose ? root.JDJ_ASK_CORE.loose(GROUPS, String(text || '').trim()) : null;
+    return Object.assign({}, res || { skipped: [], tokens: [] }, { segs: L ? [L] : [] });
+  }
 
   /* ---------- 화면 ---------- */
   const CSS = '.jask{margin:0 0 14px;padding:18px;border-radius:18px;background:#F5F4FD;border:1.5px solid #D4D1F5}'
@@ -246,5 +253,5 @@
     pop.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; VOICE = false; q.value = b.dataset.q; run(b.dataset.q); });
     return { run };
   }
-  root.JDJ_ASK = { mount, ask, groups: () => GROUPS, index };
+  root.JDJ_ASK = { mount, ask, find, groups: () => GROUPS, index };
 })(typeof self !== 'undefined' ? self : this);
