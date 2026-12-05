@@ -188,7 +188,7 @@ check('채팅: 길잡이 대화창(mountChat)을 그대로 씀 · 외부 AI 끔(
 check('채팅: 대화 줄은 이 휴대폰 안에만(store — asst-thread.js) · 길잡이는 store 가 있으면 그쪽으로 저장', /store: store/.test(page) && /TH\.save\(LSO, TS\)/.test(page) && /if \(o\.store\) \{/.test(gjs));
 check('길잡이: 옵션이 없으면 예전과 같음(외부 AI 판단 aiOn, 기록 키 jdj_guide_chat)', /const CKx = o\.ck \|\| CK, keep = \(\) => !o\.keep \|\| !!o\.keep\(\), AI = \(\) => !o\.noAI && aiOn\(\);/.test(gjs) && /CK = 'jdj_guide_chat'/.test(gjs));
 check('길잡이: 외부 AI 를 부르는 곳은 모두 AI() 확인 뒤', !/&& aiOn\(\)\) \{/.test(gjs.slice(gjs.indexOf('function mountChat'))) && (gjs.slice(gjs.indexOf('function mountChat')).match(/&& AI\(\)\)/g) || []).length === 2);
-check('채팅: AI 비서임을 처음에 밝힘 · 바깥으로 연락·대신 신청 안 함 · 입력칸 \'무엇이든 물어보세요\'', /저는 AI 비서예요/.test(page) && /바깥으로 연락하거나 대신 신청하지는 않아요/.test(page) && /ph: '무엇이든 물어보세요'/.test(page));
+check('채팅: AI 비서임을 처음에 밝힘 · 바깥으로 연락·대신 신청 안 함 · 입력칸 \'무엇이든 물어보세요\'', /저는 AI 비서예요/.test(page) && /바깥으로 연락하거나 대신 신청하지는 않아요/.test(page) && /ph: '부동산, 무엇이든 물어보세요'/.test(page));
 check('채팅: 메시지마다 기준(at)·이렇게 해 보세요(tip)·버튼(links/ask)', /기준: ' \+ esc\(m\.at\)/.test(page) && /이렇게 해 보세요/.test(page) && /m\.links/.test(page) && /data-qv/.test(page));
 check('채팅: [맞춤 소식 받기]·[그만 받기]·[저장한 내용 지우기] 늘 보이는 칸', /id="subOn">맞춤 소식 받기</.test(page) && /id="subOff" hidden>그만 받기</.test(page) && /id="memClear">저장한 내용 지우기</.test(page) && !/id="mem" hidden/.test(page));
 check('채팅: 메일은 원하는 사람만 — 기존 모닝 브리핑 신청 길', /brief\/subscribe\//.test(page) && /원하는 분만/.test(page));

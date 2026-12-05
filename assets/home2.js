@@ -72,9 +72,9 @@
     m.innerHTML =
       '<section class="h2-ask" aria-labelledby="h2T">'
       + '<p class="h2-hi"><span id="h2Hi">' + esc(greet()) + '</span> · <b>오늘의 집값, 내일의 집예보</b></p>'
-      + '<h1 id="h2T">무엇이든 물어보세요</h1>'
+      + '<h1 id="h2T">부동산, 무엇이든 물어보세요</h1>'
       + '<form class="h2-f" id="h2F" role="search" novalidate><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>'
-      + '<label for="h2Q" style="position:absolute;left:-9999px">질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="단지 이름이나 집 고민">'
+      + '<label for="h2Q" style="position:absolute;left:-9999px">질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="아파트·땅·세금·대출 고민">'
       + '<button type="submit" data-track="home2_ask">묻기</button></form>'
       + '<div class="h2-ex" role="group" aria-label="이렇게 물어보세요">' + EX.map(function (t) { return '<button type="button" data-ex="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
       + '</section>'

@@ -444,9 +444,9 @@ body{background:var(--page)}
   /* ---------- 하나의 대화창(길잡이 — 외부 AI 끔) ---------- */
   var CHAT = G && G.mountChat($('chat'), {
     hybrid: HY ? hybrid : null,
-    force: true, noAI: true, noMiss: true, title: '내 비서', who: '내 비서', noTools: true, days: true, store: store, render: render, ph: '무엇이든 물어보세요',
+    force: true, noAI: true, noMiss: true, title: '내 비서', who: '내 비서', noTools: true, days: true, store: store, render: render, ph: '부동산, 무엇이든 물어보세요',
     head: '<button type="button" class="clr" data-clr="1">대화 지우기</button>',
-    greet: { t: '안녕하세요, 저는 AI 비서예요. 단지 이름이나 집 고민을 무엇이든 물어보세요 — 바로 계산해서 답해 드릴게요. 공개 자료로 계산한 숫자만 보여 드리고, 바깥으로 연락하거나 대신 신청하지는 않아요.',
+    greet: { t: '안녕하세요, 저는 AI 비서예요. 아파트·땅·세금·대출·청약까지 부동산 고민을 무엇이든 물어보세요 — 바로 계산해서 답해 드릴게요. 공개 자료로 계산한 숫자만 보여 드리고, 바깥으로 연락하거나 대신 신청하지는 않아요.',
       quick: [['@sell_when', '언제 팔면 좋을까'], ['@buy_when', '내 집 마련, 언제 살까'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] },
     onTurn: function (fresh, S0) {
       var add = [], cards = fresh.filter(function (m) { return m && m.who === 'bot' && m.card; });

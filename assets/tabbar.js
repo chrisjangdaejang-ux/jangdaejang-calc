@@ -134,7 +134,7 @@
     if (sb) sb.remove();   // 질문 칸이 머리줄 바로 아래에 있으니 머리줄 '찾기'는 하나로(단지 이름도 이 칸에서)
     var w = document.createElement('div'); w.className = 'jai';
     w.innerHTML = '<form role="search" novalidate><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.9L12 18.5l-1.8-5.8L4.5 10.8 10.2 9z"/></svg>' +
-      '<label for="jaiQ" style="position:absolute;left:-9999px">집예보에 물어보기</label><input id="jaiQ" type="search" enterkeyhint="send" autocomplete="off" placeholder="' + (window.matchMedia && matchMedia('(max-width:599px)').matches ? '무엇이든 물어보세요' : '무엇이든 물어보세요 · 예: 현금 3억, 연봉 7천이면 얼마짜리 집까지?') + '">' +
+      '<label for="jaiQ" style="position:absolute;left:-9999px">집예보에 물어보기</label><input id="jaiQ" type="search" enterkeyhint="send" autocomplete="off" placeholder="' + (window.matchMedia && matchMedia('(max-width:599px)').matches ? '부동산, 무엇이든 물어보세요' : '부동산, 무엇이든 물어보세요 · 예: 현금 3억, 연봉 7천이면 얼마짜리 집까지?') + '">' +
       '<button type="submit" data-track="ai_top_ask">물어보기</button></form>';
     function place() { if (hd && hd.parentNode) { if (hd.nextElementSibling !== w) hd.parentNode.insertBefore(w, hd.nextSibling); } else if (!w.parentNode) document.body.insertBefore(w, document.body.firstChild); }
     place(); window.addEventListener('load', place);   // 뒤로 가기 줄(back.js)이 나중에 머리줄 밑에 들어와도 상담 칸이 늘 머리줄 바로 아래
