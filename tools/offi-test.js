@@ -40,6 +40,9 @@ const dr = O.demandRows({ dem: { job: { v: 900.7, at: '202606', c1: 0.01, c3: -0
 check('임대수요: 일자리 있음', [dr[0].k, dr[0].ok, dr[0].value], ['job', true, '901천 명']);
 check('임대수요: 없는 자료는 확인 불가', dr.filter(r => !r.ok).map(r => r.k), ['biz', 'hh', 'sub', 'univ']);
 check('임대수요: 회전(추정) 행', dr.find(r => r.k === 'to').ok, true);
+check('임대수요: 공실률로 오인하지 않음', dr.find(r => r.k === 'to').note.includes('공실률이 아니에요'), true);
+check('공급: 미수집 공고는 전체 공급 0으로 단정하지 않음', O.supplyRows({}, ix)[0].value, '수집된 공고 없음');
+check('공급: 공고 범위 명시', O.supplyRows({}, ix)[0].note.includes('전체 신규 공급량은 아닙니다'), true);
 const sr = O.supplyRows({ sup: { o: 320, apt: 87, rows: [['A', 320, '202707', '오피스텔']] } }, ix);
 check('공급: 오피스텔 공고 합계·목록', [sr[0].value, sr[0].list[0].mv], ['320실·세대', '2027년 7월']);
 check('공급: 생활형숙박시설·인허가 확인 불가', sr.filter(r => !r.ok).map(r => r.k), ['stay', 'permit']);
