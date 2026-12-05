@@ -28,9 +28,10 @@
     if (o.e && o.e.length) out.push({ k: '배정 초등학교', s: 'zone', v: o.e.length > 1 ? `${o.e.join(' · ')} 중 한 곳(공동통학구역)` : o.e[0],
       sub: '교육청 통학구역(학구도) 기준이에요. 해마다 바뀔 수 있어 입학 전 관할 교육지원청에서 다시 확인해 주세요.' });
     else if (F && F.at && F.at.zone) out.push({ k: '배정 초등학교', s: '', v: '공식 통학구역 자료로 정하지 못했어요', sub: ELEM_NOTE });
-    const sch = (a, k, s) => { if (a && a.length) out.push({ k, s, v: a.map(x => `${x[0]} ${mText(x[1])}${opt.compact ? '' : `(걸어서 약 ${walk(x[1])}분)`}`).join(' · ') });
+    const sch = (a, k, s) => { if (a && a.length) out.push({ k, s, v: a.map(x => `${x[0]} 직선 ${mText(x[1])}`).join(' · ') });
       else if (a) out.push({ k, s, v: `직선 ${mText(R.sc || 1500)} 안에 없어요` }); };
     sch(o.sc, '가까운 중학교', 'sc'); sch(o.hs, '가까운 고등학교', 'hs');
+    out.filter(r => r.s === 'sc' || r.s === 'hs').forEach(r => { r.sub = '학교 위치 기준이며, 배정 가능 학교를 뜻하지 않습니다. 입학·전학 기준은 관할 교육지원청에서 확인해 주세요.'; });
     if (o.a) out.push({ k: '학원·교습소', s: 'aca', v: `${mText(A[0])} 안 ${o.a[0].toLocaleString()}곳 · ${mText(A[1])} 안 ${o.a[1].toLocaleString()}곳` });
     if (o.h) out.push({ k: '병원·의원', s: 'hos', v: `${mText(W)} 안 ${o.h[0].toLocaleString()}곳` + (o.h[1] ? ` · 가장 가까운 종합병원 ${o.h[1]}(${mText(o.h[2])})` : ` · ${mText(R.big || 5000)} 안에 종합병원은 없어요`) });
     if (o.p) { const PR = R.park || A;                              // p = [500m 안, 1km 안, 가장 가까운 공원, 거리]
@@ -60,7 +61,7 @@
     if (!o) return '';
     const R = (F && F.r) || {}, A = R.aca || [500, 1000], p = [];
     if (o.e && o.e.length) p.push(`배정 ${o.e.slice(0, 2).join('·')}`);
-    if (o.sc && o.sc.length) p.push(`중학교 ${o.sc[0][0]} ${mText(o.sc[0][1])}`);
+    if (o.sc && o.sc.length) p.push(`인근 중학교 ${o.sc[0][0]} 직선 ${mText(o.sc[0][1])}`);
     if (o.a) p.push(`학원 ${mText(A[1])} 안 ${o.a[1].toLocaleString()}곳`);
     if (o.h) p.push(`병·의원 ${o.h[0].toLocaleString()}곳`);
     if (o.p) p.push(`공원 ${mText(((R.park || A)[1]))} 안 ${o.p[1].toLocaleString()}곳`);
