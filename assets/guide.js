@@ -834,7 +834,7 @@
   const CHAT_CSS = `
 .gchat{max-width:680px;margin:0 auto;padding:6px 16px 0;display:flex;flex-direction:column;min-height:calc(100vh - 140px)}
 .gch-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.gch-hd b{font-size:18px;font-weight:900;margin-right:auto}
-.gch-hd button,.gch-hd a{font:inherit;font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid #D4D1F5;background:#fff;color:#3730A3;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.gch-hd button,.gch-hd a{font:inherit;font-size:13.5px;font-weight:800;min-height:44px;padding:0 12px;border-radius:999px;border:1.5px solid #D4D1F5;background:#fff;color:#3730A3;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .gch-log{flex:1;display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
 .gb{max-width:88%;padding:11px 14px;border-radius:18px;font-size:15.5px;line-height:1.55;word-break:keep-all;white-space:pre-line}
 .gb.me{align-self:flex-end;background:#4338CA;color:#fff;border-bottom-right-radius:6px}
@@ -846,7 +846,7 @@
 .gb.card .mn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.gb.card .mn div{background:#F5F4FD;border-radius:10px;padding:8px}.gb.card .mn small{display:block;font-size:12px;color:#4E5968}.gb.card .mn b{display:block;font-size:15.5px;font-weight:900}
 .gb.card ul{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.gb.card li{padding:5px 0;border-bottom:1px solid #EEF1F5;display:flex;gap:8px}.gb.card li span{margin-left:auto;font-weight:800;white-space:nowrap}
 .gb.card .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.gb.card .ac a{font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;text-decoration:none;display:inline-flex;align-items:center}.gb.card .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}
-.gqk{display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start;max-width:96%}.gqk button{font:inherit;font-size:14px;font-weight:800;min-height:42px;padding:0 14px;border-radius:999px;border:1.5px solid #C9C6F2;background:#fff;color:#3730A3;cursor:pointer}
+.gqk{display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start;max-width:96%}.gqk button{font:inherit;font-size:14px;font-weight:800;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid #C9C6F2;background:#fff;color:#3730A3;cursor:pointer}
 .gch-in{position:sticky;bottom:0;background:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid #EEF1F5;display:flex;gap:8px;z-index:5}
 .gch-in input{flex:1;min-width:0;font:inherit;font-size:16px;min-height:50px;padding:0 14px;border:1.5px solid #D4D1F5;border-radius:14px}.gch-in button{font:inherit;font-weight:800;min-height:50px;padding:0 18px;border:0;border-radius:14px;background:#4338CA;color:#fff;cursor:pointer}
 .gtyping{align-self:flex-start;color:#6B7684;font-size:13px}

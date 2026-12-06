@@ -83,7 +83,7 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
   const as = rd('assistant/index.html');
   check('내 비서 화면: 거래량 부품·지역 목록', /volume-core\.js\?v=2/.test(as) && /asst-volume\.js\?v=1/.test(as) && /HYE\.sggList = /.test(as));
   const sw = rd('sw.js');
-  check('서비스 워커: 새 파일·바뀐 버전', sw.includes("'./assets/volume-core.js?v=2'") && sw.includes("'./assets/asst-volume.js?v=1'") && sw.includes("'./assets/temp-view.js?v=2'") && sw.includes("'./assets/guide.js?v=35'"));
+  check('서비스 워커: 새 파일·바뀐 버전', sw.includes("'./assets/volume-core.js?v=2'") && sw.includes("'./assets/asst-volume.js?v=1'") && sw.includes("'./assets/temp-view.js?v=2'") && sw.includes("'./assets/guide.js?v=36'"));
   const vers = new Set(); (function walk(d) { for (const f of fs.readdirSync(path.join(ROOT, d))) { if (/^(node_modules|\.git|tools)$/.test(f)) continue; const p = path.join(d, f), st = fs.statSync(path.join(ROOT, p)); if (st.isDirectory()) walk(p); else if (/\.(html|js)$/.test(f)) (rd(p).match(/volume-core\.js\?v=\d+/g) || []).forEach(x => vers.add(x)); } })('.');
   check('volume-core.js 버전이 모든 곳에서 같음', vers.size === 1, [...vers]);
   const NEW = rd('assets/volume-core.js') + rd('assets/asst-volume.js');
