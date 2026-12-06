@@ -179,7 +179,15 @@ body{background:var(--page)}
 .disc{font-size:12.5px;color:var(--sub2);line-height:1.65;margin:12px 0 0}
 /* 한 번 누름 버튼 줄(입력창 바로 위 — assets/taskboard.js .tb-qb) */
 #chat .gch-in{flex-wrap:wrap}
-@media(max-width:600px){#chat .gch-log{padding-bottom:150px}#chat .gch-log>*{scroll-margin-bottom:160px}}
+/* 휴대폰 대화 영역(engine #168 ⑤ — 대표 캡처 12/6): 대화창 최소 높이·아래 여백 때문에 답과 아래 안내 사이 큰 빈칸 → 고정 입력 줄 높이만큼만 비움.
+   대화 머리(제목 '내 비서'가 맨 위 머리줄과 겹침)는 한 줄로 줄이고, 입력칸에 글을 쓰는 동안(키보드)엔 한 번 누름 단추 줄을 접어 대화를 더 보이게 */
+@media(max-width:600px){#chat .gchat{min-height:0}#chat .gch-log{padding-bottom:0}#chat .gch-log>*{scroll-margin-bottom:150px}
+  .wrap{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  #chat .gch-hd{margin:2px 0 6px}#chat .gch-hd b{font-size:15px}
+  #chat .gch-in:focus-within .tb-qb{display:none}
+  .disc{margin:8px 0 0}}
+.disc summary{cursor:pointer;font-weight:800;color:var(--sub);min-height:44px;display:flex;align-items:center}
+.disc[open] summary{min-height:36px}
 .tools{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tools button.tk{background:#FFFBF2;border-color:#F5C77E;color:#8A4B00}
 [hidden]{display:none!important}
@@ -283,7 +291,7 @@ body{background:var(--page)}
       </div>
     </aside>
   </div>
-  <p class="disc">숫자는 모두 공개 자료(국토교통부 실거래 공개 자료·한국부동산원·한국은행·청약홈·정부와 지자체 보도자료)에 있는 값을 그대로 보여 드려요. 자료를 받지 못한 날은 '거래 0건'이 아니라 '자료 없음(수집 실패)'으로 따로 알려 드려요. 대화 내용과 고른 내용은 이 휴대폰 안에만 저장되고(대화는 최근 500개·180일) 서버로 보내지 않아요. [대화 지우기]로 언제든 지울 수 있어요. 정보 안내이고 투자 권유가 아니에요. 계약·세금·대출은 전문가와 꼭 확인하세요.</p>
+  <details class="disc"><summary>숫자 출처·저장 안내</summary>숫자는 모두 공개 자료(국토교통부 실거래 공개 자료·한국부동산원·한국은행·청약홈·정부와 지자체 보도자료)에 있는 값을 그대로 보여 드려요. 자료를 받지 못한 날은 '거래 0건'이 아니라 '자료 없음(수집 실패)'으로 따로 알려 드려요. 대화 내용과 고른 내용은 이 휴대폰 안에만 저장되고(대화는 최근 500개·180일) 서버로 보내지 않아요. [대화 지우기]로 언제든 지울 수 있어요. 정보 안내이고 투자 권유가 아니에요. 계약·세금·대출은 전문가와 꼭 확인하세요.</details>
 </main>
 <footer class="foot">★ <span data-site-name></span> · <a href="../">홈</a></footer>
 
