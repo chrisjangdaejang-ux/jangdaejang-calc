@@ -341,7 +341,7 @@ body{background:var(--page)}
   };
 
   /* ---------- 비서가 먼저 보내는 메시지 모양 ---------- */
-  var KTAG = { hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'], brief: ['tr', '오늘 브리핑'] };
+  var KTAG = { hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'], insight: ['tr', '시장 분석'], brief: ['tr', '오늘 브리핑'] };
   function msgHtml(m, push) {
     var k = KTAG[m.kind] || ['of', '소식'];
     return '<div class="gb bot am"><span class="k ' + k[0] + '">' + esc(k[1]) + (push ? ' · 알림' : '') + '</span><h3>' + esc(m.head) + '</h3>'
@@ -732,10 +732,7 @@ body{background:var(--page)}
         if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: A.opener(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
         if (TH.seenAdd) TH.seenAdd(TS.meta, rows.reduce(function (a, r) { return a.concat(r.ids || [], r.am ? [r.id] : []); }, []));
         CHAT.push(rows);
-      } else if (!TH.has(log, 'hello@' + TODAY) && MSGS.length) {
-        /* 새로 바뀐 소식이 없으면 짧게 한 줄만(하루 한 번) — 같은 소식을 다시 보여 주지 않음(engine #168 ④) */
-        CHAT.push([{ who: 'bot', hello: 1, t: A.opener([]), id: 'hello@' + TODAY, at: Date.now() }]);
-      }
+      } // 새 정보가 없거나 알림으로 이미 받은 경우 빈 인사말을 추가하지 않음(#132).
       if (TH.seenMirror) TH.seenMirror(TS.meta);
       drawMem(); drawTasks(); drawQuick();
       MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
