@@ -56,7 +56,30 @@ check('재건축 이슈 묶음 2곳 + 지역 송파구', B && B.n === 2 && B.rg 
 check('전세 이슈 지역 서울', its[1].rg === '서울', its[1]);
 check('종부세 → 세금', (its.find(x => /종부세/.test(x.t)) || {}).k === '세금');
 check('청약 이슈 지역 수도권', (its.find(x => x.k === '청약') || {}).rg === '수도권');
-check('설명(why)은 집예보 문장(기사 제목 문장 아님)', its.every(x => x.why && x.why.indexOf(x.t.slice(0, 10)) < 0 && /소식이에요\.$/.test(x.why)));
+check('설명(why)은 집예보 문장(기사 제목을 옮기지 않음)·요로 끝남', its.every(x => x.why && x.why.indexOf(x.t.slice(0, 10)) < 0 && /요\.$/.test(x.why)), its.map(x => x.why));
+/* 대표 12/7 순위 품질: 같은 사건만 묶기 · 행사·시상·홍보 제외 · 전국 영향 큰 종류 가중 · 이슈마다 핵심 숫자·의미 한 줄 */
+const Q = [
+  item('경기 아파트 전세 매물 1년 새 33% 급감… 세입자 주거 불안 심화', '가일보', pd('2026-12-05T10:00:00+09:00')),
+  item('경기 전세 매물 33% 급감, 세입자 불안 커져', '나경제', pd('2026-12-05T11:00:00+09:00')),
+  item('서울 아파트 전세 갱신분 3만4천건 내년 만기…보증금 1.7억↑', '다뉴스', pd('2026-12-06T10:00:00+09:00')),
+  item('인천 오피스텔 전세 사기 피해자 지원 확대', '라방송', pd('2026-12-06T10:00:00+09:00')),
+  item('전세 대출 보증 비율 하향…세입자 이자 부담', '마투데이', pd('2026-12-06T12:00:00+09:00')),
+  item('경기도, 전세사기 예방에 앞장선 공인중개사 20명 시상', '바신문', pd('2026-12-06T10:00:00+09:00')),
+  item('시흥시, 재건축·재개발 정비사업 아카데미 남부권 전문과정 마무리', '사뉴스', pd('2026-12-06T10:00:00+09:00')),
+  item('분양 가뭄 길어진 세종…새 아파트 귀해진 시장에 ‘세종스마트시티 엘 수자인’ 2,191가구 분양', '아경제', pd('2026-12-06T10:00:00+09:00')),
+  item('분양 가뭄 세종 ‘세종스마트시티 엘 수자인’ 2191가구 분양', '자일보', pd('2026-12-06T11:00:00+09:00')),
+  item('스트레스 DSR 3단계 확대, 주담대 한도 더 줄어든다', '차뉴스', pd('2026-12-06T10:00:00+09:00')),
+  item('주담대 한도 더 줄어든다…스트레스 DSR 3단계 확대', '카뉴스', pd('2026-12-06T11:00:00+09:00'))
+].join('\n');
+const NQ = NC.build(NC.parseRss('<rss>' + Q + '</rss>'), NOW).items;
+check('흔한 낱말(전세)만 같은 다른 사건은 따로 — 경기 매물 묶음 2곳', (NQ.find(x => /매물/.test(x.t)) || {}).n === 2 && NQ.filter(x => /전세/.test(x.t)).length >= 3, NQ.map(x => [x.n, x.t]));
+check('행사·시상·교육 기사 제외', !NQ.some(x => /시상|아카데미/.test(x.t)));
+check('전국 영향 큰 대출 이슈가 같은 2곳인 지역 분양 홍보보다 앞', NQ.findIndex(x => x.k === '대출') < NQ.findIndex(x => /수자인/.test(x.t)), NQ.map(x => [x.k, x.n, x.t]));
+const wq = t => (NQ.find(x => x.t.indexOf(t) >= 0) || {}).why || '';
+check('why: 핵심 숫자·방향(경기 전세 매물 33% 줄었다는)', /경기 전세 매물이 33% 줄었다는 소식이에요\. 전세 구하기가/.test(wq('매물')), wq('매물'));
+check('why: 대출 한도 줄어든다는 + 빌릴 수 있는 돈', /대출 한도가 줄어든다는 소식이에요\. 집 살 때 빌릴 수 있는 돈이 줄 수 있어요/.test(wq('DSR')), wq('DSR'));
+check('why: 보증금 1.7억 올랐다는', /보증금이 1\.7억 올랐다는/.test(wq('갱신분')), wq('갱신분'));
+check('why: 부정·전망 제목은 의견 기사라고만', /전망·의견 기사예요/.test(NC.whyOf('시장', '서울', '"서울 집값 하락 전환 아니다"…전문가가 꼽은 내년 부동산 반전 시점')));
 check('필드: id·t·src·u(https)·d·k·rg·n·why', its.every(x => x.id && x.t && x.src && /^https:\/\//.test(x.u) && /^\d{4}-\d\d-\d\d$/.test(x.d) && x.k && typeof x.rg === 'string' && x.n >= 1 && x.why));
 check('win = [금요일, 오늘]', N.win[0] === '2026-12-04' && N.win[1] === '2026-12-07', N.win);
 check('같은 이슈는 다시 모아도 같은 id(재실행·순서 무관)', NC.build(raw.slice().reverse(), NOW).items.find(x => x.k === '대출').id === its[0].id);
@@ -162,7 +185,7 @@ check('알림용 표시(f)는 내 집·집 살 계획·가점·관심 주제만(
 const BASE = { apt: '잠실엘스', band: '84㎡대', p: 250000, at: '202611', gs: 180000, gy: 2026, t26: 6123000, t27: 7000000 };
 const mb = A.proactive(Object.assign({}, ctxC, { base: BASE }));
 const sim = mb.find(m => m.ty === 'sim');
-check('비슷한 가격대 카드: 잠실엘스 84㎡대 시세 기준 ±15% 같은 평형대', sim && /잠실엘스 84㎡대 시세\(25억 원\)와 비슷한 가격대/.test(sim.head) && /시험래미안 26억 원\(신고가\)/.test(sim.body) && /시험대단지/.test(sim.body) && !/시험파크/.test(sim.body), sim);
+check('비슷한 가격대 카드: 잠실엘스 84㎡대 시세 기준 ±15% 같은 평형대', sim && /잠실엘스 84㎡대 시세\(25억 원\)와 비슷한 가격대/.test(sim.head) && /시험래미안 26억 원\(신고가/.test(sim.body) && /시험대단지/.test(sim.body) && !/시험파크/.test(sim.body), sim);
 check('비슷한 가격대 카드: 단지 비교·미래가치 링크', sim && sim.links.some(l => l.href === 'ask/') && sim.links.some(l => l.href === 'value/'));
 const tx = mb.find(m => m.kind === 'tax');
 check('세금 미리 보기: 1세대 1주택이라면 종부세 2026·2027(하한) + [내 경우로 계산]', tx && /1세대 1주택이라면 종부세 2026년분 약 612만 원/.test(tx.head) && /2027년분은 약 700만 원\(국회 통과 개정법으로 본 하한/.test(tx.body) && tx.links[0].t === '내 경우로 계산' && tx.links[0].href === 'tax/', tx);
@@ -171,6 +194,11 @@ check('비슷한 가격대 카드가 있으면 거래 카드는 2개(아침 소�
 check('순서: 핫이슈 → 거래·비슷한 가격대 → 세금 → 내 단지·지역 → 금리', (k => k.lastIndexOf('hot') < k.indexOf('deal') && k.lastIndexOf('deal') < k.indexOf('tax') && k.indexOf('tax') < k.indexOf('today') && k.indexOf('today') < k.indexOf('rate'))(mb.map(m => m.kind)), mb.map(m => m.kind));
 check('공시가격·시세 없으면 세금·비슷한 가격대 카드 없음(지어내지 않음)', !A.proactive(Object.assign({}, ctxC, { base: { apt: '잠실엘스', band: '84㎡대' } })).some(m => m.kind === 'tax' || m.ty === 'sim'));
 check('모든 소식 카드 끝에 이어질 질문', mb.filter(m => /^(hot|deal|tax|today)$/.test(m.kind)).every(m => (m.ask || []).length >= 1), mb.map(m => [m.kind, (m.ask || []).length]));
+
+
+const BS = Object.assign({}, BASE, { code: '11710', sim: [{ ty: 'hi', g: '11650', gn: '서초구', a: '시험반포', b: '84㎡대', ar: 84.9, p: 265000, dt: '20261120', pm: 250000, up: 6 }, { ty: 'drop', g: '11440', gn: '마포구', a: '시험마포', b: '84㎡대', ar: 84.9, p: 230000, dt: '20261111', m2: 270000, dr: -14.8 }] });
+const sim2 = A.proactive(Object.assign({}, ctxC, { news: Object.assign({}, N, { deals: [] }), base: BS })).find(m => m.ty === 'sim');
+check('7일 거래가 없어도 같은 시·도 최근 신고가·하락(race)으로 비슷한 가격대 카드', sim2 && /서초구 시험반포 26억 5,000만 원\(신고가 11\/20\)/.test(sim2.body) && /마포구 시험마포 23억 원\(최근 3개월 중간값, 2년 최고보다 14\.8% 낮음\)/.test(sim2.body) && /최근 30일 신고가/.test(sim2.at), sim2);
 
 console.log(`핫이슈 시험: 통과 ${pass} · 실패 ${fail}`);
 if (fail) process.exitCode = 1;

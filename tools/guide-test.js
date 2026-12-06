@@ -313,9 +313,9 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
   const top = SV.ctx.gdTop(7, 10);
   check('서버: 띄어쓰기만 다른 문장은 한 줄로 셈(빈도순)', top.total === 3 && top.top[0].n === 2, top);
   check('서버: 운영자가 아니면 gdAdmin 거절', SV.post({ action: 'gdAdmin' }).ok === false);
-  const before = SV.mails.length; SV.ctx.gdWeekLine(new Date()); const m = SV.mails[SV.mails.length - 1];
+  const before = SV.mails.length; SV.ctx.gdWeekLine(new Date('2026-11-30T07:10:00+09:00')); const m = SV.mails[SV.mails.length - 1];   // 시험 시각(가짜 시트 기록 시각)으로 — 실제 오늘로 부르면 7일이 지나 0건(2026-12-07 발견)
   check('서버: 주간 한 줄 메일 1통(건수·많이 나온 말)', SV.mails.length === before + 1 && /못 알아들은 고민 3건/.test(m.body || m) , m);
-  SV.ctx.gdWeekLine(new Date());
+  SV.ctx.gdWeekLine(new Date('2026-11-30T07:10:00+09:00'));   // 시험 시각(가짜 시트 기록 시각)과 같은 날 — 실제 오늘 날짜로 부르면 7일이 지나 0건(2026-12-07 발견)
   check('서버: 같은 주에는 다시 안 보냄', SV.mails.length === before + 1);
 }
 
@@ -626,7 +626,7 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
   check('서버: 이상한 값은 거절', SV.post({ action: 'gdFb', s: 'x<y', v: 5, pv: 1 }).ok === false);
   const fs2 = SV.ctx.gdFbSum(7);
   check('서버: 시나리오별 👍·👎·비율', fs2.length === 2 && fs2[0].s === 'budget' && fs2[0].up === 1 && fs2[0].down === 1 && fs2[0].rate === 50, fs2);
-  SV.ctx.gdWeekLine(new Date());
+  SV.ctx.gdWeekLine(new Date('2026-11-30T07:10:00+09:00'));   // 시험 시각(가짜 시트 기록 시각)과 같은 날 — 실제 오늘 날짜로 부르면 7일이 지나 0건(2026-12-07 발견)
   check('서버: 주간 한 줄에 만족도', /만족도 👍2 👎1/.test((SV.mails[SV.mails.length - 1] || {}).body || ''), SV.mails[SV.mails.length - 1]);
   check('운영자 화면: 만족도 표', /답 만족도/.test(read('solve/admin/index.html')));
 }

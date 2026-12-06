@@ -43,35 +43,52 @@ const RE_KEEP = /(부동산|아파트|주택|집값|전세|월세|청약|분양|
 const RE_DROP = /(\[포토\]|\[사진\]|\[영상\]|\[인사\]|\[부고\]|부고|인사\s*발령|\[광고\]|\[AD\]|모델하우스\s*오픈|견본주택\s*오픈|분양\s*광고|운세|날씨|\[카드뉴스\]|\[그래픽\]|\[표\]|\[게시판\]|\[알림\])/i;
 
 /* ---------- 같은 이슈 묶기 ---------- */
+const SIDO_ALL = new Set(['서울', '경기', '인천', '부산', '대구', '광주', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주', '경기도', '서울시']);
 const norm = t => String(t || '').replace(/\[[^\]]*\]|【[^】]*】|<[^>]*>|\([^)]*\)/g, ' ').replace(/["'“”‘’…·,.!?:;~\-–—|/]/g, ' ').replace(/\s+/g, ' ').trim();
-const STOP = new Set(['단독', '속보', '종합', '오늘', '이번', '올해', '내년', '정부', '관련', '위해', '대한', '이후', '사실', '것으로', '있다', '없다', '한다', '했다', '된다', '어디', '얼마']);
-function words(t) { return norm(t).split(' ').map(w => w.replace(/(은|는|이|가|을|를|에|의|도|로|으로|과|와|에서|까지|부터|만)$/, '')).filter(w => w.length >= 2 && !STOP.has(w)); }
+const STOP = new Set(['단독', '속보', '종합', '오늘', '이번', '올해', '내년', '정부', '관련', '위해', '대한', '이후', '사실', '것으로', '있다', '없다', '한다', '했다', '된다', '어디', '얼마', '다음주', '이번주', '주간', '전망', '분석', '시장', '부동산360']);
+/* 같은 사건 묶기(대표 12/7 — '전세' 같은 흔한 낱말만 같아서 여러 기사가 한 이슈로 묶이던 것 고침): 흔한 부동산 낱말·지역 이름은 '핵심어'에서 빼고,
+   핵심어(숫자·고유한 낱말) 2개 이상 겹치거나 제목 글자 겹침이 아주 높을 때만 같은 이슈 */
+const GENERIC = new Set(['부동산', '아파트', '주택', '집값', '전세', '월세', '매매', '매물', '가격', '시세', '분양', '청약', '대출', '세입자', '집주인', '상승', '하락', '거래', '시장', '서울', '경기', '인천', '수도권',
+  '지방', '전국', '지역', '단지', '가구', '세대', '정책', '규제', '정부', '투자', '내집', '마련', '아파트값', '전셋값', '매매가', '불안', '심화', '급감', '급증', '증가', '감소', '우려', '영향', '효과', '전문가', '이유', '때문', '최고', '최저', '역대']);
+function words(t) { return norm(t).split(' ').map(w => w.replace(/(은|는|이|가|을|를|에|의|도|로|으로|과|와|에서|까지|부터|만|째)$/, '')).filter(w => w.length >= 2 && !STOP.has(w)); }
+const core = t => [...new Set(words(t).filter(w => !GENERIC.has(w) && !SIDO_ALL.has(w)))];
 function bigrams(t) { const s = norm(t).replace(/\s/g, ''), b = new Set(); for (let i = 0; i < s.length - 1; i++) b.add(s.slice(i, i + 2)); return b; }
 function sim(a, b) {
   const A = a._b || (a._b = bigrams(a.t)), B = b._b || (b._b = bigrams(b.t));
   let x = 0; A.forEach(g => { if (B.has(g)) x++; });
-  const jac = x / Math.max(1, A.size + B.size - x), cov = x / Math.max(1, Math.min(A.size, B.size));
-  const wa = a._w || (a._w = words(a.t)), wb = b._w || (b._w = words(b.t));
-  const wx = wa.filter(w => wb.indexOf(w) >= 0).length;
-  return Math.max(jac, cov * 0.75, wx >= 3 ? 0.5 : wx >= 2 && Math.min(wa.length, wb.length) <= 4 ? 0.42 : 0);
+  const jac = x / Math.max(1, A.size + B.size - x);
+  const ca = a._c || (a._c = core(a.t)), cb = b._c || (b._c = core(b.t));
+  const cx = ca.filter(w => cb.indexOf(w) >= 0 || cb.some(v => v.length >= 3 && w.length >= 3 && (v.indexOf(w) >= 0 || w.indexOf(v) >= 0))).length;
+  if (jac >= 0.55) return 1;
+  if (cx >= 2 && jac >= 0.2) return 0.9;
+  if (cx >= 3) return 0.8;
+  if (cx >= 1 && jac >= 0.4) return 0.6;
+  return 0;
 }
-const SAME = 0.4;
-/** items(날짜 순) → [[item...]] 같은 이슈끼리 */
+const SAME = 0.6;
+/** items(날짜 순) → [[item...]] 같은 이슈끼리 — 묶음의 첫 기사(대표)와 비교(사슬처럼 번지지 않게) */
 function cluster(items) {
   const groups = [];
   items.forEach(it => {
     let best = null, bv = 0;
-    groups.forEach(g => { const v = Math.max(...g.slice(0, 6).map(x => sim(it, x))); if (v > bv) { bv = v; best = g; } });
+    groups.forEach(g => { const v = Math.max(sim(it, g[0]), g.length > 1 ? Math.min(sim(it, g[1]), sim(it, g[0]) + 0.3) : 0); if (v > bv) { bv = v; best = g; } });
     if (best && bv >= SAME) best.push(it); else groups.push([it]);
   });
   return groups;
 }
+/* 행사·시상·교육·홍보성 기사는 이슈에서 뺌(대표 12/7: 지역 시상식·아카데미가 상위에 오르던 것) */
+const RE_EVENT = /(시상|수상|표창|아카데미|교육\s*과정|전문과정|과정\s*마무리|세미나|설명회|포럼|간담회|협약|MOU|업무\s*협약|봉사|기부|후원|캠페인|박람회|개최|행사|기념식|발대식|위촉|선정\s*기념|홍보대사|이벤트|경품|오픈\s*하우스|견본주택\s*(개관|오픈)|모델하우스|분양\s*홍보|\[분양\]|\[분양\s*단신\]|\[신규\s*분양\])/i;
+/* 단지 하나를 띄우는 분양 홍보(따옴표 단지 이름 + 분양, 정책 낱말 없음) — 순위만 낮춤 */
+const isPromo = t => /[‘'"“][^’'"”]{2,30}[’'"”]/.test(t) && /(분양|공급|청약)/.test(t) && !/(정부|국토부|대책|규제|대출|세금|전국\s*\d)/.test(t);
+/* 전국에 영향이 큰 종류에 가중(집값 흐름·대출·세금·공급 정책), 시·군 한 곳 소식은 낮춤 */
+const KW = { '대출': 1.6, '세금': 1.5, '정책': 1.5, '시장': 1.4, '공급': 1.3, '전세': 1.15, '청약': 1.0, '재건축': 1.0, '교통': 1.0, '기타': 0.7 };
+function weight(k, rg, t) { const wide = !rg || rg === '전국' || rg === '수도권' || rg === '서울'; return (KW[k] || 1) * (wide ? 1 : SIDO_ALL.has(rg) ? 0.85 : 0.6) * (isPromo(t) ? 0.4 : 1); }
 
 /* ---------- 종류·지역 ---------- */
 const KINDS = [
   ['대출', /(대출|DSR|LTV|DTI|주담대|가계부채|스트레스\s*금리|디딤돌|보금자리|신생아\s*특례|금리)/i],
   ['세금', /(종부세|종합부동산세|양도세|양도소득세|취득세|재산세|보유세|세제|세율|과세|공시가격|공시지가|비과세|중과)/],
-  ['청약', /(청약|입주자\s*모집|특별공급|특공|무순위|줍줍|당첨|분양가)/],
+  ['청약', /(청약|입주자\s*모집|특별공급|특공|무순위|줍줍|당첨|분양가|분양(?!권))/],
   ['전세', /(전세|월세|임대차|보증금|깡통|역전세|세입자|임차인)/],
   ['재건축', /(재건축|재개발|정비사업|정비구역|리모델링|신속통합|모아타운|조합|분담금|안전진단)/],
   ['교통', /(GTX|지하철|철도|노선|개통|역세권|트램|광역교통|도로)/i],
@@ -87,6 +104,7 @@ const GU_SHORT = SEOUL_GU.map(g => [g, g.replace(/구$/, '')]).filter(([g, s]) =
 /** 제목에 지역 이름이 있을 때만: 구체적인 곳(시·군·구) > 시·도 > '전국' — 없으면 '' */
 function regionOf(t) {
   t = String(t || '');
+  if (/전국\s*\d/.test(t)) return '전국';
   for (const g of SGG) if (t.indexOf(g) >= 0) return g === '세종시' ? '세종' : g;
   for (const [g, s] of GU_SHORT) if (new RegExp(`(^|[^가-힣])${s}(\\s|$|[^가-힣])`).test(t) || t.indexOf(s + '·') >= 0 || t.indexOf('·' + s) >= 0) return g;
   for (const s of SIDO) if (t.indexOf(s) >= 0) return s;
@@ -106,7 +124,57 @@ const WHY = {
   '시장': '집값·거래 흐름에 관한 소식이에요.',
   '기타': '부동산 관련 소식이에요.'
 };
-function whyOf(k, rg) { return (rg && rg !== '전국' ? `${rg} — ` : '') + (WHY[k] || WHY['기타']); }
+/* 이슈마다 한 줄(대표 12/7 — 종류 설명만이던 것): 제목에 있는 사실(누가·무엇이·숫자·오름/내림)만 우리 말로 다시 쓰고 + 나에게 뜻하는 것 한마디.
+   기사 문장을 옮기지 않아요 — 낱말을 골라 '무엇이 숫자 만큼 늘었/줄었다는 소식' 틀로만. 모르면 종류 설명으로 */
+const SUBJ = [[/전세\s*(매물|물건)/, '전세 매물'], [/전세\s*갱신|갱신\s*(계약|분)/, '전세 재계약'], [/전세\s*사기/, '전세 사기'], [/(전셋값|전세\s*(가격|값|가|보증금))/, '전셋값'], [/(월세|임대료)/, '월세'],
+  [/(대출\s*한도|주담대\s*한도|한도)/, '대출 한도'], [/(주담대|주택담보대출|DSR|LTV)/i, '주택담보대출 규제'], [/(금리)/, '대출 금리'], [/(공시가격)/, '공시가격'], [/(종부세|종합부동산세|보유세|재산세)/, '보유세'], [/(양도세)/, '양도세'], [/(취득세)/, '취득세'],
+  [/(미분양)/, '미분양'], [/(분양\s*물량|청약|분양)/, '분양'], [/(입주\s*물량|입주)/, '입주 물량'], [/(공급|인허가|착공)/, '주택 공급'], [/(재건축|재개발|정비사업)/, '재건축·재개발'],
+  [/(거래량|거래\s*건수|매매\s*건수)/, '거래량'], [/(신고가)/, '신고가 거래'], [/(집값|아파트값|매매가|아파트\s*가격|매매\s*가격|가격지수)/, '집값'], [/(보증금)/, '보증금'], [/(전세)/, '전셋값'], [/(납부액|세액)/, '내는 세금']];
+const DOWN = /(급감|감소|줄|축소|꺾|하락|내림|내려|떨어|둔화|위축|약세|마이너스|↓)/, UP = /(급증|증가|늘|확대|상승|올라|오른|오름|↑|강세|치솟|뛰|최고)/;
+const NEG = /(아니다|아냐|않는다|않아|않을|글쎄|\?\s*$)/, FUT = /(든다|된다|는다|ㄴ다|할\s|예정|전망|추진|검토|방침|내년|앞둔)/;
+const NUM = /\d[\d,.]*\s*(?:%p|%|만\s*\d*천?\s*(?:건|가구|세대)|천\s*(?:건|가구|세대)|건|가구|세대|억\s*\d*천?\s*만?\s*원?|억|만\s*원|곳|배)/g;
+const IMPL = {
+  '전세': { down: '전세 구하기가 더 어려워지고 보증금이 오를 수 있어요.', up: '재계약·이사 때 보증금 부담이 커질 수 있어요.', '': '전세 재계약·이사 계획이 있으면 챙겨 볼 소식이에요.' },
+  '시장': { down: '흐름이 바뀌는 신호인지 지켜볼 때예요 — 한두 주 숫자로 단정하긴 일러요.', up: '살 계획이 있으면 가격 부담이 커질 수 있어요.', '': '내 관심 지역 숫자와 함께 보면 좋아요.' },
+  '대출': { down: '집 살 때 빌릴 수 있는 돈이 줄 수 있어요.', up: '빌릴 수 있는 돈이나 이자가 달라질 수 있어요.', '': '대출 한도·이자가 달라질 수 있어요.' },
+  '세금': { down: '내는 세금이 줄 수 있어요.', up: '집을 가진 분은 내는 세금이 늘 수 있어요.', '': '집을 가진 분은 내는 세금이 달라질 수 있어요.' },
+  '청약': { '': '청약 기회예요 — 자격·가점을 미리 확인해 두세요.' },
+  '공급': { down: '앞으로 들어올 집이 줄면 전세·매매 값을 밀어 올릴 수 있어요.', up: '들어올 집이 늘면 그 주변 전세·매매 값이 눌릴 수 있어요.', '': '앞으로 들어올 집 수는 전세·매매 값에 영향을 줘요.' },
+  '재건축': { '': '그 단지·동네 재건축 속도와 분담금에 영향을 줄 수 있어요.' },
+  '교통': { '': '역·노선 가까운 동네 집값에 영향을 줄 수 있어요 — 단계(검토·확정·착공)를 확인하세요.' },
+  '정책': { '': '규칙이 바뀌면 사고팔 때 조건이 달라질 수 있어요.' },
+  '기타': { '': '내 상황에 해당하는지 원문에서 확인해 보세요.' }
+};
+const KSUBJ = { '전세': /(전세|전셋값|월세|보증금)/, '시장': /(집값|거래량|신고가)/, '대출': /(한도|금리)/, '세금': /(세|공시가격)/, '공급': /(공급|입주|분양|미분양)/ };
+const iga = w => (c => c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '이' : '가')(String(w).charCodeAt(String(w).length - 1));
+const PRICE = /(값|금리|공시가격|집값|세금|보증금)$/;
+function verbOf(f, last) {
+  const pr = PRICE.test(f.subj);
+  if (/규제$/.test(f.subj)) { const w = f.dir === 'down' ? '완화' : '강화'; return !last ? w + '되고' : f.fut ? w + '된다는' : w + '됐다는'; }
+  if (!last) return f.dir === 'down' ? (pr ? '내리고' : '줄고') : (pr ? '오르고' : '늘고');
+  if (f.fut) return f.dir === 'down' ? (pr ? '내린다는' : '줄어든다는') : (pr ? '오른다는' : '늘어난다는');
+  return f.dir === 'down' ? (pr ? '내렸다는' : '줄었다는') : (pr ? '올랐다는' : '늘었다는');
+}
+/** 제목에 있는 사실만으로 한 줄: '서울 집값이 내리고, 전세가 올랐다는 소식이에요. (나에게 뜻하는 것)' — 부정·물음·전망 제목은 '의견·전망 기사' */
+function whyOf(k, rg, t) {
+  t = String(t || '').replace(/\[[^\]]*\]/g, ' ');
+  const where = rg ? rg + ' ' : '';
+  const parts = t.split(/,(?!\d)|[…·|]|\.\.\./).map(x => x.trim()).filter(Boolean), facts = [];
+  parts.forEach(p => {
+    const hit = SUBJ.find(([rx]) => rx.test(p)); if (!hit || facts.some(f => f.subj === hit[1])) return;
+    const d = DOWN.test(p), u = UP.test(p);
+    facts.push({ subj: hit[1], dir: d && !u ? 'down' : u && !d ? 'up' : '', fut: FUT.test(p), nums: (p.match(NUM) || []).map(x => x.replace(/\s+/g, '')).slice(0, 2) });
+  });
+  const I = IMPL[k] || IMPL['기타'];
+  if (!facts.length) return (where ? `${rg} — ` : '') + (WHY[k] || WHY['기타']);
+  if (NEG.test(t) && !facts.some(f => f.dir && !NEG.test(f.subj)) || NEG.test(t) && /(아니다|아냐|않)/.test(t)) return `${where}${facts[0].subj} 흐름을 두고 나온 전망·의견 기사예요 — 사실 확정이 아니라 한 가지 시각이에요. ${I[''] || IMPL['기타']['']}`;
+  const dirs = facts.filter(f => f.dir).slice(0, 2), topic = facts.find(f => !f.dir);
+  const main = dirs.find(f => KSUBJ[k] && KSUBJ[k].test(f.subj)) || (KSUBJ[k] ? null : dirs[0]);
+  const impl = (main && I[main.dir]) || I[''] || IMPL['기타'][''];
+  if (!dirs.length) { const nn = (t.match(NUM) || []).map(x => x.replace(/\s+/g, '')).slice(0, 2); return `${where}${facts[0].subj} 소식이에요${nn.length ? `(제목 속 숫자 ${nn.join('·')})` : ''}. ${impl}`; }
+  const body = dirs.map((f, i) => `${f.subj}${iga(f.subj)}${f.nums.length ? ' ' + f.nums.join('·') : ''} ${verbOf(f, i === dirs.length - 1)}`).join(', ');
+  return `${where}${topic && topic.subj !== dirs[0].subj ? topic.subj + ' — ' : ''}${body} 소식이에요. ${impl}`;
+}
 function hash(s) { let h = 5381; s = String(s || ''); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 
 /** 핵심: 모은 기사(여러 검색어, 중복 포함) → news.json 내용 */
@@ -114,7 +182,7 @@ function build(raw, nowMs, top) {
   const W = windowOf(nowMs), seen = new Set(), items = [];
   (raw || []).forEach(r => {
     const ms = pubMs(r.pd); if (!isFinite(ms) || ms < W.from || ms > W.to + 15 * 60e3) return;   // 날짜 불확실·창 밖·미래는 버림
-    const t = String(r.t || '').trim(); if (t.length < 8 || !RE_KEEP.test(t) || RE_DROP.test(t)) return;
+    const t = String(r.t || '').trim(); if (t.length < 8 || !RE_KEEP.test(t) || RE_DROP.test(t) || RE_EVENT.test(t)) return;
     if (!/^https:\/\//.test(String(r.u || '')) || !r.src) return;
     const key = r.src + '|' + norm(t); if (seen.has(key)) return; seen.add(key);
     items.push({ t, src: String(r.src).slice(0, 40), u: r.u, ms });
@@ -128,10 +196,11 @@ function build(raw, nowMs, top) {
     const k = kindOf(rep.t) !== '기타' ? kindOf(rep.t) : kindOf(g.map(x => x.t).join(' '));
     const rg = regionOf(rep.t) || '';
     const last = Math.max(...g.map(x => x.ms));
-    return { id: hash(norm(g[0].t)), t: rep.t.slice(0, 120), src: rep.src, u: rep.u, d: kstIso(rep.ms), k, rg, n: srcs.length, why: whyOf(k, rg), _last: last };
+    return { id: hash(norm(g[0].t)), t: rep.t.slice(0, 120), src: rep.src, u: rep.u, d: kstIso(rep.ms), k, rg, n: srcs.length, why: whyOf(k, rg, rep.t), _last: last };
   });
-  groups.sort((a, b) => b.n - a.n || b._last - a._last);
-  const out = groups.filter(g => g.n >= 1).slice(0, top || TOP).map(g => { delete g._last; return g; });
+  groups.forEach(g => { g._s = g.n * weight(g.k, g.rg, g.t); });
+  groups.sort((a, b) => b._s - a._s || b.n - a.n || b._last - a._last);
+  const out = groups.filter(g => g.n >= 1).slice(0, top || TOP).map(g => { delete g._last; delete g._s; return g; });
   return { at: new Date(nowMs).toISOString(), win: [kstIso(W.from), kstIso(W.to)], src: 'Google 뉴스 검색(제목·언론사·링크만) — 집예보가 묶고 정리', items: out };
 }
 
@@ -190,5 +259,5 @@ async function main() {
   fs.writeFileSync(out, JSON.stringify(N));
   console.log('[news] 씀: ' + out);
 }
-module.exports = { mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
+module.exports = { RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
 if (require.main === module) main().catch(e => { console.log('[news] 멈춤: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });

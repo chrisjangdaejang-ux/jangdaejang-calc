@@ -552,12 +552,16 @@
         if (Math.abs(x.p / b.p - 1) <= 0.15 && bandNear(b.band, x.b, x.ar) && !(x.sus || x.x)) L.push(Object.assign({}, x, { ty: x.ty || ty, at: x.at || at })); };
       if (N && Array.isArray(N.deals) && N.at && dday(todayKST(Date.parse(N.at)), today) >= -3) N.deals.forEach(x => add(x, x.ty, x.at));
       if (M && M.kr && isDate(M.date)) { (M.kr.hi || []).forEach(x => add(x, 'hi', M.date)); (M.kr.drop || []).forEach(x => add(x, 'drop', M.date)); }
-      L.sort((x, y) => Math.abs(x.p / b.p - 1) - Math.abs(y.p / b.p - 1));
+      /* 7일 거래가 적으면(주말 등) 같은 시·도 최근 30일 신고가·최근 3개월 하락(화면이 data/home race 에서 고른 b.sim)으로 채움 */
+      (Array.isArray(b.sim) ? b.sim : []).forEach(x => { if (L.length < 6 && x && x.a && x.p > 0 && !L.some(y => y.a === x.a && y.b === x.b)) L.push(Object.assign({ at: '' }, x)); });
+      L.sort((x, y) => (y.g !== (b.code || '') ? 1 : 0) - (x.g !== (b.code || '') ? 1 : 0) || Math.abs(x.p / b.p - 1) - Math.abs(y.p / b.p - 1));
       if (L.length) {
-        const top = L.slice(0, 3), f = x => `${x.gn || x.sd} ${x.a} ${won(x.p)}${x.ty === 'hi' ? '(신고가)' : x.ty === 'drop' ? '(2년 최고보다 낮음)' : ''}`;
+        /* 한 종류(신고가·하락)만 3개가 되지 않게 섞고, 같은 단지는 한 번 */
+        const top = []; L.forEach(x => { if (top.length < 3 && !top.some(y => y.a === x.a) && top.filter(y => y.ty === x.ty).length < 2) top.push(x); }); L.forEach(x => { if (top.length < 3 && !top.some(y => y.a === x.a)) top.push(x); });
+        const f = x => `${x.gn || x.sd} ${x.a} ${won(x.p)}${x.ty === 'hi' ? `(신고가${ymd8(x.dt) ? ' ' + ymd8(x.dt) : ''})` : x.ty === 'drop' ? `(${x.at ? '' : '최근 3개월 중간값, '}2년 최고보다 ${Math.abs(+x.dr || 0).toFixed(1).replace(/\.0$/, '')}% 낮음)` : ''}`;
         out.push({ id: 'sim-' + sigId(b.apt + '|' + top.map(dealKey).join(',')), kind: 'deal', ty: 'sim', apt: top[0].a, pri: 119.5,
           head: `${b.apt} ${b.band || ''} 시세(${won(b.p)})와 비슷한 가격대 단지 소식`.replace(/\s+/g, ' '), body: top.map(f).join(' · ') + '.', nums: [],
-          at: `국토교통부 실거래 공개 자료 · 기준 ${b.apt} 최근 3개월 실거래 중간값 · 가격대 ±15%·같은 평형대`, why: `관심 단지 ${b.apt}와 값이 비슷한 다른 단지 거래예요.`,
+          at: `국토교통부 실거래 공개 자료 · 기준 ${b.apt} 최근 3개월 실거래 중간값 · 가격대 ±15%·같은 평형대${top.some(x => !x.at) ? ' · 최근 30일 신고가·최근 3개월 하락 포함' : ''}`, why: `관심 단지 ${b.apt}와 값이 비슷한 다른 단지 거래예요.`,
           tip: '주의할 점 · 지역·연식·층이 달라 값만으로 비교하긴 일러요. 단지 비교로 나란히 놓고 보세요.', links: [{ t: `${b.apt} vs ${top[0].a} 비교`, href: 'ask/' }, { t: '미래가치 보기', href: 'value/' }], ask: [] });
       }
     }
@@ -592,14 +596,20 @@
     const ok = q => { const k = q.replace(/\s/g, ''); return q && !used.has(k) && !asked.some(a => a && (a === k || a.indexOf(k) >= 0)); };
     (msgs || []).forEach((m, i) => {
       let c = [];
-      if (m.kind === 'hot') c = rot(POOL[m.hk] || POOL['기타'], dn + i);
+      if (m.kind === 'hot') c = rot(POOL[m.hk] || POOL['기타'], dn + i).concat(area ? [`이 소식 ${area}엔 어떤 영향이에요?`] : [], myApt ? [`${myApt}에도 영향 있어요?`] : [], ['지금 사도 될까요, 기다릴까요?']);
       else if (m.kind === 'deal' && m.apt) c = [myApt && myApt !== m.apt ? `${myApt}도 오를까요?` : '', `${m.apt} 시세 어때요?`, myApt && myApt !== m.apt ? `${myApt} vs ${m.apt} 비교` : '', '이 거래 정상 가격인가요?', `${m.apt} 미래가치는 어때요?`, '이 가격대에서 다른 단지도 볼까요?'].filter(Boolean);
-      else if (m.kind === 'deal') c = [area ? `${area} 집값 흐름 어때요?` : '우리 동네 집값 흐름 어때요?', '지금 사도 될까요, 기다릴까요?'];
+      else if (m.kind === 'deal') c = [area ? `${area} 집값 흐름 어때요?` : '우리 동네 집값 흐름 어때요?', '지금 사도 될까요, 기다릴까요?', '지난주 많이 오른 동네 어디예요?', myApt ? `${myApt} 최근 실거래 얼마예요?` : ''].filter(Boolean);
+      else if (m.kind === 'rate') c = rot(['금리 오르면 내 이자 얼마 늘어요?', '대출 갈아타야 할까요?', '고정금리랑 변동금리 뭐가 나아요?'], dn);
+      else if (m.kind === 'rone' || m.kind === 'weekly' || m.kind === 'fail') c = [myApt ? `${myApt} 최근 실거래 얼마예요?` : '', area ? `${area} 이번 주 흐름 자세히 알려 줘요` : '', '지난주 우리 동네는 어땠어요?'].filter(Boolean);
+      else if (m.kind === 'cy') c = ['내 가점으로 당첨될 수 있을까요?', '특별공급 자격 되나요?'];
+      else if (m.kind === 'policy') c = ['나한테도 해당돼요?', '언제부터 적용돼요?'];
+      else if (m.kind === 'plan') c = ['그날 뭘 챙겨야 해요?'];
       else if (m.kind === 'tax') c = rot([myApt ? `${myApt} 팔면 양도세 얼마예요?` : '집 팔면 양도세 얼마예요?', '2주택이면 종부세 얼마나 늘어요?', '종부세 줄이는 방법 있어요?'], dn);
       else if (m.kind === 'today' || m.kind === 'hi' || m.kind === 'trade') c = rot([myApt ? `${myApt} 지금 시세 얼마예요?` : '', myApt ? `${myApt}도 오를까요?` : '', area ? `${area} 집값 흐름 어때요?` : '', '지금 사도 될까요, 기다릴까요?'].filter(Boolean), dn);
       else return;
-      const have = (m.ask || []).length, take = [];
-      c.forEach(q => { if (take.length + have < 3 && ok(q)) { take.push(q); used.add(q.replace(/\s/g, '')); } });
+      const have = (m.ask || []).length, take = [], cap = m.kind === 'hot' ? 2 : 3;
+      const lk = (m.links || []).map(l => String(l.t || '').replace(/\s/g, ''));   // 링크와 같은 글자의 질문은 빼기(같은 단추 두 번 방지)
+      c.forEach(q => { if (take.length + have < cap && ok(q) && lk.indexOf(q.replace(/\s/g, '')) < 0) { take.push(q); used.add(q.replace(/\s/g, '')); } });
       if (take.length) m.ask = (m.ask || []).concat(take.map(q => ['~' + q, q]));
     });
     return msgs;
@@ -742,6 +752,8 @@
       if (N) out.push({ id: 'today-kr', kind: 'today', pri: 18, head: '오늘의 전국 시장 한 줄', body: N.body, nums: N.nums, at: N.at,
         tip: '관심 지역을 골라 두면 그 동네 새 거래·신고가만 골라 아침마다 먼저 알려 드려요.', links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], ask: [['#setup', '관심 지역 고르기']] });
     }
+    /* 아침 소식은 짧게(대표 12/7): 거래·비슷한 가격대·세금 카드가 2장 이상이면 핫이슈는 2개 */
+    if (out.filter(m => m.kind === 'deal' || m.kind === 'tax').length >= 2) { const h3 = out.filter(m => m.kind === 'hot').sort((a, b) => b.pri - a.pri)[2]; if (h3) out.splice(out.indexOf(h3), 1); }
     return followUps(out.sort((a, b) => b.pri - a.pri), hotRc);
   }
   /** 첫인사: 오늘 챙길 것이 몇 개인지 */
