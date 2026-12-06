@@ -1,0 +1,28 @@
+/* #132 전국 발견 카드: 특정 지역 한 번 검색해도 전국 변화 후보를 제한하지 않음. */
+'use strict';
+const assert = require('node:assert/strict');
+const A = require('../assets/assistant-core.js'), TH = require('../assets/asst-thread.js');
+const d='2026-12-07', area={g:'99110',n:'가상구',sd:'서울'}, S={g:area.g,name:area.n,date:d,win:{t:{from:'2026-12-06',to:d}},ntr:0,nhi:0,trades:[]};
+const t={g:'99220',sd:'가상시',gn:'가상군',d:'가상동',a:'가상1단지',b:'84㎡대',dt:'20261205',p:120000,f:10,pm:100000};
+const drop={...t,g:'99330',a:'가상2단지',p:80000,m2:100000,dr:-20};
+const rise={g:'99440',sd:'가상시',d:'가상동',a:'가상3단지',b:'59㎡대',chg:20,w:[['4~6월',11000,5],['7~9월',10000,6],['10~12월',12000,8]]};
+const M={date:d,status:'ok',kr:{n:2,nhi:1,hi:{sample:[t]},drop:{sample:[drop]}},rise:[rise],cy:{from:d,to:'2026-12-13',n:21,hh:10000,rows:[]}};
+const ctx={today:d,M,briefs:{'99110':S},prefs:{areas:[area]},qa:{date:d,mode:'normal'}};
+const cards=A.marketDiscovery(M,d,ctx.qa), list=A.proactive(ctx);
+assert.equal(cards.length,4);
+assert.ok(cards.some(m=>m.id.startsWith('discover-hi')&&m.body.includes('+20.0%')));
+assert.ok(cards.some(m=>m.id.startsWith('discover-drop')&&m.body.includes('최근 2년 최고가')&&!m.head.includes('신저가')));
+assert.ok(cards.every(m=>m.ask.length&&m.links.length&&m.tip&&m.at));
+assert.ok(list.some(m=>m.id.startsWith('discover-hi'))&&list.some(m=>m.id.startsWith('discover-drop')));
+assert.ok(A.proactive({...ctx,briefs:{'99110':{...S,ntr:1}}}).some(m=>m.id.startsWith('discover-hi')));
+assert.ok(A.proactive({...ctx,prefs:{areas:[]},briefs:{}}).some(m=>m.id.startsWith('discover-hi')));
+assert.equal(A.marketDiscovery(M,'2026-12-08',ctx.qa).length,0);
+assert.equal(A.marketDiscovery(M,d,{date:d,mode:'hold'}).length,0);
+assert.ok(!A.marketDiscovery(M,d,{date:d,mode:'supplement',areas_fail:['99220']}).some(m=>m.id.startsWith('discover-hi')));
+assert.ok(!A.marketDiscovery({...M,kr:{...M.kr,hi:[{...t,sus:1}]}},d,ctx.qa).some(m=>m.id.startsWith('discover-hi')));
+const next=A.marketDiscovery({...M,date:'2026-12-08'},'2026-12-08',{date:'2026-12-08',mode:'normal'});
+const log=TH.mergeMsgs([],cards,m=>A.msgKey(m,d),Date.parse(d+'T00:00:00Z'),4,{});
+assert.equal(TH.mergeMsgs(log,next,m=>A.msgKey(m,'2026-12-08')).length,0);
+assert.ok(cards.find(m=>m.id.startsWith('discover-rise')).tip.includes('아직 끝나지'));
+assert.ok(cards.find(m=>m.id.startsWith('discover-cy')).tip.includes('신청 가능한 물량'));
+console.log('market-discovery: 14 checks passed');
