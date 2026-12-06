@@ -266,6 +266,7 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
 #mineFinder[open]>summary::after,.mine-region[open]>summary::after,.mine-method[open]>summary::after,#saveBox[open]>summary::after{content:'▴'}
 #findSec:has(#mineFinder:not([open])){padding:4px 14px}
 .mine-method{margin:8px 0}
+.mine-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.mine-actions .mapj-row{margin:0}
 .mine-region .pick{margin:8px 0}
 .wrap .fcs.fcs{background:#fff;color:#191f28;border-color:#c9d8f5}
 .wrap .fcs .fcs-h p,.wrap .fcs .fcs-t small{color:#4e5968}
@@ -612,7 +613,7 @@ function render(d, map, units){
   const CF = f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, {MH, sido: sidoName(d.code), cnt: c}) : null;
   $('res').innerHTML = `
   <div class="panel">
-    <div class="dhead"><div><h2>${esc(d.apt)}</h2><div class="loc">${esc(sidoName(d.code))} ${esc(sggName(d.code))} ${esc(d.dong)} ${esc(d.jibun)}${meta ? ' · ' + esc(meta) : ''}</div>${window.JDJ_WATCH ? JDJ_WATCH.star(favPlace(d), {label: true}) : ''}${MAPJ ? `<div class="mapj-row">${MAPJ.btn(MAPJ_O, 'top', '', 'mine_to_map')}</div>` : ''}</div>
+    <div class="dhead"><div><h2>${esc(d.apt)}</h2><div class="loc">${esc(sidoName(d.code))} ${esc(sggName(d.code))} ${esc(d.dong)} ${esc(d.jibun)}${meta ? ' · ' + esc(meta) : ''}</div></div>
       ${f.fv != null && !RF ? `<div class="fvbadge" title="미래가치 점수(2년 기준)"><small>미래가치 점수</small><b>${f.fv}점</b><small>100점 만점</small></div>` : ''}</div>
     <div class="bands" role="group" aria-label="평형 선택">${d.bands.map(x => `<button type="button" data-b="${esc(x[3])}" class="${x[3] === S.band ? 'on' : ''}" aria-pressed="${x[3] === S.band}">${esc(x[3])}</button>`).join('')}</div>
     ${AT.length ? `<div class="areas" role="group" aria-label="우리 집 전용면적 고르기"><span class="al">우리 집 전용면적</span>${AT.map(t => `<button type="button" data-ar="${t.a}" class="${t === AP ? 'on' : ''}" aria-pressed="${t === AP}">${t.a}㎡<small>3년 ${t.n}건</small></button>`).join('')}</div>
@@ -631,6 +632,7 @@ function render(d, map, units){
       <div class="st"><div class="k">3년 변동</div><div class="v">${chTxt(sm.ch3)}</div><div class="d">평당가 기준</div></div>
       ${RF && gp ? `<div class="st"><div class="k">${esc(sggName(d.code))} 중간값 대비</div><div class="v"><span class="${updown(gp.diff)}">${M.pctTxt(gp.diff)}</span></div><div class="d">평당가 · ${ym(gp.at)} 기준</div></div>` : ''}
     </div>
+    <div class="mine-actions">${window.JDJ_WATCH ? JDJ_WATCH.star(favPlace(d), {label: true}) : ''}${MAPJ ? `<div class="mapj-row">${MAPJ.btn(MAPJ_O, 'top', '', 'mine_to_map')}</div>` : ''}</div>
     ${HI ? P.highsHtml(HI, 'hib') : ''}
     ${!has ? `<p class="basis lowc">최근 3년 거래 <b>${u[5]}건</b> 기준이에요. 거래가 적어 한두 건 가격에 따라 시세가 크게 달라질 수 있으니 아래 실거래 목록을 함께 봐 주세요.</p>` : ''}
     ${RF ? '<details class="rf-src"><summary>계산 근거</summary>' : ''}
