@@ -549,7 +549,8 @@
       out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: [], at: `${o.at} · ${o.src}`, tip,
         links: links.concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []), ask });
     });
-    out.push(...marketDiscovery(ctx.M, today, ctx.qa)); // 관심 지역 거래가 있어도 전국 발견 정보를 경쟁 후보에 포함
+    const discoveries = marketDiscovery(ctx.M, today, ctx.qa);
+    out.push(...discoveries); // 관심 지역 거래가 있어도 전국 발견 정보를 경쟁 후보에 포함
     /* #132 12/7 — 관심 지역의 일일 새 거래가 없어도 유용한 사실을 먼저 찾는다.
        기존 관측 기간과 신규 공개일을 구별하고, 같은 기간/내용의 참고 분석은 새 뉴스로 반복하지 않는다. */
     const area = areas[0], S = area && briefs[area.g];
@@ -565,9 +566,9 @@
         out.push({ id: 'today-' + area.g, kind: 'fail', pri: 20, head: area.n + ' 자료 확인 중', body: L.text, at: L.basis || '', nums: [], tip: '', links: [], ask: [] });
       // 지역 0건은 자료 전체가 완전하다고 확인된 경우에만 맥락으로 한 번 언급한다.
       const localZero = L && L.state === 'zero' && areaState(S, ctx.qa, ctx.M).st === 'ok' && Number(S.ntr) === 0;
-      if (nPositive) {
-        const lead = localZero ? area.n + '에 새로 공개된 매매 신고는 0건이에요. 대신 전체 시장을 살펴봤어요. ' : '';
-        out.push({ id: 'today-kr', kind: 'today', pri: 18, head: area ? '관심 지역 밖의 오늘 시장 변화' : '오늘의 전국 시장 한 줄', body: lead + N.body, nums: N.nums, at: N.at,
+      if (nPositive && (!discoveries.length || Number(ctx.M.kr.n) > 1)) {
+        const lead = localZero && !discoveries.length ? area.n + '에 새로 공개된 매매 신고는 0건이에요. 대신 전체 시장을 살펴봤어요. ' : '';
+        out.push({ id: 'today-kr', kind: 'today', pri: 18, head: area ? '관심 지역 밖의 오늘 시장 변화' : '오늘의 전국 시장 한 줄', body: lead + N.body, nums: N.nums, at: N.at + (qaMode(ctx.qa, today) === 'sup' ? ' · 일부 지역 수집 지연, 확인 자료 기준' : ''),
           tip: '지역별 새 거래와 신고가를 비교해 보세요.', links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], ask: area ? [] : [['#setup', '관심 지역 고르기']] });
       }
       // 새 매매가 적은 날은 이미 수집한 기간 분석을 활용. 이전 자료는 '오늘 새 거래'로 부르지 않는다.
