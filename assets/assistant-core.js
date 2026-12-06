@@ -526,7 +526,7 @@
           tip: '지역별 새 거래와 신고가를 비교해 보세요.', links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], ask: area ? [] : [['#setup', '관심 지역 고르기']] });
       }
       // 새 매매가 적은 날은 이미 수집한 기간 분석을 활용. 이전 자료는 '오늘 새 거래'로 부르지 않는다.
-      if (L && L.state === 'zero' && S && L.why && L.whyAt && !L.sup && areaState(S, ctx.qa, ctx.M).st === 'ok') {
+      if (L && L.state === 'zero' && S && L.why && L.whyAt && !L.sup && areaState(S, ctx.qa, ctx.M).st === 'ok' && (S.temp && S.temp.why && S.temp.t ? /^\d{6}$/.test(String(S.temp.lm || '')) && isDate(S.temp.asof) && S.temp.asof <= today : isDate(S.ref) && S.ref <= today)) {
         const id = 'insight-' + area.g + '-' + sigId([L.whyAt, L.why].join('|'));
         out.push({ id, kind: 'insight', pri: 19, head: area.n + ' 시장 흐름 점검', body: L.why, nums: [], at: L.whyAt,
           tip: '최근 한 건보다 기간별 거래량과 가격 흐름을 함께 살펴보세요.', links: [{ t: '지역별 가격·거래량 분석', href: 'brief/?d=' + area.g }], ask: [] });
@@ -534,8 +534,8 @@
       // 주간 자료의 날짜와 잠정 여부를 반드시 표시. 동일 기간·내용의 안내는 한 번만.
       if (area && !nPositive && L && L.state === 'zero' && areaState(S, ctx.qa, ctx.M).st === 'ok' && !L.sup) {
         const W = (ctx.wks || {})[area.g];
-        if (W && W.status !== 'fail' && W.status !== 'missing' && W.from && W.to && W.lines && typeof W.lines[0] === 'string' && W.lines[0].trim() && /^\d{4}-\d{2}-\d{2}$/.test(W.from) && /^\d{4}-\d{2}-\d{2}$/.test(W.to) && W.from <= W.to && W.to <= today) {
-          out.push({ id: 'week-' + area.g + '-' + sigId([W.from, W.to, W.lines[0]].join('|')), kind: 'insight', pri: 17, head: area.n + ' 지난주 실거래 동향', body: W.lines[0], nums: [],
+        if (W && W.status !== 'fail' && W.status !== 'missing' && W.from && W.to && W.lines && typeof W.lines[0] === 'string' && W.lines[0].trim() && /^\d{4}-\d{2}-\d{2}$/.test(W.from) && /^\d{4}-\d{2}-\d{2}$/.test(W.to) && isDate(W.from) && isDate(W.to) && W.from <= W.to && W.to <= today) {
+          out.push({ id: 'week-' + area.g + '-' + sigId([W.from, W.to, W.lines[0]].join('|')), kind: 'insight', pri: 17, head: area.n + ' 주간 실거래 동향', body: W.lines[0], nums: [],
             at: W.from + '~' + W.to + ' 계약 기준 · 국토교통부 실거래 공개 자료로 집계' + (W.status === 'prov' ? ' · 잠정(추후 신고로 바뀔 수 있어요)' : ''), tip: '이번 주에는 같은 평형의 거래를 이어서 확인해 보세요.', links: [{ t: '지역 브리핑 보기', href: 'brief/?d=' + area.g }], ask: [] });
         }
       }
