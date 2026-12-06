@@ -303,14 +303,14 @@
     $('ofRes').innerHTML = `
     <div class="panel">
       <div class="dhead"><div><h2>${esc(O.nameOf(u))}</h2><div class="loc">${esc(sidoName(S.g))} ${esc(sggName(S.g))} ${esc(u.d)} ${esc(u.j)}${window.JDJ_PLAIN && JDJ_PLAIN.ageText(u.by) ? ` · ${JDJ_PLAIN.ageText(u.by, null, '준공')}` : ''} · 대표 전용 ${u.a}㎡</div>${MJ ? `<div class="mapj-row">${MJ.btn(mjo, 'top', '', 'offi_to_map')}</div>` : ''}</div></div>
-      ${narO(S.g, u, 'narOu')}
       <div class="stats">
         <div class="st key"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${u.a}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '거래 없음'}</div><div class="d">${last ? ymL(last.at) + ' 기준' : any ? ymL(any.at) + ' · 최근 3개월 거래 없음' : '최근 매매가 없어요'}</div></div>
         <div class="st"><div class="k">임대수익률(표면)</div><div class="v">${y ? O.pct(y.r) : '확인 불가'}</div><div class="d">${y ? (u.rk && u.rk.g ? `${esc(sggName(S.g))} 오피스텔 ${u.rk.g[2]}곳 중 ${O.rankText(u.rk.g)}` : ymL(y.at) + ' 기준') : '매매·월세 계약이 적어요'}</div></div>
         <div class="st"><div class="k">1년 변동</div><div class="v">${chTxt(c1)}</div><div class="d">매매 시세 기준</div></div>
         <div class="st"><div class="k">3년 변동</div><div class="v">${chTxt(c3)}</div><div class="d">매매 시세 기준</div></div>
       </div>
-      ${u.hi ? `<div class="hib">${hiBox(`최고가 (${ymK((OX.from && OX.from.trade) || j.hm)} 이후)`, u.hi)}${hiBox('최근 1년 최고가', u.hi1)}</div>` : ''}
+      ${u.hi ? (u.hi1 && u.hi1[0] === u.hi[0] && String(u.hi1[1]) === String(u.hi[1]) ? `<div class="hib">${hiBox(`최고가 (${ymK((OX.from && OX.from.trade) || j.hm)} 이후) · 최근 1년 안`, u.hi)}</div>` : `<div class="hib">${hiBox(`최고가 (${ymK((OX.from && OX.from.trade) || j.hm)} 이후)`, u.hi)}${hiBox('최근 1년 최고가', u.hi1)}</div>`) : ''}
+      ${/* 숫자 먼저, 설명은 그 아래(대표 12/6 화면 배열 원칙) */ ''}${narO(S.g, u, 'narOu')}
       <p class="basis"><b>계산 근거</b> · 시세 = 이 건물 최근 3개월 매매 실거래의 전용 ㎡당 가격 중간값 × 대표 전용 ${u.a}㎡ (100만 원 단위 반올림, 직거래 제외) · 1년·3년 변동 = 같은 방식으로 12·36개월 전 달과 비교 · 최고가 = 수집한 실거래 중 직거래를 뺀 가장 높은 거래.</p>
     </div>
 

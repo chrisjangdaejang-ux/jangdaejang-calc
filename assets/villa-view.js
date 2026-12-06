@@ -7,6 +7,8 @@
   'use strict';
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const DATA = JB.DATA + 'data/';
+  /* 역대 최고가가 최근 1년 안이면 같은 값 두 칸 → 한 칸(대표 12/6: 같은 내용 반복 금지) */
+  const V_SAME = (a, b) => !!(a && b && a.amt === b.amt && a.ymd === b.ymd);
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};
@@ -300,7 +302,7 @@
         <div class="st"><div class="k">대지권(대지지분)</div><div class="v">${b.l ? `${b.l}㎡` : '확인 불가'}</div><div class="d">${b.l ? `약 ${py(b.l)}평${b.pp ? ` · 대지지분 평당가 ${M.manS(b.pp)} 원` : ''}` : '최근 거래 신고에 대지권 면적이 없어요'}</div></div>
         <div class="st"><div class="k">최근 1년 매매</div><div class="v">${n1}건</div><div class="d">1년 변동 ${chTxt(c1)} · 3년 ${chTxt(c3)}</div></div>
       </div>
-      ${hi.hi ? `<div class="hib">${hiBox(`최고가 (${ymK(hiFrom)} 이후)`, hi.hi)}${hiBox('최근 1년 최고가', hi.hi1)}</div>` : ''}
+      ${hi.hi ? (V_SAME(hi.hi, hi.hi1) ? `<div class="hib">${hiBox(`최고가 (${ymK(hiFrom)} 이후) · 최근 1년 안`, hi.hi)}</div>` : `<div class="hib">${hiBox(`최고가 (${ymK(hiFrom)} 이후)`, hi.hi)}${hiBox('최근 1년 최고가', hi.hi1)}</div>`) : ''}
       <p class="basis"><b>계산 근거</b> · 시세 = 이 건물의 그 달까지 3개월 매매 실거래 전용 ㎡당 가격 중간값 × 대표 전용 ${area}㎡ (100만 원 단위 반올림${tr.full ? ', 직거래 제외' : ''}) · 1년·3년 변동 = 같은 방식으로 12·36개월 전 달과 비교 · 최고가 = ${tr.full ? '수집한 실거래 중 직거래를 뺀 가장 높은 거래' : '최근 3년 실거래 중 가장 높은 거래'} · 대지권 = 이 건물 최근 거래 신고에 적힌 땅 지분 면적.</p>
     </div>
     ${few ? dongPanel(b, few) : ''}

@@ -15,4 +15,7 @@ before('<h2>평형별 시세', '같은 동·구와 비교');       // 평형별 
 assert.ok(/<details class="save" id="saveBox">/.test(s), '내 집 저장 양식은 접혀 있어야 해요'); n++;
 assert.ok(/body\.dj [^{]*#findSec[^{]*\{display:none/.test(s), '결과가 있으면 찾기 칸·소개를 숨겨야 해요'); n++;
 assert.ok(!/prefers-color-scheme:\s*dark/.test(fc), '사이트가 밝은 화면뿐이라 준비 현황 칸만 어둡게 바꾸면 검은 글씨가 어두운 바탕에 놓여요'); n++;
+assert.ok(/body\.dj2 #villaSec>section\.panel:first-child/.test(s) && s.includes("'다른 빌라 찾기'") && s.includes("'다른 오피스텔 찾기'") && s.includes("'다른 상가·건물 찾기'"), '빌라·오피스텔·상가 결과도 찾기 칸을 접고 [다른 ○○ 찾기]'); n++;
+const ov = fs.readFileSync(path.join(__dirname, '../assets/offi-view.js'), 'utf8');
+assert.ok(ov.indexOf('<div class="stats">', ov.indexOf("$('ofRes').innerHTML")) < ov.indexOf("narO(S.g, u, 'narOu')"), '오피스텔: 시세 숫자 → 설명 순서'); n++;
 console.log('mine UX order: ' + n + ' checks passed');
