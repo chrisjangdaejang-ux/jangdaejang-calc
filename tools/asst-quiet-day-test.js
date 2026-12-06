@@ -1,0 +1,22 @@
+/* #132: synthetic quiet-day regression, no network or API. */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const A = require('../assets/assistant-core.js'), TH = require('../assets/asst-thread.js');
+const d='2026-12-07', area={g:'99110',n:'가상구',sd:'서울'};
+const S={g:area.g,name:area.n,date:d,win:{t:{from:'2026-12-06',to:d}},ntr:0,nhi:0,trades:[],temp:{t:'보통',why:'거래량이 지난 기간보다 적어요.',lm:'202611',asof:d}};
+const M={date:d,status:'ok',kr:{n:12,nhi:2},win:{from:'2026-12-06',to:d}};
+const ctx={today:d,briefs:{'99110':S},prefs:{areas:[area]},M};
+const a=A.proactive(ctx), z=A.proactive({...ctx,M:{...M,kr:{n:0,nhi:0}}});
+assert.ok(a.some(x=>x.id==='today-kr'&&x.body.includes('전국 12건')));
+assert.ok(!a.some(x=>/거래 0건이에요 —/.test(x.body)));
+const i=z.find(x=>x.kind==='insight');assert.ok(i&&i.at.includes('2026년 11월'));
+assert.equal(A.msgKey(i,d),A.msgKey(i,'2026-12-08'));
+assert.equal(TH.mergeMsgs([{id:A.msgKey(i,d)}],[i],x=>A.msgKey(x,'2026-12-08')).length,0);
+assert.equal(A.opener([]),'');
+assert.ok(!A.proactive({...ctx,today:'2026-12-08'}).some(x=>x.kind==='today'||x.kind==='insight'));
+const h=A.proactive({...ctx,qa:{date:d,mode:'hold'}});assert.equal(h.length,1);assert.equal(h[0].kind,'hold');
+const part=A.proactive({...ctx,briefs:{'99110':{...S,win:{t:{...S.win.t,st:'part'}}}}});assert.ok(!part.some(x=>x.body.includes('새로 공개된 매매 신고는 0건')));
+const miss=A.proactive({...ctx,briefs:{'99110':{...S,temp:{...S.temp,asof:''}}},M:{...M,kr:{n:0,nhi:0}}});assert.ok(!miss.some(x=>x.kind==='insight'));
+const w=A.proactive({...ctx,briefs:{'99110':{...S,temp:null}},M:{...M,kr:{n:0,nhi:0}},wks:{'99110':{from:'2026-11-30',to:'2026-12-06',status:'prov',lines:['가상 주간 거래 동향']}}});assert.ok(w.some(x=>x.kind==='insight'&&x.at.includes('잠정')));
+const html=fs.readFileSync(path.join(__dirname,'../assistant/index.html'),'utf8');assert.ok(!html.includes('A.opener([])'));
+console.log('quiet-day: 12 checks passed (synthetic data and source)');
