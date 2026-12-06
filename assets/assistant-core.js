@@ -505,26 +505,47 @@
       out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: [], at: `${o.at} · ${o.src}`, tip,
         links: links.concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []), ask });
     });
-    /* 오늘의 한 줄 — 매일 새 자료(engine #132 대표 12/6: 어제 대화만 남고 오늘 새 내용이 없던 문제).
-       예전엔 '다른 메시지가 하나도 없을 때만' 붙였는데, 이미 보낸 공식 발표·금리(화면에서 걸러짐)가 남아 있으면 오늘 새 숫자가 아예 빠졌어요.
-       이제 날마다 붙이고(열쇠 = 지역+날짜, 하루 한 번) 낮은 순서(18 — 금리·관련 발표 뒤, 나와 연결 안 된 전국 발표 앞)로 둬요 — 더 중요한 새 소식이 3개 있으면 화면에서 자연히 밀려요. */
-    if (areas[0]) {
-      const L = todayLine(briefs[areas[0].g], { qa: ctx.qa, M: ctx.M, name: areas[0].n });
-      if (L.state === 'fail') out.push({ id: 'today-' + areas[0].g, kind: 'fail', pri: 20, head: `${areas[0].n} 오늘 자료`, body: L.text, at: L.basis || '', nums: [], tip: '거래가 없다는 뜻이 아니에요. 받기가 끝나면 다시 알려 드릴게요.', links: [], ask: [] });
-      else out.push({ id: 'today-' + areas[0].g, kind: 'today', pri: 18, head: `${L.area} 오늘의 한 줄`, body: `${L.label} ${L.num}. ${L.sub}${L.why ? ' ' + L.why : ''}`, nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''),
-        tip: '관심 단지를 넣어 두면 그 단지 새 거래만 골라 알려 드려요.', links: [{ t: '자세히 보기', href: 'brief/?d=' + areas[0].g }], ask: [] });
+    /* #132 12/7 — 관심 지역의 일일 새 거래가 없어도 유용한 사실을 먼저 찾는다.
+       기존 관측 기간과 신규 공개일을 구별하고, 같은 기간/내용의 참고 분석은 새 뉴스로 반복하지 않는다. */
+    const area = areas[0], S = area && briefs[area.g];
+    const L = area && todayLine(S && S.date === today ? S : null, { qa: ctx.qa, M: ctx.M, name: area.n });
+    const N = nationLine(ctx.M, today);
+    const nPositive = N && Number(ctx.M.kr.n) > 0;
+    if (L && L.state === 'ok') {
+      out.push({ id: 'today-' + area.g, kind: 'today', pri: 18, head: area.n + ' 오늘의 한 줄', body: L.label + ' ' + L.num + '. ' + L.sub,
+        nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''), tip: '같은 평형의 최근 거래와 가격 흐름을 함께 확인해 보세요.',
+        links: [{ t: '지역 시세·거래 보기', href: 'brief/?d=' + area.g }], ask: [] });
     } else {
-      /* 관심 지역이 없으면 전국 새 소식 한 줄 + 관심 지역 고르기(지어내지 않음 — market.json 숫자 그대로, 오늘 자료일 때만) */
-      const N = nationLine(ctx.M, today);
-      if (N) out.push({ id: 'today-kr', kind: 'today', pri: 18, head: '오늘의 전국 시장 한 줄', body: N.body, nums: N.nums, at: N.at,
-        tip: '관심 지역을 골라 두면 그 동네 새 거래·신고가만 골라 아침마다 먼저 알려 드려요.', links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], ask: [['#setup', '관심 지역 고르기']] });
+      if (L && L.state === 'fail' && !out.some(m => m.kind === 'fail' && m.id === 'fail-' + area.g))
+        out.push({ id: 'today-' + area.g, kind: 'fail', pri: 20, head: area.n + ' 자료 확인 중', body: L.text, at: L.basis || '', nums: [], tip: '', links: [], ask: [] });
+      // 지역 0건은 자료 전체가 완전하다고 확인된 경우에만 맥락으로 한 번 언급한다.
+      const localZero = L && L.state === 'zero' && areaState(S, ctx.qa, ctx.M).st === 'ok' && Number(S.ntr) === 0;
+      if (nPositive) {
+        const lead = localZero ? area.n + '에 새로 공개된 매매 신고는 0건이에요. 대신 전체 시장을 살펴봤어요. ' : '';
+        out.push({ id: 'today-kr', kind: 'today', pri: 18, head: area ? '관심 지역 밖의 오늘 시장 변화' : '오늘의 전국 시장 한 줄', body: lead + N.body, nums: N.nums, at: N.at,
+          tip: '지역별 새 거래와 신고가를 비교해 보세요.', links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], ask: area ? [] : [['#setup', '관심 지역 고르기']] });
+      }
+      // 새 매매가 적은 날은 이미 수집한 기간 분석을 활용. 이전 자료는 '오늘 새 거래'로 부르지 않는다.
+      if (L && L.state === 'zero' && S && L.why && L.whyAt && !L.sup && areaState(S, ctx.qa, ctx.M).st === 'ok') {
+        const id = 'insight-' + area.g + '-' + sigId([L.whyAt, L.why].join('|'));
+        out.push({ id, kind: 'insight', pri: 19, head: area.n + ' 시장 흐름 점검', body: L.why, nums: [], at: L.whyAt,
+          tip: '최근 한 건보다 기간별 거래량과 가격 흐름을 함께 살펴보세요.', links: [{ t: '지역별 가격·거래량 분석', href: 'brief/?d=' + area.g }], ask: [] });
+      }
+      // 주간 자료의 날짜와 잠정 여부를 반드시 표시. 동일 기간·내용의 안내는 한 번만.
+      if (area && !nPositive && L && L.state === 'zero' && areaState(S, ctx.qa, ctx.M).st === 'ok' && !L.sup) {
+        const W = (ctx.wks || {})[area.g];
+        if (W && W.status !== 'fail' && W.status !== 'missing' && W.from && W.to && W.lines && typeof W.lines[0] === 'string' && W.lines[0].trim() && /^\d{4}-\d{2}-\d{2}$/.test(W.from) && /^\d{4}-\d{2}-\d{2}$/.test(W.to) && W.from <= W.to && W.to <= today) {
+          out.push({ id: 'week-' + area.g + '-' + sigId([W.from, W.to, W.lines[0]].join('|')), kind: 'insight', pri: 17, head: area.n + ' 지난주 실거래 동향', body: W.lines[0], nums: [],
+            at: W.from + '~' + W.to + ' 계약 기준 · 국토교통부 실거래 공개 자료로 집계' + (W.status === 'prov' ? ' · 잠정(추후 신고로 바뀔 수 있어요)' : ''), tip: '이번 주에는 같은 평형의 거래를 이어서 확인해 보세요.', links: [{ t: '지역 브리핑 보기', href: 'brief/?d=' + area.g }], ask: [] });
+        }
+      }
     }
     return out.sort((a, b) => b.pri - a.pri);
   }
   /** 첫인사: 오늘 챙길 것이 몇 개인지 */
   function opener(msgs, ms) {
     const n = Math.min(3, (msgs || []).length);
-    return `${greet(ms)}. ` + (n ? `오늘 챙겨 드릴 것이 ${n}가지 있어요.` : '오늘은 따로 챙길 새 소식이 없어요. 궁금한 게 있으면 편하게 물어보세요.');
+    return n ? `${greet(ms)}. 오늘 챙겨 드릴 것이 ${n}가지 있어요.` : '';
   }
   /** 알림으로 보낼 것 고르기(engine #168): 이미 대화 줄에 보낸 소식(seen — 화면 기록)·이미 알림으로 보낸 소식(sent)은 빼고 pushText.
       새 소식이 없으면 { none: true } — 같은 소식을 다시 알리지 않고 '새로 바뀐 소식은 없어요'. today 는 msgKey 날짜 */
