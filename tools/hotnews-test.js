@@ -115,7 +115,7 @@ check('관련 없는 이슈는 "전국 이슈"', msgs.filter(m => m.kind === 'ho
 check('핫이슈 카드: 원문 링크(https)·행동 단추·보도 수', msgs[0].links.some(l => l.ext && /^https:/.test(l.href)) && /곳이 다뤘어요/.test(msgs[0].body) && /보도/.test(msgs[0].at));
 const p = A.pushText(msgs);
 check('알림 제목: 주말 부동산 이슈 3가지 · 송파구 소식', p.title === '주말 부동산 이슈 3가지 · 송파구 소식', p);
-check('알림 본문: 1위 이슈 제목 먼저', p.body.indexOf('① ' + msgs[0].head) === 0, p);
+check('알림 본문: 1위 이슈 짧은 제목 먼저·90자 안', p.body.indexOf('① ' + msgs[0].short) === 0 && p.body.length <= 90, p);
 check('평일은 "오늘 부동산 이슈"', /^오늘 부동산 이슈/.test(A.pushText(A.proactive(Object.assign({}, ctx, { today: '2026-12-09', qa: { date: '2026-12-09', mode: 'normal' }, news: Object.assign({}, N, { at: '2026-12-09T00:00:00Z', items: N.items.map(x => Object.assign({}, x, { d: '2026-12-08' })) }) }))).title));
 /* 반복 금지: 같은 이슈 = 같은 열쇠 → 이미 보냈으면 다시 안 보냄. 새 이슈는 새 열쇠라 같은 날 두 번째 알림에도 나감 */
 const keys = msgs.map(m => A.msgKey(m, T));
@@ -199,6 +199,16 @@ check('모든 소식 카드 끝에 이어질 질문', mb.filter(m => /^(hot|deal
 const BS = Object.assign({}, BASE, { code: '11710', sim: [{ ty: 'hi', g: '11650', gn: '서초구', a: '시험반포', b: '84㎡대', ar: 84.9, p: 265000, dt: '20261120', pm: 250000, up: 6 }, { ty: 'drop', g: '11440', gn: '마포구', a: '시험마포', b: '84㎡대', ar: 84.9, p: 230000, dt: '20261111', m2: 270000, dr: -14.8 }] });
 const sim2 = A.proactive(Object.assign({}, ctxC, { news: Object.assign({}, N, { deals: [] }), base: BS })).find(m => m.ty === 'sim');
 check('7일 거래가 없어도 같은 시·도 최근 신고가·하락(race)으로 비슷한 가격대 카드', sim2 && /서초구 시험반포 26억 5,000만 원\(신고가 11\/20\)/.test(sim2.body) && /마포구 시험마포 23억 원\(최근 3개월 중간값, 2년 최고보다 14\.8% 낮음\)/.test(sim2.body) && /최근 30일 신고가/.test(sim2.at), sim2);
+
+
+/* ---------- 대표 08:49 한눈에: 카드 = 짧은 제목·핵심 숫자·꼬리표, 맨 위 요약, 맨 아래 질문 3개 ---------- */
+const mbB = A.proactive(Object.assign({}, ctxC, { base: BS }));
+check('카드마다 짧은 제목(≤24자)·핵심 숫자·꼬리표', mbB.filter(m => /^(hot|deal|tax)$/.test(m.kind)).every(m => m.short && m.short.length <= 24 && m.num && m.tag && (m.short + m.num + m.tag).length <= 52), mbB.map(m => [m.kind, m.short, m.num, m.tag]));
+const dgs = A.digest(mbB);
+check('맨 위 한 줄 요약', /이슈 \d/.test(dgs) && /종부세 미리 보기/.test(dgs) && dgs.length <= 60, dgs);
+const qq = A.asksOf(mbB.slice(0, 5), 3);
+check('맨 아래 질문 3개 — 여러 소식에서 고루', qq.length === 3 && new Set(qq.map(q => q[1])).size === 3, qq);
+check('세금 카드 숫자: 약 612만 원 · 꼬리표 내 관심 단지', (m => m && m.num === '약 612만 원' && m.tag === '내 관심 단지')(mbB.find(m => m.kind === 'tax')), mbB.find(m => m.kind === 'tax'));
 
 console.log(`핫이슈 시험: 통과 ${pass} · 실패 ${fail}`);
 if (fail) process.exitCode = 1;

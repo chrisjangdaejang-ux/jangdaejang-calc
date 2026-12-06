@@ -559,15 +559,15 @@
         /* 한 종류(신고가·하락)만 3개가 되지 않게 섞고, 같은 단지는 한 번 */
         const top = []; L.forEach(x => { if (top.length < 3 && !top.some(y => y.a === x.a) && top.filter(y => y.ty === x.ty).length < 2) top.push(x); }); L.forEach(x => { if (top.length < 3 && !top.some(y => y.a === x.a)) top.push(x); });
         const f = x => `${x.gn || x.sd} ${x.a} ${won(x.p)}${x.ty === 'hi' ? `(신고가${ymd8(x.dt) ? ' ' + ymd8(x.dt) : ''})` : x.ty === 'drop' ? `(${x.at ? '' : '최근 3개월 중간값, '}2년 최고보다 ${Math.abs(+x.dr || 0).toFixed(1).replace(/\.0$/, '')}% 낮음)` : ''}`;
-        out.push({ id: 'sim-' + sigId(b.apt + '|' + top.map(dealKey).join(',')), kind: 'deal', ty: 'sim', apt: top[0].a, pri: 119.5,
+        out.push({ id: 'sim-' + sigId(b.apt + '|' + top.map(dealKey).join(',')), kind: 'deal', ty: 'sim', apt: top[0].a, near: b.apt, pri: 119.5,
           head: `${b.apt} ${b.band || ''} 시세(${won(b.p)})와 비슷한 가격대 단지 소식`.replace(/\s+/g, ' '), body: top.map(f).join(' · ') + '.', nums: [],
-          at: `국토교통부 실거래 공개 자료 · 기준 ${b.apt} 최근 3개월 실거래 중간값 · 가격대 ±15%·같은 평형대${top.some(x => !x.at) ? ' · 최근 30일 신고가·최근 3개월 하락 포함' : ''}`, why: `관심 단지 ${b.apt}와 값이 비슷한 다른 단지 거래예요.`,
+          at: `국토교통부 실거래 공개 자료 · 기준 ${b.apt} 최근 3개월 실거래 중간값 · 가격대 ±15%·같은 평형대${top.some(x => !x.at) ? ' · 최근 30일 신고가·최근 3개월 하락 포함' : ''}`, why: `관심 단지 ${b.apt}와 가격대가 비슷한 다른 단지 거래예요.`,
           tip: '주의할 점 · 지역·연식·층이 달라 값만으로 비교하긴 일러요. 단지 비교로 나란히 놓고 보세요.', links: [{ t: `${b.apt} vs ${top[0].a} 비교`, href: 'ask/' }, { t: '미래가치 보기', href: 'value/' }], ask: [] });
       }
     }
     if (b.gs > 0 && (b.t26 != null || b.t27 != null)) {
       const w = v => v > 0 ? `약 ${won(Math.round(v / 1e4))}` : '없어요';
-      out.push({ id: 'tax-' + sigId([b.apt, b.band, b.gs, b.gy, b.t26, b.t27].join('|')), kind: 'tax', pri: 110,
+      out.push({ id: 'tax-' + sigId([b.apt, b.band, b.gs, b.gy, b.t26, b.t27].join('|')), kind: 'tax', apt: b.apt, pri: 110,
         head: `${b.apt} ${b.band || ''} — 1세대 1주택이라면 종부세 ${b.t26 != null ? '2026년분 ' + w(b.t26) : ''}`.replace(/\s+/g, ' ').trim(),
         body: `공시가격 ${won(b.gs)}(${b.gy || ''}년, 같은 평형 중간값) 기준이에요.${b.t27 != null ? ` 2027년분은 ${w(b.t27)}(국회 통과 개정법으로 본 하한 — 실제는 더 많을 수 있어요).` : ''}`,
         nums: [], at: '종합부동산세법 · 국토교통부 공동주택 공시가격', why: `관심 단지 ${b.apt}를 가지고 있거나 살 계획이면 해마다 내는 세금이에요.`,
@@ -754,7 +754,47 @@
     }
     /* 아침 소식은 짧게(대표 12/7): 거래·비슷한 가격대·세금 카드가 2장 이상이면 핫이슈는 2개 */
     if (out.filter(m => m.kind === 'deal' || m.kind === 'tax').length >= 2) { const h3 = out.filter(m => m.kind === 'hot').sort((a, b) => b.pri - a.pri)[2]; if (h3) out.splice(out.indexOf(h3), 1); }
-    return followUps(out.sort((a, b) => b.pri - a.pri), hotRc);
+    return followUps(out.sort((a, b) => b.pri - a.pri), hotRc).map(brief);
+  }
+  /* ---------- 아침 소식 한눈에(대표 2026-12-07 08:49 '글씨가 많으면 덜 본다') ----------
+     카드마다 짧은 제목(short ≤ 22자) + 핵심 숫자 1개(num) + 나와의 관련 꼬리표(tag ≤ 12자)만 첫 화면에, 설명·주의·출처는 [더 보기] 안으로(화면이 그림) */
+  const cut = (t, n) => { t = String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; };
+  const NUM1 = /\d[\d,.]*\s*(?:%p|%|만\s*\d*천?\s*(?:건|가구|세대)|천\s*(?:건|가구|세대)|건|가구|세대|억\s*\d*천?\s*만?\s*원?|억|만\s*원|곳|배)/;
+  function tagOf(m) {
+    const w = String(m.why || '');
+    if (/직접 연결은 확인되지/.test(w)) return m.kind === 'hot' ? (/^전국/.test(w) ? '전국 이슈' : '다른 지역') : '전국 흐름';
+    let r = /내 집/.test(w) ? '내 집' : /가격대/.test(w) ? '비슷한 가격대' : /관심 단지/.test(w) ? '내 관심 단지' : /가점/.test(w) ? '내 청약 가점' : /일정/.test(w) ? '내 일정' : /물어보셨/.test(w) ? '최근 질문' : '';
+    const a = /관심 지역 ([^\s이가]+?)(이|가)? (소식|거래|속한|있는)/.exec(w); if (!r && a) r = `관심 지역 ${a[1]}`;
+    return r || (m.kind === 'tax' ? '내 관심 단지' : m.kind === 'today' || m.kind === 'trade' || m.kind === 'hi' || m.kind === 'rent' ? '내 관심' : m.kind === 'rate' ? '대출 이자' : '');
+  }
+  function brief(m) {
+    if (!m || m.short) return m;
+    let short = '', num = '';
+    if (m.kind === 'hot') { short = cut(m.head, 24); const x = NUM1.exec(m.head); num = x ? x[0].replace(/\s+/g, '') : `${(/언론사 (\d+)곳/.exec(m.body) || [])[1] || ''}곳 보도`; }
+    else if (m.kind === 'deal' && m.ty === 'sim') { const x = /^([^·(]+?) (\d[^(·]*원)/.exec(m.body); short = cut(`${m.near || ''}와 비슷한 값 · ${x ? x[1].split(' ').slice(1).join(' ') : m.apt || ''}`, 24); num = x ? x[2].replace(/ 원$/, '') : ''; }
+    else if (m.kind === 'deal' && m.ty === 'wk') { short = '지난주 많이 움직인 지역'; const x = /오른 곳 ([^·/]+?) ([+−-][\d.]+%)/.exec(m.body); num = x ? `${cut(x[1].split(' ').slice(-1)[0], 8)} ${x[2]}` : ''; }
+    else if (m.kind === 'deal') { short = cut(`${m.gn ? m.gn + ' ' : ''}${m.apt || ''} ${m.ty === 'hi' ? '신고가' : '하락'}`, 24); num = m.p ? won(m.p) : ''; }
+    else if (m.kind === 'tax') { short = cut(`${m.apt || (/^(\S+)/.exec(m.head) || [])[1] || ''} 종부세(1주택)`, 22); const x = /(약 [\d억,\s만]+원|없어요)/.exec(m.head); num = x ? x[1] : ''; }
+    else { short = cut(m.head, 24); num = m.nums && m.nums[0] ? String(m.nums[0].v) : ''; }
+    return Object.assign(m, { short, num: cut(num, 14), tag: tagOf(m) });
+  }
+  /** 맨 위 한 줄 요약: '주말 이슈 2 · 비슷한 가격대 1 · 엘스 종부세 미리 보기' */
+  function digest(msgs, today) {
+    const L = msgs || [], hot = L.filter(m => m.kind === 'hot').length, wk = L.some(m => m.wk), deal = L.filter(m => m.kind === 'deal' && m.ty !== 'sim' && m.ty !== 'wk').length;
+    const sim = L.find(m => m.ty === 'sim'), mv = L.find(m => m.ty === 'wk'), tax = L.find(m => m.kind === 'tax');
+    const p = [];
+    if (hot) p.push(`${wk ? '주말' : '오늘'} 이슈 ${hot}`);
+    if (deal) p.push(`눈에 띄는 거래 ${deal}`);
+    if (sim) p.push('비슷한 가격대 단지');
+    if (mv && !deal && !sim) p.push('지난주 움직인 지역');
+    if (tax) p.push(`${String(tax.apt || '').replace(/^잠실/, '') || '내 단지'} 종부세 미리 보기`);
+    return p.length ? p.join(' · ') : '';
+  }
+  /** 이어질 질문: 보이는 카드들의 질문에서 겹치지 않게 n개(맨 아래 한 줄) */
+  function asksOf(msgs, n) {   // 카드마다 첫 질문부터 돌아가며(한 소식 질문만 몰리지 않게)
+    const out = [], seen = {}, L = (msgs || []).map(m => (m.ask || []).filter(q => q && q[0] && q[0][0] === '~'));
+    for (let r = 0; r < 3 && out.length < (n || 3); r++) L.forEach(a => { const q = a[r]; if (q && !seen[q[1]] && out.length < (n || 3)) { seen[q[1]] = 1; out.push(q); } });
+    return out;
   }
   /** 첫인사: 오늘 챙길 것이 몇 개인지 */
   function opener(msgs, ms) {
@@ -779,7 +819,8 @@
       const hs = msgs.filter(x => x && x.kind === 'hot').slice(0, 3), loc = msgs.find(x => x && x.kind !== 'hot' && x.ar) || hs.find(x => x.ar);
       const title = `${m.wk ? '주말' : '오늘'} 부동산 이슈 ${hs.length}가지${loc && loc.ar ? ` · ${loc.ar} 소식` : ''}`;
       const rw = String(m.why || ''), short = /직접 연결은 확인되지/.test(rw) ? '' : rw.split(/(?<=요\.)\s/)[0];
-      return { title, body: (`① ${m.head}` + (short ? ` — ${short}` : '') + (hs.length > 1 ? ` 외 ${hs.length - 1}가지` : '')).slice(0, 140), m };
+      /* 짧게(대표 12/7 08:49): '① 짧은 제목 · 핵심 숫자 · 나와의 관련' */
+      return { title, body: (`① ${m.short || m.head}` + (m.num ? ` · ${m.num}` : '') + (m.tag ? ` · ${m.tag}` : short ? ` — ${short}` : '') + (hs.length > 1 ? ` 외 ${hs.length - 1}가지` : '')).slice(0, 90), m };
     }
     const more = msgs.length > 1 ? ` 외 ${Math.min(3, msgs.length) - 1}가지` : '';
     return { title: '내 비서', body: (m.head + more).slice(0, 110), m };
@@ -817,7 +858,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, followUps, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
+    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

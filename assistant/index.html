@@ -28,7 +28,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=11"></script>
+<script src="../assets/assistant-core.js?v=12"></script>
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=2"></script>
@@ -170,6 +170,25 @@ body{background:var(--page)}
 .am .ac a,.am .ac button{font:inherit;font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;background:#fff;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
 .am .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}
 .am.hello .bd{font-size:15.5px}
+/* 아침 소식 한눈에(대표 12/7 08:49): 카드 = 짧은 제목 1줄 + 핵심 숫자(굵고 크게) + 나와의 관련 꼬리표, 나머지는 [더 보기] 안 */
+.gb.bot.am.cmp{padding:8px 12px;position:relative;margin-top:6px;max-width:100%;width:100%;box-sizing:border-box}
+.am.hello{padding:8px 12px!important}.am.hello .who{display:none!important}
+.am .more summary{min-height:34px}
+.am.cmp .cr{display:flex;align-items:center;gap:6px;min-width:0}
+.am.cmp .ck{flex:none;font-size:11.5px;font-weight:800;border-radius:6px;padding:1px 6px;background:#F2F4F6;color:#3E4754}
+.am.cmp .ck.hot{background:var(--up-l);color:var(--up)}.am.cmp .ck.deal{background:#EEF2FF;color:#3730A3}.am.cmp .ck.tax{background:#FBF3DC;color:#7A5C0F}
+.am.cmp .ct{font-size:15.5px;font-weight:800;color:#191F28;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.am.cmp .cn{display:flex;align-items:baseline;gap:8px;margin-top:1px;flex-wrap:wrap;padding-right:56px}
+.am.cmp .nv{font-size:19px;line-height:1.3;font-weight:900;color:#191F28;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.am.cmp .tg{font-size:12.5px;font-weight:800;color:#4338CA;background:#F1EEFF;border-radius:999px;padding:1px 8px}
+.am.cmp details.dm>summary{list-style:none;font-size:13px;font-weight:800;color:var(--blue);cursor:pointer;position:absolute;right:8px;bottom:6px;min-height:32px;min-width:48px;display:inline-flex;align-items:center;justify-content:flex-end;padding:0 4px}
+.am.cmp details.dm[open]{padding-bottom:30px}
+.am.cmp details.dm>summary::-webkit-details-marker{display:none}
+.am.cmp details.dm[open]>summary{color:#4E5968}
+.am.qrow{background:transparent!important;border:0!important;padding:2px 0!important;max-width:100%!important}
+.am.qrow .qs{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+.am.qrow .qs::-webkit-scrollbar{display:none}
+.am.qrow .qs button{flex:none;font:inherit;font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid #D4D1F5;color:#3730A3;background:#fff;white-space:nowrap}
 .am.ask .ac button.p{background:#4338CA;color:#fff;border-color:#4338CA}
 .am .more summary{font-size:14px;font-weight:800;color:var(--blue);cursor:pointer;min-height:40px;display:flex;align-items:center}
 .am .more li{font-size:14px;line-height:1.55;padding:4px 0;border-top:1px solid #EEF1F5}
@@ -342,7 +361,23 @@ body{background:var(--page)}
 
   /* ---------- 비서가 먼저 보내는 메시지 모양 ---------- */
   var KTAG = { hot: ['hi', '많이 보도된 이슈'], deal: ['gp', '눈에 띄는 거래'], tax: ['of', '세금 미리 보기'], hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'], brief: ['tr', '오늘 브리핑'] };
+  var CK = { hot: ['hot', '이슈'], deal: ['deal', '거래'], tax: ['tax', '세금'], today: ['', '내 지역'], trade: ['', '내 단지'], hi: ['hot', '내 단지'], rent: ['', '전세'], rate: ['', '금리'], rone: ['', '지역 지수'], cy: ['', '청약'], policy: ['', '발표'], fail: ['', '자료'], plan: ['', '일정'], gap: ['', '비교'] };
+  /* 한눈에 카드(m.short 가 있을 때): 첫 화면엔 제목 1줄·숫자·꼬리표만, 설명·주의·출처·단추는 [더 보기] 안 */
+  function cmpHtml(m, push) {
+    var k = CK[m.kind] || ['', '소식'];
+    if (m.ty === 'sim') k = ['deal', '비슷한 값']; else if (m.ty === 'wk') k = ['deal', '지난주'];
+    var inner = (m.head && m.head !== m.short ? '<h3 style="font-size:15px;margin:4px 0">' + esc(m.head) + '</h3>' : '')
+      + (m.body ? '<p class="bd" style="font-size:14px">' + esc(m.body) + '</p>' : '')
+      + (m.why ? '<p class="rwhy"><b>나와 관련된 이유</b> · ' + esc(m.why) + '</p>' : '')
+      + (m.tip ? '<p class="tip"><b>' + (/^주의할 점/.test(m.tip) ? '' : '이렇게 해 보세요 · ') + '</b>' + esc(m.tip) + '</p>' : '')
+      + (m.at ? '<span class="at">기준: ' + esc(m.at) + '</span>' : '')
+      + ((m.links && m.links.length) ? '<div class="ac">' + m.links.map(function (l, i) { return '<a class="' + (i === 0 ? 'p' : '') + '" href="' + esc(href(l.href)) + '"' + (l.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(l.t) + (l.ext ? ' ↗' : ' ›') + '</a>'; }).join('') + '</div>' : '');
+    return '<div class="gb bot am cmp"><div class="cr"><span class="ck ' + k[0] + '">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(m.short) + '</span></div>'
+      + ((m.num || m.tag) ? '<div class="cn">' + (m.num ? '<strong class="nv">' + esc(m.num) + '</strong>' : '') + (m.tag ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + '</div>' : '')
+      + (inner ? '<details class="dm"><summary>더 보기</summary>' + inner + '</details>' : '') + '</div>';
+  }
   function msgHtml(m, push) {
+    if (m.short) return cmpHtml(m, push);
     var k = KTAG[m.kind] || ['of', '소식'];
     return '<div class="gb bot am"><span class="k ' + k[0] + '">' + esc(k[1]) + (push ? ' · 알림' : '') + '</span><h3>' + esc(m.head) + '</h3>'
       + (m.body ? '<p class="bd">' + esc(m.body) + '</p>' : '')
@@ -360,6 +395,7 @@ body{background:var(--page)}
   function render(m) {
     if (!m) return null;
     if (m.am) return msgHtml(m.am, m.push);
+    if (m.qrow) return '<div class="gb bot am qrow"><div class="qs" role="group" aria-label="이어서 물어보기">' + m.qrow.map(function (q) { return '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div></div>';
     if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
     if (m.hy) return HYB ? HYB.html(m.hy, { esc: esc, href: href }) : null;
     if (m.more) return '<div class="gb bot am"><details class="more"><summary>소식 ' + m.more.length + '개 더 보기</summary><ul>' + m.more.map(function (x) { return '<li>' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</li>'; }).join('') + '</ul></details></div>';
@@ -779,10 +815,15 @@ body{background:var(--page)}
       var log = CHAT.log(), seenOk = TH.isSeen ? function (k) { return TH.isSeen(TS.meta, k); } : function () { return false; };
       var fresh = MSGS.filter(function (m) { var k = A.msgKey(m, TODAY); return !TH.has(log, k) && !seenOk(k); });
       /* 아침 소식 순서(대표 12/7): ① 전국 핫이슈 ② 눈에 띄는 거래 ③ 내 관심 단지·지역 ④ 금리·청약 — ①②가 있으면 ③까지 '더 보기'에 숨지 않게 */
-      var TOPN = Math.min(6, 1 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax'; }).length);   // 짧게: 최대 6장, 나머지는 '소식 n개 더 보기'로 접기
+      var TOPN = Math.min(5, 1 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax'; }).length);   // 짧게: 최대 6장, 나머지는 '소식 n개 더 보기'로 접기
       var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), TOPN, TS.meta);
       if (rows.length) {
-        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: A.opener(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
+        /* 맨 위 한 줄 요약 + 맨 아래 이어질 질문 한 줄(가로로 넘기기, 2~3개) — 대표 12/7 08:49 */
+        var shown = rows.filter(function (r) { return r.am; }).map(function (r) { return r.am; }), dg = A.digest ? A.digest(shown, TODAY) : '';
+        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: dg ? A.greet(Date.now()) + '. ' + dg : A.opener(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
+        var qs = A.asksOf ? A.asksOf(shown, 3) : [];
+        var mi = rows.findIndex(function (r) { return r.more; });   // 질문 줄은 접힌 '소식 n개 더 보기' 바로 앞(첫 화면 안에)
+        if (qs.length) rows.splice(mi >= 0 ? mi : rows.length, 0, { who: 'bot', qrow: qs, id: 'q@' + TODAY + ':' + shown.map(function (m) { return m.id; }).join(',').slice(0, 120), at: mi >= 0 ? rows[mi].at - 0.5 : Date.now() + 50 });
         if (TH.seenAdd) TH.seenAdd(TS.meta, rows.reduce(function (a, r) { return a.concat(r.ids || [], r.am ? [r.id] : []); }, []));
         CHAT.push(rows);
       } else if (!TH.has(log, 'hello@' + TODAY) && MSGS.length) {
