@@ -1403,7 +1403,7 @@
       + '<p class="nar-str" data-jdj-str="card" hidden style="margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--sub,#3E4754)"></p>' /* 강점 문구(assets/strength.js 있는 화면만 채움) */
       + (N.why3 && o.why3 !== false ? w3html(N.why3, o) : '')
       + (N.gap ? `<p class="nar-gap">${E(N.gap)}</p>` : '')
-      + `<div class="nar-tools"><span>핵심 요약 ${N.lines.length}줄</span><button type="button" class="nar-all" data-nar-all aria-expanded="false">전체 펼치기</button></div>`
+      + (N.lines.length ? `<div class="nar-tools"><span>핵심 요약 ${N.lines.length}줄</span><button type="button" class="nar-all" data-nar-all aria-expanded="false">전체 펼치기</button></div>` : '') /* 0줄이면 '핵심 요약 0줄·전체 펼치기' 빈 단추 숨김 */
       + `<ol class="nar-list">` + N.lines.map((x, i) => {
         const open = i === 0 && !o.closed, pid = `${id}-d${i}`, ps = x.d.map((p, j) => p ? `<p class="nar-p"><b>${(N.step || STEP)[j]}</b>${E(p)}</p>` : '').join('');
         return `<li class="nar-li" data-k="${E(x.k)}"><div class="nar-sum">${E(x.t)}</div>`
