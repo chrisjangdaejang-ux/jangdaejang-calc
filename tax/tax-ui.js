@@ -44,6 +44,7 @@
       const from = curView; history.pushState(window.JDJ_BACK ? JDJ_BACK.st(null, from === 'home' ? '세금 계산기 목록' : '이전 계산기') : null, '', v === 'home' ? location.pathname : '#' + v);
       if (window.JDJ_BACK) JDJ_BACK.refresh();
     }
+    if (v !== curView && v === 'acq' && $('vAcq').classList.contains('ares')) { $('vAcq').classList.remove('ares'); $('aSum').hidden = true; }   // 다른 화면에서 다시 들어오면 입력 칸부터
     curView = v;
     window.scrollTo(0, 0);
   }
@@ -338,8 +339,17 @@
       '<ul><li>' + esc(r.why) + '</li><li>주택 수는 이번에 사는 집을 포함한 세대 기준이에요.</li>' + r.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' +
       '<p class="law">지방세법 제11조 제1항 제8호(6억~9억: (취득가액×2/3억 − 3)%), 제13조의2(다주택 중과), 제151조(지방교육세), 농어촌특별세법(85㎡ 초과)' + (r.first ? ', 지방세특례제한법 제36조의3(생애최초 감면)' : '') + '.</p></details>';
     $('aRes').hidden = false;
+    /* 결과가 첫 화면 맨 위: 소개·입력 칸을 접고 입력 요약 한 줄 + [조건 바꾸기] (engine #49 대표 12/6 화면 배열 원칙) */
+    const rg = aSel.get();
+    $('aSumT').textContent = krw(p) + ' · 산 뒤 ' + aN + '채 · ' + [rg.sido, rg.gu].filter(Boolean).join(' ') +
+      ($('aOver').checked ? ' · 85㎡ 초과' : '') + ($('aFirst').checked ? ' · 생애최초' : '') + ($('aTemp').checked && !$('aTempW').hidden ? ' · 이사용' : '');
+    $('aSum').hidden = false;
+    $('vAcq').classList.add('ares');
+    window.scrollTo(0, 0);
     stat();
   });
+  const aOpen = () => { $('vAcq').classList.remove('ares'); $('aSum').hidden = true; };
+  $('aEdit').addEventListener('click', () => { aOpen(); window.scrollTo(0, 0); $('aPrice').focus({ preventScroll: true }); });
 
   /* ---------- 공통: 한 화면 한 질문 (재산세·종부세·증여세) ---------- */
   function wizard(form, o) {
