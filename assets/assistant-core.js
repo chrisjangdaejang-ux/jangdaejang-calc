@@ -397,6 +397,50 @@
     if (s && s.n) body += ` 서울은 ${Number(s.n).toLocaleString('ko-KR')}건 중 신고가 ${Number(s.nhi) || 0}건이에요.`;
     return { body, nums: [{ k: '전국 새 매매', v: n.toLocaleString('ko-KR') + '건' }, { k: '신고가', v: (Number(k.nhi) || 0) + '건' }], at };
   }
+  /* #132: 전국 발견 카드 — 검색한 지역과 무관하게 중요한 실제 거래·청약·기간별 변화 후보를 제공.
+     이미 발송한 사건/분석은 msgKey로 재발송 방지. 현재 자료의 기준일과 실제 계약일을 구분. */
+  function marketDiscovery(M, today, qa) {
+    if (!M || M.date !== today || M.status !== 'ok' || qaMode(qa, today) === 'hold') return [];
+    const out = [], K = M.kr || {}, mode = qaMode(qa, today);
+    const bad = new Set(mode === 'sup' && Array.isArray(qa.areas_fail) ? qa.areas_fail.map(String) : []);
+    const caveat = mode === 'sup' ? ' · 일부 지역 수집 지연, 확인 자료 기준' : '';
+    const sample = v => Array.isArray(v) ? v : v && Array.isArray(v.sample) ? v.sample : [];
+    const good = t => t && CODE.test(String(t.g || '')) && !bad.has(String(t.g)) && t.a && t.b && /^\d{8}$/.test(String(t.dt || '')) && isDate(String(t.dt).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')) && String(t.dt) <= today.replace(/-/g, '') && Number.isFinite(t.p) && t.p > 0 && !t.sus && !t.x && !t.thin;
+    for (const k of ['hi','drop']) {
+      const t = sample(K[k]).find(t => good(t) && (k === 'hi' ? Number.isFinite(t.pm) && t.pm > 0 && t.p > t.pm : Number.isFinite(t.m2) && t.m2 > 0 && t.p < t.m2 && Number.isFinite(t.dr) && t.dr <= -10));
+      if (!t) continue;
+      const high = k === 'hi', ref = high ? t.pm : t.m2;
+      const label = [t.sd,t.gn,t.d,t.a,t.b].filter(Boolean).join(' '), change = (t.p / ref - 1) * 100;
+      const basis = high ? '이전 최고가' : '최근 2년 최고가';
+      out.push({ id: 'discover-' + k + '-' + sigId([t.g,t.d,t.a,t.b,t.dt,t.p,t.f,ref].join('|')), kind: 'insight', pri: 58,
+        head: (high ? '전국 신고가 사례: ' : '전국 고점 대비 낮은 거래: ') + t.a,
+        body: label + ' ' + won(t.p) + ' 거래(' + String(t.dt).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') + ' 계약' + (t.f != null ? ', ' + t.f + '층' : '') + ')가 공개됐어요. ' + basis + ' ' + won(ref) + ' 대비 ' + pct(change) + '예요.',
+        at: '국토교통부 실거래 공개 자료 · ' + dateKo(today) + ' 확인' + caveat, nums: [],
+        tip: '한 건의 거래가 단지 전체 상승·하락을 뜻하지 않아요. 같은 면적·층의 다른 거래, 거래량과 계약 취소 여부를 함께 확인하세요.',
+        links: [{ t: '해당 지역 실거래 보기', href: 'brief/?d=' + t.g }], ask: [['~' + [t.sd,t.gn,t.d,t.a,t.b].filter(Boolean).join(' ') + ' 최근 실거래와 가격 추이 비교해줘', '이 단지의 가격 흐름 확인']] });
+    }
+    // 장기 분석은 실제 제공된 기간·거래 표본을 그대로 보여 주고, 예측이나 당일 신규 거래로 표현하지 않는다.
+    const rise = (Array.isArray(M.rise) ? M.rise : []).filter(t => t && CODE.test(String(t.g || '')) && !bad.has(String(t.g)) && t.a && t.b && Array.isArray(t.w) && t.w.length >= 3 && t.w.slice(-2).every(w => Array.isArray(w) && typeof w[0] === 'string' && Number.isFinite(w[1]) && w[1] > 0 && Number.isInteger(w[2]) && w[2] >= 3) && Number.isFinite(t.chg) && t.chg > 0).sort((a,b) => Math.min(b.w[b.w.length-2][2],b.w[b.w.length-1][2])-Math.min(a.w[a.w.length-2][2],a.w[a.w.length-1][2]) || b.chg-a.chg)[0];
+    if (rise) {
+      const a = rise.w[rise.w.length-2], b = rise.w[rise.w.length-1], change = (b[1]/a[1]-1)*100;
+      if (Math.abs(change-rise.chg) < 0.2) out.push({ id: 'discover-rise-' + sigId([rise.g,rise.d,rise.a,rise.b,today.slice(0,4),a.join(':'),b.join(':')].join('|')), kind:'insight', pri:43,
+        head: '가격 회복 후보: ' + [rise.sd,rise.a].filter(Boolean).join(' '),
+        body: rise.b + ' 실거래 중간값이 ' + a[0] + ' ' + won(a[1]) + '(' + a[2] + '건)에서 ' + b[0] + ' ' + won(b[1]) + '(' + b[2] + '건)으로 ' + pct(change) + ' 변했어요.',
+        at: '국토교통부 실거래 · ' + dateKo(today) + ' 확인 · 비교 기간 ' + a[0] + ' / ' + b[0] + caveat, nums: [],
+        tip: '현재 기간은 아직 끝나지 않았을 수 있고 신고가 늦게 들어올 수 있어요. 표본·층·거래 구성 차이를 확인해야 하며 앞으로의 상승을 뜻하지 않아요.',
+        links:[{t:'지역 거래·가격 분석',href:'brief/?d='+rise.g}],ask:[['~'+[rise.sd,rise.d,rise.a,rise.b].filter(Boolean).join(' ')+' 최근 실거래가와 거래량 분석해줘','가격 변화와 거래량 확인']] });
+    }
+    const cy = M.cy;
+    if (cy && isDate(cy.from) && isDate(cy.to) && cy.from <= today && today <= cy.to && Number.isInteger(cy.n) && cy.n > 0 && Number.isInteger(cy.hh) && cy.hh > 0) {
+      const rows = (Array.isArray(cy.rows) ? cy.rows : []).filter(x => x && x.n && x.sd && Array.isArray(x.rc) && /^\d{8}$/.test(String(x.rc[0]||'')) && /^\d{8}$/.test(String(x.rc[1]||x.rc[0]||'')) && String(x.rc[1]||x.rc[0]) >= today.replace(/-/g,''));
+      const x = rows[0];
+      out.push({ id:'discover-cy-'+sigId([cy.from,cy.to,cy.n,cy.hh].join('|')),kind:'insight',pri:42,head:'이번 주 전국 청약 일정',
+        body: '전국 ' + cy.n + '곳, 공급 ' + cy.hh.toLocaleString('ko-KR') + '세대의 접수 일정이 있어요.' + (x ? ' 예를 들어 '+x.sd+' '+x.n+'의 접수 일정은 '+ymd8(x.rc[0])+'~'+ymd8(x.rc[1]||x.rc[0])+'예요.' : ''),
+        at:'청약홈 · '+cy.from+'~'+cy.to+' 접수 일정(공급 합계)',nums:[],tip:'공급 세대 수는 개인이 신청 가능한 물량과 다를 수 있어요. 모집공고에서 자격과 필요 자금을 확인하세요.',
+        links:[{t:'전국 청약 일정 보기',href:'cy/'}],ask:[['~이번 주 청약 일정과 내 조건에 맞는 분양 알려줘','내 조건에 맞는 청약 찾기']] });
+    }
+    return out.sort((a,b)=>b.pri-a.pri);
+  }
   function proactive(ctx) {
     ctx = ctx || {};
     const today = ctx.today || todayKST(), out = [], briefs = ctx.briefs || {}, mem = ctx.mem || {}, prefs = cleanPrefs(ctx.prefs);
@@ -505,6 +549,7 @@
       out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: [], at: `${o.at} · ${o.src}`, tip,
         links: links.concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []), ask });
     });
+    out.push(...marketDiscovery(ctx.M, today, ctx.qa)); // 관심 지역 거래가 있어도 전국 발견 정보를 경쟁 후보에 포함
     /* #132 12/7 — 관심 지역의 일일 새 거래가 없어도 유용한 사실을 먼저 찾는다.
        기존 관측 기간과 신규 공개일을 구별하고, 같은 기간/내용의 참고 분석은 새 뉴스로 반복하지 않는다. */
     const area = areas[0], S = area && briefs[area.g];
@@ -596,7 +641,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
+    todayLine, nationLine, marketDiscovery, watchNews, officials, relate, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
