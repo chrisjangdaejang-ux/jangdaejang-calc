@@ -217,6 +217,10 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
 .ksb .acts2 a.main{background:var(--blue);color:#fff}
 .ks .kdisc{font-size:13.5px;color:var(--sub2);line-height:1.65;margin:12px 0 0}
 [hidden]{display:none!important}
+/* 집을 고른 뒤(engine #49 대표 12/6 화면 배열 원칙 — 결과가 첫 화면 맨 위): 소개·바로 가기 카드·광고·찾기 칸을 접고 [다른 집 찾기] 한 버튼 */
+body.dj main.wrap>.tag,body.dj main.wrap>h1,body.dj main.wrap>.lead,body.dj #jsCta,body.dj #guardCta,body.dj #tswCta,body.dj main.wrap>.tacta,body.dj .jas-top,body.dj #findSec{display:none!important}
+.djbar{display:flex;justify-content:flex-end;margin:0 0 8px}
+.djbar button{font:inherit;font-size:15px;font-weight:700;color:#4338CA;background:#fff;border:1px solid #D4D1F5;border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
 </style>
 <link rel="stylesheet" href="../assets/result.css?v=3">
 <script src="../assets/back.js?v=8" defer></script>
@@ -303,7 +307,7 @@ function setKind(id, keep, keepKey){
   S.kind = id; drawTabs();
   const on = kOn(id), k = R.kindOf(id);
   $('kOff').hidden = on; $('kOn').hidden = !on;
-  $('res').hidden = true; $('res').innerHTML = ''; CUR = null;
+  $('res').hidden = true; $('res').innerHTML = ''; CUR = null; document.body.classList.remove('dj');
   if (!on){ $('kOff').innerHTML = `${esc(k.full || k.label)} 전월세 자료는 준비 중이에요. 국토교통부 공개 자료 연결이 끝나면 자동으로 보여 드려요.`; $('findHelp').textContent = ''; return Promise.resolve(); }
   const apt = id === 'a', d = id === 'd';
   $('dongW').hidden = apt; $('danjiW').hidden = d; $('qW').hidden = d;
@@ -406,6 +410,15 @@ function runSearch(){
     : `<div class="none">'${esc(q)}' 이름의 건물을 ${esc(sggName(S.code))}에서 찾지 못했어요. 동을 고른 뒤 목록에서 골라 보세요.</div>`;
 }
 
+/* 결과를 첫 화면 맨 위에(engine #49): 집을 고르면 body.dj — 소개·찾기 칸 접고 [다른 집 찾기] */
+const djBar = () => `<div class="djbar"><button type="button" id="djFind">다른 집 찾기</button></div>`;
+function djOn(){
+  const fresh = !document.body.classList.contains('dj');
+  document.body.classList.add('dj');
+  if (fresh) window.scrollTo(0, 0);
+  const b = $('djFind'); if (b) b.onclick = () => { document.body.classList.remove('dj'); $('findSec').scrollIntoView({block: 'start'}); setTimeout(() => { try { (S.kind === 'd' ? $('sgg') : $('q')).focus({preventScroll: true}); } catch (e) {} }, 50); };
+}
+
 /* ---------- 결과: 아파트·빌라·오피스텔 ---------- */
 async function showUnit(key, band, opt){
   const kind = S.kind; let units, meta, grpD;
@@ -432,7 +445,7 @@ async function showUnit(key, band, opt){
   const url = new URL(location.href); url.search = ''; url.searchParams.set('k', kind); url.searchParams.set('sd', S.sd); url.searchParams.set('g', S.code); url.searchParams.set('d', key); url.searchParams.set('b', band); history.replaceState(null, '', url);
   CUR = { kind, key, units, meta, d: grpD, code: S.code, h: null };
   render();
-  if (opt && opt.scroll) $('res').scrollIntoView({behavior:'smooth', block:'start'});
+  if (opt && opt.scroll) window.scrollTo({top: 0, behavior: 'smooth'});
   if (window.jdjStat){ jdjStat('feature_use', {feature:'jeonse'}); jdjStat('interest_profile', {from:'jeonse', sido:jdjStat.sido(sidoName(S.code)), sgg:sggName(S.code)}); }
   getJ('rent/' + R.kindOf(kind).sub + 'h/' + S.code + '.json').then(h => { if (CUR && CUR.key === key){ CUR.h = h; drawCharts(); $('res').querySelector('[data-span="0"]') && ($('res').querySelector('[data-span="0"]').hidden = false); } }).catch(() => {});
 }
@@ -455,7 +468,7 @@ function render(){
   const dl = R.deals(u);
   /* 결과 공통 틀(assets/result.js): 결론 카드 = 맨 앞 숫자 칸과 같은 값 · 전세가율은 아래 '전세 위험 신호'와 같은 R.risk 값 */
   const RF = window.JDJ_RF || null, RK0 = sm.jr ? R.risk(sm.jr.r) : null, RK = RK0 && kind === 'v' ? Object.assign({}, RK0, { pct: Math.round(sm.jr.r * 100) }) : RK0;
-  $('res').innerHTML = `
+  $('res').innerHTML = djBar() + `
   <div class="panel">
     <div class="dhead"><h2>${esc(c.d.name)}</h2><div class="loc">${esc(k.full || k.label)} · ${esc(sidoName(c.code))} ${esc(sggName(c.code))} ${esc(c.d.dong)} ${esc(c.d.jibun)}${meta ? ' · ' + esc(meta) : ''}</div></div>
     <div class="bands" role="group" aria-label="평형 선택">${c.units.map(x => `<button type="button" data-b="${esc(x[2])}" class="${x[2] === S.band ? 'on' : ''}" aria-pressed="${x[2] === S.band}">${esc(x[2])}</button>`).join('')}</div>
@@ -507,7 +520,7 @@ function render(){
     </div>
   </div>
   <div id="agentSec"></div>`;
-  $('res').hidden = false;
+  $('res').hidden = false; djOn();
   /* 공유(assets/share.js): 이 집의 공개 실거래 흐름·전세가율만. 내가 넣은 보증금·공시가격·선순위채권은 담지 않음 */
   if (window.JDJ_SHARE){ const jr = sm.jr ? R.risk(sm.jr.r) : null;
     JDJ_SHARE.update({allowNum: true,
@@ -633,7 +646,7 @@ async function showD(g, dong){
     return { J, WD, WR, j: R.latest(J, months), wd: R.latest(WD, m0), wr: R.latest(WR, m0), ch1: R.change(J, months, 12) }; };
   const cur = rows.find(r => r[1] === S.band), x = one(cur);
   const sm = { j: x.j, wd: x.wd, wr: x.wr, cv: null, jr: null };
-  $('res').innerHTML = `<div class="panel">
+  $('res').innerHTML = djBar() + `<div class="panel">
     <div class="dhead"><h2>${esc(dong)} 단독·다가구</h2><div class="loc">${esc(sidoName(g))} ${esc(sggName(g))} ${esc(dong)} · 동·계약면적대 단위 시세(건물 정보 없음)</div></div>
     <div class="tbl"><table><thead><tr><th>계약면적</th><th class="num">최근 전세</th><th class="num">최근 월세</th><th class="num">3년 계약</th></tr></thead><tbody>${rows.map(r => { const y = one(r);
       return `<tr class="${r[1] === S.band ? 'on' : ''}"><td><button type="button" data-b="${esc(r[1])}" style="font:inherit;font-weight:700;border:0;background:none;color:#4338CA;cursor:pointer;min-height:44px;padding:0">${esc(r[1])}</button></td><td class="num">${y.j ? won(y.j.v) + `<br><small>${ym(y.j.at)}</small>` : '-'}</td><td class="num">${y.wr ? `${won(y.wd ? y.wd.v : 0)} / ${y.wr.v.toLocaleString()}만<br><small>${ym(y.wr.at)}</small>` : '-'}</td><td class="num">전세 ${r[2]}<br><small>월세 ${r[3]}</small></td></tr>`; }).join('')}</tbody></table></div>
@@ -650,7 +663,7 @@ async function showD(g, dong){
   <div class="panel">${jsafeA(CUR)}</div>
   <div class="panel"><h2>이어서 알아보기</h2><div class="links rf-next"><a class="main" href="../buy/?src=jeonse" data-track="jeonse_to_buy"><b>집을 사면 얼마가 필요할까? →</b><small>내 예산·대출로 살 수 있는 집과 필요한 돈</small></a></div></div>
   <div id="agentSec"></div>`;
-  $('res').hidden = false;
+  $('res').hidden = false; djOn();
   CUR.dser = { months, J: x.J };
   drawCharts(); wire(null, sm); svFill(); areaPanel(g, $('areaBox')); fillAgents(CUR);
   if (window.JDJPolicy) JDJPolicy.mount($('polSec'), {mode:'jeonse', codes:[{sgg:g, dong:dong}], name:() => sggName(g) + ' ' + dong, sggName:() => sggName(g),
