@@ -280,10 +280,8 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
 <main class="wrap">
   <span class="tag" id="mineTag">내 집 시세</span>
   <h1 id="mineH1">우리 집, <em>지금 얼마</em>일까요?<br>앞으로는 어떨까요?</h1>
-  <p class="lead" id="mineLead">국토교통부 아파트 실거래가로 평형별 최근 시세, 1·3년 가격 추이, 거래량, 같은 동·구 대비 위치를 보여 드려요. 미래가치 예측은 과거 자료로 검증을 통과한 것만 공개해요(지금 검증 중). 내 집으로 저장하면 다음에 들어왔을 때 바로 확인할 수 있어요. 빌라(연립·다세대)·오피스텔·상가·건물 시세는 아래 탭에서 볼 수 있어요.</p>
+  <p class="lead" id="mineLead">단지 이름을 찾으면 최근 시세와 실거래, 가격 흐름을 볼 수 있어요. 미래가치 예측은 검증된 결과만 공개해요.</p>
 
-  <section data-fc-soon data-base="../" aria-label="미래예측 준비 현황"></section>
-  <section id="askBox" aria-label="단지 이름으로 물어보기"></section>
 
   <div class="mtabs" role="tablist" aria-label="부동산 종류" id="mtabs"><button type="button" role="tab" data-t="a" class="on" aria-selected="true">아파트</button><button type="button" role="tab" data-t="v" aria-selected="false">빌라</button><button type="button" role="tab" data-t="o" aria-selected="false">오피스텔</button><button type="button" role="tab" data-t="c" aria-selected="false">상가·건물</button></div>
   <script>/* 탭마다 맨 위 제목·안내 바꾸기 — 상가·건물·오피스텔 탭에서 '우리 집'(내 집) 문구가 그대로 보이던 문제. 탭 단추의 on 표시(각 탭 스크립트가 바꿈)를 지켜봄 */
@@ -344,6 +342,21 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   })();</script>
 
+  <section class="panel" id="findSec" aria-labelledby="findT">
+    <h2 id="findT">단지 찾기<small>단지 이름으로 검색하거나 지역을 골라 주세요.</small></h2>
+    <p class="or">단지 이름으로 찾기 <span style="font-weight:500">(선택한 시·도 안에서 찾아요)</span></p>
+    <div class="pick"><div class="full"><label for="q" class="sr" style="position:absolute;left:-9999px">단지 이름</label><input id="q" type="search" placeholder="예: 헬리오시티, 청담 e편한세상 4차" autocomplete="off" enterkeyhint="search"></div></div>
+    <div class="sres" id="sres" aria-live="polite"></div>
+    <details class="msum" open><summary>검색 지역·단지 선택</summary>
+    <div class="pick">
+      <div><label for="sido">시·도</label><select id="sido"><option>불러오는 중…</option></select></div>
+      <div><label for="sgg">시·군·구</label><select id="sgg" disabled><option value="">시·군·구 선택</option></select></div>
+      <div class="full"><label for="danji">단지</label><select id="danji" disabled><option value="">단지 선택</option></select></div>
+    </div>
+    </details>
+    <div id="loadMsg" class="note" aria-live="polite"></div>
+  </section>
+
   <section class="sec" id="homesSec" hidden aria-labelledby="homesT">
     <h2 id="homesT" style="font-size:19px;font-weight:900;margin:0 0 10px">내 집 <small id="homesN" style="font-size:14px;color:#4E5968;font-weight:700"></small></h2>
     <div class="homes" id="homes"></div>
@@ -373,22 +386,11 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
     C.seenWire(box, JBs, ls, ss, paint); paint(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })();</script>
 
-  <section class="panel" id="findSec" aria-labelledby="findT">
-    <h2 id="findT">단지 찾기<small>시·도 → 시·군·구 → 단지 순서로 고르거나, 단지 이름으로 찾아 주세요.</small></h2>
-    <div class="pick">
-      <div><label for="sido">시·도</label><select id="sido"><option>불러오는 중…</option></select></div>
-      <div><label for="sgg">시·군·구</label><select id="sgg" disabled><option value="">시·군·구 선택</option></select></div>
-      <div class="full"><label for="danji">단지</label><select id="danji" disabled><option value="">단지 선택</option></select></div>
-    </div>
-    <p class="or">또는 단지 이름으로 찾기 <span style="font-weight:500">(선택한 시·도 안에서 찾아요)</span></p>
-    <div class="pick"><div class="full"><label for="q" class="sr" style="position:absolute;left:-9999px">단지 이름</label><input id="q" type="search" placeholder="예: 헬리오시티, 청담 e편한세상 4차" autocomplete="off" enterkeyhint="search"></div></div>
-    <div class="sres" id="sres" aria-live="polite"></div>
-    <div id="loadMsg" class="note" aria-live="polite"></div>
-  </section>
-
   <section id="res" hidden aria-live="polite"></section>
   <div data-ad-slot="mine_end" data-ad-cat="mine" data-ad-after="#res:not([hidden]),#vlRes:not([hidden]),#ofRes:not([hidden]),#cmRes:not([hidden])" hidden></div>
 
+  <section id="askBox" aria-label="단지 이름으로 물어보기"></section>
+  <section data-fc-soon="short" data-base="../" aria-label="미래예측 준비 현황"></section>
   <p class="disc" id="src">자료: 국토교통부 아파트 매매 실거래가(공공데이터포털). 해제(취소) 신고된 거래와 직거래는 원자료 기준으로 집계에서 빼요. 월별 평당가는 그 달까지 3개월 실거래 평당가의 중간값이에요. 직거래는 거래 목록에만 표시하고 시세 계산에서는 빼요. 실제 거래가는 동·층·향·수리 상태에 따라 달라요.</p>
 <div data-gnext="mine" hidden></div>
 </main>
@@ -1012,12 +1014,15 @@ function navSetup(){
     restore: async q => {
       const t = tOf(q), on = document.querySelector('#mtabs .on'), cur = on ? on.dataset.t : 'a';
       if (t !== cur){ const b = document.querySelector('#mtabs [data-t="' + t + '"]'); if (b) b.click(); }
-      if (t !== 'a'){ const f = (window.JDJ_MINE_NAV || {})[t]; if (f) await f(q); return; }
+      if (t !== 'a'){ document.body.classList.remove('dj'); const f = (window.JDJ_MINE_NAV || {})[t]; if (f) await f(q); return; }
       const d = q.get('d') || '', qsd = q.get('sd') || (/^\d{5}\|/.test(d) ? sdOfCode(d.slice(0, 5)) : '');   /* sd 없이 단지만 넘겨 와도(내 비서 등, engine #176) 코드로 시·도 */
       if (d){
         if (qsd && qsd !== S.sd && IX.sido.some(s => s.id === qsd)) await pickSido(qsd, d.split('|')[0], d);
         if (GROUPS[S.sd] && GROUPS[S.sd].has(d) && (d !== S.dkey || (q.get('b') || '') !== S.band || $('res').hidden)) await showDanji(d, q.get('b'), {ar: +q.get('a') || 0});
-      } else if (S.dkey){ S.dkey = ''; CUR = null; $('res').hidden = true; if ($('danji').value) $('danji').value = ''; }
+      } else {
+        document.body.classList.remove('dj');
+        if (S.dkey){ S.dkey = ''; CUR = null; $('res').hidden = true; if ($('danji').value) $('danji').value = ''; }
+      }
     }
   });
 }
