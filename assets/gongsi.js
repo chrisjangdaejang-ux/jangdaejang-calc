@@ -25,10 +25,22 @@
 
   /** 시군구 파일 안에서 단지·평형 찾기 (순수 함수 — tools/gongsi-test.js)
       o: {code, dong, jibun, apt, band, area}. 평형이 없으면 전용면적이 가장 가까운(±10㎡) 평형. 없으면 null */
-  function pick(file, o) {
+  /* 한 지번에 단지가 여럿이면 열쇠가 '…|지번|공시 단지명'인데, 실거래 신고 이름과 다를 수 있어요('대청' ↔ '삼익대청아파트').
+     이름을 맞춰(아파트·괄호·띄어쓰기 빼고 한쪽이 다른 쪽을 품으면) 한 곳으로 좁혀지면 그 단지(engine #168 — 단지 짝 못 찾음) */
+  var normN = function (s) { return String(s || '').replace(/\([^)]*\)/g, '').replace(/아파트|\s|-/g, '').toLowerCase(); };
+  function rowsOf(file, o) {
     if (!file || !file.u || !o || !o.code || !o.dong || o.jibun == null) return null;
     var base = o.code + '|' + o.dong + '|' + o.jibun;
     var rows = (o.apt && file.u[base + '|' + o.apt]) || file.u[base];
+    if (rows && rows.length) return rows;
+    if (!o.apt) return null;
+    var a = normN(o.apt), hit = [];
+    for (var k in file.u) if (k.indexOf(base + '|') === 0) { var n = normN(k.slice(base.length + 1)); if (n && a && (n.indexOf(a) >= 0 || a.indexOf(n) >= 0)) hit.push(k); }
+    if (hit.length > 1) { var dg = (a.match(/\d+/g) || []).join(','); hit = hit.filter(function (k) { return (normN(k.slice(base.length + 1)).match(/\d+/g) || []).join(',') === dg; }); }
+    return hit.length === 1 ? file.u[hit[0]] : null;
+  }
+  function pick(file, o) {
+    var rows = rowsOf(file, o);
     if (!rows || !rows.length) return null;
     var r = null, exact = true;
     for (var i = 0; i < rows.length; i++) if (rows[i][0] === o.band) { r = rows[i]; break; }
@@ -87,7 +99,7 @@
     return { info: info, edited: function () { return num() !== +info.v; } };
   }
 
-  var api = { pick: pick, noteHtml: noteHtml, man: man, dayKo: dayKo, get: get, load: load, attach: attach, css: css, DATA: DATA, ALIMI: ALIMI };
+  var api = { rowsOf: rowsOf, pick: pick, noteHtml: noteHtml, man: man, dayKo: dayKo, get: get, load: load, attach: attach, css: css, DATA: DATA, ALIMI: ALIMI };
   root.JDJ_GONGSI = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

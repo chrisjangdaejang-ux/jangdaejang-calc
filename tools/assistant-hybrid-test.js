@@ -258,7 +258,7 @@ function moneyAudit(msgs, trace, userVals) {
     const e26 = cmp(160000, { year: 2026 }), e27 = cmp(160000, { year: 2027, resident: true });
     check('종부세①: 2026년분 = compTax(2026)', numOf(c1, '2026년분') === vtx(e26), [numOf(c1, '2026년분'), vtx(e26)]);
     check('종부세①: 2027년분 실거주 = compTax(2027, 실거주) · 하한 표시', numOf(c1, '2027년분 · 실제로 살면') === vtx(e27) && /적어도/.test(vtx(e27)), [numOf(c1, '2027년분'), vtx(e27)]);
-    check('종부세①: 살고 있다고 했으니 비거주 줄은 없음 · 되묻지 않음', !c1.nums.some(n => /세를 주면/.test(n.k)) && h1.hst.slots.resident === 'y' && !(h1.hst.need || []).length);
+    check('종부세①: 살고 있다고 했으니 비거주 줄은 없음 · 되묻지 않음', !c1.nums.some(n => /세를 주면/.test(n.k)) && h1.hst.slots.resident === 'y' && (h1.hst.need || []).indexOf('resident') < 0);
     check('종부세①: 이렇게 이해했어요(공시가격·실거주·1주택 가정)', /공시가격: 16억 원/.test(allText(h1.msgs)) && /1세대 1주택/.test(allText(h1.msgs)));
     check('종부세①: 고쳐 말하기 예시도 종부세에 맞게(사실 세를 줬어요)', /사실 세를 줬어요/.test(HYB.html(h1.msgs.find(m => m.hy && m.hy.kind === 'und').hy, { esc: x => String(x) })));
     check('종부세①: 나이·보유 기간 세액공제 되묻기', /세액공제/.test(allText(h1.msgs)));
@@ -307,7 +307,7 @@ function moneyAudit(msgs, trace, userVals) {
     const vtx = d => d.base <= 0 ? '없음' : `${d.lowerBound ? '적어도 ' : ''}${won(Math.round(d.total / 1e4))}`;
     /* 고르기 */
     check('연결됨: 규칙이 알아들은 종부세 질문도 실제 AI 경로로', HYB.route(Q, null, { ruleTop: 'prop_tax', live: true }));
-    check('연결 안 됨: 지금 동작 그대로(규칙 경로)', !HYB.route(Q, null, { ruleTop: 'prop_tax' }) && !HYB.route(Q, null, { ruleTop: 'prop_tax', live: false }));
+    check('연결 안 됨: 종부세 + 단지 이름이면 혼합 경로(공시가격 자동 조회 — engine #168), 단지 이름 없으면 규칙 경로 그대로', HYB.route(Q, null, { ruleTop: 'prop_tax' }) && HYB.route(Q, null, { ruleTop: 'prop_tax', live: false }) && !HYB.route('종부세 얼마 나와요', null, { ruleTop: 'prop_tax' }));
     check('연결됨: 짧은 인사·맞장구는 규칙 경로', !HYB.route('안녕하세요', null, { live: true }) && !HYB.route('감사합니다!', null, { live: true }) && !HYB.route('네', null, { live: true }));
     check('연결됨: 단추 응답은 규칙 경로', !HYB.route('강남구 청담동 청담2차이-편한세상', null, { live: true, btn: true }));
     check('연결됨: 길잡이가 묻는 중 단순 숫자 답(16억이요·5년)은 규칙 경로, 새 질문은 AI 경로', !HYB.route('16억이요', null, { live: true, guideBusy: true }) && !HYB.route('5년', null, { live: true, guideBusy: true }) && HYB.route('은마 팔고 잠실 사면 양도세 얼마예요?', null, { live: true, guideBusy: true }));

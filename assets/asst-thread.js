@@ -5,7 +5,7 @@
    - 상한: 최근 500개 · 180일. 넘으면 오래된 것부터 지워요. 저장 공간이 모자라면 오래된 절반을 덜어 내고 다시 저장해요.
    - [대화 지우기] = 대화 줄만 지움(맞춤 소식 동의·내 일정·관심 단지는 그대로).
    - 알림으로 온 메시지: 서비스 워커가 기기 안 IndexedDB(jdj_asst/kv/inbox)에 남기면 화면이 열릴 때 대화 줄로 옮겨요.
-   window.JDJ_ATHREAD = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake } */
+   window.JDJ_ATHREAD = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror } */
 (function (root) {
   'use strict';
   const KEY = 'jdj_asst_thread', MAX = 500, DAY = 864e5, KEEP = 180 * DAY;
@@ -44,11 +44,24 @@
     try { if (!ls) return false; const o = load(ls); ls.setItem(KEY, JSON.stringify({ v: 1, st: null, log: [], meta: keepMeta ? o.meta : {} })); return true; } catch (e) { return false; }
   }
   const has = (log, id) => (log || []).some(m => m && (m.id === id || (Array.isArray(m.ids) && m.ids.indexOf(id) >= 0)));
-  /** 비서가 먼저 보낸 메시지(assistant-core proactive) → 아직 대화 줄에 없는 것만 새 줄로. 하루에 새 메시지 top 개 + 나머지는 '소식 n개 더' 한 줄
-      key(m) = assistant-core msgKey · 돌려줌: 새 줄 목록 */
-  function mergeMsgs(log, msgs, key, now, top) {
+  /* 이미 보낸 소식 기록(engine #168 — '어제 이야기한 내용을 다시 보냈다'): meta.seen = { 열쇠: 처음 보낸 때(ms) }.
+     대화 줄과 따로 두어 [대화 지우기]·다시 접속·다른 날에도 같은 소식(같은 열쇠)은 다시 보내지 않아요. 120일·600개까지 */
+  const SEEN_DAYS = 120, SEEN_MAX = 600;
+  function seenAdd(meta, ids, now) {
+    if (!meta || typeof meta !== 'object') return meta;
+    now = now == null ? Date.now() : now;
+    const s = meta.seen && typeof meta.seen === 'object' ? meta.seen : {};
+    (ids || []).forEach(id => { if (id && !s[id]) s[id] = now; });
+    const keep = Object.keys(s).filter(k => +s[k] > 0 && now - s[k] < SEEN_DAYS * DAY).sort((a, b) => s[b] - s[a]).slice(0, SEEN_MAX);
+    meta.seen = {}; keep.forEach(k => { meta.seen[k] = s[k]; });
+    return meta;
+  }
+  const isSeen = (meta, id) => !!(meta && meta.seen && meta.seen[id]);
+  /** 비서가 먼저 보낸 메시지(assistant-core proactive) → 아직 대화 줄에 없고 보낸 적도 없는 것만 새 줄로. 하루에 새 메시지 top 개 + 나머지는 '소식 n개 더' 한 줄
+      key(m) = assistant-core msgKey · meta(선택) = 대화 줄 meta(보낸 기록 seen) · 돌려줌: 새 줄 목록 */
+  function mergeMsgs(log, msgs, key, now, top, meta) {
     now = now == null ? Date.now() : now; top = top || 3;
-    const fresh = (msgs || []).filter(m => m && !has(log, key(m)));
+    const fresh = (msgs || []).filter(m => m && !has(log, key(m)) && !isSeen(meta, key(m)));
     const out = fresh.slice(0, top).map((m, i) => ({ who: 'bot', am: m, id: key(m), at: now + i }));
     const rest = fresh.slice(top);
     if (rest.length) out.push({ who: 'bot', more: rest.map(m => ({ head: String(m.head || '').slice(0, 120), at: String(m.at || '').slice(0, 80) })), id: 'more:' + rest.map(key).join(',').slice(0, 200), at: now + top, ids: rest.map(key) });
@@ -75,7 +88,19 @@
       } catch (e) { res([]); }
     });
   }
-  const API = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake };
+  /** 보낸 기록을 기기 안 IndexedDB(jdj_asst/kv/seen)에도 — 서비스 워커 알림이 같은 소식을 다시 보내지 않게(assistant-core pushPick) */
+  function seenMirror(meta) {
+    return new Promise(res => {
+      try {
+        const ids = Object.keys((meta && meta.seen) || {}).slice(0, SEEN_MAX);
+        const rq = root.indexedDB.open('jdj_asst', 1);
+        rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) {} };
+        rq.onsuccess = () => { try { const db = rq.result, tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(ids, 'seen'); tx.oncomplete = () => { db.close(); res(true); }; tx.onerror = () => { db.close(); res(false); }; } catch (e) { res(false); } };
+        rq.onerror = () => res(false);
+      } catch (e) { res(false); }
+    });
+  }
+  const API = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, SEEN_DAYS, SEEN_MAX };
   root.JDJ_ATHREAD = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -210,6 +210,42 @@
   const shortSd = s => String(s || '').replace(/(특별자치시|특별자치도|통합특별시|특별시|광역시)$/, '').replace(/^경상/, '경').replace(/^충청/, '충').replace(/^전라/, '전');
   /** areas = 내 관심 지역 [{g, n, sd}], briefs = {g: S}, wks = {g: W}, M = market.json, topics = 관심 주제
       → [{kind, t, body, at, url, src}] 내 지역 숫자 먼저 */
+  /* ---------- 공식 발표 종류·단계(engine #168 — GTX 연장 발표에 '세금 계산' 단추가 붙던 것) ----------
+     종류: 자료의 큰 묶음(c: 정책·교통·공급)과 제목 낱말로 교통·세제·금융·청약·공급·기타. 제목에 없는 내용은 덧붙이지 않아요.
+     단계: 제목 낱말로만 '확정·진행'(착공·개통·고시·승인 등) / '추진·검토'(추진·검토·계획·예타 등) / 모름 — 과장하지 않으려고 '제목 기준'이라고 밝혀요 */
+  const PK_RX = [['tax', /(종부세|종합부동산세|양도세|양도소득세|취득세|재산세|보유세|세제|세율|과세|공시가격|비과세|감면|중과)/],
+    ['cy', /(청약|분양\s*공고|입주자\s*모집|특별공급|사전청약|무순위)/],
+    ['loan', /(대출|DSR|LTV|DTI|금리|주담대|전세자금|디딤돌|보금자리|신생아\s*특례|가계부채|스트레스)/i],
+    ['transit', /(GTX|지티엑스|철도|지하철|도시철도|광역철도|경전철|트램|BRT|노선|역사|신설역|연장|복선|전철|고속도로|도로|교통|개통|환승)/i],
+    ['supply', /(공급|공공주택|신도시|택지|재개발|재건축|정비구역|정비사업|주택\s*\d|만\s*호|가구\s*공급|착공\s*물량|입주)/]];
+  function policyKind(x) {
+    const t = String((x && x.t) || ''), c = String((x && x.c) || '');
+    if (c === '교통') return 'transit';
+    for (const [k, rx] of PK_RX) if (rx.test(t)) return k;
+    return c === '공급' ? 'supply' : 'etc';
+  }
+  function policyStage(t) {
+    t = String(t || '');
+    if (/(개통|준공|착공|고시|확정|승인|인가|지정|시행|공포|통과|의결)/.test(t) && !/(추진|검토|건의|요청|예정|계획\s*수립|용역|예타|예비타당성|협의)/.test(t)) return 'done';
+    if (/(추진|검토|건의|요청|계획|용역|예타|예비타당성|협의|발표|방안|예정)/.test(t)) return 'plan';
+    return '';
+  }
+  const STAGE_KO = { done: '제목 기준 확정·진행 단계(고시·승인·착공·개통 등)예요', plan: '제목 기준 추진·검토 단계예요 — 아직 확정이 아니라 일정·노선이 바뀔 수 있어요' };
+  /** 공식 발표 카드의 단추·안내(종류별) — 교통은 지도(개발·교통 예정 표시)·관련 지역 분석·원문, 세제는 세금, 금융은 대출, 청약은 공고·자격 */
+  function policyLinks(o) {
+    const g = o && o.g ? String(o.g) : '';
+    const area = g ? { t: '관련 지역 브리핑 보기', href: 'brief/?d=' + g } : null;
+    if (o.pk === 'transit') return { links: [{ t: '지도에서 노선·역 주변 보기', href: 'map/?fu=1' }].concat(area ? [area] : []),
+      tip: '교통 계획은 발표에서 개통까지 오래 걸리고 바뀌기도 해요. 지도에서 예정 노선·역 위치와 내 단지 거리를 확인하고, 원문에서 단계(검토·확정·착공)를 확인하세요.',
+      ask: [['~' + String(o.t || '').slice(0, 40) + ' 우리 동네에 영향 있어요?', '내 단지·동네와 거리 확인']] };
+    if (o.pk === 'tax') return { links: [{ t: '세금 계산', href: 'tax/' }, { t: '세법 바뀌는 날', href: 'tax/changes/' }], tip: '내 집에 해당하는지 원문을 확인하고, 세금이 걸리면 계산기로 다시 계산해 보세요.', ask: [] };
+    if (o.pk === 'loan') return { links: [{ t: '대출 한도·이자 계산', href: 'loan/' }], tip: '대출 조건이 바뀌면 한도와 달마다 갚는 돈이 달라져요. 대출 계산으로 확인해 보세요.', ask: [] };
+    if (o.pk === 'cy') return { links: [{ t: '청약 공고 보기', href: 'cy/' }, { t: '청약 자격·가점 확인', href: 'chungyak/' }], tip: '공고문의 자격 조건(무주택·거주 지역·통장)을 먼저 확인하세요.', ask: [] };
+    if (o.pk === 'supply') return { links: [{ t: '지도에서 개발·공급 예정 보기', href: 'map/?fu=1' }].concat(area ? [area] : []), tip: '공급 계획은 실제 입주까지 몇 년이 걸려요. 원문에서 위치·물량·일정을 확인하세요.', ask: [] };
+    return { links: area ? [area] : [], tip: '내 상황에 해당하는지 원문을 먼저 확인하세요.', ask: [] };
+  }
+  /** 같은 사건·발표·자료 버전이면 같은 열쇠(목록 순서·날짜·재접속과 무관) — 짧은 해시 */
+  function sigId(s) { let h = 5381; s = String(s || ''); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
   function officials(areas, briefs, wks, M, topics, ctx) {
     ctx = ctx || {};
     const out = [], tp = (topics && topics.length) ? topics : TOPIC_KEYS, on = k => tp.includes(k);
@@ -218,7 +254,7 @@
       const S = briefs[a.g];
       if (S && S.rone && S.rone.ws && isFinite(S.rone.ws.chg)) out.push({ kind: 'rone', t: `${S.name} 주간 아파트 가격(한국부동산원)`,
         body: `매매가격지수가 지난주보다 ${pct(S.rone.ws.chg)}${S.rone.wj && isFinite(S.rone.wj.chg) ? `, 전세가격지수는 ${pct(S.rone.wj.chg)}` : ''} 움직였어요.`,
-        at: `${wkKo(S.rone.ws.at)} 공표`, url: R_ONE, src: '한국부동산원 주간 아파트가격동향' });
+        at: `${wkKo(S.rone.ws.at)} 공표`, url: R_ONE, src: '한국부동산원 주간 아파트가격동향', sig: ['rone', a.g, S.rone.ws.at].join('|') });
       const W = wks[a.g];
       if (W && Array.isArray(W.lines) && W.lines[0]) out.push({ kind: 'weekly', t: `${a.n} 지난주 실거래 동향`, body: W.lines[0],
         at: `${md(W.from)}~${md(W.to)} 계약${W.status === 'prov' ? '(잠정 — 신고 기한 30일이라 늘 수 있어요)' : ''}`, url: W.url || '', src: '국토교통부 실거래 공개 자료로 집예보가 집계' });
@@ -228,15 +264,19 @@
     if (on('cy') && M.cy && Array.isArray(M.cy.rows)) {
       M.cy.rows.filter(r => gs.includes(String(r.g)) || (!r.g && sds.includes(shortSd(r.sd)))).slice(0, 4).forEach(r => out.push({ kind: 'cy', t: `청약 공고 — ${r.n}`,
         body: `${r.gn || r.sd} · ${r.k}${r.hh ? ` · ${Number(r.hh).toLocaleString('ko-KR')}세대` : ''}${r.rc && r.rc[0] ? ` · 접수 ${ymd8(r.rc[0])}${r.rc[1] && r.rc[1] !== r.rc[0] ? '~' + ymd8(r.rc[1]) : ''}` : ''}${r.pw ? ` · 발표 ${ymd8(r.pw)}` : ''}`,
-        at: `청약홈 공고 · ${md(M.date)} 확인`, url: /^https:\/\//.test(String(r.u || '')) ? r.u : APPLY, src: '청약홈(한국부동산원)' }));
+        at: `청약홈 공고 · ${md(M.date)} 확인`, url: /^https:\/\//.test(String(r.u || '')) ? r.u : APPLY, src: '청약홈(한국부동산원)', sig: ['cy', r.n, (r.rc || [])[0] || '', r.pw || '', r.u || ''].join('|') }));
     }
     if ((on('loan') || on('buy')) && M.rate && M.rate.base && isFinite(M.rate.base.v)) {
       const b = M.rate.base, m = M.rate.mort;
-      out.push({ kind: 'rate', t: '금리', body: `한국은행 기준금리 ${b.v}%${isFinite(b.chg) && b.chg !== 0 ? `(직전보다 ${pp(b.chg)})` : '(직전과 같아요)'}${m && isFinite(m.v) ? ` · 은행 주택담보대출 평균 금리 ${m.v}%(${ymKo(m.ym)})` : ''}.`,
-        at: `${ymKo(b.ym)} 기준`, url: KOSIS, src: '한국은행(KOSIS 국가통계포털)' });
+      /* 기준월을 값마다 따로(engine #168): 기준금리는 그달 기준, 대출 평균 금리는 그달 새로 나간 대출 기준을 한국은행이 다음 달에 발표해요(10월 금리 → 11월 발표).
+         비교 대상 달도 자료(pym) 그대로 — '이번 달 올랐다'처럼 날짜를 지어내지 않음 */
+      const mm = m && isFinite(m.v) ? ` · 은행 주택담보대출 평균 금리 ${m.v}%(${ymKo(m.ym)}에 새로 나간 대출 기준, 한국은행이 다음 달 발표${isFinite(m.chg) && m.chg !== 0 && m.pym ? ` — ${ymKo(m.pym).slice(6)}보다 ${pp(m.chg)}` : ''})` : '';
+      out.push({ kind: 'rate', t: '금리', body: `한국은행 기준금리 ${b.v}%(${ymKo(b.ym)} 기준${isFinite(b.chg) && b.chg !== 0 ? `, ${b.pym ? ymKo(b.pym).slice(6) : '직전'}보다 ${pp(b.chg)}` : ', 직전과 같아요'})${mm}.`,
+        at: `기준금리 ${ymKo(b.ym)}${m && m.ym ? ` · 대출 금리 ${ymKo(m.ym)}` : ''} 기준`, url: KOSIS, src: '한국은행(KOSIS 국가통계포털)',
+        sig: ['rate', b.ym, b.v, m ? m.ym : '', m ? m.v : ''].join('|') });
     }
     const pn = M.pnews && Array.isArray(M.pnews.items) ? M.pnews.items : [];
-    pn.filter(x => !x.rg || x.rg === '전국' || sds.includes(shortSd(x.rg))).slice(0, 3).forEach(x => out.push({ kind: 'policy', t: x.t, body: x.org ? `${x.org} 발표${x.c ? ` · ${x.c}` : ''}` : '', at: `${md(x.d)} 발표`, url: /^https:\/\//.test(String(x.u || '')) ? x.u : '', src: x.org || '공식 보도자료' }));
+    pn.filter(x => !x.rg || x.rg === '전국' || sds.includes(shortSd(x.rg))).slice(0, 3).forEach(x => { const pk = policyKind(x); out.push({ kind: 'policy', pk, stage: policyStage(x.t), rg: x.rg || '', t: x.t, body: x.org ? `${x.org} 발표${x.c ? ` · ${x.c}` : ''}` : '', at: `${md(x.d)} 발표`, url: /^https:\/\//.test(String(x.u || '')) ? x.u : '', src: x.org || '공식 보도자료', sig: ['policy', x.u || x.t, x.d || ''].join('|') }); });
     return out;
   }
 
@@ -356,12 +396,13 @@
         const tip = ownish ? '내 집 시세가 바뀌었을 수 있어요. 내 집 시세에서 다시 확인하고, 갈아타기를 생각 중이면 갈아타기 계산을 해 보세요.'
           : '거래 한두 건으로 흐름을 판단하긴 일러요. 같은 평형 최근 거래와 나란히 보고, 내 대출 한도로 닿는 값인지 계산해 보세요.';
         const pri = hi ? (rel === 'own' ? 95 : rel === 'watch' ? 90 : 75) : (rel === 'own' ? 80 : rel === 'watch' ? 70 : 50);
-        out.push({ id: 'tr-' + id + '-' + S.date, kind: hi ? 'hi' : 'trade', pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
+        /* 열쇠 = 그 거래(계약일·금액·층) — 같은 거래가 다음 날 자료에 다시 실려도 새 알림이 아니에요(engine #168) */
+        out.push({ id: 'tr-' + id + '-' + sigId(trades.map(t => [t.dt, t.p, t.f == null ? '' : t.f].join(':')).join(',')), kind: hi ? 'hi' : 'trade', pri, head: hi ? `${lab} 신고가 ${won(hi.p)}` : `${lab}에 새 거래가 있어요`, body, nums, at, tip, links, ask: [['~' + d.apt, `${d.apt} 시세 더 보기`]] });
       }
       const rents = (S.rents || []).filter(t => sameDj(t, d) && t.pre > 0 && t.dep > 0 && !t.mo);
       if (rents.length) {
         const r = rents[0], ch = (r.dep - r.pre) / r.pre * 100;
-        out.push({ id: 'rt-' + id + '-' + S.date, kind: 'rent', pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
+        out.push({ id: 'rt-' + id + '-' + sigId([r.dt, r.dep, r.pre].join(':')), kind: 'rent', pri: rel === 'search' || rel === 'cmp' ? 45 : 65, head: `${lab} 전세 ${ch >= 0 ? '갱신 계약이 올랐어요' : '갱신 계약이 내렸어요'}`,
           body: `${ymd8(r.dt)} 계약 전세가 ${won(r.dep)}이에요. 갱신 전 ${won(r.pre)}보다 ${(ch > 0 ? '+' : ch < 0 ? '−' : '') + Math.abs(Math.round(ch * 10) / 10)}%예요.`,
           nums: [{ k: '이번 전세', v: won(r.dep) }, { k: '갱신 전', v: won(r.pre) }], at, tip: '전세를 구하거나 내놓을 계획이면 보증금이 집값에 비해 안전한 수준인지 먼저 계산해 보세요.',
           links: [{ t: `${d.apt} 단지 정보 보기`, href: djHref(d, d.band) || 'mine/' }, { t: '전세 안전 확인', href: 'jeonse/safety/' }, { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }], ask: [] });
@@ -375,7 +416,7 @@
         const t = (S.trades || []).find(x => sameDj(x, a)); if (!t) continue;
         const b = ds.find(x => x !== a), before = a.p - b.p, now = t.p - b.p, chg = now - before;
         if (Math.abs(chg) < 500) continue;
-        out.push({ id: 'gap-' + ci + '-' + djId(a) + '-' + t.dt, kind: 'gap', pri: 85, head: `비교했던 두 단지의 가격 차가 ${won0(chg)} ${chg > 0 ? '벌어졌어요' : '좁혀졌어요'}`,
+        out.push({ id: 'gap-' + sigId(ds.map(djId).sort().join('/')) + '-' + djId(a) + '-' + sigId([t.dt, t.p].join(':')), kind: 'gap', pri: 85, head: `비교했던 두 단지의 가격 차가 ${won0(chg)} ${chg > 0 ? '벌어졌어요' : '좁혀졌어요'}`,
           body: `${a.apt} ${a.band}에 ${won(t.p)} 거래(${ymd8(t.dt)} 계약)가 새로 올라왔어요. 이 값으로 보면 ${b.apt} ${b.band}(비교할 때 ${won(b.p)})와의 차이가 ${won0(before)}에서 ${won0(now)}이 됐어요. 거래 한 건 기준이라 흐름으로 보기는 아직 일러요.`,
           nums: [{ k: '비교할 때 차이', v: won0(before) }, { k: '지금 차이', v: won0(now) }], at: `국토교통부 실거래 공개 자료 · ${dateKo(S.date)} 기준 · 비교할 때 값은 그때 공개 시세`,
           tip: '두 단지를 다시 나란히 놓고 최근 3개월 흐름을 함께 보세요.', links: [{ t: '두 단지 다시 비교', href: 'ask/' + (c.u || '') }], ask: [] });
@@ -393,10 +434,18 @@
     officials(areas, briefs, ctx.wks || {}, ctx.M, prefs.topics, { qa: ctx.qa, date: today }).forEach((o, i) => {
       if (o.kind === 'weekly') return;
       const P = { cy: 55, rone: 30, policy: 25, rate: 20 }[o.kind] || 20;
-      const tip = { cy: '청약 가점과 당첨 가능성을 먼저 계산해 보고, 공고문 자격 조건을 확인하세요.', rone: '주간 지수는 흐름을 보는 참고 자료예요. 내 단지 실거래와 함께 보세요.', policy: '내 상황에 해당하는지 원문을 확인하고, 세금·대출이 걸리면 계산기로 다시 계산해 보세요.', rate: '금리가 바뀌면 달마다 갚는 돈이 달라져요. 대출 계산으로 확인해 보세요.' }[o.kind] || '';
-      const calc = { cy: { t: '청약 가점 계산', href: 'chungyak/' }, rone: { t: '오늘 브리핑 보기', href: 'brief/' }, policy: { t: '세금 계산', href: 'tax/' }, rate: { t: '대출 한도·이자 계산', href: 'loan/' } }[o.kind];
-      out.push({ id: 'off-' + o.kind + '-' + i + '-' + (o.at || ''), kind: o.kind, pri: P - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body: o.body, nums: [], at: `${o.at} · ${o.src}`, tip,
-        links: [calc].concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []).filter(Boolean), ask: [] });
+      let tip = { cy: '청약 가점과 당첨 가능성을 먼저 계산해 보고, 공고문 자격 조건을 확인하세요.', rone: '주간 지수는 흐름을 보는 참고 자료예요. 내 단지 실거래와 함께 보세요.', rate: '금리가 바뀌면 달마다 갚는 돈이 달라져요. 대출 계산으로 확인해 보세요.' }[o.kind] || '';
+      let links = [{ cy: { t: '청약 가점 계산', href: 'chungyak/' }, rone: { t: '오늘 브리핑 보기', href: 'brief/' }, rate: { t: '대출 한도·이자 계산', href: 'loan/' } }[o.kind]].filter(Boolean), ask = [], body = o.body;
+      if (o.kind === 'policy') {
+        /* 발표 종류에 맞는 단추(engine #168): 교통 발표에 세금 계산 단추를 붙이지 않음 */
+        const ar = areas.find(a => o.rg && (a.n === o.rg || shortSd(a.sd) === shortSd(o.rg))) || null;
+        const L = policyLinks(Object.assign({}, o, { g: ar ? ar.g : '' }));
+        links = L.links; tip = L.tip; ask = L.ask;
+        if (o.stage && STAGE_KO[o.stage]) body = (body ? body + '. ' : '') + STAGE_KO[o.stage] + '.';
+      }
+      /* 열쇠: 같은 발표·같은 공고·같은 금리 달이면 목록 순서·날짜가 바뀌어도 같은 열쇠 → 다시 보내지 않음(engine #168) */
+      out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, pri: P - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: [], at: `${o.at} · ${o.src}`, tip,
+        links: links.concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []), ask });
     });
     /* 아무것도 없으면 오늘의 한 줄(첫 관심 지역) */
     if (!out.some(x => x.kind !== 'plan') && areas[0]) {
@@ -411,6 +460,14 @@
   function opener(msgs, ms) {
     const n = Math.min(3, (msgs || []).length);
     return `${greet(ms)}. ` + (n ? `오늘 챙겨 드릴 것이 ${n}가지 있어요.` : '오늘은 따로 챙길 새 소식이 없어요. 궁금한 게 있으면 편하게 물어보세요.');
+  }
+  /** 알림으로 보낼 것 고르기(engine #168): 이미 대화 줄에 보낸 소식(seen — 화면 기록)·이미 알림으로 보낸 소식(sent)은 빼고 pushText.
+      새 소식이 없으면 { none: true } — 같은 소식을 다시 알리지 않고 '새로 바뀐 소식은 없어요'. today 는 msgKey 날짜 */
+  function pushPick(msgs, seen, sent, today) {
+    const S = new Set([].concat(seen || [], sent || []));
+    const fresh = (msgs || []).filter(m => m && !S.has(msgKey(m, today)));
+    if (!fresh.length) return { title: '내 비서', body: (msgs || []).length ? '새로 바뀐 소식은 없어요. 관심 단지·일정은 계속 챙기고 있어요.' : '오늘 소식을 정리했어요. 눌러서 확인해 보세요.', m: null, none: (msgs || []).length > 0 };
+    return pushText(fresh);
   }
   /** 알림(푸시) 한 줄 — 서비스 워커가 기기 안에서 만듦. 숫자는 메시지 머리 그대로, 차단이면 숫자 없이 */
   function pushText(msgs) {
@@ -453,7 +510,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, watchNews, officials, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
+    todayLine, watchNews, officials, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -28,10 +28,10 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=6"></script>
+<script src="../assets/assistant-core.js?v=7"></script>
 <script src="../assets/amem.js?v=2"></script>
 <script src="../assets/asst-push.js?v=2"></script>
-<script src="../assets/asst-thread.js?v=1"></script>
+<script src="../assets/asst-thread.js?v=2"></script>
 <script src="../assets/taskboard-core.js?v=1"></script>
 <script src="../assets/taskboard.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
@@ -39,7 +39,7 @@
 <script src="../assets/loan-rules.js?v=4"></script>
 <script src="../tax/tax-engine.js?v=5"></script>
 <script src="../tax/adjusted-areas.js?v=4"></script>
-<script src="../assets/gongsi.js?v=4"></script>
+<script src="../assets/gongsi.js?v=5"></script>
 <script src="../assets/loan-core.js?v=6"></script>
 <script src="../assets/rec-core.js?v=9"></script>
 <script src="../assets/hug-core.js?v=1"></script>
@@ -49,21 +49,21 @@
 <script src="../assets/plain-words.js?v=21"></script>
 <script src="../assets/mine-core.js?v=25"></script>
 <script src="../assets/map-core.js?v=7"></script>
-<script src="../assets/ask-core.js?v=14"></script>
+<script src="../assets/ask-core.js?v=15"></script>
 <script src="../assets/ask.js?v=14"></script>
 <script src="../assets/price-sheet.js?v=27"></script>
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=27"></script>
-<script src="../assets/guide.js?v=36"></script>
+<script src="../assets/guide-core.js?v=28"></script>
+<script src="../assets/guide.js?v=37"></script>
 <script src="../assets/llm-gateway.js?v=6"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=2"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
-<script src="../assets/assistant-tools.js?v=7"></script>
+<script src="../assets/assistant-tools.js?v=8"></script>
 <script src="../assets/assistant-future.js?v=4"></script>
-<script src="../assets/assistant-hybrid.js?v=8"></script>
+<script src="../assets/assistant-hybrid.js?v=9"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=10" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -709,12 +709,16 @@ body{background:var(--page)}
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))).then(function () {
       if (my !== busy) return;
       MSGS = A.proactive({ today: TODAY, qa: QA, M: M, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
-      var log = CHAT.log(), fresh = MSGS.filter(function (m) { return !TH.has(log, A.msgKey(m, TODAY)); });
-      var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), 3);
+      /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
+      var log = CHAT.log(), seenOk = TH.isSeen ? function (k) { return TH.isSeen(TS.meta, k); } : function () { return false; };
+      var fresh = MSGS.filter(function (m) { var k = A.msgKey(m, TODAY); return !TH.has(log, k) && !seenOk(k); });
+      var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), 3, TS.meta);
       if (rows.length) {
         if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: A.opener(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
+        if (TH.seenAdd) TH.seenAdd(TS.meta, rows.reduce(function (a, r) { return a.concat(r.ids || [], r.am ? [r.id] : []); }, []));
         CHAT.push(rows);
       }
+      if (TH.seenMirror) TH.seenMirror(TS.meta);
       drawMem(); drawTasks(); drawQuick();
       MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });

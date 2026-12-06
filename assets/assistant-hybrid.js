@@ -12,9 +12,12 @@
   const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
   const TL = () => root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
   const AFU = () => root.JDJ_AFUT || (typeof require === 'function' ? require('./assistant-future.js') : null);   // 미래 계획 상담(engine #42)
+  const ACX = () => root.JDJ_ASK_CORE || (typeof require === 'function' ? require('./ask-core.js') : null);
+  /** 문장 속 단지 이름·평형(ask-core nameText) — 브라우저·node 모두 */
+  const nameOf = t => { const a = ACX(); return a && a.nameText ? a.nameText(t) : { name: '', hint: null }; };
   const GOALS = ['switch', 'loan', 'hold', 'fill', 'correct', 'none'];
   /* 칸 이름 → 모양(지어낸 값을 막는 확인 규칙의 종류) */
-  const SLOT = { cgt_tax: 'money', buy_tax: 'money', loan_amt: 'money', sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area', pub: 'money', resident: 'res', year: 'year', age: 'age', hold_years: 'years' };
+  const SLOT = { cgt_tax: 'money', buy_tax: 'money', loan_amt: 'money', sell_name: 'name', buy_name: 'name', salep: 'money', buyp: 'money', acq: 'when', acqp: 'money', hh: 'hh', rs: 'rs', rs_years: 'years', income: 'money', price: 'money', cash: 'money', debt: 'money', own: 'own', region: 'name', area: 'area', pub: 'money', resident: 'res', year: 'year', age: 'age', hold_years: 'years', joint: 'joint' };
   /* 지방(수도권·규제지역 아님) 시·도 이름 — 대출 규칙이 수도권과 달라요(LTV 70%·집값별 최대 없음·스트레스 금리 낮음). 300문항 채점 12/5: '대구 4억'을 수도권으로 계산하던 것 */
   const LOCAL_RX = /(부산|대구|광주광역|대전|울산|세종|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|창원|청주|천안|전주|포항|김해|구미|원주|춘천|여수|순천|목포|진주|양산|거제|아산)/;
   const NEED_KO = { acq: '산 때', acqp: '산 가격', hh: '우리 세대 집 수', rs: '실제로 산 기간', price: '집값', income: '연 소득', pub: '공시가격', resident: '실제로 사는지' };
@@ -35,6 +38,11 @@
   /* 실제로 사는지: '안 살고'가 '살고'에 걸리지 않게 '안 산다' 쪽을 먼저 봐요 */
   const RES_N = /(안살|안사는|살지않|거주안|비거주|세줬|세를줬|세주|세를주|세입자|전세줬|월세줬|전세놓|월세놓)/;
   const RES_Y = /(살고있|살고있는|살고있어|실거주|거주중|직접살|들어가살|쭉살|지금살|사는집|살아요)/;
+  /* 종부세 최소 질문(engine #168 — 대표 휴대폰 12/6): 6월 1일 기준 우리 세대 집 수·공동명의. 문장에 있으면 묻지 않고 읽어요 */
+  const HH1 = /(이집하나|이집만|이것만|하나뿐|한채뿐|한채만|1채만|1채|한채|1주택|집하나|다른집없|다른집은없|1세대1주택)/, HH2 = /(두채|2채|2주택|세채|3채|3주택|네채|4채|다주택|다른집도|다른집있|다른집이있|집이여러|여러채)/;
+  const JOINT_Y = /(공동명의|부부공동|공동소유|부부명의|반반명의|지분반|반씩)/, JOINT_N = /(단독명의|혼자명의|내명의|제명의|단독소유|혼자소유|본인명의)/;
+  /** 이 문장에서 종부세 조건 읽기 → { hh, joint } */
+  function holdConds(t) { const f = flatOf(t), o = {}; if (HH2.test(f)) o.hh = 2; else if (HH1.test(f)) o.hh = 1; if (JOINT_Y.test(f)) o.joint = 'y'; else if (JOINT_N.test(f)) o.joint = 'n'; return o; }
   /* 실제 AI 연결됨일 때 혼합 경로로 보내지 않는 것: 아주 짧은 인사·맞장구, 길잡이가 묻는 중의 단순한 숫자·예/아니요 답 */
   const GREET = /^(안녕(하세요|하십니까|히계세요)?|안뇽|하이|헬로|hi|hello|고마워(요)?|고맙습니다|감사(해요|합니다)?|땡큐|ㄱㅅ|ㅎㅇ|네|넵|넹|예|응|ㅇㅇ|ㅇㅋ|오케이|ok|okay|좋아(요)?|알겠(어요|습니다)?|그래(요)?|아니(요)?|아뇨|수고(하세요|하셨어요)?|반가워(요)?|반갑습니다)[!.~?ㅎㅋ^]*$/i;
   const SIMPLE_ANS = /^(약\s*)?[\d\s,.]+\s*(억|천|만|원|년|월|일|세|살|평|㎡|채|개|명|%|퍼센트)?[\d\s,.억천만원]*\s*(이요|요|이에요|예요|입니다|정도|쯤)?[.!]?$|^(네|넵|예|응|아니요|아뇨|아니|맞아요|맞아|있어요|없어요|있음|없음|하나|하나요|한\s*채|두\s*채)[요.!]?$/;
@@ -54,6 +62,8 @@
       if (info.guideBusy && SIMPLE_ANS.test(t)) return false;
       return true;
     }
+    /* 종부세 + 단지 이름(engine #168 — '○○ 34평 올해 종부세'): 연결 안 됨·길잡이가 공시가격을 묻는 중이어도 혼합 경로 — 공시가격 자동 조회·최소 질문·세액까지 한 흐름 */
+    if (HOLD.test(f) && nameOf(t).name) return true;
     if (info.guideBusy) return false;                                         // 길잡이가 묻는 중이면 그 흐름 그대로
     if (HOLD.test(f) && HOLD_CUE.test(f)) return true;                        // 종부세 + 내년·실거주 여부 — 2026·2027년분 나란히(#167, 규칙 경로는 올해분만)
     if (SELLBUY.test(f)) return true;                                         // 팔고 사기(두 단지)
@@ -78,6 +88,7 @@
     if (kind === 'res') return v === 'n' ? RES_N.test(f) : v === 'y' ? !RES_N.test(f) && RES_Y.test(f) : false;
     if (kind === 'year') { const n = +v, y0 = +String((ctx && ctx.today) || '').slice(0, 4); if (!(n >= 2026 && n <= 2030)) return false; return new RegExp('(^|\\D)' + n + '(\\D|$)').test(all) || (y0 > 0 && ((n === y0 + 1 && /내년/.test(f)) || (n === y0 && /올해|금년/.test(f)) || (n === y0 + 2 && /후년/.test(f)))); }
     if (kind === 'age') { const n = +v; return Number.isInteger(n) && n >= 19 && n <= 110 && new RegExp('(^|\\D)' + n + '\\s*(세|살)').test(all); }
+    if (kind === 'joint') return v === 'y' ? JOINT_Y.test(f) : v === 'n' ? JOINT_N.test(f) : false;
     if (kind === 'area') { const n = +v; return n >= 20 && n <= 300 && (all.match(/\d+/g) || []).some(d => +d === n || Math.round(+d * 2.48) === n); }
     return false;
   }
@@ -320,12 +331,13 @@
     }
     /* 공시가격을 말하지 않았으면 묻지 않고 집예보 공시가격 자료에서 찾기(engine #162 — 대표 12/5 09:51 '공시가격 집예보에 있지 않나?'):
        단지 이름(계획 칸 → 문장에서 이름 부분) → danji_find(오타·'1차'도 가장 비슷한 단지) → comp_tax(danji, 평형) 가 국토교통부 공시가격 같은 평형 중간값으로 계산 */
-    const all = (H.texts || []).join(' '), dt = T.danjiText(all, E.A);
-    const area = (dt.hint && dt.hint.area) || (s.area >= 40 ? s.area : null) || (H.gs && H.gs.area) || null;
+    /* 이름·평형은 가장 최근 문장부터(engine #168 — 앞서 실패한 이름·첫 문장에 붙들려 새로 말한 단지를 못 찾던 것) */
+    const all = (H.texts || []).join(' '), dt = T.danjiText(all, E.A), lt = nameOf((H.texts || [])[(H.texts || []).length - 1] || '');
+    const area = (lt.hint && lt.hint.area) || (s.area >= 40 ? s.area : null) || (dt.hint && dt.hint.area) || (H.gs && H.gs.area) || null;
     if (H.gs && s.pub !== H.gs.v) H.gs = null;                                // 사용자가 공시가격을 고치면 그 값으로
     let dj = H.dj || null;
     if (!s.pub && !dj) {
-      const name = H.dname || s.sell_name || s.buy_name || T.danjiText((H.texts || [])[0] || '', E.A).name || dt.name;
+      const name = H.dname || lt.name || s.sell_name || s.buy_name || T.danjiText((H.texts || [])[0] || '', E.A).name || dt.name;
       if (name) {
         const fd = await need1(R, 'hd', { tool: 'danji_find', args: { name: String(name).slice(0, 40) } }, E, log);
         if (fd.ok) { dj = H.dj = fd.value; H.cands = null; }
@@ -343,13 +355,25 @@
       msgs.push({ hy: { kind: 'next', head: '공시가격 찾기', links: [{ t: '부동산 공시가격 알리미', href: 'https://www.realtyprice.kr/notice/main/mainBody.htm' }] } });
       return { msgs, need: ['pub'], understood: [s.resident ? `실제로 사는지: ${resKo[s.resident]}` : ''].filter(Boolean) };
     };
-    if (!base) return askPub(H.nf ? `‘${H.nf}’ 단지를 실거래 자료에서 찾지 못했어요. ` : '');
+    if (!base) return askPub(H.nf ? `‘${H.nf}’ 단지를 실거래 자료에서 찾지 못했어요(이름이 다르게 신고됐거나 아파트가 아닐 수 있어요). 동 이름과 함께 다시 적어 주세요. 예: 대치동 은마 34평. ` : '');
     const cr = (E.T.CPT_RULES || []).filter(r => r.from > y0).sort((a, b) => a.from - b.from)[0];
     const y1 = cr ? cr.from : y0 + 1;
     const call = (id, a) => need1(R, id, { tool: 'comp_tax', args: Object.assign({}, base, { age: s.age, years: s.hold_years }, a) }, E, log);
     const c0 = await call('c0', { year: y0 });
     if (!c0.ok) {
-      if (dj && c0.why === 'nogongsi') { H.dj = null; return askPub(`${dj.gu ? dj.gu + ' ' : ''}${dj.dong} ${dj.apt}${area ? `(전용 약 ${area}㎡)` : ''}은 집예보 공시가격 자료에서 찾지 못했어요. `); }
+      if (dj && c0.why === 'nogongsi') {
+        /* 못 찾은 이유를 그대로(engine #168): 자료를 못 받음 · 단지 짝이 없음 · 그 평형이 없음(있는 평형 단추) */
+        const rs = (c0.value && c0.value.reason) || '', bands = (c0.value && c0.value.bands) || [], nm = `${dj.gu ? dj.gu + ' ' : ''}${dj.dong} ${dj.apt}`;
+        if (rs === 'noband' && bands.length) {
+          H.bands = bands.slice(0, 4);
+          msgs.push({ hy: { kind: 'ask', why: '이걸 여쭤보는 이유: ' + '종부세는 같은 단지라도 평형마다 공시가격이 달라서, 평형을 골라야 세금이 정확해요', t: `${nm} 공시가격 자료에 말씀하신 평형(전용 약 ${area}㎡)이 없어요. 아래 평형 중 하나인가요?`, quick: H.bands.map(b => [`~${dj.apt} ${b.band} 종부세`, b.band]) } });
+          msgs.push({ hy: { kind: 'next', head: '공시가격 찾기', links: [{ t: '부동산 공시가격 알리미', href: 'https://www.realtyprice.kr/notice/main/mainBody.htm' }] } });
+          return { msgs, need: ['pub'], understood: [`단지: ${nm}`] };
+        }
+        H.dj = null;
+        return askPub(rs === 'load' ? `${nm} 공시가격 자료를 지금 불러오지 못했어요(인터넷 연결이나 자료 서버 문제일 수 있어요). 잠시 뒤 다시 물어봐 주세요. `
+          : `${nm}${area ? `(전용 약 ${area}㎡)` : ''}은 국토교통부 공동주택 공시가격 자료에서 짝을 찾지 못했어요(새로 지었거나 지번·이름이 달라 맞추지 못했을 수 있어요). `);
+      }
       return null;
     }
     const gs = c0.value.pub;
@@ -366,23 +390,37 @@
       : `${y0}년분 ${vt(c0)} · ${y1}년분은 실제로 사는지에 따라 달라요 — 살면 ${vt(ys[0][1])}, 세를 주면 ${vt(ys[1][1])}`;
     const nums = [N(`${y0}년분(지금 법)`, vt(c0), c0.basis[0])].concat((same1 ? ys.slice(0, 1) : ys).map(([k, r]) => N(`${y1}년분${same1 ? '(바뀌는 법)' : ' · ' + lab[k]}`, vt(r), r.basis[0])));
     if (c2 && c2.ok) nums.push(N(`${s.year}년분 · ${lab[s.resident]}`, vt(c2), c2.basis[0]));
+    /* 부부 공동명의(engine #168): 각자 1/2 지분으로 9억 원씩 공제한 금액(같은 엔진 compTax) — 1세대 1주택 특례(위 금액)와 둘 중 적은 쪽을 9월에 신청해 고를 수 있어요 */
+    let jt = null;
+    if (s.joint === 'y' && s.pub > 0) {
+      const half = Math.round(s.pub / 2), j0 = await need1(R, 'cj', { tool: 'comp_tax', args: { price: half, one: 'n', year: y0 } }, E, log);
+      if (j0 && j0.ok) {
+        const sum = j0.value.none ? 0 : Math.round((j0.value.total_won || 0) * 2 / 1e4);
+        R.cjSum = { ok: true, value: { total: sum } };
+        jt = { none: !!j0.value.none, sum, per: j0.value.total, basis: j0.basis[0] };
+        nums.splice(1, 0, N(`${y0}년분 · 부부 공동명의(각자 9억 원 공제)`, jt.none ? '없음' : won(sum), `한 사람 ${jt.none ? '없음' : won(jt.per)} × 2명 · 공시가격의 절반씩 계산`));
+      }
+    }
     if (gs) nums.unshift(N('공시가격(집예보 자료)', won(gs.v), `${gs.band} ${gs.n > 1 ? gs.n.toLocaleString('ko-KR') + '호 ' : ''}중간값 · ${T.isoKo(gs.d)} 기준`));
     const rs = [c0].concat(ys.map(x => x[1]), c2 ? [c2] : []);
     const card = { kind: 'card', tag: '종부세', head, nums, basis: [c0.basis[1] || '', `${y1}년분부터 1주택 공제가 실제로 사는지에 따라 나뉘어요(종합부동산세법 개정${cr && cr.status === 'passed' ? ' — 국회 통과 2026.12.2, 공포·시행령으로 다시 확인' : ''})`].filter(Boolean),
       asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) };
     if (H.changed && H.changed.length && H.last) { card.changed = H.changed.map(c => `${c.k}: ${c.from} → ${c.to}`); card.diff = [`${y1}년분 ${H.last.v1} → ${vt(ys[0][1])}`]; }
-    if (gs) msgs.push({ hy: { kind: 'lead', t: `공시가격은 ${T.gongsiLine(gs)}으로 계산했어요 — ${T.isoKo(gs.d)} 기준 국토교통부 공동주택 공시가격이에요. 우리 집 공시가격이 다르면 ‘공시가격 15억’처럼 알려 주세요.` } });
+    if (!s.hh) card.head = `1세대 1주택이라면 ${card.head}`;   // 다른 집을 확인하기 전에는 한 채 금액을 확정처럼 보이지 않게
+    if (jt) card.basis.push(`부부 공동명의는 각자 9억 원 공제(합계 ${jt.none ? '종부세 없음' : won(jt.sum)})와 1세대 1주택 특례(12억 원 공제 + 고령·장기보유 세액공제) 중 하나를 9월 16~30일에 신청해 고를 수 있어요 — ${y1}년분 공동명의 기준은 시행령 확인 전이에요`);
+    if (gs) msgs.push({ hy: { kind: 'lead', t: `공시가격은 ${T.gongsiLine(gs)}으로 계산했어요 — ${T.isoKo(gs.d)} 기준 국토교통부 공동주택 공시가격이에요(같은 평형 여러 호의 중간값이라 우리 집 호별 실제 공시가격과 다를 수 있어요). 정확한 값은 부동산 공시가격 알리미에서 확인하고, 다르면 ‘공시가격 15억’처럼 알려 주세요.` } });
     msgs.push({ hy: card });
     const ask = [];
+    if (!s.hh) ask.push({ t: '6월 1일 기준으로 우리 세대(함께 사는 가족 포함)가 가진 집이 이 집 하나인가요?', quick: [['~네, 이 집 하나예요', '이 집 하나예요'], ['~집이 2채 이상이에요', '2채 이상이에요']] });
     if (!s.resident && !same1) ask.push({ t: `${y1}년분은 그 집에 실제로 사는지에 따라 공제가 달라져요. 지금 살고 계신가요?`, quick: [['~지금 살고 있어요', '살고 있어요'], ['~세를 줬어요', '세를 줬어요']] });
     const taxed = ys.some(([, r]) => !r.value.none) || !c0.value.none;
     if (taxed && (!s.age || s.hold_years == null)) ask.push({ t: `만 60세 이상이거나 5년 넘게 가졌으면 세액공제로 더 줄어요. ${!s.age && s.hold_years == null ? '나이와 가진 기간을' : !s.age ? '나이를' : '가진 기간을'} 알려 주시면 다시 계산할게요. 예: 67세, 12년 보유`, quick: [] });
-    if (taxed && !s.hh) ask.push({ t: '', quick: [['~집이 2채 이상이에요', '집이 2채 이상이에요']] });
+    if (taxed && !s.joint) ask.push({ t: '혼자 명의인가요, 부부 공동명의인가요?', quick: [['~부부 공동명의예요', '부부 공동명의']] });
     /* 되묻기 이유 한 줄 — 살면/세 주면 두 경우는 이미 같은 도구로 계산한 값 */
     const whyR = !s.resident && !same1 && ys.length === 2 ? `${y1}년분 종부세가 실제로 살면 ${vt(ys[0][1])}, 세를 주면 ${vt(ys[1][1])}라서 약 ${won(Math.abs((ys[1][1].value.total || 0) - (ys[0][1].value.total || 0)))} 달라져요`
       : taxed && (!s.age || s.hold_years == null) ? '만 60세 이상이면 20~40%, 5년 넘게 가졌으면 20~50%를 세금에서 빼 줘서(둘 합쳐 최대 80%) 나이·가진 기간에 따라 종부세가 크게 줄 수 있어요'
       : '집이 여러 채면 공시가격을 모두 합쳐 계산하고 1주택 공제가 없어서 세금이 크게 달라져요';
-    if (ask.length) msgs.push({ hy: { kind: 'ask', t: ask.map(a => a.t).filter(Boolean).join(' ') || '집이 여러 채면 공시가격을 합쳐 계산해서 세금이 크게 달라져요.', why: '이걸 여쭤보는 이유: ' + whyR, quick: ask.reduce((q, a) => q.concat(a.quick), []).slice(0, 3) } });
+    if (ask.length) msgs.push({ hy: { kind: 'ask', t: ask.map(a => a.t).filter(Boolean).join(' ') || '집이 여러 채면 공시가격을 합쳐 계산해서 세금이 크게 달라져요.', why: '이걸 여쭤보는 이유: ' + whyR, quick: ask.reduce((q, a) => q.concat(a.quick), []).slice(0, 5) } });
     /* 바로가기(#176): 단지 상세 화면 → 세금 계산기(공시가격 미리 넣기) → 세법 바뀌는 날 */
     const links = [];
     if (dj) { const band = gs ? gs.band : ''; const h = T.danjiHref ? T.danjiHref(dj, band) : await aptPageHref(dj); if (h) links.push({ t: `${dj.apt} 단지 정보 보기(시세·실거래·점수)`, href: h }); }
@@ -392,8 +430,8 @@
     H.last = { v1: vt(ys[0][1]), ts: Date.now() };
     const understood = [dj ? `단지: ${dj.gu ? dj.gu + ' ' : ''}${dj.dong} ${dj.apt}${dj.said && flatOf(dj.said) !== flatOf(dj.apt) ? `(말씀하신 ‘${dj.said}’${dj.loose ? ' — 이름이 똑같은 단지가 없어 가장 비슷한 단지로 찾았어요' : ''})` : ''}${gs ? ` · ${gs.band}` : ''}` : '',
       gs ? `공시가격: ${won(gs.v)} — 집예보 공시가격 자료에서 찾았어요` : `공시가격: ${won(s.pub)}`,
-      s.resident ? `실제로 사는지: ${resKo[s.resident]}` : '실제로 사는지: 아직 모름', s.hh === 1 ? '우리 세대 집: 이 집 하나(1세대 1주택)' : '우리 세대 집: 이 집 하나(1세대 1주택)로 봤어요', s.age ? `나이: 만 ${s.age}세` : '', s.hold_years != null ? `가진 기간: ${s.hold_years}년` : ''].filter(Boolean);
-    return { msgs, need: s.resident || same1 ? [] : ['resident'], understood };
+      s.resident ? `실제로 사는지: ${resKo[s.resident]}` : '실제로 사는지: 아직 모름', s.hh === 1 ? '우리 세대 집: 이 집 하나(1세대 1주택)' : '우리 세대 집: 아직 모름 — 이 집 하나(1세대 1주택)라고 보고 계산했어요', s.joint ? `명의: ${s.joint === 'y' ? '부부 공동명의' : '혼자 명의'}` : '', s.age ? `나이: 만 ${s.age}세` : '', s.hold_years != null ? `가진 기간: ${s.hold_years}년` : ''].filter(Boolean);
+    return { msgs, need: [s.resident || same1 ? '' : 'resident', s.hh ? '' : 'hh'].filter(Boolean), understood };
   }
 
   /* ---------- v86 실제 AI 도구 왕복 상담(engine #141·#142 — 대표 승인 2026-12-05 09:12 내부 시험) ----------
@@ -500,7 +538,7 @@
       };
       if (!S || S.goal === 'none') return chatOr('none');
       /* 종부세 상담 중에 새 단지 이름 없이 조건만 말하면('지금 살고 있어요') 계획이 hold 로 와도 이어서 채우기(찾은 단지·공시가격 유지) */
-      if (S.goal === 'hold' && live && hst.goal === 'hold' && !T.danjiText(t, E.A).name) S.goal = S.slots.pub != null && hst.slots && hst.slots.pub != null ? 'correct' : 'fill';
+      if (S.goal === 'hold' && live && hst.goal === 'hold' && !nameOf(t).name) S.goal = S.slots.pub != null && hst.slots && hst.slots.pub != null ? 'correct' : 'fill';
       if (S.goal === 'fill' || S.goal === 'correct') {
         if (!live) return { fallback: 'nopending', trace: S };
         H = hst; H.texts = texts; H.changed = [];
@@ -519,12 +557,13 @@
           if (add.resident == null) { if (RES_N.test(ft)) add.resident = 'n'; else if (RES_Y.test(ft)) add.resident = 'y'; }
           if (add.age == null) { const ag = /(\d{2,3})\s*(세|살)/.exec(t); if (ag && +ag[1] >= 19 && +ag[1] <= 110) add.age = +ag[1]; }
           if (add.hold_years == null) { const hy = /(\d{1,2})\s*년\s*(째\s*)?(보유|가지|가졌|갖고|됐|넘게)/.exec(t) || /보유\s*(기간\s*)?(\d{1,2})\s*년/.exec(t); if (hy) add.hold_years = +(/^\d+$/.test(hy[1]) ? hy[1] : hy[2]); }
+          const hc = holdConds(t); if (add.hh == null && hc.hh) add.hh = hc.hh; if (add.joint == null && hc.joint) add.joint = hc.joint;
         }
         if (H.goal === 'switch') { if (add.acqp == null && ex.money.acqp) add.acqp = ex.money.acqp; if (!add.acq && (ex.date || ex.endMonth)) add.acq = ex.date || ex.endMonth; }
         if (add.rs_years != null) { delete H.slots.rs; }
         if (add.rs) { delete H.slots.rs_years; }
-        const KO = { pub: '공시가격', resident: '실제로 사는지', age: '나이', hold_years: '가진 기간', year: '과세 연도', hh: '집 수', rs: '실제로 산 기간', rs_years: '실제로 산 기간', acq: '산 때', acqp: '산 가격', salep: '파는 가격', income: '연 소득', price: '집값', own: '집 보유', buyp: '사는 가격' };
-        const show = (k, v) => v == null ? '모름' : k === 'resident' ? ({ y: '살고 있음', n: '세를 줌' }[v] || v) : k === 'age' ? `만 ${v}세` : k === 'hold_years' ? `${v}년` : k === 'year' ? `${v}년분` : k === 'rs' ? (v === 'acq' ? '산 날부터 쭉' : v === 'none' ? '안 살았음' : v) : k === 'rs_years' ? `${v}년` : SLOT[k] === 'money' ? won(v) : k === 'hh' ? `${v}채` : String(v);
+        const KO = { joint: '명의', pub: '공시가격', resident: '실제로 사는지', age: '나이', hold_years: '가진 기간', year: '과세 연도', hh: '집 수', rs: '실제로 산 기간', rs_years: '실제로 산 기간', acq: '산 때', acqp: '산 가격', salep: '파는 가격', income: '연 소득', price: '집값', own: '집 보유', buyp: '사는 가격' };
+        const show = (k, v) => v == null ? '모름' : k === 'joint' ? ({ y: '부부 공동명의', n: '혼자 명의' }[v] || v) : k === 'resident' ? ({ y: '살고 있음', n: '세를 줌' }[v] || v) : k === 'age' ? `만 ${v}세` : k === 'hold_years' ? `${v}년` : k === 'year' ? `${v}년분` : k === 'rs' ? (v === 'acq' ? '산 날부터 쭉' : v === 'none' ? '안 살았음' : v) : k === 'rs_years' ? `${v}년` : SLOT[k] === 'money' ? won(v) : k === 'hh' ? `${v}채` : String(v);
         for (const [k, v] of Object.entries(add)) {
           const rsOld = prev.rs_years != null ? show('rs_years', prev.rs_years) : prev.rs != null ? show('rs', prev.rs) : null;
           const oldTxt = k === 'rs' || k === 'rs_years' ? rsOld : prev[k] != null ? show(k, prev[k]) : null, newTxt = show(k, v);
@@ -537,13 +576,17 @@
         else if (H.goal === 'loan' && ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); }
         /* 공시가격을 묻는 중에 단지 이름('은마 34평')을 적으면 그 단지 공시가격으로 */
         let dnSet = false;
-        if (H.goal === 'hold' && add.pub == null && (H.need || []).indexOf('pub') >= 0) { const dn = T.danjiText(t, E.A); if (dn.name) { H.dname = dn.name; H.dj = null; H.nf = null; dnSet = true; } }
+        if (H.goal === 'hold' && add.pub == null && (H.need || []).indexOf('pub') >= 0) { const dn = nameOf(t); if (dn.name) { H.dname = dn.name; H.dj = null; H.nf = null; H.gs = null; delete H.slots.pub; if (dn.hint && dn.hint.area) H.slots.area = dn.hint.area; dnSet = true; } }
+        /* 공시가격 자료에 없던 평형을 단추로 고르면('은마 76㎡대') 같은 단지 그 평형으로 */
+        if (H.goal === 'hold' && !dnSet && H.bands && H.bands.length) { const b = H.bands.find(x => flatOf(t).indexOf(flatOf(x.band)) >= 0); if (b) { H.slots.area = b.area; H.bands = null; dnSet = true; } }
         if (!Object.keys(add).length && !H.slots.group && !dnSet) return chatOr('none');
       } else {
         H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
+        /* 종부세 상담을 이어 가다 새 단지 이름을 말하면: 이미 답한 조건(실거주·나이·보유 기간·집 수·명의)은 그대로 두고 단지·공시가격만 새로(engine #168) */
+        if (S.goal === 'hold' && live && hst.goal === 'hold') ['resident', 'age', 'hold_years', 'hh', 'joint'].forEach(k => { if (H.slots[k] == null && hst.slots && hst.slots[k] != null) H.slots[k] = hst.slots[k]; });
         if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (H.slots.price == null && ex.money.price) H.slots.price = ex.money.price; if (H.slots.income == null && ex.money.income) H.slots.income = ex.money.income; if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시' || /서울/.test(flatOf(t))) H.slots.group = 'reg'; else if (LOCAL_RX.test(flatOf(t))) H.slots.group = 'local'; else if (/비규제/.test(flatOf(t))) H.slots.group = 'capfree'; }
         if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name) && !(H.slots.salep && H.slots.buyp)) return chatOr('none');   // 단지 이름이 없어도 판 값·살 값이 있으면 순자금 계산
-        if (S.goal === 'hold') { const ex = G.extract(t, { today: E.today }); if (H.slots.pub == null && ex.money.pub) H.slots.pub = ex.money.pub; if (H.slots.pub == null && ex.money.price) H.slots.mkt = ex.money.price; }
+        if (S.goal === 'hold') { const ex = G.extract(t, { today: E.today }); if (H.slots.pub == null && ex.money.pub) H.slots.pub = ex.money.pub; if (H.slots.pub == null && ex.money.price) H.slots.mkt = ex.money.price; const hc = holdConds(t); if (H.slots.hh == null && hc.hh) H.slots.hh = hc.hh; if (H.slots.joint == null && hc.joint) H.slots.joint = hc.joint; }
       }
       }
       H.at = Date.now();

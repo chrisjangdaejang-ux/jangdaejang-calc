@@ -1780,7 +1780,21 @@
     return `${WHY}${n}년에서 하루라도 모자라면 장기보유특별공제(1년에 4%)나 비과세가 달라질 수 있어요`;
   }
 
-  const API = { whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  /* 재산세·종부세 공시가격 자동 조회(engine #168 — 대표 휴대폰 12/6 '○○ 34평 올해 종부세'에 '공시가격은 얼마인가요?'만 나온 것)
+     gsLook: 이 문장으로 공시가격을 (다시) 찾아야 하는지 — 재산세·종부세 상담에서 공시가격이 아직 없고 문장에 단지 이름이 있으면.
+       공시가격을 묻는 중(되묻기 대기)이어도, 앞서 찾기를 이미 한 번 했어도(gsDone) 새 단지 이름이면 다시 찾아요.
+     gsAsk: 공시가격을 물어야 할 때 문장 — 못 찾은 이유 + 단지 이름·평형을 먼저(직접 입력은 보조) */
+  function gsLook(st, t, AC) {
+    if (!st || st.id !== 'prop_tax' || !(st.a && (st.a.pub == null || st.a.pub === ''))) return false;
+    const nt = AC && AC.nameText ? AC.nameText(t) : { name: '' };
+    return !!nt.name;
+  }
+  const GS_WHY = { load: '공시가격 자료를 지금 불러오지 못했어요(인터넷 연결이나 자료 서버 문제일 수 있어요). ', nodanji: '이 단지는 국토교통부 공동주택 공시가격 자료에서 짝을 찾지 못했어요(새로 지었거나 지번·이름이 달라 맞추지 못했을 수 있어요). ',
+    noband: '이 단지 공시가격 자료에 말씀하신 평형이 없어요. ', notfound: '말씀하신 단지를 실거래 자료에서 찾지 못했어요(동 이름과 함께 적어 주시면 다시 찾아요). ', timeout: '단지 자료를 받는 데 시간이 오래 걸려 아직 찾지 못했어요. 잠시 뒤 다시 적어 주세요. ' };
+  function gsAsk(why) {
+    return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
+  }
+  const API = { gsLook, gsAsk, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

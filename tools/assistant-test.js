@@ -142,7 +142,7 @@ check('공식 발표: 내 지역 숫자 먼저(부동산원 → 주간 동향) �
 check('공식 발표: 부동산원 주간 지수 · 공표 주 · 원문 링크', /매매가격지수가 지난주보다 −0\.12%, 전세가격지수는 \+0\.05%/.test(O[0].body) && O[0].at === '2026년 49주 공표' && /^https:\/\/www\.reb\.or\.kr\//.test(O[0].url), O[0]);
 check('공식 발표: 주간 동향은 잠정 표시 + 기간', /잠정/.test(O[1].at) && /11\/23~11\/29/.test(O[1].at));
 check('공식 발표: 청약 공고는 내 지역만', O.filter(o => o.kind === 'cy').length === 1 && /시험숲 리버뷰/.test(O[2].t) && /접수 12\/8~12\/10/.test(O[2].body) && /발표 12\/16/.test(O[2].body), O[2]);
-check('공식 발표: 금리는 기준월·직전 대비 %p', /기준금리 3\.25%\(직전보다 \+0\.25%p\)/.test(O[3].body) && O[3].at === '2026년 11월 기준', O[3]);
+check('공식 발표: 금리는 값마다 기준월·직전 대비 %p(대출 금리는 그달 새 대출 기준·다음 달 발표 — engine #168)', /기준금리 3\.25%\(2026년 11월 기준, (10월|직전)보다 \+0\.25%p\)/.test(O[3].body) && /2026년 10월에 새로 나간 대출 기준, 한국은행이 다음 달 발표/.test(O[3].body) && O[3].at === '기준금리 2026년 11월 · 대출 금리 2026년 10월 기준', O[3]);
 check('공식 발표: 보도자료는 내 시·도만 · 원문 링크·발표일', O.filter(o => o.kind === 'policy').length === 1 && O[4].url === 'https://example.org/press/1' && O[4].at === '12/3 발표');
 check('공식 발표: 주제에 청약이 없으면 청약 공고 빼고, 대출·매매가 없으면 금리 빼기', (() => { const k = A.officials(AR, briefs, F.wk, F.market, ['tax'], {}).map(o => o.kind); return !k.includes('cy') && !k.includes('rate'); })());
 check('공식 발표: 주제를 안 고르면 모두', A.officials(AR, briefs, F.wk, F.market, [], {}).length === 5);

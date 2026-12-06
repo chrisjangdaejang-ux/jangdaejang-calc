@@ -183,22 +183,24 @@
   /* 공시가격 찾기(engine #162 — 대표 12/5 09:51 '공시가격 집예보에 있지 않나?'): 단지(danji_find 결과)·평형 → 국토교통부 공동주택 공시가격(매년 1월 1일 기준)
      같은 평형 호별 중간값(assets/gongsi.js — jangdaejang-data data/gongsi/{시군구}.json). 평형을 모르면 호 수가 가장 많은 평형. 자료가 없으면 null(지어내지 않음)
      E.gongsi = { load(code) → 시군구 파일, pick(file, o) } (브라우저 window.JDJ_GONGSI) */
-  async function gongsiOf(E, d, area) {
+  /** 공시가격 찾기 → { gs, why: ''|'nodata'|'load'|'nodanji'|'noband', bands:[{band, area}] } — 못 찾은 이유를 답에 그대로(engine #168) */
+  async function gongsiTry(E, d, area) {
     const GS = E && E.gongsi;
-    if (!GS || !d || !/^\d{5}$/.test(String(d.code || '')) || !d.dong || d.jibun == null || d.jibun === '') return null;
+    if (!GS) return { gs: null, why: 'load', bands: [] };
+    if (!d || !/^\d{5}$/.test(String(d.code || '')) || !d.dong || d.jibun == null || d.jibun === '') return { gs: null, why: 'nodanji', bands: [] };
     let f = null; try { f = await GS.load(d.code); } catch (e) { f = null; }
-    if (!f || !f.u) return null;
+    if (!f || !f.u) return { gs: null, why: 'load', bands: [] };
     const o = { code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt };
+    const rows = GS.rowsOf ? GS.rowsOf(f, o) : (f.u[`${d.code}|${d.dong}|${d.jibun}|${d.apt}`] || f.u[`${d.code}|${d.dong}|${d.jibun}`] || []);
+    if (!rows || !rows.length) return { gs: null, why: 'nodanji', bands: [] };
     let dflt = false;
     if (area > 0) o.area = area;
-    else {
-      const base = `${d.code}|${d.dong}|${d.jibun}`, rows = f.u[`${base}|${d.apt}`] || f.u[base] || [];
-      const top = rows.slice().sort((x, y) => (y[2] || 0) - (x[2] || 0))[0]; if (!top) return null;
-      o.band = top[0]; dflt = true;
-    }
+    else { const top = rows.slice().sort((x, y) => (y[2] || 0) - (x[2] || 0))[0]; o.band = top[0]; dflt = true; }
     const r = GS.pick(f, o);
-    return r ? Object.assign(r, { dflt, apt: d.apt }) : null;
+    if (!r) return { gs: null, why: 'noband', bands: rows.filter(x => x[1] > 0).sort((x, y) => (y[2] || 0) - (x[2] || 0)).map(x => ({ band: x[0], area: x[8] })) };
+    return { gs: Object.assign(r, { dflt, apt: d.apt }), why: '', bands: [] };
   }
+  async function gongsiOf(E, d, area) { return (await gongsiTry(E, d, area)).gs; }
   const dayKo = d => ISO.test(String(d || '')) ? isoKo(d) : '';
   /** 공시가격 자동 조회 결과 → 한 줄 설명(만 원 금액은 모두 자료 값) */
   function gongsiLine(g) {
@@ -216,8 +218,8 @@
       let price = a.price, gs = null;
       if (!(price > 0)) {
         if (!a.danji) return { ok: false, why: 'need', need: ['pub'] };
-        gs = await gongsiOf(E, a.danji, a.area);
-        if (!gs) return { ok: false, why: 'nogongsi', need: ['pub'], value: { danji: a.danji.apt } };
+        const gt = await gongsiTry(E, a.danji, a.area); gs = gt.gs;
+        if (!gs) return { ok: false, why: 'nogongsi', need: ['pub'], value: { danji: a.danji.apt, reason: gt.why, bands: gt.bands } };
         price = gs.v;
       }
       const r = E.T.compTax({ prices: [price * 1e4], one, year, resident: a.resident === 'y' ? true : a.resident === 'n' ? false : undefined, age: a.age || 0, years: a.years || 0 });
@@ -362,7 +364,7 @@
     return 'mine/?' + q.join('&');
   }
 
-  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiLine };
+  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
