@@ -23,6 +23,15 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
   check('비교: ±10% 안은 비슷해요', V.dirKo({ now: 105, yago: 100, pct: 5 }) === '1년 전 같은 때와 비슷해요');
   check('비교: 1년 전 0건이면 비율 없음', V.cmp([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], '202611', '202610', 3).pct === null);
   check('비교: 앞이 모자라면 null', V.cmp([1, 2], '202611', '202610', 3) === null);
+  /* 엔진 #74(12/6 감사): null = 모름(일부 시군구만 받은 달·못 읽은 파일) — 0건·부분합으로 비교하지 않음 */
+  const an = arr.slice(); an[22] = null;
+  check('#74 비교 기간에 null 있으면 비교 안 함', V.cmp(an, '202611', '202610', 3) === null);
+  const ay = arr.slice(); ay[10] = null;
+  check('#74 1년 전 기간에 null 있으면 비교 안 함(0건으로 보지 않음)', V.cmp(ay, '202611', '202610', 3) === null);
+  const ae = arr.slice(); ae[0] = null;
+  check('#74 비교 밖의 앞쪽 null 은 상관없음', V.cmp(ae, '202611', '202610', 3).now === 6);
+  const sm = V.addArr({ b: [1, null, 3], i: [1, 1, 1] }, ['b', 'i']);
+  check('#74 분양권+입주권 더할 때 null 은 null 로', sm[0] === 2 && sm[1] === null && sm[2] === 4, sm);
   check('비교: 거래가 적으면 few', c.few === true && V.cmp(arr.map(x => x * 10), '202611', '202610', 3).few === false);
   check('시·도 이름 → sNN', V.sidOf('서울 분양권') === 's00' && V.sidOf('경기도') === 's08' && V.sidOf('제주특별자치도') === 's15' && V.sidOf('없는곳') === '');
   check('종류 고르기', V.kindOf('분양권 거래') === 'bunyang' && V.kindOf('입주권') === 'ipju' && V.kindOf('분양권 입주권') === 'presale' && V.kindOf('다가구 전월세') === 'house_rent' && V.kindOf('단독주택 매매') === 'house' && V.kindOf('아파트 거래') === '');
@@ -77,13 +86,13 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
   const tv = rd('assets/temp-view.js');
   check('시장 온도: mini·full·overview 에 거래량 줄(온도 계산엔 안 넣음)', /tmp-vol/.test(tv) && /tmp-volw/.test(tv) && (tv.match(/volIdx\(\)\.then/g) || []).length === 3 && /온도 계산에는 넣지 않았어요/.test(tv));
   const home = rd('index.html');
-  check('첫 화면 오늘의 집값 소식: 전국 거래량 한 줄', /id="t3Vol"/.test(home) && /assets\/volume-core\.js\?v=2/.test(home) && /VC\.line\(IH, IPr, 'kr'\)/.test(home));
+  check('첫 화면 오늘의 집값 소식: 전국 거래량 한 줄', /id="t3Vol"/.test(home) && /assets\/volume-core\.js\?v=3/.test(home) && /VC\.line\(IH, IPr, 'kr'\)/.test(home));
   const gd = rd('assets/guide.js');
   check('길잡이: 거래량 질문을 안내 카드 다음·혼합 경로 앞에서 받음', gd.indexOf('JDJ_AVOL.detect(volQ)') > gd.indexOf('C().infoAnswer(t)') && gd.indexOf('JDJ_AVOL.detect(volQ)') < gd.indexOf('if (o.hybrid && t && qv === undefined)'));
   const as = rd('assistant/index.html');
-  check('내 비서 화면: 거래량 부품·지역 목록', /volume-core\.js\?v=2/.test(as) && /asst-volume\.js\?v=1/.test(as) && /HYE\.sggList = /.test(as));
+  check('내 비서 화면: 거래량 부품·지역 목록', /volume-core\.js\?v=3/.test(as) && /asst-volume\.js\?v=1/.test(as) && /HYE\.sggList = /.test(as));
   const sw = rd('sw.js');
-  check('서비스 워커: 새 파일·바뀐 버전', sw.includes("'./assets/volume-core.js?v=2'") && sw.includes("'./assets/asst-volume.js?v=1'") && sw.includes("'./assets/temp-view.js?v=2'") && sw.includes("'./assets/guide.js?v=37'"));
+  check('서비스 워커: 새 파일·바뀐 버전', sw.includes("'./assets/volume-core.js?v=3'") && sw.includes("'./assets/asst-volume.js?v=1'") && sw.includes("'./assets/temp-view.js?v=2'") && sw.includes("'./assets/guide.js?v=37'"));
   const vers = new Set(); (function walk(d) { for (const f of fs.readdirSync(path.join(ROOT, d))) { if (/^(node_modules|\.git|tools)$/.test(f)) continue; const p = path.join(d, f), st = fs.statSync(path.join(ROOT, p)); if (st.isDirectory()) walk(p); else if (/\.(html|js)$/.test(f)) (rd(p).match(/volume-core\.js\?v=\d+/g) || []).forEach(x => vers.add(x)); } })('.');
   check('volume-core.js 버전이 모든 곳에서 같음', vers.size === 1, [...vers]);
   const NEW = rd('assets/volume-core.js') + rd('assets/asst-volume.js');

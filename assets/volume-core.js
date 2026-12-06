@@ -46,11 +46,11 @@
   const n0 = v => Math.round(+v || 0).toLocaleString('ko-KR');
   const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
 
-  /** 월별 배열 합(같은 길이, 칸 이름 여럿) */
+  /** 월별 배열 합(같은 길이, 칸 이름 여럿). null(모름 — 엔진 #74: 못 읽은 달·일부 시군구만 받은 달)은 0으로 바꾸지 않고 그 칸을 null 로 */
   function addArr(o, ks) {
     const a = ks.map(k => o && o[k]).filter(Array.isArray); if (!a.length) return null;
     const L = Math.max(...a.map(x => x.length)), out = new Array(L).fill(0);
-    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] += +v || 0; }); });
+    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] = out[off + i] == null || v == null ? null : out[off + i] + (+v || 0); }); });
     return out;
   }
   /** index.json 안의 지역 칸: 'kr' · 'sNN' · 시군구 5자리 */
@@ -68,8 +68,9 @@
     const back = Math.max(0, (+String(to).slice(0, 4) * 12 + +String(to).slice(4)) - (+String(ok || to).slice(0, 4) * 12 + +String(ok || to).slice(4)));
     const j = arr.length - 1 - back, i = j - n + 1;
     if (i < 0) return null;
-    const sum = (a, b) => a < 0 ? null : arr.slice(a, b + 1).reduce((s, v) => s + (+v || 0), 0);
+    const sum = (a, b) => { if (a < 0) return null; const w = arr.slice(a, b + 1); return w.some(v => v == null) ? null : w.reduce((s, v) => s + (+v || 0), 0); };
     const now = sum(i, j), yago = sum(i - 12, j - 12), prev = sum(i - n, j - n);
+    if (now == null || yago == null) return null;   // 비교 기간에 모르는 달(null)이 있으면 비교하지 않음 — 부분합·0건으로 보여 주지 않기(엔진 #74)
     const pct = yago ? Math.round((now - yago) / yago * 100) : null;
     const okm = ymAdd(to, -back);
     return { now, yago, prev, pct, n, from: ymAdd(okm, -(n - 1)), to: okm, yfrom: ymAdd(okm, -(n - 1) - 12), yto: ymAdd(okm, -12), few: (now || 0) + (yago || 0) < 10 };
@@ -155,9 +156,9 @@
     if (dong && F && F.e[dong]) {
       const e = F.e[dong];
       const ks = K.f === 'house' ? (o.kind === 'house_rent' ? ['r12', 'r12b'] : ['t12', 't12b']) : o.kind === 'bunyang' ? [['b12'], ['b12b']] : o.kind === 'ipju' ? [['i12'], ['i12b']] : [['b12', 'i12'], ['b12b', 'i12b']];
-      const g = k => Array.isArray(k) ? k.reduce((s, x) => s + (+e[x] || 0), 0) : +e[k] || 0;
+      const g = k => (Array.isArray(k) ? k : [k]).reduce((s, x) => s == null || e[x] == null ? null : s + (+e[x] || 0), 0);   // null(모름)이 섞이면 null
       const now = g(ks[0]), yago = g(ks[1]);
-      dsum = { dong, now, yago, pct: yago ? Math.round((now - yago) / yago * 100) : null, from: ymAdd(ok, -11), to: ok, p36: e.p36 != null ? e.p36 : null, pp36: e.pp36 != null ? e.pp36 : null };
+      if (now != null && yago != null) dsum = { dong, now, yago, pct: yago ? Math.round((now - yago) / yago * 100) : null, from: ymAdd(ok, -11), to: ok, p36: e.p36 != null ? e.p36 : null, pp36: e.pp36 != null ? e.pp36 : null };
     }
     const monthly = [];
     for (let k = Math.min(12, arr.length) - 1; k >= 0; k--) { const idx = arr.length - 1 - k; monthly.push([ymAdd(to, -k), arr[idx]]); }

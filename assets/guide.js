@@ -1061,7 +1061,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const volQ = VPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !/(분양권|입주권|전매|단독|다가구)/.test(t) && t.length <= 30 && root.JDJ_AVOL && (C().extract(t, ctx).region || (root.JDJ_VOL && root.JDJ_VOL.sidOf(t))) ? root.JDJ_AVOL.follow(VPEND, t) : t;   // 지역을 되물은 뒤 '강남구'처럼 지역만 적으면 앞 질문과 합침
       VPEND = '';
       if (volQ && qv === undefined && (!ST || !ST.id || ST.done) && /(분양권|입주권|전매|단독|다가구)/.test(volQ)) {
-        if (!root.JDJ_VOL) await script('assets/volume-core.js?v=2');
+        if (!root.JDJ_VOL) await script('assets/volume-core.js?v=3');
         if (!root.JDJ_AVOL) await script('assets/asst-volume.js?v=1');
         if (root.JDJ_AVOL && root.JDJ_AVOL.detect(volQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();

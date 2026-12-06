@@ -68,7 +68,7 @@
     const go = () => { const V = root.JDJ_VOL; return V ? Promise.all([V.load('house', 'index'), V.load('presale', 'index')]).then(a => ({ V, IH: a[0], IP: a[1] })) : null; };
     if (root.JDJ_VOL) return (VP = go());
     if (typeof document === 'undefined') return Promise.resolve(null);
-    return (VP = new Promise(res => { const x = document.createElement('script'); x.src = ((root.JDJ_BASE || {}).SITE || '/') + 'assets/volume-core.js?v=2'; x.onload = () => res(go()); x.onerror = () => res(null); document.head.appendChild(x); }));
+    return (VP = new Promise(res => { const x = document.createElement('script'); x.src = ((root.JDJ_BASE || {}).SITE || '/') + 'assets/volume-core.js?v=3'; x.onload = () => res(go()); x.onerror = () => res(null); document.head.appendChild(x); }));
   }
   const chip = (l, txt) => `<span class="tmp-chip" style="--tc:${T.COLORS[l] || '#8B95A1'};--tf:${T.FG[l] || '#4E5968'}"><i aria-hidden="true"></i>${esc(txt || T.LABELS[l] || '')}</span>`;
   const DIR = { v: ['적음', '평소', '많음'], u: ['낮음', '평소', '높음'], nh: ['드묾', '평소', '잦음'] };
