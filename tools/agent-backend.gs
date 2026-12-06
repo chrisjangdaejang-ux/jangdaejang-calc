@@ -1,7 +1,7 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
- * v88 변경 요약 한 줄: 모닝 브리핑 메일 '새로 발표된 소식'·'내 동네 관련 발표'·정책 일정·금리는 앞선 날 이미 실린 것(내용 열쇠, 스크립트 속성 BRIEF_SEEN 30일)을 빼고, 금리는 새 값이 없으면 '새 발표 없음' 한 줄(engine #168, 앱 알림과 같은 기준) · 내 비서 실제 AI trade_volume 도구 — 따로 실행할 함수 없음, 배포 관리 → 새 버전만(대표 12/7 저녁). 되돌리기: v87(BRIEF_SEEN 은 지워도 됨)
+ * v88 변경 요약 한 줄: 모닝 브리핑 메일 '새로 발표된 소식'·'내 동네 관련 발표'·정책 일정·금리는 앞선 날 이미 실린 것(내용 열쇠, 스크립트 속성 BRIEF_SEEN 30일)을 빼고, 금리는 새 값이 없으면 '새 발표 없음' 한 줄(engine #168, 앱 알림과 같은 기준) · 내 비서 실제 AI trade_volume 도구 · GitHub 정기 실행 누락 대신 실행 runWatch(briefWatch 30분 트리거 안 — 실거래 수집 update.yml 이 6시간 30분 넘게 안 돌고 대기 실행도 없으면 workflow_dispatch, 2시간에 한 번까지, GH_WATCH_TOKEN, 속성 RUN_WATCH) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만(대표 12/7 저녁). 되돌리기: v87(BRIEF_SEEN·RUN_WATCH 는 지워도 됨)
  *
  * v87 변경 요약 (v86 위에 — engine #42 미래 개발계획 상담, 대표 지시 2026-12-05 10:29. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전만)
  *  - LLM_TOOL_NAMES 에 'future_plans'(철도·개발 계획 단계·공식 목표·지연 이력·주의사항·대안 지역 — 화면 assets/assistant-tools.js 가 계산, 서버는 이름만 허용)
@@ -4537,7 +4537,8 @@ function briefWatch() {
   try { pushPrune(); } catch (e) {}      // v85 알림 신청 180일 정리(하루 한 번, 알림 신청 줄만)
   let cw = []; try { cw = collectWatch(new Date()); } catch (e) { cw = ['collect-error']; }   // v84 #68 1·3·6시간 재수집(하루 종일)
   let pw = []; try { pw = pushWatch(new Date()); } catch (e) { pw = ['push-error']; }          // v86 내 비서 알림 빠진 실행 다시 깨우기
-  const r = briefWatchMorning(); return cw.concat(pw, r);
+  let rw = []; try { rw = runWatch(new Date()); } catch (e) { rw = ['run-error']; }            // v88 GitHub 정기 실행(cron) 누락 — 실거래 수집이 6시간 30분 넘게 안 돌면 대신 실행
+  const r = briefWatchMorning(); return cw.concat(pw, rw, r);
 }
 /* v84 #68 수집 실패 자동 재수집 — 맨 위 v84 설명. 돌려줌: 한 일(글자 목록) */
 const CW_SLOTS = [1, 3, 6], CW_LATE_H = 3, CW_UNREAD_H = 2;
@@ -13852,11 +13853,53 @@ function pushWatch(nowD) {
   save();
   return did;
 }
+/* ===================== v88 GitHub 정기 실행(cron) 누락 대신 실행 — runWatch(briefWatch 30분 트리거 안, 새 트리거 없음) =====================
+   - 분석(2026-12-04~06 실행 목록 API): GitHub 정해진 시간 실행이 1.5~8.6시간 늦거나 아예 빠짐. 예) update.yml 6시간마다 21분(하루 4번) → 하루 2번(06:21·18:21 몫만, 1.4~2.3시간 늦게),
+     site_qa '17 * * * *'(하루 24번) → 하루 2~3번, seo 22:37 → 다음 날 03:26. 취소는 대기 중 실행이 수동 실행에 밀린 1건뿐(cancel-in-progress=false) → 동시 실행 그룹 탓이 아니라 GitHub 쪽 혼잡.
+   - 그래서 실거래 정기 수집(timing update.yml)은 마지막 실행(종류 상관없이)을 만든 지 RW_GAP_H 시간이 넘었고 지금 돌거나 기다리는 실행이 없으면 workflow_dispatch 로 대신 실행.
+     · 기다리는 실행이 있을 때 보내지 않음 — 대기열에서 기다린 실행은 오래된 커밋으로 시작해 앞 실행 자료를 덮어쓸 수 있음(engine #191).
+     · 같은 작업은 RW_KICK_GAP_H 시간에 한 번까지. 토큰 GH_WATCH_TOKEN(timing Actions 읽기·쓰기). 요청 실패(204 아님)는 운영자 메일 하루 한 번.
+   - 실행 기록: 스크립트 속성 RUN_WATCH {작업: {t: 마지막 요청 시각, code, n: 누적}} (opsStat 에 숫자만). 되돌리기: RW_JOBS 를 빈 배열로. */
+const RW_JOBS = [{ key: 'update', repo: 'jangdaejang-timing', wf: 'update.yml', gapH: 6.5, inputs: { max_minutes: '120' }, label: "실거래 수집 및 사이트 갱신(update.yml)" }];
+const RW_KICK_GAP_H = 2;
+const RW_API = (repo, wf, tail) => `https://api.github.com/repos/chrisjangdaejang-ux/${repo}/actions/workflows/${wf}/${tail}`;
+/** 돌려줌: 한 일(글자 목록) */
+function runWatch(nowD) {
+  const P = PropertiesService.getScriptProperties(), tok = P.getProperty('GH_WATCH_TOKEN'), now = nowD.getTime(), date = ymd(nowD), did = [];
+  if (!tok || !RW_JOBS.length) return did;                       // 토큰 없음 알림은 collectWatch·pushWatch 가 이미 보냄
+  const st = parseJ(P.getProperty('RUN_WATCH'), null) || {};
+  const H = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  RW_JOBS.forEach(j => {
+    const s = st[j.key] = st[j.key] || { n: 0 };
+    if (s.t && now - s.t < RW_KICK_GAP_H * 3600000) return;
+    let runs = null;
+    try {
+      const r = UrlFetchApp.fetch(RW_API(j.repo, j.wf, 'runs?per_page=5'), { method: 'get', muteHttpExceptions: true, headers: H });
+      if (r.getResponseCode() === 200) runs = (parseJ(r.getContentText(), null) || {}).workflow_runs;
+    } catch (e) {}
+    if (!Array.isArray(runs)) return;   // 못 읽으면 이번엔 건너뜀(collectWatch 가 9시간 누락은 따로 잡음)
+    if (runs.some(x => x && x.status && x.status !== 'completed')) return;   // 도는 중·기다리는 중
+    const last = runs.reduce((m, x) => Math.max(m, Date.parse(x && x.created_at) || 0), 0);
+    if (last && now - last < j.gapH * 3600000) return;
+    let code = 0;
+    try { code = UrlFetchApp.fetch(RW_API(j.repo, j.wf, 'dispatches'), { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: H,
+      payload: JSON.stringify(j.inputs ? { ref: 'main', inputs: j.inputs } : { ref: 'main' }) }).getResponseCode(); } catch (e) { code = -1; }
+    s.t = now; s.code = code; s.n = (s.n || 0) + 1; s.last = last ? Utilities.formatDate(new Date(last), 'Asia/Seoul', 'MM/dd HH:mm') : '';
+    did.push(`${j.key}:kick:${code}`);
+    if (code !== 204) bOps('rw-' + j.key + '-' + code, date, `${j.label} 대신 실행 요청 실패(GitHub 응답 ${code})`, [
+      `GitHub 정해진 시간 실행이 ${j.gapH}시간 넘게 돌지 않아(마지막 ${s.last || '없음'}) 대신 실행을 요청했지만 받아지지 않았어요.`,
+      code === 401 || code === 403 || code === 404 ? `토큰 GH_WATCH_TOKEN 에 ${j.repo} 저장소 Actions 읽기·쓰기 권한이 있는지 확인해 주세요.` : 'GitHub 쪽 일시 장애일 수 있어요. 2시간 뒤 다시 요청해요.',
+      `그동안 ${j.repo} 저장소 Actions → 해당 작업 → Run workflow 로 직접 실행할 수 있어요.`]);
+  });
+  P.setProperty('RUN_WATCH', JSON.stringify(st));
+  return did;
+}
 /** GET action=opsStat — 일일 보고용 숫자만(개인정보·기기 주소 없음) */
 function opsStat() {
   const P = PropertiesService.getScriptProperties(), A = llmProps(), u = llmUse(P);
   return { ok: true, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'),
     push: { sent: pushSentMap(P), log: parseJ(P.getProperty('PUSH_LOG'), null) || [], watch: parseJ(P.getProperty('PUSH_WATCH'), null) || {} },
+    runWatch: parseJ(P.getProperty('RUN_WATCH'), null) || {},
     llm: { open: LLM_OPEN, key: !!A.key, code: A.code.length >= 6, won: Math.round(u.won), budget: A.budget, n: u.n, fail: u.fail, stop: u.stop, tier: { luna: { n: u.tier.luna.n, won: Math.round(u.tier.luna.won) }, sol: { n: u.tier.sol.n, won: Math.round(u.tier.sol.won) } },
       today: u.d === ymd(new Date()) ? { n: u.day.n, won: Math.round(u.day.won), sol: u.day.sol, fail: u.day.fail, stop: u.day.stop } : { n: 0, won: 0 }, days: u.days.slice(-14) } };
 }

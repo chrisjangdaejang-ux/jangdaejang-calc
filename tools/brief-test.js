@@ -93,7 +93,7 @@ const MARKET = { date: '2026-11-21', name: '집예보 모닝 브리핑', win: { 
     { t: '경인선 철도지하화 종합계획 반영', d: '2026-11-19', org: '인천광역시', u: 'javascript:alert(1)', c: '교통', rg: '인천' }] } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;')   // 결제 흐름 검증은 판매를 연 상태로(잠금은 tools/paid-lock-test.js)
-  + '\n;globalThis.__T = { BC, OC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_TRIAL, BRIEF_NAME, SITE_NAME, bProdKey, briefPublic, briefStats, briefSeen, bKey, hashOf, cleanBrief, briefDaily, briefState, bRows, briefAreas, briefInterest, briefCleanup, briefMarketHtml, briefPnHtml, bChangeAmt, bBrokerNo, bUrgent, briefWeeklyHtml, briefPiece, bRiseLine, briefRecover, briefMail, bDeg, bBasis, briefWatch, collectWatch, bPieceLabel, bSup, bDegBanner };', ctx);
+  + '\n;globalThis.__T = { BC, OC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_TRIAL, BRIEF_NAME, SITE_NAME, bProdKey, briefPublic, briefStats, briefSeen, bKey, hashOf, cleanBrief, briefDaily, briefState, bRows, briefAreas, briefInterest, briefCleanup, briefMarketHtml, briefPnHtml, bChangeAmt, bBrokerNo, bUrgent, briefWeeklyHtml, briefPiece, bRiseLine, briefRecover, briefMail, bDeg, bBasis, briefWatch, collectWatch, runWatch, bPieceLabel, bSup, bDegBanner };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
 const get = p => JSON.parse(ctx.doGet({ parameter: p }).s);
@@ -563,6 +563,7 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   let ixDate = '2026-12-01', ghCode = 204, ixDown = false;
   ctx.UrlFetchApp.fetch = (url, opt) => {
     const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
+    if (/\/runs\?/.test(url)) return send(200, { workflow_runs: [{ status: 'completed', created_at: new RealDate(NOW).toISOString() }] });   // v88 runWatch: 방금 실행됨(대신 실행 없음)
     if (url.indexOf('api.github.com') >= 0) { gh.push({ url, opt }); return send(ghCode, {}); }
     if (/raw\.githubusercontent\.com\/.*source_status/.test(url)) { const a = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short' }).format(new RealDate(NOW - 3600000)).replace(' ', 'T');
       return send(200, { status: 'ok', at: a, last_ok: a, every_h: 6 }); }   // v84 수집 상태는 정상(이 칸은 v80 아침 감시만 시험)
@@ -674,6 +675,7 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   let ST = { status: 'failed', at: '2026-12-08T05:21', reason: '04 HTTP_ERROR', every_h: 6 }, QA = null, down = false;
   ctx.UrlFetchApp.fetch = (url, opt) => {
     const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
+    if (/\/runs\?/.test(url)) return send(200, { workflow_runs: [{ status: 'completed', created_at: new RealDate(NOW).toISOString() }] });   // v88 runWatch: 방금 실행됨(대신 실행 없음)
     if (url.indexOf('api.github.com') >= 0) { gh.push({ url, opt }); return send(204, {}); }
     if (/source_status\/apt_trade/.test(url)) return down ? send(503, {}) : send(200, ST);
     if (/source_status\/apt_rent/.test(url)) return down ? send(503, {}) : send(200, { status: 'ok', at: ST.at, every_h: 6 });
@@ -728,6 +730,38 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   check('v84 briefWatch 가 하루 종일 수집 감시(아침 감시 시간 밖에도)', bw.join() === 'update:retry1h:204', bw);
   ctx.UrlFetchApp.fetch = RF; NOW = N0; mails.length = m0; delete BRIEF.qa;
   ['BRIEF_HOLD', 'BRIEF_WAIT', 'BRIEF_SENT', 'BRIEF_SENT_IX', 'BRIEF_OPS', 'COLLECT_RETRY', 'GH_WATCH_TOKEN', 'BRIEF_WATCH', 'BRIEF_DEG', 'BRIEF_DEG_AT'].forEach(k => delete props[k]);
+}
+{ // v88 runWatch: GitHub 정기 실행(cron) 누락 — update.yml 이 6시간 30분 넘게 안 돌고 대기 실행도 없으면 대신 실행
+  const RF = ctx.UrlFetchApp.fetch, N0 = NOW, m0 = mails.length, gh = [];
+  let runs = [], getCode = 200, postCode = 204;
+  ctx.UrlFetchApp.fetch = (url, opt) => {
+    const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
+    if (url.indexOf('api.github.com') >= 0) { gh.push({ url, opt }); return /\/runs\?/.test(url) ? send(getCode, { workflow_runs: runs }) : send(postCode, {}); }
+    return RF(url, opt);
+  };
+  const rw = t => { NOW = Date.parse(t + ':00+09:00'); return T.runWatch(new FakeDate()); };
+  const posts = () => gh.filter(g => g.opt.method === 'post');
+  const ops = () => mails.slice(m0).filter(a => typeof a[0] === 'string' && /\[집예보 운영\]/.test(a[1]));
+  delete props.RUN_WATCH; delete props.GH_WATCH_TOKEN; delete props.BRIEF_OPS;
+  check('v88 runWatch: 토큰 없으면 GitHub 를 부르지 않음', rw('2026-12-20T10:00').length === 0 && gh.length === 0);
+  props.GH_WATCH_TOKEN = 'ghp_FAKE';
+  runs = [{ status: 'completed', created_at: '2026-12-20T00:30:00Z' }];   // 09:30 KST
+  check('v88 runWatch: 마지막 실행 6시간 30분 전이면 그대로', rw('2026-12-20T15:30').length === 0 && posts().length === 0 && gh.length === 1);
+  const k1 = rw('2026-12-20T16:10');
+  check('v88 runWatch: 6시간 30분 넘으면 update.yml 대신 실행(max_minutes 120)', k1.join() === 'update:kick:204' && posts().length === 1 && /jangdaejang-timing\/actions\/workflows\/update\.yml\/dispatches$/.test(posts()[0].url)
+    && JSON.parse(posts()[0].opt.payload).ref === 'main' && JSON.parse(posts()[0].opt.payload).inputs.max_minutes === '120' && posts()[0].opt.headers.Authorization === 'Bearer ghp_FAKE', k1);
+  check('v88 runWatch: 2시간 안에는 다시 요청 안 함(목록도 안 읽음)', rw('2026-12-20T17:50').length === 0 && posts().length === 1);
+  runs = [{ status: 'queued', created_at: '2026-12-20T00:30:00Z' }];
+  check('v88 runWatch: 기다리거나 도는 실행이 있으면 보내지 않음(오래된 커밋으로 시작해 덮어쓰기 방지)', rw('2026-12-20T18:20').length === 0 && posts().length === 1);
+  getCode = 500; runs = [];
+  check('v88 runWatch: 실행 목록을 못 읽으면 건너뜀', rw('2026-12-20T18:50').length === 0 && posts().length === 1);
+  getCode = 200; postCode = 403; const o0 = ops().length;
+  const k2 = rw('2026-12-20T19:20');
+  check('v88 runWatch: 요청 실패면 운영자 메일 한 통(토큰 값 없음)', k2.join() === 'update:kick:403' && ops().length === o0 + 1 && /권한/.test(ops()[o0][2]) && !/ghp_FAKE/.test(JSON.stringify(ops())), k2);
+  check('v88 runWatch: 실행 기록(RUN_WATCH)', JSON.parse(props.RUN_WATCH).update.n === 2 && JSON.parse(props.RUN_WATCH).update.code === 403);
+  check('v88 briefWatch 30분 트리거가 runWatch 를 부름', /rw = runWatch\(new Date\(\)\)/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')));
+  ctx.UrlFetchApp.fetch = RF; NOW = N0; mails.length = m0;
+  ['RUN_WATCH', 'GH_WATCH_TOKEN', 'BRIEF_OPS'].forEach(k => delete props[k]);
 }
 console.log(`모닝 브리핑 서버 로직 검증: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);
