@@ -63,7 +63,7 @@
 <script src="../assets/check-core.js?v=1"></script>
 <script src="../assets/ask-core.js?v=15"></script>
 <script src="../assets/ask.js?v=14"></script>
-<script src="../assets/price-sheet.js?v=27"></script>
+<script src="../assets/price-sheet.js?v=28"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/offi-core.js?v=8"></script>
 <script src="../assets/offi-view.js?v=17"></script>
@@ -194,6 +194,14 @@ td small{color:var(--sub2);font-size:13.5px}
 .links a:hover{border-color:var(--blue)}
 .links a.main{background:var(--blue-l);border-color:var(--blue)}
 .save{border:1px solid #D4D1F5;background:#F5F8FF;border-radius:16px;padding:14px;margin-top:14px}
+.save>summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center}
+.save>summary::-webkit-details-marker{display:none}
+.save>summary::after{content:'›';margin-left:auto;font-size:20px;color:#4338CA;transform:rotate(90deg)}
+.save[open]>summary::after{transform:rotate(-90deg)}
+/* 단지를 고른 뒤(engine #49 대표 12/6 17:16 — '시세가 한참 아래'): 소개·준비 현황·물어보기·찾기 칸을 접고 결과를 맨 위에 */
+body.dj #mineTag,body.dj #mineH1,body.dj #mineLead,body.dj [data-fc-soon],body.dj #askBox,body.dj #mtabs,body.dj #homesSec,body.dj #favSec,body.dj #seenSec,body.dj #findSec{display:none!important}
+.djbar{display:flex;justify-content:flex-end;margin:0 0 8px}
+.djbar button{font:inherit;font-size:15px;font-weight:700;color:#4338CA;background:#fff;border:1px solid #D4D1F5;border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}
 .save .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:520px){.save .row{grid-template-columns:1fr}}
 .save label{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
@@ -532,7 +540,7 @@ async function showDanji(key, band, opt){
   CUR = { d, map, units: su, g: sg, hf };
   render(d, map, su);
   if (window.JDJ_AMEM) { try { JDJ_AMEM.add('search', {code:d.code, dong:d.dong, apt:d.apt, band:S.band}); } catch (e) {} }   // 내 비서 기억: 동의한 사람만·이 기기 안에만(지번·금액 없이)
-  if (opt && opt.scroll) $('res').scrollIntoView({behavior:'smooth', block:'start'});
+  if (opt && opt.scroll) window.scrollTo({top: 0, behavior: 'smooth'});
   stat(d);
 }
 function setUrl(){
@@ -590,6 +598,7 @@ function render(d, map, units){
     : [`최근 시세${arTxt}`, sm.price ? M.won(sm.price) : '거래 없음', `${arD}${sm.at ? ym(sm.at) + ' 기준' + (sm.stale ? ' · 이후 거래 없음' : '') : '최근 3개월 거래 없음'}`];
   const CF = f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, {MH, sido: sidoName(d.code), cnt: c}) : null;
   $('res').innerHTML = `
+  <div class="djbar"><button type="button" id="djFind">다른 단지 찾기</button></div>
   <div class="panel">
     <div class="dhead"><div><h2>${esc(d.apt)}</h2><div class="loc">${esc(sidoName(d.code))} ${esc(sggName(d.code))} ${esc(d.dong)} ${esc(d.jibun)}${meta ? ' · ' + esc(meta) : ''}</div>${window.JDJ_WATCH ? JDJ_WATCH.star(favPlace(d), {label: true}) : ''}${MAPJ ? `<div class="mapj-row">${MAPJ.btn(MAPJ_O, 'top', '', 'mine_to_map')}</div>` : ''}</div>
       ${f.fv != null && !RF ? `<div class="fvbadge" title="미래가치 점수(2년 기준)"><small>미래가치 점수</small><b>${f.fv}점</b><small>100점 만점</small></div>` : ''}</div>
@@ -616,20 +625,24 @@ function render(d, map, units){
     <p class="basis"><b>계산 근거</b> · ${(few || !sm.price) && last ? (last.real ? `${few ? '최근 거래' : '마지막 실거래'} = ${ym(last.at)} 실제 거래 금액${last.n > 1 ? ' 중간값' : ''}(전용 ${u[4]}㎡, 직거래 제외) · ` : `${few ? '최근 거래' : '마지막 실거래'} = ${ym(last.at)} 실거래 평당가 ${last.own ? '' : '(3개월) '}중간값 ${M.manS(last.ppy)}원 × 전용 ${u[4]}㎡ ÷ 3.3058 · `) : ''}${sm.ppy ? `최근 시세 = 최근 3개월 실거래 평당가 중간값 ${M.manS(sm.ppy)}원 × ` : '환산 금액 = 평당가 × '}전용 ${u[4]}㎡ ÷ 3.3058 (100만 원 단위 반올림, ${ALT ? '고른 전용면적 기준' : '이 평형에서 가장 많이 거래된 전용면적 기준'} — 이 면적 거래를 먼저 쓰고, 최근 거래가 모자라면 같은 단지 다른 면적 거래를 이 면적 값으로 맞춰 함께 써요) · 1년 변동: ${chBasis(sm.ch1)} · 3년 변동: ${chBasis(sm.ch3)}.${HT ? '' : ' 5년 추이는 공개 자료 기간(최근 3년)을 넘어 아직 보여 드리지 못해요.'}${HI && HI.hi ? ` · 최고가 = 수집한 실거래 중 직거래를 뺀 가장 높은 거래(이 평형 안 모든 전용면적).` : ''}</p>
     ${RF ? '</details>' : ''}
 
-    <div class="save" id="saveBox">
-      <b style="font-size:16px">${mine ? '내 집으로 저장되어 있어요' : '이 집이 내 집인가요?'}</b>
+    <details class="save" id="saveBox">
+      <summary><b style="font-size:16px">${mine ? '내 집으로 저장되어 있어요 · 고치기' : '이 집이 내 집이면 저장하기'}</b></summary>
       <p class="note" style="margin:2px 0 10px">매수가와 매수 시기를 넣으면 다음에 들어왔을 때 매수가 대비 변동을 보여 드려요. 넣지 않아도 저장돼요. ${saveWhere()}</p>
       <div class="row">
         <div><label for="bp">매수가 (선택)</label><input id="bp" inputmode="numeric" placeholder="예: 95,000" value="${mine && mine.bp ? mine.bp.toLocaleString() : ''}" aria-describedby="bpHint"><div class="hint" id="bpHint">${mine && mine.bp ? M.won(mine.bp) : '만원 단위로 넣어 주세요'}</div></div>
         <div><label for="bd">매수 시기 (선택)</label><input id="bd" type="month" min="1980-01" max="${new Date().toISOString().slice(0, 7)}" value="${mine && mine.bd ? mine.bd : ''}"><div class="hint">연·월만 넣어 주세요</div></div>
       </div>
       <div class="acts"><button type="button" class="btn primary" id="saveBtn">${mine ? '내 집 정보 고치기' : '내 집으로 저장'}</button><span class="msg" id="saveMsg" role="status"></span></div>
-    </div>
+    </details>
   </div>
 
   <div class="panel">
-    <h2>평형별 시세 범위 (이 단지 모든 평형)<small>이 단지의 평형을 한눈에 비교하는 표예요. 지금 보는 평형(${esc(S.band)})은 파란 칸이에요. 최근 1년 범위 = 월별 3개월 중앙 평당가의 최저~최고 × 전용면적 ÷ 3.3058 (평형 안 개별 거래의 최저·최고가 아니에요). 최근 3년 거래가 ${M.FEW}건이 안 되는 평형은 범위 대신 거래 달·평당가만 보여 드려요.</small></h2>
-    <div class="tbl"><table class="stk"><thead><tr><th>평형</th><th class="num">최근 시세</th><th class="num">최근 1년 범위</th><th class="num">1년 거래</th></tr></thead><tbody>${sumRows}</tbody></table></div>
+    <h2>최근 실거래 (${esc(S.band)})<small>국토교통부 신고 그대로 · 최신순 · <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">원문 보기</a></small></h2>
+    <div id="trades">${P.tradesHtml(u0, IX.months, {show:10})}</div>
+    ${HT && P.pastYearsHtml ? P.pastYearsHtml(HT, IX.months[0]) : ''}
+    <details class="msum"><summary>월별 요약 보기 (최근 12개월)</summary>
+    <div class="tbl"><table><thead><tr><th>월·거래</th><th class="num">평당가<br><small>3개월 중앙</small></th><th class="num">${ALT ? `전용 ${u[4]}㎡` : esc(S.band)}<br><small>환산 시세</small></th></tr></thead><tbody>${mrows.join('')}</tbody></table></div>
+    </details>
   </div>
 
   <div class="panel">
@@ -637,11 +650,13 @@ function render(d, map, units){
     <div class="chart" id="cPrice"></div>
     <div class="legend"><span><i></i>${M.isSparse(HT.s) ? '매매 실거래(점)' : '매매 시세'}</span>${HT.j.some(v => v > 0) ? '<span><i class="j"></i>전세 시세</span>' : ''}${GU ? `<span><i class="g"></i>${esc(GU.name)} 아파트 같은 면적 환산</span>` : ''}<span>${esc(S.band)} · 전용 ${u0[4]}㎡ 환산</span></div>
     ${ALT ? `<p class="basis">가격 추이와 아래 실거래 목록은 ${esc(S.band)} 전체 기준이에요(가장 많이 거래된 전용 ${u0[4]}㎡로 환산). 위 최근 시세·변동은 고른 전용 ${u[4]}㎡ 기준이에요.</p>` : ''}
-    ${GU ? `<p class="basis" id="guNote">${esc(P.guNote(GU, M.histWindow(HT, S.hspan).months[0]))}</p>` : ''}
-    <p class="basis">${esc(P.histNote(hist, HT))}</p>
     ${HT.jr.some(v => v > 0) ? (RJ && RJ.vjNote ? RJ.vjNote(...jrNow(HT), '../jeonse/checklist/') : P.jrChip(...jrNow(HT), '../jeonse/checklist/')) : ''}
     ${JO.length ? `<p class="basis">다른 평형 전세가율 · ${JO.map(x => `${esc(x.bd)} ${Math.round(x.r * 100)}%${RJ.bandTag(x.r)}`).join(' · ')}</p>` : ''}
-    ${HT.jr.some(v => v > 0) ? `<p class="basis">아래 띠 = 전세가율(전셋값 ÷ 매맷값, 매매·전세 시세가 모두 있는 달만, 점선 = 그 기간 평균). 차트 위를 움직이거나 누르면 그 달 매매·전세·갭(매매 − 전세)·전세가율을 보여 드려요. ${esc(M.JR_BASIS)}이에요(지도·관심 목록·성적표도 같은 기준).</p>` : ''}`
+    <details class="msum"><summary>그래프 읽는 법·자료 기간</summary>
+    ${GU ? `<p class="basis" id="guNote">${esc(P.guNote(GU, M.histWindow(HT, S.hspan).months[0]))}</p>` : ''}
+    <p class="basis">${esc(P.histNote(hist, HT))}</p>
+    ${HT.jr.some(v => v > 0) ? `<p class="basis">아래 띠 = 전세가율(전셋값 ÷ 매맷값, 매매·전세 시세가 모두 있는 달만, 점선 = 그 기간 평균). 차트 위를 움직이거나 누르면 그 달 매매·전세·갭(매매 − 전세)·전세가율을 보여 드려요. ${esc(M.JR_BASIS)}이에요(지도·관심 목록·성적표도 같은 기준).</p>` : ''}
+    </details>`
     : `<div class="chead"><h3>가격 추이 (평당가)</h3><div class="seg2" role="group" aria-label="기간">${[12, 36].map(n => `<button type="button" data-span="${n}" class="${S.span === n ? 'on' : ''}" aria-pressed="${S.span === n}">${n / 12}년</button>`).join('')}</div></div>
     <div class="chart" id="cPrice"></div>
     <div class="legend"><span><i></i>${esc(d.apt)} ${esc(S.band)}</span><span><i class="g"></i>${esc(sggName(d.code))} 아파트 전체</span></div>
@@ -650,6 +665,12 @@ function render(d, map, units){
     <div class="chead" style="margin-top:18px"><h3>거래량 추이 (월별 건수)</h3></div>
     <div class="chart" id="cVol" style="min-height:150px"></div>
     <p class="basis">이 평형 최근 12개월 <b>${vol.last12}건</b>${vol.prev12 != null ? ` · 그 전 12개월 ${vol.prev12}건${vol.pct != null ? ` (<span class="${updown(vol.pct)}">${M.pctTxt(vol.pct, 0)}</span>)` : ''}` : ''}${sv ? ` · ${esc(sggName(d.code))} 전체 최근 12개월 ${sv.last12.toLocaleString()}건${sv.prev12 != null ? ` · 그 전 12개월 ${sv.prev12.toLocaleString()}건${sv.pct != null ? ` (${M.pctTxt(sv.pct, 0)})` : ''}` : ''}` : ''}</p>
+  </div>
+
+  <div class="panel">
+    <h2>평형별 시세<small>지금 보는 평형(${esc(S.band)})은 파란 칸이에요.</small></h2>
+    <div class="tbl"><table class="stk"><thead><tr><th>평형</th><th class="num">최근 시세</th><th class="num">최근 1년 범위</th><th class="num">1년 거래</th></tr></thead><tbody>${sumRows}</tbody></table></div>
+    <details class="msum"><summary>계산 방법</summary><p class="basis">최근 1년 범위 = 월별 3개월 중앙 평당가의 최저~최고 × 전용면적 ÷ 3.3058 (평형 안 개별 거래의 최저·최고가 아니에요). 최근 3년 거래가 ${M.FEW}건이 안 되는 평형은 범위 대신 거래 달·평당가만 보여 드려요.</p></details>
   </div>
 
   <div class="panel">
@@ -667,15 +688,6 @@ function render(d, map, units){
         : '<p class="basis">같은 달 구 자료가 없어 비교하지 못했어요.</p>'}</div>
     </div>
     ${f.lg != null ? `<p class="basis" style="margin-top:10px">${esc((M.reasons({lg:f.lg, ln:f.ln}, {apt:d.apt, dong:d.dong})[0]) || '')}</p>` : ''}
-  </div>
-
-  <div class="panel">
-    <h2>최근 실거래 (${esc(S.band)})<small>국토교통부 실거래 신고 그대로예요(최근 3년, 최신순). 같은 평형이라도 동·층·향·수리 상태에 따라 가격이 달라요. <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">국토교통부 실거래가 공개시스템</a>에서도 확인할 수 있어요.</small></h2>
-    <div id="trades">${P.tradesHtml(u0, IX.months, {show:10})}</div>
-    ${HT && P.pastYearsHtml ? P.pastYearsHtml(HT, IX.months[0]) : ''}
-    <details class="msum"><summary>월별 요약 보기 (최근 12개월)</summary>
-    <div class="tbl"><table><thead><tr><th>월·거래</th><th class="num">평당가<br><small>3개월 중앙</small></th><th class="num">${ALT ? `전용 ${u[4]}㎡` : esc(S.band)}<br><small>환산 시세</small></th></tr></thead><tbody>${mrows.join('')}</tbody></table></div>
-    </details>
   </div>
 
   <div class="panel">
@@ -727,6 +739,8 @@ function render(d, map, units){
   <div id="agentSec"></div>`;
 
   $('res').hidden = false;
+  document.body.classList.add('dj');
+  $('djFind').onclick = () => { document.body.classList.remove('dj'); $('findSec').scrollIntoView({block: 'start'}); setTimeout(() => { try { $('q').focus({preventScroll: true}); } catch (e) {} }, 50); };
   if (window.JDJ_TEMPV) JDJ_TEMPV.mini($('tmpMine'), d.code, { track: 'temp_mine' });   /* 이 구 이번 주 시장 온도(다른 화면과 같은 temp/index.json) */
   if (window.JDJ_CONF) JDJ_CONF.css();
   fillLife(d);

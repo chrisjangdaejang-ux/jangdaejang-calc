@@ -463,7 +463,9 @@
     if (!h || !h.hi) return '';
     const m = M(), vs = v => v == null ? '' : Math.abs(v) < 0.0005 ? ' · 최근 시세와 같아요' : ` · 최근 시세는 이보다 <b class="${v < 0 ? 'dn' : 'up'}">${(Math.abs(v) * 100).toFixed(1)}% ${v < 0 ? '낮아요' : '높아요'}</b>`;
     const box = (k, x, extra) => x ? `<div><div class="k">${esc(k)}</div><div class="v">${m.won(x.amt)}</div><div class="d">${m.ymLabel(x.at)} · 전용 ${x.area}㎡${vs(x.vs)}${extra ? '<br>' + esc(extra) : ''}</div></div>` : '';
-    return `<div class="${cls || 'jps-hi'}">${box(h.label, h.hi, h.note)}${box('최근 1년 최고가', h.hi1)}</div>`;
+    /* 역대 최고가가 최근 1년 안이면 같은 값이 두 번 나와요 → 한 칸으로(대표 12/6: 같은 내용 반복 금지) */
+    const same = h.hi1 && h.hi1.amt === h.hi.amt && String(h.hi1.at) === String(h.hi.at);
+    return `<div class="${cls || 'jps-hi'}">${box(same ? `${h.label} · 최근 1년 안` : h.label, h.hi, h.note)}${same ? '' : box('최근 1년 최고가', h.hi1)}</div>`;
   }
 
   /* ---------- 시트 ---------- */
