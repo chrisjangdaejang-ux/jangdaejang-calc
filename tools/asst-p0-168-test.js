@@ -149,6 +149,38 @@ check('공시 짝: 이름이 여럿에 걸리면 고르지 않음(지어내지 �
   check('③ 서비스 워커: 보낸 기록(seen·sent)으로 고르고, 보낸 열쇠를 남김', /A\.pushPick\(msgs, seen, sent, today\)/.test(sw) && /asstPut\('sent'/.test(sw));
   check('③ 화면: 대화 줄 합칠 때 보낸 기록을 함께 보고 남김 · 알림용으로 기기 안에 복사', /TH\.mergeMsgs\(log, MSGS, function \(m\) \{ return A\.msgKey\(m, TODAY\); \}, Date\.now\(\), 3, TS\.meta\)/.test(page) && /TH\.seenAdd\(TS\.meta/.test(page) && /TH\.seenMirror\(TS\.meta\)/.test(page));
 
+  /* ---------- ④ 나와 관련된 이유(개인화 — 기기 안 동의 범위만, 지어내지 않음) ---------- */
+  const IT4 = [{ t: '가나구 시험선 연장 추진 발표', d: '2026-12-05', org: '가상시', u: 'https://example.org/p/r1', c: '교통', rg: '가상' },
+    { t: '다른도 먼곳선 철도 기본계획 고시', d: '2026-12-05', org: '다른도', u: 'https://example.org/p/r2', c: '교통', rg: '다른' },
+    { t: '종합부동산세 공정시장가액비율 조정안', d: '2026-12-05', org: '기획재정부', u: 'https://example.org/p/r3', c: '정책', rg: '전국' }];
+  const PR2 = { areas: [{ g: '99110', n: '가나구', sd: '가상' }, { g: '98110', n: '먼곳시', sd: '다른' }], topics: [] };
+  const base4 = o => mk(IT4, Object.assign({ prefs: PR2 }, o || {})).filter(m => m.kind === 'policy');
+  const P4 = base4(), q = re => P4.find(m => re.test(m.head)) || {};
+  check('④ 교통: 관심 지역 이름이 제목에 있으면 이유 + 다음 행동(지도 거리)', /관심 지역 가나구 이름이 발표 제목에 나와요/.test(q(/시험선/).why) && /지도에서 내 단지와 예정 노선/.test(q(/시험선/).tip), q(/시험선/));
+  check('④ 교통: 시·도만 같으면 "직접 해당하는지는 원문 확인 필요"(과장 없음)', /먼곳시가 속한 다른 발표예요 — 먼곳시에 직접 해당하는지는 원문에서 확인이 필요해요/.test(q(/먼곳선/).why), q(/먼곳선/).why);
+  check('④ 세금: 겹치는 것이 없으면 이유를 지어내지 않음(전국 공통이라고만, 순서 뒤로)', /전국 공통 발표예요 — 관심 지역·단지와 직접 연결은 확인되지 않았어요/.test(q(/종합부동산세/).why) && q(/종합부동산세/).pri < q(/시험선/).pri);
+  const P4h = base4({ homes: [{ code: '99110', dong: '가동', apt: '시험숲마을', band: '84㎡대' }] });
+  check('④ 세금: 내 집이 있으면 내 집 기준 이유·다음 행동', /내 집\(시험숲마을\)을 가진 분께/.test((P4h.find(m => /종합부동산세/.test(m.head)) || {}).why) && /시험숲마을 기준으로 다시 계산/.test((P4h.find(m => /종합부동산세/.test(m.head)) || {}).tip));
+  const P4q = base4({ mem: { qs: [{ t: '종부세 얼마 나와요', at: 1e12 }] }, now: 1e12 + 864e5 });
+  check('④ 최근 질문(기기 안 가린 문장 30일)으로 이유', /최근 세금을 물어보셨어요/.test((P4q.find(m => /종합부동산세/.test(m.head)) || {}).why));
+  const P4o = base4({ mem: { qs: [{ t: '종부세 얼마 나와요', at: 1e12 }] }, now: 1e12 + 40 * 864e5 });
+  check('④ 30일 지난 질문은 쓰지 않음', !/최근 세금/.test((P4o.find(m => /종합부동산세/.test(m.head)) || {}).why));
+  const R4 = mk(IT4, { plans: [{ d: '2026-12-20', k: 'jeonse', g: '', n: '' }] }).find(m => m.kind === 'rate') || {};
+  check('④ 금리: 전세 만기 일정(세입자)이 있으면 이유', /12월 20일.*전세 만기.*전세대출 조건/.test(R4.why || ''), R4.why);
+  check('④ 화면: 이유 한 줄 · 새 소식이 없으면 짧은 한 줄(하루 한 번)', /나와 관련된 이유/.test(page) && /CHAT\.push\(\[\{ who: 'bot', hello: 1, t: A\.opener\(\[\]\)/.test(page) && /오늘은 따로 챙길 새 소식이 없어요/.test(A.opener([])));
+  /* ---------- ⑤ 위쪽 정리: [대화 지우기]는 설정 안 · 휴대폰 대화창 머리 숨김 ---------- */
+  check('⑤ [대화 지우기]는 설정 안(대화창 머리에서 뺌) · 휴대폰은 대화창 머리 제목 숨김', /<button type="button" class="clrb" data-clr="1">대화 지우기<\/button>/.test(page) && !/head: '<button type="button" class="clr"/.test(page) && /\$\('side'\)\.addEventListener\('click'/.test(page) && /@media\(max-width:999px\)\{#chat \.gch-hd\{display:none\}\}/.test(page));
+  /* ---------- 모닝 브리핑 메일(서버 v88): 앞선 날 보낸 같은 발표·정책·금리는 다시 안 보냄 ---------- */
+  const GSE = require('./gs-harness')({ now: '2026-12-06T07:10:00+09:00' });
+  const MK = d => ({ date: d, lines: [], kr: {}, seoul: {}, cy: {}, rate: { base: { ym: '202611', v: 3.25, pym: '202610', chg: 0.25 }, mort: { ym: '202610', v: 4.98, pym: '202609', chg: 0.1 } },
+    pnews: { n: 1, items: [{ t: '가나구 시험선 연장 추진 발표', d: '2026-12-05', org: '가상시', u: 'https://example.org/p/r1', c: '교통' }] }, policy: [{ name: '시험 정책', stage: '시행', d: '2026-12-10', scope: '전국' }] });
+  const h1 = GSE.ctx.briefMarketHtml(MK('2026-12-06'), null), h1b = GSE.ctx.briefMarketHtml(MK('2026-12-06'), null), h2 = GSE.ctx.briefMarketHtml(MK('2026-12-07'), null);
+  check('메일 v88: 첫날은 발표·정책·금리(기준월 표기) 그대로, 같은 날 다른 받는 분도 그대로', /시험선 연장/.test(h1) && /시험 정책/.test(h1) && /기준금리 3\.25% \(2026\.11 기준\) · 10월보다 \+0\.25%p/.test(h1) && /2026\.10에 새로 나간 대출 기준, 다음 달 발표/.test(h1) && /시험선 연장/.test(h1b), h1.slice(0, 200));
+  check('메일 v88: 다음 날엔 같은 발표·정책을 빼고 금리는 "새 발표 없음" 한 줄', !/시험선 연장/.test(h2) && !/시험 정책/.test(h2) && /금리: 새 발표 없음 — 지난 브리핑과 같아요/.test(h2) && !/10월보다 \+0\.25%p/.test(h2));
+  const M3 = MK('2026-12-08'); M3.rate.base = { ym: '202612', v: 3.0, pym: '202611', chg: -0.25 };
+  check('메일 v88: 새 금리 달이면 그 값만 이전 대비', /기준금리 3% \(2026\.12 기준\) · 11월보다 -0\.25%p/.test(GSE.ctx.briefMarketHtml(M3, null)));
+  check('메일 v88: 맨 위 요약 한 줄', /^ \* v88 변경 요약 한 줄: 모닝 브리핑 메일/m.test(read('tools/agent-backend.gs')));
+
   console.log(`내 비서 P0(engine #168): ${pass} 통과 · ${fail} 실패`);
   if (fail) process.exitCode = 1;
 })().catch(e => { console.log('  오류:', e && e.stack || e); process.exitCode = 1; });

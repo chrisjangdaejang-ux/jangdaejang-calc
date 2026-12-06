@@ -244,6 +244,48 @@
     if (o.pk === 'supply') return { links: [{ t: '지도에서 개발·공급 예정 보기', href: 'map/?fu=1' }].concat(area ? [area] : []), tip: '공급 계획은 실제 입주까지 몇 년이 걸려요. 원문에서 위치·물량·일정을 확인하세요.', ask: [] };
     return { links: area ? [area] : [], tip: '내 상황에 해당하는지 원문을 먼저 확인하세요.', ask: [] };
   }
+  /* ---------- 나와 관련된 이유(engine #168 ④ 개인화 — 기존 #132·#162 맞춤 소식 보강) ----------
+     이 기기 안에 있는 것만(동의 범위): 관심 지역(prefs·기억)·관심/내 단지·내 집(homes)·내 일정(plans — 전세 만기면 세입자)·최근 질문(mem.qs, 가린 문장 30일).
+     실제로 겹치는 것이 있을 때만 이유 한 줄 + 다음 행동 한 줄 — 없으면 이유를 지어내지 않고 '직접 연결은 확인되지 않았어요'(전국 발표) 또는 빈 값 */
+  const QRX = { tax: /(세금|종부세|재산세|양도세|취득세|보유세|증여|상속|비과세)/, loan: /(대출|금리|이자|DSR|LTV|한도|주담대)/i, cy: /(청약|분양|가점|특공|특별공급)/, transit: /(GTX|지하철|철도|역|노선|교통|출퇴근)/i, supply: /(재개발|재건축|신도시|공급|입주)/ };
+  function relate(o, rc) {
+    if (!o || !rc) return null;
+    const kind = o.kind === 'policy' ? o.pk : o.kind === 'rate' ? 'loan' : o.kind;
+    const t = String(o.t || ''), plans = rc.plans || [], homes = rc.homes || [], qs = (rc.qs || []).filter(q => q && q.t && (!rc.now || !q.at || rc.now - q.at < 30 * 864e5));
+    const qHit = QRX[kind] ? qs.find(q => QRX[kind].test(q.t)) : null;
+    const plan = ks => plans.filter(x => ks.indexOf(x.k) >= 0 && (!rc.today || x.d >= rc.today)).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+    const pl = x => `${dateKo(x.d)} ${x.t || (KINDS[x.k] || {}).t || '일정'}`;
+    if (kind === 'transit' || kind === 'supply') {
+      const ar = (rc.areas || []).find(a => a.n && t.indexOf(String(a.n).replace(/(특별시|광역시|특별자치시|특별자치도)$/, '')) >= 0) || null;
+      const dh = homes.concat(rc.danji || []).find(d => (d.dong && t.indexOf(d.dong) >= 0) || (d.apt && t.indexOf(d.apt) >= 0));
+      const sd = !ar && o.rg && o.rg !== '전국' ? (rc.areas || []).find(a => a.sd && shortSd(a.sd) === shortSd(o.rg)) : null;
+      const next = kind === 'transit' ? '지도에서 내 단지와 예정 노선·역 사이 거리를 확인하고, 원문에서 단계(검토·확정·착공)를 확인해 보세요.' : '원문에서 위치·물량·입주 시기를 확인하고, 내 관심 단지와 거리를 지도에서 확인해 보세요.';
+      if (dh) return { why: `${homes.indexOf(dh) >= 0 ? '내 집' : '관심 단지'} ${dh.apt}${dh.dong ? `(${dh.dong})` : ''}이(가) 있는 동네 이름이 발표 제목에 나와요.`, next, hit: 2 };
+      if (ar) return { why: `관심 지역 ${ar.n} 이름이 발표 제목에 나와요.`, next, hit: 2 };
+      if (sd) return { why: `관심 지역 ${sd.n}${(c => c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '이' : '가')(String(sd.n).charCodeAt(String(sd.n).length - 1))} 속한 ${o.rg} 발표예요 — ${sd.n}에 직접 해당하는지는 원문에서 확인이 필요해요.`, next, hit: 1 };
+      if (qHit) return { why: '최근 교통·개발 계획을 물어보셨어요.', next, hit: 1 };
+      return null;
+    }
+    if (kind === 'tax') {
+      if (homes.length) return { why: `내 집(${homes[0].apt})을 가진 분께 해당될 수 있는 세금 발표예요.`, next: `세금 계산기에서 ${homes[0].apt} 기준으로 다시 계산해 보세요.`, hit: 2 };
+      const p0 = plan(['tax', 'balance', 'contract']); if (p0) return { why: `${pl(p0)} 일정이 있어서 세금이 달라질 수 있어요.`, next: '그날 전에 세금 계산기로 금액을 다시 확인해 보세요.', hit: 2 };
+      if (qHit) return { why: '최근 세금을 물어보셨어요.', next: '물어보신 조건으로 세금 계산기에서 다시 계산해 보세요.', hit: 1 };
+      return null;
+    }
+    if (kind === 'loan') {
+      const p0 = plan(['loan', 'balance', 'contract', 'jeonse']);
+      if (p0) return { why: `${pl(p0)} 일정이 있어요${p0.k === 'jeonse' ? '(전세 만기 — 전세대출 조건이 바뀔 수 있어요)' : ''}.`, next: '대출 한도·이자 계산으로 달마다 갚는 돈을 확인해 보세요.', hit: 2 };
+      if (qHit) return { why: '최근 대출·금리를 물어보셨어요.', next: '대출 한도·이자 계산으로 다시 확인해 보세요.', hit: 1 };
+      return null;
+    }
+    if (kind === 'cy') {
+      const p0 = plan(['cy']); if (p0) return { why: `${pl(p0)} 일정이 있어요.`, next: '공고문의 자격 조건과 내 가점을 다시 맞춰 보세요.', hit: 2 };
+      if (rc.cyScore != null) return { why: `청약 가점(${rc.cyScore}점)을 계산해 두셨어요.`, next: '이 공고의 자격 조건과 가점 기준을 확인해 보세요.', hit: 2 };
+      if (qHit) return { why: '최근 청약을 물어보셨어요.', next: '청약 가점부터 계산해 보세요.', hit: 1 };
+      return null;
+    }
+    return null;
+  }
   /** 같은 사건·발표·자료 버전이면 같은 열쇠(목록 순서·날짜·재접속과 무관) — 짧은 해시 */
   function sigId(s) { let h = 5381; s = String(s || ''); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
   function officials(areas, briefs, wks, M, topics, ctx) {
@@ -443,8 +485,14 @@
         links = L.links; tip = L.tip; ask = L.ask;
         if (o.stage && STAGE_KO[o.stage]) body = (body ? body + '. ' : '') + STAGE_KO[o.stage] + '.';
       }
+      /* 나와 관련된 이유(④): 겹치는 것이 있으면 이유·다음 행동, 없으면 지어내지 않음 — 전국 공통 발표는 그렇다고 밝히고 순서를 뒤로 */
+      const ar0 = o.kind === 'cy' ? null : relate(o, { areas, homes: (ctx.homes || []).filter(d => d && d.apt), danji: (mem.danji || []).concat(ctx.watch || []).filter(d => d && d.apt), plans: cleanPlans(ctx.plans), qs: mem.qs || [], today, now: ctx.now, cyScore: ctx.cyScore });
+      const rel = o.kind === 'cy' ? relate(o, { plans: cleanPlans(ctx.plans), qs: mem.qs || [], today, now: ctx.now, cyScore: ctx.cyScore }) : ar0;
+      let why = rel ? rel.why : '', pAdj = rel ? rel.hit * 3 : 0;
+      if (rel && rel.next) tip = rel.next;
+      if (!rel && o.kind === 'policy' && (!o.rg || o.rg === '전국')) { why = '전국 공통 발표예요 — 관심 지역·단지와 직접 연결은 확인되지 않았어요.'; pAdj = -10; }
       /* 열쇠: 같은 발표·같은 공고·같은 금리 달이면 목록 순서·날짜가 바뀌어도 같은 열쇠 → 다시 보내지 않음(engine #168) */
-      out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, pri: P - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: [], at: `${o.at} · ${o.src}`, tip,
+      out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: [], at: `${o.at} · ${o.src}`, tip,
         links: links.concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []), ask });
     });
     /* 아무것도 없으면 오늘의 한 줄(첫 관심 지역) */
@@ -510,7 +558,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, watchNews, officials, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
+    todayLine, watchNews, officials, relate, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

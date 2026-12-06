@@ -1,5 +1,7 @@
 /**
- * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ *
+ * v88 변경 요약 한 줄: 모닝 브리핑 메일 '새로 발표된 소식'·'내 동네 관련 발표'·정책 일정·금리는 앞선 날 이미 실린 것(내용 열쇠, 스크립트 속성 BRIEF_SEEN 30일)을 빼고, 금리는 새 값이 없으면 '새 발표 없음' 한 줄(engine #168, 앱 알림과 같은 기준) · 내 비서 실제 AI trade_volume 도구 — 따로 실행할 함수 없음, 배포 관리 → 새 버전만(대표 12/7 저녁). 되돌리기: v87(BRIEF_SEEN 은 지워도 됨)
  *
  * v87 변경 요약 (v86 위에 — engine #42 미래 개발계획 상담, 대표 지시 2026-12-05 10:29. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전만)
  *  - LLM_TOOL_NAMES 에 'future_plans'(철도·개발 계획 단계·공식 목표·지연 이력·주의사항·대안 지역 — 화면 assets/assistant-tools.js 가 계산, 서버는 이름만 허용)
@@ -4082,7 +4084,7 @@ function briefPiece(S, a, pro, apts, thr) {
     urgent: bUrgent(S, thr).filter(u => (!dn || u.d === dn) && !u.sus).slice(0, 2).map(u => `${apts.indexOf(u.a) >= 0 ? '[관심 단지] ' : ''}${u.a} ${u.b} ${bWon(u.p)} — 최근 3개월 같은 평형 중간값 ${bWon(u.med)}보다 ${Math.abs(u.disc).toFixed(0)}% 낮음${u.x ? ' (직거래)' : ''}`),
     gap: (S.gap || []).filter(g => (!dn || g.d === dn) && (apts.indexOf(g.a) >= 0 || (S.gap || []).indexOf(g) < 2)).slice(0, 2).map(g => `${g.a} ${g.b} 전세가율 ${Math.round(g.jr0)}% → ${Math.round(g.jr)}% (${g.dlt > 0 ? '갭 기회·전세 위험 함께 확인' : '보증금은 더 안전, 갭 부담 커짐'})`),
     rise: (S.rise || []).filter(r => !dn || r.d === dn).slice(0, 2).map(r => `${r.a} ${bRiseLine(r)} (거래량 증가 상위 20%, 실제 거래 중간값이 내리다 반등)`),   // v52
-    pn: S.pnews && (S.pnews.items || []).length ? S.pnews : null, wk: S.wk && (S.wk.lines || []).length ? S.wk : null,
+    pn: bPnFresh(S.pnews, S.date), wk: S.wk && (S.wk.lines || []).length ? S.wk : null,
     g: S.g, gn: S.name, pro: pro ? (((S.pro || {})[dn] || (S.pro || {})['']) || []) : [], url: BRIEF_WEB + '?d=' + S.g + (dn ? '-' + encodeURIComponent(dn) : '') + (pro ? '&v=pro' : '') };
 }
 /* 새로 발표된 정책·교통·공급 소식(엔진 policy_news.py — 공식 보도자료 제목 그대로 + 고정 용어 풀이) → 메일 조각. 없으면 '' */
@@ -4130,8 +4132,42 @@ function bDegBanner(M, extra) {
   const bs = bBasis(M), why = (M.fail && M.fail.why) || '국토교통부 매매 자료 제공 지연';
   return `<div style="background:#FFF7E6;border:1px solid #F5D9A8;border-radius:12px;padding:12px 14px;margin:0 0 14px;line-height:1.6"><b>보완 브리핑 — ${bEsc(why)}</b><br><span style="font-size:13.5px">오늘은 새 매매 거래를 확인하지 못했어요. 거래가 없었다는 뜻이 아니에요. ${bs ? `신고가·하락은 최근 정상 자료(${bEsc(bs)}) 기준이에요. ` : ''}자료가 들어오면 오늘 안에 추가 브리핑으로 알려 드려요.</span></div>`;
 }
+/* v88 같은 소식 다시 안 보내기(engine #168 — 대표 '어제 이야기한 내용을 다시 보냈다', 앱 알림 assets/assistant-core sigId·pushPick 과 같은 기준):
+   공식 발표(pnews — 원문 주소·제목+날짜)·정책 일정(policy — 이름+단계+날짜)·금리(기준월+값)는 내용으로 열쇠를 만들고, 처음 실린 날(브리핑 날짜)을 스크립트 속성 BRIEF_SEEN 에 남겨요(30일).
+   처음 실린 날보다 뒤 날짜 브리핑에서는 빼요(같은 날 여러 받는 분·추가 브리핑에는 그대로). 금리는 새 값이 없으면 '새 발표 없음' 한 줄로만(같은 숫자를 새 소식처럼 되풀이하지 않음).
+   이번 주 청약 일정은 일정표라 그대로 둬요 */
+let BSEEN_ = null;
+function bSigId(x) { let h = 5381; x = String(x || ''); for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) >>> 0; return h.toString(36); }
+function bSeenLoad() {
+  if (BSEEN_) return BSEEN_;
+  let o = {}; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty('BRIEF_SEEN') || '{}') || {}; } catch (e) { o = {}; }
+  return (BSEEN_ = o);
+}
+/** 열쇠 k 가 브리핑 날짜 date 보다 앞선 날 이미 실렸으면 true. 처음이면 date 로 남김 */
+function bSeenOld(k, date) {
+  if (!date) return false;
+  const o = bSeenLoad();
+  if (o[k] && o[k] < date) return true;
+  if (!o[k]) {
+    o[k] = date;
+    const keep = Object.keys(o).filter(x => o[x] >= bAddDays(date, -30)).sort((a, b) => o[b] < o[a] ? -1 : 1).slice(0, 400), n = {};
+    keep.forEach(x => { n[x] = o[x]; }); BSEEN_ = n;
+    try { PropertiesService.getScriptProperties().setProperty('BRIEF_SEEN', JSON.stringify(n)); } catch (e) {}
+  }
+  return false;
+}
+function bAddDays(d, n) { const t = new Date(String(d) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+/** market.json / 동네 파일의 pnews 에서 앞선 날 이미 실린 발표 빼기 → 새 P(없으면 null) */
+function bPnFresh(P, date) {
+  if (!P || !(P.items || []).length) return null;
+  const items = P.items.filter(x => !bSeenOld('pn:' + bSigId([x.u || x.t, x.d || ''].join('|')), date));
+  return items.length ? Object.assign({}, P, { items, n: items.length }) : null;
+}
 function briefMarketHtml(M, ub) {
   if (!M) return '';
+  /* v88 앞선 날 이미 보낸 발표·정책 일정·금리는 빼거나 한 줄로 */
+  M = Object.assign({}, M, { pnews: bPnFresh(M.pnews, M.date), policy: (M.policy || []).filter(p => !bSeenOld('pol:' + bSigId([p.name, p.stage, p.d].join('|')), M.date)) });
+  const rateNew = M.rate ? ['base', 'mort'].filter(k => M.rate[k] && !bSeenOld('rate:' + k + ':' + M.rate[k].ym + ':' + M.rate[k].v, M.date)) : [];
   const deg = bDeg(M), bs = deg ? bBasis(M) : '';
   const li = (a, trade) => a.length ? '<ol style="margin:4px 0 8px;padding-left:20px;line-height:1.6">' + a.map(x => `<li>${bEsc(x)}</li>`).join('') + '</ol>' : `<p style="margin:4px 0 8px;color:#4E5968">${trade && deg ? '국토교통부 자료 제공 지연으로 오늘은 확인하지 못했어요.' : '이번에는 없어요.'}</p>`;
   const tb = deg ? ` <span style="font-size:12.5px;color:#B45309;font-weight:500">${bs ? `최근 정상 자료(${bEsc(bs)}) 기준` : '오늘 확인 지연'}</span>` : '';
@@ -4141,7 +4177,9 @@ function briefMarketHtml(M, ub) {
   const sc = ub && ub.cy && ub.cy.score != null ? ub.cy.score : null, my = [];
   if (sc != null) (M.cyopp || []).forEach(n => (n.cut || []).forEach(c => { if (sc >= c.lo && my.length < 4) my.push(`${n.n} ${BN[c.b]} — 예상 최저 당첨 가점 ${c.lo}~${c.hi}점, ${sc >= c.hi ? '가능성 높음' : '경합'}`); }));
   const pol = (M.policy || []).map(p => `${p.name} — ${p.stage} ${String(p.d).slice(5).replace('-', '/')} (${p.scope})`);
-  const rate = M.rate ? ['base', 'mort'].filter(k => M.rate[k]).map(k => `${k === 'base' ? '한국은행 기준금리' : '은행 주택담보대출 신규 금리'} ${M.rate[k].v}% (${M.rate[k].ym.slice(0, 4)}.${+M.rate[k].ym.slice(4)})${M.rate[k].chg != null ? ` · 지난달보다 ${M.rate[k].chg > 0 ? '+' : ''}${M.rate[k].chg}%p` : ''}`) : [];
+  /* 금리 기준월: 기준금리는 그달 기준, 대출 신규 금리는 그달 새로 나간 대출 기준을 한국은행이 다음 달 발표(10월 금리 → 11월 발표) */
+  const rate = M.rate ? rateNew.map(k => `${k === 'base' ? '한국은행 기준금리' : '은행 주택담보대출 신규 금리'} ${M.rate[k].v}% (${M.rate[k].ym.slice(0, 4)}.${+M.rate[k].ym.slice(4)}${k === 'mort' ? '에 새로 나간 대출 기준, 다음 달 발표' : ' 기준'})${M.rate[k].chg != null ? ` · ${M.rate[k].pym ? +String(M.rate[k].pym).slice(4) + '월' : '지난달'}보다 ${M.rate[k].chg > 0 ? '+' : ''}${M.rate[k].chg}%p` : ''}`)
+    .concat(M.rate && !rateNew.length && (M.rate.base || M.rate.mort) ? [`금리: 새 발표 없음 — 지난 브리핑과 같아요(${M.rate.base ? `기준금리 ${M.rate.base.v}%·${M.rate.base.ym.slice(0, 4)}.${+M.rate.base.ym.slice(4)}` : ''}${M.rate.base && M.rate.mort ? ' · ' : ''}${M.rate.mort ? `대출 신규 금리 ${M.rate.mort.v}%·${M.rate.mort.ym.slice(0, 4)}.${+M.rate.mort.ym.slice(4)}` : ''})`] : []) : [];
   const cys = (cy.rows || []).slice(0, 5).map(n => `${n.n} (${[n.sd, n.gn].filter(Boolean).join(' ')}) · 접수 ${String((n.sp && n.sp[0]) || (n.rc || [])[0] || '').slice(4, 6)}/${String((n.sp && n.sp[0]) || (n.rc || [])[0] || '').slice(6, 8)}`);
   return `<div style="border:2px solid #191F28;border-radius:12px;padding:14px 16px;margin:0 0 14px">
     <div style="font-size:17px;font-weight:900;margin:0 0 6px">① 오늘의 부동산 시장 <span style="font-size:12.5px;color:#4E5968;font-weight:500">전국 공통</span></div>
