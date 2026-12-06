@@ -25,6 +25,7 @@ check('[시세·전망 보기][비교에 담기] 아래 고정', /\.sheet \.acts
 const ps = vOf(map, 'assets/price-sheet.js');
 check('실거래 표: price-sheet.js 판 = sw.js 미리 저장 판 = 다른 화면', !!ps && ps === vOf(sw, './assets/price-sheet.js') && ps === vOf(read('loan/index.html'), 'assets/price-sheet.js'), [ps, vOf(sw, './assets/price-sheet.js')]);
 check('price-sheet.js 는 mine-core.js 뒤', map.indexOf('mine-core.js') < map.indexOf('price-sheet.js'));
+check('카드 순서: 최근 시세 → 최근 실거래 → 학군·생활·시설(대표 12/6 화면 배열 원칙) · 점수 없으면 미래가치 줄 없음', map.indexOf('<dt>최근 시세</dt>') < map.indexOf('id="trV"') && map.indexOf('id="trV"') < map.indexOf('id="lfrK"') && !map.includes('이 평형은 미래가치 점수 자료가 없어요'));
 check('시험용 자료 있음', ['index.json', 's00.json', 's00_xy.json', 'price/11140.json'].every(f => fs.existsSync(path.join(FIX, f))));
 console.log(`지도 단지 카드 코드 확인: ${pass}개 통과, ${fail}개 실패`);
 

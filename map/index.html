@@ -179,7 +179,7 @@ body.has-cmp .legend{transform:translateY(-62px)}
 .sheet .bands{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
 .sheet .bands button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--sub);cursor:pointer;white-space:nowrap}
 .sheet .bands button.on{border-color:var(--blue);color:var(--blue);background:var(--blue-l)}
-.sheet .kv{margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:baseline}
+.sheet .kv2:not(:has(dd:not([hidden]))){display:none}.sheet .kv{margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:baseline}
 .sheet .kv dt{font-size:14px;color:var(--sub2);font-weight:700;white-space:nowrap}
 .sheet .kv dd{margin:0;font-size:15px;line-height:1.55;min-width:0}
 .sheet .kv dd b{font-size:19px;font-weight:800;white-space:nowrap}
@@ -1435,7 +1435,7 @@ function openCard(d, band, keep){
   const meta = [`${sggName(d.code)} ${d.dong}`, d.by ? `${d.by}년 준공` : '', d.hh ? `${Number(d.hh).toLocaleString('ko-KR')}세대` : ''].filter(Boolean).join(' · ');
   const cfo = f && f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, { MH, sido: sggOf(d.code).sido, cnt: M.counts(b.u[7]) }) : null;
   const inCmp = loadCmp().some(x => C.cmpId(x) === C.cmpId(d));
-  /* 순서(핵심 먼저): 이름 → 평형 → 최근 시세·전세가율·미래가치(중간 단계에서 한눈에) → 학군·생활·단지 시설 → 시세 흐름·최근 실거래(펼치면 바로) → 매물 평가 */
+  /* 순서(핵심 먼저, 대표 12/6 화면 배열 원칙 engine #49): 이름 → 평형 → 최근 시세·전세가율(·미래가치 점수가 있을 때만) → 최근 실거래 → 시세 흐름 → 학군·생활·단지 시설(뒤늦게 불러와도 실거래를 밀어내지 않음) → 매물 평가 */
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2>${window.JDJ_WATCH ? JDJ_WATCH.star({ sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun || '', apt: d.apt, band: b.band }, { small: true }) : ''}<button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="pk">${esc(b.band)} · ${b.price > 0 ? `<b>${esc(M.won(b.price))}</b>` : '최근 3개월 거래 없음'}</p>
     <p class="meta">${esc(meta)}</p>
@@ -1443,11 +1443,13 @@ function openCard(d, band, keep){
     <dl class="kv">
       <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 · 최근 3개월 실거래 중간값</small>` : '최근 3개월 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
-      <dt>미래가치</dt><dd>${b.fv != null ? `<div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}` : '이 평형은 미래가치 점수 자료가 없어요'}</dd>
+      ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
+    </dl>
+    ${window.JDJ_PRICE ? `<section class="trv" id="trV" aria-label="시세 흐름과 최근 실거래"><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></section>` : ''}
+    <dl class="kv kv2">
       <dt class="lfr" hidden id="lfrK">학군·생활</dt><dd class="lfr" hidden id="lfrV"></dd>
       <dt class="fcr" hidden>단지 시설</dt><dd class="fcr" hidden id="fcrV"></dd>
     </dl>
-    ${window.JDJ_PRICE ? `<section class="trv" id="trV" aria-label="시세 흐름과 최근 실거래"><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></section>` : ''}
     ${isFoc(d) && f && f.rl && MJ && MJ.railText(f.rl) ? `<p class="note">가까운 신설역: ${esc(MJ.railText(f.rl))}${f.rl.pl ? ' — 아직 문을 열지 않은 역이라 지도에는 위치를 찍지 않았어요' : ''}</p>` : ''}
     ${isFoc(d) && FOC.keys.size > 1 ? `<p class="note"><button type="button" class="linkb" id="fxAll" style="font:inherit;font-weight:700;color:var(--blue);background:none;border:0;padding:0;min-height:40px;cursor:pointer">비교한 ${FOC.keys.size}곳 함께 보기 ›</button></p>` : ''}
     <p class="ckmap"><a href="${JB.SITE}check/?sd=${encodeURIComponent(d.sd)}&amp;d=${encodeURIComponent(d.key)}&amp;b=${encodeURIComponent(b.band)}" data-track="map_to_check">이 단지 매물 평가하기 ›</a><small>보고 있는 매물 가격을 최근 거래와 비교해요</small></p>
