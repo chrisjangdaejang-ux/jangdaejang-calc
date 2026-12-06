@@ -387,6 +387,16 @@
   const sameDj = (t, d) => t && t.a === d.apt && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
   const REL = { own: '내 집', watch: '관심 단지', search: '찾아본 단지', cmp: '비교한 단지' };
   const won0 = m => won(Math.abs(m));
+  /** 전국 한 줄(market.json kr·seoul) — 오늘 날짜 자료·정상일 때만. 숫자는 자료 그대로 */
+  function nationLine(M, today) {
+    if (!M || !M.kr || M.date !== today || (M.status && M.status !== 'ok')) return null;
+    const k = M.kr, s = M.seoul, n = Number(k.n) || 0, w = windowText(M.win);
+    const at = `국토교통부 실거래 공개 자료 · ${dateKo(M.date)} 기준`;
+    if (!n) return { body: `${w} 아파트 매매는 전국 0건이에요(자료는 정상으로 받았어요).`, nums: [{ k: '전국 새 매매', v: '0건' }], at };
+    let body = `${w} 아파트 매매는 전국 ${n.toLocaleString('ko-KR')}건${k.gn ? `(시·군·구 ${k.gn}곳)` : ''}이고, 그중 신고가가 ${(Number(k.nhi) || 0).toLocaleString('ko-KR')}건이에요.`;
+    if (s && s.n) body += ` 서울은 ${Number(s.n).toLocaleString('ko-KR')}건 중 신고가 ${Number(s.nhi) || 0}건이에요.`;
+    return { body, nums: [{ k: '전국 새 매매', v: n.toLocaleString('ko-KR') + '건' }, { k: '신고가', v: (Number(k.nhi) || 0) + '건' }], at };
+  }
   function proactive(ctx) {
     ctx = ctx || {};
     const today = ctx.today || todayKST(), out = [], briefs = ctx.briefs || {}, mem = ctx.mem || {}, prefs = cleanPrefs(ctx.prefs);
@@ -495,12 +505,19 @@
       out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: [], at: `${o.at} · ${o.src}`, tip,
         links: links.concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []), ask });
     });
-    /* 아무것도 없으면 오늘의 한 줄(첫 관심 지역) */
-    if (!out.some(x => x.kind !== 'plan') && areas[0]) {
+    /* 오늘의 한 줄 — 매일 새 자료(engine #132 대표 12/6: 어제 대화만 남고 오늘 새 내용이 없던 문제).
+       예전엔 '다른 메시지가 하나도 없을 때만' 붙였는데, 이미 보낸 공식 발표·금리(화면에서 걸러짐)가 남아 있으면 오늘 새 숫자가 아예 빠졌어요.
+       이제 날마다 붙이고(열쇠 = 지역+날짜, 하루 한 번) 낮은 순서(18 — 금리·관련 발표 뒤, 나와 연결 안 된 전국 발표 앞)로 둬요 — 더 중요한 새 소식이 3개 있으면 화면에서 자연히 밀려요. */
+    if (areas[0]) {
       const L = todayLine(briefs[areas[0].g], { qa: ctx.qa, M: ctx.M, name: areas[0].n });
       if (L.state === 'fail') out.push({ id: 'today-' + areas[0].g, kind: 'fail', pri: 20, head: `${areas[0].n} 오늘 자료`, body: L.text, at: L.basis || '', nums: [], tip: '거래가 없다는 뜻이 아니에요. 받기가 끝나면 다시 알려 드릴게요.', links: [], ask: [] });
-      else out.push({ id: 'today-' + areas[0].g, kind: 'today', pri: 20, head: `${L.area} 오늘의 한 줄`, body: `${L.label} ${L.num}. ${L.sub}${L.why ? ' ' + L.why : ''}`, nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''),
+      else out.push({ id: 'today-' + areas[0].g, kind: 'today', pri: 18, head: `${L.area} 오늘의 한 줄`, body: `${L.label} ${L.num}. ${L.sub}${L.why ? ' ' + L.why : ''}`, nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''),
         tip: '관심 단지를 넣어 두면 그 단지 새 거래만 골라 알려 드려요.', links: [{ t: '자세히 보기', href: 'brief/?d=' + areas[0].g }], ask: [] });
+    } else {
+      /* 관심 지역이 없으면 전국 새 소식 한 줄 + 관심 지역 고르기(지어내지 않음 — market.json 숫자 그대로, 오늘 자료일 때만) */
+      const N = nationLine(ctx.M, today);
+      if (N) out.push({ id: 'today-kr', kind: 'today', pri: 18, head: '오늘의 전국 시장 한 줄', body: N.body, nums: N.nums, at: N.at,
+        tip: '관심 지역을 골라 두면 그 동네 새 거래·신고가만 골라 아침마다 먼저 알려 드려요.', links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], ask: [['#setup', '관심 지역 고르기']] });
     }
     return out.sort((a, b) => b.pri - a.pri);
   }
@@ -558,7 +575,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, watchNews, officials, relate, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
+    todayLine, nationLine, watchNews, officials, relate, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
