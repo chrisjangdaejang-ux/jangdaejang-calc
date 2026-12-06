@@ -551,6 +551,12 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
    ['전세 3억이랑 보증금 5천 월세 100 비교해줘', 'wolse_conv'], ['전세를 월세로 바꾸면 매달 얼마 나가', 'wolse_conv'], ['전세 연장할까 월세로 옮길까', null],
    ['월세 계약 도장 찍기 전에 확인할 서류', 'contract_check'], ['다음 달 이사인데 챙길 일 정리해줘', 'move_time']]
     .forEach(([q, want]) => check(`회귀 v2-모양2: '${q}' → ${want || '(전세↔월세 비교 아님)'}`, want ? cl(q) === want : cl(q) !== 'wolse_conv', G.classify(q, DN, CTXn).scores));
+  /* 12/6 3차 모양 가산: 생애 첫 집+혜택, 집 사기+총액·합계, 학교·학원가+아파트, 정책 대출 이름+자격, 언제+팔기(반대 사례 포함) */
+  [['처음으로 집 사는 사람 세금 혜택 뭐 있어', 'first_home'], ['생애최초 특공 자격 되나', 'cy_where'],
+   ['10억 아파트 살 때 취득세 법무사 중개보수 다 합치면', 'buy_cost'], ['복비 얼마예요', 'broker_fee'],
+   ['학원가 가까운 단지로 옮기고 싶어', 'school_move'], ['신생아 특례 대출 우리도 되나', 'special_loan'],
+   ['지금 사는 아파트 언제 파는 게 나을까', 'sell_when'], ['새 집 입주하면 기존 집 언제까지 팔아야 비과세', 'temp2']]
+    .forEach(([q, want]) => check(`회귀 v2-모양3: '${q}' → ${want}`, cl(q) === want, G.classify(q, DN, CTXn).scores));
   check('회귀: \'은마 팔고 잠실 엘스로 갈아타고 싶어요\'·\'지금 집 팔고 잠실로 옮겨 가려는데\' → 갈아타기', cl('은마 팔고 잠실 엘스로 갈아타고 싶어요') === 'switch_order' && cl('지금 집 팔고 잠실로 옮겨 가려는데') === 'switch_order');
   check('회귀: 대표 고민 제목 \'가진 아파트를 언제 팔고, 무엇을 살까요?\'는 그대로 언제 팔까', cl('가진 아파트를 언제 팔고, 무엇을 살까요?') === 'sell_when');
   {
