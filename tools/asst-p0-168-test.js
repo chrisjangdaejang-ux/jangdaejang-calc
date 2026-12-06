@@ -147,7 +147,7 @@ check('공시 짝: 이름이 여럿에 걸리면 고르지 않음(지어내지 �
   check('③ 알림: 새 소식이 없으면 "새로 바뀐 소식은 없어요"(같은 소식 되풀이 없음)', pp2.none === true && pp2.m === null && /새로 바뀐 소식은 없어요/.test(pp2.body), pp2);
   const sw = read('sw.js'), page = read('assistant/index.html');
   check('③ 서비스 워커: 보낸 기록(seen·sent)으로 고르고, 보낸 열쇠를 남김', /A\.pushPick\(msgs, seen, sent, today\)/.test(sw) && /asstPut\('sent'/.test(sw));
-  check('③ 화면: 대화 줄 합칠 때 보낸 기록을 함께 보고 남김 · 알림용으로 기기 안에 복사', /TH\.mergeMsgs\(log, MSGS, function \(m\) \{ return A\.msgKey\(m, TODAY\); \}, Date\.now\(\), 3, TS\.meta\)/.test(page) && /TH\.seenAdd\(TS\.meta/.test(page) && /TH\.seenMirror\(TS\.meta\)/.test(page));
+  check('③ 화면: 대화 줄 합칠 때 보낸 기록을 함께 보고 남김 · 알림용으로 기기 안에 복사', /TH\.mergeMsgs\(log, MSGS, function \(m\) \{ return A\.msgKey\(m, TODAY\); \}, Date\.now\(\), (3|TOPN), TS\.meta\)/.test(page) && /TH\.seenAdd\(TS\.meta/.test(page) && /TH\.seenMirror\(TS\.meta\)/.test(page));
 
   /* ---------- ④ 나와 관련된 이유(개인화 — 기기 안 동의 범위만, 지어내지 않음) ---------- */
   const IT4 = [{ t: '가나구 시험선 연장 추진 발표', d: '2026-12-05', org: '가상시', u: 'https://example.org/p/r1', c: '교통', rg: '가상' },

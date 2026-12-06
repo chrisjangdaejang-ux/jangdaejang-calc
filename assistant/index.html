@@ -28,8 +28,8 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=9"></script>
-<script src="../assets/amem.js?v=2"></script>
+<script src="../assets/assistant-core.js?v=10"></script>
+<script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=2"></script>
 <script src="../assets/taskboard-core.js?v=1"></script>
@@ -320,7 +320,7 @@ body{background:var(--page)}
   var DATA = JB.DATA + 'data/brief/', SITE = JB.SITE;
   var TODAY = A.todayKST();
   var prefs = A.loadPrefs(st), plans = A.loadPlans(st), draft = null;
-  var IX = null, QA = null, M = null, MSGS = null, LOADERR = false;
+  var IX = null, QA = null, M = null, NEWS = null, MSGS = null, LOADERR = false;
   var T = function (n, p) { try { window.JDJ && JDJ.track && JDJ.track(n, p || {}); } catch (e) {} };
   function J(u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function warnSave(ok) { if (!ok) $('stwarn').hidden = false; }
@@ -341,7 +341,7 @@ body{background:var(--page)}
   };
 
   /* ---------- 비서가 먼저 보내는 메시지 모양 ---------- */
-  var KTAG = { hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'], brief: ['tr', '오늘 브리핑'] };
+  var KTAG = { hot: ['hi', '많이 보도된 이슈'], deal: ['gp', '눈에 띄는 거래'], hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'], brief: ['tr', '오늘 브리핑'] };
   function msgHtml(m, push) {
     var k = KTAG[m.kind] || ['of', '소식'];
     return '<div class="gb bot am"><span class="k ' + k[0] + '">' + esc(k[1]) + (push ? ' · 알림' : '') + '</span><h3>' + esc(m.head) + '</h3>'
@@ -704,6 +704,28 @@ body{background:var(--page)}
   });
   window.addEventListener('hashchange', function () { goneTo = ''; fromHash(); });
 
+  /* ---------- 관심 단지 기준(대표 12/7 08:20): 내 집 > 관심 단지 > 기억한 단지 중 첫 곳의 최근 3개월 실거래 중간값 + 공시가격으로 1세대 1주택 종부세(2026·2027) ----------
+     계산은 기존 도구(assistant-tools recent_trades·comp_tax — 공개 실거래·공시가격·tax-engine) 그대로. 실패하면 null(카드 없음). 하루 한 번만 계산 */
+  var BASE = null, BASEK = '';
+  function baseOf(list) {
+    var ATx = window.JDJ_ATOOLS, d = (list || []).filter(function (x) { return x && x.code && x.apt; })[0];
+    if (!ATx || !ATx.TOOLS || !d || !window.JDJ_MINE || !window.JDJ_ASK_CORE) return Promise.resolve(null);
+    var k = TODAY + '|' + [d.code, d.dong, d.apt, d.band].join('|'); if (k === BASEK) return Promise.resolve(BASE);
+    var area = (/(\d+)/.exec(String(d.band || '')) || [])[1]; area = area ? +area : undefined;
+    var U = {}, E = { T: window.JDJ_TAX, M: window.JDJ_MINE, A: window.JDJ_ASK_CORE, gongsi: window.JDJ_GONGSI || null, months: [], dataAt: '',
+      loadUnits: function (code) { return U[code] || (U[code] = J(JB.DATA + 'data/price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); } };
+    return J(JB.DATA + 'data/index.json').then(function (ix) { E.months = (ix && ix.months) || []; E.dataAt = (ix && ix.updated) || '';
+      return ATx.TOOLS.recent_trades.run({ danji: d, area: area }, E); }).then(function (r) {
+      if (!r || !r.ok) return null;
+      var b = { apt: d.apt, band: r.value.band, p: r.value.price, at: r.value.at };
+      var a2 = area || +((/(\d+)/.exec(String(r.value.band || '')) || [])[1]) || undefined;
+      return Promise.all([ATx.TOOLS.comp_tax.run({ danji: d, area: a2, year: 2026, one: 'y' }, E).catch(function () { return null; }), ATx.TOOLS.comp_tax.run({ danji: d, area: a2, year: 2027, one: 'y' }, E).catch(function () { return null; })]).then(function (t) {
+        if (t[0] && t[0].ok && t[0].value.pub) { b.gs = t[0].value.price; b.gy = t[0].value.pub.y; b.t26 = t[0].value.total_won; if (t[1] && t[1].ok) b.t27 = t[1].value.total_won; }
+        return b;
+      });
+    }).catch(function () { return null; }).then(function (b) { BASE = b; BASEK = k; return b; });
+  }
+
   /* ---------- 자료 받기 → 먼저 챙기기 계산 → 대화 줄에 새 메시지 ---------- */
   var busy = 0;
   function refresh() {
@@ -721,13 +743,16 @@ body{background:var(--page)}
     sum.danji.forEach(function (d) { add(d.code); }); sum.cmps.forEach(function (c) { c.ds.forEach(function (d) { add(d.code); }); }); sum.areas.forEach(add);
     var briefs = {}, wks = {};
     return Promise.all(codes.map(function (g) { return J(DATA + g + '.json').then(function (S) { briefs[g] = S && S.g === g ? S : null; }); })
-      .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))).then(function () {
+      .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))
+      .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || []))])).then(function () {
       if (my !== busy) return;
-      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
+      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       var log = CHAT.log(), seenOk = TH.isSeen ? function (k) { return TH.isSeen(TS.meta, k); } : function () { return false; };
       var fresh = MSGS.filter(function (m) { var k = A.msgKey(m, TODAY); return !TH.has(log, k) && !seenOk(k); });
-      var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), 3, TS.meta);
+      /* 아침 소식 순서(대표 12/7): ① 전국 핫이슈 ② 눈에 띄는 거래 ③ 내 관심 단지·지역 ④ 금리·청약 — ①②가 있으면 ③까지 '더 보기'에 숨지 않게 */
+      var TOPN = Math.min(8, 3 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal'; }).length);
+      var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), TOPN, TS.meta);
       if (rows.length) {
         if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: A.opener(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
         if (TH.seenAdd) TH.seenAdd(TS.meta, rows.reduce(function (a, r) { return a.concat(r.ids || [], r.am ? [r.id] : []); }, []));
@@ -738,7 +763,7 @@ body{background:var(--page)}
       }
       if (TH.seenMirror) TH.seenMirror(TS.meta);
       drawMem(); drawTasks(); drawQuick();
-      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
+      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true, { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });
   }
 
@@ -884,8 +909,10 @@ body{background:var(--page)}
   try { PUSH.touch(); } catch (e) {}
   var hid = TH.hashId(location.hash);
   takeInbox().then(function () { if (hid) fromHash(); });
-  Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json')]).then(function (r) {
+  /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data)와 이 사이트(calc) 두 곳 중 더 새 것 */
+  Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), J(SITE + 'data/news.json')]).then(function (r) {
     IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
+    NEWS = [r[3], r[4]].filter(function (n) { return n && n.at && n.items; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0] || null;
     return refresh();
   }).then(function () { if (hid) { goneTo = ''; fromHash(); } return runDue(); });
 })();

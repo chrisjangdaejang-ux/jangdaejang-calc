@@ -56,10 +56,11 @@ async function J(u) { try { const r = await fetch(u, { cache: 'no-store' }); ret
 async function post(api, body) { const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' }); return r.json(); }
 
 async function main() {
-  const mode = (process.argv.find(a => a.startsWith('--mode=')) || '--mode=m').slice(7) === 'u' ? 'u' : 'm';
+  /* --mode=m2 (또는 u2): 같은 날 한 번 더 보내기(대표가 새 소식으로 다시 보내라고 할 때 — workflow_dispatch inputs.mode). 기기는 이미 보낸 소식(열쇠)을 빼고 새 소식만 알려요 */
+  const rawMode = (process.argv.find(a => a.startsWith('--mode=')) || '--mode=m').slice(7), mode = rawMode[0] === 'u' ? 'u' : 'm', again = /^[mu]2$/.test(rawMode);
   const tok = process.env.PUSH_TOKEN || '', keys = { pub: process.env.VAPID_PUBLIC_KEY || '', priv: process.env.VAPID_PRIVATE_KEY || '' };
   if (!tok || !keys.pub || !keys.priv) { console.log('준비 안 됨: GitHub Secrets PUSH_TOKEN·VAPID_PUBLIC_KEY·VAPID_PRIVATE_KEY 가 필요해요. 보내지 않고 끝.'); return; }
-  const force = process.argv.indexOf('--force') >= 0, src = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' ? 'dispatch' : process.env.GITHUB_EVENT_NAME === 'schedule' ? 'schedule' : 'manual';
+  const force = process.argv.indexOf('--force') >= 0 || again, src = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' ? 'dispatch' : process.env.GITHUB_EVENT_NAME === 'schedule' ? 'schedule' : 'manual';
   const today = todayKST(), api = apiUrl(); if (!api) { console.log('서버 주소 없음 — 끝'); return; }
   const fin = (o) => post(api, Object.assign({ action: 'pushDone', tok, fin: 1, mode, src, ok: [], gone: [] }, o)).catch(() => null);
   if (!force) { const L0 = await post(api, { action: 'pushList', tok, mode, g: [], off: 0, n: 1 }).catch(() => null); if (L0 && L0.sent === today) { console.log(`오늘(${today}) ${mode === 'm' ? '아침' : '중요'} 알림은 이미 보냈어요 — 건너뜀`); return; } }

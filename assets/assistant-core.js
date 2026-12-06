@@ -397,6 +397,213 @@
     if (s && s.n) body += ` 서울은 ${Number(s.n).toLocaleString('ko-KR')}건 중 신고가 ${Number(s.nhi) || 0}건이에요.`;
     return { body, nums: [{ k: '전국 새 매매', v: n.toLocaleString('ko-KR') + '건' }, { k: '신고가', v: (Number(k.nhi) || 0) + '건' }], at };
   }
+  /* ---------- ① 주말·오늘 전국 부동산 핫이슈(대표 2026-12-07 08:05 — 검색한 지역 소식만이 아니라 전국에서 많이 보도된 이슈 + 나와의 연관성) ----------
+     자료: 공개 data/news.json {at, win, items:[{id,t,src,u,d,k,rg,n,why}]} (tools/news-collect.js — Google 뉴스 제목·언론사·링크만, 같은 이슈 묶음·언론사 수 n).
+     연관성은 이 기기 안에 있는 것만: 관심 지역·단지, 내 집, 내 일정(전세 만기·잔금·계약·청약), 청약 가점, 고른 관심 주제, 최근 질문(30일).
+     겹치는 게 없으면 이유를 지어내지 않고 '전국 이슈'라고만. 열쇠 = 이슈 id(같은 이슈는 다시 보내지 않음) */
+  const HOT_ACT = { '대출': { t: '내 대출 한도 다시 계산', href: 'loan/' }, '세금': { t: '내 집 세금 미리 보기', href: 'tax/' }, '청약': { t: '내 청약 가점 다시 보기', href: 'chungyak/' },
+    '전세': { t: '전세 안전 확인', href: 'jeonse/safety/' }, '재건축': { t: '재개발·재건축 구역 보기', href: 'villa/' }, '교통': { t: '지도에서 교통 예정 보기', href: 'map/?fu=1' },
+    '공급': { t: '지도에서 개발·공급 예정 보기', href: 'map/?fu=1' }, '정책': { t: '내 상황 계산해 보기', href: 'buy/' }, '시장': { t: '오늘 브리핑 보기', href: 'brief/' }, '기타': { t: '오늘 브리핑 보기', href: 'brief/' } };
+  const HOT_Q = { '대출': QRX.loan, '세금': QRX.tax, '청약': QRX.cy, '전세': /(전세|월세|보증금|세입자)/, '재건축': QRX.supply, '교통': QRX.transit, '공급': QRX.supply, '정책': /(규제|대책|토지거래|조정대상|투기과열)/ };
+  const HOT_TOPIC = { '대출': ['loan', 'buy'], '세금': ['tax'], '청약': ['cy'], '전세': ['jeonse'], '재건축': ['redev'], '공급': ['buy', 'redev'], '정책': ['buy'], '시장': ['buy'] };
+  const ega = w => (c => c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '이' : '가')(String(w || '').charCodeAt(String(w || '').length - 1));
+  /** 한 이슈가 나와 어떻게 이어지는지 → {why, next, act, hit(0~3), ar(관심 지역 이름)} — 없으면 hit 0 과 '전국 이슈' */
+  function hotRelate(x, rc) {
+    rc = rc || {}; x = x || {};
+    const k = x.k || '기타', t = String(x.t || ''), rg = String(x.rg || ''), plans = rc.plans || [], homes = rc.homes || [], f = rc.f || {};
+    const qs = (rc.qs || []).filter(q => q && q.t && (!rc.now || !q.at || rc.now - q.at < 30 * 864e5));
+    const plan = ks => plans.filter(p => ks.indexOf(p.k) >= 0 && (!rc.today || p.d >= rc.today)).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+    const pl = p => `${dateKo(p.d)} ${p.t || (KINDS[p.k] || {}).t || '일정'}`;
+    const topics = rc.topics || [], tp = ks => ks.some(q => topics.indexOf(q) >= 0);
+    const qHit = HOT_Q[k] ? qs.find(q => HOT_Q[k].test(q.t)) : null;
+    let why = '', hit = 0, act = HOT_ACT[k] || HOT_ACT['기타'], next = '';
+    if (k === '대출') {
+      const pj = plan(['jeonse']), pb = plan(['visit', 'contract', 'balance', 'loan']);
+      if (pb) { why = `${pl(pb)} 일정이 있어서 대출 한도·이자가 달라질 수 있어요.`; hit = 3; }
+      else if (pj) { why = `${pl(pj)} 일정이 있어요 — 전세대출 조건이 바뀔 수 있어요.`; hit = 3; }
+      else if (f.buy || tp(['buy', 'loan'])) { why = '집 살 계획·대출에 관심이 있으시면 한도가 줄거나 이자가 달라질 수 있어요.'; hit = 2; }
+      else if (qHit) { why = '최근 대출·금리를 물어보셨어요.'; hit = 2; }
+      next = '바뀐 조건으로 내 대출 한도와 달마다 갚을 돈을 다시 계산해 보세요.';
+    } else if (k === '세금') {
+      const pt = plan(['tax', 'balance', 'contract']);
+      if (homes.length) { why = `내 집(${homes[0].apt})이 있으셔서 내는 세금이 달라질 수 있어요.`; hit = 3; }
+      else if (f.own) { why = '내 집을 등록해 두셔서 내는 세금이 달라질 수 있어요.'; hit = 3; }
+      else if (pt) { why = `${pl(pt)} 일정이 있어서 세금이 달라질 수 있어요.`; hit = 3; }
+      else if (tp(['tax'])) { why = '세금에 관심 있다고 고르셨어요.'; hit = 2; }
+      else if (qHit) { why = '최근 세금을 물어보셨어요.'; hit = 2; }
+      next = '내 집 기준으로 세금을 미리 계산해 보세요. 확정 전 발표면 원문에서 시행일을 꼭 확인하세요.';
+    } else if (k === '청약') {
+      const pc = plan(['cy']), sc = rc.cyScore != null ? rc.cyScore : f.cy != null ? f.cy : null;
+      if (pc) { why = `${pl(pc)} 일정이 있어요.`; hit = 3; }
+      else if (sc != null && sc !== '') { why = `청약 가점(${sc}점)을 계산해 두셨어요 — 이 소식이 당첨 가능성에 영향을 줄 수 있어요.`; hit = 3; }
+      else if (tp(['cy'])) { why = '청약에 관심 있다고 고르셨어요.'; hit = 2; }
+      else if (qHit) { why = '최근 청약을 물어보셨어요.'; hit = 2; }
+      next = '공고문의 자격 조건과 내 가점을 다시 맞춰 보세요.';
+    } else if (k === '전세') {
+      const pj = plan(['jeonse']);
+      if (pj) { why = `${pl(pj)} 일정이 있어요 — 재계약·이사 준비에 영향을 줄 수 있어요.`; hit = 3; act = { t: '전세 만기 체크리스트', href: 'jeonse/checklist/' }; }
+      else if (tp(['jeonse'])) { why = '전세에 관심 있다고 고르셨어요.'; hit = 2; }
+      else if (qHit) { why = '최근 전세를 물어보셨어요.'; hit = 2; }
+      next = '내 보증금이 집값에 비해 안전한지 먼저 확인해 보세요.';
+    } else {
+      const dh = homes.concat(rc.danji || []).find(d => d && ((d.apt && String(d.apt).length >= 2 && t.indexOf(d.apt) >= 0) || (d.dong && String(d.dong).length >= 2 && t.indexOf(d.dong) >= 0)));
+      if (dh) { why = `${homes.indexOf(dh) >= 0 ? '내 집' : '관심 단지'} ${dh.apt}${dh.dong ? `(${dh.dong})` : ''} 이름이 제목에 나와요.`; hit = 3; }
+      else if (HOT_TOPIC[k] && tp(HOT_TOPIC[k])) { why = `${{ '재건축': '재개발·재건축', '공급': '매매·재개발', '정책': '매매', '시장': '매매' }[k] || k}에 관심 있다고 고르셨어요.`; hit = 1; }
+      else if (qHit) { why = '최근 비슷한 것을 물어보셨어요.'; hit = 1; }
+      next = { '재건축': '원문에서 구역·단계(추진·확정)를 확인하고, 내 관심 단지와 가까운지 지도에서 보세요.', '교통': '지도에서 내 단지와 예정 노선·역 사이 거리를 확인하고, 원문에서 단계(검토·확정·착공)를 확인해 보세요.',
+        '공급': '원문에서 위치·물량·입주 시기를 확인하고, 내 관심 지역과 가까운지 보세요.', '정책': '내 상황에 해당하는지 원문에서 대상·시행일을 먼저 확인해 보세요.', '시장': '내 관심 지역 숫자와 함께 보세요. 기사 한 건으로 흐름을 판단하긴 일러요.' }[k] || '내 상황에 해당하는지 원문을 먼저 확인해 보세요.';
+    }
+    /* 지역: 제목 지역이 관심 지역과 같거나(구) 그 지역이 속한 시·도면 이유에 덧붙임 */
+    let ar = '';
+    if (rg && rg !== '전국') {
+      const ex = (rc.areas || []).find(a => a && a.n && (String(a.n) === rg || String(a.n).indexOf(rg) >= 0 || rg.indexOf(String(a.n).replace(/(특별시|광역시)$/, '')) >= 0));
+      const sd = ex ? null : (rc.areas || []).find(a => a && a.sd && (shortSd(a.sd).indexOf(rg) === 0 || (rg === '수도권' && /^(서울|경기|인천)/.test(shortSd(a.sd)))));
+      if (ex) { ar = ex.n; why = `관심 지역 ${ex.n} 소식이에요.` + (why ? ' ' + why : ''); hit = Math.max(hit, 2) + (hit ? 1 : 0); }
+      else if (sd) { ar = sd.n; why = `관심 지역 ${sd.n}${ega(sd.n)} 속한 ${rg} 소식이에요.` + (why ? ' ' + why : ''); hit = Math.max(hit, 1) + (hit ? 1 : 0); }
+    }
+    if (!hit) why = rg && rg !== '전국' ? `${rg} 소식이에요 — 관심 지역·일정과 직접 연결은 확인되지 않았어요.` : '전국 이슈예요 — 관심 지역·일정과 직접 연결은 확인되지 않았어요.';
+    return { why, next, act, hit: Math.min(hit, 4), ar };
+  }
+  /** news.json → 아침 소식 맨 앞 '핫이슈' 메시지(나와 관련 순 상위 top개, 기본 3). 4일보다 오래된 파일이면 쓰지 않음(지난 소식을 새 소식처럼 보내지 않게) */
+  function hotNews(N, rc, top) {
+    rc = rc || {}; const today = rc.today || todayKST();
+    if (!N || !Array.isArray(N.items) || !N.at) return [];
+    const atDay = todayKST(Date.parse(N.at)); if (!isDate(atDay) || dday(atDay, today) < -3 || dday(atDay, today) > 1) return [];
+    const wkend = (d => d === 0 || d === 1 || d === 6)(new Date(today + 'T00:00:00Z').getUTCDay());
+    const list = N.items.filter(x => x && x.t && x.id && isDate(x.d) && dday(x.d, today) >= -4).slice(0, 8).map((x, i) => ({ x, i, r: hotRelate(x, rc) }));
+    list.sort((a, b) => b.r.hit - a.r.hit || (+b.x.n || 0) - (+a.x.n || 0) || a.i - b.i);
+    return list.slice(0, top || 3).map((o, j) => {
+      const x = o.x, n = +x.n || 1, u = /^https:\/\//.test(String(x.u || '')) ? x.u : '';
+      return { id: 'hot-' + sigId(String(x.id)), kind: 'hot', hk: x.k || '기타', wk: wkend ? 1 : 0, ar: o.r.ar, rank: j + 1, pri: 130 + (3 - j) + (o.r.hit ? 0.5 : 0),
+        head: txt(x.t, 120), body: `${txt(x.why, 120)} 언론사 ${n}곳이 다뤘어요.`, nums: [], at: `${md(x.d)} · ${txt(x.src, 30)}${n > 1 ? ` 등 ${n}곳` : ''} 보도(제목 기준)`,
+        why: o.r.why, tip: o.r.next, links: [o.r.act].concat(u ? [{ t: '기사 원문 보기', href: u, ext: 1 }] : []), ask: [] };
+    });
+  }
+  /* ---------- ② 전국 눈에 띄는 거래(대표 2026-12-07 08:14) — 신고가·큰 하락 단지 + 주의할 점 + 나와 관련된 이유 ----------
+     자료: news.json deals(아침 브리핑 market.json kr.hi·kr.drop 을 7일 동안 모은 것) + 오늘 market.json — 숫자는 국토교통부 공개 실거래 그대로.
+     거래가 없으면(주말 등) 주간 자료(news.json wk — 지난주 많이 오른·내린 지역). 단정·투자 권유 없이 '주의할 점'을 함께. */
+  const dealKey = x => [x.g, x.a, x.b, x.dt, x.p, x.f == null ? '' : x.f].join('|');
+  function dealNote(x, today) {
+    const c = [], y = s => +String(s || '').slice(0, 4) || 0;
+    if (x.sus || x.x) c.push('직거래·특수 거래일 수 있어요');
+    if (x.thin) c.push('비교할 거래가 적어요');
+    if (x.f != null && +x.f <= 3) c.push(`${x.f}층 거래라 같은 단지 다른 층과 값이 다를 수 있어요`);
+    if (x.ty === 'hi' && x.pmd && y(x.pmd) && y(x.dt) - y(x.pmd) >= 3) c.push(`이전 최고 거래가 ${y(x.pmd)}년이라 차이가 커 보일 수 있어요`);
+    c.push('거래 한 건이라 시세로 단정하긴 일러요');
+    const dt = /^\d{8}$/.test(String(x.dt || '')) ? `${String(x.dt).slice(0, 4)}-${String(x.dt).slice(4, 6)}-${String(x.dt).slice(6, 8)}` : '';
+    if (dt && isDate(dt) && dday(dt, today) > -30) c.push('신고 기한(30일)이 남아 거래가 더 올라올 수 있어요');
+    return c.slice(0, 2).join('. ') + '.';
+  }
+  /* 같은 평형대: 평형 글자가 같거나 전용면적이 ±15% 안(평형을 모르면 가격만) */
+  const bandA = b => { const m = /(\d+)/.exec(String(b || '')); return m ? +m[1] : 0; };
+  const bandNear = (qb, xb, xar) => { if (!qb) return true; if (qb === xb) return true; const a = bandA(qb), c = +xar || bandA(xb); return a > 0 && c > 0 && Math.abs(c / a - 1) <= 0.15; };
+  function dealRelate(x, rc) {
+    const areas = rc.areas || [], px = rc.px || [];
+    const ex = areas.find(a => a && a.g && String(a.g) === String(x.g));
+    const sd = ex ? null : areas.find(a => a && a.sd && shortSd(a.sd) && (shortSd(a.sd) === x.sd || shortSd(a.sd).indexOf(x.sd) === 0 || String(x.sd || '').indexOf(shortSd(a.sd)) === 0));
+    const near = px.find(q => q && q.p > 0 && q.apt !== x.a && Math.abs(x.p / q.p - 1) <= 0.15 && bandNear(q.band, x.b, x.ar));
+    const same = px.find(q => q && q.apt === x.a);
+    if (same) return { why: `${same.own ? '내 집' : '관심 단지'} ${same.apt} 거래예요.`, hit: 4, near: same };
+    if (ex && near) return { why: `관심 지역 ${ex.n} 거래이고, 관심 단지 ${near.apt}(최근 ${won(near.p)})와 비슷한 가격대예요.`, hit: 4, near };
+    if (ex) return { why: `관심 지역 ${ex.n} 거래예요.`, hit: 3 };
+    if (near && sd) return { why: `관심 단지 ${near.apt}(최근 ${won(near.p)})와 비슷한 가격대이고, 같은 ${x.sd} 거래예요.`, hit: 3, near };
+    if (near) return { why: `관심 단지 ${near.apt}(최근 ${won(near.p)})와 비슷한 가격대 단지예요.`, hit: 2, near };
+    if (sd) return { why: `관심 지역 ${sd.n}${ega(sd.n)} 있는 ${x.sd} 거래예요.`, hit: 1 };
+    return { why: '전국에서 눈에 띈 거래예요 — 관심 지역·단지와 직접 연결은 확인되지 않았어요.', hit: 0 };
+  }
+  function dealCards(N, M, rc, top) {
+    rc = rc || {}; const today = rc.today || todayKST(), pool = new Map();
+    const lim = (() => { const d = new Date(Date.parse(today + 'T00:00:00Z') - 7 * 864e5); return d.toISOString().slice(0, 10); })();
+    const add = (x, ty, at) => { if (!x || !x.a || !(x.p > 0) || !CODE.test(String(x.g || '')) || !at || at < lim) return; const k = dealKey(x); if (!pool.has(k)) pool.set(k, Object.assign({}, x, { ty: x.ty || ty, at: x.at || at })); };
+    if (N && Array.isArray(N.deals) && N.at && dday(todayKST(Date.parse(N.at)), today) >= -3) N.deals.forEach(x => add(x, x.ty, x.at));
+    if (M && M.kr && isDate(M.date)) { (M.kr.hi || []).forEach(x => add(x, 'hi', M.date)); if (M.kr.himax) add(M.kr.himax, 'hi', M.date); (M.kr.drop || []).forEach(x => add(x, 'drop', M.date)); }
+    const all = [...pool.values()].filter(x => x.ty === 'hi' ? x.pm > 0 : x.ty === 'drop' && isFinite(x.dr)).map(x => Object.assign(x, { r: dealRelate(x, rc) }));
+    const odd = x => (x.sus || x.x) ? 1 : 0;
+    const his = all.filter(x => x.ty === 'hi').sort((a, b) => odd(a) - odd(b) || b.r.hit - a.r.hit || (+b.up || 0) - (+a.up || 0) || b.p - a.p);
+    const drs = all.filter(x => x.ty === 'drop').sort((a, b) => odd(a) - odd(b) || b.r.hit - a.r.hit || a.dr - b.dr);
+    const pick = his.slice(0, 2).concat(drs.slice(0, 1)); his.slice(2).concat(drs.slice(1)).forEach(x => { if (pick.length < (top || 3)) pick.push(x); });
+    const out = pick.slice(0, top || 3).map((x, j) => {
+      const lab = `${x.gn || x.sd || ''} ${x.a}${x.b ? ' ' + x.b : ''}`.trim(), dh = djHref({ code: String(x.g), dong: x.d || '', jibun: x.j || '', apt: x.a }, x.b || '');
+      const head = x.ty === 'hi' ? `${lab} 신고가 ${won(x.p)}` : `${lab} ${won(x.p)} — 최근 2년 최고보다 ${Math.abs(+x.dr).toFixed(1).replace(/\.0$/, '')}% 낮아요`;
+      const body = x.ty === 'hi' ? `이전 최고 ${won(x.pm)}보다 ${(+x.up || 0).toFixed(1).replace(/\.0$/, '')}% 높아요(${ymd8(x.dt)} 계약${x.f != null ? `, ${x.f}층` : ''}).`
+        : `최근 2년 최고 ${won(x.m2)}보다 낮은 거래예요(${ymd8(x.dt)} 계약${x.f != null ? `, ${x.f}층` : ''}).`;
+      return { id: 'deal-' + sigId(dealKey(x)), kind: 'deal', ty: x.ty, apt: x.a, g: String(x.g), gn: x.gn || '', p: x.p, near: x.r.near ? x.r.near.apt : '', pri: 120 + (3 - j) + (x.r.hit ? 0.5 : 0),
+        head, body, nums: [], at: `국토교통부 실거래 공개 자료 · ${md(x.at)} 브리핑`, why: x.r.why, tip: '주의할 점 · ' + dealNote(x, today),
+        links: (dh ? [{ t: '단지 정보 보기', href: dh }] : []).concat([{ t: x.r.near ? `${x.r.near.apt}와 단지 비교` : '단지 비교', href: 'ask/' }, { t: '미래가치 보기', href: 'value/' }]), ask: [] };
+    });
+    if (!out.length && N && N.wk && (N.wk.up || N.wk.down) && N.at && dday(todayKST(Date.parse(N.at)), today) >= -3) {
+      const W = N.wk, f = a => (a || []).map(x => `${x.sd && x.nm && x.nm.indexOf(x.sd) < 0 ? x.sd + ' ' : ''}${x.nm} ${pct(+x.chg)}`).join(' · ');
+      const sds = (rc.areas || []).map(a => shortSd(a.sd)).filter(Boolean), hitW = (W.up || []).concat(W.down || []).find(x => sds.indexOf(x.sd) >= 0);
+      out.push({ id: 'wkmv-' + W.w, kind: 'deal', ty: 'wk', pri: 121, head: `지난주(${md(W.from)}~${md(W.to)}) 집값이 많이 움직인 지역`, body: [(W.up || []).length ? `오른 곳 ${f(W.up)}` : '', (W.down || []).length ? `내린 곳 ${f(W.down)}` : ''].filter(Boolean).join(' / ') + '.',
+        nums: [], at: `국토교통부 실거래로 집예보가 집계${W.status === 'prov' ? '(잠정)' : ''}`, why: hitW ? `관심 지역과 같은 ${hitW.sd} ${hitW.nm} 움직임이 있어요.` : '전국 흐름이에요 — 관심 지역과 직접 연결은 확인되지 않았어요.',
+        tip: '주의할 점 · 지역 전체 평균이라 내 단지와는 다를 수 있어요. 잠정치라 신고 기한(30일) 동안 바뀔 수 있어요.', links: [{ t: '주간 실거래 동향 보기', href: 'weekly/' + W.w + '/' }], ask: [] });
+    }
+    return out;
+  }
+  /* ---------- ②-1 내 관심 단지와 비슷한 가격대 단지 소식 · ②-2 그 시세 기준 세금 미리 보기(대표 2026-12-07 08:20) ----------
+     base = 화면이 계산한 관심 단지 한 곳 {apt, band, p(최근 3개월 실거래 중간값, 만 원), at, gs(공시가격, 만 원), gy(공시 연도), t26, t27(1세대 1주택 종부세 원 — 2027은 개정법 하한)}
+     — 숫자는 공개 실거래·공시가격·세법 계산기(tax-engine) 결과 그대로. 없으면 카드 없음 */
+  function simCards(N, M, rc) {
+    rc = rc || {}; const b = rc.base, today = rc.today || todayKST(), out = [];
+    if (!b || !b.apt) return out;
+    if (b.p > 0) {
+      const lim = new Date(Date.parse(today + 'T00:00:00Z') - 7 * 864e5).toISOString().slice(0, 10), seen = new Set(), L = [];
+      const add = (x, ty, at) => { if (!x || !x.a || x.a === b.apt || !(x.p > 0) || !at || at < lim) return; const k = dealKey(x); if (seen.has(k)) return; seen.add(k);
+        if (Math.abs(x.p / b.p - 1) <= 0.15 && bandNear(b.band, x.b, x.ar) && !(x.sus || x.x)) L.push(Object.assign({}, x, { ty: x.ty || ty, at: x.at || at })); };
+      if (N && Array.isArray(N.deals) && N.at && dday(todayKST(Date.parse(N.at)), today) >= -3) N.deals.forEach(x => add(x, x.ty, x.at));
+      if (M && M.kr && isDate(M.date)) { (M.kr.hi || []).forEach(x => add(x, 'hi', M.date)); (M.kr.drop || []).forEach(x => add(x, 'drop', M.date)); }
+      L.sort((x, y) => Math.abs(x.p / b.p - 1) - Math.abs(y.p / b.p - 1));
+      if (L.length) {
+        const top = L.slice(0, 3), f = x => `${x.gn || x.sd} ${x.a} ${won(x.p)}${x.ty === 'hi' ? '(신고가)' : x.ty === 'drop' ? '(2년 최고보다 낮음)' : ''}`;
+        out.push({ id: 'sim-' + sigId(b.apt + '|' + top.map(dealKey).join(',')), kind: 'deal', ty: 'sim', apt: top[0].a, pri: 119.5,
+          head: `${b.apt} ${b.band || ''} 시세(${won(b.p)})와 비슷한 가격대 단지 소식`.replace(/\s+/g, ' '), body: top.map(f).join(' · ') + '.', nums: [],
+          at: `국토교통부 실거래 공개 자료 · 기준 ${b.apt} 최근 3개월 실거래 중간값 · 가격대 ±15%·같은 평형대`, why: `관심 단지 ${b.apt}와 값이 비슷한 다른 단지 거래예요.`,
+          tip: '주의할 점 · 지역·연식·층이 달라 값만으로 비교하긴 일러요. 단지 비교로 나란히 놓고 보세요.', links: [{ t: `${b.apt} vs ${top[0].a} 비교`, href: 'ask/' }, { t: '미래가치 보기', href: 'value/' }], ask: [] });
+      }
+    }
+    if (b.gs > 0 && (b.t26 != null || b.t27 != null)) {
+      const w = v => v > 0 ? `약 ${won(Math.round(v / 1e4))}` : '없어요';
+      out.push({ id: 'tax-' + sigId([b.apt, b.band, b.gs, b.gy, b.t26, b.t27].join('|')), kind: 'tax', pri: 110,
+        head: `${b.apt} ${b.band || ''} — 1세대 1주택이라면 종부세 ${b.t26 != null ? '2026년분 ' + w(b.t26) : ''}`.replace(/\s+/g, ' ').trim(),
+        body: `공시가격 ${won(b.gs)}(${b.gy || ''}년, 같은 평형 중간값) 기준이에요.${b.t27 != null ? ` 2027년분은 ${w(b.t27)}(국회 통과 개정법으로 본 하한 — 실제는 더 많을 수 있어요).` : ''}`,
+        nums: [], at: '종합부동산세법 · 국토교통부 공동주택 공시가격', why: `관심 단지 ${b.apt}를 가지고 있거나 살 계획이면 해마다 내는 세금이에요.`,
+        tip: '1세대 1주택·보유 기간·나이 공제 없이 본 대략값이에요. 내 경우(집 수·보유 기간·나이)로 다시 계산해 보세요.', links: [{ t: '내 경우로 계산', href: 'tax/' }, { t: '세법 바뀌는 날', href: 'tax/changes/' }], ask: [] });
+    }
+    return out;
+  }
+  /* ---------- ⑤ 이어질 질문(대표 2026-12-07 08:14) — 소식마다 2~3개, 날마다 바뀜, 같은 질문 반복 추천·이미 한 질문 제외 ----------
+     누르면 그 글자를 질문으로 보내 비서가 바로 답해요('~' 단추 — 길잡이). 단정·투자 권유 문구 없음 */
+  function followUps(msgs, rc) {
+    rc = rc || {}; const today = rc.today || todayKST(), used = new Set(), asked = (rc.qs || []).map(q => String(q && q.t || '').replace(/\s/g, ''));
+    const my = (rc.px || [])[0] || (rc.danji || [])[0] || null, myApt = my ? my.apt : '', area = ((rc.areas || [])[0] || {}).n || '';
+    const POOL = {
+      '대출': ['이 대출 규제면 내 한도는 얼마예요?', '전세대출도 줄어드나요?', '지금 사도 될까요, 기다릴까요?', '대출 이자 달마다 얼마 나와요?'],
+      '세금': [myApt ? `${myApt} 보유세 얼마 나와요?` : '내 집 보유세 얼마 나와요?', '집 팔 때 양도세 얼마예요?', '세금 줄이는 방법 있어요?'],
+      '청약': ['내 가점으로 당첨될 수 있을까요?', '이번 주 청약 어디가 있어요?', '특별공급 자격 되나요?'],
+      '전세': ['내 전세 보증금 안전한가요?', '재계약 때 보증금 얼마나 올려 줘야 해요?', '전세 만기 때 뭘 챙겨야 해요?'],
+      '재건축': [area ? `${area} 재건축 단지 어디예요?` : '재건축 단지 어디예요?', '재건축 분담금 얼마나 나와요?', '재건축 아파트 지금 사도 될까요?'],
+      '교통': [area ? `${area}에도 영향 있어요?` : '우리 동네에도 영향 있어요?', '역 생기면 집값 얼마나 올라요?'],
+      '공급': [area ? `${area}에도 영향 있어요?` : '우리 동네에도 영향 있어요?', '입주 물량 많으면 전세값 내려가요?'],
+      '정책': ['나한테도 해당돼요?', '지금 사도 될까요, 기다릴까요?'],
+      '시장': [area ? `${area} 집값 흐름 어때요?` : '우리 동네 집값 흐름 어때요?', '지금 사도 될까요, 기다릴까요?'],
+      '기타': ['나한테도 해당돼요?', '지금 사도 될까요, 기다릴까요?']
+    };
+    const dn = dayNum(today) || 0, rot = (a, n) => a.length ? a.slice(n % a.length).concat(a.slice(0, n % a.length)) : a;
+    const ok = q => { const k = q.replace(/\s/g, ''); return q && !used.has(k) && !asked.some(a => a && (a === k || a.indexOf(k) >= 0)); };
+    (msgs || []).forEach((m, i) => {
+      let c = [];
+      if (m.kind === 'hot') c = rot(POOL[m.hk] || POOL['기타'], dn + i);
+      else if (m.kind === 'deal' && m.apt) c = [myApt && myApt !== m.apt ? `${myApt}도 오를까요?` : '', `${m.apt} 시세 어때요?`, myApt && myApt !== m.apt ? `${myApt} vs ${m.apt} 비교` : '', '이 거래 정상 가격인가요?', `${m.apt} 미래가치는 어때요?`, '이 가격대에서 다른 단지도 볼까요?'].filter(Boolean);
+      else if (m.kind === 'deal') c = [area ? `${area} 집값 흐름 어때요?` : '우리 동네 집값 흐름 어때요?', '지금 사도 될까요, 기다릴까요?'];
+      else if (m.kind === 'tax') c = rot([myApt ? `${myApt} 팔면 양도세 얼마예요?` : '집 팔면 양도세 얼마예요?', '2주택이면 종부세 얼마나 늘어요?', '종부세 줄이는 방법 있어요?'], dn);
+      else if (m.kind === 'today' || m.kind === 'hi' || m.kind === 'trade') c = rot([myApt ? `${myApt} 지금 시세 얼마예요?` : '', myApt ? `${myApt}도 오를까요?` : '', area ? `${area} 집값 흐름 어때요?` : '', '지금 사도 될까요, 기다릴까요?'].filter(Boolean), dn);
+      else return;
+      const have = (m.ask || []).length, take = [];
+      c.forEach(q => { if (take.length + have < 3 && ok(q)) { take.push(q); used.add(q.replace(/\s/g, '')); } });
+      if (take.length) m.ask = (m.ask || []).concat(take.map(q => ['~' + q, q]));
+    });
+    return msgs;
+  }
   function proactive(ctx) {
     ctx = ctx || {};
     const today = ctx.today || todayKST(), out = [], briefs = ctx.briefs || {}, mem = ctx.mem || {}, prefs = cleanPrefs(ctx.prefs);
@@ -418,6 +625,22 @@
       out.push({ id: 'plan-' + x.id + '-' + n, kind: 'plan', pri: n <= 1 ? 100 : n === 7 ? 60 : 50, head: `${when} ${dateKo(x.d)} ${x.t || k.t}${x.n ? ' — ' + x.n : ''}${x.t ? ieyo(x.n || x.t) : ' 일정이 있어요'} · ${ddayLabel(n)}`,
         body, at, nums: [], tip: PLAN_TIP[x.k], links: (PLAN_LINK[x.k] || []).slice(), ask: [['#plans', '그날 할 일 체크리스트 보기']], plan: x.id });
     });
+    /* ① 전국 핫이슈 상위 3(나와 관련 순) — 숫자 자료 품질검사와 상관없는 기사 제목이라 차단 날에도 보여요 */
+    const hotAreas = prefs.areas.slice(); (mem.areas || []).forEach(g => { if (hotAreas.length < 6 && !hotAreas.some(a => a.g === g) && briefs[g]) hotAreas.push({ g, n: briefs[g].name, sd: briefs[g].sido || briefs[g].sd || '' }); });
+    Object.keys(briefs).forEach(g => { if (hotAreas.length < 8 && !hotAreas.some(a => a.g === g) && briefs[g]) hotAreas.push({ g, n: briefs[g].name, sd: briefs[g].sido || briefs[g].sd || '' }); });
+    hotNews(ctx.news, { areas: hotAreas, homes: (ctx.homes || []).filter(d => d && d.apt), danji: (mem.danji || []).concat(ctx.watch || []).filter(d => d && d.apt), plans: cleanPlans(ctx.plans), qs: mem.qs || [],
+      today, now: ctx.now, cyScore: ctx.cyScore, f: ctx.f || {}, topics: (ctx.prefs && Array.isArray(ctx.prefs.topics)) ? ctx.prefs.topics : [] }).forEach(m => out.push(m));
+    /* ② 전국 눈에 띄는 거래 — 관심 단지 가격(px: 최근 공개 실거래·비교 때 값)으로 '비슷한 가격대' 연결 */
+    const px = [];
+    const pxAdd = (d, own) => { if (!d || !d.apt || px.some(q => q.apt === d.apt)) return; const S = d.code ? briefs[d.code] : null; const t = S && (S.trades || []).find(x => sameDj(x, d)); const p = t ? t.p : +d.p || 0; px.push({ apt: d.apt, p, own: own ? 1 : 0 }); };
+    (ctx.homes || []).forEach(d => pxAdd(d, 1)); (ctx.watch || []).forEach(d => pxAdd(d)); (mem.cmps || []).forEach(c => (c.ds || []).forEach(d => pxAdd(d))); (mem.danji || []).forEach(d => pxAdd(d));
+    const hotRc = { areas: hotAreas, px, danji: (mem.danji || []).concat(ctx.watch || []).filter(d => d && d.apt), qs: mem.qs || [], today };
+    if (ctx.base && ctx.base.apt && ctx.base.p > 0 && !px.some(q => q.apt === ctx.base.apt && q.p > 0)) { const i0 = px.findIndex(q => q.apt === ctx.base.apt); if (i0 >= 0) px.splice(i0, 1); px.unshift({ apt: ctx.base.apt, p: ctx.base.p, band: ctx.base.band || '', own: (ctx.homes || []).some(d => d && d.apt === ctx.base.apt) ? 1 : 0 }); }
+    hotRc.base = ctx.base || null;
+    if (qaMode(ctx.qa, (ctx.M && ctx.M.date) || today) !== 'hold') {
+      const sim = simCards(ctx.news, ctx.M, hotRc), dl = dealCards(ctx.news, ctx.M, hotRc, sim.some(m => m.kind === 'deal') ? 2 : 3);
+      dl.concat(sim).forEach(m => out.push(m));
+    }
     if (qaMode(ctx.qa, (ctx.M && ctx.M.date) || today) === 'hold' || Object.keys(briefs).some(g => briefs[g] && qaMode(ctx.qa, briefs[g].date) === 'hold')) {
       out.push({ id: 'hold-' + today, kind: 'hold', pri: 90, head: '오늘 자료를 확인하고 있어요', body: HOLD_TEXT, at: '', nums: [], tip: '확인이 끝나면 숫자와 함께 다시 알려 드릴게요. 그동안 궁금한 건 아래 칸에 물어보세요.', links: [], ask: [] });
       return out.sort((a, b) => b.pri - a.pri);
@@ -511,7 +734,7 @@
     if (areas[0]) {
       const L = todayLine(briefs[areas[0].g], { qa: ctx.qa, M: ctx.M, name: areas[0].n });
       if (L.state === 'fail') out.push({ id: 'today-' + areas[0].g, kind: 'fail', pri: 20, head: `${areas[0].n} 오늘 자료`, body: L.text, at: L.basis || '', nums: [], tip: '거래가 없다는 뜻이 아니에요. 받기가 끝나면 다시 알려 드릴게요.', links: [], ask: [] });
-      else out.push({ id: 'today-' + areas[0].g, kind: 'today', pri: 18, head: `${L.area} 오늘의 한 줄`, body: `${L.label} ${L.num}. ${L.sub}${L.why ? ' ' + L.why : ''}`, nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''),
+      else out.push({ id: 'today-' + areas[0].g, kind: 'today', ar: L.area || areas[0].n, pri: 22, head: `${L.area} 오늘의 한 줄`, body: `${L.label} ${L.num}. ${L.sub}${L.why ? ' ' + L.why : ''}`, nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''),
         tip: '관심 단지를 넣어 두면 그 단지 새 거래만 골라 알려 드려요.', links: [{ t: '자세히 보기', href: 'brief/?d=' + areas[0].g }], ask: [] });
     } else {
       /* 관심 지역이 없으면 전국 새 소식 한 줄 + 관심 지역 고르기(지어내지 않음 — market.json 숫자 그대로, 오늘 자료일 때만) */
@@ -519,7 +742,7 @@
       if (N) out.push({ id: 'today-kr', kind: 'today', pri: 18, head: '오늘의 전국 시장 한 줄', body: N.body, nums: N.nums, at: N.at,
         tip: '관심 지역을 골라 두면 그 동네 새 거래·신고가만 골라 아침마다 먼저 알려 드려요.', links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], ask: [['#setup', '관심 지역 고르기']] });
     }
-    return out.sort((a, b) => b.pri - a.pri);
+    return followUps(out.sort((a, b) => b.pri - a.pri), hotRc);
   }
   /** 첫인사: 오늘 챙길 것이 몇 개인지 */
   function opener(msgs, ms) {
@@ -539,6 +762,13 @@
     const m = (msgs || [])[0];
     if (!m) return { title: '내 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.', m: null };
     if (m.kind === 'hold') return { title: '내 비서', body: '오늘 자료를 확인하고 있어요. 확인이 끝나면 화면에서 보여 드릴게요.', m };
+    if (m.kind === 'hot') {
+      /* 핫이슈 1위를 앞에: 제목 '주말 부동산 이슈 3가지 · 송파구 소식', 본문 '1위 제목 — 나와 관련된 이유' */
+      const hs = msgs.filter(x => x && x.kind === 'hot').slice(0, 3), loc = msgs.find(x => x && x.kind !== 'hot' && x.ar) || hs.find(x => x.ar);
+      const title = `${m.wk ? '주말' : '오늘'} 부동산 이슈 ${hs.length}가지${loc && loc.ar ? ` · ${loc.ar} 소식` : ''}`;
+      const rw = String(m.why || ''), short = /직접 연결은 확인되지/.test(rw) ? '' : rw.split(/(?<=요\.)\s/)[0];
+      return { title, body: (`① ${m.head}` + (short ? ` — ${short}` : '') + (hs.length > 1 ? ` 외 ${hs.length - 1}가지` : '')).slice(0, 140), m };
+    }
     const more = msgs.length > 1 ? ` 외 ${Math.min(3, msgs.length) - 1}가지` : '';
     return { title: '내 비서', body: (m.head + more).slice(0, 110), m };
   }
@@ -575,7 +805,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
+    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, followUps, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

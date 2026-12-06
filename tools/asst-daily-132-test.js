@@ -28,7 +28,7 @@ check('12/6: 어제 보낸 금리·발표는 다시 보내지 않음', !fresh2.s
 const t2 = fresh2.find(r => r.am && r.am.kind === 'today');
 check('12/6: 오늘 새 숫자(관심 지역 새 매매 7건·신고가 2건)가 새 메시지로 옴', t2 && /7건/.test(t2.am.body) && /신고가 2건/.test(t2.am.body), fresh2);
 const ix = k => m2.findIndex(m => m.kind === k);
-check('12/6: 오늘 한 줄은 금리 뒤, 나와 연결 안 된 전국 발표 앞', ix('rate') < ix('today') && ix('today') < ix('policy'), m2.map(m => m.kind + ':' + m.pri));
+check('12/7 대표 순서: 오늘 한 줄(내 지역)은 금리 앞, 나와 연결 안 된 전국 발표 앞', ix('today') < ix('rate') && ix('today') < ix('policy'), m2.map(m => m.kind + ':' + m.pri));
 /* ③ 같은 날 다시 열기 → 오늘 한 줄을 또 보내지 않음 */
 log = log.concat(fresh2);
 check('12/6 다시 열기: 같은 한 줄 반복 없음', TH.mergeMsgs(log, m2, key(d2), Date.parse(d2 + 'T01:00:00Z'), 3, {}).length === 0);
