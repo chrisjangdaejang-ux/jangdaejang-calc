@@ -1,0 +1,18 @@
+/* engine #204·#49: 단지를 고르면 시세가 맨 위 — 순서·접기 정적 회귀 검사 (ChatGPT calc PR #45 검사 아이디어를 main 구조에 맞춤) */
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const s = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
+const fc = fs.readFileSync(path.join(__dirname, '../assets/fc-soon.js'), 'utf8');
+let n = 0;
+function before(a, b){ const i = s.indexOf(a), j = s.indexOf(b); assert.ok(i >= 0 && j >= 0 && i < j, a + ' 가 ' + b + ' 보다 앞에 있어야 해요'); n++; }
+before('id="djFind"', 'class="dhead"');            // [다른 단지 찾기] → 시세 카드
+before('class="dhead"', 'id="trades"');           // 시세 → 최근 실거래
+before('id="trades"', 'id="cPrice"');             // 실거래 → 가격 추이
+before('id="cPrice"', '<h2>평형별 시세');           // 추이 → 평형별
+before('<h2>평형별 시세', '같은 동·구와 비교');       // 평형별 → 동·구 비교
+assert.ok(/<details class="save" id="saveBox">/.test(s), '내 집 저장 양식은 접혀 있어야 해요'); n++;
+assert.ok(/body\.dj [^{]*#findSec[^{]*\{display:none/.test(s), '결과가 있으면 찾기 칸·소개를 숨겨야 해요'); n++;
+assert.ok(!/prefers-color-scheme:\s*dark/.test(fc), '사이트가 밝은 화면뿐이라 준비 현황 칸만 어둡게 바꾸면 검은 글씨가 어두운 바탕에 놓여요'); n++;
+console.log('mine UX order: ' + n + ' checks passed');
