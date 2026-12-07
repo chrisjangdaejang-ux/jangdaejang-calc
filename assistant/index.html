@@ -30,7 +30,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=14"></script>
+<script src="../assets/assistant-core.js?v=14-analysis"></script>
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=2"></script>
@@ -877,7 +877,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
      그래도 대화 줄에 없는 것만 넣어요 — 예전엔 먼저 넣어서 알림 소식이 예전 모양(모든 설명 펼침)으로 굳고, 첫인사보다 위에 왔어요(대표 12/7 09:06 캡처) */
   function addInbox(items) {
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
-      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', wk: x.wk ? 1 : 0, nums: [], links: [], ask: [] } };
+      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
     updateTodayTalk(); return add.length;
@@ -1036,7 +1036,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
       var log = CHAT.log(), seenOk = TH.isSeen ? function (k) { return TH.isSeen(TS.meta, k); } : function () { return false; };
       /* 예전 모양으로 저장된 오늘 소식(짧은 제목 없음 — 새 판 전에 받은 아침 소식·알림)은 같은 소식의 새 계산으로 바꿔 그려요(대표 12/7 09:06 '예전처럼 다 펼쳐짐') */
       var byKey = {}, up = 0; MSGS.forEach(function (m) { byKey[A.msgKey(m, TODAY)] = m; });
-      log.forEach(function (r) { if (r && r.am && !r.am.short && byKey[r.id]) { r.am = byKey[r.id]; up = 1; } });
+      log.forEach(function (r) { if (r && r.am && byKey[r.id] && (!r.am.short || /곳 보도$/.test(String(r.am.num || '')) || /언론사 \d+곳이 다뤘어요/.test(String(r.am.body || '')))) { r.am = byKey[r.id]; up = 1; } });
       var hl = log.filter(function (r) { return r && r.id === 'hello@' + TODAY; })[0];
       if (hl && hl.v !== 2) {
         var tA = log.filter(function (r) { return r && r.am && /^p:/.test(String(r.id)) && dk(r.at) === TODAY; });
