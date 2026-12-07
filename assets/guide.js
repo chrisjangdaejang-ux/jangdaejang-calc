@@ -1031,7 +1031,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
-    let send = send1, VPEND = '', RPEND = '', SPEND = '';   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
+    let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '';   // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     async function send1(text, qv, qlabel) {
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
@@ -1117,6 +1117,29 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             stat('guide_station', { far: SA.list && SA.list.length ? 0 : 1 });
             bot('', { card: SA.card, links: (SA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'station' });
             bot('다른 단지도 물어봐 주세요. 예: ‘대전 둔산 크로바 근처 지하철역’, ‘수성구 범어 SK뷰 역까지 몇 분?’');
+            ST = null; save(); paint(); return;
+          }
+        }
+      }
+      /* 관리비·가까운 대형마트·공매 물건(engine 44 문서 78·75·81번 — 대표 12/7 19:52 활용신청 자료): 'OO 관리비 얼마예요?'·'OO 근처 대형마트'·'OO구 공매 물건'
+         → 공개 자료 숫자·기준 시점·출처로 바로 답(assets/asst-life.js, 비용 0원). 단지·지역이 없으면 이유와 함께 되묻고 다음 말과 합침. 세금·대출·청약은 가로채지 않음 */
+      const lfQ = LPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && t.length <= 30 ? `${t} ${LPEND}` : t;
+      LPEND = '';
+      if (lfQ && qv === undefined && (!ST || !ST.id || ST.done) && /(관리비|관리\s*비용|충당금|장충금|마트|백화점|쇼핑|아울렛|코스트코|트레이더스|공매|온비드|경매)/.test(lfQ)) {
+        if (!root.JDJ_KCOST) await script('assets/kcost-view.js?v=1');
+        if (!root.JDJ_ONBID) await script('assets/onbid-view.js?v=1');
+        if (!root.JDJ_LIFE) await script('assets/life-view.js?v=5');
+        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=1');
+        if (root.JDJ_ALIFE && root.JDJ_ALIFE.topicOf(lfQ)) {
+          LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+          const AK = root.JDJ_ASK;
+          const findDanji = n => AK ? (AK.find || AK.ask)(n).then(r => { const s0 = r && r.segs && r.segs.find(x => x.pick || (x.cands || []).length); return s0 ? { pick: s0.pick, cands: s0.cands, loose: !!s0.loose } : null; }).catch(() => null) : Promise.resolve(null);
+          const LA = await root.JDJ_ALIFE.answer(lfQ, { G: C(), ctx, A: root.JDJ_ASK_CORE, findDanji }).catch(() => null); LOG.pop();
+          if (LA && LA.ask) { LPEND = LA.ask.key === 'pick' ? '' : lfQ; bot(LA.ask.t, { why: LA.ask.why, quick: LA.ask.cands ? LA.ask.cands.map(d => ['~' + `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim() + ' ' + (LA.topic === 'cost' ? '관리비' : '근처 대형마트'), `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]) : null }); ST = null; save(); paint(); return; }
+          if (LA && LA.card) {
+            stat('guide_life', { k: LA.topic });
+            bot('', { card: LA.card, links: (LA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'life_' + LA.topic });
+            bot(LA.topic === 'auction' ? '다른 지역도 물어봐 주세요. 예: ‘수원시 영통구 공매 물건 있어요?’' : '다른 단지도 물어봐 주세요. 예: ‘헬리오시티 관리비 얼마예요?’, ‘은마 근처 대형마트’');
             ST = null; save(); paint(); return;
           }
         }

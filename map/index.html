@@ -30,7 +30,9 @@
 <script src="../assets/plain-words.js?v=21"></script>
 <script src="../assets/narrative.js?v=31"></script>
 <script src="../assets/conf.js?v=4"></script>
-<script src="../assets/life-view.js?v=4"></script>
+<script src="../assets/life-view.js?v=5"></script>
+<script src="../assets/kcost-view.js?v=1"></script>
+<script src="../assets/onbid-view.js?v=1"></script>
 <script src="../assets/station-near.js?v=1"></script>
 <script src="../assets/fac-view.js?v=1"></script>
 <script src="../assets/mine-core.js?v=25"></script>
@@ -1153,6 +1155,7 @@ function regPanel(focus){
     ${loading}
     ${cur ? regGu(cur, sd, R, ind) : ''}
     <div id="rpLife"></div>
+    <div id="rpOnbid"></div>
     <div id="rpTemp" hidden></div>
     <div class="rp-more">${regRank(rows, ind)}<p class="rp-src">${regSrc(ind, R, cur)}</p></div>`;
   el.hidden = false; el.classList.toggle('open', REG.open || wide); $('mwrap').classList.toggle('rp-open', REG.open && !wide);
@@ -1164,6 +1167,7 @@ function regPanel(focus){
   el.querySelectorAll('[data-gu]').forEach(b => b.onclick = () => { REG.gu = b.dataset.gu; regPanel(true); render(); const c = GEO && GEO.sgg[REG.gu]; if (c && MAP && !C.inBox(MAP.bounds(), c[1], c[0], -0.1)) MAP.setView(c[1], c[0]); });
   if (cur && (REG.open || wide)) regCharts(cur, ind);
   if (cur && window.JDJ_RSTAT) JDJ_RSTAT.card(cur.code, cur.name, esc).then(h => { const b = $('rpLife'); if (b && S.mode === 'reg' && REG.gu === cur.code) b.innerHTML = h; }).catch(() => {});   /* 동네 구성(1·2인 세대·노후 주택·무주택·빈집·통근, #193·#194) */
+  if (cur && window.JDJ_ONBID) JDJ_ONBID.card(cur.code, cur.name, esc).then(h => { const b = $('rpOnbid'); if (b && S.mode === 'reg' && REG.gu === cur.code) b.innerHTML = h; }).catch(() => {});   /* 공매 물건(온비드 공고 — engine 44 문서 81번) 한 줄 + 더 보기 */
   if (cur && window.JDJ_TEMPV) JDJ_TEMPV.mini($('rpTemp'), cur.code, { track: 'temp_map' });   /* 이번 주 시장 온도(공개 temp/index.json — 다른 화면과 같은 숫자) */
   if (focus && (REG.open || wide)) { const h = el.querySelector('.rp-gu'); if (h) el.scrollTop = Math.max(0, h.offsetTop - 8); }
   syncPanel();
@@ -1463,6 +1467,7 @@ function openCard(d, band, keep){
     ${window.JDJ_PRICE ? `<section class="trv" id="trV" aria-label="시세 흐름과 최근 실거래"><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></section>` : ''}
     <dl class="kv kv2">
       <dt class="stn" hidden>가까운 역</dt><dd class="stn" hidden id="stnV"></dd>
+      <dt class="kcr" hidden>관리비</dt><dd class="kcr" hidden id="kcrV"></dd>
       <dt class="lfr" hidden id="lfrK">학군·생활</dt><dd class="lfr" hidden id="lfrV"></dd>
       <dt class="fcr" hidden>단지 시설</dt><dd class="fcr" hidden id="fcrV"></dd>
     </dl>
@@ -1496,6 +1501,14 @@ function openCard(d, band, keep){
     v.innerHTML = r.far || !x ? `${esc(r.t)}<small>직선 거리 기준</small>`
       : `<b class="stn1">${esc(x.n)}</b> 걸어서 약 ${x.w}분<small>${esc([x.ln, '직선 ' + JDJ_STN.mTxt(x.m), y ? `다음 ${y.n} ${JDJ_STN.mTxt(y.m)}` : ''].filter(Boolean).join(' · '))} · 걷는 시간은 어림(직선×1.3)</small>`;
     $('sheet').querySelectorAll('.stn').forEach(x => x.hidden = false);
+  });
+  if (window.JDJ_KCOST) JDJ_KCOST.load(DATA, d.sd).then(F => {        // 관리비 한 줄 + 더 보기(K-apt 공개 관리비가 있을 때만 — engine 44 문서 78번)
+    const o = JDJ_KCOST.unit(F, [d.code, d.dong, d.jibun].join('|'), d.apt), L = JDJ_KCOST.line(o, b.area), v = $('kcrV');
+    if (!L || !v || !SEL || SEL.d !== d) return;
+    JDJ_KCOST.css();
+    v.innerHTML = `<b>${esc(L.v)}</b><small>${esc(L.s)}</small><details class="jkc-more"><summary>더 보기</summary>${JDJ_KCOST.html(o, F, b.area, sggName(d.code))}</details>`;
+    $('sheet').querySelectorAll('.kcr').forEach(x => x.hidden = false);
+    if (window.jdjStat) v.querySelector('details').addEventListener('toggle', e => { if (e.target.open) jdjStat('feature_use', { feature: 'map_kcost_more' }); }, { once: true });
   });
   if (window.JDJ_FAC) JDJ_FAC.load(DATA, d.sd).then(F => {            // 단지 시설 한 줄(관리사무소 등록 자료가 있을 때만)
     const o = JDJ_FAC.unit(F, [d.code, d.dong, d.jibun].join('|'), d.apt), t = JDJ_FAC.compact(o), v = $('fcrV');

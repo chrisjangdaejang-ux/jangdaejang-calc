@@ -19,6 +19,9 @@ const VOL = require('../../assets/volume-core.js'), AVOL = require('../../assets
 /* 거래량 상담(cases-volume.json, engine 43 문서): 화면이 받는 공개 자료 대신 tools/fixtures/volume.json(엔진 volume_feed.py 실제 출력 일부) */
 try { const VF = JSON.parse(read('tools/fixtures/volume.json')); VOL.setFetch(async u => { const m = /data\/(house|presale)\/(\w+)\.json/.exec(u); return m && VF[m[1]] ? VF[m[1]][m[2]] || null : null; }); } catch (e) { /* 자료 없으면 거래량 문항은 '자료 없음' */ }
 const RSTAT = require('../../assets/region-stats-core.js');
+/* 관리비·대형마트·공매(cases-life.json, engine 44 문서 78·75·81번): 공개 kcost/sNN.json·life/sNN.json·region/onbid.json 대신 tools/fixtures/life-data.json(엔진 newapis.py·life.py 실제 출력 일부) */
+const ALIFE = require('../../assets/asst-life.js');
+try { const LF = JSON.parse(read('tools/fixtures/life-data.json')); ALIFE.setFetch(async u => { const m = /data\/(kcost|life)\/(\w+)\.json/.exec(u); if (m) return (LF[m[1]] || {})[m[2]] || null; return /region\/onbid\.json/.test(u) ? LF.onbid || null : null; }); } catch (e) { /* 자료 없으면 관리비·공매 문항은 '자료 없음' */ }
 /* 가까운 지하철역(cases-station.json, engine 44 문서 72번): 공개 poi/sNN.json·sNN_xy.json 대신 tools/fixtures/station-near.json(엔진 content_kit poi 실제 출력 일부 — 부산·대구·대전) */
 const STN = require('../../assets/station-near.js');
 const STNE = (() => { try {
@@ -137,6 +140,23 @@ async function converse(texts, E) {
           push(textOf({ head: SA.card.head, ex: SA.card.ex, nums: SA.card.nums }).join(' ')); push(SA.card.asOf || ''); push('출처: ' + STN.SRC.t);
           if (SA.list && SA.list.length) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('near_station'); }
           (SA.links || []).forEach(l => rec.links.push(l.href));
+          ST = null; continue;
+        }
+      }
+    }
+    /* ⓪-4 관리비·대형마트·공매(화면 guide.js 와 같은 순서 — 동네 통계 다음, 혼합 경로보다 먼저): assets/asst-life.js */
+    {
+      const lfQ = rec.lfPend && (!ST || ST.done) && t.length <= 30 ? `${t} ${rec.lfPend}` : t;
+      rec.lfPend = '';
+      if ((!ST || ST.done) && ALIFE.topicOf(lfQ)) {
+        const E0 = envOf();
+        const LA = await ALIFE.answer(lfQ, { G, ctx, A: AC, findDanji: E0.findDanji });
+        if (LA && LA.ask) { rec.routes.push('life'); if (!rec.route) rec.route = 'life'; push(LA.ask.t + ' ' + LA.ask.why); rec.asks.push(LA.ask.key); rec.askN++; rec.lfPend = LA.ask.key === 'pick' ? '' : lfQ; ST = null; continue; }
+        if (LA && LA.card) {
+          rec.routes.push('life'); if (!rec.route) rec.route = 'life';
+          push(textOf({ head: LA.card.head, ex: LA.card.ex, nums: LA.card.nums, ex2: LA.card.ex2 }).join(' ')); push(LA.card.asOf || '');
+          if (LA.card.asOf) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('life_' + LA.topic); }
+          (LA.links || []).forEach(l => rec.links.push(l.href));
           ST = null; continue;
         }
       }

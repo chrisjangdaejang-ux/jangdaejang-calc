@@ -56,9 +56,10 @@
 <script src="../assets/strength.js?v=6"></script>
 <script src="../assets/conf.js?v=4"></script>
 <script src="../assets/result.js?v=1"></script>
-<script src="../assets/life-view.js?v=4"></script>
+<script src="../assets/life-view.js?v=5"></script>
 <script src="../assets/station-near.js?v=1"></script>
 <script src="../assets/fac-view.js?v=1"></script>
+<script src="../assets/kcost-view.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/mine-core.js?v=25"></script>
 <script src="../assets/check-core.js?v=1"></script>
@@ -738,6 +739,7 @@ function render(d, map, units){
 
   <div class="panel" id="fxSec" hidden></div>
 
+  <div class="panel" id="kcSec" hidden></div>
   <div class="panel" id="facSec" hidden></div>
 
   <div class="panel" id="stnSec" hidden></div>
@@ -782,6 +784,7 @@ function render(d, map, units){
   if (window.JDJ_CONF) JDJ_CONF.css();
   fillStn(d);
   fillLife(d);
+  fillKc(d, u[4]);
   fillFac(d);
   fillFx(f, d);
   CUR.ht = HT;
@@ -805,6 +808,22 @@ function render(d, map, units){
     head:'<h2>이 지역에 영향을 주는 정책<small>이 단지가 있는 ' + esc(sggName(d.code) + ' ' + d.dong) + '에 적용 중이거나 국회에서 논의 중인 정책이에요</small></h2>'}).catch(e => console.warn('policy', e));
   if (window.JDJDev && !(NARON && DEVP)) JDJDev.mount($('devSec'), {code:d.code, dong:d.dong, jibun:d.jibun, apt:d.apt, sggName,
     head:'<h2>주변 개발사업<small>서울시·국토부 등 공식 원문으로 확인한 사업만, 이 단지에서 가까운 순이에요</small></h2>'}).catch(e => console.warn('devproj', e));
+}
+
+/* 관리비(assets/kcost-view.js, 공개 data/kcost/{시·도}.json — K-apt 공개 관리비, engine 44 문서 78번): 핵심 숫자 한 줄 + 더 보기, 없으면 칸 전체를 숨김 */
+function fillKc(d, area){
+  const el = $('kcSec'); if (!el || !window.JDJ_KCOST) return;
+  el.hidden = true; el.innerHTML = '';
+  const sd = S.sd, key = S.dkey;
+  JDJ_KCOST.load(DATA, sd).then(F => {
+    if (!F || S.sd !== sd || S.dkey !== key) return;
+    const o = JDJ_KCOST.unit(F, [d.code, d.dong, d.jibun].join('|'), d.apt), L = JDJ_KCOST.line(o, area);
+    if (!L) return;
+    JDJ_KCOST.css();
+    el.innerHTML = `<h2>관리비<small>관리사무소가 K-apt 에 공개한 금액으로 어림했어요</small></h2><p style="margin:6px 0 0;font-size:20px;font-weight:800">${esc(L.v)}</p><p class="basis" style="margin-top:2px">${esc(L.s)}</p>`
+      + `<details class="jkc-more"><summary>더 보기</summary>${JDJ_KCOST.html(o, F, area, sggName(d.code))}</details>`;
+    el.hidden = false;
+  });
 }
 
 /* 단지 시설(assets/fac-view.js, 공개 data/fac/{시·도}.json) — 관리사무소가 K-apt 에 등록한 자료, 없으면 칸 전체를 숨김 */
