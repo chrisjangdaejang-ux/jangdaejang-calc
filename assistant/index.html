@@ -283,7 +283,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
 <body>
 <header class="top">
   <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
-  <button type="button" class="badge plain" id="todayTalk" disabled aria-label="오늘 받은 소식 처음부터 보기">내 비서</button>
+  <button type="button" class="badge plain" id="todayTalk" disabled aria-label="오늘 받은 소식 첫 소식부터 보기">내 비서</button>
 </header>
 
 <main class="wrap" id="app">
@@ -648,7 +648,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
     var b=$('todayTalk');if(!b||!CHAT)return;
     var n=todayEntries(CHAT.log(),TODAY).count;
     b.textContent=n?'오늘 톡 '+n+'개':'내 비서';b.disabled=!n;
-    b.setAttribute('aria-label',n?'오늘 받은 톡 '+n+'개 처음부터 보기':'내 비서');
+    b.setAttribute('aria-label',n?'오늘 받은 톡 '+n+'개 첫 소식부터 보기':'내 비서');
   }
   function showTodayTalk(){
     if(!CHAT)return false;
@@ -873,7 +873,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
       if(!items.count&&p.m)CHAT.push([{who:'bot',am:p.m,id:id,push:1}]);
       if(items.count)p.title='내 비서 · 오늘 톡 '+items.count+'개';
       var url = location.pathname + location.search + '#m=' + encodeURIComponent(id);
-      return within(PUSH.test(p.title, p.body, url), 8000).then(function(r){$('pushMsg').textContent=r.ok?'이 기기에 시험 톡을 띄웠어요. 누르면 오늘 소식 처음부터 보여요.':WHY[r.why]||WHY.server;});
+      return within(PUSH.test(p.title, p.body, url), 8000).then(function(r){$('pushMsg').textContent=r.ok?'이 기기에 시험 톡을 띄웠어요. 누르면 오늘 소식을 첫 소식부터 보여 줘요.':WHY[r.why]||WHY.server;});
     }).catch(function(){$('pushMsg').textContent='시험 알림 자료를 확인하지 못했어요.';});
   });
 
@@ -903,7 +903,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
     var id = TH.hashId(location.hash); if (!id || id === goneTo) return;
     T('asst_open', { v: 'push' });
     if (showTodayTalk()) { goneTo=id; return; }
-    goMsg(id);
+    if (!goMsg(id)) bottom();
   }
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {}; if (d.t !== 'jdj-asst-open') return;
