@@ -604,10 +604,10 @@ body{background:var(--a-bg)}
      오늘 새 아침 소식이 있으면(오늘 첫인사 뒤에 아직 내가 말을 걸지 않았으면) 첫인사(날짜 구분선)가 화면 맨 위. 아니면 마지막 대화.
      예전 대화는 위로 올려야 보여요(날짜 구분선). 알림을 눌러 들어와도 같아요. 자료 계산이 끝나기 전(READY 전)엔 계산 중 생기는 줄 때문에 아래로 내려가지 않게 */
   var READY = false, WANT = false;
-  function anchorEl() {
+  function anchorEl(force) {
     var log = document.querySelector('#chat .gch-log'); if (!log) return null;
     var h = log.querySelector('[data-mid="hello@' + TODAY + '"]'); if (!h || h.querySelector('.hi0')) return null;   // 새 소식이 없던 날 인사는 기준점 아님
-    for (var n = h.nextElementSibling; n; n = n.nextElementSibling) if (n.matches('.gb.me') || n.querySelector('.gb.me')) return null;
+    if (!force) for (var n = h.nextElementSibling; n; n = n.nextElementSibling) if (n.matches('.gb.me') || n.querySelector('.gb.me')) return null;
     var p = h.previousElementSibling;
     return p && p.classList.contains('gday') ? p : h;
   }
@@ -626,7 +626,7 @@ body{background:var(--a-bg)}
   function firstView(hid) {
     READY = true;
     if (entryInteracted && !hid) return;
-    var a = anchorEl(); if (a) { jump(a); return; }
+    var a = anchorEl(!!hid); if (a) { jump(a); return; }
     if (hid && goMsg(hid)) return;
     bottom();
   }
@@ -852,12 +852,12 @@ body{background:var(--a-bg)}
   function fromHash() {
     var id = TH.hashId(location.hash); if (!id || id === goneTo) return;
     T('asst_open', { v: 'push' });
-    var a = anchorEl(); if (a) { jump(a); goneTo = id; return; }
+    var a = anchorEl(true); if (a) { jump(a); goneTo = id; return; }
     if (!goMsg(id)) bottom();
   }
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {}; if (d.t !== 'jdj-asst-open') return;
-    takeInbox().then(function () { WANT = true; var a = anchorEl(); if (a) jump(a); else if (!goMsg(d.m)) bottom(); });
+    takeInbox().then(function () { WANT = false; var a = anchorEl(true); if (a) jump(a); else if (!goMsg(d.m)) bottom(); });
   });
   window.addEventListener('hashchange', function () { goneTo = ''; fromHash(); });
 
@@ -916,10 +916,12 @@ body{background:var(--a-bg)}
   function pinMine(L) {
     var b = BASE; if (!b || !b.apt) return L;
     var pick = [], take = function (f) { var x = L.filter(function (m) { return pick.indexOf(m) < 0 && f(m); })[0]; if (x) pick.push(x); };
+    take(function (m) { return m.tag === '집예보 분석'; });
     take(function (m) { return m.kind === 'hot'; });
     take(function (m) { return m.kind === 'deal' && m.ty === 'sim'; });
-    if (pick.length < 2 || pick[pick.length - 1].kind === 'hot') take(function (m) { return (m.kind === 'hi' || m.kind === 'trade') && String(m.head || '').indexOf(b.apt) >= 0; });
+    if (!pick.some(function (m) { return m.kind === 'deal'; })) take(function (m) { return (m.kind === 'hi' || m.kind === 'trade') && String(m.head || '').indexOf(b.apt) >= 0; });
     take(function (m) { return m.kind === 'tax'; });
+    if (pick.length > 3) { var hot = pick.findIndex(function(m){return m.kind === 'hot';}); if (hot>=0) pick.splice(hot,1); }
     return pick.length >= 2 ? pick.concat(L.filter(function (m) { return pick.indexOf(m) < 0; })) : L;
   }
   function shortApt(n) { n = String(n || '').replace(/아파트$/, '').trim(); return n.length > 3 ? n.replace(/^잠실/, '') : n; }
@@ -1013,7 +1015,7 @@ body{background:var(--a-bg)}
       if (up) { CHAT.sortByTime ? CHAT.sortByTime() : 0; CHAT.repaint(true); log = CHAT.log(); }
       var fresh = MSGS.filter(function (m) { var k = A.msgKey(m, TODAY); return !TH.has(log, k) && !seenOk(k); });
       /* 아침 소식 순서(대표 12/7): ① 전국 핫이슈 ② 눈에 띄는 거래 ③ 내 관심 단지·지역 ④ 금리·청약 — ①②가 있으면 ③까지 '더 보기'에 숨지 않게 */
-      var TOPN = Math.min(3, 1 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax'; }).length);   // 짧게(대표 12/7 09:10 '첫 화면 글자 250자 이하'): 소식 말풍선 최대 3개, 나머지는 '소식 n개 더 보기'로 접기
+      var TOPN = Math.min(3, 1 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax' || m.tag === '집예보 분석'; }).length);   // 짧게(대표 12/7 09:10 '첫 화면 글자 250자 이하'): 소식 말풍선 최대 3개, 나머지는 '소식 n개 더 보기'로 접기
       var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), TOPN, TS.meta);
       if (rows.length) {
         /* 사람처럼 짧은 첫인사 → 소식 말풍선(하나에 한 가지) → 마지막은 질문 말풍선 + 질문 단추 2~3개 — 대표 12/7 09:10 */
