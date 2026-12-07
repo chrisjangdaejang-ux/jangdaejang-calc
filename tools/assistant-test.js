@@ -337,7 +337,7 @@ check('서비스 워커: 이미 열린 내 비서 창이 있으면 그 창을 �
 check('화면: #m 로 열면 그 메시지로 옮기고 잠깐 강조 · 없으면 맨 아래로 · 알림 메시지는 대화 줄에 남김', /function goMsg\(id\)/.test(page) && /classList\.add\('flash'\)/.test(page) && /if \(!goMsg\(id\)\) bottom\(\)/.test(page) && /TH\.inboxTake\(\)/.test(page) && /addEventListener\('message'/.test(page) && /data-mid=/.test(gjs));
 check('화면: 시험 알림도 대화 줄에 메시지를 남기고 그 메시지 주소로', /'#m=' \+ encodeURIComponent\(id\)/.test(page) && /PUSH\.test\(p\.title, p\.body, url\)/.test(page) && /data: \{ u: url \|\|/.test(apSrc));
 /* 하나의 대화창 */
-check('하나의 대화창: 비서 메시지·질문·답이 같은 대화 줄(store·render·날짜 구분선) · 옆 창 아님', /days: true, store: store, render: render/.test(page) && /CHAT\.push\(rows\)/.test(page) && /class="gday"/.test(gjs) && !/pre: pre/.test(page));
+check('하나의 대화창: 비서 메시지·질문·답이 같은 대화 줄(store·render·날짜 구분선) · 옆 창 아님', /days: true, store: store, render: render/.test(page) && /CHAT\.push\(rows(, true)?\)/.test(page) && /class="gday"/.test(gjs) && !/pre: pre/.test(page));
 check('길잡이 다른 화면은 그대로(옵션 없으면 기록 키 jdj_guide_chat·[처음부터]·[양식으로 보기])', /CK = 'jdj_guide_chat'/.test(gjs) && /o\.noTools \? '' : '<a href="#" data-form="1">양식으로 보기<\/a><button type="button" data-reset="1">처음부터<\/button>'/.test(gjs));
 /* 금지 단어 */
 {

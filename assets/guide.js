@@ -1205,7 +1205,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     start0();
     warm();
     return { repaint: paint, send,
-      push(list) { (list || []).forEach(m => { if (m) LOG.push(Object.assign({ id: uid(), at: Date.now() }, m)); }); save(); paint(); },
+      push(list, noScroll) { (list || []).forEach(m => { if (m) LOG.push(Object.assign({ id: uid(), at: Date.now() }, m)); }); save(); paint(noScroll === true); },
       clear() { ST = null; LOG = []; save(); start0(); },
       log: () => LOG.slice(), find: id => LOG.find(m => m && m.id === id) || null, state: () => ST };
   }
