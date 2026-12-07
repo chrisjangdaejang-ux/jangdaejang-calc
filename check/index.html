@@ -117,6 +117,10 @@ h1{font-size:clamp(26px,6.2vw,38px);margin:6px 0 8px;letter-spacing:-.6px;line-h
 .ckbtn{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
 #res,.hd{scroll-margin-top:72px}
 .loading{padding:20px;text-align:center;color:var(--sub2)}
+/* 결과 먼저(engine #49 화면 배열 원칙): 평가 결과가 나오면 소개·종류·입력 칸을 접고 입력 요약 한 줄 + [조건 바꾸기]·[다른 매물] */
+body.rtop #app>h1,body.rtop #app>.lead,body.rtop #tps,body.rtop #inBox,body.rtop #formBox{display:none}
+.ckSum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:14.5px;color:var(--sub2);line-height:1.5}.ckSum[hidden]{display:none}
+.ckSum span{flex:1 1 180px;min-width:0}@media(max-width:560px){.ckSum span{flex-basis:100%}}.ckSum button{font:inherit;font-size:14.5px;font-weight:700;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--text);cursor:pointer}
 @media(max-width:420px){.wrap{padding:18px 14px 60px}.sec,.hd{padding:14px 13px}.kv{grid-template-columns:1fr;gap:0 0}.kv dt{margin-top:6px}}
 </style>
 </head>
@@ -174,6 +178,7 @@ h1{font-size:clamp(26px,6.2vw,38px);margin:6px 0 8px;letter-spacing:-.6px;line-h
     </div>
   </section>
 
+  <div class="ckSum" id="ckSum" hidden><span id="ckSumT"></span><button type="button" id="ckEdit">조건 바꾸기</button><button type="button" id="ckNew">다른 매물</button></div>
   <section id="res" aria-live="polite"></section>
 
   <section class="sec" id="seenSec" aria-labelledby="seenT">
@@ -222,7 +227,7 @@ function setType(t, keep) {
   $('dqL').textContent = t === 'offi' ? '오피스텔 이름 또는 동' : t === 'villa' ? '빌라 이름 또는 동' : '단지 이름';
   $('dq').placeholder = t === 'offi' ? '예: 센트럴푸르지오시티 · 역삼동' : t === 'villa' ? '예: 꿈꾸지오 · 개포동' : '예: 헬리오시티';
   $('ptxt').placeholder = t === 'comm' ? '예: 역삼동 1층 상가 전용 45㎡ 매매 9억 · 보증금 5천 월세 300' : t === 'land' ? '예: 용인시 처인구 포곡읍 임야 330㎡ 1억 2천' : '예: 래미안○○ 84㎡ 12/25층 매매 12억 5,000\n중개사무소 문자·매물 앱 설명을 그대로 붙여 넣어 주세요.';
-  $('dres').innerHTML = ''; $('formBox').hidden = true; if (!keep) $('res').innerHTML = '';
+  $('dres').innerHTML = ''; $('formBox').hidden = true; if (!keep) { $('res').innerHTML = ''; if ($('ckSum')) showTop(false); }
   if (t === 'comm' || t === 'land') setMode('pick'); else setMode(S.mode);
   if (!apt) fillRegion();
 }
@@ -777,8 +782,21 @@ function afterRender(base, o, r) {
   }
   if ($('cardBtn')) $('cardBtn').onclick = () => makeCard(base, o, r).catch(() => { $('cardPrev').textContent = '카드를 만들지 못했어요.'; });
   S.item = null;
-  $('res').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('ckSumT').textContent = sumText(base, o);
+  showTop(true);
 }
+/* 결과 먼저: 입력 요약 한 줄(무엇을 얼마에 넣었는지) — 같은 숫자를 결과와 두 번 크게 쓰지 않게 작은 글씨 한 줄 */
+function sumText(base, o) {
+  const pr = o.kind === 'wolse' ? `월세 보증금 ${won(o.deposit || 0)} · 월 ${won(o.rent || 0)}` : `${o.kind === 'jeonse' ? '전세' : '매매'} ${won(o.price || 0)}`;
+  const ar = base.area > 0 ? `${Math.round(base.area * 10) / 10}㎡` : '';
+  return [base.apt, ar, pr].filter(Boolean).join(' · ');
+}
+function showTop(on) {
+  document.body.classList.toggle('rtop', !!on); $('ckSum').hidden = !on;
+  if (on) window.scrollTo(0, 0);
+}
+$('ckEdit').addEventListener('click', () => { showTop(false); $('formBox').scrollIntoView({ block: 'start' }); });
+$('ckNew').addEventListener('click', () => { showTop(false); $('res').innerHTML = ''; $('formBox').hidden = true; window.scrollTo(0, 0); const f = S.mode === 'paste' ? $('ptxt') : $('dq'); if (f && !f.closest('[hidden]')) f.focus(); });
 
 /* ───────── 평가 카드(PNG, 이 기기 안 canvas) ───────── */
 async function makeCard(base, o, r) {
