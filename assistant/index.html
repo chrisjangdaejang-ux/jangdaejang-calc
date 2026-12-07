@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="3">
+<meta name="jdj-asst-v" content="4">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
 <title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -31,7 +31,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=16"></script>
+<script src="../assets/assistant-core.js?v=17"></script>
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=2"></script>
@@ -59,15 +59,16 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=28"></script>
-<script src="../assets/guide.js?v=43"></script>
-<script src="../assets/llm-gateway.js?v=6"></script>
+<script src="../assets/guide.js?v=44"></script>
+<script src="../assets/llm-gateway.js?v=7"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=10"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=9"></script>
+<script src="../assets/assistant-hybrid.js?v=10"></script>
+<script src="../assets/asst-card.js?v=1"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -244,7 +245,15 @@ body .top{background-color:#FFFFFF;color:#191F28}
 .nb:before{content:'';position:absolute;left:5px;top:10px;bottom:10px;width:3.5px;border-radius:3px;background:var(--kc,var(--k-my))}
 .nb .cr{display:flex;align-items:center;gap:6px;min-width:0}
 .nb .ck{flex:none;font-size:12px;font-weight:900;border-radius:6px;padding:2px 7px;color:var(--kc);background:var(--kb)}
-.nb .ct{font-size:15.5px;font-weight:800;color:var(--a-tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;letter-spacing:-.2px}
+.nb .ct{font-size:15.5px;font-weight:800;color:var(--a-tx);white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-width:0;letter-spacing:-.2px;word-break:keep-all;line-height:1.35}
+.bars{display:grid;gap:6px;margin:8px 0 2px}.bars .br{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;font-size:13px}.bars .bt{grid-column:1 / -1}.bars .bl{color:var(--a-tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars .bl small{color:var(--a-sub)}.bars .bt{height:10px;background:var(--a-line);border-radius:6px;overflow:hidden}.bars .bt i{display:block;height:100%;background:#8E80FF;border-radius:6px}.bars .br.me .bt i{background:#B4231A}.bars b{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nb .tg.few{color:#9A3F00;background:#FFEBD6}.nb .tg.rel{color:var(--k-plan);background:var(--k-plan-b)}
+#chat .arow .gb.bot.atyp{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:9px 14px;white-space:normal;font-size:15px;font-weight:700}
+.atyp .dots{display:inline-flex;gap:4px}.atyp .dots i{width:6px;height:6px;border-radius:50%;background:var(--a-nm);opacity:.25;animation:adot 1.2s infinite}.atyp .dots i:nth-child(2){animation-delay:.2s}.atyp .dots i:nth-child(3){animation-delay:.4s}
+@keyframes adot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}@media(prefers-reduced-motion:reduce){.atyp .dots i{animation:none;opacity:.6}}
+.atyp .st{flex-basis:100%;font-size:13px;font-weight:600;color:var(--a-sub)}
+#chat .arow .gb.bot.hy-a{padding:10px 14px}
+.sdark{display:flex;gap:8px;align-items:flex-start;margin:4px 0 8px;padding:9px 12px;border-radius:12px;background:#FFF7E6;border:1px solid #F5C77E;color:#5C3B00;font-size:13.5px;line-height:1.5}.sdark b{font-weight:800}.sdark button{flex:none;font:inherit;font-size:13px;font-weight:800;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid #D9A548;background:#fff;color:#5C3B00;cursor:pointer}
 .nb .cn{display:flex;align-items:baseline;gap:8px;margin-top:3px;flex-wrap:wrap;padding-right:64px;min-height:28px}
 .nb .nv{font-size:22px;line-height:1.25;font-weight:900;color:var(--a-num);font-variant-numeric:tabular-nums;letter-spacing:-.4px}
 .nb .nv.sm{font-size:17.5px}.nb .nv{white-space:nowrap}
@@ -433,6 +442,25 @@ html body.gchat-on .jtab{display:flex!important}
      예전에 저장된 소식(짧은 제목이 없는 것 — 알림으로 먼저 들어온 것 포함)도 그릴 때 같은 모양으로(assistant-core brief) */
   var BOTNM = (window.JDJ_SITE && window.JDJ_SITE.SITE_NAME) ? window.JDJ_SITE.SITE_NAME + ' 비서' : '내 비서';   // 서비스 이름은 config SITE_NAME(화면에 하드코딩 없음)
   var AVT = '<span class="av" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="60" r="6" fill="#4338CA"/><circle cx="78" cy="24" r="7" fill="#5EEAD4"/></svg></span>';
+  var ACARD = window.JDJ_ACARD || null;
+  /** 표본 꼬리표: 새 카드는 few, 예전에 저장된 기간 비교 카드는 본문 건수로(assets/asst-card.js facts) */
+  function fewOf(m) { if (m.few != null) return m.few; var f = ACARD && m.tag === '자체 분석' ? ACARD.facts(m) : null; return f && f.few ? f.few : ''; }
+  var TYPS = { card: ['보낸 소식 카드 확인 중', '실거래 자료 확인 중', '같은 동네 흐름 비교 중', '전세·금리 확인 중', '주변 계획 살펴보는 중'], '': ['질문 이해하는 중', '공개 자료 찾는 중', '계산 도구로 확인 중', '답 정리하는 중'] };
+  function typStages(k) { return TYPS[k] || TYPS['']; }
+  /* 단계 문구 바꾸기: 화면에 준비 표시가 있는 동안 2.5초마다 다음 단계(실제 AI 경로는 부르는 도구 이름 — assistant-hybrid JDJ_ASTAGE), 10초 넘으면 '조금만 더 걸려요' */
+  var TYP = { t0: 0, i: 0, live: '' };
+  window.JDJ_ASTAGE = function (s) { TYP.live = String(s || ''); try { typTick(true); } catch (e) {} };
+  function typStop() { if (TYP.iv) { clearInterval(TYP.iv); TYP.iv = 0; } TYP.t0 = 0; TYP.i = 0; TYP.live = ''; }
+  function typStart() { if (!TYP.iv && typeof setInterval === 'function') TYP.iv = setInterval(function () { try { typTick(false); } catch (e) { typStop(); } }, 2500); }
+  function typTick(now) {
+    if (typeof document === 'undefined' || !document.querySelector) { typStop(); return; }
+    var el = document.querySelector('#chat .atyp'); if (!el) { typStop(); return; }
+    if (!TYP.t0) { TYP.t0 = Date.now(); TYP.i = 0; }
+    var L = typStages(el.getAttribute('data-k') || ''); if (!now) TYP.i++;
+    var st = el.querySelector('.st'); if (!st) return;
+    var txt = TYP.live || L[Math.min(TYP.i, L.length - 1)];
+    st.textContent = txt + (Date.now() - TYP.t0 > 10000 ? ' · 조금만 더 걸려요' : '');
+  }
   function dk(at) { return new Date((+at || Date.now()) + 9 * 3600e3).toISOString().slice(0, 10); }
   function contOf(i, L) { var p = L && i > 0 ? L[i - 1] : null, m = L && L[i]; return !!(p && m && p.who === 'bot' && !p.typing && dk(p.at) === dk(m.at)); }
   function row(inner, cont) { return '<div class="arow' + (cont ? ' cont' : '') + '">' + AVT + '<div class="col">' + (cont ? '' : '<span class="nm">' + esc(BOTNM) + '</span>') + inner + '</div></div>'; }
@@ -440,7 +468,12 @@ html body.gchat-on .jtab{display:flex!important}
   var KC = { hot: ['k-hot', '이슈'], deal: ['k-deal', '거래'], tax: ['k-tax', '세금'], rate: ['k-rate', '금리'], rone: ['k-rate', '지수'], policy: ['k-rate', '발표'], cy: ['k-cy', '청약'], plan: ['k-plan', '일정'],
     hi: ['k-hot', '신고가'], trade: ['k-my', '새 거래'], rent: ['k-my', '전세'], gap: ['k-my', '비교'], today: ['k-my', '내 지역'], insight: ['k-my', '시장 흐름'], brief: ['k-my', '브리핑'], fail: ['k-etc', '자료 없음'], hold: ['k-etc', '자료 확인 중'] };
   function askBtns(ask) {
-    return (ask || []).map(function (q) { return q[0].charAt(0) === '!' ? '<button type="button" class="p" data-tbadd="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : q[0].charAt(0) === '#' ? '<button type="button" data-open="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('');
+    return (ask || []).map(function (q) { return q[0].charAt(0) === '+' ? '<button type="button" data-plan="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : q[0].charAt(0) === '!' ? '<button type="button" class="p" data-tbadd="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : q[0].charAt(0) === '#' ? '<button type="button" data-open="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('');
+  }
+  /** 막대 비교(분양가 어림 vs 같은 동 실거래) — 가장 큰 값 = 100%, 값은 글자로도 */
+  function barsHtml(B) {
+    var mx = Math.max.apply(null, B.map(function (b) { return +b.v || 0; })) || 1;
+    return '<div class="bars" role="list">' + B.map(function (b) { return '<div class="br' + (b.me ? ' me' : '') + '" role="listitem"><span class="bl">' + esc(b.t) + (b.n ? ' <small>(' + b.n + '건)</small>' : '') + '</span><b>' + esc(A.won(Math.round((+b.v || 0) / 100) * 100)) + '</b><span class="bt"><i style="width:' + Math.max(4, Math.round((+b.v || 0) / mx * 100)) + '%"></i></span></div>'; }).join('') + '</div>';
   }
   function nbHtml(m0, push, cont) { return row(nbBubble(m0, push), cont); }
   function nbBubble(m0, push) {
@@ -455,14 +488,15 @@ html body.gchat-on .jtab{display:flex!important}
     var inner = (m.head && m.head !== short ? '<h3 style="font-size:15px;margin:2px 0 4px">' + esc(m.head) + '</h3>' : '')
       + (m.body ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')
       + (m.list && m.list.length ? '<ul class="tbl">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
-      + (m.nums && m.nums.length > 1 ? '<div class="mn">' + m.nums.map(function (n) { return '<div><small>' + esc(n.k) + '</small><b>' + esc(n.v) + '</b></div>'; }).join('') + '</div>' : '')
+      + (m.bars && m.bars.length > 1 ? barsHtml(m.bars) : '')
+      + (m.nums && m.nums.length > 1 && !(m.bars && m.bars.length > 1) ? '<div class="mn">' + m.nums.map(function (n) { return '<div><small>' + esc(n.k) + '</small><b>' + esc(n.v) + '</b></div>'; }).join('') + '</div>' : '')
       + (m.why && !/직접 연결은 확인되지/.test(m.why) ? '<p class="rwhy"><b>나와 관련된 이유</b> · ' + esc(m.why) + '</p>' : '')   // '직접 연결 없음'은 꼬리표(전국 흐름 등)로 이미 보여 줌 — 반복하지 않음(ChatGPT PR #48)
       + (m.tip ? '<p class="tip"><b>' + (/^주의할 점/.test(m.tip) ? '' : '이렇게 해 보세요 · ') + '</b>' + esc(m.tip) + '</p>' : '')
       + (m.at ? '<span class="at">기준: ' + esc(m.at) + '</span>' : '')
       + (m.numSrc ? '<span class="at">' + esc(m.numSrc) + '</span>' : '')
-      + ((m.links && m.links.length) || (m.ask && m.ask.length) ? '<div class="ac">' + (m.links || []).map(function (l, i) { return '<a class="' + (i === 0 ? 'p' : '') + '" href="' + esc(href(l.href)) + '"' + (l.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(l.t) + (l.ext ? ' ↗' : ' ›') + '</a>'; }).join('') + askBtns(m.ask) + '</div>' : '');
+      + ((m.links && m.links.length) || (m.ask && m.ask.length) ? '<div class="ac">' + (m.links || []).map(function (l, i) { return '<a class="' + (i === 0 ? 'p' : '') + '" href="' + esc(href(l.href)) + '"' + (l.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(l.t) + (l.ext ? ' ↗' : ' ›') + '</a>'; }).join('') + askBtns((m.ask || []).map(function (q) { return ACARD ? ACARD.fixAsk(q, m) : q; })) + '</div>' : '');
     return ('<div class="gb bot am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
-      + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + '</div>'
+      + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + (m.rel ? '<span class="tg rel">' + esc(m.rel) + '</span>' : '') + (fewOf(m) ? '<span class="tg few">' + esc(fewOf(m)) + '</span>' : '') + '</div>'
       + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
       + (inner ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
@@ -491,9 +525,9 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.gone || (m.hello && /따로 챙길 새 소식이 없어요/.test(m.t || ''))) return '';
     var cont = contOf(i, L);
     if (m.am) return nbHtml(m.am, m.push, cont);
-    if (m.qrow) return row('<div class="gb bot ask2">' + esc(m.qt || ASKQ) + '</div><div class="qs2" role="group" aria-label="이어서 물어보기">' + m.qrow.map(function (q) { return '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>', cont);
+    if (m.qrow) return row('<div class="gb bot ask2">' + esc(m.qt || ASKQ) + '</div><div class="qs2" role="group" aria-label="이어서 물어보기">' + m.qrow.map(function (q) { return ACARD ? ACARD.fixAsk(q, null) : q; }).map(function (q) { return '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>', cont);
     if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
-    if (m.hy) return HYB ? HYB.html(m.hy, { esc: esc, href: href }) : null;
+    if (m.hy) { var hh = HYB ? HYB.html(m.hy, { esc: esc, href: href, row: 1 }) : null; return hh ? row(hh, cont) : hh; }   // 실제 AI·혼합 답도 얼굴 + 말풍선(대표 12/8 — 예전 전체 폭 '내 비서' 카드 없앰)
     /* 접힌 나머지 소식: 펼치면 같은 소식 말풍선(제목·숫자·[더 보기] 안 설명·출처·단추) — 예전에 저장된 제목만 있는 것은 제목 줄 */
     if (m.more) return row('<div class="gb bot am mr"><details class="more"><summary>소식 ' + m.more.length + '개 더 보기</summary><div class="morebody">' + m.more.map(function (x) { return x.kind ? nbBubble(x, false) : '<p class="bd">' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</p>'; }).join('') + '</div></details></div>', cont);
     if (m.hello) return row('<div class="gb bot hi' + (m.n === 0 ? ' hi0' : '') + '">' + esc(m.t) + '</div>', false);   // 첫인사는 늘 얼굴·이름과 함께
@@ -510,7 +544,9 @@ html body.gchat-on .jtab{display:flex!important}
         + (on ? '<span class="ok">챙겨 둘게요 ✓ 내 일정에 넣었어요' + (consent() === 'on' ? '' : ' · 휴대폰 알림까지 받으려면 [맞춤 소식 받기]를 눌러 주세요') + '</span>'
           : '<div class="ac"><button type="button" class="p" data-care="' + esc(m.id) + '">챙겨 줘</button><button type="button" data-open="plans">내 일정 보기</button></div>') + '</div>', cont);
     }
-    if (m.typing) return row('<div class="gb bot" aria-label="답을 만드는 중">' + esc(m.t || '…') + '</div>', cont);
+    /* 답 준비 표시(대표 12/8 08:07): 얼굴 + '답을 준비하고 있어요' + 움직이는 점 3개 + 단계 문구(실제 부르는 도구 기준, 2~3초마다), 10초 넘으면 '조금만 더 걸려요' */
+    if (m.typing) typStart();
+    if (m.typing) return row('<div class="gb bot atyp" role="status" aria-live="polite" data-k="' + esc(m.stage || '') + '"><span class="tt">답을 준비하고 있어요</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="st">' + esc(typStages(m.stage)[0]) + '</small></div>', cont);
     /* 길잡이의 글 답(계산 카드가 아닌 말)도 같은 얼굴·말풍선으로 */
     if (m.who === 'bot' && !m.card && !m.typing && m.t != null && m.t !== '') {
       var last = L && i === L.length - 1;
@@ -572,12 +608,36 @@ html body.gchat-on .jtab{display:flex!important}
     return FUTP || (FUTP = Promise.all([J(SITE + 'data/plans/future-plans.json'), J(SITE + 'data/plans/station-prices.json')]).then(function (a) { HYE.future.D = a[0]; HYE.future.SP = a[1]; if (!a[0]) FUTP = null; }));
   }
   function hybrid(t, info) {
+    TYP.live = '';
     return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return HY.handle(t, TS.meta.hy || null, info); }).then(function (r) {
       if (r && r.hst) TS.meta.hy = r.hst;
       if (r && r.fallback) T('asst_hy', { v: 'fb', why: String(r.fallback).slice(0, 20) }); else if (r && r.msgs) T('asst_hy', { v: 'ok', live: r.trace && r.trace.live ? 1 : 0 });
       if (r && r.msgs && $('llmSt')) { var lv = !!(r.trace && r.trace.live); $('llmSt').textContent = lv ? '실제 AI 연결됨' + (r.trace.model ? ' · ' + r.trace.model : '') : '시험 응답'; $('llmSt').className = 'llmst' + (lv ? ' on' : ''); }
       return r && r.msgs ? r : null;
     }).catch(function () { return null; });
+  }
+
+  /* ---------- 방금 보낸 소식 카드 이어 묻기(대표 12/8 07:52 — assets/asst-card.js, 공개 자료 계산만·비용 0원) ----------
+     카드의 지역코드·동·단지·평형·기간으로 바로 답: 실거래(price)·전월세(rent)·구 브리핑(m30·동 흐름)·동네 통계·미래 계획·금리 */
+  var CTXU = {}, CTXR = {}, CTXB = {}, CXY = {}, CFUT = null;
+  function ctxEnv() {
+    var FCo = window.JDJ_FUT_CORE || null;
+    if (FCo && !CFUT) CFUT = Promise.all([J(SITE + 'data/plans/future-plans.json')]).then(function (a) { return a[0]; });
+    return (CFUT || Promise.resolve(null)).then(function (FD) {
+      return { today: TODAY, rate: M && M.rate || null, RSTAT: window.JDJ_RSTAT || null, FC: FCo,
+        future: FD ? { D: FD, xyOf: function (d) { var sd2 = String(d && d.code || '').slice(0, 2); return (CXY[sd2] || (CXY[sd2] = J(SITE + 'assets/xy/' + sd2 + '.json'))).then(function (j) { var r = j && j.rows ? j.rows[d.code + '|' + d.dong + '|' + (d.jibun || '')] : null; return r && r.length >= 2 ? [r[0], r[1]] : null; }); } } : null,
+        loadUnits: function (c) { return CTXU[c] || (CTXU[c] = J(JB.DATA + 'data/price/' + c + '.json').then(function (j) { return (j && j.units) || []; })); },
+        loadRent: function (c) { return CTXR[c] || (CTXR[c] = J(JB.DATA + 'data/rent/' + c + '.json')); },
+        loadBrief: function (c) { return CTXB[c] || (CTXB[c] = J(DATA + c + '.json')); },
+        sggName: function (c) { var a = (IX && IX.areas || []).filter(function (x) { return x.g === c; })[0]; return a ? a.name : ''; },
+        danjiHref: ATL && ATL.danjiHref ? ATL.danjiHref : null,
+        findDanji: function (name) { var AK = window.JDJ_ASK; return AK ? (AK.find || AK.ask)(name).then(function (r) { var s0 = r && r.segs && (r.segs.filter(function (x) { return x.pick || (x.cands || []).length; })[0] || null); return s0 ? { pick: s0.pick, cands: s0.cands } : null; }).catch(function () { return null; }) : Promise.resolve(null); } };
+    });
+  }
+  function ctxAnswer(t, L) {
+    if (!ACARD || !ACARD.pick(L, t)) return Promise.resolve(null);
+    TYP.live = '';
+    return ctxEnv().then(function (E) { return ACARD.answer(t, L, E); }).then(function (r) { if (r) T('asst_ctx', { v: r.intent, by: r.by }); return r; }).catch(function () { return null; });
   }
 
   /* ---------- 청약 여정(engine #172 — 39 문서 2-A): 가점 계산 뒤 비서가 먼저 '당첨 가능성이 있는 단지를 알려 드릴까요? [네]' ----------
@@ -685,6 +745,7 @@ html body.gchat-on .jtab{display:flex!important}
   /* ---------- 하나의 대화창(길잡이 — 외부 AI 끔) ---------- */
   var CHAT = G && G.mountChat($('chat'), {
     hybrid: HY ? hybrid : null,
+    ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
     force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: '부동산, 무엇이든 물어보세요', scroll: scrollHook,
     greet: { t: '안녕하세요, 저는 AI 비서예요. 아파트·땅·세금·대출·청약까지 부동산 고민을 무엇이든 물어보세요 — 바로 계산해서 답해 드릴게요. 공개 자료로 계산한 숫자만 보여 드리고, 바깥으로 연락하거나 대신 신청하지는 않아요.',
       quick: [['@sell_when', '언제 팔면 좋을까'], ['@buy_when', '내 집 마련, 언제 살까'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] },
@@ -783,6 +844,9 @@ html body.gchat-on .jtab{display:flex!important}
       return;
     }
     var o = e.target.closest('[data-open]'); if (o) { openPan(o.getAttribute('data-open')); return; }
+    /* 분양 일정 알림 받기(대표 12/8): 모집공고일을 내 일정(청약)으로 — 한 달 전·일주일 전·하루 전·당일 이 대화창으로 */
+    var pb = e.target.closest('[data-plan]');
+    if (pb) { var pv = String(pb.getAttribute('data-plan') || '').split('|'); var pc = { d: pv[0], t: pv.slice(1).join('|') }; if (!planHas(pc)) { var pr = A.addPlan(plans, { d: pc.d, k: 'cy', t: pc.t, g: '', n: '' }); if (pr.full) { pb.textContent = '내 일정이 가득 찼어요'; return; } plans = pr.list; warnSave(A.savePlans(st, plans).ok); T('asst_care', { k: 'cy' }); } pb.disabled = true; pb.textContent = '챙겨 둘게요 ✓'; return; }
     var ta = e.target.closest('[data-tbadd]'); if (ta) { tbAdd({ k: ta.getAttribute('data-tbadd') }, true); ta.disabled = true; ta.textContent = '맡겼어요 ✓'; return; }
   });
 
@@ -947,7 +1011,7 @@ html body.gchat-on .jtab{display:flex!important}
           var once = function (k) { if (firstOf[k]) return false; firstOf[k] = 1; return true; };
           if (!m.kind) return 8;                                   // 예전에 저장된 제목만 있는 소식
           if (/^(fail|hold)$/.test(m.kind)) return 9;
-          if (mineOn) { if (own && once('own')) return 0; if (sim && once('sim')) return 1; if (m.kind === 'tax' && once('tax')) return 2; if (hot) return 3; if (wk) return 4; return own ? 4.5 : 5; }
+          if (mineOn) { if (own && once('own')) return 0; if (hot && m.big && once('big')) return 0.5; if (sim && once('sim')) return 1; if (m.kind === 'tax' && once('tax')) return 2; if (hot) return 3; if (wk) return 4; return own ? 4.5 : 5; }
           if (hot && once('hot')) return 0; if (own && once('own')) return 1; if (wk && once('wk')) return 2; if (hot) return 3; return 5;
         };
         ent.sort(function (a, b) { return a.t - b.t; });   // 원래 순서(먼저 온 것 먼저)
@@ -1053,6 +1117,7 @@ html body.gchat-on .jtab{display:flex!important}
     var pick = [], take = function (f) { var x = L.filter(function (m) { return pick.indexOf(m) < 0 && f(m); })[0]; if (x) pick.push(x); };
     /* 자체 자료 먼저(대표 12/7 11:17·11:20): 자체 분석 → 비슷한 가격대 → 내 단지 새 거래 → 세금, 언론 이슈는 그다음 */
     take(function (m) { return m.tag === '자체 분석'; });
+    take(function (m) { return m.kind === 'hot' && m.big; });   // 전국 큰 이슈 1개는 앞쪽(대표 12/8 08:22 — 디에이치 반포124 분양가)
     take(function (m) { return m.kind === 'deal' && m.ty === 'sim'; });
     if (pick.length < 2) take(function (m) { return (m.kind === 'hi' || m.kind === 'trade') && String(m.head || '').indexOf(b.apt) >= 0; });
     take(function (m) { return m.kind === 'tax'; });
@@ -1069,12 +1134,21 @@ html body.gchat-on .jtab{display:flex!important}
     return out;
   }
   /* 이슈 제목에 숫자가 없으면(‘17곳 보도’) 관련 공개 숫자: 관심 지역 한국부동산원 주간 변동(매매·전세) — 제목이 집값·전세 방향 소식일 때만, 자료가 없으면 그대로 */
+  /* 숫자 없는 서울 집값 이슈(대표 12/8 '강남 이어 한강권도 꺾였다' 숫자 없음): 관심 지역 주간 숫자가 없으면 자체 집계한 서울 새 실거래(신고가·크게 낮은 거래 건수) — 기사 숫자가 아님을 밝힘 */
+  function mktNum(m, t, jeon) {
+    var S = M && M.seoul, W = M && M.win;
+    if (jeon || !S || !(S.n > 0) || !/(서울|강남|한강|서초|송파|용산|마포|성동|노원|도봉|강북|목동|잠실)/.test(t)) return m;
+    var down = /(꺾|하락|내림|내려|떨어|빠지|약세|둔화)/.test(t), k = down ? S.ndrop : S.nhi;
+    if (!(k >= 0)) return m;
+    return Object.assign({}, m, { num: down ? '서울 큰 하락 ' + k + '건' : '서울 신고가 ' + k + '건',
+      numSrc: '큰 숫자: 국토교통부 실거래 — ' + (W && W.from ? W.from + '~' + W.to + ' ' : '') + '새로 신고된 서울 아파트 거래 ' + S.n + '건 중 ' + (down ? '최근 2년 최고보다 10% 넘게 낮은 거래 ' + S.ndrop + '건(신고가 ' + S.nhi + '건)' : '신고가 ' + S.nhi + '건(최고보다 10% 넘게 낮은 거래 ' + S.ndrop + '건)') + ' — 자체 집계, 기사 숫자가 아니에요.' });
+  }
   function hotNum(m, briefs) {
-    if (!m || m.kind !== 'hot' || !/곳 보도$/.test(String(m.num || ''))) return m;
+    if (!m || m.kind !== 'hot' || (m.num && !/곳 보도$/.test(String(m.num || '')))) return m;
     var t = String(m.head || ''), jeon = /전세|전셋값/.test(t), price = /집값|아파트값|매매가|가격|하락|상승|오름|내림|꺾/.test(t);
     if (!jeon && !price) return m;
     var a = prefs.areas.filter(function (x) { var B = briefs[x.g]; return B && B.rone && (jeon ? B.rone.wj : B.rone.ws) && new RegExp(String(B.sido || x.sd || '').slice(0, 2) || '^$').test(t + ' ' + (m.why || '')); })[0];
-    if (!a) return m;
+    if (!a) return mktNum(m, t, jeon);
     var B = briefs[a.g], w = jeon ? B.rone.wj : B.rone.ws, ch = +w.chg; if (!isFinite(ch)) return m;
     var wk = String(w.at || ''), wl = /^\d{6}$/.test(wk) ? wk.slice(0, 4) + '년 ' + (+wk.slice(4)) + '주' : '';
     var nm = String(a.n || B.name || '').replace(/(구|시|군)$/, '');
@@ -1113,6 +1187,33 @@ html body.gchat-on .jtab{display:flex!important}
     if (el) window.scrollBy(0, el.getBoundingClientRect().top - pos);
     else if (!entryInteracted) { var a0 = anchorEl(); if (a0) jump(a0); }   // 아직 화면을 만지지 않았으면 오늘 첫인사를 맨 위로
   }
+  /* 분양 뉴스 우리 분석(대표 12/8 08:22 '디에이치 반포124 분양가'): 제목의 단가·동 이름 → 법정동(assets/dong/{시도}.json) → 같은 동 84㎡대 최근 실거래(공개 price/{구}.json)
+     → BUN[뉴스 id] = 분양가 어림 vs 실거래 비교(assistant-core bunCompare). 못 찾으면 그 뉴스는 기사 제목만(분석 없음) */
+  var BUN = {}, DONGF = {}, SDS = ['11', '41', '28', '26', '27', '30', '29', '31', '36', '43', '44', '45', '46', '47', '48', '50', '51', '52'];
+  function dongFind(words) {
+    var i = 0, hit = null;
+    function next() {
+      if (hit || i >= SDS.length || !words.length) return Promise.resolve(hit);
+      var sd = SDS[i++];
+      return (DONGF[sd] || (DONGF[sd] = J(SITE + 'assets/dong/' + sd + '.json'))).then(function (j) {
+        var rows = j && j.rows ? Object.keys(j.rows) : [], found = [];
+        words.forEach(function (w) { rows.forEach(function (k) { var p = k.split('|'); if (p[1] === w + '동' || p[1] === w) found.push({ g: p[0], dong: p[1] }); }); });
+        if (found.length === 1 || (found.length > 1 && found.every(function (f) { return f.g === found[0].g && f.dong === found[0].dong; }))) hit = found[0];
+        return next();
+      });
+    }
+    return next();
+  }
+  function bunPrep() {
+    var items = (NEWS && NEWS.items || []).filter(function (x) { return x && x.id && !BUN[x.id] && A.bunInfo && A.bunInfo(x.t); }).slice(0, 2);
+    return Promise.all(items.map(function (x) {
+      var bi = A.bunInfo(x.t);
+      return dongFind(bi.place).then(function (h) {
+        if (!h) return;
+        return (CTXU[h.g] || (CTXU[h.g] = J(JB.DATA + 'data/price/' + h.g + '.json').then(function (j) { return (j && j.units) || []; }))).then(function (us) { var B = A.bunCompare(bi, us, h.dong); if (B) { B.dong = h.dong; B.g = h.g; BUN[x.id] = B; } });
+      });
+    })).catch(function () {});
+  }
   function refresh() {
     drawMem();
     if (!IX) return Promise.resolve();
@@ -1129,9 +1230,9 @@ html body.gchat-on .jtab{display:flex!important}
     var briefs = {}, wks = {};
     return Promise.all(codes.map(function (g) { return J(DATA + g + '.json').then(function (S) { briefs[g] = S && S.g === g ? S : null; }); })
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))
-      .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || []))])).then(function () {
+      .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || [])), bunPrep()])).then(function () {
       if (my !== busy) return;
-      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
+      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
@@ -1140,6 +1241,13 @@ html body.gchat-on .jtab{display:flex!important}
       /* 예전 모양으로 저장된 오늘 소식(짧은 제목 없음 — 새 판 전에 받은 아침 소식·알림)은 같은 소식의 새 계산으로 바꿔 그려요(대표 12/7 09:06 '예전처럼 다 펼쳐짐') */
       var byKey = {}, up = 0; MSGS.forEach(function (m) { byKey[A.msgKey(m, TODAY)] = m; });
       log.forEach(function (r) { if (r && r.am && !r.am.short && byKey[r.id]) { r.am = byKey[r.id]; up = 1; } });
+      /* 값이 크게 움직인 단지 카드(대표 12/8 08:07): 예전 열쇠(alt)로 이미 보낸 같은 내용은 새 소식으로 다시 보내지 않고, 그 줄을 새 모양(카드 사실·방향 맞는 질문·관련 이유)으로만 바꿈 */
+      MSGS = MSGS.filter(function (m) {
+        if (!m.alt) return true;
+        var k0 = 'p:' + m.alt, row0 = log.filter(function (r) { return r && r.id === k0; })[0];
+        if (row0 && row0.am && (row0.am.cv || 0) < 2) { row0.am = m; up = 1; }
+        return !(row0 || seenOk(k0));
+      });
       var hl = log.filter(function (r) { return r && r.id === 'hello@' + TODAY; })[0];
       if (hl && hl.v !== 2) {
         var tA = log.filter(function (r) { return r && r.am && /^p:/.test(String(r.id)) && dk(r.at) === TODAY; });
@@ -1339,6 +1447,18 @@ html body.gchat-on .jtab{display:flex!important}
         if (v && v !== myV) location.reload();
       }).catch(function () {});
     });
+  })();
+  /* 삼성 인터넷 어두운 모드(대표 휴대폰 12/8): 이 화면은 밝은 색만 쓰도록(color-scheme: only light) 정했지만 삼성 인터넷의 '다크 모드'는 사이트 설정을 무시하고 강제로 어둡게 바꿔요
+     (Samsung 개발자 문서·포럼: 사이트 쪽에서 끄는 방법 없음 — 사용자가 다크 모드를 끄거나 실험실의 '웹사이트 다크 테마 사용'을 켜야 함). 그래서 그 경우에만 맨 위에 닫을 수 있는 안내 한 줄 */
+  (function () {
+    try {
+      if (!/SamsungBrowser/i.test(navigator.userAgent || '') || !(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) return;
+      if (st.get('jdj_sdark_off') === '1') return;
+      var b = document.createElement('div'); b.className = 'sdark'; b.setAttribute('role', 'note');
+      b.innerHTML = '<span><b>삼성 인터넷 어두운 모드</b>라 색이 어둡게 보여요. 밝게 보려면 아래 메뉴 <b>☰</b> → <b>다크 모드</b>를 꺼 주세요.</span><button type="button">닫기</button>';
+      b.querySelector('button').addEventListener('click', function () { st.set('jdj_sdark_off', '1'); b.remove(); T('asst_sdark', { v: 'close' }); });
+      var mn = document.querySelector('#app .main'); if (mn) mn.insertBefore(b, mn.firstChild); T('asst_sdark', { v: 'show' });
+    } catch (e) {}
   })();
   warnSave(st.ok()); drawMem();
   try { PUSH.touch(); } catch (e) {}

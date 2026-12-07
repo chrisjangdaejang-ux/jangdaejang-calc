@@ -244,7 +244,7 @@ function moneyAudit(msgs, trace, userVals) {
   check('연결: 미리 보기에서만 혼합형(preview() && ASSISTANT_LLM)', /preview\(\) && CFG\.ASSISTANT_LLM && CFG\.ASSISTANT_LLM !== 'off'/.test(page) && /hybrid: HY \? hybrid : null/.test(page));
   check('연결: 실제 공급자는 키·승인 없이 만듦(key 빈 값·approved false)', /key: '', approved: false/.test(page));
   check('연결: 상담 상태는 대화 줄 meta 에만 · [대화 지우기]가 함께 지움', /TS\.meta\.hy = r\.hst/.test(page) && /TS\.meta\.hy = null; CHAT\.clear\(\)/.test(page));
-  check('연결: 비서 메시지 그리기(m.hy)', /if \(m\.hy\) return HYB \? HYB\.html\(m\.hy/.test(page));
+  check('연결: 비서 메시지 그리기(m.hy)', /if \(m\.hy\) \{ var hh = HYB \? HYB\.html\(m\.hy, \{ esc: esc, href: href, row: 1 \}\) : null; return hh \? row\(hh, cont\)/.test(page));
 
   /* ---------- ④-2 종부세 흐름(goal hold, engine #167·#141): 2026년분·2027년분 나란히, 숫자는 compTax 그대로 ---------- */
   {

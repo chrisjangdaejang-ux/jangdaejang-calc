@@ -308,7 +308,8 @@
       const ad = ADAPTERS[cfg.provider];
       if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
       const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = toolDefs();
-      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat([String((req && req.today) || '')]);
+      /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
+      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || '')]);
       const results = [], srcs = [];
       let items = null, won = 0, tier = pick.tier, model = '';
       for (let round = 1; round <= ROUNDS; round++) {

@@ -109,6 +109,7 @@ function gradeOne(c, a, x) {
   /* must */
   for (const k of e.must || []) add(k, MUST[k] ? MUST[k](Object.assign({ links: [], src: 0, asOf: 0 }, a, { text })) : true, `${k} 없음`);
   for (const r of e.mention || []) add('mention', new RegExp(r).test(text), `'${r}' 안내 없음`);
+  for (const r of e.not || []) { const m = new RegExp(r).exec(text); add('forbid', !m, `들어가면 안 되는 말: ${m ? m[0] : ''}`); }   // 카드 이어 묻기(cases-card.json) — 되묻기·자기 말 부정·다른 평형 숫자
   if (e.mentionAny && e.mentionAny.length) add('mention', e.mentionAny.some(r => new RegExp(r).test(text)), `'${e.mentionAny.join('|')}' 중 하나도 없음`);
   /* 도구 */
   if (c.call && x.tool !== undefined && x.tool !== null) {

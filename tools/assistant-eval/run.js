@@ -80,13 +80,35 @@ function linksOfObj(v, out) {
 }
 
 /** 대화 한 번(첫 문장 + 이어지는 문장들) → 답 기록 { route, text, asks, links, src, asOf, tools, turns } */
-async function converse(texts, E) {
+/* 카드 이어 묻기(cases-card.json — 대표 휴대폰 12/8): 문항의 log(비서가 먼저 보낸 소식 카드) 뒤 이어 묻는 말을 화면과 같은 순서로(guide.js ctxAnswer — 맨 먼저) assets/asst-card.js 로.
+   자료: tools/fixtures/card-ctx.json(jangdaejang-data 2026-12-08 도봉구 실제 출력 일부) */
+const ACARD = require('../../assets/asst-card.js'), FCORE = require('../../assets/future-core.js');
+const CARDE = (() => { try {
+  const F = JSON.parse(read('tools/fixtures/card-ctx.json'));
+  return { today: F.today, rate: F.rate, RSTAT, FC: FCORE, sggName: c => c === '11320' ? '도봉구' : '', danjiHref: TL.danjiHref,
+    future: { D: JSON.parse(read('data/plans/future-plans.json')), xyOf: async d => F.xy[`${d.code}|${d.dong}|${d.jibun || ''}`] || null },
+    loadUnits: async c => c === '11320' ? F.units : [], loadRent: async c => c === '11320' ? F.rent : null, loadBrief: async c => c === '11320' ? F.brief : null,
+    findDanji: async n => /삼익세라믹/.test(n) ? { pick: { code: '11320', dong: '쌍문동', jibun: '56', apt: '삼익세라믹', sd: 's00' } } : null };
+} catch (e) { return null; } })();
+async function converse(texts, E, cardLog) {
+  const CLOG = cardLog && CARDE ? cardLog.map((am, i) => ({ who: 'bot', am, id: 'p:c' + i, at: Date.now() - 60000 + i })) : null;
   const HY = HYB.create({ gw: LLM.create({ on: true, provider: 'mock' }), E, live: () => false });
   let hst = null, ST = null;
   const rec = { route: '', routes: [], text: '', asks: [], links: [], src: 0, asOf: 0, tools: [], cards: 0, askN: 0 };   // askN = 화면에 실제로 보인 되묻기 말풍선 수(이유 줄 검사용)
   const push = (s) => { rec.text += (rec.text ? '\n' : '') + s; };
   for (let i = 0; i < texts.length; i++) {
     const t = texts[i];
+    /* ⓪-0 방금 보낸 소식 카드 이어 묻기 */
+    if (CLOG && (!ST || ST.done)) {
+      const prev = CLOG.slice(); CLOG.push({ who: 'me', t, at: Date.now() });
+      const CA = await ACARD.answer(t, prev, CARDE);
+      if (CA && CA.msgs) {
+        rec.routes.push('card'); if (!rec.route) rec.route = 'card';
+        CA.msgs.forEach(m => { const h = m.hy; push(String(h.t || '').replace(/\*\*/g, '')); if (h.tbl) push(h.tbl.rows.map(r => r.join(' ')).join(' / ')); (h.asOf || []).forEach(x => push('기준 ' + x)); if ((h.src || []).length) { rec.src++; push('출처: ' + h.src.map(x => x.t).join(' · ')); } if ((h.asOf || []).length) rec.asOf++; (h.links || []).forEach(l => rec.links.push(l.href)); rec.cards++; CLOG.push(Object.assign({ at: Date.now() }, m)); });
+        rec.tools.push('card_' + CA.intent);
+        continue;
+      }
+    }
     /* ⓪ 개념 질문·틀린 전제 안내 카드(화면 guide.js 와 같은 순서 — 혼합 경로보다 먼저, 길잡이가 묻는 중이 아닐 때) */
     if ((!ST || ST.done) && !(hst && hst.need && hst.need.length) && G.infoAnswer) {
       const IA = G.infoAnswer(t);
@@ -264,7 +286,7 @@ async function runAll(cases, opt) {
     const E = envOf();
     const turns = [c.q].concat(c.then || []);
     let ans;
-    try { ans = await converse(turns, E); } catch (e) { ans = { route: 'error', routes: ['error'], text: String(e && e.stack || e).slice(0, 300), asks: [], links: [], src: 0, asOf: 0, tools: [] }; }
+    try { ans = await converse(turns, E, c.log || null); } catch (e) { ans = { route: 'error', routes: ['error'], text: String(e && e.stack || e).slice(0, 300), asks: [], links: [], src: 0, asOf: 0, tools: [] }; }
     let tool = null;
     if (c.call) { try { tool = await callTool(c.call, E); } catch (e) { tool = { ok: false, why: 'throw:' + e.message }; } }
     /* 개인정보: 서버로 보내는 글(언어모델 창구 가리기)·이 기기 기억(길잡이 가리기)에 남는 글 */

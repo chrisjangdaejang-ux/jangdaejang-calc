@@ -11,7 +11,7 @@ const news = { at: today + 'T06:00:00+09:00', items: [{ id: 'n1', t: '올해 종
 const ctx = { today, now: Date.parse(today + 'T08:00:00+09:00'), qa: { date: today }, M, news, briefs: { 11710: B }, prefs: { areas: [{ g: '11710', n: '송파구', sd: '서울' }], topics: [] } };
 const ms = A.proactive(ctx), kinds = ms.map(m => m.tag === '자체 분석' ? 'own' : m.kind);
 const own = ms.filter(m => m.tag === '자체 분석');
-check('자체 분석 카드 2장(관심 지역 30일 실거래 비교 + 가격 회복 후보)', own.length === 2, kinds);
+check('자체 분석 카드: 관심 지역 30일 비교 1장 — 관심과 무관하고 마지막 기간 거래 3건뿐인 전국 상승 단지는 넣지 않음(대표 12/8 08:07)', own.length === 1 && !own.some(m => /^own-mv-/.test(m.id)), kinds);
 const m30 = own.find(m => /^own-m30-/.test(m.id));
 check('30일 비교: 108건·−0.7%·43/65, 기간·출처·한계', m30 && /108건/.test(m30.body) && /108건 중 43건이 같은 단지·평형 직전 3개월 중간값보다 비싸게, 65건/.test(m30.body) && /2026-11-02~2026-12-01/.test(m30.at) && /신고 지연/.test(m30.at) && m30.num && /0\.7/.test(m30.num), m30);
 check('자체 분석이 언론 이슈보다 앞', kinds.indexOf('own') >= 0 && (kinds.indexOf('hot') < 0 || kinds.indexOf('own') < kinds.indexOf('hot')), kinds);

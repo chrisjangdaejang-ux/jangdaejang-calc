@@ -477,16 +477,29 @@
     if (!L.length) put('지도에서 찾아보기', 'map/');
     return L;
   }
+  /* 자기 말 부정(대표 12/8 07:54 '제가 앞서 …고 알려드렸다면, 그 표현은 정정할게요') — 대화 기록에 비서가 보낸 카드가 있으면 이런 문장은 빼요 */
+  const SELF_DENY = /(알려\s*드렸다면|말씀\s*드렸다면|안내\s*드렸다면|말했다면|그렇게\s*말씀드렸다면|표현은\s*정정)/;
+  function noSelfDeny(text) { return String(text || '').split('\n').map(l => l.split(/(?<=[.!?요][*"”’]*) +/).filter(x => !SELF_DENY.test(x)).join(' ').replace(/\*\*\s*\*\*/g, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
+  const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', trade_volume: '거래량 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중' };
   async function chatAnswer(gw, E, t, info, hst) {
-    const T = TL(), texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))), prior = [];
+    const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
+    const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(card), prior = [];
+    const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today }, async (name, args) => {
+      try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today });
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
-      const res = await T.run({ id: 'c', tool: name, args: g.args }, E); prior.push({ tool: name, r: res }); return res;
+      let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
+      const ACD = root.JDJ_ACARD || (typeof require === 'function' ? require('./asst-card.js') : null);
+      if (name === 'danji_find' && CF && res && !res.ok && res.why === 'many' && res.value && ACD) {
+        const d = ACD.resolveMany(CF, res.value.cands);
+        if (d) res = await T.run({ id: 'c', tool: name, args: { name: `${d.dong} ${d.apt}` } }, E);
+      }
+      prior.push({ tool: name, r: res }); return res;
     });
     if (!r || !r.ok) return { fallback: (r && r.why) || 'chat' };
     const rs = r.results.map(x => x.r);
-    const msg = { who: 'bot', hy: { kind: 'ai', t: r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) } };
+    const msg = { who: 'bot', hy: { kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) } };
     return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, tools: r.results.map(x => x.tool), pick: r.pick } };
   }
 
@@ -607,16 +620,51 @@
   }
 
   /* ---------- 화면(대화 줄 한 칸) ---------- */
+  /** 안전한 최소 마크다운(대표 12/8 '**' 그대로 보임): 먼저 글자를 모두 escape 한 뒤 **굵게** · 줄바꿈 · '- '/'• '/'1. ' 목록만 태그로. 제목(#)·표·링크 문법은 글자로 두되 기호만 정리 */
+  function md(text, e) {
+    const lines = String(text || '').replace(/\r/g, '').split('\n'), out = []; let list = null;
+    const inl = s => e(s).replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/(^|\s)#{1,6}\s+/g, '$1');
+    const flush = () => { if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${x}</li>`).join('')}</${list.t}>`); list = null; } };
+    lines.forEach(l => {
+      const t = l.trim(), m1 = /^[-•*]\s+(.+)$/.exec(t), m2 = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
+      if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [] }; } list.items.push(inl((m1 || m2)[1])); return; }
+      flush();
+      if (!t) return;
+      const hd = /^#{1,6}\s+(.+)$/.exec(t);
+      out.push(hd ? `<p><b>${inl(hd[1])}</b></p>` : `<p>${inl(t)}</p>`);
+    });
+    flush();
+    return out.join('');
+  }
+  /** 작은 표(카드 기준 기간별 값·건수) — 모든 칸 escape */
+  function tblH(T, e) {
+    if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
+    return `<div class="hy-tw"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map(r => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${e(c)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  /** 기준 줄 중복 빼기: 같은 줄 두 번, 답 글에 이미 그 날짜·기간이 그대로 있는 줄 */
+  function dedupAsOf(a, text) {
+    const t = String(text || '').replace(/\s/g, ''), seen = {};
+    return (Array.isArray(a) ? a : []).filter(x => { const k = String(x || '').replace(/\s/g, ''); if (!k || seen[k]) return false; seen[k] = 1; return t.indexOf(k) < 0; });
+  }
   /** m.hy → HTML. h: { esc, href } */
   function html(hy, h) {
     const e = h.esc, href = h.href || (x => x);
     const meta = c => (c.asOf && c.asOf.length ? `<p class="hy-m"><b>기준</b> ${c.asOf.map(e).join(' · ')}</p>` : '') + (c.assume && c.assume.length ? `<p class="hy-m"><b>가정</b> ${c.assume.map(e).join(' · ')}</p>` : '') + (c.src && c.src.length ? `<p class="hy-m"><b>근거</b> ${c.src.map(s => s.url ? `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.t)}</a>` : e(s.t)).join(' · ')}</p>` : '');
     const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
-    if (hy.kind === 'ai') return `<div class="gb bot am hy"><span class="who">내 비서</span><div class="hy-ai">${String(hy.t || '').split(/\n{2,}/).map(p => `<p>${e(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>${meta(hy)}`
-      + (hy.links && hy.links.length ? `<div class="ac">${hy.links.map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${e(href(l.href))}">${e(l.t)} ›</a>`).join('')}</div>` : '') + '</div>';
-    if (hy.kind === 'lead') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}</div>`;
+    const W = h.row ? '' : '<span class="who">내 비서</span>';   // 내 비서 화면은 줄(얼굴·이름)이 이름을 보여 줌 — 말풍선 안 '내 비서' 머리글 없음(대표 12/8)
+    if (hy.kind === 'ai') {
+      /* 긴 답: 첫 문단(핵심 2~4문장) + 카드 기준 작은 표 + [더 보기] 안 나머지(사실·가능성·단정 못 하는 이유) — 대표 12/8 '핵심 2~3줄 + 더 보기' */
+      const paras = String(hy.t || '').replace(/\r/g, '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
+      const first = paras.shift() || '', last = paras.length && /[?？]$/.test(paras[paras.length - 1]) && paras[paras.length - 1].length <= 80 ? paras.pop() : '';
+      const asOf = dedupAsOf(hy.asOf, hy.t);
+      const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
+      const rest = paras.map(x => md(x, e)).join('');
+      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${tblH(hy.tbl, e)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
+        + (hy.links && hy.links.length ? `<div class="ac">${hy.links.map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${e(href(l.href))}">${e(l.t)} ›</a>`).join('')}</div>` : '') + qk(hy.quick) + '</div>';
+    }
+    if (hy.kind === 'lead') return `<div class="gb bot hy">${W}${e(hy.t)}</div>`;
     if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘${e(hy.fix || '거주는 5년이었어요')}’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
-    if (hy.kind === 'ask') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}${hy.why ? `<p class="hy-m hy-why">${e(hy.why)}</p>` : ''}${qk(hy.quick)}</div>`;
+    if (hy.kind === 'ask') return `<div class="gb bot hy">${W}${e(hy.t)}${hy.why ? `<p class="hy-m hy-why">${e(hy.why)}</p>` : ''}${qk(hy.quick)}</div>`;
     if (hy.kind === 'card') return `<div class="gb bot am hy"><span class="k tr">${e(hy.tag || '계산')}</span><h3>${e(hy.head)}</h3>`
       + (hy.changed ? `<p class="hy-ch"><b>바뀐 조건</b> ${hy.changed.map(e).join(' · ')}<br><b>달라진 결과</b> ${hy.diff.map(e).join(' · ')}</p>` : '')
       + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}</div>`;
@@ -632,9 +680,13 @@
     + '.hy-tw{overflow-x:auto;margin-top:8px}.hy-t{width:100%;border-collapse:collapse;font-size:13.5px}.hy-t th,.hy-t td{padding:6px 6px;border-bottom:1px solid #EEF0F3;text-align:left;vertical-align:top;overflow-wrap:anywhere}.hy-t th{color:#4E5968;font-weight:600;width:34%}.hy-t tr.h td{font-weight:800}'
     + '.hy-v{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.55}.hy-v li{margin-bottom:8px}.hy-v b{display:block}.hy-v small{display:block;font-size:12px;color:#6B7684}'
     + '.hy-ai p{margin:0 0 8px;font-size:15px;line-height:1.65;overflow-wrap:anywhere}.hy-ai p:last-child{margin-bottom:0}'
+    + '.hy-ai ul,.hy-ai ol{margin:2px 0 8px;padding-left:18px;font-size:14.5px;line-height:1.6}.hy-ai li{margin:0 0 4px;overflow-wrap:anywhere}.hy-ai b{font-weight:800}'
+    + '.hy-a{white-space:normal;width:100%;box-sizing:border-box}.hy-a .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.hy-a .ac a,.hy-a .ac button{font:inherit;font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;background:#fff;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}.hy-a .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}'
+    + '.hy-more{margin:2px 0 6px}.hy-more>summary{list-style:none;display:inline-flex;align-items:center;min-height:36px;font-size:13.5px;font-weight:800;color:#3730A3;cursor:pointer}.hy-more>summary::-webkit-details-marker{display:none}.hy-more>summary .c,.hy-more[open]>summary .o{display:none}.hy-more[open]>summary .c{display:inline}.hy-more[open]>summary{color:#4E5968}'
+    + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf };
+  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

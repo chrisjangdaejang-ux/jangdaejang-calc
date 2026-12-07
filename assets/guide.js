@@ -1040,6 +1040,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const prev = LOG.slice();
       if (t && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t) }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
+      /* 방금 비서가 보낸 소식 카드를 이어 묻는 말(대표 12/8 07:52 '위에 알려줬잖아?') — 카드의 단지·평형·기간으로 바로 답(o.ctxAnswer — 내 비서 화면, assets/asst-card.js, 비용 0원). 길잡이가 묻는 중이 아닐 때만 */
+      if (o.ctxAnswer && t && qv === undefined && (!ST || !ST.id || ST.done)) {
+        LOG.push({ who: 'bot', t: '…', typing: 1, stage: 'card' }); paint();
+        let CA = null; try { CA = await o.ctxAnswer(t, prev, { btn }); } catch (e) { CA = null; }
+        LOG.pop();
+        if (CA && CA.msgs && CA.msgs.length) { CA.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
+      }
       /* 재산세·종부세 단지 후보 고르기(#gsN) → 그 단지 공시가격으로 계산 */
       if (qv !== undefined && /^#gs\d$/.test(String(qv)) && ST && ST.gsC) {
         ST.gsPick = ST.gsC[+String(qv).slice(3)] || null; ST.gsC = null; ST.gsDone = 0;
@@ -1147,7 +1154,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, turns: prev.filter(m => m && m.t && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t })) }); } catch (e) { H = null; }
+        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null }); } catch (e) { H = null; }
         LOG.pop();
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
       }

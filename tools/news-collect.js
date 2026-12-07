@@ -9,7 +9,10 @@
 'use strict';
 const fs = require('fs');
 
-const QUERIES = ['부동산', '아파트 대출', '주택담보대출 규제', '청약', '전세', '재건축 재개발', '집값', '부동산 세금', '국토교통부 주택', '아파트 공급'];
+const QUERIES = ['부동산', '아파트 대출', '주택담보대출 규제', '청약', '전세', '재건축 재개발', '집값', '부동산 세금', '국토교통부 주택', '아파트 공급', '분양가', '아파트 분양 최고'];   // 분양가·최고 분양(대표 12/8 08:22 '디에이치 반포124 분양가 역대 최고'가 빠짐)
+/* 전국 큰 이슈: 관심 지역과 상관없이 아침 소식 앞쪽(assets/assistant-core.js BIG 과 같은 말) — 창을 5일(120시간)로 넓혀 목요일 오후 단독 보도도 월요일 아침에 남김, 위 8개 중 최소 2개 자리 */
+const BIG = /(최고가|역대|사상\s*최고|최대어|대단지|분양가|분상제|분양가\s*상한|규제|대책|기준금리|금리\s*(인상|인하|동결)|세법|양도세|종부세|토지거래허가|토허|DSR|LTV|공급\s*대책)/;
+const BIG_H = 120, BIG_LONG = /(최고가|역대|사상\s*최고|최대어|대단지|분양가|분상제)/;   // 창을 넓히는 것은 최고·역대·분양가 소식만(규제·금리는 72시간 그대로)
 const RSS = q => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`;
 const TOP = 8;
 
@@ -196,7 +199,7 @@ function hash(s) { let h = 5381; s = String(s || ''); for (let i = 0; i < s.leng
 function build(raw, nowMs, top) {
   const W = windowOf(nowMs), seen = new Set(), items = [];
   (raw || []).forEach(r => {
-    const ms = pubMs(r.pd); if (!isFinite(ms) || ms < W.from || ms > W.to + 15 * 60e3) return;   // 날짜 불확실·창 밖·미래는 버림
+    const ms = pubMs(r.pd); if (!isFinite(ms) || ms < Math.min(W.from, BIG_LONG.test(String(r.t || '')) ? nowMs - BIG_H * 3600e3 : W.from) || ms > W.to + 15 * 60e3) return;   // 날짜 불확실·창 밖·미래는 버림(큰 이슈는 120시간)
     const t = String(r.t || '').trim(); if (t.length < 8 || !RE_KEEP.test(t) || RE_DROP.test(t) || RE_EVENT.test(t) || isForeign(t)) return;
     if (!/^https:\/\//.test(String(r.u || '')) || !r.src) return;
     const key = r.src + '|' + norm(t); if (seen.has(key)) return; seen.add(key);
@@ -211,11 +214,14 @@ function build(raw, nowMs, top) {
     const k = kindOf(rep.t) !== '기타' ? kindOf(rep.t) : kindOf(g.map(x => x.t).join(' '));
     const rg = regionOf(rep.t) || '';
     const last = Math.max(...g.map(x => x.ms));
-    return { id: hash(norm(g[0].t)), t: rep.t.slice(0, 120), src: rep.src, u: rep.u, d: kstIso(rep.ms), k, rg, n: srcs.length, why: whyOf(k, rg, rep.t), _last: last };
+    const big = g.some(x => BIG_LONG.test(x.t)) || (srcs.length >= 2 && g.some(x => BIG.test(x.t))) ? 1 : 0;   // 여러 언론(2곳 이상)이 다룬 규제·금리·세법, 또는 최고·역대·분양가
+    return Object.assign({ id: hash(norm(g[0].t)), t: rep.t.slice(0, 120), src: rep.src, u: rep.u, d: kstIso(rep.ms), k, rg, n: srcs.length, why: whyOf(k, rg, rep.t), _last: last }, big ? { big } : {});
   });
   groups.forEach(g => { g._s = g.n * weight(g.k, g.rg, g.t); });
   groups.sort((a, b) => b._s - a._s || b.n - a.n || b._last - a._last);
-  const out = groups.filter(g => g.n >= 1).slice(0, top || TOP).map(g => { delete g._last; delete g._s; return g; });
+  /* 큰 이슈 최소 2개 자리(보도 수가 적어도) — 나머지는 점수 순 */
+  const T0 = top || TOP, bigs = groups.filter(g => g.big).slice(0, 2), rest = groups.filter(g => bigs.indexOf(g) < 0);
+  const out = bigs.concat(rest).slice(0, T0).sort((a, b) => b._s - a._s || b.n - a.n).map(g => { delete g._last; delete g._s; return g; });
   return { at: new Date(nowMs).toISOString(), win: [kstIso(W.from), kstIso(W.to)], src: 'Google 뉴스 검색(제목·언론사·링크만) — 집예보가 묶고 정리', items: out };
 }
 
@@ -274,5 +280,5 @@ async function main() {
   fs.writeFileSync(out, JSON.stringify(N));
   console.log('[news] 씀: ' + out);
 }
-module.exports = { isForeign, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
+module.exports = { BIG, BIG_H, isForeign, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
 if (require.main === module) main().catch(e => { console.log('[news] 멈춤: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
