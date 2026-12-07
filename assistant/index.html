@@ -244,7 +244,7 @@ body{background:var(--page)}
 #chat .gch-in .tb-qb button{background:var(--chat-surface);border:1px solid var(--chat-line);color:var(--chat-accent);font-size:13px;font-weight:700;padding:0 10px;min-height:44px}
 #chat .gch-log>*{scroll-margin-top:90px}
 @media(prefers-color-scheme:dark){
-  body{background:#151719;color:#F5F5F5;color-scheme:dark}
+  #chat{background:#151719;border-radius:14px;padding:6px 8px}
   #chat{--chat-bg:#151719;--chat-ink:#F5F5F5;--chat-sub:#BDC7D3;--chat-surface:#252A30;--chat-line:#697786;--chat-accent:#A4CBFF;--chat-button:#A4CBFF;--chat-button-ink:#142231}
   #chat .gb.me{background:#29476B;color:#FFFFFF}
   #chat .gday{color:#BDC7D3}
@@ -434,7 +434,7 @@ body{background:var(--page)}
     var k = CK[m.kind] || ['', '소식'];
     var v = Object.assign({}, m, { short: '' });
     if (v.why && /직접 연결은 확인되지 않았어요/.test(v.why)) v.why = '';
-    if (v.kind === 'policy' && /공청회/.test(v.head || '')) {
+    if (/공청회/.test(v.head || '')) {
       v.body = '공청회는 계획에 관한 의견을 듣는 절차예요. 사업 확정·착공·개통 여부는 원문에서 확인해야 해요.';
     }
     return '<div class="gb bot am morning"><details><summary><span class="label">' + esc(k[1]) + '</span><span class="headline">' + esc(m.short || m.head || '새 소식') + '</span></summary>' + msgHtml(v, push) + '</details></div>';
@@ -591,7 +591,7 @@ body{background:var(--page)}
       return add;
     }
   });
-  function bump() { if (CHAT) CHAT.push([]); }   // 줄 상태가 바뀌었을 때 저장 + 다시 그리기
+  function bump() { if (CHAT) CHAT.push([], true); }   // 줄 상태가 바뀌었을 때 저장 + 다시 그리기
   /* 청약 가점 화면(chungyak/)에서 [내 비서와 이어서 보기]로 왔으면: 이 휴대폰에 저장된 가점으로 바로 제안 */
   if (CHAT && ACY && CYE && /[?&]from=cy(&|$)/.test(location.search)) { cyOffer(ACY.profileFrom(LSO, CYE, TODAY)); try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])from=cy(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
 
@@ -860,15 +860,23 @@ body{background:var(--page)}
     if (el) el.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
   function pushMorning(rows) {
-    var anchor = null, pos = 0;
+    var anchor = null, pos = 0, opened = [];
     if (entryInteracted) {
       var nodes = document.querySelectorAll('#chat .gch-log [data-mid]');
+      Array.prototype.forEach.call(nodes, function (node) {
+        var states = Array.prototype.map.call(node.querySelectorAll('details'), function (d) { return d.open; });
+        if (states.some(Boolean)) opened.push([node.getAttribute('data-mid'), states]);
+      });
       for (var i = 0; i < nodes.length; i++) {
         var r = nodes[i].getBoundingClientRect();
         if (r.bottom > 90 && r.top < innerHeight) { anchor = nodes[i].getAttribute('data-mid'); pos = r.top; break; }
       }
     }
     CHAT.push(rows, true);
+    opened.forEach(function (x) {
+      var node = morningTarget(x[0]);
+      if (node) Array.prototype.forEach.call(node.querySelectorAll('details'), function (d, i) { if (x[1][i]) d.open = true; });
+    });
     var el = anchor && morningTarget(anchor);
     if (el) window.scrollBy(0, el.getBoundingClientRect().top - pos);
     else showMorning();
@@ -980,7 +988,7 @@ body{background:var(--page)}
     var offer = task ? [] : tasks.some(function (t) { return t.k === k; }) ? [['#tasks', '맡긴 일 보기']] : [['!' + k, k === 'brief' ? '매일 아침 맡기기' : '매주 월요일 맡기기']];
     var go = k === 'cyweek' ? cyNotices().then(function (rows) { if (!rows || !rows.length) throw new Error('cy'); return { ok: true, am: TBC.cyWeekMsg(TBC.cyWeek(rows, TODAY), '') }; }) : Promise.resolve(briefMsg());
     return go.catch(function () { return { ok: false, am: { kind: 'fail', head: k === 'cyweek' ? '청약 공고 자료를 잠시 불러오지 못했어요' : '오늘 자료를 불러오지 못했어요', body: '공고·거래가 없다는 뜻은 아니에요. 조금 뒤 다시 확인할게요.', nums: [], links: [], ask: [] } }; })
-      .then(function (r) { r.am.ask = (r.am.ask || []).concat(offer); CHAT.push((me ? [me] : []).concat([{ who: 'bot', am: r.am, id: id }])); if (!task) setTimeout(function () { goMsg(id); }, 60); return { ok: r.ok !== false, t: r.am.head, mid: id }; });
+      .then(function (r) { r.am.ask = (r.am.ask || []).concat(offer); CHAT.push((me ? [me] : []).concat([{ who: 'bot', am: r.am, id: id }]), !!task); if (!task) setTimeout(function () { goMsg(id); }, 60); return { ok: r.ok !== false, t: r.am.head, mid: id }; });
   }
   /** 같은 질문 다시 계산(단지 시세 등) — 길잡이 답의 첫 카드 제목·숫자 한 개가 마지막 결과 */
   function askQ(t) {
