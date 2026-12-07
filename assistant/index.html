@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="../manifest.webmanifest">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E1016" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="only light">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
 <title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -219,25 +218,8 @@ body{background:var(--page)}
    다크 모드는 이 화면이 직접 그림(color-scheme) — 브라우저 강제 어둡게 바꾸기로 남색 버튼·회색 칸이 묻히지 않게 */
 :root{--a-bg:#F3F5F9;--a-bub:#FFFFFF;--a-bd:#D6CFFF;--a-tx:#191F28;--a-sub:#4E5968;--a-num:#0B0F19;--a-nm:#4338CA;--a-me:#4338CA;--a-chip:#FFFFFF;--a-chip-bd:#B9B0FF;--a-chip-tx:#3730A3;--a-bar:#FFFFFF;--a-in:#FFFFFF;--a-in-bd:#CFCAF5;--a-line:#E5E8EB;--a-btn:#4338CA;
   --k-hot:#B4231A;--k-hot-b:#FDE7E7;--k-deal:#9A3F00;--k-deal-b:#FFEBD6;--k-tax:#0B6B3A;--k-tax-b:#DDF4E6;--k-rate:#1E4FC2;--k-rate-b:#E0ECFF;--k-cy:#6B21C8;--k-cy-b:#EFE6FF;--k-plan:#0F6B63;--k-plan-b:#DDF3F1;--k-my:#3F33C0;--k-my-b:#ECEAFE;--k-etc:#3E4754;--k-etc-b:#EEF0F3}
-@media (prefers-color-scheme: dark){
-  :root{--page:#0E1016;--text:#EEF0F4;--sub:#C9CFD8;--sub2:#AEB6C2;--sub3:#98A1AE;--line:#2A2E3B;--line2:#232734;--gray:#1E2130;--gray2:#181B25;--blue:#A99BFF;--blue-l:#26234A;
-    --a-bg:#0E1016;--a-bub:#1A1D27;--a-bd:#4B44A8;--a-tx:#EEF0F4;--a-sub:#AEB6C2;--a-num:#FFFFFF;--a-nm:#B7ADFF;--a-me:#5B4BEA;--a-chip:#1F1D36;--a-chip-bd:#7466F2;--a-chip-tx:#DCD6FF;--a-bar:#13151D;--a-in:#1E2130;--a-in-bd:#3B3F55;--a-line:#2A2E3B;--a-btn:#6253F0;
-    --k-hot:#FF9C94;--k-hot-b:#4A1C1F;--k-deal:#FFB561;--k-deal-b:#47290F;--k-tax:#6EE7A0;--k-tax-b:#133A26;--k-rate:#8FB8FF;--k-rate-b:#162B52;--k-cy:#CDA8FF;--k-cy-b:#33204F;--k-plan:#6FE0D4;--k-plan-b:#10393A;--k-my:#C4BBFF;--k-my-b:#2A2652;--k-etc:#C9CFD8;--k-etc-b:#2A2E38}
-  html,body{background:var(--a-bg);color:var(--a-tx)}
-  .top{background:rgba(19,21,29,.96)!important;border-bottom-color:var(--a-line)!important}.jbk-btn{background:#1E2130!important;border-color:#3B3F55!important;color:#DCD6FF!important}.jsh-btn,.top .jshare-top{background:#1E2130!important;border-color:#3B3F55!important;color:#DCD6FF!important}.brand,.top a,.top button{color:var(--a-tx)}.badge.plain{border-color:#3B3F55;color:#D6DAE1}
-  .setbar,.mem,.pan,.tools button,.mbtn,.tops button,.pick select,.pform input,.pform select,.llmbox input{background:var(--a-bub);color:var(--a-tx);border-color:var(--a-line)}
-  .mbtn,.tools button{color:#DCD6FF;border-color:#4B44A8}.mbtn.p,.tops button[aria-pressed="true"]{background:var(--a-btn);border-color:var(--a-btn);color:#fff}
-  .pform,.pushst,.alist label{background:#181B25;border-color:var(--a-line)}.warnbox,.pvbar{background:#3A2A0F;border-color:#7A5A1F;color:#FFD9A0}
-  .gb.card{background:var(--a-bub)!important;border-color:var(--a-bd)!important;color:var(--a-tx)}#chat .gb.card,#chat .gb.card h3,#chat .gb.card .mn b,#chat .gb.card li,#chat .gb.card p{color:var(--a-tx)!important}#chat .gb.card .mn small,#chat .gb.card [class*=fb]{color:var(--a-sub)!important}#chat .gb.card button{background:#23263A!important;border-color:#3B3F55!important;color:var(--a-tx)!important}.gb.card .mn div{background:#23263A!important}.gb.card .mn small,.gb.card .msr,.gb.card .msr a{color:var(--a-sub)!important}.gb.card li{border-color:var(--a-line)!important}
-  .gb.card .ac a{color:#DCD6FF!important;border-color:#4B44A8!important}.gb.card .ac a.p{background:var(--a-btn)!important;border-color:var(--a-btn)!important;color:#fff!important}.gb.card .exn{background:#2E2715!important;color:#FFD98A!important}
-  #chat .gb .gwhy{color:var(--a-sub)}.gqk button{background:var(--a-chip);border-color:var(--a-chip-bd);color:var(--a-chip-tx)}
-  .gday{color:#98A1AE!important}.gday:before,.gday:after{background:#2A2E3B!important}
-  .am .tip{background:#2A2414!important;color:#E9DFC7!important}.am .tip b{color:#FFD98A!important}.am .rwhy{color:#C9C1FF!important}.am .at{color:#98A1AE!important}.am .bd,.am h3{color:var(--a-tx)!important}
-  .am .mn div{background:#23263A!important}.am .mn small{color:var(--a-sub)!important}.am .tbl{color:var(--a-tx)!important}.am .more li{border-color:var(--a-line)!important}
-  .am .ac a,.am .ac button{background:transparent!important;color:#DCD6FF!important;border-color:#5A52C8!important}.am .ac a.p,.am .ac button.p{background:var(--a-btn)!important;border-color:var(--a-btn)!important;color:#fff!important}
-  .gb.bot.am.offer,.gb.bot.am.care{background:#1D1B33!important;border-color:#4B44A8!important}
-  .disc,.foot{color:var(--a-sub)}.disc summary{color:#C9CFD8}
-}
+/* 밝은 화면만(대표 12/7 10:25 '바탕색도 밝은색으로') — 휴대폰이 어두운 모드여도 이 대화창은 밝게. 브라우저 강제 어둡게도 막음(color-scheme: only light) */
+:root{color-scheme:only light}
 body{background:var(--a-bg)}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px}
@@ -852,7 +834,8 @@ body{background:var(--a-bg)}
     var el = document.querySelector('#chat [data-mid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
     if (!el) return false;
     goneTo = id;
-    setTimeout(function () { el.scrollIntoView({ block: 'start', behavior: 'auto' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }, 60);
+    /* 알림 소식이 대화 맨 끝이어도 화면 맨 위로(아래 빈자리) — 예전엔 끝까지밖에 못 올라가 맨 아래 안내 글씨가 먼저 보였어요(대표 12/7 10:25) */
+    setTimeout(function () { jump(el); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }, 60);
     return true;
   }
   function bottom() { var l = document.querySelector('#chat .gch-log'), last = l && l.lastElementChild; if (last) last.scrollIntoView({ block: 'end' }); }
