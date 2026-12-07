@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="3">
+<meta name="jdj-asst-v" content="4">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
 <title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -31,7 +31,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=16"></script>
+<script src="../assets/assistant-core.js?v=17"></script>
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=2"></script>
@@ -67,7 +67,7 @@
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=10"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=9"></script>
+<script src="../assets/assistant-hybrid.js?v=10"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -281,6 +281,12 @@ body .top{background-color:#FFFFFF;color:#191F28}
 html body.gchat-on .jtab{display:flex!important}
 @media(max-width:1023px){#chat .gch-in{bottom:calc(58px + env(safe-area-inset-bottom))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(170px + env(safe-area-inset-bottom))!important}#chat .gch-log>*{scroll-margin-bottom:168px}}
 /* #168 상태·분석 카드: 실제 응답 대기 표시와 밝은 표면, 제목 전체 읽기 */
+html,body{color-scheme:only light!important;background:#F4F6FA!important;color:#191F28!important}
+#chat .gchat{background:#F4F6FA;color:#191F28}#chat .gb.bot{background:#FFFFFF;color:#191F28;border-color:#DDE2EF}
+#chat .gb.me{background:#5145CD;color:#FFFFFF}
+#chat .gch-in,#chat .gch-in input{background:#FFFFFF;color:#191F28}
+#chat .hy-m,#chat .gday,#chat .at{color:#4E5968}
+
 #chat .nb .ct{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
 #chat .rise-answer{background:#fff;color:#191F28;max-width:100%;width:100%;font-size:14px;line-height:1.55}
 .rise-answer h3{font-size:16px;margin:0 0 8px}.rise-answer p{margin:8px 0}.rise-chart{display:grid;gap:8px;margin:10px 0}.rise-line{display:grid;grid-template-columns:45px minmax(20px,1fr) auto;align-items:center;gap:6px}.rise-line small{display:block;color:#4E5968}.rise-line b{font-size:12px;white-space:nowrap}.rise-track{height:12px;border-radius:4px;background:#EDE9FE}.rise-track div{height:100%;background:#5145CD;border-radius:4px}.rise-number{color:#B4231A;font-size:22px}.rise-why{margin:-20px 0 28px;font-size:12px;color:#4E5968}.asst-working{display:flex;align-items:center;gap:8px}.asst-spinner{display:inline-block;width:14px;height:14px;border:2px solid #D9D6FE;border-top-color:#4338CA;border-radius:50%;animation:asst-spin .9s linear infinite;flex:none}@keyframes asst-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.asst-spinner{animation:none}}
@@ -461,7 +467,7 @@ html body.gchat-on .jtab{display:flex!important}
       + (m.body ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')
       + (m.list && m.list.length ? '<ul class="tbl">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
       + (m.nums && m.nums.length > 1 ? '<div class="mn">' + m.nums.map(function (n) { return '<div><small>' + esc(n.k) + '</small><b>' + esc(n.v) + '</b></div>'; }).join('') + '</div>' : '')
-      + (m.why && !/직접 연결은 확인되지/.test(m.why) ? '<p class="rwhy"><b>나와 관련된 이유</b> · ' + esc(m.why) + '</p>' : '')   // '직접 연결 없음'은 꼬리표(전국 흐름 등)로 이미 보여 줌 — 반복하지 않음(ChatGPT PR #48)
+      + (m.why && !m.riseRef && !/직접 연결은 확인되지/.test(m.why) ? '<p class="rwhy"><b>나와 관련된 이유</b> · ' + esc(m.why) + '</p>' : '')   // '직접 연결 없음'은 꼬리표(전국 흐름 등)로 이미 보여 줌 — 반복하지 않음(ChatGPT PR #48)
       + (m.tip ? '<p class="tip"><b>' + (/^주의할 점/.test(m.tip) ? '' : '이렇게 해 보세요 · ') + '</b>' + esc(m.tip) + '</p>' : '')
       + (m.at ? '<span class="at">기준: ' + esc(m.at) + '</span>' : '')
       + (m.numSrc ? '<span class="at">' + esc(m.numSrc) + '</span>' : '')
@@ -469,7 +475,7 @@ html body.gchat-on .jtab{display:flex!important}
     return ('<div class="gb bot am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
       + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + '</div>'
       + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
-      + (m.riseRef ? '<p class="rise-why">전국 가격 회복 후보 중 비교할 거래가 상대적으로 많은 사례예요.</p>' : '')
+      + (m.riseRef && m.why ? '<p class="rise-why">'+esc(m.why)+'</p>' : '')
       + (inner ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
   /* 첫인사: 사람처럼 짧게 — 이름은 이 기기에 저장된 호칭이 있을 때만(내 비서 호칭 jdj_asst_name, 없으면 카카오 계정 별명), 없으면 생략 */
@@ -1040,7 +1046,7 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function addInbox(items) {
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
-      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
+      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', id: String(x.id).replace(/^p:/,''), riseRef: x.riseRef || null, wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
     tidyToday(); updateTodayTalk(); return add.length;
@@ -1201,7 +1207,7 @@ html body.gchat-on .jtab{display:flex!important}
       var log = CHAT.log(), seenOk = TH.isSeen ? function (k) { return TH.isSeen(TS.meta, k); } : function () { return false; };
       /* 예전 모양으로 저장된 오늘 소식(짧은 제목 없음 — 새 판 전에 받은 아침 소식·알림)은 같은 소식의 새 계산으로 바꿔 그려요(대표 12/7 09:06 '예전처럼 다 펼쳐짐') */
       var byKey = {}, up = 0; MSGS.forEach(function (m) { byKey[A.msgKey(m, TODAY)] = m; });
-      log.forEach(function (r) { if (r && r.am && !r.am.short && byKey[r.id]) { r.am = byKey[r.id]; up = 1; } });
+      log.forEach(function (r) { if (r && r.am && byKey[r.id] && (!r.am.short || (byKey[r.id].riseRef && !r.am.riseRef))) { r.am = byKey[r.id]; up = 1; } });
       var hl = log.filter(function (r) { return r && r.id === 'hello@' + TODAY; })[0];
       if (hl && hl.v !== 2) {
         var tA = log.filter(function (r) { return r && r.am && /^p:/.test(String(r.id)) && dk(r.at) === TODAY; });
