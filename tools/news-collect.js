@@ -173,8 +173,10 @@ function whyOf(k, rg, t) {
   t = String(t || '').replace(/\[[^\]]*\]/g, ' ');
   const where = rg ? rg + ' ' : '';
   const parts = t.split(/,(?!\d)|[…·|]|\.\.\./).map(x => x.trim()).filter(Boolean), facts = [];
-  parts.forEach(p => {
-    const hit = SUBJ.find(([rx]) => rx.test(p)); if (!hit || facts.some(f => f.subj === hit[1])) return;
+  parts.forEach((p, i) => {
+    let hit = SUBJ.find(([rx]) => rx.test(p)); if (!hit || facts.some(f => f.subj === hit[1])) return;
+    /* '서울 집값, 95주 만에 하락 전환'처럼 주어와 방향이 쉼표로 갈린 제목: 주어 없는 다음 조각의 방향을 붙임 */
+    const nx = parts[i + 1]; if (nx && !SUBJ.some(([rx]) => rx.test(nx)) && !DOWN.test(p) && !UP.test(p)) p = p + ' ' + nx;
     const d = DOWN.test(p), u = UP.test(p);
     facts.push({ subj: hit[1], dir: d && !u ? 'down' : u && !d ? 'up' : '', fut: FUT.test(p), nums: (p.match(NUM) || []).map(x => x.replace(/\s+/g, '')).slice(0, 2) });
   });
