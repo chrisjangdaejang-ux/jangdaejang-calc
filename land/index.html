@@ -95,6 +95,10 @@ table.jt tr.me td{background:var(--blue-l);font-weight:700}
 .links b{font-size:16px}.links small{font-size:13.5px;color:var(--sub2)}
 .disc{font-size:13.5px;color:var(--sub2);line-height:1.7;margin-top:18px}
 [hidden]{display:none!important}
+/* 결과 먼저(engine #49 화면 배열 원칙): 결과가 나오면 소개·상황 탭·입력 칸 접고 입력 요약 한 줄 + [조건 바꾸기]·[다른 땅] */
+body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{display:none}
+.lSum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:14.5px;color:var(--sub2);line-height:1.5}.lSum[hidden]{display:none}
+.lSum span{flex:1 1 180px;min-width:0}@media(max-width:560px){.lSum span{flex-basis:100%}}.lSum button{font:inherit;font-size:14.5px;font-weight:700;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--text);cursor:pointer}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
@@ -115,7 +119,7 @@ table.jt tr.me td{background:var(--blue-l);font-weight:700}
     <button type="button" data-mode="after" aria-pressed="false">이미 샀어요</button>
   </div>
 
-  <section class="panel" aria-labelledby="inT">
+  <section class="panel" id="inBox" aria-labelledby="inT">
     <h2 id="inT">1. 땅이 있는 곳<small>실거래 자료는 번지를 일부 가려서 공개돼요. 그래서 '이 필지'가 아니라 땅이 있는 <b>읍·면·동</b> 단위로 살펴봐요.</small></h2>
     <div class="form">
       <label for="q">주소로 찾기</label>
@@ -157,6 +161,7 @@ table.jt tr.me td{background:var(--blue-l);font-weight:700}
     </div>
   </section>
 
+  <div class="lSum" id="lSum" hidden><span id="lSumT"></span><button type="button" id="lEdit">조건 바꾸기</button><button type="button" id="lNew">다른 땅</button></div>
   <section class="panel" id="res" hidden aria-labelledby="rT" aria-live="polite">
     <h2 id="rT">이 땅에서 보이는 위험 신호</h2>
     <p class="where" id="where"></p>
@@ -413,10 +418,23 @@ table.jt tr.me td{background:var(--blue-l);font-weight:700}
       $('srcLine').textContent = '자료: ' + d.src + ' · ' + L.span(d.from, d.to) + ' · ' + d.v + ' 갱신';
       $('res').hidden = false;
       try { history.replaceState(null, '', '?c=' + c + '&e=' + encodeURIComponent(emd)); } catch (e2) {}
-      if (scroll) $('res').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('lSumT').textContent = sumText(d, emd);
+      showTop(true);
+      if (scroll) window.scrollTo(0, 0);
     }).catch(function () { $('msg').textContent = '자료를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'; });
   }
   $('go').addEventListener('click', function () { run(true); });
+  function sumText(d, emd) {
+    var a = [d.n + ' ' + emd], pr = L.num($('price').value), ar = L.num($('area').value), jm = $('jm').value, on = document.querySelector('[data-mode].on');
+    if (jm) a.push(jm);
+    if (ar > 0) a.push(ar.toLocaleString('ko-KR') + ($('unit').value === 'p' ? '평' : '㎡'));
+    if (pr) a.push('제시가 ' + L.won(pr));
+    if (on && on.getAttribute('data-mode') === 'after') a.push('이미 샀어요');
+    return a.join(' · ');
+  }
+  function showTop(on) { document.body.classList.toggle('rtop', !!on); $('lSum').hidden = !on; }
+  $('lEdit').addEventListener('click', function () { showTop(false); $('inBox').scrollIntoView({ block: 'start' }); });
+  $('lNew').addEventListener('click', function () { showTop(false); $('res').hidden = true; $('price').value = ''; $('priceR').textContent = ''; $('area').value = ''; $('share').value = ''; window.scrollTo(0, 0); $('q').focus(); });
 
   J(JB.DATA + 'data/land/index.json').then(function (ix) {
     IX = ix; fillSido('');
