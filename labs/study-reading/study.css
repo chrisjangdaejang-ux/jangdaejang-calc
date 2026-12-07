@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.65 "Noto Sans KR", system-ui, sans-serif;
+  color: #172c2a;
+  background: #f0f5f2;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(100% - 32px, 780px); margin: 42px auto 64px; }
+header { padding: 16px 0 24px; }
+.brand { color: #126049; font-weight: 800; margin: 0 0 10px; }
+.notice { display: inline-block; padding: 4px 10px; background: #e2e9f7; color: #253d64; border-radius: 6px; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.18; letter-spacing: -.045em; margin: 16px 0; }
+h2 { margin: 0; font-size: 1.2rem; }
+p { margin: 8px 0; }
+.intro, .quiet { color: #425b56; }
+.overview, details { background: #fff; border: 1px solid #c7d8d1; border-radius: 16px; padding: 20px; margin-bottom: 14px; }
+.overview { border-top: 5px solid #18775a; }
+#headline { font-size: 1.25rem; font-weight: 750; }
+summary { display: list-item; padding: 9px 4px; min-height: 44px; cursor: pointer; font-size: 1.15rem; font-weight: 750; }
+:focus-visible { outline: 3px solid #3867b3; outline-offset: 3px; }
+figure { margin: 20px 0; }
+figcaption, caption { text-align: left; font-weight: 750; }
+.chart { list-style: none; padding: 0; }
+.chart li { display: grid; grid-template-columns: minmax(6.6rem, auto) minmax(1rem, 1fr) 3.2rem; gap: 8px; align-items: center; margin: 8px 0; }
+.bar { background: #e4eee8; border-radius: 5px; height: 15px; }
+.bar::before { content: ""; height: 100%; width: var(--gap); background: #238361; border-radius: inherit; display: block; }
+table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+td, th { text-align: left; padding: 6px; border-bottom: 1px solid #d3e0dc; }
+dt { font-weight: 750; }
+dd { margin: 0 0 10px; }
+button { font: inherit; font-weight: 700; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 8px; background: #126049; color: white; cursor: pointer; }
+@media (max-width: 420px) {
+  main { margin-top: 14px; }
+  .overview, details { padding: 14px; }
+  .chart li, table, .notice { font-size: .9rem; }
+}
