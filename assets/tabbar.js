@@ -11,7 +11,7 @@
   /* 밝은 화면만(대표 12/7 '밝은색 바탕으로'): 모든 화면에 color-scheme 'only light' — 휴대폰 어두운 모드·삼성 인터넷 강제 어둡게에도 밝게 */
   try { if (!document.querySelector('meta[name="color-scheme"]')) { const cm = document.createElement('meta'); cm.name = 'color-scheme'; cm.content = 'only light'; document.head.appendChild(cm); } } catch (e) {}
   /* 내 비서 예전 판 바꾸기(대표 12/7 12:24 '바탕색만 바뀌고 나머지는 그대로'): 휴대폰에 예전 내 비서 화면(HTML)이 남아 있으면 — 새 판에는 jdj-asst-v 표시가 있음 —
-     기기 안 보관본(캐시)에서 내 비서 화면만 지우고 서비스 워커를 새로 받은 뒤 한 번 새로 불러와요(같은 탭에서 한 번만, 알림 구독은 그대로) */
+     기기 안 보관본(캐시)에서 비서(assistant) 화면만 지우고 서비스 워커를 새로 받은 뒤 한 번 새로 불러와요(같은 탭에서 한 번만, 알림 구독은 그대로) */
   try {
     if (/\/assistant\/$/.test(location.pathname) && !document.querySelector('meta[name="jdj-asst-v"]') && !sessionStorage.getItem('jdjAsstFix')) {
       sessionStorage.setItem('jdjAsstFix', '1');
