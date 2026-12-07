@@ -19,6 +19,14 @@ const VOL = require('../../assets/volume-core.js'), AVOL = require('../../assets
 /* 거래량 상담(cases-volume.json, engine 43 문서): 화면이 받는 공개 자료 대신 tools/fixtures/volume.json(엔진 volume_feed.py 실제 출력 일부) */
 try { const VF = JSON.parse(read('tools/fixtures/volume.json')); VOL.setFetch(async u => { const m = /data\/(house|presale)\/(\w+)\.json/.exec(u); return m && VF[m[1]] ? VF[m[1]][m[2]] || null : null; }); } catch (e) { /* 자료 없으면 거래량 문항은 '자료 없음' */ }
 const RSTAT = require('../../assets/region-stats-core.js');
+/* 가까운 지하철역(cases-station.json, engine 44 문서 72번): 공개 poi/sNN.json·sNN_xy.json 대신 tools/fixtures/station-near.json(엔진 content_kit poi 실제 출력 일부 — 부산·대구·대전) */
+const STN = require('../../assets/station-near.js');
+const STNE = (() => { try {
+  const SF = JSON.parse(read('tools/fixtures/station-near.json')), fl = s => String(s || '').replace(/\s/g, '').toLowerCase();
+  const find = n => SF.danji.find(d => [d.apt].concat(d.alias || []).some(a => fl(n).indexOf(fl(a)) >= 0)) || null;
+  return { findDanji: async n => find(n), xyOf: async d => d.xy || null, poi: async sd => SF.poi[sd] || null,
+    mineUrl: d => 'mine/?sd=' + d.sd + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun, d.apt].join('|')), mapUrl: d => 'map/?sd=' + d.sd + '&f=1&po=1' };
+} catch (e) { return { findDanji: async () => null, xyOf: async () => null, poi: async () => null }; } })();
 /* 동네 구성 통계(cases-region.json, engine #193·#194): 공개 region/more.json 대신 tools/fixtures/region-more.json(엔진 region_pulse.build_more 실제 출력 2026-12-07) */
 try { const RF = JSON.parse(read('tools/fixtures/region-more.json')); RSTAT.setFetch(async () => RF); } catch (e) { /* 자료 없으면 동네 통계 문항은 '자료 없음' */ }
 try { globalThis.JDJ_GBUDGET = require('../../assets/guide-budget.js'); } catch (e) { /* 없으면 예산 시나리오는 질문만 */ }
@@ -115,6 +123,22 @@ async function converse(texts, E) {
         if (VA.r && VA.r.ok) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('trade_volume'); }
         (VA.links || []).forEach(l => rec.links.push(l.href));
         ST = null; continue;
+      }
+    }
+    /* ⓪-4 가까운 지하철역(화면 guide.js 와 같은 순서 — 동네 통계 다음, 혼합 경로보다 먼저): assets/station-near.js · 자료 tools/fixtures/station-near.json */
+    {
+      const snQ = rec.snPend && (!ST || ST.done) && t.length <= 30 ? `${t} 근처 지하철역` : t;
+      rec.snPend = '';
+      if ((!ST || ST.done) && STN && STN.detect(snQ)) {
+        const SA = await STN.answer(snQ, STNE);
+        if (SA && SA.ask) { rec.routes.push('station'); if (!rec.route) rec.route = 'station'; push(SA.ask.t + ' ' + SA.ask.why); rec.asks.push('danji'); rec.askN++; rec.snPend = '1'; ST = null; continue; }
+        if (SA && SA.card) {
+          rec.routes.push('station'); if (!rec.route) rec.route = 'station';
+          push(textOf({ head: SA.card.head, ex: SA.card.ex, nums: SA.card.nums }).join(' ')); push(SA.card.asOf || ''); push('출처: ' + STN.SRC.t);
+          if (SA.list && SA.list.length) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('near_station'); }
+          (SA.links || []).forEach(l => rec.links.push(l.href));
+          ST = null; continue;
+        }
       }
     }
     /* ① 혼합 경로(첫 문장 또는 혼합 상담이 이어지는 중) */

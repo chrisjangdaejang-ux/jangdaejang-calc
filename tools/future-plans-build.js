@@ -25,7 +25,10 @@ function main() {
   const dm = J('devmap.json');
   /* 역 좌표: 이름 → [경도, 위도] (처음 나온 것) */
   const ST = {}, STSD = {};
-  fs.readdirSync(path.join(DD, 'poi')).filter(f => /^s\d\d\.json$/.test(f)).sort().forEach(f => {
+  /* 수도권(서울 s00·경기 s08·인천 s03) 먼저 — 2026-12-07 부터 poi 에 지방 도시철도역(전국도시철도역사정보 표준데이터)이 들어와 같은 이름(동백·용문·중앙 등)이 생김.
+     이름 하나에 좌표 하나라서 수도권 역을 그대로 두고 지방 역은 이름이 겹치지 않을 때만 더함(수도권 계획 노선·역 시세가 바뀌지 않게) */
+  const CAP = ['s00.json', 's08.json', 's03.json'];
+  fs.readdirSync(path.join(DD, 'poi')).filter(f => /^s\d\d\.json$/.test(f)).sort((a, b) => ((CAP.indexOf(a) + 1 || 9) - (CAP.indexOf(b) + 1 || 9)) || (a < b ? -1 : a > b ? 1 : 0)).forEach(f => {
     const d = J('poi/' + f); (d.st || []).forEach(([n, x, y]) => { if (!ST[n]) { ST[n] = [x, y]; STSD[n] = d.sd; } });
   });
   const stXY = n => ST[n] || ST[n.replace(/역$/, '')] || null;

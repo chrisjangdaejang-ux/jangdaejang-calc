@@ -1031,7 +1031,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
-    let send = send1, VPEND = '', RPEND = '';   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
+    let send = send1, VPEND = '', RPEND = '', SPEND = '';   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     async function send1(text, qv, qlabel) {
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
@@ -1092,6 +1092,31 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             stat('guide_region_stats', { k: RA.topic });
             bot('', { card: RA.card, links: (RA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'region_stats' });
             bot('다른 동네·통계도 물어봐 주세요. 예: ‘마포구 무주택 가구 비율’, ‘분당구 출퇴근 어디로 많이 해요?’');
+            ST = null; save(); paint(); return;
+          }
+        }
+      }
+      /* 가까운 지하철역 질문('해운대 두산위브더제니스 근처 지하철역?', '범어 SK뷰 역까지 몇 분?' — engine 44 문서 72번, 2026-12-07): 단지 좌표 → 공개 poi 역 목록
+         (수도권 서울시 역사마스터 · 지방 도시철도 전국도시철도역사정보 표준데이터)으로 가장 가까운 역·직선 거리·걸어서 어림(assets/station-near.js, 비용 0원).
+         개통·착공·계획 질문은 가로채지 않음(미래 계획 상담 몫). 단지를 못 찾으면 이유와 함께 되묻고, 다음 말(단지 이름)과 합쳐 답함 */
+      const snQ = SPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && t.length <= 30 ? `${t} 근처 지하철역` : t;
+      SPEND = '';
+      if (snQ && qv === undefined && (!ST || !ST.id || ST.done)) {
+        if (!root.JDJ_STN) await script('assets/station-near.js?v=1');
+        if (root.JDJ_STN && root.JDJ_STN.detect(snQ)) {
+          LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+          const sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
+          const SA = await root.JDJ_STN.answer(snQ, { findDanji: danjiOf,
+            xyOf: d => { const so = sdOf(d.sd); return so ? xyOf(so).then(X => (X && X[[d.code, d.dong, d.jibun].join('|')]) || null) : null; },
+            poi: sd => root.JDJ_STN.load(DATA, sd),
+            mineUrl: d => 'mine/?sd=' + encodeURIComponent(d.sd) + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun, d.apt].join('|')),
+            mapUrl: d => 'map/?sd=' + encodeURIComponent(d.sd) + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun, d.apt].join('|')) + '&f=1&po=1' }).catch(() => null);
+          LOG.pop();
+          if (SA && SA.ask) { SPEND = '1'; bot(SA.ask.t, { why: SA.ask.why }); ST = null; save(); paint(); return; }
+          if (SA && SA.card) {
+            stat('guide_station', { far: SA.list && SA.list.length ? 0 : 1 });
+            bot('', { card: SA.card, links: (SA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'station' });
+            bot('다른 단지도 물어봐 주세요. 예: ‘대전 둔산 크로바 근처 지하철역’, ‘수성구 범어 SK뷰 역까지 몇 분?’');
             ST = null; save(); paint(); return;
           }
         }

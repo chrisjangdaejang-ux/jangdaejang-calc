@@ -57,6 +57,7 @@
 <script src="../assets/conf.js?v=4"></script>
 <script src="../assets/result.js?v=1"></script>
 <script src="../assets/life-view.js?v=4"></script>
+<script src="../assets/station-near.js?v=1"></script>
 <script src="../assets/fac-view.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/mine-core.js?v=25"></script>
@@ -95,7 +96,8 @@
 .st.pre{background:var(--blue-l);color:var(--blue)}
 .why li::marker{color:var(--blue)}
 .btn{border-radius:14px}
-</style>
+
+#stnSec .stnl{list-style:none;margin:6px 0 0;padding:0}#stnSec .stnl li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}#stnSec .stnl li:first-child{border-top:0}#stnSec .stnl b{font-size:16px}#stnSec .stnl small{display:block;font-size:13px;color:var(--sub2);font-weight:500}#stnSec .stnl .v{text-align:right;font-weight:700;font-size:15px;white-space:nowrap}</style>
 <style>
 .wrap{max-width:860px;margin:0 auto;padding:22px 16px 60px}
 h1{font-size:clamp(26px,6vw,38px);margin:6px 0 8px}
@@ -738,6 +740,7 @@ function render(d, map, units){
 
   <div class="panel" id="facSec" hidden></div>
 
+  <div class="panel" id="stnSec" hidden></div>
   <div class="panel" id="lifeSec" hidden></div>
 
   <div id="alertSec"></div>
@@ -777,6 +780,7 @@ function render(d, map, units){
   $('djFind').onclick = () => { document.body.classList.remove('dj'); $('findSec').scrollIntoView({block: 'start'}); setTimeout(() => { try { $('q').focus({preventScroll: true}); } catch (e) {} }, 50); };
   if (window.JDJ_TEMPV) JDJ_TEMPV.mini($('tmpMine'), d.code, { track: 'temp_mine' });   /* 이 구 이번 주 시장 온도(다른 화면과 같은 temp/index.json) */
   if (window.JDJ_CONF) JDJ_CONF.css();
+  fillStn(d);
   fillLife(d);
   fillFac(d);
   fillFx(f, d);
@@ -830,6 +834,26 @@ function fillFx(f, d){
     const h = JDJ_FX.cardsHtml(F, f.fx, {rtype}); if (!h) return;
     el.innerHTML = `<h2>이 단지에 해당하는 집값 요인<small>과거에 이 조건이던 단지가 같은 구 평균보다 실제로 얼마나 더(덜) 올랐는지예요. 점수를 매긴 뒤 1~6개월 안 실제 거래 가격 기준이에요.</small></h2>`
       + h + `<p class="basis"><a href="../factors/" data-track="mine_to_factors">집값 요인 성적표 전체 보기 →</a></p>`;
+    el.hidden = false;
+  });
+}
+
+/* 가까운 지하철역(assets/station-near.js, 공개 data/poi/{시·도}.json — 수도권 서울시 역사마스터 · 지방 도시철도 전국도시철도역사정보 표준데이터)
+   단지 좌표(sNN_xy.json)에서 직선 거리 + 걸어서 몇 분(어림). 좌표·역 자료가 없으면 칸을 숨김 */
+const STNXY = {};
+function fillStn(d){
+  const el = $('stnSec'); if (!el || !window.JDJ_STN) return;
+  el.hidden = true;
+  const sd = S.sd, key = S.dkey, sdo = (IX.sido || []).find(x => x.id === sd); if (!sdo) return;
+  const xyP = STNXY[sd] || (STNXY[sd] = fetch(DATA + (sdo.xy || sd + '_xy.json'), {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null));
+  Promise.all([xyP, JDJ_STN.load(DATA, sd)]).then(([X, P]) => {
+    if (S.sd !== sd || S.dkey !== key) return;
+    const xy = X && X.xy && X.xy[[d.code, d.dong, d.jibun].join('|')];
+    const r = xy && P ? JDJ_STN.summary(P, xy) : null; if (!r) return;
+    const L = r.far ? r.list : JDJ_STN.nearest(P, xy, {n: 3});
+    el.innerHTML = `<h2>가까운 지하철역<small>${r.far ? esc(r.t) : `단지에서 가까운 순이에요`}</small></h2>`
+      + (L.length ? `<ul class="stnl">${L.map(x => `<li><span><b>${esc(x.n)}</b>${x.ln ? `<small>${esc(x.ln)}</small>` : ''}</span><span class="v">${r.far ? `직선 ${esc(JDJ_STN.mTxt(x.m))}` : `걸어서 약 ${x.w}분<small>직선 ${esc(JDJ_STN.mTxt(x.m))}</small>`}</span></li>`).join('')}</ul>` : '')
+      + `<p class="basis">걷는 시간은 어림(직선 × 1.3 ÷ 분당 67m) · ${esc(JDJ_STN.asOf(P))}(서울시 역사마스터 정보 · 행정안전부 전국도시철도역사정보 표준데이터)</p>`;
     el.hidden = false;
   });
 }
