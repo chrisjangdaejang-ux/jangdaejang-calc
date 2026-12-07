@@ -616,7 +616,7 @@
     return msgs;
   }
   /* #132: 직접 집계한 기간별 가격 비교를 기사와 구별해서 전달. 당일 자료 수집 여부와 과거 계약 집계 기준일은 별개. */
-  function ownMarketCards(M, areas, briefs, qa, today) {
+  function ownMarketCards(M, areas, briefs, qa, today, base) {
     if (!M || M.date !== today || M.status !== 'ok' || qaMode(qa, today) === 'hold') return [];
     const bad = new Set((qa && qa.date === today && Array.isArray(qa.areas_fail) ? qa.areas_fail : []).map(String));
     const out = [];
@@ -633,12 +633,15 @@
           links:[{t:nm+' 실거래 분석',href:'brief/?d='+a.g}],ask:[['~'+nm+' 최근 실거래와 거래량 비교해줘','실거래와 거래량 비교']]});
       }
     }
-    const R = (Array.isArray(M.rise) ? M.rise : []).filter(x => x && CODE.test(String(x.g)) && !bad.has(String(x.g)) && x.a && x.b && Array.isArray(x.w) && x.w.length >= 2 && x.w.slice(-2).every(w=>Array.isArray(w)&&typeof w[0]==='string'&&Number.isFinite(w[1])&&w[1]>0&&Number.isInteger(w[2])&&w[2]>=3) && Number.isFinite(x.chg) && x.chg>0).sort((x,y)=>Math.min(...y.w.slice(-2).map(w=>w[2]))-Math.min(...x.w.slice(-2).map(w=>w[2]))||y.chg-x.chg)[0];
+    const interestCodes=new Set((areas||[]).map(x=>String(x.g||'')));
+    const similar=x=>base&&base.p>0&&base.band===x.b&&Array.isArray(x.w)&&x.w.length&&Math.abs(x.w[x.w.length-1][1]/base.p-1)<=0.15?1:0;
+    const relevant=x=>similar(x)*2+(interestCodes.has(String(x.g))?1:0);
+    const R = (Array.isArray(M.rise) ? M.rise : []).filter(x => x && CODE.test(String(x.g)) && !bad.has(String(x.g)) && x.a && x.b && Array.isArray(x.w) && x.w.length >= 2 && x.w.slice(-2).every(w=>Array.isArray(w)&&typeof w[0]==='string'&&Number.isFinite(w[1])&&w[1]>0&&Number.isInteger(w[2])&&w[2]>=3) && Number.isFinite(x.chg) && x.chg>0).sort((x,y)=>relevant(y)-relevant(x)||Math.min(...y.w.slice(-2).map(w=>w[2]))-Math.min(...x.w.slice(-2).map(w=>w[2]))||y.chg-x.chg)[0];
     if (R) { const [a,b]=R.w.slice(-2), ch=Math.round((b[1]/a[1]-1)*1000)/10;
       if (Math.abs(ch-R.chg)<0.2) out.push({id:'own-rise-'+sigId([R.g,R.d,R.a,R.b,today.slice(0,4),a.join(':'),b.join(':')].join('|')),kind:'insight',pri:128,head:'가격 회복 후보: '+R.a,short:R.a+' 가격 비교',num:pct(ch),tag:'자체 분석',
-        riseRef:{g:String(R.g),dong:R.d,apt:R.a,sd:R.sd,band:R.b,periods:R.w.map(w=>w.slice(0,3)),chg:ch,asof:today},
+        riseRef:{g:String(R.g),dong:R.d,apt:R.a,sd:R.sd,band:R.b,periods:R.w.map(w=>w.slice(0,3)),chg:ch,asof:today,selection:similar(R)?'비슷한 면적·가격대의 후보':interestCodes.has(String(R.g))?'관심 지역의 회복 후보':'전국 회복 후보 중 비교 표본이 상대적으로 많은 사례'},
         body:[R.sd,R.d,riseBandLabel(R.b)].filter(Boolean).join(' ')+' · '+a[0]+' '+won(a[1])+'('+a[2]+'건) → '+b[0]+' '+won(b[1])+'('+b[2]+'건)',
-        at:'국토교통부 실거래 · 집예보 기간 비교 · '+dateKo(today)+' 확인',tip:'현재 기간이 진행 중이고 신고가 늦을 수 있어요. 거래 표본·층·구성 차이를 확인해야 하며 미래 상승을 뜻하지 않아요.',
+        at:'국토교통부 실거래 · 집예보 기간 비교 · '+dateKo(today)+' 확인(신규 거래 소식 아님)',why:similar(R)?'비슷한 면적·가격대의 후보예요.':interestCodes.has(String(R.g))?'관심 지역의 회복 후보예요.':'전국 회복 후보 중 비교 표본이 상대적으로 많은 사례예요.',tip:'현재 기간이 진행 중이고 신고가 늦을 수 있어요. 거래 표본·층·구성 차이를 확인해야 하며 미래 상승을 뜻하지 않아요.',
         links:[{t:'해당 지역 실거래 보기',href:'brief/?d='+R.g}],ask:[['~'+[R.sd,R.d,R.a,riseBandLabel(R.b)].filter(Boolean).join(' ')+' 가격과 거래량 비교해줘','가격 회복 여부 확인']]}); }
     return out;
   }
@@ -662,7 +665,7 @@
     const ref=unique[0], ar=/([0-9]+)\s*(?:㎡|m²|m2|평)/i.exec(q);
     if(ar&&(/평/.test(ar[0])||Number(ar[1])!==Number((String(ref.band).match(/\d+/)||[])[0])&&!(ref.band==='40㎡ 이하'&&Number(ar[1])===45&&/미만/.test(q))))return null;
     const dong=q.match(/[가-힣0-9]{2,12}동(?=\s|$)/g)||[];
-    if(dong.some(x=>x!==ref.dong))return null;
+    if(dong.some(x=>x!==ref.dong)||(/([가-힣]{2,12}구)(?=\s|$)/.test(q)&&!dong.includes(ref.dong)))return null;
     const [a,b]=ref.periods.slice(-2), change=Math.round((b[1]/a[1]-1)*1000)/10;
     if(!Number.isFinite(ref.chg)||Math.abs(change-ref.chg)>0.2)return null;
     return {ref,change,diff:b[1]-a[1],note:'직전 기간에 가격이 낮아졌다가 회복되고, 두 기간에 비교할 거래가 있는 후보예요. 최근 기간은 아직 끝나지 않았고 층·향·면적별 거래 구성 차이도 남아 있어요. 교통·정비·전세 등 실제 원인은 추가 확인이 필요해요.'};
@@ -721,7 +724,7 @@
     if (ctx.base && ctx.base.apt && ctx.base.p > 0 && !px.some(q => q.apt === ctx.base.apt && q.p > 0)) { const i0 = px.findIndex(q => q.apt === ctx.base.apt); if (i0 >= 0) px.splice(i0, 1); px.unshift({ apt: ctx.base.apt, p: ctx.base.p, band: ctx.base.band || '', own: (ctx.homes || []).some(d => d && d.apt === ctx.base.apt) ? 1 : 0 }); }
     hotRc.base = ctx.base || null;
     /* 집예보 자체 분석(실거래 기간 비교)이 맨 앞 — 대표 12/7 11:17·11:20 '보도량 요약만, 집예보 고유 가치 없음' (ChatGPT calc PR #49 통합) */
-    ownMarketCards(ctx.M, hotAreas, briefs, ctx.qa, today).forEach(m => out.push(m));
+    ownMarketCards(ctx.M, hotAreas, briefs, ctx.qa, today, ctx.base).forEach(m => out.push(m));
     if (qaMode(ctx.qa, (ctx.M && ctx.M.date) || today) !== 'hold') {
       const sim = simCards(ctx.news, ctx.M, hotRc), dl = dealCards(ctx.news, ctx.M, hotRc, sim.some(m => m.kind === 'deal') ? 2 : 3);
       dl.concat(sim).forEach(m => out.push(m));
