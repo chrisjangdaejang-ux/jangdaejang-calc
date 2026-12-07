@@ -8,6 +8,8 @@
    본문이 탭에 가리지 않게 body 아래 여백을 탭 높이만큼 더한다. 지도 화면은 body.jm-full 로 여백 대신 지도 높이에서 뺀다. */
 (function () {
   'use strict';
+  /* 밝은 화면만(대표 12/7 '밝은색 바탕으로'): 모든 화면에 color-scheme 'only light' — 휴대폰 어두운 모드·삼성 인터넷 강제 어둡게에도 밝게 */
+  try { if (!document.querySelector('meta[name="color-scheme"]')) { const cm = document.createElement('meta'); cm.name = 'color-scheme'; cm.content = 'only light'; document.head.appendChild(cm); } } catch (e) {}
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   if (typeof document === 'undefined' || document.querySelector('.jtab')) return;
   var B = JB.SITE;
