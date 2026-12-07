@@ -172,6 +172,13 @@ tr.fin td{font-weight:900;border-top:2px solid var(--text);border-bottom:0}
 .mini b{font-size:18px;margin-left:4px}
 .mini .go{font-weight:700;white-space:nowrap}
 .mini[hidden]{display:none}
+/* 결과 먼저: [결과 보기]·질문 끝내기 → 소개·입력 칸 접고 입력 요약 한 줄 + [조건 바꾸기] (engine #49 화면 배열 원칙) */
+body.rtop .hero,body.rtop #form{display:none}
+body.rtop .grid{grid-template-columns:minmax(0,1fr)}
+.rsum{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card,#fff);font-size:14.5px;color:var(--sub);line-height:1.45}
+.rsum span{flex:1;min-width:0}
+.rsum button{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.rsum[hidden]{display:none}
 @media(min-width:881px){.mini{display:none}}
 @media(max-width:1023px){body.jtab-pad .mini{bottom:calc(70px + env(safe-area-inset-bottom))}}   /* 아래 탭 메뉴 위로 */
 </style>
@@ -291,6 +298,7 @@ tr.fin td{font-weight:900;border-top:2px solid var(--text);border-bottom:0}
 
     <!-- 결과 -->
     <div>
+      <div class="rsum" id="rSum" hidden><span id="rSumT"></span><button type="button" id="rEdit" data-track="loan_edit">조건 바꾸기</button></div>
       <div id="res" aria-live="polite"><div class="empty">지역·집값·연소득·예상 금리를 넣으면 바로 계산해요.</div></div>
       <div data-ad-slot="loan_end" data-ad-cat="loan" data-ad-after="#res .result" hidden></div>
       <section class="panel sec" id="rateTable" hidden></section>
@@ -385,7 +393,7 @@ function fallbackRegion(){
   $('sgg').hidden = true; $('sido').parentElement.style.gridTemplateColumns = '1fr';
 }
 function setRegion(code){
-  S.code = code || ''; S.g = code ? R.groupOf(code) : '';
+  S.code = code || ''; S.g = code ? R.groupOf(code === '11000' ? '11110' : code) : '';   // 지역 파일을 못 받았을 때 '서울(전 지역)' 묶음(11000)은 실제 서울 구 코드로 판정 — 11000 그대로면 규제지역이 아닌 수도권으로 잘못 계산돼 LTV가 높게 나왔음
   const box = $('rgBox');
   if (!S.g) { box.innerHTML = ''; $('rgHint').textContent = ''; }
   else {
@@ -489,8 +497,8 @@ function calc(){
     </div>
   </div>
 
-  <div class="panel sec">
-    <h2>계산 내역</h2>
+  <details class="panel sec more" id="calcBox">
+    <summary>계산 내역 보기</summary>
     <div class="tw"><table>
       <thead><tr><th>항목</th><th>어떻게 계산했나</th><th class="num">금액</th></tr></thead>
       <tbody>
@@ -503,7 +511,7 @@ function calc(){
         <tr class="fin"><td>최대 대출</td><td>${r.dtiRatio != null ? '①~④' : '①·②·③'} 중 가장 작은 금액</td><td class="num">${won(r.L)}</td></tr>
       </tbody>
     </table></div>
-  </div>
+  </details>
 
   <div class="panel sec">
     <h2>금리 방식에 따라 달라지는 한도<small>같은 조건에서 스트레스 금리만 바꿔 본 값이에요(혼합·주기형은 선택한 기간, 고르지 않았으면 5~9년).</small></h2>
@@ -529,7 +537,7 @@ function calc(){
   </div>
 
   <p class="basis"><b>실제 한도는 은행 심사·신용·다른 대출에 따라 달라질 수 있어요. 기준일: ${R.ASOF}</b><br>${esc(L.FEE_NOTE || '')}<br>이 계산은 공개된 대출 규칙을 그대로 적용한 정보예요. 특정 금융회사나 상품을 권하거나 대출을 연결해 드리지 않아요.</p>`;
-  $('miniV').textContent = won(r.L); miniOn = true; miniUpd();
+  $('miniV').textContent = won(r.L); miniOn = true; miniUpd(); sumUpd(o);
   buyLink(o);
   track(r);
 }
@@ -550,6 +558,24 @@ function buyLink(o){
 }
 /* 휴대폰: 입력하는 동안 아래에 결과 한 줄(결과가 화면에 보이면 숨김) */
 let miniOn = false;
+/* 결과 먼저 보기: 입력 요약 한 줄(지역·집값·보유·연소득·금리) + [조건 바꾸기] */
+function sumUpd(o){
+  if (!document.body.classList.contains('rtop')) return;
+  o = o || inputs();
+  const where = S.code && sggName(S.code) ? sggName(S.code) : { reg: '규제지역', capfree: '수도권', local: '지방' }[S.g] || '';
+  $('rSumT').textContent = [where, '집값 ' + won(o.price), OWN[S.own], '연소득 ' + won(o.income) + (o.debt ? ' · 다른 대출 연 ' + won(o.debt) : ''), (o.rate != null ? o.rate + '% ' : '') + TYPE[S.rtype] + ' · ' + (o.term || 30) + '년' + (S.lender === 'nonbank' ? ' · 2금융권' : '')].filter(Boolean).join(' · ');
+}
+function showTop(on){
+  document.body.classList.toggle('rtop', !!on); $('rSum').hidden = !on;
+  if (on) { sumUpd(); scrollTo(0, 0); }
+  else { const f = $('form'); scrollTo(0, Math.max(0, f.getBoundingClientRect().top + scrollY - 84)); const i = $('price'); if (i) i.focus({ preventScroll: true }); }
+  miniUpd();
+}
+$('rEdit').addEventListener('click', () => showTop(false));
+$('mini').addEventListener('click', e => { if (!miniOn) return; e.preventDefault(); showTop(true); });
+/* 한 질문씩 입력에서 마지막 [결과 보기]를 누르면 결과 먼저(입력 틀 파일은 그대로 — 끝난 뒤 상태만 봄) */
+$('form').addEventListener('click', e => { const b = e.target.closest('.wiz-nav .next'); if (!b || b.textContent.trim() !== '결과 보기') return;
+  setTimeout(() => { if (!$('form').classList.contains('wiz-on') && miniOn) showTop(true); }, 0); }, true);
 function miniUpd(){ const t = $('res').getBoundingClientRect(); $('mini').hidden = !miniOn || t.top < innerHeight - 80; }
 addEventListener('scroll', miniUpd, { passive: true });
 function stressLine(r){
