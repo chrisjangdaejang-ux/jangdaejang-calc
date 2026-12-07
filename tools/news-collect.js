@@ -9,7 +9,7 @@
 'use strict';
 const fs = require('fs');
 
-const QUERIES = ['부동산', '아파트 대출', '주택담보대출 규제', '청약', '전세', '재건축 재개발', '집값', '부동산 세금', '국토교통부 주택', '아파트 공급'];
+const QUERIES = ['부동산', '아파트 대출', '주택담보대출 규제', '청약', '전세', '재건축 재개발', '집값', '부동산 세금', '국토교통부 주택', '아파트 공급', '분양가상한제 분양가 확정', '아파트 입주자 모집공고 청약 일정', '대규모 재건축 일반분양'];
 const RSS = q => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`;
 const TOP = 8;
 
@@ -91,8 +91,10 @@ const RE_EVENT = /(시상|수상|표창|선정|우수|공모|감사패|인증서
 const RE_FOREIGN = /(美|미국|中國|중국|日本|일본|유럽|영국|독일|프랑스|뉴욕|런던|도쿄|베이징|상하이|홍콩|싱가포르|베트남|두바이|호주|캐나다|해외|글로벌|월가|연준|Fed)/i;
 const RE_HOME = /(국내|한국|우리나라|서울|수도권|전국|경기|인천|부산|대구|광주|대전|울산|세종|강남|국토부|국토교통부|금융위|한은|한국은행|주담대|DSR|LTV|청약|전세|재건축|재개발|분양)/;
 const isForeign = t => RE_FOREIGN.test(t) && !RE_HOME.test(t);
+/* 제목에서 잡을 수 있는 주요 공급 사건 후보. 확정 사실로 단정하지 않고 원문 검토 대상으로 선별. */
+const majorSupply = t => /(분양가|일반분양|입주자\s*모집공고|청약)/.test(t) && (/(분양가상한제|분상제|역대\s*최고|최고가|분양가.{0,18}확정|확정.{0,18}분양가)/.test(t)||/(?:[1-9]\d{3,}|[1-9],\d{3})\s*(?:가구|세대)/.test(t));
 /* 단지 하나를 띄우는 분양 홍보(따옴표 단지 이름 + 분양, 정책 낱말 없음) — 순위만 낮춤 */
-const isPromo = t => /[‘'"“][^’'"”]{2,30}[’'"”]/.test(t) && /(분양|공급|청약)/.test(t) && !/(정부|국토부|대책|규제|대출|세금|전국\s*\d)/.test(t);
+const isPromo = t => !majorSupply(t) && /[‘'"“][^’'"”]{2,30}[’'"”]/.test(t) && /(분양|공급|청약)/.test(t) && !/(정부|국토부|대책|규제|대출|세금|전국\s*\d)/.test(t);
 /* 전국에 영향이 큰 종류에 가중(집값 흐름·대출·세금·공급 정책), 시·군 한 곳 소식은 낮춤 */
 const KW = { '대출': 1.6, '세금': 1.5, '정책': 1.5, '시장': 1.4, '공급': 1.3, '전세': 1.15, '청약': 1.0, '재건축': 1.0, '교통': 1.0, '기타': 0.7 };
 function weight(k, rg, t) { const wide = !rg || rg === '전국' || rg === '수도권' || rg === '서울'; return (KW[k] || 1) * (wide ? 1 : SIDO_ALL.has(rg) ? 0.85 : 0.6) * (isPromo(t) ? 0.4 : 1); }
@@ -213,9 +215,11 @@ function build(raw, nowMs, top) {
     const last = Math.max(...g.map(x => x.ms));
     return { id: hash(norm(g[0].t)), t: rep.t.slice(0, 120), src: rep.src, u: rep.u, d: kstIso(rep.ms), k, rg, n: srcs.length, why: whyOf(k, rg, rep.t), _last: last };
   });
-  groups.forEach(g => { g._s = g.n * weight(g.k, g.rg, g.t); });
+  groups.forEach(g => { g.major = majorSupply(g.t) ? 1 : 0; g._s = g.n * weight(g.k, g.rg, g.t) + (g.major ? 8 : 0); });
   groups.sort((a, b) => b._s - a._s || b.n - a.n || b._last - a._last);
-  const out = groups.filter(g => g.n >= 1).slice(0, top || TOP).map(g => { delete g._last; delete g._s; return g; });
+  const chosen = groups.filter(g => g.n >= 1).slice(0, top || TOP);
+  const major = groups.find(g=>g.major && g.n>=2); if(major && !chosen.includes(major) && chosen.length)chosen[chosen.length-1]=major;
+  const out = chosen.map(g => { delete g._last; delete g._s; return g; });
   return { at: new Date(nowMs).toISOString(), win: [kstIso(W.from), kstIso(W.to)], src: 'Google 뉴스 검색(제목·언론사·링크만) — 집예보가 묶고 정리', items: out };
 }
 
@@ -274,5 +278,5 @@ async function main() {
   fs.writeFileSync(out, JSON.stringify(N));
   console.log('[news] 씀: ' + out);
 }
-module.exports = { isForeign, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
+module.exports = { majorSupply, isForeign, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
 if (require.main === module) main().catch(e => { console.log('[news] 멈춤: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
