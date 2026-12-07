@@ -47,6 +47,14 @@ const S = {
   busan_sasang: { org: '부산일보(부산시 사업기간 변경 보도)', title: '부산도시철도 사상~하단선, 준공 9년 늦춰지는 동안 공사비 2948억 늘었다(2026.1.28)', date: '2026-01-28', url: 'https://v.daum.net/v/20260128164825166', basis: 'press' },
   tf_daejeon: { org: '더팩트(대전시 브리핑 보도)', title: '대전도시철도 2호선 개통 일정 조정 불가피…2030년 하반기 전망(2026.6.23)', date: '2026-06-23', url: 'https://news.tf.co.kr/read/ogmeta/2335461.htm', basis: 'press' },
   mtn_gwangju2: { org: '머니투데이방송(광주시 발표 보도)', title: '광주 도시철도 2호선 개통 또 미뤄진다…전 구간 2035년(2026.10.2)', date: '2026-10-02', url: 'https://news.mtn.co.kr/news-detail/2026100214544582969', basis: 'press' },
+  newdaily_seobu_2412: { org: '뉴데일리(서울시 발표 보도)', title: '서부선 실시협약안 민간투자사업심의위원회 통과…2026년 착공 목표(2024.12.18)', date: '2024-12-18', url: 'https://www.newdaily.co.kr/site/data/html/2024/12/18/2024121800220.html', basis: 'press' },
+  seoulco_seobu_2606: { org: '서울신문(서울시의회 발표)', title: '서부선 경전철 — 기존 우선협상대상자 계약 정리, 7월 이후 민자 재공고·재정 전환 병행(2026.6.29)', date: '2026-06-29', url: 'https://m.go.seoul.co.kr/news/2026/06/29/20260629500180', basis: 'press' },
+  hk_gtx_1110: { org: '한국경제(국가철도공단·국토교통부 자료 보도)', title: 'GTX B·C 개통 최소 3년 늦어질 듯(2026.11.10)', date: '2026-11-10', url: 'https://www.hankyung.com/article/2026111083981', basis: 'press' },
+  segye_daejeon_1119: { org: '세계일보(대전시 발표 보도)', title: '대전 트램 급전방식 재검토 — 12월 중순 최종 발표, 바꾸면 2030년보다 늦어질 수 있음(2026.11.19)', date: '2026-11-19', url: 'https://www.segye.com/newsView/20261119514329', basis: 'press' },
+  seoulco_dongbuk_0907: { org: '서울신문(서울시의회 현장 점검)', title: '동북선 — 2027년 11월 개통 목표, 2026년 9월 공정률 76.4%(2026.9.7)', date: '2026-09-07', url: 'https://m.go.seoul.co.kr/news/2026/09/07/20260907500208', basis: 'press' },
+  ceo_yongin_0902: { org: 'CEO스코어데일리(정부·LH 발표 보도)', title: '용인 국가산단 1공구 부지 조성 10월 착공 공식화(2026.9.2)', date: '2026-09-02', url: 'https://ceoscoredaily.com/page/view/2026090216174651008', basis: 'press' },
+  daum_gwacheon_0814: { org: '언론 보도(국토교통부 지구계획 승인)', title: "'준강남' 과천에 1만가구…2028년 착공·2029년 첫 분양(2024.8.14)", date: '2024-08-14', url: 'https://v.daum.net/v/20240814070025837', basis: 'press' },
+  tf_arena_1023: { org: '더팩트(서울시장 발언 보도)', title: '서울아레나 2027년 6월 개관·6월 중순 첫 공연(2026.10.23)', date: '2026-10-23', url: 'https://news.tf.co.kr/read/life/2380004.htm', basis: 'press' },
   mt_3rd_1028: { org: '머니투데이(국토교통부 대광위 발표 보도)', title: '"첫 입주 코앞인데 광역교통망은 3~4년 뒤"… 정부, 3기 신도시 전수점검(2026.10.28)', date: '2026-10-28', url: 'https://mt.co.kr/estate/2026/10/28/2026102811575444222', basis: 'press' }
 };
 /* 단계: plan 계획 발표 · prelim 예비타당성조사 통과 · basic 기본계획·설계 · start 착공·공사 중 · part 일부 개통 · open 개통 */
@@ -64,7 +72,7 @@ const LINES = [
     due: { y: 2031, say: '2031년 개통 목표', src: 'mtn_gtxb_2031', also: 'segye_gtxb_0501' },
     delays: [{ from: '2030년 개통(국토교통부 2022.10.27 발표)', to: '2031년 개통 목표', why: '민자 구간 사업자 선정·착공이 늦어짐', src: 'molit_gtxb_2022' }],
     progress: '2026년 3월 말 공정률 재정 구간 5.7% · 민자 구간 2.7%(국가철도공단 자료 보도)',
-    risks: ['공정률이 아직 한 자릿수라 남은 공사가 길어요', '정거장 추가 요구가 있어요 — 인천 청학 추가 정거장은 중앙 투자심사를 통과해 본선 개통(2031) 뒤 2034년 초 개통 예정이라는 인천시 발표가 보도됐어요(2026.10.16)'], riskSrc: 'sbs_cheonghak',
+    risks: ['공정률이 아직 한 자릿수라 남은 공사가 길어요', '정거장 추가 요구가 있어요 — 인천 청학 추가 정거장은 중앙 투자심사를 통과해 본선 개통(2031) 뒤 2034년 초 개통 예정이라는 인천시 발표가 보도됐어요(2026.10.16)', '용산~상봉 재정 구간 시공사 선정이 여러 번 유찰돼 일정이 1년 반 이상 늦어졌고, 2031년 개통도 장담하기 어렵다는 보도가 있어요(2026.11.10)'], riskSrc: 'sbs_cheonghak', riskSrc2: 'hk_gtx_1110',
     stations: [['인천대입구', 'plan'], ['인천시청', 'plan'], ['부평', 'plan'], ['부천종합운동장', 'plan'], ['신도림', 'plan'], ['여의도', 'plan'], ['용산', 'plan', null, 'official'], ['서울역', 'plan', '서울', 'official'], ['청량리', 'plan', null, 'official'], ['상봉', 'plan', null, 'official'], ['별내', 'plan'], ['왕숙', 'plan'], ['평내호평', 'plan'], ['마석', 'plan']],
     stationSrc: 'econ_gtxb_st', stationNote: '용산·서울역·청량리·상봉은 국토교통부 기본계획 고시(2022.3.22)로, 나머지 역은 정거장 14곳 보도(2025.1.5)로 확인했어요. 정거장은 실시설계에서 바뀔 수 있어요.' },
   { id: 'gtx_c', name: 'GTX-C', alias: ['gtxc', 'gtx-c', 'gtx c', '지티엑스c', '지티엑스씨', 'c노선', '씨노선'], region: '수도권',
@@ -118,13 +126,13 @@ const LINES = [
     stations: [['마천', 'build'], ['복정', 'build'], ['남위례', 'build']], stationSrc: 'seoul_tram_0126', stationNote: '환승역만 적었어요.' },
   { id: 'dongbuk', name: '동북선', alias: ['동북선 경전철', '동북경전철'], region: '수도권',
     stage: 'start', stageSay: '공사 중', stageSrc: ['seoul_dongbuk'],
-    due: { y: 2027, say: '2027년 개통 목표', src: 'seoul_dongbuk' },
+    due: { y: 2027, h: 2, say: '2027년 11월 개통 목표', src: 'seoul_dongbuk', also: 'seoulco_dongbuk_0907' }, progress: '2026년 9월 공정률 76.4%(서울시의회 현장 점검 보도)',
     stations: [['왕십리', 'build'], ['제기동', 'build'], ['고려대', 'build'], ['미아사거리', 'build'], ['월계', 'build'], ['하계', 'build'], ['상계', 'build']], stationSrc: 'seoul_dongbuk', stationNote: '환승역만 적었어요(새 역은 위치 비공개).' },
   { id: 'seobu', name: '서부선', alias: ['서부선 경전철', '서부경전철', '서부 경전철'], region: '수도권',
-    stage: 'plan', stageSay: '민자적격성 조사 통과(2020.6) — 착공 전, 시공 건설사 이탈로 착공 지연(2026.1 보도)', stageSrc: ['seoul_seobu_2020', 'dailian_seobu'],
-    due: null, dueNote: '예전 목표(2023년 착공·2028년 개통)는 지났고, 새 목표 연도는 공식 발표로 확인하지 못했어요.',
-    delays: [{ from: '2028년 개통(서울시 2020.6.23)', to: '미정', why: '공사비 상승으로 건설사 이탈 — 서울시는 대체 건설사·민자 재공고 검토(2026.1)', src: 'dailian_seobu' }],
-    risks: ['착공 전 계획이에요 — 지연·변경·취소될 수 있어요', '시공 건설사를 다시 찾는 중이라 일정이 불확실해요'],
+    stage: 'plan', stageSay: '착공 전 — 실시협약안 민간투자사업심의위원회 통과(2024.12) 뒤 시공 건설사 이탈로 기존 우선협상대상자 계약 정리, 민자 재공고 준비(실패하면 재정 사업 전환 병행, 2026.6 보도)', stageSrc: ['newdaily_seobu_2412', 'dailian_seobu', 'seoulco_seobu_2606'],
+    due: null, dueNote: '예전 목표(2028년 개통, 2024년 말 발표 때 2026년 착공)는 지켜지지 않았고, 새 목표 연도는 공식 발표로 확인하지 못했어요.',
+    delays: [{ from: '2028년 개통(서울시 2020.6.23)', to: '미정', why: '공사비 상승으로 건설사 이탈 — 서울시는 기존 우선협상대상자 계약 정리 뒤 민자 재공고, 실패하면 재정 사업 전환(2026.6)', src: 'seoulco_seobu_2606' }],
+    risks: ['착공 전 계획이에요 — 지연·변경·취소될 수 있어요', '사업자를 다시 찾는 중(민자 재공고)이라 일정이 불확실해요'],
     stations: [['새절', 'plan'], ['서울대입구', 'plan']], stationSrc: 'seoul_seobu_2020', stationNote: '양 끝 역만 적었어요(16개 정거장).' },
   { id: 'ghn', name: '강동하남남양주선', alias: ['강동하남남양주', '9호선 5단계', '9호선 연장 하남'], region: '수도권',
     stage: 'basic', stageSay: '기본계획 승인(국토교통부 2024.12.24) · 실시설계 단계', stageSrc: ['gangdong_ghn'],
@@ -173,7 +181,7 @@ const LINES = [
     stage: 'start', stageSay: '공사 중(2024.12 착공)', stageSrc: ['tf_daejeon'],
     due: null, dueNote: '대전시는 개통이 2030년 하반기로 조정될 것으로 본다고 밝혔지만 잠정 일정이라고 했어요(2026.6.23).',
     delays: [{ from: '2028년 말', to: '2030년 하반기 전망(잠정)', why: '지장물 이설·설계 문제·시운전 기간 연장', src: 'tf_daejeon' }],
-    risks: ['개통 일정이 아직 잠정이에요'], stations: [] },
+    risks: ['개통 일정이 아직 잠정이에요', '전력 공급 방식(수소연료전지)을 다시 검토 중이에요 — 대전시가 12월 중순 최종 방식을 발표할 예정이고, 바꾸면 2030년보다 더 늦어질 수 있다고 보도됐어요(2026.11.19)'], riskSrc: 'segye_daejeon_1119', stations: [] },
   { id: 'gwangju2', name: '광주 도시철도 2호선', alias: ['광주2호선', '광주 2호선', '광주 지하철 2호선'], region: '광주',
     stage: 'start', stageSay: '공사 중(2019 착공)', stageSrc: ['mtn_gwangju2'],
     due: { y: 2028, say: '1단계 2028년 12월 개통(광주시 조정, 2026.10.2) · 전 구간 2035년 12월', src: 'mtn_gwangju2' },
@@ -182,6 +190,9 @@ const LINES = [
 ];
 /* 큰 개발·신도시 — devmap 에 없거나 보강할 것(나머지는 devmap 그대로) */
 const AREAS = [
+  { id: 'sup_gwacheon', patch: true, stage: 'basic', stageSay: '지구계획 승인(2024.08)', stageSrc: 'daum_gwacheon_0814', due: { y: 2029, say: '2028년 주택 착공·2029년 첫 분양 목표(국토교통부 지구계획 승인 때 발표)', src: 'daum_gwacheon_0814' }, risks: ['처음 목표(2026년 첫 입주)보다 늦어졌어요'] },
+  { id: 'dev_yongin_semi', patch: true, stageSay: '계획 확정(2024.12) · 1공구 부지 조성 2026년 10월 착공 공식화(2026.9 발표)', stageSrc: 'ceo_yongin_0902', risks: ['기업(삼성전자)은 2029년 첫 팹 가동을 목표로 한다고 보도됐어요(2026.9.2) — 정부 공식 목표는 2030년이에요', '전력·용수 공급과 보상이 일정 변수예요'], riskSrc: 'ceo_yongin_0902' },
+  { id: 'dev_seoul_arena', patch: true, due: { y: 2027, say: '2027년 6월 개관·6월 중순 첫 공연 목표(서울시장 발언, 2026.10.23)', src: 'tf_arena_1023' } },
   { id: 'sup_gyeyang', patch: true, due: { y: 2026, say: '2026년 12월 첫 입주 시작', src: 'mt_3rd_1028' }, risks: ['광역교통(주요 도로) 준공이 2031년으로 늦어졌어요(국토교통부 대광위 발표 보도 2026.10.28)'], atDong: ['28245|귤현동', '28245|동양동', '28245|박촌동'] },
   { id: 'sup_wangsuk', patch: true, risks: ['철도 개통은 첫 입주보다 3~4년 늦을 것으로 보도됐어요(국토교통부 대광위 점검, 2026.10.28)'], riskSrc: 'mt_3rd_1028', atDong: ['41360|진건읍'] },
   { id: 'sup_gyosan', patch: true, risks: ['철도 개통은 첫 입주보다 3~4년 늦을 것으로 보도됐어요(국토교통부 대광위 점검, 2026.10.28)'], riskSrc: 'mt_3rd_1028' }

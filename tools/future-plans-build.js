@@ -35,7 +35,7 @@ function main() {
   const srcOf = k => { const s = SRC.S[k]; if (!s) throw new Error('출처 없음 ' + k); return { org: s.org, title: s.title, date: s.date, url: s.url, basis: s.basis }; };
   const lines = SRC.LINES.map(L => {
     const stations = (L.stations || []).map(([n, st, alias, basis]) => { const xy = stXY(alias || n); return { n, st, xy: xy ? [+xy[0].toFixed(5), +xy[1].toFixed(5)] : null, basis: basis || (SRC.S[L.stationSrc] || {}).basis || 'press' }; });
-    const src = {}; [].concat(L.stageSrc || [], L.due ? [L.due.src].concat(L.due.also || []) : [], (L.delays || []).map(d => d.src), L.stationSrc || [], L.riskSrc || []).forEach(k => { src[k] = srcOf(k); });
+    const src = {}; [].concat(L.stageSrc || [], L.due ? [L.due.src].concat(L.due.also || []) : [], (L.delays || []).map(d => d.src), L.stationSrc || [], L.riskSrc || [], L.riskSrc2 || []).forEach(k => { src[k] = srcOf(k); });
     return { id: L.id, type: 'line', name: L.name, alias: L.alias || [], region: L.region, stage: L.stage, stageSay: L.stageSay, stageSrc: L.stageSrc,
       due: L.due ? { y: L.due.y, h: L.due.h || 0, what: L.due.what || '', say: L.due.say, src: L.due.src } : null, dueNote: L.dueNote || '',
       delays: L.delays || [], progress: L.progress || '', risks: L.risks || [], stations, stationNote: L.stationNote || '', src, checked: SRC.CK, verified: true };
@@ -52,9 +52,10 @@ function main() {
     if (it.due && it.due.length) { const d0 = it.due[it.due.length - 1]; src.d0 = { org: d0.src.org, title: d0.src.title, date: d0.src.date, url: d0.src.url, basis: d0.src.official ? 'official' : 'press' }; due = { y: d0.y, say: d0.say, what: d0.s, src: 'd0' }; }
     if (P && P.due) { src.p0 = srcOf(P.due.src); due = { y: P.due.y, say: P.due.say, what: '', src: 'p0' }; }
     if (P && P.riskSrc) src.r0 = srcOf(P.riskSrc);
+    if (P && P.stageSrc) src.p1 = srcOf(P.stageSrc);   // #183 독립 확인으로 바로잡은 단계(엔진 devmap 보다 새 원문)
     const kind = /^zone_/.test(it.id) ? '정비사업' : /^sup_/.test(it.id) ? '공공주택지구·신도시' : (it.kind || '개발');
     return { id: it.id, type: 'area', kind, name: it.name, alias: [it.short].filter(x => x && x !== it.name), region: /^zone_11|^dev_(?!yongin)/.test(it.id) || (it.sgg || []).some(c => /^11/.test(c)) ? '서울' : '수도권',
-      stage: STAGE_FROM_DEVMAP[it.stage] || 'plan', stageSay: `${it.stage}${it.stage_at ? `(${it.stage_at.replace(/-/g, '.').slice(0, 7)})` : ''}`, stageSrc: ['s0'],
+      stage: (P && P.stage) || STAGE_FROM_DEVMAP[it.stage] || 'plan', stageSay: (P && P.stageSay) || `${it.stage}${it.stage_at ? `(${it.stage_at.replace(/-/g, '.').slice(0, 7)})` : ''}`, stageSrc: P && P.stageSrc ? ['p1', 's0'] : ['s0'],
       due, dueNote: it.due_note || (due ? '' : '목표 시기는 공식 발표로 확인하지 못했어요.'), delays: [], risks: (P && P.risks) || [], at, atBasis, src, checked: P ? SRC.CK : dm.checked, verified: true, zone: /^zone_/.test(it.id) ? 1 : 0 };
   };
   const LINE_IDS = { rail_dongbuk: 1, rail_gtxb: 1, rail_sinansan: 1, rail_gtxc: 1, rail_daegu_exco: 0, rail_daegu1_yeongcheon: 0, rail_busan_sasang_hadan: 1, rail_busan_hadan_noksan: 0, rail_gwangju2_1: 1, rail_daejeon2_tram: 1, rail_wirye_sinsa: 1, rail_seobu: 1, rail_gtxe: 1, rail_gtxd: 1 };
