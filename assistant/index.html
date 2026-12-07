@@ -418,7 +418,7 @@ html,body{color-scheme:only light!important;background:#F4F6FA!important;color:#
   var DATA = JB.DATA + 'data/brief/', SITE = JB.SITE;
   var TODAY = A.todayKST();
   var prefs = A.loadPrefs(st), plans = A.loadPlans(st), draft = null;
-  var IX = null, QA = null, M = null, NEWS = null, MSGS = null, LOADERR = false;
+  var IX = null, QA = null, M = null, NEWS = null, EDITORIAL = null, MSGS = null, LOADERR = false;
   var T = function (n, p) { try { window.JDJ && JDJ.track && JDJ.track(n, p || {}); } catch (e) {} };
   function J(u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   function warnSave(ok) { if (!ok) $('stwarn').hidden = false; }
@@ -474,7 +474,7 @@ html,body{color-scheme:only light!important;background:#F4F6FA!important;color:#
       + ((m.links && m.links.length) || (m.ask && m.ask.length) ? '<div class="ac">' + (m.links || []).map(function (l, i) { return '<a class="' + (i === 0 ? 'p' : '') + '" href="' + esc(href(l.href)) + '"' + (l.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(l.t) + (l.ext ? ' ↗' : ' ›') + '</a>'; }).join('') + askBtns(m.ask) + '</div>' : '');
     return ('<div class="gb bot am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
       + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + '</div>'
-      + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
+      + ((m.tag === '자체 분석' || m.ty === 'editorial') && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
       + (m.riseRef && m.why ? '<p class="rise-why">'+esc(m.why)+'</p>' : '')
       + (inner ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
@@ -1046,7 +1046,7 @@ html,body{color-scheme:only light!important;background:#F4F6FA!important;color:#
   }
   function addInbox(items) {
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
-      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', id: String(x.id).replace(/^p:/,''), riseRef: x.riseRef || null, wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
+      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', id: String(x.id).replace(/^p:/,''), riseRef: x.riseRef || null, list: Array.isArray(x.list)?x.list:[], wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
     tidyToday(); updateTodayTalk(); return add.length;
@@ -1120,6 +1120,7 @@ html,body{color-scheme:only light!important;background:#F4F6FA!important;color:#
     var b = BASE; if (!b || !b.apt) return L;
     var pick = [], take = function (f) { var x = L.filter(function (m) { return pick.indexOf(m) < 0 && f(m); })[0]; if (x) pick.push(x); };
     /* 자체 자료 먼저(대표 12/7 11:17·11:20): 자체 분석 → 비슷한 가격대 → 내 단지 새 거래 → 세금, 언론 이슈는 그다음 */
+    take(function (m) { return m.ty === 'editorial'; });
     take(function (m) { return m.tag === '자체 분석'; });
     take(function (m) { return m.kind === 'deal' && m.ty === 'sim'; });
     if (pick.length < 2) take(function (m) { return (m.kind === 'hi' || m.kind === 'trade') && String(m.head || '').indexOf(b.apt) >= 0; });
@@ -1199,7 +1200,7 @@ html,body{color-scheme:only light!important;background:#F4F6FA!important;color:#
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))
       .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || []))])).then(function () {
       if (my !== busy) return;
-      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
+      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, editorial: EDITORIAL, base: BASE, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
@@ -1412,10 +1413,10 @@ html,body{color-scheme:only light!important;background:#F4F6FA!important;color:#
   try { PUSH.touch(); } catch (e) {}
   var hid = TH.hashId(location.hash), INB = TH.inboxTake();
   /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data)와 이 사이트(calc) 두 곳 중 더 새 것 */
-  Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), J(SITE + 'data/news.json')]).then(function (r) {
+  Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), J(SITE + 'data/news.json'),J(SITE+'data/news-editorial.json')]).then(function (r) {
     IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
     NEWS = [r[3], r[4]].filter(function (n) { return n && n.at && n.items; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0] || null;
-    return refresh();
+    EDITORIAL=r[5]||null; return refresh();
   }).then(function () { return INB; }).then(addInbox).catch(function () {}).then(function () { return runDue(); }).catch(function () {}).then(function () {
     if (hid) { goneTo = hid; T('asst_open', { v: 'push' }); }
     firstView(hid);
