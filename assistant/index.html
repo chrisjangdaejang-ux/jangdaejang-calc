@@ -221,8 +221,11 @@ body{background:var(--page)}
 :root{--a-bg:#F3F5F9;--a-bub:#FFFFFF;--a-bd:#D6CFFF;--a-tx:#191F28;--a-sub:#4E5968;--a-num:#0B0F19;--a-nm:#4338CA;--a-me:#4338CA;--a-chip:#FFFFFF;--a-chip-bd:#B9B0FF;--a-chip-tx:#3730A3;--a-bar:#FFFFFF;--a-in:#FFFFFF;--a-in-bd:#CFCAF5;--a-line:#E5E8EB;--a-btn:#4338CA;
   --k-hot:#B4231A;--k-hot-b:#FDE7E7;--k-deal:#9A3F00;--k-deal-b:#FFEBD6;--k-tax:#0B6B3A;--k-tax-b:#DDF4E6;--k-rate:#1E4FC2;--k-rate-b:#E0ECFF;--k-cy:#6B21C8;--k-cy-b:#EFE6FF;--k-plan:#0F6B63;--k-plan-b:#DDF3F1;--k-my:#3F33C0;--k-my-b:#ECEAFE;--k-etc:#3E4754;--k-etc-b:#EEF0F3}
 /* 밝은 화면만(대표 12/7 10:25 '바탕색도 밝은색으로') — 휴대폰이 어두운 모드여도 이 대화창은 밝게. 브라우저 강제 어둡게도 막음(color-scheme: only light) */
-:root{color-scheme:only light}
-body{background:var(--a-bg)}
+:root{color-scheme:only light;background-color:#F4F6FA}
+html,body{background-color:#F4F6FA;color:#191F28;color-scheme:only light}
+body .top{background-color:#FFFFFF;color:#191F28}
+#todayTalk{font:inherit;font-size:13px;font-weight:800;min-height:36px;white-space:nowrap;cursor:pointer;background:#F1EFFF;color:#3730A3;border:1px solid #D6CFFF;padding:0 10px;border-radius:999px}
+#todayTalk:disabled{cursor:default;opacity:1}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px}
 /* 한 줄 = [얼굴] + [이름·말풍선]. 이어지는 비서 말은 얼굴 자리만 비워 둠 */
@@ -280,7 +283,7 @@ body{background:var(--a-bg)}
 <body>
 <header class="top">
   <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
-  <div class="badge plain">내 비서</div>
+  <button type="button" class="badge plain" id="todayTalk" disabled aria-label="오늘 받은 소식 처음부터 보기">내 비서</button>
 </header>
 
 <main class="wrap" id="app">
@@ -358,6 +361,8 @@ body{background:var(--a-bg)}
         <div id="planList"></div>
       </section>
 
+      <details class="disc"><summary>숫자 출처·저장 안내</summary>숫자는 모두 공개 자료(국토교통부 실거래 공개 자료·한국부동산원·한국은행·청약홈·정부와 지자체 보도자료)에 있는 값을 그대로 보여 드려요. 자료를 받지 못한 날은 '거래 0건'이 아니라 '자료 없음(수집 실패)'으로 따로 알려 드려요. 대화 내용과 고른 내용은 이 휴대폰 안에만 저장되고(대화는 최근 500개·180일) 서버로 보내지 않아요. [대화 지우기]로 언제든 지울 수 있어요. 정보 안내이고 투자 권유가 아니에요. 계약·세금·대출은 전문가와 꼭 확인하세요.</details>
+      <p class="disc"><a href="../">홈</a> · <a href="../privacy/">개인정보처리방침</a></p>
       <section class="pan" id="push" hidden aria-labelledby="puT">
         <h2 id="puT">알림 설정 <button type="button" class="x" data-close>닫기</button></h2>
         <p class="pushst" id="pushSt">불러오는 중…</p>
@@ -375,9 +380,7 @@ body{background:var(--a-bg)}
       </div>
     </aside>
   </div>
-  <details class="disc"><summary>숫자 출처·저장 안내</summary>숫자는 모두 공개 자료(국토교통부 실거래 공개 자료·한국부동산원·한국은행·청약홈·정부와 지자체 보도자료)에 있는 값을 그대로 보여 드려요. 자료를 받지 못한 날은 '거래 0건'이 아니라 '자료 없음(수집 실패)'으로 따로 알려 드려요. 대화 내용과 고른 내용은 이 휴대폰 안에만 저장되고(대화는 최근 500개·180일) 서버로 보내지 않아요. [대화 지우기]로 언제든 지울 수 있어요. 정보 안내이고 투자 권유가 아니에요. 계약·세금·대출은 전문가와 꼭 확인하세요.</details>
 </main>
-<footer class="foot">★ <span data-site-name></span> · <a href="../">홈</a></footer>
 
 <script>
 (function () {
@@ -630,11 +633,44 @@ body{background:var(--a-bg)}
   }
   /* 홈 화면 추가 안내 한 줄이 대화 맨 위에 생기면(assets/pwa.js) 아직 화면을 만지지 않았을 때 첫인사 자리를 다시 맞춤 */
   window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted) { var a = anchorEl(); if (a) jump(a); } });
+  /* #132: 일반 대화 진입과 알림 진입 구별. 실제 오늘 저장된 소식 ID만 세고, 접힌 목록도 포함한다. */
+  function todayEntries(L, today) {
+    var seen=new Set(), rows=[], count=0;
+    (L||[]).forEach(function(r){
+      if(!r||!r.at||dk(r.at)!==today)return;
+      var ids=r.am&&/^p:/.test(String(r.id||''))?[r.id]:r.more&&Array.isArray(r.ids)?r.ids.filter(function(k){return /^p:/.test(String(k));}):[];
+      var n=0;ids.forEach(function(k){if(!seen.has(k)){seen.add(k);n++;}});
+      if(n){count+=n;rows.push(r);}
+    });
+    return {count:count,rows:rows};
+  }
+  function updateTodayTalk(){
+    var b=$('todayTalk');if(!b||!CHAT)return;
+    var n=todayEntries(CHAT.log(),TODAY).count;
+    b.textContent=n?'오늘 톡 '+n+'개':'내 비서';b.disabled=!n;
+    b.setAttribute('aria-label',n?'오늘 받은 톡 '+n+'개 처음부터 보기':'내 비서');
+  }
+  function showTodayTalk(){
+    if(!CHAT)return false;
+    var items=todayEntries(CHAT.log(),TODAY);if(!items.count)return false;
+    var log=document.querySelector('#chat .gch-log');if(!log)return false;
+    var a=log.querySelector('[data-mid="hello@'+TODAY+'"]');
+    if(!a||a.querySelector('.hi0'))a=morningTarget(items.rows[0].id);
+    if(!a)return false;
+    // 추가 소식 제목도 바로 보이게 하되, 개별 상세는 접힌 상태 유지.
+    items.rows.forEach(function(r){if(r.more){var el=morningTarget(r.id),d=el&&el.querySelector('details.more');if(d)d.open=true;}});
+    updateTodayTalk();
+    var p=a.previousElementSibling;
+    jump(p&&p.classList.contains('gday')?p:a);
+    return true;
+  }
   function firstView(hid) {
     READY = true;
+    updateTodayTalk();
     if (entryInteracted && !hid) return;
+    if (hid && showTodayTalk()) return;
     var a = anchorEl(); if (a) { jump(a); return; }
-    if (hid && goMsg(hid)) return;
+    if (hid) { goMsg(hid); return; }
     bottom();
   }
 
@@ -664,6 +700,7 @@ body{background:var(--a-bg)}
       return add;
     }
   });
+  $('todayTalk').addEventListener('click',function(){showTodayTalk();});
   function bump() { if (CHAT) CHAT.push([], true); }   // 줄 상태가 바뀌었을 때 저장 + 다시 그리기
   /* 청약 가점 화면(chungyak/)에서 [내 비서와 이어서 보기]로 왔으면: 이 휴대폰에 저장된 가점으로 바로 제안 */
   if (CHAT && ACY && CYE && /[?&]from=cy(&|$)/.test(location.search)) { cyOffer(ACY.profileFrom(LSO, CYE, TODAY)); try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])from=cy(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
@@ -712,7 +749,7 @@ body{background:var(--a-bg)}
   /* ---------- 대화 줄 안 버튼 ---------- */
   $('side').addEventListener('click', function (e) {
     if (!e.target.closest('[data-clr]')) return;
-    if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); T('asst_clear', {}); }
+    if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); updateTodayTalk(); T('asst_clear', {}); }
   });
   $('chat').addEventListener('click', function (e) {
     var cyb = e.target.closest('[data-cy]'); if (cyb && ACY) { cyClick(cyb); return; }
@@ -734,7 +771,7 @@ body{background:var(--a-bg)}
       bump(); refresh(); return;
     }
     if (e.target.closest('[data-clr]')) {
-      if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); T('asst_clear', {}); }
+      if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); updateTodayTalk(); T('asst_clear', {}); }
       return;
     }
     var o = e.target.closest('[data-open]'); if (o) { openPan(o.getAttribute('data-open')); return; }
@@ -828,10 +865,16 @@ body{background:var(--a-bg)}
   $('pushOn').addEventListener('click', function () { $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
   $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
   $('pushTest').addEventListener('click', function () {
-    var p = A.pushText(MSGS || []), id = 'test:' + Date.now().toString(36);
-    CHAT.push([{ who: 'bot', am: { kind: p.m ? p.m.kind : 'today', head: p.m ? p.m.head : '시험 알림이에요', body: p.m ? p.m.body : '알림을 누르면 이 대화창의 이 메시지로 와요.', at: p.m ? p.m.at : '', nums: [], links: [], ask: [] }, id: id, push: 1 }]);
-    var url = location.pathname + location.search + '#m=' + encodeURIComponent(id);
-    within(PUSH.test(p.title, p.body, url), 8000).then(function (r) { $('pushMsg').textContent = r.ok ? '시험 알림을 띄웠어요. 알림을 누르면 이 대화창의 그 메시지로 와요.' : WHY[r.why] || WHY.server; });
+    // 이 기기에서만 기존 알림 권한으로 시험한다. 동일 소식의 대화 복제나 전체 사용자 발송 금지.
+    refresh().then(function(){
+      var items=todayEntries(CHAT.log(),TODAY), p=A.pushText(MSGS||[]);
+      if(!items.count&&!p.m){$('pushMsg').textContent='오늘 확인된 자료를 아직 불러오지 못했어요.';return;}
+      var id=items.count?items.rows[0].id:'test:'+Date.now().toString(36);
+      if(!items.count&&p.m)CHAT.push([{who:'bot',am:p.m,id:id,push:1}]);
+      if(items.count)p.title='내 비서 · 오늘 톡 '+items.count+'개';
+      var url = location.pathname + location.search + '#m=' + encodeURIComponent(id);
+      return within(PUSH.test(p.title, p.body, url), 8000).then(function(r){$('pushMsg').textContent=r.ok?'이 기기에 시험 톡을 띄웠어요. 누르면 오늘 소식 처음부터 보여요.':WHY[r.why]||WHY.server;});
+    }).catch(function(){$('pushMsg').textContent='시험 알림 자료를 확인하지 못했어요.';});
   });
 
   /* ---------- 알림을 누르고 들어왔을 때: 대화창의 그 메시지로 + 잠깐 강조 ---------- */
@@ -853,18 +896,18 @@ body{background:var(--a-bg)}
       return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
-    return add.length;
+    updateTodayTalk(); return add.length;
   }
   function takeInbox() { return TH.inboxTake().then(function (items) { return refresh().then(function () { return addInbox(items); }); }); }
   function fromHash() {
     var id = TH.hashId(location.hash); if (!id || id === goneTo) return;
     T('asst_open', { v: 'push' });
-    var a = anchorEl(); if (a) { jump(a); goneTo = id; return; }
-    if (!goMsg(id)) bottom();
+    if (showTodayTalk()) { goneTo=id; return; }
+    goMsg(id);
   }
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {}; if (d.t !== 'jdj-asst-open') return;
-    takeInbox().then(function () { WANT = true; var a = anchorEl(); if (a) jump(a); else if (!goMsg(d.m)) bottom(); });
+    takeInbox().then(function () { WANT = false; if (!showTodayTalk()) goMsg(d.m); });
   });
   window.addEventListener('hashchange', function () { goneTo = ''; fromHash(); });
 
@@ -1031,14 +1074,14 @@ body{background:var(--a-bg)}
         var shown = rows.filter(function (r) { return r.am; }).map(function (r) { return r.am; });
         var extra = rows.filter(function (r) { return r.more; })[0];
         if (extra) extra.more = fresh.slice(TOPN);   // 접힌 소식도 원래 설명·출처·단추를 그대로(같은 열쇠로 중복 막기는 ids 그대로)
-        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, v: 2, n: shown.length, t: helloText(shown), id: 'hello@' + TODAY, at: Date.now() - 1 });
+        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, v: 2, n: fresh.length, t: helloText(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
         var qs = mineAsks(shown) || (A.asksOf ? A.asksOf(shown, 2) : []);
         if (qs.length) rows.push({ who: 'bot', qrow: qs, qt: ASKQ, id: 'q@' + TODAY + ':' + shown.map(function (m) { return m.id; }).join(',').slice(0, 120), at: Date.now() + 50 });
         if (TH.seenAdd) TH.seenAdd(TS.meta, rows.reduce(function (a, r) { return a.concat(r.ids || [], r.am ? [r.id] : []); }, []));
         pushMorning(rows);
       }   // 새로 바뀐 소식이 없거나 알림으로 이미 받았으면 '새 소식이 없어요' 빈 인사를 보내지 않음(engine #132 12/7 대표 지적)
       if (TH.seenMirror) TH.seenMirror(TS.meta);
-      drawMem(); drawTasks(); drawQuick();
+      updateTodayTalk(); drawMem(); drawTasks(); drawQuick();
       MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true, { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });
   }
