@@ -452,11 +452,16 @@ function weeklyHtml(S, M){
   const rows=W&&same(W)&&(!a||same(a))&&(!m||same(m))&&W.rows?W.rows:null;
   const ids=S&&S.g?[String(S.g),String(S.g).slice(0,2),'00']:['00'];
   const cards=rows?[...new Set(ids)].map(k=>weeklyReadable(rows[k],w)).filter(Boolean):[];
-  const tops=rows&&W.top&&W.top.m&&Array.isArray(W.top.m.up)?W.top.m.up.filter(x=>x&&x.nm&&typeof x.chg==='number'&&Number.isFinite(x.chg)&&x.chg>0&&Number.isInteger(x.np)&&x.np>0).slice(0,3):[];
-  const card=x=>`<div class="wk-plain box"><div class="wk-main"><b>${esc(x.name)}</b>${x.val?`<strong>${esc(x.val)} <small>${esc(x.period)}</small></strong>`:''}</div><p>${esc(x.msg)}</p><small>${esc(x.trade)}${x.detail?' · '+esc(x.detail):''}</small></div>`;
+  /* 같은 풀이 문장은 처음 한 번만(대표 12/5 '같은 내용 반복 금지') */
+  {const seen=new Set();cards.forEach(x=>{if(seen.has(x.msg))x.msg='';else seen.add(x.msg);});}
+  /* 오른 곳만 보이면 쏠림 — 내린 곳도 같은 수로(오른 곳 2·내린 곳 2) */
+  const pick=(k,up)=>rows&&W.top&&W.top.m&&Array.isArray(W.top.m[k])?W.top.m[k].filter(x=>x&&x.nm&&typeof x.chg==='number'&&Number.isFinite(x.chg)&&(up?x.chg>0:x.chg<0)&&Number.isInteger(x.np)&&x.np>0).slice(0,2):[];
+  const tops=pick('up',true),downs=pick('down',false),pct=x=>(x.chg>0?'+':'−')+Math.abs(x.chg).toFixed(2)+'%';
+  const li=x=>`<li>${esc([x.sd,x.nm].filter(Boolean).join(' '))} <b>${pct(x)}</b> <small>(비교 ${x.np}건)</small></li>`;
+  const card=x=>`<div class="wk-plain box"><div class="wk-main"><b>${esc(x.name)}</b>${x.val?`<strong>${esc(x.val)} <small>${esc(x.period)}</small></strong>`:''}</div>${x.msg?`<p>${esc(x.msg)}</p>`:''}<small>${esc(x.trade)}${x.detail?' · '+esc(x.detail):''}</small></div>`;
   return `<section class="part" id="wk" aria-labelledby="h-wk"><h2 id="h-wk">지난주 집값 흐름 <small>${esc(md(w.from))}~${esc(md(w.to))} 계약 · ${st}</small></h2>
     ${cards.length?cards.map(card).join(''):'<p class="sub">아래에서 확인된 거래와 비교 결과를 확인하세요.</p>'}
-    ${tops.length?`<div class="box"><b>최근 4주 가격이 오른 지역</b><ul class="wk-top">${tops.map(x=>`<li>${esc([x.sd,x.nm].filter(Boolean).join(' '))} <b>+${x.chg.toFixed(2)}%</b> <small>(비교 ${x.np}건)</small></li>`).join('')}</ul><small>실거래 비교 결과예요. 앞으로도 오른다는 뜻은 아니에요.</small></div>`:''}
+    ${tops.length||downs.length?`<div class="box"><b>최근 4주 전국에서 많이 움직인 지역</b>${tops.length?`<ul class="wk-top">${tops.map(li).join('')}</ul>`:''}${downs.length?`<ul class="wk-top">${downs.map(li).join('')}</ul>`:''}<small>실거래 비교 결과예요. 앞으로도 같은 방향이라는 뜻은 아니에요.</small></div>`:''}
     <p class="sub">${w.status==='final'?'':'신고 기한이 남아 거래 건수와 가격 비교 결과가 달라질 수 있어요. '}같은 단지·같은 면적의 이전 거래와 비교한 결과라 공식 가격지수와 다를 수 있어요.</p>
     <details class="wk-detail"><summary>정확한 수치·계산 근거 보기</summary>${raw.map(x=>`<div class="box">${esc(x)}</div>`).join('')}<p class="sub">${esc(B.SITE)} 주간 실거래 동향 · ${esc(w.asof.replace(/-/g,'.'))} 기준 · 제${w.ver}판. 가격 변동률은 비교 거래 중 양쪽 극단값을 제외한 가운데 50%의 평균이에요.</p></details>
     <div class="row2"><a class="btn" href="${esc(w.url)}" data-track="brief_weekly_click">지역별 가격·거래량 자세히 보기</a></div></section>`;
