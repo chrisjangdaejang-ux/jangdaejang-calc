@@ -1,0 +1,21 @@
+/* 내 비서 대화 모양(대표 2026-12-07 09:10 삼성 인터넷·다크 모드 캡처 — '열자마자 제일 하단', '채팅창 느낌이 없음', '색이 눈에 안 들어옴', 새 판이 예전처럼 다 펼쳐져 보임)
+   원인: 새 판 전에 저장된 오늘 소식·알림으로 먼저 들어온 소식(짧은 제목 없음)이 예전 모양으로 굳고, 열 때 맨 아래로 내려감. 시험: node tools/asst-chat-view-test.js */
+const fs = require('fs'), path = require('path');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const page = read('assistant/index.html'), sw = read('sw.js'), gd = read('assets/guide.js');
+let ok = 0, bad = 0; const check = (n, c) => { if (c) ok++; else { bad++; console.log('  실패: ' + n); } };
+check('① 열자마자: 오늘 첫인사(날짜 구분선)를 맨 위로 — 소식 뒤에 내가 말을 걸었으면 마지막 대화', /function anchorEl\(\)/.test(page) && /'\[data-mid="hello@' \+ TODAY \+ '"\]'/.test(page) && /\.gb\.me/.test(page) && /scroll: scrollHook/.test(page) && /if \(o\.scroll\) \{ if \(!noScroll\) o\.scroll\(last, painted\+\+\); return; \}/.test(gd));
+check('① 알림을 눌러 들어와도 첫인사부터(#m= 도 같은 기준점)', /var a = anchorEl\(\); if \(a\) \{ jump\(a\); goneTo = id; return; \}/.test(page) && /firstView\(hid\)/.test(page));
+check('① 알림 소식은 자료 계산 뒤에(새 모양으로) — 먼저 넣지 않음', /function addInbox\(items\)/.test(page) && /INB = TH\.inboxTake\(\)/.test(page) && /then\(function \(\) \{ return INB; \}\)\.then\(addInbox\)/.test(page));
+check('① 예전 모양으로 저장된 오늘 소식·인사도 새 모양으로 다시 그림', /!r\.am\.short && byKey\[r\.id\]/.test(page) && /hl\.v !== 2/.test(page) && /sortByTime\(\)/.test(gd));
+check('② 채팅: 왼쪽 비서 얼굴·이름 + 말풍선, 이어지는 말은 얼굴 자리만', /function row\(inner, cont\)/.test(page) && /class="av"/.test(page) && /class="nm"/.test(page) && /\.arow\.cont \.av\{visibility:hidden/.test(page));
+check('② 소식 말풍선 = 종류 꼬리표 + 제목 1줄 + 큰 숫자 + 나와 관련 꼬리표, 나머지는 [더 보기]', /class="ct"/.test(page) && /class="nv/.test(page) && /class="tg"/.test(page) && /<details class="dm"><summary>/.test(page) && /\.nb \.ct\{[^}]*white-space:nowrap/.test(page));
+check('② 소식은 최대 3개 + 마지막은 질문 말풍선과 질문 단추 2개', /var TOPN = Math\.min\(3,/.test(page) && /A\.asksOf\(shown, 2\)/.test(page) && /이 중에 더 궁금한 거 있으세요\?/.test(page) && /rows\.push\(\{ who: 'bot', qrow: qs, qt: ASKQ/.test(page));
+check('② 첫인사: 이름은 기기에 저장된 호칭이 있을 때만', /function myName\(\)/.test(page) && /jdj_asst_name/.test(page) && /function helloText\(shown, ms\)/.test(page) && /눈여겨볼 소식 ' \+ n \+ '가지 골라 왔어요/.test(page));
+check('③ 다크 모드는 화면이 직접 그림(브라우저 강제 어둡게 방지) + 종류별 색', /<meta name="color-scheme" content="light dark">/.test(page) && /@media \(prefers-color-scheme: dark\)/.test(page) && ['hot', 'deal', 'tax', 'rate', 'cy', 'plan'].every(k => new RegExp('\\.k-' + k + '\\{').test(page)));
+check('③ 아래 버튼 줄·입력칸 낮게', /#chat \.gch-in input\{min-height:44px/.test(page) && /\.tb-qb a\{min-height:34px/.test(page));
+check('④ 새 판 바로 적용: 서비스 워커 skipWaiting·clients.claim + 화면 controllerchange 한 번 새로 고침', /self\.skipWaiting\(\)/.test(sw) && /self\.clients\.claim\(\)/.test(sw) && /addEventListener\('controllerchange'/.test(page) && /jdj_sw_rl/.test(page));
+check('④ 알림 소식도 짧은 제목·숫자·꼬리표를 함께 남김(서비스 워커)', /short: String\(m\.short \|\| ''\)/.test(sw) && /num: String\(m\.num \|\| ''\)/.test(sw));
+check('④ 파일 번호: guide v38 · assistant-core v14', /guide\.js\?v=39/.test(page) && /guide\.js\?v=39/.test(sw) && /assistant-core\.js\?v=14/.test(page) && /assistant-core\.js\?v=14/.test(sw));
+console.log(`asst-chat-view: ${ok} 통과, ${bad} 실패`);
+if (bad) process.exit(1);

@@ -913,7 +913,10 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         return m && m.id && h ? h.replace(/^((?:<div class="gday"[^>]*>.*?<\/div>)?<(div|section|p))/, `$1 data-mid="${esc(m.id)}"`) : h;
       }).join('');
       fbWire(log);
-      const last = log.lastElementChild; if (!noScroll && last && last.scrollIntoView && (painted++ || !o.noScrollFirst)) last.scrollIntoView({ block: 'end', behavior: painted > 1 ? 'smooth' : 'auto' });
+      const last = log.lastElementChild;
+      /* o.scroll(마지막 줄, 몇 번째 그리기): 부르는 쪽이 어디를 보여 줄지 정함(내 비서 — 새 아침 소식이면 첫인사를 맨 위로, 대표 12/7 09:10) */
+      if (o.scroll) { if (!noScroll) o.scroll(last, painted++); return; }
+      if (!noScroll && last && last.scrollIntoView && (painted++ || !o.noScrollFirst)) last.scrollIntoView({ block: 'end', behavior: painted > 1 ? 'smooth' : 'auto' });
     }
     const bot = (t, extra) => LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, extra || {}));
     /* 재산세·종부세: 공시가격을 묻기 전에 집예보 공시가격 자료에서 찾기(engine #162 — 대표 12/5 09:51 '공시가격 집예보에 있지 않나?').
@@ -1207,7 +1210,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     return { repaint: paint, send,
       push(list, noScroll) { (list || []).forEach(m => { if (m) LOG.push(Object.assign({ id: uid(), at: Date.now() }, m)); }); save(); paint(noScroll === true); },
       clear() { ST = null; LOG = []; save(); start0(); },
-      log: () => LOG.slice(), find: id => LOG.find(m => m && m.id === id) || null, state: () => ST };
+      log: () => LOG.slice(), find: id => LOG.find(m => m && m.id === id) || null, state: () => ST,
+      /* 시간 순서로 다시 줄 세우기(내 비서 — 알림으로 먼저 들어온 소식보다 첫인사가 위에 오게). 다시 열 때 저장소(trim)와 같은 순서 */
+      sortByTime() { LOG.sort((a, b) => (+(a && a.at) || 0) - (+(b && b.at) || 0)); save(); } };
   }
 
   root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm };

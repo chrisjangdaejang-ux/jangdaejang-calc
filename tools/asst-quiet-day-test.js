@@ -26,8 +26,8 @@ const ok = A.proactive({ ...ctx, briefs: { [area.g]: { ...S, ntr: 5, nhi: 1, tra
 check('거래가 있으면 기존 오늘의 한 줄 그대로', ok.some(x => x.id === 'today-' + area.g && /5건/.test(x.body)));
 check('빈 인사 없음', A.opener([]) === '');
 const html = fs.readFileSync(path.join(__dirname, '../assistant/index.html'), 'utf8');
-check('화면: 새 소식 없을 때 빈 인사 분기 제거', !html.includes('A.opener([])'));
-check('화면: 시장 흐름 꼬리표', /insight: \['tr', '시장 흐름'\]/.test(html));
+check('화면: 새 소식 없을 때 빈 인사 분기 제거(첫인사는 새 소식이 있을 때만 — 대표 12/7 09:10 채팅 모양)', !html.includes('A.opener([])') && !/helloText\(\[\]\)/.test(html) && /if \(!TH\.has\(log, 'hello@' \+ TODAY\)\) rows\.unshift/.test(html));
+check('화면: 시장 흐름 꼬리표', /insight: \['k-my', '시장 흐름'\]/.test(html));
 const dl = A.proactive({ ...ctx, briefs: { [area.g]: { ...S, win: { t: { ...S.win.t, none: 1 } } } }, watch: [{ code: area.g, dong: '가상동', apt: '가상단지', band: '84' }] });
 check('같은 지역 자료 지연 카드는 한 장만', dl.filter(x => x.kind === 'fail').length === 1);
 console.log(`quiet-day: ${pass} 통과, ${fail} 실패`);

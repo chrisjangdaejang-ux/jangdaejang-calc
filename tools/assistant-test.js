@@ -179,7 +179,7 @@ check('다음 행동: 관심 단지가 없으면 비교는 단지 이름으로 �
 /* ---------- ⑤ 표현 구분(실패 ≠ 0건) ---------- */
 check('실패 문구에는 0건이 없고, 0건 문구에는 정상 확인이 있음',
   ['fail', 'delay', 'missing'].every(s => !/0건/.test(A.failText({ st: s, last: '12/1' })) && /아니에요/.test(A.failText({ st: s, last: '12/1' }))) && /정상 확인/.test(L2.label));
-check('화면: 실패·차단·신고가·새 거래 표시가 서로 다름', /fail: \['f', '자료 없음'\]/.test(page) && /hold: \['h', '자료 확인 중'\]/.test(page) && /hi: \['hi', '신고가'\]/.test(page) && /trade: \['tr', '새 거래'\]/.test(page));
+check('화면: 실패·차단·신고가·새 거래 표시가 서로 다름', /fail: \['k-etc', '자료 없음'\]/.test(page) && /hold: \['k-etc', '자료 확인 중'\]/.test(page) && /hi: \['k-hot', '신고가'\]/.test(page) && /trade: \['k-my', '새 거래'\]/.test(page));
 check('화면: 품질검사 결과(qa.json)·시장 자료·목록을 읽음', /DATA \+ 'qa\.json'/.test(page) && /DATA \+ 'market\.json'/.test(page) && /DATA \+ 'index\.json'/.test(page) && /DATA \+ 'wk\/'/.test(page));
 
 /* ---------- ⑥ 2단계: 채팅 화면 ---------- */
