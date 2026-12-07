@@ -637,8 +637,10 @@
     if (R) { const [a,b]=R.w.slice(-2), ch=Math.round((b[1]/a[1]-1)*1000)/10;
       if (Math.abs(ch-R.chg)<0.2) out.push({id:'own-rise-'+sigId([R.g,R.d,R.a,R.b,today.slice(0,4),a.join(':'),b.join(':')].join('|')),kind:'insight',pri:128,head:'가격 회복 후보: '+R.a,short:R.a+' 가격 비교',num:pct(ch),tag:'자체 분석',
         body:[R.sd,R.d,R.b].filter(Boolean).join(' ')+' · '+a[0]+' '+won(a[1])+'('+a[2]+'건) → '+b[0]+' '+won(b[1])+'('+b[2]+'건)',
+        riseRef:{g:R.g,sd:R.sd,dong:R.d,apt:R.a,band:R.b,year:Number(today.slice(0,4)),asof:today,windows:R.w.slice(-3).map(w=>w.slice(0,3)),change:ch},
+        why:'전국 가격 회복 후보 중 두 비교 기간의 거래 표본이 상대적으로 많은 사례예요. 관심 단지와 직접 연결된 것은 아니에요.',
         at:'국토교통부 실거래 · 집예보 기간 비교 · '+dateKo(today)+' 확인',tip:'현재 기간이 진행 중이고 신고가 늦을 수 있어요. 거래 표본·층·구성 차이를 확인해야 하며 미래 상승을 뜻하지 않아요.',
-        links:[{t:'해당 지역 실거래 보기',href:'brief/?d='+R.g}],ask:[['~'+[R.sd,R.d,R.a,R.b].filter(Boolean).join(' ')+' 가격과 거래량 비교해줘','가격 회복 여부 확인']]}); }
+        links:[{t:'해당 지역 실거래 보기',href:'brief/?d='+R.g}],ask:[['~'+[R.sd,R.d,R.a,R.b].filter(Boolean).join(' ')+' 가격이 오른 이유 분석해줘','가격이 오른 이유 확인']]}); }
     return out;
   }
   function proactive(ctx) {
