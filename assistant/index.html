@@ -432,12 +432,22 @@ body{background:var(--page)}
      과거 저장된 긴 소식도 같은 방식으로 표시하고 수동 상담 답은 그대로. */
   function morningHtml(m, push) {
     var k = CK[m.kind] || ['', '소식'];
-    var v = Object.assign({}, m, { short: '' });
+    var v = Object.assign({}, m, { short: '' }), title = m.head || m.short || '새 소식';
     if (v.why && /직접 연결은 확인되지 않았어요/.test(v.why)) v.why = '';
     if (/공청회/.test(v.head || '')) {
       v.body = '공청회는 계획에 관한 의견을 듣는 절차예요. 사업 확정·착공·개통 여부는 원문에서 확인해야 해요.';
     }
-    return '<div class="gb bot am morning"><details><summary><span class="label">' + esc(k[1]) + '</span><span class="headline">' + esc(m.short || m.head || '새 소식') + '</span></summary>' + msgHtml(v, push) + '</details></div>';
+    if (v.kind === 'today' && /전국 시장 한 줄/.test(v.head || '')) {
+      title = '새로 확인한 실거래 공개 자료';
+      v.body = '현재 집예보에서 확인한 공개 자료예요. 전체 지역 수집 범위가 검증되기 전에는 전국 거래량이나 계약일 기준 거래 건수로 해석할 수 없어요.';
+      v.nums = (v.nums || []).map(function (n) { return Object.assign({}, n, { k: n.k === '전국 새 매매' ? '확인한 신규 공개 건수' : n.k === '신고가' ? '확인한 신고가' : n.k }); });
+    }
+    if (v.kind === 'deal' && v.ty === 'wk') {
+      title = '지난주 지역별 실거래 동향';
+      v.body = '지역별 가격 변화는 거래 표본과 비교 기준을 함께 확인해야 해요. 상세 자료에서 확인해 보세요.';
+      v.nums = []; v.list = [];
+    }
+    return '<div class="gb bot am morning"><details><summary><span class="label">' + esc(k[1]) + '</span><span class="headline">' + esc(title) + '</span></summary>' + msgHtml(v, push) + '</details></div>';
   }
   function morningRow(m) {
     return m && m.am && !m.push && !/^(tb:|test:)/.test(String(m.id || ''));
@@ -912,8 +922,9 @@ body{background:var(--page)}
         // Preserve source links and actions for the collapsed news; existing IDs still deduplicate.
         var extra = rows.find(function (r) { return r.more; });
         if (extra) extra.more = fresh.slice(TOPN);
-        var dg = A.digest ? A.digest(shown, TODAY) : '';
-        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: A.greet(Date.now()) + '. ' + (dg || '오늘 새로 챙긴 소식이에요.'), id: 'hello@' + TODAY, at: Date.now() - 1 });
+        var first = shown[0], topics = { hot: '시장 소식', deal: '실거래 동향', tax: '세금', rate: '금리', cy: '청약 일정', policy: '정책 발표', plan: '내 일정', today: '실거래 자료' };
+        var intro = first && topics[first.kind] ? '오늘은 ' + topics[first.kind] + '부터 살펴볼까요? 필요한 내용은 함께 확인해 드릴게요.' : '오늘 새로 챙긴 소식이에요. 궁금한 내용부터 함께 살펴볼까요?';
+        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: A.greet(Date.now()) + '. ' + intro, id: 'hello@' + TODAY, at: Date.now() - 1 });
         var qs = A.asksOf ? A.asksOf(shown, 1) : [];
         var mi = rows.findIndex(function (r) { return r.more; });   // 질문 줄은 접힌 '소식 n개 더 보기' 바로 앞(첫 화면 안에)
         if (qs.length) rows.splice(mi >= 0 ? mi : rows.length, 0, { who: 'bot', qrow: qs, id: 'q@' + TODAY + ':' + shown.map(function (m) { return m.id; }).join(',').slice(0, 120), at: mi >= 0 ? rows[mi].at - 0.5 : Date.now() + 50 });
