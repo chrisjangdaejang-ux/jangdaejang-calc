@@ -1,0 +1,20 @@
+/* #71 주간 브리핑 읽기 쉬운 요약. 실제 공개 12/7 수치 재현용 fixture. */
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const h=fs.readFileSync(path.join(__dirname,'../brief/index.html'),'utf8');
+const src=h.slice(h.indexOf('function weeklyReadable('),h.indexOf('/* 이번 주 시장 온도',h.indexOf('function weeklyReadable(')));
+const R=new Function('B','esc','Date',src+String.fromCharCode(10)+'return {weeklyReadable,weeklyHtml};')({SITE:'집예보'},String,{now:()=>Date.parse('2026-12-07T18:30:00+09:00'),parse:Date.parse});
+const w={w:'2026-49',from:'2026-11-30',to:'2026-12-06',ver:1,status:'prov',asof:'2026-12-07',url:'weekly/2026-49/'};
+const a={...w,lines:['가운데 50% 평균','변동률은 내지 않았고']},m={...w,line:'전국 상세 근거'};
+const W={...w,rows:{11710:{nm:'송파구',n:4,np:3,m:{np:65,chg:-0.53}},11:{nm:'서울',n:139,np:50,chg:-0.26},'00':{nm:'전국',n:2427,np:1707,chg:-0.18}},top:{m:{up:[{nm:'칠곡군',sd:'경북',chg:3.68,np:42}]}}};
+const html=R.weeklyHtml({g:'11710',wk:a,weeklySource:W},{wk:m}),top=html.split('<details')[0];
+assert.ok(top.includes('−0.53%')&&top.includes('최근 4주')&&top.includes('65건'));
+assert.ok(top.includes('4건')&&top.includes('가격 방향을 판단하기 어려워요'));
+assert.ok(top.includes('−0.26%'));
+assert.ok(top.includes('−0.18%'));
+assert.ok(top.includes('칠곡군')&&top.includes('+3.68%'));
+assert.ok(!top.includes('가운데 50%')&&!top.includes('변동률은 내지'));
+assert.ok(html.includes('가운데 50%')&&html.includes('변동률은 내지 않았고'));
+assert.ok(!R.weeklyHtml({g:'11710',wk:a,weeklySource:{...W,ver:99}},{wk:m}).split('<details')[0].includes('−0.53%'));
+assert.equal(R.weeklyReadable({nm:'시험',n:3,np:2,m:{}},W).val,'');
+assert.equal(R.weeklyReadable({nm:'시험',n:3,np:2,old:true,m:{np:65,chg:3}},W).val,'');
+console.log('brief-weekly-readable: 10 checks passed');
