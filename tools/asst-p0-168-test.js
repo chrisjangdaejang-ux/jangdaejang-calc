@@ -167,7 +167,7 @@ check('공시 짝: 이름이 여럿에 걸리면 고르지 않음(지어내지 �
   check('④ 30일 지난 질문은 쓰지 않음', !/최근 세금/.test((P4o.find(m => /종합부동산세/.test(m.head)) || {}).why));
   const R4 = mk(IT4, { plans: [{ d: '2026-12-20', k: 'jeonse', g: '', n: '' }] }).find(m => m.kind === 'rate') || {};
   check('④ 금리: 전세 만기 일정(세입자)이 있으면 이유', /12월 20일.*전세 만기.*전세대출 조건/.test(R4.why || ''), R4.why);
-  check('④ 화면: 이유 한 줄 · 새 소식이 없으면 짧은 한 줄(하루 한 번)', /나와 관련된 이유/.test(page) && /CHAT\.push\(\[\{ who: 'bot', hello: 1, t: A\.opener\(\[\]\)/.test(page) && /오늘은 따로 챙길 새 소식이 없어요/.test(A.opener([])));
+  check('④ 화면: 이유 한 줄 · 새 소식이 없으면 빈 인사를 보내지 않음(#132 12/7)', /나와 관련된 이유/.test(page) && !/A\.opener\(\[\]\)/.test(page) && A.opener([]) === '');
   /* ---------- ⑤ 위쪽 정리: [대화 지우기]는 설정 안 · 휴대폰 대화창 머리 숨김 ---------- */
   check('⑤ [대화 지우기]는 설정 안(대화창 머리에서 뺌) · 휴대폰은 대화창 머리 제목 숨김', /<button type="button" class="clrb" data-clr="1">대화 지우기<\/button>/.test(page) && !/head: '<button type="button" class="clr"/.test(page) && /\$\('side'\)\.addEventListener\('click'/.test(page) && /@media\(max-width:999px\)\{#chat \.gch-hd\{display:none\}\}/.test(page));
   /* ---------- 모닝 브리핑 메일(서버 v88): 앞선 날 보낸 같은 발표·정책·금리는 다시 안 보냄 ---------- */

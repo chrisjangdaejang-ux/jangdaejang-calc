@@ -254,7 +254,7 @@ check('먼저 챙기기: 품질검사 차단 → 숫자 메시지 없이 \'자�
 check('먼저 챙기기: 보완(supplement) → 실패 목록 지역은 수집 실패로', A.proactive(base({ qa: F.qa.supplement, watch: WL })).some(m => m.kind === 'fail' && /다라구|마바구/.test(m.head)));
 check('먼저 챙기기: 숫자 메시지는 모두 기준(at) 있음 · 링크는 사이트 안 화면이거나 https 원문', P2.concat(P1).filter(m => (m.nums || []).length).every(m => m.at) && P2.concat(P1, [gap]).every(m => (m.links || []).every(l => /^https:\/\//.test(l.href) || fs.existsSync(path.join(ROOT, l.href.split('?')[0], 'index.html')))));
 check('먼저 챙기기: 아무것도 없으면 오늘의 한 줄(관심 지역)', (() => { const m = A.proactive(base({ M: null, wks: {}, briefs: { '99110': Object.assign({}, S1, { rone: null }) } })); return m.length === 1 && m[0].kind === 'today' && /5건/.test(m[0].body); })());
-check('첫인사: 챙길 것 개수(최대 3)', /오늘 챙겨 드릴 것이 3가지 있어요/.test(A.opener(P2, Date.parse('2026-12-03T23:00:00Z'))) && /좋은 아침이에요/.test(A.opener(P2, Date.parse('2026-12-03T23:00:00Z'))) && /새 소식이 없어요/.test(A.opener([])));
+check('첫인사: 챙길 것 개수(최대 3) · 챙길 것이 없으면 빈 인사 없음(#132)', /오늘 챙겨 드릴 것이 3가지 있어요/.test(A.opener(P2, Date.parse('2026-12-03T23:00:00Z'))) && /좋은 아침이에요/.test(A.opener(P2, Date.parse('2026-12-03T23:00:00Z'))) && A.opener([]) === '');
 check('먼저 챙기기 문구: ~요 말투 · 투자 권유 없음 · 다른 회사 이름 없음', P1.concat(P2, [gap], H).every(m => { const t = [m.head, m.body, m.tip].join(' '); return !/습니다|합니다|사세요|파세요|매수 추천|오를 거예요/.test(t) && !RIVAL.test(t); }));
 
 /* ---------- ⑥ 알림(푸시) ---------- */

@@ -741,12 +741,35 @@
     /* 오늘의 한 줄 — 매일 새 자료(engine #132 대표 12/6: 어제 대화만 남고 오늘 새 내용이 없던 문제).
        예전엔 '다른 메시지가 하나도 없을 때만' 붙였는데, 이미 보낸 공식 발표·금리(화면에서 걸러짐)가 남아 있으면 오늘 새 숫자가 아예 빠졌어요.
        이제 날마다 붙이고(열쇠 = 지역+날짜, 하루 한 번) 낮은 순서(18 — 금리·관련 발표 뒤, 나와 연결 안 된 전국 발표 앞)로 둬요 — 더 중요한 새 소식이 3개 있으면 화면에서 자연히 밀려요. */
-    if (areas[0]) {
-      const L = todayLine(briefs[areas[0].g], { qa: ctx.qa, M: ctx.M, name: areas[0].n });
-      if (L.state === 'fail') out.push({ id: 'today-' + areas[0].g, kind: 'fail', pri: 20, head: `${areas[0].n} 오늘 자료`, body: L.text, at: L.basis || '', nums: [], tip: '거래가 없다는 뜻이 아니에요. 받기가 끝나면 다시 알려 드릴게요.', links: [], ask: [] });
-      else out.push({ id: 'today-' + areas[0].g, kind: 'today', ar: L.area || areas[0].n, pri: 22, head: `${L.area} 오늘의 한 줄`, body: `${L.label} ${L.num}. ${L.sub}${L.why ? ' ' + L.why : ''}`, nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''),
-        tip: '관심 단지를 넣어 두면 그 단지 새 거래만 골라 알려 드려요.', links: [{ t: '자세히 보기', href: 'brief/?d=' + areas[0].g }], ask: [] });
-    } else {
+    /* engine #132 12/7(대표 '송파구 0건만 반복'·ChatGPT calc PR #47 통합): 관심 지역 새 매매가 0건이면 0건 카드를 반복하지 않고
+       ① 다른 소식(핫이슈·거래·세금)이 있으면 0건은 빼고 ② 시장 온도·주간 동향처럼 기간이 적힌 분석은 '시장 흐름 점검'으로(같은 분석은 한 번만)
+       ③ 그것도 없으면 전국 한 줄(0건은 그 앞에 한 번만 언급). 어제 자료(S.date ≠ 오늘)는 '오늘의 한 줄'로 다시 보내지 않아요. */
+    const area = areas[0], S = area && briefs[area.g];
+    if (area && !(S && isDate(S.date) && S.date !== today)) {
+      const L = todayLine(S, { qa: ctx.qa, M: ctx.M, name: area.n });
+      const others = out.some(m => m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax');
+      if (L.state === 'fail') { if (!out.some(m => m.id === 'fail-' + area.g)) out.push({ id: 'today-' + area.g, kind: 'fail', pri: 20, head: `${area.n} 오늘 자료`, body: L.text, at: L.basis || '', nums: [], tip: '거래가 없다는 뜻이 아니에요. 받기가 끝나면 다시 알려 드릴게요.', links: [], ask: [] }); }   // 관심 단지 '받지 못했어요' 카드가 이미 있으면 같은 말 두 번 안 함
+      else if (L.state === 'ok') out.push({ id: 'today-' + area.g, kind: 'today', ar: L.area || area.n, pri: 22, head: `${L.area} 오늘의 한 줄`, body: `${L.label} ${L.num}. ${L.sub}${L.why ? ' ' + L.why : ''}`, nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''),
+        tip: '관심 단지를 넣어 두면 그 단지 새 거래만 골라 알려 드려요.', links: [{ t: '자세히 보기', href: 'brief/?d=' + area.g }], ask: [] });
+      else if (L.state === 'zero') {
+        const clean = areaState(S, ctx.qa, ctx.M).st === 'ok' && !L.sup;
+        let extra = false;
+        if (clean && L.why && L.whyAt) {   // 기간이 적힌 분석 — 같은 분석이면 열쇠가 같아 다시 안 보냄
+          out.push({ id: 'insight-' + area.g + '-' + sigId([L.whyAt, L.why].join('|')), kind: 'insight', ar: area.n, pri: 19, head: `${area.n} 시장 흐름 점검`, body: L.why, nums: [], at: L.whyAt,
+            tip: '하루 거래 수보다 기간별 거래량과 가격 흐름을 함께 보세요.', links: [{ t: '지역 가격·거래량 분석', href: 'brief/?d=' + area.g }], ask: [] }); extra = true;
+        }
+        const W = (ctx.wks || {})[area.g];
+        if (clean && W && W.status !== 'fail' && W.status !== 'missing' && W.lines && typeof W.lines[0] === 'string' && W.lines[0].trim() && isDate(W.from) && isDate(W.to) && W.from <= W.to && W.to <= today) {
+          out.push({ id: 'week-' + area.g + '-' + sigId([W.from, W.to, W.lines[0]].join('|')), kind: 'insight', ar: area.n, pri: 17, head: `${area.n} 주간 실거래 동향`, body: W.lines[0], nums: [],
+            at: `${W.from}~${W.to} 계약 기준 · 국토교통부 실거래 공개 자료` + (W.status === 'prov' ? ' · 잠정(늦게 들어오는 신고로 바뀔 수 있어요)' : ''), tip: '', links: [{ t: '지역 브리핑 보기', href: 'brief/?d=' + area.g }], ask: [] }); extra = true;
+        }
+        const N = nationLine(ctx.M, today);
+        if (!others && !extra && N) out.push({ id: 'today-kr', kind: 'today', ar: area.n, pri: 18, head: '오늘의 전국 시장 한 줄', body: (clean ? `${area.n}에 새로 공개된 매매 신고는 0건이에요. 대신 전국을 살펴봤어요. ` : '') + N.body, nums: N.nums, at: N.at,
+          tip: '지역별 새 거래와 신고가를 비교해 보세요.', links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], ask: [] });
+        else if (!others && !extra) out.push({ id: 'today-' + area.g, kind: 'today', ar: area.n, pri: 18, head: `${L.area} 오늘의 한 줄`, body: `${L.label} ${L.num}. ${L.sub}`, nums: [{ k: L.label, v: L.num }], at: L.basis + (L.sup ? ' · ' + L.sup : ''),
+          tip: '관심 단지를 넣어 두면 그 단지 새 거래만 골라 알려 드려요.', links: [{ t: '자세히 보기', href: 'brief/?d=' + area.g }], ask: [] });
+      }
+    } else if (!area) {
       /* 관심 지역이 없으면 전국 새 소식 한 줄 + 관심 지역 고르기(지어내지 않음 — market.json 숫자 그대로, 오늘 자료일 때만) */
       const N = nationLine(ctx.M, today);
       if (N) out.push({ id: 'today-kr', kind: 'today', pri: 18, head: '오늘의 전국 시장 한 줄', body: N.body, nums: N.nums, at: N.at,
@@ -802,7 +825,7 @@
   /** 첫인사: 오늘 챙길 것이 몇 개인지 */
   function opener(msgs, ms) {
     const n = Math.min(3, (msgs || []).length);
-    return `${greet(ms)}. ` + (n ? `오늘 챙겨 드릴 것이 ${n}가지 있어요.` : '오늘은 따로 챙길 새 소식이 없어요. 궁금한 게 있으면 편하게 물어보세요.');
+    return n ? `${greet(ms)}. 오늘 챙겨 드릴 것이 ${n}가지 있어요.` : '';   // 챙길 것이 없으면 빈 인사를 보내지 않아요(engine #132 12/7)
   }
   /** 알림으로 보낼 것 고르기(engine #168): 이미 대화 줄에 보낸 소식(seen — 화면 기록)·이미 알림으로 보낸 소식(sent)은 빼고 pushText.
       새 소식이 없으면 { none: true } — 같은 소식을 다시 알리지 않고 '새로 바뀐 소식은 없어요'. today 는 msgKey 날짜 */

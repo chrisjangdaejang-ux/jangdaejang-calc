@@ -360,7 +360,7 @@ body{background:var(--page)}
   };
 
   /* ---------- 비서가 먼저 보내는 메시지 모양 ---------- */
-  var KTAG = { hot: ['hi', '많이 보도된 이슈'], deal: ['gp', '눈에 띄는 거래'], tax: ['of', '세금 미리 보기'], hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'], brief: ['tr', '오늘 브리핑'] };
+  var KTAG = { hot: ['hi', '많이 보도된 이슈'], deal: ['gp', '눈에 띄는 거래'], tax: ['of', '세금 미리 보기'], hi: ['hi', '신고가'], trade: ['tr', '새 거래'], rent: ['tr', '전세 변동'], gap: ['gp', '가격 차 변화'], plan: ['pl', '내 일정'], cy: ['of', '청약 공고'], rone: ['of', '공식 발표'], policy: ['of', '공식 발표'], rate: ['of', '금리'], fail: ['f', '자료 없음'], hold: ['h', '자료 확인 중'], today: ['tr', '오늘의 한 줄'], insight: ['tr', '시장 흐름'], brief: ['tr', '오늘 브리핑'] };
   var CK = { hot: ['hot', '이슈'], deal: ['deal', '거래'], tax: ['tax', '세금'], today: ['', '내 지역'], trade: ['', '내 단지'], hi: ['hot', '내 단지'], rent: ['', '전세'], rate: ['', '금리'], rone: ['', '지역 지수'], cy: ['', '청약'], policy: ['', '발표'], fail: ['', '자료'], plan: ['', '일정'], gap: ['', '비교'] };
   /* 한눈에 카드(m.short 가 있을 때): 첫 화면엔 제목 1줄·숫자·꼬리표만, 설명·주의·출처·단추는 [더 보기] 안 */
   function cmpHtml(m, push) {
@@ -820,16 +820,14 @@ body{background:var(--page)}
       if (rows.length) {
         /* 맨 위 한 줄 요약 + 맨 아래 이어질 질문 한 줄(가로로 넘기기, 2~3개) — 대표 12/7 08:49 */
         var shown = rows.filter(function (r) { return r.am; }).map(function (r) { return r.am; }), dg = A.digest ? A.digest(shown, TODAY) : '';
-        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: dg ? A.greet(Date.now()) + '. ' + dg : A.opener(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
+        var hi = dg ? A.greet(Date.now()) + '. ' + dg : A.opener(fresh);
+        if (hi && !TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, t: hi, id: 'hello@' + TODAY, at: Date.now() - 1 });
         var qs = A.asksOf ? A.asksOf(shown, 3) : [];
         var mi = rows.findIndex(function (r) { return r.more; });   // 질문 줄은 접힌 '소식 n개 더 보기' 바로 앞(첫 화면 안에)
         if (qs.length) rows.splice(mi >= 0 ? mi : rows.length, 0, { who: 'bot', qrow: qs, id: 'q@' + TODAY + ':' + shown.map(function (m) { return m.id; }).join(',').slice(0, 120), at: mi >= 0 ? rows[mi].at - 0.5 : Date.now() + 50 });
         if (TH.seenAdd) TH.seenAdd(TS.meta, rows.reduce(function (a, r) { return a.concat(r.ids || [], r.am ? [r.id] : []); }, []));
         CHAT.push(rows);
-      } else if (!TH.has(log, 'hello@' + TODAY) && MSGS.length) {
-        /* 새로 바뀐 소식이 없으면 짧게 한 줄만(하루 한 번) — 같은 소식을 다시 보여 주지 않음(engine #168 ④) */
-        CHAT.push([{ who: 'bot', hello: 1, t: A.opener([]), id: 'hello@' + TODAY, at: Date.now() }]);
-      }
+      }   // 새로 바뀐 소식이 없거나 알림으로 이미 받았으면 '새 소식이 없어요' 빈 인사를 보내지 않음(engine #132 12/7 대표 지적)
       if (TH.seenMirror) TH.seenMirror(TS.meta);
       drawMem(); drawTasks(); drawQuick();
       MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true, { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
