@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
+<meta name="jdj-asst-v" content="2">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
 <title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -473,6 +474,8 @@ body{background:var(--a-bg)}
   /** 대화 줄에서 비서 메시지 그리기(길잡이 계산 카드·사용자 말은 길잡이가 그림) */
   function render(m, i, L) {
     if (!m) return null;
+    /* 예전 판이 남긴 '오늘은 따로 챙길 새 소식이 없어요' 인사는 그리지 않아요(#132 대표 12/7 — 비서 취지와 맞지 않음) */
+    if (m.gone || (m.hello && /따로 챙길 새 소식이 없어요/.test(m.t || ''))) return '';
     var cont = contOf(i, L);
     if (m.am) return nbHtml(m.am, m.push, cont);
     if (m.qrow) return row('<div class="gb bot ask2">' + esc(m.qt || ASKQ) + '</div><div class="qs2" role="group" aria-label="이어서 물어보기">' + m.qrow.map(function (q) { return '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>', cont);
@@ -998,6 +1001,8 @@ body{background:var(--a-bg)}
       MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
+      /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
+      var oh = CHAT.find ? CHAT.find('hello@' + TODAY) : null; if (oh && /따로 챙길 새 소식이 없어요/.test(oh.t || '')) { oh.id = 'hello-old@' + TODAY; oh.gone = 1; }
       var log = CHAT.log(), seenOk = TH.isSeen ? function (k) { return TH.isSeen(TS.meta, k); } : function () { return false; };
       /* 예전 모양으로 저장된 오늘 소식(짧은 제목 없음 — 새 판 전에 받은 아침 소식·알림)은 같은 소식의 새 계산으로 바꿔 그려요(대표 12/7 09:06 '예전처럼 다 펼쳐짐') */
       var byKey = {}, up = 0; MSGS.forEach(function (m) { byKey[A.msgKey(m, TODAY)] = m; });

@@ -10,6 +10,17 @@
   'use strict';
   /* 밝은 화면만(대표 12/7 '밝은색 바탕으로'): 모든 화면에 color-scheme 'only light' — 휴대폰 어두운 모드·삼성 인터넷 강제 어둡게에도 밝게 */
   try { if (!document.querySelector('meta[name="color-scheme"]')) { const cm = document.createElement('meta'); cm.name = 'color-scheme'; cm.content = 'only light'; document.head.appendChild(cm); } } catch (e) {}
+  /* 내 비서 예전 판 바꾸기(대표 12/7 12:24 '바탕색만 바뀌고 나머지는 그대로'): 휴대폰에 예전 내 비서 화면(HTML)이 남아 있으면 — 새 판에는 jdj-asst-v 표시가 있음 —
+     기기 안 보관본(캐시)에서 내 비서 화면만 지우고 서비스 워커를 새로 받은 뒤 한 번 새로 불러와요(같은 탭에서 한 번만, 알림 구독은 그대로) */
+  try {
+    if (/\/assistant\/$/.test(location.pathname) && !document.querySelector('meta[name="jdj-asst-v"]') && !sessionStorage.getItem('jdjAsstFix')) {
+      sessionStorage.setItem('jdjAsstFix', '1');
+      const go = () => { const q = new URLSearchParams(location.search); q.set('r', String(Date.now())); location.replace(location.pathname + '?' + q.toString() + location.hash); };
+      const wipe = (window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.open(k).then(c => c.keys().then(rs => Promise.all(rs.filter(r => /\/assistant\/(index\.html)?$/.test(new URL(r.url).pathname)).map(r => c.delete(r)))))))) : Promise.resolve());
+      const upd = navigator.serviceWorker && navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => null) : Promise.resolve();
+      Promise.race([Promise.all([wipe, upd]), new Promise(r => setTimeout(r, 2500))]).then(go, go);
+    }
+  } catch (e) {}
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   if (typeof document === 'undefined' || document.querySelector('.jtab')) return;
   var B = JB.SITE;
