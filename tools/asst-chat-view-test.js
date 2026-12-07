@@ -21,5 +21,7 @@ check('⑤ 관심 단지가 있으면 첫 3개 = 1위 전국 이슈 · 비슷한
 check('⑤ 질문 단추도 관심 단지 기준(비교·지금 팔면 세금)', /function mineAsks\(shown\)/.test(page) && /' vs ' \+ shortApt\(sim\.apt\) \+ ' 비교'/.test(page) && /지금 팔면 세금은\?/.test(page) && /var qs = mineAsks\(shown\) \|\|/.test(page));
 check('⑤ 이슈 숫자가 없으면(곳 보도) 관심 지역 한국부동산원 주간 변동 + 출처 한 줄', /function hotNum\(m, briefs\)/.test(page) && /B\.rone/.test(page) && /numSrc/.test(page) && /한국부동산원/.test(page));
 check('⑥ 다크 모드 계산 카드 글자(제목·숫자) 밝게', /#chat \.gb\.card h3,#chat \.gb\.card \.mn b/.test(page));
+const pw = read('assets/pwa.js');
+check('⑦ 홈 화면 추가 안내: 내 비서는 대화 맨 위 작은 한 줄(입력칸 위 고정 막대 아님) · 닫으면 30일', /<div data-pwa-slot><\/div><div id="chat">/.test(page) && /document\.querySelector\('\[data-pwa-slot\]'\)/.test(pw) && /close\(30\); ga\('pwa_dismiss', \{ slot: 1 \}\)/.test(pw) && /addEventListener\('jdjpwa:slot'/.test(page) && /pwa\.js\?v=4/.test(page) && /pwa\.js\?v=4/.test(read('sw.js')));
 console.log(`asst-chat-view: ${ok} 통과, ${bad} 실패`);
 if (bad) process.exit(1);

@@ -25,7 +25,7 @@
      - 알림을 누르면 이 화면의 그 메시지로(주소 끝 #m=메시지 id — sw.js notificationclick).
      숫자: 공개 브리핑 자료(jangdaejang-data data/brief/) 그대로 · 품질검사 qa.json 차단이면 숫자 대신 '자료 확인 중'. 시험: tools/assistant-test.js -->
 <script>window.JDJ_CONFIG = { tool:'assistant', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
-<script src="../assets/pwa.js?v=3" defer></script>
+<script src="../assets/pwa.js?v=4" defer></script>
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/agents.js"></script>
@@ -224,7 +224,7 @@ body{background:var(--page)}
     --a-bg:#0E1016;--a-bub:#1A1D27;--a-bd:#4B44A8;--a-tx:#EEF0F4;--a-sub:#AEB6C2;--a-num:#FFFFFF;--a-nm:#B7ADFF;--a-me:#5B4BEA;--a-chip:#1F1D36;--a-chip-bd:#7466F2;--a-chip-tx:#DCD6FF;--a-bar:#13151D;--a-in:#1E2130;--a-in-bd:#3B3F55;--a-line:#2A2E3B;--a-btn:#6253F0;
     --k-hot:#FF9C94;--k-hot-b:#4A1C1F;--k-deal:#FFB561;--k-deal-b:#47290F;--k-tax:#6EE7A0;--k-tax-b:#133A26;--k-rate:#8FB8FF;--k-rate-b:#162B52;--k-cy:#CDA8FF;--k-cy-b:#33204F;--k-plan:#6FE0D4;--k-plan-b:#10393A;--k-my:#C4BBFF;--k-my-b:#2A2652;--k-etc:#C9CFD8;--k-etc-b:#2A2E38}
   html,body{background:var(--a-bg);color:var(--a-tx)}
-  .top{background:rgba(19,21,29,.96)!important;border-bottom-color:var(--a-line)!important}.jsh-btn,.top .jshare-top{background:#1E2130!important;border-color:#3B3F55!important;color:#DCD6FF!important}.brand,.top a,.top button{color:var(--a-tx)}.badge.plain{border-color:#3B3F55;color:#D6DAE1}
+  .top{background:rgba(19,21,29,.96)!important;border-bottom-color:var(--a-line)!important}.jbk-btn{background:#1E2130!important;border-color:#3B3F55!important;color:#DCD6FF!important}.jsh-btn,.top .jshare-top{background:#1E2130!important;border-color:#3B3F55!important;color:#DCD6FF!important}.brand,.top a,.top button{color:var(--a-tx)}.badge.plain{border-color:#3B3F55;color:#D6DAE1}
   .setbar,.mem,.pan,.tools button,.mbtn,.tops button,.pick select,.pform input,.pform select,.llmbox input{background:var(--a-bub);color:var(--a-tx);border-color:var(--a-line)}
   .mbtn,.tools button{color:#DCD6FF;border-color:#4B44A8}.mbtn.p,.tops button[aria-pressed="true"]{background:var(--a-btn);border-color:var(--a-btn);color:#fff}
   .pform,.pushst,.alist label{background:#181B25;border-color:var(--a-line)}.warnbox,.pvbar{background:#3A2A0F;border-color:#7A5A1F;color:#FFD9A0}
@@ -303,7 +303,7 @@ body{background:var(--a-bg)}
   <p class="warnbox" id="stwarn" hidden>이 휴대폰에 저장할 수 없어요(사생활 보호 모드 등). 대화와 고른 내용은 이 화면을 닫으면 사라져요.</p>
 
   <div class="lay">
-    <div class="main"><p class="warnbox lderr" id="lderr" hidden>오늘 자료를 불러오지 못했어요 — 인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요. 거래가 없다는 뜻이 아니에요. 질문은 그대로 하실 수 있어요.</p><div id="chat"></div></div>
+    <div class="main"><p class="warnbox lderr" id="lderr" hidden>오늘 자료를 불러오지 못했어요 — 인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요. 거래가 없다는 뜻이 아니에요. 질문은 그대로 하실 수 있어요.</p><div data-pwa-slot></div><div id="chat"></div></div>
     <aside class="side" id="side" aria-label="맞춤 소식과 설정">
       <button type="button" class="setbar" id="setbar" aria-expanded="false" aria-controls="sbody"><span class="dot" id="sbDot"></span><span class="t" id="sbT">맞춤 소식: 꺼져 있어요</span><em>설정 ▾</em></button>
       <div class="sbody" id="sbody">
@@ -639,6 +639,8 @@ body{background:var(--a-bg)}
     if (!READY || WANT) { WANT = false; var a = anchorEl(); if (a) { jump(a); return; } if (!READY) { if (last) last.scrollIntoView({ block: 'end' }); return; } }
     if (last && last.scrollIntoView) last.scrollIntoView({ block: 'end', behavior: n > 1 ? 'smooth' : 'auto' });
   }
+  /* 홈 화면 추가 안내 한 줄이 대화 맨 위에 생기면(assets/pwa.js) 아직 화면을 만지지 않았을 때 첫인사 자리를 다시 맞춤 */
+  window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted) { var a = anchorEl(); if (a) jump(a); } });
   function firstView(hid) {
     READY = true;
     if (entryInteracted && !hid) return;

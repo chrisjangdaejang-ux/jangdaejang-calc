@@ -48,6 +48,10 @@
     .jdjpwa .tx{flex:1;min-width:0}.jdjpwa .tx b{display:block;font-weight:900;font-size:15.5px}.jdjpwa .tx small{opacity:.8;font-size:13.5px}
     .jdjpwa .go{flex:none;background:#4338CA;color:#FFFFFF;min-height:44px;border:0;border-radius:9px;padding:9px 13px;font:inherit;font-weight:900;cursor:pointer}
     .jdjpwa .x{flex:none;background:none;border:0;color:#FFFFFF;min-width:44px;min-height:44px;opacity:.7;font-size:20px;cursor:pointer;padding:0 2px}
+    .jdjpwa-line{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:4px 4px 4px 10px;border-radius:12px;background:var(--a-bub,#FFFFFF);border:1px solid var(--a-bd,#E5E8EB);color:var(--a-tx,#191F28);font:13.5px/1.4 'Noto Sans KR',sans-serif}
+    .jdjpwa-line img{width:22px;height:22px;border-radius:6px;flex:none}.jdjpwa-line .tx{flex:1;min-width:0;font-weight:700}
+    .jdjpwa-line .go{flex:none;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--a-btn,#4338CA);color:#FFFFFF;font:inherit;font-weight:800;cursor:pointer}
+    .jdjpwa-line .x{flex:none;min-width:36px;min-height:36px;border:0;background:none;color:inherit;opacity:.7;font-size:18px;cursor:pointer}
     .jdjpwa-how{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
     .jdjpwa-how .bx{background:#FFFFFF;color:#191F28;border-radius:16px 16px 0 0;padding:20px 20px 28px;max-width:560px;width:100%;font:15px/1.6 'Noto Sans KR',sans-serif}
     .jdjpwa-how h3{margin:0 0 10px;font-size:18px;font-weight:900}.jdjpwa-how ol{margin:0;padding-left:20px;display:grid;gap:6px}
@@ -107,6 +111,19 @@
     if (bar || (!force && hidden())) return;
     if (!force && !isMobile && !deferred) return;                 // PC는 설치 가능할 때만
     addCss();
+    /* 화면이 자리([data-pwa-slot])를 주면 그 자리에 작은 한 줄로(내 비서 — 아래 고정 입력칸을 가리지 않게, 대표 12/7). 닫으면 30일 */
+    const slot = document.querySelector('[data-pwa-slot]');
+    if (slot) {
+      bar = document.createElement('div'); bar.className = 'jdjpwa-line';
+      bar.innerHTML = `<img src="${JB.SITE}assets/icons/icon-192.png" alt=""><span class="tx">홈 화면에 추가하면 앱처럼 바로 열 수 있어요</span><button class="go">추가</button><button class="x" aria-label="홈 화면 추가 안내 닫기">×</button>`;
+      bar.querySelector('.go').onclick = install;
+      bar.querySelector('.x').onclick = () => { close(30); ga('pwa_dismiss', { slot: 1 }); };
+      const y0 = slot.getBoundingClientRect().top, h0 = slot.offsetHeight;
+      slot.appendChild(bar); ga('pwa_bar', { slot: 1 });
+      if (y0 < 0) window.scrollBy(0, slot.offsetHeight - h0);   // 화면 위쪽(안 보이는 곳)에 생기면 보고 있던 대화가 밀려 내려가지 않게
+      try { window.dispatchEvent(new CustomEvent('jdjpwa:slot')); } catch (e) {}   // 화면이 보던 자리를 다시 맞출 수 있게
+      return;
+    }
     bar = document.createElement('div'); bar.className = 'jdjpwa';
     bar.innerHTML = `<img src="${JB.SITE}assets/icons/icon-192.png" alt=""><div class="tx"><b>홈 화면에 추가하세요</b><small>앱처럼 아이콘 한 번에 계산기를 열 수 있어요</small></div>
       <button class="go">추가하기</button><button class="x" aria-label="닫기">×</button>`;
