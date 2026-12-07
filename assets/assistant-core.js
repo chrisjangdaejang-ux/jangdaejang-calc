@@ -471,7 +471,7 @@
     const atDay = todayKST(Date.parse(N.at)); if (!isDate(atDay) || dday(atDay, today) < -3 || dday(atDay, today) > 1) return [];
     const wkend = (d => d === 0 || d === 1 || d === 6)(new Date(today + 'T00:00:00Z').getUTCDay());
     const list = N.items.filter(x => x && x.t && x.id && isDate(x.d) && dday(x.d, today) >= -4).slice(0, 8).map((x, i) => ({ x, i, r: hotRelate(x, rc) }));
-    list.sort((a, b) => b.r.hit - a.r.hit || (+b.x.n || 0) - (+a.x.n || 0) || a.i - b.i);
+    list.sort((a, b) => (+b.x.major||0)-(+a.x.major||0) || b.r.hit - a.r.hit || (+b.x.n || 0) - (+a.x.n || 0) || a.i - b.i);
     return list.slice(0, top || 3).map((o, j) => {
       const x = o.x, n = +x.n || 1, u = /^https:\/\//.test(String(x.u || '')) ? x.u : '';
       /* 순서(대표 12/7 11:17 '언론 이슈는 다른 비서도 말할 수 있어 우리만의 강점이 안 보인다'): 집예보 자료로 만든 소식(비슷한 가격대·내 단지 세금·실거래 움직인 지역·내 관심 단지 새 거래·내 일정 D-1) 다음, 오늘의 한 줄·금리 앞 */
@@ -645,6 +645,11 @@
         links:[{t:'해당 지역 실거래 보기',href:'brief/?d='+R.g}],ask:[['~'+[R.sd,R.d,R.a,R.b].filter(Boolean).join(' ')+' 가격이 오른 이유 분석해줘','가격이 오른 이유 확인']]}); }
     return out;
   }
+  /* #132 날짜·근거가 있는 편집 검증 자료만. 사용자별 외부 호출 없이 공통 소식으로 읽기. */
+  function editorialCards(E,today,qa){
+    if(!E||E.v!==1||!Array.isArray(E.items)||qaMode(qa,today)==='hold')return [];
+    return E.items.filter(x=>x&&x.id&&x.title&&x.body&&isDate(x.date)&&isDate(x.eventDate)&&isDate(x.expires)&&x.eventDate<=x.date&&x.date<=today&&today<=x.expires&&Number.isFinite(x.price)&&x.price>0&&Array.isArray(x.sources)&&x.sources.length>=2&&x.sources.every(s=>s.t&&/^https:\/\//.test(s.href))).slice(0,2).map(x=>({id:'editorial-'+sigId(x.id),kind:'hot',ty:'editorial',hk:x.topic||'기타',pri:137,head:x.title,short:x.title,num:'약 '+won(x.price),tag:'주요 소식',body:x.body,list:(x.facts||[]).slice(0,5),at:x.date+' 확인 · '+x.eventDate+' 심의 보도 · '+(x.tradeSource||''),tip:x.tip||'',links:x.sources.map(s=>({t:s.t,href:s.href,ext:1})),ask:(x.questions||[]).slice(0,2)}));
+  }
   function proactive(ctx) {
     ctx = ctx || {};
     const today = ctx.today || todayKST(), out = [], briefs = ctx.briefs || {}, mem = ctx.mem || {}, prefs = cleanPrefs(ctx.prefs);
@@ -680,6 +685,7 @@
     hotRc.base = ctx.base || null;
     /* 집예보 자체 분석(실거래 기간 비교)이 맨 앞 — 대표 12/7 11:17·11:20 '보도량 요약만, 집예보 고유 가치 없음' (ChatGPT calc PR #49 통합) */
     ownMarketCards(ctx.M, hotAreas, briefs, ctx.qa, today, ctx.base).forEach(m => out.push(m));
+    editorialCards(ctx.editorial,today,ctx.qa).forEach(m=>out.push(m));
     if (qaMode(ctx.qa, (ctx.M && ctx.M.date) || today) !== 'hold') {
       const sim = simCards(ctx.news, ctx.M, hotRc), dl = dealCards(ctx.news, ctx.M, hotRc, sim.some(m => m.kind === 'deal') ? 2 : 3);
       dl.concat(sim).forEach(m => out.push(m));
