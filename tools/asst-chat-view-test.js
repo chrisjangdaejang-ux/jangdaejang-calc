@@ -17,5 +17,9 @@ check('③ 아래 버튼 줄·입력칸 낮게', /#chat \.gch-in input\{min-heig
 check('④ 새 판 바로 적용: 서비스 워커 skipWaiting·clients.claim + 화면 controllerchange 한 번 새로 고침', /self\.skipWaiting\(\)/.test(sw) && /self\.clients\.claim\(\)/.test(sw) && /addEventListener\('controllerchange'/.test(page) && /jdj_sw_rl/.test(page));
 check('④ 알림 소식도 짧은 제목·숫자·꼬리표를 함께 남김(서비스 워커)', /short: String\(m\.short \|\| ''\)/.test(sw) && /num: String\(m\.num \|\| ''\)/.test(sw));
 check('④ 파일 번호: guide v38 · assistant-core v14', /guide\.js\?v=39/.test(page) && /guide\.js\?v=39/.test(sw) && /assistant-core\.js\?v=14/.test(page) && /assistant-core\.js\?v=14/.test(sw));
+check('⑤ 관심 단지가 있으면 첫 3개 = 1위 전국 이슈 · 비슷한 가격대(또는 내 단지 새 거래) · 내 단지 세금, 없으면 계산 순서 그대로', /function pinMine\(L\)/.test(page) && /MSGS = pinMine\(/.test(page) && /m\.ty === 'sim'/.test(page) && /m\.kind === 'tax'/.test(page) && /var b = BASE; if \(!b \|\| !b\.apt\) return L;/.test(page));
+check('⑤ 질문 단추도 관심 단지 기준(비교·지금 팔면 세금)', /function mineAsks\(shown\)/.test(page) && /' vs ' \+ shortApt\(sim\.apt\) \+ ' 비교'/.test(page) && /지금 팔면 세금은\?/.test(page) && /var qs = mineAsks\(shown\) \|\|/.test(page));
+check('⑤ 이슈 숫자가 없으면(곳 보도) 관심 지역 한국부동산원 주간 변동 + 출처 한 줄', /function hotNum\(m, briefs\)/.test(page) && /B\.rone/.test(page) && /numSrc/.test(page) && /한국부동산원/.test(page));
+check('⑥ 다크 모드 계산 카드 글자(제목·숫자) 밝게', /#chat \.gb\.card h3,#chat \.gb\.card \.mn b/.test(page));
 console.log(`asst-chat-view: ${ok} 통과, ${bad} 실패`);
 if (bad) process.exit(1);
