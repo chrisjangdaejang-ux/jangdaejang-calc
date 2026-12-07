@@ -44,6 +44,11 @@ const hits = [];
     /* 예외(engine #49 새 홈 미리 보기): assets/home2.js 는 index.html 이 HOME2_ENABLED 또는 이 기기 미리 보기(?preview=home2)일 때만 실어요.
        새 홈 일반 공개 + 내 비서 꺼짐이면 내 비서 주소를 만들지 않음(null → 길잡이 대화) — tools/home2-test.js 가 자세히 확인 */
     if (rel === 'assets/home2.js' && /function asstOn\(\) \{ return S\.ASSISTANT_ENABLED === true \|\| lget\('jdj_assistant_preview'\) === '1'; \}/.test(s) && /var PV = S\.HOME2_ENABLED !== true;/.test(s) && /if \(PV\) return SITE \+ 'assistant\/\?preview=assistant'/.test(s) && /\n    return null;\n/.test(s)) continue;
+    /* 예외(대표 결정 2026-12-07 18:35 — 하단 탭 가운데 '내 비서'): assets/tabbar.js 는 ASSISTANT_ENABLED(ASSIST_LIVE) 또는 이 기기 미리 보기일 때만
+       가운데 칸을 내 비서로 바꿔요(그 전에는 미래가치). 내 비서 주소는 MID_ASST 한 곳 + 내 비서 화면 판 바꾸기 검사뿐 — tools/tabbar-test.js 가 자세히 확인 */
+    if (rel === 'assets/tabbar.js' && /function aon\(\) \{ try \{ var S = window\.JDJ_SITE; return \(S \? S\.ASSISTANT_ENABLED === true : ASSIST_LIVE\) \|\| localStorage\.getItem\('jdj_assistant_preview'\) === '1'; \}/.test(s) && /if \(ASST\) T\[2\] = MID_ASST;/.test(s) && (s.match(/'assistant\/'/g) || []).length === 1 && !/preview=assistant/.test(s)) continue;
+    /* 예외: 홈 화면 아이콘 길게 누르기 바로가기(./?go=asst)는 index.html 머리에서 켜짐·미리 보기일 때만 비서로, 아니면 상담 대화(solve/)로 */
+    if (rel === 'index.html' && (s.match(/assistant\//g) || []).length === 1 && /location\.replace\(on\?'assistant\/\?src=pwa-sc':'solve\/\?chat=1&src=pwa-sc'\)/.test(s) && /on=S\.ASSISTANT_ENABLED===true;try\{on=on\|\|localStorage\.getItem\('jdj_assistant_preview'\)==='1';\}/.test(s) && !/preview=assistant/.test(s)) continue;
     if (/assistant\//.test(s) || /preview=assistant/.test(s)) hits.push(rel);
   }
 })('');
@@ -51,7 +56,8 @@ check('첫 화면·메뉴·전체 기능·사이트맵 어디에도 assistant/ �
 const swSrc = read('sw.js'), swShell = (/const SHELL = \[([\s\S]*?)\];/.exec(swSrc) || [])[1] || '';
 check('서비스 워커: 캐시 목록(SHELL)에는 내 비서 없음 · 주소는 알림 누를 때 여는 ASST_URL 한 곳만', !/assistant/.test(swShell) && (swSrc.match(/assistant\//g) || []).length === 1 && /const ASST_URL = BASE \+ 'assistant\/';/.test(swSrc));
 check('이전으로 줄(back.js)에는 이름표만(링크 아님)', (read('assets/back.js').match(/assistant\//g) || []).length === 1 && /'assistant\/': \['내 비서'\]/.test(read('assets/back.js')));
-check('첫 화면·전체 기능·하단 탭에 내 비서 글자 없음', !/내 비서/.test(read('index.html') + read('all/index.html') + read('assets/tabbar.js')));
+check('첫 화면·전체 기능에 내 비서 글자 없음', !/내 비서/.test(read('index.html') + read('all/index.html')));
+check('하단 탭: 내 비서는 켜짐(ASSIST_LIVE = config ASSISTANT_ENABLED)·미리 보기일 때만 가운데 칸', new RegExp('var ASSIST_LIVE = ' + /ASSISTANT_ENABLED:\s*true/.test(read('assets/config.js')) + ';').test(read('assets/tabbar.js')) && /var T = \[[\s\S]*?\n    MID_VALUE,/.test(read('assets/tabbar.js')));
 check('사이트맵·robots 에 없음', !/assistant/.test(read('sitemap.xml') + read('robots.txt') + (fs.existsSync(path.join(ROOT, 'sitemaps')) ? fs.readdirSync(path.join(ROOT, 'sitemaps')).map(f => read('sitemaps/' + f)).join('') : '')));
 
 /* ---------- ② 문구 ---------- */

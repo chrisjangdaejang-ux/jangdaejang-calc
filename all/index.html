@@ -32,7 +32,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/auth.js?v=12"></script>
-<script src="../assets/tabbar.js?v=9" defer></script>
+<script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
@@ -65,6 +65,14 @@
 .arow .go{color:#8B95A1;font-size:20px;flex:none}
 .arow:hover b{color:var(--blue)}
 .anone{padding:24px 8px;text-align:center;color:var(--sub);font-size:15px}
+/* 미래가치 큰 칸(대표 결정 2026-12-07 18:35): 하단 탭 가운데가 비서 칸이 되면서 미래가치는 전체 메뉴 맨 위 눈에 띄는 자리로 — 찾기 칸 위, 묶음보다 먼저 */
+.avalue{display:flex;align-items:center;gap:14px;margin-top:16px;padding:16px 18px;min-height:84px;border:1.5px solid #C9C6F2;border-radius:20px;background:linear-gradient(135deg,#F3F2FE 0%,#EEEDFB 100%);color:var(--text);text-decoration:none}
+.avalue .ic{width:52px;height:52px;border-radius:16px;background:#4338CA;color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.avalue .ic svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.avalue .tx{flex:1;min-width:0}.avalue b{display:block;font-size:19px;font-weight:900;letter-spacing:-.4px;line-height:1.35}
+.avalue small{display:block;margin-top:2px;font-size:14.5px;line-height:1.45;color:var(--sub2);word-break:keep-all}
+.avalue .go{flex:none;color:#4338CA;font-size:24px;font-weight:700}.avalue:hover{border-color:#4338CA}.avalue:focus-visible{outline:3px solid #4338CA;outline-offset:2px}
+@media(min-width:1024px){.avalue{max-width:640px}}
 @media(min-width:768px){.agrid{columns:2}}
 @media(min-width:1024px){.ahd h1{font-size:32px}.agrid{columns:3}.ajump{top:68px}}
 </style>
@@ -77,6 +85,7 @@
 </header>
 <main class="wrap">
   <div class="ahd"><h1>전체 기능</h1><p>지금 상황에 맞는 묶음에서 골라 보세요. 시세·지도·계산기·위험 점검은 모두 무료예요. 유료는 미래가치 상세 리포트, 모닝 브리핑 구독, 중개사용 도구처럼 핵심 몇 가지뿐이에요. <a href="../premium/#freepaid">무료·유료 한눈에 보기</a></p></div>
+  <a class="avalue" href="../value/" data-track="all_value_top"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/></svg></span><span class="tx"><b>미래가치</b><small>단지의 앞날 점수와 근거, 지난 예측이 맞았는지까지 한곳에</small></span><span class="go" aria-hidden="true">›</span></a>
   <label class="afind"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><span style="position:absolute;left:-9999px">기능 이름으로 찾기</span><input id="afQ" type="search" autocomplete="off" placeholder="기능 이름으로 찾기 (예: 양도세, 가점)"></label>
   <nav class="ajump" aria-label="묶음으로 바로 가기"><a href="#g-price">시세·지도</a><a href="#g-buy">사기 전</a><a href="#g-rent">전세·월세</a><a href="#g-sell">팔고 옮길 때</a><a href="#g-cy">청약·분양</a><a href="#g-redev">재개발·상가</a><a href="#g-daily">매일 챙겨 보기</a><a href="#g-help">도움 받기</a></nav>
   <div class="agrid" id="agrid">

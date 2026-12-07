@@ -1,7 +1,11 @@
-/* 집예보 하단 탭(휴대폰·PC 공통): 홈 · 지도 · 미래가치 · 내 집 · 전체 (5개를 넘기지 않음)
-   UI/UX 1차 개편(대표 승인 2026-11-30, engine #49 계획서 4장): '고민 찾기' 칸을 빼고 '미래가치'(value/ 모음 화면)를 넣음.
-   고민 찾기는 모든 화면 머리줄 오른쪽 '찾기' 버튼(돋보기)으로 옮김 — 누르면 첫 화면 찾기 칸(./#q, 길잡이가 켜지면 solve/)으로.
-   <script src="assets/tabbar.js?v=9" defer></script> 만 넣으면 휴대폰은 화면 맨 아래, PC(1024px 이상)는 왼쪽 세로 메뉴가 된다(지금 화면 탭은 보라).
+/* 집예보 하단 탭(휴대폰·PC 공통): 홈 · 지도 · [내 비서] · 내 집 · 전체 (5개를 넘기지 않음)
+   대표 결정(2026-12-07 18:35 'AI 비서 톡을 찾기 어렵다 → 홈페이지 안에 두되 어디서든 한 번에'): 가운데 칸을 '내 비서'로 고정(보라 동그라미로 살짝 강조) +
+   오늘 안 읽은 비서 톡 수 빨간 배지(이 기기 안 기록 기준 — 서버로 보내지 않음, 0이면 없음). '미래가치'는 '전체'(all/) 맨 위 큰 칸·홈 바로가기 첫 줄로 옮김
+   (단지 상세·비교 화면의 미래가치 링크는 그대로 — tools/tabbar-test.js 가 미래가치로 가는 길 3곳 이상을 확인).
+   내 비서는 아직 일반 공개 전(assets/config.js ASSISTANT_ENABLED=false — 공개는 대표 승인): 켜졌거나 이 기기 미리 보기(jdj_assistant_preview)일 때만
+   가운데가 '내 비서'이고, 그 전에는 가운데가 예전처럼 '미래가치'(value/ 모음 화면)예요 — 준비 중 화면으로 가는 칸을 모두에게 보이지 않게.
+   UI/UX 1차 개편(대표 승인 2026-11-30, engine #49 계획서 4장): '고민 찾기'는 모든 화면 머리줄 오른쪽 '찾기' 버튼(돋보기)으로 — 누르면 첫 화면 찾기 칸(./#q, 길잡이가 켜지면 solve/)으로.
+   <script src="assets/tabbar.js?v=11" defer></script> 만 넣으면 휴대폰은 화면 맨 아래, PC(1024px 이상)는 왼쪽 세로 메뉴가 된다(지금 화면 탭은 보라).
    PC 세로 메뉴(#49 ③, 계획서 '왼쪽 세로 메뉴(접기 가능)'): 1024~1279px은 좁은 줄(그림 위 글자, 76px), 1280px 이상은 넓은 메뉴(200px)이고
    맨 아래 '메뉴 접기'로 좁은 줄로 바꿀 수 있다(이 기기에만 기억 — localStorage jdj_side_c). 본문은 body 왼쪽 여백만큼 오른쪽으로 비켜난다.
    머리줄 '찾기'는 PC에서 검색창 모양(돋보기 + '단지·고민 찾기')으로 넓힌다 — 누르면 휴대폰과 같은 곳으로 간다.
@@ -27,19 +31,69 @@
   /* 길잡이 켜짐: assets/config.js GUIDE_ENABLED 와 같은 값(설정 파일을 싣지 않는 화면 — 세금·청약·내 집 마련 등 — 도 같게. tools/guide-test.js 가 두 값을 대조) */
   var GUIDE_LIVE = true;
   function gon() { try { var S = window.JDJ_SITE; return (S ? S.GUIDE_ENABLED === true : GUIDE_LIVE) || localStorage.getItem('jdj_guide_preview') === '1'; } catch (e) { return GUIDE_LIVE; } }
+  /* 내 비서 켜짐: assets/config.js ASSISTANT_ENABLED 와 같은 값(tools/tabbar-test.js 가 대조) 또는 이 기기 미리 보기(운영자 미리 보기 주소로 한 번 열면 켜짐) */
+  var ASSIST_LIVE = false;
+  function aon() { try { var S = window.JDJ_SITE; return (S ? S.ASSISTANT_ENABLED === true : ASSIST_LIVE) || localStorage.getItem('jdj_assistant_preview') === '1'; } catch (e) { return ASSIST_LIVE; } }
+  var MID_ASST = ['assistant/', '내 비서', '<path d="M5 4.5h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-6.5L8 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="m12 7.6.95 2.15 2.15.95-2.15.95-.95 2.15-.95-2.15-2.15-.95 2.15-.95z"/>', 'tab_asst'];
+  var MID_VALUE = ['value/', '미래가치', '<path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/>', 'tab_value'];
   var T = [
     ['', '홈', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>', 'tab_home'],
     ['map/', '지도', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>', 'tab_map'],
-    ['value/', '미래가치', '<path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/>', 'tab_value'],
+    MID_VALUE,   // 가운데 칸 — start() 에서 내 비서가 켜져 있으면 MID_ASST 로 바꿔요
     ['mine/', '내 집', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 17.5s-3-1.8-3-3.7a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 1.9-3 3.7-3 3.7z"/>', 'tab_mine'],
     ['all/', '전체', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'tab_all']
   ];
+  /* '내 비서' 새 소식 배지 — 오늘(한국 시각) 비서 톡 중 아직 안 본 것의 수. 이 기기 안 기록만 봐요(서버 전송 없음):
+     ① 대화 줄(localStorage jdj_asst_thread)에 오늘 쌓인 비서 메시지 중 마지막으로 내 비서를 본 때(jdj_asst_seen) 뒤의 것
+     ② 휴대폰 알림으로 와서 아직 대화 줄에 안 옮긴 것(IndexedDB jdj_asst/kv/inbox) 중 오늘 것
+     ③ 둘 다 0인데 내 비서를 써 본 기기이고 오늘(아침 6시 이후) 아직 안 열었으면 '오늘 아침 소식' 한 묶음 = 1
+     내 비서 화면에서는 본 때를 적고 배지를 지워요. 다른 탭에서 대화가 바뀌거나 화면으로 돌아오면 다시 셉니다. */
+  var SEEN = 'jdj_asst_seen';
+  function kday(now) { var k = now + 9 * 36e5; return { start: k - (k % 864e5) - 9 * 36e5, h: Math.floor((k % 864e5) / 36e5) }; }
+  function seenAt(log) {
+    var v = 0; try { v = +localStorage.getItem(SEEN) || 0; } catch (e) {}
+    if (!v) log.forEach(function (m) { if (m && +m.at > v) v = +m.at; });   // 처음(배지 생기기 전 기록): 대화 줄에 있는 건 본 것으로
+    return v;
+  }
+  function inbox(cb) {
+    try {
+      if (!window.indexedDB) return cb([]);
+      var rq = indexedDB.open('jdj_asst', 1), done = false, fin = function (a) { if (!done) { done = true; cb(a); } };
+      rq.onupgradeneeded = function () { try { rq.result.createObjectStore('kv'); } catch (e) {} };
+      rq.onsuccess = function () { try { var db = rq.result, g = db.transaction('kv', 'readonly').objectStore('kv').get('inbox'); g.onsuccess = function () { db.close(); fin(Array.isArray(g.result) ? g.result : []); }; g.onerror = function () { db.close(); fin([]); }; } catch (e) { fin([]); } };
+      rq.onerror = function () { fin([]); };
+      setTimeout(function () { fin([]); }, 1500);
+    } catch (e) { cb([]); }
+  }
+  function asstCount(cb) {
+    var log = []; try { var j = JSON.parse(localStorage.getItem('jdj_asst_thread') || 'null'); log = j && Array.isArray(j.log) ? j.log : []; } catch (e) {}
+    var now = Date.now(), d = kday(now), s = seenAt(log);
+    var n = log.filter(function (m) { return m && m.who === 'bot' && !m.qrow && !m.typing && +m.at >= d.start && +m.at > s && +m.at <= now + 6e4; }).length;
+    inbox(function (a) {
+      n += a.filter(function (x) { var t = +(x && x.t) || 0; return t >= d.start && t > s; }).length;
+      if (!n && log.length && s < d.start && d.h >= 6) n = 1;
+      cb(Math.min(n, 99));
+    });
+  }
+  function badge(a, here) {
+    if (!a) return;
+    var b = a.querySelector('.jt-b');
+    function show(n) { b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n || ''); a.setAttribute('aria-label', '내 비서' + (n ? ', 안 읽은 새 소식 ' + n + '개' : '')); }
+    function mark() { try { localStorage.setItem(SEEN, String(Date.now())); } catch (e) {} show(0); }
+    function upd() { if (here) mark(); else asstCount(show); }
+    upd();
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') upd(); else if (here) mark(); });
+    window.addEventListener('pagehide', function () { if (here) mark(); });
+    window.addEventListener('storage', function (e) { if (!here && (e.key === 'jdj_asst_thread' || e.key === SEEN)) upd(); });
+  }
   function start() {
     if (/[?&]embed=1(&|$)/.test(location.search) && window.top !== window) return;   // 다른 화면 위 상담 창(iframe) 안에서는 탭·머리줄을 만들지 않음
+    var ASST = aon();
+    if (ASST) T[2] = MID_ASST;
     var p = location.pathname.replace(/index\.html$/, ''), cur = '';
     T.forEach(function (t) { if (t[0] && p.indexOf(B + t[0]) === 0) cur = t[0]; });
     var rel = p.slice(B.length);
-    if (!cur && /^(factors|track|rank|temp|guide\/method|guide\/terms)\//.test(rel)) cur = 'value/';   // 미래가치 모음 화면에 든 화면
+    if (!cur && /^(value|factors|track|rank|temp|guide\/method|guide\/terms)\//.test(rel)) cur = ASST ? 'all/' : 'value/';   // 미래가치 모음 화면에 든 화면(내 비서가 가운데면 미래가치는 '전체' 안)
     if (!cur && /^ask\//.test(rel)) cur = 'all/';   // 단지 비교는 '전체' 안의 화면
     if (!cur && p !== B) cur = '-';
     var st = document.createElement('style');
@@ -48,6 +102,12 @@
       '.jtab a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:#4E5968;text-decoration:none;font-size:12.5px;font-weight:700;white-space:nowrap}.jtab a:focus-visible{outline:3px solid #4338CA;outline-offset:-3px;border-radius:10px}' +
       '.jtab a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
       '.jtab a.on{color:#4338CA}.jtab a.on svg{stroke-width:2.3}' +
+      /* 가운데 '내 비서': 보라 동그라미가 탭 줄 위로 살짝 올라온 모양 + 안 읽은 톡 수 빨간 배지. 글자 줄은 다른 칸과 같은 높이(아래 맞춤) */
+      '.jtab a.jt-c{justify-content:flex-end;padding-bottom:8px}.jtab .jt-o{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin-top:-22px;border-radius:50%;background:#4338CA;box-shadow:0 0 0 4px #fff,0 6px 14px rgba(67,56,202,.32)}' +
+      '.jtab .jt-o svg{width:25px;height:25px;stroke:#fff;stroke-width:2}.jtab a.jt-c.on .jt-o{background:#3730A3;box-shadow:0 0 0 4px #fff,0 0 0 6px #C9C6F2,0 6px 14px rgba(67,56,202,.32)}.jtab a.jt-c:active .jt-o{transform:scale(.95)}' +
+      /* 내 비서 화면 안(jt-here): 이미 와 있으니 동그라미를 줄 안에 납작하게 — 바로 위 입력 칸을 가리지 않게 */
+      '@media(max-width:1023px){.jtab.jt-here .jt-o{width:31px;height:31px;margin-top:0;box-shadow:none}.jtab.jt-here a.jt-c.on .jt-o{box-shadow:0 0 0 3px #DCD9FA}.jtab.jt-here .jt-o svg{width:19px;height:19px}}' +
+      '.jtab .jt-b{position:absolute;top:-5px;right:-9px;box-sizing:border-box;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:11px;background:#E5484D;color:#fff;font-size:11.5px;font-style:normal;font-weight:800;line-height:17px;text-align:center;letter-spacing:-.2px}.jtab .jt-b[hidden]{display:none}' +
       'body.jtab-pad{padding-bottom:calc(58px + env(safe-area-inset-bottom))}' +
       '.jdjpwa{bottom:calc(70px + env(safe-area-inset-bottom))!important}' +
       '.jside-t{display:none}@media print{.jtab{display:none}}' +
@@ -59,22 +119,25 @@
       '@media(min-width:1024px){:root{--jsw:76px}.jtab{top:0;bottom:0;right:auto;width:var(--jsw);flex-direction:column;justify-content:flex-start;padding:12px 8px;background:#fff;border-top:0;border-right:1px solid #E5E8EB;backdrop-filter:none;z-index:45;overflow-y:auto;overscroll-behavior:contain}' +
       '.jtab nav{flex-direction:column;max-width:none;gap:4px}.jtab a{flex:none;min-height:60px;padding:6px 2px;border-radius:12px;font-size:12.5px;gap:4px}' +
       '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:#F2F4F6}.jtab a.on{background:#EEEDFB}' +
+      '.jtab a.jt-c{justify-content:center;padding-bottom:6px}.jtab .jt-o{width:34px;height:34px;margin:0;box-shadow:none}.jtab a.jt-c.on .jt-o{box-shadow:none}.jtab .jt-o svg{width:20px;height:20px}.jtab .jt-b{top:-6px;right:-10px}' +
             'body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:var(--jsw)}.jdjpwa{bottom:16px!important}' +
       '.jsrch{min-width:240px;justify-content:flex-start;gap:8px;padding:0 16px;border:1px solid #E5E8EB;border-radius:999px;background:#F2F4F6;color:#4E5968;font-weight:500}.jsrch:hover{background:#E9ECEF}}' +
       '@media(min-width:1280px){:root{--jsw:200px}.jtab{padding:12px}.jtab a{flex-direction:row;justify-content:flex-start;min-height:48px;padding:0 14px;gap:12px;font-size:15.5px}' +
       '.jside-t{display:flex;align-items:center;gap:10px;margin-top:auto;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:#4E5968;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left}' +
       '.jside-t:hover{background:#F2F4F6}.jside-t:focus-visible{outline:3px solid #4338CA;outline-offset:-3px}.jside-t svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}' +
-      'html.jside-c{--jsw:76px}html.jside-c .jtab{padding:12px 8px}html.jside-c .jtab a{flex-direction:column;justify-content:center;min-height:60px;padding:6px 2px;gap:4px;font-size:12.5px}' +
+      '.jtab a.jt-c{justify-content:flex-start;padding:0 8px}.jtab .jt-o{width:32px;height:32px}' +
+      'html.jside-c .jtab a.jt-c{justify-content:center;padding:6px 2px}html.jside-c{--jsw:76px}html.jside-c .jtab{padding:12px 8px}html.jside-c .jtab a{flex-direction:column;justify-content:center;min-height:60px;padding:6px 2px;gap:4px;font-size:12.5px}' +
       'html.jside-c .jside-t{justify-content:center;padding:0}html.jside-c .jside-t span{position:absolute;left:-9999px}html.jside-c .jside-t svg{transform:scaleX(-1)}}' +
       '@media print{.jtab{display:none}body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:0}}';
     document.head.appendChild(st);
-    var w = document.createElement('div'); w.className = 'jtab';
+    var w = document.createElement('div'); w.className = 'jtab' + (ASST && cur === MID_ASST[0] ? ' jt-here' : '');
     w.innerHTML = '<nav aria-label="주요 화면">' + T.map(function (t) {
-      var on = t[0] === cur;
-      return '<a href="' + B + t[0] + '" data-track="' + t[3] + '"' + (on ? ' class="on" aria-current="page"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + t[2] + '</svg>' + t[1] + '</a>';
+      var on = t[0] === cur, c = t === MID_ASST, ic = '<svg viewBox="0 0 24 24" aria-hidden="true">' + t[2] + '</svg>';
+      return '<a href="' + B + t[0] + '" data-track="' + t[3] + '"' + (on || c ? ' class="' + (c ? 'jt-c' : '') + (on ? (c ? ' on' : 'on') : '') + '"' : '') + (on ? ' aria-current="page"' : '') + '>' + (c ? '<span class="jt-o">' + ic + '<i class="jt-b" hidden></i></span>' : ic) + t[1] + '</a>';
     }).join('') + '</nav>' +
       '<button type="button" class="jside-t" data-track="side_toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/><path d="M19 5v14"/></svg><span>메뉴 접기</span></button>';
     document.body.appendChild(w);
+    if (ASST) badge(w.querySelector('a.jt-c'), cur === MID_ASST[0]);
     /* PC 넓은 화면: 메뉴 접기·펼치기(이 기기에만 기억) */
     var R = document.documentElement, tg = w.querySelector('.jside-t');
     function side(c) { R.classList.toggle('jside-c', c); tg.setAttribute('aria-expanded', c ? 'false' : 'true'); tg.setAttribute('aria-label', c ? '메뉴 펼치기' : '메뉴 접기'); tg.querySelector('span').textContent = c ? '메뉴 펼치기' : '메뉴 접기'; }
