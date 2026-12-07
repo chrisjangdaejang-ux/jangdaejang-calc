@@ -110,7 +110,8 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => path(x.url) === path(u));
     /* 이미 열린 '내 비서' 창: 앞으로 가져오고 그 메시지로(화면이 알림 메시지를 대화 줄에 넣고 옮겨요) */
-    if (c) return c.focus().then(w => { try { (w || c).postMessage({ t: 'jdj-asst-open', m: mid ? decodeURIComponent(mid) : '' }); } catch (x) {} return w; });
+    /* 이미 열린 '내 비서' 창도 새로 불러와요(대표 12/7 11:17 — 열려 있던 예전 화면이 그대로 앞으로 와서 새 판·오늘 소식이 안 보였어요). 안 되면 예전처럼 메시지로 */
+    if (c) return (c.navigate ? c.navigate(u).catch(() => null) : Promise.resolve(null)).then(w => w ? w.focus() : c.focus().then(x => { try { (x || c).postMessage({ t: 'jdj-asst-open', m: mid ? decodeURIComponent(mid) : '' }); } catch (y) {} return x; }));
     return self.clients.openWindow(u);
   }));
 });

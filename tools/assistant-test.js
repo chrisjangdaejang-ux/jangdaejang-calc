@@ -272,7 +272,7 @@ check('깨우기 신호: 품질검사 차단·오늘 자료 없음이면 보내�
 check('깨우기 신호: 중요 알림은 신고가 나온 지역만(수집 실패 지역 빼고)', JSON.stringify(PW.urgentCodes({ areas: [{ g: '99110', hi: 1 }, { g: '99120', hi: 0 }, { g: '99130', hi: 2 }] }, { areas_fail: ['99130'] })) === '["99110"]');
 check('깨우기 신호: 결과 나누기(도착·만료 지움·실패 그대로)', (() => { const a = { ok: [], gone: [], err: 0 }; PW.sortResult('a', 201, a); PW.sortResult('b', 410, a); PW.sortResult('c', 404, a); PW.sortResult('d', 500, a); return a.ok.join() === 'a' && a.gone.join() === 'b,c' && a.err === 1; })());
 check('서비스 워커: push → 기기 안에서 문장 만들기(받은 내용 안 읽음) · 누르면 내 비서 열기', /addEventListener\('push'/.test(swSrc) && /addEventListener\('notificationclick'/.test(swSrc) && !/e\.data\.(json|text)/.test(swSrc) && /A\.pushText\(msgs\)/.test(swSrc) && /openWindow\(u\)/.test(swSrc) && !/JDJ_AGENTS|script\.google/.test(swSrc));
-check('알림 문장: 차단이면 숫자 없음 · 아니면 가장 중요한 한 줄 + 나머지 개수', (() => { const h = A.pushText(H.filter(m => m.kind === 'hold')), n = A.pushText(P2); return !/\d/.test(h.body) && /자료를 확인하고 있어요/.test(h.body) && /시험숲마을 84㎡대 신고가 9억 8,000만 원 외 2가지/.test(n.body); })());
+check('알림 문장: 차단이면 숫자 없음 · 아니면 가장 중요한 한 줄 + 나머지 개수', (() => { const h = A.pushText(H.filter(m => m.kind === 'hold')), n = A.pushText(P2); return !/\d/.test(h.body) && /자료를 확인하고 있어요/.test(h.body) && /시험숲마을 84㎡대 신고가 9억 8,000만 원.* 외 2가지/.test(n.body) && /집예보 비서 · 오늘 소식 3가지/.test(n.title); })());
 check('열쇠 만들기 화면: 브라우저 안에서만(서버로 보내지 않음) · 검색 제외 · 어디에도 링크 없음', (() => { const k = read('tools/push-keys.html'); return /noindex/.test(k) && !/fetch\(|XMLHttpRequest|sendBeacon|<form/.test(k) && /generateKey/.test(k); })());
 
 /* ---------- ⑥ 서버 v85(알림 신청 보관·180일 정리) ---------- */

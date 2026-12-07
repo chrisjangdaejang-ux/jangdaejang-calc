@@ -474,7 +474,8 @@
     list.sort((a, b) => b.r.hit - a.r.hit || (+b.x.n || 0) - (+a.x.n || 0) || a.i - b.i);
     return list.slice(0, top || 3).map((o, j) => {
       const x = o.x, n = +x.n || 1, u = /^https:\/\//.test(String(x.u || '')) ? x.u : '';
-      return { id: 'hot-' + sigId(String(x.id)), kind: 'hot', hk: x.k || '기타', wk: wkend ? 1 : 0, ar: o.r.ar, rank: j + 1, pri: 130 + (3 - j) + (o.r.hit ? 0.5 : 0),
+      /* 순서(대표 12/7 11:17 '언론 이슈는 다른 비서도 말할 수 있어 우리만의 강점이 안 보인다'): 집예보 자료로 만든 소식(비슷한 가격대·내 단지 세금·실거래 움직인 지역·내 관심 단지 새 거래·내 일정 D-1) 다음, 오늘의 한 줄·금리 앞 */
+      return { id: 'hot-' + sigId(String(x.id)), kind: 'hot', hk: x.k || '기타', wk: wkend ? 1 : 0, ar: o.r.ar, rank: j + 1, pri: 66 + (3 - j) + (o.r.hit ? 0.5 : 0),
         head: txt(x.t, 120), body: `${txt(x.why, 120)} 언론사 ${n}곳이 다뤘어요.`, nums: [], at: `${md(x.d)} · ${txt(x.src, 30)}${n > 1 ? ` 등 ${n}곳` : ''} 보도(제목 기준)`,
         why: o.r.why, tip: o.r.next, links: [o.r.act].concat(u ? [{ t: '기사 원문 보기', href: u, ext: 1 }] : []), ask: [] };
     });
@@ -848,8 +849,9 @@
       /* 짧게(대표 12/7 08:49): '① 짧은 제목 · 핵심 숫자 · 나와의 관련' */
       return { title, body: (`① ${m.short || m.head}` + (m.num ? ` · ${m.num}` : '') + (m.tag ? ` · ${m.tag}` : short ? ` — ${short}` : '') + (hs.length > 1 ? ` 외 ${hs.length - 1}가지` : '')).slice(0, 90), m };
     }
-    const more = msgs.length > 1 ? ` 외 ${Math.min(3, msgs.length) - 1}가지` : '';
-    return { title: '내 비서', body: (m.head + more).slice(0, 110), m };
+    /* 집예보 자료 소식이 맨 앞: 제목 '집예보 비서 · 오늘 소식 3가지', 본문 '짧은 제목 · 핵심 숫자 · 나와 관련 외 2가지' */
+    const n = Math.min(3, msgs.length), more = n > 1 ? ` 외 ${n - 1}가지` : '';
+    return { title: `집예보 비서 · 오늘 소식 ${n}가지`, body: (m.head + (m.num && m.head.indexOf(m.num) < 0 ? ` · ${m.num}` : '') + (m.tag && m.tag !== '전국 흐름' && m.head.indexOf(m.tag) < 0 ? ` · ${m.tag}` : '') + more).slice(0, 110), m };
   }
 
   /* ---------- 대화 결론 챙기기(3단계 — 대표 12/4 18:28) ----------

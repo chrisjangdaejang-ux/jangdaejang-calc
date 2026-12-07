@@ -165,7 +165,7 @@ check('거래가 없으면 주간 자료(지역 움직임)로', wc.length === 1 
 const ctxC = Object.assign({}, ctx, { news: ND, watch: [{ code: '11710', dong: '잠실동', apt: '시험아파트', band: '' }] });
 const mc = A.proactive(ctxC), kinds = mc.map(m => m.kind);
 const lastHot = kinds.lastIndexOf('hot'), firstDeal = kinds.indexOf('deal'), lastDeal = kinds.lastIndexOf('deal');
-check('순서: ① 핫이슈 → ② 눈에 띄는 거래 → ③ 내 단지·지역 → ④ 금리', lastHot < firstDeal && lastDeal < kinds.findIndex(k => k === 'trade' || k === 'hi' || k === 'today') && kinds.indexOf('today') < kinds.indexOf('rate'), kinds);
+check('순서(대표 12/7 11:17 집예보 자료 먼저): ① 눈에 띄는 거래(실거래) → ② 내 단지 새 거래 → ③ 언론 이슈 → ④ 오늘의 한 줄·금리', lastDeal < kinds.findIndex(k => k === 'trade' || k === 'hi') && kinds.findIndex(k => k === 'trade' || k === 'hi') < kinds.indexOf('hot') && lastHot < kinds.indexOf('today') && kinds.indexOf('today') < kinds.indexOf('rate'), kinds);
 
 /* ---------- B. 이어질 질문 ---------- */
 const asks = mc.map(m => (m.ask || []).filter(q => q[0][0] === '~').map(q => q[1]));
@@ -194,7 +194,7 @@ const tx = mb.find(m => m.kind === 'tax');
 check('세금 미리 보기: 1세대 1주택이라면 종부세 2026·2027(하한) + [내 경우로 계산]', tx && /1세대 1주택이라면 종부세 2026년분 약 612만 원/.test(tx.head) && /2027년분은 약 700만 원\(국회 통과 개정법으로 본 하한/.test(tx.body) && tx.links[0].t === '내 경우로 계산' && tx.links[0].href === 'tax/', tx);
 check('세금 카드에도 이어질 질문', tx && tx.ask.length >= 2, tx && tx.ask);
 check('비슷한 가격대 카드가 있으면 거래 카드는 2개(아침 소식 짧게)', mb.filter(m => m.kind === 'deal' && m.ty !== 'sim').length === 2);
-check('순서: 핫이슈 → 거래·비슷한 가격대 → 세금 → 내 단지·지역 → 금리', (k => k.lastIndexOf('hot') < k.indexOf('deal') && k.lastIndexOf('deal') < k.indexOf('tax') && k.indexOf('tax') < k.indexOf('today') && k.indexOf('today') < k.indexOf('rate'))(mb.map(m => m.kind)), mb.map(m => m.kind));
+check('순서(대표 12/7 11:17): 거래·비슷한 가격대 → 내 단지 세금 → 언론 이슈 → 오늘의 한 줄 → 금리', (k => k.lastIndexOf('deal') < k.indexOf('tax') && k.indexOf('tax') < k.indexOf('hot') && k.lastIndexOf('hot') < k.indexOf('today') && k.indexOf('today') < k.indexOf('rate'))(mb.map(m => m.kind)), mb.map(m => m.kind));
 check('공시가격·시세 없으면 세금·비슷한 가격대 카드 없음(지어내지 않음)', !A.proactive(Object.assign({}, ctxC, { base: { apt: '잠실엘스', band: '84㎡대' } })).some(m => m.kind === 'tax' || m.ty === 'sim'));
 check('모든 소식 카드 끝에 이어질 질문', mb.filter(m => /^(hot|deal|tax|today)$/.test(m.kind)).every(m => (m.ask || []).length >= 1), mb.map(m => [m.kind, (m.ask || []).length]));
 
