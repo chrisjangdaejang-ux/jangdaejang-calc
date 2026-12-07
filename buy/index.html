@@ -207,6 +207,13 @@ body.wiz .wiznav{display:flex;gap:8px;margin-top:4px}
 .premlink{margin:8px 0 0;text-align:right;font-size:14px}
 .premlink a{color:var(--sub2);text-decoration:none;font-weight:700;display:inline-flex;align-items:center;min-height:44px}
 .premlink a:hover{color:var(--blue)}
+/* 결과 먼저: 질문 끝 [결과 보기] → 소개·입력 칸 접고 입력 요약 한 줄 + [조건 바꾸기] (engine #49 화면 배열 원칙) */
+body.rtop .hero,body.rtop #form,body.rtop [data-gask]{display:none}
+body.rtop .grid{grid-template-columns:minmax(0,1fr)}
+.rsum{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card,#fff);font-size:14.5px;color:var(--sub);line-height:1.45}
+.rsum span{flex:1;min-width:0}
+.rsum button{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.rsum[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="../assets/result.css?v=3">
 <script src="../assets/back.js?v=8" defer></script>
@@ -313,6 +320,7 @@ body.wiz .wiznav{display:flex;gap:8px;margin-top:4px}
 
     <!-- 결과 -->
     <div>
+      <div class="rsum" id="rSum" hidden><span id="rSumT"></span><button type="button" id="rEdit" data-track="buy_edit">조건 바꾸기</button></div>
       <div class="result rf-v">
         <div class="lbl">최대 매수 가능 금액</div>
         <div class="big" id="maxP">-</div>
@@ -697,6 +705,21 @@ if (QS.get('t')) pickSeg('rtype', QS.get('t'));
 render();
 
 /* 한 화면에 한 질문씩 (질문 1~4). 끝나면 모든 조건과 결과를 한 화면에 보여 준다. */
+/* 결과 먼저 보기: 입력 요약 한 줄(지역·연소득·현금·보유·금리) + [조건 바꾸기] — 질문을 끝까지 답했을 때만 */
+const OWN_T = {none:'무주택', first:'생애최초', one:'1주택(처분 조건)', multi:'다주택'};
+const RTYPE_T = {var:'변동형', mix:'혼합형', cyc:'주기형'};
+function sumUpd(){
+  if (!document.body.classList.contains('rtop')) return;
+  const sel = $('region'), rg = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent.replace(/\s*\(.*\)\s*$/,'').trim() : '';   // '서울 (25개구 전역 규제지역)' → '서울'
+  const debt = num($('debt').value);
+  $('rSumT').textContent = [rg, '연소득 ' + fmtW(num($('income').value)), '현금 ' + fmtW(num($('cash').value)) + (debt ? ' · 다른 대출 연 ' + fmtW(debt) : ''), OWN_T[own] || '', $('rate').value + '% ' + (RTYPE_T[rtype] || '') + ' · ' + (parseInt($('term').value,10)||30) + '년'].filter(Boolean).join(' · ');
+}
+function showTop(on){
+  document.body.classList.toggle('rtop', !!on); $('rSum').hidden = !on;
+  if (on) { sumUpd(); scrollTo(0, 0); }
+  else { const f = $('form'); scrollTo(0, Math.max(0, f.getBoundingClientRect().top + scrollY - 84)); const i = $('income'); if (i) i.focus({ preventScroll: true }); }
+}
+$('rEdit').addEventListener('click', () => showTop(false));
 (function(){
   const N=4; let step=1;
   const fullLink = QS.has('c') || QS.get('full')==='1';
@@ -720,11 +743,12 @@ render();
     const f=fields.find(x=>+x.dataset.step===step), el=f && f.querySelector('input,select,button');
     if (el && step<=2 && document.activeElement!==el) el.focus({preventScroll:true});
   }
-  function finish(){
+  function finish(top){
     document.body.classList.remove('wiz');
     fields.forEach(f=>f.classList.remove('cur'));
     try{ sessionStorage.setItem('jdj_buy_done','1'); }catch(e){}
     render(); JDJ.track('buy_wizard_done',{max_band:JDJ.band(lastP)}); if(window.jdjStat) jdjStat.later('buy', statBuy, 1500);
+    if (top) { showTop(true); return; }
     const r=document.querySelector('.result'); if(r) r.scrollIntoView({block:'start'});
   }
   document.querySelectorAll('.quick').forEach(q=>q.addEventListener('click',e=>{
@@ -738,7 +762,7 @@ render();
   $('wNext').addEventListener('click',()=>{
     if (step===1 && !num($('income').value)) { $('wErr').textContent='연소득을 넣어 주세요. 잘 모르시면 금액 버튼을 눌러 주세요.'; $('income').focus(); return; }
     if (step===2 && $('cash').value.trim()==='') { $('wErr').textContent='쓸 수 있는 현금을 넣어 주세요. 없으시면 0을 넣어 주세요.'; $('cash').focus(); return; }
-    if (step<N) show(step+1); else finish();
+    if (step<N) show(step+1); else finish(true);
   });
   $('wPrev').addEventListener('click',()=>show(step-1));
   $('wSkip').addEventListener('click',()=>{ if(!num($('income').value)) $('income').value='7,000'; if($('cash').value.trim()==='') $('cash').value='40,000'; finish(); });
