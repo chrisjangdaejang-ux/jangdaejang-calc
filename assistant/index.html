@@ -219,8 +219,11 @@ body{background:var(--page)}
 :root{--a-bg:#F3F5F9;--a-bub:#FFFFFF;--a-bd:#D6CFFF;--a-tx:#191F28;--a-sub:#4E5968;--a-num:#0B0F19;--a-nm:#4338CA;--a-me:#4338CA;--a-chip:#FFFFFF;--a-chip-bd:#B9B0FF;--a-chip-tx:#3730A3;--a-bar:#FFFFFF;--a-in:#FFFFFF;--a-in-bd:#CFCAF5;--a-line:#E5E8EB;--a-btn:#4338CA;
   --k-hot:#B4231A;--k-hot-b:#FDE7E7;--k-deal:#9A3F00;--k-deal-b:#FFEBD6;--k-tax:#0B6B3A;--k-tax-b:#DDF4E6;--k-rate:#1E4FC2;--k-rate-b:#E0ECFF;--k-cy:#6B21C8;--k-cy-b:#EFE6FF;--k-plan:#0F6B63;--k-plan-b:#DDF3F1;--k-my:#3F33C0;--k-my-b:#ECEAFE;--k-etc:#3E4754;--k-etc-b:#EEF0F3}
 /* 밝은 화면만(대표 12/7 10:25 '바탕색도 밝은색으로') — 휴대폰이 어두운 모드여도 이 대화창은 밝게. 브라우저 강제 어둡게도 막음(color-scheme: only light) */
-:root{color-scheme:only light}
-body{background:var(--a-bg)}
+:root{color-scheme:only light;background-color:#F4F6FA;color:#191F28}
+html,body{background-color:#F4F6FA;color:#191F28;color-scheme:only light}
+body .top{background-color:#FFFFFF;color:#191F28}
+#todayTalk{font:inherit;font-size:13px;font-weight:800;min-height:36px;white-space:nowrap;cursor:pointer;background:#F1EFFF;color:#3730A3;border:1px solid #D6CFFF;padding:0 10px;border-radius:999px}
+#todayTalk:disabled{cursor:default;opacity:1}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px}
 /* 한 줄 = [얼굴] + [이름·말풍선]. 이어지는 비서 말은 얼굴 자리만 비워 둠 */
@@ -239,7 +242,7 @@ body{background:var(--a-bg)}
 .nb:before{content:'';position:absolute;left:5px;top:10px;bottom:10px;width:3.5px;border-radius:3px;background:var(--kc,var(--k-my))}
 .nb .cr{display:flex;align-items:center;gap:6px;min-width:0}
 .nb .ck{flex:none;font-size:12px;font-weight:900;border-radius:6px;padding:2px 7px;color:var(--kc);background:var(--kb)}
-.nb .ct{font-size:15.5px;font-weight:800;color:var(--a-tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;letter-spacing:-.2px}
+.nb .ct{font-size:15px;font-weight:800;color:var(--a-tx);white-space:normal;overflow-wrap:anywhere;min-width:0;letter-spacing:-.2px;line-height:1.4}
 .nb .cn{display:flex;align-items:baseline;gap:8px;margin-top:3px;flex-wrap:wrap;padding-right:64px;min-height:28px}
 .nb .nv{font-size:22px;line-height:1.25;font-weight:900;color:var(--a-num);font-variant-numeric:tabular-nums;letter-spacing:-.4px}
 .nb .nv.sm{font-size:17.5px}.nb .nv{white-space:nowrap}
@@ -260,6 +263,7 @@ body{background:var(--a-bg)}
 #chat .arow .gb.bot.mr summary{min-height:36px;font-size:13.5px;color:var(--a-chip-tx)}
 .arow.flash .gb{animation:gflash 2.4s ease-out}
 .mr .morebody{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:2px 0 10px}#chat .arow .gb.bot.mr:has(details[open]){padding:2px 8px}#chat .mr .morebody .gb.bot.nb{border-radius:14px}
+.talk-summary{margin:3px 0 27px;font-size:14px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}
 #chat .arow .gb.bot.mr{width:auto}#chat .arow .gb.bot.mr:has(details[open]){width:100%}
 /* 아래 버튼 줄·입력칸을 낮게(대화를 덜 가리게) */
 #chat .gch-in{background:var(--a-bar);border-top:1px solid var(--a-line);gap:6px}
@@ -277,7 +281,7 @@ body{background:var(--a-bg)}
 <body>
 <header class="top">
   <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
-  <div class="badge plain">내 비서</div>
+  <button type="button" class="badge plain" id="todayTalk" aria-label="오늘 받은 톡 처음부터 보기" disabled>내 비서</button>
 </header>
 
 <main class="wrap" id="app">
@@ -355,6 +359,8 @@ body{background:var(--a-bg)}
         <div id="planList"></div>
       </section>
 
+      <details class="disc"><summary>숫자 출처·저장 안내</summary>숫자는 모두 공개 자료(국토교통부 실거래 공개 자료·한국부동산원·한국은행·청약홈·정부와 지자체 보도자료)에 있는 값을 그대로 보여 드려요. 자료를 받지 못한 날은 '거래 0건'이 아니라 '자료 없음(수집 실패)'으로 따로 알려 드려요. 대화 내용과 고른 내용은 이 휴대폰 안에만 저장되고(대화는 최근 500개·180일) 서버로 보내지 않아요. [대화 지우기]로 언제든 지울 수 있어요. 정보 안내이고 투자 권유가 아니에요. 계약·세금·대출은 전문가와 꼭 확인하세요.</details>
+      <p class="disc"><a href="../">집예보 홈</a> · <a href="../privacy/">개인정보처리방침</a></p>
       <section class="pan" id="push" hidden aria-labelledby="puT">
         <h2 id="puT">알림 설정 <button type="button" class="x" data-close>닫기</button></h2>
         <p class="pushst" id="pushSt">불러오는 중…</p>
@@ -372,9 +378,7 @@ body{background:var(--a-bg)}
       </div>
     </aside>
   </div>
-  <details class="disc"><summary>숫자 출처·저장 안내</summary>숫자는 모두 공개 자료(국토교통부 실거래 공개 자료·한국부동산원·한국은행·청약홈·정부와 지자체 보도자료)에 있는 값을 그대로 보여 드려요. 자료를 받지 못한 날은 '거래 0건'이 아니라 '자료 없음(수집 실패)'으로 따로 알려 드려요. 대화 내용과 고른 내용은 이 휴대폰 안에만 저장되고(대화는 최근 500개·180일) 서버로 보내지 않아요. [대화 지우기]로 언제든 지울 수 있어요. 정보 안내이고 투자 권유가 아니에요. 계약·세금·대출은 전문가와 꼭 확인하세요.</details>
 </main>
-<footer class="foot">★ <span data-site-name></span> · <a href="../">홈</a></footer>
 
 <script>
 (function () {
@@ -437,6 +441,7 @@ body{background:var(--a-bg)}
   function nbBubble(m0, push) {
     var m = m0.short || !A.brief ? m0 : A.brief(Object.assign({}, m0));
     var k = KC[m.kind] || ['k-my', '소식'];
+    if (m.tag === '집예보 분석') k = ['k-my', '자체 분석'];
     if (m.ty === 'sim') k = ['k-deal', '비슷한 값']; else if (m.ty === 'wk') k = ['k-deal', '지난주'];
     if (m.kind === 'today' && /^today-kr/.test(String(m.id || ''))) k = ['k-my', '전국'];
     var short = m.short || m.head || '';
@@ -450,7 +455,8 @@ body{background:var(--a-bg)}
       + (m.numSrc ? '<span class="at">' + esc(m.numSrc) + '</span>' : '')
       + ((m.links && m.links.length) || (m.ask && m.ask.length) ? '<div class="ac">' + (m.links || []).map(function (l, i) { return '<a class="' + (i === 0 ? 'p' : '') + '" href="' + esc(href(l.href)) + '"' + (l.ext ? ' target="_blank" rel="noopener"' : '') + '>' + esc(l.t) + (l.ext ? ' ↗' : ' ›') + '</a>'; }).join('') + askBtns(m.ask) + '</div>' : '');
     return ('<div class="gb bot am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
-      + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + '</div>'
+      + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '집예보 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + '</div>'
+      + (m.tag === '집예보 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
       + (inner ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
   /* 첫인사: 사람처럼 짧게 — 이름은 이 기기에 저장된 호칭이 있을 때만(내 비서 호칭 jdj_asst_name, 없으면 카카오 계정 별명), 없으면 생략 */
@@ -604,17 +610,42 @@ body{background:var(--a-bg)}
      오늘 새 아침 소식이 있으면(오늘 첫인사 뒤에 아직 내가 말을 걸지 않았으면) 첫인사(날짜 구분선)가 화면 맨 위. 아니면 마지막 대화.
      예전 대화는 위로 올려야 보여요(날짜 구분선). 알림을 눌러 들어와도 같아요. 자료 계산이 끝나기 전(READY 전)엔 계산 중 생기는 줄 때문에 아래로 내려가지 않게 */
   var READY = false, WANT = false;
+  /* 실제 오늘 대화의 수신 소식만 센다. 접힌 소식 포함, 사용자 질문·시험 알림 제외. */
+  function todayEntries(L, today) {
+    var seen = {}, rows = [], count = 0;
+    (L || []).forEach(function (r) {
+      if (!r || !r.at || dk(r.at) !== today) return;
+      var ids = r.am && /^p:/.test(String(r.id || '')) ? [r.id] : r.more && Array.isArray(r.ids) ? r.ids.filter(function(k){return /^p:/.test(String(k));}) : [];
+      var add = 0; ids.forEach(function(k){if (!seen[k]) {seen[k]=1;add++;}});
+      if (add) {count+=add;rows.push(r);}
+    });
+    return {count:count,rows:rows};
+  }
+  function updateTodayTalk() {
+    var b=$('todayTalk'); if(!b||!CHAT)return;
+    var n=todayEntries(CHAT.log(), TODAY).count;
+    b.textContent=n?'오늘 톡 '+n+'개':'내 비서'; b.disabled=!n;
+    b.setAttribute('aria-label',n?'오늘 받은 톡 '+n+'개 처음부터 보기':'내 비서');
+  }
   function anchorEl(force) {
     var log = document.querySelector('#chat .gch-log'); if (!log) return null;
-    var h = log.querySelector('[data-mid="hello@' + TODAY + '"]'); if (!h || h.querySelector('.hi0')) return null;   // 새 소식이 없던 날 인사는 기준점 아님
+    var h=log.querySelector('[data-mid="hello@'+TODAY+'"]');
+    if(h&&h.querySelector('.hi0'))h=null;
+    if(!h&&force&&CHAT){var first=todayEntries(CHAT.log(),TODAY).rows[0];if(first)h=morningTarget(first.id);}
+    if(!h)return null;
     if (!force) for (var n = h.nextElementSibling; n; n = n.nextElementSibling) if (n.matches('.gb.me') || n.querySelector('.gb.me')) return null;
-    var p = h.previousElementSibling;
-    return p && p.classList.contains('gday') ? p : h;
+    var p=h.previousElementSibling;return p&&p.classList.contains('gday')?p:h;
   }
-  /* 첫인사를 맨 위로 올릴 만큼 아래 내용이 짧으면(큰 화면) 아래에 빈자리를 두어 올라가게 */
   function jump(el) {
-    try { var need = el.getBoundingClientRect().top + window.scrollY - 72 + window.innerHeight - document.documentElement.scrollHeight; if (need > 0) document.body.style.minHeight = (document.documentElement.scrollHeight + need) + 'px'; } catch (e) {}
-    try { el.scrollIntoView({ block: 'start', behavior: 'auto' }); } catch (e) { el.scrollIntoView(true); }
+    document.body.style.minHeight='';
+    try{el.scrollIntoView({block:'start',behavior:'auto'});}catch(e){el.scrollIntoView(true);}
+  }
+  function showTodayTalk() {
+    var a=anchorEl(true);if(!a)return false;
+    if(CHAT)todayEntries(CHAT.log(),TODAY).rows.forEach(function(r){
+      if(!r.more)return;var el=morningTarget(r.id),more=el&&el.querySelector('details.more');if(more)more.open=true;
+    });
+    updateTodayTalk();jump(a);return true;
   }
   function scrollHook(last, n) {
     if (entryInteracted && !WANT && !READY) return;   // 계산 중 사용자가 이미 화면을 움직였으면 그대로(ChatGPT PR #48 — 읽던 위치 유지)
@@ -626,8 +657,10 @@ body{background:var(--a-bg)}
   function firstView(hid) {
     READY = true;
     if (entryInteracted && !hid) return;
-    var a = anchorEl(!!hid); if (a) { jump(a); return; }
-    if (hid && goMsg(hid)) return;
+    updateTodayTalk();
+    if (hid && showTodayTalk()) return;
+    var a = anchorEl(); if (a) { jump(a); return; }
+    if (hid) { goMsg(hid); return; }
     bottom();
   }
 
@@ -657,6 +690,7 @@ body{background:var(--a-bg)}
       return add;
     }
   });
+  $('todayTalk').addEventListener('click', function(){showTodayTalk();});
   function bump() { if (CHAT) CHAT.push([], true); }   // 줄 상태가 바뀌었을 때 저장 + 다시 그리기
   /* 청약 가점 화면(chungyak/)에서 [내 비서와 이어서 보기]로 왔으면: 이 휴대폰에 저장된 가점으로 바로 제안 */
   if (CHAT && ACY && CYE && /[?&]from=cy(&|$)/.test(location.search)) { cyOffer(ACY.profileFrom(LSO, CYE, TODAY)); try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])from=cy(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {} }
@@ -705,7 +739,7 @@ body{background:var(--a-bg)}
   /* ---------- 대화 줄 안 버튼 ---------- */
   $('side').addEventListener('click', function (e) {
     if (!e.target.closest('[data-clr]')) return;
-    if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); T('asst_clear', {}); }
+    if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); updateTodayTalk(); T('asst_clear', {}); }
   });
   $('chat').addEventListener('click', function (e) {
     var cyb = e.target.closest('[data-cy]'); if (cyb && ACY) { cyClick(cyb); return; }
@@ -727,7 +761,7 @@ body{background:var(--a-bg)}
       bump(); refresh(); return;
     }
     if (e.target.closest('[data-clr]')) {
-      if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); T('asst_clear', {}); }
+      if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); updateTodayTalk(); T('asst_clear', {}); }
       return;
     }
     var o = e.target.closest('[data-open]'); if (o) { openPan(o.getAttribute('data-open')); return; }
@@ -846,18 +880,18 @@ body{background:var(--a-bg)}
       return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', wk: x.wk ? 1 : 0, nums: [], links: [], ask: [] } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
-    return add.length;
+    updateTodayTalk(); return add.length;
   }
   function takeInbox() { return TH.inboxTake().then(function (items) { return refresh().then(function () { return addInbox(items); }); }); }
   function fromHash() {
     var id = TH.hashId(location.hash); if (!id || id === goneTo) return;
     T('asst_open', { v: 'push' });
-    var a = anchorEl(true); if (a) { jump(a); goneTo = id; return; }
-    if (!goMsg(id)) bottom();
+    if (showTodayTalk()) { goneTo=id; return; }
+    goMsg(id);
   }
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {}; if (d.t !== 'jdj-asst-open') return;
-    takeInbox().then(function () { WANT = false; var a = anchorEl(true); if (a) jump(a); else if (!goMsg(d.m)) bottom(); });
+    takeInbox().then(function () { WANT = false; updateTodayTalk(); if (!showTodayTalk()) goMsg(d.m); });
   });
   window.addEventListener('hashchange', function () { goneTo = ''; fromHash(); });
 
@@ -894,14 +928,14 @@ body{background:var(--a-bg)}
   }
   function baseOf(list) {
     var ATx = window.JDJ_ATOOLS, d = (list || []).filter(function (x) { return x && x.code && x.apt; })[0];
-    if (!ATx || !ATx.TOOLS || !d || !window.JDJ_MINE || !window.JDJ_ASK_CORE) return Promise.resolve(null);
-    var k = TODAY + '|' + [d.code, d.dong, d.apt, d.band].join('|'); if (k === BASEK) return Promise.resolve(BASE);
+    if (!ATx || !ATx.TOOLS || !d || !window.JDJ_MINE || !window.JDJ_ASK_CORE) { BASE=null; BASEK=''; return Promise.resolve(null); }
+    var k = TODAY + '|' + [d.code, d.dong, d.apt, d.band].join('|'); if (k === BASEK && BASE) return Promise.resolve(BASE);
     var area = (/(\d+)/.exec(String(d.band || '')) || [])[1]; area = area ? +area : undefined;
     var U = {}, E = { T: window.JDJ_TAX, M: window.JDJ_MINE, A: window.JDJ_ASK_CORE, gongsi: window.JDJ_GONGSI || null, months: [], dataAt: '',
       loadUnits: function (code) { return U[code] || (U[code] = J(JB.DATA + 'data/price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); } };
     return J(JB.DATA + 'data/index.json').then(function (ix) { E.months = (ix && ix.months) || []; E.dataAt = (ix && ix.updated) || '';
       return ATx.TOOLS.recent_trades.run({ danji: d, area: area }, E); }).then(function (r) {
-      if (!r || !r.ok) return null;
+      if (!r || !r.ok || !r.value || r.value.stale || !(r.value.price>0)) return null;
       var b = { apt: d.apt, code: String(d.code), band: r.value.band, p: r.value.price, at: r.value.at };
       var a2 = area || +((/(\d+)/.exec(String(r.value.band || '')) || [])[1]) || undefined;
       return Promise.all([ATx.TOOLS.comp_tax.run({ danji: d, area: a2, year: 2026, one: 'y' }, E).catch(function () { return null; }), ATx.TOOLS.comp_tax.run({ danji: d, area: a2, year: 2027, one: 'y' }, E).catch(function () { return null; })]).then(function (t) {
@@ -1022,14 +1056,14 @@ body{background:var(--a-bg)}
         var shown = rows.filter(function (r) { return r.am; }).map(function (r) { return r.am; });
         var extra = rows.filter(function (r) { return r.more; })[0];
         if (extra) extra.more = fresh.slice(TOPN);   // 접힌 소식도 원래 설명·출처·단추를 그대로(같은 열쇠로 중복 막기는 ids 그대로)
-        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, v: 2, n: shown.length, t: helloText(shown), id: 'hello@' + TODAY, at: Date.now() - 1 });
+        if (!TH.has(log, 'hello@' + TODAY)) rows.unshift({ who: 'bot', hello: 1, v: 2, n: fresh.length, t: helloText(fresh), id: 'hello@' + TODAY, at: Date.now() - 1 });
         var qs = mineAsks(shown) || (A.asksOf ? A.asksOf(shown, 2) : []);
         if (qs.length) rows.push({ who: 'bot', qrow: qs, qt: ASKQ, id: 'q@' + TODAY + ':' + shown.map(function (m) { return m.id; }).join(',').slice(0, 120), at: Date.now() + 50 });
         if (TH.seenAdd) TH.seenAdd(TS.meta, rows.reduce(function (a, r) { return a.concat(r.ids || [], r.am ? [r.id] : []); }, []));
         pushMorning(rows);
       }   // 새로 바뀐 소식이 없거나 알림으로 이미 받았으면 '새 소식이 없어요' 빈 인사를 보내지 않음(engine #132 12/7 대표 지적)
       if (TH.seenMirror) TH.seenMirror(TS.meta);
-      drawMem(); drawTasks(); drawQuick();
+      updateTodayTalk(); drawMem(); drawTasks(); drawQuick();
       MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true, { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });
   }
