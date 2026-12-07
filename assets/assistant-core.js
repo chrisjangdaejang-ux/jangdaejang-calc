@@ -636,10 +636,36 @@
     const R = (Array.isArray(M.rise) ? M.rise : []).filter(x => x && CODE.test(String(x.g)) && !bad.has(String(x.g)) && x.a && x.b && Array.isArray(x.w) && x.w.length >= 2 && x.w.slice(-2).every(w=>Array.isArray(w)&&typeof w[0]==='string'&&Number.isFinite(w[1])&&w[1]>0&&Number.isInteger(w[2])&&w[2]>=3) && Number.isFinite(x.chg) && x.chg>0).sort((x,y)=>Math.min(...y.w.slice(-2).map(w=>w[2]))-Math.min(...x.w.slice(-2).map(w=>w[2]))||y.chg-x.chg)[0];
     if (R) { const [a,b]=R.w.slice(-2), ch=Math.round((b[1]/a[1]-1)*1000)/10;
       if (Math.abs(ch-R.chg)<0.2) out.push({id:'own-rise-'+sigId([R.g,R.d,R.a,R.b,today.slice(0,4),a.join(':'),b.join(':')].join('|')),kind:'insight',pri:128,head:'가격 회복 후보: '+R.a,short:R.a+' 가격 비교',num:pct(ch),tag:'자체 분석',
+        riseRef:{g:String(R.g),dong:R.d,apt:R.a,sd:R.sd,band:R.b,periods:R.w.map(w=>w.slice(0,3)),chg:ch,asof:today},
         body:[R.sd,R.d,R.b].filter(Boolean).join(' ')+' · '+a[0]+' '+won(a[1])+'('+a[2]+'건) → '+b[0]+' '+won(b[1])+'('+b[2]+'건)',
         at:'국토교통부 실거래 · 집예보 기간 비교 · '+dateKo(today)+' 확인',tip:'현재 기간이 진행 중이고 신고가 늦을 수 있어요. 거래 표본·층·구성 차이를 확인해야 하며 미래 상승을 뜻하지 않아요.',
         links:[{t:'해당 지역 실거래 보기',href:'brief/?d='+R.g}],ask:[['~'+[R.sd,R.d,R.a,R.b].filter(Boolean).join(' ')+' 가격과 거래량 비교해줘','가격 회복 여부 확인']]}); }
     return out;
+  }
+  /* Local follow-up of an actually delivered public-data card. Never substitute a different size or time period. */
+  function riseContext(text, log, current) {
+    const q=String(text||'').trim(), flat=x=>String(x||'').replace(/\s+/g,'');
+    if(!/(이유|왜|원인|알려\s*줬|회복 여부|가격.*거래량|선정)/.test(q)||/(비교.*다른|양도세|종부세|취득세|대출)/.test(q))return null;
+    const known=(current||[]).filter(m=>m&&m.riseRef);
+    const cards=[];
+    (log||[]).slice(-80).forEach(r=>{
+      if(!r||r.who!=='bot')return;
+      if(r.riseAnswer&&r.riseAnswer.ref)cards.push(r.riseAnswer.ref);
+      [r.am].concat(Array.isArray(r.more)?r.more:[]).filter(Boolean).forEach(m=>{
+        const x=m.riseRef||((known.find(k=>k.id===m.id||('p:'+k.id)===r.id)||{}).riseRef);
+        if(x)cards.push(x);
+      });
+    });
+    const matches=cards.filter(x=>x.apt&&flat(q).includes(flat(x.apt))&&CODE.test(String(x.g))&&Array.isArray(x.periods)&&x.periods.length>=2&&x.periods.every(w=>Array.isArray(w)&&typeof w[0]==='string'&&Number.isFinite(w[1])&&w[1]>0&&Number.isInteger(w[2])&&w[2]>0));
+    const unique=[...new Map(matches.map(x=>[[x.g,x.dong,x.apt,x.band,x.periods.map(w=>w.join(':')).join('|')].join('|'),x])).values()];
+    if(unique.length!==1)return null;
+    const ref=unique[0], ar=/([0-9]+)\s*(?:㎡|m²|m2|평)/i.exec(q);
+    if(ar&&(/평/.test(ar[0])||Number(ar[1])!==Number((String(ref.band).match(/\d+/)||[])[0])))return null;
+    const dong=q.match(/[가-힣0-9]{2,12}동(?=\s|$)/g)||[];
+    if(dong.some(x=>x!==ref.dong))return null;
+    const [a,b]=ref.periods.slice(-2), change=Math.round((b[1]/a[1]-1)*1000)/10;
+    if(!Number.isFinite(ref.chg)||Math.abs(change-ref.chg)>0.2)return null;
+    return {ref,change,diff:b[1]-a[1],note:'두 기간 모두 비교할 거래가 있는 가격 회복 후보로 선정했어요. 거래가격 중간값이 높아졌지만 거래량은 '+a[2]+'건에서 '+b[2]+'건으로 변했어요. 현재 기간은 아직 끝나지 않았고 층·향·거래 구성도 다를 수 있어요. 교통·정비·전세 등 실제 상승 원인은 아직 확인되지 않았어요.'};
   }
   function proactive(ctx) {
     ctx = ctx || {};
@@ -916,7 +942,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag };
+    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, riseContext, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
