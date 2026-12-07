@@ -67,7 +67,7 @@
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=10"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=9"></script>
+<script src="../assets/assistant-hybrid.js?v=9-rise-context"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -469,7 +469,8 @@ body .top,#chat .gch-in,.jtab{background-color:#fff!important;color:#191F28!impo
     if (m.tag === '자체 분석') k = ['k-my', '자체 분석'];
     if (m.ty === 'sim') k = ['k-deal', '비슷한 값']; else if (m.ty === 'wk') k = ['k-deal', '지난주'];
     if (m.kind === 'today' && /^today-kr/.test(String(m.id || ''))) k = ['k-my', '전국'];
-    var short = m.short || m.head || '';
+    if (/^own-rise-/.test(String(m.id||'')) && /40㎡ 이하/.test(String(m.body||''))) m=Object.assign({},m,{body:m.body.replace('40㎡ 이하','전용 45㎡ 미만')});
+    var short = m.kind==='hot'?(m.head||m.short||''):(m.short||m.head||'');
     if (!m.num && m.nums && m.nums[0] && m.nums[0].v != null && m.kind !== 'hot') m = Object.assign({}, m, { num: String(m.nums[0].v).slice(0, 14) });   // 숫자 없는 '한 줄' 말풍선 방지(대표 12/7 14:03)
     var inner = (m.head && m.head !== short ? '<h3 style="font-size:15px;margin:2px 0 4px">' + esc(m.head) + '</h3>' : '')
       + (m.body ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')
@@ -1022,7 +1023,7 @@ body .top,#chat .gch-in,.jtab{background-color:#fff!important;color:#191F28!impo
   }
   function addInbox(items) {
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
-      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
+      return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', riseRef: x.riseRef || null, wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
     tidyToday(); updateTodayTalk(); return add.length;
