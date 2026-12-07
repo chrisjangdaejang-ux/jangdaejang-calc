@@ -920,28 +920,54 @@ body .top{background-color:#FFFFFF;color:#191F28}
       if (q && +q.at <= last + moved.length) q.at = last + moved.length + 1;
       ch = 1;
     }
-    /* ⑤ 예전 판이 아침 소식을 전부 펼쳐 저장한 날(말풍선 4개 이상, 접힌 묶음 없음): 앞 3개만 두고 나머지는 '소식 n개 더 보기' 하나로(핵심만 — 대표 12/7 09:10) */
-    /* ⑤-1 같은 이야기를 다른 언론이 다르게 쓴 이슈('3만4천건'·'3.4만건'): 같은 숫자 값이면 앞의 것 하나만 */
+    /* ⑤ 오늘 소식은 하나의 아침 묶음(대표 12/7 14:20·14:35): 첫인사 → 말풍선 3개 → '소식 n개 더 보기'(접힘) → '이 중에 더 궁금한 거 있으세요?' + 질문 2개.
+       관심 단지 있으면 ① 자체 분석 ② 비슷한 가격대 ③ 내 단지 세금, 없으면 ① 1위 전국 이슈 ② 자체 분석 ③ 지난주 지역 — 나중에 계산된 소식·알림도 이 묶음 안으로.
+       오늘 첫인사 뒤에 내가 말을 걸었으면 대화 흐름을 지키려고 다시 묶지 않아요 */
+    /* ⑤-1 같은 이야기를 다른 언론이 다르게 쓴 이슈('3만4천건'·'3.4만건', 같은 지역): 같은 숫자 값이면 앞의 것 하나만 */
     var nv = function (t) { t = String(t || '').replace(/,/g, ''); var x = /^([\d.]+)(만)?([\d.]+)?(천)?(.*)$/.exec(t); if (!x || !x[1]) return ''; var v = +x[1] * (x[2] ? 1e4 : x[4] && !x[3] ? 1e3 : 1) + (x[3] ? +x[3] * (x[4] ? 1e3 : 1) : 0); return isFinite(v) && v > 0 ? v + '|' + x[5].trim() : ''; };
     var seenN = {};
-    day.forEach(function (r) { if (r.gone || !r.am || r.am.kind !== 'hot' || (r === hl || +r.at < +hl.at)) return; var n0 = r.am.short || !A.brief ? r.am.num : A.brief(Object.assign({}, r.am)).num, k = /곳 보도/.test(n0 || '') ? '' : nv(n0); if (!k) return; k += '|' + (A.sdTag ? A.sdTag(r.am.head) : ''); if (seenN[k]) { r.gone = 1; ch = 1; } else seenN[k] = 1; });
-    var q0 = day.filter(function (r) { return r.qrow && (r !== hl && +r.at >= +hl.at); })[0];
-    var open = day.filter(function (r) { return !r.gone && r.am && !r.push && /^p:/.test(String(r.id)) && (r !== hl && +r.at >= +hl.at) && (!q0 || +r.at < +q0.at); });
-    if (open.length > 3 && !day.some(function (r) { return r.who === 'me' && (r !== hl && +r.at >= +hl.at) && (!q0 || +r.at < +q0.at); })) {
-      /* 이미 접힌 묶음이 있으면 그 안으로 합쳐 '더 보기' 한 줄만 */
-      var rest = open.slice(3), old = day.filter(function (r) { return r.more && (r !== hl && +r.at >= +hl.at) && (!q0 || +r.at < +q0.at); });
-      var mm = rest.map(function (r) { return r.am; }), ii = rest.map(function (r) { return r.id; });
-      old.forEach(function (r) { r.gone = 1; mm = mm.concat(r.more || []); ii = ii.concat(r.ids || []); });
-      rest.forEach(function (r) { r.gone = 1; });
-      CHAT.push([{ who: 'bot', more: mm, ids: ii, id: 'more:' + ii.join(',').slice(0, 200), at: +open[2].at + 0.5 }]);
-      ch = 1;
-    }
-    /* ⑥ 첫인사 숫자 = 보이는 말풍선 수 · 접힌 수(대표 12/7 14:20 — '7가지 골라 왔어요'인데 3개만 보임) */
-    var d2 = CHAT.log().filter(function (r) { return r && !r.gone && r.at && dk(r.at) === TODAY && (r !== hl && +r.at >= +hl.at) && (!q0 || +r.at < +q0.at); });
-    var nS = d2.filter(function (r) { return r.am; }).length, nM = d2.reduce(function (a, r) { return a + (r.more ? r.more.length : 0); }, 0);
-    if (nS && /소식 \d+가지 골라 왔어요/.test(hl.t || '')) {
-      var t2 = hl.t.replace(/소식 \d+가지 골라 왔어요( · 더 보기 \d+)?/, '소식 ' + nS + '가지 골라 왔어요' + (nM ? ' · 더 보기 ' + nM : ''));
-      if (t2 !== hl.t) { hl.t = t2; ch = 1; }
+    day.forEach(function (r) { if (r.gone || !r.am || r.am.kind !== 'hot' || r === hl || +r.at < +hl.at) return; var n0 = r.am.short || !A.brief ? r.am.num : A.brief(Object.assign({}, r.am)).num, k = /곳 보도/.test(n0 || '') ? '' : nv(n0); if (!k) return; k += '|' + (A.sdTag ? A.sdTag(r.am.head) : ''); if (seenN[k]) { r.gone = 1; ch = 1; } else seenN[k] = 1; });
+    var all = CHAT.log(), talked = all.some(function (r) { return r && r.who === 'me' && r.at && dk(r.at) === TODAY && +r.at >= +hl.at; });
+    if (!talked) {
+      var src = all.filter(function (r) { return r && !r.gone && r !== hl && r.at && dk(r.at) === TODAY && ((r.am && /^p:/.test(String(r.id))) || r.more); });
+      var ent = [], seenI = {};
+      src.forEach(function (r) {
+        if (r.am) { if (!seenI[r.id]) { seenI[r.id] = 1; ent.push({ am: r.am, id: r.id, row: r, t: +r.at }); } return; }
+        (r.more || []).forEach(function (x, k) { var id = (r.ids || [])[k] || ''; if (x && id && !seenI[id]) { seenI[id] = 1; ent.push({ am: x, id: id, t: +r.at + k / 1000 }); } });
+      });
+      if (ent.length) {
+        var mineOn = !!((typeof BASE !== 'undefined' && BASE && BASE.apt) || (typeof watchAll === 'function' && watchAll().length) || (typeof homes === 'function' && homes().length));
+        var bf = function (m) { return m && m.kind && !m.short && A.brief ? A.brief(Object.assign({}, m)) : (m || {}); };
+        var firstOf = {}, pri = function (e, idx) {
+          var m = bf(e.am), own = m.tag === '자체 분석', sim = m.kind === 'deal' && m.ty === 'sim', wk = m.kind === 'deal' && m.ty === 'wk', hot = m.kind === 'hot';
+          var once = function (k) { if (firstOf[k]) return false; firstOf[k] = 1; return true; };
+          if (!m.kind) return 8;                                   // 예전에 저장된 제목만 있는 소식
+          if (/^(fail|hold)$/.test(m.kind)) return 9;
+          if (mineOn) { if (own && once('own')) return 0; if (sim && once('sim')) return 1; if (m.kind === 'tax' && once('tax')) return 2; if (hot) return 3; if (wk) return 4; return own ? 4.5 : 5; }
+          if (hot && once('hot')) return 0; if (own && once('own')) return 1; if (wk && once('wk')) return 2; if (hot) return 3; return 5;
+        };
+        ent.sort(function (a, b) { return a.t - b.t; });   // 원래 순서(먼저 온 것 먼저)
+        ent.forEach(function (e, k) { e.k = k; }); ent.forEach(function (e) { e.p = pri(e); });
+        ent.sort(function (a, b) { return a.p - b.p || a.k - b.k; });
+        var top = ent.filter(function (e) { return e.am.kind; }).slice(0, 3), rest = ent.filter(function (e) { return top.indexOf(e) < 0; });
+        var sig = top.map(function (e) { return e.id; }).join(',') + '|' + rest.map(function (e) { return e.id; }).join(',');
+        if (hl.lay !== sig) {
+          src.forEach(function (r) { r.gone = 1; });
+          all.forEach(function (r) { if (r && r.qrow && r.at && dk(r.at) === TODAY && +r.at >= +hl.at) r.gone = 1; });
+          var add2 = [], at = +hl.at;
+          top.forEach(function (e, k) { if (e.row) { e.row.gone = 0; delete e.row.gone; e.row.at = at + 1 + k; } else add2.push({ who: 'bot', am: e.am, id: e.id, at: at + 1 + k }); });
+          if (rest.length) add2.push({ who: 'bot', more: rest.map(function (e) { return e.am; }), ids: rest.map(function (e) { return e.id; }), id: 'more:' + TODAY + ':' + Date.now().toString(36) + ':' + rest.map(function (e) { return e.id; }).join(',').slice(0, 180), at: at + 4 });
+          var tams = top.map(function (e) { return e.am; });
+          var qs = (typeof mineAsks === 'function' && mineOn && mineAsks(tams)) || (A.asksOf ? A.asksOf(tams.map(bf), 2) : []);
+          if (qs && qs.length) add2.push({ who: 'bot', qrow: qs, qt: typeof ASKQ !== 'undefined' ? ASKQ : '이 중에 더 궁금한 거 있으세요?', id: 'q@' + TODAY + ':b' + Date.now().toString(36), at: at + 5 });
+          if (add2.length) CHAT.push(add2);
+          hl.lay = sig; ch = 1;
+        }
+        if (/소식 \d+가지 골라 왔어요/.test(hl.t || '')) {
+          var t2 = hl.t.replace(/소식 \d+가지 골라 왔어요( · 더 보기 \d+)?/, '소식 ' + top.length + '가지 골라 왔어요' + (rest.length ? ' · 더 보기 ' + rest.length : ''));
+          if (t2 !== hl.t) { hl.t = t2; ch = 1; }
+        }
+      }
     }
     if (ch) { if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true); }
     return !!ch;
