@@ -42,7 +42,10 @@ const X = [
 const raw = NC.parseRss('<rss><channel>' + X + '</channel></rss>');
 check('RSS 읽기: 제목 뒤 " - 언론사" 떼기', raw[0].t === '주담대 한도 축소… 스트레스 DSR 3단계 내년 확대 적용' && raw[0].src === '가일보', raw[0]);
 const W = NC.windowOf(NOW);
-check('월요일 창: 금요일 아침부터(주말 포함)', new Date(W.from).toISOString() === '2026-12-03T23:00:00.000Z', new Date(W.from).toISOString());
+check('월요일 창: 금요일 0시부터(주말 포함)', new Date(W.from).toISOString() === '2026-12-03T15:00:00.000Z', new Date(W.from).toISOString());
+check('월요일 9시 실행도 금요일 오전 기사 포함', NC.windowOf(Date.parse('2026-12-07T09:00:00+09:00')).from <= Date.parse('2026-12-04T06:00:00+09:00'));
+check('평일은 72시간 그대로', NC.windowOf(Date.parse('2026-12-09T09:00:00+09:00')).from === Date.parse('2026-12-06T09:00:00+09:00'));
+check('행사: 선정·우수·표창·공모 제외', ['경기도, 전세사기 예방 우수 공인중개사 20명 선정', '국토부, 도시재생 공모 결과 발표', '구청 부동산 유공자 표창'].every(t => NC.RE_EVENT.test(t)) && !NC.RE_EVENT.test('스트레스 DSR 3단계 확대, 주담대 한도 더 줄어든다'));
 check('화요일 창: 72시간', NC.windowOf(Date.parse('2026-12-08T08:00:00+09:00')).from === Date.parse('2026-12-05T08:00:00+09:00'));
 const N = NC.build(raw, NOW);
 const its = N.items;
@@ -209,6 +212,10 @@ check('맨 위 한 줄 요약', /이슈 \d/.test(dgs) && /종부세 미리 보�
 const qq = A.asksOf(mbB.slice(0, 5), 3);
 check('맨 아래 질문 3개 — 여러 소식에서 고루', qq.length === 3 && new Set(qq.map(q => q[1])).size === 3, qq);
 check('세금 카드 숫자: 약 612만 원 · 꼬리표 내 관심 단지', (m => m && m.num === '약 612만 원' && m.tag === '내 관심 단지')(mbB.find(m => m.kind === 'tax')), mbB.find(m => m.kind === 'tax'));
+
+
+check('지난주 카드 숫자: 시 이름 붙여 "천안 서북구 +2.38%"', A.brief({ kind: 'deal', ty: 'wk', head: 'x', body: '오른 곳 충남 천안시 서북구 +2.38% · 경기 남양주시 +0.97% / 내린 곳 경남 김해시 −1.44%.', why: '' }).num === '천안 서북구 +2.38%');
+check('지난주 카드 숫자: 구 없는 시는 "남양주 +0.97%"', A.brief({ kind: 'deal', ty: 'wk', head: 'x', body: '오른 곳 경기 남양주시 +0.97%.', why: '' }).num === '남양주 +0.97%');
 
 console.log(`핫이슈 시험: 통과 ${pass} · 실패 ${fail}`);
 if (fail) process.exitCode = 1;

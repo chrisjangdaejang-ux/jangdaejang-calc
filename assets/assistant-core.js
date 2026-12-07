@@ -772,7 +772,10 @@
     let short = '', num = '';
     if (m.kind === 'hot') { short = cut(m.head, 24); const x = NUM1.exec(m.head); num = x ? x[0].replace(/\s+/g, '') : `${(/언론사 (\d+)곳/.exec(m.body) || [])[1] || ''}곳 보도`; }
     else if (m.kind === 'deal' && m.ty === 'sim') { const x = /^([^·(]+?) (\d[^(·]*원)/.exec(m.body); short = cut(`${m.near || ''}와 비슷한 값 · ${x ? x[1].split(' ').slice(1).join(' ') : m.apt || ''}`, 24); num = x ? x[2].replace(/ 원$/, '') : ''; }
-    else if (m.kind === 'deal' && m.ty === 'wk') { short = '지난주 많이 움직인 지역'; const x = /오른 곳 ([^·/]+?) ([+−-][\d.]+%)/.exec(m.body); num = x ? `${cut(x[1].split(' ').slice(-1)[0], 8)} ${x[2]}` : ''; }
+    else if (m.kind === 'deal' && m.ty === 'wk') { short = '지난주 많이 움직인 지역'; const x = /오른 곳 ([^·/]+?) ([+−-][\d.]+%)/.exec(m.body);
+      /* '충남 천안시 서북구' → '천안 서북구'(구만 쓰면 어디인지 모름 — 대표 12/7), '경기 남양주시' → '남양주' */
+      const nm = x ? (w => w.length > 1 ? w.slice(-2).map((v, i) => i === 0 ? v.replace(/시$/, '') : v).join(' ') : w[0].replace(/(시|군)$/, ''))(x[1].split(' ').filter(v => !/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|전남광주)$/.test(v))) : '';
+      num = x ? `${cut(nm, 10)} ${x[2]}` : ''; }
     else if (m.kind === 'deal') { short = cut(`${m.gn ? m.gn + ' ' : ''}${m.apt || ''} ${m.ty === 'hi' ? '신고가' : '하락'}`, 24); num = m.p ? won(m.p) : ''; }
     else if (m.kind === 'tax') { short = cut(`${m.apt || (/^(\S+)/.exec(m.head) || [])[1] || ''} 종부세(1주택)`, 22); const x = /(약 [\d억,\s만]+원|없어요)/.exec(m.head); num = x ? x[1] : ''; }
     else { short = cut(m.head, 24); num = m.nums && m.nums[0] ? String(m.nums[0].v) : ''; }

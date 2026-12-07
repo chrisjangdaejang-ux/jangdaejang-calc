@@ -29,11 +29,11 @@ function parseRss(xml) {
 
 /* ---------- 날짜 ---------- */
 const kstIso = ms => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
-/** 창: 보통 72시간, 월요일(한국 시각)은 금요일 18시부터(주말 포함) — 둘 중 더 긴 쪽 */
+/** 창: 보통 72시간, 월요일(한국 시각)은 금요일 0시부터(주말 포함) — 둘 중 더 긴 쪽 */
 function windowOf(nowMs) {
   const dow = new Date(nowMs + 9 * 3600e3).getUTCDay();
   let from = nowMs - 72 * 3600e3;
-  if (dow === 1) { const d = new Date(nowMs + 9 * 3600e3); const fri = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - 3, 18) - 9 * 3600e3; from = Math.min(from, fri); }
+  if (dow === 1) { const d = new Date(nowMs + 9 * 3600e3); const fri = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - 3, 0) - 9 * 3600e3; from = Math.min(from, fri); }   // 월요일: 금요일 0시(한국 시각)부터 — 금요일 오전 기사·주말 포함(12/7 '95주만에 꺾인 집값' 빠짐)
   return { from, to: nowMs };
 }
 function pubMs(s) { const v = Date.parse(String(s || '')); return isFinite(v) ? v : NaN; }
@@ -77,7 +77,7 @@ function cluster(items) {
   return groups;
 }
 /* 행사·시상·교육·홍보성 기사는 이슈에서 뺌(대표 12/7: 지역 시상식·아카데미가 상위에 오르던 것) */
-const RE_EVENT = /(시상|수상|표창|아카데미|교육\s*과정|전문과정|과정\s*마무리|세미나|설명회|포럼|간담회|협약|MOU|업무\s*협약|봉사|기부|후원|캠페인|박람회|개최|행사|기념식|발대식|위촉|선정\s*기념|홍보대사|이벤트|경품|오픈\s*하우스|견본주택\s*(개관|오픈)|모델하우스|분양\s*홍보|\[분양\]|\[분양\s*단신\]|\[신규\s*분양\])/i;
+const RE_EVENT = /(시상|수상|표창|선정|우수|공모|감사패|인증서|유공|아카데미|교육\s*과정|전문과정|과정\s*마무리|세미나|설명회|포럼|간담회|협약|MOU|업무\s*협약|봉사|기부|후원|캠페인|박람회|개최|행사|기념식|발대식|위촉|선정\s*기념|홍보대사|이벤트|경품|오픈\s*하우스|견본주택\s*(개관|오픈)|모델하우스|분양\s*홍보|\[분양\]|\[분양\s*단신\]|\[신규\s*분양\])/i;
 /* 단지 하나를 띄우는 분양 홍보(따옴표 단지 이름 + 분양, 정책 낱말 없음) — 순위만 낮춤 */
 const isPromo = t => /[‘'"“][^’'"”]{2,30}[’'"”]/.test(t) && /(분양|공급|청약)/.test(t) && !/(정부|국토부|대책|규제|대출|세금|전국\s*\d)/.test(t);
 /* 전국에 영향이 큰 종류에 가중(집값 흐름·대출·세금·공급 정책), 시·군 한 곳 소식은 낮춤 */
