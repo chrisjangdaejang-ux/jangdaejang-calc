@@ -1,0 +1,22 @@
+/* #132: 자체 분석 우선, 기준 기간·검증 상태, 알림 진입 조건. 모의 데이터. */
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const A=require('../assets/assistant-core.js');
+const today='2026-12-07',area={g:'99110',n:'가상구',sd:'서울'};
+const S={g:area.g,name:area.n,date:today,ntr:0,nhi:0,trades:[],win:{t:{from:today,to:today,none:true,st:'none'}},m30:{n:108,chg:-0.7,up:43,days:30,base:90,from:'2026-11-02',to:'2026-12-01'}};
+const M={date:today,status:'ok',kr:{n:0,nhi:0,hi:[],drop:[]},rise:[{g:'99220',sd:'서울',d:'가상동',a:'가상아파트',b:'84㎡대',chg:20,w:[['7~9월',10000,10],['10~12월',12000,8]]}]};
+const news={at:'2026-12-07T00:00:00Z',items:[{id:'a',t:'서울 집값 하락 전환',src:'시험 언론사',d:'2026-12-04',k:'시장',rg:'서울',n:17,why:'기사 제목 요약'}]};
+const ctx={today,M,news,qa:{date:today,mode:'normal'},briefs:{'99110':S},prefs:{areas:[area]}};
+const L=A.proactive(ctx);
+assert.equal(L[0].tag,'집예보 분석');
+assert.ok(L[0].body.includes('108건')&&L[0].body.includes('43건')&&L[0].body.includes('65건'));
+assert.ok(L[0].at.includes('2026-12-01'));
+assert.ok(L.filter(m=>m.kind==='hot').every(m=>!m.num.includes('곳 보도')&&!m.body.includes('언론사')));
+assert.ok(L.slice(0,3).filter(m=>m.tag==='집예보 분석').length>=2);
+assert.ok(!A.proactive({...ctx,qa:{date:today,mode:'hold'}}).some(m=>m.tag==='집예보 분석'));
+assert.ok(!A.proactive({...ctx,M:{...M,date:'2026-12-06'}}).some(m=>m.tag==='집예보 분석'));
+assert.ok(!A.proactive({...ctx,qa:{date:today,mode:'supplement',areas_fail:['99110']}}).some(m=>m.id.startsWith('own-m30-')));
+const h=fs.readFileSync(path.join(__dirname,'../assistant/index.html'),'utf8');
+assert.ok(h.includes('anchorEl(!!hid)')&&h.includes('var a = anchorEl(true);'));
+assert.ok(h.includes('if (!force) for (var n = h.nextElementSibling;'));
+console.log('asst-analysis-first: 10 checks passed');
