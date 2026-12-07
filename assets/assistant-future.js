@@ -97,6 +97,11 @@
     const KO = { hh: '우리 세대 집 수(1채·2채 이상)', live: '이 집에 실제로 산 기간', acq: '산 때와 산 가격(양도세 계산용)', budget: '갈아탈 때 예산(대출 포함)', work: '출퇴근하는 곳(역·동네 이름)', family: '가족(아이 학교·부모님 등)' };
     return M({ kind: 'ask', why: '이걸 여쭤보는 이유: 집 수·실제로 산 기간에 따라 팔 때 양도세가 0원(1주택 비과세)일 수도, 수천만~수억 원일 수도 있고, 예산·출퇴근에 따라 갈아탈 곳 후보가 달라져요', t: `더 정확히 비교해 드릴게요. 아는 것만 한 문장으로 알려 주세요 — ${need.map(k => KO[k]).filter(Boolean).join(' · ')}. 예: ‘1주택이고 ○○년에 5억에 사서 쭉 살았어요, 예산 7억, 출퇴근은 강남역, 초등학생 아이 하나’`, quick: ASK_Q });
   }
+  /* 정비구역 계획이면 그 구역 페이지(villa/z/<구역 id>/ — 단계 이력·고시·사업 정보)로 바로 가는 링크(engine #176, 기존 화면 유지) */
+  function zoneLinks(entries, max) {
+    return (entries || []).filter(e => e && e.it && e.it.zone && /^zone_/.test(e.it.id || '')).slice(0, max || 1)
+      .map(e => ({ t: `${(e.it.alias || [])[0] || e.it.name} 구역 정보 보기(단계 이력·고시)`, href: `villa/z/${encodeURIComponent(e.it.id.slice(5))}/` }));
+  }
   function nextCard(head, links, quick) { return M({ kind: 'next', head, links: (links || []).filter(l => l && l.href).slice(0, 4), quick: quick || [] }); }
 
   /* ---------- 대상 정하기 ---------- */
@@ -181,6 +186,7 @@
       price: tg.price, lines: tg.entries.filter(e => e.it.type === 'line').map(e => e.it.id), prof: {}, need: [] };
     const links = [];
     if (tg.danji) links.push({ t: `${tg.danji.apt} 단지 정보 보기(시세·실거래·점수)`, href: TL().danjiHref(tg.danji) });
+    zoneLinks(tg.entries, tg.danji ? 1 : 2).forEach(l => links.push(l));
     if (tg.xy) links.push({ t: '지도에서 개발·교통 예정 보기', href: `map/?lat=${tg.xy[1]}&lng=${tg.xy[0]}&z=14` });
     if (d.kind === 'sell' || d.kind === 'buy') {
       if (tg.price) msgs.push(M({ kind: 'card', tag: '내 집 시세', head: `${tg.danji.apt} 최근 실거래`, nums: [{ k: `${tg.price.band} 최근 3개월 중간값`, v: won(tg.price.v) }], asOf: [tg.price.asOf], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] }));

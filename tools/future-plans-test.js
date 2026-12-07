@@ -104,6 +104,18 @@ const BAN = /(무조건\s*(오|사|파)|반드시\s*오르|확실히\s*오르|�
   for (const q of ['은마 2012년 3월에 9억에 샀고 쭉 살았어요. 집은 이거 하나예요. 은마 팔고 잠실주공5단지 사면 돈 얼마나 남아요?', '은마 팔고 잠실 주공5단지 가면 돈 모자라?', '은마 2,500,000,000원에 팔고 잠실주공5단지 사면 가능?'])
     check(`고르기: 갈아타기 돈 질문은 갈아타기 상담으로 — ${q.slice(0, 20)}`, !AF.detect(q, D), AF.detect(q, D) && AF.detect(q, D).kind);
   check('고르기: 계획 말이 있으면 그대로 미래 계획(부평역 GTX-B 개통 전에 팔고 이사 가면)', !!AF.detect('부평역 GTX-B 개통 전에 팔고 이사 가면 나을까요?', D));
+  /* 정비구역 계획 답 → 그 구역 페이지 링크(engine #176 '재개발 구역 → 구역 화면'), 링크가 실제 폴더로 열림 */
+  {
+    const zs = D.areas.filter(a => a.zone);
+    check('구역 링크: 미래 계획의 정비구역 모두 villa/z/ 구역 페이지 폴더가 있음', zs.every(a => fs.existsSync(path.join(ROOT, 'villa/z', a.id.slice(5), 'index.html'))), zs.filter(a => !fs.existsSync(path.join(ROOT, 'villa/z', a.id.slice(5), 'index.html'))).map(a => a.id).slice(0, 5));
+    let hit = 0, tried = 0;
+    for (const z of zs.slice(0, 12)) {
+      const q = `${(z.alias || [])[0] || z.name} 재개발 언제 돼요?`; const o = await AF.maybe(q, null, E); if (!o) continue; tried++;
+      const lk = [].concat(...o.msgs.filter(m => m.hy && m.hy.kind === 'next').map(m => m.hy.links || []));
+      if (lk.some(l => l.href === `villa/z/${encodeURIComponent(z.id.slice(5))}/`)) hit++;
+    }
+    check(`구역 링크: 구역 이름으로 물으면 답에 그 구역 페이지 링크(${hit}/${tried})`, tried >= 3 && hit === tried, { hit, tried });
+  }
   /* ---------- ⑤ 검증 문항 ---------- */
   const yearsOf = s => (String(s).match(/20\d\d/g) || []);
   const rows = [], byCat = {};
