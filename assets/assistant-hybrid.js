@@ -612,7 +612,7 @@
     const e = h.esc, href = h.href || (x => x);
     const meta = c => (c.asOf && c.asOf.length ? `<p class="hy-m"><b>기준</b> ${c.asOf.map(e).join(' · ')}</p>` : '') + (c.assume && c.assume.length ? `<p class="hy-m"><b>가정</b> ${c.assume.map(e).join(' · ')}</p>` : '') + (c.src && c.src.length ? `<p class="hy-m"><b>근거</b> ${c.src.map(s => s.url ? `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.t)}</a>` : e(s.t)).join(' · ')}</p>` : '');
     const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
-    if (hy.kind === 'ai') return `<div class="gb bot am hy"><span class="who">내 비서</span><div class="hy-ai">${String(hy.t || '').split(/\n{2,}/).map(p => `<p>${e(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>${meta(hy)}`
+    if (hy.kind === 'ai') return `<div class="gb bot am hy"><span class="who">내 비서</span><div class="hy-ai">${String(hy.t || '').split(/\n{2,}/).map(p => `<p>${e(p).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>')}</p>`).join('')}</div>${meta(hy)}`
       + (hy.links && hy.links.length ? `<div class="ac">${hy.links.map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${e(href(l.href))}">${e(l.t)} ›</a>`).join('')}</div>` : '') + '</div>';
     if (hy.kind === 'lead') return `<div class="gb bot hy"><span class="who">내 비서</span>${e(hy.t)}</div>`;
     if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘${e(hy.fix || '거주는 5년이었어요')}’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
