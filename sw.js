@@ -43,7 +43,7 @@ self.addEventListener('fetch', e => {
    품질검사 차단이면 숫자 없이 '자료 확인 중'. 계산이 안 되면 숫자 없는 기본 문장.
    알림이 만든 메시지는 이 기기 IndexedDB(jdj_asst/kv/inbox, 최근 20개)에 남겨 '내 비서' 대화 줄에 그대로 쌓여요(assets/asst-thread.js inboxTake).
    알림을 누르면 '내 비서' 대화창의 그 메시지로(#m=<메시지 id>) — 이미 열린 창이 있으면 그 창을 앞으로 가져와 그 메시지로 옮겨요. */
-try { importScripts('./assets/assistant-core.js?v=14'); } catch (e) {}
+try { importScripts('./assets/assistant-core.js?v=15'); } catch (e) {}
 const ASST_URL = BASE + 'assistant/';   // 알림을 눌렀을 때만 여는 주소(캐시 목록 SHELL 에는 넣지 않음 — 일반 공개 전에는 미리 보기 주소로)
 const ASST_DATA = (BASE !== '/' ? DATA_PATH : 'https://chrisjangdaejang-ux.github.io' + DATA_PATH) + 'data/brief/';   // 화면과 같은 규칙(예전 주소는 같은 사이트, 새 도메인은 공개 자료 주소)
 function asstSnap() {
@@ -90,12 +90,12 @@ async function asstMsgs(A, sn, qa, J) {
   await Promise.all(codes.map(g => J(ASST_DATA + g + '.json').then(S => { briefs[g] = S && S.g === g ? S : null; })));
   /* 전국 핫이슈(data/news.json — 공개 자료·이 사이트 중 더 새 것). f = 화면이 남긴 표시(내 집·청약 가점·집 살 계획·관심 주제)만 */
   const nw = (await Promise.all([J(ASST_DATA.replace(/brief\/$/, '') + 'news.json'), J(BASE + 'data/news.json')])).filter(n => n && n.at && n.items).sort((a, b) => a.at < b.at ? 1 : -1)[0] || null;
-  const f = sn.f || {};
-  const msgs = A.proactive({ today, now: Date.now(), qa, briefs, news: nw, f, cyScore: f.cy != null ? f.cy : null, prefs: { areas: (sn.areas || []).filter(g => briefs[g]).map(g => ({ g, n: briefs[g].name, sd: briefs[g].sd || '' })), topics: f.tp || [] }, plans: sn.plans || [], watch: sn.danji || [] });
+  const f = sn.f || {}, market = await J(ASST_DATA + 'market.json');   // 집예보 자체 분석(실거래 기간 비교)도 알림에서 같은 자료로
+  const msgs = A.proactive({ today, now: Date.now(), qa, M: market, briefs, news: nw, f, cyScore: f.cy != null ? f.cy : null, prefs: { areas: (sn.areas || []).filter(g => briefs[g]).map(g => ({ g, n: briefs[g].name, sd: briefs[g].sd || '' })), topics: f.tp || [] }, plans: sn.plans || [], watch: sn.danji || [] });
   /* 같은 소식은 다시 알리지 않음(engine #168): 화면이 보낸 기록(kv/seen)·알림으로 보낸 기록(kv/sent) */
   const seen = await asstGet('seen'), sent = await asstGet('sent');
   const p = A.pushPick ? A.pushPick(msgs, seen, sent, today) : A.pushText(msgs), m = p.m;
-  if (m) { p.id = A.msgKey(m, today); await asstPut('sent', [].concat(Array.isArray(sent) ? sent : [], [p.id]).slice(-200)); await asstKeep({ id: p.id, kind: m.kind, head: String(m.head || '').slice(0, 160), body: String(m.body || '').slice(0, 400), at: String(m.at || '').slice(0, 120), tip: String(m.tip || '').slice(0, 300), why: String(m.why || '').slice(0, 300), short: String(m.short || '').slice(0, 40), num: String(m.num || '').slice(0, 20), tag: String(m.tag || '').slice(0, 20), wk: m.wk ? 1 : 0, t: Date.now() }); }   // 짧은 제목·숫자·꼬리표도(대화 줄에 새 모양으로 — 대표 12/7 09:10)
+  if (m) { p.id = A.msgKey(m, today); await asstPut('sent', [].concat(Array.isArray(sent) ? sent : [], [p.id]).slice(-200)); await asstKeep({ id: p.id, kind: m.kind, head: String(m.head || '').slice(0, 160), body: String(m.body || '').slice(0, 400), at: String(m.at || '').slice(0, 120), tip: String(m.tip || '').slice(0, 300), why: String(m.why || '').slice(0, 300), short: String(m.short || '').slice(0, 40), num: String(m.num || '').slice(0, 20), tag: String(m.tag || '').slice(0, 20), ty: String(m.ty || '').slice(0, 20), apt: String(m.apt || '').slice(0, 60), wk: m.wk ? 1 : 0, nums: (m.nums || []).slice(0, 6), links: (m.links || []).slice(0, 5), ask: (m.ask || []).slice(0, 3), t: Date.now() }); }   // 짧은 제목·숫자·꼬리표도(대화 줄에 새 모양으로 — 대표 12/7 09:10)
   delete p.m;
   return p;
 }

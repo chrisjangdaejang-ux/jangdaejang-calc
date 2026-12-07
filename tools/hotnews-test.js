@@ -115,7 +115,7 @@ check('① 핫이슈 3개가 맨 앞', msgs.slice(0, 3).every(m => m.kind === 'h
 check('② 그 뒤 내 지역 숫자(오늘의 한 줄)·③ 금리', msgs.findIndex(m => m.kind === 'today') > 2 && msgs.findIndex(m => m.kind === 'rate') > 2);
 check('나와 관련 순: 송파 재건축(관심 지역)·종부세(내 집)가 언론사 많은 대출보다 앞', msgs[0].hk === '재건축' || msgs[0].hk === '세금', msgs.slice(0, 3).map(m => [m.hk, m.why]));
 check('관련 없는 이슈는 "전국 이슈"', msgs.filter(m => m.kind === 'hot').every(m => m.why));
-check('핫이슈 카드: 원문 링크(https)·행동 단추·보도 수', msgs[0].links.some(l => l.ext && /^https:/.test(l.href)) && /곳이 다뤘어요/.test(msgs[0].body) && /보도/.test(msgs[0].at));
+check('핫이슈 카드: 원문 링크(https)·행동 단추·보도 수는 출처 줄에만(본문·핵심 숫자에 보도 건수 없음 — 대표 12/7 11:20)', msgs[0].links.some(l => l.ext && /^https:/.test(l.href)) && !/곳이 다뤘어요/.test(msgs[0].body) && /보도/.test(msgs[0].at));
 const p = A.pushText(msgs);
 check('알림 제목: 주말 부동산 이슈 3가지 · 송파구 소식', p.title === '주말 부동산 이슈 3가지 · 송파구 소식', p);
 check('알림 본문: 1위 이슈 짧은 제목 먼저·90자 안', p.body.indexOf('① ' + msgs[0].short) === 0 && p.body.length <= 90, p);
@@ -206,7 +206,7 @@ check('7일 거래가 없어도 같은 시·도 최근 신고가·하락(race)�
 
 /* ---------- 대표 08:49 한눈에: 카드 = 짧은 제목·핵심 숫자·꼬리표, 맨 위 요약, 맨 아래 질문 3개 ---------- */
 const mbB = A.proactive(Object.assign({}, ctxC, { base: BS }));
-check('카드마다 짧은 제목(≤24자)·핵심 숫자·꼬리표', mbB.filter(m => /^(hot|deal|tax)$/.test(m.kind)).every(m => m.short && m.short.length <= 24 && m.num && m.tag && (m.short + m.num + m.tag).length <= 52), mbB.map(m => [m.kind, m.short, m.num, m.tag]));
+check('카드마다 짧은 제목(≤24자)·핵심 숫자·꼬리표', mbB.filter(m => /^(hot|deal|tax)$/.test(m.kind)).every(m => m.short && m.short.length <= 24 && (m.num || m.kind === 'hot') && !/곳 보도/.test(m.num || '') && m.tag && (m.short + (m.num || '') + m.tag).length <= 52), mbB.map(m => [m.kind, m.short, m.num, m.tag]));
 const dgs = A.digest(mbB);
 check('맨 위 한 줄 요약', /이슈 \d/.test(dgs) && /종부세 미리 보기/.test(dgs) && dgs.length <= 60, dgs);
 const qq = A.asksOf(mbB.slice(0, 5), 3);

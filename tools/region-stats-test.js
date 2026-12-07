@@ -51,9 +51,9 @@ const ctx = { sgg: CTX.sgg, sido: CTX.sido };
   check('도구: 지역 없으면 되묻기', !t2.ok && (t2.need || []).indexOf('region') >= 0, t2);
   /* ⑥ 화면 연결 */
   const map = read('map/index.html'), as = read('assistant/index.html'), sw = read('sw.js'), gd = read('assets/guide.js');
-  check('지도: 스크립트·카드 자리', /region-stats-core\.js\?v=1/.test(map) && /id="rpLife"/.test(map) && /JDJ_RSTAT\.card\(cur\.code/.test(map));
+  check('지도: 스크립트·카드 자리', /region-stats-core\.js\?v=2/.test(map) && /id="rpLife"/.test(map) && /JDJ_RSTAT\.card\(cur\.code/.test(map));
   check('지도: 비서 링크 rg 만으로 시·도 찾기', /IX\.sgg\[REG\.gu\]\.sido/.test(map));
-  check('내 비서: 스크립트', /region-stats-core\.js\?v=1/.test(as) && /assistant-tools\.js\?v=9/.test(as) && /guide\.js\?v=40/.test(as));
+  check('내 비서: 스크립트', /region-stats-core\.js\?v=2/.test(as) && /assistant-tools\.js\?v=9/.test(as) && /guide\.js\?v=40/.test(as));
   check('길잡이: 동네 통계 경로', /JDJ_RSTAT\.answer\(rsQ/.test(gd) && /RPEND/.test(gd));
   check('서비스 워커: 새 파일', sw.includes("'./assets/region-stats-core.js?v=2'") && sw.includes("'./assets/guide.js?v=40'"));
   console.log(`동네 구성 통계 확인: 통과 ${pass} · 실패 ${fail}`);
