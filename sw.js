@@ -95,8 +95,8 @@ async function asstMsgs(A, sn, qa, J) {
   const seen = await asstGet('seen'), sent = await asstGet('sent');
   const p = A.pushPick ? A.pushPick(msgs, seen, sent, today) : A.pushText(msgs), m = p.m;
   if (m) {
-    // 알림과 열어 본 톡의 내용을 같은 키로 보존. 새 소식 최대 8개를 한 묶음으로 남김(기기 내).
-    const prior = new Set([].concat(seen || [],sent || [])), batch = msgs.filter(x=>x&&!prior.has(A.msgKey(x,today))).slice(0,8);
+    // 알림과 열어 본 톡의 내용을 같은 키로 보존. 새 소식 최대 20개를 한 묶음으로 남김(기기 내).
+    const prior = new Set([].concat(seen || [],sent || [])), batch = msgs.filter(x=>x&&!prior.has(A.msgKey(x,today))).slice(0,20);
     const stored = [];
     for (const x of batch) {
       const id=A.msgKey(x,today), cap=(v,n)=>String(v||'').slice(0,n);
