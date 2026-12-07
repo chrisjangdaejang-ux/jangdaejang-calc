@@ -637,9 +637,9 @@
     if (R) { const [a,b]=R.w.slice(-2), ch=Math.round((b[1]/a[1]-1)*1000)/10;
       if (Math.abs(ch-R.chg)<0.2) out.push({id:'own-rise-'+sigId([R.g,R.d,R.a,R.b,today.slice(0,4),a.join(':'),b.join(':')].join('|')),kind:'insight',pri:128,head:'가격 회복 후보: '+R.a,short:R.a+' 가격 비교',num:pct(ch),tag:'자체 분석',
         riseRef:{g:String(R.g),dong:R.d,apt:R.a,sd:R.sd,band:R.b,periods:R.w.map(w=>w.slice(0,3)),chg:ch,asof:today},
-        body:[R.sd,R.d,R.b].filter(Boolean).join(' ')+' · '+a[0]+' '+won(a[1])+'('+a[2]+'건) → '+b[0]+' '+won(b[1])+'('+b[2]+'건)',
+        body:[R.sd,R.d,riseBandLabel(R.b)].filter(Boolean).join(' ')+' · '+a[0]+' '+won(a[1])+'('+a[2]+'건) → '+b[0]+' '+won(b[1])+'('+b[2]+'건)',
         at:'국토교통부 실거래 · 집예보 기간 비교 · '+dateKo(today)+' 확인',tip:'현재 기간이 진행 중이고 신고가 늦을 수 있어요. 거래 표본·층·구성 차이를 확인해야 하며 미래 상승을 뜻하지 않아요.',
-        links:[{t:'해당 지역 실거래 보기',href:'brief/?d='+R.g}],ask:[['~'+[R.sd,R.d,R.a,R.b].filter(Boolean).join(' ')+' 가격과 거래량 비교해줘','가격 회복 여부 확인']]}); }
+        links:[{t:'해당 지역 실거래 보기',href:'brief/?d='+R.g}],ask:[['~'+[R.sd,R.d,R.a,riseBandLabel(R.b)].filter(Boolean).join(' ')+' 가격과 거래량 비교해줘','가격 회복 여부 확인']]}); }
     return out;
   }
   /* Local follow-up of an actually delivered public-data card. Never substitute a different size or time period. */
@@ -660,12 +660,32 @@
     const unique=[...new Map(matches.map(x=>[[x.g,x.dong,x.apt,x.band,x.periods.map(w=>w.join(':')).join('|')].join('|'),x])).values()];
     if(unique.length!==1)return null;
     const ref=unique[0], ar=/([0-9]+)\s*(?:㎡|m²|m2|평)/i.exec(q);
-    if(ar&&(/평/.test(ar[0])||Number(ar[1])!==Number((String(ref.band).match(/\d+/)||[])[0])))return null;
+    if(ar&&(/평/.test(ar[0])||Number(ar[1])!==Number((String(ref.band).match(/\d+/)||[])[0])&&!(ref.band==='40㎡ 이하'&&Number(ar[1])===45&&/미만/.test(q))))return null;
     const dong=q.match(/[가-힣0-9]{2,12}동(?=\s|$)/g)||[];
     if(dong.some(x=>x!==ref.dong))return null;
     const [a,b]=ref.periods.slice(-2), change=Math.round((b[1]/a[1]-1)*1000)/10;
     if(!Number.isFinite(ref.chg)||Math.abs(change-ref.chg)>0.2)return null;
-    return {ref,change,diff:b[1]-a[1],note:'두 기간 모두 비교할 거래가 있는 가격 회복 후보로 선정했어요. 거래가격 중간값이 높아졌지만 거래량은 '+a[2]+'건에서 '+b[2]+'건으로 변했어요. 현재 기간은 아직 끝나지 않았고 층·향·거래 구성도 다를 수 있어요. 교통·정비·전세 등 실제 상승 원인은 아직 확인되지 않았어요.'};
+    return {ref,change,diff:b[1]-a[1],note:'직전 기간에 가격이 낮아졌다가 회복되고, 두 기간에 비교할 거래가 있는 후보예요. 최근 기간은 아직 끝나지 않았고 층·향·면적별 거래 구성 차이도 남아 있어요. 교통·정비·전세 등 실제 원인은 추가 확인이 필요해요.'};
+  }
+  const riseBandLabel = b => b === '40㎡ 이하' ? '전용 45㎡ 미만' : b;
+  /* 공개 단지 실거래를 기존 가격 회복 계산과 동일 조건으로 비교. 표본과 가격 모두 맞을 때만 세부 분석 제공. */
+  function riseBreakdown(answer, units) {
+    const r=answer&&answer.ref;
+    if(!r||!Array.isArray(r.periods)||r.periods.length!==3||!/^\d{4}-\d{2}-\d{2}$/.test(r.asof||''))return null;
+    const u=(units||[]).filter(u=>u[0]===r.g&&u[1]===r.dong&&u[2]===r.apt&&u[3]===r.band);
+    if(u.length!==1||!Array.isArray(u[0][11]))return null;
+    const year=Number(r.asof.slice(0,4)),endMonth=Number(r.asof.slice(5,7));
+    const bounds=r.periods.map(w=>{const m=/^(\d{1,2})~(\d{1,2})월$/.exec(w[0]);if(!m)return null;const a=+m[1],b=+m[2];if(a<1||b>12||a>b)return null;const y=b>endMonth&&endMonth<4?year-1:year;return [y*100+a,y*100+b];});
+    if(bounds.some(x=>!x)||bounds.some((x,i)=>i>0&&x[0]<=bounds[i-1][1]))return null;
+    const end=Number(r.asof.replace(/-/g,'')),ym=t=>Math.floor(t[0]/100);
+    const median=xs=>{const a=xs.slice().sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null;};
+    const valid=u[0][11].filter(t=>Array.isArray(t)&&Number.isFinite(t[0])&&t[0]<=end&&ym(t)>=bounds[0][0]&&ym(t)<=bounds[2][1]&&Number.isFinite(t[1])&&Number.isFinite(t[2])&&t[2]>2&&Number.isFinite(t[3])&&t[3]>0&&t[4]===0);
+    if(!valid.length)return null;
+    const med=median(valid.map(t=>t[3])), clean=valid.filter(t=>Math.abs(t[3]/med-1)<=0.30);
+    const groups=bounds.map(([a,b])=>clean.filter(t=>ym(t)>=a&&ym(t)<=b));
+    if(groups.some((g,i)=>g.length!==r.periods[i][2]||Math.abs(median(g.map(t=>t[3]))-r.periods[i][1])>0.5))return null;
+    const [a,b]=groups.slice(-2),area=[...new Set(a.concat(b).map(t=>t[1]))].sort((x,y)=>y-x);
+    return area.map(ar=>{const x=a.filter(t=>t[1]===ar),y=b.filter(t=>t[1]===ar);return{area:ar,n0:x.length,n1:y.length,p0:median(x.map(t=>t[3])),p1:median(y.map(t=>t[3]))};});
   }
   function proactive(ctx) {
     ctx = ctx || {};
@@ -942,7 +962,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, riseContext, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag };
+    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, riseContext, riseBandLabel, riseBreakdown, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
