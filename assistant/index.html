@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="2">
+<meta name="jdj-asst-v" content="3">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
 <title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -447,6 +447,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
     if (m.ty === 'sim') k = ['k-deal', '비슷한 값']; else if (m.ty === 'wk') k = ['k-deal', '지난주'];
     if (m.kind === 'today' && /^today-kr/.test(String(m.id || ''))) k = ['k-my', '전국'];
     var short = m.short || m.head || '';
+    if (!m.num && m.nums && m.nums[0] && m.nums[0].v != null && m.kind !== 'hot') m = Object.assign({}, m, { num: String(m.nums[0].v).slice(0, 14) });   // 숫자 없는 '한 줄' 말풍선 방지(대표 12/7 14:03)
     var inner = (m.head && m.head !== short ? '<h3 style="font-size:15px;margin:2px 0 4px">' + esc(m.head) + '</h3>' : '')
       + (m.body ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')
       + (m.list && m.list.length ? '<ul class="tbl">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
@@ -473,8 +474,10 @@ body .top{background-color:#FFFFFF;color:#191F28}
   function helloText(shown, ms) {
     var h = new Date((ms == null ? Date.now() : ms) + 9 * 3600e3).getUTCHours(), n = (shown || []).length, nm = myName();
     var g = h < 11 ? '좋은 아침이에요 ☀️' : h < 17 ? '좋은 오후예요' : '오늘 하루도 수고 많으셨어요';
-    return (nm ? nm + '님, ' : '') + g + ' ' + (n ? ((shown || []).some(function (m) { return m && m.wk; }) ? '주말에' : '오늘') + ' 눈여겨볼 소식 ' + n + '가지 골라 왔어요' : '오늘은 새로 바뀐 소식이 없어요. 궁금한 건 편하게 물어보세요');
+    return (nm ? nm + '님, ' : '') + g + ' ' + (n ? ((shown || []).some(function (m) { return m && m.wk; }) ? wkWord(ms) : '오늘') + ' 눈여겨볼 소식 ' + n + '가지 골라 왔어요' : '오늘은 새로 바뀐 소식이 없어요. 궁금한 건 편하게 물어보세요');
   }
+  /* 주말 소식이 섞였을 때: 토·일요일엔 '주말에', 평일(월요일 오후 등)엔 '주말·오늘'(대표 12/7 14:03 — 월요일 오후에 '주말에 눈여겨볼'은 어색) */
+  function wkWord(ms) { var d = new Date((ms == null ? Date.now() : +ms) + 9 * 3600e3).getUTCDay(); return d === 0 || d === 6 ? '주말에' : '주말·오늘'; }
   var ASKQ = '이 중에 더 궁금한 거 있으세요?';
   function planHas(c) { return plans.some(function (p) { return p.d === c.d && (p.t || '') === (c.t || ''); }); }
   /** 대화 줄에서 비서 메시지 그리기(길잡이 계산 카드·사용자 말은 길잡이가 그림) */
@@ -637,9 +640,10 @@ body .top{background-color:#FFFFFF;color:#191F28}
   function todayEntries(L, today) {
     var seen=new Set(), rows=[], count=0;
     (L||[]).forEach(function(r){
-      if(!r||!r.at||dk(r.at)!==today)return;
+      if(!r||!r.at||r.gone||dk(r.at)!==today)return;
       var ids=r.am&&/^p:/.test(String(r.id||''))?[r.id]:r.more&&Array.isArray(r.ids)?r.ids.filter(function(k){return /^p:/.test(String(k));}):[];
-      var n=0;ids.forEach(function(k){if(!seen.has(k)){seen.add(k);n++;}});
+      var hd=r.am?[r.am.short||r.am.head]:r.more?r.more.map(function(x){return x&&x.head;}):[];
+      var n=0;ids.forEach(function(k,i){var h2=hd[i]?'h:'+String(hd[i]).replace(/\s+/g,''):'';if(!seen.has(k)&&!(h2&&seen.has(h2))){seen.add(k);if(h2)seen.add(h2);n++;}});
       if(n){count+=n;rows.push(r);}
     });
     return {count:count,rows:rows};
@@ -891,12 +895,49 @@ body .top{background-color:#FFFFFF;color:#191F28}
   function bottom() { var l = document.querySelector('#chat .gch-log'), last = l && l.lastElementChild; if (last) last.scrollIntoView({ block: 'end' }); }
   /* 알림으로 먼저 들어온 소식(서비스 워커가 기기 안에 남긴 것): 자료 계산(refresh)이 같은 소식을 새 모양(짧은 제목·숫자·[더 보기])으로 넣은 뒤,
      그래도 대화 줄에 없는 것만 넣어요 — 예전엔 먼저 넣어서 알림 소식이 예전 모양(모든 설명 펼침)으로 굳고, 첫인사보다 위에 왔어요(대표 12/7 09:06 캡처) */
+  /* 오늘 톡 정리(대표 12/7 14:03): ① 알림으로 먼저 온 소식이 오늘 첫인사보다 위에 있으면 인사 아래 묶음 안으로(질문 말풍선 앞)
+     ② 같은 소식(같은 열쇠·같은 제목)이 아침 소식과 알림 메시지로 두 번 있으면 알림 쪽을 숨겨 하나로 ③ 숫자 없는 '한 줄' 알림 말풍선(자료 숫자도 없음)은 숨김
+     ④ 평일에 남은 '주말에 눈여겨볼' 인사는 '주말·오늘'로 — 바뀐 게 있으면 저장하고 다시 그려요 */
+  function tidyToday() {
+    if (!CHAT) return false;
+    var log = CHAT.log(), hl = log.filter(function (r) { return r && r.id === 'hello@' + TODAY && !r.gone; })[0];
+    if (!hl) return false;
+    var ch = 0, base = function (id) { return String(id || '').replace(/@\d{4}-\d{2}-\d{2}$/, ''); }, nh = function (t) { return String(t || '').replace(/\s+/g, ''); };
+    if (/주말에 눈여겨볼/.test(hl.t || '') && wkWord(hl.at) !== '주말에') { hl.t = hl.t.replace('주말에 눈여겨볼', wkWord(hl.at) + ' 눈여겨볼'); ch = 1; }
+    var day = log.filter(function (r) { return r && !r.gone && r.at && dk(r.at) === TODAY; });
+    var mine = day.filter(function (r) { return !r.push && (r.am || r.more); }), keys = {}, heads = {};
+    mine.forEach(function (r) { (r.am ? [r.id] : r.ids || []).forEach(function (k) { keys[base(k)] = 1; }); (r.am ? [r.am] : r.more || []).forEach(function (x) { if (x) { heads[nh(x.short || x.head)] = 1; heads[nh(x.head)] = 1; } }); });
+    var pushes = day.filter(function (r) { return r.push && r.am; }), moved = [];
+    pushes.forEach(function (r) {
+      var m = r.am, noNum = !m.num && !(m.nums && m.nums[0] && m.nums[0].v != null);
+      if (keys[base(r.id)] || heads[nh(m.short || m.head)] || heads[nh(m.head)] || (m.kind === 'today' && noNum && hl.n > 0)) { r.gone = 1; ch = 1; return; }
+      if (+r.at < +hl.at) moved.push(r);
+    });
+    if (moved.length) {
+      var last = Math.max.apply(null, [+hl.at].concat(mine.map(function (r) { return +r.at; })));
+      var q = day.filter(function (r) { return r.qrow && +r.at > +hl.at; })[0];
+      moved.forEach(function (r, i) { r.at = last + 1 + i; });
+      if (q && +q.at <= last + moved.length) q.at = last + moved.length + 1;
+      ch = 1;
+    }
+    /* ⑤ 예전 판이 아침 소식을 전부 펼쳐 저장한 날(말풍선 4개 이상, 접힌 묶음 없음): 앞 3개만 두고 나머지는 '소식 n개 더 보기' 하나로(핵심만 — 대표 12/7 09:10) */
+    var q0 = day.filter(function (r) { return r.qrow && +r.at > +hl.at; })[0];
+    var open = day.filter(function (r) { return r.am && !r.push && /^p:/.test(String(r.id)) && +r.at > +hl.at && (!q0 || +r.at < +q0.at); });
+    if (open.length > 3 && !day.some(function (r) { return r.more; }) && !day.some(function (r) { return r.who === 'me' && +r.at > +hl.at && (!q0 || +r.at < +q0.at); })) {
+      var rest = open.slice(3);
+      rest.forEach(function (r) { r.gone = 1; });
+      CHAT.push([{ who: 'bot', more: rest.map(function (r) { return r.am; }), ids: rest.map(function (r) { return r.id; }), id: 'more:' + rest.map(function (r) { return r.id; }).join(',').slice(0, 200), at: +open[2].at + 0.5 }]);
+      ch = 1;
+    }
+    if (ch) { if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true); }
+    return !!ch;
+  }
   function addInbox(items) {
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
       return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
     });
     if (add.length) { CHAT.push(add); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }
-    updateTodayTalk(); return add.length;
+    tidyToday(); updateTodayTalk(); return add.length;
   }
   function takeInbox() { return TH.inboxTake().then(function (items) { return refresh().then(function () { return addInbox(items); }); }); }
   function fromHash() {
@@ -1081,7 +1122,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
         pushMorning(rows);
       }   // 새로 바뀐 소식이 없거나 알림으로 이미 받았으면 '새 소식이 없어요' 빈 인사를 보내지 않음(engine #132 12/7 대표 지적)
       if (TH.seenMirror) TH.seenMirror(TS.meta);
-      updateTodayTalk(); drawMem(); drawTasks(); drawQuick();
+      tidyToday(); updateTodayTalk(); drawMem(); drawTasks(); drawQuick();
       MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true, { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });
   }
@@ -1240,6 +1281,21 @@ body .top{background-color:#FFFFFF;color:#191F28}
   })();
 
   /* ---------- 시작 ---------- */
+  /* 알림이 붙인 새로 불러오기 표시(n=)·예전 판 바꾸기 표시(r=)는 주소에서 지움(공유·즐겨찾기 주소 깨끗하게) */
+  try { if (/[?&](n|r)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.search.replace(/([?&])(n|r)=[^&]*(&|$)/g, '$1').replace(/[?&]+$/, '').replace(/\?&/, '?') + location.hash); } catch (e) {}
+  /* 열어 둔 채 오래 둔 탭(휴대폰 브라우저가 뒤에 살려 둔 화면): 다시 볼 때 새 판이 나왔으면 한 번 새로 불러와요(대표 12/7 14:01 — 아침 탭이 오후까지 예전 모양) */
+  (function () {
+    var hidAt = 0, myV = (document.querySelector('meta[name="jdj-asst-v"]') || {}).content || '';
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { hidAt = Date.now(); return; }
+      if (!hidAt || Date.now() - hidAt < 60000) return; hidAt = 0;
+      var inp = document.querySelector('#chat textarea, #chat input[type="text"]'); if (inp && inp.value) return;   // 쓰던 글이 있으면 그대로
+      fetch(location.pathname, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+        var v = (/name="jdj-asst-v" content="([^"]+)"/.exec(t) || [])[1];
+        if (v && v !== myV) location.reload();
+      }).catch(function () {});
+    });
+  })();
   warnSave(st.ok()); drawMem();
   try { PUSH.touch(); } catch (e) {}
   var hid = TH.hashId(location.hash), INB = TH.inboxTake();

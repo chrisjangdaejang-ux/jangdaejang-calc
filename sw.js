@@ -2,7 +2,7 @@
    주소는 모두 이 파일 위치 기준(./) — 예전 주소(github.io/jangdaejang-calc/)와 새 도메인 첫 화면(/) 모두 같은 파일로 동작 */
 const BASE = new URL('./', self.location).pathname;   // 예전 주소에선 jangdaejang-calc 폴더, 새 도메인에선 맨 앞(/)
 const DATA_PATH = '/jangdaejang-data/';               // 예전 주소에서만 같은 주소(새 도메인에서는 다른 사이트라 캐시 안 함)
-const V = 'jdj-v474';
+const V = 'jdj-v475';
 const SHELL = ['./', './all/', './value/', './buy/', './switch/', './switch/rent/', './assets/switch-pick.js?v=1', './buy/report/', './villa/', './villa/zone/', './assets/redev-core.js?v=3', './villa/z/', './villa/calc/', './assets/redev-calc.js?v=2', './assets/redev-zone.js?v=2', './assets/redev-zone.css?v=1', './assets/redev-calc-page.js?v=2', './chungyak/', './bunyang/', './bunyang/agency/', './bunyang/check/', './assets/adcheck-core.js?v=1', './assets/adcheck-view.js?v=1', './partner/', './tax/', './tax/transfer/', './tax/count/', './tax/cost/', './tax/changes/', './loan/checklist/', './loan/refi/', './assets/refi-core.js?v=1', './premium/', './premium/r/', './mine/', './check/', './assets/check-core.js?v=1', './ask/', './map/', './rank/', './jeonse/', './jeonse/checklist/', './jeonse/safety/', './assets/jsafe-core.js?v=4', './jeonse/guard/', './jeonse/guard/what/', './assets/guard-core.js?v=4', './assets/reg-upload.js?v=1', './assets/guard.css?v=3', './assets/diag.js?v=1', './assets/diag.css?v=1', './terms/', './refund/', './privacy/', './about/', './track/', './guide/method/', './factors/', './ad/', './login/', './brief/', './brief/subscribe/', './brief/manage/', './weekly/', './temp/', './press/',
   './tax/tax-engine.js?v=5', './tax/tax-verified.js?v=1', './tax/tax-trust.js?v=3', './tax/house-count.js?v=1', './tax/changes-data.js?v=1', './assets/closing-core.js?v=1', './assets/buy-total.js?v=1', './assets/loan-rates.js?v=3', './assets/step-wizard.js?v=2', './assets/reg-zones.js?v=2', './tax/adjusted-areas.js?v=4', './tax/tax-ui.js?v=12', './tax/transfer-engine.js?v=3', './tax/transfer/transfer-ui.js?v=5', './assets/gongsi.js?v=5', './assets/tax-box.js?v=11', './assets/consult-sheet.js?v=1', './switch/switch-core.js?v=8', './assets/tswitch-core.js?v=3', './assets/rec-core.js?v=9', './assets/rent-core.js?v=6', './assets/hug-core.js?v=1', './assets/kk-core.js?v=1', './assets/mine-core.js?v=25', './assets/ask-core.js?v=15', './assets/ask.js?v=14', './assets/price-sheet.js?v=28', './assets/offi-core.js?v=8', './assets/offi-view.js?v=18', './assets/bldmap-core.js?v=2', './assets/bldmap.js?v=2', './assets/comm-core.js?v=7', './assets/comm-view.js?v=15', './assets/villa-core.js?v=1', './assets/villa-view.js?v=9', './assets/community.js?v=5', './assets/counsel-core.js?v=5', './assets/counsel.js?v=6', './assets/dongne-core.js?v=2', './assets/dongne.js?v=2', './assets/savefb.js?v=1', './tax/offi-tax.js?v=1', './assets/plain-words.js?v=21', './chungyak/cy-engine.js?v=8',
   './assets/agents.js', './assets/lead.js?v=4', './assets/config.js?v=18', './assets/auth.js?v=12', './assets/area-watch.js?v=9', './assets/ads.js?v=7', './assets/kchat.js?v=4', './assets/vendor/qrcode-generator.js?v=1.4.4', './assets/region-notes.js', './assets/policy-view.js?v=3', './assets/devproj-view.js?v=4', './assets/narrative.js?v=31', './assets/products.js?v=5', './assets/premium-teaser.js?v=2', './assets/track.js?v=3', './assets/stat.js?v=8', './assets/brief-core.js?v=12', './assets/weekly-core.js?v=6', './assets/weekly-view.js?v=9', './assets/weekly.css?v=5', './assets/press-view.js?v=3', './assets/broker-tools.js?v=7', './agent/listing/', './agent/content/', './agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=3', './assets/pro-tools.css?v=3', './assets/taskboard-core.js?v=1', './assets/taskboard.js?v=1',
@@ -103,15 +103,22 @@ self.addEventListener('push', e => {
   e.waitUntil(asstText().catch(() => ({ title: '내 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
     .then(t => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: true, icon: BASE + 'assets/icons/icon-192.png', badge: BASE + 'assets/icons/icon-192.png', data: { u: asstUrl(t.pv, t.id) } })));
 });
+/* 알림 누름 → 내 비서 열기. 이미 열린 창이 있어도 '진짜로 새로 불러오기'(주소에 n=시각을 붙여 같은 쪽 안 이동이 되지 않게).
+   예전엔 주소 끝(#m=)만 다른 주소로 옮겨서 브라우저가 새로 불러오지 않고 열려 있던 예전 판 화면을 그대로 앞으로 가져왔어요
+   (대표 12/7 14:01 삼성 인터넷 — 아침에 열어 둔 예전 판 탭: 어두운 화면·설명이 다 펼쳐진 큰 카드). 못 옮기면 새 창, 그것도 안 되면 예전처럼 메시지 */
+function asstOpen(u0) {
+  const u = new URL(u0 || ASST_URL, self.location);
+  const mid = (/#m=([^&]+)/.exec(u.hash) || [])[1] || '';
+  u.searchParams.set('n', Date.now().toString(36));
+  const path = x => x.split('#')[0].split('?')[0], href = u.href;
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs.find(x => path(x.url) === path(href));
+    if (!c) return self.clients.openWindow(href);
+    return (c.navigate ? c.navigate(href).catch(() => null) : Promise.resolve(null)).then(w => w ? w.focus().catch(() => w)
+      : self.clients.openWindow(href).catch(() => null).then(w2 => w2 || c.focus().then(x => { try { (x || c).postMessage({ t: 'jdj-asst-open', m: mid ? decodeURIComponent(mid) : '' }); } catch (y) {} return x; })));
+  });
+}
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const u = new URL((e.notification.data && e.notification.data.u) || ASST_URL, self.location).href;
-  const path = x => x.split('#')[0].split('?')[0], mid = (/#m=([^&]+)/.exec(u) || [])[1] || '';
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
-    const c = cs.find(x => path(x.url) === path(u));
-    /* 이미 열린 '내 비서' 창: 앞으로 가져오고 그 메시지로(화면이 알림 메시지를 대화 줄에 넣고 옮겨요) */
-    /* 이미 열린 '내 비서' 창도 새로 불러와요(대표 12/7 11:17 — 열려 있던 예전 화면이 그대로 앞으로 와서 새 판·오늘 소식이 안 보였어요). 안 되면 예전처럼 메시지로 */
-    if (c) return (c.navigate ? c.navigate(u).catch(() => null) : Promise.resolve(null)).then(w => w ? w.focus() : c.focus().then(x => { try { (x || c).postMessage({ t: 'jdj-asst-open', m: mid ? decodeURIComponent(mid) : '' }); } catch (y) {} return x; }));
-    return self.clients.openWindow(u);
-  }));
+  e.waitUntil(asstOpen((e.notification.data && e.notification.data.u) || ASST_URL));
 });
