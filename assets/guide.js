@@ -1083,7 +1083,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const rsQ = RPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && t.length <= 30 && C().extract(t, ctx).region ? `${t} ${RPEND}` : t;
       RPEND = '';
       if (rsQ && qv === undefined && (!ST || !ST.id || ST.done)) {
-        if (!root.JDJ_RSTAT) await script('assets/region-stats-core.js?v=1');
+        if (!root.JDJ_RSTAT) await script('assets/region-stats-core.js?v=2');
         if (root.JDJ_RSTAT && root.JDJ_RSTAT.topicOf(rsQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const RA = await root.JDJ_RSTAT.answer(rsQ, { G: C(), ctx }).catch(() => null); LOG.pop();

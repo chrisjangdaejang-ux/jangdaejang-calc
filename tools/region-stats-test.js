@@ -55,7 +55,7 @@ const ctx = { sgg: CTX.sgg, sido: CTX.sido };
   check('지도: 비서 링크 rg 만으로 시·도 찾기', /IX\.sgg\[REG\.gu\]\.sido/.test(map));
   check('내 비서: 스크립트', /region-stats-core\.js\?v=1/.test(as) && /assistant-tools\.js\?v=9/.test(as) && /guide\.js\?v=40/.test(as));
   check('길잡이: 동네 통계 경로', /JDJ_RSTAT\.answer\(rsQ/.test(gd) && /RPEND/.test(gd));
-  check('서비스 워커: 새 파일', sw.includes("'./assets/region-stats-core.js?v=1'") && sw.includes("'./assets/guide.js?v=40'"));
+  check('서비스 워커: 새 파일', sw.includes("'./assets/region-stats-core.js?v=2'") && sw.includes("'./assets/guide.js?v=40'"));
   console.log(`동네 구성 통계 확인: 통과 ${pass} · 실패 ${fail}`);
   process.exit(fail ? 1 : 0);
 })();

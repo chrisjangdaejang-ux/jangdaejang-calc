@@ -8,7 +8,7 @@
    window.JDJ_RSTAT / node require — 시험 tools/region-stats-test.js · 채점 tools/assistant-eval/cases-region.json */
 (function (root) {
   'use strict';
-  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0; return { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const URL = JB.DATA + 'data/region/more.json';
   let FETCH = typeof fetch === 'function' ? (u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null)) : (() => Promise.resolve(null));
   let P = null;
