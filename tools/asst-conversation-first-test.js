@@ -38,7 +38,7 @@ function run(assistant, guide) {
   kids = [day, hello, news, meMsg];
   ok(anchor() === null, 'do not jump over newer conversation');
   ok(/if \(entryInteracted && !WANT && !READY\) return;/.test(assistant) && /if \(entryInteracted && !hid\) return;/.test(assistant), 'do not interrupt reading');
-  ok(/var a = anchorEl\(\); if \(a\) \{ jump\(a\); goneTo = id; return; \}/.test(assistant), 'notification opens at greeting too');
+  ok(assistant.includes('if (showTodayTalk()) { goneTo=id; return; }') && assistant.includes('if (hid && showTodayTalk()) return;'), 'notification opens at today bundle independently of later chat');
   function lum(hex){const v=hex.match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];}
   function cr(a,b){let l=[lum(a),lum(b)].sort((a,b)=>b-a);return (l[0]+.05)/(l[1]+.05);}
   ok(cr('EEF0F4','1A1D27')>=7,'dark body contrast');
