@@ -241,7 +241,7 @@ function moneyAudit(msgs, trace, userVals) {
   const page = read('assistant/index.html'), cfg = read('assets/config.js');
   check('연결: ASSISTANT_ENABLED=false 그대로 · ASSISTANT_LLM server(v86 — 키·시험 코드 없으면 모의 응답)', /ASSISTANT_ENABLED: false,/.test(cfg) && /ASSISTANT_LLM: 'server',/.test(cfg));
   check('연결: 내 비서 화면이 창구·도구·흐름을 불러옴', /assets\/llm-gateway\.js\?v=\d+/.test(page) && /assets\/assistant-tools\.js\?v=\d+/.test(page) && /assets\/assistant-hybrid\.js\?v=\d+/.test(page));
-  check('연결: 미리 보기에서만 혼합형(preview() && ASSISTANT_LLM)', /preview\(\) && CFG\.ASSISTANT_LLM && CFG\.ASSISTANT_LLM !== 'off'/.test(page) && /hybrid: HY \? hybrid : null/.test(page));
+  check('연결: 미리 보기에서만 혼합형(preview() && ASSISTANT_LLM)', /preview\(\) && CFG\.ASSISTANT_LLM && CFG\.ASSISTANT_LLM !== 'off'/.test(page) && page.includes('hybrid: hybrid,') && page.includes('if(!HY)return Promise.resolve(null);'));
   check('연결: 실제 공급자는 키·승인 없이 만듦(key 빈 값·approved false)', /key: '', approved: false/.test(page));
   check('연결: 상담 상태는 대화 줄 meta 에만 · [대화 지우기]가 함께 지움', /TS\.meta\.hy = r\.hst/.test(page) && /TS\.meta\.hy = null; CHAT\.clear\(\)/.test(page));
   check('연결: 비서 메시지 그리기(m.hy)', /if \(m\.hy\) return HYB \? HYB\.html\(m\.hy/.test(page));
