@@ -12,7 +12,7 @@
   const KC = () => root.JDJ_KCOST || req('./kcost-view.js');
   const OB = () => root.JDJ_ONBID || req('./onbid-view.js');
   const LV = () => root.JDJ_LIFE || req('./life-view.js');
-  const JB = (typeof window !== 'undefined' && window.JDJ_BASE) || { SITE: '/jangdaejang-calc/', DATA: 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' };
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   let FETCH = typeof fetch === 'function' ? (u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)) : (() => Promise.resolve(null));
   const LC = {};
   function setFetch(f) { FETCH = f; for (const k in LC) delete LC[k]; const k = KC(); if (k) k.setFetch(f); const o = OB(); if (o) o.setFetch(f); }
