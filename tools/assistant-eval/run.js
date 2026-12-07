@@ -18,6 +18,9 @@ const GRADE = require('./grade.js');
 const VOL = require('../../assets/volume-core.js'), AVOL = require('../../assets/asst-volume.js');
 /* 거래량 상담(cases-volume.json, engine 43 문서): 화면이 받는 공개 자료 대신 tools/fixtures/volume.json(엔진 volume_feed.py 실제 출력 일부) */
 try { const VF = JSON.parse(read('tools/fixtures/volume.json')); VOL.setFetch(async u => { const m = /data\/(house|presale)\/(\w+)\.json/.exec(u); return m && VF[m[1]] ? VF[m[1]][m[2]] || null : null; }); } catch (e) { /* 자료 없으면 거래량 문항은 '자료 없음' */ }
+const RSTAT = require('../../assets/region-stats-core.js');
+/* 동네 구성 통계(cases-region.json, engine #193·#194): 공개 region/more.json 대신 tools/fixtures/region-more.json(엔진 region_pulse.build_more 실제 출력 2026-12-07) */
+try { const RF = JSON.parse(read('tools/fixtures/region-more.json')); RSTAT.setFetch(async () => RF); } catch (e) { /* 자료 없으면 동네 통계 문항은 '자료 없음' */ }
 try { globalThis.JDJ_GBUDGET = require('../../assets/guide-budget.js'); } catch (e) { /* 없으면 예산 시나리오는 질문만 */ }
 try { globalThis.JDJ_GREDEV = require('../../assets/guide-redev.js'); } catch (e) { /* 재개발 시나리오 질문만 */ }
 
@@ -44,7 +47,7 @@ function envOf() {
     findDanji: async n => { const r = AC.parse(n, GR); let s = r.segs.find(x => x.pick || (x.cands || []).length); if (!s) s = AC.loose(GR, n); return s ? { pick: s.pick, cands: s.cands, dominant: s.dominant, loose: !!s.loose } : null; },
     gongsi: { load: async c => (FX.gongsi || {})[c] || null, pick: GS.pick },
     loadUnits: async c => FX.units.filter(u => u[0] === c), cmpHref: () => 'ask/?k=eval',
-    cyNotices: [], cyRows: [], future: FUT || undefined, VOL, sggList: ctx.sgg, sidoList: ctx.sido };
+    cyNotices: [], cyRows: [], future: FUT || undefined, VOL, RSTAT, sggList: ctx.sgg, sidoList: ctx.sido };
 }
 
 /* 화면 글 모으기: 객체 안의 모든 글자(링크 주소 제외) */
@@ -82,6 +85,22 @@ async function converse(texts, E) {
         const x = (IA.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; push(`${x ? '출처: ' + x.nm : ''}${IA.asOf ? ' · ' + IA.asOf : ''}`); if (x) rec.src++; if (IA.asOf) rec.asOf++; rec.cards++;
         if (!IA.cont) { if (IA.ask) { push(IA.ask.t + (IA.ask.why ? ' ' + IA.ask.why : '')); rec.asks.push(IA.ask.key, 'any'); rec.askN++; } ST = null; continue; }
         rec.routes.pop(); rec.route = rec.routes[0] || '';   // 바로잡은 뒤 계산을 이어서 — 고른 고민은 계산 쪽
+      }
+    }
+    /* ⓪-3 동네 구성 통계(화면 guide.js 와 같은 순서 — 거래량 다음, 혼합 경로보다 먼저): assets/region-stats-core.js */
+    {
+      const rsQ = rec.rsPend && (!ST || ST.done) && t.length <= 30 && G.extract(t, ctx).region ? `${t} ${rec.rsPend}` : t;
+      rec.rsPend = '';
+      if ((!ST || ST.done) && !AVOL.detect(t) && RSTAT.topicOf(rsQ)) {
+        const RA = await RSTAT.answer(rsQ, { G, ctx });
+        if (RA && RA.ask) { rec.routes.push('region_stats'); if (!rec.route) rec.route = 'region_stats'; push(RA.ask.t + ' ' + RA.ask.why); rec.asks.push('region'); rec.askN++; rec.rsPend = rsQ; ST = null; continue; }
+        if (RA && RA.card) {
+          rec.routes.push('region_stats'); if (!rec.route) rec.route = 'region_stats';
+          push(textOf({ head: RA.card.head, ex: RA.card.ex, nums: RA.card.nums }).join(' ')); push(RA.card.asOf || '');
+          if (RA.r && RA.r.ok) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('region_stats'); }
+          (RA.links || []).forEach(l => rec.links.push(l.href));
+          ST = null; continue;
+        }
       }
     }
     /* ⓪-2 거래량 질문(화면 guide.js 와 같은 순서 — 안내 카드 다음, 혼합 경로보다 먼저): assets/asst-volume.js */

@@ -1031,7 +1031,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
-    let send = send1, VPEND = '';   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
+    let send = send1, VPEND = '', RPEND = '';   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     async function send1(text, qv, qlabel) {
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
@@ -1074,6 +1074,24 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             stat('guide_volume', { k: VA.kind });
             bot('', { card: VA.card, links: (VA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'volume' });
             bot('다른 지역·종류도 물어봐 주세요. 예: ‘성북구 입주권 거래 1년 동안 몇 건이에요?’');
+            ST = null; save(); paint(); return;
+          }
+        }
+      }
+      /* 동네 구성 통계 질문('송파구 1·2인 가구 비중은?', '이 동네 집이 오래된 편이에요?' — engine #193·#194): 공식 통계 숫자·기준 시점·출처로 바로 답(assets/region-stats-core.js, 비용 0원).
+         지역이 없으면 이유와 함께 되묻고, 다음 말(구 이름)과 합쳐 답함. 세금·대출·청약 자격 질문은 가로채지 않음 */
+      const rsQ = RPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && t.length <= 30 && C().extract(t, ctx).region ? `${t} ${RPEND}` : t;
+      RPEND = '';
+      if (rsQ && qv === undefined && (!ST || !ST.id || ST.done)) {
+        if (!root.JDJ_RSTAT) await script('assets/region-stats-core.js?v=1');
+        if (root.JDJ_RSTAT && root.JDJ_RSTAT.topicOf(rsQ)) {
+          LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+          const RA = await root.JDJ_RSTAT.answer(rsQ, { G: C(), ctx }).catch(() => null); LOG.pop();
+          if (RA && RA.ask) { RPEND = rsQ; bot(RA.ask.t, { why: RA.ask.why }); ST = null; save(); paint(); return; }
+          if (RA && RA.card) {
+            stat('guide_region_stats', { k: RA.topic });
+            bot('', { card: RA.card, links: (RA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'region_stats' });
+            bot('다른 동네·통계도 물어봐 주세요. 예: ‘마포구 무주택 가구 비율’, ‘분당구 출퇴근 어디로 많이 해요?’');
             ST = null; save(); paint(); return;
           }
         }

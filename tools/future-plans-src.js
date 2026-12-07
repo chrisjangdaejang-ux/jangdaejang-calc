@@ -55,6 +55,13 @@ const S = {
   ceo_yongin_0902: { org: 'CEO스코어데일리(정부·LH 발표 보도)', title: '용인 국가산단 1공구 부지 조성 10월 착공 공식화(2026.9.2)', date: '2026-09-02', url: 'https://ceoscoredaily.com/page/view/2026090216174651008', basis: 'press' },
   daum_gwacheon_0814: { org: '언론 보도(국토교통부 지구계획 승인)', title: "'준강남' 과천에 1만가구…2028년 착공·2029년 첫 분양(2024.8.14)", date: '2024-08-14', url: 'https://v.daum.net/v/20240814070025837', basis: 'press' },
   tf_arena_1023: { org: '더팩트(서울시장 발언 보도)', title: '서울아레나 2027년 6월 개관·6월 중순 첫 공연(2026.10.23)', date: '2026-10-23', url: 'https://news.tf.co.kr/read/life/2380004.htm', basis: 'press' },
+  nd_7districts_1230: { org: '뉴데일리(국토교통부 발표 보도)', title: '수도권 7개 공공주택지구 — 의왕군포안산·화성봉담3·인천구월2 등 5곳 지구계획 승인, 구리토평2·오산세교3 지정(2025.12.30)', date: '2025-12-30', url: 'https://biz.newdaily.co.kr/site/data/html/2025/12/30/2025123000343.html', basis: 'press' },
+  nd_daegok_0921: { org: '뉴데일리(국토교통부 발표 보도)', title: '고양대곡·의왕오전왕곡 지구 지정 절차 완료, 2027년 하반기 지구계획 승인·2029년 착공(2026.9.21)', date: '2026-09-21', url: 'https://biz.newdaily.co.kr/site/data/html/2026/09/21/2026092100113.html', basis: 'press' },
+  nd_seoripul_0201: { org: '뉴데일리(국토교통부 발표 보도)', title: '서리풀1지구 공공주택지구 지정·고시(2026.2.2) — 1만8000가구, 2029년 착공·분양(2026.2.1)', date: '2026-02-01', url: 'https://biz.newdaily.co.kr/site/data/html/2026/02/01/2026020100023.html', basis: 'press' },
+  mt_suseo_0802: { org: '머니투데이', title: "수광선 주민 공청회 또 무산…'2.3조' 수서역 복합개발 '빨간불'(2026.8.2)", date: '2026-08-02', url: 'https://www.mt.co.kr/estate/2026/08/02/2026073113474337709', basis: 'press' },
+  newsis_wangsuk_0723: { org: '뉴시스(LH 입주자 모집 보도)', title: '3기 신도시 남양주왕숙 A-1·2블록 1030가구 입주자 모집 — 2028년 8월 입주 예정(2025.7.23)', date: '2025-07-23', url: 'https://www.newsis.com/view/NISX20250723_0003263601', basis: 'press' },
+  newsis_gyosan_0331: { org: '뉴시스(LH 본청약 보도)', title: '하남교산 첫 본청약 — 2029년 6월 입주 예정(2025.3.31)', date: '2025-03-31', url: 'https://www.newsis.com/view/NISX20250331_0003120514', basis: 'press' },
+  asiae_daejeo_0630: { org: '아시아경제(부산도시공사 발표 보도)', title: '부산대저 공공주택지구 지구계획 승인(2026.6.30)', date: '2026-06-30', url: 'https://view.asiae.co.kr/article/2026063010474201016', basis: 'press' },
   mt_3rd_1028: { org: '머니투데이(국토교통부 대광위 발표 보도)', title: '"첫 입주 코앞인데 광역교통망은 3~4년 뒤"… 정부, 3기 신도시 전수점검(2026.10.28)', date: '2026-10-28', url: 'https://mt.co.kr/estate/2026/10/28/2026102811575444222', basis: 'press' }
 };
 /* 단계: plan 계획 발표 · prelim 예비타당성조사 통과 · basic 기본계획·설계 · start 착공·공사 중 · part 일부 개통 · open 개통 */
@@ -190,12 +197,21 @@ const LINES = [
 ];
 /* 큰 개발·신도시 — devmap 에 없거나 보강할 것(나머지는 devmap 그대로) */
 const AREAS = [
+  { id: 'sup_ugan', patch: true, stage: 'basic', stageSay: '지구계획 승인(2025.12)', stageSrc: 'nd_7districts_1230' },
+  { id: 'sup_bongdam3', patch: true, stage: 'basic', stageSay: '지구계획 승인(2025.12)', stageSrc: 'nd_7districts_1230' },
+  { id: 'sup_guwol2', patch: true, stage: 'basic', stageSay: '지구계획 승인(2025.12)', stageSrc: 'nd_7districts_1230' },
+  { id: 'sup_topyeong2', patch: true, stage: 'plan', stageSay: '지구 지정(2025.12) · 지구계획 승인 2027년 예정', stageSrc: 'nd_7districts_1230' },
+  { id: 'sup_daegok', patch: true, stage: 'plan', stageSay: '지구 지정 절차 완료(2026.9) · 지구계획 승인 2027년 하반기 예정', stageSrc: 'nd_daegok_0921', due: { y: 2029, say: '2029년 착공 목표(국토교통부 발표)', src: 'nd_daegok_0921' } },
+  { id: 'sup_ojeon', patch: true, stage: 'plan', stageSay: '지구 지정 절차 완료(2026.9) · 지구계획 승인 2027년 하반기 예정', stageSrc: 'nd_daegok_0921', due: { y: 2029, say: '2029년 착공 목표(국토교통부 발표)', src: 'nd_daegok_0921' } },
+  { id: 'sup_seoripul', patch: true, stage: 'plan', stageSay: '서리풀1지구 지구 지정·고시(2026.2.2)', stageSrc: 'nd_seoripul_0201', due: { y: 2029, say: '2029년 착공·분양 목표(국토교통부 발표)', src: 'nd_seoripul_0201' } },
+  { id: 'dev_suseo', patch: true, stage: 'plan', stageSay: '행정 절차는 마쳤지만 착공 전(2026.8 보도) — 당초 2022년 착공·2026년 준공 계획에서 늦어짐', stageSrc: 'mt_suseo_0802', risks: ['수서~광주선 주민 반대로 환경영향평가 공청회가 두 번 무산됐어요(2026.7.30) — 사업자는 2026년 안에 착공해야 한다고 밝혔다고 보도됐어요'], riskSrc: 'mt_suseo_0802' },
+  { id: 'sup_daejeo', patch: true, stage: 'basic', stageSay: '지구계획 승인(2026.06)', stageSrc: 'asiae_daejeo_0630' },
   { id: 'sup_gwacheon', patch: true, stage: 'basic', stageSay: '지구계획 승인(2024.08)', stageSrc: 'daum_gwacheon_0814', due: { y: 2029, say: '2028년 주택 착공·2029년 첫 분양 목표(국토교통부 지구계획 승인 때 발표)', src: 'daum_gwacheon_0814' }, risks: ['처음 목표(2026년 첫 입주)보다 늦어졌어요'] },
   { id: 'dev_yongin_semi', patch: true, stageSay: '계획 확정(2024.12) · 1공구 부지 조성 2026년 10월 착공 공식화(2026.9 발표)', stageSrc: 'ceo_yongin_0902', risks: ['기업(삼성전자)은 2029년 첫 팹 가동을 목표로 한다고 보도됐어요(2026.9.2) — 정부 공식 목표는 2030년이에요', '전력·용수 공급과 보상이 일정 변수예요'], riskSrc: 'ceo_yongin_0902' },
   { id: 'dev_seoul_arena', patch: true, due: { y: 2027, say: '2027년 6월 개관·6월 중순 첫 공연 목표(서울시장 발언, 2026.10.23)', src: 'tf_arena_1023' } },
   { id: 'sup_gyeyang', patch: true, due: { y: 2026, say: '2026년 12월 첫 입주 시작', src: 'mt_3rd_1028' }, risks: ['광역교통(주요 도로) 준공이 2031년으로 늦어졌어요(국토교통부 대광위 발표 보도 2026.10.28)'], atDong: ['28245|귤현동', '28245|동양동', '28245|박촌동'] },
-  { id: 'sup_wangsuk', patch: true, risks: ['철도 개통은 첫 입주보다 3~4년 늦을 것으로 보도됐어요(국토교통부 대광위 점검, 2026.10.28)'], riskSrc: 'mt_3rd_1028', atDong: ['41360|진건읍'] },
-  { id: 'sup_gyosan', patch: true, risks: ['철도 개통은 첫 입주보다 3~4년 늦을 것으로 보도됐어요(국토교통부 대광위 점검, 2026.10.28)'], riskSrc: 'mt_3rd_1028' }
+  { id: 'sup_wangsuk', patch: true, due: { y: 2028, say: '첫 본청약 단지(A-1·2블록) 2028년 8월 입주 예정(LH 입주자 모집 공고)', src: 'newsis_wangsuk_0723' }, risks: ['철도 개통은 첫 입주보다 3~4년 늦을 것으로 보도됐어요(국토교통부 대광위 점검, 2026.10.28)'], riskSrc: 'mt_3rd_1028', atDong: ['41360|진건읍'] },
+  { id: 'sup_gyosan', patch: true, due: { y: 2029, say: '첫 본청약 단지 2029년 6월 입주 예정(LH 본청약 공고)', src: 'newsis_gyosan_0331' }, risks: ['철도 개통은 첫 입주보다 3~4년 늦을 것으로 보도됐어요(국토교통부 대광위 점검, 2026.10.28)'], riskSrc: 'mt_3rd_1028' }
 ];
 /* 확인하지 못해 답에 쓰지 않는 것(이름이 나오면 '공식 확인 전'이라고만) */
 const UNVERIFIED = [

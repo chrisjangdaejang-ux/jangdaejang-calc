@@ -1,0 +1,273 @@
+{
+ "v": "2026-12-07",
+ "about": "내 비서 동네 구성 통계 10문항(engine #193·#194, 코디네이터 12/7). 숫자는 tools/fixtures/region-more.json(엔진 region_pulse.build_more 실제 출력)을 따로 나눠 구한 값. rs10 은 세금 질문을 동네 통계로 가로채지 않는지.",
+ "cases": [
+  {
+   "id": "rs01",
+   "cat": "1·2인 세대",
+   "q": "송파구 1·2인 가구 비중은?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "61\\.8%",
+     "2026년 11월"
+    ]
+   },
+   "call": {
+    "tool": "region_stats",
+    "args": {
+     "topic": "hh",
+     "region": "송파구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "cmp.me",
+     "lo": 61.8,
+     "hi": 61.9,
+     "ref": 61.85
+    }
+   ]
+  },
+  {
+   "id": "rs02",
+   "cat": "되묻기",
+   "q": "이 동네 집이 오래된 편이에요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "mention": [
+     "여쭤보는 이유"
+    ],
+    "ask": [
+     "region"
+    ]
+   }
+  },
+  {
+   "id": "rs03",
+   "cat": "노후 주택",
+   "q": "이 동네 집이 오래된 편이에요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "58\\.3%",
+     "2025년",
+     "재건축"
+    ],
+    "ask": [
+     "region"
+    ]
+   },
+   "then": [
+    "노원구"
+   ]
+  },
+  {
+   "id": "rs04",
+   "cat": "주택소유",
+   "q": "마포구 무주택 가구 비율 얼마나 돼요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "40\\.6%",
+     "무주택"
+    ]
+   },
+   "call": {
+    "tool": "region_stats",
+    "args": {
+     "topic": "own",
+     "region": "마포구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "cmp.me",
+     "lo": 40.5,
+     "hi": 40.6,
+     "ref": 40.57
+    }
+   ]
+  },
+  {
+   "id": "rs05",
+   "cat": "빈집",
+   "q": "부산 해운대구 빈집 많아요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "8\\.7%",
+     "빈집"
+    ]
+   }
+  },
+  {
+   "id": "rs06",
+   "cat": "통근·통학",
+   "q": "성남시 분당구 사람들 출퇴근 어디로 많이 해요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "45\\.0%",
+     "다른 시·도"
+    ]
+   },
+   "call": {
+    "tool": "region_stats",
+    "args": {
+     "topic": "com",
+     "region": "성남시 분당구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "cmp.me",
+     "lo": 44.9,
+     "hi": 45.1,
+     "ref": 45.0
+    }
+   ]
+  },
+  {
+   "id": "rs07",
+   "cat": "분양가",
+   "q": "서울 민간아파트 평균 분양가 얼마예요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "1,902만 원",
+     "흔들려요"
+    ]
+   },
+   "call": {
+    "tool": "region_stats",
+    "args": {
+     "topic": "bp",
+     "region": "서울"
+    }
+   },
+   "callExpect": [
+    {
+     "contains": "서울"
+    }
+   ]
+  },
+  {
+   "id": "rs08",
+   "cat": "1·2인 세대",
+   "q": "강남구 혼자 사는 세대 비중 알려줘",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "60\\.8%"
+    ]
+   }
+  },
+  {
+   "id": "rs09",
+   "cat": "노후 주택",
+   "q": "양천구 노후 주택 비율은?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "37\\.8%"
+    ]
+   }
+  },
+  {
+   "id": "rs10",
+   "cat": "가로채지 않기",
+   "q": "1인 가구면 생애최초 취득세 감면 돼요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "acq_tax",
+     "first_home",
+     "buy_cost",
+     "info",
+     "hy:switch",
+     "miss"
+    ]
+   }
+  }
+ ]
+}

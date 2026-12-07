@@ -40,6 +40,7 @@
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/watch.js?v=10"></script>
 <script src="../assets/region-core.js?v=3"></script>
+<script src="../assets/region-stats-core.js?v=1"></script>
 <script src="../assets/temp-core.js?v=1"></script>
 <script src="../assets/temp-view.js?v=2"></script>
 <script src="../assets/map-engine.js?v=3"></script>
@@ -229,6 +230,15 @@ body.reg .cmpbar{display:none}
 .rp-chart .tip{position:absolute;top:0;pointer-events:none;background:var(--text);color:#fff;font-size:12px;line-height:1.45;padding:4px 8px;border-radius:8px;white-space:nowrap;transform:translateX(-50%)}
 .rp-chart .tip[hidden]{display:none}
 .rp-gpast{margin:6px 0 0;font-size:13px;line-height:1.6;color:var(--sub2)}
+/* 동네 구성 통계(engine #193·#194): 핵심 숫자 하나 + 더 보기 */
+.rs-card{margin:10px 0 0;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--card,#fff)}
+.rs-card .rs-k{margin:0;font-size:13px;font-weight:700;color:var(--sub2)}
+.rs-card .rs-main{margin:2px 0 0;font-size:15px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rs-card .rs-main b{font-size:22px;font-weight:800}
+.rs-card .rs-sub{margin:2px 0 0;font-size:13px;color:var(--sub2);line-height:1.5}
+.rs-card details{margin:6px 0 0}.rs-card summary{cursor:pointer;font-size:14px;font-weight:700;min-height:44px;display:flex;align-items:center}
+.rs-card ul{margin:0;padding:0;list-style:none}.rs-card li{padding:6px 0;border-top:1px solid var(--line2);font-size:14px;line-height:1.5}
+.rs-card li b{font-weight:800;white-space:nowrap}.rs-card .rs-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.rs-card li small{display:block;color:var(--sub2);font-size:12px;margin-top:2px}.rs-card .rs-src{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--sub2)}
 .rp-badges{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}
 .rp-badges span{font-size:13.5px;font-weight:700;border-radius:999px;padding:4px 10px;background:#F1EDFF;color:#5B3BE0}
 .rp-rank{margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--line2)}
@@ -1115,6 +1125,7 @@ function renderReg(z, lv, bb, next){
 function regPanel(focus){
   const el = $('rpanel');
   if (S.mode !== 'reg' || !IX) { $('mwrap').classList.remove('rp-open'); if (!el.hidden) { el.hidden = true; el.innerHTML = ''; syncPanel(); } return; }
+  if (!REG.sd && REG.gu && IX.sgg[REG.gu]) REG.sd = (IX.sido.find(s => s.name === IX.sgg[REG.gu].sido) || {}).id || '';   /* 비서 링크 map/?m=reg&rg=구코드 */
   if (!REG.sd || !IX.sido.some(s => s.id === REG.sd)) REG.sd = (MAP && GEO && centerSido()) || 's00';
   regLoad([REG.sd]); regEV();
   const sd = IX.sido.find(s => s.id === REG.sd), RS = REGD[REG.sd] || {}, R = RS.d || null;
@@ -1139,6 +1150,7 @@ function regPanel(focus){
     <p class="rp-past">${tag}${pastTxt}</p>
     ${loading}
     ${cur ? regGu(cur, sd, R, ind) : ''}
+    <div id="rpLife"></div>
     <div id="rpTemp" hidden></div>
     <div class="rp-more">${regRank(rows, ind)}<p class="rp-src">${regSrc(ind, R, cur)}</p></div>`;
   el.hidden = false; el.classList.toggle('open', REG.open || wide); $('mwrap').classList.toggle('rp-open', REG.open && !wide);
@@ -1149,6 +1161,7 @@ function regPanel(focus){
   el.querySelectorAll('[data-fq]').forEach(b => b.onclick = () => { REG.freq = b.dataset.fq; if (REG.freq === 'w' && !['1y', '3y'].includes(REG.per)) REG.per = '1y'; regPanel(); legend(); render(); });
   el.querySelectorAll('[data-gu]').forEach(b => b.onclick = () => { REG.gu = b.dataset.gu; regPanel(true); render(); const c = GEO && GEO.sgg[REG.gu]; if (c && MAP && !C.inBox(MAP.bounds(), c[1], c[0], -0.1)) MAP.setView(c[1], c[0]); });
   if (cur && (REG.open || wide)) regCharts(cur, ind);
+  if (cur && window.JDJ_RSTAT) JDJ_RSTAT.card(cur.code, cur.name, esc).then(h => { const b = $('rpLife'); if (b && S.mode === 'reg' && REG.gu === cur.code) b.innerHTML = h; }).catch(() => {});   /* 동네 구성(1·2인 세대·노후 주택·무주택·빈집·통근, #193·#194) */
   if (cur && window.JDJ_TEMPV) JDJ_TEMPV.mini($('rpTemp'), cur.code, { track: 'temp_map' });   /* 이번 주 시장 온도(공개 temp/index.json — 다른 화면과 같은 숫자) */
   if (focus && (REG.open || wide)) { const h = el.querySelector('.rp-gu'); if (h) el.scrollTop = Math.max(0, h.offsetTop - 8); }
   syncPanel();
