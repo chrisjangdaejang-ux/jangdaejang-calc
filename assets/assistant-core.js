@@ -812,9 +812,11 @@
      카드마다 짧은 제목(short ≤ 22자) + 핵심 숫자 1개(num) + 나와의 관련 꼬리표(tag ≤ 12자)만 첫 화면에, 설명·주의·출처는 [더 보기] 안으로(화면이 그림) */
   const cut = (t, n) => { t = String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; };
   const NUM1 = /\d[\d,.]*\s*조(?:\s*\d[\d,]*\s*억)?(?:\s*원)?|\d[\d,.]*\s*(?:%p|%|만\s*\d*천?\s*(?:건|가구|세대)|천\s*(?:건|가구|세대)|건|가구|세대|억\s*\d*천?\s*만?\s*원?|억|만\s*원|곳|배)/;
+  function sdTag(t) { const x = /(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/.exec(String(t || '')); return x ? x[1] : ''; }
   function tagOf(m) {
     const w = String(m.why || '');
-    if (/직접 연결은 확인되지/.test(w)) return m.kind === 'hot' ? (/^전국/.test(w) ? '전국 이슈' : '다른 지역') : '전국 흐름';
+    /* 관심 지역과 관계없는 이슈: '다른 지역'(부정적·뜻 없음 — 대표 12/7 14:20) 대신 제목의 시·도 이름만, 없으면 꼬리표 없음 */
+    if (/직접 연결은 확인되지/.test(w)) return m.kind === 'hot' ? (/^전국/.test(w) ? '전국 이슈' : sdTag(m.head)) : '전국 흐름';
     let r = /내 집/.test(w) ? '내 집' : /가격대/.test(w) ? '비슷한 가격대' : /관심 단지/.test(w) ? '내 관심 단지' : /가점/.test(w) ? '내 청약 가점' : /일정/.test(w) ? '내 일정' : /물어보셨/.test(w) ? '최근 질문' : '';
     const a = /관심 지역 ([^\s이가]+?)(이|가)? (소식|거래|속한|있는)/.exec(w); if (!r && a) r = `관심 지역 ${a[1]}`;
     return r || (m.kind === 'tax' ? '내 관심 단지' : m.kind === 'today' || m.kind === 'trade' || m.kind === 'hi' || m.kind === 'rent' ? '내 관심' : m.kind === 'rate' ? '대출 이자' : '');
@@ -914,7 +916,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey };
+    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

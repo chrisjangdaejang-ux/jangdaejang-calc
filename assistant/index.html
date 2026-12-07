@@ -31,7 +31,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=19"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=15"></script>
+<script src="../assets/assistant-core.js?v=16"></script>
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=2"></script>
@@ -442,6 +442,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
   function nbHtml(m0, push, cont) { return row(nbBubble(m0, push), cont); }
   function nbBubble(m0, push) {
     var m = m0.short || !A.brief ? m0 : A.brief(Object.assign({}, m0));
+    if (m.tag === '다른 지역') m = Object.assign({}, m, { tag: A.sdTag ? A.sdTag(m.head) : '' });   // 예전에 저장된 '다른 지역' → 지역 이름만(없으면 꼬리표 없음)
     var k = KC[m.kind] || ['k-my', '소식'];
     if (m.tag === '자체 분석') k = ['k-my', '자체 분석'];
     if (m.ty === 'sim') k = ['k-deal', '비슷한 값']; else if (m.ty === 'wk') k = ['k-deal', '지난주'];
@@ -661,8 +662,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
     var a=log.querySelector('[data-mid="hello@'+TODAY+'"]');
     if(!a||a.querySelector('.hi0'))a=morningTarget(items.rows[0].id);
     if(!a)return false;
-    // 추가 소식 제목도 바로 보이게 하되, 개별 상세는 접힌 상태 유지.
-    items.rows.forEach(function(r){if(r.more){var el=morningTarget(r.id),d=el&&el.querySelector('details.more');if(d)d.open=true;}});
+    // '소식 n개 더 보기'는 처음엔 접힌 한 줄(대표 12/7 14:20 — 핵심만). 누르면 펼쳐져요.
     updateTodayTalk();
     var p=a.previousElementSibling;
     jump(p&&p.classList.contains('gday')?p:a);
@@ -915,19 +915,33 @@ body .top{background-color:#FFFFFF;color:#191F28}
     });
     if (moved.length) {
       var last = Math.max.apply(null, [+hl.at].concat(mine.map(function (r) { return +r.at; })));
-      var q = day.filter(function (r) { return r.qrow && +r.at > +hl.at; })[0];
+      var q = day.filter(function (r) { return r.qrow && (r !== hl && +r.at >= +hl.at); })[0];
       moved.forEach(function (r, i) { r.at = last + 1 + i; });
       if (q && +q.at <= last + moved.length) q.at = last + moved.length + 1;
       ch = 1;
     }
     /* ⑤ 예전 판이 아침 소식을 전부 펼쳐 저장한 날(말풍선 4개 이상, 접힌 묶음 없음): 앞 3개만 두고 나머지는 '소식 n개 더 보기' 하나로(핵심만 — 대표 12/7 09:10) */
-    var q0 = day.filter(function (r) { return r.qrow && +r.at > +hl.at; })[0];
-    var open = day.filter(function (r) { return r.am && !r.push && /^p:/.test(String(r.id)) && +r.at > +hl.at && (!q0 || +r.at < +q0.at); });
-    if (open.length > 3 && !day.some(function (r) { return r.more; }) && !day.some(function (r) { return r.who === 'me' && +r.at > +hl.at && (!q0 || +r.at < +q0.at); })) {
-      var rest = open.slice(3);
+    /* ⑤-1 같은 이야기를 다른 언론이 다르게 쓴 이슈('3만4천건'·'3.4만건'): 같은 숫자 값이면 앞의 것 하나만 */
+    var nv = function (t) { t = String(t || '').replace(/,/g, ''); var x = /^([\d.]+)(만)?([\d.]+)?(천)?(.*)$/.exec(t); if (!x || !x[1]) return ''; var v = +x[1] * (x[2] ? 1e4 : x[4] && !x[3] ? 1e3 : 1) + (x[3] ? +x[3] * (x[4] ? 1e3 : 1) : 0); return isFinite(v) && v > 0 ? v + '|' + x[5].trim() : ''; };
+    var seenN = {};
+    day.forEach(function (r) { if (r.gone || !r.am || r.am.kind !== 'hot' || (r === hl || +r.at < +hl.at)) return; var n0 = r.am.short || !A.brief ? r.am.num : A.brief(Object.assign({}, r.am)).num, k = /곳 보도/.test(n0 || '') ? '' : nv(n0); if (!k) return; k += '|' + (A.sdTag ? A.sdTag(r.am.head) : ''); if (seenN[k]) { r.gone = 1; ch = 1; } else seenN[k] = 1; });
+    var q0 = day.filter(function (r) { return r.qrow && (r !== hl && +r.at >= +hl.at); })[0];
+    var open = day.filter(function (r) { return !r.gone && r.am && !r.push && /^p:/.test(String(r.id)) && (r !== hl && +r.at >= +hl.at) && (!q0 || +r.at < +q0.at); });
+    if (open.length > 3 && !day.some(function (r) { return r.who === 'me' && (r !== hl && +r.at >= +hl.at) && (!q0 || +r.at < +q0.at); })) {
+      /* 이미 접힌 묶음이 있으면 그 안으로 합쳐 '더 보기' 한 줄만 */
+      var rest = open.slice(3), old = day.filter(function (r) { return r.more && (r !== hl && +r.at >= +hl.at) && (!q0 || +r.at < +q0.at); });
+      var mm = rest.map(function (r) { return r.am; }), ii = rest.map(function (r) { return r.id; });
+      old.forEach(function (r) { r.gone = 1; mm = mm.concat(r.more || []); ii = ii.concat(r.ids || []); });
       rest.forEach(function (r) { r.gone = 1; });
-      CHAT.push([{ who: 'bot', more: rest.map(function (r) { return r.am; }), ids: rest.map(function (r) { return r.id; }), id: 'more:' + rest.map(function (r) { return r.id; }).join(',').slice(0, 200), at: +open[2].at + 0.5 }]);
+      CHAT.push([{ who: 'bot', more: mm, ids: ii, id: 'more:' + ii.join(',').slice(0, 200), at: +open[2].at + 0.5 }]);
       ch = 1;
+    }
+    /* ⑥ 첫인사 숫자 = 보이는 말풍선 수 · 접힌 수(대표 12/7 14:20 — '7가지 골라 왔어요'인데 3개만 보임) */
+    var d2 = CHAT.log().filter(function (r) { return r && !r.gone && r.at && dk(r.at) === TODAY && (r !== hl && +r.at >= +hl.at) && (!q0 || +r.at < +q0.at); });
+    var nS = d2.filter(function (r) { return r.am; }).length, nM = d2.reduce(function (a, r) { return a + (r.more ? r.more.length : 0); }, 0);
+    if (nS && /소식 \d+가지 골라 왔어요/.test(hl.t || '')) {
+      var t2 = hl.t.replace(/소식 \d+가지 골라 왔어요( · 더 보기 \d+)?/, '소식 ' + nS + '가지 골라 왔어요' + (nM ? ' · 더 보기 ' + nM : ''));
+      if (t2 !== hl.t) { hl.t = t2; ch = 1; }
     }
     if (ch) { if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true); }
     return !!ch;

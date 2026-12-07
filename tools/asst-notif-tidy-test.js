@@ -10,7 +10,7 @@ const dk = t => new Date(+t + 9 * 3600e3).toISOString().slice(0, 10);
 const TODAY = '2026-12-07', t0 = Date.parse('2026-12-07T05:00:00Z');   // 월요일 14:00 KST
 function run(L) {
   const C = { log: () => L, sortByTime() { L.sort((a, b) => a.at - b.at); }, repaint() { C.rp = (C.rp || 0) + 1; }, push(rows) { rows.forEach(r => L.push(r)); } };
-  const f = new Function('CHAT', 'TODAY', 'dk', wkSrc + '\n' + tidySrc + '\nreturn { tidyToday, wkWord };')(C, TODAY, dk);
+  const f = new Function('CHAT', 'TODAY', 'dk', 'A', wkSrc + '\n' + tidySrc + '\nreturn { tidyToday, wkWord };')(C, TODAY, dk, require('../assets/assistant-core.js'));
   return { r: f.tidyToday(), f, C };
 }
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -38,12 +38,24 @@ L = [{ who: 'bot', hello: 1, v: 2, n: 7, id: 'hello@' + TODAY, t: '좋은 아침
   .concat([1, 2, 3, 4, 5, 6, 7].map(i => ({ who: 'bot', id: 'p:k' + i, at: t0 + i, am: { kind: 'hot', head: 'H' + i, short: 'H' + i } })));
 run(L);
 const vis = L.filter(r => !r.gone && (r.am || r.more));
+ok(/소식 3가지 골라 왔어요 · 더 보기 4$/.test(L.find(r => r.hello).t), '첫인사 숫자 = 보이는 3 · 더 보기 4: ' + L.find(r => r.hello).t);
 ok(vis.length === 4 && vis[3].more && vis[3].more.length === 4 && vis[3].ids.length === 4, '3개 + 소식 4개 더 보기');
+const L5 = L;
+// 같은 이야기 다른 기사('3만4천건'·'3.4만건', 같은 지역) → 하나
+L = [{ who: 'bot', hello: 1, v: 2, n: 2, id: 'hello@' + TODAY, t: '좋은 오후예요 오늘 눈여겨볼 소식 2가지 골라 왔어요', at: t0 },
+  { who: 'bot', id: 'p:s1', at: t0 + 1, am: { kind: 'hot', head: '서울 아파트 전세 갱신분 3만4천건', short: 'x', num: '3만4천건' } },
+  { who: 'bot', id: 'p:s2', at: t0 + 2, am: { kind: 'hot', head: '서울 전세 갱신 3.4만건', short: 'y', num: '3.4만건' } }];
+{ const C = { log: () => L, sortByTime() {}, repaint() {}, push(rows) { rows.forEach(r => L.push(r)); } };
+  new Function('CHAT', 'TODAY', 'dk', 'A', wkSrc + '\n' + tidySrc + '\nreturn tidyToday;')(C, TODAY, dk, require('../assets/assistant-core.js'))(); }
+ok(L[2].gone === 1 && !L[1].gone && /소식 1가지 골라 왔어요$/.test(L[0].t), '같은 이야기 하나로: ' + L[0].t);
 // 오늘 톡 수: 숨긴 줄 빼고 같은 제목은 한 번
 const teSrc = cut('  function todayEntries(', '  function updateTodayTalk(');
 const te = new Function('dk', teSrc + '\nreturn todayEntries;')(dk);
-ok(te(L, TODAY).count === 7, '오늘 톡 7개(숨긴 줄 중복 없이)');
+ok(te(L5, TODAY).count === 7, '오늘 톡 7개(숨긴 줄 중복 없이)');
 // 서비스 워커: 알림 클릭은 n=시각을 붙여 진짜 새로 불러오기
 ok(/searchParams\.set\('n'/.test(sw) && /function asstOpen\(/.test(sw) && /e\.waitUntil\(asstOpen\(/.test(sw), 'sw asstOpen n=');
 ok(/name="jdj-asst-v" content="3"/.test(h) && /visibilitychange/.test(h), '오래 둔 탭 새 판 확인');
+const AC = require('../assets/assistant-core.js');
+ok(AC.sdTag('경기도 “아파트 전세 매물 1년 새 33% 감소') === '경기' && AC.sdTag('서울 집값, 95주 만에') === '서울' && AC.sdTag('전세 갱신 늘어') === '', '꼬리표는 지역 이름만');
+ok(!/'다른 지역'\)/.test(fs.readFileSync(path.join(__dirname, '../assets/assistant-core.js'), 'utf8')), '다른 지역 꼬리표 없음');
 console.log('asst-notif-tidy: ' + n + ' checks passed');

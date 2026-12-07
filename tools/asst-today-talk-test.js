@@ -13,7 +13,7 @@ const U=new Function('dk','document','$','CHAT','TODAY','morningTarget','jump',s
 assert.equal(U.todayEntries(L,today).count,3);
 assert.ok(U.showTodayTalk());
 assert.equal(jumped,day);
-assert.equal(more.open,true);
+assert.equal(more.open,false);   // '소식 n개 더 보기'는 처음엔 접힌 한 줄(대표 12/7 14:20)
 assert.equal(badge.textContent,'오늘 톡 3개');
 assert.ok(h.indexOf('숫자 출처·저장 안내')<h.indexOf('</aside>'));
 assert.ok(!h.includes('<footer class="foot">'));
