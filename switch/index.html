@@ -331,6 +331,13 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 .taxf a{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:52px;border:1.5px solid var(--blue);color:var(--blue);border-radius:10px;text-decoration:none;font-weight:900;font-size:15px;padding:6px 4px;line-height:1.25}
 .taxf a small{font-size:12.5px;font-weight:500;color:var(--sub2)}
 @media(max-width:1023px){body.jtab-pad .toast{bottom:calc(82px + env(safe-area-inset-bottom))}}   /* 아래 탭 메뉴 위로 */
+/* 결과 먼저: 한 질문씩 입력 끝 [결과 보기] → 소개·입력 칸 접고 입력 요약 한 줄 + [조건 바꾸기] (engine #49 대표 12/6 화면 배열 원칙) */
+body.rtop .hero,body.rtop .swtabs,body.rtop .jas-top,body.rtop [data-wiz]{display:none}
+body.rtop .grid{grid-template-columns:minmax(0,1fr)}
+.rsum{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card,#fff);font-size:14.5px;color:var(--sub);line-height:1.45}
+.rsum span{flex:1;min-width:0}
+.rsum button{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.rsum[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
 <script src="../assets/tabbar.js?v=11" defer></script>
@@ -529,6 +536,7 @@ tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:900;font
 
     <!-- 결과 -->
     <div>
+      <div class="rsum" id="rSum" hidden><span id="rSumT"></span><button type="button" id="rEdit" data-track="switch_edit">조건 바꾸기</button></div>
       <div class="result rf-v">
         <div class="lbl">갈아탈 수 있는 최대 집값</div>
         <div class="big" id="maxP">-</div>
@@ -1480,6 +1488,23 @@ $('copyBtn').addEventListener('click',async()=>{
   try{ await navigator.clipboard.writeText(txt); toast('결과가 복사됐어요'); }catch(_){ toast('복사가 지원되지 않는 환경이에요'); }
 });
 
+/* 결과 먼저 보기: 입력 요약 한 줄(매도가·남은 대출·옮길 곳·보탤 현금·연소득·금리) + [조건 바꾸기] — 한 질문씩 입력을 끝까지 답했을 때만 */
+const SW_RT = {var:'변동형', mix:'혼합형', cyc:'주기형'};
+function sumUpd(){
+  if (!document.body.classList.contains('rtop')) return;
+  const sel = $('region'), rg = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent.replace(/\s*\(.*\)\s*$/,'').trim() : '';
+  const ol = num($('oldLoan').value), ex = num($('extra').value);
+  $('rSumT').textContent = ['매도가 ' + fmtW(num($('sale').value)), ol ? '남은 대출 ' + fmtW(ol) : '대출 없음', houses > 1 ? houses + '주택' : '', rg ? rg + '로' : '', ex ? '보탤 현금 ' + fmtW(ex) : '', '연소득 ' + fmtW(num($('income').value)), $('rate').value + '% ' + (SW_RT[rtype] || '')].filter(Boolean).join(' · ');
+}
+function showTop(on){
+  document.body.classList.toggle('rtop', !!on); $('rSum').hidden = !on;
+  if (on) { sumUpd(); scrollTo(0, 0); }
+  else { const f = document.querySelector('[data-wiz]'); scrollTo(0, Math.max(0, f.getBoundingClientRect().top + scrollY - 84)); const i = $('sale'); if (i) i.focus({ preventScroll: true }); }
+}
+$('rEdit').addEventListener('click', () => showTop(false));
+/* 마지막 [결과 보기]를 누르면 결과 먼저(입력 틀 파일은 그대로 — 끝난 뒤 상태만 봄) */
+document.querySelector('[data-wiz]').addEventListener('click', e => { const b = e.target.closest('.wiz-nav .next'); if (!b || b.textContent.trim() !== '결과 보기') return;
+  const box = document.querySelector('[data-wiz]'); setTimeout(() => { if (!box.classList.contains('wiz-on')) showTop(true); }, 0); }, true);
 $('saleDate').value=TODAY;
 setTermOptions(); autoAdj(); render();
 /* 공유받은 조건으로 보기(이 탭에서만): 지금 집(주소의 d·b)을 넣은 뒤 입력칸 → 버튼 순서로 채움 (assets/share.js) */
