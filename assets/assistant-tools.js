@@ -321,8 +321,8 @@
     } };
 
   /* 동네 구성 통계(engine #193·#194): 1·2인 세대 비중·노후 주택·무주택/다주택·빈집·통근·시도 평균 분양가 — assets/region-stats-core.js query 그대로 */
-  TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, bp 시·도 민간아파트 평균 분양가. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
-    args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'bp'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
+  TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, jacc 전세금반환보증 사고(건수·금액·사고율), bp 시·도 민간아파트 평균 분양가. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
+    args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'jacc', 'bp'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
     async run(a, E) {
       const RS = (E && E.RSTAT) || root.JDJ_RSTAT || req('./region-stats-core.js'); if (!RS) return { ok: false, why: 'nodata' };
       let code = a.code || '', name = '';

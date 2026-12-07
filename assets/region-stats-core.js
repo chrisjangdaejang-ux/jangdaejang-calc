@@ -21,6 +21,7 @@
     own: { t: '무주택·다주택 가구 비중', w: /(무주택|집\s*없는|집\s*없이|다주택|집\s*가진|집을\s*가진|주택\s*소유|자가\s*비율|집\s*있는\s*사람)/ },
     vac: { t: '빈집 비율', w: /(빈\s*집|미거주)/ },
     com: { t: '출퇴근·통학 지역', w: /(출퇴근|출근|통근|통학|직주\s*근접|어디로\s*출근|일하러)/ },
+    jacc: { t: '전세보증 사고', w: /(전세\s*(금|보증금)?\s*(반환\s*)?보증\s*사고|보증\s*사고|전세\s*사고|전세\s*사기\s*(많|얼마|몇|건))/ },
     bp: { t: '민간아파트 평균 분양가', w: /((평균|지역|시도|요즘|최근|민간)\s*(아파트\s*)?분양가|분양가\s*(평균|동향|추이|흐름|얼마나|수준))/ }
   };
   /* 세금·대출·청약 자격·특정 단지 분양가 계산은 다른 길(길잡이·청약)이 맡음 */
@@ -31,9 +32,9 @@
   function topicOf(text) {
     const t = String(text || ''); if (t.length < 3 || t.length > 200) return '';
     if (NOT.test(t)) return '';
-    for (const k of ['bp', 'vac', 'own', 'hh', 'age', 'com']) {
+    for (const k of ['bp', 'jacc', 'vac', 'own', 'hh', 'age', 'com']) {
       if (!TOPIC[k].w.test(t)) continue;
-      if (k === 'bp') return k;
+      if (k === 'bp' || k === 'jacc') return k;
       if (k === 'own' && !OWNQ.test(t)) continue;
       if (Q.test(t)) return k;
     }
@@ -59,7 +60,7 @@
     for (const [c, g] of Object.entries(D.gu)) { if (pre && c.slice(0, 2) !== pre) continue; const r = RATE[topic](g[topic]); if (r) { a += r[0]; b += r[1]; } }
     return b > 0 ? a / b * 100 : null;
   }
-  function srcOf(D, topic) { const s = (D.src || {})[topic] || {}; return { nm: s.nm || '', when: s.ym ? ymKo(s.ym) : s.y ? `${s.y}년` : '', got: s.got || '', url: s.url || '' }; }
+  function srcOf(D, topic) { const s = (D.src || {})[topic] || {}; return { nm: s.nm || '', when: s.ym ? ymKo(s.ym) : s.y ? `${s.y}년` : s.at ? `${s.at.slice(0, 4)}년 ${+s.at.slice(4, 6)}월` : '', got: s.got || '', url: s.url || '' }; }
 
   /** 한 시군구·주제 → { ok, value:{area, topic, main:{k,v}, nums, cmp, say}, asOf, src, assume } */
   async function query(a) {
@@ -78,6 +79,19 @@
         asOf: `${ymKo(ym)} 기준(주택도시보증공사 공표)`, src: [{ t: S.nm, url: S.url }], assume: ['분양 보증을 받은 민간아파트 평균이라 지역 안 단지마다 크게 달라요', '시·도 단위 숫자예요(시·군·구 숫자는 공표되지 않아요)'] };
     }
     if (!/^\d{5}$/.test(code)) return { ok: false, why: 'need', need: ['region'] };
+    if (topic === 'jacc') {
+      const j = D.gu[code] && D.gu[code].jacc; if (!j) return { ok: false, why: 'none', value: { area: name } };
+      const sj = D.sd && D.sd[sshort] && D.sd[sshort].jacc, at = ((D.src || {}).jacc || {}).at || '';
+      const when = at ? `${at.slice(0, 4)}년 ${+at.slice(4, 6)}월 ${+at.slice(6, 8)}일 공표 파일` : '공표 파일';
+      const eok = v => v == null ? '-' : v >= 1e8 ? `${(Math.round(v / 1e7) / 10).toLocaleString('ko-KR')}억 원` : `${n0(v / 1e4)}만 원`;
+      const nums = [{ k: '전세보증 사고', v: `${n0(j[0])}건`, s: `사고 금액 ${eok(j[1])}` }, { k: '사고율(공사 공표)', v: `${j[2]}%` }];
+      if (sj) nums.push({ k: `${sshort} 전체`, v: `${n0(sj[0])}건`, s: `사고율 ${sj[2]}%` });
+      const area = name || code;
+      return { ok: true, value: { area, topic, main: { k: '전세보증 사고', v: nums[0].v }, nums, cmp: { me: j[2], sido: sj ? sj[2] : null },
+        say: `주택도시보증공사가 낸 ${when} 기준으로 ${area}의 전세금반환보증 사고는 ${n0(j[0])}건(사고 금액 ${eok(j[1])}), 공사가 공표한 사고율은 ${j[2]}%예요${sj ? `(${sshort} 전체 ${n0(sj[0])}건 · ${sj[2]}%)` : ''}. 사고가 있었다고 그 동네 전세가 모두 위험하다는 뜻은 아니에요 — 계약 전에 등기부(근저당)·먼저 들어온 보증금·전세가율을 꼭 확인하세요.` },
+        asOf: `${when}${S.got ? ` · 집예보가 받은 날 ${S.got}` : ''}`, src: [{ t: S.nm || '주택도시보증공사 지역별 전세금반환보증 사고현황', url: S.url }],
+        assume: ['보증에 가입한 전세 계약만 세요(가입 안 한 계약의 사고는 빠져요)', '사고율의 정확한 정의는 주택도시보증공사 원문을 따라요'] };
+    }
     const g = D.gu[code] && D.gu[code][topic];
     if (!g || (topic !== 'vac' && !RATE[topic](g)) || (topic === 'vac' && g[0] == null)) return { ok: false, why: 'none', value: { area: name } };
     const r = RATE[topic](g), me = r ? pct(r[0], r[1]) : null, sa = avg(D, topic, pre), ka = avg(D, topic, '');
@@ -136,6 +150,7 @@
     const card = { head: `${v.area} ${TOPIC[topic].t}`, ex: v.say, nums: v.nums.slice(0, 4), asOf: r.asOf };
     const hy = { kind: 'card', tag: '동네 통계', head: card.head, nums: v.nums.slice(0, 4).map(x => ({ k: x.k, v: x.v, s: x.s })), asOf: [r.asOf], assume: r.assume, src: r.src };
     const links = [{ t: `${v.area} 지역 분석 보기`, href: code ? `map/?m=reg&rg=${code}` : 'map/?m=reg' }];
+    if (topic === 'jacc') links.push({ t: '내 전세 안전 점검하기', href: 'jeonse/safety/' });
     if (r.src[0] && r.src[0].url) links.push({ t: '공식 통계 원문', href: r.src[0].url, ext: 1 });
     return { topic, r, card, hy, say: v.say, links, code };
   }
@@ -146,7 +161,7 @@
     esc = esc || (s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]));
     const D = await load(); if (!D || !D.gu[code]) return '';
     const rows = [];
-    for (const topic of ['hh', 'age', 'own', 'vac', 'com']) {
+    for (const topic of ['hh', 'age', 'own', 'vac', 'com', 'jacc']) {
       const r = await query({ topic, code, name }); if (r && r.ok) rows.push(r);
     }
     const bp = await query({ topic: 'bp', code });

@@ -1,6 +1,6 @@
 {
  "v": "2026-12-07",
- "about": "내 비서 동네 구성 통계 10문항(engine #193·#194, 코디네이터 12/7). 숫자는 tools/fixtures/region-more.json(엔진 region_pulse.build_more 실제 출력)을 따로 나눠 구한 값. rs10 은 세금 질문을 동네 통계로 가로채지 않는지.",
+ "about": "내 비서 동네 구성 통계 11문항(engine #193·#194, 코디네이터 12/7). 숫자는 tools/fixtures/region-more.json(엔진 region_pulse.build_more 실제 출력)을 따로 나눠 구한 값. rs10 은 세금 질문을 동네 통계로 가로채지 않는지.",
  "cases": [
   {
    "id": "rs01",
@@ -268,6 +268,43 @@
      "miss"
     ]
    }
+  },
+  {
+   "id": "rs11",
+   "cat": "전세보증 사고",
+   "q": "강서구 전세보증 사고 몇 건이에요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "region_stats"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "mention": [
+     "(^|[^\\d,])44건",
+     "1\\.6%",
+     "등기부"
+    ]
+   },
+   "call": {
+    "tool": "region_stats",
+    "args": {
+     "topic": "jacc",
+     "region": "강서구"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "cmp.me",
+     "lo": 1.6,
+     "hi": 1.6,
+     "ref": 1.6
+    }
+   ]
   }
  ]
 }

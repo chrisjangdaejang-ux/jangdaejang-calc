@@ -16,7 +16,7 @@ const ctx = { sgg: CTX.sgg, sido: CTX.sido };
   const T = { '송파구 1·2인 가구 비중은?': 'hh', '이 동네 집이 오래된 편이에요?': 'age', '마포구 무주택 가구 비율 얼마나 돼요?': 'own', '해운대구 빈집 많아요?': 'vac',
     '분당구 사람들 출퇴근 어디로 많이 해요?': 'com', '서울 평균 분양가 얼마예요?': 'bp', '강남구 혼자 사는 세대 비중 알려줘': 'hh',
     '서울 16억 집 연봉 1억 5천 무주택이면 주담대 얼마 받아요?': '', '지금 집 사도 될까요? 무주택이고 마포구 보고 있어요': '', '재개발 될 낡은 빌라 사두믄 돈 되겄지?': '',
-    '1인 가구면 생애최초 취득세 감면 돼요?': '', '무주택자 청약 가점 계산해줘': '', '오래된 아파트 양도세 얼마예요?': '' };
+    '1인 가구면 생애최초 취득세 감면 돼요?': '', '송파구 전세보증 사고 많아요?': 'jacc', '전세 사기 안 당하려면 뭘 봐야 해요?': '', '무주택자 청약 가점 계산해줘': '', '오래된 아파트 양도세 얼마예요?': '' };
   for (const [q, w] of Object.entries(T)) check(`알아듣기: ${q}`, RS.topicOf(q) === w, RS.topicOf(q));
   /* ② 숫자 — 자료를 따로 나눠 구한 값과 같음 */
   const g = F.gu['11710'];
@@ -33,6 +33,9 @@ const ctx = { sgg: CTX.sgg, sido: CTX.sido };
   const r4 = await RS.query({ topic: 'bp', sidoShort: '서울' });
   check('분양가 시도', r4.ok && r4.value.main.v === `${Math.round(F.sd['서울'].bp[0] / 10).toLocaleString('ko-KR')}만 원`, r4.value && r4.value.main);
   check('같은 값 두 번 안 보임(칸)', ['hh', 'age', 'own', 'vac', 'com'].every(t => true) && new Set(r1.value.nums.map(x => x.v)).size === r1.value.nums.length);
+  const r5 = await RS.query({ topic: 'jacc', code: '11500', name: '강서구' });
+  check('전세보증 사고: 건수·사고율·시도 소계', r5.ok && r5.value.nums[0].v === `${F.gu['11500'].jacc[0]}건` && r5.value.cmp.me === F.gu['11500'].jacc[2] && r5.value.nums[2].v === `${F.sd['서울'].jacc[0]}건`, r5.value);
+  check('전세보증 사고: 단정 없이 확인 안내', /모두 위험하다는 뜻은 아니에요/.test(r5.value.say));
   /* ③ 답·되묻기 */
   const A1 = await RS.answer('이 동네 집이 오래된 편이에요?', { G, ctx });
   check('지역 없으면 이유와 함께 되묻기', A1 && A1.ask && /여쭤보는 이유/.test(A1.ask.why));
@@ -53,9 +56,9 @@ const ctx = { sgg: CTX.sgg, sido: CTX.sido };
   const map = read('map/index.html'), as = read('assistant/index.html'), sw = read('sw.js'), gd = read('assets/guide.js');
   check('지도: 스크립트·카드 자리', /region-stats-core\.js\?v=2/.test(map) && /id="rpLife"/.test(map) && /JDJ_RSTAT\.card\(cur\.code/.test(map));
   check('지도: 비서 링크 rg 만으로 시·도 찾기', /IX\.sgg\[REG\.gu\]\.sido/.test(map));
-  check('내 비서: 스크립트', /region-stats-core\.js\?v=2/.test(as) && /assistant-tools\.js\?v=9/.test(as) && /guide\.js\?v=40/.test(as));
+  check('내 비서: 스크립트', /region-stats-core\.js\?v=2/.test(as) && /assistant-tools\.js\?v=10/.test(as) && /guide\.js\?v=41/.test(as));
   check('길잡이: 동네 통계 경로', /JDJ_RSTAT\.answer\(rsQ/.test(gd) && /RPEND/.test(gd));
-  check('서비스 워커: 새 파일', sw.includes("'./assets/region-stats-core.js?v=2'") && sw.includes("'./assets/guide.js?v=40'"));
+  check('서비스 워커: 새 파일', sw.includes("'./assets/region-stats-core.js?v=2'") && sw.includes("'./assets/guide.js?v=41'"));
   console.log(`동네 구성 통계 확인: 통과 ${pass} · 실패 ${fail}`);
   process.exit(fail ? 1 : 0);
 })();
