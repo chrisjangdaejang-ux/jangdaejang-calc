@@ -386,6 +386,13 @@ html body.gchat-on .jtab{display:flex!important}
           <button type="button" class="btn ghost" id="pushOff" hidden>휴대폰 알림 끄기</button>
         </div>
         <p class="smsg" id="pushMsg" role="status"></p>
+        <details id="ownerTestPair" hidden>
+          <summary>시험 발송 기기 등록 정보</summary>
+          <p class="hint">운영자용: 이 번호를 서버의 시험 기기 설정에만 입력해 주세요. 채팅이나 공개 게시판에 올리지 마세요. 번호는 알림 주소나 비밀키가 아닙니다.</p>
+          <input id="ownerTestId" type="text" readonly aria-label="이 휴대폰의 시험 기기 등록 번호" style="width:100%;font:inherit;box-sizing:border-box" autocomplete="off">
+          <button type="button" class="btn ghost" id="ownerTestCopy">기기 번호 복사</button>
+          <p class="smsg" id="ownerTestCopyMsg" role="status"></p>
+        </details>
         <p class="hint">알림에는 내용을 담아 보내지 않아요. 알림 서버는 '새 소식이 있어요'라는 신호만 보내고, 알림 문장은 이 휴대폰이 공개 자료와 이 휴대폰에 저장된 관심 정보로 직접 만들어요.</p>
         <p class="hint">같은 소식을 메일로도 받고 싶으면(원하는 분만) <a id="mailLink" href="#">메일로도 받기</a></p>
       </section>
@@ -933,9 +940,12 @@ html body.gchat-on .jtab{display:flex!important}
     $('iosTip').hidden = !(s.ios && !s.standalone);
     $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
     $('pushOn').hidden = s.on || !on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
+    var id=''; if(preview()&&s.on)try{var p=JSON.parse(LSO.getItem(PUSH.STORE)||'null');if(p&&/^[a-f0-9]{32}$/.test(String(p.id||'')))id=String(p.id);}catch(e){}
+    $('ownerTestPair').hidden=!id; $('ownerTestId').value=id;
   }
   $('pushOn').addEventListener('click', function () { $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
   $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
+  $('ownerTestCopy').addEventListener('click',function(){var x=$('ownerTestId');if(!x.value)return;x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){$('ownerTestCopyMsg').textContent='복사했어요.';},function(){$('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});else $('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});
   $('pushTest').addEventListener('click', function () {
     // 이 기기에서만 기존 알림 권한으로 시험한다. 동일 소식의 대화 복제나 전체 사용자 발송 금지.
     refresh().then(function(){
