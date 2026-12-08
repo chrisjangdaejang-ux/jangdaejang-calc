@@ -972,7 +972,7 @@
       { t: '신고는 증여일이 속한 달 말일부터 3개월 안에 해야 3% 신고세액공제를 받아요.', ok: true, src: 'gift53' }
     ];
     return {
-      head: g1 ? `시가 ${won(a.value)}을 ${gn}명에게 나눠 증여하면 증여세 합계 ${wonW(g1.tax * gn)}(한 명당 ${wonW(g1.tax)})${ga ? ` + 취득세 ${wonW(ga.total)}` : ''}예요` : `지금 시가 ${won(a.value)}로 증여하면 증여세 ${wonW(g.tax)}${ga ? ` + 취득세 ${wonW(ga.total)}` : ''}예요`,
+      head: g1 ? `시가 ${won(a.value)}을 ${gn}명에게 나눠 증여하면 증여세 합계 ${wonW(g1.tax * gn)}(한 명당 ${wonW(g1.tax)})${ga ? ` + 취득세 ${wonW(ga.total)}` : ''}이에요` : `지금 시가 ${won(a.value)}로 증여하면 증여세 ${wonW(g.tax)}${ga ? ` + 취득세 ${wonW(ga.total)}` : ''}예요`,
       nums, info,
       warn: ['언제 증여할지는 세금만이 아니라 받는 분의 주택 수(청약·대출·양도세)에도 영향을 줘요.', '증여 시기·평가 방법·부담부증여 여부에 따라 세금이 크게 달라져요. 결정 전에 세무사에게 꼭 확인받아 주세요.'],
       note: `${g.relText}${gn > 1 ? ` ${gn}명(똑같이 나눔)` : ''} · 시가 ${won(a.value)}${a.pub ? ` · 공시가격 ${won(a.pub)}` : ''}${debt ? ` · 넘겨받는 빚 ${wonW(debt)}` : ''}${a.prior ? ` · 10년 안 받은 증여 ${won(a.prior)}` : ''} — 이 기기에서만 계산했어요`,
