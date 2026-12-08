@@ -1,0 +1,28 @@
+name: 대표 전용 시험 톡
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: read
+concurrency:
+  group: jdj-owner-test-push
+  cancel-in-progress: false
+jobs:
+  owner_test:
+    if: github.ref == 'refs/heads/main' && github.actor == 'chrisjangdaejang-ux'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --ignore-scripts --no-save web-push@3.6.7
+      - run: node tools/push-owner-test.js
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
