@@ -1,0 +1,44 @@
+/* #234: synthetic data only; no network or real sends. node tools/push-owner-test-test.js */
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'agent-backend.gs'),'utf8');
+const p0=src.indexOf('function ownerTestPlan('),p1=src.indexOf('function ownerTestLedger(',p0);
+const hosts=src.split('\n').find(x=>x.startsWith('const PUSH_HOSTS = '));
+const plan=new Function(hosts+'\n'+src.slice(p0,p1)+'\nreturn ownerTestPlan;')();
+const W=require('./push-owner-test.js');
+const now=Date.parse('2026-12-08T10:00:00+09:00'),day='2026-12-08',id='a'.repeat(32),sha='b'.repeat(40),req={request:'123-1',sha,at:now},cfg={enabled:'1',id};
+const rows=[['k'+id,'https://fcm.googleapis.com/fake-test',1],['k'+'c'.repeat(32),'https://fcm.googleapis.com/another-fake',1]];
+async function test(){
+const f=(b=req,c=cfg,r=rows,l=[])=>plan(b,c,r,l,now,day);
+assert.equal(f().item.e,rows[0][1]);
+assert.equal(f(req,{...cfg,enabled:'0'}).err,'test_disabled');
+assert.equal(f(req,{...cfg,id:''}).err,'test_device_unconfigured');
+assert.equal(f(req,{...cfg,id:'d'.repeat(32)}).err,'device_not_unique_or_inactive');
+assert.equal(f(req,cfg,[rows[0],rows[0]]).err,'device_not_unique_or_inactive');
+assert.equal(f(req,cfg,[[rows[0][0],rows[0][1],0]]).err,'device_not_unique_or_inactive');
+assert.equal(f(req,cfg,[[rows[0][0],'https://example.com/x',1]]).err,'invalid_device');
+assert.equal(f({...req,at:now-301000}).err,'invalid_request');
+assert.equal(f({...req,sha:'main'}).err,'invalid_request');
+assert.equal(f(req,cfg,rows,null).err,'ledger_invalid');
+assert.equal(f(req,cfg,rows,[{request:req.request,at:now-100000,day}]).err,'duplicate');
+assert.equal(f(req,cfg,rows,[{request:'1-1',at:now-1000,day}]).err,'test_limit');
+assert.equal(f(req,cfg,rows,Array.from({length:5},(_,i)=>({request:i+'-1',at:now-100000-i,day}))).err,'test_limit');
+assert.equal(W.deploymentOK({sha},{status:'built',commit:sha}),true);
+assert.equal(W.deploymentOK({sha},{status:'building',commit:sha}),false);
+assert.equal(W.deploymentOK({sha},{status:'built',commit:'c'.repeat(40)}),false);
+const json=async x=>x==='commits/main'?{sha}:{status:'built',commit:sha};
+assert.equal(await W.verifyDeployment(json,async()=>'<same>'),sha);
+assert.equal(await W.verifyDeployment(json,async x=>x.includes('githubusercontent')?'raw':'stale'),null);
+let sent=0,claimed=0,done=0;
+const o={sha,request:req.request,qa:{date:day,mode:'normal'},now:()=>now,claim:async()=>{claimed++;return f();},send:async()=>{sent++;return {statusCode:201}},done:async()=>{done++;return {ok:true}}};
+assert.deepEqual(await W.run(o),{status:'accepted',recorded:true});
+assert.deepEqual([sent,claimed,done],[1,1,1]);
+assert.equal((await W.run({...o,qa:{date:day,mode:'hold'}})).status,'qa_blocked');
+assert.equal((await W.run({...o,claim:async()=>({ok:false,err:'test_disabled'})})).status,'not_claimed');
+assert.equal((await W.run({...o,claim:async()=>({ok:true,item:{e:'https://example.com/x'}})})).status,'invalid_target');
+assert.equal(sent,1);
+assert.equal((await W.run({...o,send:async()=>{throw Error('uncertain')}})).status,'unknown');
+assert.ok(src.includes("if (b.action === 'pushTestClaim' || b.action === 'pushTestDone') return pushTok(b) ?"));
+console.log('대표 전용 시험 발송: 26 checks passed (mock only)');
+}
+test().catch(e=>{console.error(e);process.exitCode=1});
