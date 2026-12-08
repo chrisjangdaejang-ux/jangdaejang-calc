@@ -410,6 +410,9 @@
     const S = files.struct && files.struct.u ? files.struct : null;
     for (const r of rows) {
       r.st = S ? (S.u[r.key] || S.u[`${r.dong}|${r.jibun}|`] || null) : null; r.stAt = S ? S.at || '' : '';
+      /* 단지 칸 b: 세대당 주차(K-apt 공식 등록 또는 건축물대장 총괄표제부 총주차대수 ÷ 세대수 — 출처 칸 src.park_hh). K-apt 단지 시설(fac)에 없을 때만 채워요 */
+      const sb = S && S.b ? (S.b[r.key] || null) : null;
+      if (sb && r.park == null && sb.park_hh != null && +sb.park_hh > 0) { r.park = +sb.park_hh; r.parkAt = S.at || ''; r.parkSrc = sb.src && sb.src.park_hh === 'hub' ? '건축물대장' : 'K-apt'; }
       r.href = r.kind === 'apt' ? `mine/?d=${encodeURIComponent([gu, r.dong, r.jibun || '', r.name].join('|'))}&from=hq` : r.kind === 'villa' ? `mine/?t=v&vg=${gu}&vb=${encodeURIComponent([r.dong, r.jibun, r.raw].join('|'))}&from=hq` : `mine/?t=o&og=${gu}&ob=${encodeURIComponent([r.dong, r.jibun].join('|'))}&from=hq`;
     }
     return rows;
@@ -690,7 +693,8 @@
       const tx = `${regionLabel(S.Q.region, 1)} 실거래 자료를 지금 불러오지 못했어요(0곳이라는 뜻이 아니에요). 잠시 뒤 다시 물어봐 주세요 — 말씀하신 조건(${chips(S.Q).join(' · ')})은 그대로 기억해 둘게요.`;
       return { S, msgs: [{ hy: { kind: 'ai', t: tx }, t: tx }], handled: true };
     }
-    const structOn = rows.some(r => r.st);
+    /* 방·욕실·특화 값이 하나라도 확인된 구조 자료가 있을 때만 '자료 있음' — 타입 목록만 있고 값이 모두 미확인(null)이면 '자료 없음'과 같게 말해요 */
+    const structOn = rows.some(r => (Array.isArray(r.st) ? r.st : r.st ? [r.st] : []).some(s => s && (s.rooms != null || s.baths != null || s.terr != null || s.gard != null)));
     const E2 = Object.assign({}, env, { structOn, toYm: env.toYm || '' });
     const R = search(S.Q, rows, E2);
     S.R = { ok: R.ok.length, unk: R.unk.length, no: R.no.length, total: R.total };

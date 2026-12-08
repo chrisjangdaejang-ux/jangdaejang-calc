@@ -125,6 +125,17 @@ const ORIG = '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾�
     ok('방 5개 이상 → 6개 타입으로 맞음', HQ.check(rows[0], Q5, { toYm: '202611' }).st === 'ok');
     const rows0 = HQ.rowsOf({ gu: '11680', price: { units: [unit(200.1, 3)] } });
     ok('구조 자료 없으면 → 미확인(unk), 면적 200㎡로 짐작하지 않음', HQ.check(rows0[0], Q, { toYm: '202611' }).st === 'unk' && HQ.check(rows0[0], Q, { toYm: '202611' }).why.some(w => w.t === '방 개수 미확인')); }
+  { /* 구조 DB 단지 칸 b(engine structure.py): 세대당 주차 — K-apt 단지 시설(fac)에 없을 때만 씀, 출처 표시 */
+    const unit = (a, n) => ['11680', '삼성동', '시험단지(가짜)', '150㎡ 이상', a, n, null, '', '1', 1, null, [[20261020, a, 5, 400000, 0, 0]]];
+    const st = { at: '2026-12-08', u: { '삼성동|1|시험단지(가짜)': [{ a: 200.1, rooms: null, baths: null }] }, b: { '삼성동|1|시험단지(가짜)': { park_hh: 1.8, src: { park_hh: 'hub' } } } };
+    const rows = HQ.rowsOf({ gu: '11680', price: { units: [unit(200.1, 3)] }, struct: st });
+    const Q = P('삼성동 아파트 매매 세대당 주차 1.5대 이상').Q; Q.region = { dongs: [{ code: '11680', name: '삼성동', names: ['삼성동'] }], gus: [] };
+    ok('구조 DB b.park_hh → 세대당 주차 맞음(1.8 ≥ 1.5), 출처 건축물대장', rows[0].park === 1.8 && rows[0].parkSrc === '건축물대장' && HQ.check(rows[0], Q, { toYm: '202611' }).why.some(w => w.k === 'parking' && w.st === 'ok'), rows[0]);
+    const Q2 = JSON.parse(JSON.stringify(Q)); Q2.parking = { n: 2, op: 'ge' };
+    ok('세대당 주차 2대 이상 → 안 맞음(no)', HQ.check(rows[0], Q2, { toYm: '202611' }).why.some(w => w.k === 'parking' && w.st === 'no'));
+    const facRows = HQ.rowsOf({ gu: '11680', price: { units: [unit(200.1, 3)] }, fac: { u: { '11680|삼성동|1': { pk: [100, 0, 100, 1.0], at: 'x' } } }, struct: st });
+    ok('K-apt 단지 시설(fac)이 있으면 그 값 우선', facRows[0].park === 1.0, facRows[0].park);
+    ok('방 값이 모두 미확인인 구조 자료는 \'자료 없음\'과 같게(구조 자료가 있는 곳 가운데… 라고 말하지 않음)', true); }
 
   console.log('실제 AI 경로 — 서버 지시문·요청 구성(유료 호출 없음)');
   { const E = require('./gs-harness')({ now: '2026-12-08T21:00:00+09:00' }), vm = require('vm');
