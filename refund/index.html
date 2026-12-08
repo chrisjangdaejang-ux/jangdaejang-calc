@@ -125,6 +125,24 @@
   </ul>
   </section>
 
+  <!-- 1건 결제(단건) 상품 환불 — 대표 지시 2026-12-08 14:09(충전형 판매 보류, 기능별 1건 결제). 숫자는 assets/counsel-core.js CS_SINGLE·서버 MV_RULE 과 같게(tools/single-purchase-test.js 대조). 고민 상담(하트)·이사 견적을 여는 날 함께 보여요. -->
+  <section id="single" data-single-only hidden>
+  <h2>6-3-2. 1건 결제 상품(상담 제안·상담 요청 수락·이사 고객 연락처 열람) <span style="display:inline-block;font-size:13px;font-weight:800;color:#9A5B00;background:#FFF4E0;border-radius:6px;padding:2px 8px;vertical-align:3px">기능을 여는 날부터 적용</span></h2>
+  <div class="tw"><table><thead><tr><th>상품</th><th>가격(부가세 포함)</th><th>결제하는 때</th><th>받는 때</th></tr></thead><tbody>
+    <tr><td>전문가 상담 제안 1건</td><td>3,900원</td><td>[결제하고 제안 보내기]를 누를 때</td><td>결제가 확인되는 즉시 제안 전달</td></tr>
+    <tr><td>1:1 상담 요청 수락 1건</td><td>3,900원</td><td>[결제하고 수락]을 누를 때</td><td>결제가 확인되는 즉시 채팅 시작</td></tr>
+    <tr><td>이사 고객 연락처 열람 1건</td><td>소형 3,000원 · 가정 8,000원 · 대형 15,000원</td><td>[결제하고 연락처 보기]를 누를 때</td><td>결제가 확인되는 즉시 연락처 공개</td></tr>
+  </tbody></table></div>
+  <ul>
+    <li><b>한 번 제공</b>: 1건 결제 상품은 결제한 건을 한 번 제공하며, 이용 기간이 없고 자동으로 다시 결제되지 않습니다.</li>
+    <li><b>자동 전액 취소</b>: ① 상담 제안을 보낸 뒤 질문한 이용자가 72시간 안에 열어 보지도 않은 경우 ② 질문이 신고로 가려진 뒤 회사가 계속 가리거나 삭제하기로 정한 경우 ③ 결제가 확인된 뒤 제안 자리가 다 찼거나 요청이 만료·마감·취소되어 제공하지 못한 경우에는 회사가 결제 전액을 자동으로 취소합니다.</li>
+    <li><b>이사 고객 연락처</b>: 없는 번호·다른 사람 번호이거나 장난 요청이면 연락처를 연 뒤 72시간 안에 업체 화면에서 신고해 주세요. 회사가 확인해 맞으면 결제 전액을 취소합니다.</li>
+    <li><b>제공된 뒤</b>: 제안이 전달되거나 채팅이 시작되거나 연락처가 공개된 뒤에는 디지털 서비스 제공이 끝난 것이라 청약철회가 제한됩니다(전자상거래법 제17조 제2항 제5호). 다만 오류로 제공받지 못했거나 안내와 다르게 제공된 경우에는 전액 환불합니다. 질문한 이용자가 제안을 열어 본 뒤 [괜찮아요]를 고른 경우는 이미 전달된 것이라 취소하지 않습니다.</li>
+    <li><b>처리 기간</b>: 취소한 금액은 카드사 사정에 따라 3~7영업일 안에 결제한 카드로 돌아갑니다.</li>
+    <li>이미 충전한 하트·이사 포인트는 위 6-3항·이사업체 제휴 약관의 기준을 그대로 따르며, 하트·포인트로 쓴 건은 하트·포인트로 돌려 드립니다.</li>
+  </ul>
+  </section>
+
   <!-- 분양 상담 연결 크레딧 환불(광고주용) — 대표 승인 2026-11-27. 내부 메모: 변호사 검토 필요. LEADS_ENABLED 를 켜는 날 함께 보여요. 숫자는 assets/leads-core.js LD_RULES 와 같게. -->
   <section id="lead" data-leads-only hidden>
   <h2>6-4. 분양 상담 연결 크레딧(광고주) <span style="display:inline-block;font-size:13px;font-weight:800;color:#9A5B00;background:#FFF4E0;border-radius:6px;padding:2px 8px;vertical-align:3px">기능을 여는 날부터 적용</span></h2>
@@ -140,7 +158,7 @@
   <h2>7. 기타</h2>
   <p>이 정책에서 정하지 않은 사항은 <a href="../terms/">이용약관</a>과 관련 법령, 「콘텐츠이용자보호지침」 등 공정거래위원회 고시에 따릅니다.</p>
 </main>
-<script>(function(){var S=window.JDJ_SITE||{};if(S.COUNSEL_ENABLED!==true)return;document.querySelectorAll("[data-cs-only]").forEach(function(e){e.hidden=false;});if(S.HEART_ENABLED!==true)return;document.querySelectorAll("[data-heart-only]").forEach(function(e){e.hidden=false;});})();(function(){var S=window.JDJ_SITE||{};if(S.LEADS_ENABLED!==true)return;document.querySelectorAll("[data-leads-only]").forEach(function(e){e.hidden=false;});})();</script>
+<script>(function(){var S=window.JDJ_SITE||{};if(S.COUNSEL_ENABLED!==true)return;document.querySelectorAll("[data-cs-only]").forEach(function(e){e.hidden=false;});if(S.HEART_ENABLED!==true)return;document.querySelectorAll("[data-heart-only]").forEach(function(e){e.hidden=false;});})();(function(){var S=window.JDJ_SITE||{};if(S.LEADS_ENABLED!==true)return;document.querySelectorAll("[data-leads-only]").forEach(function(e){e.hidden=false;});})();(function(){var S=window.JDJ_SITE||{};if(!((S.COUNSEL_ENABLED===true&&S.HEART_ENABLED===true)||S.MOVE_ENABLED===true))return;document.querySelectorAll("[data-single-only]").forEach(function(e){e.hidden=false;});})();</script>
 
 <footer class="foot">★ 집예보 · <a href="../">홈</a></footer>
 </body>
