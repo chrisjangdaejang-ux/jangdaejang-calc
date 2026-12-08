@@ -2,10 +2,15 @@
    ─────────────────────────────────────────────────────────────
    ★ 결제대행사(PG)는 NHN KCP 하나만 써요(대표 결정 2026-12-08 12:40 — 다른 결제대행사는 쓰지 않음). 리포트·광고·제휴·하트·충전 모두 같은 길.
      - PG        : 결제대행사 이름(화면·바닥글 표기와 같게).
-     - PG_READY  : NHN KCP 결제창 연결이 끝났는지. 연결 전(false)에는 JDJ_PAY.open() 이 늘 '준비 중' 안내로 끝나요(결제창·청구 없음).
-     - TEST_MODE : true 이면 화면 위에 '테스트 결제 · 실제 청구 없음' 배지를 보여 줘요. 실제 결제 시작 때 false.
+     - PG_READY  : 화면 기본값(false). 실제로 결제창을 열 수 있는지는 서버 kcpConfig 가 알려 줘요(사이트 코드·인증서가 서버 스크립트 속성에 들어가고
+                   판매(KCP_LIVE_OPEN + PAID_OPEN) 또는 카드사 심사 모드(KCP_REVIEW_OPEN + 이 화면 config PAY_REVIEW)가 켜졌을 때만 ready).
+                   준비 전에는 JDJ_PAY.open() 이 늘 '준비 중' 안내로 끝나요(결제창·청구 없음).
+     - 카드 결제를 붙인 상품: 프리미엄 리포트(open 의 opt.kind = 'report'). 그 밖의 상품은 kind 가 없어 '준비 중'.
+     - TEST_MODE : true 이면 화면 위에 '테스트 결제 · 실제 청구 없음' 배지. 서버가 운영 결제창을 열어 두면(ready·운영 서버) 배지를 떼요.
      실제 판매는 assets/config.js PAID_OPEN 과 서버 tools/agent-backend.gs PAID_OPEN 이 둘 다 켜져야 해요(지금은 둘 다 false).
-     KCP 사이트 코드·인증서 같은 비밀값은 이 파일에 넣지 않아요(서버 스크립트 속성에만).
+     KCP 사이트 코드·인증서·개인키 같은 비밀값은 이 파일에 넣지 않아요(서버 스크립트 속성에만).
+   NHN KCP 표준결제(공식 개발자센터 문서): PC = kcp_spay_hub.js 의 KCP_Pay_Execute_Web(양식) → m_Completepayment 로 인증 결과(enc_data·enc_info·tran_cd)
+     → 서버 kcpApprove(승인 API) → 완료 화면(confirmPayment). 모바일 = 서버 kcpRegister(거래등록) → 결제창(PayUrl)으로 이동 → KCP 가 서버(Ret_URL)로 결과 → 승인 → 완료 화면.
    서버 주소는 assets/agents.js 의 Apps Script 웹 앱 주소(API)를 그대로 써요.
    가격은 화면 표시용이고, 실제 결제 금액은 서버(tools/agent-backend.gs 의 PRICE)가 정하고 대조해요.
    ───────────────────────────────────────────────────────────── */
@@ -18,11 +23,66 @@
   const P = window.JDJ_PAY = {
     TEST_MODE, PG, PG_READY, ROOT,
     /* 결제창 열기 — 모든 상품이 이 한 곳만 불러요(상품별로 다른 결제대행사로 나누지 않음).
-       o: 서버가 만든 주문 { orderId, orderName, amount } · opt: { back(돌아올 주소), fail(실패 주소), email, phone }
-       NHN KCP 결제창 연결 전에는 외부 스크립트를 부르지 않고 '준비 중' 오류로 끝나요(돈이 오가지 않음). */
+       o: 서버가 만든 주문 { orderId, orderName, amount } · opt: { kind('report'), back(완료 주소), fail(실패 주소), email, phone }
+       서버가 '준비됨'이라고 하지 않으면 외부 스크립트를 부르지 않고 '준비 중' 오류로 끝나요(돈이 오가지 않음). */
     async open(o, opt) {
-      const e = new Error('카드 결제(' + PG + ') 연결을 준비하고 있어요. 결제는 진행되지 않았어요.');
-      e.code = 'pg_not_ready'; throw e;
+      opt = opt || {};
+      const c = opt.kind ? await P.gate() : null;
+      if (!c || !c.open || (c.kinds || []).indexOf(opt.kind) < 0) {
+        const e = new Error('카드 결제(' + PG + ') 연결을 준비하고 있어요. 결제는 진행되지 않았어요.');
+        e.code = 'pg_not_ready'; throw e;
+      }
+      return P.mobile() ? P._mobilePay(o, opt, c) : P._pcPay(o, opt, c);
+    },
+    /* 서버 설정(한 번만 물음) — { ready, mode: off|review|live, env, siteCd, js, kinds } · 인증서·개인키는 오지 않아요 */
+    config() {
+      if (!P._kc) P._kc = (P.api() ? P.post('kcpConfig', {}) : Promise.resolve({ ready: false })).catch(() => ({ ready: false }));
+      return P._kc;
+    },
+    /* 결제 단추를 열어도 되는지: 정식 판매(화면·서버 PAID_OPEN + 서버 live) 또는 카드사 심사 모드(화면 PAY_REVIEW + 서버 review) */
+    async gate() {
+      const c = await P.config(), S = window.JDJ_SITE || {};
+      const open = !!(c && c.ready && ((c.mode === 'live' && S.PAID_OPEN) || (c.mode === 'review' && S.PAY_REVIEW)));
+      return Object.assign({}, c, { open: open, review: open && c.mode === 'review' });
+    },
+    mobile() { return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''); },
+    ordNo: id => String(id || '').replace(/-/g, ''),   // KCP 주문번호(영문·숫자만)
+    _form(action, fields) {
+      const f = document.createElement('form'); f.method = 'post'; f.name = 'kcp_order_info'; f.acceptCharset = 'UTF-8'; f.style.display = 'none';
+      if (action) f.action = action;
+      Object.keys(fields).forEach(k => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = fields[k] == null ? '' : String(fields[k]); f.appendChild(i); });
+      document.body.appendChild(f); return f;
+    },
+    _go(back, a) { location.href = back + (back.indexOf('?') >= 0 ? '&' : '?') + 'paymentKey=' + encodeURIComponent(a.tno) + '&orderId=' + encodeURIComponent(a.orderId) + '&amount=' + a.amount; },
+    /* PC: 결제창(레이어) → m_Completepayment(이름 바꾸면 안 됨, 결제창 스크립트보다 먼저 선언) → 서버 승인 */
+    _pcPay(o, opt, c) {
+      return new Promise((resolve, reject) => {
+        const f = P._form('', { site_cd: c.siteCd, ordr_idxx: P.ordNo(o.orderId), good_name: o.orderName, good_mny: o.amount, pay_method: '100000000000', currency: '410',
+          shop_user_id: '', buyr_name: opt.name || '', buyr_mail: opt.email || '', buyr_tel2: opt.phone || '', quotaopt: '12',
+          res_cd: '', res_msg: '', enc_info: '', enc_data: '', ret_pay_method: '', tran_cd: '', use_pay_method: '' });
+        window.m_Completepayment = function (F, closeEvent) {
+          const v = n => (F && F[n] && F[n].value != null) ? String(F[n].value) : (F && typeof F[n] === 'string' ? F[n] : '');
+          try { if (typeof closeEvent === 'function') closeEvent(); } catch (e) {}
+          const rc = v('res_cd');
+          if (rc !== '0000') { const e = new Error(rc === '3001' ? '결제를 취소했어요.' : '결제가 완료되지 않았어요' + (v('res_msg') ? ': ' + v('res_msg') : '.')); e.code = rc === '3001' ? 'user_cancel' : 'kcp_' + rc; reject(e); return; }
+          P.post('kcpApprove', { kind: opt.kind, orderId: o.orderId, enc_data: v('enc_data'), enc_info: v('enc_info'), tran_cd: v('tran_cd') })
+            .then(a => { P._go(opt.back, a); resolve(a); }, reject);
+        };
+        const run = () => { try { window.KCP_Pay_Execute_Web(f); } catch (e) { const er = new Error('결제창을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.'); er.code = 'kcp_open'; reject(er); } };
+        if (window.KCP_Pay_Execute_Web) return run();
+        const s = document.createElement('script'); s.src = c.js; s.onload = run;
+        s.onerror = () => { const er = new Error('결제창을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'); er.code = 'kcp_js'; reject(er); };
+        document.head.appendChild(s);
+      });
+    },
+    /* 모바일: 서버 거래등록 → 결제창(PayUrl)으로 이동. 결과는 KCP 가 서버(Ret_URL)로 보내고, 서버 화면의 단추로 완료 화면에 와요 */
+    async _mobilePay(o, opt, c) {
+      const r = await P.post('kcpRegister', { kind: opt.kind, orderId: o.orderId });
+      const act = r.payUrl.substring(0, r.payUrl.lastIndexOf('/')) + '/jsp/encodingFilter/encodingFilter.jsp';
+      P._form(act, { site_cd: c.siteCd, ordr_idxx: r.ordrNo, good_name: r.name, good_mny: r.amount, pay_method: 'CARD', ActionResult: 'card', currency: '410',
+        Ret_URL: r.retUrl, approval_key: r.approvalKey, PayUrl: r.payUrl, traceNo: r.traceNo, encoding_trans: 'UTF-8', shop_user_id: '',
+        buyr_name: opt.name || '', buyr_mail: opt.email || '', buyr_tel2: opt.phone || '' }).submit();
+      return new Promise(() => {});   // 결제창으로 넘어가요
     },
     DATA: JB.DATA + 'data/',
     PRODUCTS: {
@@ -72,7 +132,7 @@
     stat() { try { if (window.jdjStat) window.jdjStat('feature_use', { feature: 'premium' }); } catch (e) {} }
   };
 
-  /* 테스트 모드 배지 */
+  /* 테스트 모드 배지 — 서버가 운영 결제창을 열어 두면(ready·운영 서버) 떼요(실제 청구가 되는데 '청구 없음'이라고 쓰지 않게) */
   function badge() {
     if (!TEST_MODE || document.getElementById('payTest')) return;
     const b = document.createElement('div');
@@ -80,6 +140,7 @@
     b.textContent = '테스트 결제 · 실제 청구 없음';
     const top = document.querySelector('.top');
     if (top && top.parentNode) top.parentNode.insertBefore(b, top.nextSibling); else document.body.prepend(b);
+    if (P.api()) P.gate().then(g => { if (g.open && g.env !== 'test') b.remove(); }).catch(() => {});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badge); else badge();
 })();

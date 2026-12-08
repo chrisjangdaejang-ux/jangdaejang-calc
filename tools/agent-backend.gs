@@ -1,7 +1,9 @@
 /**
- * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
  * v89 변경 요약 한 줄: 내 비서 실제 AI 지시문 LLM_SYS 규칙 13~16(대표 12/8 07:52 휴대폰 — 아침 소식 카드 뒤 '삼익세라믹이 오른 이유?'에 되묻고 '알려드렸다면 정정'·74㎡대·1년 전 숫자로 답한 것): ⑬ <대화>의 '비서가 보낸 카드' 줄은 비서 자신의 말 — 기억하고 그 단지·동·평형으로 이어서(되묻기·자기 말 부정 금지) ⑭ 카드 기준(평형·기간) 숫자부터, 다른 평형·기간은 '참고로'로 구분 ⑮ '왜 올랐/내렸나'는 단정 대신 자료로 확인한 가능 요인(거래 건수·면적·층 구성·같은 동·구 흐름·1·2인 세대·전세·주변 계획·금리) + 단정할 수 없는 이유 + 다음 질문 ⑯ 굵게(**)·'- ' 목록·줄바꿈만(표·제목·링크 문법 금지) · 허용 도구 region_stats(동네 구성 통계, 12/7 추가분 포함) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: v88
+ *
+ * v91 변경 요약 한 줄(engine #86, 대표 12/8 13:10 'nhn pay 쪽 카드 심사만 빨리 준비'): NHN KCP 표준결제(PC 결제창·모바일 거래등록·승인 API) 연동 — 새 요청 kcpConfig(화면 설정, 비밀값 안 내보냄)·kcpRegister(모바일 거래등록)·kcpApprove(승인)·kcpCancel(운영자 전용 전액 취소, 개인키 있을 때만)·모바일 결과 주소 ?kcpret=1(kcpReturn), pgCall 의 confirm 은 새 'KCP결제' 시트의 승인 기록(거래번호·금액)과 대조(외부 호출 없음) — 금액은 서버 가격표=주문 금액으로 승인 요청·응답 금액 재대조, 이용 기간 kcpTermCheck(90일 이하) 재검사. 지금은 프리미엄 리포트만(KCP_KINDS). 기본 꺼짐: 스크립트 속성 KCP_SITE_CD·KCP_CERT_INFO 가 없으면 '준비 중'(외부 호출 없음), 판매는 KCP_LIVE_OPEN='true' + PAID_OPEN, 카드사 심사 모드는 KCP_REVIEW_OPEN='true'(대표 승인 뒤, 실결제됨) — 이 버전은 어느 것도 켜지 않음. PAID_OPEN·BILLING_OPEN=false·가격 그대로, 바로 아래 v90 변경도 함께 들어감. 따로 실행할 함수 없음, 배포 관리 → 새 버전(권한 창: 외부 서비스 접속 허용). 되돌리기: 바로 앞 버전. 시험: node tools/kcp-live-test.js
  *
  * v90 변경 요약 한 줄(대표 결정 2026-12-08 12:40 '토스는 취소, NHN KCP만' — engine #75·#86): 결제대행사 호출을 pgCall·pgBill 한 곳으로 모으고 예전 결제대행사(토스페이먼츠) 승인·조회·취소·빌링 API 호출·주소·키 참조를 지움 — NHN KCP 승인 API 연결 전이라 pgCall 은 외부 호출 없이 'PG_NOT_READY', pgBill 은 'PG_NO_BILLING'(자동결제 미제공)으로 끝남 · 화면 키 TOSS_BILLING_CLIENT_KEY 응답 제거 · 운영자 메일·메모의 상점관리자 이름 NHN KCP. PAID_OPEN·BILLING_OPEN=false·가격·기간 검사 그대로, 바로 아래 'v89 다음' 변경도 이 버전에 함께 들어감. 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 스크립트 속성 TOSS_SECRET_KEY·TOSS_BILLING_* 는 더 안 씀(지워도 됨). 되돌리기: 바로 앞 버전. 시험: node tools/pg-kcp-only-test.js
  *
@@ -678,7 +680,7 @@ const PROACTIVE_ENABLED = false;
 const PAID_CLOSED_MSG = '유료 이용권은 곧 열려요. 지금은 7일 무료 체험만 할 수 있어요.';
 /* 돈을 받는(결제 주문·승인) 요청 전부 — 리포트 결제(createOrder·confirmPayment)·모닝 브리핑 이용권(briefOrder·briefConfirm)·요금제 바꾸기(briefChangeQuote·briefChange).
    이미 산 주문 보기·환불 요청(openReport·findOrder·refundRequest·briefRefund·briefStop)은 막지 않음. 새 결제 요청을 만들면 여기에도 꼭 넣기(tools/paid-lock-test.js 가 확인). */
-const PAID_ACTIONS = { createOrder: 1, confirmPayment: 1, briefOrder: 1, briefConfirm: 1, briefChangeQuote: 1, briefChange: 1, quizVoucherUse: 1, htOrder: 1, htConfirm: 1, mvChargeOrder: 1, mvChargeConfirm: 1, guardOrder: 1, guardRegister: 1, readRegistry: 1, leadCreditOrder: 1 };   // v57 이사 견적 포인트 충전 · v73 지킴이·등기 바로 확인
+const PAID_ACTIONS = { createOrder: 1, confirmPayment: 1, briefOrder: 1, briefConfirm: 1, briefChangeQuote: 1, briefChange: 1, quizVoucherUse: 1, htOrder: 1, htConfirm: 1, mvChargeOrder: 1, mvChargeConfirm: 1, guardOrder: 1, guardRegister: 1, readRegistry: 1, leadCreditOrder: 1, kcpRegister: 1, kcpApprove: 1 };   // v57 이사 견적 포인트 충전 · v73 지킴이·등기 바로 확인
 /* 시트 메뉴에서 Apps Script를 열지 못해 script.google.com에서 따로 만든 경우에만,
    시트 주소의 /d/ 와 /edit 사이 문자열(시트 ID)을 아래 따옴표 안에 넣으세요. */
 const SHEET_ID = '';
@@ -824,10 +826,12 @@ function ensureHeader() {
 
 function doPost(e) {
   if (e && e.parameter && e.parameter.guardhook) { try { return out(guardWebhookOrPoll(e)); } catch (x) { return out({ ok: false, err: 'server' }); } }   // v73 지킴이 업체 웹훅(선택)
+  if (e && e.parameter && e.parameter.kcpret) { try { return kcpReturn(e.parameter); } catch (x) { return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;padding:40px;text-align:center">결제 결과를 처리하지 못했어요. 고객문의로 알려 주세요.</p>'); } }   // v91 NHN KCP 모바일 결제창 결과(Ret_URL)
   if (e && e.parameter && e.parameter.mailhook) { try { return out(mailHook(e)); } catch (x) { return out({ ok: false, err: 'server' }); } }   // v53 SES 반송·스팸 신고 알림(SNS)
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (x) { return out({ ok: false, err: '요청 형식 오류' }); }
-  if (!PAID_OPEN && PAID_ACTIONS[b && b.action]) return out({ ok: false, err: PAID_CLOSED_MSG, code: 'paid_closed' });   // v47 유료 판매 잠금
+  if (!PAID_OPEN && PAID_ACTIONS[b && b.action] && !(KCP_REVIEW_ACTIONS[b.action] && kcpMode() === 'review')) return out({ ok: false, err: PAID_CLOSED_MSG, code: 'paid_closed' });   // v47 유료 판매 잠금 · v91 카드사 심사 모드(스크립트 속성 KCP_REVIEW_OPEN, 리포트 결제만)
+  if (KCP_ACTIONS[b.action]) return out(kcpDispatch(b));          // v91 NHN KCP 표준결제(설정·거래등록·승인·운영자 취소)
   if (b.action === 'log') return out(logEvents(b));
   if (b.action === 'ytKitPut') return out(ytKitPut(b));            // v30 장대장TV 주간 유튜브 키트(엔진 → 시트)
   if (JG_ACTIONS[b.action]) return out(jgDispatch(b));             // v73 내 전셋집 지킴이·등기 바로 확인
@@ -1551,7 +1555,216 @@ function productLabel(name) { const k = productKeyOf(name); return k ? PRICE[k].
    시험(tools/pg-mock.js)은 이 함수를 가짜로 바꿔 흐름을 검증해요. */
 const PG_NAME = 'NHN KCP';
 function pgCall(path, payload, idem) {
+  if (path === 'confirm' && payload && kcpConfigured()) return kcpConfirmOf(payload);   // v91: NHN KCP 승인 기록(kcpApprove 가 남김)과 대조 — 외부 호출 없음
   return { code: 503, j: { code: 'PG_NOT_READY', message: '카드 결제(' + PG_NAME + ') 연결을 준비하고 있어요. 결제는 진행되지 않았어요.' } };
+}
+
+/* =====================================================================
+   v91 NHN KCP 표준결제(PC·모바일) 연동 — engine #86, 대표 2026-12-08 13:10 'nhn pay 쪽 카드 심사만 빨리 준비'
+   공식 문서(developer.kcp.co.kr 표준결제 웹·모바일·서비스인증서·FAQ)를 따른 흐름:
+     PC    : 화면이 결제창(kcp_spay_hub.js · KCP_Pay_Execute_Web) → 인증 결과(enc_data·enc_info·tran_cd)를 kcpApprove 로 → 서버가 승인 API 호출
+     모바일: 화면이 kcpRegister(서버가 거래등록 API — 인증서 필요) → 결제창(PayUrl)으로 이동 → KCP 가 Ret_URL(이 웹 앱 주소 ?kcpret=1)로 결과를 보냄
+             → kcpReturn 이 승인 API 호출 → [결과 보기] 단추로 사이트 완료 화면
+     완료 화면(premium/success)은 지금처럼 confirmPayment → pgCall 의 confirm 이 'KCP결제' 시트의 승인 기록(거래번호·금액)과 대조 → 열람 토큰
+   비밀값은 스크립트 속성에만(코드·저장소·채팅에 두지 않음):
+     KCP_SITE_CD      운영 사이트 코드(계약 뒤 KCP 메일·상점관리자)
+     KCP_CERT_INFO    서비스 인증서 글 전체(-----BEGIN CERTIFICATE----- 부터 -----END CERTIFICATE----- 까지)
+     KCP_PRIVATE_KEY  (선택 — 결제 취소 API 용) 개인키, 암호를 푼 PKCS#8 PEM(-----BEGIN PRIVATE KEY-----). 없으면 취소는 상점관리자에서 직접
+     KCP_ENV          'test' 이면 KCP 개발 서버(사이트 코드 T0000), 비우면 운영 서버
+     KCP_REVIEW_OPEN  'true' 이면 카드사 심사 모드 — PAID_OPEN=false 여도 프리미엄 리포트 결제창까지 열림(실제 결제됨 → 대표 승인 뒤에만, 화면 assets/config.js PAY_REVIEW 도 true 여야)
+     KCP_LIVE_OPEN    'true' 이고 PAID_OPEN=true 일 때 정식 판매
+     KCP_RET_URL      (선택) 모바일 결과를 받을 웹 앱 주소 — 비우면 이 배포의 /exec 주소
+   잠금: 위 값이 하나라도 없으면 kcpConfig 는 ready:false('준비 중'), 승인·거래등록은 외부 호출 없이 거절.
+   ===================================================================== */
+const KCP_HOST = { test: 'https://stg-spl.kcp.co.kr', prod: 'https://spl.kcp.co.kr' };   // 승인 /gw/enc/v1/payment · 모바일 거래등록 /std/tradeReg/register (공식 문서·FAQ)
+const KCP_JS = { test: 'https://testspay.kcp.co.kr/plugin/kcp_spay_hub.js', prod: 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js' };
+const KCP_CANCEL_PATH = '/gw/mod/v1/cancel';   // 취소 — 공식 '거래취소' 쪽을 이 작업 환경에서 열지 못해 운영 전 상점관리자·담당자 확인 필요(engine docs/collab/46-kcp-card-review.md)
+const KCP_KINDS = { report: 1 };               // 카드 결제를 붙인 상품: 프리미엄 리포트(단지 리포트·비교 패키지·청약 당첨 플랜). 다른 상품은 '준비 중'
+const KCP_ACTIONS = { kcpConfig: 1, kcpRegister: 1, kcpApprove: 1, kcpCancel: 1 };
+const KCP_REVIEW_ACTIONS = { createOrder: 1, confirmPayment: 1, kcpRegister: 1, kcpApprove: 1 };   // 심사 모드에서 PAID_OPEN 잠금을 비켜 가는 요청(리포트 결제만)
+const SH_KCP = 'KCP결제';
+const KH = ['시각', '주문번호', '상품종류', '금액', 'KCP거래번호', '결제수단', '상태', '응답코드', '응답메시지', '취소시각', '메모'];
+const KC = Object.fromEntries(KH.map((h, i) => [h, i]));
+
+function kcpProp(k) { return String(PropertiesService.getScriptProperties().getProperty(k) || '').trim(); }
+function kcpEnv() { return kcpProp('KCP_ENV') === 'test' ? 'test' : 'prod'; }
+function kcpConfigured() { return /^[A-Za-z0-9]{4,10}$/.test(kcpProp('KCP_SITE_CD')) && /-----BEGIN CERTIFICATE-----/.test(kcpProp('KCP_CERT_INFO')); }
+/* off: 준비 중 · review: 카드사 심사 모드(대표 승인 뒤 스크립트 속성으로만) · live: 정식 판매(PAID_OPEN 과 함께) */
+function kcpMode() {
+  if (!kcpConfigured()) return 'off';
+  if (PAID_OPEN && kcpProp('KCP_LIVE_OPEN') === 'true') return 'live';
+  if (kcpProp('KCP_REVIEW_OPEN') === 'true') return 'review';
+  return 'off';
+}
+const KCP_SOON = '카드 결제(NHN KCP) 연결을 준비하고 있어요. 결제는 진행되지 않았어요.';
+/* 화면용 설정 — 비밀값(인증서·개인키)은 절대 내보내지 않음. 사이트 코드는 결제창 양식에 들어가는 값이라 열렸을 때만 */
+function kcpPublicConfig() {
+  const m = kcpMode();
+  if (m === 'off') return { ok: true, ready: false, mode: 'off', msg: KCP_SOON };
+  const env = kcpEnv();
+  return { ok: true, ready: true, mode: m, env: env, siteCd: kcpProp('KCP_SITE_CD'), js: KCP_JS[env], kinds: Object.keys(KCP_KINDS) };
+}
+/* 주문번호 ↔ KCP 주문번호(ordr_idxx — 영문·숫자만): JDJ261208-ABCDEF1234 ↔ JDJ261208ABCDEF1234 */
+function kcpOrdNo(id) { return String(id || '').replace(/-/g, ''); }
+function kcpOrderIdOf(no) { const m = /^JDJ(\d{6})([0-9A-F]{10})$/.exec(String(no || '')); return m ? 'JDJ' + m[1] + '-' + m[2] : ''; }
+/* 서버 재검증: 금액(서버 가격표 = 주문 금액)·상품·이용 기간(kcpTermCheck — 판매 상품 이용 기간 90일 이하, KCP 심사 조건) */
+function kcpExpect(kind, orderId) {
+  if (!KCP_KINDS[kind]) return null;
+  if (kind === 'report') {
+    const o = findRow(orderId); if (!o) return null;
+    const P = PRICE[productKeyOf(o.r[OC['상품']])];
+    if (!P || Number(o.r[OC['금액']]) !== P.amount) return null;
+    kcpTermCheck({ days: VIEW_DAYS });
+    return { kind: kind, orderId: String(o.r[OC['주문번호']]), amount: P.amount, name: (SITE_NAME + ' ' + P.name).slice(0, 100), status: String(o.r[OC['상태']]), row: o.row };
+  }
+  return null;
+}
+function kcpSheet() {
+  const ss = book();
+  let sh = ss.getSheetByName(SH_KCP);
+  if (!sh) {
+    sh = ss.insertSheet(SH_KCP);
+    sh.getRange(1, 1, 1, KH.length).setValues([KH]).setFontWeight('bold').setBackground('#2F6BFF').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function kcpRows() {
+  const v = kcpSheet().getDataRange().getValues(), list = [];
+  for (let i = 1; i < v.length; i++) if (v[i][KC['주문번호']]) list.push({ row: i + 1, r: v[i] });
+  return list;
+}
+/* 그 주문의 마지막 '승인' 기록(취소된 것 제외) */
+function kcpRec(orderId) {
+  const a = kcpRows().filter(x => String(x.r[KC['주문번호']]) === String(orderId) && String(x.r[KC['상태']]) === '승인');
+  if (!a.length) return null;
+  const x = a[a.length - 1].r;
+  return { row: a[a.length - 1].row, o: String(x[KC['주문번호']]), kind: String(x[KC['상품종류']]), amount: Number(x[KC['금액']]), tno: String(x[KC['KCP거래번호']]), method: String(x[KC['결제수단']] || '카드'), at: x[KC['시각']] };
+}
+function kcpLog(orderId, kind, amount, tno, method, st, code, msg, memo) {
+  const row = [];
+  row[KC['시각']] = new Date(); row[KC['주문번호']] = String(orderId); row[KC['상품종류']] = String(kind); row[KC['금액']] = Number(amount) || 0;
+  row[KC['KCP거래번호']] = str(tno, 30); row[KC['결제수단']] = str(method, 30); row[KC['상태']] = st; row[KC['응답코드']] = str(code, 20);
+  row[KC['응답메시지']] = str(msg, 200); row[KC['취소시각']] = ''; row[KC['메모']] = str(memo, 300);
+  kcpSheet().appendRow(row);
+}
+function kcpFetch(url, body) {
+  const res = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json; charset=utf-8', payload: JSON.stringify(body), muteHttpExceptions: true });
+  let j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) {}
+  return { code: res.getResponseCode(), j: j };
+}
+function kcpRetUrl(kind, orderId) {
+  const base = kcpProp('KCP_RET_URL') || ScriptApp.getService().getUrl();
+  return base + '?kcpret=1&k=' + encodeURIComponent(kind) + '&o=' + encodeURIComponent(orderId);
+}
+/* 모바일 거래등록 — 인증서가 필요해 서버에서. 결제창 주소(PayUrl)는 *.kcp.co.kr 만 */
+function kcpRegister(b) {
+  const kind = str(b.kind, 10);
+  if (!KCP_KINDS[kind]) return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
+  if (kcpMode() === 'off') return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
+  const ex = kcpExpect(kind, b.orderId);
+  if (!ex) throw new Error('주문을 찾지 못했어요. 처음부터 다시 시도해 주세요.');
+  if (ex.status !== ST.wait && ex.status !== ST.fail) throw new Error('이미 처리된 주문이에요.');
+  const ret = kcpRetUrl(kind, ex.orderId);
+  const res = kcpFetch(KCP_HOST[kcpEnv()] + '/std/tradeReg/register', { site_cd: kcpProp('KCP_SITE_CD'), kcp_cert_info: kcpProp('KCP_CERT_INFO'),
+    ordr_idxx: kcpOrdNo(ex.orderId), good_mny: String(ex.amount), good_name: ex.name, pay_method: 'CARD', Ret_URL: ret, escw_used: 'N', user_agent: '' });
+  const j = res.j || {};
+  if (String(j.Code) !== '0000' || !j.approvalKey || !/^https:\/\/[a-z0-9.-]+\.kcp\.co\.kr\//.test(String(j.PayUrl || ''))) {
+    kcpLog(ex.orderId, kind, ex.amount, '', '', '거래등록실패', j.Code, j.Message, '');
+    return { ok: false, code: 'kcp_register', err: '결제창을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.' + (j.Code ? '(' + str(j.Code, 10) + ')' : '') };
+  }
+  return { ok: true, approvalKey: str(j.approvalKey, 200), payUrl: str(j.PayUrl, 300), traceNo: str(j.traceNo, 100), retUrl: ret, ordrNo: kcpOrdNo(ex.orderId), amount: ex.amount, name: ex.name };
+}
+/* 승인 — 인증 결과(enc_data·enc_info·tran_cd)를 KCP 승인 API 로. 금액은 서버 주문 금액(ordr_mony)으로 보내고 응답 금액도 대조 */
+function kcpApproveCore(kind, orderId, enc) {
+  if (!KCP_KINDS[kind] || kcpMode() === 'off') return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
+  const ex = kcpExpect(kind, orderId);
+  if (!ex) throw new Error('주문을 찾지 못했어요. 결제는 승인되지 않았어요.');
+  const prev = kcpRec(ex.orderId);
+  if (prev) return { ok: true, kind: kind, orderId: ex.orderId, tno: prev.tno, amount: prev.amount, again: true };   // 새로 고침·두 번 누름
+  if (ex.status !== ST.wait && ex.status !== ST.fail) throw new Error('이미 처리된 주문이에요.');
+  enc = enc || {};
+  const ed = String(enc.enc_data || ''), ei = String(enc.enc_info || ''), tc = String(enc.tran_cd || '');
+  if (!ed || !ei || ed.length > 20000 || ei.length > 2000 || !/^[0-9]{8}$/.test(tc) || /[\s<>"']/.test(ed + ei))
+    throw new Error('결제 정보가 올바르지 않아요. 결제는 승인되지 않았어요.');
+  const res = kcpFetch(KCP_HOST[kcpEnv()] + '/gw/enc/v1/payment', { tran_cd: tc, site_cd: kcpProp('KCP_SITE_CD'), kcp_cert_info: kcpProp('KCP_CERT_INFO'),
+    enc_data: ed, enc_info: ei, ordr_mony: String(ex.amount), pay_type: 'PACA', ordr_no: kcpOrdNo(ex.orderId) });
+  const j = res.j || {};
+  if (String(j.res_cd) !== '0000') {
+    kcpLog(ex.orderId, kind, ex.amount, j.tno, '', '승인실패', j.res_cd, j.res_msg, '');
+    return { ok: false, code: 'kcp_' + str(j.res_cd, 10), err: '카드 승인이 되지 않았어요' + (j.res_msg ? ': ' + str(j.res_msg, 100) : '.') + ' 결제는 진행되지 않았어요.' };
+  }
+  if (Number(j.amount) !== ex.amount || !/^\d{6,20}$/.test(String(j.tno || ''))) {
+    kcpLog(ex.orderId, kind, ex.amount, j.tno, '', '금액불일치', j.res_cd, '승인 금액 ' + j.amount + ' / 주문 금액 ' + ex.amount, '상점관리자에서 확인·취소 필요');
+    if (kind === 'report') { setO(ex.row, '상태', ST.bad); setO(ex.row, '메모', 'KCP 승인 금액 불일치 ' + j.amount + ' — 상점관리자에서 취소 필요'); }
+    try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[집예보 결제] 승인 금액 불일치 ' + ex.orderId, '주문 ' + ex.orderId + ' KCP 거래번호 ' + j.tno + '\n승인 금액 ' + j.amount + ' / 주문 금액 ' + ex.amount + '\nNHN KCP 상점관리자에서 이 거래를 취소해 주세요.'); } catch (e) {}
+    throw new Error('결제 확인 중 문제가 생겼어요. 운영자가 확인 후 취소해 드려요.');
+  }
+  kcpLog(ex.orderId, kind, ex.amount, j.tno, j.card_name ? '카드(' + str(j.card_name, 20) + ')' : '카드', '승인', j.res_cd, j.res_msg, kcpEnv() === 'test' ? 'KCP 개발 서버' : '');
+  return { ok: true, kind: kind, orderId: ex.orderId, tno: String(j.tno), amount: ex.amount };
+}
+function kcpApprove(b) { return kcpApproveCore(str(b.kind, 10), str(b.orderId, 40), { enc_data: b.enc_data, enc_info: b.enc_info, tran_cd: b.tran_cd }); }
+/* pgCall 의 confirm — 완료 화면의 승인 확인: 'KCP결제' 시트의 승인 기록과 거래번호·금액 대조(외부 호출 없음) */
+function kcpConfirmOf(p) {
+  const rec = kcpRec(p.orderId);
+  if (!rec) return { code: 402, j: { code: 'KCP_NOT_APPROVED', message: '카드 승인 기록이 없어요. 결제는 진행되지 않았어요.' } };
+  if (!safeEq(rec.tno, p.paymentKey)) return { code: 400, j: { code: 'KCP_TNO_MISMATCH', message: '결제 정보가 주문과 달라요.' } };
+  return { code: 200, j: { status: 'DONE', orderId: rec.o, totalAmount: rec.amount, method: rec.method, approvedAt: Object.prototype.toString.call(rec.at) === '[object Date]' ? rec.at.toISOString() : new Date().toISOString() } };
+}
+/* 모바일 결제창이 결과를 보내는 곳(Ret_URL). 승인 뒤 사이트 완료 화면으로 가는 단추를 보여 줌(앱스 스크립트 화면은 자동 이동이 막힐 수 있어 단추도 둠) */
+function kcpReturn(p) {
+  p = p || {};
+  const kind = str(p.k, 10), id = str(p.o, 40) || kcpOrderIdOf(p.ordr_idxx);
+  const fail = WEB_ROOT + 'premium/fail/?code=';
+  let go = '', title = '', body = '';
+  if (String(p.res_cd || '') !== '0000') {
+    go = fail + encodeURIComponent(String(p.res_cd || 'cancel').slice(0, 10)) + '&orderId=' + encodeURIComponent(id);
+    title = String(p.res_cd) === '3001' ? '결제를 취소했어요' : '결제가 완료되지 않았어요'; body = '돈은 나가지 않았어요.';
+  } else {
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    let r;
+    try { r = kcpApproveCore(kind, id, { enc_data: p.enc_data, enc_info: p.enc_info, tran_cd: p.tran_cd }); } catch (x) { r = { ok: false, err: String(x.message || x) }; } finally { lock.releaseLock(); }
+    if (r.ok) { go = WEB_ROOT + 'premium/success/?paymentKey=' + encodeURIComponent(r.tno) + '&orderId=' + encodeURIComponent(r.orderId) + '&amount=' + r.amount; title = '결제가 승인됐어요'; body = '아래 단추를 누르면 리포트로 이어져요.'; }
+    else { go = fail + encodeURIComponent(r.code || 'approve') + '&orderId=' + encodeURIComponent(id); title = '결제가 완료되지 않았어요'; body = str(r.err, 150); }
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return HtmlService.createHtmlOutput(`<div style="font-family:sans-serif;padding:40px 20px;text-align:center;line-height:1.7"><h2>${esc(title)}</h2><p>${esc(body)}</p>
+<p><a href="${esc(go)}" target="_top" style="display:inline-block;padding:14px 28px;background:#2F6BFF;color:#fff;border-radius:10px;text-decoration:none;font-weight:700">${SITE_NAME}로 돌아가기</a></p></div>
+<script>try{window.top.location.href=${JSON.stringify(go)};}catch(e){}</script>`).setTitle(SITE_NAME + ' 결제');
+}
+/* 운영자 전용 결제 취소(전액) — 카카오 로그인 운영자(BRIEF_ADMIN_IDS)만. 개인키(KCP_PRIVATE_KEY)가 없으면 상점관리자에서 직접 취소하라고 안내
+   서명: site_cd^거래번호^STSC 를 SHA256withRSA(공식 '서비스인증서' 문서) */
+function kcpCancel(b) {
+  if (!csIsAdmin(b)) throw new Error('운영자만 쓸 수 있어요.');
+  if (!kcpConfigured()) return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
+  const rec = kcpRec(str(b.orderId, 40));
+  if (!rec) throw new Error('승인된 KCP 결제를 찾지 못했어요.');
+  const key = kcpProp('KCP_PRIVATE_KEY');
+  if (!/-----BEGIN PRIVATE KEY-----/.test(key)) return { ok: false, code: 'no_key', err: '개인키가 없어 여기서는 취소할 수 없어요. NHN KCP 상점관리자에서 거래번호 ' + rec.tno + ' 를 취소해 주세요.' };
+  const site = kcpProp('KCP_SITE_CD');
+  const sign = Utilities.base64Encode(Utilities.computeRsaSha256Signature(site + '^' + rec.tno + '^STSC', key));
+  const res = kcpFetch(KCP_HOST[kcpEnv()] + KCP_CANCEL_PATH, { site_cd: site, kcp_cert_info: kcpProp('KCP_CERT_INFO'), kcp_sign_data: sign, tno: rec.tno, mod_type: 'STSC', mod_desc: str(b.reason, 50) || '고객 요청 취소' });
+  const j = res.j || {};
+  if (String(j.res_cd) !== '0000') return { ok: false, code: 'kcp_' + str(j.res_cd, 10), err: '취소되지 않았어요' + (j.res_msg ? ': ' + str(j.res_msg, 100) : '') + ' — 상점관리자에서 확인해 주세요.' };
+  const sh = kcpSheet();
+  sh.getRange(rec.row, KC['상태'] + 1).setValue('취소'); sh.getRange(rec.row, KC['취소시각'] + 1).setValue(new Date());
+  if (rec.kind === 'report') { const o = findRow(rec.o); if (o) setO(o.row, '환불상태', '환불완료'); }
+  return { ok: true, orderId: rec.o, tno: rec.tno };
+}
+function kcpDispatch(b) {
+  if (b.action === 'kcpConfig') return kcpPublicConfig();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (b.action === 'kcpRegister') return kcpRegister(b);
+    if (b.action === 'kcpApprove') return kcpApprove(b);
+    if (b.action === 'kcpCancel') return kcpCancel(b);
+    return { ok: false, err: 'unknown' };
+  } catch (x) {
+    return { ok: false, err: String(x.message || x) };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ---------- 2) 결제 승인 ---------- */

@@ -53,11 +53,11 @@ check('② 설정: 예전 시험 결제창(PAY_REVIEW) 끔', /PAY_REVIEW:\s*fals
 /* ③ 서버 */
 const GS = read('tools/agent-backend.gs'), GSC = GS.replace(/\/\*[^]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 check('③ 서버 코드에 예전 결제대행사 주소·키·함수 없음', !/tosspayments|TOSS_|tossCall|billToss|ALREADY_PROCESSED_PAYMENT/.test(GSC), (GSC.match(/tosspayments|TOSS_\w+|tossCall|billToss|ALREADY_PROCESSED_PAYMENT/g) || []).slice(0, 5));
-check('③ 서버 맨 위 요약에 v90 결제대행사 NHN KCP', /백엔드 \(v90: 결제대행사 NHN KCP 하나로/.test(GS.slice(0, 400)));
+check('③ 서버 맨 위 요약에 v90 결제대행사 NHN KCP', /백엔드 \((v91:[^/]*\/ )?v90: 결제대행사 NHN KCP 하나로/.test(GS.slice(0, 500)));
 { const fetched = [];
   const ctx = { UrlFetchApp: { fetch(u) { fetched.push(u); throw new Error('외부 호출 금지'); } }, PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'x' }) } };
   const pick = name => { const m = new RegExp('function ' + name + '\\([^)]*\\) \\{[^]*?\\n\\}\\n|function ' + name + '\\([^)]*\\) \\{[^\\n]*\\}\\n').exec(GS); return m ? m[0] : ''; };
-  vm.runInNewContext("const PG_NAME = 'NHN KCP';\n" + pick('pgCall') + pick('pgBill') + ';globalThis.r1 = pgCall("confirm", { orderId: "A", amount: 9900 }, "confirm-A"); globalThis.r2 = pgBill("billing/x", { amount: 1 });', ctx);
+  vm.runInNewContext("const PG_NAME = 'NHN KCP';\n" + pick('kcpProp') + pick('kcpConfigured') + pick('pgCall') + pick('pgBill') + ';globalThis.r1 = pgCall("confirm", { orderId: "A", amount: 9900 }, "confirm-A"); globalThis.r2 = pgBill("billing/x", { amount: 1 });', ctx);
   check('③ pgCall: 외부 호출 없이 PG_NOT_READY', ctx.r1 && ctx.r1.code !== 200 && ctx.r1.j.code === 'PG_NOT_READY' && !fetched.length, ctx.r1);
   check('③ pgBill: 외부 호출 없이 자동결제 미제공', ctx.r2 && ctx.r2.code !== 200 && ctx.r2.j.code === 'PG_NO_BILLING' && !fetched.length, ctx.r2);
 }

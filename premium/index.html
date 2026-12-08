@@ -37,7 +37,7 @@
 <script src="../assets/nw.js?v=1" defer></script>
 <link rel="stylesheet" href="../assets/pay.css?v=6">
 <script src="../assets/agents.js"></script>
-<script src="../assets/pay.js?v=10"></script>
+<script src="../assets/pay.js?v=11"></script>
 <script src="../assets/products.js?v=5"></script>
 <style>
 .doc{max-width:880px}
@@ -46,6 +46,9 @@
 @media(max-width:700px){.plans{grid-template-columns:1fr}}
 .plan{border:1px solid var(--line);border-radius:20px;padding:22px 20px;display:flex;flex-direction:column;gap:12px;background:#fff}
 .plan.best{border:2px solid var(--blue)}
+.plan .pimg{position:relative;display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#F8FAFC}
+.plan .pimg img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;object-position:top}
+.plan .pimg span{position:absolute;right:8px;bottom:8px;background:rgba(17,24,39,.78);color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px}
 .plan .pt{font-size:13.5px;font-weight:700;color:var(--blue)}
 .plan h2{margin:0;font-size:21px}
 .plan .price{font-size:32px;font-weight:900;letter-spacing:-1px;color:var(--text);line-height:1.2}
@@ -93,6 +96,7 @@
       <div class="pt">관심 단지 1곳</div>
       <h2>미래가치 상세 리포트</h2>
       <div class="price">9,900원<small>1회 · 부가세 포함</small></div>
+      <a class="pimg" href="sample/?p=single" aria-label="미래가치 상세 리포트 크게 보기"><img src="img/single.jpg" width="570" height="380" alt="미래가치 상세 리포트 예시 화면(가상 숫자)" loading="lazy"><span>예시 화면</span></a>
       <ul data-jdj-inc="single"></ul>
       <div class="meta" data-jdj-meta="single"></div>
       <button type="button" class="btn big pick" data-plan="single">단지 리포트 선택</button>
@@ -101,11 +105,13 @@
       <div class="pt">후보 단지 2~3곳</div>
       <h2>비교 패키지</h2>
       <div class="price">29,000원<small>1회 · 부가세 포함</small></div>
+      <a class="pimg" href="sample/?p=pack" aria-label="비교 패키지 크게 보기"><img src="img/pack.jpg" width="570" height="380" alt="비교 패키지 예시 화면(가상 숫자)" loading="lazy"><span>예시 화면</span></a>
       <ul data-jdj-inc="pack"></ul>
       <div class="meta" data-jdj-meta="pack"></div>
       <button type="button" class="btn big pick" data-plan="pack">비교 패키지 선택</button>
     </article>
   </section>
+  <p class="lead" id="noShip" style="font-size:14px;margin:10px 0 0"><b>배송 없음</b> · 모든 상품은 실물 배송이 없는 디지털 콘텐츠예요. 결제 즉시 웹 화면으로 열람하고 PDF로 저장해요. 회원가입 없이 살 수 있어요.</p>
 
   <section class="card2 key" id="pick" hidden aria-labelledby="pickH">
     <h2 id="pickH">분석할 단지 고르기</h2>

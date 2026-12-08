@@ -30,7 +30,7 @@ check('서버: 지금은 판매 잠금(PAID_OPEN=false)', T.PAID_OPEN === false)
 check('서버: 안내 문구', T.PAID_CLOSED_MSG === MSG, T.PAID_CLOSED_MSG);
 
 /* 1) 돈을 받는 요청은 모두 거절(시트·토스에 닿기 전에) */
-const PAID = ['createOrder', 'confirmPayment', 'briefOrder', 'briefConfirm', 'briefChangeQuote', 'briefChange', 'quizVoucherUse', 'htOrder', 'htConfirm', 'mvChargeOrder', 'mvChargeConfirm', 'guardOrder', 'guardRegister', 'readRegistry', 'leadCreditOrder'];   // v77 분양 상담 연결 크레딧 충전 · v73 지킴이·등기 바로 확인   // v55 예측 맞히기 리포트 이용권 쓰기도 유료 잠금 · 고민 상담 하트 충전도 · v57 이사 견적 포인트 충전도
+const PAID = ['createOrder', 'confirmPayment', 'briefOrder', 'briefConfirm', 'briefChangeQuote', 'briefChange', 'quizVoucherUse', 'htOrder', 'htConfirm', 'mvChargeOrder', 'mvChargeConfirm', 'guardOrder', 'guardRegister', 'readRegistry', 'leadCreditOrder', 'kcpRegister', 'kcpApprove'];   // v91 NHN KCP 거래등록·승인   // v77 분양 상담 연결 크레딧 충전 · v73 지킴이·등기 바로 확인   // v55 예측 맞히기 리포트 이용권 쓰기도 유료 잠금 · 고민 상담 하트 충전도 · v57 이사 견적 포인트 충전도
 check('잠금 목록 = 결제 요청 전부', JSON.stringify(Object.keys(T.PAID_ACTIONS).sort()) === JSON.stringify(PAID.slice().sort()), Object.keys(T.PAID_ACTIONS));
 PAID.forEach(a => {
   touched.length = 0;
@@ -70,7 +70,7 @@ check('구독 화면: 잠기면 버튼 글자 "유료 이용권은 곧 열려요
 check('구독 화면: 결제 누름도 막음', /if \(!PAID\) return msg\(/.test(sub));
 check('구독 관리: 요금제 바꾸기 잠금', /JDJ_SITE\.PAID_OPEN/.test(read('brief/manage/index.html')));
 const co = read('premium/checkout/index.html');
-check('리포트 결제 화면: 설정을 읽고 결제 버튼 잠금', /assets\/config\.js\?v=\d+/.test(co) && /JDJ_SITE\.PAID_OPEN/.test(co) && /!PAID \|\| \$\('payBtn'\)\.disabled/.test(co));
+check('리포트 결제 화면: 설정을 읽고 결제 버튼 잠금', /assets\/config\.js\?v=\d+/.test(co) && /JDJ_SITE\.PAID_OPEN/.test(co) && /!CARD \|\| \$\('payBtn'\)\.disabled/.test(co) && /P\.gate\(\)/.test(co));   // v91: 카드 단추는 서버 NHN KCP 준비(정식 판매·심사 모드) 확인 뒤에만
 /* 6) 결제대행사 NHN KCP 하나(대표 2026-12-08 12:40): 예전 심사용 시험 결제창(PAY_REVIEW·REVIEW- 주문)은 지움 — 결제 화면은 늘 서버 주문 → JDJ_PAY.open() */
 const payjs = read('assets/pay.js');
 const mkPay = site => { const w = { JDJ_SITE: site }; vm.runInNewContext(payjs, { window: w, location: { pathname: '/jangdaejang-calc/premium/' }, document: { readyState: 'loading', addEventListener() {} }, localStorage: { getItem: () => null } }); return w.JDJ_PAY; };
