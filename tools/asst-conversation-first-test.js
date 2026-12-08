@@ -27,16 +27,18 @@ function run(assistant, guide) {
   ok(!assistant.includes('A.opener([])') && !assistant.includes('helloText([])'), 'no empty hello (#132)');
   ok(assistant.includes('extra.more = fresh.slice(TOPN)') && /x\.kind \? nbBubble\(x, false\)/.test(assistant), 'collapsed items retain original detail');
   ok(/var TOPN = Math\.min\(3,/.test(assistant) && assistant.includes('A.asksOf(shown, 2)'), 'compact count');
-  /* 열 때 기준점: 오늘 첫인사 — 읽던 중이면 그대로, 소식 뒤 대화가 있으면 마지막 대화 */
+  /* 열 때 기준점: 오늘 첫인사 — 읽던 중이면 그대로. 소식 뒤 예전에 나눈 대화가 있어도 다시 열면 오늘 첫인사(대표 12/8 10:34),
+     이번에 열고 나서 질문을 보냈을 때만 마지막 대화(tools/asst-first-screen-test.js 가 경로별로 자세히) */
   const sp = assistant.slice(assistant.indexOf('  function anchorEl() {'), assistant.indexOf('  function jump(el)'));
-  const mk = (kids) => { const log = { querySelector: () => kids[1] }; kids.forEach((k, i) => { k.previousElementSibling = kids[i - 1] || null; k.nextElementSibling = kids[i + 1] || null; }); return log; };
+  const mk = (kids) => { const log = { querySelector: () => kids[1], querySelectorAll: q => ({ length: q === '.gb.me' ? kids.filter(k => k.matches('.gb.me')).length : 0 }) }; kids.forEach((k, i) => { k.previousElementSibling = kids[i - 1] || null; k.nextElementSibling = kids[i + 1] || null; }); return log; };
   const el = (cls, me) => ({ classList: { contains: c => c === cls }, matches: s => !!me && s === '.gb.me', querySelector: s => s === '.hi0' ? null : null });
   const day = el('gday'), hello = el('arow'), news = el('arow'), meMsg = el('gb', 1);
   let kids = [day, hello, news];
-  const anchor = () => new Function('document', 'TODAY', sp + ';return anchorEl();')({ querySelector: () => mk(kids) }, '2026-12-07');
-  ok(anchor() === day, 'today first greeting (with date line)');
+  const anchor = me0 => new Function('document', 'TODAY', 'ME0', 'CHAT', sp + ';return anchorEl();')({ querySelector: () => mk(kids) }, '2026-12-07', me0, null);
+  ok(anchor(0) === day, 'today first greeting (with date line)');
   kids = [day, hello, news, meMsg];
-  ok(anchor() === null, 'do not jump over newer conversation');
+  ok(anchor(1) === day, 'reopen: today greeting even after earlier chat today');
+  ok(anchor(0) === null, 'question sent after opening: stay with the conversation');
   ok(/if \(entryInteracted && !WANT && !READY\) return;/.test(assistant) && /if \(entryInteracted && !hid\) return;/.test(assistant), 'do not interrupt reading');
   ok(assistant.includes('if (showTodayTalk()) { goneTo=id; return; }') && assistant.includes('if (hid && showTodayTalk()) return;'), 'notification opens at today bundle independently of later chat');
   function lum(hex){const v=hex.match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];}
