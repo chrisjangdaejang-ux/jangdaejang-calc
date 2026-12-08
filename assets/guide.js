@@ -29,7 +29,7 @@
   const cache = {};
   const getJ = (k, url) => cache[k] || (cache[k] = fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(url); return r.json(); }).catch(e => { delete cache[k]; throw e; }));
   function load() {
-    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=19'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
+    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=20'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
       .then(([sc, lex]) => Object.assign({}, sc, { lex }));
   }
   const ix = () => getJ('ix', DATA + 'index.json');
@@ -997,7 +997,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const nx = C().chatNext(ST, D, Q);
       const links = [{ t: '자세히 보기', href: solveUrl(sc.id, '&from=chat'), hand: 1 }];
       /* 결과를 크게 바꾸는 조건(must)을 되묻는 동안에는 카드를 아직 보여 주지 않아요 — 한 가지 가정으로 낸 숫자가 답처럼 보이지 않게(대표 실사용 12/4 18:20) */
-      if (card && !(nx && nx.must)) { const n0 = (sc.next || []).find(n => n.k === 'calc'); if (n0) links.push({ t: n0.t, href: hrefOf(n0, a, sc.id) }); bot('', { card, links, sid: sc.id, due: card.due || undefined }); }
+      if (card && !(nx && nx.must)) { const n0 = (sc.next || []).find(n => n.k === 'calc'); if (n0) links.push({ t: n0.t, href: hrefOf(n0, a, sc.id) }); bot('', { card, links, sid: sc.id, due: card.due || undefined }); LASTSC = { sc: sc.id, a: Object.assign({}, ST.a) }; TPEND = null; }
       try { const AM = root.JDJ_AMEM; if (AM) { if (a.region && a.region.code) AM.add('area', { g: a.region.code, n: a.region.name }); if (a.danji && a.danji.code && a.danji.apt) AM.add('search', { code: a.danji.code, dong: a.danji.dong, apt: a.danji.apt, band: a.danji.band }); } } catch (e) {}   // 챙길 단지·지역(맞춤 소식에 동의했을 때만 적혀요)
       if (nx) {
         ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0, ext: nx.ext ? 1 : 0 }; ST.askAt = Date.now();   // 물은 때 — 2시간·날짜가 바뀌면 만료(C().askStale)
@@ -1010,7 +1010,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           if (root.JDJ_GONGSI || ST.gsWhy) bot('', { card: { head: '우리 집 공시가격 확인', nums: [], ex: '국토교통부 부동산 공시가격 알리미에서 주소(단지·동·호)로 찾을 수 있어요. 집값(시세)과는 다른 금액이에요.' }, links: [{ t: '부동산공시가격알리미 열기', href: 'https://www.realtyprice.kr/notice/main/mainBody.htm', ext: 1 }], sid: 'prop_tax' });
           return;
         }
-        bot(pre + nx.q.t + (sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : ''), { quick: nx.quick.map(x => [String(x[0]), x[1]]), why: why || undefined });
+        const hd = ST._heard ? ST._heard + ' ' : ''; delete ST._heard;   // 알아들은 조건 한 줄(guide-core heard — 비서톡 연속 상담 #239)
+        bot(hd + pre + nx.q.t + (sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : ''), { quick: nx.quick.map(x => [String(x[0]), x[1]]), why: why || undefined });
       } else {
         ST.asked = null; ST.done = true;
         bot(card ? (sc.expert ? '말씀하신 조건으로 계산했어요. 세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요. 다른 고민도 편하게 적어 주세요.' : '말씀하신 조건으로 계산했어요. 더 궁금한 점이나 다른 고민도 편하게 적어 주세요.') : '이 고민은 양식으로 넣으시면 정확히 계산해 드려요.');
@@ -1031,7 +1032,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
-    let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0;   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
+    let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null;   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
    // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */
     const lastMeAt = L => { for (let i = L.length - 1; i >= 0; i--) if (L[i] && L[i].who === 'me' && L[i].at) return +L[i].at; return 0; };
@@ -1046,14 +1047,21 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     async function send1(text, qv, qlabel) {
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
-      const t = String(text || '').trim(); if (!t && qv === undefined) return;
+      let t = String(text || '').trim(); if (!t && qv === undefined) return;
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX;
       const prev = LOG.slice();
       if (t && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t) }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
       /* 되물은 단지·지역(VPEND 등)도 2시간이 지나거나 날짜가 바뀌면 버려요 */
       if (C().askStale && C().askStale(PAT)) { VPEND = RPEND = SPEND = LPEND = ''; }
+      if (C().askStale && C().askStale(PAT)) TPEND = null;   // 이어지는 상담 주제도 2시간·날짜가 바뀌면 버림
       PAT = Date.now();
+      /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
+      if (t && qv === undefined) {
+        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=1');
+        const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
+        if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
+      }
       /* [이어서 하기](^rs:줄 id): 잠시 둔 길잡이 흐름을 그대로 되살려 묻던 질문부터 다시 */
       if (qv !== undefined && /^\^rs:/.test(String(qv))) {
         const pm = LOG.find(m => m && m.id === String(qv).slice(4));
@@ -1077,7 +1085,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!gsKeep) {
           const TR = C().chatTry(ST, t, D, ctx);
           if (!TR.fit && !(TR.r.switched && !stale)) {
-            let brk = stale || C().ownQ(t);
+            let brk = stale || C().ownQ(t) || !!(root.JDJ_ATOPIC && root.JDJ_ATOPIC.topicOf(t));   // 주제 카드 말(분담금·상가 수익률·등기부 등)도 새 질문
             if (!brk && t.length <= 30) { const nm = await dnames(t).catch(() => []); brk = !!(nm && nm.length); }
             if (brk) pauseFlow(D, stale ? 'stale' : 'new');
           }
@@ -1194,6 +1202,25 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           }
         }
       }
+      /* 이어지는 상담 주제 카드(engine #239 — 대표 12/8 13:59 '비서톡 최우선'): 분양 카드+내 현금·전월세 이자·상가·건물 수익률·땅에 건축·분담금·재개발 권리·은퇴 자금·공급·
+         실거래 신고/취소·등기부·보증보험·비교 리포트, 그리고 앞에서 말한 조건을 기억해 짧은 다음 말('공실 두 달 가정'·'대출 4억이면?')을 같은 주제로 이어 계산(assets/asst-topics.js, 비용 0원).
+         숫자는 사용자 말·카드 값·법령 기준만, 자료가 없으면 없다고 + 대안 화면. 시험: tools/assistant-eval/journey.js(20개 상황 60 발화) */
+      if (t && qv === undefined && (!ST || !ST.id || ST.done) && root.JDJ_ATOPIC) {
+        const AT = root.JDJ_ATOPIC, r0 = C().classify(t, D, ctx);
+        const RENTE = { loadRent: c => getJ('rent' + c, DATA + 'rent/' + c + '.json'), jeonse: root.JDJ_ACARD && root.JDJ_ACARD.jeonse };
+        let TA = null;
+        try { TA = await AT.danjiRent(t, prev, RENTE); } catch (e) { TA = null; }
+        if (!TA) try { TA = AT.answer(t, TPEND, { last: LASTSC, log: prev, ruleScore: r0.top ? r0.top.score : 0 }); } catch (e) { TA = null; }
+        if (TA) {
+          stat('guide_topic', { k: TA.topic });
+          const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
+          if (TA.say) bot(TA.say);
+          if (TA.card) bot('', { card: TA.card, links: (TA.links || []).map(abs), sid: 'topic_' + TA.topic });
+          if (TA.ask) bot(TA.ask.t, { why: TA.ask.why, quick: TA.ask.quick && TA.ask.quick.length ? TA.ask.quick : null });
+          else bot(TA.next || '더 궁금한 것을 편하게 적어 주세요.', { quick: (TA.quick || []).length ? TA.quick : null });
+          TPEND = TA.pend; ST = null; save(); paint(); return;
+        }
+      }
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
@@ -1258,7 +1285,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           ST = null; save(); paint(); return;
         }
         if (s0.r && s0.r.slots && s0.r.slots.region) s0.r.slots.region = regionOf(IX, s0.r.slots.region.code);
-        ST = s0; delete ST.r; ST.gsQ = t;
+        ST = s0; delete ST.r; ST.gsQ = t; if (C().heard) ST._heard = C().heard(t, ctx);
         if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region;
         const sc = D.sc.find(x => x.id === ST.id);
         bot(`알겠어요. ‘${sc.t}’ 기준으로 바로 계산해 볼게요.`);
@@ -1279,6 +1306,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         }
         else {
           const r = C().chatAnswer(ST, t, D, ctx, qv);
+          if (r.ok && qv === undefined && C().heard) ST._heard = C().heard(t, ctx);
           if (ST.a.region && ST.a.region.code && !ST.a.region.sd) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region;
           if (r.switched) { ST = C().chatStart(t, D, ctx, mem); ST.gsQ = t; const sc = D.sc.find(x => x.id === ST.id); bot(`다른 고민이네요. ‘${sc.t}’ 기준으로 볼게요.`); }
           else if (!r.ok && t && AI()) {

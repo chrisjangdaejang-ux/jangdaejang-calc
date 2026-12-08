@@ -58,7 +58,7 @@ check('③ 가격 그대로(9,900·29,000·9,900원)', /id: 'single'[^]*?amount:
 {
   const GS = read('tools/agent-backend.gs');
   check('③ 서버: VIEW_DAYS=90 · VIEW_DAYS_OLD=365 · 기준 시각 2026-12-15 00:00 KST', /const VIEW_DAYS = 90;/.test(GS) && /const VIEW_DAYS_OLD = 365;/.test(GS) && /const VIEW_DAYS_FROM = new Date\('2026-12-15T00:00:00\+09:00'\);/.test(GS));
-  check('③ 서버 맨 위 v92 요약 한 줄(배포 안내)', /백엔드 \(v92: 프리미엄 리포트 열람 기간 90일/.test(GS.slice(0, 300)) && /\* v92 변경 요약 한 줄\(대표 승인 2026-12-08 13:16/.test(GS));
+  check('③ 서버 맨 위 v92 요약 한 줄(배포 안내)', /백엔드 \((?:v9\d: [^\n]*? \/ )?v92: 프리미엄 리포트 열람 기간 90일/.test(GS.slice(0, 600)) && /\* v92 변경 요약 한 줄\(대표 승인 2026-12-08 13:16/.test(GS));
   check('③ 서버 가격표 그대로', /single: \{ name: '단지 리포트', amount: 9900/.test(GS) && /pack:   \{ name: '비교 패키지', amount: 29000/.test(GS));
   const E = require('./gs-harness')({ now: '2027-01-20T10:00:00+09:00' });
   const OC = vm.runInContext('OC', E.ctx), OH = vm.runInContext('OH', E.ctx);

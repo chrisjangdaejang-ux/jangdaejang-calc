@@ -128,14 +128,21 @@
     const conv = [];
     L.forEach(m => {
       if (m.who === 'me' && m.t) conv.push({ r: 'u', t: String(m.t) });
+      else if (Array.isArray(m.more) && m.more.length && !m.am) m.more.forEach(x => { if (x && (x.head || x.short)) { const f = facts(x); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${x.short || x.head || ''}${x.num ? ' ' + x.num : ''}${x.body ? ' — ' + x.body : ''}`.slice(0, 200), k: 'card' }); } });   // 아침 소식 묶음(omm.more — #239)
       else if (m.am) { const f = facts(m.am); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${m.am.short || m.am.head || ''}${m.am.num ? ' ' + m.am.num : ''}${m.am.body ? ' — ' + m.am.body : ''}`.slice(0, 200), k: 'card', id: m.id }); }
       else if (m.hy) { const tx = m.hy.t || m.hy.head || ''; if (tx) conv.push({ r: 'b', t: String(tx).replace(/\*\*/g, '').slice(0, 200), k: m.hy.cx ? 'card' : undefined }); }
       else if (m.who === 'bot' && m.card && m.card.head) conv.push({ r: 'b', t: String(m.card.head) });
       else if (m.who === 'bot' && m.t && !m.hello) conv.push({ r: 'b', t: String(m.t) });
     });
     const P = pick(L, text, now);
-    const pin = P ? [{ r: 'b', t: line(P.f), k: 'card' }] : [];
-    const tail = conv.filter(x => !(pin.length && x.k === 'card' && x.t === pin[0].t)).slice(-(n - pin.length));
+    /* 가리키는 카드가 없으면 가장 최근 소식 카드를 앞에 고정(비서톡 연속 상담 채점 #239 — 카드 뒤 세 번째 말부터 카드가 6줄 밖으로 밀려 '그거'가 무엇인지 잃던 것) */
+    const lastCard = P ? null : conv.filter(x => x.k === 'card').slice(-1)[0] || null;
+    const pin = P ? [{ r: 'b', t: line(P.f), k: 'card' }] : lastCard ? [lastCard] : [];
+    const rest = conv.filter(x => !(pin.length && x.k === 'card' && x.t === pin[0].t));
+    /* 줄 수가 넘치면 사용자 말(최근 3개 — 현금·무주택 같은 개인 조건)을 먼저 남기고 남는 자리에 최근 비서 말 */
+    const room = n - pin.length, users = rest.map((x, i) => x.r === 'u' ? i : -1).filter(i => i >= 0).slice(-3), keep = new Set(users);
+    for (let i = rest.length - 1; i >= 0 && keep.size < room; i--) keep.add(i);
+    const tail = rest.filter((x, i) => keep.has(i)).slice(-room);
     return pin.concat(tail).map(x => { const o = { r: x.r, t: x.t }; if (x.k) o.k = x.k; return o; });
   }
   /** 실제 AI 상담에서 같은 이름 단지 여럿(danji_find many)이면 가리킨 카드의 동·구 단지로 고르기 */

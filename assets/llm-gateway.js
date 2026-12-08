@@ -78,7 +78,7 @@
   /* 모의 계획: 가린 문장만 보고 정해진 모양으로 — 숫자 칸은 문장에 적힌 금액을 그대로 옮기기만(창구 밖에서 다시 확인) */
   const NAME_CUT = /(아파트|단지를|단지는|을|를|은|는|이|가)$/;
   /* 앞 문장·금액('25억에')은 이름에서 빼요(300문항 채점 12/5) */
-  function cleanName(s) { let t = String(s || '').split(/[?!.。]\s/).pop().replace(/[?!.,]/g, ' ').trim().split(/\s+/).filter(w => !/\d/.test(w) || /단지|차$/.test(w)).slice(-3).join(' '); t = t.replace(/\s*(아파트)$/, ''); while (NAME_CUT.test(t) && t.length > 2 && !/단지$/.test(t)) t = t.replace(NAME_CUT, ''); return t.trim(); }
+  function cleanName(s) { let t = String(s || '').split(/[?!.。]\s/).pop().replace(/[?!.,]/g, ' ').trim().split(/\s+/).filter(w => !/\d/.test(w) || /단지|차$/.test(w) || /^[가-힣A-Za-z]{2,}\d{1,3}$/.test(w)).slice(-3).join(' '); t = t.replace(/\s*(아파트)$/, ''); while (NAME_CUT.test(t) && t.length > 2 && !/단지$/.test(t)) t = t.replace(NAME_CUT, ''); return t.trim(); }
   function josa(w, pair) { const [a, b] = pair.split('/'), c = w.charCodeAt(w.length - 1), j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0; return w + (pair === '으로/로' ? (j && j !== 8 ? a : b) : j ? a : b); }
   /** 문장 속 갈아타기·양도세 조건(산 때·산 값·팔 값·연 소득·집 수·실제로 산 기간) — 앞 대화 이어 채우기와 첫 문장에서 함께 써요 */
   function condSlots(t, money, flat) {
@@ -92,6 +92,9 @@
       if (ry) slots.rs_years = +(ry[2] && /\d/.test(ry[2]) ? ry[2] : ry[1]);
       else if (/(쭉살|계속살|줄곧살|산날부터살|들어가살)/.test(flat)) slots.rs = 'acq';
       else if (/(안살|살지않|거주안|세줬|전세줬|월세줬)/.test(flat)) slots.rs = 'none';
+      /* 남은 대출('대출 3억 남았어' — 판 돈에서 먼저 갚을 돈, 비서톡 연속 상담 J04) */
+      { const G = GC(), dm = /(대출|빚|주담대)\s*(?:잔액\s*)?(?:이\s*|은\s*)?(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만?)?|\d[\d,]*\s*천\s*만?)\s*(?:원\s*)?(?:이\s*|정도\s*)?(남|있)/.exec(t);
+        if (dm && G) { const v = (G.moneys(dm[2])[0] || {}).v; if (v > 0) slots.debt = v; } }
       return slots;
   }
   /** 금액만 있는 갈아타기 문장 → 판 값·살 값·양도세·취득세·대출·갚을 대출·현금(앞말로 역할 구분) */
@@ -172,6 +175,8 @@
       const slots = condSlots(t, money, flat);
       const correct = /(아니|정정|잘못|다시|였어|이었어|였어요|이었어요|었어|맞아|바꿔)/.test(flat);
       if (Object.keys(slots).length) return { goal: correct ? 'correct' : 'fill', say: correct ? '말씀하신 조건으로 고쳐서 다시 계산할게요.' : '알려 주신 조건으로 이어서 계산할게요.', slots, calls: [], ask: [] };
+      /* '세금까지 빼면?' — 새 값 없이 같은 계산을 세금까지 이어서(되물을 칸이 있으면 그 칸을 이유와 함께 물음) */
+      if (pend.goal === 'switch' && /(세금|양도세|취득세|빼면|넣으면|포함)/.test(flat)) return { goal: 'fill', say: '세금까지 넣어서 이어서 볼게요.', slots: {}, calls: [], ask: [] };
     }
     return { goal: 'none' };
   }

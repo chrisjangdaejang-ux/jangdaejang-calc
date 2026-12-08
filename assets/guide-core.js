@@ -124,7 +124,7 @@
     { const li = Math.max(before.lastIndexOf('연봉'), before.lastIndexOf('소득'), before.lastIndexOf('월급'), before.lastIndexOf('수입')),
         lc = Math.max(before.lastIndexOf('현금'), before.lastIndexOf('가진'), before.lastIndexOf('모은'), before.lastIndexOf('예산'), before.lastIndexOf('자금'), before.lastIndexOf('저축'), before.lastIndexOf('예금'));
       if (li >= 0 && li > lc) return 'income'; }
-    if (/월세\S{0,3}$/.test(before) && !/보증금\S{0,2}$/.test(before)) return 'wrent';
+    if (/월세\S{0,3}$/.test(before) && !/보증금\S{0,2}$/.test(before)) return m.v >= 10000 ? 'wdep' : 'wrent';   // '월세 1억에 150'의 1억은 월세 보증금(한 달 1억 원 월세는 없음 — 비서톡 연속 상담 채점 J07, engine #239)
     if (/(공시)/.test(before)) return 'pub';
     if (/^(되면|될때|에팔|팔면|에매도|면팔|이면팔)/.test(after)) return 'salep';   // '…샀는데 40억 되면' — 앞의 '샀'보다 뒤의 '되면'이 먼저(대표 실사용 12/4)
     if (/^에(20\d\d년(\d{1,2}월)?(\d{1,2}일)?에?)?(샀|산|매수|구입|사서|취득|사가|삼(?=[,.)!?]|$)|샀음)/.test(raw.slice(m.i + m.s.length, m.i + m.s.length + 20).replace(/\s/g, ''))) return 'acqp';
@@ -149,6 +149,9 @@
     const raw = String(text || '').replace(/\s+/g, ' ').trim(), flat = raw.replace(/\s/g, ''), out = { money: {}, moneys: [] };
     for (const m of moneys(raw)) { let r = moneyRole(raw, m); if (r === 'dep' && out.money.dep != null && out.money.wdep == null) r = 'wdep'; out.moneys.push({ v: m.v, role: r }); if (out.money[r] == null) out.money[r] = m.v; else if (r === 'price' && out.money.salep == null && out.money.acqp != null) out.money.salep = m.v; }
     const wr = /월세\s*(\d{2,4})(?!\s*(억|천|만|%|평|㎡|\d))/.exec(raw); if (wr && out.money.wrent == null) out.money.wrent = +wr[1];   // '월세 100' = 100만 원
+    /* '월세 1억에 150'·'월세 5천/100' = 보증금 1억(5천)에 월 150(100)만 원(engine #239 J07 — 1억을 한 달 월세로 읽어 전환율 1200%가 나오던 것) */
+    { const wm = /월세\s*(?:보증금\s*)?(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만?)?|\d[\d,]*\s*천\s*만?)\s*(?:원\s*)?(?:에|\/|,|이고|짜리)\s*(?:월\s*)?(\d{2,4})\s*(?:만\s*원?)?(?!\s*(억|천|%|평|㎡|\d))/.exec(raw);
+      if (wm) { const dv = (moneys(wm[1])[0] || {}).v; if (dv > 0) { out.money.wdep = dv; out.money.wrent = +wm[2]; out.moneys.forEach(x => { if (x.v === dv && (x.role === 'wrent' || x.role === 'price' || x.role === 'dep')) x.role = 'wdep'; }); if (out.money.dep === dv && !/(전세|보증금)\s*\S{0,3}$/.test(raw.slice(0, raw.indexOf(wm[0])))) delete out.money.dep; } } }
     /* '15억 집이 29억 되면' 처럼 집값이 둘이면 앞은 산 값, 뒤는 팔 값 */
     const pr = out.moneys.filter(x => x.role === 'price');
     if (pr.length >= 2 && out.money.acqp == null && out.money.salep == null && /(팔|매도|되면|오르)/.test(flat)) { out.money.acqp = pr[0].v; out.money.salep = pr[1].v; delete out.money.price; }
@@ -293,6 +296,8 @@
     if (sl.rtype && has('rtype')) { if (sl.rtype === 's') put('rtype', 's4'); else if (a.regd) put('rtype', a.regd >= '2020-08-18' ? 'l10' : 'l8'); }
     if (sl.area) { a.area = sl.area; }
     a._raw = sl.raw || ''; if (sl.houses) a._houses = sl.houses;
+    /* 증여 받는 사람 수('자녀 둘에게'·'두 아들'·'2명에게') — 앞 문장에서 말한 값은 유지(비서톡 연속 상담 J14: 둘에게 나눠 준다는 말을 빼고 한 명 기준으로만 계산하던 것) */
+    { const gm = /(자녀|아들|딸|자식|애들|아이들)(들)?(둘|셋|두명|세명|2명|3명)|(두|세)(자녀|아들|딸|명의?자녀)|(둘|셋|두명|세명|2명|3명)에게/.exec(String(sl.raw || '')); if (gm) a.gn = /(셋|세|3)/.test(gm[0]) ? 3 : 2; }
     return { a, from };
   }
 
@@ -486,6 +491,17 @@
     if (r.top && (st.done || !nx || r.top.score >= 5)) return { ok: false, switched: r.top.id };
     st.tries = (st.tries || 0) + 1;
     return { ok: false };
+  }
+  /** 알아들은 조건 한 줄(되물을 때 앞에 — 비서톡 연속 상담 채점 J03 '현금 3억으로…'에 소득만 묻고 3억을 말하지 않던 것): '현금 3억 원 · 기존 대출 있음 기준으로 볼게요.' · 없으면 '' */
+  function heard(text, ctx) {
+    const sl = extract(text, ctx), KO = { cash: '현금', income: '연 소득', price: '집값', dep: '보증금', wdep: '월세 보증금', wrent: '월세', debt: '기존 대출', pub: '공시가격', acqp: '산 가격', salep: '팔 가격' }, out = [];
+    for (const m of sl.moneys || []) { const k = KO[m.role]; if (k && !out.some(x => x.indexOf(k) === 0)) out.push(`${k} ${won(m.v)}`); }
+    if (sl.money && sl.money.wrent && !out.some(x => x.indexOf('월세 ') === 0)) out.push(`월세 ${won(sl.money.wrent)}`);
+    const f = String(text || '').replace(/\s/g, '');
+    if (/(기존대출|대출(이|도)?있|빚(이|도)?있|대출받은게|대출남)/.test(f) && !out.some(x => /대출/.test(x))) out.push('기존 대출 있음');
+    if (/무주택|집없/.test(f)) out.push('무주택');
+    if (sl.region && sl.region.name) out.push(sl.region.name);
+    return out.length ? `${out.slice(0, 4).join(' · ')} 기준으로 볼게요.` : '';
   }
   /** 못 알아들었을 때 되짚기: 문장에서 알아들은 것(단지 이름·금액·날짜·지역·집 수)을 말하고, 가장 가까운 고민 2~3개를 단추로.
       opt {names:[단지 이름], n: 앞서 못 알아들은 횟수(같은 문장 되풀이 안 함)} → {t, quick:[['@id', 제목]], heard:[…]} */
@@ -938,6 +954,8 @@
     /* 혼인·출산 증여재산공제 1억(상증법 제53조의2 — 부모·조부모 → 자녀, 혼인신고 전후 2년 또는 출산 2년 안): 문장에 결혼·혼인·출산이 있으면 넣고 밝혀요(300문항 채점 12/5) */
     const marry = (a.rel === 'child' || a.rel === 'minor') && /(결혼|혼인|출산|아기낳|아이낳)/.test(String(a._raw || '').replace(/\s/g, ''));
     const g = T.giftTax({ value: v, debt, rel: a.rel, prior: (+a.prior || 0) * 1e4, filed: true, marriage: marry });
+    /* 여러 명에게 똑같이 나눠 주면 증여세는 받는 사람마다 따로(공제도 각자) — 한 명 몫으로 계산해 합침 */
+    const gn = +a.gn >= 2 && a.rel !== 'spouse' ? +a.gn : 1, g1 = gn > 1 ? T.giftTax({ value: v / gn, debt: debt / gn, rel: a.rel, prior: (+a.prior || 0) * 1e4, filed: true, marriage: marry }) : null;
     const adjNow = adjAt(E, a.region, E.today) === true;
     const ga = a.pub > 0 ? T.giftAcqTax({ value: v, stdPrice: a.pub * 1e4, debt, adj: adjNow, donorOne: a.donorone === 'y', close: a.rel !== 'relative', over85: false }) : null;
     const nums = [
@@ -946,6 +964,7 @@
       { k: '10년 합산 공제', v: wonW(g.ded), s: `${g.relText}${marry ? ' + 혼인·출산 공제 1억 원(혼인신고일 전후 2년 또는 출산일부터 2년 안 증여일 때)' : ''} — 10년 동안 받은 금액을 합쳐서 한 번 공제해요` }
     ];
     if (debt > 0) nums.push({ k: '부담부증여 — 넘겨받는 빚', v: wonW(debt), s: '빚 부분은 증여하는 분이 판 것으로 보아 양도세가 따로 나와요' });
+    if (g1) { nums.splice(0, 1, { k: `${gn}명에게 똑같이 나눌 때 증여세 합계`, v: wonW(g1.tax * gn), s: `한 명당 ${won(a.value / gn)} 받고 증여세 ${wonW(g1.tax)} · 공제는 각자 ${wonW(g1.ded)}` }, { k: '한 명에게 모두 줄 때', v: wonW(g.tax), s: `과세표준 ${wonW(g.base)} · 기한 안 신고 3% 공제 반영` }); }
     const info = [
       { t: '아파트는 보통 공시가격이 아니라 시가(비슷한 집의 매매 사례가)로 평가해요. 증여 시점의 시세가 낮을수록 세금이 줄어요.', ok: true, src: 'gift60' },
       { t: '같은 분(부모는 두 분 합산)에게 10년 안에 받은 증여는 합쳐서 세금을 다시 계산해요.', ok: true, src: 'gift47' },
@@ -953,10 +972,10 @@
       { t: '신고는 증여일이 속한 달 말일부터 3개월 안에 해야 3% 신고세액공제를 받아요.', ok: true, src: 'gift53' }
     ];
     return {
-      head: `지금 시가 ${won(a.value)}로 증여하면 증여세 ${wonW(g.tax)}${ga ? ` + 취득세 ${wonW(ga.total)}` : ''}예요`,
+      head: g1 ? `시가 ${won(a.value)}을 ${gn}명에게 나눠 증여하면 증여세 합계 ${wonW(g1.tax * gn)}(한 명당 ${wonW(g1.tax)})${ga ? ` + 취득세 ${wonW(ga.total)}` : ''}예요` : `지금 시가 ${won(a.value)}로 증여하면 증여세 ${wonW(g.tax)}${ga ? ` + 취득세 ${wonW(ga.total)}` : ''}예요`,
       nums, info,
       warn: ['언제 증여할지는 세금만이 아니라 받는 분의 주택 수(청약·대출·양도세)에도 영향을 줘요.', '증여 시기·평가 방법·부담부증여 여부에 따라 세금이 크게 달라져요. 결정 전에 세무사에게 꼭 확인받아 주세요.'],
-      note: `${g.relText} · 시가 ${won(a.value)}${a.pub ? ` · 공시가격 ${won(a.pub)}` : ''}${debt ? ` · 넘겨받는 빚 ${wonW(debt)}` : ''}${a.prior ? ` · 10년 안 받은 증여 ${won(a.prior)}` : ''} — 이 기기에서만 계산했어요`,
+      note: `${g.relText}${gn > 1 ? ` ${gn}명(똑같이 나눔)` : ''} · 시가 ${won(a.value)}${a.pub ? ` · 공시가격 ${won(a.pub)}` : ''}${debt ? ` · 넘겨받는 빚 ${wonW(debt)}` : ''}${a.prior ? ` · 10년 안 받은 증여 ${won(a.prior)}` : ''} — 이 기기에서만 계산했어요`,
       src: ['gift53', 'gift47', 'gift60', 'cgt97_2', 'acq13_2'], expertMain: true
     };
   };
@@ -1555,7 +1574,7 @@
     { id: 'hug_ins', sc: 'deposit_safe', when: f => /(보증보험|반환보증)/.test(f),
       make: () => { const H = root.JDJ_HUG || (typeof require === 'function' ? require('./hug-core.js') : null), c = H && H.CAP ? H.CAP : { metro: 70000, other: 50000 };
         return { head: '전세보증보험(HUG 전세보증금반환보증) 가입 기준', nums: [{ k: '보증금', v: `수도권 ${won(c.metro)} · 그 밖 ${won(c.other)} 이하` }, { k: '보증금 + 빚', v: '주택가격의 90% 이하(공시가격으로 보면 126% 이하)' }, { k: '언제까지', v: '계약 기간의 절반이 지나기 전' }],
-          ex: '주택가격은 아파트는 시세, 빌라·단독은 공시가격의 140%로 봐요. 보증료는 보증금·전세가율에 따라 연 0.1~0.2%대예요.', src: ['hug'] }; } },
+          ex: '주택가격은 아파트는 시세, 빌라·단독은 공시가격의 140%로 봐요. 보증료는 보증금·전세가율에 따라 연 0.1~0.2%대예요. 가입되면 크게 안전해지지만, 조건을 못 맞추면 가입이 거절되고 서류 위조 같은 사기는 보증에서 다툼이 생길 수 있어 모든 위험을 막아 주지는 않아요.', src: ['hug'] }; } },
     { id: 'lease_date', sc: 'contract_check', when: f => /(확정일자|전입신고|대항력)/.test(f),
       make: () => ({ head: '이사한 날 바로 전입신고하고 확정일자를 받아요', nums: [{ k: '대항력', v: '전입신고 + 이사(입주) 다음 날 0시부터' }, { k: '우선변제', v: '대항력 + 확정일자 — 경매 때 순서대로 돌려받음' }, { k: '전입신고 기한', v: '이사한 날부터 14일 안(주민등록법)' }],
         ex: '같은 날 집주인이 대출을 받으면 은행이 먼저일 수 있어요. 잔금 날 등기부를 한 번 더 확인하고, 특약에 "잔금 다음 날까지 근저당 설정 금지"를 넣어 두세요.', src: ['lh3', 'jumin16'] }) },
@@ -1839,7 +1858,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

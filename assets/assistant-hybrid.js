@@ -600,6 +600,14 @@
         if (H.goal === 'hold' && add.pub == null && (H.need || []).indexOf('pub') >= 0) { const dn = nameOf(t); if (dn.name) { H.dname = dn.name; H.dj = null; H.nf = null; H.gs = null; delete H.slots.pub; if (dn.hint && dn.hint.area) H.slots.area = dn.hint.area; dnSet = true; } }
         /* 공시가격 자료에 없던 평형을 단추로 고르면('은마 76㎡대') 같은 단지 그 평형으로 */
         if (H.goal === 'hold' && !dnSet && H.bands && H.bands.length) { const b = H.bands.find(x => flatOf(t).indexOf(flatOf(x.band)) >= 0); if (b) { H.slots.area = b.area; H.bands = null; dnSet = true; } }
+        /* 갈아타기 중 '세금까지 빼면?' — 새 값 없이 양도세에 필요한 것만 이유와 함께(같은 계산 카드를 되풀이하지 않음, 비서톡 연속 상담 J04) */
+        if (!Object.keys(add).length && H.goal === 'switch' && /(세금|양도세|취득세)/.test(flatOf(t)) && (H.need || []).length) {
+          const nA = (H.slots.sell_name || '파는 집');
+          const msgs = [{ who: 'bot', hy: { kind: 'ask', t: `세금까지 넣어 볼게요. 살 집 취득세는 앞 계산에 이미 넣었어요. ${J(nA, '을/를')} 팔 때 양도세는 산 때·산 가격·우리 세대 집 수·실제로 산 기간을 알아야 계산돼요. 이 네 가지를 한 줄로 알려 주세요(예: 2015년에 10억에 샀고 1채, 쭉 살았어요).`,
+            why: '이걸 여쭤보는 이유: 1세대 1주택 비과세(12억 원 넘는 부분만 과세)와 장기보유 공제가 이 네 가지로 정해져서 양도세가 수억 원까지 달라져요', quick: [['~산 날부터 쭉 살았고 1채예요', '쭉 살았고 1채'], ['~2채예요', '2채예요']] } }];
+          H.at = Date.now();
+          return { msgs, hst: H, trace: { plan: S, log: [], provider: P.provider, live: !!P.live, model: P.model || '', tier: P.tier || '', pick: P.pick || '', won: P.won, sent: P.sent, vals: {} } };
+        }
         if (!Object.keys(add).length && !H.slots.group && !dnSet) return chatOr('none');
       } else {
         H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
@@ -618,8 +626,28 @@
       if (!C) return { fallback: 'compose', trace: S };
       H.need = C.need || [];
       const und = H.goal === 'switch' || H.goal === 'hold' ? C.understood : H.goal === 'loan' ? [H.slots.price ? `집값: ${won(H.slots.price)}` : '', H.slots.income ? `연 소득: ${won(H.slots.income)}` : '연 소득: 아직 모름', H.slots.own ? `집 보유: ${{ none: '무주택', first: '생애 첫 집', one: '1주택' }[H.slots.own]}` : '', H.slots.group ? `지역: ${{ reg: '서울 등 규제지역', capfree: '수도권 비규제지역', local: '지방' }[H.slots.group]}` : ''].filter(Boolean) : [];
-      const und2 = (H.goal === 'switch' ? [H.slots.acq ? `산 때: ${H.slots.acq}` : '', H.slots.acqp ? `산 가격: ${won(H.slots.acqp)}` : '', H.slots.hh ? `우리 세대 집: ${H.slots.hh}채` : '', H.slots.rs_years != null ? `실제로 산 기간: ${H.slots.rs_years}년` : H.slots.rs === 'acq' ? '실제로 산 기간: 산 날부터 쭉' : H.slots.rs === 'none' ? '실제로 산 기간: 안 살았음' : ''] : []).filter(Boolean);
-      const msgs = lead.concat(und && und.length ? [{ hy: Object.assign({ kind: 'und', items: (und || []).concat(und2) }, H.goal === 'hold' ? { fix: H.slots.resident === 'n' ? '사실 살고 있어요' : '사실 세를 줬어요' } : {}) }] : []).concat(C.msgs).map(m => Object.assign({ who: 'bot' }, m));
+      const und2 = (H.goal === 'switch' ? [H.slots.acq ? `산 때: ${H.slots.acq}` : '', H.slots.acqp ? `산 가격: ${won(H.slots.acqp)}` : '', H.slots.debt ? `남은 대출: ${won(H.slots.debt)}(판 돈에서 먼저 갚아요)` : '', H.slots.cash ? `가진 현금: ${won(H.slots.cash)}` : '', H.slots.hh ? `우리 세대 집: ${H.slots.hh}채` : '', H.slots.rs_years != null ? `실제로 산 기간: ${H.slots.rs_years}년` : H.slots.rs === 'acq' ? '실제로 산 기간: 산 날부터 쭉' : H.slots.rs === 'none' ? '실제로 산 기간: 안 살았음' : ''] : []).filter(Boolean);
+      /* 이어지는 답이면 '알아들은 것'은 새로 바뀐 줄만(비서톡 연속 상담 채점 — 같은 줄을 매번 되풀이하던 것). 처음 답은 모두 */
+      const undAll = (und || []).concat(und2).filter(Boolean), undPrev = live && hst && Array.isArray(hst.undPrev) ? hst.undPrev : null;
+      const undShow = undPrev ? undAll.filter(x => undPrev.indexOf(x) < 0) : undAll; H.undPrev = undAll;
+      const msgs = lead.concat(undShow.length ? [{ hy: Object.assign({ kind: 'und', items: undShow }, H.goal === 'hold' ? { fix: H.slots.resident === 'n' ? '사실 살고 있어요' : '사실 세를 줬어요' } : {}) }] : []).concat(C.msgs).map(m => Object.assign({ who: 'bot' }, m));
+      /* 이어지는 답에서 카드 숫자 줄은 앞 답과 값이 달라진 것만(같은 값 두 번 표시 금지 — 대표 12/6 원칙, 비서톡 연속 상담 J04). 처음 답은 모두 */
+      { const key = n => `${n && n.k}|${n && n.v}`, prevN = live && hst && Array.isArray(hst.numPrev) ? hst.numPrev : null, all = [];
+        msgs.forEach(m => { if (m.hy && m.hy.kind === 'card' && Array.isArray(m.hy.nums)) { m.hy.nums.forEach(n => all.push(key(n))); if (prevN) { const keep = m.hy.nums.filter(n => prevN.indexOf(key(n)) < 0); if (keep.length && keep.length < m.hy.nums.length) { m.hy.same = m.hy.nums.length - keep.length; m.hy.nums = keep; m.hy.basis = (Array.isArray(m.hy.basis) ? m.hy.basis : []).concat([`앞 답과 같은 숫자 ${m.hy.same}개는 빼고 바뀐 것만 보여 드려요`]); } } } });
+        H.numPrev = all;
+        /* 가정·근거 줄도 앞 답과 같은 것은 한 번만 */
+        const prevL = live && hst && Array.isArray(hst.linePrev) ? hst.linePrev : null, allL = [];
+        msgs.forEach(m => { if (m.hy && m.hy.kind === 'card') ['assume', 'basis'].forEach(f => { if (!Array.isArray(m.hy[f])) return; m.hy[f].forEach(x => allL.push(String(x))); if (prevL) m.hy[f] = m.hy[f].filter(x => prevL.indexOf(String(x)) < 0 || /앞 답과 같은 숫자/.test(String(x))); }); });
+        H.linePrev = allL;
+        /* 같은 되묻기를 그대로 되풀이하지 않기: 앞 답과 같은 질문이면 짧게 '아직 기다리는 것' + 다른 이유 줄 */
+        const askM = msgs.find(m => m.hy && m.hy.kind === 'ask');
+        const askT0 = askM ? (askM.hy.t || '') : '';
+        if (askM && live && hst && hst.askPrev && hst.askPrev === askT0) {
+          const ko = (H.need || []).map(k => NEED_KO[k]).filter(Boolean);
+          askM.hy.t = `앞에서 여쭌 ${ko.length ? ko.join('·') : '조건'}은 아직 기다리고 있어요. 알려 주시면 바로 이어서 계산할게요.`;
+          askM.hy.why = '이걸 여쭤보는 이유: 이 값이 있어야 세금까지 뺀 최종 금액(남는 돈·모자라는 돈)을 확정할 수 있어요';
+        }
+        H.askPrev = askT0; }
       delete H.changed;
       const vals = {}; Object.keys(R).forEach(k => { if (R[k] && R[k].ok) vals[k] = R[k].value; });
       return { msgs, hst: H, trace: { plan: S, log, provider: P.provider, live: !!P.live, model: P.model || '', tier: P.tier || '', pick: P.pick || '', won: P.won, sent: P.sent, vals } };
