@@ -251,6 +251,15 @@
     const pr = cache['u' + sid] || (cache['u' + sid] = fetch(DATA + sid + '.json', { cache: 'no-cache' }).then(r => r.json()).then(j => { pr.done = (j.units || []).map(u => { if (u[9] && typeof u[9] === 'object' && MC && MC.cleanFx) MC.cleanFx(u[9]); return u; }); return pr.done; }).catch(e => { delete cache['u' + sid]; throw e; }));
     return pr;
   }
+  /* 조건으로 집 찾기(assets/home-query.js) — 법정동 사전(assets/bjd.json)을 한 번 받아 두면 다른 상담의 지역 읽기(guide-core extract)도 동 이름을 알아들어요 */
+  async function hqReady() {
+    if (!root.JDJ_HQ) await script('assets/home-query.js?v=1');
+    const H = root.JDJ_HQ; if (!H) return null;
+    if (!H.DICT) { try { H.setDict(await getJ('bjd', BASE + 'assets/bjd.json?v=1')); } catch (e) { return null; } }
+    return H;
+  }
+  /** 구마다 필요한 공개 자료만(assets/home-query.js webEnv — 검색창·지도와 같은 함수) */
+  const hqEnv = IX => root.JDJ_HQ.webEnv({ DATA, get: getJ, IX, today: todayKst(), units: sid => unitsOf(sid) });
   /** 단지 좌표(sNN_xy.json — 지도 map/ 과 같은 파일) */
   function xyOf(sd) { return getJ('xy' + sd.id, DATA + (sd.xy || sd.id + '_xy.json')).then(j => (j && j.xy) || null).catch(() => null); }
   function gxH(o, D, IX) {
@@ -1036,6 +1045,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
+    let HQS = null;   // 조건으로 집 찾기 대화 상태(assets/home-query.js) — 마지막 답 줄(hqs)에도 적어 두어 다시 열어도 이어져요
     let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null;   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
    // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */
@@ -1078,6 +1088,36 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         bot(`좋아요, 아까 ${C().shortT(psc.id, D)} 얘기를 이어서 할게요.`);
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint(); LOG.pop();
         await think(D, IX); save(); paint(); return;
+      }
+      /* 조건으로 집 찾기(engine #168 — 대표 12/8 20:03 휴대폰 '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾아줘'가 '성동구 아파트 90곳'으로 나오던 것):
+         assets/home-query.js 한 구조(지역=법정동 사전·주택 종류 OR·방·욕실·주차·준공·재건축 제외·특화)로 받아, 대화에서 더한 조건을 쌓고 고치고 풀어요.
+         결과 전에 조건마다 맞음·안 맞음·확인 못 함으로 검사 — 방 개수 자료가 없으면 '방 개수 미확인'으로 따로(면적으로 짐작하지 않음), 실거래와 지금 매물을 구분.
+         지도(map/?hq=)·직접 검색(ask/)·단지 화면(mine/ from=hq)도 같은 함수. 비용 0원(바깥 AI 안 부름) */
+      if (t && qv === undefined) {
+        if (!HQS) { for (let i = prev.length - 1; i >= 0; i--) { const m = prev[i]; if (m && m.hqs) { HQS = m.hqs; break; } } }
+        const HQx = await hqReady();
+        const gBusy = ST && ST.id && !ST.done && ST.asked;   // 길잡이가 묻는 중이면 그 답이 먼저(새 집 찾기 문장일 때만 가로챔)
+        if (HQx && (gBusy ? HQx.detect(t) : (HQS || HQx.detect(t)))) {
+          LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+          let HR = null; try { HR = await HQx.turn(t, HQx.alive(HQS) ? HQS : null, hqEnv(IX)); } catch (e) { HR = null; }
+          LOG.pop();
+          if (HR) HQS = HR.S;
+          if (HR && HR.handled) {
+            if (ST && ST.id && !ST.done && ST.asked) pauseFlow(D, 'new'); else if (ST && ST.done) ST = null;
+            stat('guide_hq', { k: (HQS && HQS.asked) || 'res' });
+            HR.msgs.forEach(m => {
+              const h = m.hy || {};
+              if (o.render && h.kind === 'ai') LOG.push({ who: 'bot', id: uid(), at: Date.now(), hy: h, t: m.t });   // 결과(표·더 보기·단추) — 되묻기·한 줄 안내는 보통 말풍선(이유 줄·단추 모양 같게)
+              else if (o.render) bot(m.t || h.t || '', { why: h.why || m.why || undefined, quick: h.quick && h.quick.length ? h.quick : null });
+              else {
+                bot(m.t || h.t || '', { why: h.why || m.why || undefined, quick: h.quick && h.quick.length ? h.quick : null });
+                if (h.tbl || (h.links || []).length) bot('', { card: { head: h.tbl ? h.tbl.cap : '같이 보기', ex2: h.tbl ? h.tbl.rows.slice(0, 4).map(r => [r[0], r[1]]) : [] }, links: (h.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'hq' });
+              }
+            });
+            LOG[LOG.length - 1].hqs = JSON.parse(JSON.stringify(HQS));
+            save(); paint(); return;
+          }
+        }
       }
       /* 길잡이가 묻는 중에 새 질문(대표 12/8 — 아침 '전세 만기 재계약' 날짜 질문에 멈춘 채 저녁에 '잠실엘스 시세'를 날짜 답으로 받던 것):
          ① 물은 지 2시간이 지났거나 날짜가 바뀌었는데 답 형식(날짜·금액·예/아니요·고르기)에 맞지 않으면 ② 형식에 맞지 않고 새 질문(시세·생활·다른 상담 말·묻는 말투·단지 이름)이면
@@ -1212,6 +1252,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 여러 채 정리 순서를 묻는 중 '2015년 6억에 사서 지금 15억, 살고 있어요' → 그 집을 받아 두고(다시 묻지 않음) 두 채가 되면 순서별 양도세 계산(guide-core houseIn — engine #239 J05) */
       if (t && qv === undefined && (!ST || !ST.id || ST.done) && C().houseIn) {
         const HI = C().houseIn(t, ctx, LASTSC, TPEND, todayKst());
+        if (HI && HI.ask) { bot(HI.ask.t, { why: HI.ask.why || undefined }); save(); paint(); return; }   // 0월·13월·미래 날짜·네 번째 집·같은 이름 지역 — 받지 않고 되묻기(engine #168 10:50Z)
+        if (HI && HI.fix) bot(HI.fix);
         if (HI) { ST = HI.st; if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region; ST.a.mlist.forEach(h => { if (h.region && h.region.code && !h.region.sd) h.region = regionOf(IX, h.region.code) || h.region; }); TPEND = null; await think(D, IX); save(); paint(); return; }
       }
       if (t && qv === undefined && (!ST || !ST.id || ST.done) && root.JDJ_ATOPIC) {
@@ -1233,7 +1275,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null }); } catch (e) { H = null; }
+        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null }); } catch (e) { H = null; }
         LOG.pop();
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
       }

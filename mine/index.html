@@ -64,7 +64,7 @@
 <script src="../assets/mine-core.js?v=25"></script>
 <script src="../assets/check-core.js?v=1"></script>
 <script src="../assets/ask-core.js?v=15"></script>
-<script src="../assets/ask.js?v=14"></script>
+<script src="../assets/ask.js?v=15"></script>
 <script src="../assets/price-sheet.js?v=28"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/offi-core.js?v=8"></script>
@@ -98,7 +98,8 @@
 .why li::marker{color:var(--blue)}
 .btn{border-radius:14px}
 
-#stnSec .stnl{list-style:none;margin:6px 0 0;padding:0}#stnSec .stnl li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}#stnSec .stnl li:first-child{border-top:0}#stnSec .stnl b{font-size:16px}#stnSec .stnl small{display:block;font-size:13px;color:var(--sub2);font-weight:500}#stnSec .stnl .v{text-align:right;font-weight:700;font-size:15px;white-space:nowrap}</style>
+#stnSec .stnl{list-style:none;margin:6px 0 0;padding:0}#stnSec .stnl li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}#stnSec .stnl li:first-child{border-top:0}#stnSec .stnl b{font-size:16px}#stnSec .stnl small{display:block;font-size:13px;color:var(--sub2);font-weight:500}#stnSec .stnl .v{text-align:right;font-weight:700;font-size:15px;white-space:nowrap}.hqnote{background:#F5F4FD;border:1.5px solid #C9C6F2;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:13.5px;line-height:1.55}.hqnote b{color:#3730A3;margin-right:4px}.hqnote small{display:block;color:#4E5968;font-size:12.5px;margin-top:2px}
+</style>
 <style>
 .wrap{max-width:860px;margin:0 auto;padding:22px 16px 60px}
 h1{font-size:clamp(26px,6vw,38px);margin:6px 0 8px}
@@ -578,9 +579,28 @@ async function showDanji(key, band, opt){
   if (!d.bands.some(x => x[3] === S.band)) S.band = d.bands[0][3];
   CUR = { d, map, units: su, g: sg, hf };
   render(d, map, su);
+  hqNote(d).catch(() => {});
   if (window.JDJ_AMEM) { try { JDJ_AMEM.add('search', {code:d.code, dong:d.dong, apt:d.apt, band:S.band}); } catch (e) {} }   // 내 비서 기억: 동의한 사람만·이 기기 안에만(지번·금액 없이)
   if (opt && opt.scroll) window.scrollTo({top: 0, behavior: 'smooth'});
   stat(d);
+}
+/* 조건으로 집 찾기에서 온 단지(?hq= — assets/home-query.js, engine #168): 내 비서·지도와 같은 조건 검사로 이 단지가 어느 조건에 맞고, 무엇을 확인 못 했는지 맨 위 한 줄 */
+async function hqNote(d){
+  const raw = new URLSearchParams(location.search).get('hq'); if (!raw) return;
+  const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
+  if (!window.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=35');
+  if (!window.JDJ_HQ) await ld('assets/home-query.js?v=1');
+  const H = window.JDJ_HQ; if (!H) return;
+  if (!H.DICT) { const bj = await fetch(JB.SITE + 'assets/bjd.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null); if (!bj) return; H.setDict(bj); }
+  const Qh = H.fromUrl(raw); if (!Qh || !CUR || CUR.d.key !== d.key) return;
+  const r = H.rowsOf({ gu: d.code, price: { units: d.bands } }).find(x => x.name === d.apt); if (!r) return;
+  const c = H.check(r, Qh, { toYm: String(IX.dataTo || '') }), pick = st => c.why.filter(w => w.st === st).map(w => w.t);
+  const old = document.getElementById('hqNote'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'hqNote'; el.className = 'hqnote';
+  el.innerHTML = `<b>조건 검색에서 열었어요</b> <span>${esc(H.chips(Qh).join(' · '))}</span>`
+    + (pick('ok').length ? `<small>맞는 조건: ${esc(pick('ok').join(' · '))}</small>` : '') + (pick('unk').length ? `<small>확인 못 한 것: ${esc(pick('unk').join(' · '))}</small>` : '') + (pick('no').length ? `<small>안 맞는 조건: ${esc(pick('no').join(' · '))}</small>` : '')
+    + '<small>실거래(지난 신고 거래) 기준이에요. 지금 매물인지는 중개사무소에서 확인해 주세요.</small>';
+  $('res').prepend(el);
 }
 function setUrl(){
   const u = new URL(location.href); u.searchParams.set('sd', S.sd); u.searchParams.set('d', S.dkey); u.searchParams.set('b', S.band);

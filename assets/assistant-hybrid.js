@@ -493,7 +493,7 @@
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(card), prior = [];
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
-    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today }, async (name, args) => {
+    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '' }, async (name, args) => {
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today });
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
@@ -549,7 +549,7 @@
         else { H.dname = T.danjiText(t, E.A).name || t; H.dj = null; H.texts = (H.texts || []).concat([t]).slice(-8); }
       } else {
       const pending = live && !((hst.need || []).length && askOff(t, hst)) ? { goal: hst.goal, need: hst.need || [], known: Object.keys(hst.slots || {}) } : null;
-      P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today });
+      P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today, hq: info.hq || '' });   // hq: 조건으로 집 찾기 대화의 지금 조건 한 줄(engine #168 — 추가 조건을 잊지 않게)
       if (!P || !P.ok) return { fallback: (P && P.why) || 'fail' };
       const texts = (live ? (hst.texts || []) : []).concat([t]).slice(-8);
       S = sanitize(P.plan, [t].concat(live ? hst.texts || [] : []), { today: E.today });

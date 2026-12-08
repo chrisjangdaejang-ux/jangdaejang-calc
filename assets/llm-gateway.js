@@ -259,7 +259,7 @@
          보내지 않는 것: 기기 번호·로그인 정보·관심 단지 목록·내 일정·위치 */
       const turns = (req.turns || []).slice(-lim.turns).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, 200) }));
       return { text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
-        tools: (req.tools || []).slice(0, 20), today: req.today || '' };
+        tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '' };   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
     }
     const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
     async function srv(o) {

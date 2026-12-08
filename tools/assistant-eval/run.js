@@ -36,6 +36,10 @@ try { globalThis.JDJ_GBUDGET = require('../../assets/guide-budget.js'); } catch 
 try { globalThis.JDJ_GREDEV = require('../../assets/guide-redev.js'); } catch (e) { /* 재개발 시나리오 질문만 */ }
 
 const TODAY = '2026-12-05';
+/* 조건으로 집 찾기(engine #168): 법정동 사전 + 공개 자료 일부 */
+const HQ = (() => { try { const H = require('../../assets/home-query.js'); H.setDict(JSON.parse(read('assets/bjd.json'))); return H; } catch (e) { return null; } })();
+const HQF = (() => { try { return JSON.parse(read('tools/fixtures/home-query.json')); } catch (e) { return null; } })();
+const HQE = { today: TODAY, toYm: HQF ? HQF.to : '', asOf: '국토교통부 실거래 2026년 11월 신고분까지', load: async gu => HQF && HQF.gu[gu] ? Object.assign({ gu }, HQF.gu[gu]) : null };
 /* 화면 guide.js 가 긴 시세 질문도 단지부터 찾는지(2026-12-05 이후) — 예전 코드로 '고치기 전' 점수를 잴 때도 같은 실행기를 쓰려고 파일을 보고 정해요 */
 const GUIDE_PRICEQ = /const priceQ = /.test(read('assets/guide.js')), GUIDE_FUZZY = /fuzzyFind/.test(read('assets/guide.js')), GUIDE_GIFTEXP = /ST\.expSaid/.test(read('assets/guide.js'));
 const FX = JSON.parse(read('tools/fixtures/assistant-hybrid.json'));
@@ -106,6 +110,19 @@ async function converse(texts, E, cardLog) {
     rec.log.push({ who: 'me', t, at: Date.now() });
     /* ⓪-a 가리키는 말 풀기(화면 guide.js 와 같은 순서 — 맨 먼저, assets/asst-topics.js rewrite): '그거·그 집·이렇게' → 방금 대화의 대상, '아니 ○○ 말한 거야' → ○○로 바꾸기 */
     { const RW = ATOP.rewrite(t, rec.log.slice(0, -1)); if (RW) { if (RW.sw) { rec.log[rec.log.length - 1].subj = RW.subj; push(RW.say); bm({ t: RW.say }); rec.tp = null; } t = RW.t; } }
+    /* ⓪-h 조건으로 집 찾기(engine #168 — 화면 guide.js 와 같은 순서: 가리키는 말 풀기 다음, 맨 먼저): assets/home-query.js — 지역(법정동 사전)·주택 종류 OR·방·욕실·주차·준공·재건축 제외·특화,
+       대화에서 더한 조건 쌓기·고치기·풀기, 조건별 맞음·안 맞음·확인 못 함(방 개수 미확인)으로 나눠 답. 자료: tools/fixtures/home-query.json(jangdaejang-data 실제 출력 일부) */
+    if (HQ && (ST && !ST.done && ST.asked ? HQ.detect(t) : true)) {   // 길잡이가 묻는 중이면 그 답이 먼저(새 집 찾기 문장일 때만 — 화면과 같음)
+      const HR = await HQ.turn(t, HQ.alive(rec.hq) ? rec.hq : null, HQE);
+      rec.hq = HR.S;
+      if (HR.handled) {
+        if (ST && !ST.done && ST.asked) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); }
+        ST = null; rec.routes.push('hq'); if (!rec.route) rec.route = 'hq';
+        HR.msgs.forEach(m => { const h = m.hy || {}; push(String(m.t || h.t || '').replace(/\*\*/g, '') + (h.why ? ' ' + h.why : '')); if (h.tbl) push((h.tbl.cap ? h.tbl.cap + ': ' : '') + h.tbl.rows.map(r => r.join(' ')).join(' / ')); if (h.kind === 'ask') { rec.askN++; rec.asks.push(HR.S && HR.S.asked || 'any'); } if ((h.quick || []).length) rec.quick++; (h.links || []).forEach(l => rec.links.push(l.href)); if ((h.src || []).length) rec.src++; if ((h.asOf || []).length) rec.asOf++; if (h.tbl) rec.cards++; bm({ hy: h }); });
+        rec.tools.push('home_query'); rec.tp = null;
+        continue;
+      }
+    }
     /* ⓪-b 길잡이가 묻는 중에 새 질문(화면 guide.js pauseFlow 와 같은 조건 + 주제 카드 말): 흐름을 잠시 두고 새 질문으로 */
     if (ST && !ST.done && ST.asked && G.chatTry) {
       const TR = G.chatTry(ST, t, D, ctx);
@@ -201,6 +218,8 @@ async function converse(texts, E, cardLog) {
     /* ⓪-4 여러 채 정리 순서를 묻는 중 집 한 채 문장 → 받아 두고 두 채면 계산(화면 guide.js 와 같은 순서 — guide-core houseIn, #239 J05) */
     if ((!ST || ST.done) && G.houseIn) {
       const HI = G.houseIn(t, ctx, rec.lastSc || null, rec.tp || null, TODAY);
+      if (HI && HI.ask) { rec.routes.push('house_in'); if (!rec.route) rec.route = 'house_in'; push(HI.ask.t + (HI.ask.why ? ' ' + HI.ask.why : '')); rec.askN++; rec.asks.push('mlist'); bm({ t: HI.ask.t }); continue; }
+      if (HI && HI.fix) { push(HI.fix); bm({ t: HI.fix }); }
       if (HI) { ST = HI.st; ST._hin = 1; rec.tp = null; rec.routes.push('house_in'); if (!rec.route) rec.route = 'house_in'; }
     }
     /* ⓪-5 이어지는 상담 주제 카드(화면 guide.js 와 같은 순서 — 생활 다음, 혼합 경로보다 먼저): assets/asst-topics.js — 분양 카드+현금·전월세 이자·상가·건물·땅·분담금·재개발 권리·은퇴·공급·실거래 신고/취소·비교 리포트, 앞 조건 이어 받기 */
@@ -353,4 +372,4 @@ if (require.main === module) {
     const out = arg('json'); if (out) fs.writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), today: TODAY, summary: S.byCat, total: S.total, rows }, null, 1));
   })();
 }
-module.exports = { runAll, converse, envOf, TODAY, D, ctx };
+module.exports = { runAll, converse, envOf, TODAY, D, ctx, HQ, HQE };

@@ -40,7 +40,7 @@ const GS = read('tools/agent-backend.gs');
   check('① 약관·환불 정책 어디에도 "12월 15일 전 결제 = 1년" 없음', !/12월 15일 전[^<]{0,20}(결제한 (프리미엄 )?리포트|결제분은 1년)/.test(TERMS + REFUND) && !/시행일 전 결제분은 1년/.test(TERMS) && !/개정 전 약관이 적용됩니다/.test(TERMS));
   check('① 환불 정책: 90일 · 1년은 12/8 전 결제 완료분만', /2026년 12월 8일부터 결제분은 바로 90일, 그 전에 이미 결제가 완료된 주문만 1년/.test(REFUND));
   check('① 결제 화면·상품 안내: 90일', /열람 기간 결제일부터 90일/.test(read('premium/checkout/index.html')) && /열람 기간은 결제일부터 90일<\/b>/.test(read('premium/index.html')));
-  check('① 서버 맨 위 요약: v95 + v94 함께 배포 안내', /^\/\*\*\n \* [^\n]*\(v95: [^\n]*\/ v94: /.test(GS) && /이번 배포\(v93 → v95 한 번에\)/.test(GS.slice(0, 3000)) && /\* v95 변경 요약 한 줄/.test(GS));
+  check('① 서버 맨 위 요약: v95 + v94 함께 배포 안내', /^\/\*\*\n \* [^\n]*\((v96: [^\n]*\/ )?v95: [^\n]*\/ v94: /.test(GS) && /이번 배포\(v93 → v9[56] 한 번에\)/.test(GS.slice(0, 3000)) && /\* v95 변경 요약 한 줄/.test(GS));
 }
 
 /* ② extendPrice */

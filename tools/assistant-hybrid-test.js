@@ -79,7 +79,7 @@ function moneyAudit(msgs, trace, userVals) {
   await gwM.plan({ text: pii, turns: [{ r: 'u', t: '제 이름은 박영희예요 02-555-1234' }], tools: TL.NAMES, today: TODAY });
   const sent = JSON.stringify(mock.last);
   check('가리기: 창구가 넘긴 글(문장·지난 대화)에 개인정보 없음', !/(홍길동|김철수|박영희|010-1234|02-555|900101|hong@|1203)/.test(sent), sent);
-  check('가리기: 넘기는 칸은 문장·대화·이어 묻는 칸 이름·도구 이름·기준일뿐(기기 번호·관심 목록 없음)', Object.keys(mock.last).sort().join(',') === 'pending,text,today,tools,turns');
+  check('가리기: 넘기는 칸은 문장·대화·이어 묻는 칸 이름·도구 이름·기준일·집 찾기 조건 한 줄뿐(기기 번호·관심 목록 없음)', Object.keys(mock.last).sort().join(',') === 'hq,pending,text,today,tools,turns' && mock.last.hq === '');   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 — 개인정보 없음, engine #168) · 집 찾기 상담이 아니면 빈 글
 
   /* ---------- ③ 허용 도구 목록 ---------- */
   for (const n of ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'comp_tax', 'chungyak', 'redev_stage']) check(`도구 목록: ${n}`, TL.NAMES.indexOf(n) >= 0);
