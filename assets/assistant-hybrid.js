@@ -46,13 +46,21 @@
   /* 실제 AI 연결됨일 때 혼합 경로로 보내지 않는 것: 아주 짧은 인사·맞장구, 길잡이가 묻는 중의 단순한 숫자·예/아니요 답 */
   const GREET = /^(안녕(하세요|하십니까|히계세요)?|안뇽|하이|헬로|hi|hello|고마워(요)?|고맙습니다|감사(해요|합니다)?|땡큐|ㄱㅅ|ㅎㅇ|네|넵|넹|예|응|ㅇㅇ|ㅇㅋ|오케이|ok|okay|좋아(요)?|알겠(어요|습니다)?|그래(요)?|아니(요)?|아뇨|수고(하세요|하셨어요)?|반가워(요)?|반갑습니다)[!.~?ㅎㅋ^]*$/i;
   const SIMPLE_ANS = /^(약\s*)?[\d\s,.]+\s*(억|천|만|원|년|월|일|세|살|평|㎡|채|개|명|%|퍼센트)?[\d\s,.억천만원]*\s*(이요|요|이에요|예요|입니다|정도|쯤)?[.!]?$|^(네|넵|예|응|아니요|아뇨|아니|맞아요|맞아|있어요|없어요|있음|없음|하나|하나요|한\s*채|두\s*채)[요.!]?$/;
+  /** 되묻던 것(need)을 이번 말에 이어 받지 않을지(대표 12/8 — 아침에 묻다 멈춘 흐름이 저녁의 새 질문을 답으로 받던 것): 물은 지 2시간이 지났거나 날짜가 바뀜,
+      또는 종부세·조건 말 없이 시세·생활·통계 같은 새 질문('잠실엘스 시세') */
+  function askOff(t, hst) {
+    const G = GC(), f = flatOf(t);
+    if (!G || !G.askStale) return false;
+    if (G.askStale(hst && hst.at)) return true;
+    return !!(G.ownQ(t) && /(시세|실거래|신고가|급매|호가|매매가|관리비|대형마트|지하철|역까지|학군|공매|경매|거래량|인구|통계|브리핑|소식|뉴스|청약|재개발|재건축)/.test(f) && !HOLD.test(f) && !/(공시|양도세|취득세|재산세)/.test(f));
+  }
   /** info: { guideBusy 길잡이가 되묻는 중, ruleTop 규칙 고민 id, ruleScore, live 실제 AI 연결됨(시험 코드·서버 live), btn 단추로 보낸 글 } → true 면 혼합 경로 */
   function route(text, hst, info) {
     info = info || {};
     const t = String(text || '').trim(), f = flatOf(t), G = GC();
     if (t.length < 2 || t.length > 400) return false;
     const live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
-    if (live && (hst.need || []).length) return true;                        // 이어지는 답
+    if (live && (hst.need || []).length && !askOff(t, hst)) return true;     // 이어지는 답(2시간·날짜가 바뀌었거나 새 질문이면 아님 — 대표 12/8)
     if (live && SLOTW.test(f) && t.length <= 60) return true;                  // 조건 정정('아 거주는 5년이었어')
     /* 실제 AI 가 연결된 기기(engine #162 — 대표 12/5 09:51, 00-PRIORITIES 1-1 품질 우선): 아주 짧은 인사·단추 응답·이어지는 단순 숫자 답만 빼고 혼합 경로(언어모델 + 내부 도구)가 대화를 이끌어요.
        규칙 길잡이는 실패·한도 초과·꺼짐일 때 대체 경로로만(handle 이 null·fallback 을 돌려주면 부르는 쪽이 길잡이로) */
@@ -533,14 +541,14 @@
       const G = GC(), T = TL(), live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
       let P, S, H;
       /* 종부세 단지 후보 고르기(단추·이름) — 계획 없이 바로 그 단지 공시가격으로(비용 0원) */
-      if (live && hst.goal === 'hold' && (hst.need || []).indexOf('danji') >= 0) {
+      if (live && hst.goal === 'hold' && (hst.need || []).indexOf('danji') >= 0 && !askOff(t, hst)) {
         P = { ok: true, provider: 'local', live: false, model: '', tier: '', pick: 'danji', won: 0 }; S = { goal: 'hold', say: '', slots: {}, calls: [] };
         H = hst; H.changed = []; H.need = [];
         const c = (hst.cands || []).find(d => flatOf(t).indexOf(flatOf(d.apt)) >= 0 && (!d.dong || flatOf(t).indexOf(flatOf(d.dong)) >= 0)) || (hst.cands || []).find(d => flatOf(t).indexOf(flatOf(d.apt)) >= 0);
         if (c) { H.dj = Object.assign({}, c, { said: c.apt }); H.cands = null; }
         else { H.dname = T.danjiText(t, E.A).name || t; H.dj = null; H.texts = (H.texts || []).concat([t]).slice(-8); }
       } else {
-      const pending = live ? { goal: hst.goal, need: hst.need || [], known: Object.keys(hst.slots || {}) } : null;
+      const pending = live && !((hst.need || []).length && askOff(t, hst)) ? { goal: hst.goal, need: hst.need || [], known: Object.keys(hst.slots || {}) } : null;
       P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today });
       if (!P || !P.ok) return { fallback: (P && P.why) || 'fail' };
       const texts = (live ? (hst.texts || []) : []).concat([t]).slice(-8);

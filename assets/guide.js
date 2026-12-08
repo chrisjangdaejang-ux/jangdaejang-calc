@@ -906,7 +906,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       let lastDay = '';
       const one = (m, i) => { const h = o.render ? o.render(m, i, LOG) : null; if (h != null) return h; return m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
         : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links, DD.D)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
-        : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}${m.why ? `<small class="gwhy">${esc(m.why)}</small>` : ''}</div>${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
+        : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}${m.why ? `<small class="gwhy">${esc(m.why)}</small>` : ''}</div>${m.pz ? `<div class="gqk"><button type="button" data-qv="^rs:${esc(m.id || '')}">이어서 하기</button></div>` : ''}${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
       log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => {
         let h = one(m, i);
         if (o.days && m && !m.typing) { const d = dayOf(m.at); if (d !== lastDay) { h = `<div class="gday" role="separator"><span>${esc(dayKo(d))}</span></div>` + h; lastDay = d; } }
@@ -1000,7 +1000,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (card && !(nx && nx.must)) { const n0 = (sc.next || []).find(n => n.k === 'calc'); if (n0) links.push({ t: n0.t, href: hrefOf(n0, a, sc.id) }); bot('', { card, links, sid: sc.id, due: card.due || undefined }); }
       try { const AM = root.JDJ_AMEM; if (AM) { if (a.region && a.region.code) AM.add('area', { g: a.region.code, n: a.region.name }); if (a.danji && a.danji.code && a.danji.apt) AM.add('search', { code: a.danji.code, dong: a.danji.dong, apt: a.danji.apt, band: a.danji.band }); } } catch (e) {}   // 챙길 단지·지역(맞춤 소식에 동의했을 때만 적혀요)
       if (nx) {
-        ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0, ext: nx.ext ? 1 : 0 };
+        ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0, ext: nx.ext ? 1 : 0 }; ST.askAt = Date.now();   // 물은 때 — 2시간·날짜가 바뀌면 만료(C().askStale)
         const pre = nx.must && !ST.mustSaid ? (ST.mustSaid = 1, '세금은 집이 몇 채인지, 실제로 산 기간이 얼마인지에 따라 몇억 원씩 달라져요. 정확히 계산하려고 먼저 여쭤볼게요. ') : card && Q && !Q.exact && card.ex ? '지금은 예시로 계산했어요. ' : (sc.id === 'find_home' || sc.ext) && ST._n ? '조금 더 좁혀 볼게요. ' : '';
         /* 되묻기 이유 한 줄(대표 12/5 12:09): 두 경우를 같은 엔진으로 계산한 금액 차이, 못 하면 무엇이 달라지는지 */
         const why = C().whyAsk ? C().whyAsk(nx.key, a, EW, sc.id, nx.q) : '';
@@ -1031,7 +1031,18 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const pri4 = D => D.sc.filter(x => x.pri).slice(0, 4).map(x => ['@' + x.id, x.t]);
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
-    let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '';   // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
+    let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0;   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
+   // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
+    /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */
+    const lastMeAt = L => { for (let i = L.length - 1; i >= 0; i--) if (L[i] && L[i].who === 'me' && L[i].at) return +L[i].at; return 0; };
+    /** 묻던 흐름을 잠시 두기: 상태는 안내 줄(pz)에 담아 두고 [이어서 하기]로 되살려요(이 기기 대화 기록 안에만). 앞서 잠시 둔 것은 하나만 남겨요 */
+    function pauseFlow(D, why) {
+      LOG.forEach(m => { if (m && m.pz) delete m.pz; });
+      const pz = JSON.parse(JSON.stringify(ST)); pz.asked = null; delete pz.askAt;
+      ST = null;
+      stat('guide_pause', { s: pz.id, w: why });
+      bot(`아까 ${C().shortT(pz.id, D)} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`, { pz, pzw: why });
+    }
     async function send1(text, qv, qlabel) {
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
@@ -1040,6 +1051,38 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const prev = LOG.slice();
       if (t && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t) }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
+      /* 되물은 단지·지역(VPEND 등)도 2시간이 지나거나 날짜가 바뀌면 버려요 */
+      if (C().askStale && C().askStale(PAT)) { VPEND = RPEND = SPEND = LPEND = ''; }
+      PAT = Date.now();
+      /* [이어서 하기](^rs:줄 id): 잠시 둔 길잡이 흐름을 그대로 되살려 묻던 질문부터 다시 */
+      if (qv !== undefined && /^\^rs:/.test(String(qv))) {
+        const pm = LOG.find(m => m && m.id === String(qv).slice(4));
+        const pz = pm && pm.pz && pm.pz.id ? pm.pz : null;
+        if (pm) delete pm.pz;
+        const psc = pz && D.sc.find(x => x.id === pz.id);
+        if (!psc) { bot('그 얘기는 이미 이어서 했어요. 궁금한 것을 편하게 적어 주세요.'); save(); paint(); return; }
+        ST = pz; ST.done = false; ST.asked = null; VPEND = RPEND = SPEND = LPEND = '';
+        stat('guide_resume', { s: ST.id });
+        bot(`좋아요, 아까 ${C().shortT(psc.id, D)} 얘기를 이어서 할게요.`);
+        LOG.push({ who: 'bot', t: '…', typing: 1 }); paint(); LOG.pop();
+        await think(D, IX); save(); paint(); return;
+      }
+      /* 길잡이가 묻는 중에 새 질문(대표 12/8 — 아침 '전세 만기 재계약' 날짜 질문에 멈춘 채 저녁에 '잠실엘스 시세'를 날짜 답으로 받던 것):
+         ① 물은 지 2시간이 지났거나 날짜가 바뀌었는데 답 형식(날짜·금액·예/아니요·고르기)에 맞지 않으면 ② 형식에 맞지 않고 새 질문(시세·생활·다른 상담 말·묻는 말투·단지 이름)이면
+         흐름을 잠시 두고('아까 ○○ 얘기는 잠시 두고 —' + [이어서 하기]) 아래 경로에서 새 질문으로 답해요. 종부세 공시가격 되묻기의 단지 이름(gsLook)·다른 고민으로 바뀜(switched)은 지금처럼 */
+      if (t && qv === undefined && ST && ST.id && !ST.done && ST.asked && C().chatTry) {
+        const lastAt = ST.askAt || lastMeAt(prev);
+        const stale = C().askStale(lastAt);
+        const gsKeep = !stale && C().gsLook && C().gsLook(ST, t, root.JDJ_ASK_CORE);
+        if (!gsKeep) {
+          const TR = C().chatTry(ST, t, D, ctx);
+          if (!TR.fit && !(TR.r.switched && !stale)) {
+            let brk = stale || C().ownQ(t);
+            if (!brk && t.length <= 30) { const nm = await dnames(t).catch(() => []); brk = !!(nm && nm.length); }
+            if (brk) pauseFlow(D, stale ? 'stale' : 'new');
+          }
+        }
+      }
       /* 방금 비서가 보낸 소식 카드를 이어 묻는 말(대표 12/8 07:52 '위에 알려줬잖아?') — 카드의 단지·평형·기간으로 바로 답(o.ctxAnswer — 내 비서 화면, assets/asst-card.js, 비용 0원). 길잡이가 묻는 중이 아닐 때만 */
       if (o.ctxAnswer && t && qv === undefined && (!ST || !ST.id || ST.done)) {
         LOG.push({ who: 'bot', t: '…', typing: 1, stage: 'card' }); paint();
@@ -1068,7 +1111,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 거래량 질문(단독·다가구 매매·전월세, 분양권·입주권 — engine 43 문서, 대표 12/5 17:49): 국토교통부 실거래 신고 건수로 바로 답(assets/asst-volume.js, 비용 0원).
          세금·자격·전매 제한 질문은 가로채지 않음(asst-volume NOT). 길잡이가 묻는 중이 아닐 때만 */
-      const volQ = VPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !/(분양권|입주권|전매|단독|다가구)/.test(t) && t.length <= 30 && root.JDJ_AVOL && (C().extract(t, ctx).region || (root.JDJ_VOL && root.JDJ_VOL.sidOf(t))) ? root.JDJ_AVOL.follow(VPEND, t) : t;   // 지역을 되물은 뒤 '강남구'처럼 지역만 적으면 앞 질문과 합침
+      const volQ = VPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && !/(분양권|입주권|전매|단독|다가구)/.test(t) && t.length <= 30 && root.JDJ_AVOL && (C().extract(t, ctx).region || (root.JDJ_VOL && root.JDJ_VOL.sidOf(t))) ? root.JDJ_AVOL.follow(VPEND, t) : t;   // 지역을 되물은 뒤 '강남구'처럼 지역만 적으면 앞 질문과 합침
       VPEND = '';
       if (volQ && qv === undefined && (!ST || !ST.id || ST.done) && /(분양권|입주권|전매|단독|다가구)/.test(volQ)) {
         if (!root.JDJ_VOL) await script('assets/volume-core.js?v=3');
@@ -1087,7 +1130,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 동네 구성 통계 질문('송파구 1·2인 가구 비중은?', '이 동네 집이 오래된 편이에요?' — engine #193·#194): 공식 통계 숫자·기준 시점·출처로 바로 답(assets/region-stats-core.js, 비용 0원).
          지역이 없으면 이유와 함께 되묻고, 다음 말(구 이름)과 합쳐 답함. 세금·대출·청약 자격 질문은 가로채지 않음 */
-      const rsQ = RPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && t.length <= 30 && C().extract(t, ctx).region ? `${t} ${RPEND}` : t;
+      const rsQ = RPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && t.length <= 30 && C().extract(t, ctx).region ? `${t} ${RPEND}` : t;
       RPEND = '';
       if (rsQ && qv === undefined && (!ST || !ST.id || ST.done)) {
         if (!root.JDJ_RSTAT) await script('assets/region-stats-core.js?v=2');
@@ -1106,7 +1149,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 가까운 지하철역 질문('해운대 두산위브더제니스 근처 지하철역?', '범어 SK뷰 역까지 몇 분?' — engine 44 문서 72번, 2026-12-07): 단지 좌표 → 공개 poi 역 목록
          (수도권 서울시 역사마스터 · 지방 도시철도 전국도시철도역사정보 표준데이터)으로 가장 가까운 역·직선 거리·걸어서 어림(assets/station-near.js, 비용 0원).
          개통·착공·계획 질문은 가로채지 않음(미래 계획 상담 몫). 단지를 못 찾으면 이유와 함께 되묻고, 다음 말(단지 이름)과 합쳐 답함 */
-      const snQ = SPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && t.length <= 30 ? `${t} 근처 지하철역` : t;
+      const snQ = SPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && t.length <= 30 ? `${t} 근처 지하철역` : t;
       SPEND = '';
       if (snQ && qv === undefined && (!ST || !ST.id || ST.done)) {
         if (!root.JDJ_STN) await script('assets/station-near.js?v=1');
@@ -1130,7 +1173,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 관리비·가까운 대형마트·공매 물건(engine 44 문서 78·75·81번 — 대표 12/7 19:52 활용신청 자료): 'OO 관리비 얼마예요?'·'OO 근처 대형마트'·'OO구 공매 물건'
          → 공개 자료 숫자·기준 시점·출처로 바로 답(assets/asst-life.js, 비용 0원). 단지·지역이 없으면 이유와 함께 되묻고 다음 말과 합침. 세금·대출·청약은 가로채지 않음 */
-      const lfQ = LPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && t.length <= 30 ? `${t} ${LPEND}` : t;
+      const lfQ = LPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && t.length <= 30 ? `${t} ${LPEND}` : t;
       LPEND = '';
       if (lfQ && qv === undefined && (!ST || !ST.id || ST.done) && /(관리비|관리\s*비용|충당금|장충금|마트|백화점|쇼핑|아울렛|코스트코|트레이더스|공매|온비드|경매)/.test(lfQ)) {
         if (!root.JDJ_KCOST) await script('assets/kcost-view.js?v=1');

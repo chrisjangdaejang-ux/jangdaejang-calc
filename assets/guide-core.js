@@ -1786,15 +1786,60 @@
      gsAsk: 공시가격을 물어야 할 때 문장 — 못 찾은 이유 + 단지 이름·평형을 먼저(직접 입력은 보조) */
   function gsLook(st, t, AC) {
     if (!st || st.id !== 'prop_tax' || !(st.a && (st.a.pub == null || st.a.pub === ''))) return false;
+    /* 세금과 관계없는 새 질문('잠실엘스 시세'·'은마 관리비')은 공시가격 찾기로 받지 않아요(대표 12/8 — 묻는 중 새 질문) */
+    if (OTHER_Q_RX.test(String(t || '').replace(/\s/g, '')) && !/(공시|종부|재산세|세금|보유세)/.test(String(t || ''))) return false;
     const nt = AC && AC.nameText ? AC.nameText(t) : { name: '' };
     return !!nt.name;
+  }
+  /* ---------- 묻는 중 새 질문(대표 12/8 — 아침 '전세 만기 재계약' 날짜 질문에 멈춘 채 저녁에 '잠실엘스 시세'를 물으면 날짜 답으로 받아 '잘 못 알아들었어요') ----------
+     ① 묻는 상태는 2시간이 지나거나 날짜(한국 시간)가 바뀌면 만료 ② 답이 묻는 형식(날짜·금액·예/아니요·고르기)에 맞지 않고 새 질문이면 흐름을 잠시 두고 새 질문으로 */
+  const ASK_TTL = 2 * 3600e3;
+  const kDay = ms => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
+  /** 묻는 상태가 만료됐는지: at(마지막으로 물은 때, ms) — 없으면 만료 아님 */
+  function askStale(at, now) { at = +at || 0; if (!at) return false; now = +now || Date.now(); return now - at > ASK_TTL || kDay(at) !== kDay(now); }
+  /* 그 자체로 새 질문인 말(단지 시세·생활·통계·다른 상담 주제)과 묻는 말투 */
+  const OTHER_Q_RX = /(시세|실거래|신고가|급매|호가|매매가|전셋값|관리비|대형마트|백화점|지하철|역까지|학군|공매|경매|거래량|가구|인구|통계|브리핑|소식|뉴스|금리|추천|비교|입주\s*물량|분양\s*일정)/;
+  const TOPIC_Q_RX = /(얼마|청약|대출|세금|종부세|양도세|취득세|재산세|증여|상속|분양|재개발|재건축|어때|어떤가|어떨까|알려|궁금|보여|찾아)/;
+  const QEND_RX = /([?？]|(나요|까요|가요|세요|인가요?|일까요?|할까요?|될까요?|건가요?|뭐야|뭐예요|어디예요|어디야))$/;
+  /** 이 말이 그 자체로 새 질문인지(묻는 형식에 맞지 않을 때만 씀) */
+  function ownQ(text) {
+    const f = String(text || '').replace(/\s/g, '');
+    if (f.length < 2) return false;
+    return OTHER_Q_RX.test(f) || TOPIC_Q_RX.test(f) || (f.replace(/[?？!.~]/g, '').length >= 3 && QEND_RX.test(f));
+  }
+  /* 잠시 둔 흐름을 부를 짧은 이름('아까 전세 만기 얘기는 잠시 두고 —') — 고민 제목은 질문 문장이라 그대로 쓰면 어색해요 */
+  const SHORT = { sell_when: '아파트 팔 시기', multi_order: '여러 채 정리 순서', cy_where: '청약', rental_biz: '임대사업자 세금', gift_when: '증여 시기', buy_when: '내 집 마련 시기',
+    redev_budget: '재개발 투자', rebuild_live: '재건축 실거주', budget_apts: '예산으로 살 아파트', find_home: '아파트 찾기', budget: '내 예산', loan_limit: '대출 한도', special_loan: '특례대출',
+    first_home: '생애 첫 집 혜택', buy_cost: '집 살 때 드는 돈', acq_tax: '취득세', exempt: '1주택 비과세', temp2: '일시적 2주택', prop_tax: '재산세·종부세', transfer_tax: '양도세',
+    jeonse_renew: '전세 만기', rent_raise: '보증금 인상', deposit_safe: '보증금 걱정', contract_check: '전월세 계약 확인', wolse_conv: '전세·월세 비교', rent_to_buy: '전세에서 집 사기',
+    move_time: '이사 준비', broker_fee: '중개보수', high_bargain: '신고가·급매', school_move: '학군 이사', commute: '출퇴근 집 찾기', redev_stage: '재개발·재건축 단계', switch_order: '갈아타기', ad_check: '분양 문자' };
+  function shortT(id, D) { if (SHORT[id]) return SHORT[id]; const sc = D && D.sc ? D.sc.find(x => x.id === id) : null; return sc ? String(sc.t).split(/[,?？]/)[0].trim() : '상담'; }
+  /** 묻는 중인 질문에 이 말이 답으로 맞는지 미리 보기(상태는 바꾸지 않음) → { r, fit, key }
+      fit: 묻는 칸이 채워졌거나 '모르겠어요'로 넘김 · 고르는 질문(nf)은 알아들었으면 맞음 */
+  function chatTry(st, text, D, ctx) {
+    const c = JSON.parse(JSON.stringify(st || {})), key = c.asked && c.asked.key;
+    if (!c.skip) c.skip = []; if (!c.a) c.a = {}; if (!c.from) c.from = {};
+    const sk0 = c.skip.length, before = key ? c.a[key] : undefined;
+    let r; try { r = chatAnswer(c, text, D, ctx); } catch (e) { r = { ok: false }; }
+    let fit = false;
+    if (r && r.ok && key) {
+      if (c.asked.nf) fit = true;
+      else {
+        const v = c.a[key];
+        fit = (v != null && v !== '' && JSON.stringify(v) !== JSON.stringify(before)) || c.skip.length > sk0 || (key === 'end' && !!c.a.endMonth && c.a.endMonth !== (st.a || {}).endMonth);
+        /* 지역을 묻는 중 '잠실엘스 시세'·'송파구 1인 가구 비율'처럼 지역이 든 새 질문은 지역 답이 아님 */
+        const ty = D.q && D.q[key] && D.q[key].type;
+        if (fit && (ty === 'region' || ty === 'sido') && OTHER_Q_RX.test(String(text || '').replace(/\s/g, ''))) fit = false;
+      }
+    }
+    return { r: r || { ok: false }, fit, key };
   }
   const GS_WHY = { load: '공시가격 자료를 지금 불러오지 못했어요(인터넷 연결이나 자료 서버 문제일 수 있어요). ', nodanji: '이 단지는 국토교통부 공동주택 공시가격 자료에서 짝을 찾지 못했어요(새로 지었거나 지번·이름이 달라 맞추지 못했을 수 있어요). ',
     noband: '이 단지 공시가격 자료에 말씀하신 평형이 없어요. ', notfound: '말씀하신 단지를 실거래 자료에서 찾지 못했어요(동 이름과 함께 적어 주시면 다시 찾아요). ', timeout: '단지 자료를 받는 데 시간이 오래 걸려 아직 찾지 못했어요. 잠시 뒤 다시 적어 주세요. ' };
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { gsLook, gsAsk, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

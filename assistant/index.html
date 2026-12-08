@@ -59,8 +59,8 @@
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=28"></script>
-<script src="../assets/guide.js?v=44"></script>
+<script src="../assets/guide-core.js?v=29"></script>
+<script src="../assets/guide.js?v=45"></script>
 <script src="../assets/llm-gateway.js?v=7"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
@@ -68,7 +68,7 @@
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=10"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=10"></script>
+<script src="../assets/assistant-hybrid.js?v=11"></script>
 <script src="../assets/asst-card.js?v=2"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
@@ -560,6 +560,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.who === 'bot' && !m.card && !m.typing && m.t != null && m.t !== '') {
       var last = L && i === L.length - 1;
       return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + '</div>'
+        + (m.pz ? '<div class="qs2"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">이어서 하기</button></div>' : '')   // 묻던 길잡이 흐름을 잠시 둠(대표 12/8) — 누르면 묻던 질문부터 다시
         + (m.quick && last ? '<div class="qs2">' + m.quick.map(function (qv) { return '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
     }
     return null;
