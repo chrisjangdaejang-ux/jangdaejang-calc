@@ -673,6 +673,9 @@
     return msgs;
   }
   /* #132: 직접 집계한 기간별 가격 비교를 기사와 구별해서 전달. 당일 자료 수집 여부와 과거 계약 집계 기준일은 별개. */
+  /* 평형 이름 표시: 자료 열쇠 '40㎡ 이하'는 실제로 전용 0~45㎡ 미만(engine BINS)이라 화면·질문에는 '45㎡ 미만'으로(42.93㎡가 '40㎡ 이하'로 보이던 오표기, ChatGPT calc PR #53·#54 지적). 자료 열쇠는 그대로 */
+  const bandName = b => b === '40㎡ 이하' ? '45㎡ 미만' : (b || '');
+  const bandKey = b => b === '45㎡ 미만' ? '40㎡ 이하' : (b || '');
   function ownMarketCards(M, areas, briefs, qa, today, rc) {
     rc = rc || {};
     if (!M || M.date !== today || M.status !== 'ok' || qaMode(qa, today) === 'hold') return [];
@@ -714,13 +717,13 @@
       if (Math.abs(ch-R.chg)<0.2) {
         /* 카드 사실(cx — 지역코드·동·단지·평형·기간·값·건수)을 함께 저장: 대화 이어 묻기(assets/asst-card.js)·실제 AI 대화 기록이 이 카드로 해석(대표 12/8 07:52 '위에 알려줬잖아').
            질문 단추는 카드 방향에 맞게, 마지막 기간 거래가 10건 미만이면 '거래 n건 · 표본 적음' 꼬리표 */
-        const W3 = R.w.slice(-3).map(w => [String(w[0]), Math.round(w[1]), w[2]]), nm = [R.d, R.a, R.b].filter(Boolean).join(' '), up = ch > 0;
+        const W3 = R.w.slice(-3).map(w => [String(w[0]), Math.round(w[1]), w[2]]), nm = [R.d, R.a, bandName(R.b)].filter(Boolean).join(' '), up = ch > 0;
         const few = b[2] < 10 ? '거래 ' + b[2] + '건 · 표본 적음' : '';
         const oldId = 'own-rise-'+sigId([R.g,R.d,R.a,R.b,today.slice(0,4),a.join(':'),b.join(':')].join('|'));
         const rr = pickR.r || { rel: '전국 참고', why: '관심 지역·단지와 겹치는 곳이 없어 전국에서 눈에 띄는 실거래 변화를 참고로 골랐어요.' };
         out.push({id:'own-mv-'+sigId([R.g,R.d,R.a,R.b,b[0],ch.toFixed(1)].join('|')),alt:oldId,kind:'insight',pri:rel?128:118,head:(up?'값이 오른 곳: ':'값이 내린 곳: ')+R.a,short:(up?'값이 오른 곳 · ':'값이 내린 곳 · ')+R.a,num:pct(ch),tag:'자체 분석',rel:rr.rel,why:rr.why,few,cv:2,
         cx:{apt:R.a,dong:R.d,sd:R.sd||'',g:String(R.g),band:R.b,w:W3,chg:ch,prev:Number.isFinite(R.prev)?R.prev:null,low:Number.isInteger(R.low)?R.low:null,hh:R.hh||null,asOf:today},
-        body:[R.sd,R.d,R.b].filter(Boolean).join(' ')+' · '+a[0]+' '+won(a[1])+'('+a[2]+'건) → '+b[0]+' '+won(b[1])+'('+b[2]+'건)',
+        body:[R.sd,R.d,bandName(R.b)].filter(Boolean).join(' ')+' · '+a[0]+' '+won(a[1])+'('+a[2]+'건) → '+b[0]+' '+won(b[1])+'('+b[2]+'건)',
         at:'국토교통부 실거래 · 집예보 기간 비교(1~2층·튀는 값 뺀 중간값) · '+dateKo(today)+' 확인',tip:'현재 기간이 진행 중이고 신고가 늦을 수 있어요. 거래 표본·층·면적 구성 차이를 확인해야 하며 앞으로의 값을 뜻하지 않아요.',
         links:[{t:'해당 지역 실거래 보기',href:'brief/?d='+R.g}],
         ask:up?[['~'+nm+' 왜 올랐어요?',R.a+' 왜 올랐어요?'],['~'+nm+'와 비슷한 값 다른 단지는?','비슷한 값 다른 단지는?'],['~'+nm+' 지금 사도 될까요?','지금 사도 될까요?']]
@@ -1018,7 +1021,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, bunInfo, bunCompare, bigOf };
+    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, bunInfo, bunCompare, bigOf };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

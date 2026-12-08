@@ -31,6 +31,9 @@
   const LOW_FLOOR = 2, SUS = 0.30, FEW = 10;
 
   /* ---------- ① 카드 → 사실(단지·평형·기간·숫자) ---------- */
+  /* 평형 이름 표시 — '40㎡ 이하' 열쇠는 실제 전용 0~45㎡ 미만(assistant-core bandName 과 같은 말) */
+  const bandName = b => b === '40㎡ 이하' ? '45㎡ 미만' : (b || '');
+  const bandKey = b => b === '45㎡ 미만' ? '40㎡ 이하' : (b || '');
   const BODY_RX = /^(?:(\S+)\s+)?(\S+?(?:동|읍|면|리|가))\s+(.+?)\s+·\s+(\d{1,2}~\d{1,2}월)\s+([\d억,\s만]+원)\((\d+)건\)\s+→\s+(\d{1,2}~\d{1,2}월)\s+([\d억,\s만]+원)\((\d+)건\)/;
   /** 소식 카드(am) → { kind, apt, dong, sd, g, band, w:[[기간, 만 원, 건]], chg, prev, low, dir, few, id } 또는 null(단지 카드가 아님) */
   function facts(am) {
@@ -44,7 +47,7 @@
       const g = (/brief\/\?d=(\d{5})/.exec(((am.links || [])[0] || {}).href || '') || [])[1] || '';
       const w = [[m[4], moneyOf(m[5]), +m[6]], [m[7], moneyOf(m[8]), +m[9]]];
       const chg = Math.round((w[1][1] / w[0][1] - 1) * 1000) / 10;
-      return { kind: 'rise', apt, dong: m[2], sd: m[1] || '', g, band: m[3], w, chg, prev: null, low: null, dir: chg > 0 ? 'up' : chg < 0 ? 'down' : '', few: fewOf(w) };
+      return { kind: 'rise', apt, dong: m[2], sd: m[1] || '', g, band: bandKey(m[3]), w, chg, prev: null, low: null, dir: chg > 0 ? 'up' : chg < 0 ? 'down' : '', few: fewOf(w) };
     }
     /* 신고가·하락 거래 카드(전국 눈에 띄는 거래)·관심 단지 새 거래 — 단지만 이어 받기(구성 분석은 기간 비교 카드만) */
     if (am.apt && (am.kind === 'deal' || am.kind === 'hi' || am.kind === 'trade')) {
@@ -60,11 +63,11 @@
     if (!f) return '';
     if (f.w && f.w.length >= 2) {
       const a = f.w[f.w.length - 2], b = f.w[f.w.length - 1];
-      return `아침 소식(자체 분석)으로 비서가 보낸 카드: ${[f.sd, f.dong, f.apt].filter(Boolean).join(' ')} ${f.band} 실거래 중간값 ${a[0]} ${won(a[1])}(${a[2]}건) → ${b[0]} ${won(b[1])}(${b[2]}건), ${pct(f.chg)}${f.few ? ` · ${f.few}` : ''}`;
+      return `아침 소식(자체 분석)으로 비서가 보낸 카드: ${[f.sd, f.dong, f.apt].filter(Boolean).join(' ')} ${bandName(f.band)} 실거래 중간값 ${a[0]} ${won(a[1])}(${a[2]}건) → ${b[0]} ${won(b[1])}(${b[2]}건), ${pct(f.chg)}${f.few ? ` · ${f.few}` : ''}`;
     }
     return `아침 소식으로 비서가 보낸 카드: ${f.line || f.apt}`;
   }
-  const who = f => `${f.dong ? f.dong + ' ' : ''}${f.apt}${f.band ? ' ' + f.band : ''}`;
+  const who = f => `${f.dong ? f.dong + ' ' : ''}${f.apt}${f.band ? ' ' + bandName(f.band) : ''}`;
 
   /* ---------- ② 어떤 카드를 말하는지 ---------- */
   const REF = /(알려\s*줬|알려\s*주셨|알려줬|알려준|알려\s*준|말했잖|말해\s*줬|말씀하신|얘기했|얘기한|위에|아까|방금|앞에서|보내\s*준|보내\s*주신|소식에|카드|그\s*단지|이\s*단지|거기)/;
@@ -263,11 +266,11 @@
       const S = rows ? similar(f, rows, E.today) : [];
       const b = f.w[f.w.length - 1];
       say.push(`**${name}** ${b[0]} 실거래 중간값 **${won(b[1])}**과 비슷한 값(±10%)으로 거래된 ${gu || '같은 구'} 다른 단지예요.`);
-      if (S.length) S.forEach(s => det.push(`- **${s.dong} ${s.apt} ${s.band}** ${won(s.m)}(${b[0]} ${s.n}건, ${s.m >= b[1] ? '+' : '−'}${p1(Math.abs(s.m / b[1] - 1) * 100)})`));
+      if (S.length) S.forEach(s => det.push(`- **${s.dong} ${s.apt} ${bandName(s.band)}** ${won(s.m)}(${b[0]} ${s.n}건, ${s.m >= b[1] ? '+' : '−'}${p1(Math.abs(s.m / b[1] - 1) * 100)})`));
       else det.push(`- ${b[0]}에 거래가 2건 이상이면서 값이 비슷한 다른 단지는 ${gu || '이 구'} 안에 없었어요.`);
       det.push('', '**함께 보면 좋은 것**', '- 지은 해·세대수·역까지 거리가 달라서 값만으로 비교하긴 일러요. 단지 정보에서 나란히 비교해 보세요.');
       S.forEach(s => { const h = E.danjiHref ? E.danjiHref({ code: s.code, dong: s.dong, jibun: s.jibun, apt: s.apt }, s.band) : ''; if (h && links.length < 4) links.push({ t: `${s.apt} 단지 정보`, href: h }); });
-      q(`${nm} ${f.band} 왜 올랐어요?`, '왜 올랐어요?');
+      q(`${nm} ${bandName(f.band)} 왜 올랐어요?`, '왜 올랐어요?');
       asOf.push(`국토교통부 실거래 — ${isoKo(E.today)} 자료, 1~2층·튀는 값 뺀 중간값`);
       return done();
     }
@@ -285,7 +288,7 @@
       if (f.few) det.push(`- ${f.few}: 최근 값은 거래 몇 건으로 정해져서 한두 건으로도 크게 바뀔 수 있어요.`);
       links.push({ t: '매물 가격 확인', href: 'check/' }, { t: '대출 한도 계산', href: 'loan/' });
       q('지금 사도 될까요, 기다릴까요?', '내 조건으로 따져 보기');
-      q(`${nm} ${f.band}와 비슷한 값 다른 단지는?`, '비슷한 값 다른 단지는?');
+      q(`${nm} ${bandName(f.band)}와 비슷한 값 다른 단지는?`, '비슷한 값 다른 단지는?');
       if (JS) asOf.push(`전월세 실거래 ${ymKo(JS.at)}까지`);
       asOf.push(`국토교통부 실거래 — ${isoKo(E.today)} 자료`);
       return done();
@@ -303,7 +306,7 @@
     /* 가장 큰 요인 한 줄 */
     let key = '';
     if (C && C.rep && C.area && Math.abs(C.area.chg) < Math.abs(f.chg) * 0.75) key = `다만 같은 면적(전용 ${C.area.main}㎡)끼리만 보면 **${pct(C.area.chg)}**라, ${up ? '오른 폭' : '내린 폭'}의 상당 부분은 어떤 크기의 집이 거래됐는지(구성) 차이예요.`;
-    else if (f.prev != null && f.prev * f.chg < 0 && f.w.length >= 3) key = `${f.w[0][0]}보다 ${f.prev < 0 ? '내렸다가' : '올랐다가'} 되돌아온 면이 커요(${f.w[0][0]} ${won(f.w[0][1])}와 비교하면 ${pct((b[1] / f.w[0][1] - 1) * 100)}).`;
+    else if (f.prev != null && f.prev * f.chg < 0 && f.w.length >= 3) key = `${f.w[0][0]}보다 ${f.prev < 0 ? '내렸다가' : '올랐다가'} 되돌아온 면이 커요(${f.w[0][0]} ${won(f.w[0][1])}과 비교하면 ${pct((b[1] / f.w[0][1] - 1) * 100)}).`;
     else if (f.few) key = `거래가 ${a[2]}건·${b[2]}건뿐이라 몇 건만 달라도 크게 움직이는 숫자예요.`;
     if (key) say.push(key);
 
@@ -316,7 +319,7 @@
     /* 1 거래 구성(면적) */
     if (C && C.rep && C.area) det.push(`- 거래된 집의 크기: ${a[0]}엔 ${a[2]}건 중 ${C.area.o1}건이 더 ${C.area.other[0] < C.area.main ? '작은' : '큰'} 전용 ${C.area.other.join('·')}㎡였는데, ${b[0]}엔 ${b[2]}건 중 ${C.area.o2}건이에요. 같은 ${C.area.main}㎡끼리는 ${won(C.area.m1)}(${C.area.n1}건) → ${won(C.area.m2)}(${C.area.n2}건), **${pct(C.area.chg)}**예요.`);
     /* 2 앞선 하락·상승 되돌리기 */
-    if (f.w.length >= 3 && f.prev != null) det.push(`- 앞선 흐름: ${f.w[0][0]} ${won(f.w[0][1])}(${f.w[0][2]}건) → ${a[0]} ${won(a[1])}로 ${pct(f.prev)} ${f.prev < 0 ? '내렸다가' : '올랐다가'} 다시 ${up ? '올랐어요' : '내렸어요'}. ${f.w[0][0]}와 비교하면 ${pct((b[1] / f.w[0][1] - 1) * 100)}예요.`);
+    if (f.w.length >= 3 && f.prev != null) det.push(`- 앞선 흐름: ${f.w[0][0]} ${won(f.w[0][1])}(${f.w[0][2]}건) → ${a[0]} ${won(a[1])}로 ${pct(f.prev)} ${f.prev < 0 ? '내렸다가' : '올랐다가'} 다시 ${up ? '올랐어요' : '내렸어요'}. ${f.w[0][0]}과 비교하면 ${pct((b[1] / f.w[0][1] - 1) * 100)}예요.`);
     /* 3 층 구성 */
     if (C && C.rep && C.floor.f1 != null && C.floor.f2 != null) det.push(`- 층: 1~2층 거래${C.low ? ` ${C.low}건` : ''}은 값이 낮게 나오기 쉬워 계산에서 뺐어요. 남은 거래의 가운데 층은 ${C.floor.f1}층 → ${C.floor.f2}층${Math.abs(C.floor.f1 - C.floor.f2) <= 2 ? '으로 층 구성 차이는 크지 않아요' : '이라 층 구성 차이도 일부 있어요'}.`);
     /* 4 같은 동·구 흐름 */
@@ -328,7 +331,7 @@
     if (md || mg) asOf.push(`동네 흐름 ${((md || mg).from || '')}~${((md || mg).to || '')} 계약`);
     /* 5 같은 평형 다른 단지 */
     const SB = rows ? sameBand(f, rows, E.today) : null;
-    if (SB) det.push(`- 같은 평형 다른 단지: ${gu || '같은 구'} ${f.band} 다른 단지 ${SB.n}곳(두 기간 모두 2건 이상)의 같은 기간 변화는 가운데 ${pct(SB.chg)}예요.${SB.dongChg != null ? ` ${f.dong}만 보면 ${SB.dongN}곳 ${pct(SB.dongChg)}.` : ''}`);
+    if (SB) det.push(`- 같은 평형 다른 단지: ${gu || '같은 구'} ${bandName(f.band)} 다른 단지 ${SB.n}곳(두 기간 모두 2건 이상)의 같은 기간 변화는 가운데 ${pct(SB.chg)}예요.${SB.dongChg != null ? ` ${f.dong}만 보면 ${SB.dongN}곳 ${pct(SB.dongChg)}.` : ''}`);
     /* 6 작은 집 수요 — 1·2인 세대 */
     if (f.g && E.RSTAT && /(40㎡ 이하|59㎡대|60㎡대)/.test(f.band)) {
       try { const r = await E.RSTAT.query({ topic: 'hh', code: f.g, name: gu }); if (r && r.ok) { const v = r.value; det.push(`- 작은 집 수요: ${gu || '이 구'}는 1·2인 세대가 ${v.main.v}예요(${v.nums[0].s}). 작은 평형을 찾는 세대가 많은 동네라는 통계 사실이에요 — 이것만으로 값이 오른다는 뜻은 아니에요.`); asOf.push(`1·2인 세대 ${r.asOf}`); (r.src || []).forEach(s => s && s.t && src.push(s)); } } catch (e) {}
@@ -362,8 +365,8 @@
     det.push(`- ${b[0]}은 아직 진행 중이고, 실거래 신고는 계약 뒤 30일 안에 하면 돼서 거래가 더 늘 수 있어요.`);
     det.push('- 실제 거래된 값이에요. 지금 나와 있는 매물 값(호가)과 다를 수 있어요.');
     det.push(`- 그래서 '앞으로도 ${up ? '오른다' : '내린다'}'는 뜻은 아니에요.`);
-    q(`${nm} ${f.band}와 비슷한 값 다른 단지는?`, '비슷한 값 다른 단지는?');
-    q(`${nm} ${f.band} 지금 사도 될까요?`, '지금 사도 될까요?');
+    q(`${nm} ${bandName(f.band)}와 비슷한 값 다른 단지는?`, '비슷한 값 다른 단지는?');
+    q(`${nm} ${bandName(f.band)} 지금 사도 될까요?`, '지금 사도 될까요?');
     asOf.unshift(`국토교통부 실거래 — ${isoKo(E.today)} 자료, 1~2층·튀는 값 뺀 중간값`);
     return done();
 

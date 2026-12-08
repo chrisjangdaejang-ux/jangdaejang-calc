@@ -34,7 +34,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   const f0 = AC.facts(OLD);
   check('① 예전 카드에서 단지·동·평형·기간·값·건수·지역코드를 읽음', f0 && f0.apt === '삼익세라믹' && f0.dong === '쌍문동' && f0.band === '40㎡ 이하' && f0.g === '11320' && f0.w[0][1] === 30500 && f0.w[1][1] === 34900 && f0.w[1][2] === 8 && f0.chg === 14.4, f0);
   check('① 표본 꼬리표: 마지막 기간 8건 → 거래 8건 · 표본 적음', f0.few === '거래 8건 · 표본 적음');
-  check('① 대화 기록 한 줄에 카드 숫자 그대로', /쌍문동 삼익세라믹 40㎡ 이하 실거래 중간값 7~9월 3억 500만 원\(10건\) → 10~12월 3억 4,900만 원\(8건\), \+14\.4%/.test(AC.line(f0)), AC.line(f0));
+  check('① 대화 기록 한 줄에 카드 숫자 그대로', /쌍문동 삼익세라믹 45㎡ 미만 실거래 중간값 7~9월 3억 500만 원\(10건\) → 10~12월 3억 4,900만 원\(8건\), \+14\.4%/.test(AC.line(f0)), AC.line(f0));
   check('① 다른 동의 같은 이름 단지(길동 삼익세라믹)는 카드로 보지 않음', !AC.pick(morning(), '길동 삼익세라믹 시세 어때요?'));
   check('① 이름 없이 "위에 알려준 단지"도 카드로', (AC.pick(morning(), '위에 알려준 단지 왜 올랐어?') || {}).by === 'ref');
 
@@ -44,7 +44,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   const r1 = await AC.answer(q1, L, E);
   const t1 = r1 && r1.msgs[0].hy.t;
   check('① 첫 질문: 되묻지 않고 카드 단지로(why·이름)', r1 && r1.intent === 'why' && r1.by === 'name', r1 && [r1.intent, r1.by]);
-  check('① 카드 기준 숫자부터(40㎡ 이하·7~9월 3억 500만 원(10건) → 10~12월 3억 4,900만 원(8건)·+14.4%)', /쌍문동 삼익세라믹 40㎡ 이하/.test(t1) && /7~9월 실거래 중간값 3억 500만 원\(10건\) → 10~12월 3억 4,900만 원\(8건\)으로 \*\*\+14\.4%\*\*/.test(t1), t1 && t1.slice(0, 300));
+  check('① 카드 기준 숫자부터(45㎡ 미만·7~9월 3억 500만 원(10건) → 10~12월 3억 4,900만 원(8건)·+14.4%)', /쌍문동 삼익세라믹 45㎡ 미만/.test(t1) && /7~9월 실거래 중간값 3억 500만 원\(10건\) → 10~12월 3억 4,900만 원\(8건\)으로 \*\*\+14\.4%\*\*/.test(t1), t1 && t1.slice(0, 300));
   check('① 되묻기·자기 말 부정·다른 평형(74㎡대)·1년 전 숫자 없음', !NOGOOD.test(t1), (NOGOOD.exec(t1) || [])[0]);
   check('① 같은 면적끼리 다시 비교(원자료로 카드 숫자 재현 성공 시만): 42.9㎡ 3억 2,650만 → 3억 5,000만 +7.2%', r1.comp && r1.comp.rep && /42\.9㎡끼리는 3억 2,650만 원\(6건\) → 3억 5,000만 원\(7건\), \*\*\+7\.2%\*\*/.test(t1), r1.comp);
   check('① 가능한 요인: 거래 건수·층·동네 흐름·같은 평형 다른 단지·1·2인 세대·전세·주변 계획·금리', ['표본이 적은', '1~2층', '쌍문동 최근 30일', '같은 평형 다른 단지', '1·2인 세대', '전세가율', '주변 계획', '기준금리'].every(k => t1.indexOf(k) >= 0), ['표본이 적은', '1~2층', '쌍문동 최근 30일', '같은 평형 다른 단지', '1·2인 세대', '전세가율', '주변 계획', '기준금리'].filter(k => t1.indexOf(k) < 0));
@@ -56,7 +56,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   L.push({ who: 'me', t: q1, at: now - 5000 }, Object.assign({ at: now - 4000 }, r1.msgs[0]));
   const q2 = '지금 위에 쌍문동 삼익세라믹이 많이 상승했다고 알려줬잖아?';
   const r2 = await AC.answer(q2, L, E), t2 = r2 && r2.msgs[0].hy.t;
-  check('① 두 번째 말("위에 알려줬잖아?"): 맞다고 이어서 — 자기 말 부정 없음', r2 && r2.intent === 'recall' && /^네, 맞아요\. 오늘 아침 소식에서 제가 알려 드린 \*\*쌍문동 삼익세라믹 40㎡ 이하\*\* 얘기예요/.test(t2) && !NOGOOD.test(t2), t2 && t2.slice(0, 200));
+  check('① 두 번째 말("위에 알려줬잖아?"): 맞다고 이어서 — 자기 말 부정 없음', r2 && r2.intent === 'recall' && /^네, 맞아요\. 오늘 아침 소식에서 제가 알려 드린 \*\*쌍문동 삼익세라믹 45㎡ 미만\*\* 얘기예요/.test(t2) && !NOGOOD.test(t2), t2 && t2.slice(0, 200));
   const r3 = await AC.answer('쌍문동 삼익세라믹 40㎡ 이하와 비슷한 값 다른 단지는?', L, E);
   check('① 단추 "비슷한 값 다른 단지는?": 같은 구 ±10% 단지 목록', r3 && r3.intent === 'similar' && /3억 4,900만 원/.test(r3.msgs[0].hy.t) && (r3.msgs[0].hy.t.match(/^- \*\*/gm) || []).length >= 1, r3 && r3.msgs[0].hy.t);
   const r4 = await AC.answer('쌍문동 삼익세라믹 40㎡ 이하 지금 사도 될까요?', L, E);
@@ -65,7 +65,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
 
   /* ---------- ② 실제 AI 경로 흉내: 보내는 대화 기록·숫자 확인·같은 이름 단지 ---------- */
   const turns = AC.turnsOf(morning(), q1, 6);
-  check('② 대화 기록: 가리키는 카드가 맨 앞(k:card) · 6줄 이하', turns.length <= 6 && turns[0].k === 'card' && /^아침 소식\(자체 분석\)으로 비서가 보낸 카드: 서울 쌍문동 삼익세라믹 40㎡ 이하/.test(turns[0].t), turns);
+  check('② 대화 기록: 가리키는 카드가 맨 앞(k:card) · 6줄 이하', turns.length <= 6 && turns[0].k === 'card' && /^아침 소식\(자체 분석\)으로 비서가 보낸 카드: 서울 쌍문동 삼익세라믹 45㎡ 미만/.test(turns[0].t), turns);
   const longLog = morning(); for (let i = 0; i < 12; i++) longLog.push({ who: i % 2 ? 'bot' : 'me', t: '다른 이야기 ' + i, at: now - 3000 + i });
   const t2s = AC.turnsOf(longLog, '삼익세라믹 전세는 어때요?', 6);
   check('② 대화가 길어져도 이름을 말하면 카드가 맨 앞에 남음', t2s.length === 6 && t2s[0].k === 'card' && /삼익세라믹/.test(t2s[0].t), t2s.map(x => x.t.slice(0, 20)));
@@ -77,7 +77,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
     sent.push(JSON.parse(JSON.stringify(b)));
     if (b.kind === 'plan') return { ok: true, plan: { goal: 'none', say: '', slots: {}, calls: [], ask: [], conf: 0.9 }, tier: 'luna', model: 'test', won: 0.1 };
     if (b.kind === 'chat' && b.round === 1) return { ok: true, step: 'calls', calls: [{ name: 'danji_find', call_id: 'c1', arguments: JSON.stringify({ name: '삼익세라믹' }) }], items: [], tier: 'luna', model: 'test', won: 0.1 };
-    return { ok: true, step: 'final', text: '제가 앞서 **"삼익세라믹 시세가 많이 상승했다"고 알려드렸다면, 그 표현은 정정할게요.** 아침 소식의 쌍문동 삼익세라믹 40㎡ 이하는 7~9월 3억 500만 원(10건) → 10~12월 3억 4,900만 원(8건)으로 +14.4%예요.\n\n- 거래가 8건뿐이라 표본이 적어요.', tier: 'luna', model: 'test', won: 0.2 };
+    return { ok: true, step: 'final', text: '제가 앞서 **"삼익세라믹 시세가 많이 상승했다"고 알려드렸다면, 그 표현은 정정할게요.** 아침 소식의 쌍문동 삼익세라믹 45㎡ 미만는 7~9월 3억 500만 원(10건) → 10~12월 3억 4,900만 원(8건)으로 +14.4%예요.\n\n- 거래가 8건뿐이라 표본이 적어요.', tier: 'luna', model: 'test', won: 0.2 };
   };
   const gw = LLM.create({ on: true, provider: 'server', post, code: 'testcode', dev: 'abcdefghijkl12' });
   const findCalls = [];
@@ -85,7 +85,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   const HY = HYB.create({ gw, E: HE, live: () => true });
   const H = await HY.handle(q1, null, { turns, ctxCard: AC.pick(morning(), q1).f, live: true });
   const start = (sent.find(b => b.kind === 'chat') || {}).start || {};
-  check('② 실제 AI 요청: 대화 기록 첫 줄이 비서가 보낸 카드', start.turns && start.turns[0] && start.turns[0].r === 'b' && /비서가 보낸 카드: 서울 쌍문동 삼익세라믹 40㎡ 이하 실거래 중간값 7~9월 3억 500만 원\(10건\)/.test(start.turns[0].t), start.turns);
+  check('② 실제 AI 요청: 대화 기록 첫 줄이 비서가 보낸 카드', start.turns && start.turns[0] && start.turns[0].r === 'b' && /비서가 보낸 카드: 서울 쌍문동 삼익세라믹 45㎡ 미만 실거래 중간값 7~9월 3억 500만 원\(10건\)/.test(start.turns[0].t), start.turns);
   check('② 보내는 대화 기록에 기기 표시(k)·기기 정보 없음', start.turns && start.turns.every(x => Object.keys(x).join(',') === 'r,t'), start.turns);
   check('② 같은 이름 단지 여럿 → 카드의 동(쌍문동)으로 다시 찾음(되묻지 않음)', findCalls.join('|') === '삼익세라믹|쌍문동 삼익세라믹', findCalls);
   const ht = H && H.msgs && H.msgs[0].hy.t;
@@ -100,13 +100,13 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   const fnSrc = /function llmUserMsg\(s\) \{[\s\S]*?\n\}/.exec(gs)[0];
   const llmUserMsg = new Function('aiMask', 'LLM_MAX_TEXT', 'LLM_TURNS', 'LLM_TURN_LEN', 'LLM_SLOTS', 'ymd', fnSrc + '; return llmUserMsg;')((t, n) => String(t == null ? '' : t).slice(0, n), 600, 6, 200, [], () => '2026-12-08');
   const um = llmUserMsg(Object.assign({}, start, { today: '2026-12-08' })).content;
-  check('③ 서버가 만드는 메시지: <대화> 첫 줄이 "비서: 아침 소식(자체 분석)으로 비서가 보낸 카드…"', /<대화>\n비서: 아침 소식\(자체 분석\)으로 비서가 보낸 카드: 서울 쌍문동 삼익세라믹 40㎡ 이하/.test(um), um.slice(0, 300));
+  check('③ 서버가 만드는 메시지: <대화> 첫 줄이 "비서: 아침 소식(자체 분석)으로 비서가 보낸 카드…"', /<대화>\n비서: 아침 소식\(자체 분석\)으로 비서가 보낸 카드: 서울 쌍문동 삼익세라믹 45㎡ 미만/.test(um), um.slice(0, 300));
   try { new Function(gs); check('③ 서버 파일 문법', true); } catch (e) { check('③ 서버 파일 문법', false, e.message); }
 
   /* ---------- ④ 화면 ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const h1 = HYB.html(r1.msgs[0].hy, { esc, href: x => x, row: 1 });
-  check('④ 답 말풍선: 별표(**) 없음·굵게(<b>)·목록(<ul>)·작은 표·[더 보기]·질문 단추', !/\*\*/.test(h1) && /<b>\+14\.4%<\/b>/.test(h1) && /<ul><li>/.test(h1) && /<table class="hy-t hy-t2">/.test(h1) && /<details class="hy-more"><summary><span class="o">더 보기<\/span>/.test(h1) && /data-qv="~쌍문동 삼익세라믹 40㎡ 이하와 비슷한 값 다른 단지는\?"/.test(h1));
+  check('④ 답 말풍선: 별표(**) 없음·굵게(<b>)·목록(<ul>)·작은 표·[더 보기]·질문 단추', !/\*\*/.test(h1) && /<b>\+14\.4%<\/b>/.test(h1) && /<ul><li>/.test(h1) && /<table class="hy-t hy-t2">/.test(h1) && /<details class="hy-more"><summary><span class="o">더 보기<\/span>/.test(h1) && /data-qv="~쌍문동 삼익세라믹 45㎡ 미만와 비슷한 값 다른 단지는\?"/.test(h1));
   check('④ 얼굴 말풍선 줄 안에서는 말풍선 머리글 "내 비서" 없음 · 예전 전체 폭 카드(am) 아님', !/class="who"/.test(h1) && !/\bam\b/.test((/class="([^"]+)"/.exec(h1) || [])[1]));
   const first = h1.split('<details')[0];
   check('④ 첫 화면엔 핵심 문단 + 표만(사실·가능성 목록은 [더 보기] 안)', !/자료로 확인한 사실/.test(first) && /자료로 확인한 사실/.test(h1));
@@ -114,7 +114,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   check('④ XSS: 글·표·단추 모두 escape(태그·이벤트 속성이 살아나지 않음)', !/<img|<script|<svg|<i>|onerror=|onload=/i.test(evil.replace(/&lt;[^&]*&gt;/g, '')) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(evil) && /&lt;script&gt;/.test(evil), evil);
   check('④ 기준 줄 중복 빼기', HYB.dedupAsOf(['2026년 11월 실거래까지', '2026년 11월 실거래까지', '자료 2026-12-08'], '기준은 2026년 11월 실거래까지예요').join('|') === '자료 2026-12-08');
   const page = read('assistant/index.html'), gd = read('assets/guide.js');
-  check('④ 화면 연결: 카드 이어 묻기·대화 기록·카드 사실을 길잡이 대화에 넘김', /ctxAnswer: ACARD \? ctxAnswer : null, turnsOf: ACARD \?/.test(page) && /<script src="\.\.\/assets\/asst-card\.js\?v=1"><\/script>/.test(page) && /o\.ctxAnswer && t && qv === undefined/.test(gd) && /turns: o\.turnsOf \? o\.turnsOf\(prev, t\)/.test(gd) && /ctxCard: o\.ctxCard \? o\.ctxCard\(prev, t\) : null/.test(gd));
+  check('④ 화면 연결: 카드 이어 묻기·대화 기록·카드 사실을 길잡이 대화에 넘김', /ctxAnswer: ACARD \? ctxAnswer : null, turnsOf: ACARD \?/.test(page) && /<script src="\.\.\/assets\/asst-card\.js\?v=2"><\/script>/.test(page) && /o\.ctxAnswer && t && qv === undefined/.test(gd) && /turns: o\.turnsOf \? o\.turnsOf\(prev, t\)/.test(gd) && /ctxCard: o\.ctxCard \? o\.ctxCard\(prev, t\) : null/.test(gd));
   check('④ 카드 이어 묻기는 다른 경로(개념 안내·혼합)보다 먼저', gd.indexOf('o.ctxAnswer && t && qv === undefined') < gd.indexOf('C().infoAnswer(t)') && gd.indexOf('o.ctxAnswer && t && qv === undefined') < gd.indexOf('if (o.hybrid && t && qv === undefined)'));
   check('④ 실제 AI·혼합 답도 얼굴 + 말풍선 줄(row)로', /if \(m\.hy\) \{ var hh = HYB \? HYB\.html\(m\.hy, \{ esc: esc, href: href, row: 1 \}\) : null; return hh \? row\(hh, cont\)/.test(page));
   check('④ 답 준비 표시: 얼굴 + "답을 준비하고 있어요" + 점 3개 + 단계 문구(도구 기준) + 10초 넘으면 "조금만 더 걸려요" + aria-live', /class="gb bot atyp" role="status" aria-live="polite"/.test(page) && /답을 준비하고 있어요<\/span><span class="dots" aria-hidden="true"><i><\/i><i><\/i><i><\/i>/.test(page) && /조금만 더 걸려요/.test(page) && /window\.JDJ_ASTAGE = function/.test(page) && /root\.JDJ_ASTAGE\(STAGE\[name\]/.test(read('assets/assistant-hybrid.js')) && /stage: 'card'/.test(gd) && /prefers-reduced-motion:reduce/.test(page));
