@@ -24,7 +24,7 @@ function makeSheet() {
 }
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const FAKE = {
-  KCP_SITE_CD: 'A1B2C',
+  KCP_SITE_CD: 'AM5HY',
   KCP_CERT_INFO: '-----BEGIN CERTIFICATE-----\nZmFrZS1jZXJ0LWZvci10ZXN0LW9ubHk=SECRETCERTBODY\n-----END CERTIFICATE-----',
   KCP_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' })
 };
@@ -99,6 +99,11 @@ const secretIn = s => /SECRETCERTBODY|BEGIN CERTIFICATE|BEGIN PRIVATE KEY/.test(
   check('① KCP_LIVE_OPEN 만 켜고 PAID_OPEN=false: 판매 안 열림', E3.post({ action: 'kcpConfig' }).ready === false && E3.T.kcpMode() === 'off');
   const E4 = boot({ props: { KCP_SITE_CD: 'T0000', KCP_CERT_INFO: 'not-a-cert', KCP_REVIEW_OPEN: 'true' } });
   check('① 인증서 형식이 아니면 준비 중', E4.post({ action: 'kcpConfig' }).ready === false);
+  const E5 = boot({ props: { KCP_SITE_CD: 'ZZ9ZZ', KCP_CERT_INFO: FAKE.KCP_CERT_INFO, KCP_REVIEW_OPEN: 'true' } });
+  check('① 스크립트 속성 사이트 코드가 운영 코드(AM5HY)와 다르면 준비 중(외부 호출 0)', E5.post({ action: 'kcpConfig' }).ready === false && E5.calls.length === 0);
+  const E6 = boot({ props: { KCP_SITE_CD: 'T0000', KCP_CERT_INFO: FAKE.KCP_CERT_INFO, KCP_REVIEW_OPEN: 'true' } });
+  const E7 = boot({ props: { KCP_SITE_CD: 'T0000', KCP_CERT_INFO: FAKE.KCP_CERT_INFO, KCP_REVIEW_OPEN: 'true', KCP_ENV: 'test' } });
+  check('① 시험 코드 T0000 은 KCP_ENV=test 일 때만', E6.post({ action: 'kcpConfig' }).ready === false && E7.post({ action: 'kcpConfig' }).ready === true);
 }
 
 /* ③ 기간 검증(kcpTermCheck — 판매 상품 이용 기간 90일 이하, 주 단위 84일) */
@@ -119,7 +124,7 @@ const secretIn = s => /SECRETCERTBODY|BEGIN CERTIFICATE|BEGIN PRIVATE KEY/.test(
 const REV = { KCP_SITE_CD: FAKE.KCP_SITE_CD, KCP_CERT_INFO: FAKE.KCP_CERT_INFO, KCP_REVIEW_OPEN: 'true' };
 const E = boot({ props: REV, viewDays: VD > 90 ? 90 : 0 });
 { const c = E.post({ action: 'kcpConfig' });
-  check('② 심사 모드: ready·review·운영 결제창 스크립트·사이트 코드', c.ready && c.mode === 'review' && c.env === 'prod' && c.js === 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js' && c.siteCd === 'A1B2C' && c.kinds.join() === 'report', c);
+  check('② 심사 모드: ready·review·운영 결제창 스크립트·사이트 코드', c.ready && c.mode === 'review' && c.env === 'prod' && c.js === 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js' && c.siteCd === 'AM5HY' && c.kinds.join() === 'report', c);
   check('⑤ kcpConfig 응답에 인증서·개인키 없음', !secretIn(JSON.stringify(c)) && !('cert' in c));
 }
 let o = E.post({ action: 'createOrder', product: 'single', keys: [k1], contact: '010-1234-5678', agree: true, amount: 100 });
@@ -132,7 +137,7 @@ check('② 심사 모드여도 다른 유료 요청(브리핑 이용권)은 잠�
 let a = E.post({ action: 'kcpApprove', kind: 'report', orderId: o.orderId, enc_data: 'ENCDATA123', enc_info: 'ENCINFO', tran_cd: '00100000' });
 const call0 = E.calls[0] || { body: {} };
 check('② 승인 API 호출: 운영 주소·서버 금액·인증서·주문번호(하이픈 뺀 값)', call0.url === 'https://spl.kcp.co.kr/gw/enc/v1/payment' && call0.body.ordr_mony === '9900'
-  && call0.body.site_cd === 'A1B2C' && call0.body.kcp_cert_info === FAKE.KCP_CERT_INFO && call0.body.enc_data === 'ENCDATA123' && call0.body.tran_cd === '00100000' && call0.body.pay_type === 'PACA' && call0.body.ordr_no === o.orderId.replace('-', ''), call0);
+  && call0.body.site_cd === 'AM5HY' && call0.body.kcp_cert_info === FAKE.KCP_CERT_INFO && call0.body.enc_data === 'ENCDATA123' && call0.body.tran_cd === '00100000' && call0.body.pay_type === 'PACA' && call0.body.ordr_no === o.orderId.replace('-', ''), call0);
 check('② 승인 성공 → 거래번호·금액, 응답에 비밀값 없음', a.ok && a.tno === '26120812345678' && a.amount === 9900 && !secretIn(JSON.stringify(a)), a);
 const kRows = () => E.sheets['KCP결제'].rows.slice(1);
 check('② KCP결제 시트에 승인 기록(인증서 안 남김)', kRows().length === 1 && kRows()[0][E.T.KC['상태']] === '승인' && !secretIn(JSON.stringify(E.sheets['KCP결제'].rows)));
@@ -200,7 +205,7 @@ check('② 거절된 주문은 완료 확인 안 됨', !E.post({ action: 'confir
   C.props.KCP_PRIVATE_KEY = FAKE.KCP_PRIVATE_KEY;
   const r = C.post({ action: 'kcpCancel', s: 'adm', orderId: co.orderId, reason: '시험' });
   const cc = C.calls[C.calls.length - 1] || { body: {} };
-  const okSig = !!cc.body.kcp_sign_data && crypto.verify('sha256', Buffer.from('A1B2C^26120812345678^STSC'), publicKey, Buffer.from(cc.body.kcp_sign_data, 'base64'));
+  const okSig = !!cc.body.kcp_sign_data && crypto.verify('sha256', Buffer.from('AM5HY^26120812345678^STSC'), publicKey, Buffer.from(cc.body.kcp_sign_data, 'base64'));
   check('④ 취소: 서명 site_cd^거래번호^STSC (SHA256withRSA)·전액 취소', r.ok && cc.body.mod_type === 'STSC' && cc.body.tno === '26120812345678' && okSig && /\/gw\/mod\/v1\/cancel$/.test(cc.url), cc.body);
   check('④ 취소: 응답·시트에 개인키 없음, 환불완료 표시', !secretIn(JSON.stringify(r)) && !secretIn(JSON.stringify(C.sheets['KCP결제'].rows)) && C.sheets['주문'].rows.find(x => x[C.T.OC['주문번호']] === co.orderId)[C.T.OC['환불상태']] === '환불완료');
   check('④ 취소 뒤 완료 확인 안 됨(승인 기록 없음)', !C.post({ action: 'confirmPayment', paymentKey: '26120812345678', orderId: co.orderId, amount: 9900 }).ok);
@@ -209,7 +214,7 @@ check('② 거절된 주문은 완료 확인 안 됨', !E.post({ action: 'confir
 /* 정식 판매 = PAID_OPEN + KCP_LIVE_OPEN */
 { const L = boot({ paidOpen: true, props: { KCP_SITE_CD: FAKE.KCP_SITE_CD, KCP_CERT_INFO: FAKE.KCP_CERT_INFO, KCP_LIVE_OPEN: 'true' } });
   check('정식 판매: PAID_OPEN + KCP_LIVE_OPEN → live', L.post({ action: 'kcpConfig' }).mode === 'live');
-  const T = boot({ props: Object.assign({ KCP_ENV: 'test' }, REV) }).post({ action: 'kcpConfig' });
+  const T = boot({ props: Object.assign({}, REV, { KCP_ENV: 'test', KCP_SITE_CD: 'T0000' }) }).post({ action: 'kcpConfig' });
   check('KCP_ENV=test → 개발 결제창 스크립트', T.env === 'test' && T.js === 'https://testspay.kcp.co.kr/plugin/kcp_spay_hub.js'); }
 
 /* ⑤ 저장소에 비밀값 없음 — 인증서·개인키 본문(PEM 내용)·사이트 코드 값 */
@@ -217,8 +222,10 @@ check('② 거절된 주문은 완료 확인 안 됨', !E.post({ action: 'confir
   (function walk(d) { for (const n of fs.readdirSync(path.join(ROOT, d))) { if (/^(\.git|node_modules|data)$/.test(n)) continue; const r = d ? d + '/' + n : n; const s = fs.statSync(path.join(ROOT, r)); if (s.isDirectory()) walk(r); else if (/\.(js|html|gs|json|md|txt)$/.test(n) && r !== 'tools/kcp-live-test.js') files.push(r); } })('');
   const pem = files.filter(f => /-----BEGIN (CERTIFICATE|PRIVATE KEY|ENCRYPTED PRIVATE KEY)-----\s*\n?[A-Za-z0-9+/=]{40,}/.test(read(f)));
   check('⑤ 저장소 어디에도 인증서·개인키 본문 없음', !pem.length, pem);
-  const sc = files.filter(f => /KCP_SITE_CD['"]?\s*[:=]\s*['"][A-Za-z0-9]{4,10}['"]|siteCd:\s*['"][A-Za-z0-9]{4,10}['"]/.test(read(f)));
-  check('⑤ 저장소에 사이트 코드 값을 적지 않음', !sc.length, sc);
+  const SC = (/const KCP_SITE_CD = '([A-Za-z0-9]+)';/.exec(read('assets/pay.js')) || [])[1], SS = (/const KCP_SITE_CD_EXPECT = '([A-Za-z0-9]+)';/.exec(GS) || [])[1];
+  check('⑤ 사이트 코드(비밀값 아님)는 화면 pay.js·서버 상수 한 곳씩, 같은 값', SC === 'AM5HY' && SS === SC, [SC, SS]);
+  const sc = files.filter(f => f !== 'assets/pay.js' && f !== 'tools/agent-backend.gs' && /AM5HY/.test(read(f)) && !/^docs\//.test(f));
+  check('⑤ 사이트 코드 값을 다른 곳에 흩어 적지 않음', !sc.length, sc);
   check('⑤ 서버 kcpPublicConfig 는 인증서·개인키를 읽지 않음', !/KCP_CERT_INFO|KCP_PRIVATE_KEY/.test((/function kcpPublicConfig\(\) \{[^]*?\n\}/.exec(GS) || [''])[0]));
 }
 
@@ -236,7 +243,7 @@ function mkPay(site, cfg, ua) {
   return { P: w.JDJ_PAY, w, posts, els, loc };
 }
 const ORD = { orderId: 'JDJ261208-ABCDEF1234', orderName: '집예보 단지 리포트', amount: 9900 };
-const READY = { ok: true, ready: true, mode: 'review', env: 'prod', siteCd: 'A1B2C', js: 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js', kinds: ['report'] };
+const READY = { ok: true, ready: true, mode: 'review', env: 'prod', siteCd: 'AM5HY', js: 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js', kinds: ['report'] };
 (async () => {
   { const X = mkPay({ PAID_OPEN: false, PAY_REVIEW: false }, { ok: true, ready: false, mode: 'off' });
     let e = null; await X.P.open(ORD, { kind: 'report', back: 'https://x/s/' }).catch(x => { e = x; });
@@ -244,6 +251,8 @@ const READY = { ok: true, ready: true, mode: 'review', env: 'prod', siteCd: 'A1B
   { const X = mkPay({ PAID_OPEN: false, PAY_REVIEW: false }, READY);
     const g = await X.P.gate();
     check('⑥ 서버는 심사 모드여도 화면 PAY_REVIEW=false 면 잠김', g.open === false); }
+  { const X = mkPay({ PAID_OPEN: false, PAY_REVIEW: true }, Object.assign({}, READY, { siteCd: 'T0000' }));
+    check('⑥ 서버 사이트 코드가 화면 값(AM5HY)과 다르면 열지 않음', (await X.P.gate()).open === false); }
   { const X = mkPay({ PAID_OPEN: true }, Object.assign({}, READY, { mode: 'review' }));
     check('⑥ 화면 PAID_OPEN 만으로 심사 모드 결제창 안 열림(정식은 서버 live 일 때)', (await X.P.gate()).open === false); }
   { const X = mkPay({ PAID_OPEN: false }, READY);
@@ -254,7 +263,7 @@ const READY = { ok: true, ready: true, mode: 'review', env: 'prod', siteCd: 'A1B
       v.res_cd.value = '0000'; v.enc_data.value = 'ENC'; v.enc_info.value = 'INF'; v.tran_cd.value = '00100000'; setTimeout(() => X.w.m_Completepayment(v, () => { X.closed = true; }), 0); };
     const r = await X.P.open(ORD, { kind: 'report', back: 'https://x/premium/success/', email: 'a@b.c' });
     const ap = X.posts.find(p => p.action === 'kcpApprove');
-    check('⑥ PC 결제창 양식: 사이트 코드·주문번호(하이픈 없음)·서버 금액·카드', X.form && X.form.site_cd.value === 'A1B2C' && X.form.ordr_idxx.value === 'JDJ261208ABCDEF1234' && X.form.good_mny.value === '9900' && X.form.pay_method.value === '100000000000', X.form && Object.keys(X.form));
+    check('⑥ PC 결제창 양식: 사이트 코드·주문번호(하이픈 없음)·서버 금액·카드', X.form && X.form.site_cd.value === 'AM5HY' && X.form.ordr_idxx.value === 'JDJ261208ABCDEF1234' && X.form.good_mny.value === '9900' && X.form.pay_method.value === '100000000000', X.form && Object.keys(X.form));
     check('⑥ PC: m_Completepayment → 서버 승인(enc_data·enc_info·tran_cd) → 완료 화면 주소', ap && ap.enc_data === 'ENC' && ap.tran_cd === '00100000' && ap.kind === 'report' && X.closed && /premium\/success\/\?paymentKey=26120812345678&orderId=JDJ261208-ABCDEF1234&amount=9900$/.test(X.loc.href), [ap, X.loc.href]);
     check('⑥ 화면에 인증서·개인키 없음', !secretIn(JSON.stringify(X.posts)) && !/cert/i.test(JSON.stringify(X.form))); }
   { const X = mkPay({ PAID_OPEN: false, PAY_REVIEW: true }, READY);

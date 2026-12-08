@@ -18,10 +18,13 @@
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const TEST_MODE = true;
   const PG = 'NHN KCP', PG_READY = false;   // NHN KCP 결제창 연결 전 — 연결하는 날 open() 안을 채우고 true 로
+  /* NHN KCP 운영 사이트 코드(대표 상점관리자 기본정보 2026-12-08 13:38 — 운영·사용 가능). 비밀값이 아니에요(결제창 양식에 들어가는 값).
+     서버도 스크립트 속성 KCP_SITE_CD 가 이 값과 같을 때만 결제창을 열어요(다르면 '준비 중'). 인증서·개인키는 여기에 넣지 않아요. */
+  const KCP_SITE_CD = 'AM5HY';
 
   const ROOT = JB.SITE + 'premium/';
   const P = window.JDJ_PAY = {
-    TEST_MODE, PG, PG_READY, ROOT,
+    TEST_MODE, PG, PG_READY, ROOT, KCP_SITE_CD,
     /* 결제창 열기 — 모든 상품이 이 한 곳만 불러요(상품별로 다른 결제대행사로 나누지 않음).
        o: 서버가 만든 주문 { orderId, orderName, amount } · opt: { kind('report'), back(완료 주소), fail(실패 주소), email, phone }
        서버가 '준비됨'이라고 하지 않으면 외부 스크립트를 부르지 않고 '준비 중' 오류로 끝나요(돈이 오가지 않음). */
@@ -42,7 +45,7 @@
     /* 결제 단추를 열어도 되는지: 정식 판매(화면·서버 PAID_OPEN + 서버 live) 또는 카드사 심사 모드(화면 PAY_REVIEW + 서버 review) */
     async gate() {
       const c = await P.config(), S = window.JDJ_SITE || {};
-      const open = !!(c && c.ready && ((c.mode === 'live' && S.PAID_OPEN) || (c.mode === 'review' && S.PAY_REVIEW)));
+      const open = !!(c && c.ready && c.siteCd === KCP_SITE_CD && ((c.mode === 'live' && S.PAID_OPEN) || (c.mode === 'review' && S.PAY_REVIEW)));   // 서버 사이트 코드가 화면 값과 다르면 열지 않음
       return Object.assign({}, c, { open: open, review: open && c.mode === 'review' });
     },
     mobile() { return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''); },
@@ -57,7 +60,7 @@
     /* PC: 결제창(레이어) → m_Completepayment(이름 바꾸면 안 됨, 결제창 스크립트보다 먼저 선언) → 서버 승인 */
     _pcPay(o, opt, c) {
       return new Promise((resolve, reject) => {
-        const f = P._form('', { site_cd: c.siteCd, ordr_idxx: P.ordNo(o.orderId), good_name: o.orderName, good_mny: o.amount, pay_method: '100000000000', currency: '410',
+        const f = P._form('', { site_cd: KCP_SITE_CD, ordr_idxx: P.ordNo(o.orderId), good_name: o.orderName, good_mny: o.amount, pay_method: '100000000000', currency: '410',
           shop_user_id: '', buyr_name: opt.name || '', buyr_mail: opt.email || '', buyr_tel2: opt.phone || '', quotaopt: '12',
           res_cd: '', res_msg: '', enc_info: '', enc_data: '', ret_pay_method: '', tran_cd: '', use_pay_method: '' });
         window.m_Completepayment = function (F, closeEvent) {
@@ -79,7 +82,7 @@
     async _mobilePay(o, opt, c) {
       const r = await P.post('kcpRegister', { kind: opt.kind, orderId: o.orderId });
       const act = r.payUrl.substring(0, r.payUrl.lastIndexOf('/')) + '/jsp/encodingFilter/encodingFilter.jsp';
-      P._form(act, { site_cd: c.siteCd, ordr_idxx: r.ordrNo, good_name: r.name, good_mny: r.amount, pay_method: 'CARD', ActionResult: 'card', currency: '410',
+      P._form(act, { site_cd: KCP_SITE_CD, ordr_idxx: r.ordrNo, good_name: r.name, good_mny: r.amount, pay_method: 'CARD', ActionResult: 'card', currency: '410',
         Ret_URL: r.retUrl, approval_key: r.approvalKey, PayUrl: r.payUrl, traceNo: r.traceNo, encoding_trans: 'UTF-8', shop_user_id: '',
         buyr_name: opt.name || '', buyr_mail: opt.email || '', buyr_tel2: opt.phone || '' }).submit();
       return new Promise(() => {});   // 결제창으로 넘어가요

@@ -57,7 +57,7 @@ check('③ 서버 맨 위 요약에 v90 결제대행사 NHN KCP', /백엔드 \((
 { const fetched = [];
   const ctx = { UrlFetchApp: { fetch(u) { fetched.push(u); throw new Error('외부 호출 금지'); } }, PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'x' }) } };
   const pick = name => { const m = new RegExp('function ' + name + '\\([^)]*\\) \\{[^]*?\\n\\}\\n|function ' + name + '\\([^)]*\\) \\{[^\\n]*\\}\\n').exec(GS); return m ? m[0] : ''; };
-  vm.runInNewContext("const PG_NAME = 'NHN KCP';\n" + pick('kcpProp') + pick('kcpConfigured') + pick('pgCall') + pick('pgBill') + ';globalThis.r1 = pgCall("confirm", { orderId: "A", amount: 9900 }, "confirm-A"); globalThis.r2 = pgBill("billing/x", { amount: 1 });', ctx);
+  vm.runInNewContext("const PG_NAME = 'NHN KCP', KCP_SITE_CD_EXPECT = 'AM5HY';\n" + pick('kcpProp') + pick('kcpEnv') + pick('kcpConfigured') + pick('pgCall') + pick('pgBill') + ';globalThis.r1 = pgCall("confirm", { orderId: "A", amount: 9900 }, "confirm-A"); globalThis.r2 = pgBill("billing/x", { amount: 1 });', ctx);
   check('③ pgCall: 외부 호출 없이 PG_NOT_READY', ctx.r1 && ctx.r1.code !== 200 && ctx.r1.j.code === 'PG_NOT_READY' && !fetched.length, ctx.r1);
   check('③ pgBill: 외부 호출 없이 자동결제 미제공', ctx.r2 && ctx.r2.code !== 200 && ctx.r2.j.code === 'PG_NO_BILLING' && !fetched.length, ctx.r2);
 }

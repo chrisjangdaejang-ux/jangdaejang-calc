@@ -3,7 +3,7 @@
  *
  * v89 변경 요약 한 줄: 내 비서 실제 AI 지시문 LLM_SYS 규칙 13~16(대표 12/8 07:52 휴대폰 — 아침 소식 카드 뒤 '삼익세라믹이 오른 이유?'에 되묻고 '알려드렸다면 정정'·74㎡대·1년 전 숫자로 답한 것): ⑬ <대화>의 '비서가 보낸 카드' 줄은 비서 자신의 말 — 기억하고 그 단지·동·평형으로 이어서(되묻기·자기 말 부정 금지) ⑭ 카드 기준(평형·기간) 숫자부터, 다른 평형·기간은 '참고로'로 구분 ⑮ '왜 올랐/내렸나'는 단정 대신 자료로 확인한 가능 요인(거래 건수·면적·층 구성·같은 동·구 흐름·1·2인 세대·전세·주변 계획·금리) + 단정할 수 없는 이유 + 다음 질문 ⑯ 굵게(**)·'- ' 목록·줄바꿈만(표·제목·링크 문법 금지) · 허용 도구 region_stats(동네 구성 통계, 12/7 추가분 포함) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: v88
  *
- * v91 변경 요약 한 줄(engine #86, 대표 12/8 13:10 'nhn pay 쪽 카드 심사만 빨리 준비'): NHN KCP 표준결제(PC 결제창·모바일 거래등록·승인 API) 연동 — 새 요청 kcpConfig(화면 설정, 비밀값 안 내보냄)·kcpRegister(모바일 거래등록)·kcpApprove(승인)·kcpCancel(운영자 전용 전액 취소, 개인키 있을 때만)·모바일 결과 주소 ?kcpret=1(kcpReturn), pgCall 의 confirm 은 새 'KCP결제' 시트의 승인 기록(거래번호·금액)과 대조(외부 호출 없음) — 금액은 서버 가격표=주문 금액으로 승인 요청·응답 금액 재대조, 이용 기간 kcpTermCheck(90일 이하) 재검사. 지금은 프리미엄 리포트만(KCP_KINDS). 기본 꺼짐: 스크립트 속성 KCP_SITE_CD·KCP_CERT_INFO 가 없으면 '준비 중'(외부 호출 없음), 판매는 KCP_LIVE_OPEN='true' + PAID_OPEN, 카드사 심사 모드는 KCP_REVIEW_OPEN='true'(대표 승인 뒤, 실결제됨) — 이 버전은 어느 것도 켜지 않음. PAID_OPEN·BILLING_OPEN=false·가격 그대로, 바로 아래 v90 변경도 함께 들어감. 따로 실행할 함수 없음, 배포 관리 → 새 버전(권한 창: 외부 서비스 접속 허용). 되돌리기: 바로 앞 버전. 시험: node tools/kcp-live-test.js
+ * v91 변경 요약 한 줄(engine #86, 대표 12/8 13:10 'nhn pay 쪽 카드 심사만 빨리 준비'): NHN KCP 표준결제(PC 결제창·모바일 거래등록·승인 API) 연동 — 새 요청 kcpConfig(화면 설정, 비밀값 안 내보냄)·kcpRegister(모바일 거래등록)·kcpApprove(승인)·kcpCancel(운영자 전용 전액 취소, 개인키 있을 때만)·모바일 결과 주소 ?kcpret=1(kcpReturn), pgCall 의 confirm 은 새 'KCP결제' 시트의 승인 기록(거래번호·금액)과 대조(외부 호출 없음) — 금액은 서버 가격표=주문 금액으로 승인 요청·응답 금액 재대조, 이용 기간 kcpTermCheck(90일 이하) 재검사. 지금은 프리미엄 리포트만(KCP_KINDS). 기본 꺼짐: 스크립트 속성 KCP_SITE_CD(운영 코드 AM5HY 와 같아야 — KCP_SITE_CD_EXPECT)·KCP_CERT_INFO 가 없으면 '준비 중'(외부 호출 없음), 판매는 KCP_LIVE_OPEN='true' + PAID_OPEN, 카드사 심사 모드는 KCP_REVIEW_OPEN='true'(대표 승인 뒤, 실결제됨) — 이 버전은 어느 것도 켜지 않음. PAID_OPEN·BILLING_OPEN=false·가격 그대로, 바로 아래 v90 변경도 함께 들어감. 따로 실행할 함수 없음, 배포 관리 → 새 버전(권한 창: 외부 서비스 접속 허용). 되돌리기: 바로 앞 버전. 시험: node tools/kcp-live-test.js
  *
  * v90 변경 요약 한 줄(대표 결정 2026-12-08 12:40 '토스는 취소, NHN KCP만' — engine #75·#86): 결제대행사 호출을 pgCall·pgBill 한 곳으로 모으고 예전 결제대행사(토스페이먼츠) 승인·조회·취소·빌링 API 호출·주소·키 참조를 지움 — NHN KCP 승인 API 연결 전이라 pgCall 은 외부 호출 없이 'PG_NOT_READY', pgBill 은 'PG_NO_BILLING'(자동결제 미제공)으로 끝남 · 화면 키 TOSS_BILLING_CLIENT_KEY 응답 제거 · 운영자 메일·메모의 상점관리자 이름 NHN KCP. PAID_OPEN·BILLING_OPEN=false·가격·기간 검사 그대로, 바로 아래 'v89 다음' 변경도 이 버전에 함께 들어감. 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 스크립트 속성 TOSS_SECRET_KEY·TOSS_BILLING_* 는 더 안 씀(지워도 됨). 되돌리기: 바로 앞 버전. 시험: node tools/pg-kcp-only-test.js
  *
@@ -1567,7 +1567,7 @@ function pgCall(path, payload, idem) {
              → kcpReturn 이 승인 API 호출 → [결과 보기] 단추로 사이트 완료 화면
      완료 화면(premium/success)은 지금처럼 confirmPayment → pgCall 의 confirm 이 'KCP결제' 시트의 승인 기록(거래번호·금액)과 대조 → 열람 토큰
    비밀값은 스크립트 속성에만(코드·저장소·채팅에 두지 않음):
-     KCP_SITE_CD      운영 사이트 코드(계약 뒤 KCP 메일·상점관리자)
+     KCP_SITE_CD      운영 사이트 코드 AM5HY(상점관리자 기본정보) — 아래 KCP_SITE_CD_EXPECT 와 같아야 켜짐
      KCP_CERT_INFO    서비스 인증서 글 전체(-----BEGIN CERTIFICATE----- 부터 -----END CERTIFICATE----- 까지)
      KCP_PRIVATE_KEY  (선택 — 결제 취소 API 용) 개인키, 암호를 푼 PKCS#8 PEM(-----BEGIN PRIVATE KEY-----). 없으면 취소는 상점관리자에서 직접
      KCP_ENV          'test' 이면 KCP 개발 서버(사이트 코드 T0000), 비우면 운영 서버
@@ -1576,6 +1576,7 @@ function pgCall(path, payload, idem) {
      KCP_RET_URL      (선택) 모바일 결과를 받을 웹 앱 주소 — 비우면 이 배포의 /exec 주소
    잠금: 위 값이 하나라도 없으면 kcpConfig 는 ready:false('준비 중'), 승인·거래등록은 외부 호출 없이 거절.
    ===================================================================== */
+const KCP_SITE_CD_EXPECT = 'AM5HY';   // 운영 사이트 코드(비밀값 아님, 화면 assets/pay.js KCP_SITE_CD 와 같게) — 스크립트 속성 KCP_SITE_CD 가 이 값과 같아야 켜짐(잘못 넣은 코드로 결제창이 열리지 않게). KCP_ENV=test 일 때만 시험 코드 T0000 허용
 const KCP_HOST = { test: 'https://stg-spl.kcp.co.kr', prod: 'https://spl.kcp.co.kr' };   // 승인 /gw/enc/v1/payment · 모바일 거래등록 /std/tradeReg/register (공식 문서·FAQ)
 const KCP_JS = { test: 'https://testspay.kcp.co.kr/plugin/kcp_spay_hub.js', prod: 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js' };
 const KCP_CANCEL_PATH = '/gw/mod/v1/cancel';   // 취소 — 공식 '거래취소' 쪽을 이 작업 환경에서 열지 못해 운영 전 상점관리자·담당자 확인 필요(engine docs/collab/46-kcp-card-review.md)
@@ -1588,7 +1589,7 @@ const KC = Object.fromEntries(KH.map((h, i) => [h, i]));
 
 function kcpProp(k) { return String(PropertiesService.getScriptProperties().getProperty(k) || '').trim(); }
 function kcpEnv() { return kcpProp('KCP_ENV') === 'test' ? 'test' : 'prod'; }
-function kcpConfigured() { return /^[A-Za-z0-9]{4,10}$/.test(kcpProp('KCP_SITE_CD')) && /-----BEGIN CERTIFICATE-----/.test(kcpProp('KCP_CERT_INFO')); }
+function kcpConfigured() { const c = kcpProp('KCP_SITE_CD'); return (c === KCP_SITE_CD_EXPECT || (kcpEnv() === 'test' && c === 'T0000')) && /-----BEGIN CERTIFICATE-----/.test(kcpProp('KCP_CERT_INFO')); }
 /* off: 준비 중 · review: 카드사 심사 모드(대표 승인 뒤 스크립트 속성으로만) · live: 정식 판매(PAID_OPEN 과 함께) */
 function kcpMode() {
   if (!kcpConfigured()) return 'off';
