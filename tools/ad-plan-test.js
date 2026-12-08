@@ -59,7 +59,7 @@ const plansOf = r => (r.plans || []).filter(p => p.items);
   check("전 조합: '오래 노출' 기간 ≥ 다른 안 기간, ≥ 원하는 기간", !bad, bad);
   const r = A.plan({ industry: 'tax', purpose: 'consult', totalMan: 30, weeks: 4, sido: '서울특별시', sgg: '강남구' }, {});
   const L = r.plans.find(p => p.id === 'long');
-  check("오래 노출 문구: '○만 원으로 최대 ○주 동안 실려요'", L && L.head === '30만 원으로 최대 ' + L.weeks + '주 동안 실려요' && L.weeks === 8, L && L.head);
+  check("오래 노출 문구: '○만 원으로 최대 ○주 동안 실려요'", L && L.head === '30만 원으로 최대 ' + [...new Set(L.items.map(x => x.term))].join(' · ') + ' 동안 실려요' && L.weeks === 8 && L.items.every(x => x.days === (x.term === '60일' ? 60 : 56)), L && L.head);   // #86 12/8: 실제 일수(30일 단가 자리 60일, 주 단위 8주(56일))
 }
 
 /* ④ 측정값·최고 효율 */
@@ -113,7 +113,7 @@ const plansOf = r => (r.plans || []).filter(p => p.items);
   const q = { industry: 'dev', purpose: 'bunyang', totalMan: 100, weeks: 4, sido: '서울특별시' }, r = A.plan(q, {});
   for (const pl of r.plans) {
     const f = A.formFill(q, Object.assign({ kind: r.kind, adTarget: r.adTarget }, pl));
-    check(`폼 채우기(${pl.label}): 구성안·자리·기간·금액·합계`, f.memo.includes('구성안: ' + pl.label) && pl.items.every(x => f.memo.includes('구성: ' + x.name + ' · ' + x.weeks + '주 · ' + A.won(x.cost))) && f.memo.includes('합계: ' + A.won(pl.total)) && f.region === '서울특별시', f.memo);
+    check(`폼 채우기(${pl.label}): 구성안·자리·기간·금액·합계`, f.memo.includes('구성안: ' + pl.label) && pl.items.every(x => f.memo.includes('구성: ' + x.name + ' · ' + x.term + ' · ' + A.won(x.cost))) && f.memo.includes('합계: ' + A.won(pl.total)) && f.region === '서울특별시', f.memo);
   }
   const ad = read('ad/index.html'), boxes = [...ad.matchAll(/<input type="checkbox" value="([a-z_]+)">/g)].map(m => m[1]);
   check('상품 키는 모두 /ad/ 문의 폼에 있는 칸', A.ITEMS.every(it => boxes.includes(it.prod)), A.ITEMS.map(i => i.prod).filter(p => !boxes.includes(p)));
@@ -149,7 +149,8 @@ const plansOf = r => (r.plans || []).filter(p => p.items);
   const q8 = { industry: 'dev', purpose: 'bunyang', totalMan: 300, weeks: 8, sido: '서울특별시' };
   const ad = read('ad/index.html'), opts = (ad.match(/<select id="period">([\s\S]*?)<\/select>/) || [])[1] || '';
   const atN = q => { const r = A.plan(q, {}); return A.formFill(q, Object.assign({ kind: r.kind }, r.plans.find(p => p.weeks === q.weeks))); };   // 원하는 기간 그대로인 안(넓게·집중)
-  check("8주 구성 → 문의 폼 희망 기간 '8주(56일)'(목록에 있음)", atN(q8).period === '8주(56일)' && opts.includes('<option>8주(56일)</option>'), atN(q8).period);
+  const r8 = A.plan(q8, {}).plans.find(p => p.weeks === 8), want8 = r8.items.some(x => x.days === 60) ? '60일' : '8주(56일)';   // #86 12/8: 30일 단가 자리가 있으면 실제 이용권 60일
+  check("8주 구성 → 문의 폼 희망 기간 = 실제 이용권('8주(56일)' 또는 30일 단가 자리면 '60일', 목록에 있음)", atN(q8).period === want8 && opts.includes('<option>' + want8 + '</option>'), atN(q8).period);
   check('원하는 기간 1·2·4·8·12주가 모두 문의 폼 목록에 그대로', [1, 2, 4, 8, 12].every(w => opts.includes('<option>' + atN(Object.assign({}, q8, { weeks: w })).period + '</option>')), '');
   check("목록에 없는 기간(16주 등)은 '미정·협의' + 문의 내용에 주 수", A.formFill(q8, { kind: 'items', weeks: 16, items: [] }).period === '미정·협의' && /기간: 16주/.test(A.formFill(q8, { kind: 'items', weeks: 16, items: [] }).memo), '');
   check("#86: 문의 폼에 3개월·6개월·1년 없음, 12주 → '12주(84일)'", A.formFill(q8, { kind: 'items', weeks: 12, items: [] }).period === '12주(84일)' && ['3개월', '6개월', '1년'].every(x => !opts.includes('<option>' + x + '</option>')), '');

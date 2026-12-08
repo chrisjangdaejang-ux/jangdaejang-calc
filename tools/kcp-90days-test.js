@@ -85,7 +85,7 @@ function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  
   check('⑥ 기본 90일 78,300원 중 30일 사용 → 78,300 − 29,000 = 49,300원', P.refundOf({ paid: 78300, month: 29000, usedDays: 30, days: 90 }) === 49300);
   check('⑥ 창립 60,900원 중 45일 사용 → 60,900 − 43,500 = 17,400원(정가 기준)', P.refundOf({ paid: 60900, month: 29000, usedDays: 45, days: 90 }) === 17400);
   check('⑥ 정가로 빼서 0원 아래면 0원 · 다 쓰면 0원', P.refundOf({ paid: 60900, month: 29000, usedDays: 70, days: 90 }) === 0 && P.refundOf({ paid: 29000, month: 29000, usedDays: 30, days: 30 }) === 0);
-  check('⑥ 90일 넘는 기간은 계산하지 않음', P.refundOf({ paid: 100000, month: 29000, usedDays: 10, days: 120 }) === 0);
+  check('⑥ 정책 전 맺은 90일 넘는 계약(예: 1년 348,000원 중 60일 사용)도 같은 일할 규칙으로 환불 권리 유지(#86 12/8)', P.refundOf({ paid: 348000, month: 29000, usedDays: 60, days: 365 }) === 290000 && P.refundOf({ paid: 100000, month: 29000, usedDays: 10, days: 120 }) === 90333);
   check('⑥ agent/ 환불 규정이 일할(이용한 날 수) 기준', /이용한 날 수를 30일 정가의 하루 금액/.test(read('agent/index.html')));
 }
 
@@ -106,7 +106,7 @@ function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  
   const ctx = E.ctx || null;
   const gs = read('tools/agent-backend.gs');
   check('⑧ 서버 공통 검사 kcpTermCheck · KCP_MAX_DAYS = 90', /const KCP_MAX_DAYS = 90;/.test(gs) && /function kcpTermCheck\(o\)/.test(gs));
-  check('⑧ 서버 분양 광고 최대 노출 90일(예전 366)', /const AD_MAX_DAYS = 90;/.test(gs) && !/AD_MAX_DAYS = 366/.test(gs));
+  check('⑧ 서버 분양 광고 최대 노출 90일(30일 단가 상품만)·목록 상단 카드 84일(예전 366)', /const AD_MAX_DAYS = 90;/.test(gs) && /const AD_WEEK_MAX_DAYS = 84;/.test(gs) && !/AD_MAX_DAYS = 366/.test(gs));
   check('⑧ 서버 광고 문의 희망 기간에 3개월·6개월·1년 없음(거절 목록에만)', (() => { const m = gs.match(/const AQ_PERIOD = \[([^\]]*)\]/); return m && !/3개월|6개월|1년/.test(m[1]) && /'90일'/.test(m[1]) && /'12주\(84일\)'/.test(m[1]); })());
   check('⑧ 서버 제휴 이용 기간 30·90일 · 가격표가 화면과 같음', /const AGENT_TERMS = \[30, 90\];/.test(gs) && /기본: \{ d30: 29000, d90: 78300, found90: 60900 \}/.test(gs) && /프리미엄: \{ d30: 49000, d90: 132300, found90: 102900 \}/.test(gs) && /'소속 상담': \{ d30: 19000, d90: 51300, found90: 39900 \}/.test(gs));
   check('⑧ 서버 지킴이 돈 내는 기간 최대 3개월', /JG_PRICE = \{[^}]*maxMonths: 3,/.test(gs));
@@ -114,7 +114,7 @@ function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  
   const day = n => { const d = new Date(Date.parse('2026-12-03T00:00:00+09:00') + n * 86400000); return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(d); };
   const BIZ = '1234567891';
   const base = () => ({ action: 'adApply', company: '(주)시험개발', biz: BIZ, manager: '김담당', phone: '010-1234-5678', danji: '시험단지', sido: '서울특별시', sgg: '강동구', kind: '아파트', hh: '500',
-    approved: 'y', pdate: day(-3), url: 'https://example.com/notice', pos: ['bunyang'], start: day(1), end: day(90), prod: ['top'], dev: '시험시행', bld: '시험건설',
+    approved: 'y', pdate: day(-3), url: 'https://example.com/notice', pos: ['bunyang'], start: day(1), end: day(84), prod: ['top'], dev: '시험시행', bld: '시험건설',
     agree: { label: true, score: true, stop: true, legal: true } });
   const post = b => E.post(b);
   /* 사업자번호 검증식에 맞는 번호 찾기 */
@@ -122,7 +122,7 @@ function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  
   for (let i = 0; i < 10 && !biz; i++) { const d = '123456789' + i, w = [1, 3, 7, 1, 3, 7, 1, 3, 5]; let s = 0; for (let k = 0; k < 9; k++) s += +d[k] * w[k]; s += Math.floor(+d[8] * 5 / 10); if ((10 - s % 10) % 10 === +d[9]) biz = d; }
   const B = o => Object.assign(base(), { biz }, o);
   const a90 = post(B({}));
-  check('⑧ 분양 광고 신청: 시작일 포함 90일 통과', a90.ok, a90);
+  check('⑧ 분양 광고 신청: 목록 상단 카드 시작일 포함 84일(12주) 통과', a90.ok, a90);
   const a91 = post(B({ danji: '시험단지2', end: day(91) }));
   check('⑧ 분양 광고 신청: 91일 거절', !a91.ok && /최대 90일/.test(a91.err), a91);
   const a365 = post(B({ danji: '시험단지3', end: day(366) }));
@@ -131,8 +131,9 @@ function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  
   check('⑧ 분양 광고 신청: 창립 광고주 + 다른 할인 같이 → 거절', !aDisc.ok && /한 가지만/.test(aDisc.err), aDisc);
   const aFound = post(B({ danji: '시험단지5', founding: true }));
   check('⑧ 분양 광고 신청: 창립 광고주 하나만은 통과', aFound.ok, aFound);
-  const aq = p => post({ action: 'adInquiry', type: 'inquiry', company: '(주)시험', manager: '김담당', contact: '010-9876-5432', products: ['native'], region: '', period: p, memo: '', agree: { privacy: true } });
-  check('⑧ 광고 문의: 7일~90일·4·8·12주 통과', ['1주(7일)', '2주(14일)', '4주(28일)', '30일', '8주(56일)', '60일', '12주(84일)', '90일', '미정·협의', ''].every(p => aq(p).ok));
+  const aq = (p, prods) => post({ action: 'adInquiry', type: 'inquiry', company: '(주)시험', manager: '김담당', contact: '010-9876-5432', products: prods || ['native'], region: '', period: p, memo: '', agree: { privacy: true } });
+  check('⑧ 광고 문의: 30일 단가 상품 7·14·30·60·90일, 주 단위 상품 1·2·4·8·12주, 섞으면 둘 다 통과', ['1주(7일)', '2주(14일)', '30일', '60일', '90일', '미정·협의', ''].every(p => aq(p).ok)
+    && ['1주(7일)', '2주(14일)', '4주(28일)', '8주(56일)', '12주(84일)'].every(p => aq(p, ['cat_top']).ok) && ['4주(28일)', '90일'].every(p => aq(p, ['cat_top', 'native']).ok));
   check('⑧ 광고 문의: 3개월·6개월·1년 거절(최대 90일)', ['3개월', '6개월', '1년'].every(p => { const r = aq(p); return !r.ok && /최대 90일/.test(r.err); }));
   check('⑧ 광고 문의: 잘못된 기간 거절', ['10년', '91일', '13주'].every(p => !aq(p).ok));
   const ap = o => post(Object.assign({ action: 'apply', reg: '11680-2020-' + String(Math.floor(Math.random() * 1e5)).padStart(5, '0'), office: '시험공인중개사사무소', ceo: '김대표', phone: '010-1111-2222', og: '11680', ogName: '강남구', sido: '서울특별시', extras: [], danji: [], agree: true, plan: 'basic' }, o));
@@ -168,7 +169,7 @@ function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  
   check('⑩ 동네 파트너 신청 화면에 연간 선택 없음', !/data-p="y"/.test(read('dongne/index.html')) && !/연간 · 12개월/.test(read('dongne/index.html')));
   check('⑩ 서버: 동네 파트너 연간 새 가입·바꾸기 거절', (read('tools/agent-backend.gs').match(/if \(b\.plan === 'y'\) throw new Error\('연간 요금제는 팔지 않아요/g) || []).length === 2);
   check('⑩ 자동 결제(정기 결제) 새로 넣지 않음 — 광고·제휴 화면에 자동 결제 안내는 "없음"만', ['ad/index.html', 'agent/index.html'].every(f => (read(f).match(/자동 결제[^<]{0,24}/g) || []).every(x => /없|않/.test(x))), ['ad/index.html', 'agent/index.html'].map(f => read(f).match(/자동 결제[^<]{0,24}/g)));
-  check('⑩ sw.js 캐시 번호 jdj-v391 이상 · 바뀐 파일 번호', /const V = 'jdj-v(39[1-9]|[4-9]\d\d)'/.test(read('sw.js')) && /ad-prices\.js\?v=4/.test(read('sw.js')) && /ad-plan-core\.js\?v=9/.test(read('sw.js')));
+  check('⑩ sw.js 캐시 번호 jdj-v391 이상 · 바뀐 파일 번호', /const V = 'jdj-v(39[1-9]|[4-9]\d\d)'/.test(read('sw.js')) && /ad-prices\.js\?v=([5-9]|\d\d)/.test(read('sw.js')) && /ad-plan-core\.js\?v=(9|\d\d)/.test(read('sw.js')));
 }
 
 console.log(`\nKCP 최대 90일 확인: ${pass}개 통과, ${fail}개 실패`);

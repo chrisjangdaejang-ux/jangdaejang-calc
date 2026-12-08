@@ -115,42 +115,86 @@ function launchWeeks(p, n) {
   if (n > 4) { const k = multiKeyOf(p), t = k && PRICES.multiWeeks[n]; return t ? launchWeek(p.weeks[4] * t.mult) : null; }
   const a = weeksPrice(p, n); return a ? launchWeek(a) : null;
 }
-/* 월 단가 상품 n주 금액(광고 설계 도우미): 1주 = 7일, 2주 = 14일, 4주 = 30일, 8주 = 60일, 12주 = 90일 금액. 그 밖은 null */
+/* 월 단가 상품 n주 금액(광고 설계 도우미): 1주 = 7일, 2주 = 14일, 4주 = 30일, 8주 = 60일, 12주 = 90일 금액. 그 밖은 null.
+   ★ 월 단가 상품은 주가 아니라 '일'로 팔아요(4주 칸 = 30일 이용권). 화면·신청서에는 tierDays 로 실제 일수(30·60·90일)를 보여 줘요(#86 12/8 — '4주'로 쓰고 30일을 파는 불일치 제거) */
+const TIER_DAYS = { 1: 7, 2: 14, 4: 30, 8: 60, 12: 90 };
+function tierDays(n) { return TIER_DAYS[n] || null; }
 function tierWeeks(month, n) {
   const pid = { 1: 'w1', 2: 'w2', 4: 'm1', 8: 'm2', 12: 'm3' }[n]; if (!pid) return null;
   const q = periodPrice(month, pid); return q && q.total;
 }
+/* 상품별로 살 수 있는 이용 기간(일) — 주 단위 상품 1·2·4·8·12주(7·14·28·56·84일, 그 상품에 금액이 있는 주만), 30일 단가 상품 7·14·30·60·90일,
+   지역 제휴 중개사 30·90일. 기간 상품이 아니면(1회 금액·고정 문구) 빈 목록 */
+function allowedDays(key) {
+  const p = PRICES[key]; if (!p) return [];
+  if (key === 'agent') return [30, 90];
+  if (p.weeks) return [1, 2, 4, 8, 12].filter(n => weeksPrice(p, n) != null).map(n => n * 7);
+  if (p.tiers && p.tiers.length) return PERIODS.map(x => x.days).filter(d => d <= MAX_DAYS);
+  return [];
+}
 /* 중도 해지 일할 환불(지역 제휴 중개사 — agent/ 환불 규정): 이용한 날 × 30일 정가 ÷ 30 을 뺀 나머지(할인가로 냈어도 정가 기준, 0원 아래 없음, 원 단위 반올림).
-   노출 시작 전(usedDays 0)이면 전액. o = { paid, month(30일 정가), usedDays, days(산 기간) } */
+   노출 시작 전(usedDays 0)이면 전액. o = { paid, month(30일 정가), usedDays, days(산 기간) }
+   ★ 90일 제한은 '새로 파는' 상품 기준이에요. 그 전에 맺은 6개월·1년 계약(days 91~366)도 같은 일할 규칙으로 환불 권리를 그대로 지켜요(#86 12/8 — 예전엔 0원).
+     잘못된 값(소수 사용일·음수·글자·1년 초과 기간)은 null — 0원으로 오해하지 않게 */
+const LEGACY_MAX_DAYS = 366;
 function refundOf(o) {
   o = o || {};
-  const paid = Math.max(0, Math.round(+o.paid || 0)), used = Math.max(0, Math.floor(+o.usedDays || 0)), days = +o.days || 30;
-  if (!(paid > 0) || !(days > 0) || days > MAX_DAYS) return 0;
-  if (used >= days) return 0;
-  return Math.max(0, paid - Math.round((+o.month || 0) * used / 30));
+  const paid = Math.round(+o.paid || 0), usedN = o.usedDays == null ? 0 : Number(o.usedDays), days = o.days == null ? 30 : Number(o.days), month = Number(o.month || 0);
+  if (!(paid >= 0) || !Number.isInteger(usedN) || usedN < 0 || !Number.isInteger(days) || days < 1 || days > LEGACY_MAX_DAYS || !(month >= 0)) return null;
+  if (!(paid > 0) || usedN >= days) return 0;
+  return Math.max(0, paid - Math.round(month * usedN / 30));
 }
-/* 이용 기간 끝나는 날(시작일 포함 days 일): '2026-12-01' + 90일 → '2027-02-28' */
+/* 이용 기간 끝나는 날(시작일 포함 days 일): '2026-12-01' + 90일 → '2027-02-28'. 없는 날짜(2/30·13월 등)는 고쳐 맞추지 않고 '' */
+function validYmd(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); if (!m) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? d : null;
+}
 function endDate(startYmd, days) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(startYmd || '')); if (!m || !(days >= 1) || days > MAX_DAYS) return '';
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + days - 1));
-  return d.toISOString().slice(0, 10);
+  const d0 = validYmd(startYmd); if (!d0 || !Number.isInteger(+days) || !(days >= 1) || days > MAX_DAYS) return '';
+  return new Date(d0.getTime() + (days - 1) * 86400000).toISOString().slice(0, 10);
 }
 /* 부가세 10% 더한 금액(원 단위 반올림) — 화면 가격은 모두 VAT 별도 */
 function withVat(n) { return Math.round((+n || 0) * 1.1); }
-/* 주문 확인(화면·서버 같은 규칙): o = { days, discounts: ['launch'|'first'|'found'|'period'...], usedDays }
-   → { ok } 또는 { ok:false, err } — 90일 초과·잘못된 기간·할인 두 개 이상은 거절 */
+/* 주문 확인(화면·서버 같은 규칙): o = { days, discounts: ['launch'|'first'|'found'|'period'], usedDays, prod(선택: PRICES 열쇠) }
+   → { ok } 또는 { ok:false, err } — 90일 초과·잘못된 기간(소수 포함)·소수 사용일·모르는 할인·할인 두 개 이상(같은 할인 두 번 포함)·상품에 없는 기간은 거절 */
+const DISCOUNTS = ['launch', 'first', 'found', 'period'];   // 창립 광고주 · 첫 광고 첫 주 50% · 창립 제휴 · 60·90일 기간 할인
 function checkOrder(o) {
   o = o || {};
   const d = Number(o.days);
-  if (!Number.isInteger(d) || d < 1) return { ok: false, err: '이용 기간을 다시 골라 주세요.' };
+  if (o.days == null || o.days === '' || !Number.isInteger(d) || d < 1) return { ok: false, err: '이용 기간을 다시 골라 주세요.' };
   if (d > MAX_DAYS) return { ok: false, err: '이용 기간은 한 번에 최대 90일까지예요.' };
-  const used = o.usedDays == null ? 0 : Number(o.usedDays);
-  if (!(used >= 0) || (used > 0 && used >= d)) return { ok: false, err: '연장 기간은 이미 이용한 날을 포함해 세요(최대 90일).' };
-  const disc = (Array.isArray(o.discounts) ? o.discounts : []).filter(Boolean);
+  const used = o.usedDays == null || o.usedDays === '' ? 0 : Number(o.usedDays);
+  if (!Number.isInteger(used) || used < 0) return { ok: false, err: '이미 이용한 날은 0 이상의 정수(일)로만 받아요.' };
+  if (used > 0 && used >= d) return { ok: false, err: '연장 기간은 이미 이용한 날을 포함해 세요(최대 90일).' };
+  if (o.discounts != null && !Array.isArray(o.discounts)) return { ok: false, err: '할인 정보를 다시 확인해 주세요.' };
+  const disc = (o.discounts || []).filter(x => x !== '' && x != null);
+  if (disc.some(x => DISCOUNTS.indexOf(x) < 0)) return { ok: false, err: '알 수 없는 할인이에요. 할인 종류를 다시 확인해 주세요.' };
   if (disc.length > 1) return { ok: false, err: '할인은 한 가지만 적용돼요.' };
+  if (o.prod != null) {
+    const al = allowedDays(o.prod);
+    if (!al.length) return { ok: false, err: '이 상품은 기간을 골라 사는 상품이 아니에요.' };
+    if (al.indexOf(d) < 0) return { ok: false, err: '이 상품은 ' + al.join('·') + '일 중에서 골라 주세요.' };
+  }
   return { ok: true };
 }
+/* 광고 문의 희망 기간 ↔ 관심 상품(화면 /ad/ 문의 폼·서버 adInquiry AQ_TERM 같은 규칙, #86 12/8):
+   주 단위 상품(분양 단지 광고·브리핑 지면·홈/카테고리 상단 배너)은 1·2·4·8·12주, 30일 단가 상품(결과 아래·목록 사이·페이지 끝 카드·체크리스트 스폰서·분양 프리미엄)은 7·14·30·60·90일,
+   지역 제휴 중개사는 30·90일. 한 종류만 고르면 그 종류의 기간만 받고, 여러 종류를 섞으면 어느 한 상품의 기간이면 받아요(자리별 기간은 상담 때 확정). '미정·협의'·빈 값은 언제나 받음 */
+const INQ_TERM = {
+  week: { prods: ['bunyang', 'brief_ad', 'home_top', 'cat_top'], periods: ['1주(7일)', '2주(14일)', '4주(28일)', '8주(56일)', '12주(84일)'], txt: '1·2·4·8·12주' },
+  day: { prods: ['native', 'list_card', 'end_card', 'jeonse', 'bunyang_pro'], periods: ['1주(7일)', '2주(14일)', '30일', '60일', '90일'], txt: '7·14·30·60·90일' },
+  agent: { prods: ['agent'], periods: ['30일', '90일'], txt: '30·90일' }
+};
+function inquiryTermCheck(products, period) {
+  period = String(period || '');
+  if (!period || period === '미정·협의') return { ok: true };
+  const kinds = Object.keys(INQ_TERM).filter(k => (products || []).some(p => INQ_TERM[k].prods.indexOf(p) >= 0));
+  if (!kinds.length) return { ok: true };
+  if (kinds.some(k => INQ_TERM[k].periods.indexOf(period) >= 0)) return { ok: true };
+  return { ok: false, err: '고르신 상품은 ' + kinds.map(k => INQ_TERM[k].txt).join(' 또는 ') + ' 중에서 기간을 골라 주세요(희망 기간 ' + period + '는 이 상품에 없어요).' };
+}
 /* PRICE-CORE:END */
-var JDJ_AD_PRICE_API = { PRICES, PERIODS, MAX_DAYS, rnd, man, rateOf, periodPrice, launchPeriod, weekKey, weeksPrice, launchWeeks, tierWeeks, multiWeeksPrice, firstWeekPrice, extendPrice, launchWeek, checkOrder, refundOf, endDate, withVat };
+var JDJ_AD_PRICE_API = { PRICES, PERIODS, MAX_DAYS, rnd, man, rateOf, periodPrice, launchPeriod, weekKey, weeksPrice, launchWeeks, tierWeeks, multiWeeksPrice, firstWeekPrice, extendPrice, launchWeek, checkOrder, refundOf, endDate, validYmd, withVat, tierDays, allowedDays, DISCOUNTS, LEGACY_MAX_DAYS, INQ_TERM, inquiryTermCheck };
 if (typeof window !== 'undefined') window.JDJ_AD_PRICES = JDJ_AD_PRICE_API;
 if (typeof module !== 'undefined' && module.exports) module.exports = JDJ_AD_PRICE_API;

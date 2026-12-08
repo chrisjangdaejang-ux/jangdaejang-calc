@@ -288,7 +288,7 @@ check('⑧ 해석 화면은 결제·로그인 없이(무료) — 서버 호출 �
 check('⑧ 지킴이 화면: 무료 신청 순서·해석 링크·내가 뗀 등기부 올리기가 결제 칸 밖에', /id="free"/.test(read('jeonse/guard/index.html')) && /JDJ_REGUP\.mount/.test(read('jeonse/guard/index.html')) && /href="what\/"/.test(read('jeonse/guard/index.html')));
 check('⑧ 달력: 세입자 전입·확정일자 확인(이사 7일 뒤) · 보증보험 확인(만기 3개월 전)', (() => { const CC = require('../assets/cal-core.js'); const ev = CC.events([{ key: '11440|망원동||가상|60㎡ 이하', name: '가상', cal: { t: 'jeonse', cs: '2026-12-01', ce: '2028-12-01' } }], '2026-11-27', { ahead: 800 }); return ev.some(e => e.k === 'tchk' && e.d === '2026-12-08') && ev.some(e => e.k === 'tins' && e.d === '2028-09-01'); })());
 const SW = read('sw.js');
-check('⑧ 서비스 워커: 지킴이 화면·파일', /'\.\/jeonse\/guard\/'/.test(SW) && /'\.\/jeonse\/guard\/what\/'/.test(SW) && /guard-core\.js\?v=4/.test(SW) && /guard\.css\?v=3/.test(SW) && /reg-upload\.js\?v=1/.test(SW));
+check('⑧ 서비스 워커: 지킴이 화면·파일', /'\.\/jeonse\/guard\/'/.test(SW) && /'\.\/jeonse\/guard\/what\/'/.test(SW) && /guard-core\.js\?v=([4-9]|\d\d)/.test(SW) && /guard\.css\?v=3/.test(SW) && /reg-upload\.js\?v=1/.test(SW));
 check('⑧ 사이트맵: 지킴이·해석 화면', /jeonse\/guard\//.test(read('sitemap.xml') + (fs.existsSync(path.join(ROOT, 'sitemaps/pages.xml')) ? read('sitemaps/pages.xml') : '')));
 
 console.log(`\n내 전셋집 지킴이 확인: ${pass}개 통과, ${fail}개 실패`);

@@ -3,6 +3,8 @@
  *
  * v89 변경 요약 한 줄: 내 비서 실제 AI 지시문 LLM_SYS 규칙 13~16(대표 12/8 07:52 휴대폰 — 아침 소식 카드 뒤 '삼익세라믹이 오른 이유?'에 되묻고 '알려드렸다면 정정'·74㎡대·1년 전 숫자로 답한 것): ⑬ <대화>의 '비서가 보낸 카드' 줄은 비서 자신의 말 — 기억하고 그 단지·동·평형으로 이어서(되묻기·자기 말 부정 금지) ⑭ 카드 기준(평형·기간) 숫자부터, 다른 평형·기간은 '참고로'로 구분 ⑮ '왜 올랐/내렸나'는 단정 대신 자료로 확인한 가능 요인(거래 건수·면적·층 구성·같은 동·구 흐름·1·2인 세대·전세·주변 계획·금리) + 단정할 수 없는 이유 + 다음 질문 ⑯ 굵게(**)·'- ' 목록·줄바꿈만(표·제목·링크 문법 금지) · 허용 도구 region_stats(동네 구성 통계, 12/7 추가분 포함) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: v88
  *
+ * v89 다음(#86 카드사·KCP 심사 12/8 — PR #55 v90 과 별도, 배포 순서대로 번호) 변경 요약 한 줄: 분양 광고 신청(adApply) 목록 상단 카드(주 단위)가 들어가면 최대 84일(12주, 85~90일 거절)·상품별 기간(목록 상단 카드 7·14·28·56·84일, 30일 단가 마커·알림·상담 연결 7·14·30·60·90일, AD_PROD_DAYS·AD_WEEK_MAX_DAYS) · 광고 문의(adInquiry) 희망 기간이 고른 상품 종류에 맞는지(AQ_TERM — 주 단위 1·2·4·8·12주, 30일 단가 7·14·30·60·90일, 제휴 30·90일) · 공통 검사 kcpTermCheck 소수 사용일·모르는 할인 종류 거절 · 지킴이 기간 소수(3.4개월) 반올림 대신 거절 — 결제·PAID_OPEN·가격 그대로. 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: 바로 앞 버전
+ *
  * v88 변경 요약 한 줄: 모닝 브리핑 메일 '새로 발표된 소식'·'내 동네 관련 발표'·정책 일정·금리는 앞선 날 이미 실린 것(내용 열쇠, 스크립트 속성 BRIEF_SEEN 30일)을 빼고, 금리는 새 값이 없으면 '새 발표 없음' 한 줄(engine #168, 앱 알림과 같은 기준) · 내 비서 실제 AI trade_volume 도구 · GitHub 정기 실행 누락 대신 실행 runWatch(briefWatch 30분 트리거 안 — 실거래 수집 update.yml 이 6시간 30분 넘게 안 돌고 대기 실행도 없으면 workflow_dispatch, 2시간에 한 번까지, GH_WATCH_TOKEN, 속성 RUN_WATCH) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만(대표 12/7 저녁). 되돌리기: v87(BRIEF_SEEN·RUN_WATCH 는 지워도 됨)
  *
  * v87 변경 요약 (v86 위에 — engine #42 미래 개발계획 상담, 대표 지시 2026-12-05 10:29. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전만)
@@ -690,15 +692,20 @@ const AGENT_TERMS = [30, 90];
 const AGENT_PRICE = { 기본: { d30: 29000, d90: 78300, found90: 60900 }, 프리미엄: { d30: 49000, d90: 132300, found90: 102900 }, '소속 상담': { d30: 19000, d90: 51300, found90: 39900 } };
 /* #86 공통 기간·할인 검사(웹 assets/ad-prices.js checkOrder 와 같은 규칙): 90일 초과·잘못된 기간·할인 두 개 이상 거절 */
 const KCP_MAX_DAYS = 90;
+const KCP_DISCOUNTS = ['launch', 'first', 'found', 'period'];   // 웹 assets/ad-prices.js DISCOUNTS 와 같게(창립 광고주·첫 주 50%·창립 제휴·60·90일 기간 할인)
 function kcpTermCheck(o) {
   o = o || {};
   const d = Number(o.days);
   if (!Number.isInteger(d) || d < 1) throw new Error('이용 기간을 다시 골라 주세요.');
   if (d > KCP_MAX_DAYS) throw new Error('이용 기간은 한 번에 최대 90일까지예요.');
-  const used = o.usedDays == null ? 0 : Number(o.usedDays);
-  if (!(used >= 0) || (used > 0 && used >= d)) throw new Error('연장 기간은 이미 이용한 날을 포함해 세요(최대 90일).');
-  const disc = (Array.isArray(o.discounts) ? o.discounts : []).filter(Boolean);
+  const used = o.usedDays == null || o.usedDays === '' ? 0 : Number(o.usedDays);
+  if (!Number.isInteger(used) || used < 0) throw new Error('이미 이용한 날은 0 이상의 정수(일)로만 받아요.');   // v89 다음: 소수 사용일 거절
+  if (used > 0 && used >= d) throw new Error('연장 기간은 이미 이용한 날을 포함해 세요(최대 90일).');
+  if (o.discounts != null && !Array.isArray(o.discounts)) throw new Error('할인 정보를 다시 확인해 주세요.');
+  const disc = (o.discounts || []).filter(x => x !== '' && x != null);
+  if (disc.some(x => KCP_DISCOUNTS.indexOf(x) < 0)) throw new Error('알 수 없는 할인이에요. 할인 종류를 다시 확인해 주세요.');   // v89 다음: 모르는 할인 종류 거절
   if (disc.length > 1) throw new Error('할인은 한 가지만 적용돼요.');
+  if (Array.isArray(o.allow) && o.allow.indexOf(d) < 0) throw new Error('이 상품은 ' + o.allow.join('·') + '일 중에서 골라 주세요.');   // v89 다음: 상품별 이용권
   return d;
 }
 const PLAN = { basic: '기본', premium: '프리미엄', member: '소속 상담' };
@@ -1705,7 +1712,10 @@ const AD_PROD = { top: '목록 상단 카드·추천 현장', pin: '지도 프�
 const AD_HOUSING = ['아파트', '도시형생활주택', '민간임대', '무순위·잔여세대'];   // 주택법·주택공급에 관한 규칙: 입주자모집공고 승인 뒤에만 노출
 const AD_VAT = ['포함', '별도', '해당 없음'];
 const AD_LEAD_KEEP_DAYS = 183;   // 상담 신청 정보: 광고주 전달 후 6개월 보관 뒤 파기(개인정보처리방침과 같음)
-const AD_MAX_DAYS = 90;       // 한 번에 신청할 수 있는 최대 노출 기간(일, 시작일·종료일 포함) — #86 결제 대행사 심사 기준(예전 366)
+const AD_MAX_DAYS = 90;       // 한 번에 신청할 수 있는 최대 노출 기간(일, 시작일·종료일 포함) — #86 결제 대행사 심사 기준(예전 366). 30일 단가 상품(마커·알림·상담 연결)만일 때
+const AD_WEEK_MAX_DAYS = 84;  // v89 다음: 목록 상단 카드(분양 단지 광고, 주 단위)를 고르거나 기간 상품이 없으면 최대 12주 = 84일(#86 대표 승인 12주 = 84일)
+/* v89 다음 상품별로 파는 기간(일, 화면 bunyang/apply PROD_DAYS 와 같게 — 12/1 승인 가격표): 목록 상단 카드 = 주 단위 7·14·28·56·84일, 마커·알림·상담 연결 = 30일 단가 7·14·30·60·90일, 리포트 = 1회 */
+const AD_PROD_DAYS = { top: [7, 14, 28, 56, 84], pin: [7, 14, 30, 60, 90], alert: [7, 14, 30, 60, 90], lead: [7, 14, 30, 60, 90] };
 const AD_DAILY = 30;          // 하루 전체 신청 상한(스팸 방지)
 
 function adDispatch(b) {
@@ -1812,13 +1822,18 @@ function adApply(b) {
   const t0 = ymd(new Date());
   if (start < t0) throw new Error('희망 시작일은 오늘 이후로 골라 주세요.');
   if (end < start) throw new Error('희망 종료일은 시작일 이후로 골라 주세요.');
-  if (Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1 > AD_MAX_DAYS) throw new Error('노출 기간은 한 번에 최대 90일(시작일·종료일 포함)까지 신청할 수 있어요.');
-  kcpTermCheck({ days: Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1, discounts: [b.founding === true ? 'launch' : ''].concat(Array.isArray(b.disc) ? b.disc : []) });   // #86: 창립 광고주 할인과 다른 할인을 같이 못 씀
+  const adDays = Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1;
+  if (adDays > AD_MAX_DAYS) throw new Error('노출 기간은 한 번에 최대 90일(시작일·종료일 포함)까지 신청할 수 있어요.');
+  kcpTermCheck({ days: adDays, discounts: [b.founding === true ? 'launch' : ''].concat(Array.isArray(b.disc) ? b.disc : []) });   // #86: 창립 광고주 할인과 다른 할인을 같이 못 씀
   const ag = b.agree || {};
   if (!(ag.label === true && ag.score === true && ag.stop === true)) throw new Error('필수 동의 3가지에 모두 동의해 주세요.');
   /* v16: 상품·필수 표기 */
   const prod = (Array.isArray(b.prod) ? b.prod : ['top']).map(String).filter((p, i, a) => AD_PROD[p] && a.indexOf(p) === i);
   if (!prod.length) throw new Error('광고 상품을 하나 이상 골라 주세요.');
+  { const mx = prod.some(p => AD_PROD_DAYS[p]) && prod.indexOf('top') < 0 ? AD_MAX_DAYS : AD_WEEK_MAX_DAYS;   // v89 다음: 목록 상단 카드(주 단위)가 들어가면 최대 84일
+    if (adDays > mx) throw new Error('노출 기간은 한 번에 최대 12주(84일, 시작일·종료일 포함)까지 신청할 수 있어요.');
+    const al = prod.filter(p => AD_PROD_DAYS[p]).reduce((a, p) => a.concat(AD_PROD_DAYS[p].filter(x => a.indexOf(x) < 0 && x <= mx)), []).sort((x, y) => x - y);   // 고른 상품 중 하나라도 파는 기간이어야
+    if (al.length && al.indexOf(adDays) < 0) throw new Error('고른 상품은 ' + al.join('·') + '일 중에서 신청할 수 있어요(지금 ' + adDays + '일).'); }
   const housing = AD_HOUSING.indexOf(kind) >= 0;
   const dev = adText(b.dev, 60, '사업주체(시행사)', true);
   const bld = adText(b.bld, 80, '시공사', housing);
@@ -2061,6 +2076,11 @@ AQ_PROD.list_card = '목록 사이 카드'; AQ_PROD.end_card = '페이지 끝 �
 AQ_PROD.home_top = '홈 상단 배너'; AQ_PROD.cat_top = '카테고리 상단 배너';   // v36: ad/ 문의 폼 상단 배너 두 자리(재배포 전 서버는 함께 보내는 'etc'로 접수)   // v26: ad/ 문의 폼 '모닝 브리핑 지면 광고'(재배포 전 서버는 함께 보내는 'etc'로 접수)
 const AQ_PERIOD = ['', '1주(7일)', '2주(14일)', '4주(28일)', '30일', '8주(56일)', '60일', '12주(84일)', '90일', '미정·협의'];   // v81 #86: 최대 90일(예전 3개월·6개월·1년 없앰)
 const AQ_PERIOD_OLD = { '1주': '1주(7일)', '2주': '2주(14일)', '1개월': '30일', '8주(2개월)': '8주(56일)' };   // 예전 화면(캐시)에서 온 값 → 새 이름
+const AQ_TERM = {   // v89 다음 #86: 상품 종류별 희망 기간(웹 assets/ad-prices.js INQ_TERM 과 같게)
+  week: { prods: ['bunyang', 'brief_ad', 'home_top', 'cat_top'], periods: ['1주(7일)', '2주(14일)', '4주(28일)', '8주(56일)', '12주(84일)'], txt: '1·2·4·8·12주' },
+  day: { prods: ['native', 'list_card', 'end_card', 'jeonse', 'bunyang_pro'], periods: ['1주(7일)', '2주(14일)', '30일', '60일', '90일'], txt: '7·14·30·60·90일' },
+  agent: { prods: ['agent'], periods: ['30일', '90일'], txt: '30·90일' }
+};
 const AQ_PERIOD_LONG = ['3개월', '6개월', '1년'];   // 90일을 넘을 수 있는 예전 값 — 거절
 const AQ_DAILY = 40;          // 하루 전체 문의 상한(스팸 방지)
 
@@ -2183,6 +2203,8 @@ function adInquiry(b) {
   if (AQ_PERIOD_LONG.indexOf(period) >= 0) throw new Error('희망 기간은 한 번에 최대 90일까지예요. 다시 골라 주세요.');
   if (AQ_PERIOD_OLD[period]) period = AQ_PERIOD_OLD[period];
   if (AQ_PERIOD.indexOf(period) < 0) throw new Error('희망 기간을 다시 골라 주세요.');
+  { const ks = Object.keys(AQ_TERM).filter(k => products.some(p => AQ_TERM[k].prods.indexOf(p) >= 0));   // v89 다음: 고른 상품 종류에 있는 기간만(웹 ad-prices.js inquiryTermCheck 와 같게)
+    if (period && period !== '미정·협의' && ks.length && !ks.some(k => AQ_TERM[k].periods.indexOf(period) >= 0)) throw new Error('고르신 상품은 ' + ks.map(k => AQ_TERM[k].txt).join(' 또는 ') + ' 중에서 기간을 골라 주세요(희망 기간 ' + period + '는 이 상품에 없어요).'); }
   const memo = String(b.memo == null ? '' : b.memo).replace(/[\u0000-\u0009\u000B-\u001F\u007F<>]/g, ' ').trim();
   if (memo.length > 1000) throw new Error('문의 내용은 1,000자 이내로 입력해 주세요.');
   if (/^[=+\-@\t\r]/.test(memo)) throw new Error('문의 내용은 = + - @ 기호로 시작할 수 없습니다.');
@@ -12308,7 +12330,7 @@ function jgDays(today, end) { return jgOkDate(today) && jgOkDate(end) ? Math.max
 /** 신청할 달 수: 만기까지 남은 날을 30일 단위로 올림, 1~maxMonths */
 function jgMonthsTo(today, end, c, free) { c = jgCfg(c); const d = jgDays(today, end); return d > 0 ? Math.min(free ? c.freeMaxMonths : c.maxMonths, Math.max(1, Math.ceil(d / c.days))) : 0; }
 /** 무료 수를 넘는 집 1곳의 판매가(원) — 달 수 × 월 900원 */
-function jgPrice(months, c) { c = jgCfg(c); const m = Math.round(Number(months)); return m >= 1 && m <= c.maxMonths ? m * c.extra : 0; }
+function jgPrice(months, c) { c = jgCfg(c); const m = Number(months); return Number.isInteger(m) && m >= 1 && m <= c.maxMonths ? m * c.extra : 0; }   // #86: 소수(3.4개월)는 반올림하지 않고 0(판매 안 함)
 /** 회원이 무료로 지킬 수 있는 집 수 — 모닝 브리핑 구독자면 더 많음 */
 function jgFreeAllow(c, sub) { c = jgCfg(c); return sub ? Math.max(c.freeHomes, c.freeHomesSubscriber) : c.freeHomes; }
 /** 무료·유료 단계: used = 지금 무료로 지키는 집 수 → { allow, used, left, pay(다음 집은 유료) } */
@@ -12559,7 +12581,7 @@ function jgFree(b) {
   if (b.agree !== true) throw jgErr('안내에 동의해 주세요.');
   const no = jgUniq(b.items && b.items[0] && b.items[0].no), label = uText(b.items && b.items[0] && b.items[0].label, 60);
   if (!no) throw jgErr('등기 고유번호(14자리)를 확인해 주세요.');
-  const months = Math.round(Number(b.months)); if (!(months >= 1 && months <= JG_PRICE.freeMaxMonths)) throw jgErr(`기간은 1~${JG_PRICE.freeMaxMonths}개월 중에서 골라 주세요.`);   // 회원 무료(판매 아님)
+  const months = Number(b.months); if (!(Number.isInteger(months) && months >= 1 && months <= JG_PRICE.freeMaxMonths)) throw jgErr(`기간은 1~${JG_PRICE.freeMaxMonths}개월 중에서 골라 주세요.`);   // 회원 무료(판매 아님)
   const email = parseContact(b.email); if (!email || email.kind !== 'email') throw jgErr('알림 받을 이메일을 확인해 주세요.');
   let phone = null; if (String(b.phone || '').trim()) { phone = parseContact(b.phone); if (!phone || phone.kind !== 'phone') throw jgErr('휴대폰 번호를 확인해 주세요(비워 둬도 돼요).'); }
   const c = CacheService.getScriptCache(), ck = 'jgfr:' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMddHHmm'), n = Number(c.get(ck) || 0);
@@ -12656,10 +12678,10 @@ function jgOrder(b) {
     .filter(x => x.no && !seen[x.no] && (seen[x.no] = 1));
   if (!items.length) throw jgErr(product === 'corp' ? '법인등록번호(13자리)를 확인해 주세요.' : '등기 고유번호(14자리)를 확인해 주세요.');
   if (items.length > max) throw jgErr(pro ? `한 번에 ${max}곳까지 신청할 수 있어요.` : '한 번에 한 곳씩 신청해 주세요. 여러 곳은 중개사·전문가 도구에서 한꺼번에 할 수 있어요.');
-  const months = Math.round(Number(b.months));
+  const months = product === 'watch' ? Number(b.months) : Math.round(Number(b.months));   // v89 다음: 지킴이 기간 소수(3.4개월)는 반올림하지 않고 거절
   let email = null, phone = null;
   if (product === 'watch') {
-    if (!(months >= 1 && months <= JG_PRICE.maxMonths)) throw jgErr(`기간은 1~${JG_PRICE.maxMonths}개월 중에서 골라 주세요.`);
+    if (!(Number.isInteger(months) && months >= 1 && months <= JG_PRICE.maxMonths)) throw jgErr(`기간은 1~${JG_PRICE.maxMonths}개월 중에서 골라 주세요.`);
     email = parseContact(b.email); if (!email || email.kind !== 'email') throw jgErr('알림 받을 이메일을 확인해 주세요.');
     if (String(b.phone || '').trim()) { phone = parseContact(b.phone); if (!phone || phone.kind !== 'phone') throw jgErr('휴대폰 번호를 확인해 주세요(비워 둬도 돼요).'); }
     if (jgFull(items.length)) throw jgErr('지금 신청이 많아 잠시 받지 못해요. 조금 뒤 다시 시도해 주세요.');
