@@ -129,7 +129,7 @@ async function converse(texts, E, cardLog) {
       if ((ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) || (!TR.fit && !(TR.r && TR.r.switched) && (G.ownQ(t) || ATOP.topicOf(t)))) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); ST = null; }
     }
     /* ⓪-0 방금 보낸 소식 카드 이어 묻기 */
-    if (CLOG && (!ST || ST.done)) {
+    if (CLOG && (!ST || ST.done) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) }))) {   // 화면 guide.js 와 같게 — 상담 중 정정은 소식 카드보다 그 상담으로(engine #248)
       const prev = CLOG.slice(); CLOG.push({ who: 'me', t, at: Date.now() });
       const CA = await ACARD.answer(t, prev, CARDE);
       if (CA && CA.msgs) {

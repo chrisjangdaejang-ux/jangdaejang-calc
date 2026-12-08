@@ -1072,7 +1072,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       PAT = Date.now();
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
-        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=3');
+        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=4');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
       }
@@ -1137,7 +1137,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         }
       }
       /* 방금 비서가 보낸 소식 카드를 이어 묻는 말(대표 12/8 07:52 '위에 알려줬잖아?') — 카드의 단지·평형·기간으로 바로 답(o.ctxAnswer — 내 비서 화면, assets/asst-card.js, 비용 0원). 길잡이가 묻는 중이 아닐 때만 */
-      if (o.ctxAnswer && t && qv === undefined && (!ST || !ST.id || ST.done)) {
+      if (o.ctxAnswer && t && qv === undefined && (!ST || !ST.id || ST.done) && !(root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf && root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev }))) {   // 상담 중 정정('정비구역 지정이 취소됐대'·'주택연금 빼고')은 소식 카드보다 그 상담으로(engine #248 — 화면에서 '거기'가 소식 카드 단지의 미래 계획으로 가던 것)
         LOG.push({ who: 'bot', t: '…', typing: 1, stage: 'card' }); paint();
         let CA = null; try { CA = await o.ctxAnswer(t, prev, { btn }); } catch (e) { CA = null; }
         LOG.pop();
