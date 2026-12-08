@@ -85,11 +85,13 @@ function launchWeek(amount) { return rnd(amount * (100 - (PRICES.bunyang.launchO
 /* 첫 광고 첫 주 할인 금액 */
 function firstWeekPrice(oneWeek) { return rnd(oneWeek * (100 - (PRICES.guide.firstWeekOff || 0)) / 100); }
 /* 첫 7일 광고 뒤 30·60·90일로 연장: 연장 기간은 첫 7일 시작일부터 세요(첫 7일 포함, 합계 최대 90일).
-   금액 = 그 기간 금액 − 첫 주 결제액. 7·14일이거나, 이미 쓴 날(usedDays, 기본 7)이 그 기간보다 길거나, 90일을 넘으면 null */
+   금액 = 그 기간 금액 − 첫 주 결제액. 7·14일이거나, 이미 쓴 날(usedDays, 기본 7)이 그 기간보다 길거나, 90일을 넘으면 null.
+   ★ 사용일은 0 이상의 정수(일)만, 첫 주 결제액은 0 이상의 정수(원)만 받아요 — 소수·음수·글자는 null(#86 ChatGPT 점검 12/8, 서버 kcpTermCheck 와 같은 규칙) */
 function extendPrice(month, pid, paidFirstWeek, usedDays) {
-  const q = periodPrice(month, pid), used = usedDays == null ? 7 : +usedDays;
-  if (!q || !(q.months >= 1) || !(used >= 0) || used >= q.days || q.days > MAX_DAYS) return null;
-  return Math.max(0, q.total - paidFirstWeek);
+  const q = periodPrice(month, pid), used = usedDays == null || usedDays === '' ? 7 : Number(usedDays), fw = Number(paidFirstWeek);
+  if (!q || !(q.months >= 1) || !Number.isInteger(used) || used < 0 || used >= q.days || q.days > MAX_DAYS) return null;
+  if (paidFirstWeek == null || paidFirstWeek === '' || !Number.isInteger(fw) || fw < 0) return null;
+  return Math.max(0, q.total - fw);
 }
 /* 주 단위 상품의 8주·12주 묶음 금액 → { total, list(할인 전 = 4주 × 묶음), off, rate, weeks, days } 또는 null(대상 아님) */
 function multiWeeksPrice(key, n) {
@@ -135,12 +137,15 @@ function allowedDays(key) {
 /* 중도 해지 일할 환불(지역 제휴 중개사 — agent/ 환불 규정): 이용한 날 × 30일 정가 ÷ 30 을 뺀 나머지(할인가로 냈어도 정가 기준, 0원 아래 없음, 원 단위 반올림).
    노출 시작 전(usedDays 0)이면 전액. o = { paid, month(30일 정가), usedDays, days(산 기간) }
    ★ 90일 제한은 '새로 파는' 상품 기준이에요. 그 전에 맺은 6개월·1년 계약(days 91~366)도 같은 일할 규칙으로 환불 권리를 그대로 지켜요(#86 12/8 — 예전엔 0원).
-     잘못된 값(소수 사용일·음수·글자·1년 초과 기간)은 null — 0원으로 오해하지 않게 */
+     잘못된 값(소수 사용일·음수·글자·1년 초과 기간, 결제 금액·정가가 비었거나 글자·음수·소수)은 null — 0원으로 오해하지 않게(#86 12/8).
+     결제 금액이 정말 0원(무료 이용)이면 0원 */
 const LEGACY_MAX_DAYS = 366;
 function refundOf(o) {
   o = o || {};
-  const paid = Math.round(+o.paid || 0), usedN = o.usedDays == null ? 0 : Number(o.usedDays), days = o.days == null ? 30 : Number(o.days), month = Number(o.month || 0);
-  if (!(paid >= 0) || !Number.isInteger(usedN) || usedN < 0 || !Number.isInteger(days) || days < 1 || days > LEGACY_MAX_DAYS || !(month >= 0)) return null;
+  const num = v => (v == null || v === '' || typeof v === 'boolean') ? NaN : Number(v);
+  const paid = num(o.paid), usedN = o.usedDays == null ? 0 : num(o.usedDays), days = o.days == null ? 30 : num(o.days), month = o.month == null && usedN === 0 ? 0 : num(o.month);   // 시작 전 전액 환불은 정가 없이도 계산
+  if (!Number.isInteger(paid) || paid < 0 || !Number.isInteger(usedN) || usedN < 0 || !Number.isInteger(days) || days < 1 || days > LEGACY_MAX_DAYS) return null;
+  if (!Number.isFinite(month) || month < 0 || (usedN > 0 && paid > 0 && !(month > 0))) return null;   // 쓴 날이 있는데 정가가 없으면 계산 불가(예전엔 전액으로 잘못 계산)
   if (!(paid > 0) || usedN >= days) return 0;
   return Math.max(0, paid - Math.round(month * usedN / 30));
 }

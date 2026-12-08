@@ -52,12 +52,12 @@ check('③ 상품 정의 어디에도 1년 열람 없음', !/1년 열람/.test(P
 check('③ 결제 화면: 열람 기간 결제일부터 90일', /열람 기간 결제일부터 90일/.test(read('premium/checkout/index.html')) && !/열람 기간 1년/.test(read('premium/checkout/index.html')));
 check('③ 상품 안내 화면: 열람 기간 결제일부터 90일 · 자동 결제 없음', /열람 기간은 결제일부터 90일<\/b>/.test(read('premium/index.html')));
 check('③ 열람 화면: 만료 문구가 서버 만료일(s.expires)을 씀(1년 고정 문구 없음)', /열람 기간\(' \+ \(s\.expires/.test(read('premium/view/index.html')) && !/결제일부터 1년\)이 지났어요/.test(read('premium/view/index.html')));
-check('③ 이용약관 제4조: 90일 · 시행일 전 결제분 1년', /웹 화면 열람 기간은 결제일부터 90일이며/.test(TERMS) && /2026년 12월 15일 전에 결제한 프리미엄 리포트는 결제일부터 1년/.test(TERMS));
-check('③ 환불 정책 한눈에 보기: 열람 기간 90일', /열람 기간: 결제일부터 <b>90일<\/b>/.test(REFUND));
+check('③ 이용약관 제4조: 90일 · 12/8부터 결제분 즉시 90일 · 그 전 결제 완료 기존 주문만 1년(v95)', /웹 화면 열람 기간은 결제일부터 90일이며/.test(TERMS) && /2026년 12월 8일부터 결제하는 모든 프리미엄 리포트에 결제 즉시 적용/.test(TERMS) && /2026년 12월 8일 전에 이미 결제가 완료된 프리미엄 리포트는 결제일부터 1년/.test(TERMS) && !/12월 15일 전에 결제한 (프리미엄 )?리포트/.test(TERMS));
+check('③ 환불 정책 한눈에 보기: 열람 기간 90일 · 1년은 12/8 전 결제 완료분만(v95)', /열람 기간: 결제일부터 <b>90일<\/b>/.test(REFUND) && /2026년 12월 8일부터 결제분은 바로 90일, 그 전에 이미 결제가 완료된 주문만 1년/.test(REFUND) && !/12월 15일 전 결제분은 1년/.test(REFUND));
 check('③ 가격 그대로(9,900·29,000·9,900원)', /id: 'single'[^]*?amount: 9900/.test(PR) && /id: 'pack'[^]*?amount: 29000/.test(PR) && /id: 'cy'[^]*?amount: 9900/.test(PR));
 {
   const GS = read('tools/agent-backend.gs');
-  check('③ 서버: VIEW_DAYS=90 · VIEW_DAYS_OLD=365 · 기준 시각 2026-12-15 00:00 KST', /const VIEW_DAYS = 90;/.test(GS) && /const VIEW_DAYS_OLD = 365;/.test(GS) && /const VIEW_DAYS_FROM = new Date\('2026-12-15T00:00:00\+09:00'\);/.test(GS));
+  check('③ 서버: VIEW_DAYS=90 · VIEW_DAYS_OLD=365 · 기준 시각 2026-12-08 00:00 KST(공지일 — v95)', /const VIEW_DAYS = 90;/.test(GS) && /const VIEW_DAYS_OLD = 365;/.test(GS) && /const VIEW_DAYS_FROM = new Date\('2026-12-08T00:00:00\+09:00'\);/.test(GS));
   check('③ 서버 맨 위 v92 요약 한 줄(배포 안내)', /백엔드 \((?:v9\d: [^\n]*? \/ )?v92: 프리미엄 리포트 열람 기간 90일/.test(GS.slice(0, 600)) && /\* v92 변경 요약 한 줄\(대표 승인 2026-12-08 13:16/.test(GS));
   check('③ 서버 가격표 그대로', /single: \{ name: '단지 리포트', amount: 9900/.test(GS) && /pack:   \{ name: '비교 패키지', amount: 29000/.test(GS));
   const E = require('./gs-harness')({ now: '2027-01-20T10:00:00+09:00' });
@@ -67,15 +67,15 @@ check('③ 가격 그대로(9,900·29,000·9,900원)', /id: 'single'[^]*?amount:
   const mk = (id, paid, tok) => { const r = OH.map(() => ''); r[OC['주문번호']] = id; r[OC['상품']] = 'single'; r[OC['단지명']] = '예시아파트'; r[OC['단지키']] = '["k1"]'; r[OC['금액']] = 9900; r[OC['상태']] = '결제완료';
     r[OC['승인시각']] = new E.ctx.Date(paid); r[OC['열람토큰']] = E.T.hashOf(tok); r[OC['열람횟수']] = 0; sh.appendRow(r); };
   const tN = 'a'.repeat(40), tO = 'b'.repeat(40), tE = 'c'.repeat(40);
-  const N1 = 'JDJ261220-00000000A1', O1 = 'JDJ261201-00000000B1', D1 = 'JDJ261215-00000000C1';   // 서버 주문번호 모양(JDJ + 6자리 - 16진 10자리)
-  mk(N1, '2026-12-20T10:00:00+09:00', tN); mk(O1, '2026-12-01T10:00:00+09:00', tO); mk(D1, '2026-12-15T00:00:00+09:00', tE);
+  const N1 = 'JDJ261220-00000000A1', O1 = 'JDJ261201-00000000B1', D1 = 'JDJ261208-00000000C1';   // 서버 주문번호 모양(JDJ + 6자리 - 16진 10자리)
+  mk(N1, '2026-12-20T10:00:00+09:00', tN); mk(O1, '2026-12-01T10:00:00+09:00', tO); mk(D1, '2026-12-08T00:00:00+09:00', tE);
   const pay = b => JSON.parse(JSON.stringify(vm.runInContext('payDispatch(' + JSON.stringify(b) + ')', E.ctx)));
   let r = pay({ action: 'openReport', o: N1, t: tN });
   check('③ 시행일 뒤 결제(12/20): 만료일 = 결제일 + 90일(2027-03-20) · viewDays 90', r.ok && r.order.expires === '2027-03-20' && r.order.viewDays === 90, r);
   r = pay({ action: 'openReport', o: O1, t: tO });
-  check('③ 시행일 전 결제(12/1): 예전 1년 그대로(2027-12-01) — 기존 구매자 권리 보존', r.ok && r.order.expires === '2027-12-01' && r.order.viewDays === 365, r);
+  check('③ 공지일 전 결제 완료(12/1): 예전 1년 그대로(2027-12-01) — 기존 구매자 권리 보존', r.ok && r.order.expires === '2027-12-01' && r.order.viewDays === 365, r);
   r = pay({ action: 'openReport', o: D1, t: tE });
-  check('③ 시행일 0시 정각 결제: 90일(경계)', r.ok && r.order.viewDays === 90, r);
+  check('③ 공지일(12/8) 0시 정각 결제: 90일(경계, v95)', r.ok && r.order.viewDays === 90, r);
   r = pay({ action: 'openReport', o: N1, t: tN, open: true });
   check('③ 90일 안: 열람 가능', r.ok && Array.isArray(r.keys) && r.keys[0] === 'k1', r);
   E.now = Date.parse('2027-03-21T10:00:00+09:00');

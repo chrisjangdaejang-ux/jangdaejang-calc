@@ -673,7 +673,7 @@ h2.t{margin:4px 0 12px;text-wrap:balance}
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=21"></script>
 <script src="../assets/brief-stat.js?v=3"></script>
-<script src="../assets/ad-prices.js?v=6"></script>
+<script src="../assets/ad-prices.js?v=7"></script>
 <script>
 
 
@@ -783,10 +783,10 @@ function fillPrices() {
     PERIODS.map(p => { const q = periodPrice(ex.month, p.id);
       return `<tr><td><b>${p.label}</b></td><td>${how[p.id]}</td><td><b>${man(q.total)}</b>${q.rate ? `<small>30일 ${man(q.perMonth)} 꼴 · ${man(q.off)} 할인</small>` : ''}</td></tr>`; }).join('') + '</tbody>';
   /* 계산 예시 — 결과 아래 카드 둘째 구간(시·도): 첫 주 할인 → 90일 연장(첫 7일 포함 90일) */
-  const t2 = PRICES.native.tiers[1], w1 = periodPrice(t2.month, 'w1').total, fw = firstWeekPrice(w1), yr = periodPrice(t2.month, 'm3');
+  const t2 = PRICES.native.tiers[1], w1 = periodPrice(t2.month, 'w1').total, fw = firstWeekPrice(w1), yr = periodPrice(t2.month, 'm3'), ext = extendPrice(t2.month, 'm3', fw);   // null(계산 불가)이면 0원으로 보이지 않게
   $('ex').innerHTML = `<b class="h">계산 예시: 처음 광고하는 이사 업체가 결과 아래 카드 ${esc(t2.label)}(30일 ${man(t2.month)})를 7일 해 보고 90일로 연장하면</b><ol>` +
     `<li>첫 주: 1주 ${man(w1)} → 첫 광고 ${PRICES.guide.firstWeekOff}% 할인으로 <b>${man(fw)}</b></li>` +
-    `<li>90일 연장: 90일 ${man(yr.total)}(${yr.rate}% 할인, 30일 ${man(yr.perMonth)} 꼴) − 첫 주에 낸 ${man(fw)} = <b>${man(extendPrice(t2.month, 'm3', fw))}</b> · 첫 7일을 시작한 날부터 90일까지 실려요</li></ol>` +
+    `<li>90일 연장: 90일 ${man(yr.total)}(${yr.rate}% 할인, 30일 ${man(yr.perMonth)} 꼴) − 첫 주에 낸 ${man(fw)} = <b>${ext == null ? '계산할 수 없어요(상담 때 안내)' : man(ext)}</b> · 첫 7일을 시작한 날부터 90일까지 실려요</li></ol>` +
     `<small>모든 금액 VAT 별도 · 한 번에 최대 90일(주 단위 상품 84일) · 자동 결제 없음</small>`;
 }
 fillPrices();
