@@ -13484,7 +13484,7 @@ const PUSH_OPEN = false;
 const PUSH_PV_MAX = 20;
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'];
 const PUSH_KEEP_DAYS = 180;
-const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1 };
+const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1 };
 /* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
 function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('').slice(0, 32); }
@@ -13500,6 +13500,7 @@ function pushDispatch(b) {
       if (b.action === 'pushUnsub') return pushUnsub(b);
       if (b.action === 'pushOpen') return pushOpen(b);
       if (b.action === 'pushDone') return pushTok(b) ? pushDone(b) : { ok: false, err: 'auth' };
+      if (b.action === 'pushTestClaim' || b.action === 'pushTestDone') return pushTok(b) ? (b.action === 'pushTestClaim' ? pushTestClaim(b) : pushTestDone(b)) : { ok: false, err: 'auth' };
       return { ok: false, err: 'unknown' };
     });
   } catch (x) { return { ok: false, err: 'server' }; }
@@ -13529,6 +13530,54 @@ function pushOpen(b) {
   if (i >= 0) sh.getRange(i + 2, 7).setValue(ymd(new Date()));
   return { ok: true };
 }
+
+/* #234 대표 단독 시험. 반드시 pushDispatch 인증·스크립트 잠금 안에서 호출.
+   속성 기본 OFF. 기기 식별자는 운영자가 휴대폰에서 확인 후 속성에만 지정.
+   일반 PUSH_SENT, pushList, pushDone, 구독 상태를 변경하지 않는다. */
+function ownerTestPlan(b, cfg, rows, ledger, now, day) {
+  const err = e => ({ok:false,err:e});
+  if (cfg.enabled !== '1') return err('test_disabled');
+  if (!/^[a-f0-9]{32}$/.test(String(cfg.id||''))) return err('test_device_unconfigured');
+  if (!b || !/^\d{1,20}-\d{1,6}$/.test(String(b.request||'')) || !/^[a-f0-9]{40}$/.test(String(b.sha||'')) ||
+      !Number.isFinite(b.at) || Math.abs(now-b.at)>300000) return err('invalid_request');
+  if (!Array.isArray(ledger) || ledger.some(x=>!x||!Number.isFinite(x.at)||typeof x.request!=='string')) return err('ledger_invalid');
+  if (ledger.some(x=>x.request===b.request)) return err('duplicate');
+  const today=ledger.filter(x=>x.day===day);
+  if (today.length>=5 || today.some(x=>now-x.at<60000)) return err('test_limit');
+  const found=rows.filter(r=>String(r[0])==='k'+cfg.id && Number(r[2])===1);
+  if (found.length!==1) return err('device_not_unique_or_inactive');
+  const endpoint=String(found[0][1]||'').replace(/^'/,'');
+  if (!PUSH_HOSTS.test(endpoint)) return err('invalid_device');
+  return {ok:true,item:{e:endpoint},entry:{request:b.request,sha:b.sha,at:now,day:day,status:'claimed'}};
+}
+function ownerTestLedger(P) {
+  const raw=P.getProperty('PUSH_TEST_LEDGER');
+  if (!raw) return [];
+  try { const x=JSON.parse(raw); return Array.isArray(x)?x:null; } catch(e){return null;}
+}
+function pushTestClaim(b) {
+  const P=PropertiesService.getScriptProperties(), now=Date.now(), day=ymd(new Date(now));
+  const cfg={enabled:P.getProperty('PUSH_TEST_ENABLED'),id:P.getProperty('PUSH_TEST_DEVICE_ID')};
+  if(cfg.enabled!=='1')return {ok:false,err:'test_disabled'};
+  const ledger=ownerTestLedger(P);
+  const sh=book().getSheetByName(SH_PUSH);
+  if(!sh)return {ok:false,err:'device_not_registered'};
+  const p=ownerTestPlan(b,cfg,pushRows(sh),ledger,now,day);
+  if(!p.ok)return p;
+  // 예약 기록이 먼저 성공해야 주소를 반환. 전송 결과 불명확할 때 자동 재발송하지 않는다.
+  P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger.filter(x=>now-x.at<30*864e5).concat([p.entry])));
+  return {ok:true,item:p.item};
+}
+function pushTestDone(b) {
+  const P=PropertiesService.getScriptProperties(), ledger=ownerTestLedger(P);
+  if(!ledger||!['accepted','failed','unknown'].includes(b.status))return {ok:false,err:'invalid_result'};
+  const x=ledger.find(e=>e.request===b.request&&e.sha===b.sha&&e.status==='claimed');
+  if(!x)return {ok:false,err:'request_not_claimed'};
+  x.status=b.status;x.done=Date.now();
+  P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger));
+  return {ok:true};
+}
+
 /** GitHub Actions 가 읽기: mode 'm'(아침 — 아침 알림 켠 기기 전부) | 'u'(중요 — g 코드와 겹치는 기기만). 한 번에 n개(최대 5000)씩 off 부터 */
 function pushList(b) {
   try { pushPrune(); } catch (e) {}
