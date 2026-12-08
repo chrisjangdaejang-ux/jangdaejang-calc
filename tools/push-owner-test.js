@@ -22,6 +22,7 @@ async function run(o) {
   if(!o.qa||!['normal','supplement'].includes(o.qa.mode)||!gate(o.qa,todayKST(o.now())).go)return {status:'qa_blocked'};
   const p=await o.claim({request:o.request,sha:o.sha,at:o.now()});
   if(!p||p.ok!==true||!p.item||typeof p.item.e!=='string')return {status:'not_claimed',reason:p&&p.err||'server'};
+  if(!/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//.test(p.item.e))return {status:'invalid_target'};
   let status='unknown';
   try {
     const r=await o.send(p.item.e);
