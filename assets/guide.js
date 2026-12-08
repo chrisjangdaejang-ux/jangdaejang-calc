@@ -253,7 +253,7 @@
   }
   /* 조건으로 집 찾기(assets/home-query.js) — 법정동 사전(assets/bjd.json)을 한 번 받아 두면 다른 상담의 지역 읽기(guide-core extract)도 동 이름을 알아들어요 */
   async function hqReady() {
-    if (!root.JDJ_HQ) await script('assets/home-query.js?v=2');
+    if (!root.JDJ_HQ) await script('assets/home-query.js?v=3');
     const H = root.JDJ_HQ; if (!H) return null;
     if (!H.DICT) { try { H.setDict(await getJ('bjd', BASE + 'assets/bjd.json?v=1')); } catch (e) { return null; } }
     return H;
@@ -1072,7 +1072,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       PAT = Date.now();
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
-        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=2');
+        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=3');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
       }
@@ -1128,7 +1128,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const gsKeep = !stale && C().gsLook && C().gsLook(ST, t, root.JDJ_ASK_CORE);
         if (!gsKeep) {
           const TR = C().chatTry(ST, t, D, ctx);
-          if (!TR.fit && !(TR.r.switched && !stale)) {
+          if (root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf && root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev })) pauseFlow(D, 'new');   // '재개발이 아니라 재건축이야'·'주택연금 말고' — 고친 상담으로 바로(engine #174 C6·D10)
+          else if (!TR.fit && !(TR.r.switched && !stale)) {
             let brk = stale || C().ownQ(t) || !!(root.JDJ_ATOPIC && root.JDJ_ATOPIC.topicOf(t));   // 주제 카드 말(분담금·상가 수익률·등기부 등)도 새 질문
             if (!brk && t.length <= 30) { const nm = await dnames(t).catch(() => []); brk = !!(nm && nm.length); }
             if (brk) pauseFlow(D, stale ? 'stale' : 'new');
@@ -1151,7 +1152,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          못 하면(꺼짐·한도·실패·모르는 문장) null → 아래 자체 경로 그대로(engine #142) */
       /* 개념 질문·틀린 전제(전세 계약 전 확인·보증보험·갱신 5%·스트레스 DSR·상속세·'종부세 폐지됐죠?' 등)는 공식 기준 안내 카드로 먼저(guide-core infoAnswer — 300문항 채점 12/5).
          길잡이가 묻는 중이 아닐 때만 · 카드 아래 [계산해 보기]로 같은 고민 계산을 이어요 */
-      if (t && qv === undefined && (!ST || !ST.id || ST.done) && C().infoAnswer) {
+      if (t && qv === undefined && (!ST || !ST.id || ST.done) && C().infoAnswer && !(root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf && root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev }))) {
         const IA = C().infoAnswer(t);
         if (IA) {
           const D0 = D, s0 = IA.src && IA.src[0] && D0.src[IA.src[0]];

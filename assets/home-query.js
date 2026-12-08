@@ -426,7 +426,16 @@
   }
   /* 칸 단위 판정 */
   const cmp = (v, c) => c.op === 'ge' ? v >= c.n : c.op === 'le' ? v <= c.n : v === c.n;
-  const stOf = (r, ty) => { if (!r.st) return null; const L = Array.isArray(r.st) ? r.st : [r.st]; return L.find(s => s && Math.abs(+s.a - ty.a) <= 0.5) || null; };
+  /* 거래 타입 ↔ 구조 타입: 엔진 scripts/structure.py 와 같은 규칙(근사·가장 가까운 타입 연결 금지, engine #168 PR #247).
+     ① 0.005㎡ 안으로 같은 타입이 하나 ② 없으면 0.011㎡ 안 후보가 하나이고 0.03㎡ 안에 다른 타입이 없을 때(대장 반올림 차이)만.
+     같은 면적 행이 둘 이상이면 어느 쪽인지 모르므로 미확인(null). */
+  const stOf = (r, ty) => {
+    const x = +ty.a; if (!r.st || !(x > 0)) return null;
+    const L = (Array.isArray(r.st) ? r.st : [r.st]).filter(s => s && +s.a > 0);
+    const near = d => L.filter(s => Math.abs(+s.a - x) <= d + 1e-9);
+    const ex = near(0.005); if (ex.length) return ex.length === 1 ? ex[0] : null;
+    const c = near(0.011); return c.length === 1 && near(0.03).length === 1 ? c[0] : null;
+  };
   /** 후보 하나 검사 → { st:'ok'|'unk'|'no', why:[{k, st, t}], best(가장 맞는 타입), price(최근 거래) } */
   function check(r, Q, env) {
     env = env || {};

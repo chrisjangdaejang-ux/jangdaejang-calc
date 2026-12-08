@@ -126,7 +126,7 @@ async function converse(texts, E, cardLog) {
     /* ⓪-b 길잡이가 묻는 중에 새 질문(화면 guide.js pauseFlow 와 같은 조건 + 주제 카드 말): 흐름을 잠시 두고 새 질문으로 */
     if (ST && !ST.done && ST.asked && G.chatTry) {
       const TR = G.chatTry(ST, t, D, ctx);
-      if (!TR.fit && !(TR.r && TR.r.switched) && (G.ownQ(t) || ATOP.topicOf(t))) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); ST = null; }
+      if ((ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) || (!TR.fit && !(TR.r && TR.r.switched) && (G.ownQ(t) || ATOP.topicOf(t)))) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); ST = null; }
     }
     /* ⓪-0 방금 보낸 소식 카드 이어 묻기 */
     if (CLOG && (!ST || ST.done)) {
@@ -140,7 +140,7 @@ async function converse(texts, E, cardLog) {
       }
     }
     /* ⓪ 개념 질문·틀린 전제 안내 카드(화면 guide.js 와 같은 순서 — 혼합 경로보다 먼저, 길잡이가 묻는 중이 아닐 때) */
-    if ((!ST || ST.done) && !(hst && hst.need && hst.need.length) && G.infoAnswer) {
+    if ((!ST || ST.done) && !(hst && hst.need && hst.need.length) && G.infoAnswer && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) }))) {
       const IA = G.infoAnswer(t);
       if (IA) {
         rec.routes.push(IA.sc || 'info'); if (!rec.route) rec.route = rec.routes[0];
