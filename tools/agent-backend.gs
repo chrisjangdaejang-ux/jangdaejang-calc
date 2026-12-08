@@ -13565,7 +13565,7 @@ function pushTestClaim(b) {
   const p=ownerTestPlan(b,cfg,pushRows(sh),ledger,now,day);
   if(!p.ok)return p;
   // 예약 기록이 먼저 성공해야 주소를 반환. 전송 결과 불명확할 때 자동 재발송하지 않는다.
-  P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger.filter(x=>now-x.at<30*864e5).concat([p.entry])));
+  P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger.filter(x=>now-x.at<7*864e5).slice(-39).concat([p.entry])));
   return {ok:true,item:p.item};
 }
 function pushTestDone(b) {
