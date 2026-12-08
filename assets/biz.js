@@ -17,6 +17,7 @@
     addr: '서울특별시 강남구 삼성로146길 10, 5층(청담동, 다인빌딩)',
     tel: '02-3444-5008',
     email: 'chris9387@hanmail.net',
+    host: 'GitHub, Inc.',   // 호스팅서비스 제공자(전자상거래법 시행령 표시 사항 — 사이트가 GitHub Pages에 올라가 있음)
     kakao: 'https://pf.kakao.com/_UxnzuV',   // 카카오톡 채널(장대장부동산그룹) — 부동산 전문가 상담
     notice: '공공데이터를 정리·분석한 정보 제공 서비스이며, 특정 부동산의 매수·매도를 권유하지 않아요.',
     ftcUrl: 'https://www.ftc.go.kr/bizCommPop.do?wrkr_no=1148722721'
@@ -36,7 +37,7 @@
     <a href="${ROOT}terms/">이용약관</a><a href="${ROOT}privacy/"><b>개인정보처리방침</b></a><a href="${ROOT}refund/">환불정책</a><a href="${ROOT}premium/">프리미엄 리포트</a><a href="${ROOT}about/">서비스 소개</a><a href="${ROOT}ad/">광고 문의</a>
   </nav>
   <p class="bizrows">
-    ${item('상호', esc(BIZ.name))}${item('대표', esc(BIZ.ceo))}${item('사업자등록번호', esc(BIZ.bizNo) + ` <a href="${esc(BIZ.ftcUrl)}" target="_blank" rel="noopener">사업자 정보 확인</a>`)}${item('통신판매업 신고번호', esc(BIZ.mailOrderNo))}${item('주소', esc(BIZ.addr))}${item('고객문의', contact)}
+    ${item('상호', esc(BIZ.name))}${item('대표', esc(BIZ.ceo))}${item('사업자등록번호', esc(BIZ.bizNo) + ` <a href="${esc(BIZ.ftcUrl)}" target="_blank" rel="noopener">사업자 정보 확인</a>`)}${item('통신판매업 신고번호', esc(BIZ.mailOrderNo))}${item('주소', esc(BIZ.addr))}${item('고객문의', contact)}${item('호스팅 제공자', esc(BIZ.host))}
   </p>
   <p class="bizinfo-note" style="margin:6px 0 0;font-size:12.5px">${esc(BIZ.notice)}</p>
 </div>`;
