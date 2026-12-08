@@ -10,7 +10,7 @@ let ok = 0, bad = 0;
 const check = (m, c, x) => { if (c) ok++; else { bad++; console.log('  실패:', m, x !== undefined ? JSON.stringify(x).slice(0, 400) : ''); } };
 
 /* 약관·처리방침(보호 영역) — 결제대행사 이름 바꾸는 수정안은 대표 승인 뒤 반영. 반영되면 이 목록에서 빼요 */
-const PENDING_LEGAL = ['terms/index.html', 'privacy/index.html', 'dongne/terms/index.html', 'move/terms/index.html'];
+const PENDING_LEGAL = [];
 
 function walk(d, out) {
   for (const n of fs.readdirSync(path.join(ROOT, d))) {
@@ -29,7 +29,7 @@ const hit = SITE.filter(f => OLD.test(read(f)));
 const unexpected = hit.filter(f => PENDING_LEGAL.indexOf(f) < 0);
 check('① 화면 어디에도 예전 결제대행사 문구 없음(약관·처리방침 수정안 대기 4쪽 제외)', !unexpected.length, unexpected);
 const still = PENDING_LEGAL.filter(f => OLD.test(read(f)));
-console.log('  (예외 — 대표 승인 대기 약관 수정안: ' + (still.length ? still.join(', ') : '없음, PENDING_LEGAL 목록을 비우세요') + ')');
+console.log('  (예외 — 대표 승인 대기 약관 수정안: ' + (still.length ? still.join(', ') : '없음') + ')');
 check('① 예외 목록은 실제로 남은 쪽만(반영되면 목록에서 빼기)', still.length === PENDING_LEGAL.length, PENDING_LEGAL.filter(f => still.indexOf(f) < 0));
 check('① 오늘 오전(a30eec8e) 넣은 예전 결제대행사 안내 소문단 없음', SITE.every(f => !read(f).includes('PG 서비스를 이용하지 않습니다')));
 
