@@ -1,0 +1,14 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const path = require('node:path');
+const html = fs.readFileSync(path.join(__dirname, '../bunyang/apply/index.html'), 'utf8');
+const line = html.split('\n').find(s => s.includes('if (Math.round((new Date') && s.includes('희망') === false && s.includes('노출 기간'));
+assert.ok(line, 'duration guard exists');
+assert.ok(html.includes('최대 12주(84일, 시작일·종료일 포함)'));
+const guard = (start, end) => vm.runInNewContext('(function(){' + line + ';return null;})()', { $: id => ({value: id === 'start' ? start : end}) });
+assert.equal(guard('2026-12-01','2027-02-22'), null);
+assert.equal(guard('2026-12-01','2027-02-23')[0], 'end');
+assert.equal(guard('2026-12-01','2027-02-28')[0], 'end');
+assert.equal(guard('2026-12-01','2026-12-01'), null);
+console.log('KCP bunyang 84-day boundary: 4 cases passed');
