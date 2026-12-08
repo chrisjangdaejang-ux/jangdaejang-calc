@@ -53,11 +53,12 @@ check('② 설정: 예전 시험 결제창(PAY_REVIEW) 끔', /PAY_REVIEW:\s*fals
 /* ③ 서버 */
 const GS = read('tools/agent-backend.gs'), GSC = GS.replace(/\/\*[^]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 check('③ 서버 코드에 예전 결제대행사 주소·키·함수 없음', !/tosspayments|TOSS_|tossCall|billToss|ALREADY_PROCESSED_PAYMENT/.test(GSC), (GSC.match(/tosspayments|TOSS_\w+|tossCall|billToss|ALREADY_PROCESSED_PAYMENT/g) || []).slice(0, 5));
-check('③ 서버 맨 위 요약에 v90 결제대행사 NHN KCP', /백엔드 \((v91:[^/]*\/ )?v90: 결제대행사 NHN KCP 하나로/.test(GS.slice(0, 500)));
+check('③ 서버 맨 위 요약에 v90 결제대행사 NHN KCP', /백엔드 \((v9[1-9]:[^/]*\/ )*v90: 결제대행사 NHN KCP 하나로/.test(GS.slice(0, 900)));
 { const fetched = [];
   const ctx = { UrlFetchApp: { fetch(u) { fetched.push(u); throw new Error('외부 호출 금지'); } }, PropertiesService: { getScriptProperties: () => ({ getProperty: () => 'x' }) } };
   const pick = name => { const m = new RegExp('function ' + name + '\\([^)]*\\) \\{[^]*?\\n\\}\\n|function ' + name + '\\([^)]*\\) \\{[^\\n]*\\}\\n').exec(GS); return m ? m[0] : ''; };
-  vm.runInNewContext("const PG_NAME = 'NHN KCP', KCP_SITE_CD_EXPECT = 'AM5HY';\n" + pick('kcpProp') + pick('kcpEnv') + pick('kcpConfigured') + pick('pgCall') + pick('pgBill') + ';globalThis.r1 = pgCall("confirm", { orderId: "A", amount: 9900 }, "confirm-A"); globalThis.r2 = pgBill("billing/x", { amount: 1 });', ctx);
+  vm.runInNewContext("const PG_NAME = 'NHN KCP', KCP_SITE_CD_EXPECT = '" + ((/const KCP_SITE_CD_EXPECT = '([A-Za-z0-9]+)';/.exec(GS) || [])[1] || '') + "';\n" +   // 사이트 코드는 서버 상수 한 곳에서 읽음(kcp-live-test ⑤ — 값을 흩어 적지 않음)
+     pick('kcpProp') + pick('kcpEnv') + pick('kcpConfigured') + pick('pgCall') + pick('pgBill') + ';globalThis.r1 = pgCall("confirm", { orderId: "A", amount: 9900 }, "confirm-A"); globalThis.r2 = pgBill("billing/x", { amount: 1 });', ctx);
   check('③ pgCall: 외부 호출 없이 PG_NOT_READY', ctx.r1 && ctx.r1.code !== 200 && ctx.r1.j.code === 'PG_NOT_READY' && !fetched.length, ctx.r1);
   check('③ pgBill: 외부 호출 없이 자동결제 미제공', ctx.r2 && ctx.r2.code !== 200 && ctx.r2.j.code === 'PG_NO_BILLING' && !fetched.length, ctx.r2);
 }
@@ -74,7 +75,7 @@ check('⑤ 리포트 결제 화면·안내: 전자지급결제대행사 NHN KCP'
 
 /* 보고용: NHN KCP 조건(판매 상품 이용 기간 90일 이하) — 리포트 열람 기간 */
 const VD = +(/const VIEW_DAYS = (\d+);/.exec(GS) || [])[1];
-console.log(`  (보고: 프리미엄 리포트 열람 기간 서버 VIEW_DAYS=${VD}일 · 화면 '열람 기간 1년' — 90일 이하 조건과 다름, 바꾸려면 대표 승인 필요)`);
+check('⑥ 프리미엄 리포트 열람 기간 서버 VIEW_DAYS=90일(대표 승인 12/8 13:16 — 시행일 전 결제분 1년은 VIEW_DAYS_OLD, tools/kcp-autopay-90-test.js)', VD === 90, VD);
 
 Promise.resolve(globalThis.__pend).then(() => {
   console.log(`결제대행사 NHN KCP 하나 시험: ${ok}개 통과, ${bad}개 실패`);

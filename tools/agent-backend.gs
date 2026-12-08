@@ -1,7 +1,9 @@
 /**
- * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v92: 프리미엄 리포트 열람 기간 90일(시행일 2026-12-15 전 결제분 1년)·동네 파트너 약관 판 2026-12-15 / v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
  * v89 변경 요약 한 줄: 내 비서 실제 AI 지시문 LLM_SYS 규칙 13~16(대표 12/8 07:52 휴대폰 — 아침 소식 카드 뒤 '삼익세라믹이 오른 이유?'에 되묻고 '알려드렸다면 정정'·74㎡대·1년 전 숫자로 답한 것): ⑬ <대화>의 '비서가 보낸 카드' 줄은 비서 자신의 말 — 기억하고 그 단지·동·평형으로 이어서(되묻기·자기 말 부정 금지) ⑭ 카드 기준(평형·기간) 숫자부터, 다른 평형·기간은 '참고로'로 구분 ⑮ '왜 올랐/내렸나'는 단정 대신 자료로 확인한 가능 요인(거래 건수·면적·층 구성·같은 동·구 흐름·1·2인 세대·전세·주변 계획·금리) + 단정할 수 없는 이유 + 다음 질문 ⑯ 굵게(**)·'- ' 목록·줄바꿈만(표·제목·링크 문법 금지) · 허용 도구 region_stats(동네 구성 통계, 12/7 추가분 포함) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: v88
+ *
+ * v92 변경 요약 한 줄(대표 승인 2026-12-08 13:16 원문 '지금 물어볼 거 없고 심사기준에 맞춰 일단 모두 바꿔' — NHN KCP 카드사 심사 기준, engine #86): 프리미엄 리포트 열람 기간 VIEW_DAYS 365 → 90일(가격 그대로). 약관 개정 시행일 2026-12-15 00:00(KST) 전에 승인된 주문은 VIEW_DAYS_OLD 365일 그대로(viewDaysOf — 기존 구매자 권리 보존), 날짜를 못 읽으면 90일. orderState 에 viewDays, 만료 오류 문구에 실제 만료일. 동네 파트너 약관 판 DP_TERMS_V '2026-12-15 초안'(30일 이용권 한 번 결제·자동 결제 없음 — 화면 dongne/terms/ 와 같은 값). PAID_OPEN·BILLING_OPEN=false 그대로. 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: 바로 앞 버전. 시험: node tools/kcp-autopay-90-test.js
  *
  * v91 변경 요약 한 줄(engine #86, 대표 12/8 13:10 'nhn pay 쪽 카드 심사만 빨리 준비'): NHN KCP 표준결제(PC 결제창·모바일 거래등록·승인 API) 연동 — 새 요청 kcpConfig(화면 설정, 비밀값 안 내보냄)·kcpRegister(모바일 거래등록)·kcpApprove(승인)·kcpCancel(운영자 전용 전액 취소, 개인키 있을 때만)·모바일 결과 주소 ?kcpret=1(kcpReturn), pgCall 의 confirm 은 새 'KCP결제' 시트의 승인 기록(거래번호·금액)과 대조(외부 호출 없음) — 금액은 서버 가격표=주문 금액으로 승인 요청·응답 금액 재대조, 이용 기간 kcpTermCheck(90일 이하) 재검사. 지금은 프리미엄 리포트만(KCP_KINDS). 기본 꺼짐: 스크립트 속성 KCP_SITE_CD(운영 코드 AM5HY 와 같아야 — KCP_SITE_CD_EXPECT)·KCP_CERT_INFO 가 없으면 '준비 중'(외부 호출 없음), 판매는 KCP_LIVE_OPEN='true' + PAID_OPEN, 카드사 심사 모드는 KCP_REVIEW_OPEN='true'(대표 승인 뒤, 실결제됨) — 이 버전은 어느 것도 켜지 않음. PAID_OPEN·BILLING_OPEN=false·가격 그대로, 바로 아래 v90 변경도 함께 들어감. 따로 실행할 함수 없음, 배포 관리 → 새 버전(권한 창: 외부 서비스 접속 허용). 되돌리기: 바로 앞 버전. 시험: node tools/kcp-live-test.js
  *
@@ -1426,7 +1428,10 @@ const PRICE = {
   cy:     { name: '청약 당첨 플랜', amount: 9900, min: 1, max: 1, cy: true, alias: ['청약 분양가 리포트'] }   // 청약 공고 1곳 — 키의 평형 자리가 'cy'+공고번호. 2026-11-27 이름만 바뀜(키 cy 그대로) — 예전 이름으로 저장된 주문도 alias 로 찾음
 };
 const REFUND_DAYS = 7;       // 열람 전 전액 환불 가능 기간(결제일부터)
-const VIEW_DAYS = 365;       // 열람 기간
+const VIEW_DAYS = 90;        // 열람 기간(대표 승인 2026-12-08 13:16 — NHN KCP 카드사 심사 '판매 상품 이용 기간 90일 이하'. 가격 그대로)
+const VIEW_DAYS_OLD = 365;   // 바꾸기 전 결제한 주문은 예전 1년 그대로(이미 산 분 권리 보존)
+const VIEW_DAYS_FROM = new Date('2026-12-15T00:00:00+09:00');   // 약관 개정 시행일 — 이 시각부터 승인된 주문이 90일, 그 전 결제분은 1년
+function viewDaysOf(paid) { const t = paid ? new Date(paid).getTime() : NaN; return t < VIEW_DAYS_FROM.getTime() ? VIEW_DAYS_OLD : VIEW_DAYS; }   // 날짜를 못 읽으면 90일
 const PAY_ACTIONS = { createOrder: 1, confirmPayment: 1, openReport: 1, refundRequest: 1, findOrder: 1 };
 const ST = { wait: '결제대기', paid: '결제완료', fail: '승인실패', bad: '금액불일치', vbank: '입금대기' };
 
@@ -1833,12 +1838,12 @@ function orderState(o, now) {
   const r = o.r, paid = r[OC['승인시각']] instanceof Date ? r[OC['승인시각']] : new Date(r[OC['승인시각']]);
   const first = r[OC['최초열람시각']] instanceof Date ? r[OC['최초열람시각']] : null;
   const refund = String(r[OC['환불상태']] || '');
-  const until = new Date(paid.getTime() + REFUND_DAYS * 86400000), exp = new Date(paid.getTime() + VIEW_DAYS * 86400000);
+  const until = new Date(paid.getTime() + REFUND_DAYS * 86400000), exp = new Date(paid.getTime() + viewDaysOf(paid) * 86400000);
   return {
     orderId: String(r[OC['주문번호']]), product: productLabel(r[OC['상품']]), amount: Number(r[OC['금액']]), names: String(r[OC['단지명']]),
     paidAt: ymd(paid), viewed: !!first, firstViewAt: first ? Utilities.formatDate(first, 'Asia/Seoul', 'yyyy-MM-dd HH:mm') : '',
     refund: refund, refundUntil: ymd(until), refundable: !first && !refund && now <= until,
-    expires: ymd(exp), expired: now > exp
+    expires: ymd(exp), expired: now > exp, viewDays: viewDaysOf(paid)
   };
 }
 
@@ -1848,7 +1853,7 @@ function openReport(b) {
   const o = authOrder(b), now = new Date(), s = orderState(o, now);
   if (!b.open) return { ok: true, order: s };
   if (s.refund) throw new Error('환불 요청이 접수된 주문이라 열람할 수 없습니다. 요청을 취소하시려면 고객문의로 연락해 주세요.');
-  if (s.expired) throw new Error('열람 기간(결제일부터 1년)이 지났습니다.');
+  if (s.expired) throw new Error('열람 기간(결제일부터 ' + (s.viewDays === VIEW_DAYS_OLD ? '1년' : s.viewDays + '일') + ', ' + s.expires + '까지)이 지났습니다.');
   if (!s.viewed) setO(o.row, '최초열람시각', now);
   setO(o.row, '최근열람시각', now);
   setO(o.row, '열람횟수', (Number(o.r[OC['열람횟수']]) || 0) + 1);
@@ -7471,7 +7476,7 @@ const DPEC = Object.fromEntries(DPEH.map((h, i) => [h, i]));
 const DP_ST = { wait: '검토대기', on: '승인', no: '거절', stop: '노출중지', end: '해지' };
 const DP_HOLD = [DP_ST.wait, DP_ST.on, DP_ST.stop];                 // 자리를 차지하는 상태
 const DP_PST = { on: '공개', hold: '검토대기', tmp: '임시조치', del: '삭제' };
-const DP_TERMS_V = '2026-11-24 초안';                                 // 약관·규칙 판(화면 dongne/terms/ 와 같은 값)
+const DP_TERMS_V = '2026-12-15 초안';                                 // 약관·규칙 판(화면 dongne/terms/ 와 같은 값)
 const DP_AGREE = { rules: '글쓰기 규칙', ad: '광고 표시 규칙', privacy: '개인정보 수집·이용', terms: '동네 파트너 약관' };
 const DP_PAY_AGREE = '정기 결제(자동결제) 동의';                       // 빌링이 열려 있을 때만 따로 받는 동의
 const DP_WHY = { price: '가격 예측', dam: '집값 담합', ad: '매물 홍보', prof: '욕설', defame: '비방', pi: '개인 정보', false: '사실이 아닌 내용', etc: '기타' };

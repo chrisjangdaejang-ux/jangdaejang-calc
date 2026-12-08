@@ -418,7 +418,7 @@
   async function loadSus(rows, X, H) {
     const need = rows.filter(r => X.sus[r.key] === undefined);
     if (!need.length) return false;
-    if (!root.JDJ_PT && H.script) await H.script('assets/pro-tools-core.js?v=3');
+    if (!root.JDJ_PT && H.script) await H.script('assets/pro-tools-core.js?v=4');
     const PT = PTc(), MC = H.MC || MCc(), months = (X.IX && X.IX.months) || [];
     const codes = need.map(r => r.code).filter((c, i, a) => a.indexOf(c) === i);
     await Promise.all(codes.map(c => H.getJ('pg' + c, H.DATA + 'price/' + c + '.json').then(P => {

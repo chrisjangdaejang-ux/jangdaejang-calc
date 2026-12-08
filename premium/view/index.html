@@ -53,7 +53,7 @@
 <script src="../../chungyak/cy-engine.js?v=8"></script>
 <script src="../../assets/sale-status.js?v=1"></script>
 <script src="../../assets/cy-plan.js?v=4"></script>
-<script src="../../assets/products.js?v=5"></script>
+<script src="../../assets/products.js?v=6"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
 <body>
@@ -82,7 +82,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
         <div class="msg info">환불 요청 상태: <b>${esc(s.refund)}</b><br>영업일 기준 3일 이내에 처리해 드려요. 결제 수단으로 환불되며, 카드사 사정에 따라 반영까지 며칠 더 걸릴 수 있어요.</div></section>`;
       return;
     }
-    if (s.expired) return errBox('열람 기간(결제일부터 1년)이 지났어요.');
+    if (s.expired) return errBox('열람 기간(' + (s.expires ? esc(s.expires) + '까지' : '결제일부터 90일') + ')이 지났어요. PDF로 저장해 두신 파일은 계속 보실 수 있어요.');
     box.innerHTML = `<h1>리포트를 열기 전에 확인해 주세요</h1>
       <section class="card2">${kv(s)}</section>
       ${s.refundable

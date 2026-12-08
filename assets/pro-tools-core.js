@@ -561,11 +561,11 @@
     const nl = box.querySelector('#pf_nologo'); if (nl) nl.onclick = () => send({ logo: '' });
   }
 
-  /** 운영자 화면 요금 한 줄: '프로 회원(구독) 월 14,900원 · 연 149,000원(2개월 무료 효과) · 출시 기념 첫 3개월 월 9,900원' */
+  /** 운영자 화면 요금 한 줄(운영자만 보임): '프로 회원(구독) 월 14,900원 · 출시 기념 첫 3개월 월 9,900원 · 연 요금(149,000원)은 판매하지 않음(…)' */
   function priceLine(P) {
     if (!P) return '';
-    const n = v => Number(v || 0).toLocaleString('ko-KR') + '원', free = P.month > 0 && P.year > 0 ? Math.round((P.month * 12 - P.year) / P.month) : 0;
-    return `${P.plan || '프로 회원'} 월 ${n(P.month)} · 연 ${n(P.year)}${free > 0 ? `(${free}개월 무료 효과)` : ''}${P.launchMonths > 0 ? ` · 출시 기념 첫 ${P.launchMonths}개월 월 ${n(P.launchMonth)}` : ''} — ${P.note || ''}`;
+    const n = v => Number(v || 0).toLocaleString('ko-KR') + '원';
+    return `${P.plan || '프로 회원'} 월 ${n(P.month)}${P.launchMonths > 0 ? ` · 출시 기념 첫 ${P.launchMonths}개월 월 ${n(P.launchMonth)}` : ''} · 연 요금(${n(P.year)})은 판매하지 않음(한 번에 최대 90일·자동 결제 없음) — ${P.note || ''}`;   // 대표 승인 12/8 13:16 카드사 심사 기준: 90일 넘는 연 요금은 화면에 판매가로 보이지 않게
   }
   const API = { SITE, LS_PV, priceLine, on, preview, dongneLink, sess, post, COLORS, colorOf, NOT_BROKER, NOT_BROKER_DA, isBroker, titleOf, coverHtml, drawBrandCard, mountMe, esc, med, RULE, judge, tags, jeonse, supply, report, GLOSS, DISCLAIM, officeLines, headHtml, footHtml, reportHtml,
     encodeUnit, decodeUnit, parseShare, bundle, source, pick, stats, parseWon, claimCheck, splitS, HYPE, hypeHit, PRIV, guard, NOT_AD, NOT_AD_CARD, compose };

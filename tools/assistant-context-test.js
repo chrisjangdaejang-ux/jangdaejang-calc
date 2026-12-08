@@ -96,7 +96,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
 
   /* ---------- ③ 서버 지시문·서버가 만드는 사용자 메시지 ---------- */
   const gs = read('tools/agent-backend.gs');
-  check('③ 서버 v89 — 맨 위 요약 한 줄 + 규칙 13~16(카드 기억·자기 말 부정 금지·카드 기준 숫자·왜 올랐나 요인·마크다운)', /백엔드 \((v9[01]:[^/]*\/ )*v89:/.test(gs) && /v89 변경 요약 한 줄:/.test(gs) && /'13\. <대화> 안 "비서가 보낸 카드"[^']*되묻지 말고[^']*자기 말을 부정/.test(gs) && /'14\. [^']*카드와 같은 기준[^']*참고로 74㎡대/.test(gs) && /'15\. "왜 올랐\/내렸나"[^']*거래 건수[^']*면적·층 구성[^']*region_stats hh[^']*전세[^']*future_plans[^']*금리[^']*단정할 수 없는 이유/.test(gs) && /'16\. 글 모양: 굵게[^']*표\(\|\)·제목\(#\)/.test(gs));
+  check('③ 서버 v89 — 맨 위 요약 한 줄 + 규칙 13~16(카드 기억·자기 말 부정 금지·카드 기준 숫자·왜 올랐나 요인·마크다운)', /백엔드 \((v9[0-9]:[^/]*\/ )*v89:/.test(gs) && /v89 변경 요약 한 줄:/.test(gs) && /'13\. <대화> 안 "비서가 보낸 카드"[^']*되묻지 말고[^']*자기 말을 부정/.test(gs) && /'14\. [^']*카드와 같은 기준[^']*참고로 74㎡대/.test(gs) && /'15\. "왜 올랐\/내렸나"[^']*거래 건수[^']*면적·층 구성[^']*region_stats hh[^']*전세[^']*future_plans[^']*금리[^']*단정할 수 없는 이유/.test(gs) && /'16\. 글 모양: 굵게[^']*표\(\|\)·제목\(#\)/.test(gs));
   const fnSrc = /function llmUserMsg\(s\) \{[\s\S]*?\n\}/.exec(gs)[0];
   const llmUserMsg = new Function('aiMask', 'LLM_MAX_TEXT', 'LLM_TURNS', 'LLM_TURN_LEN', 'LLM_SLOTS', 'ymd', fnSrc + '; return llmUserMsg;')((t, n) => String(t == null ? '' : t).slice(0, n), 600, 6, 200, [], () => '2026-12-08');
   const um = llmUserMsg(Object.assign({}, start, { today: '2026-12-08' })).content;

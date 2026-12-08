@@ -282,7 +282,7 @@ const READY = { ok: true, ready: true, mode: 'review', env: 'prod', siteCd: 'AM5
   check('⑥ 리포트 결제 화면: kind report 로 열고, 서버 확인 전 단추는 \'카드 결제 준비 중\'', /P\.open\(o, \{ kind: 'report'/.test(co) && /'카드 결제 준비 중'/.test(co) && /let CARD = false;/.test(co) && /P\.gate\(\)/.test(co));
   check('⑥ 결제 화면: 회원가입 없이 결제(비회원 구매) 안내', co.includes('회원가입 없이 결제해요'));
   check('잠금 그대로: 화면 PAID_OPEN·PAY_REVIEW=false, 서버 PAID_OPEN=false', /PAID_OPEN:\s*false/.test(read('assets/config.js')) && /PAY_REVIEW:\s*false/.test(read('assets/config.js')) && /^const PAID_OPEN = false;/m.test(GS));
-  check('서버 맨 위 요약 v91', /백엔드 \(v91: NHN KCP 표준결제/.test(GS.slice(0, 400)) && /\* v91 변경 요약 한 줄/.test(GS));
+  check('서버 맨 위 요약 v91', /백엔드 \((v9[2-9]:[^/]*\/ )*v91: NHN KCP 표준결제/.test(GS.slice(0, 900)) && /\* v91 변경 요약 한 줄/.test(GS));
   console.log(`NHN KCP 표준결제 연동 시험: ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
 })();
