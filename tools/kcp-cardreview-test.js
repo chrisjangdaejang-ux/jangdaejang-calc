@@ -1,7 +1,7 @@
 /* #86 카드사·NHN KCP 심사 홈페이지 보완(대표 12/8 11:05) 회귀 시험. 실행: node tools/kcp-cardreview-test.js
    ① 84·85·90·91일 경계(주 단위·30일 단가·분양 신청 서버)  ② 잘못된 달력 날짜(2/30 등) 거절  ③ 소수 기간·소수 사용일·모르는 할인·같은 할인 두 번 거절(화면·서버)
    ④ 지킴이 3.4개월 반올림 거절  ⑤ 정책 전 계약(90일 초과) 일할 환불 권리  ⑥ 광고 설계 도우미 ↔ 문의 신청서 ↔ 서버 기간 일치(4주 칸 = 30일 상품 표시)
-   ⑦ 상품별 기간(문의 폼·서버)  ⑧ 결제 잠금·#75 토스 리포트 전용 안내·사업자 정보 바닥글 */
+   ⑦ 상품별 기간(문의 폼·서버)  ⑧ 결제 잠금·결제대행사 NHN KCP 하나(대표 12/8 12:40 — #75 예전 결제대행사 안내 제거)·사업자 정보 바닥글 */
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -112,9 +112,10 @@ const srvErr = o => { try { ctx.kcpTermCheck(o); return ''; } catch (e) { return
 /* ⑧ 결제 잠금·안내·바닥글 */
 {
   check('⑧ 결제 잠금 그대로: 서버 PAID_OPEN=false · BILLING_OPEN=false · 화면 PAID_OPEN false', /^const PAID_OPEN = false;/m.test(gs) && /^const BILLING_OPEN = false;/m.test(gs) && /PAID_OPEN:\s*false/.test(read('assets/config.js')));
-  const TOSS = '토스페이먼츠 결제서비스는 부동산 분석 리포트 상품에 한하여 이용됩니다. 중개사 제휴, 매물 광고, 분양 광고, 홍보 및 기타 모든 광고성·홍보성 상품에는 토스페이먼츠 PG 서비스를 이용하지 않습니다.';
   const pages = ['ad/index.html', 'agent/index.html', 'bunyang/apply/index.html', 'dongne/index.html'];
-  check('⑧ #75 토스 리포트 전용·광고 제외 안내: 광고·제휴·분양 신청·동네 파트너 화면', pages.every(f => read(f).includes(TOSS)), pages.filter(f => !read(f).includes(TOSS)));
+  const old = pages.filter(f => /토스|PG 서비스를 이용하지/.test(read(f)));
+  check('⑧ 대표 12/8 12:40: 광고·제휴·분양 신청·동네 파트너 화면에 예전 결제대행사 안내 없음', !old.length, old);
+  check('⑧ 광고 결제 방법 표: 결제대행: NHN KCP', /<tr><th>결제 방법<\/th><td>[^\n]*결제대행: NHN KCP/.test(read('ad/index.html')));
   check('⑧ 동네 파트너: 자동 결제 안내는 결제가 열린 뒤(cfg.billing)에만', /\(cfg\.billing \? '<p>가입할 때 카드를 등록하고/.test(read('dongne/index.html')));
   const biz = read('assets/biz.js');
   check('⑧ 사업자 정보: 상호·대표·사업자등록번호·통신판매업 신고번호·주소·전화·이메일 + 이용약관·개인정보처리방침·환불정책 링크', ["name: '(주)장대장부동산그룹'", "ceo: '장용석'", "bizNo: '114-87-22721'", "mailOrderNo: '제2026-서울강남-06774호'", "addr: '서울특별시 강남구", "tel: '02-3444-5008'", "email: 'chris9387@hanmail.net'"].every(x => biz.includes(x))

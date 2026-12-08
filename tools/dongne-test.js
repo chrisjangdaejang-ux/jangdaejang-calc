@@ -111,7 +111,7 @@ function server(opts) {
       base64Decode: s => Array.from(Buffer.from(s, 'base64')), base64Encode: b => Buffer.from(typeof b === 'string' ? b : b.map(x => x & 255)).toString('base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }) },
     UrlFetchApp: { fetch(url, o) { fetches.push({ url, o }); const r = (opts.fetch || (() => null))(url, o); if (!r) throw new Error('network'); return { getResponseCode: () => r.code || 200, getContentText: () => JSON.stringify(r.body) }; } } };
   vm.createContext(ctx);
-  let src = GS;
+  let src = require('./pg-mock')(GS);   // 결제대행사 호출을 시험 주소 pg.test 로(실제 서버 pgBill 은 자동결제 미제공 — 늘 거절)
   if (opts.open) src = src.replace('const DONGNE_ENABLED = false;', 'const DONGNE_ENABLED = true;');
   if (opts.billing) src = src.replace('const BILLING_OPEN = false;', 'const BILLING_OPEN = true;').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;');
   vm.runInContext(src + '\n;globalThis.__T = { UC, SC, UH, SSH, BH, BC, DPC, DPPC, DPEC, BRAC, hashOf, dpAll, dpDaily, dpPickDay, dpPickReset, brBillDaily: baBillDaily, briefExpiry, brTrialEnded: baTrialEnded, bKey, DP_RULE, ymd, dpUid, dpPlusFor, dpPlusBriefs, userBriefMap, dpOfferTick };', ctx);
@@ -138,8 +138,8 @@ let tossLog = [], tossFail = false;
 function fakeFetch(url, o) {
   if (/assets\/dong\/11\.json/.test(url)) return { body: DONG }; if (/assets\/dong\/28\.json/.test(url)) return { body: D28 }; if (/assets\/dong\/41\.json/.test(url)) return { body: D41 };
   if (/tn_pubr_public_med_office_api/.test(url)) { const reg = decodeURIComponent(/estblRegNo=([^&]+)/.exec(url)[1]); const x = REG[reg]; return { body: { response: { header: { resultCode: x ? '00' : '03', resultMsg: 'OK' }, body: { items: x ? [Object.assign({ estblRegNo: reg }, x)] : [], totalCount: x ? 1 : 0 } } } }; }
-  if (/api\.tosspayments\.com\/v1\/billing\/authorizations\/issue/.test(url)) { const b = JSON.parse(o.payload); tossLog.push(['issue', b]); return { body: { billingKey: 'BK_SECRET_' + b.authKey, customerKey: b.customerKey, card: { number: '1234****5678', issuerCode: '11' }, cardCompany: '시험카드' } }; }
-  if (/api\.tosspayments\.com\/v1\/billing\//.test(url)) { const b = JSON.parse(o.payload); tossLog.push(['charge', b, url, o.headers]); return tossFail ? { code: 400, body: { message: '한도 초과' } } : { body: { status: 'DONE', totalAmount: b.amount, paymentKey: 'pk_' + b.orderId } }; }
+  if (/pg\.test\/v1\/billing\/authorizations\/issue/.test(url)) { const b = JSON.parse(o.payload); tossLog.push(['issue', b]); return { body: { billingKey: 'BK_SECRET_' + b.authKey, customerKey: b.customerKey, card: { number: '1234****5678', issuerCode: '11' }, cardCompany: '시험카드' } }; }
+  if (/pg\.test\/v1\/billing\//.test(url)) { const b = JSON.parse(o.payload); tossLog.push(['charge', b, url, o.headers]); return tossFail ? { code: 400, body: { message: '한도 초과' } } : { body: { status: 'DONE', totalAmount: b.amount, paymentKey: 'pk_' + b.orderId } }; }
   if (/jangdaejang-data\/data\/brief\//.test(url)) return { code: 404, body: {} };
   return null;
 }
@@ -299,10 +299,10 @@ check('회원 탈퇴: 파트너 해지 + 연락처·이메일 지움', !!gone &&
 
 /* ---------- ④ 빌링을 켠 가상 서버 ---------- */
 tossLog = []; tossFail = false;
-const SB = server({ open: true, billing: true, fetch: fakeFetch, props: { DATA_GO_KR_KEY: 'k', TOSS_SECRET_KEY: 'test_sk_FAKE', TOSS_BILLING_CLIENT_KEY: 'test_ck_FAKE' } });
+const SB = server({ open: true, billing: true, fetch: fakeFetch, props: { DATA_GO_KR_KEY: 'k' } });
 const b1 = SB.addUser('b1');
 r = SB.post({ action: 'dpConfig', s: b1 });
-check('빌링 열림: 화면 키 전달, 첫 결제일 = 한 달 뒤', r.billing === true && r.clientKey === 'test_ck_FAKE' && r.firstCharge === C.dpFirstCharge(SB.T.ymd(new Date())));
+check('빌링 열림(시험): 예전 결제대행사 화면 키는 주지 않음, 첫 결제일 = 한 달 뒤', r.billing === true && r.clientKey === '' && r.firstCharge === C.dpFirstCharge(SB.T.ymd(new Date())));
 check('빌링 열림: 자동 결제 동의를 따로 받아야 함', /정기 결제 동의/.test(SB.post(app0({ s: b1 })).err));
 r = SB.post(app0({ s: b1, agree: Object.assign({ pay: true }, AG), plan: 'm', picks: ['11680|대치동', '11680|도곡동', '11680|일원동'] }));
 const first = C.dpFirstCharge(SB.T.ymd(new Date())), fd = first.split('-');
@@ -325,7 +325,7 @@ check('첫 결제 7일 전 안내 메일(결제일·금액·해지 버튼)', SB.
 setRow('다음결제일', today); SB.props.DP_DAILY = '';
 SB.T.dpDaily(new Date());
 const ch = tossLog.find(x => x[0] === 'charge');
-check('정기 결제: POST /v1/billing/{billingKey} + customerKey·amount·orderId·orderName + Basic 인증', ch && /\/v1\/billing\/BK_SECRET_AUTH1$/.test(ch[2]) && ch[1].amount === 13900 && ch[1].customerKey && ch[1].orderId && ch[1].orderName && ch[3].Authorization === 'Basic ' + Buffer.from('test_sk_FAKE:').toString('base64'));
+check('정기 결제: POST /v1/billing/{billingKey} + customerKey·amount·orderId·orderName (시험 주소 pg.test)', ch && /^https:\/\/pg\.test\/v1\/billing\/BK_SECRET_AUTH1$/.test(ch[2]) && ch[1].amount === 13900 && ch[1].customerKey && ch[1].orderId && ch[1].orderName);
 check('결제 뒤 다음 결제일 +1개월', pb().next === C.dpNextCharge(today, 'm') && pb().pay === '정상');
 // 실패 → 3일 다시 시도 → 멈춤 → 14일 → 해지, 창립 혜택 30일 뒤 사라짐
 tossFail = true; setRow('다음결제일', today); SB.props.DP_DAILY = '';
@@ -395,7 +395,7 @@ check('오래전에 끝난 체험자에게는 안 보냄', !SB.mails.some(m => m
 /* ---------- ⑥ v51: 중개사 플러스 포함 · 설정값 · 일반 등록 · 48시간 받기 · 돌려 보이기 · 오늘의 한마디 안내 ---------- */
 tossLog = []; tossFail = false;
 const TD = n => new Date(Date.now() + n * 864e5 + 9 * 3600e3).toISOString().slice(0, 10);
-const SV = server({ open: true, billing: true, fetch: fakeFetch, props: { DATA_GO_KR_KEY: 'k', TOSS_SECRET_KEY: 'test_sk_FAKE', TOSS_BILLING_CLIENT_KEY: 'test_ck_FAKE',
+const SV = server({ open: true, billing: true, fetch: fakeFetch, props: { DATA_GO_KR_KEY: 'k',
   DP_SETTINGS: JSON.stringify({ SLOTS_PER_DONG: 2, PRICE_BY_DONG: { '11680|대치동': 12900 }, LISTING_TIER_ENABLED: true, PARTNER_OPEN_DATE: TD(0), BOGUS: 1 }) } });
 const vA = SV.addUser('vA'), vB = SV.addUser('vB'), vC = SV.addUser('vC'), vD = SV.addUser('vD'), vE = SV.addUser('vE'), vAd = SV.addUser('vAd');
 SV.props.BRIEF_ADMIN_IDS = JSON.stringify(['vAd']);

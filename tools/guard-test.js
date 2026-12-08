@@ -100,7 +100,7 @@ const E = H({ now: '2026-11-27T11:00:00+09:00',
   patch: g => g.replace('const GUARD_ENABLED = false;', 'const GUARD_ENABLED = true;').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;'),
   fetch(url, opt) {
     const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
-    if (/tosspayments/.test(url)) {
+    if (/pg\.test/.test(url)) {
       const p = opt.payload ? JSON.parse(opt.payload) : {}; calls.push({ k: /cancel/.test(url) ? 'cancel' : 'confirm', p, idem: (opt.headers || {})['Idempotency-Key'] });
       if (/cancel/.test(url)) return send(200, { status: 'PARTIAL_CANCELED' });
       return send(200, { status: 'DONE', orderId: p.orderId, totalAmount: p.amount, method: '카드', approvedAt: '2026-11-27T11:00:00+09:00' });
@@ -251,7 +251,7 @@ check('⑥ 돈이 걸린 요청은 판매 잠금 목록에', /guardOrder: 1, gua
   const R = H({ now: '2026-11-27T11:00:00+09:00', patch: g => g.replace('const GUARD_ENABLED = false;', 'const GUARD_ENABLED = true;').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;'),
     fetch: (url, opt, env) => {
       const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
-      if (/tosspayments/.test(url)) { const p = opt.payload ? JSON.parse(opt.payload) : {}; return send(200, { status: 'DONE', orderId: p.orderId, totalAmount: p.amount, approvedAt: '2026-11-27T11:00:00+09:00' }); }
+      if (/pg\.test/.test(url)) { const p = opt.payload ? JSON.parse(opt.payload) : {}; return send(200, { status: 'DONE', orderId: p.orderId, totalAmount: p.amount, approvedAt: '2026-11-27T11:00:00+09:00' }); }
       return null;
     } });
   R.props.DEUNGGIGO_API_KEY = 'dgg_test_fake'; R.props.TOSS_SECRET_KEY = 'test_sk_fake';

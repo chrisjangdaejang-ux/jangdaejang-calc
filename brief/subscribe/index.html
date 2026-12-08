@@ -9,17 +9,17 @@
 <meta name="robots" content="noindex">
 <script src="../../assets/reg-zones.js?v=2"></script>
 <script src="../../assets/region-pick.js?v=3"></script>
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <title>집예보 모닝 브리핑 받기</title>
 <script>window.JDJ_CONFIG = { tool:'brief', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/stat.js?v=8"></script>
-<script src="../../assets/config.js?v=17"></script>
+<script src="../../assets/config.js?v=20"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/auth.js?v=12"></script>
-<script src="../../assets/pay.js?v=9"></script>
+<script src="../../assets/pay.js?v=10"></script>
 <script src="../../assets/products.js?v=5"></script>
-<script src="../../assets/billing.js?v=1"></script>
+<script src="../../assets/billing.js?v=2"></script>
 <script src="../../assets/savefb.js?v=1"></script>
 <script src="../../assets/brief-core.js?v=12"></script>
 <script src="../../assets/dongne-core.js?v=2"></script>
@@ -264,7 +264,7 @@ async function boot(){
   const SF = window.JDJ_SAVEFB;
   const startTrial = async ev => {
     const cb = ev && ev.currentTarget;
-    if (BBT) {   // v72 구매 고객 30일 무료: 동의 → 서버가 주문 확인 → 토스 카드 등록 창(돌아오면 구독 관리에서 체험 시작)
+    if (BBT) {   // v72 구매 고객 30일 무료: 동의 → 서버가 주문 확인 → 카드 등록 창(자동결제 미제공이라 지금은 열리지 않음)
       try { const x = base(); if (!$('bbtAgree').checked) throw Object.assign(new Error('30일 무료 체험·카드 등록 안내를 확인하고 체크해 주세요.'), { el: $('bbtAgree') });
         tBtns().forEach(b => busy(b, true, '카드 등록 창을 여는 중…')); await saveAreas();
         const r = await call('briefBuyerTrial', Object.assign(x, { orderId: BBT.o, token: BBT.t, product: st.plan, agree: true }));
@@ -306,13 +306,9 @@ async function boot(){
       busy(b, true, '결제창을 여는 중…'); await saveAreas();
       const o = await call('briefOrder', Object.assign(x, { product: st.plan, agree: true }));
       if (window.JDJ && JDJ.track) JDJ.track('brief_subscribe', { cta: CTA || '' });   // 구독 결제 시작(금액·연락처 없이 어느 자리에서 왔는지만)
-      await new Promise((ok, no) => { if (window.TossPayments) return ok(); const s = document.createElement('script'); s.src = P.SDK; s.onload = ok; s.onerror = () => no(new Error('결제창을 불러오지 못했어요.')); document.head.appendChild(s); });
-      const toss = window.TossPayments(P.CLIENT_KEY), w = toss.payment({ customerKey: window.TossPayments.ANONYMOUS || 'ANONYMOUS' });
       const root = location.origin + JB.SITE + 'brief/';
-      const req = { method: 'CARD', amount: { currency: 'KRW', value: o.amount }, orderId: o.orderId, orderName: o.orderName, successUrl: root + 'paid/', failUrl: root + 'subscribe/?fail=1', card: { flowMode: 'DEFAULT' } };
-      if (x.channel === 'email') req.customerEmail = x.contact.toLowerCase(); else req.customerMobilePhone = x.contact.replace(/[^0-9]/g, '');
-      await w.requestPayment(req);
-    } catch(e){ busy(b, false); sync(); if (fieldErr(e)) return; SF.err(null, esc(e && e.code === 'USER_CANCEL' ? '결제를 취소했어요.' : (e.message || '결제를 시작하지 못했어요.')), { msg: 'msg', html: true }); }
+      await P.open(o, { back: root + 'paid/', fail: root + 'subscribe/?fail=1', email: x.channel === 'email' ? x.contact.toLowerCase() : '', phone: x.channel === 'email' ? '' : x.contact.replace(/[^0-9]/g, '') });   // 결제대행사 NHN KCP 한 곳(assets/pay.js)
+    } catch(e){ busy(b, false); sync(); if (fieldErr(e)) return; SF.err(null, esc(e && e.code === 'user_cancel' ? '결제를 취소했어요.' : (e.message || '결제를 시작하지 못했어요.')), { msg: 'msg', html: true }); }
   };
 }
 boot();

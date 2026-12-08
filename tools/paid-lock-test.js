@@ -39,14 +39,14 @@ PAID.forEach(a => {
   check(`거절: ${a} 는 시트·토스에 닿지 않음`, touched.length === 0, touched);
 });
 
-/* 2) 토스 승인(tossCall 'confirm')·새 주문번호(newOrderId)를 쓰는 함수는 모두 잠금 목록의 요청으로만 들어옴 — 새 결제 흐름을 만들고 잠금에 안 넣으면 여기서 걸림 */
+/* 2) 결제대행사 승인(pgCall 'confirm' — NHN KCP 하나)·새 주문번호(newOrderId)를 쓰는 함수는 모두 잠금 목록의 요청으로만 들어옴 — 새 결제 흐름을 만들고 잠금에 안 넣으면 여기서 걸림 */
 const fnOf = i => { const all = [...GS.slice(0, i).matchAll(/\nfunction (\w+)\s*\(/g)]; return all.length ? all[all.length - 1][1] : ''; };
 const callers = re => { const out = new Set(); for (const m of GS.matchAll(re)) out.add(fnOf(m.index)); return [...out].sort(); };
-const confirmFns = callers(/tossCall\('confirm'/g), orderFns = callers(/(?<!function )newOrderId\(\)/g);
-check('토스 승인을 부르는 함수', JSON.stringify(confirmFns) === JSON.stringify(['briefChangeConfirm', 'briefConfirm', 'confirmPayment', 'htConfirm', 'jgConfirm', 'mvChargeConfirm']), confirmFns);
+const confirmFns = callers(/pgCall\('confirm'/g), orderFns = callers(/(?<!function )newOrderId\(\)/g);
+check('결제대행사 승인을 부르는 함수', JSON.stringify(confirmFns) === JSON.stringify(['briefChangeConfirm', 'briefConfirm', 'confirmPayment', 'htConfirm', 'jgConfirm', 'mvChargeConfirm']), confirmFns);
 check('새 주문을 만드는 함수(jgFree = v74 지킴이 회원 무료 — 결제 없음)', JSON.stringify(orderFns) === JSON.stringify(['briefChange', 'briefOrder', 'createOrder', 'htOrder', 'jgFree', 'jgOrder']), orderFns);
 { const a = GS.indexOf('function jgFree('), b = GS.indexOf('\n}\n', a); const body = GS.slice(a, b);
-  check('회원 무료 시작(jgFree)은 결제를 부르지 않고 금액 0', a > 0 && !/tossCall|requestPayment/.test(body) && /\['금액'\]\] = 0/.test(body)); }
+  check('회원 무료 시작(jgFree)은 결제를 부르지 않고 금액 0', a > 0 && !/pgCall|JDJ_PAY\.open|requestPayment/.test(body) && /\['금액'\]\] = 0/.test(body)); }
 check('요금제 올리기 승인은 briefConfirm 안에서만', /function briefConfirm[^]*?briefChangeConfirm\(/.test(GS));
 
 /* 3) 무료 요청은 잠금에 걸리지 않음(이 가짜 환경에선 다른 이유로 실패해도, 잠금 문구로 거절되면 안 됨) */
@@ -71,16 +71,16 @@ check('구독 화면: 결제 누름도 막음', /if \(!PAID\) return msg\(/.test
 check('구독 관리: 요금제 바꾸기 잠금', /JDJ_SITE\.PAID_OPEN/.test(read('brief/manage/index.html')));
 const co = read('premium/checkout/index.html');
 check('리포트 결제 화면: 설정을 읽고 결제 버튼 잠금', /assets\/config\.js\?v=\d+/.test(co) && /JDJ_SITE\.PAID_OPEN/.test(co) && /!PAID \|\| \$\('payBtn'\)\.disabled/.test(co));
-/* 6) 토스 심사용 테스트 결제(PAY_REVIEW): 테스트 키일 때만, 서버 주문 없이 결제창만, 실제 키면 잠금 그대로 */
+/* 6) 결제대행사 NHN KCP 하나(대표 2026-12-08 12:40): 예전 심사용 시험 결제창(PAY_REVIEW·REVIEW- 주문)은 지움 — 결제 화면은 늘 서버 주문 → JDJ_PAY.open() */
 const payjs = read('assets/pay.js');
-const mkPay = (key, site) => { const w = { JDJ_SITE: site }; vm.runInNewContext(payjs.replace(/const CLIENT_KEY = '[^']*'/, `const CLIENT_KEY = '${key}'`), { window: w, location: { pathname: '/jangdaejang-calc/premium/' }, document: { readyState: 'loading', addEventListener() {} }, localStorage: { getItem: () => null } }); return w.JDJ_PAY; };
-check('심사 모드: 테스트 키 + PAY_REVIEW → 켜짐', mkPay('test_ck_x', { PAID_OPEN: false, PAY_REVIEW: true }).review() === true);
-check('심사 모드: 실제 키(live_ck_)면 PAY_REVIEW 여도 꺼짐', mkPay('live_ck_x', { PAID_OPEN: false, PAY_REVIEW: true }).review() === false);
-check('심사 모드: PAY_REVIEW=false 면 꺼짐', mkPay('test_ck_x', { PAID_OPEN: false, PAY_REVIEW: false }).review() === false);
-check('심사 모드: 결제 화면은 심사 때 createOrder 를 부르지 않고 REVIEW- 주문번호', /const o = REVIEW[\s\S]{0,200}P\.REVIEW_PREFIX[\s\S]{0,600}: await P\.post\('createOrder'/.test(co));
-check('심사 모드: 결제 화면에 "테스트 결제 · 실제 청구 없음"', co.includes('테스트 결제 · 실제 청구 없음') && payjs.includes("'테스트 결제 · 실제 청구 없음'"));
+const mkPay = site => { const w = { JDJ_SITE: site }; vm.runInNewContext(payjs, { window: w, location: { pathname: '/jangdaejang-calc/premium/' }, document: { readyState: 'loading', addEventListener() {} }, localStorage: { getItem: () => null } }); return w.JDJ_PAY; };
+{ const P0 = mkPay({ PAID_OPEN: false, PAY_REVIEW: true });
+  check('pay.js: 결제대행사 NHN KCP · 연결 전(PG_READY=false) · 예전 심사 모드·화면 키 없음', P0.PG === 'NHN KCP' && P0.PG_READY === false && P0.review === undefined && P0.CLIENT_KEY === undefined && P0.SDK === undefined);
+  let caught = null; globalThis.__pend = P0.open({ orderId: 'X', amount: 9900 }, {}).catch(e => { caught = e; }).then(() => check('pay.js: 연결 전 open() 은 준비 중 오류(결제창·청구 없음)', caught && caught.code === 'pg_not_ready' && /NHN KCP/.test(caught.message), caught)); }
+check('config: PAY_REVIEW=false(예전 시험 결제창 끔)', /PAY_REVIEW:\s*false/.test(read('assets/config.js')));
+check('결제 화면: 심사 모드 없이 늘 서버 주문(createOrder) → JDJ_PAY.open', !/REVIEW/.test(co) && /await P\.post\('createOrder'[\s\S]{0,300}await P\.open\(o,/.test(co));
 const suc = read('premium/success/index.html');
-check('심사 모드: 완료 화면은 REVIEW- 주문이면 승인 요청 없이 끝냄', suc.indexOf('P.REVIEW_PREFIX') > 0 && suc.indexOf('P.REVIEW_PREFIX') < suc.indexOf("P.post('confirmPayment'"));
+check('완료 화면: REVIEW- 예외 없이 서버 승인 확인(confirmPayment)만', !/REVIEW_PREFIX/.test(suc) && suc.includes("P.post('confirmPayment'"));
 check('서버는 그대로: PAID_OPEN=false 면 createOrder 거절', !!T.PAID_ACTIONS.createOrder && T.PAID_OPEN === false);
 const biz = read('assets/biz.js');
 check('바닥글: 통신판매업 신고번호(제2026-서울강남-06774호)·정보 제공 안내·약관 링크', /mailOrderNo: '제2026-서울강남-06774호'/.test(biz) && biz.includes('특정 부동산의 매수·매도를 권유하지 않아요') && /terms\/[\s\S]*privacy\/[\s\S]*refund\//.test(biz));
@@ -96,5 +96,7 @@ check('오류 글 변환: auth·영문 예외 → 쉬운 안내', et && et('auth
 check('오류 글 변환: 한글 안내는 그대로', et && et(MSG) === MSG);
 ['ad/index.html', 'pro/developer/index.html', 'bunyang/agency/index.html'].forEach(f => check(`예전 서버(unknown) 대체 접수 유지: ${f}`, read(f).includes("err.raw === 'unknown'")));
 
-console.log(`유료 판매 잠금 검증: ${pass}개 통과, ${fail}개 실패`);
-process.exit(fail ? 1 : 0);
+Promise.resolve(globalThis.__pend).then(() => {   // pay.js open() 확인(비동기)이 끝난 뒤 집계
+  console.log(`유료 판매 잠금 검증: ${pass}개 통과, ${fail}개 실패`);
+  process.exit(fail ? 1 : 0);
+});

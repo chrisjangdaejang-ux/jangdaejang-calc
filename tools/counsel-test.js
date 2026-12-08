@@ -106,7 +106,7 @@ pages.forEach(f => {
 ['counsel/index.html', 'counsel/expert/index.html', 'counsel/heart/index.html'].forEach(f => {
   const h = read(f);
   check(`${f}: 꺼져 있으면 '준비 중'`, /CS\.(enabled|heartOn)\(\)\) \{ app\.innerHTML = CS\.soonHtml\(\); return; \}/.test(h));
-  check(`${f}: 사업자 정보(biz.js?v=3)·로그인·탭 메뉴`, /assets\/biz\.js\?v=3/.test(h) && /assets\/auth\.js\?v=\d+/.test(h) && /assets\/tabbar\.js\?v=\d+/.test(h));
+  check(`${f}: 사업자 정보(biz.js)·로그인·탭 메뉴`, /assets\/biz\.js\?v=\d+/.test(h) && /assets\/auth\.js\?v=\d+/.test(h) && /assets\/tabbar\.js\?v=\d+/.test(h));
 });
 check('counsel.js: 준비 중 안내', /준비 중이에요/.test(read('assets/counsel.js')) && !/장대장|집예보/.test(read('assets/counsel.js') + read('assets/counsel-core.js').replace(/\/\*[^]*?\*\//g, '')));
 check('운영자 화면: 주소 전달 막음(no-referrer) · 머리줄 로그인 칩 없음', /no-referrer/.test(read('counsel/admin/index.html')) && /data-noacct/.test(read('counsel/admin/index.html')));
@@ -156,7 +156,7 @@ function env(o) {
   const base = E.ctx.UrlFetchApp.fetch;
   E.ctx.UrlFetchApp.fetch = (url, opt) => {
     const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
-    if (/api\.tosspayments\.com/.test(url)) { toss.push({ url, body: opt && opt.payload ? JSON.parse(opt.payload) : null, idem: opt && opt.headers && opt.headers['Idempotency-Key'] }); return send(...tossReply(url, opt && opt.payload ? JSON.parse(opt.payload) : null)); }
+    if (/pg\.test/.test(url)) { toss.push({ url, body: opt && opt.payload ? JSON.parse(opt.payload) : null, idem: opt && opt.headers && opt.headers['Idempotency-Key'] }); return send(...tossReply(url, opt && opt.payload ? JSON.parse(opt.payload) : null)); }
     if (/counsel\/seed\.json/.test(url)) return seedJson ? send(200, seedJson) : send(404, {});
     return base(url, opt);
   };

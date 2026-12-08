@@ -6,6 +6,7 @@ const ROOT = path.join(__dirname, '..');
 module.exports = function makeEnv(o) {
   o = o || {};
   let gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
+  gs = require('./pg-mock')(gs);                       // 결제대행사 호출(pgCall·pgBill)을 가짜 주소 https://pg.test/ 로(실제 서버는 NHN KCP 연결 전 — 외부 호출 없음)
   if (o.patch) gs = o.patch(gs);                         // 시험용으로 상수 하나를 바꿀 때(예: 유료 열림)
   function makeSheet() {
     const rows = [];

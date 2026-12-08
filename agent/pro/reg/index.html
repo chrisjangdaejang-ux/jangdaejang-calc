@@ -11,7 +11,7 @@
 <script src="../../../assets/pwa.js?v=4" defer data-nobar></script>
 <title>권리분석 · 등기 지킴이(중개사용) | 집예보</title>
 <script>window.JDJ_CONFIG = { tool:'agent_pro_reg', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
-<script src="../../../assets/config.js?v=17"></script>
+<script src="../../../assets/config.js?v=20"></script>
 <script src="../../../assets/track.js?v=3"></script>
 <script src="../../../assets/agents.js"></script>
 <script src="../../../assets/auth.js?v=12"></script>
@@ -132,11 +132,10 @@ async function pay(product, body){
   $('bMsg').textContent = '';
   try {
     const o = await PT.post(Object.assign({ action: 'guardOrder', product, agree: true, v: G.V }, body));
-    await new Promise((ok, no) => { if (window.JDJ_PAY) return ok(); const s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=9'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-    await new Promise((ok, no) => { if (window.TossPayments) return ok(); const s = document.createElement('script'); s.src = JDJ_PAY.SDK; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    await new Promise((ok, no) => { if (window.JDJ_PAY) return ok(); const s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=10'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
     const back = location.origin + location.pathname + '?pay=' + product + (PT.preview() ? '&preview=pro-tools' : '');
-    await window.TossPayments(JDJ_PAY.CLIENT_KEY).payment({ customerKey: window.TossPayments.ANONYMOUS || 'ANONYMOUS' }).requestPayment({ method: 'CARD', amount: { currency: 'KRW', value: o.amount }, orderId: o.orderId, orderName: o.orderName, successUrl: back, failUrl: back + '&fail=1', card: { flowMode: 'DEFAULT' } });
-  } catch (x) { $('bMsg').textContent = x && x.code === 'USER_CANCEL' ? '결제를 취소했어요.' : (x && x.message) || '결제를 시작하지 못했어요.'; }
+    await JDJ_PAY.open(o, { back: back, fail: back + '&fail=1' });   // 결제대행사 NHN KCP 한 곳(assets/pay.js)
+  } catch (x) { $('bMsg').textContent = x && x.code === 'user_cancel' ? '결제를 취소했어요.' : (x && x.message) || '결제를 시작하지 못했어요.'; }
 }
 $('bRead').onclick = () => pay('read', { items: ITEMS });
 $('bWatch').onclick = () => pay('watch', { items: ITEMS, months: +$('bMonths').value, email: $('bMail').value.trim() });

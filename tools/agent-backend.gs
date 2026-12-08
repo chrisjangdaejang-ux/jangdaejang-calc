@@ -1,7 +1,9 @@
 /**
- * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
  * v89 변경 요약 한 줄: 내 비서 실제 AI 지시문 LLM_SYS 규칙 13~16(대표 12/8 07:52 휴대폰 — 아침 소식 카드 뒤 '삼익세라믹이 오른 이유?'에 되묻고 '알려드렸다면 정정'·74㎡대·1년 전 숫자로 답한 것): ⑬ <대화>의 '비서가 보낸 카드' 줄은 비서 자신의 말 — 기억하고 그 단지·동·평형으로 이어서(되묻기·자기 말 부정 금지) ⑭ 카드 기준(평형·기간) 숫자부터, 다른 평형·기간은 '참고로'로 구분 ⑮ '왜 올랐/내렸나'는 단정 대신 자료로 확인한 가능 요인(거래 건수·면적·층 구성·같은 동·구 흐름·1·2인 세대·전세·주변 계획·금리) + 단정할 수 없는 이유 + 다음 질문 ⑯ 굵게(**)·'- ' 목록·줄바꿈만(표·제목·링크 문법 금지) · 허용 도구 region_stats(동네 구성 통계, 12/7 추가분 포함) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: v88
+ *
+ * v90 변경 요약 한 줄(대표 결정 2026-12-08 12:40 '토스는 취소, NHN KCP만' — engine #75·#86): 결제대행사 호출을 pgCall·pgBill 한 곳으로 모으고 예전 결제대행사(토스페이먼츠) 승인·조회·취소·빌링 API 호출·주소·키 참조를 지움 — NHN KCP 승인 API 연결 전이라 pgCall 은 외부 호출 없이 'PG_NOT_READY', pgBill 은 'PG_NO_BILLING'(자동결제 미제공)으로 끝남 · 화면 키 TOSS_BILLING_CLIENT_KEY 응답 제거 · 운영자 메일·메모의 상점관리자 이름 NHN KCP. PAID_OPEN·BILLING_OPEN=false·가격·기간 검사 그대로, 바로 아래 'v89 다음' 변경도 이 버전에 함께 들어감. 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 스크립트 속성 TOSS_SECRET_KEY·TOSS_BILLING_* 는 더 안 씀(지워도 됨). 되돌리기: 바로 앞 버전. 시험: node tools/pg-kcp-only-test.js
  *
  * v89 다음(#86 카드사·KCP 심사 12/8 — PR #55 v90 과 별도, 배포 순서대로 번호) 변경 요약 한 줄: 분양 광고 신청(adApply) 목록 상단 카드(주 단위)가 들어가면 최대 84일(12주, 85~90일 거절)·상품별 기간(목록 상단 카드 7·14·28·56·84일, 30일 단가 마커·알림·상담 연결 7·14·30·60·90일, AD_PROD_DAYS·AD_WEEK_MAX_DAYS) · 광고 문의(adInquiry) 희망 기간이 고른 상품 종류에 맞는지(AQ_TERM — 주 단위 1·2·4·8·12주, 30일 단가 7·14·30·60·90일, 제휴 30·90일) · 공통 검사 kcpTermCheck 소수 사용일·모르는 할인 종류 거절 · 지킴이 기간 소수(3.4개월) 반올림 대신 거절 — 결제·PAID_OPEN·가격 그대로. 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: 바로 앞 버전
  *
@@ -667,14 +669,14 @@ const MAX_EXTRA = 2;       // 사무소 구 외 추가 구 수
 const MAX_DANJI = 10;      // 매물 보유 단지 최대 수
 const CONFIRM_DAYS = 30;   // 매물 보유 재확인 주기(일)
 const NOTIFY = true;       // 새 신청 시 시트 주인에게 메일 알림
-/* v47 유료 판매 잠금 — 통신판매업 신고번호가 나오기 전까지 false. false 면 결제(토스) 주문·승인·요금제 올리기를 모두 거절(무료 체험·문의·알림 신청은 그대로).
+/* v47 유료 판매 잠금 — 통신판매업 신고번호가 나오기 전까지 false. false 면 결제 주문·승인·요금제 올리기를 모두 거절(무료 체험·문의·알림 신청은 그대로).
    신고번호를 받은 날: 이 값을 true 로 + 화면 assets/config.js PAID_OPEN 도 true 로 바꾸고 다시 배포(배포 관리 → 수정 → 새 버전). */
 const PAID_OPEN = false;
 /* v64 '집예보가 먼저 챙겨 드려요'(PROACTIVE) — 출시 전 false. false 면 새 기한 알림(비과세 2년·일시적 2주택)·내 집 단지 알림·동네 규제·구역 단계 알림을 만들지도 보내지도 않음.
    켜는 날: 이 값을 true 로 + 화면 assets/config.js PROACTIVE_ENABLED 도 true 로 바꾸고 다시 배포(배포 관리 → 수정 → 새 버전). 따로 실행할 함수 없음. */
 const PROACTIVE_ENABLED = false;
 const PAID_CLOSED_MSG = '유료 이용권은 곧 열려요. 지금은 7일 무료 체험만 할 수 있어요.';
-/* 돈을 받는(토스 주문·승인) 요청 전부 — 리포트 결제(createOrder·confirmPayment)·모닝 브리핑 이용권(briefOrder·briefConfirm)·요금제 바꾸기(briefChangeQuote·briefChange).
+/* 돈을 받는(결제 주문·승인) 요청 전부 — 리포트 결제(createOrder·confirmPayment)·모닝 브리핑 이용권(briefOrder·briefConfirm)·요금제 바꾸기(briefChangeQuote·briefChange).
    이미 산 주문 보기·환불 요청(openReport·findOrder·refundRequest·briefRefund·briefStop)은 막지 않음. 새 결제 요청을 만들면 여기에도 꼭 넣기(tools/paid-lock-test.js 가 확인). */
 const PAID_ACTIONS = { createOrder: 1, confirmPayment: 1, briefOrder: 1, briefConfirm: 1, briefChangeQuote: 1, briefChange: 1, quizVoucherUse: 1, htOrder: 1, htConfirm: 1, mvChargeOrder: 1, mvChargeConfirm: 1, guardOrder: 1, guardRegister: 1, readRegistry: 1, leadCreditOrder: 1 };   // v57 이사 견적 포인트 충전 · v73 지킴이·등기 바로 확인
 /* 시트 메뉴에서 Apps Script를 열지 못해 script.google.com에서 따로 만든 경우에만,
@@ -1401,13 +1403,13 @@ function replyReview(b) {
 
 
 /* =====================================================================
-   프리미엄 리포트 결제 (토스페이먼츠 결제위젯) — v11
-   흐름: 사이트 checkout 에서 createOrder(서버가 주문번호·금액 결정) → 토스 결제창 → success 페이지가
-         confirmPayment(금액을 서버 가격표·주문과 대조 → 토스 승인 API) → 열람 토큰 발급
+   프리미엄 리포트 결제 — v11 (결제대행사 NHN KCP 하나, 12/8)
+   흐름: 사이트 checkout 에서 createOrder(서버가 주문번호·금액 결정) → 결제창(NHN KCP) → success 페이지가
+         confirmPayment(금액을 서버 가격표·주문과 대조 → 결제대행사 승인 pgCall) → 열람 토큰 발급
          → view 페이지가 openReport 로 확인(처음 열 때 '최초열람시각' 기록 = 환불 기준)
-   · 시크릿 키: 스크립트 속성 TOSS_SECRET_KEY (코드에 쓰지 않음)
+   · 비밀값(NHN KCP 사이트 코드·인증서): 스크립트 속성에만 (코드에 쓰지 않음)
    · 연락처: 가린 값 + 확인용 해시만 저장 / 열람 토큰: 해시만 저장(다시 보기 때 새 토큰 발급)
-   · 환불: 자동으로 하지 않음. 요청을 시트에 기록하고 시트 주인에게 메일 → 운영자가 토스 상점관리자에서 취소
+   · 환불: 자동으로 하지 않음. 요청을 시트에 기록하고 시트 주인에게 메일 → 운영자가 NHN KCP 상점관리자에서 취소
    ===================================================================== */
 const SH_O = '주문';
 const OH = ['주문번호','생성시각','상품','단지키','단지명','금액','상태','연락처','연락처확인값','결제키','결제수단','승인시각',
@@ -1421,7 +1423,6 @@ const PRICE = {
 };
 const REFUND_DAYS = 7;       // 열람 전 전액 환불 가능 기간(결제일부터)
 const VIEW_DAYS = 365;       // 열람 기간
-const TOSS_API = 'https://api.tosspayments.com/v1/payments/';
 const PAY_ACTIONS = { createOrder: 1, confirmPayment: 1, openReport: 1, refundRequest: 1, findOrder: 1 };
 const ST = { wait: '결제대기', paid: '결제완료', fail: '승인실패', bad: '금액불일치', vbank: '입금대기' };
 
@@ -1543,17 +1544,14 @@ function productKeyOf(name) { name = String(name); return Object.keys(PRICE).fin
 /* 예전 이름으로 저장된 주문(주문 시트 [상품])을 화면·영수증에는 지금 이름으로 보여 줌 — 시트 값은 바꾸지 않음 */
 function productLabel(name) { const k = productKeyOf(name); return k ? PRICE[k].name : String(name); }
 
-/* 토스 API 호출 (테스트에서는 UrlFetchApp 을 바꿔 끼워 검증) */
-function tossCall(path, payload, idem) {
-  const secret = PropertiesService.getScriptProperties().getProperty('TOSS_SECRET_KEY');
-  if (!secret) throw new Error('결제 서버 설정이 아직 끝나지 않았습니다. 운영자에게 문의해 주세요.');
-  const opt = { method: payload ? 'post' : 'get', muteHttpExceptions: true,
-    headers: { Authorization: 'Basic ' + Utilities.base64Encode(secret + ':') } };
-  if (payload) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(payload); }
-  if (idem) opt.headers['Idempotency-Key'] = idem;
-  const res = UrlFetchApp.fetch(TOSS_API + path, opt);
-  let j = {}; try { j = JSON.parse(res.getContentText()); } catch (e) {}
-  return { code: res.getResponseCode(), j: j };
+/* 결제대행사(PG) 호출 — NHN KCP 하나만(대표 결정 2026-12-08 12:40, 모든 유료 상품이 이 한 곳). 예전 다른 결제대행사 연결은 지웠어요.
+   NHN KCP 승인·취소 API 를 연결하기 전이라 외부로 아무것도 보내지 않고 늘 '준비 중'으로 끝나요(돈이 오가지 않음, 승인 안 됨 → 상품 지급 안 됨).
+   연결하는 날: 이 함수 안만 KCP 승인(path 'confirm')·조회·취소(path '…/cancel') 호출로 채우고, 응답을 { code: 200, j: { status: 'DONE', orderId, totalAmount, method, approvedAt } } 모양으로 맞추면
+   주문·금액 대조·지급 흐름(confirmPayment·briefConfirm·htConfirm·mvChargeConfirm·jgConfirm 등)은 그대로 써요. 비밀값(사이트 코드·인증서)은 스크립트 속성에만.
+   시험(tools/pg-mock.js)은 이 함수를 가짜로 바꿔 흐름을 검증해요. */
+const PG_NAME = 'NHN KCP';
+function pgCall(path, payload, idem) {
+  return { code: 503, j: { code: 'PG_NOT_READY', message: '카드 결제(' + PG_NAME + ') 연결을 준비하고 있어요. 결제는 진행되지 않았어요.' } };
 }
 
 /* ---------- 2) 결제 승인 ---------- */
@@ -1575,15 +1573,14 @@ function confirmPayment(b) {
     setO(o.row, '상태', ST.bad); setO(o.row, '메모', `요청 금액 ${amount} / 주문 금액 ${r[OC['금액']]}`);
     throw new Error('결제 금액이 주문 금액과 달라 승인하지 않았습니다. 결제는 진행되지 않았습니다.');
   }
-  let res = tossCall('confirm', { paymentKey: paymentKey, orderId: o.r[OC['주문번호']], amount: amount }, 'confirm-' + o.r[OC['주문번호']]);
-  if (res.code !== 200 && res.j && res.j.code === 'ALREADY_PROCESSED_PAYMENT') res = tossCall(encodeURIComponent(paymentKey));   // 이전 승인 응답을 못 받은 경우 조회로 확인
+  let res = pgCall('confirm', { paymentKey: paymentKey, orderId: o.r[OC['주문번호']], amount: amount }, 'confirm-' + o.r[OC['주문번호']]);
   const j = res.j || {};
   if (res.code !== 200) {
     setO(o.row, '상태', ST.fail); setO(o.row, '메모', str(j.code + ' ' + j.message, 200));
     return { ok: false, code: str(j.code, 60), err: str(j.message, 200) || '결제 승인에 실패했습니다.' };
   }
   if (String(j.orderId) !== String(r[OC['주문번호']]) || Number(j.totalAmount) !== P.amount) {
-    setO(o.row, '상태', ST.bad); setO(o.row, '메모', '승인 응답 금액/주문번호 불일치 — 토스 상점관리자에서 확인·취소 필요');
+    setO(o.row, '상태', ST.bad); setO(o.row, '메모', '승인 응답 금액/주문번호 불일치 — NHN KCP 상점관리자에서 확인·취소 필요');
     throw new Error('결제 확인 중 문제가 생겼습니다. 운영자가 확인 후 연락드리거나 취소해 드립니다.');
   }
   setO(o.row, '결제키', paymentKey);
@@ -1658,7 +1655,7 @@ function refundRequest(b) {
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[장대장 결제] 환불 요청 ${s.orderId}`,
       `주문번호 ${s.orderId}\n상품 ${s.product} · ${s.amount.toLocaleString()}원 · 결제일 ${s.paidAt}\n단지 ${s.names}\n`
       + `열람 여부: ${s.viewed ? '열람함(' + s.firstViewAt + ')' : '열람 전'}\n구분: ${label}\n사유: ${reason || '(없음)'}\n\n`
-      + `처리 방법: 토스페이먼츠 상점관리자 → 결제 내역에서 주문번호로 찾아 결제 취소 → '주문' 시트의 환불상태를 '환불완료'로 바꿔 주세요.\n`
+      + `처리 방법: NHN KCP 상점관리자 → 결제 내역에서 주문번호로 찾아 결제 취소 → '주문' 시트의 환불상태를 '환불완료'로 바꿔 주세요.\n`
       + `(영업일 3일 이내 처리 약속)\n${book().getUrl()}`);
   } catch (e) {}
   return { ok: true, order: orderState(findRow(s.orderId), now) };
@@ -2773,7 +2770,7 @@ function proClick(b) {
    · 동네별 브리핑은 GitHub Actions(jangdaejang-timing brief.yml)가 매일 새벽 만들어 공개 데이터(data/brief/{시군구}.json)에 올림.
      이 서버는 '누구에게 어떤 동네를 어떤 채널로' 보낼지만 관리하고, 아침(트리거 briefDaily)에 발송.
    · 구독 = 카카오 로그인 회원만. 동네는 회원 저장 자료(userSave)의 brief.areas(시군구·동, 최대 10곳)를 그대로 씀 → 동네 바꾸기는 저장만 하면 다음 날부터.
-   · 결제: 지금은 '1개월 이용권'(자동 연장 없음) — 기존 토스 결제창·'주문' 시트 그대로. 만료 3일 전·당일 안내.
+   · 결제: 지금은 '1개월 이용권'(자동 연장 없음) — 기존 결제창·'주문' 시트 그대로. 만료 3일 전·당일 안내.
    · 7일 무료 체험: 카카오 계정당 1번(결제수단 등록 없음 → 자동 유료 전환 없음).
    · 발송 채널(키만 넣으면 켜짐): email(MailApp) · kakao(알림톡, 솔라피 SOLAPI_API_KEY·SOLAPI_API_SECRET·SOLAPI_PFID·SOLAPI_TPL_BRIEF·SOLAPI_TPL_EXPIRE
      + 선택 SOLAPI_FROM: 실패 시 문자 대체 발신번호) · webpush(준비 중). 카카오 채널을 골랐는데 키가 없으면 그날은 보내지 않고 '발송기록'에 남김.
@@ -2869,7 +2866,7 @@ const BRIEF_BUDGETS = ['3억 미만', '3억~6억', '6억~9억', '9억~15억', '1
 
 function briefDispatch(b) {
   try {
-    if (b.action === 'briefConfirm') return briefConfirm(b);       // 토스 승인(네트워크)은 잠금 밖에서 하고 시트 쓰기만 잠금
+    if (b.action === 'briefConfirm') return briefConfirm(b);       // 결제 승인(네트워크)은 잠금 밖에서 하고 시트 쓰기만 잠금
     return withLock(() => {
       if (b.action === 'briefTrial') return briefTrial(b);
       if (b.action === 'briefOrder') return briefOrder(b);
@@ -3045,8 +3042,7 @@ function briefConfirm(b) {
     withLock(() => { setO(o.row, '상태', ST.bad); setO(o.row, '메모', `요청 금액 ${amount} / 주문 금액 ${o.r[OC['금액']]}`); });
     throw new Error('결제 금액이 주문 금액과 달라 승인하지 않았어요. 결제는 진행되지 않았어요.');
   }
-  let res = tossCall('confirm', { paymentKey: paymentKey, orderId: String(o.r[OC['주문번호']]), amount: amount }, 'confirm-' + o.r[OC['주문번호']]);
-  if (res.code !== 200 && res.j && res.j.code === 'ALREADY_PROCESSED_PAYMENT') res = tossCall(encodeURIComponent(paymentKey));
+  let res = pgCall('confirm', { paymentKey: paymentKey, orderId: String(o.r[OC['주문번호']]), amount: amount }, 'confirm-' + o.r[OC['주문번호']]);
   const j = res.j || {};
   return withLock(() => {
     const o2 = findRow(b.orderId);
@@ -3055,7 +3051,7 @@ function briefConfirm(b) {
       return { ok: false, code: str(j.code || j.status, 60), err: str(j.message, 200) || '결제가 완료되지 않았어요.' };
     }
     if (String(j.orderId) !== String(o2.r[OC['주문번호']]) || Number(j.totalAmount) !== P.amount) {
-      setO(o2.row, '상태', ST.bad); setO(o2.row, '메모', '승인 응답 금액/주문번호 불일치 — 토스 상점관리자에서 확인·취소 필요');
+      setO(o2.row, '상태', ST.bad); setO(o2.row, '메모', '승인 응답 금액/주문번호 불일치 — NHN KCP 상점관리자에서 확인·취소 필요');
       throw new Error('결제 확인 중 문제가 생겼어요. 운영자가 확인 후 연락드리거나 취소해 드려요.');
     }
     setO(o2.row, '결제키', paymentKey); setO(o2.row, '결제수단', str(j.method, 30)); setO(o2.row, '상태', ST.paid);
@@ -3160,7 +3156,7 @@ function briefRefund(b) {
     MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 결제] ${BRIEF_NAME} 환불 요청 ${s.orderId}`,
       `주문번호 ${s.orderId}${String(o.r[BC['메모']] || '') ? ' (' + String(o.r[BC['메모']]) + ')' : ''}\n상품 ${s.product}\n이용 기간 ${s.start} ~ ${s.end} (남은 날 ${s.left}일, 보낸 브리핑 ${s.sent}회)\n`
       + `환불 예정액 ${s.refundEst.toLocaleString()}원 (첫 브리핑 전이면 전액, 이용 중이면 남은 날만큼 일할)\n사유: ${reason || '(없음)'}\n\n`
-      + `처리: 토스페이먼츠 상점관리자 → 결제 내역에서 주문번호로 찾아 '부분 취소'(예정액) 또는 '전액 취소' → '브리핑구독'·'주문' 시트 환불상태를 '환불완료'로.\n${book().getUrl()}`);
+      + `처리: NHN KCP 상점관리자 → 결제 내역에서 주문번호로 찾아 '부분 취소'(예정액) 또는 '전액 취소' → '브리핑구독'·'주문' 시트 환불상태를 '환불완료'로.\n${book().getUrl()}`);
   } catch (e) {}
   return { ok: true, sub: briefState(mySub(u, b.id), now) };
 }
@@ -3226,7 +3222,7 @@ function bApplyChange(o, nxt, amount, orderId, bn) {
   if (nxt.broker) briefBrokerMail(no, nxt);
   return n[BC['id']];
 }
-/* 차액 결제 승인: 금액·날짜·이전 행 상태를 토스 승인 전에 다시 확인(맞지 않으면 승인하지 않아 돈이 나가지 않음) */
+/* 차액 결제 승인: 금액·날짜·이전 행 상태를 결제 승인 전에 다시 확인(맞지 않으면 승인하지 않아 돈이 나가지 않음) */
 function briefChangeConfirm(b, o, paymentKey, amount) {
   const meta = parseJ(o.r[OC['단지키']], {}) || {}, nxt = BRIEF_PRICE[meta.to];
   const prev = () => bRows().find(x => String(x.r[BC['id']]) === String(meta.sub || ''));
@@ -3242,8 +3238,7 @@ function briefChangeConfirm(b, o, paymentKey, amount) {
   if (ymd(made) !== ymd(new Date())) stop('주문한 날이 지나 남은 날 수가 바뀌었어요. 다시 해 주세요.');
   const exp = bChangeAmt(BRIEF_PRICE[meta.from], nxt, briefState(p0, new Date()).left);
   if (!(amount === Number(o.r[OC['금액']]) && amount === exp)) stop(`결제 금액이 차액과 달라요(요청 ${amount}원 / 차액 ${exp}원).`);
-  let res = tossCall('confirm', { paymentKey: paymentKey, orderId: String(o.r[OC['주문번호']]), amount: amount }, 'confirm-' + o.r[OC['주문번호']]);
-  if (res.code !== 200 && res.j && res.j.code === 'ALREADY_PROCESSED_PAYMENT') res = tossCall(encodeURIComponent(paymentKey));
+  let res = pgCall('confirm', { paymentKey: paymentKey, orderId: String(o.r[OC['주문번호']]), amount: amount }, 'confirm-' + o.r[OC['주문번호']]);
   const j = res.j || {};
   return withLock(() => {
     const o2 = findRow(b.orderId);
@@ -3252,7 +3247,7 @@ function briefChangeConfirm(b, o, paymentKey, amount) {
       return { ok: false, code: str(j.code || j.status, 60), err: str(j.message, 200) || '결제가 완료되지 않았어요.' };
     }
     if (String(j.orderId) !== String(o2.r[OC['주문번호']]) || Number(j.totalAmount) !== amount) {
-      setO(o2.row, '상태', ST.bad); setO(o2.row, '메모', '승인 응답 금액/주문번호 불일치 — 토스 상점관리자에서 확인·취소 필요');
+      setO(o2.row, '상태', ST.bad); setO(o2.row, '메모', '승인 응답 금액/주문번호 불일치 — NHN KCP 상점관리자에서 확인·취소 필요');
       throw new Error('결제 확인 중 문제가 생겼어요. 운영자가 확인 후 연락드리거나 취소해 드려요.');
     }
     setO(o2.row, '결제키', paymentKey); setO(o2.row, '결제수단', str(j.method, 30)); setO(o2.row, '상태', ST.paid);
@@ -7009,14 +7004,14 @@ function cmNotify(kind, title) {
          브이월드 중개업 API(스크립트 속성 VWORLD_KEY, 선택)가 있으면 휴업·폐업도 확인해 '검토대기'로.
    거르기: 전화번호·인터넷 주소·이메일은 바로 막고, 가격 예측·담합·매물 홍보·욕설·비방 낱말은 비공개 설정(엔진 data/dongne/rules.json → dpRulesPut,
          스크립트 속성 DP_RULES_*)에만. 설정이 없으면 모든 글이 '검토대기'. 걸린 글도 '검토대기'로 운영자에게.
-   요금(대표 승인 2026-11-23 바뀐 값): 가입 때 카드 등록(토스 자동결제 — 0원 카드 인증으로 빌링키 발급), 첫 달 무료, 둘째 달부터 월 9,900원 자동 결제,
+   요금(대표 승인 2026-11-23 바뀐 값): 가입 때 카드 등록(자동결제 — 결제대행사 NHN KCP 는 자동결제 미제공이라 쓰지 않음), 첫 달 무료, 둘째 달부터 월 9,900원 자동 결제,
          동 하나 더 월 5,000원(최대 10개 동). 연간 12개월 99,000원·동 하나 더 연 50,000원. 해지는 버튼 하나(그달 말까지 이용).
          결제 실패는 3일 동안 날마다 다시 시도·안내 → 그래도 안 되면 노출을 멈추고 자리는 14일 지킴 → 그 뒤 해지. 안내 메일: 월간 첫 결제 7일 전, 연간 결제 30일·7일 전.
    창립 파트너(문 연 날부터 3개월 안 가입): '창립 파트너' 표시·같은 동 안 노출 순서 우선·추가 동 20% 할인 — 구독이 끊기지 않고 제재가 없는 동안에만.
          해지·결제 끊김 뒤 30일이 지나면 혜택이 사라지고 다시 가입해도 돌려받지 못해요. 중대 위반 박탈·3차 제재 해지면 바로 사라져요.
-   잠금: BILLING_OPEN=false(토스 빌링 계약 전) — 빌링키 발급·정기 청구는 모두 거절하고, 카드 등록 없이 무료 '시범 파트너'로만 받아요(사무소 동 포함 3개 동까지).
+   잠금: BILLING_OPEN=false(자동결제 미제공) — 빌링키 발급·정기 청구는 모두 거절하고, 카드 등록 없이 무료 '시범 파트너'로만 받아요(사무소 동 포함 3개 동까지).
          빌링을 여는 날 BILLING_OPEN 과 PAID_OPEN 이 둘 다 true 여야 해요. 빌링키·고객키는 스크립트 속성 DP_BK_{파트너id} 에만(시트·깃에 없음).
-         토스 시크릿 키: 스크립트 속성 TOSS_BILLING_SECRET_KEY(빌링 전용 상점이 따로 나오면) 또는 TOSS_SECRET_KEY. 화면 키: TOSS_BILLING_CLIENT_KEY.
+         비밀값: 자동결제는 제공하지 않아(결제대행사 NHN KCP) 키를 쓰지 않아요.
    매일 할 일(dpDaily)은 모닝 브리핑 발송(briefDaily) 끝에 함께 돌아요(새 트리거 없음): 월요일 글쓰기 안내·우수 동네 소식 고르기, 결제 안내·정기 결제·실패 다시 시도,
          해지 예정일 지나면 자리 비우기(대기 1번에게 넘김), 4주 동안 글이 없으면 안내, 매달 등록 상태 다시 확인(문제가 있으면 노출 멈춤 + 운영자 알림).
    ===================================================================== */
@@ -7227,7 +7222,7 @@ function dpLegal(c) {
   return [c.office || '', c.addr || '', c.tel || '', '등록번호 ' + (c.reg || ''), who];
 }
 /* DONGNE-CORE END */
-const BILLING_OPEN = false;                                           // 토스 자동결제(빌링) 계약 전 — 빌링키 발급·정기 청구 잠금
+const BILLING_OPEN = false;                                           // 자동결제(빌링) 미제공(결제대행사 NHN KCP) — 빌링키 발급·정기 청구 잠금
 /* v51 설정값: 스크립트 속성 DP_SETTINGS(JSON)를 기본값(DONGNE-CORE 의 DP_RULE) 위에 덮어씀. 문 연 날은 PARTNER_OPEN_DATE 가 없으면 처음 문을 연 날(DP_LAUNCH) */
 const DP_RULE_DEF = JSON.stringify(DP_RULE);
 function dpRuleLoad() {
@@ -7288,7 +7283,7 @@ function dpDispatch(b) {
     if (b.action === 'dpOffice') return withLock(() => dpOffice(b));
     if (b.action === 'dpApply') return dpApply(b);                    // 공공 자료 확인(네트워크)·사진 저장은 잠금 밖, 시트 쓰기만 잠금
     if (b.action === 'dpWrite') return dpWrite(b);
-    if (b.action === 'dpBillingIssue') return dpBillingIssue(b);     // 토스 호출(네트워크)은 잠금 밖
+    if (b.action === 'dpBillingIssue') return dpBillingIssue(b);     // 결제대행사 호출(네트워크)은 잠금 밖
     return withLock(() => {
       if (b.action === 'dpMine') return dpMine(b);
       if (b.action === 'dpPostDel') return dpPostDel(b);
@@ -7522,7 +7517,7 @@ function dpConfig(b) {
   const launch = dpLaunch(), t = ymd(new Date());
   return { ok: true, open: open, preview: !open, admin: admin, paid: PAID_OPEN, billing: dpBillOn(), rule: DP_RULE, bundleUntil: dpBundleUntil(), bundleOk: dpBundleOk(t), listingTier: !!DP_RULE.listingTier, topics: DP_TOPICS, terms: DP_TERMS_V, agree: DP_AGREE,
     launch: launch, founding: dpFounding(launch, t) || !open, foundingUntil: dpAddMonths(launch, DP_RULE.foundMonths), firstCharge: dpFirstCharge(t),
-    clientKey: dpBillOn() ? String(PropertiesService.getScriptProperties().getProperty('TOSS_BILLING_CLIENT_KEY') || '') : '', plusPrice: (BRIEF_PRICE.brief_pro_plus || {}).amount || DP_RULE.base };
+    clientKey: dpBillOn() ? '' : '', plusPrice: (BRIEF_PRICE.brief_pro_plus || {}).amount || DP_RULE.base };
 }
 /** 동마다 자리(3자리 중 찬 수·대기 수) */
 function dpSlots(b) {
@@ -7611,7 +7606,7 @@ function dpApply(b) {
     const ws = dpSheet(SH_DPW); wait.forEach(k => ws.appendRow([new Date(), k, id, '대기', '']));
     dpAgreeLog(id, uh, payText);
     let ck = '';
-    if (bill) { ck = Utilities.getUuid() + '_' + id; dpBkPut(id, { ck: ck, bk: '' }); }   // 고객키(토스 규칙: 22자 이상·특수문자 포함·짐작할 수 없는 값)는 스크립트 속성에만
+    if (bill) { ck = Utilities.getUuid() + '_' + id; dpBkPut(id, { ck: ck, bk: '' }); }   // 고객키(22자 이상·특수문자 포함·짐작할 수 없는 값)는 스크립트 속성에만
     if (!bill) dpMailTo(a.mail, auto ? `[${SITE_NAME}] 동네 파트너 승인됐어요` : `[${SITE_NAME}] 동네 파트너 신청을 받았어요`,
       (auto ? `${a.office} 동네 파트너 신청이 공공 자료로 바로 확인돼서 승인됐어요.` : `${a.office} 동네 파트너 신청을 받았어요. 확인이 필요해서 2영업일 안에 결과를 알려 드려요.`)
       + `<br>받은 동: ${got.map(k => bEsc(dpSplit(k).dn)).join(', ') || '없음'}${wait.length ? `<br>자리가 차서 대기한 동: ${wait.map(k => bEsc(dpSplit(k).dn)).join(', ')} (자리가 나면 메일로 알려 드려요)` : ''}`
@@ -7870,7 +7865,7 @@ function dpPlan(b) {
    화면: move/(이용자 — 견적 받기·내 요청·이사 뒤 후기) · move/partner/(업체 — 신청·받은 요청·연락처 보기·포인트·충전·잘못된 요청 신고)
          · move/admin/(운영자, 링크 없음) · move/terms/(약관 초안) · 버튼: 내 부동산 달력(만기·이사 날짜·전세 만기 준비), 세입자 갈아타기 결과([data-move-cta])
    켜기: 이 파일 MOVE_ENABLED + 화면 assets/config.js MOVE_ENABLED 를 함께 true 로. 둘 다 꺼져 있으면 운영자(모닝 브리핑 운영자 모드 카카오 계정)만 미리 보고 써 볼 수 있어요.
-   돈: 포인트 충전(토스 한 번 결제, 5만·10만 원 — 10만 원은 10% 더)은 PAID_OPEN 이 열려야 돼요(PAID_ACTIONS). 자동 충전(빌링)은 아직 없음 — BILLING_OPEN 과 함께 나중에.
+   돈: 포인트 충전(카드 한 번 결제, 5만·10만 원 — 10만 원은 10% 더)은 PAID_OPEN 이 열려야 돼요(PAID_ACTIONS). 자동 충전(빌링)은 아직 없음 — BILLING_OPEN 과 함께 나중에.
        포인트·무료 열람 계산은 모두 서버에서만(시트 '이사포인트'). 승인 때 첫 달 무료 열람 10건.
    연락처: 이용자 이름·휴대폰은 시트에 원래 값으로 쓰지 않아요(LEAD_KEY 로 암호화 + 가린 값 + 해시). 업체는 [이 고객 연락처 보기]를 눌러 열람한 요청만 풀어서 봐요.
            이사 날짜 뒤 90일(또는 이용자가 취소하면 바로) 지워요. 열람 기록(누가·언제·어느 요청)은 '이사열람' 시트에.
@@ -8058,7 +8053,7 @@ function mvDispatch(b) {
     mvRuleLoad();
     if (b.action === 'mvConfig') return mvConfig(b);
     if (b.action === 'mvApply') return mvApply(b);                    // 공공 자료 확인(네트워크)·파일 저장은 잠금 밖
-    if (b.action === 'mvChargeConfirm') return mvChargeConfirm(b);    // 토스 승인(네트워크)은 잠금 밖, 적립만 잠금
+    if (b.action === 'mvChargeConfirm') return mvChargeConfirm(b);    // 결제 승인(네트워크)은 잠금 밖, 적립만 잠금
     return withLock(() => {
       if (b.action === 'mvLead') return mvLead(b);
       if (b.action === 'mvMine') return mvMine(b);
@@ -8419,7 +8414,7 @@ function mvProfile(b) {
   return { ok: true };
 }
 
-/* ---------- 포인트 충전(토스 한 번 결제 — PAID_OPEN 잠금) ---------- */
+/* ---------- 포인트 충전(카드 한 번 결제 — PAID_OPEN 잠금) ---------- */
 function mvChargeOrder(b) {
   if (!mvPayOn()) { const e = new Error('포인트 충전은 아직 열리지 않았어요. 지금은 무료 열람만 쓸 수 있어요.'); e.code = 'paid_closed'; throw e; }
   const me = mvMeNeed(b), tp = mvTopup(b.amt);
@@ -8437,8 +8432,7 @@ function mvChargeConfirm(b) {
   const o = find(); if (!o || dpTxt(o.r[MVCC['업체']]) !== me.id) throw new Error('주문을 찾지 못했어요.');
   if (dpTxt(o.r[MVCC['상태']]) === '결제완료') { if (!safeEq(dpTxt(o.r[MVCC['결제키']]), key)) throw new Error('이미 처리된 주문이에요.'); return { ok: true, again: true, points: mvBalance(me.id) }; }
   if (amount !== Number(o.r[MVCC['금액']]) || !mvTopup(amount)) { mvSheet(SH_MVC).getRange(o.row, MVCC['상태'] + 1).setValue('금액불일치'); throw new Error('결제 금액이 주문 금액과 달라 승인하지 않았어요. 결제는 진행되지 않았어요.'); }
-  let res = tossCall('confirm', { paymentKey: key, orderId: oid, amount: amount }, 'confirm-' + oid);
-  if (res.code !== 200 && res.j && res.j.code === 'ALREADY_PROCESSED_PAYMENT') res = tossCall(encodeURIComponent(key));
+  let res = pgCall('confirm', { paymentKey: key, orderId: oid, amount: amount }, 'confirm-' + oid);
   const j = res.j || {};
   return withLock(() => {
     const o2 = find(), sh = mvSheet(SH_MVC);
@@ -8449,7 +8443,7 @@ function mvChargeConfirm(b) {
     }
     const tp = mvTopup(amount);
     sh.getRange(o2.row, MVCC['상태'] + 1).setValue('결제완료'); sh.getRange(o2.row, MVCC['결제키'] + 1).setValue(key);
-    mvLedger(me.id, 'charge', tp.amt, 0, '', oid, '토스 결제');
+    mvLedger(me.id, 'charge', tp.amt, 0, '', oid, '카드 결제');
     if (tp.bonus) mvLedger(me.id, 'bonus', tp.bonus, 0, '', oid, '10만 원 충전 10% 더');
     mvMail(me.mail, `[${SITE_NAME}] 포인트 ${tp.pts.toLocaleString()}을 충전했어요`, `결제 ${tp.amt.toLocaleString()}원${tp.bonus ? ` + 더 드림 ${tp.bonus.toLocaleString()}포인트` : ''}. 남은 포인트는 ${mvBalance(me.id).toLocaleString()}포인트예요.<br>쓰지 않은 충전 포인트의 환불은 약관을 따라요: <a href="${WEB_ROOT}move/terms/">${WEB_ROOT}move/terms/</a>`);
     return { ok: true, points: mvBalance(me.id), added: tp.pts };
@@ -8588,32 +8582,23 @@ function mvMailCta(h, ce) {
 }
 
 
-/* ---------- 토스 자동결제(빌링) 공용 — 동네 파트너(DP)·모닝 브리핑(BR)이 함께 써요. BILLING_OPEN·PAID_OPEN 이 모두 켜져야 돌아요 ----------
-   ① 화면: 토스 SDK v2 TossPayments(클라이언트 키).payment({ customerKey }).requestBillingAuth({ method: 'CARD', successUrl, failUrl, customerEmail, customerName }) — 0원 카드 인증
-   ② 돌아온 주소의 authKey·customerKey → 서버 POST https://api.tosspayments.com/v1/billing/authorizations/issue { authKey, customerKey } → billingKey
-   ③ 정기 결제: POST https://api.tosspayments.com/v1/billing/{billingKey} { customerKey, amount, orderId, orderName, customerEmail, customerName, taxFreeAmount } → status 'DONE'
-   인증 머리글: Basic base64(시크릿 키 + ':'). 빌링키·고객키는 스크립트 속성 BK_{DP|BR}_{id} 에만(시트·깃·화면 응답에 빌링키는 절대 없음). */
+/* ---------- 자동결제(빌링) 공용 — 동네 파트너(DP)·모닝 브리핑(BR)이 함께 써요. BILLING_OPEN·PAID_OPEN 이 모두 켜져야 돌아요 ----------
+   결제대행사 NHN KCP 는 자동결제를 제공하지 않아(심사 때 거절) BILLING_OPEN=false 그대로. 카드 등록·정기 청구는 pgBill 이 늘 '제공 안 함'으로 끝나요(외부 호출 없음).
+   빌링키·고객키 자리는 스크립트 속성 BK_{DP|BR}_{id} 에만(시트·깃·화면 응답에 빌링키는 절대 없음). */
 const BILL_LOG = '자동결제기록', BILL_LOGH = ['시각', '종류', '대상', '주문번호', '금액', '결과', '메시지', '결제키'];
 const BILL_AGREE = '자동결제동의', BILL_AGREEH = ['시각', '종류', '대상', '동의 문구', '판', '확인값'];
 function billOn() { return BILLING_OPEN && PAID_OPEN; }
 function billKeyGet(ns, id) { return parseJ(PropertiesService.getScriptProperties().getProperty('BK_' + ns + '_' + id), null); }
 function billKeyPut(ns, id, v) { const P = PropertiesService.getScriptProperties(); if (v) P.setProperty('BK_' + ns + '_' + id, JSON.stringify(v)); else P.deleteProperty('BK_' + ns + '_' + id); }
-/** 고객키: 토스 규칙(22~255자, 영문·숫자·- _ = . @, 특수문자 1개 이상, 짐작할 수 없는 값) */
+/** 고객키: (22~255자, 영문·숫자·- _ = . @, 특수문자 1개 이상, 짐작할 수 없는 값) */
 function billNewCk(ns, id) { const ck = Utilities.getUuid() + '_' + ns; billKeyPut(ns, id, { ck: ck, bk: '' }); return ck; }
-function billToss(path, body) {
-  const P = PropertiesService.getScriptProperties(), sec = P.getProperty('TOSS_BILLING_SECRET_KEY') || P.getProperty('TOSS_SECRET_KEY');
-  if (!sec) return { code: 0, j: { message: '시크릿 키 없음' } };
-  const r = UrlFetchApp.fetch('https://api.tosspayments.com/v1/' + path, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Basic ' + Utilities.base64Encode(sec + ':') }, payload: JSON.stringify(body) });
-  let j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
-  return { code: r.getResponseCode(), j: j };
-}
+function pgBill(path, body) { return { code: 503, j: { code: 'PG_NO_BILLING', message: '자동 결제는 제공하지 않아요.' } }; }
 function billClosedErr() { const e = new Error('정식 자동 결제는 아직 열리지 않았어요.'); e.code = 'billing_closed'; return e; }
 /** authKey → billingKey. 돌려줌 { ok, card, msg } */
 function billIssue(ns, id, authKey, ck) {
   const k0 = billKeyGet(ns, id) || {};
   if (!authKey || !k0.ck || !safeEq(String(ck || ''), k0.ck)) return { ok: false, msg: '카드 등록 정보가 맞지 않아요. [카드 등록하기]를 다시 눌러 주세요.' };
-  const r = billToss('billing/authorizations/issue', { authKey: String(authKey), customerKey: k0.ck });
+  const r = pgBill('billing/authorizations/issue', { authKey: String(authKey), customerKey: k0.ck });
   if (r.code !== 200 || !r.j.billingKey) return { ok: false, msg: '카드를 등록하지 못했어요. ' + (/[가-힣]/.test(String(r.j.message || '')) ? String(r.j.message).slice(0, 80) : '잠시 뒤 다시 시도해 주세요.') };
   billKeyPut(ns, id, { ck: k0.ck, bk: String(r.j.billingKey) });
   const c = r.j.card || {}, no = String(c.number || '').replace(/[^0-9*]/g, '').slice(-4);
@@ -8626,7 +8611,7 @@ function billCharge(ns, id, amount, orderName, email, name) {
   if (!k.bk) msg = '등록된 카드 없음';
   else {
     try {
-      const r = billToss('billing/' + encodeURIComponent(k.bk), { customerKey: k.ck, amount: amount, orderId: oid, orderName: String(orderName).slice(0, 100),
+      const r = pgBill('billing/' + encodeURIComponent(k.bk), { customerKey: k.ck, amount: amount, orderId: oid, orderName: String(orderName).slice(0, 100),
         customerEmail: email || undefined, customerName: String(name || '').slice(0, 30) || undefined, taxFreeAmount: 0 });
       ok = r.code === 200 && r.j.status === 'DONE' && Number(r.j.totalAmount) === Number(amount);
       key = String(r.j.paymentKey || ''); msg = ok ? '' : String(r.j.message || ('http ' + r.code)).slice(0, 120);
@@ -9099,7 +9084,7 @@ function dpImpFlush(day, cnt) {
 }
 
 
-/* ---------- 모닝 브리핑 자동결제(빌링) — 위 공용 빌링(billToss·billIssue·billCharge)을 함께 써요. BILLING_OPEN·PAID_OPEN 이 모두 켜져야 돌아요 ----------
+/* ---------- 모닝 브리핑 자동결제(빌링) — 위 공용 빌링(pgBill·billIssue·billCharge)을 함께 써요. BILLING_OPEN·PAID_OPEN 이 모두 켜져야 돌아요 ----------
    ① 7일 무료 체험은 지금처럼 카드 없이 시작(briefTrial 그대로).
    ② 체험 5일째(남은 날 3일)에 한 번: "이틀 뒤 체험이 끝나요. 카드를 등록하면 끊김 없이 계속 받아요." + 카드 등록 링크(구독 관리 ?card=1).
    ③ 체험 중에 카드를 등록하면 첫 달 반값(요금제마다 50%, 10원 아래 버림 — 기본 3,900원 → 1,950원). 체험이 끝난 뒤 등록하면 바로 정가 결제.
@@ -9141,7 +9126,7 @@ function baFirst(k) {
 function baBillDispatch(b) {
   try {
     if (!billOn()) throw billClosedErr();
-    if (b.action === 'briefBillIssue') return baBillIssue(b);           // 토스 호출은 잠금 밖
+    if (b.action === 'briefBillIssue') return baBillIssue(b);           // 결제대행사 호출은 잠금 밖
     return withLock(() => {
       if (b.action === 'briefBillStart') return baBillStart(b);
       if (b.action === 'briefBillCancel') return baBillCancel(b);
@@ -9149,7 +9134,7 @@ function baBillDispatch(b) {
     });
   } catch (x) { return { ok: false, err: String(x.message || x), code: x.code || '' }; }
 }
-/** 카드 등록 시작: 요금제·자동 결제 동의를 받아 고객키를 줌(화면이 토스 카드 인증 창을 엶) */
+/** 카드 등록 시작: 요금제·자동 결제 동의를 받아 고객키를 줌(자동결제 미제공 — 화면은 카드 등록 창을 열지 않음) */
 function baBillStart(b) {
   const u = sessionUser(b.s), P = BRIEF_PRICE[b.product];
   if (b.product === 'brief_pro_plus' && !b.recard && dpPlusFor(u.k)) throw new Error('동네 파트너에 중개사 플러스가 들어 있어요. 따로 결제하지 않아도 돼요.');   // v51
@@ -9166,7 +9151,7 @@ function baBillStart(b) {
   else sh.appendRow(BRAH.map(h => h in vals ? vals[h] : ''));
   billAgreeLog('BR', uh, text + ' · ' + P.name);
   const ck = (o && b.recard && (billKeyGet('BR', uh) || {}).ck) || billNewCk('BR', uh);
-  return { ok: true, ck: ck, payText: text, first: f.first, half: f.half, clientKey: String(PropertiesService.getScriptProperties().getProperty('TOSS_BILLING_CLIENT_KEY') || '') };
+  return { ok: true, ck: ck, payText: text, first: f.first, half: f.half, clientKey: '' };
 }
 /** 카드 인증 뒤: authKey → billingKey. 첫 결제일이 오늘이면(체험이 이미 끝남) 바로 결제 */
 function baBillIssue(b) {
@@ -9303,7 +9288,7 @@ function bbtStart(b) {
   BBTH.forEach(h => row[BBTC[h]] = '');
   row[BBTC['주문번호']] = String(o.r[OC['주문번호']]); row[BBTC['회원']] = uh; row[BBTC['상태']] = BBT_ST.card; row[BBTC['신청일']] = now; row[BBTC['첫결제일']] = first;
   uSheet(SH_BBT, BBTH).appendRow(row);
-  return { ok: true, ck: billNewCk('BR', uh), clientKey: String(PropertiesService.getScriptProperties().getProperty('TOSS_BILLING_CLIENT_KEY') || ''), first: first, text: text };
+  return { ok: true, ck: billNewCk('BR', uh), clientKey: '', first: first, text: text };
 }
 /** 카드 등록이 끝난 뒤(baBillIssue): 30일 체험 시작 — 시작일 오늘, 첫 결제일 = 오늘 + 30일 */
 function bbtActivate(k) {
@@ -10478,7 +10463,7 @@ function quizMeetExport() {
          자동 환불(운영자 확인 없음 — csOfferSweep): 질문한 분이 72시간 안에 제안을 열어 보지도 않으면 그 하트를 돌려줌 · 질문이 신고로 가려진 뒤 운영자가 '계속 가림'(또는 삭제)으로
          정하면 그 질문에 쓴 하트를 모든 전문가에게 돌려줌. 질문한 분이 열어 보고 [괜찮아요]를 누르거나 답이 없으면 환불 없음. 질문한 분은 [이 전문가 차단]을 할 수 있음('상담차단').
          승인 때 무료 하트 CS_FREE_HEARTS 개(한 번). 쓰는 순서는 무료 하트 먼저. 유효기간 5년. 이사업체 포인트와는 별도 잔액.
-         결제는 토스 승인(서버 확인) 뒤에만 지급. 환불은 전문가가 요청 → 운영자가 승인(이때 토스 결제 취소) — 자동 환불 없음.
+         결제는 결제대행사 승인(서버 확인) 뒤에만 지급. 환불은 전문가가 요청 → 운영자가 승인(이때 결제 취소) — 자동 환불 없음.
          무료 하트는 환불 대상이 아니고 현금으로 바꿀 수 없음. 전문가에게 하트를 나눠 주는 정산 기능은 없음(세무 확인 뒤).
    거르기: 전화번호·주민등록번호 모양은 '***'로 가려서 올리고, 간단한 욕설·인터넷 주소는 막음. 살아보니의 비공개 거르기 설정(CM_RULES_*)이 있으면 함께 씀.
    신고가 쌓이면(살아보니와 같은 비공개 기준) 바로 가리고(임시조치) 운영자가 다시 보이기·지우기.
@@ -10518,7 +10503,7 @@ function csDispatch(b) {
     if (b.action === 'csProList') return csProList(b);
     if (b.action === 'csProNear') return csProNear(b);
     if (b.action === 'csRoom') return csRoom(b);                    // 5초마다 오는 확인 — 새 메시지가 없으면 시트를 읽지 않고 바로 답함
-    if (b.action === 'htConfirm') return htConfirm(b);              // 토스 승인(네트워크)은 잠금 밖, 시트 쓰기만 잠금 안
+    if (b.action === 'htConfirm') return htConfirm(b);              // 결제 승인(네트워크)은 잠금 밖, 시트 쓰기만 잠금 안
     if (b.action === 'csAdminRefund') return csAdminRefund(b);
     if (b.action === 'csAdminSeed') return csAdminSeed(b);          // seed.json 읽기(네트워크)는 잠금 밖
     return withLock(() => {
@@ -10901,7 +10886,7 @@ function htOrder(b) {
   csSheet(SH_HT).appendRow(HTH.map((h, i) => r[i] === undefined ? '' : r[i]));
   return { ok: true, orderId: id, amount: P.won, orderName: SITE_NAME + ' 하트 ' + P.n + '개' };
 }
-/** 결제 승인 → 하트 지급. 요청 금액 = 주문 금액 = 서버 상품표, 토스 응답 주문번호·금액·완료 상태까지 맞아야 지급 */
+/** 결제 승인 → 하트 지급. 요청 금액 = 주문 금액 = 서버 상품표, 결제대행사 응답 주문번호·금액·완료 상태까지 맞아야 지급 */
 function htConfirm(b) {
   csGate(b); csHeartGate(b);
   if (!PAID_OPEN) throw csErr(PAID_CLOSED_MSG, 'paid_closed');
@@ -10921,8 +10906,7 @@ function htConfirm(b) {
     withLock(() => { setO(o.row, '상태', ST.bad); setO(o.row, '메모', `요청 금액 ${amount} / 주문 금액 ${o.r[OC['금액']]}`); });
     throw csErr('결제 금액이 주문 금액과 달라 승인하지 않았어요. 결제는 진행되지 않았어요.');
   }
-  let res = tossCall('confirm', { paymentKey: paymentKey, orderId: String(o.r[OC['주문번호']]), amount: amount }, 'confirm-' + o.r[OC['주문번호']]);
-  if (res.code !== 200 && res.j && res.j.code === 'ALREADY_PROCESSED_PAYMENT') res = tossCall(encodeURIComponent(paymentKey));
+  let res = pgCall('confirm', { paymentKey: paymentKey, orderId: String(o.r[OC['주문번호']]), amount: amount }, 'confirm-' + o.r[OC['주문번호']]);
   const j = res.j || {};
   return withLock(() => {
     const o2 = findRow(b.orderId), l2 = lotOf();
@@ -10931,7 +10915,7 @@ function htConfirm(b) {
       return { ok: false, code: str(j.code || j.status, 60), err: str(j.message, 200) || '결제가 완료되지 않았어요.' };
     }
     if (String(j.orderId) !== String(o2.r[OC['주문번호']]) || Number(j.totalAmount) !== P.won) {
-      setO(o2.row, '상태', ST.bad); setO(o2.row, '메모', '승인 응답 금액/주문번호 불일치 — 토스 상점관리자에서 확인·취소 필요');
+      setO(o2.row, '상태', ST.bad); setO(o2.row, '메모', '승인 응답 금액/주문번호 불일치 — NHN KCP 상점관리자에서 확인·취소 필요');
       throw csErr('결제 확인 중 문제가 생겼어요. 운영자가 확인 후 연락드리거나 취소해 드려요.');
     }
     const at = j.approvedAt ? new Date(j.approvedAt) : new Date();
@@ -11022,7 +11006,7 @@ function csAdminPro(b) {
     body: (op === 'ok' ? '자격 확인이 끝났어요. 이제 질문에 답할 수 있어요.\n' : '사유: ' + memo + '\n') + `내 답변함: ${WEB_ROOT}counsel/expert/` }); } catch (e) {} }
   return { ok: true };
 }
-/** 환불 처리 — ok: 토스 결제 부분 취소(운영자가 누를 때만) · done: 토스 상점관리자에서 직접 취소함 · no: 거절(묶음 잠금 풀기) */
+/** 환불 처리 — ok: 결제 부분 취소(운영자가 누를 때만) · done: NHN KCP 상점관리자에서 직접 취소함 · no: 거절(묶음 잠금 풀기) */
 function csAdminRefund(b) {
   csAdminNeed(b);
   const op = String(b.op || ''), id = String(b.id || '');
@@ -11034,14 +11018,14 @@ function csAdminRefund(b) {
   if (!(q.won > 0)) throw csErr('환불할 금액이 없어요.');
   if (op === 'ok') {
     const ord = findRow(o.r[HTC['주문번호']]), pk = ord ? String(ord.r[OC['결제키']] || '') : '';
-    if (!pk) throw csErr('결제 키를 찾지 못했어요. 토스 상점관리자에서 직접 취소한 뒤 [직접 취소했어요]를 눌러 주세요.');
-    const res = tossCall(encodeURIComponent(pk) + '/cancel', { cancelReason: '하트 환불', cancelAmount: q.won }, 'cancel-' + id);
-    if (res.code !== 200) throw csErr('토스 취소가 되지 않았어요: ' + str((res.j && res.j.message) || res.code, 120));
+    if (!pk) throw csErr('결제 키를 찾지 못했어요. NHN KCP 상점관리자에서 직접 취소한 뒤 [직접 취소했어요]를 눌러 주세요.');
+    const res = pgCall(encodeURIComponent(pk) + '/cancel', { cancelReason: '하트 환불', cancelAmount: q.won }, 'cancel-' + id);
+    if (res.code !== 200) throw csErr('결제 취소가 되지 않았어요: ' + str((res.j && res.j.message) || res.code, 120));
   }
   return withLock(() => {
     const x = find(); if (!x) throw csErr('이미 처리됐어요.');
     csSet(SH_HT, x.row, HTC, '상태', HT_ST.done); csSet(SH_HT, x.row, HTC, '환불액', q.won); csSet(SH_HT, x.row, HTC, '처리일', new Date());
-    csSet(SH_HT, x.row, HTC, '메모', op === 'ok' ? '토스 취소 ' + q.won + '원' : '상점관리자 직접 취소 ' + q.won + '원');
+    csSet(SH_HT, x.row, HTC, '메모', op === 'ok' ? '결제 취소 ' + q.won + '원' : '상점관리자 직접 취소 ' + q.won + '원');
     const ord = findRow(x.r[HTC['주문번호']]); if (ord) { setO(ord.row, '환불상태', '환불완료 ' + q.won + '원'); }
     return { ok: true, won: q.won };
   });
@@ -12283,7 +12267,7 @@ function aiUsage(days) {
         (에이픽으로 바꿀 때만: GUARD_VENDOR = apick + APICK_API_KEY, 아래 JG_APICK_F TODO 칸 확인)
      ② 함수 guardHookInstall 한 번 실행 → 변동을 바로 받는 주소(웹훅) 등록
      ③ 이 파일 GUARD_ENABLED = true → 회원 무료 지킴이가 열림. 추가 집·등기 바로 확인 결제는 PAID_OPEN = true(그리고 assets/config.js PAID_OPEN)일 때 열림
-   흐름: guardOrder(서버 가격표로 금액 결정) → 결제창 → guardRegister/readRegistry(토스 승인 확인 → 그다음에만 업체 호출 · 같은 주문은 한 번만)
+   흐름: guardOrder(서버 가격표로 금액 결정) → 결제창 → guardRegister/readRegistry(결제 승인 확인 → 그다음에만 업체 호출 · 같은 주문은 한 번만)
         → 업체 등록 실패·열람 실패 = 그 몫만큼 결제 취소(자동 환불). 업체 규칙: 실패한 확인은 업체가 포인트를 돌려줌.
         회원 무료: guardFree(카카오 간편 로그인 세션 → 남은 무료 자리 확인 → 바로 업체 등록, 결제 없음).
         변동: 웹훅(등등기고) 또는 guardDaily(트리거, 업체 목록) → 변동 기록(종류·날짜만) → 메일·알림톡 → 에이픽만 감시가 끝나서 남은 기간 다시 등록(최대 JG_DEF.maxRereg 번).
@@ -12701,7 +12685,7 @@ function jgOrder(b) {
   const nm = { watch: '내 전셋집 지킴이 추가 집', read: '등기 바로 확인', corp: '법인등기 확인' }[product];
   return { ok: true, orderId: id, amount: amount, orderName: `${SITE_NAME} ${nm}${items.length > 1 ? ' ' + items.length + '건' : ''}${product === 'watch' ? ' ' + months + '개월' : ''}` };
 }
-/** 결제 승인(토스) — 요청 금액 = 주문 금액(서버 가격표) = 토스 응답 금액이어야 통과. 같은 주문·같은 결제키면 다시 승인하지 않음 */
+/** 결제 승인 — 요청 금액 = 주문 금액(서버 가격표) = 결제대행사 응답 금액이어야 통과. 같은 주문·같은 결제키면 다시 승인하지 않음 */
 function jgConfirm(b, kinds) {
   const paymentKey = str(b.paymentKey, 200), amount = Number(b.amount), orderId = str(b.orderId, 40);
   if (!paymentKey || !/^[A-Za-z0-9_\-=.]+$/.test(paymentKey)) throw jgErr('결제 정보가 올바르지 않아요.');
@@ -12710,8 +12694,7 @@ function jgConfirm(b, kinds) {
   const total = rows.reduce((s, o) => s + Number(o.r[JGC['금액']]), 0), st = String(rows[0].r[JGC['상태']]);
   if (st !== JG_ST.wait) { if (!safeEq(String(rows[0].r[JGC['결제키']]), paymentKey)) throw jgErr('이미 처리된 주문이에요.'); return { rows: rows, again: true, paymentKey: paymentKey }; }
   if (amount !== total) { withLock(() => rows.forEach(o => { jgSet(o.row, '상태', JG_ST.bad); jgSet(o.row, '메모', '요청 금액 ' + amount + ' / 주문 ' + total); })); throw jgErr('결제 금액이 주문 금액과 달라 승인하지 않았어요. 결제는 진행되지 않았어요.'); }
-  let res = tossCall('confirm', { paymentKey: paymentKey, orderId: orderId, amount: amount }, 'confirm-' + orderId);
-  if (res.code !== 200 && res.j && res.j.code === 'ALREADY_PROCESSED_PAYMENT') res = tossCall(encodeURIComponent(paymentKey));
+  let res = pgCall('confirm', { paymentKey: paymentKey, orderId: orderId, amount: amount }, 'confirm-' + orderId);
   const j = res.j || {};
   if (res.code !== 200 || j.status !== 'DONE' || String(j.orderId) !== orderId || Number(j.totalAmount) !== total) {
     withLock(() => rows.forEach(o => jgSet(o.row, '메모', str((j.code || j.status || res.code) + ' ' + (j.message || ''), 120))));
@@ -12721,10 +12704,10 @@ function jgConfirm(b, kinds) {
   withLock(() => rows.forEach(o => { jgSet(o.row, '결제키', paymentKey); jgSet(o.row, '승인시각', at); jgSet(o.row, '상태', JG_ST.paid); }));
   return { rows: withLock(() => jgRows().filter(o => String(o.r[JGC['주문번호']]) === orderId)), again: false, paymentKey: paymentKey };
 }
-/** 결제 일부·전부 취소(업체 실패 몫). 같은 사유·금액이면 토스 멱등 키로 한 번만 */
+/** 결제 일부·전부 취소(업체 실패 몫). 같은 사유·금액이면 멱등 키로 한 번만 */
 function jgCancel(paymentKey, won, why, key) {
   if (!(won > 0)) return true;
-  const r = tossCall(encodeURIComponent(paymentKey) + '/cancel', { cancelReason: why, cancelAmount: won }, 'jgcancel-' + key);
+  const r = pgCall(encodeURIComponent(paymentKey) + '/cancel', { cancelReason: why, cancelAmount: won }, 'jgcancel-' + key);
   if (r.code !== 200) ownerMail('[지킴이] 자동 취소 실패 — 직접 취소 필요', ['결제키 끝 4자리 ' + String(paymentKey).slice(-4), '금액 ' + won, '사유 ' + why, String((r.j || {}).message || r.code)]);
   return r.code === 200;
 }

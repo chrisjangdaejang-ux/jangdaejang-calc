@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" type="image/png" href="../../assets/icons/favicon-48.png">
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <title>결제하기 · 프리미엄 리포트 | 집예보</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
@@ -29,9 +29,9 @@
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
 <script src="../../assets/nw.js?v=1" defer></script>
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
-<script src="../../assets/config.js?v=17"></script>
+<script src="../../assets/config.js?v=20"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/pay.js?v=9"></script>
+<script src="../../assets/pay.js?v=10"></script>
 <script src="../../assets/products.js?v=5"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
@@ -61,15 +61,7 @@
     </div>
   </section>
 
-  <div class="wgt"><div id="payment-method"></div><div id="agreement"></div></div>
-  <div class="msg info" id="pmNote" hidden><b>결제 수단</b>
-    <div class="pmsel" id="pmSel">
-      <label><input type="radio" name="pm" value="CARD" checked> 신용·체크카드</label>
-      <label><input type="radio" name="pm" value="TOSSPAY"> 토스페이</label>
-      <label><input type="radio" name="pm" value="TRANSFER"> 계좌이체</label>
-    </div>
-    <span id="pmTestTip" hidden>테스트 기간 안내: 카드사 앱카드는 실제 앱 인증을 요구해 테스트가 끝나지 않을 수 있어요. 토스페이·계좌이체로 확인해 주세요.</span></div>
-  <div class="msg info" id="sdkMsg"><span class="spin"></span>결제 수단을 불러오는 중이에요…</div>
+  <div class="msg info" id="pmNote"><b>결제 수단</b> 신용·체크카드 — 결제대행사 NHN KCP 결제창에서 한 번에 결제해요(자동 결제 없음).</div>
 
   <div id="pInc" aria-label="결제하면 받는 것"></div>
 
@@ -85,10 +77,10 @@
   <div class="msg" id="err" role="alert"></div>
   <button type="button" class="paybtn" id="payBtn" disabled>결제하기</button>
   <button type="button" class="paybtn" id="vcBtn" hidden style="background:#B8942A;margin-top:8px">예측 맞히기 이용권으로 열기</button>
-  <p class="links">결제는 전자지급결제대행사 (주)토스페이먼츠를 통해 처리되며, 회사는 카드번호 등 결제 수단 정보를 저장하지 않아요.</p>
+  <p class="links">결제는 전자지급결제대행사 NHN KCP(엔에이치엔케이씨피)를 통해 처리되며, 회사는 카드번호 등 결제 수단 정보를 저장하지 않아요.</p>
 </main>
 <footer class="foot">★ 집예보 · <a href="../../">홈</a></footer>
-<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.pmsel{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 4px}.pmsel label{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}#pmTestTip{display:block;font-size:13.5px;margin-top:6px}
+<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 <script>
 var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
@@ -120,49 +112,19 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     if (!/@/.test(v) && /^01[016789]\d{7,8}$/.test(d)) return { phone: d };
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return { email: v.toLowerCase() };
     return null; };
-  const WINDOW_MODE = /^(test|live)_ck_/.test(P.CLIENT_KEY);
-  let widgets = null, payWin = null, ready = false, termsOk = true, busy = false;
-  const REVIEW = P.review();   // 심사용 테스트 결제(assets/config.js PAY_REVIEW + 테스트 키): 서버 주문 없이 토스 테스트 결제창만 열림, 실제 청구 없음
-  const PAID = !!(window.JDJ_SITE && JDJ_SITE.PAID_OPEN) || REVIEW;   // 통신판매업 신고 전에는 결제 잠금(assets/config.js PAID_OPEN, 서버도 거절)
+  let busy = false;
+  const PAID = !!(window.JDJ_SITE && JDJ_SITE.PAID_OPEN);   // 통신판매업 신고·결제대행사(NHN KCP) 연결 전에는 결제 잠금(assets/config.js PAID_OPEN, 서버도 거절)
   if (!PAID) err('유료 리포트 결제는 곧 열려요. 조금만 기다려 주세요.');
-  if (REVIEW) { const n = document.createElement('div'); n.className = 'msg info'; n.id = 'reviewNote';
-    n.innerHTML = '<b>테스트 결제 · 실제 청구 없음</b><br>지금은 결제 심사용 테스트 모드예요. 결제창은 토스페이먼츠 테스트 환경에서 열리고, 카드 정보를 넣어도 돈이 빠져나가지 않아요. 리포트 판매는 아직 시작 전이에요.';
-    $('payBtn').parentNode.insertBefore(n, $('err')); }
   function sync(){
-    $('payBtn').disabled = !PAID || busy || !ready || !termsOk || !$('refundOk').checked || !parseContact($('contact').value);
-    $('payBtn').textContent = !PAID ? '유료 이용권은 곧 열려요' : busy ? '결제창을 여는 중…' : `${P.won(pr.amount)} ${REVIEW ? '테스트 결제하기' : '결제하기'}`;
+    $('payBtn').disabled = !PAID || busy || !$('refundOk').checked || !parseContact($('contact').value);
+    $('payBtn').textContent = !PAID ? '유료 이용권은 곧 열려요' : busy ? '결제창을 여는 중…' : `${P.won(pr.amount)} 결제하기`;
   }
   $('refundOk').onchange = sync; $('contact').oninput = sync; sync();
-
-  function loadSdk(){ return new Promise((ok, no) => { if (window.TossPayments) return ok();
-    const s = document.createElement('script'); s.src = P.SDK; s.onload = () => window.TossPayments ? ok() : no(new Error('sdk')); s.onerror = () => no(new Error('sdk')); document.head.appendChild(s); }); }
-  (async () => {
-    try {
-      await loadSdk();
-      const toss = window.TossPayments(P.CLIENT_KEY);
-      if (WINDOW_MODE) {   // API 개별 연동 키(test_ck_/live_ck_): 토스 표준 결제창(카드)
-        payWin = toss.payment({ customerKey: window.TossPayments.ANONYMOUS || 'ANONYMOUS' });
-        $('pmNote').hidden = false; if (P.TEST_MODE) $('pmTestTip').hidden = false;
-      } else {             // 결제위젯 연동 키(test_gck_/live_gck_)
-        widgets = toss.widgets({ customerKey: window.TossPayments.ANONYMOUS || 'ANONYMOUS' });
-        await widgets.setAmount({ currency: 'KRW', value: pr.amount });
-        const [, agreement] = await Promise.all([
-          widgets.renderPaymentMethods({ selector: '#payment-method', variantKey: 'DEFAULT' }),
-          widgets.renderAgreement({ selector: '#agreement', variantKey: 'AGREEMENT' })
-        ]);
-        if (agreement && agreement.on) agreement.on('agreementStatusChange', s => { termsOk = !!(s && s.agreedRequiredTerms); sync(); });
-      }
-      ready = true; $('sdkMsg').className = 'msg'; $('sdkMsg').textContent = ''; sync();
-    } catch (e) {
-      $('sdkMsg').className = 'msg err';
-      $('sdkMsg').textContent = '결제 수단을 불러오지 못했어요. 새로고침하거나 잠시 후 다시 시도해 주세요. 문제가 계속되면 고객문의로 알려 주세요.';
-    }
-  })();
 
   /* v55 예측 맞히기 시즌 보상 '리포트 이용권'(단지 리포트·청약 당첨 플랜 1건) — 카카오 간편 로그인 회원만, 유료가 열린 뒤에만 */
   (function voucher(){
     const api = (window.JDJ_AGENTS && JDJ_AGENTS.api) || ''; let s = ''; try { s = (JSON.parse(localStorage.getItem('jdj_auth') || 'null') || {}).s || ''; } catch (e) {}
-    if (!PAID || REVIEW || !api || !s || ['single', 'cy'].indexOf(plan) < 0) return;
+    if (!PAID || !api || !s || ['single', 'cy'].indexOf(plan) < 0) return;
     const call = (action, body) => fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, s }, body || {})) }).then(r => r.json());
     call('quizMine').then(j => {
       if (!j || !j.ok || !(j.vouchers > 0)) return;
@@ -187,25 +149,12 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     const ct = parseContact($('contact').value);
     busy = true; sync(); err('');
     try {
-      const o = REVIEW   // 심사용: 서버(판매 잠금)에 주문을 만들지 않고 테스트 주문번호로 결제창만 염 — 승인(confirm)도 하지 않으므로 청구 없음
-        ? { orderId: P.REVIEW_PREFIX + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 8).toUpperCase(), orderName: ((window.JDJ_SITE && JDJ_SITE.SITE_NAME) || '집예보') + ' ' + pr.name + ' (테스트)', amount: pr.amount }
-        : await P.post('createOrder', { product: plan, keys, contact: $('contact').value.trim(), agree: $('refundOk').checked });
-      if (!WINDOW_MODE && o.amount !== pr.amount) await widgets.setAmount({ currency: 'KRW', value: o.amount });   // 금액은 서버 기준
-      const base = location.origin + P.ROOT;
-      const req = { orderId: o.orderId, orderName: P.prodName(o.orderName), successUrl: base + 'success/', failUrl: base + 'fail/' };
-      if (ct.email) req.customerEmail = ct.email; else req.customerMobilePhone = ct.phone;
-      if (WINDOW_MODE) {
-        const pm = (document.querySelector('input[name=pm]:checked') || {}).value || 'CARD';
-        const r2 = Object.assign({ amount: { currency: 'KRW', value: o.amount } }, req);
-        if (pm === 'TOSSPAY') Object.assign(r2, { method: 'CARD', card: { flowMode: 'DIRECT', easyPay: 'TOSSPAY' } });
-        else if (pm === 'TRANSFER') Object.assign(r2, { method: 'TRANSFER' });
-        else Object.assign(r2, { method: 'CARD', card: { flowMode: 'DEFAULT' } });
-        await payWin.requestPayment(r2);
-      }
-      else await widgets.requestPayment(req);
+      const o = await P.post('createOrder', { product: plan, keys, contact: $('contact').value.trim(), agree: $('refundOk').checked });
+      const base = location.origin + P.ROOT;   // 금액·주문번호는 서버 기준
+      await P.open(o, { back: base + 'success/', fail: base + 'fail/', email: ct.email || '', phone: ct.phone || '' });
     } catch (x) {
       busy = false; sync();
-      if (x && x.code === 'USER_CANCEL') err('결제를 취소했어요. 다시 결제하려면 [결제하기]를 눌러 주세요.');
+      if (x && x.code === 'user_cancel') err('결제를 취소했어요. 다시 결제하려면 [결제하기]를 눌러 주세요.');
       else err((x && x.message) || '결제를 시작하지 못했어요.');
     }
   };

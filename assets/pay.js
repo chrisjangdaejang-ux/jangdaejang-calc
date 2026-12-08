@@ -1,24 +1,29 @@
-/* 장대장 프리미엄 리포트 결제 — 공용 설정·도우미 (premium/ 아래 모든 페이지에서 사용)
+/* 집예보 유료 상품 결제 — 공용 설정·도우미 (premium/ 아래 모든 페이지와 하트·지킴이·충전·이용권 결제 화면에서 사용)
    ─────────────────────────────────────────────────────────────
-   ★ 심사 후 실제 결제로 바꿀 때 고칠 곳은 이 파일 맨 위 두 줄뿐이에요.
-     - TEST_MODE  : true 이면 화면 위에 '테스트 결제 · 실제 청구 없음' 배지를 보여 줘요. 실제 결제 시작 때 false.
-     - CLIENT_KEY : 토스페이먼츠 클라이언트 키(공개되어도 되는 값). API 개별 연동 키(test_ck_/live_ck_)면 결제창, 결제위젯 키(gck)면 위젯으로 동작해요.
-       (시크릿 키는 절대 여기에 넣지 마세요. 시크릿 키는 Apps Script 스크립트 속성 TOSS_SECRET_KEY 에만 넣습니다.)
+   ★ 결제대행사(PG)는 NHN KCP 하나만 써요(대표 결정 2026-12-08 12:40 — 다른 결제대행사는 쓰지 않음). 리포트·광고·제휴·하트·충전 모두 같은 길.
+     - PG        : 결제대행사 이름(화면·바닥글 표기와 같게).
+     - PG_READY  : NHN KCP 결제창 연결이 끝났는지. 연결 전(false)에는 JDJ_PAY.open() 이 늘 '준비 중' 안내로 끝나요(결제창·청구 없음).
+     - TEST_MODE : true 이면 화면 위에 '테스트 결제 · 실제 청구 없음' 배지를 보여 줘요. 실제 결제 시작 때 false.
+     실제 판매는 assets/config.js PAID_OPEN 과 서버 tools/agent-backend.gs PAID_OPEN 이 둘 다 켜져야 해요(지금은 둘 다 false).
+     KCP 사이트 코드·인증서 같은 비밀값은 이 파일에 넣지 않아요(서버 스크립트 속성에만).
    서버 주소는 assets/agents.js 의 Apps Script 웹 앱 주소(API)를 그대로 써요.
    가격은 화면 표시용이고, 실제 결제 금액은 서버(tools/agent-backend.gs 의 PRICE)가 정하고 대조해요.
    ───────────────────────────────────────────────────────────── */
 (function () {
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const TEST_MODE = true;
-  const CLIENT_KEY = 'test_ck_c19yZcdqn4Yd7M7K7kjT1xjJfvDXxM9SP5';   // API 개별 연동 키(결제창). 결제위젯 키(gck)로 바꾸면 위젯 방식으로 자동 전환
+  const PG = 'NHN KCP', PG_READY = false;   // NHN KCP 결제창 연결 전 — 연결하는 날 open() 안을 채우고 true 로
 
   const ROOT = JB.SITE + 'premium/';
   const P = window.JDJ_PAY = {
-    TEST_MODE, CLIENT_KEY, ROOT,
-    /* 심사용 테스트 결제(assets/config.js PAY_REVIEW): 테스트 키(test_)일 때만 켜짐 — 실제 키면 항상 false(실제 결제는 PAID_OPEN 잠금을 따름) */
-    review() { return TEST_MODE && /^test_/.test(CLIENT_KEY) && !!(window.JDJ_SITE && window.JDJ_SITE.PAY_REVIEW) && !(window.JDJ_SITE && window.JDJ_SITE.PAID_OPEN); },
-    REVIEW_PREFIX: 'REVIEW-',
-    SDK: 'https://js.tosspayments.com/v2/standard',
+    TEST_MODE, PG, PG_READY, ROOT,
+    /* 결제창 열기 — 모든 상품이 이 한 곳만 불러요(상품별로 다른 결제대행사로 나누지 않음).
+       o: 서버가 만든 주문 { orderId, orderName, amount } · opt: { back(돌아올 주소), fail(실패 주소), email, phone }
+       NHN KCP 결제창 연결 전에는 외부 스크립트를 부르지 않고 '준비 중' 오류로 끝나요(돈이 오가지 않음). */
+    async open(o, opt) {
+      const e = new Error('카드 결제(' + PG + ') 연결을 준비하고 있어요. 결제는 진행되지 않았어요.');
+      e.code = 'pg_not_ready'; throw e;
+    },
     DATA: JB.DATA + 'data/',
     PRODUCTS: {
       single: { name: '단지 리포트', amount: 9900, min: 1, max: 1, desc: '관심 단지 1곳' },

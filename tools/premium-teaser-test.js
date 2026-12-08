@@ -22,7 +22,7 @@ globalThis.JDJ_SITE = { PAID_OPEN: false, PAY_REVIEW: false };
 check('결제 닫힘 → 곧 열려요', T.html({}).includes('결제는 곧 열려요'));
 globalThis.JDJ_SITE = { PAID_OPEN: true, PAY_REVIEW: false };
 check('결제 열림 → 곧 열려요 없음', !T.html({}).includes('곧 열려요'));
-check('config: 지금은 결제 닫힘 + 심사용 결제', /PAID_OPEN:\s*false/.test(read('assets/config.js')) && /PAY_REVIEW:\s*true/.test(read('assets/config.js')));
+check('config: 지금은 결제 닫힘 + 예전 시험 결제창(PAY_REVIEW) 끔 — 결제대행사 NHN KCP 하나(12/8)', /PAID_OPEN:\s*false/.test(read('assets/config.js')) && /PAY_REVIEW:\s*false/.test(read('assets/config.js')));
 
 /* ② 화면 */
 const SCREENS = ['index.html', 'mine/index.html', 'map/index.html', 'buy/index.html', 'buy/report/index.html', 'villa/index.html', 'land/index.html', 'premium/index.html', 'about/index.html', 'all/index.html',
