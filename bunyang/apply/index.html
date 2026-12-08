@@ -165,7 +165,7 @@ h1{font-size:clamp(26px,6.5vw,34px);margin:8px 0 10px}
         <small>지금은 분양·재개발·빌라 화면부터 노출되고, 다른 화면은 순차적으로 열려요.</small></div>
       <div class="g" style="margin-top:12px">
         <div class="f"><label for="start">희망 시작일 <i>*</i></label><input id="start" type="date" required></div>
-        <div class="f"><label for="end">희망 종료일 <i>*</i></label><input id="end" type="date" required><small>한 번에 최대 90일(시작일·종료일 포함) · 자동 연장 없음</small></div>
+        <div class="f"><label for="end">희망 종료일 <i>*</i></label><input id="end" type="date" required><small>한 번에 최대 12주(84일, 시작일·종료일 포함) · 자동 연장 없음</small></div>
       </div>
     </div>
 
@@ -233,7 +233,7 @@ function check() {
   if (!$('start').value || !$('end').value) return ['start', '희망 기간을 골라 주세요.'];
   if ($('start').value < ymd(new Date())) return ['start', '희망 시작일은 오늘 이후로 골라 주세요.'];
   if ($('end').value < $('start').value) return ['end', '희망 종료일은 시작일 이후로 골라 주세요.'];
-  if (Math.round((new Date($('end').value) - new Date($('start').value)) / 86400000) + 1 > 90) return ['end', '노출 기간은 한 번에 최대 90일(시작일·종료일 포함)까지 신청할 수 있어요.'];
+  if (Math.round((new Date($('end').value) - new Date($('start').value)) / 86400000) + 1 > 84) return ['end', '노출 기간은 한 번에 최대 12주(84일, 시작일·종료일 포함)까지 신청할 수 있어요.'];
   const house = HOUSING.includes($('kind').value);
   if (!$('dev').value.trim()) return ['dev', '사업주체(시행사)를 입력해 주세요.'];
   if (house && !$('bld').value.trim()) return ['bld', '시공사를 입력해 주세요.'];
