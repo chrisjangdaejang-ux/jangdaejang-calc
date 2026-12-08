@@ -1012,6 +1012,10 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         }
         const hd = ST._heard ? ST._heard + ' ' : ''; delete ST._heard;   // 알아들은 조건 한 줄(guide-core heard — 비서톡 연속 상담 #239)
         bot(hd + pre + nx.q.t + (sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : ''), { quick: nx.quick.map(x => [String(x[0]), x[1]]), why: why || undefined });
+      } else if (C().houseAsk && C().houseAsk(ST, D, Q)) {
+        /* 집 여러 채(houses)는 양식 칸이라 말풍선 단추로 못 받음 — '계산했어요'로 끝내지 않고 한 집씩 직접 묻기(engine #239 J05). 다음 답은 이어지는 주제(asst-topics order)가 받음 */
+        const ha = C().houseAsk(ST, D, Q); ST.asked = null; ST.done = true; LASTSC = { sc: sc.id, a: Object.assign({}, ST.a) };
+        bot(ha.t, { quick: ha.quick, why: (C().whyAsk ? C().whyAsk(ha.key, a, EW, sc.id) : '') || undefined });
       } else {
         ST.asked = null; ST.done = true;
         bot(card ? (sc.expert ? '말씀하신 조건으로 계산했어요. 세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요. 다른 고민도 편하게 적어 주세요.' : '말씀하신 조건으로 계산했어요. 더 궁금한 점이나 다른 고민도 편하게 적어 주세요.') : '이 고민은 양식으로 넣으시면 정확히 계산해 드려요.');
@@ -1205,6 +1209,11 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 이어지는 상담 주제 카드(engine #239 — 대표 12/8 13:59 '비서톡 최우선'): 분양 카드+내 현금·전월세 이자·상가·건물 수익률·땅에 건축·분담금·재개발 권리·은퇴 자금·공급·
          실거래 신고/취소·등기부·보증보험·비교 리포트, 그리고 앞에서 말한 조건을 기억해 짧은 다음 말('공실 두 달 가정'·'대출 4억이면?')을 같은 주제로 이어 계산(assets/asst-topics.js, 비용 0원).
          숫자는 사용자 말·카드 값·법령 기준만, 자료가 없으면 없다고 + 대안 화면. 시험: tools/assistant-eval/journey.js(20개 상황 60 발화) */
+      /* 여러 채 정리 순서를 묻는 중 '2015년 6억에 사서 지금 15억, 살고 있어요' → 그 집을 받아 두고(다시 묻지 않음) 두 채가 되면 순서별 양도세 계산(guide-core houseIn — engine #239 J05) */
+      if (t && qv === undefined && (!ST || !ST.id || ST.done) && C().houseIn) {
+        const HI = C().houseIn(t, ctx, LASTSC, TPEND, todayKst());
+        if (HI) { ST = HI.st; if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region; ST.a.mlist.forEach(h => { if (h.region && h.region.code && !h.region.sd) h.region = regionOf(IX, h.region.code) || h.region; }); TPEND = null; await think(D, IX); save(); paint(); return; }
+      }
       if (t && qv === undefined && (!ST || !ST.id || ST.done) && root.JDJ_ATOPIC) {
         const AT = root.JDJ_ATOPIC, r0 = C().classify(t, D, ctx);
         const RENTE = { loadRent: c => getJ('rent' + c, DATA + 'rent/' + c + '.json'), jeonse: root.JDJ_ACARD && root.JDJ_ACARD.jeonse };

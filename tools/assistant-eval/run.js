@@ -198,6 +198,11 @@ async function converse(texts, E, cardLog) {
         }
       }
     }
+    /* ⓪-4 여러 채 정리 순서를 묻는 중 집 한 채 문장 → 받아 두고 두 채면 계산(화면 guide.js 와 같은 순서 — guide-core houseIn, #239 J05) */
+    if ((!ST || ST.done) && G.houseIn) {
+      const HI = G.houseIn(t, ctx, rec.lastSc || null, rec.tp || null, TODAY);
+      if (HI) { ST = HI.st; ST._hin = 1; rec.tp = null; rec.routes.push('house_in'); if (!rec.route) rec.route = 'house_in'; }
+    }
     /* ⓪-5 이어지는 상담 주제 카드(화면 guide.js 와 같은 순서 — 생활 다음, 혼합 경로보다 먼저): assets/asst-topics.js — 분양 카드+현금·전월세 이자·상가·건물·땅·분담금·재개발 권리·은퇴·공급·실거래 신고/취소·비교 리포트, 앞 조건 이어 받기 */
     if (!ST || ST.done) {
       const r0 = G.classify(t, D, ctx);
@@ -230,7 +235,8 @@ async function converse(texts, E, cardLog) {
     }
     /* ② 규칙 길잡이 */
     const mem = { m: {}, from: {} };
-    if (ST && !ST.done && ST.asked) {
+    if (ST && ST._hin) delete ST._hin;   // 집 한 채를 받아 바로 계산(⓪-4)
+    else if (ST && !ST.done && ST.asked) {
       const r = G.chatAnswer(ST, t, D, ctx);
       if (r.ok && G.heard) ST._heard = G.heard(t, ctx);   // 화면 guide.js 와 같게 — 알아들은 조건 한 줄
       if (r.switched) ST = G.chatStart(t, D, ctx, mem);
@@ -305,6 +311,10 @@ async function converse(texts, E, cardLog) {
       bm({ card: { head: card.head } });
     }
     if (nx) { rec.asks.push(nx.key); rec.askN++; if ((nx.quick || []).length || (nx.q && (/choice|yesno|yn/.test(nx.q.type || '') || (nx.q.opts || []).length))) rec.quick++; bm({ t: nx.q && nx.q.t || '' }); push((ST._heard ? (ST._heard + ' ') : '') + (delete ST._heard, '') + (nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '') + (GUIDE_GIFTEXP && sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : '')); ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0 }; }
+    else if (G.houseAsk && G.houseAsk(ST, D, Q)) {   // 화면 guide.js 와 같게 — 집 여러 채는 한 집씩 직접 묻기(#239 J05)
+      const ha = G.houseAsk(ST, D, Q); ST.asked = null; ST.done = true; rec.lastSc = { sc: sc.id, a: Object.assign({}, ST.a) }; rec.tp = null;
+      push(ha.t + (G.whyAsk ? ' ' + G.whyAsk(ha.key, ST.a || {}, E, sc.id) : '')); rec.asks.push(ha.key); rec.askN++; if ((ha.quick || []).length) rec.quick++; bm({ t: ha.t });
+    }
     else { ST.asked = null; ST.done = true; if (sc.expert && card) push('세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요.'); }
   }
   return rec;

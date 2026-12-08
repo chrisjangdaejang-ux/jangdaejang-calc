@@ -430,6 +430,44 @@
     else if (q.type === 'sido') quick = [['서울특별시', '서울'], ['경기도', '경기'], ['인천광역시', '인천']];
     return { key: k, q, quick: quick.concat(q.opt || q.def != null || q.type === 'yesno3' ? skipB : []) };
   }
+  /** 집 여러 채(houses 칸)는 말풍선 단추로 못 받아 chatNext 가 건너뛰어요 — 대신 '한 집씩 문장으로' 직접 묻는 말(비서톡 연속 상담 engine #239 J05·#241).
+      규칙 카드만 보여 주고 '계산했어요'로 끝내지 않게. 이미 두 채 이상 받았거나 정확히 계산됐으면 null. */
+  function houseAsk(st, D, Q) {
+    const sc = D.sc.find(x => x.id === st.id); if (!sc || (Q && Q.exact)) return null;
+    const k = (sc.ask || []).find(x => D.q[x] && D.q[x].type === 'houses' && (!Q || (Q.need || []).indexOf(x) >= 0) && !(Array.isArray(st.a[x]) && st.a[x].length >= 2));
+    if (!k) return null;
+    const L = Array.isArray(st.a[k]) ? st.a[k] : [];
+    if (L.length === 1) return { key: k, got: 1, t: `${houseLine(L[0])} — 받았어요. 다른 집도 산 때·산 가격·지금 시세와, 사는 집인지 알려 주시겠어요?`, quick: [['~B집 2020년 8억에 샀고 지금 9억, 세 줬어요', '예: 다른 집 조건 적기']] };
+    return { key: k, t: '먼저 한 집만이라도 산 때·산 가격·지금 시세와, 지금 살고 있는 집인지 알려 주시겠어요?',
+      quick: [['~A집 2015년 6억에 사서 지금 15억, 살고 있어요', '예: 한 집 조건 적기']] };
+  }
+  /** 받은 집 한 줄: 'A집: 2015년 6억 원에 삼 → 지금 15억 원 · 사는 집(산 달은 7월로 봤어요)' */
+  function houseLine(h) {
+    const [y, m] = String(h.acq || '').split('-');
+    return `${h.name || 'A'}집: ${y}년${h.mGuess ? '' : ' ' + (+m) + '월'} ${won(h.acqp)}에 삼 → 지금 ${won(h.price)} · ${h.live ? '사는 집' : h.rented ? '세 준 집' : '거주 여부 모름'}${h.mGuess ? '(산 달은 7월로 봤어요)' : ''}`;
+  }
+  /** 여러 채 정리 순서를 묻는 중(앞 계산 multi_order 또는 이어지는 주제 order)에 '2015년 6억에 사서 지금 15억, 살고 있어요' 같은 집 한 채 문장 → 다음 길잡이 상태
+      (engine #239 J05 — 받은 집은 다시 묻지 않고, 두 채가 되면 같은 엔진 S.multiOrder 로 순서별 양도세 계산). 집 문장이 아니면 null */
+  function houseIn(t, ctx, last, pend, today) {
+    t = String(t || '');
+    const onOrder = (last && last.sc === 'multi_order') || (pend && pend.topic === 'order');
+    if (!onOrder) return null;
+    const ym = /((?:19|20)\d{2})\s*년(?:\s*(\d{1,2})\s*월)?/.exec(t) || /\b((?:19|20)\d{2})[.\-/](\d{1,2})\b/.exec(t);
+    if (!ym) return null;
+    const cut = t.search(/(지금|현재|시세|요즘)/); if (cut < 0) return null;
+    const m1 = moneys(t.slice(0, cut).replace(ym[0], ' ')), m2 = moneys(t.slice(cut));
+    if (!m1.length || !m2.length) return null;
+    const y = +ym[1], mo = ym[2] ? Math.min(12, Math.max(1, +ym[2])) : 7, acq = `${y}-${String(mo).padStart(2, '0')}-01`;
+    const rented = /(임대|세\s*(를\s*)?(줬|주고|준)|세입자|전세\s*(놓|줬)|월세\s*(놓|줬))/.test(t), live = !rented && /(살고|살아요|거주|실거주|들어가\s*살|사는\s*집)/.test(t) && !/안\s*살/.test(t);
+    const prev = last && last.sc === 'multi_order' && last.a && Array.isArray(last.a.mlist) ? last.a.mlist.filter(h => h && h.acq) : [];
+    const name = (/^\s*([ABCabc])\s*집/.exec(t) || [])[1];
+    const h = { name: name ? name.toUpperCase() : 'ABC'[prev.length % 3], acq, acqp: m1[0].v, price: m2[0].v, live: live ? 1 : 0, rented: rented ? 1 : 0, mGuess: ym[2] ? 0 : 1 };
+    if (live && today) h.rm = Math.max(0, Math.floor(diffD(acq, today) / 30.4375));
+    try { const sl = extract(t, ctx); if (sl.region && sl.region.code) h.region = sl.region; } catch (e) {}
+    const mlist = prev.filter(x => x.name !== h.name).concat([h]).slice(-3);
+    const a = Object.assign({}, (last && last.sc === 'multi_order' && last.a) || {}, { mlist, _houses: Math.max(2, mlist.length) });
+    return { st: { id: 'multi_order', a, from: { mlist: '대화' }, skip: [], tries: 0 }, house: h };
+  }
   /** 답 문장 하나 읽기 → {ok(알아들음), switched(새 고민으로 바뀜)} · st 를 고침 */
   function chatAnswer(st, text, D, ctx, quickVal) {
     const t = String(text || '').trim(), flat = t.replace(/\s/g, ''), sc = D.sc.find(x => x.id === st.id);
@@ -817,6 +855,8 @@
     return {
       head: `${C.best.sales.map(s => s.name).join(' → ')} 순서로 팔 때 양도세 합계가 가장 적어요(${wonW(C.best.total)})`,
       nums, table: { head: ['순서', '양도세 합계', '집별'], rows },
+      /* 지역을 모르는 집 가정은 대화 카드에도 보이게(miniCard 는 ex 만 그림 — 숨은 가정으로 금액이 답처럼 보이지 않게, #239 J05) */
+      ex: L.slice(0, 3).some(h => !h.region && h.adj == null) ? '지역을 알려 주시지 않은 집은 조정대상지역이 아닌 것으로 계산했어요. 강남·서초·송파·용산처럼 조정대상지역이면 중과로 세금이 크게 늘어요 — 지역을 알려 주시면 다시 계산해요.' : undefined,
       warn: (C.reason || []).slice(1, 3).map(yo).concat(['첫 매도를 다음 달로, 그 뒤 1년 간격으로 판다고 보고 지금 시세 그대로 계산했어요. 같은 해에 두 채를 팔면 합산돼 세금이 늘 수 있어요.']),
       note: `넣은 집 ${houses.length}채 · 첫 매도 ${ko(start)} · 1년 간격`,
       src: ['cgt_law', 'cgt104', 'comp']
@@ -1416,7 +1456,7 @@
     return { ex: '지역을 모르셔서 네 지역 기준을 모두 보여 드려요', need: ['szone'], head: `보증금 ${won(+a.dep)}이 최우선변제를 받는 지역: ${Object.keys(SMALL).filter(k => a.dep <= SMALL[k][0]).map(k => SMALL[k][2].split('(')[0].split('·')[0]).join(', ') || '없어요'}`,
       nums: Object.keys(SMALL).map(k => ({ k: SMALL[k][2], v: a.dep <= SMALL[k][0] ? `대상 · ${won(SMALL[k][1])}까지` : '대상 아님', s: `보증금 ${won(SMALL[k][0])} 이하` })), warn: ['전입신고와 확정일자는 잔금 날 같은 날 하세요.'], src: ['lhd11', 'lh3'] };
   };
-  Q.multiOrder = (a, E) => (a._houses >= 2 || /다주택|여러채/.test(a._raw || '')) ? { ex: '집별 취득일·가격을 넣기 전이라 규칙만 먼저 보여 드려요', need: ['mlist'],
+  Q.multiOrder = (a, E) => (a._houses >= 2 || /다주택|여러채/.test(a._raw || '')) && !(Array.isArray(a.mlist) && a.mlist.length === 1) ? {   // 한 채를 받은 뒤엔 규칙 카드를 다시 보여 주지 않음(같은 내용 반복 금지 — houseAsk 가 받은 집 한 줄 + 다음 집 질문) ex: '집별 취득일·가격을 넣기 전이라 규칙만 먼저 보여 드려요', need: ['mlist'],
     head: '조정대상지역 집을 다주택 상태에서 팔면 양도세가 무거워져요 — 파는 순서가 세금을 바꿔요',
     nums: [{ k: '2주택 중과', v: '기본세율 + 20%p', s: '조정대상지역 주택 · 장기보유특별공제 없음' }, { k: '3주택 이상 중과', v: '기본세율 + 30%p', s: '2022.5.10~2026.5.9 한시 배제는 끝났어요' }, { k: '마지막 한 채', v: '1세대 1주택 비과세 가능', s: '보유·거주 2년 · 12억 원 넘는 부분만 과세' }],
     warn: ['집마다 취득일·산 값·지금 시세를 넣으면 순서별 세금 비교표를 만들어 드려요.'], src: ['cgt104', 'cgt_law'] } : null;
@@ -1858,7 +1898,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
