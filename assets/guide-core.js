@@ -262,7 +262,10 @@
     if (M.cash != null && !put('cash', M.cash)) put('price', M.cash) || put('amt', M.cash);
     if (M.dep != null && !put('dep', M.dep)) put('amt', M.dep) || put('cash', M.dep);
     /* 시세를 공시가격으로 쓰지 않아요(종부세는 공시가격 — 300문항 채점 12/5: '시세 25억'을 공시 25억으로 계산했음) */
-    if (M.price != null) put('price', M.price) || put('salep', M.price) || put('value', M.price) || put('amt', M.price) || put('newprice', M.price) || (!/(시세|매매가|실거래|호가|시가)/.test(sl.raw || '') && put('pub', M.price)) || put('dep', M.price) || put('cash', M.price);
+    /* 예산 고민에서 '8억은 집값이고 현금은 3억이야'처럼 집값과 현금을 함께(또는 '집값'이라고 분명히) 말하면 집값은 살 집 가격(tprice) —
+       현금 칸으로 넘기지 않아요(engine #174·#242: 집값 8억을 현금 8억으로 덮어써 최대 13억을 보여 주던 것) */
+    if (M.price != null && (sc.id === 'budget' || (sc.id === 'buy_when' && !has('price'))) && (M.cash != null || /(집값|매매가|주택가격|아파트값|짜리)/.test(sl.raw || ''))) { a.tprice = M.price; from.tprice = F; }
+    else if (M.price != null) put('price', M.price) || put('salep', M.price) || put('value', M.price) || put('amt', M.price) || put('newprice', M.price) || (!/(시세|매매가|실거래|호가|시가)/.test(sl.raw || '') && put('pub', M.price)) || put('dep', M.price) || put('cash', M.price);
     if (sl.region) put('region', sl.region) || put('work', sl.region);
     if (sl.sido) put('csido', sl.sido);
     if (sl.date) (/(새집|신규|잔금|새아파트)/.test(sl.raw || '') ? ['newd', 'mdate', 'acq', 'end', 'regd'] : ['acq', 'end', 'mdate', 'newd', 'regd']).some(k => put(k, sl.date));
@@ -390,6 +393,7 @@
      흐름: chatStart(첫 문장) → [UI: 카드 계산 quick / findHome] → chatNext(다음 질문 하나) → 사용자 답 → chatAnswer → … */
   const SKIP_RX = /(몰라|모르겠|상관\s*없|아무거나|패스|건너|넘어가|글쎄|생각\s*안\s*해|없어요\s*$|잘\s*모름)/;
   const YES_RX = /^(네|예|응|어|맞아|맞아요|그래|그렇|있어|있어요|받을|받아야|필요|좋아|원해)/, NO_RX = /^(아니|아뇨|없어|없어요|안\s|안해|필요\s*없|싫어|괜찮아)/;
+  const RECAP_RX = /(다시(한번|한번만)?(알려|계산|보여|정리|말해|얘기|설명)|정리해(줘|주세요|줄래)|(그래서|결국|그럼)(얼마|필요한돈|내가필요한)|필요한돈(이|은)?(얼마|다시)|총(얼마|정리))/;
   const PRICE_K = ['price', 'cash', 'salep', 'acqp', 'value', 'amt', 'newprice', 'dep', 'pub', 'kb', 'wdep'];
   function chatStart(text, D, ctx, mem) {
     const r = classify(text, D, ctx);
@@ -523,6 +527,8 @@
       }
       if (sig(st.a) !== before) return { ok: true };
     }
+    /* '필요한 돈을 다시 알려줘'·'다시 계산해 줘' = 지금 고민을 받은 조건으로 다시 보여 달라는 말(engine #174·#242 — 새 질문으로 보고 '잠시 두고' 공통 안내로 돌아가던 것) */
+    if (sc && RECAP_RX.test(flat)) return { ok: true, recap: true };
     const r = classify(t, D, ctx);
     if (r.top && r.top.score >= 5 && (!sc || r.top.id !== sc.id)) return { ok: false, switched: r.top.id };
     /* 끝났거나 묻는 질문이 없으면 같은 고민도 새로 시작 · 묻는 중이라도 같은 고민을 뚜렷하게 다시 물으면 새로 시작(대표 실사용 12/4 18:34 '잘 모르겠어요' 반복) */
@@ -1031,6 +1037,19 @@
     const P = L.maxPrice(c), n = P ? L.need(P, c) : null;
     return { g, own, c, P, n };
   }
+  /** 살 집 가격(tprice)을 말했을 때: 그 집에 필요한 현금(집값 − 규칙상 대출 + 취득세·중개보수·기타 비용)과 가진 돈 비교(engine #174·#242).
+      '집값 − 현금' 차액을 빌릴 수 있는 돈으로 쓰지 않아요 — 대출은 담보 비율·소득 규칙(loan-core need)으로만 */
+  function tgtOf(a, E, B) {
+    const P = +a.tprice; if (!(P > 0) || !B || !B.c) return null;
+    const n = E.L.need(P, B.c), cash = +a.cash || 0, gap = cash - Math.ceil(n.need), BY = { LTV: '담보 비율(LTV)', DSR: '소득 기준(DSR)', CAP: '가격대별 최대 금액', DTI: '소득 기준(DTI)', BAN: '대출 금지 규칙' };
+    return { P, n, gap,
+      head: `${won(P)} 집이면 내 돈 ${won(Math.ceil(n.need))}이 필요해요 — 가진 돈 ${won(cash)}이면 ${gap >= 0 ? won(gap) + ' 남아요' : won(-gap) + ' 모자라요'}`,
+      nums: [
+        { k: `${won(P)} 집에 필요한 내 돈`, v: won(Math.ceil(n.need)), s: '집값 − 대출 + 취득세·중개보수·기타 비용' },
+        { k: '그 집 대출(규칙상 최대)', v: won(Math.floor(n.loan.L)), s: `${BY[n.loan.by] || ''}이 한도를 정해요 · 은행 심사에서 줄 수 있어요` },
+        { k: '가진 돈과 비교', v: gap >= 0 ? `${won(gap)} 남음` : `${won(-gap)} 모자람`, s: `가진 돈 ${won(cash)} 기준 · 집값 − 현금 ${won(Math.max(0, P - cash))}을 모두 빌릴 수 있다는 뜻은 아니에요` }
+      ] };
+  }
   /* ⑥ 매수 시기 */
   S.buyWhen = (a, E) => {
     const miss = need(a, ['region', 'cash', 'income', 'own']); if (miss.length) return { need: miss };
@@ -1065,15 +1084,15 @@
     const miss = need(a, ['cash', 'income', 'own']); if (miss.length) return { need: miss };
     const B = budgetCalc(a, E, +a.cash);
     if (!B.P) return { head: '지금 조건으로는 대출 한도가 나오지 않아요', nums: [], warn: ['보유 주택 수·지역 규제 때문에 주택담보대출이 막힌 경우예요. 대출 한도 계산기에서 조건을 바꿔 보세요.'], src: ['loan'] };
-    const n = B.n, pay = E.L.monthly(n.loan.L, B.c.rate, B.c.term);
+    const n = B.n, pay = E.L.monthly(n.loan.L, B.c.rate, B.c.term), TG = tgtOf(a, E, B);
     return {
-      head: `${regTxt(a)} 기준으로 최대 ${won(B.P)}짜리 집까지 살 수 있어요`,
-      nums: [
+      head: TG ? TG.head : `${regTxt(a)} 기준으로 최대 ${won(B.P)}짜리 집까지 살 수 있어요`,
+      nums: (TG ? TG.nums : []).concat([
         { k: '최대 집값', v: won(B.P), s: '가진 돈 + 대출 − 취득세·중개보수·기타 비용' },
         { k: '그때 대출', v: won(n.loan.L), s: `${{ LTV: '담보 비율(LTV)', DSR: '소득 기준(DSR)', CAP: '가격대별 최대 금액', DTI: '소득 기준(DTI)' }[n.loan.by] || ''}이 한도를 정해요` },
         { k: '매달 갚을 돈', v: won(Math.round(pay)), s: `${B.c.term}년 원리금 균등 · 금리 연 ${B.c.rate}%${a.lrate > 0 ? '' : '(가정)'}` },
         { k: '취득세·중개보수', v: won(Math.round(n.cost.acq - n.cost.relief + n.cost.edu + n.cost.farm + n.cost.broker)), s: `기타 비용(이사·등기·수리) ${won(B.c.etc)}은 따로 넣었어요` }
-      ],
+      ]),
       warn: ['계약 전 은행 심사에서 신용·다른 대출에 따라 한도가 줄 수 있어요.', '집값을 꽉 채우면 금리가 오를 때 매달 부담이 커져요. 매달 갚을 돈을 먼저 정해 보세요.'],
       note: `${ownName[B.own]} · 가진 돈 ${won(+a.cash)} · 연 소득 ${won(+a.income)}${a.debt ? ` · 다른 대출 원리금 ${won(+a.debt)}/년` : ''} · ${GNAME[B.g]}`,
       src: ['fsc_dsr', 'loan', 'acq11']
@@ -1404,10 +1423,11 @@
     if (!(a.cash > 0)) { const P = priceOrExample(a, E); return P ? Q.loanLimit(a, E) : null; }
     const noInc = !(a.income > 0), B = budgetCalc(Object.assign({}, a, { own: a.own || 'none', income: noInc ? 1e7 : a.income }), E, +a.cash);
     if (!B.P) return null;
+    const TG = tgtOf(a, E, B);
     return { ex: [noInc ? '연 소득을 넣기 전이라 소득 기준(DSR)을 빼고 계산한 최대예요' : '', a.region ? '' : '지역을 고르기 전이라 수도권 비규제지역 기준이에요', a.own ? '' : '무주택으로 가정'].filter(Boolean).join(' · '), need: [noInc ? 'income' : '', a.region ? '' : 'region'].filter(Boolean),
-      head: `가진 돈 ${won(+a.cash)}이면 ${noInc ? '대출 규칙상 ' : ''}최대 ${won(B.P)}짜리 집까지 볼 수 있어요`,
-      nums: [{ k: '최대 집값', v: won(B.P), s: '가진 돈 + 대출 − 취득세·중개보수·기타 비용' }, { k: '그때 대출', v: won(Math.floor(B.n.loan.L)), s: `담보 비율 ${pct(B.c.ltv)} · ${GNAME[B.g]}` }],
-      warn: ['연 소득을 넣으면 매달 갚을 수 있는 범위(DSR)까지 따져 다시 계산해 드려요.'], src: ['fsc_dsr', 'loan'] };
+      head: TG ? TG.head : `가진 돈 ${won(+a.cash)}이면 ${noInc ? '대출 규칙상 ' : ''}최대 ${won(B.P)}짜리 집까지 볼 수 있어요`,
+      nums: (TG ? TG.nums : []).concat([{ k: '최대 집값', v: won(B.P), s: '가진 돈 + 대출 − 취득세·중개보수·기타 비용' }, { k: '그때 대출', v: won(Math.floor(B.n.loan.L)), s: `담보 비율 ${pct(B.c.ltv)} · ${GNAME[B.g]}` }]),
+      warn: [noInc ? '연 소득을 넣으면 매달 갚을 수 있는 범위(DSR)까지 따져 다시 계산해 드려요.' : '지역·주택 수를 넣으면 대출 규칙을 맞춰 다시 계산해 드려요.'], src: ['fsc_dsr', 'loan'] };
   };
   Q.buyWhen = (a, E) => {
     const base = Q.budget(a, E) || null, ref = [];
@@ -1884,8 +1904,8 @@
     if (!c.skip) c.skip = []; if (!c.a) c.a = {}; if (!c.from) c.from = {};
     const sk0 = c.skip.length, before = key ? c.a[key] : undefined;
     let r; try { r = chatAnswer(c, text, D, ctx); } catch (e) { r = { ok: false }; }
-    let fit = false;
-    if (r && r.ok && key) {
+    let fit = !!(r && r.ok && (r.recap || (c.a.tprice != null && c.a.tprice !== (st.a || {}).tprice)));   // '8억짜리 집이면?' = 예산 고민에 살 집 값을 더한 답
+    if (!fit && r && r.ok && key) {
       if (c.asked.nf) fit = true;
       else {
         const v = c.a[key];
@@ -1895,6 +1915,8 @@
         if (fit && (ty === 'region' || ty === 'sido') && OTHER_Q_RX.test(String(text || '').replace(/\s/g, ''))) fit = false;
       }
     }
+    /* '권리산정 기준일을 아직 몰라'는 묻던 칸(빌라 가격대)을 건너뛰는 말이 아니라 새 걱정 — '몰라' 낱말만으로 넘기지 않아요(engine #174 C) */
+    if (fit && SKIP_RX.test(String(text || '').replace(/\s/g, '')) && /(권리\s*산정|기준일|입주권|분담금|조합원|혼인\s*신고)/.test(String(text || ''))) fit = false;
     return { r: r || { ok: false }, fit, key };
   }
   const GS_WHY = { load: '공시가격 자료를 지금 불러오지 못했어요(인터넷 연결이나 자료 서버 문제일 수 있어요). ', nodanji: '이 단지는 국토교통부 공동주택 공시가격 자료에서 짝을 찾지 못했어요(새로 지었거나 지번·이름이 달라 맞추지 못했을 수 있어요). ',

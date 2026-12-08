@@ -1062,7 +1062,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       PAT = Date.now();
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
-        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=1');
+        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=2');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
       }
