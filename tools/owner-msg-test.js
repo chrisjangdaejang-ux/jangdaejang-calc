@@ -1,4 +1,4 @@
-/* 대표 전용 첫 아침 톡(engine #132 댓글 7502281856 원고) 시험 — node tools/owner-msg-test.js
+/* 대표 전용 첫 아침 톡(engine #132 댓글 7534930842 원고) 시험 — node tools/owner-msg-test.js
    ① 원고 글자 완전 일치(정본 해시) ② 오늘 기록만 나눔(어제 이전 보존) ③ 한 번만 ④ 미리 보기 기기 아니면 안 보임 ⑤ XSS 안전 ⑥ 화면·알림 연결 */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -8,20 +8,20 @@ let bad = 0;
 const ok = (n, c) => { if (!c) { bad++; console.log('실패: ' + n); } else console.log('통과: ' + n); };
 
 const cfg = JSON.parse(R('assistant/owner-msg.json'));
-const H = '28abe7e35c9df0956226d071ff35c41228a134990ee482753c16a8925a701fc1';   // '--- 원고 시작 ---'~'--- 원고 끝 ---' 사이 글(마지막 줄바꿈 제외)의 sha256
-ok('원고 글자 완전 일치(정본 해시)', crypto.createHash('sha256').update(cfg.text).digest('hex') === H && cfg.text.length === 538);
-ok('첫 줄·끝 줄 그대로', cfg.text.startsWith('대표님, 좋은 아침이에요! ☀️\n12월 8일 화요일') && cfg.text.endsWith('함께 알아봐 드릴게요.'));
-ok('자료 모양·기간·출처', OM.valid(cfg) && cfg.id === 'owner-20261208-v1' && cfg.from === '2026-12-08' && cfg.to === '2026-12-08' && /7502281856/.test(cfg.src));
-ok('선택 단추 2개(라벨·질문)', JSON.stringify(cfg.choices.map(c => c[0])) === JSON.stringify(['반포 청약 조건 알아보기', '쌍문동 실거래 비교하기']) && cfg.choices.every(c => c[1] && c[1].length > 5));
+const EXPECTED = "좋은 아침이에요, 대표님! ☀️\n12월 9일 수요일, 오늘 접수하는 청약과 내년 전세시장에 영향을 줄 중요한 소식을 챙겨봤어요.\n\n**계양신도시 카이브 유보라, 무순위 366가구 접수**\nAC3블록 190가구 · AC4블록 176가구. 오늘 12월 9일 접수 일정이 잡혀 있어요. 신청 자격과 분양 조건은 공고별로 확인해야 해요.\n출처: 집예보 12월 9일 청약 자료.\n\n**내년 서울 갱신 전세계약 3만 4천여 건 만기**\n2027년 만기 예정 34,483건. 신규 보증금과의 격차 중앙값은 1억 7,250만 원이에요. 강남구 3,621건, 송파구 2,963건으로 집계됐어요. 내년 전세 재계약이나 이사를 준비한다면 미리 자금 계획을 점검해 보세요.\n출처: 12월 6일 연합뉴스 실거래 분석(비교 가능 11,481건).\n\n**송파구 헬리오시티와 파크리오, 전용 84㎡대는 얼마에 거래됐을까요?**\n헬리오시티 전용 84.98㎡ 28억 7천만 원(11월 25일·16층), 파크리오 전용 84.79㎡ 29억 4,700만 원(11월 26일·29층). 가격뿐 아니라 평형별 거래 흐름과 주변 환경도 함께 비교해 볼 수 있어요.\n출처: 집예보 자체 실거래 자료. 개별 거래 사례이며 현재 매물가격은 아니에요.";
+const CHOICES = [["청약 조건과 분양가격 알아보기","계양신도시 카이브 유보라 AC3블록과 AC4블록 무순위 청약 조건과 분양가격 비교해줘"],["내 관심 단지 전세가격 확인하기","내 관심 단지의 최근 전세가격과 내년 재계약 자금 계획 알아봐줘"],["두 아파트 실거래 비교하기","헬리오시티와 파크리오 전용 84㎡대 실거래 비교해줘"]];
+ok('원고 글자 완전 일치(정본)', cfg.text === EXPECTED);
+ok('자료 모양·기간·출처', OM.valid(cfg) && cfg.id === 'owner-20261209-v1' && cfg.from === '2026-12-09' && cfg.to === '2026-12-09' && cfg.src === "engine#132 comment 7534930842");
+ok('선택 단추와 질문 일치', JSON.stringify(cfg.choices) === JSON.stringify(CHOICES));
 
 /* ③④ 보이는 조건 */
 const mk = () => { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, m }; };
 const ls = mk();
-ok('미리 보기 기기 아니면 안 보임', OM.active(cfg, '2026-12-08', false, ls) === false);
-ok('기간 밖이면 안 보임', OM.active(cfg, '2026-12-09', true, ls) === false && OM.active(cfg, '2026-12-07', true, ls) === false);
-ok('미리 보기 기기·오늘이면 보임', OM.active(cfg, '2026-12-08', true, ls) === true);
+ok('미리 보기 기기 아니면 안 보임', OM.active(cfg, '2026-12-09', false, ls) === false);
+ok('기간 밖이면 안 보임', OM.active(cfg, '2026-12-10', true, ls) === false && OM.active(cfg, '2026-12-08', true, ls) === false);
+ok('미리 보기 기기·오늘이면 보임', OM.active(cfg, '2026-12-09', true, ls) === true);
 OM.markSeen(ls, cfg.id);
-ok('한 번만(보인 뒤엔 다시 지우지 않음)', OM.active(cfg, '2026-12-08', true, ls) === false);
+ok('한 번만(보인 뒤엔 다시 지우지 않음)', OM.active(cfg, '2026-12-09', true, ls) === false);
 ok('망가진 자료는 안 보임', !OM.active({ id: '<x>', from: '2026-12-08', to: '2026-12-08', text: 'a' }, '2026-12-08', true, mk()) && !OM.active(null, '2026-12-08', true, mk()));
 
 /* ② 오늘만 나눔 */
@@ -45,7 +45,7 @@ ok('오늘 아침 소식만 접힌 묶음 재료(질문·답·인사 제외)', F
 /* ⑤ XSS */
 const x = OM.html('<img src=x onerror=alert(1)> **<script>a</script>** "q" & \'s\'');
 ok('XSS 안전(태그·따옴표 이스케이프, 굵게만 b)', !/<img|<script/.test(x) && x.includes('&lt;img') && x.includes('<b>&lt;script&gt;a&lt;/script&gt;</b>') && x.includes('&quot;q&quot;'));
-ok('원고 굵게 2곳', (OM.html(cfg.text).match(/<b>/g) || []).length === 2 && OM.html(cfg.text).includes('<b>반포에 33억 원대 분양 아파트가 나와요.</b>'));
+ok('원고 굵게 3곳', (OM.html(cfg.text).match(/<b>/g) || []).length === 3 && OM.html(cfg.text).includes('<b>계양신도시 카이브 유보라, 무순위 366가구 접수</b>'));
 
 /* ⑥ 화면 연결 */
 const P = R('assistant/index.html');
