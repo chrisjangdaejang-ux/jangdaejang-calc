@@ -80,16 +80,38 @@ async function auditPage(page, url, v, errs) {
 
 /* ---------- 2) 여정: 사람이 누르는 순서 ---------- */
 const JOURNEYS = {
-  /* 첫 화면 '단지 이름으로 물어보기': 없는 이름·한 단지·두 단지 비교 */
+  /* 첫 화면 '단지 이름으로 물어보기': 없는 이름·한 단지·두 단지 비교
+     길잡이 공개(#49) 뒤로 첫 화면 찾기 칸은 길잡이 입력(#gdQ, 단추 '찾아보기')이 맡고 예전 칸(#askBox)은 숨겨져요 — 사람이 보는 칸으로 점검.
+     길잡이에서 단지 이름은 대화창(solve/?chat=1)으로 이어지고, 두 단지면 [나란히 비교하기] → 단지 비교 화면(ask/) */
   async ask(page, v) {
     await open(page, '');
-    /* 첫 화면 찾기 칸(#askBox)의 단추 글자는 '찾기'(#49 홈 개편) — 글자 대신 칸 안 제출 단추로 찾음 */
-    const q = page.locator('#jaskQ'), go = page.locator('#askBox form button[type="submit"]').first();
+    const gd = await page.locator('#gdQ').isVisible().catch(() => false);
+    const q = page.locator(gd ? '#gdQ' : '#jaskQ'), go = page.locator(gd ? '#guideTop form button[type="submit"]' : '#askBox form button[type="submit"]').first();
     await q.fill('ㅇ'); await go.click(); await sleep(500);
     ok(await feedbackNear(page, go, '두 글자 이상'), '한 글자만 넣으면 단추 가까이 "두 글자 이상" 안내');
-    await q.fill('zzzz없는단지'); await go.click(); await sleep(5000);
-    ok(await feedbackNear(page, go, '찾지 못했어요'), '없는 단지는 단추 가까이 "찾지 못했어요" + 예시');
-    await q.fill('잠실엘스 헬리오시티 비교'); await go.click();
+    if (!gd) {
+      await q.fill('zzzz없는단지'); await go.click(); await sleep(5000);
+      ok(await feedbackNear(page, go, '찾지 못했어요'), '없는 단지는 단추 가까이 "찾지 못했어요" + 예시');
+      await q.fill('잠실엘스 헬리오시티 비교'); await go.click();
+    } else {
+      /* 마지막으로 보낸 말(.gb.me) 뒤에 온 답 전부(카드 답 + 이어지는 안내) */
+      const lastBot = async () => { await page.locator('.gb.bot').last().waitFor({ timeout: 15000 }).catch(() => {});
+        return page.evaluate(() => { const all = [...document.querySelectorAll('.gb')], i = all.map(e => e.classList.contains('me')).lastIndexOf(true);
+          return all.slice(i + 1).map(e => e.innerText).join(' ').replace(/\s+/g, ' '); }); };
+      await q.fill('zzzz없는단지'); await go.click();
+      await page.waitForURL(/\/solve\//, { timeout: 20000 }).catch(() => {}); await sleep(4000);
+      const a = await lastBot();
+      ok(/찾지 못했어요/.test(a) && /헬리오시티/.test(a), '없는 단지는 대화창에서 "찾지 못했어요" + 예시(헬리오시티)');
+      ok(await page.locator('.gqk button:visible').count() >= 2, '없는 단지: 다음에 고를 가까운 고민 단추 2개 이상');
+      await open(page, '');
+      await page.locator('#gdQ').fill('잠실엘스 헬리오시티 비교'); await page.locator('#guideTop form button[type="submit"]').first().click();
+      await page.waitForURL(/\/solve\//, { timeout: 20000 }).catch(() => {}); await sleep(4000);
+      const c = await lastBot();
+      ok(/잠실엘스/.test(c) && /헬리오시티/.test(c) && /\d+억/.test(c) && !/NaN|undefined/.test(c), '두 단지: 대화창에 첫 단지 시세(억)와 함께 찾은 단지 이름');
+      const cmp = page.locator('.gb.bot a', { hasText: '나란히 비교하기' }).last();
+      if (!ok(await cmp.count() > 0, '두 단지: [나란히 비교하기] 단추')) return;
+      await cmp.click();
+    }
     await page.waitForURL(/\/ask\//, { timeout: 20000 }).catch(() => {}); await sleep(2500);
     const t = await txt(page, 'main');
     ok(/잠실엘스/.test(t) && /헬리오시티/.test(t), '두 단지 비교 화면으로 감');
@@ -104,13 +126,18 @@ const JOURNEYS = {
     await page.locator('#sres button, #sres li, #sres a').first().click(); await sleep(3000);
     const res = await txt(page, '#res');
     ok(/최근 시세/.test(res) && /\d+억/.test(res), '단지 시세(억 단위) 보임');
+    /* 저장 칸은 결과 아래 접힌 칸('이 집이 내 집이면 저장하기')에 있어요 — 사람처럼 펼친 뒤 넣음 */
+    const box = page.locator('#saveBox > summary');
+    ok(await box.isVisible(), "결과 아래 '이 집이 내 집이면 저장하기' 칸이 보임");
+    if (!(await page.locator('#bp').isVisible())) { await box.click(); await sleep(300); }
     await page.fill('#bp', '15'); await sleep(300);
     ok(/만원 단위로/.test(await txt(page, '#bpHint')), '매수가에 15처럼 작은 수를 넣으면 "만원 단위로" 다시 알려 줌');
     await page.fill('#bp', '150000'); await sleep(200);
     ok(/15억/.test(await txt(page, '#bpHint')), '매수가 150,000 → "15억" 으로 읽어 줌');
     const save = page.locator('#saveBtn'); await save.click(); await sleep(1200);
     ok(await feedbackNear(page, save, '저장'), '[내 집으로 저장] 누르면 단추 가까이 저장 안내');
-    await page.reload(); await sleep(3500);
+    await open(page, 'mine/'); await sleep(2000);
+    ok(await page.locator('#homesSec').isVisible(), '다시 열면 내 집 목록 칸이 보임');
     ok(/헬리오시티/.test(await txt(page, '#homesSec')), '다시 열어도 내 집 목록에 남아 있음');
     ok(/15억/.test(await txt(page, '#homesSec')), '내 집 목록에 매수가 15억');
   },
@@ -128,6 +155,13 @@ const JOURNEYS = {
       const t2 = await txt(page, sec);
       ok(/만원|억/.test(t2), `${t} 탭: 끝까지 고르면 시세(만원·억)가 나옴`);
       ok(!/NaN|undefined/.test(t2), `${t} 탭: NaN·undefined 없음`);
+      /* 결과를 고르면 결과가 맨 위(engine #49·#204) — 종류 탭은 접히고 [다른 … 찾기] 한 단추로 돌아감. 사람처럼 그 단추를 눌러 탭을 다시 엶 */
+      if (!(await page.locator('#mtabs').isVisible())) {
+        const back = page.locator('.djbar2 button:visible').first();
+        ok(await back.count() > 0, `${t} 탭: 결과 화면에 [다른 ${t} 찾기] 단추`);
+        if (await back.count()) { await back.click(); await sleep(600); }
+        ok(await page.locator('#mtabs').isVisible(), `${t} 탭: [다른 ${t} 찾기]를 누르면 종류 탭이 다시 보임`);
+      }
     }
   },
 
@@ -318,7 +352,7 @@ JOURNEYS.dongne = async function (page, v, mock) {
   FX.install(mock); await page.context().addInitScript(FX.PREVIEW_INIT);
   mock.set('dpMine', { ok: true, me: null, cfg: FX.cfg });
   await open(page, 'dongne/?preview=dongne'); await sleep(1200);
-  ok(/운영자 미리 보기/.test(await txt(page, 'main')) && /월 9,900원에 우리 동네 구독자 홍보 \+ 중개사 플러스 도구 전부/.test(await txt(page, 'main')) && /까지 가입하면 중개사 플러스 포함/.test(await txt(page, 'main')), '미리 보기: 소개·요금·플러스 포함 마감일');
+  ok(/운영자 미리 보기/.test(await txt(page, 'main')) && /30일 9,900원에 우리 동네 구독자 홍보 \+ 중개사 플러스 도구 전부/.test(await txt(page, 'main')) && /까지 가입하면 중개사 플러스 포함/.test(await txt(page, 'main')), '미리 보기: 소개·요금·플러스 포함 마감일');
   const go = page.locator('#go'); await go.click(); await sleep(500);
   ok(await feedbackNear(page, go, '적어 주세요'), '신청: 빈칸이면 [파트너 신청하기] 가까이 안내');
   mock.set('dpMine', FX.mine);

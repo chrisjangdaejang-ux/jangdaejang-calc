@@ -318,7 +318,8 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
   .djbar2{display:none}body.dj2 .djbar2{display:flex;justify-content:flex-end;margin:0 0 8px}
   .djbar2 button{font:inherit;font-size:15px;font-weight:700;color:#4338CA;background:#fff;border:1px solid #D4D1F5;border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}</style>
   <script>(function () {
-    var P = [['villaSec', 'vlRes', '다른 빌라 찾기'], ['offiSec', 'ofRes', '다른 오피스텔 찾기'], ['commSec', 'cmRes', '다른 상가·건물 찾기']];
+    /* 네 번째 값: 건물 고르기 칸 — 건물을 실제로 고른 뒤에만 결과를 맨 위로(시·군·구만 고르면 나오는 지역 정보 때문에 동·건물 고르기 칸까지 접혀 더 고를 수 없던 것 고침, 사이트 자동 점검 12/8) */
+    var P = [['villaSec', 'vlRes', '다른 빌라 찾기', 'vlB'], ['offiSec', 'ofRes', '다른 오피스텔 찾기', 'ofB'], ['commSec', 'cmRes', '다른 상가·건물 찾기', 'cmB']];
     function q(id) { return document.getElementById(id); }
     function sync(m) {
       var on = false;
@@ -331,7 +332,8 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
           bar.firstChild.onclick = function () { document.body.classList.remove('dj2'); window.scrollTo(0, 0); var f = sec.querySelector('input[type=search]'); if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 50); };
           res.parentNode.insertBefore(bar, res);
         }
-        if (!res.hidden && res.children.length) on = true;
+        var pick = q(p[3]);
+        if (!res.hidden && res.children.length && (!pick || pick.value)) on = true;
       });
       var fresh = m && m.some(function (r) { return P.some(function (p) { return r.target.id === p[1] || r.target.id === p[0]; }); });
       if (!on) document.body.classList.remove('dj2');

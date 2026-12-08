@@ -77,6 +77,7 @@
     + 'header.top>.jsh-btn{margin-left:auto}'
     + '@media(max-width:599px){.jsh-btn{padding:0;width:44px}.jsh-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.jsh-grp{gap:6px}}'   /* 휴대폰: 그림만(글자는 화면 읽기용으로 남김) — 머리줄이 한 줄에 잘림 없이 */
     + '@media(max-width:359px){header.top:has(>.logo){gap:8px;padding-left:12px;padding-right:12px}header.top>.logo{font-size:16px;gap:6px}header.top>.logo~nav{gap:8px}}'   /* 자동으로 만든 단지·지역 화면(assets/seo.css: 로고+메뉴) 320px 에서도 한 줄 */
+    + '@media(max-width:339px){header.top:has(>.logo~nav)>.logo{font-size:0;gap:0}}'   /* 340px 미만: 글꼴이 늦게 오거나 넓은 기본 글꼴이면 메뉴 3개+공유가 두 줄로 밀려(사이트 자동 점검 12/8) 로고는 그림만 — 글자는 화면 읽기 이름으로 남음(지도 머리줄과 같은 방식) */
     + '.jsh-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1001;width:max-content;max-width:min(92vw,480px);background:#191F28;color:#fff;border-radius:14px;padding:12px 48px 12px 14px;font-size:15px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.22);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}'
     + 'body.jtab-pad .jsh-toast{bottom:calc(72px + env(safe-area-inset-bottom))}'
     + '@media(min-width:1024px){body.jtab-pad .jsh-toast{bottom:24px}}'

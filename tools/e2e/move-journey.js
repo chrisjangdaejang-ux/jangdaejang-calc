@@ -50,7 +50,8 @@ module.exports = function (H) {
     ok(/한결이사/.test(pm) && /남은 포인트/.test(pm) && /무료 열람/.test(pm) && /응답률/.test(pm) && /계약률/.test(pm), '업체: 포인트·무료 열람·평점·응답률·계약률');
     ok(/홍\*동 · 010-\*\*\*\*-5678/.test(pm) && !/01012345678/.test(await txt(page, '#leads .lead-it:first-child')), '업체: 열기 전 연락처는 가림(홍*동 · 010-****-5678)');
     ok(/잘못된 요청 신고/.test(pm), '업체: 연 요청은 72시간 안 신고');
-    ok(/포인트 충전은 정식 결제가 열리면/.test(pm), '업체: 유료 잠금 동안 충전은 안내만');
+    /* 충전형 판매 보류(대표 12/8 14:09, c98f73ed — CHARGE_SALE_OPEN=false): 충전 대신 1건 결제 안내 + 남은 포인트는 그대로. 다시 열면(true) 예전 '정식 결제가 열리면' 안내 */
+    ok(/포인트 충전 판매는 잠시 멈췄어요/.test(pm) && /남은 포인트는 그대로/.test(pm) && /1건/.test(pm) || /포인트 충전은 정식 결제가 열리면/.test(pm), '업체: 충전 판매 보류·유료 잠금 동안 충전은 안내만(남은 포인트 그대로)');
     await shot(page, 'partner', v);
     const rv = page.locator('[data-open="M0000000A1"]'); await rv.click(); await sleep(350);
     ok(mock.last('mvOpen') && mock.last('mvOpen').body.id === 'M0000000A1', '업체: [이 고객 연락처 보기] → 서버 열람');

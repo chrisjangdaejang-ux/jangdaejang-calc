@@ -575,6 +575,9 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
     check('회귀: 못 알아들은 말이 이어져도 같은 안내 문장을 되풀이하지 않음', h0.t !== h1.t);
     const h2 = G.missHelp('은마 잠실엘스 어때', DN, CTXn, { names: ['은마', '잠실엘스'], n: 0 });
     check('회귀: 단지 이름이 둘이면 갈아타기를 가까운 고민으로', h2.quick.some(q => q[0] === '@switch_order'), h2.quick);
+    const h3 = G.missHelp('zzzz없는단지', DN, CTXn, { names: [], n: 0 }), h4 = G.missHelp('안녕하세요', DN, CTXn, { names: [], n: 0 });
+    check('단지 이름처럼 적었는데 없는 단지면 "찾지 못했어요" + 예시 + 가까운 고민 단추', /‘zzzz없는단지’/.test(h3.t) && /찾지 못했어요/.test(h3.t) && /헬리오시티/.test(h3.t) && h3.quick.length >= 2, h3);
+    check('단지 이름이 아닌 말(인사)에는 "단지를 찾지 못했어요"를 붙이지 않음', !/찾지 못했어요/.test(h4.t), h4.t);
     check('회귀: 아무것도 못 알아들어도 \'아직 이 고민은 잘 모르겠어요\' 고정 문장 없음', !/아직 이 고민은 잘 모르겠어요/.test(G.missHelp('흠', DN, CTXn, {}).t) && !/아직 이 고민은 잘 모르겠어요/.test(read('assets/guide.js')));
   }
   const gj = read('assets/guide.js');

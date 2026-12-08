@@ -17,6 +17,8 @@ check('공유 단추: 휴대폰(599px 이하)은 그림만', /@media\(max-width:
 check("공유 단추: aria-label '이 화면 공유하기' · 글자 '공유'는 남김", /setAttribute\('aria-label', '이 화면 공유하기'\)/.test(sh) && /ICON \+ '<span>공유<\/span>'/.test(sh));
 check('자동으로 만든 단지·지역 화면(로고+메뉴): 359px 이하 간격 맞춤', /@media\(max-width:359px\)\{header\.top:has\(>\.logo\)\{gap:8px;padding-left:12px;padding-right:12px\}header\.top>\.logo\{font-size:16px;gap:6px\}header\.top>\.logo~nav\{gap:8px\}\}/.test(sh));
 check('지도 머리줄: 430px 이하 여백·글자 맞춤 · 339px 이하 로고 그림만', /@media\(max-width:430px\)\{\.top:has\(\.kseg\)\{padding:8px 10px;gap:6px\}/.test(map) && /@media\(max-width:339px\)\{\.top:has\(\.kseg\) \.brand\{font-size:0;gap:0\}\}/.test(map));
+check('자동으로 만든 단지·지역 화면: 339px 이하 로고 그림만(넓은 글꼴에서도 한 줄)', /@media\(max-width:339px\)\{header\.top:has\(>\.logo~nav\)>\.logo\{font-size:0;gap:0\}\}/.test(sh));
+check('첫 화면 안내 줄(.dline .nw): 359px 이하 줄바꿈 허용(가로 넘침 없음)', /@media\(max-width:359px\)\{\.dline \.nw\{white-space:normal\}\}/.test(idx));
 check("지도 로고: 그림만일 때도 이름(aria-label '집예보 홈')", /<a class="brand" href="\.\.\/" aria-label="집예보 홈">/.test(map));
 const hv = (idx.match(/share-head\.js\?v=(\d+)/) || [])[1], tv = (trk.match(/share-head\.js\?v=(\d+)/) || [])[1];
 check('share-head.js 판 번호: 첫 화면 = track.js = sw.js', !!hv && hv === tv && sw.includes(`./assets/share-head.js?v=${hv}'`), [hv, tv]);
