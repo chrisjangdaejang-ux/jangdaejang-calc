@@ -2,7 +2,7 @@
    주소는 모두 이 파일 위치 기준(./) — 예전 주소(github.io/jangdaejang-calc/)와 새 도메인 첫 화면(/) 모두 같은 파일로 동작 */
 const BASE = new URL('./', self.location).pathname;   // 예전 주소에선 jangdaejang-calc 폴더, 새 도메인에선 맨 앞(/)
 const DATA_PATH = '/jangdaejang-data/';               // 예전 주소에서만 같은 주소(새 도메인에서는 다른 사이트라 캐시 안 함)
-const V = 'jdj-v489';
+const V = 'jdj-v490';
 const SHELL = ['./', './all/', './value/', './buy/', './switch/', './switch/rent/', './assets/switch-pick.js?v=1', './buy/report/', './villa/', './villa/zone/', './assets/redev-core.js?v=3', './villa/z/', './villa/calc/', './assets/redev-calc.js?v=2', './assets/redev-zone.js?v=2', './assets/redev-zone.css?v=1', './assets/redev-calc-page.js?v=2', './chungyak/', './bunyang/', './bunyang/agency/', './bunyang/check/', './assets/adcheck-core.js?v=1', './assets/adcheck-view.js?v=1', './partner/', './tax/', './tax/transfer/', './tax/count/', './tax/cost/', './tax/changes/', './loan/checklist/', './loan/refi/', './assets/refi-core.js?v=1', './premium/', './premium/r/', './mine/', './check/', './assets/check-core.js?v=1', './ask/', './map/', './rank/', './jeonse/', './jeonse/checklist/', './jeonse/safety/', './assets/jsafe-core.js?v=4', './jeonse/guard/', './jeonse/guard/what/', './assets/guard-core.js?v=4', './assets/reg-upload.js?v=1', './assets/guard.css?v=3', './assets/diag.js?v=1', './assets/diag.css?v=1', './terms/', './refund/', './privacy/', './about/', './track/', './guide/method/', './factors/', './ad/', './login/', './brief/', './brief/subscribe/', './brief/manage/', './weekly/', './temp/', './press/',
   './tax/tax-engine.js?v=5', './tax/tax-verified.js?v=1', './tax/tax-trust.js?v=3', './tax/house-count.js?v=1', './tax/changes-data.js?v=1', './assets/closing-core.js?v=1', './assets/buy-total.js?v=1', './assets/loan-rates.js?v=3', './assets/step-wizard.js?v=2', './assets/reg-zones.js?v=2', './tax/adjusted-areas.js?v=4', './tax/tax-ui.js?v=12', './tax/transfer-engine.js?v=3', './tax/transfer/transfer-ui.js?v=5', './assets/gongsi.js?v=5', './assets/tax-box.js?v=11', './assets/consult-sheet.js?v=1', './switch/switch-core.js?v=8', './assets/tswitch-core.js?v=3', './assets/rec-core.js?v=9', './assets/rent-core.js?v=6', './assets/hug-core.js?v=1', './assets/kk-core.js?v=1', './assets/mine-core.js?v=25', './assets/ask-core.js?v=15', './assets/ask.js?v=14', './assets/price-sheet.js?v=28', './assets/offi-core.js?v=8', './assets/offi-view.js?v=18', './assets/bldmap-core.js?v=2', './assets/bldmap.js?v=2', './assets/comm-core.js?v=7', './assets/comm-view.js?v=15', './assets/villa-core.js?v=1', './assets/villa-view.js?v=9', './assets/community.js?v=5', './assets/counsel-core.js?v=5', './assets/counsel.js?v=6', './assets/dongne-core.js?v=2', './assets/dongne.js?v=2', './assets/savefb.js?v=1', './tax/offi-tax.js?v=1', './assets/plain-words.js?v=21', './chungyak/cy-engine.js?v=8',
   './assets/agents.js', './assets/lead.js?v=4', './assets/config.js?v=18', './assets/auth.js?v=12', './assets/area-watch.js?v=9', './assets/ads.js?v=7', './assets/kchat.js?v=4', './assets/vendor/qrcode-generator.js?v=1.4.4', './assets/region-notes.js', './assets/policy-view.js?v=3', './assets/devproj-view.js?v=4', './assets/narrative.js?v=31', './assets/products.js?v=5', './assets/premium-teaser.js?v=2', './assets/track.js?v=3', './assets/stat.js?v=8', './assets/brief-core.js?v=12', './assets/weekly-core.js?v=6', './assets/weekly-view.js?v=9', './assets/weekly.css?v=5', './assets/press-view.js?v=3', './assets/broker-tools.js?v=7', './agent/listing/', './agent/content/', './agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=3', './assets/pro-tools.css?v=3', './assets/taskboard-core.js?v=1', './assets/taskboard.js?v=1',
@@ -74,16 +74,29 @@ function asstGet(k) {
 function asstPut(k, v) {
   return new Promise(res => { try { const rq = indexedDB.open('jdj_asst', 1); rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) {} }; rq.onsuccess = () => { try { const db = rq.result, tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => { db.close(); res(true); }; tx.onerror = () => { db.close(); res(false); }; } catch (e) { res(false); } }; rq.onerror = () => res(false); } catch (e) { res(false); } });
 }
+/* engine #234 대표 전용 시험 톡: 알림에는 내용이 없어서(빈 신호) 이 기기가 '시험 기기'로 표시돼 있을 때만(화면이 미리 보기에서 kv/otid 에 남김)
+   서버에 '방금 이 기기로 시험을 보냈나'만 물어요(기기 번호만 보냄, 시험 한 번에 한 번만 true). 다른 기기는 아무것도 묻지 않아요 */
+async function ownerFresh() {
+  const o = await asstGet('otid'), id = String(o[0] || ''), api = String(o[1] || '');
+  if (!/^[a-f0-9]{32}$/.test(id) || !/^https:\/\/script\.google\.com\//.test(api)) return false;
+  try {
+    const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id }), signal: AbortSignal.timeout(6000) });
+    const j = r.ok ? await r.json() : null;
+    return !!(j && j.ok === true && j.fresh === true);
+  } catch (e) { return false; }
+}
 async function asstText() {
   const A = self.JDJ_ASSIST, J = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!A) return { title: '내 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' };
+  const fresh = await ownerFresh().catch(() => false);
+  if (fresh) await asstPut('fresh', [A.todayKST()]);   // 화면이 열리면 오늘 대화만 지우고(백업 1개) 처음 받은 것처럼 다시 만들어요
   const sn = await asstSnap(), qa = await J(ASST_DATA + 'qa.json');
   if (!sn) return A.pushText([]);
-  const out = await asstMsgs(A, sn, qa, J);
+  const out = await asstMsgs(A, sn, qa, J, fresh);
   out.pv = sn.pv;
   return out;
 }
-async function asstMsgs(A, sn, qa, J) {
+async function asstMsgs(A, sn, qa, J, fresh) {
   const today = A.todayKST(), codes = [];
   (sn.areas || []).concat((sn.danji || []).map(d => d.code), (sn.plans || []).map(p => p.g)).forEach(g => { if (/^\d{5}$/.test(String(g)) && codes.indexOf(g) < 0 && codes.length < 6) codes.push(g); });
   const briefs = {};
@@ -94,7 +107,7 @@ async function asstMsgs(A, sn, qa, J) {
   const msgs = A.proactive({ today, now: Date.now(), qa, M: market, briefs, news: nw, f, cyScore: f.cy != null ? f.cy : null, prefs: { areas: (sn.areas || []).filter(g => briefs[g]).map(g => ({ g, n: briefs[g].name, sd: briefs[g].sd || '' })), topics: f.tp || [] }, plans: sn.plans || [], watch: sn.danji || [] });
   /* 같은 소식은 다시 알리지 않음(engine #168): 화면이 보낸 기록(kv/seen)·알림으로 보낸 기록(kv/sent) */
   const seen = await asstGet('seen'), sent = await asstGet('sent');
-  const p = A.pushPick ? A.pushPick(msgs, seen, sent, today) : A.pushText(msgs), m = p.m;
+  const p = A.pushPick ? (fresh ? A.pushPick(msgs, [], [], today) : A.pushPick(msgs, seen, sent, today)) : A.pushText(msgs), m = p.m;   // 시험 톡: 처음 받은 것처럼(오늘 첫 소식부터) — 보낸 기록은 지우지 않고 그대로 쌓아요
   if (m) { p.id = A.msgKey(m, today); await asstPut('sent', [].concat(Array.isArray(sent) ? sent : [], [p.id]).slice(-200)); await asstKeep({ id: p.id, kind: m.kind, head: String(m.head || '').slice(0, 160), body: String(m.body || '').slice(0, 400), at: String(m.at || '').slice(0, 120), tip: String(m.tip || '').slice(0, 300), why: String(m.why || '').slice(0, 300), short: String(m.short || '').slice(0, 40), num: String(m.num || '').slice(0, 20), tag: String(m.tag || '').slice(0, 20), ty: String(m.ty || '').slice(0, 20), apt: String(m.apt || '').slice(0, 60), wk: m.wk ? 1 : 0, nums: (m.nums || []).slice(0, 6), links: (m.links || []).slice(0, 5), ask: (m.ask || []).slice(0, 3), t: Date.now() }); }   // 짧은 제목·숫자·꼬리표도(대화 줄에 새 모양으로 — 대표 12/7 09:10)
   delete p.m;
   return p;

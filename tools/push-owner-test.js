@@ -54,4 +54,6 @@ async function main(){
   if(r.status!=='accepted'||!r.recorded)process.exitCode=1;
 }
 module.exports={deploymentOK,verifyDeployment,run};
-if(require.main===module)main().catch(()=>{console.log('대표 전용 시험: 사전 확인 실패, 또는 실행 상태 미확인. 자동 재발송 금지.');process.exitCode=1;});
+/* 이 파일 이름이 tools/*-test.js 묶음 시험에 함께 잡혀요 — GitHub Actions 밖(작업자 컴퓨터)에서는 아무것도 보내지 않고 끝(실패로 세지 않음) */
+if(require.main===module&&process.env.GITHUB_ACTIONS!=='true')console.log('대표 전용 시험: GitHub Actions 밖이라 보내지 않아요(정상).');
+else if(require.main===module)main().catch(()=>{console.log('대표 전용 시험: 사전 확인 실패, 또는 실행 상태 미확인. 자동 재발송 금지.');process.exitCode=1;});

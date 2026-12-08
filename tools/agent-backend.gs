@@ -1,5 +1,5 @@
 /**
- * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v90: 대표 전용 시험 톡(engine #234) — 서버 속성 PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID 한 대만, 기본 꺼짐, 하루 5회·1분 간격·중복 차단·별도 기록(일반 아침 알림·PUSH_SENT 안 건드림), 시험 기기 '처음 받은 것처럼' 확인(pushTestPeek) / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
  * v89 변경 요약 한 줄: 내 비서 실제 AI 지시문 LLM_SYS 규칙 13~16(대표 12/8 07:52 휴대폰 — 아침 소식 카드 뒤 '삼익세라믹이 오른 이유?'에 되묻고 '알려드렸다면 정정'·74㎡대·1년 전 숫자로 답한 것): ⑬ <대화>의 '비서가 보낸 카드' 줄은 비서 자신의 말 — 기억하고 그 단지·동·평형으로 이어서(되묻기·자기 말 부정 금지) ⑭ 카드 기준(평형·기간) 숫자부터, 다른 평형·기간은 '참고로'로 구분 ⑮ '왜 올랐/내렸나'는 단정 대신 자료로 확인한 가능 요인(거래 건수·면적·층 구성·같은 동·구 흐름·1·2인 세대·전세·주변 계획·금리) + 단정할 수 없는 이유 + 다음 질문 ⑯ 굵게(**)·'- ' 목록·줄바꿈만(표·제목·링크 문법 금지) · 허용 도구 region_stats(동네 구성 통계, 12/7 추가분 포함) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: v88
  *
@@ -13484,7 +13484,7 @@ const PUSH_OPEN = false;
 const PUSH_PV_MAX = 20;
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'];
 const PUSH_KEEP_DAYS = 180;
-const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1 };
+const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1 };
 /* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
 function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('').slice(0, 32); }
@@ -13500,6 +13500,7 @@ function pushDispatch(b) {
       if (b.action === 'pushUnsub') return pushUnsub(b);
       if (b.action === 'pushOpen') return pushOpen(b);
       if (b.action === 'pushDone') return pushTok(b) ? pushDone(b) : { ok: false, err: 'auth' };
+      if (b.action === 'pushTestPeek') return pushTestPeek(b);   // 인증 없음: 기기 번호만 받고 '방금 이 기기로 시험을 보냈나' 참/거짓만(주소·기록 내용은 안 줌)
       if (b.action === 'pushTestClaim' || b.action === 'pushTestDone') return pushTok(b) ? (b.action === 'pushTestClaim' ? pushTestClaim(b) : pushTestDone(b)) : { ok: false, err: 'auth' };
       return { ok: false, err: 'unknown' };
     });
@@ -13577,6 +13578,21 @@ function pushTestDone(b) {
   x.status=b.status;x.done=Date.now();
   P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger));
   return {ok:true};
+}
+
+/* #234 시험 기기 확인(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 빈 신호를 받았을 때 시험 기기 후보만 물어요.
+   설정된 기기 번호와 같고, 10분 안에 보낸(claimed/accepted) 시험 기록이 있고, 아직 확인 안 했을 때만 fresh=true — 한 시험에 한 번 */
+function ownerTestPeekPlan(id, cfg, ledger, now) {
+  if (cfg.enabled !== '1' || !/^[a-f0-9]{32}$/.test(String(id || '')) || String(id) !== String(cfg.id || '') || !Array.isArray(ledger)) return null;
+  const x = ledger.filter(e => e && (e.status === 'claimed' || e.status === 'accepted') && !e.peek && Number.isFinite(e.at) && now - e.at >= 0 && now - e.at < 600000).pop();
+  return x || null;
+}
+function pushTestPeek(b) {
+  const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
+  const x = ownerTestPeekPlan(b && b.id, { enabled: P.getProperty('PUSH_TEST_ENABLED'), id: P.getProperty('PUSH_TEST_DEVICE_ID') }, ledger, now);
+  if (!x) return { ok: true, fresh: false };
+  x.peek = now; P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger));
+  return { ok: true, fresh: true };
 }
 
 /** GitHub Actions 가 읽기: mode 'm'(아침 — 아침 알림 켠 기기 전부) | 'u'(중요 — g 코드와 겹치는 기기만). 한 번에 n개(최대 5000)씩 off 부터 */

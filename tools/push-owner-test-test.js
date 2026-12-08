@@ -39,6 +39,30 @@ assert.equal((await W.run({...o,claim:async()=>({ok:true,item:{e:'https://exampl
 assert.equal(sent,1);
 assert.equal((await W.run({...o,send:async()=>{throw Error('uncertain')}})).status,'unknown');
 assert.ok(src.includes("if (b.action === 'pushTestClaim' || b.action === 'pushTestDone') return pushTok(b) ?"));
-console.log('대표 전용 시험 발송: 26 checks passed (mock only)');
+// engine #234 보완(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 시험 기기 확인·오늘 대화만 새로
+const q0=src.indexOf('function ownerTestPeekPlan('),q1=src.indexOf('function pushTestPeek(',q0);
+const peek=new Function(src.slice(q0,q1)+'\nreturn ownerTestPeekPlan;')();
+const L=()=>[{request:'9-1',sha,at:now-60000,day,status:'accepted'}];
+assert.ok(peek(id,cfg,L(),now));
+assert.equal(peek(id,{...cfg,enabled:'0'},L(),now),null);
+assert.equal(peek('c'.repeat(32),cfg,L(),now),null);
+assert.equal(peek(id,cfg,[{...L()[0],at:now-601000}],now),null);
+assert.equal(peek(id,cfg,[{...L()[0],peek:now-1000}],now),null);
+assert.equal(peek(id,cfg,[{...L()[0],status:'failed'}],now),null);
+assert.equal(peek(id,cfg,null,now),null);
+assert.ok(src.includes("pushTestPeek: 1 }") && src.includes("if (b.action === 'pushTestPeek') return pushTestPeek(b);"));
+assert.ok(/백엔드 \(v90: 대표 전용 시험 톡[^\n]*\/ v89: /.test(src.split('\n')[1]));
+const TH=require('../assets/asst-thread.js'), start=Date.parse('2026-12-08T00:00:00+09:00');
+const th={v:1,st:{x:1},log:[{who:'bot',id:'hello@2026-12-07',at:start-5e6},{who:'me',t:'어제 질문',at:start-4e6},{who:'bot',id:'hello@2026-12-08',at:start+1e6},{who:'me',t:'오늘 질문',at:start+2e6}],meta:{cy:{my:30},seen:{'p:old':start-9e6,'p:today':start+1e6}}};
+const r=TH.freshReset(th,start);
+assert.deepEqual(r.log.map(m=>m.at),[start-5e6,start-4e6]);
+assert.deepEqual(Object.keys(r.meta.seen),['p:old']);
+assert.deepEqual(r.meta.cy,{my:30});
+assert.equal(th.log.length,4); assert.equal(Object.keys(th.meta.seen).length,2);   // 원본(백업 대상)은 그대로
+const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
+assert.ok(sw.includes("fresh ? A.pushPick(msgs, [], [], today)") && sw.includes("asstPut('fresh', [A.todayKST()])") && sw.includes("action: 'pushTestPeek', id"));
+const page=fs.readFileSync(path.join(__dirname,'../assistant/index.html'),'utf8');
+assert.ok(page.includes("LSO.setItem('jdj_asst_thread_bak'") && page.indexOf("LSO.setItem('jdj_asst_thread_bak'")<page.indexOf('TH.freshReset(') && page.includes('asst-thread.js?v=3'));
+console.log('대표 전용 시험 발송: 42 checks passed (기존 26 + 처음 받은 것처럼 16, mock only)');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
