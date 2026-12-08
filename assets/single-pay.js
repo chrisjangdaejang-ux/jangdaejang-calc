@@ -9,7 +9,7 @@
    - 이용 기간 없음(1회 제공), 자동 결제 없음. 결제 전 안내(담긴 것·받는 방식·환불)는 assets/products.js(cs_offer·cs_accept·move_open) 한 곳. */
 (function (root) {
   'use strict';
-  var JB = root.JDJ_BASE || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; root.JDJ_BASE = b; return b; })((root.location && root.location.pathname) || '/jangdaejang-calc/');
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   var CS = function () { return root.JDJ_CSCORE || {}; };
   var NAME = { offer: '상담 제안 1건', accept: '1:1 상담 요청 수락 1건', move: '이사 고객 연락처 열람 1건' };
   /* 상품 안내(담긴 것·받는 방식·기간·환불)는 assets/products.js 한 곳(cs_offer·cs_accept·move_open) — 화면마다 문장이 달라지지 않게 */
