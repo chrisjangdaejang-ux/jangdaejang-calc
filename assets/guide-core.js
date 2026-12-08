@@ -110,6 +110,8 @@
     const before = raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 8).replace(/\s/g, '');
     if (/월세보증금\S{0,2}$/.test(before) || /(반전세|월세)\S{0,3}보증금\S{0,2}$/.test(before)) return 'wdep';
     /* '기존 신용대출이 5천만 원 있어'의 5천만 원은 갚아야 할 대출 잔액(dbal) — 현금으로 읽어 버리던 것(engine #174 B9, PR #243) */
+    /* '기존 대출 1년 원리금은 600만 원'·'연간 상환액 600만'의 600만 원은 1년에 갚는 돈(debt) — 집값으로 읽어 '600만 원 집이면 대출 420만 원'을 보여 주던 것(engine #174, ChatGPT PR #245) */
+    if (/(원리금|상환액|상환금|갚는돈|갚는금액|갚는게)(은|는|이|가|도|으로|로|이랑|합계|합쳐서?)?(연|1년에?|일년에?|한해에?|매년|연간)?\S{0,1}$/.test(before)) return 'debt';
     if (/(신용대출|마이너스통장|마통|기존대출|다른대출|대출잔액|남은대출|학자금대출|빚)(이|은|는|도|이가|잔액)?\S{0,1}$/.test(before) && !/원리금/.test(before)) return 'dbal';
     if (/(보증금|전세금|전세)\S{0,2}$/.test(before)) return 'dep';                  // 바로 앞 말이 먼저('보증금 4억 연봉 9천' 의 4억은 보증금)
     /* 바로 앞이 '현금·가진 돈·모은 돈'이면 현금('가진 돈 3억 연봉 7천'의 3억 · '연봉 7천에 현금 3억'의 3억 — 앞쪽 연봉에 끌려가지 않게, 2026-12-03 상담 칸 점검) */
@@ -170,7 +172,9 @@
        남김 낱말 바로 앞 금액이 남겨 둘 돈, 같은 문장의 다른 현금은 전체 현금 */
     if (/(남겨|남길|남겨둘|비상금|예비비|예비로|안쓸|쓰지않|빼놓|빼둘|떼어|떼놓)/.test(flat)) {
       let k = -1; out.moneys.forEach((x, i) => { const m = ms0[i]; if (!m) return; const af = raw.slice(m.i + m.s.length, m.i + m.s.length + 14).replace(/\s/g, '');
-        if (/^(원)?(은|는|만|정도는?|쯤은?)?(남겨|남길|비상금|예비|안쓸|쓰지않|빼놓|빼둘|떼어|떼놓)/.test(af)) k = i; });
+        if (/^(원)?(은|는|만|정도는?|쯤은?)?(남겨|남길|비상금|예비|안쓸|쓰지않|빼놓|빼둘|떼어|떼놓)/.test(af)) k = i;
+        /* 금액이 뒤에 오는 말: '남겨 둘 돈은 3억이야'·'비상금은 5천' (engine #174 PR #245 — 앞말을 못 읽어 3억을 현금으로 받던 것) */
+        else if (k < 0 && /(남겨둘돈|남길돈|남겨놓을돈|남겨둘금액|비상금|예비비|예비자금|안쓸돈|빼둘돈|떼어둘돈)(은|는|이|가|도|으로|로)?(전부|모두|다)?$/.test(raw.slice(Math.max(0, m.i - 14), m.i).replace(/\s/g, ''))) k = i; });
       if (k >= 0 && (out.moneys[k].role === 'cash' || out.moneys[k].role === 'price')) {
         const kv = out.moneys[k].v; out.moneys[k].role = 'keep'; out.money.keep = kv;
         const rest = out.moneys.filter((x, i) => i !== k && x.role === 'cash');
@@ -291,12 +295,15 @@
     put('income', M.income); put('wrent', M.wrent);
     if (M.wdep != null && !put('wdep', M.wdep)) { if (M.dep == null) M.dep = M.wdep; } put('pub', M.pub); put('acqp', M.acqp); if (M.acqp != null && sc.id === 'exempt' && a.acqp == null) { a.acqp = M.acqp; from.acqp = F; }   // 비과세 고민: 산 값을 말했으면 비과세가 안 될 때 세금까지(묻지는 않음)
     if (M.salep != null && !put('salep', M.salep)) put('price', M.salep);
-    if (M.cash != null && !put('cash', M.cash)) put('price', M.cash) || put('amt', M.cash);
+    /* '현금 3억'처럼 현금이라고 분명히 말한 금액은 집값 칸으로 넘기지 않아요(engine #174 PR #245 확인 중 발견: 대출 한도 상담에서 '현금 3억' → '3억 원 집이면') */
+    if (M.cash != null && !put('cash', M.cash) && !/(현금|가진돈|모은돈|모아둔돈|저축|예금)/.test(String(sl.raw || '').replace(/\s/g, ''))) put('price', M.cash) || put('amt', M.cash);
+    put('debt', M.debt);   // 다른 대출 1년 원리금(DSR에 들어가요)
     /* 남겨 둘 돈: 쓸 돈 = 전체 현금 − 남겨 둘 돈(전체 현금은 cashAll 로 따로 — 다시 말해도 두 번 빼지 않게) */
     if (has('cash') && (M.keep != null || (a.keep > 0 && M.cash != null))) {
       const keep = M.keep != null ? M.keep : +a.keep, all = M.cash != null ? M.cash : +(a.cashAll || a.cash || 0);
       a.keep = keep; from.keep = F;
       if (all > keep) { a.cashAll = all; a.cash = all - keep; from.cash = F + '(남겨 둘 돈을 뺐어요)'; }
+      else if (all > 0) { a.cashAll = all; a.cash = 0; from.cash = F + '(남겨 둘 돈이 현금과 같거나 많아요)'; }   // 전부 남기면 쓸 돈 0원 — 최대 집값을 보여 주지 않고 두 값을 다시 확인(PR #245)
     }
     if (M.dbal != null && has('cash')) { a.dbal = M.dbal; from.dbal = F; }   // 기존 대출 잔액 — 1년 원리금(debt)을 받기 전엔 한도에 넣지 않고 그렇다고 밝혀요
     if (M.dep != null && !put('dep', M.dep)) put('amt', M.dep) || put('cash', M.dep);
@@ -646,6 +653,11 @@
           else if (q.type === 'region' || q.type === 'sido') { if (q.type === 'sido' && sl.sido) st.a[k] = sl.sido; else if (sl.region) st.a[k] = sl.region; }
         }
       }
+      /* 묻는 중에 '현금 3억이고 기존 신용대출이 5천만 원 있어'처럼 형편만 알려 주면(질문 없음) 이 고민이 묻지 않는 값이어도 받아 두고(side_) 같은 질문을 이어 가요 —
+         '대출' 낱말 때문에 다른 고민(대출 한도)으로 넘어가 '3억 원 집이면'을 보여 주던 것(engine #174 PR #245 확인 중 발견) */
+      const SIDE = ['cash', 'dbal', 'debt', 'keep', 'income'], sm = sl.moneys || [];
+      if (nx && sm.length && sm.every(x => SIDE.indexOf(x.role) >= 0) && !/(얼마|까지|될까|할까|어때|어떨|알려|궁금|가능|\?|계산|비교|추천)/.test(flat))
+        sm.forEach(x => { if (st.a[x.role] == null && st.a['side_' + x.role] == null) st.a['side_' + x.role] = x.v; });
       if (sig(st.a) !== before) return { ok: true };
     }
     /* '필요한 돈을 다시 알려줘'·'다시 계산해 줘' = 지금 고민을 받은 조건으로 다시 보여 달라는 말(engine #174·#242 — 새 질문으로 보고 '잠시 두고' 공통 안내로 돌아가던 것) */
@@ -661,7 +673,7 @@
   function heard(text, ctx) {
     /* 금액만 답한 말('7천')은 묻던 칸의 답 — 여기서는 어느 칸인지 몰라 '집값 7,000만 원'처럼 잘못 붙이지 않게 비워요(engine #174) */
     if (BARE_MONEY_RX.test(String(text || '').replace(/\s/g, ''))) return '';
-    const sl = extract(text, ctx), KO = { cash: '현금', income: '연 소득', price: '집값', dep: '보증금', wdep: '월세 보증금', wrent: '월세', debt: '기존 대출', dbal: '기존 대출', keep: '남겨 둘 돈', pub: '공시가격', acqp: '산 가격', salep: '팔 가격' }, out = [];
+    const sl = extract(text, ctx), KO = { cash: '현금', income: '연 소득', price: '집값', dep: '보증금', wdep: '월세 보증금', wrent: '월세', debt: '기존 대출 1년 원리금', dbal: '기존 대출', keep: '남겨 둘 돈', pub: '공시가격', acqp: '산 가격', salep: '팔 가격' }, out = [];
     for (const m of sl.moneys || []) { const k = KO[m.role]; if (k && !out.some(x => x.indexOf(k) === 0)) out.push(`${k} ${won(m.v)}`); }
     if (sl.money && sl.money.wrent && !out.some(x => x.indexOf('월세 ') === 0)) out.push(`월세 ${won(sl.money.wrent)}`);
     if (sl.money && sl.money.keep && sl.money.cash > sl.money.keep) { const i = out.findIndex(x => x.indexOf('현금 ') === 0); if (i >= 0) { out[i] = `쓸 돈 ${won(sl.money.cash - sl.money.keep)}(현금 ${won(sl.money.cash)} 중 ${won(sl.money.keep)}은 남겨 둠)`; const j = out.findIndex(x => x.indexOf('남겨 둘 돈') === 0); if (j >= 0) out.splice(j, 1); } }
@@ -1449,11 +1461,13 @@
 
   S.rentToBuy = (a, E) => {
     const miss = need(a, ['dep', 'income']); if (miss.length) return { need: miss };
-    const B = budgetCalc(Object.assign({}, a, { own: 'none' }), E, (+a.dep || 0) + (+a.cash || 0));
+    /* 상담 중에 알려 준 다른 대출 1년 원리금·잔액(묻지 않은 칸 side_)도 DSR·안내에 넣어요(engine #174 PR #245) */
+    const a2 = Object.assign({}, a, { own: 'none', debt: +a.debt || +a.side_debt || 0, dbal: +a.dbal || +a.side_dbal || 0 });
+    const B = budgetCalc(a2, E, (+a.dep || 0) + (+a.cash || 0));
     return { head: B.P ? `보증금과 모은 돈을 합치면 ${regTxt(a)}에서 ${won(B.P)}까지 살 수 있어요` : '지금 조건으로는 대출 한도가 나오지 않아요',
       nums: B.P ? [{ k: '쓸 수 있는 돈', v: won((+a.dep || 0) + (+a.cash || 0)), s: `보증금 ${won(+a.dep)} + 모은 돈 ${won(+a.cash || 0)}` }, { k: '최대 집값', v: won(B.P), s: `대출 ${won(B.n.loan.L)} 포함, 취득세·중개보수 뺀 값` }] : [],
-      warn: ['보증금을 돌려받는 날과 새 집 잔금일을 맞춰야 해요. 집주인과 만기일·반환일을 먼저 확인하세요.', '집을 사면 청약 무주택 기간이 끊겨요. 가점이 높다면 청약과 먼저 비교해 보세요.'],
-      note: `무주택 · 연 소득 ${won(+a.income)} · ${GNAME[B.g]}`, src: ['fsc_dsr', 'loan'] };
+      warn: [dbalWarn(a2), '보증금을 돌려받는 날과 새 집 잔금일을 맞춰야 해요. 집주인과 만기일·반환일을 먼저 확인하세요.', '집을 사면 청약 무주택 기간이 끊겨요. 가점이 높다면 청약과 먼저 비교해 보세요.'].filter(Boolean),
+      note: `무주택 · 연 소득 ${won(+a.income)}${a2.debt ? ` · 다른 대출 원리금 ${won(a2.debt)}/년` : ''} · ${GNAME[B.g]}`, src: ['fsc_dsr', 'loan'] };
   };
 
   S.moveTime = (a, E) => {
@@ -1575,6 +1589,14 @@
       warn: ['연 소득을 넣으면 소득 기준(DSR)까지 따져 정확한 한도를 알려 드려요.'], src: ['fsc_dsr', 'loan'] };
   };
   Q.budget = (a, E) => {
+    /* 현금을 전부(또는 그보다 많이) 남기겠다고 하면 쓸 돈 0원 — 최대 집값을 만들어 보여 주지 않고 두 값을 다시 확인해요(engine #174 PR #245) */
+    if (a.keep > 0 && a.cashAll > 0 && !(a.cash > 0)) {
+      const over = a.keep > a.cashAll;
+      return { ex: '', need: [],
+        head: over ? `남겨 둘 돈 ${won(+a.keep)}이 현금 ${won(+a.cashAll)}보다 많아요 — 두 금액을 한 번 더 확인해 주세요` : `현금 ${won(+a.cashAll)}을 모두 남기면 집 사는 데 쓸 돈이 없어요(쓸 돈 0원)`,
+        nums: [{ k: '쓸 돈', v: '0원', s: `현금 ${won(+a.cashAll)} − 남겨 둘 돈 ${won(+a.keep)}` }],
+        warn: ['집을 사려면 계약금·취득세·중개보수만큼은 내 돈이 있어야 해요. 남겨 둘 돈을 줄이거나 현금 금액을 고쳐 주시면 그 기준으로 다시 계산해요.'], src: ['fsc_dsr', 'loan'] };
+    }
     if (!(a.cash > 0)) { const P = priceOrExample(a, E); return P ? Q.loanLimit(a, E) : null; }
     const noInc = !(a.income > 0), B = budgetCalc(Object.assign({}, a, { own: a.own || 'none', income: noInc ? 1e7 : a.income }), E, +a.cash);
     if (!B.P) return null;
@@ -2061,7 +2083,7 @@
     let r; try { r = chatAnswer(c, text, D, ctx); } catch (e) { r = { ok: false }; }
     const s0 = st.a || {}, chg = k => c.a[k] != null && c.a[k] !== s0[k];
     /* 예산 고민 정정('현금 3억 중 5천은 남겨 둘 거야'·'기존 신용대출 5천 있어'·'8억짜리 집이면?') = 지금 상담에 맞는 답(engine #174 B8·B9) */
-    let fit = !!(r && r.ok && (r.recap || chg('tprice') || chg('keep') || chg('dbal') || (chg('cash') && /(현금|가진|모은|예산|자금)/.test(String(text || '')))));   // '8억짜리 집이면?' = 예산 고민에 살 집 값을 더한 답
+    let fit = !!(r && r.ok && (r.recap || chg('tprice') || chg('keep') || chg('dbal') || Object.keys(c.a).some(k => k.indexOf('side_') === 0 && chg(k)) || (['income', 'debt'].some(chg) && !/(얼마|까지|될까|할까|어때|어떨|알려|궁금|가능|\?|계산|비교|추천)/.test(String(text || '').replace(/\s/g, ''))) || (chg('cash') && /(현금|가진|모은|예산|자금)/.test(String(text || '')))));   // '8억짜리 집이면?' = 예산 고민에 살 집 값을 더한 답
     if (!fit && r && r.ok && key) {
       if (c.asked.nf) fit = true;
       else {

@@ -73,6 +73,22 @@ const MISS = '아직 제가 바로 계산하지 못해요';
     const x = G.extract('현금 3억 중 5천만 원은 남겨둘 거야', {}), y = G.extract('현금 3억이고 기존 신용대출이 5천만 원 있어', {});
     ok(x.money.cash === 30000 && x.money.keep === 5000 && y.money.cash === 30000 && y.money.dbal === 5000, '문장 풀이: 현금·남겨 둘 돈·대출 잔액 구분');
   }
+  /* ⑦ ChatGPT 금액 정정 5건(engine PR #245): 전부 남기기·1년 원리금·전세→매매 */
+  { const G = require('../assets/guide-core.js');
+    console.log('금액 정정 — 전부 남기기·1년 원리금(PR #245)');
+    const z = G.extract('연 소득 7천만 원이고 기존 대출 1년 원리금은 600만 원이야', {});
+    ok(z.money.income === 7000 && z.money.debt === 600 && z.money.price == null, "문장 풀이: '1년 원리금은 600만 원' = 1년 갚는 돈(집값 아님)");
+    ok(G.extract('남겨 둘 돈은 3억이야', {}).money.keep === 30000, "'남겨 둘 돈은 3억' = 남겨 둘 돈(금액이 뒤에 와도)");
+    const k = await R.converse(['집을 매수하고 싶은데 예산 8억이야', '현금 3억 중 5천만 원은 남겨둘 거야', '남겨 둘 돈은 3억이야', '그 조건으로 다시 계산해줘'], R.envOf(), null);
+    ok([2, 3].every(i => /쓸 돈 0원/.test(seg(k, i)) && !/최대 집값|8억 6,000만/.test(seg(k, i))), '현금 전부 남기면 쓸 돈 0원·최대 집값 안 보여 줌');
+    const p = await R.converse(['집을 매수하고 싶은데 예산 8억이야', '현금 3억이고 기존 신용대출이 5천만 원 있어', '연 소득 7천만 원이고 기존 대출 1년 원리금은 600만 원이야'], R.envOf(), null);
+    const p2 = seg(p, 2);
+    ok(!/집값 600만 원|600만 원 집/.test(p2) && /최대 6억 1,300만 원/.test(p2) && !/반영 전/.test(p2), '예산 상담: 원리금 600만 원을 DSR에 넣어 최대 집값이 줄어듦(8억 6,000만 → 6억 1,300만 원)');
+    const q = await R.converse(['전세에서 매매로 갈아타고 싶어', '현금 3억이고 기존 신용대출이 5천만 원 있어', '연 소득 7천만 원이고 기존 대출 1년 원리금은 600만 원이야', '보증금은 4억이야'], R.envOf(), null);
+    ok(q.routes.every(x => x === 'rent_to_buy') && !/잠시 두고/.test(q.text), "'전세에서 매매로' = 전세 살다 집 사기 상담, 형편만 알려 줘도 다른 상담으로 안 넘어감");
+    ok(!/600만 원 집|집값 600만 원|3억 원 집이면/.test(q.text) && /현금 3억 원 · 기존 대출 5,000만 원 기준/.test(seg(q, 1)), '현금·원리금을 집값으로 읽지 않고 받아 둠');
+    ok(/다른 대출 원리금 600만 원\/년/.test(seg(q, 3)) && /보증금 4억 원 \+ 모은 돈 3억 원/.test(seg(q, 3)), '마지막 답에 보증금+현금·다른 대출 원리금 반영');
+  }
   console.log(fail ? `실패 ${fail}건` : '모두 통과');
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.error(e); process.exitCode = 1; });
