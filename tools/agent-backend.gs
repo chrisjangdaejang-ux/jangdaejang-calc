@@ -13564,6 +13564,7 @@ function pushTestClaim(b) {
   if(!sh)return {ok:false,err:'device_not_registered'};
   const p=ownerTestPlan(b,cfg,pushRows(sh),ledger,now,day);
   if(!p.ok)return p;
+  if(pushId(p.item.e)!==cfg.id)return {ok:false,err:'device_identity_mismatch'};
   // 예약 기록이 먼저 성공해야 주소를 반환. 전송 결과 불명확할 때 자동 재발송하지 않는다.
   P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger.filter(x=>now-x.at<7*864e5).slice(-39).concat([p.entry])));
   return {ok:true,item:p.item};
