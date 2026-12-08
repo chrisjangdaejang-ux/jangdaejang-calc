@@ -67,19 +67,38 @@
       excludes: BRIEF_EX.concat(['중개사무소 등록번호가 확인되어야 해요.']), delivery: '매일 아침 이메일 + 주간 PDF + 화면에서 만드는 카드·글', validity: '결제일부터 30일', refund: BRIEF_REFUND, refundHref: 'refund/#brief',
       href: 'brief/subscribe/?p=brief_pro_plus', cta: '중개사 플러스로 받기',
       sample: { title: '예시 · 주간 시장 리포트(내 이름 PDF)', rows: [['표지', '예시공인중개사사무소 · 2026년 11월 넷째 주'], ['예시동 한 주', '매매 18건 · 평균 평당가 +0.6%'], ['손님 김○○ 님 관심 단지', '새 거래 1건 · 급매 기준(8%) 해당 없음']] } },
-    { id: 'heart', group: 'pro', name: '전문가 하트', sub: '고민 상담 전문가용 묶음', amount: 3900, from: true, unit: '묶음',
+    { id: 'heart', group: 'pro', listIf: 'CHARGE_SALE_OPEN', name: '전문가 하트', sub: '고민 상담 전문가용 묶음', amount: 3900, from: true, unit: '묶음',
       includes: ['하트 2개 3,900원 · 6개 9,900원 · 13개 19,900원 · 35개 49,000원 중 고르기', '질문한 분께 상담 제안 보내기(하트 2개)', '1:1 상담 채팅 수락(하트 2개)', '72시간 안에 제안을 열어 보지 않으면 하트 자동 반환'],
       excludes: ['질문하기·답변 보기·상담 채팅은 원래 무료라 하트가 필요 없어요.', '하트는 현금으로 바꾸거나 다른 사람에게 넘길 수 없어요.'],
       delivery: '결제 즉시 내 하트에 충전', validity: '충전한 날부터 5년', refund: '7일 안에 하나도 안 쓴 묶음은 전액, 일부를 썼으면 남은 하트만큼 환불해요(7일이 지나면 남은 하트 값의 10%를 빼요).', refundHref: 'refund/#heart',
       href: 'counsel/heart/', cta: '하트 충전',
       sample: { title: '예시 · 하트 6개 묶음', rows: [['충전', '하트 6개 · 9,900원'], ['상담 제안 2번', '하트 4개 사용'], ['남은 하트', '2개 · 2031. 11. 27.까지']] } },
+    /* v94 단건 결제(대표 2026-12-08 14:09 — 충전형 판매 보류, 기능별 1건 결제). 금액 = assets/counsel-core.js CS_SINGLE · 서버 MV_RULE(이사 규모별) — tools/single-purchase-test.js 대조 */
+    { id: 'cs_offer', group: 'pro', listIf: 'COUNSEL_ENABLED', name: '전문가 상담 제안 1건', sub: '고민 상담 전문가용 · 1건 결제', amount: 3900, unit: '1회',
+      includes: ['질문 글에서 질문한 분에게 첫 메시지와 함께 1:1 상담 제안 1건 보내기', '질문한 분이 [대화하기]를 누르면 바로 1:1 채팅으로 이어짐', '제안을 받은 분에게 내 전체 프로필(실명·사무소·등록번호) 공개'],
+      excludes: ['공개 답변 쓰기는 무료예요.', '질문한 분이 상담을 받아들이는 것을 보장하지 않아요.'],
+      delivery: '결제가 확인되는 즉시 제안 전달', validity: '한 번 제공(이용 기간 없음 · 자동 결제 없음)', refund: '질문한 분이 72시간 안에 제안을 열어 보지도 않거나 질문이 신고로 가려진 채 확정되면 결제 전액이 자동으로 취소돼요. 열어 본 뒤 [괜찮아요]를 고른 경우는 취소되지 않아요.', refundHref: 'refund/',
+      href: 'counsel/', cta: '질문 글 보기',
+      sample: { title: '예시 · 상담 제안 1건', rows: [['결제', '3,900원(카드 1건)'], ['전달', '결제 확인 즉시'], ['72시간 안 미열람', '전액 자동 취소']] } },
+    { id: 'cs_accept', group: 'pro', listIf: 'COUNSEL_ENABLED', name: '1:1 상담 요청 수락 1건', sub: '고민 상담 전문가용 · 1건 결제', amount: 3900, unit: '1회',
+      includes: ['질문한 분이 보낸 1:1 상담 채팅 요청 1건 수락', '수락 즉시 1:1 채팅 시작(채팅방 안에서 연락처 주고받기 가능)', '상담이 끝난 뒤 질문한 분이 남긴 별점이 내 프로필 평점에 반영'],
+      excludes: ['수락하지 않은 요청은 결제되지 않아요(7일 뒤 만료).', '공개 답변 쓰기는 무료예요.'],
+      delivery: '결제가 확인되는 즉시 채팅 시작', validity: '한 번 제공(이용 기간 없음 · 자동 결제 없음)', refund: '결제 뒤 요청이 이미 끝나 있어 채팅을 열지 못하면 결제 전액이 자동으로 취소돼요. 채팅이 시작된 뒤에는 디지털 서비스 제공이 끝난 것이라 청약철회가 제한돼요(전자상거래법 제17조 제2항 제5호).', refundHref: 'refund/',
+      href: 'counsel/', cta: '고민 상담',
+      sample: { title: '예시 · 상담 요청 수락 1건', rows: [['결제', '3,900원(카드 1건)'], ['채팅 시작', '결제 확인 즉시']] } },
+    { id: 'move_open', group: 'pro', listIf: 'MOVE_ENABLED', name: '이사 고객 연락처 열람 1건', sub: '이사업체 견적 요청 · 1건 결제', amount: 3000, from: true, unit: '1회',
+      includes: ['견적 요청 1건의 고객 이름·휴대폰 번호·남긴 말 열기', '규모별 값: 소형 3,000원 · 가정 8,000원 · 대형 15,000원', '한 요청은 업체 최대 3곳까지만 열람'],
+      excludes: ['견적이 계약으로 이어지는 것을 보장하지 않아요.'],
+      delivery: '결제가 확인되는 즉시 연락처 공개', validity: '한 번 제공(이용 기간 없음 · 자동 결제 없음)', refund: '없는 번호·다른 사람 번호이거나 장난 요청이면 연 뒤 72시간 안에 신고해 주세요. 운영자가 확인하면 결제 전액을 취소해 드려요. 결제 뒤 마감·취소로 열지 못하면 자동으로 전액 취소돼요.', refundHref: 'refund/',
+      href: 'move/partner/', cta: '받은 견적 요청',
+      sample: { title: '예시 · 가정 이사 요청', rows: [['요청', '예시동 → 예시구 · 3룸 · 12월 20일'], ['연락처 열람', '8,000원 카드 1건 결제'], ['열어 본 업체', '3곳 중 2번째']] } },
     { id: 'dongne', group: 'pro', name: '동네 파트너', sub: '제휴 중개사 · 동마다 3자리', amount: 9900, unit: '1개월',
       includes: ['내 동네 모닝 브리핑 맨 아래 \'우리 동네 한마디\' 칸에 사무소 소개(제휴·광고 표시)', '사무소 동 포함 3개 동까지, 동 하나 더 30일 5,000원', '중개사 플러스 이용권 포함', '30일 이용권을 한 번에 결제(자동 결제 없음 · 한 번에 최대 90일)'],
       excludes: ['미래가치 점수·순위에는 광고비가 반영되지 않아요.', '중개 거래를 대신 연결하거나 성사를 보장하지 않아요.'],
       delivery: '승인 다음 날부터 브리핑·동네 화면에 노출', validity: '첫 30일 무료, 그 뒤 30일 이용권을 직접 결제(자동 결제 없음) · 해지는 버튼 하나, 이용권이 끝나는 날까지 이용', refund: '결제 뒤 7일 안에 해지하고 한 번도 보이지 않았다면 전액 환불돼요. 그 밖에는 동네 파트너 약관 7항을 따라요. 자동으로 다시 결제되지 않아요.', refundHref: 'refund/#autopay',
       href: 'dongne/', cta: '동네 파트너 신청',
       sample: { title: '예시 · 우리 동네 한마디', rows: [['예시공인중개사사무소', '예시동 15년 · 이번 주 84㎡ 급매 문의가 늘었어요'], ['표시', '제휴·광고']] } },
-    { id: 'move_points', group: 'pro', name: '이사 파트너 포인트', sub: '이사업체 견적 요청 열람용', amount: 50000, unit: '충전',
+    { id: 'move_points', group: 'pro', listIf: 'CHARGE_SALE_OPEN', name: '이사 파트너 포인트', sub: '이사업체 견적 요청 열람용', amount: 50000, unit: '충전',
       includes: ['5만 원 또는 10만 원 충전(10만 원은 10% 더)', '견적 요청 하나를 업체 최대 3곳까지만 열람', '연락처 열람 1건: 소형 3,000원 · 가정 8,000원 등 규모별', '승인 첫 달 무료 열람 10건', '잘못된 요청은 열람 뒤 72시간 안에 신고하면 확인 후 돌려 드려요'],
       excludes: ['견적이 계약으로 이어지는 것을 보장하지 않아요.'],
       delivery: '결제 즉시 포인트 충전', validity: '이사 파트너 이용 기간 동안', refund: '쓰지 않은 포인트는 고객문의로 요청하면 확인 후 환불해 드려요.', refundHref: 'refund/',
@@ -180,8 +199,11 @@
       + '</div>';
   }
   /** 모든 유료 상품 표(상품 안내 premium/) */
+  /* listIf: 그 설정(assets/config.js)이 true 일 때만 '유료 상품 한눈에 보기' 표(premium/)에 나옴 — 상품 안내 칸(box)은 그대로 씀.
+     v94(대표 12/8 14:09 '충전형 판매만 보류'): 하트 묶음·이사 포인트는 CHARGE_SALE_OPEN, 단건 결제 3종은 기능이 열린 날(COUNSEL_ENABLED·MOVE_ENABLED)부터 */
+  function listed(p) { return shown(p) && (!p.listIf || cfg()[p.listIf] === true); }
   function table(ids) {
-    style(); ids = ids || P.filter(shown).map(function (p) { return p.id; });
+    style(); ids = ids || P.filter(listed).map(function (p) { return p.id; });
     return '<table class="jpc"><thead><tr><th>상품</th><th>가격</th><th>담긴 내용</th><th>들어 있지 않은 것</th><th>받는 방식 · 기간 · 환불</th></tr></thead><tbody>'
       + ids.map(get).filter(Boolean).map(function (p) {
         return '<tr data-product="' + esc(p.id) + '"><td data-k="상품"><div class="nm">' + esc(p.name) + (p.soon ? ' <small>(준비 중)</small>' : '') + '</div><small>' + esc(p.sub) + '</small></td>'

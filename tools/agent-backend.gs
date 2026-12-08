@@ -1,5 +1,7 @@
 /**
- * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v93: 내 비서 실제 AI 지시문 LLM_SYS 규칙 17~20 — 대상 바꾸기·이미 말한 조건 다시 묻지 않기·자료 없을 때 정직한 대안·끝에 고를 수 있는 다음 행동(engine #239) / v92: 프리미엄 리포트 열람 기간 90일(시행일 2026-12-15 전 결제분 1년)·동네 파트너 약관 판 2026-12-15 / v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v94: 단건 결제 3종·충전형 판매 보류(#86) / v93: 내 비서 실제 AI 지시문 LLM_SYS 규칙 17~20 — 대상 바꾸기·이미 말한 조건 다시 묻지 않기·자료 없을 때 정직한 대안·끝에 고를 수 있는 다음 행동(engine #239) / v92: 프리미엄 리포트 열람 기간 90일(시행일 2026-12-15 전 결제분 1년)·동네 파트너 약관 판 2026-12-15 / v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ *
+ * v94 변경 요약 한 줄(대표 2026-12-08 14:09 원문 '충전형 판매만 보류하고, 해당 서비스 자체의 유료 결제는 유지하자 … 단건 결제 방식으로 전환할 수 있도록 개발해' — engine #86): 새 요청 spOrder·spConfirm(PAID_ACTIONS — PAID_OPEN=false 면 거절)·spMine, 새 시트 '단건결제'(첫 사용 때 자동 생성). 상품 3가지 1건 결제: 전문가 상담 제안 3,900원·1:1 상담 요청 수락 3,900원(CS_SINGLE — 하트 2개 묶음 값), 이사 고객 연락처 열람 = 기존 규모별 값(소형 3,000·가정 8,000·대형 15,000원, MV_RULE). 결제 = 보내기·수락·열람을 누를 때, 제공 = KCP 승인 기록 대조 직후(1회 제공, 이용 기간 없음). 금액은 서버가 다시 계산(주문·결제창·승인 응답 세 번 대조), 같은 건 결제 대기 주문은 30분 동안 다시 써서 두 번 결제되지 않고 이미 받은 건은 거절. 자동 전액 취소: 상담 제안을 72시간 안에 안 열어 봄·질문이 신고로 가려진 채 확정·결제 뒤 제공 실패(SP_AUTO_CANCEL=true + KCP 개인키 있으면 KCP 취소 API, 없으면 '취소대기' + 운영자 메일). 이사 잘못된 요청 신고는 운영자 확인 뒤 취소. KCP_KINDS 에 'single'(정식 판매 live 에서만 — 카드사 심사 모드는 리포트만). kcpCancel 본체를 kcpCancelCore 로 나눔(동작 같음). 모바일 결과 주소는 단건이면 pay/single/. 충전형 판매 보류 CHARGE_SALE_OPEN=false: 하트 충전(htOrder)·이사 포인트 충전(mvChargeOrder) 새 주문만 거절 — 기존 하트·포인트 사용·환불·기록 그대로. 이사열람 시트 끝 칸 '주문번호' 추가(기존 시트는 그대로 둬도 됨). 일반 이용자 질문·상담 요청·채팅과 전문가 공개 답변은 무료 그대로. PAID_OPEN·BILLING_OPEN=false·리포트 가격 그대로, 따로 실행할 함수 없음, 배포 관리 → 새 버전. 되돌리기: v93. 시험: node tools/single-purchase-test.js
  *
  * v89 변경 요약 한 줄: 내 비서 실제 AI 지시문 LLM_SYS 규칙 13~16(대표 12/8 07:52 휴대폰 — 아침 소식 카드 뒤 '삼익세라믹이 오른 이유?'에 되묻고 '알려드렸다면 정정'·74㎡대·1년 전 숫자로 답한 것): ⑬ <대화>의 '비서가 보낸 카드' 줄은 비서 자신의 말 — 기억하고 그 단지·동·평형으로 이어서(되묻기·자기 말 부정 금지) ⑭ 카드 기준(평형·기간) 숫자부터, 다른 평형·기간은 '참고로'로 구분 ⑮ '왜 올랐/내렸나'는 단정 대신 자료로 확인한 가능 요인(거래 건수·면적·층 구성·같은 동·구 흐름·1·2인 세대·전세·주변 계획·금리) + 단정할 수 없는 이유 + 다음 질문 ⑯ 굵게(**)·'- ' 목록·줄바꿈만(표·제목·링크 문법 금지) · 허용 도구 region_stats(동네 구성 통계, 12/7 추가분 포함) — 따로 실행할 함수 없음, 배포 관리 → 새 버전만. 되돌리기: v88
  *
@@ -678,13 +680,18 @@ const NOTIFY = true;       // 새 신청 시 시트 주인에게 메일 알림
 /* v47 유료 판매 잠금 — 통신판매업 신고번호가 나오기 전까지 false. false 면 결제 주문·승인·요금제 올리기를 모두 거절(무료 체험·문의·알림 신청은 그대로).
    신고번호를 받은 날: 이 값을 true 로 + 화면 assets/config.js PAID_OPEN 도 true 로 바꾸고 다시 배포(배포 관리 → 수정 → 새 버전). */
 const PAID_OPEN = false;
+/* v94 충전형 상품(전문가 하트 묶음·이사 파트너 포인트) 판매 보류 — 대표 2026-12-08 14:09 '충전형 판매만 보류하고, 해당 서비스 자체의 유료 결제는 유지'.
+   false 면 하트 충전 주문(htOrder)·이사 포인트 충전 주문(mvChargeOrder)만 거절. 이미 충전한 하트·포인트 사용·환불·기록·코드는 그대로(삭제하지 않음).
+   화면 assets/config.js CHARGE_SALE_OPEN 과 같은 값. 다시 파는 날은 둘 다 true(대표 결정 — 카드사 '이용 기간 90일 이하' 조건과 하트 유효기간 5년 정리 뒤). */
+const CHARGE_SALE_OPEN = false;
+const CHARGE_CLOSED_MSG = '충전형 상품 판매는 잠시 멈췄어요. 이미 충전한 하트·포인트는 그대로 쓸 수 있고, 필요한 건은 1건씩 결제할 수 있어요.';
 /* v64 '집예보가 먼저 챙겨 드려요'(PROACTIVE) — 출시 전 false. false 면 새 기한 알림(비과세 2년·일시적 2주택)·내 집 단지 알림·동네 규제·구역 단계 알림을 만들지도 보내지도 않음.
    켜는 날: 이 값을 true 로 + 화면 assets/config.js PROACTIVE_ENABLED 도 true 로 바꾸고 다시 배포(배포 관리 → 수정 → 새 버전). 따로 실행할 함수 없음. */
 const PROACTIVE_ENABLED = false;
 const PAID_CLOSED_MSG = '유료 이용권은 곧 열려요. 지금은 7일 무료 체험만 할 수 있어요.';
 /* 돈을 받는(결제 주문·승인) 요청 전부 — 리포트 결제(createOrder·confirmPayment)·모닝 브리핑 이용권(briefOrder·briefConfirm)·요금제 바꾸기(briefChangeQuote·briefChange).
    이미 산 주문 보기·환불 요청(openReport·findOrder·refundRequest·briefRefund·briefStop)은 막지 않음. 새 결제 요청을 만들면 여기에도 꼭 넣기(tools/paid-lock-test.js 가 확인). */
-const PAID_ACTIONS = { createOrder: 1, confirmPayment: 1, briefOrder: 1, briefConfirm: 1, briefChangeQuote: 1, briefChange: 1, quizVoucherUse: 1, htOrder: 1, htConfirm: 1, mvChargeOrder: 1, mvChargeConfirm: 1, guardOrder: 1, guardRegister: 1, readRegistry: 1, leadCreditOrder: 1, kcpRegister: 1, kcpApprove: 1 };   // v57 이사 견적 포인트 충전 · v73 지킴이·등기 바로 확인
+const PAID_ACTIONS = { createOrder: 1, confirmPayment: 1, briefOrder: 1, briefConfirm: 1, briefChangeQuote: 1, briefChange: 1, quizVoucherUse: 1, htOrder: 1, htConfirm: 1, mvChargeOrder: 1, mvChargeConfirm: 1, guardOrder: 1, guardRegister: 1, readRegistry: 1, leadCreditOrder: 1, kcpRegister: 1, kcpApprove: 1, spOrder: 1, spConfirm: 1 };   // v57 이사 견적 포인트 충전 · v73 지킴이·등기 바로 확인
 /* 시트 메뉴에서 Apps Script를 열지 못해 script.google.com에서 따로 만든 경우에만,
    시트 주소의 /d/ 와 /edit 사이 문자열(시트 ID)을 아래 따옴표 안에 넣으세요. */
 const SHEET_ID = '';
@@ -841,6 +848,7 @@ function doPost(e) {
   if (JG_ACTIONS[b.action]) return out(jgDispatch(b));             // v73 내 전셋집 지킴이·등기 바로 확인
   if (GD_ACTIONS[b.action]) return out(gdDispatch(b));             // v67 고민 해결 길잡이(숨김)
   if (LD_ACTIONS[b.action]) return out(ldDispatch(b));             // v77 분양 상담 연결(성과형 리드, 숨김)
+  if (SP_ACTIONS[b.action]) return out(spDispatch(b));             // v94 단건 결제(상담 제안·상담 요청 수락·이사 연락처 열람 1건)
   if (CS_ACTIONS[b.action]) return out(csDispatch(b));             // v56 고민 상담·하트(숨김)
   if (PAY_ACTIONS[b.action]) return out(payDispatch(b));
   if (b.action === 'adApply' || b.action === 'adInquiry' || b.action === 'adLead') return out(adDispatch(b));
@@ -1587,7 +1595,7 @@ const KCP_SITE_CD_EXPECT = 'AM5HY';   // 운영 사이트 코드(비밀값 아�
 const KCP_HOST = { test: 'https://stg-spl.kcp.co.kr', prod: 'https://spl.kcp.co.kr' };   // 승인 /gw/enc/v1/payment · 모바일 거래등록 /std/tradeReg/register (공식 문서·FAQ)
 const KCP_JS = { test: 'https://testspay.kcp.co.kr/plugin/kcp_spay_hub.js', prod: 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js' };
 const KCP_CANCEL_PATH = '/gw/mod/v1/cancel';   // 취소 — 공식 '거래취소' 쪽을 이 작업 환경에서 열지 못해 운영 전 상점관리자·담당자 확인 필요(engine docs/collab/46-kcp-card-review.md)
-const KCP_KINDS = { report: 1 };               // 카드 결제를 붙인 상품: 프리미엄 리포트(단지 리포트·비교 패키지·청약 당첨 플랜). 다른 상품은 '준비 중'
+const KCP_KINDS = { report: 1, single: 1 };    // 카드 결제를 붙인 상품: 프리미엄 리포트(단지 리포트·비교 패키지·청약 당첨 플랜) · v94 단건 결제(상담 제안·상담 요청 수락·이사 연락처 열람 1건 — 정식 판매(live)에서만). 다른 상품은 '준비 중'
 const KCP_ACTIONS = { kcpConfig: 1, kcpRegister: 1, kcpApprove: 1, kcpCancel: 1 };
 const KCP_REVIEW_ACTIONS = { createOrder: 1, confirmPayment: 1, kcpRegister: 1, kcpApprove: 1 };   // 심사 모드에서 PAID_OPEN 잠금을 비켜 가는 요청(리포트 결제만)
 const SH_KCP = 'KCP결제';
@@ -1610,7 +1618,7 @@ function kcpPublicConfig() {
   const m = kcpMode();
   if (m === 'off') return { ok: true, ready: false, mode: 'off', msg: KCP_SOON };
   const env = kcpEnv();
-  return { ok: true, ready: true, mode: m, env: env, siteCd: kcpProp('KCP_SITE_CD'), js: KCP_JS[env], kinds: Object.keys(KCP_KINDS) };
+  return { ok: true, ready: true, mode: m, env: env, siteCd: kcpProp('KCP_SITE_CD'), js: KCP_JS[env], kinds: m === 'review' ? ['report'] : Object.keys(KCP_KINDS) };   // v94 심사 모드는 리포트만
 }
 /* 주문번호 ↔ KCP 주문번호(ordr_idxx — 영문·숫자만): JDJ261208-ABCDEF1234 ↔ JDJ261208ABCDEF1234 */
 function kcpOrdNo(id) { return String(id || '').replace(/-/g, ''); }
@@ -1625,6 +1633,7 @@ function kcpExpect(kind, orderId) {
     kcpTermCheck({ days: VIEW_DAYS });
     return { kind: kind, orderId: String(o.r[OC['주문번호']]), amount: P.amount, name: (SITE_NAME + ' ' + P.name).slice(0, 100), status: String(o.r[OC['상태']]), row: o.row };
   }
+  if (kind === 'single') return kcpMode() === 'live' ? spExpect(orderId) : null;   // v94 단건 결제 — 1회 제공(이용 기간 없음), 심사 모드에서는 열지 않음
   return null;
 }
 function kcpSheet() {
@@ -1705,6 +1714,7 @@ function kcpApproveCore(kind, orderId, enc) {
   if (Number(j.amount) !== ex.amount || !/^\d{6,20}$/.test(String(j.tno || ''))) {
     kcpLog(ex.orderId, kind, ex.amount, j.tno, '', '금액불일치', j.res_cd, '승인 금액 ' + j.amount + ' / 주문 금액 ' + ex.amount, '상점관리자에서 확인·취소 필요');
     if (kind === 'report') { setO(ex.row, '상태', ST.bad); setO(ex.row, '메모', 'KCP 승인 금액 불일치 ' + j.amount + ' — 상점관리자에서 취소 필요'); }
+    if (kind === 'single') { const sx = spFind(ex.orderId); if (sx) { spSet(sx, '상태', SP_ST.bad); spSet(sx, '메모', 'KCP 승인 금액 불일치 ' + j.amount + ' — 상점관리자에서 취소 필요'); } }
     try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[집예보 결제] 승인 금액 불일치 ' + ex.orderId, '주문 ' + ex.orderId + ' KCP 거래번호 ' + j.tno + '\n승인 금액 ' + j.amount + ' / 주문 금액 ' + ex.amount + '\nNHN KCP 상점관리자에서 이 거래를 취소해 주세요.'); } catch (e) {}
     throw new Error('결제 확인 중 문제가 생겼어요. 운영자가 확인 후 취소해 드려요.');
   }
@@ -1723,7 +1733,7 @@ function kcpConfirmOf(p) {
 function kcpReturn(p) {
   p = p || {};
   const kind = str(p.k, 10), id = str(p.o, 40) || kcpOrderIdOf(p.ordr_idxx);
-  const fail = WEB_ROOT + 'premium/fail/?code=';
+  const single = kind === 'single', fail = single ? WEB_ROOT + 'pay/single/?code=' : WEB_ROOT + 'premium/fail/?code=';   // v94 단건 결제는 pay/single/ 완료 화면
   let go = '', title = '', body = '';
   if (String(p.res_cd || '') !== '0000') {
     go = fail + encodeURIComponent(String(p.res_cd || 'cancel').slice(0, 10)) + '&orderId=' + encodeURIComponent(id);
@@ -1732,7 +1742,7 @@ function kcpReturn(p) {
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     let r;
     try { r = kcpApproveCore(kind, id, { enc_data: p.enc_data, enc_info: p.enc_info, tran_cd: p.tran_cd }); } catch (x) { r = { ok: false, err: String(x.message || x) }; } finally { lock.releaseLock(); }
-    if (r.ok) { go = WEB_ROOT + 'premium/success/?paymentKey=' + encodeURIComponent(r.tno) + '&orderId=' + encodeURIComponent(r.orderId) + '&amount=' + r.amount; title = '결제가 승인됐어요'; body = '아래 단추를 누르면 리포트로 이어져요.'; }
+    if (r.ok) { go = WEB_ROOT + (single ? 'pay/single/' : 'premium/success/') + '?paymentKey=' + encodeURIComponent(r.tno) + '&orderId=' + encodeURIComponent(r.orderId) + '&amount=' + r.amount; title = '결제가 승인됐어요'; body = single ? '아래 단추를 누르면 결제한 건이 바로 전달돼요.' : '아래 단추를 누르면 리포트로 이어져요.'; }
     else { go = fail + encodeURIComponent(r.code || 'approve') + '&orderId=' + encodeURIComponent(id); title = '결제가 완료되지 않았어요'; body = str(r.err, 150); }
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1747,11 +1757,18 @@ function kcpCancel(b) {
   if (!kcpConfigured()) return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
   const rec = kcpRec(str(b.orderId, 40));
   if (!rec) throw new Error('승인된 KCP 결제를 찾지 못했어요.');
+  const r = kcpCancelCore(rec, str(b.reason, 50) || '고객 요청 취소');
+  if (r.ok && rec.kind === 'single') { const sx = spFind(rec.o); if (sx) { spSet(sx, '상태', SP_ST.cancel); spSet(sx, '처리일', new Date()); spSet(sx, '메모', '운영자 취소: ' + (str(b.reason, 50) || '고객 요청 취소')); } }
+  return r;
+}
+/* v94 취소 본체(운영자 취소·단건 결제 자동 취소가 같이 씀) — 개인키가 없으면 { ok:false, code:'no_key' }(상점관리자에서 직접 취소) */
+function kcpCancelCore(rec, reason) {
+  if (!kcpConfigured()) return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
   const key = kcpProp('KCP_PRIVATE_KEY');
   if (!/-----BEGIN PRIVATE KEY-----/.test(key)) return { ok: false, code: 'no_key', err: '개인키가 없어 여기서는 취소할 수 없어요. NHN KCP 상점관리자에서 거래번호 ' + rec.tno + ' 를 취소해 주세요.' };
   const site = kcpProp('KCP_SITE_CD');
   const sign = Utilities.base64Encode(Utilities.computeRsaSha256Signature(site + '^' + rec.tno + '^STSC', key));
-  const res = kcpFetch(KCP_HOST[kcpEnv()] + KCP_CANCEL_PATH, { site_cd: site, kcp_cert_info: kcpProp('KCP_CERT_INFO'), kcp_sign_data: sign, tno: rec.tno, mod_type: 'STSC', mod_desc: str(b.reason, 50) || '고객 요청 취소' });
+  const res = kcpFetch(KCP_HOST[kcpEnv()] + KCP_CANCEL_PATH, { site_cd: site, kcp_cert_info: kcpProp('KCP_CERT_INFO'), kcp_sign_data: sign, tno: rec.tno, mod_type: 'STSC', mod_desc: str(reason, 50) || '고객 요청 취소' });
   const j = res.j || {};
   if (String(j.res_cd) !== '0000') return { ok: false, code: 'kcp_' + str(j.res_cd, 10), err: '취소되지 않았어요' + (j.res_msg ? ': ' + str(j.res_msg, 100) : '') + ' — 상점관리자에서 확인해 주세요.' };
   const sh = kcpSheet();
@@ -1772,6 +1789,252 @@ function kcpDispatch(b) {
     return { ok: false, err: String(x.message || x) };
   } finally {
     lock.releaseLock();
+  }
+}
+
+/* =====================================================================
+   v94 단건 결제(1건씩 카드 결제) — 대표 2026-12-08 14:09 원문 지시:
+   "하트나 포인트 충전형 상품이 카드사 심사에 문제가 된다면 충전형 판매만 보류하고, 해당 서비스 자체의 유료 결제는 유지하자. … 단건 결제 방식으로 전환할 수 있도록 개발해."
+   - 상품 3가지(가격은 서버가 정함 — 화면 금액은 표시용):
+       offer  전문가 상담 제안 1건      CS_SINGLE.offer.won(3,900원)  결제 = [결제하고 제안 보내기] · 제공 = 승인 확인 즉시 제안 전달(첫 메시지)
+       accept 1:1 상담 요청 수락 1건    CS_SINGLE.accept.won(3,900원) 결제 = [결제하고 수락] · 제공 = 승인 확인 즉시 채팅 시작
+       move   이사 고객 연락처 열람 1건  MV_RULE.sizes 규모별 값(소형 3,000·가정 8,000·대형 15,000원 — 기존 건별 값 그대로) · 제공 = 승인 확인 즉시 연락처 공개
+     이용 기간 없음(1회 제공 — KCP '이용 기간 90일 이하' 조건과 무관). 자동 결제 없음.
+   - 흐름: spOrder(자격·대상 확인 → 주문, 같은 건 결제 대기 주문은 다시 씀 = 중복 결제 방지) → NHN KCP 결제창(kind 'single')
+           → kcpApprove(금액 = 서버 값 재계산 = 주문 금액) → 완료 화면 pay/single/ → spConfirm(승인 기록 대조 → 제공).
+     제공 직전에 대상이 사라졌으면(제안 자리 다 참·요청 만료·연락처 3곳 마감 등) 결제를 자동 전액 취소.
+   - 자동 취소(전액): ① 상담 제안을 질문한 분이 72시간 안에 열어 보지도 않음 ② 질문이 신고로 가려진 채 확정·삭제 ③ 승인 뒤 제공 실패.
+     SP_AUTO_CANCEL=true 이고 KCP 개인키(KCP_PRIVATE_KEY)가 있으면 서버가 바로 KCP 취소 API, 없으면 '취소대기' + 운영자 메일(상점관리자에서 취소).
+     이사 '잘못된 요청 신고'는 지금처럼 운영자 확인(mvAdminAct refundOk) 뒤 취소.
+   - 잠금: PAID_ACTIONS(spOrder·spConfirm) — PAID_OPEN=false 면 거절. 카드사 심사 모드(KCP_REVIEW_OPEN)는 리포트만(단건 상품은 열리지 않음).
+   - 충전형 판매 보류: CHARGE_SALE_OPEN=false — 하트 충전(htOrder)·이사 포인트 충전(mvChargeOrder) 새 주문만 거절. 기존 잔액 사용·환불·기록·코드는 그대로.
+   ===================================================================== */
+const SP_AUTO_CANCEL = true;
+const SP_ACTIONS = { spOrder: 1, spConfirm: 1, spMine: 1 };
+const SH_SP = '단건결제';
+const SPH = ['주문번호', '시각', '회원', '용도', '대상', '금액', '상태', '내용', '결과', 'KCP거래번호', '처리일', '메모'];
+const SPC = Object.fromEntries(SPH.map((h, i) => [h, i]));
+const SP_ST = { wait: '결제대기', done: '제공완료', cancel: '취소완료', cancelWait: '취소대기', fail: '승인실패', bad: '금액불일치' };
+const SP_USE = { offer: '상담 제안 1건', accept: '1:1 상담 요청 수락 1건', move: '이사 고객 연락처 열람 1건' };
+const SP_WAIT_MIN = 30;   // 같은 건 결제 대기 주문을 다시 쓰는 시간(분) — 결제창을 닫고 다시 눌러도 주문이 두 개 생기지 않게
+
+function spSheet() { return uSheet(SH_SP, SPH); }
+function spRows() { const sh = book().getSheetByName(SH_SP); if (!sh) return []; const v = sh.getDataRange().getValues(), out = []; for (let i = 1; i < v.length; i++) if (v[i][0]) out.push({ row: i + 1, r: v[i] }); return out; }
+function spFind(id) { id = String(id || ''); return /^JDJ\d{6}-[0-9A-F]{10}$/.test(id) ? spRows().find(x => String(x.r[SPC['주문번호']]) === id) || null : null; }
+function spSet(x, h, v) { spSheet().getRange(x.row, SPC[h] + 1).setValue(typeof v === 'string' ? cellSafe(v) : v); x.r[SPC[h]] = v; }
+function spErr(msg, code) { const e = new Error(msg); e.code = code || ''; return e; }
+/** 서버 가격(원) — offer·accept 는 CS_SINGLE, move 는 그 요청의 규모별 열람 값(MV_RULE) */
+function spPrice(use, L) {
+  if (use === 'offer' || use === 'accept') return CS_SINGLE[use].won;
+  if (use === 'move') return L ? mvPrice(L.size) : 0;
+  return 0;
+}
+/** 같은 사람·같은 용도·같은 대상의 주문(중복 결제 방지) */
+function spSame(who, use, ref) { return spRows().filter(x => String(x.r[SPC['회원']]) === who && String(x.r[SPC['용도']]) === use && String(x.r[SPC['대상']]) === ref); }
+
+/* ---------- 대상 확인(주문 전·제공 직전 두 번) ---------- */
+function spOfferCheck(me, qid, text) {
+  const p = csProOf(me), o = csQ(qid);
+  if (!p || String(p.r[CSPC['상태']]) !== CS_PRO_ST.ok) throw spErr('자격 확인이 끝난 전문가만 상담 제안을 보낼 수 있어요.', 'pro');
+  if (!o) throw spErr('질문을 찾지 못했어요.', 'none');
+  if (String(o.r[CSQC['회원']]) === me) throw spErr('내 질문에는 제안할 수 없어요.', 'field');
+  const pid = String(p.r[CSPC['id']]), can = csOfferCan(o, pid);
+  if (!can.ok) throw spErr({ closed: '이 질문에는 상담 제안을 보낼 수 없어요.', off: '질문한 분이 상담 제안을 받지 않기로 했어요.', blocked: '이 질문한 분에게는 제안을 보낼 수 없어요.', dup: '이 질문에는 이미 제안했거나 채팅이 있어요.',
+    kind: csKindMsg(String(o.r[CSQC['분류']])).replace('답할', '상담을 제안할'), full: `이 질문은 상담 제안 ${CS_CHAT.offerMax}개가 모두 찼어요.` }[can.why] || '제안할 수 없어요.', 'offer');
+  if (text != null) {
+    const raw = csClean(text, CS_CHAT.len[1] + 10);
+    if (raw.length < 10) throw spErr('첫 메시지를 10자 이상 적어 주세요.', 'field');
+    if (raw.length > CS_CHAT.len[1]) throw spErr(`${CS_CHAT.len[1]}자까지 보낼 수 있어요.`, 'field');
+    if (csBad(raw)) throw spErr('욕설이나 남을 깎아내리는 말은 보낼 수 없어요.', 'filter');
+    return { o: o, pid: pid, text: raw.replace(/\d{6}\s*[-–]\s*[1-8]\d{6}/g, '***') };
+  }
+  return { o: o, pid: pid };
+}
+function spAcceptCheck(me, rid) {
+  const x = csRoomById(rid); if (!x) throw spErr('상담 요청을 찾지 못했어요.', 'none');
+  if (csRoomSide(x, me) !== 'p') throw spErr('전문가만 수락할 수 있어요.', 'field');
+  if (String(x.r[CSRMC['종류']]) === 'site') throw spErr('분양 현장 문의는 1건 결제로 받을 수 없어요.', 'field');
+  csRoomExpire(x);
+  const st = String(x.r[CSRMC['상태']]);
+  if (st !== CS_ROOM_ST.req) throw spErr(st === CS_ROOM_ST.exp ? '요청이 만료됐어요.' : st === CS_ROOM_ST.on ? '이미 수락한 상담이에요.' : '수락할 수 없는 요청이에요.', 'ended');
+  return { x: x };
+}
+function spMoveCheck(me, lid) {
+  const t = ymd(new Date()), now = Date.now();
+  if (!mvLive(me, t)) throw spErr(me.st === MV_ST.wait ? '승인된 뒤에 연락처를 볼 수 있어요.' : '지금은 노출이 멈춰 있어 새 요청을 열 수 없어요.', 'field');
+  const L = mvLeadsAll().find(x => x.id === String(lid || '')); if (!L) throw spErr('요청을 찾지 못했어요.', 'none');
+  if (L.opened.some(o => o.p === me.id)) throw spErr('이미 연락처를 연 요청이에요.', 'dup');
+  if (L.st !== MV_LST.on || L.opened.length >= MV_RULE.maxOpen) throw spErr(L.st === MV_LST.cancel ? '고객이 요청을 취소했어요.' : `이미 ${MV_RULE.maxOpen}곳이 연락처를 열어 마감됐어요.`, 'ended');
+  if (mvVisible(L.ranked, L.at, now, L.opened.map(o => o.p)).indexOf(me.id) < 0 && mvViewer(t, now)(L).indexOf(me.id) < 0) throw spErr('이 요청은 지금 열 수 없어요.', 'field');
+  return { L: L };
+}
+
+/* ---------- 주문 ---------- */
+function spOrder(b) {
+  const use = String(b.use || '');
+  if (!SP_USE[use]) throw spErr('결제할 항목을 다시 골라 주세요.', 'field');
+  if (b.agree !== true) throw spErr('제공 시점·환불 안내를 확인해 주세요.', 'field');
+  let who, ref, amount, memo = '';
+  if (use === 'move') {
+    const me = mvMeNeed(b), c = spMoveCheck(me, b.id);
+    who = me.id; ref = c.L.id; amount = spPrice('move', c.L); memo = (mvSize(c.L.size) || {}).t || '';
+  } else {
+    csGate(b); csHeartGate(b);
+    const u = sessionUser(b.s), me = csUid(u.k);
+    if (use === 'offer') { const c = spOfferCheck(me, b.id, b.text); ref = String(c.o.r[CSQC['id']]); memo = JSON.stringify({ text: c.text }); }
+    else { const c = spAcceptCheck(me, b.id); ref = String(c.x.r[CSRMC['id']]); }
+    who = me; amount = spPrice(use);
+    csLimit(me, 'order');
+  }
+  if (!(amount > 0)) throw spErr('가격을 찾지 못했어요.', 'field');
+  const same = spSame(who, use, ref), now = Date.now();
+  if (same.some(x => String(x.r[SPC['상태']]) === SP_ST.done)) throw spErr('이미 결제하고 받은 건이에요. 같은 건은 다시 결제되지 않아요.', 'dup');
+  const pend = same.filter(x => String(x.r[SPC['상태']]) === SP_ST.wait && now - csMs(x.r[SPC['시각']]) < SP_WAIT_MIN * 60000 && Number(x.r[SPC['금액']]) === amount).pop();
+  if (pend) {
+    const rec = kcpRec(String(pend.r[SPC['주문번호']]));
+    if (rec) return { ok: true, again: true, paid: true, paymentKey: rec.tno, orderId: String(pend.r[SPC['주문번호']]), amount: amount, orderName: SITE_NAME + ' ' + SP_USE[use] };   // 승인은 됐는데 완료 화면을 못 거친 주문 → 완료 화면으로
+    if (use === 'offer') spSet(pend, '내용', memo);                 // 첫 메시지를 고쳐 다시 눌렀으면 새 글로
+    return { ok: true, again: true, orderId: String(pend.r[SPC['주문번호']]), amount: amount, orderName: SITE_NAME + ' ' + SP_USE[use] };
+  }
+  const id = newOrderId(), r = [];
+  r[SPC['주문번호']] = id; r[SPC['시각']] = new Date(); r[SPC['회원']] = who; r[SPC['용도']] = use; r[SPC['대상']] = ref; r[SPC['금액']] = amount; r[SPC['상태']] = SP_ST.wait;
+  r[SPC['내용']] = cellSafe(memo); r[SPC['결과']] = ''; r[SPC['KCP거래번호']] = ''; r[SPC['처리일']] = ''; r[SPC['메모']] = '';
+  spSheet().appendRow(SPH.map((h, i) => r[i] === undefined ? '' : r[i]));
+  return { ok: true, orderId: id, amount: amount, orderName: SITE_NAME + ' ' + SP_USE[use] };
+}
+/* KCP 결제창이 쓰는 기대값(kcpExpect 'single') — 금액은 지금 서버 값으로 다시 계산해 주문 금액과 같아야 */
+function spExpect(orderId) {
+  const x = spFind(orderId); if (!x) return null;
+  const use = String(x.r[SPC['용도']]);
+  let price = 0;
+  if (use === 'move') { const L = mvLeadsAll().find(l => l.id === String(x.r[SPC['대상']])); price = spPrice('move', L); }
+  else price = spPrice(use);
+  if (!SP_USE[use] || !(price > 0) || Number(x.r[SPC['금액']]) !== price) return null;
+  const st = String(x.r[SPC['상태']]);
+  return { kind: 'single', orderId: String(x.r[SPC['주문번호']]), amount: price, name: (SITE_NAME + ' ' + SP_USE[use]).slice(0, 100), status: st === SP_ST.wait ? ST.wait : st === SP_ST.fail ? ST.fail : st, row: x.row };
+}
+
+/* ---------- 결제 확인 → 제공 ---------- */
+function spConfirm(b) {
+  const paymentKey = str(b.paymentKey, 200), amount = Number(b.amount);
+  if (!paymentKey || !/^[A-Za-z0-9_\-=.]+$/.test(paymentKey)) throw spErr('결제 정보가 올바르지 않아요.', 'field');
+  const x0 = spFind(b.orderId); if (!x0) throw spErr('주문을 찾지 못했어요.', 'none');
+  const use = String(x0.r[SPC['용도']]);
+  let who;
+  if (use === 'move') who = mvMeNeed(b).id; else { csGate(b); who = csUid(sessionUser(b.s).k); }
+  if (String(x0.r[SPC['회원']]) !== who) throw spErr('내 주문이 아니에요.', 'field');
+  if (String(x0.r[SPC['상태']]) === SP_ST.done) {
+    if (!safeEq(String(x0.r[SPC['KCP거래번호']]), paymentKey)) throw spErr('이미 처리된 주문이에요.', 'dup');
+    return spOut(x0, true);
+  }
+  if (String(x0.r[SPC['상태']]) !== SP_ST.wait && String(x0.r[SPC['상태']]) !== SP_ST.fail) throw spErr('처리할 수 없는 주문 상태예요: ' + String(x0.r[SPC['상태']]), 'state');
+  const ex = spExpect(b.orderId);
+  if (!ex || amount !== ex.amount || amount !== Number(x0.r[SPC['금액']])) {
+    withLock(() => { spSet(x0, '상태', SP_ST.bad); spSet(x0, '메모', `요청 금액 ${amount} / 주문 금액 ${x0.r[SPC['금액']]}`); });
+    throw spErr('결제 금액이 주문 금액과 달라 승인하지 않았어요. 결제는 진행되지 않았어요.', 'amount');
+  }
+  const res = pgCall('confirm', { paymentKey: paymentKey, orderId: ex.orderId, amount: amount }, 'confirm-' + ex.orderId);
+  const j = res.j || {};
+  return withLock(() => {
+    const x = spFind(b.orderId);
+    if (String(x.r[SPC['상태']]) === SP_ST.done) return spOut(x, true);
+    if (res.code !== 200 || j.status !== 'DONE') {
+      spSet(x, '상태', SP_ST.fail); spSet(x, '메모', str((j.code || j.status || '') + ' ' + (j.message || ''), 200));
+      return { ok: false, code: str(j.code || j.status, 60), err: str(j.message, 200) || '결제가 완료되지 않았어요.' };
+    }
+    if (String(j.orderId) !== ex.orderId || Number(j.totalAmount) !== ex.amount) {
+      spSet(x, '상태', SP_ST.bad); spSet(x, '메모', '승인 응답 금액/주문번호 불일치 — NHN KCP 상점관리자에서 확인·취소 필요');
+      throw spErr('결제 확인 중 문제가 생겼어요. 운영자가 확인 후 연락드리거나 취소해 드려요.', 'amount');
+    }
+    spSet(x, 'KCP거래번호', paymentKey);
+    try { spDeliver(x, who); }
+    catch (er) {                                                          // 결제 뒤 대상이 사라짐 → 전액 자동 취소
+      const c = spRefund(x, '제공 실패: ' + String(er.message || er).slice(0, 60));
+      return { ok: false, code: 'undelivered', refunded: c.ok, pending: !c.ok, err: String(er.message || er) + (c.ok ? ' 결제는 전액 취소했어요.' : ' 결제는 운영자가 확인해 전액 취소해 드려요(영업일 3일 안).') };
+    }
+    spSet(x, '상태', SP_ST.done); spSet(x, '처리일', new Date());
+    return spOut(x, false);
+  });
+}
+/** 제공: offer = 제안 방 + 첫 메시지 · accept = 채팅 시작 · move = 연락처 공개. 방·기록에 'SP:주문번호'를 남겨 자동 취소가 찾게 */
+function spDeliver(x, who) {
+  const use = String(x.r[SPC['용도']]), ref = String(x.r[SPC['대상']]), tag = 'SP:' + String(x.r[SPC['주문번호']]);
+  if (use === 'offer') {
+    const c = spOfferCheck(who, ref, null), text = (parseJ(csTxt(x.r[SPC['내용']]), {}) || {}).text || '';
+    if (text.length < 10) throw spErr('첫 메시지를 찾지 못했어요.', 'field');
+    const room = csRoomNew(ref, String(c.o.r[CSQC['회원']]), c.pid, 'offer'), rx = csRoomById(room);
+    csRmSet(rx, '사용id', tag);
+    csMsgAdd(rx, 'p', text, false);
+    spSet(x, '결과', room);
+    return;
+  }
+  if (use === 'accept') {
+    const c = spAcceptCheck(who, ref), rx = c.x;
+    csRmSet(rx, '상태', CS_ROOM_ST.on); csRmSet(rx, '수락일', new Date()); csRmSet(rx, '사용id', tag); rx.r[CSRMC['상태']] = CS_ROOM_ST.on;
+    csMsgAdd(rx, 's', '전문가가 상담을 수락했어요. 이제 대화를 나눌 수 있어요.', false);
+    csChatMail(rx, 'q');
+    spSet(x, '결과', ref);
+    return;
+  }
+  if (use === 'move') {
+    const me = mvAll().find(p => p.id === who); if (!me) throw spErr('제휴 업체 정보를 찾지 못했어요.', 'none');
+    const c = spMoveCheck(me, ref), L = c.L, price = Number(x.r[SPC['금액']]), now = Date.now();
+    const opened = L.opened.concat([{ p: me.id, at: now }]);
+    mvSetL(L.row, '열람', JSON.stringify(opened));
+    if (opened.length >= MV_RULE.maxOpen) mvSetL(L.row, '상태', MV_LST.full);
+    mvSheet(SH_MVO).appendRow([new Date(now), me.id, L.id, L.size, '카드', price, '', '', '', '', '', tag]);
+    spSet(x, '결과', L.id);
+    return;
+  }
+  throw spErr('결제할 항목을 다시 골라 주세요.', 'field');
+}
+function spOut(x, again) {
+  const use = String(x.r[SPC['용도']]), out = { ok: true, again: !!again, use: use, orderId: String(x.r[SPC['주문번호']]), amount: Number(x.r[SPC['금액']]) || 0 };
+  if (use === 'offer' || use === 'accept') out.room = String(x.r[SPC['결과']]);
+  if (use === 'move') { const L = mvLeadsAll().find(l => l.id === String(x.r[SPC['결과']])); if (L && L.st !== MV_LST.cancel && L.st !== MV_LST.gone) { out.lead = L.id; out.name = openText(L.nameSeal); out.tel = openText(L.telSeal); out.memo = L.memo; } }
+  return out;
+}
+/** 내 단건 결제 내역(최근 30건) — 전문가 하트 화면·이사 업체 화면 */
+function spMine(b) {
+  const use = String(b.use || '');
+  let who;
+  if (use === 'move') who = mvMeNeed(b).id; else { csGate(b); who = csUid(sessionUser(b.s).k); }
+  const list = spRows().filter(x => String(x.r[SPC['회원']]) === who && String(x.r[SPC['상태']]) !== SP_ST.wait && (use === 'move' ? String(x.r[SPC['용도']]) === 'move' : String(x.r[SPC['용도']]) !== 'move'))
+    .reverse().slice(0, 30).map(x => ({ day: csDay(x.r[SPC['시각']]), what: SP_USE[String(x.r[SPC['용도']])] || '', won: Number(x.r[SPC['금액']]) || 0, st: String(x.r[SPC['상태']]), memo: String(x.r[SPC['상태']]) === SP_ST.cancel || String(x.r[SPC['상태']]) === SP_ST.cancelWait ? csTxt(x.r[SPC['메모']]) : '' }));
+  return { ok: true, list: list, charge: CHARGE_SALE_OPEN, prices: { offer: CS_SINGLE.offer.won, accept: CS_SINGLE.accept.won, move: MV_RULE.sizes.map(s => ({ id: s.id, t: s.t, won: s.price })) } };
+}
+
+/* ---------- 자동 취소(전액) ---------- */
+/** x: 단건결제 행. 결제 전액을 취소 — SP_AUTO_CANCEL 이고 개인키가 있으면 KCP 취소 API, 아니면 '취소대기' + 운영자 메일. 같은 주문은 한 번만 */
+function spRefund(x, why) {
+  const st = String(x.r[SPC['상태']]);
+  if (st === SP_ST.cancel || st === SP_ST.cancelWait) return { ok: st === SP_ST.cancel, already: true };
+  const id = String(x.r[SPC['주문번호']]), rec = kcpRec(id);
+  if (!rec) { spSet(x, '상태', SP_ST.cancel); spSet(x, '처리일', new Date()); spSet(x, '메모', '승인 기록 없음 — 청구 없음: ' + why); return { ok: true, none: true }; }
+  let r = { ok: false, code: 'manual' };
+  if (SP_AUTO_CANCEL) { try { r = kcpCancelCore(rec, why); } catch (e) { r = { ok: false, code: 'error', err: String(e.message || e) }; } }
+  spSet(x, '처리일', new Date());
+  if (r.ok) { spSet(x, '상태', SP_ST.cancel); spSet(x, '메모', '자동 전액 취소: ' + why); }
+  else {
+    spSet(x, '상태', SP_ST.cancelWait); spSet(x, '메모', '취소 대기(' + (r.code || '') + '): ' + why);
+    try { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '[집예보 결제] 단건 결제 취소 필요 ' + id, body: '주문 ' + id + ' · ' + (SP_USE[String(x.r[SPC['용도']])] || '') + ' · ' + Number(x.r[SPC['금액']]).toLocaleString() + '원\nKCP 거래번호 ' + rec.tno + '\n이유: ' + why + '\nNHN KCP 상점관리자에서 이 거래를 전액 취소해 주세요(자동 취소 ' + (r.code === 'no_key' ? '개인키 없음' : '실패') + ').' }); } catch (e) {}
+  }
+  return r;
+}
+/** 방(상담 제안·수락)에 붙은 단건 결제를 자동 취소 — csRoomRefund 가 부름 */
+function spRefundTag(tag, why) {
+  const m = /^SP:(JDJ\d{6}-[0-9A-F]{10})$/.exec(String(tag || '')); if (!m) return false;
+  const x = spFind(m[1]); if (!x || String(x.r[SPC['상태']]) !== SP_ST.done) return false;
+  spRefund(x, why);
+  return true;
+}
+
+function spDispatch(b) {
+  try {
+    if (b.action === 'spConfirm') return spConfirm(b);               // 승인 대조는 잠금 밖, 제공(시트 쓰기)만 잠금 안
+    return withLock(() => b.action === 'spOrder' ? spOrder(b) : b.action === 'spMine' ? spMine(b) : { ok: false, err: 'unknown' });
+  } catch (x) {
+    return { ok: false, err: String(x.message || x), code: x.code || '' };
   }
 }
 
@@ -8245,7 +8508,7 @@ const MVLH = ['id', '시각', '회원', '출처', '출발구', '출발동', '도
 const MVPH = ['id', '회원', '상태', '업체명', '대표자', '사업자번호', '허가종류', '허가번호', '보험번호', '보험파일', '보험만기', '구목록', '전화', '이메일', '소개',
   '확인결과', '신청일', '승인일', '무료남은', '무료만료', '경고', '노출중지', '메모', '수정일', '구독'];
 const MVTH = ['시각', '업체', '종류', '포인트', '무료', '요청', '주문번호', '메모'];
-const MVOH = ['시각', '업체', '요청', '규모', '결제', '금액', '신고', '신고이유', '신고시각', '처리', '처리시각'];
+const MVOH = ['시각', '업체', '요청', '규모', '결제', '금액', '신고', '신고이유', '신고시각', '처리', '처리시각', '주문번호'];   // v94 주문번호: 단건 카드 결제(SP:주문번호)
 const MVCH = ['주문번호', '시각', '업체', '금액', '더드림', '상태', '결제키', '메모'];
 const MVAH = ['시각', '대상', '항목', '판', '확인값'];
 const MVLC = Object.fromEntries(MVLH.map((h, i) => [h, i])), MVPC = Object.fromEntries(MVPH.map((h, i) => [h, i])), MVOC = Object.fromEntries(MVOH.map((h, i) => [h, i])), MVCC = Object.fromEntries(MVCH.map((h, i) => [h, i]));
@@ -8346,7 +8609,7 @@ function mvPlace(g, d) { const gn = mvGuName(g); return (gn ? gn + ' ' : '') + (
 function mvViewer(t, now) {
   const bal = {}; mvRows(SH_MVT).forEach(o => { const id = dpTxt(o.r[1]); bal[id] = (bal[id] || 0) + (Number(o.r[3]) || 0); });
   const P = {}; mvAll().forEach(p => { P[p.id] = p; });
-  const can = (id, price) => { const p = P[id]; return !!p && mvLive(p, t) && (mvFreeLeft(p.freeLeft, p.freeUntil, t) > 0 || (bal[id] || 0) >= price); };
+  const can = (id, price) => { const p = P[id]; return !!p && mvLive(p, t) && (mvFreeLeft(p.freeLeft, p.freeUntil, t) > 0 || (bal[id] || 0) >= price || mvPayOn()); };   // v94: 카드 1건 결제가 열려 있으면 포인트가 없어도 받음
   return L => { const price = mvPrice(L.size), op = L.opened.map(o => o.p); return mvVisible(L.ranked.filter(id => op.indexOf(id) >= 0 || can(id, price)), L.at, now, op); };
 }
 function mvBalance(pid) { let n = 0; mvRows(SH_MVT).forEach(o => { if (dpTxt(o.r[1]) === pid) n += Number(o.r[3]) || 0; }); return n; }
@@ -8372,7 +8635,7 @@ function mvStatsMap(leads, t) {
 function mvConfig(b) {
   const admin = mvIsAdmin(b), open = MOVE_ENABLED;
   if (!open && !admin) return { ok: true, open: false };
-  return { ok: true, open: open, preview: !open, admin: admin, paid: mvPayOn(), billing: billOn() && MOVE_ENABLED, rule: MV_RULE, report: MV_REPORT, elev: MV_ELEV, permit: MV_PERMIT,
+  return { ok: true, open: open, preview: !open, admin: admin, paid: mvPayOn(), charge: CHARGE_SALE_OPEN, billing: billOn() && MOVE_ENABLED, rule: MV_RULE, report: MV_REPORT, elev: MV_ELEV, permit: MV_PERMIT,
     terms: MV_TERMS_V, consentV: MV_CONSENT_V, consent: MV_CONSENT, agree: MV_AGREE, today: ymd(new Date()) };
 }
 
@@ -8637,6 +8900,7 @@ function mvProfile(b) {
 
 /* ---------- 포인트 충전(카드 한 번 결제 — PAID_OPEN 잠금) ---------- */
 function mvChargeOrder(b) {
+  if (!CHARGE_SALE_OPEN) { const e = new Error(CHARGE_CLOSED_MSG); e.code = 'charge_closed'; throw e; }   // v94 충전형 판매 보류(기존 포인트 사용은 그대로)
   if (!mvPayOn()) { const e = new Error('포인트 충전은 아직 열리지 않았어요. 지금은 무료 열람만 쓸 수 있어요.'); e.code = 'paid_closed'; throw e; }
   const me = mvMeNeed(b), tp = mvTopup(b.amt);
   if (me.st !== MV_ST.on && me.st !== MV_ST.stop) throw new Error('승인된 뒤에 충전할 수 있어요.');
@@ -8703,9 +8967,10 @@ function mvAdminAct(b) {
     sh.getRange(o.row, MVOC['신고'] + 1).setValue(op === 'refundOk' ? '승인' : '거절'); sh.getRange(o.row, MVOC['처리'] + 1).setValue(cellSafe((op === 'refundOk' ? '돌려 드림' : '거절: ' + why))); sh.getRange(o.row, MVOC['처리시각'] + 1).setValue(new Date());
     if (op === 'refundOk') {
       if (dpTxt(o.r[MVOC['결제']]) === '무료') { mvLedger(p.id, 'refund', 0, 1, dpTxt(o.r[MVOC['요청']]), '', '무료 열람 1건 돌려 드림'); const f = mvFreeLeft(p.freeLeft, p.freeUntil, t); mvSetP(p.row, '무료남은', f + 1); if (!(p.freeUntil && t <= p.freeUntil)) mvSetP(p.row, '무료만료', mvAddDays(t, 30)); }
+      else if (dpTxt(o.r[MVOC['결제']]) === '카드') spRefundTag(dpTxt(o.r[MVOC['주문번호']]), '잘못된 요청 신고 확인');   // v94 단건 카드 결제 → 결제 전액 취소
       else mvLedger(p.id, 'refund', Number(o.r[MVOC['금액']]) || 0, 0, dpTxt(o.r[MVOC['요청']]), '', '잘못된 요청 신고 확인');
     }
-    if (p) mvMail(p.mail, `[${SITE_NAME}] 잘못된 요청 신고 결과`, op === 'refundOk' ? `신고하신 요청(${bEsc(dpTxt(o.r[MVOC['요청']]))})을 확인하고 ${dpTxt(o.r[MVOC['결제']]) === '무료' ? '무료 열람 1건' : (Number(o.r[MVOC['금액']]) || 0).toLocaleString() + '포인트'}를 돌려 드렸어요.` : `신고하신 요청(${bEsc(dpTxt(o.r[MVOC['요청']]))})은 확인 결과 돌려 드리지 못해요.<br>이유: ${bEsc(why)}${terms}`);
+    if (p) mvMail(p.mail, `[${SITE_NAME}] 잘못된 요청 신고 결과`, op === 'refundOk' ? `신고하신 요청(${bEsc(dpTxt(o.r[MVOC['요청']]))})을 확인하고 ${dpTxt(o.r[MVOC['결제']]) === '무료' ? '무료 열람 1건을 돌려 드렸어요.' : dpTxt(o.r[MVOC['결제']]) === '카드' ? '카드 결제 ' + (Number(o.r[MVOC['금액']]) || 0).toLocaleString() + '원을 전액 취소했어요(카드사 처리 3~7영업일).' : (Number(o.r[MVOC['금액']]) || 0).toLocaleString() + '포인트를 돌려 드렸어요.'}` : `신고하신 요청(${bEsc(dpTxt(o.r[MVOC['요청']]))})은 확인 결과 돌려 드리지 못해요.<br>이유: ${bEsc(why)}${terms}`);
     return { ok: true };
   }
   const p = mvAll().find(x => x.id === String(b.id || '')); if (!p) throw new Error('업체를 찾지 못했어요.');
@@ -10869,7 +11134,7 @@ function csGet(b) {
     rec: csRecommend(o, ans.map(a => String(a.r[CSAC['전문가id']]))),
     answers: ans.map(a => Object.assign(csAnsPub(a, P, me, mine), String(a.r[CSAC['종류']]) === 'pro' ? { stat: csStatOf(String(a.r[CSAC['전문가id']])) } : {}, mine && String(a.r[CSAC['종류']]) === 'pro' ? { room: roomBy[String(a.r[CSAC['전문가id']])] || '' } : {})),
     offers: mine ? csRoomsOf(String(o.r[CSQC['id']])).filter(x => String(x.r[CSRMC['종류']]) === 'offer').map(x => csOfferPub(x)) : undefined,
-    offer: myPro && myPro.ok && !mine ? csOfferCan(o, myPro.id) : undefined,
+    offer: myPro && myPro.ok && !mine ? Object.assign(csOfferCan(o, myPro.id), { won: CS_SINGLE.offer.won, hearts: htBalance(csUid(sessionUser(b.s).k)), charge: CHARGE_SALE_OPEN, pay: PAID_OPEN }) : undefined,
     can: { answer: admin ? { ok: true, team: true } : myPro ? csCanAnswer(myPro, q, core) : { ok: false, why: me ? 'notpro' : 'login' } },
     me: me ? { pro: myPro, admin: admin } : null };
 }
@@ -11086,10 +11351,11 @@ function htMine(b) {
   const lots = htLots(me), rows = htRowsOf(me);
   const uses = rows.filter(o => String(o.r[HTC['종류']]) === HT_KIND.use).reverse().slice(0, 50).map(o => { const j = parseJ(csTxt(o.r[HTC['내용']]), {}); return { day: csDay(o.r[HTC['시각']]), n: Number(o.r[HTC['하트']]), what: j.use === 'site' ? '분양 현장 문의 답하기' : (CS_USES[j.use] || {}).name || '', ref: j.ref || '', back: String(o.r[HTC['상태']]) === HT_ST.back }; });
   const done = rows.filter(o => String(o.r[HTC['상태']]) === HT_ST.done).reverse().map(o => ({ day: csDay(o.r[HTC['처리일']]), n: Number(o.r[HTC['하트']]), won: Number(o.r[HTC['환불액']]) || 0 }));
-  return { ok: true, pro: true, balance: htBalance(me), lots: lots.slice().reverse().map(l => htLotPub(l, now)), uses: uses, refunds: done, pay: PAID_OPEN && (HEART_OPEN || csIsAdmin(b)) };
+  return { ok: true, pro: true, balance: htBalance(me), lots: lots.slice().reverse().map(l => htLotPub(l, now)), uses: uses, refunds: done, pay: PAID_OPEN && (HEART_OPEN || csIsAdmin(b)), charge: CHARGE_SALE_OPEN, single: CS_SINGLE };
 }
 function htOrder(b) {
   csGate(b); csHeartGate(b);
+  if (!CHARGE_SALE_OPEN) throw csErr(CHARGE_CLOSED_MSG, 'charge_closed');   // v94 충전형 판매 보류(기존 하트 사용·환불은 그대로)
   if (!PAID_OPEN) throw csErr(PAID_CLOSED_MSG, 'paid_closed');
   const u = sessionUser(b.s), me = csUid(u.k), P = csPack(String(b.pack || ''));
   if (!htIsPro(me)) throw csErr('하트는 자격 확인이 끝난 전문가만 충전할 수 있어요.', 'pro');
@@ -11340,7 +11606,7 @@ function csRoomPub(x, me, side, Q) {
   const last = csMs(x.r[CSRMC['최근']]), read = csMs(x.r[CSRMC[side === 'q' ? '질문자읽음' : '전문가읽음']]);
   return { id: String(x.r[CSRMC['id']]), qid: String(x.r[CSRMC['질문id']]), title: q ? csTxt(q.r[CSQC['제목']]) || '(지운 질문)' : '(지운 질문)', side: side, st: String(x.r[CSRMC['상태']]),
     other: side === 'q' ? (pro ? Object.assign({ kind: 'pro' }, x.r[CSRMC['사용id']] ? csProFull(pro) : csProPub(pro), csProStats(String(x.r[CSRMC['전문가id']])), { kind: 'pro', pk: String(pro.r[CSPC['종류']]) }) : { kind: 'pro', name: '전문가' }) : { kind: 'user', name: q ? (csTxt(q.r[CSQC['별명']]) || csAlias(String(q.r[CSQC['회원']]), String(q.r[CSQC['id']]))) : '질문한 분' },
-    acc: csDay(x.r[CSRMC['수락일']]), kind: String(x.r[CSRMC['종류']] || 'req'), selfKind: side === 'p' && pro ? String(pro.r[CSPC['종류']]) : undefined, cost: String(x.r[CSRMC['종류']]) === 'site' ? LD_PRICE.chat.hearts : CS_USES.accept.n, refund: csTxt(x.r[CSRMC['자동환불']]), rated: Number(x.r[CSRMC['평점']]) || 0,
+    acc: csDay(x.r[CSRMC['수락일']]), kind: String(x.r[CSRMC['종류']] || 'req'), selfKind: side === 'p' && pro ? String(pro.r[CSPC['종류']]) : undefined, cost: String(x.r[CSRMC['종류']]) === 'site' ? LD_PRICE.chat.hearts : CS_USES.accept.n, won: String(x.r[CSRMC['종류']]) === 'site' ? 0 : CS_SINGLE.accept.won, paidBy: /^SP:/.test(String(x.r[CSRMC['사용id']] || '')) ? 'card' : x.r[CSRMC['사용id']] ? 'heart' : '', hearts: side === 'p' && String(x.r[CSRMC['상태']]) === CS_ROOM_ST.req ? htBalance(csProMember(x.r[CSRMC['전문가id']])) : undefined, pay: side === 'p' ? PAID_OPEN : undefined, refund: csTxt(x.r[CSRMC['자동환불']]), rated: Number(x.r[CSRMC['평점']]) || 0,
     blocked: side === 'q' ? csBlocked(String(x.r[CSRMC['회원']]), String(x.r[CSRMC['전문가id']])) : undefined,
     sent: String(x.r[CSRMC['연락처보냄']] || '').indexOf(side) >= 0, gotContact: String(x.r[CSRMC['연락처보냄']] || '').indexOf(side === 'q' ? 'p' : 'q') >= 0, mail: side === 'q' ? !!x.r[CSRMC['알림메일']] : undefined, last: last, day: csDay(x.r[CSRMC['최근']]), unread: last > read && Number(x.r[CSRMC['수']]) > 0 };
 }
@@ -11624,6 +11890,11 @@ function csRoomRate(b) {
 /** 방 하나에 쓴 하트를 저절로 돌려 드림(같은 방은 한 번만) */
 function csRoomRefund(x, why) {
   if (csTxt(x.r[CSRMC['자동환불']])) return false;
+  if (/^SP:/.test(String(x.r[CSRMC['사용id']] || ''))) {                           // v94 단건 결제로 보낸 제안·수락 → 결제 전액 자동 취소
+    if (!spRefundTag(String(x.r[CSRMC['사용id']]), why)) return false;
+    csRmSet(x, '자동환불', '결제 취소: ' + why + ' ' + ymd(new Date())); x.r[CSRMC['자동환불']] = why;
+    return true;
+  }
   const h = csRows(SH_HT).find(o => String(o.r[HTC['id']]) === String(x.r[CSRMC['사용id']]) && String(o.r[HTC['상태']]) === HT_ST.used);
   if (!h) return false;
   csSet(SH_HT, h.row, HTC, '상태', HT_ST.back); csSet(SH_HT, h.row, HTC, '처리일', new Date()); csSet(SH_HT, h.row, HTC, '메모', '자동 환불: ' + why);
@@ -11766,6 +12037,13 @@ const CS_PACKS = [{ id: 'h2', won: 3900, n: 2 }, { id: 'h6', won: 9900, n: 6 }, 
 const CS_USES = {
   offer: { n: 2, name: '상담 제안 보내기' },
   accept: { n: 2, name: '1:1 상담 채팅 수락' }
+};
+/* 단건 결제(대표 2026-12-08 14:09 — 충전형 하트 판매를 보류해도 유료 기능은 1건씩 결제): won = 1건 결제 금액(원, 부가세 포함)
+   offer·accept 는 각각 하트 2개 = 가장 작은 하트 묶음(2개 3,900원)과 같은 값. 결제 시점 = 보내기·수락을 누를 때, 제공 = 결제 승인 확인 즉시(1회 제공, 이용 기간 없음)
+   환불: offer 는 질문한 분이 offerOpenH(72)시간 안에 열어 보지도 않거나 질문이 신고로 가려진 채 확정되면 결제 전액 자동 취소 · 승인 뒤 제공에 실패해도 자동 취소 */
+const CS_SINGLE = {
+  offer: { won: 3900, name: '상담 제안 1건' },
+  accept: { won: 3900, name: '1:1 상담 요청 수락 1건' }
 };
 const CS_FREE_HEARTS = 5;                             // 전문가 승인 때 드리는 무료 하트(한 번)
 /* 환불 규칙: 결제 후 days 일 안에 전혀 쓰지 않은 하트는 전액 · 일부 쓴 경우 남은 하트만큼(쓴 하트는 묶음 할인 전 단가로 계산)

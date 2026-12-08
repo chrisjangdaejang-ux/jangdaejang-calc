@@ -46,6 +46,13 @@ const CS_USES = {
   offer: { n: 2, name: '상담 제안 보내기' },
   accept: { n: 2, name: '1:1 상담 채팅 수락' }
 };
+/* 단건 결제(대표 2026-12-08 14:09 — 충전형 하트 판매를 보류해도 유료 기능은 1건씩 결제): won = 1건 결제 금액(원, 부가세 포함)
+   offer·accept 는 각각 하트 2개 = 가장 작은 하트 묶음(2개 3,900원)과 같은 값. 결제 시점 = 보내기·수락을 누를 때, 제공 = 결제 승인 확인 즉시(1회 제공, 이용 기간 없음)
+   환불: offer 는 질문한 분이 offerOpenH(72)시간 안에 열어 보지도 않거나 질문이 신고로 가려진 채 확정되면 결제 전액 자동 취소 · 승인 뒤 제공에 실패해도 자동 취소 */
+const CS_SINGLE = {
+  offer: { won: 3900, name: '상담 제안 1건' },
+  accept: { won: 3900, name: '1:1 상담 요청 수락 1건' }
+};
 const CS_FREE_HEARTS = 5;                             // 전문가 승인 때 드리는 무료 하트(한 번)
 /* 환불 규칙: 결제 후 days 일 안에 전혀 쓰지 않은 하트는 전액 · 일부 쓴 경우 남은 하트만큼(쓴 하트는 묶음 할인 전 단가로 계산)
    · days 가 지난 뒤에는 남은 하트 값에서 lateFee(10%)를 떼고 · 무료 하트는 대상 아님 · 하트 유효기간은 충전한 날부터 validYears 년(지나면 쓰거나 환불할 수 없음) */
@@ -172,7 +179,7 @@ function csCheckText(kind, s) {
 }
 /* COUNSEL-CORE END */
 
-const API = { V: CS_V, REPORT_HIDE: CS_REPORT_HIDE, FREE_HEARTS: CS_FREE_HEARTS, expireAt: csExpireAt, CHAT: CS_CHAT, CHAT_WHY: CS_CHAT_WHY, hideContact: csHideContact, CATS: CS_CATS, PROS: CS_PROS, PRO_MAX: CS_PRO_MAX, CAT_ONLY: CS_CAT_ONLY, LEN: CS_LEN, PACKS: CS_PACKS, USES: CS_USES, REFUND: CS_REFUND,
+const API = { V: CS_V, REPORT_HIDE: CS_REPORT_HIDE, FREE_HEARTS: CS_FREE_HEARTS, expireAt: csExpireAt, CHAT: CS_CHAT, CHAT_WHY: CS_CHAT_WHY, hideContact: csHideContact, CATS: CS_CATS, PROS: CS_PROS, PRO_MAX: CS_PRO_MAX, CAT_ONLY: CS_CAT_ONLY, LEN: CS_LEN, PACKS: CS_PACKS, USES: CS_USES, SINGLE: CS_SINGLE, REFUND: CS_REFUND,
   catName: csCatName, badge: csBadge, KIND_NOTE: CS_KIND_NOTE, kindsFor: csKindsFor, kindMsg: csKindMsg, guOf: csGuOf, noMask: csNoMask, rankScore: csRankScore, pack: csPack, unit: csUnit, packInfo: csPackInfo, refund: csRefund, alloc: csAlloc, mask: csMask, bad: csBad, canAnswer: csCanAnswer, order: csOrder, checkText: csCheckText };
 root.JDJ_CSCORE = API;
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

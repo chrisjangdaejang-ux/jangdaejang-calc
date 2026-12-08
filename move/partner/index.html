@@ -12,14 +12,15 @@
 <script>window.JDJ_CONFIG = { tool:'move_partner', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/config.js?v=20"></script>
+<script src="../../assets/config.js?v=21"></script>
 <script src="../../assets/auth.js?v=12"></script>
 <script src="../../assets/savefb.js?v=1"></script>
 <script src="../../assets/reg-zones.js?v=2"></script>
 <script src="../../assets/region-pick.js?v=3"></script>
 <script src="../../assets/move-core.js?v=1"></script>
-<script src="../../assets/products.js?v=6"></script>
+<script src="../../assets/products.js?v=7"></script>
 <script src="../../assets/move.js?v=2"></script>
+<script src="../../assets/single-pay.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
@@ -134,14 +135,27 @@
     var sz = C.mvSize(L.size) || {};
     var who = L.mine ? (L.gone ? '<p class="who">고객이 요청을 취소해 연락처를 지웠어요.</p>' : '<p class="who">' + esc(L.name) + ' · <a href="tel:' + esc(String(L.tel).replace(/[^0-9]/g, '')) + '">' + esc(telF(L.tel)) + '</a></p>' + (L.memo ? '<p class="op">남긴 말: ' + esc(L.memo) + '</p>' : ''))
       : '<p class="who">' + esc(L.name) + ' · ' + esc(L.tel) + '</p>';
-    var act = L.mine ? '<p class="hint">' + esc(L.openedAt) + ' 열람 · ' + (L.paidBy === '무료' ? '무료 열람' : won(L.price) + ' 차감') + (L.rep ? ' · 신고 ' + esc(L.rep === '대기' ? '확인 중' : L.rep === '승인' ? '돌려 드림' : '거절') : '') + '</p>'
+    var card = L.paidBy === '카드';
+    var act = L.mine ? '<p class="hint">' + esc(L.openedAt) + ' 열람 · ' + (L.paidBy === '무료' ? '무료 열람' : card ? won(L.price) + ' 카드 결제' : won(L.price) + ' 차감') + (L.rep ? ' · 신고 ' + esc(L.rep === '대기' ? '확인 중' : L.rep === '승인' ? (card ? '결제 취소' : '돌려 드림') : '거절') : '') + '</p>'
         + (L.canReport ? '<div class="acts"><select data-why="' + L.id + '" aria-label="신고 이유"><option value="">잘못된 요청 신고(' + C.MV_RULE.refundHours + '시간 안)</option>' + Object.keys(C.MV_REPORT).map(function (k) { return '<option value="' + k + '">' + esc(C.MV_REPORT[k]) + '</option>'; }).join('') + '</select><button type="button" class="b no" data-rep="' + L.id + '">신고하기</button></div>' : '')
-      : '<button type="button" class="btn primary reveal" data-open="' + L.id + '">이 고객 연락처 보기 · ' + (D.me.free > 0 ? '무료 열람 1건' : won(L.price)) + '</button>';
+      : openBtns(L);
     return '<div class="lead-it' + (L.mine ? ' mine' : '') + '"><div class="top2"><b>' + esc(koDay(L.date)) + '</b><span class="tag ' + esc(L.size) + '">' + esc(sz.t || '') + ' · ' + esc(sz.d || '') + '</span><span class="hint" style="margin:0">' + L.openN + '/' + C.MV_RULE.maxOpen + '곳 열람 · 요청 ' + esc(L.at) + '</span></div>'
       + '<p class="op">' + esc(L.from) + ' → ' + esc(L.to) + ' · 엘리베이터 ' + esc(C.MV_ELEV[L.elev] || '모름') + '</p>' + who + act + '</div>';
   }
+  /* v94 단건 결제(대표 12/8 14:09): 무료 열람·포인트가 있으면 그대로, 없으면 1건 카드 결제(규모별 기존 값 그대로) */
+  function openBtns(L) {
+    var usePts = D.me.free > 0 || D.points >= L.price, card = !!window.JDJ_SP && !(D.me.free > 0), payOk = card && CFG.paid;
+    return (usePts ? '<button type="button" class="btn primary reveal" data-open="' + L.id + '">이 고객 연락처 보기 · ' + (D.me.free > 0 ? '무료 열람 1건' : pt(L.price) + ' 사용') + '</button>' : '')
+      + (card ? '<button type="button" class="btn' + (usePts ? '' : ' primary') + ' reveal" data-pay="' + L.id + '"' + (payOk ? '' : ' disabled') + '>' + won(L.price) + ' 결제하고 연락처 보기</button>' + (payOk ? '' : '<p class="hint">카드 결제는 정식 결제가 열리면 쓸 수 있어요.</p>') : '');
+  }
   function chargeHtml() {
     var R = C.MV_RULE;
+    if (CFG.charge === false || (window.JDJ_SITE || {}).CHARGE_SALE_OPEN !== true) {   // v94 충전형 판매 보류 — 남은 포인트 사용·기록은 그대로
+      if (window.JDJ_SP) JDJ_SP.style();
+      return '<section class="card"><h2>연락처 열람 1건 결제</h2><p class="hint">포인트 충전 판매는 잠시 멈췄어요. 남은 포인트는 그대로 쓸 수 있고, 포인트가 없으면 요청마다 [결제하고 연락처 보기]로 1건씩 카드 결제해요.</p>'
+        + '<table class="tbl"><tbody>' + R.sizes.map(function (z) { return '<tr><td>' + esc(z.t) + ' · ' + esc(z.d) + '</td><td class="r">' + won(z.price) + '</td></tr>'; }).join('') + '</tbody></table>'
+        + (window.JDJ_SP ? JDJ_SP.infoHtml('move') : '') + '</section>';
+    }
     if (!CFG.paid) return '<section class="card"><h2>포인트 충전</h2><p class="hint">포인트 충전은 정식 결제가 열리면 할 수 있어요. 그때 미리 알려 드릴게요. 지금은 무료 열람을 써 주세요.</p></section>';
     return '<section class="card"><h2>포인트 충전</h2><div class="topups">' + R.topups.map(function (t) { var tp = C.mvTopup(t.amt); return '<button type="button" data-amt="' + t.amt + '"><b>' + won(t.amt) + '</b><span>' + pt(tp.pts) + (tp.bonus ? ' (' + pt(tp.bonus) + ' 더)' : '') + '</span></button>'; }).join('') + '</div>'
       + (window.JDJ_PRODUCTS ? JDJ_PRODUCTS.box('move_points', { mode: 'info' }) : '')   /* 결제 전: 담긴 것·환불(assets/products.js) */
@@ -157,7 +171,7 @@
   function drawMe() {
     var h = head(), me = D.me;
     if (me.st === '검토대기' || me.st === '거절' || me.st === '해지') { app.innerHTML = h + profileHtml(); bindMe(); return; }
-    h += '<section class="card"><h2>받은 견적 요청 <span class="n hot" id="lN"></span></h2><p class="hint">고객 이름·번호는 가려져 있어요. [이 고객 연락처 보기]를 누르면 1건 차감되고 바로 보여요. ' + C.MV_RULE.maxOpen + '곳이 열면 요청이 사라져요.</p><div id="leads"><p class="hint">불러오고 있어요…</p></div></section>';
+    h += '<section class="card"><h2>받은 견적 요청 <span class="n hot" id="lN"></span></h2><p class="hint">고객 이름·번호는 가려져 있어요. [이 고객 연락처 보기]를 누르면 무료 열람·포인트 1건이 쓰이고, 없으면 [결제하고 연락처 보기]로 1건 결제한 뒤 바로 보여요. ' + C.MV_RULE.maxOpen + '곳이 열면 요청이 사라져요.</p><div id="leads"><p class="hint">불러오고 있어요…</p></div></section>';
     h += chargeHtml();
     h += '<section class="card"><h2>포인트 기록</h2>' + (D.ledger.length ? '<table class="tbl"><tbody>' + D.ledger.map(function (x) { return '<tr><td>' + esc(x.at) + '</td><td>' + esc(x.kind) + (x.memo ? ' · ' + esc(x.memo) : '') + '</td><td class="r">' + (x.pts ? (x.pts > 0 ? '+' : '') + Number(x.pts).toLocaleString('ko-KR') + 'P' : '') + (x.free ? ' 무료 ' + (x.free > 0 ? '+' : '') + x.free + '건' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="empty">아직 기록이 없어요.</p>') + '</section>';
     h += '<section class="card"><h2>받은 후기</h2>' + (D.reviews.length ? D.reviews.map(function (r) { return '<div class="it"><div class="hd"><b>' + '★'.repeat(r.star) + '</b><span>' + esc(koDay(r.date)) + ' · ' + esc(r.size) + '</span></div>' + (r.text ? '<p class="op">' + esc(r.text) + '</p>' : '') + '</div>'; }).join('') : '<p class="empty">아직 후기가 없어요. 이사 다음 날 고객에게 후기를 여쭤봐요.</p>') + '</section>';
@@ -181,7 +195,13 @@
         document.getElementById('kPts').textContent = pt(j.points); document.getElementById('kFree').textContent = j.free + '건';
         F.ok(b, j.paidBy === '무료' ? '무료 열람 1건을 썼어요.' : won(j.price) + ' 차감했어요.');
         setTimeout(loadLeads, 1600);
-      }).catch(function (e) { F.err(b, e.message); if (/마감|취소/.test(e.message)) setTimeout(loadLeads, 1500); });
+      }).catch(function (e) { F.err(b, e.code === 'points' && window.JDJ_SP ? e.message + ' [결제하고 연락처 보기]로 1건씩 열 수 있어요.' : e.message); if (/마감|취소/.test(e.message)) setTimeout(loadLeads, 1500); });
+    }; });
+    document.querySelectorAll('[data-pay]').forEach(function (b) { b.onclick = function () {   // v94 단건 결제
+      var id = b.getAttribute('data-pay');
+      if (!confirm(b.textContent.replace(' 결제하고 연락처 보기', '') + '을 결제하고 이 고객 연락처를 열까요? 없는 번호·장난 요청이면 72시간 안에 신고하면 확인 뒤 결제를 취소해 드려요.')) return;
+      F.busy(b, '결제창을 여는 중…');
+      JDJ_SP.start('move', id, '', 'move/partner/').catch(function (e) { F.err(b, e && e.code === 'user_cancel' ? '결제를 취소했어요. 청구된 금액은 없어요.' : e.message); if (/마감|취소/.test(e.message)) setTimeout(loadLeads, 1500); });
     }; });
     document.querySelectorAll('[data-rep]').forEach(function (b) { b.onclick = function () {
       var id = b.getAttribute('data-rep'), why = document.querySelector('[data-why="' + id + '"]').value;

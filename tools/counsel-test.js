@@ -113,7 +113,8 @@ check('운영자 화면: 주소 전달 막음(no-referrer) · 머리줄 로그�
 const walk = (d, out) => { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { if (e.name.startsWith('.') || e.name === 'node_modules') return; const p = path.join(d, e.name); if (e.isDirectory()) { if (!/^(apt|cy|comm|sitemaps|data|tools|docs|design)$/.test(e.name) || d !== ROOT) walk(p, out); } else if (/\.html$/.test(e.name)) out.push(p); }); return out; };
 const all = walk(ROOT, []).map(p => path.relative(ROOT, p));
 const unhid = h => h.replace(/<section id="[a-z]+" data-(cs|heart)-only hidden>[^]*?<\/section>/g, '');
-const linking = all.filter(p => !p.startsWith('counsel/')).filter(p => /counsel\//.test(unhid(read(p)).replace(/<!--[^]*?-->/g, '')));
+const linking = all.filter(p => !p.startsWith('counsel/') && p !== 'pay/single/index.html').filter(   // pay/single/ = 단건 결제 완료 화면(v94) — 고민 상담 결제 뒤에만 오는 검색 제외 화면이라 입구 링크가 아님
+  p => /counsel\//.test(unhid(read(p)).replace(/<!--[^]*?-->/g, '')));
 check('꺼짐: counsel/ 밖의 어떤 화면에도 고민 상담·하트로 가는 링크가 없음(숨긴 약관 초안 안 제외)', linking.length === 0, linking);
 check('꺼짐: 탭 메뉴·공용 배치에 고민 상담 항목이 없음', !/counsel|고민 상담/.test(read('assets/tabbar.js') + read('assets/layout.js')));
 const sm = ['sitemap.xml'].concat(fs.readdirSync(path.join(ROOT, 'sitemaps')).map(f => 'sitemaps/' + f)).filter(f => /\.xml$/.test(f));
@@ -128,7 +129,7 @@ check('환불 정책 숫자 = 규칙 파일(7일 · 1,950원)', /7일 안에 하
 const SH = require('../assets/share-head.js');
 check('머리줄 공유: 운영자·하트·전문가·채팅 화면에는 단추 없음, 고민 상담 목록에는 있음', ['counsel/admin/', 'counsel/heart/', 'counsel/expert/', 'counsel/chat/'].every(p => SH.isPrivate('/jangdaejang-calc/' + p)) && !SH.isPrivate('/jangdaejang-calc/counsel/'));
 const sw = read('sw.js');
-check('서비스 워커: 하트 결제키가 담긴 주소는 저장 안 함 · 공용 파일', /counsel\/heart\/'\) && u\.search\) return;/.test(sw) && /counsel-core\.js\?v=5/.test(sw) && /counsel\.js\?v=6/.test(sw));
+check('서비스 워커: 하트 결제키가 담긴 주소는 저장 안 함 · 공용 파일', /counsel\/heart\/'\) && u\.search\) return;/.test(sw) && /counsel-core\.js\?v=6/.test(sw) && /counsel\.js\?v=6/.test(sw));
 /* 시드 글 */
 const seed = JSON.parse(read('counsel/seed.json'));
 check('시드: 21개(대표 상담 고민 6개 s16~s21 포함) · 모두 draft:true · 분류가 맞음 · 영상 칸(videoUrl) 있음', seed.items.length === 21 && seed.items.every(x => x.draft === true && C.catName(x.cat) && x.videoUrl === '' && /^s\d{2}$/.test(x.sid)) && new Set(seed.items.map(x => x.sid)).size === 21);
@@ -143,7 +144,7 @@ function env(o) {
   o = o || {};
   const E = require('./gs-harness')({ now: '2026-12-01T10:00:00+09:00', cache: !!o.cache, patch: g => {
     if (o.open) g = g.replace('const COUNSEL_OPEN = false;', 'const COUNSEL_OPEN = true;').replace('const HEART_OPEN = false;', 'const HEART_OPEN = true;');
-    if (o.paid) g = g.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;');
+    if (o.paid) g = g.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;').replace('const CHARGE_SALE_OPEN = false;', 'const CHARGE_SALE_OPEN = true;');   // v94: 충전형 판매는 보류(false)지만 코드는 보존 — 여기서는 충전 흐름 자체를 시험(보류·단건 결제는 tools/single-purchase-test.js)
     return g; } });
   Object.assign(E.ctx.Utilities, {
     base64EncodeWebSafe: a => us(a).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
