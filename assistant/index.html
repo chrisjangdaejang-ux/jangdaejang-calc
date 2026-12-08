@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="4">
+<meta name="jdj-asst-v" content="5">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
 <title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -35,6 +35,7 @@
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=2"></script>
+<script src="../assets/owner-msg.js?v=1"></script>
 <script src="../assets/taskboard-core.js?v=1"></script>
 <script src="../assets/taskboard.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
@@ -524,6 +525,8 @@ html body.gchat-on .jtab{display:flex!important}
     /* 예전 판이 남긴 '오늘은 따로 챙길 새 소식이 없어요' 인사는 그리지 않아요(#132 대표 12/7 — 비서 취지와 맞지 않음) */
     if (m.gone || (m.hello && /따로 챙길 새 소식이 없어요/.test(m.t || ''))) return '';
     var cont = contOf(i, L);
+    /* 대표 전용 첫 아침 톡(engine #132 원고 — 글자 그대로, [더 보기] 없이 전체) + 선택 단추(누를 때만 질문) */
+    if (m.om) return row('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' + (OMX ? OMX.html(m.t) : esc(m.t)) + '</div>' + (m.choices && m.choices.length ? '<div class="qs2" role="group" aria-label="골라서 물어보기">' + m.choices.map(function (c, k) { return '<button type="button" data-omq="' + k + '" data-id="' + esc(m.id) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : ''), false);
     if (m.am) return nbHtml(m.am, m.push, cont);
     if (m.qrow) return row('<div class="gb bot ask2">' + esc(m.qt || ASKQ) + '</div><div class="qs2" role="group" aria-label="이어서 물어보기">' + m.qrow.map(function (q) { return ACARD ? ACARD.fixAsk(q, null) : q; }).map(function (q) { return '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>', cont);
     if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
@@ -681,8 +684,37 @@ html body.gchat-on .jtab{display:flex!important}
      오늘 새 아침 소식이 있으면(오늘 첫인사 뒤에 아직 내가 말을 걸지 않았으면) 첫인사(날짜 구분선)가 화면 맨 위. 아니면 마지막 대화.
      예전 대화는 위로 올려야 보여요(날짜 구분선). 알림을 눌러 들어와도 같아요. 자료 계산이 끝나기 전(READY 전)엔 계산 중 생기는 줄 때문에 아래로 내려가지 않게 */
   var READY = false, WANT = false;
+  /* ---------- 대표 전용 첫 아침 톡(assistant/owner-msg.json — engine #132 ChatGPT 최종 원고, 대표 12/8 10:45) ----------
+     미리 보기 기기 + 오늘이 기간 안 + 아직 안 보임 → 오늘 대화만 기기 안 백업(키 하나) 후 지우고, 원고를 오늘 첫 말풍선으로. 오늘 이미 받은 아침 소식은 원고 아래 '소식 n개 더 보기'(접힘)로만 */
+  var OMX = window.JDJ_OWNERMSG || null, OMID = '';
+  function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
+  function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }
+  /** 아침 소식(말풍선 재료·열쇠)을 원고 아래 접힌 한 줄에 더함 — 원고 사이에 끼우지 않음 */
+  function omFold(ams, ids) {
+    var om = omRow(); if (!om || !ams.length) return;
+    var mr = omMore();
+    if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); CHAT.repaint(true); bump(); }
+    else CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true);
+  }
+  function omApply(cfg) {
+    if (!CHAT || !OMX || !OMX.active(cfg, TODAY, preview(), LSO)) return false;
+    var S = OMX.split(CHAT.log(), TODAY, dk), F = OMX.fold(S.today);
+    try { LSO.setItem(OMX.BAK, JSON.stringify({ id: cfg.id, day: TODAY, at: Date.now(), st: CHAT.state ? CHAT.state() : null, rows: S.today })); } catch (e) {}
+    CHAT.clear();   // 대화 상태도 새로(새 대화처럼) — 남길 줄은 아래에서 다시 넣음
+    var g = CHAT.log()[0];   // clear 가 만든 기본 인사 줄 → 원고 줄로 바꿔 씀(인사 두 번 없음)
+    var at = Date.now(), om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
+    if (g) { Object.keys(g).forEach(function (k) { delete g[k]; }); Object.assign(g, om); }
+    var add = S.keep.slice();
+    if (!g) add.push(om);
+    if (F.more.length) add.push({ who: 'bot', omm: 1, more: F.more, ids: F.ids, id: 'more:' + TODAY + ':om', at: at + 1 });
+    CHAT.push(add, true); if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true);
+    OMX.markSeen(LSO, cfg.id); OMID = om.id; T('asst_owner_msg', { v: cfg.id });
+    return true;
+  }
   function anchorEl() {
     var log = document.querySelector('#chat .gch-log'); if (!log) return null;
+    var om = typeof omRow === 'function' ? omRow() : null, oe = om ? morningTarget(om.id) : null;
+    if (oe) { for (var n0 = oe.nextElementSibling; n0; n0 = n0.nextElementSibling) if (n0.matches('.gb.me') || n0.querySelector('.gb.me')) return null; var p0 = oe.previousElementSibling; return p0 && p0.classList.contains('gday') ? p0 : oe; }
     var h = log.querySelector('[data-mid="hello@' + TODAY + '"]'); if (!h || h.querySelector('.hi0')) return null;   // 새 소식이 없던 날 인사는 기준점 아님
     for (var n = h.nextElementSibling; n; n = n.nextElementSibling) if (n.matches('.gb.me') || n.querySelector('.gb.me')) return null;
     var p = h.previousElementSibling;
@@ -721,6 +753,7 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function showTodayTalk(){
     if(!CHAT)return false;
+    var om0=typeof omRow==='function'?omRow():null,oe0=om0?morningTarget(om0.id):null;if(oe0){updateTodayTalk();var pp=oe0.previousElementSibling;jump(pp&&pp.classList.contains('gday')?pp:oe0);return true;}
     var items=todayEntries(CHAT.log(),TODAY);if(!items.count)return false;
     var log=document.querySelector('#chat .gch-log');if(!log)return false;
     var a=log.querySelector('[data-mid="hello@'+TODAY+'"]');
@@ -821,6 +854,8 @@ html body.gchat-on .jtab{display:flex!important}
     if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); updateTodayTalk(); T('asst_clear', {}); }
   });
   $('chat').addEventListener('click', function (e) {
+    var omb = e.target.closest('[data-omq]');
+    if (omb) { var omm = CHAT.find(omb.getAttribute('data-id')), oc = omm && omm.choices && omm.choices[+omb.getAttribute('data-omq')]; if (oc && oc[1]) { T('asst_owner_choice', { v: +omb.getAttribute('data-omq') }); CHAT.send(String(oc[1])); } return; }
     var cyb = e.target.closest('[data-cy]'); if (cyb && ACY) { cyClick(cyb); return; }
     var b = e.target.closest('[data-act]');
     if (b) {
@@ -1041,6 +1076,7 @@ html body.gchat-on .jtab{display:flex!important}
     return !!ch;
   }
   function addInbox(items) {
+    if (omRow()) { var lg = CHAT.log(), it2 = (items || []).filter(function (x) { return x && x.id && !TH.has(lg, x.id); }); if (it2.length) omFold(it2.map(function (x) { return { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] }; }), it2.map(function (x) { return String(x.id); })); return; }
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
       return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
     });
@@ -1262,6 +1298,11 @@ html body.gchat-on .jtab{display:flex!important}
       /* 아침 소식 순서(대표 12/7): ① 전국 핫이슈 ② 눈에 띄는 거래 ③ 내 관심 단지·지역 ④ 금리·청약 — ①②가 있으면 ③까지 '더 보기'에 숨지 않게 */
       var TOPN = Math.min(3, 1 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax'; }).length);   // 짧게(대표 12/7 09:10 '첫 화면 글자 250자 이하'): 소식 말풍선 최대 3개, 나머지는 '소식 n개 더 보기'로 접기
       var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), TOPN, TS.meta);
+      if (rows.length && omRow()) {   // 대표 첫 아침 톡이 있는 날: 새 소식은 원고 아래 접힌 한 줄에만
+        var oa = [], oi = []; rows.forEach(function (r) { if (r.am && r.id) { oa.push(r.am); oi.push(r.id); } else if (r.more) { (r.ids || []).forEach(function (id, k) { var x = (fresh.filter(function (m) { return A.msgKey(m, TODAY) === id; })[0]) || (r.more || [])[k]; if (x) { oa.push(x); oi.push(id); } }); } });
+        if (TH.seenAdd) TH.seenAdd(TS.meta, oi);
+        omFold(oa, oi); rows = [];
+      }
       if (rows.length) {
         /* 사람처럼 짧은 첫인사 → 소식 말풍선(하나에 한 가지) → 마지막은 질문 말풍선 + 질문 단추 2~3개 — 대표 12/7 09:10 */
         var shown = rows.filter(function (r) { return r.am; }).map(function (r) { return r.am; });
@@ -1464,7 +1505,8 @@ html body.gchat-on .jtab{display:flex!important}
   try { PUSH.touch(); } catch (e) {}
   var hid = TH.hashId(location.hash), INB = TH.inboxTake();
   /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data)와 이 사이트(calc) 두 곳 중 더 새 것 */
-  Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), J(SITE + 'data/news.json')]).then(function (r) {
+  Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), J(SITE + 'data/news.json'), preview() ? J(SITE + 'assistant/owner-msg.json') : Promise.resolve(null)]).then(function (r) {
+    try { omApply(r[5]); } catch (e) {}
     IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
     NEWS = [r[3], r[4]].filter(function (n) { return n && n.at && n.items; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0] || null;
     return refresh();
