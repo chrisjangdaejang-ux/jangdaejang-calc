@@ -1207,6 +1207,20 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint(); LOG.pop();
         await think(D, IX); save(); paint(); return;
       }
+      /* 이름으로 묻는 청약 일정(engine #239·#109, assets/asst-notice.js, 비용 0원): '서초 롯데캐슬 아트팰리스 청약 언제야?' → 청약홈 공고 날짜 그대로
+         (특별공급·1순위·당첨자 발표·계약·입주 예정 + 지금 단계). 맞는 공고가 없거나 길잡이·지역 되묻기 중이면 기존 흐름 그대로 */
+      if (t && qv === undefined && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && /(청약|분양|순위|특공|특별\s*공급|당첨|발표|계약|공고|접수)/.test(t)) {
+        if (!root.JDJ_ANOTICE) await script('assets/asst-notice.js?v=1');
+        let NA = null;
+        if (root.JDJ_ANOTICE && root.JDJ_ANOTICE.isWhen(t)) { try { NA = root.JDJ_ANOTICE.answer(t, await getJ('cynj', DATA + 'chungyak/notices.json'), todayKst()); } catch (e) { NA = null; } }
+        if (NA) {
+          stat('guide_topic', { k: 'notice' });
+          const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
+          if (NA.ask) bot(NA.ask.t, { why: NA.ask.why, quick: NA.ask.quick });
+          else { bot('', { card: NA.card, links: NA.links.map(abs), sid: 'topic_notice', subj: NA.subj }); bot(NA.next, { quick: NA.quick }); TPEND = { topic: 'bun', s: {}, at: Date.now(), n: 0 }; }
+          if (ST && ST.done) ST = null; save(); paint(); return;
+        }
+      }
       /* 시세 질문(assets/asst-market.js — 2026-12-09 일반 공개 직후 실제 질문 점검, 비용 0원): 거래 종류(매매·전세·월세)를 먼저 읽고
          단지 + 전세·월세 → 그 단지 전월세(면적별·최근 계약·전세가율), 구·시·동 + 시세 → 지역 요약(중간값·면적대·흐름·거래량),
          '우리 동네 시세'·지역 없는 '전세로 들어가려면 얼마' → 지역을 되묻고(이유 한 줄) 전세 예산은 대표 지역 어림도 함께. 단지 매매 시세는 기존 단지 경로 그대로 */
