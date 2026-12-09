@@ -77,7 +77,7 @@ const mkPay = site => { const w = { JDJ_SITE: site }; vm.runInNewContext(payjs, 
 { const P0 = mkPay({ PAID_OPEN: false, PAY_REVIEW: true });
   check('pay.js: 결제대행사 NHN KCP · 연결 전(PG_READY=false) · 예전 심사 모드·화면 키 없음', P0.PG === 'NHN KCP' && P0.PG_READY === false && P0.review === undefined && P0.CLIENT_KEY === undefined && P0.SDK === undefined);
   let caught = null; globalThis.__pend = P0.open({ orderId: 'X', amount: 9900 }, {}).catch(e => { caught = e; }).then(() => check('pay.js: 연결 전 open() 은 준비 중 오류(결제창·청구 없음)', caught && caught.code === 'pg_not_ready' && /NHN KCP/.test(caught.message), caught)); }
-check('config: PAY_REVIEW=false(예전 시험 결제창 끔)', /PAY_REVIEW:\s*false/.test(read('assets/config.js')));
+check('config: PAY_REVIEW=true(대표 12/9 14:40 카드사 심사 준비 — 서버 KCP_REVIEW_OPEN 과 함께일 때만 열림) · PAID_OPEN=false 유지', /PAY_REVIEW:\s*true/.test(read('assets/config.js')) && /PAID_OPEN:\s*false/.test(read('assets/config.js')));
 check('결제 화면: 심사 모드 없이 늘 서버 주문(createOrder) → JDJ_PAY.open', !/REVIEW/.test(co) && /await P\.post\('createOrder'[\s\S]{0,300}await P\.open\(o,/.test(co));
 const suc = read('premium/success/index.html');
 check('완료 화면: REVIEW- 예외 없이 서버 승인 확인(confirmPayment)만', !/REVIEW_PREFIX/.test(suc) && suc.includes("P.post('confirmPayment'"));

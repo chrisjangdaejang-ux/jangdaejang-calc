@@ -129,7 +129,7 @@ window.JDJ_SITE = {
   BILLING_OPEN: false,
   PAID_OPEN: false,
   CHARGE_SALE_OPEN: false,
-  PAY_REVIEW: false,
+  PAY_REVIEW: true,   // 2026-12-09 14:40 대표: 카드사 심사 신청 준비(심사 대상 리포트 실제 KCP 결제창 검증) — 서버 KCP_REVIEW_OPEN=true 일 때만 실제로 열림
   ADS_PROTO: false,
   LEADS_ENABLED: false,
   GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 3, freeMaxMonths: 24 }
