@@ -302,7 +302,7 @@ check('하루 문의 상한', !r.ok && /카카오톡/.test(r.err), r);
   check('첫 주 50% 할인: 9만 → 4.5만', P.firstWeekPrice(90000) === 45000);
   check('연장 차감: 시·도 90일 81만 − 4.5만 = 76.5만(첫 7일 포함 90일)', P.extendPrice(300000, 'm3', 45000) === 765000);
   check('연장 차감은 30일 이상만 · 90일 넘는 연장 없음', P.extendPrice(300000, 'w2', 45000) === null && P.extendPrice(300000, 'm1', 45000) === 255000 && P.extendPrice(300000, 'y1', 45000) === null);
-  check('취소·환불 불가 안내', /결제 후에는 취소·중도 해지·환불이 되지 않아요/.test(html) && !/cancelEx/.test(html));
+  check('취소·환불 안내: 노출 전 전액·노출 중 남은 날 일할(실제 결제금액 기준)·위약금 없음 — 예전 "환불 불가" 문구 없음', /노출 시작 전 취소는 전액 환불, 노출 중 해지는 남은 날만큼 환불/.test(html) && /실제 결제금액\(할인 적용 후\) × 남은 이용일수 ÷ 전체 계약일수/.test(html) && /위약금도 없어요/.test(html) && !/결제 후에는 취소·중도 해지·환불이 되지 않아요/.test(html) && !/cancelEx/.test(html));
   check('표시: 450만 원·37.5만 원·6.75만 원·5,000원·1억 2,000만 원', P.man(4500000) === '450만 원' && P.man(375000) === '37.5만 원' && P.man(67500) === '6.75만 원' && P.man(5000) === '5,000원' && P.man(120000000) === '1억 2,000만 원', [P.man(4500000), P.man(375000), P.man(67500), P.man(120000000)]);
   check('할증: 서비스·종류 +10, 단지 주변 +20, 지역 0', P.PRICES.surcharge.service === 10 && P.PRICES.surcharge.kind === 10 && P.PRICES.surcharge.near === 20 && P.PRICES.surcharge.region === 0);
   check('최소 집행 금액 없음·최소 1주·첫 주 50%', P.PRICES.guide.minSpend === 0 && P.PRICES.guide.minWeeks === 1 && P.PRICES.guide.firstWeekOff === 50);

@@ -82,11 +82,11 @@ function check(name, ok, extra) { if (ok) pass++; else { fail++; console.log('  
 /* ⑥ 일할 환불(지역 제휴 중개사 중도 해지) */
 {
   check('⑥ 시작 전(0일 사용)이면 전액', P.refundOf({ paid: 78300, month: 29000, usedDays: 0, days: 90 }) === 78300);
-  check('⑥ 기본 90일 78,300원 중 30일 사용 → 78,300 − 29,000 = 49,300원', P.refundOf({ paid: 78300, month: 29000, usedDays: 30, days: 90 }) === 49300);
-  check('⑥ 창립 60,900원 중 45일 사용 → 60,900 − 43,500 = 17,400원(정가 기준)', P.refundOf({ paid: 60900, month: 29000, usedDays: 45, days: 90 }) === 17400);
-  check('⑥ 정가로 빼서 0원 아래면 0원 · 다 쓰면 0원', P.refundOf({ paid: 60900, month: 29000, usedDays: 70, days: 90 }) === 0 && P.refundOf({ paid: 29000, month: 29000, usedDays: 30, days: 30 }) === 0);
-  check('⑥ 정책 전 맺은 90일 넘는 계약(예: 1년 348,000원 중 60일 사용)도 같은 일할 규칙으로 환불 권리 유지(#86 12/8)', P.refundOf({ paid: 348000, month: 29000, usedDays: 60, days: 365 }) === 290000 && P.refundOf({ paid: 100000, month: 29000, usedDays: 10, days: 120 }) === 90333);
-  check('⑥ agent/ 환불 규정이 일할(이용한 날 수) 기준', /이용한 날 수를 30일 정가의 하루 금액/.test(read('agent/index.html')));
+  check('⑥ 기본 90일 78,300원 중 30일 사용 → 78,300 × 60 ÷ 90 = 52,200원', P.refundOf({ paid: 78300, usedDays: 30, days: 90 }) === 52200);
+  check('⑥ 창립 60,900원 중 45일 사용 → 60,900 × 45 ÷ 90 = 30,450원(할인 결제금액 기준 — 정가 공제 없음)', P.refundOf({ paid: 60900, usedDays: 45, days: 90 }) === 30450);
+  check('⑥ 70일 사용해도 남은 20일만큼 환불(60,900 × 20 ÷ 90 = 13,533.3 → 13,534) · 다 쓰면 0원', P.refundOf({ paid: 60900, usedDays: 70, days: 90 }) === 13534 && P.refundOf({ paid: 29000, usedDays: 30, days: 30 }) === 0);
+  check('⑥ 정책 전 맺은 90일 넘는 계약(예: 1년 348,000원 중 60일 사용)도 같은 일할 규칙으로 환불 권리 유지(#86 12/8)', P.refundOf({ paid: 348000, usedDays: 60, days: 365 }) === 290795 && P.refundOf({ paid: 100000, usedDays: 10, days: 120 }) === 91667);
+  check('⑥ agent/ 환불 규정이 실제 결제금액 × 남은 이용일수 ÷ 전체 계약일수 기준(정가 기준 문구 없음)', /실제 결제금액\(할인 적용 후\) × 남은 이용일수 ÷ 전체 계약일수/.test(read('agent/index.html')) && !/30일 정가의 하루 금액/.test(read('agent/index.html')));
 }
 
 /* ⑦ 주문 확인 규칙(화면) */

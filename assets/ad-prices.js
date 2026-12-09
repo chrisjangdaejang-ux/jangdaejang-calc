@@ -134,20 +134,32 @@ function allowedDays(key) {
   if (p.tiers && p.tiers.length) return PERIODS.map(x => x.days).filter(d => d <= MAX_DAYS);
   return [];
 }
-/* 중도 해지 일할 환불(지역 제휴 중개사 — agent/ 환불 규정): 이용한 날 × 30일 정가 ÷ 30 을 뺀 나머지(할인가로 냈어도 정가 기준, 0원 아래 없음, 원 단위 반올림).
-   노출 시작 전(usedDays 0)이면 전액. o = { paid, month(30일 정가), usedDays, days(산 기간) }
-   ★ 90일 제한은 '새로 파는' 상품 기준이에요. 그 전에 맺은 6개월·1년 계약(days 91~366)도 같은 일할 규칙으로 환불 권리를 그대로 지켜요(#86 12/8 — 예전엔 0원).
-     잘못된 값(소수 사용일·음수·글자·1년 초과 기간, 결제 금액·정가가 비었거나 글자·음수·소수)은 null — 0원으로 오해하지 않게(#86 12/8).
-     결제 금액이 정말 0원(무료 이용)이면 0원 */
+/* 일할 환불(지역 제휴 중개사·광고 이용권 공통 — 대표 2026-12-09 15:33 결정, 환불정책 6-1·6-5, 약관 제7조의2, engine docs/collab/51-refund-prorate.md):
+   환불액 = 실제 결제금액(부가세 포함·할인 적용 후) × 남은 이용일수 ÷ 전체 계약일수. 1원 미만은 올림(고객에게 유리하게 — 반올림보다 항상 같거나 많음).
+   노출 시작 전(이용한 날 0)이면 전액, 계약일수를 다 쓰면 0원. 정가 공제·할인 회수·위약금 없음.
+   이용한 날 = 노출 시작일부터 해지 신청일 전날까지(해지 신청일 당일은 남은 날로 셈) — usedDaysOf(시작일, 신청일, 계약일수).
+   o = { paid(실제 결제금액, 원), days(전체 계약일수), usedDays(이용한 날), legacyMonth(선택: 개정 전 계약의 30일 정가 — 있으면 개정 전 방식과 비교해 큰 금액) }
+   ★ 서버(npRefundAmount)·KCP 부분 취소 금액·운영자 메일이 모두 이 함수 하나의 값을 써요.
+   ★ 90일 제한은 '새로 파는' 상품 기준. 그 전에 맺은 6개월·1년 계약(days 91~366)도 같은 규칙으로 환불 권리를 지켜요(#86 12/8).
+     잘못된 값(소수 사용일·음수·글자·1년 초과 기간, 결제 금액이 비었거나 글자·음수·소수)은 null — 0원으로 오해하지 않게(#86 12/8). 결제 금액이 정말 0원이면 0원 */
 const LEGACY_MAX_DAYS = 366;
 function refundOf(o) {
   o = o || {};
   const num = v => (v == null || v === '' || typeof v === 'boolean') ? NaN : Number(v);
-  const paid = num(o.paid), usedN = o.usedDays == null ? 0 : num(o.usedDays), days = o.days == null ? 30 : num(o.days), month = o.month == null && usedN === 0 ? 0 : num(o.month);   // 시작 전 전액 환불은 정가 없이도 계산
+  const paid = num(o.paid), usedN = o.usedDays == null ? 0 : num(o.usedDays), days = o.days == null ? 30 : num(o.days);
   if (!Number.isInteger(paid) || paid < 0 || !Number.isInteger(usedN) || usedN < 0 || !Number.isInteger(days) || days < 1 || days > LEGACY_MAX_DAYS) return null;
-  if (!Number.isFinite(month) || month < 0 || (usedN > 0 && paid > 0 && !(month > 0))) return null;   // 쓴 날이 있는데 정가가 없으면 계산 불가(예전엔 전액으로 잘못 계산)
   if (!(paid > 0) || usedN >= days) return 0;
-  return Math.max(0, paid - Math.round(month * usedN / 30));
+  const left = days - usedN, now = Math.floor((paid * left + days - 1) / days);   // 정수 올림(소수 오차 없음)
+  if (o.legacyMonth == null || o.legacyMonth === '') return now;
+  const lm = num(o.legacyMonth);
+  if (!Number.isFinite(lm) || lm < 0) return null;
+  return Math.max(now, Math.max(0, paid - Math.round(lm * usedN / 30)));   // 개정 전 계약: 개정 전(30일 정가 공제)·개정 후 중 큰 금액(약관 부칙)
+}
+/* 이용한 날(일): 노출 시작일부터 해지 신청일 전날까지. 신청일이 시작일 이전·당일이면 0(전액 환불), 계약일수를 넘으면 계약일수. 날짜가 잘못되면 null */
+function usedDaysOf(startYmd, requestYmd, days) {
+  const a = validYmd(startYmd), b = validYmd(requestYmd), d = Number(days);
+  if (!a || !b || !Number.isInteger(d) || d < 1 || d > LEGACY_MAX_DAYS) return null;
+  return Math.min(d, Math.max(0, Math.round((b.getTime() - a.getTime()) / 86400000)));
 }
 /* 이용 기간 끝나는 날(시작일 포함 days 일): '2026-12-01' + 90일 → '2027-02-28'. 없는 날짜(2/30·13월 등)는 고쳐 맞추지 않고 '' */
 function validYmd(ymd) {
@@ -200,6 +212,6 @@ function inquiryTermCheck(products, period) {
   return { ok: false, err: '고르신 상품은 ' + kinds.map(k => INQ_TERM[k].txt).join(' 또는 ') + ' 중에서 기간을 골라 주세요(희망 기간 ' + period + '는 이 상품에 없어요).' };
 }
 /* PRICE-CORE:END */
-var JDJ_AD_PRICE_API = { PRICES, PERIODS, MAX_DAYS, rnd, man, rateOf, periodPrice, launchPeriod, weekKey, weeksPrice, launchWeeks, tierWeeks, multiWeeksPrice, firstWeekPrice, extendPrice, launchWeek, checkOrder, refundOf, endDate, validYmd, withVat, tierDays, allowedDays, DISCOUNTS, LEGACY_MAX_DAYS, INQ_TERM, inquiryTermCheck };
+var JDJ_AD_PRICE_API = { PRICES, PERIODS, MAX_DAYS, rnd, man, rateOf, periodPrice, launchPeriod, weekKey, weeksPrice, launchWeeks, tierWeeks, multiWeeksPrice, firstWeekPrice, extendPrice, launchWeek, checkOrder, refundOf, usedDaysOf, endDate, validYmd, withVat, tierDays, allowedDays, DISCOUNTS, LEGACY_MAX_DAYS, INQ_TERM, inquiryTermCheck };
 if (typeof window !== 'undefined') window.JDJ_AD_PRICES = JDJ_AD_PRICE_API;
 if (typeof module !== 'undefined' && module.exports) module.exports = JDJ_AD_PRICE_API;
