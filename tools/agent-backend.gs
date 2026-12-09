@@ -9,7 +9,8 @@
  * v98 변경 요약 한 줄(대표 2026-12-09 09:47 '다른 사람들도 내 비서 사용할 수 있게, 다양한 피드백' · 09:54 '실제 사용하는 것처럼'): ① 답 피드백 action=asstFb(👍/👎·정해진 보기·답 종류만 익명 —
  *   방문자 번호·질문 글 없음, 시트 '비서피드백' 첫 기록 때 저절로 생김, 1분 60건·하루 3,000건, 180일 지나면 지움. 질문 글은 ASST_FB_TEXT=false 동안 버림 — 개인정보처리방침 수정 승인 뒤 true)
  *   ② opsStat 에 asstFb(어제·오늘 👍·👎·아쉬운 점 + 일일 보고용 한 줄 line) ③ 실제 AI 일반 공개 스위치: 스크립트 속성 LLM_PUBLIC=1 일 때만(기본 꺼짐 — 처리방침에 AI 국외 이전 항목 공개 뒤)
- *   시험 코드 없는 기기도 받되 기존 총액 LLM_BUDGET_KRW 안에서 일반 방문자는 총액 80%에 닿으면 자동 중단(pubcap)+운영 메일 · 기기당 하루 LLM_PUB_DEV_DAY(20회) · 하루 전체 LLM_PUB_DAY_N(600회)
+ *   시험 코드 없는 기기도 받음. 예산 스크립트 속성 LLM_BUDGET_KRW(기본 50,000원, 하루 원 한도 LLM_DAY_KRW 기본도 같은 값)의 80%·90%에서는 대표에게 메일만(누적·남은 금액·하루 평균·예상 소진일·늘리는 방법 — 대표 10:44 정정),
+ *   100%에 닿을 때만 일반 방문자 기본 답(pubcap)+즉시 메일 · 남용 방지 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회) · 일반 방문자는 Luna 만
  *   ④ 알림 일반 공개 스위치: 스크립트 속성 PUSH_PUBLIC=1 일 때만(기본 꺼짐 — 처리방침에 웹 알림 구독 정보 항목 공개 뒤). 새 트리거·유료 API 없음, 배포 관리 → 새 버전만. 되돌리기: v97
  *
  * v97 변경 요약 한 줄(engine #132·#234 — 대표 12/9 08:48 'ChatGPT 가 직접 원고 작성·발송 요청, 서버가 자동 검증해 대표에게, 이전 원고 반복·검증 안 된 내용 자동 발송 금지, 추가 비용 없이'): 대표 전용 시험 톡(PR #55 — pushTestClaim·pushTestDone·pushTestPeek, 스크립트 속성 PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID 없으면 꺼짐) + 원고 발송(pushTestClaim 에 mid·msha·mday — 오늘 날짜·owner-오늘-vN·같은 id/해시 재발송 금지) + 기기 표시 기록 pushTestShown + 보류 사유 pushTestNote(운영 메일) + 점검 pushTestStatus + 원고 감시 ownerSendWatch(briefWatch 30분 트리거 안 — 사이트에 올라간 오늘 원고가 안 나갔으면 '대표 전용 시험 톡' 워크플로 실행, GH_WATCH_TOKEN 재사용) — 새 트리거·유료 API 없음, 배포 관리 → 새 버전만. 되돌리기: v96 또는 PUSH_TEST_ENABLED 지우기
@@ -14252,16 +14253,17 @@ const LLM_OPEN = false;                                            // 일반 공
 const LLM_URL = 'https://api.openai.com/v1/responses';
 const LLM_MODEL = { luna: 'gpt-6-luna', sol: 'gpt-6.2-sol' };      // 공식 모델 문서·가격표 2026-12-05 확인
 const LLM_PRICE = { luna: { in: 0.10, cin: 0.01, out: 0.50 }, sol: { in: 2.00, cin: 0.10, out: 10.00 } };   // 달러 / 100만 토큰(표준 처리). 추론 토큰은 출력값으로 계산
-const LLM_FX0 = 1450, LLM_BUDGET0 = 48000, LLM_DAY0 = 8000, LLM_DEV_DAY0 = 80, LLM_SOL_SHARE = 0.7, LLM_ROUNDS = 4;
+const LLM_FX0 = 1450, LLM_BUDGET0 = 50000, LLM_DAY0 = 50000, LLM_DEV_DAY0 = 80, LLM_SOL_SHARE = 0.7, LLM_ROUNDS = 4;
 const LLM_MAX_OUT = { luna: 900, sol: 1400 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
 const LLM_MAX_BODY = 60000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
 const LLM_TOOL_NAMES = ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats'];   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
 const LLM_ACTIONS = { llm: 1, llmStatus: 1 };
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
-   한도는 기존 승인 예산 안: 총액 LLM_BUDGET_KRW 의 LLM_PUB_SHARE(80%)에 닿으면 일반 방문자는 자동으로 기본 답(pubcap) + 운영 메일 한 통, 기기당 하루 LLM_PUB_DEV_DAY 회, 하루 전체 LLM_PUB_DAY_N 회.
+   한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
+   100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
    시험 코드 기기(대표)는 지금처럼 총액 100%·기기 하루 LLM_DEV_DAY 까지 */
-const LLM_PUB_SHARE = 0.8, LLM_PUB_DEV_DAY0 = 20, LLM_PUB_DAY_N0 = 600;
+const LLM_PUB_SHARE = 1, LLM_PUB_DEV_DAY0 = 100, LLM_PUB_DAY_N0 = 5000;   // v98 대표 10:44 정정: 80%·90%는 알림 메일만(계속 실제 AI), 100%(승인 상한)에서만 기본 답. 호출 상한은 남용 방지용으로 넉넉히
 function llmPublic(P) { try { return (P || PropertiesService.getScriptProperties()).getProperty('LLM_PUBLIC') === '1'; } catch (e) { return false; } }
 
 /* 시스템 지시문(서버에만 보관 — 화면·저장소 공개 파일에 두지 않음) */
@@ -14376,10 +14378,9 @@ function llmStatus(b) {
 function llmReserve(A, devKey, tier, est, pub) {
   return withLock(() => {
     const u = llmUse(A.P); llmSave(A.P, u);                        // 날짜 바뀜 정리
-    const stop = (why, sub, lines, once) => { u.stop++; u.day.stop++; llmMail(u, 'llm-' + why, sub, lines, once); llmSave(A.P, u); return { stop: why }; };
+    const stop = (why, sub, lines, once) => { u.stop++; u.day.stop++; llmMail(u, 'llm-' + why + (typeof once === 'string' ? ':' + once : ''), sub, lines, once); llmSave(A.P, u); return { stop: why }; };
     if (pub) {   // v98 일반 방문자 한도(기존 승인 예산 안 — 자동 충전 없음)
-      if (u.won + est > A.budget * LLM_PUB_SHARE) return stop('pubcap', `내 비서 실제 AI 일반 공개분 한도(총액의 ${Math.round(LLM_PUB_SHARE * 100)}%) 도달 — 일반 방문자는 기본 답으로 바꿨어요`, [`누적 사용액 약 ${Math.round(u.won).toLocaleString()}원(총액 한도 ${A.budget.toLocaleString()}원의 ${Math.round(LLM_PUB_SHARE * 100)}% = ${Math.round(A.budget * LLM_PUB_SHARE).toLocaleString()}원).`,
-        '일반 방문자는 지금부터 규칙·계산 기본 답으로 안내해요(화면에 "지금은 기본 답으로 안내해요"). 시험 코드 기기는 남은 20% 안에서 그대로.', '더 쓰려면 대표 승인 뒤 스크립트 속성 LLM_BUDGET_KRW 를 바꾸거나, 끄려면 LLM_PUBLIC 을 지워 주세요.'], true);
+      if (u.won + est > A.budget * LLM_PUB_SHARE) return stop('pubcap', `내 비서 AI 예산(${A.budget.toLocaleString()}원)에 닿아 일반 방문자는 기본 답으로 바꿨어요`, llmBudgetLines(u, A), 'pubcap:' + A.budget);
       if (Number(u.day.pubn || 0) >= A.pubDayN) return stop('pubday', `내 비서 실제 AI 일반 방문자 오늘 호출 상한(${A.pubDayN}회) 도달 — 내일까지 기본 답`, [`스크립트 속성 LLM_PUB_DAY_N 으로 바꿀 수 있어요.`]);
       if (Number(u.dev[devKey] || 0) >= A.pubDevDay) { u.stop++; u.day.stop++; llmSave(A.P, u); return { stop: 'dev' }; }
       u.day.pubn = Number(u.day.pubn || 0) + 1;
@@ -14388,7 +14389,7 @@ function llmReserve(A, devKey, tier, est, pub) {
       '지금부터 내 비서는 실제 AI 대신 자체 길잡이로 답해요. 한도를 늘리려면 스크립트 속성 LLM_BUDGET_KRW 를 바꿔 주세요(OpenAI 선불 잔액도 함께 확인).'], true);
     if (u.day.won + est > A.day) return stop('day', `내 비서 AI 오늘 한도 도달 — 내일까지 자체 경로`, [`오늘 사용액 약 ${Math.round(u.day.won).toLocaleString()}원(하루 한도 ${A.day.toLocaleString()}원 — 스크립트 속성 LLM_DAY_KRW).`]);
     const dn = Number(u.dev[devKey] || 0);
-    if (dn >= A.devDay) { u.stop++; u.day.stop++; llmSave(A.P, u); return { stop: 'dev' }; }
+    if (!pub && dn >= A.devDay) { u.stop++; u.day.stop++; llmSave(A.P, u); return { stop: 'dev' }; }
     let t = tier;
     if (t === 'sol' && u.day.won + est > A.day * LLM_SOL_SHARE) t = 'luna';   // 6.2 Sol 은 하루 한도의 70%까지만 — 넘으면 Luna 로
     u.dev[devKey] = dn + 1; u.n++; u.day.n++; u.tier[t].n++; if (t === 'sol') u.day.sol++;
@@ -14401,10 +14402,21 @@ function llmAdd(A, tier, tin, tcin, tout, failed) {
     const u = llmUse(A.P), w = llmWon(tier, tin, tcin, tout, A.fx);
     u.won += w; u.day.won += w; u.tier[tier].won += w; u.tin += tin; u.tcin += tcin; u.tout += tout;
     if (failed) { u.fail++; u.day.fail++; }
-    if (u.won >= A.budget * 0.8) llmMail(u, 'llm-80', '내 비서 AI 시험 총액의 80%를 썼어요', [`누적 약 ${Math.round(u.won).toLocaleString()}원 / 한도 ${A.budget.toLocaleString()}원.`, 'OpenAI 결제 화면의 남은 크레딧도 확인해 주세요.'], true);
+    [90, 80].some(pc => { if (u.won < A.budget * pc / 100) return false; llmMail(u, 'llm-' + pc + ':' + A.budget, `내 비서 AI 예산의 ${pc}%를 썼어요 — 계속 실제 AI 로 답하는 중`, llmBudgetLines(u, A), true); return true; });   // v98: 80%·90% 알림만(전환 없음) — 예산을 늘리면 다시 알림
     llmSave(A.P, u);
     return w;
   });
+}
+/** v98 예산 알림 본문: 누적·남은 금액·하루 평균(최근 7일)·예상 소진일 + 늘리는 방법 */
+function llmBudgetLines(u, A) {
+  const d7 = (u.days || []).slice(-6).map(x => Number(x.won) || 0).concat([Number(u.day.won) || 0]), avg = d7.reduce((a, b) => a + b, 0) / Math.max(1, d7.length);
+  const left = Math.max(0, A.budget - u.won), days = avg > 0 ? Math.ceil(left / avg) : null;
+  const end = days != null ? Utilities.formatDate(new Date(Date.now() + days * 864e5), 'Asia/Seoul', 'yyyy-MM-dd') : '';
+  return [`누적 추정 사용액 약 ${Math.round(u.won).toLocaleString()}원 / 예산 ${A.budget.toLocaleString()}원(남은 금액 약 ${Math.round(left).toLocaleString()}원, 환율 1달러=${A.fx}원 가정).`,
+    `하루 평균(최근 ${d7.length}일) 약 ${Math.round(avg).toLocaleString()}원 → ${days != null ? `이대로면 약 ${days}일 뒤(${end}) 예산에 닿아요.` : '아직 하루 사용액이 없어 소진일을 셀 수 없어요.'}`,
+    '예산에 닿으면(100%) 일반 방문자는 자동으로 기본 답(규칙·계산)으로 바뀌고, 승인 없이 넘겨 쓰지 않아요.',
+    '예산을 늘리려면: Apps Script 편집기 왼쪽 [프로젝트 설정](톱니바퀴) → 맨 아래 [스크립트 속성] → [스크립트 속성 수정] → LLM_BUDGET_KRW 값을 새 금액(예: 100000)으로 바꾸고 [스크립트 속성 저장]. 배포는 다시 하지 않아도 돼요.',
+    'OpenAI 결제 화면의 남은 크레딧도 함께 확인해 주세요(자동 충전 없음).'];
 }
 /* ---------- 보낼 내용 만들기 ---------- */
 /** 화면이 보낸 시작 정보 → 사용자 메시지 한 개(가린 대화 몇 줄 + 상태 + 새 문장) */

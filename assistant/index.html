@@ -607,7 +607,7 @@ html body.gchat-on .jtab{display:flex!important}
      실제 유료 AI(서버 action=llm)는 미리 보기 기기 + 시험 코드만(서버 LLM_OPEN=false). 일반 방문자는 서버에 아무것도 보내지 않아요 */
   var HYLIVE = preview() && CFG.ASSISTANT_LLM === 'server';
   /* 실제 AI 일반 공개(대표 2026-12-09 09:54 '실제 사용하는 것처럼'): config LLM_PUBLIC + 서버 스크립트 속성 LLM_PUBLIC=1(v98)일 때만 — 처리방침 AI 국외 이전 항목 승인 뒤.
-     서버가 한도(기기당 하루 20회·하루 600회·총액 80%)를 강제하고, 넘으면 '지금은 기본 답으로 안내해요' */
+     서버가 예산 100%(LLM_BUDGET_KRW)에서만 기본 답으로 바꾸고(80·90%는 대표에게 메일만 — 대표 10:44), 그때만 '지금은 기본 답으로 안내해요' */
   var HYPUB = !preview() && CFG.LLM_PUBLIC === true && CFG.ASSISTANT_LLM === 'server';
   if (HYB && LLMG && ATL && CFG.ASSISTANT_LLM && CFG.ASSISTANT_LLM !== 'off') {
     var hyCss = document.createElement('style'); hyCss.textContent = HYB.CSS; document.head.appendChild(hyCss);
@@ -644,7 +644,7 @@ html body.gchat-on .jtab{display:flex!important}
     };
     if (HYPUB) {   // 일반 공개 실제 AI: 열 때 한 번 상태 확인(한도면 회색 + '지금은 기본 답으로 안내해요')
       aiDot(false, '확인 중');
-      llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv, lv ? '' : (r && /^(pubcap|pubday|dev)$/.test(r.why || '') ? '지금은 기본 답으로 안내해요' : '')); if (!lv) { HYGW.cfg.pub = false; } }).catch(function () { HYGW.state.srvLive = false; HYGW.cfg.pub = false; aiDot(false); });
+      llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv, lv ? '' : (r && /^(pubcap|budget)$/.test(r.why || '') ? '지금은 기본 답으로 안내해요' : '')); if (!lv) { HYGW.cfg.pub = false; } }).catch(function () { HYGW.state.srvLive = false; HYGW.cfg.pub = false; aiDot(false); });
     } else if (!HYLIVE) aiDot(false);   // 일반 방문자: 회색 '규칙 답(실제 AI 연결 안 됨)' — 실제 AI 를 부르지 않으니 늘 회색(정직 표시)
     if (HYLIVE) {
       aiDot(false, '확인 중');
