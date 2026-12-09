@@ -1,0 +1,92 @@
+/* #234: 대표 기기 한 대 시험. 기존 일반 발송 코드와 별도. 실행 전 서버 등록/enable 필요.
+   v97 대표 비서톡 원고 발송(engine #132·#234, 대표 12/9 08:48 — ChatGPT 가 원고 등록·발송 요청, 서버·워크플로가 자동 검증, Claude 손 안 거침):
+   - assistant/owner-msg.json 이 v2(send:true) 면 '원고 발송': ① 자동 검사(assets/owner-msg.js check — 오늘 날짜·id·필수 칸·금지어·길이·숫자 모양)
+     ② 글 해시 = 원고의 sha256 ③ 사이트(Pages)에 올라간 원고가 main 과 글자까지 같을 때까지 기다림(최대 약 3분 30초) ④ 서버가 다시 확인(오늘·같은 원고 재발송 금지) 후 대표 기기 한 대로
+     ⑤ 어느 단계든 실패하면 보내지 않고 서버에 사유를 남김(운영 메일) · 실행 요약에 사유. 사유표: 엔진 docs/collab/50-owner-send.md
+   - v2 원고가 오늘 날짜가 아니면 아무것도 보내지 않아요(어제 원고 반복 금지). v2 원고가 없으면(예전 모양) PR #55 시험 톡 그대로. */
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {gate,todayKST}=require('./push-wake.js');
+const OM=require('../assets/owner-msg.js');
+const REPO='chrisjangdaejang-ux/jangdaejang-calc';
+const DATA='https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/brief/';
+const SITE='https://chrisjangdaejang-ux.github.io/jangdaejang-calc/';
+const files=['assistant/index.html','sw.js','assets/assistant-core.js','assets/assistant-hybrid.js','assets/guide.js','assets/owner-msg.js','assistant/owner-msg.json'];
+function deploymentOK(main, build){return !!(main&&/^[a-f0-9]{40}$/.test(main.sha||'')&&build&&build.status==='built'&&build.commit===main.sha);}
+async function verifyDeployment(getJson,getText) {
+  const [main,build]=await Promise.all([getJson('commits/main'),getJson('pages/builds/latest')]);
+  if(!deploymentOK(main,build))return null;
+  const sha=main.sha, tag='?owner-test='+encodeURIComponent(sha);
+  const values=await Promise.all(files.map(async f=>{
+    const [raw,web]=await Promise.all([getText('https://raw.githubusercontent.com/'+REPO+'/'+sha+'/'+f),getText(SITE+f+tag)]);
+    return raw!==null&&web!==null&&raw.length>0&&raw===web;
+  }));
+  return values.every(Boolean)?sha:null;
+}
+/** v97 원고 발송 전 검사 → { ok, mode:'message'|'plain'|'hold', reasons[] }. cfg = main 의 assistant/owner-msg.json, today = KST 날짜 */
+async function preflight(cfg, today) {
+  if(!cfg||cfg.v!==2)return {ok:true,mode:'plain',reasons:[]};
+  const r=OM.check(cfg,today,{send:true});
+  if(OM.valid(cfg)&&(await OM.sha(cfg.text))!==cfg.sha256)r.push('sha_mismatch');
+  return {ok:!r.length,mode:r.length?'hold':'message',reasons:r};
+}
+/** 사이트에 올라간 원고가 main 원고와 같은가(id·해시·글자) */
+function sameMsg(a,b){return !!(a&&b&&a.id===b.id&&a.sha256===b.sha256&&a.text===b.text&&a.date===b.date&&a.send===b.send);}
+async function run(o) {
+  if(!o.sha||!/^[a-f0-9]{40}$/.test(o.sha)||!/^\d{1,20}-\d{1,6}$/.test(o.request))return {status:'invalid_request'};
+  const msg=o.msg||null;   // { mid, msha, mday } — 원고 발송(자료 품질검사 qa 와 무관: 원고는 ChatGPT 가 검증해 올린 글)
+  if(!msg&&(!o.qa||!['normal','supplement'].includes(o.qa.mode)||!gate(o.qa,todayKST(o.now())).go))return {status:'qa_blocked'};
+  const p=await o.claim(Object.assign({request:o.request,sha:o.sha,at:o.now()},msg||{}));
+  if(!p||p.ok!==true||!p.item||typeof p.item.e!=='string')return {status:'not_claimed',reason:p&&p.err||'server'};
+  if(!/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//.test(p.item.e))return {status:'invalid_target'};
+  let status='unknown';
+  try {
+    const r=await o.send(p.item.e);
+    status=r&&[200,201,202].includes(r.statusCode)?'accepted':'failed';
+  }catch(e){status=e&&Number.isInteger(e.statusCode)?'failed':'unknown';}
+  let done=false;
+  try{const d=await o.done({request:o.request,sha:o.sha,status});done=!!(d&&d.ok);}catch(e){}
+  return {status,recorded:done};
+}
+async function main(){
+  if(process.env.GITHUB_REPOSITORY!==REPO||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.GITHUB_REF!=='refs/heads/main')throw Error('wrong_workflow_context');
+  const tok=process.env.PUSH_TOKEN, pub=process.env.VAPID_PUBLIC_KEY, priv=process.env.VAPID_PRIVATE_KEY, gh=process.env.GH_TOKEN;
+  if(!tok||!pub||!priv||!gh)throw Error('missing_existing_credentials');
+  const api=(/const API = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname,'../assets/agents.js'),'utf8'))||[])[1];
+  if(!api||!/^https:\/\/script\.google\.com\//.test(api))throw Error('invalid_api');
+  const options={cache:'no-store',signal:AbortSignal.timeout(15000)};
+  async function json(u,opt){try{const r=await fetch(u,{...options,...opt,signal:AbortSignal.timeout(15000)});return r.ok?await r.json():null;}catch(e){return null;}}
+  async function getText(u){try{const r=await fetch(u,{...options,signal:AbortSignal.timeout(15000)});return r.ok?await r.text():null;}catch(e){return null;}}
+  const getJson=p=>json('https://api.github.com/repos/'+REPO+'/'+p,{headers:{Authorization:'Bearer '+gh,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+  const post=(action,b)=>json(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...b,action,tok})});
+  const today=todayKST(), cfg=(()=>{try{return JSON.parse(fs.readFileSync(path.join(__dirname,'../assistant/owner-msg.json'),'utf8'));}catch(e){return null;}})();
+  const pf=await preflight(cfg,today); let msg=null;
+  const hold=async why=>{const mid=cfg&&cfg.id||'';await post('pushTestNote',{mid,reason:why}).catch(()=>null);summary('보류(보내지 않음) · 원고 '+mid+' · 사유 '+why);console.log('대표 비서톡: 보내지 않음 — '+why);process.exitCode=1;};
+  if(pf.mode==='hold')return hold(pf.reasons.join(','));
+  if(pf.mode==='message'){
+    const st=await post('pushTestStatus',{});
+    if(st&&st.ok&&Array.isArray(st.ledger)&&st.ledger.some(x=>(x.mid===cfg.id||x.msha===cfg.sha256)&&x.status!=='failed')){summary('이미 보낸 원고 '+cfg.id+' — 다시 보내지 않음');console.log('대표 비서톡: 이미 보낸 원고라 건너뜀(재발송 금지)');return;}
+    msg={mid:cfg.id,msha:cfg.sha256,mday:cfg.date};
+  }
+  let sha=null;
+  for(let i=0;i<(pf.mode==='message'?7:1)&&!sha;i++){
+    if(i)await new Promise(r=>setTimeout(r,30000));
+    sha=await verifyDeployment(getJson,getText);
+    if(sha&&msg){const web=await json(SITE+'assistant/owner-msg.json?owner-send='+sha);if(!sameMsg(web,cfg))sha=null;}
+  }
+  if(!sha){if(msg)return hold('not_deployed');throw Error('latest_deployment_not_verified');}
+  const qa=msg?null:await json(DATA+'qa.json');
+  const request=String(process.env.GITHUB_RUN_ID||'')+'-'+String(process.env.GITHUB_RUN_ATTEMPT||'');
+  const webpush=require('web-push');
+  const r=await run({sha,request,qa,msg,now:Date.now,claim:b=>post('pushTestClaim',b),done:b=>post('pushTestDone',b),send:e=>webpush.sendNotification({endpoint:e},null,{vapidDetails:{subject:SITE,publicKey:pub,privateKey:priv},TTL:300,urgency:'normal',topic:'jdj-owner-test'})});
+  // 외부 응답/주소/식별자/비밀값은 로그에 쓰지 않음. accepted = 중계 접수, 실제 수신은 별도.
+  console.log((msg?'대표 비서톡 '+msg.mid:'대표 전용 시험')+': '+r.status+(r.reason?' ('+r.reason+')':'')+' · 기록 '+(r.recorded===true?'성공':'미확인')+' · 배포 '+sha.slice(0,12));
+  summary((msg?'원고 '+msg.mid+' (sha256 '+msg.msha.slice(0,12)+')':'시험 톡')+' → '+r.status+(r.reason?' · 사유 '+r.reason:'')+' · 배포 '+sha.slice(0,12));
+  if(msg&&r.status==='not_claimed'&&!/already_sent/.test(String(r.reason)))await post('pushTestNote',{mid:msg.mid,reason:'server_'+r.reason}).catch(()=>null);
+  if(r.status!=='accepted'||!r.recorded)process.exitCode=1;
+}
+function summary(t){try{if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+t+'\n');}catch(e){}}
+module.exports={deploymentOK,verifyDeployment,run,preflight,sameMsg};
+/* 이 파일 이름이 tools/*-test.js 묶음 시험에 함께 잡혀요 — GitHub Actions 밖(작업자 컴퓨터)에서는 아무것도 보내지 않고 끝(실패로 세지 않음) */
+if(require.main===module&&process.env.GITHUB_ACTIONS!=='true')console.log('대표 전용 시험: GitHub Actions 밖이라 보내지 않아요(정상).');
+else if(require.main===module)main().catch(()=>{console.log('대표 전용 시험: 사전 확인 실패, 또는 실행 상태 미확인. 자동 재발송 금지.');process.exitCode=1;});

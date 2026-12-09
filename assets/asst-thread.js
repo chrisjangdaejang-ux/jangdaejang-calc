@@ -5,7 +5,7 @@
    - 상한: 최근 500개 · 180일. 넘으면 오래된 것부터 지워요. 저장 공간이 모자라면 오래된 절반을 덜어 내고 다시 저장해요.
    - [대화 지우기] = 대화 줄만 지움(맞춤 소식 동의·내 일정·관심 단지는 그대로).
    - 알림으로 온 메시지: 서비스 워커가 기기 안 IndexedDB(jdj_asst/kv/inbox)에 남기면 화면이 열릴 때 대화 줄로 옮겨요.
-   window.JDJ_ATHREAD = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror } */
+   window.JDJ_ATHREAD = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, freshReset, kvPut, freshTake, kvGet } */
 (function (root) {
   'use strict';
   const KEY = 'jdj_asst_thread', MAX = 500, DAY = 864e5, KEEP = 180 * DAY;
@@ -100,7 +100,35 @@
       } catch (e) { res(false); }
     });
   }
-  const API = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, SEEN_DAYS, SEEN_MAX };
+  /* engine #234 대표 전용 시험 톡(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 오늘(start 이후) 대화 줄·오늘 보낸 기록만 지운 새 묶음.
+     이전 날짜 대화·보낸 기록·설정(meta 나머지)은 그대로. 순수 함수 — 저장·백업은 화면이 해요 */
+  function freshReset(o, start) {
+    const src = o && typeof o === 'object' ? o : empty(), meta = Object.assign({}, src.meta || {}), s = meta.seen && typeof meta.seen === 'object' ? meta.seen : null;
+    if (s) { meta.seen = {}; Object.keys(s).forEach(k => { if (+s[k] < start) meta.seen[k] = s[k]; }); }
+    return { v: 1, st: null, log: (Array.isArray(src.log) ? src.log : []).filter(m => m && +m.at < start), meta };
+  }
+  /** 기기 안 IndexedDB(jdj_asst/kv) 한 칸 쓰기 / 꺼내면서 지우기(값은 배열) */
+  function kvOp(k, v, take) {
+    return new Promise(res => {
+      try {
+        const rq = root.indexedDB.open('jdj_asst', 1);
+        rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) {} };
+        rq.onsuccess = () => {
+          try {
+            const db = rq.result, tx = db.transaction('kv', 'readwrite'), kv = tx.objectStore('kv');
+            let got = [];
+            if (take) { const gq = kv.get(k); gq.onsuccess = () => { got = Array.isArray(gq.result) ? gq.result : []; if (got.length && take !== 'peek') kv.delete(k); }; }
+            else if (Array.isArray(v) && v.length) kv.put(v, k); else kv.delete(k);
+            tx.oncomplete = () => { db.close(); res(take ? got : true); };
+            tx.onerror = () => { db.close(); res(take ? [] : false); };
+          } catch (e) { res(take ? [] : false); }
+        };
+        rq.onerror = () => res(take ? [] : false);
+      } catch (e) { res(take ? [] : false); }
+    });
+  }
+  const kvPut = (k, v) => kvOp(k, v, false), freshTake = () => kvOp('fresh', null, true), kvGet = k => kvOp(k, null, 'peek');   // kvGet: 읽기만(지우지 않음) — v97 대표 비서톡 kv/omsend
+  const API = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, SEEN_DAYS, SEEN_MAX, freshReset, kvPut, freshTake, kvGet };
   root.JDJ_ATHREAD = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
