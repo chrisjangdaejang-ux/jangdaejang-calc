@@ -209,7 +209,8 @@
     ar = /(\d{2,3})\s*(㎡|m2|제곱|타입)/i.exec(raw); if (ar && +ar[1] >= 20 && +ar[1] <= 300) out.area = +ar[1];
     const sc = /(가점|점수)\D{0,4}(\d{1,2})\s*점/.exec(raw) || (/청약/.test(flat) ? /(\d{1,2})\s*점/.exec(raw) : null);
     if (sc) { const v = +sc[sc.length - 1]; if (v >= 0 && v <= 84) out.myscore = v; }
-    for (const [w, n] of STAGE_W) if (flat.indexOf(w) >= 0) { out.stage = n; break; }
+    /* '정비구역 지정이 철회됐대'·'해제 고시는 없고 지정은 유지'·'계약만 취소, 구역 지정은 그대로'는 지금 단계를 말한 게 아니라 지정 상태 얘기 — '정비구역 지정 단계'로 읽지 않음(engine #251) */
+    for (const [w, n] of STAGE_W) if (flat.indexOf(w) >= 0) { if (n === '3' && /(해제|취소|철회|효력|무효|무산|백지화|빠졌|풀렸|유지|그대로|살아있)/.test(flat)) continue; out.stage = n; break; }
     if (/장기일반/.test(flat)) out.rtype = 'l'; else if (/단기/.test(flat) && /임대/.test(flat)) out.rtype = 's';
     const sgg = (ctx && ctx.sgg) || [];
     let best = null;
