@@ -123,9 +123,22 @@
     return '<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">전용·층</th><th class="n">'+(kind==='monthly'?'보증금 / 월세':'전세보증금')+'</th></tr></thead><tbody>'+(lock?rows.slice(0,show):rows).map(row).join('')+'</tbody></table></div>'
       +(lock?auth().gate('최근 계약 '+show+'건을 보여 드렸어요. 나머지 <b>'+(rows.length-show)+'건</b>은 무료 로그인하면 볼 수 있어요. 결제는 필요 없어요.','카카오 간편 로그인(무료)하고 더 보기','trades'):rows.length>show?'<button type="button" class="jps-morebtn" data-jps-more>더보기 ('+(rows.length-show)+'건 더)</button>':'')+note;
   }
+  /* 카드사 심사 중(engine #86·#258)에는 리포트 상품 화면(/premium/)의 표시 내용을 바꾸지 않음 — 등록 끝나면 이 줄 삭제 */
+  const frozenPage = () => typeof location !== 'undefined' && /\/premium\//.test(location.pathname || '');
+  /** 단지 하나의 전월세 행: 조각 rent/q/{구}/{(동|이름) 해시 % 8}.json(수백 KB) 먼저, 없거나 실패하면 구 파일(최대 3MB).
+      asst-card.js rentQ 와 같은 식(엔진 rent_site.py q_bucket) — 휴대폰에서 탭 누른 뒤 기다리는 시간 줄이기 */
+  function rentQPath(code, dong, apt) { let h = 0; for (const ch of `${dong}|${apt}`) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; return `rent/q/${code}/${h % 8}.json`; }
+  function loadRentFor(id) {
+    const full = () => get('rent' + id[0], DATA + 'rent/' + id[0] + '.json', j => j);
+    if (C['rent' + id[0]]) return full();
+    const p = rentQPath(id[0], id[1], id[2]);
+    return get('rq' + p, DATA + p, j => { if (!j || !Array.isArray(j.units)) throw new Error('rq'); return j; })
+      .then(j => j.units.some(r => r && r[0] === id[1] && r[1] === id[2]) ? j : full())   // 조각에 이 단지가 아예 없을 때만 구 파일로
+      .catch(() => full());
+  }
   function tradesHtml(u,months,opts) {
     const sale=saleTradesHtml(u,months,opts),id=rentIdentity(u);
-    if(!id)return sale;
+    if(!id||frozenPage())return sale;
     return '<div data-jps-trade-tabs="'+esc(JSON.stringify(id))+'" data-jps-show="'+esc((opts&&opts.show)||10)+'"><div class="jps-seg" role="group" aria-label="실거래 유형"><button type="button" data-jps-kind="sale" class="on" aria-pressed="true">매매</button><button type="button" data-jps-kind="jeonse" aria-pressed="false">전세</button><button type="button" data-jps-kind="monthly" aria-pressed="false">월세</button></div><div data-jps-trade-body>'+sale+'<p class="jps-note">개별 매매 목록은 최근 3년치예요.</p></div></div>';
   }
   function wireTradeTabs(box) {
@@ -141,7 +154,7 @@
         if(kind==='sale'){body.innerHTML=sale;wireMore(body);return;}
         body.innerHTML='<p class="jps-note" role="status">전월세 계약을 불러오는 중이에요…</p>';
         try{
-          const data=await get('rent'+id[0],DATA+'rent/'+id[0]+'.json',j=>j);
+          const data=await loadRentFor(id);
           if(n!==seq||!w.isConnected)return;
           body.innerHTML=rentTableHtml(rentRows(data,id,kind),id,kind,opts);wireMore(body);
         }catch(e){
@@ -734,7 +747,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { rentIdentity, rentRows, rentTableHtml, rentHref, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { rentIdentity, rentRows, rentTableHtml, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);

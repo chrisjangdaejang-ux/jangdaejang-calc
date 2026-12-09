@@ -21,3 +21,10 @@ root.JDJ_AUTH.user=()=>null;
 ck('5건 이하 강요 없음',!P.rentTableHtml(six.slice(0,5),id,'jeonse').includes('무료 로그인'));
 
 console.log(checks.length+' tests passed',checks);
+
+// Claude 교차 검증 보강(#109): 조각 경로가 비서 카드와 같은 식, 리포트 상품 화면은 심사 중 그대로
+const A=require(path.join(__dirname,'../assets/asst-card.js'));
+ck('전월세 조각 경로 = 비서 카드',[['11710','신천동','파크리오'],['50130','남원읍 위미리','청호썬비치빌']].every(([c,d,a])=>P.rentQPath(c,d,a)===A.rentQ(c,d,a)));
+{ const ctx2={self:{JDJ_MINE:root.JDJ_MINE},location:{pathname:'/premium/r/'},module:{exports:{}}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/price-sheet.js'),'utf8'),ctx2);
+  ck('심사 중 리포트 화면은 매매 목록 그대로',!ctx2.module.exports.tradesHtml(row,[]).includes('data-jps-kind')); }
+console.log(checks.length+' tests passed (보강 포함)');
