@@ -19,7 +19,7 @@ const rows = (tb.match(/var T = \[([\s\S]*?)\n  \];/) || [])[1] || '';
 const order = rows.split('\n').map(l => l.trim()).filter(Boolean).map(l => (/^\['([^']*)', '([^']+)'/.exec(l) || [, '', l.replace(/[,\s].*$/, '')]).slice(1, 3).join('|'));
 check('탭 5칸: 홈 · 지도 · 가운데 · 내 집 · 전체', JSON.stringify(order) === JSON.stringify(['|홈', 'map/|지도', '|MID_VALUE', 'mine/|내 집', 'all/|전체']), order);
 check('가운데 칸: 내 비서(assistant/) — 켜짐·미리 보기일 때', /var MID_ASST = \['assistant\/', '내 비서', /.test(tb) && /if \(ASST\) T\[2\] = MID_ASST;/.test(tb));
-check('가운데 칸: 공개 전에는 미래가치(value/)', /var MID_VALUE = \['value\/', '미래가치', /.test(tb));
+check('가운데 칸: 시험 운영 중에도 내 비서 진입 표시', /var ASST = true;/.test(tb));
 check('ASSIST_LIVE 가 config.js ASSISTANT_ENABLED 와 같음', new RegExp('var ASSIST_LIVE = ' + /ASSISTANT_ENABLED:\s*true/.test(cfg) + ';').test(tb));
 check('켜짐 판단: 설정(JDJ_SITE) 또는 이 기기 미리 보기(jdj_assistant_preview)', /function aon\(\) \{ try \{ var S = window\.JDJ_SITE; return \(S \? S\.ASSISTANT_ENABLED === true : ASSIST_LIVE\) \|\| localStorage\.getItem\('jdj_assistant_preview'\) === '1';/.test(tb));
 check('가운데 강조: 보라 동그라미(.jt-o)가 탭 줄 위로 살짝 올라옴 + 선택 때 테두리', /\.jtab \.jt-o\{[^}]*border-radius:50%;background:#4338CA[^}]*\}/.test(tb) && /\.jtab \.jt-o\{[^}]*margin-top:-2\dpx/.test(tb) && /\.jtab a\.jt-c\.on \.jt-o\{/.test(tb));
@@ -80,6 +80,8 @@ const thr = log => JSON.stringify({ v: 1, st: null, log, meta: {} });
 
   /* ---------- 머리줄 '내 비서' 이름표 중복 정리 ---------- */
   const asst = read('assistant/index.html');
+  check('첫 방문: 시험 안내 확인 후 기존 미리보기 활성화', asst.includes('id="betaStart"') && asst.includes("getElementById('betaStart').addEventListener('click'") && asst.includes("st.set(A.KEYS.pv, '1'); if (preview()) location.replace(location.pathname)"));
+  check('상단 알림 버튼: 기존 동의 화면을 먼저 안내', asst.includes('id="quickNotify"') && asst.includes("if (consent() !== 'on') { $('mem').scrollIntoView") && asst.includes("b.textContent = on ? '알림 설정' : '알림 받기'"));
   check('내 비서 화면 머리줄: 이름표 \'내 비서\' 없이 오늘 톡 있을 때만 \'오늘 톡 n개\'', /<button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="[^"]*"><\/button>/.test(asst) && /b\.textContent=n\?'오늘 톡 '\+n\+'개':'';b\.disabled=!n;b\.hidden=!n;/.test(asst) && /#todayTalk\[hidden\]\{display:none\}/.test(asst));
 
   /* ---------- ⑤ ?v 규칙 ---------- */
