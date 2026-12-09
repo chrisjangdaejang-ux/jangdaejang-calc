@@ -91,6 +91,12 @@ const fshape = f => f ? key(f.pick) + '#' + (f.cands || []).map(key).join(',') :
     check("asst-market: 오타 후보 여럿 → '‘헬리오시틔’ 단지는 없어서 이름이 비슷한 단지를…'(오타를 단지 이름처럼 '헬리오시틔가 여러 단지예요'라 하지 않음)", r2 && r2.ask && /‘헬리오시틔’ 단지는 없어서 이름이 비슷한/.test(r2.ask.t), r2 && r2.ask); }
   const GS = read('assets/guide.js');
   check('guide.js: 시세 질문 단지 찾기(findDanji)가 못 찾으면 오타 찾기(fuzzyFind)로, 안내(MA.say)를 화면에', /if \(!s0\) \{   \/\/ 오타 단지 이름/.test(GS) && /if \(MA\.say\) bot\(MA\.say\);/.test(GS));
+  /* 첫 단계(서울)도 색인으로 고름(12/9 — 서울 밖 정확한 이름 4.2~4.6초: 서울 파일 1MB를 먼저 받고 정리하던 것) */
+  for (const [q, want] of [['해운대두산위브더제니스', ['price/s01.json']], ['해운대두산위브더제니스 국평 매매', ['price/s01.json']], ['잠실엘스', ['price/s00.json']], ['광교중흥S클래스 84 시세', null]]) {
+    const N = inst(true); const r = await N.A.ask(q), got = N.log.filter(x => /^price\/s\d\d\.json$/.test(x));
+    const okPick = r && r.segs.some(x => x.pick);
+    check(`'${q}': 받은 시·도 파일 ${got.join(',')}${want ? ` = ${want.join(',')}` : ' — 서울 파일 없이'}`, okPick && (want ? JSON.stringify(got) === JSON.stringify(want) : got.indexOf('price/s00.json') < 0 && got.length >= 1), got);
+  }
   console.log(`전국 이름 색인: ${ok}개 통과, ${bad}개 실패`);
   process.exit(bad ? 1 : 0);
 })();

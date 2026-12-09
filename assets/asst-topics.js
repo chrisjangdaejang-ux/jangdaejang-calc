@@ -674,7 +674,10 @@
     const pendOn = !!(pend && pend.topic && Date.now() - (pend.at || 0) <= 2 * 3600e3);
     const mineOnly = subj && subj.kind === 'bun' && !follow && !(pendOn && pend.topic === 'bun') && /(자격|특공|특별\s*공급|가점|당첨\s*(가능|확률|될)|1\s*순위|청약\s*(되|돼|가능|할\s*수|넣을\s*수|넣어도|신청할\s*수))/.test(t)
       && !/(현금|자금|돈|언제|일정|분양가|부족|다른\s*(곳|데))/.test(t) && !DEIX.test(t) && flat(t).indexOf(flat(subj.name || '\u0000')) < 0;
-    if (!tp && subj && subj.kind === 'bun' && !mineOnly && /(청약|자격|가능|당첨|언제|일정|현금|자금|돈|무주택|부족|다른\s*(곳|데))/.test(t) && !(pend && pend.topic && pend.topic !== 'bun' && follow)) tp = 'bun';
+    /* 다른 대상을 말하면 분양 카드로 가지 않음(12/9 실제 화면: '은마 재건축 언제 돼?'가 아침 소식의 '디에이치 반포124 청약 일정'으로 가던 것) —
+       재건축·시세·전세 같은 다른 주제 말이 있고 청약 말·가리키는 말·카드 단지 이름이 없으면 */
+    const otherSubj = subj && subj.kind === 'bun' && /(재건축|재개발|리모델링|정비\s*구역|개통|착공|준공|시세|전세|월세|매매|실거래)/.test(t) && !/(청약|분양|당첨|특공|특별\s*공급|공고)/.test(t) && !DEIX.test(t) && flat(t).indexOf(flat(subj.name || '\u0000')) < 0;
+    if (!tp && subj && subj.kind === 'bun' && !mineOnly && !otherSubj && /(청약|자격|가능|당첨|언제|일정|현금|자금|돈|무주택|부족|다른\s*(곳|데))/.test(t) && !(pend && pend.topic && pend.topic !== 'bun' && follow)) tp = 'bun';
     if (mineOnly && !tp && !pendOn) return null;   // 이어 받는 상담(청약 안내 등)이 있으면 아래 규칙대로
     /* 전세·월세 비교 계산 뒤 '현금 4억'·'이자 바뀌면' */
     if (!tp && last && last.sc === 'wolse_conv' && /(현금|대출|이자|금리)/.test(t) && t.length <= 30) tp = 'rent';

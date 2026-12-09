@@ -220,7 +220,7 @@
       const w = DEAL_KO[it.deal || 'sale'];
       return { kind: 'ask_dong', ask: { t: `${R.amb[0].dong}이 여러 곳에 있어요. 어디를 볼까요?`, why: WHY + '같은 이름의 동이라도 구마다 시세가 크게 달라요.', quick: R.amb.map(a => q(`${a.name} 아파트 ${w} 시세`, a.name)) }, pend: { kind: 'region', deal: it.deal, band, budget: it.budget, at: Date.now() } };
     }
-    if (R && R.codes.length) return regionAnswer(R, it.deal || 'sale', band, it.budget, E);
+    if (R && R.codes.length) { const RA = await regionAnswer(R, it.deal || 'sale', band, it.budget, E); if (RA) Object.assign(RA, { rg: R.name || (E.sggName ? E.sggName(R.codes[0]) : ''), deal: it.deal || 'sale', band: band || '' }); return RA; }   // rg·deal·band: 이어 묻는 말('강남구는?'·'전세는?') 문맥(assets/asst-ctx.js)
     /* (다) 지역 없음: 우리 동네·전세 예산·'시세 알려줘' */
     if (R && R.sdOnly) {
       const w = DEAL_KO[it.deal || 'sale'];
@@ -304,13 +304,13 @@
       nums.push({ k: '최근 계약', v: recent.length ? `${dateS(recent[0][0])} ${wonR(recent[0][3])}` : '-', s: recent.length ? `${recent[0][2]}층 · ${recent[0][5] === 1 ? '갱신' : '신규'}` : '' });
       const ex2 = rows.filter(r => r !== main).slice(0, 2).map(r => [`${r.b} 전세`, `${wonR(r.now)}${r.jr ? ` · 전세가율 ${Math.round(r.jr * 1000) / 10}%` : ''}`])
         .concat(recent.slice(1).map(r => [`${dateS(r[0])} ${main.b} ${r[2]}층`, `${wonR(r[3])}${r[5] === 1 ? ' (갱신)' : ''}`])).slice(0, 4);
-      return { kind: 'danji_jeonse', dj: { code: d.code, dong: d.dong, apt: d.apt, band: main.b }, card: { head: `${d.apt} ${main.b} 전세는 최근 ${wonR(main.now)} 수준이에요`, nums, ex2, ex: `매매가가 아니라 전세 계약(월세 없는 것)만 모은 값이에요. 갱신 계약은 시세보다 낮게 이어질 수 있어요.${rows.length > 1 ? ` 면적대 ${rows.length}개 중 ${main.b} 기준.` : ''}`, asOf: SRC_R },
+      return { kind: 'danji_jeonse', dj: { code: d.code, dong: d.dong, apt: d.apt, band: main.b }, card: { head: `${d.apt} ${main.b} 전세는 최근 ${wonR(main.now)} 수준이에요`, nums, ex2, ex: `매매가가 아니라 전세 계약(월세 없는 것)만 모은 값이에요. 갱신 계약은 시세보다 낮게 이어질 수 있어요.${rows.length > 1 ? ` 면적대 ${rows.length}개 중 ${main.b} 기준.` : ''}`, asOf: SRC_R + (recent.length ? ` · ${String(recent[0][0]).slice(0, 4)}년 ${+String(recent[0][0]).slice(4, 6)}월 계약까지` : '') },
         links: [LK.safe, LK.jeonse], next: '다른 평형이나 월세도 볼까요?', quick: rows.filter(r => r !== main).slice(0, 1).map(r => q(`${d.apt} ${r.b.replace('대', '')} 전세`, `${r.b} 전세`)).concat([q(`${d.apt} 월세 시세`, '월세'), q(`${d.apt} 시세`, '매매 시세')]) };
     }
     const nums = [{ k: `${main.b} 보증금`, v: wonR(median(main.rec.map(r => r[3])) || main.now), s: '최근 6개월 월세 계약 중간값' }, { k: '월세', v: `${Math.round(main.mo || 0)}만 원`, s: `계약 ${main.rec.length}건` }];
     nums.push({ k: '최근 계약', v: recent.length ? `${wonR(recent[0][3])} / ${recent[0][4]}만` : '-', s: recent.length ? `${dateS(recent[0][0])} · ${recent[0][2]}층` : '' });
     const ex2 = recent.slice(1).map(r => [`${dateS(r[0])} ${main.b} ${r[2]}층`, `보증금 ${wonR(r[3])} · 월 ${r[4]}만 원`]).concat(rows.filter(r => r !== main).slice(0, 2).map(r => [`${r.b} 월세`, `보증금 ${wonR(median(r.rec.map(x => x[3])) || r.now)} · 월 ${Math.round(r.mo || 0)}만 원`])).slice(0, 4);
-    return { kind: 'danji_wolse', dj: { code: d.code, dong: d.dong, apt: d.apt, band: main.b }, card: { head: `${d.apt} ${main.b} 월세는 보증금 ${wonR(median(main.rec.map(r => r[3])) || main.now)}에 월 ${Math.round(main.mo || 0)}만 원 안팎이에요`, nums, ex2, ex: '보증금이 클수록 월세는 낮아져요. 같은 평형 월세 계약만 모은 값이에요.', asOf: SRC_R },
+    return { kind: 'danji_wolse', dj: { code: d.code, dong: d.dong, apt: d.apt, band: main.b }, card: { head: `${d.apt} ${main.b} 월세는 보증금 ${wonR(median(main.rec.map(r => r[3])) || main.now)}에 월 ${Math.round(main.mo || 0)}만 원 안팎이에요`, nums, ex2, ex: '보증금이 클수록 월세는 낮아져요. 같은 평형 월세 계약만 모은 값이에요.', asOf: SRC_R + (recent.length ? ` · ${String(recent[0][0]).slice(0, 4)}년 ${+String(recent[0][0]).slice(4, 6)}월 계약까지` : '') },
       links: [LK.jeonse], next: '전세와 비교해 볼까요?', quick: [q(`${d.apt} 전세 시세`, '전세 시세'), q('전세 5억 월세 1억에 150 비교', '전세·월세 비교')] };
   }
   const API = { intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC };

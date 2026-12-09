@@ -18,7 +18,7 @@
   const GROUPS = new Map(), LOADED = new Set();
   let IX = null;
 
-  async function index() { if (!IX) IX = await get('ix', DATA + 'index.json'); return IX; }
+  async function index() { if (!IX) { ngramJson(); IX = await get('ix', DATA + 'index.json'); } return IX; }   // 이름 색인(작은 파일)도 같이 받기 시작
   async function loadSido(sd) {
     if (LOADED.has(sd)) return;
     const M = root.JDJ_MINE;
@@ -66,9 +66,13 @@
     const keys = qt ? M.qKeys(qt, true) : null; if (!keys || !keys.length) return qt ? null : new Set();
     if (!NICKM) NICKM = nickMask(j);
     const ALL = (1 << j.sds.length) - 1, mk = b => (j.g[b] || 0) | (NICKM.get(b) || 0);
-    let m = 0;
-    for (const k of keys) { let a = ALL; for (let i = 0; i < k.length - 1 && a; i++) a &= mk(k.slice(i, i + 2)); if (k.length >= 2) m |= a; }
-    return new Set(j.sds.filter((sd, i) => m & (1 << i)));
+    let m = 0; const ka = [];
+    for (const k of keys) { let a = ALL; for (let i = 0; i < k.length - 1 && a; i++) a &= mk(k.slice(i, i + 2)); if (k.length >= 2) { m |= a; ka.push([k, a]); } }
+    const out = new Set(j.sds.filter((sd, i) => m & (1 << i)));
+    /* best: 가장 긴 꼴(다른 꼴 안에 들지 않는 꼴) 중 후보가 있는 것의 시·도 — 정확한 이름이면 보통 한 곳('해운대두산위브더제니스' → 부산). 먼저 받을 순서로만 씀(못 풀면 out 전체로) */
+    let b = 0; for (const [k, a] of ka) if (a && !ka.some(([k2, a2]) => a2 && k2 !== k && k2.indexOf(k) >= 0)) b |= a;
+    out.best = new Set(j.sds.filter((sd, i) => b & (1 << i)));
+    return out;
   }
   /** 오타 찾기용 전국 가벼운 단지 목록(이름·별칭·거래 수 — 시·도 파일과 같은 단지 묶음) */
   async function nameGroups() {
@@ -88,9 +92,13 @@
     await index();
     let res = null, need;
     const tiers = tiersFor(text).slice(0, maxTiers || 99);
+    /* 첫 단계(보통 서울)도 색인으로 고르기(engine #239 12/9 — 서울 밖 정확한 이름 '해운대두산위브더제니스' 4.2~4.6초: 서울 파일 1MB를 받고 정리한 뒤에야 다음 단계로 가던 것).
+       색인(0.12MB, index 와 함께 미리 받기 시작)이 후보 시·도를 하나라도 알려 주면 첫 단계에서도 그 시·도만. 후보가 없으면(오타·한 글자) 첫 단계는 예전 그대로 */
+    if (!LOADED.size || tiers[0].some(sd => !LOADED.has(sd))) need = await needSido(text).catch(() => null);
     for (let i = 0; i < tiers.length; i++) {
       let tier = tiers[i];
-      if (i > 0) { if (need === undefined) need = await needSido(text).catch(() => null); if (need) tier = tier.filter(sd => need.has(sd) || LOADED.has(sd)); }
+      if (i === 0 && need && need.size) { const bs = need.best && need.best.size ? need.best : need, t0 = tier.filter(sd => bs.has(sd) || LOADED.has(sd)); tier = t0.length ? t0 : [...bs].filter(sd => !LOADED.has(sd)); }
+      else if (i > 0) { if (need === undefined) need = await needSido(text).catch(() => null); if (need) tier = tier.filter(sd => need.has(sd) || LOADED.has(sd)); }
       if (!tier.length) continue;
       if (onStep) onStep(tier);
       await Promise.all(tier.map(sd => loadSido(sd).catch(() => null)));

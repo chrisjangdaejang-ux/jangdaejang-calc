@@ -31,7 +31,8 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=22"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=18"></script>
+<script src="../assets/assistant-core.js?v=19"></script>
+<script src="../assets/asst-ctx.js?v=1"></script>
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
@@ -55,13 +56,13 @@
 <script src="../assets/mine-core.js?v=27"></script>
 <script src="../assets/map-core.js?v=7"></script>
 <script src="../assets/ask-core.js?v=17"></script>
-<script src="../assets/ask.js?v=16"></script>
+<script src="../assets/ask.js?v=17"></script>
 <script src="../assets/price-sheet.js?v=28"></script>
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=40"></script>
-<script src="../assets/guide.js?v=58"></script>
+<script src="../assets/guide.js?v=59"></script>
 <script src="../assets/llm-gateway.js?v=10"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
@@ -865,6 +866,7 @@ html body.gchat-on .jtab{display:flex!important}
     force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: '부동산, 무엇이든 물어보세요', scroll: scrollHook,
     greet: GREET,
     onTurn: function (fresh, S0) {
+      setTimeout(function () { try { drawQuick(); } catch (e) {} }, 0);   // 관심 이어 보기 단추를 방금 대화로 다시
       var add = [], cards = fresh.filter(function (m) { return m && m.who === 'bot' && m.card; });
       if (!cards.length) return add;
       /* 청약 가점 계산을 마쳤으면(길잡이 '청약 당첨 가능성') 다음 단계를 먼저 제안 */
@@ -1468,6 +1470,9 @@ html body.gchat-on .jtab{display:flex!important}
     if (!bar) { bar = document.createElement('div'); bar.className = 'tb-qb'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '한 번 누름 질문'); form.insertBefore(bar, form.firstChild); bar.addEventListener('click', qbClick); }
     var h = new Date(Date.now() + 9 * 3600e3).getUTCHours(), S = TBC.summary(boardItems());
     QB = TBC.quick({ hour: h, danji: myDanji(), homes: homes(), topics: prefs.topics, cy: !!TS.meta.cy, plans: plans, nTasks: S.n });
+    /* 관심 이어 보기(engine #239 — 대표 12/9 15:38 '사용자별 관심사'): 이 기기 대화 줄(원래 기기 안 30일)에서 최근 본 단지·지역 — 새로 저장·서버 전송 없음(assets/asst-ctx.js interest·starters) */
+    if (window.JDJ_ACTX) { try { var AX = window.JDJ_ACTX, st = AX.starters(AX.interest(CHAT.log())), at = QB.length && QB[0].id === 'brief' ? 1 : 0;
+      st.forEach(function (x, k) { var v = x[0].replace(/^~/, ''); if (!QB.some(function (q) { return q.v === v; })) QB.splice(at + k, 0, { id: 'int' + k, t: x[1], a: 'send', v: v }); }); QB = QB.slice(0, 6); } catch (e) {} }
     bar.innerHTML = TBU.quickHtml(QB);
   }
   function qbClick(e) {

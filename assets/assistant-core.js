@@ -411,7 +411,7 @@
   function hotRelate(x, rc) {
     rc = rc || {}; x = x || {};
     const k = x.k || '기타', t = String(x.t || ''), rg = String(x.rg || ''), plans = rc.plans || [], homes = rc.homes || [], f = rc.f || {};
-    const qs = (rc.qs || []).filter(q => q && q.t && (!rc.now || !q.at || rc.now - q.at < 30 * 864e5));
+    const qs = (rc.qs || []).filter(q => q && q.t && (!rc.now || !q.at || (q.at <= rc.now && rc.now - q.at < 30 * 864e5)));   // 앞으로 날짜(시계 어긋남)·30일 지난 질문은 관련 근거로 안 씀(engine PR #262)
     const plan = ks => plans.filter(p => ks.indexOf(p.k) >= 0 && (!rc.today || p.d >= rc.today)).sort((a, b) => a.d < b.d ? -1 : 1)[0];
     const pl = p => `${dateKo(p.d)} ${p.t || (KINDS[p.k] || {}).t || '일정'}`;
     const topics = rc.topics || [], tp = ks => ks.some(q => topics.indexOf(q) >= 0);
@@ -446,8 +446,12 @@
       else if (qHit) { why = '최근 전세를 물어보셨어요.'; hit = 2; }
       next = '내 보증금이 집값에 비해 안전한지 먼저 확인해 보세요.';
     } else {
-      const dh = homes.concat(rc.danji || []).find(d => d && ((d.apt && String(d.apt).length >= 2 && t.indexOf(d.apt) >= 0) || (d.dong && String(d.dong).length >= 2 && t.indexOf(d.dong) >= 0)));
+      /* 단지 이름이 제목에 직접 나온 것(3)과 그 단지가 있는 동 이름만 나온 것(2)을 나눔 — 동만 맞으면 '단지 이름이 나와요'라고 하지 않음(engine PR #262) */
+      const all = homes.concat(rc.danji || []);
+      const dh = all.find(d => d && d.apt && String(d.apt).length >= 2 && t.indexOf(d.apt) >= 0);
+      const dd = dh ? null : all.find(d => d && d.dong && String(d.dong).length >= 2 && t.indexOf(d.dong) >= 0);
       if (dh) { why = `${homes.indexOf(dh) >= 0 ? '내 집' : '관심 단지'} ${dh.apt}${dh.dong ? `(${dh.dong})` : ''} 이름이 제목에 나와요.`; hit = 3; }
+      else if (dd) { why = `${homes.indexOf(dd) >= 0 ? '내 집' : '관심 단지'} ${dd.apt ? dd.apt + ega(dd.apt) + ' 있는' : ''} ${dd.dong} 소식이에요.`.replace(/\s+/g, ' '); hit = 2; }
       else if (HOT_TOPIC[k] && tp(HOT_TOPIC[k])) { why = `${{ '재건축': '재개발·재건축', '공급': '매매·재개발', '정책': '매매', '시장': '매매' }[k] || k}에 관심 있다고 고르셨어요.`; hit = 1; }
       else if (qHit) { why = '최근 비슷한 것을 물어보셨어요.'; hit = 1; }
       next = { '재건축': '원문에서 구역·단계(추진·확정)를 확인하고, 내 관심 단지와 가까운지 지도에서 보세요.', '교통': '지도에서 내 단지와 예정 노선·역 사이 거리를 확인하고, 원문에서 단계(검토·확정·착공)를 확인해 보세요.',
@@ -521,7 +525,7 @@
     const atDay = todayKST(Date.parse(N.at)); if (!isDate(atDay) || dday(atDay, today) < -3 || dday(atDay, today) > 1) return [];
     const wkend = (d => d === 0 || d === 1 || d === 6)(new Date(today + 'T00:00:00Z').getUTCDay());
     /* 큰 이슈는 날짜 창을 5일까지(목요일 오후 단독 보도가 월요일 아침에 빠지던 것 — 대표 12/8) */
-    const list = N.items.filter(x => x && x.t && x.id && isDate(x.d) && dday(x.d, today) >= (BIG_LONG.test(String(x.t || '')) ? -5 : -4)).slice(0, 10).map((x, i) => ({ x, i, r: hotRelate(x, rc), big: bigOf(x) }));
+    const list = N.items.filter(x => x && x.t && x.id && isDate(x.d) && dday(x.d, today) <= 0 && dday(x.d, today) >= (BIG_LONG.test(String(x.t || '')) ? -5 : -4)).slice(0, 10).map((x, i) => ({ x, i, r: hotRelate(x, rc), big: bigOf(x) }));   // 오늘 뒤 날짜 기사는 빼기(engine PR #262)
     list.sort((a, b) => b.r.hit - a.r.hit || (+b.x.n || 0) - (+a.x.n || 0) || a.i - b.i);
     /* 전국 큰 이슈 1~2개를 반드시 먼저(관심 지역 소식과 함께) — 분양가·역대 최고 같은 것은 점수(보도 수)보다 앞 */
     const bigs = list.filter(o => o.big).sort((a, b) => (bunInfo(b.x.t) ? 1 : 0) - (bunInfo(a.x.t) ? 1 : 0) || (+b.x.n || 0) - (+a.x.n || 0)).slice(0, 2);

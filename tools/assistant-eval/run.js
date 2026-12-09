@@ -92,6 +92,7 @@ const RENTE = (() => { try { const RF = JSON.parse(read('tools/fixtures/rent-dan
 /* 시세 질문(assets/asst-market.js — 2026-12-09 공개 직후): 공개 price/·rent/·rent/index.json 대신 tools/fixtures/asst-market.json(jangdaejang-data 2026-12-09 실제 출력 일부 — 최근 6개월),
    법정동 사전은 assets/bjd.json, 단지 찾기는 그 자료의 단지 목록(ask-core parse) */
 const AMKT = require('../../assets/asst-market.js');
+const ACTX = require('../../assets/asst-ctx.js');   // 이어 묻는 짧은 말 문맥(화면 guide.js 와 같은 자리 — 가리키는 말 풀기 다음)
 const MKE = (() => { try {
   const F = JSON.parse(read('tools/fixtures/asst-market.json')), B = JSON.parse(read('assets/bjd.json')), GR = new Map();
   Object.keys(F.price).forEach(g => { for (const [k, d] of M.groupDanji(F.price[g].units)) { d.sd = 's00'; GR.set(g + '|' + k, d); } });
@@ -120,6 +121,19 @@ async function converse(texts, E, cardLog) {
     rec.log.push({ who: 'me', t, at: Date.now() });
     /* ⓪-a 가리키는 말 풀기(화면 guide.js 와 같은 순서 — 맨 먼저, assets/asst-topics.js rewrite): '그거·그 집·이렇게' → 방금 대화의 대상, '아니 ○○ 말한 거야' → ○○로 바꾸기 */
     { const RW = ATOP.rewrite(t, rec.log.slice(0, -1)); if (RW) { if (RW.sw) { rec.log[rec.log.length - 1].subj = RW.subj; push(RW.say); bm({ t: RW.say }); rec.tp = null; } t = RW.t; } }
+    /* ⓪-c 이어 묻는 짧은 말(assets/asst-ctx.js follow — 화면 guide.js 와 같은 조건): '그럼 전세는?'·'59는?'·'강남구는?'·'대출 얼마나 나와?' → 완전한 질문, '옆 단지랑 비교해줘' → 옆 단지 */
+    if (!rec.mkPend && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp))) {
+      let FW = ACTX.follow(t, rec.log.slice(0, -1));
+      if (FW && ST && !ST.done && ST.asked && ['holdtax', 'deal'].indexOf(FW.why) < 0 && !(FW.why === 'money' && /^(그럼|그러면)?\s*(취득세|세금)/.test(t))) FW = null;   // 화면과 같게 — 길잡이가 묻는 중이면 새 주제 말만
+      if (FW && FW.act === 'near') {
+        const S = FW.subj, U = [...GR.values()].reduce((a, d) => a.concat((d.bands || []).map(b => [d.code, d.dong, d.apt, b[3], b[4], b[5], null, null, d.jibun])), []);
+        const R = ACTX.nearRows(U, Object.assign({}, S.dj, { band: S.dj.band || '84㎡대' }), 3);
+        rec.routes.push('ctx_near'); if (!rec.route) rec.route = 'ctx_near'; rec.tools.push('ctx_near');
+        push(`${S.dj.apt} 옆 단지: ${R.rows.map(r => r.apt).join(' · ') || '없음'}`); rec.cards++; rec.src++; rec.asOf++; rec.quick++;
+        bm({ card: { head: S.dj.apt + ' 옆 단지' }, cx: S }); continue;
+      }
+      if (FW && FW.t) { rec.tools.push('ctx_' + FW.why); t = FW.t; }
+    }
     /* ⓪-m 시세 질문(화면 guide.js 와 같은 순서 — 가리키는 말 풀기 다음, 조건으로 집 찾기 전): assets/asst-market.js — 단지 전월세·구/시/동 시세 요약·지역 되묻기 */
     if (MKE && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp)) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) && (!(ST && !ST.done && ST.asked) || G.ownQ(t) || rec.mkPend)) {
       const it = AMKT.intent(t);
@@ -129,7 +143,7 @@ async function converse(texts, E, cardLog) {
         if (MA && (MA.card || MA.ask)) {
           if (ST && !ST.done && ST.asked) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); }
           ST = null; rec.routes.push('mkt'); if (!rec.route) rec.route = 'mkt'; rec.tools.push('mkt_' + MA.kind);
-          if (MA.card) { push(textOf({ head: MA.card.head, nums: MA.card.nums, ex: MA.card.ex }).join(' ') + (MA.card.ex2 || []).map(r => ' ' + r.join(' ')).join('')); push(MA.card.asOf || ''); rec.src++; rec.asOf++; rec.cards++; bm({ card: { head: MA.card.head }, dj: MA.dj || undefined }); (MA.links || []).forEach(l => rec.links.push(l.href)); }
+          if (MA.card) { push(textOf({ head: MA.card.head, nums: MA.card.nums, ex: MA.card.ex }).join(' ') + (MA.card.ex2 || []).map(r => ' ' + r.join(' ')).join('')); push(MA.card.asOf || ''); rec.src++; rec.asOf++; rec.cards++; bm({ card: { head: MA.card.head }, dj: MA.dj || undefined, cx: MA.dj && MA.dj.apt ? { kind: 'danji', dj: MA.dj, deal: /wolse/.test(MA.kind) ? 'wolse' : /jeonse/.test(MA.kind) ? 'jeonse' : 'sale' } : MA.rg ? { kind: 'region', rg: { n: MA.rg }, deal: MA.deal || 'sale', band: MA.band || '' } : undefined }); (MA.links || []).forEach(l => rec.links.push(l.href)); }
           if (MA.ask) { push(MA.ask.t + (MA.ask.why ? ' ' + MA.ask.why : '')); rec.asks.push('region'); rec.askN++; bm({ t: MA.ask.t }); if ((MA.ask.quick || []).length) rec.quick++; }
           else { push(MA.next || ''); if ((MA.quick || []).length) rec.quick++; }
           rec.tp = null; continue;
@@ -304,7 +318,7 @@ async function converse(texts, E, cardLog) {
           if (picks.length) {
             const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
             rec.routes.push('danji'); rec.route = rec.routes[0];
-            push(`${d.apt}${tr.ok ? ' ' + tr.basis.join(' ') : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; } bm({ card: { head: d.apt }, dj: { apt: d.apt, code: d.code, dong: d.dong } });
+            push(`${d.apt}${tr.ok ? ' ' + tr.basis.join(' ') : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; } bm({ card: { head: d.apt }, dj: { apt: d.apt, code: d.code, dong: d.dong }, cx: { kind: 'danji', dj: { sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, band: (tr.ok && tr.value && tr.value.band) || (AC.pickBand ? AC.pickBand(d, pr.hint) : '') }, deal: 'sale', px: tr.ok && tr.value ? tr.value.price || undefined : undefined, gu: ({ '11680': '강남구', '11710': '송파구', '11650': '서초구' })[d.code] } });
             rec.links.push(TL.danjiHref({ code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, sd: d.sd }));
             ST = null; continue;
           }
