@@ -121,6 +121,7 @@ window.JDJ_SITE = {
   ASSISTANT_ENABLED: true,
   ASSISTANT_FB_TEXT: false,
   PUSH_OPEN: false,
+  PUSH_PUBLIC_READY: true, // 일반 알림은 서버 공개 상태(공지 7일 경과 포함)를 확인한 뒤에만 켜짐
   LLM_PUBLIC: false,
   HOME2_ENABLED: false,
   ASSISTANT_LLM: 'server',
