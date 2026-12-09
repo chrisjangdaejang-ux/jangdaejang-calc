@@ -842,7 +842,7 @@ function doGet(e) {
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
   if (act === 'alertOff') return alertOff(e.parameter);                              // v44 알림 메일의 끄기 링크(원클릭)
   if (act === 'opsStat') return out(opsStat());                                      // v86 일일 보고용 숫자(알림 발송 기록·AI 사용액)
-  if (act === 'pushKey') return out({ ok: true, key: String(PropertiesService.getScriptProperties().getProperty('VAPID_PUBLIC_KEY') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120) });   // v85 웹 푸시 공개 열쇠(공개 값)
+  if (act === 'pushKey') return out({ ok: true, publicOpen: pushIsOpen(), key: String(PropertiesService.getScriptProperties().getProperty('VAPID_PUBLIC_KEY') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 120) });   // v85 웹 푸시 공개 열쇠(공개 값)
   return out({ ok: false, err: 'unknown' });
 }
 
@@ -14009,7 +14009,12 @@ function landSelfTest() {
    켜기: PUSH_OPEN=false 동안은 운영자 미리 보기(pv=1)에서 온 신청만 최대 PUSH_PV_MAX 개 받아요(개인정보처리방침 공개 + 7일 공지 뒤 대표 승인으로 true). */
 const PUSH_OPEN = false;
 /** v98 알림 일반 공개 스위치 — 코드 PUSH_OPEN 또는 스크립트 속성 PUSH_PUBLIC=1(개인정보처리방침 '웹 알림 구독 정보' 공개·대표 승인 뒤에만 넣어요) */
-function pushIsOpen() { if (PUSH_OPEN) return true; try { return PropertiesService.getScriptProperties().getProperty('PUSH_PUBLIC') === '1'; } catch (e) { return false; } }
+function pushNoticeReady(notice, today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(notice || '')) || notice < '2026-12-09') return false;
+  const n = Date.parse(notice + 'T00:00:00Z'), t = Date.parse(today + 'T00:00:00Z');
+  return Number.isFinite(n) && Number.isFinite(t) && new Date(n).toISOString().slice(0,10) === notice && t - n >= 7 * 86400000;
+}
+function pushIsOpen() { try { const p = PropertiesService.getScriptProperties(); return (PUSH_OPEN || p.getProperty('PUSH_PUBLIC') === '1') && pushNoticeReady(p.getProperty('PUSH_NOTICE_DATE'), ymd(new Date())); } catch (e) { return false; } }
 const PUSH_PV_MAX = 20;
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'];
 const PUSH_KEEP_DAYS = 180;
