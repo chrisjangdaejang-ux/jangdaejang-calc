@@ -35,7 +35,7 @@
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
-<script src="../assets/owner-msg.js?v=2"></script>
+<script src="../assets/owner-msg.js?v=3"></script>
 <script src="../assets/asst-fb.js?v=1"></script>
 <script src="../assets/taskboard-core.js?v=1"></script>
 <script src="../assets/taskboard.js?v=1"></script>
@@ -233,6 +233,8 @@ html,body{background-color:#F4F6FA;color:#191F28;color-scheme:only light}
 body .top{background-color:#FFFFFF;color:#191F28}
 #todayTalk{font:inherit;font-size:13px;font-weight:800;min-height:44px;white-space:nowrap;cursor:pointer;background:#F1EFFF;color:#3730A3;border:1px solid #D6CFFF;padding:0 10px;border-radius:999px}
 #todayTalk:disabled{cursor:default;opacity:1}#todayTalk[hidden]{display:none}
+#quickNotify{min-height:44px;flex:none;font:inherit;font-size:13px;font-weight:800;padding:0 9px;background:#4338CA;color:#fff;border:1px solid #4338CA;border-radius:12px;white-space:nowrap;cursor:pointer}#quickNotify[aria-pressed="true"]{background:#fff;color:#3730A3;border-color:#D6CFFF}
+@media(max-width:360px){#quickNotify{padding:0 6px;font-size:12px}#todayTalk{padding:0 6px;font-size:12px}}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px}
 /* 한 줄 = [얼굴] + [이름·말풍선]. 이어지는 비서 말은 얼굴 자리만 비워 둠 */
@@ -317,6 +319,7 @@ html body.gchat-on .jtab{display:flex!important}
 <header class="top">
   <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
   <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span><small class="aicap" id="aiCap" hidden>지금은 기본 답으로 안내해요</small>
+  <button type="button" id="quickNotify" hidden aria-label="비서톡 알림 받기">알림 받기</button>
   <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 받은 소식 첫 소식부터 보기"></button>
 </header>
 
@@ -402,6 +405,7 @@ html body.gchat-on .jtab{display:flex!important}
         <h2 id="puT">알림 설정 <button type="button" class="x" data-close>닫기</button></h2>
         <p class="pushst" id="pushSt">불러오는 중…</p>
         <p class="warnbox" id="iosTip" hidden>아이폰은 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤, 홈 화면에 생긴 아이콘으로 열어야 알림을 받을 수 있어요(iOS 16.4 이상).</p>
+        <p class="hint">휴대폰 알림을 켜면 브라우저가 만든 알림 주소와 기기 번호, 수신 설정을 서버에 저장해요. 알림을 끄면 삭제를 요청할 수 있어요. <a href="../privacy/#asstpush">알림 개인정보 안내</a></p>
         <div class="pushbtns">
           <label><input type="checkbox" id="pushU"><span>중요한 소식(관심 지역 신고가·청약 공고 등)은 바로 알려 주세요 — 이때만 관심 지역(구 단위)을 알림 서버에 알려 줘요. 단지 이름은 알려 주지 않아요.</span></label>
           <button type="button" class="btn primary" id="pushOn" hidden>휴대폰 알림 켜기</button>
@@ -442,7 +446,7 @@ html body.gchat-on .jtab{display:flex!important}
   /* 운영자 미리 보기 띠·대표 전용 원고·AI 시험 연결·시험 발송 기기 정보는 미리 보기 기기(?preview=assistant 로 켠 기기)에서만 — 일반 공개(대표 2026-12-09 09:47) 뒤에도 그대로 */
   if (preview()) document.getElementById('pv').hidden = false;
   /* 휴대폰 알림(웹 푸시) 일반 공개는 서버 PUSH_OPEN·개인정보처리방침 승인 뒤(config PUSH_OPEN). 그 전엔 미리 보기 기기만 알림 신청 — 일반 방문자는 '준비 중' */
-  var PUSH_OK = preview() || CFG.PUSH_OPEN === true;
+  var PUSH_OK = preview(); // 일반 기기는 실제 서버의 공개 상태 확인 전까지 닫힘
   document.documentElement.setAttribute('data-no-ai-top', '1');   // 이 화면의 대화창 하나로 묻고 답해요(맨 위 질문 칸·옆 상담 창 없음)
 
   var $ = function (id) { return document.getElementById(id); }, esc = A.esc;
@@ -905,7 +909,8 @@ html body.gchat-on .jtab{display:flex!important}
   function subOn() {
     warnSave(MEM.allow(LSO, TODAY)); T('asst_sub', { v: 'on' });
     /* 일반 방문자(알림 일반 공개 전 — PUSH_OPEN): 기기 안 맞춤 소식만 켜고 알림 허용 창은 띄우지 않아요(서버로 알림 주소를 보내지 않음) */
-    if (!PUSH_OK) { $('memMsg').textContent = '맞춤 소식을 켰어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요. 휴대폰 알림은 준비 중이에요.'; drawMem(); bump(); refresh(); drawPush(); return Promise.resolve({ ok: false, why: 'soon' }); }
+    if (!PUSH_OK) { $('memMsg').textContent = '맞춤 소식을 켰어요. 휴대폰 알림은 준비 중이에요. 새 소식은 이 대화창에서 확인해 주세요.'; drawMem(); bump(); refresh(); drawPush(); return Promise.resolve({ ok: false, why: 'soon' }); }
+    if (!preview()) { $('memMsg').textContent = '맞춤 소식을 켰어요. 휴대폰 알림도 받으려면 [알림 받기]에서 별도로 신청해 주세요.'; drawMem(); bump(); refresh(); drawPush(); return Promise.resolve({ok:true, localOnly:true}); }
     $('memMsg').textContent = '맞춤 소식을 켰어요. 휴대폰 알림 허용을 묻는 창이 뜨면 [허용]을 눌러 주세요.';
     drawMem(); bump(); refresh();
     return pushSub().then(function (r) {
@@ -924,7 +929,7 @@ html body.gchat-on .jtab{display:flex!important}
     var c = consent(), on = c === 'on', S = MEM.summary(LSO), lb = on ? '맞춤 소식: 받는 중' : '맞춤 소식: 꺼져 있어요';
     $('memDot').className = 'dot' + (on ? ' on' : ''); $('sbDot').className = 'dot' + (on ? ' on' : '');
     $('memLb').textContent = lb; $('sbT').textContent = lb;
-    $('subOn').hidden = on; $('subOff').hidden = !on;
+    $('subOn').hidden = on; $('subOff').hidden = !on; syncQuickNotify();
     var items = [];
     S.danji.slice(0, 6).forEach(function (d) { items.push(d.apt + (d.band ? ' ' + d.band : '')); });
     S.areas.forEach(function (g) { var n = areaName(g); if (n && items.length < 9 && !S.danji.some(function (d) { return d.code === g; })) items.push(n); });
@@ -1049,6 +1054,23 @@ html body.gchat-on .jtab{display:flex!important}
   $('planList').addEventListener('change', function (e) { var c = e.target.closest('[data-pid]'); if (!c) return; plans = A.toggleTodo(plans, c.getAttribute('data-pid'), +c.getAttribute('data-ti')); warnSave(A.savePlans(st, plans).ok); drawPlans(); });
 
   /* 알림 설정 */
+  function syncQuickNotify() {
+    var b = $('quickNotify'), on = consent() === 'on' && PUSH.state().on;
+    b.hidden = false; b.textContent = on ? '알림 설정' : '알림 받기';
+    b.setAttribute('aria-label', on ? '비서톡 알림 설정' : '비서톡 알림 받기'); b.setAttribute('aria-pressed', String(on));
+  }
+  $('quickNotify').addEventListener('click', function () {
+    if (!$('side').classList.contains('open') && window.matchMedia && matchMedia('(max-width:999px)').matches) $('setbar').click();
+    if (consent() !== 'on') { $('mem').scrollIntoView({block:'center',behavior:'smooth'}); $('subOn').focus({preventScroll:true}); return; }
+    if ($('push').hidden) openPan('push'); else drawPush();
+    $('push').scrollIntoView({block:'nearest',behavior:'smooth'});
+  });
+  function publicPushStatus() {
+    if (preview() || !(CFG.PUSH_PUBLIC_READY === true || CFG.PUSH_OPEN === true)) return;
+    var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
+    if (!/^https:\/\/script\.google\.com\//.test(api)) return;
+    J(api + '?action=pushKey').then(function (x) { PUSH_OK = !!(x && x.ok && x.publicOpen === true && x.key); drawPush(); drawMem(); }).catch(function () {});
+  }
   function drawPush() {
     var s = PUSH.state(), on = consent() === 'on';
     $('iosTip').hidden = !(s.ios && !s.standalone);
@@ -1058,7 +1080,7 @@ html body.gchat-on .jtab{display:flex!important}
     $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? '휴대폰 알림 켜기' : '휴대폰 알림 켜기 · 준비 중';
     $('pushTest').hidden = !PUSH_OK; $('pushU').closest('label').hidden = !PUSH_OK;
     if (!PUSH_OK) { $('pushOn').hidden = s.on; $('pushSt').textContent = '휴대폰 알림은 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둬요' + (on ? '.' : ' — [맞춤 소식 받기]를 누르면 이 기기 안에 챙겨 둘게요.'); }
-    var id = PUSH_OK ? ownerTestSync() : '';
+    var id = PUSH_OK ? ownerTestSync() : ''; syncQuickNotify();
     $('ownerTestPair').hidden = !(id && preview()); $('ownerTestId').value = preview() ? id : '';
   }
   /* engine #234: 미리 보기 + 알림 받는 중인 기기만 기기 번호를 보여 주고, 서비스 워커에 '시험 기기 후보' 표시(kv/otid)를 남겨요.
@@ -1300,7 +1322,7 @@ html body.gchat-on .jtab{display:flex!important}
   ['touchmove','wheel','keydown'].forEach(function (ev) {
     window.addEventListener(ev, function () { entryInteracted = true; }, { passive: true });
   });
-  document.addEventListener('click', function (e) { var t = e.target; if (t && t.closest && t.closest('#chat button, #chat a, #chat summary, #side button, #side a, #side input')) entryInteracted = true; }, true);
+  document.addEventListener('click', function (e) { var t = e.target; if (t && t.closest && t.closest('#chat button, #chat a, #chat summary, #side button, #side a, #side input, #quickNotify')) entryInteracted = true; }, true);
   function morningTarget(id) {
     var nodes = document.querySelectorAll('#chat .gch-log [data-mid]');
     for (var i = 0; i < nodes.length; i++) if (nodes[i].getAttribute('data-mid') === id) return nodes[i];
@@ -1661,7 +1683,7 @@ html body.gchat-on .jtab{display:flex!important}
     setTimeout(function () { FB.flush(LSO, fbPost).then(function () { fbDecorate(); }); }, 4000);   // 지난번 쌓인 것(서버 v98 배포 전 전송 대기분)
   }
   try { PUSH.touch(); } catch (e) {}
-  try { ownerTestSync(); } catch (e) {}
+  try { ownerTestSync(); publicPushStatus(); } catch (e) {}
   /* engine #234 대표 전용 시험 톡(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 시험 신호를 받았으면(kv/fresh = 오늘)
      오늘 대화(아침 묶음·오늘 질문·답)와 오늘 보낸 기록만 지우고 — 지우기 전 대화 전체를 이 기기 안에 1개 백업(jdj_asst_thread_bak) —
      한 번 다시 열어 처음 받은 것처럼 오늘 아침 묶음을 새로 만들어요. 이전 날짜 대화·관심 단지·일정은 그대로 */
