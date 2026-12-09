@@ -46,7 +46,7 @@ check('기준 표시(청약홈 공고·갱신일)', /청약홈 입주자모집�
 check('지번 주소 안 씀(시·군·구까지)', !/\d+-\d+번지|번지/.test(JSON.stringify(a)), a.card.ex);
 /* 화면 연결 */
 const G = read('assets/guide.js'), SW = read('sw.js');
-check('guide.js 가 asst-notice 를 불러 답함', /assets\/asst-notice\.js\?v=1/.test(G) && /JDJ_ANOTICE\.answer\(/.test(G), '');
-check('서비스 워커 캐시 목록', /'\.\/assets\/asst-notice\.js\?v=1'/.test(SW), '');
+check('guide.js 가 asst-notice 를 불러 답함', /assets\/asst-notice\.js\?v=2/.test(G) && /JDJ_ANOTICE\.answer\(/.test(G), '');
+check('서비스 워커 캐시 목록', /'\.\/assets\/asst-notice\.js\?v=2'/.test(SW), '');
 console.log(`asst-notice: ${pass} 통과 · ${fail} 실패`);
 if (fail) process.exit(1);

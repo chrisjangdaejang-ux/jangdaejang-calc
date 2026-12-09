@@ -74,11 +74,12 @@
     add('1순위 접수', span(r.r1), r.rc && r.r1 && d8(r.rc[1]) !== d8(r.r1[1]) ? `2순위까지 ${day(r.rc[1])}` : '', /(1\s*순위|2\s*순위|접수)/);
     add('당첨자 발표', day(r.pw), '', /(발표|당첨)/);
     add('계약', span(r.ct), '', /계약/);
+    if (/입주/.test(q) && ym(r.mv)) add('입주 예정', ym(r.mv), '공고 기준 · 공사 일정에 따라 바뀔 수 있어요', /입주/);   // '○○ 입주 언제야' — 물은 입주를 맨 앞(PR #270 교차 검증)
     const nums = box.map((b, i) => [b, i]).sort((x, y) => y[0].w - x[0].w || x[1] - y[1]).map(x => ({ k: x[0].k, v: x[0].v, s: x[0].s }));
     const st = stage(r, today), where = [String(r.sd || '').replace(/(특별자치시|특별자치도|특별시|광역시)$/, ''), r.g].filter(Boolean).join(' ');
     const info = [where, r.hh ? `${Number(r.hh).toLocaleString('ko-KR')}세대${r.k ? ` ${r.k}` : ''}` : '', ym(r.mv) ? `입주 ${ym(r.mv)} 예정` : '', day(r.pb) ? `모집공고 ${day(r.pb)}` : ''].filter(Boolean).join(' · ');
     return {
-      head: `${dn(r.n)} 청약 일정`,
+      head: /입주/.test(q) && ym(r.mv) ? `${dn(r.n)} 입주는 ${ym(r.mv)} 예정이에요` : `${dn(r.n)} 청약 일정`,
       ex: `${st ? st + '. ' : ''}${info}${info ? '. ' : ''}해당 지역·기타 지역 날짜가 다를 수 있으니 공고 원문에서 내 순위 날짜를 확인하세요.`,
       nums, asOf: `청약홈 입주자모집공고${updated ? ` · 집예보 자료 ${updated} 갱신` : ''}`,
     };
