@@ -284,6 +284,8 @@
     const dn = String(d.dong || '').split(/\s+/).pop(); f.push(normLight(dn), normLight(dongStem(d.dong)), String(d.jibun || ''));
     return f;
   }
+  /** 단지 하나의 두 글자 조각(꼴 + 번호를 뗀 꼴 '주공7단지우륵' → '주공우륵') — 엔진 aliases.py js_bigrams 가 같은 값으로 전국 시·도 가면(price/names.json g)을 만듦 */
+  function danjiGrams(d) { const g = new Set(); for (const x of danjiForms(d)) { bigrams(x, g); const r = splitNum(x).rest; if (r !== x) bigrams(r, g); } return g; }
   function bindex(groups) {
     let X = BIX.get(groups);
     if (!X) { X = { n: 0, list: [], map: new Map() }; BIX.set(groups, X); }
@@ -292,14 +294,21 @@
     for (const d of groups.values()) {
       if (i++ < X.n) continue;
       const id = X.list.length; X.list.push(d);
-      const g = new Set(); for (const x of danjiForms(d)) { bigrams(x, g); const r = splitNum(x).rest; if (r !== x) bigrams(r, g); }   // 번호를 뗀 꼴('주공7단지우륵' → '주공우륵')도
+      const g = danjiGrams(d);
       for (const b of g) { let a = X.map.get(b); if (!a) X.map.set(b, a = []); a.push(id); }
     }
     X.n = groups.size;
     return X;
   }
-  /** 검색어에서 반드시 들어 있어야 할 낱말들의 두 글자 조각 — 없으면 null(전부 비교) */
-  function qGrams(q) {
+  /** 검색어에서 반드시 들어 있어야 할 낱말들의 두 글자 조각 — 없으면 null(전부 비교).
+      skipShort: 짧은 낱말(한 글자·번호·'84')은 건너뛰고 나머지 낱말 조각만(내 비서가 어느 시·도 파일을 받을지 고를 때 — assets/ask.js needSido) */
+  function qGrams(q, skipShort) {
+    const keys = qKeys(q, skipShort); if (!keys) return null;
+    const g = new Set(); for (const k of keys) bigrams(k, g);
+    return g.size ? g : null;
+  }
+  /** qGrams 의 낱말 꼴들(두 글자 이상) — 맞는 단지는 이 가운데 하나를 이름·별칭·동 이름 꼴에 그대로 가짐. 없으면 null */
+  function qKeys(q, skipShort) {
     const keys = [];
     for (const [f, tag] of [[normLight, 'L'], [normName, 'N'], [s => normName(s, true), 'ND'], [s => normLight(s).replace(/대림/g, ''), 'LD']]) {
       const Q = qTok(tag === 'ND' || tag === 'LD' ? String(q || '').replace(/대림/g, '') : q, f, tag);
@@ -310,9 +319,8 @@
     for (const w of String(q || '').trim().split(/\s+/)) { const n = normLight(w); if (n && n.length >= 2) keys.push(n); }
     if (!keys.length) return null;
     /* 모든 낱말에 두 글자 이상 조각이 있어야 거를 수 있음: 한 낱말이라도 짧으면(한 글자·번호만) 전부 비교 */
-    for (const w of String(q || '').trim().split(/\s+/)) { const r = splitNum(normLight(w)).rest; if (!r || r.length < 2) return null; }
-    const g = new Set(); for (const k of keys) bigrams(k, g);
-    return g.size ? g : null;
+    if (!skipShort) for (const w of String(q || '').trim().split(/\s+/)) { const r = splitNum(normLight(w)).rest; if (!r || r.length < 2) return null; }
+    return keys;
   }
   function searchDanji(groups, q, limit) {
     if (!normLight(q)) return [];
@@ -807,7 +815,7 @@
   }
   const pctTxt = (v, d) => v == null ? '-' : (v > 0 ? '+' : '') + (v * 100).toFixed(d == null ? 1 : d) + '%';
 
-  const API = { PY, r100, STORE_KEY, MAX_HOMES, FEW, NICK, counts, lastIdx, median, toPrice, ymLabel, xTicks, danjiKey, agentKey, premiumKey, groupDanji, searchDanji,
+  const API = { PY, r100, STORE_KEY, MAX_HOMES, FEW, NICK, counts, lastIdx, median, toPrice, ymLabel, xTicks, danjiKey, agentKey, premiumKey, groupDanji, searchDanji, qGrams, qKeys, danjiGrams,
     normName, normLight, splitNum, matchName, matchDanji, matchedAlias, suggestDanji, missRows, MISS_WHY, logMiss, dice, listRow, unitKey, hasScore, scoreOf, monthDeals, trades, lastDeal, isFew,
     bandSummary, changeBack, dongPosition, sggPosition, trend, volume, volumeCounts, cleanHome, homeId, parseStore, dumpStore, addHome, removeHome, findUnit, areaTypes, areaPick, areaUnit, vsBuy, heldMonths, reasons, reasonItems, won, manS, pctTxt, cleanFx,
     ymAdd, ymDiff, ymKo, decodeSeries, histRow, histSeries, jrNow, histJrMap, JR_BASIS, histWindow, histSpans, sggLine, vsSgg, highs, isNewHigh, lineParts, isSparse, valAt, gapOf, monthPoint, defaultBand, dealSeries };

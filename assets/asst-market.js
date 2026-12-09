@@ -203,10 +203,14 @@
     /* (가) 단지 + 전세·월세 → 그 단지 전월세(매매는 기존 단지 시세 경로) */
     if (nameLeft.length && (it.deal === 'jeonse' || it.deal === 'wolse') && (it.price || toks(t).length <= 3) && nameLeft.length <= 3 && E.findDanji) {   // '잠실엘스 전세'·'헬리오시티 전세 얼마야' — 이야기 문장('집을 처분하고 전셋집으로 옮길래')은 아님
       const d = await E.findDanji(nameLeft.join(' ')).catch(() => null);
-      if (d && d.code) return danjiRent(d, it.deal, band, E);
+      if (d && d.code) {
+        const r = await danjiRent(d, it.deal, band, E);
+        if (r && d.loose && d.said) r.say = `‘${d.said}’ 단지는 없어서 이름이 가장 비슷한 ‘${d.apt}’로 찾았어요. 다른 단지면 알려 주세요.`;   // 오타 이름(단지 시세 경로와 같은 안내)
+        return r;
+      }
       if (d && d.cands && d.cands.length) {   // 이름이 같은 단지가 여럿(마포래미안푸르지오 1~4단지) → 단추로 되묻기
         const w = DEAL_KO[it.deal];
-        return { kind: 'ask_pick', ask: { t: `${J(nameLeft.join(' '), '이', '가')} 여러 단지예요. 어느 단지를 볼까요?`, why: WHY + '단지마다 크기·연식이 달라 전월세 시세도 달라요.', quick: d.cands.slice(0, 4).map(c => q(`${c.apt}${band ? ` ${band}㎡` : ''} ${w} 시세`, `${c.dong ? c.dong + ' ' : ''}${c.apt}`)) } };
+        return { kind: 'ask_pick', ask: { t: d.fuzzy ? `‘${nameLeft.join(' ')}’ 단지는 없어서 이름이 비슷한 단지를 찾았어요. 어느 단지를 볼까요?` : `${J(nameLeft.join(' '), '이', '가')} 여러 단지예요. 어느 단지를 볼까요?`, why: WHY + '단지마다 크기·연식이 달라 전월세 시세도 달라요.', quick: d.cands.slice(0, 4).map(c => q(`${c.apt}${band ? ` ${band}㎡` : ''} ${w} 시세`, `${c.dong ? c.dong + ' ' : ''}${c.apt}`)) } };
       }
       return null;
     }
