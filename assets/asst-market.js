@@ -19,7 +19,9 @@
   const WHY = '이걸 여쭤보는 이유: ';
   const q = (t, label) => ['~' + t, label || t];
   const median = a => { const x = a.filter(v => v > 0).sort((p, r) => p - r), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
-  const J = (w, a, b) => { w = String(w || ''); const c = w.charCodeAt(w.length - 1); const j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0; return w + (j ? a : b); };
+  /* 조사: 공통 받침 판별(assets/plain-words.js J) — 그 파일이 없을 때만 같은 규칙 */
+  const PLJ = () => root.JDJ_PLAIN && root.JDJ_PLAIN.J ? root.JDJ_PLAIN.J : (typeof require === 'function' ? (() => { try { return require('./plain-words.js').J; } catch (e) { return null; } })() : null);
+  const J = (w, a, b) => { const f = PLJ(); if (f) return f(String(w || ''), a, b); w = String(w || ''); const c = w.charCodeAt(w.length - 1); const j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0; return w + (j ? a : b); };
 
   /* ---------- ① 무엇을 묻는지 ---------- */
   /** 일반어 사전: 단지 이름이 아닌 말(이것만 남으면 단지를 찾지 않음) */
@@ -204,7 +206,7 @@
       if (d && d.code) return danjiRent(d, it.deal, band, E);
       if (d && d.cands && d.cands.length) {   // 이름이 같은 단지가 여럿(마포래미안푸르지오 1~4단지) → 단추로 되묻기
         const w = DEAL_KO[it.deal];
-        return { kind: 'ask_pick', ask: { t: `${nameLeft.join(' ')}${J(nameLeft.join(' '), '이', '가')} 여러 단지예요. 어느 단지를 볼까요?`, why: WHY + '단지마다 크기·연식이 달라 전월세 시세도 달라요.', quick: d.cands.slice(0, 4).map(c => q(`${c.apt} ${w} 시세`, `${c.dong ? c.dong + ' ' : ''}${c.apt}`)) } };
+        return { kind: 'ask_pick', ask: { t: `${J(nameLeft.join(' '), '이', '가')} 여러 단지예요. 어느 단지를 볼까요?`, why: WHY + '단지마다 크기·연식이 달라 전월세 시세도 달라요.', quick: d.cands.slice(0, 4).map(c => q(`${c.apt}${band ? ` ${band}㎡` : ''} ${w} 시세`, `${c.dong ? c.dong + ' ' : ''}${c.apt}`)) } };
       }
       return null;
     }
@@ -289,7 +291,7 @@
       const x = u[11] || {};
       return { b: u[2], bn: bnum(u[2]), n: tr.length, rec, now: now || median(rec.map(r => r[3])), mo: median(rec.map(r => r[4])), jr: x.jr && x.jr.r > 0 ? x.jr.r : null, tr };
     }).filter(r => r.n).sort((a, b) => a.bn - b.bn);
-    if (!rows.length) return { kind: 'danji_' + deal + '_none', card: { head: `${d.apt}는 최근 ${w} 계약 신고가 없어요`, ex: deal === 'wolse' ? '월세 계약이 없어 전세 시세로 대신 볼 수 있어요.' : '전세 계약이 없어 월세 시세로 대신 볼 수 있어요.', asOf: SRC_R }, links: [LK.map], next: '다른 쪽으로 볼까요?', quick: [q(`${d.apt} ${deal === 'wolse' ? '전세' : '월세'} 시세`, deal === 'wolse' ? '전세' : '월세')] };
+    if (!rows.length) return { kind: 'danji_' + deal + '_none', card: { head: `${J(d.apt, '은', '는')} 최근 ${w} 계약 신고가 없어요`, ex: deal === 'wolse' ? '월세 계약이 없어 전세 시세로 대신 볼 수 있어요.' : '전세 계약이 없어 월세 시세로 대신 볼 수 있어요.', asOf: SRC_R }, links: [LK.map], next: '다른 쪽으로 볼까요?', quick: [q(`${d.apt} ${deal === 'wolse' ? '전세' : '월세'} 시세`, deal === 'wolse' ? '전세' : '월세')] };
     const main = (band && rows.find(r => Math.abs(r.bn - band) <= 6)) || rows.find(r => r.bn >= 80 && r.bn <= 90) || rows.slice().sort((a, b) => b.n - a.n)[0];
     const recent = main.tr.slice().sort((a, b) => b[0] - a[0]).slice(0, 3);
     if (deal === 'jeonse') {

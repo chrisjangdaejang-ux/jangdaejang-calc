@@ -25,7 +25,10 @@
   const flatOf = s => String(s || '').replace(/\s/g, '');
   /** 조사: J('은마', '을/를') → '은마를' · '으로/로'는 ㄹ 받침이면 '로' */
   function J(w, pair) {
-    w = String(w || ''); const [a, b] = pair.split('/'), c = w.charCodeAt(w.length - 1);
+    w = String(w || ''); const [a, b] = pair.split('/');
+    const PJ = root.JDJ_PLAIN && root.JDJ_PLAIN.J;   // 공통 받침 판별(assets/plain-words.js — 괄호·영문 끝 처리)
+    if (PJ && pair !== '으로/로') return PJ(w, a, b);
+    const c = w.charCodeAt(w.length - 1);
     const jong = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0;
     return w + (pair === '으로/로' ? (jong && jong !== 8 ? a : b) : jong ? a : b);
   }
@@ -228,7 +231,7 @@
     }
     /* 조건이 다 모였으면: 양도세 → 손에 남는 돈 → 부족/여유 → 두 단지 비교 → 놓친 변수 → 다음 행동 */
     const tx = await need1(R, 'tx', { tool: 'transfer_tax', args: { acq: s.acq, acqp: s.acqp, salep: sale, hh: s.hh, rs_months: s.rs_years != null ? s.rs_years * 12 : undefined, live: s.rs_years == null ? s.rs : undefined, code: A.code, gu: A.gu } }, E, log);
-    if (!tx.ok && (tx.need || []).indexOf('adj') >= 0) return { msgs: [{ hy: { kind: 'ask', t: `${A.gu || '그 지역'}이 산 날(${T.isoKo(tx.value && tx.value.acqDate || '')}) 조정대상지역이었나요? 집예보 이력표로 판단하지 못해 여쭤봐요.`, why: tx.ask && tx.ask.why, quick: [['~네, 조정대상지역이었어요', '조정대상지역이었어요'], ['~아니요', '조정대상지역 아니었어요']] } }], need: ['adj'] };
+    if (!tx.ok && (tx.need || []).indexOf('adj') >= 0) return { msgs: [{ hy: { kind: 'ask', t: `${J(A.gu || '그 지역', '이/가')} 산 날(${T.isoKo(tx.value && tx.value.acqDate || '')}) 조정대상지역이었나요? 집예보 이력표로 판단하지 못해 여쭤봐요.`, why: tx.ask && tx.ask.why, quick: [['~네, 조정대상지역이었어요', '조정대상지역이었어요'], ['~아니요', '조정대상지역 아니었어요']] } }], need: ['adj'] };
     if (!tx.ok) return { msgs: [{ hy: { kind: 'ask', t: '양도세를 계산하지 못했어요. 산 때(연·월)와 산 가격을 다시 적어 주세요.', why: tx.ask && tx.ask.why ? tx.ask.why : '이걸 여쭤보는 이유: ' + '산 날로 보유 기간(비과세·공제)이 정해지고, 산 값과 판 값의 차이에 세금이 붙어서 이 두 가지가 꼭 필요해요' } }], need: tx.need && tx.need.length ? tx.need : ['acq', 'acqp'] };
     const fd = await need1(R, 'fd', { tool: 'switch_funds', args: { sale, tax: tx.value.total, buy, buy_tax: at.value.total, loan: ln.value.max, debt: s.debt, cash: s.cash } }, E, log);
     const cm = await need1(R, 'cm', { tool: 'danji_compare', args: { a: A, b: B, area: s.area } }, E, log);
@@ -380,7 +383,7 @@
         }
         H.dj = null;
         return askPub(rs === 'load' ? `${nm} 공시가격 자료를 지금 불러오지 못했어요(인터넷 연결이나 자료 서버 문제일 수 있어요). 잠시 뒤 다시 물어봐 주세요. `
-          : `${nm}${area ? `(전용 약 ${area}㎡)` : ''}은 국토교통부 공동주택 공시가격 자료에서 짝을 찾지 못했어요(새로 지었거나 지번·이름이 달라 맞추지 못했을 수 있어요). `);
+          : `${J(`${nm}${area ? `(전용 약 ${area}㎡)` : ''}`, '은/는')} 국토교통부 공동주택 공시가격 자료에서 짝을 찾지 못했어요(새로 지었거나 지번·이름이 달라 맞추지 못했을 수 있어요). `);
       }
       return null;
     }

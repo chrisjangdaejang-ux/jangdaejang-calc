@@ -42,11 +42,16 @@
   }
 
   /* 받침에 따라 조사 고르기 */
+  /* 공통 받침 판별 — 단지 이름 뒤 조사(래미안대치팰리스를·잠실엘스를·은마를)가 '을'로 굳어 있던 곳(내 비서 단지 카드 2026-12-09)도 이 함수.
+     끝의 괄호·따옴표·마침표는 건너뛰고 그 앞 글자로, 영문은 읽는 소리 끝(L·M·N·R → 엘·엠·엔·알 받침), ㎡(제곱미터)·%(퍼센트)는 받침 없음 */
   function J(w, a, b) {
-    const c = String(w).trim().slice(-1).charCodeAt(0);
+    const s = String(w).replace(/[\s)\]’'"”.,!?]+$/, '');
+    const c = s.slice(-1).charCodeAt(0);
     if (c >= 0xAC00 && c <= 0xD7A3) return w + ((c - 0xAC00) % 28 ? a : b);
-    const d = String(w).trim().slice(-1);
+    const d = s.slice(-1);
     if (/[0-9]/.test(d)) return w + ('013678'.includes(d) ? a : b);   // 영·일·삼·육·칠·팔은 받침 있음
+    if (/[a-z]/i.test(d)) return w + (/[lmnr]/i.test(d) ? a : b);
+    if (/[㎡%]/.test(d)) return w + b;
     return w + a;
   }
 
@@ -841,4 +846,5 @@
   }
 
   root.JDJ_PLAIN = { TIP, tipDom, inParen, ageOf, ageLabel, ageText, scParts, scText, popLines, STAGE, GL_PAGE, glossDom, autoGloss, gloss, J, won, eokR, rank, more, regionInfo, rankBase, regionRank, regionPlace, topPct, regionText, regionLine, evid, evHtml, ddText, rcText, momText, schText, stageName, rzText, jrStats, jrText, VOK, hzLabel, checkText, trackRuns, trackRow, trackHead, trackRef, ymNorm, easy, ymKo, spanKo, delayText, unitsKo, supplyLines, renewalLine, whyItems, whyLine, whyTable, hzGapLine };
+  if (typeof module === 'object' && module.exports) module.exports = root.JDJ_PLAIN;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -239,8 +239,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=6', 'assets/asst-market.js?v=2', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=6': 'JDJ_ATOPIC', 'assets/asst-market.js?v=2': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=6', 'assets/asst-market.js?v=3', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=6': 'JDJ_ATOPIC', 'assets/asst-market.js?v=3': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -408,13 +408,13 @@
           const picks = res && res.segs && (res.skipped || []).length <= 1 ? res.segs.filter(x => x.pick).map(x => x.pick) : [];
           if (picks.length) {
             const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
-            const F0 = await danjiFacts(dj, IX, { fast: true }); if (my !== RUN) return;
+            const F0 = await danjiFacts(dj, IX, { fast: true, want: res && res.hint && res.hint.area }); if (my !== RUN) return;
             const url = root.JDJ_ASK_CORE.target(picks.map(d => ({ d, band: dj.band })), res.hint, 'home');
             ans._h = { text, a: { danji: dj }, from: { danji: '찾은 단지' } };
             const card = danjiCard(F0, picks);
             ans.innerHTML = instHtml(card, D, { exact: true, title: picks.length > 1 ? '단지 비교' : '단지 시세', fb: 'danji', btns: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url, tr: 'guide_danji_view' }, { t: '이 가격, 급매인지 보기', href: solveUrl('high_bargain', '&from=danji'), go: 'high_bargain' }, { t: '새 거래 알림 켜기', href: BASE + 'my/watch/', tr: 'guide_danji_watch' }] });
             say(''); fbWire(ans); ans.dataset.ms = String(Math.round(performance.now() - t0));
-            if (F0 && F0.hasScore && !F0.fv) danjiFacts(dj, IX).then(F1 => { if (my !== RUN || !F1 || F1.fv == null) return; ans.innerHTML = instHtml(danjiCard(F1, picks), D, { exact: true, title: picks.length > 1 ? '단지 비교' : '단지 시세', fb: 'danji', btns: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }, { t: '이 가격, 급매인지 보기', href: solveUrl('high_bargain', '&from=danji'), go: 'high_bargain' }, { t: '새 거래 알림 켜기', href: BASE + 'my/watch/' }] }); fbWire(ans); });
+            if (F0 && F0.hasScore && !F0.fv) danjiFacts(dj, IX, { want: res.hint && res.hint.area }).then(F1 => { if (my !== RUN || !F1 || F1.fv == null) return; ans.innerHTML = instHtml(danjiCard(F1, picks), D, { exact: true, title: picks.length > 1 ? '단지 비교' : '단지 시세', fb: 'danji', btns: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }, { t: '이 가격, 급매인지 보기', href: solveUrl('high_bargain', '&from=danji'), go: 'high_bargain' }, { t: '새 거래 알림 켜기', href: BASE + 'my/watch/' }] }); fbWire(ans); });
             return;
           }
         }
@@ -510,10 +510,31 @@
     const s0 = r && r.segs ? r.segs.find(x => x.pick) : null;
     return s0 ? { sd: s0.pick.sd, code: s0.pick.code, dong: s0.pick.dong, jibun: s0.pick.jibun, apt: s0.pick.apt, band: r.hint ? root.JDJ_ASK_CORE.pickBand(s0.pick, r.hint) : '' } : null;
   }
+  /** 받침에 따라 조사(을/를·이/가·은/는·과/와) — 공통 함수 JDJ_PLAIN.J(assets/plain-words.js), 그 파일이 없는 화면(홈)에서도 같은 규칙 */
+  const josa = (w, a, b) => (root.JDJ_PLAIN && root.JDJ_PLAIN.J ? root.JDJ_PLAIN.J(w, a, b) : (() => {
+    const s = String(w || '').replace(/[\s)\]’'"”.,!?]+$/, ''), c = s.charCodeAt(s.length - 1);
+    const has = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 > 0 : /[0-9]$/.test(s) ? /[013678]$/.test(s) : /[lmnr]$/i.test(s);
+    return w + (has ? a : b);
+  })());
   function danjiCard(F, picks) {
+    const c0 = danjiCard0(F, picks);
+    if (F && F.want && F.band) c0.ex = `전용 ${F.want}㎡ 안팎 평형은 이 단지에 거래가 없어 가장 가까운 ${F.band}로 보여 드려요.` + (c0.ex ? ' ' + c0.ex : '');
+    return c0;
+  }
+  function danjiCard0(F, picks) {
     const W = C().won;
-    if (!F || !F.price) return { head: `${picks.map(d => d.apt).join(', ')}을 찾았어요`, nums: [{ k: '최근 3년 거래', v: `${Number(picks[0].n || 0).toLocaleString()}건`, s: '국토교통부 실거래' }], src: ['molit_rt'] };
-    const at = F.at ? `${F.at.slice(0, 4)}년 ${+F.at.slice(4, 6)}월` : '';
+    const ym = x => x ? `${String(x).slice(0, 4)}년 ${+String(x).slice(4, 6)}월` : '';
+    const both = picks.length > 1 ? [{ k: '함께 찾은 단지', v: picks.slice(1).map(d => d.apt).join(', '), s: '나란히 비교할 수 있어요' }] : [];
+    if (F && !F.price && F.last) {   // 최근 3개월 거래 없음 → 마지막 실거래(또는 거래가 드문 평형의 최근 거래)
+      const lk = F.few ? '최근 거래' : '마지막 실거래';
+      return { head: `${F.apt} ${F.band} ${lk}는 ${W(F.last.price)}이에요(${ym(F.last.at)})`,
+        nums: [{ k: lk, v: W(F.last.price), s: `${ym(F.last.at)} 실거래${F.last.n > 1 ? ` ${F.last.n}건 중간값` : ''} · 최근 3개월은 거래 없음` }]
+          .concat(F.range && F.range.months ? [{ k: '최근 1년 거래 범위', v: `${W(F.range.lo)} ~ ${W(F.range.hi)}`, s: `거래 있던 ${F.range.months}개월 기준` }] : []).concat(both),
+        ex: '최근 3개월 동안 이 평형 거래가 없어 3개월 중간값 대신 마지막 실거래 가격을 보여 드려요. 그 뒤 시세는 달라졌을 수 있어요.',
+        ref: [], src: ['molit_rt'] };
+    }
+    if (!F || !F.price) return { head: `${josa(picks.map(d => d.apt).join(', '), '을', '를')} 찾았어요`, nums: [{ k: '최근 3년 거래', v: `${Number(picks[0].n || 0).toLocaleString()}건`, s: '국토교통부 실거래' }], src: ['molit_rt'] };
+    const at = ym(F.at);
     return { head: `${F.apt} ${F.band} 최근 실거래 시세는 ${W(F.price)}이에요`,
       nums: [{ k: '최근 시세', v: W(F.price), s: `${at}까지 3개월 실거래 중간값` }].concat(F.range ? [{ k: '최근 1년 거래 범위', v: `${W(F.range.lo)} ~ ${W(F.range.hi)}`, s: `거래 있던 ${F.range.months}개월 기준` }] : []).concat(picks.length > 1 ? [{ k: '함께 찾은 단지', v: picks.slice(1).map(d => d.apt).join(', '), s: '나란히 비교할 수 있어요' }] : []),
       ref: F.fv != null ? [{ k: '미래가치 점수', v: `${F.fv}점`, s: `${F.fvBase} 중 순위${F.track ? ` · 과거 성적 ${F.track.n}번 중 ${F.track.hit}번 맞음` : ''}` }] : [],
@@ -543,12 +564,16 @@
       const band = d.band && bands.some(u => u[3] === d.band) ? d.band : (A ? A.pickBand({ bands }) : bands[0][3]);
       const u = bands.find(x => x[3] === band && String(x[8]) === String(d.jibun || x[8])) || bands.find(x => x[3] === band);
       const sm = u && u[6] ? M.bandSummary(u, IX.months) : null;
+      /* 최근 3개월 거래가 없으면(래미안대치팰리스 84㎡대 — 토지거래허가로 거래가 드문 단지) 3개월 중간값이 0이라 숫자 없이 '찾았어요'로 끝나던 것 →
+         시세 창(price-sheet body)과 같게 '마지막 실거래'(그 달 실거래 중간값, M.lastDeal)를 보여 줌. 거래가 3건 미만인 평형은 '최근 거래' */
+      const last = u && M.lastDeal ? M.lastDeal(u, IX.months) : null, few = !!(u && M.isFew && M.isFew(u));
       let f = null;
       if (M.hasScore(u)) { if (u[9] && typeof u[9] === 'object') f = u[9]; else if (opt && opt.fast) f = null; else { const us = await P.scoreUnits(d.sd).catch(() => []); const v = us.find(x => M.unitKey(x) === M.unitKey(u)); f = v && v[9] && typeof v[9] === 'object' ? M.cleanFx(v[9]) : null; } }
       const sdo = (IX.sido || []).find(s => s.id === d.sd) || {};
       const MH = opt && opt.fast ? null : await getJ('mh', DATA + 'model_h.json').catch(() => null), tr = R && MH ? R.vcheck(MH, sdo.name) : null;
       const ok = !!(tr && tr.ok);
-      return { apt: d.apt, band, price: sm && sm.price || null, at: sm && sm.at, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: sm && sm.range && sm.range.hi ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null,
+      const want = opt && opt.want > 0 ? +opt.want : 0, near = !want || !u || !(u[4] > 0) || Math.abs(u[4] - want) <= 8;   // 물은 면적(34평·84㎡)이 이 단지에 없어 가장 가까운 평형으로 본 경우
+      return { apt: d.apt, band, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: sm && sm.range && sm.range.hi ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null,
         fv: ok && f && f.fv != null ? Math.min(99, f.fv) : null, fvBase: `${sdo.short || ''} 아파트`, track: ok ? { n: tr.n, hit: tr.hit } : null,
         n: u ? u[5] : null, hasScore: M.hasScore(u), mine: R ? R.mineUrl(d.sd, [d.code, d.dong, d.jibun || '', d.apt].join('|'), band) : BASE + 'mine/?sd=' + d.sd + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|')) };
     } catch (e) { return null; }
@@ -1127,7 +1152,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          '우리 동네 시세'·지역 없는 '전세로 들어가려면 얼마' → 지역을 되묻고(이유 한 줄) 전세 예산은 대표 지역 어림도 함께. 단지 매매 시세는 기존 단지 경로 그대로 */
       if (t && qv === undefined) {
         const gBusyM = ST && ST.id && !ST.done && ST.asked;
-        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=2');
+        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=3');
         const MK = root.JDJ_AMKT;
         const hqAsk = HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS);   // 조건으로 집 찾기가 되묻는 중('매매로요'·'압구정동')이면 그 답
         const forceT = root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf ? root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev }) : null;   // 은퇴·청약·재개발 상담 중 정정은 그 상담으로
@@ -1356,15 +1381,17 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           const res = await root.JDJ_ASK.ask(t).catch(() => null); LOG.pop();
           let picks = res && res.segs && (res.skipped || []).length <= (t.split(/\s+/).length <= 4 && !priceQ ? 1 : 3) ? res.segs.filter(x => x.pick).map(x => x.pick) : [], fzNote = '';
           /* 오타 단지 이름('운마'→은마): 못 찾았거나 건너뛴 말이 있으면 자모 편집 거리로 한 번 더(ask-core fuzzy) — 비슷한 후보가 여럿이면 단추로 되묻기 */
+          /* 비슷한 단지 단추를 누르면 물은 면적·거래 종류(34평·84㎡·전세)를 그대로 이어서(단추가 '○○ 시세'만 보내 면적·전세가 사라지던 것) */
+          const candTail = (res && res.hint && res.hint.area ? ` ${res.hint.area}㎡` : '') + (/월세|반전세/.test(t) ? ' 월세' : /전세|전셋/.test(t) ? ' 전세' : '') + ' 시세';
           if ((!picks.length || (res && (res.skipped || []).length)) && root.JDJ_ASK.fuzzyFind) {
             const fz = await root.JDJ_ASK.fuzzyFind(t).catch(() => null);
             if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; fzNote = `‘${(root.JDJ_ASK_CORE.nameText(t).name || t).trim()}’ 단지는 없어서 이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`; }
-            else if (!picks.length && fz && fz.cands && fz.cands.length) { bot('혹시 이 단지인가요? 이름이 비슷한 단지를 찾았어요.', { quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + ' 시세', `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; }
+            else if (!picks.length && fz && fz.cands && fz.cands.length) { bot('혹시 이 단지인가요? 이름이 비슷한 단지를 찾았어요.', { quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + candTail, `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; }
           }
           if (picks.length) {
             const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res && res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
             if (fzNote) bot(fzNote);
-            const F0 = await danjiFacts(dj, IX, { fast: true }).catch(() => null);
+            const F0 = await danjiFacts(dj, IX, { fast: true, want: res && res.hint && res.hint.area }).catch(() => null);
             const url = root.JDJ_ASK_CORE.target(picks.map(d => ({ d, band: dj.band })), res && res.hint, 'home');
             bot('', { card: danjiCard(F0, picks), links: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }], sid: 'danji', dj: { code: dj.code, dong: dj.dong, apt: dj.apt, band: dj.band } });
             try { if (root.JDJ_AMEM) picks.slice(0, 3).forEach(d => root.JDJ_AMEM.add('search', { code: d.code, dong: d.dong, apt: d.apt, band: d === d0 ? dj.band : '' })); } catch (e) {}
