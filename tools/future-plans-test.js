@@ -185,7 +185,7 @@ const BAN = /(무조건\s*(오|사|파)|반드시\s*오르|확실히\s*오르|�
   const gs = read('tools/agent-backend.gs');
   check('서버 v87: 허용 도구에 future_plans', /const LLM_TOOL_NAMES = \[[^\]]*'future_plans'/.test(gs));
   check('서버 v87: 지시문에 미래 계획 규칙(목표는 도구 결과만·주의사항·대안·단정 금지)', /future_plans/.test((gs.match(/const LLM_SYS = \[[\s\S]*?\]\.join/) || [''])[0]));
-  check('서버 v87: llmStatus 가 tools 를 알려 줌', /function llmStatus[\s\S]{0,600}tools: LLM_TOOL_NAMES/.test(gs));
+  check('서버 v87: llmStatus 가 tools 를 알려 줌', /function llmStatus[\s\S]{0,1600}tools: LLM_TOOL_NAMES/.test(gs));
   const pg = read('assistant/index.html');
   check('화면: 미래 계획 파일·자료 불러오기', /future-core\.js\?v=\d+/.test(pg) && /assistant-future\.js\?v=\d+/.test(pg) && /data\/plans\/future-plans\.json/.test(pg) && /srvTools/.test(pg));
   const src = read('assets/assistant-future.js') + read('assets/future-core.js');

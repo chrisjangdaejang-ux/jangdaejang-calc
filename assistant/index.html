@@ -29,13 +29,14 @@
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/agents.js"></script>
-<script src="../assets/config.js?v=21"></script>
+<script src="../assets/config.js?v=22"></script>
 <script src="../assets/watch-core.js?v=2"></script>
 <script src="../assets/assistant-core.js?v=18"></script>
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
 <script src="../assets/owner-msg.js?v=2"></script>
+<script src="../assets/asst-fb.js?v=1"></script>
 <script src="../assets/taskboard-core.js?v=1"></script>
 <script src="../assets/taskboard.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
@@ -61,7 +62,7 @@
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=38"></script>
 <script src="../assets/guide.js?v=52"></script>
-<script src="../assets/llm-gateway.js?v=9"></script>
+<script src="../assets/llm-gateway.js?v=10"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
@@ -84,6 +85,7 @@ body{background:var(--page)}
 /* 머리줄 AI 연결 상태 점(대표 12/8 — 초록 = 실제 AI 연결됨, 회색 = 규칙 답·확인 중). 글자 설명은 aria-label·title */
 .aidot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#B0B8C1;margin:0 auto 0 -4px;flex:none;box-shadow:0 0 0 3px #F2F4F6}.aidot.on{background:#14A06B;box-shadow:0 0 0 3px #DDF5EA}
 .top .aidot+#todayTalk{margin-left:0}
+.aicap{font-size:12px;font-weight:700;color:#4E5968;background:#F2F4F6;border-radius:999px;padding:2px 8px;margin-right:auto;white-space:nowrap}
 .soon{text-align:center;padding:60px 10px}.soon p{color:var(--sub2)}
 .lay{display:grid;gap:14px;align-items:start}
 @media(min-width:1000px){.lay{grid-template-columns:minmax(0,1fr) 340px}.side{position:sticky;top:12px}}
@@ -290,6 +292,20 @@ body .top{background-color:#FFFFFF;color:#191F28}
 #chat .gch-in .tb-qb .tk{color:var(--k-deal);border-color:var(--k-deal);background:var(--a-chip)}
 @media(max-width:600px){.wrap{padding-left:10px;padding-right:10px}#chat .gchat{padding:2px 0 0}#chat .gch-in{padding:6px 10px calc(6px + env(safe-area-inset-bottom))}#chat .gch-log>*{scroll-margin-bottom:110px;scroll-margin-top:72px}.wrap{padding-bottom:calc(112px + env(safe-area-inset-bottom))}}
 [hidden]{display:none!important}
+/* 답 피드백(👍/👎 — assets/asst-fb.js). 길잡이 카드의 자체 👍👎(.gfb)는 이 화면에선 숨김(같은 질문 두 번 없음) */
+#chat .gfb{display:none!important}
+.afb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:-2px 0 6px 40px;font-size:13px;color:var(--a-sub)}
+.afb>button{font:inherit;font-size:16px;min-width:40px;min-height:36px;border:1.5px solid var(--a-line);border-radius:999px;background:#fff;cursor:pointer}
+.afb>button:hover{border-color:#8E80FF}
+.afb.done{color:#0E7A4F;font-weight:700}.afb.done small{color:var(--a-sub);font-weight:600}
+.afb.open{display:block;background:#fff;border:1.5px solid var(--a-bd);border-radius:14px;padding:8px 10px;max-width:520px}
+.afb .afq{margin:0 0 6px;font-weight:800;color:var(--a-tx);font-size:14px}.afb .afq small{font-weight:600;color:var(--a-sub)}
+.afb .afr{display:flex;flex-wrap:wrap;gap:6px}
+.afb .afr button,.afb .afs{font:inherit;font-size:13.5px;font-weight:700;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--a-chip-bd);background:#fff;color:var(--a-chip-tx);cursor:pointer}
+.afb .afs{margin-top:6px;border-color:var(--a-line);color:var(--a-sub)}
+.afb .aft{margin-top:8px;display:grid;gap:6px}.afb .aft input[type=text]{font:inherit;font-size:15px;min-height:40px;border:1px solid var(--a-line);border-radius:10px;padding:0 10px}.afb .aft label{font-size:12.5px;display:flex;gap:6px;align-items:center}
+/* 첫인사 아래 작은 글씨(공공 자료·투자 권유 아님·기기 안 저장) */
+.gb .anote{display:block;margin-top:8px;padding-top:7px;border-top:1px solid var(--a-line);font-size:12.5px;line-height:1.55;font-weight:500;color:var(--a-sub)}.gb .anote b{font-weight:700;color:#3E4754}
 /* 아래 메뉴 가운데 '내 비서'(대표 결정 2026-12-07 18:35): 이 화면에서도 아래 메뉴를 보이고(선택 상태) 입력 칸은 메뉴 바로 위에 — 대화 중 메뉴 숨김(guide.js gchat-on)보다 우선 */
 html body.gchat-on .jtab{display:flex!important}
 @media(max-width:1023px){#chat .gch-in{bottom:calc(58px + env(safe-area-inset-bottom))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(170px + env(safe-area-inset-bottom))!important}#chat .gch-log>*{scroll-margin-bottom:168px}}
@@ -300,7 +316,7 @@ html body.gchat-on .jtab{display:flex!important}
 <!-- data-noback: 아래 메뉴('내 비서' 선택 표시)와 머리줄 집예보 표시(누르면 홈)가 있어 '← 홈으로'·'← 내 비서로' 줄은 겹쳐요 → 이 화면에선 안 붙임(대표 12/8 첫 화면 정리) -->
 <header class="top">
   <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
-  <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span>
+  <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span><small class="aicap" id="aiCap" hidden>지금은 기본 답으로 안내해요</small>
   <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 받은 소식 첫 소식부터 보기"></button>
 </header>
 
@@ -313,7 +329,7 @@ html body.gchat-on .jtab{display:flex!important}
       <button type="button" class="setbar" id="setbar" aria-expanded="false" aria-controls="sbody"><span class="dot" id="sbDot"></span><span class="t" id="sbT">맞춤 소식: 꺼져 있어요</span><em>설정 ▾</em></button>
       <div class="sbody" id="sbody">
       <!-- 운영자 미리 보기 안내는 설정 안으로(대표 12/8 — 열자마자 보이는 첫 화면에서 빼기) -->
-      <div id="pv" class="pvbar" hidden><b>운영자 미리 보기</b> · 아직 아무에게도 보이지 않아요. 끄려면 주소 끝에 <code>?preview=off</code>를 붙여 열어요.</div>
+      <div id="pv" class="pvbar" hidden><b>운영자 미리 보기 켜짐</b> · 대표 전용 원고·AI 시험 연결·시험 발송 기기 정보는 이 기기에서만 보여요(일반 방문자에게는 안 보임). 끄려면 주소 끝에 <code>?preview=off</code>를 붙여 열어요.</div>
       <section class="mem" id="mem" aria-labelledby="memT">
         <div class="row"><span class="lb" id="memT"><span class="dot" id="memDot"></span><span id="memLb">맞춤 소식: 꺼져 있어요</span></span>
           <button type="button" class="mbtn p" id="subOn">맞춤 소식 받기</button>
@@ -423,7 +439,10 @@ html body.gchat-on .jtab{display:flex!important}
     app.innerHTML = '<div class="soon"><h1>준비 중이에요</h1><p>이 화면은 아직 열지 않았어요. 조금만 기다려 주세요.</p><a class="btn ghost" href="../">홈으로 가기</a></div>';
     return;
   }
-  if (CFG.ASSISTANT_ENABLED !== true) document.getElementById('pv').hidden = false;
+  /* 운영자 미리 보기 띠·대표 전용 원고·AI 시험 연결·시험 발송 기기 정보는 미리 보기 기기(?preview=assistant 로 켠 기기)에서만 — 일반 공개(대표 2026-12-09 09:47) 뒤에도 그대로 */
+  if (preview()) document.getElementById('pv').hidden = false;
+  /* 휴대폰 알림(웹 푸시) 일반 공개는 서버 PUSH_OPEN·개인정보처리방침 승인 뒤(config PUSH_OPEN). 그 전엔 미리 보기 기기만 알림 신청 — 일반 방문자는 '준비 중' */
+  var PUSH_OK = preview() || CFG.PUSH_OPEN === true;
   document.documentElement.setAttribute('data-no-ai-top', '1');   // 이 화면의 대화창 하나로 묻고 답해요(맨 위 질문 칸·옆 상담 창 없음)
 
   var $ = function (id) { return document.getElementById(id); }, esc = A.esc;
@@ -454,7 +473,11 @@ html body.gchat-on .jtab{display:flex!important}
      한 줄 = 왼쪽 비서 얼굴·이름 + 말풍선. 이어지는 비서 말은 얼굴 자리만 비움. 소식 말풍선 하나에 한 가지:
      종류 꼬리표(색) + 제목 1줄 + 큰 숫자 1개 + 나와 관련 꼬리표 — 설명·나와 관련된 이유·주의할 점·기준·단추·질문은 [더 보기] 안.
      예전에 저장된 소식(짧은 제목이 없는 것 — 알림으로 먼저 들어온 것 포함)도 그릴 때 같은 모양으로(assistant-core brief) */
-  var BOTNM = (window.JDJ_SITE && window.JDJ_SITE.SITE_NAME) ? window.JDJ_SITE.SITE_NAME + ' 비서' : '내 비서';   // 서비스 이름은 config SITE_NAME(화면에 하드코딩 없음)
+  var BOTNM = (window.JDJ_SITE && window.JDJ_SITE.SITE_NAME) ? window.JDJ_SITE.SITE_NAME + ' 비서' : '내 비서';
+  /* 첫인사·시작 질문(대표 2026-12-09 09:47 일반 공개 — '다양한 피드백을 받아보고 개선점을 찾아야'): 누구에게나 같은 문장. ~ = 단추로 보낸 질문 글, @ = 길잡이 고민 바로 시작 */
+  var GREET = { t: '안녕하세요, 저는 AI 비서예요. 내 집 마련·시세·전세·세금처럼 부동산 고민을 편하게 물어보세요. 공개 자료로 계산해서 바로 답해 드릴게요.',
+    quick: [['@buy_when', '내 집 마련, 언제 살까'], ['^sise', '우리 동네 시세'], ['@deposit_safe', '전세 보증금 안전할까'], ['@acq_tax', '집 살 때 세금 계산']] };
+  var GREET_NOTE = '<small class="anote"><b>' + esc(BOTNM) + '는 공공 자료로 답하며 투자 권유가 아니에요.</b><br>바깥으로 연락하거나 대신 신청하지는 않아요. 대화는 이 기기 안에만 저장돼요(서버 저장 없음).</small>';   // 서비스 이름은 config SITE_NAME(화면에 하드코딩 없음)
   var AVT = '<span class="av" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="60" r="6" fill="#4338CA"/><circle cx="78" cy="24" r="7" fill="#5EEAD4"/></svg></span>';
   var ACARD = window.JDJ_ACARD || null;
   /** 표본 꼬리표: 새 카드는 few, 예전에 저장된 기간 비교 카드는 본문 건수로(assets/asst-card.js facts) */
@@ -550,14 +573,14 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.offer) {
       var c = consent(), done = m.done || (c === 'on' ? 'on' : c === 'no' ? 'no' : '');
       return row('<div class="gb bot am offer"><h3>' + esc(m.dj ? '이 단지 소식, 앞으로 먼저 알려 드릴까요?' : '이런 소식, 앞으로 먼저 알려 드릴까요?') + '</h3>'
-        + '<p class="bd">물어보신 단지·지역에 새 거래·신고가·공식 발표가 생기면 이 대화창과 휴대폰 알림으로 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>'
+        + '<p class="bd">물어보신 단지·지역에 새 거래·신고가·공식 발표가 생기면 ' + (PUSH_OK ? '이 대화창과 휴대폰 알림으로' : '이 대화창으로') + ' 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>'
         + (done === 'on' ? '<span class="ok">맞춤 소식을 받고 있어요 ✓</span>' : done === 'no' ? '<span class="ok" style="color:var(--sub2)">알겠어요. 마음이 바뀌면 [맞춤 소식 받기]를 눌러 주세요.</span>'
           : '<div class="ac"><button type="button" class="p" data-act="sub" data-id="' + esc(m.id) + '">맞춤 소식 받기</button><button type="button" data-act="nosub" data-id="' + esc(m.id) + '">괜찮아요</button></div>') + '</div>', cont);
     }
     if (m.care) {
       var cc = m.care, on = planHas(cc);
       return row('<div class="gb bot am care"><span class="k pl">챙길 날</span><h3>' + esc(A.dateKoY(cc.d) + ' — ' + cc.t) + '</h3><p class="bd">이 날 알려 드릴까요? ' + (cc.rd && cc.rd.length ? cc.rd.map(function (n) { return n === 30 ? '한 달 전' : n === 7 ? '일주일 전' : n === 1 ? '하루 전' : '당일'; }).join('·') : '한 달 전·일주일 전·하루 전·당일') + '에 이 대화창으로 먼저 말씀드릴게요.</p>' + (cc.w ? '<p class="bd" style="color:#9A3412">주의: ' + esc(cc.w) + '</p>' : '')
-        + (on ? '<span class="ok">챙겨 둘게요 ✓ 내 일정에 넣었어요' + (consent() === 'on' ? '' : ' · 휴대폰 알림까지 받으려면 [맞춤 소식 받기]를 눌러 주세요') + '</span>'
+        + (on ? '<span class="ok">챙겨 둘게요 ✓ 내 일정에 넣었어요' + (consent() === 'on' || !PUSH_OK ? '' : ' · 휴대폰 알림까지 받으려면 [맞춤 소식 받기]를 눌러 주세요') + '</span>'
           : '<div class="ac"><button type="button" class="p" data-care="' + esc(m.id) + '">챙겨 줘</button><button type="button" data-open="plans">내 일정 보기</button></div>') + '</div>', cont);
     }
     /* 답 준비 표시(대표 12/8 08:07): 얼굴 + '답을 준비하고 있어요' + 움직이는 점 3개 + 단계 문구(실제 부르는 도구 기준, 2~3초마다), 10초 넘으면 '조금만 더 걸려요' */
@@ -566,9 +589,9 @@ html body.gchat-on .jtab{display:flex!important}
     /* 길잡이의 글 답(계산 카드가 아닌 말)도 같은 얼굴·말풍선으로 */
     if (m.who === 'bot' && !m.card && !m.typing && m.t != null && m.t !== '') {
       var last = L && i === L.length - 1;
-      return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + '</div>'
+      return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + (m.t === GREET.t || /^안녕하세요, 저는 AI 비서예요/.test(m.t) ? GREET_NOTE : '') + '</div>'
         + (m.pz ? '<div class="qs2"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">이어서 하기</button></div>' : '')   // 묻던 길잡이 흐름을 잠시 둠(대표 12/8) — 누르면 묻던 질문부터 다시
-        + (m.quick && last ? '<div class="qs2">' + m.quick.map(function (qv) { return '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
+        + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
     }
     return null;
   }
@@ -577,10 +600,16 @@ html body.gchat-on .jtab{display:flex!important}
      복잡한 문장(두 단지 팔고 사기·금액 여러 개·조건 정정·이어지는 답)만 계획을 받아(assets/llm-gateway.js) 우리 계산 도구(assets/assistant-tools.js)로 계산해요.
      못 하면 아래 길잡이(자체 규칙) 그대로. 상담 상태는 이 휴대폰 대화 줄 meta.hy 에만 */
   /** 머리줄 AI 연결 점: live true = 초록 '실제 AI 연결됨', 그 밖 = 회색(규칙 답·확인 중·시험 응답). 글자 설명은 aria-label·title */
-  function aiDot(live, t) { var b = $('aiDot'); if (!b) return; t = t || (live ? '실제 AI 연결됨' : '규칙 답(실제 AI 연결 안 됨)'); b.className = 'aidot' + (live ? ' on' : ''); b.setAttribute('aria-label', 'AI 연결 상태: ' + t); b.title = t; }
+  function aiDot(live, t) { var b = $('aiDot'); if (!b) return; t = t || (live ? '실제 AI 연결됨' : '규칙 답(실제 AI 연결 안 됨)'); b.className = 'aidot' + (live ? ' on' : ''); b.setAttribute('aria-label', 'AI 연결 상태: ' + t); b.title = t; var c = $('aiCap'); if (c) c.hidden = t !== '지금은 기본 답으로 안내해요'; }
   var HYB = window.JDJ_HYBRID, LLMG = window.JDJ_LLM, ATL = window.JDJ_ATOOLS;
   var HY = null, HYE = null, HYIX = null, HYGW = null, RAW = JB.DATA + 'data/';
-  if (HYB && LLMG && ATL && preview() && CFG.ASSISTANT_LLM && CFG.ASSISTANT_LLM !== 'off') {
+  /* 일반 공개(대표 2026-12-09 09:47): 혼합 경로는 누구나 쓰되 언어모델 자리는 모의 응답(기기 안 규칙 — 바깥 전송·비용 0원, 채점 20/20 과 같은 경로).
+     실제 유료 AI(서버 action=llm)는 미리 보기 기기 + 시험 코드만(서버 LLM_OPEN=false). 일반 방문자는 서버에 아무것도 보내지 않아요 */
+  var HYLIVE = preview() && CFG.ASSISTANT_LLM === 'server';
+  /* 실제 AI 일반 공개(대표 2026-12-09 09:54 '실제 사용하는 것처럼'): config LLM_PUBLIC + 서버 스크립트 속성 LLM_PUBLIC=1(v98)일 때만 — 처리방침 AI 국외 이전 항목 승인 뒤.
+     서버가 한도(기기당 하루 20회·하루 600회·총액 80%)를 강제하고, 넘으면 '지금은 기본 답으로 안내해요' */
+  var HYPUB = !preview() && CFG.LLM_PUBLIC === true && CFG.ASSISTANT_LLM === 'server';
+  if (HYB && LLMG && ATL && CFG.ASSISTANT_LLM && CFG.ASSISTANT_LLM !== 'off') {
     var hyCss = document.createElement('style'); hyCss.textContent = HYB.CSS; document.head.appendChild(hyCss);
     var UNITS = {}, XYF = {}, FUTP = null;
     HYE = { T: window.JDJ_TAX, L: window.JDJ_LOAN, ADJ: window.JDJ_ADJ, REG: window.JDJ_REG, M: window.JDJ_MINE, A: window.JDJ_ASK_CORE, G: window.JDJ_GUIDE_CORE, RD: window.JDJ_REDEV, CY: window.JDJ_CYE, SC: [],
@@ -594,10 +623,10 @@ html body.gchat-on .jtab{display:flex!important}
       cmpHref: function (a, b) { try { return window.JDJ_ASK_CORE.target([{ d: a, band: '' }, { d: b, band: '' }], null, 'home').replace(SITE, ''); } catch (e) { return 'ask/'; } } };
     /* v86 실제 AI(OpenAI) 내부 시험 — 키는 서버(Apps Script)에만. 이 기기는 시험 코드·익명 기기 번호만 보내요. 키·코드가 없으면 지금처럼 모의 응답 */
     var LLM_KEY = 'jdj_llm_code', LLM_DEV = 'jdj_llm_dev';
-    var llmDev = st.get(LLM_DEV); if (!/^[a-z0-9]{12,40}$/.test(String(llmDev || ''))) { llmDev = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 24); st.set(LLM_DEV, llmDev); }
-    var llmPost = function (body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!api) return Promise.resolve({ ok: false, why: 'fail' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
-    HYGW = LLMG.create({ on: true, provider: CFG.ASSISTANT_LLM === 'server' ? 'server' : CFG.ASSISTANT_LLM === 'mock' ? 'mock' : String(CFG.ASSISTANT_LLM), key: '', approved: false,
-      mockFallback: true, post: llmPost, code: st.get(LLM_KEY) || '', dev: llmDev });
+    var llmDev = HYLIVE || HYPUB ? st.get(LLM_DEV) : ''; if ((HYLIVE || HYPUB) && !/^[a-z0-9]{12,40}$/.test(String(llmDev || ''))) { llmDev = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 24); st.set(LLM_DEV, llmDev); }
+    var llmPost = function (body) { if (!HYLIVE && !HYPUB) return Promise.resolve({ ok: false, why: 'nocode' }); var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!api) return Promise.resolve({ ok: false, why: 'fail' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
+    HYGW = LLMG.create({ on: true, provider: HYLIVE || HYPUB ? 'server' : 'mock', key: '', approved: false, pub: HYPUB,
+      mockFallback: true, post: llmPost, code: HYLIVE ? st.get(LLM_KEY) || '' : '', dev: llmDev });
     HY = HYB.create({ gw: HYGW, E: HYE });
     /* 운영자 표시: 설정 안 'AI 시험 연결' 칸 — 실제 AI 연결됨 / 시험 응답 */
     var llmShow = function (live, why) {
@@ -607,12 +636,17 @@ html body.gchat-on .jtab{display:flex!important}
       $('llmMsg').textContent = live ? '' : ({ nokey: '서버에 아직 AI 키가 없어 시험 응답으로 답해요.', nocode: '서버에 아직 시험 코드가 정해지지 않았어요.', code: '시험 코드가 맞지 않아요.', budget: '시험 비용 한도에 닿아 자체 길잡이로 답해요.' }[why] || '');
     };
     var llmCheck = function () {
+      if (!HYLIVE) { HYGW.state.srvLive = false; aiDot(false); return; }
       var code = st.get(LLM_KEY) || ''; HYGW.cfg.code = code;
       if (!code) { HYGW.state.srvLive = false; llmShow(false, ''); return; }
       /* srvLive: 실제 AI 연결됨이면 대화를 실제 AI 경로가 이끌어요(assistant-hybrid route — 짧은 인사·단추·단순 숫자 답만 길잡이) */
       llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, ''); });
     };
-    if (CFG.ASSISTANT_LLM === 'server') {
+    if (HYPUB) {   // 일반 공개 실제 AI: 열 때 한 번 상태 확인(한도면 회색 + '지금은 기본 답으로 안내해요')
+      aiDot(false, '확인 중');
+      llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv, lv ? '' : (r && /^(pubcap|pubday|dev)$/.test(r.why || '') ? '지금은 기본 답으로 안내해요' : '')); if (!lv) { HYGW.cfg.pub = false; } }).catch(function () { HYGW.state.srvLive = false; HYGW.cfg.pub = false; aiDot(false); });
+    } else if (!HYLIVE) aiDot(false);   // 일반 방문자: 회색 '규칙 답(실제 AI 연결 안 됨)' — 실제 AI 를 부르지 않으니 늘 회색(정직 표시)
+    if (HYLIVE) {
       aiDot(false, '확인 중');
       $('llmBox').hidden = false;
       $('llmSave').addEventListener('click', function () { $('llmCode').blur(); setTimeout(llmSaveNow, 60); });
@@ -817,12 +851,12 @@ html body.gchat-on .jtab{display:flex!important}
   }
 
   /* ---------- 하나의 대화창(길잡이 — 외부 AI 끔) ---------- */
+  /* 첫인사(일반 공개 2026-12-09 — 누구에게나 같은 인사, 호칭·대표 전용 문구 없음) + 시작 질문 단추 4개. 첫인사 아래 작은 글씨 두 줄은 render 가 붙여요(GREET_NOTE) */
   var CHAT = G && G.mountChat($('chat'), {
     hybrid: HY ? hybrid : null,
     ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
     force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: '부동산, 무엇이든 물어보세요', scroll: scrollHook,
-    greet: { t: '안녕하세요, 저는 AI 비서예요. 아파트·땅·세금·대출·청약까지 부동산 고민을 무엇이든 물어보세요 — 바로 계산해서 답해 드릴게요. 공개 자료로 계산한 숫자만 보여 드리고, 바깥으로 연락하거나 대신 신청하지는 않아요.',
-      quick: [['@sell_when', '언제 팔면 좋을까'], ['@buy_when', '내 집 마련, 언제 살까'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] },
+    greet: GREET,
     onTurn: function (fresh, S0) {
       var add = [], cards = fresh.filter(function (m) { return m && m.who === 'bot' && m.card; });
       if (!cards.length) return add;
@@ -865,6 +899,8 @@ html body.gchat-on .jtab{display:flex!important}
   function pushSub() { return within(PUSH.subscribe({ morning: true, urgent: $('pushU').checked, codes: prefs.areas.map(function (a) { return a.g; }) }, preview()), 10000); }
   function subOn() {
     warnSave(MEM.allow(LSO, TODAY)); T('asst_sub', { v: 'on' });
+    /* 일반 방문자(알림 일반 공개 전 — PUSH_OPEN): 기기 안 맞춤 소식만 켜고 알림 허용 창은 띄우지 않아요(서버로 알림 주소를 보내지 않음) */
+    if (!PUSH_OK) { $('memMsg').textContent = '맞춤 소식을 켰어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요. 휴대폰 알림은 준비 중이에요.'; drawMem(); bump(); refresh(); drawPush(); return Promise.resolve({ ok: false, why: 'soon' }); }
     $('memMsg').textContent = '맞춤 소식을 켰어요. 휴대폰 알림 허용을 묻는 창이 뜨면 [허용]을 눌러 주세요.';
     drawMem(); bump(); refresh();
     return pushSub().then(function (r) {
@@ -897,6 +933,8 @@ html body.gchat-on .jtab{display:flex!important}
     if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); updateTodayTalk(); T('asst_clear', {}); }
   });
   $('chat').addEventListener('click', function (e) {
+    /* 시작 단추 '우리 동네 시세': '시세'만으로는 어느 곳인지 몰라 길잡이가 엉뚱한 단지(이름에 '동네'가 든 단지)를 고를 수 있어요 → 단지 이름부터 여쭤봐요 */
+    if (e.target.closest('[data-sise]')) { T('asst_start', { v: 'sise' }); CHAT.push([{ who: 'me', t: '우리 동네 시세' }, { who: 'bot', t: '시세가 궁금한 아파트 단지 이름을 적어 주세요. 평형도 함께 적으면 더 정확해요(예: 잠실엘스 84㎡, 헬리오시티). 국토교통부 실거래 자료로 바로 찾아 드릴게요.' }]); setTimeout(function () { try { $('gcIn').focus(); } catch (x) {} }, 50); return; }
     var omb = e.target.closest('[data-omq]');
     if (omb) { var omm = CHAT.find(omb.getAttribute('data-id')), oc = omm && omm.choices && omm.choices[+omb.getAttribute('data-omq')]; if (oc && oc[1]) { T('asst_owner_choice', { v: +omb.getAttribute('data-omq') }); CHAT.send(String(oc[1])); } return; }
     var cyb = e.target.closest('[data-cy]'); if (cyb && ACY) { cyClick(cyb); return; }
@@ -1011,8 +1049,12 @@ html body.gchat-on .jtab{display:flex!important}
     $('iosTip').hidden = !(s.ios && !s.standalone);
     $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
     $('pushOn').hidden = s.on || !on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
-    var id=ownerTestSync();
-    $('ownerTestPair').hidden=!id; $('ownerTestId').value=id;
+    /* 일반 방문자: 알림 켜기 단추는 '준비 중'(누를 수 없음) · 시험 알림·중요 소식 선택·시험 발송 기기 정보는 없음 */
+    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? '휴대폰 알림 켜기' : '휴대폰 알림 켜기 · 준비 중';
+    $('pushTest').hidden = !PUSH_OK; $('pushU').closest('label').hidden = !PUSH_OK;
+    if (!PUSH_OK) { $('pushOn').hidden = s.on; $('pushSt').textContent = '휴대폰 알림은 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둬요' + (on ? '.' : ' — [맞춤 소식 받기]를 누르면 이 기기 안에 챙겨 둘게요.'); }
+    var id = PUSH_OK ? ownerTestSync() : '';
+    $('ownerTestPair').hidden = !(id && preview()); $('ownerTestId').value = preview() ? id : '';
   }
   /* engine #234: 미리 보기 + 알림 받는 중인 기기만 기기 번호를 보여 주고, 서비스 워커에 '시험 기기 후보' 표시(kv/otid)를 남겨요.
      서버 속성 PUSH_TEST_DEVICE_ID 와 같은 기기일 때만 서버가 시험이라고 답해요. 미리 보기를 끄거나 알림을 끄면 표시도 지워요 */
@@ -1022,10 +1064,11 @@ html body.gchat-on .jtab{display:flex!important}
     if (TH.kvPut) TH.kvPut('otid', id && /^https:\/\/script\.google\.com\//.test(api) ? [id, api] : []);
     return id;
   }
-  $('pushOn').addEventListener('click', function () { $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
+  $('pushOn').addEventListener('click', function () { if (!PUSH_OK) return; $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
   $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
   $('ownerTestCopy').addEventListener('click',function(){var x=$('ownerTestId');if(!x.value)return;x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){$('ownerTestCopyMsg').textContent='복사했어요.';},function(){$('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});else $('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});
   $('pushTest').addEventListener('click', function () {
+    if (!PUSH_OK) return;
     // 이 기기에서만 기존 알림 권한으로 시험한다. 동일 소식의 대화 복제나 전체 사용자 발송 금지.
     refresh().then(function(){
       var items=todayEntries(CHAT.log(),TODAY), p=A.pushText(MSGS||[]);
@@ -1373,7 +1416,7 @@ html body.gchat-on .jtab{display:flex!important}
       }   // 새로 바뀐 소식이 없거나 알림으로 이미 받았으면 '새 소식이 없어요' 빈 인사를 보내지 않음(engine #132 12/7 대표 지적)
       if (TH.seenMirror) TH.seenMirror(TS.meta);
       tidyToday(); updateTodayTalk(); drawMem(); drawTasks(); drawQuick();
-      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview() && CFG.ASSISTANT_ENABLED !== true, { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
+      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview(), { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });
   }
 
@@ -1559,6 +1602,50 @@ html body.gchat-on .jtab{display:flex!important}
     } catch (e) {}
   })();
   warnSave(st.ok()); drawMem();
+  /* ---------- 답 피드백(👍/👎 — assets/asst-fb.js, 대표 2026-12-09 일반 공개) ----------
+     답 묶음(내 질문 → 비서 답) 마지막 줄 아래에 한 줄. 익명(값·보기 코드·답 종류만) — 서버 v98 전에는 이 기기에 쌓아 두고 '전송 대기' */
+  var FB = window.JDJ_ASSTFB || null, FBOPEN = {};
+  function fbPost(body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve({ ok: false, err: 'noapi' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  function fbKind(rows) { var k = 'text'; rows.forEach(function (el) { if (el.querySelector('.hy-a') || (el.classList.contains('hy-a'))) k = 'hy'; else if (el.classList.contains('card') || el.querySelector('.gb.bot.card,.minic')) k = k === 'hy' ? k : 'card'; }); return k; }
+  function fbSid(rows) { var sid = ''; rows.forEach(function (el) { var m = CHAT && CHAT.find(el.getAttribute('data-mid') || ''); if (m && m.sid) sid = m.sid; }); return sid; }
+  var fbBusy = false;
+  function fbDecorate() {
+    if (!FB || !CHAT || fbBusy) return; var log = document.querySelector('#chat .gch-log'); if (!log) return;
+    fbBusy = true;
+    try {
+      var done = {}; try { done = JSON.parse(LSO.getItem(FB.KEY) || '{}') || {}; } catch (e) {}
+      var wait = FB.pending(LSO);
+      FB.turns(log.children).forEach(function (t) {
+        var nx = t.last.nextElementSibling, d0 = done[t.key] || null, sig = (d0 ? 'd' + d0.v + (wait ? 'w' : '') : FBOPEN[t.key] ? 'o' : 'n');   // 상태가 바뀔 때만 다시 그림(무한 반복 방지)
+        if (nx && nx.classList.contains('afb') && nx.getAttribute('data-fbk') === t.key) { if (nx.getAttribute('data-fs') !== sig) nx.outerHTML = FB.barHtml(t.key, d0, !!FBOPEN[t.key], CFG.ASSISTANT_FB_TEXT === true, wait).replace('<div ', '<div data-fs="' + sig + '" '); return; }
+        t.last.insertAdjacentHTML('afterend', FB.barHtml(t.key, d0, !!FBOPEN[t.key], CFG.ASSISTANT_FB_TEXT === true, wait).replace('<div ', '<div data-fs="' + sig + '" '));
+      });
+    } catch (e) {}
+    fbBusy = false;
+  }
+  function fbSend(key, v, r) {
+    var log = document.querySelector('#chat .gch-log'), t = FB.turns(log ? log.children : []).filter(function (x) { return x.key === key; })[0];
+    var bar = log && log.querySelector('.afb[data-fbk="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
+    var tx = bar && bar.querySelector('[data-fbt]'), ag = bar && bar.querySelector('[data-fba]');
+    var res = FB.add(LSO, key, { v: v, r: r, k: t ? fbKind(t.rows) : 'text', s: t ? fbSid(t.rows) : '', l: !!($('aiDot') && $('aiDot').classList.contains('on')), pv: preview(),
+      allowText: CFG.ASSISTANT_FB_TEXT === true, agree: !!(ag && ag.checked), t: tx ? tx.value : '' });
+    delete FBOPEN[key];
+    T('asst_fb', { v: v, r: r || '', ok: res.ok ? 1 : 0 });
+    fbDecorate();
+    if (res.ok) FB.flush(LSO, fbPost).then(function () { fbDecorate(); });
+  }
+  if (FB) {
+    var fbLog = document.querySelector('#chat .gch-log');
+    if (fbLog && window.MutationObserver) new MutationObserver(function () { if (!fbBusy) fbDecorate(); }).observe(fbLog, { childList: true });
+    $('chat').addEventListener('click', function (e) {
+      var b = e.target.closest('.afb [data-fbv],.afb [data-fbr]'); if (!b) return;
+      var key = b.closest('.afb').getAttribute('data-fbk');
+      if (b.hasAttribute('data-fbv')) { if (b.getAttribute('data-fbv') === '1') fbSend(key, 1, ''); else { FBOPEN[key] = 1; fbDecorate(); } return; }
+      fbSend(key, -1, b.getAttribute('data-fbr') || '');
+    });
+    fbDecorate();
+    setTimeout(function () { FB.flush(LSO, fbPost).then(function () { fbDecorate(); }); }, 4000);   // 지난번 쌓인 것(서버 v98 배포 전 전송 대기분)
+  }
   try { PUSH.touch(); } catch (e) {}
   try { ownerTestSync(); } catch (e) {}
   /* engine #234 대표 전용 시험 톡(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 시험 신호를 받았으면(kv/fresh = 오늘)

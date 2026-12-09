@@ -74,6 +74,17 @@
      false 면 assistant/ 는 '준비 중'만 보이고(검색 제외) 첫 화면·메뉴·사이트맵 어디에도 링크가 없어요. 고른 것·일정은 이 기기 안에만 저장(서버 전송 없음).
      대표 미리 보기: assistant/ 주소 끝에 ?preview=assistant 를 붙여 한 번 열면 그 기기에서만 보여요(끄기 ?preview=off). 설계: 비공개 엔진 docs/collab/37-ai-assistant-launch.md(#162).
      2단계(2026-12-04): 앱 안 채팅 — 비서가 먼저 말 걸기 + 동의한 사람만 기기 안 기억(assets/amem.js) + 알림(assets/asst-push.js·sw.js push).
+     2026-12-09 일반 공개(대표 09:47 원문 '집예보 홈페이지에 다른 사람들도 내 비서 사용할 수 있게 지금 바로 수정해. 다양한 피드백을 받아보고 개선점을 찾아야 되니'):
+     누구나 하단 탭 '내 비서'·홈 [내 비서에게 물어보기]·assistant/ 로 써요. 답은 자체 규칙·계산 + 혼합 경로(언어모델 자리는 기기 안 모의 — 비용 0원).
+     대표 전용 원고(assistant/owner-msg.json)·AI 시험 연결·시험 발송 기기 정보·미리 보기 띠는 미리 보기 기기에서만(일반 방문자에겐 안 보임 — tools/asst-public-test.js).
+   ASSISTANT_FB_TEXT: 답 피드백(👎 '무엇이 아쉬웠나요?')에 짧은 글·내 질문 글 보내기 칸 보이기. 개인정보처리방침 수정(대표 승인) 전에는 false —
+     그동안은 👍/👎·정해진 보기만 익명으로 보내요(assets/asst-fb.js · 서버 v98 action=asstFb, 시트 '비서피드백'). 켜는 날은 서버 ASST_FB_TEXT 도 true.
+   PUSH_OPEN: 내 비서 휴대폰 알림(웹 푸시) 일반 공개. false 면 일반 방문자에겐 [휴대폰 알림 켜기 · 준비 중](누를 수 없음) — 미리 보기 기기만 알림 신청.
+     켜는 날: 개인정보처리방침에 '웹 알림 구독 정보' 항목 공개(대표 승인) 뒤 서버 스크립트 속성 PUSH_PUBLIC=1(v98) + 이 값 true.
+   LLM_PUBLIC: 내 비서 실제 AI(서버 action=llm) 일반 공개. false 면 일반 방문자는 서버를 부르지 않고 기기 안 규칙·모의 경로만(비용 0원).
+     켜는 날: 개인정보처리방침에 AI 처리 위탁·국외 이전(OpenAI) 항목 공개(대표 승인) 뒤 서버 스크립트 속성 LLM_PUBLIC=1(v98) + 이 값 true.
+     서버가 강제하는 한도(v98): 기존 총액 LLM_BUDGET_KRW(48,000원) 안에서, 일반 방문자는 총액의 80%에 닿으면 자동으로 기본 답 + 운영 메일,
+     기기당 하루 LLM_PUB_DEV_DAY(20회), 하루 전체 LLM_PUB_DAY_N(600회). 넘으면 화면에 '지금은 기본 답으로 안내해요'.
    ASSISTANT_LLM: 내 비서 혼합형(engine #141·#142) — 복잡한 문장만 '무엇을 계산할지 계획'을 언어모델 창구(assets/llm-gateway.js)에 묻고, 숫자는 집예보 계산 도구(assets/assistant-tools.js)로만.
      'mock' = 시험용 모의 응답(기기 안에서 끝, 바깥 전송·비용 0원 — 내 비서 미리 보기에서만 씀) · 'off' = 끔(자체 길잡이만).
      실제 공급자('a'·'b')는 대표 별도 승인(#144 비용 · #145 개인정보) + 열쇠 등록 전에는 동작하지 않아요(빈 껍데기). 일반 공개 화면에서는 이 값과 상관없이 쓰지 않아요.
@@ -107,7 +118,10 @@ window.JDJ_SITE = {
   AI_ENABLED: false,
   VOICE_ENABLED: false,
   LAND_ENABLED: true,
-  ASSISTANT_ENABLED: false,
+  ASSISTANT_ENABLED: true,
+  ASSISTANT_FB_TEXT: false,
+  PUSH_OPEN: false,
+  LLM_PUBLIC: false,
   HOME2_ENABLED: false,
   ASSISTANT_LLM: 'server',
   PUSH_PUBLIC_KEY: '',

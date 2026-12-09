@@ -239,9 +239,9 @@ function moneyAudit(msgs, trace, userVals) {
   check('화면: 다른 서비스·AI 회사 이름 없음', !/(호갱|직방|아실|리치고|네이버|ChatGPT|GPT|Claude|클로드|Gemini|제미나이|OpenAI|Anthropic)/i.test(screen + read('assets/assistant-tools.js')));
   check('화면: 새 파일에 내 비서 주소(링크) 없음', !/assistant\//.test(read('assets/llm-gateway.js') + read('assets/assistant-tools.js') + read('assets/assistant-hybrid.js')));
   const page = read('assistant/index.html'), cfg = read('assets/config.js');
-  check('연결: ASSISTANT_ENABLED=false 그대로 · ASSISTANT_LLM server(v86 — 키·시험 코드 없으면 모의 응답)', /ASSISTANT_ENABLED: false,/.test(cfg) && /ASSISTANT_LLM: 'server',/.test(cfg));
+  check('연결: ASSISTANT_ENABLED=true(일반 공개 2026-12-09) · ASSISTANT_LLM server(v86 — 키·시험 코드 없으면 모의 응답)', /ASSISTANT_ENABLED: true,/.test(cfg) && /ASSISTANT_LLM: 'server',/.test(cfg));
   check('연결: 내 비서 화면이 창구·도구·흐름을 불러옴', /assets\/llm-gateway\.js\?v=\d+/.test(page) && /assets\/assistant-tools\.js\?v=\d+/.test(page) && /assets\/assistant-hybrid\.js\?v=\d+/.test(page));
-  check('연결: 미리 보기에서만 혼합형(preview() && ASSISTANT_LLM)', /preview\(\) && CFG\.ASSISTANT_LLM && CFG\.ASSISTANT_LLM !== 'off'/.test(page) && /hybrid: HY \? hybrid : null/.test(page));
+  check('연결: 혼합형은 누구나(언어모델 자리는 모의) · 실제 AI 는 미리 보기 + server 만(HYLIVE)', /var HYLIVE = preview\(\) && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /if \(HYB && LLMG && ATL && CFG\.ASSISTANT_LLM && CFG\.ASSISTANT_LLM !== 'off'\)/.test(page) && /hybrid: HY \? hybrid : null/.test(page));
   check('연결: 실제 공급자는 키·승인 없이 만듦(key 빈 값·approved false)', /key: '', approved: false/.test(page));
   check('연결: 상담 상태는 대화 줄 meta 에만 · [대화 지우기]가 함께 지움', /TS\.meta\.hy = r\.hst/.test(page) && /TS\.meta\.hy = null; CHAT\.clear\(\)/.test(page));
   check('연결: 비서 메시지 그리기(m.hy)', /if \(m\.hy\) \{ var hh = HYB \? HYB\.html\(m\.hy, \{ esc: esc, href: href, row: 1 \}\) : null; return hh \? row\(hh, cont\)/.test(page));

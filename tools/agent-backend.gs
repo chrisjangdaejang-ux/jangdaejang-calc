@@ -1,10 +1,16 @@
 /**
- * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v97: 대표 비서톡 원고 발송 — ChatGPT 원고 등록·발송 요청을 서버가 검증(오늘 날짜·같은 원고 재발송 금지)해 대표 기기 한 대로, 대표 전용 시험 톡(engine #234 PR #55 — PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID, 기본 꺼짐, 하루 5회·1분 간격) / v96: 내 비서 실제 AI 지시문 규칙 21~23·요청에 '검색 조건' 한 줄 — 조건으로 집 찾기(engine #168) / v95: 리포트 열람 1년은 2026-12-08 전 결제 완료 기존 주문만 — 새 주문은 즉시 90일(#86) / v94: 단건 결제 3종·충전형 판매 보류(#86) / v93: 내 비서 실제 AI 지시문 LLM_SYS 규칙 17~20 — 대상 바꾸기·이미 말한 조건 다시 묻지 않기·자료 없을 때 정직한 대안·끝에 고를 수 있는 다음 행동(engine #239) / v92: 프리미엄 리포트 열람 기간 90일(시행일 2026-12-15 전 결제분 1년)·동네 파트너 약관 판 2026-12-15 / v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v98: 내 비서 일반 공개 — 답 피드백 asstFb·AI·알림 공개 스위치(기본 꺼짐) / v97: 대표 비서톡 원고 발송 — ChatGPT 원고 등록·발송 요청을 서버가 검증(오늘 날짜·같은 원고 재발송 금지)해 대표 기기 한 대로, 대표 전용 시험 톡(engine #234 PR #55 — PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID, 기본 꺼짐, 하루 5회·1분 간격) / v96: 내 비서 실제 AI 지시문 규칙 21~23·요청에 '검색 조건' 한 줄 — 조건으로 집 찾기(engine #168) / v95: 리포트 열람 1년은 2026-12-08 전 결제 완료 기존 주문만 — 새 주문은 즉시 90일(#86) / v94: 단건 결제 3종·충전형 판매 보류(#86) / v93: 내 비서 실제 AI 지시문 LLM_SYS 규칙 17~20 — 대상 바꾸기·이미 말한 조건 다시 묻지 않기·자료 없을 때 정직한 대안·끝에 고를 수 있는 다음 행동(engine #239) / v92: 프리미엄 리포트 열람 기간 90일(시행일 2026-12-15 전 결제분 1년)·동네 파트너 약관 판 2026-12-15 / v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
  * ★ 이번 배포(v93 → v96 한 번에): 지금 운영 중인 v93 위에 아래 v94·v95·v96 세 변경이 함께 들어가요. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전만. 되돌리기: v93.
  *   · v96 = 내 비서 실제 AI(OpenAI) 지시문 LLM_SYS 규칙 21~23 + 화면이 보낸 '검색 조건' 한 줄을 <검색 조건>으로 함께 전달(조건으로 집 찾기 — 대표 12/8 20:03 휴대폰 '삼성동 청담동 방6개' 오검색, engine #168). 비용·모델·도구·개인정보 변화 없음.
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
+ *
+ * v98 변경 요약 한 줄(대표 2026-12-09 09:47 '다른 사람들도 내 비서 사용할 수 있게, 다양한 피드백' · 09:54 '실제 사용하는 것처럼'): ① 답 피드백 action=asstFb(👍/👎·정해진 보기·답 종류만 익명 —
+ *   방문자 번호·질문 글 없음, 시트 '비서피드백' 첫 기록 때 저절로 생김, 1분 60건·하루 3,000건, 180일 지나면 지움. 질문 글은 ASST_FB_TEXT=false 동안 버림 — 개인정보처리방침 수정 승인 뒤 true)
+ *   ② opsStat 에 asstFb(어제·오늘 👍·👎·아쉬운 점 + 일일 보고용 한 줄 line) ③ 실제 AI 일반 공개 스위치: 스크립트 속성 LLM_PUBLIC=1 일 때만(기본 꺼짐 — 처리방침에 AI 국외 이전 항목 공개 뒤)
+ *   시험 코드 없는 기기도 받되 기존 총액 LLM_BUDGET_KRW 안에서 일반 방문자는 총액 80%에 닿으면 자동 중단(pubcap)+운영 메일 · 기기당 하루 LLM_PUB_DEV_DAY(20회) · 하루 전체 LLM_PUB_DAY_N(600회)
+ *   ④ 알림 일반 공개 스위치: 스크립트 속성 PUSH_PUBLIC=1 일 때만(기본 꺼짐 — 처리방침에 웹 알림 구독 정보 항목 공개 뒤). 새 트리거·유료 API 없음, 배포 관리 → 새 버전만. 되돌리기: v97
  *
  * v97 변경 요약 한 줄(engine #132·#234 — 대표 12/9 08:48 'ChatGPT 가 직접 원고 작성·발송 요청, 서버가 자동 검증해 대표에게, 이전 원고 반복·검증 안 된 내용 자동 발송 금지, 추가 비용 없이'): 대표 전용 시험 톡(PR #55 — pushTestClaim·pushTestDone·pushTestPeek, 스크립트 속성 PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID 없으면 꺼짐) + 원고 발송(pushTestClaim 에 mid·msha·mday — 오늘 날짜·owner-오늘-vN·같은 id/해시 재발송 금지) + 기기 표시 기록 pushTestShown + 보류 사유 pushTestNote(운영 메일) + 점검 pushTestStatus + 원고 감시 ownerSendWatch(briefWatch 30분 트리거 안 — 사이트에 올라간 오늘 원고가 안 나갔으면 '대표 전용 시험 톡' 워크플로 실행, GH_WATCH_TOKEN 재사용) — 새 트리거·유료 API 없음, 배포 관리 → 새 버전만. 되돌리기: v96 또는 PUSH_TEST_ENABLED 지우기
  *
@@ -880,7 +886,8 @@ function doPost(e) {
   if (b.action === 'dwPut') { try { return out(dwPut(b)); } catch (x) { dwAlert('서버 오류', ['주간 현장 보고서를 처리하다 멈췄어요: ' + String(x.message || x).slice(0, 200)]); return out({ ok: false, err: 'server' }); } }   // v34
   if (DV_ACTIONS[b.action]) return out(dvDispatch(b));
   if (PUSH_ACTIONS[b.action]) return out(pushDispatch(b));       // v85 내 비서 알림(웹 푸시) 신청
-  if (LLM_ACTIONS[b.action]) return out(llmDispatch(b));         // v86 내 비서 실제 AI(OpenAI) — 시험 코드 기기만
+  if (LLM_ACTIONS[b.action]) return out(llmDispatch(b));         // v86 내 비서 실제 AI(OpenAI) — 시험 코드 기기만(v98 LLM_PUBLIC=1 이면 일반 방문자도 한도 안에서)
+  if (b.action === 'asstFb') { try { return out(asstFb(b)); } catch (x) { return out({ ok: false, err: 'server' }); } }   // v98 내 비서 답 피드백(익명)
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -14000,6 +14007,8 @@ function landSelfTest() {
      ③은 '알림 신청' 줄만 지워요. 관심 단지·내 집·계정 자료(다른 시트·이용자 기기)는 절대 함께 지우지 않아요.
    켜기: PUSH_OPEN=false 동안은 운영자 미리 보기(pv=1)에서 온 신청만 최대 PUSH_PV_MAX 개 받아요(개인정보처리방침 공개 + 7일 공지 뒤 대표 승인으로 true). */
 const PUSH_OPEN = false;
+/** v98 알림 일반 공개 스위치 — 코드 PUSH_OPEN 또는 스크립트 속성 PUSH_PUBLIC=1(개인정보처리방침 '웹 알림 구독 정보' 공개·대표 승인 뒤에만 넣어요) */
+function pushIsOpen() { if (PUSH_OPEN) return true; try { return PropertiesService.getScriptProperties().getProperty('PUSH_PUBLIC') === '1'; } catch (e) { return false; } }
 const PUSH_PV_MAX = 20;
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'];
 const PUSH_KEEP_DAYS = 180;
@@ -14035,7 +14044,7 @@ function pushSub(b) {
   const m = Number(b.m) === 0 ? 0 : 1, g = pushCodes(b.g).join(',');
   const i = rows.findIndex(r => String(r[0]) === uKey(id));
   if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); return { ok: true, id }; }
-  if (!PUSH_OPEN && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
+  if (!pushIsOpen() && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
   sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today]);
   return { ok: true, id };
 }
@@ -14249,6 +14258,11 @@ const LLM_MAX_BODY = 60000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 20
 const LLM_TOOL_NAMES = ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats'];   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
 const LLM_ACTIONS = { llm: 1, llmStatus: 1 };
+/* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
+   한도는 기존 승인 예산 안: 총액 LLM_BUDGET_KRW 의 LLM_PUB_SHARE(80%)에 닿으면 일반 방문자는 자동으로 기본 답(pubcap) + 운영 메일 한 통, 기기당 하루 LLM_PUB_DEV_DAY 회, 하루 전체 LLM_PUB_DAY_N 회.
+   시험 코드 기기(대표)는 지금처럼 총액 100%·기기 하루 LLM_DEV_DAY 까지 */
+const LLM_PUB_SHARE = 0.8, LLM_PUB_DEV_DAY0 = 20, LLM_PUB_DAY_N0 = 600;
+function llmPublic(P) { try { return (P || PropertiesService.getScriptProperties()).getProperty('LLM_PUBLIC') === '1'; } catch (e) { return false; } }
 
 /* 시스템 지시문(서버에만 보관 — 화면·저장소 공개 파일에 두지 않음) */
 const LLM_SYS = [
@@ -14301,7 +14315,8 @@ const LLM_PLAN_SCHEMA = {
 function llmProps() {
   const P = PropertiesService.getScriptProperties(), num = (k, d) => { const v = Number(P.getProperty(k)); return v > 0 ? v : d; };
   return { P, key: String(P.getProperty('OPENAI_API_KEY') || '').trim(), code: String(P.getProperty('LLM_TEST_CODE') || '').trim(),
-    budget: num('LLM_BUDGET_KRW', LLM_BUDGET0), day: num('LLM_DAY_KRW', LLM_DAY0), devDay: num('LLM_DEV_DAY', LLM_DEV_DAY0), fx: num('LLM_USD_KRW', LLM_FX0) };
+    budget: num('LLM_BUDGET_KRW', LLM_BUDGET0), day: num('LLM_DAY_KRW', LLM_DAY0), devDay: num('LLM_DEV_DAY', LLM_DEV_DAY0), fx: num('LLM_USD_KRW', LLM_FX0),
+    pub: LLM_OPEN || llmPublic(P), pubDevDay: num('LLM_PUB_DEV_DAY', LLM_PUB_DEV_DAY0), pubDayN: num('LLM_PUB_DAY_N', LLM_PUB_DAY_N0) };
 }
 /** 사용량(숫자만): 총액·호출·토큰, 모델별, 오늘(기기별 횟수는 기기 번호의 해시로만), 최근 30일 */
 function llmUse(P) {
@@ -14336,7 +14351,9 @@ function llmDispatch(b) {
 function llmGate(b, A) {
   const dev = String(b.dev || '');
   if (!/^[a-z0-9]{12,40}$/.test(dev)) return llmFail('bad');
-  if (LLM_OPEN) return null;
+  b._pub = false;
+  /* v98: 시험 코드가 없거나 다르면 — 일반 공개(LLM_PUBLIC=1)일 때만 일반 방문자 한도로 받음 */
+  if (A.pub && !(A.code.length >= 6 && safeEq(String(b.code || '').trim(), A.code))) { b._pub = true; return null; }
   if (A.code.length < 6) return llmFail('nocode');                 // 대표가 아직 시험 코드를 안 정함 → 화면은 모의 응답
   const C = CacheService.getScriptCache(), wk = 'llmw' + hashOf('llmw|' + dev).slice(1, 25), wn = Number(C.get(wk) || 0);
   if (wn >= 20) return llmFail('code');                            // 틀린 코드 20번이면 6시간 막음
@@ -14348,13 +14365,25 @@ function llmStatus(b) {
   const A = llmProps(), g = llmGate(b, A);
   if (g) return Object.assign(g, { live: false });
   const u = llmUse(A.P);
+  if (b._pub) {   // v98 일반 방문자: 한도에 닿았으면 live:false + 이유(화면은 '지금은 기본 답으로 안내해요')
+    const dn = Number((u.d === ymd(new Date()) ? u.dev[hashOf('llmd|' + b.dev).slice(1, 33)] : 0) || 0), dayN = u.d === ymd(new Date()) ? Number(u.day.pubn || 0) : 0;
+    const why = !A.key ? 'nokey' : u.won >= A.budget * LLM_PUB_SHARE ? 'pubcap' : dayN >= A.pubDayN ? 'pubday' : dn >= A.pubDevDay ? 'dev' : '';
+    return { ok: true, live: !why, pub: 1, why: why, left: Math.max(0, Math.round((1 - u.won / (A.budget * LLM_PUB_SHARE)) * 100)), models: LLM_MODEL, tools: LLM_TOOL_NAMES };
+  }
   return { ok: true, live: !!A.key, why: A.key ? '' : 'nokey', left: Math.max(0, Math.round((1 - u.won / A.budget) * 100)), models: LLM_MODEL, tools: LLM_TOOL_NAMES };   // v87 tools
 }
 /** 한도 확인(잠금 안에서) — est: 이번 호출 최대 비용(원). 통과하면 호출 수·기기 횟수를 먼저 잡아 둠 */
-function llmReserve(A, devKey, tier, est) {
+function llmReserve(A, devKey, tier, est, pub) {
   return withLock(() => {
     const u = llmUse(A.P); llmSave(A.P, u);                        // 날짜 바뀜 정리
     const stop = (why, sub, lines, once) => { u.stop++; u.day.stop++; llmMail(u, 'llm-' + why, sub, lines, once); llmSave(A.P, u); return { stop: why }; };
+    if (pub) {   // v98 일반 방문자 한도(기존 승인 예산 안 — 자동 충전 없음)
+      if (u.won + est > A.budget * LLM_PUB_SHARE) return stop('pubcap', `내 비서 실제 AI 일반 공개분 한도(총액의 ${Math.round(LLM_PUB_SHARE * 100)}%) 도달 — 일반 방문자는 기본 답으로 바꿨어요`, [`누적 사용액 약 ${Math.round(u.won).toLocaleString()}원(총액 한도 ${A.budget.toLocaleString()}원의 ${Math.round(LLM_PUB_SHARE * 100)}% = ${Math.round(A.budget * LLM_PUB_SHARE).toLocaleString()}원).`,
+        '일반 방문자는 지금부터 규칙·계산 기본 답으로 안내해요(화면에 "지금은 기본 답으로 안내해요"). 시험 코드 기기는 남은 20% 안에서 그대로.', '더 쓰려면 대표 승인 뒤 스크립트 속성 LLM_BUDGET_KRW 를 바꾸거나, 끄려면 LLM_PUBLIC 을 지워 주세요.'], true);
+      if (Number(u.day.pubn || 0) >= A.pubDayN) return stop('pubday', `내 비서 실제 AI 일반 방문자 오늘 호출 상한(${A.pubDayN}회) 도달 — 내일까지 기본 답`, [`스크립트 속성 LLM_PUB_DAY_N 으로 바꿀 수 있어요.`]);
+      if (Number(u.dev[devKey] || 0) >= A.pubDevDay) { u.stop++; u.day.stop++; llmSave(A.P, u); return { stop: 'dev' }; }
+      u.day.pubn = Number(u.day.pubn || 0) + 1;
+    }
     if (u.won + est > A.budget) return stop('budget', `내 비서 AI 시험 총액 한도 도달 — 자체 경로로 바꿨어요`, [`누적 사용액 약 ${Math.round(u.won).toLocaleString()}원(한도 ${A.budget.toLocaleString()}원, 환율 1달러=${A.fx}원 가정).`,
       '지금부터 내 비서는 실제 AI 대신 자체 길잡이로 답해요. 한도를 늘리려면 스크립트 속성 LLM_BUDGET_KRW 를 바꿔 주세요(OpenAI 선불 잔액도 함께 확인).'], true);
     if (u.day.won + est > A.day) return stop('day', `내 비서 AI 오늘 한도 도달 — 내일까지 자체 경로`, [`오늘 사용액 약 ${Math.round(u.day.won).toLocaleString()}원(하루 한도 ${A.day.toLocaleString()}원 — 스크립트 속성 LLM_DAY_KRW).`]);
@@ -14453,7 +14482,7 @@ function llmCall(b) {
   const tools = kind === 'chat' ? llmTools(b.tools) : null;
   const want = b.tier === 'sol' ? 'sol' : 'luna';
   const estIn = Math.ceil(JSON.stringify(input).length * 0.9) + 2500;   // 지시문·도구 설명 몫 포함(넉넉히)
-  const R = llmReserve(A, devKey, want, llmWon(want, estIn, 0, LLM_MAX_OUT[want], A.fx));
+  const R = llmReserve(A, devKey, b._pub ? 'luna' : want, llmWon(b._pub ? 'luna' : want, estIn, 0, LLM_MAX_OUT[b._pub ? 'luna' : want], A.fx), !!b._pub);   // v98 일반 방문자는 Luna 만(비용)
   if (R.stop) return llmFail(R.stop);
   const tier = R.tier, payload = llmPayload(kind, tier, input, tools, round, devKey);
   let res;
@@ -14579,6 +14608,84 @@ function opsStat() {
   return { ok: true, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'),
     push: { sent: pushSentMap(P), log: parseJ(P.getProperty('PUSH_LOG'), null) || [], watch: parseJ(P.getProperty('PUSH_WATCH'), null) || {} },
     runWatch: parseJ(P.getProperty('RUN_WATCH'), null) || {},
-    llm: { open: LLM_OPEN, key: !!A.key, code: A.code.length >= 6, won: Math.round(u.won), budget: A.budget, n: u.n, fail: u.fail, stop: u.stop, tier: { luna: { n: u.tier.luna.n, won: Math.round(u.tier.luna.won) }, sol: { n: u.tier.sol.n, won: Math.round(u.tier.sol.won) } },
+    asstFb: (function () { try { return asstFbStat(new Date()); } catch (e) { return null; } })(),   // v98 내 비서 답 피드백(어제·오늘, 일일 보고 한 줄 line)
+    llm: { open: LLM_OPEN, pub: llmPublic(P), pubShare: LLM_PUB_SHARE, key: !!A.key, code: A.code.length >= 6, won: Math.round(u.won), budget: A.budget, n: u.n, fail: u.fail, stop: u.stop, tier: { luna: { n: u.tier.luna.n, won: Math.round(u.tier.luna.won) }, sol: { n: u.tier.sol.n, won: Math.round(u.tier.sol.won) } },
       today: u.d === ymd(new Date()) ? { n: u.day.n, won: Math.round(u.day.won), sol: u.day.sol, fail: u.day.fail, stop: u.day.stop } : { n: 0, won: 0 }, days: u.days.slice(-14) } };
+}
+
+/* ===================== v98 내 비서 답 피드백(대표 2026-12-09 09:47 일반 공개 '다양한 피드백을 받아보고 개선점을 찾아야') =====================
+   화면 assets/asst-fb.js → POST action=asstFb { items:[{ v:1|-1, r:보기 코드, k:답 종류, s:길잡이 고민 이름, l:실제 AI 답, d:날짜, pv:미리 보기, t?:가린 질문 글 }] } (한 번에 10건까지)
+   적는 것: 시트 '비서피드백' [시각, 날짜, 값, 아쉬운 점, 답 종류, 고민, 실제AI, 미리보기, 글]. 방문자 번호·IP·답 글은 받지 않아요.
+   글(t)은 ASST_FB_TEXT=false 동안 버려요(개인정보처리방침 수정 — 대표 승인 뒤 true). true 여도 서버가 gdMask 로 한 번 더 가려요.
+   제한: 1분 60건 · 하루 3,000건(넘으면 버림 — 응답은 ok). 보관: 180일 지난 줄은 하루 한 번 지움. */
+const ASST_FB_TEXT = false;
+const SH_AFB = '비서피드백', AFBH = ['시각', '날짜', '값', '아쉬운 점', '답 종류', '고민', '실제AI', '미리보기', '글'];
+const AFB_REASON = { wrong: '숫자·내용이 틀린 것 같아요', miss: '질문을 잘못 알아들었어요', hard: '어렵거나 너무 길어요', nodata: '원하는 정보가 없어요', slow: '답이 느려요', etc: '그 밖의 이유' };
+const AFB_MIN = 60, AFB_DAY = 3000, AFB_KEEP_DAYS = 180;
+/** 한 건 확인(정해진 칸만) — 틀리면 null */
+function asstFbRow(x, now) {
+  if (!x || typeof x !== 'object') return null;
+  const v = Number(x.v); if (v !== 1 && v !== -1) return null;
+  const r = AFB_REASON[x.r] ? String(x.r) : '', k = /^(card|hy|text|cy)$/.test(String(x.k || '')) ? String(x.k) : 'text';
+  const s = /^[a-z0-9_]{2,24}$/.test(String(x.s || '')) ? String(x.s) : '';
+  const today = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd');
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(x.d || '')) && String(x.d) <= today ? String(x.d) : today;
+  const t = ASST_FB_TEXT && x.t ? gdMask(String(x.t)) : '';
+  return [now, d, v, r, k, s, Number(x.l) === 1 ? 'y' : '', Number(x.pv) === 1 ? 'y' : '', t ? cellSafe(t) : ''];
+}
+function asstFb(b) {
+  const now = new Date(), items = Array.isArray(b.items) ? b.items.slice(0, 10) : [];
+  const rows = items.map(x => asstFbRow(x, now)).filter(Boolean);
+  if (!rows.length) return { ok: true, n: 0 };
+  const C = CacheService.getScriptCache(), mk = 'afbm' + Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMddHHmm'), mn = Number(C.get(mk) || 0);
+  if (mn >= AFB_MIN) return { ok: true, n: 0, cap: 'min' };
+  C.put(mk, String(mn + rows.length), 120);
+  return withLock(() => {
+    const P = PropertiesService.getScriptProperties(), day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd'), dc = parseJ(P.getProperty('AFB_DAY'), null) || {};
+    const n0 = dc.d === day ? Number(dc.n || 0) : 0;
+    if (n0 >= AFB_DAY) return { ok: true, n: 0, cap: 'day' };
+    const put = rows.slice(0, AFB_DAY - n0);
+    const ss = book(); let sh = ss.getSheetByName(SH_AFB);
+    if (!sh) { sh = ss.insertSheet(SH_AFB); sh.appendRow(AFBH); sh.getRange(1, 1, 1, AFBH.length).setFontWeight('bold'); }
+    sh.getRange(sh.getLastRow() + 1, 1, put.length, AFBH.length).setValues(put);
+    P.setProperty('AFB_DAY', JSON.stringify({ d: day, n: n0 + put.length }));
+    try { asstFbPrune(P, sh, now); } catch (e) {}
+    return { ok: true, n: put.length };
+  });
+}
+/** 180일 지난 줄 지우기(하루 한 번, 위에서부터 — 시각 순으로 쌓이므로) */
+function asstFbPrune(P, sh, now) {
+  const day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd');
+  if (P.getProperty('AFB_PRUNE') === day) return 0;
+  P.setProperty('AFB_PRUNE', day);
+  const last = sh.getLastRow(); if (last < 2) return 0;
+  const from = now.getTime() - AFB_KEEP_DAYS * 864e5, ts = sh.getRange(2, 1, Math.min(last - 1, 5000), 1).getValues();
+  let n = 0; while (n < ts.length && ts[n][0] instanceof Date && ts[n][0].getTime() < from) n++;
+  if (n) sh.deleteRows(2, n);
+  return n;
+}
+/** 날짜(yyyy-MM-dd) 하루 요약 — 미리 보기(운영자) 기록은 빼고 셈 */
+function asstFbDay(rows, d) {
+  const o = { d: d, up: 0, down: 0, why: {}, kind: {}, ai: { up: 0, down: 0 }, low: [] }, sc = {};
+  rows.forEach(r => {
+    if (String(r[1]) !== d || r[7] === 'y') return;
+    const v = Number(r[2]), k = String(r[4] || 'text'), s = String(r[5] || '');
+    if (v === 1) o.up++; else { o.down++; if (r[3]) o.why[r[3]] = (o.why[r[3]] || 0) + 1; }
+    o.kind[k] = o.kind[k] || { up: 0, down: 0 }; o.kind[k][v === 1 ? 'up' : 'down']++;
+    if (r[6] === 'y') o.ai[v === 1 ? 'up' : 'down']++;
+    if (s) { sc[s] = sc[s] || { s: s, up: 0, down: 0 }; sc[s][v === 1 ? 'up' : 'down']++; }
+  });
+  o.low = Object.keys(sc).map(k => sc[k]).filter(x => x.down > 0).sort((a, b) => b.down - a.down).slice(0, 3);
+  return o;
+}
+/** 일일 보고용: 어제·오늘 요약 + 한 줄(line) — GET action=opsStat 의 asstFb */
+function asstFbStat(now) {
+  const sh = book().getSheetByName(SH_AFB);
+  const yd = Utilities.formatDate(new Date(now.getTime() - 864e5), 'Asia/Seoul', 'yyyy-MM-dd'), td = Utilities.formatDate(now, 'Asia/Seoul', 'yyyy-MM-dd');
+  const rows = sh && sh.getLastRow() >= 2 ? sh.getRange(Math.max(2, sh.getLastRow() - 6000 + 1), 1, Math.min(sh.getLastRow() - 1, 6000), AFBH.length).getValues() : [];
+  const Y = asstFbDay(rows, yd), D = asstFbDay(rows, td), tot = Y.up + Y.down;
+  const top = Object.keys(Y.why).sort((a, b) => Y.why[b] - Y.why[a]).slice(0, 3).map(k => `${AFB_REASON[k] || k} ${Y.why[k]}건`);
+  const line = tot ? `내 비서 답 피드백(어제 ${yd}): 👍${Y.up} 👎${Y.down}(도움 됐다 ${Math.round(Y.up / tot * 100)}%)` + (top.length ? ` · 아쉬운 점: ${top.join(', ')}` : '') + (Y.low.length ? ` · 👎 많은 고민: ${Y.low.map(x => `${x.s} ${x.down}건`).join(', ')}` : '')
+    : `내 비서 답 피드백(어제 ${yd}): 0건`;
+  return { yday: Y, today: D, line: line, text: ASST_FB_TEXT };
 }

@@ -52,7 +52,7 @@ assert.equal(peek(id,cfg,[{...L()[0],peek:now-1000}],now),null);
 assert.equal(peek(id,cfg,[{...L()[0],status:'failed'}],now),null);
 assert.equal(peek(id,cfg,null,now),null);
 assert.ok(src.includes("pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1 }") && src.includes("if (b.action === 'pushTestPeek') return pushTestPeek(b);"));
-assert.ok(/백엔드 \(v97: 대표 비서톡 원고 발송[^\n]*대표 전용 시험 톡[^\n]*\/ v96: /.test(src.split('\n')[1]));
+assert.ok(/백엔드 \((v9[8-9]:[^/]*\/ )*v97: 대표 비서톡 원고 발송[^\n]*대표 전용 시험 톡[^\n]*\/ v96: /.test(src.split('\n')[1]));
 /* ---------- v97 대표 비서톡 원고 발송(engine #132·#234 — 대표 12/9 08:48) ---------- */
 const H='e'.repeat(64), msg={mid:'owner-20261208-v1',msha:H,mday:day};
 const mreq={...req,...msg};

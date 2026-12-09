@@ -160,7 +160,7 @@ const page = read('assistant/index.html'), cfg = read('assets/config.js'), cyp =
 check('⑦ 내 비서 화면이 청약 여정을 불러옴 + 가점 계산 뒤 제안(길잡이 cy_where) + 청약 화면에서 넘어오기(from=cy)', /assets\/assistant-cy\.js\?v=\d+/.test(page) && /S0\.id === 'cy_where' && S0\.done/.test(page) && /from=cy/.test(page) && /data-cy/.test(page));
 check('⑦ [챙겨 줘] 일주일 전·하루 전 문장·저장(rd)', /rd: cm\.care\.rd/.test(page) && /'일주일 전' : n === 1 \? '하루 전'/.test(page));
 check('⑦ 청약 가점 화면: 이어 가기 링크는 숨김 기본, 미리 보기·켜짐일 때만', /id="toAsst" hidden href="\.\.\/assistant\/\?from=cy"/.test(cyp) && /jdj_assistant_preview/.test(cyp));
-check('⑦ 일반 공개 꺼짐 유지(ASSISTANT_ENABLED=false)', /ASSISTANT_ENABLED:\s*false/.test(cfg));
+check('⑦ 내 비서 일반 공개(ASSISTANT_ENABLED=true, 대표 2026-12-09 09:47)', /ASSISTANT_ENABLED:\s*true/.test(cfg));
 check('⑦ 서비스 워커가 새 assistant-core 를 씀', /assistant-core\.js\?v=18/.test(read('sw.js')) && /assistant-core\.js\?v=18/.test(page));
 
 console.log(`assistant-cy-test: ${pass} 통과, ${fail} 실패`);

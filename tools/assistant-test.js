@@ -20,11 +20,11 @@ function check(name, cond, extra) { if (cond) pass++; else { fail++; console.log
 
 /* ---------- ① 숨김 ---------- */
 const cfg = read('assets/config.js'), page = read('assistant/index.html');
-check('config: ASSISTANT_ENABLED=false(일반 공개 전 — 대표 승인 필요)', /ASSISTANT_ENABLED: false,/.test(cfg) && !/ASSISTANT_ENABLED: true/.test(cfg));
+check('config: ASSISTANT_ENABLED=true(대표 2026-12-09 09:47 일반 공개 — 공개 상태 자세한 시험은 tools/asst-public-test.js)', /\n  ASSISTANT_ENABLED: true,/.test(cfg));
 check('assistant/: 검색 제외(noindex)', /<meta name="robots" content="noindex, nofollow">/.test(page));
 check('assistant/: 꺼져 있으면 준비 중 · 미리 보기 ?preview=assistant / 끄기 ?preview=off',
   /준비 중이에요/.test(page) && /CFG\.ASSISTANT_ENABLED === true \|\| preview\(\)/.test(page) && /preview=assistant/.test(page) && /preview=off/.test(page));
-check('assistant/: 미리 보기 띠(운영자 미리 보기)', /운영자 미리 보기/.test(page) && /CFG\.ASSISTANT_ENABLED !== true\) document\.getElementById\('pv'\)\.hidden = false/.test(page));
+check('assistant/: 미리 보기 띠(운영자 미리 보기)는 미리 보기 기기만', /운영자 미리 보기/.test(page) && /if \(preview\(\)\) document\.getElementById\('pv'\)\.hidden = false;/.test(page));
 check('assistant/: config.js·watch-core.js·assistant-core.js 를 불러옴', /assets\/config\.js\?v=\d+/.test(page) && /assets\/watch-core\.js\?v=\d+/.test(page) && /assets\/assistant-core\.js\?v=\d+/.test(page));
 /* 링크 없음: assistant/ 자기 자신·설정 설명·이 시험 말고는 어디에도 'assistant/' 주소가 없어야 해요 */
 const skipDir = new Set(['.git', 'node_modules', 'assistant', 'tools', 'docs']);
@@ -48,7 +48,8 @@ const hits = [];
        가운데 칸을 내 비서로 바꿔요(그 전에는 미래가치). 내 비서 주소는 MID_ASST 한 곳 + 내 비서 화면 판 바꾸기 검사뿐 — tools/tabbar-test.js 가 자세히 확인 */
     if (rel === 'assets/tabbar.js' && /function aon\(\) \{ try \{ var S = window\.JDJ_SITE; return \(S \? S\.ASSISTANT_ENABLED === true : ASSIST_LIVE\) \|\| localStorage\.getItem\('jdj_assistant_preview'\) === '1'; \}/.test(s) && /if \(ASST\) T\[2\] = MID_ASST;/.test(s) && (s.match(/'assistant\/'/g) || []).length === 1 && !/preview=assistant/.test(s)) continue;
     /* 예외: 홈 화면 아이콘 길게 누르기 바로가기(./?go=asst)는 index.html 머리에서 켜짐·미리 보기일 때만 비서로, 아니면 상담 대화(solve/)로 */
-    if (rel === 'index.html' && (s.match(/assistant\//g) || []).length === 1 && /location\.replace\(on\?'assistant\/\?src=pwa-sc':'solve\/\?chat=1&src=pwa-sc'\)/.test(s) && /on=S\.ASSISTANT_ENABLED===true;try\{on=on\|\|localStorage\.getItem\('jdj_assistant_preview'\)==='1';\}/.test(s) && !/preview=assistant/.test(s)) continue;
+    /* 일반 공개(2026-12-09): 홈 첫 화면 [내 비서에게 물어보기](asstGo — 켜짐·미리 보기일 때만 보임) + 홈 아이콘 바로가기 = 두 곳 */
+    if (rel === 'index.html' && (s.match(/assistant\//g) || []).length === 2 && /<a class="asst-go" id="asstGo" hidden href="assistant\/"/.test(s) && /location\.replace\(on\?'assistant\/\?src=pwa-sc':'solve\/\?chat=1&src=pwa-sc'\)/.test(s) && /on=S\.ASSISTANT_ENABLED===true;try\{on=on\|\|localStorage\.getItem\('jdj_assistant_preview'\)==='1';\}/.test(s) && !/preview=assistant/.test(s)) continue;
     if (/assistant\//.test(s) || /preview=assistant/.test(s)) hits.push(rel);
   }
 })('');
@@ -56,7 +57,7 @@ check('첫 화면·메뉴·전체 기능·사이트맵 어디에도 assistant/ �
 const swSrc = read('sw.js'), swShell = (/const SHELL = \[([\s\S]*?)\];/.exec(swSrc) || [])[1] || '';
 check('서비스 워커: 캐시 목록(SHELL)에는 내 비서 없음 · 주소는 알림 누를 때 여는 ASST_URL 한 곳만', !/assistant/.test(swShell) && (swSrc.match(/assistant\//g) || []).length === 1 && /const ASST_URL = BASE \+ 'assistant\/';/.test(swSrc));
 check('이전으로 줄(back.js)에는 이름표만(링크 아님)', (read('assets/back.js').match(/assistant\//g) || []).length === 1 && /'assistant\/': \['내 비서'\]/.test(read('assets/back.js')));
-check('첫 화면·전체 기능에 내 비서 글자 없음', !/내 비서/.test(read('index.html') + read('all/index.html')));
+check('첫 화면 내 비서 글자는 진입 단추 한 곳 · 전체 기능에는 없음', /<b>내 비서에게 물어보기<\/b>/.test(read('index.html')) && !/내 비서/.test(read('all/index.html')));
 check('하단 탭: 내 비서는 켜짐(ASSIST_LIVE = config ASSISTANT_ENABLED)·미리 보기일 때만 가운데 칸', new RegExp('var ASSIST_LIVE = ' + /ASSISTANT_ENABLED:\s*true/.test(read('assets/config.js')) + ';').test(read('assets/tabbar.js')) && /var T = \[[\s\S]*?\n    MID_VALUE,/.test(read('assets/tabbar.js')));
 check('사이트맵·robots 에 없음', !/assistant/.test(read('sitemap.xml') + read('robots.txt') + (fs.existsSync(path.join(ROOT, 'sitemaps')) ? fs.readdirSync(path.join(ROOT, 'sitemaps')).map(f => read('sitemaps/' + f)).join('') : '')));
 
@@ -89,9 +90,11 @@ check('화면: localStorage 직접 접근은 try 안에서만', !/[^.]localStora
 /* v86: 실제 AI 내부 시험 창구(llmPost)만 예외 — action llm·llmStatus 로 시험 코드·익명 기기 번호·가린 대화만(키 없음) */
 /* 예외 두 줄: AI 시험 창구(llmPost) · v97 대표 비서톡 표시 기록(pushTestShown — 몸통은 기기 번호·원고 id·해시뿐, engine #234) */
 const OMSHOWN = "body: JSON.stringify({ action: 'pushTestShown', id: String(p.id), mid: cfg.id, msha: cfg.sha256 }) }).catch(function () {});";
-const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function/.test(l) && !l.includes(OMSHOWN)).join('\n');
+/* v98 일반 공개: 답 피드백 보내기 한 줄(fbPost — action=asstFb, 값·보기 코드·답 종류만 익명, assets/asst-fb.js) */
+const FBPOST = "function fbPost(body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';";
+const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function/.test(l) && !l.includes(OMSHOWN) && !l.includes(FBPOST)).join('\n');
 check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장 — AI 시험 창구 한 줄 빼고)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|JDJ_AUTH|auth\.update/.test(pageNoLlm + core));
-check('화면: AI 시험 창구 POST 한 줄 + 대표 비서톡 표시 기록 한 줄(기기 번호·원고 id·해시만)뿐 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 2 && page.split('\n').filter(l => l.includes(OMSHOWN)).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
+check('화면: AI 시험 창구 POST 한 줄 + 대표 비서톡 표시 기록 한 줄(기기 번호·원고 id·해시만) + 답 피드백 한 줄뿐 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 3 && page.split('\n').filter(l => l.includes(FBPOST)).length === 1 && page.split('\n').filter(l => l.includes(OMSHOWN)).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
 check('계산 파일은 자료를 직접 받지 않음(fetch 없음)', !/fetch\(/.test(core));
 check('이용 기록에는 개수·종류만(지역 이름·단지 이름 없음)', (page.match(/T\('asst_[a-z]+', \{[^}]*\}/g) || []).every(s => !/\.n\b|\.g\b|apt|name/.test(s)) && (page.match(/T\('asst_/g) || []).length >= 2);
 check('가짜 자료에 지번 칸(j) 없음', !/"j"\s*:/.test(read('tools/fixtures/assistant-brief.json')));

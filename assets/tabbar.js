@@ -32,7 +32,7 @@
   var GUIDE_LIVE = true;
   function gon() { try { var S = window.JDJ_SITE; return (S ? S.GUIDE_ENABLED === true : GUIDE_LIVE) || localStorage.getItem('jdj_guide_preview') === '1'; } catch (e) { return GUIDE_LIVE; } }
   /* 내 비서 켜짐: assets/config.js ASSISTANT_ENABLED 와 같은 값(tools/tabbar-test.js 가 대조) 또는 이 기기 미리 보기(운영자 미리 보기 주소로 한 번 열면 켜짐) */
-  var ASSIST_LIVE = false;
+  var ASSIST_LIVE = true;
   function aon() { try { var S = window.JDJ_SITE; return (S ? S.ASSISTANT_ENABLED === true : ASSIST_LIVE) || localStorage.getItem('jdj_assistant_preview') === '1'; } catch (e) { return ASSIST_LIVE; } }
   var MID_ASST = ['assistant/', '내 비서', '<path d="M5 4.5h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-6.5L8 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="m12 7.6.95 2.15 2.15.95-2.15.95-.95 2.15-.95-2.15-2.15-.95 2.15-.95z"/>', 'tab_asst'];
   var MID_VALUE = ['value/', '미래가치', '<path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/>', 'tab_value'];
