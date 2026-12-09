@@ -281,7 +281,7 @@ function payFlow(E, s, use, id, text) {
   const t1 = tbl({ CHARGE_SALE_OPEN: true, COUNSEL_ENABLED: true, MOVE_ENABLED: true });
   check('스위치를 켜면 다시 보임(충전형·단건)', ['heart', 'move_points', 'cs_offer', 'cs_accept', 'move_open'].every(id => t1.indexOf(id) >= 0), t1);
   check('서비스 워커: 단건 결제 완료 주소(거래번호)는 기기 캐시에 안 남김', /pay\/single\/'\) && u\.search\) return;/.test(read('sw.js')));
-  check('모바일 결과 주소: 단건은 pay/single/', /single \? 'pay\/single\/' : 'premium\/success\/'/.test(GS));
+  check('모바일 결과 주소: 단건은 pay/single/', /single \? 'pay\/single\/' : (np \? 'pay\/next\/' : brief \? 'brief\/paid\/' : )?'premium\/success\/'/.test(GS));   // next-20261209 추가 상품 경로가 사이에 들어감
 })();
 
 console.log(`단건 결제 시험: ${pass}개 통과, ${fail}개 실패`);

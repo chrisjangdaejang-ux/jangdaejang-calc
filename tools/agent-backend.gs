@@ -1,6 +1,8 @@
 /**
  * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v98: 내 비서 일반 공개 — 답 피드백 asstFb·AI·알림 공개 스위치(기본 꺼짐) / v97: 대표 비서톡 원고 발송 — ChatGPT 원고 등록·발송 요청을 서버가 검증(오늘 날짜·같은 원고 재발송 금지)해 대표 기기 한 대로, 대표 전용 시험 톡(engine #234 PR #55 — PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID, 기본 꺼짐, 하루 5회·1분 간격) / v96: 내 비서 실제 AI 지시문 규칙 21~23·요청에 '검색 조건' 한 줄 — 조건으로 집 찾기(engine #168) / v95: 리포트 열람 1년은 2026-12-08 전 결제 완료 기존 주문만 — 새 주문은 즉시 90일(#86) / v94: 단건 결제 3종·충전형 판매 보류(#86) / v93: 내 비서 실제 AI 지시문 LLM_SYS 규칙 17~20 — 대상 바꾸기·이미 말한 조건 다시 묻지 않기·자료 없을 때 정직한 대안·끝에 고를 수 있는 다음 행동(engine #239) / v92: 프리미엄 리포트 열람 기간 90일(시행일 2026-12-15 전 결제분 1년)·동네 파트너 약관 판 2026-12-15 / v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
+ * ★ next-20261209 (브랜치 next/products 전용 표기 — main 머지 때 정식 번호): 추가 상품 결제(광고·중개사 제휴·모닝 브리핑) 서버 연동·환불 — NEXT_PRODUCTS_OPEN=false 기본 꺼짐, 카드사 심사 모드에서는 안 열림. 시험: node tools/next-pay-server-test.js
+ *
  * ★ 이번 배포(v93 → v96 한 번에): 지금 운영 중인 v93 위에 아래 v94·v95·v96 세 변경이 함께 들어가요. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전만. 되돌리기: v93.
  *   · v96 = 내 비서 실제 AI(OpenAI) 지시문 LLM_SYS 규칙 21~23 + 화면이 보낸 '검색 조건' 한 줄을 <검색 조건>으로 함께 전달(조건으로 집 찾기 — 대표 12/8 20:03 휴대폰 '삼성동 청담동 방6개' 오검색, engine #168). 비용·모델·도구·개인정보 변화 없음.
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
@@ -709,7 +711,7 @@ const PROACTIVE_ENABLED = false;
 const PAID_CLOSED_MSG = '유료 이용권은 곧 열려요. 지금은 7일 무료 체험만 할 수 있어요.';
 /* 돈을 받는(결제 주문·승인) 요청 전부 — 리포트 결제(createOrder·confirmPayment)·모닝 브리핑 이용권(briefOrder·briefConfirm)·요금제 바꾸기(briefChangeQuote·briefChange).
    이미 산 주문 보기·환불 요청(openReport·findOrder·refundRequest·briefRefund·briefStop)은 막지 않음. 새 결제 요청을 만들면 여기에도 꼭 넣기(tools/paid-lock-test.js 가 확인). */
-const PAID_ACTIONS = { createOrder: 1, confirmPayment: 1, briefOrder: 1, briefConfirm: 1, briefChangeQuote: 1, briefChange: 1, quizVoucherUse: 1, htOrder: 1, htConfirm: 1, mvChargeOrder: 1, mvChargeConfirm: 1, guardOrder: 1, guardRegister: 1, readRegistry: 1, leadCreditOrder: 1, kcpRegister: 1, kcpApprove: 1, spOrder: 1, spConfirm: 1 };   // v57 이사 견적 포인트 충전 · v73 지킴이·등기 바로 확인
+const PAID_ACTIONS = { createOrder: 1, confirmPayment: 1, briefOrder: 1, briefConfirm: 1, briefChangeQuote: 1, briefChange: 1, quizVoucherUse: 1, htOrder: 1, htConfirm: 1, mvChargeOrder: 1, mvChargeConfirm: 1, guardOrder: 1, guardRegister: 1, readRegistry: 1, leadCreditOrder: 1, kcpRegister: 1, kcpApprove: 1, spOrder: 1, spConfirm: 1, npOrder: 1, npConfirm: 1 };   // v57 이사 견적 포인트 충전 · v73 지킴이·등기 바로 확인
 /* 시트 메뉴에서 Apps Script를 열지 못해 script.google.com에서 따로 만든 경우에만,
    시트 주소의 /d/ 와 /edit 사이 문자열(시트 ID)을 아래 따옴표 안에 넣으세요. */
 const SHEET_ID = '';
@@ -866,6 +868,7 @@ function doPost(e) {
   if (JG_ACTIONS[b.action]) return out(jgDispatch(b));             // v73 내 전셋집 지킴이·등기 바로 확인
   if (GD_ACTIONS[b.action]) return out(gdDispatch(b));             // v67 고민 해결 길잡이(숨김)
   if (LD_ACTIONS[b.action]) return out(ldDispatch(b));             // v77 분양 상담 연결(성과형 리드, 숨김)
+  if (NP_ACTIONS[b.action]) return out(npDispatch(b));             // next-20261209 추가 상품 결제(광고·제휴·브리핑) — NEXT_PRODUCTS_OPEN=false 기본 꺼짐
   if (SP_ACTIONS[b.action]) return out(spDispatch(b));             // v94 단건 결제(상담 제안·상담 요청 수락·이사 연락처 열람 1건)
   if (CS_ACTIONS[b.action]) return out(csDispatch(b));             // v56 고민 상담·하트(숨김)
   if (PAY_ACTIONS[b.action]) return out(payDispatch(b));
@@ -1617,7 +1620,8 @@ const KCP_SITE_CD_EXPECT = 'AM5HY';   // 운영 사이트 코드(비밀값 아�
 const KCP_HOST = { test: 'https://stg-spl.kcp.co.kr', prod: 'https://spl.kcp.co.kr' };   // 승인 /gw/enc/v1/payment · 모바일 거래등록 /std/tradeReg/register (공식 문서·FAQ)
 const KCP_JS = { test: 'https://testspay.kcp.co.kr/plugin/kcp_spay_hub.js', prod: 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js' };
 const KCP_CANCEL_PATH = '/gw/mod/v1/cancel';   // 취소 — 공식 '거래취소' 쪽을 이 작업 환경에서 열지 못해 운영 전 상점관리자·담당자 확인 필요(engine docs/collab/46-kcp-card-review.md)
-const KCP_KINDS = { report: 1, single: 1 };    // 카드 결제를 붙인 상품: 프리미엄 리포트(단지 리포트·비교 패키지·청약 당첨 플랜) · v94 단건 결제(상담 제안·상담 요청 수락·이사 연락처 열람 1건 — 정식 판매(live)에서만). 다른 상품은 '준비 중'
+const KCP_KINDS = { report: 1, single: 1, ad: 1, partner: 1, brief: 1 };   // next-20261209: ad·partner·brief 는 NEXT_PRODUCTS_OPEN + 정식 판매(live)에서만(npOn) — 카드사 심사 모드는 리포트만
+    // 카드 결제를 붙인 상품: 프리미엄 리포트(단지 리포트·비교 패키지·청약 당첨 플랜) · v94 단건 결제(상담 제안·상담 요청 수락·이사 연락처 열람 1건 — 정식 판매(live)에서만). 다른 상품은 '준비 중'
 const KCP_ACTIONS = { kcpConfig: 1, kcpRegister: 1, kcpApprove: 1, kcpCancel: 1 };
 const KCP_REVIEW_ACTIONS = { createOrder: 1, confirmPayment: 1, kcpRegister: 1, kcpApprove: 1 };   // 심사 모드에서 PAID_OPEN 잠금을 비켜 가는 요청(리포트 결제만)
 const SH_KCP = 'KCP결제';
@@ -1640,7 +1644,7 @@ function kcpPublicConfig() {
   const m = kcpMode();
   if (m === 'off') return { ok: true, ready: false, mode: 'off', msg: KCP_SOON };
   const env = kcpEnv();
-  return { ok: true, ready: true, mode: m, env: env, siteCd: kcpProp('KCP_SITE_CD'), js: KCP_JS[env], kinds: m === 'review' ? ['report'] : Object.keys(KCP_KINDS) };   // v94 심사 모드는 리포트만
+  return { ok: true, ready: true, mode: m, env: env, siteCd: kcpProp('KCP_SITE_CD'), js: KCP_JS[env], kinds: m === 'review' ? ['report'] : Object.keys(KCP_KINDS).filter(k => !NP_KINDS[k] || npOn()) };   // v94 심사 모드는 리포트만
 }
 /* 주문번호 ↔ KCP 주문번호(ordr_idxx — 영문·숫자만): JDJ261208-ABCDEF1234 ↔ JDJ261208ABCDEF1234 */
 function kcpOrdNo(id) { return String(id || '').replace(/-/g, ''); }
@@ -1655,7 +1659,9 @@ function kcpExpect(kind, orderId) {
     kcpTermCheck({ days: VIEW_DAYS });
     return { kind: kind, orderId: String(o.r[OC['주문번호']]), amount: P.amount, name: (SITE_NAME + ' ' + P.name).slice(0, 100), status: String(o.r[OC['상태']]), row: o.row };
   }
-  if (kind === 'single') return kcpMode() === 'live' ? spExpect(orderId) : null;   // v94 단건 결제 — 1회 제공(이용 기간 없음), 심사 모드에서는 열지 않음
+  if (kind === 'single') return kcpMode() === 'live' ? spExpect(orderId) : null;
+  if (kind === 'ad' || kind === 'partner') return npExpect(kind, orderId);   // next-20261209 추가 상품(운영자 결제 요청) — npOn 일 때만
+  if (kind === 'brief') return npBriefExpect(orderId);                     // next-20261209 모닝 브리핑 이용권(기존 구독 주문) — npOn 일 때만   // v94 단건 결제 — 1회 제공(이용 기간 없음), 심사 모드에서는 열지 않음
   return null;
 }
 function kcpSheet() {
@@ -1700,7 +1706,7 @@ function kcpRetUrl(kind, orderId) {
 function kcpRegister(b) {
   const kind = str(b.kind, 10);
   if (!KCP_KINDS[kind]) return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
-  if (kcpMode() === 'off') return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
+  if (kcpMode() === 'off' || (NP_KINDS[kind] && !npOn())) return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
   const ex = kcpExpect(kind, b.orderId);
   if (!ex) throw new Error('주문을 찾지 못했어요. 처음부터 다시 시도해 주세요.');
   if (ex.status !== ST.wait && ex.status !== ST.fail) throw new Error('이미 처리된 주문이에요.');
@@ -1716,7 +1722,7 @@ function kcpRegister(b) {
 }
 /* 승인 — 인증 결과(enc_data·enc_info·tran_cd)를 KCP 승인 API 로. 금액은 서버 주문 금액(ordr_mony)으로 보내고 응답 금액도 대조 */
 function kcpApproveCore(kind, orderId, enc) {
-  if (!KCP_KINDS[kind] || kcpMode() === 'off') return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
+  if (!KCP_KINDS[kind] || kcpMode() === 'off' || (NP_KINDS[kind] && !npOn())) return { ok: false, code: 'pg_not_ready', err: KCP_SOON };
   const ex = kcpExpect(kind, orderId);
   if (!ex) throw new Error('주문을 찾지 못했어요. 결제는 승인되지 않았어요.');
   const prev = kcpRec(ex.orderId);
@@ -1737,6 +1743,8 @@ function kcpApproveCore(kind, orderId, enc) {
     kcpLog(ex.orderId, kind, ex.amount, j.tno, '', '금액불일치', j.res_cd, '승인 금액 ' + j.amount + ' / 주문 금액 ' + ex.amount, '상점관리자에서 확인·취소 필요');
     if (kind === 'report') { setO(ex.row, '상태', ST.bad); setO(ex.row, '메모', 'KCP 승인 금액 불일치 ' + j.amount + ' — 상점관리자에서 취소 필요'); }
     if (kind === 'single') { const sx = spFind(ex.orderId); if (sx) { spSet(sx, '상태', SP_ST.bad); spSet(sx, '메모', 'KCP 승인 금액 불일치 ' + j.amount + ' — 상점관리자에서 취소 필요'); } }
+    if (kind === 'brief') { setO(ex.row, '상태', ST.bad); setO(ex.row, '메모', 'KCP 승인 금액 불일치 ' + j.amount + ' — 상점관리자에서 취소 필요'); }
+    if (kind === 'ad' || kind === 'partner') { const nx = npFind(ex.orderId); if (nx) { npSet(nx, '상태', NP_ST.bad); npSet(nx, '메모', 'KCP 승인 금액 불일치 ' + j.amount + ' — 상점관리자에서 취소 필요'); } }
     try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[집예보 결제] 승인 금액 불일치 ' + ex.orderId, '주문 ' + ex.orderId + ' KCP 거래번호 ' + j.tno + '\n승인 금액 ' + j.amount + ' / 주문 금액 ' + ex.amount + '\nNHN KCP 상점관리자에서 이 거래를 취소해 주세요.'); } catch (e) {}
     throw new Error('결제 확인 중 문제가 생겼어요. 운영자가 확인 후 취소해 드려요.');
   }
@@ -1755,7 +1763,8 @@ function kcpConfirmOf(p) {
 function kcpReturn(p) {
   p = p || {};
   const kind = str(p.k, 10), id = str(p.o, 40) || kcpOrderIdOf(p.ordr_idxx);
-  const single = kind === 'single', fail = single ? WEB_ROOT + 'pay/single/?code=' : WEB_ROOT + 'premium/fail/?code=';   // v94 단건 결제는 pay/single/ 완료 화면
+  const single = kind === 'single', np = kind === 'ad' || kind === 'partner', brief = kind === 'brief';
+  const fail = single ? WEB_ROOT + 'pay/single/?code=' : np ? WEB_ROOT + 'pay/next/?fail=1&code=' : brief ? WEB_ROOT + 'brief/subscribe/?fail=1&code=' : WEB_ROOT + 'premium/fail/?code=';   // v94 단건 결제는 pay/single/ · next-20261209 광고·제휴 pay/next/(ChatGPT 화면), 브리핑 brief/paid/
   let go = '', title = '', body = '';
   if (String(p.res_cd || '') !== '0000') {
     go = fail + encodeURIComponent(String(p.res_cd || 'cancel').slice(0, 10)) + '&orderId=' + encodeURIComponent(id);
@@ -1764,7 +1773,7 @@ function kcpReturn(p) {
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     let r;
     try { r = kcpApproveCore(kind, id, { enc_data: p.enc_data, enc_info: p.enc_info, tran_cd: p.tran_cd }); } catch (x) { r = { ok: false, err: String(x.message || x) }; } finally { lock.releaseLock(); }
-    if (r.ok) { go = WEB_ROOT + (single ? 'pay/single/' : 'premium/success/') + '?paymentKey=' + encodeURIComponent(r.tno) + '&orderId=' + encodeURIComponent(r.orderId) + '&amount=' + r.amount; title = '결제가 승인됐어요'; body = single ? '아래 단추를 누르면 결제한 건이 바로 전달돼요.' : '아래 단추를 누르면 리포트로 이어져요.'; }
+    if (r.ok) { go = WEB_ROOT + (single ? 'pay/single/' : np ? 'pay/next/' : brief ? 'brief/paid/' : 'premium/success/') + '?paymentKey=' + encodeURIComponent(r.tno) + '&orderId=' + encodeURIComponent(r.orderId) + '&amount=' + r.amount; title = '결제가 승인됐어요'; body = single ? '아래 단추를 누르면 결제한 건이 바로 전달돼요.' : '아래 단추를 누르면 리포트로 이어져요.'; }
     else { go = fail + encodeURIComponent(r.code || 'approve') + '&orderId=' + encodeURIComponent(id); title = '결제가 완료되지 않았어요'; body = str(r.err, 150); }
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1780,6 +1789,7 @@ function kcpCancel(b) {
   const rec = kcpRec(str(b.orderId, 40));
   if (!rec) throw new Error('승인된 KCP 결제를 찾지 못했어요.');
   const r = kcpCancelCore(rec, str(b.reason, 50) || '고객 요청 취소');
+  if (r.ok && (rec.kind === 'ad' || rec.kind === 'partner')) { const nx = npFind(rec.o); if (nx) { npSet(nx, '상태', NP_ST.cancel); npSet(nx, '환불금액', rec.amount); npSet(nx, '처리일', new Date()); npSet(nx, '메모', '운영자 전액 취소: ' + (str(b.reason, 50) || '고객 요청 취소')); } }   // next-20261209
   if (r.ok && rec.kind === 'single') { const sx = spFind(rec.o); if (sx) { spSet(sx, '상태', SP_ST.cancel); spSet(sx, '처리일', new Date()); spSet(sx, '메모', '운영자 취소: ' + (str(b.reason, 50) || '고객 요청 취소')); } }
   return r;
 }
@@ -1795,7 +1805,7 @@ function kcpCancelCore(rec, reason) {
   if (String(j.res_cd) !== '0000') return { ok: false, code: 'kcp_' + str(j.res_cd, 10), err: '취소되지 않았어요' + (j.res_msg ? ': ' + str(j.res_msg, 100) : '') + ' — 상점관리자에서 확인해 주세요.' };
   const sh = kcpSheet();
   sh.getRange(rec.row, KC['상태'] + 1).setValue('취소'); sh.getRange(rec.row, KC['취소시각'] + 1).setValue(new Date());
-  if (rec.kind === 'report') { const o = findRow(rec.o); if (o) setO(o.row, '환불상태', '환불완료'); }
+  if (rec.kind === 'report' || rec.kind === 'brief') { const o = findRow(rec.o); if (o) setO(o.row, '환불상태', '환불완료'); }   // next-20261209 브리핑도 같은 주문 시트
   return { ok: true, orderId: rec.o, tno: rec.tno };
 }
 function kcpDispatch(b) {
@@ -2055,6 +2065,495 @@ function spDispatch(b) {
   try {
     if (b.action === 'spConfirm') return spConfirm(b);               // 승인 대조는 잠금 밖, 제공(시트 쓰기)만 잠금 안
     return withLock(() => b.action === 'spOrder' ? spOrder(b) : b.action === 'spMine' ? spMine(b) : { ok: false, err: 'unknown' });
+  } catch (x) {
+    return { ok: false, err: String(x.message || x), code: x.code || '' };
+  }
+}
+
+/* =====================================================================
+   next-20261209 추가 상품 결제(광고·중개사 제휴·모닝 브리핑) 서버 연동 — 대표 2026-12-09 14:59 원문 지시(engine #258·#86):
+   "광고·중개사 제휴·모닝브리핑 결제 시스템은 ChatGPT도 직접 개발 … 3. ChatGPT와 광고 결제 화면, 서버 연동, 환불 시스템 개발을 분담하고 서로 검증해.
+    4. 500만원 이상 광고상품은 가격을 임의로 인하하거나 결제를 분할하지 말고 KCP의 허용 범위를 확인한 후 결정하자. 5. … 추가 상품 개발은 별도 브랜치에서 진행해."
+   분담: 화면(결제 화면·문구)·견적 모듈(tools/kcp-next-quote.js) = ChatGPT, 이 서버 연동·환불 = Claude. 브랜치 next/products 에서만(카드사 심사 끝날 때까지 main 리포트 3종 경로 변경 금지).
+   - 기본 꺼짐: NEXT_PRODUCTS_OPEN=false. 켜려면 이 값 + PAID_OPEN + KCP 정식 판매(KCP_LIVE_OPEN) 셋 다 — 카드사 심사 모드(KCP_REVIEW_OPEN)에서는 절대 안 열림(리포트만).
+   - 가격: 화면 가격표 assets/ad-prices.js 의 PRICE-CORE 를 아래 NP_AD 안에 글자 그대로 복사(tools/next-pay-server-test.js 가 두 곳이 같은지 검사).
+     npQuote 는 견적 모듈과 같은 계산(전 조합 일치 시험). 금액은 주문·결제창(kcpExpect)·승인 응답·완료 확인 네 번 서버가 다시 계산해 대조 — 화면 금액은 표시용.
+   - 500만 원(VAT 포함 결제 금액) 이상은 '심사 보류': 결제 요청을 만들지 않음(가격 인하·분할 없음). KCP 회신 뒤 대표가 결정.
+   - 광고·제휴(kind 'ad'·'partner'): 재고·계약·창립 자격·중개사 확인이 필요해 운영자가 확인 후 '결제 요청'(npOffer)을 만들고, 광고주·중개사는 받은 링크(요청번호+열쇠)로 결제.
+     한 요청 = 주문번호 하나 → 같은 요청은 한 번만 결제(중복 결제 방지). 요청은 7일 지나면 만료.
+   - 모닝 브리핑(kind 'brief'): 기존 구독 주문(briefOrder·briefConfirm, 리포트 주문 시트)을 그대로 쓰고 KCP 결제창만 연결(kcpExpect 'brief').
+   - 환불(npRefundQuote·npCancel, 운영자 전용): 제휴 = agent/ 환불 규정(시작 전 전액, 시작 뒤 이용일 × 30일 정가(VAT 포함) ÷ 30 공제 — ad-prices.js refundOf 그대로),
+     광고 = /ad/ 규정(결제 뒤 환불 없음 · 소재 검수 미통과 전액 · 운영자 판단 전액). 전액은 KCP 개인키 있으면 취소 API, 없으면 '취소대기'+운영자 메일(상점관리자에서 직접 — B안).
+     부분 취소는 KCP 부분취소 규격을 아직 공식 확인 못 해 항상 상점관리자 수동(B안) + 금액 안내.
+   ===================================================================== */
+const NEXT_PRODUCTS_OPEN = false;   // 추가 상품 결제 스위치(대표 결정 뒤) — 카드사 심사 끝나고 KCP 추가 상품 허용 회신 뒤에만
+const NP_AMOUNT_LIMIT = 5000000;    // VAT 포함 결제 금액이 이 값 이상이면 '심사 보류'(대표 12/9 4번 — KCP 허용 범위 확인 전)
+const NP_KINDS = { ad: 1, partner: 1, brief: 1 };
+const NP_ACTIONS = { npQuote: 1, npOffer: 1, npView: 1, npOrder: 1, npConfirm: 1, npRefundQuote: 1, npCancel: 1, npMarkCancelled: 1 };
+const SH_NP = '추가상품결제';
+const NPH = ['주문번호', '시각', '종류', '상품', '등급', '기간', '할인', '공급가', '금액', '상태', '받는분', '연락처', '열쇠', '시작일', '종료일', 'KCP거래번호', '승인시각', '확인', '환불금액', '처리일', '메모'];
+const NPC = Object.fromEntries(NPH.map((h, i) => [h, i]));
+const NP_ST = { req: '결제요청', wait: '결제대기', paid: '결제완료', fail: '승인실패', bad: '금액불일치', exp: '요청만료', cancel: '취소완료', cancelWait: '취소대기', partWait: '부분취소대기' };
+const NP_REQ_DAYS = 7;   // 결제 요청 링크 유효 기간(일)
+const NP_BRIEF = ['brief', 'brief_plus', 'brief_pro', 'brief_pro_plus'];
+const NP_COND_CHECK = { inventory_and_contract_verification: 'contract', founding_eligibility: 'founding', broker_verification: 'broker' };   // 견적 조건 → 운영자 확인 항목
+
+/* 화면 가격표(assets/ad-prices.js) PRICE-CORE 그대로 — 고치지 말고 화면 파일을 고친 뒤 복사(시험이 다르면 실패) */
+const NP_AD = (function () {
+/* PRICE-CORE:START ─────────────────────────────────────────────
+   ★ 단가·할인·집행 기준은 아래 PRICES 한 곳에서만 고치면 페이지 전체(상품 카드·단가표·기간 선택·패키지·집행 가이드)에 반영돼요.
+     모든 금액은 원 단위 숫자, VAT 별도. (tools/ad-test.js · tools/kcp-90days-test.js 가 이 구간을 떼어 계산을 검증해요)
+     weeks : 주 단위 상품 금액 {주 수: 금액}            — 분양 단지 광고·상단 배너·브리핑 지면. 8주·12주는 multiWeeks 할인
+     tiers : 월 단가 상품 [{label, month}]               — 기간표(period)를 따라 7일·14일·30일·60일·90일 금액 계산
+     text  : 금액 대신 그대로 보여 줄 문구(고정 요금)    — 지역 제휴 중개사
+     비어 있으면 '준비 중 · 판매 전'으로 보여요(카드사 심사: '가격 문의' 표시 금지).
+   ───────────────────────────────────────────────────────────── */
+const MAX_DAYS = 90;   // 한 번에 살 수 있는 가장 긴 이용 기간(일) — 결제 대행사 심사 기준
+const PRICES = {
+  bunyang:      { weeks: { 1: 300000, 2: 500000, 4: 900000 }, launchOff: 50 },   // 분양 단지 광고(목록 상단 카드·추천 현장) · launchOff = 창립 광고주 할인(%) — 8주·12주는 multiWeeks
+  /* 분양 프리미엄 — tiers[].month = 정가(30일), launch = 창립 광고주 런칭가(30일).
+     정가에는 기간표(period) 할인, 런칭가에는 기간 할인을 더하지 않아요(할인은 하나만) */
+  bunyang_pin:    { tiers: [{ label: '시·군·구 1곳', month: 1500000 }], launch: 490000 },                     // 지도 프리미엄 마커
+  bunyang_alert:  { tiers: [{ label: '시·군·구 1곳 · 사이트 알림', month: 600000 }], launch: 190000, per: { label: '카카오톡 1건(준비 중)', list: 300, launch: 150 } },
+  bunyang_lead:   { tiers: [{ label: '30일 정액(건수 제한 없음)', month: 1500000 }], launch: 490000, per: { label: '상담 신청 1건', list: 50000, launch: 20000 } },
+  bunyang_report: { once: { label: '현장 1곳 · 1회', list: 990000, launch: 290000 } },
+  pkg_found:      { tiers: [{ label: '', month: 4000000 }], launch: 1290000 },                                 // 창립 광고주 분양 패키지(마커+상단 카드+상담 정액+리포트)
+  bunyang_more: { perWeek: 200000 },                                         // 분양 광고 노출 화면 확장(청약·내 집 마련·갈아타기) — 준비 중, 1주당 추가
+  /* 지역 제휴 중개사(agent/ 페이지와 같게): 30일·90일 이용권, 90일은 30일 × 3에서 10% 할인.
+     창립 제휴(선착순 100곳)는 처음 90일만 30일 × 3에서 30% 할인 — 90일 10% 할인과 겹치지 않아요 */
+  agent:        { plans: [{ id: 'member', label: '소속 상담', month: 19000, d90: 51300, found90: 39900 }, { id: 'basic', label: '기본', month: 29000, d90: 78300, found90: 60900 }, { id: 'premium', label: '프리미엄', month: 49000, d90: 132300, found90: 102900 }],
+                  text: '30일 기본 29,000원 · 프리미엄 49,000원 (90일 10% 할인)', note: '90일 78,300원 · 132,300원 · 소속 공인중개사 상담 전용 30일 19,000원(90일 51,300원) · 창립 제휴는 처음 90일 30% 할인 · 자동 결제 없음' },
+  agent_top:    { soon: true, tiers: [{ label: '1등급 구', month: 150000 }, { label: '2등급 구', month: 90000 }, { label: '3등급 구', month: 50000 }] },   // 시·군·구 우선 노출 — 준비 중
+  native:       { tiers: [{ label: '전국', month: 500000 }, { label: '시·도', month: 300000 }, { label: '시·군·구', month: 150000 }] },  // 결과 하단 카드 — 바로 가능(광고 칸 assets/ad-slot.js, 지역 칸 region)
+  jeonse:       { tiers: [{ label: '전국 단독', month: 800000 }], note: '업종당 1구좌' },   // 체크리스트 스폰서(업종당 1구좌) — 바로 가능
+  pkg_bunyang:  { weeks: { 4: 1500000 } },                    // 패키지: 분양 집중(4주 묶음만)
+  pkg_local:    { tiers: [{ label: '', month: 200000 }] },     // 패키지: 지역 밀착
+  pkg_jeonse:   { tiers: [{ label: '', month: 1100000 }] },    // 패키지: 전월세 안심
+  period:       { w1: 30, w2: 55, m2: 5, m3: 10 },            // 7일·14일 = 30일 단가의 %, 60일·90일 = 할인 % (60일 = 30일 × 2 × 95%, 90일 = 30일 × 3 × 90%)
+  roundTo:      1000,                                          // 계산 금액은 천 원 단위 반올림
+  surcharge:    { region: 0, near: 20, service: 10, kind: 10 },  // 타겟팅 할증(%) — region 0 = 없음(지역 상품을 따로 둠)
+  brief_ad:     { text: '1주(7일) 25만 원 · 4주 80만 원', note: '구독자 1,000명까지 기준 · 1주(7일) 단위', weeks: { 1: 250000, 4: 800000 } },
+  /* 광고 칸(assets/ad-slot.js, docs/ad_slots.md) 상단 배너 — 1주부터(하루 단위 없음). 대표 승인 2026-11-21 */
+  home_top:     { weeks: { 1: 500000, 4: 1500000 } },          // 홈 상단 배너(가장 비싼 자리)
+  cat_top:      { weeks: { 1: 250000, 4: 800000 } },           // 카테고리 상단 배너(지도·순위·세금·빌라·전월세·갈아타기)
+  cat_top_bun:  { weeks: { 1: 280000, 4: 900000 } },           // 분양·청약 상단 배너
+  /* 광고 칸 카드 두 자리(docs/ad_slots.md 표 가격 그대로) — 30일 단가, 기간표(period) 똑같이 적용 */
+  list_card:    { tiers: [{ label: '시·도', month: 300000 }] },                                                            // 목록 사이 카드(순위·분양 목록 10번째 뒤)
+  end_card:     { tiers: [{ label: '전국', month: 500000 }, { label: '시·도', month: 300000 }, { label: '중개사 화면', month: 150000 }] },   // 페이지 끝 카드(홈·순위·세금·빌라·갈아타기·중개사 화면 맨 아래 · 브리핑 화면은 브리핑 지면 광고에 포함)
+  /* 주 단위 상품 묶음 할인(#86 대표 승인 2026-12-01): 4주 금액 × 묶음 수에서 할인. 8주(56일) = 4주 × 2 × 95%, 12주(84일) = 4주 × 3 × 90%.
+     12주가 가장 긴 기간이에요(13주 = 91일이라 팔지 않아요). 표의 금액이 정확히 나오도록 반올림하지 않아요 */
+  multiWeeks:   { keys: ['home_top', 'cat_top', 'cat_top_bun', 'brief_ad', 'bunyang'], 8: { mult: 2, off: 5 }, 12: { mult: 3, off: 10 } },
+  guide:        { minSpend: 0, minWeeks: 1, firstWeekOff: 50 }   // 최소 집행 금액(0 = 없음), 최소 기간(주), 첫 광고 첫 주 할인(%)
+};
+/* 고를 수 있는 기간 — 월 단가 상품은 7·14·30·60·90일, 주 단위 상품은 같은 칸에서 1·2·4·8·12주(wk) */
+const PERIODS = [
+  { id: 'w1', label: '7일', weeks: 1, days: 7, wk: 1 }, { id: 'w2', label: '14일', weeks: 2, days: 14, wk: 2 }, { id: 'm1', label: '30일', months: 1, days: 30, wk: 4 },
+  { id: 'm2', label: '60일', months: 2, days: 60, wk: 8 }, { id: 'm3', label: '90일', months: 3, days: 90, wk: 12 }
+];
+function rnd(n) { const u = PRICES.roundTo || 1; return Math.round(n / u) * u; }
+/* 450만 원 · 37.5만 원 · 6.75만 원 · 5,000원 · 1억 2,000만 원 */
+function man(n) {
+  n = Math.round(+n); if (!(n > 0)) return '0원';
+  if (n >= 1e8) { const e = Math.floor(n / 1e8), r = n % 1e8; return e + '억' + (r ? ' ' + man(r) : ' 원'); }
+  if (n >= 1e4 && n % 100 === 0) { const v = n / 1e4; return (Number.isInteger(v) ? v.toLocaleString('ko-KR') : String(+v.toFixed(2))) + '만 원'; }
+  return n.toLocaleString('ko-KR') + '원';
+}
+/* 할인율(%): 60일 5%, 90일 10%, 그 밖 0. 90일(3단위)을 넘는 기간은 팔지 않아요 */
+function rateOf(months) { const R = PRICES.period; return months === 3 ? R.m3 : months === 2 ? R.m2 : 0; }
+/* 월 단가 상품의 기간 금액 → { total, list(정가), off(할인액), rate, perMonth(30일 꼴), pct(7·14일: 30일 단가의 %), days } · 없는 기간은 null */
+function periodPrice(month, pid) {
+  const p = PERIODS.find(x => x.id === pid), R = PRICES.period;
+  if (!p || !(month > 0) || !(p.days <= MAX_DAYS)) return null;
+  if (p.weeks) { const pct = p.weeks === 1 ? R.w1 : R.w2; return { total: rnd(month * pct / 100), pct, weeks: p.weeks, months: 0, off: 0, rate: 0, days: p.days }; }
+  const list = month * p.months, rate = rateOf(p.months), total = rnd(list * (100 - rate) / 100);
+  return { total, list, off: list - total, rate, months: p.months, perMonth: Math.round(total / p.months), days: p.days };
+}
+/* 런칭가(창립 광고주): 7·14일은 같은 비율, 30·60·90일은 런칭가 × 30일 수 — 기간 할인을 더하지 않아요(할인은 하나만) */
+function launchPeriod(launch, pid) {
+  const p = PERIODS.find(x => x.id === pid);
+  if (!p || !(launch > 0)) return null;
+  if (p.weeks) return periodPrice(launch, pid);
+  const total = rnd(launch * p.months);
+  return { total, list: total, off: 0, rate: 0, months: p.months, perMonth: Math.round(total / p.months), days: p.days };
+}
+/* 주 단위 상품: 고른 기간 칸에 맞는 주 수(7일→1, 14일→2, 30일→4, 60일→8, 90일→12) */
+function weekKey(p, pid) { const x = PERIODS.find(q => q.id === pid); return x ? x.wk : 4; }
+function launchWeek(amount) { return rnd(amount * (100 - (PRICES.bunyang.launchOff || 0)) / 100); }
+/* 첫 광고 첫 주 할인 금액 */
+function firstWeekPrice(oneWeek) { return rnd(oneWeek * (100 - (PRICES.guide.firstWeekOff || 0)) / 100); }
+/* 첫 7일 광고 뒤 30·60·90일로 연장: 연장 기간은 첫 7일 시작일부터 세요(첫 7일 포함, 합계 최대 90일).
+   금액 = 그 기간 금액 − 첫 주 결제액. 7·14일이거나, 이미 쓴 날(usedDays, 기본 7)이 그 기간보다 길거나, 90일을 넘으면 null.
+   ★ 사용일은 0 이상의 정수(일)만, 첫 주 결제액은 0 이상의 정수(원)만 받아요 — 소수·음수·글자는 null(#86 ChatGPT 점검 12/8, 서버 kcpTermCheck 와 같은 규칙) */
+function extendPrice(month, pid, paidFirstWeek, usedDays) {
+  const q = periodPrice(month, pid), used = usedDays == null || usedDays === '' ? 7 : Number(usedDays), fw = Number(paidFirstWeek);
+  if (!q || !(q.months >= 1) || !Number.isInteger(used) || used < 0 || used >= q.days || q.days > MAX_DAYS) return null;
+  if (paidFirstWeek == null || paidFirstWeek === '' || !Number.isInteger(fw) || fw < 0) return null;
+  return Math.max(0, q.total - fw);
+}
+/* 주 단위 상품의 8주·12주 묶음 금액 → { total, list(할인 전 = 4주 × 묶음), off, rate, weeks, days } 또는 null(대상 아님) */
+function multiWeeksPrice(key, n) {
+  const L = PRICES.multiWeeks, p = PRICES[key], t = L && L[n];
+  if (!t || !p || !p.weeks || !p.weeks[4] || L.keys.indexOf(key) < 0) return null;
+  const list = p.weeks[4] * t.mult, total = Math.round(list * (100 - t.off) / 100);
+  return { total, list, off: list - total, rate: t.off, weeks: n, days: n * 7 };
+}
+function multiKeyOf(p) { const L = PRICES.multiWeeks; if (!L) return ''; for (const k of L.keys) if (PRICES[k] === p) return k; return ''; }
+/* 주 단위 상품 n주 금액: 정해진 주 수가 있으면 그 값, 8·12주는 묶음 할인, 4주 이하는 짧은 묶음을 더함(2주 = 1주×2). 12주(84일)를 넘거나 못 맞추면 null */
+function weeksPrice(p, n) {
+  if (!p || !p.weeks || !(n > 0) || n * 7 > MAX_DAYS) return null;
+  if (p.weeks[n]) return p.weeks[n];
+  { const k = multiKeyOf(p); if (k) { const q = multiWeeksPrice(k, n); if (q) return q.total; } }
+  if (n > 4) return null;
+  const ks = Object.keys(p.weeks).map(Number).sort((a, b) => b - a); let left = n, sum = 0;
+  for (const k of ks) while (left >= k) { sum += p.weeks[k]; left -= k; }
+  return left ? null : sum;
+}
+/* 창립 광고주 주 단위 금액: 4주 이하 = 그 금액의 50%, 8·12주 = 4주 × 묶음의 50%(묶음 할인과 겹치지 않음) */
+function launchWeeks(p, n) {
+  if (!p || !p.weeks || !(n > 0) || n * 7 > MAX_DAYS) return null;
+  if (n > 4) { const k = multiKeyOf(p), t = k && PRICES.multiWeeks[n]; return t ? launchWeek(p.weeks[4] * t.mult) : null; }
+  const a = weeksPrice(p, n); return a ? launchWeek(a) : null;
+}
+/* 월 단가 상품 n주 금액(광고 설계 도우미): 1주 = 7일, 2주 = 14일, 4주 = 30일, 8주 = 60일, 12주 = 90일 금액. 그 밖은 null.
+   ★ 월 단가 상품은 주가 아니라 '일'로 팔아요(4주 칸 = 30일 이용권). 화면·신청서에는 tierDays 로 실제 일수(30·60·90일)를 보여 줘요(#86 12/8 — '4주'로 쓰고 30일을 파는 불일치 제거) */
+const TIER_DAYS = { 1: 7, 2: 14, 4: 30, 8: 60, 12: 90 };
+function tierDays(n) { return TIER_DAYS[n] || null; }
+function tierWeeks(month, n) {
+  const pid = { 1: 'w1', 2: 'w2', 4: 'm1', 8: 'm2', 12: 'm3' }[n]; if (!pid) return null;
+  const q = periodPrice(month, pid); return q && q.total;
+}
+/* 상품별로 살 수 있는 이용 기간(일) — 주 단위 상품 1·2·4·8·12주(7·14·28·56·84일, 그 상품에 금액이 있는 주만), 30일 단가 상품 7·14·30·60·90일,
+   지역 제휴 중개사 30·90일. 기간 상품이 아니면(1회 금액·고정 문구) 빈 목록 */
+function allowedDays(key) {
+  const p = PRICES[key]; if (!p) return [];
+  if (key === 'agent') return [30, 90];
+  if (p.weeks) return [1, 2, 4, 8, 12].filter(n => weeksPrice(p, n) != null).map(n => n * 7);
+  if (p.tiers && p.tiers.length) return PERIODS.map(x => x.days).filter(d => d <= MAX_DAYS);
+  return [];
+}
+/* 중도 해지 일할 환불(지역 제휴 중개사 — agent/ 환불 규정): 이용한 날 × 30일 정가 ÷ 30 을 뺀 나머지(할인가로 냈어도 정가 기준, 0원 아래 없음, 원 단위 반올림).
+   노출 시작 전(usedDays 0)이면 전액. o = { paid, month(30일 정가), usedDays, days(산 기간) }
+   ★ 90일 제한은 '새로 파는' 상품 기준이에요. 그 전에 맺은 6개월·1년 계약(days 91~366)도 같은 일할 규칙으로 환불 권리를 그대로 지켜요(#86 12/8 — 예전엔 0원).
+     잘못된 값(소수 사용일·음수·글자·1년 초과 기간, 결제 금액·정가가 비었거나 글자·음수·소수)은 null — 0원으로 오해하지 않게(#86 12/8).
+     결제 금액이 정말 0원(무료 이용)이면 0원 */
+const LEGACY_MAX_DAYS = 366;
+function refundOf(o) {
+  o = o || {};
+  const num = v => (v == null || v === '' || typeof v === 'boolean') ? NaN : Number(v);
+  const paid = num(o.paid), usedN = o.usedDays == null ? 0 : num(o.usedDays), days = o.days == null ? 30 : num(o.days), month = o.month == null && usedN === 0 ? 0 : num(o.month);   // 시작 전 전액 환불은 정가 없이도 계산
+  if (!Number.isInteger(paid) || paid < 0 || !Number.isInteger(usedN) || usedN < 0 || !Number.isInteger(days) || days < 1 || days > LEGACY_MAX_DAYS) return null;
+  if (!Number.isFinite(month) || month < 0 || (usedN > 0 && paid > 0 && !(month > 0))) return null;   // 쓴 날이 있는데 정가가 없으면 계산 불가(예전엔 전액으로 잘못 계산)
+  if (!(paid > 0) || usedN >= days) return 0;
+  return Math.max(0, paid - Math.round(month * usedN / 30));
+}
+/* 이용 기간 끝나는 날(시작일 포함 days 일): '2026-12-01' + 90일 → '2027-02-28'. 없는 날짜(2/30·13월 등)는 고쳐 맞추지 않고 '' */
+function validYmd(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '')); if (!m) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? d : null;
+}
+function endDate(startYmd, days) {
+  const d0 = validYmd(startYmd); if (!d0 || !Number.isInteger(+days) || !(days >= 1) || days > MAX_DAYS) return '';
+  return new Date(d0.getTime() + (days - 1) * 86400000).toISOString().slice(0, 10);
+}
+/* 부가세 10% 더한 금액(원 단위 반올림) — 화면 가격은 모두 VAT 별도 */
+function withVat(n) { return Math.round((+n || 0) * 1.1); }
+/* 주문 확인(화면·서버 같은 규칙): o = { days, discounts: ['launch'|'first'|'found'|'period'], usedDays, prod(선택: PRICES 열쇠) }
+   → { ok } 또는 { ok:false, err } — 90일 초과·잘못된 기간(소수 포함)·소수 사용일·모르는 할인·할인 두 개 이상(같은 할인 두 번 포함)·상품에 없는 기간은 거절 */
+const DISCOUNTS = ['launch', 'first', 'found', 'period'];   // 창립 광고주 · 첫 광고 첫 주 50% · 창립 제휴 · 60·90일 기간 할인
+function checkOrder(o) {
+  o = o || {};
+  const d = Number(o.days);
+  if (o.days == null || o.days === '' || !Number.isInteger(d) || d < 1) return { ok: false, err: '이용 기간을 다시 골라 주세요.' };
+  if (d > MAX_DAYS) return { ok: false, err: '이용 기간은 한 번에 최대 90일까지예요.' };
+  const used = o.usedDays == null || o.usedDays === '' ? 0 : Number(o.usedDays);
+  if (!Number.isInteger(used) || used < 0) return { ok: false, err: '이미 이용한 날은 0 이상의 정수(일)로만 받아요.' };
+  if (used > 0 && used >= d) return { ok: false, err: '연장 기간은 이미 이용한 날을 포함해 세요(최대 90일).' };
+  if (o.discounts != null && !Array.isArray(o.discounts)) return { ok: false, err: '할인 정보를 다시 확인해 주세요.' };
+  const disc = (o.discounts || []).filter(x => x !== '' && x != null);
+  if (disc.some(x => DISCOUNTS.indexOf(x) < 0)) return { ok: false, err: '알 수 없는 할인이에요. 할인 종류를 다시 확인해 주세요.' };
+  if (disc.length > 1) return { ok: false, err: '할인은 한 가지만 적용돼요.' };
+  if (o.prod != null) {
+    const al = allowedDays(o.prod);
+    if (!al.length) return { ok: false, err: '이 상품은 기간을 골라 사는 상품이 아니에요.' };
+    if (al.indexOf(d) < 0) return { ok: false, err: '이 상품은 ' + al.join('·') + '일 중에서 골라 주세요.' };
+  }
+  return { ok: true };
+}
+/* 광고 문의 희망 기간 ↔ 관심 상품(화면 /ad/ 문의 폼·서버 adInquiry AQ_TERM 같은 규칙, #86 12/8):
+   주 단위 상품(분양 단지 광고·브리핑 지면·홈/카테고리 상단 배너)은 1·2·4·8·12주, 30일 단가 상품(결과 아래·목록 사이·페이지 끝 카드·체크리스트 스폰서·분양 프리미엄)은 7·14·30·60·90일,
+   지역 제휴 중개사는 30·90일. 한 종류만 고르면 그 종류의 기간만 받고, 여러 종류를 섞으면 어느 한 상품의 기간이면 받아요(자리별 기간은 상담 때 확정). '미정·협의'·빈 값은 언제나 받음 */
+const INQ_TERM = {
+  week: { prods: ['bunyang', 'brief_ad', 'home_top', 'cat_top'], periods: ['1주(7일)', '2주(14일)', '4주(28일)', '8주(56일)', '12주(84일)'], txt: '1·2·4·8·12주' },
+  day: { prods: ['native', 'list_card', 'end_card', 'jeonse', 'bunyang_pro'], periods: ['1주(7일)', '2주(14일)', '30일', '60일', '90일'], txt: '7·14·30·60·90일' },
+  agent: { prods: ['agent'], periods: ['30일', '90일'], txt: '30·90일' }
+};
+function inquiryTermCheck(products, period) {
+  period = String(period || '');
+  if (!period || period === '미정·협의') return { ok: true };
+  const kinds = Object.keys(INQ_TERM).filter(k => (products || []).some(p => INQ_TERM[k].prods.indexOf(p) >= 0));
+  if (!kinds.length) return { ok: true };
+  if (kinds.some(k => INQ_TERM[k].periods.indexOf(period) >= 0)) return { ok: true };
+  return { ok: false, err: '고르신 상품은 ' + kinds.map(k => INQ_TERM[k].txt).join(' 또는 ') + ' 중에서 기간을 골라 주세요(희망 기간 ' + period + '는 이 상품에 없어요).' };
+}
+/* PRICE-CORE:END */
+return { PRICES, PERIODS, MAX_DAYS, periodPrice, launchPeriod, weeksPrice, launchWeeks, checkOrder, refundOf, endDate, validYmd, withVat, DISCOUNTS };
+})();
+
+function npOn() { return NEXT_PRODUCTS_OPEN && PAID_OPEN && kcpMode() === 'live'; }
+function npErr(msg, code) { const e = new Error(msg); e.code = code || ''; return e; }
+function npInt(n) { return Number.isSafeInteger(n) && n > 0; }
+function npHold(g) { return Number.isSafeInteger(g) && g >= NP_AMOUNT_LIMIT; }
+/** 견적(tools/kcp-next-quote.js 와 같은 계산) — { id, days, net(공급가, 브리핑은 null), gross(결제 금액), conditions, amountHold } 또는 null */
+function npQuoteOf(q) {
+  const A = NP_AD;
+  if (!q || !npInt(q.days) || q.days > 90 || typeof q.id !== 'string' || (q.discounts !== undefined && !Array.isArray(q.discounts))) return null;
+  const ds = q.discounts || [], d = ds[0], id = q.id, conditions = [];
+  if (ds.length > 1 || ds.some(x => A.DISCOUNTS.indexOf(x) < 0)) return null;
+  let net, gross;
+  if (NP_BRIEF.indexOf(id) >= 0) {
+    if (q.days !== 30 || ds.length || q.tier !== undefined) return null;
+    const P = BRIEF_PRICE[id];
+    if (!P || !P.show || !npInt(P.amount)) return null;
+    gross = P.amount; net = null;
+    if (P.broker) conditions.push('broker_verification');
+  } else {
+    if (!Object.prototype.hasOwnProperty.call(A.PRICES, id)) return null;
+    const p = A.PRICES[id];
+    if (!A.checkOrder({ prod: id, days: q.days, discounts: ds }).ok) return null;
+    if (id === 'agent') {
+      const t = p.plans.find(x => x.id === q.tier);
+      if (!t || (d && ['found', 'period'].indexOf(d) < 0) || (d && q.days !== 90)) return null;
+      net = q.days === 30 ? t.month : d === 'found' ? t.found90 : t.d90;
+      conditions.push('broker_verification');
+      if (d === 'found') conditions.push('founding_eligibility');
+    } else if (p.weeks) {
+      if (q.tier !== undefined || (d && ['period', 'launch'].indexOf(d) < 0)) return null;
+      if (d === 'period' && [56, 84].indexOf(q.days) < 0) return null;
+      if (d === 'launch' && id !== 'bunyang') return null;
+      net = d === 'launch' ? A.launchWeeks(p, q.days / 7) : A.weeksPrice(p, q.days / 7);
+      if (d === 'launch') conditions.push('founding_eligibility');
+    } else if (p.tiers) {
+      if (!Number.isInteger(q.tier) || q.tier < 0 || q.tier >= p.tiers.length) return null;
+      const t = p.tiers[q.tier], pid = A.PERIODS.find(x => x.days === q.days).id;
+      if (d && ['period', 'launch'].indexOf(d) < 0) return null;
+      if (d === 'period' && [60, 90].indexOf(q.days) < 0) return null;
+      if (d === 'launch' && !npInt(p.launch)) return null;
+      const a = d === 'launch' ? A.launchPeriod(p.launch, pid) : A.periodPrice(t.month, pid);
+      net = a && a.total;
+      if (d === 'launch') conditions.push('founding_eligibility');
+    } else return null;
+    if (!npInt(net)) return null;
+    gross = A.withVat(net);
+    if (p.soon) conditions.push('not_on_sale');
+    if (id !== 'agent') conditions.push('inventory_and_contract_verification');
+  }
+  if (!npInt(gross)) return null;
+  const hold = npHold(gross);
+  if (hold) conditions.push('kcp_amount_limit_review');
+  return { id: id, days: q.days, net: net, gross: gross, conditions: conditions, amountHold: hold };
+}
+function npKindOf(id) { return NP_BRIEF.indexOf(id) >= 0 ? 'brief' : id === 'agent' ? 'partner' : 'ad'; }
+function npLabel(id, tier) {
+  const L = { agent: '지역 제휴 중개사', native: '결과 하단 카드', jeonse: '체크리스트 스폰서', list_card: '목록 사이 카드', end_card: '페이지 끝 카드', home_top: '홈 상단 배너', cat_top: '카테고리 상단 배너', cat_top_bun: '분양·청약 상단 배너',
+    brief_ad: '브리핑 지면 광고', bunyang: '분양 단지 광고', bunyang_pin: '분양 지도 프리미엄 마커', bunyang_alert: '분양 알림', bunyang_lead: '분양 상담 연결 정액', pkg_found: '창립 광고주 분양 패키지', pkg_bunyang: '분양 집중 패키지', pkg_local: '지역 밀착 패키지', pkg_jeonse: '전월세 안심 패키지', agent_top: '시·군·구 우선 노출' };
+  const p = NP_AD.PRICES[id] || {};
+  const t = id === 'agent' ? ((p.plans || []).find(x => x.id === tier) || {}).label : p.tiers && p.tiers[tier] ? p.tiers[tier].label : '';
+  return (L[id] || id) + (t ? ' · ' + t : '');
+}
+/** 행의 저장값으로 견적을 다시 계산 */
+function npTierOf(r) { const t = String(r[NPC['등급']] == null ? '' : r[NPC['등급']]); return t === '' ? undefined : /^\d+$/.test(t) ? Number(t) : t; }
+function npRowQuote(r) {
+  const disc = String(r[NPC['할인']] || '');
+  return npQuoteOf({ id: String(r[NPC['상품']]), days: Number(r[NPC['기간']]), tier: npTierOf(r), discounts: disc ? [disc] : [] });
+}
+function npSheet() { return uSheet(SH_NP, NPH); }
+function npRows() { const sh = book().getSheetByName(SH_NP); if (!sh) return []; const v = sh.getDataRange().getValues(), o = []; for (let i = 1; i < v.length; i++) if (v[i][0]) o.push({ row: i + 1, r: v[i] }); return o; }
+function npFind(id) { id = String(id || ''); return /^JDJ\d{6}-[0-9A-F]{10}$/.test(id) ? npRows().find(x => String(x.r[NPC['주문번호']]) === id) || null : null; }
+function npSet(x, h, v) { npSheet().getRange(x.row, NPC[h] + 1).setValue(typeof v === 'string' ? cellSafe(v) : v); x.r[NPC[h]] = v; }
+function npMail(subject, body) { try { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '[집예보 추가 상품 결제] ' + subject, body: body }); } catch (e) {} }
+/** 결제 요청 링크 확인(요청번호 + 열쇠) — 실패 이유는 구분하지 않음 */
+function npAuth(b) {
+  const x = npFind(b.r), t = str(b.t, 100);
+  if (!x || t.length < 32 || !safeEq(String(x.r[NPC['열쇠']]), hashOf('np|' + t))) throw npErr('결제 요청을 확인할 수 없어요. 받은 링크를 다시 확인해 주세요.', 'auth');
+  return x;
+}
+function npExpired(x) { const at = x.r[NPC['시각']], ms = at instanceof Date ? at.getTime() : Date.parse(at); return !(ms > 0) || Date.now() - ms > NP_REQ_DAYS * 86400000; }
+
+/* ---------- 견적(누구나 — 계산만, 결제 없음) ---------- */
+function npQuote(b) {
+  const q = npQuoteOf({ id: str(b.id, 30), days: Number(b.days), tier: b.tier, discounts: b.discounts });
+  if (!q) return { ok: false, code: 'field', err: '고른 상품·기간·할인 조합을 다시 확인해 주세요.' };
+  return { ok: true, quote: Object.assign({}, q, { kind: npKindOf(q.id), label: npLabel(q.id, b.tier), vat: q.net == null ? null : q.gross - q.net }), payable: npOn() && !q.amountHold && q.conditions.indexOf('not_on_sale') < 0, paymentAllowed: false };
+}
+
+/* ---------- 운영자: 결제 요청 만들기(광고·제휴) ---------- */
+function npOffer(b) {
+  if (!csIsAdmin(b)) throw npErr('운영자만 결제 요청을 만들 수 있어요.', 'admin');
+  if (!NEXT_PRODUCTS_OPEN) throw npErr('추가 상품 결제는 아직 열리지 않았어요(NEXT_PRODUCTS_OPEN).', 'closed');
+  const id = str(b.id, 30), tier = b.tier, disc = Array.isArray(b.discounts) ? b.discounts : [];
+  const q = npQuoteOf({ id: id, days: Number(b.days), tier: tier, discounts: disc });
+  if (!q) throw npErr('상품·기간·등급·할인 조합이 가격표에 없어요.', 'field');
+  const kind = npKindOf(id);
+  if (kind === 'brief') throw npErr('모닝 브리핑은 구독 화면에서 바로 결제해요(결제 요청 대상 아님).', 'field');
+  if (q.amountHold) throw npErr('결제 금액이 ' + q.gross.toLocaleString('ko-KR') + '원(VAT 포함)으로 500만 원 이상이라 지금은 결제 요청을 만들 수 없어요. NHN KCP 허용 범위 회신 뒤 대표가 결정해요(가격 인하·나눠 결제 없음).', 'amount_hold');
+  if (q.conditions.indexOf('not_on_sale') >= 0) throw npErr('아직 판매하지 않는 상품이에요.', 'not_on_sale');
+  const ck = b.checks || {}, miss = q.conditions.filter(c => NP_COND_CHECK[c] && ck[NP_COND_CHECK[c]] !== true);
+  if (miss.length) throw npErr('결제 요청 전에 확인할 것이 남았어요: ' + miss.map(c => ({ contract: '자리(재고)·계약 확인', founding: '창립 자격 확인', broker: '중개사무소 등록 확인' })[NP_COND_CHECK[c]]).join(', '), 'checks');
+  const start = str(b.start, 10), today = ymd(new Date());
+  if (start && (!NP_AD.validYmd(start) || start < today)) throw npErr('시작일을 오늘 이후 날짜(YYYY-MM-DD)로 넣어 주세요.', 'field');
+  const buyer = str(b.buyer, 60), contact = str(b.contact, 100);
+  if (!buyer) throw npErr('받는 분(업체·중개사무소 이름)을 넣어 주세요.', 'field');
+  const oid = newOrderId(), t = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''), r = [];
+  r[NPC['주문번호']] = oid; r[NPC['시각']] = new Date(); r[NPC['종류']] = kind; r[NPC['상품']] = id; r[NPC['등급']] = tier === undefined || tier === null ? '' : String(tier);
+  r[NPC['기간']] = q.days; r[NPC['할인']] = disc[0] || ''; r[NPC['공급가']] = q.net; r[NPC['금액']] = q.gross; r[NPC['상태']] = NP_ST.req;
+  r[NPC['받는분']] = cellSafe(buyer); r[NPC['연락처']] = cellSafe(contact); r[NPC['열쇠']] = hashOf('np|' + t); r[NPC['시작일']] = start; r[NPC['종료일']] = start ? NP_AD.endDate(start, q.days) : '';
+  r[NPC['확인']] = JSON.stringify(Object.keys(ck).filter(k => ck[k] === true)); r[NPC['메모']] = cellSafe(str(b.memo, 200));
+  npSheet().appendRow(NPH.map((h, i) => r[i] === undefined ? '' : r[i]));
+  return { ok: true, orderId: oid, amount: q.gross, net: q.net, label: npLabel(id, tier), days: q.days, link: WEB_ROOT + 'pay/next/?r=' + encodeURIComponent(oid) + '&t=' + t, expires: NP_REQ_DAYS };
+}
+function npPublic(x) {
+  const r = x.r, st = String(r[NPC['상태']]);
+  return { orderId: String(r[NPC['주문번호']]), kind: String(r[NPC['종류']]), product: String(r[NPC['상품']]), label: npLabel(String(r[NPC['상품']]), npTierOf(r)),
+    days: Number(r[NPC['기간']]), net: r[NPC['공급가']] === '' || r[NPC['공급가']] == null ? null : Number(r[NPC['공급가']]), amount: Number(r[NPC['금액']]), status: st,
+    paid: st === NP_ST.paid, start: String(r[NPC['시작일']] || ''), end: String(r[NPC['종료일']] || ''), buyer: String(r[NPC['받는분']] || ''), expired: (st === NP_ST.req || st === NP_ST.wait) && npExpired(x) };
+}
+/* ---------- 받는 분: 결제 요청 보기·주문(결제창 열기 전) ---------- */
+function npView(b) { return Object.assign({ ok: true, open: npOn() }, npPublic(npAuth(b))); }
+function npOrder(b) {
+  if (!npOn()) throw npErr('추가 상품 결제는 아직 열리지 않았어요. 결제는 진행되지 않았어요.', 'closed');
+  if (b.agree !== true) throw npErr('이용 기간·환불 안내를 확인해 주세요.', 'field');
+  const x = npAuth(b), st = String(x.r[NPC['상태']]);
+  if (st === NP_ST.paid) throw npErr('이미 결제한 요청이에요. 같은 요청은 다시 결제되지 않아요.', 'dup');
+  if (st !== NP_ST.req && st !== NP_ST.wait && st !== NP_ST.fail) throw npErr('결제할 수 없는 요청 상태예요: ' + st, 'state');
+  if (npExpired(x)) { npSet(x, '상태', NP_ST.exp); throw npErr('결제 요청 기간(' + NP_REQ_DAYS + '일)이 지났어요. 운영자에게 새 요청을 받아 주세요.', 'expired'); }
+  const q = npRowQuote(x.r);
+  if (!q || q.gross !== Number(x.r[NPC['금액']])) { npSet(x, '상태', NP_ST.bad); npSet(x, '메모', '가격표와 요청 금액이 달라 결제 막음'); throw npErr('가격표와 금액이 달라 결제할 수 없어요. 운영자가 확인해 드려요.', 'amount'); }
+  if (q.amountHold) throw npErr('500만 원 이상 상품은 지금 결제할 수 없어요(심사 보류).', 'amount_hold');
+  const rec = kcpRec(String(x.r[NPC['주문번호']]));
+  if (rec) return { ok: true, again: true, paid: true, paymentKey: rec.tno, orderId: String(x.r[NPC['주문번호']]), amount: q.gross, orderName: (SITE_NAME + ' ' + npLabel(q.id, npTierOf(x.r))).slice(0, 100) };   // 승인됐는데 완료 화면을 못 거친 주문
+  if (st !== NP_ST.wait) npSet(x, '상태', NP_ST.wait);
+  return { ok: true, orderId: String(x.r[NPC['주문번호']]), amount: q.gross, orderName: (SITE_NAME + ' ' + npLabel(q.id, npTierOf(x.r))).slice(0, 100) };
+}
+/* KCP 결제창 기대값(kcpExpect 'ad'·'partner') — 금액은 가격표로 다시 계산해 요청 금액과 같아야 */
+function npExpect(kind, orderId) {
+  if (!npOn()) return null;
+  const x = npFind(orderId); if (!x || String(x.r[NPC['종류']]) !== kind) return null;
+  const q = npRowQuote(x.r);
+  if (!q || q.amountHold || q.gross !== Number(x.r[NPC['금액']]) || npExpired(x) && String(x.r[NPC['상태']]) !== NP_ST.paid) return null;
+  kcpTermCheck({ days: q.days });
+  const st = String(x.r[NPC['상태']]);
+  return { kind: kind, orderId: String(x.r[NPC['주문번호']]), amount: q.gross, name: (SITE_NAME + ' ' + npLabel(q.id, npTierOf(x.r))).slice(0, 100),
+    status: st === NP_ST.wait ? ST.wait : st === NP_ST.fail ? ST.fail : st, row: x.row };
+}
+/* KCP 결제창 기대값(kcpExpect 'brief') — 기존 구독 주문(리포트 주문 시트) 그대로, 요금제 가격 = 주문 금액 */
+function npBriefExpect(orderId) {
+  if (!npOn()) return null;
+  const o = findRow(orderId); if (!o) return null;
+  const pk = bProdKey(o.r[OC['상품']]), P = BRIEF_PRICE[pk];
+  if (!P || !P.show || Number(o.r[OC['금액']]) !== P.amount) return null;
+  kcpTermCheck({ days: P.days });
+  return { kind: 'brief', orderId: String(o.r[OC['주문번호']]), amount: P.amount, name: ('집예보 ' + P.name).slice(0, 100), status: String(o.r[OC['상태']]), row: o.row };
+}
+/* ---------- 결제 확인(완료 화면) ---------- */
+function npConfirm(b) {
+  const paymentKey = str(b.paymentKey, 200), amount = Number(b.amount);
+  if (!paymentKey || !/^[A-Za-z0-9_\-=.]+$/.test(paymentKey)) throw npErr('결제 정보가 올바르지 않아요.', 'field');
+  const x0 = npAuth(b);
+  if (String(x0.r[NPC['주문번호']]) !== str(b.orderId, 40)) throw npErr('주문 정보가 결제 요청과 달라요.', 'field');
+  if (String(x0.r[NPC['상태']]) === NP_ST.paid) {
+    if (!safeEq(String(x0.r[NPC['KCP거래번호']]), paymentKey)) throw npErr('이미 처리된 주문이에요.', 'dup');
+    return Object.assign({ ok: true, again: true }, npPublic(x0));
+  }
+  const ex = npExpect(String(x0.r[NPC['종류']]), String(x0.r[NPC['주문번호']]));
+  if (!ex || amount !== ex.amount || amount !== Number(x0.r[NPC['금액']])) {
+    withLock(() => { npSet(x0, '상태', NP_ST.bad); npSet(x0, '메모', '요청 금액 ' + amount + ' / 주문 금액 ' + x0.r[NPC['금액']]); });
+    throw npErr('결제 금액이 주문 금액과 달라 승인하지 않았어요. 결제는 진행되지 않았어요.', 'amount');
+  }
+  const res = pgCall('confirm', { paymentKey: paymentKey, orderId: ex.orderId, amount: amount }, 'confirm-' + ex.orderId), j = res.j || {};
+  return withLock(() => {
+    const x = npFind(ex.orderId);
+    if (String(x.r[NPC['상태']]) === NP_ST.paid) return Object.assign({ ok: true, again: true }, npPublic(x));
+    if (res.code !== 200 || j.status !== 'DONE') { npSet(x, '상태', NP_ST.fail); npSet(x, '메모', str((j.code || j.status || '') + ' ' + (j.message || ''), 200)); return { ok: false, code: str(j.code || j.status, 60), err: str(j.message, 200) || '결제가 완료되지 않았어요.' }; }
+    if (String(j.orderId) !== ex.orderId || Number(j.totalAmount) !== ex.amount) {
+      npSet(x, '상태', NP_ST.bad); npSet(x, '메모', '승인 응답 금액/주문번호 불일치 — NHN KCP 상점관리자에서 확인·취소 필요');
+      throw npErr('결제 확인 중 문제가 생겼어요. 운영자가 확인 후 연락드리거나 취소해 드려요.', 'amount');
+    }
+    const today = ymd(new Date()), start = String(x.r[NPC['시작일']] || '') > today ? String(x.r[NPC['시작일']]) : today;
+    npSet(x, 'KCP거래번호', paymentKey); npSet(x, '승인시각', new Date()); npSet(x, '상태', NP_ST.paid);
+    npSet(x, '시작일', start); npSet(x, '종료일', NP_AD.endDate(start, Number(x.r[NPC['기간']])));
+    npMail('결제 완료 ' + ex.orderId, '주문 ' + ex.orderId + ' · ' + ex.name + ' · ' + ex.amount.toLocaleString('ko-KR') + '원(VAT 포함)\n받는 분 ' + x.r[NPC['받는분']] + ' · 기간 ' + start + ' ~ ' + x.r[NPC['종료일']] + '\nKCP 거래번호 ' + paymentKey + '\n' + (String(x.r[NPC['종류']]) === 'ad' ? '광고 소재 검수·노출 시작을 준비해 주세요.' : '제휴 중개사 이용 기간을 시작해 주세요.'));
+    return Object.assign({ ok: true, again: false }, npPublic(x));
+  });
+}
+
+/* ---------- 환불(운영자 전용) ---------- */
+/** 환불 금액 계산 — o = { usedDays, reason } · 제휴: refundOf(시작 전 전액, 이용일 × 30일 정가(VAT 포함) ÷ 30 공제) · 광고: 소재 검수 미통과·운영자 판단만 전액, 그 밖 0(노출 기간 연장으로 보상) */
+const NP_AD_REFUND = { review_fail: '소재 검수 미통과 — 전액', operator_full: '운영자 판단 — 전액' };
+function npRefundAmount(x, o) {
+  o = o || {};
+  const r = x.r, kind = String(r[NPC['종류']]), paid = Number(r[NPC['금액']]), days = Number(r[NPC['기간']]);
+  if (String(r[NPC['상태']]) !== NP_ST.paid) return { ok: false, err: '결제 완료 주문만 환불할 수 있어요(지금 ' + r[NPC['상태']] + ').' };
+  const used = o.usedDays == null || o.usedDays === '' ? 0 : Number(o.usedDays);
+  if (!Number.isInteger(used) || used < 0) return { ok: false, err: '이용한 날은 0 이상의 정수(일)로 넣어 주세요.' };
+  if (kind === 'partner') {
+    const plan = (NP_AD.PRICES.agent.plans || []).find(p => p.id === String(r[NPC['등급']]));
+    if (!plan) return { ok: false, err: '제휴 등급을 찾지 못했어요.' };
+    const refund = NP_AD.refundOf({ paid: paid, month: NP_AD.withVat(plan.month), usedDays: used, days: days });
+    if (refund == null) return { ok: false, err: '환불 금액을 계산할 수 없어요. 값을 확인해 주세요.' };
+    return { ok: true, refund: refund, paid: paid, full: refund === paid, rule: used === 0 ? '노출 시작 전 — 전액' : '이용 ' + used + '일 × 30일 정가 ' + NP_AD.withVat(plan.month).toLocaleString('ko-KR') + '원(VAT 포함) ÷ 30 공제' };
+  }
+  if (kind === 'ad') {
+    const why = NP_AD_REFUND[String(o.reason || '')];
+    if (!why) return { ok: true, refund: 0, paid: paid, full: false, rule: '광고 환불 규정 — 결제 뒤 취소·중도 해지 환불 없음(집예보 오류는 노출 기간 연장)' };
+    return { ok: true, refund: paid, paid: paid, full: true, rule: why };
+  }
+  return { ok: false, err: '환불할 수 없는 종류예요.' };
+}
+function npRefundQuote(b) {
+  if (!csIsAdmin(b)) throw npErr('운영자만 쓸 수 있어요.', 'admin');
+  const x = npFind(b.orderId); if (!x) throw npErr('주문을 찾지 못했어요.', 'none');
+  return Object.assign({ orderId: String(x.r[NPC['주문번호']]) }, npRefundAmount(x, { usedDays: b.usedDays, reason: b.reason }));
+}
+/** 운영자 취소 — 계산한 환불 금액과 운영자가 화면에서 본 금액(b.expect)이 같아야 진행. 전액: KCP 취소 API(개인키) 또는 상점관리자 수동, 부분: 상점관리자 수동(B안) */
+function npCancel(b) {
+  if (!csIsAdmin(b)) throw npErr('운영자만 쓸 수 있어요.', 'admin');
+  const x = npFind(b.orderId); if (!x) throw npErr('주문을 찾지 못했어요.', 'none');
+  const c = npRefundAmount(x, { usedDays: b.usedDays, reason: b.reason });
+  if (!c.ok) return c;
+  if (!(c.refund > 0)) return { ok: false, code: 'no_refund', refund: 0, err: '환불 금액이 0원이에요: ' + c.rule };
+  if (Number(b.expect) !== c.refund) return { ok: false, code: 'expect', refund: c.refund, err: '확인한 금액(' + b.expect + ')과 계산한 환불 금액(' + c.refund + ')이 달라요. 다시 확인해 주세요.' };
+  const id = String(x.r[NPC['주문번호']]), rec = kcpRec(id), why = str(b.memo, 50) || c.rule;
+  if (!rec) return { ok: false, code: 'no_rec', err: '승인된 KCP 결제 기록을 찾지 못했어요.' };
+  npSet(x, '환불금액', c.refund); npSet(x, '처리일', new Date());
+  if (c.full) {
+    let r = { ok: false, code: 'manual' };
+    try { r = kcpCancelCore(rec, why); } catch (e) { r = { ok: false, code: 'error', err: String(e.message || e) }; }
+    if (r.ok) { npSet(x, '상태', NP_ST.cancel); npSet(x, '메모', '전액 취소: ' + why); return { ok: true, refund: c.refund, full: true, cancelled: true }; }
+    npSet(x, '상태', NP_ST.cancelWait); npSet(x, '메모', '취소 대기(' + (r.code || '') + '): ' + why);
+    npMail('전액 취소 필요 ' + id, '주문 ' + id + ' · ' + c.refund.toLocaleString('ko-KR') + '원 전액 · KCP 거래번호 ' + rec.tno + '\n이유: ' + why + '\nNHN KCP 상점관리자에서 이 거래를 전액 취소해 주세요(자동 취소 ' + (r.code === 'no_key' ? '개인키 없음' : '실패') + ').');
+    return { ok: true, refund: c.refund, full: true, cancelled: false, manual: true, tno: rec.tno };
+  }
+  npSet(x, '상태', NP_ST.partWait); npSet(x, '메모', '부분 취소 대기 ' + c.refund + '원: ' + c.rule);
+  npMail('부분 취소 필요 ' + id, '주문 ' + id + ' · 결제 ' + c.paid.toLocaleString('ko-KR') + '원 중 ' + c.refund.toLocaleString('ko-KR') + '원 부분 취소 · KCP 거래번호 ' + rec.tno + '\n계산: ' + c.rule + '\nNHN KCP 상점관리자에서 이 거래를 ' + c.refund.toLocaleString('ko-KR') + '원 부분 취소해 주세요.');
+  return { ok: true, refund: c.refund, full: false, cancelled: false, manual: true, tno: rec.tno };
+}
+/** 상점관리자에서 직접 취소한 뒤 운영자가 '취소 완료'로 표시 — 주문 상태만 맞춤(돈은 상점관리자에서 이미 처리) */
+function npMarkCancelled(b) {
+  if (!csIsAdmin(b)) throw npErr('운영자만 쓸 수 있어요.', 'admin');
+  const x = npFind(b.orderId); if (!x) throw npErr('주문을 찾지 못했어요.', 'none');
+  const st = String(x.r[NPC['상태']]);
+  if (st !== NP_ST.cancelWait && st !== NP_ST.partWait) throw npErr('취소 대기 주문만 완료로 바꿀 수 있어요.', 'state');
+  npSet(x, '상태', NP_ST.cancel); npSet(x, '처리일', new Date()); npSet(x, '메모', String(x.r[NPC['메모']] || '') + ' → 상점관리자 취소 확인');
+  if (st === NP_ST.cancelWait) { const rec = kcpRec(String(x.r[NPC['주문번호']])); if (rec) { const sh = kcpSheet(); sh.getRange(rec.row, KC['상태'] + 1).setValue('취소'); sh.getRange(rec.row, KC['취소시각'] + 1).setValue(new Date()); } }
+  return { ok: true, orderId: String(x.r[NPC['주문번호']]), status: NP_ST.cancel };
+}
+function npDispatch(b) {
+  try {
+    if (b.action === 'npQuote') return npQuote(b);
+    if (b.action === 'npView') return npView(b);
+    if (b.action === 'npConfirm') return npConfirm(b);     // 승인 대조는 잠금 밖, 기록만 잠금 안
+    return withLock(() => b.action === 'npOffer' ? npOffer(b) : b.action === 'npOrder' ? npOrder(b) : b.action === 'npRefundQuote' ? npRefundQuote(b) : b.action === 'npCancel' ? npCancel(b) : b.action === 'npMarkCancelled' ? npMarkCancelled(b) : { ok: false, err: 'unknown' });
   } catch (x) {
     return { ok: false, err: String(x.message || x), code: x.code || '' };
   }

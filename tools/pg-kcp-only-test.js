@@ -62,7 +62,7 @@ check('③ 서버 맨 위 요약에 v90 결제대행사 NHN KCP', /백엔드 \((
   check('③ pgCall: 외부 호출 없이 PG_NOT_READY', ctx.r1 && ctx.r1.code !== 200 && ctx.r1.j.code === 'PG_NOT_READY' && !fetched.length, ctx.r1);
   check('③ pgBill: 외부 호출 없이 자동결제 미제공', ctx.r2 && ctx.r2.code !== 200 && ctx.r2.j.code === 'PG_NO_BILLING' && !fetched.length, ctx.r2);
 }
-check('③ 승인 흐름 7곳 모두 pgCall 로(v94 단건 결제 spConfirm 포함)', (GS.match(/pgCall\('confirm'/g) || []).length === 7);
+check('③ 승인 흐름 8곳 모두 pgCall 로(v94 단건 결제 spConfirm · next-20261209 추가 상품 npConfirm 포함)', (GS.match(/pgCall\('confirm'/g) || []).length === 8);
 
 /* ④ 잠금 그대로 */
 check('④ 서버 PAID_OPEN=false · BILLING_OPEN=false, 화면 PAID_OPEN·BILLING_OPEN=false', /^const PAID_OPEN = false;/m.test(GS) && /^const BILLING_OPEN = false;/m.test(GS) && /PAID_OPEN:\s*false/.test(read('assets/config.js')) && /BILLING_OPEN:\s*false/.test(read('assets/config.js')));

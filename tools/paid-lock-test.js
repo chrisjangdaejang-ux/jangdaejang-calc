@@ -30,7 +30,7 @@ check('서버: 지금은 판매 잠금(PAID_OPEN=false)', T.PAID_OPEN === false)
 check('서버: 안내 문구', T.PAID_CLOSED_MSG === MSG, T.PAID_CLOSED_MSG);
 
 /* 1) 돈을 받는 요청은 모두 거절(시트·토스에 닿기 전에) */
-const PAID = ['createOrder', 'confirmPayment', 'briefOrder', 'briefConfirm', 'briefChangeQuote', 'briefChange', 'quizVoucherUse', 'htOrder', 'htConfirm', 'mvChargeOrder', 'mvChargeConfirm', 'guardOrder', 'guardRegister', 'readRegistry', 'leadCreditOrder', 'kcpRegister', 'kcpApprove', 'spOrder', 'spConfirm'];   // v91 NHN KCP 거래등록·승인   // v77 분양 상담 연결 크레딧 충전 · v73 지킴이·등기 바로 확인   // v55 예측 맞히기 리포트 이용권 쓰기도 유료 잠금 · 고민 상담 하트 충전도 · v57 이사 견적 포인트 충전도
+const PAID = ['createOrder', 'confirmPayment', 'briefOrder', 'briefConfirm', 'briefChangeQuote', 'briefChange', 'quizVoucherUse', 'htOrder', 'htConfirm', 'mvChargeOrder', 'mvChargeConfirm', 'guardOrder', 'guardRegister', 'readRegistry', 'leadCreditOrder', 'kcpRegister', 'kcpApprove', 'spOrder', 'spConfirm', 'npOrder', 'npConfirm'];   // next-20261209 추가 상품 결제(광고·제휴) 주문·확인   // v91 NHN KCP 거래등록·승인   // v77 분양 상담 연결 크레딧 충전 · v73 지킴이·등기 바로 확인   // v55 예측 맞히기 리포트 이용권 쓰기도 유료 잠금 · 고민 상담 하트 충전도 · v57 이사 견적 포인트 충전도
 check('잠금 목록 = 결제 요청 전부', JSON.stringify(Object.keys(T.PAID_ACTIONS).sort()) === JSON.stringify(PAID.slice().sort()), Object.keys(T.PAID_ACTIONS));
 PAID.forEach(a => {
   touched.length = 0;
@@ -43,8 +43,8 @@ PAID.forEach(a => {
 const fnOf = i => { const all = [...GS.slice(0, i).matchAll(/\nfunction (\w+)\s*\(/g)]; return all.length ? all[all.length - 1][1] : ''; };
 const callers = re => { const out = new Set(); for (const m of GS.matchAll(re)) out.add(fnOf(m.index)); return [...out].sort(); };
 const confirmFns = callers(/pgCall\('confirm'/g), orderFns = callers(/(?<!function )newOrderId\(\)/g);
-check('결제대행사 승인을 부르는 함수', JSON.stringify(confirmFns) === JSON.stringify(['briefChangeConfirm', 'briefConfirm', 'confirmPayment', 'htConfirm', 'jgConfirm', 'mvChargeConfirm', 'spConfirm']), confirmFns);   // v94 spConfirm = 단건 결제
-check('새 주문을 만드는 함수(jgFree = v74 지킴이 회원 무료 — 결제 없음)', JSON.stringify(orderFns) === JSON.stringify(['briefChange', 'briefOrder', 'createOrder', 'htOrder', 'jgFree', 'jgOrder', 'spOrder']), orderFns);   // v94 spOrder = 단건 결제
+check('결제대행사 승인을 부르는 함수', JSON.stringify(confirmFns) === JSON.stringify(['briefChangeConfirm', 'briefConfirm', 'confirmPayment', 'htConfirm', 'jgConfirm', 'mvChargeConfirm', 'npConfirm', 'spConfirm']), confirmFns);   // next-20261209 npConfirm = 추가 상품   // v94 spConfirm = 단건 결제
+check('새 주문을 만드는 함수(jgFree = v74 지킴이 회원 무료 — 결제 없음)', JSON.stringify(orderFns) === JSON.stringify(['briefChange', 'briefOrder', 'createOrder', 'htOrder', 'jgFree', 'jgOrder', 'npOffer', 'spOrder']), orderFns);   // next-20261209 npOffer = 운영자 결제 요청(결제는 npOrder 잠금)   // v94 spOrder = 단건 결제
 { const a = GS.indexOf('function jgFree('), b = GS.indexOf('\n}\n', a); const body = GS.slice(a, b);
   check('회원 무료 시작(jgFree)은 결제를 부르지 않고 금액 0', a > 0 && !/pgCall|JDJ_PAY\.open|requestPayment/.test(body) && /\['금액'\]\] = 0/.test(body)); }
 check('요금제 올리기 승인은 briefConfirm 안에서만', /function briefConfirm[^]*?briefChangeConfirm\(/.test(GS));
