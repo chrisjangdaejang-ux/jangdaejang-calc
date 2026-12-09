@@ -188,6 +188,8 @@
     { const nd = /월\s*(\d[\d,]*)\s*만?\s*원?\s*(?:이|은|정도|쯤)?\s*(?:필요|있어야|들어|써|쓰)/.exec(t) || /생활비\s*(?:는|가|로|를)?\s*(?:월\s*)?(\d[\d,]*)\s*만/.exec(t); if (nd) v('need', man(nd[1] + '만')); }
     const pv = /(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만?)?)\s*\s*(?:원\s*)?(?:짜리\s*)?(?:이면|에|인|짜리|집|건물|상가|아파트|빌딩|으로|정도)/.exec(t);
     if (pv && !new RegExp('(대출|빚|현금|월세)\\s*' + pv[1].replace(/\./g, '\\.')).test(t)) v('price', man(pv[1]));
+    /* '상가 8억 월세 300'·'50억, 월세 1500' — 억 뒤에 바로 월세·쉼표가 와도 매매가(보증금·전세·대출 금액은 아님, engine #239 47 문서 7장 ③) */
+    if (s.price == null) { const pw = /(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만)?)(?=\s*(?:[,·]|월세|임대료|$))/.exec(t); if (pw && !new RegExp('(보증금|전세|대출|빚|현금|월세)\\s*' + pw[1].replace(/\./g, '\\.')).test(t)) v('price', man(pw[1])); }
     const sg = /시가\s*(\d+(?:\.\d+)?\s*억)/.exec(t); if (sg) v('price', man(sg[1]));
     const va = /공실\s*(\d+|한|두|세|네|다섯|여섯)\s*(달|개월)/.exec(t); if (va) s.vac = /\d/.test(va[1]) ? +va[1] : KNUM[va[1]];
     if (/공실\s*(없|0)/.test(t)) s.vac = 0;
@@ -406,7 +408,7 @@
     if (!P || !R) {
       const isB = /(건물|빌딩)/.test(t) || s.kind === 'b';
       if (isB) s.kind = 'b';
-      return out('yield', s, { card: { head: P ? `${won(P)} ${isB ? '건물' : '상가'}, 비싼지는 임대료와 땅으로 봐요` : '상가·건물 값은 임대료와 땅으로 따져요', ex: '비교는 세 가지로 해요. ① 1년 임대료 ÷ 매매가(단순 수익률) ② 매매가 ÷ 대지 평수(건물값이 포함된 단순 평당가) ③ 주변 비슷한 건물 거래. 주변 건물 거래 비교는 집예보에 아직 없어서, 국토교통부 실거래가 공개에서 상업·업무용 거래를 함께 보셔야 해요.' },
+      return out('yield', s, { card: { head: P ? `${won(P)} ${isB ? '건물' : '상가'}, 비싼지는 임대료와 땅으로 봐요` : '상가·건물 값은 임대료와 땅으로 따져요', ex: '비교는 세 가지로 해요. ① 1년 임대료 ÷ 매매가(단순 수익률) ② 매매가 ÷ 대지 평수(건물값이 포함된 단순 평당가) ③ 주변 비슷한 건물 거래.' + (s.region ? '' : ' 시·군·구를 함께 말씀해 주시면 그 지역 상가·건물 거래 시세와 공실률(한국부동산원)도 같이 보여 드려요.') }, ...(s.region ? { need: { comm: s.region, kind: isB ? 'g' : 'c' } } : {}),
         ask: { t: `${!R ? '받는(받을) 월세' : ''}${!R && !s.land && isB ? '와 ' : ''}${isB && !s.land ? '대지 면적(평)' : ''}${!P ? (R || (isB && !s.land) ? '과 ' : '') + '매매가' : ''}을 알려 주세요.`, why: WHY + '같은 값이라도 월세가 얼마 나오는지, 땅이 얼마나 넓은지에 따라 비싼지 싼지가 달라져요', quick: [q(isB ? '대지 80평, 월세 1200 가정' : '월세 300, 8억이면?', isB ? '예: 대지 80평·월세 1,200만' : '예: 월세 300만·8억')] },
         links: [L.rtms] });
     }
@@ -423,7 +425,8 @@
       ex = `매매가 ${won(P)}·월세 ${won(R)}${vac ? `·공실 ${vac}달` : ''} 조건이에요. 금리가 1%p 오르면 1년 이자가 ${won(Math.round(s.loan / 100))} 늘어요. 취득세·중개보수는 빼기 전이에요.`;
     }
     if (s.land) { nums.splice(1, 0, { k: '대지 평당(단순)', v: won(Math.round(P / s.land)), s: `${won(P)} ÷ 대지 ${s.land}평` }); ex = `대지 평당 ${won(Math.round(P / s.land))}은 건물값이 포함된 단순 매매가 ÷ 대지 평수예요(순수 땅값이 아니에요). ` + ex; }
-    return out('yield', s, { card: { head, nums: (n ? nums.slice(-2) : nums).slice(0, 4), ex, asOf: n ? '' : '계산: 말씀하신 가정값 · 상가 취득세 지방세법 제11조' }, links: [L.rtms],
+    const isB2 = /(건물|빌딩)/.test(t) || s.kind === 'b';
+    return out('yield', s, { ...(s.region && !n ? { need: { comm: s.region, kind: isB2 ? 'g' : 'c', g: g, P, land: s.land } } : {}), card: { head, nums: (n ? nums.slice(-2) : nums).slice(0, 4), ex, asOf: n ? '' : '계산: 말씀하신 가정값 · 상가 취득세 지방세법 제11조' }, links: [L.rtms],
       next: '조건을 바꿔 볼까요?', quick: s.loan ? [q(`금리 ${(s.rate || 5) + 1}%면?`, `금리 ${(s.rate || 5) + 1}%로`), q(vac ? '공실 없으면?' : '공실 두 달 가정', vac ? '공실 없을 때' : '공실 두 달이면')] : vac ? [q(`대출 ${won(Math.round(P / 2)).replace(/ 원$/, '')}이면?`, '대출 넣어 보기'), q('공실 없으면?', '공실 없을 때')] : [q('공실 두 달 가정', '공실 두 달이면'), q(`대출 ${won(Math.round(P / 2)).replace(/ 원$/, '')}이면?`, '대출 넣어 보기')] });
   }
 
@@ -545,7 +548,49 @@
   /** 입주 예정 물량 채우기(engine #239 · 47 문서 7장 ②) — 공개 rent/index.json 의 sgg[코드].sup = {n, rows:[[단지, 공급 세대, 입주예정 YYYYMM]]}
       (청약홈 분양 공고의 총 공급 세대, 자료 기준 달 다음부터 24개월). 조합원 몫·공고 전 사업장은 빠져 '전체 입주 물량'이 아님을 카드에 밝힘.
       E: { rentIndex(), sggName(code) } — 화면 guide.js mktEnv 와 같은 창구. 자료를 못 받으면 R 그대로(지어낸 숫자 없음). */
+  /* 상가·건물 수익률 카드 + 같은 지역 시장(engine #239 · 47 문서 7장 ③, 비용 0원): 공개 comm/index.json·comm/{구}.json(국토교통부 상업업무용 매매 실거래,
+     한국부동산원 상업용부동산 임대동향)에서 ① 최근 1년 거래 ㎡당 중간값·건수 ② 공실률·소득수익률(최근 1년, 발표값 그대로)을 카드 아래 줄로 붙임.
+     오래된 부동산원 행(최신 발표보다 1년 넘게 지난 것)은 쓰지 않고, 시·군·구 행이 없으면 그 구 안 상권 → 시·도 평균 순. 못 받으면 원래 카드 그대로 */
+  async function commFill(R, E) {
+    const need = R && R.need && R.need.comm ? R.need : null;
+    if (!need || !E || !E.commIndex || !E.commDoc || !E.sggName) return R;
+    const reg = need.comm, k = need.kind === 'g' ? 'g' : 'c';
+    const CX = await E.commIndex().catch(() => null);
+    if (!CX || !CX.sgg) return R;
+    const codes = Object.keys(CX.sgg).filter(g => { const n = String(E.sggName(g) || ''); return n && (n === reg || n.split(/\s+/).indexOf(reg) >= 0); });
+    if (codes.length !== 1) return R;
+    const code = codes[0], D = await E.commDoc(code).catch(() => null);
+    const sm = D && D.sum && D.sum[k], y = sm && sm.y;
+    const f = v => Math.round(v).toLocaleString('ko-KR'), wonM = v => v >= 10000 ? `${Math.floor(v / 10000)}억${v % 10000 >= 1 ? ` ${f(v % 10000)}만` : ''} 원` : `${f(v)}만 원`;
+    const kindT = k === 'g' ? '통건물' : '구분상가·사무실', unitT = k === 'g' ? '대지 ㎡당' : '전용 ㎡당';
+    const ex2 = [], said = [];
+    if (y && y.now > 0 && y.n >= 5) {
+      ex2.push([`1년 거래 ${unitT}`, `${wonM(Math.round(y.now))} (${f(y.n)}건)`]);
+      said.push(`${reg} ${kindT} 최근 1년 거래는 ${unitT} 중간값 ${wonM(Math.round(y.now))}(${f(y.n)}건${y.prev > 0 && y.np >= 5 ? `, 그 전 1년 ${wonM(Math.round(y.prev))}` : ''})이에요.`);
+    }
+    const rows = (D && D.rone) || [], last = rows.reduce((m, r) => Object.values(r[2] || {}).reduce((a, x) => String(x[1]) > a ? String(x[1]) : a, m), '');
+    const fresh = x => last && +String(x[1]).slice(0, 4) * 4 + +String(x[1]).slice(5, 6) >= +last.slice(0, 4) * 4 + +last.slice(5, 6) - 4;
+    const typs = k === 'g' ? ['중대형상가', '소규모상가'] : ['집합상가', '소규모상가', '중대형상가'];
+    const pick = how => { for (const r of rows.filter(r => r[1] === how)) for (const ty of typs) { const v = (r[2] || {})[ty + '|vac'], i = (r[2] || {})[ty + '|inc']; if ((v && fresh(v)) || (i && fresh(i) && i[4] != null)) return { r, ty, v: v && fresh(v) ? v : null, i: i && fresh(i) && i[4] != null ? i : null }; } return null; };
+    const P1 = pick('sgg') || pick('dong') || pick('sido');
+    let roneAt = '';
+    if (P1) {
+      const area = String(P1.r[0]).split('>').map(x => x.trim()).filter(Boolean).slice(-1)[0], where = `${area}${P1.r[1] === 'sido' ? ' 평균' : ' 상권'}`;
+      roneAt = (P1.v || P1.i)[3] || '';
+      if (P1.v) ex2.push([`공실률(${where})`, `${(+P1.v[0]).toFixed(1)}%`]);
+      if (P1.i) ex2.push([`소득수익률 1년(${where})`, `${(+P1.i[4]).toFixed(2)}%`]);
+      said.push(`부동산원 ${where} ${P1.ty} 공실률·소득수익률은 ${roneAt || '최근'} 발표값이에요.`);
+    }
+    if (!ex2.length) return R;
+    const card = Object.assign({}, R.card, { ex2: (R.card.ex2 || []).concat(ex2).slice(0, 4) });
+    const cmp = need.g != null && P1 && P1.i ? ` 말씀하신 단순 수익률 ${need.g.toFixed(1)}%는 세금·관리비·공실을 빼기 전이고, 부동산원 소득수익률은 운영 경비를 뺀 값이라 그대로 비교하면 안 돼요.` : '';
+    card.ex = `${card.ex || ''}${cmp} 아래는 내 상가 값이 아니라 지역 공개 통계예요. ${said.join(' ')}`.trim();
+    card.asOf = [card.asOf, '출처: 국토교통부 상업업무용 매매 실거래 · 한국부동산원 상업용부동산 임대동향조사'].filter(Boolean).join(' · ');
+    const links = (R.links || []).concat([{ t: `${reg} 상가·건물 거래 보기`, href: `mine/?t=c&cg=${code}${k === 'g' ? '&ck=g' : ''}` }]);
+    return Object.assign({}, R, { need: null, card, links });
+  }
   async function supplyFill(R, E) {
+    if (R && R.need && R.need.comm) return commFill(R, E);
     const reg = R && R.need && R.need.sup;
     if (!reg || !E || !E.rentIndex || !E.sggName) return R;
     const RI = await E.rentIndex().catch(() => null);
@@ -756,7 +801,7 @@
     return R;
   }
 
-  const API = { rewrite, subjectOf, subjOf, topicOf, isFollow, slotsOf, answer, forceOf, zoneState, danjiRent, supplyFill, won, man, gajumAsk, cyVals, cyBare, cyScore };
+  const API = { rewrite, subjectOf, subjOf, topicOf, isFollow, slotsOf, answer, forceOf, zoneState, danjiRent, supplyFill, commFill, won, man, gajumAsk, cyVals, cyBare, cyScore };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOPIC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
