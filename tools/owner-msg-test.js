@@ -19,7 +19,7 @@ const mk = () => { const m = {}; return { getItem: k => (k in m ? m[k] : null), 
 const ls = mk();
 ok('미리 보기 기기 아니면 안 보임', OM.active(cfg, '2026-12-09', false, ls) === false);
 ok('기간 밖이면 안 보임', OM.active(cfg, '2026-12-10', true, ls) === false && OM.active(cfg, '2026-12-08', true, ls) === false);
-ok('미리 보기 기기·오늘이면 보임', OM.active(cfg, '2026-12-09', true, ls) === true);
+ok('v1 원고는 시험 참여자에게 표시하지 않음', OM.active(cfg, '2026-12-09', true, ls) === false);
 OM.markSeen(ls, cfg.id);
 ok('한 번만(보인 뒤엔 다시 지우지 않음)', OM.active(cfg, '2026-12-09', true, ls) === false);
 ok('망가진 자료는 안 보임', !OM.active({ id: '<x>', from: '2026-12-08', to: '2026-12-08', text: 'a' }, '2026-12-08', true, mk()) && !OM.active(null, '2026-12-08', true, mk()));
@@ -89,9 +89,10 @@ ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_UR
   ok('만들기 도구 검사(report) = 발송 워크플로 검사(해시 포함)', rOk.length === 0 && rBad.includes('sha_mismatch'));
   OM.markSeen(ls2, v2.id);
   ok('v2: 같은 원고는 한 번만', OM.active(v2, '2026-12-09', true, ls2, SENT) === false);
-  ok('예전 모양(v1) 원고는 지금처럼(서버 기록 없이) — 날짜 지나면 안 보임', OM.active(cfg, '2026-12-09', true, mk()) === true && OM.active(cfg, '2026-12-10', true, mk()) === false);
+  ok('v1 원고는 날짜가 맞아도 표시하지 않음', OM.active(cfg, '2026-12-09', true, mk()) === false && OM.active(cfg, '2026-12-10', true, mk()) === false);
+  ok('v2: send=false는 표시하지 않음', !OM.active(Object.assign({}, v2, {send:false}), '2026-12-09', true, mk(), SENT));
   ok('화면: v2 는 다시 계산한 해시가 같을 때만 + 서버에 표시 기록', P.includes('if (v2 && h !== cfg.sha256) return false;') && P.includes("action: 'pushTestShown'") && P.includes("TH.kvGet('omsend')") && P.includes('omApply(r[5], r[6], r[7])'));
-  ok('알림: v2 는 서버가 보낸 원고(id·해시)와 같을 때만 원고 첫 줄, 예전 경로는 v1 만', SW.includes('async function ownerMsgNote(') && SW.includes("asstPut('omsend', [today0") && SW.includes("om.v !== 2 && om.sha256 == null") && SW.includes("importScripts('./assets/owner-msg.js?v="));
+  ok('알림: v2 는 서버가 보낸 원고(id·해시)와 같을 때만 원고 첫 줄, 예전 v1 경로 차단', SW.includes('async function ownerMsgNote(') && SW.includes("asstPut('omsend', [today0") && !SW.includes("om.v !== 2 && om.sha256 == null") && SW.includes("importScripts('./assets/owner-msg.js?v="));
   console.log(bad ? `\n실패 ${bad}개` : '\n모두 통과');
   process.exit(bad ? 1 : 0);
 })();
