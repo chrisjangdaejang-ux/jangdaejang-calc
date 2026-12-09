@@ -239,8 +239,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=9', 'assets/asst-market.js?v=5', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=9': 'JDJ_ATOPIC', 'assets/asst-market.js?v=5': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=9', 'assets/asst-market.js?v=6', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=9': 'JDJ_ATOPIC', 'assets/asst-market.js?v=6': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -1226,7 +1226,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          '우리 동네 시세'·지역 없는 '전세로 들어가려면 얼마' → 지역을 되묻고(이유 한 줄) 전세 예산은 대표 지역 어림도 함께. 단지 매매 시세는 기존 단지 경로 그대로 */
       if (t && qv === undefined) {
         const gBusyM = ST && ST.id && !ST.done && ST.asked;
-        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=5');
+        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=6');
         const MK = root.JDJ_AMKT;
         const hqAsk = HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS);   // 조건으로 집 찾기가 되묻는 중('매매로요'·'압구정동')이면 그 답
         const forceT = root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf ? root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev }) : null;   // 은퇴·청약·재개발 상담 중 정정은 그 상담으로

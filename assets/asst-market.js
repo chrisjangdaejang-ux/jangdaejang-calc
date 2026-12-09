@@ -272,8 +272,11 @@
       nums.push({ k: '최근 3개월 계약', v: `${S.n.toLocaleString('ko-KR')}건`, s: '신규·갱신 포함' });
       ex2 = S.by.filter(x => x.n).map(x => [`${x.g.t}(${x.g.s})`, `${wonR(x.dep)} · ${x.n}건${x.n < 5 ? '(표본 적음)' : ''}`]);
     } else {
-      head = `${where} 아파트 월세는 최근 3개월 중간 보증금 ${wonR(S.dep)}에 월 ${Math.round(S.mo)}만 원이에요`;
-      nums = [{ k: '보증금 중간값', v: wonR(hi && hi.dep ? hi.dep : S.dep), s: `계약 ${S.n}건` }, { k: '월세 중간값', v: `${Math.round(hi && hi.mo ? hi.mo : S.mo)}만 원`, s: G0 && hi ? G0.t : '전체' }];
+      const group = hi && hi.n ? hi : null;
+      const stats = group || S;
+      const scope = group ? G0.t : '전체';
+      head = `${where} 아파트 ${group ? scope + ' ' : ''}월세는 최근 3개월 중간 보증금 ${wonR(stats.dep)}에 월 ${Math.round(stats.mo)}만 원이에요`;
+      nums = [{ k: '보증금 중간값', v: wonR(stats.dep), s: `계약 ${stats.n}건` }, { k: '월세 중간값', v: `${Math.round(stats.mo)}만 원`, s: scope }];
       ex2 = S.by.filter(x => x.n).map(x => [`${x.g.t}(${x.g.s})`, `보증금 ${wonR(x.dep)} · 월 ${Math.round(x.mo)}만 원 · ${x.n}건`]);
     }
     const tail = budget && deal === 'jeonse' ? ' 전세대출을 쓰면 직접 준비할 돈은 이보다 적어요 — 소득·보증기관에 따라 한도가 달라 [전세대출·주담대 한도 계산]에서 확인해 보세요.' : '';
