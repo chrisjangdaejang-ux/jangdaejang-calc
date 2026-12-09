@@ -23,7 +23,7 @@
   function subBody(endpoint, opt, pv) {
     opt = opt || {};
     var g = opt.urgent ? (opt.codes || []).map(String).filter(function (c, i, a) { return CODE.test(c) && a.indexOf(c) === i; }).slice(0, 3) : [];
-    return { action: 'pushSub', e: String(endpoint || ''), m: opt.morning === false ? 0 : 1, g: g, pv: pv ? 1 : 0 };
+    var b = { action: 'pushSub', e: String(endpoint || ''), m: opt.morning === false ? 0 : 1, g: g, pv: pv ? 1 : 0 }; if (!pv && opt.consent === 'push-20261209-v1') b.cv = opt.consent; return b;
   }
   function unsubBody(endpoint) { return { action: 'pushUnsub', e: String(endpoint || '') }; }
   function openBody(id) { return { action: 'pushOpen', id: String(id || '').replace(/[^a-f0-9]/g, '').slice(0, 40) }; }
