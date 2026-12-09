@@ -5,7 +5,7 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const gs=read('tools/agent-backend.gs');
 const source=gs.match(/function pushNoticeReady\(notice, today\) \{[\s\S]*?\n\}/)[0];
 const ready=new Function(source+';return pushNoticeReady')();
-const cases=[['2026-12-09','2026-12-15',false],['2026-12-09','2026-12-16',true],['2026-12-10','2026-12-16',false],['2026-12-10','2026-12-17',true],['','2026-12-16',false],['2026-12-32','2027-01-10',false],['2026-12-08','2026-12-16',false]];
+const cases=[['2026-12-09','2026-12-08',false],['2026-12-09','2026-12-09',true],['2026-12-10','2026-12-09',false],['2026-12-10','2026-12-10',true],['','2026-12-16',false],['2026-12-32','2027-01-10',false],['2026-12-08','2026-12-16',false]];
 for(const [n,t,v] of cases)assert.strictEqual(ready(n,t),v,n+' '+t);
 assert(gs.includes("pushNoticeReady(p.getProperty('PUSH_NOTICE_DATE'), ymd(new Date()))"));
 assert(gs.includes("publicOpen: pushIsOpen()"));
@@ -14,4 +14,7 @@ assert(page.includes('id="quickNotify"') && page.includes('x.publicOpen === true
 assert(page.includes('localOnly:true') && page.includes('../privacy/#asstpush'));
 assert(cfg.includes('LLM_PUBLIC: false') && cfg.includes('PAID_OPEN: false'));
 assert(privacy.includes('id="asstpush"') && privacy.includes('180일 동안 발송 성공과 앱 열림'));
+const gate=new Function("const PUSH_CONSENT_VERSION='push-20261209-v1';"+gs.match(/function pushConsentOK\(b, open\) \{[^\n]+\}/)[0]+';return pushConsentOK')();
+assert(gate({pv:0,cv:'push-20261209-v1'},true));assert(!gate({pv:0,cv:'push-20261209-v1'},false));assert(!gate({pv:0},true));assert(gate({pv:1},false));
+assert(page.includes('id="pushConsent"') && page.includes("!$('pushConsent').checked"));
 console.log('push-notice-test: pass');
