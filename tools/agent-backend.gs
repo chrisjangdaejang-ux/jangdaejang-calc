@@ -14055,7 +14055,7 @@ function pushSub(b) {
   const i = rows.findIndex(r => String(r[0]) === uKey(id));
   if (isPublic) sh.getRange(1, 8, 1, 1).setValues([['알림 동의문 버전·동의일']]);
   if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); if (isPublic) sh.getRange(i + 2, 8, 1, 1).setValues([[PUSH_CONSENT_VERSION + ' ' + today]]); return { ok: true, id }; }
-  if (!open && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
+  if (!isPublic && rows.length >= PUSH_PV_MAX) return { ok: false, err: '기존 시험 기기 등록 한도에 도달했어요.', code: 'closed' };
   const row = [uKey(id), cellSafe(e), m, g, today, '', today];
   if (isPublic) row.push(PUSH_CONSENT_VERSION + ' ' + today);
   sh.appendRow(row);
