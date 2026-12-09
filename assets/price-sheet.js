@@ -79,7 +79,7 @@
   const FREE_TRADES = 5;                            // 로그인 없이 보여 주는 최근 실거래 건수(카카오 로그인이 켜져 있을 때만 잠금)
   const auth = () => root.JDJ_AUTH && root.JDJ_AUTH.on() ? root.JDJ_AUTH : null;
   const locked = () => { const a = auth(); return !!(a && !a.user()); };
-  function tradesHtml(u, months, opts) {
+  function saleTradesHtml(u, months, opts) {
     const m = M(), list = m.trades(u), lock = locked() && list.length > FREE_TRADES;
     const show = lock ? FREE_TRADES : (opts && opts.show) || 10;
     if (!list.length) {
@@ -96,6 +96,61 @@
         : list.length > show ? `<button type="button" class="jps-morebtn" data-jps-more>더보기 (${list.length - show}건 더)</button>` : '')
       + `<p class="jps-note">국토교통부 실거래 신고 기준, 해제(취소) 신고 거래는 뺐어요. 직거래는 목록에만 표시하고 시세 계산에서는 빼요.${list.some(t => t.hi) ? ' <span class="jps-new">신고가</span> = 그 전날까지 같은 평형·같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).' : ''}</p>`;
   }
+  // #109 공용 실거래: 기존 공개 전월세 개별 계약을 같은 목록에 연결.
+  function rentIdentity(u) {
+    if (!u || !/^\d{5}$/.test(String(u[0])) || !u[1] || !u[2] || !u[3] || !u[8]) return null;
+    return [String(u[0]), String(u[1]), String(u[2]), String(u[3]), String(u[8])];
+  }
+  function rentRows(data,id,kind) {
+    if (!id || !Array.isArray(data && data.units) || !['jeonse','monthly'].includes(kind)) return null;
+    const ms=data.units.filter(u=>u[0]===id[1] && u[1]===id[2] && u[2]===id[3] && String(u[3])===id[4]);
+    if(ms.length!==1 || !Array.isArray(ms[0][10])) return null;
+    return ms[0][10].filter(t=>Array.isArray(t)&&t.length>=5&&/^\d{8}$/.test(String(t[0]))&&Number.isFinite(t[1])&&t[1]>0&&Number.isFinite(t[3])&&t[3]>=0&&Number.isFinite(t[4])&&t[4]>=0&&(kind==='jeonse'?t[4]===0:t[4]>0)).slice().sort((a,b)=>b[0]-a[0]);
+  }
+  function rentHref(id) {
+    return JB.SITE+'jeonse/?k=a&g='+encodeURIComponent(id[0])+'&d='+encodeURIComponent([id[0],id[1],id[4],id[2]].join('|'))+'&b='+encodeURIComponent(id[3]);
+  }
+  function rentTableHtml(rows,id,kind,opts) {
+    const label=kind==='jeonse'?'전세':'월세';
+    const note='<p class="jps-note">최근 3년 개별 계약 자료 기준이에요. 이전 개별 계약은 아직 이 목록에 연결되지 않았어요. <a href="'+esc(rentHref(id))+'">전월세 시세 자세히 보기</a></p>';
+    if(rows===null)return '<p class="jps-note">이 단지·평형의 '+label+' 개별 자료를 확인하지 못했어요. 거래가 없다는 뜻은 아니에요.</p>'+note;
+    if(!rows.length)return '<p class="jps-note">확보한 최근 3년 자료에서 '+label+' 계약이 확인되지 않았어요.</p>'+note;
+    const lock=locked()&&rows.length>FREE_TRADES,show=lock?FREE_TRADES:(opts&&opts.show)||10,m=M();
+    const row=(t,i)=>{
+      const d=String(t[0]),date=d.slice(0,4)+'.'+d.slice(4,6)+(d.slice(6,8)==='00'?'':'.'+d.slice(6,8)),type=['신규','갱신'][t[5]]||'';
+      return '<tr'+(i>=show?' class="jps-more" hidden':'')+'><td class="jps-dt">'+esc(date)+(type?'<br><small>'+type+'</small>':'')+'</td><td class="n">'+esc(t[1])+'㎡'+(t[2]!=null?'<br><small>'+esc(t[2])+'층</small>':'')+'</td><td class="n"><b>'+esc(t[3]===0?'0원':m.won(t[3]))+'</b>'+(kind==='monthly'?'<br><small>월 '+esc(t[4].toLocaleString())+'만원</small>':'')+'</td></tr>';
+    };
+    return '<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">전용·층</th><th class="n">'+(kind==='monthly'?'보증금 / 월세':'전세보증금')+'</th></tr></thead><tbody>'+(lock?rows.slice(0,show):rows).map(row).join('')+'</tbody></table></div>'
+      +(lock?auth().gate('최근 계약 '+show+'건을 보여 드렸어요. 나머지 <b>'+(rows.length-show)+'건</b>은 무료 로그인하면 볼 수 있어요. 결제는 필요 없어요.','카카오 간편 로그인(무료)하고 더 보기','trades'):rows.length>show?'<button type="button" class="jps-morebtn" data-jps-more>더보기 ('+(rows.length-show)+'건 더)</button>':'')+note;
+  }
+  function tradesHtml(u,months,opts) {
+    const sale=saleTradesHtml(u,months,opts),id=rentIdentity(u);
+    if(!id)return sale;
+    return '<div data-jps-trade-tabs="'+esc(JSON.stringify(id))+'" data-jps-show="'+esc((opts&&opts.show)||10)+'"><div class="jps-seg" role="group" aria-label="실거래 유형"><button type="button" data-jps-kind="sale" class="on" aria-pressed="true">매매</button><button type="button" data-jps-kind="jeonse" aria-pressed="false">전세</button><button type="button" data-jps-kind="monthly" aria-pressed="false">월세</button></div><div data-jps-trade-body>'+sale+'<p class="jps-note">개별 매매 목록은 최근 3년치예요.</p></div></div>';
+  }
+  function wireTradeTabs(box) {
+    box.querySelectorAll('[data-jps-trade-tabs]').forEach(w=>{
+      if(w.dataset.jpsWired)return;w.dataset.jpsWired='1';
+      let id;try{id=JSON.parse(w.dataset.jpsTradeTabs);}catch(e){return;}
+      if(!Array.isArray(id)||id.length!==5||!/^\d{5}$/.test(id[0]))return;
+      const body=w.querySelector('[data-jps-trade-body]');if(!body)return;
+      const sale=body.innerHTML,opts={show:+w.dataset.jpsShow||10};let seq=0;
+      w.querySelectorAll('[data-jps-kind]').forEach(btn=>btn.onclick=async()=>{
+        const kind=btn.dataset.jpsKind,n=++seq;
+        w.querySelectorAll('[data-jps-kind]').forEach(t=>{const on=t===btn;t.classList.toggle('on',on);t.setAttribute('aria-pressed',String(on));});
+        if(kind==='sale'){body.innerHTML=sale;wireMore(body);return;}
+        body.innerHTML='<p class="jps-note" role="status">전월세 계약을 불러오는 중이에요…</p>';
+        try{
+          const data=await get('rent'+id[0],DATA+'rent/'+id[0]+'.json',j=>j);
+          if(n!==seq||!w.isConnected)return;
+          body.innerHTML=rentTableHtml(rentRows(data,id,kind),id,kind,opts);wireMore(body);
+        }catch(e){
+          if(n!==seq||!w.isConnected)return;
+          body.innerHTML='<p class="jps-note" role="status">전월세 자료를 불러오지 못했어요. 거래가 없다는 뜻은 아니에요. <a href="'+esc(rentHref(id))+'">전월세 화면에서 다시 확인</a></p>';
+        }
+      });
+    });
+  }
   /** 3년보다 이전 연도별 매매 시세: t = histOf 결과(월별 시세), before = 이 연월(YYYYMM)보다 앞만. 로그인 잠금이면 빈 문자열 */
   function pastYearsHtml(t, before) {
     if (!t || !t.months || locked()) return '';
@@ -111,6 +166,7 @@
   }
   /** tradesHtml 의 '더보기' 단추 연결 */
   function wireMore(box) {
+    wireTradeTabs(box);
     box.querySelectorAll('[data-jps-more]').forEach(b => b.onclick = () => {
       const t = b.previousElementSibling, rest = [...t.querySelectorAll('tr.jps-more')];
       rest.slice(0, 20).forEach(r => { r.hidden = false; r.classList.remove('jps-more'); });
@@ -678,7 +734,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { rentIdentity, rentRows, rentTableHtml, rentHref, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);
