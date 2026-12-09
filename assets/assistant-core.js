@@ -296,6 +296,7 @@
       const S = briefs[a.g];
       if (S && S.rone && S.rone.ws && isFinite(S.rone.ws.chg)) out.push({ kind: 'rone', t: `${S.name} 주간 아파트 가격(한국부동산원)`,
         body: `매매가격지수가 지난주보다 ${pct(S.rone.ws.chg)}${S.rone.wj && isFinite(S.rone.wj.chg) ? `, 전세가격지수는 ${pct(S.rone.wj.chg)}` : ''} 움직였어요.`,
+        nums: [{ k: '매매가격지수(지난주 대비)', v: `매매 ${pct(S.rone.ws.chg)}` }],   // 큰 숫자 칸이 비던 것(12/10 390px 점검) — 본문과 같은 공표 숫자
         at: `${wkKo(S.rone.ws.at)} 공표`, url: R_ONE, src: '한국부동산원 주간 아파트가격동향', sig: ['rone', a.g, S.rone.ws.at].join('|') });
       const W = wks[a.g];
       if (W && Array.isArray(W.lines) && W.lines[0]) out.push({ kind: 'weekly', t: `${a.n} 지난주 실거래 동향`, body: W.lines[0],
@@ -314,6 +315,7 @@
          비교 대상 달도 자료(pym) 그대로 — '이번 달 올랐다'처럼 날짜를 지어내지 않음 */
       const mm = m && isFinite(m.v) ? ` · 은행 주택담보대출 평균 금리 ${m.v}%(${ymKo(m.ym)}에 새로 나간 대출 기준, 한국은행이 다음 달 발표${isFinite(m.chg) && m.chg !== 0 && m.pym ? ` — ${ymKo(m.pym).slice(6)}보다 ${pp(m.chg)}` : ''})` : '';
       out.push({ kind: 'rate', t: '금리', body: `한국은행 기준금리 ${b.v}%(${ymKo(b.ym)} 기준${isFinite(b.chg) && b.chg !== 0 ? `, ${b.pym ? ymKo(b.pym).slice(6) : '직전'}보다 ${pp(b.chg)}` : ', 직전과 같아요'})${mm}.`,
+        nums: [{ k: `한국은행 기준금리(${ymKo(b.ym)})`, v: `기준금리 ${b.v}%` }],   // 큰 숫자 칸이 비던 것(12/10) — 본문과 같은 공표 숫자
         at: `기준금리 ${ymKo(b.ym)}${m && m.ym ? ` · 대출 금리 ${ymKo(m.ym)}` : ''} 기준`, url: KOSIS, src: '한국은행(KOSIS 국가통계포털)',
         sig: ['rate', b.ym, b.v, m ? m.ym : '', m ? m.v : ''].join('|') });
     }
@@ -481,7 +483,8 @@
     if (!m) return null;
     const ppy = m[3] ? +m[3].replace(/,/g, '') : (+m[1]) * 1000 + (+(m[2] || 0));
     if (!(ppy >= 500 && ppy <= 50000)) return null;
-    const nm = /^([^,…·"'“”]+?)\s*,?\s*(?:일반\s*)?분양가/.exec(t), name = nm ? nm[1].trim().slice(0, 30) : '';
+    /* 제목이 따옴표로 시작해도('디에이치 반포124' 분양가… — 12/10 대표 휴대폰) 단지 이름을 읽음: 따옴표만 지우고 찾기 */
+    const nm = /^([^,…·]+?)\s*,?\s*(?:일반\s*)?분양가/.exec(t.replace(/["'“”‘’]/g, ' ').replace(/\s+/g, ' ').trim()), name = nm ? nm[1].trim().slice(0, 30) : '';
     const place = name.split(' ').map(w => w.replace(/\d+$/, '').replace(/(아파트|단지)$/, '')).filter(w => /^[가-힣]{2,4}$/.test(w) && !/^(디에이치|래미안|자이|아이파크|푸르지오|힐스테이트|롯데캐슬|더샵|e편한세상|아크로|르엘|써밋|프레스티지|센트럴|트리니원|원베일리|포레|일반)$/.test(w));
     const dd = /(\d{1,2})\s*일\s*(?:입주자\s*)?모집\s*공고/.exec(t);
     return { name, ppy, place, day: dd ? +dd[1] : null };
@@ -507,7 +510,7 @@
     const both = B && B.lo >= 0 ? `실거래가 분양가 어림보다 ${won1(B.lo)}~${won1(B.hi)} 높아요` : B && B.hi <= 0 ? `실거래가 분양가 어림보다 ${won1(B.hi)}~${won1(B.lo)} 낮아요` : B ? `실거래와 분양가 어림 차이는 ${won(r1k(B.lo))}~${won(r1k(B.hi))}예요` : '';
     const eok = v => (v >= 0 ? '+' : '−') + (Math.round(Math.abs(v) / 1000) / 10) + '억';
     const out = Object.assign({}, card, { hk: '청약', big: 1, tag0: my ? `${String(my.apt).replace(/아파트$/, '').slice(0, 6)}보다 ${eok(est - my.p)}` : '전국 관심 이슈',
-      num: `3.3㎡당 ${info.ppy.toLocaleString('ko-KR')}만`,
+      num: `3.3㎡당 ${info.ppy.toLocaleString('ko-KR')}만 원`,
       body: B ? `84㎡(34평형) 분양가를 단가로 어림하면 약 ${won(r100(est))}. 같은 ${B.dong} 84㎡대 최근 실거래(국토교통부 자료)와 단순 비교하면 ${both}.` : `84㎡(34평형) 분양가를 단가로 어림하면 약 ${won(r100(est))}예요.`,
       nums: [{ k: '분양가 어림(84㎡·34평형)', v: '약 ' + won(r100(est)) }].concat(B ? B.rows.map(r => ({ k: `${r.apt} 84㎡대 실거래`, v: won(r.m) })) : []),
       bars: [{ t: '분양가 어림', v: est, me: 1 }].concat(B ? B.rows.map(r => ({ t: r.apt, v: r.m, n: r.n })) : []),
@@ -519,13 +522,17 @@
     if (info.day) { const ty = +today.slice(0, 4), tm = +today.slice(5, 7), td = +today.slice(8, 10); const m2 = info.day >= td ? tm : tm % 12 + 1, y2 = info.day >= td || tm < 12 ? ty : ty + 1; const d2 = `${y2}-${String(m2).padStart(2, '0')}-${String(info.day).padStart(2, '0')}`; if (isDate(d2)) { out.due = [{ d: d2, t: `${info.name} 입주자모집공고` }]; out.ask.push(['+' + d2 + '|' + `${info.name} 입주자모집공고`, '일정 알림 받기']); } }
     return out;
   }
+  /* 부동산 소비자와 무관한 기관 내부 소식(공공기관 IT 용역·표준 인증·조달·인사 — 12/10 'LH, 청약플러스까지 IT 서비스관리 국제표준 인증 확대'가 이슈로 올라옴)은 빼요.
+     인사 소식이라도 대책·규제·대출·세제·금리·집값 낱말이 있으면 남김. 같은 규칙: tools/news-collect.js RE_OFF(모으는 쪽에서도 뺌, engine #239) */
+  const RE_OFF = /(?:IT\s*서비스|서비스\s*관리\s*(?:체계|인증)?|정보\s*시스템|정보화\s*사업|전산\s*용역|(?:시스템|IT|SW|소프트웨어|클라우드|정보화|전산)\s*\S{0,8}\s*(?:구축|고도화|입찰|발주|용역|사업자)|(?:국제\s*)?표준\s*인증|ISO\s*\d*\s*인증|인증\s*(?:획득|취득|확대|갱신|수여)|조달청|나라장터|\[인사\]|인사\s*(?:발령|이동|단행)|임원\s*인사|(?:사장|원장|이사장|본부장|대표)\s*(?:취임|이임|선임|연임|내정|공모)|신임\s*(?:사장|원장|이사장|본부장))/i, RE_OFF_KEEP = /(?:대책|규제|공급\s*확대|대출|세제|금리|집값|청약\s*제도)/;
+  const offTopic = t => RE_OFF.test(String(t || '')) && !(/(취임|이임|선임|연임|내정|인사)/.test(String(t || '')) && RE_OFF_KEEP.test(String(t || '')));
   function hotNews(N, rc, top) {
     rc = rc || {}; const today = rc.today || todayKST();
     if (!N || !Array.isArray(N.items) || !N.at) return [];
     const atDay = todayKST(Date.parse(N.at)); if (!isDate(atDay) || dday(atDay, today) < -3 || dday(atDay, today) > 1) return [];
     const wkend = (d => d === 0 || d === 1 || d === 6)(new Date(today + 'T00:00:00Z').getUTCDay());
     /* 큰 이슈는 날짜 창을 5일까지(목요일 오후 단독 보도가 월요일 아침에 빠지던 것 — 대표 12/8) */
-    const list = N.items.filter(x => x && x.t && x.id && isDate(x.d) && dday(x.d, today) <= 0 && dday(x.d, today) >= (BIG_LONG.test(String(x.t || '')) ? -5 : -4)).slice(0, 10).map((x, i) => ({ x, i, r: hotRelate(x, rc), big: bigOf(x) }));   // 오늘 뒤 날짜 기사는 빼기(engine PR #262)
+    const list = N.items.filter(x => x && x.t && x.id && !offTopic(x.t) && isDate(x.d) && dday(x.d, today) <= 0 && dday(x.d, today) >= (BIG_LONG.test(String(x.t || '')) ? -5 : -4)).slice(0, 10).map((x, i) => ({ x, i, r: hotRelate(x, rc), big: bigOf(x) }));   // 오늘 뒤 날짜 기사는 빼기(engine PR #262)
     list.sort((a, b) => b.r.hit - a.r.hit || (+b.x.n || 0) - (+a.x.n || 0) || a.i - b.i);
     /* 전국 큰 이슈 1~2개를 반드시 먼저(관심 지역 소식과 함께) — 분양가·역대 최고 같은 것은 점수(보도 수)보다 앞 */
     const bigs = list.filter(o => o.big).sort((a, b) => (bunInfo(b.x.t) ? 1 : 0) - (bunInfo(a.x.t) ? 1 : 0) || (+b.x.n || 0) - (+a.x.n || 0)).slice(0, 2);
@@ -858,7 +865,7 @@
       if (rel && rel.next) tip = rel.next;
       if (!rel && o.kind === 'policy' && (!o.rg || o.rg === '전국')) { why = '전국 공통 발표예요 — 관심 지역·단지와 직접 연결은 확인되지 않았어요.'; pAdj = -10; }
       /* 열쇠: 같은 발표·같은 공고·같은 금리 달이면 목록 순서·날짜가 바뀌어도 같은 열쇠 → 다시 보내지 않음(engine #168) */
-      out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: [], at: `${o.at} · ${o.src}`, tip,
+      out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: o.nums || [], at: `${o.at} · ${o.src}`, tip,
         links: links.concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []), ask });
     });
     /* 오늘의 한 줄 — 매일 새 자료(engine #132 대표 12/6: 어제 대화만 남고 오늘 새 내용이 없던 문제).
@@ -900,6 +907,17 @@
     }
     /* 아침 소식은 짧게(대표 12/7): 거래·비슷한 가격대·세금 카드가 2장 이상이면 핫이슈는 2개 */
     if (out.filter(m => m.kind === 'deal' || m.kind === 'tax').length >= 2) { const h3 = out.filter(m => m.kind === 'hot').sort((a, b) => b.pri - a.pri)[2]; if (h3) out.splice(out.indexOf(h3), 1); }
+    /* 같은 소식 두 번 없게(12/10 390px 점검: 이슈 '전세사기 피해자 472건 추가 인정'과 발표 '전세사기피해자등 472건 추가 결정'이 따로 뜸):
+       발표 제목과 이슈 제목에 같은 숫자 + 같은 핵심 낱말(3자 이상)이 있으면 발표 카드는 빼고, 공식 원문 단추만 이슈 카드에 붙여요 */
+    const nset = t => (String(t || '').match(new RegExp(NUM1.source, 'g')) || []).map(v => v.replace(/\s+/g, ''));
+    const wset = t => String(t || '').split(/[^가-힣A-Za-z0-9]+/).filter(w => w.length >= 3);
+    out.filter(m => m.kind === 'policy').forEach(p => {
+      const pn = nset(p.head), pw = wset(p.head); if (!pn.length) return;
+      const h = out.find(m => m.kind === 'hot' && nset(m.head).some(v => pn.indexOf(v) >= 0) && wset(m.head).some(w => pw.some(v => v.indexOf(w) >= 0 || w.indexOf(v) >= 0)));
+      if (!h) return;
+      out.splice(out.indexOf(p), 1);
+      const ol = (p.links || []).find(l => l && l.ext); if (ol && !(h.links || []).some(l => l && l.href === ol.href)) h.links = (h.links || []).concat([{ t: '공식 발표 원문', href: ol.href, ext: 1 }]);
+    });
     return followUps(out.sort((a, b) => b.pri - a.pri), hotRc).map(brief);
   }
   /* ---------- 아침 소식 한눈에(대표 2026-12-07 08:49 '글씨가 많으면 덜 본다') ----------
@@ -919,21 +937,64 @@
   /* 이슈 카드 짧은 제목(대표 12/8 07:52 '강남 이어 한강권도 꺾였다…2027…' 처럼 잘림·숫자 없음): 기사 제목의 첫 마디를 20자 안 우리말로(넘으면 '이어·드디어' 같은 군말부터 뺌) — 말줄임표로 자르지 않고 낱말 단위,
      제목 속 핵심 숫자(NUM1)가 뒤에 있으면 붙여요. 원제목은 [더 보기] 안 머리글(head)에 그대로 */
   const HOT_FILL = /^(이어|드디어|결국|또|다시|무슨|일|단독|속보|종합|아파트|내년|올해|사실상)$/;
-  function hotShort(head) {
+  function hotShort(head, noNum) {   // noNum: 큰 숫자 칸에 이미 숫자가 있으면 제목에 다른 숫자를 덧붙이지 않음
     const bi = bunInfo(String(head || '').replace(/\d*억?\s*로또|로또|대박|무\s?조건|줍줍/g, ' ')); if (bi && bi.name) return `${bi.name.replace(/\s+/g, ' ').trim()} 분양가`.slice(0, 22);   // 분양 소식: '디에이치 반포124 분양가'(단가는 큰 숫자 칸)
     const t = String(head || '').replace(/\[[^\]]*\]|【[^】]*】|\([^)]*\)/g, ' ').replace(/["'“”‘’]/g, '').replace(/\d*억?\s*로또|로또|대박|무\s?조건|줍줍/g, ' ').replace(/\s+/g, ' ').trim();   // 과장 표현은 우리 제목에 쓰지 않음(대표 12/8) — 원제목은 [더 보기] 인용만
-    const parts = t.split(/\s*(?:…|\.\.\.|‥|\s[-—–]\s|[,;?!])\s*/).map(x => x.trim()).filter(x => x.length >= 4);
+    const parts = t.split(/\s*(?:…|\.\.\.|‥|·{2,}|\s[-—–]\s|[,;?!])\s*/).map(x => x.trim()).filter(x => x.length >= 4);
     const p0 = parts[0] || t, x = NUM1.exec(t), num = x ? x[0].replace(/\s+/g, '') : '';
     const words = p0.length <= 20 ? p0.split(' ') : p0.split(' ').filter((w, i, a) => !(HOT_FILL.test(w) && a.length > 2)), out = [];
     for (const w of words) { if ((out.concat(w).join(' ')).length > 20) break; out.push(w); }
     let s = out.join(' ') || p0.slice(0, 20);
-    if (num && s.replace(/\s/g, '').indexOf(num) < 0 && (s + ' ' + num).length <= 24) s += ' · ' + num;
+    if (!noNum && num && s.replace(/\s/g, '').indexOf(num) < 0 && (s + ' ' + num).length <= 24) s += ' · ' + num;
     return s;
+  }
+  /* 보도자료 제목 짧게(12/10 390px 점검): 「계획 이름」이 있으면 그것 + 뒤 낱말('수립' 등), 맨 앞 따옴표 구호(“…”)는 빼고, 나머지는 이슈 제목과 같은 낱말 단위 줄이기 */
+  function titleShort(head) {
+    let t = String(head || '').replace(/\s+/g, ' ').trim();
+    const g = /「([^」]{4,30})」\s*(?:\([^)]*\)\s*)?([가-힣]{1,4})?/.exec(t);
+    if (g) { const s0 = (g[1] + (g[2] ? ' ' + g[2] : '')).trim(); if (s0.length <= 24) return s0; t = g[1]; }
+    const q = /^[“"‘'][^”"’']{2,40}[”"’']\s*(.{8,})$/.exec(t); if (q) t = q[1];
+    /* 앞 마디만 남으면 무엇을 하는지(세무조사·점검 등)가 빠짐 → 제목 끝 '○○ 실시·착수·시행·추진'의 ○○를 뒤에 붙임('주택공급 발목 잡는 알박기 세무조사') */
+    let s1 = hotShort(t); const e = /(\S{2,6})\s+(?:실시|착수|시행|추진|돌입|나서)$/.exec(t);
+    if (e && s1.indexOf(e[1]) < 0 && (s1 + ' ' + e[1]).length <= 22) s1 += ' ' + e[1];
+    return s1;
+  }
+  /* 제목·큰 숫자 겹침 없애기(대표 12/10 08:16 휴대폰 '디에이치 반포124 분양가 3.3㎡당' + '3.3㎡당 9,768만'): 큰 숫자 칸에 있는 숫자·단위(3.3㎡당·㎡당·평당)는
+     제목에서 빼고, 제목에만 있던 단위 앞말은 숫자 칸으로 — 모든 카드에 같은 규칙. '9768만원'·'9,768만 원'처럼 쉼표·띄어쓰기만 다른 것도 같은 숫자로 봄 */
+  const UPFX = /^(?:3\.3\s*(?:㎡|m²|m2)\s*당|(?:㎡|m²|m2)\s*당|평당)$/i;
+  const nz = v => String(v || '').replace(/[\s,·]/g, '').replace(/m²|m2/gi, '㎡').replace(/원$/, '');
+  function numDedup(short, num) {
+    short = String(short || ''); num = String(num || '').replace(/m²|m2/gi, '㎡').replace(/(\d)\s*(만|억)원$/, '$1$2 원').trim();
+    if (!short || !num) return { short, num };
+    const tk = short.split(' '), nt = num.split(' '), key = nz(num), keyN = nz(num.replace(/^(?:3\.3\s*㎡\s*당|㎡\s*당|평당)\s*/, ''));
+    let out = tk.slice(), pfx = '';
+    for (let i = 0; i < tk.length; i++) {
+      let hit = 0;
+      for (let L = 1; L <= 3 && i + L <= tk.length; L++) { const z = nz(tk.slice(i, i + L).join('')); if (z && (z === key || z === keyN)) { hit = L; break; } }
+      if (!hit) continue;
+      let a = i; if (a > 0 && UPFX.test(tk[a - 1])) { a--; pfx = tk[a]; }
+      if (a > 0 && tk[a - 1] === '·') a--;
+      out = tk.slice(0, a).concat(tk.slice(i + hit)); break;
+    }
+    if (pfx && !UPFX.test(nt[0] || '') && !/당/.test(nt[0] || '')) num = pfx.replace(/m²|m2/gi, '㎡') + ' ' + num;
+    /* 제목 끝에 숫자 칸 앞말만 남은 것('… 분양가 3.3㎡당') */
+    while (out.length > 2 && (out[out.length - 1] === '·' || UPFX.test(out[out.length - 1]) && num.split(' ').map(nz).indexOf(nz(out[out.length - 1])) >= 0)) out.pop();
+    const s2 = out.join(' ').replace(/\s+/g, ' ').replace(/\s*·\s*$/, '').trim();
+    return { short: s2.length >= 4 ? s2 : short, num };
   }
   function brief(m) {
     if (!m || m.short) return m;
     let short = '', num = '';
-    if (m.kind === 'hot') { short = hotShort(m.head); const x = NUM1.exec(m.head); num = m.num || (x ? x[0].replace(/\s+/g, '') : ''); }   // 보도 건수는 핵심 숫자로 쓰지 않음(출처 줄에만)
+    if (m.kind === 'hot') { let x = NUM1.exec(m.head);
+      /* 제목에 값(억·원)이 둘 이상이면('15억 아파트 7억까지') 하나만 떼어 큰 숫자로 쓰면 뜻이 틀어져요 → 큰 숫자 없이(근거 있는 공개 숫자는 화면 hotNum 이 채움) — 12/10 */
+      if (x && !m.num && (String(m.head).match(/\d[\d,.]*\s*(?:억|만\s*원|원)/g) || []).length >= 2 && /억|원/.test(x[0])) { x = null; m = Object.assign(m, { amb: 1 }); }
+      num = m.num || (x ? x[0].replace(/\s+/g, '') : '');
+      /* 큰 숫자 칸에 들어갈 제목 숫자는 제목을 줄이기 전에 빼서 그 자리에 낱말이 더 들어가게('전세사기 피해자 추가 인정' · 472건 — 12/10) */
+      if (!m.num && x && !bunInfo(m.head)) {
+        const y = new RegExp('((?:3\\.3\\s*)?(?:㎡|m²)\\s*당|평당)?\\s*' + x[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).exec(String(m.head));
+        if (y && y[1]) num = y[1].replace(/\s+/g, '').replace('m²', '㎡') + ' ' + num;
+        short = hotShort(String(m.head).replace(y ? y[0] : x[0], ' '), 1);
+      } else short = hotShort(m.head, m.amb ? 1 : 0); }   // 보도 건수는 핵심 숫자로 쓰지 않음(출처 줄에만)
     else if (m.kind === 'deal' && m.ty === 'sim') { const x = /^([^·(]+?) (\d[^(·]*원)/.exec(m.body); short = cut(`${m.near || ''}와 비슷한 값 · ${x ? x[1].split(' ').slice(1).join(' ') : m.apt || ''}`, 24); num = x ? x[2].replace(/ 원$/, '') : ''; }
     else if (m.kind === 'deal' && m.ty === 'wk') { short = '지난주 많이 움직인 지역'; const x = /오른 곳 ([^·/]+?) ([+−-][\d.]+%)/.exec(m.body);
       /* '충남 천안시 서북구' → '천안 서북구'(구만 쓰면 어디인지 모름 — 대표 12/7), '경기 남양주시' → '남양주' */
@@ -941,8 +1002,10 @@
       num = x ? `${cut(nm, 10)} ${x[2]}` : ''; }
     else if (m.kind === 'deal') { short = cut(`${m.gn ? m.gn + ' ' : ''}${m.apt || ''} ${m.ty === 'hi' ? '신고가' : '하락'}`, 24); num = m.p ? won(m.p) : ''; }
     else if (m.kind === 'tax') { short = cut(`${m.apt || (/^(\S+)/.exec(m.head) || [])[1] || ''} 종부세(1주택)`, 22); const x = /(약 [\d억,\s만]+원|없어요)/.exec(m.head); num = x ? x[1] : ''; }
+    else if (m.kind === 'policy') { short = titleShort(m.head); const x = NUM1.exec(String(m.head || '')); num = x ? x[0].replace(/\s+/g, '') : ''; }   // 발표: 말줄임표 대신 낱말 단위 + 제목 속 숫자(12/10 '“지역과 산업을 잇는 철도산업의 미래”「제…')
     else { short = cut(m.head, 24); num = m.nums && m.nums[0] ? String(m.nums[0].v) : ''; }
-    return Object.assign(m, { short, num: cut(num, 14), tag: m.tag0 || tagOf(m) });
+    const dd = numDedup(short, num);
+    return Object.assign(m, { short: dd.short, num: cut(dd.num, 16), tag: m.tag0 || tagOf(m) });
   }
   /** 맨 위 한 줄 요약: '주말 이슈 2 · 비슷한 가격대 1 · 엘스 종부세 미리 보기' */
   function digest(msgs, today) {
@@ -1025,7 +1088,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, bunInfo, bunCompare, bigOf };
+    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

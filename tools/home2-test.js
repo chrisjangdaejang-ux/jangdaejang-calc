@@ -95,7 +95,7 @@ check('질문 → 내 비서(켜짐·기기 미리 보기면 assistant/?q=)', /i
 check('새 홈 미리 보기 중이면 내 비서도 미리 보기로', /var PV = S\.HOME2_ENABLED !== true;/.test(js) && /if \(PV\) return SITE \+ 'assistant\/\?preview=assistant' \+ \(qs \? '&' \+ qs : ''\);/.test(js));
 check('새 홈 일반 공개 + 내 비서 꺼짐이면 길잡이 대화로(내 비서 주소 안 만듦)', /\n    return null;\n/.test(js) && /sessionStorage\.setItem\('jdj_guide_chat_in', q\)/.test(js) && /SITE \+ 'solve\/\?chat=1'/.test(js));
 const asst = read('assistant/index.html');
-check('내 비서: ?q= 질문을 바로 보내고 주소에서 지움', /CHAT\.send\(q0\)/.test(asst) && /history\.replaceState\(null, '', location\.pathname \+ location\.search\.replace\(\/\(\[\?&\]\)q=\[\^&\]\*\(&\|\$\)\//.test(asst) && /\.slice\(0, 200\)/.test(asst));
+check('내 비서: ?q= 질문을 바로 보내고 주소에서 지움', /\(CHAT\.ask \|\| CHAT\.send\)\(q0\)/.test(asst) && /history\.replaceState\(null, '', location\.pathname \+ location\.search\.replace\(\/\(\[\?&\]\)q=\[\^&\]\*\(&\|\$\)\//.test(asst) && /\.slice\(0, 200\)/.test(asst));
 check('오늘 나에게 중요한 것 = 내 비서와 같은 계산(A.proactive) · 관심 정보 없으면 시장 온도', /A\.proactive\(\{/.test(js) && /return drawTemp\(\);/.test(js) && /TP\.summary\(I, r\)/.test(js));
 check('숫자는 공개 자료 파일에서만(brief·today·temp)', /DATA \+ 'brief\/market\.json'/.test(js) && /DATA \+ 'today\/index\.json'/.test(js) && /TP\.DATA \+ 'index\.json'/.test(js) && !/Math\.random/.test(js));
 check('자료가 없으면 숫자를 지어내지 않음', /오늘 소식을 아직 받지 못했어요/.test(js));

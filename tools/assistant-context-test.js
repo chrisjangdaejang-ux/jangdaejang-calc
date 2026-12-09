@@ -161,7 +161,7 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   const mB = A.proactive({ today, now: Date.parse(today + 'T08:00:00+09:00'), qa: { date: today }, M: { date: today, status: 'ok' }, news: NN, briefs: {}, prefs: { areas: [{ g: '11710', n: '송파구', sd: '서울' }], topics: [] }, base: { apt: '잠실엘스', p: 280000, band: '84㎡대' }, bun: { [bp.id]: Object.assign({}, BC, { dong: '반포동', g: '11650' }) } });
   const hb = mB.find(m => m.kind === 'hot' && /반포124/.test(m.head)), hots = mB.filter(m => m.kind === 'hot');
   check('⑥ 전국 큰 이슈는 관심 지역과 상관없이 앞쪽(관심 지역 소식과 함께)', hb && mB.indexOf(hb) === 0 && hots.some(m => /송파/.test(m.head)), mB.map(m => [m.kind, m.head.slice(0, 16), m.pri]));
-  check('⑥ 분양 카드: 큰 숫자 3.3㎡당 단가 + 막대 비교(분양가 어림·실거래 단지들) + 주의(단순 비교·확정 수익 아님) + 실거래 출처(기사 숫자 아님)', hb && hb.num === '3.3㎡당 9,768만' && hb.bars.length >= 3 && hb.bars[0].me === 1 && /층·향·옵션·세금을 넣지 않은 단순 비교/.test(hb.tip) && /확정 수익이 아니/.test(hb.tip) && /기사 숫자가 아니에요/.test(hb.numSrc), hb);
+  check('⑥ 분양 카드: 큰 숫자 3.3㎡당 단가 + 막대 비교(분양가 어림·실거래 단지들) + 주의(단순 비교·확정 수익 아님) + 실거래 출처(기사 숫자 아님)', hb && hb.num === '3.3㎡당 9,768만 원' && hb.bars.length >= 3 && hb.bars[0].me === 1 && /층·향·옵션·세금을 넣지 않은 단순 비교/.test(hb.tip) && /확정 수익이 아니/.test(hb.tip) && /기사 숫자가 아니에요/.test(hb.numSrc), hb);
   check('⑥ 사용자와 연결 한 줄: 관심 단지 잠실엘스 시세보다 분양가 어림이 얼마 높은지', hb && /^관심 단지 잠실엘스 시세\(28억 원\)보다 분양가 어림이 5억 2,000만 원 높아요/.test(hb.why), hb && hb.why);
   check('⑥ 질문 단추: 청약 자격 돼요? · 필요한 현금은?', hb && hb.ask.map(q => q[1]).slice(0, 2).join('|') === '청약 자격 돼요?|필요한 현금은?', hb && hb.ask);
   const bi2 = A.bunInfo('디에이치 반포124 분양가 평당 9천768만원…17일 입주자모집공고');

@@ -31,9 +31,9 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=22"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=19"></script>
+<script src="../assets/assistant-core.js?v=20"></script>
 <script src="../assets/asst-ctx.js?v=4"></script>
-<script src="../assets/amem.js?v=3"></script>
+<script src="../assets/amem.js?v=4"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
 <script src="../assets/owner-msg.js?v=2"></script>
@@ -62,7 +62,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=40"></script>
-<script src="../assets/guide.js?v=66"></script>
+<script src="../assets/guide.js?v=67"></script>
 <script src="../assets/llm-gateway.js?v=10"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
@@ -518,6 +518,9 @@ html body.gchat-on .jtab{display:flex!important}
   function nbHtml(m0, push, cont) { return row(nbBubble(m0, push), cont); }
   function nbBubble(m0, push) {
     var m = m0.short || !A.brief ? m0 : A.brief(Object.assign({}, m0));
+    if (m.kind === 'policy' && /…$/.test(String(m.short || '')) && A.brief) m = A.brief(Object.assign({}, m, { short: '' }));   // 예전에 말줄임표로 저장된 발표 제목도 낱말 단위로(12/10)
+    /* 예전에 저장된 카드도 제목·큰 숫자 겹침 없이('디에이치 반포124 분양가 3.3㎡당' + '3.3㎡당 9,768만' → 제목 '디에이치 반포124 분양가' · 숫자 '3.3㎡당 9,768만 원', 대표 12/10 08:16) */
+    if (m.short && m.num && A.numDedup) { var dd0 = A.numDedup(m.short, m.num); if (dd0.short !== m.short || dd0.num !== m.num) m = Object.assign({}, m, { short: dd0.short, num: dd0.num }); }
     if (m.tag === '다른 지역') m = Object.assign({}, m, { tag: A.sdTag ? A.sdTag(m.head) : '' });   // 예전에 저장된 '다른 지역' → 지역 이름만(없으면 꼬리표 없음)
     var k = KC[m.kind] || ['k-my', '소식'];
     if (m.tag === '자체 분석') k = ['k-my', '자체 분석'];
@@ -900,7 +903,7 @@ html body.gchat-on .jtab{display:flex!important}
     var q0 = ''; try { q0 = (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 200); } catch (e) {}
     if (!/[?&]q=/.test(location.search)) return;
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])q=[^&]*(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {}
-    if (CHAT && q0) { T('asst_open', { v: 'home_ask' }); CHAT.send(q0); }
+    if (CHAT && q0) { T('asst_open', { v: 'home_ask' }); (CHAT.ask || CHAT.send)(q0); }
   })();
 
   /* ---------- 맞춤 소식(찾아본 단지·지역 챙기기 + 휴대폰 알림) — 버튼 하나 ---------- */
@@ -1116,6 +1119,13 @@ html body.gchat-on .jtab{display:flex!important}
     var ch = 0, base = function (id) { return String(id || '').replace(/@\d{4}-\d{2}-\d{2}$/, ''); }, nh = function (t) { return String(t || '').replace(/\s+/g, ''); };
     if (/주말에 눈여겨볼/.test(hl.t || '') && wkWord(hl.at) !== '주말에') { hl.t = hl.t.replace('주말에 눈여겨볼', wkWord(hl.at) + ' 눈여겨볼'); ch = 1; }
     var day = log.filter(function (r) { return r && !r.gone && r.at && dk(r.at) === TODAY; });
+    /* 오늘 받은 소식 중 부동산 소비자와 무관한 기관 내부 기사(IT 용역·표준 인증·조달·인사)는 이미 저장된 것도 빼요(대표 12/10 08:16 'LH 청약플러스까지 IT 서비스관리') */
+    var off = function (x) { return !!(x && x.kind === 'hot' && A.offTopic && A.offTopic(x.head)); };
+    day.forEach(function (r) {
+      if (r.am && off(r.am)) { r.gone = 1; ch = 1; return; }
+      if (r.more && r.more.some(off)) { var ids0 = r.ids || []; r.ids = ids0.filter(function (id, k) { return !off(r.more[k]); }); r.more = r.more.filter(function (x) { return !off(x); }); ch = 1; if (!r.more.length) r.gone = 1; }
+    });
+    day = day.filter(function (r) { return !r.gone; });
     var mine = day.filter(function (r) { return !r.push && (r.am || r.more); }), keys = {}, heads = {};
     mine.forEach(function (r) { (r.am ? [r.id] : r.ids || []).forEach(function (k) { keys[base(k)] = 1; }); (r.am ? [r.am] : r.more || []).forEach(function (x) { if (x) { heads[nh(x.short || x.head)] = 1; heads[nh(x.head)] = 1; } }); });
     var pushes = day.filter(function (r) { return r.push && r.am; }), moved = [];

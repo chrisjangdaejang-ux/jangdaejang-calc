@@ -969,7 +969,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const log = el.querySelector('.gch-log'), inp = el.querySelector('input');
     /* 말로 묻기(대표 결정 2026-12-02): 말한 문장을 그대로 보내고, 이번에 새로 나온 답(글·계산 카드 숫자)만 소리로 읽음 — '글만' 방식이면 읽지 않음 */
     if (root.JDJ_VOICE) root.JDJ_VOICE.attach({ form: el.querySelector('form'), input: inp, from: 'chat', base: BASE, barAfter: el.querySelector('.gch-hd'),
-      onVoice: async v => { inp.value = ''; const n0 = LOG.length; await send(v); return root.JDJ_VOICE.fromChat(LOG.slice(n0)); } });
+      onVoice: async v => { inp.value = ''; const n0 = LOG.length; TYPED = 1; await send(v); return root.JDJ_VOICE.fromChat(LOG.slice(n0)); } });
     const DD = { D: null, IX: null };
     let painted = 0;
     const dayOf = at => { const d = new Date((at || Date.now()) + 9 * 3600e3); return d.toISOString().slice(0, 10); };
@@ -1165,13 +1165,17 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       stat('guide_pause', { s: pz.id, w: why });
       bot(`아까 ${C().shortT(pz.id, D)} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`, { pz, pzw: why });
     }
+    /* '최근 질문' 기억은 사람이 직접 적거나 말한 질문만(대표 12/10 08:16 — 소식 카드 질문 단추·빠른 단추·대표 원고 선택지·맡긴 일 다시 묻기까지 '최근 질문'으로 쌓여,
+       묻지 않은 주제의 이슈 카드에 '최근 질문' 꼬리표가 붙던 것). 입력창 보내기·음성·다른 화면에서 적어 온 질문(ask)만 TYPED 1 */
+    let TYPED = 0;
     async function send1(text, qv, qlabel) {
+      const typed = TYPED; TYPED = 0;
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX;
       const prev = LOG.slice();
-      if (t && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t) }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
+      if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
       /* 되물은 단지·지역(VPEND 등)도 2시간이 지나거나 날짜가 바뀌면 버려요 */
       if (C().askStale && C().askStale(PAT)) { VPEND = RPEND = SPEND = LPEND = ''; }
@@ -1563,7 +1567,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       await think(D, IX); save(); paint();
     }
     if (o.onTurn) { const send0 = send; send = async (t, qv, ql) => { const n0 = LOG.length; await send0(t, qv, ql); try { const add = o.onTurn(LOG.slice(n0), ST); if (add && add.length) { add.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); save(); paint(); } } catch (e) {} }; }
-    el.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = inp.value; inp.value = ''; send(v); });
+    el.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = inp.value; inp.value = ''; TYPED = 1; send(v); });
     log.addEventListener('click', e => {
       const b = e.target.closest('[data-qv]'); if (b) { send('', b.dataset.qv, b.textContent); return; }
       const a = e.target.closest('a'); if (a && ST && ST.id && /solve\/\?s=/.test(a.getAttribute('href') || '')) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} }
@@ -1574,7 +1578,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     if (root.visualViewport) { const vv = root.visualViewport, bar = el.querySelector('.gch-in'); const fit = () => { if (matchMedia('(max-width:600px)').matches) bar.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
     function start0() {
       let first = null; try { first = sessionStorage.getItem(CIN); sessionStorage.removeItem(CIN); } catch (e) {}
-      if (first) { ST = null; LOG = []; send(first); return; }
+      if (first) { ST = null; LOG = []; TYPED = 1; send(first); return; }
       if (!LOG.length && o.greet) { bot(o.greet.t, { quick: o.greet.quick || null }); save(); }
       else if (!LOG.length) { bot(`안녕하세요, ${site()} 길잡이예요. 어떤 고민이 있으세요? 문장 그대로 적어 주시면 바로 계산해 드리고, 필요한 것만 하나씩 여쭤볼게요.`, { quick: [['@buy_when', '내 집 마련, 언제 살까'], ['@find_home', '조건에 맞는 아파트 찾기'], ['@jeonse_renew', '전세 만기 재계약'], ['@cy_where', '청약 당첨 가능성']] }); save(); }
       paint();
@@ -1583,7 +1587,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     warm();
     idle(chatPre);
     { const qi = el.querySelector('#gcIn'); if (qi) ['focus', 'pointerdown', 'touchstart'].forEach(ev => qi.addEventListener(ev, dataPre, { passive: true, once: true })); }
-    return { repaint: paint, send,
+    return { repaint: paint, send, ask: t => { TYPED = 1; return send(t); },   // ask: 사람이 직접 적은 질문(다른 화면 입력창에서 넘어온 것) — '최근 질문' 기억에 남김
       push(list, noScroll) { (list || []).forEach(m => { if (m) LOG.push(Object.assign({ id: uid(), at: Date.now() }, m)); }); save(); paint(noScroll === true); },
       clear() { ST = null; LOG = []; save(); start0(); },
       log: () => LOG.slice(), find: id => LOG.find(m => m && m.id === id) || null, state: () => ST,

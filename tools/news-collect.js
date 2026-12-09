@@ -94,6 +94,10 @@ const RE_EVENT = /(시상|수상|표창|선정|우수|공모|감사패|인증서
 const RE_FOREIGN = /(美|미국|中國|중국|日本|일본|유럽|영국|독일|프랑스|뉴욕|런던|도쿄|베이징|상하이|홍콩|싱가포르|베트남|두바이|호주|캐나다|해외|글로벌|월가|연준|Fed)/i;
 const RE_HOME = /(국내|한국|우리나라|서울|수도권|전국|경기|인천|부산|대구|광주|대전|울산|세종|강남|국토부|국토교통부|금융위|한은|한국은행|주담대|DSR|LTV|청약|전세|재건축|재개발|분양)/;
 const isForeign = t => RE_FOREIGN.test(t) && !RE_HOME.test(t);
+/* 부동산 소비자와 무관한 기관 내부 소식(공공기관 IT 용역·표준 인증·조달·인사 — 12/10 'LH, 청약플러스까지 IT 서비스관리 국제표준 인증 확대') 제외.
+   인사 소식이라도 대책·규제·대출·세제·금리·집값 낱말이 있으면 남김. 화면 쪽 assets/assistant-core.js offTopic 과 같은 규칙(engine #239) */
+const RE_OFF = /(?:IT\s*서비스|서비스\s*관리\s*(?:체계|인증)?|정보\s*시스템|정보화\s*사업|전산\s*용역|(?:시스템|IT|SW|소프트웨어|클라우드|정보화|전산)\s*\S{0,8}\s*(?:구축|고도화|입찰|발주|용역|사업자)|(?:국제\s*)?표준\s*인증|ISO\s*\d*\s*인증|인증\s*(?:획득|취득|확대|갱신|수여)|조달청|나라장터|\[인사\]|인사\s*(?:발령|이동|단행)|임원\s*인사|(?:사장|원장|이사장|본부장|대표)\s*(?:취임|이임|선임|연임|내정|공모)|신임\s*(?:사장|원장|이사장|본부장))/i, RE_OFF_KEEP = /(?:대책|규제|공급\s*확대|대출|세제|금리|집값|청약\s*제도)/;
+const isOff = t => RE_OFF.test(t) && !(/(취임|이임|선임|연임|내정|인사)/.test(t) && RE_OFF_KEEP.test(t));
 /* 단지 하나를 띄우는 분양 홍보(따옴표 단지 이름 + 분양, 정책 낱말 없음) — 순위만 낮춤 */
 /* 최고·역대·분양가 같은 큰 공급 사건('디에이치 반포124' 분양가 확정)은 단지 이름이 따옴표여도 홍보로 낮추지 않음(ChatGPT calc PR #54 지적) */
 const isPromo = t => !BIG_LONG.test(t) && /[‘'"“][^’'"”]{2,30}[’'"”]/.test(t) && /(분양|공급|청약)/.test(t) && !/(정부|국토부|대책|규제|대출|세금|전국\s*\d)/.test(t);
@@ -201,7 +205,7 @@ function build(raw, nowMs, top) {
   const W = windowOf(nowMs), seen = new Set(), items = [];
   (raw || []).forEach(r => {
     const ms = pubMs(r.pd); if (!isFinite(ms) || ms < Math.min(W.from, BIG_LONG.test(String(r.t || '')) ? nowMs - BIG_H * 3600e3 : W.from) || ms > W.to + 15 * 60e3) return;   // 날짜 불확실·창 밖·미래는 버림(큰 이슈는 120시간)
-    const t = String(r.t || '').trim(); if (t.length < 8 || !RE_KEEP.test(t) || RE_DROP.test(t) || RE_EVENT.test(t) || isForeign(t)) return;
+    const t = String(r.t || '').trim(); if (t.length < 8 || !RE_KEEP.test(t) || RE_DROP.test(t) || RE_EVENT.test(t) || isForeign(t) || isOff(t)) return;
     if (!/^https:\/\//.test(String(r.u || '')) || !r.src) return;
     const key = r.src + '|' + norm(t); if (seen.has(key)) return; seen.add(key);
     items.push({ t, src: String(r.src).slice(0, 40), u: r.u, ms });
@@ -281,5 +285,5 @@ async function main() {
   fs.writeFileSync(out, JSON.stringify(N));
   console.log('[news] 씀: ' + out);
 }
-module.exports = { BIG, BIG_H, isForeign, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
+module.exports = { BIG, BIG_H, isForeign, isOff, RE_OFF, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
 if (require.main === module) main().catch(e => { console.log('[news] 멈춤: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });

@@ -41,7 +41,7 @@
 <script src="assets/config.js?v=22"></script>
 <script>/* 새 홈 미리 보기(engine #49·docs/collab/40-home-simplify.md): assets/config.js HOME2_ENABLED 가 true 이거나 이 기기 미리 보기(주소 끝 ?preview=home2, 끄기 ?preview=off)일 때만 새 홈(assets/home2.js)을 실어요. 아니면 지금 홈 그대로 */
 (function(){var S=window.JDJ_SITE||{},q=location.search,on=S.HOME2_ENABLED===true;try{if(/[?&]preview=home2(&|$)/.test(q))localStorage.setItem('jdj_home2_preview','1');if(/[?&]preview=off(&|$)/.test(q))localStorage.removeItem('jdj_home2_preview');on=on||localStorage.getItem('jdj_home2_preview')==='1';}catch(e){}
-if(!on)return;document.documentElement.classList.add('home2');document.write('<link rel="stylesheet" href="assets/home2.css?v=1"><script src="assets/assistant-core.js?v=19" defer><\/script><script src="assets/temp-core.js?v=1" defer><\/script><script src="assets/home2.js?v=2" defer><\/script>');})();</script>
+if(!on)return;document.documentElement.classList.add('home2');document.write('<link rel="stylesheet" href="assets/home2.css?v=1"><script src="assets/assistant-core.js?v=20" defer><\/script><script src="assets/temp-core.js?v=1" defer><\/script><script src="assets/home2.js?v=2" defer><\/script>');})();</script>
 <script>/* 홈 화면 아이콘 길게 누르기 바로가기 첫 칸(manifest.webmanifest shortcuts — ./?go=asst): 비서가 켜졌거나(ASSISTANT_ENABLED) 이 기기 미리 보기면 비서 대화창으로, 아니면 집예보 상담 대화(길잡이)로 바로 */
 (function(){if(!/[?&]go=asst(&|$)/.test(location.search))return;var S=window.JDJ_SITE||{},on=S.ASSISTANT_ENABLED===true;try{on=on||localStorage.getItem('jdj_assistant_preview')==='1';}catch(e){}location.replace(on?'assistant/?src=pwa-sc':'solve/?chat=1&src=pwa-sc');})();</script>
 <script src="assets/voice.js?v=7"></script>
@@ -54,7 +54,7 @@ if(!on)return;document.documentElement.classList.add('home2');document.write('<l
 <script src="assets/ask.js?v=17" defer></script>
 <script src="assets/check-core.js?v=1" defer></script>
 <script src="assets/guide-core.js?v=40" defer></script>
-<script src="assets/guide.js?v=66" defer></script>
+<script src="assets/guide.js?v=67" defer></script>
 <script src="assets/rank-core.js?v=10" defer></script>
 <script src="assets/home-core.js?v=6" defer></script>
 <script src="assets/fc-soon.js?v=4" defer></script>
@@ -66,7 +66,7 @@ if(!on)return;document.documentElement.classList.add('home2');document.write('<l
 <script src="assets/quiz-pick.js?v=1" defer></script>
 <script src="assets/alerts-core.js?v=5" defer></script>
 <script src="assets/watch-core.js?v=2" defer></script>
-<script src="assets/amem.js?v=3" defer></script>
+<script src="assets/amem.js?v=4" defer></script>
 <script src="assets/watch.js?v=10" defer></script>
 <script src="assets/dongne-core.js?v=2" defer></script>
 <script src="assets/dongne.js?v=2" defer></script>
