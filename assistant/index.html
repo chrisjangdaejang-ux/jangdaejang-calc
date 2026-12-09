@@ -33,7 +33,7 @@
 <script src="../assets/watch-core.js?v=2"></script>
 <script src="../assets/assistant-core.js?v=18"></script>
 <script src="../assets/amem.js?v=3"></script>
-<script src="../assets/asst-push.js?v=2"></script>
+<script src="../assets/asst-push.js?v=3"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
 <script src="../assets/owner-msg.js?v=3"></script>
 <script src="../assets/asst-fb.js?v=1"></script>
@@ -405,9 +405,10 @@ html body.gchat-on .jtab{display:flex!important}
         <h2 id="puT">알림 설정 <button type="button" class="x" data-close>닫기</button></h2>
         <p class="pushst" id="pushSt">불러오는 중…</p>
         <p class="warnbox" id="iosTip" hidden>아이폰은 사파리 아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤, 홈 화면에 생긴 아이콘으로 열어야 알림을 받을 수 있어요(iOS 16.4 이상).</p>
-        <p class="hint">휴대폰 알림을 켜면 브라우저가 만든 알림 주소와 기기 번호, 수신 설정을 서버에 저장해요. 알림을 끄면 삭제를 요청할 수 있어요. <a href="../privacy/#asstpush">알림 개인정보 안내</a></p>
+        <p class="hint">알림 발송에 필요한 웹 푸시 주소·기기 번호·수신 설정·신청일·최근 이용일·동의 기록을 보관해요. Google LLC의 미국 등 국외 서버와 이용자 브라우저의 푸시 중계를 사용해요. 알림을 끄거나 주소가 만료되면 삭제하고, 발송 및 앱 열림이 모두 180일 없으면 정리해요. 신청은 선택이며 거부해도 상담과 앱 내 소식을 이용할 수 있어요. <a href="../privacy/#asstpush" target="_blank" rel="noopener">자세한 개인정보 안내(국외 이전 포함)</a></p>
         <div class="pushbtns">
           <label><input type="checkbox" id="pushU"><span>중요한 소식(관심 지역 신고가·청약 공고 등)은 바로 알려 주세요 — 이때만 관심 지역(구 단위)을 알림 서버에 알려 줘요. 단지 이름은 알려 주지 않아요.</span></label>
+          <label id="pushConsentWrap"><input type="checkbox" id="pushConsent"><span>위 알림 개인정보 처리 안내를 확인했고, 휴대폰 알림을 받기 위한 개인정보 수집·이용에 동의해요(선택).</span></label>
           <button type="button" class="btn primary" id="pushOn" hidden>휴대폰 알림 켜기</button>
           <button type="button" class="btn ghost" id="pushTest">시험 알림 보내기</button>
           <button type="button" class="btn ghost" id="pushOff" hidden>휴대폰 알림 끄기</button>
@@ -905,7 +906,7 @@ html body.gchat-on .jtab{display:flex!important}
   var WHY = { support: '이 브라우저는 휴대폰 알림을 받을 수 없어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', ios: '아이폰은 사파리 아래 공유 → 홈 화면에 추가 뒤 그 아이콘으로 열면 휴대폰 알림도 받을 수 있어요.',
     denied: '휴대폰 알림이 막혀 있어요. 브라우저 주소창 왼쪽 자물쇠 → 알림 → 허용으로 바꾸면 알림도 받을 수 있어요.', nokey: '휴대폰 알림은 아직 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', server: '휴대폰 알림 신청이 잠시 안 됐어요. 조금 뒤 [알림 설정]에서 다시 눌러 주세요.' };
   function within(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(function () { res({ ok: false, why: 'server' }); }, ms); })]); }
-  function pushSub() { return within(PUSH.subscribe({ morning: true, urgent: $('pushU').checked, codes: prefs.areas.map(function (a) { return a.g; }) }, preview()), 10000); }
+  function pushSub() { return within(PUSH.subscribe({ morning: true, urgent: $('pushU').checked, codes: prefs.areas.map(function (a) { return a.g; }), consent: !preview() && $('pushConsent').checked ? 'push-20261209-v1' : '' }, preview()), 10000); }
   function subOn() {
     warnSave(MEM.allow(LSO, TODAY)); T('asst_sub', { v: 'on' });
     /* 일반 방문자(알림 일반 공개 전 — PUSH_OPEN): 기기 안 맞춤 소식만 켜고 알림 허용 창은 띄우지 않아요(서버로 알림 주소를 보내지 않음) */
@@ -1074,10 +1075,11 @@ html body.gchat-on .jtab{display:flex!important}
   function drawPush() {
     var s = PUSH.state(), on = consent() === 'on';
     $('iosTip').hidden = !(s.ios && !s.standalone);
-    $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
+    $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누른 뒤 휴대폰 알림을 별도로 신청할 수 있어요.';
     $('pushOn').hidden = s.on || !on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
     /* 일반 방문자: 알림 켜기 단추는 '준비 중'(누를 수 없음) · 시험 알림·중요 소식 선택·시험 발송 기기 정보는 없음 */
-    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? '휴대폰 알림 켜기' : '휴대폰 알림 켜기 · 준비 중';
+    $('pushConsentWrap').hidden = preview() || !PUSH_OK || s.on || !on;
+    $('pushOn').disabled = !PUSH_OK || (!preview() && !$('pushConsent').checked); $('pushOn').textContent = PUSH_OK ? '휴대폰 알림 켜기' : '휴대폰 알림 켜기 · 준비 중';
     $('pushTest').hidden = !PUSH_OK; $('pushU').closest('label').hidden = !PUSH_OK;
     if (!PUSH_OK) { $('pushOn').hidden = s.on; $('pushSt').textContent = '휴대폰 알림은 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둬요' + (on ? '.' : ' — [맞춤 소식 받기]를 누르면 이 기기 안에 챙겨 둘게요.'); }
     var id = PUSH_OK ? ownerTestSync() : ''; syncQuickNotify();
@@ -1091,7 +1093,8 @@ html body.gchat-on .jtab{display:flex!important}
     if (TH.kvPut) TH.kvPut('otid', id && /^https:\/\/script\.google\.com\//.test(api) ? [id, api] : []);
     return id;
   }
-  $('pushOn').addEventListener('click', function () { if (!PUSH_OK) return; $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
+  $('pushConsent').addEventListener('change', function () { $('pushOn').disabled = !PUSH_OK || (!preview() && !$('pushConsent').checked); });
+  $('pushOn').addEventListener('click', function () { if (!PUSH_OK || (!preview() && !$('pushConsent').checked)) return; $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
   $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
   $('ownerTestCopy').addEventListener('click',function(){var x=$('ownerTestId');if(!x.value)return;x.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(x.value).then(function(){$('ownerTestCopyMsg').textContent='복사했어요.';},function(){$('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});else $('ownerTestCopyMsg').textContent='선택된 번호를 복사해 주세요.';});
   $('pushTest').addEventListener('click', function () {
