@@ -8,6 +8,8 @@ const products = require('../assets/products.js');
 const LIMIT = 5000000;
 const BRIEF = ['brief','brief_plus','brief_pro','brief_pro_plus'];
 const int = n => Number.isSafeInteger(n) && n > 0;
+/* Claude 교차 검토(#258): 500만 원 보류는 VAT 포함 결제 금액(gross) 기준, 경계값 포함(>=). 가격 인하·분할 없이 '보류'로만 분류 */
+const amountHold = g => Number.isSafeInteger(g) && g >= LIMIT;
 function quote(q) {
   if (!q || !int(q.days) || q.days > 90 || typeof q.id !== 'string' || (q.discounts !== undefined && !Array.isArray(q.discounts))) return null;
   const ds = q.discounts || [], d = ds[0], id = q.id;
@@ -51,7 +53,8 @@ function quote(q) {
     if (id !== 'agent') conditions.push('inventory_and_contract_verification');
   }
   if (!int(gross)) return null;
-  if (gross >= LIMIT) conditions.push('kcp_amount_limit_review');
-  return {id,days:q.days,net,gross,conditions,paymentAllowed:false,status:'quote_only'};
+  const hold = amountHold(gross);
+  if (hold) conditions.push('kcp_amount_limit_review');
+  return {id,days:q.days,net,gross,conditions,amountHold:hold,paymentAllowed:false,status:hold?'review_hold':'quote_only'};
 }
-module.exports = {quote,LIMIT};
+module.exports = {quote,LIMIT,amountHold};
