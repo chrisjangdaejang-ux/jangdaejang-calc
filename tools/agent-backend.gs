@@ -14006,13 +14006,13 @@ function landSelfTest() {
      pushDone 으로 결과(도착·만료)를 알려 줘요. 비밀 토큰 PUSH_TOKEN(스크립트 속성 = GitHub Secrets 같은 값)이 맞아야 읽을 수 있어요.
    지우기: ① 사용자가 [알림 끄기](pushUnsub) ② 푸시 중계가 만료(404·410)라고 알려 주면 바로 ③ 180일 동안 알림 도착·앱 열림이 모두 없으면(pushPrune — briefWatch 안에서 하루 한 번).
      ③은 '알림 신청' 줄만 지워요. 관심 단지·내 집·계정 자료(다른 시트·이용자 기기)는 절대 함께 지우지 않아요.
-   켜기: PUSH_OPEN=false 동안은 운영자 미리 보기(pv=1)에서 온 신청만 최대 PUSH_PV_MAX 개 받아요(개인정보처리방침 공개 + 7일 공지 뒤 대표 승인으로 true). */
+   켜기: PUSH_OPEN=false 동안은 운영자 미리 보기(pv=1)에서 온 신청만 최대 PUSH_PV_MAX 개 받아요(개인정보 안내 실제 게시 및 대표 승인 뒤 신규 선택형 알림 별도 동의로 공개). */
 const PUSH_OPEN = false;
 /** v98 알림 일반 공개 스위치 — 코드 PUSH_OPEN 또는 스크립트 속성 PUSH_PUBLIC=1(개인정보처리방침 '웹 알림 구독 정보' 공개·대표 승인 뒤에만 넣어요) */
 function pushNoticeReady(notice, today) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(notice || '')) || notice < '2026-12-09') return false;
   const n = Date.parse(notice + 'T00:00:00Z'), t = Date.parse(today + 'T00:00:00Z');
-  return Number.isFinite(n) && Number.isFinite(t) && new Date(n).toISOString().slice(0,10) === notice && t - n >= 7 * 86400000;
+  return Number.isFinite(n) && Number.isFinite(t) && new Date(n).toISOString().slice(0,10) === notice && t >= n;
 }
 function pushIsOpen() { try { const p = PropertiesService.getScriptProperties(); return (PUSH_OPEN || p.getProperty('PUSH_PUBLIC') === '1') && pushNoticeReady(p.getProperty('PUSH_NOTICE_DATE'), ymd(new Date())); } catch (e) { return false; } }
 const PUSH_PV_MAX = 20;
@@ -14043,15 +14043,22 @@ function pushDispatch(b) {
   } catch (x) { return { ok: false, err: 'server' }; }
 }
 /** 신청·바꾸기 {e: 알림 주소, m: 아침 0/1, g: 시·군·구 코드(중요 알림 동의 시), pv} → {ok, id} */
+const PUSH_CONSENT_VERSION = 'push-20261209-v1';
+function pushConsentOK(b, open) { return Number(b.pv) === 1 || (open && b.cv === PUSH_CONSENT_VERSION); }
 function pushSub(b) {
   const e = String(b.e || '').slice(0, 800);
   if (!PUSH_HOSTS.test(e)) return { ok: false, err: '알림 주소가 올바르지 않아요.' };
+  const isPublic = Number(b.pv) !== 1, open = pushIsOpen();
+  if (isPublic && !pushConsentOK(b, open)) return {ok:false, err:'알림 신청 안내에 동의해 주세요.', code:'closed'};
   const sh = pushSheet(), rows = pushRows(sh), id = pushId(e), today = ymd(new Date());
   const m = Number(b.m) === 0 ? 0 : 1, g = pushCodes(b.g).join(',');
   const i = rows.findIndex(r => String(r[0]) === uKey(id));
-  if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); return { ok: true, id }; }
-  if (!pushIsOpen() && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
-  sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today]);
+  if (isPublic) sh.getRange(1, 8, 1, 1).setValues([['알림 동의문 버전·동의일']]);
+  if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); if (isPublic) sh.getRange(i + 2, 8, 1, 1).setValues([[PUSH_CONSENT_VERSION + ' ' + today]]); return { ok: true, id }; }
+  if (!open && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
+  const row = [uKey(id), cellSafe(e), m, g, today, '', today];
+  if (isPublic) row.push(PUSH_CONSENT_VERSION + ' ' + today);
+  sh.appendRow(row);
   return { ok: true, id };
 }
 function pushUnsub(b) {
