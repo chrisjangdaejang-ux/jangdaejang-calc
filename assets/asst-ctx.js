@@ -59,14 +59,23 @@
   const END = '\\s*(?:요|은요|는요|이요|가요|얼마|얼마예요|얼마야|어때|어때요|어떄|봐\\s*줘|알려\\s*줘|알려\\s*주세요|보여\\s*줘)?\\s*[?？.!~]*$';
   const LEAD = '^(?:그럼|그러면|그럼요|그리고|혹시|참|아\\s*그럼)?\\s*';
   const RE_DEAL = new RegExp(LEAD + '(전세|월세|반전세|매매|전셋값|매매가)\\s*(?:는|은|가|도|로는|시세|가격|값|시세는|가격은)?' + END);
-  const RE_BAND = new RegExp(LEAD + '(\\d{2,3})\\s*(㎡|m2|제곱미터|평형|평|형)?\\s*(?:은|는|이면|짜리는|짜리|도|으로|로)\\s*(?:전세|월세|매매)?\\s*(?:는|은)?' + END);
+  const DEAL_W = '(?:반전세|전셋값|전세|월세|매매가|매매)';
+  const DEAL_REQ = '(?:' + DEAL_W + '\\s*(?:는|은|가|도)?\\s*(?:말고|아니고|빼고|대신)\\s*)?' + DEAL_W;   // '전세 말고 매매' 처럼 바꿔 묻기
+  const RE_BAND = new RegExp(LEAD + '(\\d{2,3})\\s*(㎡|m2|제곱미터|평형|평|형)?\\s*(?:(?:은|는|이면|짜리는|짜리|도|으로|로)\\s*(?:' + DEAL_REQ + ')?|' + DEAL_REQ + ')\\s*(?:는|은|가|도)?' + END);
   const RE_BAND2 = new RegExp(LEAD + '(\\d{2,3})\\s*(㎡|m2|평형|평)' + END);
-  const RE_REGION = new RegExp(LEAD + '([가-힣]{1,6}(?:구|시|군|동|읍|면))\\s*(?:은|는|도|이면|쪽은|쪽|에서는|이랑|하고)?\\s*(?:전세|월세|매매)?\\s*(?:는|은)?' + END);
+  const RE_REGION = new RegExp(LEAD + '([가-힣]{1,6}(?:구|시|군|동|읍|면))\\s*(?:은|는|도|이면|쪽은|쪽|에서는|이랑|하고)?\\s*(?:' + DEAL_REQ + ')?\\s*(?:는|은|가|도)?' + END);
   const RE_NEAR = /(옆|근처|주변|인근|이웃|가까운|비슷한\s*위치)\s*(?:에\s*있는\s*)?(단지|아파트|집|곳)?\s*(?:들)?\s*(?:이랑|랑|하고|와|과)?\s*(?:도\s*)?(비교|어때|어떤|는|은|시세|가격)|^(?:다른\s*단지(?:랑|와|하고)?\s*)?비교\s*해\s*(?:줘|주세요|봐|볼래)\s*[?？.!~]*$/;
   const RE_LOAN = /^(?:그럼|그러면)?\s*(대출|주담대|담보\s*대출|한도|월\s*상환|이자|취득세|세금|사려면|살\s*수\s*있|필요한\s*(?:돈|현금))/;
   const RE_HOLDTAX = /^(?:그럼|그러면)?\s*(종부세|종합부동산세|재산세|보유세)/;
   const MONEY_IN = /\d\s*(억|천|만)/;
   /** → { t, why, subj } | { act:'near', subj } | null */
+  // 문장에 적은 거래 유형 — '…말고/아니고/빼고/대신' 으로 부정한 것은 빼고, 여럿이면 마지막에 말한 것
+  function dealSaid(s) {
+    const re = /(반전세|월세|전셋값|전세|매매가|매매)(\s*(?:는|은|가|도|로)?\s*(?:말고|아니고|아닌|빼고|대신|말구))?/g;
+    let m, last = null;
+    while ((m = re.exec(s))) if (!m[2]) last = m[1];
+    return !last ? null : /월세|반전세/.test(last) ? 'wolse' : /전세|전셋/.test(last) ? 'jeonse' : 'sale';
+  }
   function follow(text, log, now) {
     const s = String(text || '').trim();
     if (!s || s.length > 26) return null;
@@ -83,13 +92,13 @@
       const n = +m[1], u = m[2] || '';
       if (n >= 10 && n <= 300 && !/\d\s*(억|만|천|세|살|년|개월|%)/.test(s)) {
         const area = /평|형/.test(u) && !/㎡|m2|제곱/.test(u) ? `${n}평` : `${n}㎡`;
-        const d = /월세/.test(s) ? 'wolse' : /전세/.test(s) ? 'jeonse' : S.deal, k = DEAL_KO[d] || '매매';
-        if (apt) return { t: `${apt} ${area} ${d === 'sale' ? '' : k + ' '}시세`.replace(/\s+/g, ' '), why: 'band', subj: S };
+        const said = dealSaid(s), d = said || S.deal, k = DEAL_KO[d] || '매매';   // 이번 말에 적은 거래가 이전 문맥보다 우선(engine #168 PR #263)
+        if (apt) return { t: `${apt} ${area} ${d === 'sale' && !said ? '' : k + ' '}시세`.replace(/\s+/g, ' '), why: 'band', subj: S };
         if (S.rg) return { t: `${S.rg.n} ${area} ${k} 시세`, why: 'band', subj: S };
       }
     }
     if ((m = RE_REGION.exec(s)) && !/^(그|이|저)/.test(m[1])) {
-      const d = /월세/.test(s) ? 'wolse' : /전세/.test(s) ? 'jeonse' : /매매/.test(s) ? 'sale' : S.deal, k = DEAL_KO[d] || '매매';
+      const d = dealSaid(s) || S.deal, k = DEAL_KO[d] || '매매';
       const bd = S.kind === 'region' && S.band ? ` ${bandTxt(S.band)}` : '';
       return { t: `${m[1]}${bd} 아파트 ${k} 시세`.replace(/\s+/g, ' '), why: 'region', subj: S };
     }

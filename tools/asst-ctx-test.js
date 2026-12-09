@@ -30,6 +30,18 @@ const YES = [
   [rgLog(), '84㎡는?', '송파구 84㎡ 전세 시세'], [rgLog('sale'), '마포구 쪽은?', '마포구 아파트 매매 시세'], [rgLog(), '잠실동은 어때?', '잠실동 아파트 전세 시세'], [rgLog(), '수원시는?', '수원시 아파트 전세 시세']
 ];
 for (const [L, q, want] of YES) { const r = X.follow(q, L, NOW); check(`이어 받기 '${q}' → '${want}'`, r && r.t === want, r); }
+{ /* engine #168 PR #263 — 이번 말에 적은 거래 유형이 이전 문맥(전세·월세)보다 우선, '말고/아니고'로 부정한 것은 제외 */
+  const cxL = (c, deal) => [{ who: 'bot', at: NOW - 1000, cx: { ...c, deal } }];
+  const DJ = { kind: 'danji', dj: { apt: '시험단지', band: '84㎡대' } }, RG = { kind: 'region', rg: { n: '송파구' } };
+  for (const [c, d, q, want] of [
+    [DJ, 'jeonse', '59㎡는 매매 얼마?', '시험단지 59㎡ 매매 시세'], [DJ, 'wolse', '59㎡는 매매 얼마?', '시험단지 59㎡ 매매 시세'],
+    [RG, 'jeonse', '59㎡는 매매 얼마?', '송파구 59㎡ 매매 시세'], [RG, 'wolse', '59㎡는 매매 얼마?', '송파구 59㎡ 매매 시세'],
+    [DJ, 'sale', '59㎡는 전세 얼마?', '시험단지 59㎡ 전세 시세'], [DJ, 'jeonse', '59㎡는?', '시험단지 59㎡ 전세 시세'], [DJ, 'sale', '59㎡는?', '시험단지 59㎡ 시세'],
+    [DJ, 'sale', '59㎡는 매매 말고 전세?', '시험단지 59㎡ 전세 시세'], [DJ, 'jeonse', '59㎡ 전세 말고 매매는?', '시험단지 59㎡ 매매 시세'],
+    [RG, 'sale', '59㎡ 매매 아니고 월세는?', '송파구 59㎡ 월세 시세'], [DJ, 'wolse', '59㎡ 반전세는?', '시험단지 59㎡ 월세 시세'],
+    [RG, 'jeonse', '강남구는 전세 말고 매매는?', '강남구 아파트 매매 시세'],
+  ]) { const r = X.follow(q, cxL(c, d), NOW); check(`명시한 거래 우선(${d}) '${q}' → '${want}'`, r && r.t === want, r); }
+}
 for (const q of ['옆 단지랑 비교해줘', '근처 아파트랑 비교', '주변 단지는 어때?', '비교해줘']) { const r = X.follow(q, djLog(), NOW); check(`옆 단지 '${q}' → act near`, r && r.act === 'near' && r.subj.dj.apt === '잠실엘스', r); }
 const NO = [
   [djLog(), '잠실엘스 전세는?'], [djLog(), '헬리오시티 시세'], [djLog(), '전세 사기 안 당하려면 어떻게 해야 하나요?'], [djLog(), '1억 대출이면?'], [djLog(), '그 단지 전세가율은?'],
