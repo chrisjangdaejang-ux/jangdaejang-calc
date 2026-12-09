@@ -95,7 +95,7 @@
     ['redev_cost', /(분담금|추가\s*부담금)/],
     ['redev_right', /(입주권|권리\s*산정|현금\s*청산|조합원\s*(자격|지위)|구역.{0,10}(입주|언제)|(재개발|구역).{0,10}빌라|빌라.{0,8}(재개발|구역))/],
     ['retire', /(은퇴|노후|주택\s*연금|생활비)/],
-    ['supply', /(공급\s*(줄|늘|물량|과잉|부족)|입주\s*(물량|량|예정\s*물량)|분양\s*물량|공급량)/],
+    ['supply', /(공급\s*(줄|늘|물량|과잉|부족)|입주\s*(물량|량|예정\s*(물량|세대|아파트|단지))|분양\s*물량|공급량)/],
     ['trade', /(거래\s*(없|0\s*건|안\s*올라|취소|해제)|(취소|해제)\s*(됐|되|된)|실거래\s*(정정|취소)|자료\s*(갱신|늦|안\s*나|업데이트)|오늘\s*거래)/],
     ['report', /(비교\s*자료|고객(에게|한테|용)|보고서|리포트|자료\s*만들어|(세|네|두)\s*(곳|군데|단지)\s*비교)/],
     ['why', /(왜|이유).{0,16}(올랐|올라|오른|내렸|떨어|빠졌)/],
@@ -539,8 +539,35 @@
       links: [L.jeonse, L.weekly], next: `${s.region} 전세 실거래도 볼까요?`, quick: [q(`${s.region} 전세 거래량`, `${s.region} 전세 거래량`)] });
     if (!s.region) return out('supply', s, { card: { head: '공급은 지역마다 달라서 지역부터 정할게요', ex: '공급은 \'입주 예정(이미 지은 집)\'과 \'분양 예정(앞으로 지을 집)\'을 나눠 봐야 해요. 전국 분양 전망 같은 설문 지수는 지역 집값을 말해 주지 않아요.' },
       ask: { t: '어느 지역(시·군·구)인가요?', why: WHY + '같은 시기에도 구마다 입주 물량이 크게 달라 전세·매매에 주는 영향이 달라져요', quick: [q('송파구 입주 물량', '송파구'), q('강남구 입주 물량', '강남구')] }, links: [L.bun] });
-    return out('supply', s, { card: { head: `${s.region} 입주 예정 물량`, ex: `${s.region} 구 전체 입주 예정 세대 수 집계는 집예보에 아직 없어요(자료 준비 중). 지금은 청약홈 공고 기준 분양·입주 예정 단지 목록을 분양 화면에서 볼 수 있어요. 확인 안 된 숫자는 지어내지 않을게요.`, asOf: '입주 예정 단지: 청약홈 입주자모집공고 기준' },
+    return out('supply', s, { need: { sup: s.region }, card: { head: `${s.region} 입주 예정 물량`, ex: `${s.region} 입주 예정 자료를 불러오지 못했어요. 청약홈 공고 기준 분양·입주 예정 단지 목록은 분양 화면에서 볼 수 있어요. 확인 안 된 숫자는 지어내지 않을게요.`, asOf: '입주 예정 단지: 청약홈 입주자모집공고 기준' },
       links: [L.bun], next: '입주가 전세에 주는 영향도 볼까요?', quick: [q('전세에 영향은?', '전세에 주는 영향')] });
+  }
+  /** 입주 예정 물량 채우기(engine #239 · 47 문서 7장 ②) — 공개 rent/index.json 의 sgg[코드].sup = {n, rows:[[단지, 공급 세대, 입주예정 YYYYMM]]}
+      (청약홈 분양 공고의 총 공급 세대, 자료 기준 달 다음부터 24개월). 조합원 몫·공고 전 사업장은 빠져 '전체 입주 물량'이 아님을 카드에 밝힘.
+      E: { rentIndex(), sggName(code) } — 화면 guide.js mktEnv 와 같은 창구. 자료를 못 받으면 R 그대로(지어낸 숫자 없음). */
+  async function supplyFill(R, E) {
+    const reg = R && R.need && R.need.sup;
+    if (!reg || !E || !E.rentIndex || !E.sggName) return R;
+    const RI = await E.rentIndex().catch(() => null);
+    if (!RI || !RI.sgg) return R;
+    const nm = g => String(E.sggName(g) || '');
+    const codes = Object.keys(RI.sgg).filter(g => { const n = nm(g); return n && (n === reg || n.split(/\s+/).indexOf(reg) >= 0 || n.indexOf(reg + ' ') === 0); });
+    if (!codes.length) return R;
+    const rows = [].concat(...codes.map(g => ((RI.sgg[g].sup || {}).rows || []))).filter(r => r && r[1] > 0 && /^\d{6}$/.test(String(r[2]))).sort((a, b) => String(a[2]).localeCompare(String(b[2])) || b[1] - a[1]);
+    const to = String(RI.to || ''), ymS = ym => `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월`;
+    const addM = (ym, k) => { const v = +String(ym).slice(0, 4) * 12 + (+String(ym).slice(4, 6) - 1) + k; return `${Math.floor(v / 12)}${String(v % 12 + 1).padStart(2, '0')}`; };
+    const SRC = `출처: 청약홈 분양정보(한국부동산원) 입주자모집공고 · 집예보 집계 ${String(RI.v || '').slice(0, 10)}`;
+    const until = /^\d{6}$/.test(to) ? addM(to, 24) : '';
+    if (!rows.length) return Object.assign({}, R, { card: { head: `${reg}에는 앞으로 2년 안 입주 예정으로 공고된 단지가 없어요`, ex: `청약홈 분양 공고 중 입주 예정 달이 ${until ? ymS(addM(to, 1)) + '~' + ymS(until) : '앞으로 24개월'}인 단지가 ${reg}에 없다는 뜻이에요. 재건축·재개발 조합원 몫이나 아직 분양 공고를 안 낸 사업장은 이 자료에 없어서, 실제로 새 아파트 입주가 전혀 없다는 뜻은 아니에요.`, asOf: SRC }, need: null });
+    const tot = rows.reduce((a, r) => a + r[1], 0), y1 = until ? addM(to, 12) : '';
+    const n1 = y1 ? rows.filter(r => String(r[2]) <= y1).reduce((a, r) => a + r[1], 0) : 0;
+    const peak = rows.reduce((m, r) => { m[r[2]] = (m[r[2]] || 0) + r[1]; return m; }, {}), pk = Object.keys(peak).sort((a, b) => peak[b] - peak[a] || a.localeCompare(b))[0];
+    const f = n => n.toLocaleString('ko-KR');
+    const nums = [{ k: '앞으로 2년 공급 세대', v: `${f(tot)}세대`, s: `${rows.length}개 단지` }];
+    if (y1) nums.push({ k: '1년 안', v: `${f(n1)}세대`, s: `${ymS(y1)}까지` }, { k: '1~2년', v: `${f(tot - n1)}세대`, s: `${ymS(until)}까지` });
+    const ex2 = rows.slice(0, 8).map(r => [String(r[0]), `${f(r[1])}세대 · ${ymS(r[2])} 입주 예정`]);
+    return Object.assign({}, R, { need: null, card: { head: `${reg} 입주 예정은 앞으로 2년 ${f(tot)}세대예요(청약홈 분양 공고 기준)`, nums, ex2,
+      ex: `${rows.length > 8 ? `입주가 빠른 순으로 8곳만 보여 드려요. ` : ''}${rows.length > 1 ? `가장 몰리는 달은 ${ymS(pk)}(${f(peak[pk])}세대)예요. ` : ''}분양 공고의 총 공급 세대(특별·일반 공급)를 입주 예정 달로 모은 값이라, 재건축·재개발 조합원 몫과 아직 공고 전인 사업장은 빠져 있어요 — 실제 입주 물량은 이보다 많을 수 있어요. 입주 예정 달은 공고 때 값이라 공사 일정에 따라 바뀔 수 있어요.`, asOf: SRC } });
   }
 
   function trade(t, s, subj, opt) {
@@ -729,7 +756,7 @@
     return R;
   }
 
-  const API = { rewrite, subjectOf, subjOf, topicOf, isFollow, slotsOf, answer, forceOf, zoneState, danjiRent, won, man, gajumAsk, cyVals, cyBare, cyScore };
+  const API = { rewrite, subjectOf, subjOf, topicOf, isFollow, slotsOf, answer, forceOf, zoneState, danjiRent, supplyFill, won, man, gajumAsk, cyVals, cyBare, cyScore };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOPIC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

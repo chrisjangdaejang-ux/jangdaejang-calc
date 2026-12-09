@@ -239,8 +239,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=9', 'assets/asst-market.js?v=6', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=9': 'JDJ_ATOPIC', 'assets/asst-market.js?v=6': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=10', 'assets/asst-market.js?v=6', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=10': 'JDJ_ATOPIC', 'assets/asst-market.js?v=6': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -1179,7 +1179,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       PAT = Date.now();
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
-        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=9');
+        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=10');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
       }
@@ -1427,6 +1427,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         let TA = null;
         try { TA = await AT.danjiRent(t, prev, RENTE); } catch (e) { TA = null; }
         if (!TA) try { TA = AT.answer(t, TPEND, { last: LASTSC, log: prev, ruleScore: r0.top ? r0.top.score : 0 }); } catch (e) { TA = null; }
+        if (TA && TA.need && AT.supplyFill) { LOG.push({ who: 'bot', t: '…', typing: 1 }); paint(); try { TA = await AT.supplyFill(TA, mktEnv(IX)); } catch (e) { /* 자료를 못 받으면 원래 카드 */ } LOG.pop(); }   // 입주 예정 물량: 공개 rent/index.json(청약홈 공고 집계)로 채움(engine #239 · 47 문서 7장 ②)
         if (TA) {
           stat('guide_topic', { k: TA.topic });
           const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });

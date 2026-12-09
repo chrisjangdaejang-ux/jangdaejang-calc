@@ -265,7 +265,8 @@ async function converse(texts, E, cardLog) {
     /* ⓪-5 이어지는 상담 주제 카드(화면 guide.js 와 같은 순서 — 생활 다음, 혼합 경로보다 먼저): assets/asst-topics.js — 분양 카드+현금·전월세 이자·상가·건물·땅·분담금·재개발 권리·은퇴·공급·실거래 신고/취소·비교 리포트, 앞 조건 이어 받기 */
     if (!ST || ST.done) {
       const r0 = G.classify(t, D, ctx);
-      const TA = (await ATOP.danjiRent(t, rec.log.slice(0, -1), RENTE)) || ATOP.answer(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1), dataAt: FX.cut, ruleScore: r0.top ? r0.top.score : 0 });
+      let TA = (await ATOP.danjiRent(t, rec.log.slice(0, -1), RENTE)) || ATOP.answer(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1), dataAt: FX.cut, ruleScore: r0.top ? r0.top.score : 0 });
+      if (TA && TA.need && ATOP.supplyFill && MKE) TA = await ATOP.supplyFill(TA, MKE);   // 입주 예정 물량(화면 guide.js 와 같은 자리)
       if (TA) {
         rec.routes.push('topic:' + TA.topic); if (!rec.route) rec.route = rec.routes[0];
         if (TA.say) { push(TA.say); bm({ t: TA.say }); }
