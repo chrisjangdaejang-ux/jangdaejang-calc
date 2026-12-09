@@ -61,9 +61,9 @@ const srvErr = o => { try { ctx.kcpTermCheck(o); return ''; } catch (e) { return
 
 /* ⑤ 기존 계약 환불 */
 {
-  check('⑤ 정책 전 1년 계약(348,000원, 30일 정가 29,000원) 60일 사용 → 290,000원 환불(0원 아님)', P.refundOf({ paid: 348000, month: 29000, usedDays: 60, days: 365 }) === 290000);
+  check('⑤ 정책 전 1년 계약(348,000원) 60일 사용 → 348,000 × 305 ÷ 365 = 290,794.5 → 290,795원(0원 아님 · 개정 전 정가 공제 290,000원보다 많음)', P.refundOf({ paid: 348000, usedDays: 60, days: 365 }) === 290795 && P.refundOf({ paid: 348000, legacyMonth: 29000, usedDays: 60, days: 365 }) === 290795);
   check('⑤ 6개월(182일) 계약 시작 전 → 전액', P.refundOf({ paid: 174000, month: 29000, usedDays: 0, days: 182 }) === 174000);
-  check('⑤ 새 상품 90일 기준 계산은 그대로(78,300 − 30일 29,000 = 49,300)', P.refundOf({ paid: 78300, month: 29000, usedDays: 30, days: 90 }) === 49300);
+  check('⑤ 새 상품 90일: 78,300 × 60 ÷ 90 = 52,200(실제 결제금액 일할)', P.refundOf({ paid: 78300, usedDays: 30, days: 90 }) === 52200);
   check('⑤ 잘못된 값(소수 사용일·1년 초과·음수)은 0원이 아니라 null(계산 불가)', P.refundOf({ paid: 78300, month: 29000, usedDays: 3.5, days: 90 }) === null && P.refundOf({ paid: 78300, month: 29000, usedDays: 1, days: 400 }) === null && P.refundOf({ paid: 78300, month: 29000, usedDays: -1, days: 90 }) === null);
 }
 

@@ -2082,8 +2082,8 @@ function spDispatch(b) {
    - 광고·제휴(kind 'ad'·'partner'): 재고·계약·창립 자격·중개사 확인이 필요해 운영자가 확인 후 '결제 요청'(npOffer)을 만들고, 광고주·중개사는 받은 링크(요청번호+열쇠)로 결제.
      한 요청 = 주문번호 하나 → 같은 요청은 한 번만 결제(중복 결제 방지). 요청은 7일 지나면 만료.
    - 모닝 브리핑(kind 'brief'): 기존 구독 주문(briefOrder·briefConfirm, 리포트 주문 시트)을 그대로 쓰고 KCP 결제창만 연결(kcpExpect 'brief').
-   - 환불(npRefundQuote·npCancel, 운영자 전용): 제휴 = agent/ 환불 규정(시작 전 전액, 시작 뒤 이용일 × 30일 정가(VAT 포함) ÷ 30 공제 — ad-prices.js refundOf 그대로),
-     광고 = /ad/ 규정(결제 뒤 환불 없음 · 소재 검수 미통과 전액 · 운영자 판단 전액). 전액은 KCP 개인키 있으면 취소 API, 없으면 '취소대기'+운영자 메일(상점관리자에서 직접 — B안).
+   - 환불(npRefundQuote·npCancel, 운영자 전용): 제휴·광고 공통 = 실제 결제금액(VAT 포함·할인 반영) × 남은 이용일수 ÷ 전체 계약일수(1원 미만 올림),
+     노출 시작 전 전액, 위약금 없음(대표 2026-12-09 15:33 — ad-prices.js refundOf·usedDaysOf 그대로). 광고 소재 검수 미통과·운영자 판단 = 전액, 허위·위반 노출 중지 = 0. 전액은 KCP 개인키 있으면 취소 API, 없으면 '취소대기'+운영자 메일(상점관리자에서 직접 — B안).
      부분 취소는 KCP 부분취소 규격을 아직 공식 확인 못 해 항상 상점관리자 수동(B안) + 금액 안내.
    ===================================================================== */
 const NEXT_PRODUCTS_OPEN = false;   // 추가 상품 결제 스위치(대표 결정 뒤) — 카드사 심사 끝나고 KCP 추가 상품 허용 회신 뒤에만
@@ -2231,20 +2231,32 @@ function allowedDays(key) {
   if (p.tiers && p.tiers.length) return PERIODS.map(x => x.days).filter(d => d <= MAX_DAYS);
   return [];
 }
-/* 중도 해지 일할 환불(지역 제휴 중개사 — agent/ 환불 규정): 이용한 날 × 30일 정가 ÷ 30 을 뺀 나머지(할인가로 냈어도 정가 기준, 0원 아래 없음, 원 단위 반올림).
-   노출 시작 전(usedDays 0)이면 전액. o = { paid, month(30일 정가), usedDays, days(산 기간) }
-   ★ 90일 제한은 '새로 파는' 상품 기준이에요. 그 전에 맺은 6개월·1년 계약(days 91~366)도 같은 일할 규칙으로 환불 권리를 그대로 지켜요(#86 12/8 — 예전엔 0원).
-     잘못된 값(소수 사용일·음수·글자·1년 초과 기간, 결제 금액·정가가 비었거나 글자·음수·소수)은 null — 0원으로 오해하지 않게(#86 12/8).
-     결제 금액이 정말 0원(무료 이용)이면 0원 */
+/* 일할 환불(지역 제휴 중개사·광고 이용권 공통 — 대표 2026-12-09 15:33 결정, 환불정책 6-1·6-5, 약관 제7조의2, engine docs/collab/51-refund-prorate.md):
+   환불액 = 실제 결제금액(부가세 포함·할인 적용 후) × 남은 이용일수 ÷ 전체 계약일수. 1원 미만은 올림(고객에게 유리하게 — 반올림보다 항상 같거나 많음).
+   노출 시작 전(이용한 날 0)이면 전액, 계약일수를 다 쓰면 0원. 정가 공제·할인 회수·위약금 없음.
+   이용한 날 = 노출 시작일부터 해지 신청일 전날까지(해지 신청일 당일은 남은 날로 셈) — usedDaysOf(시작일, 신청일, 계약일수).
+   o = { paid(실제 결제금액, 원), days(전체 계약일수), usedDays(이용한 날), legacyMonth(선택: 개정 전 계약의 30일 정가 — 있으면 개정 전 방식과 비교해 큰 금액) }
+   ★ 서버(npRefundAmount)·KCP 부분 취소 금액·운영자 메일이 모두 이 함수 하나의 값을 써요.
+   ★ 90일 제한은 '새로 파는' 상품 기준. 그 전에 맺은 6개월·1년 계약(days 91~366)도 같은 규칙으로 환불 권리를 지켜요(#86 12/8).
+     잘못된 값(소수 사용일·음수·글자·1년 초과 기간, 결제 금액이 비었거나 글자·음수·소수)은 null — 0원으로 오해하지 않게(#86 12/8). 결제 금액이 정말 0원이면 0원 */
 const LEGACY_MAX_DAYS = 366;
 function refundOf(o) {
   o = o || {};
   const num = v => (v == null || v === '' || typeof v === 'boolean') ? NaN : Number(v);
-  const paid = num(o.paid), usedN = o.usedDays == null ? 0 : num(o.usedDays), days = o.days == null ? 30 : num(o.days), month = o.month == null && usedN === 0 ? 0 : num(o.month);   // 시작 전 전액 환불은 정가 없이도 계산
+  const paid = num(o.paid), usedN = o.usedDays == null ? 0 : num(o.usedDays), days = o.days == null ? 30 : num(o.days);
   if (!Number.isInteger(paid) || paid < 0 || !Number.isInteger(usedN) || usedN < 0 || !Number.isInteger(days) || days < 1 || days > LEGACY_MAX_DAYS) return null;
-  if (!Number.isFinite(month) || month < 0 || (usedN > 0 && paid > 0 && !(month > 0))) return null;   // 쓴 날이 있는데 정가가 없으면 계산 불가(예전엔 전액으로 잘못 계산)
   if (!(paid > 0) || usedN >= days) return 0;
-  return Math.max(0, paid - Math.round(month * usedN / 30));
+  const left = days - usedN, now = Math.floor((paid * left + days - 1) / days);   // 정수 올림(소수 오차 없음)
+  if (o.legacyMonth == null || o.legacyMonth === '') return now;
+  const lm = num(o.legacyMonth);
+  if (!Number.isFinite(lm) || lm < 0) return null;
+  return Math.max(now, Math.max(0, paid - Math.round(lm * usedN / 30)));   // 개정 전 계약: 개정 전(30일 정가 공제)·개정 후 중 큰 금액(약관 부칙)
+}
+/* 이용한 날(일): 노출 시작일부터 해지 신청일 전날까지. 신청일이 시작일 이전·당일이면 0(전액 환불), 계약일수를 넘으면 계약일수. 날짜가 잘못되면 null */
+function usedDaysOf(startYmd, requestYmd, days) {
+  const a = validYmd(startYmd), b = validYmd(requestYmd), d = Number(days);
+  if (!a || !b || !Number.isInteger(d) || d < 1 || d > LEGACY_MAX_DAYS) return null;
+  return Math.min(d, Math.max(0, Math.round((b.getTime() - a.getTime()) / 86400000)));
 }
 /* 이용 기간 끝나는 날(시작일 포함 days 일): '2026-12-01' + 90일 → '2027-02-28'. 없는 날짜(2/30·13월 등)는 고쳐 맞추지 않고 '' */
 function validYmd(ymd) {
@@ -2297,7 +2309,7 @@ function inquiryTermCheck(products, period) {
   return { ok: false, err: '고르신 상품은 ' + kinds.map(k => INQ_TERM[k].txt).join(' 또는 ') + ' 중에서 기간을 골라 주세요(희망 기간 ' + period + '는 이 상품에 없어요).' };
 }
 /* PRICE-CORE:END */
-return { PRICES, PERIODS, MAX_DAYS, periodPrice, launchPeriod, weeksPrice, launchWeeks, checkOrder, refundOf, endDate, validYmd, withVat, DISCOUNTS };
+return { PRICES, PERIODS, MAX_DAYS, periodPrice, launchPeriod, weeksPrice, launchWeeks, checkOrder, refundOf, usedDaysOf, endDate, validYmd, withVat, DISCOUNTS };
 })();
 
 function npOn() { return NEXT_PRODUCTS_OPEN && PAID_OPEN && kcpMode() === 'live'; }
@@ -2488,38 +2500,48 @@ function npConfirm(b) {
 }
 
 /* ---------- 환불(운영자 전용) ---------- */
-/** 환불 금액 계산 — o = { usedDays, reason } · 제휴: refundOf(시작 전 전액, 이용일 × 30일 정가(VAT 포함) ÷ 30 공제) · 광고: 소재 검수 미통과·운영자 판단만 전액, 그 밖 0(노출 기간 연장으로 보상) */
-const NP_AD_REFUND = { review_fail: '소재 검수 미통과 — 전액', operator_full: '운영자 판단 — 전액' };
+/** 환불 금액 계산 — 하나의 함수(npRefundQuote 화면 금액 = npCancel 확인 금액 = KCP 취소 금액 = 운영자 메일 금액).
+    o = { requestDate(해지 신청일 YYYY-MM-DD — 넣으면 이용한 날을 시작일로 계산), usedDays(직접 넣을 때), reason }
+    제휴·광고 공통(대표 2026-12-09 15:33): 실제 결제금액(부가세 포함·할인 반영) × 남은 이용일수 ÷ 전체 계약일수, 1원 미만 올림 — NP_AD.refundOf.
+    노출 시작 전(이용한 날 0) 전액 · 위약금 없음 · 이용한 날 = 시작일부터 해지 신청일 전날까지(신청일 당일은 남은 날).
+    사유: review_fail(광고 소재 검수 미통과)·operator_full(운영자 판단) = 전액, violation(허위 매물·허위 과장 광고로 노출 중지) = 0(기존 규정 그대로 — 변호사 검토 항목) */
+const NP_REFUND_FULL = { review_fail: '소재 검수 미통과 — 전액', operator_full: '운영자 판단 — 전액' };
+const NP_AD_REFUND = NP_REFUND_FULL;   // 예전 이름(시험·다른 코드 호환)
+function npYmdCell(v) { return v instanceof Date ? ymd(v) : String(v || '').slice(0, 10); }
 function npRefundAmount(x, o) {
   o = o || {};
   const r = x.r, kind = String(r[NPC['종류']]), paid = Number(r[NPC['금액']]), days = Number(r[NPC['기간']]);
   if (String(r[NPC['상태']]) !== NP_ST.paid) return { ok: false, err: '결제 완료 주문만 환불할 수 있어요(지금 ' + r[NPC['상태']] + ').' };
-  const used = o.usedDays == null || o.usedDays === '' ? 0 : Number(o.usedDays);
-  if (!Number.isInteger(used) || used < 0) return { ok: false, err: '이용한 날은 0 이상의 정수(일)로 넣어 주세요.' };
-  if (kind === 'partner') {
-    const plan = (NP_AD.PRICES.agent.plans || []).find(p => p.id === String(r[NPC['등급']]));
-    if (!plan) return { ok: false, err: '제휴 등급을 찾지 못했어요.' };
-    const refund = NP_AD.refundOf({ paid: paid, month: NP_AD.withVat(plan.month), usedDays: used, days: days });
-    if (refund == null) return { ok: false, err: '환불 금액을 계산할 수 없어요. 값을 확인해 주세요.' };
-    return { ok: true, refund: refund, paid: paid, full: refund === paid, rule: used === 0 ? '노출 시작 전 — 전액' : '이용 ' + used + '일 × 30일 정가 ' + NP_AD.withVat(plan.month).toLocaleString('ko-KR') + '원(VAT 포함) ÷ 30 공제' };
+  if (kind !== 'partner' && kind !== 'ad') return { ok: false, err: '환불할 수 없는 종류예요.' };
+  const reason = String(o.reason || '');
+  if (reason && !NP_REFUND_FULL[reason] && reason !== 'violation') return { ok: false, err: '모르는 환불 사유예요.' };
+  if (NP_REFUND_FULL[reason]) return { ok: true, refund: paid, paid: paid, full: true, usedDays: 0, days: days, rule: NP_REFUND_FULL[reason] };
+  if (reason === 'violation') return { ok: true, refund: 0, paid: paid, full: false, days: days, rule: kind === 'ad' ? '허위·과장 광고로 노출 중지 — 환불 없음(광고 규정)' : '허위 매물·표시광고 규정 위반으로 노출 중지 — 환불 없음(제휴 규정)' };
+  let used = o.usedDays == null || o.usedDays === '' ? null : Number(o.usedDays);
+  if (used != null && (!Number.isInteger(used) || used < 0)) return { ok: false, err: '이용한 날은 0 이상의 정수(일)로 넣어 주세요.' };
+  if (o.requestDate != null && o.requestDate !== '') {
+    const u = NP_AD.usedDaysOf(npYmdCell(r[NPC['시작일']]), String(o.requestDate), days);
+    if (u == null) return { ok: false, err: '시작일 또는 해지 신청일을 확인해 주세요(YYYY-MM-DD).' };
+    if (used != null && used !== u) return { ok: false, err: '넣은 이용일(' + used + '일)과 해지 신청일로 센 이용일(' + u + '일)이 달라요.' };
+    used = u;
   }
-  if (kind === 'ad') {
-    const why = NP_AD_REFUND[String(o.reason || '')];
-    if (!why) return { ok: true, refund: 0, paid: paid, full: false, rule: '광고 환불 규정 — 결제 뒤 취소·중도 해지 환불 없음(집예보 오류는 노출 기간 연장)' };
-    return { ok: true, refund: paid, paid: paid, full: true, rule: why };
-  }
-  return { ok: false, err: '환불할 수 없는 종류예요.' };
+  if (used == null) used = 0;
+  const refund = NP_AD.refundOf({ paid: paid, usedDays: used, days: days });
+  if (refund == null) return { ok: false, err: '환불 금액을 계산할 수 없어요. 값을 확인해 주세요.' };
+  const left = Math.max(0, days - used);
+  return { ok: true, refund: refund, paid: paid, full: refund === paid, usedDays: used, days: days,
+    rule: used === 0 ? '노출 시작 전 — 전액' : used >= days ? '계약 기간을 모두 이용 — 0원' : '실제 결제 ' + paid.toLocaleString('ko-KR') + '원 × 남은 ' + left + '일 ÷ 계약 ' + days + '일 = ' + refund.toLocaleString('ko-KR') + '원(1원 미만 올림, 위약금 없음)' };
 }
 function npRefundQuote(b) {
   if (!csIsAdmin(b)) throw npErr('운영자만 쓸 수 있어요.', 'admin');
   const x = npFind(b.orderId); if (!x) throw npErr('주문을 찾지 못했어요.', 'none');
-  return Object.assign({ orderId: String(x.r[NPC['주문번호']]) }, npRefundAmount(x, { usedDays: b.usedDays, reason: b.reason }));
+  return Object.assign({ orderId: String(x.r[NPC['주문번호']]) }, npRefundAmount(x, { usedDays: b.usedDays, requestDate: b.requestDate, reason: b.reason }));
 }
 /** 운영자 취소 — 계산한 환불 금액과 운영자가 화면에서 본 금액(b.expect)이 같아야 진행. 전액: KCP 취소 API(개인키) 또는 상점관리자 수동, 부분: 상점관리자 수동(B안) */
 function npCancel(b) {
   if (!csIsAdmin(b)) throw npErr('운영자만 쓸 수 있어요.', 'admin');
   const x = npFind(b.orderId); if (!x) throw npErr('주문을 찾지 못했어요.', 'none');
-  const c = npRefundAmount(x, { usedDays: b.usedDays, reason: b.reason });
+  const c = npRefundAmount(x, { usedDays: b.usedDays, requestDate: b.requestDate, reason: b.reason });
   if (!c.ok) return c;
   if (!(c.refund > 0)) return { ok: false, code: 'no_refund', refund: 0, err: '환불 금액이 0원이에요: ' + c.rule };
   if (Number(b.expect) !== c.refund) return { ok: false, code: 'expect', refund: c.refund, err: '확인한 금액(' + b.expect + ')과 계산한 환불 금액(' + c.refund + ')이 달라요. 다시 확인해 주세요.' };

@@ -6,7 +6,7 @@
    ③ 운영자 결제 요청: 운영자만·500만 원 이상 '심사 보류'(요청 안 만듦, 인하·분할 없음)·판매 전 상품·확인 항목 누락 거절
    ④ 결제 흐름(요청 → 주문 → KCP 승인(서버 금액) → 완료 확인) · 중복 결제 방지 · 금액 위조·승인 금액 불일치·종류 바꿔치기·만료·열쇠 틀림 거절
    ⑤ 모닝 브리핑 이용권 KCP 연결(기존 구독 주문) · 금액 위조 거절
-   ⑥ 환불: 제휴 = 시작 전 전액·이용일 × 30일 정가(VAT 포함) ÷ 30 공제(refundOf), 광고 = 규정 사유만 전액 · 운영자 확인 금액 대조 · 전액 = KCP 취소 API 또는 상점관리자(B안) · 부분 = 상점관리자(B안) */
+   ⑥ 환불: 제휴·광고 공통 = 실제 결제금액(VAT 포함·할인 반영) × 남은 일수 ÷ 계약 일수(1원 미만 올림, refundOf)·시작 전 전액·위약금 없음, 광고 검수 미통과 전액·위반 0 · 운영자 확인 금액 대조 · 전액 = KCP 취소 API 또는 상점관리자(B안) · 부분 = 상점관리자(B안) */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -232,25 +232,37 @@ const npRow = (E, id) => { const x = E.N.npFind(id); return x ? Object.fromEntri
   const q0 = E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, usedDays: 0 });
   check('제휴 시작 전 → 전액 66,990', q0.ok && q0.refund === 66990 && q0.full, q0);
   const q10 = E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, usedDays: 10 });
-  const exp10 = ad.refundOf({ paid: 66990, month: ad.withVat(29000), usedDays: 10, days: 90 });
-  check('제휴 10일 이용 → 66,990 − 31,900 × 10 ÷ 30 = 56,357(ad-prices refundOf 그대로)', q10.ok && q10.refund === exp10 && exp10 === 56357 && !q10.full, q10);
+  const exp10 = ad.refundOf({ paid: 66990, usedDays: 10, days: 90 });
+  check('제휴 10일 이용 → 실제 결제 66,990 × 남은 80 ÷ 90 = 59,546.7 → 59,547(1원 미만 올림, ad-prices refundOf 그대로 · 정가 공제 없음)', q10.ok && q10.refund === exp10 && exp10 === 59547 && !q10.full && /남은 80일/.test(q10.rule), q10);
+  const st0 = String(npRow(E, of.orderId).시작일), addD = (y, n) => new Date(Date.parse(y + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const qd = E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, requestDate: addD(st0, 10) });
+  check('해지 신청일로 계산: 시작일 + 10일에 신청 → 이용 10일(신청일 당일은 남은 날) → 59,547', qd.ok && qd.usedDays === 10 && qd.refund === 59547, qd);
+  check('해지 신청일 = 시작일 → 전액 · 시작일 전 신청 → 전액', E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, requestDate: st0 }).refund === 66990 && E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, requestDate: addD(st0, -3) }).refund === 66990);
+  check('해지 신청일이 마지막 날(시작 + 89일) → 남은 1일 = 66,990 ÷ 90 = 744.3 → 745', E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, requestDate: addD(st0, 89) }).refund === 745);
+  check('넣은 이용일과 신청일로 센 이용일이 다르면 거절', E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, requestDate: addD(st0, 10), usedDays: 9 }).ok === false);
+  check('잘못된 신청일 거절 · 모르는 사유 거절', E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, requestDate: '2026-02-30' }).ok === false && E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, reason: 'xx' }).ok === false);
+  const qv = E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, usedDays: 10, reason: 'violation' });
+  check('제휴 허위 매물·위반 노출 중지 → 0(기존 규정 그대로)', qv.ok && qv.refund === 0 && /위반/.test(qv.rule), qv);
   check('제휴 90일 다 씀 → 0', E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, usedDays: 90 }).refund === 0);
   check('소수 이용일 거절', E.post({ action: 'npRefundQuote', s: E.adm, orderId: of.orderId, usedDays: 2.5 }).ok === false);
   check('운영자 아니면 환불 계산 거절', E.post({ action: 'npRefundQuote', s: E.usr, orderId: of.orderId, usedDays: 0 }).code === 'admin');
-  const c1 = E.post({ action: 'npCancel', s: E.adm, orderId: of.orderId, usedDays: 10, expect: 50000 });
-  check('운영자 확인 금액과 계산이 다르면 취소 안 함', !c1.ok && c1.code === 'expect' && c1.refund === 56357, c1);
-  const n = E.st.calls.length, c2 = E.post({ action: 'npCancel', s: E.adm, orderId: of.orderId, usedDays: 10, expect: 56357 });
-  check('부분 환불 → 상점관리자 수동(B안)·부분취소대기·KCP 취소 API 안 부름', c2.ok && c2.manual && !c2.full && npRow(E, of.orderId).상태 === '부분취소대기' && npRow(E, of.orderId).환불금액 === 56357 && !E.st.calls.slice(n).some(c => /cancel$/.test(c.url)), c2);
-  check('부분 환불 운영자 메일: 금액·거래번호·상점관리자', E.mails.some(m => /부분 취소 필요/.test(m.subject || '') && /56,357원 부분 취소/.test(m.body) && /상점관리자/.test(m.body)));
-  check('이미 취소 대기면 다시 취소 안 됨', E.post({ action: 'npCancel', s: E.adm, orderId: of.orderId, usedDays: 10, expect: 56357 }).ok === false);
+  const c1 = E.post({ action: 'npCancel', s: E.adm, orderId: of.orderId, usedDays: 10, expect: 56357 });
+  check('운영자 확인 금액(예전 정가 공제 56,357)과 계산이 다르면 취소 안 함', !c1.ok && c1.code === 'expect' && c1.refund === 59547, c1);
+  const n = E.st.calls.length, c2 = E.post({ action: 'npCancel', s: E.adm, orderId: of.orderId, usedDays: 10, expect: 59547 });
+  check('부분 환불 → 상점관리자 수동(B안)·부분취소대기·KCP 취소 API 안 부름 · 시트 환불금액 = 계산 함수 값', c2.ok && c2.manual && !c2.full && c2.refund === 59547 && npRow(E, of.orderId).상태 === '부분취소대기' && npRow(E, of.orderId).환불금액 === 59547 && !E.st.calls.slice(n).some(c => /cancel$/.test(c.url)), c2);
+  check('부분 환불 운영자 메일: 금액·거래번호·상점관리자', E.mails.some(m => /부분 취소 필요/.test(m.subject || '') && /59,547원 부분 취소/.test(m.body) && /66,990원 중 59,547원/.test(m.body) && /상점관리자/.test(m.body)));
+  check('이미 취소 대기면 다시 취소 안 됨', E.post({ action: 'npCancel', s: E.adm, orderId: of.orderId, usedDays: 10, expect: 59547 }).ok === false);
   const mk = E.post({ action: 'npMarkCancelled', s: E.adm, orderId: of.orderId });
   check('상점관리자 처리 뒤 취소 완료 표시', mk.ok && npRow(E, of.orderId).상태 === '취소완료', mk);
 
   /* 광고 환불 규정 */
   const oa = offer(E, { id: 'native', days: 30, tier: 1, checks: { contract: true } }); payFlow(E, oa);
   const qa = E.post({ action: 'npRefundQuote', s: E.adm, orderId: oa.orderId, usedDays: 0 });
-  check('광고: 사유 없으면 환불 0(결제 뒤 환불 없음 — /ad/ 규정)', qa.ok && qa.refund === 0 && /환불 없음/.test(qa.rule), qa);
-  check('광고: 환불 0 이면 취소 거절', E.post({ action: 'npCancel', s: E.adm, orderId: oa.orderId, usedDays: 0, expect: 0 }).code === 'no_refund');
+  check('광고: 노출 시작 전 → 전액 330,000(대표 12/9 15:33 — 예전 "결제 뒤 환불 없음"보다 유리)', qa.ok && qa.refund === 330000 && qa.full, qa);
+  const qa10 = E.post({ action: 'npRefundQuote', s: E.adm, orderId: oa.orderId, usedDays: 10 });
+  check('광고: 30일 중 10일 노출 → 330,000 × 20 ÷ 30 = 220,000(위약금 없음)', qa10.ok && qa10.refund === 220000 && qa10.refund === ad.refundOf({ paid: 330000, usedDays: 10, days: 30 }), qa10);
+  check('광고: 30일 다 씀 → 0', E.post({ action: 'npRefundQuote', s: E.adm, orderId: oa.orderId, usedDays: 30 }).refund === 0);
+  check('광고: 허위·과장 노출 중지 → 0 · 환불 0 이면 취소 거절', E.post({ action: 'npRefundQuote', s: E.adm, orderId: oa.orderId, reason: 'violation' }).refund === 0 && E.post({ action: 'npCancel', s: E.adm, orderId: oa.orderId, reason: 'violation', expect: 0 }).code === 'no_refund');
   const n2 = E.st.calls.length, ca = E.post({ action: 'npCancel', s: E.adm, orderId: oa.orderId, reason: 'review_fail', expect: 330000 });
   const cc = E.st.calls.slice(n2).find(c => /cancel$/.test(c.url));
   check('광고 소재 검수 미통과 → 전액 330,000원 KCP 취소 API(개인키 있음)·취소완료', ca.ok && ca.cancelled && cc && cc.body.mod_type === 'STSC' && npRow(E, oa.orderId).상태 === '취소완료', { ca, b: cc && cc.body });

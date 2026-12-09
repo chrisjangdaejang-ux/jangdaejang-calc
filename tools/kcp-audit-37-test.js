@@ -57,12 +57,12 @@ const GS = read('tools/agent-backend.gs');
 
 /* ③ refundOf */
 {
-  check('③ 정상: 78,300원 중 30일 사용 → 49,300원', P.refundOf({ paid: 78300, month: 29000, usedDays: 30, days: 90 }) === 49300);
+  check('③ 정상: 78,300원 중 30일 사용 → 78,300 × 60 ÷ 90 = 52,200원(실제 결제금액 일할, 대표 12/9 15:33)', P.refundOf({ paid: 78300, usedDays: 30, days: 90 }) === 52200);
   check('③ 시작 전이면 전액(정가 없이도)', P.refundOf({ paid: 78300, usedDays: 0, days: 90 }) === 78300);
   check('③ 진짜 0원 결제는 0원', P.refundOf({ paid: 0, month: 29000, usedDays: 0, days: 30 }) === 0);
   check('③ 결제 금액 글자·빈 값·없음 → null(ChatGPT 실패 3 — 예전엔 0원)', [{ paid: 'abc' }, { paid: '' }, {}, { paid: null }, { paid: true }].every(x => P.refundOf(Object.assign({ month: 29000, usedDays: 10, days: 90 }, x)) === null));
   check('③ 결제 금액 음수·소수 → null', P.refundOf({ paid: -1000, month: 29000, usedDays: 0, days: 90 }) === null && P.refundOf({ paid: 1000.5, month: 29000, usedDays: 0, days: 90 }) === null);
-  check('③ 정가 글자·음수, 쓴 날 있는데 정가 없음 → null', P.refundOf({ paid: 78300, month: 'x', usedDays: 10, days: 90 }) === null && P.refundOf({ paid: 78300, month: -1, usedDays: 10, days: 90 }) === null && P.refundOf({ paid: 78300, usedDays: 10, days: 90 }) === null);
+  check('③ 정가 없이도 계산(정가 공제 없음) · 개정 전 계약 정가(legacyMonth) 글자·음수 → null', P.refundOf({ paid: 78300, usedDays: 10, days: 90 }) === 69600 && P.refundOf({ paid: 78300, legacyMonth: 'x', usedDays: 10, days: 90 }) === null && P.refundOf({ paid: 78300, legacyMonth: -1, usedDays: 10, days: 90 }) === null);
   check('③ 소수 사용일·1년 초과 기간 → null', P.refundOf({ paid: 78300, month: 29000, usedDays: 3.5, days: 90 }) === null && P.refundOf({ paid: 78300, month: 29000, usedDays: 1, days: 400 }) === null);
   check('③ 화면에서 refundOf 결과를 0원으로 바꿔 보여 주는 호출 없음', !/man\(refundOf\(|refundOf\([^)]*\)\s*\|\|\s*0/.test(['ad/index.html', 'ad/plan/index.html', 'agent/index.html', 'assets/ad-plan-core.js'].filter(f => fs.existsSync(path.join(ROOT, f))).map(read).join('\n')));
 }
