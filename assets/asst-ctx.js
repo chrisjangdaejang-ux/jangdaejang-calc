@@ -97,7 +97,7 @@
         if (S.rg) return { t: `${S.rg.n} ${area} ${k} 시세`, why: 'band', subj: S };
       }
     }
-    if ((m = RE_REGION.exec(s)) && !/^(그|이|저)/.test(m[1])) {
+    if ((m = RE_REGION.exec(s)) && !/^[그이저](?:쪽|곳)?(?:구|시|군|동|읍|면)$/.test(m[1])) {   // 지시어(그 동·이 구·그쪽 동)만 빼고 이천시·이문동·저전동 같은 실제 지명은 살림(engine PR #265)
       const d = dealSaid(s) || S.deal, k = DEAL_KO[d] || '매매';
       const bd = S.kind === 'region' && S.band ? ` ${bandTxt(S.band)}` : '';
       return { t: `${m[1]}${bd} 아파트 ${k} 시세`.replace(/\s+/g, ' '), why: 'region', subj: S };
