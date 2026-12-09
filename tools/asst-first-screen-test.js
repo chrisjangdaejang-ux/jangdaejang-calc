@@ -73,6 +73,6 @@ ok(/\.aidot\{[^}]*background:#B0B8C1/.test(h) && /\.aidot\.on\{background:#14A06
 ok(/function aiDot\(live, t\)/.test(h) && /aiDot\(live, live \? '' : '규칙 답\(/.test(h) && /aiDot\(false, '확인 중'\)/.test(h) && /aiDot\(lv\);/.test(h), '점은 서버 확인·실제 답 결과로 바뀜');
 ok(!/← 내 비서로/.test(h.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '')), "화면 안 '← 내 비서로' 단추 없음(설명 글 빼고)");
 /* ---------- 4. 오래 둔 탭 새 판 ---------- */
-ok(/name="jdj-asst-v" content="6"/.test(h), '화면 판 표시 6(오래 열어 둔 탭은 새 판으로 한 번 새로 불러옴)');
+ok(/name="jdj-asst-v" content="(\d+)"/.test(h) && +/name="jdj-asst-v" content="(\d+)"/.exec(h)[1] >= 6, '화면 판 표시 6 이상(오래 열어 둔 탭은 새 판으로 한 번 새로 불러옴)');
 
 console.log('asst-first-screen: ' + n + ' checks passed');

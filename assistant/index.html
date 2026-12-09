@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="6">
+<meta name="jdj-asst-v" content="7">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
 <title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -309,7 +309,9 @@ body .top{background-color:#FFFFFF;color:#191F28}
 .gb .anote{display:block;margin-top:8px;padding-top:7px;border-top:1px solid var(--a-line);font-size:12.5px;line-height:1.55;font-weight:500;color:var(--a-sub)}.gb .anote b{font-weight:700;color:#3E4754}
 /* 아래 메뉴 가운데 '내 비서'(대표 결정 2026-12-07 18:35): 이 화면에서도 아래 메뉴를 보이고(선택 상태) 입력 칸은 메뉴 바로 위에 — 대화 중 메뉴 숨김(guide.js gchat-on)보다 우선 */
 html body.gchat-on .jtab{display:flex!important}
-@media(max-width:1023px){#chat .gch-in{bottom:calc(58px + env(safe-area-inset-bottom))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(170px + env(safe-area-inset-bottom))!important}#chat .gch-log>*{scroll-margin-bottom:168px}}
+/* 입력줄 위치(대표 12/9 15:01 실기기 '아래 두 줄이 바닥에서 떠 본문을 가림', engine #162): 고정 58px 대신 '지금 실제로 보이는 아래 메뉴 높이'(--gch-b)를 스크립트가 재서 넣음
+   — 메뉴가 보이면 메뉴 바로 위, 안 보이면(메뉴 숨김·상담 창 안·예전 판) 화면 바닥, 휴대폰 키보드가 열리면 키보드 바로 위. 본문 아래 여백도 입력줄 실제 높이(--gch-h)만큼 */
+@media(max-width:1023px){#chat .gch-in{bottom:var(--gch-b,calc(58px + env(safe-area-inset-bottom)))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(var(--gch-h,104px) + var(--gch-b,calc(58px + env(safe-area-inset-bottom))) + 8px)!important}#chat .gch-log>*{scroll-margin-bottom:calc(var(--gch-h,104px) + var(--gch-b,58px) + 6px)}}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
@@ -1698,6 +1700,32 @@ html body.gchat-on .jtab{display:flex!important}
     if (hid) { goneTo = hid; T('asst_open', { v: 'push' }); }
     firstView(hid);
   });
+})();
+</script>
+<script>
+/* 입력줄을 실제 보이는 아래 메뉴·키보드에 붙이기(engine #162 대표 12/9 실기기 지적) — CSS 변수 --gch-b(바닥에서 띄울 거리)·--gch-h(입력줄 높이) */
+(function () {
+  var R = document.documentElement, vv = window.visualViewport;
+  function tabTop() {   // 아래 메뉴가 실제로 화면 맨 아래에 보이면 그 윗변까지 거리, 아니면 0
+    var t = document.querySelector('.jtab'); if (!t) return 0;
+    var cs = getComputedStyle(t); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position !== 'fixed') return 0;
+    var r = t.getBoundingClientRect(); if (r.height < 1 || r.width < innerWidth * 0.6 || r.bottom < innerHeight - 2) return 0;   // PC 왼쪽 세로 메뉴·화면 밖은 제외
+    return Math.max(0, Math.round(innerHeight - r.top));
+  }
+  function fit() {
+    if (!matchMedia('(max-width:1023px)').matches) { R.style.removeProperty('--gch-b'); R.style.removeProperty('--gch-h'); return; }
+    var kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+    var b = kb > 80 ? kb : tabTop();   // 키보드가 열리면 메뉴는 키보드 밑 — 키보드 위에 붙임
+    R.style.setProperty('--gch-b', b + 'px');
+    var bar = document.querySelector('#chat .gch-in'); if (bar && bar.offsetHeight) R.style.setProperty('--gch-h', bar.offsetHeight + 'px');
+  }
+  var q = 0; function soon() { if (q) return; q = requestAnimationFrame(function () { q = 0; fit(); }); }
+  addEventListener('resize', soon); addEventListener('orientationchange', soon); addEventListener('pageshow', soon); addEventListener('load', soon);
+  if (vv) { vv.addEventListener('resize', soon); vv.addEventListener('scroll', soon); }
+  document.addEventListener('focusin', soon); document.addEventListener('focusout', function () { setTimeout(fit, 250); });
+  if (window.MutationObserver) new MutationObserver(soon).observe(document.body, { childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+  if (window.ResizeObserver) { var ro = new ResizeObserver(soon), watch = function () { var b = document.querySelector('#chat .gch-in'), t = document.querySelector('.jtab'); if (b) ro.observe(b); if (t) ro.observe(t); }; watch(); addEventListener('load', watch); setTimeout(watch, 1500); }
+  fit(); setTimeout(fit, 600);
 })();
 </script>
 </body>
