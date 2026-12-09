@@ -29,7 +29,7 @@
   }
   function loadPay() {
     if (root.JDJ_PAY) return Promise.resolve(root.JDJ_PAY);
-    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=12'; s.onload = function () { ok(root.JDJ_PAY); }; s.onerror = function () { no(new Error('결제창을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.')); }; document.head.appendChild(s); });
+    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=13'; s.onload = function () { ok(root.JDJ_PAY); }; s.onerror = function () { no(new Error('결제창을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.')); }; document.head.appendChild(s); });
   }
   /** 결제 시작: use(offer|accept|move) · id(질문 id·방 id·요청 id) · text(제안 첫 메시지) · from(돌아갈 화면 경로) */
   function start(use, id, text, from) {

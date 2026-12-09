@@ -6,6 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v99 변경 요약 한 줄(대표 2026-12-09 휴대폰 NHN KCP 결제창 '제공기간: 별도 제공기간 없음' — 약관 '결제일부터 90일 열람'과 불일치, 카드사 심사 전 버그 수정): 결제창 '상품 제공기간' good_expr(NHN KCP 개발자센터 표준결제 주문요청 파라미터)를 모바일 거래등록(kcpRegister)·kcpConfig(expr, PC 결제창 양식용)에 추가 — 리포트 '1:결제일YYYYMMDD+90일 뒤YYYYMMDD'(kcpGoodExpr, VIEW_DAYS 와 같은 계산), 단건 결제 '0'(1회 제공). 가격·승인 금액 대조·잠금(PAID_OPEN·BILLING_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN) 그대로. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전만. 되돌리기: 바로 앞 버전. 시험: node tools/kcp-live-test.js
+ *
  * v98 변경 요약 한 줄(대표 2026-12-09 09:47 '다른 사람들도 내 비서 사용할 수 있게, 다양한 피드백' · 09:54 '실제 사용하는 것처럼'): ① 답 피드백 action=asstFb(👍/👎·정해진 보기·답 종류만 익명 —
  *   방문자 번호·질문 글 없음, 시트 '비서피드백' 첫 기록 때 저절로 생김, 1분 60건·하루 3,000건, 180일 지나면 지움. 질문 글은 ASST_FB_TEXT=false 동안 버림 — 개인정보처리방침 수정 승인 뒤 true)
  *   ② opsStat 에 asstFb(어제·오늘 👍·👎·아쉬운 점 + 일일 보고용 한 줄 line) ③ 실제 AI 일반 공개 스위치: 스크립트 속성 LLM_PUBLIC=1 일 때만(기본 꺼짐 — 처리방침에 AI 국외 이전 항목 공개 뒤)
@@ -1640,7 +1642,17 @@ function kcpPublicConfig() {
   const m = kcpMode();
   if (m === 'off') return { ok: true, ready: false, mode: 'off', msg: KCP_SOON };
   const env = kcpEnv();
-  return { ok: true, ready: true, mode: m, env: env, siteCd: kcpProp('KCP_SITE_CD'), js: KCP_JS[env], kinds: m === 'review' ? ['report'] : Object.keys(KCP_KINDS) };   // v94 심사 모드는 리포트만
+  return { ok: true, ready: true, mode: m, env: env, siteCd: kcpProp('KCP_SITE_CD'), js: KCP_JS[env], kinds: m === 'review' ? ['report'] : Object.keys(KCP_KINDS),
+    expr: { report: kcpGoodExpr('report'), single: kcpGoodExpr('single') } };   // v94 심사 모드는 리포트만 · v99 PC 결제창 제공기간(good_expr)
+}
+/* v99 결제창 '제공기간'(good_expr) — 대표 12/9 휴대폰 결제창에 '제공기간: 별도 제공기간 없음'으로 나와 약관(결제일부터 90일 열람)과 달랐던 것.
+   근거: NHN KCP 개발자센터 표준결제 주문요청 파라미터 https://developer.kcp.co.kr/page/document/web — good_expr '상품 제공기간' string18, ""·"0" 일반결제 / "1" 제공기간.
+   기간 형식은 KCP 예제 주석 '0:일회성 1:기간설정(ex 1:2012010120120131)' = 1:시작일(YYYYMMDD)종료일(YYYYMMDD), 18자.
+   리포트(report) = 결제일(한국 시간) ~ 결제일 + VIEW_DAYS일(orderState 만료일과 같은 계산) · 단건(single) = '0'(1회 제공, 이용 기간 없음) */
+function kcpGoodExpr(kind, now) {
+  if (kind !== 'report') return '0';
+  const t = now ? new Date(now) : new Date(), f = d => Utilities.formatDate(d, 'Asia/Seoul', 'yyyyMMdd');
+  return '1:' + f(t) + f(new Date(t.getTime() + VIEW_DAYS * 86400000));
 }
 /* 주문번호 ↔ KCP 주문번호(ordr_idxx — 영문·숫자만): JDJ261208-ABCDEF1234 ↔ JDJ261208ABCDEF1234 */
 function kcpOrdNo(id) { return String(id || '').replace(/-/g, ''); }
@@ -1704,15 +1716,15 @@ function kcpRegister(b) {
   const ex = kcpExpect(kind, b.orderId);
   if (!ex) throw new Error('주문을 찾지 못했어요. 처음부터 다시 시도해 주세요.');
   if (ex.status !== ST.wait && ex.status !== ST.fail) throw new Error('이미 처리된 주문이에요.');
-  const ret = kcpRetUrl(kind, ex.orderId);
+  const ret = kcpRetUrl(kind, ex.orderId), expr = kcpGoodExpr(kind);   // v99 제공기간(리포트 결제일~90일 뒤 · 단건 1회)
   const res = kcpFetch(KCP_HOST[kcpEnv()] + '/std/tradeReg/register', { site_cd: kcpProp('KCP_SITE_CD'), kcp_cert_info: kcpProp('KCP_CERT_INFO'),
-    ordr_idxx: kcpOrdNo(ex.orderId), good_mny: String(ex.amount), good_name: ex.name, pay_method: 'CARD', Ret_URL: ret, escw_used: 'N', user_agent: '' });
+    ordr_idxx: kcpOrdNo(ex.orderId), good_mny: String(ex.amount), good_name: ex.name, good_expr: expr, pay_method: 'CARD', Ret_URL: ret, escw_used: 'N', user_agent: '' });
   const j = res.j || {};
   if (String(j.Code) !== '0000' || !j.approvalKey || !/^https:\/\/[a-z0-9.-]+\.kcp\.co\.kr\//.test(String(j.PayUrl || ''))) {
     kcpLog(ex.orderId, kind, ex.amount, '', '', '거래등록실패', j.Code, j.Message, '');
     return { ok: false, code: 'kcp_register', err: '결제창을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.' + (j.Code ? '(' + str(j.Code, 10) + ')' : '') };
   }
-  return { ok: true, approvalKey: str(j.approvalKey, 200), payUrl: str(j.PayUrl, 300), traceNo: str(j.traceNo, 100), retUrl: ret, ordrNo: kcpOrdNo(ex.orderId), amount: ex.amount, name: ex.name };
+  return { ok: true, approvalKey: str(j.approvalKey, 200), payUrl: str(j.PayUrl, 300), traceNo: str(j.traceNo, 100), retUrl: ret, ordrNo: kcpOrdNo(ex.orderId), amount: ex.amount, name: ex.name, goodExpr: expr };
 }
 /* 승인 — 인증 결과(enc_data·enc_info·tran_cd)를 KCP 승인 API 로. 금액은 서버 주문 금액(ordr_mony)으로 보내고 응답 금액도 대조 */
 function kcpApproveCore(kind, orderId, enc) {
