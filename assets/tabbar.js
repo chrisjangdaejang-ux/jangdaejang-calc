@@ -88,7 +88,7 @@
   }
   function start() {
     if (/[?&]embed=1(&|$)/.test(location.search) && window.top !== window) return;   // 다른 화면 위 상담 창(iframe) 안에서는 탭·머리줄을 만들지 않음
-    var ASST = aon();
+    var ASST = true; // #234: same homepage entry for beta; actual access/consent stays in assistant/
     if (ASST) T[2] = MID_ASST;
     var p = location.pathname.replace(/index\.html$/, ''), cur = '';
     T.forEach(function (t) { if (t[0] && p.indexOf(B + t[0]) === 0) cur = t[0]; });

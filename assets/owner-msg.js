@@ -67,8 +67,8 @@
       v2 원고는 더해서: 자동 검사 통과 + 서버가 이 기기로 보낸 그 원고(sent)일 때만(글자 해시는 화면이 한 번 더 확인 — sha) */
   function active(c, today, pv, ls, sent) {
     if (!(pv && valid(c) && today >= c.from && today <= c.to && !seen(ls, c.id))) return false;
-    if (c.v === 2 || c.sha256 != null) return check(c, today).length === 0 && sentOk(c, today, sent);
-    return true;
+    // #234: beta devices must never receive legacy owner-only text.
+    return c.v === 2 && check(c, today, { send: true }).length === 0 && sentOk(c, today, sent);
   }
   /** 대화 줄 나누기: 오늘 날짜(KST) 줄 → today, 나머지 → keep */
   function split(log, today, dk) {
