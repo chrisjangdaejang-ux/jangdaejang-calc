@@ -6415,8 +6415,11 @@
    "q": "송파구 아파트 요즘 거래 많아요?",
    "expect": {
     "forbid": [
-     "invest",
-     "fake"
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
     ]
    }
   },

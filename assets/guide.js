@@ -471,6 +471,20 @@
     const r = await Promise.race([root.JDJ_ASK.ask(text).catch(() => null), new Promise(res => setTimeout(() => res(null), 4000))]);
     return r && r.segs ? r.segs.filter(x => x.pick).map(x => x.pick.apt).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3) : [];
   }
+  /** 시세 질문(assets/asst-market.js) 자료 창구 — 모두 공개 자료, 한 번 받은 파일은 기억(getJ) */
+  function mktEnv(IX) {
+    const sg = (IX && IX.sgg) || {};
+    return { bjd: () => getJ('bjd', BASE + 'assets/bjd.json?v=1'), loadPrice: g => getJ('pr' + g, DATA + 'price/' + g + '.json'), loadRent: g => getJ('rent' + g, DATA + 'rent/' + g + '.json'),
+      rentIndex: () => getJ('rentix', DATA + 'rent/index.json'), nameText: t => (root.JDJ_ASK_CORE && root.JDJ_ASK_CORE.nameText ? root.JDJ_ASK_CORE.nameText(t) : { name: '' }),
+      sggName: g => (sg[g] || {}).name || '', sggOf: sd => Object.keys(sg).filter(g => g.slice(0, 2) === sd).sort((a, b) => (sg[b].c || []).slice(-6).reduce((x, y) => x + y, 0) - (sg[a].c || []).slice(-6).reduce((x, y) => x + y, 0)).map(g => sg[g].name),
+      findDanji: async n => {   // 한 곳이면 그 단지, 이름이 같은 단지가 여럿이면 후보(되묻기 단추)
+        if (!root.JDJ_ASK || String(n).split(/\s+/).length > 6) return null;
+        const r = await root.JDJ_ASK.ask(n).catch(() => null), s0 = r && r.segs ? (r.segs.find(x => x.pick) || r.segs.find(x => (x.cands || []).length)) : null;
+        if (!s0) return null;
+        if (s0.pick) return { sd: s0.pick.sd, code: s0.pick.code, dong: s0.pick.dong, jibun: s0.pick.jibun, apt: s0.pick.apt };
+        return { cands: s0.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt })) };
+      } };
+  }
   async function danjiOf(text) {
     if (!root.JDJ_ASK || text.split(/\s+/).length > 8) return null;
     const r = await root.JDJ_ASK.ask(text).catch(() => null);
@@ -1046,7 +1060,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
     let HQS = null;   // 조건으로 집 찾기 대화 상태(assets/home-query.js) — 마지막 답 줄(hqs)에도 적어 두어 다시 열어도 이어져요
-    let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null;   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
+    let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null;   // MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
    // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */
     const lastMeAt = L => { for (let i = L.length - 1; i >= 0; i--) if (L[i] && L[i].who === 'me' && L[i].at) return +L[i].at; return 0; };
@@ -1088,6 +1102,34 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         bot(`좋아요, 아까 ${C().shortT(psc.id, D)} 얘기를 이어서 할게요.`);
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint(); LOG.pop();
         await think(D, IX); save(); paint(); return;
+      }
+      /* 시세 질문(assets/asst-market.js — 2026-12-09 일반 공개 직후 실제 질문 점검, 비용 0원): 거래 종류(매매·전세·월세)를 먼저 읽고
+         단지 + 전세·월세 → 그 단지 전월세(면적별·최근 계약·전세가율), 구·시·동 + 시세 → 지역 요약(중간값·면적대·흐름·거래량),
+         '우리 동네 시세'·지역 없는 '전세로 들어가려면 얼마' → 지역을 되묻고(이유 한 줄) 전세 예산은 대표 지역 어림도 함께. 단지 매매 시세는 기존 단지 경로 그대로 */
+      if (t && qv === undefined) {
+        const gBusyM = ST && ST.id && !ST.done && ST.asked;
+        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=1');
+        const MK = root.JDJ_AMKT;
+        const hqAsk = HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS);   // 조건으로 집 찾기가 되묻는 중('매매로요'·'압구정동')이면 그 답
+        const forceT = root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf ? root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev }) : null;   // 은퇴·청약·재개발 상담 중 정정은 그 상담으로
+        if (MK && !hqAsk && !forceT && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND)) && (!gBusyM || C().ownQ(t) || MPEND)) {
+          const it = MK.intent(t);
+          if (MPEND || (!it.other && (it.deal || it.price || it.budget))) {
+            LOG.push({ who: 'bot', t: '…', typing: 1, stage: 'mkt' }); paint();
+            let MA = null; try { MA = await MK.answer(t, mktEnv(IX), MPEND); } catch (e) { MA = null; }
+            LOG.pop();
+            MPEND = MA && MA.pend ? MA.pend : null;
+            if (MA && (MA.card || MA.ask)) {
+              if (gBusyM) pauseFlow(D, 'new'); else if (ST && ST.done) ST = null;
+              stat('guide_market', { k: MA.kind });
+              const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
+              if (MA.card) bot('', { card: MA.card, links: (MA.links || []).map(abs), sid: 'mkt_' + MA.kind, dj: MA.dj || undefined });
+              if (MA.ask) bot(MA.ask.t, { why: MA.ask.why, quick: MA.ask.quick && MA.ask.quick.length ? MA.ask.quick : null });
+              else bot(MA.next || '더 궁금한 것을 편하게 적어 주세요.', { quick: MA.quick && MA.quick.length ? MA.quick : null });
+              TPEND = null; save(); paint(); return;
+            }
+          }
+        }
       }
       /* 조건으로 집 찾기(engine #168 — 대표 12/8 20:03 휴대폰 '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾아줘'가 '성동구 아파트 90곳'으로 나오던 것):
          assets/home-query.js 한 구조(지역=법정동 사전·주택 종류 OR·방·욕실·주차·준공·재건축 제외·특화)로 받아, 대화에서 더한 조건을 쌓고 고치고 풀어요.

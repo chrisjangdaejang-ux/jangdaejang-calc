@@ -89,6 +89,16 @@ function linksOfObj(v, out) {
 const ACARD = require('../../assets/asst-card.js'), FCORE = require('../../assets/future-core.js'), ATOP = require('../../assets/asst-topics.js');
 /* 단지 전세(asst-topics danjiRent): 공개 data/rent 대신 tools/fixtures/rent-danji.json(jangdaejang-data 2026-12-08 송파구 잠실엘스 줄) */
 const RENTE = (() => { try { const RF = JSON.parse(read('tools/fixtures/rent-danji.json')); return { loadRent: async c => RF[c] || null, jeonse: ACARD.jeonse }; } catch (e) { return null; } })();
+/* 시세 질문(assets/asst-market.js — 2026-12-09 공개 직후): 공개 price/·rent/·rent/index.json 대신 tools/fixtures/asst-market.json(jangdaejang-data 2026-12-09 실제 출력 일부 — 최근 6개월),
+   법정동 사전은 assets/bjd.json, 단지 찾기는 그 자료의 단지 목록(ask-core parse) */
+const AMKT = require('../../assets/asst-market.js');
+const MKE = (() => { try {
+  const F = JSON.parse(read('tools/fixtures/asst-market.json')), B = JSON.parse(read('assets/bjd.json')), GR = new Map();
+  Object.keys(F.price).forEach(g => { for (const [k, d] of M.groupDanji(F.price[g].units)) { d.sd = 's00'; GR.set(g + '|' + k, d); } });
+  return { bjd: async () => B, loadPrice: async g => F.price[g] || null, loadRent: async g => F.rent[g] || null, rentIndex: async () => F.rentIndex, nameText: AC.nameText,
+    sggName: g => ({ 11710: '송파구', 11680: '강남구', 11440: '마포구', 11650: '서초구', 41135: '성남시 분당구' })[g] || '', sggOf: sd => sd === '11' ? ['송파구', '강남구', '마포구'] : [],
+    findDanji: async n => { const r = AC.parse(n, GR), x = r.segs.find(z => z.pick); if (x) return { code: x.pick.code, dong: x.pick.dong, apt: x.pick.apt, jibun: x.pick.jibun, sd: x.pick.sd }; const c = r.segs.find(z => (z.cands || []).length); return c ? { cands: c.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt })) } : null; } };
+} catch (e) { return null; } })();
 const CARDE = (() => { try {
   const F = JSON.parse(read('tools/fixtures/card-ctx.json'));
   return { today: F.today, rate: F.rate, RSTAT, FC: FCORE, sggName: c => c === '11320' ? '도봉구' : '', danjiHref: TL.danjiHref,
@@ -110,6 +120,22 @@ async function converse(texts, E, cardLog) {
     rec.log.push({ who: 'me', t, at: Date.now() });
     /* ⓪-a 가리키는 말 풀기(화면 guide.js 와 같은 순서 — 맨 먼저, assets/asst-topics.js rewrite): '그거·그 집·이렇게' → 방금 대화의 대상, '아니 ○○ 말한 거야' → ○○로 바꾸기 */
     { const RW = ATOP.rewrite(t, rec.log.slice(0, -1)); if (RW) { if (RW.sw) { rec.log[rec.log.length - 1].subj = RW.subj; push(RW.say); bm({ t: RW.say }); rec.tp = null; } t = RW.t; } }
+    /* ⓪-m 시세 질문(화면 guide.js 와 같은 순서 — 가리키는 말 풀기 다음, 조건으로 집 찾기 전): assets/asst-market.js — 단지 전월세·구/시/동 시세 요약·지역 되묻기 */
+    if (MKE && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp)) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) && (!(ST && !ST.done && ST.asked) || G.ownQ(t) || rec.mkPend)) {
+      const it = AMKT.intent(t);
+      if (rec.mkPend || (!it.other && (it.deal || it.price || it.budget))) {
+        const MA = await AMKT.answer(t, MKE, rec.mkPend || null).catch(() => null);
+        rec.mkPend = MA && MA.pend ? MA.pend : null;
+        if (MA && (MA.card || MA.ask)) {
+          if (ST && !ST.done && ST.asked) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); }
+          ST = null; rec.routes.push('mkt'); if (!rec.route) rec.route = 'mkt'; rec.tools.push('mkt_' + MA.kind);
+          if (MA.card) { push(textOf({ head: MA.card.head, nums: MA.card.nums, ex: MA.card.ex }).join(' ') + (MA.card.ex2 || []).map(r => ' ' + r.join(' ')).join('')); push(MA.card.asOf || ''); rec.src++; rec.asOf++; rec.cards++; bm({ card: { head: MA.card.head }, dj: MA.dj || undefined }); (MA.links || []).forEach(l => rec.links.push(l.href)); }
+          if (MA.ask) { push(MA.ask.t + (MA.ask.why ? ' ' + MA.ask.why : '')); rec.asks.push('region'); rec.askN++; bm({ t: MA.ask.t }); if ((MA.ask.quick || []).length) rec.quick++; }
+          else { push(MA.next || ''); if ((MA.quick || []).length) rec.quick++; }
+          rec.tp = null; continue;
+        }
+      }
+    }
     /* ⓪-h 조건으로 집 찾기(engine #168 — 화면 guide.js 와 같은 순서: 가리키는 말 풀기 다음, 맨 먼저): assets/home-query.js — 지역(법정동 사전)·주택 종류 OR·방·욕실·주차·준공·재건축 제외·특화,
        대화에서 더한 조건 쌓기·고치기·풀기, 조건별 맞음·안 맞음·확인 못 함(방 개수 미확인)으로 나눠 답. 자료: tools/fixtures/home-query.json(jangdaejang-data 실제 출력 일부) */
     if (HQ && (ST && !ST.done && ST.asked ? HQ.detect(t) : true)) {   // 길잡이가 묻는 중이면 그 답이 먼저(새 집 찾기 문장일 때만 — 화면과 같음)
@@ -372,4 +398,4 @@ if (require.main === module) {
     const out = arg('json'); if (out) fs.writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), today: TODAY, summary: S.byCat, total: S.total, rows }, null, 1));
   })();
 }
-module.exports = { runAll, converse, envOf, TODAY, D, ctx, HQ, HQE };
+module.exports = { runAll, converse, envOf, TODAY, D, ctx, HQ, HQE, MKE };

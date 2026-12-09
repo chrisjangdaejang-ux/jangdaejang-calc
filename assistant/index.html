@@ -54,14 +54,14 @@
 <script src="../assets/plain-words.js?v=21"></script>
 <script src="../assets/mine-core.js?v=25"></script>
 <script src="../assets/map-core.js?v=7"></script>
-<script src="../assets/ask-core.js?v=15"></script>
+<script src="../assets/ask-core.js?v=16"></script>
 <script src="../assets/ask.js?v=15"></script>
 <script src="../assets/price-sheet.js?v=28"></script>
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=38"></script>
-<script src="../assets/guide.js?v=52"></script>
+<script src="../assets/guide-core.js?v=39"></script>
+<script src="../assets/guide.js?v=53"></script>
 <script src="../assets/llm-gateway.js?v=10"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
@@ -482,7 +482,7 @@ html body.gchat-on .jtab{display:flex!important}
   var ACARD = window.JDJ_ACARD || null;
   /** 표본 꼬리표: 새 카드는 few, 예전에 저장된 기간 비교 카드는 본문 건수로(assets/asst-card.js facts) */
   function fewOf(m) { if (m.few != null) return m.few; var f = ACARD && m.tag === '자체 분석' ? ACARD.facts(m) : null; return f && f.few ? f.few : ''; }
-  var TYPS = { card: ['보낸 소식 카드 확인 중', '실거래 자료 확인 중', '같은 동네 흐름 비교 중', '전세·금리 확인 중', '주변 계획 살펴보는 중'], '': ['질문 이해하는 중', '공개 자료 찾는 중', '계산 도구로 확인 중', '답 정리하는 중'] };
+  var TYPS = { mkt: ['실거래 자료 확인 중', '면적대별 중간값 계산 중', '답 정리하는 중'], card: ['보낸 소식 카드 확인 중', '실거래 자료 확인 중', '같은 동네 흐름 비교 중', '전세·금리 확인 중', '주변 계획 살펴보는 중'], '': ['질문 이해하는 중', '공개 자료 찾는 중', '계산 도구로 확인 중', '답 정리하는 중'] };
   function typStages(k) { return TYPS[k] || TYPS['']; }
   /* 단계 문구 바꾸기: 화면에 준비 표시가 있는 동안 2.5초마다 다음 단계(실제 AI 경로는 부르는 도구 이름 — assistant-hybrid JDJ_ASTAGE), 10초 넘으면 '조금만 더 걸려요' */
   var TYP = { t0: 0, i: 0, live: '' };
