@@ -51,7 +51,7 @@
 <script src="../chungyak/cy-engine.js?v=8"></script>
 <script src="../assets/redev-core.js?v=3"></script>
 <script src="../assets/rent-core.js?v=6"></script>
-<script src="../assets/plain-words.js?v=22"></script>
+<script src="../assets/plain-words.js?v=23"></script>
 <script src="../assets/mine-core.js?v=26"></script>
 <script src="../assets/map-core.js?v=7"></script>
 <script src="../assets/ask-core.js?v=17"></script>
@@ -60,8 +60,8 @@
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=39"></script>
-<script src="../assets/guide.js?v=56"></script>
+<script src="../assets/guide-core.js?v=40"></script>
+<script src="../assets/guide.js?v=57"></script>
 <script src="../assets/llm-gateway.js?v=10"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
@@ -69,7 +69,7 @@
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=10"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=14"></script>
+<script src="../assets/assistant-hybrid.js?v=15"></script>
 <script src="../assets/asst-card.js?v=4"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
@@ -588,7 +588,8 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.typing) return row('<div class="gb bot atyp" role="status" aria-live="polite" data-k="' + esc(m.stage || '') + '"><span class="tt">답을 준비하고 있어요</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="st">' + esc(typStages(m.stage)[0]) + '</small></div>', cont);
     /* 길잡이의 글 답(계산 카드가 아닌 말)도 같은 얼굴·말풍선으로 */
     if (m.who === 'bot' && !m.card && !m.typing && m.t != null && m.t !== '') {
-      var last = L && i === L.length - 1;
+      var k = L ? L.length - 1 : -1; while (k > 0 && L[k] && (L[k].offer || L[k].care)) k--;   // 뒤에 붙은 맞춤 소식 제안·챙겨 줘 카드는 건너뜀(그 앞 말의 단추가 사라지던 것 — 청약 가점 결과 '넣을 만한 청약 보기')
+      var last = L && i === k;
       return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + (m.t === GREET.t || /^안녕하세요, 저는 AI 비서예요/.test(m.t) ? GREET_NOTE : '') + '</div>'
         + (m.pz ? '<div class="qs2"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">이어서 하기</button></div>' : '')   // 묻던 길잡이 흐름을 잠시 둠(대표 12/8) — 누르면 묻던 질문부터 다시
         + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);

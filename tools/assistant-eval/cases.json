@@ -4634,7 +4634,8 @@
    "expect": {
     "route": [
      "cy_where",
-     "miss"
+     "miss",
+     "topic:cyscore"
     ],
     "ask": [
      "cy"

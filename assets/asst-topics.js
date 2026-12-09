@@ -17,7 +17,9 @@
     return (neg ? '−' : '') + (e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`);
   }
   const p1 = x => (Math.round(x * 100) / 100).toString() + '%';
-  const J = (w, a, b) => { w = String(w || ''); const c = w.charCodeAt(w.length - 1); const j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0; return w + (j ? a : b); };
+  /* 조사: 공통 받침 판별(assets/plain-words.js J — 끝 괄호·영문·ㄹ+으로/로) */
+  const PLJ = () => root.JDJ_PLAIN && root.JDJ_PLAIN.J ? root.JDJ_PLAIN.J : (typeof require === 'function' ? (() => { try { return require('./plain-words.js').J; } catch (e) { return null; } })() : null);
+  const J = (w, a, b) => { const f = PLJ(); if (f) return f(String(w || ''), a, b); w = String(w || ''); const c = w.charCodeAt(w.length - 1); const j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0; return w + (j && !(a === '으로' && j === 8) ? a : b); };
   const WHY = '이걸 여쭤보는 이유: ';
   const KNUM = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6 };
   /** 금액 낱말 → 만 원: '8억'·'1억 5천'·'300'(만)·'1,500만' */
@@ -197,6 +199,91 @@
     if (RE_NOHF.test(t)) s.noHf = 1;
     const rg = /([가-힣]{1,4}(?:구|시|군))(?=\s|$|의|에|은|는|입주|공급)/.exec(t); if (rg && !/^(어느|우리|무슨|이|그)/.test(rg[1])) s.region = rg[1];
     return s;
+  }
+
+  /* ---------- 청약 가점 바로 계산(대표 12/9 '청약 가점 계산해줘'가 소식 카드 '디에이치 반포124 청약 전에 볼 것'으로 가던 것) ----------
+     가점 = 무주택 기간(최대 32) + 부양가족(최대 35) + 청약통장 기간(최대 17). 점수는 청약 가점 계산기(chungyak/cy-engine.js CY)와 같은 함수로:
+     무주택 기간 N년 → 만 30세가 N년 전인 생년월일로 CY.homeless(같은 '1년마다 2점' 구간), 부양가족 → CY.dependents, 통장 → CY.accScore(개월).
+     세 값 중 이미 말한 것(이번 문장·앞선 대화·되물음 답)은 다시 묻지 않고, 모자란 것만 한 번에 되묻기 */
+  const RE_GAJUM = /가점/;
+  const RE_GAJUM_DO = /(계산|몇\s*점|얼마|알려|확인|나와|나오|나올|구해|따져|봐\s*줘|봐줘|매겨|되나|될까|돼\?|어떻게\s*돼|높|낮|점수)/;
+  const RE_GAJUM_NOT = /(올리|높이는|높이려|높일|올릴|커트|컷|당첨\s*(선|권|가능\s*(한|단지))|넣을|찾아|단지|공고|분양가|특공|특별\s*공급|추첨)/;
+  /** 가점 계산을 바로 묻는 문장인지 */
+  /* 생년월일·혼인신고일·통장 가입일처럼 날짜를 말하면 날짜 단위로 정확히 계산하는 청약 상담(길잡이 cy_where — 같은 계산기 엔진)으로 */
+  const RE_CY_DATE = /((19|20)\d\d\s*[년.\-/]|\d{2}\s*년\s*\d{1,2}\s*월\s*생|\d{2,4}\s*년\s*생|\d{2,4}\s*년생|생년월일|혼인\s*신고\s*(일|날|는|은|했|를)|\d{4}\s*\.\s*\d)/;
+  const gajumAsk = t => RE_GAJUM.test(t) && (RE_GAJUM_DO.test(t) || flat(t).replace(/[?？!.~]/g, '').length <= 8) && !RE_GAJUM_NOT.test(t) && !RE_CY_DATE.test(t);
+  const NUMW = '(\\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)';
+  const numW = w => /\d/.test(w) ? +w : ({ 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 })[w];
+  /** 문장에서 가점 세 값 → { own:'none'|'yes', homeY, deps, accM, noAcc, young } (말하지 않은 것은 없음) */
+  function cyVals(text) {
+    const t = String(text || ''), v = {};
+    if (/(무주택|집\s*(이|은)?\s*없|집\s*없이)/.test(t)) v.own = 'none';
+    if (/((집|주택)\s*(이|을|은|도)?\s*(있어|있고|있는|있습|가지고|갖고|보유)|1\s*주택|유주택|다주택|집\s*한\s*채)/.test(t) && !/(없|무주택)/.test(t)) v.own = 'yes';
+    let m = new RegExp('(?:무주택|집\\s*없(?:이|은\\s*지|는\\s*지|었던|던))\\s*(?:기간\\s*)?(?:은|이|는|도)?\\s*(?:약\\s*)?' + NUMW + '\\s*(년|개월|달)').exec(t)
+      || new RegExp(NUMW + '\\s*(년|개월|달)\\s*(?:째|동안|간|넘게|정도|넘은|된)?\\s*(?:무주택|집\\s*없)').exec(t);
+    if (m) { const n = numW(m[1]); v.homeY = m[2] === '년' ? n : Math.floor(n / 12); v.own = 'none'; }
+    if (/무주택\s*(기간\s*)?(이|은)?\s*(15\s*년\s*(이상|넘))/.test(t)) v.homeY = 15;
+    if (/(만\s*)?30\s*(세|살)\s*(전|미만|안\s*됐|안\s*넘)|20\s*대\s*(미혼|싱글)/.test(t)) { v.young = 1; v.homeY = 0; if (!v.own) v.own = 'none'; }
+    m = new RegExp('부양\\s*가족\\s*(?:은|이|수는|수|도)?\\s*(?:약\\s*)?' + NUMW + '\\s*명').exec(t) || new RegExp(NUMW + '\\s*명\\s*(?:을|이)?\\s*부양').exec(t)
+      || new RegExp('부양\\s*가족[^0-9.,]{0,16}?' + NUMW + '\\s*명').exec(t);   // '부양가족은 아내랑 아이 하나라 2명이에요'
+    if (m) v.deps = numW(m[1]);
+    if (/부양\s*가족\s*(은|이|도)?\s*(없|0\s*명)|(혼자|1\s*인\s*가구|싱글)(\s|이|예요|에요|라|입니다|$)/.test(t)) v.deps = 0;
+    m = new RegExp('(?:청약\\s*)?(?:통장|저축)\\s*(?:가입\\s*)?(?:기간\\s*)?(?:은|이|는|도)?\\s*(?:가입\\s*(?:한\\s*지|한지)?\\s*)?(?:약\\s*)?' + NUMW + '\\s*(년|개월|달)').exec(t)
+      || new RegExp(NUMW + '\\s*(년|개월|달)\\s*(?:째|동안|간|넘게|정도|넘은|된)?\\s*(?:된\\s*)?(?:청약\\s*)?(?:통장|저축)').exec(t);
+    if (m) { const n = numW(m[1]); v.accM = m[2] === '년' ? n * 12 : n; }
+    if (/(통장|저축)\s*(은|이|도)?\s*(15\s*년\s*(이상|넘))/.test(t)) v.accM = 180;
+    if (RE_NOBANK.test(t)) { v.noAcc = 1; delete v.accM; }
+    return v;
+  }
+  /** 되물은 뒤 '7년, 2명, 10년'처럼 낱말 없이 숫자만 — 물은 순서대로 */
+  function cyBare(text, need) {
+    const t = String(text || ''), v = {};
+    const toks = [...t.matchAll(new RegExp(NUMW + '\\s*(년|개월|달|명)', 'g'))].map(m => ({ n: numW(m[1]), u: m[2] }));
+    const yrs = toks.filter(x => x.u !== '명'), ppl = toks.filter(x => x.u === '명');
+    if (ppl.length && need.indexOf('deps') >= 0) v.deps = ppl[0].n;
+    const ys = need.filter(k => k === 'home' || k === 'acc');
+    ys.forEach((k, i) => { const x = yrs[i]; if (!x) return; if (k === 'home') { v.homeY = x.u === '년' ? x.n : Math.floor(x.n / 12); v.own = 'none'; } else v.accM = x.u === '년' ? x.n * 12 : x.n; });
+    if (!toks.length && /^(없어요?|없음|없습니다|0)$/.test(t.trim()) && need.length === 1) { if (need[0] === 'deps') v.deps = 0; if (need[0] === 'acc') v.noAcc = 1; if (need[0] === 'home') v.own = 'yes'; }
+    return v;
+  }
+  const cyHas = v => v && (v.own || v.homeY != null || v.deps != null || v.accM != null || v.noAcc || v.young);
+  const CYE_ = o => (o && o.CYE) || root.JDJ_CYE || (typeof require === 'function' ? (() => { try { return require('../chungyak/cy-engine.js'); } catch (e) { return null; } })() : null);
+  const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function cyScore(t, s, opt) {
+    const E = CYE_(opt), CY = E && E.CY;
+    const need = [];
+    if (s.own !== 'yes' && s.homeY == null) need.push('home');
+    if (s.deps == null) need.push('deps');
+    if (s.accM == null && !s.noAcc) need.push('acc');
+    const LBL = { home: '무주택 기간', deps: '부양가족 수', acc: '청약통장 가입 기간' };
+    const known = [s.own === 'yes' ? '집 있음(무주택 기간 0점)' : s.homeY != null ? `무주택 ${s.homeY}년` : '', s.deps != null ? `부양가족 ${s.deps}명` : '', s.noAcc ? '청약통장 없음' : s.accM != null ? `통장 ${s.accM >= 12 ? Math.floor(s.accM / 12) + '년' + (s.accM % 12 ? ' ' + (s.accM % 12) + '개월' : '') : s.accM + '개월'}` : ''].filter(Boolean);
+    if (need.length) {
+      const ex = need.map(k => k === 'home' ? '무주택 7년' : k === 'deps' ? '부양가족 2명' : '통장 10년').join(', ');
+      return out('cyscore', Object.assign({}, s, { need }), {
+        say: known.length ? `말씀하신 ${J(known.join(' · '), '은', '는')} 그대로 쓸게요.` : '',
+        ask: { t: `청약 가점을 계산해 드릴게요. ${need.map(k => LBL[k]).join(' · ')}만 알려 주세요(예: ${ex}).`,
+          why: WHY + '가점은 무주택 기간(최대 32점)·부양가족(최대 35점)·청약통장 기간(최대 17점)을 더한 점수라, 하나만 달라도 넣을 수 있는 단지가 달라져요'
+            + (need.indexOf('home') >= 0 ? ' · 무주택 기간은 만 30세(그 전에 혼인신고했으면 혼인신고일)부터 세요' : '') + (need.indexOf('deps') >= 0 ? ' · 부양가족은 본인을 빼고 등본에 함께 오른 배우자·자녀·부모 수예요' : ''),
+          quick: [q(ex, ex), q(need.map(k => k === 'home' ? '무주택 3년' : k === 'deps' ? '부양가족 없음' : '통장 2년').join(', '), '다른 예')].concat(need.indexOf('home') >= 0 ? [q('집이 있어요', '집이 있어요')] : []) }, links: [L.cy] });
+    }
+    if (!CY) return out('cyscore', s, { card: { head: '청약 가점은 계산기 화면에서 바로 볼 수 있어요', ex: `말씀하신 ${known.join(' · ')}을 넣어 보세요.` }, links: [L.cy] });
+    const today = opt && opt.today ? new Date(String(opt.today).slice(0, 10) + 'T00:00:00') : new Date(new Date().toDateString()), ref = CY.d8(isoOf(today));   // 계산기 total() 과 같은 기준일 모양(Date)
+    /* 무주택 N년: 만 30세가 된 날이 오늘에서 N년 전인 생년월일 → 계산기와 같은 함수(CY.homeless) */
+    const hy = Math.max(0, Math.min(40, s.homeY || 0)), b = new Date(today); b.setFullYear(b.getFullYear() - 30 - hy);
+    const H = s.own === 'yes' ? CY.homeless({ own: true }, ref) : s.young ? { pts: 0, why: '만 30세 전 미혼이면 무주택 기간 점수는 0점이에요(혼인신고를 했으면 혼인신고일부터 세요).' } : CY.homeless({ own: false, birth: isoOf(b) }, ref);
+    const D = CY.dependents(Math.max(0, Math.min(10, s.deps || 0)), ref);
+    const am = s.noAcc ? null : Math.max(0, s.accM || 0), Cp = s.noAcc ? 0 : CY.accScore(am);
+    const sum = H.pts + D.pts + Cp;
+    const hTxt = s.own === 'yes' ? '집 있음' : s.young ? '만 30세 전' : hy >= 15 ? '15년 이상' : hy === 0 ? '1년 미만' : `${hy}년 이상`;
+    const aTxt = s.noAcc ? '통장 없음' : am >= 180 ? '15년 이상' : am < 6 ? '6개월 미만' : am < 12 ? '6개월 이상' : `${Math.floor(am / 12)}년 이상`;
+    return out('cyscore', s, { card: { head: `청약 가점은 84점 만점에 ${sum}점이에요`,
+      nums: [{ k: '무주택 기간', v: `${H.pts}점`, s: `${hTxt} · 최대 32점` }, { k: '부양가족', v: `${D.pts}점`, s: `${D.cnt >= 6 ? '6명 이상' : (s.deps || 0) + '명'} · 최대 35점` }, { k: '청약통장', v: `${Cp}점`, s: `${aTxt} · 최대 17점` }],
+      ex: (s.noAcc ? '청약통장이 없으면 가점제 일반공급에 넣을 수 없어요(가입 뒤 지역·면적별 기간을 채워야 1순위). ' : '')
+        + (s.own === 'yes' ? '집이 있으면 무주택 기간이 0점이고, 민영주택 가점제는 무주택 세대만 넣을 수 있어요(추첨제는 지역·공고별로 가능). ' : '')
+        + `넣은 값: ${known.join(' · ')}. 청약 가점 계산기와 같은 계산이에요. 생년월일·혼인신고일·통장 가입일로 넣으면 날짜 단위로 더 정확해요.`,
+      asOf: '근거: 주택공급에 관한 규칙 별표1(가점제 점수표)' },
+      links: [L.cy, L.bun], next: '이 점수로 무엇을 볼까요?',
+      quick: [q(`내 가점 ${sum}점으로 당첨 가능한 청약 알려줘`, '넣을 만한 청약 보기'), q('특별공급 자격 되나요?', '특별공급 자격'), q('가점 올리는 방법은?', '가점 올리는 방법')] });
   }
 
   /* ---------- ③ 주제별 답 ---------- */
@@ -549,12 +636,29 @@
     opt = opt || {};
     const t = String(text || '').trim(); if (!t) return null;
     let tp = topicOf(t), force = 0;
+    /* 청약 가점 계산: '청약 가점 계산해줘'·'내 가점 몇 점?' — 소식 카드(분양 단지)·청약 안내 이어 받기보다 먼저. 되물은 뒤 '7년, 2명, 10년'·'무주택 5년이요'도 이어서 */
+    const cyPend = pend && pend.topic === 'cyscore' && Date.now() - (pend.at || 0) <= 2 * 3600e3 ? pend : null;
+    if (!tp && (gajumAsk(t) || (cyPend && t.length <= 60 && (cyHas(cyVals(t)) || cyHas(cyBare(t, (cyPend.s && cyPend.s.need) || []))) && !/(특공|특별\s*공급|당첨|공고|분양|단지)/.test(t)))) {
+      let s0 = Object.assign({}, cyPend ? cyPend.s : {});
+      if (!cyPend) (opt.log || []).slice(-12).forEach(m => { if (m && m.who === 'me' && m.t && m.t !== t) Object.assign(s0, cyVals(m.t)); });   // 앞선 대화에서 이미 말한 값(무주택·부양가족·통장)
+      const bare = cyPend ? cyBare(t, (cyPend.s && cyPend.s.need) || []) : {};
+      s0 = Object.assign(s0, bare, cyVals(t)); delete s0.need;
+      if (s0.own === 'yes') delete s0.homeY;
+      const R = cyScore(t, s0, opt);
+      R.pend = Object.assign(R.pend || {}, { subj: null, n: cyPend ? (cyPend.n || 0) + 1 : 0, last: null });
+      return R;
+    }
     const follow = !tp && isFollow(t, pend);
     const last = opt.last || null;
     { const F = forceOf(t, pend, opt, tp); if (F) { tp = F; force = 1; } }
     const subj = (follow && pend && pend.subj) || subjectOf(opt.log, t) || (pend && pend.subj) || null;   // 이어지는 말은 앞에서 이야기하던 대상 그대로
     /* 소식 카드가 분양 단지인데 청약·돈·일정을 물으면 그 카드 기준으로 */
-    if (!tp && subj && subj.kind === 'bun' && /(청약|자격|가능|당첨|언제|일정|현금|자금|돈|무주택|부족|다른\s*(곳|데))/.test(t) && !(pend && pend.topic && pend.topic !== 'bun' && follow)) tp = 'bun';
+    /* 단, 내 자격·특공만 묻고 카드를 가리키지 않으면('청약 자격 돼요?'·'특공 되나요?' — 그 단지 이름·그거·이 단지·나도 없음) 소식 묶음 속 분양 카드로 가지 않고 청약 계산 상담으로 */
+    const pendOn = !!(pend && pend.topic && Date.now() - (pend.at || 0) <= 2 * 3600e3);
+    const mineOnly = subj && subj.kind === 'bun' && !follow && !(pendOn && pend.topic === 'bun') && /(자격|특공|특별\s*공급|가점|당첨\s*(가능|확률|될)|1\s*순위|청약\s*(되|돼|가능|할\s*수|넣을\s*수|넣어도|신청할\s*수))/.test(t)
+      && !/(현금|자금|돈|언제|일정|분양가|부족|다른\s*(곳|데))/.test(t) && !DEIX.test(t) && flat(t).indexOf(flat(subj.name || '\u0000')) < 0;
+    if (!tp && subj && subj.kind === 'bun' && !mineOnly && /(청약|자격|가능|당첨|언제|일정|현금|자금|돈|무주택|부족|다른\s*(곳|데))/.test(t) && !(pend && pend.topic && pend.topic !== 'bun' && follow)) tp = 'bun';
+    if (mineOnly && !tp && !pendOn) return null;   // 이어 받는 상담(청약 안내 등)이 있으면 아래 규칙대로
     /* 전세·월세 비교 계산 뒤 '현금 4억'·'이자 바뀌면' */
     if (!tp && last && last.sc === 'wolse_conv' && /(현금|대출|이자|금리)/.test(t) && t.length <= 30) tp = 'rent';
     if (!tp && pend && pend.topic === 'rent' && /(현금|대출|이자|금리|%)/.test(t)) tp = 'rent';
@@ -605,7 +709,7 @@
     return R;
   }
 
-  const API = { rewrite, subjectOf, subjOf, topicOf, isFollow, slotsOf, answer, forceOf, zoneState, danjiRent, won, man };
+  const API = { rewrite, subjectOf, subjOf, topicOf, isFollow, slotsOf, answer, forceOf, zoneState, danjiRent, won, man, gajumAsk, cyVals, cyBare, cyScore };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOPIC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

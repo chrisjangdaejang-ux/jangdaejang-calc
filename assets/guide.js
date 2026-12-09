@@ -239,8 +239,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=6', 'assets/asst-market.js?v=3', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=6': 'JDJ_ATOPIC', 'assets/asst-market.js?v=3': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=7', 'assets/asst-market.js?v=3', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=7': 'JDJ_ATOPIC', 'assets/asst-market.js?v=3': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -969,11 +969,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     let painted = 0;
     const dayOf = at => { const d = new Date((at || Date.now()) + 9 * 3600e3); return d.toISOString().slice(0, 10); };
     const dayKo = iso => { const d = new Date(iso + 'T00:00:00Z'); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일`; };
+    /* 단추(quick)는 마지막 말에만 — 뒤에 붙는 맞춤 소식 제안(offer)·챙겨 줘(care) 카드는 건너뛰고 그 앞 말까지(청약 가점 결과의 '넣을 만한 청약 보기' 단추가 제안 카드에 가려 사라지던 것) */
+    const qLast = () => { let k = LOG.length - 1; while (k > 0 && LOG[k] && (LOG[k].offer || LOG[k].care)) k--; return k; };
     function paint(noScroll) {
       let lastDay = '';
       const one = (m, i) => { const h = o.render ? o.render(m, i, LOG) : null; if (h != null) return h; return m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
         : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links, DD.D)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
-        : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}${m.why ? `<small class="gwhy">${esc(m.why)}</small>` : ''}</div>${m.pz ? `<div class="gqk"><button type="button" data-qv="^rs:${esc(m.id || '')}">이어서 하기</button></div>` : ''}${m.quick && i === LOG.length - 1 ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
+        : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}${m.why ? `<small class="gwhy">${esc(m.why)}</small>` : ''}</div>${m.pz ? `<div class="gqk"><button type="button" data-qv="^rs:${esc(m.id || '')}">이어서 하기</button></div>` : ''}${m.quick && i === qLast() ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
       log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => {
         let h = one(m, i);
         if (o.days && m && !m.typing) { const d = dayOf(m.at); if (d !== lastDay) { h = `<div class="gday" role="separator"><span>${esc(dayKo(d))}</span></div>` + h; lastDay = d; } }
@@ -1130,7 +1132,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       PAT = Date.now();
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
-        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=6');
+        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=7');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
       }
@@ -1344,6 +1346,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (HI) { ST = HI.st; if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region; ST.a.mlist.forEach(h => { if (h.region && h.region.code && !h.region.sd) h.region = regionOf(IX, h.region.code) || h.region; }); TPEND = null; await think(D, IX); save(); paint(); return; }
       }
       if (t && qv === undefined && (!ST || !ST.id || ST.done) && root.JDJ_ATOPIC) {
+        if (/(가점|무주택|부양|통장|\d\s*(년|명))/.test(t) && !root.JDJ_CYE) await script('chungyak/cy-engine.js?v=8');   // 청약 가점 바로 계산(asst-topics cyscore — 계산기와 같은 함수)
         const AT = root.JDJ_ATOPIC, r0 = C().classify(t, D, ctx);
         const RENTE = { loadRent: rentFull, loadRentDj: rentDj, jeonse: root.JDJ_ACARD && root.JDJ_ACARD.jeonse };
         let TA = null;
@@ -1367,6 +1370,11 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
       }
       const mem = memory(IX);
+      /* 방금 청약 가점 바로 계산(asst-topics cyscore)에서 말한 부양가족·집 여부는 청약 상담(cy_where)에서 다시 묻지 않음 */
+      if (TPEND && TPEND.topic === 'cyscore' && TPEND.s && Date.now() - (TPEND.at || 0) <= 2 * 3600e3) {
+        const cs = TPEND.s, put = (k, v) => { if (v != null && v !== '' && mem.m[k] == null) { mem.m[k] = v; mem.from[k] = '방금 말씀하신 값'; } };
+        put('deps', cs.deps); put('homeown', cs.own === 'yes' ? 'y' : cs.own === 'none' ? 'n' : null);
+      }
       if (!ST || !ST.id || ST.done && qv === undefined) {
         const s0 = C().chatStart(t, D, ctx, mem);
         /* 고민이 아니면 단지 이름부터(첫 화면 칸과 같게 — 다른 화면 맨 위 상담 칸에서 '헬리오시티'처럼 물어도 단지 시세로, Codex P2) */

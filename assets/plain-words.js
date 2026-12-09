@@ -47,10 +47,10 @@
   function J(w, a, b) {
     const s = String(w).replace(/[\s)\]’'"”.,!?]+$/, '');
     const c = s.slice(-1).charCodeAt(0);
-    if (c >= 0xAC00 && c <= 0xD7A3) return w + ((c - 0xAC00) % 28 ? a : b);
+    if (c >= 0xAC00 && c <= 0xD7A3) { const jg = (c - 0xAC00) % 28; return w + (jg && !(a === '으로' && jg === 8) ? a : b); }   // ㄹ 받침 + 으로/로 → 로(서울로)
     const d = s.slice(-1);
-    if (/[0-9]/.test(d)) return w + ('013678'.includes(d) ? a : b);   // 영·일·삼·육·칠·팔은 받침 있음
-    if (/[a-z]/i.test(d)) return w + (/[lmnr]/i.test(d) ? a : b);
+    if (/[0-9]/.test(d)) return w + ('013678'.includes(d) && !(a === '으로' && /[178]/.test(d)) ? a : b);   // 영·일·삼·육·칠·팔은 받침 있음(일·칠·팔은 ㄹ이라 '로')
+    if (/[a-z]/i.test(d)) return w + (/[mnr]/i.test(d) || (/l/i.test(d) && a !== '으로') ? a : b);
     if (/[㎡%]/.test(d)) return w + b;
     return w + a;
   }

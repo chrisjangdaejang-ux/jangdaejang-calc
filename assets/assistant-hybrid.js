@@ -27,7 +27,7 @@
   function J(w, pair) {
     w = String(w || ''); const [a, b] = pair.split('/');
     const PJ = root.JDJ_PLAIN && root.JDJ_PLAIN.J;   // 공통 받침 판별(assets/plain-words.js — 괄호·영문 끝 처리)
-    if (PJ && pair !== '으로/로') return PJ(w, a, b);
+    if (PJ) return PJ(w, a, b);
     const c = w.charCodeAt(w.length - 1);
     const jong = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0;
     return w + (pair === '으로/로' ? (jong && jong !== 8 ? a : b) : jong ? a : b);
