@@ -225,7 +225,16 @@
   /* ---------- 미리 불러오기(첫 카드를 1초 안에) ---------- */
   const ENGINES = ['assets/reg-zones.js?v=2', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=6', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
   const ENG_OK = { 'assets/reg-zones.js?v=2': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=6': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
-  function script(src) { return new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); }); }
+  /* 같은 파일은 한 번만 붙임(미리 받기와 실제 질문이 겹쳐도 두 번 받지 않음 — 2026-12-09 속도) */
+  const SCR = {};
+  function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
+  /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
+  const CHAT_PRE = ['assets/asst-topics.js?v=5', 'assets/asst-market.js?v=1', 'assets/home-query.js?v=3', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=5': 'JDJ_ATOPIC', 'assets/asst-market.js?v=1': 'JDJ_AMKT', 'assets/home-query.js?v=3': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
+  let PRE = false, PRED = false;
+  function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
+  /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
+  function dataPre() { if (PRED) return; PRED = true; chatPre(); getJ('bjd', BASE + 'assets/bjd.json?v=1').catch(() => null); warm().then(() => { if (root.JDJ_ASK) root.JDJ_ASK.ask('헬리오시티').catch(() => null); }); }
   let WARM = null;
   /** 계산 엔진·고민 자료·지역 자료·청약 당첨 가점(기억한 시·도 또는 서울)·서울 단지 목록을 쉬는 동안 미리 */
   function warm() {
@@ -1445,6 +1454,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     }
     start0();
     warm();
+    idle(chatPre);
+    { const qi = el.querySelector('#gcIn'); if (qi) ['focus', 'pointerdown', 'touchstart'].forEach(ev => qi.addEventListener(ev, dataPre, { passive: true, once: true })); }
     return { repaint: paint, send,
       push(list, noScroll) { (list || []).forEach(m => { if (m) LOG.push(Object.assign({ id: uid(), at: Date.now() }, m)); }); save(); paint(noScroll === true); },
       clear() { ST = null; LOG = []; save(); start0(); },
