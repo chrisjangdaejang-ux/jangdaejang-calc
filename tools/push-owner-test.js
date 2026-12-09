@@ -88,5 +88,7 @@ async function main(){
 function summary(t){try{if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+t+'\n');}catch(e){}}
 module.exports={deploymentOK,verifyDeployment,run,preflight,sameMsg};
 /* 이 파일 이름이 tools/*-test.js 묶음 시험에 함께 잡혀요 — GitHub Actions 밖(작업자 컴퓨터)에서는 아무것도 보내지 않고 끝(실패로 세지 않음) */
-if(require.main===module&&process.env.GITHUB_ACTIONS!=='true')console.log('대표 전용 시험: GitHub Actions 밖이라 보내지 않아요(정상).');
+/* 발송은 calc 저장소의 '대표 전용 시험 톡' 워크플로에서만 — 다른 저장소·다른 워크플로(예: timing 사이트 화면 점검이 tools/*-test.js 묶음으로 실행)에서는 절대 보내지 않음 */
+const OWNER_RUN=process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY===REPO&&process.env.GITHUB_WORKFLOW==='대표 전용 시험 톡';
+if(require.main===module&&!OWNER_RUN)console.log('대표 전용 시험: 발송 워크플로 밖이라 보내지 않아요(정상).');
 else if(require.main===module)main().catch(()=>{console.log('대표 전용 시험: 사전 확인 실패, 또는 실행 상태 미확인. 자동 재발송 금지.');process.exitCode=1;});

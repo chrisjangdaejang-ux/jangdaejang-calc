@@ -1678,10 +1678,10 @@ html body.gchat-on .jtab{display:flex!important}
     } catch (e) { HOLOCK = false; }
   }).catch(function () {});
   var hid = TH.hashId(location.hash), INB = FRESH.then(function () { return TH.inboxTake(); });
-  /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data)와 이 사이트(calc) 두 곳 중 더 새 것 */
+  /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data) — calc 사이트에는 news.json 이 없어 404 콘솔 오류가 나므로 부르지 않음(자리는 null 로 유지) */
   FRESH.then(function () {
     var OMP = preview() ? J(SITE + 'assistant/owner-msg.json') : Promise.resolve(null);
-    return Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), J(SITE + 'data/news.json'), OMP,
+    return Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), Promise.resolve(null), OMP,
       preview() && TH.kvGet ? TH.kvGet('omsend') : Promise.resolve([]), OMP.then(function (c) { return c && OMX && typeof c.text === 'string' && c.sha256 ? OMX.sha(c.text) : ''; }).catch(function () { return ''; })]);
   }).then(function (r) {
     try { omApply(r[5], r[6], r[7]); } catch (e) {}
