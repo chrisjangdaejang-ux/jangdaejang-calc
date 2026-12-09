@@ -1,4 +1,4 @@
-/* 장대장 '내 집 시세' 공통 로직 — mine/ 화면과 tools/mine-test.js 가 함께 쓴다.
+/* 집예보 '내 집 시세' 공통 로직 — mine/ 화면과 tools/mine-test.js 가 함께 쓴다.
    자료: jangdaejang-data data/sNN.json 의 units (assets/rec-core.js 설명과 같음 — 점수·추천용)
      u = [시군구코드, 동, 단지, 평형대, 전용㎡(중간값), 자료 기간 거래수, 월별 평당가 36개, 월별 거래수 문자열, 지번, fx]
    시세 확인용(거래가 1건이라도 있으면 모두): jangdaejang-data data/price/

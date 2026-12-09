@@ -140,6 +140,26 @@ window.JDJ_SITE = {
     var S = (window.JDJ_SITE && window.JDJ_SITE.SITE_NAME) || '집예보', N = S + ' 모닝 브리핑';
     document.querySelectorAll('[data-site-name]').forEach(function (el) { el.textContent = S; });
     document.querySelectorAll('[data-brief-name]').forEach(function (el) { el.textContent = el.getAttribute('data-brief-name') ? N + ' ' + el.getAttribute('data-brief-name') : N; });
+    brandTitle(S);
+  }
+  /* 창 제목(브라우저 탭·PC 창·휴대폰 최근 앱 목록)에 서비스 이름이 없으면 뒤에 ' | 집예보'를 붙임(대표 2026-12-10 브랜드 통일).
+     화면 파일에는 서비스 이름을 직접 쓰지 않는 화면(상담·살아보니 등)도 창 제목에는 이름이 보이게. 화면이 나중에 제목을 바꿔도 다시 붙임 */
+  /* <title data-site-prefix>비서 — …</title> 처럼 표시한 화면은 앞에 붙임('집예보 비서 — …'). 휴대폰 '홈 화면에 추가' 이름(apple-mobile-web-app-title)·
+     앱 이름(application-name)도 SITE_NAME 으로 — 화면 파일에 서비스 이름을 직접 쓰지 않는 화면도 설치 이름이 '집예보'가 되게 */
+  function brandTitle(S) {
+    var el = document.querySelector('title'), pre = !!(el && el.hasAttribute && el.hasAttribute('data-site-prefix'));
+    var fix = function (x) { return !x ? S : x.indexOf(S) >= 0 ? x : pre ? S + ' ' + x : x + ' | ' + S; };
+    var t = document.title || '';
+    if (fix(t) !== t) document.title = fix(t);
+    if (el && !el.__jdjBrand && typeof MutationObserver !== 'undefined') {
+      el.__jdjBrand = 1;
+      new MutationObserver(function () { var x = document.title || ''; if (fix(x) !== x) document.title = fix(x); }).observe(el, { childList: true, characterData: true, subtree: true });
+    }
+    if (document.head && document.createElement) ['apple-mobile-web-app-title', 'application-name'].forEach(function (n) {
+      var m = document.querySelector('meta[name="' + n + '"]');
+      if (!m) { m = document.createElement('meta'); m.setAttribute('name', n); document.head.appendChild(m); }
+      if (m.getAttribute('content') !== S) m.setAttribute('content', S);
+    });
   }
   if (typeof document === 'undefined') return;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();

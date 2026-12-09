@@ -1035,14 +1035,14 @@
   function pushPick(msgs, seen, sent, today) {
     const S = new Set([].concat(seen || [], sent || []));
     const fresh = (msgs || []).filter(m => m && !S.has(msgKey(m, today)));
-    if (!fresh.length) return { title: '내 비서', body: (msgs || []).length ? '새로 바뀐 소식은 없어요. 관심 단지·일정은 계속 챙기고 있어요.' : '오늘 소식을 정리했어요. 눌러서 확인해 보세요.', m: null, none: (msgs || []).length > 0 };
+    if (!fresh.length) return { title: '집예보 비서', body: (msgs || []).length ? '새로 바뀐 소식은 없어요. 관심 단지·일정은 계속 챙기고 있어요.' : '오늘 소식을 정리했어요. 눌러서 확인해 보세요.', m: null, none: (msgs || []).length > 0 };
     return pushText(fresh);
   }
   /** 알림(푸시) 한 줄 — 서비스 워커가 기기 안에서 만듦. 숫자는 메시지 머리 그대로, 차단이면 숫자 없이 */
   function pushText(msgs) {
     const m = (msgs || [])[0];
-    if (!m) return { title: '내 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.', m: null };
-    if (m.kind === 'hold') return { title: '내 비서', body: '오늘 자료를 확인하고 있어요. 확인이 끝나면 화면에서 보여 드릴게요.', m };
+    if (!m) return { title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.', m: null };
+    if (m.kind === 'hold') return { title: '집예보 비서', body: '오늘 자료를 확인하고 있어요. 확인이 끝나면 화면에서 보여 드릴게요.', m };
     if (m.kind === 'hot') {
       /* 핫이슈 1위를 앞에: 제목 '주말 부동산 이슈 3가지 · 송파구 소식', 본문 '1위 제목 — 나와 관련된 이유' */
       const hs = msgs.filter(x => x && x.kind === 'hot').slice(0, 3), loc = msgs.find(x => x && x.kind !== 'hot' && x.ar) || hs.find(x => x.ar);

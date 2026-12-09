@@ -1,4 +1,4 @@
-/* 장대장 '전월세 시세 & 전망' 공통 로직 — jeonse/ 화면과 tools/jeonse-test.js 가 함께 쓴다.
+/* 집예보 '전월세 시세 & 전망' 공통 로직 — jeonse/ 화면과 tools/jeonse-test.js 가 함께 쓴다.
    자료(비공개 엔진 scripts/rent_site.py 가 만듦, 국토교통부 전월세 실거래 그대로 집계):
      jangdaejang-data data/rent/index.json  {v, to, m0, kinds:{a,v,o,d:{n, from, deals}}, sgg:{구코드:{k, js, m60, jr, sup, mig}}}
      rent/sNN.json            아파트 시·도 검색 목록(price/sNN.json 과 같은 모양 → JDJ_MINE.listRow)

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
+<link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
@@ -16,6 +16,7 @@
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3" defer></script>
 <title>집예보 갈아타기 계산기</title>
+<meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/switch/">
 <meta name="description" content="지금 집을 팔면 양도세를 내고 대출을 갚은 뒤 손에 남는 돈, 새 대출로 갈아탈 수 있는 최대 집값, 취득세, 예산 안에서 미래가치 점수가 높은 단지, 지금 집 유지와 갈아타기 비교까지 한 번에 계산해요. 2026년 11월 규제 반영.">
 <meta property="og:type" content="website">
@@ -1000,7 +1001,7 @@ $('sSgg').addEventListener('change', async ()=>{
   const sellKind='1주택 갈아타기 · 매도 상담 ('+gname+')', consult=consultInfo(sellKind).url;
   JDJ_CONSULT.provide('sell', ()=>consultInfo(sellKind));
   if(!ranked.length){
-    box.innerHTML=`<div class="agnone">${escH(gname)} 제휴 중개사를 모집하고 있어요. 지금은 <a href="${escH(consult)}" target="_blank" rel="noopener" data-consult="sell" data-track="sell_consult">장대장 매도 상담</a>으로 도와드릴게요.<br><small style="font-weight:500;color:#4E5968">공인중개사이신가요? <a href="../agent/" target="_blank" rel="noopener" data-track="agent_join_click">이 지역 제휴 신청</a></small></div>`;
+    box.innerHTML=`<div class="agnone">${escH(gname)} 제휴 중개사를 모집하고 있어요. 지금은 <a href="${escH(consult)}" target="_blank" rel="noopener" data-consult="sell" data-track="sell_consult">부동산 전문가 매도 상담</a>으로 도와드릴게요.<br><small style="font-weight:500;color:#4E5968">공인중개사이신가요? <a href="../agent/" target="_blank" rel="noopener" data-track="agent_join_click">이 지역 제휴 신청</a></small></div>`;
     return;
   }
   box.innerHTML=`<div class="aglist">`+ranked.map(a=>{

@@ -1,4 +1,4 @@
-/* 장대장 계산기: 홈 화면에 추가(PWA) — 서비스 워커 등록 + 설치 안내 바 */
+/* 집예보: 홈 화면에 추가(PWA) — 서비스 워커 등록 + 설치 안내 바 */
 (function () {
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const noBar = !!(document.currentScript && document.currentScript.hasAttribute('data-nobar'));
@@ -115,7 +115,7 @@
     const slot = document.querySelector('[data-pwa-slot]');
     if (slot) {
       bar = document.createElement('div'); bar.className = 'jdjpwa-line';
-      bar.innerHTML = `<img src="${JB.SITE}assets/icons/icon-192.png" alt=""><span class="tx">홈 화면에 추가하면 앱처럼 바로 열 수 있어요</span><button class="go">추가</button><button class="x" aria-label="홈 화면 추가 안내 닫기">×</button>`;
+      bar.innerHTML = `<img src="${JB.SITE}assets/icons/zy-icon-192.png" alt=""><span class="tx">홈 화면에 추가하면 앱처럼 바로 열 수 있어요</span><button class="go">추가</button><button class="x" aria-label="홈 화면 추가 안내 닫기">×</button>`;
       bar.querySelector('.go').onclick = install;
       bar.querySelector('.x').onclick = () => { close(30); ga('pwa_dismiss', { slot: 1 }); };
       const y0 = slot.getBoundingClientRect().top, h0 = slot.offsetHeight;
@@ -125,7 +125,7 @@
       return;
     }
     bar = document.createElement('div'); bar.className = 'jdjpwa';
-    bar.innerHTML = `<img src="${JB.SITE}assets/icons/icon-192.png" alt=""><div class="tx"><b>홈 화면에 추가하세요</b><small>앱처럼 아이콘 한 번에 계산기를 열 수 있어요</small></div>
+    bar.innerHTML = `<img src="${JB.SITE}assets/icons/zy-icon-192.png" alt=""><div class="tx"><b>홈 화면에 추가하세요</b><small>앱처럼 아이콘 한 번에 계산기를 열 수 있어요</small></div>
       <button class="go">추가하기</button><button class="x" aria-label="닫기">×</button>`;
     bar.querySelector('.go').onclick = install;
     bar.querySelector('.x').onclick = () => { close(7); ga('pwa_dismiss'); };

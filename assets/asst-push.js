@@ -98,7 +98,7 @@
       if (perm !== 'granted') return { ok: false, why: 'denied' };
       return reg().then(function (r) {
         if (!r) return { ok: false, why: 'support' };
-        return r.showNotification(title, { body: body, tag: 'jdj-asst', icon: JB.SITE + 'assets/icons/icon-192.png', badge: JB.SITE + 'assets/icons/icon-192.png', data: { u: url || location.pathname + '?from=push' } }).then(function () { return { ok: true }; });
+        return r.showNotification(title, { body: body, tag: 'jdj-asst', icon: JB.SITE + 'assets/icons/zy-icon-192.png', badge: JB.SITE + 'assets/icons/zy-badge-96.png', data: { u: url || location.pathname + '?from=push' } }).then(function () { return { ok: true }; });
       });
     }).catch(function () { return { ok: false, why: 'support' }; });
   }

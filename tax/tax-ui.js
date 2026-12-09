@@ -1,4 +1,4 @@
-/* 장대장 세금 계산기 화면 — 모든 계산은 이 브라우저 안에서만 (서버 전송 없음) */
+/* 집예보 세금 계산기 화면 — 모든 계산은 이 브라우저 안에서만 (서버 전송 없음) */
 (function () {
   'use strict';
   const T = window.JDJ_TAX, A = window.JDJ_ADJ;

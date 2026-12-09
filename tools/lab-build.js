@@ -62,8 +62,8 @@ ${MARK}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="../../../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" type="image/png" href="../../../assets/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="../../../assets/icons/apple-180.png">
+<link rel="icon" type="image/png" href="../../../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../../../assets/icons/zy-apple-180.png">
 <title>${e(s.title)} — 집예보 연구소</title>
 <meta name="description" content="${e(desc)}">
 <link rel="canonical" href="${e(url)}">

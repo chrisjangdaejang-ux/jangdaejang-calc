@@ -995,7 +995,7 @@ function apply(b) {
   sh.getRange(sh.getLastRow(), COL['승인'] + 1).insertCheckboxes();   // 승인 칸을 체크박스로
   if (NOTIFY) {
     try {
-      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[장대장 제휴] 새 신청: ${office}`,
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 제휴] 새 신청: ${office}`,
         `[${type}] ${type === TYPE.member ? name + ' (소속) · ' : ''}${office} (대표 ${ceo}) ${phone}\n상품 ${plan} · 이용 기간 ${term}일 · ${amt.toLocaleString()}원(부가세 별도${founding ? ', 창립 제휴' : ''})\n등록번호 ${reg}${lic ? ' · 자격증번호 ' + lic : ''}\n`
         + `확인: 사무소 등록·영업 상태는 국가공간정보포털(부동산중개업 조회), ${type === TYPE.member ? '소속 여부·자격은 같은 조회 화면의 소속공인중개사 목록과 큐넷 자격증 진위확인으로 ' : ''}확인하세요.\n`
         + `사업자번호 ${str(b.biz, 20)} / 계산서 ${str(b.mail, 80)}\n지역 ${rname} (사무소 ${str(b.ogName, 30)} ${str(b.dong, 30)})\n시트에서 확인 후 승인 체크와 만료일(승인일부터 최대 ${term}일, 90일을 넘기지 마세요)을 입력하세요.\n${book().getUrl()}`);
@@ -1249,7 +1249,7 @@ function alertSub(b) {
   try {
     mailSend({
       to: email, name: SITE_NAME + ' 갈아타기 알림',
-      subject: '[장대장] 갈아타기 갭 알림이 등록되었습니다',
+      subject: `[${SITE_NAME}] 갈아타기 갭 알림이 등록되었습니다`,
       htmlBody: mailHtml('갭 알림 등록 완료',
         `<p><b>${str(m.name, 80)}</b> → <b>${str(t.name, 80)}</b></p>
          <p>지금 갭 <b>${eok(base)}</b> · 조건: ${condTxt} 메일을 보내 드립니다.</p>
@@ -1332,7 +1332,7 @@ function checkAlerts() {
     try {
       mailSend({
         to: r[AC['이메일']], name: SITE_NAME + ' 갈아타기 알림',
-        subject: `[장대장] ${r[AC['지금집']]} → ${r[AC['갈아탈집']]} 갭 ${eok(gap)}`,
+        subject: `[${SITE_NAME}] ${r[AC['지금집']]} → ${r[AC['갈아탈집']]} 갭 ${eok(gap)}`,
         htmlBody: mailHtml(why,
           `<table style="width:100%;border-collapse:collapse;font-size:15px">
             <tr><td style="padding:6px 0">지금 집 · ${r[AC['지금집']]}</td><td style="text-align:right"><b>${eok(pm)}</b></td></tr>
@@ -1419,14 +1419,14 @@ function addReview(b) {
   const row = [new Date(), prev ? prev.id : 'R' + Utilities.getUuid().replace(/-/g, '').slice(0, 7).toUpperCase(), a, vid, s, JSON.stringify(tags), text, true, prev ? prev.flags : 0, prev ? prev.reply : '', ''];
   if (prev) sh.getRange(prev.row, 1, 1, RH.length).setValues([row]); else sh.appendRow(row);
   CacheService.getScriptCache().removeAll(['rstats', 'list']);
-  if (NOTIFY && s <= 2) { try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[장대장 제휴] 낮은 별점 리뷰 확인', `중개사 ${a} · 별점 ${s}\n${text}\n${book().getUrl()}`); } catch (e) {} }
+  if (NOTIFY && s <= 2) { try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 제휴] 낮은 별점 리뷰 확인`, `중개사 ${a} · 별점 ${s}\n${text}\n${book().getUrl()}`); } catch (e) {} }
   return { ok: true, id: row[1] };
 }
 function flagReview(b) {
   const id = str(b.id, 10), why = str(b.why, 100);
   const r = reviews().find(x => x.id === id); if (!r) throw new Error('리뷰를 찾지 못했습니다.');
   reviewSheet().getRange(r.row, RC['신고'] + 1).setValue(r.flags + 1);
-  if (NOTIFY) { try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '[장대장 제휴] 리뷰 신고', `리뷰 ${id} (중개사 ${r.a})\n사유: ${why}\n내용: ${r.text}\n숨기려면 리뷰 시트의 '공개' 칸을 FALSE로 바꾸세요.\n${book().getUrl()}`); } catch (e) {} }
+  if (NOTIFY) { try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 제휴] 리뷰 신고`, `리뷰 ${id} (중개사 ${r.a})\n사유: ${why}\n내용: ${r.text}\n숨기려면 리뷰 시트의 '공개' 칸을 FALSE로 바꾸세요.\n${book().getUrl()}`); } catch (e) {} }
   return { ok: true };
 }
 function replyReview(b) {
@@ -2392,7 +2392,7 @@ function adApply(b) {
   cache.put(dk, String(n + 1), 86400);
   if (NOTIFY) {
     try {
-      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[장대장 분양광고] 새 신청: ${danji}`,
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 분양광고] 새 신청: ${danji}`,
         `${company} (${biz}) · 담당 ${manager} ${phone}\n단지 ${danji} · ${sido} ${sgg} · ${kind} · ${hh}세대\n`
         + `모집공고 ${approved ? '승인 ' + pdate : '승인 전'} · ${url}\n노출 ${row[ADC['노출위치']]} · ${start}~${end}\n상품 ${row[ADC['상품']]}${b.founding === true ? ' · 창립 광고주 신청' : ''}\n`
         + `지도 마커를 고른 경우 [좌표]에 위도,경도(예: 37.5512,127.1468)를 넣으세요(청약홈 공고번호가 있으면 자동 위치를 씀).\n`
@@ -2741,7 +2741,7 @@ function adInquiry(b) {
   cache.put(dk, String(n + 1), 86400);
   if (NOTIFY) {
     try {
-      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[장대장 광고 문의] ${company}`,
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 광고 문의] ${company}`,
         `접수 번호 ${id}\n회사 ${company} · 담당 ${manager}\n관심 상품 ${row[AQC['관심상품']]}\n지역 ${region || '-'} · 희망 기간 ${period || '-'}\n`
         + `연락처는 '광고문의' 시트에서 확인하세요(메일에는 넣지 않아요).\n연락 후 [처리상태]·[처리일]을 적어 주세요. 처리일로부터 1년이 지나면 행을 삭제합니다.\n${book().getUrl()}`);
     } catch (e) {}
