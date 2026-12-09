@@ -1,6 +1,6 @@
 /* 프리미엄 결제 서버 로직(tools/agent-backend.gs v11) 자동 검증 — 실행: node tools/pay-test.js
-   구글 시트·토스 API를 흉내 낸 가짜 객체 위에서 주문 생성 → 금액 대조 → 승인 → 열람 기록 → 환불 요청 → 다시 보기를 확인합니다.
-   (실제 토스·구글 서버에는 접속하지 않습니다. 테스트용 시크릿 키 값도 가짜 문자열을 씁니다.) */
+   구글 시트·결제대행사(시험 주소 pg.test)를 흉내 낸 가짜 객체 위에서 주문 생성 → 금액 대조 → 승인 → 열람 기록 → 환불 요청 → 다시 보기를 확인합니다.
+   (실제 결제대행사·구글 서버에는 접속하지 않습니다. 테스트용 시크릿 키 값도 가짜 문자열을 씁니다.) */
 const fs = require('fs'), vm = require('vm'), path = require('path'), crypto = require('crypto');
 
 /* ---------- 가짜 구글 서비스 ---------- */
@@ -34,7 +34,7 @@ const book = {
   getSheets: () => Object.values(sheets), deleteSheet() {}
 };
 sheets['중개사'] = makeSheet(); sheets['로그'] = makeSheet();
-const props = { TOSS_SECRET_KEY: 'test_sk_FAKE_FOR_UNIT_TEST' };
+const props = {};
 const cacheMap = new Map();
 const mails = [];
 let tossMode = 'ok', tossCalls = [];
@@ -72,7 +72,7 @@ const ctx = {
   }
 };
 vm.createContext(ctx);
-const src = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;');   // 결제 흐름 검증은 판매를 연 상태로(잠금은 tools/paid-lock-test.js)
+const src = require('./pg-mock')(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')).replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;');   // 결제 흐름 검증은 판매를 연 상태로(잠금은 tools/paid-lock-test.js)
 vm.runInContext(src + '\n;globalThis.__T = { PRICE, OC, SH_O, safeEq, parseContact, parseKey, hashOf };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
@@ -127,8 +127,8 @@ tossCalls = [];
 r = post({ action: 'confirmPayment', paymentKey: 'tgen_test_B', orderId: B, amount: 29000 });
 check('정상 승인 + 토큰 발급', r.ok && typeof r.token === 'string' && r.token.length >= 32, r);
 const call = tossCalls[0] || { opt: { headers: {} } };
-check('토스 승인 API 호출 형식(Basic 인증·멱등키)', call.url === 'https://api.tosspayments.com/v1/payments/confirm'
-  && call.opt.headers.Authorization === 'Basic ' + Buffer.from(props.TOSS_SECRET_KEY + ':').toString('base64') && /^confirm-/.test(call.opt.headers['Idempotency-Key']));
+check('결제대행사 승인 호출 형식(pgCall confirm·멱등키 — 시험 주소 pg.test)', call.url === 'https://pg.test/v1/payments/confirm'
+  && /^confirm-/.test(call.opt.headers['Idempotency-Key']) && !/tosspayments/.test(call.url));
 let tokB = r.token;
 row = findO(B);
 check('시트: 결제완료·승인시각·결제수단', col(row, '상태') === '결제완료' && isDate(col(row, '승인시각')) && col(row, '결제수단') === '카드');
@@ -215,7 +215,7 @@ r = post({ action: 'confirmPayment', paymentKey: 'tgen_test_E', orderId: E1, amo
 check('카드 거절 → 승인실패 기록·코드 전달', !r.ok && r.code === 'REJECT_CARD_COMPANY' && col(findO(E1), '상태') === '승인실패', r);
 tossMode = 'already'; ctx.__lastOrder = E1; ctx.__lastAmount = 9900;
 r = post({ action: 'confirmPayment', paymentKey: 'tgen_test_E', orderId: E1, amount: 9900 });
-check('이미 처리된 결제 → 조회로 확인 후 완료', r.ok && col(findO(E1), '상태') === '결제완료', r);
+check('이미 처리된 결제 응답 → 예전 결제대행사 전용 조회 재시도 없이 승인실패 기록(NHN KCP 연결 때 다시 정함)', !r.ok && col(findO(E1), '상태') === '승인실패' && tossCalls.filter(c => !c.opt.payload).length === 0, r);
 r = post({ action: 'createOrder', product: 'single', keys: [k1], contact: '01033334444', agree: true });
 const F = r.orderId;
 tossMode = 'wrongAmount';
@@ -223,11 +223,7 @@ r = post({ action: 'confirmPayment', paymentKey: 'tgen_test_F', orderId: F, amou
 check('승인 응답 금액 불일치 → 열람 토큰 없음', !r.ok && col(findO(F), '상태') === '금액불일치', r);
 tossMode = 'ok';
 
-// 14. 시크릿 키 없으면 승인하지 않음
-delete props.TOSS_SECRET_KEY;
-r = post({ action: 'createOrder', product: 'single', keys: [k1], contact: '01033334444', agree: true });
-r = post({ action: 'confirmPayment', paymentKey: 'tgen_test_G', orderId: r.orderId, amount: 9900 });
-check('TOSS_SECRET_KEY 없음 → 안내 오류', !r.ok && /설정/.test(r.err), r);
+// 14. (예전 결제대행사 시크릿 키 확인은 지움 — 실제 서버 pgCall 은 NHN KCP 연결 전이라 늘 '준비 중': tools/pg-kcp-only-test.js)
 
 // 15. 기존 기능 영향 없음
 r = post({ action: 'nope' });

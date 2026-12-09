@@ -74,7 +74,7 @@ const te = new Function('dk', teSrc + '\nreturn todayEntries;')(dk);
 ok(te(L5, TODAY).count === 7, '오늘 톡 7개(숨긴 줄 중복 없이)');
 // 서비스 워커: 알림 클릭은 n=시각을 붙여 진짜 새로 불러오기
 ok(/searchParams\.set\('n'/.test(sw) && /function asstOpen\(/.test(sw) && /e\.waitUntil\(asstOpen\(/.test(sw), 'sw asstOpen n=');
-ok(/name="jdj-asst-v" content="4"/.test(h) && /visibilitychange/.test(h), '오래 둔 탭 새 판 확인');
+ok(/name="jdj-asst-v" content="6"/.test(h) && /visibilitychange/.test(h), '오래 둔 탭 새 판 확인');
 const AC = require('../assets/assistant-core.js');
 ok(AC.sdTag('경기도 “아파트 전세 매물 1년 새 33% 감소') === '경기' && AC.sdTag('서울 집값, 95주 만에') === '서울' && AC.sdTag('전세 갱신 늘어') === '', '꼬리표는 지역 이름만');
 ok(!/'다른 지역'\)/.test(fs.readFileSync(path.join(__dirname, '../assets/assistant-core.js'), 'utf8')), '다른 지역 꼬리표 없음');

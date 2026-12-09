@@ -1,5 +1,8 @@
 # 새 도메인 zipyebo.com 으로 바꾸기
 
+> **2026-12-08 12:40 대표 결정: 토스페이먼츠는 취소, 결제대행사는 NHN KCP 하나만.** 이 문서의 토스 관련 절차는 더 이상 쓰지 않아요(기록용). 결제 코드는 assets/pay.js `JDJ_PAY.open()` 한 곳, 서버는 tools/agent-backend.gs `pgCall`·`pgBill`(NHN KCP 연결 전 — 외부 호출 없음).
+
+
 - 지금 사이트 주소: https://chrisjangdaejang-ux.github.io/jangdaejang-calc/
 - 바꿀 대표 주소: **https://zipyebo.com/** (가비아, 3년)
 - 함께 산 주소(대표 주소로 넘겨 주기만 함): **zipyebo.co.kr**, **집예보.kr** (가비아, 1년)

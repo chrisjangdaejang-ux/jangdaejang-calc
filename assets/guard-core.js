@@ -48,7 +48,7 @@ function jgDays(today, end) { return jgOkDate(today) && jgOkDate(end) ? Math.max
 /** 신청할 달 수: 만기까지 남은 날을 30일 단위로 올림, 1~maxMonths */
 function jgMonthsTo(today, end, c, free) { c = jgCfg(c); const d = jgDays(today, end); return d > 0 ? Math.min(free ? c.freeMaxMonths : c.maxMonths, Math.max(1, Math.ceil(d / c.days))) : 0; }
 /** 무료 수를 넘는 집 1곳의 판매가(원) — 달 수 × 월 900원 */
-function jgPrice(months, c) { c = jgCfg(c); const m = Math.round(Number(months)); return m >= 1 && m <= c.maxMonths ? m * c.extra : 0; }
+function jgPrice(months, c) { c = jgCfg(c); const m = Number(months); return Number.isInteger(m) && m >= 1 && m <= c.maxMonths ? m * c.extra : 0; }   // #86: 소수(3.4개월)는 반올림하지 않고 0(판매 안 함)
 /** 회원이 무료로 지킬 수 있는 집 수 — 모닝 브리핑 구독자면 더 많음 */
 function jgFreeAllow(c, sub) { c = jgCfg(c); return sub ? Math.max(c.freeHomes, c.freeHomesSubscriber) : c.freeHomes; }
 /** 무료·유료 단계: used = 지금 무료로 지키는 집 수 → { allow, used, left, pay(다음 집은 유료) } */

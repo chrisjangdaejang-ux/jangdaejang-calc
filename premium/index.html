@@ -10,7 +10,7 @@
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=4" defer data-nobar></script>
-<script src="../assets/biz.js?v=3" defer></script>
+<script src="../assets/biz.js?v=4" defer></script>
 <title>프리미엄 리포트 안내 · 가격 | 집예보</title>
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/premium/">
 <meta name="description" content="집예보 프리미엄 리포트: 단지 리포트 9,900원, 비교 패키지 29,000원. 공공기관 공식 자료 기반 단지 심층 분석, 결제 즉시 웹 화면과 PDF로 제공해요.">
@@ -37,8 +37,8 @@
 <script src="../assets/nw.js?v=1" defer></script>
 <link rel="stylesheet" href="../assets/pay.css?v=6">
 <script src="../assets/agents.js"></script>
-<script src="../assets/pay.js?v=9"></script>
-<script src="../assets/products.js?v=5"></script>
+<script src="../assets/pay.js?v=12"></script>
+<script src="../assets/products.js?v=7"></script>
 <style>
 .doc{max-width:880px}
 .doc .lead{font-size:16px;color:var(--sub);margin:0 0 6px}
@@ -46,6 +46,9 @@
 @media(max-width:700px){.plans{grid-template-columns:1fr}}
 .plan{border:1px solid var(--line);border-radius:20px;padding:22px 20px;display:flex;flex-direction:column;gap:12px;background:#fff}
 .plan.best{border:2px solid var(--blue)}
+.plan .pimg{position:relative;display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#F8FAFC}
+.plan .pimg img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;object-position:top}
+.plan .pimg span{position:absolute;right:8px;bottom:8px;background:rgba(17,24,39,.78);color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px}
 .plan .pt{font-size:13.5px;font-weight:700;color:var(--blue)}
 .plan h2{margin:0;font-size:21px}
 .plan .price{font-size:32px;font-weight:900;letter-spacing:-1px;color:var(--text);line-height:1.2}
@@ -93,6 +96,7 @@
       <div class="pt">관심 단지 1곳</div>
       <h2>미래가치 상세 리포트</h2>
       <div class="price">9,900원<small>1회 · 부가세 포함</small></div>
+      <a class="pimg" href="sample/?p=single" aria-label="미래가치 상세 리포트 크게 보기"><img src="img/single.jpg" width="570" height="380" alt="미래가치 상세 리포트 예시 화면(가상 숫자)" loading="lazy"><span>예시 화면</span></a>
       <ul data-jdj-inc="single"></ul>
       <div class="meta" data-jdj-meta="single"></div>
       <button type="button" class="btn big pick" data-plan="single">단지 리포트 선택</button>
@@ -101,11 +105,13 @@
       <div class="pt">후보 단지 2~3곳</div>
       <h2>비교 패키지</h2>
       <div class="price">29,000원<small>1회 · 부가세 포함</small></div>
+      <a class="pimg" href="sample/?p=pack" aria-label="비교 패키지 크게 보기"><img src="img/pack.jpg" width="570" height="380" alt="비교 패키지 예시 화면(가상 숫자)" loading="lazy"><span>예시 화면</span></a>
       <ul data-jdj-inc="pack"></ul>
       <div class="meta" data-jdj-meta="pack"></div>
       <button type="button" class="btn big pick" data-plan="pack">비교 패키지 선택</button>
     </article>
   </section>
+  <p class="lead" id="noShip" style="font-size:14px;margin:10px 0 0"><b>배송 없음</b> · 모든 상품은 실물 배송이 없는 디지털 콘텐츠예요. 결제 즉시 웹 화면으로 열람하고 PDF로 저장해요. 회원가입 없이 살 수 있어요.</p>
 
   <section class="card2 key" id="pick" hidden aria-labelledby="pickH">
     <h2 id="pickH">분석할 단지 고르기</h2>
@@ -130,7 +136,7 @@
     <form id="findForm" autocomplete="off">
       <div class="pfield"><label for="fO">주문번호</label><input id="fO" placeholder="예: JDJ261118-1A2B3C4D5E" autocapitalize="characters" required></div>
       <div class="pfield"><label for="fC">휴대폰 번호 뒤 4자리 또는 이메일</label><input id="fC" placeholder="결제 때 입력한 연락처" required>
-        <div class="hint">주문번호는 결제 완료 화면과 토스페이먼츠 결제 알림에 있어요.</div></div>
+        <div class="hint">주문번호는 결제 완료 화면과 결제 알림(문자·메일)에 있어요.</div></div>
       <button type="submit" class="btn2 blue" style="width:100%">리포트 찾기</button>
       <div class="msg" id="fMsg" role="alert"></div>
     </form>
@@ -168,8 +174,6 @@
           <li><b>모닝 브리핑·카톡 예보 구독</b></li>
           <li><b>청약 당첨 플랜</b>(공고 1곳) — 당첨되면 내 돈 계획표, 내 가점으로 어디에 넣을까(청약 전략표), 입주할 때 영향을 준 요인</li>
           <li><b>등기 바로 확인</b>(1건 1,500원) — 지금 등기부를 바로 열어 쉽게 읽는 등기부로 풀어 드림 · 내 전셋집 지킴이 <b>더 지킬 집</b>(무료 수를 넘는 집 1곳 월 900원)</li>
-          <li>건축 가능 규모·수익 계산 상세 <small>(준비 중)</small></li>
-          <li>AI 비서 고급 기능 <small>(준비 중)</small></li>
         </ul>
         <p class="fp-note">유료 기능은 화면에서 실제 자료 한 줄을 먼저 미리 보여 드리고, ‘자세히 보기 (유료)’를 누를 때만 결제 안내로 이어져요.</p>
       </div>
@@ -200,10 +204,11 @@
       <li>프리미엄 리포트는 디지털 콘텐츠예요. 리포트를 <b>열람하거나 PDF를 내려받기 전</b>에는 결제일부터 7일 이내 전액 환불돼요.</li>
       <li>리포트를 열람(제공 개시)하거나 PDF를 내려받은 뒤에는 「전자상거래 등에서의 소비자보호에 관한 법률」 제17조 제2항 제5호에 따라 청약철회가 제한돼요. 이를 대신해 무료 리포트로 내용을 미리 확인하실 수 있어요.</li>
       <li>시스템 오류로 리포트를 받지 못했거나, 리포트 내용이 상품 안내와 다른 경우에는 열람 여부와 관계없이 전액 환불돼요.</li>
+      <li>웹 화면 <b>열람 기간은 결제일부터 90일</b>이에요(PDF로 저장한 파일은 계속 보관할 수 있어요). 한 번 결제이고 <b>자동 결제(정기 결제)는 없어요.</b></li>
       <li>환불 문의는 영업일 기준 3일 이내에 처리해요.</li>
     </ul>
   </div>
-  <p style="font-size:14px">자세한 내용은 <a href="../refund/">환불 정책</a>, <a href="../terms/">이용약관</a>, <a href="../privacy/">개인정보처리방침</a>을 확인해 주세요. 결제는 전자지급결제대행사(토스페이먼츠)를 통해 안전하게 처리되며, 회사는 카드번호 등 결제 수단 정보를 저장하지 않아요.</p>
+  <p style="font-size:14px">자세한 내용은 <a href="../refund/">환불 정책</a>, <a href="../terms/">이용약관</a>, <a href="../privacy/">개인정보처리방침</a>을 확인해 주세요. 결제는 전자지급결제대행사 NHN KCP(엔에이치엔케이씨피)를 통해 안전하게 처리되며, 회사는 카드번호 등 결제 수단 정보를 저장하지 않아요.</p>
 </main>
 <footer class="foot">★ 집예보 · <a href="../">홈</a></footer>
 <script>

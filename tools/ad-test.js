@@ -35,7 +35,7 @@ const book = {
   getSheets: () => Object.values(sheets), deleteSheet() {}
 };
 sheets['중개사'] = makeSheet(); sheets['로그'] = makeSheet();
-const props = { TOSS_SECRET_KEY: 'test_sk_FAKE_FOR_UNIT_TEST' };
+const props = {};
 const cacheMap = new Map();
 const mails = [];
 let tossMode = 'ok', tossCalls = [];
@@ -73,7 +73,7 @@ const ctx = {
   }
 };
 vm.createContext(ctx);
-const src = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+const src = require('./pg-mock')(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'));
 vm.runInContext(src + '\n;globalThis.__T = { ADC, bizOk, adText, adUrl, SH_AD, AQC, SH_AQ };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
@@ -88,7 +88,7 @@ function mkBiz(p9) { const w = [1, 3, 7, 1, 3, 7, 1, 3, 5]; let s = 0; for (let 
 const BIZ = mkBiz('123456789'), BIZ2 = mkBiz('220812345');
 const base = () => ({ action: 'adApply', company: '(주)테스트개발', biz: BIZ, manager: '홍길동', phone: '010-1234-5678', danji: '테스트 더샵 1단지',
   sido: '서울특별시', sgg: '강동구', kind: '아파트', hh: '420', pmin: '65000', pmax: '98000', approved: true, pdate: day(-3),
-  url: 'https://www.applyhome.co.kr/test', img: 'https://example.com/a.jpg', pos: ['bunyang', 'villa'], start: day(0), end: day(30),
+  url: 'https://www.applyhome.co.kr/test', img: 'https://example.com/a.jpg', pos: ['bunyang', 'villa'], start: day(0), end: day(27),   // #86 12/8: 목록 상단 카드는 4주 = 28일(시작일 포함)
   dev: '(주)테스트개발', bld: '테스트건설(주)', agree: { label: true, score: true, stop: true, legal: true } });
 const sheet = () => sheets[T.SH_AD];
 const rows = () => sheet().rows.slice(1);

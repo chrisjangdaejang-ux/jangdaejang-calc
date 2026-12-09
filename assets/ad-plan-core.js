@@ -121,6 +121,9 @@
     if (it.kind === 'tier') { var t = P.tiers && P.tiers[it.regional ? (TIER_IX[scope || ''] || 0) : 0]; return t ? PR.tierWeeks(t.month, n) : null; }
     return null;
   }
+  /** 자리 n주 칸의 실제 이용 기간(일): 주 단위 자리 = n × 7(28·56·84일), 30일 단가 자리 = 7·14·30·60·90일(#86 — 4주 칸은 30일 이용권) */
+  function daysOf(it, n) { return it.kind === 'tier' ? PR.tierDays(n) : n * 7; }
+  function termOf(it, n) { var d = daysOf(it, n); return it.kind === 'tier' ? (n <= 2 ? n + '주(' + d + '일)' : d + '일') : n + '주(' + d + '일)'; }
   function tierLabel(it, scope) { return it.regional && scope ? (scope === 'sgg' ? '시·군·구 단가' : '시·도 단가') : ''; }
   /** 이번 광고에 쓸 돈(총액, 만 원 → 원). 기간과 관계없이 이 금액을 넘는 구성은 만들지 않아요 */
   function budgetFor(totalMan) { return Math.max(0, Math.round(+totalMan || 0)) * 10000; }
@@ -144,7 +147,7 @@
       var cost = priceOf(c, n, scope);
       if (!(cost > 0) || items.length >= 5 || cost > left) return;
       left -= cost;
-      items.push({ id: c.id, prod: c.prod, name: c.name, where: c.where, weeks: n, cost: cost, tier: tierLabel(c, scope),
+      items.push({ id: c.id, prod: c.prod, name: c.name, where: c.where, weeks: n, days: daysOf(c, n), term: termOf(c, n), cost: cost, tier: tierLabel(c, scope),
         why: c.why[U.id] || c.why.all, stat: statLine(c, stats), soon: !!(PR.PRICES[c.key] || {}).soon });
     });
     return { items: items, total: B - left, left: left, weeks: n };
@@ -193,9 +196,9 @@
     /* 3) 집중 노출: 고른 기간에 가장 눈에 띄는 자리 — 위쪽 한 줄 배너 먼저(효과 순), 그다음 나머지 */
     var focus = fillPlan(byScore.filter(isTop).concat(byScore.filter(function (it) { return !isTop(it); })), n, budget, U, scope, stats);
     var won1 = function (x) { return won(x); };
-    if (long) out.plans.push(Object.assign({ id: 'long', label: '오래 노출', head: won(budget) + '으로 최대 ' + long.weeks + '주 동안 실려요' }, long));
-    if (wide.items.length) out.plans.push(Object.assign({ id: 'wide', label: '넓게 노출', head: wide.weeks + '주 동안 자리 ' + wide.items.length + '곳에 실려요' }, wide));
-    if (focus.items.length) out.plans.push(Object.assign({ id: 'focus', label: '집중 노출', head: focus.weeks + '주 동안 ' + (focus.items.some(function (x) { return /_top$/.test(x.id); }) ? '상단 배너 위주로 눈에 띄게' : '가장 잘 맞는 자리에') + ' 실려요' }, focus));
+    if (long) out.plans.push(Object.assign({ id: 'long', label: '오래 노출', head: won(budget) + '으로 최대 ' + termsOf(long) + ' 동안 실려요' }, long));
+    if (wide.items.length) out.plans.push(Object.assign({ id: 'wide', label: '넓게 노출', head: termsOf(wide) + ' 동안 자리 ' + wide.items.length + '곳에 실려요' }, wide));
+    if (focus.items.length) out.plans.push(Object.assign({ id: 'focus', label: '집중 노출', head: termsOf(focus) + ' 동안 ' + (focus.items.some(function (x) { return /_top$/.test(x.id); }) ? '상단 배너 위주로 눈에 띄게' : '가장 잘 맞는 자리에') + ' 실려요' }, focus));
     /* 구성이 같은 안은 하나로 합침(제목 '넓게·집중 노출'처럼). 합친 안의 id 는 맨 앞 안, ids 에 모두 */
     var merged = [];
     out.plans.forEach(function (p) {
@@ -236,7 +239,19 @@
 
   /** [이 구성으로 문의하기] → /ad/ 문의 폼에 채울 값 */
   var PERIOD_TXT = { 1: '1주(7일)', 2: '2주(14일)', 4: '4주(28일)', 8: '8주(56일)', 12: '12주(84일)' };   // /ad/ 문의 폼 희망 기간 목록과 같게(서버 AQ_PERIOD · 최대 90일)
+  var DAY_TXT = { 7: '1주(7일)', 14: '2주(14일)', 28: '4주(28일)', 30: '30일', 56: '8주(56일)', 60: '60일', 84: '12주(84일)', 90: '90일' };
+  /** 구성의 희망 기간(문의 폼 값): 자리들의 실제 일수가 모두 같으면 그 값, 섞이면(주 단위 28일 + 30일 단가 30일 등) 가장 긴 일수 — 자리별 실제 기간은 문의 내용 '구성' 줄에 */
+  function periodOfItems(items, weeks) {
+    var ds = (items || []).map(function (x) { return x.days || weeks * 7; });
+    if (!ds.length) return PERIOD_TXT[weeks] || '미정·협의';
+    return DAY_TXT[Math.max.apply(null, ds)] || '미정·협의';
+  }
   function won(n) { n = Math.round(+n || 0); var m = n / 10000; return (Number.isInteger(m) ? m.toLocaleString('ko-KR') : String(+m.toFixed(1))) + '만 원'; }
+  /** 구성 기간 글: 주 단위 자리 '4주(28일)', 30일 단가 자리 '30일' — 섞이면 둘 다 */
+  function termsOf(r) {
+    var t = []; (r.items || []).forEach(function (x) { var s = x.term || (x.weeks + '주'); if (t.indexOf(s) < 0) t.push(s); });
+    return t.length ? t.join(' · ') : (PERIOD_TXT[r.weeks] || r.weeks + '주');
+  }
   /** r: plan() 결과(추천 안) 또는 그 안의 구성안 하나(plans[i]) */
   function formFill(q, r) {
     if (r && r.plans && r.rec && !r.id) { var R = r.plans.filter(function (p) { return p.id === r.rec; })[0]; if (R) r = Object.assign({ kind: r.kind, adTarget: r.adTarget }, R); }
@@ -246,18 +261,18 @@
     if (r.kind === 'broker') prods = ['agent'];
     if (!prods.length) prods = ['etc'];
     var region = [q.sido, q.sgg].filter(Boolean).join(' ');
-    var lines = ['[광고 설계 도우미]', '업종: ' + (I.label || ''), '목적: ' + (U.label || ''), region ? '지역: ' + region : '', '기간: ' + (r.kind === 'broker' ? (r.pick ? r.pick.days : 30) + '일(지역 제휴 중개사는 30일·90일 이용권)' : r.weeks + '주'), '광고에 쓸 돈(총액): ' + (+q.totalMan || 0) + '만 원'];
+    var lines = ['[광고 설계 도우미]', '업종: ' + (I.label || ''), '목적: ' + (U.label || ''), region ? '지역: ' + region : '', '기간: ' + (r.kind === 'broker' ? (r.pick ? r.pick.days : 30) + '일(지역 제휴 중개사는 30일·90일 이용권)' : termsOf(r)), '광고에 쓸 돈(총액): ' + (+q.totalMan || 0) + '만 원'];
     if (r.kind === 'broker' && r.pick) lines.push('구성: 지역 제휴 중개사 ' + r.pick.label + ' — ' + r.pick.days + '일 ' + won(r.pick.amount) + (r.pick.days === 90 ? '(30일 ' + won(r.pick.month) + ' × 3에서 10% 할인)' : ''));
     if (r.label) lines.push('구성안: ' + r.label + (r.head ? ' — ' + r.head : ''));
-    (r.items || []).forEach(function (x) { lines.push('구성: ' + x.name + ' · ' + x.weeks + '주 · ' + won(x.cost) + (x.tier ? ' (' + x.tier + ')' : '')); });
+    (r.items || []).forEach(function (x) { lines.push('구성: ' + x.name + ' · ' + (x.term || x.weeks + '주') + ' · ' + won(x.cost) + (x.tier ? ' (' + x.tier + ')' : '')); });
     if ((r.items || []).length) lines.push('합계: ' + won(r.total) + ' (VAT 별도)');
     if (r.kind === 'short' && r.shorter) lines.push('참고: ' + r.shorter.weeks + '주로 줄이면 ' + r.shorter.name + ' ' + won(r.shorter.cost));
     if (r.adTarget) lines.push('함께 보고 싶은 것: 광고 지역 추천 리포트');
-    return { prods: prods, region: region, period: r.kind === 'broker' ? ((r.pick ? r.pick.days : 30) + '일') : (PERIOD_TXT[r.weeks] || '미정·협의'),   // 공인중개사(지역 제휴 중개사)는 30일·90일
+    return { prods: prods, region: region, period: r.kind === 'broker' ? ((r.pick ? r.pick.days : 30) + '일') : periodOfItems(r.items, r.weeks),   // 공인중개사(지역 제휴 중개사)는 30일·90일
       memo: lines.filter(Boolean).join('\n').slice(0, 1000) };
   }
 
-  var API = { INDUSTRIES: INDUSTRIES, PURPOSES: PURPOSES, PERIODS: PERIODS, LONG: LONG, QUICK: QUICK, ITEMS: ITEMS, plan: plan, formFill: formFill, budgetFor: budgetFor, allowedFor: allowedFor, priceOf: priceOf, scopeOf: scopeOf, won: won };
+  var API = { INDUSTRIES: INDUSTRIES, PURPOSES: PURPOSES, PERIODS: PERIODS, LONG: LONG, QUICK: QUICK, ITEMS: ITEMS, plan: plan, formFill: formFill, budgetFor: budgetFor, allowedFor: allowedFor, priceOf: priceOf, scopeOf: scopeOf, won: won, daysOf: daysOf, termOf: termOf, periodOfItems: periodOfItems };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ADPLAN = API;
 })(typeof window !== 'undefined' ? window : globalThis);

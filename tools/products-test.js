@@ -50,7 +50,7 @@ check('결제 닫힘(심사용 결제 중)엔 곧 열려요 없음', !C.box('sin
 globalThis.JDJ_SITE = { PAID_OPEN: false }; check('결제 닫힘 → 곧 열려요', C.box('single').includes('결제는 곧 열려요'));
 globalThis.JDJ_SITE = { PAID_OPEN: false, PAY_REVIEW: true };
 check('없는 상품 → 빈 글자', C.box('nope') === '');
-check('표: 모든 상품 줄', C.LIST.every(p => C.table().includes(`data-product="${p.id}"`)));
+check('표: 모든 상품 줄(listIf 설정이 꺼진 상품 — v94 충전형 판매 보류·아직 안 연 단건 결제 — 은 빼고)', C.LIST.every(p => !!p.listIf === !C.table().includes(`data-product="${p.id}"`)), C.LIST.filter(p => !!p.listIf === C.table().includes(`data-product="${p.id}"`)).map(p => p.id));
 
 /* ② 금액 대조(서버 상품 키 그대로) */
 const gs = read('tools/agent-backend.gs'), pay = read('assets/pay.js'), bc = read('assets/brief-core.js'), cs = read('assets/counsel-core.js'), dc = read('assets/dongne-core.js');

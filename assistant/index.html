@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="4">
+<meta name="jdj-asst-v" content="6">
 <link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
 <title>내 비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -29,12 +29,13 @@
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/agents.js"></script>
-<script src="../assets/config.js?v=19"></script>
+<script src="../assets/config.js?v=21"></script>
 <script src="../assets/watch-core.js?v=2"></script>
 <script src="../assets/assistant-core.js?v=18"></script>
 <script src="../assets/amem.js?v=3"></script>
 <script src="../assets/asst-push.js?v=2"></script>
 <script src="../assets/asst-thread.js?v=3"></script>
+<script src="../assets/owner-msg.js?v=1"></script>
 <script src="../assets/taskboard-core.js?v=1"></script>
 <script src="../assets/taskboard.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
@@ -53,22 +54,22 @@
 <script src="../assets/mine-core.js?v=25"></script>
 <script src="../assets/map-core.js?v=7"></script>
 <script src="../assets/ask-core.js?v=15"></script>
-<script src="../assets/ask.js?v=14"></script>
+<script src="../assets/ask.js?v=15"></script>
 <script src="../assets/price-sheet.js?v=28"></script>
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=28"></script>
-<script src="../assets/guide.js?v=44"></script>
-<script src="../assets/llm-gateway.js?v=7"></script>
+<script src="../assets/guide-core.js?v=37"></script>
+<script src="../assets/guide.js?v=51"></script>
+<script src="../assets/llm-gateway.js?v=9"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=10"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=10"></script>
-<script src="../assets/asst-card.js?v=2"></script>
+<script src="../assets/assistant-hybrid.js?v=13"></script>
+<script src="../assets/asst-card.js?v=3"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -79,7 +80,10 @@
 <style>
 body{background:var(--page)}
 .wrap{max-width:1160px;margin:0 auto;padding:16px 16px 40px}
-.pvbar{background:#FFF4E5;border:1px solid #F5C77E;color:#7A4A00;border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.6;margin:0 0 12px}
+.pvbar{background:#FFF4E5;border:1px solid #F5C77E;color:#7A4A00;border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.55;margin:0}
+/* 머리줄 AI 연결 상태 점(대표 12/8 — 초록 = 실제 AI 연결됨, 회색 = 규칙 답·확인 중). 글자 설명은 aria-label·title */
+.aidot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#B0B8C1;margin:0 auto 0 -4px;flex:none;box-shadow:0 0 0 3px #F2F4F6}.aidot.on{background:#14A06B;box-shadow:0 0 0 3px #DDF5EA}
+.top .aidot+#todayTalk{margin-left:0}
 .soon{text-align:center;padding:60px 10px}.soon p{color:var(--sub2)}
 .lay{display:grid;gap:14px;align-items:start}
 @media(min-width:1000px){.lay{grid-template-columns:minmax(0,1fr) 340px}.side{position:sticky;top:12px}}
@@ -292,14 +296,15 @@ html body.gchat-on .jtab{display:flex!important}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
-<body>
+<body data-noback>
+<!-- data-noback: 아래 메뉴('내 비서' 선택 표시)와 머리줄 집예보 표시(누르면 홈)가 있어 '← 홈으로'·'← 내 비서로' 줄은 겹쳐요 → 이 화면에선 안 붙임(대표 12/8 첫 화면 정리) -->
 <header class="top">
   <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
+  <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span>
   <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 받은 소식 첫 소식부터 보기"></button>
 </header>
 
 <main class="wrap" id="app">
-  <div id="pv" class="pvbar" hidden><b>운영자 미리 보기</b> · 아직 아무에게도 보이지 않아요. 끄려면 주소 끝에 <code>?preview=off</code>를 붙여 열어요.</div>
   <p class="warnbox" id="stwarn" hidden>이 휴대폰에 저장할 수 없어요(사생활 보호 모드 등). 대화와 고른 내용은 이 화면을 닫으면 사라져요.</p>
 
   <div class="lay">
@@ -307,6 +312,8 @@ html body.gchat-on .jtab{display:flex!important}
     <aside class="side" id="side" aria-label="맞춤 소식과 설정">
       <button type="button" class="setbar" id="setbar" aria-expanded="false" aria-controls="sbody"><span class="dot" id="sbDot"></span><span class="t" id="sbT">맞춤 소식: 꺼져 있어요</span><em>설정 ▾</em></button>
       <div class="sbody" id="sbody">
+      <!-- 운영자 미리 보기 안내는 설정 안으로(대표 12/8 — 열자마자 보이는 첫 화면에서 빼기) -->
+      <div id="pv" class="pvbar" hidden><b>운영자 미리 보기</b> · 아직 아무에게도 보이지 않아요. 끄려면 주소 끝에 <code>?preview=off</code>를 붙여 열어요.</div>
       <section class="mem" id="mem" aria-labelledby="memT">
         <div class="row"><span class="lb" id="memT"><span class="dot" id="memDot"></span><span id="memLb">맞춤 소식: 꺼져 있어요</span></span>
           <button type="button" class="mbtn p" id="subOn">맞춤 소식 받기</button>
@@ -531,6 +538,8 @@ html body.gchat-on .jtab{display:flex!important}
     /* 예전 판이 남긴 '오늘은 따로 챙길 새 소식이 없어요' 인사는 그리지 않아요(#132 대표 12/7 — 비서 취지와 맞지 않음) */
     if (m.gone || (m.hello && /따로 챙길 새 소식이 없어요/.test(m.t || ''))) return '';
     var cont = contOf(i, L);
+    /* 대표 전용 첫 아침 톡(engine #132 원고 — 글자 그대로, [더 보기] 없이 전체) + 선택 단추(누를 때만 질문) */
+    if (m.om) return row('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' + (OMX ? OMX.html(m.t) : esc(m.t)) + '</div>' + (m.choices && m.choices.length ? '<div class="qs2" role="group" aria-label="골라서 물어보기">' + m.choices.map(function (c, k) { return '<button type="button" data-omq="' + k + '" data-id="' + esc(m.id) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : ''), false);
     if (m.am) return nbHtml(m.am, m.push, cont);
     if (m.qrow) return row('<div class="gb bot ask2">' + esc(m.qt || ASKQ) + '</div><div class="qs2" role="group" aria-label="이어서 물어보기">' + m.qrow.map(function (q) { return ACARD ? ACARD.fixAsk(q, null) : q; }).map(function (q) { return '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>', cont);
     if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
@@ -558,6 +567,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.who === 'bot' && !m.card && !m.typing && m.t != null && m.t !== '') {
       var last = L && i === L.length - 1;
       return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + '</div>'
+        + (m.pz ? '<div class="qs2"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">이어서 하기</button></div>' : '')   // 묻던 길잡이 흐름을 잠시 둠(대표 12/8) — 누르면 묻던 질문부터 다시
         + (m.quick && last ? '<div class="qs2">' + m.quick.map(function (qv) { return '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
     }
     return null;
@@ -566,6 +576,8 @@ html body.gchat-on .jtab{display:flex!important}
   /* ---------- 혼합형 비서(engine #141·#142) — 미리 보기에서만, 모의 응답(바깥 전송·비용 0원) ----------
      복잡한 문장(두 단지 팔고 사기·금액 여러 개·조건 정정·이어지는 답)만 계획을 받아(assets/llm-gateway.js) 우리 계산 도구(assets/assistant-tools.js)로 계산해요.
      못 하면 아래 길잡이(자체 규칙) 그대로. 상담 상태는 이 휴대폰 대화 줄 meta.hy 에만 */
+  /** 머리줄 AI 연결 점: live true = 초록 '실제 AI 연결됨', 그 밖 = 회색(규칙 답·확인 중·시험 응답). 글자 설명은 aria-label·title */
+  function aiDot(live, t) { var b = $('aiDot'); if (!b) return; t = t || (live ? '실제 AI 연결됨' : '규칙 답(실제 AI 연결 안 됨)'); b.className = 'aidot' + (live ? ' on' : ''); b.setAttribute('aria-label', 'AI 연결 상태: ' + t); b.title = t; }
   var HYB = window.JDJ_HYBRID, LLMG = window.JDJ_LLM, ATL = window.JDJ_ATOOLS;
   var HY = null, HYE = null, HYIX = null, HYGW = null, RAW = JB.DATA + 'data/';
   if (HYB && LLMG && ATL && preview() && CFG.ASSISTANT_LLM && CFG.ASSISTANT_LLM !== 'off') {
@@ -589,6 +601,7 @@ html body.gchat-on .jtab{display:flex!important}
     HY = HYB.create({ gw: HYGW, E: HYE });
     /* 운영자 표시: 설정 안 'AI 시험 연결' 칸 — 실제 AI 연결됨 / 시험 응답 */
     var llmShow = function (live, why) {
+      aiDot(live, live ? '' : '규칙 답(' + ({ nokey: '서버에 AI 키 없음', nocode: '시험 코드 없음', code: '시험 코드 틀림', budget: '시험 비용 한도' }[why] || (st.get(LLM_KEY) ? '실제 AI 연결 안 됨' : '시험 코드 넣기 전')) + ')');
       var el = $('llmSt'); if (!el) return;
       el.textContent = live ? '실제 AI 연결됨' : '시험 응답'; el.className = 'llmst' + (live ? ' on' : '');
       $('llmMsg').textContent = live ? '' : ({ nokey: '서버에 아직 AI 키가 없어 시험 응답으로 답해요.', nocode: '서버에 아직 시험 코드가 정해지지 않았어요.', code: '시험 코드가 맞지 않아요.', budget: '시험 비용 한도에 닿아 자체 길잡이로 답해요.' }[why] || '');
@@ -600,6 +613,7 @@ html body.gchat-on .jtab{display:flex!important}
       llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, ''); });
     };
     if (CFG.ASSISTANT_LLM === 'server') {
+      aiDot(false, '확인 중');
       $('llmBox').hidden = false;
       $('llmSave').addEventListener('click', function () { $('llmCode').blur(); setTimeout(llmSaveNow, 60); });
       var llmSaveNow = function () { var v = String($('llmCode').value || '').replace(/\s+/g, ''); if (v.length < 6) { $('llmMsg').textContent = v.length ? ('지금 ' + v.length + '자만 들어갔어요. 시험 코드는 6자 이상이에요 — 입력 후 키보드의 [완료]를 누르고 다시 저장해 주세요.') : '시험 코드 칸이 비어 있어요. 코드를 넣은 뒤 저장해 주세요.'; return; } st.set(LLM_KEY, v); $('llmCode').value = ''; $('llmMsg').textContent = '저장했어요. 확인 중…'; llmCheck(); };
@@ -619,7 +633,7 @@ html body.gchat-on .jtab{display:flex!important}
     return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return HY.handle(t, TS.meta.hy || null, info); }).then(function (r) {
       if (r && r.hst) TS.meta.hy = r.hst;
       if (r && r.fallback) T('asst_hy', { v: 'fb', why: String(r.fallback).slice(0, 20) }); else if (r && r.msgs) T('asst_hy', { v: 'ok', live: r.trace && r.trace.live ? 1 : 0 });
-      if (r && r.msgs && $('llmSt')) { var lv = !!(r.trace && r.trace.live); $('llmSt').textContent = lv ? '실제 AI 연결됨' + (r.trace.model ? ' · ' + r.trace.model : '') : '시험 응답'; $('llmSt').className = 'llmst' + (lv ? ' on' : ''); }
+      if (r && r.msgs && $('llmSt')) { var lv = !!(r.trace && r.trace.live); $('llmSt').textContent = lv ? '실제 AI 연결됨' + (r.trace.model ? ' · ' + r.trace.model : '') : '시험 응답'; $('llmSt').className = 'llmst' + (lv ? ' on' : ''); aiDot(lv); }
       return r && r.msgs ? r : null;
     }).catch(function () { return null; });
   }
@@ -684,17 +698,55 @@ html body.gchat-on .jtab{display:flex!important}
     }).catch(function () { CHAT.push([{ who: 'bot', t: '청약 공고 자료를 잠시 불러오지 못했어요. 조금 뒤 다시 눌러 주세요.' }]); });
   }
 
-  /* ---------- 열자마자 어디를 보여 줄지(대표 12/7 09:10 '열자마자 제일 하단이 보이고 위로 올려서 봐야 한다') ----------
-     오늘 새 아침 소식이 있으면(오늘 첫인사 뒤에 아직 내가 말을 걸지 않았으면) 첫인사(날짜 구분선)가 화면 맨 위. 아니면 마지막 대화.
-     예전 대화는 위로 올려야 보여요(날짜 구분선). 알림을 눌러 들어와도 같아요. 자료 계산이 끝나기 전(READY 전)엔 계산 중 생기는 줄 때문에 아래로 내려가지 않게 */
-  var READY = false, WANT = false;
+  /* ---------- 열자마자 어디를 보여 줄지(대표 12/7 09:10 '열자마자 제일 하단이 보이고 위로 올려서 봐야 한다', 12/7 19:41·12/8 '하단 탭으로 열면 12/5 옛 대화부터 보이거나 맨 아래') ----------
+     어떤 길로 열든(아래 메뉴 '내 비서'·홈 아이콘 바로가기 ?go=asst·알림·주소 직접·새로 고침) 오늘 새 소식이 있으면 오늘 첫인사(오늘 날짜 구분선)가 화면 맨 위, 없으면 가장 최근 대화 끝.
+     오늘 아침에 이미 대화를 나눴어도 다시 열면 오늘 첫인사부터(예전엔 첫인사 뒤 내 말이 있으면 기준점이 없어져 맨 아래로 갔어요).
+     예외: 이번에 열고 나서 내가 질문을 보냈거나(홈 질문 칸 ?q= 포함) 입력 칸에 글을 쓰는 중이면 그대로(질문·답이 보이게).
+     처음 열 때만 — 사용자가 직접 끌어 올려 보던 자리는 덮어쓰지 않아요(entryInteracted). 예전 대화는 위로 올리면 보여요(날짜 구분선).
+     tools/asst-first-screen-test.js 가 경로별 기준점을 확인해요 */
+  var READY = false, WANT = false, ME0 = -1;
+  /* ---------- 대표 전용 첫 아침 톡(assistant/owner-msg.json — engine #132 ChatGPT 최종 원고, 대표 12/8 10:45) ----------
+     미리 보기 기기 + 오늘이 기간 안 + 아직 안 보임 → 오늘 대화만 기기 안 백업(키 하나) 후 지우고, 원고를 오늘 첫 말풍선으로. 오늘 이미 받은 아침 소식은 원고 아래 '소식 n개 더 보기'(접힘)로만 */
+  var OMX = window.JDJ_OWNERMSG || null, OMID = '';
+  function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
+  function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }
+  /** 아침 소식(말풍선 재료·열쇠)을 원고 아래 접힌 한 줄에 더함 — 원고 사이에 끼우지 않음 */
+  function omFold(ams, ids) {
+    var om = omRow(); if (!om || !ams.length) return;
+    var mr = omMore();
+    if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); CHAT.repaint(true); bump(); }
+    else CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true);
+  }
+  function omApply(cfg) {
+    if (!CHAT || !OMX || !OMX.active(cfg, TODAY, preview(), LSO)) return false;
+    var S = OMX.split(CHAT.log(), TODAY, dk), F = OMX.fold(S.today);
+    try { LSO.setItem(OMX.BAK, JSON.stringify({ id: cfg.id, day: TODAY, at: Date.now(), st: CHAT.state ? CHAT.state() : null, rows: S.today })); } catch (e) {}
+    CHAT.clear();   // 대화 상태도 새로(새 대화처럼) — 남길 줄은 아래에서 다시 넣음
+    var g = CHAT.log()[0];   // clear 가 만든 기본 인사 줄 → 원고 줄로 바꿔 씀(인사 두 번 없음)
+    var at = Date.now(), om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
+    if (g) { Object.keys(g).forEach(function (k) { delete g[k]; }); Object.assign(g, om); }
+    var add = S.keep.slice();
+    if (!g) add.push(om);
+    if (F.more.length) add.push({ who: 'bot', omm: 1, more: F.more, ids: F.ids, id: 'more:' + TODAY + ':om', at: at + 1 });
+    CHAT.push(add, true); if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true);
+    OMX.markSeen(LSO, cfg.id); OMID = om.id; T('asst_owner_msg', { v: cfg.id });
+    return true;
+  }
   function anchorEl() {
     var log = document.querySelector('#chat .gch-log'); if (!log) return null;
-    var h = log.querySelector('[data-mid="hello@' + TODAY + '"]'); if (!h || h.querySelector('.hi0')) return null;   // 새 소식이 없던 날 인사는 기준점 아님
-    for (var n = h.nextElementSibling; n; n = n.nextElementSibling) if (n.matches('.gb.me') || n.querySelector('.gb.me')) return null;
+    if (ME0 >= 0 && log.querySelectorAll('.gb.me').length > ME0) return null;   // 이번에 열고 나서 내가 질문을 보냄 → 질문·답이 보이게
+    var om = typeof omRow === 'function' ? omRow() : null;   // 대표 전용 첫 아침 톡이 오늘 첫 말풍선이면 그것(예전에 그 뒤 대화를 나눴어도 다시 열면 여기부터)
+    var h = (om && morningTarget(om.id)) || log.querySelector('[data-mid="hello@' + TODAY + '"]');
+    if (!h || h.querySelector('.hi0')) {   // 새 소식이 없던 날 인사는 기준점 아님 — 오늘 소식(알림으로 먼저 온 것 포함)이 있으면 그 첫 소식
+      h = null;
+      if (CHAT) { var it = todayEntries(CHAT.log(), TODAY); if (it.count) h = morningTarget(it.rows[0].id); }
+      if (!h) return null;
+    }
     var p = h.previousElementSibling;
     return p && p.classList.contains('gday') ? p : h;
   }
+  /** 입력 칸에 글을 쓰는 중(글이 있거나 키보드가 올라와 있음) — 화면을 옮기지 않아요 */
+  function typing() { var i = document.getElementById('gcIn'); return !!(i && (i.value || document.activeElement === i)); }
   /* 첫인사를 맨 위로 올릴 만큼 아래 내용이 짧으면(큰 화면) 아래에 빈자리를 두어 올라가게 */
   function jump(el) {
     try { var need = el.getBoundingClientRect().top + window.scrollY - 72 + window.innerHeight - document.documentElement.scrollHeight; if (need > 0) document.body.style.minHeight = (document.documentElement.scrollHeight + need) + 'px'; } catch (e) {}
@@ -702,11 +754,11 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function scrollHook(last, n) {
     if (entryInteracted && !WANT && !READY) return;   // 계산 중 사용자가 이미 화면을 움직였으면 그대로(ChatGPT PR #48 — 읽던 위치 유지)
-    if (!READY || WANT) { WANT = false; var a = anchorEl(); if (a) { jump(a); return; } if (!READY) { if (last) last.scrollIntoView({ block: 'end' }); return; } }
+    if (!READY || WANT) { WANT = false; var a = typing() ? null : anchorEl(); if (a) { jump(a); return; } if (!READY) { if (last) last.scrollIntoView({ block: 'end' }); return; } }
     if (last && last.scrollIntoView) last.scrollIntoView({ block: 'end', behavior: n > 1 ? 'smooth' : 'auto' });
   }
   /* 홈 화면 추가 안내 한 줄이 대화 맨 위에 생기면(assets/pwa.js) 아직 화면을 만지지 않았을 때 첫인사 자리를 다시 맞춤 */
-  window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted) { var a = anchorEl(); if (a) jump(a); } });
+  window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted && !typing()) { var a = anchorEl(); if (a) jump(a); } });
   /* #132: 일반 대화 진입과 알림 진입 구별. 실제 오늘 저장된 소식 ID만 세고, 접힌 목록도 포함한다. */
   function todayEntries(L, today) {
     var seen=new Set(), rows=[], count=0;
@@ -728,6 +780,7 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function showTodayTalk(){
     if(!CHAT)return false;
+    var om0=typeof omRow==='function'?omRow():null,oe0=om0?morningTarget(om0.id):null;if(oe0){updateTodayTalk();var pp=oe0.previousElementSibling;jump(pp&&pp.classList.contains('gday')?pp:oe0);return true;}
     var items=todayEntries(CHAT.log(),TODAY);if(!items.count)return false;
     var log=document.querySelector('#chat .gch-log');if(!log)return false;
     var a=log.querySelector('[data-mid="hello@'+TODAY+'"]');
@@ -744,7 +797,9 @@ html body.gchat-on .jtab{display:flex!important}
     updateTodayTalk();
     if (entryInteracted && !hid) return;
     if (hid && showTodayTalk()) return;
+    if (typing()) return;
     var a = anchorEl(); if (a) { jump(a); return; }
+    if (ME0 >= 0 && document.querySelectorAll('#chat .gb.me').length > ME0) return;   // 방금 보낸 질문·답은 이미 아래에 보여요
     if (hid) { goMsg(hid); return; }
     bottom();
   }
@@ -776,6 +831,8 @@ html body.gchat-on .jtab{display:flex!important}
       return add;
     }
   });
+  ME0 = document.querySelectorAll('#chat .gb.me').length;   // 열 때 이미 있던 내 말 수(이보다 늘면 '이번에 질문을 보냄')
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}   // 새로 고침 때 브라우저가 예전 스크롤 자리로 되돌리지 않게(우리가 정한 자리로)
   $('todayTalk').addEventListener('click',function(){showTodayTalk();});
   function bump() { if (CHAT) CHAT.push([], true); }   // 줄 상태가 바뀌었을 때 저장 + 다시 그리기
   /* 청약 가점 화면(chungyak/)에서 [내 비서와 이어서 보기]로 왔으면: 이 휴대폰에 저장된 가점으로 바로 제안 */
@@ -828,6 +885,8 @@ html body.gchat-on .jtab{display:flex!important}
     if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); updateTodayTalk(); T('asst_clear', {}); }
   });
   $('chat').addEventListener('click', function (e) {
+    var omb = e.target.closest('[data-omq]');
+    if (omb) { var omm = CHAT.find(omb.getAttribute('data-id')), oc = omm && omm.choices && omm.choices[+omb.getAttribute('data-omq')]; if (oc && oc[1]) { T('asst_owner_choice', { v: +omb.getAttribute('data-omq') }); CHAT.send(String(oc[1])); } return; }
     var cyb = e.target.closest('[data-cy]'); if (cyb && ACY) { cyClick(cyb); return; }
     var b = e.target.closest('[data-act]');
     if (b) {
@@ -1059,6 +1118,7 @@ html body.gchat-on .jtab{display:flex!important}
     return !!ch;
   }
   function addInbox(items) {
+    if (omRow()) { var lg = CHAT.log(), it2 = (items || []).filter(function (x) { return x && x.id && !TH.has(lg, x.id); }); if (it2.length) omFold(it2.map(function (x) { return { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] }; }), it2.map(function (x) { return String(x.id); })); return; }
     var log = CHAT.log(), add = (items || []).filter(function (x) { return x && x.id && !TH.has(log, x.id); }).map(function (x) {
       return { who: 'bot', push: 1, id: String(x.id), at: +x.t || Date.now(), am: { kind: x.kind, head: x.head, body: x.body, at: x.at, tip: x.tip, why: x.why || '', short: x.short || '', num: x.num || '', tag: x.tag || '', ty: x.ty || '', apt: x.apt || '', wk: x.wk ? 1 : 0, nums: Array.isArray(x.nums) ? x.nums : [], links: Array.isArray(x.links) ? x.links : [], ask: Array.isArray(x.ask) ? x.ask : [] } };
     });
@@ -1175,9 +1235,12 @@ html body.gchat-on .jtab{display:flex!important}
 
   /* ---------- 자료 받기 → 먼저 챙기기 계산 → 대화 줄에 새 메시지 ---------- */
   var busy = 0, entryInteracted = false;
-  ['pointerdown','touchstart','wheel','keydown'].forEach(function (ev) {
+  /* '화면을 움직였다'는 실제로 끌어 올리거나(손가락 끌기·휠·키) 대화·설정 안 단추를 눌렀을 때만 — 자료를 받는 동안 화면을 한 번 톡 건드린 것만으로
+     오늘 첫인사로 가는 일이 멈춰 맨 위 12/5 옛 대화에 머물던 문제(대표 12/7 19:41 휴대폰) */
+  ['touchmove','wheel','keydown'].forEach(function (ev) {
     window.addEventListener(ev, function () { entryInteracted = true; }, { passive: true });
   });
+  document.addEventListener('click', function (e) { var t = e.target; if (t && t.closest && t.closest('#chat button, #chat a, #chat summary, #side button, #side a, #side input')) entryInteracted = true; }, true);
   function morningTarget(id) {
     var nodes = document.querySelectorAll('#chat .gch-log [data-mid]');
     for (var i = 0; i < nodes.length; i++) if (nodes[i].getAttribute('data-mid') === id) return nodes[i];
@@ -1280,6 +1343,11 @@ html body.gchat-on .jtab{display:flex!important}
       /* 아침 소식 순서(대표 12/7): ① 전국 핫이슈 ② 눈에 띄는 거래 ③ 내 관심 단지·지역 ④ 금리·청약 — ①②가 있으면 ③까지 '더 보기'에 숨지 않게 */
       var TOPN = Math.min(3, 1 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax'; }).length);   // 짧게(대표 12/7 09:10 '첫 화면 글자 250자 이하'): 소식 말풍선 최대 3개, 나머지는 '소식 n개 더 보기'로 접기
       var rows = TH.mergeMsgs(log, MSGS, function (m) { return A.msgKey(m, TODAY); }, Date.now(), TOPN, TS.meta);
+      if (rows.length && omRow()) {   // 대표 첫 아침 톡이 있는 날: 새 소식은 원고 아래 접힌 한 줄에만
+        var oa = [], oi = []; rows.forEach(function (r) { if (r.am && r.id) { oa.push(r.am); oi.push(r.id); } else if (r.more) { (r.ids || []).forEach(function (id, k) { var x = (fresh.filter(function (m) { return A.msgKey(m, TODAY) === id; })[0]) || (r.more || [])[k]; if (x) { oa.push(x); oi.push(id); } }); } });
+        if (TH.seenAdd) TH.seenAdd(TS.meta, oi);
+        omFold(oa, oi); rows = [];
+      }
       if (rows.length) {
         /* 사람처럼 짧은 첫인사 → 소식 말풍선(하나에 한 가지) → 마지막은 질문 말풍선 + 질문 단추 2~3개 — 대표 12/7 09:10 */
         var shown = rows.filter(function (r) { return r.am; }).map(function (r) { return r.am; });
@@ -1497,7 +1565,8 @@ html body.gchat-on .jtab{display:flex!important}
   }).catch(function () {});
   var hid = TH.hashId(location.hash), INB = FRESH.then(function () { return TH.inboxTake(); });
   /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data)와 이 사이트(calc) 두 곳 중 더 새 것 */
-  FRESH.then(function () { return Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), J(SITE + 'data/news.json')]); }).then(function (r) {
+  FRESH.then(function () { return Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), J(SITE + 'data/news.json'), preview() ? J(SITE + 'assistant/owner-msg.json') : Promise.resolve(null)]); }).then(function (r) {
+    try { omApply(r[5]); } catch (e) {}
     IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
     NEWS = [r[3], r[4]].filter(function (n) { return n && n.at && n.items; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0] || null;
     return refresh();

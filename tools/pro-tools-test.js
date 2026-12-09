@@ -216,14 +216,14 @@ const DAY = { v: 1, g: '11710', name: '송파구', sd: '서울', date: '2026-11-
     const h = rd(f);
     yes(f + ': 검색 제외', h.includes('<meta name="robots" content="noindex">'));
     yes(f + ': 꺼져 있으면 준비 중', /id="closed"/.test(h) && /PT\.on\(\)/.test(h));
-    yes(f + ': pro-tools-core 불러옴', /assets\/pro-tools-core\.js\?v=3/.test(h));
+    yes(f + ': pro-tools-core 불러옴', /assets\/pro-tools-core\.js\?v=4/.test(h));
     yes(f + ': 이전으로 줄', /assets\/back\.js/.test(h));
     yes(f + ': 무료 체험 문구 없음', !/무료 체험/.test(h));
   });
   const sm = rd('sitemap.xml');
   yes('sitemap 에 없음', !/agent\/pro/.test(sm));
   const sw = rd('sw.js');
-  yes('sw: 새 화면·파일 저장 목록', ['./agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=3', './assets/pro-tools.css?v=3'].every(x => sw.includes(`'${x}'`)));
+  yes('sw: 새 화면·파일 저장 목록', ['./agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=4', './assets/pro-tools.css?v=3'].every(x => sw.includes(`'${x}'`)));
   /* 다른 화면 어디에도 링크 없음(꺼져 있는 동안) */
   const linked = ['index.html', 'agent/index.html', 'agent/my/index.html', 'dongne/index.html'].filter(f => fs.existsSync(path.join(ROOT, f)) && /agent\/pro\//.test(rd(f)));
   check('다른 화면에 링크 없음', linked, []);
@@ -340,7 +340,7 @@ const DAY = { v: 1, g: '11710', name: '송파구', sd: '서울', date: '2026-11-
   const a = E.member(99), u = E.member(5);
   let r = E.post({ action: 'ptMe', s: a });
   check('기본 요금: 월 14,900 · 연 149,000 · 출시 기념 첫 3개월 9,900 · 판매 안 함', [r.price.month, r.price.year, r.price.launchMonth, r.price.launchMonths, r.price.onSale], [14900, 149000, 9900, 3, false]);
-  check('요금 한 줄', PT.priceLine(r.price).split(' — ')[0], '프로 회원(구독) 월 14,900원 · 연 149,000원(2개월 무료 효과) · 출시 기념 첫 3개월 월 9,900원');
+  check('요금 한 줄', PT.priceLine(r.price).split(' — ')[0], '프로 회원(구독) 월 14,900원 · 출시 기념 첫 3개월 월 9,900원 · 연 요금(149,000원)은 판매하지 않음(한 번에 최대 90일·자동 결제 없음)');   // 대표 승인 12/8 13:16 카드사 심사: 90일 넘는 연 요금은 판매가로 안 보임
   r = E.post({ action: 'ptPrice', s: u, month: 1000 }); yes('요금 바꾸기: 일반 회원 거절', !r.ok, r);
   r = E.post({ action: 'ptPrice', s: a, month: 0 }); yes('요금 바꾸기: 범위 밖 거절', !r.ok, r);
   r = E.post({ action: 'ptPrice', s: a, launchMonth: 20000 }); yes('출시 기념 요금이 월 요금보다 비싸면 거절', !r.ok, r);

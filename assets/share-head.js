@@ -77,6 +77,8 @@
     + 'header.top>.jsh-btn{margin-left:auto}'
     + '@media(max-width:599px){.jsh-btn{padding:0;width:44px}.jsh-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.jsh-grp{gap:6px}}'   /* 휴대폰: 그림만(글자는 화면 읽기용으로 남김) — 머리줄이 한 줄에 잘림 없이 */
     + '@media(max-width:359px){header.top:has(>.logo){gap:8px;padding-left:12px;padding-right:12px}header.top>.logo{font-size:16px;gap:6px}header.top>.logo~nav{gap:8px}}'   /* 자동으로 만든 단지·지역 화면(assets/seo.css: 로고+메뉴) 320px 에서도 한 줄 */
+    + '@media(max-width:339px){header.top:has(>.logo~nav)>.logo{font-size:0;gap:0}}'   /* 340px 미만: 글꼴이 늦게 오거나 넓은 기본 글꼴이면 메뉴 3개+공유가 두 줄로 밀려(사이트 자동 점검 12/8) 로고는 그림만 — 글자는 화면 읽기 이름으로 남음(지도 머리줄과 같은 방식) */
+    + 'header.top.jsh-t1{gap:8px;padding-left:12px;padding-right:12px}header.top.jsh-t1>.logo{font-size:16px;gap:6px}header.top.jsh-t1>.logo~nav{gap:8px;font-size:13px}header.top.jsh-t2>.logo{font-size:0;gap:0}header.top.jsh-t3>.logo~nav{gap:6px;font-size:12px}'   /* 실제 글꼴로 재서 두 줄이면 한 단계씩 좁힘(fitHead) */
     + '.jsh-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1001;width:max-content;max-width:min(92vw,480px);background:#191F28;color:#fff;border-radius:14px;padding:12px 48px 12px 14px;font-size:15px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.22);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}'
     + 'body.jtab-pad .jsh-toast{bottom:calc(72px + env(safe-area-inset-bottom))}'
     + '@media(min-width:1024px){body.jtab-pad .jsh-toast{bottom:24px}}'
@@ -105,12 +107,27 @@
       var brand = h.querySelector(':scope > .brand, :scope > .logo');
       var rest = [].slice.call(h.children).filter(function (c) { return c !== brand && !/^(NAV|SCRIPT|STYLE)$/.test(c.tagName) && !c.classList.contains('jbk'); });
       var hasNav = !!h.querySelector(':scope > nav');
-      if (!rest.length && hasNav) h.appendChild(b);          // 자동 생성 화면(.logo + nav): 맨 끝
+      if (!rest.length && hasNav) { h.appendChild(b); fitHead(h); }          // 자동 생성 화면(.logo + nav): 맨 끝 · 한 줄 맞춤
       else { var g = d.createElement('div'); g.className = 'jsh-grp'; h.appendChild(g); rest.forEach(function (c) { g.appendChild(c); }); g.appendChild(b); }
     }
     /* 결과 화면 공용 모듈이 먼저 붙인 상단 아이콘은 이 단추로 하나로 합침 */
     [].slice.call(h.querySelectorAll('.jshare-top')).forEach(function (x) { x.remove(); });
     return b;
+  }
+
+  /* 단지·지역 화면(로고+메뉴 3개+공유) 머리줄을 실제 글꼴로 재서 한 줄에 맞춤 — 화면 폭 규칙(359·339px)만으로는 글꼴이 늦게 오거나
+     넓은 기본 글꼴(안드로이드 일부·자동 점검 크롬)일 때 360px 에서도 두 줄로 밀렸어요(사이트 자동 점검 12/8). 넘치면 ① 간격·글자 조금 줄임 ② 로고 그림만(이름은 화면 읽기용으로 남음) ③ 메뉴 글자 12px */
+  function fitHead(h) {
+    var d = root.document, T = ['jsh-t1', 'jsh-t2', 'jsh-t3'];
+    function oneRow() {
+      var k = [].slice.call(h.children).filter(function (e) { return !/^(SCRIPT|STYLE)$/.test(e.tagName) && e.getBoundingClientRect().width > 0; }).map(function (e) { return e.getBoundingClientRect(); });
+      if (!k.length) return true;
+      return Math.max.apply(null, k.map(function (r) { return r.top; })) < Math.min.apply(null, k.map(function (r) { return r.bottom; })) && h.scrollWidth <= h.clientWidth;
+    }
+    function run() { T.forEach(function (c) { h.classList.remove(c); }); for (var i = 0; i < T.length && !oneRow(); i++) h.classList.add(T[i]); }
+    run();
+    var t = null; root.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(run, 120); });
+    if (d.fonts && d.fonts.ready) d.fonts.ready.then(run).catch(function () {});
   }
 
   var toastT = null;

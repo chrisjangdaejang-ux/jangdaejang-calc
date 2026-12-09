@@ -104,7 +104,7 @@ ctx.UrlFetchApp.fetch = (url, opt) => {
   return fetch0(url, opt);
 };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')
+vm.runInContext(require('./pg-mock')(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'))
   + '\n;globalThis.__T = { BC, UC, SC, UH, SSH, BRIEF_PRICE, BRIEF_NAME, SITE_NAME, hashOf, briefDaily, bpLabel, bpToken, bpKey, briefAreas, BP_APTS };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);

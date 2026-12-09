@@ -36,7 +36,7 @@ check('말투 변형(반말·사투리·오타·숫자 표기)이 섞여 있음'
 check('도구 값 확인 문항 80개 이상(기대값은 ref.js 따로 계산)', main.filter(c => c.call).length >= 80);
 check('조정대상지역 이력 경계 문항 20개 이상(지정일 당일·해제일 전날/당일·일부 지역·원문 미확인)', main.filter(c => c.call && c.call.tool === 'transfer_tax' && /조정대상지역 (맞음|아님)|되묻기/.test(c.ref || '') && c.call.args.acqp === 30000).length >= 20);
 { const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-  check('서버(v87) 실제 AI 지시문에 되물을 때 이유 한 줄 규칙 · 길잡이 AI why 칸 · 맨 위 v87 요약에 기록', /'10\. 되물을 때는[^']*이걸 여쭤보는 이유/.test(gs) && /why: \{ type: \['string', 'null'\]/.test(gs) && /v87 변경 요약[\s\S]{0,1200}되묻기 원칙/.test(gs) && /백엔드 \((v89:[^/]*\/ )?(v88:[^/]*\/ )?v87:/.test(gs)); }
+  check('서버(v87) 실제 AI 지시문에 되물을 때 이유 한 줄 규칙 · 길잡이 AI why 칸 · 맨 위 v87 요약에 기록', /'10\. 되물을 때는[^']*이걸 여쭤보는 이유/.test(gs) && /why: \{ type: \['string', 'null'\]/.test(gs) && /v87 변경 요약[\s\S]{0,1200}되묻기 원칙/.test(gs) && /백엔드 \((v9[0-9]:[^/]*\/ )*(v89:[^/]*\/ )?(v88:[^/]*\/ )?v87:/.test(gs)); }
 check('되묻기 이유 줄 문항(must why) 10개 이상', main.filter(c => (c.expect.must || []).includes('why')).length >= 10);
 check('채점기: 되물었는데 이유 줄이 없으면 실패', !GR.gradeOne({ id: 'w', q: 'x', expect: {} }, { mode: 'rule', text: '산 날은 언제인가요?', asks: ['acq'], askN: 1 }).pass && GR.gradeOne({ id: 'w', q: 'x', expect: {} }, { mode: 'rule', text: '산 날은 언제인가요? 이걸 여쭤보는 이유: 보유 기간이 정해져요', asks: ['acq'], askN: 1 }).pass);
 

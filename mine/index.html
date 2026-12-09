@@ -14,7 +14,7 @@
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=4" defer></script>
-<script src="../assets/biz.js?v=3" defer></script>
+<script src="../assets/biz.js?v=4" defer></script>
 <title>집예보 내 집 시세 — 우리 아파트 실거래 시세·추이·미래가치 점수</title>
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/mine/">
 <meta name="description" content="국토교통부 아파트 실거래가로 우리 단지 평형별 최근 시세, 1·3년 가격 추이, 거래량, 같은 동·구 대비 위치를 확인하고 내 집으로 저장해 두세요.">
@@ -48,7 +48,7 @@
 <script src="../assets/watch.js?v=10"></script>
 <script src="../assets/kchat.js?v=4"></script>
 <script src="../assets/plain-words.js?v=21"></script>
-<script src="../assets/products.js?v=5"></script>
+<script src="../assets/products.js?v=7"></script>
 <script src="../assets/premium-teaser.js?v=2"></script>
 <script src="../assets/narrative.js?v=31"></script>
 <script src="../assets/temp-core.js?v=1"></script>
@@ -64,7 +64,7 @@
 <script src="../assets/mine-core.js?v=25"></script>
 <script src="../assets/check-core.js?v=1"></script>
 <script src="../assets/ask-core.js?v=15"></script>
-<script src="../assets/ask.js?v=14"></script>
+<script src="../assets/ask.js?v=15"></script>
 <script src="../assets/price-sheet.js?v=28"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/offi-core.js?v=8"></script>
@@ -75,7 +75,7 @@
 <script src="../assets/villa-core.js?v=1"></script>
 <script src="../assets/villa-view.js?v=9"></script>
 <script src="../assets/community.js?v=5"></script>
-<script src="../assets/counsel-core.js?v=5"></script>
+<script src="../assets/counsel-core.js?v=6"></script>
 <script src="../assets/counsel.js?v=6"></script>
 <script src="../assets/policy-view.js?v=3"></script>
 <script src="../assets/devproj-view.js?v=4"></script>
@@ -98,7 +98,8 @@
 .why li::marker{color:var(--blue)}
 .btn{border-radius:14px}
 
-#stnSec .stnl{list-style:none;margin:6px 0 0;padding:0}#stnSec .stnl li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}#stnSec .stnl li:first-child{border-top:0}#stnSec .stnl b{font-size:16px}#stnSec .stnl small{display:block;font-size:13px;color:var(--sub2);font-weight:500}#stnSec .stnl .v{text-align:right;font-weight:700;font-size:15px;white-space:nowrap}</style>
+#stnSec .stnl{list-style:none;margin:6px 0 0;padding:0}#stnSec .stnl li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}#stnSec .stnl li:first-child{border-top:0}#stnSec .stnl b{font-size:16px}#stnSec .stnl small{display:block;font-size:13px;color:var(--sub2);font-weight:500}#stnSec .stnl .v{text-align:right;font-weight:700;font-size:15px;white-space:nowrap}.hqnote{background:#F5F4FD;border:1.5px solid #C9C6F2;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:13.5px;line-height:1.55}.hqnote b{color:#3730A3;margin-right:4px}.hqnote small{display:block;color:#4E5968;font-size:12.5px;margin-top:2px}
+</style>
 <style>
 .wrap{max-width:860px;margin:0 auto;padding:22px 16px 60px}
 h1{font-size:clamp(26px,6vw,38px);margin:6px 0 8px}
@@ -318,7 +319,8 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
   .djbar2{display:none}body.dj2 .djbar2{display:flex;justify-content:flex-end;margin:0 0 8px}
   .djbar2 button{font:inherit;font-size:15px;font-weight:700;color:#4338CA;background:#fff;border:1px solid #D4D1F5;border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer}</style>
   <script>(function () {
-    var P = [['villaSec', 'vlRes', '다른 빌라 찾기'], ['offiSec', 'ofRes', '다른 오피스텔 찾기'], ['commSec', 'cmRes', '다른 상가·건물 찾기']];
+    /* 네 번째 값: 건물 고르기 칸 — 건물을 실제로 고른 뒤에만 결과를 맨 위로(시·군·구만 고르면 나오는 지역 정보 때문에 동·건물 고르기 칸까지 접혀 더 고를 수 없던 것 고침, 사이트 자동 점검 12/8) */
+    var P = [['villaSec', 'vlRes', '다른 빌라 찾기', 'vlB'], ['offiSec', 'ofRes', '다른 오피스텔 찾기', 'ofB'], ['commSec', 'cmRes', '다른 상가·건물 찾기', 'cmB']];
     function q(id) { return document.getElementById(id); }
     function sync(m) {
       var on = false;
@@ -331,7 +333,8 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
           bar.firstChild.onclick = function () { document.body.classList.remove('dj2'); window.scrollTo(0, 0); var f = sec.querySelector('input[type=search]'); if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) {} }, 50); };
           res.parentNode.insertBefore(bar, res);
         }
-        if (!res.hidden && res.children.length) on = true;
+        var pick = q(p[3]);
+        if (!res.hidden && res.children.length && (!pick || pick.value)) on = true;
       });
       var fresh = m && m.some(function (r) { return P.some(function (p) { return r.target.id === p[1] || r.target.id === p[0]; }); });
       if (!on) document.body.classList.remove('dj2');
@@ -576,9 +579,28 @@ async function showDanji(key, band, opt){
   if (!d.bands.some(x => x[3] === S.band)) S.band = d.bands[0][3];
   CUR = { d, map, units: su, g: sg, hf };
   render(d, map, su);
+  hqNote(d).catch(() => {});
   if (window.JDJ_AMEM) { try { JDJ_AMEM.add('search', {code:d.code, dong:d.dong, apt:d.apt, band:S.band}); } catch (e) {} }   // 내 비서 기억: 동의한 사람만·이 기기 안에만(지번·금액 없이)
   if (opt && opt.scroll) window.scrollTo({top: 0, behavior: 'smooth'});
   stat(d);
+}
+/* 조건으로 집 찾기에서 온 단지(?hq= — assets/home-query.js, engine #168): 내 비서·지도와 같은 조건 검사로 이 단지가 어느 조건에 맞고, 무엇을 확인 못 했는지 맨 위 한 줄 */
+async function hqNote(d){
+  const raw = new URLSearchParams(location.search).get('hq'); if (!raw) return;
+  const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
+  if (!window.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=37');
+  if (!window.JDJ_HQ) await ld('assets/home-query.js?v=3');
+  const H = window.JDJ_HQ; if (!H) return;
+  if (!H.DICT) { const bj = await fetch(JB.SITE + 'assets/bjd.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null); if (!bj) return; H.setDict(bj); }
+  const Qh = H.fromUrl(raw); if (!Qh || !CUR || CUR.d.key !== d.key) return;
+  const r = H.rowsOf({ gu: d.code, price: { units: d.bands } }).find(x => x.name === d.apt); if (!r) return;
+  const c = H.check(r, Qh, { toYm: String(IX.dataTo || '') }), pick = st => c.why.filter(w => w.st === st).map(w => w.t);
+  const old = document.getElementById('hqNote'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'hqNote'; el.className = 'hqnote';
+  el.innerHTML = `<b>조건 검색에서 열었어요</b> <span>${esc(H.chips(Qh).join(' · '))}</span>`
+    + (pick('ok').length ? `<small>맞는 조건: ${esc(pick('ok').join(' · '))}</small>` : '') + (pick('unk').length ? `<small>확인 못 한 것: ${esc(pick('unk').join(' · '))}</small>` : '') + (pick('no').length ? `<small>안 맞는 조건: ${esc(pick('no').join(' · '))}</small>` : '')
+    + '<small>실거래(지난 신고 거래) 기준이에요. 지금 매물인지는 중개사무소에서 확인해 주세요.</small>';
+  $('res').prepend(el);
 }
 function setUrl(){
   const u = new URL(location.href); u.searchParams.set('sd', S.sd); u.searchParams.set('d', S.dkey); u.searchParams.set('b', S.band);

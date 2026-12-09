@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <script src="../../assets/pwa.js?v=4" defer></script>
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <title>전세 안전 점검 — 이 전셋집, 계약해도 될까요? | 집예보</title>
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/jeonse/safety/">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/jeonse/safety/">
@@ -29,10 +29,10 @@
 <script src="../../assets/gongsi.js?v=5"></script>
 <script src="../../assets/jsafe-core.js?v=4"></script>
 <script src="../../assets/diag.js?v=1"></script>
-<script src="../../assets/products.js?v=5"></script>
-<script src="../../assets/config.js?v=17"></script>
+<script src="../../assets/products.js?v=7"></script>
+<script src="../../assets/config.js?v=21"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/guard-core.js?v=4"></script>
+<script src="../../assets/guard-core.js?v=5"></script>
 <script src="../../assets/reg-upload.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -81,6 +81,11 @@ h1{font-size:clamp(26px,6vw,38px);margin:6px 0 8px}
 .disc{font-size:13.5px;color:var(--sub2);line-height:1.7;margin-top:22px;border-top:1px solid var(--line2);padding-top:14px}
 .gsn{font-size:13px}
 [hidden]{display:none!important}
+/* 결과 먼저(engine #49 화면 배열 원칙): [위험 신호 점검하기]를 누르면 소개·집 고르기·보증금 칸 접고 입력 요약 한 줄 + [조건 바꾸기]·[다른 집] */
+body.rtop .wrap>.tag,body.rtop .wrap>h1,body.rtop .wrap>.lead,body.rtop .wrap>.priv,body.rtop #findSec,body.rtop #moneySec{display:none}
+.jSum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:14.5px;color:var(--sub2);line-height:1.5}.jSum[hidden]{display:none}
+.jSum span{flex:1 1 180px;min-width:0;word-break:keep-all}@media(max-width:560px){.jSum span{flex-basis:100%}}.jSum button{font:inherit;font-size:14.5px;font-weight:700;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--text);cursor:pointer}
+@media print{.jSum{display:none!important}}
 @media print{header.top,.tabbar,#findSec,#moneySec,.priv,.foot{display:none!important}}
 </style>
 <link rel="stylesheet" href="../../assets/diag.css?v=1">
@@ -129,6 +134,7 @@ h1{font-size:clamp(26px,6vw,38px);margin:6px 0 8px}
     <button type="button" class="run" id="run" data-track="jsafe_run">위험 신호 점검하기</button>
   </section>
 
+  <div class="jSum" id="jSum" hidden><span id="jSumT"></span><button type="button" id="jEdit">조건 바꾸기</button><button type="button" id="jNew">다른 집</button></div>
   <section id="res" aria-live="polite" hidden></section>
 
   <section class="panel gd" id="regSec" aria-labelledby="regT" style="padding:22px 20px">
@@ -331,10 +337,21 @@ async function inputs(){
       const jr = (u[11] || {}).jr; if (S.kind === 'v' && jr && jr.b === 'b' && jr.s > 0) x.sale = { price: jr.s, at: jr.at, by: 'b' }; } }
   return x;
 }
-function clearRes(){ RAN = false; $('res').hidden = true; $('res').innerHTML = ''; }
+function clearRes(){ RAN = false; $('res').hidden = true; $('res').innerHTML = ''; showTop(false); }
+/* 결과 먼저: 단추로 점검(또는 길잡이에서 금액을 들고 옴)했을 때만 맨 위로 — 칸을 고치는 중 자동 다시 계산은 자리를 옮기지 않음 */
+function showTop(on){ document.body.classList.toggle('rtop', !!on); $('jSum').hidden = !on; }
+function sumText(){
+  const p = placeName(), a = [];
+  a.push(p ? p.nm + (S.band ? ' ' + S.band : '') : (sggName(S.code) || '지역 미선택') + ' ' + JS.KIND_NM[S.kind]);
+  const dep = Math.round(num($('dep').value)), sen = $('sen').value.trim(), pub = Math.round(num($('pub').value));
+  if (dep) a.push('보증금 ' + JS.won(dep));
+  if (sen !== '') a.push('선순위 ' + JS.won(Math.round(num(sen))));
+  if (pub) a.push('공시가격 ' + JS.won(pub));
+  return a.join(' · ');
+}
 let RUNNING = 0;
-async function run(){
-  const my = ++RUNNING;
+async function run(top){
+  const my = ++RUNNING; top = top === true;
   if (!(num($('dep').value) > 0)){ $('depH').innerHTML = '<span class="req">보증금을 넣어 주세요</span>'; $('dep').focus(); return; }
   const x = await inputs(); if (my !== RUNNING) return;
   LAST_PRICE = (x.sale && x.sale.price) || x.kb || 0;
@@ -344,7 +361,8 @@ async function run(){
   DG.mount($('res'), rep, { base: JB.SITE, key: 'jsafe', track: 'jsafe', print: true,
     share: { url: location.origin + location.pathname + '?' + placeQs(), title: '전세 안전 점검 | 집예보', text: p ? `${p.nm} 계약 전 위험 신호를 확인해 보세요` : '계약 전 위험 신호를 확인해 보세요' },
     shareNote: '공유 주소에는 고른 집만 들어가고, 넣은 금액은 들어가지 않아요.' });
-  if (!RAN && !FIRST){ $('res').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  $('jSumT').textContent = sumText();
+  if (top){ showTop(true); window.scrollTo(0, 0); }
   RAN = true; FIRST = false;
   /* 결과 아래 가벼운 모닝 브리핑 칸(우리 동네 전세 흐름) — 동네 이름만, 넣은 금액은 쓰지 않아요 */
   if (window.JDJ_PRODUCTS) $('res').insertAdjacentHTML('beforeend', JDJ_PRODUCTS.briefCard('free_jeonse', { g: S.code, dn: S.dong || '' }, { light: true }));
@@ -357,7 +375,9 @@ const fmtIn = (id, hint, sub) => $(id).addEventListener('input', () => { const v
 let lt = 0; const later = () => { clearTimeout(lt); lt = setTimeout(run, 400); };
 fmtIn('dep', 'depH', '만원'); fmtIn('sen', 'senH', '등기부 을구의 근저당 채권최고액'); fmtIn('pub', null); fmtIn('kb', null);
 $('pub').addEventListener('input', () => { $('pub').dataset.user = '1'; });
-$('run').onclick = run;
+$('run').onclick = () => run(true);
+$('jEdit').onclick = () => { showTop(false); $('findSec').scrollIntoView({ block: 'start' }); };
+$('jNew').onclick = () => { clearRes(); ['dep','sen','kb'].forEach(id => { $(id).value = ''; }); $('depH').textContent = '만원'; $('senH').textContent = '등기부 을구의 근저당 채권최고액'; window.scrollTo(0, 0); $('q').focus(); };
 $('ktabs').onclick = e => { const b = e.target.closest('[data-kind]'); if (b && b.dataset.kind !== S.kind) setKind(b.dataset.kind).then(placeShow); };
 $('sido').onchange = () => { S.key = ''; S.band = ''; pickSido($('sido').value).then(placeShow); };
 $('sgg').onchange = () => pickSgg(false);
@@ -382,7 +402,7 @@ $('bands').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) retu
   }
   await setKind(S.kind, true);
   placeShow();
-  if (hand && hand.dep > 0){ FIRST = true; await run(); }
+  if (hand && hand.dep > 0){ FIRST = true; await run(true); }
   regInit();
 })();
 /* ---------- 등기부로 선순위 채권 채우기(assets/reg-upload.js · guard-core.js) ----------
@@ -411,11 +431,10 @@ function regInit(){
       try { sessionStorage.setItem(JS.SS_KEY, JSON.stringify(JS.hand({ dep: num($('dep').value), sen: $('sen').value.trim() === '' ? null : num($('sen').value), pub: num($('pub').value), kb: num($('kb').value) }))); } catch (e) {}
       const o = await post('guardOrder', { product: 'read', items: [{ no: G.uniq($('gUniq').value) }], agree: true, v: G.V });
       if (!o.ok) throw new Error(o.err || '주문을 만들지 못했어요.');
-      await new Promise((ok, no) => { if (window.JDJ_PAY) return ok(); const s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=9'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-      await new Promise((ok, no) => { if (window.TossPayments) return ok(); const s = document.createElement('script'); s.src = JDJ_PAY.SDK; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      await new Promise((ok, no) => { if (window.JDJ_PAY) return ok(); const s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=12'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
       const back = location.origin + location.pathname + '?' + placeQs() + '&from=guide&gread=1';
-      await window.TossPayments(JDJ_PAY.CLIENT_KEY).payment({ customerKey: window.TossPayments.ANONYMOUS || 'ANONYMOUS' }).requestPayment({ method: 'CARD', amount: { currency: 'KRW', value: o.amount }, orderId: o.orderId, orderName: o.orderName, successUrl: back, failUrl: back + '&gfail=1', card: { flowMode: 'DEFAULT' } });
-    } catch (x) { $('gMsg').textContent = x && x.code === 'USER_CANCEL' ? '결제를 취소했어요.' : (x && x.message) || '결제를 시작하지 못했어요.'; }
+      await JDJ_PAY.open(o, { back: back, fail: back + '&gfail=1' });   // 결제대행사 NHN KCP 한 곳(assets/pay.js)
+    } catch (x) { $('gMsg').textContent = x && x.code === 'user_cancel' ? '결제를 취소했어요.' : (x && x.message) || '결제를 시작하지 못했어요.'; }
   };
   if (q.get('gfail')) $('gMsg').textContent = '결제가 끝나지 않았어요. 다시 시도해 주세요.';
   if (q.get('gread') && q.get('paymentKey')) (async () => {

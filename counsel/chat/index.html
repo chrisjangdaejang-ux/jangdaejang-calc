@@ -14,13 +14,15 @@
      실시간이 아니라 화면이 열려 있을 때 5초마다 새 메시지를 확인해요(화면이 숨겨지면 멈춤). 사진 보내기는 아직 없어요. -->
 <script>window.JDJ_CONFIG = { tool:'counsel', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../../assets/pwa.js?v=4" defer></script>
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/config.js?v=17"></script>
 <script src="../../assets/auth.js?v=12"></script>
 <script src="../../assets/savefb.js?v=1"></script>
-<script src="../../assets/counsel-core.js?v=5"></script>
+<script src="../../assets/counsel-core.js?v=6"></script>
+<script src="../../assets/products.js?v=7"></script>
+<script src="../../assets/single-pay.js?v=2"></script>
 <script src="../../assets/counsel.js?v=6"></script>
 <script src="../../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -137,7 +139,7 @@
       bind();
     }
     function offerBox() {
-      if (R.side === 'p') return '<div class="ch-ended">상담 제안을 보냈어요. 질문한 분이 [대화하기]를 누르면 대화가 이어져요. ' + C.CHAT.offerOpenH + '시간 안에 열어 보지도 않으면 쓴 하트를 저절로 돌려 드려요.</div><div id="box"></div><p class="cs-msg" id="msg" aria-live="polite" style="margin:0 16px 10px"></p>';
+      if (R.side === 'p') return '<div class="ch-ended">상담 제안을 보냈어요. 질문한 분이 [대화하기]를 누르면 대화가 이어져요. ' + C.CHAT.offerOpenH + '시간 안에 열어 보지도 않으면 ' + (R.paidBy === 'card' ? '결제한 ' + CS.won(R.won || (C.SINGLE && C.SINGLE.offer.won)) + '을 전액 자동 취소해 드려요.' : '쓴 하트를 저절로 돌려 드려요.') + '</div><div id="box"></div><p class="cs-msg" id="msg" aria-live="polite" style="margin:0 16px 10px"></p>';
       var p = R.other;
       return '<div class="ch-ended" style="color:var(--text)"><b>' + esc(p.name) + ' 전문가의 상담 제안이에요.</b><br><span class="cs-help">' + esc([p.kn, p.org].filter(Boolean).join(' · ')) + ' · 공개 답변 ' + (p.answers || 0) + '개 · ' + (p.rating ? '평점 ★ ' + Number(p.rating).toFixed(1) : '평점 없음') + '</span><br>위 메시지를 보고 이어서 이야기할지 골라 주세요. 모두 무료예요.'
         + '<div class="cs-acts" style="justify-content:center"><button type="button" class="cs-btn" id="og">대화하기</button><button type="button" class="cs-btn ghost" id="op">괜찮아요</button><button type="button" class="cs-lnk" id="bk">이 전문가 차단</button></div></div><div id="box"></div><p class="cs-msg" id="msg" aria-live="polite" style="margin:0 16px 10px"></p>';
@@ -145,8 +147,15 @@
     function openSeen() { try { return localStorage.getItem('jdj_cs_open_' + rid) === '1'; } catch (e) { return false; } }
     function reqBox() {
       if (R.side === 'q') return '<div class="ch-ended">전문가가 [채팅 수락]을 누르면 대화를 시작할 수 있어요. ' + C.CHAT.reqDays + '일 안에 수락하지 않으면 요청이 만료되고, 그때 다른 전문가를 고를 수 있어요.<div class="cs-acts" style="justify-content:center"><button type="button" class="cs-lnk" id="end">요청 취소</button></div></div><div id="box"></div><p class="cs-msg" id="msg" aria-live="polite" style="margin:0 16px 10px"></p>';
-      return '<div class="ch-ended" style="color:var(--text)"><b>질문한 분이 1:1 상담 채팅을 요청했어요.</b><br>수락하면 하트 ' + R.cost + '개가 차감되고 대화가 시작돼요. 수락하지 않으면 차감되지 않아요.'
-        + '<div class="cs-acts" style="justify-content:center"><button type="button" class="cs-btn" id="acc">채팅 수락 · 하트 ' + R.cost + '개</button><button type="button" class="cs-btn ghost" id="dec">이번에는 어려워요</button></div></div><div id="box"></div><p class="cs-msg" id="msg" aria-live="polite" style="margin:0 16px 10px"></p>';
+      /* v94 단건 결제: 하트가 넉넉하면 하트로, 아니면 1건 카드 결제(R.won — 분양 현장 문의는 하트만) */
+      var hearts = R.hearts == null ? R.cost : Number(R.hearts), useHeart = hearts >= R.cost, card = R.won > 0 && !!window.JDJ_SP, payOk = card && CS.payOn() && R.pay === true;
+      if (card) JDJ_SP.style();
+      return '<div class="ch-ended" style="color:var(--text)"><b>질문한 분이 1:1 상담 채팅을 요청했어요.</b><br>수락하면 ' + (useHeart ? '하트 ' + R.cost + '개가 차감되거나 ' : '') + (card ? CS.won(R.won) + '을 1건 결제하고 ' : '') + '대화가 시작돼요. 수락하지 않으면 ' + (card ? '결제·차감되지 않아요.' : '차감되지 않아요.')
+        + (useHeart || !card ? '' : '<br><span class="cs-help">남은 하트 ' + hearts + '개</span>')
+        + (card && window.JDJ_PRODUCTS ? '<div style="text-align:left">' + JDJ_SP.infoHtml('accept') + '</div>' : '')   /* 결제 전: assets/products.js cs_accept */
+        + '<div class="cs-acts" style="justify-content:center">' + (useHeart || !card ? '<button type="button" class="cs-btn" id="acc">하트 ' + R.cost + '개로 수락</button>' : '')
+        + (card ? '<button type="button" class="cs-btn' + (useHeart ? ' sub' : '') + '" id="accPay"' + (payOk ? '' : ' disabled') + '>' + esc(CS.won(R.won)) + ' 결제하고 수락</button>' : '')
+        + '<button type="button" class="cs-btn ghost" id="dec">이번에는 어려워요</button></div>' + (card && !payOk ? '<p class="cs-help">카드 결제는 곧 열려요.</p>' : '') + '</div><div id="box"></div><p class="cs-msg" id="msg" aria-live="polite" style="margin:0 16px 10px"></p>';
     }
     function side() {
       document.getElementById('side').innerHTML = '<section class="cs-panel cs-cream"><h2>상담 채팅 안내</h2><ul>'
@@ -209,14 +218,20 @@
       if (ox) ox.onclick = function () { try { localStorage.setItem('jdj_cs_open_' + rid, '1'); } catch (e) {} document.getElementById('openBar').remove(); };
       var acc = document.getElementById('acc');
       if (acc) acc.onclick = function () {
-        if (!confirm('채팅을 수락할까요? 하트 ' + R.cost + '개가 차감돼요.')) return;
+        if (!confirm('하트 ' + R.cost + '개로 채팅을 수락할까요?')) return;
         acc.disabled = true;
         CS.post({ action: 'csRoomAccept', id: rid }).then(function () { return CS.post({ action: 'csRoom', id: rid, n: n, full: true }).then(function (j) { R = j.room; paint(true); if (j.msgs.length) add(j.msgs); n = j.n; }); })
-          .catch(function (er) { acc.disabled = false; CS.msg(msg, er.code === 'heart' ? er.message + ' 전문가 하트 화면에서 충전할 수 있어요.' : er.message); });
+          .catch(function (er) { acc.disabled = false; CS.msg(msg, er.code === 'heart' ? er.message + (R.won > 0 ? ' [' + CS.won(R.won) + ' 결제하고 수락]으로 1건씩 수락할 수 있어요.' : '') : er.message); });
+      };
+      var accPay = document.getElementById('accPay');
+      if (accPay) accPay.onclick = function () {   // v94 단건 결제 — 서버가 요청 상태·금액을 다시 확인한 뒤 결제창
+        if (!confirm(CS.won(R.won) + '을 결제하고 채팅을 수락할까요? 결제가 확인되면 바로 대화가 시작돼요.')) return;
+        accPay.disabled = true;
+        JDJ_SP.start('accept', rid, '', 'counsel/chat/?id=' + rid).catch(function (er) { accPay.disabled = false; CS.msg(msg, er && er.code === 'user_cancel' ? '결제를 취소했어요. 청구된 금액은 없어요.' : er.message); });
       };
       var dec = document.getElementById('dec');
       if (dec) dec.onclick = function () {
-        if (!confirm('이번 상담 요청을 거절할까요? 하트는 차감되지 않아요.')) return;
+        if (!confirm('이번 상담 요청을 거절할까요? 하트 차감·결제 모두 없어요.')) return;
         CS.post({ action: 'csRoomDecline', id: rid }).then(function () { R.st = '거절'; paint(true); return pull(false); }).catch(function (er) { CS.msg(msg, er.message); });
       };
       var og = document.getElementById('og'), op = document.getElementById('op');

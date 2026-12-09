@@ -9,22 +9,22 @@
 <meta name="robots" content="noindex">
 <script src="../../assets/reg-zones.js?v=2"></script>
 <script src="../../assets/region-pick.js?v=3"></script>
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <title>내 구독 관리 — 집예보</title>
 <script>window.JDJ_CONFIG = { tool:'brief', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/stat.js?v=8"></script>
-<script src="../../assets/config.js?v=17"></script>
+<script src="../../assets/config.js?v=21"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/auth.js?v=12"></script>
-<script src="../../assets/pay.js?v=9"></script>
+<script src="../../assets/pay.js?v=12"></script>
 <script src="../../assets/savefb.js?v=1"></script>
 <script src="../../assets/brief-core.js?v=12"></script>
-<script src="../../assets/products.js?v=5"></script>
+<script src="../../assets/products.js?v=7"></script>
 <script src="../../assets/share.js?v=15"></script>
 <script src="../../assets/pro-report.js?v=7"></script>
 <script src="../../assets/client-brief.js?v=7"></script>
-<script src="../../assets/billing.js?v=1"></script>
+<script src="../../assets/billing.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
@@ -185,6 +185,10 @@ async function bbtLink() {
   if (!/^(off|yes)$/.test(k || '') || !u || !t) return false;
   const go = async (action, extra, done) => { try { await P.post(action, Object.assign({ u, t }, extra || {})); main.innerHTML = `<h1>내 구독 관리</h1><div class="msg info">${done}</div><p><a href="./">내 구독 관리로</a></p>`; }
     catch (e) { main.innerHTML = `<h1>내 구독 관리</h1><div class="msg err">${esc(e.message)}</div><p><a href="./">내 구독 관리로</a></p>`; } };
+  if (k === 'yes' && !((window.JDJ_SITE || {}).BILLING_OPEN === true)) {   // 자동 결제 없음(결제대행사 NHN KCP·카드사 심사 기준, 대표 승인 12/8 13:16) — '매월 자동 결제' 동의 화면을 보이지 않음
+    main.innerHTML = `<h1>내 구독 관리</h1><div class="msg info">자동 결제(정기 결제)는 제공하지 않아요. 체험이 끝난 뒤 계속 받으시려면 1개월(30일) 이용권을 직접 사 주세요.</div><p><a href="./">내 구독 관리로</a></p>`;
+    return true;
+  }
   main.innerHTML = k === 'off'
     ? `<h1>구매 고객 30일 무료 해지</h1><p class="lead">해지하면 자동 결제는 하지 않고, 등록한 카드 정보도 지워요. 체험 기간이 끝나는 날까지는 지금처럼 받아요.</p><button type="button" class="btn primary" id="lk" style="width:100%">해지하기</button>`
     : `<h1>유료로 계속 받기</h1><p class="lead">체험이 끝난 다음 날부터 고르신 요금제 금액이 매월 자동 결제돼요. 정확한 날짜·금액은 안내 메일과 <a href="./">내 구독 관리</a>에서 확인할 수 있어요.</p>
@@ -200,7 +204,7 @@ async function draw(note){
     try { await call('briefAdminEnter', { t }); note = '운영자 모드를 켰어요. 이제 지역·관심 단지를 제한 없이 넣을 수 있어요. 아래 [이 지역 넣기]로 지역을 더한 뒤 [저장하기]를 눌러 주세요.'; }
     catch(e){ note = esc(e.message); }
   }
-  const BK = window.JDJ_BILL && JDJ_BILL.back();          // 토스 카드 인증에서 돌아옴(자동결제 — 서버 BILLING_OPEN 이 켜졌을 때만 쓰임)
+  const BK = window.JDJ_BILL && JDJ_BILL.back();          // 예전 카드 등록에서 돌아온 주소 정리(자동결제는 제공하지 않음 — 서버 BILLING_OPEN=false)
   if (BK) { try { if (!BK.ok) throw new Error(BK.msg); const x = await call('briefBillIssue', { authKey: BK.authKey, customerKey: BK.customerKey }); note = x.charged === false ? esc('카드는 등록했지만 결제가 되지 않았어요: ' + (x.msg || '')) : '카드를 등록했어요. ' + esc((x.bill && x.bill.payText) || ''); } catch(e){ note = esc(e.message); } }
   let r; try { r = await call('briefMine'); } catch(e){ main.innerHTML = `<h1>내 구독 관리</h1><div class="msg err">${esc(e.message)}</div>`; return; }
   const cy = r.brief.cy || {}, td = new Date().toISOString().slice(0, 10);
@@ -364,11 +368,9 @@ async function draw(note){
           const o = await call('briefChange', body);
           if (o.kind === 'next') return draw(`다음 이용권부터 ${esc(q.label)} 요금제로 바꿔 둘게요.`);
           if (o.free) return draw(`오늘부터 ${esc(q.label)} 요금제로 바꿨어요.`);
-          await new Promise((ok, no) => { if (window.TossPayments) return ok(); const sc = document.createElement('script'); sc.src = P.SDK; sc.onload = ok; sc.onerror = () => no(new Error('결제창을 불러오지 못했어요.')); document.head.appendChild(sc); });
-          const toss = window.TossPayments(P.CLIENT_KEY), w = toss.payment({ customerKey: window.TossPayments.ANONYMOUS || 'ANONYMOUS' });
           const root = location.origin + JB.SITE + 'brief/';
-          await w.requestPayment({ method: 'CARD', amount: { currency: 'KRW', value: o.amount }, orderId: o.orderId, orderName: o.orderName, successUrl: root + 'paid/', failUrl: root + 'manage/?fail=1', card: { flowMode: 'DEFAULT' } });
-        } catch(e){ go.disabled = false; say(e && e.code === 'USER_CANCEL' ? '결제를 취소했어요.' : (e.message || '바꾸지 못했어요.'), 1); }
+          await P.open(o, { back: root + 'paid/', fail: root + 'manage/?fail=1' });   // 결제대행사 NHN KCP 한 곳(assets/pay.js)
+        } catch(e){ go.disabled = false; say(e && e.code === 'user_cancel' ? '결제를 취소했어요.' : (e.message || '바꾸지 못했어요.'), 1); }
       };
     });
   });

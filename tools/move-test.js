@@ -21,7 +21,7 @@ const pages = ['move/index.html', 'move/partner/index.html', 'move/admin/index.h
 pages.forEach(p => check(p + ': 검색 제외(noindex)', /<meta name="robots" content="noindex, nofollow">/.test(read(p))));
 pages.filter(p => !/admin/.test(p)).forEach(p => check(p + ': 꺼져 있으면 준비 중', /준비 중이에요/.test(read(p)) && /enabled\(\)/.test(read(p))));
 const walk = (d, out) => { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { if (e.name.startsWith('.') || e.name === 'node_modules') return; const p = path.join(d, e.name); if (e.isDirectory()) { if (!/^(apt|cy|comm|sitemaps|data|tools|docs|design)$/.test(e.name) || d !== ROOT) walk(p, out); } else if (/\.html$/.test(e.name)) out.push(p); }); return out; };
-const linking = walk(ROOT, []).map(p => path.relative(ROOT, p)).filter(p => !p.startsWith('move/')).filter(p => /href="[^"]*move\//.test(read(p)));
+const linking = walk(ROOT, []).map(p => path.relative(ROOT, p)).filter(p => !p.startsWith('move/') && p !== 'pay/single/index.html').filter(p => /href="[^"]*move\//.test(read(p)));   // pay/single/ = 단건 결제 완료 화면(v94) — 이사 열람 결제 뒤에만 오는 검색 제외 화면
 check('꺼짐: move/ 밖 화면에 이사 견적으로 가는 고정 링크 없음(버튼은 move.js 가 켜졌을 때만 그림)', linking.length === 0, linking);
 const sm = ['sitemap.xml'].concat(fs.readdirSync(path.join(ROOT, 'sitemaps')).map(f => 'sitemaps/' + f)).filter(f => /\.xml$/.test(f));
 check('사이트맵에 move 주소 없음', sm.every(f => !/\/move\//.test(read(f))));
@@ -85,7 +85,7 @@ check('제재 단계 이름: 1차 경고 → 2차 7일 노출 중지 → 3차 �
 /* ---------- ③ 서버 ---------- */
 const mk = (o) => {
   o = o || {};
-  const E = require('./gs-harness')({ now: '2026-11-25T10:00:00+09:00', patch: g => { let x = g.replace('const MOVE_ENABLED = false;', 'const MOVE_ENABLED = true;'); if (o.paid) x = x.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;'); if (o.closed) x = g; return x; },
+  const E = require('./gs-harness')({ now: '2026-11-25T10:00:00+09:00', patch: g => { let x = g.replace('const MOVE_ENABLED = false;', 'const MOVE_ENABLED = true;'); if (o.paid) x = x.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;').replace('const CHARGE_SALE_OPEN = false;', 'const CHARGE_SALE_OPEN = true;');   /* v94: 충전형 판매 보류 중에도 보존한 충전 흐름을 시험(보류는 tools/single-purchase-test.js) */ if (o.closed) x = g; return x; },
     data: { 'index.json': { sgg: { '11680': { name: '강남구', sido: '서울특별시' }, '11650': { name: '서초구', sido: '서울특별시' }, '11710': { name: '송파구', sido: '서울특별시' } } } } });
   const U = E.ctx.Utilities, b2a = b => b.map(x => x & 255), s2b = s => Array.from(Buffer.from(s, 'utf8')).map(x => x > 127 ? x - 256 : x);
   U.newBlob = d => ({ getBytes: () => typeof d === 'string' ? s2b(d) : d, getDataAsString: () => Buffer.from(b2a(d)).toString('utf8') });

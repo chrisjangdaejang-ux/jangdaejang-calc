@@ -174,9 +174,48 @@
       const b = e.target.closest('[data-s]'); if (!b || !CUR) return;
       const s = CUR.segs[+b.dataset.s]; s.chosen = s.cands[+b.dataset.k]; paint();
     });
+    /* 조건으로 집 찾기(engine #168): '삼성동 청담동 방 6개 아파트나 빌라'처럼 지역·종류·방 수 같은 조건 문장은 단지 이름 찾기 대신
+       내 비서와 같은 함수(assets/home-query.js — 법정동 사전·조건별 맞음/안 맞음/확인 못 함)로 이 자리에서 답하고, [내 비서에서 조건 더하기]로 이어요 */
+    let HQS = null;   // 이 입력창의 조건 검색 상태 — 이어서 '50억 이하'·'빌라만'처럼 적으면 앞 조건은 그대로 두고 다시 찾아요
+    async function hqRun(text, my) {
+      const HQ = root.JDJ_HQ, ix = await index();
+      say('조건에 맞는 집을 찾는 중이에요…');
+      const E = HQ.webEnv({ DATA, get, IX: ix, today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), units: sd => get('s' + sd, DATA + sd + '.json').then(j => j.units || []) });
+      let r = null; try { r = await HQ.turn(text, HQ.alive(HQS) ? HQS : null, E); } catch (e) { r = null; }
+      if (my !== RUN) return;
+      if (!r || !r.handled || !r.msgs.length) return false;
+      HQS = r.S;
+      const m = r.msgs[r.msgs.length - 1], h = m.hy || {}, abs = u => /^(https?:|\/)/.test(u) ? u : JB.SITE + u;
+      const lead = r.msgs.length > 1 ? String(r.msgs[0].t || '') + ' ' : '';
+      const paras = String(m.t || h.t || '').split(/\n{2,}/);
+      say(lead + paras[0].replace(/\*\*/g, ''));
+      const qk = (h.quick || []).map((x, i) => `<button type="button" class="chip" data-hq="${i}">${esc(x[1])}</button>`).join('');
+      cbox.innerHTML = (paras.length > 1 ? `<div class="tp vc" role="region" aria-label="찾은 조건">${paras.slice(1).map(x => `<small>${esc(x.replace(/\*\*/g, ''))}</small>`).join('')}</div>` : '')
+        + (h.tbl ? `<div class="tp vc"><b>${esc(h.tbl.cap || '')}</b>${h.tbl.rows.slice(0, 6).map(x => `<small><span>${esc(x[0])}</span> <strong>${esc(x[1])}</strong></small>`).join('')}</div>` : '')
+        + (qk ? `<div class="cg"><div class="row">${qk}</div></div>` : '')
+        + (h.links || []).map(l => `<a class="tp" href="${esc(abs(l.href))}"><b>${esc(l.t)} ›</b></a>`).join('')
+        + `<p class="note">조건을 더 적으시면(예: ‘50억 이하’, ‘빌라만’, ‘방 개수는 상관없어’) 앞 조건은 그대로 두고 다시 찾아요.</p>`;
+      cbox.querySelectorAll('[data-hq]').forEach(b => b.onclick = () => { const x = (h.quick || [])[+b.dataset.hq]; if (!x) return; const v = String(x[0]).replace(/^~/, ''); q.value = v; run(v); });
+      return true;
+      if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'ask_hq', from }); } catch (e) {}
+    }
+    async function hqReady() {
+      const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
+      if (!root.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=37');   // 금액(예산) 읽기
+      if (!root.JDJ_HQ) await ld('assets/home-query.js?v=3');
+      const H = root.JDJ_HQ; if (!H) return null;
+      if (!H.DICT) { try { H.setDict(await get('bjd', JB.SITE + 'assets/bjd.json?v=1')); } catch (e) { return null; } }
+      return H;
+    }
     async function run(text) {
       text = String(text || '').trim(); const my = ++RUN; cbox.innerHTML = '';
       if (text.replace(/\s/g, '').length < 2) { say('단지 이름을 두 글자 이상 넣어 주세요. 예: 잠실엘스 헬리오시티 비교', true); return; }
+      if (HQS || /(방\s*\d|방\s*(한|두|세|네|다섯|여섯)|욕실|화장실|주차|복층|테라스|정원|재건축|아파트|빌라|연립|다세대|오피스텔|[가-힣]동)/.test(text)) {
+        const HQ = await hqReady().catch(() => null);
+        if (my !== RUN) return;
+        if (HQ && ((HQS && HQ.alive(HQS)) || HQ.detect(text)) && await hqRun(text, my)) return;
+        if (my !== RUN) return;
+      }
       if (!root.JDJ_ASK_CORE || !root.JDJ_MINE) { say('잠시 뒤 다시 눌러 주세요. 화면을 불러오는 중이에요.', true); return; }
       say('단지를 찾는 중이에요…');
       let r;

@@ -14,7 +14,7 @@
 <script src="assets/reg-zones.js?v=2"></script>
 <script src="assets/region-pick.js?v=3"></script>
 <script src="./assets/pwa.js?v=4" defer></script>
-<script src="./assets/biz.js?v=3" defer></script>
+<script src="./assets/biz.js?v=4" defer></script>
 <script src="./assets/kchat.js?v=4" defer></script>
 <!-- site-verify -->
 <!-- /site-verify -->
@@ -38,7 +38,7 @@
 <script src="assets/track.js?v=3"></script>
 <script src="assets/stat.js?v=8"></script>
 <script src="assets/agents.js"></script>
-<script src="assets/config.js?v=19"></script>
+<script src="assets/config.js?v=21"></script>
 <script>/* 새 홈 미리 보기(engine #49·docs/collab/40-home-simplify.md): assets/config.js HOME2_ENABLED 가 true 이거나 이 기기 미리 보기(주소 끝 ?preview=home2, 끄기 ?preview=off)일 때만 새 홈(assets/home2.js)을 실어요. 아니면 지금 홈 그대로 */
 (function(){var S=window.JDJ_SITE||{},q=location.search,on=S.HOME2_ENABLED===true;try{if(/[?&]preview=home2(&|$)/.test(q))localStorage.setItem('jdj_home2_preview','1');if(/[?&]preview=off(&|$)/.test(q))localStorage.removeItem('jdj_home2_preview');on=on||localStorage.getItem('jdj_home2_preview')==='1';}catch(e){}
 if(!on)return;document.documentElement.classList.add('home2');document.write('<link rel="stylesheet" href="assets/home2.css?v=1"><script src="assets/assistant-core.js?v=18" defer><\/script><script src="assets/temp-core.js?v=1" defer><\/script><script src="assets/home2.js?v=2" defer><\/script>');})();</script>
@@ -51,10 +51,10 @@ if(!on)return;document.documentElement.classList.add('home2');document.write('<l
 <script src="assets/mine-core.js?v=25" defer></script>
 <script src="assets/map-core.js?v=7" defer></script>
 <script src="assets/ask-core.js?v=15" defer></script>
-<script src="assets/ask.js?v=14" defer></script>
+<script src="assets/ask.js?v=15" defer></script>
 <script src="assets/check-core.js?v=1" defer></script>
-<script src="assets/guide-core.js?v=28" defer></script>
-<script src="assets/guide.js?v=44" defer></script>
+<script src="assets/guide-core.js?v=37" defer></script>
+<script src="assets/guide.js?v=51" defer></script>
 <script src="assets/rank-core.js?v=10" defer></script>
 <script src="assets/home-core.js?v=6" defer></script>
 <script src="assets/fc-soon.js?v=4" defer></script>
@@ -77,7 +77,7 @@ if(!on)return;document.documentElement.classList.add('home2');document.write('<l
 <script src="./assets/nw.js?v=1" defer></script>
 <script src="./assets/tabbar.js?v=11" defer></script>
 <script src="./assets/share.js?v=15" defer></script>
-<script src="./assets/share-head.js?v=3" defer></script>
+<script src="./assets/share-head.js?v=5" defer></script>
 <script src="./assets/chiprow.js?v=2"></script>
 <script src="./assets/switch-pick.js?v=1" defer></script>
 <style>
@@ -122,6 +122,7 @@ if(!on)return;document.documentElement.classList.add('home2');document.write('<l
 @media(max-width:767px){.hero p.h-more:not(.open){display:none}.h-morebtn{display:inline-flex;align-items:center;align-self:flex-start;min-height:44px;margin:-6px 0 -4px;padding:0;border:0;background:none;font:inherit;font-size:15px;font-weight:700;color:var(--blue);cursor:pointer}}   /* 휴대폰: 소개 둘째 문단은 더 보기로 — 오늘 숫자가 먼저 보이게 */
 .hero p.dline{font-size:13.5px;line-height:1.6;color:var(--sub2)}   /* 숫자·갱신·분석 방법 작은 글씨 한 줄 */
 .hero p.dline a{font-weight:700;text-decoration:none;white-space:nowrap}
+@media(max-width:359px){.dline .nw{white-space:normal}}   /* 좁은 휴대폰(320px)·넓은 기본 글꼴에서 '회원가입 없이…' 묶음이 화면 밖으로 2px 밀리던 것(사이트 자동 점검 12/8) — 링크 글자는 그대로 한 덩어리 */
 .premlink{margin:14px 20px 0;font-size:14.5px}
 .premlink a{color:var(--sub2);text-decoration:none;font-weight:700;display:inline-flex;align-items:center;min-height:44px}
 .premlink a:hover{color:var(--blue)}

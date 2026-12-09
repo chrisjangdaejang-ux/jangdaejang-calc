@@ -46,13 +46,21 @@
   /* 실제 AI 연결됨일 때 혼합 경로로 보내지 않는 것: 아주 짧은 인사·맞장구, 길잡이가 묻는 중의 단순한 숫자·예/아니요 답 */
   const GREET = /^(안녕(하세요|하십니까|히계세요)?|안뇽|하이|헬로|hi|hello|고마워(요)?|고맙습니다|감사(해요|합니다)?|땡큐|ㄱㅅ|ㅎㅇ|네|넵|넹|예|응|ㅇㅇ|ㅇㅋ|오케이|ok|okay|좋아(요)?|알겠(어요|습니다)?|그래(요)?|아니(요)?|아뇨|수고(하세요|하셨어요)?|반가워(요)?|반갑습니다)[!.~?ㅎㅋ^]*$/i;
   const SIMPLE_ANS = /^(약\s*)?[\d\s,.]+\s*(억|천|만|원|년|월|일|세|살|평|㎡|채|개|명|%|퍼센트)?[\d\s,.억천만원]*\s*(이요|요|이에요|예요|입니다|정도|쯤)?[.!]?$|^(네|넵|예|응|아니요|아뇨|아니|맞아요|맞아|있어요|없어요|있음|없음|하나|하나요|한\s*채|두\s*채)[요.!]?$/;
+  /** 되묻던 것(need)을 이번 말에 이어 받지 않을지(대표 12/8 — 아침에 묻다 멈춘 흐름이 저녁의 새 질문을 답으로 받던 것): 물은 지 2시간이 지났거나 날짜가 바뀜,
+      또는 종부세·조건 말 없이 시세·생활·통계 같은 새 질문('잠실엘스 시세') */
+  function askOff(t, hst) {
+    const G = GC(), f = flatOf(t);
+    if (!G || !G.askStale) return false;
+    if (G.askStale(hst && hst.at)) return true;
+    return !!(G.ownQ(t) && /(시세|실거래|신고가|급매|호가|매매가|관리비|대형마트|지하철|역까지|학군|공매|경매|거래량|인구|통계|브리핑|소식|뉴스|청약|재개발|재건축)/.test(f) && !HOLD.test(f) && !/(공시|양도세|취득세|재산세)/.test(f));
+  }
   /** info: { guideBusy 길잡이가 되묻는 중, ruleTop 규칙 고민 id, ruleScore, live 실제 AI 연결됨(시험 코드·서버 live), btn 단추로 보낸 글 } → true 면 혼합 경로 */
   function route(text, hst, info) {
     info = info || {};
     const t = String(text || '').trim(), f = flatOf(t), G = GC();
     if (t.length < 2 || t.length > 400) return false;
     const live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
-    if (live && (hst.need || []).length) return true;                        // 이어지는 답
+    if (live && (hst.need || []).length && !askOff(t, hst)) return true;     // 이어지는 답(2시간·날짜가 바뀌었거나 새 질문이면 아님 — 대표 12/8)
     if (live && SLOTW.test(f) && t.length <= 60) return true;                  // 조건 정정('아 거주는 5년이었어')
     /* 실제 AI 가 연결된 기기(engine #162 — 대표 12/5 09:51, 00-PRIORITIES 1-1 품질 우선): 아주 짧은 인사·단추 응답·이어지는 단순 숫자 답만 빼고 혼합 경로(언어모델 + 내부 도구)가 대화를 이끌어요.
        규칙 길잡이는 실패·한도 초과·꺼짐일 때 대체 경로로만(handle 이 null·fallback 을 돌려주면 부르는 쪽이 길잡이로) */
@@ -485,7 +493,7 @@
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(card), prior = [];
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
-    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today }, async (name, args) => {
+    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '' }, async (name, args) => {
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today });
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
@@ -533,15 +541,15 @@
       const G = GC(), T = TL(), live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
       let P, S, H;
       /* 종부세 단지 후보 고르기(단추·이름) — 계획 없이 바로 그 단지 공시가격으로(비용 0원) */
-      if (live && hst.goal === 'hold' && (hst.need || []).indexOf('danji') >= 0) {
+      if (live && hst.goal === 'hold' && (hst.need || []).indexOf('danji') >= 0 && !askOff(t, hst)) {
         P = { ok: true, provider: 'local', live: false, model: '', tier: '', pick: 'danji', won: 0 }; S = { goal: 'hold', say: '', slots: {}, calls: [] };
         H = hst; H.changed = []; H.need = [];
         const c = (hst.cands || []).find(d => flatOf(t).indexOf(flatOf(d.apt)) >= 0 && (!d.dong || flatOf(t).indexOf(flatOf(d.dong)) >= 0)) || (hst.cands || []).find(d => flatOf(t).indexOf(flatOf(d.apt)) >= 0);
         if (c) { H.dj = Object.assign({}, c, { said: c.apt }); H.cands = null; }
         else { H.dname = T.danjiText(t, E.A).name || t; H.dj = null; H.texts = (H.texts || []).concat([t]).slice(-8); }
       } else {
-      const pending = live ? { goal: hst.goal, need: hst.need || [], known: Object.keys(hst.slots || {}) } : null;
-      P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today });
+      const pending = live && !((hst.need || []).length && askOff(t, hst)) ? { goal: hst.goal, need: hst.need || [], known: Object.keys(hst.slots || {}) } : null;
+      P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today, hq: info.hq || '' });   // hq: 조건으로 집 찾기 대화의 지금 조건 한 줄(engine #168 — 추가 조건을 잊지 않게)
       if (!P || !P.ok) return { fallback: (P && P.why) || 'fail' };
       const texts = (live ? (hst.texts || []) : []).concat([t]).slice(-8);
       S = sanitize(P.plan, [t].concat(live ? hst.texts || [] : []), { today: E.today });
@@ -592,6 +600,14 @@
         if (H.goal === 'hold' && add.pub == null && (H.need || []).indexOf('pub') >= 0) { const dn = nameOf(t); if (dn.name) { H.dname = dn.name; H.dj = null; H.nf = null; H.gs = null; delete H.slots.pub; if (dn.hint && dn.hint.area) H.slots.area = dn.hint.area; dnSet = true; } }
         /* 공시가격 자료에 없던 평형을 단추로 고르면('은마 76㎡대') 같은 단지 그 평형으로 */
         if (H.goal === 'hold' && !dnSet && H.bands && H.bands.length) { const b = H.bands.find(x => flatOf(t).indexOf(flatOf(x.band)) >= 0); if (b) { H.slots.area = b.area; H.bands = null; dnSet = true; } }
+        /* 갈아타기 중 '세금까지 빼면?' — 새 값 없이 양도세에 필요한 것만 이유와 함께(같은 계산 카드를 되풀이하지 않음, 비서톡 연속 상담 J04) */
+        if (!Object.keys(add).length && H.goal === 'switch' && /(세금|양도세|취득세)/.test(flatOf(t)) && (H.need || []).length) {
+          const nA = (H.slots.sell_name || '파는 집');
+          const msgs = [{ who: 'bot', hy: { kind: 'ask', t: `세금까지 넣어 볼게요. 살 집 취득세는 앞 계산에 이미 넣었어요. ${J(nA, '을/를')} 팔 때 양도세는 산 때·산 가격·우리 세대 집 수·실제로 산 기간을 알아야 계산돼요. 이 네 가지를 한 줄로 알려 주세요(예: 2015년에 10억에 샀고 1채, 쭉 살았어요).`,
+            why: '이걸 여쭤보는 이유: 1세대 1주택 비과세(12억 원 넘는 부분만 과세)와 장기보유 공제가 이 네 가지로 정해져서 양도세가 수억 원까지 달라져요', quick: [['~산 날부터 쭉 살았고 1채예요', '쭉 살았고 1채'], ['~2채예요', '2채예요']] } }];
+          H.at = Date.now();
+          return { msgs, hst: H, trace: { plan: S, log: [], provider: P.provider, live: !!P.live, model: P.model || '', tier: P.tier || '', pick: P.pick || '', won: P.won, sent: P.sent, vals: {} } };
+        }
         if (!Object.keys(add).length && !H.slots.group && !dnSet) return chatOr('none');
       } else {
         H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
@@ -610,8 +626,28 @@
       if (!C) return { fallback: 'compose', trace: S };
       H.need = C.need || [];
       const und = H.goal === 'switch' || H.goal === 'hold' ? C.understood : H.goal === 'loan' ? [H.slots.price ? `집값: ${won(H.slots.price)}` : '', H.slots.income ? `연 소득: ${won(H.slots.income)}` : '연 소득: 아직 모름', H.slots.own ? `집 보유: ${{ none: '무주택', first: '생애 첫 집', one: '1주택' }[H.slots.own]}` : '', H.slots.group ? `지역: ${{ reg: '서울 등 규제지역', capfree: '수도권 비규제지역', local: '지방' }[H.slots.group]}` : ''].filter(Boolean) : [];
-      const und2 = (H.goal === 'switch' ? [H.slots.acq ? `산 때: ${H.slots.acq}` : '', H.slots.acqp ? `산 가격: ${won(H.slots.acqp)}` : '', H.slots.hh ? `우리 세대 집: ${H.slots.hh}채` : '', H.slots.rs_years != null ? `실제로 산 기간: ${H.slots.rs_years}년` : H.slots.rs === 'acq' ? '실제로 산 기간: 산 날부터 쭉' : H.slots.rs === 'none' ? '실제로 산 기간: 안 살았음' : ''] : []).filter(Boolean);
-      const msgs = lead.concat(und && und.length ? [{ hy: Object.assign({ kind: 'und', items: (und || []).concat(und2) }, H.goal === 'hold' ? { fix: H.slots.resident === 'n' ? '사실 살고 있어요' : '사실 세를 줬어요' } : {}) }] : []).concat(C.msgs).map(m => Object.assign({ who: 'bot' }, m));
+      const und2 = (H.goal === 'switch' ? [H.slots.acq ? `산 때: ${H.slots.acq}` : '', H.slots.acqp ? `산 가격: ${won(H.slots.acqp)}` : '', H.slots.debt ? `남은 대출: ${won(H.slots.debt)}(판 돈에서 먼저 갚아요)` : '', H.slots.cash ? `가진 현금: ${won(H.slots.cash)}` : '', H.slots.hh ? `우리 세대 집: ${H.slots.hh}채` : '', H.slots.rs_years != null ? `실제로 산 기간: ${H.slots.rs_years}년` : H.slots.rs === 'acq' ? '실제로 산 기간: 산 날부터 쭉' : H.slots.rs === 'none' ? '실제로 산 기간: 안 살았음' : ''] : []).filter(Boolean);
+      /* 이어지는 답이면 '알아들은 것'은 새로 바뀐 줄만(비서톡 연속 상담 채점 — 같은 줄을 매번 되풀이하던 것). 처음 답은 모두 */
+      const undAll = (und || []).concat(und2).filter(Boolean), undPrev = live && hst && Array.isArray(hst.undPrev) ? hst.undPrev : null;
+      const undShow = undPrev ? undAll.filter(x => undPrev.indexOf(x) < 0) : undAll; H.undPrev = undAll;
+      const msgs = lead.concat(undShow.length ? [{ hy: Object.assign({ kind: 'und', items: undShow }, H.goal === 'hold' ? { fix: H.slots.resident === 'n' ? '사실 살고 있어요' : '사실 세를 줬어요' } : {}) }] : []).concat(C.msgs).map(m => Object.assign({ who: 'bot' }, m));
+      /* 이어지는 답에서 카드 숫자 줄은 앞 답과 값이 달라진 것만(같은 값 두 번 표시 금지 — 대표 12/6 원칙, 비서톡 연속 상담 J04). 처음 답은 모두 */
+      { const key = n => `${n && n.k}|${n && n.v}`, prevN = live && hst && Array.isArray(hst.numPrev) ? hst.numPrev : null, all = [];
+        msgs.forEach(m => { if (m.hy && m.hy.kind === 'card' && Array.isArray(m.hy.nums)) { m.hy.nums.forEach(n => all.push(key(n))); if (prevN) { const keep = m.hy.nums.filter(n => prevN.indexOf(key(n)) < 0); if (keep.length && keep.length < m.hy.nums.length) { m.hy.same = m.hy.nums.length - keep.length; m.hy.nums = keep; m.hy.basis = (Array.isArray(m.hy.basis) ? m.hy.basis : []).concat([`앞 답과 같은 숫자 ${m.hy.same}개는 빼고 바뀐 것만 보여 드려요`]); } } } });
+        H.numPrev = all;
+        /* 가정·근거 줄도 앞 답과 같은 것은 한 번만 */
+        const prevL = live && hst && Array.isArray(hst.linePrev) ? hst.linePrev : null, allL = [];
+        msgs.forEach(m => { if (m.hy && m.hy.kind === 'card') ['assume', 'basis'].forEach(f => { if (!Array.isArray(m.hy[f])) return; m.hy[f].forEach(x => allL.push(String(x))); if (prevL) m.hy[f] = m.hy[f].filter(x => prevL.indexOf(String(x)) < 0 || /앞 답과 같은 숫자/.test(String(x))); }); });
+        H.linePrev = allL;
+        /* 같은 되묻기를 그대로 되풀이하지 않기: 앞 답과 같은 질문이면 짧게 '아직 기다리는 것' + 다른 이유 줄 */
+        const askM = msgs.find(m => m.hy && m.hy.kind === 'ask');
+        const askT0 = askM ? (askM.hy.t || '') : '';
+        if (askM && live && hst && hst.askPrev && hst.askPrev === askT0) {
+          const ko = (H.need || []).map(k => NEED_KO[k]).filter(Boolean);
+          askM.hy.t = `앞에서 여쭌 ${ko.length ? ko.join('·') : '조건'}은 아직 기다리고 있어요. 알려 주시면 바로 이어서 계산할게요.`;
+          askM.hy.why = '이걸 여쭤보는 이유: 이 값이 있어야 세금까지 뺀 최종 금액(남는 돈·모자라는 돈)을 확정할 수 있어요';
+        }
+        H.askPrev = askT0; }
       delete H.changed;
       const vals = {}; Object.keys(R).forEach(k => { if (R[k] && R[k].ok) vals[k] = R[k].value; });
       return { msgs, hst: H, trace: { plan: S, log, provider: P.provider, live: !!P.live, model: P.model || '', tier: P.tier || '', pick: P.pick || '', won: P.won, sent: P.sent, vals } };

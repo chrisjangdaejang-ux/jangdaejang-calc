@@ -96,7 +96,7 @@ const MARKET = { date: '2026-11-21', name: '집예보 모닝 브리핑', win: { 
     { t: "[참고] '27년 부동산 공시가격 시세반영률은 전년 수준 유지", d: '2026-11-20', org: '국토교통부', u: 'https://www.korea.kr/briefing/pressReleaseView.do?newsId=156790000', c: '정책', sub: '세금', terms: [['공시가격', '정부가 세금 계산에 쓰려고 해마다 정해 발표하는 집값이에요.']] },
     { t: '경인선 철도지하화 종합계획 반영', d: '2026-11-19', org: '인천광역시', u: 'javascript:alert(1)', c: '교통', rg: '인천' }] } };
 vm.createContext(ctx);
-const SRC = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+const SRC = require('./pg-mock')(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'));
 vm.runInContext(SRC + '\n;globalThis.__T = { BC, UC, SC, UH, SSH, BRIEF_ADMIN_LIM, BRIEF_MAX, PAID_OPEN, hashOf, briefDaily, briefState, bRows, briefAreas, briefAgg, bIsAdmin };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);

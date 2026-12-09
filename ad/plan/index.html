@@ -10,7 +10,7 @@
 <script src="../../assets/reg-zones.js?v=2"></script>
 <script src="../../assets/region-pick.js?v=3"></script>
 <script src="../../assets/pwa.js?v=4" defer data-nobar></script>
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <title>광고 설계 도우미 — 집예보</title>
 <meta name="description" content="업종·목적·예산만 고르면 집예보 광고 자리 구성을 짜 드려요. 업종별 규칙에 맞는 자리만, 예산 안에서.">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/ad/plan/">
@@ -128,7 +128,7 @@ select,input[type=number]{font:inherit;font-size:16px;min-height:46px;border:1px
     <div class="money"><label for="bud">광고에 쓸 돈(총액)</label><input type="number" id="bud" inputmode="numeric" min="0" step="10" value="100" aria-describedby="budH"><span>만 원</span></div>
     <div class="chips" id="quick" role="group" aria-label="예산 빠른 선택" style="margin-top:10px"></div>
     <div class="row"><span id="perL" style="font-size:14.5px;font-weight:700;color:var(--sub)">원하는 기간</span><div class="chips" id="per" role="group" aria-labelledby="perL"></div></div>
-    <p class="hint" id="budH">모든 금액은 VAT 별도예요. 고른 금액을 넘는 구성은 만들지 않아요. 기간은 원하는 기간으로 참고해요(광고는 1주 단위, 최대 12주 = 84일).</p></section>
+    <p class="hint" id="budH">모든 금액은 VAT 별도예요. 고른 금액을 넘는 구성은 만들지 않아요. 기간은 원하는 기간으로 참고해요. 주 단위 자리(배너·분양·브리핑)는 1·2·4·8·12주(최대 84일), 30일 단가 자리(결과 아래 카드 등)는 4주 칸 = 30일 · 8주 칸 = 60일 · 12주 칸 = 90일 이용권으로 계산해요.</p></section>
 
   <section class="res" id="res" aria-live="polite" hidden></section>
 </main>
@@ -136,9 +136,9 @@ select,input[type=number]{font:inherit;font-size:16px;min-height:46px;border:1px
 
 <script src="../../assets/config.js?v=17"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/ad-prices.js?v=4"></script>
+<script src="../../assets/ad-prices.js?v=7"></script>
 <script src="../../assets/ad-slot.js?v=8"></script>
-<script src="../../assets/ad-plan-core.js?v=9"></script>
+<script src="../../assets/ad-plan-core.js?v=10"></script>
 <script>
 var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
 /* 광고 설계 도우미 화면 — 계산은 assets/ad-plan-core.js, 가격은 assets/ad-prices.js 한 곳 */
@@ -221,7 +221,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
         <div class="pls n${r.plans.length}">${r.plans.map(pl => `<article class="pl${pl.id === r.rec ? ' rec' : ''}" style="order:${order.indexOf(pl)}" aria-label="${esc(pl.label)}">
           <div class="plh"><b>${esc(pl.label)}</b>${pl.id === r.rec ? '<span class="tagr">추천</span>' : ''}${r.best === pl.id ? '<span class="tagb">최고 효율(실제 클릭당 비용 기준)</span>' : ''}</div>
           <p class="head">${esc(pl.head)}</p>${pl.id === r.rec && r.recWhy ? `<p class="rw">${esc(r.recWhy)}</p>` : ''}
-          <ul class="pli">${pl.items.map(x => `<li><span class="nm"><span class="adlbl">광고</span>${esc(x.name)}${x.soon ? '<span class="soon">준비 중</span>' : ''}</span><span class="am">${x.weeks}주 · ${W(x.cost)}${x.tier ? `<small>${esc(x.tier)}</small>` : ''}</span><small class="wh">${esc(x.why)}</small>${x.stat ? `<span class="st">${esc(x.stat)}</span>` : ''}</li>`).join('')}</ul>
+          <ul class="pli">${pl.items.map(x => `<li><span class="nm"><span class="adlbl">광고</span>${esc(x.name)}${x.soon ? '<span class="soon">준비 중</span>' : ''}</span><span class="am">${esc(x.term || x.weeks + '주')} · ${W(x.cost)}${x.tier ? `<small>${esc(x.tier)}</small>` : ''}</span><small class="wh">${esc(x.why)}</small>${x.stat ? `<span class="st">${esc(x.stat)}</span>` : ''}</li>`).join('')}</ul>
           <p class="tot"><span>합계 <b>${W(pl.total)}</b></span><span>${pl.left > 0 ? `남는 예산 ${W(pl.left)}` : '예산을 모두 썼어요'}</span></p>
           ${pl.cpc ? `<p class="cpc">최근 4주 실제 클릭 1번에 ${W(pl.cpc)} 꼴</p>` : ''}
           <a class="btn ${pl.id === r.rec ? 'blue' : 'ghost'} ask" href="../?plan=${encodeURIComponent(JSON.stringify((f => ({ p: f.prods, r: f.region, per: f.period, m: f.memo }))(A.formFill(q, Object.assign({ kind: r.kind, adTarget: r.adTarget }, pl)))))}#ask" data-plan="${pl.id}" data-track="adplan_to_ask_${pl.id}">이 구성으로 문의하기</a>

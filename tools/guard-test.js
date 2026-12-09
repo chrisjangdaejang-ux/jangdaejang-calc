@@ -100,7 +100,7 @@ const E = H({ now: '2026-11-27T11:00:00+09:00',
   patch: g => g.replace('const GUARD_ENABLED = false;', 'const GUARD_ENABLED = true;').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;'),
   fetch(url, opt) {
     const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
-    if (/tosspayments/.test(url)) {
+    if (/pg\.test/.test(url)) {
       const p = opt.payload ? JSON.parse(opt.payload) : {}; calls.push({ k: /cancel/.test(url) ? 'cancel' : 'confirm', p, idem: (opt.headers || {})['Idempotency-Key'] });
       if (/cancel/.test(url)) return send(200, { status: 'PARTIAL_CANCELED' });
       return send(200, { status: 'DONE', orderId: p.orderId, totalAmount: p.amount, method: '카드', approvedAt: '2026-11-27T11:00:00+09:00' });
@@ -251,7 +251,7 @@ check('⑥ 돈이 걸린 요청은 판매 잠금 목록에', /guardOrder: 1, gua
   const R = H({ now: '2026-11-27T11:00:00+09:00', patch: g => g.replace('const GUARD_ENABLED = false;', 'const GUARD_ENABLED = true;').replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;'),
     fetch: (url, opt, env) => {
       const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
-      if (/tosspayments/.test(url)) { const p = opt.payload ? JSON.parse(opt.payload) : {}; return send(200, { status: 'DONE', orderId: p.orderId, totalAmount: p.amount, approvedAt: '2026-11-27T11:00:00+09:00' }); }
+      if (/pg\.test/.test(url)) { const p = opt.payload ? JSON.parse(opt.payload) : {}; return send(200, { status: 'DONE', orderId: p.orderId, totalAmount: p.amount, approvedAt: '2026-11-27T11:00:00+09:00' }); }
       return null;
     } });
   R.props.DEUNGGIGO_API_KEY = 'dgg_test_fake'; R.props.TOSS_SECRET_KEY = 'test_sk_fake';
@@ -288,7 +288,7 @@ check('⑧ 해석 화면은 결제·로그인 없이(무료) — 서버 호출 �
 check('⑧ 지킴이 화면: 무료 신청 순서·해석 링크·내가 뗀 등기부 올리기가 결제 칸 밖에', /id="free"/.test(read('jeonse/guard/index.html')) && /JDJ_REGUP\.mount/.test(read('jeonse/guard/index.html')) && /href="what\/"/.test(read('jeonse/guard/index.html')));
 check('⑧ 달력: 세입자 전입·확정일자 확인(이사 7일 뒤) · 보증보험 확인(만기 3개월 전)', (() => { const CC = require('../assets/cal-core.js'); const ev = CC.events([{ key: '11440|망원동||가상|60㎡ 이하', name: '가상', cal: { t: 'jeonse', cs: '2026-12-01', ce: '2028-12-01' } }], '2026-11-27', { ahead: 800 }); return ev.some(e => e.k === 'tchk' && e.d === '2026-12-08') && ev.some(e => e.k === 'tins' && e.d === '2028-09-01'); })());
 const SW = read('sw.js');
-check('⑧ 서비스 워커: 지킴이 화면·파일', /'\.\/jeonse\/guard\/'/.test(SW) && /'\.\/jeonse\/guard\/what\/'/.test(SW) && /guard-core\.js\?v=4/.test(SW) && /guard\.css\?v=3/.test(SW) && /reg-upload\.js\?v=1/.test(SW));
+check('⑧ 서비스 워커: 지킴이 화면·파일', /'\.\/jeonse\/guard\/'/.test(SW) && /'\.\/jeonse\/guard\/what\/'/.test(SW) && /guard-core\.js\?v=([4-9]|\d\d)/.test(SW) && /guard\.css\?v=3/.test(SW) && /reg-upload\.js\?v=1/.test(SW));
 check('⑧ 사이트맵: 지킴이·해석 화면', /jeonse\/guard\//.test(read('sitemap.xml') + (fs.existsSync(path.join(ROOT, 'sitemaps/pages.xml')) ? read('sitemaps/pages.xml') : '')));
 
 console.log(`\n내 전셋집 지킴이 확인: ${pass}개 통과, ${fail}개 실패`);

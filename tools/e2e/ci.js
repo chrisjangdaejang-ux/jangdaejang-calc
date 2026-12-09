@@ -16,7 +16,10 @@ for (const f of tests) {
   const r = cp.spawnSync(process.execPath, [path.join('tools', f)], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], timeout: 300e3, encoding: 'utf8' });
   if (r.status !== 0) {
     const last = ((r.stdout || '') + (r.stderr || '')).trim().split('\n').filter(Boolean);
-    unitFails.push(`${f}: ${(last.find(l => /FAIL|실패|틀림/.test(l)) || last[last.length - 1] || '멈춤').trim().slice(0, 140)}`);
+    /* 실제로 틀린 줄을 먼저('  실패: …'·FAIL·'N개 실패'(N≥1)) — 예전에는 '6개 통과, 0개 실패' 같은 요약 줄을 집어 원인이 안 보였음(12/8 header-fit) */
+    const why = last.find(l => /^\s*(실패|FAIL|틀림)\b|^\s*(실패|틀림):/.test(l)) || last.find(l => /[1-9]\d*\s*개\s*(실패|틀림)|FAIL/.test(l)) || last[last.length - 1] || '멈춤';
+    unitFails.push(`${f}: ${why.trim().slice(0, 140)}`);
+    console.log(last.slice(-15).map(l => '    | ' + l).join('\n'));   // 실행 기록에서 바로 원인을 보게
   }
   console.log((r.status === 0 ? 'ok   ' : 'FAIL ') + f);
 }

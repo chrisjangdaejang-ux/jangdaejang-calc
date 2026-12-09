@@ -19,13 +19,12 @@
      켜는 날은 서버 설정 open(비공개 엔진 data/community/rules.json)도 함께 켜요. 대표 확인 전에는 켜지 않아요.
    PAID_OPEN: 유료 결제(모닝 브리핑 이용권·요금제 올리기·프리미엄 리포트) 열기. false 면 결제 버튼이 '유료 이용권은 곧 열려요'로 잠기고 무료 체험만 돼요.
      통신판매업 신고번호가 나온 뒤 서버 tools/agent-backend.gs 의 PAID_OPEN 과 함께 true 로 바꿔요(서버도 false 면 결제 요청을 거절해요).
-   PAY_REVIEW: 토스페이먼츠 심사용 테스트 결제창 보이기. true 이고 assets/pay.js 의 CLIENT_KEY 가 테스트 키(test_ck_…)일 때만
-     프리미엄 리포트 결제 화면에서 [결제하기]가 눌리고 토스 카드 결제창이 테스트 모드로 열려요(위에 '테스트 결제 · 실제 청구 없음' 띠).
-     서버에 주문을 만들지 않아 실제 판매·청구는 없어요. 실제 키(live_ck_…)로 바꾸면 이 값과 상관없이 PAID_OPEN 잠금을 따라요. 심사가 끝나면 false.
+   PAY_REVIEW: 결제 심사용 안내(리포트 맛보기·상품 카드에서 '결제는 곧 열려요' 대신 결제 화면으로 이어 주기). 예전 결제대행사 시험 결제창용이었고
+     2026-12-08 대표 결정(결제대행사 NHN KCP 하나)으로 false — NHN KCP 결제창을 연결한 뒤 KCP 심사에 필요하면 다시 켜요. 결제는 PAID_OPEN 잠금을 따라요.
    PARTNER_ENABLED: 동네 중개사 파트너(dongne/ — 동마다 3자리 제휴 중개사의 '우리 동네 한마디'를 브리핑 맨 아래에) 켜기. false 면 화면 어디에도 칸·링크가 없고
      dongne/ 는 '준비 중'만 보여요(검색 제외). 운영자 미리 보기: dongne/admin/ 에서 [이 기기에서 미리 보기 켜기](모닝 브리핑 운영자 모드 카카오 계정만).
      켜는 날은 서버 tools/agent-backend.gs 의 DONGNE_ENABLED 도 함께 true 로. 대표 확인 전에는 켜지 않아요.
-   BILLING_OPEN: 토스 자동결제(빌링 — 모닝 브리핑·동네 파트너 카드 등록·정기 결제) 안내 보이기. 토스 빌링 계약이 끝나기 전에는 false.
+   BILLING_OPEN: 자동결제(빌링 — 모닝 브리핑·동네 파트너 카드 등록·정기 결제) 안내 보이기. 결제대행사 NHN KCP 는 자동결제를 제공하지 않아 false 유지.
      켜는 날은 서버 tools/agent-backend.gs 의 BILLING_OPEN(그리고 PAID_OPEN)도 함께 true. false 면 약관·환불 정책의 자동 결제 조항(초안)이 숨어 있어요.
    COUNSEL_ENABLED: 고민 상담(counsel/ — 질문·전문가 답변·운영자 답변) 켜기. false 면 메뉴·링크·sitemap 어디에도 없고 counsel/ 은 '준비 중'만 보여요(검색 제외).
      운영자 미리 보기: counsel/admin/ 에서 [이 기기에서 미리 보기 켜기](모닝 브리핑 운영자 모드 카카오 계정만) + 주소에 ?preview=counsel.
@@ -35,6 +34,10 @@
    MOVE_ENABLED: 이사 견적 받기(move/ — 이사업체 제휴, 견적 요청 하나를 업체 최대 3곳에 연결) 켜기. true 가 아니면 화면 어디에도 [이사 견적 받기] 버튼·칸이 없고
      move/ 는 '준비 중'만 보여요(검색 제외). 운영자 미리 보기: move/admin/ 에서 [이 기기에서 미리 보기 켜기]. 켜는 날은 서버 tools/agent-backend.gs 의 MOVE_ENABLED 도 함께 true 로.
      포인트 충전은 PAID_OPEN 도 열려야 돼요. 대표 확인 전에는 켜지 않아요.
+   CHARGE_SALE_OPEN: 충전형 상품(전문가 하트 묶음 counsel/heart/ · 이사 파트너 포인트 move/partner/) 판매 화면 보이기. 대표 2026-12-08 14:09 '충전형 판매만 보류하고,
+     해당 서비스 자체의 유료 결제는 유지'로 false — 충전 단추·묶음 고르기만 숨기고, 이미 가진 하트·포인트 잔액·사용·환불·내역은 그대로 보여요.
+     그 대신 상담 제안·상담 요청 수락(각 3,900원)·이사 연락처 열람(규모별 기존 값)을 1건씩 카드 결제(assets/single-pay.js · pay/single/).
+     서버 tools/agent-backend.gs 의 CHARGE_SALE_OPEN 과 같은 값(서버도 false 면 충전 주문을 거절). 다시 파는 날은 대표 결정 뒤 둘 다 true.
    PROACTIVE_ENABLED: '집예보가 먼저 챙겨 드려요'(놓치면 손해 보는 기한·내 단지·내 동네 변화를 묻기 전에 알려 주는 기능) 켜기. false 면 첫 화면·달력·알림 센터의
      '집예보가 먼저 챙겨 드려요' 칸, 비과세 2년·일시적 2주택 날짜, 구역 단계 알림 버튼, '집예보가 기억하는 것'(my/memory/) 링크가 보이지 않고 alerts/ 소개 페이지는 '준비 중'(검색 제외).
      운영자 미리 보기: 주소 끝에 ?preview=pro 를 붙여 한 번 열면 그 기기에서만 보여요(?preview=off 로 끔). 켜는 날은 서버 tools/agent-backend.gs 의 PROACTIVE_ENABLED 도 함께 true 로.
@@ -111,7 +114,8 @@ window.JDJ_SITE = {
   LAB_ENABLED: true,
   BILLING_OPEN: false,
   PAID_OPEN: false,
-  PAY_REVIEW: true,
+  CHARGE_SALE_OPEN: false,
+  PAY_REVIEW: false,
   ADS_PROTO: false,
   LEADS_ENABLED: false,
   GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 3, freeMaxMonths: 24 }

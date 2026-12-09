@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" type="image/png" href="../../assets/icons/favicon-48.png">
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <title>결제 실패·취소 · 프리미엄 리포트 | 집예보</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
@@ -30,7 +30,7 @@
 <script src="../../assets/nw.js?v=1" defer></script>
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/pay.js?v=9"></script>
+<script src="../../assets/pay.js?v=12"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
 <body>
@@ -60,7 +60,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   const P = JDJ_PAY, esc = P.esc, $ = id => document.getElementById(id);
   const Q = new URLSearchParams(location.search);
   const code = Q.get('code') || '', msg = Q.get('message') || '', oid = Q.get('orderId') || '';
-  const cancel = code === 'PAY_PROCESS_CANCELED' || code === 'USER_CANCEL';
+  const cancel = /cancel/i.test(code);   // 이용자가 결제창을 닫음(결제대행사 응답 코드에 cancel 이 들어감)
   $('ft').textContent = cancel ? '결제를 취소했어요' : '결제가 완료되지 않았어요';
   $('fm').textContent = cancel ? '결제창에서 결제를 취소하셨어요. 금액은 청구되지 않았어요.' : (msg || '결제 중 문제가 생겼어요.');
   $('fk').innerHTML = (oid ? `<dt>주문번호</dt><dd>${esc(oid)}</dd>` : '') + (code ? `<dt>오류 코드</dt><dd>${esc(code)}</dd>` : '');

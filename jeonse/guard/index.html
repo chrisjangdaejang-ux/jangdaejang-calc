@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <script src="../../assets/pwa.js?v=4" defer></script>
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <title>내 전셋집 지킴이 — 로그인 회원은 무료로 등기 변동을 지켜봐요 | 집예보</title>
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/jeonse/guard/">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/jeonse/guard/">
@@ -22,10 +22,10 @@
 <script>window.JDJ_CONFIG = { tool:'guard', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/stat.js?v=8"></script>
-<script src="../../assets/config.js?v=17"></script>
+<script src="../../assets/config.js?v=21"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/guard-core.js?v=4"></script>
-<script src="../../assets/products.js?v=5"></script>
+<script src="../../assets/guard-core.js?v=5"></script>
+<script src="../../assets/products.js?v=7"></script>
 <script src="../../assets/auth.js?v=12"></script>
 <script src="../../assets/diag.js?v=1"></script>
 <script src="../../assets/reg-upload.js?v=1"></script>
@@ -224,16 +224,15 @@ async function startFree(){
   msg(j.err || '등록하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); sync();
 }
 /* 더 지킬 집 결제 */
-function loadPay(){ return new Promise((ok, no) => { if (window.JDJ_PAY) return ok(); const s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=9'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+function loadPay(){ return new Promise((ok, no) => { if (window.JDJ_PAY) return ok(); const s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=12'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 async function startPay(){
   try {
     const o = await post('guardOrder', { product: 'watch', s: G.sess(), items: item(), months: +$('months').value, end: $('end').value, email: $('mail').value.trim(), phone: $('phone').value.trim(), agree: true, v: G.V });
     if (!o.ok) { if (o.code === 'use_free') { await quota(); } throw new Error(o.err || '주문을 만들지 못했어요.'); }
     await loadPay();
-    const P = window.JDJ_PAY; await new Promise((ok, no) => { if (window.TossPayments) return ok(); const s = document.createElement('script'); s.src = P.SDK; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-    const pay = window.TossPayments(P.CLIENT_KEY).payment({ customerKey: window.TossPayments.ANONYMOUS || 'ANONYMOUS' }), back = location.origin + JB.SITE + 'jeonse/guard/my/';
-    await pay.requestPayment({ method: 'CARD', amount: { currency: 'KRW', value: o.amount }, orderId: o.orderId, orderName: o.orderName, successUrl: back + '?pay=watch', failUrl: back + '?pay=fail', customerEmail: $('mail').value.trim(), card: { flowMode: 'DEFAULT' } });
-  } catch (x) { busy = false; sync(); msg(x && x.code === 'USER_CANCEL' ? '결제를 취소했어요.' : (x && x.message) || '결제를 시작하지 못했어요.'); }
+    const back = location.origin + JB.SITE + 'jeonse/guard/my/';
+    await window.JDJ_PAY.open(o, { back: back + '?pay=watch', fail: back + '?pay=fail', email: $('mail').value.trim() });   // 결제대행사 NHN KCP 한 곳(assets/pay.js)
+  } catch (x) { busy = false; sync(); msg(x && x.code === 'user_cancel' ? '결제를 취소했어요.' : (x && x.message) || '결제를 시작하지 못했어요.'); }
 }
 $('payBtn').onclick = () => {
   if ($('payBtn').disabled) return;

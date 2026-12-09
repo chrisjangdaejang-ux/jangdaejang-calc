@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" type="image/png" href="../../assets/icons/favicon-48.png">
-<script src="../../assets/biz.js?v=3" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
 <title>프리미엄 리포트 | 집예보</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
@@ -31,9 +31,9 @@
 <script src="../../assets/nw.js?v=1" defer></script>
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/config.js?v=17"></script>
+<script src="../../assets/config.js?v=21"></script>
 <script src="../../assets/auth.js?v=12"></script>
-<script src="../../assets/pay.js?v=9"></script>
+<script src="../../assets/pay.js?v=12"></script>
 <script src="../../assets/mine-core.js?v=25"></script>
 <script src="../../assets/price-sheet.js?v=28"></script>
 <script src="../../assets/plain-words.js?v=21"></script>
@@ -53,7 +53,7 @@
 <script src="../../chungyak/cy-engine.js?v=8"></script>
 <script src="../../assets/sale-status.js?v=1"></script>
 <script src="../../assets/cy-plan.js?v=4"></script>
-<script src="../../assets/products.js?v=5"></script>
+<script src="../../assets/products.js?v=7"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
 <body>
@@ -82,7 +82,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
         <div class="msg info">환불 요청 상태: <b>${esc(s.refund)}</b><br>영업일 기준 3일 이내에 처리해 드려요. 결제 수단으로 환불되며, 카드사 사정에 따라 반영까지 며칠 더 걸릴 수 있어요.</div></section>`;
       return;
     }
-    if (s.expired) return errBox('열람 기간(결제일부터 1년)이 지났어요.');
+    if (s.expired) return errBox('열람 기간(' + (s.expires ? esc(s.expires) + '까지' : '결제일부터 90일') + ')이 지났어요. PDF로 저장해 두신 파일은 계속 보실 수 있어요.');
     box.innerHTML = `<h1>리포트를 열기 전에 확인해 주세요</h1>
       <section class="card2">${kv(s)}</section>
       ${s.refundable
@@ -94,7 +94,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
         <div class="btnrow"><button type="button" class="btn2 blue" id="openBtn">확인했어요 · 리포트 열기</button></div>
       </section>
       <section class="card2"><h2>환불 요청</h2>
-        <p style="margin:0;font-size:14.5px;color:var(--sub)">요청을 남기면 운영자가 확인 후 토스페이먼츠를 통해 결제를 취소해 드려요(영업일 3일 이내). 자동으로 바로 취소되지는 않아요.</p>
+        <p style="margin:0;font-size:14.5px;color:var(--sub)">요청을 남기면 운영자가 확인 후 결제대행사(NHN KCP)를 통해 결제를 취소해 드려요(영업일 3일 이내). 자동으로 바로 취소되지는 않아요.</p>
         <div class="pfield"><label for="rsn">사유 (선택)</label><select id="rsn"><option>단순 변심</option><option>잘못 결제함(상품·단지 선택 실수)</option><option>리포트가 열리지 않음(오류)</option><option>기타</option></select></div>
         <button type="button" class="btn2 warn" id="refBtn" style="width:100%">환불 요청하기</button>
         <div class="msg" id="rMsg" role="alert"></div>

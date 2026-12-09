@@ -14,18 +14,18 @@
 <!-- 동네 중개사 파트너 소개·신청 — assets/config.js PARTNER_ENABLED 가 false 면 '준비 중'만 보여요(운영자 미리 보기 제외). 검색 제외(noindex) -->
 <script>window.JDJ_CONFIG = { tool:'dongne', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../assets/pwa.js?v=4" defer></script>
-<script src="../assets/biz.js?v=3" defer></script>
+<script src="../assets/biz.js?v=4" defer></script>
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/agents.js"></script>
-<script src="../assets/config.js?v=17"></script>
+<script src="../assets/config.js?v=21"></script>
 <script src="../assets/auth.js?v=12"></script>
 <script src="../assets/savefb.js?v=1"></script>
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/dongne-core.js?v=2"></script>
-<script src="../assets/billing.js?v=1"></script>
+<script src="../assets/billing.js?v=2"></script>
 <script src="../assets/dongne.js?v=2"></script>
-<script src="../assets/products.js?v=5"></script>
+<script src="../assets/products.js?v=7"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -110,21 +110,21 @@ label.l small{font-weight:500;color:var(--sub2)}
     var bt = C.dpBundleText ? C.dpBundleText() : '', md = function (y) { var d = String(y).split('-'); return (+d[1]) + '월 ' + (+d[2]) + '일'; };
     var plus = cfg.bundleOk ? (cfg.bundleUntil ? md(cfg.bundleUntil) + '까지 가입하면 중개사 플러스 포함' : '지금 가입하면 중개사 플러스 포함') : '';
     return pv + '<h1>우리 동네 소식을 아침 브리핑에 전하는 중개사</h1>'
-      + '<p class="lead"><b>월 ' + won(R.base) + '에 우리 동네 구독자 홍보' + (cfg.bundleOk ? ' + 중개사 플러스 도구 전부' : '') + '</b><br>' + esc(SITE) + ' 모닝 브리핑을 받는 우리 동네 구독자에게, 사무소 이름과 함께 짧은 동네 소식을 보여 드려요. 한 동에 ' + R.slots + '곳까지만 받아요.</p>'
+      + '<p class="lead"><b>30일 ' + won(R.base) + '에 우리 동네 구독자 홍보' + (cfg.bundleOk ? ' + 중개사 플러스 도구 전부' : '') + '</b><br>' + esc(SITE) + ' 모닝 브리핑을 받는 우리 동네 구독자에게, 사무소 이름과 함께 짧은 동네 소식을 보여 드려요. 한 동에 ' + R.slots + '곳까지만 받아요.</p>'
       + (plus ? '<p class="plusline">' + esc(plus) + '<small>내 손님 브리핑 10명 · 주간 시장 리포트 · 매물 설명서 · 블로그·인스타 글 · 받는 지역 20곳. 파트너를 이어 가는 동안 계속 써요.</small></p>' : '')
       + '<ol class="how"><li><b>신청하면 바로 확인</b><span>중개사무소 등록번호를 공공 자료로 확인해요. 보통 바로 승인돼요. 확인이 필요하면 2영업일 안에 알려 드려요.</span></li>'
       + '<li><b>오늘의 한마디</b><span>하루 한 번, 거래 분위기·전세·재건축·학군·교통 중에 골라 200자 안으로 써요. 밤 10시 전에 쓰면 다음 날 아침 브리핑에 실리고, 자주 쓸수록 크게 소개되는 날이 많아져요.</span></li>'
       + '<li><b>동네 구독자에게 노출</b><span>광고성 정보 받기에 동의한 구독자의 브리핑 맨 아래 \'우리 동네 중개사 한마디 (제휴)\' 칸에 보여요.</span></li></ol>'
       + '<section class="price" aria-label="요금"><h2>요금</h2><table>'
-      + '<tr><td>첫 달</td><td>무료</td></tr>'
-      + '<tr><td>월간 · 사무소 동 + 가까운 동 2곳(모두 3개 동)</td><td>월 ' + won(R.base) + '</td></tr>'
-      + '<tr><td>동 하나 더(최대 ' + R.max + '개 동)</td><td>월 ' + won(R.extra) + '</td></tr>'
-      + (cfg.listingTier ? '<tr><td>일반 등록 · \'이 동네 중개사\' 목록(자리 제한 없음, 한마디·플러스 없음)</td><td>월 ' + won(R.listingPrice) + '</td></tr>' : '') + '</table>'
-      + '<p>한 번에 결제하는 기간은 한 달(최대 90일 안)이에요. 연간 같은 긴 선결제 요금제는 없어요.</p>'
-      + '<p>가입할 때 카드를 등록하고(0원 인증), 둘째 달부터 자동으로 결제돼요. 결제 7일 전에 메일로 알려 드리고, 해지는 버튼 하나로 바로 돼요. 해지해도 그달 말까지는 보여요.</p>'
-      + '<p><b>창립 파트너</b>(문을 연 날부터 3개월 안에 신청): 구독을 이어 가는 동안 \'창립 파트너\' 표시, 같은 동 안에서 먼저 보이기, 추가 동 20% 할인. 해지하거나 결제가 끊긴 지 30일이 지나면 혜택이 사라지고 다시 가입해도 돌려받지 못해요.</p>'
+      + '<tr><td>첫 30일</td><td>무료</td></tr>'
+      + '<tr><td>30일 이용권 · 사무소 동 + 가까운 동 2곳(모두 3개 동)</td><td>' + won(R.base) + '</td></tr>'
+      + '<tr><td>동 하나 더(최대 ' + R.max + '개 동)</td><td>30일 ' + won(R.extra) + '</td></tr>'
+      + (cfg.listingTier ? '<tr><td>일반 등록 · \'이 동네 중개사\' 목록(자리 제한 없음, 한마디·플러스 없음)</td><td>30일 ' + won(R.listingPrice) + '</td></tr>' : '') + '</table>'
+      + '<p>30일 이용권을 한 번에 결제해요(한 번에 최대 90일). 자동 결제(정기 결제)는 없고, 이용권이 끝나면 내 파트너 화면에서 직접 다시 결제해요.</p>'
+      + (cfg.billing ? '<p>가입할 때 카드를 등록하고(0원 인증), 둘째 달부터 자동으로 결제돼요. 결제 7일 전에 메일로 알려 드리고, 해지는 버튼 하나로 바로 돼요. 해지해도 그달 말까지는 보여요.</p>' : '')   // #86: 자동 결제는 아직 열리지 않아(BILLING_OPEN=false) 열린 뒤에만 안내
+      + '<p><b>창립 파트너</b>(문을 연 날부터 3개월 안에 신청): 이용을 이어 가는 동안 \'창립 파트너\' 표시, 같은 동 안에서 먼저 보이기, 추가 동 20% 할인. 해지하거나 이용권이 끝난 지 30일이 지나면 혜택이 사라지고 다시 가입해도 돌려받지 못해요.</p>'
       + (bt ? '<p>' + esc(bt) + '</p>' : '')
-      + (cfg.billing ? '' : '<p class="trial">지금은 시범 운영이에요. 카드 등록 없이 무료로 시작하고(사무소 동 포함 ' + R.incl + '개 동까지), 정식 결제가 열리면 미리 알려 드려요. 그때 카드를 등록하고 따로 동의한 경우에만 결제돼요.</p>')
+      + (cfg.billing ? '' : '<p class="trial">지금은 시범 운영이에요. 카드 등록 없이 무료로 시작하고(사무소 동 포함 ' + R.incl + '개 동까지), 정식 결제가 열리면 미리 알려 드려요. 그때 이용권을 직접 결제한 경우에만 유료로 이어져요(자동 결제 없음).</p>')
       + '</section>'
       + '<p class="hint" style="margin:-6px 0 18px">한 동에 ' + R.slots + '자리예요. 먼저 신청한 순서로 받고, 자리가 차면 대기 순서대로 자리가 날 때 메일로 알려 드려요. 가맹점·대리점이 아니고, 간판·상표는 쓸 수 없어요(온라인 \'동네 파트너\' 표시만). <a href="' + DP.link('dongne/terms/') + '">동네 파트너 약관 보기</a></p>';
   }
@@ -289,7 +289,7 @@ label.l small{font-weight:500;color:var(--sub2)}
       var body; try { body = collect(); } catch (e) { JDJ_SAVEFB.err(go, e.message, { msg: 'msg' }); return; }
       JDJ_SAVEFB.busy(go, '확인하는 중…');
       DP.post(body).then(function (j) {
-        if (j.ck) return DP.cardAuth(j.ck, st.cfg.clientKey, 'dongne/my/').catch(function (e) { location.href = DP.link('dongne/my/'); throw e; });   // 정식 결제: 토스 카드 인증 창(0원) → 내 파트너 화면에서 등록 마무리
+        if (j.ck) return DP.cardAuth(j.ck, st.cfg.clientKey, 'dongne/my/').catch(function (e) { location.href = DP.link('dongne/my/'); throw e; });   // 정식 자동 결제(BILLING_OPEN=false — 결제대행사 NHN KCP 는 자동결제 미제공): 카드 등록 창은 열리지 않고 안내만
         var got = (j.got || []).map(function (k) { return k.slice(6); }), wt = (j.wait || []).map(function (k) { return k.slice(6); });
         document.getElementById('formBox').outerHTML = '<div class="ok" role="status"><b>' + (j.auto ? '승인됐어요' : '신청을 받았어요') + '</b><br>'
           + (j.auto ? (j.listing ? '공공 자료로 바로 확인됐어요. 브리핑의 \'이 동네 중개사\' 목록에 보여요.' : '공공 자료로 바로 확인됐어요. 이제 오늘의 우리 동네 한마디를 쓸 수 있어요.') : '확인이 필요해서 2영업일 안에 결과를 메일로 알려 드려요.')

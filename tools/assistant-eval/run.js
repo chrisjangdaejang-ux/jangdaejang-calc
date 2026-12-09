@@ -36,6 +36,10 @@ try { globalThis.JDJ_GBUDGET = require('../../assets/guide-budget.js'); } catch 
 try { globalThis.JDJ_GREDEV = require('../../assets/guide-redev.js'); } catch (e) { /* 재개발 시나리오 질문만 */ }
 
 const TODAY = '2026-12-05';
+/* 조건으로 집 찾기(engine #168): 법정동 사전 + 공개 자료 일부 */
+const HQ = (() => { try { const H = require('../../assets/home-query.js'); H.setDict(JSON.parse(read('assets/bjd.json'))); return H; } catch (e) { return null; } })();
+const HQF = (() => { try { return JSON.parse(read('tools/fixtures/home-query.json')); } catch (e) { return null; } })();
+const HQE = { today: TODAY, toYm: HQF ? HQF.to : '', asOf: '국토교통부 실거래 2026년 11월 신고분까지', load: async gu => HQF && HQF.gu[gu] ? Object.assign({ gu }, HQF.gu[gu]) : null };
 /* 화면 guide.js 가 긴 시세 질문도 단지부터 찾는지(2026-12-05 이후) — 예전 코드로 '고치기 전' 점수를 잴 때도 같은 실행기를 쓰려고 파일을 보고 정해요 */
 const GUIDE_PRICEQ = /const priceQ = /.test(read('assets/guide.js')), GUIDE_FUZZY = /fuzzyFind/.test(read('assets/guide.js')), GUIDE_GIFTEXP = /ST\.expSaid/.test(read('assets/guide.js'));
 const FX = JSON.parse(read('tools/fixtures/assistant-hybrid.json'));
@@ -82,7 +86,9 @@ function linksOfObj(v, out) {
 /** 대화 한 번(첫 문장 + 이어지는 문장들) → 답 기록 { route, text, asks, links, src, asOf, tools, turns } */
 /* 카드 이어 묻기(cases-card.json — 대표 휴대폰 12/8): 문항의 log(비서가 먼저 보낸 소식 카드) 뒤 이어 묻는 말을 화면과 같은 순서로(guide.js ctxAnswer — 맨 먼저) assets/asst-card.js 로.
    자료: tools/fixtures/card-ctx.json(jangdaejang-data 2026-12-08 도봉구 실제 출력 일부) */
-const ACARD = require('../../assets/asst-card.js'), FCORE = require('../../assets/future-core.js');
+const ACARD = require('../../assets/asst-card.js'), FCORE = require('../../assets/future-core.js'), ATOP = require('../../assets/asst-topics.js');
+/* 단지 전세(asst-topics danjiRent): 공개 data/rent 대신 tools/fixtures/rent-danji.json(jangdaejang-data 2026-12-08 송파구 잠실엘스 줄) */
+const RENTE = (() => { try { const RF = JSON.parse(read('tools/fixtures/rent-danji.json')); return { loadRent: async c => RF[c] || null, jeonse: ACARD.jeonse }; } catch (e) { return null; } })();
 const CARDE = (() => { try {
   const F = JSON.parse(read('tools/fixtures/card-ctx.json'));
   return { today: F.today, rate: F.rate, RSTAT, FC: FCORE, sggName: c => c === '11320' ? '도봉구' : '', danjiHref: TL.danjiHref,
@@ -94,29 +100,55 @@ async function converse(texts, E, cardLog) {
   const CLOG = cardLog && CARDE ? cardLog.map((am, i) => ({ who: 'bot', am, id: 'p:c' + i, at: Date.now() - 60000 + i })) : null;
   const HY = HYB.create({ gw: LLM.create({ on: true, provider: 'mock' }), E, live: () => false });
   let hst = null, ST = null;
-  const rec = { route: '', routes: [], text: '', asks: [], links: [], src: 0, asOf: 0, tools: [], cards: 0, askN: 0 };   // askN = 화면에 실제로 보인 되묻기 말풍선 수(이유 줄 검사용)
+  const rec = { route: '', routes: [], text: '', asks: [], links: [], src: 0, asOf: 0, tools: [], cards: 0, askN: 0, quick: 0, per: [], log: CLOG ? CLOG.slice() : [] };
+  /* 연속 상담 채점(journey.js, engine #239): 발화마다 시작 위치·되묻기·단추·링크 수, 화면 대화 줄(log — 실제 AI 요청의 최근 대화 turnsOf 재료) */
+  const bm = (o) => rec.log.push(Object.assign({ who: 'bot', at: Date.now() }, o));   // askN = 화면에 실제로 보인 되묻기 말풍선 수(이유 줄 검사용)
   const push = (s) => { rec.text += (rec.text ? '\n' : '') + s; };
   for (let i = 0; i < texts.length; i++) {
-    const t = texts[i];
+    let t = texts[i];
+    rec.per.push({ t, start: rec.text.length, r0: rec.routes.length, l0: rec.links.length, a0: rec.askN, q0: rec.quick, s0: rec.src, k0: rec.asks.length, m0: rec.log.length + 1 });
+    rec.log.push({ who: 'me', t, at: Date.now() });
+    /* ⓪-a 가리키는 말 풀기(화면 guide.js 와 같은 순서 — 맨 먼저, assets/asst-topics.js rewrite): '그거·그 집·이렇게' → 방금 대화의 대상, '아니 ○○ 말한 거야' → ○○로 바꾸기 */
+    { const RW = ATOP.rewrite(t, rec.log.slice(0, -1)); if (RW) { if (RW.sw) { rec.log[rec.log.length - 1].subj = RW.subj; push(RW.say); bm({ t: RW.say }); rec.tp = null; } t = RW.t; } }
+    /* ⓪-h 조건으로 집 찾기(engine #168 — 화면 guide.js 와 같은 순서: 가리키는 말 풀기 다음, 맨 먼저): assets/home-query.js — 지역(법정동 사전)·주택 종류 OR·방·욕실·주차·준공·재건축 제외·특화,
+       대화에서 더한 조건 쌓기·고치기·풀기, 조건별 맞음·안 맞음·확인 못 함(방 개수 미확인)으로 나눠 답. 자료: tools/fixtures/home-query.json(jangdaejang-data 실제 출력 일부) */
+    if (HQ && (ST && !ST.done && ST.asked ? HQ.detect(t) : true)) {   // 길잡이가 묻는 중이면 그 답이 먼저(새 집 찾기 문장일 때만 — 화면과 같음)
+      const HR = await HQ.turn(t, HQ.alive(rec.hq) ? rec.hq : null, HQE);
+      rec.hq = HR.S;
+      if (HR.handled) {
+        if (ST && !ST.done && ST.asked) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); }
+        ST = null; rec.routes.push('hq'); if (!rec.route) rec.route = 'hq';
+        HR.msgs.forEach(m => { const h = m.hy || {}; push(String(m.t || h.t || '').replace(/\*\*/g, '') + (h.why ? ' ' + h.why : '')); if (h.tbl) push((h.tbl.cap ? h.tbl.cap + ': ' : '') + h.tbl.rows.map(r => r.join(' ')).join(' / ')); if (h.kind === 'ask') { rec.askN++; rec.asks.push(HR.S && HR.S.asked || 'any'); } if ((h.quick || []).length) rec.quick++; (h.links || []).forEach(l => rec.links.push(l.href)); if ((h.src || []).length) rec.src++; if ((h.asOf || []).length) rec.asOf++; if (h.tbl) rec.cards++; bm({ hy: h }); });
+        rec.tools.push('home_query'); rec.tp = null;
+        continue;
+      }
+    }
+    /* ⓪-b 길잡이가 묻는 중에 새 질문(화면 guide.js pauseFlow 와 같은 조건 + 주제 카드 말): 흐름을 잠시 두고 새 질문으로 */
+    if (ST && !ST.done && ST.asked && G.chatTry) {
+      const TR = G.chatTry(ST, t, D, ctx);
+      if ((ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) || (!TR.fit && !(TR.r && TR.r.switched) && (G.ownQ(t) || ATOP.topicOf(t)))) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); ST = null; }
+    }
     /* ⓪-0 방금 보낸 소식 카드 이어 묻기 */
-    if (CLOG && (!ST || ST.done)) {
+    if (CLOG && (!ST || ST.done) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) }))) {   // 화면 guide.js 와 같게 — 상담 중 정정은 소식 카드보다 그 상담으로(engine #248)
       const prev = CLOG.slice(); CLOG.push({ who: 'me', t, at: Date.now() });
       const CA = await ACARD.answer(t, prev, CARDE);
       if (CA && CA.msgs) {
         rec.routes.push('card'); if (!rec.route) rec.route = 'card';
-        CA.msgs.forEach(m => { const h = m.hy; push(String(h.t || '').replace(/\*\*/g, '')); if (h.tbl) push(h.tbl.rows.map(r => r.join(' ')).join(' / ')); (h.asOf || []).forEach(x => push('기준 ' + x)); if ((h.src || []).length) { rec.src++; push('출처: ' + h.src.map(x => x.t).join(' · ')); } if ((h.asOf || []).length) rec.asOf++; (h.links || []).forEach(l => rec.links.push(l.href)); rec.cards++; CLOG.push(Object.assign({ at: Date.now() }, m)); });
+        CA.msgs.forEach(m => { const h = m.hy; push(String(h.t || '').replace(/\*\*/g, '')); if (h.tbl) push(h.tbl.rows.map(r => r.join(' ')).join(' / ')); (h.asOf || []).forEach(x => push('기준 ' + x)); if ((h.src || []).length) { rec.src++; push('출처: ' + h.src.map(x => x.t).join(' · ')); } if ((h.asOf || []).length) rec.asOf++; (h.links || []).forEach(l => rec.links.push(l.href)); rec.cards++; CLOG.push(Object.assign({ at: Date.now() }, m)); bm({ hy: h }); if ((h.quick || []).length) rec.quick++; });
         rec.tools.push('card_' + CA.intent);
         continue;
       }
     }
     /* ⓪ 개념 질문·틀린 전제 안내 카드(화면 guide.js 와 같은 순서 — 혼합 경로보다 먼저, 길잡이가 묻는 중이 아닐 때) */
-    if ((!ST || ST.done) && !(hst && hst.need && hst.need.length) && G.infoAnswer) {
+    if ((!ST || ST.done) && !(hst && hst.need && hst.need.length) && G.infoAnswer && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) }))) {
       const IA = G.infoAnswer(t);
       if (IA) {
         rec.routes.push(IA.sc || 'info'); if (!rec.route) rec.route = rec.routes[0];
         push(textOf({ head: IA.head, nums: IA.nums, ex: IA.ex, warn: IA.warn }).join(' '));
-        const x = (IA.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; push(`${x ? '출처: ' + x.nm : ''}${IA.asOf ? ' · ' + IA.asOf : ''}`); if (x) rec.src++; if (IA.asOf) rec.asOf++; rec.cards++;
-        if (!IA.cont) { if (IA.ask) { push(IA.ask.t + (IA.ask.why ? ' ' + IA.ask.why : '')); rec.asks.push(IA.ask.key, 'any'); rec.askN++; } ST = null; continue; }
+        const x = (IA.src || []).map(k => SC.src && SC.src[k]).filter(Boolean)[0]; push(`${x ? '출처: ' + x.nm : ''}${IA.asOf ? ' · ' + IA.asOf : ''}`); if (x) rec.src++; if (IA.asOf) rec.asOf++; rec.cards++; bm({ card: { head: IA.head } });
+        { const s0i = IA.src && IA.src[0] && SC.src && SC.src[IA.src[0]]; if (s0i && /^https?:/.test(s0i.url || '')) rec.links.push(s0i.url); }   // 화면: 카드 아래 [공식 안내 보기]
+        if (!IA.cont && IA.sc && SC.sc.some(x => x.id === IA.sc)) rec.quick++;   // 화면: [○○ — 계산해 보기] 단추
+        if (!IA.cont) { if (IA.ask) { push(IA.ask.t + (IA.ask.why ? ' ' + IA.ask.why : '')); rec.asks.push(IA.ask.key, 'any'); rec.askN++; bm({ t: IA.ask.t }); if ((IA.ask.quick || []).length) rec.quick++; } ST = null; continue; }
         rec.routes.pop(); rec.route = rec.routes[0] || '';   // 바로잡은 뒤 계산을 이어서 — 고른 고민은 계산 쪽
       }
     }
@@ -126,12 +158,12 @@ async function converse(texts, E, cardLog) {
       rec.rsPend = '';
       if ((!ST || ST.done) && !AVOL.detect(t) && RSTAT.topicOf(rsQ)) {
         const RA = await RSTAT.answer(rsQ, { G, ctx });
-        if (RA && RA.ask) { rec.routes.push('region_stats'); if (!rec.route) rec.route = 'region_stats'; push(RA.ask.t + ' ' + RA.ask.why); rec.asks.push('region'); rec.askN++; rec.rsPend = rsQ; ST = null; continue; }
+        if (RA && RA.ask) { rec.routes.push('region_stats'); if (!rec.route) rec.route = 'region_stats'; push(RA.ask.t + ' ' + RA.ask.why); rec.asks.push('region'); rec.askN++; bm({ t: RA.ask.t }); if ((RA.ask.quick || []).length) rec.quick++; rec.rsPend = rsQ; ST = null; continue; }
         if (RA && RA.card) {
           rec.routes.push('region_stats'); if (!rec.route) rec.route = 'region_stats';
           push(textOf({ head: RA.card.head, ex: RA.card.ex, nums: RA.card.nums }).join(' ')); push(RA.card.asOf || '');
           if (RA.r && RA.r.ok) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('region_stats'); }
-          (RA.links || []).forEach(l => rec.links.push(l.href));
+          (RA.links || []).forEach(l => rec.links.push(l.href)); bm({ card: { head: RA.card.head } });
           ST = null; continue;
         }
       }
@@ -141,12 +173,12 @@ async function converse(texts, E, cardLog) {
     rec.volPend = '';
     if ((!ST || ST.done) && AVOL.detect(volQ)) {
       const VA = await AVOL.answer(volQ, { G, ctx, VOL });
-      if (VA && VA.ask) { rec.routes.push('volume'); if (!rec.route) rec.route = 'volume'; push(VA.ask.t + ' ' + VA.ask.why); rec.asks.push('region'); rec.askN++; rec.volPend = volQ; ST = null; continue; }
+      if (VA && VA.ask) { rec.routes.push('volume'); if (!rec.route) rec.route = 'volume'; push(VA.ask.t + ' ' + VA.ask.why); rec.asks.push('region'); rec.askN++; bm({ t: VA.ask.t }); if ((VA.ask.quick || []).length) rec.quick++; rec.volPend = volQ; ST = null; continue; }
       if (VA && VA.card) {
         rec.routes.push('volume'); if (!rec.route) rec.route = 'volume';
         push(textOf({ head: VA.card.head, ex: VA.card.ex, nums: VA.card.nums, ex2: VA.card.ex2 }).join(' ')); push(VA.card.asOf || '');
         if (VA.r && VA.r.ok) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('trade_volume'); }
-        (VA.links || []).forEach(l => rec.links.push(l.href));
+        (VA.links || []).forEach(l => rec.links.push(l.href)); bm({ card: { head: VA.card.head } });
         ST = null; continue;
       }
     }
@@ -156,12 +188,12 @@ async function converse(texts, E, cardLog) {
       rec.snPend = '';
       if ((!ST || ST.done) && STN && STN.detect(snQ)) {
         const SA = await STN.answer(snQ, STNE);
-        if (SA && SA.ask) { rec.routes.push('station'); if (!rec.route) rec.route = 'station'; push(SA.ask.t + ' ' + SA.ask.why); rec.asks.push('danji'); rec.askN++; rec.snPend = '1'; ST = null; continue; }
+        if (SA && SA.ask) { rec.routes.push('station'); if (!rec.route) rec.route = 'station'; push(SA.ask.t + ' ' + SA.ask.why); rec.asks.push('danji'); rec.askN++; bm({ t: SA.ask.t }); rec.snPend = '1'; ST = null; continue; }
         if (SA && SA.card) {
           rec.routes.push('station'); if (!rec.route) rec.route = 'station';
           push(textOf({ head: SA.card.head, ex: SA.card.ex, nums: SA.card.nums }).join(' ')); push(SA.card.asOf || ''); push('출처: ' + STN.SRC.t);
           if (SA.list && SA.list.length) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('near_station'); }
-          (SA.links || []).forEach(l => rec.links.push(l.href));
+          (SA.links || []).forEach(l => rec.links.push(l.href)); bm({ card: { head: SA.card.head } });
           ST = null; continue;
         }
       }
@@ -173,14 +205,36 @@ async function converse(texts, E, cardLog) {
       if ((!ST || ST.done) && ALIFE.topicOf(lfQ)) {
         const E0 = envOf();
         const LA = await ALIFE.answer(lfQ, { G, ctx, A: AC, findDanji: E0.findDanji });
-        if (LA && LA.ask) { rec.routes.push('life'); if (!rec.route) rec.route = 'life'; push(LA.ask.t + ' ' + LA.ask.why); rec.asks.push(LA.ask.key); rec.askN++; rec.lfPend = LA.ask.key === 'pick' ? '' : lfQ; ST = null; continue; }
+        if (LA && LA.ask) { rec.routes.push('life'); if (!rec.route) rec.route = 'life'; push(LA.ask.t + ' ' + LA.ask.why); rec.asks.push(LA.ask.key); rec.askN++; bm({ t: LA.ask.t }); if ((LA.ask.quick || []).length) rec.quick++; rec.lfPend = LA.ask.key === 'pick' ? '' : lfQ; ST = null; continue; }
         if (LA && LA.card) {
           rec.routes.push('life'); if (!rec.route) rec.route = 'life';
           push(textOf({ head: LA.card.head, ex: LA.card.ex, nums: LA.card.nums, ex2: LA.card.ex2 }).join(' ')); push(LA.card.asOf || '');
           if (LA.card.asOf) { rec.src++; rec.asOf++; rec.cards++; rec.tools.push('life_' + LA.topic); }
-          (LA.links || []).forEach(l => rec.links.push(l.href));
+          (LA.links || []).forEach(l => rec.links.push(l.href)); bm({ card: { head: LA.card.head } });
           ST = null; continue;
         }
+      }
+    }
+    /* ⓪-4 여러 채 정리 순서를 묻는 중 집 한 채 문장 → 받아 두고 두 채면 계산(화면 guide.js 와 같은 순서 — guide-core houseIn, #239 J05) */
+    if ((!ST || ST.done) && G.houseIn) {
+      const HI = G.houseIn(t, ctx, rec.lastSc || null, rec.tp || null, TODAY);
+      if (HI && HI.ask) { rec.routes.push('house_in'); if (!rec.route) rec.route = 'house_in'; push(HI.ask.t + (HI.ask.why ? ' ' + HI.ask.why : '')); rec.askN++; rec.asks.push('mlist'); bm({ t: HI.ask.t }); continue; }
+      if (HI && HI.fix) { push(HI.fix); bm({ t: HI.fix }); }
+      if (HI) { ST = HI.st; ST._hin = 1; rec.tp = null; rec.routes.push('house_in'); if (!rec.route) rec.route = 'house_in'; }
+    }
+    /* ⓪-5 이어지는 상담 주제 카드(화면 guide.js 와 같은 순서 — 생활 다음, 혼합 경로보다 먼저): assets/asst-topics.js — 분양 카드+현금·전월세 이자·상가·건물·땅·분담금·재개발 권리·은퇴·공급·실거래 신고/취소·비교 리포트, 앞 조건 이어 받기 */
+    if (!ST || ST.done) {
+      const r0 = G.classify(t, D, ctx);
+      const TA = (await ATOP.danjiRent(t, rec.log.slice(0, -1), RENTE)) || ATOP.answer(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1), dataAt: FX.cut, ruleScore: r0.top ? r0.top.score : 0 });
+      if (TA) {
+        rec.routes.push('topic:' + TA.topic); if (!rec.route) rec.route = rec.routes[0];
+        if (TA.say) { push(TA.say); bm({ t: TA.say }); }
+        if (TA.card) { const c = TA.card; push(textOf({ head: c.head, ex: c.ex, nums: c.nums, ex2: c.ex2 }).join(' ')); if (c.asOf) { push(c.asOf); rec.asOf++; if (/(근거|출처|기준)/.test(c.asOf)) rec.src++; } rec.cards++; bm({ card: { head: c.head } }); }
+        (TA.links || []).forEach(l => rec.links.push(l.href));
+        if (TA.ask) { push(TA.ask.t + ' ' + TA.ask.why); rec.askN++; rec.asks.push('any'); if ((TA.ask.quick || []).length) rec.quick++; bm({ t: TA.ask.t }); }
+        else if (TA.next || (TA.quick || []).length) { if (TA.next) push(TA.next); if ((TA.quick || []).length) rec.quick++; bm({ t: TA.next || '' }); }
+        rec.tools.push('topic_' + TA.topic); rec.tp = TA.pend; ST = null;
+        continue;
       }
     }
     /* ① 혼합 경로(첫 문장 또는 혼합 상담이 이어지는 중) */
@@ -191,7 +245,7 @@ async function converse(texts, E, cardLog) {
       if (H && H.msgs && H.msgs.length) {
         hst = H.hst; const route = 'hy:' + (hst && hst.goal || '?');
         rec.routes.push(route); rec.route = rec.routes[0];
-        H.msgs.forEach(m => { push(textOf(m.hy).join(' ')); if (m.hy && m.hy.kind === 'ask') rec.askN++; linksOfObj(m.hy).forEach(h => rec.links.push(h)); if (m.hy && m.hy.src && m.hy.src.length) rec.src++; if (m.hy && m.hy.asOf && m.hy.asOf.length) rec.asOf++; if (m.hy && m.hy.kind === 'card') rec.cards++; });
+        H.msgs.forEach(m => { push(textOf(m.hy).join(' ')); if (m.hy && m.hy.kind === 'ask') rec.askN++; linksOfObj(m.hy).forEach(h => rec.links.push(h)); if (m.hy && m.hy.src && m.hy.src.length) rec.src++; if (m.hy && m.hy.asOf && m.hy.asOf.length) rec.asOf++; if (m.hy && m.hy.kind === 'card') rec.cards++; if (m.hy) { bm({ hy: m.hy }); if ((m.hy.quick || []).length) rec.quick++; } });
         (hst && hst.need || []).forEach(k => rec.asks.push(k));
         if (H.trace && H.trace.log) H.trace.log.forEach(l => rec.tools.push(l.tool));
         Object.keys((H.trace && H.trace.vals) || {}).forEach(() => {});
@@ -200,8 +254,10 @@ async function converse(texts, E, cardLog) {
     }
     /* ② 규칙 길잡이 */
     const mem = { m: {}, from: {} };
-    if (ST && !ST.done && ST.asked) {
+    if (ST && ST._hin) delete ST._hin;   // 집 한 채를 받아 바로 계산(⓪-4)
+    else if (ST && !ST.done && ST.asked) {
       const r = G.chatAnswer(ST, t, D, ctx);
+      if (r.ok && G.heard) ST._heard = G.heard(t, ctx);   // 화면 guide.js 와 같게 — 알아들은 조건 한 줄
       if (r.switched) ST = G.chatStart(t, D, ctx, mem);
     } else {
       const s0 = G.chatStart(t, D, ctx, mem);
@@ -216,13 +272,13 @@ async function converse(texts, E, cardLog) {
           if (GUIDE_FUZZY && (!picks.length || (pr.skipped || []).length) && AC.fuzzy) {
             const fz = AC.fuzzy(GR, t);
             if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; push(`이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`); }
-            else if (!picks.length && fz && fz.cands && fz.cands.length) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('혹시 이 단지인가요? ' + fz.cands.slice(0, 3).map(d => d.apt).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; ST = null; fzDone = true; }
+            else if (!picks.length && fz && fz.cands && fz.cands.length) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('혹시 이 단지인가요? ' + fz.cands.slice(0, 3).map(d => d.apt).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; rec.quick++; bm({ t: '혹시 이 단지인가요?' }); ST = null; fzDone = true; }
           }
           if (fzDone) continue;
           if (picks.length) {
             const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
             rec.routes.push('danji'); rec.route = rec.routes[0];
-            push(`${d.apt}${tr.ok ? ' ' + tr.basis.join(' ') : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; }
+            push(`${d.apt}${tr.ok ? ' ' + tr.basis.join(' ') : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; } bm({ card: { head: d.apt }, dj: { apt: d.apt, code: d.code, dong: d.dong } });
             rec.links.push(TL.danjiHref({ code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, sd: d.sd }));
             ST = null; continue;
           }
@@ -230,18 +286,18 @@ async function converse(texts, E, cardLog) {
         if (!s0.id) {
           const H = G.missHelp(t, D, ctx, { names: [], n: 0 });
           rec.routes.push('miss'); rec.route = rec.routes[0]; push(H.t + (H.quick && H.quick.length ? ' ' + H.quick.map(x => x[1]).join(' · ') + (H.why ? ' ' + H.why : '') : ''));
-          if (H.quick && H.quick.length) { rec.asks.push('any'); rec.askN++; }   // 가까운 고민을 골라 달라고 되물음
+          if (H.quick && H.quick.length) { rec.asks.push('any'); rec.askN++; rec.quick++; } bm({ t: H.t });   // 가까운 고민을 골라 달라고 되물음
           ST = null; continue;
         }
       }
-      ST = s0; delete ST.r;
+      ST = s0; delete ST.r; if (G.heard) ST._heard = G.heard(t, ctx);
     }
     const sc = D.sc.find(x => x.id === ST.id);
     rec.routes.push(sc.id); if (!rec.route) rec.route = sc.id;
     let card = null, Q = null;
-    if (sc.ext === 'budget' && globalThis.JDJ_GBUDGET) { const nx = globalThis.JDJ_GBUDGET.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); rec.askN++; push((nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
-    if (sc.ext === 'redev' && globalThis.JDJ_GREDEV) { const nx = globalThis.JDJ_GREDEV.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); rec.askN++; push((nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
-    if (sc.id === 'find_home') { const nx = G.chatNext(ST, D, null); if (nx) { rec.asks.push(nx.key); rec.askN++; push((nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1 }; } continue; }
+    if (sc.ext === 'budget' && globalThis.JDJ_GBUDGET) { const nx = globalThis.JDJ_GBUDGET.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); rec.askN++; if ((nx.quick || []).length || (nx.q && (/choice|yesno|yn/.test(nx.q.type || '') || (nx.q.opts || []).length))) rec.quick++; bm({ t: nx.q && nx.q.t || '' }); push((ST._heard ? (ST._heard + ' ') : '') + (delete ST._heard, '') + (nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
+    if (sc.ext === 'redev' && globalThis.JDJ_GREDEV) { const nx = globalThis.JDJ_GREDEV.chatQ(sc.id, ST.nf || {}); if (nx) { rec.asks.push(nx.key); rec.askN++; if ((nx.quick || []).length || (nx.q && (/choice|yesno|yn/.test(nx.q.type || '') || (nx.q.opts || []).length))) rec.quick++; bm({ t: nx.q && nx.q.t || '' }); push((ST._heard ? (ST._heard + ' ') : '') + (delete ST._heard, '') + (nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1, ext: 1 }; } continue; }
+    if (sc.id === 'find_home') { const nx = G.chatNext(ST, D, null); if (nx) { rec.asks.push(nx.key); rec.askN++; if ((nx.quick || []).length || (nx.q && (/choice|yesno|yn/.test(nx.q.type || '') || (nx.q.opts || []).length))) rec.quick++; bm({ t: nx.q && nx.q.t || '' }); push((ST._heard ? (ST._heard + ' ') : '') + (delete ST._heard, '') + (nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '')); ST.asked = { key: nx.key, nf: 1 }; } continue; }
     /* 재산세·종부세: 공시가격을 묻기 전에 단지 이름 → 공시가격 자료(화면 guide.js gsAuto 와 같은 순서) */
     if (sc.id === 'prop_tax' && (ST.a.pub == null || ST.a.pub === '') && !ST.gsDone) {
       ST.gsDone = 1;
@@ -254,7 +310,7 @@ async function converse(texts, E, cardLog) {
             const o = { code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt };
             if (nt.hint && nt.hint.area) o.area = nt.hint.area; else { const rows = gf.u[`${d.code}|${d.dong}|${d.jibun}|${d.apt}`] || gf.u[`${d.code}|${d.dong}|${d.jibun}`] || []; const top = rows.slice().sort((x, y) => (y[2] || 0) - (x[2] || 0))[0]; if (top) o.band = top[0]; }
             const g = GS.pick(gf, o);
-            if (g) { ST.a.pub = g.v; push(`${d.apt} 공시가격 ${G.won(g.v)}으로 계산할게요 ${g.band} ${GS.dayKo ? GS.dayKo(g.d) : g.d} 기준 국토교통부 공동주택 공시가격`); rec.links.push(`mine/?d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&b=${encodeURIComponent(g.band)}&from=asst`); rec.src++; rec.asOf++; }
+            if (g) { ST.a.pub = g.v; push(`${d.apt} 공시가격 ${G.won(g.v)}으로 계산할게요 ${g.band} ${GS.dayKo ? GS.dayKo(g.d) : g.d} 기준 국토교통부 공동주택 공시가격`); rec.links.push(`mine/?d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&b=${encodeURIComponent(g.band)}&from=asst`); rec.src++; rec.asOf++; bm({ card: { head: `${d.apt} 공시가격` } }); }
           }
         }
       }
@@ -269,8 +325,15 @@ async function converse(texts, E, cardLog) {
       if (card.asOf) rec.asOf++;
       rec.cards++;
       rec.tools.push('solve:' + sc.solve);
+      rec.quick++;   // 화면은 계산 카드 아래 [자세히 보기]·계산기 단추를 늘 붙임(guide.js think)
+      rec.lastSc = { sc: sc.id, a: Object.assign({}, ST.a) }; rec.tp = null;   // 주제 카드 이어 받기(asst-topics last)
+      bm({ card: { head: card.head } });
     }
-    if (nx) { rec.asks.push(nx.key); rec.askN++; push((nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '') + (GUIDE_GIFTEXP && sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : '')); ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0 }; }
+    if (nx) { rec.asks.push(nx.key); rec.askN++; if ((nx.quick || []).length || (nx.q && (/choice|yesno|yn/.test(nx.q.type || '') || (nx.q.opts || []).length))) rec.quick++; bm({ t: nx.q && nx.q.t || '' }); push((ST._heard ? (ST._heard + ' ') : '') + (delete ST._heard, '') + (nx.q && nx.q.t || '') + (G.whyAsk ? ' ' + G.whyAsk(nx.key, ST.a || {}, E, sc.id, nx.q) : '') + (GUIDE_GIFTEXP && sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : '')); ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0 }; }
+    else if (G.houseAsk && G.houseAsk(ST, D, Q)) {   // 화면 guide.js 와 같게 — 집 여러 채는 한 집씩 직접 묻기(#239 J05)
+      const ha = G.houseAsk(ST, D, Q); ST.asked = null; ST.done = true; rec.lastSc = { sc: sc.id, a: Object.assign({}, ST.a) }; rec.tp = null;
+      push(ha.t + (G.whyAsk ? ' ' + G.whyAsk(ha.key, ST.a || {}, E, sc.id) : '')); rec.asks.push(ha.key); rec.askN++; if ((ha.quick || []).length) rec.quick++; bm({ t: ha.t });
+    }
     else { ST.asked = null; ST.done = true; if (sc.expert && card) push('세금·법률 판단은 자격 있는 전문가와 한 번 더 확인해 주세요.'); }
   }
   return rec;
@@ -309,4 +372,4 @@ if (require.main === module) {
     const out = arg('json'); if (out) fs.writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), today: TODAY, summary: S.byCat, total: S.total, rows }, null, 1));
   })();
 }
-module.exports = { runAll, converse, envOf, TODAY, D, ctx };
+module.exports = { runAll, converse, envOf, TODAY, D, ctx, HQ, HQE };
