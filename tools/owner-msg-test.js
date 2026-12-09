@@ -49,8 +49,8 @@ ok('원고 굵게 3곳', (OM.html(cfg.text).match(/<b>/g) || []).length === 3 &&
 
 /* ⑥ 화면 연결 */
 const P = R('assistant/index.html');
-ok('화면이 owner-msg.js 를 불러옴', /<script src="\.\.\/assets\/owner-msg\.js\?v=1"><\/script>/.test(P));
-ok('미리 보기 기기에서만 자료를 받음', P.includes("preview() ? J(SITE + 'assistant/owner-msg.json') : Promise.resolve(null)"));
+ok('화면이 owner-msg.js 를 불러옴', /<script src="\.\.\/assets\/owner-msg\.js\?v=\d+"><\/script>/.test(P));
+ok('미리 보기 기기에서만 자료를 받음', P.includes("var OMP = preview() ? J(SITE + 'assistant/owner-msg.json') : Promise.resolve(null);"));
 ok('오늘 기록 백업 키 하나 후 지움', P.includes('LSO.setItem(OMX.BAK') && P.includes('CHAT.clear();') && OM.BAK === 'jdj_asst_om_bak');
 ok('원고는 접지 않고 전체(더 보기 없음)', /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line/.test(P));
 ok('선택 단추는 누를 때만 질문', P.includes("closest('[data-omq]')") && P.includes('CHAT.send(String(oc[1]))'));
@@ -59,5 +59,39 @@ ok('첫 화면은 원고 시작 위치', P.includes("var h = (om && morningTarge
 ok('입력칸 문구 유지', P.includes("ph: '부동산, 무엇이든 물어보세요'"));
 const SW = R('sw.js');
 ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_URL + 'owner-msg.json'") && SW.includes("id: 'om:' + om.id"));
-console.log(bad ? `\n실패 ${bad}개` : '\n모두 통과');
-process.exit(bad ? 1 : 0);
+/* ⑦ v2 원고(engine #132·#234 — 대표 12/9 08:48 'ChatGPT 직접 등록·발송 요청, 서버 자동 검증, 이전 원고 반복·검증 안 된 내용 자동 발송 금지') */
+(async () => {
+  const H9 = crypto.createHash('sha256').update(cfg.text).digest('hex');
+  const v2 = Object.assign({}, cfg, { v: 2, date: '2026-12-09', send: true, sha256: H9 });
+  ok('v2: 오늘 원고 자동 검사 통과', OM.check(v2, '2026-12-09', { send: true }).length === 0);
+  ok('v2: sha 함수 = 글자 해시', (await OM.sha(v2.text)) === H9);
+  ok('v2: 날짜 지난 원고 → date_not_today', OM.check(v2, '2026-12-10').includes('date_not_today'));
+  ok('v2: 기간이 하루가 아니면 거절', OM.check(Object.assign({}, v2, { to: '2026-12-10' }), '2026-12-09').includes('range_not_one_day'));
+  ok('v2: id 날짜가 원고 날짜와 다르면 거절', OM.check(Object.assign({}, v2, { id: 'owner-20261208-v1' }), '2026-12-09').includes('id_format'));
+  ok('v2: 발송 요청(send:true) 없으면 보내지 않음', OM.check(Object.assign({}, v2, { send: false }), '2026-12-09', { send: true }).includes('send_not_requested'));
+  ok('v2: 해시 모양 검사', OM.check(Object.assign({}, v2, { sha256: 'abc' }), '2026-12-09').includes('sha_format'));
+  const T = x => OM.check(Object.assign({}, v2, { text: v2.text + '\n' + x }), '2026-12-09');
+  ok('v2: 단정·투자 권유 금지어', T('지금 사야 해요').some(r => /^banned:/.test(r)) && T('수익 보장').some(r => /^banned:/.test(r)) && T('무조건 올라요').some(r => /^banned:/.test(r)) && T('반드시 오릅니다').some(r => /^banned:/.test(r)));
+  ok('v2: 다른 부동산 앱 이름 금지', T('직방 자료').some(r => /^brand:/.test(r)) && T('호갱노노').some(r => /^brand:/.test(r)) && !T('다방면으로 살펴봐요').some(r => /^brand:/.test(r)));
+  ok('v2: 빈 자리·자리 표시 금지', T('기관명 ()').includes('placeholder') && T('undefined건').includes('placeholder') && T('{{가격}}').includes('placeholder'));
+  ok('v2: 숫자 모양(쉼표 자리·쉼표 없는 큰 수)', T('34,48건').includes('number_format') && T('34483건').includes('number_format') && T('1,2345건').includes('number_format') && !T('2027년 34,483건 84.98㎡ 1억 7,250만 원').includes('number_format'));
+  ok('v2: 너무 짧거나 길면 거절', OM.check(Object.assign({}, v2, { text: '짧음\n짧음' }), '2026-12-09').includes('length') && OM.check(Object.assign({}, v2, { text: 'a\n'.repeat(1001) }), '2026-12-09').includes('length'));
+  ok('v2: 선택 단추 모양·금지어', OM.check(Object.assign({}, v2, { choices: [['라벨', '']] }), '2026-12-09').includes('choices') && OM.check(Object.assign({}, v2, { choices: [['지금 사야 할까', '지금 사야 해?']] }), '2026-12-09').some(r => /^choice_word:/.test(r)));
+  ok('v2: 출처(src) 형식', OM.check(Object.assign({}, v2, { src: '' }), '2026-12-09').includes('src'));
+  const ls2 = mk(), SENT = ['2026-12-09', v2.id, H9];
+  ok('v2: 서버가 보낸 그 원고면 보임', OM.active(v2, '2026-12-09', true, ls2, SENT) === true);
+  ok('v2: 서버 발송 기록 없으면 안 보임(검증 안 된 원고 자동 표시 금지)', OM.active(v2, '2026-12-09', true, ls2, []) === false && OM.active(v2, '2026-12-09', true, ls2, undefined) === false);
+  ok('v2: 다른 id·다른 해시·어제 발송 기록이면 안 보임', OM.active(v2, '2026-12-09', true, ls2, ['2026-12-09', 'owner-20261209-v2', H9]) === false && OM.active(v2, '2026-12-09', true, ls2, ['2026-12-09', v2.id, 'f'.repeat(64)]) === false && OM.active(v2, '2026-12-09', true, ls2, ['2026-12-08', v2.id, H9]) === false);
+  ok('v2: 날짜 지난 원고는 발송 기록이 있어도 안 보임', OM.active(v2, '2026-12-10', true, ls2, ['2026-12-10', v2.id, H9]) === false);
+  ok('v2: 검사 실패 원고는 발송 기록이 있어도 안 보임', OM.active(Object.assign({}, v2, { text: v2.text + '\n무조건 올라요' }), '2026-12-09', true, ls2, SENT) === false);
+  const MK = require('./owner-msg-make.js'), lg = console.log; console.log = () => {};
+  const rOk = await MK.report(v2, '2026-12-09'), rBad = await MK.report(Object.assign({}, v2, { text: v2.text + '.' }), '2026-12-09'); console.log = lg;
+  ok('만들기 도구 검사(report) = 발송 워크플로 검사(해시 포함)', rOk.length === 0 && rBad.includes('sha_mismatch'));
+  OM.markSeen(ls2, v2.id);
+  ok('v2: 같은 원고는 한 번만', OM.active(v2, '2026-12-09', true, ls2, SENT) === false);
+  ok('예전 모양(v1) 원고는 지금처럼(서버 기록 없이) — 날짜 지나면 안 보임', OM.active(cfg, '2026-12-09', true, mk()) === true && OM.active(cfg, '2026-12-10', true, mk()) === false);
+  ok('화면: v2 는 다시 계산한 해시가 같을 때만 + 서버에 표시 기록', P.includes('if (v2 && h !== cfg.sha256) return false;') && P.includes("action: 'pushTestShown'") && P.includes("TH.kvGet('omsend')") && P.includes('omApply(r[5], r[6], r[7])'));
+  ok('알림: v2 는 서버가 보낸 원고(id·해시)와 같을 때만 원고 첫 줄, 예전 경로는 v1 만', SW.includes('async function ownerMsgNote(') && SW.includes("asstPut('omsend', [today0") && SW.includes("om.v !== 2 && om.sha256 == null") && SW.includes("importScripts('./assets/owner-msg.js?v="));
+  console.log(bad ? `\n실패 ${bad}개` : '\n모두 통과');
+  process.exit(bad ? 1 : 0);
+})();

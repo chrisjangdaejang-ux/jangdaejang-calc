@@ -87,9 +87,11 @@ check('저장 키는 jdj_ 로 시작(기기 저장 목록과 같은 규칙)', Ob
 check('깨진 저장 값이어도 기본값', (() => { mem.jdj_asst = '{깨짐'; const p = A.loadPrefs(s3); return !A.hasPrefs(p) && p.areas.length === 0; })());
 check('화면: localStorage 직접 접근은 try 안에서만', !/[^.]localStorage\.(get|set|remove)Item/.test(page.replace(/LSO \? LSO\.getItem/g, '')) && /try \{ LSO = window\.localStorage; \} catch/.test(page));
 /* v86: 실제 AI 내부 시험 창구(llmPost)만 예외 — action llm·llmStatus 로 시험 코드·익명 기기 번호·가린 대화만(키 없음) */
-const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function/.test(l)).join('\n');
+/* 예외 두 줄: AI 시험 창구(llmPost) · v97 대표 비서톡 표시 기록(pushTestShown — 몸통은 기기 번호·원고 id·해시뿐, engine #234) */
+const OMSHOWN = "body: JSON.stringify({ action: 'pushTestShown', id: String(p.id), mid: cfg.id, msha: cfg.sha256 }) }).catch(function () {});";
+const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function/.test(l) && !l.includes(OMSHOWN)).join('\n');
 check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장 — AI 시험 창구 한 줄 빼고)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|JDJ_AUTH|auth\.update/.test(pageNoLlm + core));
-check('화면: AI 시험 창구는 POST 한 줄뿐 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
+check('화면: AI 시험 창구 POST 한 줄 + 대표 비서톡 표시 기록 한 줄(기기 번호·원고 id·해시만)뿐 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 2 && page.split('\n').filter(l => l.includes(OMSHOWN)).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
 check('계산 파일은 자료를 직접 받지 않음(fetch 없음)', !/fetch\(/.test(core));
 check('이용 기록에는 개수·종류만(지역 이름·단지 이름 없음)', (page.match(/T\('asst_[a-z]+', \{[^}]*\}/g) || []).every(s => !/\.n\b|\.g\b|apt|name/.test(s)) && (page.match(/T\('asst_/g) || []).length >= 2);
 check('가짜 자료에 지번 칸(j) 없음', !/"j"\s*:/.test(read('tools/fixtures/assistant-brief.json')));

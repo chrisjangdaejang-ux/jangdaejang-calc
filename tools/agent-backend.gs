@@ -1,10 +1,12 @@
 /**
- * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v96: 내 비서 실제 AI 지시문 규칙 21~23·요청에 '검색 조건' 한 줄 — 조건으로 집 찾기(engine #168) / v95: 리포트 열람 1년은 2026-12-08 전 결제 완료 기존 주문만 — 새 주문은 즉시 90일(#86) / v94: 단건 결제 3종·충전형 판매 보류(#86) / v93: 내 비서 실제 AI 지시문 LLM_SYS 규칙 17~20 — 대상 바꾸기·이미 말한 조건 다시 묻지 않기·자료 없을 때 정직한 대안·끝에 고를 수 있는 다음 행동(engine #239) / v92: 프리미엄 리포트 열람 기간 90일(시행일 2026-12-15 전 결제분 1년)·동네 파트너 약관 판 2026-12-15 / v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
+ * 장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드 (v97: 대표 비서톡 원고 발송 — ChatGPT 원고 등록·발송 요청을 서버가 검증(오늘 날짜·같은 원고 재발송 금지)해 대표 기기 한 대로, 대표 전용 시험 톡(engine #234 PR #55 — PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID, 기본 꺼짐, 하루 5회·1분 간격) / v96: 내 비서 실제 AI 지시문 규칙 21~23·요청에 '검색 조건' 한 줄 — 조건으로 집 찾기(engine #168) / v95: 리포트 열람 1년은 2026-12-08 전 결제 완료 기존 주문만 — 새 주문은 즉시 90일(#86) / v94: 단건 결제 3종·충전형 판매 보류(#86) / v93: 내 비서 실제 AI 지시문 LLM_SYS 규칙 17~20 — 대상 바꾸기·이미 말한 조건 다시 묻지 않기·자료 없을 때 정직한 대안·끝에 고를 수 있는 다음 행동(engine #239) / v92: 프리미엄 리포트 열람 기간 90일(시행일 2026-12-15 전 결제분 1년)·동네 파트너 약관 판 2026-12-15 / v91: NHN KCP 표준결제 결제창 연동 — 기본 꺼짐, 카드사 심사 모드 준비 / v90: 결제대행사 NHN KCP 하나로 — 예전 결제대행사 연결 제거 / v89: 내 비서 실제 AI — 보낸 소식 카드 이어 묻기·숫자 기준 일치·'왜 올랐나' 요인·마크다운 규칙, 동네 구성 통계 도구 / v88: 모닝 브리핑 메일도 앞선 날 보낸 같은 발표·정책 일정·금리는 다시 안 보냄(앱 알림과 같은 기준)·내 비서 거래량 도구 / v87: 내 비서 실제 AI 미래 계획 도구(future_plans)·지시문·되물을 때 이유 한 줄 / v86: 내 비서 실제 AI(OpenAI) 내부 시험·아침 알림 재시도 / v42: 전문가 리포트 링크 대출 조건에 금리 유형·대출 기간 저장 / v41: 모닝 브리핑 메일 '지난주 우리 지역은?'(주간 실거래 동향) / v40: 갈아타기 알림 메일 보내는 이름·수신 거부 화면 링크를 SITE_NAME 으로 / v39: 광고 문의 관심 상품 목록 사이·페이지 끝 카드 / v38: 광고 문의 희망 기간 8주(2개월) / v37: 광고 하루 단위 판매 없앰·브리핑광고 7일 미만 경고 / v36: 광고 문의 홈·카테고리 상단 배너 / v35: 보고서 받을 이메일 칸 / v34: 주간 현장 보고서 자동 발송 / v33: 공인중개사가 아닌 전문가 필수 칸 줄임 / v32: 시행사 새 상품 신청 키 — 주간 현장 보고서 기본·잠금형·광고 지역 추천 / v31: 메일 광고는 광고성 정보·이른 아침 두 동의 모두 / v30: 장대장TV 주간 유튜브 키트 / v29: 모닝 브리핑 메일 광고 — 이른 아침 광고 동의·(광고) 제목·수신 거부 / v28: 중개사 도구 이용 수 — 매물 설명서·주간 블로그·인스타 글 / v27: 중개사 플러스 — 내 손님 브리핑·주간 시장 리포트 / v26: 모닝 브리핑 요금제 4단계·요금제 바꾸기·중개사 등록번호 확인·친구 초대 보상 / v25: 모닝 브리핑 새 정책·교통·공급 발표 / v24: 모닝 브리핑 2단계·광고주용 익명 구독자 통계 / v23: 시행사 신청 상품 이름 — 분석 브로슈어·자료 팩 / v22: 집예보 모닝 브리핑 이름·전국 시장 칸 / v21: 전문가 이름 리포트 유형 확대 / v20: 집예보 분양대행 — 전속 의뢰·판매 파트너·계약 보고·정산 / v19: 중개사 업무 도구)
  *
  * ★ 이번 배포(v93 → v96 한 번에): 지금 운영 중인 v93 위에 아래 v94·v95·v96 세 변경이 함께 들어가요. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전만. 되돌리기: v93.
  *   · v96 = 내 비서 실제 AI(OpenAI) 지시문 LLM_SYS 규칙 21~23 + 화면이 보낸 '검색 조건' 한 줄을 <검색 조건>으로 함께 전달(조건으로 집 찾기 — 대표 12/8 20:03 휴대폰 '삼성동 청담동 방6개' 오검색, engine #168). 비용·모델·도구·개인정보 변화 없음.
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
+ *
+ * v97 변경 요약 한 줄(engine #132·#234 — 대표 12/9 08:48 'ChatGPT 가 직접 원고 작성·발송 요청, 서버가 자동 검증해 대표에게, 이전 원고 반복·검증 안 된 내용 자동 발송 금지, 추가 비용 없이'): 대표 전용 시험 톡(PR #55 — pushTestClaim·pushTestDone·pushTestPeek, 스크립트 속성 PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID 없으면 꺼짐) + 원고 발송(pushTestClaim 에 mid·msha·mday — 오늘 날짜·owner-오늘-vN·같은 id/해시 재발송 금지) + 기기 표시 기록 pushTestShown + 보류 사유 pushTestNote(운영 메일) + 점검 pushTestStatus + 원고 감시 ownerSendWatch(briefWatch 30분 트리거 안 — 사이트에 올라간 오늘 원고가 안 나갔으면 '대표 전용 시험 톡' 워크플로 실행, GH_WATCH_TOKEN 재사용) — 새 트리거·유료 API 없음, 배포 관리 → 새 버전만. 되돌리기: v96 또는 PUSH_TEST_ENABLED 지우기
  *
  * v96 변경 요약 한 줄(engine #168 — 대표 12/8 20:20 'AI 비서 최우선, 복합 조건 질문에 정확히, 추가 조건을 잊지 않고, 면적으로 방 개수 추정 금지, 실거래와 현재 매물 구분'): ㉑ <검색 조건>(화면이 보낸 지금 조건 — 지역·주택 종류·거래·방 수·욕실·주차·준공·재건축 제외·특화)을 모두 유지하고 새 문장 조건만 더하거나 고침, 여러 동·여러 종류는 모두 유지, 동 이름 안 글자로 다른 구를 만들지 않음 ㉒ 방·욕실·테라스·복층은 도구 결과에 확인된 값만 — 면적·평형으로 짐작 금지, 확인 못 한 조건이 있는 후보는 '맞는 집'으로 세지 않고 '미확인'으로 따로 ㉓ 실거래(지난 신고 거래)와 지금 매물(호가)을 구분 — 집예보는 매물을 모으지 않음. 요청 모양: llmUserMsg 가 s.hq(최대 300자, 가림)를 <검색 조건> 줄로. 시험: node tools/home-query-168-test.js(유료 호출 없음)
  *
@@ -5053,6 +5055,7 @@ function briefWatch() {
   let cw = []; try { cw = collectWatch(new Date()); } catch (e) { cw = ['collect-error']; }   // v84 #68 1·3·6시간 재수집(하루 종일)
   let pw = []; try { pw = pushWatch(new Date()); } catch (e) { pw = ['push-error']; }          // v86 내 비서 알림 빠진 실행 다시 깨우기
   let rw = []; try { rw = runWatch(new Date()); } catch (e) { rw = ['run-error']; }            // v88 GitHub 정기 실행(cron) 누락 — 실거래 수집이 6시간 30분 넘게 안 돌면 대신 실행
+  try { rw = rw.concat(ownerSendWatch(new Date())); } catch (e) { rw.push('owner-send-error'); }   // v97 대표 비서톡 — 사이트에 올라간 오늘 원고(ChatGPT 등록)를 대표 기기 한 대로(engine #234)
   const r = briefWatchMorning(); return cw.concat(pw, rw, r);
 }
 /* v84 #68 수집 실패 자동 재수집 — 맨 위 v84 설명. 돌려줌: 한 일(글자 목록) */
@@ -14000,7 +14003,7 @@ const PUSH_OPEN = false;
 const PUSH_PV_MAX = 20;
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'];
 const PUSH_KEEP_DAYS = 180;
-const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1 };
+const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1 };
 /* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
 function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('').slice(0, 32); }
@@ -14017,7 +14020,9 @@ function pushDispatch(b) {
       if (b.action === 'pushOpen') return pushOpen(b);
       if (b.action === 'pushDone') return pushTok(b) ? pushDone(b) : { ok: false, err: 'auth' };
       if (b.action === 'pushTestPeek') return pushTestPeek(b);   // 인증 없음: 기기 번호만 받고 '방금 이 기기로 시험을 보냈나' 참/거짓만(주소·기록 내용은 안 줌)
+      if (b.action === 'pushTestShown') return pushTestShown(b);  // v97 인증 없음: 시험 기기 번호 + 보낸 원고 id·해시가 기록과 같을 때만 '표시함' 한 번
       if (b.action === 'pushTestClaim' || b.action === 'pushTestDone') return pushTok(b) ? (b.action === 'pushTestClaim' ? pushTestClaim(b) : pushTestDone(b)) : { ok: false, err: 'auth' };
+      if (b.action === 'pushTestNote' || b.action === 'pushTestStatus') return pushTok(b) ? (b.action === 'pushTestNote' ? pushTestNote(b) : pushTestStatus()) : { ok: false, err: 'auth' };
       return { ok: false, err: 'unknown' };
     });
   } catch (x) { return { ok: false, err: 'server' }; }
@@ -14048,9 +14053,11 @@ function pushOpen(b) {
   return { ok: true };
 }
 
-/* #234 대표 단독 시험. 반드시 pushDispatch 인증·스크립트 잠금 안에서 호출.
-   속성 기본 OFF. 기기 식별자는 운영자가 휴대폰에서 확인 후 속성에만 지정.
-   일반 PUSH_SENT, pushList, pushDone, 구독 상태를 변경하지 않는다. */
+/* #234 대표 단독 시험 + v97 대표 비서톡 원고 발송(engine #132·#234, 대표 12/9 08:48 'ChatGPT 가 직접 원고 등록·발송 요청, 서버가 자동 검증, 이전 원고 반복·검증 안 된 내용 자동 발송 금지').
+   반드시 pushDispatch 인증·스크립트 잠금 안에서 호출. 속성 기본 OFF(PUSH_TEST_ENABLED=1·PUSH_TEST_DEVICE_ID 한 대만). 일반 PUSH_SENT·pushList·pushDone·구독 상태를 바꾸지 않는다.
+   원고 발송(b.mid 있음): 원고 날짜(b.mday) = 오늘(KST), id = owner-오늘-vN, 글 해시 64자리, 같은 id·같은 해시는 다시 안 보냄(기록 7일 — 날짜가 지난 원고는 날짜 검사로 막힘).
+   기록 PUSH_TEST_LEDGER [{request, sha(배포 커밋), at, day, status, mid?, msha?, peek?, shown?, shownSha?}] — 알림 주소·개인정보 없음 */
+const OWNER_MID = /^owner-(\d{8})-v\d{1,3}$/;
 function ownerTestPlan(b, cfg, rows, ledger, now, day) {
   const err = e => ({ok:false,err:e});
   if (cfg.enabled !== '1') return err('test_disabled');
@@ -14059,13 +14066,22 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
       !Number.isFinite(b.at) || Math.abs(now-b.at)>300000) return err('invalid_request');
   if (!Array.isArray(ledger) || ledger.some(x=>!x||!Number.isFinite(x.at)||typeof x.request!=='string')) return err('ledger_invalid');
   if (ledger.some(x=>x.request===b.request)) return err('duplicate');
+  let msg = null;
+  if (b.mid != null || b.msha != null || b.mday != null) {   // 원고 발송
+    const m = OWNER_MID.exec(String(b.mid||''));
+    if (!m || !/^[a-f0-9]{64}$/.test(String(b.msha||'')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.mday||''))) return err('message_invalid');
+    if (b.mday !== day || m[1] !== day.replace(/-/g,'')) return err('message_not_today');
+    if (ledger.some(x=>x.mid===b.mid && x.status!=='failed')) return err('message_already_sent');
+    if (ledger.some(x=>x.msha===b.msha && x.status!=='failed')) return err('message_text_already_sent');
+    msg = { mid: String(b.mid), msha: String(b.msha) };
+  }
   const today=ledger.filter(x=>x.day===day);
   if (today.length>=5 || today.some(x=>now-x.at<60000)) return err('test_limit');
   const found=rows.filter(r=>String(r[0])==='k'+cfg.id && Number(r[2])===1);
   if (found.length!==1) return err('device_not_unique_or_inactive');
   const endpoint=String(found[0][1]||'').replace(/^'/,'');
   if (!PUSH_HOSTS.test(endpoint)) return err('invalid_device');
-  return {ok:true,item:{e:endpoint},entry:{request:b.request,sha:b.sha,at:now,day:day,status:'claimed'}};
+  return {ok:true,item:{e:endpoint},entry:Object.assign({request:b.request,sha:b.sha,at:now,day:day,status:'claimed'},msg||{})};
 }
 function ownerTestLedger(P) {
   const raw=P.getProperty('PUSH_TEST_LEDGER');
@@ -14080,7 +14096,7 @@ function pushTestClaim(b) {
   const sh=book().getSheetByName(SH_PUSH);
   if(!sh)return {ok:false,err:'device_not_registered'};
   const p=ownerTestPlan(b,cfg,pushRows(sh),ledger,now,day);
-  if(!p.ok)return p;
+  if(!p.ok){ if (b && b.mid) ownerSendNote(P, { mid: b.mid, result: 'server:' + p.err }); return p; }
   if(pushId(p.item.e)!==cfg.id)return {ok:false,err:'device_identity_mismatch'};
   // 예약 기록이 먼저 성공해야 주소를 반환. 전송 결과 불명확할 때 자동 재발송하지 않는다.
   P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger.filter(x=>now-x.at<7*864e5).slice(-39).concat([p.entry])));
@@ -14093,11 +14109,13 @@ function pushTestDone(b) {
   if(!x)return {ok:false,err:'request_not_claimed'};
   x.status=b.status;x.done=Date.now();
   P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger));
+  if (x.mid) ownerSendNote(P, { mid: x.mid, result: 'sent:' + b.status });
   return {ok:true};
 }
 
 /* #234 시험 기기 확인(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 빈 신호를 받았을 때 시험 기기 후보만 물어요.
-   설정된 기기 번호와 같고, 10분 안에 보낸(claimed/accepted) 시험 기록이 있고, 아직 확인 안 했을 때만 fresh=true — 한 시험에 한 번 */
+   설정된 기기 번호와 같고, 10분 안에 보낸(claimed/accepted) 시험 기록이 있고, 아직 확인 안 했을 때만 fresh=true — 한 시험에 한 번.
+   v97: 원고 발송이면 그 원고 id·해시도 돌려줘요(기기는 이 원고만 보여 줌 — 날짜 지난 원고·다른 원고 표시 금지) */
 function ownerTestPeekPlan(id, cfg, ledger, now) {
   if (cfg.enabled !== '1' || !/^[a-f0-9]{32}$/.test(String(id || '')) || String(id) !== String(cfg.id || '') || !Array.isArray(ledger)) return null;
   const x = ledger.filter(e => e && (e.status === 'claimed' || e.status === 'accepted') && !e.peek && Number.isFinite(e.at) && now - e.at >= 0 && now - e.at < 600000).pop();
@@ -14108,7 +14126,70 @@ function pushTestPeek(b) {
   const x = ownerTestPeekPlan(b && b.id, { enabled: P.getProperty('PUSH_TEST_ENABLED'), id: P.getProperty('PUSH_TEST_DEVICE_ID') }, ledger, now);
   if (!x) return { ok: true, fresh: false };
   x.peek = now; P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger));
-  return { ok: true, fresh: true };
+  return x.mid ? { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day } : { ok: true, fresh: true };
+}
+/* v97 기기가 실제로 화면에 보여 준 원고 기록(인증 없음 — 시험 기기 번호 + 보낸 원고 id·해시가 기록과 같을 때만, 처음 한 번).
+   다음 날 아침 점검: 원고(사이트)·발송(기록 mid/msha)·표시(shown/shownSha)가 모두 같은지 */
+function ownerShownPlan(b, cfg, ledger, now) {
+  if (cfg.enabled !== '1' || !b || String(b.id || '') !== String(cfg.id || '') || !/^[a-f0-9]{32}$/.test(String(b.id || '')) || !Array.isArray(ledger)) return null;
+  if (!OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || ''))) return null;
+  const x = ledger.filter(e => e && e.mid === b.mid && e.msha === b.msha && !e.shown && Number.isFinite(e.at) && now - e.at < 2 * 864e5).pop();
+  return x || null;
+}
+function pushTestShown(b) {
+  const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
+  const x = ownerShownPlan(b, { enabled: P.getProperty('PUSH_TEST_ENABLED'), id: P.getProperty('PUSH_TEST_DEVICE_ID') }, ledger, now);
+  if (!x) return { ok: true, saved: false };
+  x.shown = now; x.shownSha = String(b.msha); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger));
+  ownerSendNote(P, { mid: x.mid, result: 'shown' });
+  return { ok: true, saved: true };
+}
+/* v97 발송 결과·보류 사유 기록(최근 30개) + 보류는 운영 메일(같은 원고·같은 사유는 하루 한 번). 인증된 워크플로·서버 안에서만 */
+function ownerSendNote(P, o) {
+  try {
+    const L = parseJ(P.getProperty('OWNER_SEND_LOG'), null), a = Array.isArray(L) ? L : [];
+    const e = { at: Date.now(), mid: String(o.mid || '').slice(0, 40), result: String(o.result || '').slice(0, 160) };
+    P.setProperty('OWNER_SEND_LOG', JSON.stringify(a.concat([e]).slice(-30)));
+    if (/^(hold|server):/.test(e.result) && !/already_sent/.test(e.result)) bOps('owner-send-' + e.mid + '-' + e.result.slice(0, 40), ymd(new Date()), `대표 비서톡 발송 보류 — ${e.mid || '원고 없음'}`, ['자동 검사에서 문제를 찾아 보내지 않았어요: ' + e.result, 'ChatGPT 가 원고를 고쳐 새 번호(v2, v3…)로 다시 올리면 자동으로 다시 검사해요. 사유표: 엔진 docs/collab/50-owner-send.md']);
+  } catch (x) {}
+}
+function pushTestNote(b) { ownerSendNote(PropertiesService.getScriptProperties(), { mid: b && b.mid, result: 'hold:' + String(b && b.reason || '').slice(0, 150) }); return { ok: true }; }
+/* v97 점검용 상태(인증): 기록(주소 없음)·발송 로그·설정 여부만 */
+function pushTestStatus() {
+  const P = PropertiesService.getScriptProperties(), L = ownerTestLedger(P) || [];
+  return { ok: true, enabled: P.getProperty('PUSH_TEST_ENABLED') === '1', device: /^[a-f0-9]{32}$/.test(String(P.getProperty('PUSH_TEST_DEVICE_ID') || '')), today: ymd(new Date()),
+    ledger: L.map(x => ({ day: x.day, at: x.at, status: x.status, mid: x.mid || '', msha: x.msha || '', peek: x.peek || 0, shown: x.shown || 0, shownSha: x.shownSha || '' })),
+    log: parseJ(P.getProperty('OWNER_SEND_LOG'), null) || [] };
+}
+/* v97 원고 감시(briefWatch 30분 트리거 안 — 새 트리거 없음): 사이트에 올라간 오늘 원고(v2·send:true)가 아직 안 나갔으면 대표 전용 발송 워크플로를 깨움.
+   ChatGPT 가 워크플로를 직접 실행하지 못해도 원고 등록(머지)만으로 30분 안에 발송 — 검사는 워크플로·서버(pushTestClaim)가 다시 함. 07:00~21:00, 같은 원고 3번·20분 간격까지 */
+const OS_WIN = [7 * 60, 21 * 60], OS_KICK_MAX = 3, OS_KICK_GAP = 20;
+const OS_DISPATCH = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/asst-owner-test.yml/dispatches';
+const OS_URL = WEB_ROOT + 'assistant/owner-msg.json';   // 사이트 주소가 바뀌면 함께(domain-test — 예전 주소 직접 쓰기 금지)
+function ownerSendWatchPlan(om, ledger, st, date, mins) {
+  if (mins < OS_WIN[0] || mins >= OS_WIN[1]) return null;
+  if (!om || om.v !== 2 || om.send !== true || om.date !== date) return null;
+  const m = OWNER_MID.exec(String(om.id || ''));
+  if (!m || m[1] !== date.replace(/-/g, '') || !/^[a-f0-9]{64}$/.test(String(om.sha256 || ''))) return null;
+  if ((ledger || []).some(x => x && (x.mid === om.id || x.msha === om.sha256) && x.status !== 'failed')) return null;
+  const k = (st && st.d === date && Array.isArray(st.k) ? st.k : []).filter(x => x.id === om.id);
+  if (k.length >= OS_KICK_MAX || (k.length && mins - k[k.length - 1].m < OS_KICK_GAP)) return null;
+  return om.id;
+}
+function ownerSendWatch(nowD) {
+  const P = PropertiesService.getScriptProperties();
+  if (P.getProperty('PUSH_TEST_ENABLED') !== '1') return [];
+  const date = ymd(nowD), hm = Utilities.formatDate(nowD, 'Asia/Seoul', 'HH:mm'), mins = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  if (mins < OS_WIN[0] || mins >= OS_WIN[1]) return [];
+  let st = parseJ(P.getProperty('OWNER_SEND_WATCH'), null) || {}; if (st.d !== date) st = { d: date, k: [] };
+  const id = ownerSendWatchPlan(bFetchJson(OS_URL), ownerTestLedger(P) || [], st, date, mins);
+  if (!id) return [];
+  const tok = P.getProperty('GH_WATCH_TOKEN'); let code = 0;
+  if (tok) { try { code = UrlFetchApp.fetch(OS_DISPATCH, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, payload: JSON.stringify({ ref: 'main' }) }).getResponseCode(); } catch (e) { code = -1; } }
+  else code = 'notok';
+  st.k.push({ id: id, t: hm, m: mins, code: code }); P.setProperty('OWNER_SEND_WATCH', JSON.stringify(st));
+  if (code !== 204) bOps('owner-send-kick-' + code, date, `대표 비서톡 발송 실행 요청 실패(GitHub 응답 ${code})`, ['오늘 원고 ' + id + ' 는 사이트에 올라와 있지만 발송 워크플로를 깨우지 못했어요.', code === 'notok' ? '스크립트 속성 GH_WATCH_TOKEN 이 없어요.' : '토큰 GH_WATCH_TOKEN 에 jangdaejang-calc 저장소 Actions 읽기·쓰기 권한이 있는지 확인해 주세요.', '그동안 calc 저장소 Actions → \'대표 전용 시험 톡\' → Run workflow 로 직접 보낼 수 있어요.']);
+  return ['owner-send:' + id + ':' + code];
 }
 
 /** GitHub Actions 가 읽기: mode 'm'(아침 — 아침 알림 켠 기기 전부) | 'u'(중요 — g 코드와 겹치는 기기만). 한 번에 n개(최대 5000)씩 off 부터 */

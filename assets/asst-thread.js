@@ -5,7 +5,7 @@
    - 상한: 최근 500개 · 180일. 넘으면 오래된 것부터 지워요. 저장 공간이 모자라면 오래된 절반을 덜어 내고 다시 저장해요.
    - [대화 지우기] = 대화 줄만 지움(맞춤 소식 동의·내 일정·관심 단지는 그대로).
    - 알림으로 온 메시지: 서비스 워커가 기기 안 IndexedDB(jdj_asst/kv/inbox)에 남기면 화면이 열릴 때 대화 줄로 옮겨요.
-   window.JDJ_ATHREAD = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, freshReset, kvPut, freshTake } */
+   window.JDJ_ATHREAD = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, freshReset, kvPut, freshTake, kvGet } */
 (function (root) {
   'use strict';
   const KEY = 'jdj_asst_thread', MAX = 500, DAY = 864e5, KEEP = 180 * DAY;
@@ -117,7 +117,7 @@
           try {
             const db = rq.result, tx = db.transaction('kv', 'readwrite'), kv = tx.objectStore('kv');
             let got = [];
-            if (take) { const gq = kv.get(k); gq.onsuccess = () => { got = Array.isArray(gq.result) ? gq.result : []; if (got.length) kv.delete(k); }; }
+            if (take) { const gq = kv.get(k); gq.onsuccess = () => { got = Array.isArray(gq.result) ? gq.result : []; if (got.length && take !== 'peek') kv.delete(k); }; }
             else if (Array.isArray(v) && v.length) kv.put(v, k); else kv.delete(k);
             tx.oncomplete = () => { db.close(); res(take ? got : true); };
             tx.onerror = () => { db.close(); res(take ? [] : false); };
@@ -127,8 +127,8 @@
       } catch (e) { res(take ? [] : false); }
     });
   }
-  const kvPut = (k, v) => kvOp(k, v, false), freshTake = () => kvOp('fresh', null, true);
-  const API = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, SEEN_DAYS, SEEN_MAX, freshReset, kvPut, freshTake };
+  const kvPut = (k, v) => kvOp(k, v, false), freshTake = () => kvOp('fresh', null, true), kvGet = k => kvOp(k, null, 'peek');   // kvGet: 읽기만(지우지 않음) — v97 대표 비서톡 kv/omsend
+  const API = { KEY, MAX, KEEP, parse, trim, load, save, clear, has, mergeMsgs, hashId, inboxTake, seenAdd, isSeen, seenMirror, SEEN_DAYS, SEEN_MAX, freshReset, kvPut, freshTake, kvGet };
   root.JDJ_ATHREAD = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
