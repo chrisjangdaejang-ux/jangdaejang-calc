@@ -57,6 +57,7 @@ h1{font-size:clamp(24px,6vw,32px);margin:6px 0 10px;line-height:1.3}
 .btn.warn{background:#fff;border:1px solid #E58B6B;color:#9A3412}
 .btn.warn.armed{background:var(--neg);border-color:var(--neg);color:#fff}
 .btn.primary{background:var(--blue);color:#fff}
+.guest-continue{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:8px;text-align:center;font-weight:700;color:var(--sub);text-decoration:underline;text-underline-offset:3px}
 .msg{font-size:14px;font-weight:700;margin-top:8px;min-height:20px}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
@@ -79,22 +80,42 @@ const q = new URLSearchParams(location.search);
 const KIND = {trade:'새 실거래', high:'신고가', area:'지역 시세 흐름'};
 const mineLink = h => `${JB.SITE}mine/?sd=${encodeURIComponent(h.sd)}&d=${encodeURIComponent([h.code, h.dong, h.jibun, h.apt].join('|'))}&b=${encodeURIComponent(h.band)}`;
 const clean = () => history.replaceState(null, '', location.pathname);
+// 가입하지 않기로 한 사람은 로그인 요청 전 내부 화면으로 돌아갈 수 있어요.
+function guestReturn(){
+  let saved = '';
+  try { saved = sessionStorage.getItem('jdj_auth_back') || ''; } catch(e) {}
+  for (const candidate of [saved, document.referrer]){
+    if (!candidate) continue;
+    try {
+      const u = new URL(candidate, location.origin);
+      const loginPath = JB.SITE + 'login';
+      if (u.origin === location.origin && u.pathname.startsWith(JB.SITE) &&
+          u.pathname !== loginPath && !u.pathname.startsWith(loginPath + '/') &&
+          !u.pathname.startsWith('//')){
+        return u.pathname + u.search + u.hash;
+      }
+    } catch(e) {}
+  }
+  return JB.SITE;
+}
 
 function off(){
-  app.innerHTML = `<h1>로그인 없이 모두 쓸 수 있어요</h1>
+  app.innerHTML = `<h1>가입 없이 먼저 이용해 보세요</h1>
     <p class="lead">집예보는 지금 로그인 없이 시세·차트·미래가치 점수·실거래 목록·맞춤 리포트를 모두 보여 드려요. 내 집은 이 기기에 저장돼요.</p>
-    <a class="btn primary" href="${JB.SITE}mine/">내 집 시세 보러 가기</a>`;
+    <a class="btn primary" href="${JB.SITE}mine/">내 집 시세 보러 가기</a>
+    <a class="guest-continue" href="${esc(guestReturn())}">가입하지 않고 계속 이용하기</a>`;
 }
 function intro(msg){
-  app.innerHTML = `${msg || ''}<h1>카카오 간편 로그인</h1>
-    <p class="lead">로그인하면 휴대폰과 PC 어디서든 같은 내 집 목록을 보고, 실거래 전체를 보고, 맞춤 리포트를 내 계정에 저장해 다시 볼 수 있어요.</p>
+  app.innerHTML = `${msg || ''}<h1>내 관심 부동산, 계속 챙겨 보세요</h1>
+    <p class="lead">가입은 선택이에요. 로그인하면 저장한 내 집과 관심 단지, 맞춤 리포트를 휴대폰과 PC에서 이어 볼 수 있어요.</p>
     <div class="box"><ul class="gets">
       <li><span class="ic">1</span><span><b>실거래 전체 보기</b><small>최근 3년 거래 전부와 그보다 이전 연도별 시세</small></span></li>
       <li><span class="ic">2</span><span><b>내 집·관심 단지 여러 기기에 저장</b><small>휴대폰에서 저장한 집을 PC에서도 그대로</small></span></li>
       <li><span class="ic">3</span><span><b>맞춤 분석 리포트 저장</b><small>리포트를 내 계정에 저장해 다른 기기에서도 다시 보기</small></span></li>
       <li><span class="ic">4</span><span><b>관심 단지·청약 알림을 메일로</b><small>관심 목록 단지에 새 거래·신고가가 나오거나 고른 청약 일정이 다가오면 하루 한 번 알려 드려요</small></span></li>
     </ul>
-    ${A.btn('카카오 간편 로그인', 'login_page', 'full')}
+    ${A.btn('카카오로 간편 가입·로그인', 'login_page', 'full')}
+    <a class="guest-continue" href="${esc(guestReturn())}">가입하지 않고 계속 이용하기</a>
     <p class="note">집예보가 카카오에서 받는 정보는 <b>카카오 회원번호와 닉네임</b>뿐이에요. 이메일·전화번호는 받지 않아요. <a href="${JB.SITE}privacy/#member">개인정보처리방침</a></p></div>
     <p class="free">로그인하지 않아도 시세·차트·미래가치 점수, 최근 실거래 5건, 이 기기에 내 집 저장, 맞춤 분석 리포트 전체(대출·필요 현금·월 상환 포함)는 지금처럼 그대로 볼 수 있어요. 내 돈 계산은 이 기기 안에서만 해요.</p>`;
 }
