@@ -277,7 +277,7 @@
   }
   /** 단지 전월세 — 면적대별 최근 시세·최근 계약 3건·전세가율 */
   async function danjiRent(d, deal, band, E) {
-    const F = E.loadRent ? await E.loadRent(d.code).catch(() => null) : null;
+    const F = E.loadRentDj ? await E.loadRentDj(d.code, d.dong, d.apt).catch(() => null) : E.loadRent ? await E.loadRent(d.code).catch(() => null) : null;   // 단지 조각(작은 파일) 먼저
     const us = ((F && F.units) || []).filter(u => u[0] === d.dong && u[1] === d.apt);
     const w = DEAL_KO[deal];
     if (!us.length) return { kind: 'danji_' + deal + '_none', card: { head: `${d.apt} ${w} 계약 자료를 찾지 못했어요`, ex: '전월세 신고가 적거나 자료를 불러오지 못했을 수 있어요. 확인 안 된 숫자는 지어내지 않을게요.', asOf: SRC_R }, links: [LK.map], next: '매매 시세를 먼저 볼까요?', quick: [q(`${d.apt} 시세`, '매매 시세')] };

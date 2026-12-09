@@ -500,7 +500,7 @@
     const t = String(text || ''); if (!/(전세|전셋값|전세가)/.test(t) || t.length > 30 || !E || !E.loadRent || !E.jeonse) return null;
     const S = subjectOf(log); if (!S || !S.dj || !S.dj.code || flat(t).indexOf(flat(S.name)) < 0) return null;
     const band = (/(\d{2,3})\s*㎡/.exec(t) || [])[1] ? (/(\d{2,3})\s*㎡/.exec(t))[1] + '㎡대' : (S.dj.band || '84㎡대');
-    let R = null; try { R = await E.loadRent(S.dj.code); } catch (e) { R = null; }
+    let R = null; try { R = await (E.loadRentDj ? E.loadRentDj(S.dj.code, S.dj.dong, S.dj.apt) : E.loadRent(S.dj.code)); } catch (e) { R = null; }
     const j = R ? E.jeonse({ dong: S.dj.dong, apt: S.dj.apt, band }, R) : null;
     const ym = x => x ? `${String(x).slice(0, 4)}년 ${+String(x).slice(4, 6)}월` : '';
     if (!j) return out('danji_rent', {}, { subj: S, card: { head: `${S.dj.apt} ${band} 전세 자료를 지금 찾지 못했어요`, ex: '전세 실거래가 적거나 자료를 불러오지 못했을 수 있어요. 확인 안 된 숫자는 지어내지 않을게요. 단지 화면에서 전월세 거래를 직접 확인해 보세요.' }, links: [L.map], next: '매매 시세를 먼저 볼까요?', quick: [q(`${S.dj.apt} 시세`, '매매 시세')] });

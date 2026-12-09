@@ -54,14 +54,14 @@
 <script src="../assets/plain-words.js?v=21"></script>
 <script src="../assets/mine-core.js?v=26"></script>
 <script src="../assets/map-core.js?v=7"></script>
-<script src="../assets/ask-core.js?v=16"></script>
+<script src="../assets/ask-core.js?v=17"></script>
 <script src="../assets/ask.js?v=15"></script>
 <script src="../assets/price-sheet.js?v=28"></script>
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=39"></script>
-<script src="../assets/guide.js?v=54"></script>
+<script src="../assets/guide.js?v=55"></script>
 <script src="../assets/llm-gateway.js?v=10"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
@@ -70,7 +70,7 @@
 <script src="../assets/assistant-tools.js?v=10"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
 <script src="../assets/assistant-hybrid.js?v=13"></script>
-<script src="../assets/asst-card.js?v=3"></script>
+<script src="../assets/asst-card.js?v=4"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -674,7 +674,7 @@ html body.gchat-on .jtab{display:flex!important}
 
   /* ---------- 방금 보낸 소식 카드 이어 묻기(대표 12/8 07:52 — assets/asst-card.js, 공개 자료 계산만·비용 0원) ----------
      카드의 지역코드·동·단지·평형·기간으로 바로 답: 실거래(price)·전월세(rent)·구 브리핑(m30·동 흐름)·동네 통계·미래 계획·금리 */
-  var CTXU = {}, CTXR = {}, CTXB = {}, CXY = {}, CFUT = null;
+  var CTXU = {}, CTXR = {}, CTXB = {}, CXY = {}, CFUT = null, RQL = null;   // RQL: 단지 전월세 조각 받기(asst-card.js rentLoader)
   function ctxEnv() {
     var FCo = window.JDJ_FUT_CORE || null;
     if (FCo && !CFUT) CFUT = Promise.all([J(SITE + 'data/plans/future-plans.json')]).then(function (a) { return a[0]; });
@@ -683,6 +683,7 @@ html body.gchat-on .jtab{display:flex!important}
         future: FD ? { D: FD, xyOf: function (d) { var sd2 = String(d && d.code || '').slice(0, 2); return (CXY[sd2] || (CXY[sd2] = J(SITE + 'assets/xy/' + sd2 + '.json'))).then(function (j) { var r = j && j.rows ? j.rows[d.code + '|' + d.dong + '|' + (d.jibun || '')] : null; return r && r.length >= 2 ? [r[0], r[1]] : null; }); } } : null,
         loadUnits: function (c) { return CTXU[c] || (CTXU[c] = J(JB.DATA + 'data/price/' + c + '.json').then(function (j) { return (j && j.units) || []; })); },
         loadRent: function (c) { return CTXR[c] || (CTXR[c] = J(JB.DATA + 'data/rent/' + c + '.json')); },
+        loadRentDj: ACARD && ACARD.rentLoader ? (RQL || (RQL = ACARD.rentLoader(function (k, u) { return k.indexOf('rent') === 0 ? (CTXR[k.slice(4)] || (CTXR[k.slice(4)] = J(u))) : (CTXR[k] || (CTXR[k] = J(u).then(function (j) { if (!j) delete CTXR[k]; return j; }))); }, JB.DATA + 'data/', function (k) { return !!CTXR[k.slice(4)]; }))) : null,
         loadBrief: function (c) { return CTXB[c] || (CTXB[c] = J(DATA + c + '.json')); },
         sggName: function (c) { var a = (IX && IX.areas || []).filter(function (x) { return x.g === c; })[0]; return a ? a.name : ''; },
         danjiHref: ATL && ATL.danjiHref ? ATL.danjiHref : null,
