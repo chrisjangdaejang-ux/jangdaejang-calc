@@ -17,8 +17,8 @@
 
   /* ---------- 평형·가격 필터 ---------- */
   const SIZES = [{ id: '', t: '전체 평형' }, { id: 's', t: '소형', d: '전용 60㎡ 미만' }, { id: 'm', t: '중형', d: '전용 60~85㎡' }, { id: 'l', t: '대형', d: '전용 85㎡ 초과' }];
-  /** 전용㎡ → 's'|'m'|'l'. 84㎡대(전용 84.x~85.0㎡)는 중형 */
-  const sizeOf = a => !(a > 0) ? '' : a < 60 ? 's' : a <= 85.99 ? 'm' : 'l';
+  /** 전용㎡ → 's'|'m'|'l'. 전용 85㎡까지 중형, 85㎡ 초과 대형 */
+  const sizeOf = a => !(a > 0) ? '' : a < 60 ? 's' : a <= 85 ? 'm' : 'l';
   /* 가격대(만원). 15억·25억은 주택담보대출 한도가 바뀌는 금액 */
   const PRICES = [{ id: '', t: '전체 가격' }, { id: 'p6', t: '6억 이하', lo: 0, hi: 60000 }, { id: 'p9', t: '6억~9억', lo: 60000, hi: 90000 },
     { id: 'p15', t: '9억~15억', lo: 90000, hi: 150000 }, { id: 'p25', t: '15억~25억', lo: 150000, hi: 250000 }, { id: 'p99', t: '25억 초과', lo: 250000, hi: Infinity }];
@@ -87,7 +87,10 @@
     let c = d.bands.map(u => bandInfo(u, months));
     if (opt.size) c = c.filter(b => sizeOf(b.area) === opt.size);
     if (opt.price) c = c.filter(b => priceOk(opt.price, b.price));
-    if (opt.jr && typeof opt.jrOf === 'function') c = c.filter(b => jrOk(opt.jr, opt.jrOf(d, b.band)));
+    if (opt.jr) {
+      if (typeof opt.jrOf !== 'function') return null; // 선택한 조건의 자료가 없으면 통과시키지 않음
+      c = c.filter(b => jrOk(opt.jr, opt.jrOf(d, b.band)));
+    }
     if (!c.length) return null;
     if (opt.band) { const b = c.find(x => x.band === opt.band); if (b) return b; }
     const priced = c.filter(b => b.price > 0), pool = priced.length ? priced : c;
