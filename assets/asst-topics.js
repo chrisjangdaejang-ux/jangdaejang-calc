@@ -153,6 +153,16 @@
     return best;
   }
   const zoneOff = t => zoneState(t) === 'off';
+  /* 한 문장에 지난 조건과 지금 조건이 함께 나오면 지금 쪽만(engine #248 PR #260): '작년엔 만 54세였고 올해 만 55세'·'예전엔 전세로 갈 생각이었는데 이제 계속 살려고'·
+     '지난번엔 일반공급, 이번엔 신혼부부 특별공급' — 앞뒤 순서와 상관없이 '이제·지금·올해·이번' 절이 이겨요. 지난 때 말만 있거나 지금 말만 있으면 문장 그대로 */
+  const RE_TPAST = /(예전|작년|지난\s*번|지난\s*해|전에는|전엔|원래|처음\s*(?:엔|에는|에)|아까는|당초|그때는|이전에는|한때)/, RE_TNOW = /(이제|지금|올해|이번|앞으로|요즘|현재|다시)/;
+  function nowText(t) {
+    t = String(t || ''); if (!RE_TPAST.test(t) || !RE_TNOW.test(t)) return t;
+    const parts = t.split(/(?:는데|은데|인데|지만|그런데|하지만|고\s+|[,，;]\s*)/), keep = parts.filter(c => !(RE_TPAST.test(c) && !RE_TNOW.test(c)));
+    return keep.length && keep.length < parts.length ? keep.join(' ') : t;
+  }
+  /* 재개발 상담 중 짧은 '해제 논의 중이래'·'취소됐대' — '구역' 말이 없어도 이야기하던 정비구역(engine #248 PR #260). 거래 계약 해제는 제외 */
+  const zoneShort = t => t.length <= 30 && /(해제|취소|철회)/.test(t) && !/(구역|지정)/.test(t) && !RE_ZDEAL.test(t) && !RE_ZOTHER.test(t);
   const RE_JEONSE = /(전세|전셋집)(?:으로|로|를)\s*(갈|가|옮|이사|살|얻)|전세살이|전세\s*(로\s*)?(이사|옮)|(팔|처분|매도|매각|정리).{0,14}전세\s*(보증금|계약|집|살)|전세\s*(보증금|계약).{0,10}(마련|맺|할|얻|구할)/;
   const RE_NOHF = /주택\s*연금\S{0,2}\s*(말고|빼고|대신|외에|말구|아닌|제외|없이)|(집|주택)\S{0,2}\s*담보로\s*(한\s*)?연금.{0,8}(빼|말고|제외|싫|안\s*받)|주택\s*연금\S{0,2}\s*(?:은|는|을|를)?\s*(후보|선택지|목록)\S{0,2}\s*(빼|뺄|뺀|뺍|제외|지우|지울)|주택\s*연금\S{0,2}\s*(신청|가입|이용)\S{0,2}\s*(않|안\s*하|하지\s*않)/;
   /* 나이: '만 53세'·'53세입니다'·'만 쉰세 살' — 은퇴 상담 정정(engine #248 D6) */
@@ -185,17 +195,18 @@
     const ar = /(\d{2})\s*평\S{0,2}\s*(?:에서|→|->)\s*(\d{2})\s*평/.exec(t); if (ar) { s.from = +ar[1]; s.to = +ar[2]; }
     const rt = /(?:금리|이자)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*%/.exec(t); if (rt) s.rate = +rt[1];
     if (/무주택|집\s*없/.test(f)) s.own = 'none';
-    if (/(안\s*팔|팔지\s*않|팔기\s*싫|계속\s*살|그대로\s*살|살면서|떠나기\s*싫|이사\s*(안|가기\s*싫))/.test(t)) s.stay = 1;   // 은퇴: 집을 팔지 않고 계속 살기(engine #174 D)
+    const tn = nowText(t), RE_STAY = /(안\s*팔|팔지\s*않|팔기\s*싫|계속\s*살|그대로\s*살|살면서|떠나기\s*싫|이사\s*(안|가기\s*싫))/;
+    if (RE_STAY.test(tn)) { s.stay = 1; if (tn !== t && !RE_JEONSE.test(tn)) s.toJeonse = 0; }   // 은퇴: 집을 팔지 않고 계속 살기(engine #174 D)
     if (/((혼인\s*신고|결혼)\s*(은|을|도)?\s*(아직|전|안\s*했|예정|앞두)|아직\s*(혼인|결혼)|예비\s*(신혼|부부))/.test(t)) s.premar = 1;   // 청약: 혼인신고 전(engine #174 A)
     /* engine #174 후속(ChatGPT PR #243 A7·A8·A9·A11·C6·D6·D8): 청약통장 없음·일반공급 전환·시도 전환·공고 전·재건축 전환·나이·집 판 뒤 전세 */
     if (RE_NOBANK.test(t)) s.nobank = 1; else if (/통장.{0,8}(있어|있고|만들었|가입했)/.test(t)) s.nobank = 0;
-    if (RE_GEN.test(t)) s.gen = 1; else if (/(생애\s*최초|신혼\s*부부|특별\s*공급|특공)/.test(t)) s.gen = 0;
+    if (RE_GEN.test(tn)) s.gen = 1; else if (/(생애\s*최초|신혼\s*부부|특별\s*공급|특공)/.test(tn)) s.gen = 0;
     { const mt = RE_METRO.exec(t) || RE_METRO2.exec(t); const m3 = RE_METRO3.exec(t); if (mt) s.metro = mt[1]; else if (m3) s.metro = m3[2]; }
     if (RE_NONOTICE.test(t)) s.nonotice = 1;
     { const z = zoneState(t); if (z) { s.zoneOff = +(z === 'off'); s.zoneKeep = +(z === 'keep'); s.zonePend = +(z === 'pend'); } }
     if (/재건축/.test(t) && (!/재개발/.test(t) || /재개발.{0,6}(아니|아닌|말고)/.test(t))) s.rebuild = 1; else if (/재개발/.test(t) && /재건축.{0,6}(아니|아닌|말고)/.test(t)) s.rebuild = 0;
-    { const ag = ageOf(t); if (ag) s.age = ag; }
-    if (RE_JEONSE.test(t)) s.toJeonse = 1;
+    { const ag = ageOf(tn); if (ag) s.age = ag; }
+    if (RE_JEONSE.test(tn)) { s.toJeonse = 1; if (tn !== t && !RE_STAY.test(tn)) s.stay = 0; }
     if (RE_NOHF.test(t)) s.noHf = 1;
     const rg = /([가-힣]{1,4}(?:구|시|군))(?=\s|$|의|에|은|는|입주|공급)/.exec(t); if (rg && !/^(어느|우리|무슨|이|그)/.test(rg[1])) s.region = rg[1];
     return s;
@@ -358,7 +369,12 @@
       links: [L.apply, L.bun, L.cy], next: '일반공급도 함께 넣을 수 있어서, 가점도 같이 볼까요?', quick: [q('청약 가점 계산해 줘', '내 가점 계산'), q('일반공급은 어떻게 뽑아?', '일반공급')] });
     if (/배우자/.test(t)) return out('cy', s, { card: { head: '배우자에게 집이 있으면 먼저 확인할 것', ex: '신혼부부 특별공급은 신청하는 사람과 배우자를 포함한 세대 전원이 무주택이어야 해요. 지금 배우자 명의 집이 있으면 이 자격으로는 신청할 수 없어요. 혼인 전에 가졌다가 이미 판 이력은 공급 유형과 시점에 따라 다르게 보는 규정이 있어서, 공고문과 청약홈 자격 확인으로 확인해야 해요.', asOf: '근거: 주택공급에 관한 규칙(신혼부부 특별공급)' },
       ask: { t: '배우자 집을 지금도 가지고 있나요, 아니면 혼인 전에 팔았나요?', why: WHY + '지금 가지고 있으면 무주택 조건에서 빠지고, 이미 팔았으면 공급 유형별로 신청할 수 있는 길이 달라져요', quick: [q('지금도 가지고 있어요', '지금도 있어요'), q('혼인 전에 팔았어요', '혼인 전에 팔았어요')] }, links: [L.cy, L.apply] });
-    if (RE_GEN.test(t)) return out('cy', s, { card: { head: '일반공급은 가점제와 추첨제로 뽑아요', ex: '일반공급은 무주택 기간(32점)·부양가족 수(35점)·청약통장 가입 기간(17점)을 더한 가점(최대 84점) 순서로 뽑는 몫과, 추첨으로 뽑는 몫이 있어요. 면적과 지역(규제지역 여부)에 따라 가점·추첨 비율이 달라요. 신혼부부 특별공급과 같은 단지 일반공급에 함께 넣을 수도 있어요.', asOf: '근거: 주택공급에 관한 규칙 제28조·별표1' },
+    /* '지난번엔 일반공급, 이번엔 신혼부부 특별공급' — 특별공급 기준으로 다시(engine #248 PR #260) */
+    if (nowText(t) !== t && s.gen === 0 && /(신혼\s*부부|특별\s*공급|특공|생애\s*최초)/.test(nowText(t))) { const kind = /생애\s*최초/.test(nowText(t)) ? '생애최초 특별공급' : '신혼부부 특별공급';
+      return out('cy', s, { card: { head: `${kind} 기준으로 다시 볼게요`, ex: `${kind}은 가점이 아니라 자격으로 뽑아요. ${kind === '신혼부부 특별공급' ? '혼인 7년 이내(또는 예비신혼부부)이고 세대 전원이 무주택이어야 하며, 소득·자산 기준은 공고마다 달라요.' : '세대 전원이 무주택이고 평생 집을 가진 적이 없어야 하며, 소득·자산 기준과 5년 이상 소득세 납부 요건이 있어요.'} 같은 단지 일반공급에도 함께 넣을 수 있어서, 특별공급에서 떨어져도 일반공급 기회가 남아요.`,
+        asOf: '근거: 주택공급에 관한 규칙(특별공급) · 단지별 입주자모집공고' },
+        links: [L.apply, L.bun, L.cy], next: '어떤 순서로 확인할지 알려 드릴까요?', quick: [q('그럼 무엇부터 확인해?', '확인 순서'), q('청약 가점 계산해 줘', '내 가점 계산')] }); }
+    if (RE_GEN.test(nowText(t))) return out('cy', s, { card: { head: '일반공급은 가점제와 추첨제로 뽑아요', ex: '일반공급은 무주택 기간(32점)·부양가족 수(35점)·청약통장 가입 기간(17점)을 더한 가점(최대 84점) 순서로 뽑는 몫과, 추첨으로 뽑는 몫이 있어요. 면적과 지역(규제지역 여부)에 따라 가점·추첨 비율이 달라요. 신혼부부 특별공급과 같은 단지 일반공급에 함께 넣을 수도 있어요.', asOf: '근거: 주택공급에 관한 규칙 제28조·별표1' },
       links: [L.cy, L.bun], next: '내 가점을 계산해 볼까요?', quick: [q('청약 가점 계산해 줘', '내 가점 계산')] });
     return null;
   }
@@ -450,7 +466,7 @@
       ask: { t: '구역 이름이나 동 이름을 알려 주시겠어요?', why: WHY + '해제 논의가 어디까지 갔는지(주민 의견 조사·심의 일정)와 지금 사업 단계가 구역마다 달라요', quick: [q('구역 이름 몰라요, 동만 알아요', '동만 알아요')] }, links: [L.zone, L.eum] });
     /* 해제 고시 없음·지정 유지·매매 계약만 취소(engine #251 대조) — 해제로 읽지 않고, 확인되지 않은 지금 단계·남은 기간도 단정하지 않아요 */
     if (zoneState(t) === 'keep') return out('redev_right', s, { card: { head: '해제 고시가 없으면 정비구역 지정은 그대로예요',
-      ex: (/(계약|거래|매매)/.test(t) ? '매매 계약을 취소한 것은 사고판 사람 사이의 일이라 정비구역 지정이나 사업 단계에는 영향이 없어요. ' : '') + '정비구역은 시·도 해제 고시가 나야 풀려요. 해제 고시가 없으면 지정과 사업은 이어지고 있다고 보면 돼요. 다만 지금 구역이 어느 단계(추진위원회·조합설립인가·사업시행인가·관리처분인가)인지는 아직 확인되지 않아, 착공까지 남은 기간은 단정하지 않을게요.',
+      ex: (/(계약|거래|매매)/.test(t) ? '매매 계약 취소는 정비구역 지정과 별개예요 — 사고판 사람 사이의 일이라 지정이나 사업 단계에는 영향이 없어요. ' : '') + '정비구역은 시·도 해제 고시가 나야 풀려요. 해제 고시가 없으면 지정과 사업은 이어지고 있다고 보면 돼요. 다만 지금 구역이 어느 단계(추진위원회·조합설립인가·사업시행인가·관리처분인가)인지는 아직 확인되지 않아, 입주·착공 시점 같은 남은 기간은 단정하지 않을게요.',
       asOf: '근거: 도시 및 주거환경정비법 제20조·제21조(정비구역 해제는 고시로) · 시·도 고시' },
       ask: { t: '구역 이름이나 지금 단계를 알려 주시겠어요?', why: WHY + '단계에 따라 남은 기간·조합원 지위 양도 제한·입주권이 생기는지가 달라요', quick: [q('구역 이름 몰라요, 동만 알아요', '동만 알아요')] }, links: [L.zone, L.eum] });
     if (zoneOff(t)) return out('redev_right', s, { card: { head: '정비구역이 해제되면 재개발 사업이 멈춰요',
@@ -627,6 +643,7 @@
     if (zoneState(t) && /(정비|재개발|재건축)/.test(t) && t.length <= 60) return 'redev_right';
     if (!redevCtx) return null;
     if (zoneState(t) && t.length <= 60) return 'redev_right';
+    if (zoneShort(t) && zoneClause(t)) return 'redev_right';
     if (!tp && /재건축/.test(t) && /(아니라|아니고|아닌|말고|이야|예요|에요|입니다|이에요|거야|인데|으로|정정|단지|기준|방식|였어|이었|였대)/.test(t) && t.length <= 40) return 'redev_right';
     return null;
   }
@@ -684,7 +701,7 @@
       const c0 = base.card || {};
       return Object.assign({}, base, { topic: 'meta_again', say: `죄송해요, 같은 것을 다시 여쭌 것처럼 들렸겠어요. 말씀하신 조건은 기억하고 있어요.`, card: { head: `기억하고 있는 조건: ${K.join(' · ') || '아직 없음'}`, ex: c0.head ? `이 조건으로 계산한 결과는 그대로예요 — ${c0.head}.` : '' }, ask: null, next: '이어서 무엇을 볼까요?' });
     }
-    const s = slotsOf(t, ps);
+    const s = slotsOf(tp === 'redev_right' && zoneShort(t) ? '정비구역 ' + t : t, ps);
     if (subj && subj.kind === 'bun' && subj.price && !s.price && tp === 'bun') s.price = subj.price;
     let R = null;
     if (tp === 'bun') R = bun(t, s, subj);
@@ -693,7 +710,7 @@
     else if (tp === 'yield') R = yld(t, s, pend && pend.topic === 'yield' ? (pend.n || 0) + 1 : 0);
     else if (tp === 'land') R = land(t, s, pend && pend.topic === 'land' ? (pend.n || 0) + 1 : 0);
     else if (tp === 'redev_cost') R = redevCost(t, s);
-    else if (tp === 'redev_right') R = redevRight(t, s);
+    else if (tp === 'redev_right') R = redevRight(zoneShort(t) ? '정비구역 ' + t : t, s);
     else if (tp === 'retire') R = retire(t, s, pend && pend.topic === 'retire' && pend.s && pend.s.stay ? (pend.n || 0) + 1 : 0);
     else if (tp === 'supply') R = supply(t, s);
     else if (tp === 'trade') R = trade(t, s, subj, opt);
