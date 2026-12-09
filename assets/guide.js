@@ -1186,7 +1186,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 이어 묻는 짧은 말(engine #239 — 대표 12/9 15:38 '자연스러운 연속 상담', assets/asst-ctx.js, 비용 0원): 방금 답한 단지·지역·면적·시세를 이어 받아
          '그럼 전세는?'→'잠실엘스 84㎡ 전세 시세', '59는?'→'래미안대치팰리스 59㎡ 시세', '강남구는?'(지역 시세 뒤)→'강남구 아파트 전세 시세', '대출 얼마나 나와?'→'32억 원 아파트 대출…',
          '옆 단지랑 비교해줘'→ 같은 동·같은 면적대 단지 시세 나란히(nearAnswer). 길잡이·조건 찾기·지역 되묻기·주제 상담이 묻는 중이면 그쪽이 먼저 */
-      if (t && !root.JDJ_ACTX) await script('assets/asst-ctx.js?v=3');
+      if (t && !root.JDJ_ACTX) await script('assets/asst-ctx.js?v=4');
       if (t && qv === undefined && !MPEND && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND))) {
         const asking = !!(ST && ST.id && !ST.done && ST.asked);   // 길잡이가 묻는 중이면 '종부세는?'·'전세는?'(새 주제 말)만 — 숫자 답처럼 보이는 말('59는?')은 길잡이 답으로
         let FW = root.JDJ_ACTX ? root.JDJ_ACTX.follow(t, prev) : null;

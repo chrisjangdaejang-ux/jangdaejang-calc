@@ -11,3 +11,14 @@ let ok = 0;
 for (const [q, want] of cases) { const got = (follow(q, log, now) || {}).t || null; if (got === want) ok++; else console.log('FAIL', q, got, want); }
 console.log(`asst-region-168: ${ok}/${cases.length}`);
 if (ok !== cases.length) process.exit(1);
+
+// engine PR #266(ChatGPT, #168): 지역 시세에서 거래 유형만 바꿀 때 앞 면적대 유지(송파구 59㎡ → '그럼 전세는?')
+const band = [
+  ['59㎡대', '그럼 전세는?', '송파구 59㎡ 아파트 전세 시세'], ['84㎡대', '월세는?', '송파구 84㎡ 아파트 월세 시세'],
+  ['114㎡대', '매매는?', '송파구 114㎡ 아파트 매매 시세'], ['', '그럼 전세는?', '송파구 아파트 전세 시세'],
+  ['84㎡대', '59㎡는 전세 얼마?', '송파구 59㎡ 전세 시세'],
+];
+let ok2 = 0;
+for (const [b, q, want] of band) { const lg = [{ who: 'bot', at: now - 1000, cx: { kind: 'region', rg: { n: '송파구' }, band: b, deal: 'sale' } }]; const got = (follow(q, lg, now) || {}).t || null; if (got === want) ok2++; else console.log('FAIL', b, q, got, want); }
+console.log(`asst-region-band-266: ${ok2}/${band.length}`);
+if (ok2 !== band.length) process.exit(1);

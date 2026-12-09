@@ -86,7 +86,10 @@
     if ((m = RE_DEAL.exec(s))) {
       const d = /월세|반전세/.test(m[1]) ? 'wolse' : /전세|전셋/.test(m[1]) ? 'jeonse' : 'sale', k = DEAL_KO[d];
       if (apt) return { t: `${apt}${dj.band ? ' ' + bandTxt(dj.band) : ''} ${k} 시세`, why: 'deal', subj: S };
-      if (S.rg) return { t: `${S.rg.n} 아파트 ${k} 시세`, why: 'deal', subj: S };
+      if (S.rg) {
+        const band = bandTxt(S.band);
+        return { t: `${S.rg.n}${band ? ' ' + band : ''} 아파트 ${k} 시세`, why: 'deal', subj: S };
+      }
     }
     if ((m = RE_BAND.exec(s) || RE_BAND2.exec(s))) {
       const n = +m[1], u = m[2] || '';
