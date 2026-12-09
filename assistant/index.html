@@ -568,7 +568,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
     if (m.hy) { var hh = HYB ? HYB.html(m.hy, { esc: esc, href: href, row: 1 }) : null; return hh ? row(hh, cont) : hh; }   // 실제 AI·혼합 답도 얼굴 + 말풍선(대표 12/8 — 예전 전체 폭 '내 비서' 카드 없앰)
     /* 접힌 나머지 소식: 펼치면 같은 소식 말풍선(제목·숫자·[더 보기] 안 설명·출처·단추) — 예전에 저장된 제목만 있는 것은 제목 줄 */
-    if (m.more) return row('<div class="gb bot am mr"><details class="more"><summary>소식 ' + m.more.length + '개 더 보기</summary><div class="morebody">' + m.more.map(function (x) { return x.kind ? nbBubble(x, false) : '<p class="bd">' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</p>'; }).join('') + '</div></details></div>', cont);
+    if (m.more) return row('<div class="gb bot am mr' + (m.nb ? ' nb1' : '') + '"><details class="more"><summary>' + (m.nb ? '오늘 전국 소식 · ' + esc(String((m.more[0] && (m.more[0].short || m.more[0].head)) || '').slice(0, 24)) : '소식 ' + m.more.length + '개 더 보기') + '</summary><div class="morebody">' + m.more.map(function (x) { return x.kind ? nbBubble(x, false) : '<p class="bd">' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</p>'; }).join('') + '</div></details></div>', cont);
     if (m.hello) return row('<div class="gb bot hi' + (m.n === 0 ? ' hi0' : '') + '">' + esc(m.t) + '</div>', false);   // 첫인사는 늘 얼굴·이름과 함께
     if (m.offer) {
       var c = consent(), done = m.done || (c === 'on' ? 'on' : c === 'no' ? 'no' : '');
@@ -739,6 +739,9 @@ html body.gchat-on .jtab{display:flex!important}
      처음 열 때만 — 사용자가 직접 끌어 올려 보던 자리는 덮어쓰지 않아요(entryInteracted). 예전 대화는 위로 올리면 보여요(날짜 구분선).
      tools/asst-first-screen-test.js 가 경로별 기준점을 확인해요 */
   var READY = false, WANT = false, ME0 = -1;
+  /* 관심 정보가 하나도 없는 방문자(첫 방문 — 관심 지역·단지·일정·내 집 없음, 대표 원고 없음): 첫 화면은 일반 첫인사 + 시작 질문 4개가 먼저(맨 위 고정),
+     오늘 소식은 그 아래 접힌 한 줄에 전국 큰 이슈 1개만 — 관련 없는 '전국 참고' 단지 카드가 첫 소식으로 보이지 않게(2026-12-09 공개 직후 점검). refresh 가 정해요 */
+  var NEWB = false;
   /* ---------- 대표 전용 첫 아침 톡(assistant/owner-msg.json — engine #132 ChatGPT 최종 원고, 대표 12/8 10:45) ----------
      미리 보기 기기 + 오늘이 기간 안 + 아직 안 보임 → 오늘 대화만 기기 안 백업(키 하나) 후 지우고, 원고를 오늘 첫 말풍선으로. 오늘 이미 받은 아침 소식은 원고 아래 '소식 n개 더 보기'(접힘)로만 */
   var OMX = window.JDJ_OWNERMSG || null, OMID = '';
@@ -780,6 +783,7 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function anchorEl() {
     var log = document.querySelector('#chat .gch-log'); if (!log) return null;
+    if (typeof NEWB !== 'undefined' && NEWB) return null;   // 첫 방문자: 첫인사·시작 질문이 맨 위(소식 쪽으로 옮기지 않음)
     if (ME0 >= 0 && log.querySelectorAll('.gb.me').length > ME0) return null;   // 이번에 열고 나서 내가 질문을 보냄 → 질문·답이 보이게
     var om = typeof omRow === 'function' ? omRow() : null;   // 대표 전용 첫 아침 톡이 오늘 첫 말풍선이면 그것(예전에 그 뒤 대화를 나눴어도 다시 열면 여기부터)
     var h = (om && morningTarget(om.id)) || log.querySelector('[data-mid="hello@' + TODAY + '"]');
@@ -846,6 +850,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (typing()) return;
     var a = anchorEl(); if (a) { jump(a); return; }
     if (ME0 >= 0 && document.querySelectorAll('#chat .gb.me').length > ME0) return;   // 방금 보낸 질문·답은 이미 아래에 보여요
+    if (NEWB && !document.querySelector('#chat .gb.me')) { try { window.scrollTo(0, 0); } catch (e) {} return; }   // 첫 방문: 머리줄·첫인사가 맨 위
     if (hid) { goMsg(hid); return; }
     bottom();
   }
@@ -1363,6 +1368,7 @@ html body.gchat-on .jtab{display:flex!important}
     hm.forEach(function (d) { add(d.code); }); wl.forEach(function (d) { add(d.code); });
     (on ? watchAll() : []).forEach(function (d) { add(d.code); });
     sum.danji.forEach(function (d) { add(d.code); }); sum.cmps.forEach(function (c) { c.ds.forEach(function (d) { add(d.code); }); }); sum.areas.forEach(add);
+    NEWB = !codes.length && !plans.length && !omRow();
     var briefs = {}, wks = {};
     return Promise.all(codes.map(function (g) { return J(DATA + g + '.json').then(function (S) { briefs[g] = S && S.g === g ? S : null; }); })
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))
@@ -1402,6 +1408,14 @@ html body.gchat-on .jtab{display:flex!important}
         var oa = [], oi = []; rows.forEach(function (r) { if (r.am && r.id) { oa.push(r.am); oi.push(r.id); } else if (r.more) { (r.ids || []).forEach(function (id, k) { var x = (fresh.filter(function (m) { return A.msgKey(m, TODAY) === id; })[0]) || (r.more || [])[k]; if (x) { oa.push(x); oi.push(id); } }); } });
         if (TH.seenAdd) TH.seenAdd(TS.meta, oi);
         omFold(oa, oi); rows = [];
+      }
+      if (rows.length && NEWB) {   // 첫 방문자: 전국 큰 이슈 1개만 접힌 한 줄로(나머지는 관심이 생긴 뒤에)
+        var nb1 = fresh.filter(function (m) { return m.kind === 'hot'; }).sort(function (a, b) { return (b.big || 0) - (a.big || 0) || (b.pri || 0) - (a.pri || 0); })[0];
+        if (CHAT.find && CHAT.find('more:' + TODAY + ':nb')) nb1 = null;   // 하루 한 줄만
+        rows = nb1 ? [{ who: 'bot', more: [nb1], ids: [A.msgKey(nb1, TODAY)], nb: 1, id: 'more:' + TODAY + ':nb', at: Date.now() }] : [];
+        if (rows.length && TH.seenAdd) TH.seenAdd(TS.meta, rows[0].ids);
+        if (rows.length) CHAT.push(rows, true);
+        rows = [];
       }
       if (rows.length) {
         /* 사람처럼 짧은 첫인사 → 소식 말풍선(하나에 한 가지) → 마지막은 질문 말풍선 + 질문 단추 2~3개 — 대표 12/7 09:10 */

@@ -25,7 +25,7 @@ function world(o) {
   const omEl = { previousElementSibling: day, querySelector: () => null, id: 'om' };
   const morningTarget = id => (id === 'p:x' ? push : id === 'om:1' ? omEl : null);
   const omRow = () => (o.om ? { id: 'om:1' } : null);
-  return new Function('document', 'CHAT', 'TODAY', 'ME0', 'todayEntries', 'morningTarget', 'omRow', SRC + '\nreturn { anchorEl, typing };')(document, CHAT, TODAY, o.me0, todayEntries, morningTarget, omRow);
+  return new Function('document', 'CHAT', 'TODAY', 'ME0', 'todayEntries', 'morningTarget', 'omRow', 'NEWB', SRC + '\nreturn { anchorEl, typing };')(document, CHAT, TODAY, o.me0, todayEntries, morningTarget, omRow, !!o.newb);
 }
 /* 오늘 아침 소식 + 그 뒤 내가 이미 대화(예전엔 기준점이 없어져 맨 아래로 갔음) → 다시 열면 오늘 날짜 구분선 */
 ok(world({ hello: 1, me: 3, me0: 3 }).anchorEl().id === 'day', '오늘 아침에 대화를 나눴어도 다시 열면 오늘 날짜 구분선부터');
@@ -35,6 +35,12 @@ ok(world({ hello: 1, me: 2, me0: -1 }).anchorEl().id === 'day', '첫 그리기(�
 ok(world({ hello: 1, me: 4, me0: 3 }).anchorEl() === null, '이번에 보낸 질문이 있으면 그대로(질문·답)');
 /* 오늘 새 소식이 없던 날 인사(.hi0)·인사 없음 → 기준점 없음(가장 최근 대화 끝) */
 ok(world({ hello: 1, hi0: 1, me: 1, me0: 1 }).anchorEl() === null, '오늘 소식 없는 날 인사는 기준점 아님 → 가장 최근 대화 끝');
+/* 2026-12-09 공개 직후: 관심 정보가 없는 첫 방문자는 소식으로 옮기지 않고 첫인사·시작 질문이 맨 위 */
+ok(world({ newb: 1, pushToday: 1, me: 0, me0: 0 }).anchorEl() === null, '첫 방문자(관심 정보 없음)는 오늘 소식으로 옮기지 않음');
+ok(world({ newb: 1, hello: 1, me: 0, me0: 0 }).anchorEl() === null, '첫 방문자는 인사가 있어도 맨 위 그대로');
+ok(/NEWB = !codes\.length && !plans\.length && !omRow\(\);/.test(h), '첫 방문자 판정: 관심 지역·단지·일정 없음 + 대표 원고 없음');
+ok(/if \(NEWB && !document\.querySelector\('#chat \.gb\.me'\)\) \{ try \{ window\.scrollTo\(0, 0\);/.test(h), '첫 방문(대화 없음): 맨 위로');
+ok(/rows\.length && NEWB\) \{[\s\S]{0,200}m\.kind === 'hot'/.test(h) && /more: \[nb1\], ids: \[A\.msgKey\(nb1, TODAY\)\], nb: 1/.test(h), '첫 방문자 오늘 소식: 전국 큰 이슈 1개만 접힌 한 줄');
 ok(world({ hello: 0, me: 1, me0: 1 }).anchorEl() === null, '오늘 인사가 없으면 가장 최근 대화 끝');
 /* 오늘 소식이 알림으로 먼저 왔으면(인사 없이) 그 첫 소식 */
 ok(world({ hello: 0, me: 1, me0: 1, pushToday: 1 }).anchorEl().id === 'push', '알림으로 먼저 온 오늘 소식이 있으면 그 첫 소식');
