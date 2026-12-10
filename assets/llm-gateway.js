@@ -255,7 +255,7 @@
   /** view(글, { lead }) 를 부르는 받는 곳 — 왕복마다 round() 로 새 받는 곳(앞 왕복 글은 지움) */
   function streamView(view, sources, onFirst, c0) {
     let raw = '', lead = [];
-    const show = () => { try { const t = liveText(raw, sources()); if ((t || lead.length) && onFirst) onFirst(Date.now() - c0, !!t); view(t, { lead }); } catch (e) {} };
+    const show = () => { try { const t = liveText(raw, sources()); if (t) root.JDJ_ASTREAM_AT = Date.now(); if ((t || lead.length) && onFirst) onFirst(Date.now() - c0, !!t); view(t, { lead }); } catch (e) {} };   // JDJ_ASTREAM_AT: 답 글이 흐르는 중(guide.js 가 12초 마무리를 미룸)
     const reset = () => { raw = ''; lead = []; try { view('', { reset: 1 }); } catch (e) {} };
     return {
       round() { raw = ''; return { onLead: x => { lead = (Array.isArray(x) ? x : []).map(String).slice(0, 2); show(); }, onDelta: d => { raw += d; show(); }, onReset: reset }; },

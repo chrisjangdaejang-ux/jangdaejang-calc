@@ -1371,8 +1371,10 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         try {
           const r0 = C().classify(t, D, ctx);
           const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
-          let tmo = 0;
-          H = await Promise.race([Promise.resolve(hp).catch(() => null), new Promise(res => { tmo = setTimeout(() => res({ fallback: 'wait' }), +o.aiWait || AI_WAIT); })]);
+          let tmo = 0; const tw0 = Date.now();
+          /* 새 AI 상담 서버 실시간 답(engine 47 문서 24장): AI_WAIT 가 지나도 답 글이 흘러 들어오는 중이면(4초 안에 새 글 — llm-gateway JDJ_ASTREAM_AT) 끝까지 기다림(최대 45초) — 쓰던 답을 지우고 카드로 끝내지 않게 */
+          const chk = res => { const lv = +(root.JDJ_ASTREAM_AT || 0); if (lv > tw0 && Date.now() - lv < 4000 && Date.now() - tw0 < 45000) { tmo = setTimeout(() => chk(res), 1000); return; } res({ fallback: 'wait' }); };
+          H = await Promise.race([Promise.resolve(hp).catch(() => null), new Promise(res => { tmo = setTimeout(() => chk(res), +o.aiWait || AI_WAIT); })]);
           clearTimeout(tmo);
         } catch (e) { H = null; }
         open1 = false;

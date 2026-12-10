@@ -63,7 +63,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=45"></script>
-<script src="../assets/guide.js?v=80"></script>
+<script src="../assets/guide.js?v=81"></script>
 <script src="../assets/llm-gateway.js?v=14"></script>
 <script src="../assets/asst-stream.js?v=1"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -514,10 +514,10 @@ html body.gchat-on .jtab{display:flex!important}
   /* 단계 문구 바꾸기: 화면에 준비 표시가 있는 동안 2.5초마다 다음 단계(실제 AI 경로는 부르는 도구 이름 — assistant-hybrid JDJ_ASTAGE), 10초 넘으면 '조금만 더 걸려요' */
   var TYP = { t0: 0, i: 0, live: '' };
   window.JDJ_ASTAGE = function (s) { TYP.live = String(s || ''); try { typTick(true); } catch (e) {} };
-  /* 실시간 답 보여 주기(assets/llm-gateway.js 가 부름): t = 근거 확인을 거친 쓰는 중인 답, o.lead = 화면이 미리 계산한 결과 첫 줄. 빈 글 + reset 이면 준비 표시로 되돌림 */
+  /* 실시간 답 보여 주기(assets/llm-gateway.js 가 부름): t = 근거 확인을 거친 쓰는 중인 답, o.lead 는 쓰지 않음(숫자 카드가 먼저 나옴). 빈 글 + reset 이면 준비 표시로 되돌림 */
   window.JDJ_ASTREAM_VIEW = function (t, o) {
     var el = typeof document !== 'undefined' && document.querySelector ? document.querySelector('#chat .atyp') : null; if (!el) return;
-    var lead = (o && o.lead) || [], sx = el.querySelector('.sx');
+    var lead = [], sx = el.querySelector('.sx');   /* 서버의 lead(미리 계산 첫 줄)는 화면이 이미 숫자 카드로 먼저 보여 줌(assistant-hybrid preCard) — 겹치지 않게 글만 */
     if (!t && !lead.length) { if (sx) sx.parentNode.removeChild(sx); el.className = el.className.replace(/\s*stx/g, ''); return; }
     if (!sx) { sx = document.createElement('div'); sx.className = 'sx'; el.appendChild(sx); el.className += ' stx'; }
     sx.innerHTML = lead.map(function (x) { return '<span class="ld">' + esc(x) + '</span>'; }).join('') + esc(t || '') + '<span class="cur" aria-hidden="true"></span>';
