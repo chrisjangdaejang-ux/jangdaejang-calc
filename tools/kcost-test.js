@@ -80,9 +80,9 @@ const fx = async u => /kcost\/s11\.json/.test(u) ? KF : /life\/s11\.json/.test(u
   check('지도 카드: 관리비 줄(자료 있을 때만)', /id="kcrV"/.test(map) && /JDJ_KCOST\.line\(o, b\.area\)/.test(map));
   check('지도 지역 분석: 공매 물건 카드', /id="rpOnbid"/.test(map) && /JDJ_ONBID\.card\(cur\.code/.test(map));
   check('내 집 시세: 관리비 칸', /id="kcSec"/.test(mine) && /fillKc\(d, u\[4\]\)/.test(mine));
-  check('길잡이·내 비서: 관리비·대형마트·공매 경로', /JDJ_ALIFE\.answer\(lfQ/.test(gd) && /asst-life\.js\?v=4/.test(gd));
+  check('길잡이·내 비서: 관리비·대형마트·공매 경로', /JDJ_ALIFE\.answer\(lfQ/.test(gd) && /asst-life\.js\?v=5/.test(gd));
   const v = s => (new RegExp(s.replace(/[.?]/g, '\\$&') + '(\\d+)').exec(sw) || [])[1];
-  check('서비스 워커: 새 파일 판 번호', v('./assets/kcost-view.js?v=') === '1' && v('./assets/onbid-view.js?v=') === '1' && v('./assets/asst-life.js?v=') === '4' && v('./assets/life-view.js?v=') === '5', [v('./assets/kcost-view.js?v='), v('./assets/life-view.js?v=')]);
+  check('서비스 워커: 새 파일 판 번호', v('./assets/kcost-view.js?v=') === '1' && v('./assets/onbid-view.js?v=') === '1' && v('./assets/asst-life.js?v=') === '5' && v('./assets/life-view.js?v=') === '5', [v('./assets/kcost-view.js?v='), v('./assets/life-view.js?v=')]);
   console.log(`${pass} 통과, ${fail} 실패`);
   process.exit(fail ? 1 : 0);
 })();

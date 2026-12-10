@@ -48,6 +48,21 @@
     const sd = n => (IX.sido || []).find(s => s.name === n) || {};
     return { sgg: Object.keys(IX.sgg || {}).map(c => ({ code: c, name: IX.sgg[c].name, sido: IX.sgg[c].sido, short: sd(IX.sgg[c].sido).short })), sido: (IX.sido || []).map(s => ({ name: s.name, short: s.short, id: s.id })) };
   }
+  /** 같은 이름 단지 후보 → 문장 속 동·구·시로 좁힘(assets/asst-lead.js narrow). IX 를 아직 못 받았으면 동 이름으로만 */
+  let IXC = null;
+  function narrowC(cands, text) {
+    const AL = root.JDJ_ALEAD; if (!AL || !(cands || []).length) return cands || [];
+    if (!IXC) ix().then(j => { IXC = j; }).catch(() => {});
+    return AL.narrow(cands, text, c => (regionOf(IXC, c) || {}).name || '', c => (regionOf(IXC, c) || {}).sido || '');
+  }
+  /** 단지 이름 찾기 + 못 찾으면 다른 표기(브랜드 줄임말·레미안·시공사 붙인 이름 — asst-lead variants)로 한 번 더 */
+  async function askV(n) {
+    const AK = root.JDJ_ASK; if (!AK) return null;
+    const r = await AK.ask(n).catch(() => null);
+    if (r && r.segs && r.segs.some(x => x.pick || (x.cands || []).length)) return r;
+    for (const v of (root.JDJ_ALEAD ? root.JDJ_ALEAD.variants(n) : [])) { const r2 = await AK.ask(v).catch(() => null); if (r2 && r2.segs && r2.segs.some(x => x.pick)) return r2; }
+    return r;
+  }
   function regionOf(IX, code) {
     const g = IX && IX.sgg && IX.sgg[code]; if (!g) return null;
     const s = (IX.sido || []).find(x => x.name === g.sido) || {};
@@ -239,8 +254,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=16', 'assets/asst-market.js?v=8', 'assets/home-query.js?v=4', 'assets/station-near.js?v=1', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=16': 'JDJ_ATOPIC', 'assets/asst-market.js?v=8': 'JDJ_AMKT', 'assets/home-query.js?v=4': 'JDJ_HQ', 'assets/station-near.js?v=1': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=16', 'assets/asst-market.js?v=9', 'assets/home-query.js?v=4', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=16': 'JDJ_ATOPIC', 'assets/asst-market.js?v=9': 'JDJ_AMKT', 'assets/home-query.js?v=4': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -502,7 +517,7 @@
   const PLAN_GATE = /(어디|얼마|살\s*수|대출|변동|고정|주기|혼합|보금자리|디딤돌|신생아|경계|문턱|월세|전세|시장|흐름|분위기|소문|던데|맞아|억|이면|면\?|맞벌이|신혼|생애)/;
   async function planLoad() {
     const need = [['JDJ_REG', 'assets/reg-zones.js?v=2'], ['JDJ_LOAN_RULES', 'assets/loan-rules.js?v=4'], ['JDJ_TAX', 'tax/tax-engine.js?v=5'], ['JDJ_LOAN', 'assets/loan-core.js?v=6'], ['JDJ_TAX_CHANGES', 'tax/changes-data.js?v=1'],
-      ['JDJ_PKB', 'assets/policy-kb.js?v=2'], ['JDJ_PLAN', 'assets/plan-core.js?v=2'], ['JDJ_AMKT', 'assets/asst-market.js?v=8'], ['JDJ_APLAN', 'assets/asst-plan.js?v=2']];
+      ['JDJ_PKB', 'assets/policy-kb.js?v=2'], ['JDJ_PLAN', 'assets/plan-core.js?v=2'], ['JDJ_AMKT', 'assets/asst-market.js?v=9'], ['JDJ_APLAN', 'assets/asst-plan.js?v=2']];
     for (const x of need) if (!root[x[0]]) await script(x[1]);   // 순서대로(규칙 → 계산 → 상담)
     return root.JDJ_APLAN || null;
   }
@@ -511,11 +526,11 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=1'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=4']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=1'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=5']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
-    const findDanji = n => AK ? (AK.find || AK.ask)(n).then(r => { const s0 = r && r.segs && r.segs.find(x => x.pick || (x.cands || []).length); return s0 ? { pick: s0.pick, cands: s0.cands, loose: !!s0.loose } : null; }).catch(() => null) : Promise.resolve(null);
+    const findDanji = n => AK ? (AK.find ? AK.find(n) : askV(n)).then(r => { const AL = root.JDJ_ALEAD, p0 = AL ? AL.pickSegs(r, n)[0] : null, c0 = AL ? AL.candsOf(r) : null; const s0 = r && r.segs && (p0 || (c0 ? { cands: c0 } : null) || r.segs.find(x => x.pick || (x.cands || []).length)); if (!s0) return null; if (s0.pick) return { pick: s0.pick, cands: s0.cands, loose: !!s0.loose }; const nc = narrowC(s0.cands, n); return nc.length === 1 ? { pick: nc[0], cands: [], loose: !!s0.loose } : { pick: null, cands: nc, loose: !!s0.loose }; }).catch(() => null) : Promise.resolve(null);
     TOOLR = root.JDJ_RTOOLS.make({ G: C(), D, ctx, today: todayKst(), dataAt: (IX && IX.updated) || '', mkt: mktEnv(IX),
       notices: () => getJ('cynj', DATA + 'chungyak/notices.json'), rentE: { loadRent: rentFull, loadRentDj: rentDj, jeonse: root.JDJ_ACARD && root.JDJ_ACARD.jeonse },
       life: { G: C(), ctx, A: root.JDJ_ASK_CORE, findDanji },
@@ -532,7 +547,7 @@
       sggName: g => (sg[g] || {}).name || '', sggOf: sd => Object.keys(sg).filter(g => g.slice(0, 2) === sd).sort((a, b) => (sg[b].c || []).slice(-6).reduce((x, y) => x + y, 0) - (sg[a].c || []).slice(-6).reduce((x, y) => x + y, 0)).map(g => sg[g].name),
       findDanji: async n => {   // 한 곳이면 그 단지, 이름이 같은 단지가 여럿이면 후보(되묻기 단추)
         if (!root.JDJ_ASK || String(n).split(/\s+/).length > 6) return null;
-        const r = await root.JDJ_ASK.ask(n).catch(() => null), s0 = r && r.segs ? (r.segs.find(x => x.pick) || r.segs.find(x => (x.cands || []).length)) : null;
+        const r = await askV(n).catch(() => null), s0 = r && r.segs ? ((root.JDJ_ALEAD ? root.JDJ_ALEAD.pickSegs(r, n) : (r.segs || []).filter(x => x.pick))[0] || (root.JDJ_ALEAD && root.JDJ_ALEAD.candsOf(r) ? { cands: root.JDJ_ALEAD.candsOf(r) } : null) || r.segs.find(x => (x.cands || []).length)) : null;
         if (!s0) {   // 오타 단지 이름('잠실엘쓰 전세') — 단지 시세 경로와 같은 오타 찾기(전세 질문이 매매 시세 카드로 가던 것)
           const fz = root.JDJ_ASK.fuzzyFind ? await root.JDJ_ASK.fuzzyFind(n).catch(() => null) : null;
           if (fz && fz.pick) return { sd: fz.pick.sd, code: fz.pick.code, dong: fz.pick.dong, jibun: fz.pick.jibun, apt: fz.pick.apt, loose: true, said: (root.JDJ_ASK_CORE.nameText(n).name || n).trim() };
@@ -540,13 +555,15 @@
           return null;
         }
         if (s0.pick) return { sd: s0.pick.sd, code: s0.pick.code, dong: s0.pick.dong, jibun: s0.pick.jibun, apt: s0.pick.apt };
-        return { cands: s0.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt })) };
+        const nc = narrowC(s0.cands, n); if (nc.length === 1) return { sd: nc[0].sd, code: nc[0].code, dong: nc[0].dong, jibun: nc[0].jibun, apt: nc[0].apt };
+        return { cands: nc.slice(0, 30).map(d => ({ code: d.code, dong: d.dong, apt: d.apt })) };   // 지역 말로 좁히려고 넉넉히(asst-market — 단추는 4개)
       } };
   }
-  async function danjiOf(text) {
+  async function danjiOf(text, opt) {
     if (!root.JDJ_ASK || text.split(/\s+/).length > 8) return null;
-    const r = await root.JDJ_ASK.ask(text).catch(() => null);
-    const s0 = r && r.segs ? r.segs.find(x => x.pick) : null;
+    const r = await askV(text).catch(() => null);
+    const s0 = r && r.segs ? (root.JDJ_ALEAD ? root.JDJ_ALEAD.pickSegs(r, text) : (r.segs || []).filter(x => x.pick))[0] || null : null;
+    if (!s0 && r && r.segs && opt && opt.cands) { let c = root.JDJ_ALEAD ? root.JDJ_ALEAD.candsOf(r) : (r.segs.find(x => (x.cands || []).length >= 2) || {}).cands; if (c) c = narrowC(c, text); if (c && c.length === 1) { const p = c[0]; return { sd: p.sd, code: p.code, dong: p.dong, jibun: p.jibun, apt: p.apt, band: '' }; } if (c) return { cands: c.slice(0, 4).map(d => ({ sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt })) }; }   // 같은 이름 단지 여럿 → 되묻기 단추(가까운 역 — 12/10)
     return s0 ? { sd: s0.pick.sd, code: s0.pick.code, dong: s0.pick.dong, jibun: s0.pick.jibun, apt: s0.pick.apt, band: r.hint ? root.JDJ_ASK_CORE.pickBand(s0.pick, r.hint) : '' } : null;
   }
   /** 받침에 따라 조사(을/를·이/가·은/는·과/와) — 공통 함수 JDJ_PLAIN.J(assets/plain-words.js), 그 파일이 없는 화면(홈)에서도 같은 규칙 */
@@ -557,6 +574,10 @@
   })());
   function danjiCard(F, picks) {
     const c0 = danjiCard0(F, picks);
+    if (F && (F.others || []).length && !c0.ex2) {
+      const W = C().won, ym = x => x ? `${String(x).slice(0, 4)}년 ${+String(x).slice(4, 6)}월` : '';
+      c0.ex2 = F.others.map(o => [o.band, o.price ? `${W(o.price)} (${ym(o.at)}까지 3개월)` : `${W(o.last.price)} (${ym(o.last.at)} 마지막 거래)`]);   // 다른 면적대 — 왼쪽 칸은 짧게(390px 한 줄)
+    }
     if (F && F.want && F.band) c0.ex = `전용 ${F.want}㎡ 안팎 평형은 이 단지에 거래가 없어 가장 가까운 ${F.band}로 보여 드려요.` + (c0.ex ? ' ' + c0.ex : '');
     return c0;
   }
@@ -608,11 +629,13 @@
       const last = u && M.lastDeal ? M.lastDeal(u, IX.months) : null, few = !!(u && M.isFew && M.isFew(u));
       let f = null;
       if (M.hasScore(u)) { if (u[9] && typeof u[9] === 'object') f = u[9]; else if (opt && opt.fast) f = null; else { const us = await P.scoreUnits(d.sd).catch(() => []); const v = us.find(x => M.unitKey(x) === M.unitKey(u)); f = v && v[9] && typeof v[9] === 'object' ? M.cleanFx(v[9]) : null; } }
+      /* 다른 면적대 최근 시세(대표 12/10 '면적별 숫자로 답') — 같은 단지 다른 평형의 3개월 중간값, 없으면 마지막 실거래 */
+      const seen = {}, others = bands.filter(x => x[3] !== band && !seen[x[3]] && (seen[x[3]] = 1)).map(x => { const s1 = x[6] ? M.bandSummary(x, IX.months) : null, l1 = M.lastDeal ? M.lastDeal(x, IX.months) : null; return { band: x[3], price: (s1 && s1.price) || null, at: s1 && s1.at, last: l1 && l1.price ? { price: l1.price, at: String(l1.at) } : null }; }).filter(o => o.price || o.last).sort((a, b) => (parseFloat(a.band) || 0) - (parseFloat(b.band) || 0)).slice(0, 3);
       const sdo = (IX.sido || []).find(s => s.id === d.sd) || {};
       const MH = opt && opt.fast ? null : await getJ('mh', DATA + 'model_h.json').catch(() => null), tr = R && MH ? R.vcheck(MH, sdo.name) : null;
       const ok = !!(tr && tr.ok);
       const want = opt && opt.want > 0 ? +opt.want : 0, near = !want || !u || !(u[4] > 0) || Math.abs(u[4] - want) <= 8;   // 물은 면적(34평·84㎡)이 이 단지에 없어 가장 가까운 평형으로 본 경우
-      return { apt: d.apt, band, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: sm && sm.range && sm.range.hi ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null,
+      return { apt: d.apt, band, others, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: sm && sm.range && sm.range.hi ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null,
         fv: ok && f && f.fv != null ? Math.min(99, f.fv) : null, fvBase: `${sdo.short || ''} 아파트`, track: ok ? { n: tr.n, hit: tr.hit } : null,
         n: u ? u[5] : null, hasScore: M.hasScore(u), mine: R ? R.mineUrl(d.sd, [d.code, d.dong, d.jibun || '', d.apt].join('|'), band) : BASE + 'mine/?sd=' + d.sd + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|')) };
     } catch (e) { return null; }
@@ -1187,7 +1210,40 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     /** AI 가 되묻는 질문 · 단추는 누르면 그 글자를 문장으로 보냄(~) */
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
     let HQS = null;   // 조건으로 집 찾기 대화 상태(assets/home-query.js) — 마지막 답 줄(hqs)에도 적어 두어 다시 열어도 이어져요
-    let send = send1, VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null;   // MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
+    let LEADP = null;   // 이번 질문에서 뗀 앞 문장(assets/asst-lead.js split) — 답 뒤에 그 주제 한 줄(leadTail)
+    /** 앞 문장 주제 한 줄: 답 카드(단지·지역) 바로 뒤에 — 집값 흐름은 공개 주간 실거래 동향(그 구 + 시·도), 금리는 금리 카드 숫자, 겹치는 뉴스 제목. 자료가 없으면 아무것도 붙이지 않음(지어내지 않음) */
+    async function leadTail(n0) {
+      const L = LEADP; LEADP = null; const AL = root.JDJ_ALEAD;
+      if (!L || !AL || !/^(trend|rate|news|policy|supply)$/.test(L.kind)) return;
+      let ix = -1, code = '', name = '';
+      for (let i = n0; i < LOG.length; i++) {
+        const m = LOG[i]; if (!m || m.who !== 'bot' || !(m.card || m.hy)) continue;
+        const dj = (m.dj && m.dj.code ? m.dj : null) || (m.cx && m.cx.dj && m.cx.dj.code ? m.cx.dj : null);
+        let c = dj ? String(dj.code) : '';
+        if (!c) (m.links || []).some(l => { const x = /[?&]d=([^&]+)/.exec(String(l.href || '')); if (x) { c = decodeURIComponent(x[1]).split('|')[0]; return /^\d{5}$/.test(c); } c = ''; return false; });
+        if (c && /^\d{5}$/.test(c)) { ix = i; code = c; break; }
+        if (m.cx && m.cx.kind === 'region' && m.cx.rg && m.cx.rg.n) { ix = i; name = String(m.cx.rg.n).split(' ').pop(); break; }
+      }
+      if (ix < 0) return;
+      const out = [];
+      try {
+        if (L.kind === 'rate') {
+          if (!root['JDJ_ANEWS']) await script('assets/asst-news.js?v=2');
+          const RC = root.JDJ_ANEWS ? await root.JDJ_ANEWS.answer('기준금리 지금 얼마야?', newsEnv()).catch(() => null) : null, r = AL.rateLine(RC);
+          if (r) out.push(r.t + (r.src ? ` (${r.src})` : ''));
+        } else {
+          const W = await getJ('wkl', DATA + 'weekly/latest.json').catch(() => null), r = AL.trendLine(W, code, name);
+          if (r && (L.kind === 'trend' || L.kind === 'news')) out.push(r.t + ` (기준: ${r.src})`);
+        }
+        const N = await newsEnv().news().catch(() => null), nm = AL.newsMatch(L.lead, N);
+        if (nm) out.push(`말씀하신 소식과 겹치는 기사: ‘${nm.t}’${nm.d ? `(${+nm.d.slice(5, 7)}월 ${+nm.d.slice(8, 10)}일)` : ''} — 내용은 원문에서 확인해 주세요.`);
+      } catch (e) { return; }
+      if (!out.length) return;
+      LOG.splice(ix + 1, 0, ...out.map((t, k) => ({ who: 'bot', t, id: uid() + k, at: Date.now(), lead: 1 })));   // 한 말풍선에 한 가지(흐름 · 겹치는 기사)
+      save(); paint();
+    }
+    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; await send1(t, qv, ql); if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } } };
+    let VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null;   // MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
    // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */
     const lastMeAt = L => { for (let i = L.length - 1; i >= 0; i--) if (L[i] && L[i].who === 'me' && L[i].at) return +L[i].at; return 0; };
@@ -1207,7 +1263,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
-      const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX;
+      const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
       const prev = LOG.slice();
       if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
@@ -1235,6 +1291,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       let planDone = false;
       const planTry = async (only) => {
         if (planDone || !t || qv !== undefined || MPEND || (HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) || !PLAN_GATE.test(t)) return false;
+        /* '집값 꺾였다는데 ○○ 시세는?'처럼 앞 문장(들은 말) + 단지 질문이면 전문가 상담(소문·흐름)보다 단지 답이 먼저 — 앞 문장 주제는 답 뒤 한 줄(leadTail, 대표 12/10 12:57) */
+        if (!root.JDJ_ALEAD) await script('assets/asst-lead.js?v=1');
+        if (root.JDJ_ALEAD) { const LS0 = root.JDJ_ALEAD.split(t); if (LS0 && (root.JDJ_ALEAD.danjiQ(LS0.core) || /아파트 시세 흐름$/.test(LS0.core))) return false; }
         const AP = await planLoad(); if (!AP) return false;
         const k = AP.topicOf(t, prev); if (!k || (only && k !== only)) return false;
         const gAsk = !!(ST && ST.id && !ST.done && ST.asked);
@@ -1281,11 +1340,31 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         stat('guide_ai1', { v: 'fb' });
       }
       if (aiFirstOn && await planTry(null)) return;   // 실제 AI 가 답하지 못했을 때(실패·한도·숫자 검증 탈락) 전문가 상담 규칙 경로
+      /* 조건으로 집 찾기가 되묻는 중('매매로 찾으세요?')이어도 분명한 새 질문(뉴스·금리, 계산 고민, 단지 이름)이면 그 되묻기를 접고 새 질문에 답(12/10 연속 30턴 시험 — 되묻기가 뒤 질문을 모두 삼키던 것) */
+      if (t && qv === undefined && !btn && HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) && root.JDJ_ALEAD) {
+        if (!root['JDJ_ANEWS']) await script('assets/asst-news.js?v=2');
+        const AL = root.JDJ_ALEAD, ANx = root.JDJ_ANEWS;
+        let brk = !!(ANx && ANx.topicOf(AL.newsText(t))) || C().ownQ(t) || /(취득세|양도세|증여세|중개보수|복비|종부세|재산세|금리)/.test(t);
+        if (!brk && AL.danjiQ(t) && root.JDJ_ASK) { const r7 = await askV(t).catch(() => null); brk = !!(r7 && r7.segs && r7.segs.some(x => x.pick || (x.cands || []).length >= 2) && AL.realSkipped(r7.skipped).length <= 3); }
+        if (brk) { HQS = Object.assign({}, HQS, { asked: null }); stat('guide_hq', { k: 'break' }); }
+      }
+      /* 앞 문장 + 뒤 질문(대표 12/10 12:57 PC — '집값 상승세 꺾였다는데 청담대림이편한세상4차 최근 거래 시세는?'에 메뉴 바로가기 카드만 나오던 것, assets/asst-lead.js, 비용 0원):
+         뉴스·의견·감탄으로 끝나는 앞 절은 떼고 뒤 질문으로 답을 찾아요(앞 문장 주제는 답 뒤에 한 줄 — leadTail). 자주 틀리는 글자·붙여 쓴 질문 말도 고쳐 읽어요.
+         금액·집 수·계약 같은 조건이 앞에 있거나 뒤 질문에 대상이 없으면 문장 그대로. 단추·되묻는 중인 답은 건드리지 않음 */
+      if (t && qv === undefined && !btn) {
+        if (!root.JDJ_ALEAD) await script('assets/asst-lead.js?v=1');
+        const AL = root.JDJ_ALEAD;
+        if (AL) {
+          const busy = MPEND || (ST && ST.id && !ST.done && ST.asked) || (HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) || (TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND));
+          const LS = busy ? null : AL.split(t);
+          if (LS) { stat('guide_lead', { k: LS.kind }); LEADP = LS; t = LS.core; } else t = AL.fix(t);
+        }
+      }
       /* 오늘 부동산 뉴스·금리·오늘 거래(대표 12/10 실기기 P0 — '오늘 부동산 가장 중요한 뉴스는 뭐야?'에 메뉴 카드만 나오던 것, assets/asst-news.js, 비용 0원): 공개 news.json·brief/market.json·loan_rates.json 그대로 */
       if (t && qv === undefined && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && /(뉴스|소식|이슈|헤드라인|기사|화제|금리|금통위|신고가)/.test(t)) {
         if (!root.JDJ_ANEWS) await script('assets/asst-news.js?v=2');
         const AN = root.JDJ_ANEWS;
-        if (AN && AN.topicOf(t)) {
+        if (AN && AN.topicOf(root.JDJ_ALEAD ? root.JDJ_ALEAD.newsText(t) : t)) {   // 단지 이름 속 '뉴스'(의정부디베뉴스타)는 뉴스 질문 아님
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           let NA = null; try { NA = await AN.answer(t, newsEnv()); } catch (e) { NA = null; } LOG.pop();
           if (NA && NA.card) {
@@ -1316,7 +1395,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          '우리 동네 시세'·지역 없는 '전세로 들어가려면 얼마' → 지역을 되묻고(이유 한 줄) 전세 예산은 대표 지역 어림도 함께. 단지 매매 시세는 기존 단지 경로 그대로 */
       if (t && qv === undefined) {
         const gBusyM = ST && ST.id && !ST.done && ST.asked;
-        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=8');
+        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=9');
         const MK = root.JDJ_AMKT;
         const hqAsk = HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS);   // 조건으로 집 찾기가 되묻는 중('매매로요'·'압구정동')이면 그 답
         const forceT = root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf ? root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev }) : null;   // 은퇴·청약·재개발 상담 중 정정은 그 상담으로
@@ -1350,7 +1429,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!HQS) { for (let i = prev.length - 1; i >= 0; i--) { const m = prev[i]; if (m && m.hqs) { HQS = m.hqs; break; } } }
         const HQx = await hqReady();
         const gBusy = ST && ST.id && !ST.done && ST.asked;   // 길잡이가 묻는 중이면 그 답이 먼저(새 집 찾기 문장일 때만 가로챔)
-        if (HQx && (gBusy ? HQx.detect(t) : (HQS || HQx.detect(t)))) {
+        /* 단지를 콕 집은 질문('○○ 시세·전세·관리비·학교·역')은 조건 찾기 대화가 살아 있어도 단지 답이 먼저(대표 12/10 12:57 — 지난 집 찾기 조건이 '○○ 월세 얼마야?'를 '월세 — 반영했어요'로 가로채던 것) */
+        let djFirst = false;
+        if (HQx && !(HQS && HQS.asked) && root.JDJ_ALEAD && root.JDJ_ALEAD.danjiQ(t) && root.JDJ_ASK && (HQS || HQx.detect(t))) {
+          const r9 = await Promise.race([askV(t).catch(() => null), new Promise(res => setTimeout(() => res(null), 5000))]);
+          djFirst = !!(r9 && r9.segs && (root.JDJ_ALEAD.pickSegs(r9, t).length || root.JDJ_ALEAD.candsOf(r9)) && root.JDJ_ALEAD.realSkipped(r9.skipped).length <= 3);   // 같은 이름 단지 후보만 있어도 단지 질문('천호동 현대아파트 학교' — '학교면'을 지역으로 읽던 것)
+        }
+        if (HQx && !djFirst && (gBusy ? HQx.detect(t) : (HQS || HQx.detect(t)))) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           let HR = null; try { HR = await HQx.turn(t, HQx.alive(HQS) ? HQS : null, hqEnv(IX)); } catch (e) { HR = null; }
           LOG.pop();
@@ -1458,20 +1543,20 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const snQ = SPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && t.length <= 30 ? `${t} 근처 지하철역` : t;
       SPEND = '';
       if (snQ && qv === undefined && (!ST || !ST.id || ST.done)) {
-        if (!root.JDJ_STN) await script('assets/station-near.js?v=1');
+        if (!root.JDJ_STN) await script('assets/station-near.js?v=2');
         if (root.JDJ_STN && root.JDJ_STN.detect(snQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
-          const SA = await root.JDJ_STN.answer(snQ, { findDanji: danjiOf,
+          const SA = await root.JDJ_STN.answer(snQ, { findDanji: n => danjiOf(n, { cands: 1 }), guOf: c => (regionOf(IX, c) || {}).name || '',
             xyOf: d => { const so = sdOf(d.sd); return so ? xyOf(so).then(X => (X && X[[d.code, d.dong, d.jibun].join('|')]) || null) : null; },
             poi: sd => root.JDJ_STN.load(DATA, sd),
             mineUrl: d => 'mine/?sd=' + encodeURIComponent(d.sd) + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun, d.apt].join('|')),
             mapUrl: d => 'map/?sd=' + encodeURIComponent(d.sd) + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun, d.apt].join('|')) + '&f=1&po=1' }).catch(() => null);
           LOG.pop();
-          if (SA && SA.ask) { SPEND = '1'; bot(SA.ask.t, { why: SA.ask.why }); ST = null; save(); paint(); return; }
+          if (SA && SA.ask) { SPEND = '1'; if (SA.ask.quick) SPEND = ''; bot(SA.ask.t, { why: SA.ask.why, quick: SA.ask.quick || null }); ST = null; save(); paint(); return; }
           if (SA && SA.card) {
             stat('guide_station', { far: SA.list && SA.list.length ? 0 : 1 });
-            bot('', { card: SA.card, links: (SA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'station' });
+            bot('', { card: SA.card, links: (SA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'station', dj: SA.d && SA.d.apt ? { code: SA.d.code, dong: SA.d.dong, apt: SA.d.apt } : undefined });   // dj: 이어 묻는 '전세는?'·'관리비는?'이 이 단지로(12/10 연속 30턴 시험)
             bot('다른 단지도 물어봐 주세요. 예: ‘대전 둔산 크로바 근처 지하철역’, ‘수성구 범어 SK뷰 역까지 몇 분?’');
             ST = null; save(); paint(); return;
           }
@@ -1481,22 +1566,22 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          → 공개 자료 숫자·기준 시점·출처로 바로 답(assets/asst-life.js, 비용 0원). 단지·지역이 없으면 이유와 함께 되묻고 다음 말과 합침. 세금·대출·청약은 가로채지 않음 */
       const lfQ = LPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && t.length <= 30 ? `${t} ${LPEND}` : t;
       LPEND = '';
-      if (lfQ && qv === undefined && (!ST || !ST.id || ST.done) && /(관리비|관리\s*비용|충당금|장충금|마트|백화점|쇼핑|아울렛|코스트코|트레이더스|공매|온비드|경매|미세먼지|버스|정류장|정류소|생활\s*환경|생활\s*편의|편의\s*시설|주변\s*시설|인프라|주변\s*생활|살기\s*(좋|편|어때|어떤)|주변\s*환경|동네\s*환경)/.test(lfQ)) {
+      if (lfQ && qv === undefined && (!ST || !ST.id || ST.done) && /(관리비|관리\s*비용|충당금|장충금|마트|백화점|쇼핑|아울렛|코스트코|트레이더스|공매|온비드|경매|미세먼지|버스|정류장|정류소|생활\s*환경|생활\s*편의|편의\s*시설|주변\s*시설|인프라|주변\s*생활|살기\s*(좋|편|어때|어떤)|주변\s*환경|동네\s*환경|학교|초등|중학교|고등학교|학군|학원가|배정)/.test(lfQ)) {
         if (!root.JDJ_KCOST) await script('assets/kcost-view.js?v=1');
         if (!root.JDJ_ONBID) await script('assets/onbid-view.js?v=1');
         if (!root.JDJ_LIFE) await script('assets/life-view.js?v=5');
-        if (!root.JDJ_STN) await script('assets/station-near.js?v=1');
+        if (!root.JDJ_STN) await script('assets/station-near.js?v=2');
         if (!root.JDJ_NEAR) await script('assets/near-core.js?v=2');
-        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=4');
+        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=5');
         if (root.JDJ_ALIFE && root.JDJ_ALIFE.topicOf(lfQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const AK = root.JDJ_ASK;
-          const findDanji = n => AK ? (AK.find || AK.ask)(n).then(r => { const s0 = r && r.segs && r.segs.find(x => x.pick || (x.cands || []).length); return s0 ? { pick: s0.pick, cands: s0.cands, loose: !!s0.loose } : null; }).catch(() => null) : Promise.resolve(null);
+          const findDanji = n => AK ? (AK.find ? AK.find(n) : askV(n)).then(r => { const AL = root.JDJ_ALEAD, p0 = AL ? AL.pickSegs(r, n)[0] : null, c0 = AL ? AL.candsOf(r) : null; const s0 = r && r.segs && (p0 || (c0 ? { cands: c0 } : null) || r.segs.find(x => x.pick || (x.cands || []).length)); if (!s0) return null; if (s0.pick) return { pick: s0.pick, cands: s0.cands, loose: !!s0.loose }; const nc = narrowC(s0.cands, n); return nc.length === 1 ? { pick: nc[0], cands: [], loose: !!s0.loose } : { pick: null, cands: nc, loose: !!s0.loose }; }).catch(() => null) : Promise.resolve(null);
           const LA = await root.JDJ_ALIFE.answer(lfQ, { G: C(), ctx, A: root.JDJ_ASK_CORE, findDanji }).catch(() => null); LOG.pop();
           if (LA && LA.ask) { LPEND = LA.ask.key === 'pick' ? '' : lfQ; bot(LA.ask.t, { why: LA.ask.why, quick: LA.ask.cands ? LA.ask.cands.map(d => ['~' + `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim() + ' ' + ({ cost: '관리비', bus: '근처 버스정류장', life: '주변 생활환경' }[LA.topic] || '근처 대형마트'), `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]) : null }); ST = null; save(); paint(); return; }
           if (LA && LA.card) {
             stat('guide_life', { k: LA.topic });
-            bot('', { card: LA.card, links: (LA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'life_' + LA.topic });
+            bot('', { card: LA.card, links: (LA.links || []).map(l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href })), sid: 'life_' + LA.topic, dj: LA.d && LA.d.apt ? { code: LA.d.code, dong: LA.d.dong, apt: LA.d.apt } : undefined });
             bot(LA.topic === 'auction' ? '다른 지역도 물어봐 주세요. 예: ‘수원시 영통구 공매 물건 있어요?’' : LA.topic === 'bus' || LA.topic === 'life' ? '다른 단지도 물어봐 주세요. 예: ‘은마 근처 버스정류장’, ‘아이 키우기에 헬리오시티 주변 생활환경 어때요?’' : '다른 단지도 물어봐 주세요. 예: ‘헬리오시티 관리비 얼마예요?’, ‘은마 근처 대형마트’');
             ST = null; save(); paint(); return;
           }
@@ -1530,10 +1615,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           TPEND = TA.pend; ST = null; save(); paint(); return;
         }
       }
+      /* 단지 하나의 시세만 묻는 단순 질문은 혼합 상담(미래 계획 등)보다 아래 단지 시세 경로가 먼저(12/10 대량 시험 — '왕십리삼성아파트 84 얼마에 팔렸어?'가 노선 계획 카드로) */
+      let djOnly = false;
+      if (o.hybrid && t && root.JDJ_ALEAD && root.JDJ_ALEAD.priceOnly(t) && root.JDJ_ASK && qv === undefined) { const r8 = await askV(t).catch(() => null); djOnly = !!(r8 && r8.segs && root.JDJ_ALEAD.pickSegs(r8, t).length && root.JDJ_ALEAD.realSkipped(r8.skipped).length <= 3); }
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null }); } catch (e) { H = null; }
+        if (!djOnly) try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null }); } catch (e) { H = null; }
         LOG.pop();
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
       }
@@ -1552,32 +1640,39 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         /* 낱말이 모두 상담 주제 말('리모델링하면 수익 어때?'·'금리 내리면 집값 오를까?')이면 단지 이름 찾기 생략 — 전국 목록·오타 찾기로 휴대폰 5~8초 걸리고
            '금리'가 '해금리더스'처럼 엉뚱한 단지로 잡히던 것(ask-core topicOnly, 2026-12-09) */
         const topicQ = !!(root.JDJ_ASK_CORE && root.JDJ_ASK_CORE.topicOnly && root.JDJ_ASK_CORE.topicOnly(t));
+        /** 단지 시세 카드(최근 실거래·기준 월·면적) + 다음 행동 — 단지 경로와 마지막 수단(메뉴 카드 대신)이 함께 씀 */
+        const djShow = async (picks, res, fzNote) => {
+          const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res && res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
+          if (fzNote) bot(fzNote);
+          const F0 = await danjiFacts(dj, IX, { fast: true, want: res && res.hint && res.hint.area }).catch(() => null);
+          const url = root.JDJ_ASK_CORE.target(picks.map(d => ({ d, band: dj.band })), res && res.hint, 'home');
+          const px0 = F0 ? (F0.price || (F0.last && F0.last.price) || 0) : 0, bd0 = (F0 && F0.band) || dj.band;
+          const cx0 = { kind: 'danji', dj: { sd: dj.sd, code: dj.code, dong: dj.dong, jibun: dj.jibun || '', apt: dj.apt, band: bd0 }, deal: 'sale', px: px0 || undefined, gu: (regionOf(IX, dj.code) || {}).name || undefined };   // gu: 대출·세금 이어 묻기에 지역(규제지역 여부)을 함께 넘김
+          bot('', { card: danjiCard(F0, picks), links: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }], sid: 'danji', dj: { code: dj.code, dong: dj.dong, apt: dj.apt, band: bd0 }, cx: cx0 });
+          try { if (root.JDJ_AMEM) picks.slice(0, 3).forEach(d => root.JDJ_AMEM.add('search', { code: d.code, dong: d.dong, apt: d.apt, band: d === d0 ? dj.band : '' })); } catch (e) {}
+          /* 다음 행동(능동 제안 — 대표 12/9 15:38): 이 단지 전세·옆 단지 비교·이 집 대출 한도(실제 화면 링크, 시세로 채워 열림) */
+          nextBot(cx0, '다른 단지나 고민도 편하게 적어 주세요.'); ST = null; save(); paint();
+        };
         if ((!s0.id || djSc) && !topicQ && (t.split(/\s+/).length <= 4 || priceQ) && root.JDJ_ASK && root.JDJ_ASK_CORE && root.JDJ_MINE) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-          const res = await root.JDJ_ASK.ask(t).catch(() => null); LOG.pop();
-          let picks = res && res.segs && (res.skipped || []).length <= (t.split(/\s+/).length <= 4 && !priceQ ? 1 : 3) ? res.segs.filter(x => x.pick).map(x => x.pick) : [], fzNote = '';
+          let res = await root.JDJ_ASK.ask(t).catch(() => null); LOG.pop();
+          /* 건너뛴 낱말 수는 '질문 말'(최근·거래·요즘·알려줘·몇 분 등)을 빼고 셈(assets/asst-lead.js realSkipped — 대표 12/10 12:57 '최근 거래 시세는?' 같은 말이 쌓여 찾은 단지를 버리던 것) */
+          const skN = res && res.skipped ? (root.JDJ_ALEAD ? root.JDJ_ALEAD.realSkipped(res.skipped).length : res.skipped.length) : 0;
+          let picks = res && res.segs && skN <= (t.split(/\s+/).length <= 4 && !priceQ ? 1 : 3) ? (root.JDJ_ALEAD ? root.JDJ_ALEAD.pickSegs(res, t) : (res.segs || []).filter(x => x.pick)).map(x => x.pick) : [], fzNote = '';
+          /* 브랜드 줄임말·시공사 붙인 이름('힐스송파위례'·'고덕롯데롯데캐슬')은 다른 표기로 한 번 더(asst-lead variants) */
+          if (!picks.length && root.JDJ_ALEAD) for (const v of root.JDJ_ALEAD.variants(t)) { const rv = await root.JDJ_ASK.ask(v).catch(() => null); const pv = rv && rv.segs ? root.JDJ_ALEAD.pickSegs(rv, v).map(x => x.pick) : []; if (pv.length && root.JDJ_ALEAD.realSkipped(rv.skipped).length <= 3) { picks = pv; res = rv; break; } const cv = rv && root.JDJ_ALEAD.candsOf(rv), nv = cv ? narrowC(cv, v) : []; if (nv.length === 1) { picks = nv; res = rv; break; } if (cv && !(res && res.segs && res.segs.some(x => (x.cands || []).length))) { res = rv; t = v; } }   // 다른 표기로 찾은 후보도 지역 말로 좁혀 봄
           /* 오타 단지 이름('운마'→은마): 못 찾았거나 건너뛴 말이 있으면 자모 편집 거리로 한 번 더(ask-core fuzzy) — 비슷한 후보가 여럿이면 단추로 되묻기 */
           /* 비슷한 단지 단추를 누르면 물은 면적·거래 종류(34평·84㎡·전세)를 그대로 이어서(단추가 '○○ 시세'만 보내 면적·전세가 사라지던 것) */
           const candTail = (res && res.hint && res.hint.area ? ` ${res.hint.area}㎡` : '') + (/월세|반전세/.test(t) ? ' 월세' : /전세|전셋/.test(t) ? ' 전세' : '') + ' 시세';
-          if ((!picks.length || (res && (res.skipped || []).length)) && root.JDJ_ASK.fuzzyFind) {
+          if ((!picks.length || skN) && root.JDJ_ASK.fuzzyFind) {   // 질문 말만 건너뛰었으면 찾은 단지 그대로(오타 찾기가 '청담대림이편한세상4차'를 4차 아닌 단지로 바꾸던 것)
             const fz = await root.JDJ_ASK.fuzzyFind(t).catch(() => null);
             if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; fzNote = `‘${(root.JDJ_ASK_CORE.nameText(t).name || t).trim()}’ 단지는 없어서 이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`; }
+            else if (!picks.length && fz && fz.cands && fz.cands.length && narrowC(fz.cands, t).length === 1 && narrowC(fz.cands, t).length < fz.cands.length) { picks = narrowC(fz.cands, t); }
             else if (!picks.length && fz && fz.cands && fz.cands.length) { bot('혹시 이 단지인가요? 이름이 비슷한 단지를 찾았어요.', { quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + candTail, `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; }
           }
           /* 같은 이름 단지가 여러 곳(우성·현대3차·한양아파트)인데 오타 찾기도 못 고르면 그 후보로 되묻기 — 긴 시세 문장('우성 실거래가 알려줘')이 '못 알아들음'으로 가던 것(12/10 대량 시험) */
-          if (!picks.length && res && res.segs) { const cs = (res.segs.find(x => (x.cands || []).length >= 2) || {}).cands; if (cs) { bot('같은 이름 단지가 여러 곳이에요. 어느 단지인가요?', { quick: cs.slice(0, 4).map(d => ['~' + `${d.dong} ${d.apt}` + candTail, `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; } }
-          if (picks.length) {
-            const d0 = picks[0], dj = { sd: d0.sd, code: d0.code, dong: d0.dong, jibun: d0.jibun, apt: d0.apt, band: res && res.hint ? root.JDJ_ASK_CORE.pickBand(d0, res.hint) : '' };
-            if (fzNote) bot(fzNote);
-            const F0 = await danjiFacts(dj, IX, { fast: true, want: res && res.hint && res.hint.area }).catch(() => null);
-            const url = root.JDJ_ASK_CORE.target(picks.map(d => ({ d, band: dj.band })), res && res.hint, 'home');
-            const px0 = F0 ? (F0.price || (F0.last && F0.last.price) || 0) : 0, bd0 = (F0 && F0.band) || dj.band;
-            const cx0 = { kind: 'danji', dj: { sd: dj.sd, code: dj.code, dong: dj.dong, jibun: dj.jibun || '', apt: dj.apt, band: bd0 }, deal: 'sale', px: px0 || undefined, gu: (regionOf(IX, dj.code) || {}).name || undefined };   // gu: 대출·세금 이어 묻기에 지역(규제지역 여부)을 함께 넘김
-            bot('', { card: danjiCard(F0, picks), links: [{ t: picks.length > 1 ? '나란히 비교하기' : '시세·점수 자세히 보기', href: url }], sid: 'danji', dj: { code: dj.code, dong: dj.dong, apt: dj.apt, band: bd0 }, cx: cx0 });
-            try { if (root.JDJ_AMEM) picks.slice(0, 3).forEach(d => root.JDJ_AMEM.add('search', { code: d.code, dong: d.dong, apt: d.apt, band: d === d0 ? dj.band : '' })); } catch (e) {}
-            /* 다음 행동(능동 제안 — 대표 12/9 15:38): 이 단지 전세·옆 단지 비교·이 집 대출 한도(실제 화면 링크, 시세로 채워 열림) */
-            nextBot(cx0, '다른 단지나 고민도 편하게 적어 주세요.'); ST = null; save(); paint(); return;
-          }
+          if (!picks.length && res && res.segs) { let cs = root.JDJ_ALEAD ? root.JDJ_ALEAD.candsOf(res) : (res.segs.find(x => (x.cands || []).length >= 2) || {}).cands; if (cs) { cs = narrowC(cs, t); if (cs.length === 1) { await djShow(cs, res, ''); return; } } if (cs) { bot('같은 이름 단지가 여러 곳이에요. 어느 단지인가요?', { quick: cs.slice(0, 4).map(d => ['~' + `${d.dong} ${d.apt}` + candTail, `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; } }
+          if (picks.length) { await djShow(picks, res, fzNote); return; }
         }
         /* 규칙이 못 알아들었거나(고민 없음) 비슷한 고민이 여럿이라 애매할 때만 AI */
         const weak = s0.id && s0.r && s0.r.top && s0.r.top.score < 5 && (s0.r.alts || []).length > 0;
@@ -1597,10 +1692,29 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         /* 계산 고민이 아닌 안내(주택연금 가입 기준 등 — guide-core infoAnswer, 공식 기준만) */
         if (!s0.id) {
           const F = await feats().catch(() => null), fl = F ? C().findFeatures(t, F, D.lex).filter(featOn) : [];
-          if (fl.length) bot('이 화면이 도움이 될 것 같아요.', { card: { head: fl[0].t, nums: [], ex: fl[0].d }, links: fl.slice(0, 3).map(f => ({ t: f.t, href: BASE + f.url })) });
+          /* 메뉴 바로가기 카드는 마지막 수단(대표 12/10 12:57 '수십 번을 물어도 전문가처럼'): 문장에 단지 이름이 있으면(건너뛴 말이 많아 단지 경로가 놓친 긴 문장) 그 단지 실거래부터 숫자로 */
+          const AL = root.JDJ_ALEAD, subj = AL && AL.hasSubject(t);
+          if (subj && !topicQ && root.JDJ_ASK && root.JDJ_ASK_CORE && root.JDJ_MINE) {
+            const r2 = await Promise.race([askV(t).catch(() => null), new Promise(res => setTimeout(() => res(null), 5000))]);
+            const pk = r2 && r2.segs ? r2.segs.filter(x => x.pick).map(x => x.pick) : [];
+            if (pk.length && AL.realSkipped(r2.skipped).length <= 4) { bot(`${josa(pk[0].apt, '으로', '로')} 알아들었어요. 물어보신 내용을 바로 계산할 자료는 찾지 못해, 이 단지의 최근 실거래부터 보여 드려요.`); await djShow(pk.slice(0, 1), r2, ''); return; }
+          }
+          const miss0 = subj ? t.replace(/[?!？！.,~…]/g, ' ').split(/\s+/).filter(w => w && !AL.qword(w)).slice(0, 3).join(' ') : '';
+          if (fl.length) {
+            bot(miss0 ? `‘${miss0}’에 맞는 단지·지역을 찾지 못했어요. 단지 이름(예: 잠실엘스)이나 구·동 이름을 다시 적어 주시면 실제 거래 숫자로 답할게요. 아래 화면에서 직접 찾아볼 수도 있어요.` : '이 화면이 도움이 될 것 같아요.', { card: { head: fl[0].t, nums: [], ex: fl[0].d }, links: fl.slice(0, 3).map(f => ({ t: f.t, href: BASE + f.url })), menu: 1 });
+            if (!miss0) bot('무엇을 계산해 드릴까요? 단지·지역 이름이나 금액을 함께 적어 주시면 숫자로 답할게요.');
+          }
           else {
             if (!o.noMiss) logMiss(t, 'solve');
             /* 못 알아들어도 같은 문장을 되풀이하지 않고, 알아들은 것(단지·금액·날짜·지역)을 되짚고 가장 가까운 고민 2~3개를 단추로(대표 실사용 12/4 18:34) */
+            /* '그럼 전세는?'·'월세는요?'처럼 대상 없이 거래만 물으면 못 알아들음 대신 — 이 대화에서 본 단지·지역으로 되묻기(단추) */
+            const dl = /^(?:그럼|그러면|그리고|혹시)?\s*(전세|월세|반전세|매매|전셋값)\s*(?:는|은|도|가|시세|가격|값)?\s*(?:요|얼마|얼마야|얼마예요|어때|어때요|는요|은요)?\s*[?？.!~]*$/.exec(t);
+            if (dl) {
+              const seen = [], w = /월세|반전세/.test(dl[1]) ? '월세' : /매매/.test(dl[1]) ? '매매' : '전세';
+              for (let i = LOG.length - 1; i >= 0 && seen.length < 3; i--) { const m = LOG[i], d = m && ((m.cx && m.cx.dj) || m.dj); if (d && d.apt && !seen.some(x => x.apt === d.apt)) seen.push(d); }
+              bot(seen.length ? `어느 단지 ${w}를 볼까요? 이 대화에서 보신 단지예요.` : `어느 단지나 지역의 ${w}를 볼까요? 단지 이름(예: 잠실엘스 ${w})이나 구 이름(예: 송파구 ${w})을 적어 주세요.`, { quick: seen.length ? seen.map(d => ['~' + `${d.dong ? d.dong + ' ' : ''}${d.apt} ${w} 시세`, `${d.apt} ${w}`]) : null, why: (C().WHY || '') + `${w} 시세는 단지·지역마다 달라서 어디인지 알아야 실제 계약으로 답할 수 있어요` });
+              ST = null; save(); paint(); return;
+            }
             const names = await dnames(t);
             const prevMiss = LOG.filter(m => m && m.miss).length;
             const H = C().missHelp(t, D, ctx, { names, n: prevMiss });
@@ -1662,7 +1776,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const b = e.target.closest('[data-qv]'); if (b) { send('', b.dataset.qv, b.textContent); return; }
       const a = e.target.closest('a'); if (a && ST && ST.id && /solve\/\?s=/.test(a.getAttribute('href') || '')) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} }
     });
-    if (el.querySelector('[data-reset]')) el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; ls.del(CKx); start0(); });
+    if (el.querySelector('[data-reset]')) el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; VPEND = RPEND = SPEND = LPEND = ''; ls.del(CKx); start0(); });
     if (el.querySelector('[data-form]')) el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} (root.JDJ_EMBED ? root.top : root).location.href = solveUrl(ST.id, '&from=chat'); } else (root.JDJ_EMBED ? root.top : root).location.href = BASE + 'solve/'; });
     /* 휴대폰 키보드가 열리면 입력창을 키보드 위로 */
     if (root.visualViewport) { const vv = root.visualViewport, bar = el.querySelector('.gch-in'); const fit = () => { if (matchMedia('(max-width:600px)').matches) bar.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
@@ -1679,7 +1793,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     { const qi = el.querySelector('#gcIn'); if (qi) ['focus', 'pointerdown', 'touchstart'].forEach(ev => qi.addEventListener(ev, dataPre, { passive: true, once: true })); }
     return { repaint: paint, send, ask: t => { TYPED = 1; return send(t); },   // ask: 사람이 직접 적은 질문(다른 화면 입력창에서 넘어온 것) — '최근 질문' 기억에 남김
       push(list, noScroll) { (list || []).forEach(m => { if (m) LOG.push(Object.assign({ id: uid(), at: Date.now() }, m)); }); save(); paint(noScroll === true); },
-      clear() { ST = null; LOG = []; save(); start0(); },
+      clear() { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; VPEND = RPEND = SPEND = LPEND = ''; save(); start0(); },   // 처음부터: 조건 찾기·이어지는 상담·되물음 상태도 함께 비움(12/10 — 지난 집 찾기 조건이 새 질문을 가로채던 것)
       log: () => LOG.slice(), find: id => LOG.find(m => m && m.id === id) || null, state: () => ST,
       /* 시간 순서로 다시 줄 세우기(내 비서 — 알림으로 먼저 들어온 소식보다 첫인사가 위에 오게). 다시 열 때 저장소(trim)와 같은 순서 */
       sortByTime() { LOG.sort((a, b) => (+(a && a.at) || 0) - (+(b && b.at) || 0)); save(); } };

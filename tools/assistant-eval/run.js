@@ -109,6 +109,7 @@ const CARDE = (() => { try {
 } catch (e) { return null; } })();
 /* 규칙 상담 모듈 도구(assets/asst-rule-tools.js — 대표 12/10 10:41 '모든 자료·계산기를 AI 비서에'): 화면 guide.js toolEnv 와 같은 창구를 시험 자료로 */
 const RT = require('../../assets/asst-rule-tools.js'), ANEWS = require('../../assets/asst-news.js');
+const ALEAD = !process.env.JDJ_NO_LEAD && fs.existsSync(path.join(ROOT, 'assets/asst-lead.js')) ? require('../../assets/asst-lead.js') : null;   // JDJ_NO_LEAD=1 → '고치기 전' 비교   // 앞 문장 + 뒤 질문(대표 12/10 12:57) — 예전 코드로 '고치기 전' 점수를 잴 때는 없음
 const NEWSF = (() => { try { return JSON.parse(read('tools/fixtures/asst-news.json')); } catch (e) { return null; } })();
 const NOTF = (() => { try { return JSON.parse(read('tools/fixtures/asst-notice/notices.json')); } catch (e) { return null; } })();
 /* 부동산 전문가 상담(assets/asst-plan.js): 화면 guide.js planEnv 와 같은 창구를 시험 자료로 */
@@ -172,8 +173,20 @@ async function converse(texts, E, cardLog) {
       }
       if (FW && FW.t) { rec.tools.push('ctx_' + FW.why); t = FW.t; }
     }
+    /* ⓪-k 조건 찾기 되묻기 중 분명한 새 질문(뉴스·금리·계산 고민·단지 이름)이면 되묻기를 접음(화면 guide.js 와 같게) */
+    if (ALEAD && rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) {
+      let brk = !!ANEWS.topicOf(ALEAD.newsText(t)) || G.ownQ(t) || /(취득세|양도세|증여세|중개보수|복비|종부세|재산세|금리)/.test(t);
+      if (!brk && ALEAD.danjiQ(t)) { const p7 = AC.parse(t, GR); brk = p7.segs.some(x => x.pick || (x.cands || []).length >= 2) && ALEAD.realSkipped(p7.skipped).length <= 3; }
+      if (brk) rec.hq = Object.assign({}, rec.hq, { asked: null });
+    }
+    /* ⓪-l 앞 문장 + 뒤 질문(화면 guide.js 와 같은 자리 — 실제 AI 먼저 다음, 뉴스 전): assets/asst-lead.js — 뉴스·의견·감탄 앞 절은 떼고 뒤 질문으로, 틀린 글자·붙여 쓴 질문 말 고쳐 읽기 */
+    if (ALEAD) {
+      const busyL = rec.mkPend || (ST && !ST.done && ST.asked) || (rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) || (rec.tp && ATOP.isFollow(t, rec.tp));
+      const LS = busyL ? null : ALEAD.split(t);
+      if (LS) { rec.tools.push('lead_' + LS.kind); t = LS.core; } else t = ALEAD.fix(t);
+    }
     /* ⓪-n 오늘 뉴스·금리·오늘 거래(화면 guide.js 와 같은 순서 — 이어 묻기 다음, 청약 공고·시세 질문 전): assets/asst-news.js · 자료 tools/fixtures/asst-news.json(2026-12-10 공개 news.json·brief/market.json·loan_rates.json 일부) */
-    if (NEWSF && !rec.mkPend && !(ST && !ST.done && ST.asked) && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && ANEWS.topicOf(t)) {
+    if (NEWSF && !rec.mkPend && !(ST && !ST.done && ST.asked) && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && ANEWS.topicOf(ALEAD ? ALEAD.newsText(t) : t)) {
       const NA = await ANEWS.answer(t, { today: NEWSF.today, news: async () => NEWSF.news, market: async () => NEWSF.market, loanRates: async () => NEWSF.loanRates }).catch(() => null);
       if (NA && NA.card) {
         rec.routes.push('news_' + NA.kind); if (!rec.route) rec.route = rec.routes[0]; rec.tools.push('news_' + NA.kind);
@@ -200,7 +213,9 @@ async function converse(texts, E, cardLog) {
     }
     /* ⓪-h 조건으로 집 찾기(engine #168 — 화면 guide.js 와 같은 순서: 가리키는 말 풀기 다음, 맨 먼저): assets/home-query.js — 지역(법정동 사전)·주택 종류 OR·방·욕실·주차·준공·재건축 제외·특화,
        대화에서 더한 조건 쌓기·고치기·풀기, 조건별 맞음·안 맞음·확인 못 함(방 개수 미확인)으로 나눠 답. 자료: tools/fixtures/home-query.json(jangdaejang-data 실제 출력 일부) */
-    if (HQ && (ST && !ST.done && ST.asked ? HQ.detect(t) : true)) {   // 길잡이가 묻는 중이면 그 답이 먼저(새 집 찾기 문장일 때만 — 화면과 같음)
+    let djFirst = false;   // 화면 guide.js 와 같게 — 단지를 콕 집은 질문은 조건 찾기 대화가 살아 있어도 단지 답 먼저
+    if (HQ && ALEAD && ALEAD.danjiQ && !(rec.hq && rec.hq.asked) && ALEAD.danjiQ(t) && ((rec.hq && HQ.alive(rec.hq)) || HQ.detect(t))) { const pr9 = AC.parse(t, GR); djFirst = !!((ALEAD.pickSegs(pr9, t).length || ALEAD.candsOf(pr9)) && ALEAD.realSkipped(pr9.skipped).length <= 3); }
+    if (HQ && !djFirst && (ST && !ST.done && ST.asked ? HQ.detect(t) : true)) {   // 길잡이가 묻는 중이면 그 답이 먼저(새 집 찾기 문장일 때만 — 화면과 같음)
       const HR = await HQ.turn(t, HQ.alive(rec.hq) ? rec.hq : null, HQE);
       rec.hq = HR.S;
       if (HR.handled) {
@@ -357,8 +372,9 @@ async function converse(texts, E, cardLog) {
         const short = t.split(/\s+/).length <= 4, priceQ = priceQ0;
         let fzDone = false;
         if (short || priceQ) {
-          const pr = AC.parse(t, GR); let picks = (pr.skipped || []).length <= (short && !priceQ ? 1 : 3) ? pr.segs.filter(x => x.pick).map(x => x.pick) : [];
-          if (GUIDE_FUZZY && (!picks.length || (pr.skipped || []).length) && AC.fuzzy) {
+          const pr = AC.parse(t, GR), skN = ALEAD ? ALEAD.realSkipped(pr.skipped).length : (pr.skipped || []).length;   // 화면과 같게 — 질문 말은 건너뛴 수에서 뺌
+          let picks = skN <= (short && !priceQ ? 1 : 3) ? pr.segs.filter(x => x.pick).map(x => x.pick) : [];
+          if (GUIDE_FUZZY && (!picks.length || skN) && AC.fuzzy) {
             const fz = AC.fuzzy(GR, t);
             if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; push(`이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`); }
             else if (!picks.length && fz && fz.cands && fz.cands.length) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('혹시 이 단지인가요? ' + fz.cands.slice(0, 3).map(d => d.apt).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; rec.quick++; bm({ t: '혹시 이 단지인가요?', quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + ' 시세', `${d.dong} ${d.apt}`]) }); ST = null; fzDone = true; }

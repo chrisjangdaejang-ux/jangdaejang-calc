@@ -78,6 +78,10 @@
     const why = '이걸 여쭤보는 이유: 단지 위치를 알아야 가장 가까운 역과 걸어서 몇 분인지 계산할 수 있어요';
     if (nm.length < 2) return { ask: { t: '어느 단지 근처 역이 궁금하세요? 단지 이름을 적어 주세요. 예: ‘해운대 두산위브더제니스 근처 지하철역’', why } };
     const d = await Promise.resolve(E.findDanji(nm)).catch(() => null);
+    if (d && !d.code && (d.cands || []).length) {   // 같은 이름 단지가 여러 곳(12/10 대량 시험 — '일신휴먼빌 역까지'가 '찾지 못했어요'로 끝나던 것) → 단추로 되묻기
+      const nmOf = c => `${E.guOf ? E.guOf(c.code) + ' ' : ''}${c.dong} ${c.apt}`.trim();
+      return { ask: { t: `‘${nm}’ 이름의 단지가 여러 곳이에요. 어느 단지인가요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 위치가 달라 가까운 역이 달라요', quick: d.cands.slice(0, 4).map(c => ['~' + nmOf(c) + ' 가까운 지하철역', nmOf(c)]) } };
+    }
     if (!d) return { ask: { t: `‘${nm}’ 단지를 찾지 못했어요. 단지 이름을 조금 더 정확히 적어 주세요. 예: ‘대구 범어 SK뷰 근처 지하철역’`, why } };
     const [xy, P] = await Promise.all([Promise.resolve(E.xyOf(d)).catch(() => null), Promise.resolve(E.poi(d.sd)).catch(() => null)]);
     const links = [E.mapUrl ? { t: '지도에서 역·단지 위치 보기', href: E.mapUrl(d) } : null, E.mineUrl ? { t: `${d.apt} 시세·전망 보기`, href: E.mineUrl(d) } : null].filter(Boolean);

@@ -44,7 +44,7 @@
   }
   /** 일반어만 남는지(단지 이름 없음) */
   const VERB = /^(있어야|있어야해요|있어야하나요|해요|돼요|하나요|되나요|필요해요|필요한가요|필요할까요|들어가려면|들어가고|구하려면|얻으려면|살려면|사려면|해|돼|들까요|들어요|드나요|되나|될까요|가능해요|가능할까요|준비해야|모아야|들어가|들어갈|구할|얻을|싶어요|싶은데|하는데|인데|정도면|있으면|없어요|몰라요|어떻게|어때요|보면|볼까요|보여줘|보여주세요)$/;
-  const isGen = w => GENERIC.test(w) || VERB.test(w) || (w.length >= 3 && /(요|까|죠|니|냐|어|야|해|나)$/.test(w) && /(았|었|였|많|적|있|없|올|내|되|돼|하|할|할까|볼|봐|줘|드|들|싸|비싸)/.test(w)) || RX_BUDGET.test(w) || /^\d+(평|평형|㎡|m2|억|천|만|원|타입)/.test(w) || /^(국평|국민평형|전용)$/.test(w);
+  const isGen = w => GENERIC.test(w) || VERB.test(w) || (w.length >= 3 && w.length <= 6 && !/(마을|단지|타운|빌|파크|하나|캐슬|자이|시티)/.test(w) && /(요|까|죠|니|냐|어|야|해|나)$/.test(w) && /(았|었|였|많|적|있|없|올|내|되|돼|하|할|할까|볼|봐|줘|드|들|싸|비싸)/.test(w)) || RX_BUDGET.test(w) || /^\d+(평|평형|㎡|m2|억|천|만|원|타입)/.test(w) || /^(국평|국민평형|전용)$/.test(w);
   function generic(text) {
     const toks = String(text || '').replace(/[?!？！.,~"'“”‘’()]/g, ' ').split(/\s+/).filter(Boolean);
     return !toks.length || toks.every(isGen);
@@ -63,9 +63,11 @@
 
   /* ---------- ② 지역 찾기(법정동 사전 assets/bjd.json) ---------- */
   const PARTS = ['에서는', '에서', '으로', '에는', '쪽은', '쪽', '은', '는', '이', '가', '을', '를', '도', '의', '에', '로'];
+  /* 받침에 맞는 조사만(은·이·을·으로는 받침 뒤, 는·가·를·로는 받침 없는 글자·ㄹ 뒤) — '두진백로'·'연화마을'·'반포자이'처럼 이름 끝 글자를 조사로 지우던 것(12/10 대량 시험) */
+  const jok = (c, p) => { const k = String(c).charCodeAt(0); if (!(k >= 0xAC00 && k <= 0xD7A3)) return /^(은|는|이|가|을|를|으로|로)$/.test(p) ? false : true; const jj = (k - 0xAC00) % 28; if (/^(은|이|을|으로)$/.test(p)) return jj > 0; if (/^(는|가|를)$/.test(p)) return jj === 0; if (p === '로') return jj === 0 || jj === 8; return true; };
   function toks(text) {
     return String(text || '').replace(/[?!？！.,~"'“”‘’()]/g, ' ').split(/\s+/).filter(Boolean).map(w => {
-      for (const p of PARTS) if (w.length - p.length >= 2 && w.endsWith(p)) return w.slice(0, -p.length);
+      for (const p of PARTS) if (w.length - p.length >= 2 && w.endsWith(p) && jok(w.charAt(w.length - p.length - 1), p)) return w.slice(0, -p.length);
       return w;
     });
   }
@@ -205,10 +207,18 @@
     /* (가) 단지 + 전세·월세 → 그 단지 전월세(매매는 기존 단지 시세 경로) */
     if (nameLeft.length && (it.deal === 'jeonse' || it.deal === 'wolse') && (it.price || toks(t).length <= 3) && nameLeft.length <= 3 && E.findDanji) {   // '잠실엘스 전세'·'헬리오시티 전세 얼마야' — 이야기 문장('집을 처분하고 전셋집으로 옮길래')은 아님
       let d = await E.findDanji(nameLeft.join(' ')).catch(() => null);
+      /* 조사처럼 보이는 끝 글자가 이름의 일부('두진백로'·'연화마을')면 지운 이름으로는 못 찾거나 여러 단지가 나와요 → 적은 그대로 한 번 더(12/10 대량 시험) */
+      const rawLeft = String(nm.name || '').replace(/[?!？！.,~"'“”‘’()]/g, ' ').split(/\s+/).filter(w => w && nameLeft.indexOf(toks(w)[0]) >= 0);
+      if ((!d || !d.code) && rawLeft.join(' ') !== nameLeft.join(' ')) { const d2 = await E.findDanji(rawLeft.join(' ')).catch(() => null); if (d2 && (d2.code || (d2.cands || []).length)) d = d2; }
+      /* 동 이름을 함께 적었으면('신길동 삼성래미안 월세') 그 동 + 이름으로 한 번 더 — 같은 이름 단지가 전국에 많아 후보 몇 개 안에 그 동 단지가 없던 것(12/10 대량 시험) */
+      { const dn0 = usedR.find(w => /(동|가|리)$/.test(w)); if (dn0 && (!d || !d.code)) { const d3 = await E.findDanji(`${dn0} ${(rawLeft.length ? rawLeft : nameLeft).join(' ')}`).catch(() => null); if (d3 && d3.code) d = d3; } }
       /* 동 이름이 함께 있으면('방이동 코오롱아파트 전세') 같은 이름 단지 후보 중 그 동 단지로 — 동을 지역으로만 쓰고 지우면 후보 되묻기가 돌던 것(12/10 대량 시험) */
-      if (d && !d.code && (d.cands || []).length && usedR.length) {
-        const dn = usedR.find(w => /(동|가|리)$/.test(w)), one = dn ? d.cands.filter(c => c.dong === dn) : [];
-        if (one.length === 1) { const d2 = await E.findDanji(`${dn} ${one[0].apt}`).catch(() => null); if (d2 && d2.code) d = d2; }
+      if (d && !d.code && (d.cands || []).length && (usedR.length || (R && R.codes && R.codes.length))) {
+        const dn = usedR.find(w => /(동|가|리)$/.test(w));
+        let one = dn ? d.cands.filter(c => c.dong === dn) : d.cands.slice();
+        if (R && R.codes && R.codes.length && one.length !== 1) { const o2 = (one.length ? one : d.cands).filter(c => R.codes.indexOf(String(c.code)) >= 0); if (o2.length) one = o2; }   // '구로구 주공2 전세'·'강릉시 삼우그린 월세' — 구·시로 좁힘(12/10 대량 시험)
+        if (one.length === 1) { const d2 = await E.findDanji(`${one[0].dong} ${one[0].apt}`).catch(() => null); if (d2 && d2.code) d = d2; else d = Object.assign({}, one[0]); }
+        else if (one.length > 1 && one.length < d.cands.length) d = Object.assign({}, d, { cands: one });
       }
       if (d && d.code) {
         const r = await danjiRent(d, it.deal, band, E);

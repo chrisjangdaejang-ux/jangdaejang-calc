@@ -31,6 +31,13 @@
   const BUSQ = /(가까|근처|주변|거리|있어|있나|있는|있을|어디|몇|걸어|멀|많|편해|편리|타기|다녀|다니)/;
   const BUSNOT = /(신설|개통|착공|계획|예정|생기|들어오|BRT|노선\s*(바뀌|변경|폐선)|요금)/i;
   const LIFEQ = /(미세먼지|공기\s*질|대기\s*질|주변\s*생활|생활\s*환경|생활\s*편의|편의\s*시설|주변\s*시설|생활\s*인프라|인프라|살기\s*(좋|편|어때|어떤)|주변\s*환경|동네\s*환경)/;
+  /* 학교·학군(대표 12/10 12:57 — '○○ 학교 어디로 배정돼?'·'○○ 학군 어때요'가 메뉴 카드로 끝나던 것): 단지 이름이 있을 때만 주변 생활 카드(학교부터).
+     단지를 못 찾으면 가로채지 않음(학군 좋은 동네 추천·학교 때문에 이사 고민은 다른 상담 몫) */
+  const SCHOOL = /(학교|초등|중학교|고등학교|학군|학원가|배정)/;
+  const SCHOOLQ = /(어디|어때|어떤|알려|가까|근처|주변|배정|있어|있나|좋아|좋나|좋은가|궁금|몇|다니|보내|\?)/;
+  const SCHOOLNOT = /(추천|찾아|어느\s*(동네|지역|구|곳)|동네\s*(어디|추천)|이사|전학|특목|자사고|입시|수능|정시|수시)/;
+  const isSchool = t => SCHOOL.test(t) && SCHOOLQ.test(t) && !SCHOOLNOT.test(t);
+  const SCH_STRIP = /(배정\s*(받는|되는)?\s*(초등)?학교|초등학교|중학교|고등학교|학교|학군|학원가|배정돼요?|배정되나요|배정받나요|배정|어디로|어디예요|어디|(?:^|\s)초등(?=\s|$)|(?:^|\s)중학(?=\s|$))/g;
   const AUC = /(공매|온비드|경매)/;
   const AUCQ = /(있어|있나|있는|있을|나왔|나온|몇\s*건|얼마나|알려|보여|찾아|궁금|물건|매물|목록|어디|많아|진행)/;
   /* 세금·대출·청약·분양가 계산 같은 고민은 다른 길(길잡이·청약)이 맡음 — '관리비 포함 대출'처럼 섞이면 가로채지 않음 */
@@ -43,16 +50,19 @@
     if (AUC.test(t) && AUCQ.test(t)) return 'auction';
     if (MART.test(t) && MARTQ.test(t) && !/(상가|임대료|매출|창업|점포\s*(내|차리))/.test(t)) return 'mart';
     if (BUS.test(t) && BUSQ.test(t) && !BUSNOT.test(t)) return 'bus';
-    if (LIFEQ.test(t)) return 'life';
+    if (LIFEQ.test(t) || isSchool(t)) return 'life';
     return '';
   }
-  const STRIP = /(미세먼지|공기\s*질|대기\s*질|공기|주변\s*생활\s*환경|생활\s*환경|생활\s*편의\s*시설|생활\s*편의|편의\s*시설|주변\s*시설|생활\s*인프라|인프라|주변\s*환경|동네\s*환경|살기\s*(좋아요|좋나요|좋은가요|편해요|어때요|어때)|버스\s*정류장|버스\s*정류소|정류장|정류소|버스|아이\s*키우기|아이|자녀|은퇴|출퇴근|직장인|관리비|관리\s*비용|장기\s*수선\s*충당금|장충금|수선\s*충당금|대형\s*마트|마트|백화점|쇼핑몰|쇼핑\s*센터|아울렛|이마트|홈플러스|롯데마트|코스트코|트레이더스|근처|주변|가까운|가까워요|가깝나요|가까운가요|가까워|거리|한\s*달|매달|평균|보통|대략|정도|얼마|나와요|나오나요|나와|나오|예요|에요|인가요|이에요|있어요|있나요|있는지|알려\s*줘요?|알려\s*주세요|궁금해요|궁금|어때요|어떤가요|비싼가요|비싸요|싼가요|편이에요|편인가요)/g;
+  const STRIP = /(미세먼지|공기\s*질|대기\s*질|공기|주변\s*생활\s*환경|생활\s*환경|생활\s*편의\s*시설|생활\s*편의|편의\s*시설|주변\s*시설|생활\s*인프라|인프라|주변\s*환경|동네\s*환경|살기\s*(좋아요|좋나요|좋은가요|편해요|어때요|어때)|버스\s*정류장|버스\s*정류소|정류장|정류소|버스|아이\s*키우기|(?<![가-힣A-Za-z])아이(?=\s|$|[가를는들랑와의](?:\s|$))|자녀|은퇴|출퇴근|직장인|관리비|관리\s*비용|장기\s*수선\s*충당금|장충금|수선\s*충당금|대형\s*마트|마트|백화점|쇼핑몰|쇼핑\s*센터|아울렛|이마트|홈플러스|롯데마트|코스트코|트레이더스|근처|주변|가까운|가까워요|가깝나요|가까운가요|가까워|거리|한\s*달|매달|평균|보통|대략|정도|얼마|나와요|나오나요|나와|나오|예요|에요|인가요|이에요|있어요|있나요|있는지|알려\s*줘요?|알려\s*주세요|궁금해요|궁금|어때요|어떤가요|비싼가요|비싸요|싼가요|편이에요|편인가요)/g;
   /* 조사(은·는·이·가·에서)와 '월'은 낱말 끝·홀로일 때만 지움 — 전에는 글자 어디서나 지워 '은마'→'마', '은행주공'→'행주공', '월드메르디앙'→'드메르디앙'이 되던 것(12/10 대량 시험) */
+  /* 받침에 맞는 조사만 지움 — '반포자이'·'춘천파크자이'의 '이'(받침 없는 글자 뒤 '이'는 조사가 아님)를 지워 '반포자'가 되던 것(12/10 대량 시험) */
+  const bat = c => { const k = String(c).charCodeAt(0); return k >= 0xAC00 && k <= 0xD7A3 ? (k - 0xAC00) % 28 > 0 : /[0-9)]/.test(c) ? null : null; };
+  const jok = (c, j) => { const b = bat(c); if (j === '에서') return true; if (b === null) return j === '은' || j === '는' ? false : false; return (j === '은' || j === '이') ? b : !b; };
   const PART = /([가-힣A-Za-z0-9)])(은|는|이|가|에서)(?=\s|$)/g, MONTH = /(^|\s)월(?=\s|$)/g;
   /** 문장 속 단지 이름 + 평형 힌트 */
   function danjiName(text, AC) {
     AC = AC || root.JDJ_ASK_CORE || req('./ask-core.js');
-    const t = String(text || '').replace(STRIP, ' ').replace(MONTH, ' ').replace(PART, '$1').replace(/\s+/g, ' ').trim();
+    const t = String(text || '').replace(STRIP, ' ').replace(SCH_STRIP, ' ').replace(MONTH, ' ').replace(PART, (m, c, j) => (jok(c, j) ? c : m)).replace(/\s+/g, ' ').trim();
     const nt = AC && AC.nameText ? AC.nameText(t) : { name: t, hint: null };
     return { name: (nt.name || '').trim(), hint: nt.hint || null };
   }
@@ -89,8 +99,11 @@
     }
     /* 관리비·대형마트: 단지부터 */
     const nm = danjiName(text, E.A);
+    const sch = topic === 'life' && !LIFEQ.test(String(text)) && isSchool(String(text));   // 학교 질문 — 단지를 못 찾으면 다른 상담으로 넘김
+    if (sch && (!nm.name || /^[가-힣]{1,5}(동|구|시|군|읍|면)$/.test(nm.name))) return null;   // '대치동 학군 어때요?'(지역)는 동네 상담 몫
     if (!nm.name || !E.findDanji) return { topic, ask: { key: 'danji', t: topic === 'cost' ? '어느 단지 관리비가 궁금하세요? ‘은마 관리비’처럼 단지 이름을 적어 주세요.' : topic === 'bus' ? '어느 단지 주변 버스정류장이 궁금하세요? ‘헬리오시티 근처 버스정류장’처럼 단지 이름을 적어 주세요.' : topic === 'life' ? '어느 단지 주변 생활환경이 궁금하세요? ‘헬리오시티 주변 생활환경’처럼 단지 이름을 적어 주세요.' : '어느 단지 주변이 궁금하세요? ‘헬리오시티 근처 대형마트’처럼 단지 이름을 적어 주세요.', why: WHY_DJ }, card: null, links: [] };
     const f = await E.findDanji(nm.name).catch(() => null);
+    if (sch && (!f || (!f.pick && !(f.cands || []).length))) return null;
     if (!f || (!f.pick && !(f.cands || []).length)) return { topic, ask: { key: 'danji', t: `‘${nm.name}’ 단지를 찾지 못했어요. 구·동 이름과 함께 단지 이름을 다시 적어 주세요(예: ‘대치동 은마’).`, why: WHY_DJ }, card: null, links: [] };
     if (!f.pick) {
       const c = f.cands.slice(0, 4);
@@ -127,7 +140,7 @@
     return { topic, d, say, card: { head: `${d.apt} 주변 대형마트·백화점`, ex: say, nums, asOf: `행정안전부 생활_대규모점포 · ${(F.at && F.at.mart) || ''} 받음` }, links: [L0] };
   }
   /* 목적별 순서(대표 12/10 지시 4번): 아이 → 학교·학원 먼저, 은퇴 → 병원·공원 먼저, 출퇴근 → 역·버스 먼저 */
-  const PURPOSE = [['kid', /(아이|자녀|애들|초등|학군|육아|키우)/, ['배정 초등학교', '가까운 중학교', '학원·교습소', '가까운 고등학교', '공원'], '아이 키우는 집이라면 학교·학원부터 보세요'],
+  const PURPOSE = [['kid', /(아이|자녀|애들|초등|학군|육아|키우|학교|배정|중학|고등학)/, ['배정 초등학교', '가까운 중학교', '학원·교습소', '가까운 고등학교', '공원'], '아이 키우는 집이라면 학교·학원부터 보세요'],
     ['retire', /(은퇴|노후|부모님|어르신|노인|실버)/, ['병원·의원', '가까운 종합병원', '공원', '대형마트·백화점', '가까운 지하철역'], '은퇴 후 사실 집이라면 병원·공원부터 보세요'],
     ['commute', /(출퇴근|직장|회사|통근)/, ['가까운 지하철역', '역 출구', '버스정류장', '버스 노선'], '출퇴근이 중요하면 역·버스부터 보세요']];
   async function xyOf(d, sd) {
@@ -190,7 +203,7 @@
       + (pp && pp[0] === 'air' ? (AIR ? ` 미세먼지는 ${N.airVal(AIR)}이에요 — ${N.airWhere(AIR)}. 한 시각의 값이라 ${N.AIR_USUAL.replace('평소 수준은 미확인', '평소 수준은 아직 미확인')}.` : ' 미세먼지는 아직 확인하지 못했어요(미확인).') : '');
     const srcs = [L && F ? L.srcText(F, ['zone', 'sc', 'aca', 'hos', 'park', 'mart']).replace(/^출처: /, '') : '', busSrc, st.length && S ? S.asOf(await S.load(DATA(), sd, u => FETCH(u))) + '(지하철역)' : '',
       ex0 ? `국토교통부 TAGO 지하철정보(출구 — ${N.EXIT_NOTE})` : '', AIR ? `${N.airSrc(AIR)} · 측정 시각 ${AIR.t} · ${N.AIR_USUAL}` : ''].filter(Boolean);
-    return { topic, d, B, AIR, say, purpose: pp ? pp[0] : '', card: { head: `${d.apt} 주변 생활`, ex: say, nums: nums.slice(0, 4), ex2: rows.slice(0, 10), asOf: srcs.join(' · ') }, links: [L0, { t: '지도에서 주변 보기', href: `map/?sd=${encodeURIComponent(sd || '')}&d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&f=1` }] };
+    return { topic, d, B, AIR, say, purpose: pp ? pp[0] : '', card: { head: pp && pp[0] === 'kid' && isSchool(String(text)) && !LIFEQ.test(String(text)) ? `${d.apt} 학교·학군과 주변 생활` : `${d.apt} 주변 생활`, ex: say, nums: nums.slice(0, 4), ex2: rows.slice(0, 10), asOf: srcs.join(' · ') }, links: [L0, { t: '지도에서 주변 보기', href: `map/?sd=${encodeURIComponent(sd || '')}&d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&f=1` }] };
   }
   /** 되물은 뒤 이어지는 답(지역·단지 이름만 적음)을 앞 질문과 합치기 */
   function follow(prevQ, text) { return `${String(text || '').trim()} ${String(prevQ || '').trim()}`.trim(); }
