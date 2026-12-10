@@ -27,6 +27,8 @@ function originKind(origin, env) {
 }
 function cors(origin) { return origin ? { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } : {}; }
 function json(o, origin, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors(origin)) }); }
+/* 시험 토큰은 앞뒤 빈칸·줄바꿈을 떼고 비교(12/11 진단: GitHub 비밀값 끝 줄바꿈 때문에 시험 러너(127.0.0.1) 요청이 '시험 토큰 아님'으로 CORS 없이 거절 → 화면은 늘 구글 서버로 전환되던 원인. 10분 동기화도 같은 이유로 거절될 수 있었음) */
+const testTok = env => String((env && env.AI_TEST_TOKEN) || '').trim();
 const fail = (why, extra) => Object.assign({ ok: false, why: why, srv: 'wk' }, extra || {});
 
 /* ---------- 구글 서버 부르기(처음 보는 코드 확인 · 10분 동기화만 — 응답 경로에서 기다리지 않음) ---------- */
@@ -101,7 +103,7 @@ async function handleChat(req, env, ctx) {
   if (!b || typeof b !== 'object') return json(fail('bad'), origin);
   const code = String(b.code || '').trim(), dev = String(b.dev || '');
   if (!/^[a-z0-9]{12,40}$/.test(dev)) return json(fail('bad'), origin);
-  const isTest = !!env.AI_TEST_TOKEN && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + env.AI_TEST_TOKEN));
+  const isTest = !!testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env)));
   if (ok === 'local' && !isTest) return json(fail('origin'), '', 403);
   if (code.length < 6) return json(fail('nocode'), origin);
   const ch = sha256hex('wk|' + code), ip = req.headers.get('CF-Connecting-IP') || '';
@@ -200,18 +202,18 @@ function wonOf(tier, r) { return Math.round(S0.llmWon(tier, r.tin, r.tcin, r.tou
 async function handleUsage(req, env) {
   let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
   const code = String((b && b.code) || '');
-  if (!(env.AI_TEST_TOKEN && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + env.AI_TEST_TOKEN)))) return json(fail('code'), '', 403);
+  if (!(testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env))))) return json(fail('code'), '', 403);
   return json(await ledger(env).stat(), '');
 }
 
 /* ---------- 10분마다: 구글 서버와 사용량·알림 주고받기(통합 예산) ---------- */
 export async function syncOnce(env) {
   const L = ledger(env);
-  if (!env.AI_TEST_TOKEN) return L.sync({});
-  const gas = await gasPost(env, { action: 'aiUsage', code: env.AI_TEST_TOKEN }, 20000);
+  if (!testTok(env)) return L.sync({});
+  const gas = await gasPost(env, { action: 'aiUsage', code: testTok(env) }, 20000);
   const st = await L.stat();
   /* 새 서버 자체 사용액(숫자만)·알림을 구글 서버로(v103 wkSync — 구글 서버도 같은 예산으로 확인, 알림은 기존 메일·대표 휴대폰 경로). v103 전이면 알림이 장부에 쌓여 있다가 배포 뒤 한꺼번에 */
-  const r = await gasPost(env, { action: 'wkSync', code: env.AI_TEST_TOKEN, self: st.self || { main: 0, beta: 0, bm: '', n: 0 }, alerts: st.alerts.slice(0, 20) }, 20000);
+  const r = await gasPost(env, { action: 'wkSync', code: testTok(env), self: st.self || { main: 0, beta: 0, bm: '', n: 0 }, alerts: st.alerts.slice(0, 20) }, 20000);
   return L.sync({ gas: gas && gas.ok ? gas : null, sent: r && r.ok ? Math.min(20, st.alerts.length) : 0 });
 }
 
@@ -219,7 +221,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') { const k = originKind(origin, env); return new Response(null, { status: k ? 204 : 403, headers: k ? cors(origin) : {} }); }
-    if (url.pathname === '/health') return json({ ok: true, v: WK_VERSION, gas: S0.SERVER_VERSION, sha: GAS_SHA.slice(0, 12), key: !!env.OPENAI_API_KEY, test: !!env.AI_TEST_TOKEN }, originKind(origin, env) ? origin : '');
+    if (url.pathname === '/health') return json({ ok: true, v: WK_VERSION, gas: S0.SERVER_VERSION, sha: GAS_SHA.slice(0, 12), key: !!env.OPENAI_API_KEY, test: !!testTok(env) }, originKind(origin, env) ? origin : '');
     if (req.method === 'POST' && url.pathname === '/chat') {
       try { return await handleChat(req, env, ctx); } catch (e) { return json(fail('server'), originKind(origin, env) ? origin : ''); }
     }

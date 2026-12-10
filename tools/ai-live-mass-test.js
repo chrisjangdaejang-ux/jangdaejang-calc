@@ -68,6 +68,10 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/ai-live-test.yml'), 'utf8'), rs = fs.readFileSync(path.join(ROOT, 'tools/ai-live/run.js'), 'utf8'), ss = fs.readFileSync(path.join(ROOT, 'tools/ai-live/sim.js'), 'utf8');
   check('사용자 역할: OpenAI 키는 sim 실행에서만 환경 변수로 · 로그에 안 씀', /sim != '0'\) && secrets\.OPENAI_API_KEY/.test(wf) && /process\.env\.OPENAI_API_KEY/.test(rs) && !/console\.log\([^)]*\bKEY\b/.test(rs + ss));
   check('사용자 역할: 비용은 실행 상한에 합산(서버 집계 + 사용자·채점 AI)', /- test0 \+ simStat\.won >= budget/.test(rs) && /localWon \+= u\.won/.test(rs) && /localWon \+= jd\.won/.test(rs));
+  /* 새 AI 상담 서버: 시험 토큰 끝 줄바꿈 때문에 시험 러너 요청이 거절 → 늘 구글로 전환되던 원인(12/11 진단 Actions 48618428774 — last 'net') */
+  const wsrc = fs.readFileSync(path.join(ROOT, 'worker/src/index.js'), 'utf8'), wdp = fs.readFileSync(path.join(ROOT, '.github/workflows/worker-deploy.yml'), 'utf8');
+  check('새 서버: 시험 토큰은 앞뒤 빈칸·줄바꿈 떼고 비교·동기화', /const testTok = env => String\(\(env && env\.AI_TEST_TOKEN\) \|\| ''\)\.trim\(\)/.test(wsrc) && (wsrc.match(/env\.AI_TEST_TOKEN/g) || []).length === 1);
+  check('배포: 비밀값을 넣을 때도 앞뒤 빈칸 뗌', /String\(process\.env\.AI_TEST_TOKEN\|\|""\)\.trim\(\)/.test(wdp) && /OPENAI_API_KEY:String\(process\.env\.OPENAI_API_KEY\|\|""\)\.trim\(\)/.test(wdp));
   console.log(`ai-live-mass(대량 시험 실패 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
