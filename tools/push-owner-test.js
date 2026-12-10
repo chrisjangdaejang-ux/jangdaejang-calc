@@ -31,7 +31,9 @@ async function preflight(cfg, today) {
   return {ok:!r.length,mode:r.length?'hold':'message',reasons:r};
 }
 /** 사이트에 올라간 원고가 main 원고와 같은가(id·해시·글자) */
-function sameMsg(a,b){return !!(a&&b&&a.id===b.id&&a.sha256===b.sha256&&a.text===b.text&&a.date===b.date&&a.send===b.send);}
+function sameMsg(a,b){return !!(a&&b&&a.v===b.v&&a.id===b.id&&a.sha256===b.sha256&&a.text===b.text&&a.date===b.date&&a.from===b.from&&a.to===b.to&&a.send===b.send&&a.src===b.src&&JSON.stringify(a.choices||[])===JSON.stringify(b.choices||[]));}
+function ownerContext(env){return !!(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_REF==='refs/heads/main'&&['workflow_dispatch','push'].includes(env.GITHUB_EVENT_NAME)&&env.GITHUB_ACTOR==='chrisjangdaejang-ux'&&env.GITHUB_TRIGGERING_ACTOR==='chrisjangdaejang-ux');}
+function automaticHold(event,pf){return event==='push'&&pf.mode!=='message';}
 async function run(o) {
   if(!o.sha||!/^[a-f0-9]{40}$/.test(o.sha)||!/^\d{1,20}-\d{1,6}$/.test(o.request))return {status:'invalid_request'};
   const msg=o.msg||null;   // { mid, msha, mday } — 원고 발송(자료 품질검사 qa 와 무관: 원고는 ChatGPT 가 검증해 올린 글)
@@ -49,7 +51,7 @@ async function run(o) {
   return {status,recorded:done};
 }
 async function main(){
-  if(process.env.GITHUB_REPOSITORY!==REPO||process.env.GITHUB_EVENT_NAME!=='workflow_dispatch'||process.env.GITHUB_REF!=='refs/heads/main')throw Error('wrong_workflow_context');
+  if(!ownerContext(process.env))throw Error('wrong_workflow_context');
   const tok=process.env.PUSH_TOKEN, pub=process.env.VAPID_PUBLIC_KEY, priv=process.env.VAPID_PRIVATE_KEY, gh=process.env.GH_TOKEN;
   if(!tok||!pub||!priv||!gh)throw Error('missing_existing_credentials');
   const api=(/const API = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname,'../assets/agents.js'),'utf8'))||[])[1];
@@ -63,6 +65,7 @@ async function main(){
   const pf=await preflight(cfg,today); let msg=null;
   const hold=async why=>{const mid=cfg&&cfg.id||'';await post('pushTestNote',{mid,reason:why}).catch(()=>null);summary('보류(보내지 않음) · 원고 '+mid+' · 사유 '+why);console.log('대표 비서톡: 보내지 않음 — '+why);process.exitCode=1;};
   if(pf.mode==='hold')return hold(pf.reasons.join(','));
+  if(automaticHold(process.env.GITHUB_EVENT_NAME,pf))return hold('automatic_requires_today_v2');
   if(pf.mode==='message'){
     const st=await post('pushTestStatus',{});
     if(st&&st.ok&&Array.isArray(st.ledger)&&st.ledger.some(x=>(x.mid===cfg.id||x.msha===cfg.sha256)&&x.status!=='failed')){summary('이미 보낸 원고 '+cfg.id+' — 다시 보내지 않음');console.log('대표 비서톡: 이미 보낸 원고라 건너뜀(재발송 금지)');return;}
@@ -86,7 +89,7 @@ async function main(){
   if(r.status!=='accepted'||!r.recorded)process.exitCode=1;
 }
 function summary(t){try{if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+t+'\n');}catch(e){}}
-module.exports={deploymentOK,verifyDeployment,run,preflight,sameMsg};
+module.exports={deploymentOK,verifyDeployment,run,preflight,sameMsg,ownerContext,automaticHold};
 /* 이 파일 이름이 tools/*-test.js 묶음 시험에 함께 잡혀요 — GitHub Actions 밖(작업자 컴퓨터)에서는 아무것도 보내지 않고 끝(실패로 세지 않음) */
 /* 발송은 calc 저장소의 '대표 전용 시험 톡' 워크플로에서만 — 다른 저장소·다른 워크플로(예: timing 사이트 화면 점검이 tools/*-test.js 묶음으로 실행)에서는 절대 보내지 않음 */
 const OWNER_RUN=process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY===REPO&&process.env.GITHUB_WORKFLOW==='대표 전용 시험 톡';
