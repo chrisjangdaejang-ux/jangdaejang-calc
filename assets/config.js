@@ -132,7 +132,7 @@ window.JDJ_SITE = {
   HOME2_ENABLED: false,
   ASSISTANT_LLM: 'server',
   AI_ENDPOINT: 'gas',
-  AI_WORKER_URL: '',
+  AI_WORKER_URL: 'https://jipyebo-ai.chrisjangdaejang.workers.dev',
   PUSH_PUBLIC_KEY: '',
   LAB_ENABLED: true,
   BILLING_OPEN: false,

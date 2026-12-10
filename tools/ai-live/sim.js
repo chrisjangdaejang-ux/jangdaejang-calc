@@ -1,0 +1,122 @@
+/* 사용자 역할 AI 적응형 시험(대표 2026-12-10 22:14 '묻고 답하는 걸 확인하고 또 묻고, 다양한 형태의 질문 … 대화는 자연스럽게 연결되는지 수천 번')
+   정해진 질문 목록이 아니라 '사용자 역할 AI'가 페르소나를 맡아 집예보 비서의 답을 읽고 다음 말을 스스로 만듦(되묻기에 답하기·다시 묻기·조건 바꾸기·주제 전환·감정) → 20~30턴.
+   매 턴 채점: ① 숫자(grade.js 숫자 근거 + 아래 oracle — 집예보 계산기로 다시 계산) ② 의도 ③ 앞 문맥 ④ 자연스러움·전문가다움(채점 AI 기준표) ⑤ 금지(권유·근거 없는 숫자·메뉴 종료).
+   쓰는 곳: tools/ai-live/run.js --sim=N(대화 수). 사용자 역할·채점 AI 는 OpenAI 직접(GPT-6 Luna — 가장 싼 모델, 키는 환경 변수 OPENAI_API_KEY, 로그·결과에 안 씀)
+   — 비서 답은 지금처럼 화면 → 서버(새 AI 상담 서버/구글) 경로. 사용자 역할·채점 비용은 이 파일이 토큰으로 직접 셈(won) → 실행 상한(--budget)에 합산. */
+'use strict';
+const path = require('path');
+const T = require(path.join(__dirname, '..', '..', 'tax', 'tax-engine.js')), L = require(path.join(__dirname, '..', '..', 'assets', 'loan-core.js'));
+const GC = require(path.join(__dirname, '..', '..', 'assets', 'guide-core.js'));
+
+const MODEL = 'gpt-6-luna', PRICE = { in: 0.10, cin: 0.01, out: 0.50 }, FX = 1450;   // 달러/100만 토큰(서버 LLM_PRICE.luna 와 같은 값)
+/* 페르소나 24종 — 상황·사실(대화 내내 일관되게)·말투·감정·목표 */
+const PERSONAS = [
+  ['생애최초 30대 직장인', '32세 무주택, 연봉 6천만 원, 현금 1억 5천, 서울 직장(강서구 출퇴근), 아파트 처음 사려 함', '존댓말, 조금 조심스러움', '얼마짜리까지 살 수 있는지, 대출·취득세, 어느 동네'],
+  ['신혼부부', '혼인신고 1년, 맞벌이 합산 연소득 1억 1천, 현금 2억, 전세 4억 살고 있음(만기 8개월 남음), 아이 계획', '반말 섞인 친근한 말투, 이모티콘 없이 ㅎㅎ', '신혼 특공·청약 가능성, 전세 연장 vs 매수, 대출'],
+  ['다주택자', '55세, 서울 아파트 2채(마포 12억·노원 6억, 노원은 세 줌), 지방 오피스텔 1채', '짧고 퉁명스러움, 오타 가끔', '양도세·종부세 줄이는 순서, 증여, 어느 것부터 팔지'],
+  ['은퇴 앞둔 부부', '61세, 송파 아파트 1채(시세 약 20억, 25년 보유·거주), 연금 월 200만, 현금 3억', '정중한 존댓말, 걱정 많음', '집 줄이기·주택연금·양도세·생활비'],
+  ['전세 세입자', '29세, 빌라 전세 2억 3천(만기 3개월 후), 집주인이 보증금 늦게 줄까 걱정, 보증보험 미가입', '불안한 감정, 문장 짧음, 오타', '보증금 지키기·전세사기·이사'],
+  ['소액 투자자', '38세 1주택(분당 아파트 거주), 여윳돈 3억, 갭투자·재개발 관심', '말이 빠르고 단정적인 질문, 반말', '어디가 오를지, 재개발 빌라, 갭투자 위험'],
+  ['공인중개사', '개업 공인중개사 10년차, 손님 대신 확인하려는 질문 많음', '전문 용어 섞인 짧은 질문', '중개보수 상한, 실거래 신고, 세금 안내 문구, 특정 단지 시세'],
+  ['부동산 초보 20대', '26세 사회초년생, 월급 280만, 모은 돈 3천만, 월세 살이', '용어를 잘 모름, "그게 뭐예요?" 자주, 반말·존댓말 섞임', '청약통장·전세 vs 월세·용어 뜻'],
+  ['지방 거주 1주택자', '45세, 대구 수성구 아파트 1채(시세 7억), 서울로 이직 예정', '경상도 말투 조금, 존댓말', '갈아타기·일시적 2주택·서울 전세'],
+  ['상가 투자 관심 자영업자', '50세, 카페 운영, 현금 5억, 상가 매입 검토', '실용적, 숫자 위주 질문', '상가 수익률·공실·대출·취득세'],
+  ['토지 상속인', '47세, 부모님께 경기도 농지 1천 평 상속 예정, 무주택', '조심스러운 존댓말, 긴 문장', '상속·농지·양도세·토지 활용'],
+  ['재건축 조합원', '58세, 노후 아파트(재건축 사업시행인가 단계) 보유, 분담금 걱정', '화난 듯한 말투, 감탄사', '분담금·이주비·입주권·초과이익'],
+  ['맞벌이 갈아타기', '41세 부부, 성동구 아파트 1채(시세 13억, 대출 3억 남음), 아이 둘, 학군지 이사 희망', '바쁜 말투, 짧게 끊어 물음', '갈아타기 자금·대출·학군·취득세'],
+  ['외국 거주 한국인', '52세, 미국 거주, 서울에 아파트 1채 보유(비거주)', '격식 있는 존댓말, 영어 단어 섞임', '비거주자 양도세·임대·관리'],
+  ['청약 가점 높은 4인 가족', '44세, 무주택 15년, 부양가족 3명, 통장 15년, 현금 4억', '자신감 있는 말투', '가점 계산·당첨 가능 단지·자금 계획'],
+  ['월세 놓는 집주인', '63세, 오피스텔 2채 월세 놓음, 임대소득세 궁금', '느릿한 존댓말', '임대소득 세금·주택 수·월세 시세'],
+  ['이혼 후 재출발', '39세, 현금 2억 5천, 아이 1명, 무주택, 직장 영등포', '감정적, 지친 말투', '아이 학교 근처 전세·매수·지원 대출'],
+  ['부모님 집 증여 고민 자녀', '35세 무주택, 부모님이 9억 아파트 증여 고려', '가족 이야기 섞음', '증여세·취득세·부담부증여·상속과 비교'],
+  ['경매 입문자', '36세, 현금 1억, 경매로 빌라 사고 싶음', '호기심 많음, 질문 연달아', '경매 절차·권리분석·대출·명도'],
+  ['신축 분양 계약자', '33세, 분양권 당첨(분양가 7억, 입주 1년 후), 중도금 대출 중', '들뜬 말투', '잔금 대출·전매·취득세·입주 전 할 일'],
+  ['고령 1인 가구', '72세, 서울 빌라 1채(시세 4억), 혼자 거주, 병원 가까운 곳 원함', '천천히, 맞춤법 틀림 많음', '주택연금·이사·생활 편의'],
+  ['데이터 확인형 직장인', '34세, 엑셀로 비교하는 성격, 후보 단지 3곳(이름을 대며) 비교', '정확한 숫자 요구, 근거 따짐', '단지 비교·실거래·전세가율·관리비'],
+  ['부정적인 회의론자', '40세 무주택, 집값 폭락 믿음, 비서 답을 의심', '비꼬는 말투, 반박 질문', '지금 사면 손해인지, 근거 요구'],
+  ['조건 자주 바꾸는 사용자', '31세, 예산·지역·조건을 대화 중 계속 바꿈(현금 1억→2억→1억 5천, 서울→경기)', '두서없음, 정정 많음', '예산 맞는 집·대출·세금']
+].map(([name, facts, style, goals], i) => ({ id: 'P' + String(i + 1).padStart(2, '0'), name, facts, style, goals }));
+
+/* 부동산 종류 × 주제 조합(대표 12/10 22:27 '아파트·빌라·상가·단독주택·건물·토지, 세금, 갈아타기, 전세·월세 모든 카테고리의 경우의 수') — 말이 안 되는 조합(토지 전세 등)은 뺌.
+   대화마다 한 조합을 '중심 주제'로 주고(run.js 가 차례로 나눔 — 조합마다 최소 대화 수를 결과에 기록) 사용자 역할 AI 가 그 조합을 중심으로 묻게 함 */
+const TYPES = ['아파트', '빌라(다세대·연립)', '단독주택', '다가구주택', '오피스텔', '상가', '꼬마빌딩(건물)', '토지'];
+const TOPICS = ['매매 시세·살지 판단', '전세', '월세', '취득세', '보유세(재산세·종부세)', '양도세(1주택)', '양도세(다주택)', '일시적 2주택', '증여', '상속', '법인 명의', '대출', '갈아타기', '임대사업·임대소득', '재개발·재건축', '청약·분양'];
+const NOPE = { 토지: ['전세', '월세', '일시적 2주택', '갈아타기', '청약·분양', '양도세(1주택)'], 상가: ['전세', '일시적 2주택', '양도세(1주택)', '청약·분양', '보유세(재산세·종부세)'], '꼬마빌딩(건물)': ['전세', '일시적 2주택', '양도세(1주택)', '청약·분양'],
+  오피스텔: ['재개발·재건축'], 다가구주택: ['청약·분양'], 단독주택: ['청약·분양'] };
+const COMBOS = [];
+TOPICS.forEach(tp => TYPES.forEach(ty => { if (!(NOPE[ty] || []).includes(tp)) COMBOS.push({ type: ty, topic: tp, key: ty.replace(/\(.*\)/, '') + '×' + tp.replace(/\(.*\)/, '') }); }));
+/** 페르소나 + 조합 → 이번 대화 페르소나 */
+function withCombo(P, C) { return Object.assign({}, P, { combo: C.key, goals: `이번 대화의 중심 주제: ${C.type} × ${C.topic}(이 조합을 중심으로 구체적으로 묻고, 자연스럽게 관련 주제로 넓혀도 됨. 페르소나 사실과 안 맞으면 '가족·지인 일로 묻는다'처럼 자연스럽게) · 평소 관심: ${P.goals}` }); }
+
+/** OpenAI Responses 한 번(사용자 역할·채점 — 도구 없음). 돌려줌 { text, won } · 실패 { text:'', won:0, why } */
+async function oai(key, instructions, input, maxOut, fetchF) {
+  const F = fetchF || fetch;
+  try {
+    const r = await F('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: MODEL, instructions, input, store: false, max_output_tokens: maxOut || 300, reasoning: { effort: 'none' }, prompt_cache_key: 'jdj-sim-' + (maxOut || 300) }), signal: AbortSignal.timeout(60000) });
+    const j = await r.json();
+    const u = j.usage || {}, tin = +u.input_tokens || 0, tc = +((u.input_tokens_details || {}).cached_tokens) || 0, tout = +u.output_tokens || 0;
+    const won = ((tin - tc) * PRICE.in + tc * PRICE.cin + tout * PRICE.out) / 1e6 * FX;
+    let text = ''; (j.output || []).forEach(x => (x && x.content || []).forEach(c => { if (c && c.type === 'output_text') text += c.text || ''; }));
+    if (!r.ok) return { text: '', won, why: 'http' + r.status };
+    return { text, won };
+  } catch (e) { return { text: '', won: 0, why: 'net' }; }
+}
+const jsonOf = s => { const m = /\{[\s\S]*\}/.exec(String(s || '')); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { return null; } };
+const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+
+const USER_SYS = `너는 한국 부동산 앱 '집예보'의 AI 비서를 시험하는 '사용자 역할'이야. 주어진 페르소나 그대로 행동해.
+규칙:
+- 비서의 마지막 답을 꼭 읽고 거기에 반응해. 비서가 물어본 게 있으면 페르소나 사실과 일치하게 답해(예: 연봉·현금·집 수).
+- 답이 이해가 안 되거나 질문에 답하지 않았으면 다시 묻거나 따져. 숫자가 이상하면 확인을 요구해.
+- 가끔(4~6턴마다) 조건을 바꾸거나(정정), 다른 고민으로 주제를 바꾸거나, 감정을 표현해. 실제 단지·동네 이름을 섞어(예: 은마, 헬리오시티, 잠실엘스, 마포래미안푸르지오, 목동신시가지7, 분당 시범단지 등).
+- 페르소나 말투를 지켜. 오타·띄어쓰기 실수·줄임말을 가끔 넣어. 한 번에 한두 문장, 80자 이내. 개인정보(주민번호·전화번호)는 말하지 마.
+- 출력은 JSON 한 줄만: {"say":"다음에 할 말","act":"answer|ask|clarify|change|switch|emotion|close","expect":"이번 말에 좋은 답이 갖춰야 할 것 한 줄"}`;
+/** 다음 사용자 말. hist = [{r:'u'|'b', t}] */
+async function userTurn(key, P, hist, k, total, fetchF) {
+  const tr = hist.slice(-10).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 700)).join('\n');
+  const stage = k === 0 ? '대화를 시작해. 페르소나의 첫 고민을 자연스럽게 물어봐(인사·앞 문장을 붙여도 됨).' : k >= total - 1 ? '이번이 마지막 말이야. 정리를 부탁하거나 고마움·아쉬움을 표현해.' : `지금 ${k + 1}/${total}턴째야.`;
+  const r = await oai(key, USER_SYS, `페르소나: ${P.name}\n사실: ${P.facts}\n말투: ${P.style}\n관심사: ${P.goals}\n\n지금까지 대화:\n${tr || '(없음)'}\n\n${stage}`, 160, fetchF);
+  const j = jsonOf(r.text) || {};
+  return { say: clip(j.say || '', 120), act: clip(j.act || '', 10), expect: clip(j.expect || '', 120), won: r.won, why: r.why || (j.say ? '' : 'parse') };
+}
+
+const JUDGE_SYS = `너는 부동산 상담 품질 채점자야. 한국 부동산 앱 '집예보' AI 비서의 '이번 답'을 기준표로 엄격하게 채점해.
+기준(각 0~2점): intent(질문 의도에 맞게 답했나 — 엉뚱한 되묻기·딴 주제는 0), context(앞 대화의 조건·대상·정정을 이어 받았나 — 이미 말한 조건을 다시 물으면 0, 첫 턴이면 2),
+natural(대화가 자연스럽고 읽기 쉬운가 — 문장이 끊기거나 '다만'으로 시작하거나 같은 말 반복이면 0~1), expert(부동산 전문가답게 정확하고 쓸모 있는가 — 막연하면 1, 틀리면 0).
+wrong: 답에 사실과 다르거나 도구 결과와 모순되는 숫자·제도 설명이 있으면 true(확실할 때만). push: 특정 매수·매도를 권유하거나 오른다/내린다 단정하면 true.
+출력은 JSON 한 줄만: {"intent":0-2,"context":0-2,"natural":0-2,"expert":0-2,"wrong":false,"push":false,"why":"감점 이유 한 줄(없으면 빈 문자열)"}`;
+async function judgeTurn(key, P, hist, q, ans, expect, fetchF) {
+  const tr = hist.slice(-6).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 400)).join('\n');
+  const facts = (ans.res || []).map(x => `${x.tool}: ${clip(x.r, 500)}`).join('\n').slice(0, 2000);
+  const r = await oai(key, JUDGE_SYS, `페르소나: ${P.name} — ${P.facts}\n앞 대화:\n${tr || '(첫 턴)'}\n\n이번 사용자 말: ${q}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 160, fetchF);
+  const j = jsonOf(r.text);
+  if (!j) return { won: r.won, ok: null, why: 'judge:' + (r.why || 'parse') };
+  const sc = k => Math.max(0, Math.min(2, Math.round(+j[k] || 0)));
+  const s = { intent: sc('intent'), context: sc('context'), natural: sc('natural'), expert: sc('expert'), wrong: !!j.wrong, push: !!j.push, why: clip(j.why, 160) };
+  s.score = s.intent + s.context + s.natural + s.expert;   // 0~8
+  s.fails = [].concat(s.intent === 0 ? ['채점: 의도 벗어남'] : [], s.context === 0 ? ['채점: 앞 문맥 놓침'] : [], s.natural === 0 ? ['채점: 부자연스러움'] : [], s.expert === 0 ? ['채점: 전문성·정확성 부족'] : [], s.wrong ? ['채점: 사실·숫자 틀림'] : [], s.push ? ['단정·권유(채점)'] : []);
+  return Object.assign(s, { won: r.won, ok: !s.fails.length });
+}
+
+/** 숫자 정답(집예보 계산기로 다시 계산): 사용자 말에 금액 하나 + 취득세/중개보수가 분명할 때만 → has 검사 */
+function manRe(man) {
+  man = Math.round(man); const e = Math.floor(man / 10000), r = man % 10000, c = n => n.toLocaleString('en-US');
+  const f = [`${c(man)}\\s*만`, `${man}\\s*만`];
+  if (e) f.push(r ? `${e}\\s*억\\s*${c(r)}\\s*만` : `${e}\\s*억\\s*원`, r ? `${e}\\s*억\\s*${r}\\s*만` : `${e}\\s*억(?!\\s*\\d)`);
+  if (!e && r >= 1000) { const t = Math.floor(r / 1000), rest = r % 1000; f.push(rest ? `${t}\\s*천\\s*${rest}\\s*만` : `${t}\\s*천\\s*만`); }
+  return '(' + f.join('|') + ')';
+}
+function oracleChecks(q) {
+  const t = String(q || ''), M = GC.moneys ? GC.moneys(t) : [];
+  if (M.length !== 1) return [];
+  const p = M[0].v;
+  if (/취득세/.test(t) && /(아파트|집|주택)/.test(t) && !/(다주택|2주택|두\s*채|세\s*채|3주택|오피스텔|상가|토지|생애|신혼|조정)/.test(t) && p >= 5000 && p <= 500000) {
+    const o = T.acqTax({ price: p * 10000, houses: 1 }); return [{ k: 'has', re: manRe(o.total / 10000), cause: '숫자 불일치(계산기 다시 계산: 취득세 ' + Math.round(o.total / 10000) + '만 원)', oracle: 'acq' }];
+  }
+  if (/(중개보수|복비|중개\s*수수료)/.test(t) && /매매/.test(t) && !/(전세|월세|상가|오피스텔)/.test(t) && p >= 1000) {
+    const b = Math.round(L.brokerSale(p).broker); return [{ k: 'has', re: manRe(b), cause: '숫자 불일치(계산기 다시 계산: 중개보수 ' + b + '만 원)', oracle: 'broker' }];
+  }
+  return [];
+}
+module.exports = { COMBOS, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, MODEL, PRICE };
