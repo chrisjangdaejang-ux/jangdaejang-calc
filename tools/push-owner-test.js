@@ -68,20 +68,24 @@ async function main(){
   if(automaticHold(process.env.GITHUB_EVENT_NAME,pf))return hold('automatic_requires_today_v2');
   if(pf.mode==='message'){
     const st=await post('pushTestStatus',{});
-    if(st&&st.ok&&Array.isArray(st.ledger)&&st.ledger.some(x=>(x.mid===cfg.id||x.msha===cfg.sha256)&&x.status!=='failed')){summary('이미 보낸 원고 '+cfg.id+' — 다시 보내지 않음');console.log('대표 비서톡: 이미 보낸 원고라 건너뜀(재발송 금지)');return;}
-    msg={mid:cfg.id,msha:cfg.sha256,mday:cfg.date};
+    if(!st||!st.ok||!Array.isArray(st.ledger))return hold('status_unverified');
+    const previous=st.ledger.filter(x=>(x.mid===cfg.id||x.msha===cfg.sha256)&&x.status!=='failed');
+    const retry=process.env.OWNER_RETRY_ID===cfg.id&&previous.length===1&&previous[0].mid===cfg.id&&previous[0].msha===cfg.sha256&&previous[0].status==='accepted'&&!previous[0].shown&&previous[0].day===today&&Date.now()-previous[0].at>=600000;
+    if(previous.length&&!retry){summary('이미 보낸 원고 '+cfg.id+' — 표시 '+(previous.some(x=>x.shown&&x.shownSha===cfg.sha256)?'확인':'미확인')+' · 다시 보내지 않음');console.log('대표 비서톡: 이미 보낸 원고라 건너뜀(재발송 금지)');return;}
+    msg={mid:cfg.id,msha:cfg.sha256,mday:cfg.date}; if(retry)msg.retryUnshown=true;
   }
   let sha=null;
-  for(let i=0;i<(pf.mode==='message'?7:1)&&!sha;i++){
+  for(let i=0;i<(pf.mode==='message'?25:1)&&!sha;i++){
     if(i)await new Promise(r=>setTimeout(r,30000));
     sha=await verifyDeployment(getJson,getText);
     if(sha&&msg){const web=await json(SITE+'assistant/owner-msg.json?owner-send='+sha);if(!sameMsg(web,cfg))sha=null;}
+    if(sha&&msg&&msg.retryUnshown){const ping=await json(api+'?action=ping');if(!ping||!ping.ok||!/^v\d+$/.test(ping.v)||Number(ping.v.slice(1))<106)sha=null;}
   }
   if(!sha){if(msg)return hold('not_deployed');throw Error('latest_deployment_not_verified');}
   const qa=msg?null:await json(DATA+'qa.json');
   const request=String(process.env.GITHUB_RUN_ID||'')+'-'+String(process.env.GITHUB_RUN_ATTEMPT||'');
   const webpush=require('web-push');
-  const r=await run({sha,request,qa,msg,now:Date.now,claim:b=>post('pushTestClaim',b),done:b=>post('pushTestDone',b),send:e=>webpush.sendNotification({endpoint:e},null,{vapidDetails:{subject:SITE,publicKey:pub,privateKey:priv},TTL:300,urgency:'normal',topic:'jdj-owner-test'})});
+  const r=await run({sha,request,qa,msg,now:Date.now,claim:b=>post('pushTestClaim',b),done:b=>post('pushTestDone',b),send:e=>webpush.sendNotification({endpoint:e},null,{vapidDetails:{subject:SITE,publicKey:pub,privateKey:priv},TTL:3600,urgency:'normal',topic:'jdj-owner-test'})});
   // 외부 응답/주소/식별자/비밀값은 로그에 쓰지 않음. accepted = 중계 접수, 실제 수신은 별도.
   console.log((msg?'대표 비서톡 '+msg.mid:'대표 전용 시험')+': '+r.status+(r.reason?' ('+r.reason+')':'')+' · 기록 '+(r.recorded===true?'성공':'미확인')+' · 배포 '+sha.slice(0,12));
   summary((msg?'원고 '+msg.mid+' (sha256 '+msg.msha.slice(0,12)+')':'시험 톡')+' → '+r.status+(r.reason?' · 사유 '+r.reason:'')+' · 배포 '+sha.slice(0,12));
