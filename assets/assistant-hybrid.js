@@ -60,7 +60,7 @@
   /** info: { guideBusy 길잡이가 되묻는 중, ruleTop 규칙 고민 id, ruleScore, live 실제 AI 연결됨(시험 코드·서버 live), btn 단추로 보낸 글 } → true 면 혼합 경로 */
   const YESNO = /^(네|넵|넹|예|응|웅|ㅇㅇ|ㅇ|아니(요|오)?|아뇨|노|좋아(요)?|그래(요)?|그렇게\s*해(\s*주세요|줘)?|알겠(어요|습니다)?|ㅇㅋ|오케이|ok|맞아(요)?|부탁(해요|드려요)?)[.!~?]*$/i;
   /** 바로 앞 비서 말이 질문으로 끝났나(되묻기·'~볼까요?') */
-  function botAsked(turns) { const b = (turns || []).filter(x => x && x.r === 'b').pop(); return !!(b && /([?？]\s*$|[?？][^가-힣]{0,3}$|(인가요|할까요|볼까요|드릴까요|주실래요|있나요|있으신가요|되나요|맞나요)\s*[.?？]?\s*$)/.test(String(b.t || '').trim())); }
+  function botAsked(turns) { const b = (turns || []).filter(x => x && x.r === 'b').pop(); const x = String(b && b.t || '').trim(); return !!(b && (/[?？]/.test(x.slice(-80)) || /(인가요|할까요|볼까요|드릴까요|주실래요|있나요|있으신가요|되나요|맞나요)/.test(x.slice(-80)))); }   // 끝 80자 안에 물음(화면은 긴 답을 앞+끝으로 줄여 보냄)
   function route(text, hst, info) {
     info = info || {};
     const t = String(text || '').trim(), f = flatOf(t), G = GC();
@@ -554,7 +554,7 @@
     [/(보증금)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)\s*원?)/, '보증금'],
     [/(공실)\s*((?:\d+|한|두|세|네|다섯|여섯)\s*(?:달|개월))/, '공실']];
   function knownGot(t, info) {
-    const users = ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).concat([String(t || '')]);
+    const users = (info && Array.isArray(info.users) && info.users.length ? info.users.map(String) : ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat([String(t || '')]);   // info.users: 대화 전체 사용자 말(화면 guide.js usersOf)
     const got = {};
     users.forEach(u => {
       KNOWN.forEach(([re, k]) => { const m = re.exec(u); if (m) got[k] = String(m[2]).replace(/\s+/g, ' ').trim(); });
@@ -600,7 +600,7 @@
   }
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
-    const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(card), prior = [];
+    const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
     const p0 = Date.now(), pre = info.noPre ? [] : await preTools(t, info, E).catch(() => []), preMs = Date.now() - p0;   // v18 미리 계산(0원)
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
@@ -609,6 +609,8 @@
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today });
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
+      /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
+      if (name === 'acq_tax' && g.args && g.args.over85 === 'y' && !/(8[6-9]|9\d|1\d\d|2\d\d)\s*(㎡|m2|제곱|평형)|([3-9]\d)\s*평|대형|85\s*(㎡)?\s*(초과|넘)/.test(texts.join(' '))) { const a2 = Object.assign({}, g.args); delete a2.over85; g.args = a2; }
       if ((name === 'calc_card' || name === 'consult_topic') && g.args && g.args.q) g.args = Object.assign({}, g.args, { q: addKnown(g.args.q, t, info) });
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
       const ACD = root.JDJ_ACARD || (typeof require === 'function' ? require('./asst-card.js') : null);

@@ -1063,6 +1063,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (o.scroll) { if (!noScroll) o.scroll(last, painted++); return; }
       if (!noScroll && last && last.scrollIntoView && (painted++ || !o.noScrollFirst)) last.scrollIntoView({ block: 'end', behavior: painted > 1 ? 'smooth' : 'auto' });
     }
+    /* 이 대화에서 사용자가 한 말 전부(최근 40개) — 최근 6줄 밖에서 말한 현금·연봉·무주택도 기억(20~30턴 실제 AI 시험 12/11 '되물음 반복' 65건) */
+    const usersOf = prev => (prev || []).filter(m => m && m.who === 'me' && m.t).map(m => String(m.t)).slice(-40);
     const bot = (t, extra) => LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, extra || {}));
     /* 답 끝 다음 행동(assets/asst-ctx.js nextActs — 대표 12/9 15:38 '능동적인 해결책'): 화면 링크는 바로 앞 카드 링크 줄에 더하고, 바로 물어볼 것은 단추로. 관심(이 기기 대화 줄)도 한 개 */
     const nextBot = (cx, fb) => {
@@ -1370,7 +1372,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         };
         try {
           const r0 = C().classify(t, D, ctx);
-          const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
+          const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, users: usersOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
           let tmo = 0; const tw0 = Date.now();
           /* 새 AI 상담 서버 실시간 답(engine 47 문서 24장): 기다리는 시간이 지나도 답 글이 흘러 들어오는 중이면(4초 안에 새 글 — llm-gateway JDJ_ASTREAM_AT) 끝까지 기다림(최대 45초) — 쓰던 답을 지우고 카드로 끝내지 않게 */
           const chk = res => { const lv = +(root.JDJ_ASTREAM_AT || 0); if (lv > tw0 && Date.now() - lv < 4000 && Date.now() - tw0 < 45000) { tmo = setTimeout(() => chk(res), 1000); return; } res({ fallback: 'wait' }); };
@@ -1707,7 +1709,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-        if (!djOnly && !aiSlow) try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null }); } catch (e) { H = null; }
+        if (!djOnly && !aiSlow) try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null, users: usersOf(prev) }); } catch (e) { H = null; }
         LOG.pop();
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
       }

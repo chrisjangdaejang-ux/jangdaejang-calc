@@ -130,7 +130,7 @@
       if (m.who === 'me' && m.t) conv.push({ r: 'u', t: String(m.t) });
       else if (Array.isArray(m.more) && m.more.length && !m.am) m.more.forEach(x => { if (x && (x.head || x.short)) { const f = facts(x); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${x.short || x.head || ''}${x.num ? ' ' + x.num : ''}${x.body ? ' — ' + x.body : ''}`.slice(0, 200), k: 'card' }); } });   // 아침 소식 묶음(omm.more — #239)
       else if (m.am) { const f = facts(m.am); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${m.am.short || m.am.head || ''}${m.am.num ? ' ' + m.am.num : ''}${m.am.body ? ' — ' + m.am.body : ''}`.slice(0, 200), k: 'card', id: m.id }); }
-      else if (m.hy) { const tx = m.hy.t || m.hy.head || ''; if (tx) conv.push({ r: 'b', t: String(tx).replace(/\*\*/g, '').slice(0, 200), k: m.hy.cx ? 'card' : undefined }); }
+      else if (m.hy) { const tx = m.hy.t || m.hy.head || ''; if (tx) { const s0 = String(tx).replace(/\*\*/g, ''); conv.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0, k: m.hy.cx ? 'card' : undefined }); } }   // 긴 답은 앞 140자 + 끝 57자 — 끝의 되묻기('~볼까요?')가 남아 '네'·'아니요'를 이어 받게(12/11)
       else if (m.who === 'bot' && m.card && m.card.head) conv.push({ r: 'b', t: String(m.card.head) });
       else if (m.who === 'bot' && m.t && !m.hello) conv.push({ r: 'b', t: String(m.t) });
     });

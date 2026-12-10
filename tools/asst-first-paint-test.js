@@ -42,7 +42,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   /* ③ 화면 연결 */
   const GJ = read('assets/guide.js'), AH = read('assistant/index.html');
-  check('guide: 진행 표시 stage ai 를 먼저 · onPre 로 카드를 진행 표시 위에', /const ty = \{ who: 'bot', t: '…', typing: 1, stage: 'ai' \};\s*LOG\.push\(ty\); paint\(\);/.test(GJ) && /LOG\.splice\(k, 0, preM\); paint\(\);/.test(GJ) && /onPre, turns:/.test(GJ));
+  check('guide: 진행 표시 stage ai 를 먼저 · onPre 로 카드를 진행 표시 위에', /const ty = \{ who: 'bot', t: '…', typing: 1, stage: 'ai' \};\s*LOG\.push\(ty\); paint\(\);/.test(GJ) && /LOG\.splice\(k, 0, preM\); paint\(\);/.test(GJ) && /onPre, (users: usersOf\(prev\), )?turns:/.test(GJ));
   check('guide: 카드 있으면 12초·없으면 20초(12초 뒤 ai2 문구) — 새 서버 답 글이 흐르는 중이면 최대 45초까지 미룸', /const AI_WAIT = 12000, AI_WAIT_LONG = 20000;/.test(GJ) && /if \(preM \|\| w2 <= w1\) return chk\(res\);\s*ty\.stage = 'ai2'; paint\(\);/.test(GJ) && /setTimeout\(\(\) => chk\(res\), w2 - w1\)/.test(GJ) && /res\(\{ fallback: 'wait' \}\)/.test(GJ) && /JDJ_ASTREAM_AT[\s\S]{0,120}45000/.test(GJ));
   check("내 비서: 12초 넘은 복잡한 상담 '자세히 계산하고 있어요' + '조금만 기다려 주세요'", /m\.stage === 'ai2' \? '자세히 계산하고 있어요'/.test(AH) && /ai2: \['조금만 기다려 주세요'\]/.test(AH) && /data-k'\) === 'ai2'\) \{ st\.textContent = L\[0\]; return; \}/.test(AH));
   check('guide: 카드 보여 줬으면 실패·시간 초과에 카드 + 링크로 마무리(규칙 경로로 다시 가지 않음, 오류 문구 없음)', /if \(preM\) \{[\s\S]{0,700}kind: 'next', head: '이어서 보기'[\s\S]{0,200}save\(\); paint\(\); return;\s*\}/.test(GJ) && !/(오류|실패했어요|에러)/.test(GJ.slice(GJ.indexOf('v20 먼저 보여 주기'), GJ.indexOf('if (aiFirstOn && await planTry(null))'))));

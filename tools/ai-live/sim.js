@@ -112,7 +112,8 @@ function oracleChecks(q) {
   if (M.length !== 1) return [];
   const p = M[0].v;
   if (/취득세/.test(t) && /(아파트|집|주택)/.test(t) && !/(다주택|2주택|두\s*채|세\s*채|3주택|오피스텔|상가|토지|생애|신혼|조정)/.test(t) && p >= 5000 && p <= 500000) {
-    const o = T.acqTax({ price: p * 10000, houses: 1 }); return [{ k: 'has', re: manRe(o.total / 10000), cause: '숫자 불일치(계산기 다시 계산: 취득세 ' + Math.round(o.total / 10000) + '만 원)', oracle: 'acq' }];
+    const o = T.acqTax({ price: p * 10000, houses: 1 }), f = T.acqTax({ price: p * 10000, houses: 1, first: true });   // 앞 대화에서 무주택이면 생애최초 감면도 정답
+    return [{ k: 'has', re: '(' + manRe(o.total / 10000) + '|' + manRe(f.total / 10000) + ')', cause: '숫자 불일치(계산기 다시 계산: 취득세 ' + Math.round(o.total / 10000) + '만 원, 생애최초면 ' + Math.round(f.total / 10000) + '만 원)', oracle: 'acq' }];
   }
   if (/(중개보수|복비|중개\s*수수료)/.test(t) && /매매/.test(t) && !/(전세|월세|상가|오피스텔)/.test(t) && p >= 1000) {
     const b = Math.round(L.brokerSale(p).broker); return [{ k: 'has', re: manRe(b), cause: '숫자 불일치(계산기 다시 계산: 중개보수 ' + b + '만 원)', oracle: 'broker' }];
