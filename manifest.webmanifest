@@ -11,19 +11,19 @@
   "theme_color": "#FFFFFF",
   "icons": [
     {
-      "src": "./assets/icons/zy-icon-192.png",
+      "src": "./assets/icons/zy-icon-192.png?brand=20261211",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/icons/zy-icon-512.png",
+      "src": "./assets/icons/zy-icon-512.png?brand=20261211",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/icons/zy-maskable-512.png",
+      "src": "./assets/icons/zy-maskable-512.png?brand=20261211",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -44,7 +44,7 @@
       "url": "./?go=asst&src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -57,7 +57,7 @@
       "url": "./value/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -70,7 +70,7 @@
       "url": "./map/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -82,7 +82,7 @@
       "url": "./mine/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -94,7 +94,7 @@
       "url": "./check/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -106,7 +106,7 @@
       "url": "./chungyak/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -118,7 +118,7 @@
       "url": "./tax/?src=pwa-sc",
       "icons": [
         {
-          "src": "./assets/icons/zy-icon-192.png",
+          "src": "./assets/icons/zy-icon-192.png?brand=20261211",
           "sizes": "192x192",
           "type": "image/png"
         }

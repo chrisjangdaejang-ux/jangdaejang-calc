@@ -70,6 +70,21 @@ assert.ok(f(mreq,cfg,rows,[{request:'7-1',at:now-864e5,day:'2026-12-07',status:'
 // 기기: 서버가 보낸 원고 id·해시를 알려 줌
 const pk=peek(id,cfg,[{request:'9-1',sha,at:now-60000,day,status:'accepted',mid:msg.mid,msha:H}],now);
 assert.equal(pk.mid,msg.mid); assert.equal(pk.msha,H);
+/* #132 12/11: 전달이 지연되거나 첫 조회 이후 화면을 열어도 당일 원고 복구. */
+const delayed={...L()[0],at:now-1800000,mid:msg.mid,msha:H,peek:now-1200000};
+assert.equal(peek(id,cfg,[delayed],now),delayed);
+assert.equal(peek(id,cfg,[{...delayed,shown:now-1000}],now),null);
+assert.equal(peek('c'.repeat(32),cfg,[delayed],now),null);
+assert.equal(peek(id,{...cfg,enabled:'0'},[delayed],now),null);
+assert.equal(peek(id,cfg,[{...delayed,day:'2026-12-07',mid:'owner-20261207-v1'}],now),null);
+assert.equal(peek(id,cfg,[{...delayed,msha:'invalid'}],now),null);
+assert.equal(peek(id,cfg,[{...delayed,mid:'owner-20261207-v1'}],now),null);
+assert.equal(peek(id,cfg,[{...delayed,at:now+1}],now),null);
+assert.equal(peek(id,cfg,[{...delayed,status:'failed'}],now),null);
+const later={...delayed,mid:'owner-20261208-v2',at:now-60000};
+assert.equal(peek(id,cfg,[later,delayed],now),later);
+assert.equal(peek(id,cfg,[delayed,{...later,shown:now-1000}],now),null);
+
 assert.ok(src.includes("return x.mid ? { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day } : { ok: true, fresh: true };"));
 // 실제 표시 기록(pushTestShown) — 시험 기기·같은 원고만, 한 번
 const s0=src.indexOf('function ownerShownPlan('),s1=src.indexOf('function pushTestShown(',s0);
@@ -123,6 +138,6 @@ const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
 assert.ok(sw.includes("fresh ? A.pushPick(msgs, [], [], today)") && sw.includes("if (fresh) await asstPut('fresh', [today0]);") && sw.includes("action: 'pushTestPeek', id"));
 const page=fs.readFileSync(path.join(__dirname,'../assistant/index.html'),'utf8');
 assert.ok(page.includes("LSO.setItem('jdj_asst_thread_bak'") && page.indexOf("LSO.setItem('jdj_asst_thread_bak'")<page.indexOf('TH.freshReset(') && /asst-thread\.js\?v=\d+/.test(page));
-console.log('대표 전용 시험 발송: 87 checks passed (PR #55 42 + v97 원고 발송 45, mock only)');
+console.log('대표 전용 시험 발송: 98 checks passed (기존 87 + 당일 원고 복구 11, mock only)');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
