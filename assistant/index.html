@@ -751,7 +751,7 @@ html body.gchat-on .jtab{display:flex!important}
           var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0], done = Date.now() - t0;
           return { first: tf ? tf - t0 : done, done: done, preCard: pc,   // v20 첫 내용 표시 시간(먼저 보여 주는 카드 — 없으면 AI 답이 온 때)·완료 시간
             live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', kind: m ? (m.hy ? 'hy' : m.card ? 'card' : 'text') : '', links: m && m.hy ? (m.hy.links || []).length : 0, asOf: m && m.hy ? m.hy.asOf || '' : '',
-            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', rounds: tr.rounds || 0, lat: tr.lat || (r && r.lat) || null, pre: tr.pre || 0, why: (r && r.fallback) || '' }; }); } };
+            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: (tr.model || '') + '|' + JSON.stringify(AST ? { n: AST.state.n, last: AST.state.last, fails: AST.state.fails, until: AST.state.until ? AST.state.until - Date.now() : 0, on: AST.wkOn({ action: 'llm' }), vias: (tr.lat || {}).vias || null, ww: (tr.lat || {}).wkWhy || '' } : null), rounds: tr.rounds || 0, lat: tr.lat || (r && r.lat) || null, pre: tr.pre || 0, why: (r && r.fallback) || '' }; }); } };
       /* 실제 AI 표본 시험(assets/asst-llm-eval.js — 대표 12/10 10:41 ③·⑤): 이 기기(시험 코드)에서만. 시작 전 예상 비용, 한 번 상한 3,000원, 결과는 숫자만 서버(llmEval)에 */
       var EV = window.JDJ_LLMEVAL, evSet = null;
       if (EV && $('evRow')) {
