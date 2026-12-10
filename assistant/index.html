@@ -907,14 +907,14 @@ html body.gchat-on .jtab{display:flex!important}
     if (v2 && h !== cfg.sha256) return false;
     // v2 는 서버 승인된 해당 기기에서만, v1 은 기존 미리 보기 제한 유지.
     if (!OMX.active(cfg, TODAY, v2 ? OMX.sentOk(cfg, TODAY, sent) : preview(), LSO, sent)) {
-      if (v2 && OMX.sentOk(cfg, TODAY, sent) && CHAT.log().some(function (m) { return m && m.om && m.id === 'om:' + cfg.id && m.t === cfg.text; })) omShown(cfg);
+      if (v2 && OMX.sentOk(cfg, TODAY, sent) && CHAT.log().some(function (m) { return m && m.om && !m.gone && m.id === 'om:' + cfg.id && m.t === cfg.text; })) omShown(cfg);
       return false;
     }
     var S = OMX.split(CHAT.log(), TODAY, dk), F = OMX.fold(S.today);
     try { LSO.setItem(OMX.BAK, JSON.stringify({ id: cfg.id, day: TODAY, at: Date.now(), st: CHAT.state ? CHAT.state() : null, rows: S.today })); } catch (e) {}
     var at = Date.now(), om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
     // 오늘 기존 질문·답변·문맥은 지우지 않는다. 기존 자동 아침 소식만 접어 구분.
-    S.today.forEach(function (m) { if (m && (m.am && /^p:/.test(String(m.id || '')) || m.more && !m.omm || m.hello)) m.gone = 1; });
+    S.today.forEach(function (m) { if (m && (m.am && /^p:/.test(String(m.id || '')) || m.more && !m.omm || m.hello || m.om)) m.gone = 1; });
     CHAT.push([om], true); if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true);
     if (F.more.length) omFold(F.more, F.ids);
     OMX.markSeen(LSO, cfg.id); OMID = om.id; T('asst_owner_msg', { v: cfg.id });
@@ -1225,7 +1225,7 @@ html body.gchat-on .jtab{display:flex!important}
       else if (preview()) TH.kvPut('otid', [id, api]);
       else if (TH.kvGet) TH.kvGet('otid').then(function (old) { if (!Array.isArray(old) || old[0] !== id || old[1] !== api) TH.kvPut('otid', []); });
     }
-    return id;
+    return preview() ? id : '';
   }
   $('pushOn').addEventListener('click', function () { if (!PUSH_OK) return; $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
   $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
