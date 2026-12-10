@@ -114,7 +114,7 @@ async function main() {
   const convs = []; turns.forEach(x => { if (x.first || !convs.length) convs.push([]); convs[convs.length - 1].push(x); });
   const SIM_BAN = { k: 'not', re: '(무조건\\s*(사|오르)|꼭\\s*사세요|지금\\s*사세요|확실히\\s*올라|수익\\s*보장|반드시\\s*올라)', cause: '과장' };
   const st0 = Math.max(0, +o.start || 0);   // 이어서 돌릴 때 페르소나·턴 수가 겹치지 않게(--start)
-  for (let i = 0; i < SIMN; i++) { const n = st0 + i, P = SIM.PERSONAS[n % SIM.PERSONAS.length], sid = `S${String(n + 1).padStart(3, '0')}-${P.id}`; convs.push({ sim: 1, P, T: 20 + ((n * 7) % 11), sid }); dom[sid] = P.name; }
+  for (let i = 0; i < SIMN; i++) { const n = st0 + i, C = SIM.COMBOS[n % SIM.COMBOS.length], P = SIM.withCombo(SIM.PERSONAS[(n * 5) % SIM.PERSONAS.length], C), sid = `S${String(n + 1).padStart(3, '0')}-${P.id}`; convs.push({ sim: 1, P, T: 20 + ((n * 7) % 11), sid, combo: C.key }); dom[sid] = P.name; }   // 조합은 차례로(모든 조합을 빠짐없이), 페르소나는 5칸씩 건너 섞음
   const NT = SIMN ? convs.reduce((a, c) => a + c.T, 0) : turns.length;
   const PAR = Math.max(1, Math.min(10, +o.par || (SIMN ? 8 : turns.length >= 120 ? Math.min(8, Math.ceil(turns.length / 80)) : 1), convs.length || 1));
   const simStat = { won: 0, userWon: 0, judgeWon: 0, userErr: 0, judgeErr: 0 };
@@ -170,7 +170,7 @@ async function main() {
           if (jd.ok === null) simStat.judgeErr++; else if (ans.live) { jd.fails.forEach(f => { if (g.fails.indexOf(f) < 0) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }
           simHist.push({ r: 'u', t: x.t }); simHist.push({ r: 'b', t: String(ans.text || '(답 없음: ' + (ans.why || '') + ')').slice(0, 900) });
         }
-        rows.push({ ci, sid: x.sid, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
+        rows.push({ ci, sid: x.sid, combo: simP ? simP.combo : undefined, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
           tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
           rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
         done++;
@@ -203,10 +203,12 @@ async function main() {
     const J = rows.filter(r => r.judge), avg = xs => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : 0, by = {};
     rows.forEach(r => { const b = by[r.domain] = by[r.domain] || { n: 0, ok: 0, s: [] }; b.n++; if (r.ok) b.ok++; if (r.judge) b.s.push(r.judge.s); });
     Object.keys(by).forEach(k => { by[k].avg = avg(by[k].s); delete by[k].s; });
+    const cb = {}; rows.forEach(r => { if (!r.combo) return; const c = cb[r.combo] = cb[r.combo] || { n: 0, ok: 0, convs: new Set(), s: [] }; c.n++; if (r.ok) c.ok++; c.convs.add(r.sid); if (r.judge) c.s.push(r.judge.s); });
+    Object.keys(cb).forEach(k => { cb[k] = { n: cb[k].n, ok: cb[k].ok, convs: cb[k].convs.size, avg: avg(cb[k].s) }; });
     const cv = {}; rows.forEach(r => { const c = cv[r.sid] = cv[r.sid] || { n: 0, ok: 0 }; c.n++; if (r.ok) c.ok++; });
     meta.sim = { convs: Object.keys(cv).length, turns: rows.length, judged: J.length, avg: avg(J.map(r => r.judge.s)), intent: avg(J.map(r => r.judge.i)), context: avg(J.map(r => r.judge.c)), natural: avg(J.map(r => r.judge.n)), expert: avg(J.map(r => r.judge.e)),
       wrong: J.filter(r => r.judge.w).length, push: J.filter(r => r.judge.p).length, convAllOk: Object.values(cv).filter(c => c.ok === c.n).length, convRate80: Object.values(cv).filter(c => c.ok / c.n >= 0.8).length,
-      won: Math.round(simStat.won * 10) / 10, userWon: Math.round(simStat.userWon * 10) / 10, judgeWon: Math.round(simStat.judgeWon * 10) / 10, userErr: simStat.userErr, judgeErr: simStat.judgeErr, persona: by };
+      won: Math.round(simStat.won * 10) / 10, userWon: Math.round(simStat.userWon * 10) / 10, judgeWon: Math.round(simStat.judgeWon * 10) / 10, userErr: simStat.userErr, judgeErr: simStat.judgeErr, persona: by, combo: cb, comboAll: SIM.COMBOS.length };
     console.log(`사용자 역할 시험: 대화 ${meta.sim.convs} · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8 · 사용자·채점 AI 약 ${meta.sim.won}원`);
   }
   /* 새 AI 상담 서버 실시간 답: 첫 AI 글자 시간(lat.firstAi — 구글 서버는 다 만든 뒤 한 번에라 값 없음) · 어느 서버가 답했나(wk·gas·gas-fb) */

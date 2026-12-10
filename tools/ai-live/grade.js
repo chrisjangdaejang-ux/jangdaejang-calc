@@ -96,6 +96,11 @@ function markdown(sum, rows, meta) {
   L.push(ks.length ? ks.map(k => `- ${CAT_KO[k]}: ${sum.cats[k]}건`).join('\n') : '- 없음');
   L.push('', '## 분야별', '', '| 분야 | 발화 | 정상 |', '|---|---|---|');
   Object.keys(sum.dom).sort().forEach(d => L.push(`| ${d} | ${sum.dom[d].n} | ${sum.dom[d].ok} |`));
+  if (meta.sim && meta.sim.combo) {   // 부동산 종류 × 주제 조합별(대표 12/10 22:27)
+    const ks2 = Object.keys(meta.sim.combo).sort();
+    L.push('', `## 종류 × 주제 조합별(${ks2.length}/${meta.sim.comboAll}개 조합)`, '', '| 조합 | 대화 | 턴 | 정상 | 채점 평균 |', '|---|---|---|---|---|');
+    ks2.forEach(k => { const c = meta.sim.combo[k]; L.push(`| ${k} | ${c.convs} | ${c.n} | ${c.ok}(${Math.round(c.ok / c.n * 100)}%) | ${c.avg} |`); });
+  }
   const bad = rows.filter(r => !r.ok);
   L.push('', `## 실패 발화(${bad.length})`, '');
   bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}${r.judge && r.judge.why ? `\n  - 채점 AI: ${r.judge.s}/8 ${r.judge.why}` : ''}`));

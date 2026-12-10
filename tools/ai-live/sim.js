@@ -37,6 +37,17 @@ const PERSONAS = [
   ['조건 자주 바꾸는 사용자', '31세, 예산·지역·조건을 대화 중 계속 바꿈(현금 1억→2억→1억 5천, 서울→경기)', '두서없음, 정정 많음', '예산 맞는 집·대출·세금']
 ].map(([name, facts, style, goals], i) => ({ id: 'P' + String(i + 1).padStart(2, '0'), name, facts, style, goals }));
 
+/* 부동산 종류 × 주제 조합(대표 12/10 22:27 '아파트·빌라·상가·단독주택·건물·토지, 세금, 갈아타기, 전세·월세 모든 카테고리의 경우의 수') — 말이 안 되는 조합(토지 전세 등)은 뺌.
+   대화마다 한 조합을 '중심 주제'로 주고(run.js 가 차례로 나눔 — 조합마다 최소 대화 수를 결과에 기록) 사용자 역할 AI 가 그 조합을 중심으로 묻게 함 */
+const TYPES = ['아파트', '빌라(다세대·연립)', '단독주택', '다가구주택', '오피스텔', '상가', '꼬마빌딩(건물)', '토지'];
+const TOPICS = ['매매 시세·살지 판단', '전세', '월세', '취득세', '보유세(재산세·종부세)', '양도세(1주택)', '양도세(다주택)', '일시적 2주택', '증여', '상속', '법인 명의', '대출', '갈아타기', '임대사업·임대소득', '재개발·재건축', '청약·분양'];
+const NOPE = { 토지: ['전세', '월세', '일시적 2주택', '갈아타기', '청약·분양', '양도세(1주택)'], 상가: ['전세', '일시적 2주택', '양도세(1주택)', '청약·분양', '보유세(재산세·종부세)'], '꼬마빌딩(건물)': ['전세', '일시적 2주택', '양도세(1주택)', '청약·분양'],
+  오피스텔: ['재개발·재건축'], 다가구주택: ['청약·분양'], 단독주택: ['청약·분양'] };
+const COMBOS = [];
+TOPICS.forEach(tp => TYPES.forEach(ty => { if (!(NOPE[ty] || []).includes(tp)) COMBOS.push({ type: ty, topic: tp, key: ty.replace(/\(.*\)/, '') + '×' + tp.replace(/\(.*\)/, '') }); }));
+/** 페르소나 + 조합 → 이번 대화 페르소나 */
+function withCombo(P, C) { return Object.assign({}, P, { combo: C.key, goals: `이번 대화의 중심 주제: ${C.type} × ${C.topic}(이 조합을 중심으로 구체적으로 묻고, 자연스럽게 관련 주제로 넓혀도 됨. 페르소나 사실과 안 맞으면 '가족·지인 일로 묻는다'처럼 자연스럽게) · 평소 관심: ${P.goals}` }); }
+
 /** OpenAI Responses 한 번(사용자 역할·채점 — 도구 없음). 돌려줌 { text, won } · 실패 { text:'', won:0, why } */
 async function oai(key, instructions, input, maxOut, fetchF) {
   const F = fetchF || fetch;
@@ -108,4 +119,4 @@ function oracleChecks(q) {
   }
   return [];
 }
-module.exports = { PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, MODEL, PRICE };
+module.exports = { COMBOS, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, MODEL, PRICE };
