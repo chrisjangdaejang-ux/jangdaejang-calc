@@ -16,8 +16,8 @@
 .tb{display:inline-block;font-size:13px;font-weight:900;border-radius:6px;padding:2px 7px;color:#fff;margin-right:4px}
 .tb.sh{background:#fff;color:var(--sub2);border:1px dashed var(--sub2)}
 .bd{display:inline-block;font-size:12.5px;font-weight:900;border-radius:999px;padding:1px 8px;margin-right:4px;vertical-align:1px}
-.bd.ok{background:#E3F6EA;color:#0B7A3B}.bd.ref{background:#fff;color:#6B7684;border:1px solid #C9CED6}
-.bd.est{background:#F2F4F6;color:#6B7684}.bd.warn{background:#FFF4E5;color:#B45309}.bd.now{background:var(--blue);color:#fff}
+.bd.ok{background:#E3F6EA;color:#0B7A3B}.bd.ref{background:#fff;color:#5F6B7A;border:1px solid #C9CED6}
+.bd.est{background:#F2F4F6;color:#5F6B7A}.bd.warn{background:#FFF4E5;color:#B45309}.bd.now{background:var(--blue);color:#fff}
 .zhead{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px}
 .zloc{color:var(--muted);font-size:14.5px;margin:0}
 .lvbar{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:12px 0 4px}
@@ -29,7 +29,7 @@
 .znum>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
 .znum span{display:block;font-size:13px;color:var(--muted);font-weight:700}
 .znum b{display:block;font-size:17px;font-weight:900;letter-spacing:-.02em;margin-top:2px;word-break:keep-all}
-.znum b i{font-style:normal;color:#8B95A1;font-weight:700;font-size:15px}
+.znum b i{font-style:normal;color:#5F6B7A;font-weight:700;font-size:15px}
 .zact{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 0}
 .zbtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--blue);font:inherit;font-size:15px;font-weight:900;text-decoration:none;cursor:pointer;text-align:center}
 .zbtn.pri{background:var(--blue);border-color:var(--blue);color:#fff}

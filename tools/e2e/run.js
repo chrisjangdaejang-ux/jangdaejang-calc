@@ -230,13 +230,20 @@ const JOURNEYS = {
     }
   },
 
-  /* 순위: 탭·기간 단추를 누르면 목록이 바뀜 */
+  /* 순위: 탭·기간 단추를 누르면 목록이 바뀜. 미래가치 순위는 1차 공개 보류(assets/fv-gate.js · engine #60) — 일반 화면엔 탭이 없고, 대표 미리 보기(?preview=fv)에서만 */
   async rank(page, v) {
-    await open(page, 'rank/');
+    await open(page, 'rank/?t=fv');
+    ok(!(await page.locator('main button', { hasText: '미래가치 순위' }).first().isVisible().catch(() => false)), '일반 화면: [미래가치 순위] 탭 숨김(?t=fv 로 열어도)');
+    ok(!/미래가치 순위|단지별/.test(await txt(page, 'main')), '일반 화면: 미래가치 순위·단지별 순위 글 없음');
+    const p0 = await txt(page, 'main');
+    await page.locator('main button', { hasText: '3개월' }).first().click().catch(() => {}); await sleep(1200);
+    ok(p0 !== await txt(page, 'main'), '[3개월]을 누르면 목록이 바뀜');
+    await open(page, 'rank/?preview=fv');
     const before = await txt(page, 'main');
     await page.locator('main button', { hasText: '미래가치 순위' }).first().click(); await sleep(1500);
     const after = await txt(page, 'main');
-    ok(before !== after && !/NaN|undefined/.test(after), '[미래가치 순위]를 누르면 목록이 바뀜');
+    ok(before !== after && !/NaN|undefined/.test(after), '대표 미리 보기: [미래가치 순위]를 누르면 목록이 바뀜');
+    await open(page, 'rank/?preview=off');
   },
 
   /* 계산기: 빈칸이면 할 일을 알려 주고, 채우면 숫자가 나옴 */

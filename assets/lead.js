@@ -60,7 +60,7 @@
 .ldf table{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}.ldf th,.ldf td{border-bottom:1px solid #F0F1F3;padding:7px 6px;text-align:left;vertical-align:top}.ldf th{width:30%;color:#4E5968;font-weight:700}
 .ldf .agree{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;font-weight:700;margin:10px 0}.ldf .agree input{width:20px;height:20px;margin-top:1px}
 .ldf .msg{font-size:14px;font-weight:700;color:#C2410C;margin:8px 0 0;min-height:1em}.ldf .go{width:100%;margin-top:10px}
-.ldf .disc{font-size:12.5px;color:#6B7684;margin:10px 0 0;line-height:1.5}
+.ldf .disc{font-size:12.5px;color:#5F6B7A;margin:10px 0 0;line-height:1.5}
 .lddone{background:#F2F6FF;border-radius:14px;padding:14px;margin-top:8px;font-size:14.5px;line-height:1.6}.lddone a{color:#4338CA;font-weight:700}`;
     document.head.appendChild(s);
   }
@@ -104,7 +104,7 @@
         <p class="rule" id="ldTurn" hidden>순번 규칙(공개): 이 지역을 고른 제휴 중개사 중 <b>순번 문의를 가장 오래전에 받은 곳부터 ${lead.turn}곳</b>에 보내요. 같으면 무작위예요. 상품·이용료·리뷰·미래가치 점수는 순번에 영향을 주지 않아요. 보낸 뒤 어느 곳에 갔는지 바로 알려 드려요.</p>
         <h4>휴대폰 번호</h4><input type="tel" id="ldP" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000">
         <h4>연락 편한 때</h4><select id="ldW">${WHEN.map(w => `<option>${w}</option>`).join('')}</select>
-        <h4>남길 말 <small style="font-weight:500;color:#6B7684">(선택 · 100자)</small></h4><textarea id="ldN" maxlength="100" placeholder="예: 내년 봄 입주 생각 중이에요"></textarea>
+        <h4>남길 말 <small style="font-weight:500;color:#5F6B7A">(선택 · 100자)</small></h4><textarea id="ldN" maxlength="100" placeholder="예: 내년 봄 입주 생각 중이에요"></textarea>
         <h4>개인정보 제3자 제공 동의 (필수)</h4>
         <table><tr><th>받는 곳</th><td id="ldTo">위에서 고른 제휴 중개사무소</td></tr>
           <tr><th>쓰는 목적</th><td>매수·매도 상담 연락</td></tr>

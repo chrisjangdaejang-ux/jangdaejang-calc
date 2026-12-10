@@ -146,7 +146,7 @@
     '.pol-bd.on{color:#1B64DA;border-color:#1B64DA;background:rgba(27,100,218,.06)}' +
     '.pol-bd.ann{color:#1B64DA;border-color:#9DB8E8}' +
     '.pol-bd.bill{color:#A23B2A;border-color:#A23B2A;background:rgba(162,59,42,.06)}' +
-    '.pol-bd.off{color:#6B7684;border-color:#C9CED4}' +
+    '.pol-bd.off{color:#5F6B7A;border-color:#C9CED4}' +
     '.pol-ty{font-size:13.5px;color:#4E5968;background:#F2F4F6;border-radius:999px;padding:3px 9px}' +
     '.pol-nm{font-size:17px;font-weight:900;line-height:1.4;letter-spacing:-.02em}' +
     '.pol-dt,.pol-where{font-size:13.5px;color:#4E5968;margin-top:2px}' +
@@ -161,17 +161,17 @@
     '.pol-st{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}' +
     '.pol-st li{font-size:14px;background:#F2F4F6;border-radius:8px;padding:5px 9px;line-height:1.45}' +
     '.pol-st li.plan{background:#fff;border:1.5px dashed #C9CED4;color:#4E5968}' +
-    '.pol-st small{color:#6B7684;font-size:13.5px}' +
+    '.pol-st small{color:#5F6B7A;font-size:13.5px}' +
     '.pol-rc{border:1px solid var(--line,#E5E8EB);border-radius:10px;padding:10px 12px;margin-top:6px}' +
-    '.pol-rch{font-size:15px;font-weight:700;line-height:1.45}.pol-rch small{display:block;font-weight:400;color:#6B7684;font-size:13.5px}' +
+    '.pol-rch{font-size:15px;font-weight:700;line-height:1.45}.pol-rch small{display:block;font-weight:400;color:#5F6B7A;font-size:13.5px}' +
     '.pol-rc ul{list-style:none;margin:6px 0 0;padding:0}' +
     '.pol-rc li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0;border-top:1px solid #F2F4F6}' +
     '.pol-rc li span{color:#4E5968}.pol-rc li b{white-space:nowrap;font-size:15px}' +
     '.pol-d{margin-top:6px}.pol-d summary{font-size:14px;font-weight:700;color:#1B64DA;cursor:pointer;min-height:44px;display:flex;align-items:center}' +
     '.pol-d ul{margin:4px 0 0;padding-left:18px}.pol-d li{font-size:14px;line-height:1.55;margin-bottom:8px}' +
-    '.pol-src{font-size:13.5px;color:#6B7684;margin-top:12px;line-height:1.6}.pol-src a{color:#1B64DA}' +
+    '.pol-src{font-size:13.5px;color:#5F6B7A;margin-top:12px;line-height:1.6}.pol-src a{color:#1B64DA}' +
     '.pol-more{margin-top:12px}.pol-more>summary{font-size:15px;font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center;color:#1B64DA}' +
-    '.pol-note{font-size:13.5px;color:#6B7684;margin:10px 0 0;line-height:1.6}';
+    '.pol-note{font-size:13.5px;color:#5F6B7A;margin:10px 0 0;line-height:1.6}';
   function css(){
     if (document.getElementById('polCss')) return;
     var s = document.createElement('style'); s.id = 'polCss'; s.textContent = CSS; document.head.appendChild(s);

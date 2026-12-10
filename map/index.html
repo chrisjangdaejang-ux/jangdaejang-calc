@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<script src="../assets/fv-gate.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
@@ -14,14 +15,14 @@
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=4" defer></script>
-<title>집예보 지도 — 지도에서 단지 시세·미래가치 점수·전세가율 한눈에</title>
+<title>집예보 지도 — 지도에서 단지 시세·전세가율 한눈에</title>
 <meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/map/">
-<meta name="description" content="지도에서 아파트 단지를 골라 최근 실거래 시세, 미래가치 점수, 전세가율을 한눈에 비교해 보세요. 구·동 평균 평당가와 평형·가격대 필터도 있어요.">
+<meta name="description" content="지도에서 아파트 단지를 골라 최근 실거래 시세와 전세가율을 한눈에 비교해 보세요. 구·동 평균 평당가와 평형·가격대 필터도 있어요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
-<meta property="og:title" content="집예보 지도 — 단지 시세·미래가치 한눈에">
-<meta property="og:description" content="지도에서 단지를 골라 최근 실거래 시세, 미래가치 점수, 전세가율을 바로 확인하세요.">
+<meta property="og:title" content="집예보 지도 — 단지 시세·전세가율 한눈에">
+<meta property="og:description" content="지도에서 단지를 골라 최근 실거래 시세와 전세가율을 바로 확인하세요.">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/map/">
 <meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/default.png">
 <script>window.JDJ_CONFIG = { tool:'map', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
@@ -49,7 +50,7 @@
 <script src="../assets/region-core.js?v=3"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/temp-core.js?v=1"></script>
-<script src="../assets/temp-view.js?v=3"></script>
+<script src="../assets/temp-view.js?v=4"></script>
 <script src="../assets/map-engine.js?v=3"></script>
 <script src="../assets/bldmap-core.js?v=2"></script>
 <script src="../assets/bldmap.js?v=2"></script>
@@ -57,7 +58,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
-<script src="../assets/price-sheet.js?v=30"></script>
+<script src="../assets/price-sheet.js?v=31"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <script src="../assets/chiprow.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -484,7 +485,8 @@ const J = (u, o) => fetch(u, Object.assign({cache:'no-cache'}, o || {})).then(r 
 const Q = new URLSearchParams(location.search);
 /* 상가·건물·땅 실거래 지도(?k=bld · ?k=land): 같은 화면을 assets/bldmap.js 가 넘겨받음 — 아래 아파트 지도 코드는 돌리지 않음 */
 if (window.JDJ_BMAP && JDJ_BMAP.isOn()) { JDJ_BMAP.start(); return; }
-const S = { mode: ['price','fv','jr','reg'].includes(Q.get('m')) ? Q.get('m') : 'price', size: ['s','m','l'].includes(Q.get('sz')) ? Q.get('sz') : '',
+const FVON = window.JDJ_FV_ON === true;   /* 미래가치 보기·점수 배지 1차 공개 보류(assets/fv-gate.js · engine #60) — 꺼져 있으면 ?m=fv 도 시세로 */
+const S = { mode: ['price','jr','reg'].concat(FVON ? ['fv'] : []).includes(Q.get('m')) ? Q.get('m') : 'price', size: ['s','m','l'].includes(Q.get('sz')) ? Q.get('sz') : '',
   price: (C.priceOf(Q.get('pr')) || {}).id || '', age: [5,10].includes(+Q.get('ag')) ? +Q.get('ag') : 0, stn: Q.get('sn') === '1', hh: C.HHS.some(h => h.id && h.id === +Q.get('hh')) ? +Q.get('hh') : 0, jg: C.JRS.some(j => j.id && j.id === Q.get('jg')) ? Q.get('jg') : '', fut: Q.get('fu') !== '0', bun: Q.get('ly') === 'bun' || Q.get('ly') === 'all', nb: Q.get('nb') === '1' };
 /* '지도에서 보기'(assets/mapjump.js): 결과 화면에서 오면 그 집에 맞춰 열고, 표시 핀·카드·돌아가기, 주변 역·학교를 켬 */
 const MJ = window.JDJ_MAPJ, F = MJ ? MJ.parse(Q) : { on: false, items: [] };
@@ -531,7 +533,7 @@ const sggName = code => sggOf(code).name || '';
 
 /* ---------- 위쪽 조작 칸 ---------- */
 function drawControls(){
-  $('mode').innerHTML = C.MODES.map(m => `<button type="button" data-m="${m.id}" class="${S.mode === m.id ? 'on' : ''}" aria-pressed="${S.mode === m.id}">${m.t}</button>`).join('');
+  $('mode').innerHTML = C.MODES.filter(m => FVON || m.id !== 'fv').map(m => `<button type="button" data-m="${m.id}" class="${S.mode === m.id ? 'on' : ''}" aria-pressed="${S.mode === m.id}">${m.t}</button>`).join('');
   document.body.classList.toggle('reg', S.mode === 'reg');
   if (S.mode === 'reg') { $('fil').innerHTML = regChips(); return; }
   $('fil').innerHTML = C.SIZES.map(z => `<button type="button" class="chip${S.size === z.id ? ' on' : ''}" data-sz="${z.id}" aria-pressed="${S.size === z.id}"${z.d ? ` title="${z.d}"` : ''}>${z.t}</button>`).join('')
@@ -590,7 +592,7 @@ function legend(){
   const fu = futLegend(lv);
   /* 미래가치 · 구 단계: 구 말풍선 색(파랑·회색·주황)의 뜻 — ⓘ 칩과 같은 내용을 기호 설명에도 */
   if (lv === 'sgg' && S.mode === 'fv') { el.innerHTML = `<div class="gu-lg"><span><i class="dot t5" aria-hidden="true"></i>파랑 상위권</span><span><i class="dot t3" aria-hidden="true"></i>회색 중위권</span><span><i class="dot t1" aria-hidden="true"></i>주황 하위권</span><span class="sm">같은 시·도 안에서 매긴 구별 미래가치 순위예요</span></div>` + fu; return legFold(); }
-  if (lv !== 'danji') { el.innerHTML = fu; return legFold(); }
+  if (lv !== 'danji' || !FVON) { el.innerHTML = fu; return legFold(); }
   const scale = `<span class="scl">${S.mode === 'fv' ? '' : '배지 = '}미래가치 점수 낮음 <i class="t1"></i><i class="t2"></i><i class="t3"></i><i class="t4"></i><i class="t5"></i> 높음 ⓘ</span>`;
   el.innerHTML = `<button type="button" class="lgb" aria-expanded="${LEGOPEN}">${scale}</button>` + (LEGOPEN ? C.TONES.map(t => `<span><i class="${t[0]}"></i>${t[2]} · ${t[1]}</span>`).join('') + '<span class="sm">앞으로 2년, 같은 시·도 아파트와 비교한 점수(100점 만점)</span>' : '') + fu;
   el.querySelector('.lgb').onclick = () => { LEGOPEN = !LEGOPEN; legend(); render(); };
@@ -837,7 +839,7 @@ function render(){
           djc.push({ cl: true, lat, lng, list: c.list, p: 1e6 + c.list.length, box: { l: q.x - 28, t: q.y - 28, r: q.x + 28, b: q.y + 28 } });
           continue;
         }
-        const { d, b } = c.list[0].it, main = C.mainText(S.mode, b), badge = S.mode !== 'fv' && b.fv != null ? String(b.fv) : '';
+        const { d, b } = c.list[0].it, main = C.mainText(S.mode, b), badge = FVON && S.mode !== 'fv' && b.fv != null ? String(b.fv) : '';
         const sel = !!(SEL && SEL.d && SEL.d.key === d.key) || isFoc(d);
         djc.push({ d, b, main, list: c.list, p: (sel ? 1e7 : 0) + (d.n || 0), box: djBox(c.list[0].x, c.list[0].y, main || '최근 거래 없음', badge, showName ? d.apt : '', c.list.length > 1) });
       }
@@ -880,7 +882,7 @@ function render(){
     const more = c.list.length - 1;
     if (c.cl) { const { lat, lng } = c; pin(next, 'C' + Math.round(lat * 2e3) + ',' + Math.round(lng * 2e3) + ',' + c.list.length, { lat, lng, cls: 'cl', html: `<b>${c.list.length}</b><small>단지</small>`, z: 600, tap: () => MAP.zoomBy(2, lat, lng) }); continue; }
     const { d, b, main } = c, t = C.tone(b.fv), solid = S.mode === 'fv';
-    const badge = S.mode !== 'fv' && b.fv != null ? `<i class="${t}">${b.fv}</i>` : '';
+    const badge = FVON && S.mode !== 'fv' && b.fv != null ? `<i class="${t}">${b.fv}</i>` : '';
     const html = `<span class="v">${badge}${esc(main || (S.mode === 'price' ? '최근 거래 없음' : '자료 없음'))}</span>${showName ? `<span class="nm">${esc(d.apt)}</span>` : ''}`
       + (more ? `<em class="more" data-more="1" title="가까이 보면 ${more}곳 더 보여요">+${more}</em>` : '');
     const cls = 'dj' + (solid ? ' solid ' + t : !main ? ' na' : '') + (SEL && SEL.d && SEL.d.key === d.key ? ' sel' : '') + (isFoc(d) ? ' foc' : '');
@@ -1494,7 +1496,7 @@ function openCard(d, band, keep){
     <dl class="kv">
       <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 · 최근 3개월 실거래 중간값</small>` : '최근 3개월 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
-      ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
+      ${FVON && b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
     </dl>
     ${window.JDJ_PRICE ? `<section class="trv" id="trV" aria-label="시세 흐름과 최근 실거래"><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></section>` : ''}
     <dl class="kv kv2">

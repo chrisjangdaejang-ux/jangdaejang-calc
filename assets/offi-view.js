@@ -31,9 +31,9 @@
 .of-row .v{font-size:17px;font-weight:900;word-break:keep-all;overflow-wrap:anywhere}
 .of-row .d{font-size:13.5px;color:#4E5968;line-height:1.55;overflow-wrap:anywhere}
 .of-row.no{background:#FAFAFB}
-.of-row.no .v{font-size:15px;color:#6B7684}
+.of-row.no .v{font-size:15px;color:#5F6B7A}
 .of-row ul{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.6}
-.of-src{font-size:12.5px;color:#6B7684;margin-top:2px}
+.of-src{font-size:12.5px;color:#5F6B7A;margin-top:2px}
 .of-score{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .of-score div{border:2px solid #B8942A;border-radius:14px;padding:6px 12px;text-align:center;min-width:84px}
 .of-score b{display:block;font-size:24px;font-weight:900}
@@ -50,7 +50,7 @@
 .of-lg i.r{background:#0E7A4F;height:2px}
 .of-lg i.gap{background:repeating-linear-gradient(90deg,#4338CA 0 3px,transparent 3px 7px);opacity:.55}
 .of-lg i.gap.y2{background:repeating-linear-gradient(90deg,#B8942A 0 3px,transparent 3px 7px)}
-.of-fill{font-size:13px;color:#6B7684;margin:8px 0 0}`;
+.of-fill{font-size:13px;color:#5F6B7A;margin:8px 0 0}`;
     document.head.appendChild(st);
   }
 
@@ -291,7 +291,7 @@
     const ps = O.priceSeries(u, j), last = O.latest(ps.s, ps.months), any = O.lastAny(ps.s, ps.months);
     const c1 = O.change(ps.s, ps.months, 12), c3 = O.change(ps.s, ps.months, 36);
     const y = u.y, ex = O.example(u), s = OX.sgg[S.g] || {}, pass = O.passed(OX);
-    const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
+    const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#5F6B7A">비교 거래 없음</span>';
     const tr = O.trades(u), rn = O.rents(u), hasJ = O.histOf(u, j).j.some(v => v > 0);
     const hiBox = (k, h) => h ? `<div><div class="k">${k}</div><div class="v">${won(h[0])}</div><div class="d">${ymL(String(h[1]).slice(0, 6))} · 전용 ${h[2]}㎡</div></div>` : '';
     const sdId = sdOf(S.g);

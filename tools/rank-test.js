@@ -146,7 +146,7 @@ if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   check('구 점수 참고: 쓰는 중이면 없음', R.refCheck({ region: { used: true, bt: { status: 'pass', oos_all: [{ top20: 1 }] } } }), null, 'rank-core refCheck');
   check('순위: 참고 문장 칸', /R\.refCheck\(MJ\)/.test(RP), true, 'rank/index.html');
   check('순위: 점수 변화 탭은 처음엔 숨김', /id="tb-move"[^>]*hidden/.test(RP), true, 'rank/index.html');
-  check('순위: 자료가 생기면 자동으로 보이고, 없으면 시세 탭으로', [/function moveOk\(\)\{ return !!\(RK && R\.moves\(RK, S\.sd\)\); \}/.test(RP), /if \(S\.t === 'move' && RK !== undefined && !moveOk\(\)\) S\.t = 'price'/.test(RP)], [true, true], 'rank/index.html syncMove');
+  check('순위: 자료가 생기면 자동으로 보이고(미래가치 1차 공개 보류 중엔 대표 미리 보기만 — engine #60), 없으면 시세 탭으로', [/function moveOk\(\)\{ return FVON && !!\(RK && R\.moves\(RK, S\.sd\)\); \}/.test(RP), /if \(S\.t === 'move' && RK !== undefined && !moveOk\(\)\) S\.t = 'price'/.test(RP)], [true, true], 'rank/index.html syncMove');
 }
 
 const fail = rows.filter(r => !r.ok);

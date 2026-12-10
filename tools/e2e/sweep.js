@@ -10,9 +10,10 @@
      ④ 빈 숫자 칸(숫자 칸에 '-'·단위만·'약 원') → empty-num
      ⑤ 어색한 숫자 범위('3억 ~ 3억'·앞이 뒤보다 큼·'0 ~ 0') → range
      ⑥ 글자 겹침(두 글이 같은 자리에) → overlap
-     ⑦ 가독성: 11px 미만 글자·글자색/바탕색 대비 3:1 미만 → tiny-font·contrast
+     ⑦ 가독성: 11px 미만 글자·글자색/바탕색 대비 4.5:1 미만(큰 글자 3:1 — 웹 접근성 표준) → tiny-font·contrast
      ⑧ 다크 모드: 휴대폰 '어둡게' 설정에서도 색이 뒤집히지 않게 color-scheme only light 선언 → dark
      ⑨ 깨진 그림·창 제목(집예보)·느린 화면(열림 6초 초과) → img·doc-title·slow
+     ⑩ 미래가치 점수·순위 1차 공개 보류(assets/fv-gate.js 를 실은 화면, engine #60) → fv-hidden
      공통(run.js 와 같음): 콘솔·스크립트 오류, 우리 사이트 파일 404, 깨진 링크 */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -70,6 +71,8 @@ const SMALL_OK = /^button\.(jp-tip|mpin)|leaflet/;
 /* ---------- 예외(이유와 함께 좁게) ---------- */
 /* 운영자 화면은 운영자만 봄 — 브랜드·가독성 검사는 하되 작은 글자·대비는 느슨하게 보지 않음(아래 skip) */
 const ADMIN = /(^|\/)admin\/|^ad\/console\/|^agent\/sheet\/|^home-draft\/|\/draft\//;
+/* 글자 대비 검사에서 잠시 뺀 화면: 리포트 상품 화면(카드사 심사 동결 — engine #86), 내 비서(비서 파일 잠금 작업 중 — engine #286 에 회색 글자 4.27:1 전달) */
+const CONTRAST_SKIP = /^premium\/|^assistant\//;
 
 /* ---------- 화면 안 점검 ---------- */
 async function inspect2(page) {
@@ -170,12 +173,17 @@ async function inspect2(page) {
       const s = getComputedStyle(el), fs_ = parseFloat(s.fontSize), t = ownText(el);
       if (fs_ < 11 && t.length >= 2) out.tiny.push(label(el) + ' ' + fs_ + 'px');
       if (el.matches('input,textarea,select,button[disabled],[disabled]') || el.closest('[disabled]')) continue;
+      if (el.closest('[class*="jpt-"],[class*="jbc-"]')) continue;   /* 리포트 상품 안내 칸·브리핑 체험 칸(assets/products.js) — 카드사 심사 동결(engine #86), 심사 뒤 대비 정리 */
       const fg = rgb(s.color), bg = bgOf(el); if (!fg || !bg || fg[3] < 0.5) continue;
       const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
-      if (ratio < 3 && t.length >= 2) out.contrast.push(label(el) + ' ' + ratio.toFixed(2) + ':1');
+      const big = fs_ >= 24 || (fs_ >= 18.66 && (+s.fontWeight || 400) >= 700), MINC = big ? 3 : 4.5;   /* 웹 콘텐츠 접근성 표준: 큰 글자 3:1, 그 밖 4.5:1 */
+      if (ratio < MINC && t.length >= 2) out.contrast.push(label(el) + ' ' + ratio.toFixed(2) + ':1');
     }
     /* ⑨ 깨진 그림 */
     for (const im of document.images) if (im.complete && im.naturalWidth === 0 && vis(im) && !/^data:/.test(im.src)) out.img.push(im.src.replace(location.origin, ''));
+    /* 미래가치 점수·순위 1차 공개 보류(assets/fv-gate.js · engine #60): 스위치를 실은 화면이 꺼져 있으면 순위·점수 글이 보이면 안 됨 */
+    out.fvGate = window.JDJ_FV_ON; out.fv = [];
+    if (window.JDJ_FV_ON === false) { const re = /미래가치\s*(순위|\d+\s*점|점수)|단지별 순위|더 오를 단지|미래가치 높은 순/g; let m; while ((m = re.exec(body)) && out.fv.length < 4) out.fv.push('…' + body.slice(Math.max(0, m.index - 15), m.index + 25).replace(/\s+/g, ' ') + '…'); }
     const meta = document.querySelector('meta[name="color-scheme"]');
     out.scheme = (getComputedStyle(document.documentElement).colorScheme || '') + ' | meta:' + (meta ? meta.content : '');
     return out;
@@ -224,7 +232,8 @@ const list = (a, n = 3) => a.length ? ': ' + [...new Set(a)].slice(0, n).join(' 
           ok(!r.range.length, 'range', '어색한 숫자 범위 없음' + list(r.range));
           ok(!r.overlap.length, 'overlap', '글자 겹침 없음' + list(r.overlap));
           ok(admin || !r.tiny.length, 'tiny-font', '11px 미만 글자 없음' + list(r.tiny));
-          ok(admin || !r.contrast.length, 'contrast', '글자·바탕 대비 3:1 이상' + list(r.contrast));
+          ok(admin || CONTRAST_SKIP.test(plain) || !r.contrast.length, 'contrast', '글자·바탕 대비 4.5:1 이상(일반 글자 표준, 24px·굵은 19px 이상 큰 글자는 3:1)' + list(r.contrast));
+          ok(!r.fv.length, 'fv-hidden', '미래가치 점수·순위 1차 공개 보류 화면에 순위·점수 글 없음' + list(r.fv));
           ok(!r.img.length, 'img', '깨진 그림 없음' + list(r.img));
           ok(/only\s+light|light\s+only/.test(r.scheme), 'dark', "휴대폰 어둡게 설정에서도 색 유지(color-scheme only light): " + r.scheme);
           ok(loadMs <= SLOW_MS, 'slow', `화면 열림 ${(loadMs / 1000).toFixed(1)}초(기준 ${SLOW_MS / 1000}초)`);

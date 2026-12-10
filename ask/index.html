@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<script src="../assets/fv-gate.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
@@ -13,14 +14,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script src="../assets/pwa.js?v=4" defer></script>
 <script src="../assets/biz.js?v=4" defer></script>
-<title>집예보 단지 비교 — 실거래 흐름·미래가치 점수 나란히 비교</title>
+<title>집예보 단지 비교 — 실거래 흐름·단지 정보 나란히 비교</title>
 <meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/ask/">
-<meta name="description" content="궁금한 아파트 단지 2~3곳을 이름으로 넣으면 실거래 평균·시세·준공·세대수·역까지 거리·미래가치 점수·보유 기간별 전망·구 대비 위치·전세가율·갭을 나란히 비교해 드려요.">
+<meta name="description" content="궁금한 아파트 단지 2~3곳을 이름으로 넣으면 실거래 평균·시세·준공·세대수·역까지 거리·구 대비 위치·전세가율·갭을 나란히 비교해 드려요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
 <meta property="og:title" content="집예보 단지 비교 — 단지 이름으로 물어보면 통계로 답해요">
-<meta property="og:description" content="실거래·시세·미래가치 점수·전세가율·갭까지, 궁금한 단지 2~3곳을 나란히 비교해요.">
+<meta property="og:description" content="실거래·시세·전세가율·갭까지, 궁금한 단지 2~3곳을 나란히 비교해요.">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/ask/">
 <meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/default.png">
 <meta property="og:locale" content="ko_KR">
@@ -31,10 +32,10 @@
 <script src="../assets/share.js?v=15"></script>
 <script src="../assets/plain-words.js?v=23"></script>
 <script src="../assets/mine-core.js?v=27"></script>
-<script src="../assets/price-sheet.js?v=30"></script>
+<script src="../assets/price-sheet.js?v=31"></script>
 <script src="../assets/ask-core.js?v=17"></script>
 <script src="../assets/mapjump.js?v=4"></script>
-<script src="../assets/ask.js?v=17"></script>
+<script src="../assets/ask.js?v=18"></script>
 <script src="../assets/fac-view.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
@@ -71,7 +72,7 @@ h1{font-size:clamp(24px,5.6vw,34px);margin:6px 0 6px}
 .rng input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--text);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .rng input::-moz-range-thumb{pointer-events:auto;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--text);cursor:pointer}
 .rng input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(67,56,202,.35)}
-.rlab{display:flex;justify-content:space-between;font-size:12.5px;color:#8B95A1}
+.rlab{display:flex;justify-content:space-between;font-size:12.5px;color:#5F6B7A}
 /* 탭 */
 .dotbtn{margin-left:auto;font:inherit;font-size:12.5px;font-weight:700;color:var(--sub2);background:var(--gray);border:0;border-radius:999px;padding:5px 11px;cursor:pointer;position:relative}.dotbtn:before{content:'';position:absolute;inset:-7px 0}.dotbtn.on{background:var(--text);color:#fff}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--gray);border-radius:12px;padding:4px;margin:12px 0 10px}
@@ -82,8 +83,8 @@ h1{font-size:clamp(24px,5.6vw,34px);margin:6px 0 6px}
 #chart{position:relative;min-height:240px}
 #chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
 .rd{border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:0 0 6px;font-variant-numeric:tabular-nums}
-.rd .d{font-size:12.5px;font-weight:700;color:#6B7684;margin-bottom:3px}.rd .d small{font-size:12px;font-weight:500;margin-left:6px}
-.rd .r,.rd .g{max-width:340px}.rd .g{font-size:12.5px;color:#6B7684;margin-top:2px;display:flex;justify-content:space-between}
+.rd .d{font-size:12.5px;font-weight:700;color:#5F6B7A;margin-bottom:3px}.rd .d small{font-size:12px;font-weight:500;margin-left:6px}
+.rd .r,.rd .g{max-width:340px}.rd .g{font-size:12.5px;color:#5F6B7A;margin-top:2px;display:flex;justify-content:space-between}
 .rd .r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;line-height:1.6}.rd .r span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}.rd .r b{font-weight:800;color:var(--text);white-space:nowrap}
 .rd i,.tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 .cnote{font-size:13px;color:var(--sub2);line-height:1.6;margin:6px 0 0}
@@ -101,7 +102,7 @@ h1{font-size:clamp(24px,5.6vw,34px);margin:6px 0 6px}
 .dp.c0 .bsel{background-color:var(--blue-d)}.dp.c1 .bsel{background-color:#D4570F}.dp.c2 .bsel{background-color:var(--pos)}
 .dp .jw-star{width:100%;margin-top:6px}
 .dp .re{margin-top:10px;font:inherit;font-size:13.5px;font-weight:700;min-height:44px;width:100%;border:1px solid rgba(0,0,0,.14);border-radius:10px;background:rgba(255,255,255,.7);color:var(--sub);cursor:pointer}
-.dp .pr{margin:10px 0 8px;line-height:1.35}.pr span{display:block}.pr .pl{font-size:13px;color:var(--sub2);font-weight:600}.pr b{display:block;font-size:clamp(16px,4.6vw,20px);font-weight:800;color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums;margin:1px 0 2px}.pr .pa{font-size:13px;color:#6B7684}
+.dp .pr{margin:10px 0 8px;line-height:1.35}.pr span{display:block}.pr .pl{font-size:13px;color:var(--sub2);font-weight:600}.pr b{display:block;font-size:clamp(16px,4.6vw,20px);font-weight:800;color:var(--text);white-space:nowrap;font-variant-numeric:tabular-nums;margin:1px 0 2px}.pr .pa{font-size:13px;color:#5F6B7A}
 .other{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .other button,.other a{font:inherit;font-size:14.5px;font-weight:800;min-height:46px;display:inline-flex;align-items:center;padding:0 16px;border-radius:12px;border:1.5px solid var(--text);background:#fff;color:var(--text);text-decoration:none;cursor:pointer}
 .other .main{background:var(--text);color:#fff}
@@ -123,7 +124,7 @@ h1{font-size:clamp(24px,5.6vw,34px);margin:6px 0 6px}
 .vs.n3 .hd span,.vs.n3 .v{text-align:center}
 .vs .v{padding:12px 10px;font-size:15.5px;font-weight:700;color:var(--text);line-height:1.4;word-break:keep-all;min-width:0;display:flex;flex-direction:column;justify-content:center}
 .vs.n2 .v:nth-child(3){align-items:flex-end}.vs.n2 .v:nth-child(1){align-items:flex-start}.vs.n3 .v{align-items:center}
-.vs .v small{display:block;font-size:12.5px;font-weight:500;color:#6B7684;line-height:1.4;margin-top:2px}
+.vs .v small{display:block;font-size:12.5px;font-weight:500;color:#5F6B7A;line-height:1.4;margin-top:2px}
 .vs .v b{font-weight:900}
 .vs .v.win.w0{background:#EEF3FF;color:var(--blue-d)}.vs .v.win.w1{background:#FFF2E8;color:#D4570F}.vs .v.win.w2{background:#E9F7F0;color:var(--pos)}
 .vs .v.win small{color:inherit;opacity:.85}
@@ -132,8 +133,8 @@ h1{font-size:clamp(24px,5.6vw,34px);margin:6px 0 6px}
 .vs .lb .qm:before{content:'';position:absolute;inset:-12px}
 .vs .r.ours .lb{background:#FBF5E3;color:#5B4A12}
 .vs .help{grid-column:1/-1;font-size:13px;color:var(--sub2);line-height:1.6;background:var(--gray2);padding:8px 12px;text-align:left}
-.vs .na{color:#8B95A1;font-size:14px;font-weight:500}
-.vs .grp{padding:12px 4px 6px;font-size:13.5px;font-weight:900;color:#6B7684;border-bottom:1px solid var(--line)}
+.vs .na{color:#5F6B7A;font-size:14px;font-weight:500}
+.vs .grp{padding:12px 4px 6px;font-size:13.5px;font-weight:900;color:#5F6B7A;border-bottom:1px solid var(--line)}
 .vs .grp.og{display:flex;align-items:center;gap:6px;color:#5B4A12;background:#FBF5E3;padding:11px 10px;font-size:15px}
 .vs .og-none{padding:12px 10px;font-size:14px;color:#4E5968;line-height:1.5;border-bottom:1px solid var(--line);background:#FFFCF3}.vs .og-none a{display:inline-flex;align-items:center;min-height:44px;font-weight:800;color:#4338CA}
 .vs .grp.og b{font-size:12.5px;color:#fff;background:var(--gold);border-radius:4px;padding:2px 6px}
@@ -141,8 +142,8 @@ h1{font-size:clamp(24px,5.6vw,34px);margin:6px 0 6px}
 .vs .bar{display:block;width:100%;max-width:120px;height:6px;border-radius:3px;background:var(--line);margin:6px 0 2px;overflow:hidden}
 .vs .bar i{display:block;height:100%;border-radius:3px}.vs .bar.b0 i{background:var(--blue)}.vs .bar.b1 i{background:#F26B1D}.vs .bar.b2 i{background:#14A06B}
 .vs.n2 .v:nth-child(3) .bar{display:flex;justify-content:flex-end}
-.vs .hz{display:grid;gap:3px;font-size:14.5px}.vs .hz span{white-space:nowrap}.vs .hz em{font-style:normal;color:#6B7684;font-weight:700;margin-right:3px}
-.vs .hz .ref{color:#8B95A1;font-weight:500}.vs .hz small{display:inline;margin:0 0 0 3px;font-size:12.5px}
+.vs .hz{display:grid;gap:3px;font-size:14.5px}.vs .hz span{white-space:nowrap}.vs .hz em{font-style:normal;color:#5F6B7A;font-weight:700;margin-right:3px}
+.vs .hz .ref{color:#5F6B7A;font-weight:500}.vs .hz small{display:inline;margin:0 0 0 3px;font-size:12.5px}
 .vs .hz b.w0{color:var(--blue-d)}.vs .hz b.w1{color:#D4570F}.vs .hz b.w2{color:var(--pos)}
 .vs .why{grid-column:1/-1;background:#FFFCF3;border-top:1px dashed var(--line2);padding:0 12px}
 .vs .why summary{cursor:pointer;font-size:13.5px;font-weight:800;color:#5B4A12;padding:10px 0;min-height:24px}
@@ -169,7 +170,7 @@ h1{font-size:clamp(24px,5.6vw,34px);margin:6px 0 6px}
 <main class="wrap">
   <span class="tag">단지 비교 · 통계로 답해요</span>
   <h1>궁금한 단지, <em>나란히</em> 비교해요</h1>
-  <p class="lead">실거래 흐름을 겹쳐 보고, 단지 정보와 집예보 미래가치 점수를 한 줄씩 비교해요.</p>
+  <p class="lead">실거래 흐름을 겹쳐 보고, 단지 정보<span data-fv>와 집예보 미래가치 점수</span>를 한 줄씩 비교해요.</p>
 
   <section id="res" aria-live="polite"></section>
   <div data-ad-slot="ask_end" data-ad-cat="ask" data-ad-after="#res" hidden></div>
@@ -180,7 +181,7 @@ h1{font-size:clamp(24px,5.6vw,34px);margin:6px 0 6px}
     <div id="askBox" style="margin-top:12px"></div>
   </section>
 
-  <p class="disc">자료: 국토교통부 아파트 매매·전월세 실거래가(공공데이터포털), 공동주택관리정보시스템(K-apt)·건축물대장 단지 정보. 해제(취소) 신고된 거래와 직거래는 시세·평균 계산에서 빼요. 그래프의 선은 3개월 실거래 중간값, 점은 실제 신고된 거래예요. 실제 거래가는 동·층·향·수리 상태에 따라 달라요. 미래가치 점수는 과거 자료로 검증한 통계 점수이며 앞으로의 가격을 보장하지 않아요.</p>
+  <p class="disc">자료: 국토교통부 아파트 매매·전월세 실거래가(공공데이터포털), 공동주택관리정보시스템(K-apt)·건축물대장 단지 정보. 해제(취소) 신고된 거래와 직거래는 시세·평균 계산에서 빼요. 그래프의 선은 3개월 실거래 중간값, 점은 실제 신고된 거래예요. 실제 거래가는 동·층·향·수리 상태에 따라 달라요.<span data-fv> 미래가치 점수는 과거 자료로 검증한 통계 점수이며 앞으로의 가격을 보장하지 않아요.</span></p>
 </main>
 <footer class="foot">과거 데이터 기반 분석 정보예요. 자세한 분석 방법은 <a href="../about/">서비스 소개</a>에서 볼 수 있어요.<br>★ 집예보 · <a href="../">홈</a></footer>
 
@@ -410,6 +411,8 @@ function rowsOf(items){
   /* #49 ⑦ 비교하는 단지 모두 미래가치 값이 하나도 없으면 '자료 없음' 4줄 대신 한 줄 안내(값·계산은 그대로) */
   const og = rows.filter(r => r.ours && r.l);
   if (og.every(r => r.v.every(v => v === NA))) { rows.splice(rows.indexOf(og[0]), og.length, { ours: 1, none: 1 }); }
+  /* 미래가치 점수·순위 1차 공개 보류(assets/fv-gate.js · engine #60): 꺼져 있으면 위 '미래가치 비교' 줄을 모두 뺌(계산은 그대로) */
+  if (window.JDJ_FV_ON !== true) rows.length = 0;
   /* 단지·가격 */
   add({ grp: '단지 · 가격' });
   add({ l: '입주년도', h: '건축물대장·K-apt의 사용승인(준공) 연도예요. 연차는 올해 기준이에요.', v: items.map(x => { const t = A.ageText(x.by, Y); return t ? t.replace(/\((.+)\)/, '<small>$1</small>') : NA; }) });
@@ -437,7 +440,7 @@ function rowsOf(items){
 }
 function vsTable(items){
   const n = items.length, rows = rowsOf(items);
-  const head = n === 2 ? `<div class="hd"><span class="h0">${esc(items[0].apt)}</span><span style="color:#6B7684;font-size:13px">항목</span><span class="h1">${esc(items[1].apt)}</span></div>`
+  const head = n === 2 ? `<div class="hd"><span class="h0">${esc(items[0].apt)}</span><span style="color:#5F6B7A;font-size:13px">항목</span><span class="h1">${esc(items[1].apt)}</span></div>`
     : `<div class="hd">${items.map((x, i) => `<span class="h${i}">${esc(x.apt)}</span>`).join('')}</div>`;
   let h = '', k = 0;
   for (const r of rows){
@@ -462,7 +465,7 @@ function render(){
     return;
   }
   if (!ALLM.length || !RANGE){ ALLM = allMonths(items); const n = ALLM.length; setRange(Math.max(0, n - 60), n - 1); }
-  const sum = A.summary(items);
+  const sum = A.summary(window.JDJ_FV_ON === true ? items : items.map(x => Object.assign({}, x, { fv: null, fh: null, fvg: null })));   /* 미래가치 점수 문장 1차 공개 보류(engine #60) */
   saveUrl();
   /* 지도에서 보기(assets/mapjump.js): 비교한 단지들을 한 화면에 — 지도가 단지 좌표로 둘 다 보이게 맞춤 */
   const MJ = window.JDJ_MAPJ, mjo = { items: items.map(x => ({ sd: x.sd, d: x.dkey, b: x.band })) };
@@ -475,7 +478,7 @@ function render(){
   </section>
   ${MJ ? MJ.btn(mjo, 'bottom', `비교한 ${items.length}곳과 주변 단지 시세, 개발·교통 예정을 지도에서 확인해 보세요`, 'ask_to_map_end') : ''}
   <section class="card"><h2>이어서 보기</h2><div class="links">
-      ${items.map(x => `<a href="${esc(mineUrl(x))}"><b>${esc(x.apt)} 시세·전망 자세히 →</b><small>실거래 목록·가격 추이·미래가치 근거</small></a>`).join('')}
+      ${items.map(x => `<a href="${esc(mineUrl(x))}"><b>${esc(x.apt)} 시세·전망 자세히 →</b><small>실거래 목록·가격 추이<span data-fv>·미래가치 근거</span></small></a>`).join('')}
       <a class="main" href="${JB.SITE}buy/report/?mode=cmp&amp;cmp=${encodeURIComponent(items.map(rkey).join('!'))}" data-track="ask_to_report_cmp"><b>대출·필요 현금까지 비교하기 →</b><small>내 연소득·보유 현금으로 살 수 있는지 함께 봐요</small></a>
   </div></section>`;
   wireChart(items); wirePanels(); otherUi(items);

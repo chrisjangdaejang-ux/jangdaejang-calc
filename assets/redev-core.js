@@ -10,6 +10,8 @@
   'use strict';
   var TYPES = { rd: '재개발', rb: '재건축', ct: '도시정비형 재개발', dd: '단독주택 재건축', nt: '1기 신도시 정비' };
   var COLOR = { rd: '#4338CA', rb: '#E8590C', ct: '#7C3AED', dd: '#0F9D58', nt: '#D6336C' };
+  /* 흰 글자 이름표(.tb) 바탕 — 지도 색은 그대로, 글자 칸만 같은 색 계열을 조금 진하게(흰 글자 대비 4.5:1 이상, sweep contrast 12/10) */
+  var TAGCOLOR = { rd: '#4338CA', rb: '#B8440A', ct: '#7C3AED', dd: '#0B7A44', nt: '#B0244F' };
   var STAGES = { 1: '신속통합기획 대상지 선정', 2: '신속통합기획 완료', 3: '정비구역 지정', 4: '추진위원회 승인', 5: '조합설립인가', 6: '건축심의',
     7: '사업시행인가', 8: '관리처분인가', 9: '이주', 10: '착공' };
   var SHORT = { 1: '대상지 선정', 2: '기획 완료', 3: '구역 지정', 4: '추진위', 5: '조합 설립', 6: '건축심의', 7: '사업시행', 8: '관리처분', 9: '이주', 10: '착공' };
@@ -139,7 +141,7 @@
     return out;
   }
 
-  var api = { TYPES: TYPES, COLOR: COLOR, STAGES: STAGES, SHORT: SHORT, SG: SG, PLAIN: PLAIN, esc: esc, typeName: typeName, stageGroup: stageGroup, filter: filter, sort: sort,
+  var api = { TYPES: TYPES, COLOR: COLOR, TAGCOLOR: TAGCOLOR, STAGES: STAGES, SHORT: SHORT, SG: SG, PLAIN: PLAIN, esc: esc, typeName: typeName, stageGroup: stageGroup, filter: filter, sort: sort,
     yrs: yrs, ym: ym, speed: speed, timeline: timeline, mv: mv, nbHref: nbHref, holdRows: holdRows, regName: regName, started: started };
   root.JDJ_REDEV = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

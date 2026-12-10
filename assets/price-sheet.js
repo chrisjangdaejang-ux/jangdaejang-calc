@@ -561,7 +561,7 @@
 .jps-tbl th{text-align:left;font-size:13px;color:#4E5968;font-weight:700;padding:7px 5px;border-bottom:2px solid #E5E8EB;white-space:nowrap}
 .jps-tbl td{padding:8px 5px;border-bottom:1px solid #E5E8EB;font-variant-numeric:tabular-nums}
 .jps-tbl .n{text-align:right;white-space:nowrap}
-.jps-dt{white-space:nowrap}.jps-tbl td small{color:#6B7684;font-size:12.5px;font-weight:500}
+.jps-dt{white-space:nowrap}.jps-tbl td small{color:#5F6B7A;font-size:12.5px;font-weight:500}
 @media(max-width:520px){.jps-yy{display:none}.jps-tbl table{font-size:14px}.jps-tbl th,.jps-tbl td{padding-left:4px;padding-right:4px}}
 .jps-dir{font-size:12px;color:#8A6D17;font-weight:700}
 .jps-new{display:inline-block;font-size:11px;font-weight:800;line-height:16px;padding:0 5px;border-radius:5px;background:#FDECEC;color:#C81E1E;vertical-align:1px;white-space:nowrap}
@@ -588,18 +588,18 @@
 .jhv-in{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:crosshair}
 .jhv-in svg{display:block}
 .jhv-rd{border:1px solid #E5E8EB;border-radius:12px;padding:9px 12px;margin:0 0 6px;font-variant-numeric:tabular-nums;background:#fff}
-.jhv-rd .d{font-size:12.5px;font-weight:700;color:#6B7684;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jhv-rd .d small{font-weight:500;margin-left:6px}
+.jhv-rd .d{font-size:12.5px;font-weight:700;color:#5F6B7A;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jhv-rd .d small{font-weight:500;margin-left:6px}
 .jhv-rd .t{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));column-gap:24px}
 .jhv-rd .r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;line-height:1.6;min-width:0}
 .jhv-rd .r span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3E4754}
-.jhv-rd .r b{font-weight:800;color:#191F28;white-space:nowrap}.jhv-rd .r.f b{font-weight:500;color:#6B7684}
+.jhv-rd .r b{font-weight:800;color:#191F28;white-space:nowrap}.jhv-rd .r.f b{font-weight:500;color:#5F6B7A}
 .jhv-rd i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}.jhv-rd i.o{background:transparent}
-.jhv-rd small{font-size:12px;font-weight:500;color:#8B95A1}
-.jhv-rd .g{font-size:12.5px;color:#6B7684;margin-top:2px;display:flex;justify-content:space-between;gap:10px}.jhv-rd .g span:last-child{font-weight:700;color:#4338CA;text-align:right}
-.jhv-rd .x{font-size:11.5px;color:#8B95A1;margin-top:1px}
+.jhv-rd small{font-size:12px;font-weight:500;color:#5F6B7A}
+.jhv-rd .g{font-size:12.5px;color:#5F6B7A;margin-top:2px;display:flex;justify-content:space-between;gap:10px}.jhv-rd .g span:last-child{font-weight:700;color:#4338CA;text-align:right}
+.jhv-rd .x{font-size:11.5px;color:#5F6B7A;margin-top:1px}
 .jhv-rd .d.e{font-size:14px;color:#4E5968;white-space:normal;margin:0}
 .jps-jrc{border:1px solid #F3D19C;background:#FFF8EC;border-radius:14px;padding:10px 14px;margin:10px 0;font-size:14px;line-height:1.6;color:#3E4754}
-.jps-jrc b{display:block;color:#8A5A00;font-size:15px}.jps-jrc b small{font-weight:500;color:#6B7684;font-size:12.5px}
+.jps-jrc b{display:block;color:#8A5A00;font-size:15px}.jps-jrc b small{font-weight:500;color:#5F6B7A;font-size:12.5px}
 .jps-jrc p{margin:4px 0 6px}
 .jps-jrc a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#4338CA;text-decoration:none}
 .jps-jrc.jrm{border-color:#D5DCE6;background:#F7F9FC}.jps-jrc.jrm b{color:#3E4754}
@@ -715,7 +715,7 @@
   function body(u, ix, q, g) {
     const isPrice = !!(g && g.price);
     const m = M(), months = ix.months, sm = m.bandSummary(u, months), last = m.lastDeal(u, months), few = m.isFew(u);
-    const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
+    const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#5F6B7A">비교 거래 없음</span>';
     let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.at ? m.ymLabel(sm.at) + ' 기준 (3개월 중간값)' : '';
     if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.ymLabel(last.at)} · 최근 3년 ${u[5]}건`; }
     else if (!sm.price && last) { k = '마지막 실거래'; v = m.won(last.price); d = `${m.ymLabel(last.at)} · 그 뒤 거래 없음`; }

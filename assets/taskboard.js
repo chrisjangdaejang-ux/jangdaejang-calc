@@ -22,9 +22,9 @@
 .tb-st{font-size:12.5px;font-weight:900;border-radius:8px;padding:3px 8px;white-space:nowrap}
 .tb-st.chk{background:#FFE8C2;color:#8A4B00}.tb-st.run{background:#E8F7EE;color:#0B7A3B}.tb-st.wait{background:#EEF0FB;color:#3730A3}.tb-st.done{background:#F2F4F6;color:#4E5968}
 .tb-hd b{font-size:16px;font-weight:900;line-height:1.4;word-break:keep-all;min-width:0}
-.tb-hd small{font-size:13px;color:#6B7684;margin-left:auto}
+.tb-hd small{font-size:13px;color:#5F6B7A;margin-left:auto}
 .tb-last{margin:6px 0 0;font-size:15px;line-height:1.55;color:#191F28;word-break:keep-all}
-.tb-next{margin:2px 0 0;font-size:13px;color:#6B7684}
+.tb-next{margin:2px 0 0;font-size:13px;color:#5F6B7A}
 .tb-ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .tb-ac button,.tb-ac a{font:inherit;font-size:14.5px;font-weight:800;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid #D4D1F5;background:#fff;color:#3730A3;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .tb-ac .p{background:#4338CA;border-color:#4338CA;color:#fff}
@@ -34,7 +34,7 @@
 .tb-ex{display:grid;gap:8px}
 .tb-ex button{font:inherit;font-size:15.5px;font-weight:800;min-height:52px;padding:6px 14px;border-radius:14px;border:1.5px solid #D4D1F5;background:#fff;color:#191F28;cursor:pointer;text-align:left;display:flex;align-items:center;gap:8px;word-break:keep-all}
 .tb-ex button::after{content:'맡기기';margin-left:auto;font-size:13px;color:#fff;background:#4338CA;border-radius:999px;padding:4px 10px;flex:none}
-.tb-note{font-size:13px;color:#6B7684;line-height:1.6;margin:10px 0 0}
+.tb-note{font-size:13px;color:#5F6B7A;line-height:1.6;margin:10px 0 0}
 .tb-qb{flex:0 0 100%;order:-1;display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:0 2px 8px;margin:0 -2px;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
 .tb-qb::-webkit-scrollbar{display:none}
 .tb-qb button,.tb-qb a{flex:none;font:inherit;font-size:15.5px;font-weight:800;min-height:46px;padding:0 16px;border-radius:999px;border:1.5px solid #C9C6F2;background:#F5F4FD;color:#3730A3;cursor:pointer;white-space:nowrap;scroll-snap-align:start;text-decoration:none;display:inline-flex;align-items:center}
@@ -51,7 +51,7 @@
 .tb-ho .qr svg{width:240px;height:240px;display:block}
 .tb-ho .code{font-size:34px;font-weight:900;letter-spacing:4px;font-variant-numeric:tabular-nums;color:#191F28;margin:2px 0 4px}
 .tb-ho .qr .tx{flex:1 1 200px;min-width:0}
-.tb-ho .qr .tx small{display:block;font-size:13px;color:#6B7684;line-height:1.55}
+.tb-ho .qr .tx small{display:block;font-size:13px;color:#5F6B7A;line-height:1.55}
 .tb-ho textarea{width:100%;box-sizing:border-box;min-height:70px;font:inherit;font-size:14px;border:1px solid #E5E8EB;border-radius:12px;padding:8px 10px}
 .tb-ho input.cd{font:inherit;font-size:24px;font-weight:900;letter-spacing:4px;text-transform:uppercase;width:100%;max-width:240px;box-sizing:border-box;min-height:54px;padding:0 12px;border:1.5px solid #C9C6F2;border-radius:12px}
 .tb-ho video{width:100%;max-width:320px;border-radius:12px;background:#000;display:block;margin:8px 0}

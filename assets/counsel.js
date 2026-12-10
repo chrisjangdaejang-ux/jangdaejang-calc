@@ -151,9 +151,9 @@ textarea.cs-inp{min-height:150px;resize:vertical;line-height:1.6}
 .cs-ph0{display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;color:#4338CA;background:#EEF0FF}
 .cs-near h2 small{display:block;font-size:13.5px;font-weight:500;color:var(--sub2,#4E5968);margin-top:2px}
 .cs-ans .cs-who small{font-size:13px}
-.cs-maskline{font-size:12.5px;color:#8B95A1;margin:4px 0 0}
+.cs-maskline{font-size:12.5px;color:#5F6B7A;margin:4px 0 0}
 .cs-flash{margin:6px 0 0;padding:8px 12px;border-radius:10px;background:#191F28;color:#fff;font-size:13.5px;line-height:1.5}
-.cs-chatnote{display:block;font-size:12.5px;color:#8B95A1;margin-top:4px;line-height:1.45}
+.cs-chatnote{display:block;font-size:12.5px;color:#5F6B7A;margin-top:4px;line-height:1.45}
 .cs-open{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:10px 16px;background:#E6F5EE;color:#0E7A4F;font-size:14px;font-weight:700;border-bottom:1px solid #BFE6D2}
 .cs-open button{font:inherit}
 .cs-table td.r,.cs-table th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}`;

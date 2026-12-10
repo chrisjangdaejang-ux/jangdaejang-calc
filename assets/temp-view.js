@@ -25,13 +25,13 @@
 .tmp-gauge{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0 6px}
 .tmp-gauge span{height:10px;border-radius:5px;opacity:.28}
 .tmp-gauge span.on{opacity:1;height:14px;margin-top:-2px}
-.tmp-gl{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:11.5px;color:#6B7684;text-align:center}
+.tmp-gl{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:11.5px;color:#5F6B7A;text-align:center}
 .tmp-gl b{color:#191F28}
 .tmp-card{border:1px solid #E5E8EB;border-radius:18px;padding:18px 16px;background:#fff;margin:12px 0}
 .tmp-card h2,.tmp-card h3{margin:0 0 4px;font-size:17px;font-weight:900;letter-spacing:-.2px}
 .tmp-big{font-size:28px;font-weight:900;letter-spacing:-.5px;margin:2px 0}
 .tmp-why{font-size:15px;line-height:1.6;margin:6px 0 0;color:#191F28}
-.tmp-basis{font-size:12.5px;color:#6B7684;margin:6px 0 0}
+.tmp-basis{font-size:12.5px;color:#5F6B7A;margin:6px 0 0}
 .tmp-rows{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .tmp-rows li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-radius:12px;background:#F9FAFB;font-size:14px}
 .tmp-rows li b{font-weight:900}
@@ -52,7 +52,7 @@
 .tmp-tip{font-size:13px;color:#191F28;min-height:20px;margin:4px 0 0}
 .tmp-leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#4E5968;margin:6px 0 0}
 .tmp-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-.tmp-src{font-size:12px;color:#6B7684;line-height:1.6;margin:12px 0 0}
+.tmp-src{font-size:12px;color:#5F6B7A;line-height:1.6;margin:12px 0 0}
 .tmp-bt{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 0}
 .tmp-bt th,.tmp-bt td{padding:7px 6px;border-bottom:1px solid #F0F1F3;text-align:right}
 .tmp-bt th:first-child,.tmp-bt td:first-child{text-align:left}
@@ -141,9 +141,9 @@
       <p class="tmp-basis">${esc(s.basis)}</p>
       ${cs.length ? `<h3 class="tmp-sub">온도를 정한 실거래 숫자</h3><ul class="tmp-rows">${cs.map(c => `<li><b>${esc(c.t)}${dir(c)}</b><span class="v">${esc(c.v)}</span><small>${esc(c.s)}</small></li>`).join('')}</ul>` : ''}
       ${pd.length ? `<div class="tmp-pend"><b>신고 진행 중</b><br>${pd.map(p => esc(p.t)).join('<br>')}<br><small>계약 뒤 30일 안에 신고하므로 최근 달 숫자는 계속 늘어요. 예상 범위는 지난 신고 속도로 계산한 값이에요.</small></div>` : ''}
-      ${of.length ? `<h3 class="tmp-sub">함께 보는 공식 통계·참고 <small style="font-weight:500;color:#6B7684">(온도 계산에는 넣지 않았어요)</small></h3><ul class="tmp-rows">${of.map(c => `<li><b>${esc(c.t)}</b><span class="v">${esc(c.v)}</span><small>${esc(c.s)}</small></li>`).join('')}</ul>` : ''}
+      ${of.length ? `<h3 class="tmp-sub">함께 보는 공식 통계·참고 <small style="font-weight:500;color:#5F6B7A">(온도 계산에는 넣지 않았어요)</small></h3><ul class="tmp-rows">${of.map(c => `<li><b>${esc(c.t)}</b><span class="v">${esc(c.v)}</span><small>${esc(c.s)}</small></li>`).join('')}</ul>` : ''}
       <div class="tmp-volw" hidden></div>
-      <h3 class="tmp-sub">월별 기록 <small style="font-weight:500;color:#6B7684">아파트 매매 거래 건수 · 막대 색 = 그달 온도</small></h3>
+      <h3 class="tmp-sub">월별 기록 <small style="font-weight:500;color:#5F6B7A">아파트 매매 거래 건수 · 막대 색 = 그달 온도</small></h3>
       <div class="tmp-seg" role="group" aria-label="기간 고르기"><button type="button" data-p="36" aria-pressed="false">3년</button><button type="button" data-p="120" aria-pressed="true">10년</button><button type="button" data-p="0" aria-pressed="false">전체</button></div>
       <div class="tmp-chart" id="tmpChart"><p class="tmp-basis">불러오는 중이에요</p></div>
       <p class="tmp-tip" id="tmpTip" aria-live="polite"></p>
@@ -151,7 +151,7 @@
       <p class="tmp-src">출처: ${esc(Object.values(I.src || {}).map(x => x.nm).join(' · '))}. 포털 매물 수는 쓰지 않고 공공 자료만 써요. 단계는 그 지역의 지난 기록 안에서 지금 숫자가 어디쯤인지로 정해요(구마다 기준이 달라요). 사고팔기를 권하는 정보가 아니에요.</p>
     </section>`;
     volIdx().then(X => { const w = el.querySelector('.tmp-volw'); if (!X || !w) return; const rs = X.V.rows(X.IH, X.IP, code || 'kr'); if (!rs.length) return;
-      w.innerHTML = `<h3 class="tmp-sub">단독·다가구·분양권 거래량 <small style="font-weight:500;color:#6B7684">(최근 3개월 · 온도 계산에는 넣지 않았어요)</small></h3><ul class="tmp-rows">${rs.map(c => `<li><b>${esc(c.t)}</b><span class="v">${esc(c.v)}</span><small>${esc(c.s)}</small></li>`).join('')}</ul><p class="tmp-basis">국토교통부 실거래 신고 건수 그대로(계약 해제 거래 뺌). 거래가 늘거나 줄었다는 사실이지 값이 오르거나 내린다는 뜻은 아니에요.</p>`; w.hidden = false; }).catch(() => {});
+      w.innerHTML = `<h3 class="tmp-sub">단독·다가구·분양권 거래량 <small style="font-weight:500;color:#5F6B7A">(최근 3개월 · 온도 계산에는 넣지 않았어요)</small></h3><ul class="tmp-rows">${rs.map(c => `<li><b>${esc(c.t)}</b><span class="v">${esc(c.v)}</span><small>${esc(c.s)}</small></li>`).join('')}</ul><p class="tmp-basis">국토교통부 실거래 신고 건수 그대로(계약 해제 거래 뺌). 거래가 늘거나 줄었다는 사실이지 값이 오르거나 내린다는 뜻은 아니에요.</p>`; w.hidden = false; }).catch(() => {});
     const F = await file(T.fileOf(I, code));
     const h = T.histOf(F, code);
     const box = el.querySelector('#tmpChart'), tip = el.querySelector('#tmpTip');

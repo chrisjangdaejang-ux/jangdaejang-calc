@@ -36,8 +36,8 @@
 .cm-row .v{font-size:17px;font-weight:900;word-break:keep-all;overflow-wrap:anywhere}
 .cm-row .d{font-size:13.5px;color:#4E5968;line-height:1.55;overflow-wrap:anywhere}
 .cm-row.no{background:#FAFAFB}
-.cm-row.no .v{font-size:15px;color:#6B7684}
-.cm-src{font-size:12.5px;color:#8B95A1;margin-top:2px}
+.cm-row.no .v{font-size:15px;color:#5F6B7A}
+.cm-src{font-size:12.5px;color:#5F6B7A;margin-top:2px}
 .cm-prep{border:1px dashed #D4D1F5;background:#F8FAFF;border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.7}
 .cm-prep b{color:#3730A3}
 .cm-wait{border:2px dashed #D9C27A;background:#FFFBEF;border-radius:14px;padding:12px 14px;font-size:15.5px;font-weight:800;line-height:1.6;color:#6B5310}
@@ -51,7 +51,7 @@
 .cm-score div{border:2px solid #B8942A;border-radius:14px;padding:6px 12px;text-align:center;min-width:84px}
 .cm-score b{display:block;font-size:24px;font-weight:900}
 .cm-score small{font-size:13px;color:#4E5968;font-weight:700}
-.cm-tbl td small{display:block;color:#6B7684;font-size:12.5px;line-height:1.4}
+.cm-tbl td small{display:block;color:#5F6B7A;font-size:12.5px;line-height:1.4}
 .cm-tbl td{vertical-align:top}
 .cm-tbl table{font-size:14px}
 .cm-mapl{display:inline-flex;align-items:center;min-height:32px;padding:0 8px;margin-left:4px;border:1px solid #D4D1F5;border-radius:999px;font-size:12.5px;font-weight:700;color:#4338CA;text-decoration:none}
@@ -88,7 +88,7 @@
 .cm-stats .st{padding:10px 12px}
 @media(min-width:720px){.cm-stats{grid-template-columns:repeat(4,1fr)}}
 .cm-same{color:#8A5A00;font-weight:700}td small.cm-same{display:block}
-.cm-mask{display:inline-block;font-size:12px;font-weight:700;color:#6B7684;background:#F2F4F6;border-radius:6px;padding:0 5px;margin-left:3px}
+.cm-mask{display:inline-block;font-size:12px;font-weight:700;color:#5F6B7A;background:#F2F4F6;border-radius:6px;padding:0 5px;margin-left:3px}
 .cm-est{border-style:dashed;white-space:nowrap}`;
     document.head.appendChild(st);
   }
@@ -353,7 +353,7 @@
           <div class="d">${shop.mix.slice(0, 8).map(x => `${esc(x[0])} ${x[1].toLocaleString()}곳${x[2] != null ? `(${x[2] >= 0 ? '+' : ''}${x[2].toLocaleString()})` : ''}`).join(' · ')}${shop.prev ? ` — 괄호는 ${esc(K.qLabel(shop.prev))}보다 늘거나 준 수예요.` : ' — 업종별 변화는 다음 분기 자료가 쌓이면 비교해 드려요.'}</div><div class="cm-src">출처: ${esc(src.shop || '')}</div></div>`
           : `<div class="cm-row no" style="margin-top:8px"><div class="k">영업 중인 가게 수·업종 구성</div><div class="v">확인 불가</div><div class="d">${av.shop ? '이 지역 자료가 없어요.' : '소상공인시장진흥공단 상가(상권)정보를 받는 중이에요. 이 자료는 지금 영업 중인 가게만 알려 줘서, 변화는 분기마다 쌓은 뒤부터 비교할 수 있어요.'}</div><div class="cm-src">출처: ${esc(src.shop || '')}</div></div>`))}
       ${det('임대료·빈 가게 비율·수익률', sumRone, `<div class="cm-def"><b>상가 임대료는 실거래처럼 신고되는 공개 자료가 없어요.</b> 그래서 집예보는 한국부동산원이 분기마다 표본 건물을 조사해 발표하는 지역 평균(상업용부동산 임대동향조사)을 그대로 보여 드려요. <b>공실률</b>은 비어 있는 가게·사무실 비율, <b>소득수익률</b>은 그 기간에 받은 임대 수입이 건물값의 몇 %인지, <b>투자수익률</b>은 여기에 건물값이 오르내린 만큼을 더한 수익률이에요. 부동산원은 두 수익률을 <b>분기(3개월) 값</b>으로 발표해요. 그래서 분기 값과 함께, 빠짐없는 최근 4개 분기를 더한 값을 '최근 1년'으로 보여 드려요.</div>
-        ${rone.length ? `<div class="cm-rows">${rone.map(x => `<div class="cm-row"><div class="k">${esc(x.area)} <small style="font-weight:600;color:#6B7684">(${esc(K.HOW[x.how] || '')})</small></div>
+        ${rone.length ? `<div class="cm-rows">${rone.map(x => `<div class="cm-row"><div class="k">${esc(x.area)} <small style="font-weight:600;color:#5F6B7A">(${esc(K.HOW[x.how] || '')})</small></div>
           <div class="d">${x.items.map(i => `${esc(i.label)} <b>${esc(K.roneVal(i))}</b>${i.at ? ` (${esc(i.at)})` : ''}`).join(' · ')}</div></div>`).join('')}</div>
           <p class="basis">부동산원 조사 지역(상권)은 공식 경계 자료가 없어 이름이 이 시·군·구의 동 이름과 같은 곳만 이어 보여 드려요.</p><div class="cm-src">출처: ${esc(src.rone || '')}${CX.rone_at ? ` · ${esc(CX.rone_at)} 받음` : ''}</div>`
           : `<div class="cm-row no"><div class="k">지역 임대료·공실률·투자수익률</div><div class="v">확인 불가</div><div class="d">${av.rone ? '이 시·군·구와 이름이 이어지는 부동산원 조사 지역이 없어요.' : '한국부동산원 자료 연결을 마치는 대로 지역 평균을 보여 드려요.'}</div><div class="cm-src">출처: ${esc(src.rone || '')}</div></div>`}`)}
