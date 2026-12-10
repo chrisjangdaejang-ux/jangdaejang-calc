@@ -68,6 +68,15 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/ai-live-test.yml'), 'utf8'), rs = fs.readFileSync(path.join(ROOT, 'tools/ai-live/run.js'), 'utf8'), ss = fs.readFileSync(path.join(ROOT, 'tools/ai-live/sim.js'), 'utf8');
   check('사용자 역할: OpenAI 키는 sim 실행에서만 환경 변수로 · 로그에 안 씀', /sim != '0'\) && secrets\.OPENAI_API_KEY/.test(wf) && /process\.env\.OPENAI_API_KEY/.test(rs) && !/console\.log\([^)]*\bKEY\b/.test(rs + ss));
   check('사용자 역할: 비용은 실행 상한에 합산(서버 집계 + 사용자·채점 AI)', /- test0 \+ simStat\.won >= budget/.test(rs) && /localWon \+= u\.won/.test(rs) && /localWon \+= jd\.won/.test(rs));
+  /* engine #286 흔한 짧은 질문(규칙 경로) — assets/asst-generic.js */
+  const AG = require('../assets/asst-generic.js');
+  [['빌라 시세', 'gen_villa'], ['송파구 빌라 시세', 'gen_villa'], ['오피스텔 전세', 'gen_offi'], ['마포구 토지 시세', 'gen_land'], ['단독주택 시세', 'gen_house'], ['래미안 시세', 'gen_brand'], ['세금 계산해줘', 'gen_tax'], ['내 집 마련 어떻게 해요', 'gen_buy'],
+    ['부동산 전망', 'gen_outlook'], ['금리 오르면 어떻게 돼요', 'gen_rate'], ['송파구 미래가치', 'gen_value'], ['공시가격 조회', 'gen_pubprice'], ['청약 일정', 'gen_notice'], ['재개발 구역 어디', 'gen_redev'], ['등기부등본 보는 법', 'gen_registry'], ['오피스텔 수익률', 'gen_offi_yield']]
+    .forEach(([q, k]) => check(`흔한 질문 '${q}' → ${k}`, (AG.answer(q) || {}).kind === k, AG.answer(q)));
+  ['이스턴오피스텔 시세', '반포 래미안 시세', '9억 아파트 취득세', '청약 가점 계산', '은마 시세', '빌라 사서 재개발 기다리면 입주권 나와?'].forEach(q => check(`단지·계산 질문은 이 모듈 몫 아님: ${q}`, !AG.answer(q)));
+  check('금리 1%포인트 예시: 3억 30년 4%→5% 월 약 18만 원 더', /약 18만 원 더/.test(AG.answer('금리 오르면 어떻게 돼요').card.head));
+  const gj = fs.readFileSync(path.join(ROOT, 'assets/guide.js'), 'utf8'), rj = fs.readFileSync(path.join(ROOT, 'tools/assistant-eval/run.js'), 'utf8');
+  check('화면 guide.js·시험 run.js 둘 다 뉴스 다음에 흔한 질문 모듈', /asst-generic\.js\?v=1/.test(gj) && gj.indexOf('root.JDJ_AGEN.answer') > gj.indexOf("AN.topicOf(root.JDJ_ALEAD") && /AGEN\.answer\(t\)/.test(rj) && /asst-generic\.js\?v=1/.test(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')));
   console.log(`ai-live-mass(대량 시험 실패 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();

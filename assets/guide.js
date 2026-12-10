@@ -1445,6 +1445,23 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           }
         }
       }
+      /* 흔한 짧은 질문 바로 답하기(engine #286 — '빌라 시세'·'세금 계산해줘'·'래미안 시세'·'부동산 전망'·'금리 오르면'·'공시가격 조회' 등이 '아직 제가 바로 계산하지 못해요'·엉뚱한 단지로 답하던 것, assets/asst-generic.js, 비용 0원) */
+      if (t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && t.length <= 40) {
+        if (!root.JDJ_AGEN) await script('assets/asst-generic.js?v=1');
+        const GA = root.JDJ_AGEN ? root.JDJ_AGEN.answer(t) : null;
+        if (GA && GA.card) {
+          stat('guide_topic', { k: GA.kind });
+          const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
+          bot('', { card: GA.card, links: (GA.links || []).map(abs), sid: 'topic_' + GA.kind });
+          if (GA.news) {
+            if (!root.JDJ_ANEWS) await script('assets/asst-news.js?v=2');
+            let NA = null; try { NA = root.JDJ_ANEWS ? await root.JDJ_ANEWS.answer(GA.news, newsEnv()) : null; } catch (e) { NA = null; }
+            if (NA && NA.card) bot('', { card: NA.card, links: (NA.links || []).map(abs), sid: 'topic_news' });
+          }
+          if (GA.ask) bot(GA.ask);
+          if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return;
+        }
+      }
       /* 이름으로 묻는 청약 일정(engine #239·#109, assets/asst-notice.js, 비용 0원): '서초 롯데캐슬 아트팰리스 청약 언제야?' → 청약홈 공고 날짜 그대로
          (특별공급·1순위·당첨자 발표·계약·입주 예정 + 지금 단계). 맞는 공고가 없거나 길잡이·지역 되묻기 중이면 기존 흐름 그대로 */
       if (t && qv === undefined && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && /(청약|분양|순위|특공|특별\s*공급|당첨|발표|계약|공고|접수|입주)/.test(t)) {   // '단지 이름 + 입주 일정'도 공고 카드(PR #270 교차 검증)
