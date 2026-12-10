@@ -86,6 +86,15 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   check("'대치동 학군 어때요?'(지역)는 가로채지 않음", nl === null, nl);
   check("시세 질문의 단지 이름 '초정마을하나'를 일반어로 보지 않음", !AM.generic('초정마을하나') && AM.generic('올랐나'));
 
+  /* 관리비 자료가 없는 단지 → 같은 동 단지 가운데값으로 추정(이 단지 값이 아님을 밝힘) — 코디네이터 12/10 ③ */
+  const FK = { v: 1, sd: 's00', ym: '202610', g: { 11710: [3000, 13] }, u: { '11710|가락동|913': [3000, 1359, 1641, 120, '202610', 734781, [], '헬리오시티'], '11710|가락동|100': [2600, 1, 1, 100, '202610', 10000, [], 'A'], '11710|가락동|200': [2800, 1, 1, 100, '202610', 10000, [], 'B'] } };
+  LIFE.setFetch(async u => (/kcost\/s00\.json/.test(u) ? FK : null));
+  const KE = await LIFE.answer('가락삼익맨숀 관리비 얼마예요?', { findDanji: async () => ({ pick: { code: '11710', dong: '가락동', jibun: '999', apt: '가락삼익맨숀', sd: 's00' } }), ctx: { sgg: [{ code: '11710', name: '송파구' }] } });
+  check('관리비 자료 없음 → 같은 동 3곳 가운데값(㎡당 2,800원)으로 추정 · 추정이라고 밝힘', KE && KE.est && /\(추정\)/.test(KE.card.head) && KE.card.nums.some(n => n.v === '2,800원') && /이 단지 실제 금액이 아닌 추정/.test(KE.card.ex), KE && KE.card);
+  const KG = await LIFE.answer('가락삼익맨숀 관리비 얼마예요?', { findDanji: async () => ({ pick: { code: '11710', dong: '문정동', jibun: '1', apt: '문정X', sd: 's00' } }), ctx: { sgg: [{ code: '11710', name: '송파구' }] } });
+  check('같은 동 단지가 없으면 같은 구 가운데값(5곳 이상)', KG && KG.est && KG.card.nums.some(n => /송파구 단지 13곳/.test(n.k)), KG && KG.card);
+  LIFE.setFetch(async () => null);
+
   /* ② 화면 연결 */
   const gjs = read('assets/guide.js');
   check('guide.js: 앞 문장 떼기가 실제 AI 먼저 다음·뉴스 경로 전', gjs.indexOf("stat('guide_lead'") > gjs.indexOf("stat('guide_ai1', { v: 'fb' })") && gjs.indexOf("stat('guide_lead'") < gjs.indexOf("if (!root.JDJ_ANEWS) await script('assets/asst-news.js?v=2');\n        const AN = root.JDJ_ANEWS;"));
@@ -96,6 +105,8 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   check('guide.js: 단지를 콕 집은 질문은 조건 찾기 대화보다 먼저(djFirst)', /let djFirst = false;/.test(gjs) && /if \(HQx && !djFirst &&/.test(gjs));
   check('guide.js: 면적별 시세 줄(others)', /F\.others \|\| \[\]\)\.length/.test(gjs) && /마지막 거래\)`\]\)/.test(gjs));
   check('guide.js: 학교 질문도 생활 경로로 · 가까운 역 후보 단추 · 단지 문맥(dj)', /학교\|초등\|중학교\|고등학교\|학군\|학원가\|배정/.test(gjs) && /findDanji: n => danjiOf\(n, \{ cands: 1 \}\)/.test(gjs) && /sid: 'station', dj:/.test(gjs) && /sid: 'life_' \+ LA\.topic, dj:/.test(gjs));
+  check("guide.js: 단지 카드 1년 거래 줄 — 실제 계약 금액, 한 건이면 '최근 1년 거래 1건', 같은 값이면 한 값(마지막 실거래도 실제 계약 중간값)", /function rangeNum\(R, W\)/.test(gjs) && /k: '최근 1년 거래', v: '1건'/.test(gjs) && /M\.trades\(u\)/.test(gjs) && /last\.price = med\(lm\.map/.test(gjs));
+  check("guide.js: 계산 질문 뒤 '그럼 전세는?' → 이 대화에서 마지막으로 본 단지(deal_back)", /k: 'deal_back'/.test(gjs) && /앞서 보신 \$\{d0\.apt\} 기준으로/.test(gjs));
   check('guide.js: asst-lead 미리 받기(CHAT_PRE)', /'assets\/asst-lead\.js\?v=1': 'JDJ_ALEAD'/.test(gjs));
 
   /* ③ 규칙 경로 대량 — 실제 단지 × 앞 문장 20종 × 시세·전세·월세 */

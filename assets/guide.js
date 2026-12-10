@@ -526,7 +526,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=1'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=5']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=1'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -582,6 +582,13 @@
     return c0;
   }
   function danjiCard0(F, picks) {
+    /** 최근 1년 거래 줄: 한 건이면 범위 대신 '최근 1년 거래 1건', 값이 같으면 한 값, 아니면 범위(실제 계약 금액, 건수) */
+    function rangeNum(R, W) {
+      const ym = x => x ? `${String(x).slice(0, 4)}년 ${+String(x).slice(4, 6)}월` : '';
+      if (R.one) return { k: '최근 1년 거래', v: '1건', s: `${ym(R.one.at)} ${W(R.one.amt)}` };
+      if (R.n != null) return R.lo === R.hi ? { k: `최근 1년 거래 ${R.n}건`, v: W(R.lo), s: '모두 같은 금액' } : { k: `최근 1년 거래 범위(${R.n}건)`, v: `${W(R.lo)} ~ ${W(R.hi)}`, s: '실제 계약 금액' };
+      return { k: '최근 1년 거래 범위', v: `${W(R.lo)} ~ ${W(R.hi)}`, s: `거래 있던 ${R.months}개월 기준` };
+    }
     const W = C().won;
     const ym = x => x ? `${String(x).slice(0, 4)}년 ${+String(x).slice(4, 6)}월` : '';
     const both = picks.length > 1 ? [{ k: '함께 찾은 단지', v: picks.slice(1).map(d => d.apt).join(', '), s: '나란히 비교할 수 있어요' }] : [];
@@ -589,14 +596,14 @@
       const lk = F.few ? '최근 거래' : '마지막 실거래';
       return { head: `${F.apt} ${F.band} ${lk}는 ${W(F.last.price)}이에요(${ym(F.last.at)})`,
         nums: [{ k: lk, v: W(F.last.price), s: `${ym(F.last.at)} 실거래${F.last.n > 1 ? ` ${F.last.n}건 중간값` : ''} · 최근 3개월은 거래 없음` }]
-          .concat(F.range && F.range.months ? [{ k: '최근 1년 거래 범위', v: `${W(F.range.lo)} ~ ${W(F.range.hi)}`, s: `거래 있던 ${F.range.months}개월 기준` }] : []).concat(both),
+          .concat(F.range ? [rangeNum(F.range, W)] : []).concat(both),
         ex: '최근 3개월 동안 이 평형 거래가 없어 3개월 중간값 대신 마지막 실거래 가격을 보여 드려요. 그 뒤 시세는 달라졌을 수 있어요.', asOf: `${ym(F.last.at)} 실거래 기준`,
         ref: [], src: ['molit_rt'] };
     }
     if (!F || !F.price) return { head: `${josa(picks.map(d => d.apt).join(', '), '을', '를')} 찾았어요`, nums: [{ k: '최근 3년 거래', v: `${Number(picks[0].n || 0).toLocaleString()}건`, s: '국토교통부 실거래' }], src: ['molit_rt'] };
     const at = ym(F.at);
     return { head: `${F.apt} ${F.band} 최근 실거래 시세는 ${W(F.price)}이에요`, asOf: at ? `${at}까지 3개월 실거래 중간값` : '',   // 숫자 근거(기준 월)를 카드 출처 줄에 — 작은 칸 설명(s)은 대화 카드에 안 보여서(12/9)
-      nums: [{ k: '최근 시세', v: W(F.price), s: `${at}까지 3개월 실거래 중간값` }].concat(F.range ? [{ k: '최근 1년 거래 범위', v: `${W(F.range.lo)} ~ ${W(F.range.hi)}`, s: `거래 있던 ${F.range.months}개월 기준` }] : []).concat(picks.length > 1 ? [{ k: '함께 찾은 단지', v: picks.slice(1).map(d => d.apt).join(', '), s: '나란히 비교할 수 있어요' }] : []),
+      nums: [{ k: '최근 시세', v: W(F.price), s: `${at}까지 3개월 실거래 중간값` }].concat(F.range ? [rangeNum(F.range, W)] : []).concat(picks.length > 1 ? [{ k: '함께 찾은 단지', v: picks.slice(1).map(d => d.apt).join(', '), s: '나란히 비교할 수 있어요' }] : []),
       ref: F.fv != null ? [{ k: '미래가치 점수', v: `${F.fv}점`, s: `${F.fvBase} 중 순위${F.track ? ` · 과거 성적 ${F.track.n}번 중 ${F.track.hit}번 맞음` : ''}` }] : [],
       src: ['molit_rt'] };
   }
@@ -627,6 +634,12 @@
       /* 최근 3개월 거래가 없으면(래미안대치팰리스 84㎡대 — 토지거래허가로 거래가 드문 단지) 3개월 중간값이 0이라 숫자 없이 '찾았어요'로 끝나던 것 →
          시세 창(price-sheet body)과 같게 '마지막 실거래'(그 달 실거래 중간값, M.lastDeal)를 보여 줌. 거래가 3건 미만인 평형은 '최근 거래' */
       const last = u && M.lastDeal ? M.lastDeal(u, IX.months) : null, few = !!(u && M.isFew && M.isFew(u));
+      /* 실제 계약 금액으로 맞춤(12/10 — '마지막 실거래 25억 원' 옆 '최근 1년 범위 25억 100만~25억 100만 원'처럼 평당가 환산값과 실제 금액이 섞여 보이던 것):
+         최근 12개월 실제 계약(해제 제외) → 범위·건수, 마지막 달 실제 계약 중간값 → 마지막 실거래 */
+      const TR = u && M.trades ? M.trades(u).filter(x => x.amt > 0) : [], m12 = (IX.months || []).slice(-12)[0] || '';
+      const t12 = TR.filter(x => String(x.ymd).slice(0, 6) >= String(m12)), med = a => { const x = a.slice().sort((p, q) => p - q), k = x.length; return k ? (k % 2 ? x[(k - 1) / 2] : Math.round((x[k / 2 - 1] + x[k / 2]) / 2)) : 0; };
+      const rng = t12.length ? { lo: Math.min(...t12.map(x => x.amt)), hi: Math.max(...t12.map(x => x.amt)), n: t12.length, one: t12.length === 1 ? { amt: t12[0].amt, at: String(t12[0].ymd).slice(0, 6) } : null } : null;
+      if (last && TR.length) { const lm = TR.filter(x => String(x.ymd).slice(0, 6) === String(last.at)); if (lm.length) { last.price = med(lm.map(x => x.amt)); last.n = lm.length; } }
       let f = null;
       if (M.hasScore(u)) { if (u[9] && typeof u[9] === 'object') f = u[9]; else if (opt && opt.fast) f = null; else { const us = await P.scoreUnits(d.sd).catch(() => []); const v = us.find(x => M.unitKey(x) === M.unitKey(u)); f = v && v[9] && typeof v[9] === 'object' ? M.cleanFx(v[9]) : null; } }
       /* 다른 면적대 최근 시세(대표 12/10 '면적별 숫자로 답') — 같은 단지 다른 평형의 3개월 중간값, 없으면 마지막 실거래 */
@@ -635,7 +648,7 @@
       const MH = opt && opt.fast ? null : await getJ('mh', DATA + 'model_h.json').catch(() => null), tr = R && MH ? R.vcheck(MH, sdo.name) : null;
       const ok = !!(tr && tr.ok);
       const want = opt && opt.want > 0 ? +opt.want : 0, near = !want || !u || !(u[4] > 0) || Math.abs(u[4] - want) <= 8;   // 물은 면적(34평·84㎡)이 이 단지에 없어 가장 가까운 평형으로 본 경우
-      return { apt: d.apt, band, others, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: sm && sm.range && sm.range.hi ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null,
+      return { apt: d.apt, band, others, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: rng ? rng : (sm && sm.range && sm.range.hi && !TR.length ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null),
         fv: ok && f && f.fv != null ? Math.min(99, f.fv) : null, fvBase: `${sdo.short || ''} 아파트`, track: ok ? { n: tr.n, hit: tr.hit } : null,
         n: u ? u[5] : null, hasScore: M.hasScore(u), mine: R ? R.mineUrl(d.sd, [d.code, d.dong, d.jibun || '', d.apt].join('|'), band) : BASE + 'mine/?sd=' + d.sd + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|')) };
     } catch (e) { return null; }
@@ -1315,6 +1328,15 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (FW && FW.act === 'near') { stat('guide_ctx', { k: 'near' }); await nearAnswer(FW.subj, IX); TPEND = null; if (ST && ST.done) ST = null; save(); paint(); return; }
         if (FW && FW.t) { stat('guide_ctx', { k: FW.why }); t = FW.t; }
       }
+      /* '그럼 전세는?'·'월세는요?'를 계산 질문(중개보수·취득세 등) 뒤에 물으면 바로 앞 대상이 없어 못 알아듣던 것(12/10 연속 30턴 시험) → 이 대화에서 마지막으로 본 단지로 이어 받음(오늘·2시간 안, 단지가 없으면 뒤에서 되묻기) */
+      if (t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {
+        const dl0 = /^(?:그럼|그러면|그리고|혹시)?\s*(전세|월세|반전세|매매|전셋값)\s*(?:는|은|도|가|시세|가격|값)?\s*(?:요|얼마|얼마야|얼마예요|어때|어때요|는요|은요)?\s*[?？.!~]*$/.exec(t);
+        if (dl0) {
+          let d0 = null; const now = Date.now();
+          for (let i = prev.length - 1; i >= 0; i--) { const m = prev[i]; if (!m) continue; if (m.at && now - m.at > 2 * 3600e3) break; const d = (m.cx && m.cx.dj) || m.dj; if (m.who === 'bot' && d && d.apt) { d0 = d; break; } }
+          if (d0) { const w = /월세|반전세/.test(dl0[1]) ? '월세' : /매매/.test(dl0[1]) ? '매매' : '전세'; stat('guide_ctx', { k: 'deal_back' }); bot(`앞서 보신 ${d0.apt} 기준으로 ${w} 시세를 볼게요. 다른 단지면 이름을 알려 주세요.`); t = `${d0.dong ? d0.dong + ' ' : ''}${d0.apt} ${w === '매매' ? '' : w + ' '}시세`; }
+        }
+      }
       /* [이어서 하기](^rs:줄 id): 잠시 둔 길잡이 흐름을 그대로 되살려 묻던 질문부터 다시 */
       if (qv !== undefined && /^\^rs:/.test(String(qv))) {
         const pm = LOG.find(m => m && m.id === String(qv).slice(4));
@@ -1572,7 +1594,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!root.JDJ_LIFE) await script('assets/life-view.js?v=5');
         if (!root.JDJ_STN) await script('assets/station-near.js?v=2');
         if (!root.JDJ_NEAR) await script('assets/near-core.js?v=2');
-        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=5');
+        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=6');
         if (root.JDJ_ALIFE && root.JDJ_ALIFE.topicOf(lfQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const AK = root.JDJ_ASK;

@@ -115,6 +115,18 @@
     if (topic === 'cost') {
       const K = KC(), F = await K.load(DATA(), d.sd || E.sdOf && E.sdOf(d.code));
       const o = K.unit(F, key, d.apt), area = nm.hint && nm.hint.area;
+      if (!o) {
+        /* 대안(12/10 — 자료 없는 단지도 숫자로): 같은 동 단지들의 ㎡당 관리비 가운데값, 없으면 같은 구 가운데값(5곳 이상) — '이 단지 값이 아닌 추정'으로 분명히 */
+        const pre = `${d.code}|${d.dong}|`, near = F && F.u ? Object.keys(F.u).filter(k => k.indexOf(pre) === 0).map(k => F.u[k]).filter(r => r && r[0] > 0) : [];
+        const md = a => { const x = a.slice().sort((p, q) => p - q), k = x.length; return k ? (k % 2 ? x[(k - 1) / 2] : Math.round((x[k / 2 - 1] + x[k / 2]) / 2)) : 0; };
+        const g = F && F.g && F.g[d.code], useDong = near.length >= 2, per = useDong ? md(near.map(r => r[0])) : (g && g[1] >= 5 ? g[0] : 0);
+        if (per > 0) {
+          const e = K.est({ t: per }, area), lbl = useDong ? `${d.dong} 단지 ${near.length}곳 가운데값` : `${gu} 단지 ${g[1]}곳 가운데값`;
+          const say = loose + `${d.apt} 관리비는 아직 공개 자료를 받지 못했어요. 대신 ${lbl}으로 어림하면 전용 ${e.a}㎡ 한 달 약 ${K.manWon(e.w)}이에요(㎡당 ${n0(per)}원). 이 단지 실제 금액이 아닌 추정이라 난방 방식·연식·세대수에 따라 달라요. K-apt에서 이 단지 실제 금액을 확인할 수 있어요.`;
+          return { topic, d, est: 1, say, card: { head: `${d.apt} 관리비(추정)`, ex: say, nums: [{ k: `전용 ${e.a}㎡ 한 달 어림(추정)`, v: `약 ${K.manWon(e.w)}` }, { k: `㎡당 · ${lbl}`, v: `${n0(per)}원` }], asOf: `국토교통부 K-apt 관리비 공개 · ${K.ymKo(F.ym || '')} 부과분 · 이 단지 자료 아님(주변 단지로 추정)` },
+            links: [L0, { t: 'K-apt 공동주택관리정보시스템', href: 'https://www.k-apt.go.kr', ext: 1 }] };
+        }
+      }
       if (!o) return { topic, d, card: { head: `${d.apt} 관리비`, ex: loose + `${d.apt} 관리비 자료는 아직 받지 못했어요. 국토교통부 K-apt 공개 관리비를 하루 약 160단지씩 받는 중이에요(수도권·큰 단지부터). K-apt 누리집에서 바로 확인할 수 있어요.`, nums: [] },
         links: [L0, { t: 'K-apt 공동주택관리정보시스템', href: 'https://www.k-apt.go.kr', ext: 1 }] };
       const e = K.est(o, area), c = K.cmp(o, F, gu);
