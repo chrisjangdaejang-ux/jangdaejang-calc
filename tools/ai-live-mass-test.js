@@ -84,6 +84,10 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   check("물음 없이 '네'·인사는 그대로 규칙 경로", !HY.route('네', null, { live: true, turns: [{ r: 'b', t: '계산했어요.' }] }) && !HY.route('안녕하세요', null, { live: true, turns: tb }) && !HY.route('네', null, { live: false, turns: tb }));
   check('계산 도구 질문에 이미 말한 조건 붙임(현금·연봉·무주택, 이번 말의 정정이 우선)', HY.addKnown('10억 아파트 대출 한도', '현금 4억으로 바꿔서 다시 계산해줘', { turns: tb }) === '10억 아파트 대출 한도 현금 4억 연봉 5천만 무주택');
   check('이미 q 에 있는 조건은 겹쳐 붙이지 않음', HY.addKnown('현금 4억 연봉 6천 집값', '정정', { turns: tb }) === '현금 4억 연봉 6천 집값 무주택');
+  /* 새 AI 상담 서버: 시험 토큰 끝 줄바꿈 때문에 시험 러너 요청이 거절 → 늘 구글로 전환되던 원인(12/11 진단 Actions 48618428774 — last 'net') */
+  const wsrc = fs.readFileSync(path.join(ROOT, 'worker/src/index.js'), 'utf8'), wdp = fs.readFileSync(path.join(ROOT, '.github/workflows/worker-deploy.yml'), 'utf8');
+  check('새 서버: 시험 토큰은 앞뒤 빈칸·줄바꿈 떼고 비교·동기화', /const testTok = env => String\(\(env && env\.AI_TEST_TOKEN\) \|\| ''\)\.trim\(\)/.test(wsrc) && (wsrc.match(/env\.AI_TEST_TOKEN/g) || []).length === 1);
+  check('배포: 비밀값을 넣을 때도 앞뒤 빈칸 뗌', /String\(process\.env\.AI_TEST_TOKEN\|\|""\)\.trim\(\)/.test(wdp) && /OPENAI_API_KEY:String\(process\.env\.OPENAI_API_KEY\|\|""\)\.trim\(\)/.test(wdp));
   console.log(`ai-live-mass(대량 시험 실패 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
