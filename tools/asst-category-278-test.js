@@ -17,6 +17,9 @@ const C = [
   [['최신 부동산 뉴스'], o => assert.ok(o.routes.some(x => /news/.test(x)), o.routes.join(','))],
   [['서울 부동산 뉴스 알려줘'], o => assert.match(o.text, /서울 관련/)],
   [['제주 부동산 소식 뭐 있어?'], o => assert.match(o.text, /제주를 직접 다룬 부동산 기사는 모으지 못해서/)],
+  [['빌라 3억 월세 100 수익률'], o => { assert.match(o.text, /주택 취득세 1~3%/); assert.doesNotMatch(o.text, /상가·건물 취득세/); }],
+  [['오피스텔 3억 월세 100 수익률'], o => assert.match(o.text, /오피스텔 취득세 약 4\.6%/)],
+  [['상가 8억 월세 300 수익률'], o => assert.match(o.text, /상가·건물 취득세 약 4\.6%/)],
   [['수정구 아파트 시세'], o => assert.match(o.text, /수정구/)],
 ];
 (async () => {
