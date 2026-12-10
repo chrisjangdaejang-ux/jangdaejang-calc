@@ -1491,9 +1491,13 @@
     /* 전세대출 잔액(jloan)은 보증금을 돌려받을 때 먼저 갚아요 — 쓸 돈 = 보증금 − 전세대출 + 모은 돈(engine #174 PR #281) */
     const JL = Math.min(+a.jloan || +a.side_jloan || 0, +a.dep || 0), use = (+a.dep || 0) - JL + (+a.cash || 0);
     const B = budgetCalc(a2, E, use);
-    return { head: B.P ? `${JL ? '전세대출을 갚고 남는 보증금과' : '보증금과'} 모은 돈을 합치면 ${a.region && a.region.name ? regTxt(a) + '에서' : '수도권 비규제지역 기준으로'} ${won(B.P)}까지 살 수 있어요` : '지금 조건으로는 대출 한도가 나오지 않아요',
-      nums: B.P ? [{ k: '쓸 수 있는 돈', v: won(use), s: `보증금 ${won(+a.dep)}${JL ? ` − 전세대출 ${won(JL)}` : ''} + 모은 돈 ${won(+a.cash || 0)}` }, { k: '최대 집값', v: won(B.P), s: `대출 ${won(B.n.loan.L)} 포함, 취득세·중개보수 뺀 값` }] : [],
-      warn: [dbalWarn(a2), '보증금을 돌려받는 날과 새 집 잔금일을 맞춰야 해요. 집주인과 만기일·반환일을 먼저 확인하세요.', '집을 사면 청약 무주택 기간이 끊겨요. 가점이 높다면 청약과 먼저 비교해 보세요.'].filter(Boolean),
+    /* 쓸 돈이 0원이면 '대출 한도가 안 나와요'만 말하지 않고 왜 0원인지(보증금 − 전세대출 + 모은 돈)를 보여 줘요(engine #174 PR #282) */
+    const useN = { k: '쓸 수 있는 돈', v: won(use), s: `보증금 ${won(+a.dep)}${JL ? ` − 전세대출 ${won(JL)}` : ''} + 모은 돈 ${won(+a.cash || 0)}` };
+    return { head: B.P ? `${JL ? '전세대출을 갚고 남는 보증금과' : '보증금과'} 모은 돈을 합치면 ${a.region && a.region.name ? regTxt(a) + '에서' : '수도권 비규제지역 기준으로'} ${won(B.P)}까지 살 수 있어요`
+        : use <= 0 ? `${JL ? '보증금으로 전세대출을 갚고 나면 남는 돈이 없어서' : '보증금과 모은 돈이 없어서'} 쓸 돈이 0원이에요. 대출만으로는 집을 살 수 없어서(대출은 집값의 일부까지만 나와요) 지금은 최대 집값을 계산할 수 없어요`
+        : '지금 조건으로는 대출 한도가 나오지 않아요',
+      nums: B.P ? [useN, { k: '최대 집값', v: won(B.P), s: `대출 ${won(B.n.loan.L)} 포함, 취득세·중개보수 뺀 값` }] : [useN],
+      warn: [dbalWarn(a2), use <= 0 ? '모은 돈이 생기면 그 금액을 알려 주세요. 같은 조건으로 다시 계산해요.' : '', '보증금을 돌려받는 날과 새 집 잔금일을 맞춰야 해요. 집주인과 만기일·반환일을 먼저 확인하세요.', '집을 사면 청약 무주택 기간이 끊겨요. 가점이 높다면 청약과 먼저 비교해 보세요.'].filter(Boolean),
       note: `무주택 · 연 소득 ${won(+a.income)}${a2.debt ? ` · 다른 대출 원리금 ${won(a2.debt)}/년` : ''} · ${GNAME[B.g]}`, src: ['fsc_dsr', 'loan'] };
   };
 
@@ -2170,7 +2174,7 @@
     let r; try { r = chatAnswer(c, text, D, ctx); } catch (e) { r = { ok: false }; }
     const s0 = st.a || {}, chg = k => c.a[k] != null && c.a[k] !== s0[k];
     /* 예산 고민 정정('현금 3억 중 5천은 남겨 둘 거야'·'기존 신용대출 5천 있어'·'8억짜리 집이면?') = 지금 상담에 맞는 답(engine #174 B8·B9) */
-    let fit = !!(r && r.ok && (r.recap || chg('tprice') || chg('keep') || chg('dbal') || Object.keys(c.a).some(k => k.indexOf('side_') === 0 && chg(k)) || (['income', 'debt'].some(chg) && !/(얼마|까지|될까|할까|어때|어떨|알려|궁금|가능|\?|계산|비교|추천)/.test(String(text || '').replace(/\s/g, ''))) || (chg('cash') && /(현금|가진|모은|예산|자금)/.test(String(text || '')))));   // '8억짜리 집이면?' = 예산 고민에 살 집 값을 더한 답
+    let fit = !!(r && r.ok && (r.recap || chg('tprice') || chg('keep') || chg('dbal') || (chg('jloan') && !/한도/.test(String(text || ''))) || Object.keys(c.a).some(k => k.indexOf('side_') === 0 && chg(k)) || (['income', 'debt'].some(chg) && !/(얼마|까지|될까|할까|어때|어떨|알려|궁금|가능|\?|계산|비교|추천)/.test(String(text || '').replace(/\s/g, ''))) || (chg('cash') && /(현금|가진|모은|예산|자금)/.test(String(text || '')))));   // '8억짜리 집이면?' = 예산 고민에 살 집 값을 더한 답
     if (!fit && r && r.ok && key) {
       if (c.asked.nf) fit = true;
       else {
