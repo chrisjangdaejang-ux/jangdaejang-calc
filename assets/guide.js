@@ -1022,6 +1022,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const CKx = o.ck || CK, keep = () => !o.keep || !!o.keep(), AI = () => !o.noAI && aiOn();
     chatCss(); document.body.classList.add('gchat-on');   // 대화 중에는 아래 탭 줄을 숨겨 입력창이 가려지지 않게
     let ST = null, LOG = [];
+    const AI_WAIT = 12000;   // v20 실제 AI 답을 화면이 기다리는 최대 시간(그 뒤엔 먼저 보여 준 카드·규칙 답으로 마무리)
     const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     /* 대화 기록은 이 기기에만 30일 — 지난 기록은 읽지 않고 바로 지움(개인정보처리방침 '대화 기록'과 같은 기간) */
     if (o.store) { try { const sv = o.store.load() || {}; ST = sv.st || null; LOG = Array.isArray(sv.log) ? sv.log : []; } catch (e) {} }
@@ -1301,6 +1302,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 부동산 전문가 상담(assets/asst-plan.js, 대표 12/10 13:40 '최고의 부동산 전문가', 비용 0원): 실제 AI 먼저인 기기에서는 조건만 바꾼 이어 묻기('연봉 9천이면?')만 여기서, 나머지는 실제 AI 다음 자리에서 */
       const aiFirstOn = !!(o.hybrid && o.llmFirst && !btn && o.llmFirst());
+      let aiSlow = false;   // v20 실제 AI 먼저가 AI_WAIT 안에 답하지 못함
       let planDone = false;
       const planTry = async (only) => {
         if (planDone || !t || qv !== undefined || MPEND || (HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) || !PLAN_GATE.test(t)) return false;
@@ -1354,12 +1356,48 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          실제 AI 가 연결된 기기(미리 보기 시험 코드, 또는 대표 승인 뒤 일반 공개 스위치)면 사람이 적은 문장은 언어모델이 먼저 이해하고, 숫자는 집예보 도구(규칙 상담 모듈 포함 — assets/asst-rule-tools.js)
          결과만으로 답해요(llm-gateway numGuard 숫자 검증 + 재시도 1번). 실패·한도·숫자 검증 탈락이면 아래 규칙 경로 그대로(지금과 같은 답). 단추·묻는 중인 답·조건 찾기 되묻기는 규칙 경로 */
       if (o.hybrid && o.llmFirst && t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND)) && o.llmFirst()) {
-        let H = null;
-        LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-        try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) }); } catch (e) { H = null; }
-        LOG.pop();
-        if (H && H.msgs && H.msgs.length) { stat('guide_ai1', { v: 'ok' }); H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return; }
-        stat('guide_ai1', { v: 'fb' });
+        /* v20 먼저 보여 주기(대표 12/10 18:55 — 서버 왕복 약 4.7초를 기다리는 동안 빈 화면이던 것, 화면 쪽만·비용 0원):
+           ① 보내자마자 '확인하고 있어요' 진행 표시(단계: 자료 찾는 중 → 계산 중 → 정리 중) ② 규칙 상담 모듈이 미리 계산한 확실한 숫자 카드가 있으면(assistant-hybrid preCard) 진행 표시 위에 바로
+           ③ 실제 AI 문장이 오면 그 카드 아래에 이어 붙임(카드는 한 번만) ④ AI 가 실패하거나 AI_WAIT(12초) 안에 안 오면: 카드를 보여 줬으면 카드 + 화면 링크로 마무리, 아니면 아래 규칙 경로 그대로(실패를 알리는 말 없이) */
+        let H = null, preM = null, open1 = true;
+        const ty = { who: 'bot', t: '…', typing: 1, stage: 'ai' };
+        LOG.push(ty); paint();
+        const onPre = c => {
+          if (!open1 || preM || !c) return false;
+          const k = LOG.indexOf(ty); if (k < 0) return false;
+          preM = { who: 'bot', hy: c, id: uid(), at: Date.now(), pre: 1 };
+          LOG.splice(k, 0, preM); paint(); stat('guide_ai1', { v: 'pre' }); return true;
+        };
+        try {
+          const r0 = C().classify(t, D, ctx);
+          const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
+          let tmo = 0;
+          H = await Promise.race([Promise.resolve(hp).catch(() => null), new Promise(res => { tmo = setTimeout(() => res({ fallback: 'wait' }), +o.aiWait || AI_WAIT); })]);
+          clearTimeout(tmo);
+        } catch (e) { H = null; }
+        open1 = false;
+        { const k = LOG.indexOf(ty); if (k >= 0) LOG.splice(k, 1); }
+        if (H && H.msgs && H.msgs.length) {
+          stat('guide_ai1', { v: 'ok' });
+          const ms = preM ? H.msgs.filter(m => !(m.hy && m.hy.kind === 'card' && preM.hy && m.hy.head === preM.hy.head)) : H.msgs;   // 카드는 한 번만
+          ms.forEach(m => {
+            /* 먼저 보여 준 카드와 같은 기준·근거 줄은 AI 답에서 한 번 더 쓰지 않음 */
+            if (preM && m.hy && m.hy.kind === 'ai') { const a0 = preM.hy.asOf || [], s0 = (preM.hy.src || []).map(x => x.t); m = Object.assign({}, m, { hy: Object.assign({}, m.hy, { asOf: (m.hy.asOf || []).filter(x => a0.indexOf(x) < 0), src: (m.hy.src || []).filter(x => s0.indexOf(x && x.t) < 0) }) }); }
+            LOG.push(Object.assign({ id: uid(), at: Date.now() }, m));
+          });
+          if (ST && ST.done) ST = null; TPEND = null; save();
+          if (preM && o.keepPre) { paint(true); o.keepPre(preM.id); } else paint();
+          return;
+        }
+        stat('guide_ai1', { v: H && H.fallback === 'wait' ? 'wait' : 'fb' });
+        if (H && H.fallback === 'wait') aiSlow = true;   // 12초 넘게 안 오면 아래 혼합 경로에서 서버를 한 번 더 부르지 않음(또 기다리지 않게)
+        if (preM) {
+          /* 이미 보여 준 카드(규칙 상담 모듈 계산)로 마무리 — 카드의 화면 링크·다음에 물어볼 것만 덧붙임 */
+          const c = preM.hy, lk = (c.links || []).filter(l => l && l.href).map(l => ({ t: l.t, href: /^\/[^/]/.test(l.href) && root.location ? root.location.origin + l.href : l.href }));   // '/…' 주소는 그대로(화면 href 가 사이트 앞머리를 또 붙이지 않게)
+          if (lk.length) LOG.push({ who: 'bot', id: uid(), at: Date.now(), hy: { kind: 'next', head: '이어서 보기', links: lk } });
+          if (c.next) bot(c.next);
+          if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return;
+        }
       }
       if (aiFirstOn && await planTry(null)) return;   // 실제 AI 가 답하지 못했을 때(실패·한도·숫자 검증 탈락) 전문가 상담 규칙 경로
       /* 조건으로 집 찾기가 되묻는 중('매매로 찾으세요?')이어도 분명한 새 질문(뉴스·금리, 계산 고민, 단지 이름)이면 그 되묻기를 접고 새 질문에 답(12/10 연속 30턴 시험 — 되묻기가 뒤 질문을 모두 삼키던 것) */
@@ -1643,7 +1681,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-        if (!djOnly) try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null }); } catch (e) { H = null; }
+        if (!djOnly && !aiSlow) try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null }); } catch (e) { H = null; }
         LOG.pop();
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
       }

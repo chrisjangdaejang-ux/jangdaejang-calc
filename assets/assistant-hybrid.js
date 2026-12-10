@@ -561,12 +561,31 @@
     const ks = Object.keys(got);
     return ks.length ? ks.map(k => `${k} ${got[k]}`).join(' · ').slice(0, 200) + ' (사용자가 이미 말함 — 다시 묻지 않기)' : '';
   }
+  /* ---------- v20 먼저 보여 주기(대표 12/10 18:55 '서버에서 한번 오가는데만 4.7초면 누가 답을 기다리고 있겠어?' — 화면 쪽만, 비용 0원) ----------
+     preCard: 미리 계산(preTools — 규칙 상담 모듈이 확실히 알아들은 질문, 이 기기에서 수 ms) 결과 중 숫자 줄이 있는 첫 카드 → 화면 카드(hy card) 모양.
+       실제 AI 답을 기다리는 동안 이 카드를 먼저 보여 주고(info.onPre), AI 문장은 카드 아래에 이어 붙여요. 숫자는 모두 규칙 도구 결과 그대로(지어낸 숫자 없음).
+       AI 가 실패·시간 초과면 이 카드와 카드의 화면 링크로 마무리(guide.js) — 오류 문구 없음 */
+  const PRE_TAG = { consult_topic: '먼저 계산한 것', calc_card: '먼저 계산한 것', market_lookup: '먼저 찾은 시세', presale_notice: '먼저 찾은 청약 공고', news_rates: '먼저 찾은 소식', rule_info: '먼저 찾은 안내' };
+  function preCard(pre) {
+    for (const x of pre || []) {
+      const v = x && x.r && x.r.ok && x.r.value; if (!v || !v.head) continue;
+      const nums = (Array.isArray(v.nums) ? v.nums : []).filter(n => n && n.k && n.v).slice(0, 6);
+      if (!nums.length) continue;   // 확실한 숫자 카드만(숫자 줄이 없는 안내·되묻기는 AI 답을 기다림)
+      const c = { kind: 'card', tag: PRE_TAG[x.tool] || '먼저 계산한 것', head: String(v.head).slice(0, 160), nums: nums.map(n => ({ k: String(n.k), v: String(n.v), s: n.s ? String(n.s) : '' })),
+        asOf: x.r.asOf ? [String(x.r.asOf)] : [], src: (x.r.src || []).filter(s => s && s.t).slice(0, 2), pre: x.tool };
+      if (Array.isArray(v.links) && v.links.length) c.links = v.links.slice(0, 3);
+      if (v.next) c.next = String(v.next).slice(0, 200);
+      return c;
+    }
+    return null;
+  }
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(card), prior = [];
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
     const p0 = Date.now(), pre = info.noPre ? [] : await preTools(t, info, E).catch(() => []), preMs = Date.now() - p0;   // v18 미리 계산(0원)
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
+    if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), pre, preMs }, async (name, args) => {
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today });
@@ -801,7 +820,7 @@
     + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf };
+  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, preCard, PRE_TAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

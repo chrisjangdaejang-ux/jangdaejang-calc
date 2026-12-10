@@ -69,7 +69,7 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
 
   /* ③ 실제 AI 먼저(guide.js) + q 속 숫자 근거 확인 + 숫자 검증 */
   const gjs = read('assets/guide.js');
-  check('guide.js: 실제 AI 먼저(o.llmFirst) — 규칙 경로보다 앞, 단추·묻는 중·조건 찾기 되묻기 제외, 실패하면 규칙 경로', /o\.llmFirst && t && qv === undefined && !btn && !MPEND && !\(ST && ST\.id && !ST\.done && ST\.asked\)/.test(gjs) && gjs.indexOf('o.llmFirst()') < gjs.indexOf("if (!root.JDJ_ANEWS)") && /stat\('guide_ai1', \{ v: 'fb' \}\)/.test(gjs));
+  check('guide.js: 실제 AI 먼저(o.llmFirst) — 규칙 경로보다 앞, 단추·묻는 중·조건 찾기 되묻기 제외, 실패하면 규칙 경로', /o\.llmFirst && t && qv === undefined && !btn && !MPEND && !\(ST && ST\.id && !ST\.done && ST\.asked\)/.test(gjs) && gjs.indexOf('o.llmFirst()') < gjs.indexOf("if (!root.JDJ_ANEWS)") && /stat\('guide_ai1', \{ v: (H && H\.fallback === 'wait' \? 'wait' : )?'fb' \}\)/.test(gjs));
   check('guide.js toolEnv: 규칙 상담 모듈 창구(같은 공개 자료·계산)', /async function toolEnv\(\)/.test(gjs) && /JDJ_RTOOLS\.make\(/.test(gjs) && /toolEnv, newsEnv \}/.test(gjs));
   const ah = read('assistant/index.html');
   check('내 비서 화면: HYE.rules = guide toolEnv · llmFirst 는 실제 AI 연결 + 동의(스위치 켠 뒤) 때만', /HYE\.rules = function \(\) \{ return G && G\.toolEnv/.test(ah) && /llmFirst: HY \? function \(\) \{ return !!\(HY\.live && HY\.live\(\)\) && \(HYLIVE \|\| HYPUB\)/.test(ah));

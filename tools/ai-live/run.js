@@ -7,6 +7,7 @@
      ③ 발화마다 채점(tools/ai-live/grade.js) · 연속 상담은 앞 대화 6줄을 그대로 이어서
      ④ 비용: 시작·10발화마다 서버 사용량(aiUsage)을 읽어 이번 실행 상한(--budget, 원)을 넘기 전에 멈춤. 서버는 시험 하루 상한 AI_TEST_DAY_KRW·대표·시험 예산 LLM_BUDGET_KRW 를 따로 지킴
      ⑤ 결과: out/result.json(발화별 질문·답·도구·도구 결과 요약·실패 이유) · out/summary.md(한국어) · 서버 llmEval(숫자만 — 일일 보고)
+   ⑥ v20 속도: 발화마다 첫 내용 표시 시간(first — 먼저 보여 주는 숫자 카드, 없으면 AI 답)·완료 시간(ms) · 시작 전 서버 깨우기 효과(warmProbe, AI 안 부름 — --warm=0 이면 건너뜀)
    실행(Actions 안): node tools/ai-live/run.js --site=site --set=assistant/llm-sample.json[,tools/ai-live/sets/fields-v1.json] --max=0 --start=0 --budget=3000 --out=out [--only=J01,X02] [--rotate=40]
    비밀값: 환경 변수 AI_TEST_TOKEN 만. 화면에 넣을 때 외에는 어디에도 쓰지 않음(로그·결과 파일에 없음). */
 'use strict';
@@ -47,6 +48,37 @@ function pick(items, o, today) {
   xs = xs.slice(st); if (mx > 0) xs = xs.slice(0, mx);
   return xs;
 }
+/** v20 서버 깨우기 효과 재기(비용 0원 — AI 안 부름): 새 브라우저 창(연결 없음)마다
+    ① 바로 action=llmStatus POST(차가운 상태) ② ping(GET action=ping) 뒤 1.5초 쉬고 같은 POST(깨운 상태) 를 번갈아 n번 → 중간값 차이.
+    화면은 입력창을 누를 때 ②처럼 ping 을 먼저 보냄(assistant/index.html aiWarm) */
+async function warmProbe(browser, port, api, n) {
+  const out = { cold: [], warm: [], ping: [] };
+  if (!/^https:\/\/script\.google\.com\//.test(String(api || ''))) return null;
+  for (let i = 0; i < (n || 3) * 2; i++) {
+    const cx = await browser.newContext({ serviceWorkers: 'block' }), pg = await cx.newPage();
+    try {
+      await pg.goto(`http://127.0.0.1:${port}/robots.txt`, { waitUntil: 'load', timeout: 30000 });
+      const r = await pg.evaluate(async ([u, w]) => {
+        const post = () => fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'llmStatus', dev: 'warmprobe' + Math.random().toString(36).slice(2, 12) }) }).then(x => x.text());
+        let ping = 0;
+        if (w) { const p0 = performance.now(); await fetch(u + '?action=ping', { cache: 'no-store' }).then(x => x.text()).catch(() => ''); ping = performance.now() - p0; await new Promise(z => setTimeout(z, 1500)); }
+        const t0 = performance.now(); await post().catch(() => ''); return { ms: Math.round(performance.now() - t0), ping: Math.round(ping) };
+      }, [api, i % 2 === 1]);
+      if (i % 2) { out.warm.push(r.ms); out.ping.push(r.ping); } else out.cold.push(r.ms);
+    } catch (e) { /* 한 번 실패는 건너뜀 */ }
+    await cx.close();
+  }
+  const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
+  out.coldMed = med(out.cold); out.warmMed = med(out.warm); out.pingMed = med(out.ping); out.gain = out.coldMed - out.warmMed;
+  return out;
+}
+/** 첫 내용 표시 시간·완료 시간 요약(ms) */
+function speedOf(rows) {
+  const L = rows.filter(r => r.live), q = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(b.length * p))] : 0; };
+  const first = L.map(r => r.first != null ? r.first : r.ms), done = L.map(r => r.ms);
+  return { n: L.length, firstP50: q(first, 0.5), firstP90: q(first, 0.9), doneP50: q(done, 0.5), doneP90: q(done, 0.9), preCardN: L.filter(r => r.preCard).length, over12: L.filter(r => r.ms > 12000).length,
+    in1s: L.length ? Math.round(first.filter(v => v <= 1000).length / L.length * 1000) / 10 : 0 };
+}
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
 /** 도구 결과를 결과 파일에 넣을 만큼만(1,500자) */
 function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: JSON.stringify(x.r || null).slice(0, 1500) })); }
@@ -85,6 +117,7 @@ async function main() {
     usage0 = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => null);
     if (usage0 && usage0.ok) meta.server = usage0.v || meta.server;
     const test0 = usage0 && usage0.ok ? Number(usage0.test.total.won) || 0 : null;
+    if (o.warm !== '0') { const api = await page.evaluate(() => (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '').catch(() => ''); meta.warm = await warmProbe(browser, port, api, 3).catch(() => null); if (meta.warm) console.log(`서버 깨우기 효과: 차가운 요청 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms`); }
     let hist = [], prevUser = [], card = [], localWon = 0;
     for (let k = 0; k < turns.length; k++) {
       const x = turns[k];
@@ -99,16 +132,18 @@ async function main() {
       try { ans = await Promise.race([page.evaluate(([t, h]) => window.JDJ_ASST_TEST.ask(t, h), [x.t, hist.slice(-6)]), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 120000))]); }
       catch (e) { ans = { live: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'error' }; }
       ans.ms = Date.now() - t0; localWon += +ans.won || 0;
+      const first = ans.first != null && ans.preCard ? Math.min(ans.ms, +ans.first || 0) : ans.ms;   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
       const g = G.grade(x, ans, { prevUser, card, today });
       rows.push({ sid: x.sid, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
         tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
-        rounds: +ans.rounds || 0, pre: +ans.pre || 0, lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
-      console.log(`${k + 1}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
+        rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
+      console.log(`${k + 1}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
       hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) hist.push({ r: 'b', t: String(ans.text).slice(0, 300) });
       if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = 'server:' + ans.why; break; }
     }
   } catch (e) { if (!stop) stop = 'error:' + String(e && e.message || e).slice(0, 60); }
   const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
+  meta.speed = speedOf(rows);
   let usage = null;
   try {
     usageN = await page.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.usage()).catch(() => usageN);
@@ -122,5 +157,5 @@ async function main() {
   await browser.close(); srv.close();
   if (/^notlive|^error/.test(stop) && !rows.length) process.exitCode = 1;
 }
-module.exports = { args, loadSets, pick, serve, resBrief };
+module.exports = { args, loadSets, pick, serve, resBrief, warmProbe, speedOf };
 if (require.main === module) main().catch(e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
