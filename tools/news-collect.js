@@ -263,6 +263,24 @@ async function fetchAll(qs) {
   }
   return raw;
 }
+/* ---------- 30일 기록(대표 12/10 13:40 '부동산 뉴스 내용도 전부 파악' — 내 비서 '요즘 시장 어때?'·'오늘의 흐름'·30일 흐름, assets/asst-plan.js) ----------
+   6시간마다 고른 이슈(제목·언론사·링크·날짜·종류·지역·다룬 언론사 수만 — 기사 문장은 싣지 않음)를 직전 news.json 의 hist 에 쌓고 30일 지난 것은 지워요.
+   같은 이슈(id 또는 같은 정리 제목)는 한 줄 — 다룬 언론사 수가 더 많은 쪽, 처음 본 날(d)은 더 이른 쪽. 최대 HIST_MAX 줄(언론사 수 많은 순으로 남김) */
+const HIST_DAYS = 30, HIST_MAX = 300;
+function mergeHist(prev, items, todayIso) {
+  const lim = new Date(Date.parse(todayIso + 'T00:00:00Z') - HIST_DAYS * 864e5).toISOString().slice(0, 10);
+  const key = x => norm(x.t).replace(/\s+/g, '');
+  const byId = new Map(), byT = new Map(), out = [];
+  const put = x => {
+    if (!x || !x.t || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.d || '')) || x.d < lim || x.d > todayIso) return;
+    const r = { id: x.id || '', t: String(x.t).slice(0, 120), src: x.src || '', u: /^https:\/\//.test(String(x.u || '')) ? x.u : '', d: x.d, k: x.k || '', rg: x.rg || '', n: +x.n || 1 };
+    const o = (r.id && byId.get(r.id)) || byT.get(key(r));
+    if (o) { if (r.n > o.n) Object.assign(o, { t: r.t, src: r.src, u: r.u || o.u, n: r.n, k: r.k || o.k, rg: r.rg || o.rg }); if (r.d < o.d) o.d = r.d; return; }
+    out.push(r); if (r.id) byId.set(r.id, r); byT.set(key(r), r);
+  };
+  (Array.isArray(prev) ? prev : []).forEach(put); (Array.isArray(items) ? items : []).forEach(put);
+  return out.sort((a, b) => b.n - a.n || String(b.d).localeCompare(String(a.d))).slice(0, HIST_MAX).sort((a, b) => String(b.d).localeCompare(String(a.d)) || b.n - a.n);
+}
 async function main() {
   const arg = k => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); if (a) return a.slice(k.length + 3); const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : ''; };
   const out = arg('out') || 'data/news.json', nowMs = arg('now') ? Date.parse(arg('now')) : Date.now();
@@ -278,12 +296,14 @@ async function main() {
   N.items.forEach((x, i) => console.log(`[news] ${i + 1}. [${x.k}${x.rg ? '·' + x.rg : ''}] 언론사 ${x.n}곳 · ${x.d} · ${x.t}`));
   if (N.items.length < 3) {
     /* 뉴스가 안 모이면 직전 뉴스는 그대로 두되(지난 소식은 화면이 날짜로 걸러요) 거래 모음은 새로 */
-    if (prev && Array.isArray(prev.items) && (N.deals.length || N.wk)) { fs.writeFileSync(out, JSON.stringify(Object.assign({}, prev, { deals: N.deals, wk: N.wk || prev.wk || null }))); console.log('[news] 뉴스 3개 미만 — 뉴스는 직전 그대로, 거래만 새로'); }
+    if (prev && Array.isArray(prev.items) && (N.deals.length || N.wk)) { fs.writeFileSync(out, JSON.stringify(Object.assign({}, prev, { deals: N.deals, wk: N.wk || prev.wk || null, hist: mergeHist(prev.hist, prev.items, kstIso(nowMs)) }))); console.log('[news] 뉴스 3개 미만 — 뉴스는 직전 그대로, 거래만 새로'); }
     else console.log('[news] 이슈가 3개보다 적어요 — 직전 파일 그대로 둠');
     process.exitCode = 2; return;
   }
+  N.hist = mergeHist(prev && prev.hist, N.items.concat(prev && Array.isArray(prev.items) ? prev.items : []), kstIso(nowMs));
+  console.log(`[news] 30일 기록 ${N.hist.length}줄`);
   fs.writeFileSync(out, JSON.stringify(N));
   console.log('[news] 씀: ' + out);
 }
-module.exports = { BIG, BIG_H, isForeign, isOff, RE_OFF, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
+module.exports = { mergeHist, HIST_DAYS, HIST_MAX, BIG, BIG_H, isForeign, isOff, RE_OFF, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
 if (require.main === module) main().catch(e => { console.log('[news] 멈춤: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });

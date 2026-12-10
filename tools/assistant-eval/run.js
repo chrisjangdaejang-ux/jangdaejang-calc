@@ -111,6 +111,14 @@ const CARDE = (() => { try {
 const RT = require('../../assets/asst-rule-tools.js'), ANEWS = require('../../assets/asst-news.js');
 const NEWSF = (() => { try { return JSON.parse(read('tools/fixtures/asst-news.json')); } catch (e) { return null; } })();
 const NOTF = (() => { try { return JSON.parse(read('tools/fixtures/asst-notice/notices.json')); } catch (e) { return null; } })();
+/* 부동산 전문가 상담(assets/asst-plan.js): 화면 guide.js planEnv 와 같은 창구를 시험 자료로 */
+const APLAN = (() => { try { return require('../../assets/asst-plan.js'); } catch (e) { return null; } })();
+const APLAN_GATE = /(어디|얼마|살\s*수|대출|변동|고정|주기|혼합|보금자리|디딤돌|신생아|경계|문턱|월세|전세|시장|흐름|분위기|소문|던데|맞아|억|이면|면\?|맞벌이|신혼|생애)/;   // 화면 guide.js PLAN_GATE 와 같음
+const PLANF = (() => { try { return JSON.parse(read('tools/fixtures/asst-plan.json')); } catch (e) { return null; } })();
+const BJD = (() => { try { return JSON.parse(read('assets/bjd.json')); } catch (e) { return null; } })();
+function planEnvEval() {
+  return { today: '2026-12-10', ctx, market: async () => NEWSF && NEWSF.market, news: async () => NEWSF && NEWSF.news, policy: async () => PLANF && PLANF.policy, rentIndex: async () => PLANF && PLANF.rentIndex, bjd: async () => BJD };
+}
 function rulesOf(today) {
   return RT.make({ G, D, ctx, today: today || TODAY, dataAt: FX.cut, mkt: MKE, notices: async () => NOTF, rentE: RENTE,
     life: { G, ctx, A: AC, findDanji: envOf().findDanji }, stn: STNE, hq: HQE, calcEnv: async () => envOf(),
@@ -135,6 +143,23 @@ async function converse(texts, E, cardLog) {
     /* ⓪-p 후보 되묻기 뒤 이어 묻기(화면 guide.js 와 같은 자리): '그럼 전세는?' → 그 후보들을 전세 시세 단추로 다시 */
     { const PF = ACTX.pickFollow ? ACTX.pickFollow(t, rec.log.slice(0, -1)) : null;
       if (PF) { rec.routes.push('ctx_pick'); if (!rec.route) rec.route = 'ctx_pick'; push(PF.ask.t + ' ' + PF.ask.quick.map(q => q[1]).join(' · ') + ' ' + PF.ask.why); rec.asks.push('danji'); rec.askN++; rec.quick++; bm({ t: PF.ask.t, quick: PF.ask.quick }); continue; } }
+    /* ⓪-p2 부동산 전문가 상담(화면 guide.js planTry 와 같은 자리·같은 조건 — 후보 되묻기 다음, 이어 묻기 전): assets/asst-plan.js — 내 집 마련 플래너·금리 유형·경계선·소문·월세 vs 매수·시장 흐름
+       자료: tools/fixtures/asst-news.json(금리·뉴스) + tools/fixtures/asst-plan.json(공개 policy.json·rent/index.json 일부) + assets/bjd.json */
+    if (APLAN && !rec.mkPend && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && APLAN_GATE.test(t)) {
+      const k = APLAN.topicOf(t, rec.log.slice(0, -1)), gAsk = !!(ST && !ST.done && ST.asked);
+      if (k && !(gAsk && ['rumor', 'flow', 'jwhy', 'rtype', 'lease', 'plan'].indexOf(k) < 0)) {
+        const PA = await APLAN.turn(t, rec.log.slice(0, -1), planEnvEval()).catch(() => null);
+        if (PA && PA.msgs && PA.msgs.length) {
+          if (gAsk) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); }
+          rec.routes.push('plan_' + PA.kind); if (!rec.route) rec.route = 'plan_' + PA.kind; rec.tools.push('plan_' + PA.kind);
+          PA.msgs.forEach(m => {
+            if (m.card) { push(textOf({ head: m.card.head, nums: m.card.nums, ex: m.card.ex }).join(' ') + (m.card.ex2 || []).map(r => ' ' + r.join(' ')).join('')); if (m.card.asOf) { push(m.card.asOf); rec.asOf++; } rec.src++; rec.cards++; (m.links || []).forEach(l => rec.links.push(l.href)); bm({ card: { head: m.card.head }, pl: m.pl }); }
+            else { push(m.t + (m.why ? ' ' + m.why : '')); if ((m.quick || []).length) { rec.quick++; push(m.quick.map(x => x[1]).join(' · ')); } bm({ t: m.t, quick: m.quick }); }
+          });
+          ST = null; rec.tp = null; continue;
+        }
+      }
+    }
     if (!rec.mkPend && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp))) {
       let FW = ACTX.follow(t, rec.log.slice(0, -1));
       if (FW && ST && !ST.done && ST.asked && ['holdtax', 'deal'].indexOf(FW.why) < 0 && !(FW.why === 'money' && /^(그럼|그러면)?\s*(취득세|세금)/.test(t))) FW = null;   // 화면과 같게 — 길잡이가 묻는 중이면 새 주제 말만

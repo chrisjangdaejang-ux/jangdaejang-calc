@@ -494,6 +494,18 @@
   function newsEnv() {
     return { today: todayKst(), news: () => getJ('news', DATA + 'news.json'), market: () => getJ('bmkt', DATA + 'brief/market.json'), loanRates: () => getJ('lrates', DATA + 'loan_rates.json') };
   }
+  /** 부동산 전문가 상담(assets/asst-plan.js — 내 집 마련 플래너·금리 유형·경계선·소문 확인·월세 vs 매수·시장 흐름, 대표 12/10 13:40) 자료 창구 — 공개 자료만 */
+  function planEnv(ctx) {
+    return { today: todayKst(), ctx, market: () => getJ('bmkt', DATA + 'brief/market.json'), news: () => getJ('news', DATA + 'news.json'), policy: () => getJ('policyj', DATA + 'policy.json'),
+      rentIndex: () => getJ('rentix', DATA + 'rent/index.json'), bjd: () => getJ('bjd', BASE + 'assets/bjd.json?v=1') };
+  }
+  const PLAN_GATE = /(어디|얼마|살\s*수|대출|변동|고정|주기|혼합|보금자리|디딤돌|신생아|경계|문턱|월세|전세|시장|흐름|분위기|소문|던데|맞아|억|이면|면\?|맞벌이|신혼|생애)/;
+  async function planLoad() {
+    const need = [['JDJ_REG', 'assets/reg-zones.js?v=2'], ['JDJ_LOAN_RULES', 'assets/loan-rules.js?v=4'], ['JDJ_TAX', 'tax/tax-engine.js?v=5'], ['JDJ_LOAN', 'assets/loan-core.js?v=6'], ['JDJ_TAX_CHANGES', 'tax/changes-data.js?v=1'],
+      ['JDJ_PKB', 'assets/policy-kb.js?v=1'], ['JDJ_PLAN', 'assets/plan-core.js?v=1'], ['JDJ_AMKT', 'assets/asst-market.js?v=8'], ['JDJ_APLAN', 'assets/asst-plan.js?v=1']];
+    for (const x of need) if (!root[x[0]]) await script(x[1]);   // 순서대로(규칙 → 계산 → 상담)
+    return root.JDJ_APLAN || null;
+  }
   /** 실제 AI 도구용 규칙 상담 모듈 창구(assets/asst-rule-tools.js make — 대표 12/10 10:41 ①): 규칙 경로와 같은 자료·같은 계산. 처음 부를 때 한 번 만들고 기억 */
   let TOOLR = null;
   async function toolEnv() {
@@ -1218,6 +1230,25 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const PF = root.JDJ_ACTX.pickFollow(t, prev);
         if (PF) { stat('guide_ctx', { k: 'pick' }); bot(PF.ask.t, { why: PF.ask.why, quick: PF.ask.quick }); save(); paint(); return; }
       }
+      /* 부동산 전문가 상담(assets/asst-plan.js, 대표 12/10 13:40 '최고의 부동산 전문가', 비용 0원): 실제 AI 먼저인 기기에서는 조건만 바꾼 이어 묻기('연봉 9천이면?')만 여기서, 나머지는 실제 AI 다음 자리에서 */
+      const aiFirstOn = !!(o.hybrid && o.llmFirst && !btn && o.llmFirst());
+      let planDone = false;
+      const planTry = async (only) => {
+        if (planDone || !t || qv !== undefined || MPEND || (HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) || !PLAN_GATE.test(t)) return false;
+        const AP = await planLoad(); if (!AP) return false;
+        const k = AP.topicOf(t, prev); if (!k || (only && k !== only)) return false;
+        const gAsk = !!(ST && ST.id && !ST.done && ST.asked);
+        if (gAsk && ['rumor', 'flow', 'jwhy', 'rtype', 'lease', 'plan'].indexOf(k) < 0) return false;   // 길잡이가 묻는 중이면 그 답('9억짜리')이 먼저 — 새 주제 질문만
+        LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+        let PA = null; try { PA = await AP.turn(t, prev, planEnv(ctx)); } catch (e) { PA = null; } LOG.pop();
+        if (!PA || !PA.msgs || !PA.msgs.length) return false;
+        planDone = true; stat('guide_topic', { k: 'plan_' + PA.kind });
+        if (gAsk) bot(`아까 ${C().shortT ? C().shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`);
+        const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
+        PA.msgs.forEach(m => { if (m.card) bot('', { card: m.card, links: (m.links || []).map(abs), sid: m.sid || 'topic_plan', pl: m.pl }); else bot(m.t, { why: m.why || undefined, quick: m.quick && m.quick.length ? m.quick : null }); });
+        ST = null; TPEND = null; save(); paint(); return true;
+      };
+      if (await planTry(aiFirstOn ? 'follow' : null)) return;
       if (t && qv === undefined && !MPEND && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND))) {
         const asking = !!(ST && ST.id && !ST.done && ST.asked);   // 길잡이가 묻는 중이면 '종부세는?'·'전세는?'(새 주제 말)만 — 숫자 답처럼 보이는 말('59는?')은 길잡이 답으로
         let FW = root.JDJ_ACTX ? root.JDJ_ACTX.follow(t, prev) : null;
@@ -1249,6 +1280,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (H && H.msgs && H.msgs.length) { stat('guide_ai1', { v: 'ok' }); H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return; }
         stat('guide_ai1', { v: 'fb' });
       }
+      if (aiFirstOn && await planTry(null)) return;   // 실제 AI 가 답하지 못했을 때(실패·한도·숫자 검증 탈락) 전문가 상담 규칙 경로
       /* 오늘 부동산 뉴스·금리·오늘 거래(대표 12/10 실기기 P0 — '오늘 부동산 가장 중요한 뉴스는 뭐야?'에 메뉴 카드만 나오던 것, assets/asst-news.js, 비용 0원): 공개 news.json·brief/market.json·loan_rates.json 그대로 */
       if (t && qv === undefined && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && /(뉴스|소식|이슈|헤드라인|기사|화제|금리|금통위|신고가)/.test(t)) {
         if (!root.JDJ_ANEWS) await script('assets/asst-news.js?v=2');
