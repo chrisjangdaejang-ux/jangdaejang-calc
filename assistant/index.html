@@ -884,6 +884,8 @@ html body.gchat-on .jtab{display:flex!important}
      날짜 지난 원고·다른 id·글자가 바뀐 원고는 보이지 않아요. 보인 뒤 서버에 '이 기기가 실제로 보여 준 원고 id·해시'를 한 번 남겨요(다음 날 아침 점검: 원고·발송·표시 일치) */
   function omShown(cfg) {
     try {
+      var rendered = morningTarget('om:' + cfg.id);
+      if (!rendered || !rendered.querySelector('.gb.om')) return;
       var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
       if (!p || !/^[a-f0-9]{32}$/.test(String(p.id || '')) || !/^https:\/\/script\.google\.com\//.test(api)) return;
       fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestShown', id: String(p.id), mid: cfg.id, msha: cfg.sha256 }) }).catch(function () {});
