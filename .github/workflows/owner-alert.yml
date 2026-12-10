@@ -1,0 +1,28 @@
+name: 운영 알림 보내기
+# v101 대표 2026-12-10 13:23 — 예산·지인 베타 상한을 미리 대표 휴대폰('집예보 비서 · 운영 알림')으로. 서버가 GH_WATCH_TOKEN 으로 깨움(10분에 한 번).
+# 글은 보내지 않고 빈 신호만 — 대표 기기가 서버에서 직접 받아 보여 줌. 메일은 서버가 따로 보냄.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: owner-alert
+  cancel-in-progress: false
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --ignore-scripts --no-save web-push@3.6.7
+      - run: node tools/owner-alert-push.js
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
