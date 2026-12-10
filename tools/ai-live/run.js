@@ -102,49 +102,76 @@ async function main() {
   const { srv, port } = await serve(site);
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
-  const dev = ('ailive' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
   /* 서버 고르기(대표 12/10 19:08 ⑧ — 기존 구글 ↔ 새 Workers 를 같은 세트로 비교): --ep=gas|worker(비우면 config AI_ENDPOINT) · --wk=새 서버 주소(비우면 config AI_WORKER_URL) */
   const EP = /^(gas|worker)$/.test(o.ep || '') ? o.ep : '', WK = /^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/.test(o.wk || '') ? o.wk : '';
   meta.ep = EP || 'config'; if (WK) meta.wk = WK;
-  await ctx.addInitScript(([tok, dv, ep, wk]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); if (ep) localStorage.setItem('jdj_ai_ep', ep); if (wk) localStorage.setItem('jdj_ai_wk', wk); } catch (e) {} }, [TOKEN, dev, EP, WK]);
-  const page = await ctx.newPage();
-  const errs = []; page.on('pageerror', e => errs.push(String(e && e.message || e).slice(0, 200)));
-  const rows = []; let stop = '', usage0 = null, usageN = null;
+  /* 대량 시험(대표 12/10 20:13 '수천 가지 질문'): 대화(같은 항목의 연속 발화) 단위로 여러 시험 기기(브라우저 창·기기 번호 따로)에 나눠 동시에 물음.
+     --par=N(최대 10) · 비우면 발화 120개 이상일 때 자동(발화 80개당 1대, 최대 8대) — 매일 순환 40항목은 1대 그대로.
+     --mins=분: 이 시간이 지나면 새 대화를 시작하지 않고 결과를 저장(Actions 90분 제한 안에서 끝나게, 기본 75분) */
+  const convs = []; turns.forEach(x => { if (x.first || !convs.length) convs.push([]); convs[convs.length - 1].push(x); });
+  const PAR = Math.max(1, Math.min(10, +o.par || (turns.length >= 120 ? Math.min(8, Math.ceil(turns.length / 80)) : 1), convs.length || 1));
+  const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
+  meta.par = PAR;
+  const errs = [], rows = []; let stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
+  async function mkPage() {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+    const dev = ('ailive' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
+    await ctx.addInitScript(([tok, dv, ep, wk]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); if (ep) localStorage.setItem('jdj_ai_ep', ep); if (wk) localStorage.setItem('jdj_ai_wk', wk); } catch (e) {} }, [TOKEN, dev, EP, WK]);
+    const pg = await ctx.newPage();
+    pg.on('pageerror', e => errs.push(String(e && e.message || e).slice(0, 200)));
+    await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load', timeout: 60000 });
+    await pg.waitForFunction(() => !!window.JDJ_ASST_TEST, null, { timeout: 30000 });
+    const st = await pg.evaluate(() => window.JDJ_ASST_TEST.status());
+    if (!st || !st.ok || !st.live) throw new Error('notlive:' + String(st && st.why || 'none'));
+    return pg;
+  }
+  /** 서버 집계로 이번 실행 비용 확인(10발화마다 — 여러 대가 동시에 불러도 한 번만) */
+  async function budgetCheck() {
+    if (test0 == null || checking) return; checking = true;
+    try { usageN = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => usageN); if (usageN && usageN.ok && (Number(usageN.test.total.won) || 0) - test0 >= budget) stop = stop || 'budget'; } finally { checking = false; }
+  }
+  async function worker(pg) {
+    while (!stop) {
+      if (Date.now() > T_END) { stop = stop || 'time'; break; }
+      const ci = nextConv++; if (ci >= convs.length) break;
+      let hist = [], prevUser = [], card = [];
+      for (const x of convs[ci]) {
+        if (stop) break;
+        if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; card = hist.map(h => h.t); }
+        if (localWon >= budget) { stop = stop || 'budget'; break; }
+        const t0 = Date.now();
+        let ans;
+        let tmo = null;
+        try { ans = await Promise.race([pg.evaluate(([t, h]) => window.JDJ_ASST_TEST.ask(t, h), [x.t, hist.slice(-6)]), new Promise((_, rj) => { tmo = setTimeout(() => rj(new Error('timeout')), 120000); })]); }
+        catch (e) { ans = { live: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'error' }; }
+        finally { clearTimeout(tmo); }
+        ans.ms = Date.now() - t0; localWon += +ans.won || 0;
+        const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
+        const g = G.grade(x, ans, { prevUser, card, today });
+        rows.push({ ci, sid: x.sid, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
+          tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
+          rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
+        done++;
+        console.log(`${done}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
+        hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) hist.push({ r: 'b', t: String(ans.text).slice(0, 300) });
+        if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = stop || 'server:' + ans.why; break; }
+        if (done % 10 === 0) await budgetCheck();
+      }
+    }
+  }
   try {
-    await page.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load', timeout: 60000 });
-    await page.waitForFunction(() => !!window.JDJ_ASST_TEST, null, { timeout: 30000 });
-    const st = await page.evaluate(() => window.JDJ_ASST_TEST.status());
-    meta.server = st && st.ok ? (st.live ? '연결됨' : '키 없음') : String(st && st.why || '응답 없음');
-    if (!st || !st.ok || !st.live) { stop = 'notlive:' + String(st && st.why || 'none'); throw new Error(stop); }
+    try { page = await mkPage(); meta.server = '연결됨'; }
+    catch (e) { const m = /^notlive:(.*)$/.exec(String(e && e.message || '')); meta.server = m ? m[1] : '응답 없음'; stop = m ? 'notlive:' + m[1] : 'error:' + String(e && e.message || e).slice(0, 60); throw e; }
     usage0 = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => null);
     if (usage0 && usage0.ok) meta.server = usage0.v || meta.server;
-    const test0 = usage0 && usage0.ok ? Number(usage0.test.total.won) || 0 : null;
+    test0 = usage0 && usage0.ok ? Number(usage0.test.total.won) || 0 : null;
     if (o.warm !== '0') { const api = await page.evaluate(() => (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '').catch(() => ''); meta.warm = await warmProbe(browser, port, api, 3).catch(() => null); if (meta.warm) console.log(`서버 깨우기 효과: 차가운 요청 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms`); }
-    let hist = [], prevUser = [], card = [], localWon = 0;
-    for (let k = 0; k < turns.length; k++) {
-      const x = turns[k];
-      if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; card = hist.map(h => h.t); }
-      if (k && k % 10 === 0 && test0 != null) {   // 서버 집계로 이번 실행 비용 확인
-        usageN = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => null);
-        if (usageN && usageN.ok && (Number(usageN.test.total.won) || 0) - test0 >= budget) { stop = 'budget'; break; }
-      }
-      if (localWon >= budget) { stop = 'budget'; break; }
-      const t0 = Date.now();
-      let ans;
-      try { ans = await Promise.race([page.evaluate(([t, h]) => window.JDJ_ASST_TEST.ask(t, h), [x.t, hist.slice(-6)]), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 120000))]); }
-      catch (e) { ans = { live: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'error' }; }
-      ans.ms = Date.now() - t0; localWon += +ans.won || 0;
-      const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
-      const g = G.grade(x, ans, { prevUser, card, today });
-      rows.push({ sid: x.sid, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
-        tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
-        rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
-      console.log(`${k + 1}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
-      hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) hist.push({ r: 'b', t: String(ans.text).slice(0, 300) });
-      if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = 'server:' + ans.why; break; }
-    }
+    const pages = [page];
+    for (let i = 1; i < PAR; i++) { try { pages.push(await mkPage()); } catch (e) { console.log('시험 기기 추가 실패: ' + String(e && e.message || e).slice(0, 80)); } }
+    if (PAR > 1) console.log(`동시 시험 기기 ${pages.length}대 · 대화 ${convs.length}개 · 발화 ${turns.length}개`);
+    await Promise.all(pages.map(worker));
   } catch (e) { if (!stop) stop = 'error:' + String(e && e.message || e).slice(0, 60); }
+  rows.sort((a, b) => a.ci - b.ci || a.i - b.i); rows.forEach(r => { delete r.ci; });
   const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
   meta.speed = speedOf(rows);
   /* 새 AI 상담 서버 실시간 답: 첫 AI 글자 시간(lat.firstAi — 구글 서버는 다 만든 뒤 한 번에라 값 없음) · 어느 서버가 답했나(wk·gas·gas-fb) */
@@ -154,9 +181,9 @@ async function main() {
     sum.via = {}; rows.forEach(r => { const v = (r.lat && r.lat.via) || 'none'; sum.via[v] = (sum.via[v] || 0) + 1; }); }
   let usage = null;
   try {
-    usageN = await page.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.usage()).catch(() => usageN);
+    if (page) usageN = await page.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.usage()).catch(() => usageN);
     if (usageN && usageN.ok) usage = { today: usageN.test.today.won, left: usageN.main.left, pct: usageN.main.pct, next7: usageN.main.next7, run: usage0 && usage0.ok ? Math.round((usageN.test.total.won - usage0.test.total.won) * 10) / 10 : null };
-    if (rows.length) await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
+    if (rows.length && page) await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
   } catch (e) {}
   if (usage && usage.run != null) sum.wonServer = usage.run;
   meta.stopDetail = stop; meta.pageErrors = errs.slice(0, 10);
