@@ -201,6 +201,15 @@ for (const P of [60000, 100000, 150000, 200000, 300000]) for (const g of ['reg',
     eq('갈아타기(판 돈 정산)', `${sale}/${acq}/${y}년/${houses}주택 순현금`, Math.round(r.net * 100) / 100, Math.round((sale - 20000 - cg - O.broker('house', 'sale', sale).fee * 1.1) * 100) / 100);
   } }
 
+/* 갈아타기 필요경비 추정 — 산 날 기준 세율·중개보수(2014~2019 1·2·3%, 2015.4.14~2021.10.18 요율) */
+{ const SW = require('../switch/switch-core.js');
+  const hist = (P, d) => { const r = d >= '2020-01-01' ? O.houseStdRate(P * 1e4) : P <= 60000 ? 0.01 : P <= 90000 ? 0.02 : 0.03;
+    const T2 = d >= '2021-10-19' ? null : d >= '2015-04-14' ? [[5000, 0.006, 25], [20000, 0.005, 80], [60000, 0.004], [90000, 0.005], [Infinity, 0.009]] : [[5000, 0.006, 25], [20000, 0.005, 80], [60000, 0.004], [Infinity, 0.009]];
+    let fee; if (!T2) fee = O.broker('house', 'sale', P).fee; else for (const [lim, rr, cap] of T2) if (P < lim) { fee = cap ? Math.min(P * rr, cap) : P * rr; break; }
+    return Math.floor(P * 1e4 * r) / 1e4 + Math.floor(P * 1e4 * r * 0.1) / 1e4 + fee * 1.1; };
+  for (const P of [4000, 30000, 59999, 60000, 70000, 90000, 90001, 150000]) for (const d of ['2013-05-01', '2014-01-01', '2015-04-13', '2015-04-14', '2019-12-31', '2020-01-01', '2021-10-18', '2021-10-19', '2025-01-01'])
+    eq('갈아타기(필요경비 산 날 기준 추정)', `${P} ${d}`, Math.round(SW.expEstimate(P, d).total * 100) / 100, Math.round(hist(P, d) * 100) / 100); }
+
 /* ===== 결과 ===== */
 const groups = Object.keys(stat);
 let total = 0, bad = 0;

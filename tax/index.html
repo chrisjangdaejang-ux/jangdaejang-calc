@@ -376,9 +376,12 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
     <div class="fl"><label for="kAcq">팔 때 — 산 가격</label><div class="box"><input id="kAcq" inputmode="numeric" autocomplete="off" placeholder="30,000"><span>만 원</span></div></div>
     <div class="fl"><label for="kSale">팔 때 — 팔 가격</label><div class="box"><input id="kSale" inputmode="numeric" autocomplete="off" placeholder="60,000"><span>만 원</span></div></div>
     <div class="fl"><label for="kYears">보유 기간(만 햇수)</label><div class="box"><input id="kYears" inputmode="numeric" autocomplete="off" placeholder="5"><span>년</span></div></div>
+    <div class="fl"><label for="kBldg">보유세 — 건물 시가표준액(구청 고시, 상가·건물만)</label><div class="box"><input id="kBldg" inputmode="numeric" autocomplete="off" placeholder="30,000"><span>만 원</span></div></div>
+    <div class="fl"><label for="kLand">보유세 — 땅 공시가격(개별공시지가 × 면적)</label><div class="box"><input id="kLand" inputmode="numeric" autocomplete="off" placeholder="50,000"><span>만 원</span></div></div>
+    <div class="fl"><label for="kLandKind">땅 종류(보유세)</label><div class="box"><select id="kLandKind"><option value="sep">건물이 있는 땅(상가·빌딩 부속토지 — 별도합산)</option><option value="gen">나대지·잡종지 등 빈 땅(종합합산)</option></select></div></div>
     <div class="fl" id="kNbRow" hidden><label><input type="checkbox" id="kNonBiz"> 비사업용 토지(직접 농사짓거나 사업에 쓰지 않은 땅)</label></div>
     <p id="kRes" aria-live="polite" style="font-size:15px;line-height:1.7;margin:6px 0"></p>
-    <p class="notice" style="margin-top:8px">근거: 지방세법 제11조 제1항 제7호(주택 외 4%·농지 3%)·제151조, 농어촌특별세법 제5조, 소득세법 제95조·제104조(50%·40%·비사업용 토지 +10%p), 공인중개사법 시행규칙 제20조 제4항(주택 외 0.9% 이내 협의). 자경농민 감면·과밀억제권역 중과·부가가치세·감가상각 필요경비는 넣지 않았어요 — 세무사 확인을 권해요.</p>
+    <p class="notice" style="margin-top:8px">근거: 지방세법 제11조 제1항 제7호(주택 외 4%·농지 3%)·제151조, 농어촌특별세법 제5조, 소득세법 제95조·제104조(50%·40%·비사업용 토지 +10%p), 공인중개사법 시행규칙 제20조 제4항(주택 외 0.9% 이내 협의), 지방세법 제110조·제111조(건물 0.25%·땅 별도합산 0.2~0.4%·종합합산 0.2~0.5%, 공정시장가액비율 70%), 종합부동산세법 제13조·제14조(땅만). 자경농민 감면·과밀억제권역 중과·부가가치세·감가상각 필요경비는 넣지 않았어요 — 세무사 확인을 권해요.</p>
   </div>
 </section>
 
@@ -550,7 +553,7 @@ table.calc tr.tot td{border-top:2px solid var(--text);font-weight:900;font-size:
 <script src="offi-tax.js?v=1"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
 <script src="../assets/loan-core.js?v=7"></script>
-<script src="kind-tax.js?v=1"></script>
+<script src="kind-tax.js?v=2"></script>
 <script src="../assets/gongsi.js?v=5"></script>
 <script src="tax-ui.js?v=12"></script>
 <script src="tax-verified.js?v=1"></script>

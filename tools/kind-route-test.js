@@ -73,6 +73,7 @@ const man = w => { const v = Math.round(w / 1e4), e = Math.floor(v / 1e4), m = v
   /* ⑥ 세금 화면 상자: 같은 함수를 부르는지(코드 확인) */
   const fs = require('fs'), src = fs.readFileSync(require('path').join(__dirname, '../tax/kind-tax.js'), 'utf8'), html = fs.readFileSync(require('path').join(__dirname, '../tax/index.html'), 'utf8');
   check('세금 화면 상자: acqTaxKind·cgtNonHouse·brokerKind 공용 함수만 씀(세율 숫자 없음)', /acqTaxKind/.test(src) && /cgtNonHouse/.test(src) && /brokerKind/.test(src) && !/0\.04|0\.046|0\.009/.test(src));
+  check('세금 화면 상자: 보유세도 propTaxNonHouse·compTaxLand 공용 함수', /propTaxNonHouse/.test(src) && /compTaxLand/.test(src) && /id="kBldg"/.test(html) && /id="kLand"/.test(html) && /id="kLandKind"/.test(html));
   check('세금 화면: #kind 상자와 스크립트', /id="kind"/.test(html) && /kind-tax\.js\?v=\d+/.test(html) && /loan-core\.js\?v=\d+/.test(html));
   console.log(`부동산 종류별 공용 함수 경로 시험: 통과 ${ok} · 실패 ${bad}`);
   process.exit(bad ? 1 : 0);

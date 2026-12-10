@@ -24,6 +24,14 @@
       parts.push(`<b>양도세 + 지방소득세 ${won(r.total)}</b> (양도세 ${won(r.tax)} · 지방소득세 ${won(r.local)})<br>차익 ${won(r.gain)} · 보유 ${r.holdY}년 · 장기보유특별공제 ${pct(r.ltdRate || 0)} · 세율 ${esc(r.kindRate || '-')}` +
         `<br><small>${esc((r.reasons || []).concat(r.notes || []).join(' '))} 필요경비(취득세·중개보수 등)를 빼기 전 금액이에요.</small>`);
     }
+    const Bv = num(q('kBldg')), Lv = num(q('kLand'));
+    if ((Bv || Lv) && T().propTaxNonHouse) {
+      const lk = (q('kLandKind') && q('kLandKind').value) || 'sep', bv = land ? 0 : Bv;
+      const pt = T().propTaxNonHouse({ bldg: bv * 1e4, land: Lv * 1e4, landKind: lk }), ct = Lv && T().compTaxLand ? T().compTaxLand({ land: Lv * 1e4, landKind: lk }) : null;
+      parts.push(`<b>1년 재산세 등 ${won(pt.total)}</b> (건물분 ${won(pt.bTax)} · 땅분 ${won(pt.lTax)} · 도시지역분 ${won(pt.urban)} · 지방교육세 ${won(pt.edu)})` +
+        (ct ? (ct.calc ? `<br><b>땅 종부세 최대 ${won(ct.calc)}</b> — 재산세 겹치는 부분을 빼기 전이라 실제는 더 적어요` : `<br>땅 종부세 없음(${lk === 'gen' ? '5억' : '80억'} 원 이하)`) : '') +
+        `<br><small>${esc(pt.notes.join(' '))}${land && Bv ? ' 토지·농지를 고르셔서 건물 시가표준액은 넣지 않았어요.' : ''} 상가 건물 자체에는 종부세가 없어요.</small>`);
+    }
     out.innerHTML = parts.join('<br><br>');
   }
   function boot() {

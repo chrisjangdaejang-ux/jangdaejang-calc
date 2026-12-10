@@ -440,6 +440,17 @@
     return acqTax({ price, houses: 1, over85 });
   }
 
+  /* ---------- 산 날 기준 1주택 유상취득 세율(갈아타기 '필요경비 자동 추정' — 정확성 검증 12/10) ----------
+     지방세법 제11조 제1항 제8호: 2020.1.1 이후 취득분 6억~9억 구간 산식(acqTax 그대로), 2014.1.1~2019.12.31 취득분 6억 이하 1%·9억 이하 2%·초과 3%
+     (법률 제12153호, 2014.1.1 시행 — 2013.12.26 개정), 지방교육세 세율의 10%. 2013년 이전은 한시 감면이 자주 바뀌어 2014년 세율로 추정(approx).
+     85㎡ 초과 농어촌특별세는 면적을 몰라 넣지 않음(추정값). */
+  function acqTaxHouseAt(price, date) {
+    if (!date || date >= '2020-01-01') return Object.assign(acqTax({ price, houses: 1 }), { basis: '2020년 이후 취득 세율(6억~9억 구간 비례)', approx: false });
+    const rate = price <= 6 * EOK ? 0.01 : price <= 9 * EOK ? 0.02 : 0.03, acq = won(price * rate), edu = won(price * rate * 0.1);
+    return { rate, acq, edu, farm: 0, relief: 0, total: acq + edu, heavy: false, approx: date < '2014-01-01',
+      basis: date < '2014-01-01' ? '2013년 이전 취득분은 당시 한시 감면이 자주 바뀌어 2014~2019년 세율(1·2·3%)로 추정' : '2014~2019년 취득 세율(6억 이하 1%·9억 이하 2%·초과 3%)' };
+  }
+
   /* ---------- 부동산 종류별 공용 함수 (대표 2026-12-10 22:27 '아파트·빌라·상가·단독주택·건물·토지 모든 경우') ----------
      화면(세금 계산기·길잡이 계산 카드)과 내 비서 도구(assets/assistant-tools.js)가 종류만 넘겨 같은 결과를 받게 한 곳에 모음.
      정답 대조: tools/accuracy-audit-test.js(독립 정답 계산기 tools/accuracy-oracle.js와 수천 가지 경우 원 단위 비교).
@@ -791,7 +802,7 @@
   SCOPE.order = SCOPE.cgt;
 
   const API = { calcCGT, timeline, lawAdvice, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
-    propertyTax, fireTax, compTax, CPT_RULES, acqTaxKind, cgtNonHouse, propTaxNonHouse, compTaxLand, HOUSE_KINDS, OTHER_KINDS, kindName, isHouseKind, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE,
+    propertyTax, fireTax, compTax, CPT_RULES, acqTaxKind, acqTaxHouseAt, cgtNonHouse, propTaxNonHouse, compTaxLand, HOUSE_KINDS, OTHER_KINDS, kindName, isHouseKind, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE,
     CONST: { HIGH_PRICE, BASIC_DED, GRACE_FROM, GRACE_TO, BRACKETS, PT_BRK, PT_BRK_ONE, CPT_BRK, CPT_BRK3, CPT_FMR, GIFT_BRK, GIFT_DED, FIRST_MAX, FIRST_CAP, FIRST_CAP_SMALL, FIRST_TO, CHECKED: AS_OF } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_TAX = API;
