@@ -2,7 +2,7 @@
    주소는 모두 이 파일 위치 기준(./) — 예전 주소(github.io/jangdaejang-calc/)와 새 도메인 첫 화면(/) 모두 같은 파일로 동작 */
 const BASE = new URL('./', self.location).pathname;   // 예전 주소에선 jangdaejang-calc 폴더, 새 도메인에선 맨 앞(/)
 const DATA_PATH = '/jangdaejang-data/';               // 예전 주소에서만 같은 주소(새 도메인에서는 다른 사이트라 캐시 안 함)
-const V = 'jdj-v555';
+const V = 'jdj-v556';
 const SHELL = ['./', './all/', './value/', './buy/', './switch/', './switch/rent/', './assets/switch-pick.js?v=1', './buy/report/', './villa/', './villa/zone/', './assets/redev-core.js?v=3', './villa/z/', './villa/calc/', './assets/redev-calc.js?v=2', './assets/redev-zone.js?v=2', './assets/redev-zone.css?v=1', './assets/redev-calc-page.js?v=2', './chungyak/', './bunyang/', './bunyang/agency/', './bunyang/check/', './assets/adcheck-core.js?v=1', './assets/adcheck-view.js?v=1', './partner/', './tax/', './tax/transfer/', './tax/count/', './tax/cost/', './tax/changes/', './loan/checklist/', './loan/refi/', './assets/refi-core.js?v=1', './premium/', './premium/r/', './mine/', './check/', './assets/check-core.js?v=1', './ask/', './map/', './rank/', './jeonse/', './jeonse/checklist/', './jeonse/safety/', './assets/jsafe-core.js?v=4', './jeonse/guard/', './jeonse/guard/what/', './assets/guard-core.js?v=5', './assets/reg-upload.js?v=1', './assets/doc-read.js?v=1', './assets/doc-attach.js?v=1', './assets/guard.css?v=3', './assets/diag.js?v=1', './assets/diag.css?v=1', './terms/', './refund/', './privacy/', './about/', './track/', './guide/method/', './factors/', './ad/', './login/', './brief/', './brief/subscribe/', './brief/manage/', './weekly/', './temp/', './press/',
   './tax/tax-engine.js?v=5', './tax/tax-verified.js?v=1', './tax/tax-trust.js?v=3', './tax/house-count.js?v=1', './tax/changes-data.js?v=1', './assets/closing-core.js?v=1', './assets/buy-total.js?v=1', './assets/loan-rates.js?v=3', './assets/step-wizard.js?v=2', './assets/reg-zones.js?v=2', './tax/adjusted-areas.js?v=4', './tax/tax-ui.js?v=12', './tax/transfer-engine.js?v=3', './tax/transfer/transfer-ui.js?v=5', './assets/gongsi.js?v=5', './assets/tax-box.js?v=11', './assets/consult-sheet.js?v=1', './switch/switch-core.js?v=8', './assets/tswitch-core.js?v=3', './assets/rec-core.js?v=9', './assets/rent-core.js?v=6', './assets/hug-core.js?v=1', './assets/kk-core.js?v=1', './assets/mine-core.js?v=27', './assets/ask-core.js?v=17', './assets/ask.js?v=17', './assets/price-sheet.js?v=29', './assets/offi-core.js?v=8', './assets/offi-view.js?v=19', './assets/bldmap-core.js?v=2', './assets/bldmap.js?v=2', './assets/comm-core.js?v=7', './assets/comm-view.js?v=15', './assets/villa-core.js?v=1', './assets/villa-view.js?v=10', './assets/community.js?v=5', './assets/counsel-core.js?v=6', './assets/counsel.js?v=6', './assets/dongne-core.js?v=2', './assets/dongne.js?v=2', './assets/savefb.js?v=1', './tax/offi-tax.js?v=1', './assets/plain-words.js?v=23', './chungyak/cy-engine.js?v=8',
   './assets/agents.js', './assets/lead.js?v=4', './assets/config.js?v=23', './assets/auth.js?v=12', './assets/area-watch.js?v=9', './assets/ads.js?v=7', './assets/kchat.js?v=4', './assets/vendor/qrcode-generator.js?v=1.4.4', './assets/region-notes.js', './assets/policy-view.js?v=3', './assets/devproj-view.js?v=4', './assets/narrative.js?v=31', './assets/products.js?v=7', './assets/premium-teaser.js?v=2', './assets/track.js?v=3', './assets/stat.js?v=8', './assets/brief-core.js?v=12', './assets/weekly-core.js?v=6', './assets/weekly-view.js?v=9', './assets/weekly.css?v=5', './assets/press-view.js?v=3', './assets/broker-tools.js?v=7', './agent/listing/', './agent/content/', './agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=4', './assets/pro-tools.css?v=3', './assets/taskboard-core.js?v=1', './assets/taskboard.js?v=1',
@@ -84,7 +84,7 @@ async function ownerFresh() {
   try {
     const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id }), signal: AbortSignal.timeout(6000) });
     const j = r.ok ? await r.json() : null;
-    return j && j.ok === true && j.fresh === true ? j : null;
+    return j && j.ok === true && (j.fresh === true || (typeof j.ops === 'string' && j.ops)) ? j : null;   // v101 ops: 대표 기기 운영 알림(예산·지인 베타 상한 미리 알림)
   } catch (e) { return null; }
 }
 /* v97 대표 비서톡 원고(engine #132·#234): 서버가 이 기기로 보낸 원고(id·해시)와 사이트 원고가 같을 때만 알림 문장 = 원고 첫 두 줄. 다르면(날짜 지남·다른 원고·글자 바뀜) 원고를 쓰지 않아요 */
@@ -99,7 +99,8 @@ async function asstText() {
   const A = self.JDJ_ASSIST, J = u => fetch(u, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!A) return { title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' };
   const peek = await ownerFresh().catch(() => null), today0 = A.todayKST();
-  let fresh = !!peek;
+  if (peek && typeof peek.ops === 'string' && peek.ops) return { title: '집예보 비서 · 운영 알림', body: peek.ops.slice(0, 300), pv: 1 };   // v101 운영 알림 — 서버가 대표 기기에만 글을 줌
+  let fresh = !!(peek && peek.fresh);
   if (peek && peek.mid) {   // v97 원고 발송: 이 원고만 보여 주도록 [오늘, id, 해시]를 남김(화면이 확인). 오늘 대화 정리는 화면의 원고 표시(omApply)가 해요
     fresh = false;
     if (peek.day === today0) { await asstPut('omsend', [today0, String(peek.mid), String(peek.msha || '')]); const n = await ownerMsgNote(await J(ASST_URL + 'owner-msg.json'), [today0, String(peek.mid), String(peek.msha || '')], today0); if (n) return n; }

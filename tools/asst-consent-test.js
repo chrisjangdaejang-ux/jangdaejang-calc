@@ -52,7 +52,7 @@ check('화면 조각: 체크 칸 3개·자세히·[내 정보 보기]·[이 기�
 /* 스위치·화면 연결 */
 const cfg = read('assets/config.js'), ah = read('assistant/index.html');
 check('config CONSENT_UI=false(일반 공개 안 함 — 미리 보기만)', /CONSENT_UI: false,/.test(cfg));
-check('내 비서 화면: 동의 카드는 CONSENT_UI 또는 미리 보기에서만', /if \(CONS && \$\('csBox'\) && \(CFG\.CONSENT_UI === true \|\| preview\(\)\)\)/.test(ah) && /id="csBox" hidden/.test(ah));
-check('내 비서 화면: 실제 AI 요청(llm)은 동의 확인(aiAllowed) 뒤에만', /body\.action === 'llm' && CONS && !CONS\.aiAllowed\(LSO, CFG\.CONSENT_UI === true, HYLIVE\)/.test(ah));
+check('내 비서 화면: 동의 카드는 CONSENT_UI 또는 미리 보기·지인 베타 기기(v101)에서만', /if \(CONS && \$\('csBox'\) && \(CFG\.CONSENT_UI === true \|\| preview\(\) \|\| HYBETA\)\)/.test(ah) && /id="csBox" hidden/.test(ah));
+check('내 비서 화면: 실제 AI 요청(llm)은 동의 확인(aiAllowed) 뒤에만 · 베타 기기는 늘 ai 동의(v101)', /body\.action === 'llm' && CONS && !\(HYBETA && !HYLIVE \? CONS\.has\(LSO, 'ai'\) : CONS\.aiAllowed\(LSO, CFG\.CONSENT_UI === true, HYLIVE\)\)/.test(ah));
 console.log(`asst-consent: ${ok} 통과 · ${bad} 실패`);
 if (bad) process.exitCode = 1;

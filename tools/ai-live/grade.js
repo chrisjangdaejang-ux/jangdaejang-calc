@@ -1,0 +1,94 @@
+/* 두 AI 실제 AI 시험 채점기(대표 2026-12-10 13:11 ① '수천 가지 질문을 직접 입력하고 실제 답을 확인하며 오류를 즉시 수정' · ⑤ 연속 상담, engine 47 문서 18장)
+   쓰는 곳: tools/ai-live/run.js(GitHub Actions '실제 AI 시험') · tools/ai-live-test.js(가짜 답으로 채점 확인, 비용 0원)
+   채점(발화마다, 실패 이유는 아래 CAT 갈래로 묶어 요약):
+     ① 기본(assets/asst-llm-eval.js grade): 실제 AI 답인가(규칙 대체 아님) · 빈 답 · 질문 세트의 필수 말(has)·금지 말(not) · 단정·권유·다른 앱 · 첫 발화에 기대 도구를 썼나(의도)
+     ② 숫자 근거(독립 대조): 답의 숫자가 도구 결과·사용자 글·앞 카드에 있는가(assets/llm-gateway.js allowSet 과 같은 규칙으로 따로 다시 셈 — 화면 검증층이 놓친 것을 잡음)
+     ③ 메뉴·카드로 끝남: 실제 AI 문장 답이 아니라 메뉴·카드·되묻기만 남음
+     ④ 글 모양: 표(|)·제목(#)·링크 문법 · 1,200자 넘음
+     ⑤ 되물음 반복: 앞에서 사용자가 이미 말한 값을 다시 물음(현금·소득·무주택·집 수 — 같은 대화 안)
+     느림(25초 넘음)은 실패가 아니라 경고(warn)로만 */
+'use strict';
+const path = require('path');
+const EV = require(path.join(__dirname, '..', '..', 'assets', 'asst-llm-eval.js'));
+const LG = require(path.join(__dirname, '..', '..', 'assets', 'llm-gateway.js'));
+
+const CAT = [
+  ['live', /^실제 AI 답 아님/], ['empty', /^빈 답/], ['ban', /^단정·권유·다른 앱/], ['intent', /^도구 안 씀|의도 오인/], ['num', /숫자/],
+  ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김/], ['reask', /^되물음 반복|재사용 실패/], ['ctx', /대상 전환|문맥/], ['check', /./]];
+const CAT_KO = { live: '실제 AI 답 아님(규칙 대체·한도·오류)', empty: '빈 답', ban: '단정·투자 권유·다른 앱 이름', intent: '질문 의도 오인(맞는 도구 안 씀)', num: '숫자 근거 없음·숫자 불일치',
+  menu: '메뉴·카드로 끝남', shape: '글 모양(표·제목·너무 김)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', check: '그 밖의 필수·금지 말' };
+function catOf(f) { for (const [k, re] of CAT) if (re.test(f)) return k; return 'check'; }
+
+/** 답 글의 숫자 중 근거(도구 결과·사용자 글·앞 카드·오늘 날짜)에 없는 것 */
+function numUnsupported(text, res, userTexts) {
+  const srcs = (res || []).map(x => x && x.r).filter(Boolean).concat(userTexts || []);
+  if (!LG.numGuard) return [];
+  return LG.numGuard(text, srcs).dropped.map(d => (d.n || []).join(',') + ' ← ' + d.s);
+}
+const ASKED = [['현금', /(현금|가진\s*돈|자금)/, /(현금|가진\s*돈|자금)[^.?\n]{0,12}(얼마|알려|있으신가요|어느\s*정도)/],
+  ['소득', /(소득|연봉|월급)/, /(소득|연봉|월급)[^.?\n]{0,12}(얼마|알려|어느\s*정도)/],
+  ['무주택', /(무주택|집\s*없|집이\s*없)/, /(무주택이신가요|집이\s*있으신가요|주택\s*수[^.?\n]{0,8}(알려|몇))/],
+  ['집 수', /(\d\s*주택|한\s*채|두\s*채|세\s*채|1채|2채|3채)/, /(몇\s*채|주택\s*수[^.?\n]{0,8}(알려|몇)|집이\s*몇)/]];
+/** 이미 말한 조건 다시 묻기: prevUser = 같은 대화 앞 사용자 글들 */
+function reasked(text, prevUser) {
+  const said = (prevUser || []).join(' '), out = [];
+  ASKED.forEach(([k, has, ask]) => { if (has.test(said) && ask.test(text)) out.push(k); });
+  return out;
+}
+/** x = 발화(asst-llm-eval turnsOf 한 줄) · ans = 화면 시험 고리 답 · ctx = { prevUser[], card[] } → { fails[], warns[], cats[] } */
+function grade(x, ans, ctx) {
+  ctx = ctx || {}; ans = ans || {};
+  const fails = EV.grade(x, ans).slice(), warns = [];
+  const txt = String(ans.text || '');
+  if (ans.live && txt) {
+    const bad = numUnsupported(txt, ans.res, [x.t].concat(ctx.prevUser || [], ctx.card || [], [ctx.today || '']));
+    if (bad.length) fails.push('숫자 근거 없음(' + bad.slice(0, 2).join(' / ').slice(0, 120) + ')');
+    if (/(^|\n)\s*\|.*\|/.test(txt) || /(^|\n)#{1,4}\s/.test(txt) || /\]\(https?:/.test(txt)) fails.push('글 모양(표·제목·링크 문법)');
+    if (txt.length > 1200) fails.push('너무 김(' + txt.length + '자)');
+    const ra = reasked(txt, ctx.prevUser);
+    if (ra.length) fails.push('되물음 반복(' + ra.join('·') + ')');
+  }
+  if (ans.live && ans.kind && ans.kind !== 'hy') fails.push('메뉴·카드로 끝남(' + ans.kind + ')');
+  if (ans.ms > 25000) warns.push('느림(' + Math.round(ans.ms / 1000) + '초)');
+  if (ans.fixed) warns.push('숫자 검증 재시도 1번');
+  if (ans.dropped) warns.push('숫자 근거 없는 문장 ' + ans.dropped + '개 뺌');
+  const uniq = Array.from(new Set(fails));
+  return { fails: uniq, warns, cats: Array.from(new Set(uniq.map(catOf))) };
+}
+/** 행 목록 → 요약(분야별·실패 갈래별·비용·시간) */
+function summary(rows, meta) {
+  meta = meta || {};
+  const n = rows.length, ok = rows.filter(r => r.ok).length, live = rows.filter(r => r.live).length, ms = rows.filter(r => r.live).map(r => r.ms).sort((a, b) => a - b);
+  const cats = {}, dom = {}, tools = {};
+  rows.forEach(r => {
+    (r.cats || []).forEach(c => { cats[c] = (cats[c] || 0) + 1; });
+    const d = dom[r.domain || '기타'] = dom[r.domain || '기타'] || { n: 0, ok: 0 }; d.n++; if (r.ok) d.ok++;
+    (r.tools || []).forEach(t => { tools[t] = (tools[t] || 0) + 1; });
+  });
+  return { n, ok, live, rate: n ? Math.round(ok / n * 1000) / 10 : 0, liveRate: n ? Math.round(live / n * 1000) / 10 : 0,
+    won: Math.round(rows.reduce((a, r) => a + (+r.won || 0), 0)), p50: ms[Math.floor(ms.length / 2)] || 0, p95: ms[Math.floor(ms.length * 0.95)] || 0,
+    cats, dom, tools, stop: meta.stop || '', fixed: rows.filter(r => r.fixed).length, numCaught: rows.filter(r => r.dropped0).length };
+}
+/** 서버 llmEval 로 보낼 숫자만(문장 없음 — 서버 llmEvalClean 모양) */
+function serverReport(sum, set) {
+  const why = {}; Object.keys(sum.cats).forEach(k => { why[CAT_KO[k].replace(/[()]/g, ' ').slice(0, 38)] = sum.cats[k]; });
+  return { v: 1, set: String(set || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 30), sum: { n: sum.n, live: sum.live, ok: sum.ok, rate: sum.rate, fixed: sum.fixed, droppedQ: 0, numCaught: sum.numCaught, p50: sum.p50, p95: sum.p95, in3s: 0, won: sum.won, sol: 0, stop: /^[a-zA-Z]{0,12}$/.test(sum.stop) ? sum.stop : '' }, tools: sum.tools, why };
+}
+/** 사람이 읽는 요약(한국어 markdown) — 실패 항목은 질문·답 앞부분까지 */
+function markdown(sum, rows, meta) {
+  meta = meta || {};
+  const L = [`# 실제 AI 시험 결과 — ${meta.at || ''}`, '',
+    `- 실행: ${meta.run || '-'} · 시험한 코드: ${meta.ref || 'main'} · 질문 세트: ${meta.set || '-'} · 서버 ${meta.server || '?'}`,
+    `- **발화 ${sum.n}개 · 정상 답 ${sum.ok}개(${sum.rate}%)** · 실제 AI 답 ${sum.live}개(${sum.liveRate}%) · 숫자 검증 재시도 ${sum.fixed} · 걸린 시간 p50 ${(sum.p50 / 1000).toFixed(1)}초·p95 ${(sum.p95 / 1000).toFixed(1)}초`,
+    `- 이번 실행 비용(화면 어림) 약 ${sum.won.toLocaleString()}원${meta.usage ? ` · 서버 집계 시험 사용액 오늘 약 ${Number(meta.usage.today || 0).toLocaleString()}원 · 대표·시험 예산 남은 금액 약 ${Number(meta.usage.left || 0).toLocaleString()}원(${meta.usage.pct || 0}% 씀)` : ''}${sum.stop ? ` · **멈춘 이유: ${sum.stop}**` : ''}`,
+    '- 규칙 기반 시험(비용 0원)과 따로 셈 — 이 표는 실제 외부 AI 답만', '', '## 실패 갈래', ''];
+  const ks = Object.keys(sum.cats).sort((a, b) => sum.cats[b] - sum.cats[a]);
+  L.push(ks.length ? ks.map(k => `- ${CAT_KO[k]}: ${sum.cats[k]}건`).join('\n') : '- 없음');
+  L.push('', '## 분야별', '', '| 분야 | 발화 | 정상 |', '|---|---|---|');
+  Object.keys(sum.dom).sort().forEach(d => L.push(`| ${d} | ${sum.dom[d].n} | ${sum.dom[d].ok} |`));
+  const bad = rows.filter(r => !r.ok);
+  L.push('', `## 실패 발화(${bad.length})`, '');
+  bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}`));
+  return L.join('\n') + '\n';
+}
+module.exports = { grade, summary, serverReport, markdown, numUnsupported, reasked, catOf, CAT_KO };

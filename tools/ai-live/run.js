@@ -1,0 +1,125 @@
+/* 두 AI 실제 AI 시험 실행기(대표 2026-12-10 13:11 ①⑤⑥ — '실제 AI 시험을 대표만 할 수 있는 구조로 만들지 마', engine 47 문서 18장)
+   어디서: GitHub Actions '실제 AI 시험'(.github/workflows/ai-live-test.yml) — Claude·ChatGPT 누구나 workflow_dispatch 로 실행(대표 휴대폰 필요 없음).
+   하는 일:
+     ① 시험할 코드(체크아웃한 사이트 폴더)를 이 러너 안에서 바로 띄움(http://127.0.0.1) — 공개 자료(jangdaejang-data)·서버(Apps Script)는 실제 것
+     ② 헤드리스 크롬으로 내 비서 화면을 열고 이 기기에 시험 토큰(AI_TEST_TOKEN — GitHub Secret, 로그에 안 나옴)을 넣어 실제 AI 경로(화면 window.JDJ_ASST_TEST)로 질문
+        → 화면과 똑같이 서버 action=llm → OpenAI → 도구는 브라우저 안 집예보 계산·자료 → 숫자 검증층 → 최종 답
+     ③ 발화마다 채점(tools/ai-live/grade.js) · 연속 상담은 앞 대화 6줄을 그대로 이어서
+     ④ 비용: 시작·10발화마다 서버 사용량(aiUsage)을 읽어 이번 실행 상한(--budget, 원)을 넘기 전에 멈춤. 서버는 시험 하루 상한 AI_TEST_DAY_KRW·대표·시험 예산 LLM_BUDGET_KRW 를 따로 지킴
+     ⑤ 결과: out/result.json(발화별 질문·답·도구·도구 결과 요약·실패 이유) · out/summary.md(한국어) · 서버 llmEval(숫자만 — 일일 보고)
+   실행(Actions 안): node tools/ai-live/run.js --site=site --set=assistant/llm-sample.json[,tools/ai-live/sets/fields-v1.json] --max=0 --start=0 --budget=3000 --out=out [--only=J01,X02] [--rotate=40]
+   비밀값: 환경 변수 AI_TEST_TOKEN 만. 화면에 넣을 때 외에는 어디에도 쓰지 않음(로그·결과 파일에 없음). */
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http');
+const G = require('./grade.js'), EV = require(path.join(__dirname, '..', '..', 'assets', 'asst-llm-eval.js'));
+
+function args(argv) { const o = {}; argv.forEach(a => { const m = /^--([a-z]+)=(.*)$/.exec(a); if (m) o[m[1]] = m[2]; }); return o; }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
+/** 사이트 폴더를 그대로 보여 주는 작은 서버(바깥에 열지 않음 — 127.0.0.1) */
+function serve(root) {
+  root = path.resolve(root);
+  const srv = http.createServer((q, r) => {
+    let p = decodeURIComponent(String(q.url || '/').split('?')[0]);
+    if (p.endsWith('/')) p += 'index.html';
+    const f = path.resolve(path.join(root, p));
+    if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end('404'); }
+    r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    fs.createReadStream(f).pipe(r);
+  });
+  return new Promise(res => srv.listen(0, '127.0.0.1', () => res({ srv, port: srv.address().port })));
+}
+/** 질문 세트 여러 개 → 항목 목록(id 에 세트 머리 글자) */
+function loadSets(list, base) {
+  const items = [];
+  String(list || 'assistant/llm-sample.json').split(',').map(s => s.trim()).filter(Boolean).forEach(f => {
+    const S = JSON.parse(fs.readFileSync(path.resolve(base || '.', f), 'utf8'));
+    (S.items || []).forEach(it => items.push(Object.assign({ set: path.basename(f, '.json') }, it)));
+  });
+  return items;
+}
+/** 고르기: only(id 목록) · rotate(하루 n개 순환 — 날짜로 시작점) · start/max */
+function pick(items, o, today) {
+  let xs = items;
+  if (o.only) { const ids = new Set(String(o.only).split(',').map(s => s.trim())); xs = xs.filter(x => ids.has(x.id)); }
+  const n = +o.rotate || 0;
+  if (n > 0 && xs.length > n) { const d = Math.floor(Date.parse(today + 'T00:00:00Z') / 864e5), s0 = (d * n) % xs.length; xs = xs.slice(s0).concat(xs.slice(0, s0)).slice(0, n); }
+  const st = +o.start || 0, mx = +o.max || 0;
+  xs = xs.slice(st); if (mx > 0) xs = xs.slice(0, mx);
+  return xs;
+}
+const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
+/** 도구 결과를 결과 파일에 넣을 만큼만(1,500자) */
+function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: JSON.stringify(x.r || null).slice(0, 1500) })); }
+
+async function main() {
+  const o = args(process.argv.slice(2)), TOKEN = String(process.env.AI_TEST_TOKEN || '').trim();
+  const out = path.resolve(o.out || 'out'), site = path.resolve(o.site || '.'), budget = Math.max(0, +o.budget || 3000);
+  fs.mkdirSync(out, { recursive: true });
+  const today = kst().slice(0, 10), meta = { at: kst().slice(0, 16).replace('T', ' ') + ' KST', run: process.env.GITHUB_RUN_ID ? `Actions ${process.env.GITHUB_RUN_ID}` : 'local', ref: o.ref || process.env.TEST_REF || 'main', set: o.set || 'assistant/llm-sample.json' };
+  const fin = (sum, rows, extra) => {
+    const md = G.markdown(sum, rows, Object.assign(meta, extra || {}));
+    fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ meta, sum, rows }, null, 1));
+    fs.writeFileSync(path.join(out, 'summary.md'), md);
+    if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.split('## 실패 발화')[0]); } catch (e) {}
+    console.log(`실제 AI 시험: 발화 ${sum.n} · 정상 ${sum.ok}(${sum.rate}%) · 실제 AI ${sum.live} · 약 ${sum.won}원${sum.stop ? ' · 멈춤 ' + sum.stop : ''}`);
+  };
+  if (TOKEN.length < 24) { fin(G.summary([], { stop: 'notoken' }), [], {}); console.log('AI_TEST_TOKEN 이 없어요(GitHub Secret) — 대표 최초 설정 ②'); process.exitCode = 2; return; }
+  const items = pick(loadSets(o.set, site), o, today);
+  const turns = EV.turnsOf({ items });
+  const dom = {}; items.forEach(it => { dom[it.id] = it.domain || it.set || '기타'; });
+  const { srv, port } = await serve(site);
+  const { chromium } = require('playwright');
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+  const dev = ('ailive' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
+  await ctx.addInitScript(([tok, dv]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); } catch (e) {} }, [TOKEN, dev]);
+  const page = await ctx.newPage();
+  const errs = []; page.on('pageerror', e => errs.push(String(e && e.message || e).slice(0, 200)));
+  const rows = []; let stop = '', usage0 = null, usageN = null;
+  try {
+    await page.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForFunction(() => !!window.JDJ_ASST_TEST, null, { timeout: 30000 });
+    const st = await page.evaluate(() => window.JDJ_ASST_TEST.status());
+    meta.server = st && st.ok ? (st.live ? '연결됨' : '키 없음') : String(st && st.why || '응답 없음');
+    if (!st || !st.ok || !st.live) { stop = 'notlive:' + String(st && st.why || 'none'); throw new Error(stop); }
+    usage0 = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => null);
+    if (usage0 && usage0.ok) meta.server = usage0.v || meta.server;
+    const test0 = usage0 && usage0.ok ? Number(usage0.test.total.won) || 0 : null;
+    let hist = [], prevUser = [], card = [], localWon = 0;
+    for (let k = 0; k < turns.length; k++) {
+      const x = turns[k];
+      if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; card = hist.map(h => h.t); }
+      if (k && k % 10 === 0 && test0 != null) {   // 서버 집계로 이번 실행 비용 확인
+        usageN = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => null);
+        if (usageN && usageN.ok && (Number(usageN.test.total.won) || 0) - test0 >= budget) { stop = 'budget'; break; }
+      }
+      if (localWon >= budget) { stop = 'budget'; break; }
+      const t0 = Date.now();
+      let ans;
+      try { ans = await Promise.race([page.evaluate(([t, h]) => window.JDJ_ASST_TEST.ask(t, h), [x.t, hist.slice(-6)]), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 120000))]); }
+      catch (e) { ans = { live: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'error' }; }
+      ans.ms = Date.now() - t0; localWon += +ans.won || 0;
+      const g = G.grade(x, ans, { prevUser, card, today });
+      rows.push({ sid: x.sid, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
+        tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0 });
+      console.log(`${k + 1}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} ${(ans.ms / 1000).toFixed(1)}초`);
+      hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) hist.push({ r: 'b', t: String(ans.text).slice(0, 300) });
+      if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = 'server:' + ans.why; break; }
+    }
+  } catch (e) { if (!stop) stop = 'error:' + String(e && e.message || e).slice(0, 60); }
+  const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
+  let usage = null;
+  try {
+    usageN = await page.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.usage()).catch(() => usageN);
+    if (usageN && usageN.ok) usage = { today: usageN.test.today.won, left: usageN.main.left, pct: usageN.main.pct, next7: usageN.main.next7, run: usage0 && usage0.ok ? Math.round((usageN.test.total.won - usage0.test.total.won) * 10) / 10 : null };
+    if (rows.length) await page.evaluate(r => window.JDJ_ASST_TEST.report(r), G.serverReport(sum, 'ai-' + String(o.set || 'sample').split('/').pop().replace(/\.json.*$/, ''))).catch(() => null);
+  } catch (e) {}
+  if (usage && usage.run != null) sum.wonServer = usage.run;
+  meta.stopDetail = stop; meta.pageErrors = errs.slice(0, 10);
+  fin(sum, rows, { usage });
+  fs.writeFileSync(path.join(out, 'usage.json'), JSON.stringify(usageN && usageN.ok ? { at: usageN.at, main: usageN.main, test: usageN.test, beta: usageN.beta, who: usageN.who, mon: usageN.mon } : null, null, 1));
+  await browser.close(); srv.close();
+  if (/^notlive|^error/.test(stop) && !rows.length) process.exitCode = 1;
+}
+module.exports = { args, loadSets, pick, serve, resBrief };
+if (require.main === module) main().catch(e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });

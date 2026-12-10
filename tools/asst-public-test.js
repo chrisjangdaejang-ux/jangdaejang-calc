@@ -24,7 +24,7 @@ check('① LLM_PUBLIC·PUSH_OPEN·ASSISTANT_FB_TEXT=false(대표 별도 승인 �
 check('② owner-msg.json 은 미리 보기 기기만 불러옴', /var OMP = preview\(\) \? J\(SITE \+ 'assistant\/owner-msg\.json'\) : Promise\.resolve\(null\);/.test(page) && (page.match(/owner-msg\.json'/g) || []).length === 1);
 check('② 원고 표시 조건에 preview()', /OMX\.active\(cfg, TODAY, preview\(\), LSO, sent\)/.test(page));
 check('② 미리 보기 띠는 preview() 일 때만', /if \(preview\(\)\) document\.getElementById\('pv'\)\.hidden = false;/.test(page) && !/CFG\.ASSISTANT_ENABLED !== true\) document\.getElementById\('pv'\)/.test(page));
-check('② 실제 AI 연결은 미리 보기 + server(HYLIVE) 또는 일반 공개 스위치(LLM_PUBLIC, 지금 false)만 · 그 밖엔 모의(서버 전송 없음)', /var HYLIVE = preview\(\) && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /var HYPUB = !preview\(\) && CFG\.LLM_PUBLIC === true && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /provider: HYLIVE \|\| HYPUB \? 'server' : 'mock'/.test(page) && /if \(!HYLIVE && !HYPUB\) return Promise\.resolve\(\{ ok: false, why: 'nocode' \}\)/.test(page) && /code: HYLIVE \? st\.get\(LLM_KEY\) \|\| '' : ''/.test(page));
+check('② 실제 AI 연결은 미리 보기 + server(HYLIVE) · 일반 공개 스위치(LLM_PUBLIC, 지금 false) · v101 지인 베타 링크 기기(HYBETA — 서버 BETA_OPEN·토큰 + 동의)만 · 그 밖엔 모의(서버 전송 없음)', /var HYLIVE = preview\(\) && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /var HYPUB = !preview\(\) && CFG\.LLM_PUBLIC === true && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /var HYBETA = !preview\(\) && !!betaTok\(\) && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /provider: HYLIVE \|\| HYPUB \|\| HYBETA \? 'server' : 'mock'/.test(page) && /if \(!HYLIVE && !HYPUB && !HYBETA\) return Promise\.resolve\(\{ ok: false, why: 'nocode' \}\)/.test(page) && /code: HYLIVE \? st\.get\(LLM_KEY\) \|\| '' : HYBETA \? betaTok\(\) : ''/.test(page));
 check('② 한도 정직 표시: 지금은 기본 답으로 안내해요', /id="aiCap" hidden>지금은 기본 답으로 안내해요</.test(page) && /pubcap\|budget/.test(page));
 const GW = require('../assets/llm-gateway.js');
 check('② 게이트웨이: 시험 코드도 pub 도 없으면 서버 창구 안 씀(모의)', (() => { const g = GW.create({ on: true, provider: 'server', post: () => { throw new Error('no'); }, dev: 'abcdefghijkl', mockFallback: true }); return g.cfg && !g.cfg.code && !g.cfg.pub; })());
@@ -82,7 +82,7 @@ check('⑤ 답 묶음 나누기: 준비 중인 답은 빼요', (() => {
   const sh = E.sheets['비서피드백'];
   check('⑤ 서버 asstFb: 맞는 4건만 적음(틀린 값 버림)', r.ok && r.n === 4 && sh && sh.rows.length === 5);
   check('⑤ 서버: 질문 글은 버림(ASST_FB_TEXT=false)', sh.rows.slice(1).every(x => x[8] === ''));
-  check('⑤ 서버: 방문자 번호 칸 없음', sh.rows[0].join() === '시각,날짜,값,아쉬운 점,답 종류,고민,실제AI,미리보기,글');
+  check('⑤ 서버: 방문자 번호 칸 없음', sh.rows[0].join() === '시각,날짜,값,아쉬운 점,답 종류,고민,실제AI,미리보기,글,베타');   // v101 '베타'(지인 베타 링크 기기 y/빈칸) — 기기 번호 아님
   const st = E.ctx.asstFbStat(new Date(Date.parse('2026-12-10T08:00:00+09:00')));
   check('⑤ opsStat 한 줄: 어제 👍1 👎2(미리 보기 제외)·아쉬운 점·👎 많은 고민', st.yday.up === 1 && st.yday.down === 2 && /👍1 👎2/.test(st.line) && /질문을 잘못 알아들었어요 1건/.test(st.line) && /acq_tax 1건/.test(st.line));
   const og = JSON.parse(E.get({ action: 'opsStat' }).s || E.get({ action: 'opsStat' }).getContent());

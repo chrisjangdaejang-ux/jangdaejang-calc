@@ -244,7 +244,7 @@
   /* ---------- v86 실제 연결 'server' 창구(서버 대신 호출) ----------
      cfg: { post(body) → Promise<응답 JSON>, code(시험 코드), dev(익명 기기 번호) } — 키는 없음 */
   ADAPTERS.server = { id: 'server', real: true, ready: cfg => !!(cfg && typeof cfg.post === 'function' && (cfg.code || cfg.pub) && cfg.dev) };   // v98 pub: 일반 공개 기기(시험 코드 없음 — 서버 LLM_PUBLIC=1 일 때만 받아 줌)
-  const MOCK_WHY = { nokey: 1, nocode: 1, code: 1, pubcap: 1, pubday: 1 };   // v98 pubcap·pubday: 일반 방문자 한도 → 기본 답(규칙·모의)                 // 이 이유면 모의 응답(지금처럼)
+  const MOCK_WHY = { nokey: 1, nocode: 1, code: 1, pubcap: 1, pubday: 1, betacap: 1, slow: 1 };   // v101 betacap(지인 베타 월 비상 상한 — 진행 중 대화 유예 뒤)·slow(한 기기 남용 속도 제한)   // v98 pubcap·pubday: 일반 방문자 한도 → 기본 답(규칙·모의)                 // 이 이유면 모의 응답(지금처럼)
   const LIMIT_WHY = { budget: 'limit', day: 'day', dev: 'day', long: 'limit' };
 
   /* ---------- 창구 ---------- */

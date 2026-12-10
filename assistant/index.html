@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer"><!-- v101 지인 베타 링크 토큰이 다른 사이트로 새지 않게 -->
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
@@ -63,7 +64,7 @@
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=42"></script>
 <script src="../assets/guide.js?v=71"></script>
-<script src="../assets/llm-gateway.js?v=11"></script>
+<script src="../assets/llm-gateway.js?v=12"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
@@ -71,8 +72,8 @@
 <script src="../assets/asst-rule-tools.js?v=1"></script>
 <script src="../assets/assistant-tools.js?v=11"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=16"></script>
-<script src="../assets/asst-consent.js?v=1"></script>
+<script src="../assets/assistant-hybrid.js?v=17"></script>
+<script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=4"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
@@ -332,7 +333,7 @@ html body.gchat-on .jtab{display:flex!important}
   <p class="warnbox" id="stwarn" hidden>이 휴대폰에 저장할 수 없어요(사생활 보호 모드 등). 대화와 고른 내용은 이 화면을 닫으면 사라져요.</p>
 
   <div class="lay">
-    <div class="main"><p class="warnbox lderr" id="lderr" hidden>오늘 자료를 불러오지 못했어요 — 인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요. 거래가 없다는 뜻이 아니에요. 질문은 그대로 하실 수 있어요.</p><div data-pwa-slot></div><div id="chat"></div></div>
+    <div class="main"><p class="warnbox lderr" id="lderr" hidden>오늘 자료를 불러오지 못했어요 — 인터넷 연결이 끊겼거나 자료 서버가 잠시 멈췄어요. 거래가 없다는 뜻이 아니에요. 질문은 그대로 하실 수 있어요.</p><div id="betaGate" hidden></div><div data-pwa-slot></div><div id="chat"></div></div>
     <aside class="side" id="side" aria-label="맞춤 소식과 설정">
       <button type="button" class="setbar" id="setbar" aria-expanded="false" aria-controls="sbody"><span class="dot" id="sbDot"></span><span class="t" id="sbT">맞춤 소식: 꺼져 있어요</span><em>설정 ▾</em></button>
       <div class="sbody" id="sbody">
@@ -355,6 +356,12 @@ html body.gchat-on .jtab{display:flex!important}
         <!-- 실제 AI 표본 시험(대표 12/10 10:41 ⑤ — 기존 승인 범위: 이 기기·시험 코드·서버 예산 안). 시작 전에 예상 비용을 보여 주고 한 번 실행 상한 3,000원 -->
         <div class="row" id="evRow" hidden><button type="button" class="mbtn p" id="evGo">표본 시험 시작</button><span class="llmtx" id="evEst"></span></div>
         <p class="smsg" id="evMsg" role="status"></p>
+        <!-- v101 지인 베타 링크(대표 12/10 13:20) — 미리 보기 기기(대표)만 -->
+        <div id="btRow" hidden>
+          <div class="row"><span class="lb">지인 베타</span><span class="llmst" id="btSt">확인 중</span></div>
+          <div class="row"><button type="button" class="mbtn p" id="btCopy">지인 베타 링크 복사</button><button type="button" class="mbtn" id="btNew">링크 새로 만들기</button><button type="button" class="mbtn" id="btOpen">지인 베타 켜기</button></div>
+          <p class="smsg" id="btMsg" role="status"></p>
+        </div>
       </section>
       <!-- 개인정보 선택 동의·내 정보 관리(assets/asst-consent.js — 대표 12/10 10:41 ④). config CONSENT_UI=false 동안 미리 보기 기기에서만 보여요 -->
       <section class="mem" id="csBox" hidden aria-label="AI 상담·알림 선택 동의"></section>
@@ -447,6 +454,10 @@ html body.gchat-on .jtab{display:flex!important}
   if (/[?&]preview=assistant(&|$)/.test(location.search)) st.set(A.KEYS.pv, '1');
   if (/[?&]preview=off(&|$)/.test(location.search)) st.set(A.KEYS.pv, null);
   function preview() { return st.get(A.KEYS.pv) === '1'; }
+  /* v101 지인 베타 링크(대표 2026-12-10 13:20 '초대 코드 없어도'): ?beta=토큰 을 한 번 열면 이 기기를 베타로 기억하고 주소에서 바로 지움(공유·검색·방문 기록에 안 남게).
+     실제 AI 는 서버가 토큰을 확인(BETA_OPEN·BETA_LINK_TOKEN)하고, 이 기기에서 '실제 AI 상담' 동의를 한 뒤에만. 토큰이 바뀌면(대표가 회수) 기본 답으로 */
+  (function () { var m = /[?&]beta=([a-z0-9]{16,40})(?:&|$)/i.exec(location.search); if (m) st.set('jdj_beta_tok', m[1].toLowerCase()); if (/[?&]beta=/.test(location.search)) { try { var u = new URL(location.href); u.searchParams.delete('beta'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) {} } })();
+  function betaTok() { var t = String(st.get('jdj_beta_tok') || ''); return /^[a-z0-9]{16,40}$/.test(t) ? t : ''; }
   function enabled() { return CFG.ASSISTANT_ENABLED === true || preview(); }
   if (!enabled()) {
     app.innerHTML = '<div class="soon"><h1>준비 중이에요</h1><p>이 화면은 아직 열지 않았어요. 조금만 기다려 주세요.</p><a class="btn ghost" href="../">홈으로 가기</a></div>';
@@ -626,6 +637,8 @@ html body.gchat-on .jtab{display:flex!important}
   /* 실제 AI 일반 공개(대표 2026-12-09 09:54 '실제 사용하는 것처럼'): config LLM_PUBLIC + 서버 스크립트 속성 LLM_PUBLIC=1(v98)일 때만 — 처리방침 AI 국외 이전 항목 승인 뒤.
      서버가 예산 100%(LLM_BUDGET_KRW)에서만 기본 답으로 바꾸고(80·90%는 대표에게 메일만 — 대표 10:44), 그때만 '지금은 기본 답으로 안내해요' */
   var HYPUB = !preview() && CFG.LLM_PUBLIC === true && CFG.ASSISTANT_LLM === 'server';
+  /* v101 지인 베타 기기(링크로 들어온 기기 — 미리 보기 기기 아님): 동의한 뒤 실제 AI. 일반 공개(HYPUB)와 따로 */
+  var HYBETA = !preview() && !!betaTok() && CFG.ASSISTANT_LLM === 'server';
   if (HYB && LLMG && ATL && CFG.ASSISTANT_LLM && CFG.ASSISTANT_LLM !== 'off') {
     var hyCss = document.createElement('style'); hyCss.textContent = HYB.CSS; document.head.appendChild(hyCss);
     var UNITS = {}, XYF = {}, FUTP = null;
@@ -640,12 +653,12 @@ html body.gchat-on .jtab{display:flex!important}
       cmpHref: function (a, b) { try { return window.JDJ_ASK_CORE.target([{ d: a, band: '' }, { d: b, band: '' }], null, 'home').replace(SITE, ''); } catch (e) { return 'ask/'; } } };
     /* v86 실제 AI(OpenAI) 내부 시험 — 키는 서버(Apps Script)에만. 이 기기는 시험 코드·익명 기기 번호만 보내요. 키·코드가 없으면 지금처럼 모의 응답 */
     var LLM_KEY = 'jdj_llm_code', LLM_DEV = 'jdj_llm_dev';
-    var llmDev = HYLIVE || HYPUB ? st.get(LLM_DEV) : ''; if ((HYLIVE || HYPUB) && !/^[a-z0-9]{12,40}$/.test(String(llmDev || ''))) { llmDev = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 24); st.set(LLM_DEV, llmDev); }
+    var llmDev = HYLIVE || HYPUB || HYBETA ? st.get(LLM_DEV) : ''; if ((HYLIVE || HYPUB || HYBETA) && !/^[a-z0-9]{12,40}$/.test(String(llmDev || ''))) { llmDev = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 24); st.set(LLM_DEV, llmDev); }
     var CONS = window.JDJ_CONSENT || null;
     /* 선택 동의(대표 12/10 10:41 ④): CONSENT_UI 를 켠 뒤에는 '실제 AI 상담'에 동의한 기기만 문장을 서버(→ OpenAI)로 보냄. 끈 동안(지금)은 기존 승인 범위(미리 보기 시험 코드 기기)만 */
-    var llmPost = function (body) { if (!HYLIVE && !HYPUB) return Promise.resolve({ ok: false, why: 'nocode' }); if (body && body.action === 'llm' && CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE)) return Promise.resolve({ ok: false, why: 'nocode' }); var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!api) return Promise.resolve({ ok: false, why: 'fail' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
-    HYGW = LLMG.create({ on: true, provider: HYLIVE || HYPUB ? 'server' : 'mock', key: '', approved: false, pub: HYPUB,
-      mockFallback: true, post: llmPost, code: HYLIVE ? st.get(LLM_KEY) || '' : '', dev: llmDev });
+    var llmPost = function (body) { if (!HYLIVE && !HYPUB && !HYBETA) return Promise.resolve({ ok: false, why: 'nocode' }); if (body && body.action === 'llm' && CONS && !(HYBETA && !HYLIVE ? CONS.has(LSO, 'ai') : CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))) return Promise.resolve({ ok: false, why: 'nocode' }); /* v101 베타 기기는 늘 '실제 AI 상담' 동의가 있어야 */ var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!api) return Promise.resolve({ ok: false, why: 'fail' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
+    HYGW = LLMG.create({ on: true, provider: HYLIVE || HYPUB || HYBETA ? 'server' : 'mock', key: '', approved: false, pub: HYPUB,
+      mockFallback: true, post: llmPost, code: HYLIVE ? st.get(LLM_KEY) || '' : HYBETA ? betaTok() : '', dev: llmDev });
     /* 규칙 상담 모듈 도구(assets/asst-rule-tools.js — 대표 12/10 10:41 ①): 실제 AI 가 시세·청약 공고·계산기·뉴스 등을 규칙 경로와 같은 자료·계산으로 부름(guide.js toolEnv, 처음 쓸 때 한 번 만듦) */
     HYE.rules = function () { return G && G.toolEnv ? G.toolEnv() : null; };
     HY = HYB.create({ gw: HYGW, E: HYE });
@@ -666,6 +679,16 @@ html body.gchat-on .jtab{display:flex!important}
     if (HYPUB) {   // 일반 공개 실제 AI: 열 때 한 번 상태 확인(한도면 회색 + '지금은 기본 답으로 안내해요')
       aiDot(false, '확인 중');
       llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv, lv ? '' : (r && /^(pubcap|budget)$/.test(r.why || '') ? '지금은 기본 답으로 안내해요' : '')); if (!lv) { HYGW.cfg.pub = false; } }).catch(function () { HYGW.state.srvLive = false; HYGW.cfg.pub = false; aiDot(false); });
+    } else if (HYBETA) {   // v101 지인 베타: 서버가 링크를 확인 → 동의 전이면 동의 카드 → 동의 뒤 실제 AI
+      aiDot(false, '확인 중');
+      var betaLive = function () { llmPost({ action: 'llmStatus', code: betaTok(), dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv); }).catch(function () { HYGW.state.srvLive = false; aiDot(false); }); };
+      llmPost({ action: 'betaJoin', code: betaTok(), dev: llmDev }).then(function (r) {
+        if (!r || !r.ok) { if (r && r.why === 'gone') st.set('jdj_beta_tok', null); HYGW.state.srvLive = false; aiDot(false); return; }   // 링크가 바뀌었거나(회수) 베타가 꺼짐 → 기본 답
+        if (CONS && CONS.has(LSO, 'ai')) return betaLive();
+        var gEl = $('betaGate'); if (!gEl || !CONS || !CONS.betaGate) return;
+        gEl.hidden = false;
+        CONS.betaGate(gEl, { ls: LSO, privacyHref: SITE + 'privacy/', onDone: function (on) { gEl.hidden = true; if (on) betaLive(); else { HYGW.state.srvLive = false; aiDot(false); } try { if (CONS && $('csBox') && !$('csBox').hidden && csMount) csMount.draw(); } catch (e) {} } });
+      }).catch(function () { aiDot(false); });
     } else if (!HYLIVE) aiDot(false);   // 일반 방문자: 회색 '규칙 답(실제 AI 연결 안 됨)' — 실제 AI 를 부르지 않으니 늘 회색(정직 표시)
     if (HYLIVE) {
       aiDot(false, '확인 중');
@@ -675,6 +698,35 @@ html body.gchat-on .jtab{display:flex!important}
       $('llmCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('llmCode').blur(); setTimeout(llmSaveNow, 60); } });
       $('llmDel').addEventListener('click', function () { st.set(LLM_KEY, null); llmCheck(); $('llmMsg').textContent = '이 기기에서 시험 코드를 지웠어요.'; });
       llmCheck();
+      /* v101 지인 베타 링크(대표 13:20): [지인 베타 링크 복사] · [링크 새로 만들기](옛 링크 바로 끊김) · [지인 베타 켜기/끄기] — 서버 betaLink(대표 시험 코드) */
+      var btUrl = '', btShow = function (r, msg) {
+        if (!r || !r.ok) { $('btMsg').textContent = r && r.why === 'code' ? '시험 코드를 먼저 저장해 주세요.' : '서버에서 베타 정보를 받지 못했어요(서버 v101 배포 전일 수 있어요).'; return; }
+        btUrl = r.url || ''; var s0 = r.stat || {};
+        $('btSt').textContent = r.open ? '켜짐' : '꺼짐'; $('btSt').className = 'llmst' + (r.open ? ' on' : ''); $('btOpen').textContent = r.open ? '지인 베타 끄기' : '지인 베타 켜기';
+        $('btMsg').textContent = (msg ? msg + ' ' : '') + '이번 달 ' + Number((s0.mon || {}).won || 0).toLocaleString('ko-KR') + '원 / 비상 상한 ' + Number(s0.cap || 0).toLocaleString('ko-KR') + '원 · 기기 ' + (s0.active7 || 0) + '대(최근 7일)';
+      };
+      var btCall = function (o, msg) { $('btMsg').textContent = '확인 중…'; return llmPost(Object.assign({ action: 'betaLink', code: st.get(LLM_KEY) || '', dev: llmDev }, o || {})).then(function (r) { btShow(r, msg); return r; }).catch(function () { btShow(null); }); };
+      if ($('btRow')) {
+        $('btRow').hidden = false;
+        $('btCopy').addEventListener('click', function () {
+          (btUrl ? Promise.resolve({ ok: true, url: btUrl }) : btCall()).then(function (r) { if (!r || !r.url) return;
+            var done = function () { $('btMsg').textContent = '복사했어요. 카카오톡 대화창에 붙여 넣어 지인에게 보내 주세요.'; };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(r.url).then(done).catch(function () { window.prompt('아래 링크를 길게 눌러 복사해 주세요', r.url); });
+            else window.prompt('아래 링크를 길게 눌러 복사해 주세요', r.url); });
+        });
+        $('btNew').addEventListener('click', function () { if (window.confirm('새 링크를 만들면 지금까지 보낸 링크로는 실제 AI 가 바로 끊겨요(이미 들어온 지인도). 새로 만들까요?')) btCall({ renew: 1 }, '새 링크를 만들었어요. [지인 베타 링크 복사]로 다시 보내 주세요.').then(function () { btUrl = ''; }); });
+        $('btOpen').addEventListener('click', function () { var on = $('btSt').textContent === '켜짐'; btCall({ open: on ? 0 : 1 }, on ? '지인 베타를 껐어요.' : '지인 베타를 켰어요.'); });
+        if (st.get(LLM_KEY)) btCall();
+      }
+      /* v101 두 AI 실제 AI 시험(GitHub Actions '실제 AI 시험' — tools/ai-live/run.js): 이 기기에 jdj_ai_runner=1 이 있을 때만(시험 브라우저). 사람 화면에는 없음 */
+      if (st.get('jdj_ai_runner') === '1') window.JDJ_ASST_TEST = {
+        status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
+        usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
+        report: function (rep) { return llmPost({ action: 'llmEval', code: st.get(LLM_KEY) || '', dev: llmDev, rep: rep }); },
+        ask: function (t, turns) { return Promise.all([hyIx(), futLoad()]).then(function () { return HY.handle(t, null, { first: 1, live: true, turns: turns || [] }); }).then(function (r) {
+          var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0];
+          return { live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', kind: m ? (m.hy ? 'hy' : m.card ? 'card' : 'text') : '', links: m && m.hy ? (m.hy.links || []).length : 0, asOf: m && m.hy ? m.hy.asOf || '' : '',
+            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', rounds: tr.rounds || 0, why: (r && r.fallback) || '' }; }); } };
       /* 실제 AI 표본 시험(assets/asst-llm-eval.js — 대표 12/10 10:41 ③·⑤): 이 기기(시험 코드)에서만. 시작 전 예상 비용, 한 번 상한 3,000원, 결과는 숫자만 서버(llmEval)에 */
       var EV = window.JDJ_LLMEVAL, evSet = null;
       if (EV && $('evRow')) {
@@ -698,9 +750,10 @@ html body.gchat-on .jtab{display:flex!important}
       }
     }
     /* 개인정보 선택 동의·내 정보 관리(assets/asst-consent.js — 대표 12/10 10:41 ④): CONSENT_UI 를 켜기 전에는 미리 보기 기기에서만(문구 확인용) */
-    if (CONS && $('csBox') && (CFG.CONSENT_UI === true || preview())) {
+    var csMount = null;
+    if (CONS && $('csBox') && (CFG.CONSENT_UI === true || preview() || HYBETA)) {   // v101 베타 기기는 동의를 끄고 지울 수 있게 늘 보여 줌
       $('csBox').hidden = false;
-      CONS.mount($('csBox'), { ls: LSO, privacyHref: SITE + 'privacy/', keys: { thread: (TH && TH.KEY) || 'jdj_asst_thread' }, confirm: function (m) { return window.confirm(m); },
+      csMount = CONS.mount($('csBox'), { ls: LSO, privacyHref: SITE + 'privacy/', keys: { thread: (TH && TH.KEY) || 'jdj_asst_thread' }, confirm: function (m) { return window.confirm(m); },
         fx: { pushUnsub: function () { try { if (PUSH && PUSH.unsubscribe) PUSH.unsubscribe(); } catch (e) {} },
           fbClearText: function () { try { var q = JSON.parse(LSO.getItem('jdj_asst_fbq') || '[]'); if (Array.isArray(q)) { q.forEach(function (x) { if (x && typeof x === 'object') delete x.t; }); LSO.setItem('jdj_asst_fbq', JSON.stringify(q)); } } catch (e) {} } },
         onChange: function (k) { if (k === 'wipe') setTimeout(function () { location.reload(); }, 900); } });
@@ -1683,7 +1736,11 @@ html body.gchat-on .jtab{display:flex!important}
   /* ---------- 답 피드백(👍/👎 — assets/asst-fb.js, 대표 2026-12-09 일반 공개) ----------
      답 묶음(내 질문 → 비서 답) 마지막 줄 아래에 한 줄. 익명(값·보기 코드·답 종류만) — 서버 v98 전에는 이 기기에 쌓아 두고 '전송 대기' */
   var FB = window.JDJ_ASSTFB || null, FBOPEN = {};
-  function fbPost(body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve({ ok: false, err: 'noapi' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  /* v101 지인 베타 기기: 피드백에 베타 표시(bt — 서버가 지금 링크 토큰과 같을 때만 '베타' 칸 y), '피드백에 질문 글' 선택 동의(fbtext)한 기기만 질문 글(ft=1) */
+  function fbBeta() { return !preview() && !!betaTok() && !!window.JDJ_CONSENT; }
+  function fbTextOn() { return CFG.ASSISTANT_FB_TEXT === true || (fbBeta() && window.JDJ_CONSENT.has(LSO, 'fbtext')); }
+  function fbBetaPrep(body) { if (body && body.action === 'asstFb' && fbBeta()) { body.bt = betaTok(); var ft = window.JDJ_CONSENT.has(LSO, 'fbtext'); (body.items || []).forEach(function (x) { if (x && x.t) { if (ft) x.ft = 1; else delete x.t; } }); } }
+  function fbPost(body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; fbBetaPrep(body); if (!/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve({ ok: false, err: 'noapi' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
   function fbKind(rows) { var k = 'text'; rows.forEach(function (el) { if (el.querySelector('.hy-a') || (el.classList.contains('hy-a'))) k = 'hy'; else if (el.classList.contains('card') || el.querySelector('.gb.bot.card,.minic')) k = k === 'hy' ? k : 'card'; }); return k; }
   function fbSid(rows) { var sid = ''; rows.forEach(function (el) { var m = CHAT && CHAT.find(el.getAttribute('data-mid') || ''); if (m && m.sid) sid = m.sid; }); return sid; }
   var fbBusy = false;
@@ -1695,8 +1752,8 @@ html body.gchat-on .jtab{display:flex!important}
       var wait = FB.pending(LSO);
       FB.turns(log.children).forEach(function (t) {
         var nx = t.last.nextElementSibling, d0 = done[t.key] || null, sig = (d0 ? 'd' + d0.v + (wait ? 'w' : '') : FBOPEN[t.key] ? 'o' : 'n');   // 상태가 바뀔 때만 다시 그림(무한 반복 방지)
-        if (nx && nx.classList.contains('afb') && nx.getAttribute('data-fbk') === t.key) { if (nx.getAttribute('data-fs') !== sig) nx.outerHTML = FB.barHtml(t.key, d0, !!FBOPEN[t.key], CFG.ASSISTANT_FB_TEXT === true, wait).replace('<div ', '<div data-fs="' + sig + '" '); return; }
-        t.last.insertAdjacentHTML('afterend', FB.barHtml(t.key, d0, !!FBOPEN[t.key], CFG.ASSISTANT_FB_TEXT === true, wait).replace('<div ', '<div data-fs="' + sig + '" '));
+        if (nx && nx.classList.contains('afb') && nx.getAttribute('data-fbk') === t.key) { if (nx.getAttribute('data-fs') !== sig) nx.outerHTML = FB.barHtml(t.key, d0, !!FBOPEN[t.key], fbTextOn(), wait).replace('<div ', '<div data-fs="' + sig + '" '); return; }
+        t.last.insertAdjacentHTML('afterend', FB.barHtml(t.key, d0, !!FBOPEN[t.key], fbTextOn(), wait).replace('<div ', '<div data-fs="' + sig + '" '));
       });
     } catch (e) {}
     fbBusy = false;
@@ -1706,7 +1763,7 @@ html body.gchat-on .jtab{display:flex!important}
     var bar = log && log.querySelector('.afb[data-fbk="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
     var tx = bar && bar.querySelector('[data-fbt]'), ag = bar && bar.querySelector('[data-fba]');
     var res = FB.add(LSO, key, { v: v, r: r, k: t ? fbKind(t.rows) : 'text', s: t ? fbSid(t.rows) : '', l: !!($('aiDot') && $('aiDot').classList.contains('on')), pv: preview(),
-      allowText: CFG.ASSISTANT_FB_TEXT === true, agree: !!(ag && ag.checked), t: tx ? tx.value : '' });
+      allowText: fbTextOn(), agree: !!(ag && ag.checked), t: tx ? tx.value : '' });
     delete FBOPEN[key];
     T('asst_fb', { v: v, r: r || '', ok: res.ok ? 1 : 0 });
     fbDecorate();

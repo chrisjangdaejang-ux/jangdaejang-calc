@@ -1,0 +1,94 @@
+/* 서버(Apps Script) 자동 배포(대표 2026-12-10 13:11 ⑥ '서버를 고칠 때마다 대표가 직접 배포·휴대폰 시험 버튼을 누르는 구조 개선', engine 47 문서 19장)
+   어디서: GitHub Actions '서버 자동 배포'(.github/workflows/server-deploy.yml) — main 의 tools/agent-backend.gs 가 바뀌고 전체 시험이 통과했을 때만, 또는 수동 실행.
+   하는 일(Apps Script API — 대표가 한 번 만든 자격 증명, 비밀값은 GitHub 환경 'jipyebo-ops' 에만):
+     ① 자격 증명(GAS_CREDS = clasp 로그인 파일 .clasprc.json 내용) → 접근 토큰
+     ② 지금 배포(GAS_DEPLOYMENT_ID)의 버전 번호 = 되돌릴 곳 · 지금 코드(HEAD) 보관
+     ③ 프로젝트의 서버 파일 하나만 새 코드로 바꿈(appsscript.json·다른 파일 그대로). 서버 파일은 '장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드' 머리글로 찾음(다른 프로젝트에 잘못 올리지 않게)
+     ④ 새 버전 만들기 → 같은 배포 ID 를 새 버전으로(웹 앱 주소 그대로)
+     ⑤ 확인: 웹 앱 GET ?action=ping 이 새 SERVER_VERSION 을 돌려줄 때까지(최대 약 1분)
+     ⑥ 실패하면 배포를 이전 버전으로, 코드(HEAD)도 이전 것으로 되돌리고 실패로 끝냄(이전 버전 유지)
+   --rollback=N : 배포만 N 번 버전으로 되돌림(코드 안 바꿈) · --dry : 확인만(바꾸지 않음)
+   로그에는 버전 번호·결과만(토큰·주소 열쇠 없음). */
+'use strict';
+const fs = require('fs'), path = require('path');
+const API = 'https://script.googleapis.com/v1/projects/';
+const MARK = '장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드';
+
+/** clasp 2.x({token:{refresh_token}, oauth2ClientSettings:{clientId, clientSecret}}) · 3.x({tokens:{default:{client_id, client_secret, refresh_token}}}) · 직접({client_id, client_secret, refresh_token}) */
+function credsOf(raw) {
+  let j; try { j = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return null; }
+  if (!j || typeof j !== 'object') return null;
+  const t3 = j.tokens && (j.tokens.default || Object.values(j.tokens)[0]);
+  const c = t3 ? { id: t3.client_id, secret: t3.client_secret, refresh: t3.refresh_token }
+    : j.token ? { id: (j.oauth2ClientSettings || {}).clientId, secret: (j.oauth2ClientSettings || {}).clientSecret, refresh: j.token.refresh_token }
+    : { id: j.client_id, secret: j.client_secret, refresh: j.refresh_token };
+  return c.id && c.secret && c.refresh ? c : null;
+}
+function versionOf(src) { const m = /const SERVER_VERSION = '(v\d+)'/.exec(String(src || '')); return m ? m[1] : ''; }
+/** 프로젝트 파일 중 서버 파일 고르기 */
+function pickFile(files, name) {
+  const js = (files || []).filter(f => f.type === 'SERVER_JS');
+  if (name) return js.find(f => f.name === name) || null;
+  const hit = js.filter(f => String(f.source || '').indexOf(MARK) >= 0);
+  return hit.length === 1 ? hit[0] : null;
+}
+function replaceFile(files, target, src) { return files.map(f => f.name === target.name && f.type === target.type ? Object.assign({}, f, { source: src }) : f); }
+
+async function deploy(o) {
+  const log = o.log || console.log, F = o.fetch, sleep = o.sleep || (ms => new Promise(r => setTimeout(r, ms)));
+  const c = credsOf(o.creds);
+  if (!c) throw new Error('creds');
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(o.scriptId || '') || !/^[A-Za-z0-9_-]{20,}$/.test(o.deploymentId || '')) throw new Error('ids');
+  const tk = await F('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: c.id, client_secret: c.secret, refresh_token: c.refresh, grant_type: 'refresh_token' }).toString() });
+  const tj = await tk.json().catch(() => ({}));
+  if (!tk.ok || !tj.access_token) throw new Error('token:' + (tj.error || tk.status));
+  const H = { Authorization: 'Bearer ' + tj.access_token, 'Content-Type': 'application/json' };
+  const call = async (m, u, b) => { const r = await F(API + o.scriptId + u, { method: m, headers: H, body: b ? JSON.stringify(b) : undefined }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(`${m} ${u.split('?')[0].replace(/\/[A-Za-z0-9_-]{20,}/g, '/…')} ${r.status} ${(j.error && j.error.status) || ''}`); return j; };
+  const dep = await call('GET', '/deployments/' + o.deploymentId);
+  const prev = dep.deploymentConfig && dep.deploymentConfig.versionNumber, web = ((dep.entryPoints || []).find(e => e.entryPointType === 'WEB_APP') || {}).webApp;
+  const url = web && web.url;
+  log(`지금 배포 버전: ${prev || '(HEAD)'}`);
+  const ping = async () => { try { const r = await F(url + '?action=ping', { redirect: 'follow' }); const j = await r.json(); return j && j.ok ? String(j.v || '') : ''; } catch (e) { return ''; } };
+  if (o.rollback) {
+    await call('PUT', '/deployments/' + o.deploymentId, { deploymentConfig: { scriptId: o.scriptId, versionNumber: +o.rollback, manifestFileName: 'appsscript', description: `되돌리기 → ${o.rollback}` } });
+    log(`배포를 ${o.rollback} 번 버전으로 되돌렸어요.`); return { ok: true, rolledBack: +o.rollback };
+  }
+  const want = versionOf(o.src);
+  if (!want) throw new Error('no SERVER_VERSION in source');
+  const cont = await call('GET', '/content');
+  const tgt = pickFile(cont.files, o.fileName);
+  if (!tgt) throw new Error('server file not found (머리글 확인 — GAS_FILE 로 파일 이름 지정 가능)');
+  const live = url ? await ping() : '';
+  log(`프로젝트 서버 파일: ${tgt.name} · 지금 웹 앱 버전: ${live || '확인 안 됨'} · 올릴 버전: ${want}`);
+  if (tgt.source === o.src && live === want) { log('이미 같은 코드가 배포돼 있어요 — 할 일 없음.'); return { ok: true, same: true }; }
+  if (o.dry) { log('확인만(--dry) — 바꾸지 않았어요.'); return { ok: true, dry: true }; }
+  const oldFiles = cont.files;
+  await call('PUT', '/content', { files: replaceFile(oldFiles, tgt, o.src) });
+  let ver = 0;
+  try {
+    const v = await call('POST', '/versions', { description: `${want} ${String(o.sha || '').slice(0, 7)} 자동 배포(GitHub Actions)` });
+    ver = v.versionNumber;
+    await call('PUT', '/deployments/' + o.deploymentId, { deploymentConfig: { scriptId: o.scriptId, versionNumber: ver, manifestFileName: 'appsscript', description: `${want} ${String(o.sha || '').slice(0, 7)}` } });
+    log(`새 버전 ${ver} 배포 — 확인 중…`);
+    let got = '';
+    for (let i = 0; i < (o.tries || 6) && got !== want; i++) { if (i) await sleep(o.wait || 10000); got = url ? await ping() : ''; }
+    if (got !== want) throw new Error(`ping ${got || '응답 없음'} ≠ ${want}`);
+    log(`확인 끝: 웹 앱이 ${want} 로 답해요(버전 ${ver}).`);
+    return { ok: true, version: ver, prev };
+  } catch (e) {
+    log(`배포 확인 실패(${String(e.message).slice(0, 120)}) — 이전 버전으로 되돌려요.`);
+    try { if (prev) await call('PUT', '/deployments/' + o.deploymentId, { deploymentConfig: { scriptId: o.scriptId, versionNumber: prev, manifestFileName: 'appsscript', description: `자동 되돌리기 → ${prev}` } }); } catch (x) { log('배포 되돌리기 실패 — 대표 확인 필요: Apps Script → 배포 관리에서 이전 버전 선택'); }
+    try { await call('PUT', '/content', { files: oldFiles }); } catch (x) { log('코드(HEAD) 되돌리기 실패 — 정기 트리거가 새 코드로 돌 수 있어요'); }
+    throw new Error('rolled back');
+  }
+}
+module.exports = { credsOf, versionOf, pickFile, replaceFile, deploy, MARK };
+if (require.main === module) {
+  const a = {}; process.argv.slice(2).forEach(x => { const m = /^--([a-z]+)(?:=(.*))?$/.exec(x); if (m) a[m[1]] = m[2] == null ? true : m[2]; });
+  const ROOT = path.join(__dirname, '..');
+  deploy({ fetch: globalThis.fetch, creds: process.env.GAS_CREDS || '', scriptId: process.env.GAS_SCRIPT_ID || '', deploymentId: process.env.GAS_DEPLOYMENT_ID || '', fileName: process.env.GAS_FILE || '',
+    src: fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), sha: process.env.GITHUB_SHA || '', rollback: a.rollback || 0, dry: !!a.dry })
+    .then(r => { if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- 서버 자동 배포: ${r.same ? '이미 최신' : r.dry ? '확인만' : r.rolledBack ? '버전 ' + r.rolledBack + ' 로 되돌림' : '버전 ' + r.version + ' 배포·확인 끝'}\n`); })
+    .catch(e => { console.log('서버 자동 배포 실패: ' + String(e && e.message || e).slice(0, 200)); if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- 서버 자동 배포 실패 — 이전 버전 유지: ' + String(e.message).slice(0, 120) + '\n'); } catch (x) {} process.exitCode = 1; });
+}

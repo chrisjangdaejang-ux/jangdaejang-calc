@@ -126,7 +126,51 @@
     });
     return { draw };
   }
-  const API = { KEY, VER, ITEMS, TEXT, read, has, set, aiAllowed, stale, myData, wipe, html, dataHtml, mount, CSS };
+  /* v101 지인 베타 동의 화면(대표 2026-12-10 13:11 ② '초대받은 사람은 실제 외부 AI — 필요한 개인정보 이용 동의' · 13:20 링크 방식).
+     베타 링크로 들어온 기기에 한 번 보여 줌. 필수 고지(국외 이전 — 받는 자·나라·때와 방법·항목·목적·보유 기간·거부 권리와 불이익)를 한 화면에.
+     [동의하고 시작] = 'ai' 동의(지금 문구 판 VER) + 고르면 'fbtext'. [동의하지 않고 기본 답으로] = 아무것도 보내지 않음(언제든 설정에서 다시 켬). 이름·연락처는 받지 않음 */
+  const BETA = {
+    title: '지인 베타에 초대되셨어요',
+    lead: '집예보 내 비서를 먼저 써 보시고 의견을 주세요. 실제 AI 로 대화하려면 아래 내용을 확인하고 동의해 주세요.',
+    rows: [
+      ['보내는 것', '적으신 질문 문장과 바로 앞 대화(최대 6줄). 전화번호·주민등록번호·이메일·상세 주소·이름처럼 보이는 말은 보내기 전에 가려요.'],
+      ['받는 곳', 'OpenAI, L.L.C.(미국) — 질문할 때마다 암호화된 통신(HTTPS)으로 보내요.'],
+      ['쓰는 목적', '질문 뜻을 읽고 답 문장을 만들기 위해서만. 숫자·금액·세율은 AI 가 만들지 않고 집예보 자료와 계산 결과만 써요.'],
+      ['보관', '집예보는 대화 글을 저장하지 않고 날짜별 사용량(횟수·추정 비용)만 남겨요. OpenAI 는 응답 보관을 끈 채로 받고, 남용 감시를 위해 최대 30일 보관 뒤 지울 수 있어요.'],
+      ['베타 기록', '이 기기가 베타 링크로 들어왔다는 것만 되돌릴 수 없게 바꾼 값으로 남겨요(이름·연락처·전화번호는 받지 않아요).'],
+      ['거부할 권리', '동의하지 않아도 돼요. 그러면 문장을 밖으로 보내지 않고 집예보 기본 답(실거래·세금·대출 계산)으로 안내해요. 동의는 설정의 [AI 상담·알림 선택 동의]에서 언제든 끌 수 있어요.']],
+    age: '만 14세 이상만 동의할 수 있어요.',
+    agree: '위 내용을 확인했고, 실제 AI 상담(국외 이전)에 동의해요. (필수)',
+    fb: '👍·👎를 누를 때 그 답의 질문 글(100자, 가린 뒤)도 함께 보내 답을 고치는 데 쓰는 것에 동의해요. (선택 · 180일 뒤 지움)',
+    yes: '동의하고 시작', no: '동의하지 않고 기본 답으로'
+  };
+  function betaHtml(privacyHref) {
+    return `<div class="bg-back" role="dialog" aria-modal="true" aria-labelledby="bgT"><div class="bg-card"><h3 id="bgT">${esc(BETA.title)}</h3><p class="bg-lead">${esc(BETA.lead)}</p>`
+      + `<dl class="bg-dl">${BETA.rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="bg-age">${esc(BETA.age)} <a href="${esc(privacyHref || '../privacy/')}">개인정보처리방침</a></p>`
+      + `<label class="cs-row"><input type="checkbox" data-bg="ai"><span><b>${esc(BETA.agree)}</b></span></label>`
+      + `<label class="cs-row"><input type="checkbox" data-bg="fb"><span><small>${esc(BETA.fb)}</small></span></label>`
+      + `<div class="bg-btn"><button type="button" data-bgy="1" disabled>${esc(BETA.yes)}</button><button type="button" data-bgn="1">${esc(BETA.no)}</button></div></div></div>`;
+  }
+  const BCSS = `.bg-back{position:fixed;inset:0;z-index:9999;background:rgba(25,31,40,.45);display:flex;align-items:flex-end;justify-content:center;padding:12px}@media(min-width:700px){.bg-back{align-items:center}}
+.bg-card{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:#fff;border-radius:18px;padding:18px 16px 14px;box-shadow:0 10px 30px rgba(0,0,0,.18)}.bg-card h3{margin:0 0 6px;font-size:18px;font-weight:900;color:#191F28}
+.bg-lead{margin:0 0 10px;font-size:14px;color:#4E5968;line-height:1.55}.bg-dl{margin:0 0 8px;display:grid;grid-template-columns:76px 1fr;gap:6px 10px;font-size:13px;line-height:1.5}.bg-dl dt{font-weight:800;color:#3730A3}.bg-dl dd{margin:0;color:#3E4754}
+.bg-age{margin:4px 0 10px;font-size:12.5px;color:#6B7684}.bg-age a{color:#3730A3;font-weight:700}.bg-card .cs-row{padding:8px 0;border-top:1px solid #EEF1F5}
+.bg-btn{display:flex;flex-direction:column;gap:8px;margin-top:12px}.bg-btn button{font:inherit;font-size:15px;font-weight:900;min-height:48px;border-radius:12px;border:1.5px solid #D4D1F5;background:#fff;color:#3730A3;cursor:pointer}.bg-btn button[data-bgy]{background:#4338CA;border-color:#4338CA;color:#fff}.bg-btn button[disabled]{opacity:.45;cursor:default}`;
+  /** 베타 동의 화면 붙이기. o = { ls, privacyHref, onDone(on) } */
+  function betaGate(el, o) {
+    if (!el) return null; o = o || {};
+    if (!document.getElementById('csCss')) { const s = document.createElement('style'); s.id = 'csCss'; s.textContent = CSS; document.head.appendChild(s); }
+    if (!document.getElementById('bgCss')) { const s = document.createElement('style'); s.id = 'bgCss'; s.textContent = BCSS; document.head.appendChild(s); }
+    el.innerHTML = betaHtml(o.privacyHref);
+    const yes = el.querySelector('[data-bgy]'), ai = el.querySelector('[data-bg="ai"]'), fb = el.querySelector('[data-bg="fb"]');
+    ai.addEventListener('change', () => { yes.disabled = !ai.checked; });
+    const end = on => { el.innerHTML = ''; if (o.onDone) o.onDone(on); };
+    yes.addEventListener('click', () => { if (!ai.checked) return; set(o.ls, 'ai', true); if (fb.checked) set(o.ls, 'fbtext', true); end(true); });
+    el.querySelector('[data-bgn]').addEventListener('click', () => end(false));
+    try { yes.focus(); } catch (e) {}
+    return { el };
+  }
+  const API = { KEY, VER, ITEMS, TEXT, read, has, set, aiAllowed, stale, myData, wipe, html, dataHtml, mount, CSS, BETA, betaHtml, betaGate };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_CONSENT = API;
 })(typeof window !== 'undefined' ? window : globalThis);
