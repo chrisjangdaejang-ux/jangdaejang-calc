@@ -29,7 +29,7 @@ jobs:
       - run: npm install --ignore-scripts --no-save web-push@3.6.7
       - run: node tools/push-owner-test.js
         env:
-          OWNER_RETRY_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_id || 'owner-20261211-v1' }} # 12/11 대표 명시 재발송, 날짜·표시·횟수 서버 확인
+          OWNER_RETRY_ID: ${{ github.event_name == 'push' && 'owner-20261211-v1' || inputs.retry_id || '' }} # 12/11 대표 명시 재발송, 날짜·표시·횟수 서버 확인
           GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
