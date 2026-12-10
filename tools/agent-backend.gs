@@ -6,6 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v103 변경 요약 한 줄(대표 2026-12-10 19:08 'AI 상담만 Cloudflare Workers 로 이전 · 두 서버 AI 비용 통합 관리', engine 47 문서 24장): action=wkSync(두 AI 시험 토큰 — 새 AI 상담 서버가 10분마다) — 새 서버 자체 사용액(WK_USE, 숫자만)을 받아 예산 확인(llmReserve 대표·시험 총액 · betaReserve 베타 월 비상 상한)에 더함 + 새 서버 알림을 기존 운영 알림 경로(메일 + 대표 휴대폰 OPS_ALERT_Q)로 보냄(같은 알림 한 번만). 새 서버가 없거나 오래 소식이 없으면(2시간) 0으로 봄. 비용·모델·지시문·도구·개인정보 보관 변화 없음. 되돌리기: v102.
+ *
  * v102 변경 요약 한 줄(실제 AI 시험 12/10 Actions 48487261205 — 정상 76.7%·응답 p50 12.3초 후속, engine #239): 내 비서 실제 AI 첫 사용자 글에 화면이 보낸 '기억한 조건' 한 줄(사용자가 이미 말한 현금·소득·대출·월세·집 수 등 — 가린 뒤 300자)을 <기억한 조건>으로 함께 전달 + 지시문 LLM_SYS 규칙 27(기억한 조건은 다시 묻지 않기 · 화면이 미리 계산해 붙인 도구 결과(pre_)로 바로 답하고 같은 도구를 같은 질문으로 다시 부르지 않기 · 답은 600자 안으로 — 응답 시간 줄이기). 비용·모델·도구·한도·개인정보 보관 변화 없음. 화면은 v101 에서도 동작(미리 계산 경로는 v101 의 기존 도구 왕복 모양 그대로) — 대표 수동 배포 필요(배포 관리 → 연필 → 새 버전). 되돌리기: v101.
  *
  * v101 변경 요약 한 줄(대표 2026-12-10 13:11 '두 AI 가 직접 실제 AI 시험·서버 배포 · 지인 베타 실제 AI · 비용 보고' + 13:20~13:25 '초대 코드 없이 베타 링크 · 상한 미리 알림 · 대화 끊김 금지 · 5명 내외', engine 47 문서 18~22장):
@@ -14292,7 +14294,7 @@ const LLM_MAX_BODY = 90000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 20
 const LLM_TOOL_NAMES = ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats',
   'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates'];   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
-const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1 };   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
+const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
@@ -14398,6 +14400,7 @@ function llmDispatch(b) {
     if (b.action === 'aiUsage') return aiTestUsage(b);   // v101
     if (b.action === 'betaJoin') return betaJoin(b);     // v101
     if (b.action === 'betaLink') return betaLinkGet(b);  // v101
+    if (b.action === 'wkSync') return wkSync(b);         // v103
     return llmCall(b);
   } catch (x) { return llmFail('server'); }
 }
@@ -14467,7 +14470,7 @@ function llmReserve(A, devKey, tier, est, pub, who) {
       if (Number(u.dev[devKey] || 0) >= A.pubDevDay) { u.stop++; u.day.stop++; llmSave(A.P, u); return { stop: 'dev' }; }
       u.day.pubn = Number(u.day.pubn || 0) + 1;
     }
-    const mainWon = u.won - aiWhoWon(u.who, 'beta');               // v101 대표·시험·일반 = LLM_BUDGET_KRW 안(베타는 따로)
+    const mainWon = u.won - aiWhoWon(u.who, 'beta') + wkUse(A.P).main;   // v101 대표·시험·일반 = LLM_BUDGET_KRW 안(베타는 따로) · v103 + 새 AI 상담 서버 자체 사용액(통합 예산)
     if (who === 'test' && aiWhoWon(u.day.who, 'test') + est > A.testDay) return stop('testday', `두 AI 실제 AI 시험 오늘 한도(${A.testDay.toLocaleString()}원) 도달 — 내일까지 시험만 멈춤`, [`오늘 시험 사용액 약 ${Math.round(aiWhoWon(u.day.who, 'test')).toLocaleString()}원. 대표·베타 사용에는 영향 없어요.`, '늘리려면 스크립트 속성 AI_TEST_DAY_KRW 값을 바꿔 주세요(배포 다시 안 해도 돼요).']);
     if (mainWon + est > A.budget) return stop('budget', `내 비서 AI 시험 총액 한도 도달 — 자체 경로로 바꿨어요`, [`누적 사용액 약 ${Math.round(u.won).toLocaleString()}원(한도 ${A.budget.toLocaleString()}원, 환율 1달러=${A.fx}원 가정).`,
       '지금부터 내 비서는 실제 AI 대신 자체 길잡이로 답해요. 한도를 늘리려면 스크립트 속성 LLM_BUDGET_KRW 를 바꿔 주세요(OpenAI 선불 잔액도 함께 확인).'], true);
@@ -14630,7 +14633,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v102';
+const SERVER_VERSION = 'v103';
 const AI_TEST_DAY0 = 15000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -14715,7 +14718,7 @@ function betaReserve(A, u, devKey, tier, est) {
     return stop('slow');
   }
   C.put(mk, String(mn + 1), 120);
-  const monWon = aiWhoWon(u.mon.who, 'beta'), L = u.blast[devKey] || null;
+  const monWon = aiWhoWon(u.mon.who, 'beta') + wkUse(A.P).beta, L = u.blast[devKey] || null;   // v103 + 새 서버의 이번 달 베타 사용액
   let grace = 0;
   if (monWon + est > A.betaCap) {                                   // 비상 상한 — 진행 중 대화만 마무리
     if (L && now - L.t < BETA_GRACE_MIN * 60000 && (L.g || 0) < BETA_GRACE_N) grace = (L.g || 0) + 1;
@@ -14808,6 +14811,39 @@ function aiTokenNew() { PropertiesService.getScriptProperties().deleteProperty('
 function betaLinkNew() { const P = PropertiesService.getScriptProperties(); P.setProperty('BETA_LINK_TOKEN', betaNewTok()); const m = '새 지인 베타 링크: ' + WEB_ROOT + 'assistant/?beta=' + P.getProperty('BETA_LINK_TOKEN'); Logger.log(m); return m; }
 function betaClose() { PropertiesService.getScriptProperties().setProperty('BETA_OPEN', '0'); Logger.log('지인 베타를 껐어요. 다시 켜려면 betaOpen 실행.'); }
 function betaOpen() { PropertiesService.getScriptProperties().setProperty('BETA_OPEN', '1'); Logger.log('지인 베타를 켰어요.'); }
+
+/* ===================== v103 새 AI 상담 서버(Cloudflare Workers — worker/) 비용 통합·알림 — 대표 2026-12-10 19:08, engine 47 문서 24장 =====================
+   새 서버는 AI 상담(action=llm·llmStatus)만 맡고, 자기 장부(Durable Object)에서 이 서버와 같은 예산 규칙(worker/build.js 가 이 파일의 llmReserve 등을 그대로 가져감)으로 확인해요.
+   10분마다 새 서버가 wkSync 로: ① 새 서버 자체 사용액(숫자만 — main 대표·시험·일반, beta 이번 달 베타) → 스크립트 속성 WK_USE → 이 서버의 예산 확인에 더함(두 서버 합쳐 한 예산)
+   ② 새 서버가 만든 알림(70·80·90%·베타 상한 등) → 기존 운영 알림 경로(메일 + 대표 휴대폰 OPS_ALERT_Q). 같은 알림(시각+제목)은 한 번만. 대화 글은 받지 않음 */
+const WK_STALE_MS = 2 * 3600e3;
+/** 새 서버 자체 사용액 { main, beta } — 없거나 2시간 넘게 소식이 없으면 0(새 서버가 멈췄으면 이 서버 혼자 예산을 씀). 새 서버 안에서는 WK_USE 가 없어 늘 0 */
+function wkUse(P) {
+  const w = parseJ((P || PropertiesService.getScriptProperties()).getProperty('WK_USE'), null);
+  if (!w || !(Date.now() - (+w.at || 0) < WK_STALE_MS)) return { main: 0, beta: 0 };
+  const mon = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM');
+  return { main: Math.max(0, +w.main || 0), beta: w.bm === mon ? Math.max(0, +w.beta || 0) : 0 };
+}
+function wkSync(b) {
+  const A = llmProps(), cd = String(b.code || '').trim();
+  if (!(A.tt.length >= 24 && cd.length >= 24 && safeEq(cd, A.tt))) return llmFail('code');
+  const s = b.self && typeof b.self === 'object' ? b.self : {}, num = v => { const x = Number(v); return isFinite(x) && x >= 0 && x < 1e9 ? Math.round(x * 10) / 10 : 0; };
+  return withLock(() => {
+    A.P.setProperty('WK_USE', JSON.stringify({ at: Date.now(), main: num(s.main), beta: num(s.beta), bm: /^\d{4}-\d{2}$/.test(String(s.bm || '')) ? s.bm : '', n: Math.round(num(s.n)) }));
+    const seen = parseJ(A.P.getProperty('WK_ALERT_SEEN'), null) || [];
+    let sent = 0;
+    (Array.isArray(b.alerts) ? b.alerts : []).slice(0, 20).forEach(a => {
+      if (!a || typeof a !== 'object') return;
+      const sub = String(a.sub || '').replace(/[<>]/g, '').slice(0, 200), body = String(a.body || '').replace(/[<>]/g, '').slice(0, 2000), key = String(+a.at || 0) + '|' + sub.slice(0, 40);
+      if (!sub || seen.indexOf(key) >= 0) return;
+      seen.push(key); sent++;
+      try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME} 운영] ${sub}`, body + '\n\n(새 AI 상담 서버 알림)'); } catch (e) {}
+      if (Number(a.phone) === 1) try { opsAlertQueue(sub + ' — ' + String(body.split('\n')[0] || '')); } catch (e) {}
+    });
+    A.P.setProperty('WK_ALERT_SEEN', JSON.stringify(seen.slice(-100)));
+    return { ok: true, v: SERVER_VERSION, sent: sent };
+  });
+}
 
 /* ===================== v86 내 비서 알림 — 빠진 정기 실행을 구글 감시가 대신 깨우기 + 발송 기록 =====================
    - GitHub 정해진 시간 실행(asst-push.yml 07:40·18:10)이 자주 빠지거나 몇 시간 늦게 돌아요(12/5 07:40 안 돎, 12/4 18:10 이 02:52 에 돎).

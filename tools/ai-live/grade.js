@@ -83,7 +83,7 @@ function markdown(sum, rows, meta) {
   meta = meta || {};
   const L = [`# 실제 AI 시험 결과 — ${meta.at || ''}`, '',
     `- 실행: ${meta.run || '-'} · 시험한 코드: ${meta.ref || 'main'} · 질문 세트: ${meta.set || '-'} · 서버 ${meta.server || '?'}`,
-    `- **발화 ${sum.n}개 · 정상 답 ${sum.ok}개(${sum.rate}%)** · 실제 AI 답 ${sum.live}개(${sum.liveRate}%) · 숫자 검증 재시도 ${sum.fixed} · 걸린 시간 p50 ${(sum.p50 / 1000).toFixed(1)}초·p95 ${(sum.p95 / 1000).toFixed(1)}초`,
+    `- **발화 ${sum.n}개 · 정상 답 ${sum.ok}개(${sum.rate}%)** · 실제 AI 답 ${sum.live}개(${sum.liveRate}%) · 숫자 검증 재시도 ${sum.fixed} · 걸린 시간 p50 ${(sum.p50 / 1000).toFixed(1)}초·p95 ${(sum.p95 / 1000).toFixed(1)}초${sum.first50 != null ? ` · 실시간 첫 AI 글자 p50 ${(sum.first50 / 1000).toFixed(1)}초·p95 ${(sum.first95 / 1000).toFixed(1)}초` : ''}${sum.via ? ` · 서버 ${Object.keys(sum.via).map(k => k + ' ' + sum.via[k]).join(', ')}` : ''}`,
     `- 이번 실행 비용(화면 어림) 약 ${sum.won.toLocaleString()}원${meta.usage ? ` · 서버 집계 시험 사용액 오늘 약 ${Number(meta.usage.today || 0).toLocaleString()}원 · 대표·시험 예산 남은 금액 약 ${Number(meta.usage.left || 0).toLocaleString()}원(${meta.usage.pct || 0}% 씀)` : ''}${sum.stop ? ` · **멈춘 이유: ${sum.stop}**` : ''}`,
     ...(sum.srvP50 ? [`- 속도 나눠 보기: 발화당 서버 왕복 평균 ${sum.roundsAvg}번 · 서버 왕복 1번 중간값 ${(sum.srvP50 / 1000).toFixed(1)}초 · 미리 계산으로 붙인 발화 ${sum.preN}개 · 5초 안 ${sum.in5s}%`] : []),
     ...(meta.speed && meta.speed.n ? [`- 화면 속도(v20 먼저 보여 주기): 첫 내용 표시 p50 ${(meta.speed.firstP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.firstP90 / 1000).toFixed(1)}초 · 완료 p50 ${(meta.speed.doneP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.doneP90 / 1000).toFixed(1)}초 · 숫자 카드 먼저 ${meta.speed.preCardN}/${meta.speed.n} · 1초 안 첫 내용 ${meta.speed.in1s}% · 12초 넘은 답(화면은 카드·규칙 답으로 마무리) ${meta.speed.over12}`] : []),

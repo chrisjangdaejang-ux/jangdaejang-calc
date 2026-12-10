@@ -92,7 +92,8 @@ check('화면: localStorage 직접 접근은 try 안에서만', !/[^.]localStora
 const OMSHOWN = "body: JSON.stringify({ action: 'pushTestShown', id: String(p.id), mid: cfg.id, msha: cfg.sha256 }) }).catch(function () {});";
 /* v98 일반 공개: 답 피드백 보내기 한 줄(fbPost — action=asstFb, 값·보기 코드·답 종류만 익명, assets/asst-fb.js) */
 const FBPOST = "function fbPost(body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';";
-const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function/.test(l) && !l.includes(OMSHOWN) && !l.includes(FBPOST)).join('\n');
+const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function|var gasPost = function/.test(l) &&   /* AI 창구: gasPost(구글 서버) 한 줄 — 새 AI 상담 서버 통로는 assets/asst-stream.js */
+   !l.includes(OMSHOWN) && !l.includes(FBPOST)).join('\n');
 check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장 — AI 시험 창구 한 줄 빼고)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|JDJ_AUTH|auth\.update/.test(pageNoLlm + core));
 check('화면: AI 시험 창구 POST 한 줄 + 대표 비서톡 표시 기록 한 줄(기기 번호·원고 id·해시만) + 답 피드백 한 줄뿐 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 3 && page.split('\n').filter(l => l.includes(FBPOST)).length === 1 && page.split('\n').filter(l => l.includes(OMSHOWN)).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
 check('계산 파일은 자료를 직접 받지 않음(fetch 없음)', !/fetch\(/.test(core));

@@ -242,6 +242,27 @@
     return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), dropped };
   }
 
+  /* ---------- v14 흘려보내기 화면 글(숫자 검증 유지) ----------
+     raw(지금까지 받은 글) → 보여 줄 글: 끝난 문장은 numGuard 통과한 것만, 쓰는 중인 마지막 문장은 숫자가 없을 때만 */
+  function liveText(raw, sources) {
+    raw = String(raw || ''); let end = 0;
+    const re = /(^|[^\d])[.!?。](?=\s)|\n/g; let m;
+    while ((m = re.exec(raw))) end = m.index + m[0].length;
+    const G = end ? numGuard(raw.slice(0, end), sources).text : '', tail = raw.slice(end).replace(/^\s+/, '');
+    const t = /\d/.test(tail) ? '' : tail;
+    return (G + (G && t ? ' ' : '') + t).trim();
+  }
+  /** view(글, { lead }) 를 부르는 받는 곳 — 왕복마다 round() 로 새 받는 곳(앞 왕복 글은 지움) */
+  function streamView(view, sources, onFirst, c0) {
+    let raw = '', lead = [];
+    const show = () => { try { const t = liveText(raw, sources()); if ((t || lead.length) && onFirst) onFirst(Date.now() - c0, !!t); view(t, { lead }); } catch (e) {} };
+    const reset = () => { raw = ''; lead = []; try { view('', { reset: 1 }); } catch (e) {} };
+    return {
+      round() { raw = ''; return { onLead: x => { lead = (Array.isArray(x) ? x : []).map(String).slice(0, 2); show(); }, onDelta: d => { raw += d; show(); }, onReset: reset }; },
+      reset
+    };
+  }
+
   /* ---------- v86 실제 연결 'server' 창구(서버 대신 호출) ----------
      cfg: { post(body) → Promise<응답 JSON>, code(시험 코드), dev(익명 기기 번호) } — 키는 없음 */
   ADAPTERS.server = { id: 'server', real: true, ready: cfg => !!(cfg && typeof cfg.post === 'function' && (cfg.code || cfg.pub) && cfg.dev) };   // v98 pub: 일반 공개 기기(시험 코드 없음 — 서버 LLM_PUBLIC=1 일 때만 받아 줌)
@@ -264,8 +285,8 @@
         tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '', known: req.known ? mask(String(req.known), 300) : '' };   // v13 known: 사용자가 이미 말한 조건 한 줄(되묻기 줄이기 — 서버 v102 부터 읽음)   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
     }
     const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
-    async function srv(o) {
-      try { const r = await race(cfg.post(Object.assign({ action: 'llm', code: cfg.code, dev: cfg.dev }, o)), lim.msLive); return r && typeof r === 'object' ? r : { ok: false, why: 'bad' }; }
+    async function srv(o, h) {   // h: 흘려보내기 받는 곳(새 AI 상담 서버 — assets/asst-stream.js). 구글 서버는 h 를 쓰지 않음
+      try { const r = await race(cfg.post(Object.assign({ action: 'llm', code: cfg.code, dev: cfg.dev }, o), h), lim.msLive); return r && typeof r === 'object' ? r : { ok: false, why: 'bad' }; }
       catch (e) { return { ok: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'fail' }; }
     }
     /* 실제 연결: 계획 받기(Luna 확신이 낮으면 Sol 로 한 번 더). 돌려줌: 창구 결과 또는 { mock: 이유 } */
@@ -327,6 +348,11 @@
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
       const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume }).slice(0, 6000);
       let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;
+      /* v14 실시간 답(새 AI 상담 서버 흘려보내기 — 대표 12/10 19:08 ③): 글 조각을 받는 대로 화면 준비 말풍선에 보여 줌.
+         숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
+         최종 답은 지금처럼 전체를 numGuard(+필요하면 재작성) — 화면은 그 답으로 바꿈. 구글 서버 경로면 이 부분은 쓰이지 않음 */
+      const view = (req && typeof req.onDelta === 'function') ? req.onDelta : (typeof root.JDJ_ASTREAM_VIEW === 'function' ? root.JDJ_ASTREAM_VIEW : null);
+      const c0 = Date.now(), sv = view ? streamView(view, () => srcs.concat(userTexts), (ms, ai) => { if (lat.first == null) lat.first = ms; if (ai && lat.firstAi == null) lat.firstAi = ms; }, c0) : null;
       /* ① 미리 계산 결과 붙이기 — Luna 만(Sol 은 추론 항목을 함께 보내야 하는 모양이라 지금처럼) */
       const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object').slice(0, 3);
       if (pre.length && tier === 'luna') {
@@ -341,7 +367,8 @@
         const body = fix ? Object.assign({ kind: 'chat', tier, round: Math.min(ROUNDS, Math.max(1, round)), tools: defs, fix }, items ? { items } : { start })
           : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
         fix = null;
-        const t0 = Date.now(), r = await srv(body); lat.srv.push(Date.now() - t0);
+        const t0 = Date.now(), r = await srv(body, sv ? sv.round() : undefined); lat.srv.push(Date.now() - t0);
+        if (r && r.via) lat.via = r.via;
         if (!r.ok) {
           if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; }
           /* 미리 계산을 붙인 첫 요청이 거절되면(모양·서버 차이) 붙이지 않은 보통 경로로 한 번 더 — 답이 안 나오는 일 없게 */
@@ -355,7 +382,7 @@
           const G = numGuard(r.text, srcs.concat(userTexts));
           const raw = String(r.text || ''), heavy = G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
           if (G.dropped.length && heavy && !fixed && round <= ROUNDS) {
-            fixed = 1; dropped0 = G.dropped.slice(0, 6);
+            fixed = 1; if (sv) sv.reset(); dropped0 = G.dropped.slice(0, 6);
             const bad = []; G.dropped.forEach(d => (d.n || []).forEach(x => { if (bad.indexOf(x) < 0 && bad.length < 8) bad.push(String(x).replace(/[^\d.]/g, '').slice(0, 12)); }));
             fix = { prev: raw.slice(0, 3000), bad };
             continue;
@@ -393,7 +420,7 @@
     return { plan, chat, build, cfg, limits: lim, state: st, adapter: () => ADAPTERS[cfg.provider] || null, live: () => st.live };
   }
 
-  const API = { create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet };
+  const API = { create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -30,7 +30,7 @@
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/agents.js"></script>
-<script src="../assets/config.js?v=23"></script>
+<script src="../assets/config.js?v=24"></script>
 <script src="../assets/watch-core.js?v=2"></script>
 <script src="../assets/assistant-core.js?v=21"></script>
 <script src="../assets/asst-ctx.js?v=5"></script>
@@ -64,7 +64,8 @@
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=45"></script>
 <script src="../assets/guide.js?v=80"></script>
-<script src="../assets/llm-gateway.js?v=13"></script>
+<script src="../assets/llm-gateway.js?v=14"></script>
+<script src="../assets/asst-stream.js?v=1"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
@@ -265,6 +266,8 @@ body .top{background-color:#FFFFFF;color:#191F28}
 .atyp .dots{display:inline-flex;gap:4px}.atyp .dots i{width:6px;height:6px;border-radius:50%;background:var(--a-nm);opacity:.25;animation:adot 1.2s infinite}.atyp .dots i:nth-child(2){animation-delay:.2s}.atyp .dots i:nth-child(3){animation-delay:.4s}
 @keyframes adot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}@media(prefers-reduced-motion:reduce){.atyp .dots i{animation:none;opacity:.6}}
 .atyp .st{flex-basis:100%;font-size:13px;font-weight:600;color:var(--a-sub)}
+/* 실시간 답(새 AI 상담 서버 흘려보내기): 글이 오기 시작하면 준비 표시 대신 쓰는 중인 답 — 근거 확인된 문장만(assets/llm-gateway.js liveText) */
+#chat .arow .gb.bot.atyp.stx{display:block;font-weight:400;white-space:pre-wrap}.atyp.stx .tt,.atyp.stx .dots,.atyp.stx .st{display:none}.atyp .sx .ld{display:block;font-size:13px;font-weight:700;color:var(--a-sub);margin-bottom:4px}.atyp .sx .cur{display:inline-block;width:7px;height:1em;vertical-align:-2px;margin-left:2px;background:var(--a-nm);opacity:.5;animation:adot 1s infinite}
 #chat .arow .gb.bot.hy-a{padding:10px 14px}
 .sdark{display:flex;gap:8px;align-items:flex-start;margin:4px 0 8px;padding:9px 12px;border-radius:12px;background:#FFF7E6;border:1px solid #F5C77E;color:#5C3B00;font-size:13.5px;line-height:1.5}.sdark b{font-weight:800}.sdark button{flex:none;font:inherit;font-size:13px;font-weight:800;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid #D9A548;background:#fff;color:#5C3B00;cursor:pointer}
 .nb .cn{display:flex;align-items:baseline;gap:8px;margin-top:3px;flex-wrap:wrap;padding-right:64px;min-height:28px}
@@ -511,6 +514,14 @@ html body.gchat-on .jtab{display:flex!important}
   /* 단계 문구 바꾸기: 화면에 준비 표시가 있는 동안 2.5초마다 다음 단계(실제 AI 경로는 부르는 도구 이름 — assistant-hybrid JDJ_ASTAGE), 10초 넘으면 '조금만 더 걸려요' */
   var TYP = { t0: 0, i: 0, live: '' };
   window.JDJ_ASTAGE = function (s) { TYP.live = String(s || ''); try { typTick(true); } catch (e) {} };
+  /* 실시간 답 보여 주기(assets/llm-gateway.js 가 부름): t = 근거 확인을 거친 쓰는 중인 답, o.lead = 화면이 미리 계산한 결과 첫 줄. 빈 글 + reset 이면 준비 표시로 되돌림 */
+  window.JDJ_ASTREAM_VIEW = function (t, o) {
+    var el = typeof document !== 'undefined' && document.querySelector ? document.querySelector('#chat .atyp') : null; if (!el) return;
+    var lead = (o && o.lead) || [], sx = el.querySelector('.sx');
+    if (!t && !lead.length) { if (sx) sx.parentNode.removeChild(sx); el.className = el.className.replace(/\s*stx/g, ''); return; }
+    if (!sx) { sx = document.createElement('div'); sx.className = 'sx'; el.appendChild(sx); el.className += ' stx'; }
+    sx.innerHTML = lead.map(function (x) { return '<span class="ld">' + esc(x) + '</span>'; }).join('') + esc(t || '') + '<span class="cur" aria-hidden="true"></span>';
+  };
   function typStop() { if (TYP.iv) { clearInterval(TYP.iv); TYP.iv = 0; } TYP.t0 = 0; TYP.i = 0; TYP.live = ''; }
   function typStart() { if (!TYP.iv && typeof setInterval === 'function') TYP.iv = setInterval(function () { try { typTick(false); } catch (e) { typStop(); } }, 2500); }
   function typTick(now) {
@@ -657,10 +668,13 @@ html body.gchat-on .jtab{display:flex!important}
     var llmDev = HYLIVE || HYPUB || HYBETA ? st.get(LLM_DEV) : ''; if ((HYLIVE || HYPUB || HYBETA) && !/^[a-z0-9]{12,40}$/.test(String(llmDev || ''))) { llmDev = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 24); st.set(LLM_DEV, llmDev); }
     var CONS = window.JDJ_CONSENT || null;
     /* 선택 동의(대표 12/10 10:41 ④): CONSENT_UI 를 켠 뒤에는 '실제 AI 상담'에 동의한 기기만 문장을 서버(→ OpenAI)로 보냄. 끈 동안(지금)은 기존 승인 범위(미리 보기 시험 코드 기기)만 */
-    var llmPost = function (body) { if (!HYLIVE && !HYPUB && !HYBETA) return Promise.resolve({ ok: false, why: 'nocode' }); if (body && body.action === 'llm' && CONS && !(HYBETA && !HYLIVE ? CONS.has(LSO, 'ai') : CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))) return Promise.resolve({ ok: false, why: 'nocode' }); /* v101 베타 기기는 늘 '실제 AI 상담' 동의가 있어야 */ var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!api) return Promise.resolve({ ok: false, why: 'fail' }); SRV_AT = Date.now(); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
+    var gasPost = function (body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!api) return Promise.resolve({ ok: false, why: 'fail' }); SRV_AT = Date.now(); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
+    /* 새 AI 상담 서버(Cloudflare Workers — 대표 12/10 19:08): config AI_ENDPOINT='worker' + AI_WORKER_URL 이면 상담·연결 확인만 그쪽으로(실시간 답), 실패면 자동으로 구글 서버(assets/asst-stream.js). 이 기기만 바꿔 보기: localStorage jdj_ai_ep=worker|gas */
+    var AST = window.JDJ_ASTREAM ? window.JDJ_ASTREAM.create({ gas: gasPost, url: function () { var w = st.get('jdj_ai_wk'); return w && /^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/.test(w) ? w : (CFG.AI_WORKER_URL || ''); }, ep: function () { var v = st.get('jdj_ai_ep'); return v === 'worker' || v === 'gas' ? v : (CFG.AI_ENDPOINT || 'gas'); } }) : null;
+    var llmPost = function (body, h) { if (!HYLIVE && !HYPUB && !HYBETA) return Promise.resolve({ ok: false, why: 'nocode' }); if (body && body.action === 'llm' && CONS && !(HYBETA && !HYLIVE ? CONS.has(LSO, 'ai') : CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))) return Promise.resolve({ ok: false, why: 'nocode' }); /* v101 베타 기기는 늘 '실제 AI 상담' 동의가 있어야 */ if (body && body.action === 'llm') body = Object.assign({}, body, { ca: 1 }); /* 동의 확인을 지난 요청 표시(새 서버는 이 표시 없으면 거절) */ return AST ? AST.post(body, h) : gasPost(body); };
     /* v20 서버 깨우기(대표 12/10 18:55 — 화면 쪽만, 비용 0원): 실제 AI 를 부르는 기기에서만, 입력창을 누르거나 글을 쓰기 시작할 때 서버(Apps Script 웹 앱)에 가벼운 ping(GET action=ping — 버전만, AI 안 부름)을
        미리 보내 연결·서버를 데워 둠. 마지막 서버 요청 뒤 AI_WARM_GAP 이 지났을 때만(자주 보내지 않게). 효과는 실제 AI 시험 실행기(tools/ai-live/run.js warmProbe)로 잼 */
-    var aiWarm = function () { if (!AI_WARM || (!HYLIVE && !HYPUB && !HYBETA) || Date.now() - SRV_AT < AI_WARM_GAP) return; var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!/^https:\/\/script\.google\.com\//.test(api)) return; SRV_AT = Date.now(); try { fetch(api + '?action=ping', { cache: 'no-store' }).catch(function () {}); } catch (e) {} };
+    var aiWarm = function () { if (AST && AST.wkOn({ action: 'llm' })) return; /* 새 AI 상담 서버는 잠들지 않아 깨울 필요 없음 */ if (!AI_WARM || (!HYLIVE && !HYPUB && !HYBETA) || Date.now() - SRV_AT < AI_WARM_GAP) return; var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!/^https:\/\/script\.google\.com\//.test(api)) return; SRV_AT = Date.now(); try { fetch(api + '?action=ping', { cache: 'no-store' }).catch(function () {}); } catch (e) {} };
     document.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'gcIn') aiWarm(); });
     document.addEventListener('input', function (e) { if (e.target && e.target.id === 'gcIn') aiWarm(); });
     HYGW = LLMG.create({ on: true, provider: HYLIVE || HYPUB || HYBETA ? 'server' : 'mock', key: '', approved: false, pub: HYPUB,
