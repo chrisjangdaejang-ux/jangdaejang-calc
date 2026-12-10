@@ -340,6 +340,7 @@ ${rentPanel(u, j)}
       <p class="basis">각 달 값 = 그 달 기준 최근 1년 월세 계약과 최근 매매로 계산한 수익률이에요. 흐린 점선은 값이 없던 기간이고, 점선 위의 달에는 값이 없어요.</p>` : ''}
     </div>
 
+    <div class="panel" id="ofNear" hidden></div>
     ${regionPanels(S.g, u)}
 
     <div class="panel"><h2>종합 점수 (수익률 + 가격)<small>과거에 그대로 써 봐서 잘 맞은 보유 기간만 점수를 보여 드려요</small></h2>
@@ -373,6 +374,14 @@ ${rentPanel(u, j)}
       </div>
     </div>`;
     drawCharts(); narBind();
+    if (window.JDJ_NEAR) {                       // 주변 교통(지하철·버스) — 단지 상세·지도·내 비서와 같은 계산(assets/near-core.js). 건물 좌표가 없으면 같은 동 단지 위치 가운데로 '추정' 표시
+      const k0 = key;
+      JDJ_NEAR.around({ g: S.g, dong: u.d, xy: Array.isArray(u.xy) ? u.xy : null }).then(r => {
+        const el = $('ofNear'); if (!el || S.key !== k0) return;
+        const h = JDJ_NEAR.html(r, '이 오피스텔'); if (!h) return;
+        JDJ_NEAR.css(); el.innerHTML = h; el.hidden = false;
+      }).catch(() => {});
+    }
     $('ofRes').querySelectorAll('[data-ofspan]').forEach(b => b.onclick = () => { S.span = +b.dataset.ofspan || 0; $('ofRes').querySelectorAll('[data-ofspan]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); drawCharts(); });
     if (opt && opt.scroll) $('ofRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
     else if (window.JDJ_MAPJ) JDJ_MAPJ.restore();

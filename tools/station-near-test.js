@@ -56,7 +56,7 @@ check('장소만 뽑기(단지 이름 끝 글자 보존: 자이)', S.place('반�
 
   /* ⑤ 화면 연결 */
   const map = read('map/index.html'), mine = read('mine/index.html'), guide = read('assets/guide.js'), sw = read('sw.js');
-  check('지도 카드: 가까운 역 줄(학군·생활 위) + 스크립트', /<dt class="stn" hidden>가까운 역<\/dt>[\s\S]{0,200}id="lfrK"/.test(map) && /assets\/station-near\.js\?v=1/.test(map) && /JDJ_STN\.summary\(P, \[d\.lng, d\.lat\]\)/.test(map));
+  check('지도 카드: 가까운 역 줄(학군·생활 위) + 스크립트', /<dt class="stn" hidden>가까운 역<\/dt>[\s\S]{0,400}id="lfrK"/.test(map) && /assets\/station-near\.js\?v=1/.test(map) && /JDJ_STN\.summary\(P, \[d\.lng, d\.lat\]\)/.test(map));
   check('내 집 시세: 가까운 지하철역 칸(학군·생활 앞) + 스크립트', /id="stnSec"[\s\S]{0,80}id="lifeSec"/.test(mine) && /assets\/station-near\.js\?v=1/.test(mine) && /function fillStn\(d\)/.test(mine) && /fillStn\(d\);\s*\n\s*fillLife\(d\);/.test(mine));
   check('길잡이 대화: 동네 통계 다음·혼합 경로 앞에서 가까운 역 답 + 되묻기 이어받기(SPEND)', /JDJ_STN\.detect\(snQ\)[\s\S]*?if \(o\.hybrid && t && qv === undefined\)/.test(guide) && /SPEND = '1'/.test(guide) && guide.indexOf('JDJ_RSTAT.topicOf(rsQ)') < guide.indexOf('JDJ_STN.detect(snQ)'));
   check('sw.js 미리 받기 목록에 station-near.js', /'\.\/assets\/station-near\.js\?v=1'/.test(sw));

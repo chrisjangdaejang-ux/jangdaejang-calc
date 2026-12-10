@@ -315,6 +315,7 @@
       ${tr.full ? '' : `<p class="basis">지금은 이 건물의 최근 3년 거래 ${tr.list.length}건으로 그렸어요. 다음 자료 갱신부터 수집한 모든 기간의 거래로 그려요.</p>`}
       ${fill ? '<p class="vl-fill">집예보는 예전 기록을 채우는 중이에요. 다 채우면 이 그래프 앞부분이 자동으로 늘어나요.</p>' : ''}
     </div>
+    <div class="panel" id="vlNear" hidden></div>
     ${rentPanel(b)}
     ${few ? '' : dongPanel(b, null)}
     <div class="panel"><h2>미래가치 점수<small>과거 자료에 그대로 써 봐서 잘 맞은 보유 기간만 점수를 보여 드려요</small></h2>
@@ -338,6 +339,14 @@
       </div>
     </div>`;
     legend(); drawCharts(); roadLine(b, opt && opt.road);
+    if (window.JDJ_NEAR) {                       // 주변 교통(지하철·버스) — 단지 상세·지도·내 비서와 같은 계산(assets/near-core.js). 건물 좌표가 없으면 같은 동 단지 위치 가운데로 '추정' 표시
+      const k0 = key;
+      JDJ_NEAR.around({ g: S.g, dong: b.d, xy: Array.isArray(b.xy) ? b.xy : null }).then(r => {
+        const el = $('vlNear'); if (!el || S.key !== k0) return;
+        const h = JDJ_NEAR.html(r, '이 빌라'); if (!h) return;
+        JDJ_NEAR.css(); el.innerHTML = h; el.hidden = false;
+      }).catch(() => {});
+    }
     $('vlRes').querySelectorAll('[data-vlspan]').forEach(x => x.onclick = () => { S.span = +x.dataset.vlspan || 0; $('vlRes').querySelectorAll('[data-vlspan]').forEach(y => { const on = y === x; y.classList.toggle('on', on); y.setAttribute('aria-pressed', on); }); drawCharts(); });
     if (opt && opt.scroll) $('vlRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
     else if (window.JDJ_MAPJ) JDJ_MAPJ.restore();
