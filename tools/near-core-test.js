@@ -138,11 +138,11 @@ N.setFetch(fetchFx);
 
   // ⑥ 화면 연결: 상세·지도·빌라·오피스텔·비서가 near-core 를 씀, 서비스 워커 번호
   const mine = read('mine/index.html'), map = read('map/index.html'), gd = read('assets/guide.js'), sw = read('sw.js'), vv = read('assets/villa-view.js'), ov = read('assets/offi-view.js');
-  check('⑥ 단지 상세: 역 칸에 버스(JDJ_NEAR.bus)', /assets\/near-core\.js\?v=2/.test(mine) && /JDJ_NEAR\.bus\(xy, d\.code, DATA\)/.test(mine) && /가까운 지하철역·버스정류장/.test(mine));
-  check('⑥ 지도 카드: 버스정류장 줄', /assets\/near-core\.js\?v=2/.test(map) && /id="busV"/.test(map) && /JDJ_NEAR\.bus\(\[d\.lng, d\.lat\], d\.code, DATA\)/.test(map));
+  check('⑥ 단지 상세: 역 칸에 버스(JDJ_NEAR.bus)', /assets\/near-core\.js\?v=3/.test(mine) && /JDJ_NEAR\.bus\(xy, d\.code, DATA\)/.test(mine) && /가까운 지하철역·버스정류장/.test(mine));
+  check('⑥ 지도 카드: 버스정류장 줄', /assets\/near-core\.js\?v=3/.test(map) && /id="busV"/.test(map) && /JDJ_NEAR\.bus\(\[d\.lng, d\.lat\], d\.code, DATA\)/.test(map));
   check('⑥ 빌라·오피스텔 상세: 주변 교통 칸', /id="vlNear"/.test(vv) && /JDJ_NEAR\.around\(\{ g: S\.g, dong: b\.d/.test(vv) && /id="ofNear"/.test(ov) && /JDJ_NEAR\.around\(\{ g: S\.g, dong: u\.d/.test(ov));
-  check('⑥ 내 비서: 버스·주변 생활 질문 길 + 파일 번호', /버스\|정류장\|정류소\|생활/.test(gd) && /near-core\.js\?v=2/.test(gd) && /asst-life\.js\?v=6/.test(gd));
-  check('⑥ 서비스 워커: near-core v2 · asst-life v6 · villa-view v10 · offi-view v19 · guide v76', /'\.\/assets\/near-core\.js\?v=2'/.test(sw) && /asst-life\.js\?v=6/.test(sw) && /villa-view\.js\?v=10/.test(sw) && /offi-view\.js\?v=19/.test(sw) && /guide\.js\?v=76/.test(sw)
+  check('⑥ 내 비서: 버스·주변 생활 질문 길 + 파일 번호', /버스\|정류장\|정류소\|생활/.test(gd) && /near-core\.js\?v=3/.test(gd) && /asst-life\.js\?v=6/.test(gd));
+  check('⑥ 서비스 워커: near-core v3 · asst-life v6 · villa-view v10 · offi-view v19 · guide v77', /'\.\/assets\/near-core\.js\?v=3'/.test(sw) && /asst-life\.js\?v=6/.test(sw) && /villa-view\.js\?v=10/.test(sw) && /offi-view\.js\?v=19/.test(sw) && /guide\.js\?v=77/.test(sw)
     && /villa-view\.js\?v=10/.test(mine) && /offi-view\.js\?v=19/.test(mine));
   check('⑥ 단지 상세·지도 카드: 노선·출구·미세먼지 같은 함수', /JDJ_NEAR\.exits\(DATA\)/.test(mine) && /JDJ_NEAR\.air\(xy, DATA\)/.test(mine) && /N\.routeLine\(B\)/.test(mine)
     && /JDJ_NEAR\.routeLine\(B\)/.test(map) && /JDJ_NEAR\.exits\(DATA\)/.test(map) && /id="airV"/.test(map) && /JDJ_NEAR\.air\(\[d\.lng, d\.lat\], DATA\)/.test(map));

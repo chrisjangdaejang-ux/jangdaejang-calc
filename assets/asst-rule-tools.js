@@ -47,6 +47,26 @@
   function need(a, extra) { const v = Object.assign(cardVal({}, extra), { ask: { t: clip(a.t, 200), why: clip(a.why, 300) } }); if (a.quick && a.quick.length) v.choices = a.quick.slice(0, 4).map(x => clip(Array.isArray(x) ? x[1] : x, 40)); return { ok: false, why: 'need', need: [a.key || 'any'], ask: { key: a.key || 'any', why: clip(a.why, 300) }, value: v }; }
   const nomatch = () => ({ ok: false, why: 'nomatch' });
 
+  /** 분양가와 가진 현금 차이(실제 AI 시험 12/10 J01 '무주택이고 현금 20억 있어' — 카드의 '전용 84㎡ 33억 원대'): 문장에 분양·청약 + 현금 + 집값이 함께 있을 때만.
+      3.3㎡당·평당·㎡당 값은 집값으로 보지 않음. '원대'면 어림이라고 밝힘. 계약금·중도금·잔금 비율과 대출은 공고·은행 확인(지어내지 않음) */
+  function gapCard(q, G) {
+    if (!G || !G.moneys || !/(분양|청약)/.test(q)) return null;
+    const cm = /(?:현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d+(?:\.\d+)?\s*억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|\d[\d,]*\s*(?:천\s*)?만)/.exec(q);
+    if (!cm) return null;
+    const cash = (G.moneys(cm[1])[0] || {}).v; if (!(cash > 0)) return null;
+    let price = 0, approx = false;
+    G.moneys(q).forEach(m => { const at = q.indexOf(m.s), pre = q.slice(Math.max(0, at - 8), at);
+      if (/(3\.3\s*㎡|㎡|평)\s*당\s*$/.test(pre) || /(현금|가진\s*돈|모은\s*돈|자금|여윳돈)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?$/.test(pre)) return;
+      if (m.v >= 10000 && m.v > price) { price = m.v; approx = /^\s*원?\s*대/.test(q.slice(at + m.s.length, at + m.s.length + 4)); } });
+    if (!(price > cash)) return null;
+    const gap = price - cash;
+    return { ok: true, value: { head: `분양가 ${approx ? '약 ' : ''}${won(price)}에 현금 ${won(cash)}이면 ${approx ? '약 ' : ''}${won(gap)}이 모자라요`,
+      nums: [{ k: '분양가', v: `${approx ? '약 ' : ''}${won(price)}`, s: approx ? `'${won(price)}대'라 어림 — 정확한 값은 입주자모집공고` : '말씀하신 값' }, { k: '가진 현금', v: won(cash), s: '말씀하신 값' }, { k: '모자라는 돈', v: `${approx ? '약 ' : ''}${won(gap)}`, s: '분양가 − 현금' }],
+      ex: '분양 대금은 계약금·중도금·잔금으로 나눠 내고, 나누는 비율과 중도금 대출 여부는 단지 공고마다 달라요. 모자라는 돈을 대출로 채울 수 있는지는 집값·규제지역·소득에 따라 정해져서 대출 계산으로 따로 확인해야 해요.',
+      lines: ['청약 자격(무주택·통장·가점)과 자금 계획은 따로 봐야 해요 — 당첨돼도 잔금을 못 내면 계약을 포기해야 할 수 있어요.'] },
+      basis: [`분양가 ${approx ? '약 ' : ''}${won(price)} − 현금 ${won(cash)} = ${approx ? '약 ' : ''}${won(gap)}`], asOf: '말씀하신 값으로 계산', src: [{ t: '청약홈 입주자모집공고', url: 'https://www.applyhome.co.kr/' }] };
+  }
+
   function make(P) {
     P = P || {};
     const G = P.G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
@@ -78,6 +98,17 @@
         let r = null;
         if (P.rentE && AT.danjiRent) r = await AT.danjiRent(q, [], P.rentE).catch(() => null);
         if (!r) { const r0 = G && D ? G.classify(q, D, ctx) : { top: null }; try { r = AT.answer(q, null, { last: null, log: [], dataAt: P.dataAt || '', ruleScore: r0.top ? r0.top.score : 0 }); } catch (e) { r = null; } }
+        /* 전세·월세 비교 + 가진 현금·대출·금리(실제 AI 시험 12/10 J07 '현금 4억 있어'): 규칙 경로는 앞 계산 카드(wolse_conv)를 이어받지만 도구는 앞 카드가 없어 nomatch 였던 것 →
+           같은 문장을 계산기(wolse_conv)로 읽어 그 값으로 이어지는 전월세 상담(전세대출 필요 금액·금리별 비용)을 계산 */
+        if (!r && G && D && /(현금|가진\s*돈|모은\s*돈|대출|이자|금리)/.test(q) && /전세/.test(q) && /월세/.test(q)) {
+          try {
+            /* 계산기 읽기는 전세·월세 숫자가 있는 앞부분으로(뒤의 '현금 4억'·'대출 이자'가 붙으면 예산·대출 계산으로 읽혀서) — 현금·금리는 아래 이어지는 상담이 전체 문장에서 읽음 */
+            const head = q.replace(/(현금|가진\s*돈|모은\s*돈|대출|이자|금리)[\s\S]*$/, '').trim();
+            const st = [head, q].map(x => x && G.chatStart(x, D, ctx, { m: {}, from: {} })).find(x => x && x.id === 'wolse_conv' && x.a);
+            if (st) r = AT.answer(q, { topic: 'rent', at: Date.now(), last: { sc: 'wolse_conv', a: st.a } }, { last: null, log: [], dataAt: P.dataAt || '' });
+          } catch (e) { r = null; }
+        }
+        if (!r) { const gc = gapCard(q, G); if (gc) return gc; }
         if (r && r.need && AT.supplyFill && P.mkt) r = await AT.supplyFill(r, P.mkt).catch(() => r);
         if (!r) return nomatch();
         if (r.ask && !r.card) return need(r.ask, { say: r.say });
@@ -114,7 +145,7 @@
       }
       if (kind === 'info') {
         if (!G || !G.infoAnswer) return { ok: false, why: 'nodata' };
-        const r = G.infoAnswer(q); if (!r) return nomatch();
+        const r = G.infoAnswer(q, { tool: true }); if (!r) return nomatch();
         const sr = (r.src || []).map(k => P.D && P.D.src && P.D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' }));
         const o = ok(r, {}, sr); if (r.ask) o.value.ask = { t: clip(r.ask.t, 200), why: clip(r.ask.why, 300) }; return o;
       }

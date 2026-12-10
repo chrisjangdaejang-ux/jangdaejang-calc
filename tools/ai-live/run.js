@@ -101,8 +101,9 @@ async function main() {
       ans.ms = Date.now() - t0; localWon += +ans.won || 0;
       const g = G.grade(x, ans, { prevUser, card, today });
       rows.push({ sid: x.sid, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
-        tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0 });
-      console.log(`${k + 1}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} ${(ans.ms / 1000).toFixed(1)}초`);
+        tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
+        rounds: +ans.rounds || 0, pre: +ans.pre || 0, lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
+      console.log(`${k + 1}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
       hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) hist.push({ r: 'b', t: String(ans.text).slice(0, 300) });
       if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = 'server:' + ans.why; break; }
     }

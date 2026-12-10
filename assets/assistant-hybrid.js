@@ -464,10 +464,12 @@
         const userMoney = new Set((G0 && G0.moneys ? G0.moneys(all) : []).map(x => +x.v));
         const priorMoney = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).replace(/(\d),(?=\d{3})/g, '$1').match(/\d{4,}/g) || []).forEach(d => priorMoney.add(+d)));
         prior.forEach(p => { const js = JSON.stringify(p.r && p.r.value || {}); (G0 && G0.moneys ? G0.moneys(js) : []).forEach(x => priorMoney.add(+x.v)); });
-        const KN = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6 }, said = new Set(); (all.match(/(한|두|세|네|다섯|여섯)\s*(명|채|개|분|번|가구|세대|자녀|아이|살)/g) || []).forEach(w => said.add(KN[/^(다섯|여섯|한|두|세|네)/.exec(w)[1]]));   // '자녀 한 명' → 1
+        const KN = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6 }, said = new Set(); (all.match(/(한|두|세|네|다섯|여섯)\s*(명|채|개|분|번|가구|세대|자녀|아이|살|달|개월|해)/g) || []).forEach(w => said.add(KN[/^(다섯|여섯|한|두|세|네)/.exec(w)[1]]));   // '자녀 한 명' → 1
         const qm = G0 && G0.moneys ? G0.moneys(String(v)) : [], qv = String(v);
         let rest = qv; qm.forEach(x => { rest = rest.replace(x.s, ' '); });
-        const moneyOk = qm.every(x => userMoney.has(+x.v) || priorMoney.has(+x.v));
+        /* 단위 없이 말한 월세·보증금('월세 1억에 150'·'월세 300 받을')을 실제 AI 가 '150만 원'으로 옮긴 것은 사용자 값(1억 미만·숫자 그대로 있을 때만 — 실제 AI 시험 12/10 J07·J10) */
+        const bare = new Set((allN.match(/(?<![\d.])\d{2,4}(?![\d.]|\s*(?:억|천|만|원|%|㎡|평|년|월|일|세|살|채|명|층|개|호|동|번|달|분))/g) || []).map(Number));
+        const moneyOk = qm.every(x => userMoney.has(+x.v) || priorMoney.has(+x.v) || (+x.v < 10000 && bare.has(+x.v)));
         ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d));
       }
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
@@ -506,11 +508,65 @@
   function noSelfDeny(text) { return String(text || '').split('\n').map(l => l.split(/(?<=[.!?요][*"”’]*) +/).filter(x => !SELF_DENY.test(x)).join(' ').replace(/\*\*\s*\*\*/g, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
   const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', trade_volume: '거래량 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중',
     market_lookup: '시세 자료 확인 중', presale_notice: '청약 공고 확인 중', consult_topic: '상담 계산 중', life_info: '생활 정보 확인 중', near_station: '가까운 역 찾는 중', home_search: '조건에 맞는 집 찾는 중', rule_info: '제도 안내 찾는 중', calc_card: '집예보 계산기로 계산 중', news_rates: '뉴스·금리 확인 중' };
+  /* ---------- v18 미리 계산·기억한 조건(실제 AI 시험 12/10 Actions 48487261205 — 응답 p50 12.3초·p95 24.7초, 실패 7/30) ----------
+     preTools: 규칙 상담 모듈(asst-rule-tools — 주제 상담·계산기·제도 안내)이 확실히 알아듣는 질문은 실제 AI 에 묻기 전에 이 기기에서 먼저 계산(0원·수 ms)해
+       첫 요청에 '이미 부른 도구 결과'로 붙여요(llm-gateway chat req.pre) → 실제 AI 가 도구를 고르는 서버 왕복 1번(약 4~5초)이 빠져요.
+       ok 결과만 붙임(nomatch·need 는 안 붙이고 지금처럼 실제 AI 가 도구를 고름). 짧은 이어지는 말('공실 두 달 가정'·'현금 4억 있어')은 같은 대화의 앞 사용자 말 2개를 앞에 붙여
+       계산(규칙 경로의 이어받기와 같은 방식 — 앞 조건을 잊지 않게). 분양·청약 소식 카드 뒤 현금 이야기는 카드 제목(분양가)과 함께 모자라는 돈을 계산.
+     knownOf: 같은 대화에서 사용자가 이미 말한 조건(현금·소득·대출·월세·전세·보증금·집 수·무주택·임대 중·공실) 한 줄 → <기억한 조건>(되묻기 줄이기, J05 '집 수' 되물음) */
+  const PRE_SHORT = 34;
+  function preQs(t, info) {
+    const turns = (info && info.turns) || [], users = turns.filter(x => x && x.r === 'u').map(x => String(x.t || '').trim()).filter(Boolean);
+    const card = turns.filter(x => x && x.k === 'card').map(x => String(x.t || '')).pop() || '';
+    const tail = s => (s.length > 160 ? s.slice(s.length - 160) : s);
+    const follow = t.length <= PRE_SHORT && users.length > 0;
+    const ctxQ = follow ? tail(users.slice(-2).concat([t]).join(' ')) : t;
+    const qs = [['consult_topic', ctxQ], ['rule_info', t]];
+    if (!follow) qs.splice(1, 0, ['calc_card', t]);   // 계산기는 새 질문만(짧은 이어지는 말 '현금 4억 있어'·'대출 4억이면?'을 계산기 혼자 읽으면 집 예산·담보 대출 같은 엉뚱한 계산이 나와서)
+    if (ctxQ !== t) qs.push(['rule_info', ctxQ]);
+    if (card && /(분양|청약)/.test(card) && /(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)/.test(t)) qs.unshift(['consult_topic', tail(card + ' ' + t)]);
+    return qs;
+  }
+  async function preTools(t, info, E) {
+    const T = TL(); if (!T || !T.run || !T.RULE_KINDS) return [];
+    const qs = preQs(t, info).filter(([tool]) => T.RULE_KINDS[tool]);
+    const rs = await Promise.all(qs.map(([tool, q]) => Promise.resolve(T.run({ id: 'p', tool, args: { q } }, E)).then(r => ({ tool, args: { q }, r }), () => null)));
+    const out = [], heads = new Set();
+    for (const x of rs) {
+      if (!x || !x.r || !x.r.ok || !x.r.value) continue;
+      const h = String(x.r.value.head || '').trim(); if (!h || heads.has(h)) continue;
+      heads.add(h); out.push(x); if (out.length >= 2) break;
+    }
+    return out;
+  }
+  const KNOWN = [
+    [/(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|천|만)\s*원?)/, '현금'],
+    [/(연봉|연\s*소득|소득|월급)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|천|만)\s*원?)/, '소득'],
+    [/(남은\s*대출|대출\s*잔액|대출)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|천|만)\s*원?)/, '대출'],
+    [/(전세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)\s*원?)/, '전세'],
+    [/(월세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)?\s*원?(?:에\s*\d[\d,]*\s*(?:만\s*원?)?)?)/, '월세'],
+    [/(보증금)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)\s*원?)/, '보증금'],
+    [/(공실)\s*((?:\d+|한|두|세|네|다섯|여섯)\s*(?:달|개월))/, '공실']];
+  function knownOf(t, info) {
+    const users = ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).concat([String(t || '')]);
+    const got = {};
+    users.forEach(u => {
+      KNOWN.forEach(([re, k]) => { const m = re.exec(u); if (m) got[k] = String(m[2]).replace(/\s+/g, ' ').trim(); });
+      const hh = /(한|두|세|네|\d)\s*채\s*(?:중|가|를|있|가지|보유|다)/.exec(u) || /(\d)\s*주택/.exec(u);   // '두 채 중'·'2주택' — '한 채는 임대 중'은 집 수가 아님
+      if (hh) { const n = /\d/.test(hh[1]) ? +hh[1] : { 한: 1, 두: 2, 세: 3, 네: 4 }[hh[1]]; if (!got['집 수'] || n > parseInt(got['집 수'], 10)) got['집 수'] = n + '채'; }
+      if (/(무주택|집\s*없|집이\s*없)/.test(u)) got['무주택'] = '예';
+      if (/(한\s*채|1\s*채|하나)\S{0,3}\s*(는|은)?\s*(임대|세\s*줬|세를\s*줬|세입자)/.test(u) || /임대\s*중/.test(u)) got['임대'] = /(한\s*채|1\s*채|하나)/.test(u) ? '1채 임대 중' : '임대 중';
+    });
+    const ks = Object.keys(got);
+    return ks.length ? ks.map(k => `${k} ${got[k]}`).join(' · ').slice(0, 200) + ' (사용자가 이미 말함 — 다시 묻지 않기)' : '';
+  }
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(card), prior = [];
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
-    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '' }, async (name, args) => {
+    const p0 = Date.now(), pre = info.noPre ? [] : await preTools(t, info, E).catch(() => []), preMs = Date.now() - p0;   // v18 미리 계산(0원)
+    pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
+    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), pre, preMs }, async (name, args) => {
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today });
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
@@ -522,10 +578,10 @@
       }
       prior.push({ tool: name, r: res }); return res;
     });
-    if (!r || !r.ok) return { fallback: (r && r.why) || 'chat' };
+    if (!r || !r.ok) return { fallback: (r && r.why) || 'chat', lat: r && r.lat };
     const rs = r.results.map(x => x.r);
     const msg = { who: 'bot', hy: { kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) } };
-    return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })) } };   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
+    return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })), lat: r.lat || null, pre: r.results.filter(x => x.pre).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 
   /* ---------- 전체 ---------- */
@@ -744,7 +800,7 @@
     + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny };
+  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

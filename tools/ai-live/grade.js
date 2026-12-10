@@ -67,7 +67,11 @@ function summary(rows, meta) {
   });
   return { n, ok, live, rate: n ? Math.round(ok / n * 1000) / 10 : 0, liveRate: n ? Math.round(live / n * 1000) / 10 : 0,
     won: Math.round(rows.reduce((a, r) => a + (+r.won || 0), 0)), p50: ms[Math.floor(ms.length / 2)] || 0, p95: ms[Math.floor(ms.length * 0.95)] || 0,
-    cats, dom, tools, stop: meta.stop || '', fixed: rows.filter(r => r.fixed).length, numCaught: rows.filter(r => r.dropped0).length };
+    cats, dom, tools, stop: meta.stop || '', fixed: rows.filter(r => r.fixed).length, numCaught: rows.filter(r => r.dropped0).length,
+    /* 속도 나눠 보기(12/10 — 응답 9~25초 원인): 발화당 서버 왕복 수 평균 · 서버 왕복 1번 걸린 시간 중간값 · 미리 계산으로 붙인 발화 수 · 5초 안 비율 */
+    roundsAvg: (() => { const xs = rows.filter(r => r.live && (r.lat || r.rounds)).map(r => (r.lat && r.lat.srv ? r.lat.srv.length : r.rounds) || 0); return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : 0; })(),
+    srvP50: (() => { const xs = [].concat(...rows.map(r => (r.lat && r.lat.srv) || [])).sort((a, b) => a - b); return xs[Math.floor(xs.length / 2)] || 0; })(),
+    preN: rows.filter(r => r.pre).length, in5s: ms.length ? Math.round(ms.filter(v => v <= 5000).length / ms.length * 1000) / 10 : 0 };
 }
 /** 서버 llmEval 로 보낼 숫자만(문장 없음 — 서버 llmEvalClean 모양) */
 function serverReport(sum, set) {
@@ -81,6 +85,7 @@ function markdown(sum, rows, meta) {
     `- 실행: ${meta.run || '-'} · 시험한 코드: ${meta.ref || 'main'} · 질문 세트: ${meta.set || '-'} · 서버 ${meta.server || '?'}`,
     `- **발화 ${sum.n}개 · 정상 답 ${sum.ok}개(${sum.rate}%)** · 실제 AI 답 ${sum.live}개(${sum.liveRate}%) · 숫자 검증 재시도 ${sum.fixed} · 걸린 시간 p50 ${(sum.p50 / 1000).toFixed(1)}초·p95 ${(sum.p95 / 1000).toFixed(1)}초`,
     `- 이번 실행 비용(화면 어림) 약 ${sum.won.toLocaleString()}원${meta.usage ? ` · 서버 집계 시험 사용액 오늘 약 ${Number(meta.usage.today || 0).toLocaleString()}원 · 대표·시험 예산 남은 금액 약 ${Number(meta.usage.left || 0).toLocaleString()}원(${meta.usage.pct || 0}% 씀)` : ''}${sum.stop ? ` · **멈춘 이유: ${sum.stop}**` : ''}`,
+    ...(sum.srvP50 ? [`- 속도 나눠 보기: 발화당 서버 왕복 평균 ${sum.roundsAvg}번 · 서버 왕복 1번 중간값 ${(sum.srvP50 / 1000).toFixed(1)}초 · 미리 계산으로 붙인 발화 ${sum.preN}개 · 5초 안 ${sum.in5s}%`] : []),
     '- 규칙 기반 시험(비용 0원)과 따로 셈 — 이 표는 실제 외부 AI 답만', '', '## 실패 갈래', ''];
   const ks = Object.keys(sum.cats).sort((a, b) => sum.cats[b] - sum.cats[a]);
   L.push(ks.length ? ks.map(k => `- ${CAT_KO[k]}: ${sum.cats[k]}건`).join('\n') : '- 없음');

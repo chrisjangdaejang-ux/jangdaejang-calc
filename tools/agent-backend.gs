@@ -6,6 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v102 변경 요약 한 줄(실제 AI 시험 12/10 Actions 48487261205 — 정상 76.7%·응답 p50 12.3초 후속, engine #239): 내 비서 실제 AI 첫 사용자 글에 화면이 보낸 '기억한 조건' 한 줄(사용자가 이미 말한 현금·소득·대출·월세·집 수 등 — 가린 뒤 300자)을 <기억한 조건>으로 함께 전달 + 지시문 LLM_SYS 규칙 27(기억한 조건은 다시 묻지 않기 · 화면이 미리 계산해 붙인 도구 결과(pre_)로 바로 답하고 같은 도구를 같은 질문으로 다시 부르지 않기 · 답은 600자 안으로 — 응답 시간 줄이기). 비용·모델·도구·한도·개인정보 보관 변화 없음. 화면은 v101 에서도 동작(미리 계산 경로는 v101 의 기존 도구 왕복 모양 그대로) — 대표 수동 배포 필요(배포 관리 → 연필 → 새 버전). 되돌리기: v101.
+ *
  * v101 변경 요약 한 줄(대표 2026-12-10 13:11 '두 AI 가 직접 실제 AI 시험·서버 배포 · 지인 베타 실제 AI · 비용 보고' + 13:20~13:25 '초대 코드 없이 베타 링크 · 상한 미리 알림 · 대화 끊김 금지 · 5명 내외', engine 47 문서 18~22장):
  *   ① 두 AI 실제 AI 시험 토큰: 스크립트 속성 AI_TEST_TOKEN(24자 이상, 대표 시험 코드 LLM_TEST_CODE 와 별개) — GitHub Actions '실제 AI 시험'이 이 값으로 action=llm·llmEval·aiUsage. 시험 하루 상한 AI_TEST_DAY_KRW(기본 15,000원)
  *   ② 지인 베타(코드 입력 없음): 링크 토큰 BETA_LINK_TOKEN(betaLinkNew 로 만들고 바꾸면 옛 링크 즉시 회수) + 스위치 BETA_OPEN=1. 링크를 연 기기가 동의(실제 AI·국외 이전) 뒤 실제 AI.
@@ -14328,7 +14330,8 @@ const LLM_SYS = [
   '23. 실거래(국토교통부에 신고된 지난 거래)와 지금 매물(호가)을 구분한다. 집예보는 매물을 모으지 않으므로 "지금 나와 있다·매물이 있다"고 말하지 않고, 지금 매물 여부는 중개사무소에서 확인해야 한다고 짧게 말한다.',   // v96
   '24. 질문에 맞는 집예보 도구를 먼저 부른다: 단지 매매 시세는 danji_find → recent_trades, 전세·월세·지역 시세·전세가율은 market_lookup, 청약 접수·발표 날짜는 presale_notice, 세금·대출·중개보수·증여·청약 가점·전세 안전 계산은 calc_card(또는 transfer_tax·acq_tax·comp_tax·loan_limit), 상가·건물 수익률·분담금·재개발 권리·은퇴·입주 물량은 consult_topic, 관리비·마트·버스·주변 생활·공매는 life_info, 가까운 역은 near_station, 방 수·주차 같은 조건 찾기는 home_search, 제도·용어는 rule_info, 오늘 뉴스·기준금리·전세대출 금리·오늘 신고가는 news_rates. 여러 고민이 섞이면 도구를 여러 번 부른다.',   // v100
   '25. market_lookup·presale_notice·consult_topic·life_info·near_station·home_search·rule_info·calc_card·news_rates 의 q 에는 사용자가 실제로 말한 값(금액·면적·이름·지역·인원)만 담은 짧은 한국어 한 문장을 넣는다(예: "증여세 10억 아파트 성년 자녀 한 명"). 사용자가 말하지 않은 값은 넣지 않고, 결과가 need 이면 결과의 ask.t·ask.why 대로 사용자에게 되묻는다. 결과 value 의 head·nums·rows·lines 숫자와 asOf 를 그대로 쓰고, nomatch 면 다른 도구를 부른다.',   // v100
-  '26. 화면이 "숫자 검증"이라고 돌려보내면 방금 답에서 근거 없는 숫자를 도구로 확인해 고치거나 빼고, 같은 내용을 다시 쓴다. 사과하거나 검증 이야기를 사용자에게 하지 않는다.'   // v100
+  '26. 화면이 "숫자 검증"이라고 돌려보내면 방금 답에서 근거 없는 숫자를 도구로 확인해 고치거나 빼고, 같은 내용을 다시 쓴다. 사과하거나 검증 이야기를 사용자에게 하지 않는다.',   // v100
+  '27. <기억한 조건>은 사용자가 이 대화에서 이미 말한 값이다 — 그 항목(집 수·현금·소득·대출·월세·공실 등)은 다시 묻지 말고 그대로 계산·설명에 쓴다. 대화 첫머리에 이미 붙어 있는 도구 결과(call_id 가 pre_ 로 시작 — 화면이 사용자 문장으로 미리 계산한 것)가 질문에 맞으면 그 결과로 바로 답하고, 같은 도구를 같은 질문으로 다시 부르지 않는다. 질문과 맞지 않으면 무시하고 맞는 도구를 부른다. 답은 600자 안으로 핵심부터 쓴다.'   // v102
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -14521,7 +14524,9 @@ function llmUserMsg(s) {
   const today = /^\d{4}-\d{2}-\d{2}$/.test(String(s.today || '')) ? s.today : ymd(new Date());
   /* v96: 조건으로 집 찾기 대화의 지금 조건 한 줄(화면 assets/home-query.js brief — 지역·종류·방 수 등, 개인정보 없음). 다시 가리고 300자까지 */
   const hq = s.hq ? aiMask(String(s.hq), 300).replace(/[<>]/g, '') : '';
-  return { role: 'user', content: `<오늘>${today}</오늘>\n<대화>\n${turns.join('\n') || '(처음)'}\n</대화>\n<상태>${state}</상태>${hq ? `\n<검색 조건>${hq}</검색 조건>` : ''}\n<새 문장>\n${text}\n</새 문장>` };
+  /* v102: 같은 대화에서 사용자가 이미 말한 조건 한 줄(화면 assistant-hybrid knownOf — 현금·소득·대출·월세·집 수 등). 다시 가리고 300자까지 */
+  const kn = s.known ? aiMask(String(s.known), 300).replace(/[<>]/g, '') : '';
+  return { role: 'user', content: `<오늘>${today}</오늘>\n<대화>\n${turns.join('\n') || '(처음)'}\n</대화>\n<상태>${state}</상태>${hq ? `\n<검색 조건>${hq}</검색 조건>` : ''}${kn ? `\n<기억한 조건>${kn}</기억한 조건>` : ''}\n<새 문장>\n${text}\n</새 문장>` };
 }
 /** 화면이 돌려보낸 대화 항목 확인 — 정해진 모양만, 사용자 글은 다시 가림 */
 function llmItems(items) {
@@ -14625,7 +14630,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v101';
+const SERVER_VERSION = 'v102';
 const AI_TEST_DAY0 = 15000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

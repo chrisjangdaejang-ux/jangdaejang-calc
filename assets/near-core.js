@@ -65,7 +65,15 @@
 
   /* ---- 지하철 출구(국토교통부 TAGO 지하철정보 — 출구 번호별 주변 시설·버스, 출구 좌표 없음) ---- */
   const stKey = n => String(n || '').replace(/\([^)]*\)/g, '').replace(/역$/, '').trim();
-  async function exits(base) { return get((base || DATA()) + 'subway/exit.json'); }
+  /* 공개 전 선택 자료(지하철 출구 subway/exit.json · 미세먼지 air/now.json): 파일이 아직 없으면 요청하지 않아요 — 없는 파일을 부르면 브라우저 콘솔에 404 가 남아
+     사이트 화면 자동 점검(12/10 05:45Z)이 모든 단지 상세·지도 여정에서 실패했어요. 켜는 법(자료가 공개되면): config.js NEAR_EXIT·NEAR_AIR 를 true 로,
+     또는 수집 쪽이 bus/index.json 에 opt: { exit: 1, air: 1 } 를 붙이면 바로. node 시험(화면 아님)은 그대로 부름 */
+  async function optOn(k, base) {
+    if (typeof window === 'undefined') return true;
+    const S = root.JDJ_SITE; if (S && S['NEAR_' + k.toUpperCase()] === true) return true;
+    const ix = await get((base || DATA()) + 'bus/index.json'); return !!(ix && ix.opt && ix.opt[k]);
+  }
+  async function exits(base) { return (await optOn('exit', base)) ? get((base || DATA()) + 'subway/exit.json') : null; }
   /** E(exit.json)·역 이름 → { x: 출구 수, b: 출구 주변 버스 노선 수 } | null(자료 없음 = 미확인) */
   function exitOf(E, name) { const v = E && E.s && E.s[stKey(name)]; return v ? { x: v[0], b: v[1] } : null; }
   const exitLine = x => x ? `출구 ${x.x}개${x.b ? ` · 출구 주변 버스 노선 ${x.b}개` : ''}` : '';
@@ -75,6 +83,7 @@
   /** xy → { n, sido, d, prec('e'|'n'), t, p10, p25, g10, g25, f10, f25 } | null(자료 없음) — 가장 가까운 측정소(국가배경·항만 측정소 뺌) */
   async function air(xy, base) {
     if (!xy || !isFinite(xy[0])) return null;
+    if (!(await optOn('air', base))) return null;
     const A = await get((base || DATA()) + 'air/now.json'); if (!A || !A.s) return null;
     const L = [];
     for (const s of A.s) { if (/국가배경|항만/.test(s[5] || '')) continue; L.push({ s, d: hav(+xy[1], +xy[0], s[2], s[3]) }); }

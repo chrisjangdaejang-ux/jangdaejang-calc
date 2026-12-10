@@ -185,9 +185,10 @@
   /* ---------- v86 모델 나누기 ----------
      기본 Luna(인사·간단 질문·요약·되묻기 답). 아래 중 하나면 6.2 Sol: 고민 종류 2개 이상 · 조건 정정 · 아주 긴 문장
      · (상담 chat 만) 세금/대출/갈아타기/은퇴 '설계'(금액 2개 이상 또는 60자 이상) — 계획(plan)은 숫자·문장을 집예보 계산 흐름이 만들어 Luna 로 충분(확신 낮으면 Sol).
-     Luna 계획의 확신(conf)이 CONF_MIN 보다 낮으면 같은 질문을 Sol 로 한 번 더(plan 안에서). 근거·비용 계산: 엔진 docs/collab/37 14장. */
+     Luna 계획의 확신(conf)이 CONF_MIN 보다 낮으면 같은 질문을 Sol 로 한 번 더(plan 안에서). 근거·비용 계산: 엔진 docs/collab/37 14장.
+     v13(실제 AI 시험 12/10): '이 빌라 전세 안전해?'가 '빌라'(재개발로 셈)+'전세' 두 고민으로 잡혀 Sol(약 54원·22초)로 가던 것 — 빌라만으로는 재개발로 세지 않음 */
   const INTENTS = [['tax', /(양도세|취득세|종부세|종합부동산세|보유세|세금|비과세|증여|상속)/], ['loan', /(대출|주담대|DSR|LTV|한도|금리|이자)/i], ['switch', /(갈아타|팔고|팔아서|매도하고|처분하고|옮기)/],
-    ['retire', /(은퇴|노후|연금|주택연금|생활비)/], ['cy', /(청약|가점|특공|특별공급)/], ['redev', /(재개발|재건축|조합|몸테크|빌라)/], ['rent', /(전세|월세|보증금|재계약)/]];
+    ['retire', /(은퇴|노후|연금|주택연금|생활비)/], ['cy', /(청약|가점|특공|특별공급)/], ['redev', /(재개발|재건축|조합|몸테크)/], ['rent', /(전세|월세|보증금|재계약)/]];
   const CORRECT = /(아니|정정|잘못|였어|이었어|었어요|바꿔|사실은|다시\s*계산)/;
   function pickModel(req, kind) {
     const t = String((req && req.text) || ''), f = t.replace(/\s/g, ''), G = GC();
@@ -260,7 +261,7 @@
          보내지 않는 것: 기기 번호·로그인 정보·관심 단지 목록·내 일정·위치 */
       const turns = (req.turns || []).slice(-lim.turns).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, 200) }));
       return { text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
-        tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '' };   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
+        tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '', known: req.known ? mask(String(req.known), 300) : '' };   // v13 known: 사용자가 이미 말한 조건 한 줄(되묻기 줄이기 — 서버 v102 부터 읽음)   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
     }
     const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
     async function srv(o) {
@@ -308,7 +309,14 @@
       return note({ ok: true, plan: out, provider: ad.id, live: false, tin, tout, won, sent: body });
     }
     /** v86 도구 왕복 상담 — runTool(name, args) → Promise<도구 결과>. 실제 연결일 때만(모의 응답에는 없음 → { ok:false, why:'nolive' })
-        돌려줌: { ok, text(숫자 확인을 거친 답), dropped, results[{tool, args, r}], won, tier, model, rounds } */
+        돌려줌: { ok, text(숫자 확인을 거친 답), dropped, results[{tool, args, r}], won, tier, model, rounds, lat }
+        v13(실제 AI 시험 12/10 — 응답 p50 12.3초·p95 24.7초 → 목표 3~5초, 걸린 시간은 서버 왕복 수가 거의 전부):
+          ① req.pre(미리 계산 — assistant-hybrid preTools 가 이 기기에서 0원으로 이미 부른 규칙 도구 결과)가 있으면 첫 요청부터 '도구 결과가 붙은 대화'로 보내
+             실제 AI 가 도구를 고르는 왕복 1번을 건너뜀(서버 v101 그대로 받는 모양: round 2 + items). 이 요청이 실패하면 지금처럼 처음부터(되돌림 — 답이 안 나오는 일 없음)
+          ② 실제 AI 가 한 번에 여러 도구를 부르면 이 기기에서 동시에 실행(Promise.all)
+          ③ 숫자 검증 재시도(왕복 1번 더, 약 6~8초)는 근거 없는 문장을 빼면 답이 크게 깨질 때만(빠지는 문장 2개 이상 또는 남는 글이 원래의 60% 미만·80자 미만).
+             한 문장만 빠지면 그 문장만 빼고 바로 답(숫자는 여전히 도구 결과·사용자 글에 있는 것만)
+          ④ lat: 서버 왕복마다 걸린 ms·도구 실행 ms·미리 계산 ms — 실제 AI 시험 결과에 남겨 느린 곳을 숫자로 봄 */
     async function chat(req, runTool) {
       if (!cfg.on) return note({ ok: false, why: 'off' });
       const ad = ADAPTERS[cfg.provider];
@@ -316,42 +324,71 @@
       const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = toolDefs();
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || '')]);
-      const results = [], srcs = [];
-      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [];
+      const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
+      const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume }).slice(0, 6000);
+      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;
+      /* ① 미리 계산 결과 붙이기 — Luna 만(Sol 은 추론 항목을 함께 보내야 하는 모양이라 지금처럼) */
+      const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object').slice(0, 3);
+      if (pre.length && tier === 'luna') {
+        items = [userMsgOf(start)];
+        pre.forEach((p, i) => { const id = 'pre_' + i + '_' + p.tool; items.push({ type: 'function_call', call_id: id, name: p.tool, arguments: JSON.stringify(p.args || {}) }); });
+        pre.forEach((p, i) => { const s = slimOf(p.r); srcs.push(s); results.push({ tool: p.tool, args: p.args || {}, r: p.r, pre: 1 }); items.push({ type: 'function_call_output', call_id: 'pre_' + i + '_' + p.tool, output: s }); });
+        round0 = 2; lat.preN = pre.length;
+      }
       /* v100 숫자 검증층(대표 12/10 10:41 ② — 숫자는 집예보 계산기·자료 결과만): 최종 답에 도구 결과·사용자 글에 없는 숫자가 있으면 그 답을 거절하고
-         '이 숫자들은 근거가 없다 — 도구로 확인하거나 빼고 다시 써라'를 한 번 돌려보냄(재시도 1번). 그래도 남으면 그 문장을 빼고(numGuard), 다 빠지면 자체 경로 */
-      for (let round = 1; round <= ROUNDS + 1; round++) {
+         '이 숫자들은 근거가 없다 — 도구로 확인하거나 빼고 다시 써라'를 한 번 돌려보냄(재시도 1번 — v13 부터 답이 크게 깨질 때만). 그래도 남으면 그 문장을 빼고(numGuard), 다 빠지면 자체 경로 */
+      for (let round = round0; round <= ROUNDS + 1; round++) {
         const body = fix ? Object.assign({ kind: 'chat', tier, round: Math.min(ROUNDS, Math.max(1, round)), tools: defs, fix }, items ? { items } : { start })
           : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
         fix = null;
-        const r = await srv(body);
-        if (!r.ok) { if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; } return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why, won }); }
+        const t0 = Date.now(), r = await srv(body); lat.srv.push(Date.now() - t0);
+        if (!r.ok) {
+          if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; }
+          /* 미리 계산을 붙인 첫 요청이 거절되면(모양·서버 차이) 붙이지 않은 보통 경로로 한 번 더 — 답이 안 나오는 일 없게 */
+          if (round === round0 && round0 === 2 && !results.some(x => !x.pre) && /^(bad|fail|long)$/.test(String(r.why || ''))) {
+            lat.preFail = String(r.why || ''); items = null; round0 = 1; results.length = 0; srcs.length = 0; round = 0; continue;
+          }
+          return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why, won, lat });
+        }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
           const G = numGuard(r.text, srcs.concat(userTexts));
-          if (G.dropped.length && !fixed && round <= ROUNDS) {
+          const raw = String(r.text || ''), heavy = G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
+          if (G.dropped.length && heavy && !fixed && round <= ROUNDS) {
             fixed = 1; dropped0 = G.dropped.slice(0, 6);
             const bad = []; G.dropped.forEach(d => (d.n || []).forEach(x => { if (bad.indexOf(x) < 0 && bad.length < 8) bad.push(String(x).replace(/[^\d.]/g, '').slice(0, 12)); }));
-            fix = { prev: String(r.text || '').slice(0, 3000), bad };
+            fix = { prev: raw.slice(0, 3000), bad };
             continue;
           }
+          if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
-          if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0 });
-          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results, won, tier, model, rounds: round, pick: pick.why, live: true });
+          if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0, lat });
+          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results, won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
         }
         items = (Array.isArray(r.items) ? r.items : []).slice();
-        for (const c of (r.calls || []).slice(0, 6)) {
+        /* ② 여러 도구를 동시에(각 결과는 부른 순서대로 붙임) */
+        const calls = (r.calls || []).slice(0, 6), t1 = Date.now();
+        const outs = await Promise.all(calls.map(async c => {
           let args = {}; try { args = JSON.parse(c.arguments || '{}'); } catch (e) { args = {}; }
           let out; try { out = await runTool(c.name, args); } catch (e) { out = { ok: false, why: 'error' }; }
-          out = out && typeof out === 'object' ? out : { ok: false, why: 'empty' };
+          return { c, args, out: out && typeof out === 'object' ? out : { ok: false, why: 'empty' } };
+        }));
+        lat.tool += Date.now() - t1;
+        outs.forEach(({ c, args, out }) => {
           results.push({ tool: c.name, args, r: out });
-          const slim = { ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume };
-          const s = JSON.stringify(slim).slice(0, 6000); srcs.push(s);
+          const s = slimOf(out); srcs.push(s);
           items.push({ type: 'function_call_output', call_id: c.call_id, output: s });
-        }
+        });
       }
       st.spent += won;
-      return note({ ok: false, why: 'rounds', won });
+      return note({ ok: false, why: 'rounds', won, lat });
+    }
+    /** 서버 llmUserMsg 와 같은 모양의 첫 사용자 글(미리 계산 경로 — 서버가 받은 뒤 aiMask 로 한 번 더 가림). b = build() 결과 */
+    function userMsgOf(b) {
+      const turns = (b.turns || []).slice(-lim.turns).map(x => `${x.r === 'u' ? '사용자' : '비서'}: ${String(x.t || '').slice(0, 200)}`).filter(x => !/: $/.test(x));
+      const today = /^\d{4}-\d{2}-\d{2}$/.test(String(b.today || '')) ? b.today : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      const hq = b.hq ? String(b.hq).slice(0, 300).replace(/[<>]/g, '') : '', kn = b.known ? String(b.known).slice(0, 300).replace(/[<>]/g, '') : '';
+      return { role: 'user', content: `<오늘>${today}</오늘>\n<대화>\n${turns.join('\n') || '(처음)'}\n</대화>\n<상태>없음</상태>${hq ? `\n<검색 조건>${hq}</검색 조건>` : ''}${kn ? `\n<기억한 조건>${kn}</기억한 조건>` : ''}\n<새 문장>\n${String(b.text || '').slice(0, 600)}\n</새 문장>` };
     }
     return { plan, chat, build, cfg, limits: lim, state: st, adapter: () => ADAPTERS[cfg.provider] || null, live: () => st.live };
   }

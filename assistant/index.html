@@ -62,17 +62,17 @@
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=43"></script>
-<script src="../assets/guide.js?v=76"></script>
-<script src="../assets/llm-gateway.js?v=12"></script>
+<script src="../assets/guide-core.js?v=44"></script>
+<script src="../assets/guide.js?v=77"></script>
+<script src="../assets/llm-gateway.js?v=13"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
-<script src="../assets/asst-rule-tools.js?v=1"></script>
+<script src="../assets/asst-rule-tools.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=11"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=17"></script>
+<script src="../assets/assistant-hybrid.js?v=18"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=4"></script>
@@ -726,7 +726,7 @@ html body.gchat-on .jtab{display:flex!important}
         ask: function (t, turns) { return Promise.all([hyIx(), futLoad()]).then(function () { return HY.handle(t, null, { first: 1, live: true, turns: turns || [] }); }).then(function (r) {
           var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0];
           return { live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', kind: m ? (m.hy ? 'hy' : m.card ? 'card' : 'text') : '', links: m && m.hy ? (m.hy.links || []).length : 0, asOf: m && m.hy ? m.hy.asOf || '' : '',
-            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', rounds: tr.rounds || 0, why: (r && r.fallback) || '' }; }); } };
+            tools: tr.tools || [], res: tr.res || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', rounds: tr.rounds || 0, lat: tr.lat || (r && r.lat) || null, pre: tr.pre || 0, why: (r && r.fallback) || '' }; }); } };
       /* 실제 AI 표본 시험(assets/asst-llm-eval.js — 대표 12/10 10:41 ③·⑤): 이 기기(시험 코드)에서만. 시작 전 예상 비용, 한 번 상한 3,000원, 결과는 숫자만 서버(llmEval)에 */
       var EV = window.JDJ_LLMEVAL, evSet = null;
       if (EV && $('evRow')) {

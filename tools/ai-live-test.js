@@ -30,19 +30,19 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
 (async () => {
   /* ---------- ① 서버: ping·시험 토큰 ---------- */
   const gs = read('tools/agent-backend.gs');
-  check('서버: SERVER_VERSION v101 · 맨 위 v101 요약', /const SERVER_VERSION = 'v101';/.test(gs) && gs.indexOf('v101 변경 요약') > 0 && gs.indexOf('v101 변경 요약') < gs.indexOf('v100 변경 요약'));
+  check('서버: SERVER_VERSION v102 · 맨 위 v102 요약', /const SERVER_VERSION = 'v102';/.test(gs) && gs.indexOf('v102 변경 요약') > 0 && gs.indexOf('v102 변경 요약') < gs.indexOf('v101 변경 요약') && gs.indexOf('v101 변경 요약') < gs.indexOf('v100 변경 요약'));
   check('서버: 비밀값 기본값 없음(시험 토큰·베타 토큰은 스크립트 속성에서만)', !/AI_TEST_TOKEN\s*=\s*'[^']/.test(gs) && !/BETA_LINK_TOKEN\s*=\s*'[^']/.test(gs) && /const LLM_OPEN = false;/.test(gs));
   const dupFn = (gs.match(/^function [A-Za-z0-9_]+\(/gm) || []).filter((f, i, a) => a.indexOf(f) !== i);
   check('서버: 같은 이름 함수 없음(뒤 것이 앞 것을 덮지 않게)', !dupFn.length, dupFn);
   const S = mk('2026-12-10T10:00:00+09:00');
-  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v101' && Object.keys(JSON.parse(ping.s)).length === 2);
+  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v102' && Object.keys(JSON.parse(ping.s)).length === 2);
   S.props.OPENAI_API_KEY = 'k-not-real'; S.props.LLM_TEST_CODE = OC;
   let r = chat(S, TT); check('시험 토큰 없으면(속성 없음) 대표 코드로 보고 거절', r.ok === false && r.why === 'code', r);
   S.props.AI_TEST_TOKEN = TT;
   r = chat(S, TT); check('시험 토큰 → 실제 AI(대표 코드와 별개)', r.ok === true && r.live === true, r);
   let U = JSON.parse(S.props.LLM_USE); check('사용량 who.test 에 횟수·비용', U.who.test && U.who.test.n === 1 && U.who.test.won > 0 && !U.who.owner, U.who);
   r = chat(S, OC); U = JSON.parse(S.props.LLM_USE); check('대표 코드는 who.owner', r.ok && U.who.owner.n === 1, U.who);
-  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v101' && r.main.budget === 50000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 1, r);
+  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v102' && r.main.budget === 50000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 1, r);
   check('aiUsage: 대화 글·토큰 없음', !/은마|tt x|xxxxxxxx/.test(JSON.stringify(r)));
   r = S.post({ action: 'aiUsage', code: OC }); check('aiUsage: 대표 코드로는 안 줌(시험 토큰만)', r.ok === false);
   r = S.post({ action: 'llmEval', code: TT, rep: { set: 'ai-fields-v1', sum: { n: 10, ok: 9, rate: 90 }, tools: { calc_card: 3 }, why: { '숫자 근거 없음': 1 } } });
@@ -190,14 +190,14 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('자격 증명: clasp 3 다른 사용자 이름만 있어도', (DP.credsOf({ tokens: { default: undefined, work: { client_id: 'a', client_secret: 'b', refresh_token: 'c' } } }) || {}).refresh === 'c');
   check('자격 증명: clasp 2 옛 전역 파일(맨 위 refresh_token) → clasp 기본 클라이언트', (DP.credsOf({ access_token: 'x', refresh_token: 'r1', token_type: 'Bearer' }) || {}).id === '1072944905499-vm2v2i5dvn0a0d2o4ca36i1vge8cvbn0.apps.googleusercontent.com');
   check('자격 증명: refresh_token 없으면 거절', !DP.credsOf({ tokens: { default: { client_id: 'a', client_secret: 'b' } } }) && !DP.credsOf('{}'));
-  check('버전 읽기', DP.versionOf(gs) === 'v101');
+  check('버전 읽기', DP.versionOf(gs) === 'v102');
   check('배포 ID: 따로 안 넣으면 화면 웹 앱 주소에서', /^AKfyc[A-Za-z0-9_-]{20,}$/.test(DP.depFromSite(ROOT)));
   const mkF = (o) => { const calls = []; let pingV = o.ping0 || 'v100', head = [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: '코드', type: 'SERVER_JS', source: '/** ' + DP.MARK + ' v100 */' }];
     const f = async (u, opt) => { opt = opt || {}; calls.push((opt.method || 'GET') + ' ' + u.replace(/\/projects\/[^/]+/, '/projects/S'));
       const J = (j, ok) => ({ ok: ok !== false, status: ok === false ? 500 : 200, json: async () => j });
       if (/oauth2/.test(u)) return J({ access_token: 'at' });
       if (/\?action=ping/.test(u)) return J({ ok: true, v: pingV });
-      if (/deployments\//.test(u) && opt.method === 'PUT') { const b = JSON.parse(opt.body); if (b.deploymentConfig.versionNumber === 8 && o.good) pingV = 'v101'; if (b.deploymentConfig.versionNumber === 7) pingV = 'v100'; return J({}); }
+      if (/deployments\//.test(u) && opt.method === 'PUT') { const b = JSON.parse(opt.body); if (b.deploymentConfig.versionNumber === 8 && o.good) pingV = 'v102'; if (b.deploymentConfig.versionNumber === 7) pingV = 'v100'; return J({}); }
       if (/deployments\//.test(u)) return J({ deploymentConfig: { versionNumber: 7 }, entryPoints: [{ entryPointType: 'WEB_APP', webApp: { url: 'https://script.google.com/macros/s/X/exec' } }] });
       if (/\/content$/.test(u) && opt.method === 'PUT') { head = JSON.parse(opt.body).files; return J({}); }
       if (/\/content$/.test(u)) return J({ files: o.files || head });
@@ -206,12 +206,12 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
     return { f, calls, head: () => head }; };
   const base = { creds: { client_id: 'i', client_secret: 's', refresh_token: 'r' }, scriptId: 'S'.repeat(30), deploymentId: 'D'.repeat(30), src: gs, sha: 'abc1234', sleep: async () => {}, log: () => {} };
   let M = mkF({ good: true }); let res = await DP.deploy(Object.assign({ fetch: M.f }, base));
-  check('배포 성공: 코드 바꿈 → 새 버전 8 → 같은 배포 ID → ping v101', res.ok && res.version === 8 && M.calls.some(c => /^PUT .*\/content$/.test(c)) && M.calls.some(c => /^POST .*\/versions$/.test(c)) && M.head().find(f => f.type === 'SERVER_JS').source === gs && M.head().length === 2, M.calls);
+  check('배포 성공: 코드 바꿈 → 새 버전 8 → 같은 배포 ID → ping v102', res.ok && res.version === 8 && M.calls.some(c => /^PUT .*\/content$/.test(c)) && M.calls.some(c => /^POST .*\/versions$/.test(c)) && M.head().find(f => f.type === 'SERVER_JS').source === gs && M.head().length === 2, M.calls);
   M = mkF({ good: false }); let err = ''; try { await DP.deploy(Object.assign({ fetch: M.f }, base)); } catch (e) { err = e.message; }
   check('배포 확인 실패 → 배포 7 로·코드도 예전으로 되돌리고 실패', err === 'rolled back' && M.calls.filter(c => /^PUT .*deployments/.test(c)).length === 2 && /v100/.test(M.head().find(f => f.type === 'SERVER_JS').source), M.calls);
   M = mkF({ good: true, files: [{ name: '다른것', type: 'SERVER_JS', source: 'function x(){}' }] }); err = ''; try { await DP.deploy(Object.assign({ fetch: M.f }, base)); } catch (e) { err = e.message; }
   check('머리글 없는 프로젝트(잘못된 ID)엔 안 올림', /server file not found/.test(err) && !M.calls.some(c => /^PUT/.test(c)));
-  M = mkF({ good: true, ping0: 'v101', files: [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: '코드', type: 'SERVER_JS', source: gs }] }); res = await DP.deploy(Object.assign({ fetch: M.f }, base));
+  M = mkF({ good: true, ping0: 'v102', files: [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: '코드', type: 'SERVER_JS', source: gs }] }); res = await DP.deploy(Object.assign({ fetch: M.f }, base));
   check('같은 코드·같은 버전이면 할 일 없음', res.same === true && !M.calls.some(c => /^PUT|^POST .*versions/.test(c)));
   M = mkF({}); res = await DP.deploy(Object.assign({ fetch: M.f, rollback: 5 }, base)); check('--rollback=5: 배포만 되돌림', res.rolledBack === 5 && !M.calls.some(c => /content/.test(c)));
 
