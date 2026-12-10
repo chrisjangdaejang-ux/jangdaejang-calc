@@ -14118,7 +14118,8 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
     if (b.mday !== day || m[1] !== day.replace(/-/g,'')) return err('message_not_today');
     const previous = ledger.filter(x => x.status !== 'failed' && (x.mid === b.mid || x.msha === b.msha));
     // 대표가 요청한 미표시 원고 복구: 같은 원고의 확정 접수 1건에 한해 10분 이후 딱 한 번.
-    const retry = b.retryUnshown === true && previous.length === 1 && previous[0].mid === b.mid && previous[0].msha === b.msha && previous[0].day === day && previous[0].status === 'accepted' && !previous[0].shown && now - previous[0].at >= 600000;
+    const attempts = ledger.filter(x => x.mid === b.mid || x.msha === b.msha);
+    const retry = b.retryUnshown === true && attempts.length === 1 && previous.length === 1 && previous[0].mid === b.mid && previous[0].msha === b.msha && previous[0].day === day && previous[0].status === 'accepted' && !previous[0].shown && now - previous[0].at >= 600000;
     if (b.retryUnshown === true && !retry) return err('retry_not_allowed');
     if (!retry && previous.some(x=>x.mid===b.mid)) return err('message_already_sent');
     if (!retry && previous.some(x=>x.msha===b.msha)) return err('message_text_already_sent');
@@ -14179,9 +14180,9 @@ function ownerTestPeekPlan(id, cfg, ledger, now) {
 }
 function pushTestPeek(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
-  const ops = opsAlertPeek(P, b && b.id, now); if (ops) return { ok: true, fresh: false, ops: ops };   // v101 운영 알림(대표 기기만 — 예산·베타 상한 미리 알림)
+  const ops = b && b.receiptOnly === true ? null : opsAlertPeek(P, b && b.id, now); if (ops) return { ok: true, fresh: false, ops: ops };   // v101 운영 알림(대표 기기만 — 예산·베타 상한 미리 알림)
   const x = ownerTestPeekPlan(b && b.id, { enabled: P.getProperty('PUSH_TEST_ENABLED'), id: P.getProperty('PUSH_TEST_DEVICE_ID') }, ledger, now);
-  if (!x) return { ok: true, fresh: false };
+  if (!x || b && b.receiptOnly === true && !x.mid) return { ok: true, fresh: false };
   x.peek = now; P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger));
   return x.mid ? { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day } : { ok: true, fresh: true };
 }
@@ -14190,7 +14191,7 @@ function pushTestPeek(b) {
 function ownerShownPlan(b, cfg, ledger, now) {
   if (cfg.enabled !== '1' || !b || String(b.id || '') !== String(cfg.id || '') || !/^[a-f0-9]{32}$/.test(String(b.id || '')) || !Array.isArray(ledger)) return null;
   if (!OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || ''))) return null;
-  const x = ledger.filter(e => e && e.mid === b.mid && e.msha === b.msha && !e.shown && Number.isFinite(e.at) && now - e.at < 2 * 864e5).pop();
+  const x = ledger.filter(e => e && e.mid === b.mid && e.msha === b.msha && (e.status === 'accepted' || e.status === 'claimed') && !e.shown && Number.isFinite(e.at) && now >= e.at && now - e.at < 2 * 864e5).pop();
   return x || null;
 }
 function pushTestShown(b) {
