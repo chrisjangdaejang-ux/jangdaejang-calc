@@ -83,11 +83,13 @@ async function deploy(o) {
     throw new Error('rolled back');
   }
 }
-module.exports = { credsOf, versionOf, pickFile, replaceFile, deploy, MARK };
+/** 배포 ID 를 따로 넣지 않으면 화면이 부르는 웹 앱 주소(assets/agents.js — 이미 공개된 값)의 /macros/s/<배포 ID>/exec 에서 읽음(대표 설정 하나 줄임) */
+function depFromSite(root) { try { const m = /script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,})\/exec/.exec(fs.readFileSync(path.join(root, 'assets', 'agents.js'), 'utf8')); return m ? m[1] : ''; } catch (e) { return ''; } }
+module.exports = { depFromSite, credsOf, versionOf, pickFile, replaceFile, deploy, MARK };
 if (require.main === module) {
   const a = {}; process.argv.slice(2).forEach(x => { const m = /^--([a-z]+)(?:=(.*))?$/.exec(x); if (m) a[m[1]] = m[2] == null ? true : m[2]; });
   const ROOT = path.join(__dirname, '..');
-  deploy({ fetch: globalThis.fetch, creds: process.env.GAS_CREDS || '', scriptId: process.env.GAS_SCRIPT_ID || '', deploymentId: process.env.GAS_DEPLOYMENT_ID || '', fileName: process.env.GAS_FILE || '',
+  deploy({ fetch: globalThis.fetch, creds: process.env.GAS_CREDS || '', scriptId: process.env.GAS_SCRIPT_ID || '', deploymentId: process.env.GAS_DEPLOYMENT_ID || depFromSite(ROOT), fileName: process.env.GAS_FILE || '',
     src: fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), sha: process.env.GITHUB_SHA || '', rollback: a.rollback || 0, dry: !!a.dry })
     .then(r => { if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- 서버 자동 배포: ${r.same ? '이미 최신' : r.dry ? '확인만' : r.rolledBack ? '버전 ' + r.rolledBack + ' 로 되돌림' : '버전 ' + r.version + ' 배포·확인 끝'}\n`); })
     .catch(e => { console.log('서버 자동 배포 실패: ' + String(e && e.message || e).slice(0, 200)); if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- 서버 자동 배포 실패 — 이전 버전 유지: ' + String(e.message).slice(0, 120) + '\n'); } catch (x) {} process.exitCode = 1; });

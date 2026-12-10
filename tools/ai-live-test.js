@@ -186,6 +186,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   const DP = require('./gas-deploy.js');
   check('자격 증명: clasp 2·3·직접 모양', !!DP.credsOf({ token: { refresh_token: 'r' }, oauth2ClientSettings: { clientId: 'i', clientSecret: 's' } }) && !!DP.credsOf({ tokens: { default: { client_id: 'i', client_secret: 's', refresh_token: 'r' } } }) && !!DP.credsOf('{"client_id":"i","client_secret":"s","refresh_token":"r"}') && !DP.credsOf('x'));
   check('버전 읽기', DP.versionOf(gs) === 'v101');
+  check('배포 ID: 따로 안 넣으면 화면 웹 앱 주소에서', /^AKfyc[A-Za-z0-9_-]{20,}$/.test(DP.depFromSite(ROOT)));
   const mkF = (o) => { const calls = []; let pingV = o.ping0 || 'v100', head = [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: '코드', type: 'SERVER_JS', source: '/** ' + DP.MARK + ' v100 */' }];
     const f = async (u, opt) => { opt = opt || {}; calls.push((opt.method || 'GET') + ' ' + u.replace(/\/projects\/[^/]+/, '/projects/S'));
       const J = (j, ok) => ({ ok: ok !== false, status: ok === false ? 500 : 200, json: async () => j });
