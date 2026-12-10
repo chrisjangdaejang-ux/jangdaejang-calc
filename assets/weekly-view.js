@@ -45,7 +45,7 @@
     const vc = K.volCell(k, V);
     const us = K.usCell(k), ob = K.obCell(k);
     $('cards').innerHTML = chgCard('전국', k) + chgCard('서울', s) +
-      card('전국 거래 건수', K.num(k.n) + '건', '', `해제 제외 · ${V.status === 'final' ? '확정' : '지금까지 신고분'}<br>지난주 대비 ${esc(vc.t)} <small>(${esc(vc.why)})</small>`) +
+      card('전국 거래 건수', K.num(k.n) + '건', '', `해제 제외 · ${V.status === 'final' ? '확정' : '지금까지 신고분'}<br>지난주 대비 ${esc(vc.t)} <small>· ${esc(vc.why)}</small>`) +
       card('전국 신고가 비율', k.hs != null ? K.share(k.hs) : K.num(k.nh) + '건', '', `${K.num(k.nh)}건 · 직거래 뺀 거래 중 그 전 최고가를 넘은 거래`) +
       card('전국 급매 비율', us.t, us.cls || '', `${esc(us.why)} · 같은 집 최근 3개월 가운데 값보다 10~30% 싸게 거래`) +
       card('외지인 매수 비율', ob.t, ob.cls || '', `${esc(ob.why)} 다른 시·도에 사는 사람이 산 비율(한국부동산원 월간 집계)`);
@@ -106,11 +106,11 @@
     const hd = `<thead><tr><th>지역</th><th>변동률<br>${K.methodName(V) === '중간값' ? '중간값' : '(가운데 50%)'}</th><th>비교<br>거래</th><th>오른·내린<br>비율</th><th>거래<br>건수</th><th>거래량<br>변화</th><th>신고가<br>비율</th><th>급매<br>비율</th><th>외지인<br>매수(월)</th><th>부동산원<br>(참고)</th></tr></thead>`;
     const tr = (r, cl) => {
       const c = K.chgCell(r, b, min), p = K.pick(r, b), v = K.volCell(r, V), ro = K.roneCell(r);
-      const ud = b === 'w' && r.up != null && p.ok ? `${Math.round(r.up)}% · ${Math.round(r.dn)}%` : '—';
+      const ud = b === 'w' && r.up != null && p.ok ? `${Math.round(r.up)}% · ${Math.round(r.dn)}%` : b === 'w' ? '표본 부족' : '주간만';   /* 빈 칸처럼 보이는 '—' 대신 이유(대표 지적 '빈 숫자 칸' — sweep 12/10) */
       return `<tr class="${cl || ''} ${c.cls === 'na' ? 'na' : ''}"><td>${esc(r.nm)}${r.old ? '<small>자료 확인 늦음</small>' : ''}</td><td class="c ${c.cls}"><b>${esc(c.t)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}${c.med && K.methodName(V) !== '중간값' ? `<small>${esc(c.med)}</small>` : ''}</td>
         <td>${K.num(p.np)}${p.gap != null ? `<small>간격 ${p.gap}일</small>` : ''}</td><td>${ud}</td><td>${K.num(b === 'w' ? r.n : (r.m || {}).n)}</td>
-        <td class="${cls(r.vc)}">${esc(b === 'w' ? v.t : '—')}</td><td>${esc(b !== 'w' ? '—' : r.hs != null ? K.share(r.hs) : r.nh ? r.nh + '건' : '—')}</td>
-        <td class="${K.usCell(r).cls || ''}">${esc(b !== 'w' ? '—' : K.usCell(r).t)}</td><td class="${K.obCell(r).cls || ''}">${esc(K.obCell(r).t)}${r.ob ? `<small>${esc(K.ymText(r.ob.ym))}</small>` : ''}</td><td class="${cls((r.ro || {}).chg)}">${esc(ro.t)}${ro.why ? `<small>${esc(ro.why)}</small>` : ''}</td></tr>`;
+        <td class="${cls(r.vc)}">${esc(b === 'w' ? (r.vc == null ? '비교 없음' : v.t) : '주간만')}</td><td>${esc(b !== 'w' ? '주간만' : r.hs != null ? K.share(r.hs) : r.nh ? r.nh + '건' : r.nh === 0 ? '0건' : '표본 부족')}</td>
+        <td class="${K.usCell(r).cls || ''}">${esc(b !== 'w' ? '주간만' : K.usCell(r).t === '—' ? '거래 없음' : K.usCell(r).t)}</td><td class="${K.obCell(r).cls || ''}">${esc(K.obCell(r).t)}${r.ob ? `<small>${esc(K.ymText(r.ob.ym))}</small>` : ''}</td><td class="${cls((r.ro || {}).chg)}">${esc(ro.t)}${ro.why ? `<small>${esc(ro.why)}</small>` : ''}</td></tr>`;
     };
     return hd + '<tbody>' + (tot ? tr(tot, 'tot') : '') + rows.map(r => tr(r)).join('') + '</tbody>';
   }

@@ -51,9 +51,9 @@
 <script src="../assets/plain-words.js?v=23"></script>
 <script src="../assets/products.js?v=7"></script>
 <script src="../assets/premium-teaser.js?v=2"></script>
-<script src="../assets/narrative.js?v=31"></script>
+<script src="../assets/narrative.js?v=32"></script>
 <script src="../assets/temp-core.js?v=1"></script>
-<script src="../assets/temp-view.js?v=2"></script>
+<script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/strength.js?v=6"></script>
 <script src="../assets/conf.js?v=4"></script>
 <script src="../assets/result.js?v=1"></script>
@@ -67,12 +67,12 @@
 <script src="../assets/check-core.js?v=1"></script>
 <script src="../assets/ask-core.js?v=17"></script>
 <script src="../assets/ask.js?v=17"></script>
-<script src="../assets/price-sheet.js?v=29"></script>
+<script src="../assets/price-sheet.js?v=30"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/offi-core.js?v=8"></script>
-<script src="../assets/offi-view.js?v=19"></script>
+<script src="../assets/offi-view.js?v=20"></script>
 <script src="../assets/comm-core.js?v=7"></script>
-<script src="../assets/comm-view.js?v=15"></script>
+<script src="../assets/comm-view.js?v=16"></script>
 <script src="../assets/rent-core.js?v=6"></script>
 <script src="../assets/villa-core.js?v=1"></script>
 <script src="../assets/villa-view.js?v=10"></script>
@@ -634,7 +634,7 @@ function render(d, map, units){
   /* 최고가는 평형 안 모든 면적 중 최고 — 고른 면적과 다른 면적의 최고가면 '최근 시세와 비교'는 빼요(다른 면적끼리 비교하지 않게) */
   if (HI && AT.length) ['hi', 'hi1'].forEach(k => { const x = HI[k]; if (x && M.areaPick(AT, x.area) !== AP) x.vs = null; });
   const meta = [f.by ? PL.ageText(f.by, null, '준공') : '', f.hh ? `${f.hh.toLocaleString()}세대` : ''].filter(Boolean).join(' · ');
-  const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '-';
+  const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';   /* 빈 숫자 칸 '-' 대신 이유(대표 지적 '빈 숫자 칸' — sweep empty-num 12/10) */
   const chBasis = c => c ? `${ym(c.fromAt)} ${M.manS(c.from)} → ${ym(c.toAt)} ${M.manS(c.to)}` : '비교할 달의 거래가 없어요';
   const sumRows = d.bands.map(x => { const b = M.bandSummary(x, IX.months); return `<tr class="${x[3] === S.band ? 'on' : ''}"><td class="sh">${esc(x[3])}${x[3] === S.band ? ' <span class="nowb">지금 보는 평형</span>' : ''}<br><small>전용 ${x[4]}㎡</small></td>
     <td class="num" data-l="최근 시세"><span class="sv">${b.price && !M.isFew(x) ? `${M.won(b.price)}<br><small>${M.manS(b.ppy)}/3.3㎡</small>` : (() => { const l = M.lastDeal(x, IX.months); return l ? `${M.won(l.price)}<br><small>${ym(l.at)} ${M.isFew(x) ? '최근 거래' : '마지막 거래'}</small>` : '-'; })()}</span></td>
@@ -1037,7 +1037,7 @@ function homeCard(h, u, u0){
     <div class="grid">
       <div class="st"><div class="k">매수가 대비</div><div class="v">${vb ? `<span class="${updown(vb.pct)}">${vb.diff >= 0 ? '+' : ''}${M.won(vb.diff)}</span>` : '-'}</div><div class="d">${vb ? M.pctTxt(vb.pct) + ` · 매수가 ${M.won(h.bp)}` : h.bp ? `매수가 ${M.won(h.bp)} · 최근 3개월 거래가 없어 비교하지 못했어요` : '매수가를 넣으면 보여 드려요'}${hm != null ? ` · 보유 ${Math.floor(hm / 12) ? Math.floor(hm / 12) + '년 ' : ''}${hm % 12}개월` : ''}</div></div>
       <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${sm.recent3}건</div><div class="d">3개월 중앙 평당가 ${sm.ppy ? sm.ppy.toLocaleString() + '만' : '-'}</div></div>
-      <div class="st"><div class="k">1년 변동</div><div class="v">${sm.ch1 ? `<span class="${updown(sm.ch1.pct)}">${M.pctTxt(sm.ch1.pct)}</span>` : '-'}</div><div class="d">${gp ? `${esc(sggName(h.code))} 대비 ${M.pctTxt(gp.diff)}` : '평당가 기준'}</div></div>
+      <div class="st"><div class="k">1년 변동</div><div class="v">${sm.ch1 ? `<span class="${updown(sm.ch1.pct)}">${M.pctTxt(sm.ch1.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>'}</div><div class="d">${gp ? `${esc(sggName(h.code))} 대비 ${M.pctTxt(gp.diff)}` : '평당가 기준'}</div></div>
     </div>
     ${arSel}
     <p class="basis">최근 시세 = 최근 3개월 전용 ${u[4]}㎡ 실거래 평당가 중간값 × 전용 ${u[4]}㎡ ÷ 3.3058${AT.length ? '(이 면적 거래가 모자라면 같은 단지 다른 면적 거래를 이 면적 값으로 맞춰 함께 써요)' : ''}${vb ? ' · 매수가 대비 = 최근 시세 − 입력한 매수가' : ''}. 실제 거래가는 동·층·향에 따라 달라요.</p>` + acts;

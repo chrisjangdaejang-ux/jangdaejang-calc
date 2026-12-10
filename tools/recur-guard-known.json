@@ -1,0 +1,188 @@
+{
+ "note": "규칙 경로 내 비서 흔한 질문 중 아직 남은 문제(2026-12-10 Claude 출시 점검). 고치면 이 목록에서 지울 것 — tools/recur-guard-test.js 가 '고쳐진 것'을 알려 줌. 새로 생긴 문제는 여기에 넣지 말고 고칠 것.",
+ "issue": "engine #286",
+ "items": [
+  {
+   "q": "세금 계산해줘",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "토지 보고 싶어요",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "땅 시세 알려줘",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "오피스텔 시세",
+   "kind": [
+    "WRONG_DANJI"
+   ],
+   "route": "danji"
+  },
+  {
+   "q": "오피스텔 전세",
+   "kind": [
+    "WRONG_DANJI"
+   ],
+   "route": "danji"
+  },
+  {
+   "q": "강남구 오피스텔 시세",
+   "kind": [
+    "WRONG_DANJI"
+   ],
+   "route": "danji"
+  },
+  {
+   "q": "빌라 시세",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "빌라 전세 시세",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "송파구 빌라 시세",
+   "kind": [
+    "MISS"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "다세대 시세",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "단독주택 시세",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "마포구 토지 시세",
+   "kind": [
+    "WRONG_DANJI"
+   ],
+   "route": "danji"
+  },
+  {
+   "q": "내 집 마련 어떻게 해요",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "아파트 사고 싶어요",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "집값 떨어질까요",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "부동산 전망",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "서울 집값 전망",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "금리 오르면 어떻게 돼요",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "송파구 미래가치",
+   "kind": [
+    "MISS"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "공시가격 조회",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "자이 시세",
+   "kind": [
+    "NOCALC"
+   ],
+   "route": "miss"
+  },
+  {
+   "q": "래미안 시세",
+   "kind": [
+    "WRONG_DANJI"
+   ],
+   "route": "danji"
+  },
+  {
+   "q": "e편한세상 시세",
+   "kind": [
+    "WRONG_DANJI"
+   ],
+   "route": "danji"
+  },
+  {
+   "q": "아이파크 시세",
+   "kind": [
+    "WRONG_DANJI"
+   ],
+   "route": "danji"
+  },
+  {
+   "q": "롯데캐슬 시세",
+   "kind": [
+    "DUP_PICK"
+   ],
+   "route": "danji"
+  },
+  {
+   "q": "위브 시세",
+   "kind": [
+    "WRONG_DANJI"
+   ],
+   "route": "danji"
+  }
+ ]
+}
