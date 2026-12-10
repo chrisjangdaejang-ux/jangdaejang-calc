@@ -23,6 +23,7 @@
     fscList: { org: '금융위원회', title: '보도자료 목록(가계대출·주택담보대출 새 발표 감시)', checked: '2026-12-10', url: 'https://www.fsc.go.kr/no010101' },
     fsc251112: { org: '금융위원회·정책브리핑', title: '2026년 10월 가계대출 동향(잠정)', pub: '2026-11-12', url: 'https://m.korea.kr/briefing/pressReleaseView.do?newsId=156788858' },
     fsc261015: { org: '금융위원회', title: '2026년 9월 가계대출 동향(잠정) 및 가계부채 점검회의 — 보금자리론 결혼 페널티 해소(2026.10.19 시행)', pub: '2026-10-15', url: 'https://fsc.go.kr/no010101/87939' },
+    bogeumDisc: { org: '보금자리론 취급 은행 상품공시(한국주택금융공사 상품 · 준법감시인 심의필 제2026-상품공시-0893호)', title: '보금자리론 상품 안내 — 만기별 고정금리(2026.11.9 기준)·우대금리 항목·40·50년 만기 나이 조건', pub: '2026-11-09', checked: '2026-12-10', url: 'https://kebhana.com/cont/mall/mall08/mall0802/mall080202/1420305_115196.jsp', note: '한국주택금융공사 누리집이 이 작업 환경에서 열리지 않아(2026-12-10) 같은 상품을 파는 은행의 공식 상품공시로 확인 — 30년 금리(아낌e 5.20%)는 공사 금리 안내(2026.11.9 공시)와 같음. 공사 원문으로 다시 확인할 항목' },
     denial261020: { org: 'SBS Biz(금융위원장 공개 발언 보도)', title: "금융위원장 '주택 가격별 대출 한도 추가 축소는 전혀 사실 아냐'", pub: '2026-10-20', url: 'https://biz.sbs.co.kr/amp/article/20000341118', note: '정부 보도자료가 아니라 금융위원장 공개 발언을 전한 기사 — 현행 공식 규칙(금융위원회 10·15 발표)과 함께 봐요' }
   };
   /** 출처 id → { org, title, date, url } (loan-rules SRC → tax changes SRC → SRC2 순) */
@@ -67,8 +68,8 @@
         re: /보금자리/,
         say: `집값 ${man(P.bogeum.price.v)} 이하 주택을 살 때 쓰는 장기 고정금리 정책 대출이에요. 부부 합산 연 소득 ${man(P.bogeum.income.v)} 이하(신혼은 부부 중 한 명이 ${man(P.bogeum.income.newlyOne)} 이하이거나 자녀 수에 따라 ${man(P.bogeum.income.newly[0])}~${man(P.bogeum.income.newly[2])}), 한도 ${man(P.bogeum.cap.v)}(생애최초 ${man(P.bogeum.cap.first)}, 다자녀 ${man(P.bogeum.cap.multiKid)}), LTV ${pc(P.bogeum.ltv.v)}·DTI ${pc(P.bogeum.dti)}로 심사해요. 은행 주담대의 가격대별 최대 금액(6억·4억·2억)과 스트레스 DSR 대신 상품 한도와 DTI를 봐요.`,
         nums: [{ k: '집값', v: `${man(P.bogeum.price.v)} 이하` }, { k: '한도', v: `${man(P.bogeum.cap.v)} · 생애최초 ${man(P.bogeum.cap.first)}` }, { k: '소득', v: `부부 합산 ${man(P.bogeum.income.v)} 이하(신혼 완화)` }, { k: '금리(공시)', v: `${P.bogeum.rate.v}% (${P.bogeum.rate.kind}, ${P.bogeum.rate.pub} 공시)` }],
-        note: `${man(P.bogeum.price.v)}을 1원이라도 넘으면 대상이 아니에요. 규제지역은 LTV·DTI 10%p 낮추지만 생애최초·실수요자는 그대로예요. 금리는 공사가 매달 공시해요(우대 조건별 차이).`,
-        src: P.bogeum.src.concat(['fsc261015']), eff: P.bogeum.eff.from },
+        note: `만기는 10~50년(40년은 만 40세 미만·신혼 만 50세 미만, 50년은 만 35세 미만·신혼 만 40세 미만)이고, 신혼 0.3%p·다자녀 0.5~0.7%p·신생아 0.2%p·저소득 청년 0.1%p 등 우대금리를 합쳐 최대 1.0%p 깎아 줘요(생애최초는 금리가 아니라 한도 우대). ${man(P.bogeum.price.v)}을 1원이라도 넘으면 대상이 아니에요. 규제지역은 LTV·DTI 10%p 낮추지만 생애최초·실수요자는 그대로예요. 금리는 공사가 매달 공시해요(우대 조건별 차이).`,
+        src: P.bogeum.src.concat(['fsc261015', 'bogeumDisc']), eff: P.bogeum.eff.from },
       { id: 'didim', topic: 'policyLoan', status: 'official', checked: '2026-11-21', title: '내집마련 디딤돌대출(주택도시기금)',
         re: /디딤돌(?!.*신생아)/,
         say: `무주택 세대주가 집값 ${man(P.didim.price.v)}(신혼·2자녀 이상 ${man(P.didim.price.newlyOrTwoKid)}) 이하, 전용 ${P.didim.area}㎡ 이하 주택을 살 때 쓰는 정책 대출이에요. 부부 합산 소득 ${man(P.didim.income.v)} 이하(생애최초·2자녀 ${man(P.didim.income.first)}, 신혼 ${man(P.didim.income.newly)}), 순자산 ${man(P.didim.asset)} 이하, 한도 ${man(P.didim.cap.v)}(생애최초 ${man(P.didim.cap.first)}, 신혼·2자녀 ${man(P.didim.cap.newlyOrTwoKid)})예요.`,
@@ -125,6 +126,17 @@
        2026-11-21 확인(12-10 공사 누리집 접속 실패 — 다음 자동 점검에서 다시) · 세제개편은 2026-12-04 국회 가결 확인(공포 전) */
   }
 
+  /* ---------- 보금자리론 만기별 금리·40·50년 나이 조건·우대금리(bogeumDisc, 2026.11.9 기준) ----------
+     아낌e = u보금자리론 − 0.1%p(u: 10년 5.10·15년 5.20·20년 5.25·30년 5.30·40년 5.35·50년 5.40). 30년 5.20% 는 loan-rules POLICY.bogeum.rate(공사 공시)와 같아야 해요(시험).
+     우대금리 합계 최대 1.0%p · 신혼과 신생아 출산은 중복 불가 · 사회적 배려(한부모·장애인·다문화)는 최대 2개 · 생애최초는 우대금리가 아니라 한도(4.2억)만 */
+  const BOGEUM_X = {
+    src: 'bogeumDisc', pub: '2026-11-09', checked: '2026-12-10',
+    byTerm: { 10: 5.00, 15: 5.10, 20: 5.15, 30: 5.20, 40: 5.25, 50: 5.30 },
+    termAge: { 40: { age: 40, newly: 50 }, 50: { age: 35, newly: 40 } },
+    pref: { max: 1.0, newly: { v: 0.3, income: 7000, t: '신혼가구' }, baby: { v: 0.2, income: 7000, t: '신생아 출산 가구' }, kids2: { v: 0.5, income: 10000, t: '다자녀(2자녀)' }, kids3: { v: 0.7, income: 10000, t: '다자녀(3자녀 이상)' },
+      youngLow: { v: 0.1, income: 7000, age: 40, t: '저소득 청년(만 40세 미만)' }, social: { v: 0.7, income: 7000, max: 2, t: '한부모·장애인·다문화 가구' } }
+  };
+
   /* ---------- 공식 확인이 안 됐거나 부인된 소문 ---------- re 에 걸리면 비서가 '공식 확인 상태'를 먼저 밝혀요 */
   const RUMORS = [
     { id: 'r1020', status: 'denied',
@@ -163,6 +175,7 @@
     out.push({ id: 'hfRate', kind: 'page', url: L.SRC.hfRate.url });
     out.push({ id: 'hfDidim', kind: 'page', url: L.SRC.hfDidim.url });
     out.push({ id: 'nhufBaby', kind: 'page', url: L.SRC.nhufBaby.url });
+    out.push({ id: 'bogeumDisc', kind: 'page', url: SRC2.bogeumDisc.url });   // 공사 누리집이 안 열릴 때 같은 상품 공시로 숫자 변화 감시
     Object.keys(L.SRC).filter(k => !/^hf|^nhuf/.test(k)).forEach(k => out.push({ id: k, kind: 'alive', url: L.SRC[k].url }));
     return out;
   }
@@ -179,7 +192,7 @@
     return out;
   }
 
-  const API = { ASOF, SRC2, src, items, find, byId, RUMORS, rumorOf, claimLevel, watch, audit, man };
+  const API = { ASOF, SRC2, BOGEUM_X, src, items, find, byId, RUMORS, rumorOf, claimLevel, watch, audit, man };
   root.JDJ_PKB = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

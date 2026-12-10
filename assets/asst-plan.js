@@ -66,6 +66,7 @@
       if (hit.length === 1) o.rtype = hit[0][0]; }   // 두 유형 이상을 말하면 비교 질문 — 하나로 정하지 않음
     { const r = /금리\s*(는|가|를)?\s*(\d+(\.\d+)?)\s*%/.exec(t) || /(\d+(\.\d+)?)\s*%\s*(금리|이자)/.exec(t); if (r) { const v = parseFloat(r[2] && !isNaN(parseFloat(r[2])) ? r[2] : r[1]); if (v > 0 && v < 20) { o.rate = v; o.rateSrc = '말씀하신 금리'; } } }
     { const r = /(\d+)\s*년\s*(만기|으로|짜리)/.exec(t); if (r && +r[1] >= 10 && +r[1] <= 50) o.term = +r[1]; }
+    { const r = /(?:만\s*)?(\d{2})\s*(살|세)(?!\s*(이상|넘|미만))/.exec(t); if (r && +r[1] >= 19 && +r[1] <= 80) o.age = +r[1]; }   // 보금자리론 40·50년 만기·저소득 청년 우대(만 나이)
     if (x.region && x.region.code) { o.code = x.region.code; o.rname = x.region.name; }
     /* 임대차 */
     if (x.deal === 'wolse' || /월세/.test(f)) o.lkind = 'wolse'; else if (/전세/.test(f)) o.lkind = 'jeonse';
@@ -90,7 +91,7 @@
     if (!S) return false;
     const s = String(t || '').trim(); if (!s || s.length > 45) return false;
     const c = readCond(s);
-    if (/(이면|라면|면\?|면요|면$|하면|경우|로\s*바꾸|으로\s*바꾸|기준으로|로\s*하면|이라면|면\s*어때|는\?|은\?|이면요)/.test(s) && (hasMoney(c) || has(c, ['own', 'newly', 'dual', 'kids', 'baby', 'rtype', 'rate', 'term', 'code', 'single'])) && !RX.flow.test(s) && !RX.jwhy.test(s)) return true;
+    if (/(이면|라면|면\?|면요|면$|하면|경우|로\s*바꾸|으로\s*바꾸|기준으로|로\s*하면|이라면|면\s*어때|는\?|은\?|이면요|이야|예요|이에요)/.test(s) && (hasMoney(c) || has(c, ['own', 'newly', 'dual', 'kids', 'baby', 'rtype', 'rate', 'term', 'code', 'single', 'age'])) && !RX.flow.test(s) && !RX.jwhy.test(s)) return true;
     if (/^(맞벌이|신혼|미혼|생애\s*최초|무주택|주기형|혼합형|변동|고정|1주택)/.test(s) && s.length <= 20) return true;
     if (/(단지|아파트|어디)\s*(찾아|보여|추천|알려)/.test(s) && S.kind === 'plan') return false;
     return false;
@@ -162,7 +163,7 @@
     const asked = +h.price > 0;
     const head = asked ? `${won(at.P)} 집이면 ${J(b.name, '으로', '로')} 최대 ${won(b.L)}을 빌릴 수 있어요` : `${J(condLine(H).split(' · ').slice(0, 3).join(' · '), '이면', '면')} 최대 약 ${won(top.maxP)} 집까지 볼 수 있어요`;
     const ex = asked
-      ? `필요한 현금은 취득세·중개보수·이사 비용까지 ${won(b.need)}${b.need > H.cash ? ` — 가진 현금보다 ${won(b.need - H.cash)} 모자라요` : ` — 가진 현금 안이에요`}. 한 달 원리금은 약 ${wonM(b.pay)}(${b.rate}%, ${b.term}년)이에요.`
+      ? `필요한 현금은 취득세·중개보수·이사 비용까지 ${won(b.need)}${b.need > H.cash ? ` — 가진 현금보다 ${won(b.need - H.cash)} 모자라요` : ` — 가진 현금 안이에요`}. 한 달 원리금은 약 ${wonM(b.pay)}(${b.rate}%, ${b.term}년)이에요.${b.id === 'bogeum' ? ` 금리: ${b.rateSrc}.${b.termWhy ? ' ' + b.termWhy + '.' : ''}` : ''}`
       : `가장 크게 나오는 길은 ${top.name}(대출 ${won(top.at.L)}, 한 달 약 ${wonM(top.at.pay)})이에요. 같은 현금이라도 어떤 대출을 쓰느냐에 따라 살 수 있는 집값이 달라져요.`;
     const msgs = [{ card: { head, ex, nums: [{ k: asked ? '집값' : '최대 집값', v: won(at.P) }, { k: '대출', v: won(b.L), s: b.name }, { k: '한 달 원리금', v: wonM(b.pay), s: `${b.rate}% · ${b.term}년` }, { k: '필요한 현금', v: won(b.need), s: '취득세·중개보수·이사 포함' }],
       ex2: rows.slice(0, 4), asOf: basisLine(H) }, links: [{ t: '내 집 마련 플래너에서 자세히', href: planHref(H) }].concat(srcLinks(b.src || ['fsc251015'])), sid: 'plan', pl: { kind: 'plan', h: hIn(H), at: Date.now() } }];
@@ -181,7 +182,7 @@
     return msgs;
   }
   const whyShort = w => /출산/.test(w || '') ? '2년 안 출산·입양 가구만' : /소득/.test(w || '') ? String(w).replace('부부 합산 연소득', '소득').replace(/ 이하$/, ' 이하만') : /무주택|주택/.test(w || '') ? '무주택만' : /㎡/.test(w || '') ? String(w) : short(w || '', 20);
-  const hIn = H => { const o = {}; ['cash', 'income', 'debt', 'own', 'ownSaid', 'newly', 'kids', 'baby', 'dual', 'code', 'rname', 'rate', 'rateSrc', 'term', 'price', 'rtype', 'selfIncome', 'single'].forEach(k => { if (H[k] != null && H[k] !== '' && H[k] !== 0) o[k] = H[k]; }); delete o.g; return o; };
+  const hIn = H => { const o = {}; ['cash', 'income', 'debt', 'own', 'ownSaid', 'age', 'newly', 'kids', 'baby', 'dual', 'code', 'rname', 'rate', 'rateSrc', 'price', 'rtype', 'selfIncome', 'single'].forEach(k => { if (H[k] != null && H[k] !== '' && H[k] !== 0) o[k] = H[k]; }); delete o.g; if (H.termSet) o.term = H.termAsked || H.term; return o; };
 
   function rtypeMsgs(h, hasCond) {
     const P = PL(), K = KB(), st = K.byId('stress');
@@ -379,7 +380,7 @@
     const a = [];
     if (c.cash > 0) a.push(`현금 ${won(c.cash)}`); if (c.income > 0) a.push(`연 소득 ${won(c.income)}`); if (c.price > 0) a.push(`집값 ${won(c.price)}`);
     if (c.own) a.push(OWN[c.own]); if (c.newly) a.push('신혼'); if (c.dual) a.push('맞벌이'); if (c.single) a.push('1인 가구'); if (c.kids) a.push(`자녀 ${c.kids}명`); if (c.baby) a.push('2년 안 출산');
-    if (c.rtype) a.push(PL().RT_NAME[c.rtype]); if (c.rate > 0) a.push(`금리 ${c.rate}%`); if (c.term) a.push(`${c.term}년`); if (c.rname) a.push(c.rname);
+    if (c.age) a.push(`만 ${c.age}세`); if (c.rtype) a.push(PL().RT_NAME[c.rtype]); if (c.rate > 0) a.push(`금리 ${c.rate}%`); if (c.term) a.push(`${c.term}년`); if (c.rname) a.push(c.rname);
     return a.join(' · ') || '조건';
   }
 

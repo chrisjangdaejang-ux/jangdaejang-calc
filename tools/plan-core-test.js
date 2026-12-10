@@ -19,6 +19,12 @@ console.log('① 네 가구');
   check('1: 월 원리금 180~240만(기사: 190만 원대 — 공사 금리 5.4% 30년 기준이라 조금 높음)', inR(b.pay, 180, 240), Math.round(b.pay));
   const x = r.bounds.find(z => z.b === 60000);
   check('1: 6억 경계선 — 넘으면 은행 주담대로 바뀌고 현금 더 필요', x && x.below.id === 'bogeum' && x.above.id === 'bank' && x.dNeed > 5000, x && x.dNeed);
+  const b32 = P.plan(Object.assign({}, h, { age: 32 })).at.best;
+  check('1: 만 32세면 보금자리론 50년 만기 + 저소득 청년 우대 0.1%p', b32.term === 50 && b32.pref && b32.pref.v === 0.1, `${b32.term} ${b32.pref && b32.pref.v}`);
+  check('1: 만 32세 월 원리금 190~199만(기사: 190만 원대)', inR(b32.pay, 190, 199), Math.round(b32.pay));
+  const b37 = P.plan(Object.assign({}, h, { age: 37 })).at.best;
+  check('1: 만 37세면 40년(50년은 만 35세 미만)', b37.term === 40, b37.term);
+  check('1: 나이를 모르면 30년 + 나이 묻는 안내', b.term === 30 && /나이를 알려/.test(b.termWhy), b.term);
   const r59 = P.plan(Object.assign({}, h, { price: 63000 }));
   check('1: 59㎡(6억 3천)은 보금자리론 안 됨', r59.at.policy.find(p => p.id === 'bogeum').ok === false);
 }
@@ -48,6 +54,18 @@ console.log('① 네 가구');
   check('4: 전월세 전환율 상한 = 기준금리 + 2%p', Ls.conv === 5.25);
 }
 
+console.log('①-2 보금자리론 우대금리(공식 항목·최대 1.0%p)');
+{ const K = require('../assets/policy-kb.js'), X = K.BOGEUM_X;
+  check('만기별 금리 30년 = 규칙 파일 공사 공시 금리(5.20%)', X.byTerm[30] === R.POLICY.bogeum.rate.v, X.byTerm[30]);
+  check('만기 길수록 금리 같거나 높음', [10, 15, 20, 30, 40, 50].every((t, i, a) => i === 0 || X.byTerm[t] >= X.byTerm[a[i - 1]]));
+  const pf = o => P.bogeumPref(P.norm(Object.assign({ income: 6000 }, o))).v;
+  check('신혼 0.3 + 2자녀 0.5 = 0.8%p', pf({ newly: 1, kids: 2 }) === 0.8, pf({ newly: 1, kids: 2 }));
+  check('신혼과 신생아는 중복 안 됨(큰 쪽 0.3%p)', pf({ newly: 1, baby: 1 }) === 0.3, pf({ newly: 1, baby: 1 }));
+  check('합계 최대 1.0%p(신혼 0.3 + 3자녀 0.7 + 저소득 청년 0.1)', pf({ newly: 1, kids: 3, age: 30 }) === 1.0, pf({ newly: 1, kids: 3, age: 30 }));
+  check('생애최초는 우대금리 없음(한도만)', pf({ own: 'first' }) === 0);
+  check('소득 7,000만 넘으면 신혼 우대 없음', P.bogeumPref(P.norm({ income: 8000, newly: 1 })).v === 0);
+  check('신혼은 50년 만기 나이 기준 만 40세 미만', P.bogeumTerm(P.norm({ age: 38, newly: 1 })).term === 50 && P.bogeumTerm(P.norm({ age: 38 })).term === 40);
+}
 console.log('② 같은 함수');
 { const h = P.norm({ cash: 30000, income: 8000, own: 'none', g: 'reg', rate: 4.2 });
   for (const P0 of [50000, 90000, 150000, 160000, 260000]) {

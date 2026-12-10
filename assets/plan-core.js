@@ -34,6 +34,8 @@
     h.kids = Math.max(0, +h.kids || 0);
     h.g = h.g || (h.code ? R.groupOf(String(h.code)) : 'reg');
     h.rate = isFinite(+h.rate) && +h.rate > 0 ? +h.rate : DEF_RATE; h.rateAssumed = !h.rateSrc;
+    h.termSet = +h.term > 0; h.age = +h.age > 0 ? +h.age : 0;
+    h.termAsked = +h.term || 0;   // 보금자리론 만기 선택용(은행 주담대는 아래 상한)
     h.term = Math.min(+h.term || 30, h.g === 'local' ? 40 : R.TERM.metroRegMax.v);
     h.rtype = RTS.indexOf(h.rtype) >= 0 ? h.rtype : 'cyc';
     return h;
@@ -50,9 +52,34 @@
   function bankMax(h, rtype) { return LC().maxPrice(ctxOf(h, rtype)); }
 
   /* ---------- ① 정책 대출(집값 P) — 상품 한도·LTV·DTI(실제 금리, 스트레스 없음) ---------- */
+  const KBX = () => { const K = root.JDJ_PKB || req('./policy-kb.js'); return K && K.BOGEUM_X; };
+  /** 보금자리론 만기: 정한 만기(h.term) → 아니면 나이(h.age, 만)로 고를 수 있는 가장 긴 만기(50·40년), 나이를 모르면 30년 */
+  function bogeumTerm(h) {
+    const X = KBX(); if (!X) return { term: 30, why: '' };
+    const ok = t => { const a = X.termAge[t]; return !a || (h.age > 0 && h.age < (h.newly ? a.newly : a.age)); };
+    if (h.termSet && X.byTerm[h.termAsked] && ok(h.termAsked)) return { term: h.termAsked, why: '' };
+    if (h.age > 0) { for (const t of [50, 40]) if (ok(t)) return { term: t, why: `만 ${h.age}세라 ${t}년 만기까지 고를 수 있어요` }; }
+    return { term: 30, why: h.age > 0 ? '' : '나이를 알려 주시면 40·50년 만기(만 40·35세 미만, 신혼은 만 50·40세 미만)로 월 상환을 줄여 계산해요' };
+  }
+  /** 보금자리론 우대금리(공식 항목만, 최대 1.0%p) — 말한 가구 조건으로만 */
+  function bogeumPref(h) {
+    const X = KBX(); if (!X) return { v: 0, items: [] };
+    const P = X.pref, inc = +h.income || 0, it = [];
+    const nb = [h.newly && inc <= P.newly.income ? P.newly : null, h.baby && inc <= P.baby.income ? P.baby : null].filter(Boolean).sort((a, b) => b.v - a.v)[0];
+    if (nb) it.push(nb);
+    if (h.kids >= 3 && inc <= P.kids3.income) it.push(P.kids3); else if (h.kids === 2 && inc <= P.kids2.income) it.push(P.kids2);
+    if (h.age > 0 && h.age < P.youngLow.age && inc <= P.youngLow.income) it.push(P.youngLow);
+    const v = Math.min(P.max, Math.round(it.reduce((a, x) => a + x.v, 0) * 100) / 100);
+    return { v, items: it.map(x => ({ t: x.t, v: x.v })) };
+  }
   function polRate(id, h) {
     const P = RL().POLICY;
-    if (id === 'bogeum') return { v: P.bogeum.rate.v + (h.g === 'reg' ? (P.bogeum.rate.regPlus || 0) : 0), src: `${P.bogeum.rate.kind} ${P.bogeum.rate.pub} 공시${h.g === 'reg' ? ` + 규제지역 ${P.bogeum.rate.regPlus}%p` : ''}`, assumed: false };
+    if (id === 'bogeum') {
+      const X = KBX(), T = bogeumTerm(h), pf = bogeumPref(h), reg = h.g === 'reg' ? (P.bogeum.rate.regPlus || 0) : 0;
+      const base = X && X.byTerm[T.term] != null ? X.byTerm[T.term] : P.bogeum.rate.v;
+      const v = Math.round((base + reg - pf.v) * 100) / 100;
+      return { v, term: T.term, termWhy: T.why, pref: pf, src: `아낌e보금자리론 ${T.term}년 ${base}%(${P.bogeum.rate.pub} 공시)${reg ? ` + 규제지역 ${reg}%p` : ''}${pf.v ? ` − 우대 ${pf.v}%p(${pf.items.map(x => x.t).join('·')})` : ''}`, assumed: false };
+    }
     if (id === 'baby') return { v: P.baby.rate.hi, src: `특례 금리 ${P.baby.rate.lo}~${P.baby.rate.hi}% 중 높은 쪽으로 보수적으로`, assumed: false, lo: P.baby.rate.lo };
     return { v: h.rate, src: '상품 금리를 집예보가 확인하지 못해 은행 금리 가정과 같게', assumed: true };
   }
@@ -60,12 +87,12 @@
     const list = LC().policyLoans({ price: P, g: h.g, own: h.own, income: h.income, selfIncome: h.selfIncome, kids: h.kids, newly: !!h.newly, baby: !!h.baby, dual: !!h.dual, small: h.small == null ? null : !!h.small });
     const c = ctxOf(h, 'fixed');
     return list.map(p => {
-      const r = polRate(p.id, h), term = 30;
+      const r = polRate(p.id, h), term = r.term || 30;
       const dtiAmt = Math.max(0, h.income * p.dti - h.debt) / 12 * LC().annuity(r.v, term);
       const L = p.ok ? Math.max(0, Math.min(p.cap, Math.floor(P * p.ltv), dtiAmt)) : 0;
       const by = !p.ok ? 'NO' : L === p.cap ? 'CAP' : L === Math.floor(P * p.ltv) ? 'LTV' : 'DTI';
       const ex = LC().extra(P, c);
-      return { id: p.id, name: p.name, org: p.org, ok: p.ok, conds: p.conds, extraCond: p.extra, cap: p.cap, ltv: p.ltv, dti: p.dti, dtiAmt, L, by, rate: r.v, rateSrc: r.src, rateAssumed: r.assumed, rateLo: r.lo,
+      return { id: p.id, name: p.name, org: p.org, ok: p.ok, conds: p.conds, extraCond: p.extra, cap: p.cap, ltv: p.ltv, dti: p.dti, dtiAmt, L, by, rate: r.v, rateSrc: r.src, rateAssumed: r.assumed, rateLo: r.lo, termWhy: r.termWhy || '', pref: r.pref || null,
         pay: LC().monthly(L, r.v, term), term, extra: ex, need: P - L + ex, src: p.src };
     });
   }
@@ -165,7 +192,7 @@
     return { h, l, capUp, renew, askOver, askNew, conv, P, buy: b ? { route: b.name, by: b.by, L: b.L, pay: b.pay, interest1, principal1: b.pay - interest1, extra: b.extra, need: b.need, short: Math.max(0, b.need - h.cash), opp } : null, plan: pl };
   }
 
-  const API = { J, DEF_RATE, RT_NAME, RT_SHORT, RT_WHEN, RTS, norm, bankAt, bankMax, policyAt, policyFit, policyMax, priceLimit, bestAt, rateTypes, boundaries, boundaryLine, plan, lease, won, wonM };
+  const API = { J, bogeumTerm, bogeumPref, DEF_RATE, RT_NAME, RT_SHORT, RT_WHEN, RTS, norm, bankAt, bankMax, policyAt, policyFit, policyMax, priceLimit, bestAt, rateTypes, boundaries, boundaryLine, plan, lease, won, wonM };
   root.JDJ_PLAN = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
