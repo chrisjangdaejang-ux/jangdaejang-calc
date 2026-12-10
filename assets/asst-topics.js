@@ -401,7 +401,7 @@
     const basis = loanNeed != null ? `전세 ${won(dep)} − 현금 ${won(s.cash)} = 전세대출 ${won(loanNeed)}` : `전세 ${won(dep)} − 월세 보증금 ${won(wdep)} = ${won(dep - wdep)}만큼 더 필요`;
     const be = (wr * 12) / gap * 100;
     const rateQ = /(이자|금리)/.test(t) && !/(현금)/.test(t);
-    return out('rent', s, { card: { head: rateQ ? `금리가 바뀌면 전세 이자는 이렇게 달라져요(월세 ${won(wr)}와 비교)` : loanNeed != null ? (loanNeed > 0 ? `전세로 가면 대출 ${won(loanNeed)}이 필요해요` : `현금 ${won(s.cash)}이면 전세 보증금을 대출 없이 낼 수 있어요`) : '금리별로 전세 이자와 월세를 나란히 보면 이래요',
+    return out('rent', s, { card: { head: rateQ ? `금리가 바뀌면 전세 이자는 이렇게 달라져요(월세 ${won(wr)}과 비교)` : loanNeed != null ? (loanNeed > 0 ? `전세로 가면 대출 ${won(loanNeed)}이 필요해요` : `현금 ${won(s.cash)}이면 전세 보증금을 대출 없이 낼 수 있어요`) : '금리별로 전세 이자와 월세를 나란히 보면 이래요',
       ex: rateQ ? `전세로 더 묶이는 ${won(gap)}에 금리를 곱해 한 달 비용으로 바꿨어요${loanNeed ? `(그중 대출 ${won(loanNeed)}은 실제 이자, 나머지는 내 돈을 묶어 못 받는 이자)` : ''}. 금리가 1%p 오를 때마다 전세 쪽이 한 달 약 ${won(Math.round(gap / 100 / 12))} 늘어요.`
         : `${basis}. 전세로 더 묶이는 ${won(gap)}의 이자(대출 이자 + 내 돈을 묶어 못 받는 이자)가 월세 ${won(wr)}보다 적으면 전세가 덜 들어요. 전세는 보증금을 돌려받지 못할 위험도 함께 봐야 해요.`,
       ex2: rateQ ? rows : [], nums: rateQ ? [] : [{ k: loanNeed != null ? '전세대출' : '더 묶이는 돈', v: won(loanNeed != null ? loanNeed : gap) }, { k: '손익이 같아지는 금리', v: `연 ${p1(be)}` }], asOf: '금리는 가정값 — 실제 금리는 은행 상담으로 확인' },
