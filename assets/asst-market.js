@@ -202,7 +202,12 @@
     const nameLeft = toks(nm.name || '').filter(w => w && !isGen(w) && usedR.indexOf(w) < 0);
     /* (가) 단지 + 전세·월세 → 그 단지 전월세(매매는 기존 단지 시세 경로) */
     if (nameLeft.length && (it.deal === 'jeonse' || it.deal === 'wolse') && (it.price || toks(t).length <= 3) && nameLeft.length <= 3 && E.findDanji) {   // '잠실엘스 전세'·'헬리오시티 전세 얼마야' — 이야기 문장('집을 처분하고 전셋집으로 옮길래')은 아님
-      const d = await E.findDanji(nameLeft.join(' ')).catch(() => null);
+      let d = await E.findDanji(nameLeft.join(' ')).catch(() => null);
+      /* 동 이름이 함께 있으면('방이동 코오롱아파트 전세') 같은 이름 단지 후보 중 그 동 단지로 — 동을 지역으로만 쓰고 지우면 후보 되묻기가 돌던 것(12/10 대량 시험) */
+      if (d && !d.code && (d.cands || []).length && usedR.length) {
+        const dn = usedR.find(w => /(동|가|리)$/.test(w)), one = dn ? d.cands.filter(c => c.dong === dn) : [];
+        if (one.length === 1) { const d2 = await E.findDanji(`${dn} ${one[0].apt}`).catch(() => null); if (d2 && d2.code) d = d2; }
+      }
       if (d && d.code) {
         const r = await danjiRent(d, it.deal, band, E);
         if (r && d.loose && d.said) r.say = `‘${d.said}’ 단지는 없어서 이름이 가장 비슷한 ‘${d.apt}’로 찾았어요. 다른 단지면 알려 주세요.`;   // 오타 이름(단지 시세 경로와 같은 안내)
@@ -210,7 +215,7 @@
       }
       if (d && d.cands && d.cands.length) {   // 이름이 같은 단지가 여럿(마포래미안푸르지오 1~4단지) → 단추로 되묻기
         const w = DEAL_KO[it.deal];
-        return { kind: 'ask_pick', ask: { t: d.fuzzy ? `‘${nameLeft.join(' ')}’ 단지는 없어서 이름이 비슷한 단지를 찾았어요. 어느 단지를 볼까요?` : `${J(nameLeft.join(' '), '이', '가')} 여러 단지예요. 어느 단지를 볼까요?`, why: WHY + '단지마다 크기·연식이 달라 전월세 시세도 달라요.', quick: d.cands.slice(0, 4).map(c => q(`${c.apt}${band ? ` ${band}㎡` : ''} ${w} 시세`, `${c.dong ? c.dong + ' ' : ''}${c.apt}`)) } };
+        return { kind: 'ask_pick', ask: { t: d.fuzzy ? `‘${nameLeft.join(' ')}’ 단지는 없어서 이름이 비슷한 단지를 찾았어요. 어느 단지를 볼까요?` : `${J(nameLeft.join(' '), '이', '가')} 여러 단지예요. 어느 단지를 볼까요?`, why: WHY + '단지마다 크기·연식이 달라 전월세 시세도 달라요.', quick: d.cands.slice(0, 4).map(c => q(`${c.dong ? c.dong + ' ' : ''}${c.apt}${band ? ` ${band}㎡` : ''} ${w} 시세`, `${c.dong ? c.dong + ' ' : ''}${c.apt}`)) } };   // 단추 글에 동 이름까지(같은 이름 단지 단추를 눌러도 다시 같은 되묻기가 돌던 것 — 12/10 대량 시험)
       }
       return null;
     }
@@ -243,8 +248,12 @@
   async function regionAnswer(R, deal, band, budget, E) {
     const codes = R.codes.slice(0, 6), w = DEAL_KO[deal], where = R.name || (E.sggName ? E.sggName(codes[0]) : '');
     const many = codes.length > 1;
+    /* 자료 파일을 하나도 못 받았으면 '거래 없음(0건)'이 아니라 '불러오지 못함'(engine #239 대량 시험 12/10 — 수집·받기 실패를 0건처럼 말하지 않기, 서버 지시문 규칙 19와 같은 원칙) */
+    const noFile = (files, k) => ({ kind: 'region_nodata', card: { head: `${where} 아파트 ${k} 자료를 지금 불러오지 못했어요`, ex: '거래가 없다는 뜻이 아니라 자료를 받지 못한 거예요. 잠시 뒤 다시 물어봐 주시거나 지도에서 확인해 주세요.', asOf: '' },
+      links: [LK.map], next: '잠시 뒤 다시 물어봐 주세요.', quick: [] });
     if (deal === 'sale') {
       const files = await Promise.all(codes.map(g => (E.loadPrice ? E.loadPrice(g) : Promise.resolve(null)).catch(() => null)));
+      if (!files.some(Boolean)) return noFile(files, '매매');
       const S = saleSummary(files.filter(Boolean), R.dong);
       const G1 = grpOfBand(band), h1 = S && G1 ? S.by.find(x => x.g === G1 && x.med) : null;
       if (!S || S.n < 3) return { kind: 'region_none', card: { head: `${where} 아파트 매매 거래가 최근 3개월에 ${S ? S.n + '건뿐이에요' : '없어요'}`, ex: '거래가 너무 적으면 중간값이 실제 시세를 대표하지 못해서 숫자를 만들지 않았어요. 지도에서 단지별 최근 거래를 직접 보거나 가까운 구로 물어봐 주세요.', asOf: SRC_S }, links: [LK.map], next: '단지 이름을 알려 주시면 그 단지 시세를 볼게요.' };
@@ -257,6 +266,7 @@
         links: [LK.map, LK.weekly], next: `${where} 전세 시세나 특정 단지도 볼까요?`, quick: [q(`${where} 아파트 전세 시세`, `${where} 전세`), q(`${where} 아파트 월세 시세`, '월세')] };
     }
     const files = await Promise.all(codes.map(g => (E.loadRent ? E.loadRent(g) : Promise.resolve(null)).catch(() => null)));
+    if (!files.some(Boolean)) return noFile(files, w);
     const S = rentSummary(files.filter(Boolean), deal, R.dong);
     if (!S || S.n < 3) return { kind: 'region_none', card: { head: `${where} 아파트 ${w} 계약이 최근 3개월에 ${S ? S.n + '건뿐이에요' : '없어요'}`, ex: '계약이 너무 적으면 중간값이 실제 수준을 대표하지 못해서 숫자를 만들지 않았어요.', asOf: SRC_R }, links: [LK.map], next: '가까운 구나 단지 이름으로 다시 물어봐 주세요.' };
     const G0 = grpOfBand(band), hi = G0 ? S.by.find(x => x.g === G0) : null;

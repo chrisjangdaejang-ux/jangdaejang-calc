@@ -183,7 +183,8 @@ const mk = (now, data) => {
   const HY = HYB.create({ gw, E });
   const out = await HY.handle('헬리오시티는 어떤 단지인지 궁금해요 살기 좋아요?', null, { ruleTop: null, turns: [] });
   const ai = out && out.msgs && out.msgs.find(m => m.hy && m.hy.kind === 'ai');
-  check('왕복 상담: 계획이 none 이면 실제 AI 도구 왕복으로 답', !!ai && out.trace.chat === 1 && out.trace.live === true && out.trace.rounds === 2, out && (out.trace || out));
+  check('왕복 상담: 계획이 none 이면 실제 AI 도구 왕복으로 답(v100 숫자 검증 재시도 1번 포함 — 3번째 요청)', !!ai && out.trace.chat === 1 && out.trace.live === true && out.trace.rounds === 3 && out.trace.fixed === 1, out && (out.trace || out));
+  { const fx = seen.find(b => b.fix); check('v100 숫자 검증: 근거 없는 숫자(5000)를 찾으면 방금 답·숫자를 붙여 한 번 다시 요청(도구 결과 항목 유지)', !!fx && fx.fix.bad.indexOf('5000') >= 0 && /5,000세대/.test(fx.fix.prev) && Array.isArray(fx.items) && fx.items.some(x => x.type === 'function_call_output'), fx && fx.fix); }
   const outs2 = (seen.find(b => b.round === 2) || { items: [] }).items.filter(x => x.type === 'function_call_output');
   check('왕복 상담: 도구 결과를 붙여 다시 보냄(단지 찾기 실행됨)', outs2.length === 2 && JSON.parse(outs2[0].output).ok === true && /헬리오시티/.test(outs2[0].output), outs2);
   check('왕복 상담: 사용자가 말하지 않은 금액(30억) 인자는 실행 안 하고 되묻게(ask_user)', JSON.parse(outs2[1].output).why === 'ask_user', outs2[1]);
@@ -193,6 +194,19 @@ const mk = (now, data) => {
   check('왕복 상담: 답에 단지 상세 화면 바로가기(#176 — assistant-tools danjiHref 와 같은 주소)', ai && ai.hy.links[0] && ai.hy.links[0].href === TL.danjiHref(JSON.parse(outs2[0].output).value) && /^mine\/\?/.test(ai.hy.links[0].href), ai && ai.hy.links);
   const html = HYB.html(ai.hy, { esc: s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), href: h => '/' + h });
   check('왕복 상담 화면: 문단·링크 단추', /class="hy-ai"/.test(html) && /href="\/mine\/\?/.test(html));
+  /* v100 숫자 검증: 재시도에서 고친 답이면 그 답 그대로(뺀 문장 없음) · 도구 없이 바로 답했으면 재시도에 첫 문장(start)을 다시 보냄 */
+  { const seen2 = []; let k2 = 0;
+    const gw2 = LLM.create({ on: true, provider: 'server', mockFallback: true, code: 'jdj-test-2026', dev, post: fakePost(b => { seen2.push(b); k2++;
+      return k2 === 1 ? { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.2, text: '취득세는 3,300만 원이에요. 보통 2,000만 원 정도예요.' } : { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.2, text: '도구로 확인한 금액만 말씀드리면, 집값을 알려 주시면 취득세를 계산해 드릴게요.' }; }) });
+    const r2 = await gw2.chat({ text: '취득세 얼마나 나와요?', turns: [], tools: TL.NAMES, today: '2026-12-05' }, async () => ({ ok: false }));
+    check('v100 숫자 검증: 도구 없이 지어낸 숫자 → 한 번 다시 요청(첫 문장 start 다시 보냄) → 고친 답 그대로', r2.ok && r2.fixed === 1 && seen2.length === 2 && seen2[1].fix && seen2[1].start && !seen2[1].items && !r2.dropped.length && /계산해 드릴게요/.test(r2.text) && r2.dropped0.length === 2, r2); }
+  /* v100 서버: 숫자 검증 재시도 요청 모양(llmFix) — 방금 답(assistant) + 고정 문장(user), 숫자만 넣음 · 도구 결과 없이도 받음 */
+  { const fxs = S.ctx.llmFix ? S.ctx.llmFix({ prev: '취득세는 2,000만 원 <b>이에요', bad: ['2000', 'x<script>'] }) : null;
+    check('v100 서버 llmFix: [assistant 방금 답, user 숫자 검증 문장] · 숫자 외 글자·꺾쇠 제거', Array.isArray(fxs) && fxs[0].role === 'assistant' && !/[<>]/.test(fxs[0].content) && fxs[1].role === 'user' && /2000/.test(fxs[1].content) && !/script/.test(fxs[1].content), fxs);
+    OAI.queue.push(textOut('집값을 알려 주시면 계산해 드릴게요.'));
+    const rf = S.post({ action: 'llm', kind: 'chat', dev, code: 'jdj-test-2026', tier: 'luna', round: 2, tools: LLM.toolDefs(TL), start: req0, fix: { prev: '취득세는 2,000만 원이에요.', bad: ['2000'] } });
+    const cf = OAI.calls[OAI.calls.length - 1];
+    check('v100 서버: 도구 결과 없는 재시도도 받음 → 입력 = 첫 문장 + 방금 답 + 숫자 검증 문장', rf.ok && rf.step === 'final' && cf.body.input.length === 3 && cf.body.input[1].role === 'assistant' && /숫자 검증/.test(cf.body.input[2].content), cf && cf.body.input); }
   /* 모의 응답일 때는 왕복 상담 안 함(지금처럼) */
   const gwM = LLM.create({ on: true, provider: 'server', mockFallback: true, code: '', dev, post: fakePost(() => ({ ok: true })) });
   const outM = await HYB.create({ gw: gwM, E }).handle('헬리오시티는 어떤 단지인지 궁금해요 살기 좋아요?', null, { ruleTop: null, turns: [] });

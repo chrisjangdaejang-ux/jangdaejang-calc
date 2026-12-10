@@ -107,6 +107,16 @@ const CARDE = (() => { try {
     loadUnits: async c => c === '11320' ? F.units : [], loadRent: async c => c === '11320' ? F.rent : null, loadBrief: async c => c === '11320' ? F.brief : null,
     findDanji: async n => /삼익세라믹/.test(n) ? { pick: { code: '11320', dong: '쌍문동', jibun: '56', apt: '삼익세라믹', sd: 's00' } } : null };
 } catch (e) { return null; } })();
+/* 규칙 상담 모듈 도구(assets/asst-rule-tools.js — 대표 12/10 10:41 '모든 자료·계산기를 AI 비서에'): 화면 guide.js toolEnv 와 같은 창구를 시험 자료로 */
+const RT = require('../../assets/asst-rule-tools.js'), ANEWS = require('../../assets/asst-news.js');
+const NEWSF = (() => { try { return JSON.parse(read('tools/fixtures/asst-news.json')); } catch (e) { return null; } })();
+const NOTF = (() => { try { return JSON.parse(read('tools/fixtures/asst-notice/notices.json')); } catch (e) { return null; } })();
+function rulesOf(today) {
+  return RT.make({ G, D, ctx, today: today || TODAY, dataAt: FX.cut, mkt: MKE, notices: async () => NOTF, rentE: RENTE,
+    life: { G, ctx, A: AC, findDanji: envOf().findDanji }, stn: STNE, hq: HQE, calcEnv: async () => envOf(),
+    newsE: NEWSF ? { today: NEWSF.today, news: async () => NEWSF.news, market: async () => NEWSF.market, loanRates: async () => NEWSF.loanRates } : null,
+    mods: { ANEWS } });
+}
 async function converse(texts, E, cardLog) {
   const CLOG = cardLog && CARDE ? cardLog.map((am, i) => ({ who: 'bot', am, id: 'p:c' + i, at: Date.now() - 60000 + i })) : null;
   const HY = HYB.create({ gw: LLM.create({ on: true, provider: 'mock' }), E, live: () => false });
@@ -122,6 +132,9 @@ async function converse(texts, E, cardLog) {
     /* ⓪-a 가리키는 말 풀기(화면 guide.js 와 같은 순서 — 맨 먼저, assets/asst-topics.js rewrite): '그거·그 집·이렇게' → 방금 대화의 대상, '아니 ○○ 말한 거야' → ○○로 바꾸기 */
     { const RW = ATOP.rewrite(t, rec.log.slice(0, -1)); if (RW) { if (RW.sw) { rec.log[rec.log.length - 1].subj = RW.subj; push(RW.say); bm({ t: RW.say }); rec.tp = null; } t = RW.t; } }
     /* ⓪-c 이어 묻는 짧은 말(assets/asst-ctx.js follow — 화면 guide.js 와 같은 조건): '그럼 전세는?'·'59는?'·'강남구는?'·'대출 얼마나 나와?' → 완전한 질문, '옆 단지랑 비교해줘' → 옆 단지 */
+    /* ⓪-p 후보 되묻기 뒤 이어 묻기(화면 guide.js 와 같은 자리): '그럼 전세는?' → 그 후보들을 전세 시세 단추로 다시 */
+    { const PF = ACTX.pickFollow ? ACTX.pickFollow(t, rec.log.slice(0, -1)) : null;
+      if (PF) { rec.routes.push('ctx_pick'); if (!rec.route) rec.route = 'ctx_pick'; push(PF.ask.t + ' ' + PF.ask.quick.map(q => q[1]).join(' · ') + ' ' + PF.ask.why); rec.asks.push('danji'); rec.askN++; rec.quick++; bm({ t: PF.ask.t, quick: PF.ask.quick }); continue; } }
     if (!rec.mkPend && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp))) {
       let FW = ACTX.follow(t, rec.log.slice(0, -1));
       if (FW && ST && !ST.done && ST.asked && ['holdtax', 'deal'].indexOf(FW.why) < 0 && !(FW.why === 'money' && /^(그럼|그러면)?\s*(취득세|세금)/.test(t))) FW = null;   // 화면과 같게 — 길잡이가 묻는 중이면 새 주제 말만
@@ -133,6 +146,16 @@ async function converse(texts, E, cardLog) {
         bm({ card: { head: S.dj.apt + ' 옆 단지' }, cx: S }); continue;
       }
       if (FW && FW.t) { rec.tools.push('ctx_' + FW.why); t = FW.t; }
+    }
+    /* ⓪-n 오늘 뉴스·금리·오늘 거래(화면 guide.js 와 같은 순서 — 이어 묻기 다음, 청약 공고·시세 질문 전): assets/asst-news.js · 자료 tools/fixtures/asst-news.json(2026-12-10 공개 news.json·brief/market.json·loan_rates.json 일부) */
+    if (NEWSF && !rec.mkPend && !(ST && !ST.done && ST.asked) && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && ANEWS.topicOf(t)) {
+      const NA = await ANEWS.answer(t, { today: NEWSF.today, news: async () => NEWSF.news, market: async () => NEWSF.market, loanRates: async () => NEWSF.loanRates }).catch(() => null);
+      if (NA && NA.card) {
+        rec.routes.push('news_' + NA.kind); if (!rec.route) rec.route = rec.routes[0]; rec.tools.push('news_' + NA.kind);
+        push(textOf({ head: NA.card.head, nums: NA.card.nums, ex: NA.card.ex }).join(' ') + (NA.card.ex2 || []).map(r => ' ' + r.join(' ')).join('')); push(NA.card.asOf || '');
+        if (!NA.none) { rec.src++; rec.asOf++; } rec.cards++; (NA.links || []).forEach(l => rec.links.push(l.href)); if (NA.next) { push(NA.next); rec.quick++; }
+        bm({ card: { head: NA.card.head } }); ST = null; rec.tp = null; continue;
+      }
     }
     /* ⓪-m 시세 질문(화면 guide.js 와 같은 순서 — 가리키는 말 풀기 다음, 조건으로 집 찾기 전): assets/asst-market.js — 단지 전월세·구/시/동 시세 요약·지역 되묻기 */
     if (MKE && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp)) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) && (!(ST && !ST.done && ST.asked) || G.ownQ(t) || rec.mkPend)) {
@@ -313,8 +336,9 @@ async function converse(texts, E, cardLog) {
           if (GUIDE_FUZZY && (!picks.length || (pr.skipped || []).length) && AC.fuzzy) {
             const fz = AC.fuzzy(GR, t);
             if (fz && fz.pick && (!picks.length || fz.pick.apt !== picks[0].apt)) { picks = [fz.pick]; push(`이름이 가장 비슷한 ‘${fz.pick.apt}’로 찾았어요. 다른 단지면 알려 주세요.`); }
-            else if (!picks.length && fz && fz.cands && fz.cands.length) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('혹시 이 단지인가요? ' + fz.cands.slice(0, 3).map(d => d.apt).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; rec.quick++; bm({ t: '혹시 이 단지인가요?' }); ST = null; fzDone = true; }
+            else if (!picks.length && fz && fz.cands && fz.cands.length) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('혹시 이 단지인가요? ' + fz.cands.slice(0, 3).map(d => d.apt).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; rec.quick++; bm({ t: '혹시 이 단지인가요?', quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + ' 시세', `${d.dong} ${d.apt}`]) }); ST = null; fzDone = true; }
           }
+          if (!fzDone && !picks.length && pr.segs) { const cs = (pr.segs.find(x => (x.cands || []).length >= 2) || {}).cands; if (cs) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('같은 이름 단지가 여러 곳이에요. 어느 단지인가요? ' + cs.slice(0, 4).map(d => `${d.dong} ${d.apt}`).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; rec.quick++; bm({ t: '같은 이름 단지가 여러 곳이에요. 어느 단지인가요?', quick: cs.slice(0, 4).map(d => ['~' + d.dong + ' ' + d.apt + ' 시세', `${d.dong} ${d.apt}`]) }); ST = null; fzDone = true; } }   // 화면 guide.js 와 같게(12/10 대량 시험)
           if (fzDone) continue;
           if (picks.length) {
             const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
@@ -413,4 +437,4 @@ if (require.main === module) {
     const out = arg('json'); if (out) fs.writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), today: TODAY, summary: S.byCat, total: S.total, rows }, null, 1));
   })();
 }
-module.exports = { runAll, converse, envOf, TODAY, D, ctx, HQ, HQE, MKE };
+module.exports = { runAll, converse, envOf, rulesOf, TODAY, D, ctx, HQ, HQE, MKE };

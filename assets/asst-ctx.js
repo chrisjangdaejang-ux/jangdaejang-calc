@@ -85,7 +85,7 @@
     let m;
     if ((m = RE_DEAL.exec(s))) {
       const d = /월세|반전세/.test(m[1]) ? 'wolse' : /전세|전셋/.test(m[1]) ? 'jeonse' : 'sale', k = DEAL_KO[d];
-      if (apt) return { t: `${apt}${dj.band ? ' ' + bandTxt(dj.band) : ''} ${k} 시세`, why: 'deal', subj: S };
+      if (apt) return { t: `${dj.dong && dj.code ? dj.dong + ' ' : ''}${apt}${dj.band ? ' ' + bandTxt(dj.band) : ''} ${k} 시세`, why: 'deal', subj: S };   // 동 이름을 붙여 같은 이름 단지(코오롱아파트 등)도 앞에서 찾은 그 단지로(12/10 대량 시험)
       if (S.rg) {
         const band = bandTxt(S.band);
         return { t: `${S.rg.n}${band ? ' ' + band : ''} 아파트 ${k} 시세`, why: 'deal', subj: S };
@@ -109,6 +109,24 @@
     if (apt && S.px > 0 && RE_LOAN.test(s) && !MONEY_IN.test(s)) return { t: `${S.gu ? S.gu + ' ' : ''}${eok(S.px)} 원 아파트 ${s.replace(/^(?:그럼|그러면)\s*/, '')}`.replace(/\s+/g, ' '), why: 'money', subj: S };   // 구 이름을 함께 — 규제지역(LTV) 판단이 집값만으로 '비규제'가 되지 않게
     if (apt && RE_HOLDTAX.test(s) && !MONEY_IN.test(s)) return { t: `${apt}${dj.band ? ' ' + bandTxt(dj.band) : ''} ${s.replace(/^(?:그럼|그러면)\s*/, '')}`, why: 'holdtax', subj: S };
     return null;
+  }
+
+  /** 후보 되묻기 뒤 이어 묻기(47 문서 10장 남은 것 — '경희궁자이 시세' → 1~4단지 후보 → '그럼 전세는?'): 바로 앞 비서 말이 단지 후보 단추면
+      그 후보들을 같은 거래·면적으로 다시 보여 주며 하나를 고르게 → { ask:{ t, quick:[[값, 글]] } } | null */
+  function pickFollow(text, log, now) {
+    const s = String(text || '').trim(); if (!s || s.length > 26) return null;
+    const t0 = now == null ? Date.now() : now, L = Array.isArray(log) ? log : [];
+    let m = null; for (let i = L.length - 1; i >= 0; i--) { const x = L[i]; if (!x || x.typing || x.gone) continue; if (x.who === 'me') continue; m = x; break; }
+    if (!m || (m.at && (t0 - m.at > HOLD || kstDay(m.at) !== kstDay(t0)))) return null;
+    const cands = (m.quick || []).filter(q => Array.isArray(q) && /^~/.test(String(q[0])) && /시세/.test(String(q[0])));
+    if (cands.length < 2 || !/(혹시 이 단지|여러 단지|어느 단지)/.test(String(m.t || ''))) return null;
+    let d = '', area = '';
+    const md = RE_DEAL.exec(s); if (md) d = /월세|반전세/.test(md[1]) ? 'wolse' : /전세|전셋/.test(md[1]) ? 'jeonse' : 'sale';
+    const mb = !md ? (RE_BAND.exec(s) || RE_BAND2.exec(s)) : null; if (mb && +mb[1] >= 10 && +mb[1] <= 300) area = /평|형/.test(mb[2] || '') ? `${+mb[1]}평` : `${+mb[1]}㎡`;
+    if (!d && !area) return null;
+    const k = d ? DEAL_KO[d] : '';
+    return { ask: { t: `${LABELS.pickHead || '어느 단지'}의 ${area ? area + ' ' : ''}${k ? k + ' ' : ''}시세를 볼까요? 아래에서 골라 주세요.`, why: '이걸 여쭤보는 이유: 이름이 같은 단지가 여러 곳이라 단지마다 시세가 달라요.',
+      quick: cands.slice(0, 4).map(q => { const lb = String(q[1] || q[0]).replace(/^~/, ''); return ['~' + `${lb} ${area ? area + ' ' : ''}${k ? k + ' ' : ''}시세`.replace(/\s+/g, ' '), lb]; }) } };
   }
 
   /* ---------- ③ 옆 단지 ---------- */
@@ -185,7 +203,7 @@
     return out.slice(0, 2);
   }
 
-  const API = { LABELS, fill, cxOf, subject, follow, nearRows, nextActs, interest, starters, eok, bandTxt };
+  const API = { LABELS, fill, cxOf, subject, follow, pickFollow, nearRows, nextActs, interest, starters, eok, bandTxt };
   if (typeof module === 'object' && module.exports) module.exports = API;
   root.JDJ_ACTX = API;
 })(typeof self !== 'undefined' ? self : this);

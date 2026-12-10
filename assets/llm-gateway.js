@@ -206,6 +206,7 @@
     if (!TL) return [];
     const ty = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액만)' } : s.type === 'int' ? { type: 'integer', minimum: s.min, maximum: s.max }
       : s.type === 'when' ? { type: 'string', description: 'YYYY 또는 YYYY-MM 또는 YYYY-MM-DD' } : s.type === 'enum' ? { type: 'string', enum: s.opts } : s.type === 'code' ? { type: 'string', description: '시·군·구 코드 5자리' }
+      : s.type === 'q' ? { type: 'string', description: '짧은 한국어 질문 한 문장(사용자가 말한 값만)' }
       : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };
     return TL.NAMES.map(n => { const T = TL.TOOLS[n], props = {}, req = [];
       Object.keys(T.args).forEach(k => { props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
@@ -316,16 +317,27 @@
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || '')]);
       const results = [], srcs = [];
-      let items = null, won = 0, tier = pick.tier, model = '';
-      for (let round = 1; round <= ROUNDS; round++) {
-        const r = await srv(round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round, tools: defs, items });
-        if (!r.ok) { if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; } return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why }); }
+      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [];
+      /* v100 숫자 검증층(대표 12/10 10:41 ② — 숫자는 집예보 계산기·자료 결과만): 최종 답에 도구 결과·사용자 글에 없는 숫자가 있으면 그 답을 거절하고
+         '이 숫자들은 근거가 없다 — 도구로 확인하거나 빼고 다시 써라'를 한 번 돌려보냄(재시도 1번). 그래도 남으면 그 문장을 빼고(numGuard), 다 빠지면 자체 경로 */
+      for (let round = 1; round <= ROUNDS + 1; round++) {
+        const body = fix ? Object.assign({ kind: 'chat', tier, round: Math.min(ROUNDS, Math.max(1, round)), tools: defs, fix }, items ? { items } : { start })
+          : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
+        fix = null;
+        const r = await srv(body);
+        if (!r.ok) { if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; } return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why, won }); }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
-          st.spent += won;
           const G = numGuard(r.text, srcs.concat(userTexts));
-          if (!G.text) return note({ ok: false, why: 'num', won });
-          return note({ ok: true, text: G.text, dropped: G.dropped, results, won, tier, model, rounds: round, pick: pick.why, live: true });
+          if (G.dropped.length && !fixed && round <= ROUNDS) {
+            fixed = 1; dropped0 = G.dropped.slice(0, 6);
+            const bad = []; G.dropped.forEach(d => (d.n || []).forEach(x => { if (bad.indexOf(x) < 0 && bad.length < 8) bad.push(String(x).replace(/[^\d.]/g, '').slice(0, 12)); }));
+            fix = { prev: String(r.text || '').slice(0, 3000), bad };
+            continue;
+          }
+          st.spent += won;
+          if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0 });
+          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results, won, tier, model, rounds: round, pick: pick.why, live: true });
         }
         items = (Array.isArray(r.items) ? r.items : []).slice();
         for (const c of (r.calls || []).slice(0, 6)) {

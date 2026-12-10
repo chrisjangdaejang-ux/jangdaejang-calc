@@ -24,7 +24,8 @@
     when: v => typeof v === 'string' && (ISO.test(v) || YM.test(v) || YY.test(v)),
     enum: (v, s) => (s.opts || []).indexOf(v) >= 0,
     code: v => typeof v === 'string' && /^\d{5}$/.test(v),
-    danji: v => !!v && typeof v === 'object' && /^\d{5}$/.test(String(v.code || '')) && typeof v.apt === 'string' && v.apt.length <= 40
+    danji: v => !!v && typeof v === 'object' && /^\d{5}$/.test(String(v.code || '')) && typeof v.apt === 'string' && v.apt.length <= 40,
+    q: v => typeof v === 'string' && v.trim().length >= 2 && v.length <= 160 && !/[<>{}]/.test(v)   // 규칙 상담 도구에 넘기는 짧은 질문 한 문장(대표 12/10 10:41 — 모든 자료·계산기 연결)
   };
   /* 도구 목록 — 이름: { t 쉬운 이름, args {이름: {type, req, …}}, run(args, E) } */
   const TOOLS = {};
@@ -335,6 +336,22 @@
       return RS.query({ topic: a.topic, code, name, sidoShort });
     } };
 
+  /* 규칙 상담 모듈 도구(대표 2026-12-10 10:41 ① '집예보가 확보한 모든 데이터와 계산 프로그램을 AI 비서에 연결', engine #239 · 47 문서 11장):
+     내 비서 규칙 경로가 쓰는 모듈(시세·청약 공고·주제 상담·생활·역·조건 찾기·제도 안내·계산기·뉴스·금리)을 짧은 질문(q) 하나로 — assets/asst-rule-tools.js 가 같은 자료 창구로 실행.
+     E.rules = make(자료 창구) 결과(또는 그것을 돌려주는 함수 — 화면은 guide.js toolEnv 로 처음 쓸 때 만듦) */
+  const RULE_KINDS = { market_lookup: 'market', presale_notice: 'notice', consult_topic: 'topic', life_info: 'life', near_station: 'station', home_search: 'home', rule_info: 'info', calc_card: 'calc', news_rates: 'news' };
+  const RTK = () => root.JDJ_RTOOLS || req('./asst-rule-tools.js');
+  Object.keys(RULE_KINDS).forEach(n => {
+    const k = RULE_KINDS[n], K = () => (RTK() && RTK().KINDS[k]) || [n, ''];   // 설명은 부를 때 읽음(화면에서 asst-rule-tools.js 가 늦게 실려도)
+    TOOLS[n] = { get t() { return K()[0]; }, get d() { return `${K()[1]} q 에는 사용자가 말한 값(금액·면적·이름·지역)만 담은 짧은 한국어 한 문장을 넣어요 — 값을 지어 넣지 않아요.`; }, rule: k,
+      args: { q: { type: 'q', req: 1 } },
+      async run(a, E) {
+        let R = E && E.rules; if (typeof R === 'function') R = await R();
+        if (!R || typeof R.run !== 'function') return { ok: false, why: 'nodata' };
+        return R.run(k, a.q);
+      } };
+  });
+
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */
@@ -379,7 +396,7 @@
     return 'mine/?' + q.join('&');
   }
 
-  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine };
+  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

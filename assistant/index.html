@@ -32,7 +32,7 @@
 <script src="../assets/config.js?v=23"></script>
 <script src="../assets/watch-core.js?v=2"></script>
 <script src="../assets/assistant-core.js?v=21"></script>
-<script src="../assets/asst-ctx.js?v=4"></script>
+<script src="../assets/asst-ctx.js?v=5"></script>
 <script src="../assets/amem.js?v=4"></script>
 <script src="../assets/asst-push.js?v=3"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
@@ -62,15 +62,18 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=41"></script>
-<script src="../assets/guide.js?v=68"></script>
-<script src="../assets/llm-gateway.js?v=10"></script>
+<script src="../assets/guide.js?v=69"></script>
+<script src="../assets/llm-gateway.js?v=11"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
-<script src="../assets/assistant-tools.js?v=10"></script>
+<script src="../assets/asst-rule-tools.js?v=1"></script>
+<script src="../assets/assistant-tools.js?v=11"></script>
 <script src="../assets/assistant-future.js?v=5"></script>
-<script src="../assets/assistant-hybrid.js?v=15"></script>
+<script src="../assets/assistant-hybrid.js?v=16"></script>
+<script src="../assets/asst-consent.js?v=1"></script>
+<script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=4"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
@@ -347,7 +350,12 @@ html body.gchat-on .jtab{display:flex!important}
         <p class="llmtx">대표가 정한 시험 코드를 이 기기에 한 번 넣으면 실제 AI(GPT-6 Luna·GPT-6.2 Sol)로 답해요. 코드는 이 기기에만 저장돼요.</p>
         <div class="row"><input id="llmCode" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" placeholder="시험 코드" aria-label="AI 시험 코드"><button type="button" class="mbtn p" id="llmSave">저장</button><button type="button" class="mbtn" id="llmDel">지우기</button></div>
         <p class="smsg" id="llmMsg" role="status"></p>
+        <!-- 실제 AI 표본 시험(대표 12/10 10:41 ⑤ — 기존 승인 범위: 이 기기·시험 코드·서버 예산 안). 시작 전에 예상 비용을 보여 주고 한 번 실행 상한 3,000원 -->
+        <div class="row" id="evRow" hidden><button type="button" class="mbtn p" id="evGo">표본 시험 시작</button><span class="llmtx" id="evEst"></span></div>
+        <p class="smsg" id="evMsg" role="status"></p>
       </section>
+      <!-- 개인정보 선택 동의·내 정보 관리(assets/asst-consent.js — 대표 12/10 10:41 ④). config CONSENT_UI=false 동안 미리 보기 기기에서만 보여요 -->
+      <section class="mem" id="csBox" hidden aria-label="AI 상담·알림 선택 동의"></section>
       <div class="tools" role="group" aria-label="설정 열기">
         <button type="button" data-pan="tasks" aria-expanded="false" aria-controls="tasks" id="tkBtn">맡긴 일</button>
         <button type="button" data-pan="plans" aria-expanded="false" aria-controls="plans">내 일정</button>
@@ -631,9 +639,13 @@ html body.gchat-on .jtab{display:flex!important}
     /* v86 실제 AI(OpenAI) 내부 시험 — 키는 서버(Apps Script)에만. 이 기기는 시험 코드·익명 기기 번호만 보내요. 키·코드가 없으면 지금처럼 모의 응답 */
     var LLM_KEY = 'jdj_llm_code', LLM_DEV = 'jdj_llm_dev';
     var llmDev = HYLIVE || HYPUB ? st.get(LLM_DEV) : ''; if ((HYLIVE || HYPUB) && !/^[a-z0-9]{12,40}$/.test(String(llmDev || ''))) { llmDev = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 24); st.set(LLM_DEV, llmDev); }
-    var llmPost = function (body) { if (!HYLIVE && !HYPUB) return Promise.resolve({ ok: false, why: 'nocode' }); var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!api) return Promise.resolve({ ok: false, why: 'fail' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
+    var CONS = window.JDJ_CONSENT || null;
+    /* 선택 동의(대표 12/10 10:41 ④): CONSENT_UI 를 켠 뒤에는 '실제 AI 상담'에 동의한 기기만 문장을 서버(→ OpenAI)로 보냄. 끈 동안(지금)은 기존 승인 범위(미리 보기 시험 코드 기기)만 */
+    var llmPost = function (body) { if (!HYLIVE && !HYPUB) return Promise.resolve({ ok: false, why: 'nocode' }); if (body && body.action === 'llm' && CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE)) return Promise.resolve({ ok: false, why: 'nocode' }); var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!api) return Promise.resolve({ ok: false, why: 'fail' }); return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
     HYGW = LLMG.create({ on: true, provider: HYLIVE || HYPUB ? 'server' : 'mock', key: '', approved: false, pub: HYPUB,
       mockFallback: true, post: llmPost, code: HYLIVE ? st.get(LLM_KEY) || '' : '', dev: llmDev });
+    /* 규칙 상담 모듈 도구(assets/asst-rule-tools.js — 대표 12/10 10:41 ①): 실제 AI 가 시세·청약 공고·계산기·뉴스 등을 규칙 경로와 같은 자료·계산으로 부름(guide.js toolEnv, 처음 쓸 때 한 번 만듦) */
+    HYE.rules = function () { return G && G.toolEnv ? G.toolEnv() : null; };
     HY = HYB.create({ gw: HYGW, E: HYE });
     /* 운영자 표시: 설정 안 'AI 시험 연결' 칸 — 실제 AI 연결됨 / 시험 응답 */
     var llmShow = function (live, why) {
@@ -661,6 +673,35 @@ html body.gchat-on .jtab{display:flex!important}
       $('llmCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('llmCode').blur(); setTimeout(llmSaveNow, 60); } });
       $('llmDel').addEventListener('click', function () { st.set(LLM_KEY, null); llmCheck(); $('llmMsg').textContent = '이 기기에서 시험 코드를 지웠어요.'; });
       llmCheck();
+      /* 실제 AI 표본 시험(assets/asst-llm-eval.js — 대표 12/10 10:41 ③·⑤): 이 기기(시험 코드)에서만. 시작 전 예상 비용, 한 번 상한 3,000원, 결과는 숫자만 서버(llmEval)에 */
+      var EV = window.JDJ_LLMEVAL, evSet = null;
+      if (EV && $('evRow')) {
+        $('evRow').hidden = false;
+        J(SITE + 'assistant/llm-sample.json').then(function (S) { evSet = S; if (S) { var e = EV.estimate(S); $('evEst').textContent = '표본 ' + e.n + '개 · 예상 약 ' + e.won.toLocaleString('ko-KR') + '원(한 번 상한 3,000원)'; } });
+        $('evGo').addEventListener('click', function () {
+          if (!evSet || !HY) { $('evMsg').textContent = '표본을 아직 못 받았어요. 잠시 뒤 다시 눌러 주세요.'; return; }
+          if (!HYGW.state.srvLive) { $('evMsg').textContent = '‘실제 AI 연결됨’일 때만 시작할 수 있어요. 시험 코드를 먼저 저장해 주세요.'; return; }
+          var e = EV.estimate(evSet);
+          if (!window.confirm('실제 AI 로 표본 ' + e.n + '개를 차례로 물어봐요. 예상 비용 약 ' + e.won.toLocaleString('ko-KR') + '원(한 번 상한 3,000원, 서버 시험 예산 안). 시작할까요?')) return;
+          $('evGo').disabled = true; $('evMsg').textContent = '시작했어요. 이 화면을 열어 둔 채로 기다려 주세요.';
+          EV.run(evSet, { maxWon: 3000,
+            ask: function (t, turns) { return HY.handle(t, null, { first: 1, live: true, turns: turns }).then(function (r) { var tr = (r && r.trace) || {}, m = r && r.msgs && r.msgs[0]; return { live: !!(r && r.msgs && tr.live), text: m && m.hy ? String(m.hy.t || '') : '', tools: tr.tools || [], won: tr.won || 0, fixed: tr.fixed || 0, dropped: (tr.dropped || []).length, dropped0: (tr.dropped0 || []).length, model: tr.model || '', why: (r && r.fallback) || '' }; }); },
+            onStep: function (i, n, row) { $('evMsg').textContent = i + '/' + n + ' 진행 중 · 방금 ' + (row.ok ? '통과' : '실패') + ' · ' + (row.ms / 1000).toFixed(1) + '초'; } })
+          .then(function (R) {
+            var m = R.sum;
+            $('evMsg').textContent = '끝났어요: ' + m.n + '개 중 통과 ' + m.ok + '(' + m.rate + '%) · 실제 AI 답 ' + m.live + ' · 숫자 검증이 잡은 답 ' + m.numCaught + ' · 3초 안 ' + m.in3s + '% · 비용 약 ' + m.won.toLocaleString('ko-KR') + '원' + (m.stop ? ' · 상한에서 멈춤' : '');
+            return llmPost({ action: 'llmEval', code: st.get(LLM_KEY) || '', dev: llmDev, rep: EV.report(R.sum, R.rows, { at: TODAY, set: 'v1' }) });
+          }).catch(function () { $('evMsg').textContent = '시험이 중간에 멈췄어요. 잠시 뒤 다시 눌러 주세요.'; }).then(function () { $('evGo').disabled = false; });
+        });
+      }
+    }
+    /* 개인정보 선택 동의·내 정보 관리(assets/asst-consent.js — 대표 12/10 10:41 ④): CONSENT_UI 를 켜기 전에는 미리 보기 기기에서만(문구 확인용) */
+    if (CONS && $('csBox') && (CFG.CONSENT_UI === true || preview())) {
+      $('csBox').hidden = false;
+      CONS.mount($('csBox'), { ls: LSO, privacyHref: SITE + 'privacy/', keys: { thread: (TH && TH.KEY) || 'jdj_asst_thread' }, confirm: function (m) { return window.confirm(m); },
+        fx: { pushUnsub: function () { try { if (PUSH && PUSH.unsubscribe) PUSH.unsubscribe(); } catch (e) {} },
+          fbClearText: function () { try { var q = JSON.parse(LSO.getItem('jdj_asst_fbq') || '[]'); if (Array.isArray(q)) { q.forEach(function (x) { if (x && typeof x === 'object') delete x.t; }); LSO.setItem('jdj_asst_fbq', JSON.stringify(q)); } } catch (e) {} } },
+        onChange: function (k) { if (k === 'wipe') setTimeout(function () { location.reload(); }, 900); } });
     }
   }
   function hyIx() { return HYIX || (HYIX = J(RAW + 'index.json').then(function (ix) { if (!ix) { HYIX = null; return null; } HYE.months = ix.months || []; HYE.dataAt = ix.updated || ''; HYE.sggName = function (c) { return ((ix.sgg || {})[c] || {}).name || ''; }; HYE.sggList = Object.keys(ix.sgg || {}).map(function (c) { var g = ix.sgg[c], sd = (ix.sido || []).filter(function (x) { return x.name === g.sido; })[0] || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; }); HYE.sidoList = (ix.sido || []).map(function (x) { return { name: x.name, short: x.short, id: x.id }; }); return ix; })); }
@@ -867,6 +908,8 @@ html body.gchat-on .jtab{display:flex!important}
   /* 첫인사(일반 공개 2026-12-09 — 누구에게나 같은 인사, 호칭·대표 전용 문구 없음) + 시작 질문 단추 4개. 첫인사 아래 작은 글씨 두 줄은 render 가 붙여요(GREET_NOTE) */
   var CHAT = G && G.mountChat($('chat'), {
     hybrid: HY ? hybrid : null,
+    /* 실제 AI 먼저(대표 12/10 10:41 ②): 실제 AI 가 연결돼 있을 때만(미리 보기 시험 코드 기기 — 일반 공개는 LLM_PUBLIC·동의 뒤). 아니면 지금처럼 규칙 경로 먼저 */
+    llmFirst: HY ? function () { return !!(HY.live && HY.live()) && (HYLIVE || HYPUB) && !(CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE)); } : null,
     ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
     force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: '부동산, 무엇이든 물어보세요', scroll: scrollHook,
     greet: GREET,

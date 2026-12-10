@@ -459,6 +459,17 @@
       else if (sp.type === 'when') ok = grounded('acq', v, texts);
       else if (name === 'chungyak' && k === 'married') ok = /^(n|no|미혼)$/i.test(String(v)) ? /(미혼|싱글|결혼안|혼인안|안했|결혼전)/.test(flatOf(texts.join(' '))) : grounded('acq', v, texts);   // 혼인신고일 또는 미혼(문장에 있을 때만)
       else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
+      else if (sp.type === 'q') {   // 규칙 상담 도구의 짧은 질문(대표 12/10 10:41): 그 안의 금액은 사용자 글·앞 도구 결과 금액에 있는 것만, 그 밖 숫자는 사용자 글·앞 결과·'한 명' 같은 말에 있는 것만(언어모델이 조건을 지어 넣지 않게)
+        const G0 = GC(), all = texts.join(' '), allN = all.replace(/(\d),(?=\d{3})/g, '$1');
+        const userMoney = new Set((G0 && G0.moneys ? G0.moneys(all) : []).map(x => +x.v));
+        const priorMoney = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).replace(/(\d),(?=\d{3})/g, '$1').match(/\d{4,}/g) || []).forEach(d => priorMoney.add(+d)));
+        prior.forEach(p => { const js = JSON.stringify(p.r && p.r.value || {}); (G0 && G0.moneys ? G0.moneys(js) : []).forEach(x => priorMoney.add(+x.v)); });
+        const KN = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6 }, said = new Set(); (all.match(/(한|두|세|네|다섯|여섯)\s*(명|채|개|분|번|가구|세대|자녀|아이|살)/g) || []).forEach(w => said.add(KN[/^(다섯|여섯|한|두|세|네)/.exec(w)[1]]));   // '자녀 한 명' → 1
+        const qm = G0 && G0.moneys ? G0.moneys(String(v)) : [], qv = String(v);
+        let rest = qv; qm.forEach(x => { rest = rest.replace(x.s, ' '); });
+        const moneyOk = qm.every(x => userMoney.has(+x.v) || priorMoney.has(+x.v));
+        ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d));
+      }
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
       else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || (k === 'area' && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
       if (ok) out[k] = v; else miss.push(k);
@@ -476,7 +487,8 @@
     const slug = String(d.apt).replace(/[^0-9A-Za-z가-힣]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'apt';
     return `apt/${d.code}/${id}-${slug}/`;
   }
-  const TOOL_LINK = { future_plans: ['지도에서 개발·교통 예정 보기', 'map/'], transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], reg_check: ['지도에서 보기', 'map/'] };
+  const TOOL_LINK = { future_plans: ['지도에서 개발·교통 예정 보기', 'map/'], transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], reg_check: ['지도에서 보기', 'map/'],
+    market_lookup: ['지역 시세 보기', 'map/'], presale_notice: ['청약 공고 보기', 'chungyak/'], consult_topic: ['고민 해결 길잡이', 'solve/'], home_search: ['지도에서 조건으로 찾기', 'map/'], calc_card: ['계산기 열기', 'solve/'], news_rates: ['오늘 브리핑 보기', 'brief/'] };
   /** 답에 붙일 기존 화면 링크(#176): 단지 상세 → 계산기·청약·지도 */
   async function linksOf(results) {
     const L = [], seen = {};
@@ -484,6 +496,7 @@
     const T = TL();
     for (const x of results) if (x.tool === 'danji_find' && x.r && x.r.ok) put(`${x.r.value.apt} 단지 정보 보기(시세·실거래·점수)`, T.danjiHref ? T.danjiHref(x.r.value) : await aptPageHref(x.r.value));
     for (const x of results) if (x.tool === 'future_plans' && x.r && x.r.ok) (x.r.value.alts || []).forEach(a => put(`${a.top.apt}(${a.station}) 단지 정보`, a.href));
+    for (const x of results) if (x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.links)) x.r.value.links.forEach(l => { if (l && l.href && !/^javascript:/i.test(l.href)) put(l.t, l.href); });   // 규칙 상담 도구 카드의 화면 링크(같은 단지·지역 상세)
     for (const x of results) if (x.r && x.r.ok && TOOL_LINK[x.tool]) put(TOOL_LINK[x.tool][0], TOOL_LINK[x.tool][1]);
     if (!L.length) put('지도에서 찾아보기', 'map/');
     return L;
@@ -491,7 +504,8 @@
   /* 자기 말 부정(대표 12/8 07:54 '제가 앞서 …고 알려드렸다면, 그 표현은 정정할게요') — 대화 기록에 비서가 보낸 카드가 있으면 이런 문장은 빼요 */
   const SELF_DENY = /(알려\s*드렸다면|말씀\s*드렸다면|안내\s*드렸다면|말했다면|그렇게\s*말씀드렸다면|표현은\s*정정)/;
   function noSelfDeny(text) { return String(text || '').split('\n').map(l => l.split(/(?<=[.!?요][*"”’]*) +/).filter(x => !SELF_DENY.test(x)).join(' ').replace(/\*\*\s*\*\*/g, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
-  const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', trade_volume: '거래량 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중' };
+  const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', trade_volume: '거래량 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중',
+    market_lookup: '시세 자료 확인 중', presale_notice: '청약 공고 확인 중', consult_topic: '상담 계산 중', life_info: '생활 정보 확인 중', near_station: '가까운 역 찾는 중', home_search: '조건에 맞는 집 찾는 중', rule_info: '제도 안내 찾는 중', calc_card: '집예보 계산기로 계산 중', news_rates: '뉴스·금리 확인 중' };
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(card), prior = [];
@@ -511,7 +525,7 @@
     if (!r || !r.ok) return { fallback: (r && r.why) || 'chat' };
     const rs = r.results.map(x => x.r);
     const msg = { who: 'bot', hy: { kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) } };
-    return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, tools: r.results.map(x => x.tool), pick: r.pick } };
+    return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick } };
   }
 
   /* ---------- 전체 ---------- */
@@ -551,6 +565,11 @@
         if (c) { H.dj = Object.assign({}, c, { said: c.apt }); H.cands = null; }
         else { H.dname = T.danjiText(t, E.A).name || t; H.dj = null; H.texts = (H.texts || []).concat([t]).slice(-8); }
       } else {
+      /* 실제 AI 먼저(대표 12/10 10:41 ② — guide.js 가 규칙 경로보다 먼저 부름): 이어지는 계획 상담(갈아타기·대출·종부세 칸 채우기)이 아니면 계획 단계 없이 바로 도구 왕복 상담(호출 1번 줄임 — 비용·속도) */
+      if (info.first && info.live && !(live && (hst.need || []).length && !askOff(t, hst)) && gw.chat) {
+        const C = await chatAnswer(gw, E, t, info, hst);
+        return C.msgs ? C : { fallback: 'chat:' + C.fallback };
+      }
       const pending = live && !((hst.need || []).length && askOff(t, hst)) ? { goal: hst.goal, need: hst.need || [], known: Object.keys(hst.slots || {}) } : null;
       P = await gw.plan({ text: t, turns: info.turns || [], pending, tools: T.NAMES, today: E.today, hq: info.hq || '' });   // hq: 조건으로 집 찾기 대화의 지금 조건 한 줄(engine #168 — 추가 조건을 잊지 않게)
       if (!P || !P.ok) return { fallback: (P && P.why) || 'fail' };

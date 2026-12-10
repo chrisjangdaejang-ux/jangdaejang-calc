@@ -85,6 +85,9 @@
      켜는 날: 개인정보처리방침에 AI 처리 위탁·국외 이전(OpenAI) 항목 공개(대표 승인) 뒤 서버 스크립트 속성 LLM_PUBLIC=1(v98) + 이 값 true.
      서버가 강제하는 한도(v98, 대표 2026-12-09 10:44): 예산 스크립트 속성 LLM_BUDGET_KRW(기본 50,000원)의 80%·90%에서는 대표에게 메일만(계속 실제 AI),
      100%에 닿을 때만 일반 방문자 기본 답 + 즉시 메일 + 화면 '지금은 기본 답으로 안내해요'. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회)·하루 전체 LLM_PUB_DAY_N(5,000회).
+   CONSENT_UI: 내 비서 '실제 AI 상담·휴대폰 알림·피드백 질문 글' 선택 동의 카드와 내 정보 보기·전부 지우기(assets/asst-consent.js — 대표 2026-12-10 10:41 ④).
+     false 면 일반 방문자에게 안 보이고 미리 보기 기기 설정 안에서만 보여요(문구 확인용). 켜는 순서는 engine 47 문서 15장: 변호사 회신 반영 → 처리방침 PR #62 머지·시행 →
+     이 값 true(동의 카드 공개 + 실제 AI 는 동의한 기기만) → 그다음 LLM_PUBLIC. 되돌리기: false.
    ASSISTANT_LLM: 내 비서 혼합형(engine #141·#142) — 복잡한 문장만 '무엇을 계산할지 계획'을 언어모델 창구(assets/llm-gateway.js)에 묻고, 숫자는 집예보 계산 도구(assets/assistant-tools.js)로만.
      'mock' = 시험용 모의 응답(기기 안에서 끝, 바깥 전송·비용 0원 — 내 비서 미리 보기에서만 씀) · 'off' = 끔(자체 길잡이만).
      실제 공급자('a'·'b')는 대표 별도 승인(#144 비용 · #145 개인정보) + 열쇠 등록 전에는 동작하지 않아요(빈 껍데기). 일반 공개 화면에서는 이 값과 상관없이 쓰지 않아요.
@@ -122,6 +125,7 @@ window.JDJ_SITE = {
   ASSISTANT_FB_TEXT: false,
   PUSH_OPEN: false,
   LLM_PUBLIC: false,
+  CONSENT_UI: false,
   HOME2_ENABLED: false,
   ASSISTANT_LLM: 'server',
   PUSH_PUBLIC_KEY: '',

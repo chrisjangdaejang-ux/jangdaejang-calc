@@ -6,6 +6,12 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v100 변경 요약 한 줄(대표 2026-12-10 10:41 'ChatGPT 와 AI 비서 완성도 최우선 — ① 모든 데이터·계산 프로그램 연결 ② 외부 AI 언어 이해 충분히 활용 ⑤ 기존 승인 범위에서 실제 AI 연결 시험', engine #239 · 47 문서 11~15장):
+ *   ① 허용 도구 LLM_TOOL_NAMES 14 → 23(규칙 상담 모듈 9종 — 화면 assets/asst-rule-tools.js: market_lookup·presale_notice·consult_topic·life_info·near_station·home_search·rule_info·calc_card·news_rates, 계산은 모두 화면 기기 안 집예보 엔진)
+ *   ② 지시문 LLM_SYS 규칙 24~26(질문별 도구 고르기·q 에 사용자가 말한 값만·숫자 검증 재시도 응대) ③ 숫자 검증 재시도 llmFix(화면 numGuard 가 근거 없는 숫자를 찾으면 [방금 답 + 서버 고정 문장] 으로 한 번 더 — 도구 결과 없는 답도 받음)
+ *   ④ 도구 설명 600자·요청 본문 90,000자·비용 어림에 도구 설명 포함 ⑤ action=llmEval(대표 기기 실제 AI 표본 시험 결과 — 숫자·도구 이름만, 시험 코드 필요, 스크립트 속성 LLM_EVAL 최근 5번) · opsStat.llmEval.
+ *   모델·단가·예산(LLM_BUDGET_KRW 5만 원·80% 메일)·일반 공개 스위치(LLM_OPEN=false, LLM_PUBLIC 속성) 변화 없음. 새 트리거·유료 API 없음. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전 → 배포. 되돌리기: v99.
+ *
  * v99 변경 요약 한 줄(대표 2026-12-09 휴대폰 NHN KCP 결제창 '제공기간: 별도 제공기간 없음' — 약관 '결제일부터 90일 열람'과 불일치, 카드사 심사 전 버그 수정): 결제창 '상품 제공기간' good_expr(NHN KCP 개발자센터 표준결제 주문요청 파라미터)를 모바일 거래등록(kcpRegister)·kcpConfig(expr, PC 결제창 양식용)에 추가 — 리포트 '1:결제일YYYYMMDD+90일 뒤YYYYMMDD'(kcpGoodExpr, VIEW_DAYS 와 같은 계산), 단건 결제 '0'(1회 제공). 가격·승인 금액 대조·잠금(PAID_OPEN·BILLING_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN) 그대로. 따로 실행할 함수 없음 — 배포 관리 → 연필 → 새 버전만. 되돌리기: 바로 앞 버전. 시험: node tools/kcp-live-test.js
  *
  * v98 변경 요약 한 줄(대표 2026-12-09 09:47 '다른 사람들도 내 비서 사용할 수 있게, 다양한 피드백' · 09:54 '실제 사용하는 것처럼'): ① 답 피드백 action=asstFb(👍/👎·정해진 보기·답 종류만 익명 —
@@ -1716,7 +1722,7 @@ function kcpRegister(b) {
   const ex = kcpExpect(kind, b.orderId);
   if (!ex) throw new Error('주문을 찾지 못했어요. 처음부터 다시 시도해 주세요.');
   if (ex.status !== ST.wait && ex.status !== ST.fail) throw new Error('이미 처리된 주문이에요.');
-  const ret = kcpRetUrl(kind, ex.orderId), expr = kcpGoodExpr(kind);   // v99 제공기간(리포트 결제일~90일 뒤 · 단건 1회)
+  const ret = kcpRetUrl(kind, ex.orderId), expr = kcpGoodExpr(kind);   // v100 제공기간(리포트 결제일~90일 뒤 · 단건 1회)
   const res = kcpFetch(KCP_HOST[kcpEnv()] + '/std/tradeReg/register', { site_cd: kcpProp('KCP_SITE_CD'), kcp_cert_info: kcpProp('KCP_CERT_INFO'),
     ordr_idxx: kcpOrdNo(ex.orderId), good_mny: String(ex.amount), good_name: ex.name, good_expr: expr, pay_method: 'CARD', Ret_URL: ret, escw_used: 'N', user_agent: '' });
   const j = res.j || {};
@@ -14267,10 +14273,11 @@ const LLM_MODEL = { luna: 'gpt-6-luna', sol: 'gpt-6.2-sol' };      // 공식 모
 const LLM_PRICE = { luna: { in: 0.10, cin: 0.01, out: 0.50 }, sol: { in: 2.00, cin: 0.10, out: 10.00 } };   // 달러 / 100만 토큰(표준 처리). 추론 토큰은 출력값으로 계산
 const LLM_FX0 = 1450, LLM_BUDGET0 = 50000, LLM_DAY0 = 50000, LLM_DEV_DAY0 = 80, LLM_SOL_SHARE = 0.7, LLM_ROUNDS = 4;
 const LLM_MAX_OUT = { luna: 900, sol: 1400 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
-const LLM_MAX_BODY = 60000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
-const LLM_TOOL_NAMES = ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats'];   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계)
+const LLM_MAX_BODY = 90000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
+const LLM_TOOL_NAMES = ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats',
+  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates'];   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
-const LLM_ACTIONS = { llm: 1, llmStatus: 1 };
+const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1 };   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
@@ -14305,7 +14312,10 @@ const LLM_SYS = [
   '20. 끝에는 사용자가 고를 수 있는 다음 행동을 두세 가지 짧게 제안한다(예: 대출 한도도 볼까요 / 다른 단지와 비교할까요). 같은 설명·같은 숫자를 앞 답에서 그대로 되풀이하지 않고 바뀐 것만 말한다.',   // v93
   '21. 집 찾기(지역·주택 종류·거래·예산·방 수·욕실 수·주차·준공·재건축 제외·테라스·정원·복층) 상담에서 <검색 조건>이 있으면 그 조건을 모두 유지하고, 새 문장에서 사용자가 더하거나 고친 조건만 바꾼다. 사용자가 "상관없어·빼줘"라고 한 조건만 푼다. 여러 동·여러 주택 종류(아파트나 빌라)는 모두 그대로 둔다. 동 이름 속 글자로 다른 지역을 만들지 않는다(삼성동은 성동구가 아니다). 같은 이름 동이 여러 곳이면 시·도를 되묻는다.',   // v96
   '22. 방 수·욕실 수·테라스·정원·복층 같은 구조는 도구 결과에 확인된 값이 있을 때만 말한다. 전용면적·평형으로 방 개수를 짐작하지 않는다. 확인하지 못한 조건이 하나라도 있는 후보는 "조건에 맞는 집"으로 세지 말고 "방 개수 미확인"처럼 무엇을 확인 못 했는지 밝혀 따로 말한다. 조건 하나를 무시하고 고른 목록을 결과처럼 보여 주지 않는다.',   // v96
-  '23. 실거래(국토교통부에 신고된 지난 거래)와 지금 매물(호가)을 구분한다. 집예보는 매물을 모으지 않으므로 "지금 나와 있다·매물이 있다"고 말하지 않고, 지금 매물 여부는 중개사무소에서 확인해야 한다고 짧게 말한다.'   // v96
+  '23. 실거래(국토교통부에 신고된 지난 거래)와 지금 매물(호가)을 구분한다. 집예보는 매물을 모으지 않으므로 "지금 나와 있다·매물이 있다"고 말하지 않고, 지금 매물 여부는 중개사무소에서 확인해야 한다고 짧게 말한다.',   // v96
+  '24. 질문에 맞는 집예보 도구를 먼저 부른다: 단지 매매 시세는 danji_find → recent_trades, 전세·월세·지역 시세·전세가율은 market_lookup, 청약 접수·발표 날짜는 presale_notice, 세금·대출·중개보수·증여·청약 가점·전세 안전 계산은 calc_card(또는 transfer_tax·acq_tax·comp_tax·loan_limit), 상가·건물 수익률·분담금·재개발 권리·은퇴·입주 물량은 consult_topic, 관리비·마트·버스·주변 생활·공매는 life_info, 가까운 역은 near_station, 방 수·주차 같은 조건 찾기는 home_search, 제도·용어는 rule_info, 오늘 뉴스·기준금리·전세대출 금리·오늘 신고가는 news_rates. 여러 고민이 섞이면 도구를 여러 번 부른다.',   // v100
+  '25. market_lookup·presale_notice·consult_topic·life_info·near_station·home_search·rule_info·calc_card·news_rates 의 q 에는 사용자가 실제로 말한 값(금액·면적·이름·지역·인원)만 담은 짧은 한국어 한 문장을 넣는다(예: "증여세 10억 아파트 성년 자녀 한 명"). 사용자가 말하지 않은 값은 넣지 않고, 결과가 need 이면 결과의 ask.t·ask.why 대로 사용자에게 되묻는다. 결과 value 의 head·nums·rows·lines 숫자와 asOf 를 그대로 쓰고, nomatch 면 다른 도구를 부른다.',   // v100
+  '26. 화면이 "숫자 검증"이라고 돌려보내면 방금 답에서 근거 없는 숫자를 도구로 확인해 고치거나 빼고, 같은 내용을 다시 쓴다. 사과하거나 검증 이야기를 사용자에게 하지 않는다.'   // v100
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -14358,6 +14368,7 @@ const llmFail = (why, extra) => Object.assign({ ok: false, why: why }, extra || 
 function llmDispatch(b) {
   try {
     if (b.action === 'llmStatus') return llmStatus(b);
+    if (b.action === 'llmEval') return llmEvalSave(b);
     return llmCall(b);
   } catch (x) { return llmFail('server'); }
 }
@@ -14373,6 +14384,28 @@ function llmGate(b, A) {
   if (wn >= 20) return llmFail('code');                            // 틀린 코드 20번이면 6시간 막음
   if (!safeEq(String(b.code || '').trim(), A.code)) { C.put(wk, String(wn + 1), 21600); return llmFail('code'); }
   return null;
+}
+/* v100 실제 AI 표본 시험 결과(대표 2026-12-10 10:41 ③·⑤): 대표 기기(시험 코드)의 내 비서 설정 [표본 시험 시작] 결과를 숫자·도구 이름만 받아 스크립트 속성 LLM_EVAL 에 최근 5번(일일 보고·opsStat 용).
+   문장·답 글·기기 번호는 받지 않음. 시험 코드가 맞아야 받음(일반 공개와 상관없이). */
+function llmEvalClean(rep) {
+  if (!rep || typeof rep !== 'object' || !rep.sum || typeof rep.sum !== 'object') return null;
+  const n = v => { const x = Number(v); return isFinite(x) ? Math.round(x * 10) / 10 : 0; };
+  const sum = {}; ['n', 'live', 'ok', 'rate', 'fixed', 'droppedQ', 'numCaught', 'p50', 'p95', 'in3s', 'won', 'sol'].forEach(k => { sum[k] = n(rep.sum[k]); });
+  sum.stop = /^[a-zA-Z]{0,12}$/.test(String(rep.sum.stop || '')) ? String(rep.sum.stop || '') : '';
+  const map = (o, re) => { const out = {}; Object.keys(o && typeof o === 'object' ? o : {}).slice(0, 40).forEach(k => { if (re.test(k)) out[k] = n(o[k]); }); return out; };
+  return { at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), set: /^[a-z0-9-]{0,30}$/.test(String(rep.set || '')) ? String(rep.set || '') : '', sum: sum,
+    tools: map(rep.tools, /^[a-z_]{2,24}$/), why: map(rep.why, /^[가-힣A-Za-z0-9 ·:|_\-]{1,40}$/) };
+}
+function llmEvalSave(b) {
+  const A = llmProps();
+  if (A.code.length < 6 || !safeEq(String(b.code || '').trim(), A.code)) return llmFail('code');
+  const r = llmEvalClean(b.rep); if (!r) return llmFail('bad');
+  return withLock(() => {
+    const L = parseJ(A.P.getProperty('LLM_EVAL'), null) || [];
+    L.push(r); while (L.length > 5 || JSON.stringify(L).length > 8500) L.shift();
+    A.P.setProperty('LLM_EVAL', JSON.stringify(L));
+    return { ok: true, n: L.length };
+  });
 }
 /** 미리 보기 화면 표시용: 실제 연결 여부(키·코드)와 남은 한도 비율만 */
 function llmStatus(b) {
@@ -14456,10 +14489,17 @@ function llmItems(items) {
   });
   return out;
 }
+/** v100 숫자 검증 재시도: 화면이 보낸 { prev(방금 답), bad(근거 없는 숫자) } → [방금 답(assistant), 고쳐 달라는 말(user — 서버 고정 문장, 숫자만 넣음)] | null */
+function llmFix(f) {
+  if (!f || typeof f !== 'object' || typeof f.prev !== 'string' || !f.prev.trim()) return null;
+  const bad = (Array.isArray(f.bad) ? f.bad : []).map(x => String(x).replace(/[^0-9.]/g, '').slice(0, 12)).filter(Boolean).slice(0, 8);
+  return [{ role: 'assistant', content: aiMask(f.prev, 3000).replace(/[<>]/g, '') },
+    { role: 'user', content: `<숫자 검증>방금 답에 집예보 도구 결과·사용자 글에 없는 숫자가 있었어요${bad.length ? `(${bad.join(', ')})` : ''}. 그 숫자가 필요하면 도구를 불러 확인하고, 확인할 수 없으면 그 숫자를 빼고 같은 답을 다시 써 주세요. 도구 결과에 있는 숫자만 써요.</숫자 검증>` }];
+}
 /** 화면이 보낸 도구 설명(assistant-tools.js 에서 만든 것) — 허용 이름만, 크기 제한 */
 function llmTools(defs) {
   return (Array.isArray(defs) ? defs : []).filter(d => d && LLM_TOOL_NAMES.indexOf(d.name) >= 0).slice(0, LLM_TOOL_NAMES.length).map(d => ({
-    type: 'function', name: d.name, description: String(d.description || '').slice(0, 300), strict: false,
+    type: 'function', name: d.name, description: String(d.description || '').slice(0, 600), strict: false,
     parameters: d.parameters && typeof d.parameters === 'object' && JSON.stringify(d.parameters).length < 3000 ? d.parameters : { type: 'object', properties: {} } }));
 }
 /** OpenAI 요청 본문 — 순수 함수(시험이 그대로 확인) */
@@ -14500,12 +14540,14 @@ function llmCall(b) {
   if (JSON.stringify(b).length > LLM_MAX_BODY) return llmFail('long');
   const devKey = hashOf('llmd|' + b.dev).slice(1, 33);
   let input;
-  if (kind === 'plan' || round === 1) input = [llmUserMsg(b.start || b.req)];
+  const fx = kind === 'chat' ? llmFix(b.fix) : null;   // v100 숫자 검증 재시도(화면 llm-gateway numGuard 가 근거 없는 숫자를 찾으면 한 번)
+  if (kind === 'plan' || round === 1 || (fx && !Array.isArray(b.items))) input = [llmUserMsg(b.start || b.req)];
   else input = llmItems(b.items);
-  if (!input.length || !input[0] || (kind === 'chat' && round > 1 && !input.some(x => x.type === 'function_call_output'))) return llmFail('bad');
+  if (!input.length || !input[0] || (kind === 'chat' && round > 1 && !fx && !input.some(x => x.type === 'function_call_output'))) return llmFail('bad');
+  if (fx) input = input.concat(fx);
   const tools = kind === 'chat' ? llmTools(b.tools) : null;
   const want = b.tier === 'sol' ? 'sol' : 'luna';
-  const estIn = Math.ceil(JSON.stringify(input).length * 0.9) + 2500;   // 지시문·도구 설명 몫 포함(넉넉히)
+  const estIn = Math.ceil((JSON.stringify(input).length + JSON.stringify(tools || []).length) * 0.9) + 2500;   // 지시문 몫 포함(넉넉히) · v100 도구 설명(23개)도 셈
   const R = llmReserve(A, devKey, b._pub ? 'luna' : want, llmWon(b._pub ? 'luna' : want, estIn, 0, LLM_MAX_OUT[b._pub ? 'luna' : want], A.fx), !!b._pub);   // v98 일반 방문자는 Luna 만(비용)
   if (R.stop) return llmFail(R.stop);
   const tier = R.tier, payload = llmPayload(kind, tier, input, tools, round, devKey);
@@ -14633,6 +14675,7 @@ function opsStat() {
     push: { sent: pushSentMap(P), log: parseJ(P.getProperty('PUSH_LOG'), null) || [], watch: parseJ(P.getProperty('PUSH_WATCH'), null) || {} },
     runWatch: parseJ(P.getProperty('RUN_WATCH'), null) || {},
     asstFb: (function () { try { return asstFbStat(new Date()); } catch (e) { return null; } })(),   // v98 내 비서 답 피드백(어제·오늘, 일일 보고 한 줄 line)
+    llmEval: parseJ(P.getProperty('LLM_EVAL'), null) || [],   // v100 실제 AI 표본 시험 결과(숫자만, 최근 5번)
     llm: { open: LLM_OPEN, pub: llmPublic(P), pubShare: LLM_PUB_SHARE, key: !!A.key, code: A.code.length >= 6, won: Math.round(u.won), budget: A.budget, n: u.n, fail: u.fail, stop: u.stop, tier: { luna: { n: u.tier.luna.n, won: Math.round(u.tier.luna.won) }, sol: { n: u.tier.sol.n, won: Math.round(u.tier.sol.won) } },
       today: u.d === ymd(new Date()) ? { n: u.day.n, won: Math.round(u.day.won), sol: u.day.sol, fail: u.day.fail, stop: u.day.stop } : { n: 0, won: 0 }, days: u.days.slice(-14) } };
 }
