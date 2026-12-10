@@ -4229,6 +4229,10 @@
       "nm": "토지이음(토지이용계획 열람 — 주소로 토지거래허가구역 확인)",
       "url": "https://www.eum.go.kr/"
     },
+    "realty": {
+      "nm": "국토교통부 부동산 공시가격 알리미(공동주택·개별주택 공시가격 조회)",
+      "url": "https://www.realtyprice.kr/notice/main/mainBody.htm"
+    },
     "hf_pension": {
       "nm": "한국주택금융공사 주택연금 가입요건(부부 중 1명 만 55세 이상·부부 합산 공시가격 12억 원 이하)",
       "url": "https://www.hf.go.kr/ko/sub03/sub03_01_01_01.do"

@@ -30,7 +30,7 @@ for (const s of SC.sc) {
   check(`${s.id}: 다음 단계 2~4개`, s.next.length >= 2 && s.next.length <= 4);
   check(`${s.id}: 낱말 5개 이상`, s.kw.length >= 5);
 }
-check('출처 주소가 모두 공식 기관·법령(law.go.kr·go.kr·or.kr) 또는 집예보 대출 규칙표', Object.values(SC.src).every(x => /^https:\/\/([\w.-]+\.)?(go\.kr|or\.kr|korea\.kr|applyhome\.co\.kr)\//.test(x.url) || x.url === 'loan/#rules'), Object.values(SC.src).filter(x => !/go\.kr|or\.kr|^loan/.test(x.url)));
+check('출처 주소가 모두 공식 기관·법령(law.go.kr·go.kr·or.kr·공시가격 알리미 realtyprice.kr) 또는 집예보 대출 규칙표', Object.values(SC.src).every(x => /^https:\/\/([\w.-]+\.)?(go\.kr|or\.kr|korea\.kr|applyhome\.co\.kr|realtyprice\.kr)\//.test(x.url) || x.url === 'loan/#rules'), Object.values(SC.src).filter(x => !/go\.kr|or\.kr|^loan/.test(x.url)));
 check('결과 화면 이어서 하기 표: 키마다 시나리오 3개', Object.values(SC.after).every(a => a.length === 3 && a.every(id => SC.sc.some(s => s.id === id))));
 check('화면 문구에 경쟁 서비스·AI 서비스 이름 없음', !/(호갱노노|직방|아실|리치고|네이버\s*부동산|부동산\s*지인|챗GPT|ChatGPT|GPT|Gemini|제미나이|클로드|Claude|뤼튼)/i.test(read('assets/guide/scenarios.json') + read('assets/guide.js') + read('solve/index.html')));
 check('시나리오 자료에 노하우성 가중치·비율 같은 말 없음', !/(가중치|weight|비중\s*\d)/.test(JSON.stringify(SC.sc)));
