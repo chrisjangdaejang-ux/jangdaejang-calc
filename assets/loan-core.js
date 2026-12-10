@@ -65,6 +65,25 @@
     var f = feeOf(FEE_LEASE, base);
     return { base: base, rate: f.rate, cap: f.cap, feeBase: Math.round(f.base * 10) / 10, fee: Math.round(f.fee * 10) / 10 };
   }
+  /* 부동산 종류별 중개보수(대표 2026-12-10 '상가·건물·토지 모든 경우') — 공인중개사법 시행규칙 제20조 제1항(주택: 시·도 조례 상한, 위 표)·
+     제4항 제1호(전용 85㎡ 이하이고 상·하수도·전용 입식 부엌·전용 수세식 화장실·목욕시설을 갖춘 주거용 오피스텔: 매매·교환 0.5%, 임대차 0.4%)·
+     제4항 제2호(그 밖의 오피스텔·상가·건물·토지: 거래금액의 0.9% 이내에서 서로 협의) · 제6항(주택 면적이 1/2 이상인 겸용 건물은 주택 요율).
+     kind: 'apt'|'villa'|'dandok'|'dagagu'|'house'(주택) · 'offi'(주거용 요건 충족, o.offiRes === false 면 0.9%) · 'comm'|'building'|'land'|'farmland'
+     금액 만원, 임대차는 dep 보증금·rent 월세 → brokerLease 와 같은 모양 {base, rate, cap, feeBase, fee(부가세 포함), upTo(협의 상한), kind} */
+  var HOUSE_K = { house: 1, apt: 1, villa: 1, yeonrip: 1, dasedae: 1, dandok: 1, dagagu: 1 };
+  function brokerKind(kind, deal, amt, rent, o) {
+    o = o || {}; amt = Math.max(0, +amt || 0); rent = Math.max(0, +rent || 0);
+    if (!kind || HOUSE_K[kind] || (o.mixedHouseHalf === true)) {
+      if (deal === 'sale') { var s = brokerSale(amt); return { base: amt, rate: s.br / 100, cap: s.cap, feeBase: Math.round(s.brokerBase * 100) / 100, fee: Math.round(s.broker * 100) / 100, kind: kind || 'house', house: true }; }
+      return Object.assign(brokerLease(amt, rent), { kind: kind || 'house', house: true });
+    }
+    var base = deal === 'sale' ? amt : amt + rent * 100; if (deal !== 'sale' && rent > 0 && base < 5000) base = amt + rent * 70;
+    var resOffi = kind === 'offi' && o.offiRes !== false;
+    var rate = resOffi ? (deal === 'sale' ? 0.005 : 0.004) : 0.009;
+    var fb = Math.round(base * rate * 100) / 100;
+    return { base: base, rate: rate, cap: null, feeBase: fb, fee: Math.round(fb * (1 + FEE_VAT) * 100) / 100, kind: kind, house: false, upTo: !resOffi,
+      note: resOffi ? '주거용 오피스텔(전용 85㎡ 이하·부엌·화장실·목욕시설) 상한 요율이에요. 요건을 못 채우면 0.9% 이내 협의예요.' : '주택이 아닌 부동산은 거래금액의 0.9% 이내에서 중개사와 협의해 정해요(공인중개사법 시행규칙 제20조 제4항). 이 금액은 협의 상한이에요.' };
+  }
   function costDetail(P, c, large) {
     if (large == null) large = c.large;
     var t = TAX.buyerAcqTax(P * 10000, { own: c.own, regulated: c.regulated, large: !!large });
@@ -157,7 +176,7 @@
   }
   function fmtMan(v) { var e = Math.floor(v / 10000), m = v % 10000; return (e ? e + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + ' 원'; }
 
-  var api = { R: R, LTV: LTV, TYPE_RATIO: TYPE_RATIO, TYPE_RATIO_LOCAL: TYPE_RATIO_LOCAL, ETC_DEFAULT: ETC_DEFAULT, ANY_GROUP: ANY_GROUP, ctx: ctx, capByPrice: capByPrice, annuity: annuity, dsrMax: dsrMax, dtiMax: dtiMax, monthly: monthly, costDetail: costDetail, brokerSale: brokerSale, brokerLease: brokerLease, FEE_NOTE: FEE_NOTE, FEE_SALE: FEE_SALE, FEE_LEASE: FEE_LEASE, extra: extra, loanAt: loanAt, need: need, maxPrice: maxPrice, limit: limit, policyLoans: policyLoans, fmtMan: fmtMan };
+  var api = { R: R, LTV: LTV, TYPE_RATIO: TYPE_RATIO, TYPE_RATIO_LOCAL: TYPE_RATIO_LOCAL, ETC_DEFAULT: ETC_DEFAULT, ANY_GROUP: ANY_GROUP, ctx: ctx, capByPrice: capByPrice, annuity: annuity, dsrMax: dsrMax, dtiMax: dtiMax, monthly: monthly, costDetail: costDetail, brokerSale: brokerSale, brokerLease: brokerLease, brokerKind: brokerKind, FEE_NOTE: FEE_NOTE, FEE_SALE: FEE_SALE, FEE_LEASE: FEE_LEASE, extra: extra, loanAt: loanAt, need: need, maxPrice: maxPrice, limit: limit, policyLoans: policyLoans, fmtMan: fmtMan };
   root.JDJ_LOAN = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

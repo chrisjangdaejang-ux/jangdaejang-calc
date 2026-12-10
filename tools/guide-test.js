@@ -348,7 +348,7 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
   x = inst('집 세 채 매도 순서');
   check('즉답: 다주택 규칙(법령) 먼저', x.card && /20%p/.test(JSON.stringify(x.card.nums)));
   x = inst('6억 아파트 취득세 2주택');
-  check('즉답: 취득세 — 주택 수(2채) 뽑음', x.a.houses === '2' && x.exact, x.a);
+  check('즉답: 취득세 — 주택 수(2채) 뽑음 · 지역을 모르면 조정/비조정 두 금액을 나란히 보여 주고 지역을 물음(정확성 전수 검증 12/10 — 비조정으로 짐작하지 않음)', x.a.houses === '2' && !x.exact && x.card && /조정대상지역이면 5,040만 원/.test(x.card.head) && /아니면 660만 원/.test(x.card.head) && (x.need || []).indexOf('region') >= 0, x.card && x.card.head);
   const t0 = Date.now(); for (let i = 0; i < 50; i++) inst('15억에 산 송파 집 29억 되면 언제 팔아야'); 
   const ms = (Date.now() - t0) / 50; console.log(`  즉답 계산 시간: 평균 ${ms.toFixed(1)}ms(분류+값 뽑기+계산)`);
   check('즉답 계산은 문장 하나에 100ms 안(화면은 자료를 미리 불러 1초 안)', ms < 100, ms);

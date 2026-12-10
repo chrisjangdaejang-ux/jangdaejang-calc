@@ -440,6 +440,90 @@
     return acqTax({ price, houses: 1, over85 });
   }
 
+  /* ---------- 부동산 종류별 공용 함수 (대표 2026-12-10 22:27 '아파트·빌라·상가·단독주택·건물·토지 모든 경우') ----------
+     화면(세금 계산기·길잡이 계산 카드)과 내 비서 도구(assets/assistant-tools.js)가 종류만 넘겨 같은 결과를 받게 한 곳에 모음.
+     정답 대조: tools/accuracy-audit-test.js(독립 정답 계산기 tools/accuracy-oracle.js와 수천 가지 경우 원 단위 비교).
+     [취득세 — 주택 외] 지방세법 제11조 제1항 제7호 나목(유상거래 주택 외 4%)·가목(농지 3%), 제151조 제1항 제1호(지방교육세 (세율 − 2%) × 20%),
+       농어촌특별세법 제5조 제1항 제6호(표준세율 2%로 계산한 취득세의 10% = 0.2%) → 상가·건물·토지·오피스텔 4.6%, 농지 3.4%.
+       오피스텔은 건축법상 업무시설이라 주거용으로 써도 취득할 때는 4%(주택 수 산정에는 주거용이면 들어감 — 지방세법 시행령 제28조의4).
+     [취득세 — 법인 주택] 지방세법 제13조의2 제1항 제1호 — 법인이 주택을 사면 주택 수와 관계없이 12%(지방교육세 0.4%, 85㎡ 초과 농특세 1.0%).
+       공시가격 1억 원 이하 주택 등 중과 제외(시행령 제28조의2)는 SCOPE 안내. */
+  const HOUSE_KINDS = { house: '주택', apt: '아파트', villa: '빌라(연립·다세대)', yeonrip: '연립주택', dasedae: '다세대주택', dandok: '단독주택', dagagu: '다가구주택' };
+  const OTHER_KINDS = { offi: '오피스텔', comm: '상가', building: '건물(꼬마빌딩 등)', land: '토지', farmland: '농지' };
+  const kindName = k => HOUSE_KINDS[k] || OTHER_KINDS[k] || '주택';
+  const isHouseKind = k => !k || !!HOUSE_KINDS[k];
+  /** o: { kind, price, houses, adj, temp, over85, first, firstSmall, corp(법인) } → acqTax 와 같은 모양 + kind·kindName */
+  function acqTaxKind(o) {
+    const kind = o.kind || 'house', P = o.price, notes = [];
+    if (isHouseKind(kind) && !o.corp) {
+      const r = acqTax(o);
+      if (kind === 'dagagu') r.notes = (r.notes || []).concat(['다가구주택은 여러 가구가 살아도 한 채(단독주택)로 봐서 주택 세율(1~3%)을 적용해요. 호수별로 따로 등기된 다세대주택과 달라요.']);
+      return Object.assign(r, { kind, kindName: kindName(kind) });
+    }
+    if (isHouseKind(kind)) {   // 법인 주택
+      const rate = 0.12, acq = won(P * rate), edu = won(P * 0.004), farmRate = o.over85 ? 0.01 : 0, farm = won(P * farmRate);
+      notes.push('법인이 주택을 사면 주택 수·조정대상지역과 관계없이 12%예요(지방세법 제13조의2). 공시가격 1억 원 이하 주택(정비구역 등 제외) 같은 중과 제외는 구청 세무과에 확인해 주세요.');
+      return { kind, kindName: kindName(kind), corp: true, rate, acq, relief: 0, reliefCap: 0, reliefFarm: 0, eduRate: 0.004, edu, farmRate, farm, total: acq + edu + farm, heavy: true,
+        why: '법인 주택 취득 중과 12%', first: false, notes };
+    }
+    const rate = kind === 'farmland' ? 0.03 : 0.04, eduRate = Math.round((rate - 0.02) * 0.2 * 1e6) / 1e6, farmRate = 0.002;
+    const acq = won(P * rate), edu = won(P * eduRate), farm = won(P * farmRate);
+    if (kind === 'offi') notes.push('오피스텔은 주거용으로 써도 살 때는 주택 세율(1~3%)이 아니라 4%예요. 다만 주거용으로 쓰면 그 뒤 다른 집을 살 때·팔 때 주택 수에 들어가요(2020.8.12 이후 취득분).');
+    if (kind === 'farmland') notes.push('2년 이상 직접 농사지은 사람(자경농민)이 사면 1.5%(+지방교육세 0.1%, 농특세 없음)로 줄어요(지방세법 제11조 제1항 제7호 가목, 지방세특례제한법 제6조). 농지취득자격증명이 필요해요.');
+    if (kind === 'comm' || kind === 'building') notes.push('건물분 부가가치세(사업자 간 거래)·중개보수는 따로예요. 과밀억제권역 안 법인 본점용·신설 법인 등 중과(지방세법 제13조), 사치성 재산(골프장·고급오락장 등) 중과는 넣지 않았어요.');
+    if (kind === 'land') notes.push('농지(전·답·과수원)는 3.4%예요. 토지거래허가구역이면 허가를 받아야 사요.');
+    return { kind, kindName: kindName(kind), rate, acq, relief: 0, reliefCap: 0, reliefFarm: 0, eduRate, edu, farmRate, farm, total: acq + edu + farm, heavy: false,
+      why: kindName(kind) + '(주택 아님) 유상취득 ' + (rate * 100) + '% — 지방세법 제11조 제1항 제7호' + (kind === 'farmland' ? ' 가목(농지)' : ' 나목'), first: false, notes };
+  }
+
+  /* [양도세 — 토지·건물(상가·업무용 오피스텔·꼬마빌딩)] 소득세법 제104조 제1항 제1호(기본세율)·제2호(보유 1년 이상 2년 미만 40%)·제3호(1년 미만 50%)·
+       제8호(비사업용 토지 기본세율 + 10%p, 단기세율과 비교해 큰 세액 — 같은 항 단서), 제95조 제2항 표1(보유 3년 이상 연 2%, 15년 이상 30% — 비사업용 토지도 적용),
+       제103조(기본공제 250만, 토지·건물 그룹 연 1회), 지방세법 제103조의3(지방소득세 10%). 1세대1주택 비과세·주택 중과·장기거주 공제 개편은 주택에만.
+       o: { kind, acqDate, saleDate, acqPrice, salePrice, expenses, nonBiz(비사업용 토지), noBasicDed } */
+  function cgtNonHouse(o) {
+    if (isHouseKind(o.kind)) return calcCGT(o);
+    const R = { kind: o.kind, kindName: kindName(o.kind), reasons: [], notes: [], exempt: 'none', heavy: 0 };
+    const gain = o.salePrice - o.acqPrice - (o.expenses || 0), holdY = fullYears(o.acqDate, o.saleDate);
+    Object.assign(R, { gain, holdY });
+    if (gain <= 0) { R.reasons.push('양도차익이 없어 낼 세금이 없습니다.'); return Object.assign(R, { ltdRate: 0, ltd: 0, income: 0, base: 0, tax: 0, local: 0, total: 0, kindRate: '-' }); }
+    const nonBiz = !!o.nonBiz && (o.kind === 'land' || o.kind === 'farmland');
+    R.ltdRate = holdY >= 3 ? Math.round(Math.min(holdY, 15) * 0.02 * 100) / 100 : 0;
+    R.reasons.push(holdY >= 3 ? '장기보유특별공제 표1: 보유 ' + holdY + '년 ' + Math.round(R.ltdRate * 100) + '%' + (nonBiz ? '(비사업용 토지도 받아요)' : '') + '.' : '보유 3년 미만이라 장기보유특별공제가 없습니다.');
+    const ltd = won(gain * R.ltdRate), income = gain - ltd, base = Math.max(0, income - (o.noBasicDed ? 0 : BASIC_DED));
+    const add = nonBiz ? 0.10 : 0, general = basicTax(base, add);
+    let tax, kindRate;
+    if (holdY < 1) { tax = Math.max(base * 0.5, nonBiz ? general : 0); kindRate = '50%' + (nonBiz ? ' 또는 기본세율+10%p' : ''); R.reasons.push('보유 1년 미만 토지·건물이라 50% 단일세율' + (nonBiz ? '과 비사업용 토지 세율 중 큰 세액' : '') + '(소득세법 제104조 제1항 제3호).'); }
+    else if (holdY < 2) { tax = Math.max(base * 0.4, nonBiz ? general : 0); kindRate = '40%' + (nonBiz ? ' 또는 기본세율+10%p' : ''); R.reasons.push('보유 1년 이상 2년 미만이라 40% 단일세율' + (nonBiz ? '과 비사업용 토지 세율 중 큰 세액' : '') + '(같은 항 제2호).'); }
+    else { tax = general; kindRate = Math.round(bracketRate(base) * 100) + '%' + (nonBiz ? ' + 10%p' : ''); R.reasons.push(nonBiz ? '비사업용 토지라 기본세율에 10%p를 더합니다(같은 항 제8호).' : '보유 2년 이상이라 기본세율(6~45%)을 적용합니다.'); }
+    tax = won(tax);
+    if (!nonBiz && (o.kind === 'land' || o.kind === 'farmland')) R.notes.push('농지·임야·나대지는 직접 농사짓거나 사업에 쓴 기간이 기준에 못 미치면 비사업용 토지로 10%p가 더해져요(소득세법 제104조의3). 해당 여부는 세무사 확인이 필요해요.');
+    if (o.kind === 'offi') R.notes.push('오피스텔을 주거용으로 썼다면 주택으로 보고 1세대1주택 비과세·주택 수 판정을 따로 해야 해요(실제 사용 기준).');
+    if (o.kind === 'comm' || o.kind === 'building') R.notes.push('사업자가 파는 건물분에는 부가가치세가 따로 붙고(포괄양수도 제외), 감가상각비로 경비 처리한 금액은 취득가액에서 빠져요(소득세법 제97조 제3항).');
+    const local = won(tax * 0.1);
+    return Object.assign(R, { ltd, income, base, tax, local, total: tax + local, kindRate, rateText: kindRate });
+  }
+
+  /* [재산세 — 상가·건물·토지] 지방세법 제110조 제1항·시행령 제109조(토지·건축물 공정시장가액비율 70%), 제111조 제1항 제1호(토지: 종합합산 0.2·0.3·0.5%,
+       별도합산 0.2·0.3·0.4%)·제2호 다목(그 밖의 건축물 0.25%), 제112조(도시지역분 0.14%), 제151조 제1항 제6호(지방교육세 20%).
+       o: { bldg(건축물 시가표준액), land(토지 공시지가 × 면적 합계), landKind: 'sep'(상가·빌딩 부속토지 = 별도합산) | 'gen'(나대지·잡종지 = 종합합산) } */
+  const PT_LAND_SEP = [[2e8, 0.002, 0], [10e8, 0.003, 200000], [Infinity, 0.004, 1200000]];
+  const PT_LAND_GEN = [[5e7, 0.002, 0], [1e8, 0.003, 50000], [Infinity, 0.005, 250000]];
+  function propTaxNonHouse(o) {
+    const bBase = won((o.bldg || 0) * 0.7), lBase = won((o.land || 0) * 0.7);
+    const bTax = ten(bBase * 0.0025), lTax = ten(progressive(lBase, o.landKind === 'gen' ? PT_LAND_GEN : PT_LAND_SEP));
+    const urban = ten((bBase + lBase) * 0.0014), edu = ten((bTax + lTax) * 0.2), total = bTax + lTax + urban + edu;
+    return { bBase, lBase, bTax, lTax, urban, edu, total, notes: ['건물은 건축물 시가표준액(구청 고시), 땅은 개별공시지가 × 면적으로 계산해요. 공정시장가액비율 70%.', '고급오락장·골프장(4%)·공장(과밀억제권역 신·증설 1.25%)과 분리과세 토지(0.07~4%)는 넣지 않았어요.'] };
+  }
+  /* [종부세 — 토지] 종합부동산세법 제13조·제14조, 시행령 제2조의4(공정시장가액비율 100%): 종합합산(나대지 등) 공시 합계 5억 초과분 1%(15억 이하)·2%(45억 이하)·3%,
+       별도합산(상가·빌딩 부속토지) 80억 초과분 0.5%(200억 이하)·0.6%(400억 이하)·0.7%. 재산세 중복분 공제 전 산출세액이라 실제 납부액은 이보다 적어요. */
+  const CPT_LAND_GEN = [[15e8, 0.01, 0], [45e8, 0.02, 15000000], [Infinity, 0.03, 60000000]];
+  const CPT_LAND_SEP = [[200e8, 0.005, 0], [400e8, 0.006, 20000000], [Infinity, 0.007, 60000000]];
+  function compTaxLand(o) {
+    const gen = o.landKind === 'gen', base = Math.max(0, won((o.land || 0) - (gen ? 5 * EOK : 80 * EOK)));
+    const calc = won(progressive(base, gen ? CPT_LAND_GEN : CPT_LAND_SEP));
+    return { base, calc, upper: true, notes: ['재산세로 낸 세금 중 겹치는 부분을 빼기 전 금액이라 실제 종부세는 이보다 적어요(종합부동산세법 제14조 제3항·제6항).'] };
+  }
+
   /* ---------- 재산세 (주택) ----------
      기준: 2026년 과세분(과세기준일 2026.6.1) 시행 법령, 확인일 2026-11-18
      - 과세표준: 지방세법 제110조 제1항 = 시가표준액(공시가격) × 공정시장가액비율.
@@ -707,7 +791,7 @@
   SCOPE.order = SCOPE.cgt;
 
   const API = { calcCGT, timeline, lawAdvice, rulesAt, CGT_RULES, RULE_STATUS, REFORM, compareOrders, acqTax, buyerAcqTax, basicTax, tempTwoDeadline, fullYears, fullMonths, addMonths, addYears, addDays, todayStr, permutations, combineYear,
-    propertyTax, fireTax, compTax, CPT_RULES, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE,
+    propertyTax, fireTax, compTax, CPT_RULES, acqTaxKind, cgtNonHouse, propTaxNonHouse, compTaxLand, HOUSE_KINDS, OTHER_KINDS, kindName, isHouseKind, giftTax, giftDebtGain, giftAcqTax, AS_OF, LAW, SCOPE,
     CONST: { HIGH_PRICE, BASIC_DED, GRACE_FROM, GRACE_TO, BRACKETS, PT_BRK, PT_BRK_ONE, CPT_BRK, CPT_BRK3, CPT_FMR, GIFT_BRK, GIFT_DED, FIRST_MAX, FIRST_CAP, FIRST_CAP_SMALL, FIRST_TO, CHECKED: AS_OF } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_TAX = API;

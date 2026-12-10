@@ -153,6 +153,8 @@
       }
       if (kind === 'calc') {
         if (!G || !D || !P.calcEnv) return { ok: false, why: 'nodata' };
+        /* 상가·건물·토지·농지·오피스텔·법인 주택의 취득세·양도세·중개보수·전환율·보유세(대표 12/10 22:27): 주택 계산기로 보내지 않고 종류별 공용 함수 카드(guide-core INFO id kind_*) */
+        if (G.infoAnswer) { const K = G.infoAnswer(q, { tool: true }); if (K && /^kind_/.test(K.id)) { const sr = (K.src || []).map(k => D.src && D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' })); const o = ok(K, {}, sr); o.value.calc = K.id; return o; } }
         const st = G.chatStart(q, D, ctx, { m: {}, from: {} }); if (!st.id) return nomatch();
         const sc = D.sc.find(x => x.id === st.id); if (!sc) return nomatch();
         let Q = null; try { const E = await P.calcEnv(sc, st.a); Q = G.quick(sc, Object.assign({}, st.a), E); } catch (e) { Q = null; }

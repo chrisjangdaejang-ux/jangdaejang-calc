@@ -1367,6 +1367,9 @@
     const capOk = a.region && a.region.code && !/^(11|28|41)/.test(a.region.code) ? +a.price <= 30000 : +a.price <= 60000;
     const firstSmall = villa && a.small === 'y' && capOk;
     const miss = need(a, ['price', 'houses']); if (miss.length) return { need: miss };
+    /* 산 뒤 2·3주택(일시적 2주택 아님)이면 조정대상지역 여부로 1~3% ↔ 8%·12%가 갈려요 — 지역을 모르면 비조정으로 짐작하지 않고 물어요
+       (정확성 전수 검증 12/10: '논현동 아파트 10억 2주택'이 지역 미선택 → 3,300만 원, 강남구 조정대상지역이면 8,400만 원) */
+    if ((a.houses === '2' || a.houses === '3' || +a.houses >= 2 && a.houses !== '2t') && !(a.region && a.region.code) && !first) return { need: ['region'] };
     const adj = adjAt(E, a.region, E.today) === true, h = a.houses;
     const r = E.T.acqTax({ price: +a.price * 1e4, houses: h === '2t' ? 2 : Math.min(3, +h || 1), adj, temp: h === '2t', over85: a.over85 === 'y', first, firstSmall });
     return { head: `취득세(지방교육세 포함)는 ${wonW(r.total)}예요 — 세율 ${pct(r.rate, 2)}`,
@@ -1686,7 +1689,17 @@
   };
   Q.buyCost = (a, E) => (a.price > 0 && !a.own) ? Object.assign(S.buyCost(Object.assign({}, a, { own: 'none' }), E), { ex: '보유 주택 수를 모르셔서 무주택 예시로 계산했어요', need: ['own'] }) : null;
   Q.giftWhen = (a, E) => (a.value > 0 && !a.rel) ? Object.assign(S.giftWhen(Object.assign({}, a, { rel: 'child' }), E), { ex: '받는 분을 모르셔서 성년 자녀 예시로 계산했어요', need: ['rel'] }) : null;
-  Q.acqTax = (a, E) => (a.price > 0 && !a.houses) ? Object.assign(S.acqTax(Object.assign({}, a, { houses: '1' }), E), { ex: '주택 수를 모르셔서 1주택 예시로 계산했어요', need: ['houses'] }) : null;
+  Q.acqTax = (a, E) => {
+    if (a.price > 0 && !a.houses) return Object.assign(S.acqTax(Object.assign({}, a, { houses: '1' }), E), { ex: '주택 수를 모르셔서 1주택 예시로 계산했어요', need: ['houses'] });
+    /* 산 뒤 2·3주택인데 지역을 모르면: 조정대상지역·아님 두 금액을 나란히 보여 주고 지역을 물어요(정확성 전수 검증 12/10 — 예전에는 비조정으로 짐작해 하나만) */
+    if (a.price > 0 && ['2', '3'].indexOf(String(a.houses)) >= 0 && !(a.region && a.region.code)) {
+      const f = adj0 => E.T.acqTax({ price: +a.price * 1e4, houses: +a.houses, adj: adj0, over85: a.over85 === 'y' }), y = f(true), n0 = f(false);
+      return { head: `취득세(지방교육세 포함)는 조정대상지역이면 ${wonW(y.total)}, 아니면 ${wonW(n0.total)}예요`,
+        nums: [{ k: '조정대상지역', v: wonW(y.total), s: y.why }, { k: '조정대상지역 아님', v: wonW(n0.total), s: n0.why }],
+        ex: '어느 지역인지 알려 주시면 하나로 정해 드려요.', warn: ['잔금일부터 60일 안에 신고·납부해야 해요.'], note: `집값 ${won(+a.price)} · 산 뒤 ${+a.houses}주택 · 지역 미선택`, src: ['acq11', 'acq13_2', 'acq'], need: ['region'] };
+    }
+    return null;
+  };
   Q.propTax = (a, E) => (a.pub > 0 && !a.one) ? Object.assign(S.propTax(Object.assign({}, a, { one: 'y' }), E), { ex: '1세대 1주택으로 가정한 예시예요', need: ['one'] }) : null;
   Q.brokerFee = (a, E) => {
     if (!(a.amt > 0) || a.deal) return null;
@@ -1831,6 +1844,54 @@
      내 비서 300문항 채점(12/5): 개념 질문(전세 계약 전 확인·보증보험·확정일자·갱신 5%·스트레스 DSR·상속세·이월과세·조합원 지위·토지거래허가·농지·특별공급)과
      틀린 전제('종부세 폐지됐죠?')를 규칙 경로가 숫자 칸부터 묻거나 바로잡지 못했음. 사실은 모두 이 파일·세금·대출·HUG 규칙표와 같은 출처(scenarios.json src).
      topic: { id, sc(같은 고민 — 계산해 보기 단추), when(f 띄어쓰기 없앤 글, t, M 금액들), make → 카드 } · 먼저 맞는 하나만 */
+  /* 부동산 종류 말 → 공용 함수 종류 키(tax-engine HOUSE_KINDS·OTHER_KINDS). 주택이면 null(주택 경로가 처리) */
+  const KIND_OF = f => /(농지|전답|과수원|논밭|(?:^|[^가-힣])(?:논|밭)(?:\d|을|이|에|땅|$))/.test(f) ? 'farmland'
+    : /(꼬마빌딩|빌딩|통건물|건물)/.test(f) ? 'building' : /(상가|점포|가게|근생|근린생활|사무실|지식산업센터|공장|창고)/.test(f) ? 'comm'
+    : /(토지|땅|임야|나대지|잡종지|(?:^|[^가-힣])대지(?!지분))/.test(f) ? 'land' : /오피스텔/.test(f) ? 'offi' : null;
+  const TAXE = () => root.JDJ_TAX || (typeof require === 'function' ? require('../tax/tax-engine.js') : null);
+  const RENTC = () => root.JDJ_RENT || (typeof require === 'function' ? require('./rent-core.js') : null);
+  const KNAME = { farmland: '농지', land: '땅', building: '건물', comm: '상가', offi: '오피스텔', apt: '아파트' };
+  function kindAcqCard(kind, M, o) {
+    const p = M.length ? M[0].v : 0, T = TAXE(), r = p && T && T.acqTaxKind ? T.acqTaxKind(Object.assign({ kind, price: p * 1e4 }, o)) : null;
+    const nm = o.corp ? '법인 주택' : KNAME[kind] + '(주택 아님)';
+    const rateTxt = r ? pct(r.rate + r.eduRate + r.farmRate, 1) : o.corp ? '12.4%(85㎡ 초과 13.4%)' : kind === 'farmland' ? '3.4%' : '4.6%';
+    const nums = r ? [{ k: '취득세', v: wonW(r.acq), s: pct(r.rate, 1) }, { k: '지방교육세', v: wonW(r.edu), s: pct(r.eduRate, 1) }, { k: '농어촌특별세', v: wonW(r.farm), s: r.farmRate ? pct(r.farmRate, 1) : '전용 85㎡ 이하 없음' }]
+      : o.corp ? [{ k: '취득세', v: '12%' }, { k: '지방교육세', v: '0.4%' }, { k: '농어촌특별세', v: '85㎡ 초과 1.0%' }] : [{ k: '취득세', v: kind === 'farmland' ? '3%' : '4%' }, { k: '지방교육세', v: kind === 'farmland' ? '0.2%' : '0.4%' }, { k: '농어촌특별세', v: '0.2%' }];
+    return { head: p ? `${nm} ${won(p)}을 사면 취득세 등 ${r ? wonW(r.total) : '약 ' + rateTxt}이에요(${rateTxt})` : `${nm}을 사면 취득세 등 ${rateTxt}예요`, nums,
+      ex: ((r && r.notes) || []).join(' ') + ' 정확한 세액은 구청 세무과·세무사에게 확인하세요.', src: o.corp ? ['acq13_2', 'acq11'] : ['acq11'] };
+  }
+  /** 보유 햇수: 'N년 보유·N년 전·N년 동안·N년째' 또는 '2016년에 사서' → 만 N년(모르면 null) */
+  function holdYears(t, today) {
+    const m = /(\d{1,2})\s*년\s*(?:넘게\s*|이상\s*|가까이\s*|정도\s*)?(보유|전|동안|째|갖고|가지고|들고|됐|되었|넘)/.exec(t); if (m) return { y: +m[1], how: m[1] + '년' };
+    const y = /(19[89]\d|20[0-2]\d)\s*년(?:\s*\d{1,2}\s*월)?\s*에?\s*(?:샀|사서|산|매입|매수|취득|구입)/.exec(t); if (y) { const n = +today.slice(0, 4) - +y[1]; return { y: n, how: y[1] + '년에 산 것', approx: true }; }
+    return null;
+  }
+  function kindCgtCard(kind, f, t, M) {
+    const T = TAXE(), today = todayKst(), H = holdYears(t, today), nm = KNAME[kind];
+    const law = { head: `${nm}(주택 아님) 양도세는 주택과 달리 1주택 비과세가 없고, 보유 기간에 따라 세율이 달라요`, nums: [{ k: '1년 미만', v: '50%' }, { k: '1년 이상 2년 미만', v: '40%' }, { k: '2년 이상', v: '기본세율 6~45%' + (kind === 'land' || kind === 'farmland' ? ' (비사업용 토지 +10%p)' : '') }, { k: '장기보유특별공제', v: '3년 이상 연 2%, 15년 이상 30%' }] };
+    if (!T || !T.cgtNonHouse || M.length < 2 || !H) return Object.assign(law, { ex: '산 값·판(팔) 값·보유 기간(예: 3억에 사서 10년 보유, 6억에 팔면)을 알려 주시면 바로 계산해 드려요. 지방소득세(양도세의 10%)가 따로 붙어요.', src: ['cgt104'] });
+    const acqP = M[0].v * 1e4, saleP = M[1].v * 1e4, acqDate = T.addYears(today, -H.y);
+    const run = nb => T.cgtNonHouse({ kind, acqDate, saleDate: today, acqPrice: acqP, salePrice: saleP, expenses: 0, nonBiz: nb });
+    const nb = /비사업용/.test(f), r = run(nb), alt = (kind === 'land' || kind === 'farmland') && !nb && !/사업용/.test(f) ? run(true) : null;
+    const nums = [{ k: '양도세 + 지방소득세', v: wonW(r.total), s: `양도세 ${wonW(r.tax)} · 지방소득세 ${wonW(r.local)}` }, { k: '차익', v: wonW(r.gain), s: `${won(M[0].v)}에 사서 ${won(M[1].v)}에 팜` },
+      { k: '장기보유특별공제', v: r.ltdRate ? pct(r.ltdRate) : '없음', s: `보유 ${r.holdY}년` }, { k: '세율', v: r.kindRate || '-', s: '과세표준 ' + wonW(r.base) }];
+    if (alt) nums.push({ k: '비사업용 토지라면', v: wonW(alt.total), s: '기본세율 + 10%p' });
+    return { head: `${nm} ${won(M[0].v)}에 사서 ${H.how} 뒤 ${won(M[1].v)}에 팔면 양도세 등 ${wonW(r.total)}이에요`, nums,
+      ex: `필요경비(취득세·중개보수·자본적 지출)는 빼지 않은 금액이라 넣으면 줄어요. ${H.approx ? '산 해만 알려 주셔서 만 ' + H.y + '년 보유로 봤어요. ' : ''}${(r.notes || []).join(' ')} 같은 해에 다른 부동산을 팔면 합산돼요. 세무사 확인을 권해요.`.replace(/\s+/g, ' ').trim(), src: ['cgt104'] };
+  }
+  function kindBrokerCard(kind, f, t, M) {
+    const L0 = LOANC(), lease = /(보증금|월세|전세|임대|세놓|세주)/.test(f) && !/(매매|사고|팔고|매입|매도)/.test(f);
+    const num = re => { const m = re.exec(t); if (!m) return null; const n = parseFloat(m[1].replace(/,/g, '')); return m[2] === '억' ? n * 10000 : m[2] === '천만' || m[2] === '천' ? n * 1000 : n; };
+    const dep = lease ? (num(/보증금\s*([\d,.]+)\s*(억|천만|천|만)?/) ?? (M[0] ? M[0].v : null)) : null, rent = lease ? (num(/월세\s*([\d,.]+)\s*(억|천만|천|만)?/) || 0) : 0;
+    const amt = lease ? dep : M.length ? M[0].v : null, resOffi = kind === 'offi' && !/(업무용|사무실용)/.test(f);
+    const rateTxt = resOffi ? (lease ? '0.4%' : '0.5%') : '0.9% 이내 협의';
+    if (!L0 || !L0.brokerKind || amt == null) return { head: `${KNAME[kind]} 중개보수는 ${resOffi ? '주거용 오피스텔 상한 요율 ' + rateTxt : '거래금액의 ' + rateTxt}예요`, nums: [{ k: '주거용 오피스텔(85㎡ 이하·부엌·화장실)', v: '매매 0.5% · 임대차 0.4%' }, { k: '상가·건물·토지·업무용 오피스텔', v: '0.9% 이내 협의' }],
+      ex: '거래금액(월세는 보증금 + 월세 × 100, 합이 5천만 원 미만이면 × 70)을 알려 주시면 계산해 드려요. 부가세 10%가 따로 붙을 수 있어요.', src: ['broker20'] };
+    const b = L0.brokerKind(kind, lease ? 'lease' : 'sale', amt, rent, { offiRes: resOffi });
+    return { head: `${KNAME[kind]} ${lease ? '임대차' : '매매'} 중개보수는 ${b.upTo ? '최대 ' : '최대 '}${won(b.fee)}이에요(부가세 10% 포함${b.upTo ? ', 0.9% 이내 협의' : ''})`,
+      nums: [{ k: '중개보수(최대)', v: won(b.fee), s: '부가세 10% 포함' }, { k: '부가세 전', v: won(b.feeBase), s: `요율 ${pct(b.rate, 1)}${b.upTo ? ' 이내 협의' : ' 상한'}` }, { k: '거래 금액', v: won(b.base), s: lease ? `보증금 ${won(dep)}${rent ? ` + 월세 ${won(rent)} × ${b.base === dep + rent * 70 && rent ? 70 : 100}` : ''}` : '매매가' }],
+      ex: b.note + ' 주택 면적이 절반 이상인 상가주택은 주택 요율을 써요.', src: ['broker20'] };
+  }
   const nn = v => Math.round(v * 10) / 10;
   const INFO = [
     /* ── 틀린 전제 ── */
@@ -1906,18 +1967,33 @@
     { id: 'land_permit', sc: '', when: f => /토지거래허가/.test(f),
       make: () => ({ head: '토지거래허가구역에서는 시장·군수·구청장 허가를 받아야 사요', nums: [{ k: '주거용 집', v: '허가받은 대로 직접 살아야 함(보통 2년) — 세 낀 집은 사기 어려움' }, { k: '확인', v: '토지이음에서 주소로 지정 여부 확인' }],
         ex: '허가 없이 계약하면 효력이 없고, 목적대로 쓰지 않으면 이행강제금이 있어요.', src: ['toh11', 'toh17', 'eum'] }) },
+    /* ── 부동산 종류별(상가·건물·토지·농지·오피스텔·법인) 세금·중개보수 — 대표 2026-12-10 22:27 '아파트·빌라·상가·단독·건물·토지 모든 경우'
+       계산은 화면·내 비서 도구와 같은 공용 함수(tax/tax-engine.js acqTaxKind·cgtNonHouse, assets/loan-core.js brokerKind, assets/rent-core.js convCap).
+       정답 대조 tools/accuracy-audit-test.js. 예전에는 상가 8억 취득세만 4.6% 고정 글이었고 농지도 4.6%(맞는 값 3.4%), 법인 아파트는 3%,
+       상가·땅 양도세는 '집이 하나뿐인가요?'로, 상가·오피스텔 중개보수는 주택 요율이나 수익률 안내로 빠졌음. id 가 kind_ 로 시작하면 내 비서 계산 도구(calc_card)도 이 답을 씀 ── */
+    { id: 'kind_corp_acq', sc: 'acq_tax', when: f => /법인/.test(f) && /취득세/.test(f) && /(아파트|빌라|다세대|연립|단독|다가구|주택|집)/.test(f),
+      make: (f, t, M) => kindAcqCard('apt', M, { corp: true, over85: /(85㎡초과|85제곱미터초과|국민평형초과|대형)/.test(f) }) },
+    { id: 'kind_acq', sc: 'acq_tax', when: f => /취득세/.test(f) && KIND_OF(f) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(f),
+      make: (f, t, M) => kindAcqCard(KIND_OF(f), M, {}) },
+    { id: 'kind_cgt', sc: 'transfer_tax', when: f => /(양도세|양도소득세)/.test(f) && KIND_OF(f) && KIND_OF(f) !== 'offi' && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(f),
+      make: (f, t, M) => kindCgtCard(KIND_OF(f), f, t, M) },
+    { id: 'kind_broker', sc: 'broker_fee', when: f => /(중개보수|복비|중개수수료|부동산수수료)/.test(f) && KIND_OF(f) && !/(아파트|빌라|다세대|연립|단독|다가구|주택)/.test(f),
+      make: (f, t, M) => kindBrokerCard(KIND_OF(f), f, t, M) },
+    { id: 'kind_conv', sc: '', when: f => /(전환율|전월세전환|월세로(바꾸|바꿀|전환)|보증금을월세로)/.test(f),
+      make: (f) => { const C = RENTC(), comm = /(상가|점포|가게|사무실|근생|근린생활)/.test(f), r = C && C.convCap ? C.convCap(comm ? 'comm' : 'apt', 0) : null;
+        return { head: comm ? '상가는 보증금을 월세로 바꿀 때 연 12%와 한국은행 기준금리 × 4.5배 중 낮은 비율까지만 받을 수 있어요' : '주택은 보증금을 월세로 바꿀 때 연 10%와 한국은행 기준금리 + 2%p 중 낮은 비율까지만 받을 수 있어요',
+          nums: [{ k: '주택(아파트·빌라·단독·주거용 오피스텔)', v: '연 10%와 기준금리 + 2%p 중 낮은 쪽' }, { k: '상가(상가임대차법 적용)', v: '연 12%와 기준금리 × 4.5배 중 낮은 쪽' }, { k: '계산', v: '1년 월세 합계 ÷ 월세로 바꾼 보증금' }],
+          ex: '계약 기간 중이나 갱신할 때 적용돼요. 새로 계약하는 집·점포는 서로 정하기 나름이에요. 상가는 환산보증금이 지역 기준을 넘으면 일부 조항이 적용되지 않을 수 있어요. 지금 기준금리는 한국은행 누리집에서 확인해 주세요.' + (r ? '' : ''),
+          src: comm ? ['conv_comm', 'conv9'] : ['conv9', 'conv_comm'] }; } },
+    { id: 'kind_prop', sc: '', when: f => /(재산세|보유세|종부세|종합부동산세)/.test(f) && KIND_OF(f) && KIND_OF(f) !== 'offi' && !/(아파트|빌라|다세대|연립|단독|다가구|주택)/.test(f),
+      make: (f) => { const land = /(토지|땅|임야|나대지|농지|대지)/.test(f) && !/(상가|건물|빌딩)/.test(f);
+        return { head: land ? '땅 보유세는 개별공시지가 × 면적에 70%를 곱해 재산세를 내고, 합계가 5억 원(나대지)·80억 원(건물 딸린 땅)을 넘으면 종부세도 내요' : '상가·건물 보유세는 건물과 땅을 나눠 계산해요 — 건물 0.25%, 땅은 별도합산 0.2~0.4%',
+          nums: [{ k: '건물(상가·사무실)', v: '시가표준액 × 70% × 0.25%' }, { k: '건물 딸린 땅(별도합산)', v: '× 70% · 2억 이하 0.2% · 10억 이하 0.3% · 초과 0.4%' }, { k: '나대지·잡종지(종합합산)', v: '× 70% · 5천만 이하 0.2% · 1억 이하 0.3% · 초과 0.5%' },
+            { k: '종부세(땅만)', v: '나대지 5억 원 초과 1~3% · 건물 딸린 땅 80억 원 초과 0.5~0.7%' }],
+          ex: '상가 건물 자체에는 종부세가 없어요(주택·땅만). 재산세에 도시지역분 0.14%와 지방교육세(재산세의 20%)가 붙어요. 시가표준액·개별공시지가를 알려 주시면 계산해 드려요 — 매매가로는 계산하지 않아요.', src: ['prop111', 'comp'] }; } },
     { id: 'farm', sc: '', when: f => /(농지|밭|논|주말농장|텃밭)/.test(f) && /(사|구입|매수|조건|자격)/.test(f),
       make: () => ({ head: '농지를 사려면 농지취득자격증명을 받아야 해요', nums: [{ k: '주말·체험 영농', v: '세대원 합쳐 1,000㎡ 미만이면 가능' }, { k: '서류', v: '농지취득자격증명(시·구·읍·면) · 체험영농 계획서' }],
         ex: '농지는 거래 뒤 실제로 농사를 지어야 해요. 지역·면적에 따라 조건이 달라 시·군청 농지 담당과 확인하세요.', src: ['farm'] }) },
-    /* 상가·건물·오피스텔(주택 아님) 취득세 — 주택 세율(1~3%)로 계산하던 것(engine #278: '상가 8억 취득세'가 2.33%·'오피스텔 3억 취득세'가 1%) */
-    { id: 'biz_acq', sc: 'acq_tax', when: f => /(상가|건물|빌딩|근생|근린생활|오피스텔|공장|창고|사무실|지식산업센터)/.test(f) && /취득세/.test(f) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(f),
-      make: (f, t, M) => { const p = M.length ? M[0].v : 0; const nm = /오피스텔/.test(f) ? '오피스텔' : /(공장|창고)/.test(f) ? '공장·창고' : /(건물|빌딩)/.test(f) ? '건물' : /(사무실|지식산업센터)/.test(f) ? '사무실' : '상가';
-        return { head: p ? `${nm}(주택 아님) ${won(p)}을 사면 취득세 등 약 ${won(Math.round(p * 0.046))}이에요(4.6%)` : `${nm}(주택 아님)을 사면 취득세 등 4.6%예요`, nums: [{ k: '취득세', v: '4%' }, { k: '농어촌특별세', v: '0.2%' }, { k: '지방교육세', v: '0.4%' }],
-          ex: `${nm === '오피스텔' ? '오피스텔은 주거용으로 써도 살 때는 주택 세율(1~3%)이 아니라 4.6%예요. 다만 주거용으로 쓰면 다른 집을 살 때·팔 때 주택 수에 들어갈 수 있어요. ' : ''}건물분 부가가치세(사업자 간 거래)·중개보수는 따로예요. 과밀억제권역 안 본점 사업용 등 중과 대상은 세율이 높아지니 구청 세무과·세무사에게 확인하세요.`, src: ['acq11'] }; } },
-    { id: 'land_acq', sc: 'acq_tax', when: f => /(임야|토지|땅|농지|대지)/.test(f) && /취득세/.test(f),
-      make: (f, t, M) => { const p = M.length ? M[0].v : 0;
-        return { head: p ? `땅(주택 아님) ${won(p)}을 사면 취득세 등 약 ${won(Math.round(p * 0.046))}이에요(4.6%)` : '땅(주택 아님)을 사면 취득세 등 4.6%예요', nums: [{ k: '취득세', v: '4%' }, { k: '농어촌특별세', v: '0.2%' }, { k: '지방교육세', v: '0.4%' }],
-          ex: '농지는 2년 이상 직접 농사지은 사람이 사면 줄어들고, 주택은 1~3%로 달라요. 정확한 세액은 구청 세무과·세무사에게 확인하세요.', src: ['acq11'] }; } },
     /* ── 청약 개념 ── */
     { id: 'cy_newly', sc: 'cy_where', when: f => /(신혼|결혼).{0,6}(특별공급|특공)/.test(f) || /(특별공급|특공).{0,6}(신혼)/.test(f) || /(일반공급|특별공급|특공).{0,12}(유리|뭐가|어느)/.test(f),
       make: () => ({ head: '특별공급은 가점이 아니라 자격으로 뽑아요 — 신혼부부는 혼인 7년 이내 무주택이면 넣을 수 있어요', nums: [{ k: '신혼부부 특별공급', v: '혼인 7년 이내 · 무주택 · 소득·자산 기준(공고마다 표)' }, { k: '일반공급', v: '가점(무주택 기간·부양가족·통장 기간 84점) 또는 추첨' }, { k: '같은 단지', v: '특별공급과 일반공급 둘 다 넣을 수 있어요(특별공급 먼저 발표)' }],
@@ -2125,6 +2201,10 @@
         const x = f(1), y = f(2); if (x !== y) return `${WHY}산 뒤 1채면 취득세 ${wonW(x)}, 2채(예전 집도 계속 가짐)면 ${wonW(y)} — 약 ${gap(x, y)} 달라져요`;
       }
       if (key === 'over85' && +a.price > 0) return `${WHY}전용 85㎡를 넘으면 농어촌특별세(집값의 0.2%)가 약 ${won(Math.round(+a.price * 0.002))} 더 붙어요`;
+      if (key === 'region' && scId === 'acq_tax' && +a.price > 0 && E && E.T && E.T.acqTax && ['2', '3'].indexOf(String(a.houses)) >= 0) {
+        const f = adj0 => E.T.acqTax({ price: +a.price * 1e4, houses: +a.houses, adj: adj0, over85: a.over85 === 'y' }).total, x = f(true), y = f(false);
+        if (x !== y) return `${WHY}산 뒤 ${a.houses}주택이면 조정대상지역에서는 취득세 ${wonW(x)}, 아니면 ${wonW(y)} — 약 ${gap(x, y)} 달라져요`;
+      }
       if ((key === 'region' || key === 'own') && +a.price > 0 && E && E.L && E.L.limit) {
         const lim = o => { try { const r = E.L.limit(Object.assign({ price: +a.price, income: 0, debt: 0, rate: 4 }, o)); return Math.floor(Math.min(r.a, r.b)); } catch (e) { return null; } };
         if (key === 'region') { const x = lim({ g: 'reg', own: a.own || 'none' }), y = lim({ g: 'capfree', own: a.own || 'none' }); if (x != null && y != null && x !== y) return `${WHY}${won(+a.price)} 집이면 규제지역은 최대 대출 ${won(x)}, 수도권 비규제지역은 ${won(y)} — 약 ${won(Math.abs(x - y))} 달라져요`; }
