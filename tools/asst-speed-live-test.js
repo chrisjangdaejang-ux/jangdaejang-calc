@@ -36,7 +36,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   x = await T('consult_topic', '전세 5억 월세 1억에 150 비교 현금 4억 있어 대출 이자 바뀌면?');
   check("J07 '대출 이자 바뀌면?' → 금리별 비교(현금이 함께 있어도)", x.ok && /금리가 바뀌면/.test(x.value.head) && /\d%/.test(JSON.stringify(x.value)), x.value);
   x = await T('consult_topic', '디에이치 반포124 일반분양가 3.3㎡당 9,768만 원…전용 84㎡ 33억 원대 무주택이고 현금 20억 있어');
-  check("J01 분양가 33억 원대 − 현금 20억 → 약 13억 모자람(3.3㎡당 값은 집값으로 안 봄·'원대'는 어림)", x.ok && /약 13억 원이 모자라요/.test(x.value.head) && /약 33억/.test(x.value.head), x.value);
+  check("J01 분양가 33억 원대 − 현금 20억 → 약 13억 모자람(3.3㎡당 값은 집값으로 안 봄·'원대'는 어림)", x.ok && /약 13억 원이 모자라요/.test(x.value.head) && /약 33억/.test(x.value.head) && /^디에이치 반포124 분양가/.test(x.value.head), x.value);
   x = await T('consult_topic', '현금 3억으로 서울 집 살까');
   check('분양·청약 말이 없으면 모자라는 돈 카드 안 만듦', !x.ok || !/모자라요/.test(x.value.head), x);
   x = await T('rule_info', '일반공급은?');
@@ -64,6 +64,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('미리 계산: J01#1 모자라는 돈 · J07#1 전세대출 1억 · J10#1 공실 3.75% · J09#1 입주권 · J02#2 일반공급 · J04#2 갈아타기 세금',
     /13억/.test(hits['J01#1']) && /대출 1억/.test(hits['J07#1']) && /3\.75%/.test(hits['J10#1']) && /입주권/.test(hits['J09#1']) && /일반공급/.test(hits['J02#2']) && /양도세/.test(hits['J04#2']), hits);
   check("미리 계산: 짧은 이어지는 말은 계산기 혼자 읽지 않음('현금 4억 있어'를 집 예산으로 · '대출 4억이면?'을 4억 집 담보로 X)", !/집까지 볼 수/.test(hits['J07#1']) && !/담보 기준/.test(hits['J10#2']), [hits['J07#1'], hits['J10#2']]);
+  const pq = async (t, turns) => (await HYB.preTools(t, { turns: turns || [] }, E)).map(p => p.tool + ':' + p.r.value.head).join(' | ');
+  check('미리 계산: 뉴스·금리·청약 일정·지역/단지 전월세 시세(해당 질문일 때만)', /news_rates:.*3\.25%/.test(await pq('기준금리 지금 얼마야?')) && /market_lookup:.*13억 5,000만/.test(await pq('잠실엘스 84 전세 시세 얼마야?'))
+    && /presale_notice:/.test(await pq('서초 롯데캐슬 아트팰리스 청약 언제야?')) && !/market_lookup/.test(await pq('송파구 아파트 요즘 거래 많이 돼?')) && !/news_rates|market_lookup|presale_notice/.test(await pq('두 채 중 뭐부터 팔아?')));
   const kn = HYB.knownOf('한 채는 임대 중', { turns: [U('두 채 중 뭐부터 팔아?')] });
   check("기억한 조건: '두 채 중' → 집 수 2채('한 채는 임대 중'이 집 수를 1채로 덮지 않음)", /집 수 2채/.test(kn) && /임대/.test(kn), kn);
   check('기억한 조건: 현금·월세(단위 없이)·공실', /현금 20억/.test(HYB.knownOf('무주택이고 현금 20억 있어', {})) && /월세 1억에 150/.test(HYB.knownOf('전세 5억 월세 1억에 150 비교', {})) && /공실 두 달/.test(HYB.knownOf('공실 두 달 가정', {})));

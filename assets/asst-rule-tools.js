@@ -60,7 +60,9 @@
       if (m.v >= 10000 && m.v > price) { price = m.v; approx = /^\s*원?\s*대/.test(q.slice(at + m.s.length, at + m.s.length + 4)); } });
     if (!(price > cash)) return null;
     const gap = price - cash;
-    return { ok: true, value: { head: `분양가 ${approx ? '약 ' : ''}${won(price)}에 현금 ${won(cash)}이면 ${approx ? '약 ' : ''}${won(gap)}이 모자라요`,
+    /* 단지 이름(카드 '디에이치 반포124 일반분양가 …')을 제목에 — 실제 AI 가 대상 단지를 놓치지 않게(실제 AI 시험 2차 J01·J20 '반포' 빠짐) */
+    const nm = ((/([가-힣A-Za-z0-9]+(?:\s[가-힣A-Za-z0-9]+){0,2})\s*분양가/.exec(q) || [])[1] || '').replace(/\s*일반$/, '').replace(/^(?:청약|분양)$/, '');
+    return { ok: true, value: { head: `${nm ? nm + ' ' : ''}분양가 ${approx ? '약 ' : ''}${won(price)}에 현금 ${won(cash)}이면 ${approx ? '약 ' : ''}${won(gap)}이 모자라요`,
       nums: [{ k: '분양가', v: `${approx ? '약 ' : ''}${won(price)}`, s: approx ? `'${won(price)}대'라 어림 — 정확한 값은 입주자모집공고` : '말씀하신 값' }, { k: '가진 현금', v: won(cash), s: '말씀하신 값' }, { k: '모자라는 돈', v: `${approx ? '약 ' : ''}${won(gap)}`, s: '분양가 − 현금' }],
       ex: '분양 대금은 계약금·중도금·잔금으로 나눠 내고, 나누는 비율과 중도금 대출 여부는 단지 공고마다 달라요. 모자라는 돈을 대출로 채울 수 있는지는 집값·규제지역·소득에 따라 정해져서 대출 계산으로 따로 확인해야 해요.',
       lines: ['청약 자격(무주택·통장·가점)과 자금 계획은 따로 봐야 해요 — 당첨돼도 잔금을 못 내면 계약을 포기해야 할 수 있어요.'] },
