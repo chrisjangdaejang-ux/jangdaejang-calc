@@ -261,14 +261,26 @@
     const sd = ((ctx && ctx.sido) || []).find(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0);
     if (sd) out.sido = sd.name; else if (best) out.sido = best.sido;
     const incomes = ms0.flatMap((m, i) => {
-      if (out.moneys[i].role !== 'income') return [];
       const label = raw.slice(i ? ms0[i - 1].i + ms0[i - 1].s.length : 0, m.i);
-      const person = /(배우자|남편|아내|와이프|부인|신랑)\s*(?:의|은|는)?\s*(?:연\s*)?(?:소득|연봉)/.test(label) ? 'spouse'
-        : /(?:^|[\s,])(?:제|본인|저의|내|저는|나는|본인은)\s*(?:연\s*)?(?:소득|연봉)/.test(label) ? 'own' : '';
-      return person ? [{ person, amount: m.v }] : [];
+      const income = out.moneys[i].role === 'income';
+      const spouse = /(?:배우자|남편|아내|와이프|부인|신랑)\s*(?:의|은|는)?\s*(?:(?:연\s*)?(?:소득|연봉)(?:은|는|이|가)?)?\s*$/;
+      const own = /(?:^|[\s,])(?:제|본인|저의|내|저는|나는|본인은)\s*(?:(?:연\s*)?(?:소득|연봉)(?:은|는|이|가)?)?\s*$/;
+      const person = spouse.test(label) ? 'spouse' : own.test(label) ? 'own' : '';
+      const omitted = ms0.length === 2 && /^(?:cash|price)$/.test(out.moneys[i].role);
+      /* '아내는 4천' 처럼 소득·연봉을 생략한 말은 뒤에 현금·대출·저축·물건 값 말이 붙으면 소득이 아니다('4천 모았어요'·'4천 대출'·'4천짜리 차') — #174 PR #291 교차 검증 */
+      const tail = raw.slice(m.i + m.s.length, i + 1 < ms0.length ? ms0[i + 1].i : raw.length);
+      const notIncome = !/(?:소득|연봉)/.test(label) && /(?:모았|모은|모아|저축|예금|적금|대출|빚|잔액|짜리|현금|자산|보유|있어|있고|있습|있다|있음|가지고|갖고|보증금|전세|월세|매매|집값|투자)/.test(tail);
+      return person && (income || omitted) && !notIncome ? [{ person, amount: m.v, income, i }] : [];
     });
-    if (incomes.length === 2 && incomes[0].person !== incomes[1].person) {
+    if (incomes.length === 2 && incomes[0].person !== incomes[1].person && incomes.some(x => x.income)) {
       out.incomePair = Object.fromEntries(incomes.map(({ person, amount }) => [person, amount]));
+      for (const { i, income } of incomes) {
+        if (!income) {
+          delete out.money[out.moneys[i].role];
+          out.moneys[i].role = 'income';
+        }
+      }
+      out.money.income = out.incomePair.own;
     }
     out.raw = flat;
     return out;
