@@ -270,7 +270,7 @@
     }
     async function hqReady() {
       const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
-      if (!root.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=49');   // 금액(예산) 읽기
+      if (!root.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=50');   // 금액(예산) 읽기
       if (!root.JDJ_HQ) await ld('assets/home-query.js?v=4');
       const H = root.JDJ_HQ; if (!H) return null;
       if (!H.DICT) { try { H.setDict(await get('bjd', JB.SITE + 'assets/bjd.json?v=1')); } catch (e) { return null; } }

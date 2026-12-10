@@ -1184,7 +1184,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const nx = C().chatNext(ST, D, Q);
       const links = [{ t: '자세히 보기', href: solveUrl(sc.id, '&from=chat'), hand: 1 }];
       /* 결과를 크게 바꾸는 조건(must)을 되묻는 동안에는 카드를 아직 보여 주지 않아요 — 한 가지 가정으로 낸 숫자가 답처럼 보이지 않게(대표 실사용 12/4 18:20) */
-      if (card && !(nx && nx.must)) { const n0 = !card.noCalc && (sc.next || []).find(n => n.k === 'calc'); if (n0) links.push({ t: n0.t, href: hrefOf(n0, a, sc.id) }); bot('', { card, links, sid: sc.id, due: card.due || undefined }); LASTSC = { sc: sc.id, a: Object.assign({}, ST.a) }; TPEND = null; }
+      if (card && !(nx && nx.must)) { const n0 = !card.noCalc && (sc.next || []).find(n => n.k === 'calc'); if (n0) links.push({ t: n0.t, href: hrefOf(n0, a, sc.id) }); if (card.same && card.same.href && /^villa\/z\//.test(card.same.href)) links.splice(1, 0, { t: card.same.t, href: BASE + card.same.href }); bot('', { card, links, sid: sc.id, due: card.due || undefined }); LASTSC = { sc: sc.id, a: Object.assign({}, ST.a) }; TPEND = null; }
       try { const AM = root.JDJ_AMEM; if (AM) { if (a.region && a.region.code) AM.add('area', { g: a.region.code, n: a.region.name }); if (a.danji && a.danji.code && a.danji.apt) AM.add('search', { code: a.danji.code, dong: a.danji.dong, apt: a.danji.apt, band: a.danji.band }); } } catch (e) {}   // 챙길 단지·지역(맞춤 소식에 동의했을 때만 적혀요)
       if (nx) {
         ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0, ext: nx.ext ? 1 : 0 }; ST.askAt = Date.now();   // 물은 때 — 2시간·날짜가 바뀌면 만료(C().askStale)
@@ -1278,6 +1278,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (btn) { text = String(qv).slice(1); qv = undefined; }
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
+      if (t && /(재개발|재건축|정비구역|구역|번지일원|입주권)/.test(t)) { const RZ = await getJ('rxz', DATA + 'redev/zones.json').catch(() => null); if (RZ && RZ.z) ctx.zones = RZ.z; }   // 아는 구역이면 단계를 되묻지 않게(engine #176)
       const prev = LOG.slice();
       if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();

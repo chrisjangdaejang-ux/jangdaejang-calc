@@ -165,6 +165,18 @@
   }
   /** 문장 → {money:{role:만원}, moneys:[{v, role}], date, endMonth, houses, kids, newly, own, rel, deal, area, myscore, stage, region:{code,name}, sido}
       ctx.sgg: [{code, name, sido, short}] · ctx.today 'YYYY-MM-DD'(달만 쓴 날짜를 다가오는 달로) */
+  function zoneIn(flat, ZS) {
+    const F = flat.replace(/[-‐–·]/g, ''); let best = [], bl = 0;
+    for (const z of ZS) {
+      const k = String(z && z.n || '').replace(/[\s\-‐–·]/g, ''); if (k.length < 2 || k.length < bl) continue;
+      const i = F.indexOf(k); if (i < 0) continue;
+      if (k.length < 5 && !new RegExp('^(?:\\d+)?(?:구역|재개발|재건축|지구|촉진|정비)').test(F.slice(i + k.length)) ) continue;
+      if (/\d$/.test(k) && /^\d/.test(F.slice(i + k.length))) continue;   // 신당8 ↛ 신당81
+      if (k.length > bl) { best = [z]; bl = k.length; } else best.push(z);
+    }
+    if (best.length > 1) { const g = best.filter(z => z.gn && F.indexOf(z.gn) >= 0); if (g.length) best = g; }
+    return best.length === 1 ? best[0] : null;
+  }
   function extract(text, ctx) {
     const raw = String(text || '').replace(/\s+/g, ' ').trim(), flat = raw.replace(/\s/g, ''), out = { money: {}, moneys: [] };
     const ms0 = moneys(raw);
@@ -222,6 +234,12 @@
     if (sc) { const v = +sc[sc.length - 1]; if (v >= 0 && v <= 84) out.myscore = v; }
     /* '정비구역 지정이 철회됐대'·'해제 고시는 없고 지정은 유지'·'계약만 취소, 구역 지정은 그대로'는 지금 단계를 말한 게 아니라 지정 상태 얘기 — '정비구역 지정 단계'로 읽지 않음(engine #251) */
     for (const [w, n] of STAGE_W) if (flat.indexOf(w) >= 0) { if (n === '3' && /(해제|취소|철회|효력|무효|무산|백지화|빠졌|풀렸|유지|그대로|살아있)/.test(flat)) continue; out.stage = n; break; }
+    /* 집예보가 아는 정비구역 이름('창신동23-606번지일원 재개발 언제 돼요?') → 그 구역의 지금 단계를 채워요(아는 값은 되묻지 않기, engine #176).
+       ctx.zones = 서울시 정비사업 추진현황(data/redev/zones.json z) — 짧은 이름(본동·영천)은 뒤에 '구역·재개발·재건축'이 붙을 때만, 같은 이름 여러 곳이면 구 이름으로 좁히고 그래도 여럿이면 채우지 않아요 */
+    if (ctx && ctx.zones && ctx.zones.length && /(재개발|재건축|정비|구역|조합|번지|일원|지구|단계|언제|입주권)/.test(flat)) {
+      const z = zoneIn(flat, ctx.zones);
+      if (z) { out.zone = { id: z.id, n: z.n, gn: z.gn || '', st: z.st, sn: z.sn || '' }; if (out.stage == null && +z.st >= 3) out.stage = String(z.st); }
+    }
     if (/장기일반/.test(flat)) out.rtype = 'l'; else if (/단기/.test(flat) && /임대/.test(flat)) out.rtype = 's';
     const sgg = (ctx && ctx.sgg) || [];
     let best = null;
@@ -366,6 +384,7 @@
     if (sl.endMonth && has('acq') && !a.acq && !has('end') && /(샀|매수|취득|구입|사서|산집|분양받)/.test(sl.raw || '')) { const [yy, mm] = sl.endMonth.split('-').map(Number), last = new Date(Date.UTC(yy, mm, 0)).getUTCDate(); a.acq = `${sl.endMonth}-${String(last).padStart(2, '0')}`; from.acq = F + '(날짜는 그달 말일로 봤어요)'; }
     if (sl.myscore != null && sc.id === 'cy_where') { a.myscore = sl.myscore; from.myscore = F; }
     put('rel', sl.rel); put('deal', sl.deal); put('stage', sl.stage);
+    if (sl.zone && sc.id === 'redev_stage') { a.zone = sl.zone; from.zone = F; }
     if (sc.id === 'cy_where') cyFill(sl.raw || '', a, from, F);
     if (sc.id === 'temp2') t2Fill(sl.raw || '', a, from, F);
     if (sc.id === 'acq_tax') { const fr = String(sl.raw || ''); if (/(생애최초|생애첫|생애처음|처음사는집|첫집)/.test(fr)) a.firstBuy = 'y'; if (/(빌라|다세대|연립|도시형)/.test(fr)) a.villa = 'y'; }   // 이어지는 답에서도 기억
@@ -1649,11 +1668,12 @@
   S.redevStage = (a, E) => {
     const miss = need(a, ['stage']); if (miss.length) return { need: miss };
     const ST = (E.RD && E.RD.STAGES) || {}, cur = +a.stage, keys = Object.keys(ST).map(Number).filter(k => k >= 3).sort((x, y) => x - y);
-    const left = keys.filter(k => k > cur);
-    return { head: `${ST[cur] || ''} 단계예요 — 착공까지 ${left.length}단계 남았어요`,
+    const left = keys.filter(k => k > cur), Z = a.zone && +a.zone.st === cur ? a.zone : null;
+    return { head: `${Z ? `${Z.n}${Z.gn ? `(${Z.gn})` : ''}은 지금 ` : ''}${ST[cur] || ''} 단계예요 — 착공까지 ${left.length}단계 남았어요`,
+      same: Z ? { t: `${Z.n} 구역 정보 보기(단계 이력·고시)`, s: '서울시 정비사업 추진현황의 단계 이력·면적·세대수', href: `villa/z/${encodeURIComponent(Z.id)}/` } : undefined,
       nums: [{ k: '남은 단계', v: left.length ? left.map(k => ST[k]).join(' → ') : '착공', s: '' }, { k: '조합원 입주권이 생기는 때', v: '관리처분인가', s: cur >= 8 ? '이미 지났어요 — 지금은 입주권으로 거래돼요' : '그 전까지는 주택(또는 토지)으로 거래돼요' }],
       info: [{ t: '관리처분인가 뒤의 조합원입주권도 양도세 비과세 판정 때 주택 수에 들어가요.', ok: true, src: 'cgt89_2' }, { t: '2021년 1월 1일 이후 취득한 분양권도 주택 수에 들어가요.', ok: true, src: 'cgt89_2' }],
-      warn: ['조합원 지위 양도 제한(투기과열지구 재건축 조합설립 뒤 등)이 있는지 구역마다 꼭 확인하세요.', '단계마다 걸리는 시간은 구역마다 크게 달라요. 구역 지도에서 비슷한 구역의 과거 기간을 보세요.'], note: '서울시 정비사업 단계 기준', src: ['redev_law', 'cgt89_2', 'cleanup'] };
+      warn: ['조합원 지위 양도 제한(투기과열지구 재건축 조합설립 뒤 등)이 있는지 구역마다 꼭 확인하세요.', '단계마다 걸리는 시간은 구역마다 크게 달라요. 구역 지도에서 비슷한 구역의 과거 기간을 보세요.'].concat(Z ? ['구역 단계는 서울시 정비사업 추진현황 자료 기준이라 최근 고시가 늦게 반영될 수 있어요. 토지이음 고시로 한 번 더 확인하세요.'] : []), note: Z ? '서울시 정비사업 추진현황(구역 단계) · 정비사업 단계 기준' : '서울시 정비사업 단계 기준', src: ['redev_law', 'cgt89_2', 'cleanup'] };
   };
 
   /* 재개발 예산(3~5억 재개발 투자)·재건축 몸테크 — 계산은 assets/guide-redev.js(scenarios.json ext:"redev"). 구역·실거래·정책 자료(E.RX)가 있어야 해요 */
