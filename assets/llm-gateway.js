@@ -243,7 +243,10 @@
         return true;
       }).join(' ');
     });
-    return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), dropped };
+    let out = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    /* 앞 문장을 뺐으면 남은 첫 문장의 이음말('다만·또한·그리고…')을 떼어 글이 어색하게 시작하지 않게 */
+    if (dropped.length) out = out.replace(/^(\*\*)?(다만|또한|그리고|하지만|그래서|그러나|따라서|이때|이 경우)\s*,?\s*/, '$1');
+    return { text: out, dropped };
   }
 
   /* ---------- v14 흘려보내기 화면 글(숫자 검증 유지) ----------
@@ -372,7 +375,8 @@
           : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
         fix = null;
         const t0 = Date.now(), r = await srv(body, sv ? sv.round() : undefined); lat.srv.push(Date.now() - t0);
-        if (r && r.via) lat.via = r.via;
+        if (r && r.via) { lat.via = r.via; (lat.vias = lat.vias || []).push(r.via); }
+        if (r && r.wkWhy) lat.wkWhy = String(r.wkWhy).slice(0, 12);   // 새 서버에서 구글로 넘어간 이유(시험 기록)
         if (!r.ok) {
           if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; }
           /* 미리 계산을 붙인 첫 요청이 거절되면(모양·서버 차이) 붙이지 않은 보통 경로로 한 번 더 — 답이 안 나오는 일 없게 */
@@ -384,7 +388,10 @@
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
           const G = numGuard(r.text, srcs.concat(userTexts));
-          const raw = String(r.text || ''), heavy = G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
+          const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
+          /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
+          const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);
+          const heavy = leadLost || G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
           if (G.dropped.length && heavy && !fixed && round <= ROUNDS) {
             fixed = 1; if (sv) sv.reset(); dropped0 = G.dropped.slice(0, 6);
             const bad = []; G.dropped.forEach(d => (d.n || []).forEach(x => { if (bad.indexOf(x) < 0 && bad.length < 8) bad.push(String(x).replace(/[^\d.]/g, '').slice(0, 12)); }));

@@ -150,7 +150,7 @@ async function main() {
         const g = G.grade(x, ans, { prevUser, card, today });
         rows.push({ ci, sid: x.sid, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
           tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
-          rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
+          rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
         done++;
         console.log(`${done}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
         hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) hist.push({ r: 'b', t: String(ans.text).slice(0, 300) });
@@ -170,6 +170,8 @@ async function main() {
     for (let i = 1; i < PAR; i++) { try { pages.push(await mkPage()); } catch (e) { console.log('시험 기기 추가 실패: ' + String(e && e.message || e).slice(0, 80)); } }
     if (PAR > 1) console.log(`동시 시험 기기 ${pages.length}대 · 대화 ${convs.length}개 · 발화 ${turns.length}개`);
     await Promise.all(pages.map(worker));
+    meta.wkState = await Promise.all(pages.map(pg => pg.evaluate(() => window.JDJ_ASST_TEST.wk ? window.JDJ_ASST_TEST.wk() : null).catch(() => null)));   // 새 서버 전환 상태(기기별 새 서버·구글·자동 전환 횟수·마지막 실패 이유)
+    console.log('새 AI 상담 서버 전환 상태: ' + JSON.stringify(meta.wkState));
   } catch (e) { if (!stop) stop = 'error:' + String(e && e.message || e).slice(0, 60); }
   rows.sort((a, b) => a.ci - b.ci || a.i - b.i); rows.forEach(r => { delete r.ci; });
   const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
@@ -178,7 +180,9 @@ async function main() {
   { const q = (xs, p) => { const a = xs.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : null; };
     const fa = rows.map(r => r.lat && r.lat.firstAi != null ? r.lat.firstAi : null);
     sum.first50 = q(fa, 0.5); sum.first95 = q(fa, 0.95);
-    sum.via = {}; rows.forEach(r => { const v = (r.lat && r.lat.via) || 'none'; sum.via[v] = (sum.via[v] || 0) + 1; }); }
+    sum.via = {}; rows.forEach(r => { const v = (r.lat && r.lat.via) || 'none'; sum.via[v] = (sum.via[v] || 0) + 1; });
+    sum.viaRounds = {}; rows.forEach(r => ((r.lat && r.lat.vias) || []).forEach(v => { sum.viaRounds[v] = (sum.viaRounds[v] || 0) + 1; }));   // 서버 왕복마다 어느 서버였나(발화 하나에 왕복 여러 번)
+    sum.wkWhy = {}; rows.forEach(r => { const w = r.lat && r.lat.wkWhy; if (w) sum.wkWhy[w] = (sum.wkWhy[w] || 0) + 1; }); }
   let usage = null;
   try {
     if (page) usageN = await page.evaluate(() => window.JDJ_ASST_TEST && window.JDJ_ASST_TEST.usage()).catch(() => usageN);

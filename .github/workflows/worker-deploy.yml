@@ -103,7 +103,8 @@ jobs:
             if echo "$H" | grep -q '"key":true' && echo "$H" | grep -q '"test":true'; then ok=1; break; fi
           done
           if [ "$ok" = 1 ]; then
-            node smoke.js "$URL" || ok=0
+            # 비밀값을 넣은 직후에는 장부(Durable Object)가 잠깐 옛 버전(키 없음)으로 답할 수 있어(12/10 첫 배포 'nokey') 15초 간격 3번까지 확인
+            ok=0; for j in 1 2 3; do node smoke.js "$URL" && { ok=1; break; }; sleep 15; done
           fi
           if [ "$ok" != 1 ]; then
             echo "::error::새 서버 확인 실패 — 직전 버전으로 되돌려요(화면은 이미 구글 서버로 자동 전환)"
