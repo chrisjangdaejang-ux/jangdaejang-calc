@@ -499,7 +499,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=1'], ['JDJ_ANEWS', 'assets/asst-news.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=2']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=1'], ['JDJ_ANEWS', 'assets/asst-news.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=3']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -1455,7 +1455,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!root.JDJ_LIFE) await script('assets/life-view.js?v=5');
         if (!root.JDJ_STN) await script('assets/station-near.js?v=1');
         if (!root.JDJ_NEAR) await script('assets/near-core.js?v=1');
-        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=2');
+        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=3');
         if (root.JDJ_ALIFE && root.JDJ_ALIFE.topicOf(lfQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const AK = root.JDJ_ASK;

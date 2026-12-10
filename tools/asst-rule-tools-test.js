@@ -109,6 +109,8 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const cv = await R.converse(['잠실엘스 시세', '그럼 전세는?'], R.envOf());
   check("이어 묻기에 동 이름: '그럼 전세는?' → '잠실동 잠실엘스 84㎡ 전세 시세'(13억 5,000만 원)", /13억 5,000만 원/.test(cv.text), cv.text.slice(0, 200));
 
+  const AL = require('../assets/asst-life.js'), ACo = require('../assets/ask-core.js');
+  check("생활 질문 단지 이름: 조사만 낱말 끝에서 지움('은마'·'은행주공'·'월드메르디앙'·'가락쌍용'이 잘리던 것)", ['은마 관리비 얼마예요?', '은행주공 관리비', '월드메르디앙 관리비', '가락쌍용 관리비', '헬리오시티는 관리비가 얼마예요?'].map(q => AL.danjiName(q, ACo).name).join('|') === '은마|은행주공|월드메르디앙|가락쌍용|헬리오시티');
   console.log(`asst-rule-tools: ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
