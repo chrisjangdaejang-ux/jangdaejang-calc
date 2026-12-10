@@ -334,6 +334,8 @@
       } else {
         delete a.incomePair;
       }
+      a.ownIncomeConfirmed = !!sl.incomePair ||
+        /^(?:제|내|본인|저의)(?:연)?(?:소득|연봉)/.test(sl.raw || '');
     }
     if (M.wrentNew != null && has('wrent')) { a.wrentNew = M.wrentNew; from.wrentNew = F; }   // 오를 것으로 보는 월세 — 계산은 지금 월세로, 오른 경우는 따로 보여 줘요(확정 조건으로 쓰지 않음)
     if (M.wdep != null && !put('wdep', M.wdep)) { if (M.dep == null) M.dep = M.wdep; } put('pub', M.pub); put('acqp', M.acqp); if (M.acqp != null && sc.id === 'exempt' && a.acqp == null) { a.acqp = M.acqp; from.acqp = F; }   // 비과세 고민: 산 값을 말했으면 비과세가 안 될 때 세금까지(묻지는 않음)
@@ -576,18 +578,37 @@
     if (last && last.sc === 'rent_to_buy' && last.a && last.a.incomePair && t.length <= 60 && !/\d/.test(t)) {
       const P = last.a.incomePair, both = /합산|합쳐|합친|같이\s*(?:넣|계산)|둘\s*다/.test(t) && !/(안\s*(?:되|돼|된)|불가|못\s*해|어렵)/.test(t), solo = /(본인|제|저|내)\s*(?:소득|연봉)?\s*만|합산.{0,6}(안\s*(?:되|돼|된)|불가|못\s*해|어렵)/.test(t);
       if (both || solo) {
-        const a = Object.assign({}, last.a); delete a.incomePair; a.income = both ? P.own + P.spouse : P.own;
+        const a = Object.assign({}, last.a); delete a.incomePair; a.ownIncomeConfirmed = !both; a.income = both ? P.own + P.spouse : P.own;
         return { st: { id: 'rent_to_buy', a, from: { income: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 }, fix: `${both ? '부부 합산' : '본인'} 연 소득 ${won(a.income)}으로 다시 계산할게요.` };
       }
     }
     if (last && last.sc === 'rent_to_buy' && last.a && t.length <= 60 && !/(한도|주담대|빌릴|빌려|dsr|ltv|취득세|양도세|청약|시세|\?|？)/i.test(t)) {
-      const X = extract(t, ctx) || {}, M = X.money || {}, K = ['dep', 'jloan', 'cash', 'income'].filter(k => M[k] != null && +M[k] >= 0);
+      const X = extract(t, ctx) || {}, M = X.money || {};
+      const spouse = /^(?:배우자|아내|남편|부인|와이프|신랑)\s*(?:의|은|는)?\s*(?:(?:연\s*)?(?:소득|연봉)(?:은|는|이|가)?\s*)?/;
+      const rest = t.trim().replace(spouse, '');
+      const amount = moneys(rest);
+      /* '배우자는 4천만 원 대출이 있어요' — 소득·집값이 아니라 배우자 기존 대출(합산 심사 때 함께 봄). 대출 한도 상담·4천만 원 집으로 빠지던 것(engine #174 PR #292 남은 실패) */
+      if (rest !== t.trim() && amount.length === 1 && /(대출|빚|융자)/.test(rest) && !/전세\s*(자금)?\s*대출/.test(rest)) {
+        const a = Object.assign({}, last.a, { dbal: amount[0].v, spouseDbal: true });
+        return { st: { id: 'rent_to_buy', a, from: { dbal: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 }, fix: `배우자 대출 ${won(amount[0].v)}은 소득이 아니라 기존 대출로 넣을게요 — 부부 소득을 합산해 심사하면 이 대출의 1년 원리금도 함께 계산돼요.` };
+      }
+      if (last.a.ownIncomeConfirmed && !last.a.incomePair &&
+          rest !== t.trim() && amount.length === 1 && amount[0].i === 0 &&
+          /^(?:이야|이에요|예요|입니다|이요|요)?[.!]?$/.test(rest.slice(amount[0].s.length).trim())) {
+        const a = Object.assign({}, last.a, { incomePair: { own: +last.a.income, spouse: amount[0].v } });
+        return { st: { id: 'rent_to_buy', a, from: { income: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 } };
+      }
+      const K = ['dep', 'jloan', 'cash', 'income'].filter(k => M[k] != null && +M[k] >= 0);
       if (!K.length && M.dbal != null && /전세\s*(자금)?\s*대출/.test(t)) { M.jloan = M.dbal; K.push('jloan'); }
       if (K.length) {
         const a = Object.assign({}, last.a), from = {}, LB = { dep: '보증금', jloan: '전세대출 잔액', cash: '모은 돈', income: '연 소득' };
         K.forEach(k => { a[k] = +M[k]; from[k] = '대화'; });
         /* 소득을 하나로 다시 말하면 예전 부부 소득 비교를 버리고, 둘로 다시 말하면 새 비교로(engine #289 교차 검증 — 10억 4,900만 원 '본인만'으로 잘못 보이던 것) */
-        if (M.income != null) { if (X.incomePair) { a.incomePair = X.incomePair; a.income = X.incomePair.own; } else delete a.incomePair; }
+        if (M.income != null) {
+          a.ownIncomeConfirmed = !!X.incomePair || /^(?:제|내|본인|저의)(?:연)?(?:소득|연봉)/.test(X.raw || '');
+          if (X.incomePair) { a.incomePair = X.incomePair; a.income = X.incomePair.own; }
+          else delete a.incomePair;
+        }
         return { st: { id: 'rent_to_buy', a, from, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 }, fix: `${K.map(k => `${LB[k]} ${won(+M[k])}`).join(' · ')}으로 고쳐서 다시 계산할게요.` };
       }
     }
@@ -883,6 +904,11 @@
     if (/학원가|학군|초등학교|중학교|고등학교|학교|통학|배정/.test(H) && /아파트|단지|이사|지역|동네|주거|곳/.test(H) && !/청약|세금|양도|취득|대출|재건축|재개발|분양|직선거리/.test(H)) add('school_move', 6);
     if (/디딤돌|버팀목|신생아|특례대출|특례로|정책대출|신혼(부부|가구)?(전용)?대출|보금자리/.test(H) && /대출|자격|대상|되나|될까|받을수|조건|한도|신청/.test(H) && !/dsr|ltv|스트레스/.test(H)) add('special_loan', 6);
     if (/언제|시점|시기|적기|10년채우|내년까지/.test(H) && /팔|파는|파나|매도|처분|매각/.test(H) && !/팔고사|사고팔|뭘사|살까|갈아타|이사|매수시기|살때|기한|언제까지|일시적|입주|잔금/.test(H)) add('sell_when', 6);
+    if (slots.money.dep > 0 && slots.money.jloan > 0 && slots.money.cash > 0 &&
+        /전세/.test(H) && /(?:매매|매수)로(?:갈아타|옮기)|집을?사려/.test(H) &&
+        !/주담대한도만|대출한도만|취득세만|양도세만/.test(H)) {
+      return { top: { id: 'rent_to_buy', score: MIN }, alts: [], scores: list.slice(0, 6), slots, norm: N };
+    }
     list.sort((a, b) => b.score - a.score || b.pri - a.pri);
     /* 상가·창고·공장·빌딩 질문은 주거용 찾기·출퇴근·재개발 예산 고민으로 보내지 않음(engine #168 대본: 잘못 보내기가 못 알아듣기보다 나쁨) */
     if (NONRES.test(N.hay) && !/아파트|빌라|오피스텔|주택|전세|청약/.test(N.hay.replace(/(아파트)?단지내상가/g, '상가'))) for (let i = list.length - 1; i >= 0; i--) if (RES_ONLY.indexOf(list[i].id) >= 0) list.splice(i, 1);
@@ -1556,6 +1582,7 @@
         head: '부부 소득 합산이 가능한지 먼저 확인해 주세요',
         ex: "합산이 된다면 '합산으로 계산해 줘', 안 된다면 '본인 소득만으로 계산해 줘'라고 말씀해 주세요. 그 소득으로 바로 다시 계산해 드려요.",
         nums: [
+          { k: '쓸 수 있는 돈', v: won(use), s: `보증금 ${won(+a.dep)} − 전세대출 ${won(JL)} + 모은 돈 ${won(+a.cash || 0)}` },
           { k: '본인만 가정한 최대 집값', v: won(B.P), s: `본인 연 소득 ${won(own)}` },
           { k: '합산 가정 최대 집값', v: won(combined.P), s: `합산 가정 연 소득 ${won(own + spouse)} · 배우자 연 소득 ${won(spouse)}` },
           { k: '두 가정의 차이', v: won(Math.abs(combined.P - B.P)) },
@@ -1924,7 +1951,7 @@
     { id: 'room_area', sc: '', when: f => /(같은|동일|똑같은)(전용)?(면적|평형|평수|크기)/.test(f) && /방\S{0,1}(개수|갯수|수|몇개)|방이몇/.test(f),
       make: (f) => ({ head: '같은 전용면적이라도 방 개수는 다를 수 있어요 — 면적만으로 방 개수를 짐작하지 않아요', nums: [{ k: '아파트', v: '조건으로 집 찾기에서 방 개수 자료가 있는 단지만 확인 — 없으면 \'방 개수 미확인\'으로 따로 표시' }, { k: '빌라·다세대', v: '타입 자료가 거의 없어 평면도·현장으로 확인(자료 없으면 미확인)' }],
         ex: (/빌라|다세대|연립/.test(f) ? '빌라는 같은 건물 안에서도 호마다 방 배치가 다른 경우가 많아요. ' : '') + '같은 면적에 방 2개·3개 타입이 함께 있는 단지도 있어요. 매물 정보의 방 개수는 중개사에게 평면도를 받아 맞는지 확인하세요.', src: [] }) },
-    { id: 'jeonse_safe', sc: 'deposit_safe', when: f => /(보증금|전세)/.test(f) && /(안전한지|안전해|안전할까|안전한가|안전하나|안전할지|안전해요|떼일|떼이|못\s*받을|돌려받|봐주세요|봐줘|괜찮은지)/.test(f) && !/(보증보험|확정일자|전입)/.test(f)
+    { id: 'jeonse_safe', sc: 'deposit_safe', when: f => /(보증금|전세)/.test(f) && /(안전한지|안전해|안전할까|안전한가|안전하나|안전할지|안전해요|떼일|떼이|못\s*받을|돌려받|봐주세요|봐줘|괜찮은지)/.test(f) && !/(보증보험|확정일자|전입)/.test(f) && !(/전세대출/.test(f) && /집을?사려.*예산/.test(f))
       && !(/월세/.test(f) && /(어느쪽|뭐가|어떤게|중에?(뭐|어느)|중어느|비교|vs|나은지|나을지|낫|덜드|유리)/i.test(f)),   // '월세와 전세 중 어느 쪽이 나은지 봐줘'는 비교(wolse_conv) — '봐줘'로 보증금 걱정 카드가 나오던 것(engine #174 PR #281)   // '전세 보증금 안전할까'(내 비서 시작 질문 글을 그대로 쳐도 — 2026-12-09)
       make: (f, t, M) => ({ head: `${M.length ? `보증금 ${won(M[0].v)}, ` : ''}돌려받을 수 있는지는 집값과 빚을 함께 봐야 해요`, nums: [{ k: '전세가율', v: '(보증금 + 근저당) ÷ 매매 시세 — 80% 미만 괜찮은 편 · 90% 이상 위험' }, { k: '전세보증보험(HUG)', v: '보증금 + 빚이 시세의 90%(빌라는 공시가격의 126%) 이하' }],
         ex: '계약 전에 등기부등본으로 집주인과 근저당을 확인하고, 이사 당일 전입신고와 확정일자를 받아 두세요.', src: ['hug', 'lh3'], ask: { key: 'kb', t: '이 집 매매 시세(빌라는 공시가격)와 등기부의 근저당 금액을 알려 주시면 전세가율을 계산해 드려요. 단지 이름을 알려 주셔도 돼요.', why: '이걸 여쭤보는 이유: 시세 대비 보증금(전세가율)이 80%를 넘으면 집값이 조금만 내려도 돌려받기 어려워져서, 시세를 알아야 위험을 판단해요' } }) },
