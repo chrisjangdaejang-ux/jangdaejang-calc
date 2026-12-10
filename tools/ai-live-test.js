@@ -166,7 +166,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   const rep = G.serverReport(sm, 'ai-fields-v1'); check('서버 보고: 숫자·갈래만(질문 글 없음)', !/q2|답/.test(JSON.stringify(rep)) && rep.sum.n === 2);
   const all = R.loadSets('assistant/llm-sample.json,tools/ai-live/sets/fields-v1.json', ROOT), TL = require('../assets/assistant-tools.js');
   const ids = all.map(i => i.id);
-  check('세트: 두 세트 합 143항목·id 겹침 없음', all.length === 143 && new Set(ids).size === ids.length, all.length);
+  check('세트: 두 세트 합 164항목(표본 66 — calc PR #71)·id 겹침 없음', all.length === 164 && new Set(ids).size === ids.length, all.length);
   check('세트: 기대 도구는 모두 실제 도구 이름', all.every(i => (i.tools || []).every(t => TL.NAMES.indexOf(t) >= 0)));
   check('세트: 정규식 모두 읽힘', all.every(i => (i.turns || [{ checks: i.checks || [] }]).every(t => (t.checks || []).every(c => { try { new RegExp(c.re); return true; } catch (e) { return false; } }))));
   const fv = require('./ai-live/sets/fields-v1.json'); const doms = new Set(fv.items.map(i => i.domain));
