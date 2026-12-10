@@ -894,8 +894,10 @@ html body.gchat-on .jtab{display:flex!important}
     try {
       var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
       if (!p || !p.m || !PUSH.state().on || !/^[a-f0-9]{32}$/.test(String(p.id || '')) || !/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve([]);
-      return within(fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id) }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-        return j && j.ok && j.fresh && j.day === TODAY && /^owner-\d{8}-v\d{1,3}$/.test(String(j.mid || '')) && /^[a-f0-9]{64}$/.test(String(j.msha || '')) ? [TODAY, j.mid, j.msha] : [];
+      return within(fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!(j && j.ok && j.fresh && j.day === TODAY && /^owner-\d{8}-v\d{1,3}$/.test(String(j.mid || '')) && /^[a-f0-9]{64}$/.test(String(j.msha || '')))) return [];
+        if (TH.kvPut) TH.kvPut('otid', [String(p.id), api]);
+        return [TODAY, j.mid, j.msha];
       }).catch(function () { return []; }), 8000).then(function (x) { return Array.isArray(x) ? x : []; });
     } catch (e) { return Promise.resolve([]); }
   }
@@ -1218,7 +1220,11 @@ html body.gchat-on .jtab{display:flex!important}
   function ownerTestSync() {
     var id = '', s = PUSH.state(), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
     if (s.on && s.m) try { var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'); if (p && /^[a-f0-9]{32}$/.test(String(p.id || ''))) id = String(p.id); } catch (e) {}
-    if (TH.kvPut) TH.kvPut('otid', id && /^https:\/\/script\.google\.com\//.test(api) ? [id, api] : []);
+    if (TH.kvPut) {
+      if (!id || !/^https:\/\/script\.google\.com\//.test(api)) TH.kvPut('otid', []);
+      else if (preview()) TH.kvPut('otid', [id, api]);
+      else if (TH.kvGet) TH.kvGet('otid').then(function (old) { if (!Array.isArray(old) || old[0] !== id || old[1] !== api) TH.kvPut('otid', []); });
+    }
     return id;
   }
   $('pushOn').addEventListener('click', function () { if (!PUSH_OK) return; $('pushMsg').textContent = ''; pushSub().then(function (r) { $('pushMsg').textContent = r.ok ? '휴대폰 알림을 켰어요.' : WHY[r.why] || WHY.server; T('asst_push', { v: r.ok ? 'on' : r.why }); drawPush(); }); });
