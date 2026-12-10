@@ -89,7 +89,7 @@ check('③ 화면: 오늘 이미 받은 무관 기사 카드도 정리(tidyToday
 
 /* ---------- 파일 번호 ---------- */
 const sw = read('sw.js');
-check('파일 번호: assistant-core v21 · guide v67 · amem v4 · sw jdj-v547', /assistant-core\.js\?v=21/.test(page) && /assistant-core\.js\?v=21/.test(sw) && /guide\.js\?v=67/.test(page) && /guide\.js\?v=67/.test(sw) && /amem\.js\?v=4/.test(page) && /amem\.js\?v=4/.test(sw) && /jdj-v547/.test(sw));
+check('파일 번호: assistant-core v21 · guide v67 · amem v4 · sw jdj-v548', /assistant-core\.js\?v=21/.test(page) && /assistant-core\.js\?v=21/.test(sw) && /guide\.js\?v=67/.test(page) && /guide\.js\?v=67/.test(sw) && /amem\.js\?v=4/.test(page) && /amem\.js\?v=4/.test(sw) && /jdj-v548/.test(sw));
 check('대표 전용 원고는 건드리지 않음(owner-msg.json 형식 그대로)', (() => { try { return !!JSON.parse(read('assistant/owner-msg.json')); } catch (e) { return false; } })());
 
 console.log(`asst-card-tidy: 통과 ${ok} · 실패 ${bad}`);
