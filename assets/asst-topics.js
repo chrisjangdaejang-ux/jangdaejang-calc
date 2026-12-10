@@ -184,6 +184,8 @@
     const v = (k, x) => { if (x != null && isFinite(x) && x > 0) s[k] = x; };
     v('cash', after(t, '(?:현금|가진\\s*돈|모은\\s*돈|자기\\s*자금|여윳돈)'));
     v('loan', after(t, '(?:대출(?:금)?|빚)'));
+    // 명시적으로 대출을 없애거나 0원으로 정정하면 이전 금액을 보존하지 않음.
+    if (/(?:대출(?:금)?|빚)\s*(?:은|이|을|를|도)?\s*(?:0\s*(?:원|만\s*원|만원|억)?(?=\s|$|으로|으로는|이야|이에요|입니다)|없(?:어|음|이|는|습니다|어요)|없이)/.test(t)) s.loan = 0;
     v('rent', after(t, '(?:월세|임대료|월\\s*임대료)'));
     /* 필요한 생활비: '월 500만 필요'·'생활비 월 400' — '연금 월 150만 원으로 생활비가 부족'의 150은 받는 돈이라 아님 */
     { const nd = /월\s*(\d[\d,]*)\s*만?\s*원?\s*(?:이|은|정도|쯤)?\s*(?:필요|있어야|들어|써|쓰)/.exec(t) || /생활비\s*(?:는|가|로|를)?\s*(?:월\s*)?(\d[\d,]*)\s*만/.exec(t); if (nd) v('need', man(nd[1] + '만')); }
@@ -413,6 +415,7 @@
         ask: { t: `${!R ? '받는(받을) 월세' : ''}${!R && !s.land && isB ? '와 ' : ''}${isB && !s.land ? '대지 면적(평)' : ''}${!P ? (R || (isB && !s.land) ? '과 ' : '') + '매매가' : ''}을 알려 주세요.`, why: WHY + '같은 값이라도 월세가 얼마 나오는지, 땅이 얼마나 넓은지에 따라 비싼지 싼지가 달라져요', quick: [q(isB ? '대지 80평, 월세 1200 가정' : '월세 300, 8억이면?', isB ? '예: 대지 80평·월세 1,200만' : '예: 월세 300만·8억')] },
         links: [L.rtms] });
     }
+    if (!Number.isInteger(s.vac == null ? 0 : s.vac) || (s.vac || 0) < 0 || (s.vac || 0) > 12) return out('yield', s, { card: { head: '1년 공실 기간은 0~12개월로 계산해요', ex: '1년 임대료를 계산하려면 1년 중 공실이 몇 개월인지 알려 주세요.' }, ask: { t: '공실은 1년에 몇 개월인가요?', why: '연간 임대료 계산에 필요한 조건이에요.', quick: [] }, links: [] });
     const yr = R * 12, vac = s.vac || 0, eff = R * (12 - vac), g = yr / P * 100, ge = eff / P * 100;
     const nums = [{ k: '1년 임대료', v: won(yr), s: `월 ${won(R)} × 12` }, { k: '단순 수익률', v: p1(g), s: '세금·관리비 빼기 전' }];
     let head = `1년 임대료 ${won(yr)}, 단순 수익률 ${p1(g)}예요`;
@@ -421,9 +424,11 @@
     if (s.loan) {
       const rate = s.rate || 5, intr = s.loan * rate / 100, eq = P - s.loan, net = eff - intr;
       nums.push({ k: `대출 ${won(s.loan)} 이자(연 ${rate}% 가정)`, v: `1년 ${won(Math.round(intr))}`, s: `월 ${won(Math.round(intr / 12))}` });
-      nums.push({ k: `내 돈 ${won(eq)} 기준 수익률`, v: p1(net / eq * 100), s: `(${won(eff)} − 이자) ÷ ${won(eq)}` });
+      if (eq > 0) nums.push({ k: `내 돈 ${won(eq)} 기준 수익률`, v: p1(net / eq * 100), s: `(${won(eff)} − 이자) ÷ ${won(eq)}` });
+      else nums.push({ k: '자기자본 수익률', v: '계산 불가', s: '매매가에서 대출을 뺀 금액이 0원 이하예요.' });
       head = `대출 ${won(s.loan)}을 쓰면 내 돈 ${won(eq)}에 1년 ${won(Math.round(net))}이 남아요(연 ${rate}% 가정)`;
       ex = `매매가 ${won(P)}·월세 ${won(R)}${vac ? `·공실 ${vac}달` : ''} 조건이에요. 금리가 1%p 오르면 1년 이자가 ${won(Math.round(s.loan / 100))} 늘어요. 취득세·중개보수는 빼기 전이에요.`;
+      if (eq <= 0) { head = `연간 임대료에서 이자만 빼면 ${won(Math.round(net))}이에요(연 ${rate}% 가정)`; ex += ' 매매가 이상을 대출받는 가정이므로 실제 대출 가능 여부를 확인해야 해요. 자기자본 수익률은 계산하지 않아요.'; }
     }
     if (s.land) { nums.splice(1, 0, { k: '대지 평당(단순)', v: won(Math.round(P / s.land)), s: `${won(P)} ÷ 대지 ${s.land}평` }); ex = `대지 평당 ${won(Math.round(P / s.land))}은 건물값이 포함된 단순 매매가 ÷ 대지 평수예요(순수 땅값이 아니에요). ` + ex; }
     const isB2 = /(건물|빌딩)/.test(t) || s.kind === 'b';
