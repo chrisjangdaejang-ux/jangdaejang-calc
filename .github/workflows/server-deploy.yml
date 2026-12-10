@@ -1,0 +1,64 @@
+name: 서버 자동 배포
+# 대표 2026-12-10 13:11 ⑥ '서버를 고칠 때마다 대표가 직접 배포하는 구조 개선' — engine 47 문서 19장.
+# main 의 tools/agent-backend.gs 가 바뀌면: ① 문법·전체 시험(tools/*-test.js) 통과 → ② 같은 배포 ID 에 새 버전 → ③ ping 으로 새 버전 확인, 실패면 이전 버전으로 자동 되돌림.
+# 비밀값 GAS_CREDS(= clasp 3.4.1 로그인으로 만든 ~/.clasprc.json 전체 — `npx -y @google/clasp@3.4.1 login --no-localhost`, 2.x 는 구글이 막은 방식이라 쓰지 않음)·GAS_SCRIPT_ID 는 환경 jipyebo-ops(main 만)에만. 배포 ID 는 비우면 assets/agents.js 웹 앱 주소에서.
+# 이 워크플로는 clasp 를 설치하지 않고 Apps Script API 를 직접 불러요(tools/gas-deploy.js 가 clasp 2·3 자격 증명 모양을 모두 읽음).
+# 수동 실행: mode = deploy · dry(확인만) · rollback(version 번호로 배포만 되돌림).
+on:
+  push:
+    branches: [main]
+    paths: ['tools/agent-backend.gs']
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'deploy(배포) · dry(확인만) · rollback(되돌리기)', required: false, default: 'deploy' }
+      version: { description: 'rollback 일 때 되돌릴 버전 번호', required: false, default: '' }
+permissions:
+  contents: read
+concurrency:
+  group: server-deploy
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.event.inputs.mode != 'rollback'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 서버 문법 검사
+        run: cp tools/agent-backend.gs /tmp/agent-backend.js && node --check /tmp/agent-backend.js
+      - name: 전체 시험(tools/*-test.js)
+        run: |
+          fails=0
+          for f in tools/*-test.js; do timeout 300 node "$f" </dev/null > /tmp/t.log 2>&1 || { echo "실패: $f"; tail -5 /tmp/t.log; fails=$((fails+1)); }; done
+          echo "실패 $fails 개"; test "$fails" -eq 0
+  deploy:
+    needs: verify
+    if: always() && github.ref == 'refs/heads/main' && (needs.verify.result == 'success' || github.event.inputs.mode == 'rollback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: jipyebo-ops
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 배포(실패하면 이전 버전 유지)
+        env:
+          GAS_CREDS: ${{ secrets.GAS_CREDS }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+          MODE: ${{ github.event.inputs.mode || 'deploy' }}
+          VER: ${{ github.event.inputs.version || '' }}
+        run: |
+          case "$MODE" in
+            dry) node tools/gas-deploy.js --dry ;;
+            rollback) [[ "$VER" =~ ^[0-9]+$ ]] || { echo '되돌릴 버전 번호(숫자)가 필요해요'; exit 1; }; node tools/gas-deploy.js --rollback="$VER" ;;
+            *) node tools/gas-deploy.js ;;
+          esac
