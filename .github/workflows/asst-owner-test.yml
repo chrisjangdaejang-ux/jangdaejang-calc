@@ -1,6 +1,8 @@
 name: 대표 전용 시험 톡
 on:
   workflow_dispatch:
+    inputs:
+      retry_id: { description: '대표 요청 미표시 원고 1회 복구 ID(비우면 재발송 금지)', required: false, default: '' }
   push:
     branches: [main]
     paths:
@@ -16,7 +18,7 @@ jobs:
   owner_test:
     if: github.ref == 'refs/heads/main' && github.actor == 'chrisjangdaejang-ux' && github.triggering_actor == 'chrisjangdaejang-ux'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +29,7 @@ jobs:
       - run: npm install --ignore-scripts --no-save web-push@3.6.7
       - run: node tools/push-owner-test.js
         env:
+          OWNER_RETRY_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_id || 'owner-20261211-v1' }} # 12/11 대표 명시 재발송, 날짜·표시·횟수 서버 확인
           GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
