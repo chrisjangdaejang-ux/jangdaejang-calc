@@ -63,7 +63,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=45"></script>
-<script src="../assets/guide.js?v=81"></script>
+<script src="../assets/guide.js?v=82"></script>
 <script src="../assets/llm-gateway.js?v=14"></script>
 <script src="../assets/asst-stream.js?v=1"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -509,7 +509,7 @@ html body.gchat-on .jtab{display:flex!important}
   var ACARD = window.JDJ_ACARD || null;
   /** 표본 꼬리표: 새 카드는 few, 예전에 저장된 기간 비교 카드는 본문 건수로(assets/asst-card.js facts) */
   function fewOf(m) { if (m.few != null) return m.few; var f = ACARD && m.tag === '자체 분석' ? ACARD.facts(m) : null; return f && f.few ? f.few : ''; }
-  var TYPS = { mkt: ['실거래 자료 확인 중', '면적대별 중간값 계산 중', '답 정리하는 중'], card: ['보낸 소식 카드 확인 중', '실거래 자료 확인 중', '같은 동네 흐름 비교 중', '전세·금리 확인 중', '주변 계획 살펴보는 중'], '': ['질문 이해하는 중', '공개 자료 찾는 중', '계산 도구로 확인 중', '답 정리하는 중'], ai: ['자료 찾는 중', '계산 중', '정리 중'] };   // ai: 실제 AI 먼저 경로(v20 먼저 보여 주기 — '확인하고 있어요')
+  var TYPS = { mkt: ['실거래 자료 확인 중', '면적대별 중간값 계산 중', '답 정리하는 중'], card: ['보낸 소식 카드 확인 중', '실거래 자료 확인 중', '같은 동네 흐름 비교 중', '전세·금리 확인 중', '주변 계획 살펴보는 중'], '': ['질문 이해하는 중', '공개 자료 찾는 중', '계산 도구로 확인 중', '답 정리하는 중'], ai: ['자료 찾는 중', '계산 중', '정리 중'], ai2: ['조금만 기다려 주세요'] };   // ai2: 카드 없는 복잡한 상담이 12초를 넘겼을 때(20초까지 기다림)   // ai: 실제 AI 먼저 경로(v20 먼저 보여 주기 — '확인하고 있어요')
   function typStages(k) { return TYPS[k] || TYPS['']; }
   /* 단계 문구 바꾸기: 화면에 준비 표시가 있는 동안 2.5초마다 다음 단계(실제 AI 경로는 부르는 도구 이름 — assistant-hybrid JDJ_ASTAGE), 10초 넘으면 '조금만 더 걸려요' */
   var TYP = { t0: 0, i: 0, live: '' };
@@ -530,6 +530,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (!TYP.t0) { TYP.t0 = Date.now(); TYP.i = 0; }
     var L = typStages(el.getAttribute('data-k') || ''); if (!now) TYP.i++;
     var st = el.querySelector('.st'); if (!st) return;
+    if (el.getAttribute('data-k') === 'ai2') { st.textContent = L[0]; return; }   // 자세히 계산하고 있어요(조금만 기다려 주세요)
     var txt = TYP.live || L[Math.min(TYP.i, L.length - 1)];
     st.textContent = txt + (Date.now() - TYP.t0 > 10000 ? ' · 조금만 더 걸려요' : '');
   }
@@ -623,7 +624,7 @@ html body.gchat-on .jtab{display:flex!important}
     }
     /* 답 준비 표시(대표 12/8 08:07): 얼굴 + '답을 준비하고 있어요' + 움직이는 점 3개 + 단계 문구(실제 부르는 도구 기준, 2~3초마다), 10초 넘으면 '조금만 더 걸려요' */
     if (m.typing) typStart();
-    if (m.typing) return row('<div class="gb bot atyp" role="status" aria-live="polite" data-k="' + esc(m.stage || '') + '"><span class="tt">' + (m.stage === 'ai' ? '확인하고 있어요' : '답을 준비하고 있어요') + '</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="st">' + esc(typStages(m.stage)[0]) + '</small></div>', cont);
+    if (m.typing) return row('<div class="gb bot atyp" role="status" aria-live="polite" data-k="' + esc(m.stage || '') + '"><span class="tt">' + (m.stage === 'ai' ? '확인하고 있어요' : m.stage === 'ai2' ? '자세히 계산하고 있어요' : '답을 준비하고 있어요') + '</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><small class="st">' + esc(typStages(m.stage)[0]) + '</small></div>', cont);
     /* 길잡이의 글 답(계산 카드가 아닌 말)도 같은 얼굴·말풍선으로 */
     if (m.who === 'bot' && !m.card && !m.typing && m.t != null && m.t !== '') {
       var k = L ? L.length - 1 : -1; while (k > 0 && L[k] && (L[k].offer || L[k].care)) k--;   // 뒤에 붙은 맞춤 소식 제안·챙겨 줘 카드는 건너뜀(그 앞 말의 단추가 사라지던 것 — 청약 가점 결과 '넣을 만한 청약 보기')

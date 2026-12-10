@@ -43,12 +43,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* ③ 화면 연결 */
   const GJ = read('assets/guide.js'), AH = read('assistant/index.html');
   check('guide: 진행 표시 stage ai 를 먼저 · onPre 로 카드를 진행 표시 위에', /const ty = \{ who: 'bot', t: '…', typing: 1, stage: 'ai' \};\s*LOG\.push\(ty\); paint\(\);/.test(GJ) && /LOG\.splice\(k, 0, preM\); paint\(\);/.test(GJ) && /onPre, turns:/.test(GJ));
-  check('guide: 12초 기다림(AI_WAIT) 뒤 fallback wait — 새 서버 답 글이 흐르는 중이면 최대 45초까지 미룸', /const AI_WAIT = 12000;/.test(GJ) && /res\(\{ fallback: 'wait' \}\)/.test(GJ) && /setTimeout\(\(\) => chk\(res\), \+o\.aiWait \|\| AI_WAIT\)/.test(GJ) && /JDJ_ASTREAM_AT[\s\S]{0,120}45000/.test(GJ));
+  check('guide: 카드 있으면 12초·없으면 20초(12초 뒤 ai2 문구) — 새 서버 답 글이 흐르는 중이면 최대 45초까지 미룸', /const AI_WAIT = 12000, AI_WAIT_LONG = 20000;/.test(GJ) && /if \(preM \|\| w2 <= w1\) return chk\(res\);\s*ty\.stage = 'ai2'; paint\(\);/.test(GJ) && /setTimeout\(\(\) => chk\(res\), w2 - w1\)/.test(GJ) && /res\(\{ fallback: 'wait' \}\)/.test(GJ) && /JDJ_ASTREAM_AT[\s\S]{0,120}45000/.test(GJ));
+  check("내 비서: 12초 넘은 복잡한 상담 '자세히 계산하고 있어요' + '조금만 기다려 주세요'", /m\.stage === 'ai2' \? '자세히 계산하고 있어요'/.test(AH) && /ai2: \['조금만 기다려 주세요'\]/.test(AH) && /data-k'\) === 'ai2'\) \{ st\.textContent = L\[0\]; return; \}/.test(AH));
   check('guide: 카드 보여 줬으면 실패·시간 초과에 카드 + 링크로 마무리(규칙 경로로 다시 가지 않음, 오류 문구 없음)', /if \(preM\) \{[\s\S]{0,700}kind: 'next', head: '이어서 보기'[\s\S]{0,200}save\(\); paint\(\); return;\s*\}/.test(GJ) && !/(오류|실패했어요|에러)/.test(GJ.slice(GJ.indexOf('v20 먼저 보여 주기'), GJ.indexOf('if (aiFirstOn && await planTry(null))'))));
   check('guide: AI 답은 카드 아래에(같은 카드 다시 안 넣음, 같은 기준·근거 줄 빼기)', /m\.hy\.head === preM\.hy\.head/.test(GJ) && /asOf: \(m\.hy\.asOf \|\| \[\]\)\.filter\(x => a0\.indexOf\(x\) < 0\)/.test(GJ) && /o\.keepPre\(preM\.id\)/.test(GJ));
   check("내 비서: '확인하고 있어요' + 단계(자료 찾는 중 → 계산 중 → 정리 중)", /ai: \['자료 찾는 중', '계산 중', '정리 중'\]/.test(AH) && /m\.stage === 'ai' \? '확인하고 있어요'/.test(AH) && /keepPre: keepPre/.test(AH));
   check('내 비서: 서버 깨우기는 실제 AI 기기만·GET ping·20초 간격·입력창 포커스/글쓰기', /var aiWarm = function \(\) \{ (if \(AST && AST\.wkOn\(\{ action: 'llm' \}\)\) return; \/\*[^*]*\*\/ )?if \(!AI_WARM \|\| \(!HYLIVE && !HYPUB && !HYBETA\) \|\| Date\.now\(\) - SRV_AT < AI_WARM_GAP\) return;/.test(AH) && /\?action=ping/.test(AH) && /AI_WARM_GAP = 20000/.test(AH) && /focusin[\s\S]{0,80}gcIn/.test(AH));
-  check('파일 번호: guide v81 · assistant-hybrid v20 (화면·서비스 워커)', ['index.html', 'assistant/index.html', 'solve/index.html', 'sw.js'].every(f => /guide\.js\?v=81/.test(read(f))) && /assistant-hybrid\.js\?v=20/.test(AH));
+  check('파일 번호: guide v82 · assistant-hybrid v20 (화면·서비스 워커)', ['index.html', 'assistant/index.html', 'solve/index.html', 'sw.js'].every(f => /guide\.js\?v=82/.test(read(f))) && /assistant-hybrid\.js\?v=20/.test(AH));
 
   /* ④ 실제 AI 시험 실행기 지표 */
   check('ASST_TEST.ask: 첫 내용 표시 시간·완료 시간·카드 머리', /first: tf \? tf - t0 : done, done: done, preCard: pc/.test(AH));

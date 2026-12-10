@@ -1022,7 +1022,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const CKx = o.ck || CK, keep = () => !o.keep || !!o.keep(), AI = () => !o.noAI && aiOn();
     chatCss(); document.body.classList.add('gchat-on');   // 대화 중에는 아래 탭 줄을 숨겨 입력창이 가려지지 않게
     let ST = null, LOG = [];
-    const AI_WAIT = 12000;   // v20 실제 AI 답을 화면이 기다리는 최대 시간(그 뒤엔 먼저 보여 준 카드·규칙 답으로 마무리)
+    const AI_WAIT = 12000, AI_WAIT_LONG = 20000;   // v20 실제 AI 답을 화면이 기다리는 최대 시간(그 뒤엔 먼저 보여 준 카드·규칙 답으로 마무리)
     const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     /* 대화 기록은 이 기기에만 30일 — 지난 기록은 읽지 않고 바로 지움(개인정보처리방침 '대화 기록'과 같은 기간) */
     if (o.store) { try { const sv = o.store.load() || {}; ST = sv.st || null; LOG = Array.isArray(sv.log) ? sv.log : []; } catch (e) {} }
@@ -1358,7 +1358,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (o.hybrid && o.llmFirst && t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND)) && o.llmFirst()) {
         /* v20 먼저 보여 주기(대표 12/10 18:55 — 서버 왕복 약 4.7초를 기다리는 동안 빈 화면이던 것, 화면 쪽만·비용 0원):
            ① 보내자마자 '확인하고 있어요' 진행 표시(단계: 자료 찾는 중 → 계산 중 → 정리 중) ② 규칙 상담 모듈이 미리 계산한 확실한 숫자 카드가 있으면(assistant-hybrid preCard) 진행 표시 위에 바로
-           ③ 실제 AI 문장이 오면 그 카드 아래에 이어 붙임(카드는 한 번만) ④ AI 가 실패하거나 AI_WAIT(12초) 안에 안 오면: 카드를 보여 줬으면 카드 + 화면 링크로 마무리, 아니면 아래 규칙 경로 그대로(실패를 알리는 말 없이) */
+           ③ 실제 AI 문장이 오면 그 카드 아래에 이어 붙임(카드는 한 번만) ④ AI 가 실패하거나 AI_WAIT(카드 있으면 12초·없으면 20초) 안에 안 오면: 카드를 보여 줬으면 카드 + 화면 링크로 마무리, 아니면 아래 규칙 경로 그대로(실패를 알리는 말 없이) */
         let H = null, preM = null, open1 = true;
         const ty = { who: 'bot', t: '…', typing: 1, stage: 'ai' };
         LOG.push(ty); paint();
@@ -1372,9 +1372,16 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           const r0 = C().classify(t, D, ctx);
           const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
           let tmo = 0; const tw0 = Date.now();
-          /* 새 AI 상담 서버 실시간 답(engine 47 문서 24장): AI_WAIT 가 지나도 답 글이 흘러 들어오는 중이면(4초 안에 새 글 — llm-gateway JDJ_ASTREAM_AT) 끝까지 기다림(최대 45초) — 쓰던 답을 지우고 카드로 끝내지 않게 */
+          /* 새 AI 상담 서버 실시간 답(engine 47 문서 24장): 기다리는 시간이 지나도 답 글이 흘러 들어오는 중이면(4초 안에 새 글 — llm-gateway JDJ_ASTREAM_AT) 끝까지 기다림(최대 45초) — 쓰던 답을 지우고 카드로 끝내지 않게 */
           const chk = res => { const lv = +(root.JDJ_ASTREAM_AT || 0); if (lv > tw0 && Date.now() - lv < 4000 && Date.now() - tw0 < 45000) { tmo = setTimeout(() => chk(res), 1000); return; } res({ fallback: 'wait' }); };
-          H = await Promise.race([Promise.resolve(hp).catch(() => null), new Promise(res => { tmo = setTimeout(() => chk(res), +o.aiWait || AI_WAIT); })]);
+          /* 기다리는 시간(두 AI 판단 12/10 — Cloudflare 스트리밍 이전 뒤 다시 조정): 숫자 카드를 먼저 보여 준 간단한 질문은 AI_WAIT(12초),
+             카드 없이 AI 답이 핵심인 복잡한 상담은 AI_WAIT_LONG(20초)까지 — 12초가 지나면 진행 문구를 '자세히 계산하고 있어요(조금만 기다려 주세요)'로 바꿔 알림 */
+          const w1 = +o.aiWait || AI_WAIT, w2 = +o.aiWaitLong || AI_WAIT_LONG;
+          H = await Promise.race([Promise.resolve(hp).catch(() => null), new Promise(res => { tmo = setTimeout(() => {
+            if (preM || w2 <= w1) return chk(res);
+            ty.stage = 'ai2'; paint(); stat('guide_ai1', { v: 'long' });
+            tmo = setTimeout(() => chk(res), w2 - w1);
+          }, w1); })]);
           clearTimeout(tmo);
         } catch (e) { H = null; }
         open1 = false;
