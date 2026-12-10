@@ -1,0 +1,60 @@
+{
+ "at": "2026-12-10 15:33",
+ "main": {
+  "won": 93,
+  "budget": 50000,
+  "left": 49907,
+  "pct": 0,
+  "avg7": 47,
+  "next7": 327
+ },
+ "test": {
+  "today": {
+   "n": 82,
+   "won": 73.3
+  },
+  "dayCap": 15000,
+  "total": {
+   "n": 82,
+   "won": 73.3
+  }
+ },
+ "beta": {
+  "open": true,
+  "link": true,
+  "devices": 0,
+  "active7": 0,
+  "today": {
+   "n": 0,
+   "won": 0
+  },
+  "mon": {
+   "m": "2026-12",
+   "won": 0
+  },
+  "cap": 50000,
+  "pct": 0,
+  "warn": {
+   "dev": 60,
+   "day": 3000,
+   "expect": 1500,
+   "devices": 8,
+   "devMax": 300
+  }
+ },
+ "who": {
+  "test": {
+   "n": 82,
+   "won": 73.3
+  }
+ },
+ "mon": {
+  "m": "2026-12",
+  "who": {
+   "test": {
+    "n": 82,
+    "won": 73.3
+   }
+  }
+ }
+}
