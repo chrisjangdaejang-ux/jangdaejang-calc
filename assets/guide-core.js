@@ -1498,7 +1498,7 @@
         : '지금 조건으로는 대출 한도가 나오지 않아요',
       nums: B.P ? [useN, { k: '최대 집값', v: won(B.P), s: `대출 ${won(B.n.loan.L)} 포함, 취득세·중개보수 뺀 값` }] : [useN],
       warn: [dbalWarn(a2), use <= 0 ? '모은 돈이 생기면 그 금액을 알려 주세요. 같은 조건으로 다시 계산해요.' : '', '보증금을 돌려받는 날과 새 집 잔금일을 맞춰야 해요. 집주인과 만기일·반환일을 먼저 확인하세요.', '집을 사면 청약 무주택 기간이 끊겨요. 가점이 높다면 청약과 먼저 비교해 보세요.'].filter(Boolean),
-      note: `무주택 · 연 소득 ${won(+a.income)}${a2.debt ? ` · 다른 대출 원리금 ${won(a2.debt)}/년` : ''} · ${GNAME[B.g]}`, src: ['fsc_dsr', 'loan'] };
+      note: `무주택 · 연 소득 ${won(+a.income)}${a2.debt ? ` · 다른 대출 원리금 ${won(a2.debt)}/년` : ''} · ${GNAME[B.g]}`, src: ['fsc_dsr', 'loan'], noCalc: !B.P };   // 살 수 있는 집값이 없으면 '이 예산 맞춤 단지 찾기'를 붙이지 않아요
   };
 
   S.moveTime = (a, E) => {
