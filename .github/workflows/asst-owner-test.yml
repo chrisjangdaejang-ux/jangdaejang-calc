@@ -1,6 +1,11 @@
 name: 대표 전용 시험 톡
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'assistant/owner-msg.json'
+      - '.github/workflows/asst-owner-test.yml'
 permissions:
   contents: read
   pages: read
@@ -11,7 +16,7 @@ jobs:
   owner_test:
     if: github.ref == 'refs/heads/main' && github.actor == 'chrisjangdaejang-ux' && github.triggering_actor == 'chrisjangdaejang-ux'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
