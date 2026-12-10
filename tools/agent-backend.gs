@@ -14160,9 +14160,16 @@ function pushTestDone(b) {
 /* #234 시험 기기 확인(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 빈 신호를 받았을 때 시험 기기 후보만 물어요.
    설정된 기기 번호와 같고, 10분 안에 보낸(claimed/accepted) 시험 기록이 있고, 아직 확인 안 했을 때만 fresh=true — 한 시험에 한 번.
    v97: 원고 발송이면 그 원고 id·해시도 돌려줘요(기기는 이 원고만 보여 줌 — 날짜 지난 원고·다른 원고 표시 금지) */
+/* v105 #132 — 당일 원고는 실제 표시까지 재조회 가능. */
 function ownerTestPeekPlan(id, cfg, ledger, now) {
   if (cfg.enabled !== '1' || !/^[a-f0-9]{32}$/.test(String(id || '')) || String(id) !== String(cfg.id || '') || !Array.isArray(ledger)) return null;
-  const x = ledger.filter(e => e && (e.status === 'claimed' || e.status === 'accepted') && !e.peek && Number.isFinite(e.at) && now - e.at >= 0 && now - e.at < 600000).pop();
+  // 원고 발송은 당일 최신 접수 건을 실제 화면 표시(shown)까지 다시 확인할 수 있어야 해요.
+  // 기존 일반 시험 신호는 10분/1회 제한 그대로, 다른 기기와 지난 날짜는 허용하지 않아요.
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const valid = e => e && Number.isFinite(e.at) && now >= e.at && (e.status === 'claimed' || e.status === 'accepted');
+  const latest = ledger.filter(e => valid(e) && e.mid && e.day === day && /^owner-\d{8}-v\d{1,3}$/.test(String(e.mid)) && e.mid.slice(6, 14) === day.replace(/-/g, '') && /^[a-f0-9]{64}$/.test(String(e.msha || ''))).sort((a,b) => b.at - a.at)[0];
+  if (latest && !latest.shown) return latest;
+  const x = ledger.filter(e => valid(e) && !e.mid && !e.peek && now - e.at < 600000).pop();
   return x || null;
 }
 function pushTestPeek(b) {
@@ -14633,7 +14640,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v103';
+const SERVER_VERSION = 'v105';
 const AI_TEST_DAY0 = 15000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
