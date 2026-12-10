@@ -511,7 +511,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=1'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=3']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=1'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=4']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -1481,13 +1481,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          → 공개 자료 숫자·기준 시점·출처로 바로 답(assets/asst-life.js, 비용 0원). 단지·지역이 없으면 이유와 함께 되묻고 다음 말과 합침. 세금·대출·청약은 가로채지 않음 */
       const lfQ = LPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && t.length <= 30 ? `${t} ${LPEND}` : t;
       LPEND = '';
-      if (lfQ && qv === undefined && (!ST || !ST.id || ST.done) && /(관리비|관리\s*비용|충당금|장충금|마트|백화점|쇼핑|아울렛|코스트코|트레이더스|공매|온비드|경매|버스|정류장|정류소|생활\s*환경|생활\s*편의|편의\s*시설|주변\s*시설|인프라|주변\s*생활|살기\s*(좋|편|어때|어떤)|주변\s*환경|동네\s*환경)/.test(lfQ)) {
+      if (lfQ && qv === undefined && (!ST || !ST.id || ST.done) && /(관리비|관리\s*비용|충당금|장충금|마트|백화점|쇼핑|아울렛|코스트코|트레이더스|공매|온비드|경매|미세먼지|버스|정류장|정류소|생활\s*환경|생활\s*편의|편의\s*시설|주변\s*시설|인프라|주변\s*생활|살기\s*(좋|편|어때|어떤)|주변\s*환경|동네\s*환경)/.test(lfQ)) {
         if (!root.JDJ_KCOST) await script('assets/kcost-view.js?v=1');
         if (!root.JDJ_ONBID) await script('assets/onbid-view.js?v=1');
         if (!root.JDJ_LIFE) await script('assets/life-view.js?v=5');
         if (!root.JDJ_STN) await script('assets/station-near.js?v=1');
-        if (!root.JDJ_NEAR) await script('assets/near-core.js?v=1');
-        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=3');
+        if (!root.JDJ_NEAR) await script('assets/near-core.js?v=2');
+        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=4');
         if (root.JDJ_ALIFE && root.JDJ_ALIFE.topicOf(lfQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const AK = root.JDJ_ASK;

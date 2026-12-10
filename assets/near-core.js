@@ -6,7 +6,9 @@
      · 걸어서 몇 분 = 추정(직선 × 1.3 ÷ 분당 67m) — 실제 길 찾기 결과가 아니라 '추정'이라고 씀.
      · 위치: exact(공공 좌표·단지 좌표) / dong(건물 좌표가 없어 같은 동 아파트 단지 위치의 가운데로 어림 — '동 가운데 기준 추정'이라고 씀).
      · 버스 자료가 없는 시·군·구(index.miss — TAGO 연계 안 된 곳)에선 '0곳' 대신 '자료 미확인'.
-   window.JDJ_NEAR = { R, walkEst, mTxt, bus, busLine, dongCenter, sdOf, around, html, css, setFetch, SRC } · node require 됨(시험 tools/near-core-test.js) */
+   12/10 오후: 지나는 버스 노선(data/bus 조각 rt·rs — 국토부 경유정류장, 정류장 이름으로 맞춤), 지하철 출구(data/subway/exit.json — 출구 수·출구 주변 버스, 출구 좌표 없어 거리는 역 중심),
+   미세먼지(data/air/now.json — 에어코리아 원래 측정값·측정 시각, 공개 승인 뒤에만 파일이 생김. 없으면 칸을 숨김). 배차 간격·첫차·막차는 공공 자료에 없어 '미확인'.
+   window.JDJ_NEAR = { R, walkEst, mTxt, bus, busLine, routeLine, routeNos, routeSrc, exits, exitOf, exitLine, air, airLine, airSrc, dongCenter, sdOf, around, html, css, setFetch, SRC } · node require 됨(시험 tools/near-core-test.js) */
 (function (root) {
   'use strict';
   const R = [300, 500, 1000], DETOUR = 1.3, WALK = 67;
@@ -38,13 +40,60 @@
     const want = [...keys].filter(k => ix.t[k]);
     const tiles = await Promise.all(want.map(k => get(base + 'bus/t/' + k + '.json')));
     if (tiles.some(t => !t)) return null;                        // 조각 하나라도 못 받으면 '0곳'이라 말하지 않음
-    let n3 = 0, n5 = 0, best = null;
-    for (const t of tiles) { const p = t.p || []; for (let i = 0; i + 1 < p.length; i += 2) {
+    let n3 = 0, n5 = 0, best = null, bestR = null;
+    const hasR = !!ix.routes, rset = new Set(); let k5 = 0, u5 = 0;
+    for (const t of tiles) { const p = t.p || [], rs = t.rs, rt = t.rt || []; for (let i = 0; i + 1 < p.length; i += 2) {
       const la = p[i] / 1e4, lo = p[i + 1] / 1e4; if (Math.abs(la - lat) > dLa || Math.abs(lo - lng) > dLo) continue;
-      const d = hav(lat, lng, la, lo); if (d <= R[0]) n3++; if (d <= R[1]) n5++; if (d <= R[2] && (best == null || d < best)) best = d; } }
+      const d = hav(lat, lng, la, lo), r = hasR && rs ? rs[i / 2] : null;
+      if (d <= R[0]) n3++;
+      if (d <= R[1]) { n5++; if (hasR) { if (r) { k5++; r.forEach(x => rset.add(rt[x])); } else u5++; } }
+      if (d <= R[2] && (best == null || d < best)) { best = d; bestR = r ? r.map(x => rt[x]) : null; } } }
     const m = best == null ? null : Math.round(best / 10) * 10;
-    return { n3, n5, m, w: m == null ? null : walkEst(m), at, miss: miss && !n5 && m == null };
+    const rts = hasR ? { n5: rset.size, k5, u5, list: [...rset].sort((a, b) => (parseInt(a, 10) || 1e9) - (parseInt(b, 10) || 1e9) || String(a).localeCompare(String(b))), near: bestR, at: ix.routes.at || '' } : null;
+    return { n3, n5, m, w: m == null ? null : walkEst(m), at, miss: miss && !n5 && m == null, rt: rts };
   }
+  /** 지나는 버스 노선 한 줄(국토부 버스노선별 경유정류장 — 정류장 이름으로 맞춘 값). 노선 자료가 아직 공개 전이면 '' */
+  function routeLine(b) {
+    if (!b || !b.rt || b.miss || b.m == null) return '';
+    const r = b.rt;
+    if (!r.k5 && !r.near) return '지나는 노선 미확인(정류장을 노선 자료와 맞추지 못했어요)';
+    const near = r.near ? `가장 가까운 정류장 ${r.near.length}개 노선` : '가장 가까운 정류장 노선 미확인';
+    return (r.k5 ? `직선 500m 안 정류장을 지나는 노선 ${r.list.length}개${r.u5 ? `(정류장 ${r.u5}곳은 미확인)` : ''} · ` : '') + near;
+  }
+  const routeNos = (b, n) => (b && b.rt && b.rt.list.length ? b.rt.list.slice(0, n || 6).join(' · ') + (b.rt.list.length > (n || 6) ? ' 등' : '') : '');
+  const routeSrc = b => b && b.rt ? `국토교통부 버스노선별 경유정류장${b.rt.at ? ' ' + ymd(b.rt.at) + ' 운행일' : ''}(정류장 이름으로 맞춤) · 배차 간격·첫차·막차는 공공 자료에 없어 미확인` : '';
+
+  /* ---- 지하철 출구(국토교통부 TAGO 지하철정보 — 출구 번호별 주변 시설·버스, 출구 좌표 없음) ---- */
+  const stKey = n => String(n || '').replace(/\([^)]*\)/g, '').replace(/역$/, '').trim();
+  async function exits(base) { return get((base || DATA()) + 'subway/exit.json'); }
+  /** E(exit.json)·역 이름 → { x: 출구 수, b: 출구 주변 버스 노선 수 } | null(자료 없음 = 미확인) */
+  function exitOf(E, name) { const v = E && E.s && E.s[stKey(name)]; return v ? { x: v[0], b: v[1] } : null; }
+  const exitLine = x => x ? `출구 ${x.x}개${x.b ? ` · 출구 주변 버스 노선 ${x.b}개` : ''}` : '';
+  const EXIT_NOTE = '역까지 거리는 역 중심 기준이에요(출구 위치 자료가 없어 출구 기준 거리는 미확인)';
+
+  /* ---- 미세먼지(한국환경공단 에어코리아 — 측정소의 원래 측정값 그대로, 측정 시각 표시) ---- */
+  /** xy → { n, sido, d, prec('e'|'n'), t, p10, p25, g10, g25, f10, f25 } | null(자료 없음) — 가장 가까운 측정소(국가배경·항만 측정소 뺌) */
+  async function air(xy, base) {
+    if (!xy || !isFinite(xy[0])) return null;
+    const A = await get((base || DATA()) + 'air/now.json'); if (!A || !A.s) return null;
+    const L = [];
+    for (const s of A.s) { if (/국가배경|항만/.test(s[5] || '')) continue; L.push({ s, d: hav(+xy[1], +xy[0], s[2], s[3]) }); }
+    L.sort((a, b) => a.d - b.d);
+    if (!L.length || L[0].d > 20000) return null;
+    // 가장 가까운 측정소가 장비 점검·통신 장애로 값이 없으면, 그보다 3km 안쪽으로 더 먼 측정소 중 값이 있는 곳(없으면 가장 가까운 곳 그대로 '미확인')
+    const okv = x => x.s[7] != null && !x.s[11];
+    const pick = okv(L[0]) ? L[0] : (L.find(x => okv(x) && x.d <= L[0].d + 3000) || L[0]);
+    const s = pick.s;
+    return { n: s[0], sido: s[1], d: Math.round(pick.d / 100) * 100, prec: s[4], t: s[6], p10: s[7], p25: s[8], g10: s[9], g25: s[10], f10: s[11], f25: s[12],
+      alt: pick !== L[0] ? { n: L[0].s[0], why: L[0].s[11] || '값 없음' } : null, usual: null };
+  }
+  const airV = (x, g, f) => x == null || f ? `미확인${f ? `(${f})` : ''}` : `${Math.round(x)}㎍/㎥${g ? ' ' + g : ''}`;
+  /** '27㎍/㎥ 좋음 · 초미세먼지 14㎍/㎥ 보통' (앞에 '미세먼지' 없이 — 칸 이름이 미세먼지일 때) */
+  const airVal = a => a ? `${airV(a.p10, a.g10, a.f10)} · 초미세먼지 ${airV(a.p25, a.g25, a.f25)}` : '';
+  const airWhere = a => a ? `${a.n} 측정소(직선 약 ${mTxt(a.d)}${a.prec === 'n' ? ', 측정소 위치 추정' : ''}${a.alt ? `, 더 가까운 ${a.alt.n} 측정소는 ${a.alt.why}` : ''}) · 측정 시각 ${a.t}` : '';
+  function airLine(a) { return a ? `미세먼지 ${airVal(a)} — ${airWhere(a)}` : ''; }
+  const AIR_USUAL = '평소 수준은 미확인(측정값을 모으는 중이에요)';
+  const airSrc = a => a ? '한국환경공단 에어코리아 대기오염정보(실시간 측정값은 확정 전 자료라 바뀔 수 있어요)' : '';
   /** 한 줄: '직선 300m 안 4곳 · 500m 안 9곳 · 가장 가까운 정류장 직선 120m(걸어서 약 2분, 추정)' */
   function busLine(b) {
     if (!b) return '';
@@ -76,9 +125,9 @@
     let xy = Array.isArray(o.xy) && isFinite(o.xy[0]) ? [+o.xy[0], +o.xy[1]] : null, prec = 'exact', n = 0;
     if (!xy) { const c = await dongCenter(sd, o.g, o.dong, base); if (!c) return null; xy = [c[0], c[1]]; prec = 'dong'; n = c[2]; }
     const S = root.JDJ_STN || (typeof require === 'function' ? require('./station-near.js') : null);
-    const [b, P] = await Promise.all([bus(xy, o.g, base), S && sd ? S.load(base, sd, u => get(u)) : null]);
-    const st = P && S ? S.nearest(P, xy, { n: 2 }) : [];
-    return { prec, xy, n, sd, bus: b, st, stAsOf: P && S ? S.asOf(P) : '' };
+    const [b, P, E, a] = await Promise.all([bus(xy, o.g, base), S && sd ? S.load(base, sd, u => get(u)) : null, exits(base), air(xy, base)]);
+    const st = (P && S ? S.nearest(P, xy, { n: 2 }) : []).map(x => Object.assign({}, x, { ex: exitOf(E, x.n) }));
+    return { prec, xy, n, sd, bus: b, st, stAsOf: P && S ? S.asOf(P) : '', air: a, exAt: E ? E.at : '' };
   }
   /** 빌라·오피스텔·건물 상세 칸 — '주변 교통(지하철·버스)' */
   function html(r, label) {
@@ -87,23 +136,27 @@
     const lead = r.prec === 'dong' ? `건물 위치 좌표가 아직 없어 같은 동 아파트 ${r.n}곳 위치의 가운데를 기준으로 어림했어요(추정)` : `${what} 위치에서 잰 거리예요`;
     const rows = [], dg = r.prec === 'dong';     // 동 가운데 어림이면 거리를 100m 단위 '약'으로(건물 위치가 아니라서 10m 단위는 지나치게 정확해 보임)
     const dm = m => dg ? `약 ${m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.max(100, Math.round(m / 100) * 100) + 'm'}` : mTxt(m);
-    if (r.st && r.st.length) rows.push(['가까운 지하철역', r.st.map(x => `${x.n}${x.ln ? `(${x.ln})` : ''} 직선 ${dm(x.m)} · 걸어서 약 ${walkEst(dg ? Math.max(100, Math.round(x.m / 100) * 100) : x.m)}분(추정)`).join('<br>')]);
+    if (r.st && r.st.length) rows.push(['가까운 지하철역', r.st.map(x => `${x.n}${x.ln ? `(${x.ln})` : ''} 직선 ${dm(x.m)} · 걸어서 약 ${walkEst(dg ? Math.max(100, Math.round(x.m / 100) * 100) : x.m)}분(추정)${x.ex ? ' · ' + exitLine(x.ex) : ''}`).join('<br>')]);
     else if (r.sd) rows.push(['가까운 지하철역', `직선 1.5km 안에 지하철역이 없어요`]);
     if (r.bus) rows.push(['버스정류장', esc(dg && r.bus.m != null && !r.bus.miss ? `직선 500m 안 ${r.bus.n5}곳 · 가장 가까운 정류장 직선 ${dm(r.bus.m)}(추정)` : busLine(r.bus))]);
+    const rl = routeLine(r.bus);
+    if (rl) rows.push(['지나는 버스 노선', esc(rl + (routeNos(r.bus) ? ` (${routeNos(r.bus)})` : ''))]);
+    if (r.air) rows.push(['미세먼지', esc(airVal(r.air)) + `<br><small>${esc(airWhere(r.air))} · ${esc(AIR_USUAL)}</small>`]);
     if (!rows.length) return '';
     return `<h2>주변 교통<small>${esc(lead)}</small></h2><dl class="jnr">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${/^가까운 지하철역/.test(k) ? v.split('<br>').map(esc).join('<br>') : v}</dd></div>`).join('')}</dl>`
-      + `<p class="jnr-src">거리는 직선 거리이고, 걷는 시간은 추정(직선 × 1.3 ÷ 분당 67m)이라 실제 길은 더 걸릴 수 있어요. 출처: ${esc(busSrc(r.bus))}${r.stAsOf ? ' · ' + esc(r.stAsOf) + '(지하철역)' : ''}</p>`;
+      + `<p class="jnr-src">거리는 직선 거리이고, 걷는 시간은 추정(직선 × 1.3 ÷ 분당 67m)이라 실제 길은 더 걸릴 수 있어요.${r.st && r.st.some(x => x.ex) ? ' ' + esc(EXIT_NOTE) + '.' : ''} 출처: ${esc(busSrc(r.bus))}${rl ? ' · ' + esc(routeSrc(r.bus)) : ''}${r.stAsOf ? ' · ' + esc(r.stAsOf) + '(지하철역)' : ''}${r.st && r.st.some(x => x.ex) ? ' · 국토교통부 TAGO 지하철정보(출구)' : ''}${r.air ? ' · ' + esc(airSrc(r.air)) : ''}</p>`;
   }
   function css(doc) {
     doc = doc || (typeof document !== 'undefined' ? document : null);
     if (!doc || doc.getElementById('jnr-css')) return;
     const s = doc.createElement('style'); s.id = 'jnr-css';
     s.textContent = '.jnr{margin:8px 0 0}.jnr>div{display:grid;grid-template-columns:118px 1fr;gap:10px;padding:10px 0;border-top:1px solid #F0F1F3}.jnr>div:first-child{border-top:0}'
-      + '.jnr dt{font-weight:700;color:#4E5968;font-size:14.5px}.jnr dd{margin:0;font-size:15px;color:#191F28;line-height:1.55;font-weight:600}'
+      + '.jnr dt{font-weight:700;color:#4E5968;font-size:14.5px}.jnr dd{margin:0;font-size:15px;color:#191F28;line-height:1.55;font-weight:600}.jnr dd small{font-size:12.5px;color:#5F6B7A;font-weight:500}'
       + '.jnr-src{font-size:12.5px;color:#5F6B7A;margin:10px 0 0;line-height:1.6}@media(max-width:420px){.jnr>div{grid-template-columns:1fr;gap:2px}}';
     doc.head.appendChild(s);
   }
-  const API = { R, walkEst, mTxt, hav, tkey, bus, busLine, busSrc, sdOf, dongCenter, around, html, css, setFetch, SRC };
+  const API = { R, walkEst, mTxt, hav, tkey, bus, busLine, busSrc, routeLine, routeNos, routeSrc, exits, exitOf, exitLine, EXIT_NOTE, air, airLine, airVal, airWhere, airSrc, AIR_USUAL,
+    sdOf, dongCenter, around, html, css, setFetch, SRC };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_NEAR = API;
 })(typeof window !== 'undefined' ? window : globalThis);

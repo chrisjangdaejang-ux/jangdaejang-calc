@@ -92,14 +92,60 @@ N.setFetch(fetchFx);
   check('⑤ 단지 없으면 이유와 함께 되묻기', aq && aq.ask && /버스정류장/.test(aq.ask.t) && /이유/.test(aq.ask.why), aq && aq.ask);
   check('⑤ 세금·대출 질문은 가로채지 않음', A.topicOf('대치테스트 주변 생활환경 좋으면 대출 얼마나 나와?') === '');
 
+  // ⑦ 지나는 버스 노선(조각 rt·rs — 국토부 경유정류장, 정류장 이름으로 맞춤) · 지하철 출구 · 미세먼지(공개 파일 있을 때만)
+  const FX2 = JSON.parse(JSON.stringify(FX));
+  FX2['bus/index.json'].routes = { at: '2026-11-30', n: 3, of: 4, note: '' };
+  FX2['bus/t/375_1270.json'].rt = ['3412', '30', '146'];
+  FX2['bus/t/375_1270.json'].rs = [[0, 1], [1], null, [2]];      // 88m: 3412·30 / 265m: 30 / 440m: 미확인 / 880m: 146
+  FX2['subway/exit.json'] = { at: '2026-12-10', s: { '한티': [6, 14, { '1': [3, ['대치동 은마아파트']] }] } };
+  FX2['air/now.json'] = { at: '2026-12-10 12:00', s: [['강남구', '서울', 37.51, 127.04, 'n', '도시대기', '2026-12-10 12:00', 27, 14, '좋음', '보통', '', ''],
+    ['국가배경', '서울', 37.5001, 127.0001, 'e', '국가배경농도(도서)', '2026-12-10 12:00', 5, 2, '좋음', '좋음', '', '']] };
+  const fx2 = u => { const k = u.replace(/^.*?\/data\//, ''); return Promise.resolve(FX2[k] ? JSON.parse(JSON.stringify(FX2[k])) : null); };
+  N.setFetch(fx2);
+  const b2 = await N.bus([127.0, 37.5], '11680', B);
+  check('⑦ 500m 안 노선(중복 뺌) 2개 · 미확인 정류장 1곳 · 가장 가까운 정류장 2개 노선', b2 && b2.rt && b2.rt.list.join(',') === '30,3412' && b2.rt.u5 === 1 && b2.rt.near.length === 2, b2 && b2.rt);
+  check('⑦ 정류장 수는 그대로(노선 자료와 무관)', b2.n3 === b.n3 && b2.n5 === b.n5 && b2.m === b.m);
+  check('⑦ 노선 한 줄: 미확인 표시', /노선 2개\(정류장 1곳은 미확인\) · 가장 가까운 정류장 2개 노선/.test(N.routeLine(b2)), N.routeLine(b2));
+  check('⑦ 출처: 운행일·이름으로 맞춤·배차 미확인', /2026\.11\.30 운행일/.test(N.routeSrc(b2)) && /이름으로 맞춤/.test(N.routeSrc(b2)) && /배차 간격·첫차·막차는 공공 자료에 없어 미확인/.test(N.routeSrc(b2)), N.routeSrc(b2));
+  check('⑦ 노선 자료 공개 전이면 줄 없음', N.routeLine(b) === '' && b.rt === null);
+  const E2 = await N.exits(B);
+  check('⑦ 출구: 역 이름(역·괄호 무시)', N.exitOf(E2, '한티역')?.x === 6 && N.exitOf(E2, '한티(수인분당)')?.b === 14 && N.exitOf(E2, '도곡') === null);
+  check('⑦ 출구 한 줄', N.exitLine(N.exitOf(E2, '한티')) === '출구 6개 · 출구 주변 버스 노선 14개' && /출구 기준 거리는 미확인/.test(N.EXIT_NOTE));
+  const a2 = await N.air([127.0, 37.5], B);
+  check('⑦ 미세먼지: 국가배경 측정소 빼고 가장 가까운 곳 · 측정 시각', a2 && a2.n === '강남구' && a2.t === '2026-12-10 12:00' && a2.prec === 'n', a2);
+  check('⑦ 미세먼지 한 줄: 값·등급·위치 추정·측정 시각', /미세먼지 27㎍\/㎥ 좋음 · 초미세먼지 14㎍\/㎥ 보통 — 강남구 측정소\(직선 약 .+, 측정소 위치 추정\) · 측정 시각 2026-12-10 12:00/.test(N.airLine(a2)), N.airLine(a2));
+  FX2['air/now.json'].s.unshift(['고장난곳', '서울', 37.505, 127.03, 'n', '도시대기', '2026-12-10 12:00', null, null, '', '', '통신장애', '통신장애']);
+  N.setFetch(fx2);
+  const a3 = await N.air([127.0, 37.5], B);
+  check('⑦ 가장 가까운 측정소가 통신장애면 3km 안 값 있는 측정소 + 이유 표시', a3 && a3.n === '강남구' && a3.alt && a3.alt.why === '통신장애' && /더 가까운 고장난곳 측정소는 통신장애/.test(N.airWhere(a3)), a3);
+  FX2['air/now.json'].s.shift(); N.setFetch(fx2);
+  check('⑦ 평소 수준은 미확인(지어내지 않음)', /평소 수준은 미확인/.test(N.AIR_USUAL));
+  check('⑦ 미세먼지 공개 파일 없으면 null(칸 숨김)', (await (N.setFetch(fetchFx), N.air([127.0, 37.5], B))) === null);
+  N.setFetch(fx2);
+  const r3 = await N.around({ g: '11680', dong: '대치동', xy: [127.0, 37.5] }, B), h3 = N.html(r3, '이 빌라');
+  check('⑦ 빌라·오피스텔 칸: 노선·출구·미세먼지·출처', /지나는 버스 노선/.test(h3) && /출구 6개/.test(h3) && /미세먼지<\/dt><dd>27㎍/.test(h3) && /에어코리아/.test(h3) && /TAGO 지하철정보/.test(h3) && /출구 기준 거리는 미확인/.test(h3), h3);
+  A.setFetch(fx2);
+  const ab2 = await A.answer('대치테스트 근처 버스정류장 있어요?', E);
+  check('⑦ 비서 버스 답: 노선 수·번호·배차 미확인', ab2 && /노선 2개/.test(ab2.say) && /30 · 3412/.test(ab2.say) && /배차 간격·첫차·막차는 공공 자료에 없어 확인하지 못했어요\(미확인\)/.test(ab2.say) && ab2.card.nums.some(x => x.k === '500m 안 지나는 노선' && x.v === '2개'), ab2 && ab2.say);
+  const al2 = await A.answer('출퇴근 기준으로 대치테스트 주변 생활환경 어때요?', E), ks2 = al2 && al2.card.ex2.map(x => x[0]);
+  check('⑦ 비서 주변 생활: 역 출구·버스 노선·미세먼지 줄(같은 숫자)', al2 && ['역 출구', '버스 노선', '미세먼지'].every(k => ks2.includes(k)) && al2.card.ex2.find(x => x[0] === '버스 노선')[1] === '500m 안 2개 · 배차 미확인', ks2);
+  check('⑦ 비서 주변 생활: 출퇴근이면 역·출구·버스·노선 순', ks2 && ks2.slice(0, 4).join() === '가까운 지하철역,역 출구,버스정류장,버스 노선', ks2);
+  check('⑦ 비서 주변 생활: 한 줄 짧게(26자 이하)', al2 && al2.card.ex2.every(x => String(x[1]).length <= 26), al2 && al2.card.ex2);
+  check('⑦ 비서: 미세먼지 질문 → 주변 생활(측정 시각·출처)', A.topicOf('대치테스트 미세먼지 어때요?') === 'life' && (await A.answer('대치테스트 미세먼지 어때요?', E)).card.ex2[0][0] === '미세먼지');
+  A.setFetch(fetchFx); N.setFetch(fetchFx);
+  const al3 = await A.answer('대치테스트 미세먼지 어때요?', E);
+  check('⑦ 비서: 미세먼지 자료 없으면 미확인', al3 && al3.card.ex2.some(x => x[0] === '미세먼지' && x[1] === '미확인'), al3 && al3.card.ex2);
+
   // ⑥ 화면 연결: 상세·지도·빌라·오피스텔·비서가 near-core 를 씀, 서비스 워커 번호
   const mine = read('mine/index.html'), map = read('map/index.html'), gd = read('assets/guide.js'), sw = read('sw.js'), vv = read('assets/villa-view.js'), ov = read('assets/offi-view.js');
-  check('⑥ 단지 상세: 역 칸에 버스(JDJ_NEAR.bus)', /assets\/near-core\.js\?v=1/.test(mine) && /JDJ_NEAR\.bus\(xy, d\.code, DATA\)/.test(mine) && /가까운 지하철역·버스정류장/.test(mine));
-  check('⑥ 지도 카드: 버스정류장 줄', /assets\/near-core\.js\?v=1/.test(map) && /id="busV"/.test(map) && /JDJ_NEAR\.bus\(\[d\.lng, d\.lat\], d\.code, DATA\)/.test(map));
+  check('⑥ 단지 상세: 역 칸에 버스(JDJ_NEAR.bus)', /assets\/near-core\.js\?v=2/.test(mine) && /JDJ_NEAR\.bus\(xy, d\.code, DATA\)/.test(mine) && /가까운 지하철역·버스정류장/.test(mine));
+  check('⑥ 지도 카드: 버스정류장 줄', /assets\/near-core\.js\?v=2/.test(map) && /id="busV"/.test(map) && /JDJ_NEAR\.bus\(\[d\.lng, d\.lat\], d\.code, DATA\)/.test(map));
   check('⑥ 빌라·오피스텔 상세: 주변 교통 칸', /id="vlNear"/.test(vv) && /JDJ_NEAR\.around\(\{ g: S\.g, dong: b\.d/.test(vv) && /id="ofNear"/.test(ov) && /JDJ_NEAR\.around\(\{ g: S\.g, dong: u\.d/.test(ov));
-  check('⑥ 내 비서: 버스·주변 생활 질문 길 + 파일 번호', /버스\|정류장\|정류소\|생활/.test(gd) && /near-core\.js\?v=1/.test(gd) && /asst-life\.js\?v=3/.test(gd));
-  check('⑥ 서비스 워커: near-core v1 · asst-life v3 · villa-view v10 · offi-view v19 · guide v73', /'\.\/assets\/near-core\.js\?v=1'/.test(sw) && /asst-life\.js\?v=3/.test(sw) && /villa-view\.js\?v=10/.test(sw) && /offi-view\.js\?v=19/.test(sw) && /guide\.js\?v=73/.test(sw)
+  check('⑥ 내 비서: 버스·주변 생활 질문 길 + 파일 번호', /버스\|정류장\|정류소\|생활/.test(gd) && /near-core\.js\?v=2/.test(gd) && /asst-life\.js\?v=4/.test(gd));
+  check('⑥ 서비스 워커: near-core v2 · asst-life v4 · villa-view v10 · offi-view v19 · guide v74', /'\.\/assets\/near-core\.js\?v=2'/.test(sw) && /asst-life\.js\?v=4/.test(sw) && /villa-view\.js\?v=10/.test(sw) && /offi-view\.js\?v=19/.test(sw) && /guide\.js\?v=74/.test(sw)
     && /villa-view\.js\?v=10/.test(mine) && /offi-view\.js\?v=19/.test(mine));
+  check('⑥ 단지 상세·지도 카드: 노선·출구·미세먼지 같은 함수', /JDJ_NEAR\.exits\(DATA\)/.test(mine) && /JDJ_NEAR\.air\(xy, DATA\)/.test(mine) && /N\.routeLine\(B\)/.test(mine)
+    && /JDJ_NEAR\.routeLine\(B\)/.test(map) && /JDJ_NEAR\.exits\(DATA\)/.test(map) && /id="airV"/.test(map) && /JDJ_NEAR\.air\(\[d\.lng, d\.lat\], DATA\)/.test(map));
   check('⑥ 걷는 시간 계산이 역·버스·마트에서 같음(직선×1.3÷67)', N.walkEst(670) === 13 && S.walkMin(670) === 13);
 
   console.log(`주변 교통·생활 공통 계산: ${ok} 통과 · ${bad} 실패`);

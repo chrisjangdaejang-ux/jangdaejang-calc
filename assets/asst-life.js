@@ -30,7 +30,7 @@
   const BUS = /(버스|정류장|정류소)/;
   const BUSQ = /(가까|근처|주변|거리|있어|있나|있는|있을|어디|몇|걸어|멀|많|편해|편리|타기|다녀|다니)/;
   const BUSNOT = /(신설|개통|착공|계획|예정|생기|들어오|BRT|노선\s*(바뀌|변경|폐선)|요금)/i;
-  const LIFEQ = /(주변\s*생활|생활\s*환경|생활\s*편의|편의\s*시설|주변\s*시설|생활\s*인프라|인프라|살기\s*(좋|편|어때|어떤)|주변\s*환경|동네\s*환경)/;
+  const LIFEQ = /(미세먼지|공기\s*질|대기\s*질|주변\s*생활|생활\s*환경|생활\s*편의|편의\s*시설|주변\s*시설|생활\s*인프라|인프라|살기\s*(좋|편|어때|어떤)|주변\s*환경|동네\s*환경)/;
   const AUC = /(공매|온비드|경매)/;
   const AUCQ = /(있어|있나|있는|있을|나왔|나온|몇\s*건|얼마나|알려|보여|찾아|궁금|물건|매물|목록|어디|많아|진행)/;
   /* 세금·대출·청약·분양가 계산 같은 고민은 다른 길(길잡이·청약)이 맡음 — '관리비 포함 대출'처럼 섞이면 가로채지 않음 */
@@ -46,7 +46,7 @@
     if (LIFEQ.test(t)) return 'life';
     return '';
   }
-  const STRIP = /(주변\s*생활\s*환경|생활\s*환경|생활\s*편의\s*시설|생활\s*편의|편의\s*시설|주변\s*시설|생활\s*인프라|인프라|주변\s*환경|동네\s*환경|살기\s*(좋아요|좋나요|좋은가요|편해요|어때요|어때)|버스\s*정류장|버스\s*정류소|정류장|정류소|버스|아이\s*키우기|아이|자녀|은퇴|출퇴근|직장인|관리비|관리\s*비용|장기\s*수선\s*충당금|장충금|수선\s*충당금|대형\s*마트|마트|백화점|쇼핑몰|쇼핑\s*센터|아울렛|이마트|홈플러스|롯데마트|코스트코|트레이더스|근처|주변|가까운|가까워요|가깝나요|가까운가요|가까워|거리|한\s*달|매달|평균|보통|대략|정도|얼마|나와요|나오나요|나와|나오|예요|에요|인가요|이에요|있어요|있나요|있는지|알려\s*줘요?|알려\s*주세요|궁금해요|궁금|어때요|어떤가요|비싼가요|비싸요|싼가요|편이에요|편인가요)/g;
+  const STRIP = /(미세먼지|공기\s*질|대기\s*질|공기|주변\s*생활\s*환경|생활\s*환경|생활\s*편의\s*시설|생활\s*편의|편의\s*시설|주변\s*시설|생활\s*인프라|인프라|주변\s*환경|동네\s*환경|살기\s*(좋아요|좋나요|좋은가요|편해요|어때요|어때)|버스\s*정류장|버스\s*정류소|정류장|정류소|버스|아이\s*키우기|아이|자녀|은퇴|출퇴근|직장인|관리비|관리\s*비용|장기\s*수선\s*충당금|장충금|수선\s*충당금|대형\s*마트|마트|백화점|쇼핑몰|쇼핑\s*센터|아울렛|이마트|홈플러스|롯데마트|코스트코|트레이더스|근처|주변|가까운|가까워요|가깝나요|가까운가요|가까워|거리|한\s*달|매달|평균|보통|대략|정도|얼마|나와요|나오나요|나와|나오|예요|에요|인가요|이에요|있어요|있나요|있는지|알려\s*줘요?|알려\s*주세요|궁금해요|궁금|어때요|어떤가요|비싼가요|비싸요|싼가요|편이에요|편인가요)/g;
   /* 조사(은·는·이·가·에서)와 '월'은 낱말 끝·홀로일 때만 지움 — 전에는 글자 어디서나 지워 '은마'→'마', '은행주공'→'행주공', '월드메르디앙'→'드메르디앙'이 되던 것(12/10 대량 시험) */
   const PART = /([가-힣A-Za-z0-9)])(은|는|이|가|에서)(?=\s|$)/g, MONTH = /(^|\s)월(?=\s|$)/g;
   /** 문장 속 단지 이름 + 평형 힌트 */
@@ -129,7 +129,7 @@
   /* 목적별 순서(대표 12/10 지시 4번): 아이 → 학교·학원 먼저, 은퇴 → 병원·공원 먼저, 출퇴근 → 역·버스 먼저 */
   const PURPOSE = [['kid', /(아이|자녀|애들|초등|학군|육아|키우)/, ['배정 초등학교', '가까운 중학교', '학원·교습소', '가까운 고등학교', '공원'], '아이 키우는 집이라면 학교·학원부터 보세요'],
     ['retire', /(은퇴|노후|부모님|어르신|노인|실버)/, ['병원·의원', '가까운 종합병원', '공원', '대형마트·백화점', '가까운 지하철역'], '은퇴 후 사실 집이라면 병원·공원부터 보세요'],
-    ['commute', /(출퇴근|직장|회사|통근)/, ['가까운 지하철역', '버스정류장'], '출퇴근이 중요하면 역·버스부터 보세요']];
+    ['commute', /(출퇴근|직장|회사|통근)/, ['가까운 지하철역', '역 출구', '버스정류장', '버스 노선'], '출퇴근이 중요하면 역·버스부터 보세요']];
   async function xyOf(d, sd) {
     if (!sd) return null;
     const X = await (LC['xy' + sd] || (LC['xy' + sd] = Promise.resolve(FETCH(DATA() + sd + '_xy.json')).then(j => j, () => null)));
@@ -139,14 +139,17 @@
     const sd = d.sd || (E.sdOf && E.sdOf(d.code)), N = NR();
     const xy = await xyOf(d, sd).catch(() => null);
     const B = xy && N ? await N.bus(xy, d.code, DATA()).catch(() => null) : null;
-    const busSrc = B ? `${N.busSrc(B)}(직선 거리)` : '';
+    const RL = B && N && N.routeLine ? N.routeLine(B) : '';             // 지나는 버스 노선(국토부 경유정류장 — 정류장 이름으로 맞춤), 없으면 ''
+    const busSrc = B ? `${N.busSrc(B)}(직선 거리)${RL ? ' · ' + N.routeSrc(B) : ''}` : '';
     if (topic === 'bus') {
       if (!B) return { topic, d, card: { head: `${d.apt} 주변 버스정류장`, ex: loose + `${d.apt} 위치나 버스정류장 자료를 아직 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요.`, nums: [] }, links: [L0] };
       if (B.miss) return { topic, d, say: loose + `${d.apt}가 있는 지역은 공공 버스정류장 자료(버스정보시스템 연계 지역)에 아직 없어 확인하지 못했어요. 정류장이 없다는 뜻은 아니에요.`,
         card: { head: `${d.apt} 주변 버스정류장`, ex: loose + `${d.apt}가 있는 지역은 공공 버스정류장 자료(버스정보시스템 연계 지역)에 아직 없어 확인하지 못했어요. 정류장이 없다는 뜻은 아니에요.`, nums: [], asOf: busSrc }, links: [L0] };
       const head = B.m == null ? `${d.apt}에서 직선 1km 안에는 버스정류장이 없어요.` : `${d.apt}에서 직선 500m 안 버스정류장은 ${n0(B.n5)}곳이에요.`;
-      const say = loose + head + (B.m == null ? '' : ` 가장 가까운 곳은 직선 ${N.mTxt(B.m)}로 걸어서 약 ${B.w}분 걸릴 것으로 추정돼요(직선 × 1.3 ÷ 분당 67m). 정류장 이름·지나는 노선·배차 간격은 아직 자료가 없어 알려 드리지 못해요.`);
+      const say = loose + head + (B.m == null ? '' : ` 가장 가까운 곳은 직선 ${N.mTxt(B.m)}로 걸어서 약 ${B.w}분 걸릴 것으로 추정돼요(직선 × 1.3 ÷ 분당 67m).`
+        + (RL ? ` ${RL}${N.routeNos(B) ? `(${N.routeNos(B)})` : ''}이에요. 배차 간격·첫차·막차는 공공 자료에 없어 확인하지 못했어요(미확인).` : ' 정류장 이름·지나는 노선·배차 간격은 아직 자료가 없어 알려 드리지 못해요.'));
       const nums = [{ k: '직선 300m 안', v: `${n0(B.n3)}곳` }, { k: '직선 500m 안', v: `${n0(B.n5)}곳` }];
+      if (RL && B.rt.k5) nums.push({ k: '500m 안 지나는 노선', v: `${n0(B.rt.list.length)}개`, s: B.rt.u5 ? `정류장 ${B.rt.u5}곳 미확인` : '' });
       if (B.m != null) nums.push({ k: '가장 가까운 정류장', v: `직선 ${N.mTxt(B.m)}`, s: `걸어서 약 ${B.w}분(추정)` });
       return { topic, d, B, say, card: { head: `${d.apt} 주변 버스정류장`, ex: say, nums, asOf: busSrc }, links: [L0, { t: '지도에서 주변 보기', href: `map/?sd=${encodeURIComponent(sd || '')}&d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&f=1` }] };
     }
@@ -167,19 +170,27 @@
     const S = STN();
     let st = [];
     if (S && xy && sd) { const P = await S.load(DATA(), sd, u => FETCH(u)).catch(() => null); st = P ? S.nearest(P, xy, { n: 2 }) : []; }
+    const [EX, AIR] = N && xy ? await Promise.all([N.exits(DATA()).catch(() => null), N.air(xy, DATA()).catch(() => null)]) : [null, null];
+    const ex0 = st[0] && EX ? N.exitOf(EX, st[0].n) : null;
     if (st.length) rows.unshift(['가까운 지하철역', `${st[0].n}역 걸어서 약 ${st[0].w}분(추정)`.replace(/역역/, '역')]);
-    if (B) rows.splice(st.length ? 1 : 0, 0, ['버스정류장', B.miss ? '자료 미확인' : B.m == null ? '직선 1km 안 없음' : `500m 안 ${n0(B.n5)}곳 · 가장 가까운 곳 ${mt(B.m)}`]);
+    if (ex0) rows.splice(1, 0, ['역 출구', `출구 ${ex0.x}개 · 출구 쪽 버스 ${ex0.b}개 노선`]);
+    if (B) rows.splice(st.length ? 1 + (ex0 ? 1 : 0) : 0, 0, ['버스정류장', B.miss ? '자료 미확인' : B.m == null ? '직선 1km 안 없음' : `500m 안 ${n0(B.n5)}곳 · 가장 가까운 곳 ${mt(B.m)}`]);
+    if (RL) { const i = rows.findIndex(x => x[0] === '버스정류장'); rows.splice(i + 1, 0, ['버스 노선', B.rt.k5 ? `500m 안 ${n0(B.rt.list.length)}개 · 배차 미확인` : '미확인']); }
+    if (AIR) rows.push(['미세먼지', AIR.p10 == null || AIR.f10 ? '미확인' : `${Math.round(AIR.p10)}㎍/㎥ ${AIR.g10 || ''} · ${String(AIR.t).slice(5)}`.replace(/\s+·/, ' ·')]);
+    else if (/(미세먼지|공기|대기)/.test(text)) rows.push(['미세먼지', '미확인']);
     if (!rows.length) return { topic, d, card: { head: `${d.apt} 주변 생활`, ex: loose + `${d.apt} 위치 자료가 없어 주변 생활 정보를 정리하지 못했어요.`, nums: [] }, links: [L0] };
-    const pp = PURPOSE.find(p => p[1].test(text));
+    const pp = PURPOSE.find(p => p[1].test(text)) || (/(미세먼지|공기|대기)/.test(text) ? ['air', /x/, ['미세먼지'], '공기 질은 가장 가까운 측정소 값이에요'] : null);
     if (pp) rows.sort((a, b) => { const ia = pp[2].indexOf(a[0]), ib = pp[2].indexOf(b[0]); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
     const nums = [];
     if (st[0]) nums.push({ k: '가까운 역', v: `걸어서 약 ${st[0].w}분`, s: `${st[0].n} 직선 ${N ? N.mTxt(st[0].m) : st[0].m + 'm'}(추정)` });
     if (B && !B.miss) nums.push({ k: '버스정류장 500m 안', v: `${n0(B.n5)}곳` });
     if (o && o.a) nums.push({ k: '학원·교습소 1km 안', v: `${n0(o.a[1])}곳` });
     if (o && o.h) nums.push({ k: '병·의원 1km 안', v: `${n0(o.h[0])}곳` });
-    const say = loose + `${d.apt} 주변을 공공 자료로 정리했어요.${pp ? ' ' + pp[3] + '.' : ''} 거리는 모두 직선 거리이고, 걷는 시간은 추정이에요.`;
-    const srcs = [L && F ? L.srcText(F, ['zone', 'sc', 'aca', 'hos', 'park', 'mart']).replace(/^출처: /, '') : '', busSrc, st.length && S ? S.asOf(await S.load(DATA(), sd, u => FETCH(u))) + '(지하철역)' : ''].filter(Boolean);
-    return { topic, d, B, say, purpose: pp ? pp[0] : '', card: { head: `${d.apt} 주변 생활`, ex: say, nums: nums.slice(0, 4), ex2: rows.slice(0, 8), asOf: srcs.join(' · ') }, links: [L0, { t: '지도에서 주변 보기', href: `map/?sd=${encodeURIComponent(sd || '')}&d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&f=1` }] };
+    const say = loose + `${d.apt} 주변을 공공 자료로 정리했어요.${pp ? ' ' + pp[3] + '.' : ''} 거리는 모두 직선 거리이고, 걷는 시간은 추정이에요.`
+      + (pp && pp[0] === 'air' ? (AIR ? ` 미세먼지는 ${N.airVal(AIR)}이에요 — ${N.airWhere(AIR)}. 한 시각의 값이라 ${N.AIR_USUAL.replace('평소 수준은 미확인', '평소 수준은 아직 미확인')}.` : ' 미세먼지는 아직 확인하지 못했어요(미확인).') : '');
+    const srcs = [L && F ? L.srcText(F, ['zone', 'sc', 'aca', 'hos', 'park', 'mart']).replace(/^출처: /, '') : '', busSrc, st.length && S ? S.asOf(await S.load(DATA(), sd, u => FETCH(u))) + '(지하철역)' : '',
+      ex0 ? `국토교통부 TAGO 지하철정보(출구 — ${N.EXIT_NOTE})` : '', AIR ? `${N.airSrc(AIR)} · 측정 시각 ${AIR.t} · ${N.AIR_USUAL}` : ''].filter(Boolean);
+    return { topic, d, B, AIR, say, purpose: pp ? pp[0] : '', card: { head: `${d.apt} 주변 생활`, ex: say, nums: nums.slice(0, 4), ex2: rows.slice(0, 10), asOf: srcs.join(' · ') }, links: [L0, { t: '지도에서 주변 보기', href: `map/?sd=${encodeURIComponent(sd || '')}&d=${encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|'))}&f=1` }] };
   }
   /** 되물은 뒤 이어지는 답(지역·단지 이름만 적음)을 앞 질문과 합치기 */
   function follow(prevQ, text) { return `${String(text || '').trim()} ${String(prevQ || '').trim()}`.trim(); }
