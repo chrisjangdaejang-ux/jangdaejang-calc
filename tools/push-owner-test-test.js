@@ -84,6 +84,18 @@ assert.equal(peek(id,cfg,[{...delayed,status:'failed'}],now),null);
 const later={...delayed,mid:'owner-20261208-v2',at:now-60000};
 assert.equal(peek(id,cfg,[later,delayed],now),later);
 assert.equal(peek(id,cfg,[delayed,{...later,shown:now-1000}],now),null);
+const prior={...L()[0],at:now-1800000,mid:msg.mid,msha:H};
+const recover={...mreq,retryUnshown:true};
+assert.ok(f(recover,cfg,rows,[prior]).ok);
+assert.equal(f(recover,cfg,rows,[]).err,'retry_not_allowed');
+assert.equal(f(recover,cfg,rows,[{...prior,shown:now-1}]).err,'retry_not_allowed');
+assert.equal(f(recover,cfg,rows,[{...prior,status:'claimed'}]).err,'retry_not_allowed');
+assert.equal(f(recover,cfg,rows,[{...prior,at:now-599999}]).err,'retry_not_allowed');
+assert.equal(f(recover,cfg,rows,[prior,{...prior,request:'new-1',status:'failed'}]).err,'retry_not_allowed');
+assert.equal(f(recover,cfg,rows,[prior,{...prior,request:'new-1',status:'accepted'}]).err,'retry_not_allowed');
+assert.equal(f(recover,cfg,rows,[{...prior,msha:'f'.repeat(64)}]).err,'retry_not_allowed');
+assert.equal(f(mreq,cfg,rows,[prior]).err,'message_already_sent');
+
 
 assert.ok(src.includes("return x.mid ? { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day } : { ok: true, fresh: true };"));
 // 실제 표시 기록(pushTestShown) — 시험 기기·같은 원고만, 한 번
@@ -138,6 +150,6 @@ const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
 assert.ok(sw.includes("fresh ? A.pushPick(msgs, [], [], today)") && sw.includes("if (fresh) await asstPut('fresh', [today0]);") && sw.includes("action: 'pushTestPeek', id"));
 const page=fs.readFileSync(path.join(__dirname,'../assistant/index.html'),'utf8');
 assert.ok(page.includes("LSO.setItem('jdj_asst_thread_bak'") && page.indexOf("LSO.setItem('jdj_asst_thread_bak'")<page.indexOf('TH.freshReset(') && /asst-thread\.js\?v=\d+/.test(page));
-console.log('대표 전용 시험 발송: 98 checks passed (기존 87 + 당일 원고 복구 11, mock only)');
+console.log('대표 전용 시험 발송: 107 checks passed (기존 98 + 명시 재발송 9, mock only)');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
