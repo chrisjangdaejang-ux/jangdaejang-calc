@@ -14,14 +14,20 @@ const fs = require('fs'), path = require('path');
 const API = 'https://script.googleapis.com/v1/projects/';
 const MARK = '장대장 공인중개사 제휴 — 구글 시트 + Apps Script 백엔드';
 
-/** clasp 2.x({token:{refresh_token}, oauth2ClientSettings:{clientId, clientSecret}}) · 3.x({tokens:{default:{client_id, client_secret, refresh_token}}}) · 직접({client_id, client_secret, refresh_token}) */
+/* clasp 공개 기본 OAuth 클라이언트(clasp 3.4.1 build/src/auth/oauth_client.js — 소스에 '공개된 값'이라고 적힌 값). 옛 전역 파일(V1: 맨 위 refresh_token 만)일 때만 씀 */
+const CLASP_CLIENT = { id: '1072944905499-vm2v2i5dvn0a0d2o4ca36i1vge8cvbn0.apps.googleusercontent.com', secret: 'v6V3fKV_zWU7iw1DrpO1rknX' };
+/** ~/.clasprc.json 읽기 — clasp 3.x(@google/clasp 3.4.1 file_credential_store.js): { tokens: { default: { client_id, client_secret, type:'authorized_user', refresh_token, access_token, expiry_date? } } }
+    · clasp 2.x 프로젝트 파일(V1 local): { token: { refresh_token, … }, oauth2ClientSettings: { clientId, clientSecret } }
+    · clasp 2.x 전역 파일(V1 global): { refresh_token, access_token, … } → clasp 기본 클라이언트 · 직접 { client_id, client_secret, refresh_token } */
 function credsOf(raw) {
-  let j; try { j = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return null; }
+  let j; try { j = typeof raw === 'string' ? JSON.parse(String(raw).trim()) : raw; } catch (e) { return null; }
   if (!j || typeof j !== 'object') return null;
-  const t3 = j.tokens && (j.tokens.default || Object.values(j.tokens)[0]);
+  const toks = j.tokens && typeof j.tokens === 'object' ? j.tokens : null;
+  const t3 = toks ? ((toks.default && toks.default.refresh_token) ? toks.default : Object.values(toks).find(t => t && t.refresh_token)) : null;
   const c = t3 ? { id: t3.client_id, secret: t3.client_secret, refresh: t3.refresh_token }
-    : j.token ? { id: (j.oauth2ClientSettings || {}).clientId, secret: (j.oauth2ClientSettings || {}).clientSecret, refresh: j.token.refresh_token }
-    : { id: j.client_id, secret: j.client_secret, refresh: j.refresh_token };
+    : j.token && j.oauth2ClientSettings ? { id: j.oauth2ClientSettings.clientId, secret: j.oauth2ClientSettings.clientSecret, refresh: j.token.refresh_token }
+    : j.client_id ? { id: j.client_id, secret: j.client_secret, refresh: j.refresh_token }
+    : j.refresh_token ? { id: CLASP_CLIENT.id, secret: CLASP_CLIENT.secret, refresh: j.refresh_token } : {};
   return c.id && c.secret && c.refresh ? c : null;
 }
 function versionOf(src) { const m = /const SERVER_VERSION = '(v\d+)'/.exec(String(src || '')); return m ? m[1] : ''; }

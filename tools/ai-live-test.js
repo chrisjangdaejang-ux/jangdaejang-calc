@@ -185,6 +185,11 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   /* ---------- ⑤ 자동 배포 ---------- */
   const DP = require('./gas-deploy.js');
   check('자격 증명: clasp 2·3·직접 모양', !!DP.credsOf({ token: { refresh_token: 'r' }, oauth2ClientSettings: { clientId: 'i', clientSecret: 's' } }) && !!DP.credsOf({ tokens: { default: { client_id: 'i', client_secret: 's', refresh_token: 'r' } } }) && !!DP.credsOf('{"client_id":"i","client_secret":"s","refresh_token":"r"}') && !DP.credsOf('x'));
+  const c3 = DP.credsOf(JSON.stringify({ tokens: { default: { client_id: 'cid3', client_secret: 'cs3', type: 'authorized_user', refresh_token: 'rt3', access_token: 'at3' } } }, null, 2) + '\n');
+  check('자격 증명: clasp 3.4.1 실제 모양(tokens.default·authorized_user, 앞뒤 빈칸)', c3 && c3.id === 'cid3' && c3.secret === 'cs3' && c3.refresh === 'rt3', c3);
+  check('자격 증명: clasp 3 다른 사용자 이름만 있어도', (DP.credsOf({ tokens: { default: undefined, work: { client_id: 'a', client_secret: 'b', refresh_token: 'c' } } }) || {}).refresh === 'c');
+  check('자격 증명: clasp 2 옛 전역 파일(맨 위 refresh_token) → clasp 기본 클라이언트', (DP.credsOf({ access_token: 'x', refresh_token: 'r1', token_type: 'Bearer' }) || {}).id === '1072944905499-vm2v2i5dvn0a0d2o4ca36i1vge8cvbn0.apps.googleusercontent.com');
+  check('자격 증명: refresh_token 없으면 거절', !DP.credsOf({ tokens: { default: { client_id: 'a', client_secret: 'b' } } }) && !DP.credsOf('{}'));
   check('버전 읽기', DP.versionOf(gs) === 'v101');
   check('배포 ID: 따로 안 넣으면 화면 웹 앱 주소에서', /^AKfyc[A-Za-z0-9_-]{20,}$/.test(DP.depFromSite(ROOT)));
   const mkF = (o) => { const calls = []; let pingV = o.ping0 || 'v100', head = [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: '코드', type: 'SERVER_JS', source: '/** ' + DP.MARK + ' v100 */' }];
