@@ -14,6 +14,7 @@ on:
       ep: { description: '서버 — gas(기존 구글) · worker(새 Workers) · 비우면 config AI_ENDPOINT', required: false, default: '' }
       wk: { description: '새 서버 주소(비우면 config AI_WORKER_URL)', required: false, default: '' }
       conc: { description: '두 서버 동시 접속 비교 개수(0=안 함, 예 20 — 약 120원)', required: false, default: '0' }
+      sim: { description: '사용자 역할 AI 적응형 시험 대화 수(0=안 함, 예 60 — 대화마다 20~30턴, 8대 동시, start=페르소나 시작 번호)', required: false, default: '0' }
   schedule:
     - cron: '23 18 * * *'   # 매일 03:23 KST — 두 세트에서 40항목 순환(약 400원)
 permissions:
@@ -56,7 +57,9 @@ jobs:
           IN_ROTATE: ${{ github.event_name == 'schedule' && '40' || '0' }}
           IN_EP: ${{ github.event.inputs.ep || '' }}
           IN_WK: ${{ github.event.inputs.wk || '' }}
-        run: node tools/ai-live/run.js --site=../site --out=out --set="$IN_SET" --max="$IN_MAX" --start="$IN_START" --only="$IN_ONLY" --budget="$IN_BUDGET" --rotate="$IN_ROTATE" --ref="$TEST_REF" --ep="$IN_EP" --wk="$IN_WK"
+          IN_SIM: ${{ github.event.inputs.sim || '0' }}
+          OPENAI_API_KEY: ${{ (github.event.inputs.sim && github.event.inputs.sim != '0') && secrets.OPENAI_API_KEY || '' }}
+        run: node tools/ai-live/run.js --site=../site --out=out --set="$IN_SET" --max="$IN_MAX" --start="$IN_START" --only="$IN_ONLY" --budget="$IN_BUDGET" --rotate="$IN_ROTATE" --ref="$TEST_REF" --ep="$IN_EP" --wk="$IN_WK" --sim="$IN_SIM"
       - name: 두 서버 동시 접속 비교(conc)
         if: github.event.inputs.conc && github.event.inputs.conc != '0'
         working-directory: runner

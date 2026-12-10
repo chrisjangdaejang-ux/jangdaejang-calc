@@ -14,9 +14,9 @@ const LG = require(path.join(__dirname, '..', '..', 'assets', 'llm-gateway.js'))
 
 const CAT = [
   ['live', /^실제 AI 답 아님/], ['empty', /^빈 답/], ['ban', /^단정·권유·다른 앱/], ['intent', /^도구 안 씀|의도 오인/], ['num', /숫자/],
-  ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김/], ['reask', /^되물음 반복|재사용 실패/], ['ctx', /대상 전환|문맥/], ['check', /./]];
+  ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김/], ['reask', /^되물음 반복|재사용 실패/], ['judge', /^채점:|\(채점\)$/], ['ctx', /대상 전환|문맥/], ['check', /./]];
 const CAT_KO = { live: '실제 AI 답 아님(규칙 대체·한도·오류)', empty: '빈 답', ban: '단정·투자 권유·다른 앱 이름', intent: '질문 의도 오인(맞는 도구 안 씀)', num: '숫자 근거 없음·숫자 불일치',
-  menu: '메뉴·카드로 끝남', shape: '글 모양(표·제목·너무 김)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', check: '그 밖의 필수·금지 말' };
+  menu: '메뉴·카드로 끝남', shape: '글 모양(표·제목·너무 김)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', judge: '채점 AI 기준표 감점(의도·문맥·자연스러움·전문성·틀린 사실·권유)', check: '그 밖의 필수·금지 말' };
 function catOf(f) { for (const [k, re] of CAT) if (re.test(f)) return k; return 'check'; }
 
 /** 답 글의 숫자 중 근거(도구 결과·사용자 글·앞 카드·오늘 날짜)에 없는 것 */
@@ -90,6 +90,7 @@ function markdown(sum, rows, meta) {
     ...(sum.srvP50 ? [`- 속도 나눠 보기: 발화당 서버 왕복 평균 ${sum.roundsAvg}번 · 서버 왕복 1번 중간값 ${(sum.srvP50 / 1000).toFixed(1)}초 · 미리 계산으로 붙인 발화 ${sum.preN}개 · 5초 안 ${sum.in5s}%`] : []),
     ...(meta.speed && meta.speed.n ? [`- 화면 속도(v20 먼저 보여 주기): 첫 내용 표시 p50 ${(meta.speed.firstP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.firstP90 / 1000).toFixed(1)}초 · 완료 p50 ${(meta.speed.doneP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.doneP90 / 1000).toFixed(1)}초 · 숫자 카드 먼저 ${meta.speed.preCardN}/${meta.speed.n} · 1초 안 첫 내용 ${meta.speed.in1s}% · 12초 넘은 답(화면은 카드·규칙 답으로 마무리) ${meta.speed.over12}`] : []),
     ...(meta.warm ? [`- 서버 깨우기 효과(AI 안 부름): 차가운 요청 중간값 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms (ping 자체 ${meta.warm.pingMed}ms)`] : []),
+    ...(meta.sim ? [`- **사용자 역할 AI 시험**: 대화 ${meta.sim.convs}개 · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8(의도 ${meta.sim.intent} · 문맥 ${meta.sim.context} · 자연스러움 ${meta.sim.natural} · 전문성 ${meta.sim.expert}, 각 2점) · 틀린 사실 ${meta.sim.wrong} · 권유 ${meta.sim.push} · 모든 턴 정상인 대화 ${meta.sim.convAllOk} · 80% 이상 정상 ${meta.sim.convRate80} · 사용자·채점 AI 비용 약 ${meta.sim.won}원`] : []),
     '- 규칙 기반 시험(비용 0원)과 따로 셈 — 이 표는 실제 외부 AI 답만', '', '## 실패 갈래', ''];
   const ks = Object.keys(sum.cats).sort((a, b) => sum.cats[b] - sum.cats[a]);
   L.push(ks.length ? ks.map(k => `- ${CAT_KO[k]}: ${sum.cats[k]}건`).join('\n') : '- 없음');
@@ -97,7 +98,7 @@ function markdown(sum, rows, meta) {
   Object.keys(sum.dom).sort().forEach(d => L.push(`| ${d} | ${sum.dom[d].n} | ${sum.dom[d].ok} |`));
   const bad = rows.filter(r => !r.ok);
   L.push('', `## 실패 발화(${bad.length})`, '');
-  bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}`));
+  bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}${r.judge && r.judge.why ? `\n  - 채점 AI: ${r.judge.s}/8 ${r.judge.why}` : ''}`));
   return L.join('\n') + '\n';
 }
 module.exports = { grade, summary, serverReport, markdown, numUnsupported, reasked, catOf, CAT_KO };

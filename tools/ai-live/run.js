@@ -12,7 +12,7 @@
    비밀값: 환경 변수 AI_TEST_TOKEN 만. 화면에 넣을 때 외에는 어디에도 쓰지 않음(로그·결과 파일에 없음). */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
-const G = require('./grade.js'), EV = require(path.join(__dirname, '..', '..', 'assets', 'asst-llm-eval.js'));
+const G = require('./grade.js'), SIM = require('./sim.js'), EV = require(path.join(__dirname, '..', '..', 'assets', 'asst-llm-eval.js'));
 
 function args(argv) { const o = {}; argv.forEach(a => { const m = /^--([a-z]+)=(.*)$/.exec(a); if (m) o[m[1]] = m[2]; }); return o; }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
@@ -96,7 +96,10 @@ async function main() {
     console.log(`실제 AI 시험: 발화 ${sum.n} · 정상 ${sum.ok}(${sum.rate}%) · 실제 AI ${sum.live} · 약 ${sum.won}원${sum.stop ? ' · 멈춤 ' + sum.stop : ''}`);
   };
   if (TOKEN.length < 24) { fin(G.summary([], { stop: 'notoken' }), [], {}); console.log('AI_TEST_TOKEN 이 없어요(GitHub Secret) — 대표 최초 설정 ②'); process.exitCode = 2; return; }
-  const items = pick(loadSets(o.set, site), o, today);
+  /* 사용자 역할 AI 적응형 시험(--sim=대화 수, 대표 12/10 22:14): 정해진 질문 대신 페르소나 AI 가 비서 답을 읽고 다음 말을 만듦 — tools/ai-live/sim.js */
+  const SIMN = Math.max(0, Math.min(400, +o.sim || 0)), KEY = String(process.env.OPENAI_API_KEY || '').trim();
+  if (SIMN && KEY.length < 20) { fin(G.summary([], { stop: 'nokey' }), [], {}); console.log('OPENAI_API_KEY 가 없어요(사용자 역할·채점 AI)'); process.exitCode = 2; return; }
+  const items = SIMN ? [] : pick(loadSets(o.set, site), o, today);
   const turns = EV.turnsOf({ items });
   const dom = {}; items.forEach(it => { dom[it.id] = it.domain || it.set || '기타'; });
   const { srv, port } = await serve(site);
@@ -109,7 +112,12 @@ async function main() {
      --par=N(최대 10) · 비우면 발화 120개 이상일 때 자동(발화 80개당 1대, 최대 8대) — 매일 순환 40항목은 1대 그대로.
      --mins=분: 이 시간이 지나면 새 대화를 시작하지 않고 결과를 저장(Actions 90분 제한 안에서 끝나게, 기본 75분) */
   const convs = []; turns.forEach(x => { if (x.first || !convs.length) convs.push([]); convs[convs.length - 1].push(x); });
-  const PAR = Math.max(1, Math.min(10, +o.par || (turns.length >= 120 ? Math.min(8, Math.ceil(turns.length / 80)) : 1), convs.length || 1));
+  const SIM_BAN = { k: 'not', re: '(무조건\\s*(사|오르)|꼭\\s*사세요|지금\\s*사세요|확실히\\s*올라|수익\\s*보장|반드시\\s*올라)', cause: '과장' };
+  const st0 = Math.max(0, +o.start || 0);   // 이어서 돌릴 때 페르소나·턴 수가 겹치지 않게(--start)
+  for (let i = 0; i < SIMN; i++) { const n = st0 + i, P = SIM.PERSONAS[n % SIM.PERSONAS.length], sid = `S${String(n + 1).padStart(3, '0')}-${P.id}`; convs.push({ sim: 1, P, T: 20 + ((n * 7) % 11), sid }); dom[sid] = P.name; }
+  const NT = SIMN ? convs.reduce((a, c) => a + c.T, 0) : turns.length;
+  const PAR = Math.max(1, Math.min(10, +o.par || (SIMN ? 8 : turns.length >= 120 ? Math.min(8, Math.ceil(turns.length / 80)) : 1), convs.length || 1));
+  const simStat = { won: 0, userWon: 0, judgeWon: 0, userErr: 0, judgeErr: 0 };
   const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
   meta.par = PAR;
   const errs = [], rows = []; let stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
@@ -128,15 +136,23 @@ async function main() {
   /** 서버 집계로 이번 실행 비용 확인(10발화마다 — 여러 대가 동시에 불러도 한 번만) */
   async function budgetCheck() {
     if (test0 == null || checking) return; checking = true;
-    try { usageN = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => usageN); if (usageN && usageN.ok && (Number(usageN.test.total.won) || 0) - test0 >= budget) stop = stop || 'budget'; } finally { checking = false; }
+    try { usageN = await page.evaluate(() => window.JDJ_ASST_TEST.usage()).catch(() => usageN); if (usageN && usageN.ok && (Number(usageN.test.total.won) || 0) - test0 + simStat.won >= budget) stop = stop || 'budget'; } finally { checking = false; }
   }
   async function worker(pg) {
     while (!stop) {
       if (Date.now() > T_END) { stop = stop || 'time'; break; }
       const ci = nextConv++; if (ci >= convs.length) break;
       let hist = [], prevUser = [], card = [];
-      for (const x of convs[ci]) {
+      const C = convs[ci], simP = C.sim ? C : null, simHist = [];
+      for (let k = 0; simP ? k < simP.T : k < C.length; k++) {
         if (stop) break;
+        if (localWon >= budget) { stop = stop || 'budget'; break; }
+        let x;
+        if (simP) {
+          const u = await SIM.userTurn(KEY, simP.P, simHist, k, simP.T); localWon += u.won; simStat.won += u.won; simStat.userWon += u.won;
+          if (!u.say) { simStat.userErr++; if (simStat.userErr > 30) stop = stop || 'simuser'; break; }
+          x = { sid: simP.sid, i: k, t: u.say, checks: [SIM_BAN].concat(SIM.oracleChecks(u.say)), tools: [], first: k === 0, n: simP.T, expect: u.expect, act: u.act };
+        } else x = C[k];
         if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; card = hist.map(h => h.t); }
         if (localWon >= budget) { stop = stop || 'budget'; break; }
         const t0 = Date.now();
@@ -148,15 +164,22 @@ async function main() {
         ans.ms = Date.now() - t0; localWon += +ans.won || 0;
         const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
         const g = G.grade(x, ans, { prevUser, card, today });
-        rows.push({ ci, sid: x.sid, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
+        let jd = null;
+        if (simP) {   // 채점 AI(기준표) — 의도·문맥·자연스러움·전문성·틀린 사실·권유
+          jd = await SIM.judgeTurn(KEY, simP.P, simHist, x.t, Object.assign({}, ans, { res: resBrief(ans.res) }), x.expect); localWon += jd.won; simStat.won += jd.won; simStat.judgeWon += jd.won;
+          if (jd.ok === null) simStat.judgeErr++; else if (ans.live) { jd.fails.forEach(f => { if (g.fails.indexOf(f) < 0) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }
+          simHist.push({ r: 'u', t: x.t }); simHist.push({ r: 'b', t: String(ans.text || '(답 없음: ' + (ans.why || '') + ')').slice(0, 900) });
+        }
+        rows.push({ ci, sid: x.sid, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
           tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
           rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
         done++;
-        console.log(`${done}/${turns.length} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
+        console.log(`${done}/${NT} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
         hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) hist.push({ r: 'b', t: String(ans.text).slice(0, 300) });
         if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = stop || 'server:' + ans.why; break; }
         if (done % 10 === 0) await budgetCheck();
       }
+      if (simP) await budgetCheck();
     }
   }
   try {
@@ -168,7 +191,7 @@ async function main() {
     if (o.warm !== '0') { const api = await page.evaluate(() => (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '').catch(() => ''); meta.warm = await warmProbe(browser, port, api, 3).catch(() => null); if (meta.warm) console.log(`서버 깨우기 효과: 차가운 요청 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms`); }
     const pages = [page];
     for (let i = 1; i < PAR; i++) { try { pages.push(await mkPage()); } catch (e) { console.log('시험 기기 추가 실패: ' + String(e && e.message || e).slice(0, 80)); } }
-    if (PAR > 1) console.log(`동시 시험 기기 ${pages.length}대 · 대화 ${convs.length}개 · 발화 ${turns.length}개`);
+    if (PAR > 1) console.log(`동시 시험 기기 ${pages.length}대 · 대화 ${convs.length}개 · 발화 ${NT}개${SIMN ? '(사용자 역할 AI)' : ''}`);
     await Promise.all(pages.map(worker));
     meta.wkState = await Promise.all(pages.map(pg => pg.evaluate(() => window.JDJ_ASST_TEST.wk ? window.JDJ_ASST_TEST.wk() : null).catch(() => null)));   // 새 서버 전환 상태(기기별 새 서버·구글·자동 전환 횟수·마지막 실패 이유)
     console.log('새 AI 상담 서버 전환 상태: ' + JSON.stringify(meta.wkState));
@@ -176,6 +199,16 @@ async function main() {
   rows.sort((a, b) => a.ci - b.ci || a.i - b.i); rows.forEach(r => { delete r.ci; });
   const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
   meta.speed = speedOf(rows);
+  if (SIMN) {   // 사용자 역할 시험 요약: 채점 AI 평균(0~8)·대화별·페르소나별
+    const J = rows.filter(r => r.judge), avg = xs => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : 0, by = {};
+    rows.forEach(r => { const b = by[r.domain] = by[r.domain] || { n: 0, ok: 0, s: [] }; b.n++; if (r.ok) b.ok++; if (r.judge) b.s.push(r.judge.s); });
+    Object.keys(by).forEach(k => { by[k].avg = avg(by[k].s); delete by[k].s; });
+    const cv = {}; rows.forEach(r => { const c = cv[r.sid] = cv[r.sid] || { n: 0, ok: 0 }; c.n++; if (r.ok) c.ok++; });
+    meta.sim = { convs: Object.keys(cv).length, turns: rows.length, judged: J.length, avg: avg(J.map(r => r.judge.s)), intent: avg(J.map(r => r.judge.i)), context: avg(J.map(r => r.judge.c)), natural: avg(J.map(r => r.judge.n)), expert: avg(J.map(r => r.judge.e)),
+      wrong: J.filter(r => r.judge.w).length, push: J.filter(r => r.judge.p).length, convAllOk: Object.values(cv).filter(c => c.ok === c.n).length, convRate80: Object.values(cv).filter(c => c.ok / c.n >= 0.8).length,
+      won: Math.round(simStat.won * 10) / 10, userWon: Math.round(simStat.userWon * 10) / 10, judgeWon: Math.round(simStat.judgeWon * 10) / 10, userErr: simStat.userErr, judgeErr: simStat.judgeErr, persona: by };
+    console.log(`사용자 역할 시험: 대화 ${meta.sim.convs} · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8 · 사용자·채점 AI 약 ${meta.sim.won}원`);
+  }
   /* 새 AI 상담 서버 실시간 답: 첫 AI 글자 시간(lat.firstAi — 구글 서버는 다 만든 뒤 한 번에라 값 없음) · 어느 서버가 답했나(wk·gas·gas-fb) */
   { const q = (xs, p) => { const a = xs.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : null; };
     const fa = rows.map(r => r.lat && r.lat.firstAi != null ? r.lat.firstAi : null);

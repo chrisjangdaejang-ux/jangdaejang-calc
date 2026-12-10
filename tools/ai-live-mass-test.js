@@ -57,6 +57,17 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   check('세트: 정규식 모두 읽힘', M.concat(C.reduce((a, c) => a.concat(c.turns), [])).every(i => (i.checks || []).every(c => { try { new RegExp(c.re); return true; } catch (e) { return false; } })));
   const a9 = M.find(i => i.oracle && i.oracle.acq === 29700000);
   check('세트: 취득세 9억 정답 2,970만 원(tax-engine acqTax)', a9 && new RegExp(a9.checks[0].re).test('취득세는 2,970만 원이에요'), a9 && a9.checks[0]);
+  /* 사용자 역할 AI 적응형 시험(대표 12/10 22:14) */
+  const SIM = require('./ai-live/sim.js');
+  check('사용자 역할: 페르소나 20종 이상(사실·말투·관심사)', SIM.PERSONAS.length >= 20 && SIM.PERSONAS.every(p => p.facts && p.style && p.goals));
+  const oc = SIM.oracleChecks('9억 아파트 1주택이면 취득세 얼마야?');
+  check('사용자 역할: 취득세 정답 다시 계산(9억 → 2,970만 원)', oc.length === 1 && new RegExp(oc[0].re).test('취득세는 2,970만 원이에요'), oc);
+  check('사용자 역할: 다주택·금액 여러 개는 정답 검사 안 함', !SIM.oracleChecks('2주택인데 9억 아파트 취득세').length && !SIM.oracleChecks('현금 3억으로 9억 아파트 취득세').length);
+  const ob = SIM.oracleChecks('매매 9억 중개보수 얼마?');
+  check('사용자 역할: 중개보수 정답(9억 → 495만 원)', ob.length === 1 && new RegExp(ob[0].re).test('최대 495만 원'), ob);
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/ai-live-test.yml'), 'utf8'), rs = fs.readFileSync(path.join(ROOT, 'tools/ai-live/run.js'), 'utf8'), ss = fs.readFileSync(path.join(ROOT, 'tools/ai-live/sim.js'), 'utf8');
+  check('사용자 역할: OpenAI 키는 sim 실행에서만 환경 변수로 · 로그에 안 씀', /sim != '0'\) && secrets\.OPENAI_API_KEY/.test(wf) && /process\.env\.OPENAI_API_KEY/.test(rs) && !/console\.log\([^)]*\bKEY\b/.test(rs + ss));
+  check('사용자 역할: 비용은 실행 상한에 합산(서버 집계 + 사용자·채점 AI)', /- test0 \+ simStat\.won >= budget/.test(rs) && /localWon \+= u\.won/.test(rs) && /localWon \+= jd\.won/.test(rs));
   console.log(`ai-live-mass(대량 시험 실패 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
