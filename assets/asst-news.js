@@ -11,7 +11,7 @@
   const req = p => (typeof require === 'function' ? (() => { try { return require(p); } catch (e) { return null; } })() : null);
   const AS = () => root.JDJ_ASSIST || req('./assistant-core.js');
   const NEWS = /(뉴스|소식|이슈|헤드라인|기사|화제|핫이슈)/;
-  const NEWSQ = /(오늘|요즘|최근|이번\s*주|어제|주요|중요|큰|핫|알려|정리|뭐|무슨|있어|있나|어떤|읽을|챙길|궁금)/;
+  const NEWSQ = /(오늘|요즘|최근|최신|새로운|이번\s*주|어제|주요|중요|큰|핫|알려|정리|뭐|무슨|있어|있나|어떤|읽을|챙길|궁금)/;
   const RATE = /(기준\s*금리|주담대\s*금리|주택\s*담보\s*대출\s*금리|대출\s*금리|전세\s*대출\s*금리|전세\s*자금\s*대출\s*금리|금리\s*(지금|현재|요즘|얼마|몇)|한국은행\s*금리|금통위)/;
   const RATEQ = /(얼마|몇|지금|현재|요즘|알려|어때|올랐|내렸|바뀌|은행별|평균|최근)/;
   const DEAL = /((오늘|어제|이번\s*주).*(신고가|거래\s*(많|몇|건수)|실거래\s*(몇|많))|신고가\s*(몇|많이|얼마나)\s*(나왔|있))/;
@@ -35,22 +35,28 @@
   const KOF = { '전세': ['전세 안전 확인', 'jeonse/safety/'], '대출': ['대출 한도 계산', 'loan/'], '세금': ['세금 계산', 'tax/'], '청약': ['청약 공고·가점', 'chungyak/'], '재건축': ['재개발·재건축 구역', 'villa/'], '교통': ['지도에서 교통 예정 보기', 'map/?fu=1'], '공급': ['지도에서 공급 예정 보기', 'map/?fu=1'] };
 
   /** 뉴스: 많이 다룬 순(n), 같은 n 이면 최근 날짜. 4일 넘은 기사는 뺌(아침 소식과 같은 기준). 파일이 4일 넘게 묵었으면 그 사실을 먼저 */
-  function newsCard(N, M, today) {
+  const regionWord = text => { const m = /(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/.exec(String(text || '')); return m ? m[1] : ''; };
+  function newsCard(N, M, today, text) {
     const items = (N && Array.isArray(N.items) ? N.items : []).filter(x => x && x.t && !(AS() && AS().offTopic && AS().offTopic(x.t)));
     const fresh = items.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x.d || '')) && days(x.d, today) >= 0 && days(x.d, today) <= 4);
     const stale = !N || !N.at || days(String(N.at).slice(0, 10), today) > 4;
-    const pick = fresh.slice().sort((a, b) => (+b.n || 0) - (+a.n || 0) || String(b.d).localeCompare(String(a.d))).slice(0, 5);
+    /* '서울 부동산 뉴스'·'부산 소식' — 그 시·도를 다룬 기사(rg·제목)를 먼저, 없으면 없다고 밝히고 전국 소식(engine #274 교차 검증: 지역을 물었는데 전국 순서 그대로였던 것) */
+    const reg = regionWord(text);
+    const byN = (a, b) => (+b.n || 0) - (+a.n || 0) || String(b.d).localeCompare(String(a.d));
+    const inReg = reg ? fresh.filter(x => String(x.rg || '').indexOf(reg) >= 0 || String(x.t || '').indexOf(reg) >= 0).sort(byN) : [];
+    const pick = (inReg.length ? inReg.concat(fresh.filter(x => inReg.indexOf(x) < 0).sort(byN)) : fresh.slice().sort(byN)).slice(0, 5);
     const pn = (M && M.pnews && Array.isArray(M.pnews.items) ? M.pnews.items : []).filter(x => x && x.t && /^\d{4}-\d{2}-\d{2}$/.test(String(x.d || '')) && days(x.d, today) >= 0 && days(x.d, today) <= 2).slice(0, 3);
     if (!pick.length && !pn.length) return { kind: 'news', none: 1, card: { head: '최근 4일 안 부동산 뉴스를 아직 모으지 못했어요', ex: stale ? '뉴스 모으기가 늦어지고 있어요. 지어내지 않고, 모이면 바로 보여 드릴게요.' : '최근 4일 안에 여러 언론이 다룬 부동산 기사가 없어요.', nums: [], asOf: N && N.at ? `뉴스 모은 때 ${dKo(String(N.at).slice(0, 10))}` : '' },
       links: [{ t: '오늘 브리핑 보기', href: 'brief/' }], next: '관심 지역을 알려 주시면 그 지역 실거래·시세부터 볼게요.' };
     const top = pick[0];
-    const head = top ? `${top.d === today ? '오늘' : '최근'} 가장 많이 다룬 부동산 뉴스는 ‘${String(top.t).replace(/\s+/g, ' ').slice(0, 60)}’${ieyo(String(top.t).slice(0, 60))}` : `오늘 정부 발표는 ‘${String(pn[0].t).slice(0, 60)}’${ieyo(String(pn[0].t).slice(0, 60))}`;
+    const regNote = reg ? (inReg.length ? `${reg} 관련 기사 ${inReg.length}건을 먼저 보여 드려요. ` : `최근 4일 안에 ${reg}${(reg.charCodeAt(reg.length - 1) - 0xAC00) % 28 ? '을' : '를'} 직접 다룬 부동산 기사는 모으지 못해서 전국 소식을 보여 드려요. `) : '';
+    const head = reg && inReg.length ? `${reg} 관련 최근 많이 다룬 부동산 뉴스는 ‘${String(inReg[0].t).replace(/\s+/g, ' ').slice(0, 60)}’${ieyo(String(inReg[0].t).slice(0, 60))}` : top ? `${top.d === today ? '오늘' : '최근'} 가장 많이 다룬 부동산 뉴스는 ‘${String(top.t).replace(/\s+/g, ' ').slice(0, 60)}’${ieyo(String(top.t).slice(0, 60))}` : `오늘 정부 발표는 ‘${String(pn[0].t).slice(0, 60)}’${ieyo(String(pn[0].t).slice(0, 60))}`;
     /* 줄 모양 [제목(왼쪽, 줄바꿈), 짧은 꼬리(오른쪽 한 줄)] — 대화 카드 오른쪽 칸은 줄바꿈이 없어 긴 제목을 넣으면 390px 화면 밖으로 넘침(12/10 화면 확인) */
     const ex2 = pick.map(x => [String(x.t).replace(/\s+/g, ' '), `${dKo(x.d)} · ${n0(x.n || 1)}곳`]);
     const gov = pn.map(x => [String(x.t).replace(/\s+/g, ' '), `${dKo(x.d)} ${String(x.org || '정부').replace(/^국토교통부$/, '국토부')}`]);
     const k0 = top ? top.k : (pn[0] && pn[0].c) || '';
     const act = KOF[k0];
-    return { kind: 'news', top, card: { head, ex: (top && top.why ? String(top.why) + ' ' : '') + '여러 언론이 다룬 순서예요(오른쪽 = 날짜 · 다룬 언론사 수). 내용은 원문에서 확인해 주세요.',
+    return { kind: 'news', top, card: { head, ex: regNote + (top && top.why ? String(top.why) + ' ' : '') + '여러 언론이 다룬 순서예요(오른쪽 = 날짜 · 다룬 언론사 수). 내용은 원문에서 확인해 주세요.',
       nums: top ? [{ k: '다룬 언론사', v: `${n0(top.n || 1)}곳`, s: `${dKo(top.d)} 기사 묶음` }] : [], ex2: ex2.concat(gov).slice(0, 7),
       asOf: `${N && N.at ? `뉴스 ${dKo(String(N.at).slice(0, 10))} 모음(${N.src || '언론 제목·링크'})` : ''}${pn.length ? ' · 정부 보도자료 원문' : ''}` },
       links: pick.filter(x => /^https:\/\//.test(String(x.u || ''))).slice(0, 2).map(x => ({ t: `원문: ${String(x.t).slice(0, 24)}…`, href: x.u, ext: 1 }))
@@ -92,7 +98,7 @@
     const k = topicOf(text); if (!k) return null;
     const today = E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const safe = f => (typeof f === 'function' ? Promise.resolve(f()).catch(() => null) : Promise.resolve(null));
-    if (k === 'news') { const [N, M] = await Promise.all([safe(E.news), safe(E.market)]); return newsCard(N, M, today); }
+    if (k === 'news') { const [N, M] = await Promise.all([safe(E.news), safe(E.market)]); return newsCard(N, M, today, text); }
     if (k === 'rate' || k === 'jrate') { const [M, LR] = await Promise.all([safe(E.market), k === 'jrate' ? safe(E.loanRates) : null]); return rateCard(M, LR, k); }
     if (k === 'deal') return dealCard(await safe(E.market), today);
     return null;

@@ -80,6 +80,8 @@
     const used = [];
     for (const w of ws) {
       if (w.length < 2 || GENERIC.test(w)) continue;
+      /* 일상어와 같은 구 이름 줄임말 — '월세 0원으로 수정'이 성남시 수정구로, '사상 최고'가 부산 사상구로 가던 것(engine #278) */
+      if ((w === '수정' && /(으로|로)\s*수정|수정\s*(해|할|하|했|돼|된|요|부탁|좀|$)/.test(String(text))) || (w === '사상' && /사상\s*(최|첫|처음|유례)/.test(String(text)))) continue;
       const hit = [];
       for (const g in G) {
         const nm = G[g], parts = nm.split(' '), last = parts[parts.length - 1], city = parts.length > 1 ? parts[0] : '';

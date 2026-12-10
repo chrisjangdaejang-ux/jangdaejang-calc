@@ -590,7 +590,7 @@ async function showDanji(key, band, opt){
 async function hqNote(d){
   const raw = new URLSearchParams(location.search).get('hq'); if (!raw) return;
   const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
-  if (!window.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=41');
+  if (!window.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=42');
   if (!window.JDJ_HQ) await ld('assets/home-query.js?v=4');
   const H = window.JDJ_HQ; if (!H) return;
   if (!H.DICT) { const bj = await fetch(JB.SITE + 'assets/bjd.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null); if (!bj) return; H.setDict(bj); }
