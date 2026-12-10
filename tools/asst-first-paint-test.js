@@ -49,7 +49,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('guide: AI 답은 카드 아래에(같은 카드 다시 안 넣음, 같은 기준·근거 줄 빼기)', /m\.hy\.head === preM\.hy\.head/.test(GJ) && /asOf: \(m\.hy\.asOf \|\| \[\]\)\.filter\(x => a0\.indexOf\(x\) < 0\)/.test(GJ) && /o\.keepPre\(preM\.id\)/.test(GJ));
   check("내 비서: '확인하고 있어요' + 단계(자료 찾는 중 → 계산 중 → 정리 중)", /ai: \['자료 찾는 중', '계산 중', '정리 중'\]/.test(AH) && /m\.stage === 'ai' \? '확인하고 있어요'/.test(AH) && /keepPre: keepPre/.test(AH));
   check('내 비서: 서버 깨우기는 실제 AI 기기만·GET ping·20초 간격·입력창 포커스/글쓰기', /var aiWarm = function \(\) \{ (if \(AST && AST\.wkOn\(\{ action: 'llm' \}\)\) return; \/\*[^*]*\*\/ )?if \(!AI_WARM \|\| \(!HYLIVE && !HYPUB && !HYBETA\) \|\| Date\.now\(\) - SRV_AT < AI_WARM_GAP\) return;/.test(AH) && /\?action=ping/.test(AH) && /AI_WARM_GAP = 20000/.test(AH) && /focusin[\s\S]{0,80}gcIn/.test(AH));
-  check('파일 번호: guide v82 · assistant-hybrid v20 (화면·서비스 워커)', ['index.html', 'assistant/index.html', 'solve/index.html', 'sw.js'].every(f => /guide\.js\?v=82/.test(read(f))) && /assistant-hybrid\.js\?v=20/.test(AH));
+  check('파일 번호: guide v82 · assistant-hybrid v20 (화면·서비스 워커)', ['index.html', 'assistant/index.html', 'solve/index.html', 'sw.js'].every(f => /guide\.js\?v=83/.test(read(f))) && /assistant-hybrid\.js\?v=20/.test(AH));
 
   /* ④ 실제 AI 시험 실행기 지표 */
   check('ASST_TEST.ask: 첫 내용 표시 시간·완료 시간·카드 머리', /first: tf \? tf - t0 : done, done: done, preCard: pc/.test(AH));

@@ -1664,7 +1664,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const HI = C().houseIn(t, ctx, LASTSC, TPEND, todayKst());
         if (HI && HI.ask) { bot(HI.ask.t, { why: HI.ask.why || undefined }); save(); paint(); return; }   // 0월·13월·미래 날짜·네 번째 집·같은 이름 지역 — 받지 않고 되묻기(engine #168 10:50Z)
         if (HI && HI.fix) bot(HI.fix);
-        if (HI) { ST = HI.st; if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region; ST.a.mlist.forEach(h => { if (h.region && h.region.code && !h.region.sd) h.region = regionOf(IX, h.region.code) || h.region; }); TPEND = null; await think(D, IX); save(); paint(); return; }
+        if (HI) { ST = HI.st; if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region; (ST.a.mlist || []).forEach(h => { if (h.region && h.region.code && !h.region.sd) h.region = regionOf(IX, h.region.code) || h.region; }); TPEND = null; await think(D, IX); save(); paint(); return; }
       }
       if (t && qv === undefined && (!ST || !ST.id || ST.done) && root.JDJ_ATOPIC) {
         if (/(가점|무주택|부양|통장|\d\s*(년|명))/.test(t) && !root.JDJ_CYE) await script('chungyak/cy-engine.js?v=8');   // 청약 가점 바로 계산(asst-topics cyscore — 계산기와 같은 함수)

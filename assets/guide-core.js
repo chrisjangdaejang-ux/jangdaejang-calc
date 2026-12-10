@@ -540,6 +540,17 @@
       돌려줌: { st, house } · 되물을 것만 있으면 { ask:{t, why}, st: null } · 집 문장이 아니면 null */
   function houseIn(t, ctx, last, pend, today) {
     t = String(t || ''); today = today || (ctx && ctx.today) || todayKst();
+    /* 전세에서 집 사기 계산이 끝난 뒤 금액만 고치는 말('아 전세대출은 4억이야'·'현금은 1억 5천이야') → 같은 상담을 고친 금액으로 다시 계산
+       (대표 12/10 19:49 실제 앱: 계산 뒤 정정하면 집값을 되묻던 것 — engine #168·#174). 한도·세금·시세처럼 새 질문은 그대로 새 상담으로 */
+    if (last && last.sc === 'rent_to_buy' && last.a && t.length <= 60 && !/(한도|주담대|빌릴|빌려|dsr|ltv|취득세|양도세|청약|시세|\?|？)/i.test(t)) {
+      const M = (extract(t, ctx) || {}).money || {}, K = ['dep', 'jloan', 'cash', 'income'].filter(k => M[k] != null && +M[k] >= 0);
+      if (!K.length && M.dbal != null && /전세\s*(자금)?\s*대출/.test(t)) { M.jloan = M.dbal; K.push('jloan'); }
+      if (K.length) {
+        const a = Object.assign({}, last.a), from = {}, LB = { dep: '보증금', jloan: '전세대출 잔액', cash: '모은 돈', income: '연 소득' };
+        K.forEach(k => { a[k] = +M[k]; from[k] = '대화'; });
+        return { st: { id: 'rent_to_buy', a, from, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 }, fix: `${K.map(k => `${LB[k]} ${won(+M[k])}`).join(' · ')}으로 고쳐서 다시 계산할게요.` };
+      }
+    }
     const onOrder = (last && last.sc === 'multi_order') || (pend && pend.topic === 'order');
     if (!onOrder) return null;
     const prev = last && last.sc === 'multi_order' && last.a && Array.isArray(last.a.mlist) ? last.a.mlist.filter(h => h && h.acq).map(h => Object.assign({}, h)) : [];
@@ -1489,7 +1500,14 @@
     /* 상담 중에 알려 준 다른 대출 1년 원리금·잔액(묻지 않은 칸 side_)도 DSR·안내에 넣어요(engine #174 PR #245) */
     const a2 = Object.assign({}, a, { own: 'none', debt: +a.debt || +a.side_debt || 0, dbal: +a.dbal || +a.side_dbal || 0 });
     /* 전세대출 잔액(jloan)은 보증금을 돌려받을 때 먼저 갚아요 — 쓸 돈 = 보증금 − 전세대출 + 모은 돈(engine #174 PR #281) */
-    const JL = Math.min(+a.jloan || +a.side_jloan || 0, +a.dep || 0), use = (+a.dep || 0) - JL + (+a.cash || 0);
+    const JL = +a.jloan || +a.side_jloan || 0, use = (+a.dep || 0) - JL + (+a.cash || 0);
+    /* 전세대출 잔액이 보증금보다 크면 보증금으로 몰래 줄여 계산하지 않아요 — 두 금액을 다시 확인한 뒤 계산(engine #174 PR #284, ChatGPT 재현) */
+    if (JL > (+a.dep || 0)) {
+      return { head: '전세대출 잔액이 보증금보다 많아요. 두 금액을 다시 확인해 주세요',
+        nums: [{ k: '보증금', v: won(+a.dep || 0) }, { k: '전세대출 잔액', v: won(JL), s: `보증금보다 ${won(JL - (+a.dep || 0))} 많아요` }, { k: '모은 돈', v: won(+a.cash || 0) }],
+        warn: ['보증금 전체 금액인지, 잔금일까지 돌려받을 금액인지 확인해 주세요. 보통 전세대출은 보증금의 80% 안에서 나와요.', '금액이 맞다면 보증금을 돌려받아도 전세대출을 다 갚지 못해 모은 돈으로 나머지를 갚아야 해요. 확인하기 전에는 매수 예산을 계산하지 않아요.'],
+        note: `무주택 · 연 소득 ${won(+a.income)}`, src: ['fsc_dsr', 'loan'], noCalc: true };
+    }
     const B = budgetCalc(a2, E, use);
     /* 쓸 돈이 0원이면 '대출 한도가 안 나와요'만 말하지 않고 왜 0원인지(보증금 − 전세대출 + 모은 돈)를 보여 줘요(engine #174 PR #282) */
     const useN = { k: '쓸 수 있는 돈', v: won(use), s: `보증금 ${won(+a.dep)}${JL ? ` − 전세대출 ${won(JL)}` : ''} + 모은 돈 ${won(+a.cash || 0)}` };
