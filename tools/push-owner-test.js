@@ -70,7 +70,8 @@ async function main(){
     const st=await post('pushTestStatus',{});
     if(!st||!st.ok||!Array.isArray(st.ledger))return hold('status_unverified');
     const previous=st.ledger.filter(x=>(x.mid===cfg.id||x.msha===cfg.sha256)&&x.status!=='failed');
-    const retry=process.env.OWNER_RETRY_ID===cfg.id&&previous.length===1&&previous[0].mid===cfg.id&&previous[0].msha===cfg.sha256&&previous[0].status==='accepted'&&!previous[0].shown&&previous[0].day===today&&Date.now()-previous[0].at>=600000;
+    const attempts=st.ledger.filter(x=>x.mid===cfg.id||x.msha===cfg.sha256);
+    const retry=process.env.OWNER_RETRY_ID===cfg.id&&attempts.length===1&&previous.length===1&&previous[0].mid===cfg.id&&previous[0].msha===cfg.sha256&&previous[0].status==='accepted'&&!previous[0].shown&&previous[0].day===today&&Date.now()-previous[0].at>=600000;
     if(previous.length&&!retry){summary('이미 보낸 원고 '+cfg.id+' — 표시 '+(previous.some(x=>x.shown&&x.shownSha===cfg.sha256)?'확인':'미확인')+' · 다시 보내지 않음');console.log('대표 비서톡: 이미 보낸 원고라 건너뜀(재발송 금지)');return;}
     msg={mid:cfg.id,msha:cfg.sha256,mday:cfg.date}; if(retry)msg.retryUnshown=true;
   }
