@@ -18,17 +18,17 @@ const cfg = read('assets/config.js'), page = read('assistant/index.html'), home 
 check('① ASSISTANT_ENABLED=true', /\n  ASSISTANT_ENABLED: true,/.test(cfg));
 check('① 하단 탭 ASSIST_LIVE=true(설정과 같음)', /var ASSIST_LIVE = true;/.test(tb));
 check('① 다른 공개 스위치 그대로(HOME2·PAID·LEADS·COUNSEL·PROACTIVE false)', ['HOME2_ENABLED', 'PAID_OPEN', 'LEADS_ENABLED', 'COUNSEL_ENABLED', 'PROACTIVE_ENABLED', 'AI_ENABLED'].every(k => new RegExp('\\n  ' + k + ': false,').test(cfg)));
-check('① LLM_PUBLIC·PUSH_OPEN·ASSISTANT_FB_TEXT=false(대표 별도 승인 전)', /\n  LLM_PUBLIC: false,/.test(cfg) && /\n  PUSH_OPEN: false,/.test(cfg) && /\n  ASSISTANT_FB_TEXT: false,/.test(cfg));
+check('① LLM_PUBLIC=true(대표 12/12 08:14~08:22 모든 방문자 외부 AI) · PUSH_OPEN·ASSISTANT_FB_TEXT=false(대표 별도 승인 전)', /\n  LLM_PUBLIC: true,/.test(cfg) && /\n  PUSH_OPEN: false,/.test(cfg) && /\n  ASSISTANT_FB_TEXT: false,/.test(cfg));
 
 /* ② */
 check('② 원고 조회: 미리 보기 또는 기존 아침 알림 동의 기기의 확인된 발송 기록만', !page.includes("if (!preview() && !fromPush && !pushEntry()) return Promise.resolve([]);") && page.includes("^[a-f0-9]{32}$") && page.includes("j.day === TODAY") && page.includes("!p.m || !PUSH.state().on") && page.includes("receiptOnly: true") && page.includes("preview() || receipt.length") && page.includes("if (!receipt.length) return;"));
 check('② v2 원고 표시 조건: 동일한 당일 발송 id·해시, v1은 미리 보기만', page.includes("OMX.active(cfg, TODAY, v2 ? OMX.sentOk(cfg, TODAY, sent) : preview(), LSO, sent)") && page.includes("if (v2 && h !== cfg.sha256) return false;"));
-check('② 미리 보기 띠는 preview() 일 때만', /if \(preview\(\)\) document\.getElementById\('pv'\)\.hidden = false;/.test(page) && !/CFG\.ASSISTANT_ENABLED !== true\) document\.getElementById\('pv'\)/.test(page));
+check('② 미리 보기 띠는 운영자 보기(미리 보기 + ?ops=1)일 때만 — 대표 12/12 08:25', /var OPS = preview\(\) &&/.test(page) && /if \(OPS\) document\.getElementById\('pv'\)\.hidden = false;/.test(page) && !/CFG\.ASSISTANT_ENABLED !== true\) document\.getElementById\('pv'\)/.test(page));
 check('② 실제 AI 연결은 미리 보기 + server(HYLIVE) · 일반 공개 스위치(LLM_PUBLIC, 지금 false) · v101 지인 베타 링크 기기(HYBETA — 서버 BETA_OPEN·토큰 + 동의)만 · 그 밖엔 모의(서버 전송 없음)', /var HYLIVE = preview\(\) && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /var HYPUB = !preview\(\) && CFG\.LLM_PUBLIC === true && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /var HYBETA = !preview\(\) && !!betaTok\(\) && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /provider: HYLIVE \|\| HYPUB \|\| HYBETA \? 'server' : 'mock'/.test(page) && /if \(!HYLIVE && !HYPUB && !HYBETA\) return Promise\.resolve\(\{ ok: false, why: 'nocode' \}\)/.test(page) && /code: HYLIVE \? st\.get\(LLM_KEY\) \|\| '' : HYBETA \? betaTok\(\) : ''/.test(page));
 check('② 한도 정직 표시: 지금은 기본 답으로 안내해요', /id="aiCap" hidden>지금은 기본 답으로 안내해요</.test(page) && /pubcap\|budget/.test(page));
 const GW = require('../assets/llm-gateway.js');
 check('② 게이트웨이: 시험 코드도 pub 도 없으면 서버 창구 안 씀(모의)', (() => { const g = GW.create({ on: true, provider: 'server', post: () => { throw new Error('no'); }, dev: 'abcdefghijkl', mockFallback: true }); return g.cfg && !g.cfg.code && !g.cfg.pub; })());
-check('② AI 시험 연결 칸(llmBox)은 HYLIVE 일 때만 보임', /if \(HYLIVE\) \{\n      aiDot\(false, '확인 중'\);\n      \$\('llmBox'\)\.hidden = false;/.test(page) && /id="llmBox" hidden/.test(page));
+check('② AI 시험 연결 칸(llmBox)은 HYLIVE + 운영자 보기일 때만', /if \(HYLIVE\) \{\n      aiDot\(false, '확인 중'\);\n      \$\('llmBox'\)\.hidden = !OPS;/.test(page) && /id="llmBox" hidden/.test(page));
 check('② 시험 발송 기기 정보는 미리 보기만', /\$\('ownerTestPair'\)\.hidden = !\(id && preview\(\)\)/.test(page) && page.includes("return preview() ? id : '';") && page.includes("else if (preview()) TH.kvPut('otid', [id, api]);"));
 check('② 알림 문장 한 벌 pv(대표 원고 알림)는 preview() 그대로', /on \? watchAll\(\) : wl, preview\(\), \{/.test(page));
 check('② 일반 방문자 화면 문구에 "대표" 없음(미리 보기 띠·주석 제외)', (() => {
@@ -86,13 +86,13 @@ check('⑤ 답 묶음 나누기: 준비 중인 답은 빼요', (() => {
   const st = E.ctx.asstFbStat(new Date(Date.parse('2026-12-10T08:00:00+09:00')));
   check('⑤ opsStat 한 줄: 어제 👍1 👎2(미리 보기 제외)·아쉬운 점·👎 많은 고민', st.yday.up === 1 && st.yday.down === 2 && /👍1 👎2/.test(st.line) && /질문을 잘못 알아들었어요 1건/.test(st.line) && /acq_tax 1건/.test(st.line));
   const og = JSON.parse(E.get({ action: 'opsStat' }).s || E.get({ action: 'opsStat' }).getContent());
-  check('⑤ GET opsStat 에 asstFb.line', og.asstFb && /내 비서 답 피드백/.test(og.asstFb.line) && og.push && og.llm && og.llm.pub === false);
+  check('⑤ GET opsStat 에 asstFb.line', og.asstFb && /내 비서 답 피드백/.test(og.asstFb.line) && og.push && og.llm && og.llm.pub === true);   // v113 기본 켜짐
   E.props.AFB_DAY = JSON.stringify({ d: '20261210', n: 3000 });
   check('⑤ 서버 하루 3,000건 제한', E.post({ action: 'asstFb', items: [{ v: 1 }] }).n === 0);
 
   /* ⑥ 실제 AI 일반 공개 스위치 */
   const E2 = require('./gs-harness')({ now: '2026-12-10T08:00:00+09:00' });
-  E2.props.OPENAI_API_KEY = 'sk-test'; E2.props.LLM_TEST_CODE = 'owner-code';
+  E2.props.OPENAI_API_KEY = 'sk-test'; E2.props.LLM_TEST_CODE = 'owner-code'; E2.props.LLM_PUBLIC = '0';   // v113 기본 켜짐 — 끈 상태부터 확인
   const dev = 'abcdefghijkl1234';
   check('⑥ LLM_PUBLIC 없으면 시험 코드 없는 기기 거절(실제 AI 아님)', (r0 => r0.live === false && /^(nocode|code)$/.test(r0.why))(E2.post({ action: 'llmStatus', dev })));
   check('⑥ 시험 코드 기기는 그대로', E2.post({ action: 'llmStatus', dev, code: 'owner-code' }).live === true);
