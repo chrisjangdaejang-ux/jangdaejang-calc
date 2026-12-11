@@ -270,7 +270,12 @@ body.bm .mwrap{background:#EEF1F4}
   function view() { const c = MAP.center(); return { lat: c.lat, lng: c.lng, zoom: MAP.zoom() }; }
   function inB(b, p, pad, minDeg) { const dx = Math.max((b.e - b.w) * pad, minDeg || 0), dy = Math.max((b.n - b.s) * pad, (minDeg || 0) * 0.8); return p.lng >= b.w - dx && p.lng <= b.e + dx && p.lat >= b.s - dy && p.lat <= b.n + dy; }
   /** 화면에 걸친 시·군·구(구 가운데가 화면 둘레 안) — 확대했을 때도 화면 밖 구 가운데까지 넉넉히(구 하나 지름 ≈ 10km) */
-  function visibleG(b, pad, minDeg) { return Object.keys((IDX && IDX.sgg) || {}).filter(g => { const c = gCenter(g); return c && inB(b, c, pad, minDeg); }); }
+  function visibleG(b, pad, minDeg) {
+    const entries = (IDX && IDX.sgg) || {}, selected = S.sel.split('|')[0];
+    // 선택한 외곽 읍·면·동은 구 중심이 멀어도 상세 렌더 대상에 포함한다.
+    // 구 단위 줌에서는 기존 가시성 유지, 개별 핀은 아래 화면 경계 검사 유지.
+    return Object.keys(entries).filter(g => { const c = gCenter(g); return (minDeg > 0 && selected === g) || (c && inB(b, c, pad, minDeg)); });
+  }
   const fopt = () => ({ types: S.types, years: S.yr, price: S.pr, area: S.ar, use: S.us, basis: S.bs, to: (IDX && IDX.to) || '' });
   function dealsOf(g) { const f = FILES[g]; return f && f.st === 'ok' ? BC.filter(f.deals, Object.assign(fopt(), { to: f.doc.to || IDX.to })) : null; }
   function idxCount(g) {

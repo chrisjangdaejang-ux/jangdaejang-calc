@@ -18,4 +18,19 @@ ck(B.routeQuery('k=land&fk=g&fg=11680&f=1').get('k'),'land');
 ck(B.routeQuery('fk=g&fg=abc&f=1').has('k'),false);
 ck(B.routeQuery('fk=g&fg=11680').has('k'),false);
 ck(B.routeQuery('fk=g&fg=11680&f=1&fd='+encodeURIComponent('동|구')).has('sel'),false);
+
+// #109: 구 중심이 화면 밖인 외곽 읍면동 선택 시 구 데이터 로딩 유지.
+const fs = require('fs');
+const source = fs.readFileSync(require.resolve('../assets/bldmap.js'), 'utf8');
+const visible = source.match(/function visibleG\(b, pad, minDeg\) \{[\s\S]*?\n  \}/)[0];
+const makeVisible = new Function('IDX','S','gCenter','inB',visible+'; return visibleG;');
+const points = {'50130':{lat:33.25387,lng:126.52317},'50110':{lat:33.5,lng:126.53}};
+const bounds={w:126.82,e:126.84,s:33.31,n:33.34};
+const inBounds=(b,p,pad,m)=>p.lng>=b.w-m&&p.lng<=b.e+m&&p.lat>=b.s-m&&p.lat<=b.n+m;
+const index={sgg:{'50130':{},'50110':{}}};
+ck(makeVisible(index,{sel:'50130|표선면 토산리'},g=>points[g],inBounds)(bounds,.3,.09),['50130']);
+ck(makeVisible(index,{sel:''},g=>points[g],inBounds)(bounds,.3,.09),[]);
+ck(makeVisible(index,{sel:'50130|표선면 토산리'},g=>points[g],inBounds)(bounds,.1,0),[]);
+ck(makeVisible(index,{sel:'99999|없는지역'},g=>points[g],inBounds)(bounds,.3,.09),[]);
+
 console.log(n+' commercial map routing checks passed');
