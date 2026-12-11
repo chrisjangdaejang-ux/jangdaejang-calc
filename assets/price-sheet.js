@@ -76,9 +76,12 @@
     try { const S = JSON.parse(root.localStorage.getItem('jdj_quiz') || 'null'); if (S && S.h && S.h[today] && S.h[today].id === QZ.id) return false; } catch (e) {}
     return u[0] === q.g && u[1] === q.d && (u[8] || '') === (q.j || '') && u[2] === q.a && u[3] === q.b && t.ymd === q.dt && t.area === q.ar && t.floor === q.f && t.amt === q.p;
   }
-  const FREE_TRADES = 5;                            // 로그인 없이 보여 주는 최근 실거래 건수(카카오 로그인이 켜져 있을 때만 잠금)
+  /* 대표 2026-12-11 밤(engine #109): "모든 거래내역 누구든 조회하면 볼수 있어야지" — 기본 실거래(매매·전세·월세)와 3년 이전 시세는
+     로그인 없이 전부 보여 줌. 예전 '비회원 5건' 잠금은 TRADE_LOCK 하나로 꺼 둠(다시 켜려면 대표 결정 필요). 로그인 단추·잠금 상자 코드는 그대로 둠 */
+  const TRADE_LOCK = false;
+  const FREE_TRADES = 5;                            // TRADE_LOCK 이 켜졌을 때만: 로그인 없이 보여 주는 최근 실거래 건수
   const auth = () => root.JDJ_AUTH && root.JDJ_AUTH.on() ? root.JDJ_AUTH : null;
-  const locked = () => { const a = auth(); return !!(a && !a.user()); };
+  const locked = () => { if (!TRADE_LOCK) return false; const a = auth(); return !!(a && !a.user()); };
   function saleTradesHtml(u, months, opts) {
     const m = M(), list = m.trades(u), lock = locked() && list.length > FREE_TRADES;
     const show = lock ? FREE_TRADES : (opts && opts.show) || 10;
