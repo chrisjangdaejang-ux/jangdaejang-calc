@@ -198,6 +198,19 @@
     if (!cl.some(c => hasAge(c) && fut(c)) || !cl.some(c => hasAge(c) && !fut(c))) return t;
     return cl.filter(c => !(hasAge(c) && fut(c))).join('. ');
   }
+  /* 다가올 나이만 말함('내년에 만 55세가 돼요'·'다음 달 생일에 만 55세예요'·'곧 만 55세가 될 거예요' — engine #248 PR #305 ChatGPT 재현 4건): 지금 나이로 읽지 않고 그 나이를 돌려줌(지금 나이를 되물음) */
+  function futAgeOnly(t) {
+    t = String(t || ''); if (!RE_AFUT.test(t) || ageOf(t) == null) return null;
+    const cl = t.split(/(?<!\d)[.。]+\s*|[.。]+(?!\d)\s*|[!?！？]+\s*|\s*\n+\s*/).filter(c => c && c.trim())
+      .flatMap(c => c.split(/(?:는데|은데|인데|지만|그런데|하지만|고\s+|[,，;]\s*|(?<=(?:예요|이에요|에요|입니다|이야|돼요|되요|됩니다|됐어요))\s+)/)).filter(c => c && c.trim());
+    const hasAge = c => ageOf(c) != null, fut = c => RE_AFUT.test(c) && !/(지금|현재|아직|올해|이번)/.test(c);
+    const futs = cl.filter(c => hasAge(c) && fut(c));
+    return futs.length && !cl.some(c => hasAge(c) && !fut(c)) ? ageOf(futs[0]) : null;
+  }
+  /* 본인·배우자 나이를 따로(engine #248 PR #305 — '남편은 만 57세고 저는 만 54세예요'를 57세 한 사람으로, '저는 만 54세이고 아내가 만 57세예요'를 54세 한 사람으로 읽던 것).
+     guide-core pensionRead 와 같은 규칙: 배우자 말 바로 뒤 나이는 배우자, 나머지 나이는 본인 */
+  const RE_SPAGE = /(배우자|남편|아내|와이프|집사람|부인|신랑)\S{0,3}\s*(?:나이\S{0,2}\s*)?(?:만\s*)?(\d{2,3})\s*(?:세|살)/;
+  function spouseAge(t) { const m = RE_SPAGE.exec(String(t || '')); return m ? { sp: +m[2], rest: String(t).replace(m[0], ' ') } : null; }
 
   /* ---------- 조건 읽기(앞 조건과 합침) ---------- */
   function slotsOf(t, s0) {
@@ -237,7 +250,9 @@
     if (RE_NONOTICE.test(t)) s.nonotice = 1;
     { const z = zoneState(t); if (z) { s.zoneOff = +(z === 'off'); s.zoneKeep = +(z === 'keep'); s.zonePend = +(z === 'pend'); } }
     if (/재건축/.test(t) && (!/재개발/.test(t) || /재개발.{0,6}(아니|아닌|말고)/.test(t))) s.rebuild = 1; else if (/재개발/.test(t) && /재건축.{0,6}(아니|아닌|말고)/.test(t)) s.rebuild = 0;
-    { const ag = ageOf(nowText(ageText(t))); if (ag) s.age = ag; }
+    { const SP = spouseAge(t), fa = futAgeOnly(SP ? SP.rest : t), ag = fa ? null : ageOf(nowText(ageText(SP ? SP.rest : t)));
+      if (SP) s.sp = SP.sp;
+      if (fa) { if (!s.age) s.ageFut = fa; /* 앞에서 지금 나이를 이미 말했으면 그대로 */ } else if (ag) { s.age = ag; delete s.ageFut; } }
     if (RE_JEONSE.test(tn)) { s.toJeonse = 1; if (tn !== t && !RE_STAY.test(tn)) s.stay = 0; }
     if (RE_NOHF.test(t)) s.noHf = 1;
     const rg = /([가-힣]{1,4}(?:구|시|군))(?=\s|$|의|에|은|는|입주|공급)/.exec(t); if (rg && !/^(어느|우리|무슨|이|그)/.test(rg[1])) s.region = rg[1];
@@ -548,6 +563,17 @@
       ex: '① 집 줄이기(다운사이징) — 더 작은 집으로 옮기고 차액을 생활비로(양도세·취득세·중개보수·이사 비용 빼고) ② 일부 임대 — 남는 방이나 집 일부를 세 주고 월세 받기 ③ 팔고 전세·월세로 옮기기 — 목돈은 생기지만 집값이 오르내리는 영향에서 빠지고, 보증금을 지키는 절차가 필요해요 ④ 집 담보 대출 — 이자를 매달 내야 해서 소득이 없으면 부담이 커요. 어느 쪽이 맞는지는 매달 필요한 생활비와 집값으로 나란히 비교해야 해요.',
       asOf: '근거: 소득세법(1세대 1주택 양도세) · 지방세법(취득세)' },
       ask: { t: '매달 필요한 생활비가 얼마인가요?', why: WHY + '생활비에 따라 집을 얼마나 줄여야 하는지, 임대 소득으로 채울 수 있는지가 달라져요', quick: [q('월 300만 필요', '월 300만 원'), q('월 500만 필요', '월 500만 원')] }, links: [L.buy, L.jeonse] });
+    /* 다가올 나이만 말함(engine #248 PR #305) — 그 나이가 되는 때 조건은 말하고, 지금 나이를 되물음 */
+    if (s.ageFut && !s.age && ageOf(t)) return out('retire', s, { card: { head: s.ageFut >= 55 ? `만 ${s.ageFut}세가 되는 때부터 주택연금 나이 조건(부부 중 1명 만 55세 이상)에 들어가요` : `만 ${s.ageFut}세가 돼도 주택연금은 ${55 - s.ageFut}년 더 지나야 볼 수 있어요`,
+      ex: `말씀하신 만 ${s.ageFut}세는 앞으로의 나이라, 지금 바로 가입할 수 있는지는 지금 나이로 따져야 해요. 생일이 지나 만 55세가 되는 날부터 신청할 수 있고, 배우자가 이미 만 55세 이상이면 지금도 가입을 검토할 수 있어요. 남은 조건은 부부 합산 공시가격 12억 원 이하·가입한 집에 실제 거주예요.`,
+      asOf: '근거: 한국주택금융공사법 시행령(주택연금 가입 요건)' },
+      ask: { t: '지금은 만 몇 세인가요? 배우자가 있으면 배우자 나이도 알려 주세요.', why: WHY + '가입 나이 조건은 신청하는 날의 만 나이로 따져서, 지금 나이에 따라 바로 신청할지 기다릴지가 달라져요', quick: [q('지금은 만 54세예요', '지금 만 54세'), q('배우자는 만 57세야', '배우자 나이')] }, links: [L.hf] });
+    /* 본인·배우자 나이를 함께 말함(engine #248 PR #305) — 두 나이를 나란히, 더 많은 쪽으로 나이 기준 판단 */
+    if (s.age && s.sp && ageOf(t)) { const hi = Math.max(s.age, s.sp), who = s.sp >= 55 && s.age < 55 ? '배우자가' : s.age >= 55 && s.sp < 55 ? '본인이' : '두 분 모두';
+      return out('retire', s, { card: { head: hi >= 55 ? `본인 만 ${s.age}세 · 배우자 만 ${s.sp}세 — ${who} 만 55세 이상이라 주택연금 나이 기준은 맞아요` : `본인 만 ${s.age}세 · 배우자 만 ${s.sp}세 — 두 분 모두 만 55세 전이라 ${55 - hi}년 뒤부터 볼 수 있어요`,
+        ex: hi >= 55 ? '주택연금은 부부 중 한 명만 만 55세 이상이면 가입할 수 있어요. 남은 조건은 부부 합산 공시가격 12억 원 이하이고, 가입한 집에 실제로 살아야 해요. 매달 받는 돈은 부부 중 나이가 적은 분 기준으로 정해져서, 한국주택금융공사 예상 연금 조회로 확인하세요.' : '부부 중 한 명이 만 55세가 되는 때부터 가입할 수 있어요. 그때까지 쓸 생활비를 다른 방법(집 줄이기·일부 임대·예금)으로 먼저 계획해야 해요.',
+        asOf: '근거: 한국주택금융공사법 시행령(주택연금 가입 요건) · 한국주택금융공사 주택연금 안내' },
+        ask: hi >= 55 ? { t: '집 공시가격은 얼마쯤인가요?', why: WHY + '공시가격 12억 원을 넘으면 주택연금에 가입할 수 없어요', quick: [q('공시가격 8억이야', '공시가격 8억'), q('공시가격은 몰라', '잘 몰라요')] } : undefined, links: [L.hf] }); }
     /* 나이를 말함(engine #174 D6) — 만 55세 조건과 바로 비교 */
     if (s.age && ageOf(t)) return out('retire', s, { card: { head: s.age < 55 ? `만 ${s.age}세면 주택연금은 ${55 - s.age}년 뒤부터 볼 수 있어요` : `만 ${s.age}세면 주택연금 나이 조건은 맞아요`,
       ex: s.age < 55 ? `주택연금은 부부 중 한 명이 만 55세 이상이어야 가입할 수 있어요. 배우자가 만 55세 이상이면 지금도 가입을 검토할 수 있고, 아니면 그때까지 쓸 생활비를 다른 방법(집 줄이기·일부 임대·예금)으로 먼저 계획해야 해요. 가입 나이가 많을수록 매달 받는 돈이 커져요.` : '남은 조건은 부부 합산 공시가격 12억 원 이하이고, 가입한 집에 실제로 살아야 해요. 매달 받는 돈은 나이·집값·지급 방식에 따라 달라서 한국주택금융공사 예상 연금 조회로 확인하세요.',
