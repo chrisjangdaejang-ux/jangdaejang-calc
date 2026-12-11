@@ -14183,6 +14183,8 @@ function pushTestPeek(b) {
   const ops = b && b.receiptOnly === true ? null : opsAlertPeek(P, b && b.id, now); if (ops) return { ok: true, fresh: false, ops: ops };   // v101 운영 알림(대표 기기만 — 예산·베타 상한 미리 알림)
   const x = ownerTestPeekPlan(b && b.id, { enabled: P.getProperty('PUSH_TEST_ENABLED'), id: P.getProperty('PUSH_TEST_DEVICE_ID') }, ledger, now);
   if (!x || b && b.receiptOnly === true && !x.mid) return { ok: true, fresh: false };
+  // 화면의 수신 복구는 읽기 전용: 알림용 조회 기록을 소비하지 않음.
+  if (b && b.receiptOnly === true) return { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day };
   x.peek = now; P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger));
   return x.mid ? { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day } : { ok: true, fresh: true };
 }

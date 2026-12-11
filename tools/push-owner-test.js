@@ -76,7 +76,7 @@ async function main(){
     msg={mid:cfg.id,msha:cfg.sha256,mday:cfg.date}; if(retry)msg.retryUnshown=true;
   }
   let sha=null;
-  for(let i=0;i<(pf.mode==='message'?25:1)&&!sha;i++){
+  for(let i=0;i<(pf.mode==='message'?31:1)&&!sha;i++){
     if(i)await new Promise(r=>setTimeout(r,30000));
     sha=await verifyDeployment(getJson,getText);
     if(sha&&msg){const web=await json(SITE+'assistant/owner-msg.json?owner-send='+sha);if(!sameMsg(web,cfg))sha=null;}

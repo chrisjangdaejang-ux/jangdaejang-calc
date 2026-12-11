@@ -19,5 +19,5 @@ assert.ok(h.indexOf('숫자 출처·저장 안내')<h.indexOf('</aside>'));
 assert.ok(!h.includes('<footer class="foot">'));
 assert.ok(h.includes('html,body{background-color:#F4F6FA'));
 assert.ok(h.includes('PUSH.test(p.title, p.body, url)')&&h.includes('var id=items.count?items.rows[0].id'));
-assert.ok(h.includes('if (hid && showTodayTalk()) return;'));
+assert.ok(h.includes('if (hid || pushEntry()) { bottom(); return; }'));
 console.log('asst-today-talk: 10 checks passed (mock DOM/source)');

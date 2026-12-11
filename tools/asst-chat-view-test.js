@@ -5,7 +5,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const page = read('assistant/index.html'), sw = read('sw.js'), gd = read('assets/guide.js');
 let ok = 0, bad = 0; const check = (n, c) => { if (c) ok++; else { bad++; console.log('  실패: ' + n); } };
 check('① 열자마자: 오늘 첫인사(날짜 구분선)를 맨 위로 — 소식 뒤에 내가 말을 걸었으면 마지막 대화', /function anchorEl\(\)/.test(page) && /'\[data-mid="hello@' \+ TODAY \+ '"\]'/.test(page) && /\.gb\.me/.test(page) && /scroll: scrollHook/.test(page) && /if \(o\.scroll\) \{ if \(!noScroll\) o\.scroll\(last, painted\+\+\); return; \}/.test(gd));
-check('① 알림을 눌러 들어와도 첫인사부터(#m= 도 같은 기준점)', page.includes('if (showTodayTalk()) { goneTo=id; return; }') && page.includes('if (hid && showTodayTalk()) return;') && /firstView\(hid\)/.test(page));
+check('① 알림을 누르면 과거 첫인사가 아닌 최신 대화 하단', page.includes('goneTo = id;\n    if (!typing()) bottom();') && page.includes('if (hid || pushEntry()) { bottom(); return; }') && /firstView\(hid\)/.test(page));
 check('① 알림 소식은 자료 계산 뒤에(새 모양으로) — 먼저 넣지 않음', /function addInbox\(items\)/.test(page) && /INB = (FRESH\.then\(function \(\) \{ return )?TH\.inboxTake\(\)/.test(page) && /then\(function \(\) \{ return INB; \}\)\.then\(addInbox\)/.test(page));
 check('① 예전 모양으로 저장된 오늘 소식·인사도 새 모양으로 다시 그림', /!r\.am\.short && byKey\[r\.id\]/.test(page) && /hl\.v !== 2/.test(page) && /sortByTime\(\)/.test(gd));
 check('② 채팅: 왼쪽 비서 얼굴·이름 + 말풍선, 이어지는 말은 얼굴 자리만', /function row\(inner, cont\)/.test(page) && /class="av"/.test(page) && /class="nm"/.test(page) && /\.arow\.cont \.av\{visibility:hidden/.test(page));

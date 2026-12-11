@@ -92,10 +92,11 @@ check('화면: localStorage 직접 접근은 try 안에서만', !/[^.]localStora
 const OMSHOWN = "body: JSON.stringify({ action: 'pushTestShown', id: String(p.id), mid: cfg.id, msha: cfg.sha256 }) }).catch(function () {});";
 /* v98 일반 공개: 답 피드백 보내기 한 줄(fbPost — action=asstFb, 값·보기 코드·답 종류만 익명, assets/asst-fb.js) */
 const FBPOST = "function fbPost(body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';";
+const OMRECEIPT = "return within(fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {";
 const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function|var gasPost = function/.test(l) &&   /* AI 창구: gasPost(구글 서버) 한 줄 — 새 AI 상담 서버 통로는 assets/asst-stream.js */
-   !l.includes(OMSHOWN) && !l.includes(FBPOST)).join('\n');
+   !l.includes(OMSHOWN) && !l.includes(FBPOST) && l.trim() !== OMRECEIPT).join('\n');
 check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장 — AI 시험 창구 한 줄 빼고)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|JDJ_AUTH|auth\.update/.test(pageNoLlm + core));
-check('화면: AI 시험 창구 POST 한 줄 + 대표 비서톡 표시 기록 한 줄(기기 번호·원고 id·해시만) + 답 피드백 한 줄뿐 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 3 && page.split('\n').filter(l => l.includes(FBPOST)).length === 1 && page.split('\n').filter(l => l.includes(OMSHOWN)).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
+check('화면: AI 시험 창구 POST 한 줄 + 대표 비서톡 조회(등록 기기 번호만)·표시 기록(기기 번호·원고 id·해시만) + 답 피드백만 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 4 && page.split('\n').filter(l => l.trim() === OMRECEIPT).length === 1 && page.split('\n').filter(l => l.includes(FBPOST)).length === 1 && page.split('\n').filter(l => l.includes(OMSHOWN)).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
 check('계산 파일은 자료를 직접 받지 않음(fetch 없음)', !/fetch\(/.test(core));
 check('이용 기록에는 개수·종류만(지역 이름·단지 이름 없음)', (page.match(/T\('asst_[a-z]+', \{[^}]*\}/g) || []).every(s => !/\.n\b|\.g\b|apt|name/.test(s)) && (page.match(/T\('asst_/g) || []).length >= 2);
 check('가짜 자료에 지번 칸(j) 없음', !/"j"\s*:/.test(read('tools/fixtures/assistant-brief.json')));
