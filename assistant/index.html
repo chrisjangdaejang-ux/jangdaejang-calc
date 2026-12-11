@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="8">
+<meta name="jdj-asst-v" content="9">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <title data-site-prefix>비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -951,6 +951,7 @@ html body.gchat-on .jtab{display:flex!important}
   }
   /** v20 먼저 보여 준 카드(id) 아래로 AI 문장이 붙었을 때: 새 글 끝이 입력창에 가리면 그만큼 내리되, 카드 머리는 화면 위에 남겨요 */
   function keepPre(id) {
+    if (window.JDJ_PIN && JDJ_PIN.on()) return;   // 방금 보낸 질문을 따라가는 중이면 내 질문·답 시작 기준(JDJ_PIN)이 정함
     try {
       var el = document.querySelector('#chat [data-mid="' + id + '"]'); if (!el) return;
       var log = el.parentNode, last = log && log.lastElementChild; if (!last) return;
@@ -959,10 +960,20 @@ html body.gchat-on .jtab{display:flex!important}
       var dy = Math.min(over, room); if (dy > 0) window.scrollBy({ top: dy, behavior: 'smooth' });
     } catch (e) {}
   }
+  /* 보낸 뒤·새 줄 화면 위치(대표 12/11 12:08 삼성 휴대폰 '보내고 나면 대화가 위로 튐'): 예전엔 그릴 때마다 마지막 줄을 부드럽게(smooth) 맨 아래로 맞췄는데,
+     답이 여러 번 나눠 그려지며(답 준비 → 카드 → 맞춤 소식 제안 → 도움이 됐나요) 부드러운 이동끼리 겹치고 키보드 여백까지 바뀌어 내 질문보다 위에서 멈췄어요.
+     이제 내 말이 늘면(보냄) JDJ_PIN 이 '내 질문 + 새 답'을 입력줄 바로 위에 바로(즉시) 맞추고, 답이 길면 답의 시작이 보이게 — 손가락으로 끌어 올리면 그때부터는 그대로 둠.
+     그 밖의 새 줄은 바닥 근처에서 보고 있을 때만 따라 내려가요(위로 올려 읽는 중이면 그대로) */
+  var MEN = -1;
   function scrollHook(last, n) {
+    var men = document.querySelectorAll('#chat .gb.me').length, sent = MEN >= 0 && men > MEN; MEN = men;
+    var PIN = window.JDJ_PIN;
+    if (sent && READY && PIN) { WANT = false; PIN.sent(); return; }
+    if (PIN && PIN.on()) { PIN.fit(); return; }
     if (entryInteracted && !WANT && !READY) return;   // 계산 중 사용자가 이미 화면을 움직였으면 그대로(ChatGPT PR #48 — 읽던 위치 유지)
     if (!READY || WANT) { WANT = false; var a = typing() || pushEntry() ? null : anchorEl(); if (a) { jump(a); return; } if (!READY) { if (last) last.scrollIntoView({ block: 'end' }); return; } }
-    if (last && last.scrollIntoView) last.scrollIntoView({ block: 'end', behavior: n > 1 ? 'smooth' : 'auto' });
+    if (PIN) { if (PIN.end()) PIN.bottom(); return; }
+    if (last && last.scrollIntoView) last.scrollIntoView({ block: 'end', behavior: 'auto' });
   }
   /* 홈 화면 추가 안내 한 줄이 대화 맨 위에 생기면(assets/pwa.js) 아직 화면을 만지지 않았을 때 첫인사 자리를 다시 맞춤 */
   window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted && !typing()) { if (pushEntry()) bottom(); else { var a = anchorEl(); if (a) jump(a); } } });
@@ -1883,13 +1894,54 @@ html body.gchat-on .jtab{display:flex!important}
     var r = t.getBoundingClientRect(); if (r.height < 1 || r.width < innerWidth * 0.6 || r.bottom < innerHeight - 2) return 0;   // PC 왼쪽 세로 메뉴·화면 밖은 제외
     return Math.max(0, Math.round(innerHeight - r.top));
   }
+  /* 키보드(대표 12/11 12:08 '입력 중 글씨가 안 보여 스크롤을 다시 내려야'): 키보드 높이는 innerHeight - vv.height 로 판단(화면이 키보드 쪽으로 밀려 vv.offsetTop 이 생겨도
+     메뉴 자리로 되돌아가지 않게), 입력줄은 지금 보이는 영역 바닥(innerHeight - vv.height - vv.offsetTop)에. 값이 같으면 다시 쓰지 않음(글자마다 다시 계산해 화면이 흔들리지 않게).
+     키보드가 열리거나 닫힐 때 대화 끝을 보고 있었으면 끝을 그대로 입력줄 바로 위에 */
+  var LB = '', LH = '', LK = false, LIH = 0;
+  function setv(k, v, o) { if (v === o) return o; if (v) R.style.setProperty(k, v); else R.style.removeProperty(k); return v; }
   function fit() {
-    if (!matchMedia('(max-width:1023px)').matches) { R.style.removeProperty('--gch-b'); R.style.removeProperty('--gch-h'); return; }
-    var kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
-    var b = kb > 80 ? kb : tabTop();   // 키보드가 열리면 메뉴는 키보드 밑 — 키보드 위에 붙임
-    R.style.setProperty('--gch-b', b + 'px');
-    var bar = document.querySelector('#chat .gch-in'); if (bar && bar.offsetHeight) R.style.setProperty('--gch-h', bar.offsetHeight + 'px');
+    if (!matchMedia('(max-width:1023px)').matches) { LB = setv('--gch-b', '', LB); LH = setv('--gch-h', '', LH); return; }
+    var kh = vv ? Math.round(innerHeight - vv.height) : 0, kb = vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0;
+    var b = kh > 80 ? kb : tabTop();   // 키보드가 열리면 메뉴는 키보드 밑 — 키보드 위에 붙임
+    var end = PIN.end(), was = LB, k = kh > 80, kw = LK, ih = innerHeight, hw = LIH; LK = k; LIH = ih;
+    LB = setv('--gch-b', b + 'px', LB);
+    var bar = document.querySelector('#chat .gch-in'); if (bar && bar.offsetHeight) LH = setv('--gch-h', bar.offsetHeight + 'px', LH);
+    if (was && ((was !== LB && (k || kw)) || (hw && Math.abs(ih - hw) > 80))) { if (PIN.on()) PIN.fit(); else if (end) PIN.bottom(); }   // 키보드가 열리고 닫힐 때만(보이는 영역만 줄든 화면 높이 자체가 줄든) — 처음 열 때 첫 화면 위치는 건드리지 않음
   }
+  /* 보낸 뒤 따라가기(JDJ_PIN) — 위 scrollHook 이 부름. 화면 위: 머리줄(고정일 때) 아래, 화면 아래: 입력줄(고정일 때) 위·키보드 위 */
+  var PIN = (function () {
+    var FOL = 0, END = true, busy = 0;
+    function box() {
+      var top = 0, hd = document.querySelector('header.top');
+      if (hd) { var cs = getComputedStyle(hd); if (cs.position === 'sticky' || cs.position === 'fixed') top = Math.max(0, hd.getBoundingClientRect().bottom); }
+      var bot = vv ? Math.min(innerHeight, vv.offsetTop + vv.height) : innerHeight, bar = document.querySelector('#chat .gch-in');
+      if (bar && getComputedStyle(bar).position === 'fixed') bot = Math.min(bot, bar.getBoundingClientRect().top);
+      return { top: top + 8, bot: bot - 8 };
+    }
+    function to(dy) { if (Math.abs(dy) > 2) { busy++; window.scrollTo(0, window.scrollY + dy); setTimeout(function () { busy--; }, 0); } }
+    function fitNow() {   // 내 질문 + 그 뒤 새 답이 한 화면에 들면 끝을 입력줄 바로 위에, 길면 내 질문이 화면 위쪽(답의 시작이 보이게)
+      var log = document.querySelector('#chat .gch-log'); if (!log) return;
+      var mes = log.querySelectorAll('.gb.me'), me = mes[mes.length - 1], last = log.lastElementChild; if (!me || !last) return;
+      var V = box(), mt = me.getBoundingClientRect().top, eb = last.getBoundingClientRect().bottom;
+      if (eb - mt <= V.bot - V.top) to(eb > V.bot ? eb - V.bot : mt < V.top ? mt - V.top : 0); else to(mt - V.top);
+    }
+    function on() { return FOL > Date.now(); }
+    var q = 0; function fit() { if (!on()) return; fitNow(); if (!q) q = requestAnimationFrame(function () { q = 0; if (on()) fitNow(); }); }
+    function sent() { FOL = Date.now() + 20000; fit(); setTimeout(fit, 120); setTimeout(fit, 450); }
+    function bottom() { var se = document.scrollingElement || R; busy++; window.scrollTo(0, se.scrollHeight); setTimeout(function () { busy--; END = true; }, 0); }
+    function atEnd() { var se = document.scrollingElement || R; return se.scrollHeight - (window.scrollY + innerHeight) < 160; }
+    /* 손가락·휠로 직접 움직이면 따라가기 끝(위로 올려 읽는 중이면 강제로 내리지 않음) */
+    ['touchmove', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { FOL = 0; }, { passive: true }); });
+    addEventListener('keydown', function (e) { if (/^(PageUp|PageDown|Home|End)$/.test(e.key) || (e.target && e.target.id !== 'gcIn' && /^Arrow(Up|Down)$/.test(e.key))) FOL = 0; });
+    addEventListener('scroll', function () { if (!busy) END = atEnd(); }, { passive: true });
+    /* 답이 나눠 그려지거나(도움이 됐나요 줄·사진·펼침) 높이가 바뀌어도 따라가는 동안은 다시 맞춤 */
+    function watch() { var log = document.querySelector('#chat .gch-log'); if (!log || log.__pin) return; log.__pin = 1;
+      if (window.MutationObserver) new MutationObserver(fit).observe(log, { childList: true, subtree: true });
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(log); }
+    watch(); addEventListener('load', watch); setTimeout(watch, 1500);
+    return { sent: sent, fit: fit, on: on, end: function () { return END; }, bottom: bottom };
+  })();
+  window.JDJ_PIN = PIN;
   var q = 0; function soon() { if (q) return; q = requestAnimationFrame(function () { q = 0; fit(); }); }
   addEventListener('resize', soon); addEventListener('orientationchange', soon); addEventListener('pageshow', soon); addEventListener('load', soon);
   if (vv) { vv.addEventListener('resize', soon); vv.addEventListener('scroll', soon); }

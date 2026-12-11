@@ -120,7 +120,7 @@ async function main() {
   const simStat = { won: 0, userWon: 0, judgeWon: 0, userErr: 0, judgeErr: 0 };
   const T_END = Date.now() + Math.max(1, +o.mins || 75) * 60e3;
   meta.par = PAR;
-  const errs = [], rows = []; let stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
+  const errs = [], rows = []; let failRun = 0, stop = '', usage0 = null, usageN = null, localWon = 0, done = 0, nextConv = 0, test0 = null, page = null, checking = false;
   async function mkPage() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     const dev = ('ailive' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
@@ -177,6 +177,8 @@ async function main() {
         console.log(`${done}/${NT} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
         hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) { const s0 = String(ans.text).replace(/\*\*/g, ''); hist.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0 }); }   // 화면 asst-card turnsOf 와 같은 모양(앞 140 + 끝 57)
         if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = stop || 'server:' + ans.why; break; }
+        /* 실제 AI 답이 30번 연달아 없으면(서버 시험 하루 한도 AI_TEST_DAY_KRW 도달은 화면에 'chat:fail' 로 보임 — 12/11 sim 2차 48696204923: 1,215턴 헛돌며 사용자·채점 AI 413원) 멈춤 */
+        failRun = ans.live ? 0 : failRun + 1; if (failRun >= 30) { stop = stop || 'server:notlive30(' + String(ans.why || '').slice(0, 20) + ')'; break; }
         if (done % 10 === 0) await budgetCheck();
       }
       if (simP) await budgetCheck();

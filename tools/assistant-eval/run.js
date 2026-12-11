@@ -334,7 +334,7 @@ async function converse(texts, E, cardLog) {
     /* ⓪-4 여러 채 정리 순서를 묻는 중 집 한 채 문장 → 받아 두고 두 채면 계산(화면 guide.js 와 같은 순서 — guide-core houseIn, #239 J05) */
     if ((!ST || ST.done) && G.houseIn) {
       const HI = G.houseIn(t, ctx, rec.lastSc || null, rec.tp || null, TODAY);
-      if (HI && HI.ask) { rec.routes.push('house_in'); if (!rec.route) rec.route = 'house_in'; push(HI.ask.t + (HI.ask.why ? ' ' + HI.ask.why : '')); rec.askN++; rec.asks.push('mlist'); bm({ t: HI.ask.t }); continue; }
+      if (HI && HI.ask) { if (HI.last) rec.lastSc = HI.last; rec.routes.push('house_in'); if (!rec.route) rec.route = 'house_in'; push(HI.ask.t + (HI.ask.why ? ' ' + HI.ask.why : '')); rec.askN++; rec.asks.push('mlist'); bm({ t: HI.ask.t }); continue; }
       if (HI && HI.fix) { push(HI.fix); bm({ t: HI.fix }); }
       if (HI) { ST = HI.st; ST._hin = 1; rec.tp = null; rec.routes.push('house_in'); if (!rec.route) rec.route = 'house_in'; }
     }
