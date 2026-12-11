@@ -92,6 +92,27 @@ ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_UR
   ok('예전 모양(v1) 원고는 지금처럼(서버 기록 없이) — 날짜 지나면 안 보임', OM.active(cfg, '2026-12-09', true, mk()) === true && OM.active(cfg, '2026-12-10', true, mk()) === false);
   ok('화면: v2 는 다시 계산한 해시가 같을 때만 + 서버에 표시 기록', P.includes('if (v2 && h !== cfg.sha256) return false;') && P.includes("action: 'pushTestShown'") && P.includes("TH.kvGet('omsend')") && P.includes('omApply(r[5], r[6], r[7])'));
   ok('알림: v2 는 서버가 보낸 원고(id·해시)와 같을 때만 원고 첫 줄, 예전 경로는 v1 만', SW.includes('async function ownerMsgNote(') && SW.includes("asstPut('omsend', [today0") && SW.includes("om.v !== 2 && om.sha256 == null") && SW.includes("importScripts('./assets/owner-msg.js?v="));
+
+  // P0 12/12: execute actual page receipt function, not just static markup checks.
+  const receiptSrc = P.slice(P.indexOf('  function omReceipt('), P.indexOf('  function omApply('));
+  const rid = 'b'.repeat(32), day = '2026-12-12', mid = 'owner-20261212-v1', hh = 'a'.repeat(64);
+  async function receiptCase(o = {}) {
+    let calls = 0, body = null;
+    const f = new Function('preview','pushEntry','LSO','PUSH','window','within','fetch','TODAY','TH',receiptSrc+'\\nreturn omReceipt;'.replace('\\n','\n'))(
+      () => !!o.preview, () => !!o.push,
+      {getItem: () => JSON.stringify({id:o.id ?? rid,m:o.m ?? 1})},
+      {STORE:'x',state:()=>({on:o.on ?? true})},
+      {JDJ_AGENTS:{api:'https://script.google.com/macros/s/test/exec'}}, p=>p,
+      async (url,req)=>{calls++;body=JSON.parse(req.body);return {ok:true,json:async()=>body.id!==rid||o.reject?{ok:true,fresh:false}:{ok:true,fresh:true,day:o.day??day,mid:o.mid??mid,msha:o.hash??hh}};},
+      day,{kvPut:()=>{}});
+    return {v:await f(!!o.fromPush),calls,body};
+  }
+  const normal=await receiptCase();
+  ok('P0: 일반 주소/홈 아이콘에서 수신 원고 확인',normal.calls===1 && normal.v[1]===mid && normal.body.receiptOnly===true);
+  ok('P0: 미리 보기·알림 진입 유지',(await receiptCase({preview:true})).v[1]===mid && (await receiptCase({fromPush:true})).v[1]===mid);
+  ok('P0: 다른 기기·서버 승인 없음은 원고 없음',(await receiptCase({id:'c'.repeat(32)})).v.length===0 && (await receiptCase({reject:true})).v.length===0);
+  ok('P0: 알림 꺼짐·잘못된 ID는 조회 안 함',(await receiptCase({on:false})).calls===0 && (await receiptCase({m:0})).calls===0 && (await receiptCase({id:'bad'})).calls===0);
+  ok('P0: 지난 날짜·잘못된 해시 거절',(await receiptCase({day:'2026-12-11'})).v.length===0 && (await receiptCase({hash:'bad'})).v.length===0);
   console.log(bad ? `\n실패 ${bad}개` : '\n모두 통과');
   process.exit(bad ? 1 : 0);
 })();

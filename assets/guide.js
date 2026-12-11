@@ -53,7 +53,12 @@
   function narrowC(cands, text) {
     const AL = root.JDJ_ALEAD; if (!AL || !(cands || []).length) return cands || [];
     if (!IXC) ix().then(j => { IXC = j; }).catch(() => {});
-    return AL.narrow(cands, text, c => (regionOf(IXC, c) || {}).name || '', c => (regionOf(IXC, c) || {}).sido || '');
+    const L = AL.narrow(cands, text, c => (regionOf(IXC, c) || {}).name || '', c => (regionOf(IXC, c) || {}).sido || '');
+    /* 말한 지역 밖 후보는 내지 않음(대표 12/12 08:03 P0 — '대구에서 …'에 증평·전주 단지 단추) */
+    const RK = root.JDJ_ARANK, rg = RK && IXC ? RK.regionOf(text, IXC) : null;
+    if (!rg || rg.kind === 'amb') return L;
+    const inR = c => rg.kind === 'sgg' ? rg.codes.indexOf(String(c.code)) >= 0 : (((IXC.sgg || {})[c.code] || {}).sido === rg.name);
+    return L.filter(inR);
   }
   /** 단지 이름 찾기 + 못 찾으면 다른 표기(브랜드 줄임말·레미안·시공사 붙인 이름 — asst-lead variants)로 한 번 더 */
   async function askV(n) {
@@ -526,7 +531,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=7'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=8'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -1316,6 +1321,34 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           }
         }
       }
+      /* 지역 안 단지 순위(대표 12/12 08:03 휴대폰 P0 — '대구에서 가장 비싼 아파트는?'이 '가장동' 단지 후보 되묻기로 간 것, assets/asst-rank.js):
+         '가장·제일·비싼·싼·거래 많은'은 의도 말. 말한 시·도·구 안에서만 공개 실거래로 순위(기준 기간 함께) — 실제 AI 먼저인 기기에서도 단지 이름 찾기보다 먼저(자료 숫자는 같은 파일) */
+      if (t && qv === undefined && !btn && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {
+        if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=1').catch(() => null);
+        const RK = root.JDJ_ARANK, rI = RK ? RK.intent(t) : null;
+        if (rI) {
+          const rg = RK.regionOf(t, IX);
+          if (!rg || rg.kind === 'amb') {
+            const qs = rg ? rg.cands.slice(0, 4).map(c => [`~${(IX.sido || []).find(x => x.name === c.sido) ? (IX.sido || []).find(x => x.name === c.sido).short : c.sido} ${c.name} ${t.replace(/^.*?(가장|제일|젤|최고)/, '$1')}`, `${c.sido} ${c.name}`])
+              : [['서울', '서울'], ['경기', '경기'], ['부산', '부산'], ['대구', '대구']].map(([a, b]) => [`~${a} ${t}`, b]);
+            stat('guide_rank', { k: 'ask' });
+            bot(rg ? '같은 이름의 구가 여러 시·도에 있어요. 어느 곳에서 볼까요?' : '어느 지역(시·도나 시·군·구)에서 볼까요?', { quick: qs, why: (C().WHY || '') + '지역마다 거래된 단지가 달라서, 지역을 알아야 순위를 정확히 보여 드려요' });
+            save(); paint(); return;
+          }
+          LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+          let units = null; try { units = await unitsOf(rg.id); } catch (e) { units = null; } LOG.pop();
+          if (units && root.JDJ_MINE) {
+            const R = RK.rank(units, IX.months || [], root.JDJ_MINE, { metric: rI.metric, n: rI.n, codes: rg.kind === 'sgg' ? rg.codes : null });
+            const gu = c => ((IX.sgg || {})[c] || {}).name || '';
+            stat('guide_rank', { k: rI.metric, r: rg.kind });
+            bot('', { card: RK.card(R, rg, rI.metric, gu), links: [{ t: '지역 시세 순위 보기', href: BASE + 'rank/' }, { t: '지도에서 보기', href: BASE + 'map/' }], sid: 'rank' });
+            const top = R.rows[0], rn = rg.kind === 'sido' ? (rg.short || rg.name) : rg.name, alt = rI.metric === 'pp' ? '최근 거래 기준 가장 비싼' : '3.3㎡당 가장 비싼';
+            const qk = [top ? [`~${top.dong} ${top.apt} 시세`, `${top.apt} 시세 자세히`] : null, rI.metric === 'vol' || rI.metric === 'lo' ? [`~${rn} 가장 비싼 아파트`, `${rn} 가장 비싼 아파트`] : [`~${rn} ${alt} 아파트`, `${alt} 순으로`], [`~${rn} 거래 가장 많은 아파트`, '거래 많은 순으로']].filter(Boolean).filter(x => x[0] !== '~' + t);
+            bot('1위 단지 시세를 자세히 볼까요, 아니면 다른 기준으로 볼까요?', { quick: qk.slice(0, 3) });
+            ST = null; TPEND = null; save(); paint(); return;
+          }
+        }
+      }
       /* 부동산 전문가 상담(assets/asst-plan.js, 대표 12/10 13:40 '최고의 부동산 전문가', 비용 0원): 실제 AI 먼저인 기기에서는 조건만 바꾼 이어 묻기('연봉 9천이면?')만 여기서, 나머지는 실제 AI 다음 자리에서 */
       const aiFirstOn = !!(o.hybrid && o.llmFirst && !btn && o.llmFirst());
       let aiSlow = false;   // v20 실제 AI 먼저가 AI_WAIT 안에 답하지 못함
@@ -1803,7 +1836,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             else if (!picks.length && fz && fz.cands && fz.cands.length) { bot('혹시 이 단지인가요? 이름이 비슷한 단지를 찾았어요.', { quick: fz.cands.slice(0, 3).map(d => ['~' + d.apt + candTail, `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; }
           }
           /* 같은 이름 단지가 여러 곳(우성·현대3차·한양아파트)인데 오타 찾기도 못 고르면 그 후보로 되묻기 — 긴 시세 문장('우성 실거래가 알려줘')이 '못 알아들음'으로 가던 것(12/10 대량 시험) */
-          if (!picks.length && res && res.segs) { let cs = root.JDJ_ALEAD ? root.JDJ_ALEAD.candsOf(res) : (res.segs.find(x => (x.cands || []).length >= 2) || {}).cands; if (cs) { cs = narrowC(cs, t); if (cs.length === 1) { await djShow(cs, res, ''); return; } } if (cs && cs.every(d => kindMis(d.apt))) { kindMiss(); return; } if (cs) { bot('같은 이름 단지가 여러 곳이에요. 어느 단지인가요?', { quick: cs.slice(0, 4).map(d => ['~' + `${d.dong} ${d.apt}` + candTail, `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; } }
+          if (!picks.length && res && res.segs) { let cs = root.JDJ_ALEAD ? root.JDJ_ALEAD.candsOf(res) : (res.segs.find(x => (x.cands || []).length >= 2) || {}).cands; if (cs) { cs = narrowC(cs, t); if (!cs.length) cs = null; else if (cs.length === 1) { await djShow(cs, res, ''); return; } } if (cs && cs.every(d => kindMis(d.apt))) { kindMiss(); return; } if (cs) { bot('같은 이름 단지가 여러 곳이에요. 어느 단지인가요?', { quick: cs.slice(0, 4).map(d => ['~' + `${d.dong} ${d.apt}` + candTail, `${(regionOf(IX, d.code) || {}).name || ''} ${d.dong} ${d.apt}`.trim()]), why: (C().WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요' }); ST = null; save(); paint(); return; } }
           if (picks.length) { await djShow(picks, res, fzNote); return; }
         }
         /* 규칙이 못 알아들었거나(고민 없음) 비슷한 고민이 여럿이라 애매할 때만 AI */

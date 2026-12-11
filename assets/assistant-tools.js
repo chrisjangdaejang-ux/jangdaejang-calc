@@ -25,6 +25,7 @@
     enum: (v, s) => (s.opts || []).indexOf(v) >= 0,
     code: v => typeof v === 'string' && /^\d{5}$/.test(v),
     danji: v => !!v && typeof v === 'object' && /^\d{5}$/.test(String(v.code || '')) && typeof v.apt === 'string' && v.apt.length <= 40,
+    addr: v => typeof v === 'string' && v.trim().length >= 4 && v.length <= 100 && !/[<>{}]/.test(v),   // 주소 한 줄(도로명·지번 — parcel_info)
     q: v => typeof v === 'string' && v.trim().length >= 2 && v.length <= 160 && !/[<>{}]/.test(v)   // 규칙 상담 도구에 넘기는 짧은 질문 한 문장(대표 12/10 10:41 — 모든 자료·계산기 연결)
   };
   /* 도구 목록 — 이름: { t 쉬운 이름, args {이름: {type, req, …}}, run(args, E) } */
@@ -374,6 +375,99 @@
       return RS.query({ topic: a.topic, code, name, sidoShort });
     } };
 
+  /* 필지 공적 정보(대표 2026-12-12 07:04 '개별공시지가·개별주택가격·토지특성·토지이용계획은 상담에 꼭 필요' — engine #155·#192, 44 문서 14·16·62번):
+     주소 한 줄 → 구글 서버 action=landAddr(서버 v109 — 주소 검색으로 필지 고유번호를 찾고 국토교통부 국가공간정보센터 자료를 대신 받아 연도별로 정리).
+     서버는 주소·지번을 저장·기록하지 않음. 값은 공적 장부 값 그대로(시세 아님). 결과 모양: feat{면적·지목·용도지역·이용상황·지형·모양·도로접면}, price[[연도, 원/㎡]], house[[연도, 원, 연면적, 대지]], rules[[규제 이름, 포함/저촉/접함]] */
+  const API0 = () => (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || 'https://script.google.com/macros/s/AKfycbyFwqwleAfwHoVSfWHyFVnszvc0fCjsG-WcEVkxRqUz_FmmL4bL-RymfPc3Eh_aNcrRpQ/exec';
+  const numKo = v => v == null ? '-' : Math.round(+v).toLocaleString('ko-KR');
+  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함)로 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제)을 국토교통부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
+    args: { addr: { type: 'addr', req: 1 } },
+    async run(a, E) {
+      const F = (E && E.landAddr) || (async addr => { const r = await fetch(API0() + '?action=landAddr&addr=' + encodeURIComponent(addr)); return r.ok ? r.json() : null; });
+      let j = null; try { j = await F(a.addr); } catch (e) { j = null; }
+      if (!j) return { ok: false, why: 'fail' };
+      if (!j.ok) return j.err === 'notfound' || j.err === 'addr' ? { ok: false, why: 'need', need: ['addr'], value: { said: a.addr, msg: '주소를 찾지 못했어요 — 시·구·동과 번지(또는 도로명·건물 번호)를 함께 알려 주세요' } } : { ok: false, why: 'nodata' };
+      const f = j.feat || {}, nums = [], rows = [];
+      const pr = (j.price || []).slice(-3), hs = (j.house || []).slice(-3);
+      if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `㎡당 ${numKo(l[1])}원`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
+      if (hs.length) { const l = hs[hs.length - 1]; nums.push({ k: `개별주택가격(${l[0]}년)`, v: won(l[1] / 10000), s: '단독·다가구 주택의 땅+건물 공시가격(보유세·취득세 기준)' }); }
+      if (f.jimok || f.zone) nums.push({ k: '지목·용도지역', v: [f.jimok, f.zone].filter(Boolean).join(' · '), s: [f.use && `이용 ${f.use}`, f.road && `도로 ${f.road}`, f.height && `지형 ${f.height}`, f.shape && `모양 ${f.shape}`].filter(Boolean).join(', ') });
+      pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `㎡당 ${numKo(x[1])}원`]));
+      hs.forEach(x => rows.push([`${x[0]}년 개별주택가격`, won(x[1] / 10000)]));
+      (j.rules || []).slice(0, 8).forEach(x => rows.push(['토지이용계획', `${x[0]}${x[1] ? `(${x[1]})` : ''}`]));
+      return { ok: true, value: { head: `${j.label || a.addr} 공적 정보`, nums, rows, many: !!j.many, miss: j.miss || [] },
+        basis: ['국토교통부 국가공간정보센터 토지특성·개별공시지가·개별주택가격·토지이용계획(브이월드)', j.many ? '같은 주소 후보가 여럿이라 첫 번째 필지 기준' : ''].filter(Boolean),
+        asOf: j.asOf || '', src: [{ t: '토지이음(토지이용계획 원문 확인)', url: 'https://www.eum.go.kr/' }, { t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }] };
+    } };
+
+  /* 상담 통계(전국·시도·서울 구 — 44 문서 57·58·92~96번, 2026-12-12): 공개 data/region/wide.json(엔진 region_pulse.build_wide 원값) — 기기 안에서 읽기만, 비용 0원 */
+  const WJB = (root.JDJ_BASE) || { DATA: 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' };
+  let WIDE = null;
+  const wideLoad = E => WIDE || (WIDE = Promise.resolve((E && E.wide) ? E.wide() : (typeof fetch === 'function' ? fetch(WJB.DATA + 'data/region/wide.json').then(r => r.ok ? r.json() : null) : null)).catch(() => null).then(d => { if (!d) WIDE = null; return d; }));
+  const SIDO_SHORT = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+  const sidoIn = t => { t = String(t || ''); const m = { 충청북: '충북', 충청남: '충남', 전라북: '전북', 전라남: '전남', 경상북: '경북', 경상남: '경남' }; for (const k in m) if (t.indexOf(k) >= 0) return m[k]; return SIDO_SHORT.find(x => t.indexOf(x) >= 0) || ''; };
+  const ser = a => (a || []).map(x => [String(x[0]), x[1]]);
+  const ago1 = (x, l) => x.find(r => r[0] === String(+l[0].slice(0, 4) - 1) + l[0].slice(4));   // 1년 전 같은 달(분기)
+  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점)', d: 'topic: cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 개인·법인별 토지 소유(시·도), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
+    args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food'], req: 1 }, region: { type: 'str' }, code: { type: 'code' } },
+    async run(a, E) {
+      const D = await wideLoad(E); if (!D) return { ok: false, why: 'nodata' };
+      const src = (D.src || {})[a.topic] || {}, S = [{ t: src.nm || '공식 통계', url: src.url || '' }], asOf = src.got || D.at || '';
+      let code = a.code || '', name = '';
+      if (!code && a.region && (a.topic === 'live' || a.topic === 'food')) {
+        const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null;
+        if (ex && ex.region && /^\d{5}$/.test(ex.region.code || '')) { code = ex.region.code; name = ex.region.name || ''; }
+      }
+      const sd = sidoIn(a.region), nums = [], rows = [];
+      if (a.topic === 'cofix') {
+        if (!D.cofix) return { ok: false, why: 'nodata' };
+        for (const [k, nm] of [['new', '신규취급액 기준'], ['bal', '잔액 기준']]) { const x = ser(D.cofix[k]); if (!x.length) continue; const l = x[x.length - 1], p = ago1(x, l); nums.push({ k: `COFIX ${nm}(${ymKo(l[0])})`, v: `연 ${l[1]}%`, s: p ? `1년 전 ${p[1]}%` : '' }); x.slice(-6).forEach(r => rows.push([`${ymKo(r[0])} ${nm}`, `${r[1]}%`])); }
+        return { ok: true, value: { head: 'COFIX(변동금리 주택담보대출의 기준 금리)', nums, rows }, basis: ['은행연합회 공시 COFIX(한국은행 ECOS 수록)', '실제 대출 금리 = COFIX + 은행 가산금리'], asOf, src: S };
+      }
+      if (a.topic === 'hai') {
+        const H = D.hai || {}, key = sd && H[sd] ? sd : (H['전국'] ? '전국' : Object.keys(H)[0]); const x = ser(H[key]); if (!x.length) return { ok: false, why: 'nodata' };
+        const l = x[x.length - 1], p = ago1(x, l); nums.push({ k: `${key} 주택구입부담지수(${l[0]})`, v: String(l[1]), s: (p ? `1년 전 ${p[1]} · ` : '') + '100 = 중간소득 가구가 소득의 약 25%를 대출 상환에 씀' });
+        if (key !== '전국' && H['전국']) { const n = ser(H['전국']); nums.push({ k: '전국', v: String(n[n.length - 1][1]), s: '' }); }
+        return { ok: true, value: { head: '주택구입부담지수', nums, rows: x.slice(-6).map(r => [r[0], String(r[1])]), want: sd && !H[sd] ? `${sd} 자료 없음` : '' }, basis: ['한국주택금융공사 주택구입부담지수(KOSIS)'], asOf, src: S };
+      }
+      if (a.topic === 'cci') {
+        const C = D.cci || {}, ks = Object.keys(C); if (!ks.length) return { ok: false, why: 'nodata' };
+        ks.slice(0, 4).forEach(k => { const x = ser(C[k]), l = x[x.length - 1], p = l && ago1(x, l); if (l) nums.push({ k: `${k}(${ymKo(l[0])})`, v: String(l[1]), s: p ? `1년 전 ${p[1]} (${((l[1] / p[1] - 1) * 100).toFixed(1)}%)` : '' }); });
+        return { ok: true, value: { head: '건설공사비지수(공사비 흐름 — 기준 시점 = 100)', nums, rows: [] }, basis: ['한국건설기술연구원 건설공사비지수(KOSIS)', '재건축·신축 분담금은 공사비 외 사업비·분양가·비례율에 따라 달라짐'], asOf, src: S };
+      }
+      if (a.topic === 'land') {
+        const L = D.land || {}, d = L.d || {}, key = sd && d[sd] ? sd : (d['전국'] ? '전국' : Object.keys(d)[0]); const o = d[key]; if (!o) return { ok: false, why: 'nodata' };
+        Object.entries(o).slice(0, 12).forEach(([k, v]) => rows.push([k, numKo(v)]));
+        return { ok: true, value: { head: `${key} 소유 구분별 토지(${L.per || ''})`, nums, rows }, basis: ['국토교통부 토지소유현황(KOSIS)'], asOf, src: S };
+      }
+      if (a.topic === 'kicox') {
+        const K = D.kicox || {}, cols = K.cols || [], all = K.rows || []; if (!all.length) return { ok: false, why: 'nodata' };
+        const hit = sd || a.region ? all.filter(r => r.some(c => String(c).indexOf(sd || a.region) >= 0)) : all;
+        hit.slice(0, 8).forEach(r => rows.push([String(r[0] || ''), cols.slice(1, 8).map((c, i) => `${c}: ${r[i + 1]}`).join(' · ').slice(0, 140)]));
+        return { ok: true, value: { head: `산업단지 현황${sd ? ` — ${sd}` : ''} (${hit.length}줄 중 일부)`, nums, rows }, basis: ['한국산업단지공단 전국산업단지현황통계'], asOf, src: S };
+      }
+      if (a.topic === 'live') {
+        const W = (D.live || {}).weekday || {}, H = (D.live || {}).weekend || {}; if (!W.gu) return { ok: false, why: 'nodata' };
+        if (!code) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '', note: '서울 자치구만 있어요' } };
+        const g = W.gu[code]; if (!g) return { ok: false, why: 'nodata', value: { note: '서울 자치구만 있어요' } };
+        nums.push({ k: `${name || code} 평일 낮(9~18시) 평균`, v: `${numKo(g[1])}명`, s: `밤(0~6시) ${numKo(g[2])}명 · 가장 많은 때 ${g[3]}시 ${numKo(g[4])}명 (${W.date})` });
+        if (H.gu && H.gu[code]) nums.push({ k: '주말 낮 평균', v: `${numKo(H.gu[code][1])}명`, s: H.date || '' });
+        return { ok: true, value: { head: '생활인구(그 시간에 실제로 있던 사람 수 추정)', nums, rows }, basis: ['서울시·KT 통신 자료 기반 추정(서울 열린데이터 OA-14991)'], asOf, src: S };
+      }
+      if (a.topic === 'food') {
+        const F = D.food || {}; if (!F.rest && !F.cafe) return { ok: false, why: 'nodata' };
+        if (!code) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
+        for (const [k, nm] of [['rest', '음식점'], ['cafe', '카페·휴게음식점']]) {
+          const o = ((F[k] || {}).o || {})[code] || {}, c = ((F[k] || {}).c || {})[code] || {}, ms = Object.keys(o).concat(Object.keys(c)).filter((x, i, A) => A.indexOf(x) === i).sort();
+          if (!ms.length) continue; const l = ms.slice(-3), so = l.reduce((t, m) => t + (o[m] || 0), 0), sc = l.reduce((t, m) => t + (c[m] || 0), 0);
+          nums.push({ k: `${name || code} ${nm} 최근 3개월`, v: `개업 ${so}곳 · 폐업 ${sc}곳`, s: `${ymKo(l[0])}~${ymKo(l[l.length - 1])}` });
+        }
+        if (!nums.length) return { ok: false, why: 'nodata' };
+        return { ok: true, value: { head: '음식점·카페 개업·폐업(인허가 기준)', nums, rows }, basis: ['행정안전부 지방행정 인허가(식품 일반음식점·휴게음식점)'], asOf, src: S };
+      }
+      return { ok: false, why: 'nomatch' };
+    } };
+
   /* 규칙 상담 모듈 도구(대표 2026-12-10 10:41 ① '집예보가 확보한 모든 데이터와 계산 프로그램을 AI 비서에 연결', engine #239 · 47 문서 11장):
      내 비서 규칙 경로가 쓰는 모듈(시세·청약 공고·주제 상담·생활·역·조건 찾기·제도 안내·계산기·뉴스·금리)을 짧은 질문(q) 하나로 — assets/asst-rule-tools.js 가 같은 자료 창구로 실행.
      E.rules = make(자료 창구) 결과(또는 그것을 돌려주는 함수 — 화면은 guide.js toolEnv 로 처음 쓸 때 만듦) */
@@ -413,7 +507,7 @@
       /* 되묻는 결과(need)에는 언제나 '이걸 여쭤보는 이유' 한 줄 — 언어모델이 그대로 전하게(서버 v87 규칙, 대표 12/5 12:09) */
       if (r && !r.ok && r.need && r.need.length && !(r.ask && r.ask.why)) {
         const G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js');
-        const WHY_T = { place: '단지·역·노선에 따라 확인된 계획과 거리가 달라서, 어디 이야기인지 알아야 정확히 찾아요', pick: '같은 이름 단지가 여러 곳이라 시세·공시가격이 달라져요', adj: '살 때 조정대상지역이었으면 비과세를 받으려면 2년 이상 살아야 해요' };
+        const WHY_T = { addr: '같은 동 안에서도 번지마다 공시지가·용도지역·규제가 달라서, 정확한 주소(번지나 도로명·건물 번호)가 있어야 그 땅의 공적 자료를 찾아요', place: '단지·역·노선에 따라 확인된 계획과 거리가 달라서, 어디 이야기인지 알아야 정확히 찾아요', pick: '같은 이름 단지가 여러 곳이라 시세·공시가격이 달라져요', adj: '살 때 조정대상지역이었으면 비과세를 받으려면 2년 이상 살아야 해요' };
         const k = r.need[0], w = WHY_T[k] ? '이걸 여쭤보는 이유: ' + WHY_T[k] : G && G.whyAsk ? G.whyAsk(k, {}, null) : '';
         if (w) r.ask = Object.assign({ key: k }, r.ask || {}, { why: w });
       }
