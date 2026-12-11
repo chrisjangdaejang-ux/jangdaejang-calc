@@ -206,7 +206,8 @@
     return { tier: 'luna', why: hit.length ? 'simple:' + hit[0] : 'simple' };
   }
   /** 도구 설명(OpenAI function 모양) — assistant-tools.js 허용 목록에서 그대로 만들어요(새 도구 없음) */
-  function toolDefs(TL) {
+  function toolDefs(TL) { return toolDefs0(TL).filter(d => !/^(parcel_info|public_stats)$/.test(d.name)); }   // 진단용(PR 아님)
+  function toolDefs0(TL) {
     TL = TL || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
     if (!TL) return [];
     const ty = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액만)' } : s.type === 'int' ? { type: 'integer', minimum: s.min, maximum: s.max }
