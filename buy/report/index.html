@@ -56,7 +56,7 @@
 <script src="../../assets/plain-words.js?v=23"></script>
 <script src="../../assets/products.js?v=7"></script>
 <script src="../../assets/premium-teaser.js?v=2"></script>
-<script src="../../assets/narrative.js?v=32"></script>
+<script src="../../assets/narrative.js?v=33"></script>
 <script src="../../assets/strength.js?v=6"></script>
 <script src="../../assets/policy-view.js?v=3"></script>
 <script src="../../assets/devproj-view.js?v=4"></script>
@@ -734,7 +734,7 @@ function buildSettings(){
   if (S.pmax && ![...$('s_pmax').options].some(o=>+o.value===S.pmax)) $('s_pmax').insertAdjacentHTML('beforeend', `<option value="${S.pmax}">${fmt(S.pmax)} 이하</option>`);
   $('s_pmax').value = String(S.pmax);
   renderSggChips();
-  $('s_area').innerHTML = BANDS.map(b=>`<button class="chip ${S.areas.has(b)?'on':''}" data-v="${b}">${b}</button>`).join('');
+  $('s_area').innerHTML = BANDS.map(b=>`<button class="chip ${S.areas.has(b)?'on':''}" data-v="${b}">${b === '40㎡ 이하' ? '45㎡ 미만' : b}</button>`).join('');
 }
 function renderSggChips(){
   const sb=document.querySelector('.smallbtns'); if(sb) sb.hidden=!!S.sido.any;

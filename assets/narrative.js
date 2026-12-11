@@ -842,7 +842,7 @@
     const jr0 = sm.jr && sm.jr.r > 0 ? sm.jr : null, jr = jr0 && (jr0.s > 0 || ((jr0.nj || 0) >= 3 && (jr0.ns || 0) >= 3)) ? jr0 : null;
     const j = sm.j && sm.j.v > 0 ? sm.j.v : null, g = c.g || {}, HUG = c.hug || null;
     const s = jr && jr.s > 0 ? jr.s : null;
-    const bandTxt = c.band ? ` ${c.band}` : '';
+    const bandTxt = c.band ? ` ${c.band === '40㎡ 이하' ? '45㎡ 미만' : c.band}` : '';   // engine #233: '40㎡ 이하' 열쇠 = 실제 전용 45㎡ 미만
     /* HUG 보증 한도: 공시가격을 넣었으면 공시가격 기준, 아파트는 매매 시세(실거래) 기준 */
     let cap = null, capBase = '';
     if (HUG && c.pub > 0) { cap = c.pub * HUG.pub * HUG.ratio - (c.senior || 0); capBase = `공시가격 ${won(c.pub)}`; }

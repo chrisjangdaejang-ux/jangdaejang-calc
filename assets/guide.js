@@ -1094,7 +1094,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const vOf = f => f.price ? W(f.price) : `${W(f.last.price)}(${ym(f.last.at)} 마지막 거래)`;
         out = { rows, band, px, me, F0, wide: R.wide, at: F0 && F0.at ? ym(F0.at) : rows[0] && rows[0].f.at ? ym(rows[0].f.at) : '' };
         LOG.pop();
-        const bt = AX.bandTxt(band) + '대';
+        const bt = band === '40㎡ 이하' ? '45㎡ 미만' : AX.bandTxt(band) + '대';   // engine #233: 0~45㎡ 미만 묶음을 '40㎡대'로 쓰지 않음
         if (!rows.length) {
           bot('', { card: { head: AX.fill(LB.nearNone, { apt: d0.apt }), ex: '확인된 거래가 없는 숫자는 지어내지 않을게요. 지도에서 주변 단지를 직접 보실 수 있어요.', src: ['molit_rt'] }, links: [{ t: '지도에서 주변 보기', href: BASE + 'map/' }], sid: 'near', cx: { kind: 'danji', dj: me, deal: 'sale', px: px || undefined } });
           bot(LB.nearNext); return;
