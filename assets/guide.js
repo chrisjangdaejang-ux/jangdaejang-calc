@@ -1682,7 +1682,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 여러 채 정리 순서를 묻는 중 '2015년 6억에 사서 지금 15억, 살고 있어요' → 그 집을 받아 두고(다시 묻지 않음) 두 채가 되면 순서별 양도세 계산(guide-core houseIn — engine #239 J05) */
       if (t && qv === undefined && (!ST || !ST.id || ST.done) && C().houseIn) {
         const HI = C().houseIn(t, ctx, LASTSC, TPEND, todayKst());
-        if (HI && HI.ask) { bot(HI.ask.t, { why: HI.ask.why || undefined }); save(); paint(); return; }   // 0월·13월·미래 날짜·네 번째 집·같은 이름 지역 — 받지 않고 되묻기(engine #168 10:50Z)
+        if (HI && HI.ask) { if (HI.last) LASTSC = HI.last; bot(HI.ask.t, { why: HI.ask.why || undefined }); save(); paint(); return; }   // 0월·13월·미래 날짜·네 번째 집·같은 이름 지역 — 받지 않고 되묻기(engine #168 10:50Z)
         if (HI && HI.fix) bot(HI.fix);
         if (HI) { ST = HI.st; if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region; (ST.a.mlist || []).forEach(h => { if (h.region && h.region.code && !h.region.sd) h.region = regionOf(IX, h.region.code) || h.region; }); TPEND = null; await think(D, IX); save(); paint(); return; }
       }
