@@ -83,6 +83,7 @@
     if (info.guideBusy) return false;                                         // 길잡이가 묻는 중이면 그 흐름 그대로
     if (HOLD.test(f) && HOLD_CUE.test(f)) return true;                        // 종부세 + 내년·실거주 여부 — 2026·2027년분 나란히(#167, 규칙 경로는 올해분만)
     if (SELLBUY.test(f)) return true;                                         // 팔고 사기(두 단지)
+    if (info.ruleTop === 'rent_to_buy') return false;                      // 오프라인 전세→매수 계산은 규칙 길잡이의 보증금·상환액·현금 사용
     if (G && G.moneys(t).length >= 2) return true;                            // 금액 둘 이상 — 역할 오인 위험(#143)
     if (!info.ruleTop && t.length >= 8) return true;                          // 규칙이 못 알아들음
     return false;
@@ -688,7 +689,7 @@
         const S1 = sanitize(P.plan, [t], { today: E.today }) || S;
         const ex = G.extract(t, { today: E.today });
         const add = Object.assign({}, S1.slots);
-        if (H.goal === 'loan') { if (add.price == null && ex.money.price) add.price = ex.money.price; if (add.income == null && ex.money.income) add.income = ex.money.income; if (!add.own && ex.own && ex.own !== 'multi') add.own = ex.own; }
+        if (H.goal === 'loan') { if (add.price == null && ex.money.price) add.price = ex.money.price; if (ex.incomePair) { add.income = ex.incomePair.own; add.incomePair = ex.incomePair; } else if (add.income == null && ex.money.income) add.income = ex.money.income; if (!add.own && ex.own && ex.own !== 'multi') add.own = ex.own; }
         if (H.goal === 'hold') {
           if (add.pub == null && ex.money.pub) add.pub = ex.money.pub;
           /* 공시가격을 묻는 중에 금액 하나만 적으면('16억이요') 그 금액 — '시세'라고 하면 쓰지 않음 */
@@ -733,7 +734,7 @@
         H = { goal: S.goal, slots: Object.assign({}, S.slots), need: [], texts: [t], at: Date.now(), changed: [] };
         /* 종부세 상담을 이어 가다 새 단지 이름을 말하면: 이미 답한 조건(실거주·나이·보유 기간·집 수·명의)은 그대로 두고 단지·공시가격만 새로(engine #168) */
         if (S.goal === 'hold' && live && hst.goal === 'hold') ['resident', 'age', 'hold_years', 'hh', 'joint'].forEach(k => { if (H.slots[k] == null && hst.slots && hst.slots[k] != null) H.slots[k] = hst.slots[k]; });
-        if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (H.slots.price == null && ex.money.price) H.slots.price = ex.money.price; if (H.slots.income == null && ex.money.income) H.slots.income = ex.money.income; if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시' || /서울/.test(flatOf(t))) H.slots.group = 'reg'; else if (LOCAL_RX.test(flatOf(t))) H.slots.group = 'local'; else if (/비규제/.test(flatOf(t))) H.slots.group = 'capfree'; }
+        if (S.goal === 'loan') { const ex = G.extract(t, { today: E.today }); if (H.slots.price == null && ex.money.price) H.slots.price = ex.money.price; /* 본인·배우자 소득을 함께 말하면 모델이 고른 한 값(배우자 소득일 수 있음) 대신 본인 소득 + 합산 여부 확인(engine #174 PR #292) */ if (ex.incomePair) { H.slots.income = ex.incomePair.own; H.slots.incomePair = ex.incomePair; } else if (H.slots.income == null && ex.money.income) H.slots.income = ex.money.income; if (ex.own && ex.own !== 'multi') H.slots.own = ex.own; if (ex.region && ex.region.code) { H.slots.code = ex.region.code; H.slots.group = E.L.R.groupOf(ex.region.code); } else if (ex.sido === '서울특별시' || /서울/.test(flatOf(t))) H.slots.group = 'reg'; else if (LOCAL_RX.test(flatOf(t))) H.slots.group = 'local'; else if (/비규제/.test(flatOf(t))) H.slots.group = 'capfree'; }
         if (S.goal === 'switch' && (!H.slots.sell_name || !H.slots.buy_name) && !(H.slots.salep && H.slots.buyp)) return chatOr('none');   // 단지 이름이 없어도 판 값·살 값이 있으면 순자금 계산
         if (S.goal === 'hold') { const ex = G.extract(t, { today: E.today }); if (H.slots.pub == null && ex.money.pub) H.slots.pub = ex.money.pub; if (H.slots.pub == null && ex.money.price) H.slots.mkt = ex.money.price; const hc = holdConds(t); if (H.slots.hh == null && hc.hh) H.slots.hh = hc.hh; if (H.slots.joint == null && hc.joint) H.slots.joint = hc.joint; }
       }
@@ -745,7 +746,7 @@
       const C = H.goal === 'switch' ? await composeSwitch(H, E, R, log) : H.goal === 'loan' ? await composeLoan(H, E, R, log) : H.goal === 'hold' ? await composeHold(H, E, R, log) : null;
       if (!C) return { fallback: 'compose', trace: S };
       H.need = C.need || [];
-      const und = H.goal === 'switch' || H.goal === 'hold' ? C.understood : H.goal === 'loan' ? [H.slots.price ? `집값: ${won(H.slots.price)}` : '', H.slots.income ? `연 소득: ${won(H.slots.income)}` : '연 소득: 아직 모름', H.slots.own ? `집 보유: ${{ none: '무주택', first: '생애 첫 집', one: '1주택' }[H.slots.own]}` : '', H.slots.group ? `지역: ${{ reg: '서울 등 규제지역', capfree: '수도권 비규제지역', local: '지방' }[H.slots.group]}` : ''].filter(Boolean) : [];
+      const und = H.goal === 'switch' || H.goal === 'hold' ? C.understood : H.goal === 'loan' ? [H.slots.price ? `집값: ${won(H.slots.price)}` : '', H.slots.income ? `연 소득: ${won(H.slots.income)}${H.slots.incomePair && H.slots.incomePair.own === H.slots.income ? ` (본인 기준 — 배우자 ${won(H.slots.incomePair.spouse)}은 은행이 부부 합산을 인정할 때만 더해요)` : ''}` : '연 소득: 아직 모름', H.slots.own ? `집 보유: ${{ none: '무주택', first: '생애 첫 집', one: '1주택' }[H.slots.own]}` : '', H.slots.group ? `지역: ${{ reg: '서울 등 규제지역', capfree: '수도권 비규제지역', local: '지방' }[H.slots.group]}` : ''].filter(Boolean) : [];
       const und2 = (H.goal === 'switch' ? [H.slots.acq ? `산 때: ${H.slots.acq}` : '', H.slots.acqp ? `산 가격: ${won(H.slots.acqp)}` : '', H.slots.debt ? `남은 대출: ${won(H.slots.debt)}(판 돈에서 먼저 갚아요)` : '', H.slots.cash ? `가진 현금: ${won(H.slots.cash)}` : '', H.slots.hh ? `우리 세대 집: ${H.slots.hh}채` : '', H.slots.rs_years != null ? `실제로 산 기간: ${H.slots.rs_years}년` : H.slots.rs === 'acq' ? '실제로 산 기간: 산 날부터 쭉' : H.slots.rs === 'none' ? '실제로 산 기간: 안 살았음' : ''] : []).filter(Boolean);
       /* 이어지는 답이면 '알아들은 것'은 새로 바뀐 줄만(비서톡 연속 상담 채점 — 같은 줄을 매번 되풀이하던 것). 처음 답은 모두 */
       const undAll = (und || []).concat(und2).filter(Boolean), undPrev = live && hst && Array.isArray(hst.undPrev) ? hst.undPrev : null;

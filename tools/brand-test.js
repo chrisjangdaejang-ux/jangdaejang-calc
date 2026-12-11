@@ -27,7 +27,7 @@ check('manifest 짧은 이름 = 집예보', man.short_name === SITE);
 check('manifest 설명에 예전 이름 없음', !oldIn(man.description || '').length && !/장대장/.test(man.description || ''));
 check("manifest id·start_url·scope 예전 그대로('./' · './?src=pwa' · './' — 설치된 앱을 같은 앱으로)", man.id === './' && man.start_url === './?src=pwa' && man.scope === './');
 const icons = (man.icons || []).concat(...(man.shortcuts || []).map(s => s.icons || []));
-check('manifest 아이콘 모두 새 파일 이름(zy-) + 파일 있음', icons.length >= 3 && icons.every(i => /\/zy-[\w-]+\.png$/.test(i.src) && fs.existsSync(path.join(ROOT, i.src))));
+check('manifest 아이콘 모두 갱신 버전 주소(zy- PNG) + 원본 파일 있음', icons.length >= 3 && icons.every(i => /^(?:\.\/)?assets\/icons\/zy-[\w-]+\.png\?brand=\d{8}$/.test(i.src) && fs.existsSync(path.join(ROOT, i.src.split('?')[0]))));
 check('manifest maskable 아이콘 있음', (man.icons || []).some(i => i.purpose === 'maskable'));
 check('manifest 바로가기 이름에 예전 이름 없음', (man.shortcuts || []).every(s => !oldIn(s.name + ' ' + (s.short_name || '') + ' ' + (s.description || '')).length));
 

@@ -6,6 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v107 변경 요약 한 줄: main v106(#132 원고 복구, ChatGPT)과 v104(대표 2026-12-10 22:16 승인 대표·시험 AI 예산 기본값 15만 원)를 합친 버전. 새 기능 없음.
+ * v106 변경 요약: 등록 기기의 당일 미표시 원고를 표시까지 복구하고 명시 재발송은 확정 접수 1건에 한해 한 번만 허용(#132). 기존 비용·일반 발송·권한 유지.
  * v104 변경 요약 한 줄(대표 2026-12-10 22:16 승인 '시험 예산 월 15만 원'): 대표·시험·일반 AI 예산 기본값 LLM_BUDGET_KRW 50,000 → 150,000원(스크립트 속성에 값이 없을 때 — 속성 목록이 가득 차 새로 넣기 어려움). 지인 베타 비상 상한 BETA_HARD_CAP_KRW 50,000원·하루 한도·시험 하루 상한은 그대로. 80%·90% 알림도 새 기준. 새 버전 번호 외 변화 없음 — 자동 배포(서버 자동 배포·AI 상담 서버 자동 배포). 되돌리기: v103.
  *
  * v103 변경 요약 한 줄(대표 2026-12-10 19:08 'AI 상담만 Cloudflare Workers 로 이전 · 두 서버 AI 비용 통합 관리', engine 47 문서 24장): action=wkSync(두 AI 시험 토큰 — 새 AI 상담 서버가 10분마다) — 새 서버 자체 사용액(WK_USE, 숫자만)을 받아 예산 확인(llmReserve 대표·시험 총액 · betaReserve 베타 월 비상 상한)에 더함 + 새 서버 알림을 기존 운영 알림 경로(메일 + 대표 휴대폰 OPS_ALERT_Q)로 보냄(같은 알림 한 번만). 새 서버가 없거나 오래 소식이 없으면(2시간) 0으로 봄. 비용·모델·지시문·도구·개인정보 보관 변화 없음. 되돌리기: v102.
@@ -14117,8 +14119,13 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
     const m = OWNER_MID.exec(String(b.mid||''));
     if (!m || !/^[a-f0-9]{64}$/.test(String(b.msha||'')) || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.mday||''))) return err('message_invalid');
     if (b.mday !== day || m[1] !== day.replace(/-/g,'')) return err('message_not_today');
-    if (ledger.some(x=>x.mid===b.mid && x.status!=='failed')) return err('message_already_sent');
-    if (ledger.some(x=>x.msha===b.msha && x.status!=='failed')) return err('message_text_already_sent');
+    const previous = ledger.filter(x => x.status !== 'failed' && (x.mid === b.mid || x.msha === b.msha));
+    // 대표가 요청한 미표시 원고 복구: 같은 원고의 확정 접수 1건에 한해 10분 이후 딱 한 번.
+    const attempts = ledger.filter(x => x.mid === b.mid || x.msha === b.msha);
+    const retry = b.retryUnshown === true && attempts.length === 1 && previous.length === 1 && previous[0].mid === b.mid && previous[0].msha === b.msha && previous[0].day === day && previous[0].status === 'accepted' && !previous[0].shown && now - previous[0].at >= 600000;
+    if (b.retryUnshown === true && !retry) return err('retry_not_allowed');
+    if (!retry && previous.some(x=>x.mid===b.mid)) return err('message_already_sent');
+    if (!retry && previous.some(x=>x.msha===b.msha)) return err('message_text_already_sent');
     msg = { mid: String(b.mid), msha: String(b.msha) };
   }
   const today=ledger.filter(x=>x.day===day);
@@ -14162,16 +14169,25 @@ function pushTestDone(b) {
 /* #234 시험 기기 확인(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 빈 신호를 받았을 때 시험 기기 후보만 물어요.
    설정된 기기 번호와 같고, 10분 안에 보낸(claimed/accepted) 시험 기록이 있고, 아직 확인 안 했을 때만 fresh=true — 한 시험에 한 번.
    v97: 원고 발송이면 그 원고 id·해시도 돌려줘요(기기는 이 원고만 보여 줌 — 날짜 지난 원고·다른 원고 표시 금지) */
+/* v106 #132 — 당일 원고는 실제 표시까지 재조회 가능. 12/11: 화면·회귀 검사 수정(f277b1e4) 후 전체 시험을 다시 거쳐 운영 배포한다. */
 function ownerTestPeekPlan(id, cfg, ledger, now) {
   if (cfg.enabled !== '1' || !/^[a-f0-9]{32}$/.test(String(id || '')) || String(id) !== String(cfg.id || '') || !Array.isArray(ledger)) return null;
-  const x = ledger.filter(e => e && (e.status === 'claimed' || e.status === 'accepted') && !e.peek && Number.isFinite(e.at) && now - e.at >= 0 && now - e.at < 600000).pop();
+  // 원고 발송은 당일 최신 접수 건을 실제 화면 표시(shown)까지 다시 확인할 수 있어야 해요.
+  // 기존 일반 시험 신호는 10분/1회 제한 그대로, 다른 기기와 지난 날짜는 허용하지 않아요.
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const valid = e => e && Number.isFinite(e.at) && now >= e.at && (e.status === 'claimed' || e.status === 'accepted');
+  const latest = ledger.filter(e => valid(e) && e.mid && e.day === day && /^owner-\d{8}-v\d{1,3}$/.test(String(e.mid)) && e.mid.slice(6, 14) === day.replace(/-/g, '') && /^[a-f0-9]{64}$/.test(String(e.msha || ''))).sort((a,b) => b.at - a.at)[0];
+  if (latest && !latest.shown) return latest;
+  const x = ledger.filter(e => valid(e) && !e.mid && !e.peek && now - e.at < 600000).pop();
   return x || null;
 }
 function pushTestPeek(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
-  const ops = opsAlertPeek(P, b && b.id, now); if (ops) return { ok: true, fresh: false, ops: ops };   // v101 운영 알림(대표 기기만 — 예산·베타 상한 미리 알림)
+  const ops = b && b.receiptOnly === true ? null : opsAlertPeek(P, b && b.id, now); if (ops) return { ok: true, fresh: false, ops: ops };   // v101 운영 알림(대표 기기만 — 예산·베타 상한 미리 알림)
   const x = ownerTestPeekPlan(b && b.id, { enabled: P.getProperty('PUSH_TEST_ENABLED'), id: P.getProperty('PUSH_TEST_DEVICE_ID') }, ledger, now);
-  if (!x) return { ok: true, fresh: false };
+  if (!x || b && b.receiptOnly === true && !x.mid) return { ok: true, fresh: false };
+  // 화면의 수신 복구는 읽기 전용: 알림용 조회 기록을 소비하지 않음.
+  if (b && b.receiptOnly === true) return { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day };
   x.peek = now; P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger));
   return x.mid ? { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day } : { ok: true, fresh: true };
 }
@@ -14180,7 +14196,7 @@ function pushTestPeek(b) {
 function ownerShownPlan(b, cfg, ledger, now) {
   if (cfg.enabled !== '1' || !b || String(b.id || '') !== String(cfg.id || '') || !/^[a-f0-9]{32}$/.test(String(b.id || '')) || !Array.isArray(ledger)) return null;
   if (!OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || ''))) return null;
-  const x = ledger.filter(e => e && e.mid === b.mid && e.msha === b.msha && !e.shown && Number.isFinite(e.at) && now - e.at < 2 * 864e5).pop();
+  const x = ledger.filter(e => e && e.mid === b.mid && e.msha === b.msha && (e.status === 'accepted' || e.status === 'claimed') && !e.shown && Number.isFinite(e.at) && now >= e.at && now - e.at < 2 * 864e5).pop();
   return x || null;
 }
 function pushTestShown(b) {
@@ -14636,7 +14652,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v104';
+const SERVER_VERSION = 'v107';
 const AI_TEST_DAY0 = 15000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
