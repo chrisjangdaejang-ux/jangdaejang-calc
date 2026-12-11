@@ -33,4 +33,13 @@ ck(makeVisible(index,{sel:''},g=>points[g],inBounds)(bounds,.3,.09),[]);
 ck(makeVisible(index,{sel:'50130|표선면 토산리'},g=>points[g],inBounds)(bounds,.1,0),[]);
 ck(makeVisible(index,{sel:'99999|없는지역'},g=>points[g],inBounds)(bounds,.3,.09),[]);
 
+// 목록 복귀 및 새로고침 이후에도 진입 구를 보존한다.
+const focused=B.fromQuery(B.routeQuery('fk=c&fg=50130&fd='+encodeURIComponent('표선면 토산리')+'&f=1'));
+focused.sel='';
+ck(makeVisible(index,focused,g=>points[g],inBounds)(bounds,.3,.09),['50130']);
+const restored=B.fromQuery(B.toQuery(focused,{lat:33.32486,lng:126.83008,zoom:15}));
+ck([restored.g,restored.sel],['50130','']);
+ck(makeVisible(index,restored,g=>points[g],inBounds)(bounds,.3,.09),['50130']);
+ck(makeVisible(index,restored,g=>points[g],inBounds)(bounds,.1,0),[]);
+ck(makeVisible(index,{g:'99999',sel:''},g=>points[g],inBounds)(bounds,.3,.09),[]);
 console.log(n+' commercial map routing checks passed');

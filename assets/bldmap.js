@@ -271,8 +271,8 @@ body.bm .mwrap{background:#EEF1F4}
   function inB(b, p, pad, minDeg) { const dx = Math.max((b.e - b.w) * pad, minDeg || 0), dy = Math.max((b.n - b.s) * pad, (minDeg || 0) * 0.8); return p.lng >= b.w - dx && p.lng <= b.e + dx && p.lat >= b.s - dy && p.lat <= b.n + dy; }
   /** 화면에 걸친 시·군·구(구 가운데가 화면 둘레 안) — 확대했을 때도 화면 밖 구 가운데까지 넉넉히(구 하나 지름 ≈ 10km) */
   function visibleG(b, pad, minDeg) {
-    const entries = (IDX && IDX.sgg) || {}, selected = S.sel.split('|')[0];
-    // 선택한 외곽 읍·면·동은 구 중심이 멀어도 상세 렌더 대상에 포함한다.
+    const entries = (IDX && IDX.sgg) || {}, selected = S.sel.split('|')[0] || S.g;
+    // 선택 또는 진입 지역은 카드 닫기 뒤에도 상세 렌더 대상에 포함한다.
     // 구 단위 줌에서는 기존 가시성 유지, 개별 핀은 아래 화면 경계 검사 유지.
     return Object.keys(entries).filter(g => { const c = gCenter(g); return (minDeg > 0 && selected === g) || (c && inB(b, c, pad, minDeg)); });
   }
@@ -402,7 +402,7 @@ body.bm .mwrap{background:#EEF1F4}
 
   /* ---------- 카드 ---------- */
   function openCard(o) {
-    CARD = o; VIEW = 'card'; S.sel = o.g + '|' + o.dong;
+    CARD = o; VIEW = 'card'; S.g = o.g; S.sel = o.g + '|' + o.dong;
     const f = FILES[o.g];
     const body = $('bmBody'), hd = $('bmHd');
     if (!f || f.st !== 'ok') { ensure([o.g]); hd.innerHTML = '<b>거래를 불러오고 있어요…</b>'; body.innerHTML = ''; if (innerWidth < 900 && SHEET === 'peek') setSheet('half'); return; }

@@ -183,6 +183,7 @@
     if (S.lb !== 't') q.set('lb', S.lb); if (S.bs === 'b') q.set('bs', 'b'); if (S.yr !== 3) q.set('yr', String(S.yr));
     if (S.pr) q.set('pr', S.pr); if (S.ar) q.set('ar', S.ar); if (S.us) q.set('us', S.us); if (S.jm) q.set('jm', S.jm);
     if (view) { q.set('lat', view.lat.toFixed(4)); q.set('lng', view.lng.toFixed(4)); q.set('z', String(view.zoom)); }
+    if (/^\d{5}$/.test(S.g || '')) q.set('g', S.g);
     if (S.sel) q.set('sel', S.sel);
     return q.toString();
   }
