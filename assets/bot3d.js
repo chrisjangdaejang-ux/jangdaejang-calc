@@ -1,4 +1,4 @@
-/* 집예보 비서 3D 캐릭터(대표 12/11 15:02 확정 디자인 — 원본 bot3d.js 와 같은 모양·질감·움직임, 사이트용으로 가볍게만 바꿈)
+/* 집예보 비서 3D 캐릭터(대표 12/11 '합친 안' v5 — 두툼한 집 지붕+창문·동그란 팔·앞으로 나온 발·밝은 보라 #6C5CE7/#5847D6·무광·분홍 볼. 처음 디자인 12/11 15:02 — 원본 bot3d.js 와 같은 모양·질감·움직임, 사이트용으로 가볍게만 바꿈)
    - three.js r128(assets/vendor/three/three.min.js, 사이트 안에 포함 — 외부 CDN 없음)가 먼저 실려 있어야 해요(assets/bot3d-mount.js 가 필요할 때만 실음)
    - 반투명·무광 새틴 질감(MeshPhysicalMaterial) · 어두운 화면용 테두리 조명(dark) · 눈동자 손가락/포인터 따라보기 · 3~7초 불규칙 깜빡임 · 끄덕임 · 터치 반응 · 미소
    - 사이트용으로 바꾼 것: 그림자 맵 끔(바닥 그림자는 반투명 원 1개) · 초당 30장 상한(maxFps) · 화면 배율 상한(dpr, 기본 2) ·
@@ -33,7 +33,7 @@
     var rim2 = new THREE.DirectionalLight(0x9fe8ff, dark ? 0.8 : 0.3); rim2.position.set(6, 2, -6); scene.add(rim2);
 
     function C(h) { return new THREE.Color(h).convertSRGBToLinear(); }
-    function mat(h, o) { return new THREE.MeshPhysicalMaterial(Object.assign({ color: C(h), roughness: 0.62, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.55, sheen: C('#7C83F2'), sheenRoughness: 0.85 }, o || {})); }
+    function mat(h, o) { return new THREE.MeshPhysicalMaterial(Object.assign({ color: C(h), roughness: 0.72, metalness: 0, clearcoat: 0.12, clearcoatRoughness: 0.7, sheen: C('#D9D3FF'), sheenRoughness: 0.9 }, o || {})); }
     function flat(h) { return new THREE.MeshBasicMaterial({ color: C(h) }); }
     function rr(w, h, r) {
       var s = new THREE.Shape(), x = -w / 2, y = -h / 2;
@@ -45,36 +45,34 @@
     var rootG = new THREE.Group(); scene.add(rootG);
     var bob = new THREE.Group(); rootG.add(bob);
 
-    var body = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(3.6, 2.9, 1.25), { depth: 1.5, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.3, bevelSegments: 8, curveSegments: 24 }), mat('#4338CA'));
+    var BODYM = mat('#6C5CE7', { emissive: C('#6C5CE7'), emissiveIntensity: 0.06 });
+    var body = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(3.6, 3.15, 1.45), { depth: 1.9, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.38, bevelSegments: 8, curveSegments: 24 }), BODYM);
     body.geometry.center(); bob.add(body);
-    var front = 1.1;
-    var face = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(2.75, 1.8, 0.75), { depth: 0.08, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 4, curveSegments: 20 }), mat('#EEF2FF', { roughness: 0.25 }));
+    var front = 1.42;
+    var face = new THREE.Mesh(new THREE.ExtrudeGeometry(rr(2.75, 1.8, 0.75), { depth: 0.08, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 4, curveSegments: 20 }), mat('#F7F5FF', { roughness: 0.35 }));
     face.position.set(0, -0.25, front - 0.05); bob.add(face);
     var fz = front + 0.12;
 
-    function capsule(len, r, h) {
-      var g = new THREE.Group(), m = mat(h);
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 24), m));
-      [len / 2, -len / 2].forEach(function (y) { var s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), m); s.position.y = y; g.add(s); });
-      return g;
-    }
-    var roofL = capsule(3.15, 0.32, '#3730A3'), roofR = capsule(3.15, 0.32, '#3730A3');
-    roofL.rotation.z = -Math.PI * 0.29; roofR.rotation.z = Math.PI * 0.29;
-    roofL.position.set(-1.25, 2.05, 0); roofR.position.set(1.25, 2.05, 0); bob.add(roofL, roofR);
+    /* 두툼한 집 지붕 + 창문(대표 12/11 '합친 안' — 밝은 보라 #6C5CE7/#5847D6, 무광) */
+    var rs = new THREE.Shape(); rs.moveTo(-2.75, 0); rs.lineTo(-0.35, 1.95); rs.quadraticCurveTo(0, 2.25, 0.35, 1.95); rs.lineTo(2.75, 0); rs.quadraticCurveTo(2.9, -0.15, 2.6, -0.25); rs.lineTo(-2.6, -0.25); rs.quadraticCurveTo(-2.9, -0.15, -2.75, 0);
+    var roof = new THREE.Mesh(new THREE.ExtrudeGeometry(rs, { depth: 2.2, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.3, bevelSegments: 10, curveSegments: 24 }), mat('#5847D6', { emissive: C('#5847D6'), emissiveIntensity: 0.05 }));
+    roof.position.set(0, 1.35, -1.1); bob.add(roof);
+    var win = new THREE.Group(); win.position.set(0, 2.45, 1.48); bob.add(win);
+    [[-0.17, 0.17], [0.17, 0.17], [-0.17, -0.17], [0.17, -0.17]].forEach(function (a) { var w = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), flat('#FFFFFF')); w.position.set(a[0], a[1], 0); win.add(w); });
 
     var lampMat = new THREE.MeshStandardMaterial({ color: C('#22D3EE'), emissive: C('#22D3EE'), emissiveIntensity: 0.55, roughness: 0.2 });
     var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 24), lampMat);
-    lamp.position.set(1.55, 3.05, 0.2); bob.add(lamp);
+    lamp.position.set(1.55, 3.3, 0.9); bob.add(lamp);
     var lampLight = new THREE.PointLight(0x22d3ee, 0.6, 4); lamp.add(lampLight);
 
     var eyes = new THREE.Group(); eyes.position.set(0, -0.15, fz); bob.add(eyes);
     var pupils = new THREE.Group(), eyeX = [-0.6, 0.6];
-    eyeX.forEach(function (x) { var w = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32), flat('#FFFFFF')); w.position.set(x, 0, 0); eyes.add(w); });
+    eyeX.forEach(function (x) { var w = new THREE.Mesh(new THREE.CircleGeometry(0.45, 32), flat('#FFFFFF')); w.position.set(x, 0, 0); eyes.add(w); });
     eyes.add(pupils);
     eyeX.forEach(function (x) {
-      var ir = new THREE.Mesh(new THREE.CircleGeometry(0.28, 32), flat('#3730A3')); ir.position.set(x, 0, 0.01);
-      var pu = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), flat('#191F28')); pu.position.set(x, 0, 0.02);
-      var h1 = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), flat('#FFFFFF')); h1.position.set(x + 0.1, 0.1, 0.03);
+      var ir = new THREE.Mesh(new THREE.CircleGeometry(0.32, 32), flat('#3730A3')); ir.position.set(x, 0, 0.01);
+      var pu = new THREE.Mesh(new THREE.CircleGeometry(0.17, 24), flat('#191F28')); pu.position.set(x, 0, 0.02);
+      var h1 = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), flat('#FFFFFF')); h1.position.set(x + 0.12, 0.12, 0.03);
       var h2 = new THREE.Mesh(new THREE.CircleGeometry(0.045, 12), flat('#FFFFFF')); h2.position.set(x - 0.07, -0.08, 0.03);
       pupils.add(ir, pu, h1, h2);
     });
@@ -88,24 +86,29 @@
     var flatMouth = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.02), arcMat); flatMouth.position.set(0, -0.72, fz); bob.add(flatMouth);
     var brows = new THREE.Group(); brows.position.set(0, 0.42, fz); bob.add(brows);
     [-1, 1].forEach(function (sgn) { var b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.11, 0.02), arcMat); b.position.x = sgn * 0.6; b.rotation.z = -sgn * 0.08; brows.add(b); });
-    var cheekMat = new THREE.MeshBasicMaterial({ color: C('#A5B4FC'), transparent: true, opacity: 0.85 });
+    var cheekMat = new THREE.MeshBasicMaterial({ color: C('#F9A8D4'), transparent: true, opacity: 0.9 });   // 분홍 볼
     var cheeks = new THREE.Group(); bob.add(cheeks);
     [-1.05, 1.05].forEach(function (x) { var c = new THREE.Mesh(new THREE.CircleGeometry(0.15, 20), cheekMat); c.position.set(x, -0.62, fz); cheeks.add(c); });
 
-    var badge = new THREE.Group(); badge.position.set(2.05, 1.3, 0.9); bob.add(badge);
+    /* 동그란 팔(손) + 앞으로 나온 발 */
+    function arm(side) { var sh = new THREE.Group(); sh.position.set(side * 2.0, -0.55, 0.65); bob.add(sh); var hand = new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 24), BODYM); hand.position.y = -0.4; sh.add(hand); return sh; }
+    var armL = opts.arms === false ? null : arm(-1), armR = opts.arms === false ? null : arm(1);
+    var footM = mat('#5847D6');
+    [-0.85, 0.85].forEach(function (x) { var f = new THREE.Mesh(new THREE.SphereGeometry(0.55, 28, 20), footM); f.scale.set(1.05, 0.7, 1.2); f.position.set(x, -1.98, 0.75); bob.add(f); });
+    var badge = new THREE.Group(); badge.position.set(2.45, 1.9, 1.2); bob.add(badge);
     badge.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), mat('#F59E0B', { emissive: C('#F59E0B'), emissiveIntensity: 0.25 })));
     var ex1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.05), flat('#FFFFFF')); ex1.position.set(0, 0.06, 0.42);
     var ex2 = new THREE.Mesh(new THREE.CircleGeometry(0.055, 12), flat('#FFFFFF')); ex2.position.set(0, -0.17, 0.43); badge.add(ex1, ex2);
 
     var dots = new THREE.Group(); bob.add(dots);
-    [[1.95, 3.45, 0.1], [2.3, 3.75, 0.13], [2.7, 4.0, 0.16]].forEach(function (a) { var d = new THREE.Mesh(new THREE.SphereGeometry(a[2], 16, 12), mat('#6366F1')); d.position.set(a[0], a[1], 0.2); dots.add(d); });
+    [[2.0, 3.7, 0.1], [2.35, 4.0, 0.13], [2.75, 4.25, 0.16]].forEach(function (a) { var d = new THREE.Mesh(new THREE.SphereGeometry(a[2], 16, 12), mat('#6366F1')); d.position.set(a[0], a[1], 0.2); dots.add(d); });
 
     var waves = new THREE.Group(); waves.position.set(0, 0.4, -0.3); rootG.add(waves);
     [0, 1].forEach(function () { waves.add(new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.035, 8, 64), new THREE.MeshBasicMaterial({ color: C('#22D3EE'), transparent: true, opacity: 0, depthWrite: false }))); });
 
     var shMat = new THREE.MeshBasicMaterial({ color: C(dark ? '#000000' : '#312E81'), transparent: true, opacity: dark ? 0.35 : 0.16 });
     var shadow = new THREE.Mesh(new THREE.CircleGeometry(2.2, 48), shMat);
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = -2.25; rootG.add(shadow);
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = -2.4; rootG.add(shadow);
 
     function now0() { return (root.performance && root.performance.now) ? root.performance.now() : Date.now(); }
     var look = null, lookAt = 0, state = 'idle', t0 = now0(), blinkAt = -1e9, blinkNext = now0() + 2000, tapAt = -1e9, tapSoft = false, dragX = 0, dragY = 0, drag = null, alertStart = 0;
@@ -184,6 +187,16 @@
       var so = dark ? 0.35 : 0.16;
       shadow.scale.setScalar(1 - y * 0.25); shMat.opacity = so - y * 0.05;
 
+      if (armL) {   // 팔: 평상시 살짝 · 듣기/음성 손 들기 · 계산 중 턱 괴듯 · 완료 손 흔들기 1번(1.2초) · 새 소식 손 번쩍 · 확인 필요 차분히 모음 · 누름 두 팔 벌림
+        var al = -0.15 + Math.sin(IDL.ph * 0.7) * 0.05, ar = 0.15 - Math.sin(IDL.ph * 0.7 + 1) * 0.05;
+        if (state === 'listen' || state === 'voice') { ar = 2.3; al = -0.3; }
+        if (state === 'think') { ar = 2.6 + Math.sin(t * 2) * 0.05; al = -0.2; }
+        if (state === 'happy') { ar = st < 1.2 ? 2.5 + Math.sin(st * 12) * 0.35 : 0.3; al = -0.3; }
+        if (state === 'alert') { ar = ak > 0 ? 2.9 : 0.4; al = -0.2; }
+        if (serious) { al = 0.35; ar = -0.35; }
+        if (tap < 1.0 && !tapSoft) { al = -2.2; ar = 2.2; }
+        armL.rotation.z = lerp(armL.rotation.z, al, 0.18); armR.rotation.z = lerp(armR.rotation.z, ar, 0.18);
+      }
       if (opts.blink !== false && now > blinkNext) { blinkAt = now; blinkNext = now + 3000 + Math.random() * 4000 + (Math.random() < 0.25 ? -2700 : 0); }
       var bk = (now - blinkAt) / 1000; eyes.scale.y = bk < 0.14 ? Math.max(0.08, Math.abs(Math.cos(bk / 0.14 * Math.PI))) : 1;
       var px = IDL.gx, py = IDL.gy;
@@ -198,7 +211,7 @@
       lampMat.color.lerp(lc, 0.15); lampMat.emissive.lerp(lc, 0.15); lampLight.color.lerp(lc, 0.15);
       var pulse = 0.55; if (state === 'think') pulse = 0.55 + 0.5 * (0.5 + 0.5 * Math.sin(t * 7)); if (state === 'alert') pulse = ak > 0 ? 0.55 + 0.45 * Math.abs(Math.sin((now - alertStart) / 1600 * Math.PI * 2)) : 0.85;   // 2번 깜박 뒤 켜진 채로 멈춤
       lampMat.emissiveIntensity = pulse; lamp.scale.setScalar(state === 'think' ? 1 + 0.15 * Math.sin(t * 7) : 1);
-      dots.visible = state === 'think'; if (dots.visible) dots.children.forEach(function (d, i) { d.position.y = [3.45, 3.75, 4.0][i] + Math.max(0, Math.sin(t * 6 - i * 0.9)) * 0.15; });
+      dots.visible = state === 'think'; if (dots.visible) dots.children.forEach(function (d, i) { d.position.y = [3.7, 4.0, 4.25][i] + Math.max(0, Math.sin(t * 6 - i * 0.9)) * 0.15; });
       badge.visible = state === 'alert'; if (badge.visible) { var k1 = ak; badge.scale.setScalar(1 + 0.2 * Math.abs(Math.sin((now - alertStart) / 1600 * Math.PI * 2)) * k1); }
       waves.visible = state === 'voice';
       if (waves.visible) waves.children.forEach(function (w, i) { var p2 = ((t * 0.75 + i * 0.5) % 1); w.scale.setScalar(0.85 + p2 * 0.5); w.material.opacity = 0.65 * (1 - p2); });

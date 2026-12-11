@@ -16,12 +16,12 @@
   var doc = root.document;
   var me = doc && doc.currentScript && doc.currentScript.src;
   var BASE = me ? me.replace(/[^\/]*$/, '') : '';
-  var F = { three: 'vendor/three/three.min.js?v=r128', core: 'bot3d.js?v=1', v: 1 };
+  var F = { three: 'vendor/three/three.min.js?v=r128', core: 'bot3d.js?v=2', v: 2 };
   var STATES = ['idle', 'listen', 'voice', 'think', 'happy', 'alert', 'serious'];
   function img(st, dark) { if (STATES.indexOf(st) < 0) st = 'idle'; return BASE + 'bot3d/' + st + '-' + (dark ? 'dark' : 'light') + '.webp?v=' + F.v; }
   /* live: 실시간 3D(WebGL) 스위치 — 기본 꺼짐(대표 12/11 15:14: 성능 기준[첫 화면 +100ms 이내·첫 답 영향 0] 통과 확인 뒤에만 켬).
      꺼져 있으면 미리 그린 3D 정지 그림(상태 7종)만. 이 기기에서만 미리 켜 보기: localStorage jdj_bot3d = 'on' */
-  var CFG = { live: false, stillDelay: 0, delay: 1200, idleMax: 2500, loadMax: 5000, slowNav: 5000, hiddenMax: 60000, maxFps: 30, dpr: 2, dprLow: 1.5, typingRetry: 1500, zoom: 1.25, lookY: 0.55 };   // zoom·lookY = 정지 그림(tools/bot3d-still.js)과 같은 구도
+  var CFG = { live: false, stillDelay: 0, delay: 1200, idleMax: 2500, loadMax: 5000, slowNav: 5000, hiddenMax: 60000, maxFps: 30, dpr: 2, dprLow: 1.5, typingRetry: 1500, zoom: 1.1, lookY: 0.7 };   // zoom·lookY = 정지 그림(tools/bot3d-still.js)과 같은 구도
   var MK = 'jdj_bot_motion';
 
   function lsGet(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; } }

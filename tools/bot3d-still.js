@@ -1,6 +1,6 @@
 /* 내 비서 첫 화면 큰 비서 정지 그림 만들기(3D 원본에서 미리 그린 그림 — 실시간 3D 대신 기본으로 쓰는 것) — node tools/bot3d-still.js
    assets/bot3d.js(확정 3D 디자인)로 상태 7종(idle listen voice think happy alert serious) × 밝은/어두운 화면용 조명 → 투명 WebP 320px
-   assets/bot3d/<상태>-<light|dark>.webp. 구도(zoom 1.25·lookY 0.55)는 assets/bot3d-mount.js CFG 와 같게(실시간 3D 를 켜도 같은 자리·크기).
+   assets/bot3d/<상태>-<light|dark>.webp. 구도(zoom 1.1·lookY 0.7)는 assets/bot3d-mount.js CFG 와 같게(실시간 3D 를 켜도 같은 자리·크기).
    디자인을 바꾸면 이 파일을 다시 돌리고 assets/bot3d-mount.js 의 그림 번호(F.v)를 올려요. 홍보·SNS 용 큰 그림은 tools/bot3d-brand.js */
 'use strict';
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -18,7 +18,7 @@ const STATES = { idle: 1500, listen: 700, voice: 450, think: 800, happy: 350, al
   for (const dark of [false, true]) for (const st of Object.keys(STATES)) {
     const url = await p.evaluate(async ([dark, st, ms]) => {
       const h = document.getElementById('h'); h.innerHTML = '';
-      const bot = JDJ_BOT3D_CORE.make(h, { width: 640, height: 640, dark, keep: true, dpr: 1, blink: false, zoom: 1.25, lookY: 0.55 }); bot.stop();
+      const bot = JDJ_BOT3D_CORE.make(h, { width: 640, height: 640, dark, keep: true, dpr: 1, blink: false, zoom: 1.1, lookY: 0.7 }); bot.stop();
       const T = 100000; bot.setState(st, T);
       for (let t = T - 1500; t <= T + ms; t += 33) bot.drawAt(t);
       bot.drawAt(T + ms);
