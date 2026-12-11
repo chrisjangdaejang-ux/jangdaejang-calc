@@ -45,13 +45,15 @@
   const regionGroup = v => RG[v] || '';
 
   /* ---------- 허용 목록 ---------- */
-  const EV = {feature_use:6, interest_profile:15, chungyak_result:3, report_share:5, compare_use:3, ad_view:6, ad_click:10, share_click:10, share_visit:1, ask_use:8, nar_open:12, brief_cta:12}; // 이벤트별 페이지당 상한
+  const EV = {feature_use:6, interest_profile:15, chungyak_result:3, report_share:5, compare_use:3, ad_view:6, ad_click:10, share_click:10, share_visit:1, ask_use:8, nar_open:12, brief_cta:12, join_cta:20, ask_n:5};   // join_cta = 가치 순간 가입 권유(자리·보임/누름/닫기/완료) · ask_n = 이번 방문 질문 수(1·3·5·10번째에 한 번씩) // 이벤트별 페이지당 상한
   const FEATURES = ['buy','report','switch','redev','villa','chungyak','tax','compare','consult','premium','mine','bunyang','ad_apply','price_sheet','agent_chat','jeonse','ad_inquiry','jeonse_checklist','ask'];
   const SPOTS = ['report_top','report_rank','report_near','report_compare','report_leader','switch_top','switch_compare','switch_pick','bunyang_deal','premium','mine'];
-  const PAGES = ['home','buy','report','switch','villa','chungyak','tax','agent','calc','mine','bunyang','bunyang_apply','jeonse','ad','ask'];
+  const PAGES = ['home','buy','report','switch','villa','chungyak','tax','agent','calc','mine','bunyang','bunyang_apply','jeonse','ad','ask','assistant','solve','login','safety','refi','calendar'];   // assistant·solve = 내 비서·고민 해결(그동안 page 값이 버려지던 곳)
   const SHARE_TOOLS = ['chungyak','report','mine','switch','jeonse','checklist','tax','villa','ask','rank','home','page','brief_card'];   // home·page = 머리줄 '공유' 단추·첫 화면 소개 칸(assets/share-head.js)
   const P = {
-    feature:     v => FEATURES.includes(v),
+    feature:     v => FEATURES.includes(v) || /^[a-z][a-z0-9_]{1,30}$/.test(v),                      // 코드가 정한 기능 이름(영문 소문자)만 — 사람이 쓴 글은 못 지나감(길잡이·내 비서 guide_topic 등이 그동안 버려지던 것)
+    k:           v => /^[a-z][a-z0-9_]{0,30}$/.test(v),                                             // 기능 안 갈래(예: 내 비서 답 종류 refi·news_rate) — 영문 소문자 코드만
+    trig:        v => ['jeonse_alert','home','tax_cal','value_alert','chat_save','fav','compare'].includes(v),   // 가입 권유 자리(assets/join-nudge.js)
     page:        v => PAGES.includes(v),
     from:        v => PAGES.includes(v) || v === 'compare',
     sido:        v => SIDO_OK.has(v),
@@ -65,13 +67,13 @@
     tool:        v => SHARE_TOOLS.includes(v),                                                      // 공유한 결과 화면(assets/share.js)
     place:       v => ['top','mid','bottom','header','home_cta','card'].includes(v),               // 공유 단추 위치: 상단 아이콘·중간 카드·아래 단추·모든 화면 머리줄·첫 화면 소개 칸·중개사 손님 카드
     mode:        v => ['summary','detail'].includes(v),                                             // 공유 방식: 요약(개인 숫자 없음)·가족과 자세히(값 자체는 보내지 않음)
-    n:           v => Number.isInteger(v) && v >= 0 && v <= 10,
+    n:           v => Number.isInteger(v) && v >= 0 && v <= 10,                                     // ask_n: 1·3·5·10
     danji:       v => /^\d{5}\|[^|]{1,20}\|[^|]{1,60}$/.test(v),                                    // '단지 이름으로 물어보기'로 찾은 공개 단지(구코드|동|단지명)만 — 내 집·주소·금액은 보내지 않음
     spot:        v => SPOTS.includes(v),                                                            // 시세 흐름 보기 단추 위치
     slot:        v => ['bunyang','buy','switch','villa','chungyak','tax'].includes(v),              // 분양 광고 노출 위치
     line:        v => ['r1','r2','r3','price','watch','fit','all','trust','term','jr','jflow','hug','jw','jgu','jsup','jmig','jpol','zone','land','age','right','deal','yield','rate','dem','osup','score','cgt','loan','cost','top','cut','pick','past','time'].includes(v),                     // 분석 설명 '자세히 보기'를 연 줄 종류(assets/narrative.js) — 단지·금액 없음
     cta_at:      v => ['home_card','mine_res','buy_res','ta_done','watch_star','strip'].includes(v) || /^slot_[a-z][a-z_]{2,30}$/.test(v),   // 모닝 브리핑 권유 자리(assets/brief-cta.js · 광고 칸의 집예보 소식 slot_칸이름)
-    act:         v => ['view','click','close','sub'].includes(v),                                     // 권유: 보임·누름·닫기·체험 시작(구독 화면)
+    act:         v => ['view','click','close','sub','done'].includes(v),                               // done = 가입·로그인 완료(join_cta)                                     // 권유: 보임·누름·닫기·체험 시작(구독 화면)
     ad_kind:     v => ['아파트','오피스텔','도시형생활주택','민간임대','무순위·잔여세대','기타'].includes(v)
   };
   function clean(params){
@@ -90,6 +92,7 @@
       if (!EV[ev]) { if (window.JDJ_DEBUG) console.warn('[jdjStat] 허용되지 않은 이벤트', ev); return false; }
       const p = clean(Object.assign({page: PAGE}, params));
       if (Object.keys(p).length < 2) return false;               // 쓸 만한 값이 하나도 안 남으면 보내지 않음
+      const need = {join_cta:'trig', ask_n:'n'}[ev]; if (need && p[need] == null) return false;   // 꼭 있어야 하는 값이 버려졌으면 보내지 않음
       const key = ev + '|' + JSON.stringify(Object.keys(p).sort().map(k=>[k,p[k]]));
       if (sent.has(key) || (cnt[ev]||0) >= EV[ev]) return false;
       sent.add(key); cnt[ev] = (cnt[ev]||0) + 1;

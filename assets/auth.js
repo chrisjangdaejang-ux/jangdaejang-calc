@@ -71,6 +71,7 @@
     const st = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => ('0' + b.toString(16)).slice(-2)).join('');
     ss.set(STATE, st);
     track('login_start', { from: from || '' });
+    if (/^join_[a-z_]{2,20}$/.test(String(from || ''))) ss.set('jdj_join_from', from); else ss.del('jdj_join_from');   // 가입 권유 자리별 전환(assets/join-nudge.js)
     return loadSdk().then(K => {
       if (!K.isInitialized()) K.init(KEY);
       K.Auth.authorize({ redirectUri: redirectUri(), state: st, scope: 'profile_nickname' });
@@ -84,7 +85,9 @@
     return post({ action: 'kakaoLogin', code, redirectUri: redirectUri() }).then(j => {
       ls.set(LS, JSON.stringify({ s: j.s, nick: j.nick, exp: j.exp || '' }));
       ss.set(FIRST, '1');
-      track(j.isNew ? 'sign_up' : 'login', { method: 'kakao' });
+      const jf = ss.get('jdj_join_from') || ''; ss.del('jdj_join_from');
+      track(j.isNew ? 'sign_up' : 'login', Object.assign({ method: 'kakao' }, /^join_[a-z_]{2,20}$/.test(jf) ? { from: jf } : {}));
+      if (/^join_[a-z_]{2,20}$/.test(jf) && root.jdjStat) { try { root.jdjStat('join_cta', { trig: jf.slice(5), act: 'done' }); } catch (e) {} }
       emit();
       const back = ss.get(BACK) || JB.SITE; ss.del(BACK);
       return { nick: j.nick, isNew: j.isNew, back: back.indexOf(JB.SITE) === 0 && back.indexOf('//') !== 0 ? back : JB.SITE };
