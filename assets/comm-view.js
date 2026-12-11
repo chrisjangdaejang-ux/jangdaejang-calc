@@ -36,7 +36,7 @@
 .cm-row .v{font-size:17px;font-weight:900;word-break:keep-all;overflow-wrap:anywhere}
 .cm-row .d{font-size:13.5px;color:#4E5968;line-height:1.55;overflow-wrap:anywhere}
 .cm-row.no{background:#FAFAFB}
-.cm-row.no .v{font-size:15px;color:#8B95A1}
+.cm-row.no .v{font-size:15px;color:#6B7684}
 .cm-src{font-size:12.5px;color:#8B95A1;margin-top:2px}
 .cm-prep{border:1px dashed #D4D1F5;background:#F8FAFF;border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.7}
 .cm-prep b{color:#3730A3}

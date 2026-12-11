@@ -224,7 +224,10 @@
   const nrm = x => String(Math.round(+x * 100) / 100);
   function allowSet(sources) {
     const A = new Set(), add = x => { if (isFinite(+x)) A.add(nrm(x)); };
-    (sources || []).forEach(src => numsOf(typeof src === 'string' ? src : JSON.stringify(src)).forEach(t => {
+    /* 날짜 '2026.02.12'·'202602'(도구 결과 모양)는 연·월·일로 나눠 넣음 — 소수로 읽으면 '2월'의 2가 근거 없는 숫자로 빠져 '최고가 2026년 2월 12일 …' 문장이 통째로 지워지던 것(12/10 실제 AI 시험 '대상 전환 실패'·숫자) */
+    const dates = s => s.replace(/\b((?:19|20)\d\d)[.\-/]([01]?\d)(?:[.\-/]([0-3]?\d))?\b/g, (m, y, mo, d) => ` ${y} ${+mo}${d ? ' ' + (+d) : ''} `)
+      .replace(/"((?:19|20)\d\d)(0[1-9]|1[0-2])([0-3]\d)?"/g, (m, y, mo, d) => `"${m.slice(1, -1)}" ${y} ${+mo}${d ? ' ' + (+d) : ''}`);
+    (sources || []).forEach(src => numsOf(dates(typeof src === 'string' ? src : JSON.stringify(src))).forEach(t => {
       const x = +t; add(x); add(Math.round(x));
       if (Number.isInteger(x) && x >= 10000) { add(Math.floor(x / 10000)); add(x % 10000); add(Math.round(x / 1000) / 10); add(Math.round(x / 100) / 100); }   // 만 원 → 억
       if (Number.isInteger(x) && x >= 1e5) { const m = Math.round(x / 1e4); add(m); add(Math.floor(m / 1e4)); add(m % 1e4); add(Math.round(m / 1000) / 10); }   // 원 → 만 원 → 억
@@ -243,7 +246,10 @@
         return true;
       }).join(' ');
     });
-    return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), dropped };
+    let out = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    /* 앞 문장을 뺐으면 남은 첫 문장의 이음말('다만·또한·그리고…')을 떼어 글이 어색하게 시작하지 않게 */
+    if (dropped.length) out = out.replace(/^(\*\*)?(다만|또한|그리고|하지만|그래서|그러나|따라서|이때|이 경우)\s*,?\s*/, '$1');
+    return { text: out, dropped };
   }
 
   /* ---------- v14 흘려보내기 화면 글(숫자 검증 유지) ----------
@@ -348,7 +354,7 @@
       if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
       const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = toolDefs();
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
-      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || '')]);
+      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || '')]);   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
       const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume }).slice(0, 6000);
       let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;
@@ -372,7 +378,8 @@
           : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
         fix = null;
         const t0 = Date.now(), r = await srv(body, sv ? sv.round() : undefined); lat.srv.push(Date.now() - t0);
-        if (r && r.via) lat.via = r.via;
+        if (r && r.via) { lat.via = r.via; (lat.vias = lat.vias || []).push(r.via); }
+        if (r && r.wkWhy) lat.wkWhy = String(r.wkWhy).slice(0, 12);   // 새 서버에서 구글로 넘어간 이유(시험 기록)
         if (!r.ok) {
           if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; }
           /* 미리 계산을 붙인 첫 요청이 거절되면(모양·서버 차이) 붙이지 않은 보통 경로로 한 번 더 — 답이 안 나오는 일 없게 */
@@ -384,7 +391,10 @@
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
           const G = numGuard(r.text, srcs.concat(userTexts));
-          const raw = String(r.text || ''), heavy = G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
+          const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
+          /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
+          const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);
+          const heavy = leadLost || G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
           if (G.dropped.length && heavy && !fixed && round <= ROUNDS) {
             fixed = 1; if (sv) sv.reset(); dropped0 = G.dropped.slice(0, 6);
             const bad = []; G.dropped.forEach(d => (d.n || []).forEach(x => { if (bad.indexOf(x) < 0 && bad.length < 8) bad.push(String(x).replace(/[^\d.]/g, '').slice(0, 12)); }));

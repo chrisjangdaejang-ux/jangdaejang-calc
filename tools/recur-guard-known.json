@@ -1,0 +1,5 @@
+{
+ "note": "규칙 경로 내 비서 흔한 질문 중 아직 남은 문제(2026-12-10 Claude 출시 점검). 고치면 이 목록에서 지울 것 — tools/recur-guard-test.js 가 '고쳐진 것'을 알려 줌. 새로 생긴 문제는 여기에 넣지 말고 고칠 것. 2026-12-10 밤 Claude: 26개 모두 고침(assets/asst-generic.js — engine #286).",
+ "issue": "engine #286",
+ "items": []
+}

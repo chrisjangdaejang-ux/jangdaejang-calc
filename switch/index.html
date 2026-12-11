@@ -48,10 +48,10 @@
 <script src="../assets/loan-core.js?v=7"></script>
 <script src="../assets/rec-core.js?v=9"></script>
 <script src="../assets/mine-core.js?v=27"></script>
-<script src="../assets/price-sheet.js?v=29"></script>
+<script src="../assets/price-sheet.js?v=30"></script>
 <script src="switch-core.js?v=9"></script>
 <script src="../assets/step-wizard.js?v=2" defer></script>
-<script src="../assets/narrative.js?v=31"></script>
+<script src="../assets/narrative.js?v=32"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -778,7 +778,7 @@ function render(){
   const t = {sale, total:S.cgt, status};
   $('holdHint').textContent = `보유 ${R.holdY}년 (산 날부터 팔 날까지 만 연수) · 거주 ${Math.floor(R.residM/12)}년${R.residM%12?' '+(R.residM%12)+'개월':''}`;
   $('expHint').textContent = S.expAuto
-    ? `비워두면 산 날·산 가격 기준 취득세 ${(S.est.rate*100).toFixed(2).replace(/\.?0+$/,'')}%+교육세(${fmt(S.est.tax)}) + 그때 중개보수 상한(${fmt(S.est.broker)}${S.est.brokerUpTo?', 0.9% 협의 구간이라 최대치':''}) = ${fmt(S.exp)}원으로 추정해요. ${S.est.basis||''} · 중개보수 ${S.est.brokerEra||''}. 85㎡ 초과 농어촌특별세·법무사 비용·샷시 같은 자본적 지출은 빠져 있어 실제 영수증 금액을 넣으면 더 정확해요`
+    ? `비워두면 산 가격 기준 취득세 ${(S.est.rate*100).toFixed(2).replace(/\.?0+$/,'')}%+교육세(${fmt(S.est.tax)}) + 중개보수(${fmt(S.est.broker)}) = ${fmt(S.exp)}원으로 추정해요`
     : '= '+fmtW(S.exp);
 
   const v=$('verdict');
@@ -1465,8 +1465,8 @@ function renderVs(){
     ${row(`한 번에 나가는 비용 <small>양도세 ${fmt(S.cgt)} · 매도 중개 ${fmt(S.fee)} · 취득세 등 ${fmt(cd.tax)} · 매수 중개 ${fmt(cd.broker)} · 기타 ${fmt(L.etc)}</small>`, '0원', fmtW(cm.oneOff))}
     ${row(`매달 대출 상환 <small>${x?TYPE_NAME[rtype]+' ':''}${c2.rate}% · ${c2.term}년 원리금균등</small>`, cm.keepMonthly!=null?Math.round(cm.keepMonthly).toLocaleString()+'만원':'<small>STEP 1에 넣으면 표시</small>', Math.round(cm.newMonthly).toLocaleString()+'만원')}
     ${row('집값 1% 변동 시 순자산 변동', '±'+fmtW(cm.per1pctKeep), '±'+fmtW(cm.per1pctSw))}
-    ${row('미래가치 점수 <small>공공 자료 기반 상대 순위</small>', hf!=null?hf+'점':'<small>STEP 1에서 단지 선택</small>', nf!=null?nf+'점':'-')}
-    ${row('자료 기간(약 3년) 평당가 변동 <small>국토교통부 실거래, 과거 기록</small>', h3!=null?pct1(h3):'-', n3!=null?pct1(n3):'-')}
+    ${row('미래가치 점수 <small>공공 자료 기반 상대 순위</small>', hf!=null?hf+'점':'<small>STEP 1에서 단지 선택</small>', nf!=null?nf+'점':'<small>자료 없음</small>')}
+    ${row('자료 기간(약 3년) 평당가 변동 <small>국토교통부 실거래, 과거 기록</small>', h3!=null?pct1(h3):'<small>자료 없음</small>', n3!=null?pct1(n3):'<small>자료 없음</small>')}
     </tbody></table>
     <p class="recnote">두 집이 같은 비율로 움직인다고 가정한 계산 예시예요. 보유세(재산세·종부세)와 대출 금리 변동은 이 비교에 넣지 않았어요.</p>`;
 }

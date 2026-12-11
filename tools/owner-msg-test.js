@@ -50,8 +50,8 @@ ok('원고 굵게 3곳', (OM.html(cfg.text).match(/<b>/g) || []).length === 3 &&
 /* ⑥ 화면 연결 */
 const P = R('assistant/index.html');
 ok('화면이 owner-msg.js 를 불러옴', /<script src="\.\.\/assets\/owner-msg\.js\?v=\d+"><\/script>/.test(P));
-ok('미리 보기 기기에서만 자료를 받음', P.includes("var OMP = preview() ? J(SITE + 'assistant/owner-msg.json') : Promise.resolve(null);"));
-ok('오늘 기록 백업 키 하나 후 지움', P.includes('LSO.setItem(OMX.BAK') && P.includes('CHAT.clear();') && OM.BAK === 'jdj_asst_om_bak');
+ok('미리 보기 또는 서버 확인된 기기만 자료를 받음', P.includes('var OMR = omReceipt();') && P.includes('preview() || receipt.length'));
+ok('오늘 기록 백업, 원고 표시 시 기존 상담 유지', P.includes('LSO.setItem(OMX.BAK') && !P.slice(P.indexOf('function omApply('), P.indexOf('function anchorEl(')).includes('CHAT.clear()') && OM.BAK === 'jdj_asst_om_bak');
 ok('원고는 접지 않고 전체(더 보기 없음)', /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line/.test(P));
 ok('선택 단추는 누를 때만 질문', P.includes("closest('[data-omq]')") && P.includes('CHAT.send(String(oc[1]))'));
 ok('아침 묶음은 원고 아래 접힌 한 줄로만', P.includes('omFold(oa, oi); rows = [];') && P.includes("omm: 1, more:"));

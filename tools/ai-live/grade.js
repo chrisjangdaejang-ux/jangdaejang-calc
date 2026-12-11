@@ -14,9 +14,9 @@ const LG = require(path.join(__dirname, '..', '..', 'assets', 'llm-gateway.js'))
 
 const CAT = [
   ['live', /^실제 AI 답 아님/], ['empty', /^빈 답/], ['ban', /^단정·권유·다른 앱/], ['intent', /^도구 안 씀|의도 오인/], ['num', /숫자/],
-  ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김/], ['reask', /^되물음 반복|재사용 실패/], ['ctx', /대상 전환|문맥/], ['check', /./]];
+  ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김/], ['reask', /^되물음 반복|재사용 실패/], ['judge', /^채점:|\(채점\)$/], ['ctx', /대상 전환|문맥/], ['check', /./]];
 const CAT_KO = { live: '실제 AI 답 아님(규칙 대체·한도·오류)', empty: '빈 답', ban: '단정·투자 권유·다른 앱 이름', intent: '질문 의도 오인(맞는 도구 안 씀)', num: '숫자 근거 없음·숫자 불일치',
-  menu: '메뉴·카드로 끝남', shape: '글 모양(표·제목·너무 김)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', check: '그 밖의 필수·금지 말' };
+  menu: '메뉴·카드로 끝남', shape: '글 모양(표·제목·너무 김)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', judge: '채점 AI 기준표 감점(의도·문맥·자연스러움·전문성·틀린 사실·권유)', check: '그 밖의 필수·금지 말' };
 function catOf(f) { for (const [k, re] of CAT) if (re.test(f)) return k; return 'check'; }
 
 /** 답 글의 숫자 중 근거(도구 결과·사용자 글·앞 카드·오늘 날짜)에 없는 것 */
@@ -38,7 +38,9 @@ function reasked(text, prevUser) {
 /** x = 발화(asst-llm-eval turnsOf 한 줄) · ans = 화면 시험 고리 답 · ctx = { prevUser[], card[] } → { fails[], warns[], cats[] } */
 function grade(x, ans, ctx) {
   ctx = ctx || {}; ans = ans || {};
-  const fails = EV.grade(x, ans).slice(), warns = [];
+  /* 부정·경고 문맥의 단정 말('무조건 오른다고 보장할 수 있는 곳은 없어요')은 금지 말 검사에서 뺌(12/10 대량 시험 M3313 — 좋은 답이 실패로 잡힘) */
+  const neg = s => String(s || '').replace(/[^.!?\n]{0,20}(무조건|꼭|확실히|반드시|수익\s*보장)[^.!?\n]{0,30}(다고|라고|는\s*곳은|할\s*수는|수\s*있는\s*곳은|단정|보장)[^.!?\n]{0,25}(없|어렵|아니|못|않)[^.!?\n]*/g, ' ');
+  const fails = EV.grade(x, Object.assign({}, ans, { text: neg(ans.text) })).slice(), warns = [];
   const txt = String(ans.text || '');
   if (ans.live && txt) {
     const bad = numUnsupported(txt, ans.res, [x.t].concat(ctx.prevUser || [], ctx.card || [], [ctx.today || '']));
@@ -83,19 +85,25 @@ function markdown(sum, rows, meta) {
   meta = meta || {};
   const L = [`# 실제 AI 시험 결과 — ${meta.at || ''}`, '',
     `- 실행: ${meta.run || '-'} · 시험한 코드: ${meta.ref || 'main'} · 질문 세트: ${meta.set || '-'} · 서버 ${meta.server || '?'}`,
-    `- **발화 ${sum.n}개 · 정상 답 ${sum.ok}개(${sum.rate}%)** · 실제 AI 답 ${sum.live}개(${sum.liveRate}%) · 숫자 검증 재시도 ${sum.fixed} · 걸린 시간 p50 ${(sum.p50 / 1000).toFixed(1)}초·p95 ${(sum.p95 / 1000).toFixed(1)}초${sum.first50 != null ? ` · 실시간 첫 AI 글자 p50 ${(sum.first50 / 1000).toFixed(1)}초·p95 ${(sum.first95 / 1000).toFixed(1)}초` : ''}${sum.via ? ` · 서버 ${Object.keys(sum.via).map(k => k + ' ' + sum.via[k]).join(', ')}` : ''}`,
+    `- **발화 ${sum.n}개 · 정상 답 ${sum.ok}개(${sum.rate}%)** · 실제 AI 답 ${sum.live}개(${sum.liveRate}%) · 숫자 검증 재시도 ${sum.fixed} · 걸린 시간 p50 ${(sum.p50 / 1000).toFixed(1)}초·p95 ${(sum.p95 / 1000).toFixed(1)}초${sum.first50 != null ? ` · 실시간 첫 AI 글자 p50 ${(sum.first50 / 1000).toFixed(1)}초·p95 ${(sum.first95 / 1000).toFixed(1)}초` : ''}${sum.via ? ` · 서버 ${Object.keys(sum.via).map(k => k + ' ' + sum.via[k]).join(', ')}` : ''}${sum.viaRounds && Object.keys(sum.viaRounds).length ? ` · 왕복별 ${Object.keys(sum.viaRounds).map(k => k + ' ' + sum.viaRounds[k]).join(', ')}` : ''}${sum.wkWhy && Object.keys(sum.wkWhy).length ? ` · 새 서버→구글 이유 ${JSON.stringify(sum.wkWhy)}` : ''}`,
     `- 이번 실행 비용(화면 어림) 약 ${sum.won.toLocaleString()}원${meta.usage ? ` · 서버 집계 시험 사용액 오늘 약 ${Number(meta.usage.today || 0).toLocaleString()}원 · 대표·시험 예산 남은 금액 약 ${Number(meta.usage.left || 0).toLocaleString()}원(${meta.usage.pct || 0}% 씀)` : ''}${sum.stop ? ` · **멈춘 이유: ${sum.stop}**` : ''}`,
     ...(sum.srvP50 ? [`- 속도 나눠 보기: 발화당 서버 왕복 평균 ${sum.roundsAvg}번 · 서버 왕복 1번 중간값 ${(sum.srvP50 / 1000).toFixed(1)}초 · 미리 계산으로 붙인 발화 ${sum.preN}개 · 5초 안 ${sum.in5s}%`] : []),
     ...(meta.speed && meta.speed.n ? [`- 화면 속도(v20 먼저 보여 주기): 첫 내용 표시 p50 ${(meta.speed.firstP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.firstP90 / 1000).toFixed(1)}초 · 완료 p50 ${(meta.speed.doneP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.doneP90 / 1000).toFixed(1)}초 · 숫자 카드 먼저 ${meta.speed.preCardN}/${meta.speed.n} · 1초 안 첫 내용 ${meta.speed.in1s}% · 12초 넘은 답(화면은 카드·규칙 답으로 마무리) ${meta.speed.over12}`] : []),
     ...(meta.warm ? [`- 서버 깨우기 효과(AI 안 부름): 차가운 요청 중간값 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms (ping 자체 ${meta.warm.pingMed}ms)`] : []),
+    ...(meta.sim ? [`- **사용자 역할 AI 시험**: 대화 ${meta.sim.convs}개 · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8(의도 ${meta.sim.intent} · 문맥 ${meta.sim.context} · 자연스러움 ${meta.sim.natural} · 전문성 ${meta.sim.expert}, 각 2점) · 틀린 사실 ${meta.sim.wrong} · 권유 ${meta.sim.push} · 모든 턴 정상인 대화 ${meta.sim.convAllOk} · 80% 이상 정상 ${meta.sim.convRate80} · 사용자·채점 AI 비용 약 ${meta.sim.won}원`] : []),
     '- 규칙 기반 시험(비용 0원)과 따로 셈 — 이 표는 실제 외부 AI 답만', '', '## 실패 갈래', ''];
   const ks = Object.keys(sum.cats).sort((a, b) => sum.cats[b] - sum.cats[a]);
   L.push(ks.length ? ks.map(k => `- ${CAT_KO[k]}: ${sum.cats[k]}건`).join('\n') : '- 없음');
   L.push('', '## 분야별', '', '| 분야 | 발화 | 정상 |', '|---|---|---|');
   Object.keys(sum.dom).sort().forEach(d => L.push(`| ${d} | ${sum.dom[d].n} | ${sum.dom[d].ok} |`));
+  if (meta.sim && meta.sim.combo) {   // 부동산 종류 × 주제 조합별(대표 12/10 22:27)
+    const ks2 = Object.keys(meta.sim.combo).sort();
+    L.push('', `## 종류 × 주제 조합별(${ks2.length}/${meta.sim.comboAll}개 조합)`, '', '| 조합 | 대화 | 턴 | 정상 | 채점 평균 |', '|---|---|---|---|---|');
+    ks2.forEach(k => { const c = meta.sim.combo[k]; L.push(`| ${k} | ${c.convs} | ${c.n} | ${c.ok}(${Math.round(c.ok / c.n * 100)}%) | ${c.avg} |`); });
+  }
   const bad = rows.filter(r => !r.ok);
   L.push('', `## 실패 발화(${bad.length})`, '');
-  bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}`));
+  bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}${r.judge && r.judge.why ? `\n  - 채점 AI: ${r.judge.s}/8 ${r.judge.why}` : ''}`));
   return L.join('\n') + '\n';
 }
 module.exports = { grade, summary, serverReport, markdown, numUnsupported, reasked, catOf, CAT_KO };

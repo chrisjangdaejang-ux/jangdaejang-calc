@@ -599,7 +599,7 @@
 .jhv-rd .x{font-size:11.5px;color:#8B95A1;margin-top:1px}
 .jhv-rd .d.e{font-size:14px;color:#4E5968;white-space:normal;margin:0}
 .jps-jrc{border:1px solid #F3D19C;background:#FFF8EC;border-radius:14px;padding:10px 14px;margin:10px 0;font-size:14px;line-height:1.6;color:#3E4754}
-.jps-jrc b{display:block;color:#8A5A00;font-size:15px}.jps-jrc b small{font-weight:500;color:#8B95A1;font-size:12.5px}
+.jps-jrc b{display:block;color:#8A5A00;font-size:15px}.jps-jrc b small{font-weight:500;color:#6B7684;font-size:12.5px}
 .jps-jrc p{margin:4px 0 6px}
 .jps-jrc a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#4338CA;text-decoration:none}
 .jps-jrc.jrm{border-color:#D5DCE6;background:#F7F9FC}.jps-jrc.jrm b{color:#3E4754}
@@ -715,7 +715,7 @@
   function body(u, ix, q, g) {
     const isPrice = !!(g && g.price);
     const m = M(), months = ix.months, sm = m.bandSummary(u, months), last = m.lastDeal(u, months), few = m.isFew(u);
-    const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '-';
+    const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
     let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.at ? m.ymLabel(sm.at) + ' 기준 (3개월 중간값)' : '';
     if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.ymLabel(last.at)} · 최근 3년 ${u[5]}건`; }
     else if (!sm.price && last) { k = '마지막 실거래'; v = m.won(last.price); d = `${m.ymLabel(last.at)} · 그 뒤 거래 없음`; }

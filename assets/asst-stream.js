@@ -8,7 +8,10 @@
    브라우저 window.JDJ_ASTREAM · node require(시험 tools/cf-worker-test.js) */
 (function (root) {
   'use strict';
-  const FIRST_MS = 9000, TOTAL_MS = 70000, BREAK_N = 2, BREAK_MS = 5 * 60e3;
+  /* FIRST_MS: 새 서버가 응답을 시작(헤더·meta)할 때까지. 처음 보는 시험 코드·베타 링크는 새 서버가 구글 서버에 한 번 물어 확인(최대 12초)해서 연결 확인(llmStatus)은 STATUS_MS 까지.
+     meta 를 받으면 첫 글 시간 제한은 끝 — 도구를 고르는 왕복(글 조각 없이 끝남)·생각이 긴 답도 새 서버가 OpenAI 시간 제한(첫 응답 20초·전체 60초)을 직접 지켜 done 으로 알려 줘요
+     (12/11 원인: 글 조각이 9초 안에 안 오면 abort → 'timeout' → 구글 서버로 전환 + 2번이면 5분 차단 — 도구 왕복이 많은 상담은 거의 늘 전환) */
+  const FIRST_MS = 9000, STATUS_MS = 15000, TOTAL_MS = 70000, BREAK_N = 2, BREAK_MS = 5 * 60e3;
   /* 새 서버 탓으로 볼 실패 → 구글 서버로 다시. 그 밖(code·nocode·consent·budget·day·dev·betacap·slow·testday·pubcap·long·bad)은 결과 그대로 */
   const RETRY = { fail: 1, net: 1, timeout: 1, server: 1, busy: 1, gone: 1, origin: 1, notfound: 1, nokey: 1, wk: 1 };
 
@@ -33,7 +36,7 @@
 
     async function viaWorker(body, h) {
       const ac = typeof AbortController === 'function' ? new AbortController() : null;
-      let tFirst = setTimeout(() => ac && ac.abort(), FIRST_MS);
+      let tFirst = setTimeout(() => ac && ac.abort(), body && body.action === 'llmStatus' ? STATUS_MS : FIRST_MS);
       const tAll = setTimeout(() => ac && ac.abort(), TOTAL_MS);
       try {
         const res = await F(String(o.url()).replace(/\/+$/, '') + '/chat', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ac ? ac.signal : undefined });
@@ -48,7 +51,7 @@
           buf += dec.decode(x.value, { stream: true });
           const p = parseSSE(buf); buf = p.rest;
           for (const e of p.evs) {
-            if (e.ev === 'meta') { if (h.onMeta) h.onMeta(e.data); }
+            if (e.ev === 'meta') { clearTimeout(tFirst); if (h.onMeta) h.onMeta(e.data); }
             else if (e.ev === 'lead') { clearTimeout(tFirst); if (h.onLead) h.onLead(e.data.t || []); }
             else if (e.ev === 'd') { clearTimeout(tFirst); if (h.onDelta) h.onDelta(String(e.data.t || '')); }
             else if (e.ev === 'done') done = e.data;
@@ -80,7 +83,7 @@
     }
     return { post, state: st, wkOn };
   }
-  const API = { create, parseSSE, RETRY, FIRST_MS, BREAK_MS };
+  const API = { create, parseSSE, RETRY, FIRST_MS, STATUS_MS, BREAK_MS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ASTREAM = API;
 })(typeof window !== 'undefined' ? window : globalThis);
