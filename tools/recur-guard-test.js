@@ -29,7 +29,8 @@ const MAP = [
   ['같은 질문 재질문', ['asst-house-in-test.js', 'assistant-context-test.js'], []],
   ['약관·화면·서버 불일치', ['products-test.js', 'kcp-cardreview-test.js', 'paid-lock-test.js'], []],
   ['다른 부동산 앱 이름 노출', ['rival-name-test.js'], ['rival']],
-  ['겹침·가독성·다크 모드·깨진 링크', [], ['overlap', 'tiny-font', 'contrast', 'dark', 'link', 'console']]
+  ['겹침·가독성(대비 4.5:1)·다크 모드·깨진 링크', [], ['overlap', 'tiny-font', 'contrast', 'dark', 'link', 'console']],
+  ['미래가치 점수·순위가 1차 공개 화면에 다시 나옴(대표 12/10 #60)', ['fv-gate-test.js'], ['fv-hidden']]
 ];
 const sweep = fs.readFileSync(path.join(ROOT, 'tools/e2e/sweep.js'), 'utf8'), ci = fs.readFileSync(path.join(ROOT, 'tools/e2e/ci.js'), 'utf8');
 for (const [kind, tests, types] of MAP) {

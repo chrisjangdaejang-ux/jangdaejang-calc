@@ -177,7 +177,7 @@ check('소개 글: 연수 계산 문구 없음', /년간 공공 통계|\$\{yrs\}
   check('상황 단추: 상가·건물(mine/?t=c) 포함·전체 기능 마지막', [/href="mine\/\?t=c" data-track="home_to_comm">[\s\S]*?상가·건물<\/a>/.test(sit), sitA[sitA.length - 1]], [true, 'data-track="home_to_all"'], '');
   const cols = +((html.match(/\.sit\{display:grid;grid-template-columns:repeat\((\d+),/) || [])[1] || 0);
   const sitGrid = sitA.length - (sit.match(/<a class="sit-(all|v)"/g) || []).length;   // 전체 기능·미래가치를 한 줄 전체 너비(sit-all·sit-v)로 빼면 칸 수에서 뺌(토지 출시 — tools/land-launch.js, 미래가치 첫 줄 — 대표 12/7 18:35)
-  check('상황 단추: 미래가치가 맨 위 한 줄 전체(value/)', /^<nav class="sit" id="sit"[^>]*>\s*<a class="sit-v" href="value\/" data-track="home_to_value">[\s\S]*?미래가치<\/b>/.test(sit) && /\.sit>a\.sit-v\{grid-column:1\/-1/.test(html), true, '');
+  check('상황 단추: 미래가치가 맨 위 한 줄 전체(value/) — 1차 공개 보류 중에는 data-fv 로 숨김(engine #60)', /^<nav class="sit" id="sit"[^>]*>\s*<a class="sit-v" href="value\/" data-track="home_to_value" data-fv>[\s\S]*?미래가치<\/b>/.test(sit) && /\.sit>a\.sit-v\{grid-column:1\/-1/.test(html), true, '');
   /* 대표 지시 2026-12-03(#49): 길잡이를 켜도·미리 보기여도 원래 분야 바로 가기는 항상 보이고, 같은 단추가 두 벌 생기지 않음 */
   const gjs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
   check('분야 바로 가기: 길잡이 켜짐(g-on)에도 숨기지 않음', /\.g-on[^{}]*\.sit[^{}]*\{[^}]*display:none/.test(html), false, '');

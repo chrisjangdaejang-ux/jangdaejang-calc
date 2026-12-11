@@ -37,7 +37,7 @@
 .vl-lg i.r{background:#0E7A4F;height:2px}
 .vl-lg i.g{background:repeating-linear-gradient(90deg,#8B95A1 0 5px,transparent 5px 8px)}
 .vl-lg i.gap{background:repeating-linear-gradient(90deg,#4338CA 0 3px,transparent 3px 7px);opacity:.55}
-.vl-fill{font-size:13.5px;color:#6B7684;margin:8px 0 0}
+.vl-fill{font-size:13.5px;color:#5F6B7A;margin:8px 0 0}
 .vl-jr{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px}
 .vl-jr .t{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
 .vl-jr .t .k{font-size:14px;font-weight:700;color:#4E5968}

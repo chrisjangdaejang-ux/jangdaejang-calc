@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<script src="../assets/fv-gate.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
@@ -15,14 +16,14 @@
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=4" defer></script>
 <script src="../assets/biz.js?v=4" defer></script>
-<title>집예보 주간 순위 — 구별 아파트 시세 변동·미래가치 순위</title>
+<title>집예보 주간 순위 — 구별 아파트 시세 변동 순위</title>
 <meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/rank/">
-<meta name="description" content="시·도별로 시·군·구 아파트 평당가가 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지, 앞으로 2년 지역 흐름 점수로 본 구별 미래가치 순위를 한눈에 보세요.">
+<meta name="description" content="시·도별로 시·군·구 아파트 평당가가 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지, 상승·하락 순위를 한눈에 보세요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
-<meta property="og:title" content="집예보 주간 순위 — 구별 시세 변동·미래가치 순위">
-<meta property="og:description" content="우리 구 아파트 평당가는 몇 위일까? 상승·하락 순위와 구별 미래가치 순위를 한눈에.">
+<meta property="og:title" content="집예보 주간 순위 — 구별 시세 변동 순위">
+<meta property="og:description" content="우리 구 아파트 평당가는 몇 위일까? 상승·하락 순위를 한눈에.">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/rank/">
 <meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/default.png">
 <meta property="og:locale" content="ko_KR">
@@ -35,7 +36,7 @@
 <script src="../assets/narrative.js?v=32"></script>
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/temp-core.js?v=1"></script>
-<script src="../assets/temp-view.js?v=3"></script>
+<script src="../assets/temp-view.js?v=4"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
@@ -106,12 +107,12 @@ h1{font-size:clamp(26px,6vw,36px);margin:6px 0 8px}
 <main class="wrap">
   <span class="tag">주간 순위</span>
   <h1>우리 구, 지금 몇 위일까요?</h1>
-  <p class="lead">같은 시·도 안에서 시·군·구 아파트 평당가가 얼마나 올랐는지, 앞으로 2년 지역 흐름은 몇 위인지 순위로 보여 드려요. 순위 줄을 누르면 지도에서 그 구를 볼 수 있어요.</p>
+  <p class="lead">같은 시·도 안에서 시·군·구 아파트 평당가가 얼마나 올랐는지<span data-fv>, 앞으로 2년 지역 흐름은 몇 위인지</span> 순위로 보여 드려요. 순위 줄을 누르면 지도에서 그 구를 볼 수 있어요.</p>
 
   <div class="jas jas-top" data-ad-slot="rank_top" data-ad-cat="rank" data-ad-top></div>
-  <div class="tabs" role="tablist" aria-label="순위 종류">
+  <div class="tabs" role="tablist" aria-label="순위 종류" data-fv>
     <button type="button" role="tab" id="tb-price" data-t="price" aria-controls="pane">구별 시세</button>
-    <button type="button" role="tab" id="tb-fv" data-t="fv" aria-controls="pane">미래가치 순위</button>
+    <button type="button" role="tab" id="tb-fv" data-t="fv" data-fv aria-controls="pane">미래가치 순위</button>
     <button type="button" role="tab" id="tb-move" data-t="move" aria-controls="pane" hidden>점수 많이 바뀐 단지</button>
   </div>
   <div class="ctl" id="ctl"></div>
@@ -133,7 +134,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const J = u => fetch(u, {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
 const Q = new URLSearchParams(location.search);
-const S = { t: ['price','fv','move'].includes(Q.get('t')) ? Q.get('t') : 'price', sd: Q.get('sd') || 's00',
+const FVON = window.JDJ_FV_ON === true;   /* 미래가치 순위 1차 공개 보류(assets/fv-gate.js · engine #60) — 꺼져 있으면 ?t=fv 도 시세 순위로 */
+const S = { t: ['price'].concat(FVON ? ['fv', 'move'] : []).includes(Q.get('t')) ? Q.get('t') : 'price', sd: Q.get('sd') || 's00',
   k: R.PERIODS.includes(+Q.get('k')) ? +Q.get('k') : 1, dir: Q.get('dir') === 'down' ? 'down' : 'up', all: false,
   v: Q.get('v') === 'apt' ? 'apt' : 'gu', g: Q.get('g') || 'all' };
 const KL = { 1: '1개월', 3: '3개월', 6: '6개월', 12: '1년' };
@@ -176,12 +178,12 @@ $('ctl').addEventListener('click', e => {
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b || b.dataset.t === S.t) return; S.t = b.dataset.t; S.all = false; go('tab'); });
 document.querySelector('.tabs').addEventListener('keydown', e => {
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-  const T = ['price', 'fv'].concat(moveOk() ? ['move'] : []), i = (T.indexOf(S.t) + (e.key === 'ArrowRight' ? 1 : T.length - 1)) % T.length;
+  const T = ['price'].concat(FVON ? ['fv'] : [], moveOk() ? ['move'] : []), i = (T.indexOf(S.t) + (e.key === 'ArrowRight' ? 1 : T.length - 1)) % T.length;
   S.t = T[i]; go('tab'); $('tb-' + S.t).focus();
 });
 
 /* '점수 많이 바뀐 단지' 탭: 비교할 두 달치 자료(rank.json)가 이 시·도에 생길 때까지 탭 자체를 숨김 — 자료가 생기면 자동으로 보여요(2026-11-26 결정) */
-function moveOk(){ return !!(RK && R.moves(RK, S.sd)); }
+function moveOk(){ return FVON && !!(RK && R.moves(RK, S.sd)); }   /* '점수 많이 바뀐 단지'도 미래가치 순위 변동 — 1차 공개 보류(engine #60) */
 function syncMove(){ const t = $('tb-move'); if (t) t.hidden = !moveOk(); if (S.t === 'move' && RK !== undefined && !moveOk()) S.t = 'price'; }
 /* 종합 점수는 비공개(#60, 대표 결정 2026-11-30)라 데이터 쪽에서 rank.json 을 만들지 않아요 → 없는 파일을 매번 불러 콘솔 404 가 나던 것(engine #79)을 막으려고 RANK_MOVES 가 켜질 때만 불러요. 켜는 것은 공개 재검증 뒤 대표 승인. */
 const RANK_MOVES = false;

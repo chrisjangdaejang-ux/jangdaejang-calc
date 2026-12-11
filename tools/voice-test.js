@@ -57,7 +57,7 @@ t(/JDJ_VOICE\.attach\(\{ form: el\.querySelector\('form'\), input: inp, from: 'c
 t(/JDJ_VOICE\.attach\(\{ form: f, input: q, from/.test(a), '단지 찾기 칸 연결');
 for (const f of ['index.html', 'mine/index.html', 'solve/index.html']) {
   const h = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const iv = h.indexOf('voice.js?v=8'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
+  const iv = h.indexOf('voice.js?v=9'), ic = h.indexOf('config.js?v='), ia = Math.min(...['ask.js?v=', 'guide.js?v='].map(k => h.indexOf(k)).filter(i => i >= 0));
   t(iv > ic && iv < ia, f + ': voice.js 는 config 다음, ask/guide 앞');
 }
 t(/if \(tok !== REQ \|\| doc\.hidden \|\| mode\(\) !== 'both'/.test(src) && /speakFor\(my, say\)/.test(src) && /if \(doc\.hidden\) \{ REQ\+\+; stop\(\)/.test(src), '화면 숨긴 뒤·새 요청 뒤 끝난 답은 읽지 않음(모든 읽기 경로 공통)');

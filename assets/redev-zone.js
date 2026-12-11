@@ -161,7 +161,7 @@
     var h = [];
     // ① 머리
     h.push('<nav class="bc" aria-label="위치"><a href="' + JB.SITE + 'villa/zone/">구역 지도</a> › <a href="' + JB.SITE + 'villa/z/">구역 목록</a> › <span>' + esc(z.n) + '</span></nav>');
-    h.push('<section class="zhead"><div class="zbadges"><span class="tb" style="background:' + (R.COLOR[z.t] || '#4E5968') + '">' + esc(tn) + '</span>' + (z.sh ? '<span class="tb sh">신속통합기획</span>' : '') + (z.small ? '<span class="tb sh">소규모 정비</span>' : '') + '</div>' +
+    h.push('<section class="zhead"><div class="zbadges"><span class="tb" style="background:' + ((R.TAGCOLOR || R.COLOR)[z.t] || '#4E5968') + '">' + esc(tn) + '</span>' + (z.sh ? '<span class="tb sh">신속통합기획</span>' : '') + (z.small ? '<span class="tb sh">소규모 정비</span>' : '') + '</div>' +
       '<h1 class="zh1">' + esc(z.n) + '</h1><p class="zloc">' + esc([z.sido, z.gn].filter(Boolean).join(' ')) + (z.addr && z.addr.v ? ' · ' + esc(z.addr.v) : '') + '</p>' +
       (lv && lv <= 10 && !z.small ? '<div class="lvbar" aria-hidden="true">' + Array.from({ length: 10 }, function (_, i) { return '<i class="' + (i < lv ? 'on' : '') + '"></i>'; }).join('') + '</div>' : '') +
       '<p class="zstg">지금 단계: <b>' + esc((z.st && z.st.nm) || (lv ? R.STAGES[lv] : '') || '확인 필요') + '</b>' + (lv && lv <= 10 && !z.small ? ' <small>(10단계 중 ' + lv + '단계)</small>' : '') + '</p>' +

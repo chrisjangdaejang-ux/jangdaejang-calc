@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<script src="assets/fv-gate.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
@@ -42,23 +43,23 @@
 <script src="assets/config.js?v=24"></script>
 <script>/* 새 홈 미리 보기(engine #49·docs/collab/40-home-simplify.md): assets/config.js HOME2_ENABLED 가 true 이거나 이 기기 미리 보기(주소 끝 ?preview=home2, 끄기 ?preview=off)일 때만 새 홈(assets/home2.js)을 실어요. 아니면 지금 홈 그대로 */
 (function(){var S=window.JDJ_SITE||{},q=location.search,on=S.HOME2_ENABLED===true;try{if(/[?&]preview=home2(&|$)/.test(q))localStorage.setItem('jdj_home2_preview','1');if(/[?&]preview=off(&|$)/.test(q))localStorage.removeItem('jdj_home2_preview');on=on||localStorage.getItem('jdj_home2_preview')==='1';}catch(e){}
-if(!on)return;document.documentElement.classList.add('home2');document.write('<link rel="stylesheet" href="assets/home2.css?v=1"><script src="assets/assistant-core.js?v=21" defer><\/script><script src="assets/temp-core.js?v=1" defer><\/script><script src="assets/home2.js?v=2" defer><\/script>');})();</script>
+if(!on)return;document.documentElement.classList.add('home2');document.write('<link rel="stylesheet" href="assets/home2.css?v=2"><script src="assets/assistant-core.js?v=21" defer><\/script><script src="assets/temp-core.js?v=1" defer><\/script><script src="assets/home2.js?v=2" defer><\/script>');})();</script>
 <script>/* 홈 화면 아이콘 길게 누르기 바로가기 첫 칸(manifest.webmanifest shortcuts — ./?go=asst): 비서가 켜졌거나(ASSISTANT_ENABLED) 이 기기 미리 보기면 비서 대화창으로, 아니면 집예보 상담 대화(길잡이)로 바로 */
 (function(){if(!/[?&]go=asst(&|$)/.test(location.search))return;var S=window.JDJ_SITE||{},on=S.ASSISTANT_ENABLED===true;try{on=on||localStorage.getItem('jdj_assistant_preview')==='1';}catch(e){}location.replace(on?'assistant/?src=pwa-sc':'solve/?chat=1&src=pwa-sc');})();</script>
-<script src="assets/voice.js?v=8"></script>
+<script src="assets/voice.js?v=9"></script>
 <script src="assets/auth.js?v=12"></script>
 <script src="assets/sale-status.js?v=1" defer></script>
 <script src="assets/area-watch.js?v=9" defer></script>
 <script src="assets/mine-core.js?v=27" defer></script>
 <script src="assets/map-core.js?v=8" defer></script>
 <script src="assets/ask-core.js?v=17" defer></script>
-<script src="assets/ask.js?v=17" defer></script>
+<script src="assets/ask.js?v=19" defer></script>
 <script src="assets/check-core.js?v=1" defer></script>
 <script src="assets/guide-core.js?v=55" defer></script>
-<script src="assets/guide.js?v=94" defer></script>
+<script src="assets/guide.js?v=95" defer></script>
 <script src="assets/rank-core.js?v=10" defer></script>
 <script src="assets/home-core.js?v=6" defer></script>
-<script src="assets/fc-soon.js?v=4" defer></script>
+<script src="assets/fc-soon.js?v=5" defer></script>
 <script src="assets/factors-core.js?v=1" defer></script>
 <script src="assets/brief-core.js?v=12" defer></script>
 <script src="assets/today-core.js?v=1" defer></script>
@@ -319,7 +320,7 @@ body.lay-home .sit>a:hover,body.lay-home .sit>a.swpick-on{background:var(--blue-
 .srow:last-child{border-bottom:0}
 .srow .ic{display:none}
 .srow .tx{flex:1;min-width:0}.srow b{display:block;font-size:16px;line-height:1.4}.srow small{display:block;font-size:14px;color:var(--sub2);line-height:1.45}
-.srow .go{flex:none;color:#8B95A1;font-size:20px}.srow:hover b{color:var(--blue)}
+.srow .go{flex:none;color:#5F6B7A;font-size:20px}.srow:hover b{color:var(--blue)}
 .hcalc{margin:36px 0 0}
 .hcalc .hero{padding-top:0}
 .hero h2.h1{margin:0;font-size:24px;font-weight:900;letter-spacing:-.6px;line-height:1.35}
@@ -346,7 +347,7 @@ body.lay-home .sit>a:hover,body.lay-home .sit>a.swpick-on{background:var(--blue-
     <section class="askwrap" id="askBox" aria-label="단지·기능 찾기"></section>
     <p class="ckq" id="ckq"><a href="check/" data-track="home_to_check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><circle cx="17.5" cy="16.5" r="3"/><path d="m20 19 2 2"/></svg>매물 가격 확인</a><button type="button" class="ckgo" id="ckGo" hidden>이 매물 평가하기</button><small id="ckGoN" hidden>붙여 넣은 글은 이 기기에서만 읽어요</small></p>
     <nav class="sit" id="sit" aria-label="상황별로 시작하기">
-    <a class="sit-v" href="value/" data-track="home_to_value"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/></svg></span><b>미래가치</b><small>단지별 앞날 점수와 근거</small><span class="go" aria-hidden="true">›</span></a>
+    <a class="sit-v" href="value/" data-track="home_to_value" data-fv><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/></svg></span><b>미래가치</b><small>단지별 앞날 점수와 근거</small><span class="go" aria-hidden="true">›</span></a>
     <a href="buy/" data-track="home_to_buy"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 12.5v4M10 14.5h4"/></svg></span>집 사려고요</a>
     <a href="switch/" data-track="home_to_switch"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></span>이사 갈 집</a>
     <a href="jeonse/" data-track="home_to_jeonse"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2.5"/></svg></span>전세·월세</a>
@@ -410,9 +411,9 @@ body.lay-home .sit>a:hover,body.lay-home .sit>a.swpick-on{background:var(--blue-
     <div class="svc-hd"><h2 id="svcT">상황별로 찾기</h2><a href="all/" data-track="home_svc_all">전체 기능 보기 ›</a></div>
     <div class="svc-g">
     <div class="sg"><h3><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>시세·지도</h3>
-      <a class="srow" href="mine/" data-track="home_to_mine"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span><span class="tx"><b>내 집 시세 &amp; 미래가치</b><small>실거래 시세부터 보유 기간별 전망까지</small></span><span class="go" aria-hidden="true">›</span></a>
-      <a class="srow" href="map/" data-track="home_to_map"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span><span class="tx"><b>지도로 단지 찾기</b><small>단지 시세·미래가치 점수·전세가율을 지도에서</small></span><span class="go" aria-hidden="true">›</span></a>
-      <a class="srow" href="rank/" data-track="home_to_rank"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M9 20V8h6v12"/><path d="M3 20v-7h6M15 11h6v9"/></svg></span><span class="tx"><b>우리 구는 몇 위?</b><small>구별 시세 상승·하락 순위와 미래가치 순위</small></span><span class="go" aria-hidden="true">›</span></a>
+      <a class="srow" href="mine/" data-track="home_to_mine"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span><span class="tx"><b>내 집 시세<span data-fv> &amp; 미래가치</span></b><small>실거래 시세부터 보유 기간별 전망까지</small></span><span class="go" aria-hidden="true">›</span></a>
+      <a class="srow" href="map/" data-track="home_to_map"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></span><span class="tx"><b>지도로 단지 찾기</b><small>단지 시세<span data-fv>·미래가치 점수</span>·전세가율을 지도에서</small></span><span class="go" aria-hidden="true">›</span></a>
+      <a class="srow" href="rank/" data-track="home_to_rank"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M9 20V8h6v12"/><path d="M3 20v-7h6M15 11h6v9"/></svg></span><span class="tx"><b>우리 구는 몇 위?</b><small>구별 시세 상승·하락 순위<span data-fv>와 미래가치 순위</span></small></span><span class="go" aria-hidden="true">›</span></a>
       <a class="srow" href="ask/" data-track="home_to_ask"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/></svg></span><span class="tx"><b>단지 비교</b><small>두세 단지 흐름과 점수를 나란히</small></span><span class="go" aria-hidden="true">›</span></a>
       <a class="srow" href="mine/?t=c" data-track="home_svc_comm"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M5 9.5V20h14V9.5M4 9.5h16"/><path d="M10 20v-5h4v5"/></svg></span><span class="tx"><b>상가·건물 시세</b><small>상가·통건물 실거래와 상권 흐름</small></span><span class="go" aria-hidden="true">›</span></a>
       <a class="srow" href="land/" data-track="home_svc_land"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2.5 19.5 9 9.5l4 5.5 3-3.5 5.5 8z"/><path d="M15 4.5v5M15 4.5h4l-1 1.5 1 1.5h-4"/></svg></span><span class="tx"><b>땅 위험 신호 체크</b><small>기획부동산 지분거래·주변 땅 실거래 비교</small></span><span class="go" aria-hidden="true">›</span></a>
@@ -498,7 +499,7 @@ addEventListener('DOMContentLoaded', () => {
 
   function tabs(h){
     const v = R.vcheck(MH, sdObj().name), T = [];
-    if (h && h.top && v && v.ok) T.push(['top', '더 오를 단지']);
+    if (window.JDJ_FV_ON === true && h && h.top && v && v.ok) T.push(['top', '더 오를 단지']);   /* 미래가치 점수 순위 1차 공개 보류(assets/fv-gate.js · engine #60) */
     /* 점수 판정 미통과(누수 없는 재구축 2026-11-27): '더 오를 단지' 대신 과거에 꾸준히 더 오른 요인별 단지(요인 성적표 factors.json) */
     else if (h && h.ftop && FXD && window.JDJ_FX) T.push(['ftop', '꾸준히 더 오른 요인']);
     if (h && h.race) T.push(['drop', '하락 레이스'], ['high', '신고가 레이스']);
@@ -561,7 +562,7 @@ addEventListener('DOMContentLoaded', () => {
         <span class="pl-rk">${i + 1}</span>
         <span class="pl-nm"><b>${esc(x[3])}</b><small>${esc(gName(x[0]))} ${esc(x[1])} · ${esc(x[4])} · 최근 1년 ${x[7]}건</small><span class="vk">${esc((x[6] || []).map(nm).join(' · '))}</span></span></a>${st(x)}</li>`).join('')}</ol>
       <p class="pl-rule"><b>이 요인의 과거 성적</b> ${esc(ln ? ln.text : '')}. 과거 평균이라 이 단지들이 꼭 그렇게 된다는 뜻은 아니에요. <a href="factors/?h=${hz}" data-track="home_ftop_to_factors">집값 요인 성적표</a></p>
-      ${v ? `<p class="pl-rule"><b>여러 요인을 합친 미래가치 점수</b>는 과거에 써 봤더니 ${v.n}번 중 ${v.hit}번 맞아 우리 기준을 넘지 못했어요. 그래서 점수 순위 대신 요인별 단지를 보여 드려요. <a href="track/" data-track="home_ftop_to_track">성적표 보기</a></p>` : ''}`;
+      ${v ? `<p class="pl-rule" data-fv><b>여러 요인을 합친 미래가치 점수</b>는 과거에 써 봤더니 ${v.n}번 중 ${v.hit}번 맞아 우리 기준을 넘지 못했어요. 그래서 점수 순위 대신 요인별 단지를 보여 드려요. <a href="track/" data-track="home_ftop_to_track">성적표 보기</a></p>` : ''}`;
     $('plBody').querySelectorAll('button[data-fx]').forEach(b => b.onclick = () => { S.fx = b.dataset.fx; drawFtop(h); if (window.jdjStat) jdjStat('feature_use', {feature: 'home_ftop_' + S.fx}); });
   }
 

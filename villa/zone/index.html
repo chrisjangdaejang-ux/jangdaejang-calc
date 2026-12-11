@@ -28,9 +28,9 @@
 <script src="../../assets/config.js?v=17"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/counsel-core.js?v=6"></script>
-<script src="../../assets/counsel.js?v=6"></script>
+<script src="../../assets/counsel.js?v=7"></script>
 <script src="../../assets/map-engine.js?v=3"></script>
-<script src="../../assets/redev-core.js?v=3"></script>
+<script src="../../assets/redev-core.js?v=4"></script>
 <script src="../../assets/reg-zones.js?v=2"></script>
 <script src="../../assets/redev-calc.js?v=2"></script>
 <script src="../../assets/alerts-core.js?v=5"></script>
@@ -84,7 +84,7 @@ h1 em{font-style:normal;color:var(--blue)}
 .sp b{font-weight:900}
 .bd{display:inline-block;font-size:12.5px;font-weight:900;border-radius:999px;padding:1px 8px;margin-right:4px;vertical-align:1px}
 .bd.ok{background:#E3F6EA;color:#0B7A3B}
-.bd.ref{background:#fff;color:#6B7684;border:1px solid #C9CED6}
+.bd.ref{background:#fff;color:#5F6B7A;border:1px solid #C9CED6}
 .more{font:inherit;font-size:14.5px;font-weight:700;color:var(--blue);background:none;border:0;min-height:44px;padding:0;cursor:pointer;margin-top:4px}
 .det{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
 .det h4{font-size:15px;margin:10px 0 6px}
@@ -264,7 +264,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     return `<div class="sp${s.badge === 'ok' ? '' : ' ref'}">${bd}<b>${esc(s.mine)}</b><br>${esc(s.head)}.</div>`;
   }
   function card(z) {
-    const tb = `<span class="tb" style="background:${R.COLOR[z.t] || '#4E5968'}">${esc(R.typeName(z))}</span>${z.sh ? '<span class="tb sh">신속통합기획</span>' : ''}`;
+    const tb = `<span class="tb" style="background:${(R.TAGCOLOR || R.COLOR)[z.t] || '#4E5968'}">${esc(R.typeName(z))}</span>${z.sh ? '<span class="tb sh">신속통합기획</span>' : ''}`;
     const loc = [z.gn, z.umd].filter(Boolean).join(' ');
     const fly = z.pt ? `<button class="more" data-fly="${esc(z.id)}">지도에서 보기</button>` : '';
     return `<div class="zc${S.sel === z.id ? ' sel' : ''}" id="z-${esc(z.id)}"><div class="hd"><div><div>${tb}</div><div class="nm">${esc(z.n)}</div><div class="loc">${esc(loc)}${z.new ? ` · 새로 지을 집 ${z.new.toLocaleString('ko-KR')}세대` : ''}</div></div></div>

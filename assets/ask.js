@@ -149,7 +149,7 @@
     + '.jask .pop .chip{min-height:44px;font-size:14px;font-weight:600}'
     + '.jask .tp{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:14px;border-radius:14px;background:#fff;border:1.5px solid #4338CA;text-decoration:none;color:#191F28}'
     + '.jask .tp b{font-size:16px;font-weight:800;color:#3730A3}.jask .tp small{font-size:13.5px;color:#4E5968;line-height:1.5}.jask .tp:hover{background:#F5F4FD}'
-    + '.jask .vc small{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;color:#3E4754}.jask .vc small strong{color:#191F28}.jask .vc .vcn{display:block;font-size:12.5px;color:#6B7684;margin-top:4px}'
+    + '.jask .vc small{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;color:#3E4754}.jask .vc small strong{color:#191F28}.jask .vc .vcn{display:block;font-size:12.5px;color:#5F6B7A;margin-top:4px}'
     + '.jask .note{font-size:13px;color:#4E5968;margin:10px 0 0;line-height:1.5}'
     + '@media(max-width:420px){.jask{padding:16px 14px}.jask form button{padding:0 14px}}';
   function css() { if (document.getElementById('jaskCss')) return; const s = document.createElement('style'); s.id = 'jaskCss'; s.textContent = CSS; document.head.appendChild(s); }
