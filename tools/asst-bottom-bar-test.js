@@ -10,7 +10,7 @@ const check = (n, c) => { if (c) ok++; else { bad++; console.log('  실패: ' + 
 check('입력줄 bottom 이 고정 58px 이 아니라 --gch-b 변수', /#chat \.gch-in\{bottom:var\(--gch-b,/.test(H) && !/#chat \.gch-in\{bottom:calc\(58px/.test(H));
 check('본문 아래 여백도 입력줄 실제 높이(--gch-h)+거리(--gch-b)', /\.wrap\{padding-bottom:calc\(var\(--gch-h,\d+px\) \+ var\(--gch-b,/.test(H));
 check('스크립트: 아래 메뉴가 실제 보일 때만 그 높이(display·position·화면 맨 아래 확인)', /function tabTop\(\)/.test(H) && /cs\.display === 'none'/.test(H) && /r\.bottom < innerHeight - 2/.test(H));
-check('스크립트: 키보드가 열리면 키보드 위(visualViewport)', /innerHeight - vv\.height - vv\.offsetTop/.test(H) && /kb > 80 \? kb : tabTop\(\)/.test(H));
+check('스크립트: 키보드가 열리면 키보드 위(visualViewport — 키보드 여부는 innerHeight - vv.height, 12/11 화면이 밀려도 메뉴 자리로 안 돌아감)', /innerHeight - vv\.height - vv\.offsetTop/.test(H) && /kh = vv \? Math\.round\(innerHeight - vv\.height\)/.test(H) && /kh > 80 \? kb : tabTop\(\)/.test(H));
 check('스크립트: 크기·메뉴 변화·포커스·페이지 복귀 때 다시 잼', /ResizeObserver/.test(H) && /MutationObserver/.test(H) && /'pageshow'/.test(H) && /focusout/.test(H));
 check('예전 판 화면 새로 받기 표시(jdj-asst-v) 올림', /name="jdj-asst-v" content="(\d+)"/.test(H) && +/name="jdj-asst-v" content="(\d+)"/.exec(H)[1] >= 7);
 console.log(`내 비서 아래 입력줄 위치: ${ok}/${ok + bad} 통과`);
