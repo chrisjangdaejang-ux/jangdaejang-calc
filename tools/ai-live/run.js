@@ -158,7 +158,7 @@ async function main() {
         const t0 = Date.now();
         let ans;
         let tmo = null;
-        try { ans = await Promise.race([pg.evaluate(([t, h]) => window.JDJ_ASST_TEST.ask(t, h), [x.t, hist.slice(-6)]), new Promise((_, rj) => { tmo = setTimeout(() => rj(new Error('timeout')), 120000); })]); }
+        try { ans = await Promise.race([pg.evaluate(([t, h, u]) => window.JDJ_ASST_TEST.ask(t, h, u), [x.t, hist.slice(-6), prevUser.slice(-40)]), new Promise((_, rj) => { tmo = setTimeout(() => rj(new Error('timeout')), 120000); })]); }
         catch (e) { ans = { live: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'error' }; }
         finally { clearTimeout(tmo); }
         ans.ms = Date.now() - t0; localWon += +ans.won || 0;
@@ -175,7 +175,7 @@ async function main() {
           rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
         done++;
         console.log(`${done}/${NT} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
-        hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) hist.push({ r: 'b', t: String(ans.text).slice(0, 300) });
+        hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) { const s0 = String(ans.text).replace(/\*\*/g, ''); hist.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0 }); }   // 화면 asst-card turnsOf 와 같은 모양(앞 140 + 끝 57)
         if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = stop || 'server:' + ans.why; break; }
         if (done % 10 === 0) await budgetCheck();
       }

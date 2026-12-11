@@ -72,6 +72,16 @@ for (const f of hand.concat(sample)) {
 check(`창 제목·og·앱 이름 태그·검색 설명에 예전 이름 없음 ${bads.slice(0, 8).join(' / ')}`, bads.length === 0);
 check(`og:site_name·application-name·apple-mobile-web-app-title 은 모두 '집예보'(홈 화면 이름은 config.js 가 실행 중 집예보로 맞추는 화면 예외) ${tagBad.slice(0, 5).join(' / ')}`, tagBad.length === 0);
 check(`아이콘·manifest 링크 파일이 실제로 있음 ${iconBad.slice(0, 5).join(' / ')}`, iconBad.length === 0);
+{ /* 자동 생성 화면(단지·청약·상가·주간·연구소·정비구역)과 그 틀도 새 아이콘 이름 + 어둡게 설정에서 색 유지(대표 지적 '예전 아이콘 잔존' 재발 방지 — 12/10 sweep 에서
+     2만 3천 개 생성 화면이 예전 이름 favicon-48.png·apple-180.png 를 쓰던 것 발견. 같은 그림이어도 주소가 같으면 브라우저가 예전 아이콘을 계속 보여 줌) */
+  const tpl = ['weekly/index.html', 'lab/index.html', 'lab/about/index.html', 'lab/r/index.html', 'villa/z/index.html'].filter(f => fs.existsSync(path.join(ROOT, f)));
+  const gen = sample.concat(tpl);
+  for (const d of ['weekly', 'lab/r', 'villa/z']) { const base = path.join(ROOT, d); if (fs.existsSync(base)) for (const s2 of fs.readdirSync(base).slice(-3)) { const f2 = path.join(d, s2, 'index.html'); if (fs.existsSync(path.join(ROOT, f2))) gen.push(f2); } }
+  const oldG = gen.filter(f => /assets\/icons\/(favicon-48|apple-180|favicon-32|icon-192|icon-512)\.png/.test(read(f)));
+  check(`자동 생성 화면·틀 ${gen.length}개도 새 아이콘 파일 이름(zy-) ${oldG.slice(0, 5).join(', ')}`, gen.length >= 15 && oldG.length === 0);
+  const darkG = gen.filter(f => !/<meta name="color-scheme" content="only light">/.test(read(f)) && !/assets\/aplus\.css/.test(read(f)));
+  check(`자동 생성 화면·틀은 color-scheme only light(휴대폰 어둡게 설정에서 색 뒤집힘 막기) ${darkG.slice(0, 5).join(', ')}`, darkG.length === 0);
+}
 { /* 손으로 만든 화면은 휴대폰 '홈 화면에 추가' 이름이 집예보가 되게: apple-mobile-web-app-title=집예보 태그가 있거나, config.js 를 불러 실행 중에 넣음
      (상담·살아보니·이사·동네 파트너 등은 화면 파일에 서비스 이름을 직접 안 쓰는 규칙 — 각 화면 시험이 확인) */
   const miss = hand.filter(f => !/^tools\//.test(f) && !/http-equiv="refresh"/.test(read(f)) && !/apple-mobile-web-app-title" content="집예보"/.test(read(f)) && !/assets\/config\.js/.test(read(f)));

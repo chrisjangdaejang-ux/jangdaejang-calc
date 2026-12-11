@@ -64,7 +64,7 @@ check('다른 회사 이름 없음', ['리치고', '호갱', '직방', '아실',
 check('통계 설명에 방법·신고 기한·표본 기준·확정', ['같은 단지·같은 전용면적', '30일 안에', '표본 부족', '확정', '한국부동산원'].every(w => main.includes(w)), true);
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const vOf = f => (main.match(new RegExp(f.replace('.', '\\.') + '\\?v=(\\d+)')) || [])[1];
-check('서비스 워커에 화면·공유 JS(판 번호 같음)', ["'./weekly/'", "'./press/'", 'press-view.js?v=3'].concat(['weekly-core.js', 'weekly-view.js', 'weekly.css'].map(f => f + '?v=' + vOf(f))).every(x => sw.includes(x)), true);
+check('서비스 워커에 화면·공유 JS(판 번호 같음)', ["'./weekly/'", "'./press/'", 'press-view.js?v=4'].concat(['weekly-core.js', 'weekly-view.js', 'weekly.css'].map(f => f + '?v=' + vOf(f))).every(x => sw.includes(x)), true);
 /* 발표 시각·다른 지표·보도자료실 */
 check('발표 시각 전이면 숨김', [K.released({ release: '2026-11-23T07:00+09:00' }, Date.parse('2026-11-23T06:59+09:00')), K.released({ release: '2026-11-23T07:00+09:00' }, Date.parse('2026-11-23T07:00+09:00')), K.released({})], [false, true, true]);
 check('발표 시각 글', K.whenText('2026-11-23T07:00+09:00'), '11월 23일(월) 오전 7시');

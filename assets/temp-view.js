@@ -39,7 +39,7 @@
 .tmp-rows li small{grid-column:1/-1;color:#4E5968;font-size:12.5px;line-height:1.5}
 .tmp-dir{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11.5px;font-weight:700;background:#fff;border:1px solid #E5E8EB;color:#4E5968}
 .tmp-card .tmp-sub{margin:18px 0 4px;font-size:14.5px;font-weight:900}
-.tmp-pend{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#FBF8EF;font-size:13px;line-height:1.55;color:#6B5A1E}
+.tmp-pend{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#FBF8EF;font-size:13px;line-height:1.55;color:#6B5A1E}.tmp-pend small{font-size:12px}
 .tmp-ov{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:10px 0}
 .tmp-ov a{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;border:1px solid #E5E8EB;background:#fff;text-decoration:none;color:#191F28;font-size:13.5px;font-weight:700;min-height:44px}
 .tmp-ov a .tmp-chip{align-self:flex-start;font-size:12.5px;padding:2px 8px}
@@ -47,7 +47,7 @@
 .tmp-chart{margin:8px 0 0}
 .tmp-chart svg{width:100%;height:auto;display:block}
 .tmp-seg{display:inline-flex;gap:4px;background:#F2F4F6;border-radius:10px;padding:3px;margin:4px 0}
-.tmp-seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font:inherit;font-size:13px;font-weight:700;color:#4E5968;min-height:32px;cursor:pointer}
+.tmp-seg button{border:0;background:none;padding:6px 14px;border-radius:8px;font:inherit;font-size:13px;font-weight:700;color:#4E5968;min-height:44px;cursor:pointer}
 .tmp-seg button[aria-pressed=true]{background:#fff;color:#191F28;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .tmp-tip{font-size:13px;color:#191F28;min-height:20px;margin:4px 0 0}
 .tmp-leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#4E5968;margin:6px 0 0}

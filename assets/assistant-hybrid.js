@@ -58,10 +58,15 @@
     return !!(G.ownQ(t) && /(시세|실거래|신고가|급매|호가|매매가|관리비|대형마트|지하철|역까지|학군|공매|경매|거래량|인구|통계|브리핑|소식|뉴스|청약|재개발|재건축)/.test(f) && !HOLD.test(f) && !/(공시|양도세|취득세|재산세)/.test(f));
   }
   /** info: { guideBusy 길잡이가 되묻는 중, ruleTop 규칙 고민 id, ruleScore, live 실제 AI 연결됨(시험 코드·서버 live), btn 단추로 보낸 글 } → true 면 혼합 경로 */
+  const YESNO = /^(네|넵|넹|예|응|웅|ㅇㅇ|ㅇ|아니(요|오)?|아뇨|노|좋아(요)?|그래(요)?|그렇게\s*해(\s*주세요|줘)?|알겠(어요|습니다)?|ㅇㅋ|오케이|ok|맞아(요)?|부탁(해요|드려요)?)[.!~?]*$/i;
+  /** 바로 앞 비서 말이 질문으로 끝났나(되묻기·'~볼까요?') */
+  function botAsked(turns) { const b = (turns || []).filter(x => x && x.r === 'b').pop(); const x = String(b && b.t || '').trim(); return !!(b && (/[?？]/.test(x.slice(-80)) || /(인가요|할까요|볼까요|드릴까요|주실래요|있나요|있으신가요|되나요|맞나요)/.test(x.slice(-80)))); }   // 끝 80자 안에 물음(화면은 긴 답을 앞+끝으로 줄여 보냄)
   function route(text, hst, info) {
     info = info || {};
     const t = String(text || '').trim(), f = flatOf(t), G = GC();
-    if (t.length < 2 || t.length > 400) return false;
+    /* 비서가 방금 물었는데 '네'·'아니요'·'응'으로 답하면 실제 AI 가 앞 질문을 이어 받음(20~30턴 실제 AI 시험 12/10 Actions 48557220706 — 짧은 답이 규칙 경로로 빠져 빈 답 38건) */
+    const replyToAsk = !!(info.live && !info.btn && t.length <= 12 && YESNO.test(f) && botAsked(info.turns));
+    if ((t.length < 2 && !replyToAsk) || t.length > 400) return false;
     const live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
     if (live && (hst.need || []).length && !askOff(t, hst)) return true;     // 이어지는 답(2시간·날짜가 바뀌었거나 새 질문이면 아님 — 대표 12/8)
     if (live && SLOTW.test(f) && t.length <= 60) return true;                  // 조건 정정('아 거주는 5년이었어')
@@ -69,7 +74,7 @@
        규칙 길잡이는 실패·한도 초과·꺼짐일 때 대체 경로로만(handle 이 null·fallback 을 돌려주면 부르는 쪽이 길잡이로) */
     if (info.live) {
       if (info.btn) return false;
-      if (GREET.test(f) && t.length <= 12) return false;
+      if (GREET.test(f) && t.length <= 12 && !replyToAsk) return false;
       if (info.guideBusy && SIMPLE_ANS.test(t)) return false;
       return true;
     }
@@ -532,7 +537,7 @@
   async function preTools(t, info, E) {
     const T = TL(); if (!T || !T.run || !T.RULE_KINDS) return [];
     const qs = preQs(t, info).filter(([tool]) => T.RULE_KINDS[tool]);
-    const rs = await Promise.all(qs.map(([tool, q]) => Promise.resolve(T.run({ id: 'p', tool, args: { q } }, E)).then(r => ({ tool, args: { q }, r }), () => null)));
+    const rs = await Promise.all(qs.map(([tool, q]) => (tool === 'calc_card' || tool === 'consult_topic' ? [tool, addKnown(q, t, info)] : [tool, q])).map(([tool, q]) => Promise.resolve(T.run({ id: 'p', tool, args: { q } }, E)).then(r => ({ tool, args: { q }, r }), () => null)));
     const out = [], heads = new Set();
     for (const x of rs) {
       if (!x || !x.r || !x.r.ok || !x.r.value) continue;
@@ -549,8 +554,8 @@
     [/(월세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)?\s*원?(?:에\s*\d[\d,]*\s*(?:만\s*원?)?)?)/, '월세'],
     [/(보증금)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)\s*원?)/, '보증금'],
     [/(공실)\s*((?:\d+|한|두|세|네|다섯|여섯)\s*(?:달|개월))/, '공실']];
-  function knownOf(t, info) {
-    const users = ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).concat([String(t || '')]);
+  function knownGot(t, info) {
+    const users = (info && Array.isArray(info.users) && info.users.length ? info.users.map(String) : ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat([String(t || '')]);   // info.users: 대화 전체 사용자 말(화면 guide.js usersOf)
     const got = {};
     users.forEach(u => {
       KNOWN.forEach(([re, k]) => { const m = re.exec(u); if (m) got[k] = String(m[2]).replace(/\s+/g, ' ').trim(); });
@@ -559,8 +564,22 @@
       if (/(무주택|집\s*없|집이\s*없)/.test(u)) got['무주택'] = '예';
       if (/(한\s*채|1\s*채|하나)\S{0,3}\s*(는|은)?\s*(임대|세\s*줬|세를\s*줬|세입자)/.test(u) || /임대\s*중/.test(u)) got['임대'] = /(한\s*채|1\s*채|하나)/.test(u) ? '1채 임대 중' : '임대 중';
     });
+    return got;
+  }
+  function knownOf(t, info) {
+    const got = knownGot(t, info);
     const ks = Object.keys(got);
     return ks.length ? ks.map(k => `${k} ${got[k]}`).join(' · ').slice(0, 200) + ' (사용자가 이미 말함 — 다시 묻지 않기)' : '';
+  }
+  /** 계산 도구(calc_card·consult_topic)의 짧은 질문에 이미 말한 조건을 붙임 — 계산기가 소득·현금을 다시 묻지 않게(20~30턴 시험 12/10 '되물음 반복(소득)' 32건) */
+  function addKnown(q, t, info) {
+    const got = knownGot(t, info), s = String(q || ''), add = [];
+    if (got['현금'] && !/(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)/.test(s)) add.push('현금 ' + got['현금']);
+    if (got['소득'] && !/(연봉|소득|월급)/.test(s)) add.push('연봉 ' + got['소득']);
+    if (got['대출'] && !/대출\s*(잔액|\d)/.test(s) && /(남은\s*대출|대출\s*잔액)/.test(((info && info.turns) || []).map(x => x && x.t).join(' '))) add.push('남은 대출 ' + got['대출']);
+    if (got['무주택'] && !/(무주택|주택|채)/.test(s)) add.push('무주택');
+    else if (got['집 수'] && !/(\d\s*주택|채|무주택)/.test(s)) add.push(got['집 수'].replace('채', '주택'));
+    return add.length ? (s + ' ' + add.join(' ')).slice(0, 200) : s;
   }
   /* ---------- v20 먼저 보여 주기(대표 12/10 18:55 '서버에서 한번 오가는데만 4.7초면 누가 답을 기다리고 있겠어?' — 화면 쪽만, 비용 0원) ----------
      preCard: 미리 계산(preTools — 규칙 상담 모듈이 확실히 알아들은 질문, 이 기기에서 수 ms) 결과 중 숫자 줄이 있는 첫 카드 → 화면 카드(hy card) 모양.
@@ -582,7 +601,7 @@
   }
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
-    const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(card), prior = [];
+    const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
     const p0 = Date.now(), pre = info.noPre ? [] : await preTools(t, info, E).catch(() => []), preMs = Date.now() - p0;   // v18 미리 계산(0원)
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
@@ -591,6 +610,9 @@
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today });
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
+      /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
+      if (name === 'acq_tax' && g.args && g.args.over85 === 'y' && !/(8[6-9]|9\d|1\d\d|2\d\d)\s*(㎡|m2|제곱|평형)|([3-9]\d)\s*평|대형|85\s*(㎡)?\s*(초과|넘)/.test(texts.join(' '))) { const a2 = Object.assign({}, g.args); delete a2.over85; g.args = a2; }
+      if ((name === 'calc_card' || name === 'consult_topic') && g.args && g.args.q) g.args = Object.assign({}, g.args, { q: addKnown(g.args.q, t, info) });
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
       const ACD = root.JDJ_ACARD || (typeof require === 'function' ? require('./asst-card.js') : null);
       if (name === 'danji_find' && CF && res && !res.ok && res.why === 'many' && res.value && ACD) {
@@ -821,7 +843,7 @@
     + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, preCard, PRE_TAG };
+  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, addKnown, botAsked, preCard, PRE_TAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -68,6 +68,22 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/ai-live-test.yml'), 'utf8'), rs = fs.readFileSync(path.join(ROOT, 'tools/ai-live/run.js'), 'utf8'), ss = fs.readFileSync(path.join(ROOT, 'tools/ai-live/sim.js'), 'utf8');
   check('사용자 역할: OpenAI 키는 sim 실행에서만 환경 변수로 · 로그에 안 씀', /sim != '0'\) && secrets\.OPENAI_API_KEY/.test(wf) && /process\.env\.OPENAI_API_KEY/.test(rs) && !/console\.log\([^)]*\bKEY\b/.test(rs + ss));
   check('사용자 역할: 비용은 실행 상한에 합산(서버 집계 + 사용자·채점 AI)', /- test0 \+ simStat\.won >= budget/.test(rs) && /localWon \+= u\.won/.test(rs) && /localWon \+= jd\.won/.test(rs));
+  /* engine #286 흔한 짧은 질문(규칙 경로) — assets/asst-generic.js */
+  const AG = require('../assets/asst-generic.js');
+  [['빌라 시세', 'gen_villa'], ['송파구 빌라 시세', 'gen_villa'], ['오피스텔 전세', 'gen_offi'], ['마포구 토지 시세', 'gen_land'], ['단독주택 시세', 'gen_house'], ['래미안 시세', 'gen_brand'], ['세금 계산해줘', 'gen_tax'], ['내 집 마련 어떻게 해요', 'gen_buy'],
+    ['부동산 전망', 'gen_outlook'], ['금리 오르면 어떻게 돼요', 'gen_rate'], ['송파구 미래가치', 'gen_value'], ['공시가격 조회', 'gen_pubprice'], ['청약 일정', 'gen_notice'], ['재개발 구역 어디', 'gen_redev'], ['등기부등본 보는 법', 'gen_registry'], ['오피스텔 수익률', 'gen_offi_yield']]
+    .forEach(([q, k]) => check(`흔한 질문 '${q}' → ${k}`, (AG.answer(q) || {}).kind === k, AG.answer(q)));
+  ['이스턴오피스텔 시세', '반포 래미안 시세', '9억 아파트 취득세', '청약 가점 계산', '은마 시세', '빌라 사서 재개발 기다리면 입주권 나와?'].forEach(q => check(`단지·계산 질문은 이 모듈 몫 아님: ${q}`, !AG.answer(q)));
+  check('금리 1%포인트 예시: 3억 30년 4%→5% 월 약 18만 원 더', /약 18만 원 더/.test(AG.answer('금리 오르면 어떻게 돼요').card.head));
+  const gj = fs.readFileSync(path.join(ROOT, 'assets/guide.js'), 'utf8'), rj = fs.readFileSync(path.join(ROOT, 'tools/assistant-eval/run.js'), 'utf8');
+  check('화면 guide.js·시험 run.js 둘 다 뉴스 다음에 흔한 질문 모듈', /asst-generic\.js\?v=1/.test(gj) && gj.indexOf('root.JDJ_AGEN.answer') > gj.indexOf("AN.topicOf(root.JDJ_ALEAD") && /AGEN\.answer\(t\)/.test(rj) && /asst-generic\.js\?v=1/.test(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')));
+  /* 20~30턴 실제 AI 시험(Actions 48557220706) — 짧은 답 '네'·'아니요' 빈 답 38건 · 소득·현금 되물음 반복 42건 */
+  const HY = require('../assets/assistant-hybrid.js');
+  const tb = [{ r: 'u', t: '무주택이고 현금 3억, 연봉 5천만이에요.' }, { r: 'b', t: '소득을 넣어 다시 계산해 볼까요?' }];
+  check("비서가 물은 뒤 '네'·'아니요'는 실제 AI 로(앞 질문 이어 받기)", HY.route('네', null, { live: true, turns: tb }) && HY.route('아니요', null, { live: true, turns: tb }));
+  check("물음 없이 '네'·인사는 그대로 규칙 경로", !HY.route('네', null, { live: true, turns: [{ r: 'b', t: '계산했어요.' }] }) && !HY.route('안녕하세요', null, { live: true, turns: tb }) && !HY.route('네', null, { live: false, turns: tb }));
+  check('계산 도구 질문에 이미 말한 조건 붙임(현금·연봉·무주택, 이번 말의 정정이 우선)', HY.addKnown('10억 아파트 대출 한도', '현금 4억으로 바꿔서 다시 계산해줘', { turns: tb }) === '10억 아파트 대출 한도 현금 4억 연봉 5천만 무주택');
+  check('이미 q 에 있는 조건은 겹쳐 붙이지 않음', HY.addKnown('현금 4억 연봉 6천 집값', '정정', { turns: tb }) === '현금 4억 연봉 6천 집값 무주택');
   /* 새 AI 상담 서버: 시험 토큰 끝 줄바꿈 때문에 시험 러너 요청이 거절 → 늘 구글로 전환되던 원인(12/11 진단 Actions 48618428774 — last 'net') */
   const wsrc = fs.readFileSync(path.join(ROOT, 'worker/src/index.js'), 'utf8'), wdp = fs.readFileSync(path.join(ROOT, '.github/workflows/worker-deploy.yml'), 'utf8');
   check('새 서버: 시험 토큰은 앞뒤 빈칸·줄바꿈 떼고 비교·동기화', /const testTok = env => String\(\(env && env\.AI_TEST_TOKEN\) \|\| ''\)\.trim\(\)/.test(wsrc) && (wsrc.match(/env\.AI_TEST_TOKEN/g) || []).length === 1);
