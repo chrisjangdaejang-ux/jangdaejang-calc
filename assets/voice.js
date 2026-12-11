@@ -134,13 +134,14 @@
   }
   function abort() { try { if (listen.cur) listen.cur.abort(); } catch (e) {} }
 
+  /* 누르는 칸 44px 이상(사이트 화면 자동 점검 12/10 05:45Z — '소리+글로 답하기'·'글로만 답하기'·'읽기 멈추기'가 36px) */
   const CSS = '.jv-mic{flex:none;width:48px;min-height:48px;border-radius:12px;border:1.5px solid #c9d8f5;background:#fff;color:#1f5fd6;font:inherit;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}'
     + '.jv-mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}'
     + '.jv-mic.on{background:#1f5fd6;color:#fff;border-color:#1f5fd6;animation:jvp 1.2s infinite}@keyframes jvp{50%{box-shadow:0 0 0 6px rgba(31,95,214,.18)}}'
     + '.jv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:13px;color:var(--sub2,#5b6470)}'
-    + '.jv-seg{display:inline-flex;border:1px solid #d1d6db;border-radius:999px;overflow:hidden}.jv-seg button{font:inherit;font-size:13px;font-weight:700;min-height:36px;padding:0 12px;border:0;background:#fff;color:#4e5968;cursor:pointer}'
+    + '.jv-seg{display:inline-flex;border:1px solid #d1d6db;border-radius:999px;overflow:hidden}.jv-seg button{font:inherit;font-size:13px;font-weight:700;min-height:44px;padding:0 12px;border:0;background:#fff;color:#4e5968;cursor:pointer}'
     + '.jv-seg button[aria-pressed="true"]{background:#eaf1ff;color:#1f5fd6}'
-    + '.jv-stop{font:inherit;font-size:13px;font-weight:700;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #d1d6db;background:#fff;cursor:pointer}'
+    + '.jv-stop{font:inherit;font-size:13px;font-weight:700;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid #d1d6db;background:#fff;cursor:pointer}'
     + '.jv-ok{margin-top:8px;padding:14px 16px;border-radius:14px;border:1.5px solid #c9d8f5;background:#fff;font-size:14px;line-height:1.55;color:#333}.jv-ok b{display:block;font-size:15.5px;margin-bottom:6px}'
     + '.jv-ok ul{margin:0;padding-left:18px}.jv-ok li{margin:4px 0}.jv-ok-s{font-size:12.5px;color:#6b7684;margin:8px 0 0}.jv-ok-b{display:flex;gap:8px;margin-top:10px}'
     + '.jv-ok-b button{font:inherit;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #d1d6db;background:#fff;cursor:pointer}.jv-ok-b button[data-ok="1"]{background:#1f5fd6;color:#fff;border-color:#1f5fd6}'

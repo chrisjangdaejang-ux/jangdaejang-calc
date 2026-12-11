@@ -1,4 +1,4 @@
-/* ===== 장대장 익명 이용 통계 (회원가입 없이) =====
+/* ===== 집예보 익명 이용 통계 (회원가입 없이) =====
    각 페이지에서 window.JDJ_CONFIG = { tool, GA4_ID, CLARITY_ID } 를 먼저 선언합니다.
    채널 구분 링크: 주소 끝에 ?utm_source=yt (또는 #yt)
    yt 유튜브 · ig 인스타그램 · blog 블로그 · fb 페이스북 · kakao 카카오톡 · naver 네이버 · cafe 카페 · threads 스레드 · band 밴드 */

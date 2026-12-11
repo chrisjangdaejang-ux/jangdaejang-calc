@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
+<link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
@@ -16,6 +16,7 @@
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3" defer></script>
 <title>집예보 갈아타기 계산기</title>
+<meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/switch/">
 <meta name="description" content="지금 집을 팔면 양도세를 내고 대출을 갚은 뒤 손에 남는 돈, 새 대출로 갈아탈 수 있는 최대 집값, 취득세, 예산 안에서 미래가치 점수가 높은 단지, 지금 집 유지와 갈아타기 비교까지 한 번에 계산해요. 2026년 11월 규제 반영.">
 <meta property="og:type" content="website">
@@ -44,13 +45,13 @@
 <script src="../tax/adjusted-areas.js?v=4"></script>
 <script src="../tax/tax-engine.js?v=5"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
-<script src="../assets/loan-core.js?v=6"></script>
+<script src="../assets/loan-core.js?v=7"></script>
 <script src="../assets/rec-core.js?v=9"></script>
-<script src="../assets/mine-core.js?v=25"></script>
-<script src="../assets/price-sheet.js?v=28"></script>
-<script src="switch-core.js?v=8"></script>
+<script src="../assets/mine-core.js?v=27"></script>
+<script src="../assets/price-sheet.js?v=31"></script>
+<script src="switch-core.js?v=9"></script>
 <script src="../assets/step-wizard.js?v=2" defer></script>
-<script src="../assets/narrative.js?v=31"></script>
+<script src="../assets/narrative.js?v=33"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -1000,7 +1001,7 @@ $('sSgg').addEventListener('change', async ()=>{
   const sellKind='1주택 갈아타기 · 매도 상담 ('+gname+')', consult=consultInfo(sellKind).url;
   JDJ_CONSULT.provide('sell', ()=>consultInfo(sellKind));
   if(!ranked.length){
-    box.innerHTML=`<div class="agnone">${escH(gname)} 제휴 중개사를 모집하고 있어요. 지금은 <a href="${escH(consult)}" target="_blank" rel="noopener" data-consult="sell" data-track="sell_consult">장대장 매도 상담</a>으로 도와드릴게요.<br><small style="font-weight:500;color:#4E5968">공인중개사이신가요? <a href="../agent/" target="_blank" rel="noopener" data-track="agent_join_click">이 지역 제휴 신청</a></small></div>`;
+    box.innerHTML=`<div class="agnone">${escH(gname)} 제휴 중개사를 모집하고 있어요. 지금은 <a href="${escH(consult)}" target="_blank" rel="noopener" data-consult="sell" data-track="sell_consult">부동산 전문가 매도 상담</a>으로 도와드릴게요.<br><small style="font-weight:500;color:#4E5968">공인중개사이신가요? <a href="../agent/" target="_blank" rel="noopener" data-track="agent_join_click">이 지역 제휴 신청</a></small></div>`;
     return;
   }
   box.innerHTML=`<div class="aglist">`+ranked.map(a=>{
@@ -1464,8 +1465,8 @@ function renderVs(){
     ${row(`한 번에 나가는 비용 <small>양도세 ${fmt(S.cgt)} · 매도 중개 ${fmt(S.fee)} · 취득세 등 ${fmt(cd.tax)} · 매수 중개 ${fmt(cd.broker)} · 기타 ${fmt(L.etc)}</small>`, '0원', fmtW(cm.oneOff))}
     ${row(`매달 대출 상환 <small>${x?TYPE_NAME[rtype]+' ':''}${c2.rate}% · ${c2.term}년 원리금균등</small>`, cm.keepMonthly!=null?Math.round(cm.keepMonthly).toLocaleString()+'만원':'<small>STEP 1에 넣으면 표시</small>', Math.round(cm.newMonthly).toLocaleString()+'만원')}
     ${row('집값 1% 변동 시 순자산 변동', '±'+fmtW(cm.per1pctKeep), '±'+fmtW(cm.per1pctSw))}
-    ${row('미래가치 점수 <small>공공 자료 기반 상대 순위</small>', hf!=null?hf+'점':'<small>STEP 1에서 단지 선택</small>', nf!=null?nf+'점':'-')}
-    ${row('자료 기간(약 3년) 평당가 변동 <small>국토교통부 실거래, 과거 기록</small>', h3!=null?pct1(h3):'-', n3!=null?pct1(n3):'-')}
+    ${row('미래가치 점수 <small>공공 자료 기반 상대 순위</small>', hf!=null?hf+'점':'<small>STEP 1에서 단지 선택</small>', nf!=null?nf+'점':'<small>자료 없음</small>')}
+    ${row('자료 기간(약 3년) 평당가 변동 <small>국토교통부 실거래, 과거 기록</small>', h3!=null?pct1(h3):'<small>자료 없음</small>', n3!=null?pct1(n3):'<small>자료 없음</small>')}
     </tbody></table>
     <p class="recnote">두 집이 같은 비율로 움직인다고 가정한 계산 예시예요. 보유세(재산세·종부세)와 대출 금리 변동은 이 비교에 넣지 않았어요.</p>`;
 }
@@ -1519,10 +1520,11 @@ setTermOptions(); autoAdj(); render();
   });
 })();
 </script>
-<script src="../assets/plain-words.js?v=21"></script>
+<script src="../assets/plain-words.js?v=23"></script>
 <script>document.addEventListener("DOMContentLoaded",()=>{ if(window.JDJ_PLAIN) JDJ_PLAIN.autoGloss(document.querySelector(".wrap")); });</script>
 <script src="../assets/ad-slot.js?v=8" defer></script>
 <div data-gnext="switch" hidden></div>
 <script src="../assets/guide-next.js?v=12" defer></script>
+<script src="../assets/fss-rate-hint.js?v=1" data-kind="mortgage" data-input="rate" defer></script>   <!-- 금리 칸 아래 은행 공시 금리 범위(금융상품한눈에 저장본) -->
 </body>
 </html>

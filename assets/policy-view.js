@@ -1,4 +1,4 @@
-/* 장대장 계산기 — '이 지역에 영향을 주는 정책' 칸 (buy/report · mine · jeonse 공용)
+/* 집예보 — '이 지역에 영향을 주는 정책' 칸 (buy/report · mine · jeonse 공용)
    자료: jangdaejang-data/data/policy.json (엔진 scripts/policy.py 생성)
    - 공식 출처로 원문을 확인한 정책만, 사실(무엇이·어느 단계·누가 대상)만 보여 줌
    - 과거 비슷한 정책의 통계 결과는 엔진이 만든 문장을 그대로(확인됨/혼재/확인 불가)

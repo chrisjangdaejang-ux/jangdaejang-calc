@@ -21,6 +21,7 @@
   /* NHN KCP 운영 사이트 코드(대표 상점관리자 기본정보 2026-12-08 13:38 — 운영·사용 가능). 비밀값이 아니에요(결제창 양식에 들어가는 값).
      서버도 스크립트 속성 KCP_SITE_CD 가 이 값과 같을 때만 결제창을 열어요(다르면 '준비 중'). 인증서·개인키는 여기에 넣지 않아요. */
   const KCP_SITE_CD = 'AM5HY';
+  const VIEW_DAYS = 90;   // 프리미엄 리포트 열람 기간(결제일부터) — 서버 tools/agent-backend.gs VIEW_DAYS 와 같게(결제창 제공기간 표시용)
 
   const ROOT = JB.SITE + 'premium/';
   const P = window.JDJ_PAY = {
@@ -48,6 +49,15 @@
       const open = !!(c && c.ready && c.siteCd === KCP_SITE_CD && ((c.mode === 'live' && S.PAID_OPEN) || (c.mode === 'review' && S.PAY_REVIEW)));   // 서버 사이트 코드가 화면 값과 다르면 열지 않음
       return Object.assign({}, c, { open: open, review: open && c.mode === 'review' });
     },
+    /* 결제창 '제공기간'(good_expr — NHN KCP 표준결제 주문요청 파라미터 '상품 제공기간'): 리포트 = '1:결제일YYYYMMDD+90일 뒤YYYYMMDD', 단건 = '0'(1회 제공).
+       서버(kcpConfig expr·kcpRegister goodExpr)가 준 값을 먼저 쓰고, 예전 서버면 같은 계산(한국 시간, 90일)으로 */
+    goodExpr(kind, c, now) {
+      const s = c && c.expr && c.expr[kind];
+      if (typeof s === 'string' && /^(0|1:\d{16})$/.test(s)) return s;
+      if (kind !== 'report') return '0';
+      const t = now == null ? Date.now() : +now, f = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
+      return '1:' + f(t) + f(t + VIEW_DAYS * 86400000);
+    },
     mobile() { return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''); },
     ordNo: id => String(id || '').replace(/-/g, ''),   // KCP 주문번호(영문·숫자만)
     _form(action, fields) {
@@ -60,7 +70,7 @@
     /* PC: 결제창(레이어) → m_Completepayment(이름 바꾸면 안 됨, 결제창 스크립트보다 먼저 선언) → 서버 승인 */
     _pcPay(o, opt, c) {
       return new Promise((resolve, reject) => {
-        const f = P._form('', { site_cd: KCP_SITE_CD, ordr_idxx: P.ordNo(o.orderId), good_name: o.orderName, good_mny: o.amount, pay_method: '100000000000', currency: '410',
+        const f = P._form('', { site_cd: KCP_SITE_CD, ordr_idxx: P.ordNo(o.orderId), good_name: o.orderName, good_mny: o.amount, good_expr: P.goodExpr(opt.kind, c), pay_method: '100000000000', currency: '410',
           shop_user_id: '', buyr_name: opt.name || '', buyr_mail: opt.email || '', buyr_tel2: opt.phone || '', quotaopt: '12',
           res_cd: '', res_msg: '', enc_info: '', enc_data: '', ret_pay_method: '', tran_cd: '', use_pay_method: '' });
         window.m_Completepayment = function (F, closeEvent) {
@@ -82,7 +92,7 @@
     async _mobilePay(o, opt, c) {
       const r = await P.post('kcpRegister', { kind: opt.kind, orderId: o.orderId });
       const act = r.payUrl.substring(0, r.payUrl.lastIndexOf('/')) + '/jsp/encodingFilter/encodingFilter.jsp';
-      P._form(act, { site_cd: KCP_SITE_CD, ordr_idxx: r.ordrNo, good_name: r.name, good_mny: r.amount, pay_method: 'CARD', ActionResult: 'card', currency: '410',
+      P._form(act, { site_cd: KCP_SITE_CD, ordr_idxx: r.ordrNo, good_name: r.name, good_mny: r.amount, good_expr: P.goodExpr(opt.kind, { expr: { [opt.kind]: r.goodExpr } }), pay_method: 'CARD', ActionResult: 'card', currency: '410',
         Ret_URL: r.retUrl, approval_key: r.approvalKey, PayUrl: r.payUrl, traceNo: r.traceNo, encoding_trans: 'UTF-8', shop_user_id: '',
         buyr_name: opt.name || '', buyr_mail: opt.email || '', buyr_tel2: opt.phone || '' }).submit();
       return new Promise(() => {});   // 결제창으로 넘어가요

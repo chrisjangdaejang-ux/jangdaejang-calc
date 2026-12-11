@@ -1,4 +1,4 @@
-/* 장대장 갈아타기 계산 엔진 — 브라우저 안에서만 계산 (금액 단위: 만원)
+/* 집예보 갈아타기 계산 엔진 — 브라우저 안에서만 계산 (금액 단위: 만원)
    - 양도세·취득세: tax/tax-engine.js (JDJ_TAX) 그대로 사용 (소득세법·지방세법 조문 근거는 그 파일 머리말)
    - 단지 점수·순위: assets/rec-core.js (JDJ_REC) — 내 집 마련 리포트와 같은 기준
    - 대출: assets/loan-rules.js(LTV·가격대 한도·DSR·스트레스 금리, 공식 출처·적용일)를 assets/loan-core.js 를 거쳐 읽음.
@@ -16,12 +16,14 @@
 
   function brokerFee(P) { const b = LOAN.brokerSale(P); return { rate: b.br, fee: b.broker }; }   // 공용 함수(assets/loan-core.js, 부가세 포함 최대)
 
-  /** 필요경비를 비워 두면: 산 가격 기준 1주택 취득세(현행 세율, tax-engine) + 살 때 중개보수 상한 */
-  function expEstimate(acq) {
+  /** 필요경비를 비워 두면: 산 가격·산 날 기준 1주택 취득세(그때 세율 — tax-engine acqTaxHouseAt) + 그때 중개보수 상한(loan-core brokerSaleAt).
+      산 날을 모르면 지금 세율·요율. 85㎡ 초과 농특세·법무사·자본적 지출은 빠진 추정값(정확성 검증 12/10 — 예전에는 늘 지금 세율로 추정) */
+  function expEstimate(acq, acqDate) {
     if (!acq) return { rate: 0, tax: 0, broker: 0, total: 0 };
-    const t = TAX.acqTax({ price: acq * W, houses: 1 });
-    const tax = t.total / W, broker = brokerFee(acq).fee;
-    return { rate: t.rate, tax, broker, total: tax + broker };
+    const t = TAX.acqTaxHouseAt ? TAX.acqTaxHouseAt(acq * W, acqDate) : TAX.acqTax({ price: acq * W, houses: 1 });
+    const b = LOAN.brokerSaleAt ? LOAN.brokerSaleAt(acq, acqDate) : LOAN.brokerSale(acq);
+    const tax = t.total / W, broker = b.broker;
+    return { rate: t.rate, tax, broker, total: tax + broker, basis: t.basis || '', approx: !!t.approx, brokerEra: b.era || '', brokerUpTo: !!b.upTo };
   }
 
   /**
@@ -29,7 +31,7 @@
    * h: { sale, acq, exp(null이면 추정), acqDate, saleDate, residMonths, houses(1|2|3), acqAdj, saleAdj, oldLoan }
    */
   function sell(h) {
-    const est = expEstimate(h.acq);
+    const est = expEstimate(h.acq, h.acqDate);
     const exp = (h.exp === null || h.exp === undefined) ? Math.round(est.total) : h.exp;
     const r = TAX.calcCGT({ acqDate: h.acqDate, acqPrice: h.acq * W, saleDate: h.saleDate, salePrice: h.sale * W, expenses: exp * W,
       residMonths: h.residMonths || 0, houses: h.houses || 1, acqAdj: h.acqAdj === true, saleAdj: h.saleAdj === true, tempTwo: null });

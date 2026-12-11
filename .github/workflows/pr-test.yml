@@ -1,0 +1,29 @@
+name: 합치기 전 전체 시험
+# 대표 2026-12-11 10:05 'Claude·ChatGPT가 문제 생기면 바로 소통·수정·배포' — 12/11 #84~#86 이 합친 뒤 배포 시험에서야 막혀 2시간 지연된 재발 방지.
+# 서버 자동 배포와 똑같은 시험을 PR 단계에서 먼저 돌려, 시험이 깨진 PR은 합치기 전에 빨간 표시가 나요. 비밀값은 쓰지 않아요.
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: pr-test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 서버 문법 검사
+        run: cp tools/agent-backend.gs /tmp/agent-backend.js && node --check /tmp/agent-backend.js
+      - name: 전체 시험(tools/*-test.js) — 서버 자동 배포와 같은 기준
+        run: |
+          fails=0
+          for f in tools/*-test.js; do timeout 300 node "$f" </dev/null > /tmp/t.log 2>&1 || { echo "::error::실패: $f"; tail -5 /tmp/t.log; fails=$((fails+1)); }; done
+          echo "실패 $fails 개"; test "$fails" -eq 0

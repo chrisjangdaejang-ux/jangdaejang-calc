@@ -91,6 +91,7 @@
   }
   /** 문장 → 지역 { dongs:[{code, gu, sido, name, names}], gus:[{code, name, sido}], amb:[{w, cands:[{code, gu, sido, name, names|t}]}], sido:[시·도 앞 두 자리] }
       hint: { sido:'11', gus:['11680'] } 앞 대화에서 정한 곳(같은 이름 동을 고를 때만 씀) */
+  const BARE_WORD = /^(예산|무주|고령|음성|장수|영동|고성|보성|광양|진도|완도|정선|영양|청양|화순|단양|양구|인제|함평|부여|서천|성주|의성|태안)$/;
   function region(text, D, hint) {
     D = D || DICT; const out = { dongs: [], gus: [], amb: [], sido: [], words: [] };
     if (!D) return out;
@@ -118,6 +119,8 @@
       /* 같은 말이 구 이름이자 동 이름(예: '중구'·'서구'는 구, '목동'은 동)이면 꼬리로 판단 — '구·시·군'이면 구, '동·읍·면·가'면 동 */
       /* '성동'처럼 꼬리 없는 말이 구 이름(성동구)이면 구로 — 따로 쓴 '성동'은 독립 지명 '성동구'(낱말 머리에서만 잡으니 '삼성동' 안의 '성동'은 여기 오지 않음) */
       if (gs.length) {
+        /* '군·시' 꼬리 없는 이름이 흔한 낱말과 같으면(예산·고령·음성·장수·영동대로) 시·도를 함께 쓰거나 바로 뒤가 지역 말일 때만(guide-core BARE_WORD 와 같은 목록, 실제 AI 시험 12/10) */
+        if (gs.every(v => v.bare) && BARE_WORD.test(m.k) && !said.sd.length && !new RegExp(m.k + '\\s*(?:아파트|빌라|주택|단독|상가|토지|땅|집값|시세|쪽|지역|근처|에서|으로\\s*이사|로\\s*이사)').test(raw)) continue;
         gm.push({ k: m.k, v: gs });
       } else if (ds.length) {
         const bare = ds.every(v => v.bare);
@@ -352,8 +355,11 @@
   const STRUCT_W = /(방\s*\d|방\s*(한|두|세|네|다섯|여섯|일곱|여덟)\s*(개|칸)|\d\s*룸|침실|화장실\s*\d|욕실\s*\d|주차\s*\d|세대\s*당\s*주차|복층|테라스|정원|마당|펜트|재건축[^.]{0,10}(제외|빼|말고))/;
   const OTHER_TOPIC = /(양도세|취득세|종부세|재산세|증여|상속|대출|DSR|LTV|청약|가점|갈아타|팔고|매도|세금|분담금|전세\s*보증|보증보험|관리비)/;
   /** 새 문장이 '조건으로 집 찾기'인지: 구조 조건(방·욕실·주차·특화·재건축 제외) 또는 동 단위·여러 지역 + 집 + 찾는 말 */
+  /* 단지 이름 속 낱말(우방1·라테라스청담·연세리버테라스·펜트힐캐스케이드)은 구조 조건이 아님(12/10 대량 시험 — '우방1 시세'가 '방 1개인 집 찾기'로 가던 것):
+     구조 낱말이 다른 한글 바로 뒤에 붙어 있거나(우방1), 특화 낱말 뒤에 조사가 아닌 한글이 이어지면(펜트힐·테라스청담) 그 낱말을 이름으로 봄 */
+  const NAME_EMB = /[가-힣A-Za-z](방\s*\d|테라스|펜트|복층|정원|마당)|(테라스|펜트(?!하우스)|복층|정원|마당)(?![이가은는을를도와과랑나에로의만]|있|딸|달|포함|하우스|\s|$|[,.?!])[가-힣A-Za-z]/g;
   function detect(text, D) {
-    const t = String(text || ''), f = t.replace(/\s+/g, ' ');
+    const t = String(text || '').replace(NAME_EMB, ' '), f = t.replace(/\s+/g, ' ');
     if (OTHER_TOPIC.test(f)) return false;
     const st = STRUCT_W.test(f), house = HOUSE_W.test(f), verb = SEARCH_V.test(f);
     if (st && (house || verb || /(방|복층|테라스|펜트)/.test(f))) return true;

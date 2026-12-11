@@ -71,7 +71,7 @@ function boot(opt) {
   let src = read('tools/agent-backend.gs');
   if (opt.viewDays) src = src.replace(/const VIEW_DAYS = \d+;/, 'const VIEW_DAYS = ' + opt.viewDays + ';');
   if (opt.paidOpen) src = src.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;');
-  vm.runInContext(src + '\n;globalThis.__T = { OC, KC, ST, kcpTermCheck, pgCall, kcpMode, kcpOrderIdOf, VIEW_DAYS };', ctx);
+  vm.runInContext(src + '\n;globalThis.__T = { OC, KC, ST, kcpTermCheck, pgCall, kcpMode, kcpOrderIdOf, VIEW_DAYS, kcpGoodExpr };', ctx);
   ctx.bIsAdmin = k => k === 'ADMIN'; ctx.sessionUser = s => (s === 'adm' ? { k: 'ADMIN' } : s === 'usr' ? { k: 'U1' } : null);
   const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);
   return { ctx, T: ctx.__T, post, sheets, props, mails, calls, st };
@@ -179,6 +179,7 @@ check('② 거절된 주문은 완료 확인 안 됨', !E.post({ action: 'confir
   const c = M.calls[0] || { body: {} };
   check('④ 거래등록: 운영 주소·서버 금액·카드·Ret_URL(웹 앱 ?kcpret=1)', c.url === 'https://spl.kcp.co.kr/std/tradeReg/register' && c.body.good_mny === '9900' && c.body.pay_method === 'CARD'
     && c.body.Ret_URL === 'https://script.google.com/macros/s/TESTDEPLOY/exec?kcpret=1&k=report&o=' + mo.orderId && c.body.kcp_cert_info === FAKE.KCP_CERT_INFO, c);
+  check('④ v99 거래등록: 제공기간 good_expr = 1:오늘(한국 시간)+90일 뒤(약관 결제일부터 90일과 같게)', /^1:\d{16}$/.test(c.body.good_expr) && c.body.good_expr === M.T.kcpGoodExpr('report') && r.goodExpr === c.body.good_expr, c.body.good_expr);
   check('④ 거래등록 응답: 결제창 주소·승인키, 비밀값 없음', r.ok && r.approvalKey === 'AK123' && /kcp\.co\.kr/.test(r.payUrl) && !secretIn(JSON.stringify(r)), r);
   M.st.payUrl = 'https://evil.example.com/pay';
   const r2 = M.post({ action: 'kcpRegister', kind: 'report', orderId: mo.orderId });
@@ -211,6 +212,15 @@ check('② 거절된 주문은 완료 확인 안 됨', !E.post({ action: 'confir
   check('④ 취소 뒤 완료 확인 안 됨(승인 기록 없음)', !C.post({ action: 'confirmPayment', paymentKey: '26120812345678', orderId: co.orderId, amount: 9900 }).ok);
 }
 
+/* v99 결제창 제공기간(good_expr) 계산 — 리포트 결제일~결제일+VIEW_DAYS, 단건 1회('0') */
+{ const G = boot(), g = G.T.kcpGoodExpr;
+  check('v99 제공기간: 한국 시간 기준 결제일·90일 뒤(12/10 00시 KST → 2027-03-10)', g('report', new Date('2026-12-09T15:00:00Z')) === '1:2026121020270310', g('report', new Date('2026-12-09T15:00:00Z')));
+  check('v99 제공기간: 18자(공식 string18)·서버 VIEW_DAYS 90', g('report').length === 18 && G.T.VIEW_DAYS === 90);
+  check('v99 제공기간: 단건 결제는 1회 제공 \'0\'', g('single') === '0');
+  const R = boot({ props: REV }).post({ action: 'kcpConfig' });
+  check('v99 kcpConfig: PC 결제창용 제공기간(리포트·단건)', R.expr && R.expr.report === g('report') && R.expr.single === '0', R.expr);
+  check('v99 준비 전 kcpConfig 에는 제공기간 없음(그대로)', !G.post({ action: 'kcpConfig' }).expr); }
+
 /* 정식 판매 = PAID_OPEN + KCP_LIVE_OPEN */
 { const L = boot({ paidOpen: true, props: { KCP_SITE_CD: FAKE.KCP_SITE_CD, KCP_CERT_INFO: FAKE.KCP_CERT_INFO, KCP_LIVE_OPEN: 'true' } });
   check('정식 판매: PAID_OPEN + KCP_LIVE_OPEN → live', L.post({ action: 'kcpConfig' }).mode === 'live');
@@ -237,7 +247,7 @@ function mkPay(site, cfg, ua) {
   const doc = { readyState: 'loading', addEventListener() {}, createElement: mkEl, head: { appendChild(s) { setTimeout(() => s.onload && s.onload(), 0); } }, body: { appendChild() {}, prepend() {} }, querySelector: () => null, getElementById: () => null };
   const fetch = (u, o) => { const b = JSON.parse(o.body); posts.push(b);
     const j = b.action === 'kcpConfig' ? cfg : b.action === 'kcpApprove' ? { ok: true, tno: '26120812345678', orderId: b.orderId, amount: 9900 }
-      : b.action === 'kcpRegister' ? { ok: true, approvalKey: 'AK', payUrl: 'https://rsmpay.kcp.co.kr/pay/mobileGW.kcp', traceNo: 'T', retUrl: 'https://script.google.com/x/exec?kcpret=1', ordrNo: 'JDJ261208ABCDEF1234', amount: 9900, name: '집예보 단지 리포트' } : { ok: false };
+      : b.action === 'kcpRegister' ? { ok: true, approvalKey: 'AK', payUrl: 'https://rsmpay.kcp.co.kr/pay/mobileGW.kcp', traceNo: 'T', retUrl: 'https://script.google.com/x/exec?kcpret=1', ordrNo: 'JDJ261208ABCDEF1234', amount: 9900, name: '집예보 단지 리포트', goodExpr: '1:2026120920270309' } : { ok: false };
     return Promise.resolve({ json: () => Promise.resolve(j) }); };
   vm.runInNewContext(payjs, { window: w, location: loc, document: doc, localStorage: { getItem: () => null }, fetch, navigator: { userAgent: ua || 'Mozilla/5.0 (Windows NT 10.0)' }, setTimeout });
   return { P: w.JDJ_PAY, w, posts, els, loc };
@@ -264,6 +274,7 @@ const READY = { ok: true, ready: true, mode: 'review', env: 'prod', siteCd: 'AM5
     const r = await X.P.open(ORD, { kind: 'report', back: 'https://x/premium/success/', email: 'a@b.c' });
     const ap = X.posts.find(p => p.action === 'kcpApprove');
     check('⑥ PC 결제창 양식: 사이트 코드·주문번호(하이픈 없음)·서버 금액·카드', X.form && X.form.site_cd.value === 'AM5HY' && X.form.ordr_idxx.value === 'JDJ261208ABCDEF1234' && X.form.good_mny.value === '9900' && X.form.pay_method.value === '100000000000', X.form && Object.keys(X.form));
+    check('⑥ v99 PC 결제창 양식: 제공기간 good_expr(예전 서버면 화면 계산 1:오늘+90일)', X.form && X.form.good_expr.value === X.P.goodExpr('report', null), X.form && X.form.good_expr);
     check('⑥ PC: m_Completepayment → 서버 승인(enc_data·enc_info·tran_cd) → 완료 화면 주소', ap && ap.enc_data === 'ENC' && ap.tran_cd === '00100000' && ap.kind === 'report' && X.closed && /premium\/success\/\?paymentKey=26120812345678&orderId=JDJ261208-ABCDEF1234&amount=9900$/.test(X.loc.href), [ap, X.loc.href]);
     check('⑥ 화면에 인증서·개인키 없음', !secretIn(JSON.stringify(X.posts)) && !/cert/i.test(JSON.stringify(X.form))); }
   { const X = mkPay({ PAID_OPEN: false, PAY_REVIEW: true }, READY);
@@ -275,13 +286,17 @@ const READY = { ok: true, ready: true, mode: 'review', env: 'prod', siteCd: 'AM5
     await new Promise(r => setTimeout(r, 20));
     const f = X.els.find(x => x.tag === 'form'), v = {}; (f ? f.children : []).forEach(c => { v[c.name] = c.value; });
     check('⑥ 모바일: 서버 거래등록 → 결제창(encodingFilter) 양식 제출·Ret_URL·승인키', X.posts.some(p => p.action === 'kcpRegister') && f && f.submitted && f.action === 'https://rsmpay.kcp.co.kr/pay/jsp/encodingFilter/encodingFilter.jsp'
-      && v.approval_key === 'AK' && /kcpret=1/.test(v.Ret_URL) && v.pay_method === 'CARD' && v.encoding_trans === 'UTF-8', v); }
+      && v.approval_key === 'AK' && /kcpret=1/.test(v.Ret_URL) && v.pay_method === 'CARD' && v.encoding_trans === 'UTF-8', v);
+    check('⑥ v99 모바일 결제창 양식: 서버가 준 제공기간 good_expr 그대로', v.good_expr === '1:2026120920270309', v.good_expr); }
+  { const X = mkPay({ PAID_OPEN: false, PAY_REVIEW: true }, READY), g = X.P.goodExpr;
+    check('⑥ v99 화면 제공기간: 서버 값 우선·단건 \'0\'·형식 틀린 서버 값은 무시하고 계산', g('report', { expr: { report: '1:2026120920270309' } }) === '1:2026120920270309' && g('single', {}) === '0'
+      && g('report', { expr: { report: 'x' } }, Date.parse('2026-12-09T15:00:00Z')) === '1:2026121020270310' && g('report', null, Date.parse('2026-12-09T14:59:00Z')) === '1:2026120920270309'); }
 
   /* 결제 화면 */
   const co = read('premium/checkout/index.html');
   check('⑥ 리포트 결제 화면: kind report 로 열고, 서버 확인 전 단추는 \'카드 결제 준비 중\'', /P\.open\(o, \{ kind: 'report'/.test(co) && /'카드 결제 준비 중'/.test(co) && /let CARD = false;/.test(co) && /P\.gate\(\)/.test(co));
   check('⑥ 결제 화면: 회원가입 없이 결제(비회원 구매) 안내', co.includes('회원가입 없이 결제해요'));
-  check('잠금 그대로: 화면 PAID_OPEN·PAY_REVIEW=false, 서버 PAID_OPEN=false', /PAID_OPEN:\s*false/.test(read('assets/config.js')) && /PAY_REVIEW:\s*false/.test(read('assets/config.js')) && /^const PAID_OPEN = false;/m.test(GS));
+  check('잠금 그대로: 화면 PAID_OPEN·PAY_REVIEW=false, 서버 PAID_OPEN=false', /PAID_OPEN:\s*false/.test(read('assets/config.js')) && /PAY_REVIEW:\s*true/.test(read('assets/config.js')) && /^const PAID_OPEN = false;/m.test(GS));
   check('서버 맨 위 요약 v91', /백엔드 \((v9[2-9]:[^/]*\/ )*v91: NHN KCP 표준결제/.test(GS.slice(0, 900)) && /\* v91 변경 요약 한 줄/.test(GS));
   console.log(`NHN KCP 표준결제 연동 시험: ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);

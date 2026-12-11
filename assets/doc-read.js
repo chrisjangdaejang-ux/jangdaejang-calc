@@ -1,0 +1,161 @@
+/* 문서 읽기(공용) — 사진·PDF를 이 기기 안에서만 읽어요(engine #279 AI 비서 첨부 · 대표 12/10 '1차 출시 필수').
+   - PDF 글자: pdf.js(assets/vendor/pdfjs — reg-upload.js 와 같은 파일, 고를 때만 불러옴). 쪽 번호를 그대로 지켜서 돌려줘요(원문 쪽 근거).
+   - 사진·스캔 PDF 글자: 기기 안 OCR tesseract.js 7 + 한국어 tessdata_fast(assets/vendor/tesseract — Apache-2.0, 외부 CDN 안 씀, 처음 한 번 약 5MB).
+   - 파일·사진·읽은 글자는 집예보 서버를 포함해 어디에도 보내지 않고 저장하지 않아요(이 파일에는 전송 코드가 없어요 — 라이브러리 파일만 이 사이트에서 받음).
+   - 주민·외국인·법인등록번호, 휴대폰·전화번호, 계좌·카드 번호는 읽자마자 가려요(mask). 가림은 완벽하지 않을 수 있어 화면에도 그렇게 적어요.
+   window.JDJ_DOCREAD = { LIM, kindOf, check, mask, detect, pdfOpen, pdfPageText, pdfRender, imageCanvas, ocr, ocrStop, thumb, hasText }  (node: module.exports — 순수 함수만 시험) */
+(function (root) {
+  'use strict';
+  /* 한도: 한 번에 사진·PDF 12개, 합쳐서 30쪽, 파일 하나 20MB, 모두 60MB. 사진은 긴 변 2400px로 줄여 읽어요(휴대폰 메모리 보호) */
+  const LIM = { files: 12, pages: 30, fileMB: 20, totalMB: 60, side: 2400, thumb: 220 };
+
+  /** 파일 종류: 'pdf' | 'image' | 'heic'(아이폰 고효율 사진 — 열 수 있는 브라우저만) | '' (못 읽는 파일) */
+  function kindOf(f) {
+    const t = String((f && f.type) || '').toLowerCase(), n = String((f && f.name) || '').toLowerCase();
+    if (t === 'application/pdf' || /\.pdf$/.test(n)) return 'pdf';
+    if (/hei[cf]/.test(t) || /\.hei[cf]$/.test(n)) return 'heic';
+    if (/^image\/(jpeg|jpg|png|webp|bmp|gif)$/.test(t) || /\.(jpe?g|png|webp|bmp|gif)$/.test(n)) return 'image';
+    return '';
+  }
+  /** 새로 고른 파일 검사. cur = { files, pages, bytes } 지금까지 담긴 양 → { ok:[{f,kind}], err:[문장] } */
+  function check(files, cur) {
+    cur = cur || { files: 0, pages: 0, bytes: 0 };
+    const ok = [], err = []; let nf = cur.files, nb = cur.bytes;
+    Array.prototype.forEach.call(files || [], f => {
+      const k = kindOf(f), nm = String(f.name || '파일').slice(0, 40);
+      if (!k) return err.push(`${nm}: 사진(JPG·PNG)이나 PDF만 올릴 수 있어요.`);
+      if (!(f.size > 0)) return err.push(`${nm}: 빈 파일이에요.`);
+      if (f.size > LIM.fileMB * 1048576) return err.push(`${nm}: 너무 커요(파일 하나 ${LIM.fileMB}MB까지).`);
+      if (nf + 1 > LIM.files) return err.push(`한 번에 ${LIM.files}개까지 올릴 수 있어요.`);
+      if (nb + f.size > LIM.totalMB * 1048576) return err.push(`모두 합쳐 ${LIM.totalMB}MB까지 올릴 수 있어요.`);
+      nf++; nb += f.size; ok.push({ f: f, kind: k });
+    });
+    return { ok: ok, err: err.filter((x, i, a) => a.indexOf(x) === i) };
+  }
+
+  /* ---------- 가림(개인정보) — 읽은 글자는 화면에 그리기 전에 반드시 이 함수를 거쳐요 ---------- */
+  const digits = s => (String(s).match(/\d/g) || []).length;
+  function mask(text) {
+    let s = String(text == null ? '' : text);
+    /* 주민·외국인·법인등록번호(6자리-7자리, 띄어쓰기·OCR 공백 포함, 뒷자리 일부가 이미 *여도) → 전부 가림 */
+    s = s.replace(/(^|[^\d])\d{6}\s*[-–—~]\s*[\d*]{7}(?!\d)/g, (m, a) => a + '******-*******');
+    s = s.replace(/(^|[^\d])\d{6}[1-8]\d{6}(?!\d)/g, (m, a) => a + '******-*******');
+    /* 휴대폰·전화: 가운데를 가림 */
+    s = s.replace(/(^|[^\d])(01[016789]|0[2-6]\d?|070|050\d?|1[5-8]\d{2})\s*[-.)]\s*(\d{3,4})\s*[-.]\s*(\d{4})(?!\d)/g, (m, a, x, y, z) => `${a}${x}-****-${z}`);
+    s = s.replace(/(^|[^\d])(01[016789])(\d{3,4})(\d{4})(?!\d)/g, (m, a, x, y, z) => `${a}${x}-****-${z}`);
+    /* 계좌·카드: 숫자 묶음 2~4개를 -로 이은 10자리 이상(날짜 2026-12-10, 등기 순위 3-1 은 그대로) → 마지막 4자리만 남김 */
+    s = s.replace(/(^|[^\d-])(\d{2,6}(?:\s?-\s?\d{2,8}){1,4})(?![\d-])/g, (m, a, g) => {
+      if (digits(g) < 10 || /^\d{4}-\d{1,2}-\d{1,2}$/.test(g)) return m;
+      let keep = 4; return a + g.split('').reverse().map(c => /\d/.test(c) ? (keep-- > 0 ? c : '*') : c).reverse().join('');
+    });
+    /* '계좌' '카드' 낱말 바로 뒤의 붙은 숫자 10~16자리 */
+    s = s.replace(/((?:계좌|입금|카드)[^\d\n]{0,12})(\d{6,12})(\d{4})(?!\d)/g, (m, a, x, z) => a + x.replace(/\d/g, '*') + z);
+    return s;
+  }
+
+  /* ---------- 문서 종류 알아보기 ---------- */
+  /** 글자 → { type: 'reg'|'contract'|'unknown', sub, label, parts:{title,gap,eul} } — 판정 근거 낱말만 봐요(내용 판단 없음) */
+  function detect(text) {
+    const s = String(text || '').replace(/\s+/g, '');
+    const parts = { title: /표제부/.test(s), gap: /【?갑구】?/.test(s) && /(소유권|순위번호)/.test(s), eul: /【?을구】?/.test(s) };
+    if (parts.gap && /(등기사항|등기부|순위번호|접수|등기목적)/.test(s)) return { type: 'reg', sub: /집합건물/.test(s) ? 'unit' : /토지/.test(s) && !/건물/.test(s) ? 'land' : 'bldg', label: '등기사항증명서(등기부)', parts: parts };
+    const party = /(임대인|임차인|매도인|매수인)/.test(s), money = /(보증금|매매대금|계약금|잔금|차임|월세)/.test(s);
+    if ((/계약서/.test(s) || party) && money) {
+      const shop = /(상가건물|상가|권리금|업종|영업)/.test(s) && /(임대인|임차인)/.test(s);
+      const sale = /(매도인|매수인|매매대금)/.test(s) && !/(임대인|임차인)/.test(s);
+      const wol = /(차임|월세)/.test(s);
+      const sub = sale ? 'sale' : shop ? 'shop' : wol ? 'wolse' : 'jeonse';
+      return { type: 'contract', sub: sub, label: { sale: '매매 계약서', shop: '상가 임대차 계약서', wolse: '월세 계약서', jeonse: '전세 계약서' }[sub], parts: parts };
+    }
+    return { type: 'unknown', sub: '', label: '알 수 없는 문서', parts: parts };
+  }
+  /** 쪽 글자가 읽을 만큼 있는지(공백 뺀 30자) — 없으면 사진처럼 저장된 PDF 쪽이라 OCR 로 넘겨요 */
+  const hasText = t => String(t || '').replace(/\s/g, '').length >= 30;
+
+  /* ---------- PDF ---------- */
+  const abs = (base, p) => { try { return new URL(base + p, root.location.href).href; } catch (e) { return base + p; } };
+  let LIB = null;
+  function pdfjs(base) {
+    return LIB || (LIB = import(base + 'assets/vendor/pdfjs/pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = base + 'assets/vendor/pdfjs/pdf.worker.min.mjs'; return m; }).catch(e => { LIB = null; throw e; }));
+  }
+  /** PDF 열기 → pdf.js 문서. 실패는 code 로: 'password'(비밀번호 필요) · 'badpass'(비밀번호 틀림) · 'broken'(손상·PDF 아님) · 'lib'(라이브러리 못 불러옴) */
+  async function pdfOpen(buf, base, password) {
+    let m;
+    try { m = await pdfjs(base); } catch (e) { throw Object.assign(new Error('lib'), { code: 'lib' }); }
+    try {
+      return await m.getDocument({ data: buf, password: password || undefined, cMapUrl: base + 'assets/vendor/pdfjs/cmaps/', cMapPacked: true, isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise;
+    } catch (e) {
+      const n = e && e.name;
+      if (n === 'PasswordException') throw Object.assign(new Error('password'), { code: e.code === 2 ? 'badpass' : 'password' });
+      throw Object.assign(new Error('broken'), { code: 'broken' });
+    }
+  }
+  /** 한 쪽 글자 → 줄 배열(같은 높이 글자를 왼쪽부터 이어 붙임 — reg-upload.js pdfText 와 같은 방법) */
+  async function pdfPageText(doc, p) {
+    const tc = await (await doc.getPage(p)).getTextContent(), rows = [];
+    tc.items.forEach(it => { if (!it.str) return; const y = it.transform[5], x = it.transform[4]; let r = rows.find(z => Math.abs(z.y - y) < 2.5); if (!r) rows.push(r = { y: y, a: [] }); r.a.push({ x: x, s: it.str }); });
+    return rows.sort((a, b) => b.y - a.y).map(r => r.a.sort((a, b) => a.x - b.x).map(z => z.s).join(' '));
+  }
+  /** 한 쪽 그림 → canvas(긴 변 side px) — 미리 보기(작게)와 OCR(크게)에 씀 */
+  async function pdfRender(doc, p, side) {
+    const pg = await doc.getPage(p), v1 = pg.getViewport({ scale: 1 }), sc = Math.min(4, side / Math.max(v1.width, v1.height));
+    const vp = pg.getViewport({ scale: sc }), c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+    return c;
+  }
+
+  /* ---------- 사진 ---------- */
+  /** 사진 파일 → canvas(긴 변 side 이하, 휴대폰 사진 방향 정보 반영). 못 열면 code 'image' */
+  async function imageCanvas(file, side) {
+    side = side || LIM.side;
+    let src = null, url = '';
+    try { src = await root.createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      url = URL.createObjectURL(file);
+      src = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(Object.assign(new Error('image'), { code: 'image' })); im.src = url; }).finally(() => { if (url) URL.revokeObjectURL(url); });
+    }
+    const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, sc = Math.min(1, side / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc));
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(src, 0, 0, c.width, c.height);
+    if (src.close) try { src.close(); } catch (e) {}
+    return c;
+  }
+  /** 큰 canvas → 작은 미리 보기 그림 주소(data: — 이 화면 메모리에만, 닫으면 사라짐) */
+  function thumb(c, side) {
+    side = side || LIM.thumb;
+    const sc = Math.min(1, side / Math.max(c.width, c.height)), t = document.createElement('canvas');
+    t.width = Math.max(1, Math.round(c.width * sc)); t.height = Math.max(1, Math.round(c.height * sc));
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+    const u = t.toDataURL('image/jpeg', 0.72); t.width = t.height = 0; return u;
+  }
+
+  /* ---------- 기기 안 OCR(tesseract.js) ---------- */
+  let W = null, onLog = null;
+  function script(src) {
+    return new Promise((ok, no) => { if (root.Tesseract) return ok(); const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => ok(); s.onerror = () => no(new Error('lib')); document.head.appendChild(s); });
+  }
+  function worker(base) {
+    const V = abs(base, 'assets/vendor/tesseract/');
+    return W || (W = script(V + 'tesseract.min.js?v=1').then(() => root.Tesseract.createWorker('kor', 1 /* LSTM 전용 */, {
+      workerPath: V + 'worker.min.js', corePath: V, langPath: V + 'lang', gzip: true, workerBlobURL: false,
+      logger: m => { if (onLog) try { onLog(m); } catch (e) {} }
+    })).then(async w => { await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }); return w; })
+      .catch(e => { W = null; throw Object.assign(new Error('ocr'), { code: 'ocr' }); }));
+  }
+  /** canvas → { text, conf(0~100) }. prog(0~1, 단계) 로 진행 알림. 처음 한 번은 엔진·한국어 자료(약 5MB)를 이 사이트에서 받아요 */
+  async function ocr(canvas, base, prog) {
+    onLog = m => { if (prog && m && typeof m.progress === 'number') prog(m.progress, m.status === 'recognizing text' ? 'read' : 'load'); };
+    const w = await worker(base);
+    const r = await w.recognize(canvas);
+    onLog = null;
+    return { text: (r && r.data && r.data.text) || '', conf: Math.round((r && r.data && r.data.confidence) || 0) };
+  }
+  /** 읽기 멈춤·화면 닫음 → 엔진 끄기(메모리 돌려줌) */
+  async function ocrStop() { const p = W; W = null; onLog = null; if (p) try { (await p).terminate(); } catch (e) {} }
+
+  const API = { LIM, kindOf, check, mask, detect, hasText, pdfOpen, pdfPageText, pdfRender, imageCanvas, thumb, ocr, ocrStop };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_DOCREAD = API;
+})(typeof window !== 'undefined' ? window : this);

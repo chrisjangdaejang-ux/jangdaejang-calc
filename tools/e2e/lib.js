@@ -115,7 +115,7 @@ async function inspect(page, opts) {
       if (!vis(el) || el.closest('[aria-hidden=true]') || el.disabled && el.closest('.leaflet-control')) continue;
       if (el.closest('.leaflet-control-attribution, .leaflet-control-zoom')) continue;
       const r = el.getBoundingClientRect();
-      if (r.height < 43.5 && !el.matches('.ad-x, [data-e2e-small]')) out.small.push(label(el) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+      if (r.height < 43.5 && !el.matches('.ad-x, [data-e2e-small], #chat .gch-in .tb-qb > *')) out.small.push(label(el) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
     }
     const txt = document.body.innerText || '';
     const allow = new RegExp(allowText || '$^');

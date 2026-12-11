@@ -36,7 +36,7 @@
     const at = Math.round(+x.at) || 0;
     if (k === 'search' || k === 'watch' || k === 'own') { const d = danji(x); return d ? Object.assign({ k, id: did(d), at }, d) : null; }
     if (k === 'area') { const g = String(x.g || ''), n = txt(x.n, 20); return CODE.test(g) ? { k, id: g, g, n, at } : null; }
-    if (k === 'q') { const t = mask(x.t); return t ? { k, id: t, t, at } : null; }
+    if (k === 'q') { const t = mask(x.t); return t ? Object.assign({ k, id: t, t, at }, x.ty === 1 ? { ty: 1 } : {}) : null; }   // ty 1 = 사람이 직접 적거나 말한 질문(guide.js TYPED)
     if (k === 'cmp') {
       const ds = (Array.isArray(x.ds) ? x.ds : []).map(d => { const o = danji(d); if (!o) return null; const p = Math.round(+d.p); o.p = isFinite(p) && p > 0 && p < 10000000 ? p : null; o.pa = /^\d{6}$/.test(String(d.pa || '')) ? String(d.pa) : ''; return o; }).filter(Boolean).slice(0, 3);
       if (ds.length < 2) return null;
@@ -91,7 +91,7 @@
       if (x.k === 'search' || x.k === 'watch' || x.k === 'own') { const d = dj[x.id] || (dj[x.id] = { code: x.code, dong: x.dong, apt: x.apt, band: x.band, kinds: [], at: x.at }); if (d.kinds.indexOf(x.k) < 0) d.kinds.push(x.k); }
       if (x.k === 'area' && areas.indexOf(x.g) < 0) areas.push(x.g);
       if (x.k === 'cmp') cmps.push({ ds: x.ds, u: x.u, at: x.at });
-      if (x.k === 'q') qs.push({ t: x.t, at: x.at });
+      if (x.k === 'q' && x.ty === 1) qs.push({ t: x.t, at: x.at });   // '최근 질문' 근거는 직접 적은 질문만(단추·원고 선택지로 보낸 글, ty 없는 예전 기록은 빼요 — 대표 12/10 08:16)
     });
     Object.keys(dj).forEach(id => { if (areas.indexOf(dj[id].code) < 0) areas.push(dj[id].code); });
     return { on: read(ls, now).on, danji: Object.keys(dj).map(id => dj[id]), areas: areas.slice(0, 10), cmps, qs };

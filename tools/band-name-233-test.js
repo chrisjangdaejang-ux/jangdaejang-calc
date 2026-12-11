@@ -1,0 +1,22 @@
+/* engine #233 P0: 평형 열쇠 '40㎡ 이하'(실제 전용 0~45㎡ 미만)를 화면에 '40㎡ 이하'로 보이지 않게 — 자료 열쇠·주소 b= 는 그대로 */
+const fs = require('fs'), path = require('path');
+const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+let pass = 0, fail = 0;
+const check = (n, ok) => { if (ok) pass++; else { fail++; console.log('FAIL', n); } };
+const mine = R('mine/index.html');
+check('mine: BN 도우미', /const BN = b => b === '40㎡ 이하' \? '45㎡ 미만' : \(b \|\| ''\);/.test(mine));
+eval(mine.match(/const BN = [^\n]+/)[0].replace('const BN', 'global.BN'));
+check('BN 변환', BN('40㎡ 이하') === '45㎡ 미만' && BN('59㎡대') === '59㎡대' && BN(undefined) === '');
+check('mine: 화면에 날 band 그대로 출력 없음', !/esc\(S\.band\)|esc\(S\.band \|\|/.test(mine) && !/>\$\{esc\(x\[3\]\)\}<\/button>/.test(mine) && !/<td class="sh">\$\{esc\(x\[3\]\)\}/.test(mine));
+check('mine: 평형 단추 열쇠는 그대로(data-b)', /data-b="\$\{esc\(x\[3\]\)\}"/.test(mine));
+check('mine: 주소 b= 는 열쇠 그대로', /b=\$\{encodeURIComponent\(S\.band\)\}/.test(mine));
+check('narrative: 45㎡ 미만', /c\.band === '40㎡ 이하' \? '45㎡ 미만' : c\.band/.test(R('assets/narrative.js')));
+const rpt = R('buy/report/index.html');
+check('report: 칩 글자 45㎡ 미만·data-v 열쇠 그대로', /data-v="\$\{b\}">\$\{b === '40㎡ 이하' \? '45㎡ 미만' : b\}<\/button>/.test(rpt));
+check('guide: 40㎡대 대신 45㎡ 미만', /band === '40㎡ 이하' \? '45㎡ 미만' : AX\.bandTxt\(band\) \+ '대'/.test(R('assets/guide.js')));
+const sr = R('switch/rent/index.html');
+check('switch/rent: 지금 집·목록·평형 선택 글자', /esc\(BN\(h\.band\)\)\}<small>/.test(sr) && /지금 집 <b>\$\{esc\(h\.apt\)\} \$\{esc\(BN\(h\.band\)\)\}/.test(sr) && /\$\{x \? esc\(BN\(x\)\) : '모든 평형'\}/.test(sr) && /<option value="\$\{esc\(x\)\}"/.test(sr));
+const sw = R('sw.js');
+check('파일 번호: narrative v33·guide v97 (화면·sw)', /narrative\.js\?v=33/.test(mine) && /narrative\.js\?v=33/.test(rpt) && /narrative\.js\?v=33/.test(sw) && /guide\.js\?v=97/.test(sw) && /guide\.js\?v=97/.test(R('assistant/index.html')));
+console.log(`band-name-233: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

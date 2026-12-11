@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="집예보">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="../assets/pwa.js?v=4" defer></script>
+<script src="../assets/biz.js?v=4" defer></script>
+<title>내 집 마련 플래너 — 내 조건이면 어떤 대출로 얼마짜리 집까지? | 집예보</title>
+<meta name="application-name" content="집예보">
+<meta name="description" content="현금·소득·생애최초·신혼 조건을 넣으면 은행 주담대(변동·혼합·주기형·고정)와 보금자리론·디딤돌·신생아 특례 중 어떤 대출로 얼마짜리 집까지 살 수 있는지, 6억·15억 같은 경계선에서 현금이 얼마나 달라지는지 공식 규칙으로 계산해요.">
+<link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/plan/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="집예보">
+<meta property="og:title" content="내 집 마련 플래너 — 집예보">
+<meta property="og:description" content="대출 종류별 최대 집값·금리 유형별 한도·경계선 효과를 한 화면에. 금융위원회·한국주택금융공사 공식 규칙 기준, 무료.">
+<meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/plan/">
+<meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/buy.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="내 집 마련 플래너 — 집예보">
+<meta name="twitter:description" content="대출 종류별 최대 집값·금리 유형별 한도·경계선 효과를 한 화면에.">
+<meta name="twitter:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/buy.png">
+<script>window.JDJ_CONFIG = { tool:'plan', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
+<script src="../assets/track.js?v=3"></script>
+<script src="../assets/stat.js?v=8"></script>
+<script src="../assets/config.js?v=17"></script>
+<script src="../tax/tax-engine.js?v=5"></script>
+<script src="../tax/changes-data.js?v=1"></script>
+<script src="../assets/reg-zones.js?v=2"></script>
+<script src="../assets/loan-rules.js?v=4"></script>
+<script src="../assets/loan-core.js?v=7"></script>
+<script src="../assets/policy-kb.js?v=2"></script>
+<script src="../assets/plan-core.js?v=2"></script>
+<script src="../assets/share.js?v=15"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/aplus.css?v=50">
+<script src="../assets/tabbar.js?v=11" defer></script>
+<script src="../assets/nw.js?v=1" defer></script>
+<style>
+.wrap{max-width:1080px;margin:0 auto;padding:22px 16px 60px}
+.hero{margin-bottom:18px}
+.hero h1{font-size:clamp(27px,5.6vw,40px);font-weight:900;letter-spacing:-.04em;line-height:1.2;margin:8px 0 8px}
+.hero h1 em{font-style:normal;color:var(--blue)}
+.lead{color:var(--sub2);font-size:16px;margin:0;max-width:680px;line-height:1.6}
+.grid{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+.grid>*{min-width:0}
+.panel h2{font-size:18px;font-weight:900;margin:0 0 14px;letter-spacing:-.3px}
+.panel h2 small{display:block;font-size:13.5px;font-weight:500;color:var(--sub2);margin-top:4px;letter-spacing:0}
+.field{margin-bottom:16px}
+.field>label:not(.ck),.field>.lb{display:block;font-size:15px;font-weight:700;margin-bottom:8px;color:var(--text)}
+.hint{font-size:13.5px;color:var(--sub2);margin-top:6px;line-height:1.55}
+.inp{display:flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:50px}
+.inp:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(67,56,202,.15)}
+.inp input{flex:1;border:0;outline:0;padding:0 12px;font:inherit;font-size:18px;font-weight:700;background:transparent;min-width:0;color:var(--text);min-height:48px}
+.inp input::placeholder{color:#8B95A1;font-weight:500}
+.inp .unit{padding:0 12px;color:var(--sub2);font-size:14.5px;white-space:nowrap}
+select{width:100%;min-height:50px;padding:0 12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:16px;background:#fff;color:var(--text)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.seg{display:grid;gap:6px;grid-template-columns:repeat(3,1fr)}
+.seg button{border:1px solid var(--line);background:#fff;min-height:50px;padding:6px;border-radius:12px;font:inherit;font-size:15px;font-weight:700;color:var(--sub);cursor:pointer;line-height:1.3;min-width:0;word-break:keep-all}
+.seg button.on{background:var(--blue-l);border-color:var(--blue);color:var(--blue)}
+.field>.ck,.ck{display:flex;align-items:center;gap:10px;font-size:15px;min-height:44px;cursor:pointer}
+.ck input{width:20px;height:20px;accent-color:var(--blue)}
+.go-btn{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-size:17px;font-weight:900;cursor:pointer;margin-top:4px}
+.result{background:var(--blue-l);border-radius:20px;padding:22px 20px}
+.result .lbl{font-size:15px;font-weight:700;color:var(--blue)}
+.result .big{font-size:clamp(32px,7vw,48px);font-weight:900;letter-spacing:-.04em;line-height:1.15;margin:4px 0 6px;color:var(--text)}
+.result .why{font-size:16.5px;font-weight:700;line-height:1.55;color:var(--text);margin:8px 0 0}
+.empty{background:var(--gray);border-radius:20px;padding:22px 20px;font-size:16px;color:var(--sub);line-height:1.6}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+@media(max-width:560px){.stats{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stats .stat:last-child{grid-column:1/-1}}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.stat .k{font-size:13.5px;color:var(--sub2);font-weight:700}
+.stat .v{font-size:clamp(17px,4.6vw,20px);font-weight:900;letter-spacing:-.03em;margin-top:2px;word-break:keep-all;overflow-wrap:anywhere}
+.stat .d{font-size:13px;color:var(--sub2);line-height:1.5;margin-top:2px}
+@media(min-width:881px){.stat .v{font-size:18px;white-space:nowrap}}
+.sec{margin-top:16px}
+.sec h2{font-size:18px;font-weight:900;margin:0 0 4px}
+.sec .sub{font-size:14px;color:var(--sub2);margin:0 0 12px;line-height:1.55}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{text-align:left;font-size:13px;color:var(--sub2);font-weight:700;padding:8px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:10px 6px;border-bottom:1px solid var(--line2);vertical-align:top;line-height:1.5}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td small{display:block;color:var(--sub2);font-size:12.5px;white-space:normal}
+tr.top td{background:#F5F4FD}
+tr.no td{color:var(--sub3)}
+/* 표를 줄마다 카드로(가로 밀기 없이, 화면 너비와 상관없이) — 이름 한 줄 + 숫자 칸 나란히 */
+table.cards thead{display:none}table.cards tr{display:grid;grid-template-columns:repeat(var(--nc,3),minmax(0,1fr));gap:4px 10px;padding:10px 8px;border-bottom:1px solid var(--line2)}
+table.cards td{border:0;padding:0;text-align:left!important;white-space:normal;background:none!important;min-width:0}table.cards td:first-child{grid-column:1/-1;font-weight:700;margin-bottom:2px}
+table.cards td[data-k]:before{content:attr(data-k);display:block;font-size:12px;color:var(--sub2);font-weight:500}table.cards tr.top{background:#F5F4FD;border-radius:12px}
+@media(max-width:600px){table.cards.c4 tr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bl{display:grid;gap:8px}
+.bl div{background:var(--gray2);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.6}
+.bl b{color:var(--neg)}
+.when{display:grid;gap:8px;margin-top:10px}
+.when div{font-size:14px;line-height:1.6;color:var(--sub)}
+.when b{color:var(--text)}
+.xl{display:grid;gap:8px;margin-top:12px}
+.xl a{display:flex;align-items:center;gap:10px;padding:14px 16px;min-height:56px;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:inherit;background:#fff}
+.xl b{display:block;font-size:15.5px;color:var(--blue)}
+.xl small{display:block;font-size:13.5px;color:var(--sub2);margin-top:2px}
+.xl .go{margin-left:auto;color:#B0B8C1;font-size:22px}
+.basis{font-size:14px;color:var(--sub);background:var(--gray2);border:1px solid var(--line2);border-radius:14px;padding:12px 14px;margin-top:16px;line-height:1.6}
+.rules{font-size:13.5px;color:var(--sub2);margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+.rules h3{font-size:15px;color:var(--text);margin:0 0 8px}
+.rules ul{margin:0;padding-left:18px}
+.rules li{margin-bottom:6px;line-height:1.55}
+.rules a{color:var(--sub)}
+.st{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 7px;margin-left:4px;background:var(--gray);color:var(--sub2)}
+.st.bill{background:#FFF4E5;color:#B45309}
+</style>
+<script src="../assets/back.js?v=8" defer></script>
+<script src="../assets/fss-rate-hint.js?v=1" data-kind="mortgage" data-input="rate" defer></script>   <!-- 금리 칸 아래 은행 공시 금리 범위(금융상품한눈에 저장본) -->
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name>집예보</span></a>
+  <div class="badge plain">내 집 마련 플래너</div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <span class="tag">내 집 마련 플래너 · 무료</span>
+    <h1>내 조건이면 <em>어떤 대출로</em><br>얼마짜리 집까지?</h1>
+    <p class="lead">현금·소득·가구 조건을 넣으면 은행 주담대(금리 유형 4가지)와 보금자리론·디딤돌·신생아 특례 중 어떤 길로 얼마짜리 집까지 살 수 있는지, 6억·15억 같은 경계선을 넘을 때 현금이 얼마나 더 필요한지 공식 규칙으로 계산해요.</p>
+  </div>
+
+  <div class="grid">
+    <form class="panel" id="form" onsubmit="return false">
+      <h2>내 조건<small>입력한 값은 이 기기 화면에서만 계산하고 어디에도 보내지 않아요.</small></h2>
+      <div class="field"><label for="cash">쓸 수 있는 현금</label><div class="inp"><input id="cash" inputmode="numeric" placeholder="예: 30000"><span class="unit">만 원</span></div><div class="hint">전세·월세 보증금을 돌려받아 쓸 돈도 넣어 주세요.</div></div>
+      <div class="field"><label for="income">연 소득(세전, 부부 합산)</label><div class="inp"><input id="income" inputmode="numeric" placeholder="예: 7000"><span class="unit">만 원</span></div></div>
+      <div class="field"><label for="debt">다른 대출 1년 원리금</label><div class="inp"><input id="debt" inputmode="numeric" placeholder="없으면 0"><span class="unit">만 원</span></div></div>
+      <div class="field"><span class="lb">주택 보유</span><div class="seg" id="own"><button type="button" data-v="first" class="on">생애최초</button><button type="button" data-v="none">무주택</button><button type="button" data-v="one">1주택(팔 예정)</button></div><div class="hint">생애최초 = 본인·배우자 모두 집을 가진 적이 없음</div></div>
+      <div class="field"><span class="lb">가구</span>
+        <label class="ck"><input type="checkbox" id="newly"> 신혼(혼인 7년 안)</label>
+        <label class="ck"><input type="checkbox" id="dual"> 맞벌이</label>
+        <label class="ck"><input type="checkbox" id="baby"> 2년 안에 출산·입양</label>
+        <div class="two" style="margin-top:6px"><select id="kids" aria-label="자녀 수"><option value="0">자녀 없음</option><option value="1">자녀 1명</option><option value="2">자녀 2명</option><option value="3">자녀 3명 이상</option></select>
+        <select id="region" aria-label="살 집의 지역"><option value="reg">서울·규제지역</option><option value="capfree">수도권(규제지역 아님)</option><option value="local">지방(규제지역 아님)</option></select></div>
+      </div>
+      <div class="field"><label for="age">나이(만, 선택)</label><div class="inp"><input id="age" inputmode="numeric" placeholder="예: 32"><span class="unit">세</span></div><div class="hint">보금자리론은 만 40세 미만이면 40년, 만 35세 미만이면 50년 만기를 고를 수 있어요(신혼은 만 50·40세 미만). 저소득 청년 우대금리에도 써요.</div></div>
+      <div class="field"><label for="price">생각하는 집값(선택)</label><div class="inp"><input id="price" inputmode="numeric" placeholder="비우면 최대 집값으로"><span class="unit">만 원</span></div></div>
+      <div class="field"><label for="rate">은행 주담대 금리</label><div class="inp"><input id="rate" inputmode="decimal" placeholder="4.5"><span class="unit">% · 30년</span></div><div class="hint" id="rateHint">한국은행 새 대출 평균 금리를 불러오는 중…</div></div>
+      <button type="button" class="go-btn" id="go">계산하기</button>
+    </form>
+
+    <div id="res" aria-live="polite"><div class="empty">현금과 연 소득을 넣고 <b>계산하기</b>를 누르면 대출 종류별로 살 수 있는 최대 집값과 경계선이 나와요.</div></div>
+  </div>
+
+  <section class="rules" id="rules"></section>
+</main>
+<footer class="foot"><span data-site-name>집예보</span> · <a href="../">홈</a> · <a href="../loan/">대출 한도</a> · <a href="../buy/">내 집 마련</a> · <a href="../terms/">이용약관</a></footer>
+
+<script>
+var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var P = window.JDJ_PLAN, K = window.JDJ_PKB, LR = window.JDJ_LOAN_RULES;
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var num = function (v) { var n = parseFloat(String(v || '').replace(/[^0-9.]/g, '')); return isFinite(n) ? n : 0; };
+var won = P.won, wonM = P.wonM;
+var S = { own: 'first', rateSrc: '' };
+var Q = new URLSearchParams(location.search);
+/* 주소로 받는 값(개인 금융값 없음): own·code·price·kids·newly·dual·baby·rate */
+if (/^(first|none|one)$/.test(Q.get('own') || '')) S.own = Q.get('own');
+if (/^\d{5}$/.test(Q.get('code') || '')) { S.code = Q.get('code'); $('region').value = LR.groupOf(S.code); }
+if (num(Q.get('price')) > 0) $('price').value = Math.round(num(Q.get('price')));
+if (num(Q.get('kids')) > 0) $('kids').value = String(Math.min(3, Math.round(num(Q.get('kids')))));
+['newly', 'dual', 'baby'].forEach(function (k) { if (Q.get(k) === '1') $(k).checked = true; });
+if (num(Q.get('rate')) > 0 && num(Q.get('rate')) < 20) { $('rate').value = num(Q.get('rate')); S.rateSrc = '비서에서 쓴 금리'; }
+/* 현금·소득: 비서에서 넘어온 이 탭 값(30분) → 이 기기에 저장한 값 */
+(function () {
+  try { var b = JSON.parse(sessionStorage.getItem('jdj_planfin') || 'null'); if (b && Date.now() - b.at < 1800e3) { if (b.c > 0) $('cash').value = b.c; if (b.i > 0) $('income').value = b.i; if (b.d > 0) $('debt').value = b.d; return; } } catch (e) {}
+  var F = window.JDJ_SHARE && JDJ_SHARE.loadFin ? JDJ_SHARE.loadFin() : null;
+  if (F) { if (F.c > 0) $('cash').value = F.c; if (F.i > 0) $('income').value = F.i; if (F.d > 0) $('debt').value = F.d; }
+})();
+$('own').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === S.own); b.addEventListener('click', function () { S.own = b.dataset.v; $('own').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); if (shown) run(); }); });
+/* 금리: 한국은행 은행 주담대 새 대출 평균(공개 brief/market.json) — 못 받으면 4.5% 가정 */
+fetch(JB.DATA + 'data/brief/market.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (M) {
+  var m = M && M.rate && M.rate.mort;
+  if (m && m.v > 0 && !S.rateSrc) { if (!$('rate').value) $('rate').value = m.v; S.rateSrc = '한국은행 새 대출 평균 ' + m.v + '%(' + String(m.ym).slice(0, 4) + '년 ' + (+String(m.ym).slice(4, 6)) + '월)'; }
+  $('rateHint').textContent = S.rateSrc ? '기본값: ' + S.rateSrc + '. 은행에서 받은 금리가 있으면 바꿔 주세요.' : '금리를 모르면 4.5%로 가정해요.';
+}).catch(function () { $('rateHint').textContent = '금리를 모르면 4.5%로 가정해요.'; });
+
+var shown = false;
+function input() {
+  var rate = num($('rate').value);
+  return { cash: num($('cash').value), income: num($('income').value), debt: num($('debt').value), own: S.own, newly: $('newly').checked, dual: $('dual').checked, baby: $('baby').checked,
+    kids: +$('kids').value, age: num($('age').value) || undefined, g: $('region').value, code: S.code && LR.groupOf(S.code) === $('region').value ? S.code : undefined, price: num($('price').value) || undefined,
+    rate: rate > 0 ? rate : undefined, rateSrc: rate > 0 ? (S.rateSrc || '입력한 금리') : '' };
+}
+var RTW = P.RT_WHEN;
+function run() {
+  var h = input();
+  if (!(h.cash > 0) && !(h.income > 0)) { $('res').innerHTML = '<div class="empty">현금과 연 소득을 넣어 주세요. 둘 다 있어야 대출과 살 수 있는 집값을 계산할 수 있어요.</div>'; return; }
+  if (window.JDJ_SHARE && JDJ_SHARE.saveFin) JDJ_SHARE.saveFin({ c: h.cash, i: h.income, d: h.debt });   // 이 기기에만(다른 계산 화면과 같은 칸)
+  var r = P.plan(h), H = r.h, top = r.top, at = r.at, b = at ? at.best : null;
+  shown = true;
+  var html = '';
+  if (!top) html += '<div class="result"><div class="lbl">지금 조건으로는</div><div class="big">살 수 있는 집이 없어요</div><p class="why">취득세·중개보수·이사 비용을 낼 현금이 모자라요. 현금이나 소득을 다시 확인해 주세요.</p></div>';
+  else {
+    var asked = h.price > 0;
+    html += '<div class="result"><div class="lbl">' + (asked ? esc(won(at.P)) + ' 집이면' : '살 수 있는 최대 집값') + '</div><div class="big">' + esc(asked ? won(b.L) + ' 대출' : '약 ' + won(top.maxP)) + '</div>' +
+      (b.id === 'bogeum' ? '<p class="why" style="font-size:14.5px;font-weight:500">금리: ' + esc(b.rateSrc) + (b.termWhy ? ' · ' + esc(b.termWhy) : '') + '</p>' : '') + '<p class="why">' + esc(asked ? b.name + ' · 필요한 현금 ' + won(b.need) + (b.need > H.cash ? '(' + won(b.need - H.cash) + ' 모자라요)' : '(가진 현금 안이에요)') : '가장 크게 나오는 길: ' + top.name) + '</p>' +
+      '<div class="stats"><div class="stat"><div class="k">대출</div><div class="v">' + esc(won(b.L)) + '</div><div class="d">' + esc(b.name) + '</div></div><div class="stat"><div class="k">한 달 원리금</div><div class="v">' + esc(wonM(b.pay)) + '</div><div class="d">' + esc(b.rate + '% · ' + b.term + '년') + '</div></div><div class="stat"><div class="k">필요한 현금</div><div class="v">' + esc(won(b.need)) + '</div><div class="d">취득세·중개보수·이사 ' + esc(won(b.extra)) + ' 포함</div></div></div></div>';
+  }
+  /* 대출 종류별 */
+  html += '<section class="panel sec"><h2>대출 종류별로 보면</h2><p class="sub">같은 현금이라도 어떤 대출을 쓰느냐에 따라 살 수 있는 집값이 달라요. 정책 대출은 집값 상한·소득 조건이 있어요.</p><div class="tw"><table class="cards" style="--nc:3"><thead><tr><th>대출</th><th class="num">최대 집값</th><th class="num">그때 대출</th><th class="num">한 달</th></tr></thead><tbody>' +
+    r.routes.map(function (x) {
+      var no = !(x.maxP > 0), why = x.fit && !x.fit.ok ? '안 됨: ' + x.fit.why.join(' · ') : no ? (x.limitP ? '집값 ' + won(x.limitP) + ' 이하 · 현금 부족' : '현금 부족') : (x.at.by === 'DSR' ? '소득 기준(DSR)이 한도를 막아요' : x.at.by === 'CAP' ? '가격대별·상품 최대 금액까지' : x.at.by === 'LTV' ? '집값 대비 비율(LTV)까지' : x.at.by === 'DTI' ? '소득 기준(DTI)이 한도를 막아요' : '');
+      return '<tr class="' + (top && x === top ? 'top' : no ? 'no' : '') + '"><td>' + esc(x.name) + (x.at && x.at.rateAssumed ? ' <span class="st">금리 가정</span>' : '') + '<small>' + esc(why) + '</small></td><td class="num" data-k="최대 집값">' + (no ? '-' : esc(won(x.maxP))) + '</td><td class="num" data-k="그때 대출">' + (no ? '-' : esc(won(x.at.L))) + '</td><td class="num" data-k="한 달">' + (no ? '-' : esc(wonM(x.at.pay))) + '</td></tr>';
+    }).join('') + '</tbody></table></div><p class="sub" style="margin-top:8px">전 기간 고정은 다른 유형과 같은 금리라고 가정한 값이에요 — 실제 고정금리 상품 금리는 보통 달라요.</p></section>';
+  /* 금리 유형 */
+  if (r.rates) {
+    html += '<section class="panel sec"><h2>금리 유형별 한도·월 상환(' + esc(won(at.P)) + ' 집)</h2><p class="sub">한도를 정할 때만 더하는 스트레스 금리가 유형마다 달라요. 실제로 내는 이자는 고른 상품 금리 그대로예요(같은 금리로 가정).</p><div class="tw"><table class="cards c4" style="--nc:4"><thead><tr><th>유형</th><th class="num">한도에 더하는 금리</th><th class="num">대출 한도</th><th class="num">한 달</th><th class="num">금리 +1%p면</th></tr></thead><tbody>' +
+      r.rates.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="num" data-k="더하는 금리">+' + esc(x.stress) + '%p</td><td class="num" data-k="대출 한도">' + esc(won(x.L)) + '</td><td class="num" data-k="한 달">' + esc(wonM(x.pay)) + '</td><td class="num" data-k="+1%p면">' + esc(wonM(x.payUp1)) + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="when">' + P.RTS.map(function (k) { return '<div><b>' + esc(P.RT_NAME[k]) + '</b> — ' + esc(RTW[k]) + '</div>'; }).join('') + '<div>어느 쪽이 낫다고 정해 드리지 않아요. 참고용 비교예요.</div></div></section>';
+  }
+  /* 경계선 */
+  html += '<section class="panel sec"><h2>경계선 효과</h2><p class="sub">집값이 정책 대출 상한·가격대별 대출 문턱·생애최초 감면 상한을 넘으면 대출이 갑자기 줄거나 세금이 늘어요.</p><div class="bl">' +
+    (r.bounds.length ? r.bounds.map(function (x) { return '<div>' + esc(P.boundaryLine(x)).replace(/(현금이 약 [^요]+ 더 필요해요|비용이 약 [^요]+ 늘어요)/, '<b>$1</b>') + '</div>'; }).join('') : '<div>지금 가격대 주변에는 큰 경계선이 없어요.</div>') + '</div></section>';
+  /* 다음 행동 */
+  /* 현금·소득은 주소에 싣지 않음 — 이 기기에 저장한 값(jdj_fin)을 내 집 마련 화면이 읽어요(full=1) */
+  html += '<div class="xl"><a href="../buy/?full=1&o=' + esc(H.own) + '"><span><b>이 가격대 실거래 단지 찾기</b><small>같은 현금·소득으로 내 집 마련 맞춤 단지(실거래 기준)를 열어요</small></span><span class="go">›</span></a>' +
+    '<a href="../loan/?p=' + (top ? Math.round(at.P) : '') + '&o=' + esc(H.own) + (S.code ? '&g=' + esc(S.code) : '') + '"><span><b>대출 한도 자세히</b><small>LTV·DSR·DTI 중 무엇이 막는지, 은행별 금리표</small></span><span class="go">›</span></a>' +
+    '<a href="../tax/"><span><b>취득세·보유세 계산</b><small>생애최초 감면·종부세 바뀌는 규칙까지</small></span><span class="go">›</span></a></div>';
+  html += '<div class="basis">계산 기준: 금리 ' + esc(H.rate) + '%(' + esc(H.rateSrc || '가정') + ') · ' + esc(H.term) + '년 원리금 균등 · 기타 비용(이사·등기) ' + esc(won(r.basis.etc)) + ' · 대출 규칙 ' + esc(LR.ASOF) + ' 공식 발표 기준. 실제 한도는 은행 심사·감정가·신용으로 달라져요. 집값 전망은 계산에 넣지 않았어요. 투자 권유가 아닌 참고용 계산이에요.</div>';
+  $('res').innerHTML = html;
+  if (window.innerWidth < 880) $('res').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('go').addEventListener('click', run);
+['region', 'kids', 'newly', 'dual', 'baby'].forEach(function (id) { $(id).addEventListener('change', function () { if (shown) run(); }); });
+if ($('cash').value && $('income').value) setTimeout(run, 0);
+/* 공식 출처·기준일 */
+(function () {
+  var it = K.items(), seen = {};
+  var rows = it.map(function (x) {
+    var s = (x.src || []).map(function (id) { return K.src(id); }).filter(function (v) { return v && v.url && !seen[v.url] && (seen[v.url] = 1); })[0];
+    return '<li><b>' + esc(x.title) + '</b>' + (x.status === 'bill' ? '<span class="st bill">국회 통과·공포 전</span>' : '') + ' — 확인 ' + esc(x.checked) + (s ? ' · <a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.org) + ' 원문</a>' : '') + '</li>';
+  });
+  $('rules').innerHTML = '<h3>공식 규칙·출처(' + it.length + '가지, 매주 자동 점검)</h3><ul>' + rows.join('') + '</ul><p>소문 확인: ' + esc(K.RUMORS[0].claim) + ' → ' + esc(K.RUMORS[0].verdict) + '</p>';
+})();
+})();
+</script>
+</body>
+</html>

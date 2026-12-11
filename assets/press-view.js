@@ -29,7 +29,7 @@
       <p class="tl" style="margin-top:14px">시·도별 (${esc(K.period(V))} 계약)</p>
       <div class="tw"><table class="tt"><thead><tr><th>지역</th><th>변동률<br>중간값</th><th>비교<br>거래</th><th>거래<br>건수</th><th>신고가<br>비율</th><th>급매<br>비율</th><th>외지인<br>매수(월)</th></tr></thead><tbody>
       ${[kr].concat(sd).map((r, i) => { const ch = K.chgCell(r, 'w', (V.method || {}).min), us = K.usCell(r), ob = K.obCell(r);
-        return `<tr class="${i ? '' : 'tot'}"><td>${esc(r.nm)}</td><td class="c ${ch.cls}"><b>${esc(ch.t)}</b></td><td>${K.num(r.np)}</td><td>${K.num(r.n)}</td><td>${esc(r.hs != null ? K.share(r.hs) : r.nh ? r.nh + '건' : '—')}</td><td>${esc(us.t)}</td><td>${esc(ob.t)}</td></tr>`; }).join('')}
+        return `<tr class="${i ? '' : 'tot'}"><td>${esc(r.nm)}</td><td class="c ${ch.cls}"><b>${esc(ch.t)}</b></td><td>${K.num(r.np)}</td><td>${K.num(r.n)}</td><td>${esc(r.hs != null ? K.share(r.hs) : r.nh ? r.nh + '건' : r.nh === 0 ? '0건' : '표본 부족')}</td><td>${esc(us.t)}</td><td>${esc(ob.t)}</td></tr>`; }).join('')}
       </tbody></table></div><p class="tnote">${esc(K.scheduleText(V))} 외지인 매수는 ${esc(K.ymText(((kr || {}).ob || {}).ym))} 한국부동산원 매입자 거주지 자료(월 단위)예요.</p></div>`;
     $('cpLines').onclick = () => { copy($('cpLines'), lines.join(' ') + '\n' + c.line); T('press_copy_lines', { w: V.w }); };
     $('cite').innerHTML = `<div class="q">${esc(c.line)}<small>${esc(c.detail)}</small></div>

@@ -1,4 +1,4 @@
-/* ===== 장대장 익명 이용 통계 (광고 영업용 집계) =====
+/* ===== 집예보 익명 이용 통계 (광고 영업용 집계) =====
    - 회원가입이 없으므로 개인을 식별하지 않는 '구간(밴드)' 값만 GA4 맞춤 이벤트로 보냅니다.
    - 사용법: jdjStat('feature_use', {feature:'report'})
              jdjStat('interest_profile', {sido:'서울', sgg:'강남구', budget_band:jdjStat.band(95000), hold_band:jdjStat.hold(5), home_own:jdjStat.own('none')})

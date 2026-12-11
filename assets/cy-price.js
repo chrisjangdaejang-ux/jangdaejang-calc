@@ -49,15 +49,17 @@
     return '근거: ' + b.scope + ' 준공 10년 이내 아파트 매매 ' + fmt(b.n) + '건·' + fmt(b.apts) + '개 단지' + (b.span ? '(' + ymd(b.span[0]) + '~' + ymd(b.span[1]) + ' 계약)' : '')
       + ', 같은 면적 주택형 최고 분양가의 3.3㎡당 중간값 ' + fmt(b.ppy) + '만 원 vs 주변 중간값 ' + fmt((b.q || [])[1]) + '만 원.';
   }
+  /* 범위 글: 양 끝이 같으면 숫자 하나('16.88~16.88' → '16.88' — 대표 지적 '숫자 범위 표시 어색함', sweep range 검사로 발견 12/10) */
+  function span(xs) { var a = Math.min.apply(null, xs), b = Math.max.apply(null, xs); return a === b ? String(a) : a + '~' + b; }
   function compTxt(c) {
     if (!c || !c.n) return '최근 2년 같은 구·반경 3km 안 아파트 분양이 없어 비교 자료가 부족해요.';
     var t = '최근 2년 주변 분양 ' + c.n + '곳';
     var top = (c.top || []).filter(function (x) { return x.rate != null; });
     if (top.length) {
       var rs = top.map(function (x) { return x.rate; });
-      t += ' · 가까운 곳 1순위 최고 경쟁률 ' + Math.min.apply(null, rs) + '~' + Math.max.apply(null, rs) + '대 1';
+      t += ' · 가까운 곳 1순위 최고 경쟁률 ' + span(rs) + '대 1';
       var lo = top.filter(function (x) { return x.lo != null; }).map(function (x) { return x.lo; });
-      if (lo.length) t += ' · 당첨 가점 최저 ' + Math.min.apply(null, lo) + '~' + Math.max.apply(null, lo) + '점';
+      if (lo.length) t += ' · 당첨 가점 최저 ' + span(lo) + '점';
     }
     if (c.low) t += ' · 1순위 미달 ' + c.low + '곳';
     return t;

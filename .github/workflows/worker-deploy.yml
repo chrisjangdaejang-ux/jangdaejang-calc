@@ -1,0 +1,114 @@
+name: AI 상담 서버 자동 배포
+# 대표 2026-12-10 19:08 'AI 상담만 Cloudflare Workers 로 이전' + 19:10 '시험 통과하면 자동으로 배포해' — engine 47 문서 24장.
+# main 의 worker/ 또는 tools/agent-backend.gs(지시문·예산 규칙 원본)가 바뀌면: ① 전체 시험(tools/*-test.js) 통과 → ② wrangler deploy(공통 정의를 agent-backend.gs 에서 새로 만듦)
+#   → ③ 비밀값(OPENAI_API_KEY·AI_TEST_TOKEN·LEDGER_SALT) 넣기 → ④ /health + 실제 실시간 답 1번(약 1~3원) 확인 → 실패면 이전 버전으로 자동 되돌림(wrangler rollback).
+# 새 서버가 문제면 화면은 어차피 기존 구글 서버로 자동 전환(assets/asst-stream.js) — 되돌림은 두 번째 안전장치.
+# 비밀값: GitHub 환경 jipyebo-ops(main 만) — CLOUDFLARE_API_TOKEN(템플릿 'Edit Cloudflare Workers') · CLOUDFLARE_ACCOUNT_ID · OPENAI_API_KEY · AI_TEST_TOKEN. 로그에 값을 찍지 않음.
+# 수동 실행: mode = deploy · dry(빌드만) · rollback(직전 버전으로)
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', 'tools/agent-backend.gs', 'tools/cf-worker-test.js']
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'deploy(배포) · dry(빌드만) · rollback(직전 버전으로)', required: false, default: 'deploy' }
+permissions:
+  contents: read
+concurrency:
+  group: worker-deploy
+  cancel-in-progress: false
+env:
+  WRANGLER: wrangler@4.172.1
+  WRANGLER_SEND_METRICS: 'false'
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.event.inputs.mode != 'rollback'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 새 서버 시험
+        run: node tools/cf-worker-test.js </dev/null
+      - name: 전체 시험(tools/*-test.js)
+        run: |
+          fails=0
+          for f in tools/*-test.js; do timeout 300 node "$f" </dev/null > /tmp/t.log 2>&1 || { echo "실패: $f"; tail -5 /tmp/t.log; fails=$((fails+1)); }; done
+          echo "실패 $fails 개"; test "$fails" -eq 0
+  deploy:
+    needs: verify
+    if: always() && github.ref == 'refs/heads/main' && (needs.verify.result == 'success' || github.event.inputs.mode == 'rollback')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: jipyebo-ops
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'   # wrangler 4.172 은 Node 22.12 이상 필요(12/10 첫 배포 실패 원인)
+      - name: 설정 확인
+        id: cfg
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OAI: ${{ secrets.OPENAI_API_KEY }}
+          TT: ${{ secrets.AI_TEST_TOKEN }}
+        run: |
+          miss=""
+          [ -n "$CF_TOKEN" ] || miss="$miss CLOUDFLARE_API_TOKEN"
+          [ -n "$CF_ACC" ] || miss="$miss CLOUDFLARE_ACCOUNT_ID"
+          [ -n "$OAI" ] || miss="$miss OPENAI_API_KEY"
+          [ -n "$TT" ] || miss="$miss AI_TEST_TOKEN"
+          if [ -n "$miss" ]; then echo "::warning::비밀값이 아직 없어요:$miss — engine 47 문서 24-6 대표 최초 설정 뒤 다시 실행(Run workflow)"; echo "skip=1" >> "$GITHUB_OUTPUT"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
+      - name: 되돌리기(수동)
+        if: steps.cfg.outputs.skip == '0' && github.event.inputs.mode == 'rollback'
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y "$WRANGLER" rollback --message "수동 되돌리기 (Actions ${GITHUB_RUN_ID})" -y
+      - name: 빌드 확인(dry)
+        if: steps.cfg.outputs.skip == '0' && github.event.inputs.mode == 'dry'
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y "$WRANGLER" deploy --dry-run --outdir /tmp/wk
+      - name: 배포 + 비밀값 + 확인(실패면 직전 버전으로)
+        if: steps.cfg.outputs.skip == '0' && (github.event.inputs.mode || 'deploy') == 'deploy'
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          AI_TEST_TOKEN: ${{ secrets.AI_TEST_TOKEN }}
+        run: |
+          set -o pipefail
+          npx -y "$WRANGLER" deploy 2>&1 | tee /tmp/deploy.txt
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.txt | head -1)
+          [ -n "$URL" ] || { echo "::error::배포 주소를 찾지 못했어요(workers.dev 하위 주소가 아직 없을 수 있음 — 24-6 ③)"; exit 1; }
+          # 비밀값(값은 파일로만 — 로그에 안 나옴). LEDGER_SALT 는 시험 토큰에서 만든 고정값(기기 번호 바꾸기용 — 배포마다 바뀌지 않게)
+          node -e 'const c=require("crypto");const t=String(process.env.AI_TEST_TOKEN||"").trim();require("fs").writeFileSync("/tmp/sec.json",JSON.stringify({OPENAI_API_KEY:String(process.env.OPENAI_API_KEY||"").trim(),AI_TEST_TOKEN:t,LEDGER_SALT:c.createHash("sha256").update("wk-salt|"+t).digest("hex").slice(0,32)}))'
+          npx -y "$WRANGLER" secret bulk /tmp/sec.json > /dev/null; rm -f /tmp/sec.json
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            sleep 5
+            H=$(curl -s "$URL/health" || true)
+            if echo "$H" | grep -q '"key":true' && echo "$H" | grep -q '"test":true'; then ok=1; break; fi
+          done
+          if [ "$ok" = 1 ]; then
+            # 비밀값을 넣은 직후에는 장부(Durable Object)가 잠깐 옛 버전(키 없음)으로 답할 수 있어(12/10 첫 배포 'nokey') 15초 간격 3번까지 확인
+            ok=0; for j in 1 2 3; do node smoke.js "$URL" && { ok=1; break; }; sleep 15; done
+          fi
+          if [ "$ok" != 1 ]; then
+            echo "::error::새 서버 확인 실패 — 직전 버전으로 되돌려요(화면은 이미 구글 서버로 자동 전환)"
+            npx -y "$WRANGLER" rollback --message "자동 되돌림 (Actions ${GITHUB_RUN_ID})" -y || echo "되돌릴 직전 버전이 없어요(첫 배포)"
+            exit 1
+          fi
+          { echo "## AI 상담 서버 배포 완료"; echo ""; echo "- 주소: $URL (assets/config.js AI_WORKER_URL)"; echo "- health: $(curl -s "$URL/health")"; } >> "$GITHUB_STEP_SUMMARY"

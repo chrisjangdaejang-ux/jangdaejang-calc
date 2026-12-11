@@ -48,7 +48,7 @@ check('② 자동결제 카드 등록 창은 열지 않음(billing.js)', /자동
     check('② open(): 연결 전이면 준비 중 오류(외부 스크립트 안 부름)', e.code === 'pg_not_ready' && /NHN KCP/.test(e.message) && !loaded.length, e.message);
   });
 }
-check('② 설정: 예전 시험 결제창(PAY_REVIEW) 끔', /PAY_REVIEW:\s*false/.test(read('assets/config.js')));
+check('② 설정: PAY_REVIEW 는 KCP 카드사 심사 모드 스위치(대표 12/9 14:40 켬 — 서버 KCP_REVIEW_OPEN 과 함께)', /PAY_REVIEW:\s*true/.test(read('assets/config.js')));
 
 /* ③ 서버 */
 const GS = read('tools/agent-backend.gs'), GSC = GS.replace(/\/\*[^]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');

@@ -1,4 +1,4 @@
-/* 장대장 리포트 '쉬운 말' 문구 도우미 (무료 리포트 buy/report/ · 프리미엄 리포트 premium/view/ 공용)
+/* 집예보 리포트 '쉬운 말' 문구 도우미 (무료 리포트 buy/report/ · 프리미엄 리포트 premium/view/ 공용)
    - 공개 자료 파일에 이미 들어 있는 값만 사람 말로 바꿉니다(점수 계산식·가중치·임계값은 이 파일에 없습니다).
    - 용어 풀이는 리포트 한 장마다 처음 나올 때만 괄호로 붙입니다(gloss()로 새 장을 시작). */
 (function (root) {
@@ -42,11 +42,16 @@
   }
 
   /* 받침에 따라 조사 고르기 */
+  /* 공통 받침 판별 — 단지 이름 뒤 조사(래미안대치팰리스를·잠실엘스를·은마를)가 '을'로 굳어 있던 곳(내 비서 단지 카드 2026-12-09)도 이 함수.
+     끝의 괄호·따옴표·마침표는 건너뛰고 그 앞 글자로, 영문은 읽는 소리 끝(L·M·N·R → 엘·엠·엔·알 받침), ㎡(제곱미터)·%(퍼센트)는 받침 없음 */
   function J(w, a, b) {
-    const c = String(w).trim().slice(-1).charCodeAt(0);
-    if (c >= 0xAC00 && c <= 0xD7A3) return w + ((c - 0xAC00) % 28 ? a : b);
-    const d = String(w).trim().slice(-1);
-    if (/[0-9]/.test(d)) return w + ('013678'.includes(d) ? a : b);   // 영·일·삼·육·칠·팔은 받침 있음
+    const s = String(w).replace(/[\s)\]’'"”.,!?]+$/, '');
+    const c = s.slice(-1).charCodeAt(0);
+    if (c >= 0xAC00 && c <= 0xD7A3) { const jg = (c - 0xAC00) % 28; return w + (jg && !(a === '으로' && jg === 8) ? a : b); }   // ㄹ 받침 + 으로/로 → 로(서울로)
+    const d = s.slice(-1);
+    if (/[0-9]/.test(d)) return w + ('013678'.includes(d) && !(a === '으로' && /[178]/.test(d)) ? a : b);   // 영·일·삼·육·칠·팔은 받침 있음(일·칠·팔은 ㄹ이라 '로')
+    if (/[a-z]/i.test(d)) return w + (/[mnr]/i.test(d) || (/l/i.test(d) && a !== '으로') ? a : b);
+    if (/[㎡%]/.test(d)) return w + b;
     return w + a;
   }
 
@@ -841,4 +846,5 @@
   }
 
   root.JDJ_PLAIN = { TIP, tipDom, inParen, ageOf, ageLabel, ageText, scParts, scText, popLines, STAGE, GL_PAGE, glossDom, autoGloss, gloss, J, won, eokR, rank, more, regionInfo, rankBase, regionRank, regionPlace, topPct, regionText, regionLine, evid, evHtml, ddText, rcText, momText, schText, stageName, rzText, jrStats, jrText, VOK, hzLabel, checkText, trackRuns, trackRow, trackHead, trackRef, ymNorm, easy, ymKo, spanKo, delayText, unitsKo, supplyLines, renewalLine, whyItems, whyLine, whyTable, hzGapLine };
+  if (typeof module === 'object' && module.exports) module.exports = root.JDJ_PLAIN;
 })(typeof window !== 'undefined' ? window : globalThis);

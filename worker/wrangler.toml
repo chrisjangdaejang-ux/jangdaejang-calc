@@ -1,0 +1,32 @@
+# 집예보 AI 상담 서버(Cloudflare Workers) — engine docs/collab/47-assistant-quality.md 24장.
+# 무료 요금제로 시작(요청 하루 10만 · 장부 Durable Object SQLite). 비밀값은 wrangler secret 으로만(이 파일에 넣지 않음):
+#   OPENAI_API_KEY · AI_TEST_TOKEN · LEDGER_SALT  — 배포 워크플로(.github/workflows/worker-deploy.yml)가 GitHub 환경 jipyebo-ops 에서 넣음.
+name = "jipyebo-ai"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+preview_urls = false
+
+[build]
+command = "node build.js"
+
+[vars]
+# 집예보 화면 주소(쉼표로 여러 개). 도메인을 바꾸면 여기도 함께(tools/domain-switch.js 확인)
+ALLOWED_ORIGINS = "https://chrisjangdaejang-ux.github.io"
+# 기존 구글 서버(Apps Script) 웹 앱 주소 — assets/agents.js 와 같은 값(처음 보는 시험 코드 확인·10분 동기화만)
+GAS_URL = "https://script.google.com/macros/s/AKfycbyFwqwleAfwHoVSfWHyFVnszvc0fCjsG-WcEVkxRqUz_FmmL4bL-RymfPc3Eh_aNcrRpQ/exec"
+
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "Ledger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ledger"]
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1

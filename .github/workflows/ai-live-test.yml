@@ -1,0 +1,95 @@
+name: 실제 AI 시험
+# 두 AI(Claude·ChatGPT)가 대표 휴대폰 없이 실제 외부 AI 로 질문·연속 상담을 시험(대표 2026-12-10 13:11 ①⑤⑥, engine 47 문서 18장).
+# 시험할 코드(ref)를 이 러너에서 띄우고, 서버(Apps Script)·공개 자료는 실제 것. 비용은 서버가 '두 AI 시험'으로 따로 셈(LLM_BUDGET_KRW 안, 하루 AI_TEST_DAY_KRW).
+# 결과: Actions 산출물 + 가지 ai-live-results(runs/날짜/실행번호.json·md, latest.md) — 두 AI 가 읽고 고침. 비밀값 AI_TEST_TOKEN 은 환경 jipyebo-ops(main 만)에만.
+on:
+  workflow_dispatch:
+    inputs:
+      set: { description: '질문 세트 파일(쉼표로 여러 개)', required: false, default: 'assistant/llm-sample.json' }
+      max: { description: '최대 항목 수(0=전부)', required: false, default: '0' }
+      start: { description: '시작 위치(0부터)', required: false, default: '0' }
+      only: { description: '특정 항목 id만(쉼표)', required: false, default: '' }
+      budget: { description: '이번 실행 비용 상한(원)', required: false, default: '3000' }
+      ref: { description: '시험할 코드(브랜치·커밋, 비우면 main)', required: false, default: '' }
+      ep: { description: '서버 — gas(기존 구글) · worker(새 Workers) · 비우면 config AI_ENDPOINT', required: false, default: '' }
+      wk: { description: '새 서버 주소(비우면 config AI_WORKER_URL)', required: false, default: '' }
+      conc: { description: '두 서버 동시 접속 비교 개수(0=안 함, 예 20 — 약 120원)', required: false, default: '0' }
+      sim: { description: '사용자 역할 AI 적응형 시험 대화 수(0=안 함, 예 60 — 대화마다 20~30턴, 8대 동시, start=페르소나 시작 번호)', required: false, default: '0' }
+  schedule:
+    - cron: '23 18 * * *'   # 매일 03:23 KST — 두 세트에서 40항목 순환(약 400원)
+permissions:
+  contents: write
+concurrency:
+  group: ai-live-test
+  cancel-in-progress: false
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: jipyebo-ops
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: runner
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || 'main' }}
+          persist-credentials: false
+          path: site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 헤드리스 크롬 준비
+        working-directory: runner
+        run: npm install --ignore-scripts --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: 실제 AI 시험
+        working-directory: runner
+        env:
+          AI_TEST_TOKEN: ${{ secrets.AI_TEST_TOKEN }}
+          TEST_REF: ${{ github.event.inputs.ref || 'main' }}
+          IN_SET: ${{ github.event_name == 'schedule' && 'assistant/llm-sample.json,tools/ai-live/sets/fields-v1.json' || github.event.inputs.set }}
+          IN_MAX: ${{ github.event.inputs.max || '0' }}
+          IN_START: ${{ github.event.inputs.start || '0' }}
+          IN_ONLY: ${{ github.event.inputs.only || '' }}
+          IN_BUDGET: ${{ github.event_name == 'schedule' && '800' || github.event.inputs.budget }}
+          IN_ROTATE: ${{ github.event_name == 'schedule' && '40' || '0' }}
+          IN_EP: ${{ github.event.inputs.ep || '' }}
+          IN_WK: ${{ github.event.inputs.wk || '' }}
+          IN_SIM: ${{ github.event.inputs.sim || '0' }}
+          OPENAI_API_KEY: ${{ (github.event.inputs.sim && github.event.inputs.sim != '0') && secrets.OPENAI_API_KEY || '' }}
+        run: node tools/ai-live/run.js --site=../site --out=out --set="$IN_SET" --max="$IN_MAX" --start="$IN_START" --only="$IN_ONLY" --budget="$IN_BUDGET" --rotate="$IN_ROTATE" --ref="$TEST_REF" --ep="$IN_EP" --wk="$IN_WK" --sim="$IN_SIM"
+      - name: 두 서버 동시 접속 비교(conc)
+        if: github.event.inputs.conc && github.event.inputs.conc != '0'
+        working-directory: runner
+        env:
+          AI_TEST_TOKEN: ${{ secrets.AI_TEST_TOKEN }}
+          IN_WK: ${{ github.event.inputs.wk || '' }}
+          IN_CONC: ${{ github.event.inputs.conc }}
+        run: node tools/ai-live/conc.js --wk="$IN_WK" --n="$IN_CONC" --out=out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-live-${{ github.run_id }}
+          path: runner/out
+          retention-days: 30
+      - name: 결과 보관(가지 ai-live-results)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+        run: |
+          [ -f runner/out/result.json ] || [ -f runner/out/conc.md ] || exit 0
+          [ -f runner/out/result.json ] || { mkdir -p runner/out; echo '{}' > runner/out/result.json; echo '(발화 시험 없음 — 서버 비교만)' > runner/out/summary.md; }
+          D=$(TZ=Asia/Seoul date +%F)
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}"
+          if ! git clone --quiet --depth 1 --branch ai-live-results "$URL" res 2>/dev/null; then mkdir res; git -C res init -q; git -C res checkout -q -b ai-live-results; git -C res remote add origin "$URL"; fi
+          mkdir -p "res/runs/$D"
+          cp runner/out/result.json "res/runs/$D/$RUN.json"; cp runner/out/summary.md "res/runs/$D/$RUN.md"
+          cp runner/out/summary.md res/latest.md; cp runner/out/result.json res/latest.json; [ -f runner/out/usage.json ] && cp runner/out/usage.json res/usage.json
+          [ -f runner/out/conc.md ] && cp runner/out/conc.md "res/runs/$D/$RUN.conc.md" && cp runner/out/conc.md res/latest-conc.md
+          git -C res add -A
+          git -C res -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "실제 AI 시험 $D 실행 $RUN" || exit 0
+          for i in 1 2 3; do git -C res push -q origin ai-live-results && break; git -C res pull -q --rebase origin ai-live-results || true; done

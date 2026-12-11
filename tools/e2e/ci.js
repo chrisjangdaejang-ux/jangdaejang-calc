@@ -1,5 +1,5 @@
 /* 매일·푸시 뒤 자동 점검(정기 실행 jangdaejang-timing .github/workflows/site_qa.yml 이 부름)
-   ① tools/*-test.js 계산·문구 검사 전부  ② tools/e2e/run.js 화면 여정 점검(휴대폰·PC)
+   ① tools/*-test.js 계산·문구 검사 전부  ② tools/e2e/run.js 화면 여정 점검(휴대폰·PC)  ③ tools/e2e/sweep.js 화면 전수 순회(실수 유형 검사)
    결과를 자료 원천 상태 한 줄(data/source_status 형식)로 씀 → 감시(watchdog)가 모아 대표 09:07 보고 줄에 실패만 보여 줌
    실행: node tools/e2e/ci.js <상태 파일 경로> </dev/null */
 'use strict';
@@ -30,6 +30,13 @@ let res = null;
 try { res = JSON.parse(fs.readFileSync(path.join(__dirname, 'out', 'result.json'), 'utf8')); } catch (e) {}
 const e2eFails = res ? res.fails : ['화면 점검이 끝까지 돌지 못함(종료 코드 ' + e2e.status + ')'];
 
+/* ③ 화면 전수 순회 점검(sweep.js — 대표가 지적했던 실수 유형: 예전 브랜드·중복 문구·잘린 제목·빈 숫자 칸·숫자 범위·겹침·가독성·다크 모드·느린 화면) */
+const sw = cp.spawnSync(process.execPath, [path.join(__dirname, 'sweep.js')], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'], timeout: 20 * 60e3 });
+let swr = null;
+try { swr = JSON.parse(fs.readFileSync(path.join(__dirname, 'out', 'sweep.json'), 'utf8')); } catch (e) {}
+const swFails = swr ? swr.fails : ['화면 전수 점검이 끝까지 돌지 못함(종료 코드 ' + sw.status + ')'];
+e2eFails.push(...swFails.map(f => '전수 ' + f));
+
 const bad = unitFails.length + e2eFails.length;
 const parts = [];
 if (unitFails.length) parts.push(`계산·문구 검사 ${tests.length}개 중 ${unitFails.length}개 실패(${unitFails.slice(0, 2).join(' / ')})`);
@@ -38,6 +45,7 @@ const out = {
   k: 'site_qa', label: '사이트 화면 자동 점검(휴대폰·PC 여정)', status: bad ? 'failed' : 'ok',
   reason: bad ? parts.join(' · ').slice(0, 600) : '', at: kst(), every_h: 24, sha: sha.slice(0, 12),
   unit: { n: tests.length, fail: unitFails }, e2e: res ? { pass: res.pass, fail: res.fail, seconds: res.seconds } : null,
+  sweep: swr ? { pages: swr.pages, pass: swr.pass, fail: swr.fail, seconds: swr.seconds, byType: swr.byType } : null,
   fails: e2eFails.slice(0, 40)
 };
 if (!bad) out.last_ok = out.at;

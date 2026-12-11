@@ -7,7 +7,7 @@ const OM = require('../assets/owner-msg.js');
 let bad = 0;
 const ok = (n, c) => { if (!c) { bad++; console.log('실패: ' + n); } else console.log('통과: ' + n); };
 
-const cfg = JSON.parse(R('assistant/owner-msg.json'));
+const cfg = JSON.parse(R('tools/fixtures/owner-msg-20261209.json'));   // 12/9 정본을 고정 시험 자료로(매일 바뀌는 assistant/owner-msg.json 과 분리)
 const EXPECTED = "좋은 아침이에요, 대표님! ☀️\n12월 9일 수요일, 오늘 접수하는 청약과 내년 전세시장에 영향을 줄 중요한 소식을 챙겨봤어요.\n\n**계양신도시 카이브 유보라, 무순위 366가구 접수**\nAC3블록 190가구 · AC4블록 176가구. 오늘 12월 9일 접수 일정이 잡혀 있어요. 신청 자격과 분양 조건은 공고별로 확인해야 해요.\n출처: 집예보 12월 9일 청약 자료.\n\n**내년 서울 갱신 전세계약 3만 4천여 건 만기**\n2027년 만기 예정 34,483건. 신규 보증금과의 격차 중앙값은 1억 7,250만 원이에요. 강남구 3,621건, 송파구 2,963건으로 집계됐어요. 내년 전세 재계약이나 이사를 준비한다면 미리 자금 계획을 점검해 보세요.\n출처: 12월 6일 연합뉴스 실거래 분석(비교 가능 11,481건).\n\n**송파구 헬리오시티와 파크리오, 전용 84㎡대는 얼마에 거래됐을까요?**\n헬리오시티 전용 84.98㎡ 28억 7천만 원(11월 25일·16층), 파크리오 전용 84.79㎡ 29억 4,700만 원(11월 26일·29층). 가격뿐 아니라 평형별 거래 흐름과 주변 환경도 함께 비교해 볼 수 있어요.\n출처: 집예보 자체 실거래 자료. 개별 거래 사례이며 현재 매물가격은 아니에요.";
 const CHOICES = [["청약 조건과 분양가격 알아보기","계양신도시 카이브 유보라 AC3블록과 AC4블록 무순위 청약 조건과 분양가격 비교해줘"],["내 관심 단지 전세가격 확인하기","내 관심 단지의 최근 전세가격과 내년 재계약 자금 계획 알아봐줘"],["두 아파트 실거래 비교하기","헬리오시티와 파크리오 전용 84㎡대 실거래 비교해줘"]];
 ok('원고 글자 완전 일치(정본)', cfg.text === EXPECTED);
@@ -50,8 +50,8 @@ ok('원고 굵게 3곳', (OM.html(cfg.text).match(/<b>/g) || []).length === 3 &&
 /* ⑥ 화면 연결 */
 const P = R('assistant/index.html');
 ok('화면이 owner-msg.js 를 불러옴', /<script src="\.\.\/assets\/owner-msg\.js\?v=\d+"><\/script>/.test(P));
-ok('미리 보기 기기에서만 자료를 받음', P.includes("var OMP = preview() ? J(SITE + 'assistant/owner-msg.json') : Promise.resolve(null);"));
-ok('오늘 기록 백업 키 하나 후 지움', P.includes('LSO.setItem(OMX.BAK') && P.includes('CHAT.clear();') && OM.BAK === 'jdj_asst_om_bak');
+ok('미리 보기 또는 서버 확인된 기기만 자료를 받음', P.includes('var OMR = omReceipt();') && P.includes('preview() || receipt.length'));
+ok('오늘 기록 백업, 원고 표시 시 기존 상담 유지', P.includes('LSO.setItem(OMX.BAK') && !P.slice(P.indexOf('function omApply('), P.indexOf('function anchorEl(')).includes('CHAT.clear()') && OM.BAK === 'jdj_asst_om_bak');
 ok('원고는 접지 않고 전체(더 보기 없음)', /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line/.test(P));
 ok('선택 단추는 누를 때만 질문', P.includes("closest('[data-omq]')") && P.includes('CHAT.send(String(oc[1]))'));
 ok('아침 묶음은 원고 아래 접힌 한 줄로만', P.includes('omFold(oa, oi); rows = [];') && P.includes("omm: 1, more:"));
@@ -92,6 +92,37 @@ ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_UR
   ok('예전 모양(v1) 원고는 지금처럼(서버 기록 없이) — 날짜 지나면 안 보임', OM.active(cfg, '2026-12-09', true, mk()) === true && OM.active(cfg, '2026-12-10', true, mk()) === false);
   ok('화면: v2 는 다시 계산한 해시가 같을 때만 + 서버에 표시 기록', P.includes('if (v2 && h !== cfg.sha256) return false;') && P.includes("action: 'pushTestShown'") && P.includes("TH.kvGet('omsend')") && P.includes('omApply(r[5], r[6], r[7])'));
   ok('알림: v2 는 서버가 보낸 원고(id·해시)와 같을 때만 원고 첫 줄, 예전 경로는 v1 만', SW.includes('async function ownerMsgNote(') && SW.includes("asstPut('omsend', [today0") && SW.includes("om.v !== 2 && om.sha256 == null") && SW.includes("importScripts('./assets/owner-msg.js?v="));
+
+  // P0 12/12: execute actual page receipt function, not just static markup checks.
+  const receiptSrc = P.slice(P.indexOf('  function omReceipt('), P.indexOf('  function omApply('));
+  const rid = 'b'.repeat(32), day = '2026-12-12', mid = 'owner-20261212-v1', hh = 'a'.repeat(64);
+  async function receiptCase(o = {}) {
+    let calls = 0, body = null;
+    const f = new Function('preview','pushEntry','LSO','PUSH','window','within','fetch','TODAY','TH',receiptSrc+'\\nreturn omReceipt;'.replace('\\n','\n'))(
+      () => !!o.preview, () => !!o.push,
+      {getItem: () => JSON.stringify({id:o.id ?? rid,m:o.m ?? 1})},
+      {STORE:'x',state:()=>({on:o.on ?? true})},
+      {JDJ_AGENTS:{api:'https://script.google.com/macros/s/test/exec'}}, p=>p,
+      async (url,req)=>{calls++;body=JSON.parse(req.body);return {ok:true,json:async()=>body.id!==rid||o.reject?{ok:true,fresh:false}:{ok:true,fresh:true,day:o.day??day,mid:o.mid??mid,msha:o.hash??hh}};},
+      day,{kvPut:()=>{}});
+    return {v:await f(!!o.fromPush),calls,body};
+  }
+  const normal=await receiptCase();
+  ok('P0: 일반 주소/홈 아이콘에서 수신 원고 확인',normal.calls===1 && normal.v[1]===mid && normal.body.receiptOnly===true);
+  ok('P0: 미리 보기·알림 진입 유지',(await receiptCase({preview:true})).v[1]===mid && (await receiptCase({fromPush:true})).v[1]===mid);
+  ok('P0: 다른 기기·서버 승인 없음은 원고 없음',(await receiptCase({id:'c'.repeat(32)})).v.length===0 && (await receiptCase({reject:true})).v.length===0);
+  ok('P0: 알림 꺼짐·잘못된 ID는 조회 안 함',(await receiptCase({on:false})).calls===0 && (await receiptCase({m:0})).calls===0 && (await receiptCase({id:'bad'})).calls===0);
+  ok('P0: 지난 날짜·잘못된 해시 거절',(await receiptCase({day:'2026-12-11'})).v.length===0 && (await receiptCase({hash:'bad'})).v.length===0);
   console.log(bad ? `\n실패 ${bad}개` : '\n모두 통과');
   process.exit(bad ? 1 : 0);
+})();
+// 오늘 실제로 올라간 원고(assistant/owner-msg.json)도 발송 전 검사와 해시를 통과해야 함 — 원고가 바뀌어도 시험이 깨지지 않게 날짜는 원고 자신의 date 기준
+(async () => {
+  const live = JSON.parse(R('assistant/owner-msg.json'));
+  if (live && live.v === 2) {
+    const errs = OM.check(live, live.date, { send: true });
+    const h = crypto.createHash('sha256').update(live.text, 'utf8').digest('hex');
+    if (errs.length || h !== live.sha256) { console.log('실패: 실제 원고 발송 전 검사 ' + JSON.stringify(errs) + (h !== live.sha256 ? ' sha_mismatch' : '')); process.exitCode = 1; }
+    else console.log('통과: 실제 원고(' + live.id + ') 발송 전 검사·해시');
+  }
 })();

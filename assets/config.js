@@ -51,7 +51,7 @@
    AI_ENABLED: 길잡이 대화창(solve/?chat=1)의 AI 상담 — 규칙이 못 알아들은 문장만 서버(guideAI)가 AI 로 '어느 고민인지·문장 속 값·되물을 질문'을 읽어 줘요.
      숫자는 늘 집예보 계산기 결과(AI 가 만들지 않음). false 면 AI 를 부르지 않아요. 운영자 미리 보기: 주소 끝 ?preview=ai(운영자 카카오 간편 로그인 기기만 서버가 받음, 끄기 ?preview=off).
      켜는 날은 서버 tools/agent-backend.gs 의 AI_ENABLED 도 함께 true 로 + 스크립트 속성 ANTHROPIC_API_KEY 필요(없으면 서버가 AI 를 끈 채 규칙 방식으로). 사용량: solve/admin/.
-   VOICE_ENABLED: 말로 묻기·소리로 답하기(assets/voice.js — 단지 찾기 칸·길잡이 대화창의 마이크, 답 방식 '소리+글/글만' 고르기). 대표 결정(2026-12-02)으로 1차 출시에 포함 — 출시 날 true.
+   VOICE_ENABLED: 말로 묻기·소리로 답하기(assets/voice.js — 단지 찾기 칸·길잡이 대화창의 마이크, 답 방식 '소리+글/글만' 고르기). 대표 결정(2026-12-02)으로 1차 출시에 포함 — 2026-12-10 켬(개인정보처리방침 개정 시행일, engine #138).
      휴대폰·브라우저 기본 기능만 써요(추가 비용 0원, 서버 설정 없음). 숫자는 집예보 계산 결과만 읽어요. 대표 미리 보기: 주소 끝 ?preview=voice(끄기 ?preview=off).
    LAND_ENABLED: 땅 위험 신호 체크(land/ — 기획부동산 피해 예방: 읍·면·동 지분거래 급증 신호·주변 같은 지목 실거래 비교) 켜기. false 면 land/ 는 '준비 중'만 보이고(검색 제외)
      첫 화면·전체 기능·사이트맵 어디에도 링크가 없어요. 대표 미리 보기: land/ 주소 끝에 ?preview=land 를 붙여 한 번 열면 그 기기에서만 보여요(끄기 ?preview=off).
@@ -83,13 +83,19 @@
      켜는 날: 개인정보처리방침에 '웹 알림 구독 정보' 항목 공개(대표 승인) 뒤 서버 스크립트 속성 PUSH_PUBLIC=1(v98) + 이 값 true.
    LLM_PUBLIC: 내 비서 실제 AI(서버 action=llm) 일반 공개. false 면 일반 방문자는 서버를 부르지 않고 기기 안 규칙·모의 경로만(비용 0원).
      켜는 날: 개인정보처리방침에 AI 처리 위탁·국외 이전(OpenAI) 항목 공개(대표 승인) 뒤 서버 스크립트 속성 LLM_PUBLIC=1(v98) + 이 값 true.
-     서버가 강제하는 한도(v98): 기존 총액 LLM_BUDGET_KRW(48,000원) 안에서, 일반 방문자는 총액의 80%에 닿으면 자동으로 기본 답 + 운영 메일,
-     기기당 하루 LLM_PUB_DEV_DAY(20회), 하루 전체 LLM_PUB_DAY_N(600회). 넘으면 화면에 '지금은 기본 답으로 안내해요'.
+     서버가 강제하는 한도(v98, 대표 2026-12-09 10:44): 예산 스크립트 속성 LLM_BUDGET_KRW(기본 50,000원)의 80%·90%에서는 대표에게 메일만(계속 실제 AI),
+     100%에 닿을 때만 일반 방문자 기본 답 + 즉시 메일 + 화면 '지금은 기본 답으로 안내해요'. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회)·하루 전체 LLM_PUB_DAY_N(5,000회).
+   CONSENT_UI: 내 비서 '실제 AI 상담·휴대폰 알림·피드백 질문 글' 선택 동의 카드와 내 정보 보기·전부 지우기(assets/asst-consent.js — 대표 2026-12-10 10:41 ④).
+     false 면 일반 방문자에게 안 보이고 미리 보기 기기 설정 안에서만 보여요(문구 확인용). 켜는 순서는 engine 47 문서 15장: 변호사 회신 반영 → 처리방침 PR #62 머지·시행 →
+     이 값 true(동의 카드 공개 + 실제 AI 는 동의한 기기만) → 그다음 LLM_PUBLIC. 되돌리기: false.
    ASSISTANT_LLM: 내 비서 혼합형(engine #141·#142) — 복잡한 문장만 '무엇을 계산할지 계획'을 언어모델 창구(assets/llm-gateway.js)에 묻고, 숫자는 집예보 계산 도구(assets/assistant-tools.js)로만.
      'mock' = 시험용 모의 응답(기기 안에서 끝, 바깥 전송·비용 0원 — 내 비서 미리 보기에서만 씀) · 'off' = 끔(자체 길잡이만).
      실제 공급자('a'·'b')는 대표 별도 승인(#144 비용 · #145 개인정보) + 열쇠 등록 전에는 동작하지 않아요(빈 껍데기). 일반 공개 화면에서는 이 값과 상관없이 쓰지 않아요.
      'server' = (v86, 대표 승인 2026-12-05 09:12 내부 시험) 서버(Apps Script action=llm)가 OpenAI GPT-6 Luna·GPT-6.2 Sol 을 대신 불러요. 키는 서버 스크립트 속성 OPENAI_API_KEY 에만.
        내 비서 미리 보기 설정 안 'AI 시험 연결' 칸에 시험 코드(서버 LLM_TEST_CODE 와 같은 값)를 넣은 기기만 실제 AI. 키·코드가 없으면 지금처럼 모의 응답.
+   AI_ENDPOINT·AI_WORKER_URL: 내 비서 실제 AI 상담을 어느 서버로 보낼지(대표 승인 2026-12-10 19:08 — engine 47 문서 24장). 'gas' = 기존 구글 서버(Apps Script) · 'worker' = 새 AI 상담 서버
+     (Cloudflare Workers, 답을 실시간으로 흘려보냄 — 주소 AI_WORKER_URL). 'worker' 여도 새 서버가 실패·시간 초과면 같은 요청을 구글 서버로 자동 재시도(assets/asst-stream.js).
+     되돌리기: 'gas'. 이 기기만 바꿔 보기(시험·비교): localStorage jdj_ai_ep = worker|gas. 결제·회원·베타 링크 등 나머지는 늘 구글 서버.
    HOME2_ENABLED: 새 홈(assets/home2.js·home2.css — 대표 지시 2026-12-05 10:07 '홈에 글씨가 너무 많다': 질문 칸 하나 + 오늘 나에게 중요한 것 1장 + 바로가기 9개 + 소식 요약) 켜기.
      false 면 지금 홈 그대로. 대표 미리 보기: 홈 주소 끝에 ?preview=home2 를 붙여 한 번 열면 그 기기에서만 새 홈(끄기 ?preview=off). 검색 노출·사이트맵은 바뀌지 않아요.
      섹션 분류·문구: 비공개 엔진 docs/collab/40-home-simplify.md. 시험: tools/home2-test.js. 켜는 날은 대표 승인(일반 공개).
@@ -116,20 +122,23 @@ window.JDJ_SITE = {
   GUIDE_ENABLED: true,
   GUIDE_LOG: false,
   AI_ENABLED: false,
-  VOICE_ENABLED: false,
+  VOICE_ENABLED: true,
   LAND_ENABLED: true,
   ASSISTANT_ENABLED: true,
   ASSISTANT_FB_TEXT: false,
   PUSH_OPEN: false,
   LLM_PUBLIC: false,
+  CONSENT_UI: false,
   HOME2_ENABLED: false,
   ASSISTANT_LLM: 'server',
+  AI_ENDPOINT: 'gas',
+  AI_WORKER_URL: 'https://jipyebo-ai.chrisjangdaejang.workers.dev',
   PUSH_PUBLIC_KEY: '',
   LAB_ENABLED: true,
   BILLING_OPEN: false,
   PAID_OPEN: false,
   CHARGE_SALE_OPEN: false,
-  PAY_REVIEW: false,
+  PAY_REVIEW: true,   // 2026-12-09 14:40 대표: 카드사 심사 신청 준비(심사 대상 리포트 실제 KCP 결제창 검증) — 서버 KCP_REVIEW_OPEN=true 일 때만 실제로 열림
   ADS_PROTO: false,
   LEADS_ENABLED: false,
   GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 3, freeMaxMonths: 24 }
@@ -140,6 +149,26 @@ window.JDJ_SITE = {
     var S = (window.JDJ_SITE && window.JDJ_SITE.SITE_NAME) || '집예보', N = S + ' 모닝 브리핑';
     document.querySelectorAll('[data-site-name]').forEach(function (el) { el.textContent = S; });
     document.querySelectorAll('[data-brief-name]').forEach(function (el) { el.textContent = el.getAttribute('data-brief-name') ? N + ' ' + el.getAttribute('data-brief-name') : N; });
+    brandTitle(S);
+  }
+  /* 창 제목(브라우저 탭·PC 창·휴대폰 최근 앱 목록)에 서비스 이름이 없으면 뒤에 ' | 집예보'를 붙임(대표 2026-12-10 브랜드 통일).
+     화면 파일에는 서비스 이름을 직접 쓰지 않는 화면(상담·살아보니 등)도 창 제목에는 이름이 보이게. 화면이 나중에 제목을 바꿔도 다시 붙임 */
+  /* <title data-site-prefix>비서 — …</title> 처럼 표시한 화면은 앞에 붙임('집예보 비서 — …'). 휴대폰 '홈 화면에 추가' 이름(apple-mobile-web-app-title)·
+     앱 이름(application-name)도 SITE_NAME 으로 — 화면 파일에 서비스 이름을 직접 쓰지 않는 화면도 설치 이름이 '집예보'가 되게 */
+  function brandTitle(S) {
+    var el = document.querySelector('title'), pre = !!(el && el.hasAttribute && el.hasAttribute('data-site-prefix'));
+    var fix = function (x) { return !x ? S : x.indexOf(S) >= 0 ? x : pre ? S + ' ' + x : x + ' | ' + S; };
+    var t = document.title || '';
+    if (fix(t) !== t) document.title = fix(t);
+    if (el && !el.__jdjBrand && typeof MutationObserver !== 'undefined') {
+      el.__jdjBrand = 1;
+      new MutationObserver(function () { var x = document.title || ''; if (fix(x) !== x) document.title = fix(x); }).observe(el, { childList: true, characterData: true, subtree: true });
+    }
+    if (document.head && document.createElement) ['apple-mobile-web-app-title', 'application-name'].forEach(function (n) {
+      var m = document.querySelector('meta[name="' + n + '"]');
+      if (!m) { m = document.createElement('meta'); m.setAttribute('name', n); document.head.appendChild(m); }
+      if (m.getAttribute('content') !== S) m.setAttribute('content', S);
+    });
   }
   if (typeof document === 'undefined') return;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();

@@ -19,7 +19,9 @@
     '어디 어디가 어디를 어느 어느게 어느쪽 어느곳 곳 더 좋아 좋아요 좋을까 좋을까요 좋은가요 나아 나아요 나을까 나을까요 낫나요 유리 유리해 유리할까 ' +
     '중 중에 중에서 중에선 vs v 대 와 과 랑 이랑 하고 그리고 및 또는 아니면 거 것 게 건 ' +
     '시세 얼마 얼마야 얼마예요 얼마에요 가격 집값 전망 미래 미래가치 점수 앞으로 오를까 오를까요 떨어질까 내릴까 투자 매수 매매 실거래 실거래가 ' +
-    '알려줘 알려 알려주세요 줘 주세요 봐줘 봐주세요 궁금 궁금해 궁금해요 질문 요 네 아파트 단지 아파트들 단지들 우리 내 집 두 세 곳의 둘 셋').split(' '));
+    '알려줘 알려 알려주세요 줘 주세요 봐줘 봐주세요 궁금 궁금해 궁금해요 질문 요 네 아파트 단지 아파트들 단지들 우리 내 집 두 세 곳의 둘 셋 ' +
+    /* 일반어(2026-12-09 공개 직후 — '우리 동네 시세'가 이름에 '동네'가 든 단지로, '잠실엘스 전세'의 '전세'가 남은 낱말로 잡히던 것) */
+    '동네 우리동네 이동네 저희 저희동네 근처 주변 여기 거기 전세 월세 반전세 전세가 전셋값 매매가 시세가 평균 중간값 수준 요새').split(' '));
   /* 낱말 끝에 붙는 조사 — 떼고도 2글자 이상 남을 때만 (긴 것부터) */
   const PART = ['이랑', '하고', '에서', '보다', '이나', '까지', '부터', '랑', '와', '과', '은', '는', '을', '를', '이', '가', '도', '의', '나', '로', '에'];
   /* 흔히 부르는 옛 이름·줄임말 → 실거래 신고 이름에 들어 있는 말 (공개 단지명만) */
@@ -143,7 +145,7 @@
   /** 문장에서 단지 이름 부분만(세금·보유·질문 말 빼기): '청담대림이편한세상1차 34평 가지고 있는데 올해 종부세 얼마 나오지?' → '청담대림이편한세상1차'
       평형('34평'·'84㎡')은 따로 hint(bandHint) — 이름이 없으면 ''. 내 비서 종부세 공시가격 자동 조회(assistant-hybrid·guide.js, engine #162) */
   const NONAME_P = /^(종부세|종합부동산세|재산세|보유세|양도세|취득세|증여세|세금|얼마|나오|나와|나올|가지고|갖고|가졌|있는데|있어|있습|있나|있고|살고|살아|실거주|거주|세주|세줬|계산|알려|궁금|해줘|해주|공시가|되나|될까|인가|인데)/;
-  const NONAME = /^(올해|금년|내년|후년|이번|대략|대충|정도|내야|낼|가진|보유|보유중|소유|사는|전세|월세|하면|우리|저희|제|내|저|나|집|우리집|저희집|제집|내집|전용|아파트|공시|공시가격|공시지가|한채|두채|세채|하나|시세|좀|혹시|그럼|그러면|만약|지금|현재|기준|분|년분|어떻게|매매가|가격)(은|는|이|가|을|를|도|만|요|에|의)?$/;
+  const NONAME = /^(올해|금년|내년|후년|이번|대략|대충|정도|내야|낼|가진|보유|보유중|소유|사는|전세|월세|하면|우리|저희|제|내|저|나|집|우리집|저희집|제집|내집|전용|아파트|공시|공시가격|공시지가|한채|두채|세채|하나|시세|좀|혹시|그럼|그러면|만약|지금|현재|기준|분|년분|어떻게|매매가|가격|동네|우리동네|이동네|근처|주변|여기|거기|요즘|요새|평균|월세가|전세가|전셋값|시세가)(은|는|이|가|을|를|도|만|요|에|의)?$/;
   function nameText(t) {
     /* '은마34평'처럼 붙여 쓴 평형·'전용 84'를 떼어 읽기('잠실주공5단지'·'1차'처럼 이름 속 숫자는 그대로) */
     const s0 = String(t || '').replace(/([가-힣a-zA-Z])(\d{2,3}\s*(평|py|㎡|m2)(?![가-힣]*단지))/g, '$1 $2').replace(/전용\s+(\d{2,3})/g, '전용$1');
@@ -158,6 +160,19 @@
       out.push(w); if (out.length >= 3) done = true;
     }
     return { name: out.join(' '), hint };
+  }
+  /* 상담 주제 말(단지 이름이 아님): 문장의 낱말이 모두 이것(+조사·어미)뿐이면 단지 이름 찾기를 건너뜀 — 2026-12-09 속도
+     ('리모델링하면 수익 어때?'가 단지 이름 없이 시·도 16개 목록을 다 받고 3만 7천 단지를 두 번 돌아 휴대폰 5~8초 걸리던 것).
+     낱말 하나라도 사전에 없으면(단지 이름·오타일 수 있음) 그대로 찾는다 — 놓치면 느려질 뿐 답은 같음 */
+  const TOPIC_STEM = '리모델링|재건축|재개발|수익률|수익|임대수익|투자|갭투자|갭|집값|금리|대출|대출한도|이자|전세|월세|반전세|매매|청약|가점|세금|양도세|양도소득세|취득세|종부세|종합부동산세|보유세|재산세|증여세|상속세|증여|상속|분양|분양가|분양권|입주권|입주|이사|시세|가격|값|얼마|계산|조건|요건|비과세|사기|깡통|부동산|아파트|빌라|오피스텔|상가건물|상가수익|땅|토지|집|내집|주택|무주택|다주택|일시적|임대|임대료|공실|용적률|건폐율|분담금|경매|공매|보증보험|등기부|관리비|학군|중개수수료|복비|소득|연봉|현금|돈|인하|인상|추천|방법|기준|절세|신고|자격|당첨|확률|가능성|비용|세율|규제|조정지역|토허제|토지거래허가|전망';
+  const TOPIC_W = new RegExp('^(\\d+주택자?|' + TOPIC_STEM + ')+(자|을|를|이|가|은|는|도|만|요|에|의|로|으로|에서|까지|보다|하면|하려면|하고|해서|하는|할|할까|할까요|해도|하나요|이면|면|랑|이랑|과|와|받으면|받으려면|되면|이요|이에요|예요|인가요)?$');
+  const TOPIC_END = /^(어때|어때요|어떄|어떤가요|어떨까|어떨까요|어떻게|어떻게요|될까|될까요|되나요|돼요|되요|괜찮아|괜찮아요|괜찮나요|괜찮을까|괜찮을까요|좋아요|좋을까|좋을까요|얼마나|얼마예요|얼마에요|얼마야|나와|나와요|나오나요|나올까|나올까요|알려줘|알려주세요|해줘|해주세요|계산해줘|계산해주세요|계산해|궁금해요|있나요|있어요|뭐|뭐예요|뭔가요|왜|언제|오를까|오를까요|오르나요|내릴까|내릴까요|떨어질까|떨어질까요|내리면|오르면|올리면|벌어요|벌까요|벌|벌수|벌수있나요|남아요|남나요|남을까요|사도|팔아도|살까|살까요|팔까|팔까요|안|못|안당하려면|당하려면|하려면|하면|있을까|있을까요|많이|얼마정도|대략|대충|받을|받으려면|받을수|있나|해야|하나요|해야하나요|할까요|한가요|인가요|좀|혹시)$/;
+  const TOPIC_NOT = /^(계산로|한도|상가|정도|빌라아파트)/;   // 실제 단지·도로 이름(전국 단지 이름 7만여 개를 돌려 확인 — 이 말이면 찾기)
+  /** 문장에 단지 이름이 될 낱말이 없는지(전부 상담 주제 말·조사·어미·숫자) — true 면 단지 이름 찾기(전국 목록) 생략 */
+  function topicOnly(text) {
+    const toks = String(text || '').replace(/[?!？！.,，~"'“”‘’()·]/g, ' ').split(/\s+/).filter(Boolean);
+    if (!toks.length) return false;
+    return toks.every(w => !TOPIC_NOT.test(w) && (STOP.has(w) || TOPIC_END.test(w) || TOPIC_W.test(w) || /^\d+(\.\d+)?(억|천|천만|만|만원|원|평|%|채|년|살|세|개월|월)?(이|에|은|는|을|를|짜리|정도|이면|면|이상|이하|쯤)?$/.test(w)));
   }
   /** 이름이 맞는 단지가 없을 때(오타·'1차'처럼 덧붙인 말): mine-core suggestDanji 로 가장 비슷한 단지.
       한 곳이 뚜렷하면 pick(loose 표시 — 답에 '가장 비슷한 단지로 골랐어요'), 비슷한 곳이 여럿이면 후보(cands). 없으면 null */
@@ -174,12 +189,29 @@
   function jamo(s) { const o = []; for (const ch of String(s || '')) { const c = ch.charCodeAt(0) - 0xAC00; if (c >= 0 && c < 11172) { o.push(CHO[Math.floor(c / 588)], JUNG[Math.floor(c % 588 / 28)]); if (c % 28) o.push(JONG[c % 28]); } else o.push(ch.toLowerCase()); } return o; }
   function editD(a, b) { const m = a.length, n = b.length; if (!m || !n) return m || n; let prev = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; }
   const FZ_NORM = s => String(s || '').replace(/\s|아파트|\(.*?\)|[·,.\-]/g, '').toLowerCase();
+  /* 단지 이름 자모를 단지마다 한 번만(2026-12-09 속도 — 오타 찾기마다 3만 7천 단지 이름을 다시 풀던 것). 자모 한 개 = 글자 한 개인 문자열로 */
+  const FZC = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function fzNames(d) {
+    let v = FZC && FZC.get(d);
+    if (!v) { v = [d.apt].concat(d.al || []).map(n => jamo(FZ_NORM(n)).join('')).filter(Boolean); if (FZC) FZC.set(d, v); }
+    return v;
+  }
+  let FZ_ED = 0;   // 편집 거리 계산 횟수(속도 시험 tools/asst-speed-test.js 구조 지표)
   function fuzzy(groups, q) {
     const nm = FZ_NORM((nameText(q).name || q)); if (nm.length < 2 || nm.length > 20) return null;
-    const qa = jamo(nm), out = [];
+    const qa = jamo(nm), qs = qa.join(''), qg = new Set(); for (let i = 0; i < qs.length - 1; i++) qg.add(qs.substr(i, 2));
+    const out = [];
     for (const d of (groups && groups.values ? groups.values() : [])) {
       let best = 0;
-      for (const n of [d.apt].concat(d.al || [])) { const na = jamo(FZ_NORM(n)); if (!na.length || Math.abs(na.length - qa.length) > 4) continue; const sim = 1 - editD(qa, na) / Math.max(qa.length, na.length); if (sim > best) best = sim; }
+      for (const na of fzNames(d)) {
+        if (Math.abs(na.length - qs.length) > 4) continue;
+        /* 두 글자(자모) 묶음 겹침 하한(q-gram): 편집 거리 k 이하면 겹치는 묶음 ≥ 긴 쪽 길이 − 1 − 2k. 0.72 이상(k ≤ 0.28×긴 쪽)이 될 수 없는 이름은 편집 거리를 계산하지 않음.
+           겹침은 넉넉하게(같은 묶음 여러 번도 셈) 세어 거르기만 느슨해질 뿐 — 결과는 전부 계산과 같음 */
+        const L = Math.max(qs.length, na.length), need = L - 1 - 2 * Math.floor(0.28 * L + 1e-9);
+        if (need > 0) { let c = 0; for (let i = 0; i < na.length - 1 && c < need; i++) if (qg.has(na.substr(i, 2))) c++; if (c < need) continue; }
+        FZ_ED++;
+        const sim = 1 - editD(qs, na) / L; if (sim > best) best = sim;
+      }
       if (best >= 0.72) out.push({ d, s: best + Math.min(0.03, Math.log10((d.n || 1) + 1) / 100) });
     }
     if (!out.length) return null;
@@ -493,7 +525,7 @@
     return { head: `${apt} ${sm.band}`, nums, say, at: sm.at, stale: !!sm.stale };
   }
 
-  const API = { voiceFacts, TOPICS, topic, topicWord, regionOf, regionWord, MAX, ymText, ageText, pctDiff, turnover, winner, monthsBetween, offSeries, chartData, STOP, ALIAS, clean, bandHint, exact, search, segment, resolve, parse, loose, fuzzy, jamo, nameText, pickBand, keyOf, parseKey, packList, unpackList, target, avgDeal, jeonseOf, summary, shareHead, pctTop };
+  const API = { topicOnly, fzStat: () => FZ_ED, voiceFacts, TOPICS, topic, topicWord, regionOf, regionWord, MAX, ymText, ageText, pctDiff, turnover, winner, monthsBetween, offSeries, chartData, STOP, ALIAS, clean, bandHint, exact, search, segment, resolve, parse, loose, fuzzy, jamo, nameText, pickBand, keyOf, parseKey, packList, unpackList, target, avgDeal, jeonseOf, summary, shareHead, pctTop };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ASK_CORE = API;
 })(typeof self !== 'undefined' ? self : this);

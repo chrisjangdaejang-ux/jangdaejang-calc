@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="../../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" type="image/png" href="../../assets/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="../../assets/icons/apple-180.png">
+<link rel="icon" type="image/png" href="../../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../../assets/icons/zy-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
@@ -16,6 +16,7 @@
 <script src="../../assets/pwa.js?v=4" defer></script>
 <script src="../../assets/biz.js?v=4" defer></script>
 <title>집예보 맞춤 분석 리포트</title>
+<meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/buy/report/">
 <meta name="description" content="내 예산으로 살 수 있는 집 중 미래가치가 가장 좋은 집을 실거래가로 골라 추천 이유와 자금 계획까지 정리해 드려요.">
 <meta property="og:type" content="website">
@@ -37,25 +38,25 @@
 <script src="../../assets/region-notes.js"></script>
 <script src="../../assets/loan-rules.js?v=4"></script>
 <script src="../../assets/rec-core.js?v=9"></script>
-<script src="../../assets/mine-core.js?v=25"></script>
-<script src="../../assets/price-sheet.js?v=28"></script>
+<script src="../../assets/mine-core.js?v=27"></script>
+<script src="../../assets/price-sheet.js?v=31"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/lead.js?v=4"></script>
 <script src="../../assets/config.js?v=17"></script>
 <script src="../../assets/auth.js?v=12"></script>
 <script src="../../assets/alerts-core.js?v=5"></script>
 <script src="../../assets/watch-core.js?v=2"></script>
-<script src="../../assets/amem.js?v=3"></script>
+<script src="../../assets/amem.js?v=4"></script>
 <script src="../../assets/watch.js?v=10"></script>
 <script src="../../assets/share.js?v=15"></script>
 <script src="../../assets/consult-sheet.js?v=1"></script>
 <script src="../../tax/tax-engine.js?v=5"></script>
-<script src="../../assets/loan-core.js?v=6"></script>
+<script src="../../assets/loan-core.js?v=7"></script>
 <script src="../../assets/kchat.js?v=4"></script>
-<script src="../../assets/plain-words.js?v=21"></script>
+<script src="../../assets/plain-words.js?v=23"></script>
 <script src="../../assets/products.js?v=7"></script>
 <script src="../../assets/premium-teaser.js?v=2"></script>
-<script src="../../assets/narrative.js?v=31"></script>
+<script src="../../assets/narrative.js?v=33"></script>
 <script src="../../assets/strength.js?v=6"></script>
 <script src="../../assets/policy-view.js?v=3"></script>
 <script src="../../assets/devproj-view.js?v=4"></script>
@@ -355,7 +356,7 @@ tr.hl td{background:rgba(184,148,42,.12);font-weight:700}
 .page{border:1px solid var(--line);border-radius:20px}
 .cover{background:#fff;color:var(--text);padding:22px 22px 18px}
 .cover:after{display:none}
-.cover .tag{background:transparent;font-size:12.5px;font-weight:700;letter-spacing:1.2px;border:1px solid var(--brand);color:var(--brand);padding:3px 7px;border-radius:4px}
+.cover .tag{background:transparent;font-size:12.5px;font-weight:700;letter-spacing:1.2px;border:1px solid #4338CA;color:#4338CA;padding:3px 7px;border-radius:4px}
 .cover h1{font-size:20px;margin:12px 0 4px}
 .cover h1 em{color:var(--blue)}
 .cover .meta{color:var(--sub2)}
@@ -733,7 +734,7 @@ function buildSettings(){
   if (S.pmax && ![...$('s_pmax').options].some(o=>+o.value===S.pmax)) $('s_pmax').insertAdjacentHTML('beforeend', `<option value="${S.pmax}">${fmt(S.pmax)} 이하</option>`);
   $('s_pmax').value = String(S.pmax);
   renderSggChips();
-  $('s_area').innerHTML = BANDS.map(b=>`<button class="chip ${S.areas.has(b)?'on':''}" data-v="${b}">${b}</button>`).join('');
+  $('s_area').innerHTML = BANDS.map(b=>`<button class="chip ${S.areas.has(b)?'on':''}" data-v="${b}">${b === '40㎡ 이하' ? '45㎡ 미만' : b}</button>`).join('');
 }
 function renderSggChips(){
   const sb=document.querySelector('.smallbtns'); if(sb) sb.hidden=!!S.sido.any;

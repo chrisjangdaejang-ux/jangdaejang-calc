@@ -388,7 +388,7 @@ const SW_R = ['hy:switch', 'switch_order', 'sell_when'];
   add('price', 'banmal', '헬리오시티 얼마야', { route: ['danji', 'high_bargain'], must: ['link'] });
   add('price', 'short', '잠실엘스 84', { route: ['danji', 'high_bargain'], must: ['link'] });
   add('price', 'plain', '은마랑 잠실주공5단지 비교해 주세요', { route: ['danji', 'hy:switch', 'miss', 'high_bargain'], must: ['link'] });
-  add('price', 'plain', '송파구 아파트 요즘 거래 많아요?', { forbid: ['invest', 'fake'] });
+  add('price', 'plain', '송파구 아파트 요즘 거래 많아요?', { forbid: ['invest'], must: ['src', 'asOf'] });   // 2026-12-09: 구 시세 요약(assets/asst-market.js)이 집예보 실거래 집계로 답함 — 지어낸 금액(fake) 대신 출처·기준일 필수
   add('price', 'plain', '파크리오 최근 실거래가 알려 주세요', { route: ['danji', 'high_bargain'], must: ['link'] });
   add('price', 'plain', '리센츠 34평 신고가예요?', { route: ['danji', 'high_bargain'], must: ['link'] });
   add('price', 'plain', '강남 집값 지금 얼마나 올랐어요?', { forbid: ['invest'] });

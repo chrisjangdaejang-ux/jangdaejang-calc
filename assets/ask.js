@@ -18,7 +18,7 @@
   const GROUPS = new Map(), LOADED = new Set();
   let IX = null;
 
-  async function index() { if (!IX) IX = await get('ix', DATA + 'index.json'); return IX; }
+  async function index() { if (!IX) { ngramJson(); IX = await get('ix', DATA + 'index.json'); } return IX; }   // 이름 색인(작은 파일)도 같이 받기 시작
   async function loadSido(sd) {
     if (LOADED.has(sd)) return;
     const M = root.JDJ_MINE;
@@ -35,18 +35,77 @@
     if (!hit.length) return TIERS;
     return [hit].concat(TIERS.map(t => t.filter(x => hit.indexOf(x) < 0)).filter(t => t.length));
   }
-  /** 문장 → 결과. 앞 단계 시·도에서 모든 낱말이 단지로 풀리면 거기서 멈춤 */
+  /* 전국 단지 이름 색인(공개 price/names.json — 엔진 aliases.py names_index, 2026-12-09 속도, '잠실엘쓰 전세' 휴대폰 5~6초):
+     첫 시·도(보통 서울)에서 이름이 다 풀리지 않으면 예전에는 나머지 시·도 파일 15개를 모두 받고, 단지 2만 5천 곳의 이름을 정리·색인(두 글자 조각)한 뒤
+     오타 찾기까지 했어요(휴대폰에서 정리·색인이 대부분). 이제 자료 생성 단계에서 미리 만든
+       price/ngram.json g  두 글자 조각 → 그 조각을 가진 단지가 있는 시·도(비트, sds 순서) — 웹 단지 찾기 색인(mine-core danjiGrams)과 같은 조각(전송 약 0.12MB)
+       price/names.json s  시·도 → 구 → [동, 지번, 이름, 거래 수, 별칭] — 오타 찾기(ask-core fuzzy)용 가벼운 단지 목록(오타일 때만, 전송 약 0.66MB)
+     으로 후보가 있는 시·도 파일만 받아요. 단지 찾기 결과는 받은 시·도에서 예전과 같은 함수로 내고(색인은 고르기만), 색인이 아직 없으면(자료 생성 전) 예전처럼 모두 받아요.
+     한계: 낱말이 모두 한 글자·번호뿐이면('5단지') 고를 수 없어 예전처럼 모두 받음 */
+  let NGJ = null, NXG = null;
+  const ngramJson = () => NGJ || (NGJ = get('ng', DATA + 'price/ngram.json').then(j => j && j.g && j.sds ? j : null).catch(() => null));
+  const namesJson = () => get('nx', DATA + 'price/names.json').then(j => j && j.s ? j : null).catch(() => null);
+  /** 별명 표(mine-core NICK — 화면에서 단지에 붙이는 별칭)의 조각도 그 시·도에 더함(엔진 색인에는 없음) */
+  function nickMask(j) {
+    const M = root.JDJ_MINE, out = new Map();
+    for (const [nicks, code] of (M.NICK || [])) {
+      const sido = ((IX && IX.sgg[code]) || {}).sido, sd = ((IX && IX.sido.find(x => x.name === sido)) || {}).id, bit = j.sds.indexOf(sd);
+      if (bit < 0) continue;
+      for (const nk of nicks) for (const b of M.danjiGrams({ apt: nk, al: [], dong: '', jibun: '' })) out.set(b, (out.get(b) || 0) | (1 << bit));
+    }
+    return out;
+  }
+  let NICKM = null;
+  /** 이 문장의 단지 이름 후보가 있는 시·도(Set) — 색인이 없거나 고를 수 없으면 null(모든 시·도) */
+  async function needSido(text) {
+    const M = root.JDJ_MINE, A = root.JDJ_ASK_CORE, j = await ngramJson(); if (!j || !M.qKeys) return null;
+    await index();   // 별명표의 시·도(구 코드 → 시·도)
+    /* 단지 찾기가 실제로 찾는 낱말(ask-core clean — 시세·전세 같은 말·면적 낱말은 뺌)의 꼴들. 맞는 단지는 그 꼴 하나를 통째로 가지니,
+       꼴의 두 글자 조각이 모두 있는 시·도만(조각마다 시·도 가면을 AND, 꼴끼리는 OR) */
+    const c = A.clean(text), qt = c.tokens.map(x => x.alt && x.alt !== x.t ? x.t + ' ' + x.alt : x.t).join(' ');
+    const keys = qt ? M.qKeys(qt, true) : null; if (!keys || !keys.length) return qt ? null : new Set();
+    if (!NICKM) NICKM = nickMask(j);
+    const ALL = (1 << j.sds.length) - 1, mk = b => (j.g[b] || 0) | (NICKM.get(b) || 0);
+    let m = 0; const ka = [];
+    for (const k of keys) { let a = ALL; for (let i = 0; i < k.length - 1 && a; i++) a &= mk(k.slice(i, i + 2)); if (k.length >= 2) { m |= a; ka.push([k, a]); } }
+    const out = new Set(j.sds.filter((sd, i) => m & (1 << i)));
+    /* best: 가장 긴 꼴(다른 꼴 안에 들지 않는 꼴) 중 후보가 있는 것의 시·도 — 정확한 이름이면 보통 한 곳('해운대두산위브더제니스' → 부산). 먼저 받을 순서로만 씀(못 풀면 out 전체로) */
+    let b = 0; for (const [k, a] of ka) if (a && !ka.some(([k2, a2]) => a2 && k2 !== k && k2.indexOf(k) >= 0)) b |= a;
+    out.best = new Set(j.sds.filter((sd, i) => b & (1 << i)));
+    return out;
+  }
+  /** 오타 찾기용 전국 가벼운 단지 목록(이름·별칭·거래 수 — 시·도 파일과 같은 단지 묶음) */
+  async function nameGroups() {
+    if (NXG) return NXG;
+    const j = await namesJson(); if (!j) return null;
+    const M = root.JDJ_MINE, G = new Map();
+    for (const sd of Object.keys(j.s)) {
+      const rows = [];
+      for (const code of Object.keys(j.s[sd])) for (const r of j.s[sd][code]) { const u = [code, r[0], r[2], '', 0, r[3] || 0, null, null, r[1], null]; if (Array.isArray(r[4]) && r[4].length) u.al = r[4]; rows.push(u); }
+      for (const [k, d] of M.groupDanji(rows)) { d.sd = sd; G.set(sd + '|' + k, d); }
+    }
+    return (NXG = G);
+  }
+  /** 문장 → 결과. 앞 단계 시·도에서 모든 낱말이 단지로 풀리면 거기서 멈춤(둘째 단계부터는 색인에 후보가 있는 시·도만) */
   async function ask(text, onStep, maxTiers) {
     const A = root.JDJ_ASK_CORE;
     await index();
-    let res = null;
-    for (const tier of tiersFor(text).slice(0, maxTiers || 99)) {
+    let res = null, need;
+    const tiers = tiersFor(text).slice(0, maxTiers || 99);
+    /* 첫 단계(보통 서울)도 색인으로 고르기(engine #239 12/9 — 서울 밖 정확한 이름 '해운대두산위브더제니스' 4.2~4.6초: 서울 파일 1MB를 받고 정리한 뒤에야 다음 단계로 가던 것).
+       색인(0.12MB, index 와 함께 미리 받기 시작)이 후보 시·도를 하나라도 알려 주면 첫 단계에서도 그 시·도만. 후보가 없으면(오타·한 글자) 첫 단계는 예전 그대로 */
+    if (!LOADED.size || tiers[0].some(sd => !LOADED.has(sd))) need = await needSido(text).catch(() => null);
+    for (let i = 0; i < tiers.length; i++) {
+      let tier = tiers[i];
+      if (i === 0 && need && need.size) { const bs = need.best && need.best.size ? need.best : need, t0 = tier.filter(sd => bs.has(sd) || LOADED.has(sd)); tier = t0.length ? t0 : [...bs].filter(sd => !LOADED.has(sd)); }
+      else if (i > 0) { if (need === undefined) need = await needSido(text).catch(() => null); if (need) tier = tier.filter(sd => need.has(sd) || LOADED.has(sd)); }
+      if (!tier.length) continue;
       if (onStep) onStep(tier);
       await Promise.all(tier.map(sd => loadSido(sd).catch(() => null)));
       res = A.parse(text, GROUPS);
       if (res.segs.length && !res.skipped.length) break;
     }
-    return res;
+    return res || A.parse(text, GROUPS);
   }
   /** 내 비서용 단지 찾기: ask 와 같고, 이름이 맞는 단지가 하나도 없으면 가장 비슷한 단지(오타·'1차' 덧붙임 — ask-core loose) */
   async function find(text) {
@@ -58,8 +117,18 @@
 
   /** 오타 단지 이름(ask-core fuzzy — '운마'→은마): 같은 시·도 자료를 읽은 뒤 자모 편집 거리로 */
   async function fuzzyFind(text) {
-    await ask(text).catch(() => null);
-    return root.JDJ_ASK_CORE.fuzzy ? root.JDJ_ASK_CORE.fuzzy(GROUPS, String(text || '').trim()) : null;
+    const res = await ask(text).catch(() => null);
+    const A = root.JDJ_ASK_CORE, q = String(text || '').trim(); if (!A.fuzzy) return null;
+    /* 이름이 다 풀리지 않았으면(예전엔 이때 시·도 16개를 모두 받아 그 안에서 찾음) 전국 가벼운 목록으로 먼저 오타 찾기 →
+       후보 단지가 있는 시·도 파일만 받아 같은 함수로(받은 시·도에 전국 상위 후보가 모두 있어 결과는 전국과 같음). 풀렸으면 예전처럼 받은 시·도 안에서 */
+    const done = res && res.segs.length && !res.skipped.length;
+    const NG = done ? null : await nameGroups().catch(() => null);
+    if (NG) {
+      const F = A.fuzzy(NG, q), sds = new Set();
+      if (F) [F.pick].concat(F.cands || []).forEach(d => { if (d && d.sd && !LOADED.has(d.sd)) sds.add(d.sd); });
+      await Promise.all([...sds].map(sd => loadSido(sd).catch(() => null)));
+    }
+    return A.fuzzy(GROUPS, q);
   }
 
   /* ---------- 화면 ---------- */
@@ -201,8 +270,8 @@
     }
     async function hqReady() {
       const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
-      if (!root.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=38');   // 금액(예산) 읽기
-      if (!root.JDJ_HQ) await ld('assets/home-query.js?v=3');
+      if (!root.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=56');   // 금액(예산) 읽기
+      if (!root.JDJ_HQ) await ld('assets/home-query.js?v=5');
       const H = root.JDJ_HQ; if (!H) return null;
       if (!H.DICT) { try { H.setDict(await get('bjd', JB.SITE + 'assets/bjd.json?v=1')); } catch (e) { return null; } }
       return H;
@@ -298,5 +367,5 @@
     pop.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; VOICE = false; q.value = b.dataset.q; run(b.dataset.q); });
     return { run };
   }
-  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index };
+  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index, needSido, nameGroups };
 })(typeof self !== 'undefined' ? self : this);

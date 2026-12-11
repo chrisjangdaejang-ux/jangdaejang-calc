@@ -24,7 +24,8 @@
     when: v => typeof v === 'string' && (ISO.test(v) || YM.test(v) || YY.test(v)),
     enum: (v, s) => (s.opts || []).indexOf(v) >= 0,
     code: v => typeof v === 'string' && /^\d{5}$/.test(v),
-    danji: v => !!v && typeof v === 'object' && /^\d{5}$/.test(String(v.code || '')) && typeof v.apt === 'string' && v.apt.length <= 40
+    danji: v => !!v && typeof v === 'object' && /^\d{5}$/.test(String(v.code || '')) && typeof v.apt === 'string' && v.apt.length <= 40,
+    q: v => typeof v === 'string' && v.trim().length >= 2 && v.length <= 160 && !/[<>{}]/.test(v)   // 규칙 상담 도구에 넘기는 짧은 질문 한 문장(대표 12/10 10:41 — 모든 자료·계산기 연결)
   };
   /* 도구 목록 — 이름: { t 쉬운 이름, args {이름: {type, req, …}}, run(args, E) } */
   const TOOLS = {};
@@ -65,11 +66,13 @@
       const rows = (units || []).filter(u => u[0] === a.danji.code && u[1] === a.danji.dong && u[2] === a.danji.apt && (!a.danji.jibun || String(u[8]) === String(a.danji.jibun)));
       if (!rows.length) return { ok: false, why: 'nodata' };
       const band = E.A.pickBand({ bands: rows }, a.area ? { area: a.area } : null), u = rows.find(x => x[3] === band) || rows[0];
-      const sm = E.M.bandSummary(u, E.months), tr = E.M.trades(u).slice(0, 3);
+      const all = E.M.trades(u) || [], sm = E.M.bandSummary(u, E.months), tr = all.slice(0, 3);
+      /* 신고가 질문(실제 AI 대량 시험 12/10 M0157 '최근에 신고가 나왔어?'에 답하지 못함): 자료에 있는 이 평형 거래 중 가장 높은 값과 날짜 · 가장 최근 거래가 그 값인지 */
+      const hi = all.reduce((m, x) => (x && +x.amt > (m ? +m.amt : 0) ? x : m), null), first = all.length ? all[all.length - 1] : null;
       if (!sm || !sm.price) return { ok: false, why: 'nodata' };
       return { ok: true, value: { band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
-          last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]) },
-        basis: [`${a.danji.apt} ${u[3]} 최근 3개월 실거래 중간값 ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : ''].filter(Boolean),
+          last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null },
+        basis: [`${a.danji.apt} ${u[3]} 최근 3개월 실거래 중간값 ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : '', hi && first ? `${first.date} 이후 자료에 있는 ${u[3]} 거래 중 최고가 ${hi.date} ${won(hi.amt)}(${hi.floor}층)${tr[0] && +tr[0].amt >= +hi.amt ? ' — 가장 최근 거래가 이 최고가(신고가)' : ' — 가장 최근 거래는 최고가보다 낮음'}` : ''].filter(Boolean),
         asOf: `${ymKo(sm.at)} 실거래까지(자료 ${E.dataAt || ''})`, assume: [a.area ? '' : `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : ''].filter(Boolean),
         src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
@@ -92,9 +95,36 @@
     } };
 
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
-  TOOLS.transfer_tax = { t: '양도세', args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
-    rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] } },
+  TOOLS.transfer_tax = { t: '양도세', d: 'kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것).',
+    args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
+    rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] },
+    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' } },
     run(a, E) {
+      /* 부담부증여 채무 부분(소득세법 제88조 제1호 후단·시행령 제159조 — tax-engine giftDebtGain): 양도가액 = 넘기는 빚, 취득가액 = 취득가 × 빚 ÷ 증여 시가.
+         12/12 실제 AI 시험 S059 — AI 가 빚 2억을 양도가로, 취득가 5억 전부를 그대로 넣어 '차익 -3억·양도세 0원'으로 답하던 것(맞는 값: 취득가 1억 2,500만 원·차익 7,500만 원) */
+      if (a.gift_debt > 0) {
+        const V = a.salep, Dd = a.gift_debt;
+        if (!(V > 0) || Dd >= V) return { ok: false, why: 'bad', need: ['salep'] };
+        if (!a.kind && a.hh === 1 && V > 120000) return { ok: false, why: 'unsure', value: { said: '12억 원 넘는 1세대 1주택 부담부증여' }, basis: ['12억 원 넘는 1세대 1주택의 부담부증여는 비과세·12억 초과분 안분을 채무 부분에 어떻게 나누는지 집예보가 공식 계산 사례로 확인하지 못해 금액을 내지 않아요 — 세무사 확인'], asOf: `세법 기준일 ${E.T.AS_OF}` };
+        const g = E.T.giftDebtGain ? E.T.giftDebtGain(V * 1e4, Dd * 1e4, a.acqp * 1e4) : { salePrice: Dd * 1e4, acqPrice: Math.round(a.acqp * Dd / V) * 1e4, share: Dd / V };
+        const acq2 = Math.round(g.acqPrice / 1e4), sh = Math.round(g.share * 10000) / 100;
+        const r = TOOLS.transfer_tax.run(Object.assign({}, a, { gift_debt: undefined, salep: Dd, acqp: acq2 }), E);
+        const line = `부담부증여 안분: 양도가액 = 넘기는 빚 ${won(Dd)} · 취득가액 = ${won(a.acqp)} × ${won(Dd)} ÷ ${won(V)}(빚 비율 ${sh}%) = ${won(acq2)} · 차익 ${won(Dd - acq2)}`;
+        if (r && r.value) r.value.gift_debt = { value: V, debt: Dd, share: sh, sale: Dd, acq: acq2, gain: Dd - acq2 };
+        if (r && r.ok) { r.basis = [line].concat(r.basis || []); r.assume = (r.assume || []).concat(['빚 부분만 주는 분(증여자)의 양도로 보고 계산했어요 — 나머지는 받는 분의 증여세', '배우자·직계존비속 사이에는 받는 분이 빚을 실제로 갚는지 국세청이 사후관리해요']); r.src = (r.src || []).concat([{ t: '소득세법 시행령 제159조(부담부증여 양도차익)', url: 'https://www.law.go.kr/법령/소득세법시행령/제159조' }]); }
+        return r;
+      }
+      /* 상가·건물·토지·농지(주택 아님): tax-engine cgtNonHouse — 50%·40%·기본세율, 비사업용 토지 +10%p, 장기보유특별공제 표1(대표 12/10 22:27) */
+      if (a.kind && E.T.cgtNonHouse) {
+        const ad0 = dateOf(a.acq), sd0 = a.sale_date ? dateOf(a.sale_date).d : E.today;
+        if (!ad0.d || ad0.d > sd0) return { ok: false, why: 'bad', need: ['acq'] };
+        const run1 = nb => E.T.cgtNonHouse({ kind: a.kind, acqDate: ad0.d, saleDate: sd0, acqPrice: a.acqp * 1e4, salePrice: a.salep * 1e4, expenses: 0, nonBiz: nb });
+        const r = run1(a.nonbiz === 'y'), alt = (a.kind === 'land' || a.kind === 'farmland') && !a.nonbiz ? run1(true) : null;
+        return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: 'none', heavy: 0, ltdRate: r.ltdRate || 0, holdY: r.holdY, rate: r.kindRate, kind: a.kind, saleDate: sd0, acqDate: ad0.d, nonbiz_total: alt ? man(alt.total) : null },
+          basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%`, `세율 ${r.kindRate}`].concat(alt ? [`비사업용 토지라면 ${won(man(alt.total))}(기본세율 + 10%p)`] : []),
+          asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.sale_date ? '' : `오늘(${isoKo(E.today)}) 판다고 보고 계산했어요`, '필요경비(취득세·중개보수·수리비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요'].concat((r.notes || []).slice(0, 1)).filter(Boolean),
+          src: [{ t: '소득세법 제95조·제104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
+      }
       if (a.rs_months == null && !a.live) {
         /* 실제로 산 기간을 모를 때: 쭉 살았을 때·안 살았을 때 두 번 계산해 차이를 '이걸 여쭤보는 이유'로(대표 12/5 12:09) */
         let why = '';
@@ -129,13 +159,22 @@
 
   /* 취득세: tax-engine acqTax 그대로 */
   /* temp: 일시적 2주택(예전 집을 기한 안에 팔 예정 — 1주택 세율) · first: 생애최초(본인·배우자 집 가진 적 없음 — 12억 이하 200만 원 한도 감면). 300문항 채점 12/5: 두 경우를 넣을 칸이 없어 8%·감면 없음으로 계산하던 것 */
-  TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면).',
-    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] } },
+  /* kind: 부동산 종류(대표 12/10 22:27 — 아파트·빌라·단독·다가구는 주택 세율, 오피스텔·상가·건물·토지 4.6%, 농지 3.4%), corp=y 법인 주택 12% — tax-engine acqTaxKind(화면·규칙 경로와 같은 함수) */
+  const KIND_OPTS = ['apt', 'villa', 'dandok', 'dagagu', 'offi', 'comm', 'building', 'land', 'farmland'];
+  TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면). kind: apt 아파트·villa 빌라·dandok 단독·dagagu 다가구(주택 세율) / offi 오피스텔·comm 상가·building 건물·land 토지·farmland 농지(주택 아님 — houses 는 1). 법인이 사면 corp=y.',
+    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] }, kind: { type: 'enum', opts: KIND_OPTS }, corp: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
       const adj = a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', E.today, { code: a.code }) === true : false;
+      const nonHouse = a.kind && E.T.isHouseKind && !E.T.isHouseKind(a.kind);
+      if ((nonHouse || a.corp === 'y') && E.T.acqTaxKind) {
+        const k = E.T.acqTaxKind({ kind: a.kind || 'apt', price: a.price * 1e4, corp: a.corp === 'y', over85: a.over85 === 'y' });
+        return { ok: true, value: { total_won: k.total, total: man(k.total), rate: k.rate, heavy: !!k.heavy, why: k.why, kind: k.kind },
+          basis: [`세율 ${Math.round(k.rate * 10000) / 100}% — ${k.why}`, `지방교육세 ${Math.round(k.eduRate * 10000) / 100}% · 농어촌특별세 ${Math.round(k.farmRate * 10000) / 100}% 포함`], asOf: `세법 기준일 ${E.T.AS_OF}`,
+          assume: (k.notes || []).slice(0, 2), src: [{ t: a.corp === 'y' ? '지방세법 제13조의2(법인 주택 중과)' : '지방세법 제11조 제1항 제7호(주택 외 유상취득)', url: 'https://www.law.go.kr/법령/지방세법' }] };
+      }
       const r = E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: a.over85 === 'y', temp: a.temp === 'y' && a.houses === 2, first: a.first === 'y' });
       return { ok: true, value: { total_won: r.total, total: man(r.total), rate: r.rate, heavy: !!r.heavy, why: r.why },
-        basis: [`세율 ${Math.round(r.rate * 10000) / 100}% — ${r.why}`, '지방교육세·농어촌특별세 포함'].concat(r.relief ? [`생애최초 감면 ${won(man(r.relief))}`] : []), asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.houses === 1 ? '산 뒤 우리 세대 집이 이 집 하나라고 보고 계산했어요' : '', a.houses === 2 && adj && a.temp !== 'y' ? '예전 집을 계속 가진다고 보고 계산했어요 — 기한 안에 팔 예정(일시적 2주택)이면 1~3%로 줄어요' : ''].concat((r.notes || []).slice(0, 1)).filter(Boolean),
+        basis: [`세율 ${Math.round(r.rate * 10000) / 100}% — ${r.why}`, a.over85 === 'y' ? '지방교육세·농어촌특별세(전용 85㎡ 초과 0.2%) 포함' : '지방교육세 포함 · 전용 85㎡ 이하로 계산(넘으면 농어촌특별세 0.2% 추가)'].concat(r.relief ? [`생애최초 감면 ${won(man(r.relief))}`] : []), asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.houses === 1 ? '산 뒤 우리 세대 집이 이 집 하나라고 보고 계산했어요' : '', a.houses === 2 && adj && a.temp !== 'y' ? '예전 집을 계속 가진다고 보고 계산했어요 — 기한 안에 팔 예정(일시적 2주택)이면 1~3%로 줄어요' : ''].concat((r.notes || []).slice(0, 1)).filter(Boolean),
         src: [{ t: '지방세법 제11조·제13조의2(국가법령정보센터)', url: 'https://www.law.go.kr/법령/지방세법' }] };
     } };
 
@@ -335,6 +374,22 @@
       return RS.query({ topic: a.topic, code, name, sidoShort });
     } };
 
+  /* 규칙 상담 모듈 도구(대표 2026-12-10 10:41 ① '집예보가 확보한 모든 데이터와 계산 프로그램을 AI 비서에 연결', engine #239 · 47 문서 11장):
+     내 비서 규칙 경로가 쓰는 모듈(시세·청약 공고·주제 상담·생활·역·조건 찾기·제도 안내·계산기·뉴스·금리)을 짧은 질문(q) 하나로 — assets/asst-rule-tools.js 가 같은 자료 창구로 실행.
+     E.rules = make(자료 창구) 결과(또는 그것을 돌려주는 함수 — 화면은 guide.js toolEnv 로 처음 쓸 때 만듦) */
+  const RULE_KINDS = { market_lookup: 'market', presale_notice: 'notice', consult_topic: 'topic', life_info: 'life', near_station: 'station', home_search: 'home', rule_info: 'info', calc_card: 'calc', news_rates: 'news' };
+  const RTK = () => root.JDJ_RTOOLS || req('./asst-rule-tools.js');
+  Object.keys(RULE_KINDS).forEach(n => {
+    const k = RULE_KINDS[n], K = () => (RTK() && RTK().KINDS[k]) || [n, ''];   // 설명은 부를 때 읽음(화면에서 asst-rule-tools.js 가 늦게 실려도)
+    TOOLS[n] = { get t() { return K()[0]; }, get d() { return `${K()[1]} q 에는 사용자가 말한 값(금액·면적·이름·지역)만 담은 짧은 한국어 한 문장을 넣어요 — 값을 지어 넣지 않아요.`; }, rule: k,
+      args: { q: { type: 'q', req: 1 } },
+      async run(a, E) {
+        let R = E && E.rules; if (typeof R === 'function') R = await R();
+        if (!R || typeof R.run !== 'function') return { ok: false, why: 'nodata' };
+        return R.run(k, a.q);
+      } };
+  });
+
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */
@@ -379,7 +434,7 @@
     return 'mine/?' + q.join('&');
   }
 
-  const API = { TOOLS, NAMES, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine };
+  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

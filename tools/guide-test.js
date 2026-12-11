@@ -30,7 +30,7 @@ for (const s of SC.sc) {
   check(`${s.id}: 다음 단계 2~4개`, s.next.length >= 2 && s.next.length <= 4);
   check(`${s.id}: 낱말 5개 이상`, s.kw.length >= 5);
 }
-check('출처 주소가 모두 공식 기관·법령(law.go.kr·go.kr·or.kr) 또는 집예보 대출 규칙표', Object.values(SC.src).every(x => /^https:\/\/([\w.-]+\.)?(go\.kr|or\.kr|korea\.kr|applyhome\.co\.kr)\//.test(x.url) || x.url === 'loan/#rules'), Object.values(SC.src).filter(x => !/go\.kr|or\.kr|^loan/.test(x.url)));
+check('출처 주소가 모두 공식 기관·법령(law.go.kr·go.kr·or.kr·공시가격 알리미 realtyprice.kr) 또는 집예보 대출 규칙표', Object.values(SC.src).every(x => /^https:\/\/([\w.-]+\.)?(go\.kr|or\.kr|korea\.kr|applyhome\.co\.kr|realtyprice\.kr)\//.test(x.url) || x.url === 'loan/#rules'), Object.values(SC.src).filter(x => !/go\.kr|or\.kr|^loan/.test(x.url)));
 check('결과 화면 이어서 하기 표: 키마다 시나리오 3개', Object.values(SC.after).every(a => a.length === 3 && a.every(id => SC.sc.some(s => s.id === id))));
 check('화면 문구에 경쟁 서비스·AI 서비스 이름 없음', !/(호갱노노|직방|아실|리치고|네이버\s*부동산|부동산\s*지인|챗GPT|ChatGPT|GPT|Gemini|제미나이|클로드|Claude|뤼튼)/i.test(read('assets/guide/scenarios.json') + read('assets/guide.js') + read('solve/index.html')));
 check('시나리오 자료에 노하우성 가중치·비율 같은 말 없음', !/(가중치|weight|비중\s*\d)/.test(JSON.stringify(SC.sc)));
@@ -348,7 +348,7 @@ check('운영자 화면 solve/admin/', fs.existsSync(path.join(ROOT, 'solve/admi
   x = inst('집 세 채 매도 순서');
   check('즉답: 다주택 규칙(법령) 먼저', x.card && /20%p/.test(JSON.stringify(x.card.nums)));
   x = inst('6억 아파트 취득세 2주택');
-  check('즉답: 취득세 — 주택 수(2채) 뽑음', x.a.houses === '2' && x.exact, x.a);
+  check('즉답: 취득세 — 주택 수(2채) 뽑음 · 지역을 모르면 조정/비조정 두 금액을 나란히 보여 주고 지역을 물음(정확성 전수 검증 12/10 — 비조정으로 짐작하지 않음)', x.a.houses === '2' && !x.exact && x.card && /조정대상지역이면 5,040만 원/.test(x.card.head) && /아니면 660만 원/.test(x.card.head) && (x.need || []).indexOf('region') >= 0, x.card && x.card.head);
   const t0 = Date.now(); for (let i = 0; i < 50; i++) inst('15억에 산 송파 집 29억 되면 언제 팔아야'); 
   const ms = (Date.now() - t0) / 50; console.log(`  즉답 계산 시간: 평균 ${ms.toFixed(1)}ms(분류+값 뽑기+계산)`);
   check('즉답 계산은 문장 하나에 100ms 안(화면은 자료를 미리 불러 1초 안)', ms < 100, ms);

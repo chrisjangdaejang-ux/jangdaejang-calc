@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
+<link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
@@ -14,6 +14,7 @@
 <script src="../assets/pwa.js?v=4" defer></script>
 <script src="../assets/biz.js?v=4" defer></script>
 <title>대출 한도 계산기 — 내 주택담보대출 한도는 얼마? | 집예보</title>
+<meta name="application-name" content="집예보">
 <meta name="description" content="집값·지역·연소득만 넣으면 LTV·가격대별 최대 금액·스트레스 DSR 중 무엇이 한도를 막는지 쉬운 말로 알려 드려요. 보금자리론·디딤돌·신생아 특례 자격까지. 금융위원회 공식 발표 기준, 무료.">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/loan/">
 <meta property="og:type" content="website">
@@ -36,9 +37,9 @@
 <script src="../tax/tax-engine.js?v=5"></script>
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
-<script src="../assets/loan-core.js?v=6"></script>
-<script src="../assets/mine-core.js?v=25"></script>
-<script src="../assets/price-sheet.js?v=28"></script>
+<script src="../assets/loan-core.js?v=7"></script>
+<script src="../assets/mine-core.js?v=27"></script>
+<script src="../assets/price-sheet.js?v=31"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
@@ -304,6 +305,7 @@ body.rtop .grid{grid-template-columns:minmax(0,1fr)}
       <section class="panel sec" id="rateTable" hidden></section>
       <a class="alert" href="../brief/?cta=loan" data-track="loan_to_brief"><span><b>규제가 바뀌면 알려 드려요</b><small><span data-brief-name>집예보 모닝 브리핑</span>에서 대출·세금 규칙이 바뀌는 날과 새 발표를 매일 아침 정리해 드려요. 7일 무료.</small></span><span class="go">받아 보기 ›</span></a>
       <div class="xl rf-next">
+        <a href="../plan/" data-track="loan_to_plan"><span><b>내 집 마련 플래너</b><small>보금자리론·디딤돌·금리 유형별로 살 수 있는 집값과 6억·15억 경계선 비교</small></span><span class="go" aria-hidden="true">›</span></a>
         <a href="../buy/" data-track="loan_to_buy"><span><b>내 예산으로 살 수 있는 집</b><small>현금까지 넣어 최대 매수 가능 금액과 추천 단지 보기</small></span><span class="go" aria-hidden="true">›</span></a>
         <a href="checklist/" data-track="loan_to_checklist"><span><b>잔금일 체크리스트</b><small>잔금일에서 거꾸로 센 대출 신청·전입·취득세 신고 기한, 달력에 넣기</small></span><span class="go" aria-hidden="true">›</span></a>
         <a href="refi/" data-track="loan_to_refi"><span><b>대출 갈아타기 손익</b><small>중도상환수수료·인지세 빼고 얼마 남는지, 몇 달 만에 본전인지</small></span><span class="go" aria-hidden="true">›</span></a>
@@ -636,6 +638,7 @@ fetch(DATA + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Pr
 })();
 </script>
 <script src="../assets/loan-rates.js?v=3"></script>
+<script src="../assets/fss-rate-hint.js?v=1" data-kind="both" data-input="rate" defer></script>   <!-- 금리 칸 아래 은행 공시 금리 범위(금융상품한눈에 저장본) -->
 <script src="../assets/ad-slot.js?v=8" defer></script>
 <script src="../assets/guide-next.js?v=12" defer></script>
 <script src="../assets/step-wizard.js?v=2" defer></script>

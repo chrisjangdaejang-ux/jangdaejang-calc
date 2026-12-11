@@ -130,7 +130,7 @@
       if (m.who === 'me' && m.t) conv.push({ r: 'u', t: String(m.t) });
       else if (Array.isArray(m.more) && m.more.length && !m.am) m.more.forEach(x => { if (x && (x.head || x.short)) { const f = facts(x); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${x.short || x.head || ''}${x.num ? ' ' + x.num : ''}${x.body ? ' — ' + x.body : ''}`.slice(0, 200), k: 'card' }); } });   // 아침 소식 묶음(omm.more — #239)
       else if (m.am) { const f = facts(m.am); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${m.am.short || m.am.head || ''}${m.am.num ? ' ' + m.am.num : ''}${m.am.body ? ' — ' + m.am.body : ''}`.slice(0, 200), k: 'card', id: m.id }); }
-      else if (m.hy) { const tx = m.hy.t || m.hy.head || ''; if (tx) conv.push({ r: 'b', t: String(tx).replace(/\*\*/g, '').slice(0, 200), k: m.hy.cx ? 'card' : undefined }); }
+      else if (m.hy) { const tx = m.hy.t || m.hy.head || ''; if (tx) { const s0 = String(tx).replace(/\*\*/g, ''); conv.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0, k: m.hy.cx ? 'card' : undefined }); } }   // 긴 답은 앞 140자 + 끝 57자 — 끝의 되묻기('~볼까요?')가 남아 '네'·'아니요'를 이어 받게(12/11)
       else if (m.who === 'bot' && m.card && m.card.head) conv.push({ r: 'b', t: String(m.card.head) });
       else if (m.who === 'bot' && m.t && !m.hello) conv.push({ r: 'b', t: String(m.t) });
     });
@@ -231,6 +231,20 @@
     const seen = {};
     return out.sort((x, y) => y.n - x.n || Math.abs(x.m - p0) - Math.abs(y.m - p0)).filter(x => { const k = x.dong + x.apt; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 3);
   }
+  /** 단지 전월세 조각(엔진 rent_site.py q_bucket 과 같은 식 — 2026-12-09 속도): rent/q/{구}/{(동|이름) 해시 % 8}.json 에 그 단지 행이 rent/{구}.json 과 똑같이 들어 있음 */
+  const RQ_N = 8;
+  function rentQ(code, dong, apt) { let h = 0; for (const ch of `${dong}|${apt}`) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; return `rent/q/${code}/${h % RQ_N}.json`; }
+  /** 단지 하나의 전월세 자료 받기: 조각(수백 KB) 먼저, 조각이 아직 없거나(자료 생성 전) 실패하면 구 파일(최대 3MB)로 — 고른 단지 행은 어느 쪽이든 같음.
+      get(key, url): 기억하는 fetch · has(key): 구 파일을 이미 받았으면 그것을 그대로 */
+  function rentLoader(get, DATA, has) {
+    let off = false;
+    const full = c => get('rent' + c, DATA + 'rent/' + c + '.json');
+    return (code, dong, apt) => {
+      if (off || !dong || !apt || (has && has('rent' + code))) return full(code);
+      const p = rentQ(code, dong, apt);
+      return get('rq' + p, DATA + p).then(j => { if (!j || !Array.isArray(j.units)) throw new Error('rq'); return j; }).catch(() => { off = true; return full(code); });
+    };
+  }
   /** 전세: rent/{구}.json units 행 [동, 이름, 평형, 지번, 전용, 전세 수, 월세 수, J, WD, WR, 계약, 덧붙임] → 최근·6개월 전 3개월 중간값·전세가율 */
   function jeonse(f, R) {
     if (!R || !Array.isArray(R.units) || !/^\d{6}$/.test(String(R.m0 || ''))) return null;
@@ -247,7 +261,7 @@
 
   /* ---------- ⑤ 답 만들기 ---------- */
   const SRC_RT = { t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' };
-  /** E: { today, loadUnits(code), loadRent(code), loadBrief(code), RSTAT, FC, future:{D, xyOf}, rate, sggName(code), danjiHref(d, band) } — 없는 자료는 그 줄만 빠짐 */
+  /** E: { today, loadUnits(code), loadRent(code), loadRentDj(code, dong, apt)(있으면 단지 조각),  loadBrief(code), RSTAT, FC, future:{D, xyOf}, rate, sggName(code), danjiHref(d, band) } — 없는 자료는 그 줄만 빠짐 */
   async function answer(text, log, E, opt) {
     opt = opt || {}; E = E || {};
     const P = pick(log, text, opt.now); if (!P) return null;
@@ -288,7 +302,7 @@
       det.push('**먼저 확인할 것**');
       if (C && C.rep && C.area) det.push(`- 같은 면적끼리 값: 전용 ${C.area.main}㎡ 최근 중간값 **${won(C.area.m2)}**(${b[0]} ${C.area.n2}건) — 매물 값이 이보다 높은지 '매물 가격 확인'으로 비교해 보세요.`);
       else det.push(`- 최근 값: ${b[0]} 실거래 중간값 **${won(b[1])}**(${b[2]}건) — 매물 값이 이보다 높은지 '매물 가격 확인'으로 비교해 보세요.`);
-      let JS = null; if (f.g && E.loadRent) { try { JS = jeonse(f, await E.loadRent(f.g)); } catch (e) { JS = null; } }
+      let JS = null; if (f.g && E.loadRent) { try { JS = jeonse(f, await (E.loadRentDj ? E.loadRentDj(f.g, f.dong, f.apt) : E.loadRent(f.g))); } catch (e) { JS = null; } }
       if (JS && JS.jr) det.push(`- 전세를 끼고 산다면: 전세가율 ${p1(JS.jr.r * 100)}(${ymKo(JS.jr.at)}) — 매매 ${won(JS.jr.s)}, 전세 ${J(won(JS.jr.j), '이라', '라')} 차이 **${won(JS.jr.s - JS.jr.j)}**${J(won(JS.jr.s - JS.jr.j), '은', '는').slice(-1)} 내 돈·대출로 채워야 해요.`);
       det.push('- 내 대출 한도·달마다 갚을 돈: 소득·집 수에 따라 크게 달라져요. 대출 계산으로 먼저 확인해 보세요.');
       if (JS && JS.by) det.push(`- ${JS.by}년에 지은 단지예요. 수리비·재건축 가능성은 단지 정보에서 함께 보세요.`);
@@ -344,7 +358,7 @@
       try { const r = await E.RSTAT.query({ topic: 'hh', code: f.g, name: gu }); if (r && r.ok) { const v = r.value; det.push(`- 작은 집 수요: ${gu || '이 구'}는 1·2인 세대가 ${v.main.v}예요(${v.nums[0].s}). 작은 평형을 찾는 세대가 많은 동네라는 통계 사실이에요 — 이것만으로 값이 오른다는 뜻은 아니에요.`); asOf.push(`1·2인 세대 ${r.asOf}`); (r.src || []).forEach(s => s && s.t && src.push(s)); } } catch (e) {}
     }
     /* 7 전세 흐름·전세가율 */
-    let JS = null; if (f.g && E.loadRent) { try { JS = jeonse(f, await E.loadRent(f.g)); } catch (e) { JS = null; } }
+    let JS = null; if (f.g && E.loadRent) { try { JS = jeonse(f, await (E.loadRentDj ? E.loadRentDj(f.g, f.dong, f.apt) : E.loadRent(f.g))); } catch (e) { JS = null; } }
     if (JS && JS.before && JS.now > JS.before && up) maybe.push('- 전세가 오른 것이 매매 값을 받쳐 줬을 수 있어요.');
     if (JS) { det.push(`- 전세: 같은 평형 전세 3개월 중간값 ${JS.before ? `${won(JS.before)}(${ymKo(JS.bAt)}) → ` : ''}${won(JS.now)}(${ymKo(JS.at)})${JS.jr ? `, 전세가율 ${p1(JS.jr.r * 100)}` : ''}이에요.`); asOf.push(`전월세 실거래 ${ymKo(JS.at)}까지`); }
     /* 8 주변 개발·교통 계획 */
@@ -396,7 +410,7 @@
     return ['~' + base + ' 왜 올랐어요?', apt ? `${apt} 왜 올랐어요?` : '왜 올랐어요?'];
   }
 
-  const API = { facts, line, fewOf, pick, intent, turnsOf, resolveMany, windows, composition, sameBand, similar, jeonse, answer, fixAsk, moneyOf, won, pct, FEW };
+  const API = { facts, line, fewOf, pick, intent, turnsOf, resolveMany, windows, composition, sameBand, similar, jeonse, rentQ, rentLoader, RQ_N, answer, fixAsk, moneyOf, won, pct, FEW };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ACARD = API;
 })(typeof window !== 'undefined' ? window : globalThis);

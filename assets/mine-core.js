@@ -1,4 +1,4 @@
-/* 장대장 '내 집 시세' 공통 로직 — mine/ 화면과 tools/mine-test.js 가 함께 쓴다.
+/* 집예보 '내 집 시세' 공통 로직 — mine/ 화면과 tools/mine-test.js 가 함께 쓴다.
    자료: jangdaejang-data data/sNN.json 의 units (assets/rec-core.js 설명과 같음 — 점수·추천용)
      u = [시군구코드, 동, 단지, 평형대, 전용㎡(중간값), 자료 기간 거래수, 월별 평당가 36개, 월별 거래수 문자열, 지번, fx]
    시세 확인용(거래가 1건이라도 있으면 모두): jangdaejang-data data/price/
@@ -147,24 +147,26 @@
     return y.replace(PUNCT, '') ? y : x;
   }
   const NC = new Map();                                                     // 정리 결과 기억(같은 이름을 글자 칠 때마다 다시 정리하지 않게)
-  function memo(k, f) { let v = NC.get(k); if (v === undefined) { if (NC.size > 200000) NC.clear(); v = f(); NC.set(k, v); } return v; }
+  /* 꼴마다 따로 기억(앞에 글자를 붙인 새 문자열을 만들지 않아야 같은 이름 문자열의 해시를 다시 계산하지 않음 — 2026-12-09 속도) */
+  const NCL = new Map(), NCN = new Map(), NCS = new Map();
+  function memo(k, f, m) { m = m || NC; let v = m.get(k); if (v === undefined) { if (m.size > 300000) m.clear(); v = f(); m.set(k, v); } return v; }
   /** 가벼운 꼴: 시공사 앞말은 그대로('청담대림' 검색이 대림 단지만 찾게) */
-  function normLight(s) { return memo('L' + s, () => prep(s).replace(PUNCT, '')); }
+  function normLight(s) { s = String(s == null ? '' : s); return memo(s, () => prep(s).replace(PUNCT, ''), NCL); }
   /** 브랜드 꼴. dropMaker=true 면 시공사 '대림' 표기도 뺀다(예전 호출 그대로) */
   function normName(s, dropMaker) {
-    const n = memo('N' + s, () => prepBrand(s).replace(PUNCT, ''));
+    s = String(s == null ? '' : s); const n = memo(s, () => prepBrand(s).replace(PUNCT, ''), NCN);
     return dropMaker ? n.replace(/대림/g, '') : n;
   }
   /** 'N차'·'N단지' 를 따로 떼어 낸다: {rest, nums, bare}
       bare = 이름 끝에 붙은 1~2자리 숫자(예: '목동신시가지7' → '7') — 'N차'·'N단지' 어느 쪽 검색어와도 맞춘다 */
   function splitNum(n) {
-    return memo('S' + n, () => {
+    return memo(n, () => {
       if (/^\d{1,2}$/.test(n)) return { rest: '', nums: [], bare: String(+n) };   // 숫자만 쓴 낱말('Ⅳ' → '4')은 번호
       const nums = []; let rest = n.replace(/(\d+)(차|단지)/g, (m, a, b) => { nums.push(+a + b); return ''; });
       let bare = '';
       rest = rest.replace(/([^\d])(\d{1,2})$/, (m, a, b) => { bare = String(+b); return a; });
       return { rest, nums, bare };
-    });
+    }, NCS);
   }
   const numOf = x => String(parseInt(x, 10));
   /** 검색어의 'N차'(또는 'N단지')가 이름의 번호와 같은지 — 'N차'와 'N단지'는 같은 번호로 본다 */
@@ -189,24 +191,40 @@
   function matchName(name, q) {
     const ql = normLight(q); if (!ql) return -1;
     const nm = String(name || '').replace(DONG_TAIL, '') || String(name || '');    // '(201동,202동)' 같은 동 표기는 비교에서 뺌
-    const rs = [matchOne(normLight(nm), q, normLight), matchOne(normName(nm), q, normName)];
+    const rs = [matchOne(normLight(nm), q, normLight, 'L'), matchOne(normName(nm), q, normName, 'N')];
     if (/편/.test(ql)) {
       const qd = String(q || '').replace(/대림/g, ''), dl = s => normLight(s).replace(/대림/g, '');
-      rs.push(matchOne(normName(nm, true), qd, s => normName(s, true)), matchOne(dl(nm), qd, dl));
+      rs.push(matchOne(normName(nm, true), qd, s => normName(s, true), 'ND'), matchOne(dl(nm), qd, dl, 'LD'));
     }
     const ok = rs.filter(r => r >= 0);
     return ok.length ? Math.min(...ok) : -1;
   }
-  function matchOne(nn, q, f) {
-    const tq = f(q); if (!tq || !nn) return -1;
-    if (nn.indexOf(tq) >= 0) return nn.indexOf(tq) === 0 ? 0 : 1;
+  /* 검색어 쪽 정리(낱말 나누기·브랜드 경계·번호)는 단지마다 같으니 한 번만(2026-12-09 — 단지 3만 7천 곳 × 낱말 덩어리마다 다시 정리하느라
+     긴 문장 하나에 휴대폰 수십 초가 걸리던 것). tag = 비교 꼴 이름(L·N·ND·LD) */
+  const QC = new Map();
+  function qTok(q, f, tag) {
+    const k = tag + '\u0001' + q; let v = QC.get(k);
+    if (v === undefined) {
+      if (QC.size > 20000) QC.clear();
+      const tq = f(q), toks = [];
+      for (const w of prep(q).split(/\s+/)) { const t = f(w); if (t) toks.push(...splitBrand(t)); }
+      v = { tq, toks, ts: toks.map(splitNum) }; QC.set(k, v);
+    }
+    return v;
+  }
+  function matchOne(nn, q, f, tag) {
+    const Q = tag ? qTok(q, f, tag) : null;
+    const tq = Q ? Q.tq : f(q); if (!tq || !nn) return -1;
+    const at = nn.indexOf(tq);
+    if (at >= 0) return at === 0 ? 0 : 1;
     const ns = splitNum(nn), hasCha = ns.nums.length > 0;
     let toks = [];
-    for (const w of prep(q).split(/\s+/)) { const t = f(w); if (t) toks.push(...splitBrand(t)); }
+    if (Q) toks = Q.toks;
+    else for (const w of prep(q).split(/\s+/)) { const t = f(w); if (t) toks.push(...splitBrand(t)); }
     if (!toks.length) return -1;
     let first = false;
     for (let i = 0; i < toks.length; i++) {
-      const ts = splitNum(toks[i]);
+      const ts = Q ? Q.ts[i] : splitNum(toks[i]);
       if (ts.rest && ns.rest.indexOf(ts.rest) < 0) return -1;
       for (const x of ts.nums) if (!numOk(x, ns) && !(numOf(x) === '1' && !hasCha && !ns.bare)) return -1;
       if (ts.bare && !numOk(ts.bare, ns) && !(ts.bare === '1' && !hasCha && !ns.bare)) return -1;
@@ -252,10 +270,71 @@
     return null;
   }
   /** 단지 이름 검색: 공백·하이픈·브랜드 표기·차수 표기 차이 무시, 별칭(K-apt 이름 등)·동 이름·지번으로도, 똑같은 이름 먼저 → 거래 많은 단지 먼저 */
+  /* 두 글자 색인(2026-12-09 속도 — 긴 문장 하나에 단지 3만 7천 곳을 낱말 덩어리마다 모두 비교하느라 휴대폰에서 수십 초):
+     단지 이름·별칭·동 이름의 정리된 꼴(가벼운 꼴·브랜드 꼴·'대림' 뺀 꼴)에서 두 글자 조각 → 단지 목록.
+     맞으려면 검색어 낱말 가운데 (번호 'N차·N단지'를 뺀) 두 글자 이상인 것이 이름·별칭·동 이름 어느 꼴에 그대로 들어 있어야 하니,
+     그 낱말들의 두 글자 조각 하나라도 가진 단지만 matchDanji 로 비교해요(결과는 전부 비교와 같음 — 시험 tools/mine-test.js·asst-public-quality-test.js).
+     검색어에 두 글자 이상 낱말이 없으면('5단지') 예전처럼 전부 비교. groups 는 늘기만 해서(시·도를 더 읽음) 새로 들어온 단지만 더 색인 */
+  const BIX = new WeakMap();
+  function bigrams(x, out) { for (let i = 0; i < x.length - 1; i++) out.add(x.slice(i, i + 2)); return out; }
+  function danjiForms(d) {
+    const f = [], add = x => { if (!x) return; x = String(x); f.push(normLight(x), normName(x)); if (/대림/.test(x)) f.push(normName(x, true), normLight(x).replace(/대림/g, '')); };
+    add(d.apt); add(String(d.apt || '').replace(DONG_TAIL, ''));
+    for (const a of (Array.isArray(d.al) ? d.al : [])) add(a);
+    const dn = String(d.dong || '').split(/\s+/).pop(); f.push(normLight(dn), normLight(dongStem(d.dong)), String(d.jibun || ''));
+    return f;
+  }
+  /** 단지 하나의 두 글자 조각(꼴 + 번호를 뗀 꼴 '주공7단지우륵' → '주공우륵') — 엔진 aliases.py js_bigrams 가 같은 값으로 전국 시·도 가면(price/names.json g)을 만듦 */
+  function danjiGrams(d) { const g = new Set(); for (const x of danjiForms(d)) { bigrams(x, g); const r = splitNum(x).rest; if (r !== x) bigrams(r, g); } return g; }
+  function bindex(groups) {
+    let X = BIX.get(groups);
+    if (!X) { X = { n: 0, list: [], map: new Map() }; BIX.set(groups, X); }
+    if (X.n === groups.size) return X;
+    let i = 0;
+    for (const d of groups.values()) {
+      if (i++ < X.n) continue;
+      const id = X.list.length; X.list.push(d);
+      const g = danjiGrams(d);
+      for (const b of g) { let a = X.map.get(b); if (!a) X.map.set(b, a = []); a.push(id); }
+    }
+    X.n = groups.size;
+    return X;
+  }
+  /** 검색어에서 반드시 들어 있어야 할 낱말들의 두 글자 조각 — 없으면 null(전부 비교).
+      skipShort: 짧은 낱말(한 글자·번호·'84')은 건너뛰고 나머지 낱말 조각만(내 비서가 어느 시·도 파일을 받을지 고를 때 — assets/ask.js needSido) */
+  function qGrams(q, skipShort) {
+    const keys = qKeys(q, skipShort); if (!keys) return null;
+    const g = new Set(); for (const k of keys) bigrams(k, g);
+    return g.size ? g : null;
+  }
+  /** qGrams 의 낱말 꼴들(두 글자 이상) — 맞는 단지는 이 가운데 하나를 이름·별칭·동 이름 꼴에 그대로 가짐. 없으면 null */
+  function qKeys(q, skipShort) {
+    const keys = [];
+    for (const [f, tag] of [[normLight, 'L'], [normName, 'N'], [s => normName(s, true), 'ND'], [s => normLight(s).replace(/대림/g, ''), 'LD']]) {
+      const Q = qTok(tag === 'ND' || tag === 'LD' ? String(q || '').replace(/대림/g, '') : q, f, tag);
+      for (const ts of Q.ts) if (ts.rest && ts.rest.length >= 2) keys.push(ts.rest);
+      if (Q.tq && Q.tq.length >= 2) keys.push(Q.tq);
+    }
+    /* 동 이름·지번으로 찾기(띄어 쓴 낱말 그대로) */
+    for (const w of String(q || '').trim().split(/\s+/)) { const n = normLight(w); if (n && n.length >= 2) keys.push(n); }
+    if (!keys.length) return null;
+    /* 모든 낱말에 두 글자 이상 조각이 있어야 거를 수 있음: 한 낱말이라도 짧으면(한 글자·번호만) 전부 비교 */
+    if (!skipShort) for (const w of String(q || '').trim().split(/\s+/)) { const r = splitNum(normLight(w)).rest; if (!r || r.length < 2) return null; }
+    return keys;
+  }
   function searchDanji(groups, q, limit) {
     if (!normLight(q)) return [];
     const out = [];
-    for (const d of groups.values()) {
+    let pool = null;
+    if (groups && groups.size > 3000) {
+      const G = qGrams(q);
+      if (G) {
+        const X = bindex(groups), ids = new Set();
+        for (const b of G) { const a = X.map.get(b); if (a) for (const id of a) ids.add(id); }
+        pool = []; for (const id of ids) pool.push(X.list[id]);
+      }
+    }
+    for (const d of (pool || groups.values())) {
       const r = matchDanji(d, q);
       if (r != null) out.push([r, -d.n, d]);
     }
@@ -736,7 +815,7 @@
   }
   const pctTxt = (v, d) => v == null ? '-' : (v > 0 ? '+' : '') + (v * 100).toFixed(d == null ? 1 : d) + '%';
 
-  const API = { PY, r100, STORE_KEY, MAX_HOMES, FEW, NICK, counts, lastIdx, median, toPrice, ymLabel, xTicks, danjiKey, agentKey, premiumKey, groupDanji, searchDanji,
+  const API = { PY, r100, STORE_KEY, MAX_HOMES, FEW, NICK, counts, lastIdx, median, toPrice, ymLabel, xTicks, danjiKey, agentKey, premiumKey, groupDanji, searchDanji, qGrams, qKeys, danjiGrams,
     normName, normLight, splitNum, matchName, matchDanji, matchedAlias, suggestDanji, missRows, MISS_WHY, logMiss, dice, listRow, unitKey, hasScore, scoreOf, monthDeals, trades, lastDeal, isFew,
     bandSummary, changeBack, dongPosition, sggPosition, trend, volume, volumeCounts, cleanHome, homeId, parseStore, dumpStore, addHome, removeHome, findUnit, areaTypes, areaPick, areaUnit, vsBuy, heldMonths, reasons, reasonItems, won, manS, pctTxt, cleanFx,
     ymAdd, ymDiff, ymKo, decodeSeries, histRow, histSeries, jrNow, histJrMap, JR_BASIS, histWindow, histSpans, sggLine, vsSgg, highs, isNewHigh, lineParts, isSparse, valAt, gapOf, monthPoint, defaultBand, dealSeries };

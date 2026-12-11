@@ -18,7 +18,7 @@ const OUT = path.join(__dirname, 'out');
 const VIEWS = [{ name: '휴대폰', width: 390, height: 844, mobile: true }, { name: 'PC', width: 1280, height: 800, mobile: false }];
 
 /* ---------- 1) 화면 한 장씩: 처음 열었을 때 ---------- */
-const PAGES = ['', 'about/', 'terms/', 'privacy/', 'refund/', 'rank/', 'loan/', 'tax/', 'tax/transfer/', 'chungyak/', 'chungyak/price/',
+const PAGES = ['', 'assistant/', 'about/', 'terms/', 'privacy/', 'refund/', 'rank/', 'loan/', 'tax/', 'tax/transfer/', 'chungyak/', 'chungyak/price/',
   'map/', 'mine/', 'villa/', 'villa/zone/', 'comm/', 'jeonse/', 'jeonse/checklist/', 'brief/', 'brief/subscribe/', 'brief/manage/', 'brief/c/', 'brief/paid/',
   'my/alerts/', 'my/report/', 'my/watch/', 'track/', 'track/detail/', 'ad/', 'ad/plan/', 'agent/', 'agent/my/', 'agent/listing/', 'agent/content/',
   'agent/sheet/', 'login/', 'mine/calendar/', 'bunyang/', 'bunyang/agency/', 'bunyang/apply/', 'partner/', 'premium/', 'premium/pro/', 'quiz/', 'quiz/hall/', 'ask/', 'switch/', 'switch/rent/',

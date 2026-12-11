@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
+<link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
@@ -15,6 +15,7 @@
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=4" defer></script>
 <title>집예보 지도 — 지도에서 단지 시세·미래가치 점수·전세가율 한눈에</title>
+<meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/map/">
 <meta name="description" content="지도에서 아파트 단지를 골라 최근 실거래 시세, 미래가치 점수, 전세가율을 한눈에 비교해 보세요. 구·동 평균 평당가와 평형·가격대 필터도 있어요.">
 <meta property="og:type" content="website">
@@ -27,35 +28,36 @@
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/config.js?v=17"></script>
-<script src="../assets/plain-words.js?v=21"></script>
-<script src="../assets/narrative.js?v=31"></script>
+<script src="../assets/plain-words.js?v=23"></script>
+<script src="../assets/narrative.js?v=33"></script>
 <script src="../assets/conf.js?v=4"></script>
 <script src="../assets/life-view.js?v=5"></script>
 <script src="../assets/kcost-view.js?v=1"></script>
 <script src="../assets/onbid-view.js?v=1"></script>
-<script src="../assets/station-near.js?v=1"></script>
+<script src="../assets/station-near.js?v=2"></script>
+<script src="../assets/near-core.js?v=3"></script>
 <script src="../assets/fac-view.js?v=1"></script>
-<script src="../assets/mine-core.js?v=25"></script>
-<script src="../assets/map-core.js?v=7"></script>
-<script src="../assets/guide-core.js?v=38"></script>
-<script src="../assets/home-query.js?v=3"></script>
+<script src="../assets/mine-core.js?v=27"></script>
+<script src="../assets/map-core.js?v=8"></script>
+<script src="../assets/guide-core.js?v=56"></script>
+<script src="../assets/home-query.js?v=5"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/amem.js?v=3"></script>
+<script src="../assets/amem.js?v=4"></script>
 <script src="../assets/watch.js?v=10"></script>
 <script src="../assets/region-core.js?v=3"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/temp-core.js?v=1"></script>
-<script src="../assets/temp-view.js?v=2"></script>
+<script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/map-engine.js?v=3"></script>
-<script src="../assets/bldmap-core.js?v=2"></script>
-<script src="../assets/bldmap.js?v=2"></script>
+<script src="../assets/bldmap-core.js?v=3"></script>
+<script src="../assets/bldmap.js?v=3"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
-<script src="../assets/price-sheet.js?v=28"></script>
+<script src="../assets/price-sheet.js?v=31"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <script src="../assets/chiprow.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1497,6 +1499,8 @@ function openCard(d, band, keep){
     ${window.JDJ_PRICE ? `<section class="trv" id="trV" aria-label="시세 흐름과 최근 실거래"><h3 class="sec">최근 실거래 · ${esc(b.band)}</h3><small>불러오는 중이에요…</small></section>` : ''}
     <dl class="kv kv2">
       <dt class="stn" hidden>가까운 역</dt><dd class="stn" hidden id="stnV"></dd>
+      <dt class="bus" hidden>버스정류장</dt><dd class="bus" hidden id="busV"></dd>
+      <dt class="air" hidden>미세먼지</dt><dd class="air" hidden id="airV"></dd>
       <dt class="kcr" hidden>관리비</dt><dd class="kcr" hidden id="kcrV"></dd>
       <dt class="lfr" hidden id="lfrK">학군·생활</dt><dd class="lfr" hidden id="lfrV"></dd>
       <dt class="fcr" hidden>단지 시설</dt><dd class="fcr" hidden id="fcrV"></dd>
@@ -1531,7 +1535,22 @@ function openCard(d, band, keep){
     v.innerHTML = r.far || !x ? `${esc(r.t)}<small>직선 거리 기준</small>`
       : `<b class="stn1">${esc(x.n)}</b> 걸어서 약 ${x.w}분<small>${esc([x.ln, '직선 ' + JDJ_STN.mTxt(x.m), y ? `다음 ${y.n} ${JDJ_STN.mTxt(y.m)}` : ''].filter(Boolean).join(' · '))} · 걷는 시간은 어림(직선×1.3)</small>`;
     $('sheet').querySelectorAll('.stn').forEach(x => x.hidden = false);
+    if (window.JDJ_NEAR && x && !r.far) JDJ_NEAR.exits(DATA).then(E => {   // 출구 수·출구 주변 버스(국토부 TAGO — 출구 좌표 없어 거리는 역 중심)
+      const e = JDJ_NEAR.exitOf(E, x.n); if (!e || !SEL || SEL.d !== d || v.querySelector('.stx')) return;
+      v.insertAdjacentHTML('beforeend', `<small class="stx">${esc(x.n)} ${esc(JDJ_NEAR.exitLine(e))} · 출구 위치 자료가 없어 거리는 역 중심 기준</small>`);
+    }).catch(() => {});
   });
+  if (window.JDJ_NEAR) JDJ_NEAR.bus([d.lng, d.lat], d.code, DATA).then(B => {   // 버스정류장 한 줄(assets/near-core.js — 단지 상세·빌라·오피스텔·내 비서와 같은 계산, 직선 거리·걷는 시간 추정)
+    const v = $('busV'); if (!B || !v || !SEL || SEL.d !== d) return;
+    v.innerHTML = B.miss ? `미확인<small>이 지역은 공공 버스정류장 자료가 아직 없어요</small>` : B.m == null ? `직선 1km 안 없음<small>${esc(JDJ_NEAR.busSrc(B))}</small>`
+      : `500m 안 ${B.n5}곳 · 가장 가까운 곳 걸어서 약 ${B.w}분<small>직선 ${esc(JDJ_NEAR.mTxt(B.m))} · 300m 안 ${B.n3}곳 · 걷는 시간은 추정(직선×1.3) · ${esc(JDJ_NEAR.busSrc(B))}</small>${JDJ_NEAR.routeLine(B) ? `<small>${esc(B.rt.k5 ? `500m 안 지나는 노선 ${B.rt.list.length}개${B.rt.u5 ? `(정류장 ${B.rt.u5}곳 미확인)` : ''} · 배차 간격 미확인` : '지나는 노선 미확인')} · ${esc(JDJ_NEAR.routeSrc(B).split(' · ')[0])}</small>` : ''}`;
+    $('sheet').querySelectorAll('.bus').forEach(x => x.hidden = false);
+  }).catch(() => {});
+  if (window.JDJ_NEAR) JDJ_NEAR.air([d.lng, d.lat], DATA).then(A => {   // 미세먼지(에어코리아 원래 측정값·측정 시각 — 공개 파일이 있을 때만)
+    const v = $('airV'); if (!A || !v || !SEL || SEL.d !== d) return;
+    v.innerHTML = `${esc(JDJ_NEAR.airVal(A))}<small>${esc(JDJ_NEAR.airWhere(A))} · ${esc(JDJ_NEAR.AIR_USUAL)} · ${esc(JDJ_NEAR.airSrc(A))}</small>`;
+    $('sheet').querySelectorAll('.air').forEach(x => x.hidden = false);
+  }).catch(() => {});
   if (window.JDJ_KCOST) JDJ_KCOST.load(DATA, d.sd).then(F => {        // 관리비 한 줄 + 더 보기(K-apt 공개 관리비가 있을 때만 — engine 44 문서 78번)
     const o = JDJ_KCOST.unit(F, [d.code, d.dong, d.jibun].join('|'), d.apt), L = JDJ_KCOST.line(o, b.area), v = $('kcrV');
     if (!L || !v || !SEL || SEL.d !== d) return;

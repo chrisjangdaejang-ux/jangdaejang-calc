@@ -136,7 +136,11 @@
       }
     }
     /* ② '9억 집 사려는데 연봉 7천이면 대출 얼마' — 금액 역할을 문맥으로(집 앞 금액 = 집값, 연봉 뒤 금액 = 소득) */
-    if (/(대출|주담대|빌릴|한도)/.test(flat) && /(연봉|소득|월급)/.test(flat)) {
+    /* 전세 살다 집 사기('전세에서 매매로 갈아타고 싶어. 보증금 7억, 전세대출 3억 5천, 현금 1억, 연봉 1억')는 대출 한도 상담이 아니에요 —
+       '전세대출'만 있고 보증금이 있으면 규칙 길잡이(전세에서 집 사기)로 넘겨 네 금액을 모두 써요(대표 12/10 19:49 실제 앱 실패, engine #168·#174) */
+    const r2b = /(전세|월세)(에서|살다가?|사는데|살고있는데)\S{0,4}(매매|매수|집사|내집|갈아타)|(보증금|전세금)(을|를)?(빼서|빼고|으로)\S{0,6}(사|매수|매매)/.test(flat)
+      || (/(전세|임차)?보증금|전세금/.test(flat) && /전세(자금)?대출/.test(flat) && !/(대출|주담대|빌릴|한도)/.test(flat.replace(/전세(자금)?대출/g, '')));
+    if (!r2b && /(대출|주담대|빌릴|한도)/.test(flat) && /(연봉|소득|월급)/.test(flat)) {
       const mm = G ? G.moneys(t) : [], slots = {};
       for (const m of mm) {
         const after = t.slice(m.i + m.s.length, m.i + m.s.length + 6).replace(/\s/g, ''), before = t.slice(Math.max(0, m.i - 6), m.i).replace(/\s/g, '');
@@ -185,9 +189,10 @@
   /* ---------- v86 모델 나누기 ----------
      기본 Luna(인사·간단 질문·요약·되묻기 답). 아래 중 하나면 6.2 Sol: 고민 종류 2개 이상 · 조건 정정 · 아주 긴 문장
      · (상담 chat 만) 세금/대출/갈아타기/은퇴 '설계'(금액 2개 이상 또는 60자 이상) — 계획(plan)은 숫자·문장을 집예보 계산 흐름이 만들어 Luna 로 충분(확신 낮으면 Sol).
-     Luna 계획의 확신(conf)이 CONF_MIN 보다 낮으면 같은 질문을 Sol 로 한 번 더(plan 안에서). 근거·비용 계산: 엔진 docs/collab/37 14장. */
+     Luna 계획의 확신(conf)이 CONF_MIN 보다 낮으면 같은 질문을 Sol 로 한 번 더(plan 안에서). 근거·비용 계산: 엔진 docs/collab/37 14장.
+     v13(실제 AI 시험 12/10): '이 빌라 전세 안전해?'가 '빌라'(재개발로 셈)+'전세' 두 고민으로 잡혀 Sol(약 54원·22초)로 가던 것 — 빌라만으로는 재개발로 세지 않음 */
   const INTENTS = [['tax', /(양도세|취득세|종부세|종합부동산세|보유세|세금|비과세|증여|상속)/], ['loan', /(대출|주담대|DSR|LTV|한도|금리|이자)/i], ['switch', /(갈아타|팔고|팔아서|매도하고|처분하고|옮기)/],
-    ['retire', /(은퇴|노후|연금|주택연금|생활비)/], ['cy', /(청약|가점|특공|특별공급)/], ['redev', /(재개발|재건축|조합|몸테크|빌라)/], ['rent', /(전세|월세|보증금|재계약)/]];
+    ['retire', /(은퇴|노후|연금|주택연금|생활비)/], ['cy', /(청약|가점|특공|특별공급)/], ['redev', /(재개발|재건축|조합|몸테크)/], ['rent', /(전세|월세|보증금|재계약)/]];
   const CORRECT = /(아니|정정|잘못|였어|이었어|었어요|바꿔|사실은|다시\s*계산)/;
   function pickModel(req, kind) {
     const t = String((req && req.text) || ''), f = t.replace(/\s/g, ''), G = GC();
@@ -206,6 +211,7 @@
     if (!TL) return [];
     const ty = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액만)' } : s.type === 'int' ? { type: 'integer', minimum: s.min, maximum: s.max }
       : s.type === 'when' ? { type: 'string', description: 'YYYY 또는 YYYY-MM 또는 YYYY-MM-DD' } : s.type === 'enum' ? { type: 'string', enum: s.opts } : s.type === 'code' ? { type: 'string', description: '시·군·구 코드 5자리' }
+      : s.type === 'q' ? { type: 'string', description: '짧은 한국어 질문 한 문장(사용자가 말한 값만)' }
       : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };
     return TL.NAMES.map(n => { const T = TL.TOOLS[n], props = {}, req = [];
       Object.keys(T.args).forEach(k => { props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
@@ -218,7 +224,10 @@
   const nrm = x => String(Math.round(+x * 100) / 100);
   function allowSet(sources) {
     const A = new Set(), add = x => { if (isFinite(+x)) A.add(nrm(x)); };
-    (sources || []).forEach(src => numsOf(typeof src === 'string' ? src : JSON.stringify(src)).forEach(t => {
+    /* 날짜 '2026.02.12'·'202602'(도구 결과 모양)는 연·월·일로 나눠 넣음 — 소수로 읽으면 '2월'의 2가 근거 없는 숫자로 빠져 '최고가 2026년 2월 12일 …' 문장이 통째로 지워지던 것(12/10 실제 AI 시험 '대상 전환 실패'·숫자) */
+    const dates = s => s.replace(/\b((?:19|20)\d\d)[.\-/]([01]?\d)(?:[.\-/]([0-3]?\d))?\b/g, (m, y, mo, d) => ` ${y} ${+mo}${d ? ' ' + (+d) : ''} `)
+      .replace(/"((?:19|20)\d\d)(0[1-9]|1[0-2])([0-3]\d)?"/g, (m, y, mo, d) => `"${m.slice(1, -1)}" ${y} ${+mo}${d ? ' ' + (+d) : ''}`);
+    (sources || []).forEach(src => numsOf(dates(typeof src === 'string' ? src : JSON.stringify(src))).forEach(t => {
       const x = +t; add(x); add(Math.round(x));
       if (Number.isInteger(x) && x >= 10000) { add(Math.floor(x / 10000)); add(x % 10000); add(Math.round(x / 1000) / 10); add(Math.round(x / 100) / 100); }   // 만 원 → 억
       if (Number.isInteger(x) && x >= 1e5) { const m = Math.round(x / 1e4); add(m); add(Math.floor(m / 1e4)); add(m % 1e4); add(Math.round(m / 1000) / 10); }   // 원 → 만 원 → 억
@@ -237,13 +246,37 @@
         return true;
       }).join(' ');
     });
-    return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), dropped };
+    let out = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    /* 앞 문장을 뺐으면 남은 첫 문장의 이음말('다만·또한·그리고…')을 떼어 글이 어색하게 시작하지 않게 */
+    if (dropped.length) out = out.replace(/^(\*\*)?(다만|또한|그리고|하지만|그래서|그러나|따라서|이때|이 경우)\s*,?\s*/, '$1');
+    return { text: out, dropped };
+  }
+
+  /* ---------- v14 흘려보내기 화면 글(숫자 검증 유지) ----------
+     raw(지금까지 받은 글) → 보여 줄 글: 끝난 문장은 numGuard 통과한 것만, 쓰는 중인 마지막 문장은 숫자가 없을 때만 */
+  function liveText(raw, sources) {
+    raw = String(raw || ''); let end = 0;
+    const re = /(^|[^\d])[.!?。](?=\s)|\n/g; let m;
+    while ((m = re.exec(raw))) end = m.index + m[0].length;
+    const G = end ? numGuard(raw.slice(0, end), sources).text : '', tail = raw.slice(end).replace(/^\s+/, '');
+    const t = /\d/.test(tail) ? '' : tail;
+    return (G + (G && t ? ' ' : '') + t).trim();
+  }
+  /** view(글, { lead }) 를 부르는 받는 곳 — 왕복마다 round() 로 새 받는 곳(앞 왕복 글은 지움) */
+  function streamView(view, sources, onFirst, c0) {
+    let raw = '', lead = [];
+    const show = () => { try { const t = liveText(raw, sources()); if (t) root.JDJ_ASTREAM_AT = Date.now(); if ((t || lead.length) && onFirst) onFirst(Date.now() - c0, !!t); view(t, { lead }); } catch (e) {} };   // JDJ_ASTREAM_AT: 답 글이 흐르는 중(guide.js 가 12초 마무리를 미룸)
+    const reset = () => { raw = ''; lead = []; try { view('', { reset: 1 }); } catch (e) {} };
+    return {
+      round() { raw = ''; return { onLead: x => { lead = (Array.isArray(x) ? x : []).map(String).slice(0, 2); show(); }, onDelta: d => { raw += d; show(); }, onReset: reset }; },
+      reset
+    };
   }
 
   /* ---------- v86 실제 연결 'server' 창구(서버 대신 호출) ----------
      cfg: { post(body) → Promise<응답 JSON>, code(시험 코드), dev(익명 기기 번호) } — 키는 없음 */
   ADAPTERS.server = { id: 'server', real: true, ready: cfg => !!(cfg && typeof cfg.post === 'function' && (cfg.code || cfg.pub) && cfg.dev) };   // v98 pub: 일반 공개 기기(시험 코드 없음 — 서버 LLM_PUBLIC=1 일 때만 받아 줌)
-  const MOCK_WHY = { nokey: 1, nocode: 1, code: 1, pubcap: 1, pubday: 1 };   // v98 pubcap·pubday: 일반 방문자 한도 → 기본 답(규칙·모의)                 // 이 이유면 모의 응답(지금처럼)
+  const MOCK_WHY = { nokey: 1, nocode: 1, code: 1, pubcap: 1, pubday: 1, betacap: 1, slow: 1 };   // v101 betacap(지인 베타 월 비상 상한 — 진행 중 대화 유예 뒤)·slow(한 기기 남용 속도 제한)   // v98 pubcap·pubday: 일반 방문자 한도 → 기본 답(규칙·모의)                 // 이 이유면 모의 응답(지금처럼)
   const LIMIT_WHY = { budget: 'limit', day: 'day', dev: 'day', long: 'limit' };
 
   /* ---------- 창구 ---------- */
@@ -259,11 +292,11 @@
          보내지 않는 것: 기기 번호·로그인 정보·관심 단지 목록·내 일정·위치 */
       const turns = (req.turns || []).slice(-lim.turns).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, 200) }));
       return { text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
-        tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '' };   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
+        tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '', known: req.known ? mask(String(req.known), 300) : '' };   // v13 known: 사용자가 이미 말한 조건 한 줄(되묻기 줄이기 — 서버 v102 부터 읽음)   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
     }
     const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
-    async function srv(o) {
-      try { const r = await race(cfg.post(Object.assign({ action: 'llm', code: cfg.code, dev: cfg.dev }, o)), lim.msLive); return r && typeof r === 'object' ? r : { ok: false, why: 'bad' }; }
+    async function srv(o, h) {   // h: 흘려보내기 받는 곳(새 AI 상담 서버 — assets/asst-stream.js). 구글 서버는 h 를 쓰지 않음
+      try { const r = await race(cfg.post(Object.assign({ action: 'llm', code: cfg.code, dev: cfg.dev }, o), h), lim.msLive); return r && typeof r === 'object' ? r : { ok: false, why: 'bad' }; }
       catch (e) { return { ok: false, why: /timeout/.test(String(e && e.message)) ? 'timeout' : 'fail' }; }
     }
     /* 실제 연결: 계획 받기(Luna 확신이 낮으면 Sol 로 한 번 더). 돌려줌: 창구 결과 또는 { mock: 이유 } */
@@ -307,44 +340,101 @@
       return note({ ok: true, plan: out, provider: ad.id, live: false, tin, tout, won, sent: body });
     }
     /** v86 도구 왕복 상담 — runTool(name, args) → Promise<도구 결과>. 실제 연결일 때만(모의 응답에는 없음 → { ok:false, why:'nolive' })
-        돌려줌: { ok, text(숫자 확인을 거친 답), dropped, results[{tool, args, r}], won, tier, model, rounds } */
+        돌려줌: { ok, text(숫자 확인을 거친 답), dropped, results[{tool, args, r}], won, tier, model, rounds, lat }
+        v13(실제 AI 시험 12/10 — 응답 p50 12.3초·p95 24.7초 → 목표 3~5초, 걸린 시간은 서버 왕복 수가 거의 전부):
+          ① req.pre(미리 계산 — assistant-hybrid preTools 가 이 기기에서 0원으로 이미 부른 규칙 도구 결과)가 있으면 첫 요청부터 '도구 결과가 붙은 대화'로 보내
+             실제 AI 가 도구를 고르는 왕복 1번을 건너뜀(서버 v101 그대로 받는 모양: round 2 + items). 이 요청이 실패하면 지금처럼 처음부터(되돌림 — 답이 안 나오는 일 없음)
+          ② 실제 AI 가 한 번에 여러 도구를 부르면 이 기기에서 동시에 실행(Promise.all)
+          ③ 숫자 검증 재시도(왕복 1번 더, 약 6~8초)는 근거 없는 문장을 빼면 답이 크게 깨질 때만(빠지는 문장 2개 이상 또는 남는 글이 원래의 60% 미만·80자 미만).
+             한 문장만 빠지면 그 문장만 빼고 바로 답(숫자는 여전히 도구 결과·사용자 글에 있는 것만)
+          ④ lat: 서버 왕복마다 걸린 ms·도구 실행 ms·미리 계산 ms — 실제 AI 시험 결과에 남겨 느린 곳을 숫자로 봄 */
     async function chat(req, runTool) {
       if (!cfg.on) return note({ ok: false, why: 'off' });
       const ad = ADAPTERS[cfg.provider];
       if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
       const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = toolDefs();
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
-      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || '')]);
-      const results = [], srcs = [];
-      let items = null, won = 0, tier = pick.tier, model = '';
-      for (let round = 1; round <= ROUNDS; round++) {
-        const r = await srv(round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round, tools: defs, items });
-        if (!r.ok) { if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; } return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why }); }
+      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || '')]);   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
+      const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
+      const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume }).slice(0, 6000);
+      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;
+      /* v14 실시간 답(새 AI 상담 서버 흘려보내기 — 대표 12/10 19:08 ③): 글 조각을 받는 대로 화면 준비 말풍선에 보여 줌.
+         숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
+         최종 답은 지금처럼 전체를 numGuard(+필요하면 재작성) — 화면은 그 답으로 바꿈. 구글 서버 경로면 이 부분은 쓰이지 않음 */
+      const view = (req && typeof req.onDelta === 'function') ? req.onDelta : (typeof root.JDJ_ASTREAM_VIEW === 'function' ? root.JDJ_ASTREAM_VIEW : null);
+      const c0 = Date.now(), sv = view ? streamView(view, () => srcs.concat(userTexts), (ms, ai) => { if (lat.first == null) lat.first = ms; if (ai && lat.firstAi == null) lat.firstAi = ms; }, c0) : null;
+      /* ① 미리 계산 결과 붙이기 — Luna 만(Sol 은 추론 항목을 함께 보내야 하는 모양이라 지금처럼) */
+      const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object').slice(0, 3);
+      if (pre.length && tier === 'luna') {
+        items = [userMsgOf(start)];
+        pre.forEach((p, i) => { const id = 'pre_' + i + '_' + p.tool; items.push({ type: 'function_call', call_id: id, name: p.tool, arguments: JSON.stringify(p.args || {}) }); });
+        pre.forEach((p, i) => { const s = slimOf(p.r); srcs.push(s); results.push({ tool: p.tool, args: p.args || {}, r: p.r, pre: 1 }); items.push({ type: 'function_call_output', call_id: 'pre_' + i + '_' + p.tool, output: s }); });
+        round0 = 2; lat.preN = pre.length;
+      }
+      /* v100 숫자 검증층(대표 12/10 10:41 ② — 숫자는 집예보 계산기·자료 결과만): 최종 답에 도구 결과·사용자 글에 없는 숫자가 있으면 그 답을 거절하고
+         '이 숫자들은 근거가 없다 — 도구로 확인하거나 빼고 다시 써라'를 한 번 돌려보냄(재시도 1번 — v13 부터 답이 크게 깨질 때만). 그래도 남으면 그 문장을 빼고(numGuard), 다 빠지면 자체 경로 */
+      for (let round = round0; round <= ROUNDS + 1; round++) {
+        const body = fix ? Object.assign({ kind: 'chat', tier, round: Math.min(ROUNDS, Math.max(1, round)), tools: defs, fix }, items ? { items } : { start })
+          : round === 1 ? { kind: 'chat', tier, round, tools: defs, start } : { kind: 'chat', tier, round: Math.min(ROUNDS, round), tools: defs, items };
+        fix = null;
+        const t0 = Date.now(), r = await srv(body, sv ? sv.round() : undefined); lat.srv.push(Date.now() - t0);
+        if (r && r.via) { lat.via = r.via; (lat.vias = lat.vias || []).push(r.via); }
+        if (r && r.wkWhy) lat.wkWhy = String(r.wkWhy).slice(0, 12);   // 새 서버에서 구글로 넘어간 이유(시험 기록)
+        if (!r.ok) {
+          if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; }
+          /* 미리 계산을 붙인 첫 요청이 거절되면(모양·서버 차이) 붙이지 않은 보통 경로로 한 번 더 — 답이 안 나오는 일 없게 */
+          if (round === round0 && round0 === 2 && !results.some(x => !x.pre) && /^(bad|fail|long)$/.test(String(r.why || ''))) {
+            lat.preFail = String(r.why || ''); items = null; round0 = 1; results.length = 0; srcs.length = 0; round = 0; continue;
+          }
+          return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why, won, lat });
+        }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
-          st.spent += won;
           const G = numGuard(r.text, srcs.concat(userTexts));
-          if (!G.text) return note({ ok: false, why: 'num', won });
-          return note({ ok: true, text: G.text, dropped: G.dropped, results, won, tier, model, rounds: round, pick: pick.why, live: true });
+          const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
+          /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
+          const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);
+          const heavy = leadLost || G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
+          if (G.dropped.length && heavy && !fixed && round <= ROUNDS) {
+            fixed = 1; if (sv) sv.reset(); dropped0 = G.dropped.slice(0, 6);
+            const bad = []; G.dropped.forEach(d => (d.n || []).forEach(x => { if (bad.indexOf(x) < 0 && bad.length < 8) bad.push(String(x).replace(/[^\d.]/g, '').slice(0, 12)); }));
+            fix = { prev: raw.slice(0, 3000), bad };
+            continue;
+          }
+          if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
+          st.spent += won;
+          if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0, lat });
+          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results, won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
         }
         items = (Array.isArray(r.items) ? r.items : []).slice();
-        for (const c of (r.calls || []).slice(0, 6)) {
+        /* ② 여러 도구를 동시에(각 결과는 부른 순서대로 붙임) */
+        const calls = (r.calls || []).slice(0, 6), t1 = Date.now();
+        const outs = await Promise.all(calls.map(async c => {
           let args = {}; try { args = JSON.parse(c.arguments || '{}'); } catch (e) { args = {}; }
           let out; try { out = await runTool(c.name, args); } catch (e) { out = { ok: false, why: 'error' }; }
-          out = out && typeof out === 'object' ? out : { ok: false, why: 'empty' };
+          return { c, args, out: out && typeof out === 'object' ? out : { ok: false, why: 'empty' } };
+        }));
+        lat.tool += Date.now() - t1;
+        outs.forEach(({ c, args, out }) => {
           results.push({ tool: c.name, args, r: out });
-          const slim = { ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume };
-          const s = JSON.stringify(slim).slice(0, 6000); srcs.push(s);
+          const s = slimOf(out); srcs.push(s);
           items.push({ type: 'function_call_output', call_id: c.call_id, output: s });
-        }
+        });
       }
       st.spent += won;
-      return note({ ok: false, why: 'rounds', won });
+      return note({ ok: false, why: 'rounds', won, lat });
+    }
+    /** 서버 llmUserMsg 와 같은 모양의 첫 사용자 글(미리 계산 경로 — 서버가 받은 뒤 aiMask 로 한 번 더 가림). b = build() 결과 */
+    function userMsgOf(b) {
+      const turns = (b.turns || []).slice(-lim.turns).map(x => `${x.r === 'u' ? '사용자' : '비서'}: ${String(x.t || '').slice(0, 200)}`).filter(x => !/: $/.test(x));
+      const today = /^\d{4}-\d{2}-\d{2}$/.test(String(b.today || '')) ? b.today : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      const hq = b.hq ? String(b.hq).slice(0, 300).replace(/[<>]/g, '') : '', kn = b.known ? String(b.known).slice(0, 300).replace(/[<>]/g, '') : '';
+      return { role: 'user', content: `<오늘>${today}</오늘>\n<대화>\n${turns.join('\n') || '(처음)'}\n</대화>\n<상태>없음</상태>${hq ? `\n<검색 조건>${hq}</검색 조건>` : ''}${kn ? `\n<기억한 조건>${kn}</기억한 조건>` : ''}\n<새 문장>\n${String(b.text || '').slice(0, 600)}\n</새 문장>` };
     }
     return { plan, chat, build, cfg, limits: lim, state: st, adapter: () => ADAPTERS[cfg.provider] || null, live: () => st.live };
   }
 
-  const API = { create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet };
+  const API = { create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

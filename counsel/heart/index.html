@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="../../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" type="image/png" href="../../assets/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="../../assets/icons/apple-180.png">
+<link rel="icon" type="image/png" href="../../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../../assets/icons/zy-apple-180.png">
 <title>전문가 하트</title>
 <!-- 전문가 하트 충전·사용 내역·환불 요청(하트는 확인된 전문가만 충전·사용 — 일반 이용자는 모두 무료) — HEART_ENABLED 가 false 면 '준비 중'(운영자 미리 보기 제외). 결제 버튼은 PAID_OPEN 도 켜져야 나와요.
      결제(결제대행사 NHN KCP)가 끝나면 이 화면(?paymentKey=…&orderId=…&amount=…)으로 돌아와 서버가 승인을 확인한 뒤에만 하트를 드려요. 검색 제외(noindex) -->
@@ -17,11 +17,11 @@
 <script src="../../assets/biz.js?v=4" defer></script>
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/config.js?v=22"></script>
+<script src="../../assets/config.js?v=24"></script>
 <script src="../../assets/auth.js?v=12"></script>
 <script src="../../assets/savefb.js?v=1"></script>
 <script src="../../assets/counsel-core.js?v=6"></script>
-<script src="../../assets/single-pay.js?v=2"></script>
+<script src="../../assets/single-pay.js?v=3"></script>
 <script src="../../assets/products.js?v=7"></script>
 <script src="../../assets/counsel.js?v=6"></script>
 <script src="../../assets/tabbar.js?v=11" defer></script>
@@ -152,7 +152,7 @@
     if (F) F.busy(b, '결제창을 여는 중…'); else b.disabled = true;
     var need = function (src, ok) { return new Promise(function (res, no) { if (ok()) return res(); var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { no(new Error('결제창을 불러오지 못했어요.')); }; document.head.appendChild(s); }); };
     var P;
-    need(JB.SITE + 'assets/pay.js?v=12', function () { return !!window.JDJ_PAY; }).then(function () { P = window.JDJ_PAY; return CS.post({ action: 'htOrder', pack: pack, agree: true }); })
+    need(JB.SITE + 'assets/pay.js?v=13', function () { return !!window.JDJ_PAY; }).then(function () { P = window.JDJ_PAY; return CS.post({ action: 'htOrder', pack: pack, agree: true }); })
       .then(function (o) {
         var root = location.origin + JB.SITE + 'counsel/heart/';
         return P.open(o, { back: root, fail: root + '?fail=1' });   // 결제대행사 NHN KCP 한 곳(assets/pay.js)

@@ -25,7 +25,7 @@ function world(o) {
   const omEl = { previousElementSibling: day, querySelector: () => null, id: 'om' };
   const morningTarget = id => (id === 'p:x' ? push : id === 'om:1' ? omEl : null);
   const omRow = () => (o.om ? { id: 'om:1' } : null);
-  return new Function('document', 'CHAT', 'TODAY', 'ME0', 'todayEntries', 'morningTarget', 'omRow', SRC + '\nreturn { anchorEl, typing };')(document, CHAT, TODAY, o.me0, todayEntries, morningTarget, omRow);
+  return new Function('document', 'CHAT', 'TODAY', 'ME0', 'todayEntries', 'morningTarget', 'omRow', 'NEWB', SRC + '\nreturn { anchorEl, typing };')(document, CHAT, TODAY, o.me0, todayEntries, morningTarget, omRow, !!o.newb);
 }
 /* 오늘 아침 소식 + 그 뒤 내가 이미 대화(예전엔 기준점이 없어져 맨 아래로 갔음) → 다시 열면 오늘 날짜 구분선 */
 ok(world({ hello: 1, me: 3, me0: 3 }).anchorEl().id === 'day', '오늘 아침에 대화를 나눴어도 다시 열면 오늘 날짜 구분선부터');
@@ -35,6 +35,12 @@ ok(world({ hello: 1, me: 2, me0: -1 }).anchorEl().id === 'day', '첫 그리기(�
 ok(world({ hello: 1, me: 4, me0: 3 }).anchorEl() === null, '이번에 보낸 질문이 있으면 그대로(질문·답)');
 /* 오늘 새 소식이 없던 날 인사(.hi0)·인사 없음 → 기준점 없음(가장 최근 대화 끝) */
 ok(world({ hello: 1, hi0: 1, me: 1, me0: 1 }).anchorEl() === null, '오늘 소식 없는 날 인사는 기준점 아님 → 가장 최근 대화 끝');
+/* 2026-12-09 공개 직후: 관심 정보가 없는 첫 방문자는 소식으로 옮기지 않고 첫인사·시작 질문이 맨 위 */
+ok(world({ newb: 1, pushToday: 1, me: 0, me0: 0 }).anchorEl() === null, '첫 방문자(관심 정보 없음)는 오늘 소식으로 옮기지 않음');
+ok(world({ newb: 1, hello: 1, me: 0, me0: 0 }).anchorEl() === null, '첫 방문자는 인사가 있어도 맨 위 그대로');
+ok(/NEWB = !codes\.length && !plans\.length && !omRow\(\);/.test(h), '첫 방문자 판정: 관심 지역·단지·일정 없음 + 대표 원고 없음');
+ok(/if \(NEWB && !document\.querySelector\('#chat \.gb\.me'\)\) \{ try \{ window\.scrollTo\(0, 0\);/.test(h), '첫 방문(대화 없음): 맨 위로');
+ok(/rows\.length && NEWB\) \{[\s\S]{0,200}m\.kind === 'hot'/.test(h) && /more: \[nb1\], ids: \[A\.msgKey\(nb1, TODAY\)\], nb: 1/.test(h), '첫 방문자 오늘 소식: 전국 큰 이슈 1개만 접힌 한 줄');
 ok(world({ hello: 0, me: 1, me0: 1 }).anchorEl() === null, '오늘 인사가 없으면 가장 최근 대화 끝');
 /* 오늘 소식이 알림으로 먼저 왔으면(인사 없이) 그 첫 소식 */
 ok(world({ hello: 0, me: 1, me0: 1, pushToday: 1 }).anchorEl().id === 'push', '알림으로 먼저 온 오늘 소식이 있으면 그 첫 소식');
@@ -45,8 +51,8 @@ ok(world({ hello: 1, me: 0, me0: 0, typed: '잠실' }).typing() === true && worl
 
 /* ---------- 2. 여는 순서(firstView)·처음 열 때만 ---------- */
 const fv = h.slice(h.indexOf('  function firstView(hid) {'), h.indexOf('  /* ---------- 하나의 대화창'));
-ok(fv.indexOf('if (entryInteracted && !hid) return;') < fv.indexOf('if (hid && showTodayTalk()) return;') && fv.indexOf('if (hid && showTodayTalk()) return;') < fv.indexOf('if (typing()) return;') && fv.indexOf('if (typing()) return;') < fv.indexOf('var a = anchorEl(); if (a) { jump(a); return; }') && fv.indexOf('anchorEl()') < fv.indexOf('bottom();'),
-  '여는 순서: 사용자가 움직였으면 그대로 → 알림이면 오늘 첫 소식 → 쓰는 중이면 그대로 → 오늘 첫인사 → 없으면 맨 끝');
+const runFirst = (hid, opt={}) => { const calls=[]; const f=new Function('updateTodayTalk','entryInteracted','typing','pushEntry','bottom','anchorEl','jump','ME0','document','NEWB','window','goMsg',fv+'\nreturn firstView;')(()=>{},!!opt.interacted,()=>!!opt.typing,()=>!!opt.push,()=>calls.push('bottom'),()=>({id:'today'}),()=>calls.push('today'),0,{querySelectorAll:()=>[],querySelector:()=>null},false,{},()=>calls.push('old')); f(hid);return calls.join(','); };
+ok(runFirst('p:latest')==='bottom' && runFirst('',{push:true})==='bottom' && runFirst('p:latest',{typing:true})==='' && runFirst('',{interacted:true})==='' && runFirst('')==='today', '알림 진입은 최신 하단, 입력·수동 읽기 보호, 일반 진입 기준 유지');
 /* 화면을 톡 건드린 것만으로 '움직였다'가 되지 않음(자료 받는 동안 탭 → 12/5 옛 대화에 머물던 문제) */
 const ev = /\[([^\]]+)\]\.forEach\(function \(ev\) \{\s*window\.addEventListener\(ev, function \(\) \{ entryInteracted = true; \}/.exec(h);
 ok(ev && !/pointerdown|touchstart/.test(ev[1]) && /touchmove/.test(ev[1]) && /wheel/.test(ev[1]), "'움직였다'는 끌기·휠·키만(톡 건드림 아님)");
@@ -54,7 +60,7 @@ ok(/closest\('#chat button, #chat a, #chat summary, #side button, #side a, #side
 ok(/history\.scrollRestoration = 'manual'/.test(h), '새로 고침 때 브라우저가 예전 스크롤 자리로 되돌리지 않음');
 ok(/ME0 = document\.querySelectorAll\('#chat \.gb\.me'\)\.length;/.test(h) && h.indexOf('ME0 = document.querySelectorAll') > h.indexOf('var CHAT = G && G.mountChat(') && h.indexOf('ME0 = document.querySelectorAll') < h.indexOf("/[?&]q=/.test(location.search)"), '열 때 내 말 수는 ?q= 질문 보내기 전에 셈');
 ok(/jdjpwa:slot', function \(\) \{ if \(READY && !entryInteracted && !typing\(\)\)/.test(h), '홈 추가 안내 줄이 늦게 생겨도 처음 열 때만 다시 맞춤');
-ok(/else if \(!entryInteracted\) \{ var a0 = anchorEl\(\); if \(a0\) jump\(a0\); \}/.test(h), '늦게 온 아침 소식도 화면을 안 만졌을 때만 첫인사로');
+ok(h.includes('else if (!entryInteracted) { if (pushEntry()) bottom(); else { var a0 = anchorEl(); if (a0) jump(a0); } }'), '늦게 온 아침 소식은 알림 진입 하단, 일반 진입 기존 기준');
 
 /* ---------- 3. 위쪽 정리 ---------- */
 ok(/<body data-noback>/.test(h), "'← 홈으로'·'← 내 비서로' 줄 없음(data-noback)");
@@ -67,6 +73,6 @@ ok(/\.aidot\{[^}]*background:#B0B8C1/.test(h) && /\.aidot\.on\{background:#14A06
 ok(/function aiDot\(live, t\)/.test(h) && /aiDot\(live, live \? '' : '규칙 답\(/.test(h) && /aiDot\(false, '확인 중'\)/.test(h) && /aiDot\(lv\);/.test(h), '점은 서버 확인·실제 답 결과로 바뀜');
 ok(!/← 내 비서로/.test(h.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '')), "화면 안 '← 내 비서로' 단추 없음(설명 글 빼고)");
 /* ---------- 4. 오래 둔 탭 새 판 ---------- */
-ok(/name="jdj-asst-v" content="6"/.test(h), '화면 판 표시 6(오래 열어 둔 탭은 새 판으로 한 번 새로 불러옴)');
+ok(/name="jdj-asst-v" content="(\d+)"/.test(h) && +/name="jdj-asst-v" content="(\d+)"/.exec(h)[1] >= 6, '화면 판 표시 6 이상(오래 열어 둔 탭은 새 판으로 한 번 새로 불러옴)');
 
 console.log('asst-first-screen: ' + n + ' checks passed');

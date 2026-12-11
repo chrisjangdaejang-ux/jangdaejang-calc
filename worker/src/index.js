@@ -1,0 +1,234 @@
+/* 집예보 AI 상담 서버(Cloudflare Workers) — 대표 승인 2026-12-10 19:08, engine docs/collab/47-assistant-quality.md 24장.
+   기존 구글 서버(Apps Script)는 결제·회원·알림 등 그대로. 이 서버는 '내 비서' 실제 AI 상담(action=llm · llmStatus)만 맡아요.
+   - 같은 정의: 시스템 지시문·도구 이름·모델·단가·예산 규칙·개인정보 가리기는 tools/agent-backend.gs 에서 글자 그대로 가져옴(worker/build.js → gas.gen.js).
+   - 빠르게: 답을 실시간으로 흘려보냄(SSE). 인증·예산 확인은 이 서버의 장부(Durable Object)에서 — 구글 서버를 기다리지 않음.
+       처음 보는 시험 코드·지인 베타 링크만 구글 서버에 한 번 물어 해시로 기억(10분마다 뒤에서 다시 확인, 6시간 지나면 다시 물음).
+   - 통합 비용: 10분마다 구글 서버 사용량을 받아 같은 예산에 더하고, 새 서버 사용량·알림은 구글 서버로 넘김(응답 경로와 따로).
+   - 개인정보: 질문 원문을 어디에도 저장·기록하지 않음(console 에도 숫자만). 보내기 전에 구글 서버와 같은 aiMask 로 한 번 더 가림.
+     집예보 주소(ALLOWED_ORIGINS)에서 온 요청만, 화면의 '실제 AI 상담' 동의 표시(ca:1)가 없으면 거절.
+   - 화면은 이 서버가 실패·시간 초과면 구글 서버로 자동 재시도(assets/asst-stream.js). */
+import { makeEnv } from './gasenv.js';
+import { sha256hex, eqConst } from './sha256.js';
+import { GAS_SHA } from './gas.gen.js';
+export { Ledger } from './ledger.js';
+
+const S0 = makeEnv({ props: {}, dirty: new Set(), cache: new Map(), alerts: [], salt: '' });   // 순수 함수만 씀(지시문·가리기·요청 본문·응답 읽기)
+const WK_VERSION = 'wk2';
+const FIRST_BYTE_MS = 20000, TOTAL_MS = 60000;
+const enc = new TextEncoder();
+
+/* ---------- 주소 확인(CORS) ---------- */
+function originKind(origin, env) {
+  if (!origin) return '';
+  const allow = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (allow.indexOf(origin) >= 0) return 'site';
+  if (/^http:\/\/(127\.0\.0\.1|localhost)(:\d{2,5})?$/.test(origin)) return 'local';   // 두 AI 실제 AI 시험(러너가 사이트를 127.0.0.1 로 띄움) — 시험 토큰일 때만 받음
+  return '';
+}
+function cors(origin) { return origin ? { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } : {}; }
+function json(o, origin, status) { return new Response(JSON.stringify(o), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors(origin)) }); }
+/* 시험 토큰은 앞뒤 빈칸·줄바꿈을 떼고 비교(12/11 진단: GitHub 비밀값 끝 줄바꿈 때문에 시험 러너(127.0.0.1) 요청이 '시험 토큰 아님'으로 CORS 없이 거절 → 화면은 늘 구글 서버로 전환되던 원인. 10분 동기화도 같은 이유로 거절될 수 있었음) */
+const testTok = env => String((env && env.AI_TEST_TOKEN) || '').trim();
+const fail = (why, extra) => Object.assign({ ok: false, why: why, srv: 'wk' }, extra || {});
+
+/* ---------- 구글 서버 부르기(처음 보는 코드 확인 · 10분 동기화만 — 응답 경로에서 기다리지 않음) ---------- */
+async function gasPost(env, body, ms) {
+  if (!env.GAS_URL) return null;
+  try {
+    const r = await fetch(env.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: AbortSignal.timeout(ms || 15000) });
+    return await r.json();
+  } catch (e) { return null; }
+}
+/** 시험 코드·베타 링크 확인(구글 서버 llmStatus 그대로) → { who } | { neg } | null(확인 못 함) */
+async function gasVerify(env, code, dev) {
+  const j = await gasPost(env, { action: 'llmStatus', code: code, dev: dev }, 12000);
+  if (!j) return null;
+  if (j.ok && !j.pub) return { who: j.who === 'beta' ? 'beta' : j.who === 'test' ? 'test' : 'owner' };
+  if (j.ok === false && /^(code|nocode|bad)$/.test(String(j.why || ''))) return { neg: 1 };
+  if (j.ok && j.pub) return { neg: 1 };   // 일반 공개 방문자로 본 것 = 시험 코드가 아님(이 서버는 일반 공개를 받지 않음)
+  return null;
+}
+function ledger(env) { return env.LEDGER.get(env.LEDGER.idFromName('main'), { locationHint: env.LEDGER_HINT || 'apac' }); }
+
+/** 인증 + (예약) — 처음 보는 코드면 구글 서버에 한 번 물어 기억 */
+async function gate(env, ctx, L, b, o, ip) {
+  let g = await L.gate(o);
+  if (g.unknown) {
+    const t = await L.tryVerify({ ip: ip });
+    if (!t.ok) return { why: 'code' };
+    /* 확인·기억은 ctx.waitUntil 안에서 끝까지 — 화면이 기다리다 끊어도(첫 응답 시간 제한) 결과를 기억해 다음 요청은 바로 새 서버로(12/11: 끊기면 기억이 안 남아 매번 처음 보는 코드 → 매번 구글 서버로 전환) */
+    const vp = gasVerify(env, String(b.code || '').trim(), String(b.dev || '')).then(async v => { if (v) await L.learn(Object.assign({ ch: o.ch }, v)); return v; }).catch(() => null);
+    ctx.waitUntil(vp);
+    const v = await vp;
+    if (!v) return { why: 'fail' };   // 구글 서버에 묻지 못함 → 화면이 구글 서버 경로로 다시 시도
+    if (v.neg) return { why: 'code' };
+    g = await L.gate(o);
+  } else if (g.stale) {
+    /* 10분 지난 기억: 이번 요청은 그대로 받고, 뒤에서 다시 확인(링크 새로 만들기·베타 끄기를 따라감) */
+    ctx.waitUntil(gasVerify(env, String(b.code || '').trim(), String(b.dev || '')).then(v => v ? L.learn(Object.assign({ ch: o.ch }, v)) : null).catch(() => null));
+  }
+  return g;
+}
+
+/* ---------- 요청 → OpenAI 입력(구글 서버 llmCall 과 같은 순서·같은 확인) ---------- */
+function buildInput(b) {
+  const S = S0;
+  const kind = b.kind === 'chat' ? 'chat' : 'plan', round = Math.max(1, Math.min(S.LLM_ROUNDS, Number(b.round) || 1));
+  let input;
+  const fx = kind === 'chat' ? S.llmFix(b.fix) : null;
+  if (kind === 'plan' || round === 1 || (fx && !Array.isArray(b.items))) input = [S.llmUserMsg(b.start || b.req)];
+  else input = S.llmItems(b.items);
+  if (!input.length || !input[0] || (kind === 'chat' && round > 1 && !fx && !input.some(x => x.type === 'function_call_output'))) return null;
+  if (fx) input = input.concat(fx);
+  const tools = kind === 'chat' ? S.llmTools(b.tools) : null;
+  const want = b.tier === 'sol' ? 'sol' : 'luna';
+  const estIn = Math.ceil((JSON.stringify(input).length + JSON.stringify(tools || []).length) * 0.9) + 2500;
+  return { kind, round, input, tools, want, estIn };
+}
+/** 화면이 미리 계산한 도구 결과(call_id pre_…)의 첫 줄 — 집예보 계산 결과라 숫자를 그대로 먼저 보여 줘도 됨 */
+function leadOf(input) {
+  const out = [];
+  (input || []).forEach(x => {
+    if (!x || x.type !== 'function_call_output' || !/^pre_/.test(String(x.call_id || '')) || out.length >= 2) return;
+    try { const j = JSON.parse(x.output); const h = j && j.ok && j.value && typeof j.value.head === 'string' ? j.value.head.trim() : ''; if (h) out.push(h.slice(0, 160)); } catch (e) {}
+  });
+  return out;
+}
+
+/* ---------- /chat ---------- */
+async function handleChat(req, env, ctx) {
+  const origin = req.headers.get('Origin') || '', ok = originKind(origin, env);
+  if (!ok) return json(fail('origin'), '', 403);
+  const raw = await req.text();
+  if (raw.length > S0.LLM_MAX_BODY) return json(fail('long'), origin);
+  let b; try { b = JSON.parse(raw); } catch (e) { return json(fail('bad'), origin); }
+  if (!b || typeof b !== 'object') return json(fail('bad'), origin);
+  const code = String(b.code || '').trim(), dev = String(b.dev || '');
+  if (!/^[a-z0-9]{12,40}$/.test(dev)) return json(fail('bad'), origin);
+  const isTest = !!testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env)));
+  if (ok === 'local' && !isTest) return json(fail('origin'), '', 403);
+  if (code.length < 6) return json(fail('nocode'), origin);
+  const ch = sha256hex('wk|' + code), ip = req.headers.get('CF-Connecting-IP') || '';
+  const L = ledger(env);
+
+  if (b.action === 'llmStatus') {
+    const g = await gate(env, ctx, L, b, { ch, dev, who: isTest ? 'test' : '', dry: 1 }, ip);
+    if (g.why) return json(Object.assign(fail(g.why), { live: false }), origin);
+    const key = !!env.OPENAI_API_KEY;
+    return json({ ok: true, live: key, why: key ? '' : 'nokey', who: g.who === 'owner' ? undefined : g.who, left: g.left, models: S0.LLM_MODEL, tools: S0.LLM_TOOL_NAMES, srv: 'wk', v: WK_VERSION }, origin);
+  }
+  if (b.action !== 'llm') return json(fail('bad'), origin);
+  if (b.ca !== 1) return json(fail('consent'), origin);           // 화면의 '실제 AI 상담' 동의가 있어야
+  if (!env.OPENAI_API_KEY) return json(fail('nokey'), origin);
+  const I = buildInput(b);
+  if (!I) return json(fail('bad'), origin);
+  const g = await gate(env, ctx, L, b, { ch, dev, who: isTest ? 'test' : '', tier: I.want, estIn: I.estIn }, ip);
+  if (g.why) return json(fail(g.why, g.beta ? { beta: g.beta } : null), origin);
+  if (g.stop) return json(fail(g.stop), origin);
+  const tier = g.tier, who = g.who;
+  const payload = S0.llmPayload(I.kind, tier, I.input, I.tools, I.round, g.devKey);
+  const base = { ok: true, live: true, tier: tier, model: S0.LLM_MODEL[tier], pct: g.pct, round: I.round, srv: 'wk' };
+  const addUse = o => ctx.waitUntil(L.add(Object.assign({ tier, who }, o)).catch(() => null));
+
+  if (I.kind === 'plan') {   // 계획(JSON) — 흘려보낼 글이 없어 한 번에
+    let res;
+    try { res = await fetch(oaiUrl(env), { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(TOTAL_MS) }); }
+    catch (e) { addUse({ failed: 1 }); return json(fail('net'), origin); }
+    if (res.status !== 200) { addUse({ failed: 1, code: res.status }); return json(fail(res.status === 429 ? 'busy' : 'fail', { code: res.status }), origin); }
+    let j; try { j = await res.json(); } catch (e) { addUse({ failed: 1 }); return json(fail('bad'), origin); }
+    const r = S0.llmRead(j); addUse({ tin: r.tin, tcin: r.tcin, tout: r.tout });
+    let pj = null; try { pj = JSON.parse(r.text); } catch (e) { pj = null; }
+    const plan = S0.llmPlanOut(pj);
+    return json(plan ? Object.assign(base, { won: wonOf(tier, r), plan: plan }) : fail('bad'), origin);
+  }
+
+  /* 상담(chat) — SSE: meta → (lead) → d(글 조각)… → done(구글 서버 응답과 같은 모양) */
+  payload.stream = true;
+  const ts = new TransformStream(), w = ts.writable.getWriter();
+  const send = (ev, o) => w.write(enc.encode('event: ' + ev + '\ndata: ' + JSON.stringify(o) + '\n\n'));
+  const ac = new AbortController();
+  ctx.waitUntil((async () => {
+    let closed = false;
+    const safe = async (ev, o) => { if (closed) return; try { await send(ev, o); } catch (e) { closed = true; ac.abort(); } };   // 화면이 떠나면 OpenAI 도 멈춤(남은 비용 줄임)
+    await safe('meta', { tier: tier, model: base.model, round: I.round, pct: g.pct, srv: 'wk' });
+    const lead = leadOf(I.input); if (lead.length) await safe('lead', { t: lead });
+    let res, t0 = Date.now();
+    try {
+      const fb = setTimeout(() => ac.abort(), FIRST_BYTE_MS);
+      res = await fetch(oaiUrl(env), { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ac.signal });
+      clearTimeout(fb);
+    } catch (e) { addUse({ failed: 1 }); await safe('done', fail(closed ? 'gone' : 'timeout')); try { await w.close(); } catch (x) {} return; }
+    if (res.status !== 200) { addUse({ failed: 1, code: res.status }); await safe('done', fail(res.status === 429 ? 'busy' : 'fail', { code: res.status })); try { await w.close(); } catch (x) {} return; }
+    const all = setTimeout(() => ac.abort(), TOTAL_MS);
+    let final = null, bad = '';
+    try {
+      const rd = res.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await rd.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
+          if (line.charCodeAt(0) !== 100 || !line.startsWith('data:')) continue;   // 'd'ata 줄만
+          const d = line.slice(5).trim(); if (!d || d === '[DONE]') continue;
+          let ev; try { ev = JSON.parse(d); } catch (e) { continue; }
+          const ty = ev.type;
+          if (ty === 'response.output_text.delta') { if (ev.delta) await safe('d', { t: ev.delta }); }
+          else if (ty === 'response.completed' || ty === 'response.incomplete') final = ev.response;
+          else if (ty === 'response.failed' || ty === 'error') bad = 'fail';
+        }
+        if (closed) break;
+      }
+    } catch (e) { bad = closed ? 'gone' : 'net'; }
+    clearTimeout(all);
+    if (!final) { addUse({ failed: 1 }); await safe('done', fail(bad || 'net')); try { await w.close(); } catch (x) {} return; }
+    const r = S0.llmRead(final);
+    addUse({ tin: r.tin, tcin: r.tcin, tout: r.tout });
+    const won = wonOf(tier, r), ms = Date.now() - t0;
+    let out;
+    if (r.calls.length && I.round < S0.LLM_ROUNDS) out = Object.assign({}, base, { won, ms, step: 'tool', calls: r.calls.slice(0, 6), items: I.input.concat(r.keep) });
+    else if (!r.text) out = fail('bad');
+    else out = Object.assign({}, base, { won, ms, step: 'final', text: r.text });
+    await safe('done', out);
+    try { await w.close(); } catch (x) {}
+  })());
+  return new Response(ts.readable, { headers: Object.assign({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' }, cors(origin)) });
+}
+/* 로컬 시험(wrangler dev)에서만 가짜 OpenAI(127.0.0.1)로 — 그 밖의 값은 무시하고 늘 공식 주소 */
+function oaiUrl(env) { return /^http:\/\/127\.0\.0\.1:\d+\//.test(String(env.OPENAI_URL || '')) ? env.OPENAI_URL : S0.LLM_URL; }
+function wonOf(tier, r) { return Math.round(S0.llmWon(tier, r.tin, r.tcin, r.tout, S0.LLM_FX0) * 100) / 100; }
+
+/* ---------- /usage — 두 AI 시험 토큰만: 새 서버 사용량 숫자(보고·비교용) ---------- */
+async function handleUsage(req, env) {
+  let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
+  const code = String((b && b.code) || '');
+  if (!(testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env))))) return json(fail('code'), '', 403);
+  return json(await ledger(env).stat(), '');
+}
+
+/* ---------- 10분마다: 구글 서버와 사용량·알림 주고받기(통합 예산) ---------- */
+export async function syncOnce(env) {
+  const L = ledger(env);
+  if (!testTok(env)) return L.sync({});
+  const gas = await gasPost(env, { action: 'aiUsage', code: testTok(env) }, 20000);
+  const st = await L.stat();
+  /* 새 서버 자체 사용액(숫자만)·알림을 구글 서버로(v103 wkSync — 구글 서버도 같은 예산으로 확인, 알림은 기존 메일·대표 휴대폰 경로). v103 전이면 알림이 장부에 쌓여 있다가 배포 뒤 한꺼번에 */
+  const r = await gasPost(env, { action: 'wkSync', code: testTok(env), self: st.self || { main: 0, beta: 0, bm: '', n: 0 }, alerts: st.alerts.slice(0, 20) }, 20000);
+  return L.sync({ gas: gas && gas.ok ? gas : null, sent: r && r.ok ? Math.min(20, st.alerts.length) : 0 });
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url), origin = req.headers.get('Origin') || '';
+    if (req.method === 'OPTIONS') { const k = originKind(origin, env); return new Response(null, { status: k ? 204 : 403, headers: k ? cors(origin) : {} }); }
+    if (url.pathname === '/health') return json({ ok: true, v: WK_VERSION, gas: S0.SERVER_VERSION, sha: GAS_SHA.slice(0, 12), key: !!env.OPENAI_API_KEY, test: !!testTok(env) }, originKind(origin, env) ? origin : '');
+    if (req.method === 'POST' && url.pathname === '/chat') {
+      try { return await handleChat(req, env, ctx); } catch (e) { return json(fail('server'), originKind(origin, env) ? origin : ''); }
+    }
+    if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
+    return json(fail('notfound'), '', 404);
+  },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(syncOnce(env).catch(() => null)); }
+};

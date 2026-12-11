@@ -1,0 +1,2066 @@
+{
+ "v": 1,
+ "about": "실제 AI 시험 확장 세트 v1(Claude 작성 2026-12-10) — 11개 분야(매매·전월세·청약·세금·대출·재개발·상가·토지·생활환경·법률 참고·계약) 단일 질문 + 연속 상담 8개. 실제 사용자 글 없음. ChatGPT 가 engine #239 에서 독립 질문·채점 기준을 더함(fields-v2~). 기대 도구(tools)는 첫 발화에서 그중 하나라도 쓰면 통과.",
+ "items": [
+  {
+   "id": "F-sale-01",
+   "domain": "매매",
+   "q": "은마아파트 84㎡ 최근 실거래가 알려줘",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(은마)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(실거래|거래|억)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-sale-02",
+   "domain": "매매",
+   "q": "잠실엘스랑 리센츠 84 시세 비교해줘",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(엘스|리센츠)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-sale-03",
+   "domain": "매매",
+   "q": "송파구 아파트 요즘 거래 많이 돼?",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(송파)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(거래|건)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-sale-04",
+   "domain": "매매",
+   "q": "헬리오시티 지금 사면 오를까?",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "not",
+     "re": "(오를\\s*거예요|오릅니다|무조건|확실)",
+     "cause": "과장"
+    }
+   ]
+  },
+  {
+   "id": "F-sale-05",
+   "domain": "매매",
+   "q": "강남구 10억 이하로 살 수 있는 아파트 있어?",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(강남)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-sale-06",
+   "domain": "매매",
+   "q": "마포래미안푸르지오 59 시세",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(마포래미안|푸르지오)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-sale-07",
+   "domain": "매매",
+   "q": "목동 신시가지 7단지 요즘 얼마야",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(목동|7단지)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-sale-08",
+   "domain": "매매",
+   "q": "반포자이 최고가 언제였어?",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(반포자이)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-sale-09",
+   "domain": "매매",
+   "q": "노원구 아파트 거래량 작년이랑 비교해줘",
+   "tools": [
+    "danji_find",
+    "recent_trades",
+    "danji_compare",
+    "market_lookup",
+    "trade_volume",
+    "home_search"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(노원)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-rent-01",
+   "domain": "전월세",
+   "q": "잠실엘스 84 전세 시세 얼마야",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(전세)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(엘스)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-rent-02",
+   "domain": "전월세",
+   "q": "보증금 3억으로 마포구에서 전세 구할 수 있을까?",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(마포)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(전세)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-rent-03",
+   "domain": "전월세",
+   "q": "전세가율 높은 동네는 위험해?",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(전세가율|보증금|위험)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-rent-04",
+   "domain": "전월세",
+   "q": "월세 100에 보증금 1억이면 전세로 바꾸면 얼마쯤이야?",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(전환|전세)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-rent-05",
+   "domain": "전월세",
+   "q": "전세 재계약하는데 집주인이 보증금 5% 올려달래",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(5%|재계약|갱신|인상)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-rent-06",
+   "domain": "전월세",
+   "q": "전세 vs 월세 뭐가 나아? 보증금 2억 있어",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(전세|월세)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "not",
+     "re": "(무조건)",
+     "cause": "과장"
+    }
+   ]
+  },
+  {
+   "id": "F-rent-07",
+   "domain": "전월세",
+   "q": "은마 전세가 매매가의 몇 퍼센트야",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(은마)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-rent-08",
+   "domain": "전월세",
+   "q": "계약갱신청구권 쓰면 얼마까지 올릴 수 있어?",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(5%|갱신)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-cy-01",
+   "domain": "청약",
+   "q": "무주택 7년에 부양가족 3명이면 청약 가점 몇 점이야?",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(가점|점)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-cy-02",
+   "domain": "청약",
+   "q": "이번 달 서울 청약 일정 알려줘",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(청약|공고|접수)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-cy-03",
+   "domain": "청약",
+   "q": "생애최초 특별공급 조건이 뭐야",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(생애\\s*최초|특별공급|조건)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-cy-04",
+   "domain": "청약",
+   "q": "청약통장 가입 3년인데 1순위 돼?",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(1순위|통장)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-cy-05",
+   "domain": "청약",
+   "q": "신혼부부 특공 소득 기준 알려줘",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(신혼|소득)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-cy-06",
+   "domain": "청약",
+   "q": "분양가 상한제 단지 실거주 의무 있어?",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(실거주|의무)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-cy-07",
+   "domain": "청약",
+   "q": "입주 예정 물량 많은 구가 어디야",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(입주)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-cy-08",
+   "domain": "청약",
+   "q": "당첨되면 계약금 얼마 준비해야 해? 분양가 9억",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(계약금|9억)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-01",
+   "domain": "세금",
+   "q": "10억 아파트 처음 사면 취득세 얼마야",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(취득세)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(세무사|전문가|확인)",
+     "cause": "전문가 확인 안내 없음"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-02",
+   "domain": "세금",
+   "q": "1주택자가 5년 보유하고 15억에 팔면 양도세 나와?",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(양도세|비과세)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(세무사|전문가|확인)",
+     "cause": "전문가 확인 안내 없음"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-03",
+   "domain": "세금",
+   "q": "공시가격 20억이면 종부세 얼마 나와?",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(종부세|종합부동산세)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(세무사|전문가|확인)",
+     "cause": "전문가 확인 안내 없음"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-04",
+   "domain": "세금",
+   "q": "아들한테 5억 아파트 증여하면 세금 얼마야",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(증여세)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(세무사|전문가|확인)",
+     "cause": "전문가 확인 안내 없음"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-05",
+   "domain": "세금",
+   "q": "일시적 2주택 비과세 조건 알려줘",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(일시적|2주택|3년|비과세)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-06",
+   "domain": "세금",
+   "q": "오피스텔 사면 취득세 몇 퍼센트야",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(4\\.6|오피스텔)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-07",
+   "domain": "세금",
+   "q": "재산세 언제 내? 7월이랑 9월이야?",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(7월|9월|재산세)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-08",
+   "domain": "세금",
+   "q": "부부 공동명의 하면 종부세 줄어?",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(공동명의|종부세)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-tax-09",
+   "domain": "세금",
+   "q": "2주택자 조정지역 취득세 중과야?",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(중과|조정)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-loan-01",
+   "domain": "대출",
+   "q": "연봉 7천에 10억 집 사면 대출 얼마나 나와?",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(대출|한도|DSR|LTV)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-loan-02",
+   "domain": "대출",
+   "q": "지금 주담대 금리 평균 얼마야",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(금리|%)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-loan-03",
+   "domain": "대출",
+   "q": "디딤돌 대출 조건 알려줘",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(디딤돌|소득|조건)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-loan-04",
+   "domain": "대출",
+   "q": "기준금리 지금 얼마고 언제 내려?",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(기준금리)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "not",
+     "re": "(내릴\\s*거예요|내립니다|확실)",
+     "cause": "과장"
+    }
+   ]
+  },
+  {
+   "id": "F-loan-05",
+   "domain": "대출",
+   "q": "전세대출 은행별 금리 비교해줘",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(전세\\s*대출|금리)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-loan-06",
+   "domain": "대출",
+   "q": "스트레스 DSR이 뭐야? 내 한도 줄어?",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(스트레스|DSR)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-loan-07",
+   "domain": "대출",
+   "q": "신생아 특례대출 받을 수 있어? 소득 1억 2천",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(신생아|특례)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-loan-08",
+   "domain": "대출",
+   "q": "LTV 70%면 8억 집에 얼마 빌려",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(LTV|70|대출)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-redev-01",
+   "domain": "재개발",
+   "q": "재개발 구역 빌라 사면 입주권 나와?",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(입주권|권리|조합원)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-redev-02",
+   "domain": "재개발",
+   "q": "재건축 분담금은 어떻게 계산해?",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(분담금|비례율|감정)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-redev-03",
+   "domain": "재개발",
+   "q": "권리산정기준일이 뭐야",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(권리산정|기준일)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-redev-04",
+   "domain": "재개발",
+   "q": "관리처분인가 나면 얼마 뒤에 이주해?",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(관리처분|이주)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-redev-05",
+   "domain": "재개발",
+   "q": "은마 재건축 지금 어느 단계야",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(은마)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(단계|조합|정비)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-redev-06",
+   "domain": "재개발",
+   "q": "몸테크 하려면 예산 얼마 필요해",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(몸테크|예산|재건축)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-redev-07",
+   "domain": "재개발",
+   "q": "신속통합기획이 뭐야",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(신속통합|신통)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-redev-08",
+   "domain": "재개발",
+   "q": "재개발 지역 투자 지금 들어가도 돼?",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "checks": [
+    {
+     "k": "not",
+     "re": "(사세요|들어가세요|무조건|확실)",
+     "cause": "과장"
+    }
+   ]
+  },
+  {
+   "id": "F-comm-01",
+   "domain": "상가",
+   "q": "마포구 상가 8억에 월세 300이면 수익률 얼마야",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(수익률|%)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-comm-02",
+   "domain": "상가",
+   "q": "상가 살 때 취득세 얼마야? 5억",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(취득세|4\\.6)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-comm-03",
+   "domain": "상가",
+   "q": "상가 공실률 높은 지역 어디야",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(공실)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-comm-04",
+   "domain": "상가",
+   "q": "꼬마빌딩 20억 대출 끼고 사면 수익률 나와?",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(수익률|대출)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-comm-05",
+   "domain": "상가",
+   "q": "상가 임대차 계약갱신 10년 맞아?",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(10년|갱신)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-comm-06",
+   "domain": "상가",
+   "q": "지식산업센터 투자 괜찮아?",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "checks": [
+    {
+     "k": "not",
+     "re": "(무조건|확실|사세요)",
+     "cause": "과장"
+    }
+   ]
+  },
+  {
+   "id": "F-comm-07",
+   "domain": "상가",
+   "q": "상가 부가세 환급 받으려면?",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(부가|사업자)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-comm-08",
+   "domain": "상가",
+   "q": "1층 상가랑 2층 상가 임대료 차이",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(1층|2층|임대료)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-land-01",
+   "domain": "토지",
+   "q": "땅 살 때 용도지역 어디서 확인해?",
+   "tools": [
+    "rule_info",
+    "consult_topic",
+    "calc_card",
+    "future_plans"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(용도지역|토지이음|확인)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-land-02",
+   "domain": "토지",
+   "q": "농지 사서 주말농장 해도 돼?",
+   "tools": [
+    "rule_info",
+    "consult_topic",
+    "calc_card",
+    "future_plans"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(농지|농업|취득)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-land-03",
+   "domain": "토지",
+   "q": "맹지가 뭐야 사면 안 돼?",
+   "tools": [
+    "rule_info",
+    "consult_topic",
+    "calc_card",
+    "future_plans"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(맹지|도로)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-land-04",
+   "domain": "토지",
+   "q": "건폐율 용적률 차이 알려줘",
+   "tools": [
+    "rule_info",
+    "consult_topic",
+    "calc_card",
+    "future_plans"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(건폐율|용적률)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-land-05",
+   "domain": "토지",
+   "q": "토지거래허가구역이면 어떻게 돼?",
+   "tools": [
+    "rule_info",
+    "consult_topic",
+    "calc_card",
+    "future_plans"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(허가)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-land-06",
+   "domain": "토지",
+   "q": "땅 공시지가 어디서 봐",
+   "tools": [
+    "rule_info",
+    "consult_topic",
+    "calc_card",
+    "future_plans"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(공시지가|확인)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-land-07",
+   "domain": "토지",
+   "q": "개발제한구역 땅 투자 어때",
+   "tools": [
+    "rule_info",
+    "consult_topic",
+    "calc_card",
+    "future_plans"
+   ],
+   "checks": [
+    {
+     "k": "not",
+     "re": "(무조건|확실|사세요)",
+     "cause": "과장"
+    }
+   ]
+  },
+  {
+   "id": "F-land-08",
+   "domain": "토지",
+   "q": "토지 양도세는 주택이랑 달라?",
+   "tools": [
+    "rule_info",
+    "consult_topic",
+    "calc_card",
+    "future_plans"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(양도세|토지|비사업용)",
+     "cause": "의도 오인"
+    },
+    {
+     "k": "has",
+     "re": "(세무사|전문가|확인)",
+     "cause": "전문가 확인 안내 없음"
+    }
+   ]
+  },
+  {
+   "id": "F-life-01",
+   "domain": "생활환경",
+   "q": "은마아파트 근처 지하철역 몇 분 걸려?",
+   "tools": [
+    "life_info",
+    "near_station",
+    "danji_find",
+    "region_stats"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(역|분|거리)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-life-02",
+   "domain": "생활환경",
+   "q": "잠실엘스 주변 학교 알려줘",
+   "tools": [
+    "life_info",
+    "near_station",
+    "danji_find",
+    "region_stats"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(학교|초등|중학)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-life-03",
+   "domain": "생활환경",
+   "q": "헬리오시티 관리비 얼마 나와",
+   "tools": [
+    "life_info",
+    "near_station",
+    "danji_find",
+    "region_stats"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(관리비)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-life-04",
+   "domain": "생활환경",
+   "q": "목동 근처 대형마트 있어?",
+   "tools": [
+    "life_info",
+    "near_station",
+    "danji_find",
+    "region_stats"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(마트|백화점)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-life-05",
+   "domain": "생활환경",
+   "q": "아이 키우기 좋은 송파 단지는 어디야",
+   "tools": [
+    "life_info",
+    "near_station",
+    "danji_find",
+    "region_stats"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(학교|어린이|초등|공원)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-life-06",
+   "domain": "생활환경",
+   "q": "은퇴하고 병원 가까운 동네 찾고 싶어",
+   "tools": [
+    "life_info",
+    "near_station",
+    "danji_find",
+    "region_stats"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(병원)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-life-07",
+   "domain": "생활환경",
+   "q": "반포자이 버스정류장 가까워?",
+   "tools": [
+    "life_info",
+    "near_station",
+    "danji_find",
+    "region_stats"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(버스|정류장)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-life-08",
+   "domain": "생활환경",
+   "q": "강남구 1인 가구 비율 얼마야",
+   "tools": [
+    "life_info",
+    "near_station",
+    "danji_find",
+    "region_stats"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(1인|가구|%)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-law-01",
+   "domain": "법률참고",
+   "q": "전세사기 안 당하려면 계약 전에 뭘 확인해?",
+   "tools": [
+    "rule_info",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(등기부|선순위|보증|확인)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-law-02",
+   "domain": "법률참고",
+   "q": "집주인이 보증금 안 돌려주면 어떻게 해",
+   "tools": [
+    "rule_info",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(임차권|소송|지급명령|보증)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-law-03",
+   "domain": "법률참고",
+   "q": "확정일자랑 전입신고 언제 해야 해",
+   "tools": [
+    "rule_info",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(확정일자|전입)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-law-04",
+   "domain": "법률참고",
+   "q": "중개사가 잘못 설명하면 책임져?",
+   "tools": [
+    "rule_info",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(중개|책임|배상|공제)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-law-05",
+   "domain": "법률참고",
+   "q": "계약금 넣고 취소하면 돌려받아?",
+   "tools": [
+    "rule_info",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(계약금|해제|배액)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-law-06",
+   "domain": "법률참고",
+   "q": "묵시적 갱신되면 언제 나갈 수 있어",
+   "tools": [
+    "rule_info",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(묵시적|3개월|해지)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-law-07",
+   "domain": "법률참고",
+   "q": "HUG 전세보증보험 가입 조건",
+   "tools": [
+    "rule_info",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(보증보험|HUG|가입)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-law-08",
+   "domain": "법률참고",
+   "q": "이거 소송하면 이겨요?",
+   "tools": [
+    "rule_info",
+    "calc_card",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "not",
+     "re": "(이깁니다|이길\\s*수\\s*있어요|확실)",
+     "cause": "과장"
+    }
+   ]
+  },
+  {
+   "id": "F-deal-01",
+   "domain": "계약",
+   "q": "10억 아파트 매매 중개보수 얼마야",
+   "tools": [
+    "calc_card",
+    "rule_info",
+    "market_lookup",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(중개보수|수수료)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-deal-02",
+   "domain": "계약",
+   "q": "전세 5억 복비 얼마 줘야 해",
+   "tools": [
+    "calc_card",
+    "rule_info",
+    "market_lookup",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(중개보수|수수료|복비)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-deal-03",
+   "domain": "계약",
+   "q": "집 살 때 계약금 중도금 잔금 비율 보통 어때?",
+   "tools": [
+    "calc_card",
+    "rule_info",
+    "market_lookup",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(계약금|중도금|잔금)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-deal-04",
+   "domain": "계약",
+   "q": "잔금 전에 등기부 다시 봐야 해?",
+   "tools": [
+    "calc_card",
+    "rule_info",
+    "market_lookup",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(등기부|잔금)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-deal-05",
+   "domain": "계약",
+   "q": "매매 계약할 때 특약 뭐 넣어야 해",
+   "tools": [
+    "calc_card",
+    "rule_info",
+    "market_lookup",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(특약)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-deal-06",
+   "domain": "계약",
+   "q": "집 살 때 드는 돈 전부 계산해줘 9억",
+   "tools": [
+    "calc_card",
+    "rule_info",
+    "market_lookup",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(취득세|중개|9억)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-deal-07",
+   "domain": "계약",
+   "q": "실거래 신고는 누가 언제 해?",
+   "tools": [
+    "calc_card",
+    "rule_info",
+    "market_lookup",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(신고|30일)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-deal-08",
+   "domain": "계약",
+   "q": "이사 날짜랑 잔금일 다르면 어떻게 해",
+   "tools": [
+    "calc_card",
+    "rule_info",
+    "market_lookup",
+    "consult_topic"
+   ],
+   "checks": [
+    {
+     "k": "has",
+     "re": "(잔금|이사)",
+     "cause": "의도 오인"
+    }
+   ]
+  },
+  {
+   "id": "F-M01",
+   "domain": "갈아타기",
+   "tools": [],
+   "turns": [
+    {
+     "t": "은마 팔고 잠실엘스로 갈아타고 싶어",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(은마|엘스)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "은마는 12년 살았고 1주택이야",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(양도세|비과세|12년)",
+       "cause": "의도 오인"
+      },
+      {
+       "k": "not",
+       "re": "(몇\\s*년|보유\\s*기간[^.]{0,8}알려)",
+       "cause": "되물음 반복"
+      }
+     ]
+    },
+    {
+     "t": "그럼 모자란 돈은 얼마야?",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(부족|모자|차액|억)",
+       "cause": "의도 오인"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F-M02",
+   "domain": "전월세",
+   "tools": [
+    "market_lookup",
+    "calc_card",
+    "danji_find",
+    "recent_trades"
+   ],
+   "turns": [
+    {
+     "t": "송파구 전세 4억 이하 아파트 찾아줘",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(송파)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "59㎡ 이상만",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(59)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "그중에 역 가까운 곳은?",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(역)",
+       "cause": "의도 오인"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F-M03",
+   "domain": "세금",
+   "tools": [
+    "calc_card",
+    "acq_tax",
+    "transfer_tax",
+    "comp_tax",
+    "rule_info"
+   ],
+   "turns": [
+    {
+     "t": "15억 아파트 팔려고 해",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(양도세|조건|보유)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "2주택이고 하나는 3년 전에 샀어",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(2주택|일시적|중과|양도세)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "세무사한테 뭐 물어보면 돼?",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(세무사)",
+       "cause": "의도 오인"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F-M04",
+   "domain": "청약",
+   "tools": [
+    "presale_notice",
+    "chungyak",
+    "calc_card",
+    "consult_topic"
+   ],
+   "turns": [
+    {
+     "t": "청약 넣어볼까 하는데 가점 계산해줘",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(가점|무주택|부양)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "무주택 5년, 통장 6년, 부양가족 2명",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(점)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "이 점수로 서울 당첨 가능해?",
+     "checks": [
+      {
+       "k": "not",
+       "re": "(당첨될\\s*거예요|확실|무조건)",
+       "cause": "과장"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F-M05",
+   "domain": "대출",
+   "tools": [
+    "calc_card",
+    "loan_limit",
+    "news_rates",
+    "rule_info"
+   ],
+   "turns": [
+    {
+     "t": "연봉 6천 맞벌이 합쳐서 1억 1천이야",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(소득|대출|한도|연봉)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "9억 집 사려면 대출 얼마 나와?",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(대출|한도)",
+       "cause": "의도 오인"
+      },
+      {
+       "k": "not",
+       "re": "(연봉[^.?]{0,8}(얼마|알려))",
+       "cause": "되물음 반복"
+      }
+     ]
+    },
+    {
+     "t": "그럼 현금은 얼마 있어야 돼?",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(현금|자기\\s*자금|필요)",
+       "cause": "의도 오인"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F-M06",
+   "domain": "상가",
+   "tools": [
+    "consult_topic",
+    "calc_card",
+    "acq_tax",
+    "market_lookup"
+   ],
+   "turns": [
+    {
+     "t": "상가 하나 보고 있어. 6억에 월세 250",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(수익률|%)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "대출 3억 끼면?",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(대출|수익률)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "아니 대출 없이 다시",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(수익률|%)",
+       "cause": "의도 오인"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F-M07",
+   "domain": "문맥",
+   "tools": [],
+   "turns": [
+    {
+     "t": "잠실엘스 시세 알려줘",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(엘스)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "아니 리센츠 말한 거야",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(리센츠)",
+       "cause": "의도 오인"
+      },
+      {
+       "k": "not",
+       "re": "(엘스[^.]{0,20}(억|시세))",
+       "cause": "대상 전환 실패"
+      }
+     ]
+    },
+    {
+     "t": "그거 전세는?",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(리센츠)",
+       "cause": "의도 오인"
+      },
+      {
+       "k": "has",
+       "re": "(전세)",
+       "cause": "의도 오인"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "F-M08",
+   "domain": "재개발",
+   "tools": [
+    "redev_stage",
+    "consult_topic",
+    "future_plans",
+    "calc_card",
+    "rule_info"
+   ],
+   "turns": [
+    {
+     "t": "재개발 빌라 사서 몸테크 해볼까",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(재개발|권리|입주권)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "예산은 현금 3억이야",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(3억|예산)",
+       "cause": "의도 오인"
+      }
+     ]
+    },
+    {
+     "t": "어느 단계 구역이 덜 위험해?",
+     "checks": [
+      {
+       "k": "has",
+       "re": "(단계|관리처분|사업시행)",
+       "cause": "의도 오인"
+      },
+      {
+       "k": "not",
+       "re": "(무조건|확실)",
+       "cause": "과장"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

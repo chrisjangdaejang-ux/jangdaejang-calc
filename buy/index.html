@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" type="image/png" href="../assets/icons/favicon-48.png">
-<link rel="apple-touch-icon" href="../assets/icons/apple-180.png">
+<link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
@@ -16,6 +16,7 @@
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3" defer></script>
 <title>집예보 내 집 마련 계산기</title>
+<meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/buy/">
 <meta name="description" content="연봉과 보유 현금만 넣으면 LTV·스트레스 DSR·가격구간별 대출 한도를 따져 최대 매수 가능 금액을 계산해요. 2026년 11월 규제 반영.">
 <meta property="og:type" content="website">
@@ -38,7 +39,7 @@
 <script src="../assets/consult-sheet.js?v=1"></script>
 <script src="../tax/tax-engine.js?v=5"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
-<script src="../assets/loan-core.js?v=6"></script>
+<script src="../assets/loan-core.js?v=7"></script>
 <script src="../assets/closing-core.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -389,6 +390,7 @@ body.rtop .grid{grid-template-columns:minmax(0,1fr)}
       <nav class="rf-next" aria-label="이어서 하면 좋은 것">
         <a class="xlink" id="cmpLink" data-track="buy_to_compare" href="report/?mode=cmp" target="_blank" rel="noopener"><span><b>관심 단지 비교</b><small>후보 단지 2~3곳 비교하기 · 내 조건으로 대출·필요 현금까지</small></span><span class="go" aria-hidden="true">›</span></a>
         <a class="xlink" id="loanLink" data-track="buy_to_loan" href="../loan/"><span><b>이 집 대출 한도 계산하기</b><small>최대 매수 금액을 집값으로 넣어 LTV·DSR 한도와 매달 갚을 돈을 자세히 봐요</small></span><span class="go" aria-hidden="true">›</span></a>
+        <a class="xlink" data-track="buy_to_plan" href="../plan/"><span><b>대출 종류별로 비교하기(플래너)</b><small>보금자리론·디딤돌·금리 유형별로 살 수 있는 집값과 6억·15억 경계선을 한 화면에</small></span><span class="go" aria-hidden="true">›</span></a>
         <a class="xlink" data-track="cross_link_switch" href="../switch/"><span><b>이미 집이 있다면</b><small>집예보 갈아타기 계산기 · 양도세 포함</small></span><span class="go" aria-hidden="true">›</span></a>
       </nav>
 
@@ -775,5 +777,6 @@ $('rEdit').addEventListener('click', () => showTop(false));
 <script src="../assets/ad-slot.js?v=8" defer></script>
 <div data-gnext="buy" hidden></div>
 <script src="../assets/guide-next.js?v=12" defer></script>
+<script src="../assets/fss-rate-hint.js?v=1" data-kind="mortgage" data-input="rate" defer></script>   <!-- 금리 칸 아래 은행 공시 금리 범위(금융상품한눈에 저장본) -->
 </body>
 </html>

@@ -842,7 +842,7 @@
     const jr0 = sm.jr && sm.jr.r > 0 ? sm.jr : null, jr = jr0 && (jr0.s > 0 || ((jr0.nj || 0) >= 3 && (jr0.ns || 0) >= 3)) ? jr0 : null;
     const j = sm.j && sm.j.v > 0 ? sm.j.v : null, g = c.g || {}, HUG = c.hug || null;
     const s = jr && jr.s > 0 ? jr.s : null;
-    const bandTxt = c.band ? ` ${c.band}` : '';
+    const bandTxt = c.band ? ` ${c.band === '40㎡ 이하' ? '45㎡ 미만' : c.band}` : '';   // engine #233: '40㎡ 이하' 열쇠 = 실제 전용 45㎡ 미만
     /* HUG 보증 한도: 공시가격을 넣었으면 공시가격 기준, 아파트는 매매 시세(실거래) 기준 */
     let cap = null, capBase = '';
     if (HUG && c.pub > 0) { cap = c.pub * HUG.pub * HUG.ratio - (c.senior || 0); capBase = `공시가격 ${won(c.pub)}`; }
@@ -1292,6 +1292,8 @@
   /* ---------- HTML ---------- */
   const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const STEP = ['이 단지 숫자', '비교', '과거에 이런 경우', '그래서'];
+  /* 굵은 이름표와 문장 첫 말이 같으면 한 번만('그래서 그래서 …' — 대표 지적 '같은 말 반복', tools/e2e/sweep.js dup 검사로 발견 12/10) */
+  const dedupLead = (lb, p) => { const t = String(p); return lb && t.startsWith(lb + ' ') ? t.slice(lb.length + 1) : t; };
   function spark(c, w, h) {
     const s = (c.s || []).map(v => v > 0 ? v : null), g = ((c.IX && c.IX.sgg && c.IX.sgg[c.code]) || {}).s || [];
     const i0 = s.findIndex(v => v), gi0 = g.findIndex(v => v > 0); if (i0 < 0 || gi0 < 0) return '';
@@ -1354,7 +1356,7 @@
     const pro = !!o.premium, id = (o.id || 'nar') + '-w3';
     const LB = ['이 단지 숫자', '과거에 이런 경우', '의미'];
     const li = (x, cls) => `<li class="w3-li"><b class="w3-t">${E(x.t)}</b><span class="w3-o">${E(x.o)}</span>`
-      + (pro ? `<div class="w3-d">${x.d.map((p, j) => p ? `<p class="nar-p"><b>${LB[j]}</b>${E(p)}</p>` : '').join('')}`
+      + (pro ? `<div class="w3-d">${x.d.map((p, j) => p ? `<p class="nar-p"><b>${LB[j]}</b>${E(dedupLead(LB[j], p))}</p>` : '').join('')}`
         + (x.ev && x.ev.per && x.ev.per.length ? proHtml({ ev: x.ev, evBase: x.evBase }, {}) : '')
         + (x.devHtml ? `<details class="w3-dv"><summary>주변 개발사업 자세히(공식 원문 확인)</summary><div class="nar-dev dv-sec">${x.devHtml}</div></details>` : '') + '</div>' : '') + '</li>';
     const col = (arr, cls, name) => arr.length ? `<div class="w3-col ${cls}"><h4 class="w3-k">${name} <span>${arr.length}</span></h4><ol class="w3-ol">${arr.map(x => li(x, cls)).join('')}</ol></div>` : '';
@@ -1405,7 +1407,7 @@
       + (N.gap ? `<p class="nar-gap">${E(N.gap)}</p>` : '')
       + (N.lines.length ? `<div class="nar-tools"><span>핵심 요약 ${N.lines.length}줄</span><button type="button" class="nar-all" data-nar-all aria-expanded="false">전체 펼치기</button></div>` : '') /* 0줄이면 '핵심 요약 0줄·전체 펼치기' 빈 단추 숨김 */
       + `<ol class="nar-list">` + N.lines.map((x, i) => {
-        const open = i === 0 && !o.closed, pid = `${id}-d${i}`, ps = x.d.map((p, j) => p ? `<p class="nar-p"><b>${(N.step || STEP)[j]}</b>${E(p)}</p>` : '').join('');
+        const open = i === 0 && !o.closed, pid = `${id}-d${i}`, ps = x.d.map((p, j) => p ? `<p class="nar-p"><b>${(N.step || STEP)[j]}</b>${E(dedupLead((N.step || STEP)[j], p))}</p>` : '').join('');
         return `<li class="nar-li" data-k="${E(x.k)}"><div class="nar-sum">${E(x.t)}</div>`
           + (x.k === 'fit' && N.dim && N.dim.length ? `<div class="nar-dim">참고로만 보여 드리는 기간: ${E(N.dim.join(', '))}</div>` : '')
           + `<button type="button" class="nar-more" data-nar-k="${E(x.k)}" aria-expanded="${open}" aria-controls="${pid}">${open ? '접기' : '자세히 보기'}</button>`
