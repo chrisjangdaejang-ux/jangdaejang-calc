@@ -21,6 +21,10 @@
   const updown = v => v == null ? '' : v > 0.0005 ? 'up' : v < -0.0005 ? 'dn' : '';
   const sgOf = c => { for (const s of (VX && VX.sido) || []) { const g = s.g.find(x => x.c === c); if (g) return { sido: s.n, name: g.n }; } return { sido: '', name: c }; };
   const P = () => window.JDJ_PRICE;
+  // 공개된 개별 계약을 잘라 버리지 않고 처음 n건 + 더보기로 모두 조회한다.
+  const tradeRows = (rows, n, render) => rows.map((t, i) => i < n ? render(t) : render(t).replace(/^<tr>/, '<tr class="jps-more" hidden>')).join('');
+  const tradeMore = (rows, n) => rows.length > n ? `<button type="button" class="jps-morebtn" data-jps-more>더보기 (${rows.length - n}건 더)</button>` : '';
+
 
   function css() {
     if ($('vlCss')) return;
@@ -254,8 +258,8 @@
     else {
       const c = V.contracts(CUR.rows);
       const jl = c.j.length ? c.j : (b.jl || []).map(t => { const s = String(t[0]); return { date: `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}`, area: t[1], floor: t[2], dep: t[3], ct: ['신규', '갱신', ''][t[4]] || '' }; });
-      lists = `<h3 class="vl-sub">최근 전세 계약</h3>${jl.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금</th></tr></thead><tbody>${jl.slice(0, 10).map(t => `<tr><td>${tdDate(t)}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b>${t.pre != null ? `<br><small>종전 ${won(t.pre)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>${jl.length > 10 ? `<p class="basis">최근 10건만 보여 드려요(최근 3년 ${jl.length}건).</p>` : ''}` : '<p class="note">이 건물은 최근 3년 순수 전세 계약이 없어요.</p>'}
-      <h3 class="vl-sub">최근 월세 계약</h3>${c.w.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금·월세</th></tr></thead><tbody>${c.w.slice(0, 10).map(t => `<tr><td>${tdDate(t)}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b><br><small>월 ${fmt(t.rent)}만</small></td></tr>`).join('')}</tbody></table></div>${c.w.length > 10 ? `<p class="basis">최근 10건만 보여 드려요(최근 3년 ${c.w.length}건).</p>` : ''}` : '<p class="note">이 건물은 최근 3년 월세 계약이 없어요.</p>'}`;
+      lists = `<h3 class="vl-sub">최근 전세 계약</h3>${jl.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금</th></tr></thead><tbody>${tradeRows(jl, 10, t => `<tr><td>${tdDate(t)}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b>${t.pre != null ? `<br><small>종전 ${won(t.pre)}</small>` : ''}</td></tr>`)}</tbody></table></div>${tradeMore(jl, 10)}${jl.length > 10 ? `<p class="basis">공개된 전세 계약 ${jl.length}건을 더보기로 확인할 수 있어요.</p>` : ''}` : '<p class="note">이 건물은 최근 3년 순수 전세 계약이 없어요.</p>'}
+      <h3 class="vl-sub">최근 월세 계약</h3>${c.w.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금·월세</th></tr></thead><tbody>${tradeRows(c.w, 10, t => `<tr><td>${tdDate(t)}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b><br><small>월 ${fmt(t.rent)}만</small></td></tr>`)}</tbody></table></div>${tradeMore(c.w, 10)}${c.w.length > 10 ? `<p class="basis">공개된 월세 계약 ${c.w.length}건을 더보기로 확인할 수 있어요.</p>` : ''}` : '<p class="note">이 건물은 최근 3년 월세 계약이 없어요.</p>'}`;
     }
     return `<div class="panel" id="vlRent">${head}${jrHtml(b)}${lists}
       <p class="basis"><a href="${esc(jeonseHref(b))}" data-track="villa_tab_to_jeonse">이 빌라 전월세 시세 자세히 보기 →</a></p></div>`;
@@ -323,8 +327,8 @@
       <p class="basis">빌라 점수가 나오기 전에는 위의 실거래·전세가율 같은 사실 숫자만 보여 드려요.</p>
     </div>
     <div class="panel"><h2>최근 매매 실거래<small>국토교통부 실거래 신고 그대로예요(최신순).</small></h2>
-      ${tr.list.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·대지권</th><th class="num">층</th><th class="num">거래금액</th></tr></thead><tbody>${tr.list.slice(0, 30).map(t => `<tr><td>${esc(t.date)}</td><td class="num">${t.area}㎡${t.land ? `<br><small>대지 ${t.land}㎡</small>` : ''}</td><td class="num">${t.floor != null ? t.floor + '층' : '-'}</td><td class="num">${t.hi ? '<span class="jps-new">신고가</span> ' : ''}<b>${won(t.amt)}</b>${t.direct ? '<br><small class="jps-dir">직거래</small>' : ''}</td></tr>`).join('')}</tbody></table></div>
-      <p class="basis">${tr.full ? `<span class="jps-new">신고가</span> = 그 전까지 같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우예요(수집 자료 기준, 직거래 제외).${tr.list.length > 30 ? ` 최근 30건만 보여 드려요(전체 ${tr.list.length}건).` : ''}` : `지금은 최근 3년 거래를 ${tr.list.length}건까지 보여 드려요. 신고가 표시는 다음 자료 갱신부터 수집한 모든 기간의 거래와 비교해 붙여요.`}</p>` : '<p class="note">최근 3년 매매 거래가 없어요.</p>'}
+      ${tr.list.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·대지권</th><th class="num">층</th><th class="num">거래금액</th></tr></thead><tbody>${tradeRows(tr.list, 30, t => `<tr><td>${esc(t.date)}</td><td class="num">${t.area}㎡${t.land ? `<br><small>대지 ${t.land}㎡</small>` : ''}</td><td class="num">${t.floor != null ? t.floor + '층' : '-'}</td><td class="num">${t.hi ? '<span class="jps-new">신고가</span> ' : ''}<b>${won(t.amt)}</b>${t.direct ? '<br><small class="jps-dir">직거래</small>' : ''}</td></tr>`)}</tbody></table></div>${tradeMore(tr.list, 30)}
+      <p class="basis">${tr.full ? `<span class="jps-new">신고가</span> = 그 전까지 같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우예요(수집 자료 기준, 직거래 제외).${tr.list.length > 30 ? ` 공개된 매매 거래 ${tr.list.length}건을 더보기로 확인할 수 있어요.` : ''}` : `지금은 최근 3년 거래를 ${tr.list.length}건까지 보여 드려요. 신고가 표시는 다음 자료 갱신부터 수집한 모든 기간의 거래와 비교해 붙여요.`}</p>` : '<p class="note">최근 3년 매매 거래가 없어요.</p>'}
     </div>
     ${window.JDJ_CM ? JDJ_CM.slot({ t: 'v', g: S.g, d: b.d, k: key, n: V.nameOf(b) }) : ''}
     ${window.JDJ_CS ? JDJ_CS.slot({ gu: (((VX.sido[S.si] || { g: [] }).g.find(x => x.c === S.g)) || {}).n || '' }) : ''}
@@ -338,6 +342,7 @@
         <a href="../buy/?src=villa"><b>살 수 있는 예산 계산 →</b><small>내 예산·대출로 필요한 돈</small></a>
       </div>
     </div>`;
+    if (P()) P().wireMore($('vlRes'));
     legend(); drawCharts(); roadLine(b, opt && opt.road);
     if (window.JDJ_NEAR) {                       // 주변 교통(지하철·버스) — 단지 상세·지도·내 비서와 같은 계산(assets/near-core.js). 건물 좌표가 없으면 같은 동 단지 위치 가운데로 '추정' 표시
       const k0 = key;
@@ -374,6 +379,7 @@
     CUR.rows = RD ? V.rentRows(RD, b) : [];
     const box = document.createElement('div'); box.innerHTML = rentPanel(b);
     $('vlRent').replaceWith(box.firstElementChild);
+    if (P()) P().wireMore($('vlRent'));
     if (RD === false) RD = null;
     legend(); drawCharts();
   }

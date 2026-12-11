@@ -142,8 +142,8 @@ N.setFetch(fetchFx);
   check('⑥ 지도 카드: 버스정류장 줄', /assets\/near-core\.js\?v=3/.test(map) && /id="busV"/.test(map) && /JDJ_NEAR\.bus\(\[d\.lng, d\.lat\], d\.code, DATA\)/.test(map));
   check('⑥ 빌라·오피스텔 상세: 주변 교통 칸', /id="vlNear"/.test(vv) && /JDJ_NEAR\.around\(\{ g: S\.g, dong: b\.d/.test(vv) && /id="ofNear"/.test(ov) && /JDJ_NEAR\.around\(\{ g: S\.g, dong: u\.d/.test(ov));
   check('⑥ 내 비서: 버스·주변 생활 질문 길 + 파일 번호', /버스\|정류장\|정류소\|생활/.test(gd) && /near-core\.js\?v=3/.test(gd) && /asst-life\.js\?v=6/.test(gd));
-  check('⑥ 서비스 워커: near-core v3 · asst-life v6 · villa-view v11 · offi-view v21 · guide v94', /'\.\/assets\/near-core\.js\?v=3'/.test(sw) && /asst-life\.js\?v=6/.test(sw) && /villa-view\.js\?v=11/.test(sw) && /offi-view\.js\?v=21/.test(sw) && /guide\.js\?v=94/.test(sw)
-    && /villa-view\.js\?v=11/.test(mine) && /offi-view\.js\?v=21/.test(mine));
+  check('⑥ 서비스 워커: near-core v3 · asst-life v6 · villa-view v12 · offi-view v22 · guide v94', /'\.\/assets\/near-core\.js\?v=3'/.test(sw) && /asst-life\.js\?v=6/.test(sw) && /villa-view\.js\?v=12/.test(sw) && /offi-view\.js\?v=22/.test(sw) && /guide\.js\?v=94/.test(sw)
+    && /villa-view\.js\?v=12/.test(mine) && /offi-view\.js\?v=22/.test(mine));
   check('⑥ 단지 상세·지도 카드: 노선·출구·미세먼지 같은 함수', /JDJ_NEAR\.exits\(DATA\)/.test(mine) && /JDJ_NEAR\.air\(xy, DATA\)/.test(mine) && /N\.routeLine\(B\)/.test(mine)
     && /JDJ_NEAR\.routeLine\(B\)/.test(map) && /JDJ_NEAR\.exits\(DATA\)/.test(map) && /id="airV"/.test(map) && /JDJ_NEAR\.air\(\[d\.lng, d\.lat\], DATA\)/.test(map));
   check('⑥ 걷는 시간 계산이 역·버스·마트에서 같음(직선×1.3÷67)', N.walkEst(670) === 13 && S.walkMin(670) === 13);
