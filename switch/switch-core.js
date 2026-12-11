@@ -16,12 +16,14 @@
 
   function brokerFee(P) { const b = LOAN.brokerSale(P); return { rate: b.br, fee: b.broker }; }   // 공용 함수(assets/loan-core.js, 부가세 포함 최대)
 
-  /** 필요경비를 비워 두면: 산 가격 기준 1주택 취득세(현행 세율, tax-engine) + 살 때 중개보수 상한 */
-  function expEstimate(acq) {
+  /** 필요경비를 비워 두면: 산 가격·산 날 기준 1주택 취득세(그때 세율 — tax-engine acqTaxHouseAt) + 그때 중개보수 상한(loan-core brokerSaleAt).
+      산 날을 모르면 지금 세율·요율. 85㎡ 초과 농특세·법무사·자본적 지출은 빠진 추정값(정확성 검증 12/10 — 예전에는 늘 지금 세율로 추정) */
+  function expEstimate(acq, acqDate) {
     if (!acq) return { rate: 0, tax: 0, broker: 0, total: 0 };
-    const t = TAX.acqTax({ price: acq * W, houses: 1 });
-    const tax = t.total / W, broker = brokerFee(acq).fee;
-    return { rate: t.rate, tax, broker, total: tax + broker };
+    const t = TAX.acqTaxHouseAt ? TAX.acqTaxHouseAt(acq * W, acqDate) : TAX.acqTax({ price: acq * W, houses: 1 });
+    const b = LOAN.brokerSaleAt ? LOAN.brokerSaleAt(acq, acqDate) : LOAN.brokerSale(acq);
+    const tax = t.total / W, broker = b.broker;
+    return { rate: t.rate, tax, broker, total: tax + broker, basis: t.basis || '', approx: !!t.approx, brokerEra: b.era || '', brokerUpTo: !!b.upTo };
   }
 
   /**
@@ -29,7 +31,7 @@
    * h: { sale, acq, exp(null이면 추정), acqDate, saleDate, residMonths, houses(1|2|3), acqAdj, saleAdj, oldLoan }
    */
   function sell(h) {
-    const est = expEstimate(h.acq);
+    const est = expEstimate(h.acq, h.acqDate);
     const exp = (h.exp === null || h.exp === undefined) ? Math.round(est.total) : h.exp;
     const r = TAX.calcCGT({ acqDate: h.acqDate, acqPrice: h.acq * W, saleDate: h.saleDate, salePrice: h.sale * W, expenses: exp * W,
       residMonths: h.residMonths || 0, houses: h.houses || 1, acqAdj: h.acqAdj === true, saleAdj: h.saleAdj === true, tempTwo: null });

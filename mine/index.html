@@ -73,7 +73,7 @@
 <script src="../assets/offi-view.js?v=21"></script>
 <script src="../assets/comm-core.js?v=7"></script>
 <script src="../assets/comm-view.js?v=17"></script>
-<script src="../assets/rent-core.js?v=6"></script>
+<script src="../assets/rent-core.js?v=7"></script>
 <script src="../assets/villa-core.js?v=1"></script>
 <script src="../assets/villa-view.js?v=11"></script>
 <script src="../assets/community.js?v=5"></script>
@@ -590,7 +590,7 @@ async function showDanji(key, band, opt){
 async function hqNote(d){
   const raw = new URLSearchParams(location.search).get('hq'); if (!raw) return;
   const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
-  if (!window.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=53');
+  if (!window.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=55');
   if (!window.JDJ_HQ) await ld('assets/home-query.js?v=5');
   const H = window.JDJ_HQ; if (!H) return;
   if (!H.DICT) { const bj = await fetch(JB.SITE + 'assets/bjd.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null); if (!bj) return; H.setDict(bj); }

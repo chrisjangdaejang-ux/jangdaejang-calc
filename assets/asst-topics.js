@@ -103,7 +103,7 @@
     ['guarantee', /(보증\s*보험|반환\s*보증).{0,12}(되면|들면|가입하면|괜찮|안전|충분|믿)/],
     ['loanpay', /((월|매달)\s*(상환|납입|갚는|갚을|원리금).{0,10}(줄|낮|적게|덜))|(상환\s*(액|금)?\s*(줄이|낮추))/]
   ];
-  function topicOf(t) { const f = String(t || ''); for (const [k, re] of TOPIC) if (re.test(f) && !(k === 'supply' && /이사/.test(f) && !/(물량|세대|공급|많은)/.test(f)) && !(k === 'yield' && /(상가동|주상복합)/.test(f) && !/(수익|임대료|월세|공실|매입)/.test(f)) && !(k === 'yield' && /(취득세|양도세|양도\s*소득세|재산세|종부세|종합\s*부동산세|증여세|상속세)/.test(f) && !/(수익|임대료|월세|공실)/.test(f))) return k; return null; }   // '이사 입주 일정'은 이사 준비 길잡이(PR #270 교차 검증)
+  function topicOf(t) { const f = String(t || ''); for (const [k, re] of TOPIC) if (re.test(f) && !(k === 'supply' && /이사/.test(f) && !/(물량|세대|공급|많은)/.test(f)) && !(k === 'yield' && /(상가동|주상복합)/.test(f) && !/(수익|임대료|월세|공실|매입)/.test(f)) && !(k === 'yield' && /(취득세|양도세|양도\s*소득세|재산세|종부세|종합\s*부동산세|증여세|상속세)/.test(f) && !/(수익|임대료|월세|공실)/.test(f)) && !(k === 'yield' && /(중개\s*보수|복비|중개\s*수수료|부동산\s*수수료|전환\s*율|월세로\s*(바꾸|바꿀|전환))/.test(f) && !/(수익|공실)/.test(f))) return k; return null; }   // '이사 입주 일정'은 이사 준비 길잡이(PR #270 교차 검증)
   /* 이어지는 짧은 말(주제 없이 조건만): '공실 두 달 가정'·'대출 4억이면?'·'34평에서 40평으로'·'월 500만 필요'·'전세에 영향은?' */
   const FOLLOW = /(가정|이면\??$|라면|하면\??$|면\??$|^대출|공실|금리|이자|평에서|평으로|평형|필요|영향|세금|증여|줄이|리모델링|카페|같은\s*평형|취소|비교|다시|어제|저장|주소|매수|빌라|입주권|늦어|지연|현금|무주택|부족|다른\s*곳|일반\s*공급|배우자|방법|무엇부터|뭐부터|어디서|어디에서|공식\s*자료|확인|몰라|모르|계속\s*살|안\s*팔|팔지\s*않|혼인|결혼|예비|통장|공고|바꿀|바꾸|바꿔|수정|정정|변경|고쳐|\d{2}\s*(?:세|살)|나이|전세로|말고|아니라)/;
   function isFollow(t, pend) {
@@ -187,6 +187,17 @@
     if (k2) return KTEN[k2[1]] + (k2[2] ? KONE[k2[2]] : 0);
     return null;
   }
+  /* 지금 나이와 다가올 나이를 함께 말하면 지금 나이(engine #248 PR #303 ChatGPT 재현 9건): '내년에 만 55세가 돼요. 지금은 만 54세예요'·
+     '내년에는 만 55세가 되지만 아직 만 54세예요' — 앞에 나온 미래 나이를 지금 나이로 읽던 것. 다가올 나이만 말하면 문장 그대로(기존 동작). 줄바꿈이 띄어쓰기로 바뀌어 와도 '…예요 지금은…'에서 나눔 */
+  const RE_AFUT = /(내년|다음\s*(?:달|해|주)|내달|곧|(?:\d+|한|두|세|몇)\s*(?:달|개월|년)\s*(?:뒤|후|있으면)|생일\S{0,2}\s*지나면|되면|될\s*(?:거|예정))/;
+  function ageText(t) {
+    t = String(t || ''); if (!RE_AFUT.test(t)) return t;
+    const cl = t.split(/(?<!\d)[.。]+\s*|[.。]+(?!\d)\s*|[!?！？]+\s*|\s*\n+\s*/).filter(c => c && c.trim())
+      .flatMap(c => c.split(/(?:는데|은데|인데|지만|그런데|하지만|고\s+|[,，;]\s*|(?<=(?:예요|이에요|에요|입니다|이야|돼요|되요|됩니다|됐어요))\s+)/)).filter(c => c && c.trim());
+    const hasAge = c => ageOf(c) != null, fut = c => RE_AFUT.test(c) && !/(지금|현재|아직|올해|이번)/.test(c);
+    if (!cl.some(c => hasAge(c) && fut(c)) || !cl.some(c => hasAge(c) && !fut(c))) return t;
+    return cl.filter(c => !(hasAge(c) && fut(c))).join('. ');
+  }
 
   /* ---------- 조건 읽기(앞 조건과 합침) ---------- */
   function slotsOf(t, s0) {
@@ -226,7 +237,7 @@
     if (RE_NONOTICE.test(t)) s.nonotice = 1;
     { const z = zoneState(t); if (z) { s.zoneOff = +(z === 'off'); s.zoneKeep = +(z === 'keep'); s.zonePend = +(z === 'pend'); } }
     if (/재건축/.test(t) && (!/재개발/.test(t) || /재개발.{0,6}(아니|아닌|말고)/.test(t))) s.rebuild = 1; else if (/재개발/.test(t) && /재건축.{0,6}(아니|아닌|말고)/.test(t)) s.rebuild = 0;
-    { const ag = ageOf(tn); if (ag) s.age = ag; }
+    { const ag = ageOf(nowText(ageText(t))); if (ag) s.age = ag; }
     if (RE_JEONSE.test(tn)) { s.toJeonse = 1; if (tn !== t && !RE_STAY.test(tn)) s.stay = 0; }
     if (RE_NOHF.test(t)) s.noHf = 1;
     const rg = /([가-힣]{1,4}(?:구|시|군))(?=\s|$|의|에|은|는|입주|공급)/.exec(t); if (rg && !/^(어느|우리|무슨|이|그)/.test(rg[1])) s.region = rg[1];
