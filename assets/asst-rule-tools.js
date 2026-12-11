@@ -24,7 +24,7 @@
     station: ['가까운 지하철역', '단지에서 가까운 지하철역과 직선 거리·걸어서 걸리는 시간(추정). 예: "은마 근처 지하철역"'],
     home: ['조건으로 집 찾기', '지역·주택 종류·거래·예산·방 수·욕실·주차·준공 연도 조건으로 실거래 단지 찾기(방 수는 확인된 것만). 예: "청담동 방 4개 아파트 매매 30억 이하"'],
     info: ['제도·용어 안내', '세금·대출·청약·임대차 제도와 용어의 공식 안내(법 조문·공식 출처). 예: "DSR이 뭐예요", "토지거래허가구역이 뭐야"'],
-    calc: ['집예보 계산기', '취득세·양도세·종부세·재산세·증여세·상속세·중개보수·대출 한도·DSR·청약 가점·청약 가능 단지·전세 안전·갈아타기·내 집 마련 예산 계산. 사용자가 말한 숫자를 그대로 담은 한 문장. 예: "증여세 10억 아파트 성년 자녀 한 명", "중개보수 매매 10억"'],
+    calc: ['집예보 계산기', '취득세·양도세·종부세·재산세·증여세·상속세·중개보수·대출 한도·DSR·청약 가점·청약 가능 단지·전세 안전·갈아타기·내 집 마련 예산 계산. 사용자가 준 숫자로 하는 계산도 이 도구로 — 식("4억 2,400만 원 ÷ 0.9956"), 대출 월 상환액("대출 5억 20년 원리금균등 연 5%·6%"), 상속세·증여세 과세표준 → 산출세액("상속세 과세표준 10억 산출세액"), 법정상속분("배우자와 자녀 2명 법정상속분 9억"), 대출액별 매입가 상한("현금 4억 수리비 5천 빼고 취득비 2% 대출 2억·3억 매입가 상한"), 본전 매도가("매입가 4억 취득세 440만 원 매도 수수료 0.44% 본전 매도가"). 직접 계산해 숫자를 지어내지 말고 이 도구 결과를 써요. 예: "증여세 10억 아파트 성년 자녀 한 명", "중개보수 매매 10억"'],
     news: ['뉴스·금리·오늘 거래', '오늘·최근 부동산 뉴스(여러 언론이 다룬 순), 한국은행 기준금리·주담대 평균 금리·은행별 전세대출 금리, 오늘 공개된 전국 신고가·거래 건수. 예: "오늘 부동산 뉴스", "기준금리 얼마"']
   };
   const won = v => { const m = Math.round(+v || 0), e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
@@ -69,6 +69,190 @@
       basis: [`분양가 ${approx ? '약 ' : ''}${won(price)} − 현금 ${won(cash)} = ${approx ? '약 ' : ''}${won(gap)}`], asOf: '말씀하신 값으로 계산', src: [{ t: '청약홈 입주자모집공고', url: 'https://www.applyhome.co.kr/' }] };
   }
 
+  /* ---------- 사용자가 준 숫자로 하는 계산(실제 AI 시험 2차 12/12 — 'calc_card 가 nomatch 라 같은 계산을 10번 넘게 미룸') ----------
+     S087 '4억 2,400만 원 ÷ 0.9956 얼마' · S083 '5억·20년·연 5% 원리금균등 월 얼마' · S068 '상속세 과세표준 10억 산출세액' · S062 '어머니와 제 법정상속분'
+     · S095 '현금 4억 − 수리비 5천 − 준비금 3천 + 대출 2억·2억4천·3억, 취득비 2% → 매입가 상한' · S087 '매입가·취득세·수수료 → 본전 매도가'.
+     숫자를 지어내지 않음: 사용자가 말한 숫자와 법령 표(상증법 제26조 세율 — tax-engine GIFT_BRK, 민법 제1009조 법정상속분)만으로 계산하고 식을 함께 돌려줌.
+     금액 단위 만 원(G.moneys). 해당 없으면 null → 원래 도구 흐름 그대로. */
+  const fmtN = (x, d) => { const r = Math.round(x * Math.pow(10, d == null ? 4 : d)) / Math.pow(10, d == null ? 4 : d); return r.toLocaleString('ko-KR', { maximumFractionDigits: d == null ? 4 : d }); };
+  const wonX = m => { const neg = m < 0; m = Math.abs(m); const w = Math.round(m * 10000); const s = w >= 10000 ? won(Math.round(m)) : `${w.toLocaleString('ko-KR')}원`; return (neg ? '-' : '') + s; };
+  const wonWon = m => `${Math.round(m * 10000).toLocaleString('ko-KR')}원`;
+  const MATH_SRC = { t: '말씀하신 숫자로 계산(사칙연산)', url: '' };
+  /** 문장 → 피연산자 목록(금액은 만 원, 일반 수, %)과 자리표시 문장('#0#') */
+  function operands(q, G) {
+    const T = [], spans = [];
+    (G && G.moneys ? G.moneys(q) : []).forEach(m => { const i = q.indexOf(m.s, m.i != null ? Math.max(0, m.i - 2) : 0); if (i >= 0) spans.push({ a: i, b: i + m.s.length, v: m.v, money: 1 }); });
+    const re = /\d+(?:,\d{3})*(?:\.\d+)?\s*%?/g; let m;
+    while ((m = re.exec(q))) { const a = m.index, b = a + m[0].length; if (spans.some(s => a < s.b && b > s.a)) continue; const pct = /%$/.test(m[0]); spans.push({ a, b, v: parseFloat(m[0].replace(/,/g, '')) / (pct ? 100 : 1), money: 0, pct }); }
+    spans.sort((x, y) => x.a - y.a);
+    let P = '', at = 0; spans.forEach(s => { P += q.slice(at, s.a) + `#${T.length}#`; T.push(s); at = s.b; }); P += q.slice(at);
+    return { T, P };
+  }
+  /** 아주 작은 식 계산기(+ − × ÷ 괄호, 차원: 0 수 · 1 금액) — eval 없음 */
+  function evalExpr(toks, T) {
+    let i = 0;
+    const peek = () => toks[i], eat = () => toks[i++];
+    function prim() {
+      const t = eat(); if (t == null) throw 0;
+      if (t === '(') { const v = add(); if (eat() !== ')') throw 0; return v; }
+      if (t === '-') { const v = prim(); return { v: -v.v, d: v.d }; }
+      if (/^#\d+#$/.test(t)) { const o = T[+t.slice(1, -1)]; return { v: o.v, d: o.money ? 1 : 0 }; }
+      throw 0;
+    }
+    function mul() { let a = prim(); while (peek() === '*' || peek() === '/') { const op = eat(), b = prim();
+      if (op === '*') { if (a.d + b.d > 1) throw 0; a = { v: a.v * b.v, d: a.d + b.d }; } else { if (!b.v || b.d > a.d) throw 0; a = { v: a.v / b.v, d: a.d - b.d }; } } return a; }
+    function add() { let a = mul(); while (peek() === '+' || peek() === '-') { const op = eat(), b = mul(); if (a.d !== b.d) throw 0; a = { v: op === '+' ? a.v + b.v : a.v - b.v, d: a.d }; } return a; }
+    const r = add(); if (i !== toks.length) throw 0; return r;
+  }
+  const res = (head, nums, basis, ex, lines) => ({ ok: true, value: Object.assign({ head, nums, ex: ex || '' }, lines && lines.length ? { lines } : {}, { calc: 'math' }), basis: [head].concat(basis || []).slice(0, 8), asOf: '말씀하신 숫자로 계산', src: [MATH_SRC] });
+
+  /* ① 식: '4억 2,400만 원 ÷ 0.9956' · '4억 2,400만 원을 0.9956으로 나누면' · 'A에 B를 곱하면' · 'A에서 B를 빼면' */
+  function exprCard(q, G) {
+    if (!/(계산|얼마|값|결과|나누|나눈|나눠|곱하|곱한|더하|더한|빼|뺀|=|맞나|맞죠|맞는지|답)/.test(q)) return null;
+    const { T, P } = operands(q, G); if (T.length < 2) return null;
+    let S = P.replace(/[÷/]/g, ' / ').replace(/[×*✕]/g, ' * ').replace(/[−–]/g, ' - ').replace(/\+/g, ' + ')
+      .replace(/(#\d+#)\s*x\s*(#\d+#)/gi, '$1 * $2');
+    /* 말로 쓴 식(두 수) */
+    S = S.replace(/(#\d+#)\s*(?:만\s*)?원?\s*(?:을|를)\s*(#\d+#)\s*(?:으로|로)\s*나(?:누|눈|눠|뉘)/g, '$1 / $2 ')
+      .replace(/(#\d+#)\s*(?:만\s*)?원?\s*(?:에|에다)\s*(#\d+#)\s*(?:을|를)?\s*곱/g, '$1 * $2 ')
+      .replace(/(#\d+#)\s*(?:만\s*)?원?\s*(?:에서)\s*(#\d+#)\s*(?:을|를)?\s*빼/g, '$1 - $2 ')
+      .replace(/(#\d+#)\s*(?:만\s*)?원?\s*(?:에|에다)\s*(#\d+#)\s*(?:을|를)?\s*더/g, '$1 + $2 ');
+    S = S.replace(/(#\d+#)\s*(?:만\s*)?원/g, '$1');
+    /* '-'(붙임표)는 날짜·범위일 수 있어 양옆이 수이고 문장에 계산 말이 있을 때만(위 조건) — 가장 긴 식 하나 */
+    const cand = S.match(/[(\s]*#\d+#[)\s]*(?:[-+*/][(\s]*#\d+#[)\s]*)+/g); if (!cand) return null;
+    const ex = cand.map(s => s.trim()).sort((a, b) => b.length - a.length)[0];
+    const toks = ex.match(/#\d+#|[-+*/()]/g) || [];
+    if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q)) return null;   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
+    let r; try { r = evalExpr(toks, T); } catch (e) { return null; }
+    if (!isFinite(r.v)) return null;
+    const shown = toks.map(t => /^#\d+#$/.test(t) ? (o => o.money ? wonX(o.v) : o.pct ? `${fmtN(o.v * 100)}%` : fmtN(o.v))(T[+t.slice(1, -1)]) : t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+    const val = r.d ? (Math.abs(r.v) >= 1 ? `약 ${wonX(r.v)}` : wonWon(r.v)) : fmtN(r.v);
+    return res(`${shown} = ${val}`, [{ k: '계산 결과', v: val, s: r.d ? `원 단위 ${wonWon(r.v)}` : '말씀하신 숫자 그대로 계산' }, { k: '식', v: shown.slice(0, 60), s: '사칙연산(곱셈·나눗셈 먼저)' }],
+      [`식: ${shown}`, `결과: ${val}`], '말씀하신 숫자로만 계산했어요. 만 원 아래는 반올림했어요.');
+  }
+
+  /* ② 대출 월 상환액: 원금·기간·금리(여러 개) → 원리금균등·이자만·원금균등 첫 달·총이자 */
+  function loanPayCard(q, G) {
+    if (!/(원리금|원금\s*균등|월\s*(?:상환|납입|부담|갚|이자)|매달|매월|한\s*달|월\s*얼마|이자만|총\s*이자|이자\s*(?:총액|합계|합)|상환액|납입액)/.test(q)) return null;
+    if (!/(대출|원금|빌리|빌린|빌려|융자|원리금|담보)/.test(q)) return null;
+    const terms = []; const tre = /(\d{1,2}(?:\.\d+)?)\s*(년|개월)(?!\s*(?:보유|거주|살|뒤|후|전|째|차|이상|미만|안|간\s*(?:보유|거주)))/g; let tm;
+    while ((tm = tre.exec(q))) { const n0 = tm[2] === '년' ? Math.round(+tm[1] * 12) : +tm[1]; if (n0 >= 6 && n0 <= 600 && terms.indexOf(n0) < 0) terms.push(n0); }
+    if (!terms.length) { const y2 = /(\d{1,2})\s*년/.exec(q); if (y2 && +y2[1] >= 1 && +y2[1] <= 50) terms.push(+y2[1] * 12); }   // '3년 보유'뿐이면 그 기간
+    if (!terms.length) return null;
+    const rates = []; const rre = /(\d+(?:\.\d+)?)\s*%/g; let m;
+    while ((m = rre.exec(q))) { const pre = q.slice(Math.max(0, m.index - 8), m.index); if (/(LTV|DSR|DTI|담보|비율|취득|수수료|세율|보수|공제|부가)/i.test(pre)) continue; const r = +m[1]; if (r > 0 && r <= 20 && rates.indexOf(r) < 0) rates.push(r); }
+    if (!rates.length) return null;
+    const mons = (G && G.moneys ? G.moneys(q) : []).filter(x => !/(월세|수입|소득|연봉|월급|보증금|남기|잔액)\s*(?:은|는)?\s*$/.test(q.slice(Math.max(0, (x.i || 0) - 7), x.i || 0)));
+    const near = mons.find(x => /(대출|원금|빌|융자)\s*(?:은|는|이|가|을|를)?\s*$/.test(q.slice(Math.max(0, (x.i || 0) - 8), x.i || 0))) || mons.find(x => /^\s*(?:원|만\s*원)?\s*(?:을|를)?\s*(?:대출|빌)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 8)));
+    const P = (near || mons.slice().sort((a, b) => b.v - a.v)[0] || {}).v; if (!(P > 0)) return null;
+    const n = terms[0];
+    const nums = [], basis = [];
+    const totQ = /(총\s*이자|이자\s*(?:총액|합계|합))/.test(q), combos = [];
+    terms.slice(0, 3).forEach(t => rates.slice(0, 3).forEach(rp => combos.push([t, rp])));
+    const ys = t => t % 12 ? `${t}개월` : `${t / 12}년`, many = terms.length > 1;
+    combos.slice(0, 4).forEach(([t, rp]) => { const r = rp / 100 / 12, pay = P * r / (1 - Math.pow(1 + r, -t)), io = P * r, first = P / t + io, tot = pay * t - P, lab = `${many ? ys(t) + ' · ' : ''}연 ${fmtN(rp, 2)}%`;
+      if (totQ) nums.push({ k: `${lab} 이자만 낼 때 ${ys(t)} 총이자`, v: `약 ${wonX(io * t)}`, s: `월 약 ${wonX(io)} × ${t}개월` });
+      nums.push({ k: `${lab} 원리금균등 월 상환액`, v: `약 ${wonX(pay)}`, s: `${ys(t)} 동안 총이자 약 ${wonX(tot)}` });
+      if (combos.length <= 2) nums.push({ k: `${lab} 이자만 낼 때 월`, v: `약 ${wonX(io)}`, s: `원금균등 첫 달은 약 ${wonX(first)}` });
+      basis.push(`${lab}: 원리금균등 월 약 ${wonX(pay)} · 이자만 월 약 ${wonX(io)} · 원금균등 첫 달 약 ${wonX(first)} · 원리금균등 총이자 약 ${wonX(tot)} · 이자만 ${ys(t)} 총이자 약 ${wonX(io * t)}`); });
+    const yrs = many ? terms.slice(0, 3).map(ys).join('·') : ys(n);
+    const one = combos.length === 1 ? (([t, rp]) => { const r = rp / 100 / 12; return ` — 연 ${fmtN(rp, 2)}% 원리금균등 월 약 ${wonX(P * r / (1 - Math.pow(1 + r, -t)))} · 이자만 월 약 ${wonX(P * r)}`; })(combos[0]) : ` — ${totQ ? '총이자·' : ''}월 상환액 계산`;
+    return res(`${wonX(P)}을 ${yrs} 동안 빌리면${one}`, nums.slice(0, 8), basis,
+      '원리금균등 = 원금 × 월이율 ÷ (1 − (1 + 월이율)^−개월 수). 월이율 = 연 금리 ÷ 12. 실제 상환액은 은행의 금리 적용 방식·거치 기간·수수료에 따라 조금 달라요.');
+  }
+
+  /* ③ 상속세·증여세 산출세액: 과세표준 → 세율 구간·누진공제(상속세 및 증여세법 제26조 — 증여세도 제56조로 같은 표) */
+  function brkOf() { const TX = root.JDJ_TAX || req('../tax/tax-engine.js') || req('./tax-engine.js'); return (TX && TX.CONST && TX.CONST.GIFT_BRK) || [[1e8, 0.10, 0], [5e8, 0.20, 10000000], [10e8, 0.30, 60000000], [30e8, 0.40, 160000000], [Infinity, 0.50, 460000000]]; }
+  function progTaxCard(q, G) {
+    const kind = /상속세/.test(q) ? '상속세' : /증여세/.test(q) ? '증여세' : ''; if (!kind) return null;
+    const cue = /(과세\s*표준|과표)/.exec(q); if (!cue) return null;
+    const ms = (G && G.moneys ? G.moneys(q) : []).filter(x => (x.i || 0) >= cue.index); const b = ms[0]; if (!b || !(b.v > 0)) return null;
+    const base = Math.round(b.v * 10000), B = brkOf(), row = B.find(([c]) => base <= c), idx = B.indexOf(row);
+    const calc = Math.max(0, Math.round(base * row[1] - row[2])), lo = idx ? B[idx - 1][0] : 0;
+    const band = `${lo ? wonX(lo / 10000) + ' 초과 ' : ''}${isFinite(row[0]) ? wonX(row[0] / 10000) + ' 이하' : ''}`.trim();
+    const filed = Math.round(calc * 0.97);
+    return res(`${kind} 과세표준 ${wonX(b.v)}이면 산출세액은 ${wonX(calc / 10000)}이에요`,
+      [{ k: '산출세액', v: wonX(calc / 10000), s: `${wonX(b.v)} × ${Math.round(row[1] * 100)}% − 누진공제 ${wonX(row[2] / 10000)}` }, { k: '세율 구간', v: `${Math.round(row[1] * 100)}%`, s: `${band} 구간` }, { k: '기한 안에 신고하면', v: `약 ${wonX(filed / 10000)}`, s: '신고세액공제 3% 뺀 값(다른 공제·감면 없을 때)' }],
+      [`${kind} 세율(상속세 및 증여세법 제26조): 1억 원 이하 10% · 5억 원 이하 20%(누진공제 1,000만 원) · 10억 원 이하 30%(6,000만 원) · 30억 원 이하 40%(1억 6,000만 원) · 30억 원 초과 50%(4억 6,000만 원)`],
+      '과세표준은 재산가액에서 공제(일괄·배우자·증여재산공제 등)를 뺀 금액이에요. 세대생략 할증·기납부세액·감면이 있으면 달라져요.',
+      ['국세청 상속세·증여세 세율표와 같은 계산이에요. 실제 신고는 세무사와 확인해 주세요.']);
+  }
+
+  /* ④ 법정상속분(민법 제1009조): 배우자는 자녀 한 사람 몫의 1.5배 — 자녀 수·금액이 문장에 있을 때만 */
+  const HAN_N = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5 };
+  function heirCard(q, G) {
+    if (!/(법정\s*상속\s*분|상속\s*(?:비율|지분\s*비율)|상속분)/.test(q)) return null;
+    const noSp = /(배우자|어머니|엄마|아버지|아빠|남편|아내)\S{0,3}\s*(?:없|안\s*계|돌아가셨|먼저\s*돌아)/.test(q) && !/(어머니|엄마|아버지|아빠|남편|아내|배우자)\s*(?:와|과|랑|하고|,|·)\s*(?:제|저|나|자녀|아들|딸)/.test(q);
+    const sp = !noSp && (/배우자/.test(q) || /(어머니|엄마|아버지|아빠|남편|아내|모친|부친)\s*(?:와|과|랑|하고|,|·)\s*(?:제|저|나|자녀|아들|딸|우리)/.test(q) || /(?:제|저|나)\s*(?:와|랑|하고)\s*(어머니|엄마|아버지|아빠)/.test(q));
+    let k = 0; const c1 = /(?:자녀|자식|아이)\s*(\d|한|두|세|네|다섯)\s*(?:명|분)/.exec(q), c2 = /(\d|두|세|네|이|삼|사|오)\s*(?:남매|형제|자매)/.exec(q);
+    if (c1) k = +c1[1] || HAN_N[c1[1]]; else if (c2) k = +c2[1] || HAN_N[c2[1]];
+    else if (/(?:저|제가|나)\s*(?:혼자|하나|한\s*명)|외동|자녀(?:는|가)?\s*저\s*(?:하나|혼자|뿐)/.test(q) || (/(?:와|과|랑|하고)\s*(?:제|저|나)(?![가-힣])|(?:와|과|랑|하고)\s*(?:제가|저는|제\s)|(?:제|저)\s*(?:와|랑)/.test(q) && !/(형|누나|언니|오빠|동생|형제|자매|남매)/.test(q))) k = 1;
+    if (!(k >= 1 && k <= 8)) return null;
+    const den = sp ? 2 * k + 3 : k, ms = G && G.moneys ? G.moneys(q) : [], tot = ms.length ? ms.slice().sort((a, b) => b.v - a.v)[0].v : 0;
+    const nums = [];
+    if (sp) nums.push({ k: '배우자', v: `${3}/${den}`, s: tot ? `${wonX(tot * 3 / den)} (${wonX(tot)} 기준)` : '자녀 한 사람 몫의 1.5배' });
+    nums.push({ k: k > 1 ? `자녀 한 사람(${k}명)` : '자녀', v: `${sp ? 2 : 1}/${den}`, s: tot ? `${wonX(tot * (sp ? 2 : 1) / den)} (${wonX(tot)} 기준)` : sp ? '배우자 몫의 2/3' : '자녀끼리 똑같이' });
+    const head = sp ? `배우자와 자녀 ${k}명이면 법정상속분은 배우자 ${3}/${den}, 자녀 한 사람 ${2}/${den}이에요` : `자녀 ${k}명만 상속하면 한 사람 ${1}/${den}씩이에요`;
+    return { ok: true, value: { head, nums, ex: '민법 제1009조: 같은 순위 상속인끼리는 똑같이 나누고, 배우자는 직계비속(자녀)과 함께 상속하면 자녀 한 사람 몫에 5할을 더해요(1.5 : 1).', lines: ['유언이 있거나 상속인끼리 협의분할하면 실제 지분은 달라질 수 있어요.', '상속등기 지분은 법무사와 확인해 주세요.'], calc: 'math' },
+      basis: [head].concat(nums.map(n => `${n.k}: ${n.v} ${n.s}`)), asOf: '민법 제1009조(법정상속분)', src: [{ t: '국가법령정보센터 민법 제1009조', url: 'https://www.law.go.kr/법령/민법/제1009조' }] };
+  }
+
+  /* ⑤ 대출액별 매입가 상한 역산: (현금 − 따로 남길 돈 + 대출) ÷ (1 + 취득비율) */
+  function backBudgetCard(q, G) {
+    if (!/((?:매입|매수|살\s*수\s*있는|최대)\s*(?:가|가격|집값)?\s*(?:상한|한도|최대|얼마)|매입가?\s*상한|최대\s*매입가|집값\s*상한|역산)/.test(q)) return null;
+    if (!/(현금|가진\s*돈|자기\s*자금|모은\s*돈)/.test(q) || !/대출/.test(q)) return null;
+    let rate = null; const rp = /(?:취득\s*(?:비|비용|부대비용)|부대\s*비용|취득세\s*등)\D{0,12}?(\d+(?:\.\d+)?)\s*%/.exec(q) || /(\d+(?:\.\d+)?)\s*%\s*(?:로|를)?\s*(?:취득|부대)/.exec(q); const rd = /(1\.\d{1,3})\s*(?:으로|로)\s*나/.exec(q);
+    if (rp) rate = +rp[1] / 100; else if (rd) rate = +rd[1] - 1; if (rate == null || rate < 0 || rate > 0.2) return null;
+    const ms = G && G.moneys ? G.moneys(q) : [], ctx = x => q.slice(Math.max(0, (x.i || 0) - 10), (x.i || 0));
+    const cashM = ms.find(x => /(현금|가진\s*돈|자기\s*자금|모은\s*돈)\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(ctx(x))); if (!cashM) return null;
+    const di = q.indexOf('대출'), loans = [], ded = [];
+    ms.forEach(x => { if (x === cashM) return; const c = ctx(x);
+      const dw = c.search(/(수리|준비금|예비|비상금|생활비|남기|남겨|빼|제외|인테리어|이사)[^대]*$/), lw = c.lastIndexOf('대출');   // 가장 가까운 앞말이 '대출'이면 대출
+      if ((dw >= 0 && dw > lw) || (lw < 0 && /^\s*(?:은|는)?\s*(?:남기|남겨|빼|제외)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 6)))) ded.push(x);
+      else if ((x.i || 0) > di) loans.push(x); });
+    /* 대출 금액은 '대출 2억·2억4천·3억'처럼 이어 쓴 것만(뒤에 사용자가 적은 '상한 약 5억3,922만…'을 대출로 읽지 않게) */
+    for (let j = 1; j < loans.length; j++) { const a = loans[j - 1], b = loans[j], gap = q.slice((a.i || 0) + a.s.length, b.i || 0); if (!/^\s*(?:원|만\s*원)?\s*(?:[·,/]|와|과|또는|이나|및|이나\s*)\s*$/.test(gap)) { loans.length = j; break; } }
+    if (!loans.length) return null;
+    const left = cashM.v - ded.reduce((s, x) => s + x.v, 0); if (!(left > 0)) return null;
+    const rows = loans.slice(0, 4).map(l => { const p = (left + l.v) / (1 + rate); return { l: l.v, p, c: p * rate }; });
+    const dedT = ded.map(x => wonX(x.v)).join(' − ');
+    const f = `(${wonX(cashM.v)}${dedT ? ' − ' + dedT : ''} + 대출) ÷ ${fmtN(1 + rate, 4)}`;
+    return res(`대출액별 매입가 상한 — ${rows.map(r => `대출 ${wonX(r.l)}이면 약 ${wonX(r.p)}`).join(', ')}`,
+      rows.map(r => ({ k: `대출 ${wonX(r.l)}`, v: `매입가 상한 약 ${wonX(r.p)}`, s: `취득비 약 ${wonX(r.c)} 포함` })),
+      [`식: ${f}`, `남는 현금 ${wonX(left)}(따로 남길 돈을 뺀 값)`], `식: ${f}. 취득비는 매입가의 ${fmtN(rate * 100, 2)}%로 가정했어요(말씀하신 비율).`,
+      ['대출이 그 금액만큼 실제로 나오는지는 은행 심사(LTV·DSR)로 따로 확인해야 해요.']);
+  }
+
+  /* ⑥ 본전(손익분기) 매도가: (매입가 + 매입 비용 + 이자 등) ÷ (1 − 매도 수수료율) */
+  function breakEvenCard(q, G) {
+    if (!/(손익\s*분기|본전)/.test(q) || !/(매도|팔)/.test(q)) return null;
+    const rm = /매도\s*(?:중개\s*)?(?:수수료|중개보수|보수)(?:율)?\D{0,12}?(\d+(?:\.\d+)?)\s*%/.exec(q) || /(\d+(?:\.\d+)?)\s*%\D{0,6}매도/.exec(q); if (!rm) return null;
+    /* '0.4%에 부가세 별도·더해·포함한'(한 자리 요율)이면 × 1.1 · '부가세 포함 0.44%'(이미 더한 값)는 그대로 */
+    const vat = /부가세/.test(q) && /^\d+(?:\.\d)?$/.test(rm[1]) && !/부가세\s*(?:없|제외|빼)/.test(q);
+    const rate = +rm[1] / 100 * (vat ? 1.1 : 1); if (!(rate > 0 && rate < 0.1)) return null;
+    const both = /매수\s*(?:[·,/]|와|및|하고)\s*매도\s*(?:중개\s*)?(?:수수료|중개보수|보수)\s*(?:각|각각|모두|둘\s*다)/.test(q);
+    const ms = G && G.moneys ? G.moneys(q) : [], ctx = x => q.slice(Math.max(0, (x.i || 0) - 12), (x.i || 0));
+    const buy = ms.find(x => /(매입|매수|샀|살\s*때|매입가|취득가)\s*(?:가|가격|가는)?\s*(?:은|는|이|가)?\s*$/.test(ctx(x)));   // 뒤에 '매입'이 오는 금액은 아래 buy2(가장 큰 금액)로
+    const isAdd = x => /(취득세|수수료|중개보수|보수|이자|등기|법무|수리|비용)\s*(?:은|는|이|가)?\s*(?:약\s*)?$/.test(ctx(x)) && !/(대출|빌)/.test(ctx(x).slice(-6));
+    const isLoan = x => /(대출|빌|융자)\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(ctx(x));
+    const buy2 = buy || ms.filter(x => !isAdd(x) && !isLoan(x)).sort((a, b) => b.v - a.v)[0];
+    if (!buy2) return null;
+    const add = ms.filter(x => x !== buy2 && isAdd(x)).map(x => ({ v: x.v, t: wonX(x.v), k: ctx(x) }));
+    if (both && !add.some(x => /(수수료|중개보수|보수)/.test(x.k || ''))) { const bf = buy2.v * rate; add.push({ v: bf, t: `매수 수수료 ${wonX(bf)}(${wonX(buy2.v)} × ${fmtN(rate * 100, 3)}%)` }); }
+    /* 이자 금액을 따로 안 말했고 '대출 2억 연 4% 이자만 3년'이면 그 이자(원금 × 금리 × 햇수)를 넣음 */
+    const loan = ms.find(isLoan), ir = /(?:연|금리|이자율?)\s*(\d+(?:\.\d+)?)\s*%/.exec(q), yr = /(\d{1,2})\s*년/.exec(q);
+    if (loan && ir && yr && /(이자만|만기\s*일시)/.test(q) && !ms.some(x => /이자\s*(?:은|는|이|가)?\s*(?:약\s*)?$/.test(ctx(x)))) { const iv = loan.v * (+ir[1] / 100) * +yr[1]; add.push({ v: iv, t: `이자 ${wonX(iv)}(${wonX(loan.v)} × ${fmtN(+ir[1], 2)}% × ${yr[1]}년)` }); }
+    const sum = buy2.v + add.reduce((s, x) => s + x.v, 0), p = sum / (1 - rate);
+    const f = `(${[wonX(buy2.v)].concat(add.map(x => x.t)).join(' + ')}) ÷ (1 − ${fmtN(rate * 100, 3)}%${vat ? ', 부가세 10% 포함' : ''})`;
+    return res(`본전 매도가는 약 ${wonX(p)}이에요`, [{ k: '본전 매도가', v: `약 ${wonX(p)}`, s: `매도 수수료 약 ${wonX(p * rate)} 포함` }, { k: '넣은 비용 합계', v: wonX(sum), s: '매입가 + 말씀하신 비용' }],
+      [`식: ${f}`], `식: ${f}. 말씀하신 비용만 넣었어요(양도세·보유세 등 다른 비용은 빠져 있어요).`);
+  }
+  function mathCard(q, G) {
+    G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
+    for (const f of [heirCard, progTaxCard, backBudgetCard, breakEvenCard, loanPayCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
+    return null;
+  }
+
   function make(P) {
     P = P || {};
     const G = P.G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
@@ -76,6 +260,13 @@
       q = clip(q, 160);
       if (!q) return { ok: false, why: 'args' };
       const ctx = P.ctx || {}, D = P.D;
+      if (kind === 'calc' || kind === 'info' || kind === 'topic') {
+        const mc = mathCard(q, G);
+        if (mc) {   // 제도 안내(rule_info)도 함께 물었으면('세율과 일괄공제 기준') 그 카드 제목을 덧붙임
+          if (kind === 'info' && G && G.infoAnswer) { let I = null; try { I = G.infoAnswer(q, { tool: true }); } catch (e) { I = null; } if (I && I.head) { mc.value.lines = (mc.value.lines || []).concat([clip(I.head, 200)]).concat((I.nums || []).slice(0, 3).map(n => clip(`${n.k}: ${n.v}${n.s ? ` (${n.s})` : ''}`, 200))).slice(0, 6); mc.basis = mc.basis.concat([clip(I.head, 200)]).slice(0, 10); } }
+          return mc;
+        }
+      }   // 사용자가 준 숫자로 하는 계산(식·월 상환액·산출세액·법정상속분·매입가 상한·본전 매도가)
       if (kind === 'market') {
         const AM = M(P, 'AMKT', 'JDJ_AMKT', './asst-market.js'); if (!AM || !P.mkt) return { ok: false, why: 'nodata' };
         const it = AM.intent(q); if (it.other || !(it.deal || it.price || it.budget)) {
@@ -188,7 +379,7 @@
     }
     return { run, KINDS };
   }
-  const API = { make, KINDS, cardVal, won };
+  const API = { make, KINDS, cardVal, won, mathCard };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_RTOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
