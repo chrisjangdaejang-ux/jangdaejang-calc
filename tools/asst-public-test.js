@@ -21,15 +21,15 @@ check('① 다른 공개 스위치 그대로(HOME2·PAID·LEADS·COUNSEL·PROACT
 check('① LLM_PUBLIC·PUSH_OPEN·ASSISTANT_FB_TEXT=false(대표 별도 승인 전)', /\n  LLM_PUBLIC: false,/.test(cfg) && /\n  PUSH_OPEN: false,/.test(cfg) && /\n  ASSISTANT_FB_TEXT: false,/.test(cfg));
 
 /* ② */
-check('② owner-msg.json 은 미리 보기 기기만 불러옴', /var OMP = preview\(\) \? J\(SITE \+ 'assistant\/owner-msg\.json'\) : Promise\.resolve\(null\);/.test(page) && (page.match(/owner-msg\.json'/g) || []).length === 1);
-check('② 원고 표시 조건에 preview()', /OMX\.active\(cfg, TODAY, preview\(\), LSO, sent\)/.test(page));
+check('② 원고 조회: 미리 보기 또는 기존 아침 알림 동의 기기의 확인된 발송 기록만', page.includes("if (!preview() && !fromPush && !pushEntry()) return Promise.resolve([]);") && page.includes("!p.m || !PUSH.state().on") && page.includes("receiptOnly: true") && page.includes("preview() || receipt.length") && page.includes("if (!receipt.length) return;"));
+check('② v2 원고 표시 조건: 동일한 당일 발송 id·해시, v1은 미리 보기만', page.includes("OMX.active(cfg, TODAY, v2 ? OMX.sentOk(cfg, TODAY, sent) : preview(), LSO, sent)") && page.includes("if (v2 && h !== cfg.sha256) return false;"));
 check('② 미리 보기 띠는 preview() 일 때만', /if \(preview\(\)\) document\.getElementById\('pv'\)\.hidden = false;/.test(page) && !/CFG\.ASSISTANT_ENABLED !== true\) document\.getElementById\('pv'\)/.test(page));
 check('② 실제 AI 연결은 미리 보기 + server(HYLIVE) · 일반 공개 스위치(LLM_PUBLIC, 지금 false) · v101 지인 베타 링크 기기(HYBETA — 서버 BETA_OPEN·토큰 + 동의)만 · 그 밖엔 모의(서버 전송 없음)', /var HYLIVE = preview\(\) && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /var HYPUB = !preview\(\) && CFG\.LLM_PUBLIC === true && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /var HYBETA = !preview\(\) && !!betaTok\(\) && CFG\.ASSISTANT_LLM === 'server';/.test(page) && /provider: HYLIVE \|\| HYPUB \|\| HYBETA \? 'server' : 'mock'/.test(page) && /if \(!HYLIVE && !HYPUB && !HYBETA\) return Promise\.resolve\(\{ ok: false, why: 'nocode' \}\)/.test(page) && /code: HYLIVE \? st\.get\(LLM_KEY\) \|\| '' : HYBETA \? betaTok\(\) : ''/.test(page));
 check('② 한도 정직 표시: 지금은 기본 답으로 안내해요', /id="aiCap" hidden>지금은 기본 답으로 안내해요</.test(page) && /pubcap\|budget/.test(page));
 const GW = require('../assets/llm-gateway.js');
 check('② 게이트웨이: 시험 코드도 pub 도 없으면 서버 창구 안 씀(모의)', (() => { const g = GW.create({ on: true, provider: 'server', post: () => { throw new Error('no'); }, dev: 'abcdefghijkl', mockFallback: true }); return g.cfg && !g.cfg.code && !g.cfg.pub; })());
 check('② AI 시험 연결 칸(llmBox)은 HYLIVE 일 때만 보임', /if \(HYLIVE\) \{\n      aiDot\(false, '확인 중'\);\n      \$\('llmBox'\)\.hidden = false;/.test(page) && /id="llmBox" hidden/.test(page));
-check('② 시험 발송 기기 정보는 미리 보기만', /\$\('ownerTestPair'\)\.hidden = !\(id && preview\(\)\)/.test(page) && /if \(preview\(\) && s\.on\)/.test(page));
+check('② 시험 발송 기기 정보는 미리 보기만', /\$\('ownerTestPair'\)\.hidden = !\(id && preview\(\)\)/.test(page) && page.includes("return preview() ? id : '';") && page.includes("else if (preview()) TH.kvPut('otid', [id, api]);"));
 check('② 알림 문장 한 벌 pv(대표 원고 알림)는 preview() 그대로', /on \? watchAll\(\) : wl, preview\(\), \{/.test(page));
 check('② 일반 방문자 화면 문구에 "대표" 없음(미리 보기 띠·주석 제외)', (() => {
   const html = page.replace(/<!--[\s\S]*?-->/g, '').replace(/<script>[\s\S]*<\/script>/, '').replace(/<div id="pv"[^]*?<\/div>/, '').replace(/<style>[\s\S]*?<\/style>/, '');
