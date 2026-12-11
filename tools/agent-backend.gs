@@ -6,7 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v110 변경 요약 한 줄(engine #313 AI 비서 집중 개선 12/12 실제 AI 시험 48882063348·48882089371): 내 비서 지시문 LLM_SYS 규칙 29~31 추가 — ㉙ 사용자가 준 숫자로 하는 계산(부족액·수익률·평↔㎡·월세 전환·기간)은 calc_card 에 식으로 넣고 '확인하지 못했어요'로 미루지 않기 ㉚ '기억하고 있어요' 되풀이 금지 ㉛ 구 전체 집계를 동 숫자처럼 쓰지 않기·없는 거래 예시 금지. 비용·모델·도구·개인정보 변화 없음(지시문만). 되돌리기: v109.
+ * v110 변경 요약 한 줄(engine #313 AI 비서 집중 개선 12/12 실제 AI 시험 48882063348·48882089371): 대표 등록 기기(시험 알림 기기 PUSH_TEST_DEVICE_ID)는 시험 코드 없이 실제 AI(대표 몫·같은 예산) + 내 비서 지시문 LLM_SYS 규칙 29~31 추가 — ㉙ 사용자가 준 숫자로 하는 계산(부족액·수익률·평↔㎡·월세 전환·기간)은 calc_card 에 식으로 넣고 '확인하지 못했어요'로 미루지 않기 ㉚ '기억하고 있어요' 되풀이 금지 ㉛ 구 전체 집계를 동 숫자처럼 쓰지 않기·없는 거래 예시 금지. 비용·모델·도구·개인정보 변화 없음(지시문만). 되돌리기: v109.
  * v109 변경 요약 한 줄(대표 2026-12-12 금융상품한눈에 인증키 등록 · 07:02 '우리 저장 자료로만 답'): 내 비서 지시문 LLM_SYS 규칙 24에 주담대·전세대출 은행 공시 금리(금융감독원 금융상품한눈에 — 집예보가 하루 한 번 받아 저장한 data/fss_loans.json, 답할 때 바깥 호출 없음)를 news_rates 로, 규칙 28(공시 기준일·출처 그대로·확정 제안 아님·신용·조건에 따라 달라짐·특정 은행·상품 권유 금지·자료 없으면 '아직 금리 자료를 받기 전이에요') 추가. 비용·도구 수·권한 변화 없음.
  * v108 변경 요약 한 줄(대표 2026-12-12 06:17 '하루 한도 없이' · 06:20 '빠르고 정확하게 할 수 있다면 예산을 더 늘려도 좋다'): 대표·시험 AI 월 예산 기본값 LLM_BUDGET0 15만 → 50만 원, 하루 한도(LLM_DAY0·시험 AI_TEST_DAY0)는 월 예산과 같게(사실상 하루 한도 없음) — 70%·80%·90% 알림·지인 베타 비상 상한 5만 원은 그대로, 실제 상한은 OpenAI 키 월 한도(대표 설정)도 함께 적용. 스크립트 속성에 값이 있으면 그 값이 우선. 되돌리기: v107.
  * v107 변경 요약 한 줄: main v106(#132 원고 복구, ChatGPT)과 v104(대표 2026-12-10 22:16 승인 대표·시험 AI 예산 기본값 15만 원)를 합친 버전. 새 기능 없음.
@@ -14441,6 +14441,10 @@ function llmGate(b, A) {
   if (A.btok.length >= 16 && cd.length >= 16 && safeEq(cd, A.btok)) { if (!A.beta) return llmFail('code', { beta: 'off' }); b._who = 'beta'; betaSeen(A, dev); return null; }
   /* v98: 시험 코드가 없거나 다르면 — 일반 공개(LLM_PUBLIC=1)일 때만 일반 방문자 한도로 받음 */
   if (A.pub && !(A.code.length >= 6 && safeEq(String(b.code || '').trim(), A.code))) { b._pub = true; b._who = 'pub'; return null; }
+  /* v110 대표 기기(대표 12/12 08:0x '내 휴대폰도 실제 AI'): 시험 코드를 넣지 않아도, 대표가 등록한 시험 알림 기기(스크립트 속성 PUSH_TEST_DEVICE_ID — 32자, 화면에 키·코드 없음)면 대표 몫으로.
+     기기 번호는 알림을 켠 미리 보기 기기만 갖고 있고, 대표·시험 예산(llmReserve)·하루 한도는 그대로 */
+  const oid = String(b.oid || '');
+  if (!cd && /^[a-f0-9]{32}$/.test(oid)) { const P0 = PropertiesService.getScriptProperties(), tid = String(P0.getProperty('PUSH_TEST_DEVICE_ID') || ''); if (P0.getProperty('PUSH_TEST_ENABLED') === '1' && tid.length === 32 && safeEq(oid, tid)) { b._who = 'owner'; return null; } }
   if (A.code.length < 6) return llmFail('nocode');                 // 대표가 아직 시험 코드를 안 정함 → 화면은 모의 응답
   const C = CacheService.getScriptCache(), wk = 'llmw' + hashOf('llmw|' + dev).slice(1, 25), wn = Number(C.get(wk) || 0);
   if (wn >= 20) return llmFail('code');                            // 틀린 코드 20번이면 6시간 막음

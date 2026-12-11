@@ -42,7 +42,16 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   r = chat(S, TT); check('시험 토큰 → 실제 AI(대표 코드와 별개)', r.ok === true && r.live === true, r);
   let U = JSON.parse(S.props.LLM_USE); check('사용량 who.test 에 횟수·비용', U.who.test && U.who.test.n === 1 && U.who.test.won > 0 && !U.who.owner, U.who);
   r = chat(S, OC); U = JSON.parse(S.props.LLM_USE); check('대표 코드는 who.owner', r.ok && U.who.owner.n === 1, U.who);
-  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v110' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 1, r);
+  /* v110 대표 기기(시험 코드 없이 등록 시험 알림 기기 번호 oid) */
+  { const OID = 'a'.repeat(32), chatO = (o, c) => S.post({ action: 'llm', kind: 'chat', dev, code: c || '', oid: o, tier: 'luna', round: 1, tools: [], start: { text: '은마 시세', turns: [], today: '2026-12-10' } });
+    let x = chatO(OID); check('대표 기기: 시험 알림 꺼져 있으면 oid 로 통과 안 함', x.ok === false, x);
+    S.props.PUSH_TEST_ENABLED = '1'; S.props.PUSH_TEST_DEVICE_ID = OID;
+    x = chatO('b'.repeat(32)); check('대표 기기: 다른 기기 번호는 거절', x.ok === false, x);
+    x = chatO('A'.repeat(32)); check('대표 기기: 형식이 다르면 거절', x.ok === false, x);
+    const n0 = (JSON.parse(S.props.LLM_USE).who.owner || {}).n || 0; x = chatO(OID); check('대표 기기: 등록 기기 번호면 실제 AI(대표 몫)', x.ok === true && x.live === true && JSON.parse(S.props.LLM_USE).who.owner.n === n0 + 1, x);
+    x = chatO(OID, 'wrong-code'); check('대표 기기: 틀린 코드를 함께 보내면 코드 규칙대로 거절', x.ok === false, x);
+    delete S.props.PUSH_TEST_ENABLED; delete S.props.PUSH_TEST_DEVICE_ID; }
+  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v110' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 2, r);
   check('aiUsage: 대화 글·토큰 없음', !/은마|tt x|xxxxxxxx/.test(JSON.stringify(r)));
   r = S.post({ action: 'aiUsage', code: OC }); check('aiUsage: 대표 코드로는 안 줌(시험 토큰만)', r.ok === false);
   r = S.post({ action: 'llmEval', code: TT, rep: { set: 'ai-fields-v1', sum: { n: 10, ok: 9, rate: 90 }, tools: { calc_card: 3 }, why: { '숫자 근거 없음': 1 } } });
