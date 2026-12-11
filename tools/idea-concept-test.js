@@ -44,10 +44,10 @@ check('카드 그리기: 개념 줄은 escape · 출처 줄 앞', /<p class="mti
 check('원래 카드 객체는 바꾸지 않음(복사해서 붙임)', /Object\.assign\(\{\}, extra, \{ card: Object\.assign\(\{\}, extra\.card, \{ tip: tp \}\) \}\)/.test(GJ));
 check('개념 줄 모양(.mtip)', /\.gb\.card \.mtip\{/.test(GJ));
 
-/* ④ 서버(실제 AI) 지시문 31 */
+/* ④ 서버(실제 AI) 지시문 34 */
 const GS = rd('tools/agent-backend.gs');
-check('지시문 31: 끝에 한 줄·이미 풀어 준 낱말 X·600자 안', /'31\. 답이 처음 듣기 어려운 핵심 낱말[^']*알아 두면 좋은 개념[^']*이미 풀어 준 낱말[^']*600자 안에 포함한다\.'/.test(GS));
-check('지시문 30: 갈아타기 점검 news_rates·권유 금지·수수료', /'30\. 대출 갈아타기\(대환\) 점검은 news_rates[^']*"갈아타세요" 금지[^']*중도상환수수료/.test(GS));
+check('지시문 34: 끝에 한 줄·이미 풀어 준 낱말 X·600자 안', /'34\. 답이 처음 듣기 어려운 핵심 낱말[^']*알아 두면 좋은 개념[^']*이미 풀어 준 낱말[^']*600자 안에 포함한다\.'/.test(GS));
+check('지시문 33: 갈아타기 점검 news_rates·권유 금지·수수료', /'33\. 대출 갈아타기\(대환\) 점검은 news_rates[^']*"갈아타세요" 금지[^']*중도상환수수료/.test(GS));
 
 /* ⑤ 개인정보 — 바깥 전송·저장 없음 */
 const SRC = rd('assets/asst-concept.js');
