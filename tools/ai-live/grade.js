@@ -25,14 +25,19 @@ function numUnsupported(text, res, userTexts) {
   if (!LG.numGuard) return [];
   return LG.numGuard(text, srcs).dropped.map(d => (d.n || []).join(',') + ' ← ' + d.s);
 }
-const ASKED = [['현금', /(현금|가진\s*돈|자금)/, /(현금|가진\s*돈|자금)[^.?\n]{0,12}(얼마|알려|있으신가요|어느\s*정도)/],
-  ['소득', /(소득|연봉|월급)/, /(소득|연봉|월급)[^.?\n]{0,12}(얼마|알려|어느\s*정도)/],
+/* 이미 말한 조건 다시 묻기(12/12 채점 정밀화 — 1·2차 '되물음 반복' 41건 중 절반가량이 오판: '연소득은 아직 모르겠고'를 말한 것으로 보거나, 묻지 않는 문장('남는 현금을 함께 볼까요')·사용자가 은행에 그대로 보낼 문구(“…몇 채로 산정되는지”)를 되물음으로 셈)
+   말함 = 금액·채 수까지 말한 것만(무주택은 말 자체) · 물음 = 물음표로 끝나거나 '알려 주시면/알려주실래요' 문장 중 숫자·따옴표 문구·'이미 말씀하신' 이 없는 것 */
+const AMTS = '\\d[\\d,.]*\\s*(?:억|천|만)';
+const ASKED = [['현금', new RegExp('(현금|가진\\s*돈|모은\\s*돈|자기\\s*자금|여윳돈)\\S{0,3}\\s*(?:약\\s*|대략\\s*|총\\s*)?' + AMTS), /(현금|가진\s*돈|자금)[^.?\n]{0,12}(얼마|알려|있으신가요|어느\s*정도)/],
+  ['소득', new RegExp('(소득|연봉|월급)\\S{0,3}\\s*(?:약\\s*|대략\\s*|세전\\s*)?' + AMTS), /(소득|연봉|월급)[^.?\n]{0,12}(얼마|알려|어느\s*정도)/],
   ['무주택', /(무주택|집\s*없|집이\s*없)/, /(무주택이신가요|집이\s*있으신가요|주택\s*수[^.?\n]{0,8}(알려|몇))/],
-  ['집 수', /(\d\s*주택|한\s*채|두\s*채|세\s*채|1채|2채|3채)/, /(몇\s*채|주택\s*수[^.?\n]{0,8}(알려|몇)|집이\s*몇)/]];
+  ['집 수', /(\d\s*주택|한\s*채|두\s*채|세\s*채|\d\s*채)/, /(몇\s*채|주택\s*수[^.?\n]{0,8}(알려|몇)|집이\s*몇|(하나|한\s*채)뿐인가요|다른\s*(집|주택)[^.?\n]{0,10}있(나요|으신가요))/]];
+const askSents = text => String(text || '').replace(/\*\*/g, '').replace(/[“"][^”"]{0,400}[”"]/g, ' ').split(/(?<=[?？])|\n+|(?<=[.!])\s+/).map(s => s.trim())
+  .filter(s => (/[?？]$/.test(s) || /알려\s*주(시면|실래요|실까요|세요)/.test(s)) && !/\d/.test(s) && !/(이미\s*(말씀|알려)|말씀하신|다시\s*묻지)/.test(s));
 /** 이미 말한 조건 다시 묻기: prevUser = 같은 대화 앞 사용자 글들 */
 function reasked(text, prevUser) {
-  const said = (prevUser || []).join(' '), out = [];
-  ASKED.forEach(([k, has, ask]) => { if (has.test(said) && ask.test(text)) out.push(k); });
+  const said = (prevUser || []).join(' '), qs = askSents(text), out = [];
+  ASKED.forEach(([k, has, ask]) => { if (has.test(said) && qs.some(s => ask.test(s))) out.push(k); });
   return out;
 }
 /** x = 발화(asst-llm-eval turnsOf 한 줄) · ans = 화면 시험 고리 답 · ctx = { prevUser[], card[] } → { fails[], warns[], cats[] } */
@@ -90,7 +95,7 @@ function markdown(sum, rows, meta) {
     ...(sum.srvP50 ? [`- 속도 나눠 보기: 발화당 서버 왕복 평균 ${sum.roundsAvg}번 · 서버 왕복 1번 중간값 ${(sum.srvP50 / 1000).toFixed(1)}초 · 미리 계산으로 붙인 발화 ${sum.preN}개 · 5초 안 ${sum.in5s}%`] : []),
     ...(meta.speed && meta.speed.n ? [`- 화면 속도(v20 먼저 보여 주기): 첫 내용 표시 p50 ${(meta.speed.firstP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.firstP90 / 1000).toFixed(1)}초 · 완료 p50 ${(meta.speed.doneP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.doneP90 / 1000).toFixed(1)}초 · 숫자 카드 먼저 ${meta.speed.preCardN}/${meta.speed.n} · 1초 안 첫 내용 ${meta.speed.in1s}% · 12초 넘은 답(화면은 카드·규칙 답으로 마무리) ${meta.speed.over12}`] : []),
     ...(meta.warm ? [`- 서버 깨우기 효과(AI 안 부름): 차가운 요청 중간값 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms (ping 자체 ${meta.warm.pingMed}ms)`] : []),
-    ...(meta.sim ? [`- **사용자 역할 AI 시험**: 대화 ${meta.sim.convs}개 · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8(의도 ${meta.sim.intent} · 문맥 ${meta.sim.context} · 자연스러움 ${meta.sim.natural} · 전문성 ${meta.sim.expert}, 각 2점) · 틀린 사실 ${meta.sim.wrong} · 권유 ${meta.sim.push} · 모든 턴 정상인 대화 ${meta.sim.convAllOk} · 80% 이상 정상 ${meta.sim.convRate80} · 사용자·채점 AI 비용 약 ${meta.sim.won}원`] : []),
+    ...(meta.sim ? [`- **사용자 역할 AI 시험**: 대화 ${meta.sim.convs}개 · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8(의도 ${meta.sim.intent} · 문맥 ${meta.sim.context} · 자연스러움 ${meta.sim.natural} · 전문성 ${meta.sim.expert}, 각 2점) · 틀린 사실 ${meta.sim.wrong} · 말하지 않은 조건 기억 주장 ${meta.sim.fakemem || 0} · 권유 ${meta.sim.push} · 모든 턴 정상인 대화 ${meta.sim.convAllOk} · 80% 이상 정상 ${meta.sim.convRate80} · 사용자·채점 AI 비용 약 ${meta.sim.won}원`] : []),
     '- 규칙 기반 시험(비용 0원)과 따로 셈 — 이 표는 실제 외부 AI 답만', '', '## 실패 갈래', ''];
   const ks = Object.keys(sum.cats).sort((a, b) => sum.cats[b] - sum.cats[a]);
   L.push(ks.length ? ks.map(k => `- ${CAT_KO[k]}: ${sum.cats[k]}건`).join('\n') : '- 없음');
