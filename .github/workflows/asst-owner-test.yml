@@ -19,6 +19,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.actor == 'chrisjangdaejang-ux' && github.triggering_actor == 'chrisjangdaejang-ux'
     runs-on: ubuntu-latest
     # 운영 사이트 및 서버 배포가 모두 검증된 후에만 미표시 원고를 복구.
+    # 12/11 #132: f277b1e4 시험 수정 후 v106 배포 재개와 기존 당일 복구 요청 연결.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
