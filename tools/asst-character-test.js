@@ -105,7 +105,7 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
     check(tag + '작은 비서가 입력칸·보내기와 겹치지 않음', L.d && L.i && L.d.right <= L.i.left + 1 && L.i.right <= L.s.left + 1, [L.d, L.i, L.s]);
     check(tag + '입력칸 너비 충분(휴대폰 200px 이상)', L.i && L.i.width >= 200, L.i && L.i.width);
     check(tag + '가로 넘침 없음', L.sw <= L.iw + 1, [L.sw, L.iw]);
-    check(tag + '첫 화면(대화 없음) 큰 비서 84~104px', L.h && L.h.width >= 84 && L.h.width <= 104, L.h);
+    check(tag + '첫 화면(대화 없음) 큰 비서 84~120px(첫 방문은 조금 크게 — assets/bot3d-mount.js b3-first 96·120px)', L.h && L.h.width >= 84 && L.h.width <= 120, L.h);
     check(tag + '오류 없음', !errs.length, errs);
     await p.screenshot({ path: path.join(shots, V.o.viewport.width + '-first.png') });
     /* 자료를 못 불러온 첫 화면이면 확인 필요 → 6초 뒤 평상시 */
