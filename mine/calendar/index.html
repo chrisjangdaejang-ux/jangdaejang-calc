@@ -348,7 +348,7 @@ function drawHomes(){
   }
   if (!loggedIn()) {
     el.innerHTML = `<p class="msg" style="margin:0 0 10px;color:var(--sub)">등록한 집 ${list.length}곳: ${list.map(h => esc(h.apt)).join(', ')}</p>` +
-      (AU && AU.gate ? AU.gate('카카오 간편 로그인하면 집마다 자가·전세·월세와 날짜를 넣고, 내 계정에 저장해 다른 기기에서도 볼 수 있어요.', '카카오 간편 로그인하고 날짜 넣기', 'calendar') : '<p class="msg">로그인 기능을 준비하고 있어요.</p>');
+      (AU && AU.gate ? AU.gate('카카오 간편 로그인하면 집마다 자가·전세·월세와 날짜를 넣고, 내 계정에 저장해 다른 기기에서도 볼 수 있어요.', '카카오 간편 로그인하고 날짜 넣기', 'join_tax_cal') : '<p class="msg">로그인 기능을 준비하고 있어요.</p>');
     return;
   }
   const n = CAL.n;
