@@ -254,8 +254,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=18', 'assets/asst-market.js?v=9', 'assets/home-query.js?v=4', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=18': 'JDJ_ATOPIC', 'assets/asst-market.js?v=9': 'JDJ_AMKT', 'assets/home-query.js?v=4': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=18', 'assets/asst-market.js?v=9', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=18': 'JDJ_ATOPIC', 'assets/asst-market.js?v=9': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -287,7 +287,7 @@
   }
   /* 조건으로 집 찾기(assets/home-query.js) — 법정동 사전(assets/bjd.json)을 한 번 받아 두면 다른 상담의 지역 읽기(guide-core extract)도 동 이름을 알아들어요 */
   async function hqReady() {
-    if (!root.JDJ_HQ) await script('assets/home-query.js?v=4');
+    if (!root.JDJ_HQ) await script('assets/home-query.js?v=5');
     const H = root.JDJ_HQ; if (!H) return null;
     if (!H.DICT) { try { H.setDict(await getJ('bjd', BASE + 'assets/bjd.json?v=1')); } catch (e) { return null; } }
     return H;
@@ -526,7 +526,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=4'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=5'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;

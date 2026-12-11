@@ -546,26 +546,33 @@
     }
     return out;
   }
+  const AMT = '\\d[\\d,.]*\\s*(?:억(?:\\s*\\d[\\d,]*\\s*(?:천\\s*만?|만))?|천\\s*만|천|만)\\s*원?';
   const KNOWN = [
-    [/(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|천|만)\s*원?)/, '현금'],
-    [/(연봉|연\s*소득|소득|월급)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|천|만)\s*원?)/, '소득'],
-    [/(남은\s*대출|대출\s*잔액|대출)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|천|만)\s*원?)/, '대출'],
-    [/(전세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)\s*원?)/, '전세'],
-    [/(월세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)?\s*원?(?:에\s*\d[\d,]*\s*(?:만\s*원?)?)?)/, '월세'],
-    [/(보증금)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?|천\s*만|만)\s*원?)/, '보증금'],
+    [/(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '현금'],
+    [/(연봉|연\s*소득|소득|월급)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '소득'],
+    [/(남은\s*대출|대출\s*잔액|대출)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '대출'],
+    [/(전세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '전세'],
+    [/(월세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|만)?\s*원?(?:에\s*\d[\d,]*\s*(?:만\s*원?)?)?)/, '월세'],
+    [/(보증금)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '보증금'],
     [/(공실)\s*((?:\d+|한|두|세|네|다섯|여섯)\s*(?:달|개월))/, '공실']];
   function knownGot(t, info) {
     const users = (info && Array.isArray(info.users) && info.users.length ? info.users.map(String) : ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat([String(t || '')]);   // info.users: 대화 전체 사용자 말(화면 guide.js usersOf)
     const got = {};
-    users.forEach(u => {
+    users.forEach(u0 => {
+      /* 정정 '현금 9억 아니고 7억이에요'·'연봉 5천 말고 6천' → 뒤 금액(12/10 실제 AI 시험: 앞 금액 9억을 기억해 정정 전 값으로 다시 계산) */
+      const u = String(u0).replace(new RegExp(AMT + '\\s*(?:이|가)?\\s*(?:아니(?:고|라|구|구요|에요)|말고|가\\s*아니라)\\s*,?\\s*', 'g'), '');
       KNOWN.forEach(([re, k]) => { const m = re.exec(u); if (m) got[k] = String(m[2]).replace(/\s+/g, ' ').trim(); });
-      const hh = /(한|두|세|네|\d)\s*채\s*(?:중|가|를|있|가지|보유|다)/.exec(u) || /(\d)\s*주택/.exec(u);   // '두 채 중'·'2주택' — '한 채는 임대 중'은 집 수가 아님
+      /* '5억 아파트 1주택 취득세 얼마야?'처럼 세금 예시 질문의 '1주택'은 내 집 수가 아님(무주택이라고 한 사람이 '1주택(팔 예정)'으로 계산되던 것) */
+      const taxEx = /(취득세|양도세|종부세|보유세|비과세|중과)/.test(u) && !/(저는|제가|저희|우리|보유\s*중|갖고|가지고|있어요|있는데|있고)/.test(u);
+      const hh = /(한|두|세|네|\d)\s*채\s*(?:중|가|를|있|가지|보유|다)/.exec(u) || (taxEx ? null : /(\d)\s*주택/.exec(u));   // '두 채 중'·'2주택' — '한 채는 임대 중'은 집 수가 아님
       if (hh) { const n = /\d/.test(hh[1]) ? +hh[1] : { 한: 1, 두: 2, 세: 3, 네: 4 }[hh[1]]; if (!got['집 수'] || n > parseInt(got['집 수'], 10)) got['집 수'] = n + '채'; }
       if (/(무주택|집\s*없|집이\s*없)/.test(u)) got['무주택'] = '예';
       if (/(한\s*채|1\s*채|하나)\S{0,3}\s*(는|은)?\s*(임대|세\s*줬|세를\s*줬|세입자)/.test(u) || /임대\s*중/.test(u)) got['임대'] = /(한\s*채|1\s*채|하나)/.test(u) ? '1채 임대 중' : '임대 중';
     });
     return got;
   }
+  /** 이번 말이 주택이 아닌 부동산(상가·건물·오피스텔·토지) 이야기인가 — '무주택'의 '주택'은 빼고 봄 */
+  function nonRes(t) { const x = String(t || '').replace(/무주택\S*/g, ''); return /(상가|건물|빌딩|근생|근린생활|오피스텔|공장|창고|사무실|지식산업센터|토지|땅|임야|농지|나대지)/.test(x) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(x); }
   function knownOf(t, info) {
     const got = knownGot(t, info);
     const ks = Object.keys(got);
@@ -613,6 +620,8 @@
       /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
       if (name === 'acq_tax' && g.args && g.args.over85 === 'y' && !/(8[6-9]|9\d|1\d\d|2\d\d)\s*(㎡|m2|제곱|평형)|([3-9]\d)\s*평|대형|85\s*(㎡)?\s*(초과|넘)/.test(texts.join(' '))) { const a2 = Object.assign({}, g.args); delete a2.over85; g.args = a2; }
       if ((name === 'calc_card' || name === 'consult_topic') && g.args && g.args.q) g.args = Object.assign({}, g.args, { q: addKnown(g.args.q, t, info) });
+      /* 상가·건물·오피스텔·토지 취득세를 주택 세율 도구(acq_tax)로 부르면 1~3%로 틀림 → 주택 아님 4.6% 안내(rule_info)로(부동산 종류×세금 조합 점검 12/11 — '상가 5억 취득세'가 550만 원으로 나옴) */
+      if (name === 'acq_tax' && nonRes(t)) { const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: /취득세/.test(t) ? t : t + ' 취득세' } }, E); if (rr && rr.ok) { prior.push({ tool: 'rule_info', r: rr }); return rr; } }
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
       const ACD = root.JDJ_ACARD || (typeof require === 'function' ? require('./asst-card.js') : null);
       if (name === 'danji_find' && CF && res && !res.ok && res.why === 'many' && res.value && ACD) {
@@ -843,7 +852,7 @@
     + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, addKnown, botAsked, preCard, PRE_TAG };
+  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, nonRes, addKnown, botAsked, preCard, PRE_TAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -132,7 +132,7 @@
 
   /* 취득세: tax-engine acqTax 그대로 */
   /* temp: 일시적 2주택(예전 집을 기한 안에 팔 예정 — 1주택 세율) · first: 생애최초(본인·배우자 집 가진 적 없음 — 12억 이하 200만 원 한도 감면). 300문항 채점 12/5: 두 경우를 넣을 칸이 없어 8%·감면 없음으로 계산하던 것 */
-  TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면).',
+  TOOLS.acq_tax = { t: '취득세', d: '주택(아파트·빌라·단독·다가구) 전용 — 상가·건물·오피스텔·토지는 rule_info(4.6%). 이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면).',
     args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
       const adj = a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', E.today, { code: a.code }) === true : false;

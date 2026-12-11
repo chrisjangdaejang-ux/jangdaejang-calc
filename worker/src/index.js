@@ -13,7 +13,7 @@ import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
 
 const S0 = makeEnv({ props: {}, dirty: new Set(), cache: new Map(), alerts: [], salt: '' });   // 순수 함수만 씀(지시문·가리기·요청 본문·응답 읽기)
-const WK_VERSION = 'wk1';
+const WK_VERSION = 'wk2';
 const FIRST_BYTE_MS = 20000, TOTAL_MS = 60000;
 const enc = new TextEncoder();
 
@@ -56,9 +56,11 @@ async function gate(env, ctx, L, b, o, ip) {
   if (g.unknown) {
     const t = await L.tryVerify({ ip: ip });
     if (!t.ok) return { why: 'code' };
-    const v = await gasVerify(env, String(b.code || '').trim(), String(b.dev || ''));
+    /* 확인·기억은 ctx.waitUntil 안에서 끝까지 — 화면이 기다리다 끊어도(첫 응답 시간 제한) 결과를 기억해 다음 요청은 바로 새 서버로(12/11: 끊기면 기억이 안 남아 매번 처음 보는 코드 → 매번 구글 서버로 전환) */
+    const vp = gasVerify(env, String(b.code || '').trim(), String(b.dev || '')).then(async v => { if (v) await L.learn(Object.assign({ ch: o.ch }, v)); return v; }).catch(() => null);
+    ctx.waitUntil(vp);
+    const v = await vp;
     if (!v) return { why: 'fail' };   // 구글 서버에 묻지 못함 → 화면이 구글 서버 경로로 다시 시도
-    await L.learn(Object.assign({ ch: o.ch }, v));
     if (v.neg) return { why: 'code' };
     g = await L.gate(o);
   } else if (g.stale) {

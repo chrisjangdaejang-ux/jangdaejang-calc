@@ -154,7 +154,10 @@
       if (kind === 'calc') {
         if (!G || !D || !P.calcEnv) return { ok: false, why: 'nodata' };
         /* 주택 계산기가 맞지 않는 질문은 계산기 몫이 아님(실제 AI 대량 시험 12/10): 땅·농지·임야 양도세(주택 수를 되물음 — M2329) · 청약 계약금·중도금·전매·일정(가점 생년월일을 되물음 — M1225) */
-        if (/(토지|땅|임야|농지|대지|나대지)/.test(q) && !/(아파트|주택|빌라|오피스텔|집)/.test(q.replace(/집\s*사보는|처음\s*집/g, ''))) return nomatch();
+        const qh = q.replace(/집\s*사보는|처음\s*집|무주택\S*/g, '');   // '무주택'(이미 말한 조건이 붙은 질문)의 '주택'은 집 종류가 아님
+        if (/(토지|땅|임야|농지|대지|나대지)/.test(q) && !/(아파트|주택|빌라|오피스텔|집)/.test(qh)) return nomatch();
+        /* 상가·건물·오피스텔 취득세는 주택 계산기(1~3%) 몫이 아님 → 안내(rule_info 4.6%)로(부동산 종류×세금 조합 점검 12/11) */
+        if (/취득세/.test(q) && /(상가|건물|빌딩|근생|근린생활|오피스텔|공장|창고|사무실|지식산업센터)/.test(q) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(qh)) return nomatch();
         if (/(청약|분양|당첨)/.test(q) && /(계약금|중도금|잔금|전매|일정|공고|발표)/.test(q) && !/(가점|점수|몇\s*점)/.test(q)) return nomatch();
         const st = G.chatStart(q, D, ctx, { m: {}, from: {} }); if (!st.id) return nomatch();
         const sc = D.sc.find(x => x.id === st.id); if (!sc) return nomatch();

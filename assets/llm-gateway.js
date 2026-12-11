@@ -224,7 +224,10 @@
   const nrm = x => String(Math.round(+x * 100) / 100);
   function allowSet(sources) {
     const A = new Set(), add = x => { if (isFinite(+x)) A.add(nrm(x)); };
-    (sources || []).forEach(src => numsOf(typeof src === 'string' ? src : JSON.stringify(src)).forEach(t => {
+    /* 날짜 '2026.02.12'·'202602'(도구 결과 모양)는 연·월·일로 나눠 넣음 — 소수로 읽으면 '2월'의 2가 근거 없는 숫자로 빠져 '최고가 2026년 2월 12일 …' 문장이 통째로 지워지던 것(12/10 실제 AI 시험 '대상 전환 실패'·숫자) */
+    const dates = s => s.replace(/\b((?:19|20)\d\d)[.\-/]([01]?\d)(?:[.\-/]([0-3]?\d))?\b/g, (m, y, mo, d) => ` ${y} ${+mo}${d ? ' ' + (+d) : ''} `)
+      .replace(/"((?:19|20)\d\d)(0[1-9]|1[0-2])([0-3]\d)?"/g, (m, y, mo, d) => `"${m.slice(1, -1)}" ${y} ${+mo}${d ? ' ' + (+d) : ''}`);
+    (sources || []).forEach(src => numsOf(dates(typeof src === 'string' ? src : JSON.stringify(src))).forEach(t => {
       const x = +t; add(x); add(Math.round(x));
       if (Number.isInteger(x) && x >= 10000) { add(Math.floor(x / 10000)); add(x % 10000); add(Math.round(x / 1000) / 10); add(Math.round(x / 100) / 100); }   // 만 원 → 억
       if (Number.isInteger(x) && x >= 1e5) { const m = Math.round(x / 1e4); add(m); add(Math.floor(m / 1e4)); add(m % 1e4); add(Math.round(m / 1000) / 10); }   // 원 → 만 원 → 억
