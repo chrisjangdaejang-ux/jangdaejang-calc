@@ -30,19 +30,19 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
 (async () => {
   /* ---------- ① 서버: ping·시험 토큰 ---------- */
   const gs = read('tools/agent-backend.gs');
-  check('서버: SERVER_VERSION v109 · v109·v108·v107·v106·v104·v103·v102 요약', /const SERVER_VERSION = 'v109';/.test(gs) && gs.indexOf('v109 변경 요약') > 0 && gs.indexOf('v108 변경 요약') > 0 && gs.indexOf('v108 변경 요약') < gs.indexOf('v107 변경 요약') && gs.indexOf('v107 변경 요약') > 0 && gs.indexOf('v107 변경 요약') < gs.indexOf('v106 변경 요약') && gs.indexOf('v106 변경 요약') < gs.indexOf('v104 변경 요약') && gs.indexOf('v104 변경 요약') < gs.indexOf('v103 변경 요약') && gs.indexOf('v103 변경 요약') < gs.indexOf('v102 변경 요약') && gs.indexOf('v102 변경 요약') < gs.indexOf('v101 변경 요약') && gs.indexOf('v101 변경 요약') < gs.indexOf('v100 변경 요약'));
+  check('서버: SERVER_VERSION v110 · v110·v109·v108·v107·v106·v104·v103·v102 요약', /const SERVER_VERSION = 'v110';/.test(gs) && gs.indexOf('v110 변경 요약') > 0 && gs.indexOf('v110 변경 요약') < gs.indexOf('v109 변경 요약') && gs.indexOf('v109 변경 요약') > 0 && gs.indexOf('v108 변경 요약') > 0 && gs.indexOf('v108 변경 요약') < gs.indexOf('v107 변경 요약') && gs.indexOf('v107 변경 요약') > 0 && gs.indexOf('v107 변경 요약') < gs.indexOf('v106 변경 요약') && gs.indexOf('v106 변경 요약') < gs.indexOf('v104 변경 요약') && gs.indexOf('v104 변경 요약') < gs.indexOf('v103 변경 요약') && gs.indexOf('v103 변경 요약') < gs.indexOf('v102 변경 요약') && gs.indexOf('v102 변경 요약') < gs.indexOf('v101 변경 요약') && gs.indexOf('v101 변경 요약') < gs.indexOf('v100 변경 요약'));
   check('서버: 비밀값 기본값 없음(시험 토큰·베타 토큰은 스크립트 속성에서만)', !/AI_TEST_TOKEN\s*=\s*'[^']/.test(gs) && !/BETA_LINK_TOKEN\s*=\s*'[^']/.test(gs) && /const LLM_OPEN = false;/.test(gs));
   const dupFn = (gs.match(/^function [A-Za-z0-9_]+\(/gm) || []).filter((f, i, a) => a.indexOf(f) !== i);
   check('서버: 같은 이름 함수 없음(뒤 것이 앞 것을 덮지 않게)', !dupFn.length, dupFn);
   const S = mk('2026-12-10T10:00:00+09:00');
-  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v109' && Object.keys(JSON.parse(ping.s)).length === 2);
+  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v110' && Object.keys(JSON.parse(ping.s)).length === 2);
   S.props.OPENAI_API_KEY = 'k-not-real'; S.props.LLM_TEST_CODE = OC;
   let r = chat(S, TT); check('시험 토큰 없으면(속성 없음) 대표 코드로 보고 거절', r.ok === false && r.why === 'code', r);
   S.props.AI_TEST_TOKEN = TT;
   r = chat(S, TT); check('시험 토큰 → 실제 AI(대표 코드와 별개)', r.ok === true && r.live === true, r);
   let U = JSON.parse(S.props.LLM_USE); check('사용량 who.test 에 횟수·비용', U.who.test && U.who.test.n === 1 && U.who.test.won > 0 && !U.who.owner, U.who);
   r = chat(S, OC); U = JSON.parse(S.props.LLM_USE); check('대표 코드는 who.owner', r.ok && U.who.owner.n === 1, U.who);
-  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v109' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 1, r);
+  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v110' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 1, r);
   check('aiUsage: 대화 글·토큰 없음', !/은마|tt x|xxxxxxxx/.test(JSON.stringify(r)));
   r = S.post({ action: 'aiUsage', code: OC }); check('aiUsage: 대표 코드로는 안 줌(시험 토큰만)', r.ok === false);
   r = S.post({ action: 'llmEval', code: TT, rep: { set: 'ai-fields-v1', sum: { n: 10, ok: 9, rate: 90 }, tools: { calc_card: 3 }, why: { '숫자 근거 없음': 1 } } });
@@ -190,7 +190,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('자격 증명: clasp 3 다른 사용자 이름만 있어도', (DP.credsOf({ tokens: { default: undefined, work: { client_id: 'a', client_secret: 'b', refresh_token: 'c' } } }) || {}).refresh === 'c');
   check('자격 증명: clasp 2 옛 전역 파일(맨 위 refresh_token) → clasp 기본 클라이언트', (DP.credsOf({ access_token: 'x', refresh_token: 'r1', token_type: 'Bearer' }) || {}).id === '1072944905499-vm2v2i5dvn0a0d2o4ca36i1vge8cvbn0.apps.googleusercontent.com');
   check('자격 증명: refresh_token 없으면 거절', !DP.credsOf({ tokens: { default: { client_id: 'a', client_secret: 'b' } } }) && !DP.credsOf('{}'));
-  check('버전 읽기', DP.versionOf(gs) === 'v109');
+  check('버전 읽기', DP.versionOf(gs) === 'v110');
   check('배포 ID: 따로 안 넣으면 화면 웹 앱 주소에서', /^AKfyc[A-Za-z0-9_-]{20,}$/.test(DP.depFromSite(ROOT)));
   const mkF = (o) => { const calls = []; let pingV = o.ping0 || 'v100', head = [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: '코드', type: 'SERVER_JS', source: '/** ' + DP.MARK + ' v100 */' }];
     const f = async (u, opt) => { opt = opt || {}; calls.push((opt.method || 'GET') + ' ' + u.replace(/\/projects\/[^/]+/, '/projects/S'));
