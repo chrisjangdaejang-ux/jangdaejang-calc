@@ -1101,7 +1101,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (BOTUI) BOTUI.rename();
     if (CHAT) CHAT.repaint(true);
     botSetDraw(); $('bsMsg').textContent = '이제 ‘' + BOTNM + '’(으)로 불러요.';   // textContent — 글자로만
-    T('asst_botname', { v: c === BOT.DEF ? 'reset' : 'set' });
+    T('asst_botcall', { v: c === BOT.DEF ? 'reset' : 'set' });
   }
   if (BOT) {
     $('bsSave').addEventListener('click', function () { botRename($('bsName').value); });
