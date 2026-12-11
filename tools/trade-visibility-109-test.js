@@ -14,7 +14,8 @@ ck('공통 탭',['sale','jeonse','monthly'].every(k=>P.tradesHtml(row,[]).includ
 ck('안전한 주소',P.rentHref(id).includes('d=50130%7C'));
 const six=Array.from({length:6},(_,i)=>[20260101+i,84.89,4,13000+i,0,0]);
 root.JDJ_AUTH={on:()=>true,user:()=>null,gate:(...a)=>a.join(' ')};
-ck('비회원 5건',!P.rentTableHtml(six,id,'jeonse').includes('13005만원')&&P.rentTableHtml(six,id,'jeonse').includes('무료 로그인'));
+ck('비회원도 전체 6건(대표 12/11 밤 기본 실거래 공개)',P.rentTableHtml(six,id,'jeonse').includes('1억 3,005만')||P.rentTableHtml(six,id,'jeonse').includes('13005만원'));
+ck('비회원 로그인 강요 없음',!P.rentTableHtml(six,id,'jeonse').includes('무료 로그인'));
 root.JDJ_AUTH.user=()=>({});
 ck('회원 6건',P.rentTableHtml(six,id,'jeonse').includes('13005만원'));
 root.JDJ_AUTH.user=()=>null;
