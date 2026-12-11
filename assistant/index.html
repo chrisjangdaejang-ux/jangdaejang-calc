@@ -524,11 +524,11 @@ html body.gchat-on .jtab{display:flex!important}
      한 줄 = 왼쪽 비서 얼굴·이름 + 말풍선. 이어지는 비서 말은 얼굴 자리만 비움. 소식 말풍선 하나에 한 가지:
      종류 꼬리표(색) + 제목 1줄 + 큰 숫자 1개 + 나와 관련 꼬리표 — 설명·나와 관련된 이유·주의할 점·기준·단추·질문은 [더 보기] 안.
      예전에 저장된 소식(짧은 제목이 없는 것 — 알림으로 먼저 들어온 것 포함)도 그릴 때 같은 모양으로(assistant-core brief) */
-  /* 기본 비서 이름은 assets/brand.js CHAR_NAME 한 곳(대표 12/11 15:11 — 바꾸면 한 줄로 전체 반영). 없을 때만 서비스 이름 + 비서 */
+  var BOTNM = (window.JDJ_BOT && window.JDJ_BOT.name() !== window.JDJ_BOT.DEF) ? window.JDJ_BOT.name() : ((window.JDJ_BRAND && window.JDJ_BRAND.CHAR_NAME) || ((window.JDJ_SITE && window.JDJ_SITE.SITE_NAME) ? window.JDJ_SITE.SITE_NAME + ' 비서' : '내 비서'));
+  /* 비서 이름: 이용자가 지어 준 이름(이 기기에만, 최대 10자, 기호 지움) → 없으면 기본 이름 assets/brand.js CHAR_NAME 한 곳(대표 12/11 15:11 — 바꾸면 한 줄로 전체 반영) → 없을 때만 서비스 이름 + 비서.
+     캐릭터 그림·표정은 assets/asst-bot.js(대표 12/11 14:21). 안내 문구(GREET_NOTE)는 기본 이름 그대로 */
   var BOTNM0 = (window.JDJ_BRAND && window.JDJ_BRAND.CHAR_NAME) || ((window.JDJ_SITE && window.JDJ_SITE.SITE_NAME) ? window.JDJ_SITE.SITE_NAME + ' 비서' : '내 비서');
-  /* 비서 캐릭터(assets/asst-bot.js — 대표 12/11 14:21): 이름은 이용자가 정할 수 있어요(이 기기에만, 최대 10자, 글자로만 표시). 안내 문구(GREET_NOTE)는 서비스 이름 그대로 */
   var BOT = window.JDJ_BOT || null, BOTUI = null;
-  var BOTNM = BOT && BOT.name() !== BOT.DEF ? BOT.name() : BOTNM0;
   /* 첫인사·시작 질문(대표 2026-12-09 09:47 일반 공개 — '다양한 피드백을 받아보고 개선점을 찾아야'): 누구에게나 같은 문장. ~ = 단추로 보낸 질문 글, @ = 길잡이 고민 바로 시작 */
   var GREET = { t: '안녕하세요, 저는 AI 비서예요. 내 집 마련·시세·전세·세금처럼 부동산 고민을 편하게 물어보세요. 공개 자료로 계산해서 바로 답해 드릴게요.',
     quick: [['@buy_when', '내 집 마련, 언제 살까'], ['^sise', '우리 동네 시세'], ['@deposit_safe', '전세 보증금 안전할까'], ['@acq_tax', '집 살 때 세금 계산']] };

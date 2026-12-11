@@ -37,7 +37,7 @@ const BRAND = require('../assets/brand.js');
 check('이름: 빈 값·기호만이면 기본 이름', B.cleanName('<<>>') === '' && B.MAX === 10);
 check('기본 캐릭터 이름은 assets/brand.js CHAR_NAME 한 곳(지금 값 집예보 비서 — 후보 예보는 상표 확인 전)', BRAND.CHAR_NAME === '집예보 비서' && B.DEF === BRAND.CHAR_NAME && !/집예보 비서'/.test(JS));
 check('화면: brand.js 를 캐릭터보다 먼저 읽고, 기본 이름은 CHAR_NAME 에서', /<script src="\.\.\/assets\/brand\.js\?v=\d+"><\/script>\n<script src="\.\.\/assets\/asst-bot\.js/.test(H) && /var BOTNM0 = \(window\.JDJ_BRAND && window\.JDJ_BRAND\.CHAR_NAME\)/.test(H));
-check('이용자가 지어 준 이름이 먼저', /var BOTNM = BOT && BOT\.name\(\) !== BOT\.DEF \? BOT\.name\(\) : BOTNM0/.test(H));
+check('이용자가 지어 준 이름이 먼저', /var BOTNM = \(window\.JDJ_BOT && window\.JDJ_BOT\.name\(\) !== window\.JDJ_BOT\.DEF\) \? window\.JDJ_BOT\.name\(\) : \(\(window\.JDJ_BRAND && window\.JDJ_BRAND\.CHAR_NAME\)/.test(H));
 /* 공용 연결 지점(3D 캐릭터가 얹을 곳) */
 { const seen = []; const off = B.onState((s, why) => seen.push(s)); B.setState('think', { on: true }); B.setState('think', { on: false }); B.setState('serious', { ms: 50 }); off(); B.setState('think', { on: true });
   check('공용 setState·onState: 상태 이름 7가지로 알림, 끊으면 더 안 옴', seen[0] === 'idle' && seen.includes('think') && seen.includes('serious') && !seen.slice(seen.lastIndexOf('serious') + 1).includes('think'), seen); B._reset(); }
