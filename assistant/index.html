@@ -773,7 +773,8 @@ html body.gchat-on .jtab{display:flex!important}
       }
       /* v101 두 AI 실제 AI 시험(GitHub Actions '실제 AI 시험' — tools/ai-live/run.js): 이 기기에 jdj_ai_runner=1 이 있을 때만(시험 브라우저). 사람 화면에는 없음 */
       if (st.get('jdj_ai_runner') === '1') window.JDJ_ASST_TEST = {
-        status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
+        status: function () { return llmPost({ action: 'llm', kind: 'chat', code: st.get(LLM_KEY) || '', dev: llmDev, tier: 'luna', round: 1, tools: [], start: { text: '전세가율이 뭐예요? 한 문장으로', turns: [], today: TODAY } }).then(function (r) { return { ok: false, live: false, why: 'probe ' + JSON.stringify({ ok: r && r.ok, why: r && r.why, code: r && r.code, srv: r && r.srv, model: r && r.model, keys: r ? Object.keys(r).join('.') : '' }).replace(/[^a-zA-Z0-9:,.{}"_ -]/g, '') }; }); },
+        status0: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
         usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
         wk: function () { return AST ? { ep: AST.wkOn({ action: 'llm' }) ? 'worker' : 'gas', n: AST.state.n, last: AST.state.last, fails: AST.state.fails, until: AST.state.until ? AST.state.until - Date.now() : 0 } : null; },   // 새 AI 상담 서버 전환 상태(시험 기록용 — 몇 번 새 서버·구글·자동 전환, 마지막 실패 이유)
         report: function (rep) { return llmPost({ action: 'llmEval', code: st.get(LLM_KEY) || '', dev: llmDev, rep: rep }); },
