@@ -145,6 +145,17 @@ const KN = (users, t) => HY.knownOf(t || '다시', { users, turns: [] }).replace
     const jr = await SIM.judgeTurn('k'.repeat(30), { name: 'p', facts: 'f' }, [], '취득세?', { text: '440만 원이에요', res: [{ tool: 'acq_tax', r: big }] }, '', fk);
     const ss = typeof sent === 'string' ? sent : JSON.stringify(sent);
     check('채점 AI: 오늘 날짜·도구 기준일(긴 결과에서도) 전달', jr.ok === true && /오늘\(한국 시각\): 20\d\d-\d\d-\d\d/.test(ss) && /기준일: 세법 기준일 2026-11-21/.test(ss), ss.slice(0, 300)); }
+  /* 채점 AI 공정성 2(12/12): 몇 턴 전에 사용자가 말한 조건도 채점 AI 가 봄(S083 '연소득 1억'·S089 '보증금 5억' 을 '대화에 없던 정보'로 감점하던 오판) · 법정상속분 참고 · 지어낸 기억은 따로 셈 */
+  { const SIM = require('./ai-live/sim.js'); let sent = '';
+    const fk2 = txt => async (url, opt) => { sent = JSON.parse(opt.body).input; return { ok: true, status: 200, json: async () => ({ output: [{ content: [{ type: 'output_text', text: txt }] }], usage: { input_tokens: 1, output_tokens: 1 } }) }; };
+    const H = [{ r: 'u', t: '마포 쪽 상가 10억 보고 있어요. 연소득 1억, 기존 대출은 없어요.' }].concat(Array.from({ length: 8 }, (_, i) => [{ r: 'b', t: '답 ' + i }, { r: 'u', t: '질문 ' + i }]).flat());
+    await SIM.judgeTurn('k'.repeat(30), { name: 'p', facts: 'f' }, H, '상가 대출부터 볼게요', { text: '말씀하신 소득 1억 원은 기억하고 있어요.', res: [] }, '', fk2('{"intent":2,"context":2,"natural":2,"expert":2,"wrong":false,"push":false,"fakemem":false,"why":""}'));
+    check('채점 AI: 9턴 전 사용자 말(연소득 1억)도 전달', /사용자가 이 대화에서 앞서 말한 것\(전부\)[^]*연소득 1억/.test(sent), String(sent).slice(0, 300));
+    const jm = await SIM.judgeTurn('k'.repeat(30), { name: 'p', facts: 'f' }, H, 'x', { text: '말씀하신 연봉 9천', res: [] }, '', fk2('{"intent":2,"context":2,"natural":2,"expert":2,"wrong":false,"push":false,"fakemem":true,"why":"x"}'));
+    check('채점 AI: 지어낸 기억은 따로 실패로', jm.fails.indexOf('채점: 말하지 않은 조건을 기억한다고 함') >= 0 && jm.ok === false, jm.fails);
+    check('채점 AI: 법정상속분 질문엔 민법 1.5배 참고', /1\.5배/.test(SIM.refsOf('어머니와 제 법정상속분')) && SIM.refsOf('강남 아파트 시세') === '', SIM.refsOf('법정상속분'));
+    let us = ''; await SIM.userTurn('k'.repeat(30), { name: 'p', facts: 'f', style: 's', goals: 'g' }, [{ r: 'u', t: '대출 6억을 쓴다고 보고 계산해 주세요' }].concat(Array.from({ length: 12 }, (_, i) => ({ r: i % 2 ? 'u' : 'b', t: 't' + i }))), 13, 25, async (u, o) => { us = JSON.parse(o.body).input; return { ok: true, status: 200, json: async () => ({ output: [{ content: [{ type: 'output_text', text: '{"say":"네","act":"answer","expect":"x"}' }] }], usage: {} }) }; });
+    check('사용자 역할 AI: 자기가 앞서 말한 것 전부(대출 6억) 기억', /이미 말한 것[^]*대출 6억/.test(us), String(us).slice(0, 200)); }
   check('실제 AI 시험 실행기: 실제 AI 답이 30번 연달아 없으면 멈춤(서버 시험 하루 한도 헛돌기 방지)', /failRun >= 30\) \{ stop = stop \|\| 'server:notlive30/.test(read('tools/ai-live/run.js')));
   check('acq_tax 도구 설명: 주택 전용·비주택은 rule_info 또는 kind 종류별 세율(정확성 전수 #78)(600자 안)', (/주택\(아파트·빌라·단독·다가구\) 전용/.test(TL.TOOLS.acq_tax.d) || /kind: apt 아파트[^]*offi 오피스텔·comm 상가·building 건물·land 토지·farmland 농지\(주택 아님/.test(TL.TOOLS.acq_tax.d)) && (TL.TOOLS.acq_tax.t + TL.TOOLS.acq_tax.d).length < 600);
 

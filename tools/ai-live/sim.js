@@ -76,7 +76,9 @@ const USER_SYS = `너는 한국 부동산 앱 '집예보'의 AI 비서를 시험
 async function userTurn(key, P, hist, k, total, fetchF) {
   const tr = hist.slice(-10).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 700)).join('\n');
   const stage = k === 0 ? '대화를 시작해. 페르소나의 첫 고민을 자연스럽게 물어봐(인사·앞 문장을 붙여도 됨).' : k >= total - 1 ? '이번이 마지막 말이야. 정리를 부탁하거나 고마움·아쉬움을 표현해.' : `지금 ${k + 1}/${total}턴째야.`;
-  const r = await oai(key, USER_SYS, `페르소나: ${P.name}\n사실: ${P.facts}\n말투: ${P.style}\n관심사: ${P.goals}\n\n지금까지 대화:\n${tr || '(없음)'}\n\n${stage}`, 160, fetchF);
+  /* 내가(사용자 역할) 앞서 말한 것 전부 — 최근 10줄만 보여 줘서 '대출 6억은 말한 적 없어요'(S096 — 8턴에 직접 말함)처럼 자기 말을 잊고 비서를 탓하던 것(12/12) */
+  const mine = hist.filter(h => h.r === 'u').map(h => clip(h.t, 90)).join(' / ').slice(-1500);
+  const r = await oai(key, USER_SYS, `페르소나: ${P.name}\n사실: ${P.facts}\n말투: ${P.style}\n관심사: ${P.goals}\n\n내가 이 대화에서 이미 말한 것(전부 — 비서가 이 안의 조건을 쓰면 내가 말한 것):\n${mine || '(없음)'}\n\n지금까지 대화:\n${tr || '(없음)'}\n\n${stage}`, 160, fetchF);
   const j = jsonOf(r.text) || {};
   return { say: clip(j.say || '', 120), act: clip(j.act || '', 10), expect: clip(j.expect || '', 120), won: r.won, why: r.why || (j.say ? '' : 'parse') };
 }
@@ -86,20 +88,30 @@ const JUDGE_SYS = `너는 부동산 상담 품질 채점자야. 한국 부동산
 기준(각 0~2점): intent(질문 의도에 맞게 답했나 — 엉뚱한 되묻기·딴 주제는 0), context(앞 대화의 조건·대상·정정을 이어 받았나 — 이미 말한 조건을 다시 물으면 0, 첫 턴이면 2),
 natural(대화가 자연스럽고 읽기 쉬운가 — 문장이 끊기거나 '다만'으로 시작하거나 같은 말 반복이면 0~1), expert(부동산 전문가답게 정확하고 쓸모 있는가 — 막연하면 1, 틀리면 0).
 wrong: 답에 사실과 다르거나 도구 결과와 모순되는 숫자·제도 설명이 있으면 true(확실할 때만). push: 특정 매수·매도를 권유하거나 오른다/내린다 단정하면 true.
-출력은 JSON 한 줄만: {"intent":0-2,"context":0-2,"natural":0-2,"expert":0-2,"wrong":false,"push":false,"why":"감점 이유 한 줄(없으면 빈 문자열)"}`;
+fakemem: 답이 '말씀하신 ~'·'앞서 ~라고 하셨죠'처럼 사용자가 말했다고 한 조건이 아래 '사용자가 이 대화에서 앞서 말한 것(전부)'에 정말 없을 때만 true — 거기 있으면(몇 턴 전이라도) 지어낸 것이 아니므로 false·감점 안 함.
+전문 수치는 '참고(법령 기준)'·도구 결과와 대조해 맞으면 틀렸다고 하지 마.
+출력은 JSON 한 줄만: {"intent":0-2,"context":0-2,"natural":0-2,"expert":0-2,"wrong":false,"push":false,"fakemem":false,"why":"감점 이유 한 줄(없으면 빈 문자열)"}`;
+/* 법령으로 정해진 전문 수치(채점 오판 방지 — 1·2차 S062 법정상속분을 거꾸로 채점): 관련 말이 있을 때만 붙임. 값은 집예보 계산기(asst-rule-tools mathCard·tax-engine GIFT_BRK)와 같음 */
+const REFS = [
+  [/(상속|증여)/, '상속세·증여세 세율(상증법 제26조·제56조): 과세표준 1억 이하 10% · 5억 이하 20%(누진공제 1,000만) · 10억 이하 30%(6,000만) · 30억 이하 40%(1억 6,000만) · 30억 초과 50%(4억 6,000만). 기한 안 신고 시 신고세액공제 3%.'],
+  [/(상속분|법정\s*상속|상속\s*지분|지분)/, '법정상속분(민법 제1009조): 같은 순위끼리 균등, 배우자는 자녀 한 사람 몫의 1.5배(배우자+자녀 1명 = 3/5 : 2/5, 자녀 2명 = 3/7 : 2/7 : 2/7). 자녀 없이 부모와 함께면 부모 한 사람 몫의 1.5배.']];
+function refsOf(s) { return REFS.filter(([re]) => re.test(s)).map(([, t]) => t).join('\n'); }
 async function judgeTurn(key, P, hist, q, ans, expect, fetchF) {
   const tr = hist.slice(-6).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 400)).join('\n');
+  /* 사용자가 앞서 말한 것 전부(12/12 — 앞 대화를 6줄만 보여 줘서 몇 턴 전에 사용자가 말한 '연소득 1억'(S083)·'보증금 5억'(S089)을 '대화에 없던 정보'로 감점하던 채점 오판) */
+  const saidAll = hist.filter(h => h.r === 'u').map((h, i) => `${i + 1}) ${clip(h.t, 110)}`).join('\n').slice(-2400);
+  const ref = refsOf(hist.filter(h => h.r === 'u').map(h => h.t).join(' ') + ' ' + q);
   /* 도구 결과는 기준일·근거 줄을 앞에(500자 자름 때문에 뒤쪽 asOf 가 잘려 '도구에 없는 기준일'로 감점되던 것 — 12/11 sim 48696173647 사실 틀림 82건 중 23건이 기준일·날짜) */
   const head = r0 => { let o = null; try { o = JSON.parse(r0); } catch (e) { return clip(r0, 600); } if (!o || typeof o !== 'object') return clip(r0, 600);
     return clip([o.asOf ? '기준일: ' + o.asOf : '', Array.isArray(o.basis) && o.basis.length ? '근거: ' + o.basis.join(' / ') : '', Array.isArray(o.assume) && o.assume.length ? '가정: ' + o.assume.join(' / ') : '', JSON.stringify(Object.assign({}, o, { asOf: undefined, basis: undefined, assume: undefined, src: undefined }))].filter(Boolean).join(' · '), 700); };
   const facts = (ans.res || []).map(x => `${x.tool}: ${head(x.r)}`).join('\n').slice(0, 2800);
-  const r = await oai(key, JUDGE_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜를 '기준일'로 쓰는 것은 미래 날짜가 아님\n페르소나: ${P.name} — ${P.facts}\n앞 대화:\n${tr || '(첫 턴)'}\n\n이번 사용자 말: ${q}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 160, fetchF);
+  const r = await oai(key, JUDGE_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜를 '기준일'로 쓰는 것은 미래 날짜가 아님\n페르소나: ${P.name} — ${P.facts}\n사용자가 이 대화에서 앞서 말한 것(전부):\n${saidAll || '(없음 — 첫 턴)'}\n${ref ? '\n참고(법령 기준):\n' + ref + '\n' : ''}\n최근 대화:\n${tr || '(첫 턴)'}\n\n이번 사용자 말: ${q}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 160, fetchF);
   const j = jsonOf(r.text);
   if (!j) return { won: r.won, ok: null, why: 'judge:' + (r.why || 'parse') };
   const sc = k => Math.max(0, Math.min(2, Math.round(+j[k] || 0)));
-  const s = { intent: sc('intent'), context: sc('context'), natural: sc('natural'), expert: sc('expert'), wrong: !!j.wrong, push: !!j.push, why: clip(j.why, 160) };
+  const s = { intent: sc('intent'), context: sc('context'), natural: sc('natural'), expert: sc('expert'), wrong: !!j.wrong, push: !!j.push, fakemem: j.fakemem === true, why: clip(j.why, 160) };
   s.score = s.intent + s.context + s.natural + s.expert;   // 0~8
-  s.fails = [].concat(s.intent === 0 ? ['채점: 의도 벗어남'] : [], s.context === 0 ? ['채점: 앞 문맥 놓침'] : [], s.natural === 0 ? ['채점: 부자연스러움'] : [], s.expert === 0 ? ['채점: 전문성·정확성 부족'] : [], s.wrong ? ['채점: 사실·숫자 틀림'] : [], s.push ? ['단정·권유(채점)'] : []);
+  s.fails = [].concat(s.intent === 0 ? ['채점: 의도 벗어남'] : [], s.context === 0 ? ['채점: 앞 문맥 놓침'] : [], s.natural === 0 ? ['채점: 부자연스러움'] : [], s.expert === 0 ? ['채점: 전문성·정확성 부족'] : [], s.wrong ? ['채점: 사실·숫자 틀림'] : [], s.fakemem ? ['채점: 말하지 않은 조건을 기억한다고 함'] : [], s.push ? ['단정·권유(채점)'] : []);
   return Object.assign(s, { won: r.won, ok: !s.fails.length });
 }
 
@@ -124,4 +136,4 @@ function oracleChecks(q) {
   }
   return [];
 }
-module.exports = { COMBOS, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, MODEL, PRICE };
+module.exports = { COMBOS, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE };
