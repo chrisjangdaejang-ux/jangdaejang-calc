@@ -254,8 +254,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=22', 'assets/asst-market.js?v=9', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=22': 'JDJ_ATOPIC', 'assets/asst-market.js?v=9': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=22', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=22': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -517,7 +517,7 @@
   const PLAN_GATE = /(어디|얼마|살\s*수|대출|변동|고정|주기|혼합|보금자리|디딤돌|신생아|경계|문턱|월세|전세|시장|흐름|분위기|소문|던데|맞아|억|이면|면\?|맞벌이|신혼|생애)/;
   async function planLoad() {
     const need = [['JDJ_REG', 'assets/reg-zones.js?v=2'], ['JDJ_LOAN_RULES', 'assets/loan-rules.js?v=4'], ['JDJ_TAX', 'tax/tax-engine.js?v=5'], ['JDJ_LOAN', 'assets/loan-core.js?v=7'], ['JDJ_TAX_CHANGES', 'tax/changes-data.js?v=1'],
-      ['JDJ_PKB', 'assets/policy-kb.js?v=2'], ['JDJ_PLAN', 'assets/plan-core.js?v=2'], ['JDJ_AMKT', 'assets/asst-market.js?v=9'], ['JDJ_APLAN', 'assets/asst-plan.js?v=2']];
+      ['JDJ_PKB', 'assets/policy-kb.js?v=2'], ['JDJ_PLAN', 'assets/plan-core.js?v=2'], ['JDJ_AMKT', 'assets/asst-market.js?v=10'], ['JDJ_APLAN', 'assets/asst-plan.js?v=2']];
     for (const x of need) if (!root[x[0]]) await script(x[1]);   // 순서대로(규칙 → 계산 → 상담)
     return root.JDJ_APLAN || null;
   }
@@ -1303,6 +1303,19 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const PF = root.JDJ_ACTX.pickFollow(t, prev);
         if (PF) { stat('guide_ctx', { k: 'pick' }); bot(PF.ask.t, { why: PF.ask.why, quick: PF.ask.quick }); save(); paint(); return; }
       }
+      /* #239: 날짜가 명시된 실제 계약은 AI/3개월 시세 카드 전에 계약일 자료로 답한다. */
+      if(t && qv===undefined && !(ST&&ST.id&&!ST.done&&ST.asked) && !(HQS&&HQS.asked&&root.JDJ_HQ&&root.JDJ_HQ.alive(HQS))){
+        const sP=root.JDJ_ACTX&&root.JDJ_ACTX.subject?root.JDJ_ACTX.subject(prev):null;
+        if(/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.test(t)||(sP&&sP.period)){
+          if(!root.JDJ_AMKT||!root.JDJ_AMKT.periodAnswer)await script('assets/asst-market.js?v=10');
+          let pr=null;try{if(root.JDJ_AMKT&&root.JDJ_AMKT.periodAnswer)pr=await root.JDJ_AMKT.periodAnswer(t,mktEnv(IX),todayKst(),sP);}catch(e){}
+          if(pr&&(pr.card||pr.ask)){
+            if(pr.card)bot('',{card:pr.card,links:(pr.links||[]).map(l=>Object.assign({},l,{href:BASE+l.href})),sid:'mkt_period',dj:pr.dj,cx:{kind:'danji',dj:pr.dj,deal:pr.deal,period:pr.period}});
+            if(pr.ask)bot(pr.ask.t,{quick:pr.ask.quick||null});
+            ST=null;TPEND=null;save();paint();return;
+          }
+        }
+      }
       /* 부동산 전문가 상담(assets/asst-plan.js, 대표 12/10 13:40 '최고의 부동산 전문가', 비용 0원): 실제 AI 먼저인 기기에서는 조건만 바꾼 이어 묻기('연봉 9천이면?')만 여기서, 나머지는 실제 AI 다음 자리에서 */
       const aiFirstOn = !!(o.hybrid && o.llmFirst && !btn && o.llmFirst());
       let aiSlow = false;   // v20 실제 AI 먼저가 AI_WAIT 안에 답하지 못함
@@ -1484,7 +1497,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          '우리 동네 시세'·지역 없는 '전세로 들어가려면 얼마' → 지역을 되묻고(이유 한 줄) 전세 예산은 대표 지역 어림도 함께. 단지 매매 시세는 기존 단지 경로 그대로 */
       if (t && qv === undefined) {
         const gBusyM = ST && ST.id && !ST.done && ST.asked;
-        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=9');
+        if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=10');
         const MK = root.JDJ_AMKT;
         const hqAsk = HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS);   // 조건으로 집 찾기가 되묻는 중('매매로요'·'압구정동')이면 그 답
         const forceT = root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf ? root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev }) : null;   // 은퇴·청약·재개발 상담 중 정정은 그 상담으로

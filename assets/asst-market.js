@@ -338,7 +338,64 @@
     return { kind: 'danji_wolse', dj: { code: d.code, dong: d.dong, apt: d.apt, band: main.b }, card: { head: `${d.apt} ${main.b} 월세는 보증금 ${wonR(median(main.rec.map(r => r[3])) || main.now)}에 월 ${Math.round(main.mo || 0)}만 원 안팎이에요`, nums, ex2, ex: '보증금이 클수록 월세는 낮아져요. 같은 평형 월세 계약만 모은 값이에요.', asOf: SRC_R + (recent.length ? ` · ${String(recent[0][0]).slice(0, 4)}년 ${+String(recent[0][0]).slice(4, 6)}월 계약까지` : '') },
       links: [LK.jeonse], next: '전세와 비교해 볼까요?', quick: [q(`${d.apt} 전세 시세`, '전세 시세'), q('전세 5억 월세 1억에 150 비교', '전세·월세 비교')] };
   }
-  const API = { intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC };
+
+  /* 기간 명시 계약 조회: 월별 중간값으로 대체하지 않는다. KST 월요일~오늘, 최근 7일=오늘 포함. */
+  function periodOf(text, today) {
+    const t=String(text||''), m=/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.exec(t);
+    if(!m || !/^\d{4}-\d{2}-\d{2}$/.test(today||'')) return null;
+    const now=new Date(today+'T00:00:00Z'); if(!Number.isFinite(+now)) return null;
+    const day=(d,n)=>new Date(+d+n*86400000), fmt=d=>d.toISOString().slice(0,10);
+    let a=now,b=now, label=m[0].replace(/\s/g,'');
+    if(label==='이번주'||label==='지난주'){a=day(now,-((now.getUTCDay()+6)%7));if(label==='지난주'){b=day(a,-1);a=day(a,-7);}}
+    else if(label==='최근7일')a=day(now,-6);
+    else if(label==='어제')a=b=day(now,-1);
+    else if(label==='이번달')a=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1));
+    else if(label==='지난달'){b=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),0));a=new Date(Date.UTC(b.getUTCFullYear(),b.getUTCMonth(),1));}
+    return {from:fmt(a),to:fmt(b),label};
+  }
+  function periodRows(file,d,deal,area,p){
+    const out=[], rent=deal!=='sale', units=file&&file.units;
+    if(!Array.isArray(units)) return null;
+    const us=units.filter(u=>rent ? u[0]===d.dong&&u[1]===d.apt : String(u[0])===String(d.code)&&u[1]===d.dong&&u[2]===d.apt&&(!d.jibun||String(u[8])===String(d.jibun)));
+    if(!us.length || !us.some(u=>Array.isArray(u[rent?10:11]))) return null;
+    for(const u of us)for(const r of (Array.isArray(u[rent?10:11])?u[rent?10:11]:[])){
+      if(!r||!(r[1]>0)||!(r[3]>0)||(area&&Math.abs(r[1]-area)>2))continue;
+      if(rent&&(deal==='wolse'?!(r[4]>0):r[4]>0))continue;
+      const s=String(r[0]);if(!/^\d{8}$/.test(s)||s.slice(6)==='00')continue;
+      const date=s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6);
+      out.push({date,area:r[1],floor:r[2],amt:r[3],monthly:rent?r[4]||0:0,type:rent?'':r[4]===1?'직거래':r[4]===0?'중개':''});
+    }
+    out.sort((a,b)=>b.date.localeCompare(a.date)||b.amt-a.amt);
+    return {rows:out.filter(x=>x.date>=p.from&&x.date<=p.to),latest:out.find(x=>x.date<p.from)||null};
+  }
+  async function periodAnswer(text,E,today,subject){
+    const t=String(text||'').trim(), it=intent(t), explicit=periodOf(t,today);
+    const short=/^(?:그럼\s*|그러면\s*|옆\s*단지\s*|인근\s*단지\s*)?([가-힣A-Za-z0-9·\s]{2,22}?)(?:은|는|도)\s*[?？]$/.exec(t);
+    const inherited=!explicit&&subject&&subject.period&&short&&!it.other&&!/^(전세|월세|매매|가격|시세|얼마|거래|대출)/.test(short[1])?subject.period:null;
+    const p=explicit||inherited;
+    if(!p||it.other||(!inherited&&!/실거래|거래|계약|얼마에\s*(?:팔|됐|되|거래)|시세|가격/.test(t)))return null;
+    const deal=it.deal||(inherited&&subject.deal)||'sale', w=DEAL_KO[deal], area=bandOf(t)||null;
+    const name=inherited?short[1].trim():t.replace(/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/g,' ').trim();
+    let d=null;try{d=E.findDanji?await E.findDanji(name):null;}catch(e){}
+    const ask=(x)=>({ask:{t:x,quick:[]},period:p,deal});
+    if(!d||!d.code||!d.apt){
+      if(d&&d.cands&&d.cands.length)return {ask:{t:'같은 이름의 단지가 여러 곳이에요. 어느 단지인가요?',quick:d.cands.slice(0,4).map(c=>q(c.dong+' '+c.apt+' '+p.label+' '+w+' 실거래',c.dong+' '+c.apt))},period:p,deal};
+      return ask(p.from+'~'+p.to+' '+w+' 거래를 보려면 정확한 아파트 단지 이름을 알려 주세요.');
+    }
+    if(d.loose)return ask('입력하신 이름과 비슷한 '+d.apt+' 단지를 찾았어요. 이 단지가 맞다면 단지 이름과 기간을 다시 알려 주세요.');
+    let file=null;try{file=deal==='sale'?await E.loadPrice(d.code):await E.loadRent(d.code);}catch(e){}
+    const result=periodRows(file,d,deal,area,p), range=p.from+'~'+p.to, title=d.apt+' '+(area?area+'㎡ 안팎 ':'')+w;
+    const item=x=>x.date+' · '+x.area+'㎡ · '+x.floor+'층'+(x.type?' · '+x.type:'');
+    const value=x=>deal==='wolse'?'보증금 '+won(x.amt)+' / 월 '+won(x.monthly):won(x.amt);
+    const ex='계약일 기준 집예보 공개 집계 자료예요. 최근 신고 지연이나 갱신 지연으로 추가 거래가 나타날 수 있어요.';
+    const card=result?{head:title+' '+p.label+' 확인 거래 '+result.rows.length+'건',asOf:range+' · '+(deal==='sale'?SRC_S:SRC_R),ex:result.rows.length?ex:'이 기간에 공개 자료에서 확인된 거래가 없어요. 실제 거래가 없다는 뜻은 아니에요. '+ex,ex2:result.rows.slice(0,5).map(x=>[item(x),value(x)])}:{head:title+' '+p.label+' 거래 자료 미확인',asOf:range,ex:'해당 단지의 개별 계약 자료를 불러오지 못했어요. 거래 0건으로 판단하지 않았어요.'};
+    if(result&&result.rows.length>5)card.ex+=' 최신 5건만 표시했어요.';
+    if(result&&!result.rows.length&&result.latest)card.ex2=[['기간 이전 가장 최근 확인 거래 · '+item(result.latest),value(result.latest)]];
+    const url='mine/?sd='+encodeURIComponent(d.sd||'')+'&d='+encodeURIComponent([d.code,d.dong,d.jibun||'',d.apt].join('|'));
+    return {card,links:d.sd?[{t:'단지 실거래 자세히 보기',href:url}]:[LK.map],dj:d,period:p,deal};
+  }
+
+  const API = { intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC, periodOf, periodRows, periodAnswer };
   if (typeof module === 'object' && module.exports) module.exports = API;
   root.JDJ_AMKT = API;
 })(typeof window !== 'undefined' ? window : globalThis);
