@@ -30,7 +30,7 @@
   }
   if (typeof module !== 'undefined' && module.exports) { module.exports = { hint: hint, part: part }; return; }
   var me = document.currentScript, kind = (me && me.getAttribute('data-kind')) || 'mortgage', id = (me && me.getAttribute('data-input')) || 'rate';
-  var JB = root.JDJ_BASE || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0; return { DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; })(location.pathname);
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   function draw(F) {
     var inp = document.getElementById(id); if (!inp || document.getElementById('fssHint')) return;
     var h = hint(F, kind); if (!h) return;
