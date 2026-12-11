@@ -19,7 +19,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 /* 조건 읽기 직접: 띄어쓰기로 바뀐 줄바꿈, 다가올 나이만(기존 그대로), 나이 뒤 다른 미래 이야기 */
 ok(T.slotsOf('다음 달이면 만 55세예요 지금은 만 54세예요', {}).age === 54, 'slots 띄어쓰기 줄바꿈');
-ok(T.slotsOf('내년에 만 55세가 돼요', {}).age === 55, 'slots 다가올 나이만 — 기존 동작 유지');
+{ const s5 = T.slotsOf('내년에 만 55세가 돼요', {}); ok(s5.age === undefined && s5.ageFut === 55, 'slots 다가올 나이만 — 지금 나이로 읽지 않고 다가올 나이로(PR #305 로 바뀜, 지금 나이 되묻기)'); }
 ok(T.slotsOf('만 56세예요. 내년엔 은퇴할 거예요', {}).age === 56, 'slots 나이 뒤 미래 이야기');
 (async () => {
   for (const [id, input, age] of cases) {
