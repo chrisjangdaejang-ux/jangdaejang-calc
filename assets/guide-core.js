@@ -156,9 +156,17 @@
   /* 재개발 단계 낱말 → 단계 번호(redev-core STAGES) */
   const STAGE_W = [['관리처분', '8'], ['사업시행', '7'], ['조합설립', '5'], ['추진위', '4'], ['구역지정', '3'], ['정비구역', '3'], ['이주', '9'], ['착공', '10']];
   /** c(띄어쓰기 없는 이름)가 문장 raw 에 낱말 머리로 있는지 — 앞이 한글이 아니거나, 바로 앞이 시·도 이름(서울·경기 …)이면 머리로 봐요 */
-  /** 전세·월세에 '들어가는' 세입자 돈 질문인가(매매·비교·안전·재계약은 아님) — f 는 빈칸 뺀 글 */
-  const RENT_IN = f => /(전세|월세|반전세|보증금)/.test(f) && /(들어가|들어갈|입주|구하|구해|얻으|얻을|계약하|이사가|이사갈|살수있|전세(자금)?대출(한도|얼마|받으면|받을|가능)|대출(포함|받아|끼고|얼마|가능|있으면)|가능할까|가능해|되나요|될까|돼\?)/.test(f)
-    && !/(매매|매수|사려|사고싶|살집|집을사|집사|집값|분양|청약|갭|전세끼|세끼고|팔|뭐가|어느|나아|나은|비교|vs|이랑|랑전세|랑월세|전환|안전|떼일|돌려받|보증보험|사기|확인할|재계약|만기|갱신|올려|올린|인상|잔액|잔금|남은|받은|받았|갚|주담대|담보|정정|이야$|이에요$)/.test(f);
+  /** 전세·월세 말이 나온 질문의 의도 — 'lease'(임차: 전세로 들어가기·전세대출 한도·월세 방 구하기) · 'buy'(매수: 전세 살다가 집 사기·보증금 빼서 사기·전세 끼고 사기)
+      · 'other'(전월세 비교·보증금 안전·인상·재계약·기존 대출 정정) · ''(전세·월세 말 없음). f 는 빈칸 뺀 글. #89: 임차 질문을 매매 대출 한도로 읽어 집값을 되묻던 것 */
+  function rentIntent(f) {
+    f = String(f || '').replace(/\s/g, '');
+    if (!/(전세|월세|반전세|보증금)/.test(f)) return '';
+    if (/(매매|매수|사려|사고싶|살집|집을사|집사|집살|아파트살|아파트사|살수있는집|집값|분양|청약|갭|전세끼|세끼고|팔|주담대|담보|갈아타|살다가|살다|빼서|빼고|돌려받아서?사|내집마련|매입)/.test(f)) return 'buy';
+    if (/(뭐가|어느|나아|나은|비교|vs|이랑|랑전세|랑월세|전환|안전|떼일|돌려받|보증보험|사기|확인할|재계약|만기|갱신|올려|올린|인상|잔액|잔금|남은|받은|받았|갚|정정|이야$|이에요$)/.test(f)) return 'other';
+    if (/(들어가|들어갈|입주|구하|구해|얻으|얻을|계약하|이사가|이사갈|살수있|전세(자금)?대출(한도|얼마|받으면|받을|가능)|대출(포함|받아|끼고|얼마|가능|있으면)|가능할까|가능해|되나요|될까|돼\?)/.test(f)) return 'lease';
+    return 'other';
+  }
+  const RENT_IN = f => rentIntent(f) === 'lease';
   /** 시·군·구 이름에서 '군·시·구'를 떼면 흔한 낱말과 같아지는 것(engine #168 실제 AI 시험 12/10) */
   const BARE_WORD = /^(예산|무주|고령|음성|장수|영동|고성|보성|광양|진도|완도|정선|영양|청양|화순|단양|양구|인제|함평|부여|서천|성주|의성|태안)$/;
   function wordAt(raw, c, sidos) {
@@ -2064,7 +2072,7 @@
         ex: '농지는 거래 뒤 실제로 농사를 지어야 해요. 지역·면적에 따라 조건이 달라 시·군청 농지 담당과 확인하세요.', src: ['farm'] }) },
     /* 전세·월세로 '들어가기'(세입자 입장 돈 계산) — 매매 대출 한도로 읽어 집값을 되묻던 것(#89 남은 문제: '전세 보증금 2억이면 대출 포함해서 들어갈 수 있어요?').
        전세대출은 보증기관 보증 조건으로 보통 보증금의 80% 안 — 소득·신용·집 수·보증기관별 최대 금액으로 줄어들 수 있어 단정하지 않고 '보통 80% 가정'으로만 */
-    { id: 'rent_in', sc: 'wolse_conv', tool: 1, when: (f, t) => RENT_IN(f) && (/전세(자금)?대출(한도|얼마|받으면|받을|가능)/.test(f) || (extract(t, { sgg: [], sido: [] }).moneys || []).some(m => m.role === 'dep')),
+    { id: 'rent_in', sc: 'wolse_conv', when: (f, t) => RENT_IN(f) && (/전세(자금)?대출(한도|얼마|받으면|받을|가능)/.test(f) || (extract(t, { sgg: [], sido: [] }).moneys || []).some(m => m.role === 'dep')),
       make: (f, t) => { const M = extract(t, { sgg: [], sido: [] }).moneys || [];
         const dep = (M.find(m => m.role === 'dep') || {}).v || 0, cm = M.find(m => m.role === 'cash'), cash = cm ? cm.v : null;
         const wr = /월세/.test(f) ? (/월세(?:는|은|가|이)?(\d[\d,]*)(?:만)?/.exec(f.replace(/보증금\d[\d,]*(?:억|천|만)*원?/g, '')) || [])[1] : null, wm = wr ? +String(wr).replace(/,/g, '') : 0;
@@ -2417,7 +2425,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

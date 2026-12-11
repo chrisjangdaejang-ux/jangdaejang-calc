@@ -129,6 +129,15 @@ const KN = (users, t) => HY.knownOf(t || '다시', { users, turns: [] }).replace
   for (const [q, want] of RIN) { const c = await run('calc_card', q), i = await run('rule_info', q); check(`전세·월세 들어가기: '${q}'`, c.why === 'nomatch' && i.ok && want.test(i.value.head), { c: c.why, need: c.need, i: i.value && i.value.head }); }
   for (const q of ['빌라 보증금 5천에 월세 100이면 전세 2억이랑 뭐가 나아요?', '전세 3억 살다가 8억 아파트 사려면?', '보증금 2억 돌려받을 수 있을까?', '집주인이 전세 보증금 3억에서 5% 올려 달래요', '전세 끼고 5억 아파트 사려면?'])
     check(`전세·월세 들어가기 아님(비교·매매·안전·인상): '${q}'`, ((GC.infoAnswer(q, { tool: true }) || {}).id) !== 'rent_in');
+  /* 임차 의도 vs 매수 의도 판정(guide-core rentIntent) + 규칙 경로(실제 AI 안 씀)도 같은 답 */
+  [['아파트 전세 보증금 2억이면 대출 포함해서 들어갈 수 있어요?', 'lease'], ['전세대출 한도 얼마나 나와?', 'lease'], ['보증금 5천 월세 100짜리 방 구하려는데 현금 3천이면 돼?', 'lease'], ['오피스텔 보증금 1천에 월세 70 구하려고 해요', 'lease'],
+    ['전세 3억 살다가 8억 아파트 사려면?', 'buy'], ['전세 보증금 4억 빼서 집 사려는데 얼마까지 돼?', 'buy'], ['전세 끼고 5억 아파트 사려면?', 'buy'], ['전세에서 매매로 갈아타려면 얼마까지 돼?', 'buy'], ['보증금 4억에 전세대출 1억 있고 현금 1억이면 집 살 수 있어?', 'buy'],
+    ['아 전세대출은 4억이야', 'other'], ['빌라 보증금 5천에 월세 100이면 전세 2억이랑 뭐가 나아요?', 'other'], ['보증금 2억 돌려받을 수 있을까?', 'other'], ['집주인이 전세 보증금 3억에서 5% 올려 달래요', 'other'], ['송파구 아파트 시세', '']]
+    .forEach(([q, w]) => check(`의도 판정 ${w || '없음'}: '${q}'`, GC.rentIntent(q) === w, GC.rentIntent(q)));
+  for (const [q, want] of RIN) {
+    const c = await R.converse([q], R.envOf());
+    check(`규칙 경로도 임차 답(집값 안 물음): '${q}'`, want.test(c.text) && !/집값\(매매가\)/.test(c.text), { route: c.route, text: String(c.text).slice(0, 160) });
+  }
   check('acq_tax 도구 설명: 주택 전용·비주택은 rule_info(600자 안)', /주택\(아파트·빌라·단독·다가구\) 전용/.test(TL.TOOLS.acq_tax.d) && (TL.TOOLS.acq_tax.t + TL.TOOLS.acq_tax.d).length < 600);
 
   console.log(`ai-live-quality(실제 AI 20~30턴 실패 원인 회귀): ${ok} 통과 · ${bad} 실패`);
