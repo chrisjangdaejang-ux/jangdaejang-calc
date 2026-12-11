@@ -594,10 +594,46 @@
     /* 전세에서 집 사기 계산이 끝난 뒤 금액만 고치는 말('아 전세대출은 4억이야'·'현금은 1억 5천이야') → 같은 상담을 고친 금액으로 다시 계산
        (대표 12/10 19:49 실제 앱: 계산 뒤 정정하면 집값을 되묻던 것 — engine #168·#174). 한도·세금·시세처럼 새 질문은 그대로 새 상담으로 */
     /* 부부 소득 비교(engine #289) 뒤 '합산 가능하대·합산으로 계산해줘' / '본인 소득만으로' → 같은 상담을 그 소득으로 다시 계산(새 상담 메뉴로 빠지지 않게) */
+    const pairState = last && last.sc === 'rent_to_buy' && last.a && last.a.incomePair ? last.a : null;
+    /* 배우자 대출 1년 원리금 답 — '배우자 대출 원리금은 1년에 600만 원'·'연간 600만 원 갚아요'·되물은 뒤 '600만 원이요'·'0원'(engine PR #295 교차 검증: 자연스러운 답이 메뉴로 빠지거나 잔액 600만 원으로 덮어쓰던 것) */
+    const annual = (() => {
+      if (!pairState || !pairState.spouseDbal || !(pairState.dbal > 0)) return null;
+      const tt = t.trim(), zero = /(?:^|[^\d,.])0\s*원|(?:원리금|상환|갚을\s*돈)\S*\s*(?:없|안\s*(?:갚|내))/.test(tt) && !/[1-9]/.test(tt.replace(/1\s*년/g, ''));
+      if (zero && /(원리금|상환|갚)/.test(tt)) return 0;
+      const m = moneys(tt);
+      if (m.length !== 1 || tt.length > 60 || /(연봉|소득|월급|보증금|전세|현금|모은|집값|매매)/.test(tt)) return null;
+      const pay = /(원리금|상환|갚)/.test(tt) && /(1년|일\s*년|연간|연\s|한\s*해|매년|해마다|1년에|년에|원리금)/.test(tt);
+      const bare = pairState.spouseAnnual == null && /^(?:(?:배우자|아내|남편|부인|와이프|신랑)(?:는|은|도)?\s*)?[\d,.\s]*(?:억|천|만|원|\s)*(?:원)?\s*(?:이요|이에요|예요|요|입니다|정도(?:요|예요)?|쯤(?:이요|요)?)?[.!]?$/.test(tt);
+      return pay || bare ? m[0].v : null;
+    })();
+    /* 비교 중 '배우자 연봉은 5천이야'·'제 연봉은 7천으로 고칠게' → 그 사람 소득만 고쳐 두 가정을 다시 비교(전체 소득을 덮어써 비교가 사라지던 것 — PR #295 교차 검증) */
+    if (pairState && t.length <= 50 && /(연봉|소득|월급)/.test(t) && !/(대출|빚|원리금|보증금|현금)/.test(t)) {
+      const mm = moneys(t), sp = /(배우자|아내|남편|부인|와이프|신랑|와이프)/.test(t), me = /(^|\s)(제|저|내|나|본인)(?:의)?\s*(?:는|은)?\s*(연봉|소득)?/.test(t);
+      const mon = /(월급|월\s*소득|한\s*달)/.test(t) && mm.length === 1 && mm[0].v < 3000, yv = mm.length === 1 ? (mon ? mm[0].v * 12 : mm[0].v) : 0;
+      if (mm.length === 1 && yv >= 500 && sp !== me) {
+        const P2 = Object.assign({}, pairState.incomePair); P2[sp ? 'spouse' : 'own'] = yv;
+        const a = Object.assign({}, pairState, { incomePair: P2, income: P2.own });
+        return { st: { id: 'rent_to_buy', a, from: { income: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
+          fix: `${sp ? '배우자' : '본인'} 연 소득을 ${won(yv)}${mon ? `(월 ${won(mm[0].v)} × 12개월)` : ''}으로 고쳐 두 경우를 다시 비교할게요.` };
+      }
+    }
+    if (annual != null && annual >= 0) {
+      const a = Object.assign({}, pairState, { spouseAnnual: annual });
+      return { st: { id: 'rent_to_buy', a, from: {}, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
+        fix: `배우자 대출의 1년 원리금 ${won(annual)}을 합산 가정에 반영했어요.` };
+    }
     if (last && last.sc === 'rent_to_buy' && last.a && last.a.incomePair && t.length <= 60 && !/\d/.test(t)) {
       const P = last.a.incomePair, both = /합산|합쳐|합친|같이\s*(?:넣|계산)|둘\s*다/.test(t) && !/(안\s*(?:되|돼|된)|불가|못\s*해|어렵)/.test(t), solo = /(본인|제|저|내)\s*(?:소득|연봉)?\s*만|합산.{0,6}(안\s*(?:되|돼|된)|불가|못\s*해|어렵)/.test(t);
       if (both || solo) {
-        const a = Object.assign({}, last.a); delete a.incomePair; a.ownIncomeConfirmed = !both; a.income = both ? P.own + P.spouse : P.own;
+        if (both && pairState.spouseDbal && pairState.dbal > 0 && pairState.spouseAnnual == null) {
+          return { ask: { t: '배우자 대출의 1년 원리금(원금과 이자를 합쳐 1년에 갚는 돈)을 알려 주세요. 예를 들어 배우자 대출 1년 원리금은 600만 원이라고 답하면 두 경우를 다시 비교해 드려요.', why: '' }, st: null };
+        }
+        const a = Object.assign({}, last.a);
+        if (a.spouseDbal) {
+          if (both) a.debt = (+a.debt || +a.side_debt || 0) + (+a.spouseAnnual || 0);
+          delete a.dbal; /* 합산이면 배우자 대출은 1년 원리금으로 이미 넣었고(0원 포함), 본인만이면 배우자 대출은 심사에서 빠짐 */
+        }
+        delete a.incomePair; delete a.spouseDbal; delete a.spouseAnnual; a.ownIncomeConfirmed = !both; a.income = both ? P.own + P.spouse : P.own;
         return { st: { id: 'rent_to_buy', a, from: { income: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 }, fix: `${both ? '부부 합산' : '본인'} 연 소득 ${won(a.income)}으로 다시 계산할게요.` };
       }
     }
@@ -607,8 +643,8 @@
       const rest = t.trim().replace(spouse, '');
       const amount = moneys(rest);
       /* '배우자는 4천만 원 대출이 있어요' — 소득·집값이 아니라 배우자 기존 대출(합산 심사 때 함께 봄). 대출 한도 상담·4천만 원 집으로 빠지던 것(engine #174 PR #292 남은 실패) */
-      if (rest !== t.trim() && amount.length === 1 && /(대출|빚|융자)/.test(rest) && !/전세\s*(자금)?\s*대출/.test(rest)) {
-        const a = Object.assign({}, last.a, { dbal: amount[0].v, spouseDbal: true });
+      if (rest !== t.trim() && amount.length === 1 && /(대출|빚|융자)/.test(rest) && !/전세\s*(자금)?\s*대출/.test(rest) && !/(원리금|상환|갚|이자)/.test(rest)) {
+        const a = Object.assign({}, last.a, { dbal: amount[0].v, spouseDbal: true, spouseAnnual: null });
         return { st: { id: 'rent_to_buy', a, from: { dbal: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 }, fix: `배우자 대출 ${won(amount[0].v)}은 소득이 아니라 기존 대출로 넣을게요 — 부부 소득을 합산해 심사하면 이 대출의 1년 원리금도 함께 계산돼요.` };
       }
       if (last.a.ownIncomeConfirmed && !last.a.incomePair &&
@@ -1596,15 +1632,18 @@
     const B = budgetCalc(a2, E, use);
     if (a.incomePair && use > 0) {
       const { own, spouse } = a.incomePair;
-      const combined = budgetCalc(Object.assign({}, a2, { income: own + spouse }), E, use);
+      const spouseDebtUnknown = a.spouseDbal && a.dbal > 0 && a.spouseAnnual == null;
+      const combined = spouseDebtUnknown ? null : budgetCalc(Object.assign({}, a2, {
+        income: own + spouse, debt: a2.debt + (+a.spouseAnnual || 0),
+      }), E, use);
       return {
         head: '부부 소득 합산이 가능한지 먼저 확인해 주세요',
         ex: "합산이 된다면 '합산으로 계산해 줘', 안 된다면 '본인 소득만으로 계산해 줘'라고 말씀해 주세요. 그 소득으로 바로 다시 계산해 드려요.",
         nums: [
           { k: '쓸 수 있는 돈', v: won(use), s: `보증금 ${won(+a.dep)} − 전세대출 ${won(JL)} + 모은 돈 ${won(+a.cash || 0)}` },
           { k: '본인만 가정한 최대 집값', v: won(B.P), s: `본인 연 소득 ${won(own)}` },
-          { k: '합산 가정 최대 집값', v: won(combined.P), s: `합산 가정 연 소득 ${won(own + spouse)} · 배우자 연 소득 ${won(spouse)}` },
-          { k: '두 가정의 차이', v: won(Math.abs(combined.P - B.P)) },
+          { k: '합산 가정 최대 집값', v: combined ? won(combined.P) : '배우자 대출의 1년 원리금 확인 필요', s: `합산 가정 연 소득 ${won(own + spouse)} · 배우자 연 소득 ${won(spouse)}` },
+          ...(combined ? [{ k: '두 가정의 차이', v: won(Math.abs(combined.P - B.P)) }] : []),
         ],
         warn: ['은행과 상품마다 배우자 소득 합산 기준이 달라요. 배우자 대출이 있다면 함께 확인해 주세요. 두 값은 현재 입력과 같은 계산 규칙으로 비교한 참고값이에요.'],
         src: ['fsc_dsr', 'loan'],
