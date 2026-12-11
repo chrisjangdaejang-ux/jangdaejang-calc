@@ -23,6 +23,18 @@ const cases = [
     const pass = /만 53세/.test(a) && premature.test(a) === qualifies && (qualifies || /지금 나이|앞으로의 나이/.test(a));
     ok += pass; if (!pass) console.log('FAIL', id, a.slice(0, 200));
   }
-  console.log(`asst-spouse-future-311: ${ok}/${cases.length}`);
-  process.exitCode = ok === cases.length ? 0 : 1;
+  /* 길잡이 주택연금 카드(guide-core pensionRead) 경로도 같은 규칙 */
+  const G = [
+    ['주택연금 알아보고 싶어요. 저는 만 53세예요. 내년에 남편은 만 55세가 돼요', false],
+    ['주택연금 알아보고 싶어요. 남편은 다음 달에 만 55세가 돼요. 저는 만 53세', false],
+    ['주택연금 알아보고 싶어요. 저는 만 53세이고 남편은 지금 만 55세예요', true],
+  ];
+  for (const [q, qualifies] of G) {
+    const a = (await converse([q], envOf(), null)).text;
+    const pass = /만 53세/.test(a) && /배우자가 만 55세 이상이라 나이 기준은 맞아요/.test(a) === qualifies && (qualifies || /배우자의 지금 나이/.test(a));
+    ok += pass; if (!pass) console.log('FAIL guide', q, a.slice(0, 200));
+  }
+  const total = cases.length + G.length;
+  console.log(`asst-spouse-future-311: ${ok}/${total}`);
+  process.exitCode = ok === total ? 0 : 1;
 })().catch(e => { console.error(e); process.exitCode = 2; });
