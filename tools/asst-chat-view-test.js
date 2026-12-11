@@ -5,7 +5,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const page = read('assistant/index.html'), sw = read('sw.js'), gd = read('assets/guide.js');
 let ok = 0, bad = 0; const check = (n, c) => { if (c) ok++; else { bad++; console.log('  실패: ' + n); } };
 check('① 열자마자: 오늘 첫인사(날짜 구분선)를 맨 위로 — 소식 뒤에 내가 말을 걸었으면 마지막 대화', /function anchorEl\(\)/.test(page) && /'\[data-mid="hello@' \+ TODAY \+ '"\]'/.test(page) && /\.gb\.me/.test(page) && /scroll: scrollHook/.test(page) && /if \(o\.scroll\) \{ if \(!noScroll\) o\.scroll\(last, painted\+\+\); return; \}/.test(gd));
-check('① 알림을 눌러 들어와도 첫인사부터(#m= 도 같은 기준점)', page.includes('if (showTodayTalk()) { goneTo=id; return; }') && page.includes('if (hid && showTodayTalk()) return;') && /firstView\(hid\)/.test(page));
+check('① 알림을 누르면 과거 첫인사가 아닌 최신 대화 하단', page.includes('goneTo = id;\n    if (!typing()) bottom();') && page.includes('if (hid || pushEntry()) { bottom(); return; }') && /firstView\(hid\)/.test(page));
 check('① 알림 소식은 자료 계산 뒤에(새 모양으로) — 먼저 넣지 않음', /function addInbox\(items\)/.test(page) && /INB = (FRESH\.then\(function \(\) \{ return )?TH\.inboxTake\(\)/.test(page) && /then\(function \(\) \{ return INB; \}\)\.then\(addInbox\)/.test(page));
 check('① 예전 모양으로 저장된 오늘 소식·인사도 새 모양으로 다시 그림', /!r\.am\.short && byKey\[r\.id\]/.test(page) && /hl\.v !== 2/.test(page) && /sortByTime\(\)/.test(gd));
 check('② 채팅: 왼쪽 비서 얼굴·이름 + 말풍선, 이어지는 말은 얼굴 자리만', /function row\(inner, cont\)/.test(page) && /class="av"/.test(page) && /class="nm"/.test(page) && /\.arow\.cont \.av\{visibility:hidden/.test(page));
@@ -16,7 +16,7 @@ check('③ 밝은 화면만(대표 12/7 10:25) — 휴대폰 어두운 모드·�
 check('③ 아래 버튼 줄·입력칸 낮게', /#chat \.gch-in input\{min-height:44px/.test(page) && /\.tb-qb a\{min-height:34px/.test(page));
 check('④ 새 판 바로 적용: 서비스 워커 skipWaiting·clients.claim + 화면 controllerchange 한 번 새로 고침', /self\.skipWaiting\(\)/.test(sw) && /self\.clients\.claim\(\)/.test(sw) && /addEventListener\('controllerchange'/.test(page) && /jdj_sw_rl/.test(page));
 check('④ 알림 소식도 짧은 제목·숫자·꼬리표를 함께 남김(서비스 워커)', /short: String\(m\.short \|\| ''\)/.test(sw) && /num: String\(m\.num \|\| ''\)/.test(sw));
-check('④ 파일 번호: guide v82 · assistant-core v21', /guide\.js\?v=83/.test(page) && /guide\.js\?v=83/.test(sw) && /assistant-core\.js\?v=21/.test(page) && /assistant-core\.js\?v=21/.test(sw));
+check('④ 파일 번호: guide v82 · assistant-core v21', /guide\.js\?v=87/.test(page) && /guide\.js\?v=87/.test(sw) && /assistant-core\.js\?v=21/.test(page) && /assistant-core\.js\?v=21/.test(sw));
 check('⑤ 관심 단지가 있으면 첫 3개 = 1위 전국 이슈 · 비슷한 가격대(또는 내 단지 새 거래) · 내 단지 세금, 없으면 계산 순서 그대로', /function pinMine\(L\)/.test(page) && /MSGS = pinMine\(/.test(page) && /m\.ty === 'sim'/.test(page) && /m\.kind === 'tax'/.test(page) && /var b = BASE; if \(!b \|\| !b\.apt\) return L;/.test(page));
 check('⑤ 질문 단추도 관심 단지 기준(비교·지금 팔면 세금)', /function mineAsks\(shown\)/.test(page) && /' vs ' \+ shortApt\(sim\.apt\) \+ ' 비교'/.test(page) && /지금 팔면 세금은\?/.test(page) && /var qs = mineAsks\(shown\) \|\|/.test(page));
 check('⑤ 이슈 숫자가 없으면(곳 보도) 관심 지역 한국부동산원 주간 변동 + 출처 한 줄', /function hotNum\(m, briefs\)/.test(page) && /B\.rone/.test(page) && /numSrc/.test(page) && /한국부동산원/.test(page));

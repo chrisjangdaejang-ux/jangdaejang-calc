@@ -109,6 +109,7 @@ const CARDE = (() => { try {
 } catch (e) { return null; } })();
 /* 규칙 상담 모듈 도구(assets/asst-rule-tools.js — 대표 12/10 10:41 '모든 자료·계산기를 AI 비서에'): 화면 guide.js toolEnv 와 같은 창구를 시험 자료로 */
 const RT = require('../../assets/asst-rule-tools.js'), ANEWS = require('../../assets/asst-news.js');
+const AGEN = require('../../assets/asst-generic.js');   // 흔한 짧은 질문 바로 답하기(engine #286)
 const ALEAD = !process.env.JDJ_NO_LEAD && fs.existsSync(path.join(ROOT, 'assets/asst-lead.js')) ? require('../../assets/asst-lead.js') : null;   // JDJ_NO_LEAD=1 → '고치기 전' 비교   // 앞 문장 + 뒤 질문(대표 12/10 12:57) — 예전 코드로 '고치기 전' 점수를 잴 때는 없음
 const NEWSF = (() => { try { return JSON.parse(read('tools/fixtures/asst-news.json')); } catch (e) { return null; } })();
 const NOTF = (() => { try { return JSON.parse(read('tools/fixtures/asst-notice/notices.json')); } catch (e) { return null; } })();
@@ -193,6 +194,18 @@ async function converse(texts, E, cardLog) {
         push(textOf({ head: NA.card.head, nums: NA.card.nums, ex: NA.card.ex }).join(' ') + (NA.card.ex2 || []).map(r => ' ' + r.join(' ')).join('')); push(NA.card.asOf || '');
         if (!NA.none) { rec.src++; rec.asOf++; } rec.cards++; (NA.links || []).forEach(l => rec.links.push(l.href)); if (NA.next) { push(NA.next); rec.quick++; }
         bm({ card: { head: NA.card.head } }); ST = null; rec.tp = null; continue;
+      }
+    }
+    /* ⓪-g 흔한 짧은 질문(화면 guide.js 와 같은 자리 — 뉴스 다음, 시세 전): assets/asst-generic.js — 집 종류만·브랜드만·세금·내 집 마련·전망·금리 영향·지역 미래가치·공시가격(engine #286) */
+    if (!rec.mkPend && !(ST && !ST.done && ST.asked) && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq))) {
+      const GA = AGEN.answer(t);
+      if (GA) {
+        rec.routes.push(GA.kind); if (!rec.route) rec.route = GA.kind; rec.tools.push(GA.kind);
+        push(textOf({ head: GA.card.head, nums: GA.card.nums, ex: GA.card.ex }).join(' ')); rec.cards++; (GA.links || []).forEach(l => rec.links.push(l.href));
+        bm({ card: { head: GA.card.head } });
+        if (GA.news && NEWSF) { const NA = await ANEWS.answer(GA.news, { today: NEWSF.today, news: async () => NEWSF.news, market: async () => NEWSF.market, loanRates: async () => NEWSF.loanRates }).catch(() => null); if (NA && NA.card) { push(textOf({ head: NA.card.head, nums: NA.card.nums, ex: NA.card.ex }).join(' ')); push(NA.card.asOf || ''); rec.src++; rec.asOf++; rec.cards++; } }
+        if (GA.ask) { push(GA.ask); rec.asks.push('gen'); rec.askN++; bm({ t: GA.ask }); }
+        ST = null; rec.tp = null; continue;
       }
     }
     /* ⓪-m 시세 질문(화면 guide.js 와 같은 순서 — 가리키는 말 풀기 다음, 조건으로 집 찾기 전): assets/asst-market.js — 단지 전월세·구/시/동 시세 요약·지역 되묻기 */

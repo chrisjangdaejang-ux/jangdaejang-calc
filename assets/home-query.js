@@ -91,6 +91,7 @@
   }
   /** 문장 → 지역 { dongs:[{code, gu, sido, name, names}], gus:[{code, name, sido}], amb:[{w, cands:[{code, gu, sido, name, names|t}]}], sido:[시·도 앞 두 자리] }
       hint: { sido:'11', gus:['11680'] } 앞 대화에서 정한 곳(같은 이름 동을 고를 때만 씀) */
+  const BARE_WORD = /^(예산|무주|고령|음성|장수|영동|고성|보성|광양|진도|완도|정선|영양|청양|화순|단양|양구|인제|함평|부여|서천|성주|의성|태안)$/;
   function region(text, D, hint) {
     D = D || DICT; const out = { dongs: [], gus: [], amb: [], sido: [], words: [] };
     if (!D) return out;
@@ -118,6 +119,8 @@
       /* 같은 말이 구 이름이자 동 이름(예: '중구'·'서구'는 구, '목동'은 동)이면 꼬리로 판단 — '구·시·군'이면 구, '동·읍·면·가'면 동 */
       /* '성동'처럼 꼬리 없는 말이 구 이름(성동구)이면 구로 — 따로 쓴 '성동'은 독립 지명 '성동구'(낱말 머리에서만 잡으니 '삼성동' 안의 '성동'은 여기 오지 않음) */
       if (gs.length) {
+        /* '군·시' 꼬리 없는 이름이 흔한 낱말과 같으면(예산·고령·음성·장수·영동대로) 시·도를 함께 쓰거나 바로 뒤가 지역 말일 때만(guide-core BARE_WORD 와 같은 목록, 실제 AI 시험 12/10) */
+        if (gs.every(v => v.bare) && BARE_WORD.test(m.k) && !said.sd.length && !new RegExp(m.k + '\\s*(?:아파트|빌라|주택|단독|상가|토지|땅|집값|시세|쪽|지역|근처|에서|으로\\s*이사|로\\s*이사)').test(raw)) continue;
         gm.push({ k: m.k, v: gs });
       } else if (ds.length) {
         const bare = ds.every(v => v.bare);
