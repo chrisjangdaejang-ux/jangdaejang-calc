@@ -1,6 +1,6 @@
 /* 대출 금리 칸 아래 '현재 은행 공시 금리 범위' 참고 한 줄 (2026-12-12, engine PR #314 scripts/fss_loans.py)
    자료: 공개 data/fss_loans.json(금융감독원 금융상품한눈에 공시를 집예보가 하루 한 번 받아 저장한 것) — 화면은 이 저장본만 읽고 금융감독원을 직접 부르지 않아요.
-   쓰는 곳: <script src="…/assets/fss-rate-hint.js?v=1" data-kind="mortgage|rent|both" data-input="rate" defer></script>
+   쓰는 곳: <script src="…/assets/fss-rate-hint.js?v=2" data-kind="mortgage|rent|both" data-input="rate" [data-wrap=".box"] defer></script>
      · 금리 칸(id = data-input, 기본 rate) 바로 아래 한 줄: '은행 주담대 공시 연 a~b% · 공시 평균 c%' + 기준일·출처 + '신용·조건에 따라 달라요, 공시는 확정 제안이 아니에요'
      · '공시 평균 c% 넣기' 단추: 누르면 그 값을 금리 칸에 넣고 다시 계산(input 이벤트). 칸에 이미 넣은 값은 자동으로 바꾸지 않음.
    자료가 없거나 모양이 다르면 아무것도 그리지 않음(계산기는 그대로). 특정 은행·상품을 권하지 않음. 검사: tools/fss-rate-test.js */
@@ -29,7 +29,7 @@
     return { text: '참고: 현재 ' + segs.join(' · '), src: '금융감독원 금융상품한눈에 공시 기준, ' + F.collected + mon + '. 실제 금리는 신용·소득·조건에 따라 달라지고, 공시는 확정 제안이 아니에요.', fill: fill };
   }
   if (typeof module !== 'undefined' && module.exports) { module.exports = { hint: hint, part: part }; return; }
-  var me = document.currentScript, kind = (me && me.getAttribute('data-kind')) || 'mortgage', id = (me && me.getAttribute('data-input')) || 'rate';
+  var me = document.currentScript, kind = (me && me.getAttribute('data-kind')) || 'mortgage', id = (me && me.getAttribute('data-input')) || 'rate', wsel = (me && me.getAttribute('data-wrap')) || '';
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   function draw(F) {
     var inp = document.getElementById(id); if (!inp || document.getElementById('fssHint')) return;
@@ -45,7 +45,7 @@
       b.hidden = false; b.textContent = '공시 평균 ' + h.fill + '% 넣기';
       b.addEventListener('click', function () { inp.value = String(h.fill); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); inp.focus(); });
     }
-    var wrap = inp.closest('.inp') || inp;
+    var wrap = (wsel && inp.closest(wsel)) || inp.closest('.inp') || inp;   // data-wrap: 금리 칸을 감싼 상자(예: 갈아타기 화면 .box) 바로 아래에
     var after = wrap.nextElementSibling && wrap.nextElementSibling.classList && wrap.nextElementSibling.classList.contains('hint') ? wrap.nextElementSibling : wrap;
     after.parentNode.insertBefore(box, after.nextSibling);
   }
