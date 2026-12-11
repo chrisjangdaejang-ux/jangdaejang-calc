@@ -2073,6 +2073,17 @@
     const T = TAXE(), today = todayKst(), H = holdYears(t, today), nm = KNAME[kind];
     const law = { head: `${nm}(주택 아님) 양도세는 주택과 달리 1주택 비과세가 없고, 보유 기간에 따라 세율이 달라요`, nums: [{ k: '1년 미만', v: '50%' }, { k: '1년 이상 2년 미만', v: '40%' }, { k: '2년 이상', v: '기본세율 6~45%' + (kind === 'land' || kind === 'farmland' ? ' (비사업용 토지 +10%p)' : '') }, { k: '장기보유특별공제', v: '3년 이상 연 2%, 15년 이상 30%' }] };
     if (!T || !T.cgtNonHouse || M.length < 2 || !H) return Object.assign(law, { ex: '산 값·판(팔) 값·보유 기간(예: 3억에 사서 10년 보유, 6억에 팔면)을 알려 주시면 바로 계산해 드려요. 지방소득세(양도세의 10%)가 따로 붙어요.', src: ['cgt104'] });
+    /* 산 값·판 값은 말한 순서가 아니라 금액 뒤·앞 말로(Codex 검토 PR #78: '6억에 팔면 양도세? 3억에 샀어'를 6억에 사서 3억에 판 것으로 읽어 0원) */
+    const roleOf = m => { const a = t.slice(m.i + m.s.length, m.i + m.s.length + 10), b = t.slice(Math.max(0, m.i - 8), m.i);
+      if (/(산\s*값|매입\s*가|취득\s*가|구입\s*가|살\s*때)\s*(?:은|는|이|가|:)?\s*$/.test(b)) return 'acq';   // 앞 이름표가 먼저('매도가 6억 매입가 3억'의 6억 뒤 '매입'은 다음 금액 것)
+      if (/(판\s*값|팔\s*값|매도\s*가|양도\s*가|팔\s*때)\s*(?:은|는|이|가|:)?\s*$/.test(b)) return 'sale';
+      if (/^\s*(?:원\s*)?(?:에|으로|로)?\s*(?:사(?!\s*업)|샀|산(?!\s*값)|매입(?!\s*가)|취득(?!\s*[가세])|구입(?!\s*가)|주고)/.test(a)) return 'acq';
+      if (/^\s*(?:원\s*)?(?:에|으로|로)?\s*(?:팔(?!\s*값)|판(?!\s*값)|매도(?!\s*가)|양도(?!\s*[가세])|처분|매각)/.test(a)) return 'sale';
+      return null; };
+    let mA = M.find(m => roleOf(m) === 'acq'), mS = M.find(m => roleOf(m) === 'sale' && m !== mA);
+    if (mA && !mS) mS = M.find(m => m !== mA && !roleOf(m)) || null; else if (mS && !mA) mA = M.find(m => m !== mS && !roleOf(m)) || null;
+    if (!mA || !mS) { mA = M[0]; mS = M[1]; }
+    M = [mA, mS];
     const acqP = M[0].v * 1e4, saleP = M[1].v * 1e4, acqDate = T.addYears(today, -H.y);
     const run = nb => T.cgtNonHouse({ kind, acqDate, saleDate: today, acqPrice: acqP, salePrice: saleP, expenses: 0, nonBiz: nb });
     const nb = /비사업용/.test(f), r = run(nb), alt = (kind === 'land' || kind === 'farmland') && !nb && !/사업용/.test(f) ? run(true) : null;
@@ -2085,7 +2096,9 @@
   function kindBrokerCard(kind, f, t, M) {
     const L0 = LOANC(), lease = /(보증금|월세|전세|임대|세놓|세주)/.test(f) && !/(매매|사고|팔고|매입|매도)/.test(f);
     const num = re => { const m = re.exec(t); if (!m) return null; const n = parseFloat(m[1].replace(/,/g, '')); return m[2] === '억' ? n * 10000 : m[2] === '천만' || m[2] === '천' ? n * 1000 : n; };
-    const dep = lease ? (num(/보증금\s*([\d,.]+)\s*(억|천만|천|만)?/) ?? (M[0] ? M[0].v : null)) : null, rent = lease ? (num(/월세\s*([\d,.]+)\s*(억|천만|천|만)?/) || 0) : 0;
+    /* '보증금 1억 5천만원'처럼 나눠 쓴 금액도 공용 금액 읽기(moneys)로 — 1억만 읽어 396만 원이 나오던 것(Codex 검토 PR #78). 단위 없는 '월세 300'은 만 원으로 */
+    const near = kw => { const k = new RegExp(kw + '\\s*(?:은|는|이|가|:)?\\s*').exec(t); if (!k) return null; const e = k.index + k[0].length, m = M.find(x => x.i >= e && x.i - e <= 2); return m ? m.v : null; };
+    const dep = lease ? (near('보증금') ?? num(/보증금\s*([\d,.]+)\s*(억|천만|천|만)?/) ?? (M[0] ? M[0].v : null)) : null, rent = lease ? (near('월세') ?? num(/월세\s*([\d,.]+)\s*(억|천만|천|만)?/) ?? 0) : 0;
     const amt = lease ? dep : M.length ? M[0].v : null, resOffi = kind === 'offi' && !/(업무용|사무실용)/.test(f);
     const rateTxt = resOffi ? (lease ? '0.4%' : '0.5%') : '0.9% 이내 협의';
     if (!L0 || !L0.brokerKind || amt == null) return { head: `${KNAME[kind]} 중개보수는 ${resOffi ? '주거용 오피스텔 상한 요율 ' + rateTxt : '거래금액의 ' + rateTxt}예요`, nums: [{ k: '주거용 오피스텔(85㎡ 이하·부엌·화장실)', v: '매매 0.5% · 임대차 0.4%' }, { k: '상가·건물·토지·업무용 오피스텔', v: '0.9% 이내 협의' }],
@@ -2182,7 +2195,8 @@
       make: (f, t, M) => kindCgtCard(KIND_OF(f), f, t, M) },
     { id: 'kind_broker', sc: 'broker_fee', when: f => /(중개보수|복비|중개수수료|부동산수수료)/.test(f) && KIND_OF(f) && !/(아파트|빌라|다세대|연립|단독|다가구|주택)/.test(f),
       make: (f, t, M) => kindBrokerCard(KIND_OF(f), f, t, M) },
-    { id: 'kind_conv', sc: '', when: f => /(전환율|전월세전환|월세로(바꾸|바꿀|전환)|보증금을월세로)/.test(f),
+    /* 금액을 주고 전환율을 계산해 달라면 계산기(wolse_conv)로 — 이 안내 카드가 가로채 4.8% 계산이 사라지던 것(Codex 검토 PR #78) */
+    { id: 'kind_conv', sc: '', when: (f, t, M) => /(전환율|전월세전환|월세로(바꾸|바꿀|전환)|보증금을월세로)/.test(f) && !((M || []).length >= 2 && /월세/.test(f)),
       make: (f) => { const C = RENTC(), comm = /(상가|점포|가게|사무실|근생|근린생활)/.test(f), r = C && C.convCap ? C.convCap(comm ? 'comm' : 'apt', 0) : null;
         return { head: comm ? '상가는 보증금을 월세로 바꿀 때 연 12%와 한국은행 기준금리 × 4.5배 중 낮은 비율까지만 받을 수 있어요' : '주택은 보증금을 월세로 바꿀 때 연 10%와 한국은행 기준금리 + 2%p 중 낮은 비율까지만 받을 수 있어요',
           nums: [{ k: '주택(아파트·빌라·단독·주거용 오피스텔)', v: '연 10%와 기준금리 + 2%p 중 낮은 쪽' }, { k: '상가(상가임대차법 적용)', v: '연 12%와 기준금리 × 4.5배 중 낮은 쪽' }, { k: '계산', v: '1년 월세 합계 ÷ 월세로 바꾼 보증금' }],
