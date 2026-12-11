@@ -80,7 +80,7 @@ check('guide.js: 잠시 둔 흐름은 하나만', /LOG\.forEach\(m => \{ if \(m 
 check('guide.js: 되물은 단지·지역 합치기 — 새 질문이면 안 합침(4곳)', (GJ.match(/PEND && t && qv === undefined && \(!ST \|\| !ST\.id \|\| ST\.done\) && !C\(\)\.ownQ\(t\)/g) || []).length === 4);
 check('guide.js: 되물은 단지·지역도 만료', /C\(\)\.askStale\(PAT\)\) \{ VPEND = RPEND = SPEND = LPEND = ''; \}/.test(GJ));
 check('내 비서: [이어서 하기] 단추(^rs:)', /m\.pz \? '<div class="qs2"><button type="button" data-qv="\^rs:'/.test(AS));
-check('버전: guide-core v48·guide v82·hybrid v16 이상 (화면·서비스 워커)', ['index.html', 'assistant/index.html', 'solve/index.html', 'sw.js'].every(f => /guide-core\.js\?v=53/.test(read(f)) && /guide\.js\?v=87/.test(read(f))) && +(/assistant-hybrid\.js\?v=(\d+)/.exec(AS) || [0, 0])[1] >= 16);   // v101 hybrid v17(도구 결과 res — 두 AI 실제 AI 시험)
+check('버전: guide-core v48·guide v82·hybrid v16 이상 (화면·서비스 워커)', ['index.html', 'assistant/index.html', 'solve/index.html', 'sw.js'].every(f => /guide-core\.js\?v=53/.test(read(f)) && /guide\.js\?v=88/.test(read(f))) && +(/assistant-hybrid\.js\?v=(\d+)/.exec(AS) || [0, 0])[1] >= 16);   // v101 hybrid v17(도구 결과 res — 두 AI 실제 AI 시험)
 
 /* ⑥ 혼합 경로 */
 global.window = undefined;
