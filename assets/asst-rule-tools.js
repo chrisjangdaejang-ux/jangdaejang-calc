@@ -24,7 +24,7 @@
     station: ['가까운 지하철역', '단지에서 가까운 지하철역과 직선 거리·걸어서 걸리는 시간(추정). 예: "은마 근처 지하철역"'],
     home: ['조건으로 집 찾기', '지역·주택 종류·거래·예산·방 수·욕실·주차·준공 연도 조건으로 실거래 단지 찾기(방 수는 확인된 것만). 예: "청담동 방 4개 아파트 매매 30억 이하"'],
     info: ['제도·용어 안내', '세금·대출·청약·임대차 제도와 용어의 공식 안내(법 조문·공식 출처). 예: "DSR이 뭐예요", "토지거래허가구역이 뭐야"'],
-    calc: ['집예보 계산기', '취득세·양도세·종부세·재산세·증여세·상속세·중개보수·대출 한도·DSR·청약 가점·청약 가능 단지·전세 안전·갈아타기·내 집 마련 예산 계산. 사용자가 준 숫자로 하는 계산도 이 도구로 — 식("4억 2,400만 원 ÷ 0.9956"), 대출 월 상환액("대출 5억 20년 원리금균등 연 5%·6%"), 상속세·증여세 과세표준 → 산출세액("상속세 과세표준 10억 산출세액"), 법정상속분("배우자와 자녀 2명 법정상속분 9억"), 대출액별 매입가 상한("현금 4억 수리비 5천 빼고 취득비 2% 대출 2억·3억 매입가 상한"), 본전 매도가("매입가 4억 취득세 440만 원 매도 수수료 0.44% 본전 매도가"). 직접 계산해 숫자를 지어내지 말고 이 도구 결과를 써요. 예: "증여세 10억 아파트 성년 자녀 한 명", "중개보수 매매 10억"'],
+    calc: ['집예보 계산기', '취득세·양도세·종부세·재산세·증여세·상속세·중개보수·대출 한도·DSR·청약 가점·전세 안전·갈아타기·내 집 마련 예산 계산. 사용자가 준 숫자로 하는 계산도 반드시 이 도구로(직접 계산·지어내기 금지): 식 "4억 2,400만 원 ÷ 0.9956", 월 상환액 "대출 5억 20년 원리금균등 연 5%·6%", 산출세액 "상속세 과세표준 10억", 법정상속분 "배우자와 자녀 2명 9억", 매입가 상한 "현금 4억 취득비 2% 대출 2억·3억"·"현금 2억 5천 자기자금 60% 비용 2.2%", 본전 매도가, 버틸 기간 "2억 ÷ 월 200만 원", 수익률 "월세 1,200만 매매가 72억", 평·㎡ 환산, 월세 전환 "전세 13억 5천 보증금 1억 연 4%·5%". 예: "증여세 10억 아파트 성년 자녀 한 명"'],
     news: ['뉴스·금리·오늘 거래', '오늘·최근 부동산 뉴스(여러 언론이 다룬 순), 한국은행 기준금리·주담대 평균 금리·은행별 전세대출 금리, 오늘 공개된 전국 신고가·거래 건수. 예: "오늘 부동산 뉴스", "기준금리 얼마"']
   };
   const won = v => { const m = Math.round(+v || 0), e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
@@ -108,7 +108,9 @@
 
   /* ① 식: '4억 2,400만 원 ÷ 0.9956' · '4억 2,400만 원을 0.9956으로 나누면' · 'A에 B를 곱하면' · 'A에서 B를 빼면' */
   function exprCard(q, G) {
-    if (!/(계산|얼마|값|결과|나누|나눈|나눠|곱하|곱한|더하|더한|빼|뺀|=|맞나|맞죠|맞는지|답)/.test(q)) return null;
+    /* 식만 있는 질문(12/12 2회차 S001 — 실제 AI 가 '50000만 원 + 350만 원 + … − 30061만 원'·'5억 + 350만 − 3억 61만'처럼 식만 넣으면 계산 말이 없어 null → '부족액을 확인하지 못했어요' 7턴 반복)도 계산 */
+    const pureExpr = /[-+×*÷/−–]/.test(q) && q.replace(/[\d,.\s%()+\-×*÷/−–=?xX]|억|천|백|만|원/g, '').length <= 2;
+    if (!pureExpr && !/(계산|얼마|값|결과|나누|나눈|나눠|곱하|곱한|더하|더한|빼|뺀|=|맞나|맞죠|맞는지|답|몇|합계|합치|총액|모두\s*합|부족액|차액)/.test(q)) return null;
     const { T, P } = operands(q, G); if (T.length < 2) return null;
     let S = P.replace(/[÷/]/g, ' / ').replace(/[×*✕]/g, ' * ').replace(/[−–]/g, ' - ').replace(/\+/g, ' + ')
       .replace(/(#\d+#)\s*x\s*(#\d+#)/gi, '$1 * $2');
@@ -126,7 +128,7 @@
     let r; try { r = evalExpr(toks, T); } catch (e) { return null; }
     if (!isFinite(r.v)) return null;
     const shown = toks.map(t => /^#\d+#$/.test(t) ? (o => o.money ? wonX(o.v) : o.pct ? `${fmtN(o.v * 100)}%` : fmtN(o.v))(T[+t.slice(1, -1)]) : t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
-    const val = r.d ? (Math.abs(r.v) >= 1 ? `약 ${wonX(r.v)}` : wonWon(r.v)) : fmtN(r.v);
+    const val = r.d ? (Math.abs(r.v) >= 1 ? `약 ${wonX(r.v)}` : wonWon(r.v)) : /(개월|몇\s*달|기간|버티|버틸)/.test(q) && toks.includes('/') && r.v > 0 && r.v < 1200 ? monthsTxt(r.v) : fmtN(r.v);
     return res(`${shown} = ${val}`, [{ k: '계산 결과', v: val, s: r.d ? `원 단위 ${wonWon(r.v)}` : '말씀하신 숫자 그대로 계산' }, { k: '식', v: shown.slice(0, 60), s: '사칙연산(곱셈·나눗셈 먼저)' }],
       [`식: ${shown}`, `결과: ${val}`], '말씀하신 숫자로만 계산했어요. 만 원 아래는 반올림했어요.');
   }
@@ -247,9 +249,77 @@
     return res(`본전 매도가는 약 ${wonX(p)}이에요`, [{ k: '본전 매도가', v: `약 ${wonX(p)}`, s: `매도 수수료 약 ${wonX(p * rate)} 포함` }, { k: '넣은 비용 합계', v: wonX(sum), s: '매입가 + 말씀하신 비용' }],
       [`식: ${f}`], `식: ${f}. 말씀하신 비용만 넣었어요(양도세·보유세 등 다른 비용은 빠져 있어요).`);
   }
+  /* ---------- 사용자가 준 숫자로 하는 계산 2(engine #313 집중 개선 1회차 12/12 — 실제 AI 시험 48882063348 '계산 결과를 집예보 자료에서 확인하지 못했어요'로 미루던 것) ----------
+     ⑦ 기간(S016 '2억으로 월 부족분 200만 원 메우면 8년 4개월 맞나요') ⑧ 임대 수익률(S007 '월세 1,200만·매도 희망가 72억 단순 수익률') ⑨ 평 ↔ ㎡(S005 '전용 10평이면 몇 ㎡')
+     ⑩ 비율로 매입가 상한(S023 '자기자금 60%·세금·복비 2.2%·현금 2억 5천 → 상한') ⑪ 전세 → 월세 전환(S014 '연 4%·5%·6%로 월세 환산'). 말한 숫자만 — 모자라면 null(원래 흐름) */
+  const monthsTxt = mo => { const m = Math.round(mo * 10) / 10, y = Math.floor(Math.round(mo) / 12), r = Math.round(mo) - y * 12; return `약 ${fmtN(m, 1)}개월${y ? `(약 ${y}년${r ? ` ${r}개월` : ''})` : ''}`; };
+  const ctxOf = (q, x, n) => q.slice(Math.max(0, (x.i || 0) - (n || 10)), x.i || 0);
+  function durationCard(q, G) {
+    if (!/(몇\s*(?:개월|달|년)|얼마\s*(?:나|동안)|버틸|버티|버텨|메우|메울|메꾸|소진|바닥|쓸\s*수\s*있는\s*기간|기간)/.test(q)) return null;
+    const ms = G && G.moneys ? G.moneys(q) : []; if (ms.length < 2) return null;
+    const isMon = x => /(월|매달|매월|한\s*달|달마다|달에)\s*(?:에|씩)?\s*(?:생활비|부족(?:분|액)?|적자|지출|부담|이자|관리비)?\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 14)) || /^\s*(?:원)?\s*씩/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 4));
+    const mon = ms.filter(isMon); if (mon.length !== 1) return null;
+    const keep = ms.filter(x => x !== mon[0] && (/^\s*(?:원)?\s*(?:은|는|을|를)?\s*(?:남기|남겨|빼|제외|따로)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 10)) || /(비상금|예비비?|병원비|수리비)\s*(?:로|으로|은|는)?\s*$/.test(ctxOf(q, x, 8))));
+    const rest = ms.filter(x => x !== mon[0] && keep.indexOf(x) < 0); if (rest.length !== 1 || /(연금|수입|소득|월세\s*(?:받|수입))/.test(q)) return null;   // 금액이 더 있거나 들어오는 돈(연금·월세 수입)이 있으면 순부족액을 모름
+    const tot = rest[0]; if (!tot || !(mon[0].v > 0) || tot.v <= mon[0].v) return null;
+    const mo = tot.v / mon[0].v; if (mo > 1200) return null;
+    const f = `${wonX(tot.v)} ÷ 월 ${wonX(mon[0].v)}`;
+    return res(`${f} = ${monthsTxt(mo)}`, [{ k: '버틸 수 있는 기간', v: monthsTxt(mo), s: `식: ${f}` }], [`식: ${f}`], '말씀하신 금액으로만 나눴어요(물가·이자·수익은 넣지 않았어요).');
+  }
+  function yieldCard(q, G) {
+    if (!/수익률/.test(q)) return null;
+    const ms = G && G.moneys ? G.moneys(q) : []; if (ms.length < 2) return null;
+    const rentM = ms.find(x => /(월세|월\s*임대료|임대료|월\s*수입)\s*(?:는|은|이|가)?\s*(?:약\s*|합계\s*|총\s*)?$/.test(ctxOf(q, x, 10)));
+    const rentY = ms.find(x => /(연세|연\s*임대료|연\s*수입|1년\s*임대료|연간\s*임대료)\s*(?:는|은|이|가)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 10)));
+    const dep = ms.find(x => /보증금\s*(?:은|는|이|가)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 8)));
+    const price = ms.filter(x => x !== rentM && x !== rentY && x !== dep && (/(매매|매도|매입|가격|희망가|시세|호가|매가|집값|낙찰)\S{0,4}\s*(?:가|는|은|이)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 12)) || /^\s*(?:원)?\s*(?:에|짜리|이면|면|인|에\s*사|에\s*산)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 6)))).sort((a, b) => b.v - a.v)[0];
+    if (!price || !(rentM || rentY)) return null;
+    const yr = rentY ? rentY.v : rentM.v * 12; if (!(yr > 0) || yr >= price.v) return null;
+    const pct = v => `${fmtN(v * 100, 2)}%`;
+    const nums = [{ k: '단순 수익률', v: pct(yr / price.v), s: `연 임대료 ${wonX(yr)} ÷ 매매가 ${wonX(price.v)}` }], basis = [`단순 수익률 = 연 임대료 ${wonX(yr)}${rentM && !rentY ? `(월 ${wonX(rentM.v)} × 12)` : ''} ÷ ${wonX(price.v)} = ${pct(yr / price.v)}`];
+    if (dep && dep.v < price.v) { nums.push({ k: '보증금 뺀 실투자금 기준', v: pct(yr / (price.v - dep.v)), s: `연 임대료 ÷ (매매가 − 보증금 ${wonX(dep.v)})` }); basis.push(`실투자금 기준 = ${wonX(yr)} ÷ ${wonX(price.v - dep.v)} = ${pct(yr / (price.v - dep.v))}`); }
+    return res(`연 임대료 ${wonX(yr)} ÷ ${wonX(price.v)} = 단순 수익률 ${pct(yr / price.v)}`, nums, basis, '세금·관리비·공실·대출이자를 빼기 전의 단순 수익률이에요. 취득세·중개보수를 매매가에 더하면 조금 낮아져요.');
+  }
+  function areaCard(q) {
+    const hasP = /평(?!가|균|형\s*별|일|소|택|창|면도)/.test(q), hasM = /(㎡|m²|m2|제곱\s*미터|제곱미터|헤베)/i.test(q);
+    if (!hasP || !hasM || !/(몇|환산|얼마|대략|바꾸|바꿔|이면|이에요|인가요|맞나)/.test(q)) return null;
+    const Ps = Array.from(q.matchAll(/(\d+(?:\.\d+)?)\s*평(?!가|균|일)/g)), P = Ps.find(m => +m[1] !== 1) || Ps[0] || null, Mx = /(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2|제곱\s*미터|헤베)/i.exec(q), K = 400 / 121;
+    if (P && (!Mx || +P[1] !== 1 && !/몇\s*평/.test(q) || /몇\s*(?:㎡|m|제곱|헤베)/i.test(q))) { const v = +P[1]; if (!(v > 0 && v < 100000)) return null; const m = v * K;
+      const pm = /±\s*(\d+(?:\.\d+)?)\s*%/.exec(q), band = pm && +pm[1] > 0 && +pm[1] < 50 ? +pm[1] / 100 : 0;
+      const nums = [{ k: '㎡', v: `약 ${fmtN(m, 2)}㎡`, s: `${fmtN(v, 2)}평 × 3.3058` }].concat(band ? [{ k: `±${fmtN(band * 100, 2)}% 범위`, v: `약 ${fmtN(m * (1 - band), 1)}~${fmtN(m * (1 + band), 1)}㎡`, s: `${fmtN(v * (1 - band), 1)}~${fmtN(v * (1 + band), 1)}평` }] : []);
+      return res(`${fmtN(v, 2)}평 = 약 ${fmtN(m, 2)}㎡`, nums, [`1평 = 400/121㎡(약 3.3058㎡)`], '1평은 약 3.3058㎡예요(계량법 환산). 아파트 \'34평형\'처럼 부르는 평형은 공급면적이라 전용면적과 달라요.'); }
+    if (Mx) { const v = +Mx[1]; if (!(v > 0 && v < 300000)) return null; const p = v / K;
+      return res(`${fmtN(v, 2)}㎡ = 약 ${fmtN(p, 2)}평`, [{ k: '평', v: `약 ${fmtN(p, 2)}평`, s: `${fmtN(v, 2)}㎡ ÷ 3.3058` }], [`1평 = 400/121㎡(약 3.3058㎡)`], '1평은 약 3.3058㎡예요(계량법 환산).'); }
+    return null;
+  }
+  function ratioBudgetCard(q, G) {
+    if (!/(상한|최대|어디까지|얼마까지|살\s*수\s*있는)/.test(q)) return null;
+    const own0 = /(?:자기\s*자금|자기\s*부담|내\s*돈|자부담)\D{0,8}?(\d+(?:\.\d+)?)\s*%/.exec(q) || /(\d+(?:\.\d+)?)\s*%\s*(?:를|을|는|가)?\s*(?:자기\s*자금|자기\s*부담|내\s*돈)/.exec(q);
+    const ltv0 = /(?:LTV|담보\s*인정\s*비율|대출\s*비율)\D{0,6}?(\d+(?:\.\d+)?)\s*%/i.exec(q);
+    const cost0 = /(?:세금|취득세|복비|중개\s*보수|취득\s*비|부대\s*비용|비용)[^%\d]{0,16}?(\d+(?:\.\d+)?)\s*%/.exec(q);
+    if (!(own0 || ltv0) || !cost0) return null;
+    const own = own0 ? +own0[1] / 100 : 1 - +ltv0[1] / 100, cost = +cost0[1] / 100;
+    if (!(own > 0 && own <= 1) || !(cost >= 0 && cost < 0.2)) return null;
+    const ms = G && G.moneys ? G.moneys(q) : [];
+    const cash = ms.find(x => /(현금|예산|가진\s*돈|모은\s*돈|쓸\s*수\s*있는\s*돈|기준)\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 10)) || /^\s*(?:원)?\s*(?:기준|에\s*맞|으로|로|안에|이내|예산|이면)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 8)));
+    if (!cash || ms.length > 2) return null;
+    const p = cash.v / (own + cost), f = `${wonX(cash.v)} ÷ (자기자금 ${fmtN(own * 100, 2)}% + 비용 ${fmtN(cost * 100, 2)}%)`;
+    return res(`매입가 상한 약 ${wonX(p)} — ${f}`, [{ k: '매입가 상한', v: `약 ${wonX(p)}`, s: `대출 약 ${wonX(p * (1 - own))} · 비용 약 ${wonX(p * cost)}` }],
+      [`식: ${f}`, `자기자금 약 ${wonX(p * own)} + 비용 약 ${wonX(p * cost)} = ${wonX(cash.v)}`], `식: ${f}. 대출이 매매가의 ${fmtN((1 - own) * 100, 2)}%만큼 실제로 나오는지는 은행 심사(담보평가·DSR)로 따로 확인해야 해요.`);
+  }
+  function rentConvCard(q, G) {
+    if (!/월세/.test(q) || !/(환산|전환|바꾸|바꿔|돌리)/.test(q)) return null;
+    const ms = G && G.moneys ? G.moneys(q) : [];
+    const J = ms.find(x => /전세\s*(?:금|보증금|가|시세|중간값)?\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 10))), B = ms.find(x => x !== J && /보증금\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 8)));
+    if (!J || !B || !(J.v > B.v)) return null;
+    const rates = []; const re = /(\d+(?:\.\d+)?)\s*%/g; let m; while ((m = re.exec(q))) { const r = +m[1]; if (r > 0 && r <= 12 && rates.indexOf(r) < 0) rates.push(r); } if (!rates.length) return null;
+    const gap = J.v - B.v, nums = rates.slice(0, 4).map(r => ({ k: `연 ${fmtN(r, 2)}%`, v: `월 약 ${wonX(gap * r / 100 / 12)}`, s: `(${wonX(J.v)} − ${wonX(B.v)}) × ${fmtN(r, 2)}% ÷ 12` }));
+    return res(`전세 ${wonX(J.v)} → 보증금 ${wonX(B.v)} 월세로 바꾸면 — ${nums.map(n => `${n.k} ${n.v}`).join(', ')}`, nums, [`식: (전세 − 보증금) × 전환율 ÷ 12 = ${wonX(gap)} × 전환율 ÷ 12`],
+      '말씀하신 전환율로 계산했어요. 계약 중·갱신 때 올릴 수 있는 전환율 상한은 주택임대차보호법(기준금리 + 2%p와 연 10% 중 낮은 값)이에요.');
+  }
   function mathCard(q, G) {
     G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
-    for (const f of [heirCard, progTaxCard, backBudgetCard, breakEvenCard, loanPayCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
+    for (const f of [heirCard, progTaxCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
     return null;
   }
 
