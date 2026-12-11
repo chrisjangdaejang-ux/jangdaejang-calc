@@ -121,6 +121,8 @@
     if (/(주실수도있는|주실지모르는|받을수도있는|받을지모르는|줄수도있는|나올수도있는|들어올수도있는|미정인|확정안된|확실하지않은)$/.test(before)) return 'excl';
     if (/(보증금|전세금|전세)\S{0,2}$/.test(before)) return 'dep';                  // 바로 앞 말이 먼저('보증금 4억 연봉 9천' 의 4억은 보증금)
     /* 바로 앞이 '현금·가진 돈·모은 돈'이면 현금('가진 돈 3억 연봉 7천'의 3억 · '연봉 7천에 현금 3억'의 3억 — 앞쪽 연봉에 끌려가지 않게, 2026-12-03 상담 칸 점검) */
+    /* '…집 예산 연봉 5천만'의 5천만은 연봉 — 바로 앞이 연봉·소득이면 그보다 앞의 '예산·현금'에 끌려가지 않게(12/10 실제 AI 시험 '되물음 반복(소득)' — 계산기가 연봉을 현금으로 읽어 소득을 다시 물음) */
+    if (/(연봉|연소득|소득|월급|수입)(은|는|이|가|도|이요)?$/.test(before)) return 'income';
     if (/(현금|가진돈|모은돈|모아둔돈|예산|자금|저축|예금)\S{0,2}$/.test(before)) return 'cash';
     /* 바로 앞이 '집값·매매가·주택가격'이면 집값 — 뒤에 오는 '연봉'에 끌려가지 않게('집값 9억 연봉 6천'의 9억, engine #143 u4-09 · 혼합 비서 #142) */
     if (/(집값|주택가격|매매가격?|아파트가격|아파트값|집가격)\S{0,2}$/.test(before)) return 'price';
@@ -154,6 +156,19 @@
   /* 재개발 단계 낱말 → 단계 번호(redev-core STAGES) */
   const STAGE_W = [['관리처분', '8'], ['사업시행', '7'], ['조합설립', '5'], ['추진위', '4'], ['구역지정', '3'], ['정비구역', '3'], ['이주', '9'], ['착공', '10']];
   /** c(띄어쓰기 없는 이름)가 문장 raw 에 낱말 머리로 있는지 — 앞이 한글이 아니거나, 바로 앞이 시·도 이름(서울·경기 …)이면 머리로 봐요 */
+  /** 전세·월세 말이 나온 질문의 의도 — 'lease'(임차: 전세로 들어가기·전세대출 한도·월세 방 구하기) · 'buy'(매수: 전세 살다가 집 사기·보증금 빼서 사기·전세 끼고 사기)
+      · 'other'(전월세 비교·보증금 안전·인상·재계약·기존 대출 정정) · ''(전세·월세 말 없음). f 는 빈칸 뺀 글. #89: 임차 질문을 매매 대출 한도로 읽어 집값을 되묻던 것 */
+  function rentIntent(f) {
+    f = String(f || '').replace(/\s/g, '');
+    if (!/(전세|월세|반전세|보증금)/.test(f)) return '';
+    if (/(매매|매수|사려|사고싶|살집|집을사|집사|집살|아파트살|아파트사|살수있는집|집값|분양|청약|갭|전세끼|세끼고|팔|주담대|담보|갈아타|살다가|살다|빼서|빼고|돌려받아서?사|내집마련|매입)/.test(f)) return 'buy';
+    if (/(뭐가|어느|나아|나은|비교|vs|이랑|랑전세|랑월세|전환|안전|떼일|돌려받|보증보험|사기|확인할|재계약|만기|갱신|올려|올린|인상|잔액|잔금|남은|받은|받았|갚|정정|이야$|이에요$)/.test(f)) return 'other';
+    if (/(들어가|들어갈|입주|구하|구해|얻으|얻을|계약하|이사가|이사갈|살수있|전세(자금)?대출(한도|얼마|받으면|받을|가능)|대출(포함|받아|끼고|얼마|가능|있으면)|가능할까|가능해|되나요|될까|돼\?)/.test(f)) return 'lease';
+    return 'other';
+  }
+  const RENT_IN = f => rentIntent(f) === 'lease';
+  /** 시·군·구 이름에서 '군·시·구'를 떼면 흔한 낱말과 같아지는 것(engine #168 실제 AI 시험 12/10) */
+  const BARE_WORD = /^(예산|무주|고령|음성|장수|영동|고성|보성|광양|진도|완도|정선|영양|청양|화순|단양|양구|인제|함평|부여|서천|성주|의성|태안)$/;
   function wordAt(raw, c, sidos) {
     const re = new RegExp(c.split('').map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'g'); let m;
     while ((m = re.exec(raw))) {
@@ -249,6 +264,10 @@
       const bare = last.replace(/(구|시|군)$/, ''); if (bare.length >= 2) cand.push(bare);
       for (const c of cand) {
         if (c.length < 2 || flat.indexOf(c) < 0) continue;
+        /* '군·시·구' 꼬리를 뗀 이름이 흔한 낱말과 같으면(예산·무주택·고령자·음성·장수·영동대로·고성능) 시·도를 함께 쓰거나 바로 뒤가 지역 말일 때만
+           (12/10 20~30턴 실제 AI 시험: '무주택이고 현금 3억…'이 '전북 무주군 기준' 계산, '집 예산 5억'이 충남 예산군으로 — 담보 비율·규제 지역이 바뀌어 숫자가 틀림) */
+        if (c === bare && c !== nm.replace(/\s/g, '') && BARE_WORD.test(c) && !(g.short && flat.indexOf(g.short) >= 0) && !(g.sido && flat.indexOf(String(g.sido).replace(/\s/g, '')) >= 0)
+          && !new RegExp(c + '\\s*(?:군|읍|면|아파트|빌라|주택(?!\\s*(?:수|자))|단독|상가|토지|땅|집값|시세|쪽|지역|근처|에서|으로\\s*이사|로\\s*이사)').test(raw)) continue;
         /* 낱말 머리에서만(engine #168 — '삼성동'의 '성동'을 성동구로 읽던 것): 앞 글자가 한글이면 시·도 이름 뒤('서울성동구')일 때만 */
         if (!wordAt(raw, c, (ctx && ctx.sido) || [])) continue;
         /* 시·도 이름을 함께 썼으면 그 시·도를 먼저(예: '부산 중구') */
@@ -2051,8 +2070,32 @@
     { id: 'farm', sc: '', when: f => /(농지|밭|논|주말농장|텃밭)/.test(f) && /(사|구입|매수|조건|자격)/.test(f),
       make: () => ({ head: '농지를 사려면 농지취득자격증명을 받아야 해요', nums: [{ k: '주말·체험 영농', v: '세대원 합쳐 1,000㎡ 미만이면 가능' }, { k: '서류', v: '농지취득자격증명(시·구·읍·면) · 체험영농 계획서' }],
         ex: '농지는 거래 뒤 실제로 농사를 지어야 해요. 지역·면적에 따라 조건이 달라 시·군청 농지 담당과 확인하세요.', src: ['farm'] }) },
+    /* 전세·월세로 '들어가기'(세입자 입장 돈 계산) — 매매 대출 한도로 읽어 집값을 되묻던 것(#89 남은 문제: '전세 보증금 2억이면 대출 포함해서 들어갈 수 있어요?').
+       전세대출은 보증기관 보증 조건으로 보통 보증금의 80% 안 — 소득·신용·집 수·보증기관별 최대 금액으로 줄어들 수 있어 단정하지 않고 '보통 80% 가정'으로만 */
+    { id: 'rent_in', sc: 'wolse_conv', when: (f, t) => RENT_IN(f) && (/전세(자금)?대출(한도|얼마|받으면|받을|가능)/.test(f) || (extract(t, { sgg: [], sido: [] }).moneys || []).some(m => m.role === 'dep')),
+      make: (f, t) => { const M = extract(t, { sgg: [], sido: [] }).moneys || [];
+        const dep = (M.find(m => m.role === 'dep') || {}).v || 0, cm = M.find(m => m.role === 'cash'), cash = cm ? cm.v : null;
+        const wr = /월세/.test(f) ? (/월세(?:는|은|가|이)?(\d[\d,]*)(?:만)?/.exec(f.replace(/보증금\d[\d,]*(?:억|천|만)*원?/g, '')) || [])[1] : null, wm = wr ? +String(wr).replace(/,/g, '') : 0;
+        if (!dep) return { head: '전세대출은 보통 전세 보증금의 80%까지예요', nums: [{ k: '보통 한도', v: '보증금의 80%' }, { k: '내 돈', v: '보증금의 20% 이상' }],
+          ex: '보증기관(주택도시보증공사·한국주택금융공사 등) 보증 조건으로 정해져서 소득·신용·지금 가진 집·보증기관별 최대 금액에 따라 줄어들 수 있어요. 최종 한도는 은행에서 확인하세요.', src: ['hug'],
+          ask: { t: '들어가려는 전세 보증금은 얼마인가요?', why: '이걸 여쭤보는 이유: 보증금에 따라 필요한 대출과 내 돈이 정해져요' } };
+        if (wm > 0 && wm < 1000) {   // 월세 — 처음 필요한 돈 = 보증금 + 첫 달 월세
+          const first = dep + wm;
+          return { head: cash != null ? (cash >= first ? `현금 ${won(cash)}이면 보증금 ${won(dep)}·월세 ${won(wm)}짜리에 바로 들어갈 수 있어요` : `보증금 ${won(dep)}·월세 ${won(wm)}이면 처음에 ${won(first)}이 필요해서 현금 ${won(cash)}으로는 ${won(first - cash)} 모자라요`)
+              : `보증금 ${won(dep)}·월세 ${won(wm)}이면 처음에 약 ${won(first)}(보증금 + 첫 달 월세)이 필요해요`,
+            nums: [{ k: '보증금', v: won(dep) }, { k: '매달 월세', v: won(wm), s: '관리비는 따로' }, { k: '1년 월세', v: won(wm * 12) }],
+            ex: '중개보수·이사비는 따로예요. 보증금을 지키려면 계약 전 등기부등본(선순위 대출)·전입신고·확정일자를 꼭 확인하세요. 전세와 비교하려면 전세 보증금을 함께 알려 주세요.', src: ['lhd11'] };
+        }
+        const max = Math.round(dep * 0.8), own = dep - max;
+        const head = cash == null ? `전세 ${won(dep)}이면 전세대출은 보통 보증금의 80%인 ${won(max)}까지라 내 돈이 최소 ${won(own)} 필요해요`
+          : cash >= dep ? `현금 ${won(cash)}이면 전세 ${won(dep)}에 대출 없이 들어갈 수 있어요`
+          : dep - cash <= max ? `전세 ${won(dep)}이면 현금 ${won(cash)}에 전세대출 ${won(dep - cash)}을 더해 들어갈 수 있어요(보통 한도 80% ${won(max)} 안)`
+          : `전세 ${won(dep)}은 전세대출이 보통 80%(${won(max)})까지라 현금 ${won(cash)}으로는 ${won(own - cash)} 모자라요`;
+        return { head, nums: [{ k: '전세 보증금', v: won(dep) }, { k: '전세대출 보통 한도', v: won(max), s: '보증금의 80% 가정' }, cash != null && cash < dep ? { k: '필요한 대출', v: won(dep - cash) } : { k: '내 돈 최소', v: won(own) }],
+          ex: '전세대출 한도는 보증기관(주택도시보증공사·한국주택금융공사 등) 보증 조건으로 정해져서, 소득·신용·지금 가진 집(집이 있으면 막히거나 줄 수 있음)·보증기관별 최대 금액에 따라 80%보다 적을 수 있어요. 최종 한도는 은행에서 확인하세요. 중개보수·이사비는 따로예요.', src: ['hug', 'lhd11'] };
+      } },
     /* 상가·건물·오피스텔(주택 아님) 취득세 — 주택 세율(1~3%)로 계산하던 것(engine #278: '상가 8억 취득세'가 2.33%·'오피스텔 3억 취득세'가 1%) */
-    { id: 'biz_acq', sc: 'acq_tax', when: f => /(상가|건물|빌딩|근생|근린생활|오피스텔|공장|창고|사무실|지식산업센터)/.test(f) && /취득세/.test(f) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(f),
+    { id: 'biz_acq', sc: 'acq_tax', when: f => /(상가|건물|빌딩|근생|근린생활|오피스텔|공장|창고|사무실|지식산업센터)/.test(f) && /취득세/.test(f) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(f.replace(/무주택\S*/g, '')),
       make: (f, t, M) => { const p = M.length ? M[0].v : 0; const nm = /오피스텔/.test(f) ? '오피스텔' : /(공장|창고)/.test(f) ? '공장·창고' : /(건물|빌딩)/.test(f) ? '건물' : /(사무실|지식산업센터)/.test(f) ? '사무실' : '상가';
         return { head: p ? `${nm}(주택 아님) ${won(p)}을 사면 취득세 등 약 ${won(Math.round(p * 0.046))}이에요(4.6%)` : `${nm}(주택 아님)을 사면 취득세 등 4.6%예요`, nums: [{ k: '취득세', v: '4%' }, { k: '농어촌특별세', v: '0.2%' }, { k: '지방교육세', v: '0.4%' }],
           ex: `${nm === '오피스텔' ? '오피스텔은 주거용으로 써도 살 때는 주택 세율(1~3%)이 아니라 4.6%예요. 다만 주거용으로 쓰면 다른 집을 살 때·팔 때 주택 수에 들어갈 수 있어요. ' : ''}건물분 부가가치세(사업자 간 거래)·중개보수는 따로예요. 과밀억제권역 안 본점 사업용 등 중과 대상은 세율이 높아지니 구청 세무과·세무사에게 확인하세요.`, src: ['acq11'] }; } },
@@ -2382,7 +2425,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
