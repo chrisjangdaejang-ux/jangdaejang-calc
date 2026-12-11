@@ -1956,7 +1956,9 @@ html body.gchat-on .jtab{display:flex!important}
   }
   /* 보낸 뒤 따라가기(JDJ_PIN) — 위 scrollHook 이 부름. 화면 위: 머리줄(고정일 때) 아래, 화면 아래: 입력줄(고정일 때) 위·키보드 위 */
   var PIN = (function () {
-    var FOL = 0, END = true, busy = 0;
+    var FOL = 0, END = true, busy = 0, UT = 0, MEID = '', MEAT = 0;
+    /* 가장 최근 내 질문이 언제 처음 화면에 나왔나(data-id 기준 — 다시 그려져 잠깐 빠졌다 돌아와도 같은 질문) */
+    function meChk() { var mes = document.querySelectorAll('#chat .gch-log .gb.me'), me = mes[mes.length - 1], id = me ? (me.getAttribute('data-id') || me.textContent) : ''; if (id && id !== MEID) { MEID = id; MEAT = Date.now(); } }
     function box() {
       var top = 0, hd = document.querySelector('header.top');
       if (hd) { var cs = getComputedStyle(hd); if (cs.position === 'sticky' || cs.position === 'fixed') top = Math.max(0, hd.getBoundingClientRect().bottom); }
@@ -1973,17 +1975,18 @@ html body.gchat-on .jtab{display:flex!important}
     }
     function on() { return FOL > Date.now(); }
     var q = 0; function fit() { if (!on()) return; fitNow(); if (!q) q = requestAnimationFrame(function () { q = 0; if (on()) fitNow(); }); }
-    function sent() { FOL = Date.now() + 20000; fit(); setTimeout(fit, 120); setTimeout(fit, 450); }
+    /* 이미 손가락·휠로 움직인 뒤에 같은 질문을 늦게 알아챈 경우(다시 그리기 순서에 따라)는 따라가지 않음 — 시험이 가끔 흔들리던 원인(12/11) */
+    function sent() { var id0 = MEID; meChk(); if (MEID === id0 && UT && UT >= MEAT) return; FOL = Date.now() + 20000; fit(); setTimeout(fit, 120); setTimeout(fit, 450); }
     function bottom() { var se = document.scrollingElement || R; busy++; window.scrollTo(0, se.scrollHeight); setTimeout(function () { busy--; END = true; }, 0); }
     function atEnd() { var se = document.scrollingElement || R; return se.scrollHeight - (window.scrollY + innerHeight) < 160; }
     /* 손가락·휠로 직접 움직이면 따라가기 끝(위로 올려 읽는 중이면 강제로 내리지 않음) */
-    ['touchmove', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { FOL = 0; }, { passive: true }); });
-    addEventListener('keydown', function (e) { if (/^(PageUp|PageDown|Home|End)$/.test(e.key) || (e.target && e.target.id !== 'gcIn' && /^Arrow(Up|Down)$/.test(e.key))) FOL = 0; });
+    ['touchmove', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { FOL = 0; UT = Date.now(); }, { passive: true }); });
+    addEventListener('keydown', function (e) { if (/^(PageUp|PageDown|Home|End)$/.test(e.key) || (e.target && e.target.id !== 'gcIn' && /^Arrow(Up|Down)$/.test(e.key))) { FOL = 0; UT = Date.now(); } });
     addEventListener('scroll', function () { if (!busy) END = atEnd(); }, { passive: true });
     /* 답이 나눠 그려지거나(도움이 됐나요 줄·사진·펼침) 높이가 바뀌어도 따라가는 동안은 다시 맞춤 */
     function watch() { var log = document.querySelector('#chat .gch-log'); if (!log || log.__pin) return; log.__pin = 1;
-      if (window.MutationObserver) new MutationObserver(fit).observe(log, { childList: true, subtree: true });
-      if (window.ResizeObserver) new ResizeObserver(fit).observe(log); }
+      if (window.MutationObserver) new MutationObserver(function () { meChk(); fit(); }).observe(log, { childList: true, subtree: true });
+      if (window.ResizeObserver) new ResizeObserver(fit).observe(log); meChk(); }
     watch(); addEventListener('load', watch); setTimeout(watch, 1500);
     return { sent: sent, fit: fit, on: on, end: function () { return END; }, bottom: bottom };
   })();
