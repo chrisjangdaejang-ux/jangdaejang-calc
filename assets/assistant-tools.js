@@ -95,11 +95,25 @@
     } };
 
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
-  TOOLS.transfer_tax = { t: '양도세', d: 'kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택).',
+  TOOLS.transfer_tax = { t: '양도세', d: 'kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것).',
     args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
     rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] },
-    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] } },
+    kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' } },
     run(a, E) {
+      /* 부담부증여 채무 부분(소득세법 제88조 제1호 후단·시행령 제159조 — tax-engine giftDebtGain): 양도가액 = 넘기는 빚, 취득가액 = 취득가 × 빚 ÷ 증여 시가.
+         12/12 실제 AI 시험 S059 — AI 가 빚 2억을 양도가로, 취득가 5억 전부를 그대로 넣어 '차익 -3억·양도세 0원'으로 답하던 것(맞는 값: 취득가 1억 2,500만 원·차익 7,500만 원) */
+      if (a.gift_debt > 0) {
+        const V = a.salep, Dd = a.gift_debt;
+        if (!(V > 0) || Dd >= V) return { ok: false, why: 'bad', need: ['salep'] };
+        if (!a.kind && a.hh === 1 && V > 120000) return { ok: false, why: 'unsure', value: { said: '12억 원 넘는 1세대 1주택 부담부증여' }, basis: ['12억 원 넘는 1세대 1주택의 부담부증여는 비과세·12억 초과분 안분을 채무 부분에 어떻게 나누는지 집예보가 공식 계산 사례로 확인하지 못해 금액을 내지 않아요 — 세무사 확인'], asOf: `세법 기준일 ${E.T.AS_OF}` };
+        const g = E.T.giftDebtGain ? E.T.giftDebtGain(V * 1e4, Dd * 1e4, a.acqp * 1e4) : { salePrice: Dd * 1e4, acqPrice: Math.round(a.acqp * Dd / V) * 1e4, share: Dd / V };
+        const acq2 = Math.round(g.acqPrice / 1e4), sh = Math.round(g.share * 10000) / 100;
+        const r = TOOLS.transfer_tax.run(Object.assign({}, a, { gift_debt: undefined, salep: Dd, acqp: acq2 }), E);
+        const line = `부담부증여 안분: 양도가액 = 넘기는 빚 ${won(Dd)} · 취득가액 = ${won(a.acqp)} × ${won(Dd)} ÷ ${won(V)}(빚 비율 ${sh}%) = ${won(acq2)} · 차익 ${won(Dd - acq2)}`;
+        if (r && r.value) r.value.gift_debt = { value: V, debt: Dd, share: sh, sale: Dd, acq: acq2, gain: Dd - acq2 };
+        if (r && r.ok) { r.basis = [line].concat(r.basis || []); r.assume = (r.assume || []).concat(['빚 부분만 주는 분(증여자)의 양도로 보고 계산했어요 — 나머지는 받는 분의 증여세', '배우자·직계존비속 사이에는 받는 분이 빚을 실제로 갚는지 국세청이 사후관리해요']); r.src = (r.src || []).concat([{ t: '소득세법 시행령 제159조(부담부증여 양도차익)', url: 'https://www.law.go.kr/법령/소득세법시행령/제159조' }]); }
+        return r;
+      }
       /* 상가·건물·토지·농지(주택 아님): tax-engine cgtNonHouse — 50%·40%·기본세율, 비사업용 토지 +10%p, 장기보유특별공제 표1(대표 12/10 22:27) */
       if (a.kind && E.T.cgtNonHouse) {
         const ad0 = dateOf(a.acq), sd0 = a.sale_date ? dateOf(a.sale_date).d : E.today;
