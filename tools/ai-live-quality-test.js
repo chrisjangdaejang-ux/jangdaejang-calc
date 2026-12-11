@@ -111,9 +111,24 @@ const KN = (users, t) => HY.knownOf(t || '다시', { users, turns: [] }).replace
       }
     }
     if (tp === '갈아타기') { const q = HY.addKnown(f(ty), f(ty), { users: users.slice(0, 1), turns: [] }), r = await run('calc_card', q); check(`${k}×갈아타기: 계산 결과(현금·소득 다시 안 물음)`, r.ok && !(r.value.ask && /(현금|가진 돈|소득|연봉)/.test(r.value.ask.t || '')), r.value || r.why); }
-    if (tp === '전세') check(`${k}×전세: 보증금 기억`, /보증금 2억/.test(kn), kn);
+    if (tp === '전세') {
+      check(`${k}×전세: 보증금 기억`, /보증금 2억/.test(kn), kn);
+      const q = HY.addKnown(f(ty), f(ty), { users: users.slice(0, 1), turns: [] }), c = await run('calc_card', q), i = await run('rule_info', f(ty) + ' 현금 3억');
+      check(`${k}×전세: 매매 대출 한도로 읽어 집값 되묻지 않음 → 전세 들어가기 안내`, c.why === 'nomatch' && i.ok && /전세 2억 원에 대출 없이 들어갈 수 있어요/.test(i.value.head), { c: c.why, need: c.need, i: i.value && i.value.head });
+    }
     if (tp === '월세') check(`${k}×월세: 보증금·월세 기억`, /보증금 5천/.test(kn) && /월세 100/.test(kn), kn);
   }
+  /* 전세·월세 들어가기(세입자 돈) — 매매로 오인하지 않음 */
+  const RIN = [
+    ['아파트 전세 보증금 2억이면 대출 포함해서 들어갈 수 있어요?', /보통 보증금의 80%인 1억 6,000만 원까지라 내 돈이 최소 4,000만 원/],
+    ['빌라 전세 2억 들어가려면 대출 얼마나 받아야 돼? 현금 5천', /현금 5,000만 원에 전세대출 1억 5,000만 원을 더해/],
+    ['전세 3억짜리 들어가고 싶은데 현금 5천이면 가능해?', /현금 5,000만 원으로는 1,000만 원 모자라요/],
+    ['보증금 5천 월세 100짜리 방 구하려는데 현금 3천이면 돼?', /처음에 5,100만 원이 필요해서 현금 3,000만 원으로는 2,100만 원 모자라요/],
+    ['오피스텔 보증금 1천에 월세 70 구하려고 해요', /처음에 약 1,070만 원/],
+    ['전세대출 한도 얼마나 나와?', /보통 전세 보증금의 80%까지/]];
+  for (const [q, want] of RIN) { const c = await run('calc_card', q), i = await run('rule_info', q); check(`전세·월세 들어가기: '${q}'`, c.why === 'nomatch' && i.ok && want.test(i.value.head), { c: c.why, need: c.need, i: i.value && i.value.head }); }
+  for (const q of ['빌라 보증금 5천에 월세 100이면 전세 2억이랑 뭐가 나아요?', '전세 3억 살다가 8억 아파트 사려면?', '보증금 2억 돌려받을 수 있을까?', '집주인이 전세 보증금 3억에서 5% 올려 달래요', '전세 끼고 5억 아파트 사려면?'])
+    check(`전세·월세 들어가기 아님(비교·매매·안전·인상): '${q}'`, ((GC.infoAnswer(q, { tool: true }) || {}).id) !== 'rent_in');
   check('acq_tax 도구 설명: 주택 전용·비주택은 rule_info(600자 안)', /주택\(아파트·빌라·단독·다가구\) 전용/.test(TL.TOOLS.acq_tax.d) && (TL.TOOLS.acq_tax.t + TL.TOOLS.acq_tax.d).length < 600);
 
   console.log(`ai-live-quality(실제 AI 20~30턴 실패 원인 회귀): ${ok} 통과 · ${bad} 실패`);
