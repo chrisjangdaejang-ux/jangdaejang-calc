@@ -4,7 +4,8 @@
    전세대출: 한국주택금융공사 「전세자금대출 고객 특성별 금리 정보」(공공데이터포털 15082044, 대표 활용신청 승인 2026-11-26) —
      공사 보증 전세대출이 실제로 실행된 금리(은행별 최저·최고·가중평균(원자료 avgLoanRat2 = 항목설명 '가중평균대출금리', avgLoanRat 은 산술평균 — 2026-12-10 확인), 건수 30건 미만 은행은 엔진이 뺌). 정책 대출(낮은 금리)이 섞여 있어
      최저 금리는 누구나 받는 금리가 아니라는 문장을 꼭 붙여요.
-   주택담보대출: 금융감독원 「금융상품 한눈에」 오픈 API 인증키가 아직 없어 비어 있어요(키를 받으면 mortgage 에 같은 모양으로).
+   주택담보대출: 금융감독원 「금융상품 한눈에」 공시(대표 인증키 등록 2026-12-12, 엔진 scripts/fss_loans.py) — 은행별·금리 유형별 최저·최고·공시 평균(아파트 담보),
+     출처·기준일은 msrc·masof·mmonth 로 따로(전세대출 기준일과 섞지 않음). 자료가 들어오기 전에는 전세대출 칸만 보여요.
    운영자 미리 보기: 주소 끝에 ?preview=rates. 화면 원칙: 받은 값 그대로·기준일 표시, 특정 은행을 권하지 않음(가나다순).
    사용자가 금리를 누르면 계산기의 '예상 대출 금리' 칸에 넣어 다시 계산해요. 검사: tools/closing-test.js */
 (function () {
@@ -30,7 +31,8 @@
     var hasAvg = rows.some(function (r) { return r.avg != null && isFinite(+r.avg); });
     var note = tab === 'jeonse' && D.per
       ? esc(D.asof) + ' 받은 자료 · ' + esc(D.per) + ' · 한국주택금융공사 보증 전세대출이 실제로 나간 금리예요. 정책 대출(낮은 금리)이 섞여 있어 최저 금리는 누구나 받을 수 있는 금리가 아니에요. 내 금리는 심사로 달라져요.'
-      : esc(D.asof) + ' 공시 기준 · 공시 금리이며 개인 금리는 심사로 달라져요.';
+      : (D.msrc ? '금융감독원 금융상품한눈에 공시 기준, ' + esc(D.masof || D.asof) + (D.mmonth ? ' (' + esc(String(D.mmonth).slice(0, 4)) + '년 ' + (+String(D.mmonth).slice(4, 6)) + '월 공시)' : '') + ' · 은행 · 아파트 담보 기준이에요. 공시 금리는 확정 제안이 아니고, 내 금리는 신용·소득·조건에 따라 달라져요.'
+        : esc(D.asof) + ' 공시 기준 · 공시 금리이며 개인 금리는 심사로 달라져요.');
     box.innerHTML = '<h2>은행별 ' + (ks.length > 1 ? '대출' : KIND[ks[0]]) + ' 금리</h2><p class="muted" style="font-size:14px;margin:0 0 8px">' + note + ' 금리를 누르면 위 계산에 넣어요.</p>' +
       (ks.length > 1 ? '<div class="seg c2" id="rtTab" style="margin-bottom:10px">' + ks.map(function (k) { return '<button type="button" data-v="' + k + '" class="' + (tab === k ? 'on' : '') + '">' + KIND[k] + '</button>'; }).join('') + '</div>' : '') +
       '<table class="costtbl" style="width:100%"><thead><tr><th style="text-align:left">은행' + (tab === 'jeonse' ? '' : ' · 유형') + '</th>' + (hasAvg ? '<th class="num">평균</th>' : '') + '<th class="num">최저</th><th class="num">최고</th></tr></thead><tbody>' +
@@ -38,7 +40,7 @@
         var b = function (v) { return v == null || !isFinite(+v) ? '-' : '<button type="button" class="rtp" data-r="' + (+v) + '">' + pct(v) + '</button>'; };
         return '<tr><td>' + esc(r.bank) + (tab === 'jeonse' ? (r.n ? ' <small>' + (+r.n).toLocaleString('ko-KR') + '건</small>' : '') : ' <small>' + esc(r.kind || '') + '</small>') + '</td>' + (hasAvg ? '<td class="num">' + b(r.avg) + '</td>' : '') + '<td class="num">' + b(r.min) + '</td><td class="num">' + b(r.max) + '</td></tr>';
       }).join('') +
-      '</tbody></table><p class="muted" style="font-size:13px;margin:8px 0 0">' + (hasAvg ? '평균은 대출 금액으로 가중한 평균이에요. ' : '') + '출처: ' + (D.src && D.src.url ? '<a href="' + esc(D.src.url) + '" target="_blank" rel="noopener">' + esc(D.src.nm) + ' ↗</a>' : esc((D.src && D.src.nm) || '공공 자료')) + ' · 집예보는 대출을 중개하지 않아요.</p>';
+      '</tbody></table><p class="muted" style="font-size:13px;margin:8px 0 0">' + (hasAvg ? (tab === 'mortgage' && D.msrc ? '평균은 은행이 공시한 전달 취급 평균 금리예요. ' : '평균은 대출 금액으로 가중한 평균이에요. ') : '') + '출처: ' + (tab === 'mortgage' && D.msrc && D.msrc.url ? '<a href="' + esc(D.msrc.url) + '" target="_blank" rel="noopener">' + esc(D.msrc.nm) + ' ↗</a>' : D.src && D.src.url ? '<a href="' + esc(D.src.url) + '" target="_blank" rel="noopener">' + esc(D.src.nm) + ' ↗</a>' : esc((D.src && D.src.nm) || '공공 자료')) + ' · 집예보는 대출을 중개하지 않아요.</p>';
     box.hidden = false;
   }
   box.addEventListener('click', function (e) {
