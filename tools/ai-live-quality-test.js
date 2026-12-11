@@ -145,6 +145,7 @@ const KN = (users, t) => HY.knownOf(t || '다시', { users, turns: [] }).replace
     const jr = await SIM.judgeTurn('k'.repeat(30), { name: 'p', facts: 'f' }, [], '취득세?', { text: '440만 원이에요', res: [{ tool: 'acq_tax', r: big }] }, '', fk);
     const ss = typeof sent === 'string' ? sent : JSON.stringify(sent);
     check('채점 AI: 오늘 날짜·도구 기준일(긴 결과에서도) 전달', jr.ok === true && /오늘\(한국 시각\): 20\d\d-\d\d-\d\d/.test(ss) && /기준일: 세법 기준일 2026-11-21/.test(ss), ss.slice(0, 300)); }
+  check('실제 AI 시험 실행기: 실제 AI 답이 30번 연달아 없으면 멈춤(서버 시험 하루 한도 헛돌기 방지)', /failRun >= 30\) \{ stop = stop \|\| 'server:notlive30/.test(read('tools/ai-live/run.js')));
   check('acq_tax 도구 설명: 주택 전용·비주택은 rule_info(600자 안)', /주택\(아파트·빌라·단독·다가구\) 전용/.test(TL.TOOLS.acq_tax.d) && (TL.TOOLS.acq_tax.t + TL.TOOLS.acq_tax.d).length < 600);
 
   console.log(`ai-live-quality(실제 AI 20~30턴 실패 원인 회귀): ${ok} 통과 · ${bad} 실패`);
