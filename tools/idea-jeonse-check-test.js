@@ -57,7 +57,7 @@ check('출처: HUG·주택임대차보호법(갱신요구권)', JSON.stringify(C
 const GS = rd('tools/agent-backend.gs');
 const blk = s => s.slice(s.indexOf('/* CAL-CORE BEGIN'), s.indexOf('/* CAL-CORE END'));
 check('서버 달력 메일과 화면 같은 글(CAL-CORE 블록 동일)', blk(GS) === blk(rd('assets/cal-core.js')) && /만기 3개월 전 — 갱신·이사 결정과 보증보험 확인/.test(blk(GS)));
-check('서버 v110 요약 한 줄', /const SERVER_VERSION = 'v1\d\d';/.test(GS) && GS.indexOf('v110 변경 요약 한 줄') > 0);
+check('서버 요약 한 줄(전세 안전 점검 3개월 알림)', /const SERVER_VERSION = 'v1\d\d';/.test(GS) && /변경 요약 한 줄\(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검'\)/.test(GS));
 
 /* ⑤ 내 비서(길잡이 보증금 걱정) 답에도 위반건축물 한 줄 */
 const GC = rd('assets/guide-core.js');
