@@ -1454,8 +1454,8 @@ function renderVs(){
   sum.push(`같은 날 시세로 보면 갈아탈 때 순자산은 <b>한 번에 나가는 비용 ${fmt(cm.oneOff)}원</b>만큼 줄고, 보유하는 집값은 <b>${fmt(Math.abs(P2-L.sale))}원 ${P2>=L.sale?'커져요':'작아져요'}</b>.`);
   if(P2>L.sale) sum.push(`두 집 값이 같은 비율로 움직인다고 가정하면, <b>${(cm.oneOff/(P2-L.sale)*100).toFixed(1)}% 이상 오를 때</b> 이 비용이 메워지고, 내릴 때는 손실 폭도 더 커져요.`);
   const fvR=(code,v)=>escH(RANK(v, RBASE(code,'fv')));
-  if(hf!=null && nf!=null) sum.push(`지금 집은 미래가치 <b>${hf}점</b>으로 ${fvR(HOME.u[0],hf)}, 비교 단지는 <b>${nf}점</b>으로 ${fvR(x.code,nf)}예요.`);
-  else if(nf!=null) sum.push(`비교 단지는 미래가치 <b>${nf}점</b>으로 ${fvR(x.code,nf)}예요. STEP 1에서 지금 집 단지를 고르면 두 점수를 나란히 보여 드려요.`);
+  if(FVON && hf!=null && nf!=null) sum.push(`지금 집은 미래가치 <b>${hf}점</b>으로 ${fvR(HOME.u[0],hf)}, 비교 단지는 <b>${nf}점</b>으로 ${fvR(x.code,nf)}예요.`);
+  else if(FVON && nf!=null) sum.push(`비교 단지는 미래가치 <b>${nf}점</b>으로 ${fvR(x.code,nf)}예요. STEP 1에서 지금 집 단지를 고르면 두 점수를 나란히 보여 드려요.`);
   sum.push(`매달 대출 상환은 <b>${Math.round(cm.newMonthly).toLocaleString()}만원</b>${dm!=null?`으로 지금보다 ${Math.abs(Math.round(dm)).toLocaleString()}만원 ${dm>=0?'늘어요':'줄어요'}`:'이에요'}.`);
   if(cm.cashLeft<0) sum.push(`<span style="color:var(--red);font-weight:700">이 집은 예산보다 ${fmt(-cm.cashLeft)}원 부족해요.</span>`);
   const S=L.S, cd=nd2.cost;

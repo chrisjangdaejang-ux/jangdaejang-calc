@@ -29,7 +29,8 @@ check('순위: 창 제목·검색 설명에 미래가치 순위 없음', !/<titl
 check('지도: 미래가치 보기 단추·?m=fv·점수 배지·카드 점수·점수 범례 모두 FVON', /C\.MODES\.filter\(m => FVON \|\| m\.id !== 'fv'\)/.test(map) && /\['price','jr','reg'\]\.concat\(FVON \? \['fv'\] : \[\]\)/.test(map)
   && (map.match(/badge = FVON && S\.mode !== 'fv'/g) || []).length === 2 && /\$\{FVON && b\.fv != null \? `<dt>미래가치<\/dt>/.test(map) && /if \(lv !== 'danji' \|\| !FVON\)/.test(map));
 check('단지 비교: 미래가치 비교 줄·요약 문장 빼기', /if \(window\.JDJ_FV_ON !== true\) rows\.length = 0;/.test(ask) && /A\.summary\(window\.JDJ_FV_ON === true \? items : items\.map\(x => Object\.assign\(\{\}, x, \{ fv: null, fh: null, fvg: null \}\)\)\)/.test(ask));
-check('갈아타기: 점수 칸·점수 줄·비교표 점수 줄·정렬(미래가치 높은 순) 숨김', /^var FVON = window\.JDJ_FV_ON === true;/m.test(sw) && /if\(!FVON\) return '';/.test(sw) && /\$\{FVON\?row\('미래가치 점수/.test(sw) && /sort:FVON\?'fv':'cash'/.test(sw) && /#fSort option\[value="fv"\],#nSort option\[value="fv"\]/.test(sw) && /if\(FVON && x\.hasFv\)/.test(sw));
+check('갈아타기: 점수 칸·점수 줄·비교표 점수 줄·정렬(미래가치 높은 순) 숨김', /^var FVON = window\.JDJ_FV_ON === true;/m.test(sw) && /if\(!FVON\) return '';/.test(sw) && /\$\{FVON\?row\('미래가치 점수/.test(sw) && /sort:FVON\?'fv':'cash'/.test(sw) && /#fSort option\[value="fv"\],#nSort option\[value="fv"\]/.test(sw) && /if\(FVON && x\.hasFv\)/.test(sw)
+  && /if\(FVON && hf!=null && nf!=null\) sum\.push/.test(sw) && /else if\(FVON && nf!=null\) sum\.push/.test(sw));
 check('홈: 미래가치 바로가기 data-fv, "더 오를 단지" 순위 탭은 켜졌을 때만', /<a class="sit-v" href="value\/" data-track="home_to_value" data-fv>/.test(home) && /window\.JDJ_FV_ON === true && h && h\.top && v && v\.ok\) T\.push\(\['top', '더 오를 단지'\]\)/.test(home));
 check('서비스 워커가 스위치 파일을 미리 받음', /'\.\/assets\/fv-gate\.js\?v=1'/.test(R('sw.js')));
 console.log(`${ok} ok, ${bad} fail`); process.exit(bad ? 1 : 0);
