@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="12">
+<meta name="jdj-asst-v" content="12-owner132">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <title data-site-prefix>비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -927,7 +927,7 @@ html body.gchat-on .jtab{display:flex!important}
   // #132: 이미 등록된 기기의 당일 발송 원고만 서버로부터 복구. 기기 밖에 관심사나 대화는 보내지 않음.
   function pushEntry() { return !!TH.hashId(location.hash) || /[?&](?:from=push(?:&|$)|n=[^&]+)/.test(location.search); }
   function omReceipt(fromPush) {
-    if (!preview() && !fromPush && !pushEntry()) return Promise.resolve([]);
+    // P0 #132: 일반 주소/홈 아이콘에서도 기존 아침 알림 가입 기기는 당일 접수 확인. 서버가 대표 기기 ID와 일치할 때만 원고를 승인한다.
     try {
       var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
       if (!p || !p.m || !PUSH.state().on || !/^[a-f0-9]{32}$/.test(String(p.id || '')) || !/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve([]);
