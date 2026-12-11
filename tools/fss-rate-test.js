@@ -65,7 +65,7 @@ const env = (o) => Object.assign({ today: '2026-12-12', market: async () => MK, 
   check('힌트: 저장본만 읽음(금융감독원 직접 호출 없음)', /data\/fss_loans\.json/.test(hs) && !/finlifeapi/.test(hs));
   check('힌트: 넣은 값을 자동으로 바꾸지 않음(단추를 눌렀을 때만)', /addEventListener\('click'/.test(hs) && !/inp\.value = [^;]+;\s*\}\);\s*\}\s*var wrap/.test(hs));
   [['loan/index.html', 'both'], ['buy/index.html', 'mortgage'], ['switch/index.html', 'mortgage'], ['plan/index.html', 'mortgage'], ['villa/calc/index.html', 'mortgage']].forEach(([p, k]) =>
-    check(`계산기 ${p}: 금리 칸 + 힌트 스크립트(${k})`, /id="rate"/.test(rd(p)) && new RegExp(`fss-rate-hint\\.js\\?v=1" data-kind="${k}" data-input="rate" defer`).test(rd(p))));
+    check(`계산기 ${p}: 금리 칸 + 힌트 스크립트(${k})`, /id="rate"/.test(rd(p)) && new RegExp(`fss-rate-hint\\.js\\?v=2" data-kind="${k}" data-input="rate" defer`).test(rd(p))));
 
   /* ⑥ 금리표·서버 지시문·화면 자료 창구 */
   const lrs = rd('assets/loan-rates.js');
