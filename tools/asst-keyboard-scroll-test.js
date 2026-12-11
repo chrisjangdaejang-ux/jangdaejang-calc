@@ -17,7 +17,9 @@ const check = (n, c, x) => { if (c) pass++; else { fail++; console.log('  실패
 check('보낸 뒤 따라가기(JDJ_PIN): 내 말이 늘면 sent()', /sent = MEN >= 0 && men > MEN/.test(H) && /if \(sent && READY && PIN\) \{ WANT = false; PIN\.sent\(\); return; \}/.test(H));
 check('부드러운(smooth) 이동이 겹치지 않음 — 대화 줄 맞춤은 즉시', !/behavior: n > 1 \? 'smooth'/.test(H));
 check('답이 길면 내 질문이 화면 위(답의 시작), 짧으면 끝이 입력줄 위', /if \(eb - mt <= V\.bot - V\.top\) to\(/.test(H) && /else to\(mt - V\.top\)/.test(H));
-check('손가락·휠로 직접 움직이면 따라가기 끝', /\['touchmove', 'wheel'\]\.forEach\(function \(ev\) \{ addEventListener\(ev, function \(\) \{ FOL = 0; \}/.test(H));
+check('손가락·휠로 직접 움직이면 따라가기 끝', /\['touchmove', 'wheel'\]\.forEach\(function \(ev\) \{ addEventListener\(ev, function \(\) \{ FOL = 0; UT = Date\.now\(\); \}/.test(H));
+/* 12/11 흔들림 원인: 다시 그리기 순서에 따라 '보냄'을 손가락으로 올린 뒤에야 알아채면 따라가기가 다시 켜져 맨 아래로 내려감 → 같은 질문(data-id)이면 손댄 뒤엔 따라가지 않음 */
+check('손댄 뒤 늦게 알아챈 같은 질문은 따라가지 않음(시험 흔들림 원인 수정)', /if \(MEID === id0 && UT && UT >= MEAT\) return;/.test(H) && /new MutationObserver\(function \(\) \{ meChk\(\); fit\(\); \}\)/.test(H));
 check('따라가지 않을 때 새 줄은 바닥 근처에서 보고 있을 때만', /if \(PIN\) \{ if \(PIN\.end\(\)\) PIN\.bottom\(\); return; \}/.test(H));
 check('키보드 높이는 innerHeight - vv.height(화면이 밀려도 메뉴 자리로 안 돌아감)', /kh = vv \? Math\.round\(innerHeight - vv\.height\)/.test(H) && /kh > 80 \? kb : tabTop\(\)/.test(H));
 check('같은 값이면 --gch-b·--gch-h 를 다시 쓰지 않음', /function setv\(k, v, o\) \{ if \(v === o\) return o;/.test(H));
