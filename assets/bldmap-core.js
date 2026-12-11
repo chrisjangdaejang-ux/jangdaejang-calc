@@ -186,6 +186,18 @@
     if (S.sel) q.set('sel', S.sel);
     return q.toString();
   }
+  /* 구·동 시세 화면의 기존 mapjump 주소를 거래 지도 주소로 해석한다.
+     개별 지번/좌표로 이동하는 기존 위치 표시 링크는 그대로 둔다. */
+  function routeQuery(input) {
+    const q = new URLSearchParams(input);
+    const kind = q.get('fk'), g = q.get('fg') || '', dong = q.get('fd') || '';
+    if (!q.has('k') && q.get('f') === '1' && /^[cg]$/.test(kind || '') && /^\d{5}$/.test(g)
+        && !q.get('fj') && !q.get('fl') && !q.get('fe')) {
+      q.set('k', 'bld'); q.set('ty', kind); q.set('g', g);
+      if (/^[^|<>"]{1,30}$/.test(dong)) q.set('sel', g + '|' + dong);
+    }
+    return q;
+  }
   function fromQuery(q) {
     if (typeof q === 'string') q = new URLSearchParams(q);
     const k = q.get('k') === 'land' ? 'land' : 'bld', ty = q.get('ty') || 'cg';
@@ -199,7 +211,7 @@
   }
 
   const API = { PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
-    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery };
+    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_BMAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

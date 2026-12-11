@@ -22,7 +22,7 @@
   /* ---------- 머리줄 전환 ---------- */
   function kseg() {
     const el = $('kseg'); if (!el) return;
-    const k = new URLSearchParams(location.search).get('k') || '';
+    const k = (window.JDJ_BMAPC ? window.JDJ_BMAPC.routeQuery(location.search) : new URLSearchParams(location.search)).get('k') || '';
     if (landOn() && !el.querySelector('[data-k="land"]')) el.insertAdjacentHTML('beforeend', '<a href="./?k=land" data-k="land" data-track="map_kind_land">땅</a>');
     el.querySelectorAll('a').forEach(a => { const on = (a.dataset.k || '') === (k === 'bld' || k === 'land' ? k : ''); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   }
@@ -130,7 +130,8 @@ body.bm .mwrap{background:#EEF1F4}
 }`;
 
   /* ---------- 상태 ---------- */
-  const Q = new URLSearchParams(location.search);
+  const Q = BC.routeQuery(location.search);
+  const BACK = window.JDJ_MAPJ ? window.JDJ_MAPJ.back(Q.get('bk')) : '';
   const S = Object.assign(BC.fromQuery(Q), { lv: '', sort: 'n' });
   if (S.k === 'land' && !landOn()) S.k = 'bld';
   let IDX = null, GEO = null, MAP = null, MOVED = false, MT = -1, VIEW = 'list', CARD = null, SHEET = 'peek';
@@ -167,7 +168,7 @@ body.bm .mwrap{background:#EEF1F4}
     const h1 = document.querySelector('.top h1.badge'); if (h1) h1.textContent = LAND() ? '땅 지도' : '상가·건물 지도';
     document.title = (LAND() ? '땅 실거래 지도' : '상가·건물 실거래 지도') + ' | ' + (CFG.SITE_NAME || '집예보');
     $('mwrap').innerHTML = `<div id="map" role="application" aria-label="${LAND() ? '땅 거래 지도' : '상가·건물 거래 지도'}"></div>
-  <div class="mtop bm-top"><div class="bm-r" id="bmR1"></div><div class="row1"><div class="fil" id="fil" data-chiprow="필터 더보기"></div></div></div>
+  <div class="mtop bm-top">${BACK ? `<div class="bm-r"><a class="bm-back" href="${esc(SITE + BACK)}">← 결과로 돌아가기</a></div>` : ''}<div class="bm-r" id="bmR1"></div><div class="row1"><div class="fil" id="fil" data-chiprow="필터 더보기"></div></div></div>
   <div class="mside">
     <button type="button" class="fab" id="zin" aria-label="확대">+</button>
     <button type="button" class="fab" id="zout" aria-label="축소">−</button>
@@ -455,7 +456,7 @@ body.bm .mwrap{background:#EEF1F4}
     if (window.jdjStat) jdjStat('feature_use', { feature: 'bmap_share' });
   }
   let SU = 0;
-  function saveUrl() { clearTimeout(SU); SU = setTimeout(() => { if (!MAP) return; try { history.replaceState(history.state, '', location.pathname + '?' + BC.toQuery(S, view())); } catch (e) {} }, 400); }
+  function saveUrl() { clearTimeout(SU); SU = setTimeout(() => { if (!MAP) return; try { const q = new URLSearchParams(BC.toQuery(S, view())); if (BACK) q.set('bk', BACK); history.replaceState(history.state, '', location.pathname + '?' + q.toString()); } catch (e) {} }, 400); }
 
   /* ---------- 누름 ---------- */
   function bindShell() {
@@ -508,8 +509,10 @@ body.bm .mwrap{background:#EEF1F4}
     const lat = parseFloat(Q.get('lat')), lng = parseFloat(Q.get('lng')), z = parseInt(Q.get('z'), 10);
     const sel = S.sel ? S.sel.split('|') : null;
     const gc = S.g ? gCenter(S.g) : sel ? gCenter(sel[0]) : null;
+    let dc = null;
+    if (sel) { const sd = sel[0].slice(0, 2), d = await J(SITE + 'assets/dong/' + sd + '.json'); if (d && d.rows) { DONG[sd] = d.rows; dc = BC.dongCenter(sel[0], sel[1], d.rows); } }
     const v = isFinite(lat) && isFinite(lng) && lat > 32 && lat < 39.5 && lng > 124 && lng < 132 ? { lat, lng, zoom: isFinite(z) ? Math.max(7, Math.min(19, z)) : 13 }
-      : gc ? { lat: gc.lat, lng: gc.lng, zoom: 13 } : { lat: 37.5172, lng: 127.0473, zoom: 13 };
+      : dc ? { lat: dc.lat, lng: dc.lng, zoom: 15 } : gc ? { lat: gc.lat, lng: gc.lng, zoom: 13 } : { lat: 37.5172, lng: 127.0473, zoom: 13 };
     try { MAP = await window.JDJ_MAPE.create($('map'), v); }
     catch (e) { status('지도를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.'); return; }
     document.documentElement.dataset.mapEngine = MAP.kind + (MAP.tiles ? ':' + MAP.tiles : '');
@@ -521,5 +524,5 @@ body.bm .mwrap{background:#EEF1F4}
     if (sel) openCard({ g: sel[0], dong: sel[1] });
     if (window.jdjStat) jdjStat('feature_use', { feature: LAND() ? 'map_land' : 'map_bld' });
   }
-  window.JDJ_BMAP = { start, isOn: () => /^(bld|land)$/.test(new URLSearchParams(location.search).get('k') || '') };
+  window.JDJ_BMAP = { start, isOn: () => /^(bld|land)$/.test(BC.routeQuery(location.search).get('k') || '') };
 })();
