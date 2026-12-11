@@ -438,6 +438,13 @@
         return { ok: false, why: 'nodata', value: { calc: sc.id } };
       }
       if (kind === 'news') {
+        /* 대출 갈아타기 점검(아이디어 ③ — assets/asst-refi.js): 사용자가 말한 지금 금리·남은 대출금·기간 → 은행 공시와 한 달 차이. 은행·상품 이름 없음 */
+        const AR = M(P, 'AREFI', 'JDJ_AREFI', './asst-refi.js');
+        if (AR && P.newsE && AR.isRefi(q)) {
+          const rr = await AR.answer(q, P.newsE).catch(() => null);
+          if (rr && rr.ask) return need({ key: 'cur_rate', t: rr.ask.t, why: rr.ask.why }, {});
+          if (rr && rr.card) { if (rr.none) { const o = ok(rr.card, { links: rr.links }); o.ok = false; o.why = 'nodata'; return o; } return ok(rr.card, { links: rr.links, next: rr.next }); }
+        }
         const AN = M(P, 'ANEWS', 'JDJ_ANEWS', './asst-news.js'); if (!AN || !P.newsE) return { ok: false, why: 'nodata' };
         const qq = AN.topicOf(q) ? q : AN.topicOf(q + ' 알려줘') ? q + ' 알려줘' : '';
         if (!qq) return nomatch();
