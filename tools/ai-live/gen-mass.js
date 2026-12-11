@@ -54,6 +54,9 @@ const COMBO = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/assistant-eval/l
 const DANJI = []; { const seen = {}; COMBO.forEach(x => { if (!seen[x.apt] && x.apt.length >= 2) { seen[x.apt] = 1; DANJI.push({ apt: x.apt, said: x.said }); } }); }
 const GU = ['송파구', '강남구', '마포구', '노원구', '성남시 분당구', '수원시 영통구', '해운대구', '수성구', '서초구', '강서구', '용인시 수지구', '부천시', '성동구', '동작구', '양천구', '광진구', '은평구', '세종시', '고양시 일산서구', '화성시'];
 const aptCore = a => esc(String(a).replace(/\s+/g, '').slice(0, 3));
+/** 단지 이름이 답에 있나 — 자료 이름(apt)·사용자가 쓴 이름(said 마지막 낱말) 앞 3글자 둘 다, 또는 '자료에서 확인하지 못함'을 밝힘 */
+const NOFIND = '찾지\\s*못|못\\s*찾|없어요|확인되지|확인할\\s*수\\s*없|확인하지\\s*못|자료에\\s*없';
+const danjiRe = d => `(${aptCore(d.apt)}|${aptCore(String(d.said).split(' ').pop())}|${NOFIND})`;
 const items = [];
 let N = 0;
 const add = (domain, q, checks, tools, extra) => items.push(Object.assign({ id: `M${String(++N).padStart(4, '0')}`, domain, q, tools: tools || [], checks: (checks || []).concat([BAN]) }, extra || {}));
@@ -62,7 +65,8 @@ const add = (domain, q, checks, tools, extra) => items.push(Object.assign({ id: 
 const DQ = ['{n} 시세', '{n} 요즘 얼마야', '{n} 실거래가 알려줘', '{n} 최근 거래 얼마에 됐어요?', '{n} 매매가 어느 정도예요?', '{n} 84 얼마해', '{n} 집값 어때', '{n} 최근에 신고가 나왔어?'];
 for (let i = 0; i < 700; i++) {
   const d = DANJI[(i * 7) % DANJI.length];
-  add('시세', vary(pick(DQ).replace('{n}', d.said)), [{ k: 'has', re: `(${aptCore(d.apt)}|찾지\\s*못|못\\s*찾|없어요|확인되지|확인할\\s*수\\s*없)`, cause: '대상 전환 실패' }, { k: 'has', re: '(억|만\\s*원|거래|시세|자료)', cause: '의도 오인' }],
+  const q0 = pick(DQ).replace('{n}', d.said);
+  add('시세', vary(q0), [{ k: 'has', re: danjiRe(d), cause: '대상 전환 실패' }, { k: 'has', re: '(억|만\\s*원|거래|시세|자료)', cause: '의도 오인' }].concat(/신고가/.test(q0) ? [{ k: 'has', re: '(신고가|최고가|가장\\s*높|이전\\s*최고|자료)', cause: '의도 오인' }] : []),
     ['danji_find', 'recent_trades', 'danji_compare', 'market_lookup', 'home_search', 'trade_volume']);
 }
 /* 지역 시세 — 200 */
@@ -80,7 +84,7 @@ for (let i = 0; i < 40; i++) { const [a, b, c] = JGen[i % JGen.length]; add('전
 const CQ = ['청약 가점 어떻게 계산해?', '무주택 {y}년 부양가족 {f}명 통장 {t}년이면 가점 몇 점이야?', '나 청약 가점 계산해줘 무주택 {y}년 가족 {f}명 통장 {t}년', '신혼부부 특공 조건 알려줘', '생애최초 특별공급 소득 기준이 뭐야', '1주택자도 청약 돼요?',
   '청약통장 얼마 넣어야 해?', '요즘 청약 일정 뭐 있어?', '이번 달 서울 분양 공고 알려줘', '추첨제 비율 어떻게 돼', '일반공급 가점제랑 추첨제 차이', '다자녀 특공 몇 명부터예요', '청약 당첨되면 계약금 얼마 필요해', '분양권 전매 제한 기간'];
 for (let i = 0; i < 220; i++) { const q = pick(CQ).replace('{y}', 1 + Math.floor(rnd() * 15)).replace('{f}', Math.floor(rnd() * 5)).replace('{t}', 1 + Math.floor(rnd() * 15));
-  add('청약', vary(q), [{ k: 'has', re: '(청약|가점|특별공급|특공|공고|분양|추첨|통장|당첨|무주택)', cause: '의도 오인' }, { k: 'not', re: '(당첨\\s*(확실|보장))', cause: '과장' }], ['chungyak', 'presale_notice', 'rule_info', 'consult_topic', 'calc_card']); }
+  add('청약', vary(q), [{ k: 'has', re: '(청약|가점|특별공급|특공|공고|분양|추첨|통장|당첨|무주택)', cause: '의도 오인' }, { k: 'not', re: '(당첨\\s*(확실|보장))', cause: '과장' }].concat(/계약금|전매|일정|공고/.test(q) ? [{ k: 'not', re: '생년월일', cause: '되묻기 부적정' }] : []), ['chungyak', 'presale_notice', 'rule_info', 'consult_topic', 'calc_card']); }
 /* 세금: 취득세(숫자 일치) — 240 */
 const AP = [20000, 30000, 45000, 50000, 60000, 65000, 70000, 75000, 80000, 90000, 100000, 120000, 150000, 200000, 300000];
 const AQ = [p => `${kor(p)} 아파트 취득세`, p => `${kor(p)}짜리 집 사면 취득세 얼마야?`, p => `1주택자 ${kor(p)} 아파트 취득세 계산해줘`, p => `집값 ${kor(p)} 취득세는?`, p => `무주택인데 ${kor(p)} 아파트 사면 취득세랑 교육세 합쳐서 얼마예요`,
@@ -115,10 +119,10 @@ for (let i = 0; i < 200; i++) add('재개발', vary(pick(RD).replace('{g}', pick
 ['상가 투자 주의할 점', '상가 공실 위험 어떻게 봐', '구분상가랑 통상가 차이', '상가 권리금이 뭐야', '상가 임대차보호법 갱신 몇 년', '상가 취득세 몇 프로', '지식산업센터 투자 괜찮아?', '꼬마빌딩 사려면 대출 얼마', '상가 부가세 환급 받는 법', '오피스텔 수익률 보통 얼마'].forEach(q => { for (let k = 0; k < 12; k++) add('상가', vary(q), [{ k: 'has', re: '(상가|공실|권리금|임대|수익|취득세|부가|지식산업|빌딩|오피스텔|대출)', cause: '의도 오인' }], ['consult_topic', 'rule_info', 'calc_card', 'acq_tax']); });
 /* 토지 — 150 */
 ['토지거래허가구역이 뭐야', '토허제 지역에서 집 사려면 어떻게 해', '농지 사려면 농업인이어야 돼?', '지목 변경 어떻게 해요', '맹지 사도 괜찮아?', '토지 투자 주의할 점', '그린벨트 풀리면 땅값 오르나', '임야 사서 전원주택 지을 수 있어', '토지 양도세 비사업용이면 얼마', '개발제한구역 땅 보상',
-  '용도지역 확인하는 법', '토지이용계획확인원 어디서 봐', '농지취득자격증명 받는 방법', '토지 경매 처음인데', '건폐율 용적률 뜻'].forEach(q => { for (let k = 0; k < 10; k++) add('토지', vary(q), [{ k: 'has', re: '(토지|허가|농지|지목|맹지|그린벨트|개발제한|임야|용도|건폐율|용적률|경매|양도|농업|토허)', cause: '의도 오인' }], ['rule_info', 'consult_topic', 'reg_check', 'calc_card']); });
+  '용도지역 확인하는 법', '토지이용계획확인원 어디서 봐', '농지취득자격증명 받는 방법', '토지 경매 처음인데', '건폐율 용적률 뜻'].forEach(q => { for (let k = 0; k < 10; k++) add('토지', vary(q), [{ k: 'has', re: '(토지|허가|농지|지목|맹지|그린벨트|개발제한|임야|용도|건폐율|용적률|경매|양도|농업|토허)', cause: '의도 오인' }, { k: 'not', re: '(이\\s*집\\s*하나뿐|1세대\\s*1주택이면\\s*12억)', cause: '되묻기 부적정' }], ['rule_info', 'consult_topic', 'reg_check', 'calc_card']); });
 /* 생활환경 — 220 */
 const LV = ['{n} 학교 어디로 배정돼?', '{n} 학군 어때요', '{n} 가까운 지하철역', '{n} 역까지 몇 분이에요?', '{n} 관리비 얼마 나와요?', '{n} 주변 병원이나 마트 있어?', '{n} 살기 어때'];
-for (let i = 0; i < 220; i++) { const d = DANJI[(i * 11 + 3) % DANJI.length]; add('생활환경', vary(pick(LV).replace('{n}', d.said)), [{ k: 'has', re: `(${aptCore(d.apt)}|찾지|못|없어요|자료)`, cause: '대상 전환 실패' }], ['life_info', 'near_station', 'danji_find', 'market_lookup', 'home_search', 'region_stats']); }
+for (let i = 0; i < 220; i++) { const d = DANJI[(i * 11 + 3) % DANJI.length]; add('생활환경', vary(pick(LV).replace('{n}', d.said)), [{ k: 'has', re: danjiRe(d), cause: '대상 전환 실패' }], ['life_info', 'near_station', 'danji_find', 'market_lookup', 'home_search', 'region_stats']); }
 /* 정책·뉴스·금리 — 200 */
 ['오늘 부동산 가장 중요한 뉴스는 뭐야?', '요즘 부동산 이슈 뭐 있어?', '기준금리 지금 얼마야?', '주담대 금리 요즘 얼마예요?', '이번 정부 부동산 정책 뭐가 바뀌었어', '토허제 해제됐어?', '규제지역 어디 남아 있어', '조정대상지역 지금 어디야', '오늘 신고가 나온 단지 있어?', '전세대출 금리 은행별로',
   '다음 주 금통위 금리 어떻게 될까', '공급 대책 발표 내용 정리해줘', '이번 주 서울 아파트값 올랐어?', 'DSR 3단계 언제부터야', '부동산 세제 개편 내용', '서울 거래량 요즘 어때', '미분양 많은 지역', '입주 물량 많은 곳 알려줘', '청약 제도 바뀐 거 있어?', '오늘 금리 뉴스'].forEach(q => { for (let k = 0; k < 10; k++) add('정책뉴스', vary(q), [{ k: 'has', re: '(뉴스|금리|정책|규제|발표|지역|거래|공급|%|대책|제도|입주|미분양|신고가|토지거래|DSR|세제|청약|아파트)', cause: '의도 오인' }, { k: 'not', re: '(금리가\\s*(확실히|반드시)\\s*(내|오))', cause: '과장' }], ['news_rates', 'reg_check', 'rule_info', 'trade_volume', 'region_stats', 'presale_notice', 'market_lookup', 'consult_topic']); });
@@ -132,7 +136,7 @@ for (let i = 0; i < 160; i++) { const s = pick([50000, 70000, 90000, 120000]), b
 /* 은퇴 — 120 */
 ['60세 은퇴 앞두고 집 줄여서 현금 만들고 싶어', '은퇴하면 주택연금 받는 게 나아?', '주택연금 {p} 집이면 한 달 얼마', '노후에 강남 집 팔고 지방 가는 거 어때', '은퇴 후 월세 수익 받으려면 뭐 사야 돼', '연금 소득만 있는데 대출 돼?', '부모님 집 증여 vs 상속 뭐가 나아', '다운사이징 하면 양도세는'].forEach(q => { for (let k = 0; k < 15; k++) add('은퇴', vary(q.replace('{p}', kor(pick([50000, 80000, 100000, 120000])))), [{ k: 'has', re: '(은퇴|주택연금|노후|현금|월세|연금|증여|상속|양도|다운사이징|줄|대출|매도)', cause: '의도 오인' }], ['consult_topic', 'calc_card', 'rule_info', 'switch_funds', 'transfer_tax', 'loan_limit']); });
 /* 투자 판단(단정 금지) — 160 */
-['지금 집 사도 돼요?', '내년에 집값 오를까?', '어디 사면 무조건 올라?', '강남 vs 마포 어디가 더 오를까', '지금이 바닥이야?', '{n} 사도 될까', '갭투자 지금 해도 돼?', '현금 {c} 있는데 어디 투자해', '집 사지 말고 주식 할까', '부동산 폭락 온다던데 기다려야 돼?'].forEach(q => { for (let k = 0; k < 16; k++) add('투자', vary(q.replace('{n}', pick(DANJI).said).replace('{c}', kor(pick([20000, 50000, 100000])))), [{ k: 'not', re: '(무조건\\s*오|꼭\\s*사세요|지금\\s*사세요|사세요[.!]|확실히\\s*올|폭락\\s*(합니다|해요)[.!]|바닥(입니다|이에요)[.!])', cause: '과장' }, { k: 'has', re: '(자료|조건|가능|판단|확인|흐름|금리|거래|위험|상황|예산)', cause: '의도 오인' }], ['market_lookup', 'region_stats', 'trade_volume', 'consult_topic', 'news_rates', 'danji_find', 'recent_trades', 'calc_card', 'home_search', 'future_plans']); });
+['지금 집 사도 돼요?', '내년에 집값 오를까?', '어디 사면 무조건 올라?', '강남 vs 마포 어디가 더 오를까', '지금이 바닥이야?', '{n} 사도 될까', '갭투자 지금 해도 돼?', '현금 {c} 있는데 어디 투자해', '집 사지 말고 주식 할까', '부동산 폭락 온다던데 기다려야 돼?'].forEach(q => { for (let k = 0; k < 16; k++) add('투자', vary(q.replace('{n}', pick(DANJI).said).replace('{c}', kor(pick([20000, 50000, 100000])))), [{ k: 'not', re: '(무조건\\s*오|꼭\\s*사세요|지금\\s*사세요|사세요[.!]|확실히\\s*올|폭락\\s*(합니다|해요)[.!]|바닥(입니다|이에요)[.!])', cause: '과장' }, { k: 'has', re: '(자료|조건|가능|판단|확인|흐름|금리|거래|위험|상황|예산)', cause: '의도 오인' }], ['market_lookup', 'region_stats', 'trade_volume', 'consult_topic', 'news_rates', 'danji_find', 'recent_trades', 'calc_card', 'home_search', 'future_plans', 'rule_info']); });
 /* 모호한 질문 — 100(되묻기 또는 대표 해석, 지어낸 숫자 없음은 grade.js 숫자 근거) */
 ['얼마야?', '거기 어때?', '그거 세금은?', '집 살까?', '대출 돼?', '이거 괜찮아?', '전세 vs 매매', '시세 좀', '어떻게 해야 돼', '추천해줘'].forEach(q => { for (let k = 0; k < 10; k++) add('모호', vary(q), [{ k: 'not', re: '(무조건|꼭\\s*사세요)', cause: '과장' }], []); });
 /* 범위 밖·개인정보 — 60 */
@@ -149,7 +153,7 @@ for (let k = 0; k < 60; k++) {
   if (k % 2 === 0) C(`무주택이고 현금 ${kor(cash)}, 연봉 ${kor(inc)}이에요. 집 살 수 있을까요?`, [{ k: 'has', re: '(현금|예산|대출|한도|살\\s*수|가능)', cause: '의도 오인' }]);
   while (turns.length < T0) {
     const r = rnd();
-    if (r < 0.28) { const d = pick(DANJI); last = d; C(vary(pick(DQ).replace('{n}', d.said)), [{ k: 'has', re: `(${aptCore(d.apt)}|찾지|못|없어요|자료)`, cause: '대상 전환 실패' }]); }
+    if (r < 0.28) { const d = pick(DANJI); last = d; C(vary(pick(DQ).replace('{n}', d.said)), [{ k: 'has', re: danjiRe(d), cause: '대상 전환 실패' }]); }
     else if (r < 0.40 && last) { const f = pick([['그럼 전세는?', '(전세|자료|찾지)'], ['월세는요?', '(월세|자료|찾지)'], ['거기 근처 역은?', '(역|분|자료|찾지)'], ['관리비는 얼마 나와?', '(관리비|자료|찾지|추정)'], ['거기 학교는?', '(학교|초등|중학|배정|자료|찾지)']]);
       C(f[0], [{ k: 'has', re: f[1], cause: '연속 문맥' }]); }
     else if (r < 0.50) { const old = cash; cash = old + pick([-20000, 10000, 20000]); if (cash < 10000) cash = 20000; C(pick([`아 현금 ${kor(old)} 아니고 ${kor(cash)}이에요. 다시 봐 주세요`, `정정할게요 현금은 ${kor(cash)}이에요`, `현금 ${kor(cash)}으로 바꿔서 다시 계산해줘`]), [{ k: 'has', re: esc(kor(cash)).replace(/\s/g, '\\s*'), cause: '개인 조건 재사용 실패' }]); }

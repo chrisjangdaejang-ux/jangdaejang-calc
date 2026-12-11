@@ -272,7 +272,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
   /* 구글 서버 v103 wkSync: 새 서버 자체 사용액을 같은 예산에 + 알림을 기존 경로로(같은 알림 한 번) */
   {
     const E = require('./gs-harness')({ now: '2026-12-10T21:00:00+09:00', fetch: (url) => /openai/.test(url) ? { getResponseCode: () => 200, getContentText: () => JSON.stringify({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: '답' }] }], usage: usage(10, 0, 5) }) } : (/api\.github\.com/.test(url) ? { getResponseCode: () => 204, getContentText: () => '' } : null) });
-    E.props.OPENAI_API_KEY = 'k'; E.props.LLM_TEST_CODE = OWNER; E.props.AI_TEST_TOKEN = TEST_TOKEN;
+    E.props.OPENAI_API_KEY = 'k'; E.props.LLM_TEST_CODE = OWNER; E.props.AI_TEST_TOKEN = TEST_TOKEN; E.props.LLM_BUDGET_KRW = '50000';   // 통합 예산 시험은 5만 원 기준(v104 기본값 15만 원과 별개)
     const bad = E.post({ action: 'wkSync', code: 'x'.repeat(30), self: { main: 1 } });
     check('v103 wkSync: 시험 토큰 없으면 거절', bad.ok === false && bad.why === 'code');
     const al = { at: 123, sub: '새 서버 예산 90% 알림', body: '첫 줄\n둘째 줄', phone: 1 };

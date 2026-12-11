@@ -100,23 +100,23 @@ check('⑤ 답 묶음 나누기: 준비 중인 답은 빼요', (() => {
   const s1 = E2.post({ action: 'llmStatus', dev });
   check('⑥ LLM_PUBLIC=1: 일반 방문자 live·pub', s1.live === true && s1.pub === 1);
   const A = E2.ctx.llmProps();
-  check('⑥ 기본 한도(대표 10:44): 예산 50,000원 · 기기당 하루 100회 · 하루 5,000회(남용 방지)', A.budget === 50000 && A.pubDevDay === 100 && A.pubDayN === 5000 && A.day === 50000);
+  check('⑥ 기본 한도(대표 10:44 · v104 대표 12/10 22:16 예산 15만 원): 예산 150,000원 · 기기당 하루 100회 · 하루 5,000회(남용 방지)', A.budget === 150000 && A.pubDevDay === 100 && A.pubDayN === 5000 && A.day === 50000);
   let stops = 0, ok = 0;
   for (let i = 0; i < 102; i++) { const R = E2.ctx.llmReserve(A, 'devkey1', 'luna', 1, true); if (R.stop) stops++; else ok++; }
   check('⑥ 일반 방문자 기기당 하루 100회 뒤 멈춤(dev)', ok === 100 && stops === 2);
   const m0 = E2.mails.length;
   let u = E2.ctx.llmUse(A.P); u.won = A.budget * 0.8 - 1; E2.ctx.llmSave(A.P, u);
   E2.ctx.llmAdd(A, 'luna', 0, 0, 1e5, false);   // 80% 넘김
-  check('⑥ 80% : 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일·늘리는 방법)', !E2.ctx.llmReserve(A, 'devkey2', 'luna', 10, true).stop && E2.mails.length === m0 + 1 && !!E2.ctx.llmUse(A.P).mail['llm-80:50000']
+  check('⑥ 80% : 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일·늘리는 방법)', !E2.ctx.llmReserve(A, 'devkey2', 'luna', 10, true).stop && E2.mails.length === m0 + 1 && !!E2.ctx.llmUse(A.P).mail['llm-80:150000']
     && E2.ctx.llmBudgetLines(E2.ctx.llmUse(A.P), A).join('\n').match(/남은 금액[\s\S]*하루 평균[\s\S]*LLM_BUDGET_KRW[\s\S]*\[스크립트 속성 저장\]/));
   u = E2.ctx.llmUse(A.P); u.won = A.budget * 0.9; E2.ctx.llmSave(A.P, u); E2.ctx.llmAdd(A, 'luna', 0, 0, 10, false);
-  check('⑥ 90% : 멈추지 않고 메일 한 번 더', !E2.ctx.llmReserve(A, 'devkey2', 'luna', 10, true).stop && !!E2.ctx.llmUse(A.P).mail['llm-90:50000']);
+  check('⑥ 90% : 멈추지 않고 메일 한 번 더', !E2.ctx.llmReserve(A, 'devkey2', 'luna', 10, true).stop && !!E2.ctx.llmUse(A.P).mail['llm-90:150000']);
   u = E2.ctx.llmUse(A.P); u.won = A.budget - 5; E2.ctx.llmSave(A.P, u);
   const R2 = E2.ctx.llmReserve(A, 'devkey2', 'luna', 10, true);
-  check('⑥ 100%(승인 상한)에서만 일반 방문자 pubcap + 즉시 메일', R2.stop === 'pubcap' && !!E2.ctx.llmUse(A.P).mail['llm-pubcap:pubcap:50000']);
-  E2.props.LLM_BUDGET_KRW = '100000'; const A2 = E2.ctx.llmProps();
-  check('⑥ 대표가 LLM_BUDGET_KRW 를 늘리면 바로 다시 실제 AI', A2.budget === 100000 && !E2.ctx.llmReserve(A2, 'devkey2', 'luna', 10, true).stop);
-  E2.props.LLM_BUDGET_KRW = '50000';
+  check('⑥ 100%(승인 상한)에서만 일반 방문자 pubcap + 즉시 메일', R2.stop === 'pubcap' && !!E2.ctx.llmUse(A.P).mail['llm-pubcap:pubcap:150000']);
+  E2.props.LLM_BUDGET_KRW = '200000'; const A2 = E2.ctx.llmProps();
+  check('⑥ 대표가 LLM_BUDGET_KRW 를 늘리면 바로 다시 실제 AI', A2.budget === 200000 && !E2.ctx.llmReserve(A2, 'devkey2', 'luna', 10, true).stop);
+  E2.props.LLM_BUDGET_KRW = '150000';
   u = E2.ctx.llmUse(A.P); u.won = A.budget; E2.ctx.llmSave(A.P, u);
   check('⑥ llmStatus 가 pubcap 이유를 알려 줌', E2.post({ action: 'llmStatus', dev }).why === 'pubcap');
   check('⑥ 일반 방문자는 Luna 만', /llmReserve\(A, devKey, b\._pub \? 'luna' : want/.test(read('tools/agent-backend.gs')));
