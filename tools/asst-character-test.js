@@ -46,8 +46,9 @@ check('평상시 움직임 무작위(눈동자 2.5~7초·박자·두 번 깜빡�
 check('화면이 캐릭터 파일을 불러옴(asst-bot.js?v=)', /<script src="\.\.\/assets\/asst-bot\.js\?v=\d+"><\/script>/.test(H));
 check('대화 속 얼굴은 캐릭터(class="av" 유지, 없으면 예전 그림)', /var AVT = BOT \? '<span class="av" aria-hidden="true">' \+ BOT\.face\(\)/.test(H));
 check('대화 속 얼굴 36px(36~44px 범위)', /\.arow \.av:has\(\.bot-face\),\.arow \.av:has\(\.jbot\)\{width:36px;height:36px/.test(H));
-check('설정: 비서 움직임(캐릭터 움직임 끄기)', /data-pan="botset"/.test(H) && /캐릭터 움직임 끄기/.test(H) && /'handoff', 'botset'\]/.test(H));
-check('1차: 새 소식·음성 화면 연결은 꺼 둠(2차 PR)', /BOT\.attach\(\{ chat: \$\('chat'\), news: false, voice: false \}\)/.test(H) && /var NEWS = o\.news === true, VOICE = o\.voice === true/.test(JS));
+check('설정: 비서 이름·움직임(이름 칸 최대 10자 · 움직임 끄기)', /data-pan="botset"/.test(H) && /id="bsName" maxlength="10"/.test(H) && /캐릭터 움직임 끄기/.test(H) && /'handoff', 'botset'\]/.test(H));
+check('바뀐 이름은 글자로만(textContent) 안내', /\$\('bsMsg'\)\.textContent = '이제 ‘' \+ BOTNM/.test(H));
+check('2차: 새 소식 연결 켬 · 음성은 이 화면에 마이크가 없어 꺼 둠', /BOT\.attach\(\{ chat: \$\('chat'\), news: true, voice: false \}\)/.test(H) && /var NEWS = o\.news === true, VOICE = o\.voice === true/.test(JS));
 check('안내 문구(투자 권유 아님)는 서비스 이름 그대로', /esc\(BOTNM0\) \+ '는 공공 자료로 답하며 투자 권유가 아니에요/.test(H));
 check('첫 화면 뒤 한 번: 아침 첫 접속 인사·새 소식·자료 못 불러옴 연결', /BOTUI\.ready\(new Date\(\)\.getHours\(\) < 12 \? TODAY : ''\); if \(LOADERR\) BOT\.serious\(6000\)/.test(H));
 check('원고(omApply)·첫 화면(firstView) 그대로', /function omApply\(/.test(H) && /function firstView\(hid\)/.test(H));
@@ -216,6 +217,23 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
     const X = await p.evaluate(() => ({ x: window.__x, img: !!document.querySelector('#chat .nm img, .jbot img'), nm: (document.querySelector('.arow .nm') || {}).textContent, ls: localStorage.getItem('jdj_bot_name') }));
     check(tag + '이름 XSS 시도 무해(스크립트 실행·그림 태그 없음, 기호 지운 글자만)', !X.x && !X.img && !/[<>"=]/.test(X.ls || '') && Array.from(X.ls || '').length <= 10, X);
     check(tag + '저장된 이름은 새로고침 뒤에도 대화 속 이름으로(글자만)', await p.evaluate(() => (document.querySelector('.arow .nm') || {}).textContent === localStorage.getItem('jdj_bot_name')));
+    /* 설정 화면에서 이름 저장 */
+    await p.evaluate(() => { const b = document.querySelector('[data-pan="botset"]'); const sb = document.getElementById('setbar'); if (sb && getComputedStyle(sb).display !== 'none' && !document.getElementById('side').classList.contains('open')) sb.click(); b.click(); });
+    await sleep(200);
+    await p.fill('#bsName', '우리집 도우미'); await p.click('#bsSave');
+    const NM0 = await p.evaluate(() => ({ nm: (document.querySelector('.arow .nm') || {}).textContent, msg: document.getElementById('bsMsg').textContent }));
+    await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.jbot-dock svg', { timeout: 15000 }).catch(() => {}); await sleep(800);
+    const NM = await p.evaluate(() => ({ nm: (document.querySelector('.arow .nm') || {}).textContent, aria: document.querySelector('.jbot-dock').getAttribute('aria-label') }));
+    check(tag + '이름 저장 → 바로 바뀌고 새로고침 뒤에도 유지', NM0.nm === '우리집 도우미' && /우리집 도우미/.test(NM0.msg) && NM.nm === '우리집 도우미' && /^우리집 도우미/.test(NM.aria || ''), { NM0, NM });
+    /* 새 소식: 화면 연결 — 처음 연 기기는 지난 소식을 새 소식으로 알리지 않고, 새로 들어온 소식 말풍선만 표시 */
+    const NW = await p.evaluate(async () => {
+      const B = window.JDJ_BOT; B._reset(); localStorage.setItem('jdj_bot_seen', '["x"]');
+      const log = document.querySelector('#chat .gch-log'), r = document.createElement('div'); r.className = 'arow'; r.setAttribute('data-id', 't-new-' + Date.now()); r.innerHTML = '<div class="gb bot am">새 거래</div>';
+      const seq = []; const off = B.onState(s => seq.push(s)); log.appendChild(r); await new Promise(z => setTimeout(z, 60));
+      const again = document.createElement('div'); again.className = 'x'; log.appendChild(again); await new Promise(z => setTimeout(z, 60));
+      await new Promise(z => setTimeout(z, 2100)); off(); r.remove(); again.remove(); return { seq, now: B.state() };
+    });
+    check(tag + '새 소식: 새로 들어온 소식 말풍선에 한 번만 주황 표시 → 평상시', NW.seq.filter(s => s === 'alert').length === 1 && NW.now === 'idle', NW);
     /* 움직임 끄기 → 새로고침 뒤에도 멈춤 */
     await p.evaluate(() => { const b = document.querySelector('[data-pan="botset"]'); const sb = document.getElementById('setbar'); if (sb && getComputedStyle(sb).display !== 'none' && !document.getElementById('side').classList.contains('open')) sb.click(); if (document.getElementById('botset').hidden) b.click(); });
     await sleep(200); await p.check('#bsMo');

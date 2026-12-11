@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="11">
+<meta name="jdj-asst-v" content="12">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <title data-site-prefix>비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -391,7 +391,7 @@ html body.gchat-on .jtab{display:flex!important}
         <button type="button" data-pan="setup" aria-expanded="false" aria-controls="setup">관심 지역·단지</button>
         <button type="button" data-pan="push" aria-expanded="false" aria-controls="push">알림 설정</button>
         <button type="button" data-pan="handoff" aria-expanded="false" aria-controls="handoff">다른 기기에서 이어 보기</button>
-        <button type="button" data-pan="botset" aria-expanded="false" aria-controls="botset">비서 움직임</button>
+        <button type="button" data-pan="botset" aria-expanded="false" aria-controls="botset">비서 이름·움직임</button>
         <button type="button" class="clrb" data-clr="1">대화 지우기</button>
       </div>
 
@@ -402,8 +402,9 @@ html body.gchat-on .jtab{display:flex!important}
       </section>
 
       <section class="pan" id="botset" hidden aria-labelledby="bsT">
-        <h2 id="bsT">비서 움직임 <button type="button" class="x" data-close>닫기</button></h2>
-        <p>대화창 비서 캐릭터가 눈을 깜빡이고 표정을 바꿔요. 움직임이 불편하면 끌 수 있어요(표정은 그대로 바뀌어요). <b>이 기기 안에만</b> 저장돼요.</p>
+        <h2 id="bsT">비서 이름·움직임 <button type="button" class="x" data-close>닫기</button></h2>
+        <p>비서를 부를 이름을 지어 줄 수 있어요(최대 10자, 기호는 빼고 저장). 움직임이 불편하면 끌 수 있어요(표정은 그대로 바뀌어요). <b>이 기기 안에만</b> 저장돼요.</p>
+        <div class="bsrow"><input type="text" id="bsName" maxlength="10" autocomplete="off" spellcheck="false" aria-label="비서 이름" placeholder=""><button type="button" class="mbtn p" id="bsSave">이름 저장</button><button type="button" class="mbtn" id="bsReset">처음 이름으로</button></div>
         <label class="bsck"><input type="checkbox" id="bsMo"> 캐릭터 움직임 끄기</label>
         <p class="smsg" id="bsMsg" role="status"></p>
       </section>
@@ -1086,15 +1087,26 @@ html body.gchat-on .jtab{display:flex!important}
   /* 비서 캐릭터 붙이기(assets/asst-bot.js): 입력줄 왼쪽 작은 비서 + 첫 화면 큰 비서. 표정은 실제 상태에만 —
      계산 중 = '답을 준비하고 있어요'(.atyp)가 떠 있는 동안 · 답변 완료 = 보낸 질문 뒤에 답이 그려졌을 때(위험·확인 필요 말이면 진지한 표정) ·
      입력 중 = 입력칸에 글을 쓰는 동안 · 새 소식 = 이 기기에 처음 들어온 소식 말풍선 · 음성 = 기존 말로 묻기 마이크가 듣는 동안(이 화면엔 아직 마이크 없음) */
-  /* 1차(대표 12/11 15:15 '지금 적용할 수 있는 것 바로'): 얼굴·평상시·입력 중·계산 중·답변 완료·확인 필요·누름·움직임 끄기. 새 소식·아침 인사·음성·이름 짓기 화면은 2차 PR */
-  try { if (BOT && CHAT) BOTUI = BOT.attach({ chat: $('chat'), news: false, voice: false }); } catch (e) { BOTUI = null; }
+  /* 1차(#97): 얼굴·평상시·입력 중·계산 중·답변 완료·확인 필요·누름·움직임 끄기 · 2차: 새 소식(처음 보는 소식만)·아침 첫 접속 인사·이름 짓기 화면.
+     음성은 이 화면에 마이크(voice.js)가 붙으면 voice:true 로 — 지금은 마이크가 없어 꺼 둠 */
+  try { if (BOT && CHAT) BOTUI = BOT.attach({ chat: $('chat'), news: true, voice: false }); } catch (e) { BOTUI = null; }
   /* 3D 비서(assets/bot3d-mount.js — 대표 12/11 15:02·15:14): 첫 화면 큰 비서 하나만 미리 그린 3D 정지 그림으로(실시간 3D 는 기본 꺼짐). 표정은 위 평면 비서 상태(data-st) 그대로 */
   try { if (BOTUI && window.JDJ_BOT3D) window.JDJ_BOT3D.auto($('chat')); } catch (e) {}
   function botSetDraw() {
     if (!BOT) return;
-    $('bsMo').checked = BOT.motionOff(); $('bsMsg').textContent = '';
+    var n = BOT.name(); $('bsName').value = n === BOT.DEF ? '' : n; $('bsName').placeholder = BOTNM0; $('bsMo').checked = BOT.motionOff(); $('bsMsg').textContent = '';
+  }
+  function botRename(v) {
+    var c = BOT.setName(v); BOTNM = c === BOT.DEF ? BOTNM0 : c;
+    if (BOTUI) BOTUI.rename();
+    if (CHAT) CHAT.repaint(true);
+    botSetDraw(); $('bsMsg').textContent = '이제 ‘' + BOTNM + '’(으)로 불러요.';   // textContent — 글자로만
+    T('asst_botcall', { v: c === BOT.DEF ? 'reset' : 'set' });
   }
   if (BOT) {
+    $('bsSave').addEventListener('click', function () { botRename($('bsName').value); });
+    $('bsName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); botRename($('bsName').value); } });
+    $('bsReset').addEventListener('click', function () { botRename(''); });
     $('bsMo').addEventListener('change', function () { BOT.setMotion(!$('bsMo').checked); $('bsMsg').textContent = $('bsMo').checked ? '캐릭터 움직임을 껐어요. 표정은 그대로 바뀌어요.' : '캐릭터 움직임을 켰어요.'; T('asst_botmo', { v: $('bsMo').checked ? 'off' : 'on' }); });
   } else { var bsb = document.querySelector('[data-pan="botset"]'); if (bsb) bsb.hidden = true; }
   ME0 = document.querySelectorAll('#chat .gb.me').length;   // 열 때 이미 있던 내 말 수(이보다 늘면 '이번에 질문을 보냄')
