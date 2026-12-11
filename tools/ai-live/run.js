@@ -130,6 +130,8 @@ async function main() {
     await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load', timeout: 60000 });
     await pg.waitForFunction(() => !!window.JDJ_ASST_TEST, null, { timeout: 30000 });
     const st = await pg.evaluate(() => window.JDJ_ASST_TEST.status());
+    /* 진단(12/12 실제 AI 전부 chat:fail 일 때 원인을 몰랐던 것): 서버 why·OpenAI 응답 코드만 기록 */
+    try { meta.probe = await pg.evaluate(() => window.JDJ_ASST_TEST.probe ? window.JDJ_ASST_TEST.probe() : null); console.log('진단 한 번:', JSON.stringify(meta.probe)); } catch (e) { meta.probe = { why: 'probe-error' }; }
     if (!st || !st.ok || !st.live) throw new Error('notlive:' + String(st && st.why || 'none'));
     return pg;
   }
