@@ -209,8 +209,17 @@
   }
   /* 본인·배우자 나이를 따로(engine #248 PR #305 — '남편은 만 57세고 저는 만 54세예요'를 57세 한 사람으로, '저는 만 54세이고 아내가 만 57세예요'를 54세 한 사람으로 읽던 것).
      guide-core pensionRead 와 같은 규칙: 배우자 말 바로 뒤 나이는 배우자, 나머지 나이는 본인 */
-  const RE_SPAGE = /(배우자|남편|아내|와이프|집사람|부인|신랑)\S{0,3}\s*(?:나이\S{0,2}\s*)?(?:만\s*)?(\d{2,3})\s*(?:세|살)/;
-  function spouseAge(t) { const m = RE_SPAGE.exec(String(t || '')); return m ? { sp: +m[2], rest: String(t).replace(m[0], ' ') } : null; }
+  /* 배우자 말과 나이 사이 시점 말('남편은 지금 만 55세'·'남편은 다음 달에 만 55세가 돼요'·'남편은 보름 뒤에 만 55세') — 시점 말이 끼면 배우자 나이를 놓치던 것(engine #248 PR #311 ChatGPT 재현) */
+  const RE_SPAGE = /(배우자|남편|아내|와이프|집사람|부인|신랑)\S{0,3}\s*(?:(?:지금|현재|올해|이미|벌써|내년|다음\s*(?:달|해|주)|내달|곧|(?:(?:\d+|한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열|몇)\s*(?:일|주일?|달|개월|년)|반\s*년|보름|열흘|며칠|일주일)\s*(?:뒤|후))\S{0,2}\s*(?:생일\S{0,2}\s*)?)?(?:나이\S{0,2}\s*)?(?:만\s*)?(\d{2,3})\s*(?:세|살)/;
+  /* 배우자 나이가 들어 있는 절이 다가올 시점('내년에 남편은 만 55세가 돼요')이면 지금 나이가 아님 → fut:1 (지금 배우자 나이로 쓰지 않음, engine #248 PR #311) */
+  function spouseAge(t) {
+    t = String(t || ''); const m = RE_SPAGE.exec(t); if (!m) return null;
+    const cl = t.split(/(?<!\d)[.。]+\s*|[.。]+(?!\d)\s*|[!?！？]+\s*|\s*\n+\s*/).filter(c => c && c.trim())
+      .flatMap(c => c.split(/(?:는데|은데|인데|지만|그런데|하지만|고\s+|[,，;]\s*|(?<=(?:예요|이에요|에요|입니다|이야|돼요|되요|됩니다|됐어요))\s+)/)).filter(c => c && c.trim());
+    const c = cl.find(x => RE_SPAGE.test(x)) || m[0];
+    const fut = RE_AFUT.test(c) && !/(지금|현재|아직|올해|이번|이미|벌써)/.test(c);
+    return { sp: +m[2], fut: fut ? 1 : 0, rest: t.replace(m[0], ' ') };
+  }
 
   /* ---------- 조건 읽기(앞 조건과 합침) ---------- */
   function slotsOf(t, s0) {
@@ -251,7 +260,7 @@
     { const z = zoneState(t); if (z) { s.zoneOff = +(z === 'off'); s.zoneKeep = +(z === 'keep'); s.zonePend = +(z === 'pend'); } }
     if (/재건축/.test(t) && (!/재개발/.test(t) || /재개발.{0,6}(아니|아닌|말고)/.test(t))) s.rebuild = 1; else if (/재개발/.test(t) && /재건축.{0,6}(아니|아닌|말고)/.test(t)) s.rebuild = 0;
     { const SP = spouseAge(t), fa = futAgeOnly(SP ? SP.rest : t), ag = fa ? null : ageOf(nowText(ageText(SP ? SP.rest : t)));
-      if (SP) s.sp = SP.sp;
+      if (SP && SP.fut) { if (!s.sp) s.spFut = SP.sp; } else if (SP) { s.sp = SP.sp; delete s.spFut; }
       if (fa) { if (!s.age) s.ageFut = fa; /* 앞에서 지금 나이를 이미 말했으면 그대로 */ } else if (ag) { s.age = ag; delete s.ageFut; } }
     if (RE_JEONSE.test(tn)) { s.toJeonse = 1; if (tn !== t && !RE_STAY.test(tn)) s.stay = 0; }
     if (RE_NOHF.test(t)) s.noHf = 1;
@@ -568,6 +577,12 @@
       ex: `말씀하신 만 ${s.ageFut}세는 앞으로의 나이라, 지금 바로 가입할 수 있는지는 지금 나이로 따져야 해요. 생일이 지나 만 55세가 되는 날부터 신청할 수 있고, 배우자가 이미 만 55세 이상이면 지금도 가입을 검토할 수 있어요. 남은 조건은 부부 합산 공시가격 12억 원 이하·가입한 집에 실제 거주예요.`,
       asOf: '근거: 한국주택금융공사법 시행령(주택연금 가입 요건)' },
       ask: { t: '지금은 만 몇 세인가요? 배우자가 있으면 배우자 나이도 알려 주세요.', why: WHY + '가입 나이 조건은 신청하는 날의 만 나이로 따져서, 지금 나이에 따라 바로 신청할지 기다릴지가 달라져요', quick: [q('지금은 만 54세예요', '지금 만 54세'), q('배우자는 만 57세야', '배우자 나이')] }, links: [L.hf] });
+    /* 배우자 나이를 다가올 나이로만 말함(engine #248 PR #311 — '내년에 남편은 만 55세가 돼요'를 지금 만 55세로 보고 '나이 기준은 맞아요'라 하던 것): 그때부터 조건을 말하고 배우자의 지금 나이를 되물음 */
+    if (s.spFut && !s.sp && ageOf(t)) { const me = s.age ? `본인 만 ${s.age}세 · ` : '', ok = s.age >= 55;
+      return out('retire', s, { card: { head: ok ? `${me}본인이 만 55세 이상이라 주택연금 나이 기준은 지금도 충족해요` : s.spFut >= 55 ? `${me}배우자가 만 ${s.spFut}세가 되는 때부터 주택연금 나이 조건(부부 중 1명 만 55세 이상)에 들어가요` : `${me}배우자가 만 ${s.spFut}세가 돼도 주택연금은 ${55 - Math.max(s.spFut, s.age || 0)}년 더 지나야 볼 수 있어요`,
+        ex: `말씀하신 배우자 만 ${s.spFut}세는 앞으로의 나이예요. 주택연금 나이 조건은 신청하는 날의 만 나이로 따져서, 지금 바로 가입할 수 있는지는 배우자의 지금 나이로 확인해야 해요.${ok ? '' : ' 부부 중 한 명이 만 55세가 되는 날부터 신청할 수 있으니, 그때까지 쓸 생활비를 먼저 계획해 두세요.'} 남은 조건은 부부 합산 공시가격 12억 원 이하·가입한 집에 실제 거주예요.`,
+        asOf: '근거: 한국주택금융공사법 시행령(주택연금 가입 요건)' },
+        ask: ok ? { t: '집 공시가격은 얼마쯤인가요?', why: WHY + '공시가격 12억 원을 넘으면 주택연금에 가입할 수 없어요', quick: [q('공시가격 8억이야', '공시가격 8억'), q('공시가격은 몰라', '잘 몰라요')] } : { t: '배우자는 지금 만 몇 세인가요?', why: WHY + '부부 중 한 명이라도 지금 만 55세 이상이면 바로 신청할 수 있어서, 기다릴지 지금 준비할지가 달라져요', quick: [q('지금은 만 54세야', '배우자 지금 만 54세'), q('생일은 3월이야', '배우자 생일')] }, links: [L.hf] }); }
     /* 본인·배우자 나이를 함께 말함(engine #248 PR #305) — 두 나이를 나란히, 더 많은 쪽으로 나이 기준 판단 */
     if (s.age && s.sp && ageOf(t)) { const hi = Math.max(s.age, s.sp), who = s.sp >= 55 && s.age < 55 ? '배우자가' : s.age >= 55 && s.sp < 55 ? '본인이' : '두 분 모두';
       return out('retire', s, { card: { head: hi >= 55 ? `본인 만 ${s.age}세 · 배우자 만 ${s.sp}세 — ${who} 만 55세 이상이라 주택연금 나이 기준은 맞아요` : `본인 만 ${s.age}세 · 배우자 만 ${s.sp}세 — 두 분 모두 만 55세 전이라 ${55 - hi}년 뒤부터 볼 수 있어요`,
