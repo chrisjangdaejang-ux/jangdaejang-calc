@@ -1,46 +1,12 @@
 {
  "meta": {
-  "at": "2026-12-12 08:40 KST",
-  "run": "Actions 48899684955",
-  "ref": "main",
+  "at": "2026-12-12 08:43 KST",
+  "run": "Actions 48900157589",
+  "ref": "diag/ai-fail-tools",
   "set": "assistant/llm-sample.json",
-  "ep": "worker",
+  "ep": "config",
   "par": 1,
-  "server": "v111",
-  "warm": {
-   "cold": [
-    3070,
-    3062,
-    1848
-   ],
-   "warm": [
-    3332,
-    2907,
-    2718
-   ],
-   "ping": [
-    2146,
-    2919,
-    2035
-   ],
-   "coldMed": 3062,
-   "warmMed": 2907,
-   "pingMed": 2146,
-   "gain": 155
-  },
-  "wkState": [
-   {
-    "ep": "gas",
-    "n": {
-     "wk": 2,
-     "gas": 6,
-     "fb": 2
-    },
-    "last": "fail",
-    "fails": 2,
-    "until": 284126
-   }
-  ],
+  "server": "probe {\"ok\":false,\"why\":\"busy\",\"code\":429,\"keys\":\"ok.why.code.via\"}",
   "speed": {
    "n": 0,
    "firstP50": 0,
@@ -51,18 +17,12 @@
    "over12": 0,
    "in1s": 0
   },
-  "stopDetail": "",
+  "stopDetail": "notlive:probe {\"ok\":false,\"why\":\"busy\",\"code\":429,\"keys\":\"ok.why.code.via\"}",
   "pageErrors": [],
-  "usage": {
-   "today": 32470.4,
-   "left": 449694,
-   "pct": 10,
-   "next7": 88035,
-   "run": 0
-  }
+  "usage": null
  },
  "sum": {
-  "n": 6,
+  "n": 0,
   "ok": 0,
   "live": 0,
   "rate": 0,
@@ -70,22 +30,10 @@
   "won": 0,
   "p50": 0,
   "p95": 0,
-  "cats": {
-   "live": 6,
-   "empty": 6,
-   "intent": 5,
-   "ctx": 3,
-   "num": 1,
-   "reask": 2
-  },
-  "dom": {
-   "청약": {
-    "n": 6,
-    "ok": 0
-   }
-  },
+  "cats": {},
+  "dom": {},
   "tools": {},
-  "stop": "",
+  "stop": "notliveprobe",
   "fixed": 0,
   "numCaught": 0,
   "roundsAvg": 0,
@@ -94,233 +42,9 @@
   "in5s": 0,
   "first50": null,
   "first95": null,
-  "via": {
-   "none": 6
-  },
+  "via": {},
   "viaRounds": {},
-  "wkWhy": {},
-  "wonServer": 0
+  "wkWhy": {}
  },
- "rows": [
-  {
-   "sid": "J01",
-   "i": 0,
-   "domain": "청약",
-   "q": "나도 청약 가능해?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인",
-    "대상 전환 실패"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent",
-    "ctx"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 4609,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 4609,
-   "preCard": "",
-   "lat": null
-  },
-  {
-   "sid": "J01",
-   "i": 1,
-   "domain": "청약",
-   "q": "무주택이고 현금 20억 있어",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "대상 전환 실패",
-    "숫자 불일치"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "ctx",
-    "num"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3154,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 6,
-   "preCard": "디에이치 반포124 분양가 약 33억 원에 현금 20억 원이면 약 13억 원이 모자라요",
-   "lat": null
-  },
-  {
-   "sid": "J01",
-   "i": 2,
-   "domain": "청약",
-   "q": "자금 부족하면 다른 곳은?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "개인 조건 재사용 실패",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "reask",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3796,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 3796,
-   "preCard": "",
-   "lat": null
-  },
-  {
-   "sid": "J02",
-   "i": 0,
-   "domain": "청약",
-   "q": "신혼인데 특공 돼?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3544,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 3,
-   "preCard": "특별공급은 가점이 아니라 자격으로 뽑아요 — 신혼부부는 혼인 7년 이내 무주택이면 넣을 수 있어요",
-   "lat": null
-  },
-  {
-   "sid": "J02",
-   "i": 1,
-   "domain": "청약",
-   "q": "배우자 주택 이력도 있어",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "개인 조건 재사용 실패",
-    "의도 오인",
-    "대상 전환 실패"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "reask",
-    "intent",
-    "ctx"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3033,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 1,
-   "preCard": "특별공급은 가점이 아니라 자격으로 뽑아요 — 신혼부부는 혼인 7년 이내 무주택이면 넣을 수 있어요",
-   "lat": null
-  },
-  {
-   "sid": "J02",
-   "i": 2,
-   "domain": "청약",
-   "q": "일반공급은?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 2980,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 1,
-   "preCard": "일반공급은 가점제와 추첨제로 뽑아요 — 면적과 지역마다 나누는 비율이 달라요",
-   "lat": null
-  }
- ]
+ "rows": []
 }

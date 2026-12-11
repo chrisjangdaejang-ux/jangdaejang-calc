@@ -1,0 +1,50 @@
+{
+ "meta": {
+  "at": "2026-12-12 08:43 KST",
+  "run": "Actions 48900157589",
+  "ref": "diag/ai-fail-tools",
+  "set": "assistant/llm-sample.json",
+  "ep": "config",
+  "par": 1,
+  "server": "probe {\"ok\":false,\"why\":\"busy\",\"code\":429,\"keys\":\"ok.why.code.via\"}",
+  "speed": {
+   "n": 0,
+   "firstP50": 0,
+   "firstP90": 0,
+   "doneP50": 0,
+   "doneP90": 0,
+   "preCardN": 0,
+   "over12": 0,
+   "in1s": 0
+  },
+  "stopDetail": "notlive:probe {\"ok\":false,\"why\":\"busy\",\"code\":429,\"keys\":\"ok.why.code.via\"}",
+  "pageErrors": [],
+  "usage": null
+ },
+ "sum": {
+  "n": 0,
+  "ok": 0,
+  "live": 0,
+  "rate": 0,
+  "liveRate": 0,
+  "won": 0,
+  "p50": 0,
+  "p95": 0,
+  "cats": {},
+  "dom": {},
+  "tools": {},
+  "stop": "notliveprobe",
+  "fixed": 0,
+  "numCaught": 0,
+  "roundsAvg": 0,
+  "srvP50": 0,
+  "preN": 0,
+  "in5s": 0,
+  "first50": null,
+  "first95": null,
+  "via": {},
+  "viaRounds": {},
+  "wkWhy": {}
+ },
+ "rows": []
+}
