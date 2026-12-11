@@ -1288,8 +1288,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (C().askStale && C().askStale(PAT)) { VPEND = RPEND = SPEND = LPEND = ''; }
       if (C().askStale && C().askStale(PAT)) TPEND = null;   // 이어지는 상담 주제도 2시간·날짜가 바뀌면 버림
       PAT = Date.now();
-      // #239: 명시적 지역 가격 순위는 단지 이름 후보·이전 상담·AI 대체 경로 전에 공용 실거래로 처리.
-      if (t && qv === undefined && /아파트|단지/.test(t) && /가장|제일|최고|최저|순위|비싼|싼|고가/.test(t)) {
+      // #239: 실제 AI 우선 지시. 직접 규칙 순위 처리는 AI 미연결 경로에 한함; 연결 기기는 공용 market 도구를 사용.
+      if (!(o.hybrid && o.llmFirst && !btn && o.llmFirst()) && t && qv === undefined && /아파트|단지/.test(t) && /가장|제일|최고|최저|순위|비싼|싼|고가/.test(t)) {
         if (!root.JDJ_AMKT || !root.JDJ_AMKT.rankAnswer) await script('assets/asst-market.js?v=11');
         const MKR = root.JDJ_AMKT;
         if (MKR && MKR.rankQ(t)) {
