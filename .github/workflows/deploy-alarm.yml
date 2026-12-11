@@ -3,7 +3,7 @@ name: 배포 실패 경보
 # Claude 감시 작업과 ChatGPT 모두 작업 시작 때 이 이슈를 먼저 보고, 먼저 본 쪽이 고치고 댓글로 '맡음'을 남겨요(engine docs/collab 00-PRIORITIES 1-0-6).
 on:
   workflow_run:
-    workflows: ['서버 자동 배포', 'AI 상담 서버 자동 배포', '대표 전용 시험 톡']
+    workflows: ['서버 자동 배포', 'AI 상담 서버 자동 배포', '대표 전용 시험 톡', '대표 비서톡 표시 확인']
     types: [completed]
 permissions:
   contents: read

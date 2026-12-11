@@ -1,0 +1,25 @@
+name: 대표 비서톡 표시 확인
+# 대표 12/11 10:15 최상위 지시 6항: 매일 비서톡이 실제 화면에 표시됐는지 자동 확인. 실패하면 '배포 실패 경보'에 자동 기록(deploy-alarm.yml).
+# 읽기 전용(pushTestStatus) — 원고를 다시 보내지 않아요.
+on:
+  schedule:
+    - cron: '47 23 * * *'   # 08:47 KST
+    - cron: '47 1 * * *'    # 10:47 KST
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node tools/owner-shown-check.js
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
