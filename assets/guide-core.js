@@ -77,11 +77,13 @@
   /* 한글 숫자(돈 말 바로 뒤만 — '연봉 칠천'·'공시가 십오억'): 지역 이름('이천')을 금액으로 읽지 않게 앞말을 봐요 */
   const HN = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 };
   function hanNum(w) { let tot = 0, cur = 0; for (const ch of w) { if (HN[ch]) cur = HN[ch]; else if (ch === '십') { tot += (cur || 1) * 10; cur = 0; } else if (ch === '백') { tot += (cur || 1) * 100; cur = 0; } else return NaN; } return tot + cur; }
-  const MONEY_CUE = /(연봉|연소득|소득|월급|현금|예산|자금|보증금|전세금|전세|월세|공시가격?|공시가|시세|집값|매매가|가격|대출|억짜리)\s*(은|는|이|가|이요|도)?\s*$/;
+  const MONEY_CUE = /(연봉|연소득|소득|월급|현금|예산|자금|보증금|전세금|전세|월세|공시가격?|공시가|시세|집값|매매가|가격|대출|억짜리|원리금|상환액|상환금|이자)\s*(은|는|이|가|이요|도)?\s*$/;
+  /* 한글 숫자 금액만 짧게 답한 말('육백만원이요'·'사천만 원'·'칠억') — 앞에 돈 말이 없어도 금액(engine PR #298 교차 검증: 되물은 원리금에 '육백만원'이 메뉴로 빠지던 것) */
+  const HAN_MONEY_ONLY = /^\s*(?:[일이삼사오육칠팔구십백천억만]+\s*)+원?\s*(?:이요|이에요|예요|요|입니다|정도(?:요|예요)?|쯤(?:이요|요)?)?[.!]?\s*$/;
   function moneys(raw) {
     /* '3,000,000,000원'·'700000000원'처럼 원 단위로 적은 금액도(내 비서 300문항 채점 — 대표 12/5 숫자 표기 변형) · '20억 1주택'의 1은 금액이 아님(1천만으로 읽던 오류)
        '3천5백'(3,500만) · 돈 말 뒤 한글 숫자 '칠천'·'십오억' */
-    const out = [], re = /(\d+(?:\.\d+)?)\s*억(?:\s*(\d+(?:,\d{3})*)(?![,.\d])\s*(천만|천|백만|백|만)?(?!\s*(?:세|살|년|개월|평|채|㎡|층|%|번|명|호|동|주택|가구|단지|차|월|일)))?|(\d+)\s*천\s*(\d)\s*백(?:\s*만)?\s*원?|(\d+(?:,\d{3})*(?:\.\d+)?)\s*(천만|천|백만|만)\s*원?|(\d{1,3}(?:,\d{3}){2,}|\d{7,})\s*원|([일이삼사오육칠팔구십백]+)\s*(억|천만|천)(?:\s*([일이삼사오육칠팔구]?)\s*(천|백)\s*만?)?/g;
+    const out = [], re = /(\d+(?:\.\d+)?)\s*억(?:\s*(\d+(?:,\d{3})*)(?![,.\d])\s*(천만|천|백만|백|만)?(?!\s*(?:세|살|년|개월|평|채|㎡|층|%|번|명|호|동|주택|가구|단지|차|월|일)))?|(\d+)\s*천\s*(\d)\s*백(?:\s*만)?\s*원?|(\d+(?:,\d{3})*(?:\.\d+)?)\s*(천만|천|백만|만)\s*원?|(\d{1,3}(?:,\d{3}){2,}|\d{7,})\s*원|([일이삼사오육칠팔구십백]+)\s*(억|천만|천|백만|만(?=\s*원|\s*$|\s*(?:이요|이에요|예요|요|정도|쯤)))(?:\s*([일이삼사오육칠팔구]?)\s*(천|백)\s*만?)?/g;
     let m;
     while ((m = re.exec(raw))) {
       let v;
@@ -93,9 +95,9 @@
       } else if (m[8] != null) {
         v = parseFloat(m[8].replace(/,/g, '')) / 10000;
       } else if (m[9] != null) {
-        if (!MONEY_CUE.test(raw.slice(Math.max(0, m.index - 8), m.index))) continue;
+        if (!MONEY_CUE.test(raw.slice(Math.max(0, m.index - 8), m.index)) && !HAN_MONEY_ONLY.test(raw)) continue;
         const n = hanNum(m[9]); if (!(n > 0)) continue;
-        v = m[10] === '억' ? n * 10000 : n * 1000;
+        v = m[10] === '억' ? n * 10000 : m[10] === '백만' ? n * 100 : m[10] === '만' ? n : n * 1000;
         if (m[12]) v += (m[11] ? HN[m[11]] : 1) * (m[12] === '천' ? 1000 : 100);
       } else {
         const n = parseFloat(m[6].replace(/,/g, '')), u = m[7];
@@ -646,7 +648,7 @@
       const m = moneys(tt);
       if (m.length !== 1 || tt.length > 60 || /(연봉|소득|월급|보증금|전세|현금|모은|집값|매매)/.test(tt)) return null;
       const pay = /(원리금|상환|갚)/.test(tt) && /(1년|일\s*년|연간|연\s|한\s*해|매년|해마다|1년에|년에|원리금)/.test(tt);
-      const bare = pairState.spouseCombinePending && pairState.spouseAnnual == null && /^(?:(?:배우자|아내|남편|부인|와이프|신랑)(?:는|은|도)?\s*)?[\d,.\s]*(?:억|천|만|원|\s)*(?:원)?\s*(?:이요|이에요|예요|요|입니다|정도(?:요|예요)?|쯤(?:이요|요)?)?[.!]?$/.test(tt);
+      const bare = pairState.spouseCombinePending && pairState.spouseAnnual == null && /^(?:(?:배우자|아내|남편|부인|와이프|신랑)(?:는|은|도)?\s*)?[\d,.\s]*(?:억|천|만|원|\s)*(?:원)?\s*(?:이요|이에요|예요|요|입니다|정도(?:요|예요)?|쯤(?:이요|요)?)?[.!]?$/.test(tt) || pairState.spouseCombinePending && pairState.spouseAnnual == null && HAN_MONEY_ONLY.test(tt.replace(/^(?:배우자|아내|남편|부인|와이프|신랑)(?:는|은|도)?\s*/, ''));   /* '육백만원'·'아내는 육백만 원이요' 한글 숫자 답 */
       return pay || bare ? m[0].v : null;
     })();
     /* 비교 중 '배우자 연봉은 5천이야'·'제 연봉은 7천으로 고칠게' → 그 사람 소득만 고쳐 두 가정을 다시 비교(전체 소득을 덮어써 비교가 사라지던 것 — PR #295 교차 검증) */
@@ -830,7 +832,7 @@
       const sig = o => JSON.stringify(Object.keys(o).filter(k => k[0] !== '_').sort().map(k => [k, o[k]]));
       /* 금액을 묻는 중에 '7천'·'5천만 원 정도'처럼 금액만 답하면 그 칸의 답 — 다른 칸(현금 등)에 넣지 않아요
          (engine #174 확인 중 발견: 연 소득 질문에 '7천' → 현금 8억까지 7천만 원으로 덮어쓰던 것) */
-      const bare = nx && nx.q && nx.q.type === 'money' && BARE_MONEY_RX.test(flat);
+      const bare = nx && nx.q && nx.q.type === 'money' && (BARE_MONEY_RX.test(flat) || HAN_MONEY_ONLY.test(flat));   // 한글 숫자만 답한 것('칠억이요')도 금액만 말한 답
       const before = sig(st.a), ap = apply(sc, bare ? Object.assign({}, sl, { money: {} }) : sl, st.a); st.a = ap.a; Object.assign(st.from, Object.keys(ap.from).reduce((o, k) => (o[k] = '대화', o), {}));
       if (nx) {
         const k = nx.key, q = nx.q;
@@ -872,7 +874,7 @@
   /** 알아들은 조건 한 줄(되물을 때 앞에 — 비서톡 연속 상담 채점 J03 '현금 3억으로…'에 소득만 묻고 3억을 말하지 않던 것): '현금 3억 원 · 기존 대출 있음 기준으로 볼게요.' · 없으면 '' */
   function heard(text, ctx) {
     /* 금액만 답한 말('7천')은 묻던 칸의 답 — 여기서는 어느 칸인지 몰라 '집값 7,000만 원'처럼 잘못 붙이지 않게 비워요(engine #174) */
-    if (BARE_MONEY_RX.test(String(text || '').replace(/\s/g, ''))) return '';
+    if (BARE_MONEY_RX.test(String(text || '').replace(/\s/g, '')) || HAN_MONEY_ONLY.test(String(text || ''))) return '';
     const sl = extract(text, ctx), KO = { cash: '현금', income: '연 소득', price: '집값', dep: '보증금', wdep: '월세 보증금', wrent: '월세', debt: '기존 대출 1년 원리금', dbal: '기존 대출', keep: '남겨 둘 돈', jloan: '전세대출 잔액', pub: '공시가격', acqp: '산 가격', salep: '팔 가격', wrentNew: '오를 것으로 보는 월세', excl: '계산에서 뺀 돈' }, out = [];
     for (const m of sl.moneys || []) { const k = KO[m.role]; if (k && !out.some(x => x.indexOf(k + ' ') === 0)) out.push(`${k} ${won(m.v)}${m.role === 'excl' ? '(넣지 않았어요)' : m.role === 'wrentNew' ? '(확정 아님)' : ''}`); }   // '월세 보증금 …'이 있어도 '월세 …'는 따로(앞 글자만 같으면 빠지던 것)
     if (sl.money && sl.money.wrent && !out.some(x => /^(지금 )?월세 \d/.test(x))) { const i = out.findIndex(x => x.indexOf('오를 것으로') === 0); out.splice(i >= 0 ? i : out.length, 0, `${sl.money.wrentNew ? '지금 ' : ''}월세 ${won(sl.money.wrent)}`); }
