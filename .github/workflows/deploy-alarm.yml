@@ -1,0 +1,38 @@
+name: 배포 실패 경보
+# 대표 2026-12-11 10:05 지시. main 의 서버·AI 서버 배포나 대표 시험 톡이 실패하면 calc 이슈 '배포 실패 경보'에 실패 내용·주소를 바로 남겨요.
+# Claude 감시 작업과 ChatGPT 모두 작업 시작 때 이 이슈를 먼저 보고, 먼저 본 쪽이 고치고 댓글로 '맡음'을 남겨요(engine docs/collab 00-PRIORITIES 1-0-6).
+on:
+  workflow_run:
+    workflows: ['서버 자동 배포', 'AI 상담 서버 자동 배포', '대표 전용 시험 톡']
+    types: [completed]
+permissions:
+  contents: read
+  issues: write
+  actions: read
+jobs:
+  alarm:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 경보 이슈에 기록
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NAME: ${{ github.event.workflow_run.name }}
+          URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          failed=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[]|select(.conclusion=="failure")|.name+": "+([.steps[]|select(.conclusion=="failure")|.name]|join(", "))]|join(" / ")')
+          body="**$NAME 실패** — 커밋 \`${SHA:0:8}\`
+          - 실패 단계: ${failed:-확인 필요}
+          - 실행 기록: $URL
+          - 먼저 본 AI가 '맡음' 댓글 → 원인 수정 PR → 배포 성공·실제 확인 후 '해결' 댓글."
+          num=$(gh api "repos/$REPO/issues?state=open&labels=deploy-alarm&per_page=1" --jq '.[0].number // empty')
+          if [ -z "$num" ]; then
+            gh api "repos/$REPO/labels" -f name=deploy-alarm -f color=d93f0b >/dev/null 2>&1 || true
+            gh api "repos/$REPO/issues" -f title='배포 실패 경보' -f body="$body" -f 'labels[]=deploy-alarm' >/dev/null
+          else
+            gh api "repos/$REPO/issues/$num/comments" -f body="$body" >/dev/null
+          fi
