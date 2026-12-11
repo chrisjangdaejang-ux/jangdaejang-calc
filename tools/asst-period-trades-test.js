@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'), A=require('../assets/asst-market.js');
+(async()=>{const today='2026-12-11', p=A.periodOf('이번주 실거래',today);
+assert.deepEqual(p,{from:'2026-12-07',to:today,label:'이번주'});
+assert.equal(A.periodOf('지난주',today).from,'2026-11-30');
+assert.equal(A.periodOf('최근 7일',today).from,'2026-12-05');
+assert.equal(A.periodOf('어제',today).to,'2026-12-10');
+const d={code:'11111',dong:'테스트동',apt:'테스트아파트',sd:'s11',jibun:'1'};
+const u=['11111','테스트동','테스트아파트','84㎡대',84,2,[],[],'1',null,null,[[20261209,84.1,10,320000,0],[20261201,84.2,5,310000,1]]];
+const E={findDanji:async()=>d,loadPrice:async()=>({units:[u]})};
+const r=await A.periodAnswer('이번주 테스트아파트 매매 거래는 얼마에 됐어?',E,today);assert.match(r.card.head,/1건/);assert.equal(r.card.ex2[0][1],'32억 원');
+assert.deepEqual((await A.periodAnswer('옆단지 리센츠는?',E,today,{period:p,deal:'sale'})).period,p);
+assert.match((await A.periodAnswer('이번주 테스트아파트 매매 실거래',{...E,loadPrice:async()=>null},today)).card.head,/미확인/);
+const z=await A.periodAnswer('오늘 테스트아파트 매매 거래',E,today);assert.match(z.card.head,/0건/);assert.match(z.card.ex,/실제 거래가 없다는 뜻은 아니에요/);assert.equal(z.card.ex2[0][1],'32억 원');
+console.log('period trades checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
