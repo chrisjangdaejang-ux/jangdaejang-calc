@@ -190,6 +190,7 @@
   async function answer(text, E, pend) {
     E = E || {};
     const t = String(text || '').trim(); if (!t || t.length > 60) return null;
+    if (rankQ(t)) return rankAnswer(t,E,new Date(Date.now()+9*3600000).toISOString().slice(0,10));
     let it = intent(t); it.t = t;
     /* 되물은 지역 답('송파구'·'잠실동 84㎡')을 앞 질문과 합침 */
     if (pend && pend.kind === 'region' && Date.now() - (pend.at || 0) < 2 * 3600e3 && t.length <= 30) {
@@ -395,7 +396,41 @@
     return {card,links:d.sd?[{t:'단지 실거래 자세히 보기',href:url}]:[LK.map],dj:d,period:p,deal};
   }
 
-  const API = { intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC, periodOf, periodRows, periodAnswer };
+
+  // #239: 지역 전체의 매매 총액 순위. 단지명 오타 검색·미래가치 순위와 구분.
+  function rankQ(t) {
+    t=String(t||'');
+    return /아파트|단지/.test(t) && /가장\s*(?:비싼|싼|높은|낮은)|제일\s*(?:비싼|싼)|최고\s*(?:가|가격)|최저\s*(?:가|가격)|(?:가격|매매가|실거래가)\s*순위|(?:비싼|싼)\s*(?:아파트|단지)|고가\s*(?:아파트|단지)/.test(t)
+      && !/세금|취득세|양도세|종부세|대출|청약|분양|전세|월세|빌라|오피스텔|상가|건물|토지|미래|상승률|하락률|왜|비교|추천|공시|수익률|관리비|학군|재건축|재개발|얼마\s*올랐/.test(t);
+  }
+  async function rankAnswer(t,E,today) {
+    if(!rankQ(t))return null;
+    const B=E.bjd?await E.bjd().catch(()=>null):null, R=regionFind(t,B);
+    const no=(head,ex)=>({kind:'price_rank_unavailable',card:{head,ex},links:[LK.map]});
+    if(!B||!R||R.amb)return no('어느 지역 아파트 가격 순위를 볼까요?','시·도, 구·군 또는 동 이름을 알려 주시면 그 지역의 실거래를 비교해요. 단지 이름으로 임의 검색하지 않아요.');
+    const codes=R.sdOnly?Object.keys(B.g||{}).filter(g=>g.slice(0,2)===R.sd):R.codes;
+    if(!codes||!codes.length||codes.length>30)return no('지역 범위를 확인해 주세요','비교할 시·도 또는 구·군을 알려 주세요.');
+    if(/평당|㎡당|제곱미터당|중간값|평균|시가|호가|역대|사상|최근\s*\d+\s*(?:개월|일|년)|지난\s*해|작년|올해|20\d\d\s*년/.test(t))return no('가격 순위의 기준을 확인해야 해요','현재 이 검색은 최근 1년 실제 매매 총액을 기본으로 비교해요. 요청하신 별도 기간·평당가·호가 등은 같은 값으로 대신하지 않아요.');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(today||''))return no('조회 기준일을 확인하지 못했어요','가격 순위는 기준 기간이 확인된 경우에만 보여 드려요.');
+    const end=new Date(today+'T00:00:00Z'), start=new Date(+end);start.setUTCFullYear(start.getUTCFullYear()-1);start.setUTCDate(start.getUTCDate()+1);
+    let P=periodOf(t,today)||{from:start.toISOString().slice(0,10),to:today};
+    const from=+P.from.replace(/-/g,''),to=+P.to.replace(/-/g,'');
+    const want=/(?:가장|제일)\s*싼|최저|가격\s*낮은|싼\s*(?:아파트|단지)/.test(t)?1:-1;
+    const area=bandOf(t);const explicitArea=/(?:\d+\s*(?:㎡|m2|제곱|평|타입)|국평|국민\s*평형)/.test(t);
+    if(explicitArea&&!area)return no('면적 기준을 확인해 주세요','전용면적을 숫자로 알려 주세요.');
+    const count=/(?:상위|하위|TOP|top)\s*(\d+)|([0-9]+)\s*(?:곳|개|위까지)/.exec(t), n=Math.max(1,Math.min(10,count?+(count[1]||count[2]):5));
+    const files=[];for(let i=0;i<codes.length;i+=4)files.push(...await Promise.all(codes.slice(i,i+4).map(g=>Promise.resolve().then(()=>E.loadPrice(g)).catch(()=>null))));
+    const where=R.dong?((R.name||'')+' '+R.dong).trim():R.name||'선택 지역';
+    if(files.some(f=>!f||!Array.isArray(f.units)))return no(where+' 전체 가격 순위를 확인하지 못했어요','일부 구·군 자료를 불러오지 못했어요. 일부 결과를 전체 최고가로 단정하지 않아요.');
+    const map=new Map();let trades=0;
+    files.forEach((f,i)=>{for(const u of f.units){if(String(u[0])!==String(codes[i])||(R.dong&&u[1]!==R.dong))continue;for(const r of (Array.isArray(u[11])?u[11]:[])){if(!r||!(r[3]>0)||!(r[1]>0)||!/^\d{8}$/.test(String(r[0]))||+r[0]<from||+r[0]>to||(area&&Math.abs(r[1]-area)>2))continue;trades++;const key=[u[0],u[1],u[8],u[2]].join('|'),old=map.get(key);if(!old||want*(r[3]-old.p)<0||(r[3]===old.p&&r[0]>old.d))map.set(key,{g:u[0],dong:u[1],apt:u[2],a:r[1],p:r[3],d:r[0],floor:r[2]});}}});
+    const rows=[...map.values()].sort((a,b)=>want*(a.p-b.p)||b.d-a.d||a.apt.localeCompare(b.apt,'ko')).slice(0,n);
+    if(!rows.length)return no(where+' 조건에 맞는 거래를 확인하지 못했어요','공개된 개별 거래 자료의 범위에서 확인한 결과이며 실제 거래가 없다는 뜻은 아니에요.');
+    const head=where+' '+(area?area+'㎡ 안팎 ':'')+'아파트 '+(want<0?'최고':'최저')+' 매매 실거래는 '+rows[0].apt+' '+won(rows[0].p)+'이에요';
+    return {kind:'price_rank',card:{head,ex2:rows.map((x,i)=>[(i+1)+'위 '+(E.sggName?E.sggName(x.g)+' ':'')+x.apt,won(x.p)+' · '+x.a+'㎡ · '+x.floor+'층 · '+String(x.d).slice(0,4)+'.'+String(x.d).slice(4,6)+'.'+String(x.d).slice(6)]),ex:'매매 총액 기준, 단지별 '+(want<0?'최고':'최저')+' 계약 한 건씩 비교했어요. '+codes.length+'개 구·군 공개 파일에서 '+trades.toLocaleString('ko-KR')+'건 확인. '+(area?'전용 '+area+'㎡ ±2㎡. ':'전체 면적이라 큰 주택이 상위일 수 있어요. ')+'신고 지연·공개 파일의 기간/건수 제한이 있어 전체 시장의 확정 순위나 현재 호가는 아니에요.',asOf:P.from+'~'+P.to+' 계약일 · '+SRC_S},links:[LK.map],next:'같은 면적끼리 비교하려면 전용면적을 함께 말씀해 주세요.'};
+  }
+
+  const API = { rankQ, rankAnswer, intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC, periodOf, periodRows, periodAnswer };
   if (typeof module === 'object' && module.exports) module.exports = API;
   root.JDJ_AMKT = API;
 })(typeof window !== 'undefined' ? window : globalThis);
