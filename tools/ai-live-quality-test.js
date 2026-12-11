@@ -146,7 +146,7 @@ const KN = (users, t) => HY.knownOf(t || '다시', { users, turns: [] }).replace
     const ss = typeof sent === 'string' ? sent : JSON.stringify(sent);
     check('채점 AI: 오늘 날짜·도구 기준일(긴 결과에서도) 전달', jr.ok === true && /오늘\(한국 시각\): 20\d\d-\d\d-\d\d/.test(ss) && /기준일: 세법 기준일 2026-11-21/.test(ss), ss.slice(0, 300)); }
   check('실제 AI 시험 실행기: 실제 AI 답이 30번 연달아 없으면 멈춤(서버 시험 하루 한도 헛돌기 방지)', /failRun >= 30\) \{ stop = stop \|\| 'server:notlive30/.test(read('tools/ai-live/run.js')));
-  check('acq_tax 도구 설명: 주택 전용·비주택은 rule_info(600자 안)', /주택\(아파트·빌라·단독·다가구\) 전용/.test(TL.TOOLS.acq_tax.d) && (TL.TOOLS.acq_tax.t + TL.TOOLS.acq_tax.d).length < 600);
+  check('acq_tax 도구 설명: 주택 전용·비주택은 rule_info 또는 kind 종류별 세율(정확성 전수 #78)(600자 안)', (/주택\(아파트·빌라·단독·다가구\) 전용/.test(TL.TOOLS.acq_tax.d) || /kind: apt 아파트[^]*offi 오피스텔·comm 상가·building 건물·land 토지·farmland 농지\(주택 아님/.test(TL.TOOLS.acq_tax.d)) && (TL.TOOLS.acq_tax.t + TL.TOOLS.acq_tax.d).length < 600);
 
   console.log(`ai-live-quality(실제 AI 20~30턴 실패 원인 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;

@@ -153,6 +153,8 @@
       }
       if (kind === 'calc') {
         if (!G || !D || !P.calcEnv) return { ok: false, why: 'nodata' };
+        /* 상가·건물·토지·농지·오피스텔·법인 주택의 취득세·양도세·중개보수·전환율·보유세(대표 12/10 22:27): 주택 계산기로 보내지 않고 종류별 공용 함수 카드(guide-core INFO id kind_*) */
+        if (G.infoAnswer) { const K = G.infoAnswer(q, { tool: true }); if (K && /^kind_/.test(K.id)) { const sr = (K.src || []).map(k => D.src && D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' })); const o = ok(K, {}, sr); o.value.calc = K.id; return o; } }
         /* 주택 계산기가 맞지 않는 질문은 계산기 몫이 아님(실제 AI 대량 시험 12/10): 땅·농지·임야 양도세(주택 수를 되물음 — M2329) · 청약 계약금·중도금·전매·일정(가점 생년월일을 되물음 — M1225) */
         const qh = q.replace(/집\s*사보는|처음\s*집|무주택\S*/g, '');   // '무주택'(이미 말한 조건이 붙은 질문)의 '주택'은 집 종류가 아님
         if (/(토지|땅|임야|농지|대지|나대지)/.test(q) && !/(아파트|주택|빌라|오피스텔|집)/.test(qh)) return nomatch();
