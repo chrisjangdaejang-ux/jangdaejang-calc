@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="7">
+<meta name="jdj-asst-v" content="7-push-bottom">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <title data-site-prefix>비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -892,7 +892,9 @@ html body.gchat-on .jtab{display:flex!important}
     } catch (e) {}
   }
   // #132: 이미 등록된 기기의 당일 발송 원고만 서버로부터 복구. 기기 밖에 관심사나 대화는 보내지 않음.
-  function omReceipt() {
+  function pushEntry() { return !!TH.hashId(location.hash) || /[?&](?:from=push(?:&|$)|n=[^&]+)/.test(location.search); }
+  function omReceipt(fromPush) {
+    if (!preview() && !fromPush && !pushEntry()) return Promise.resolve([]);
     try {
       var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
       if (!p || !p.m || !PUSH.state().on || !/^[a-f0-9]{32}$/.test(String(p.id || '')) || !/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve([]);
@@ -956,11 +958,11 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function scrollHook(last, n) {
     if (entryInteracted && !WANT && !READY) return;   // 계산 중 사용자가 이미 화면을 움직였으면 그대로(ChatGPT PR #48 — 읽던 위치 유지)
-    if (!READY || WANT) { WANT = false; var a = typing() ? null : anchorEl(); if (a) { jump(a); return; } if (!READY) { if (last) last.scrollIntoView({ block: 'end' }); return; } }
+    if (!READY || WANT) { WANT = false; var a = typing() || pushEntry() ? null : anchorEl(); if (a) { jump(a); return; } if (!READY) { if (last) last.scrollIntoView({ block: 'end' }); return; } }
     if (last && last.scrollIntoView) last.scrollIntoView({ block: 'end', behavior: n > 1 ? 'smooth' : 'auto' });
   }
   /* 홈 화면 추가 안내 한 줄이 대화 맨 위에 생기면(assets/pwa.js) 아직 화면을 만지지 않았을 때 첫인사 자리를 다시 맞춤 */
-  window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted && !typing()) { var a = anchorEl(); if (a) jump(a); } });
+  window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted && !typing()) { if (pushEntry()) bottom(); else { var a = anchorEl(); if (a) jump(a); } } });
   /* #132: 일반 대화 진입과 알림 진입 구별. 실제 오늘 저장된 소식 ID만 세고, 접힌 목록도 포함한다. */
   function todayEntries(L, today) {
     var seen=new Set(), rows=[], count=0;
@@ -998,8 +1000,8 @@ html body.gchat-on .jtab{display:flex!important}
     READY = true;
     updateTodayTalk();
     if (entryInteracted && !hid) return;
-    if (hid && showTodayTalk()) return;
     if (typing()) return;
+    if (hid || pushEntry()) { bottom(); return; }
     var a = anchorEl(); if (a) { jump(a); return; }
     if (ME0 >= 0 && document.querySelectorAll('#chat .gb.me').length > ME0) return;   // 방금 보낸 질문·답은 이미 아래에 보여요
     if (NEWB && !document.querySelector('#chat .gb.me')) { try { window.scrollTo(0, 0); } catch (e) {} return; }   // 첫 방문: 머리줄·첫인사가 맨 위
@@ -1257,7 +1259,7 @@ html body.gchat-on .jtab{display:flex!important}
     setTimeout(function () { jump(el); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }, 60);
     return true;
   }
-  function bottom() { var l = document.querySelector('#chat .gch-log'), last = l && l.lastElementChild; if (last) last.scrollIntoView({ block: 'end' }); }
+  function bottom() { document.body.style.minHeight = ''; var l = document.querySelector('#chat .gch-log'), last = l && l.lastElementChild; if (last) last.scrollIntoView({ block: 'end', behavior: 'auto' }); var sc = document.scrollingElement || document.documentElement; if (sc) sc.scrollTop = sc.scrollHeight; }
   /* 알림으로 먼저 들어온 소식(서비스 워커가 기기 안에 남긴 것): 자료 계산(refresh)이 같은 소식을 새 모양(짧은 제목·숫자·[더 보기])으로 넣은 뒤,
      그래도 대화 줄에 없는 것만 넣어요 — 예전엔 먼저 넣어서 알림 소식이 예전 모양(모든 설명 펼침)으로 굳고, 첫인사보다 위에 왔어요(대표 12/7 09:06 캡처) */
   /* 오늘 톡 정리(대표 12/7 14:03): ① 알림으로 먼저 온 소식이 오늘 첫인사보다 위에 있으면 인사 아래 묶음 안으로(질문 말풍선 앞)
@@ -1356,12 +1358,12 @@ html body.gchat-on .jtab{display:flex!important}
   function fromHash() {
     var id = TH.hashId(location.hash); if (!id || id === goneTo) return;
     T('asst_open', { v: 'push' });
-    if (showTodayTalk()) { goneTo=id; return; }
-    if (!goMsg(id)) bottom();
+    goneTo = id;
+    if (!typing()) bottom();
   }
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {}; if (d.t !== 'jdj-asst-open') return;
-    takeInbox().then(function () { WANT = false; if (!showTodayTalk()) goMsg(d.m); });
+    omReceipt(true).then(function (receipt) { if (!receipt.length) return; return J(SITE + 'assistant/owner-msg.json?day=' + TODAY).then(function (c) { if (!c || !OMX) return; return OMX.sha(c.text).then(function (h) { omApply(c, receipt, h); }); }); }).catch(function () {}).then(takeInbox).then(function () { WANT = false; if (!typing()) bottom(); });
   });
   window.addEventListener('hashchange', function () { goneTo = ''; fromHash(); });
 
@@ -1493,7 +1495,7 @@ html body.gchat-on .jtab{display:flex!important}
     });
     var el = anchor && morningTarget(anchor);
     if (el) window.scrollBy(0, el.getBoundingClientRect().top - pos);
-    else if (!entryInteracted) { var a0 = anchorEl(); if (a0) jump(a0); }   // 아직 화면을 만지지 않았으면 오늘 첫인사를 맨 위로
+    else if (!entryInteracted) { if (pushEntry()) bottom(); else { var a0 = anchorEl(); if (a0) jump(a0); } }   // 아직 화면을 만지지 않았으면 오늘 첫인사를 맨 위로
   }
   /* 분양 뉴스 우리 분석(대표 12/8 08:22 '디에이치 반포124 분양가'): 제목의 단가·동 이름 → 법정동(assets/dong/{시도}.json) → 같은 동 84㎡대 최근 실거래(공개 price/{구}.json)
      → BUN[뉴스 id] = 분양가 어림 vs 실거래 비교(assistant-core bunCompare). 못 찾으면 그 뉴스는 기사 제목만(분석 없음) */
