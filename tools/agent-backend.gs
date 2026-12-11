@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v111 변경 요약 한 줄(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검'): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글) 전월세 만기 3개월 전 알림을 '갱신·이사 결정 + 갱신 요구 마감일 + 보증금 돌려받을 날 + 보증보험 확인'으로 넓힘(사용자가 등록한 계약만, 주소·금액 안 씀). 비용·도구 수·권한 변화 없음. 되돌리기: v110.
  * v110 변경 요약 한 줄(대표 2026-12-12 07:04 '개별공시지가·개별주택가격·토지특성·토지이용계획은 상담에 꼭 필요' · 07:08 '자동으로 전국'): 새 조회 action=landAddr(주소 → 카카오/브이월드 주소 검색으로 필지 고유번호 → 토지특성·개별공시지가·개별주택가격(새 house)·토지이용계획을 연도별로 정리, 내 비서 도구 parcel_info) · landProbe(배포 확인 — 건수만) · parcelBulk(GitHub Actions 대량 수집 중계, BRIEF_PULL_TOKEN). 주소·지번·PNU 저장·기록 없음(캐시 키 PNU 6시간만). 새 유료 API·새 스크립트 속성 없음. 되돌리기: v109.
  * v109 변경 요약 한 줄(대표 2026-12-12 금융상품한눈에 인증키 등록 · 07:02 '우리 저장 자료로만 답'): 내 비서 지시문 LLM_SYS 규칙 24에 주담대·전세대출 은행 공시 금리(금융감독원 금융상품한눈에 — 집예보가 하루 한 번 받아 저장한 data/fss_loans.json, 답할 때 바깥 호출 없음)를 news_rates 로, 규칙 28(공시 기준일·출처 그대로·확정 제안 아님·신용·조건에 따라 달라짐·특정 은행·상품 권유 금지·자료 없으면 '아직 금리 자료를 받기 전이에요') 추가. 비용·도구 수·권한 변화 없음.
  * v108 변경 요약 한 줄(대표 2026-12-12 06:17 '하루 한도 없이' · 06:20 '빠르고 정확하게 할 수 있다면 예산을 더 늘려도 좋다'): 대표·시험 AI 월 예산 기본값 LLM_BUDGET0 15만 → 50만 원, 하루 한도(LLM_DAY0·시험 AI_TEST_DAY0)는 월 예산과 같게(사실상 하루 한도 없음) — 70%·80%·90% 알림·지인 베타 비상 상한 5만 원은 그대로, 실제 상한은 OpenAI 키 월 한도(대표 설정)도 함께 적용. 스크립트 속성에 값이 있으면 그 값이 우선. 되돌리기: v107.
@@ -10060,7 +10061,7 @@ function dpPlusBriefs(date, um, brief, M, ix) {
       - 포인트는 재미용 — 현금·상품·혜택으로 바꾸는 기능이 없다(PQ_NOTE).
    ===================================================================== */
 /* CAL-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/cal-test.js 가 비교). */
-const CAL_V = 'cal-2026-11-26';
+const CAL_V = 'cal-2026-12-12';
 const CAL_TEN = { own: '자가', jeonse: '전세', wolse: '월세' };
 /* 공식 출처(2026-11-25 직접 열어 확인) */
 const CAL_SRC = {
@@ -10087,7 +10088,7 @@ const CAL_RULES = {
   compN: { ok: true, src: ['comp'] }, compP: { ok: true, src: ['comp'] }, acq: { ok: true, src: ['acq'] }, cgt: { ok: true, src: ['cgt'] },
   renewO: { ok: true, src: ['renew', 'renew2'] }, renewC: { ok: true, src: ['renew', 'renew2'] }, end: { ok: true, src: ['renew'] },
   move: { ok: true, src: ['move'] }, rent: { ok: true, src: ['rent'] }, cy: { ok: true, src: ['cy'] }, ta: { ok: true, src: ['renew', 'rentdata'] },
-  tchk: { ok: true, src: ['move', 'iros'] }, tins: { ok: true, src: ['hug'] },
+  tchk: { ok: true, src: ['move', 'iros'] }, tins: { ok: true, src: ['hug', 'renew'] },
   /* pro:1 = '집예보가 먼저 챙겨 드려요' 기능(PROACTIVE_ENABLED) 켜졌을 때만 계산·표시 */
   hold2: { ok: true, src: ['own1'], pro: 1 }, live2: { ok: true, src: ['own1'], pro: 1 },
   tmp2: { ok: true, src: ['own1', 'tmp26'], pro: 1 }
@@ -10202,7 +10203,8 @@ function calHome(h) {
       /* 살면서 할 일(집예보 알림 시점 — 법정 기한 아님): 이사 7일 뒤 전입·확정일자·등기 확인 */
       out.push(calEv('tchk', calAdd(c.cs, 7), Object.assign(o(), { t: '전입·확정일자가 잘 됐는지 확인 + 등기 한 번 더', s: '주민등록 등본(정부24)에 이 집 주소로 전입이 됐는지, 계약서에 확정일자가 찍혔는지 확인해요. 이사한 사이 근저당·압류가 새로 생기지 않았는지 등기부도 한 번 더 보고, 집예보 내 전셋집 지킴이(로그인 회원 무료)를 켜 두면 살면서 생기는 변동을 알려 드리고, 무슨 뜻인지와 할 일까지 안내해 드려요.' })));
     }
-    if (c.ce) out.push(calEv('tins', calAddM(c.ce, -3), Object.assign(o(), { t: '보증보험(전세보증금 반환보증) 기간·갱신 확인', s: '보증보험에 들었다면 보증 기간이 언제 끝나는지 확인하고, 계약을 이어 가면 보증도 새로 들거나 기간을 늘려야 하는지 HUG 등 보증 기관 안내에서 확인해요. 신청 기한·조건은 기관마다 달라 이 알림은 미리 챙기라는 뜻이에요.' })));
+    /* 만기 3개월 전 점검(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검 — 계약 만기 3개월 전 알림', 사용자가 등록한 계약만): 갱신·이사 결정 + 보증금 돌려받을 날 + 보증보험 */
+    if (c.ce) out.push(calEv('tins', calAddM(c.ce, -3), Object.assign(o(), { t: '만기 3개월 전 — 갱신·이사 결정과 보증보험 확인', s: `만기(${calKoY(c.ce)})까지 3개월 남았어요. 계약을 이어 갈지 정해 두세요 — 계약갱신요구는 만기 2개월 전(${calKoY(calAddM(c.ce, -2))})까지 집주인에게 알려야 해요. 이사할 계획이면 보증금을 돌려받을 날짜를 집주인과 미리 맞추고, 새로 들어갈 집은 계약 전에 집예보 전세 안전 점검으로 위험 신호를 확인해 보세요. 보증보험(전세보증금 반환보증)에 들었다면 보증 기간이 언제 끝나는지, 계약을 이어 가면 보증도 새로 들거나 늘려야 하는지 HUG 등 보증 기관 안내에서 확인해요. 신청 기한·조건은 기관마다 달라 이 알림은 미리 챙기라는 뜻이에요.` })));
   }
   return out;
 }
@@ -14738,7 +14740,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v110';
+const SERVER_VERSION = 'v111';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

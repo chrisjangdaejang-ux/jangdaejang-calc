@@ -7,7 +7,7 @@
 (function (root) {
 'use strict';
 /* CAL-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/cal-test.js 가 비교). */
-const CAL_V = 'cal-2026-11-26';
+const CAL_V = 'cal-2026-12-12';
 const CAL_TEN = { own: '자가', jeonse: '전세', wolse: '월세' };
 /* 공식 출처(2026-11-25 직접 열어 확인) */
 const CAL_SRC = {
@@ -34,7 +34,7 @@ const CAL_RULES = {
   compN: { ok: true, src: ['comp'] }, compP: { ok: true, src: ['comp'] }, acq: { ok: true, src: ['acq'] }, cgt: { ok: true, src: ['cgt'] },
   renewO: { ok: true, src: ['renew', 'renew2'] }, renewC: { ok: true, src: ['renew', 'renew2'] }, end: { ok: true, src: ['renew'] },
   move: { ok: true, src: ['move'] }, rent: { ok: true, src: ['rent'] }, cy: { ok: true, src: ['cy'] }, ta: { ok: true, src: ['renew', 'rentdata'] },
-  tchk: { ok: true, src: ['move', 'iros'] }, tins: { ok: true, src: ['hug'] },
+  tchk: { ok: true, src: ['move', 'iros'] }, tins: { ok: true, src: ['hug', 'renew'] },
   /* pro:1 = '집예보가 먼저 챙겨 드려요' 기능(PROACTIVE_ENABLED) 켜졌을 때만 계산·표시 */
   hold2: { ok: true, src: ['own1'], pro: 1 }, live2: { ok: true, src: ['own1'], pro: 1 },
   tmp2: { ok: true, src: ['own1', 'tmp26'], pro: 1 }
@@ -149,7 +149,8 @@ function calHome(h) {
       /* 살면서 할 일(집예보 알림 시점 — 법정 기한 아님): 이사 7일 뒤 전입·확정일자·등기 확인 */
       out.push(calEv('tchk', calAdd(c.cs, 7), Object.assign(o(), { t: '전입·확정일자가 잘 됐는지 확인 + 등기 한 번 더', s: '주민등록 등본(정부24)에 이 집 주소로 전입이 됐는지, 계약서에 확정일자가 찍혔는지 확인해요. 이사한 사이 근저당·압류가 새로 생기지 않았는지 등기부도 한 번 더 보고, 집예보 내 전셋집 지킴이(로그인 회원 무료)를 켜 두면 살면서 생기는 변동을 알려 드리고, 무슨 뜻인지와 할 일까지 안내해 드려요.' })));
     }
-    if (c.ce) out.push(calEv('tins', calAddM(c.ce, -3), Object.assign(o(), { t: '보증보험(전세보증금 반환보증) 기간·갱신 확인', s: '보증보험에 들었다면 보증 기간이 언제 끝나는지 확인하고, 계약을 이어 가면 보증도 새로 들거나 기간을 늘려야 하는지 HUG 등 보증 기관 안내에서 확인해요. 신청 기한·조건은 기관마다 달라 이 알림은 미리 챙기라는 뜻이에요.' })));
+    /* 만기 3개월 전 점검(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검 — 계약 만기 3개월 전 알림', 사용자가 등록한 계약만): 갱신·이사 결정 + 보증금 돌려받을 날 + 보증보험 */
+    if (c.ce) out.push(calEv('tins', calAddM(c.ce, -3), Object.assign(o(), { t: '만기 3개월 전 — 갱신·이사 결정과 보증보험 확인', s: `만기(${calKoY(c.ce)})까지 3개월 남았어요. 계약을 이어 갈지 정해 두세요 — 계약갱신요구는 만기 2개월 전(${calKoY(calAddM(c.ce, -2))})까지 집주인에게 알려야 해요. 이사할 계획이면 보증금을 돌려받을 날짜를 집주인과 미리 맞추고, 새로 들어갈 집은 계약 전에 집예보 전세 안전 점검으로 위험 신호를 확인해 보세요. 보증보험(전세보증금 반환보증)에 들었다면 보증 기간이 언제 끝나는지, 계약을 이어 가면 보증도 새로 들거나 늘려야 하는지 HUG 등 보증 기관 안내에서 확인해요. 신청 기한·조건은 기관마다 달라 이 알림은 미리 챙기라는 뜻이에요.` })));
   }
   return out;
 }
