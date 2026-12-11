@@ -25,14 +25,19 @@ function numUnsupported(text, res, userTexts) {
   if (!LG.numGuard) return [];
   return LG.numGuard(text, srcs).dropped.map(d => (d.n || []).join(',') + ' ← ' + d.s);
 }
-const ASKED = [['현금', /(현금|가진\s*돈|자금)/, /(현금|가진\s*돈|자금)[^.?\n]{0,12}(얼마|알려|있으신가요|어느\s*정도)/],
-  ['소득', /(소득|연봉|월급)/, /(소득|연봉|월급)[^.?\n]{0,12}(얼마|알려|어느\s*정도)/],
+/* 이미 말한 조건 다시 묻기(12/12 채점 정밀화 — 1·2차 '되물음 반복' 41건 중 절반가량이 오판: '연소득은 아직 모르겠고'를 말한 것으로 보거나, 묻지 않는 문장('남는 현금을 함께 볼까요')·사용자가 은행에 그대로 보낼 문구(“…몇 채로 산정되는지”)를 되물음으로 셈)
+   말함 = 금액·채 수까지 말한 것만(무주택은 말 자체) · 물음 = 물음표로 끝나거나 '알려 주시면/알려주실래요' 문장 중 숫자·따옴표 문구·'이미 말씀하신' 이 없는 것 */
+const AMTS = '\\d[\\d,.]*\\s*(?:억|천|만)';
+const ASKED = [['현금', new RegExp('(현금|가진\\s*돈|모은\\s*돈|자기\\s*자금|여윳돈)\\S{0,3}\\s*(?:약\\s*|대략\\s*|총\\s*)?' + AMTS), /(현금|가진\s*돈|자금)[^.?\n]{0,12}(얼마|알려|있으신가요|어느\s*정도)/],
+  ['소득', new RegExp('(소득|연봉|월급)\\S{0,3}\\s*(?:약\\s*|대략\\s*|세전\\s*)?' + AMTS), /(소득|연봉|월급)[^.?\n]{0,12}(얼마|알려|어느\s*정도)/],
   ['무주택', /(무주택|집\s*없|집이\s*없)/, /(무주택이신가요|집이\s*있으신가요|주택\s*수[^.?\n]{0,8}(알려|몇))/],
-  ['집 수', /(\d\s*주택|한\s*채|두\s*채|세\s*채|1채|2채|3채)/, /(몇\s*채|주택\s*수[^.?\n]{0,8}(알려|몇)|집이\s*몇)/]];
+  ['집 수', /(\d\s*주택|한\s*채|두\s*채|세\s*채|\d\s*채)/, /(몇\s*채|주택\s*수[^.?\n]{0,8}(알려|몇)|집이\s*몇|(하나|한\s*채)뿐인가요|다른\s*(집|주택)[^.?\n]{0,10}있(나요|으신가요))/]];
+const askSents = text => String(text || '').replace(/\*\*/g, '').replace(/[“"][^”"]{0,400}[”"]/g, ' ').split(/(?<=[?？])|\n+|(?<=[.!])\s+/).map(s => s.trim())
+  .filter(s => (/[?？]$/.test(s) || /알려\s*주(시면|실래요|실까요|세요)/.test(s)) && !/\d/.test(s) && !/(이미\s*(말씀|알려)|말씀하신|다시\s*묻지)/.test(s));
 /** 이미 말한 조건 다시 묻기: prevUser = 같은 대화 앞 사용자 글들 */
 function reasked(text, prevUser) {
-  const said = (prevUser || []).join(' '), out = [];
-  ASKED.forEach(([k, has, ask]) => { if (has.test(said) && ask.test(text)) out.push(k); });
+  const said = (prevUser || []).join(' '), qs = askSents(text), out = [];
+  ASKED.forEach(([k, has, ask]) => { if (has.test(said) && qs.some(s => ask.test(s))) out.push(k); });
   return out;
 }
 /** x = 발화(asst-llm-eval turnsOf 한 줄) · ans = 화면 시험 고리 답 · ctx = { prevUser[], card[] } → { fails[], warns[], cats[] } */
