@@ -12,7 +12,7 @@ const setup = ['전세에서 매매로 갈아타고 싶어', '전세보증금은
 const bal = '배우자는 4천만 원 대출이 있어요', comb = '합산으로 계산해 줘', solo = '본인 소득만으로 계산해 줘', ann = '배우자 대출 1년 원리금은 600만 원이야';
 const last = async (turns) => { const r = await R.converse([...setup, ...turns], R.envOf(), null); return { route: r.routes.at(-1), t: r.text.slice(r.per.at(-1).start) }; };
 const wait = (r, t) => r === 'house_in' && /1년 원리금.*알려 주세요/.test(t) && !/10억 4,900만 원/.test(t);
-const compare = (r, t) => r === 'rent_to_buy' && /8억 2,700만 원/.test(t) && /9억 6,800만 원/.test(t);
+const combined = (r, t) => r === 'rent_to_buy' && /9억 6,800만 원/.test(t) && /600만 원\/년/.test(t) && !/본인만 가정한/.test(t);
 (async () => {
   console.log('① ChatGPT 사례');
   for (const [id, turns, check] of [
@@ -21,9 +21,9 @@ const compare = (r, t) => r === 'rent_to_buy' && /8억 2,700만 원/.test(t) && 
     ['합산 요청 변형', [bal, '둘 다 넣어 줘'], wait],
     ['아내 대출', ['아내는 4천 대출 있어요', comb], wait],
     ['남편 대출', ['남편은 빚이 4천만 원 있어요', comb], wait],
-    ['원리금 답변', [bal, comb, ann], compare],
-    ['연간 상환액', [bal, comb, '배우자 대출 연간 상환액은 600만 원이야'], compare],
-    ['합산 확정', [bal, comb, ann, comb], (r, t) => r === 'rent_to_buy' && /9억 6,800만 원/.test(t) && /600만 원\/년/.test(t)],
+    ['원리금 답변', [bal, comb, ann], combined],
+    ['연간 상환액', [bal, comb, '배우자 대출 연간 상환액은 600만 원이야'], combined],
+    ['합산 확정', [bal, comb, ann], (r, t) => r === 'rent_to_buy' && /9억 6,800만 원/.test(t) && /600만 원\/년/.test(t)],
     ['잔액 정정 후 재확인', [bal, ann, '배우자는 5천만 원 대출이 있어요', comb], wait],
     ['본인만', [bal, solo], (r, t) => r === 'rent_to_buy' && /8억 2,700만 원/.test(t) && !/기존 대출 4,000만 원/.test(t)],
     ['대출 언급 없음', [comb], (r, t) => r === 'rent_to_buy' && /10억 4,900만 원/.test(t)],
@@ -32,9 +32,9 @@ const compare = (r, t) => r === 'rent_to_buy' && /8억 2,700만 원/.test(t) && 
   console.log('② 원리금 자연스러운 답');
   for (const v of ['600만 원이요', '1년 원리금은 600만 원이에요', '연간 600만 원 갚고 있어요', '배우자 대출 원리금은 1년에 600만 원이야', '와이프 대출 1년 상환액 600만원']) {
     const { route, t } = await last([bal, comb, v]);
-    ok(compare(route, t) && !/배우자 대출 600만 원은/.test(t), `'${v}' → 9억 6,800만 비교 (${route})`);
+    ok(combined(route, t) && !/배우자 대출 600만 원은/.test(t), `'${v}' → 9억 6,800만 합산 결과 (${route})`);
   }
-  { const { route, t } = await last([bal, comb, '배우자 대출 1년 원리금은 0원이야', comb]);
+  { const { route, t } = await last([bal, comb, '배우자 대출 1년 원리금은 0원이야']);
     ok(route === 'rent_to_buy' && /10억 4,900만 원/.test(t) && !/아직 한도에 넣지 않았어요/.test(t), `원리금 0원 → 합산 10억 4,900만·미반영 안내 없음 (${route})`); }
   console.log('③ 비교 중 소득 정정');
   for (const [v, re] of [

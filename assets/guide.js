@@ -254,8 +254,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=18', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=18': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=19', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=19': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -1290,7 +1290,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       PAT = Date.now();
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
-        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=18');
+        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=19');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
       }
@@ -1695,7 +1695,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 여러 채 정리 순서를 묻는 중 '2015년 6억에 사서 지금 15억, 살고 있어요' → 그 집을 받아 두고(다시 묻지 않음) 두 채가 되면 순서별 양도세 계산(guide-core houseIn — engine #239 J05) */
       if (t && qv === undefined && (!ST || !ST.id || ST.done) && C().houseIn) {
         const HI = C().houseIn(t, ctx, LASTSC, TPEND, todayKst());
-        if (HI && HI.ask) { bot(HI.ask.t, { why: HI.ask.why || undefined }); save(); paint(); return; }   // 0월·13월·미래 날짜·네 번째 집·같은 이름 지역 — 받지 않고 되묻기(engine #168 10:50Z)
+        if (HI && HI.ask) { if (HI.last) LASTSC = HI.last; bot(HI.ask.t, { why: HI.ask.why || undefined }); save(); paint(); return; }   // 0월·13월·미래 날짜·네 번째 집·같은 이름 지역 — 받지 않고 되묻기(engine #168 10:50Z)
         if (HI && HI.fix) bot(HI.fix);
         if (HI) { ST = HI.st; if (ST.a.region && ST.a.region.code) ST.a.region = regionOf(IX, ST.a.region.code) || ST.a.region; (ST.a.mlist || []).forEach(h => { if (h.region && h.region.code && !h.region.sd) h.region = regionOf(IX, h.region.code) || h.region; }); TPEND = null; await think(D, IX); save(); paint(); return; }
       }
