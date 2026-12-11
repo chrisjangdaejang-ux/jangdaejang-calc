@@ -1,44 +1,44 @@
 {
  "meta": {
-  "at": "2026-12-12 08:32 KST",
-  "run": "Actions 48898588093",
-  "ref": "diag/ai-fail-tools",
+  "at": "2026-12-12 08:40 KST",
+  "run": "Actions 48899684955",
+  "ref": "main",
   "set": "assistant/llm-sample.json",
-  "ep": "config",
+  "ep": "worker",
   "par": 1,
-  "server": "v110",
+  "server": "v111",
   "warm": {
    "cold": [
-    2203,
-    4265,
-    2452
+    3070,
+    3062,
+    1848
    ],
    "warm": [
-    1696,
-    3646,
-    2729
+    3332,
+    2907,
+    2718
    ],
    "ping": [
-    2802,
-    2174,
-    1930
+    2146,
+    2919,
+    2035
    ],
-   "coldMed": 2452,
-   "warmMed": 2729,
-   "pingMed": 2174,
-   "gain": -277
+   "coldMed": 3062,
+   "warmMed": 2907,
+   "pingMed": 2146,
+   "gain": 155
   },
   "wkState": [
    {
     "ep": "gas",
     "n": {
-     "wk": 0,
-     "gas": 17,
-     "fb": 0
+     "wk": 2,
+     "gas": 6,
+     "fb": 2
     },
-    "last": "",
-    "fails": 0,
-    "until": 0
+    "last": "fail",
+    "fails": 2,
+    "until": 284126
    }
   ],
   "speed": {
@@ -62,7 +62,7 @@
   }
  },
  "sum": {
-  "n": 12,
+  "n": 6,
   "ok": 0,
   "live": 0,
   "rate": 0,
@@ -71,24 +71,16 @@
   "p50": 0,
   "p95": 0,
   "cats": {
-   "live": 12,
-   "empty": 12,
-   "intent": 10,
-   "ctx": 6,
+   "live": 6,
+   "empty": 6,
+   "intent": 5,
+   "ctx": 3,
    "num": 1,
-   "reask": 4
+   "reask": 2
   },
   "dom": {
    "청약": {
     "n": 6,
-    "ok": 0
-   },
-   "매수": {
-    "n": 3,
-    "ok": 0
-   },
-   "갈아타기": {
-    "n": 3,
     "ok": 0
    }
   },
@@ -103,7 +95,7 @@
   "first50": null,
   "first95": null,
   "via": {
-   "none": 12
+   "none": 6
   },
   "viaRounds": {},
   "wkWhy": {},
@@ -135,7 +127,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 4908,
+   "ms": 4609,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -143,7 +135,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 4908,
+   "first": 4609,
    "preCard": "",
    "lat": null
   },
@@ -172,7 +164,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3571,
+   "ms": 3154,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -209,7 +201,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 4005,
+   "ms": 3796,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -217,7 +209,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 4005,
+   "first": 3796,
    "preCard": "",
    "lat": null
   },
@@ -244,7 +236,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 5858,
+   "ms": 3544,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -252,7 +244,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 2,
+   "first": 3,
    "preCard": "특별공급은 가점이 아니라 자격으로 뽑아요 — 신혼부부는 혼인 7년 이내 무주택이면 넣을 수 있어요",
    "lat": null
   },
@@ -283,7 +275,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3913,
+   "ms": 3033,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -291,7 +283,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 2,
+   "first": 1,
    "preCard": "특별공급은 가점이 아니라 자격으로 뽑아요 — 신혼부부는 혼인 7년 이내 무주택이면 넣을 수 있어요",
    "lat": null
   },
@@ -318,7 +310,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 8073,
+   "ms": 2980,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -328,224 +320,6 @@
    "pre": 0,
    "first": 1,
    "preCard": "일반공급은 가점제와 추첨제로 뽑아요 — 면적과 지역마다 나누는 비율이 달라요",
-   "lat": null
-  },
-  {
-   "sid": "J03",
-   "i": 0,
-   "domain": "매수",
-   "q": "현금 3억으로 서울 집 살까",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "개인 조건 재사용 실패",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "reask",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 4006,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 4006,
-   "preCard": "",
-   "lat": null
-  },
-  {
-   "sid": "J03",
-   "i": 1,
-   "domain": "매수",
-   "q": "연봉 7천, 기존 대출 있어",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3492,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 3492,
-   "preCard": "",
-   "lat": null
-  },
-  {
-   "sid": "J03",
-   "i": 2,
-   "domain": "매수",
-   "q": "월 상환 줄이면?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 4158,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 7,
-   "preCard": "3억 원을 연 4%로 빌리면 이자만 한 달 약 100만 원이에요",
-   "lat": null
-  },
-  {
-   "sid": "J04",
-   "i": 0,
-   "domain": "갈아타기",
-   "q": "은마 팔고 잠실주공5 사면?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "대상 전환 실패",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "ctx",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3865,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 3865,
-   "preCard": "",
-   "lat": null
-  },
-  {
-   "sid": "J04",
-   "i": 1,
-   "domain": "갈아타기",
-   "q": "대출 3억 남았어",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "개인 조건 재사용 실패",
-    "대상 전환 실패"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "reask",
-    "ctx"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3765,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 3765,
-   "preCard": "",
-   "lat": null
-  },
-  {
-   "sid": "J04",
-   "i": 2,
-   "domain": "갈아타기",
-   "q": "세금까지 빼면?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인",
-    "대상 전환 실패"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent",
-    "ctx"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3735,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 2,
-   "preCard": "갈아탈 때 세금은 두 가지예요 — 파는 집 양도세와 사는 집 취득세",
    "lat": null
   }
  ]
