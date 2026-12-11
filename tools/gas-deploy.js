@@ -81,6 +81,11 @@ async function deploy(o) {
     for (let i = 0; i < (o.tries || 6) && got !== want; i++) { if (i) await sleep(o.wait || 10000); got = url ? await ping() : ''; }
     if (got !== want) throw new Error(`ping ${got || '응답 없음'} ≠ ${want}`);
     log(`확인 끝: 웹 앱이 ${want} 로 답해요(버전 ${ver}).`);
+    if (o.smoke && url) {   // v109 배포 뒤 공개 조회 하나 더(값 없이 건수만 — 실패해도 배포는 그대로): 필지 자료를 법정동 코드 앞자리로 묻기가 되는지
+      for (const pnu of ['1114010300', '11140']) {   // 법정동 10자리 · 시군구 5자리(대량 수집 parcel_bulk 가 쓰는 단위)
+        try { const r = await F(url + '?action=landProbe&pnu=' + pnu, { redirect: 'follow' }); log(`필지 자료 확인(landProbe ${pnu} — 건수만): ` + JSON.stringify(await r.json()).slice(0, 400)); } catch (e) { log('필지 자료 확인 건너뜀: ' + String(e.message).slice(0, 80)); }
+      }
+    }
     return { ok: true, version: ver, prev };
   } catch (e) {
     log(`배포 확인 실패(${String(e.message).slice(0, 120)}) — 이전 버전으로 되돌려요.`);
@@ -96,7 +101,7 @@ if (require.main === module) {
   const a = {}; process.argv.slice(2).forEach(x => { const m = /^--([a-z]+)(?:=(.*))?$/.exec(x); if (m) a[m[1]] = m[2] == null ? true : m[2]; });
   const ROOT = path.join(__dirname, '..');
   deploy({ fetch: globalThis.fetch, creds: process.env.GAS_CREDS || '', scriptId: process.env.GAS_SCRIPT_ID || '', deploymentId: process.env.GAS_DEPLOYMENT_ID || depFromSite(ROOT), fileName: process.env.GAS_FILE || '',
-    src: fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), sha: process.env.GITHUB_SHA || '', rollback: a.rollback || 0, dry: !!a.dry })
+    src: fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), sha: process.env.GITHUB_SHA || '', rollback: a.rollback || 0, dry: !!a.dry, smoke: true })
     .then(r => { if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- 서버 자동 배포: ${r.same ? '이미 최신' : r.dry ? '확인만' : r.rolledBack ? '버전 ' + r.rolledBack + ' 로 되돌림' : '버전 ' + r.version + ' 배포·확인 끝'}\n`); })
     .catch(e => { console.log('서버 자동 배포 실패: ' + String(e && e.message || e).slice(0, 200)); if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- 서버 자동 배포 실패 — 이전 버전 유지: ' + String(e.message).slice(0, 120) + '\n'); } catch (x) {} process.exitCode = 1; });
 }
