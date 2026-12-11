@@ -507,7 +507,7 @@
   }
   /** 오늘 뉴스·금리·오늘 거래(assets/asst-news.js) 자료 창구 — 공개 자료만, 한 번 받은 파일은 기억 */
   function newsEnv() {
-    return { today: todayKst(), news: () => getJ('news', DATA + 'news.json'), market: () => getJ('bmkt', DATA + 'brief/market.json'), loanRates: () => getJ('lrates', DATA + 'loan_rates.json') };
+    return { today: todayKst(), news: () => getJ('news', DATA + 'news.json'), market: () => getJ('bmkt', DATA + 'brief/market.json'), loanRates: () => getJ('lrates', DATA + 'loan_rates.json'), fssLoans: () => getJ('fssl', DATA + 'fss_loans.json') };
   }
   /** 부동산 전문가 상담(assets/asst-plan.js — 내 집 마련 플래너·금리 유형·경계선·소문 확인·월세 vs 매수·시장 흐름, 대표 12/10 13:40) 자료 창구 — 공개 자료만 */
   function planEnv(ctx) {
