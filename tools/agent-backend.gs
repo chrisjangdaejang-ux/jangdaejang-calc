@@ -6,7 +6,9 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v111 변경 요약 한 줄(대표 12/12 07:02 '답은 우리 저장 자료로' · #316 건물 시가표준액): 필지 조회(landAddr·parcel_info)가 공시지가·개별주택가격·토지특성을 집예보가 모아 둔 timing data/parcel 저장본에서 먼저 읽고 없을 때만 브이월드, 건축HUB 건축물대장 표제부(큰 건물 한 동 — 주용도·구조·연면적·사용승인 연도)와 행안부 기준 건물 시가표준액 추정(상가·사무실·공장, 가감산율 제외), 바깥 자료가 모두 안 되면 source_down 으로 공식 조회 안내. 새 유료 API·새 키·도구 수 변화 없음. 되돌리기: v110.
+ * v113 변경 요약 한 줄(대표 12/12 07:02 '답은 우리 저장 자료로' · #316 건물 시가표준액): 필지 조회(landAddr·parcel_info)가 공시지가·개별주택가격·토지특성을 집예보가 모아 둔 timing data/parcel 저장본에서 먼저 읽고 없을 때만 브이월드, 건축HUB 건축물대장 표제부(큰 건물 한 동 — 주용도·구조·연면적·사용승인 연도)와 행안부 기준 건물 시가표준액 추정(상가·사무실·공장, 가감산율 제외), 바깥 자료가 모두 안 되면 source_down 으로 공식 조회 안내. 새 유료 API·새 키·도구 수 변화 없음. 되돌리기: v112.
+ * v112 변경 요약 한 줄(engine #313 AI 비서 집중 개선 12/12 실제 AI 시험 48882063348·48882089371): 대표 등록 기기(시험 알림 기기 PUSH_TEST_DEVICE_ID)는 시험 코드 없이 실제 AI(대표 몫·같은 예산) + 내 비서 지시문 LLM_SYS 규칙 30~32 추가 — ㉚ 사용자가 준 숫자로 하는 계산(부족액·수익률·평↔㎡·월세 전환·기간)은 calc_card 에 식으로 넣고 '확인하지 못했어요'로 미루지 않기 ㉛ '기억하고 있어요' 되풀이 금지 ㉜ 구 전체 집계를 동 숫자처럼 쓰지 않기·없는 거래 예시 금지. 비용·모델·도구·개인정보 변화 없음(지시문만). 되돌리기: v111.
+ * v111 변경 요약 한 줄(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검'): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글) 전월세 만기 3개월 전 알림을 '갱신·이사 결정 + 갱신 요구 마감일 + 보증금 돌려받을 날 + 보증보험 확인'으로 넓힘(사용자가 등록한 계약만, 주소·금액 안 씀). 비용·도구 수·권한 변화 없음. 되돌리기: v110.
  * v110 변경 요약 한 줄(대표 2026-12-12 07:04 '개별공시지가·개별주택가격·토지특성·토지이용계획은 상담에 꼭 필요' · 07:08 '자동으로 전국'): 새 조회 action=landAddr(주소 → 카카오/브이월드 주소 검색으로 필지 고유번호 → 토지특성·개별공시지가·개별주택가격(새 house)·토지이용계획을 연도별로 정리, 내 비서 도구 parcel_info) · landProbe(배포 확인 — 건수만) · parcelBulk(GitHub Actions 대량 수집 중계, BRIEF_PULL_TOKEN). 주소·지번·PNU 저장·기록 없음(캐시 키 PNU 6시간만). 새 유료 API·새 스크립트 속성 없음. 되돌리기: v109.
  * v109 변경 요약 한 줄(대표 2026-12-12 금융상품한눈에 인증키 등록 · 07:02 '우리 저장 자료로만 답'): 내 비서 지시문 LLM_SYS 규칙 24에 주담대·전세대출 은행 공시 금리(금융감독원 금융상품한눈에 — 집예보가 하루 한 번 받아 저장한 data/fss_loans.json, 답할 때 바깥 호출 없음)를 news_rates 로, 규칙 28(공시 기준일·출처 그대로·확정 제안 아님·신용·조건에 따라 달라짐·특정 은행·상품 권유 금지·자료 없으면 '아직 금리 자료를 받기 전이에요') 추가. 비용·도구 수·권한 변화 없음.
  * v108 변경 요약 한 줄(대표 2026-12-12 06:17 '하루 한도 없이' · 06:20 '빠르고 정확하게 할 수 있다면 예산을 더 늘려도 좋다'): 대표·시험 AI 월 예산 기본값 LLM_BUDGET0 15만 → 50만 원, 하루 한도(LLM_DAY0·시험 AI_TEST_DAY0)는 월 예산과 같게(사실상 하루 한도 없음) — 70%·80%·90% 알림·지인 베타 비상 상한 5만 원은 그대로, 실제 상한은 OpenAI 키 월 한도(대표 설정)도 함께 적용. 스크립트 속성에 값이 있으면 그 값이 우선. 되돌리기: v107.
@@ -10061,7 +10063,7 @@ function dpPlusBriefs(date, um, brief, M, ix) {
       - 포인트는 재미용 — 현금·상품·혜택으로 바꾸는 기능이 없다(PQ_NOTE).
    ===================================================================== */
 /* CAL-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/cal-test.js 가 비교). */
-const CAL_V = 'cal-2026-11-26';
+const CAL_V = 'cal-2026-12-12';
 const CAL_TEN = { own: '자가', jeonse: '전세', wolse: '월세' };
 /* 공식 출처(2026-11-25 직접 열어 확인) */
 const CAL_SRC = {
@@ -10088,7 +10090,7 @@ const CAL_RULES = {
   compN: { ok: true, src: ['comp'] }, compP: { ok: true, src: ['comp'] }, acq: { ok: true, src: ['acq'] }, cgt: { ok: true, src: ['cgt'] },
   renewO: { ok: true, src: ['renew', 'renew2'] }, renewC: { ok: true, src: ['renew', 'renew2'] }, end: { ok: true, src: ['renew'] },
   move: { ok: true, src: ['move'] }, rent: { ok: true, src: ['rent'] }, cy: { ok: true, src: ['cy'] }, ta: { ok: true, src: ['renew', 'rentdata'] },
-  tchk: { ok: true, src: ['move', 'iros'] }, tins: { ok: true, src: ['hug'] },
+  tchk: { ok: true, src: ['move', 'iros'] }, tins: { ok: true, src: ['hug', 'renew'] },
   /* pro:1 = '집예보가 먼저 챙겨 드려요' 기능(PROACTIVE_ENABLED) 켜졌을 때만 계산·표시 */
   hold2: { ok: true, src: ['own1'], pro: 1 }, live2: { ok: true, src: ['own1'], pro: 1 },
   tmp2: { ok: true, src: ['own1', 'tmp26'], pro: 1 }
@@ -10203,7 +10205,8 @@ function calHome(h) {
       /* 살면서 할 일(집예보 알림 시점 — 법정 기한 아님): 이사 7일 뒤 전입·확정일자·등기 확인 */
       out.push(calEv('tchk', calAdd(c.cs, 7), Object.assign(o(), { t: '전입·확정일자가 잘 됐는지 확인 + 등기 한 번 더', s: '주민등록 등본(정부24)에 이 집 주소로 전입이 됐는지, 계약서에 확정일자가 찍혔는지 확인해요. 이사한 사이 근저당·압류가 새로 생기지 않았는지 등기부도 한 번 더 보고, 집예보 내 전셋집 지킴이(로그인 회원 무료)를 켜 두면 살면서 생기는 변동을 알려 드리고, 무슨 뜻인지와 할 일까지 안내해 드려요.' })));
     }
-    if (c.ce) out.push(calEv('tins', calAddM(c.ce, -3), Object.assign(o(), { t: '보증보험(전세보증금 반환보증) 기간·갱신 확인', s: '보증보험에 들었다면 보증 기간이 언제 끝나는지 확인하고, 계약을 이어 가면 보증도 새로 들거나 기간을 늘려야 하는지 HUG 등 보증 기관 안내에서 확인해요. 신청 기한·조건은 기관마다 달라 이 알림은 미리 챙기라는 뜻이에요.' })));
+    /* 만기 3개월 전 점검(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검 — 계약 만기 3개월 전 알림', 사용자가 등록한 계약만): 갱신·이사 결정 + 보증금 돌려받을 날 + 보증보험 */
+    if (c.ce) out.push(calEv('tins', calAddM(c.ce, -3), Object.assign(o(), { t: '만기 3개월 전 — 갱신·이사 결정과 보증보험 확인', s: `만기(${calKoY(c.ce)})까지 3개월 남았어요. 계약을 이어 갈지 정해 두세요 — 계약갱신요구는 만기 2개월 전(${calKoY(calAddM(c.ce, -2))})까지 집주인에게 알려야 해요. 이사할 계획이면 보증금을 돌려받을 날짜를 집주인과 미리 맞추고, 새로 들어갈 집은 계약 전에 집예보 전세 안전 점검으로 위험 신호를 확인해 보세요. 보증보험(전세보증금 반환보증)에 들었다면 보증 기간이 언제 끝나는지, 계약을 이어 가면 보증도 새로 들거나 늘려야 하는지 HUG 등 보증 기관 안내에서 확인해요. 신청 기한·조건은 기관마다 달라 이 알림은 미리 챙기라는 뜻이에요.` })));
   }
   return out;
 }
@@ -14026,7 +14029,7 @@ function landParcel(p) {
   const C = CacheService.getScriptCache(), ck = 'lp1_' + pnu, hit = C.get(ck);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   const r = { ok: true, v: 83 };
-  ['feat', 'price', 'use', 'own', 'house'].forEach(k => {   // v111 대표 12/12 07:02 '우리 저장 자료로 답' — 공시지가·개별주택가격·토지특성은 집예보가 모아 둔 자료 먼저, 없을 때만 브이월드
+  ['feat', 'price', 'use', 'own', 'house'].forEach(k => {   // v113 대표 12/12 07:02 '우리 저장 자료로 답' — 공시지가·개별주택가격·토지특성은 집예보가 모아 둔 자료 먼저, 없을 때만 브이월드
     const s = (k === 'price' || k === 'house' || k === 'feat') ? landStored(k, pnu) : null;
     r[k] = s || landVwCall(k, pnu);
   });   // v109 house = 개별주택가격(단독·다가구 — 아파트·땅은 빈 목록)
@@ -14081,7 +14084,7 @@ function landTidy(r) {
   ['feat', 'price', 'use', 'house'].forEach(k => { if (r[k] && r[k].ok === false) (o.miss = o.miss || []).push(k); });
   return o;
 }
-/* v111 저장 자료 먼저(engine scripts/parcel_bulk.py — timing 공개 저장소 data/parcel/<종류>/<시군구 5자리>.json.gz, PNU 열쇠 공시 값만):
+/* v113 저장 자료 먼저(engine scripts/parcel_bulk.py — timing 공개 저장소 data/parcel/<종류>/<시군구 5자리>.json.gz, PNU 열쇠 공시 값만):
    시군구 파일 하나를 받아 압축을 풀고 그 PNU 한 줄만 글자로 찾아 읽음(파일 전체를 해석하지 않음). 파일이 없으면 1시간 동안 다시 묻지 않음.
    돌려주는 모양은 브이월드 응답(landVwCall)과 같게 — rows 한 줄(그 해 값) + stored: true. 실패·없음이면 null → 브이월드로. */
 const PARCEL_RAW = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-timing/main/data/parcel/';
@@ -14108,7 +14111,7 @@ function landStored(kind, pnu) {
   if (kind === 'feat') return { ok: true, stored: true, total: 1, rows: [row({ lndpclAr: v[0], lndcgrCodeNm: v[1], prposArea1Nm: v[2], prposArea2Nm: v[3], ladUseSittnNm: v[4], tpgrphHgCodeNm: v[5], tpgrphFrmCodeNm: v[6], roadSideCodeNm: v[7], pblntfPclnd: v[8] })] };
   return null;
 }
-/* v111 건물 시가표준액 추정(상가·사무실·공장 — 재산세·증여 취득세의 건물 부분 기준값) — 행정안전부 「지방세 시가표준액 조사·산정 기준」(훈령 제417호, 2026-01-01 시행) 제19조:
+/* v113 건물 시가표준액 추정(상가·사무실·공장 — 재산세·증여 취득세의 건물 부분 기준값) — 행정안전부 「지방세 시가표준액 조사·산정 기준」(훈령 제417호, 2026-01-01 시행) 제19조:
    건물신축가격기준액 × 구조지수(별표4) × 용도지수(별표5) × 위치지수(별표6, 부속 토지 개별공시지가) × 경과연수별 잔가율(별표7, 최종 10%) × 면적 × 가감산율.
    가감산율(층·승강기·대형 건물 등)은 건물마다 달라 빼고 '추정'으로만 말함. 오피스텔(건물마다 행안부 고시)·주택(공시가격이 따로 있음)은 계산하지 않음.
    2026년 건물신축가격기준액(행안부 고시): 상업용 860,000원/㎡ · 공업용 840,000원/㎡. 표 값은 매년 1월 고시 때 바꿈. */
@@ -14150,7 +14153,7 @@ function landAddr(p) {
   const lp = landParcel({ pnu: g.pnu }), t = landTidy(lp);
   if (!t || !t.ok) return { ok: false, err: (t && t.err) || 'fail' };
   const stored = ['price', 'house', 'feat'].filter(k => lp[k] && lp[k].stored && (lp[k].rows || []).length);
-  const bt = bldTitleOf(g.pnu);   // v111 건축물대장 표제부(큰 건물 한 동) + 건물 시가표준액 추정
+  const bt = bldTitleOf(g.pnu);   // v113 건축물대장 표제부(큰 건물 한 동) + 건물 시가표준액 추정
   if (bt && bt.main) {
     const m = bt.main, lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null;
     t.bld = { n: bt.n, use: m.use, struct: m.struct, area: m.area, year: m.year, floors: m.floors, under: m.under };
@@ -14158,7 +14161,7 @@ function landAddr(p) {
     if (sv) t.stdval = sv;
   }
   if (!t.price && !t.house && !t.feat && !t.rules && !t.bld) return { ok: false, err: 'source_down', label: g.label };   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
-  return Object.assign({ v: 111, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
+  return Object.assign({ v: 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
     src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획' + (t.bld ? ' · 건축HUB 건축물대장' : '') }, t);
 }
 /* v109 대량 수집 중계(대표 2026-12-12 07:08 '자동으로 — 전국 공시지가·개별주택가격·토지특성 12/22 목표'): 브이월드는 GitHub 서버에서 막혀(timing devmap 11/21 HTTP 502)
@@ -14512,7 +14515,10 @@ const LLM_SYS = [
   '26. 화면이 "숫자 검증"이라고 돌려보내면 방금 답에서 근거 없는 숫자를 도구로 확인해 고치거나 빼고, 같은 내용을 다시 쓴다. 사과하거나 검증 이야기를 사용자에게 하지 않는다.',   // v100
   '27. <기억한 조건>은 사용자가 이 대화에서 이미 말한 값이다 — 그 항목(집 수·현금·소득·대출·월세·공실 등)은 다시 묻지 말고 그대로 계산·설명에 쓴다. 대화 첫머리에 이미 붙어 있는 도구 결과(call_id 가 pre_ 로 시작 — 화면이 사용자 문장으로 미리 계산한 것)가 질문에 맞으면 그 결과로 바로 답하고, 같은 도구를 같은 질문으로 다시 부르지 않는다. 질문과 맞지 않으면 무시하고 맞는 도구를 부른다. 답은 600자 안으로 핵심부터 쓴다.',   // v102
   '28. 대출 금리는 news_rates 결과의 숫자·공시 기준일·출처(금융감독원 금융상품한눈에 공시·한국은행·한국주택금융공사)를 그대로 말하고, 공시 금리는 확정 제안이 아니며 실제 금리는 신용·소득·담보·우대 조건에 따라 달라진다고 덧붙인다. 특정 은행·상품을 권하지 않고("이 상품을 받으세요" 금지), 결과에 없는 금리를 지어내지 않는다. 결과가 none 이면 "아직 금리 자료를 받기 전이에요"라고 말한다.',   // v109 금융상품한눈에 공시 금리
-  '29. 특정 주소의 땅·단독·다가구 공시가격(개별공시지가·개별주택가격), 지목·용도지역·도로접면, 토지이용계획 규제는 parcel_info 도구로 확인한다(주소는 사용자가 말한 것만). 공시가격은 세금 기준값이지 시세가 아니라고 함께 말한다. 상가·사무실·공장 건물의 시가표준액은 parcel_info 결과 stdval(행정안전부 산정 기준으로 계산한 추정 — 가감산율 제외)만 쓰고 "추정이며 정확한 값은 위택스·구청 세무과 확인"이라고 말한다. 오피스텔·주택은 추정하지 않는다. COFIX(변동금리 기준)·주택구입부담지수·건설공사비지수·개인/법인 토지 소유·산업단지·서울 구별 생활인구·음식점/카페 개업·폐업 수는 public_stats 도구 결과의 숫자·기준일만 쓴다.'   // v110
+  '29. 특정 주소의 땅·단독·다가구 공시가격(개별공시지가·개별주택가격), 지목·용도지역·도로접면, 토지이용계획 규제는 parcel_info 도구로 확인한다(주소는 사용자가 말한 것만). 공시가격은 세금 기준값이지 시세가 아니라고 함께 말한다. 상가·사무실·공장 건물의 시가표준액은 parcel_info 결과 stdval(행정안전부 산정 기준으로 계산한 추정 — 가감산율 제외)만 쓰고 "추정이며 정확한 값은 위택스·구청 세무과 확인"이라고 말한다. 오피스텔·주택은 추정하지 않는다. COFIX(변동금리 기준)·주택구입부담지수·건설공사비지수·개인/법인 토지 소유·산업단지·서울 구별 생활인구·음식점/카페 개업·폐업 수는 public_stats 도구 결과의 숫자·기준일만 쓴다.',   // v110
+  '30. 사용자가 준 숫자로 하는 계산(합계·차액·부족액·나눗셈·비율·평↔㎡·단순 수익률·전세→월세 전환·버틸 기간)은 직접 셈하지 말고 calc_card 의 q 에 식으로 넣는다(예: "5억 + 350만 + 220만 − 3억 61만 − 1억 3천만", "2억 ÷ 200만", "1억 4,400만 ÷ 72억"). 앞 대화에 이미 나온 값(매매가·현금·비상금·대출·세금·중개보수)은 다시 묻지 말고 식에 넣는다. 결과가 nomatch·need 이면 숫자와 + − × ÷ 괄호만 남긴 식으로 한 번 더 부른다. 이런 계산을 "확인하지 못했어요"로 미루거나 계산기 화면으로 돌리지 않는다.',   // v112 계산 회피(실제 AI 시험 12/12)
+  '31. 이미 들은 조건을 "~는 기억하고 있어요"처럼 답마다 따로 되풀이하지 않는다 — 계산·설명에 쓰기만 한다(사용자가 "기억해?"·"왜 또 물어"라고 할 때만 짧게 정리).',   // v111
+  '32. 도구 결과의 지역 단위(시·구 전체 합계인지 동 하나인지)·기간·건수를 그대로 말한다. 구 전체 집계를 동 하나의 숫자처럼 쓰지 않고, 도구 결과에 없는 개별 거래 예시·날짜·금액을 만들지 않는다.',   // v111
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -14594,6 +14600,10 @@ function llmGate(b, A) {
   if (A.btok.length >= 16 && cd.length >= 16 && safeEq(cd, A.btok)) { if (!A.beta) return llmFail('code', { beta: 'off' }); b._who = 'beta'; betaSeen(A, dev); return null; }
   /* v98: 시험 코드가 없거나 다르면 — 일반 공개(LLM_PUBLIC=1)일 때만 일반 방문자 한도로 받음 */
   if (A.pub && !(A.code.length >= 6 && safeEq(String(b.code || '').trim(), A.code))) { b._pub = true; b._who = 'pub'; return null; }
+  /* v110 대표 기기(대표 12/12 08:0x '내 휴대폰도 실제 AI'): 시험 코드를 넣지 않아도, 대표가 등록한 시험 알림 기기(스크립트 속성 PUSH_TEST_DEVICE_ID — 32자, 화면에 키·코드 없음)면 대표 몫으로.
+     기기 번호는 알림을 켠 미리 보기 기기만 갖고 있고, 대표·시험 예산(llmReserve)·하루 한도는 그대로 */
+  const oid = String(b.oid || '');
+  if (!cd && /^[a-f0-9]{32}$/.test(oid)) { const P0 = PropertiesService.getScriptProperties(), tid = String(P0.getProperty('PUSH_TEST_DEVICE_ID') || ''); if (P0.getProperty('PUSH_TEST_ENABLED') === '1' && tid.length === 32 && safeEq(oid, tid)) { b._who = 'owner'; return null; } }
   if (A.code.length < 6) return llmFail('nocode');                 // 대표가 아직 시험 코드를 안 정함 → 화면은 모의 응답
   const C = CacheService.getScriptCache(), wk = 'llmw' + hashOf('llmw|' + dev).slice(1, 25), wn = Number(C.get(wk) || 0);
   if (wn >= 20) return llmFail('code');                            // 틀린 코드 20번이면 6시간 막음
@@ -14812,7 +14822,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v111';
+const SERVER_VERSION = 'v113';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

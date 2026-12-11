@@ -1,4 +1,4 @@
-/* 서버 v111 · 필지 조회 '우리 저장 자료 먼저' + 건축물대장 표제부 + 건물 시가표준액 추정 시험 — node tools/parcel-stored-111-test.js
+/* 서버 v113 · 필지 조회 '우리 저장 자료 먼저' + 건축물대장 표제부 + 건물 시가표준액 추정 시험 — node tools/parcel-stored-113-test.js
    ① timing data/parcel/<종류>/<시군구>.json.gz 에 그 PNU 가 있으면 브이월드를 부르지 않음(공시지가·개별주택가격·토지특성)
    ② 저장본에 없는 종류·토지이용계획만 브이월드 ③ 저장 파일이 없으면 1시간 다시 묻지 않음
    ④ 건축물대장 표제부: 가장 큰 동, 소유자 칸 없음 ⑤ 시가표준액 추정: 행안부 산정 기준 제19조 손계산과 같음 · 오피스텔·주택은 계산 안 함
@@ -55,7 +55,7 @@ bldItems = [
 ];
 let E = mk();
 const r = get(E, { action: 'landAddr', addr: '서울 강남구 논현동 12-3' });
-ok(r.ok && r.v === 111, '주소 조회 성공(v111)');
+ok(r.ok && r.v === 113, '주소 조회 성공(v113)');
 ok(JSON.stringify(r.price) === JSON.stringify([['2026', 12500000]]), '공시지가 = 저장본 값(브이월드 999 아님)');
 ok(r.feat && r.feat.jimok === '대' && r.feat.zone === '일반상업지역' && r.feat.road === '광대소각', '토지특성 = 저장본');
 ok(!calls.some(u => /getIndvdLandPriceAttr|getLandCharacteristics/.test(u)), '저장본이 있으면 공시지가·토지특성 브이월드 안 부름');
@@ -98,5 +98,5 @@ const TL = require('../assets/assistant-tools.js');
   ok(y.ok && /건물 시가표준액 추정/.test(txt) && /제2종근린생활시설/.test(txt) && /추정이라 실제 고지와 다를 수/.test(txt), '화면: 건물·시가표준액 추정 줄');
   ok(y.basis.some(b => /집예보 저장 자료/.test(b)) && y.src.some(s => /wetax/.test(s.url)), '화면: 저장 자료 출처·위택스 안내');
   ok(/stdval/.test(E.gs) && /오피스텔·주택은 추정하지 않는다/.test(E.gs), '지시문 규칙 29: 시가표준액은 stdval 만');
-  console.log(`parcel-stored-111: ${n}개 통과`);
+  console.log(`parcel-stored-113: ${n}개 통과`);
 })().catch(e => { console.error(e); process.exit(1); });

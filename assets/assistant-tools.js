@@ -388,7 +388,7 @@
       if (!j) return { ok: false, why: 'fail' };
       if (!j.ok) {
         if (j.err === 'notfound' || j.err === 'addr') return { ok: false, why: 'need', need: ['addr'], value: { said: a.addr, msg: '주소를 찾지 못했어요 — 시·구·동과 번지(또는 도로명·건물 번호)를 함께 알려 주세요' } };
-        return { ok: false, why: 'nodata', value: { msg: '공적 자료 창구가 지금 응답하지 않아요 — 잠시 뒤 다시 묻거나 아래 공식 조회에서 바로 확인할 수 있어요' },   // v111 source_down: 지어내지 않고 공식 조회 안내
+        return { ok: false, why: 'nodata', value: { msg: '공적 자료 창구가 지금 응답하지 않아요 — 잠시 뒤 다시 묻거나 아래 공식 조회에서 바로 확인할 수 있어요' },   // v113 source_down: 지어내지 않고 공식 조회 안내
           src: [{ t: '부동산 공시가격 알리미(공시지가·개별주택가격)', url: 'https://www.realtyprice.kr/' }, { t: '토지이음(토지이용계획)', url: 'https://www.eum.go.kr/' }] };
       }
       const f = j.feat || {}, nums = [], rows = [];
@@ -399,7 +399,7 @@
       pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `㎡당 ${numKo(x[1])}원`]));
       hs.forEach(x => rows.push([`${x[0]}년 개별주택가격`, won(x[1] / 10000)]));
       (j.rules || []).slice(0, 8).forEach(x => rows.push(['토지이용계획', `${x[0]}${x[1] ? `(${x[1]})` : ''}`]));
-      const b = j.bld, sv = j.stdval;   // v111 건축물대장 표제부(큰 건물 한 동) · 건물 시가표준액 추정(상가·사무실·공장)
+      const b = j.bld, sv = j.stdval;   // v113 건축물대장 표제부(큰 건물 한 동) · 건물 시가표준액 추정(상가·사무실·공장)
       if (b) nums.push({ k: '건물(건축물대장)', v: [b.use, b.area ? `연면적 ${numKo(b.area)}㎡` : ''].filter(Boolean).join(' · '), s: [b.struct, b.year && `${b.year}년 사용승인`, b.floors && `지상 ${b.floors}층${b.under ? `·지하 ${b.under}층` : ''}`, b.n > 1 && `이 필지 건물 ${b.n}동 중 가장 큰 동`].filter(Boolean).join(', ') });
       if (sv) nums.push({ k: `건물 시가표준액 추정(${sv.year}년 기준)`, v: won(sv.total / 10000), s: `㎡당 ${numKo(sv.per)}원 — 행정안전부 산정 기준(신축가격기준액 × 구조 ${sv.f.struct} × 용도 ${sv.f.use} × 위치 ${sv.f.loc} × 잔가율 ${sv.f.rest}), 층·승강기 등 가감산 빼고 계산한 추정이라 실제 고지와 다를 수 있어요` });
       return { ok: true, value: { head: `${j.label || a.addr} 공적 정보`, nums, rows, many: !!j.many, miss: j.miss || [] },
