@@ -177,6 +177,10 @@
      아파트 화면과 같은 공용 차트(assets/price-sheet.js JDJ_PRICE.mount): 세로 안내선·값 칸(달·값·거래 건수)·손가락으로 문지르기·화살표 키.
      오피스텔은 거래가 드물어 noFill — 거래 없던 달은 점·값을 만들지 않고 '거래 없음'으로 보여 줘요(점선은 앞뒤 실제 값을 잇기만). */
   const P = () => window.JDJ_PRICE;
+  // 공개된 개별 계약을 잘라 버리지 않고 처음 n건 + 더보기로 모두 조회한다.
+  const tradeRows = (rows, n, render) => rows.map((t, i) => i < n ? render(t) : render(t).replace(/^<tr>/, '<tr class="jps-more" hidden>')).join('');
+  const tradeMore = (rows, n) => rows.length > n ? `<button type="button" class="jps-morebtn" data-jps-more>더보기 (${rows.length - n}건 더)</button>` : '';
+
   const spans = (n, cur, attr) => `<div class="seg2" role="group" aria-label="기간">${[12, 36].filter(m => m < n).map(m => ({ s: m, l: m / 12 + '년' })).concat([{ s: 0, l: '전체' }]).map(b => `<button type="button" data-${attr}="${b.s}" class="${b.s === cur || (!b.s && cur >= n) ? 'on' : ''}" aria-pressed="${b.s === cur}">${b.l}</button>`).join('')}</div>`;
   const pctY = v => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') + '%';
   function drawCharts() {
@@ -276,8 +280,8 @@
       </div>
       ${r.jr && P() ? P().jrChip(r.jr.v, r.jr.at, '../jeonse/checklist/') : ''}
       <p class="basis"><b>계산 근거</b> · 전세 시세 = 이 건물 최근 3개월 순수 전세(월세 0) 계약의 전용 ㎡당 보증금 중간값 × 전용 ${u.a}㎡ · 전세가율 = 같은 달 전세 시세 ÷ 매매 시세 · 계약 수 = 표본 수예요. 표본이 적으면 한두 건에 값이 크게 흔들려요.</p>
-      ${jl.length ? `<h3 style="margin:14px 0 6px;font-size:16px">최근 전세 계약</h3><div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금</th></tr></thead><tbody>${jl.slice(0, 10).map(t => `<tr><td>${esc(t.date)}${t.ct ? `<br><small>${t.ct}</small>` : ''}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b></td></tr>`).join('')}</tbody></table></div>
-      ${jl.length > 10 ? `<p class="basis">최근 10건만 보여 드려요(최근 3년 ${jl.length}건).</p>` : ''}` : r.nj ? '' : '<p class="note">최근 3년 전세 계약이 없어요.</p>'}
+      ${jl.length ? `<h3 style="margin:14px 0 6px;font-size:16px">최근 전세 계약</h3><div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금</th></tr></thead><tbody>${tradeRows(jl, 10, t => `<tr><td>${esc(t.date)}${t.ct ? `<br><small>${t.ct}</small>` : ''}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b></td></tr>`)}</tbody></table></div>${tradeMore(jl, 10)}
+      ${jl.length > 10 ? `<p class="basis">공개된 전세 계약 ${jl.length}건을 더보기로 확인할 수 있어요.</p>` : ''}` : r.nj ? '' : '<p class="note">최근 3년 전세 계약이 없어요.</p>'}
       <p class="basis">월세 계약(보증금·월세)은 아래 '최근 월세 계약' 표에 있어요.</p>
       ${filling() ? FILL_NOTE : ''}</div>`;
   }
@@ -352,13 +356,13 @@ ${rentPanel(u, j)}
     </div>
 
     <div class="panel"><h2>최근 매매 실거래<small>국토교통부 실거래 신고 그대로예요(최근 3년, 최신순).</small></h2>
-      ${tr.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용</th><th class="num">층</th><th class="num">거래금액</th></tr></thead><tbody>${tr.slice(0, 30).map(t => `<tr><td>${esc(t.date)}</td><td class="num">${t.area}㎡</td><td class="num">${t.floor != null ? t.floor + '층' : '-'}</td><td class="num">${t.hi ? '<span class="jps-new">신고가</span> ' : ''}<b>${won(t.amt)}</b>${t.direct ? '<br><small class="jps-dir">직거래</small>' : ''}</td></tr>`).join('')}</tbody></table></div>
-      <p class="basis"><span class="jps-new">신고가</span> = 그 전까지 같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).${tr.length > 30 ? ` 최근 30건만 보여 드려요(전체 ${tr.length}건).` : ''}</p>` : '<p class="note">최근 3년 매매 거래가 없어요.</p>'}
+      ${tr.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용</th><th class="num">층</th><th class="num">거래금액</th></tr></thead><tbody>${tradeRows(tr, 30, t => `<tr><td>${esc(t.date)}</td><td class="num">${t.area}㎡</td><td class="num">${t.floor != null ? t.floor + '층' : '-'}</td><td class="num">${t.hi ? '<span class="jps-new">신고가</span> ' : ''}<b>${won(t.amt)}</b>${t.direct ? '<br><small class="jps-dir">직거래</small>' : ''}</td></tr>`)}</tbody></table></div>${tradeMore(tr, 30)}
+      <p class="basis"><span class="jps-new">신고가</span> = 그 전까지 같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).${tr.length > 30 ? ` 공개된 매매 거래 ${tr.length}건을 더보기로 확인할 수 있어요.` : ''}</p>` : '<p class="note">최근 3년 매매 거래가 없어요.</p>'}
     </div>
 
     <div class="panel"><h2>최근 월세 계약<small>수익률 계산에 쓴 실제 계약이에요(최근 3년, 최신순). 동·호수 같은 개인정보는 원자료에도 없어요.</small></h2>
-      ${rn.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금·월세</th><th class="num">수익률</th></tr></thead><tbody>${rn.slice(0, 20).map(t => { const cy = y ? O.contractYield(y.p, t.area, t.dep, t.rent) : null; return `<tr><td>${esc(t.date)}${t.ct ? `<br><small>${t.ct}</small>` : ''}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b><br><small>월 ${t.rent.toLocaleString()}만</small></td><td class="num">${cy != null && cy < 0.4 ? O.pct(cy) : '-'}</td></tr>`; }).join('')}</tbody></table></div>
-      ${rn.length > 20 ? `<p class="basis">최근 20건만 보여 드려요(전체 ${rn.length}건).</p>` : ''}<p class="basis">수익률 = 이 계약의 월세 × 12 ÷ (이 건물 지금 ㎡당 매매 시세 × 계약 전용면적 − 보증금). 전세 계약은 위 '전세·월세 시세' 칸에 있어요.</p>` : '<p class="note">최근 3년 월세 계약이 없어요.</p>'}
+      ${rn.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금·월세</th><th class="num">수익률</th></tr></thead><tbody>${tradeRows(rn, 20, t => { const cy = y ? O.contractYield(y.p, t.area, t.dep, t.rent) : null; return `<tr><td>${esc(t.date)}${t.ct ? `<br><small>${t.ct}</small>` : ''}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b><br><small>월 ${t.rent.toLocaleString()}만</small></td><td class="num">${cy != null && cy < 0.4 ? O.pct(cy) : '-'}</td></tr>`; })}</tbody></table></div>${tradeMore(rn, 20)}
+      ${rn.length > 20 ? `<p class="basis">공개된 월세 계약 ${rn.length}건을 더보기로 확인할 수 있어요.</p>` : ''}<p class="basis">수익률 = 이 계약의 월세 × 12 ÷ (이 건물 지금 ㎡당 매매 시세 × 계약 전용면적 − 보증금). 전세 계약은 위 '전세·월세 시세' 칸에 있어요.</p>` : '<p class="note">최근 3년 월세 계약이 없어요.</p>'}
     </div>
 
     ${window.JDJ_CM ? JDJ_CM.slot({ t: 'o', g: S.g, d: u.d, k: key, n: O.nameOf(u) }) : ''}
@@ -373,6 +377,7 @@ ${rentPanel(u, j)}
         <a href="../buy/?src=offi"><b>살 수 있는 예산 계산 →</b><small>내 예산·대출로 필요한 돈</small></a>
       </div>
     </div>`;
+    if (P()) P().wireMore($('ofRes'));
     drawCharts(); narBind();
     if (window.JDJ_NEAR) {                       // 주변 교통(지하철·버스) — 단지 상세·지도·내 비서와 같은 계산(assets/near-core.js). 건물 좌표가 없으면 같은 동 단지 위치 가운데로 '추정' 표시
       const k0 = key;
