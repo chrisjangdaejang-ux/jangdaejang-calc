@@ -14166,7 +14166,7 @@ function pushTestDone(b) {
 /* #234 시험 기기 확인(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 빈 신호를 받았을 때 시험 기기 후보만 물어요.
    설정된 기기 번호와 같고, 10분 안에 보낸(claimed/accepted) 시험 기록이 있고, 아직 확인 안 했을 때만 fresh=true — 한 시험에 한 번.
    v97: 원고 발송이면 그 원고 id·해시도 돌려줘요(기기는 이 원고만 보여 줌 — 날짜 지난 원고·다른 원고 표시 금지) */
-/* v105 #132 — 당일 원고는 실제 표시까지 재조회 가능. */
+/* v106 #132 — 당일 원고는 실제 표시까지 재조회 가능. 12/11: 화면·회귀 검사 수정(f277b1e4) 후 전체 시험을 다시 거쳐 운영 배포한다. */
 function ownerTestPeekPlan(id, cfg, ledger, now) {
   if (cfg.enabled !== '1' || !/^[a-f0-9]{32}$/.test(String(id || '')) || String(id) !== String(cfg.id || '') || !Array.isArray(ledger)) return null;
   // 원고 발송은 당일 최신 접수 건을 실제 화면 표시(shown)까지 다시 확인할 수 있어야 해요.
