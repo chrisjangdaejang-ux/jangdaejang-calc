@@ -21,7 +21,8 @@ function plan(om, st, today, now, kstMin, omAt) {
   if (!live.length) return { ok: false, why: '오늘 원고 ' + om.id + ' 발송 기록이 실패뿐(' + mine.map(x => x.status).join(',') + ')' };
   if (live.some(x => x.shown && x.shownSha === om.sha256)) return { ok: true, why: '오늘 원고 ' + om.id + ' 화면 표시 확인' };
   const first = Math.min(...live.map(x => Number(x.at || 0)));
-  if (now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 화면 표시 기록 없음' };
+  const peek = live.reduce((a, x) => a + Number(x.peek || 0), 0);
+  if (now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 화면 표시 기록 없음 — 기기가 원고를 가져간 횟수 ' + peek + '번(' + (peek ? '알림은 받았고 화면 표시 단계에서 멈춤' : '기기가 알림을 받지 못했거나 아직 열지 않음') + ')' };
   return { ok: true, why: '오늘 원고 ' + om.id + ' 접수됨, 표시 대기(30분 안)' };
 }
 module.exports = { plan };
