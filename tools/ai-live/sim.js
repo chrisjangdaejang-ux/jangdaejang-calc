@@ -77,8 +77,8 @@ async function userTurn(key, P, hist, k, total, fetchF) {
   const tr = hist.slice(-10).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 700)).join('\n');
   const stage = k === 0 ? '대화를 시작해. 페르소나의 첫 고민을 자연스럽게 물어봐(인사·앞 문장을 붙여도 됨).' : k >= total - 1 ? '이번이 마지막 말이야. 정리를 부탁하거나 고마움·아쉬움을 표현해.' : `지금 ${k + 1}/${total}턴째야.`;
   /* 내가(사용자 역할) 앞서 말한 것 전부 — 최근 10줄만 보여 줘서 '대출 6억은 말한 적 없어요'(S096 — 8턴에 직접 말함)처럼 자기 말을 잊고 비서를 탓하던 것(12/12) */
-  const mine = hist.filter(h => h.r === 'u').map(h => clip(h.t, 90)).join(' / ').slice(-1500);
-  const r = await oai(key, USER_SYS, `페르소나: ${P.name}\n사실: ${P.facts}\n말투: ${P.style}\n관심사: ${P.goals}\n\n내가 이 대화에서 이미 말한 것(전부 — 비서가 이 안의 조건을 쓰면 내가 말한 것):\n${mine || '(없음)'}\n\n지금까지 대화:\n${tr || '(없음)'}\n\n${stage}`, 160, fetchF);
+  const mine = hist.filter(h => h.r === 'u').map(h => clip(h.t, 90)).join(' / ').slice(-3200);   // 30턴 전부(12/12 2회차 S007 — 1,500자로 잘려 3턴에 직접 말한 '보증금 5억'을 '제 조건 아님'이라 함)
+  const r = await oai(key, USER_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜는 이것으로 고정(다른 날짜를 오늘이라고 말하지 마)\n페르소나: ${P.name}\n사실: ${P.facts}\n말투: ${P.style}\n관심사: ${P.goals}\n\n내가 이 대화에서 이미 말한 것(전부 — 비서가 이 안의 조건을 쓰면 내가 말한 것):\n${mine || '(없음)'}\n\n지금까지 대화:\n${tr || '(없음)'}\n\n${stage}`, 160, fetchF);
   const j = jsonOf(r.text) || {};
   return { say: clip(j.say || '', 120), act: clip(j.act || '', 10), expect: clip(j.expect || '', 120), won: r.won, why: r.why || (j.say ? '' : 'parse') };
 }
@@ -99,13 +99,13 @@ function refsOf(s) { return REFS.filter(([re]) => re.test(s)).map(([, t]) => t).
 async function judgeTurn(key, P, hist, q, ans, expect, fetchF) {
   const tr = hist.slice(-6).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 400)).join('\n');
   /* 사용자가 앞서 말한 것 전부(12/12 — 앞 대화를 6줄만 보여 줘서 몇 턴 전에 사용자가 말한 '연소득 1억'(S083)·'보증금 5억'(S089)을 '대화에 없던 정보'로 감점하던 채점 오판) */
-  const saidAll = hist.filter(h => h.r === 'u').map((h, i) => `${i + 1}) ${clip(h.t, 110)}`).join('\n').slice(-2400);
+  const saidAll = hist.filter(h => h.r === 'u').map((h, i) => `${i + 1}) ${clip(h.t, 110)}`).join('\n').slice(-4200);   // 30턴 전부(12/12 2회차 S007 — 2,400자로 잘려 3턴의 '보증금 5억'을 지어낸 기억으로 감점)
   const ref = refsOf(hist.filter(h => h.r === 'u').map(h => h.t).join(' ') + ' ' + q);
   /* 도구 결과는 기준일·근거 줄을 앞에(500자 자름 때문에 뒤쪽 asOf 가 잘려 '도구에 없는 기준일'로 감점되던 것 — 12/11 sim 48696173647 사실 틀림 82건 중 23건이 기준일·날짜) */
   const head = r0 => { let o = null; try { o = JSON.parse(r0); } catch (e) { return clip(r0, 600); } if (!o || typeof o !== 'object') return clip(r0, 600);
     return clip([o.asOf ? '기준일: ' + o.asOf : '', Array.isArray(o.basis) && o.basis.length ? '근거: ' + o.basis.join(' / ') : '', Array.isArray(o.assume) && o.assume.length ? '가정: ' + o.assume.join(' / ') : '', JSON.stringify(Object.assign({}, o, { asOf: undefined, basis: undefined, assume: undefined, src: undefined }))].filter(Boolean).join(' · '), 700); };
   const facts = (ans.res || []).map(x => `${x.tool}: ${head(x.r)}`).join('\n').slice(0, 2800);
-  const r = await oai(key, JUDGE_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜를 '기준일'로 쓰는 것은 미래 날짜가 아님\n페르소나: ${P.name} — ${P.facts}\n사용자가 이 대화에서 앞서 말한 것(전부):\n${saidAll || '(없음 — 첫 턴)'}\n${ref ? '\n참고(법령 기준):\n' + ref + '\n' : ''}\n최근 대화:\n${tr || '(첫 턴)'}\n\n이번 사용자 말: ${q}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 160, fetchF);
+  const r = await oai(key, JUDGE_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜나 그보다 앞선 날짜(예: 세법 기준일 2026-11-21)를 '기준일'로 쓰는 것은 정상(미래 아님) · 원 단위 금액(예: 300,006,000원 = 3억 6천 원)은 그대로 맞음\n페르소나: ${P.name} — ${P.facts}\n사용자가 이 대화에서 앞서 말한 것(전부):\n${saidAll || '(없음 — 첫 턴)'}\n${ref ? '\n참고(법령 기준):\n' + ref + '\n' : ''}\n최근 대화:\n${tr || '(첫 턴)'}\n\n이번 사용자 말: ${q}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 160, fetchF);
   const j = jsonOf(r.text);
   if (!j) return { won: r.won, ok: null, why: 'judge:' + (r.why || 'parse') };
   const sc = k => Math.max(0, Math.min(2, Math.round(+j[k] || 0)));
@@ -126,6 +126,9 @@ function manRe(man) {
 function oracleChecks(q) {
   const t = String(q || ''), M = GC.moneys ? GC.moneys(t) : [];
   if (M.length !== 1) return [];
+  /* 그 금액이 집값일 때만(12/12 1회차 오판: '현금 4억으로 단독주택 사면 취득세'·'친구 조건이면 6,600만원쯤 맞나요'(세액)를 집값으로 다시 계산) */
+  const at = M[0].i != null ? M[0].i : t.indexOf(M[0].s), pre = t.slice(Math.max(0, at - 10), at), post = t.slice(at + String(M[0].s || '').length, at + String(M[0].s || '').length + 8);
+  if (/(현금|가진|대출|연봉|소득|보증금|전세|월세|비상금|자금|예산|모은|세금|취득세|세액|중개보수|복비|수수료)\s*(?:은|는|이|가|을|를|으로|로)?\s*(?:약\s*)?$/.test(pre) || /^\s*(?:원)?\s*(?:쯤|정도)?\s*(?:맞|이\s*맞|나와|나오|내)/.test(post)) return [];
   const p = M[0].v;
   if (/취득세/.test(t) && /(아파트|집|주택)/.test(t) && !/(다주택|2주택|두\s*채|세\s*채|3주택|오피스텔|상가|토지|생애|신혼|조정)/.test(t) && p >= 5000 && p <= 500000) {
     const o = T.acqTax({ price: p * 10000, houses: 1 }), f = T.acqTax({ price: p * 10000, houses: 1, first: true });   // 앞 대화에서 무주택이면 생애최초 감면도 정답
