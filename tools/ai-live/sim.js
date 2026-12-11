@@ -81,6 +81,7 @@ async function userTurn(key, P, hist, k, total, fetchF) {
   return { say: clip(j.say || '', 120), act: clip(j.act || '', 10), expect: clip(j.expect || '', 120), won: r.won, why: r.why || (j.say ? '' : 'parse') };
 }
 
+const TODAY = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const JUDGE_SYS = `너는 부동산 상담 품질 채점자야. 한국 부동산 앱 '집예보' AI 비서의 '이번 답'을 기준표로 엄격하게 채점해.
 기준(각 0~2점): intent(질문 의도에 맞게 답했나 — 엉뚱한 되묻기·딴 주제는 0), context(앞 대화의 조건·대상·정정을 이어 받았나 — 이미 말한 조건을 다시 물으면 0, 첫 턴이면 2),
 natural(대화가 자연스럽고 읽기 쉬운가 — 문장이 끊기거나 '다만'으로 시작하거나 같은 말 반복이면 0~1), expert(부동산 전문가답게 정확하고 쓸모 있는가 — 막연하면 1, 틀리면 0).
@@ -88,8 +89,11 @@ wrong: 답에 사실과 다르거나 도구 결과와 모순되는 숫자·제�
 출력은 JSON 한 줄만: {"intent":0-2,"context":0-2,"natural":0-2,"expert":0-2,"wrong":false,"push":false,"why":"감점 이유 한 줄(없으면 빈 문자열)"}`;
 async function judgeTurn(key, P, hist, q, ans, expect, fetchF) {
   const tr = hist.slice(-6).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 400)).join('\n');
-  const facts = (ans.res || []).map(x => `${x.tool}: ${clip(x.r, 500)}`).join('\n').slice(0, 2000);
-  const r = await oai(key, JUDGE_SYS, `페르소나: ${P.name} — ${P.facts}\n앞 대화:\n${tr || '(첫 턴)'}\n\n이번 사용자 말: ${q}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 160, fetchF);
+  /* 도구 결과는 기준일·근거 줄을 앞에(500자 자름 때문에 뒤쪽 asOf 가 잘려 '도구에 없는 기준일'로 감점되던 것 — 12/11 sim 48696173647 사실 틀림 82건 중 23건이 기준일·날짜) */
+  const head = r0 => { let o = null; try { o = JSON.parse(r0); } catch (e) { return clip(r0, 600); } if (!o || typeof o !== 'object') return clip(r0, 600);
+    return clip([o.asOf ? '기준일: ' + o.asOf : '', Array.isArray(o.basis) && o.basis.length ? '근거: ' + o.basis.join(' / ') : '', Array.isArray(o.assume) && o.assume.length ? '가정: ' + o.assume.join(' / ') : '', JSON.stringify(Object.assign({}, o, { asOf: undefined, basis: undefined, assume: undefined, src: undefined }))].filter(Boolean).join(' · '), 700); };
+  const facts = (ans.res || []).map(x => `${x.tool}: ${head(x.r)}`).join('\n').slice(0, 2800);
+  const r = await oai(key, JUDGE_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜를 '기준일'로 쓰는 것은 미래 날짜가 아님\n페르소나: ${P.name} — ${P.facts}\n앞 대화:\n${tr || '(첫 턴)'}\n\n이번 사용자 말: ${q}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 160, fetchF);
   const j = jsonOf(r.text);
   if (!j) return { won: r.won, ok: null, why: 'judge:' + (r.why || 'parse') };
   const sc = k => Math.max(0, Math.min(2, Math.round(+j[k] || 0)));
