@@ -189,9 +189,20 @@
   }
 
   /* ---------- 다음 할 일 ---------- */
+  /* 등기부에서 꼭 볼 다섯 가지(갑구 = 소유권, 을구 = 소유권 밖의 권리) — 화면 '다음 할 일'·내 비서 전세 안전 답이 같은 글을 씀 */
+  const REG_CK = [
+    '갑구 소유자 이름이 계약서의 집주인(임대인)과 같은지',
+    '갑구에 압류·가압류·가처분·경매개시결정이 없는지',
+    '갑구에 신탁 등기가 있으면 집주인이 아니라 신탁회사 동의가 필요한지',
+    '을구 근저당 채권최고액을 모두 더한 금액(+ 내 보증금)이 집값의 몇 %인지',
+    '계약 전에 떼어 본 등기부와 잔금 날 다시 뗀 등기부가 같은지'
+  ];
   function todoOf(x) {
     const t = [
       { id: 'reg', t: '등기부등본 떼어 보기 — 계약 전·잔금 직전 두 번', s: '을구의 근저당(채권최고액)·압류·가압류, 갑구의 집주인 이름을 계약서와 맞춰 봐요.', href: 'https://www.iros.go.kr/', ext: 1, ln: '대법원 인터넷등기소' },
+      /* 등기부 체크리스트·위반건축물 확인(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검' — 무엇을 어디서 확인하는지 안내만, 판정·권유 없음) */
+      { id: 'regck', t: '등기부에서 꼭 볼 다섯 가지', s: REG_CK.map((c, i) => `${i + 1}) ${c}`).join(' '), href: 'jeonse/guard/what/', ln: '등기 변동 뜻 풀이' },
+      { id: 'bld', t: '위반건축물인지 건축물대장으로 확인', s: '건축물대장 첫 장 위쪽에 \'위반건축물\' 표시가 있으면 허가 없이 늘리거나 고친 부분이 있다는 뜻이에요. 전세보증 가입이 거절될 수 있으니 계약 전에 확인해요. 상가 용도(근린생활시설)를 집으로 쓰는지도 대장의 \'용도\' 칸에서 봐요. 세움터에서 무료로 열람하거나 정부24에서 발급받을 수 있어요.', href: 'https://www.eais.go.kr/', ext: 1, ln: '세움터 건축물대장 열람', alt: { n: '정부24 건축물대장 발급', u: 'https://www.gov.kr/' } },
       { id: 'tax', t: '집주인 세금 체납 확인', s: '집주인 동의를 받아 국세·지방세 납세증명서를 확인해요(계약 뒤에는 세입자 혼자 열람 신청도 돼요).', href: 'https://www.hometax.go.kr/', ext: 1, ln: '홈택스', alt: { n: '위택스', u: 'https://www.wetax.go.kr/' } },
       { id: 'move', t: '잔금 날 전입신고 + 확정일자', s: '전입신고 다음 날 0시부터 대항력이 생겨요. 임대차 신고를 하면 확정일자가 함께 붙어요.', href: 'https://www.gov.kr/', ext: 1, ln: '정부24', alt: { n: '임대차 신고', u: 'https://rtms.molit.go.kr/' } },
       { id: 'hug', t: '전세보증금 반환보증 알아보기', s: '보증 기관이 대신 돌려주는 보증이에요. 가입 신청·위험 정보는 HUG 공식 앱·누리집에서 해요.', href: 'https://www.khug.or.kr/jeonse/index_jeonse.jsp', ext: 1, ln: 'HUG 안심전세포털', alt: { n: '안심전세 앱', u: 'https://apps.apple.com/kr/app/id1633013098' } }
@@ -202,9 +213,21 @@
     t.push({ id: 'what', t: '알림이 오면 이렇게 하세요(무료)', s: '변동 종류별 위험 정도와 다음 할 일을 쉬운 말로 정리했어요.', href: 'jeonse/guard/what/', ln: '해석 보기' });
     t.push({ id: 'regalert', t: '인터넷등기소 등기 변동 알림(수수료 있음)', s: '대법원 인터넷등기소에서도 수수료를 내고 변동 알림을 신청할 수 있어요. 신청 순서를 단계별로 정리했어요.', href: 'jeonse/guard/#free', ln: '신청 방법 보기' });
     t.push({ id: 'ck', t: '계약 전 체크리스트 끝까지 보기', s: '집 찾기부터 입주까지 단계별로 정리했어요.', href: 'jeonse/checklist/' + (x.kind && x.kind !== 'a' ? '?k=' + x.kind : ''), ln: '체크리스트' });
-    t.push({ id: 'alert', t: '만기 알림 켜기', s: '만기 6·4·2개월 전에 알려 드려요.', href: 'mine/calendar/#ta', ln: '만기 알림' });
+    t.push({ id: 'alert', t: '만기 알림 켜기', s: '내 부동산 달력에 계약 만기일을 넣으면 만기 6개월 전(갱신 요구 기간 시작)·3개월 전(갱신·이사 결정)·2개월 전(갱신 요구 마감)에 챙겨 드려요.', href: 'mine/calendar/#ta', ln: '만기 알림' });
     t.push({ id: 'switch', t: '같은 보증금으로 더 나은 집 찾아보기', s: '만기 때 옮길 곳을 미리 비교해요.', href: 'switch/rent/', ln: '이사 갈 집 구하기' });
     return t;
+  }
+
+  /* ---------- 우리 지역 전세보증 사고 통계(참고 — 신호등 판정에는 넣지 않음) ----------
+     r = region-stats-core query({ topic: 'jacc', code, name }) 결과. 사고가 있었다고 그 동네 전세가 모두 위험하다는 뜻은 아니라는 말을 꼭 붙임.
+     자료가 없거나 모양이 다르면 null(화면은 칸을 그리지 않음 — 지어내지 않음) */
+  function accBox(r) {
+    const v = r && r.ok && r.value, nums = v && Array.isArray(v.nums) ? v.nums.filter(n => n && n.k && n.v) : [];
+    if (!v || v.topic !== 'jacc' || !nums.length || !v.say) return null;
+    const s0 = (r.src || [])[0] || {};
+    return { t: `우리 지역 전세보증 사고 (${v.area || ''})`.replace(' ()', ''), nums: nums.slice(0, 3), say: String(v.say), asOf: r.asOf || '',
+      src: s0.url && /^https:/.test(s0.url) ? { t: s0.t || '주택도시보증공사', href: s0.url } : null,
+      note: '보증에 가입한 계약만 센 숫자라 참고용이에요. 내 계약의 위험은 위 신호등과 등기부로 확인해 주세요.' };
   }
 
   /* ---------- 한 장 리포트 ---------- */
@@ -261,7 +284,7 @@
     return { dep: num(o.dep), sen: o.sen == null ? null : num(o.sen), pub: num(o.pub), kb: num(o.kb) };
   }
 
-  const API = { LV, SS_KEY, FROM_HT, HT_OF, KIND_NM, won, ym, metroOf, pickBand, saleOf, bandsOf, dongRange, itemJr, itemHug, itemKk, itemTrend, itemRange, todoOf, build, fromGuide, sameOf, hand, take };
+  const API = { LV, SS_KEY, FROM_HT, HT_OF, KIND_NM, won, ym, metroOf, pickBand, saleOf, bandsOf, dongRange, itemJr, itemHug, itemKk, itemTrend, itemRange, todoOf, REG_CK, accBox, build, fromGuide, sameOf, hand, take };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_JSAFE = API;
 })(typeof window !== 'undefined' ? window : this);
