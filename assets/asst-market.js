@@ -415,7 +415,7 @@
     const end=new Date(today+'T00:00:00Z'), start=new Date(+end);start.setUTCFullYear(start.getUTCFullYear()-1);start.setUTCDate(start.getUTCDate()+1);
     let P=periodOf(t,today)||{from:start.toISOString().slice(0,10),to:today};
     const from=+P.from.replace(/-/g,''),to=+P.to.replace(/-/g,'');
-    const want=/(?:가장|제일)\s*(?:싼|낮은)|최저|가격\s*낮은|싼\s*(?:아파트|단지)/.test(t)?1:-1;
+    const want=/(?:가장|제일)\s*(?:싼|낮은)|최저|가격\s*낮은|(?:^|\s)싼\s*(?:아파트|단지)/.test(t)?1:-1;
     const area=bandOf(t);const explicitArea=/(?:\d+\s*(?:㎡|m2|제곱|평|타입)|국평|국민\s*평형)/.test(t);
     if(explicitArea&&!area)return no('면적 기준을 확인해 주세요','전용면적을 숫자로 알려 주세요.');
     const count=/(?:상위|하위|TOP|top)\s*(\d+)|([0-9]+)\s*(?:곳|개|위까지)/.exec(t), n=Math.max(1,Math.min(10,count?+(count[1]||count[2]):5));
