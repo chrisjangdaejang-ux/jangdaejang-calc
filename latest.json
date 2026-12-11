@@ -1,39 +1,39 @@
 {
  "meta": {
-  "at": "2026-12-12 08:27 KST",
-  "run": "Actions 48897819439",
-  "ref": "main",
+  "at": "2026-12-12 08:32 KST",
+  "run": "Actions 48898588093",
+  "ref": "diag/ai-fail-tools",
   "set": "assistant/llm-sample.json",
   "ep": "config",
   "par": 1,
   "server": "v110",
   "warm": {
    "cold": [
-    2721,
-    2798,
-    3093
+    2203,
+    4265,
+    2452
    ],
    "warm": [
-    1916,
-    2406,
-    3098
+    1696,
+    3646,
+    2729
    ],
    "ping": [
-    2619,
-    3299,
-    2279
+    2802,
+    2174,
+    1930
    ],
-   "coldMed": 2798,
-   "warmMed": 2406,
-   "pingMed": 2619,
-   "gain": 392
+   "coldMed": 2452,
+   "warmMed": 2729,
+   "pingMed": 2174,
+   "gain": -277
   },
   "wkState": [
    {
     "ep": "gas",
     "n": {
      "wk": 0,
-     "gas": 23,
+     "gas": 17,
      "fb": 0
     },
     "last": "",
@@ -62,7 +62,7 @@
   }
  },
  "sum": {
-  "n": 18,
+  "n": 12,
   "ok": 0,
   "live": 0,
   "rate": 0,
@@ -71,13 +71,12 @@
   "p50": 0,
   "p95": 0,
   "cats": {
-   "live": 18,
-   "empty": 18,
-   "intent": 15,
+   "live": 12,
+   "empty": 12,
+   "intent": 10,
    "ctx": 6,
    "num": 1,
-   "reask": 5,
-   "check": 1
+   "reask": 4
   },
   "dom": {
    "청약": {
@@ -89,14 +88,6 @@
     "ok": 0
    },
    "갈아타기": {
-    "n": 3,
-    "ok": 0
-   },
-   "다주택": {
-    "n": 3,
-    "ok": 0
-   },
-   "전세": {
     "n": 3,
     "ok": 0
    }
@@ -112,7 +103,7 @@
   "first50": null,
   "first95": null,
   "via": {
-   "none": 18
+   "none": 12
   },
   "viaRounds": {},
   "wkWhy": {},
@@ -144,7 +135,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 4389,
+   "ms": 4908,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -152,7 +143,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 4389,
+   "first": 4908,
    "preCard": "",
    "lat": null
   },
@@ -181,7 +172,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3314,
+   "ms": 3571,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -189,7 +180,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 7,
+   "first": 6,
    "preCard": "디에이치 반포124 분양가 약 33억 원에 현금 20억 원이면 약 13억 원이 모자라요",
    "lat": null
   },
@@ -218,7 +209,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 7723,
+   "ms": 4005,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -226,7 +217,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 7723,
+   "first": 4005,
    "preCard": "",
    "lat": null
   },
@@ -253,7 +244,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3766,
+   "ms": 5858,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -261,7 +252,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 3,
+   "first": 2,
    "preCard": "특별공급은 가점이 아니라 자격으로 뽑아요 — 신혼부부는 혼인 7년 이내 무주택이면 넣을 수 있어요",
    "lat": null
   },
@@ -292,7 +283,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3286,
+   "ms": 3913,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -300,7 +291,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 1,
+   "first": 2,
    "preCard": "특별공급은 가점이 아니라 자격으로 뽑아요 — 신혼부부는 혼인 7년 이내 무주택이면 넣을 수 있어요",
    "lat": null
   },
@@ -327,7 +318,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3227,
+   "ms": 8073,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -364,7 +355,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3633,
+   "ms": 4006,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -372,7 +363,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 3633,
+   "first": 4006,
    "preCard": "",
    "lat": null
   },
@@ -399,7 +390,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 5725,
+   "ms": 3492,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -407,7 +398,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 5725,
+   "first": 3492,
    "preCard": "",
    "lat": null
   },
@@ -434,7 +425,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 4076,
+   "ms": 4158,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -442,7 +433,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 6,
+   "first": 7,
    "preCard": "3억 원을 연 4%로 빌리면 이자만 한 달 약 100만 원이에요",
    "lat": null
   },
@@ -508,7 +499,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 5662,
+   "ms": 3765,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -516,7 +507,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 5662,
+   "first": 3765,
    "preCard": "",
    "lat": null
   },
@@ -545,7 +536,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 2924,
+   "ms": 3735,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -555,218 +546,6 @@
    "pre": 0,
    "first": 2,
    "preCard": "갈아탈 때 세금은 두 가지예요 — 파는 집 양도세와 사는 집 취득세",
-   "lat": null
-  },
-  {
-   "sid": "J05",
-   "i": 0,
-   "domain": "다주택",
-   "q": "두 채 중 뭐부터 팔아?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3086,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 3,
-   "preCard": "조정대상지역 집을 다주택 상태에서 팔면 양도세가 무거워져요 — 파는 순서가 세금을 바꿔요",
-   "lat": null
-  },
-  {
-   "sid": "J05",
-   "i": 1,
-   "domain": "다주택",
-   "q": "한 채는 임대 중",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "개인 조건 재사용 실패"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "reask"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 5326,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 5326,
-   "preCard": "",
-   "lat": null
-  },
-  {
-   "sid": "J05",
-   "i": 2,
-   "domain": "다주택",
-   "q": "순서 바꾸면 세금 차이?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 5967,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 5967,
-   "preCard": "",
-   "lat": null
-  },
-  {
-   "sid": "J06",
-   "i": 0,
-   "domain": "전세",
-   "q": "이 빌라 전세 안전해?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3332,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 3,
-   "preCard": "돌려받을 수 있는지는 집값과 빚을 함께 봐야 해요",
-   "lat": null
-  },
-  {
-   "sid": "J06",
-   "i": 1,
-   "domain": "전세",
-   "q": "등기부는 아직 없어",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 5530,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 3,
-   "preCard": "돌려받을 수 있는지는 집값과 빚을 함께 봐야 해요",
-   "lat": null
-  },
-  {
-   "sid": "J06",
-   "i": 2,
-   "domain": "전세",
-   "q": "보증보험 되면 괜찮아?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인",
-    "과장"
-   ],
-   "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent",
-    "check"
-   ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3539,
-   "won": 0,
-   "model": "",
-   "fixed": 0,
-   "dropped": 0,
-   "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 2,
-   "preCard": "전세보증보험(HUG 전세보증금반환보증) 가입 기준",
    "lat": null
   }
  ]
