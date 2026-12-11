@@ -51,7 +51,7 @@ ok(world({ hello: 1, me: 0, me0: 0, typed: '잠실' }).typing() === true && worl
 
 /* ---------- 2. 여는 순서(firstView)·처음 열 때만 ---------- */
 const fv = h.slice(h.indexOf('  function firstView(hid) {'), h.indexOf('  /* ---------- 하나의 대화창'));
-const runFirst = (hid, opt={}) => { const calls=[]; const f=new Function('updateTodayTalk','entryInteracted','typing','pushEntry','bottom','anchorEl','jump','ME0','document','NEWB','window','goMsg',fv+'\\nreturn firstView;')(()=>{},!!opt.interacted,()=>!!opt.typing,()=>!!opt.push,()=>calls.push('bottom'),()=>({id:'today'}),()=>calls.push('today'),0,{querySelectorAll:()=>[],querySelector:()=>null},false,{},()=>calls.push('old')); f(hid);return calls.join(','); };
+const runFirst = (hid, opt={}) => { const calls=[]; const f=new Function('updateTodayTalk','entryInteracted','typing','pushEntry','bottom','anchorEl','jump','ME0','document','NEWB','window','goMsg',fv+'\nreturn firstView;')(()=>{},!!opt.interacted,()=>!!opt.typing,()=>!!opt.push,()=>calls.push('bottom'),()=>({id:'today'}),()=>calls.push('today'),0,{querySelectorAll:()=>[],querySelector:()=>null},false,{},()=>calls.push('old')); f(hid);return calls.join(','); };
 ok(runFirst('p:latest')==='bottom' && runFirst('',{push:true})==='bottom' && runFirst('p:latest',{typing:true})==='' && runFirst('',{interacted:true})==='' && runFirst('')==='today', '알림 진입은 최신 하단, 입력·수동 읽기 보호, 일반 진입 기준 유지');
 /* 화면을 톡 건드린 것만으로 '움직였다'가 되지 않음(자료 받는 동안 탭 → 12/5 옛 대화에 머물던 문제) */
 const ev = /\[([^\]]+)\]\.forEach\(function \(ev\) \{\s*window\.addEventListener\(ev, function \(\) \{ entryInteracted = true; \}/.exec(h);
