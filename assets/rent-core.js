@@ -66,6 +66,15 @@
     const price = pub * HUG.pub, cap = price * HUG.ratio - senior;
     return { price: Math.round(price), cap: Math.round(cap), seniorOver: senior > price * HUG.senior };
   }
+  /** 법정 전환율 상한(보증금 → 월세로 바꿀 때, 계약 중·갱신 때) — 주택: 주택임대차보호법 시행령 제9조(연 10%와 한국은행 기준금리 + 2%p 중 낮은 비율),
+      상가: 상가건물 임대차보호법 시행령 제5조(연 12%와 기준금리 × 4.5배 중 낮은 비율). kind 'comm'|'building' 이면 상가, 그 밖(아파트·빌라·오피스텔 주거용·단독)은 주택.
+      baseRate: 한국은행 기준금리(%) → { cap(%), rule, law } */
+  function convCap(kind, baseRate) {
+    const b = +baseRate || 0, comm = kind === 'comm' || kind === 'building';
+    const cap = comm ? Math.min(12, Math.round(b * 4.5 * 1e4) / 1e4) : Math.min(10, Math.round((b + 2) * 1e4) / 1e4);
+    return { cap, comm, rule: comm ? `연 12%와 기준금리(${b}%) × 4.5배 중 낮은 쪽` : `연 10%와 기준금리(${b}%) + 2%p 중 낮은 쪽`,
+      law: comm ? '상가건물 임대차보호법 제12조·시행령 제5조' : '주택임대차보호법 제7조의2·시행령 제9조' };
+  }
   /** 전월세 전환율 (월세×12)/(전세 − 월세 보증금). 계산 안 되면 null */
   function convRate(jeon, wDep, wRent) {
     jeon = +jeon || 0; wDep = +wDep || 0; wRent = +wRent || 0;
@@ -210,7 +219,7 @@
     return i0 < 0 ? null : { months: months.slice(i0, i1 + 1), a: a.slice(i0, i1 + 1) };
   }
 
-  const API = { KINDS, kindOf, HUG, arr, monthsFrom, series, seriesFull, histRow, latest, change, risk, hugCap, convRate, compare, deals, summary, guSeries,
+  const API = { KINDS, kindOf, HUG, arr, monthsFrom, series, seriesFull, histRow, latest, change, risk, hugCap, convCap, convRate, compare, deals, summary, guSeries,
     groupBld, searchBld, bldName, ymKo, NEAR, VJ_WHY, vjWin, vjBasis, vjMiss, vjLevel, vjNote, vjPick, vjDong, bandChip, bandTop, bandTag };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_RENT = API;
