@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v113 변경 요약 한 줄(대표 2026-12-12 08:14~08:25 '모든 사용자 외부 AI·복잡한 체크 없애기', 처리방침 calc #62 12/12 시행 뒤): 일반 방문자 실제 AI 기본 켜짐(스크립트 속성 LLM_PUBLIC='0' 일 때만 끔) + 일반 방문자 월 상한 LLM_PUB_CAP_KRW 기본 5만 원 — 70·80·90% 대표 알림, 100% 에서만 멈춤. 되돌리기: 속성 LLM_PUBLIC=0 또는 v112.
  * v112 변경 요약 한 줄(engine #313 AI 비서 집중 개선 12/12 실제 AI 시험 48882063348·48882089371): 대표 등록 기기(시험 알림 기기 PUSH_TEST_DEVICE_ID)는 시험 코드 없이 실제 AI(대표 몫·같은 예산) + 내 비서 지시문 LLM_SYS 규칙 30~32 추가 — ㉚ 사용자가 준 숫자로 하는 계산(부족액·수익률·평↔㎡·월세 전환·기간)은 calc_card 에 식으로 넣고 '확인하지 못했어요'로 미루지 않기 ㉛ '기억하고 있어요' 되풀이 금지 ㉜ 구 전체 집계를 동 숫자처럼 쓰지 않기·없는 거래 예시 금지. 비용·모델·도구·개인정보 변화 없음(지시문만). 되돌리기: v111.
  * v111 변경 요약 한 줄(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검'): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글) 전월세 만기 3개월 전 알림을 '갱신·이사 결정 + 갱신 요구 마감일 + 보증금 돌려받을 날 + 보증보험 확인'으로 넓힘(사용자가 등록한 계약만, 주소·금액 안 씀). 비용·도구 수·권한 변화 없음. 되돌리기: v110.
  * v110 변경 요약 한 줄(대표 2026-12-12 07:04 '개별공시지가·개별주택가격·토지특성·토지이용계획은 상담에 꼭 필요' · 07:08 '자동으로 전국'): 새 조회 action=landAddr(주소 → 카카오/브이월드 주소 검색으로 필지 고유번호 → 토지특성·개별공시지가·개별주택가격(새 house)·토지이용계획을 연도별로 정리, 내 비서 도구 parcel_info) · landProbe(배포 확인 — 건수만) · parcelBulk(GitHub Actions 대량 수집 중계, BRIEF_PULL_TOKEN). 주소·지번·PNU 저장·기록 없음(캐시 키 PNU 6시간만). 새 유료 API·새 스크립트 속성 없음. 되돌리기: v109.
@@ -14405,8 +14406,9 @@ const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1,
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
    시험 코드 기기(대표)는 지금처럼 총액 100%·기기 하루 LLM_DEV_DAY 까지 */
-const LLM_PUB_SHARE = 1, LLM_PUB_DEV_DAY0 = 100, LLM_PUB_DAY_N0 = 5000;   // v98 대표 10:44 정정: 80%·90%는 알림 메일만(계속 실제 AI), 100%(승인 상한)에서만 기본 답. 호출 상한은 남용 방지용으로 넉넉히
-function llmPublic(P) { try { return (P || PropertiesService.getScriptProperties()).getProperty('LLM_PUBLIC') === '1'; } catch (e) { return false; } }
+const LLM_PUB_SHARE = 1, LLM_PUB_DEV_DAY0 = 100, LLM_PUB_DAY_N0 = 5000, LLM_PUB_CAP0 = 50000;   // v113 일반 방문자 월 상한 5만 원(대표 12/12 08:14)   // v98 대표 10:44 정정: 80%·90%는 알림 메일만(계속 실제 AI), 100%(승인 상한)에서만 기본 답. 호출 상한은 남용 방지용으로 넉넉히
+/* v113 대표 12/12 08:14~08:22 '모든 사용자 외부 AI'(처리방침 calc #62 12/12 시행 뒤): 기본 켜짐 — 스크립트 속성 LLM_PUBLIC='0' 일 때만 끔(장애·비상) */
+function llmPublic(P) { try { return (P || PropertiesService.getScriptProperties()).getProperty('LLM_PUBLIC') !== '0'; } catch (e) { return false; } }
 
 /* 시스템 지시문(서버에만 보관 — 화면·저장소 공개 파일에 두지 않음) */
 const LLM_SYS = [
@@ -14469,7 +14471,7 @@ function llmProps() {
   const P = PropertiesService.getScriptProperties(), num = (k, d) => { const v = Number(P.getProperty(k)); return v > 0 ? v : d; };
   return { P, key: String(P.getProperty('OPENAI_API_KEY') || '').trim(), code: String(P.getProperty('LLM_TEST_CODE') || '').trim(),
     budget: num('LLM_BUDGET_KRW', LLM_BUDGET0), day: num('LLM_DAY_KRW', LLM_DAY0), devDay: num('LLM_DEV_DAY', LLM_DEV_DAY0), fx: num('LLM_USD_KRW', LLM_FX0),
-    pub: LLM_OPEN || llmPublic(P), pubDevDay: num('LLM_PUB_DEV_DAY', LLM_PUB_DEV_DAY0), pubDayN: num('LLM_PUB_DAY_N', LLM_PUB_DAY_N0),
+    pub: LLM_OPEN || llmPublic(P), pubCap: num('LLM_PUB_CAP_KRW', LLM_PUB_CAP0), pubDevDay: num('LLM_PUB_DEV_DAY', LLM_PUB_DEV_DAY0), pubDayN: num('LLM_PUB_DAY_N', LLM_PUB_DAY_N0),
     /* v101 두 AI 시험 토큰·지인 베타(링크) */
     tt: String(P.getProperty('AI_TEST_TOKEN') || '').trim(), testDay: num('AI_TEST_DAY_KRW', AI_TEST_DAY0), testDevDay: num('AI_TEST_DEV_DAY', AI_TEST_DEV_DAY0),
     beta: P.getProperty('BETA_OPEN') === '1', btok: String(P.getProperty('BETA_LINK_TOKEN') || '').trim(), betaCap: num('BETA_HARD_CAP_KRW', BETA_CAP0),
@@ -14581,6 +14583,10 @@ function llmReserve(A, devKey, tier, est, pub, who) {
     const stop = (why, sub, lines, once) => { u.stop++; u.day.stop++; llmMail(u, 'llm-' + why + (typeof once === 'string' ? ':' + once : ''), sub, lines, once); llmSave(A.P, u); return { stop: why }; };
     if (pub) {   // v98 일반 방문자 한도(기존 승인 예산 안 — 자동 충전 없음)
       if (u.won + est > A.budget * LLM_PUB_SHARE) return stop('pubcap', `내 비서 AI 예산(${A.budget.toLocaleString()}원)에 닿아 일반 방문자는 기본 답으로 바꿨어요`, llmBudgetLines(u, A), 'pubcap:' + A.budget);
+      /* v113 일반 방문자 월 상한(대표 12/12 08:14 — 5만 원, 스크립트 속성 LLM_PUB_CAP_KRW): 70·80·90% 에서 대표에게 미리 알림(올릴 시간), 100% 에서만 멈춤(화면은 짧은 안내) */
+      const pubMon = aiWhoWon((u.mon && u.mon.who) || {}, 'pub'), pct = A.pubCap > 0 ? (pubMon + est) / A.pubCap : 0, mk = (u.mon && u.mon.m) || '';
+      [0.7, 0.8, 0.9].forEach(t => { if (pct >= t) llmMail(u, 'llm-pubwarn:' + mk + ':' + t, `내 비서 일반 방문자 AI 이번 달 ${Math.round(t * 100)}% 사용(상한 ${A.pubCap.toLocaleString()}원)`, [`이번 달 일반 방문자 사용 약 ${Math.round(pubMon).toLocaleString()}원 / 상한 ${A.pubCap.toLocaleString()}원.`, '상한에 닿으면 일반 방문자 답이 멈추니, 늘리려면 스크립트 속성 LLM_PUB_CAP_KRW 를 올려 주세요(OpenAI 잔액도 함께 확인).'], true); });
+      if (A.pubCap > 0 && pubMon + est > A.pubCap) return stop('pubcap', `내 비서 일반 방문자 AI 이번 달 상한(${A.pubCap.toLocaleString()}원) 도달`, [`이번 달 일반 방문자 사용 약 ${Math.round(pubMon).toLocaleString()}원.`, '스크립트 속성 LLM_PUB_CAP_KRW 를 올리면 바로 다시 실제 AI 로 답해요.'], 'pubmon:' + mk + ':' + A.pubCap);
       if (Number(u.day.pubn || 0) >= A.pubDayN) return stop('pubday', `내 비서 실제 AI 일반 방문자 오늘 호출 상한(${A.pubDayN}회) 도달 — 내일까지 기본 답`, [`스크립트 속성 LLM_PUB_DAY_N 으로 바꿀 수 있어요.`]);
       if (Number(u.dev[devKey] || 0) >= A.pubDevDay) { u.stop++; u.day.stop++; llmSave(A.P, u); return { stop: 'dev' }; }
       u.day.pubn = Number(u.day.pubn || 0) + 1;
@@ -14748,7 +14754,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v112';
+const SERVER_VERSION = 'v113';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

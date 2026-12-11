@@ -30,13 +30,15 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
 (async () => {
   /* ---------- ① 서버: ping·시험 토큰 ---------- */
   const gs = read('tools/agent-backend.gs');
-  check('서버: SERVER_VERSION v112 · v112·v111·v110·v109·v108·v107·v106·v104·v103·v102 요약', /const SERVER_VERSION = 'v112';/.test(gs) && gs.indexOf('v112 변경 요약') > 0 && gs.indexOf('v112 변경 요약') < gs.indexOf('v111 변경 요약') && gs.indexOf('v111 변경 요약') > 0 && gs.indexOf('v111 변경 요약') < gs.indexOf('v110 변경 요약') && gs.indexOf('v110 변경 요약') > 0 && gs.indexOf('v110 변경 요약') < gs.indexOf('v109 변경 요약') && gs.indexOf('v109 변경 요약') < gs.indexOf('v108 변경 요약') && gs.indexOf('v108 변경 요약') > 0 && gs.indexOf('v108 변경 요약') < gs.indexOf('v107 변경 요약') && gs.indexOf('v107 변경 요약') > 0 && gs.indexOf('v107 변경 요약') < gs.indexOf('v106 변경 요약') && gs.indexOf('v106 변경 요약') < gs.indexOf('v104 변경 요약') && gs.indexOf('v104 변경 요약') < gs.indexOf('v103 변경 요약') && gs.indexOf('v103 변경 요약') < gs.indexOf('v102 변경 요약') && gs.indexOf('v102 변경 요약') < gs.indexOf('v101 변경 요약') && gs.indexOf('v101 변경 요약') < gs.indexOf('v100 변경 요약'));
+  check('서버: SERVER_VERSION v113 · v113·v112·v111·v110·v109·v108·v107·v106·v104·v103·v102 요약', /const SERVER_VERSION = 'v113';/.test(gs) && gs.indexOf('v113 변경 요약') > 0 && gs.indexOf('v113 변경 요약') < gs.indexOf('v112 변경 요약') && gs.indexOf('v112 변경 요약') > 0 && gs.indexOf('v112 변경 요약') < gs.indexOf('v111 변경 요약') && gs.indexOf('v111 변경 요약') > 0 && gs.indexOf('v111 변경 요약') < gs.indexOf('v110 변경 요약') && gs.indexOf('v110 변경 요약') > 0 && gs.indexOf('v110 변경 요약') < gs.indexOf('v109 변경 요약') && gs.indexOf('v109 변경 요약') < gs.indexOf('v108 변경 요약') && gs.indexOf('v108 변경 요약') > 0 && gs.indexOf('v108 변경 요약') < gs.indexOf('v107 변경 요약') && gs.indexOf('v107 변경 요약') > 0 && gs.indexOf('v107 변경 요약') < gs.indexOf('v106 변경 요약') && gs.indexOf('v106 변경 요약') < gs.indexOf('v104 변경 요약') && gs.indexOf('v104 변경 요약') < gs.indexOf('v103 변경 요약') && gs.indexOf('v103 변경 요약') < gs.indexOf('v102 변경 요약') && gs.indexOf('v102 변경 요약') < gs.indexOf('v101 변경 요약') && gs.indexOf('v101 변경 요약') < gs.indexOf('v100 변경 요약'));
   check('서버: 비밀값 기본값 없음(시험 토큰·베타 토큰은 스크립트 속성에서만)', !/AI_TEST_TOKEN\s*=\s*'[^']/.test(gs) && !/BETA_LINK_TOKEN\s*=\s*'[^']/.test(gs) && /const LLM_OPEN = false;/.test(gs));
   const dupFn = (gs.match(/^function [A-Za-z0-9_]+\(/gm) || []).filter((f, i, a) => a.indexOf(f) !== i);
   check('서버: 같은 이름 함수 없음(뒤 것이 앞 것을 덮지 않게)', !dupFn.length, dupFn);
   const S = mk('2026-12-10T10:00:00+09:00');
-  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v112' && Object.keys(JSON.parse(ping.s)).length === 2);
+  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v113' && Object.keys(JSON.parse(ping.s)).length === 2);
   S.props.OPENAI_API_KEY = 'k-not-real'; S.props.LLM_TEST_CODE = OC;
+  /* v113: 일반 공개 기본 켜짐 — 대표 코드·시험 토큰 흐름은 공개를 끈 상태(속성 LLM_PUBLIC='0')에서 확인 */
+  S.props.LLM_PUBLIC = '0';
   let r = chat(S, TT); check('시험 토큰 없으면(속성 없음) 대표 코드로 보고 거절', r.ok === false && r.why === 'code', r);
   S.props.AI_TEST_TOKEN = TT;
   r = chat(S, TT); check('시험 토큰 → 실제 AI(대표 코드와 별개)', r.ok === true && r.live === true, r);
@@ -51,7 +53,13 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
     const n0 = (JSON.parse(S.props.LLM_USE).who.owner || {}).n || 0; x = chatO(OID); check('대표 기기: 등록 기기 번호면 실제 AI(대표 몫)', x.ok === true && x.live === true && JSON.parse(S.props.LLM_USE).who.owner.n === n0 + 1, x);
     x = chatO(OID, 'wrong-code'); check('대표 기기: 틀린 코드를 함께 보내면 코드 규칙대로 거절', x.ok === false, x);
     delete S.props.PUSH_TEST_ENABLED; delete S.props.PUSH_TEST_DEVICE_ID; }
-  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v112' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 2, r);
+  /* v113 일반 공개 기본 켜짐 + 월 상한 */
+  { const S2 = mk('2026-12-10T10:00:00+09:00'); S2.props.OPENAI_API_KEY = 'k-not-real'; S2.props.LLM_TEST_CODE = OC;
+    let x = chat(S2, ''); check('일반 공개: 속성 없으면 기본 켜짐 → 코드 없이 실제 AI(who.pub)', x.ok === true && x.live === true && JSON.parse(S2.props.LLM_USE).who.pub.n === 1, x);
+    S2.props.LLM_PUBLIC = '0'; x = chat(S2, ''); check('일반 공개: 속성 LLM_PUBLIC=0 이면 끔', x.ok === false, x); delete S2.props.LLM_PUBLIC;
+    S2.props.LLM_PUB_CAP_KRW = '1'; const m0 = S2.mails.length; x = chat(S2, '', 'qqqqrrrr11112222'); check('일반 공개 월 상한 도달: 멈춤(pubcap) + 대표 알림', x.ok === false && x.why === 'pubcap' && S2.mails.length > m0, { x, mails: S2.mails.slice(m0).map(m => m.slice(0, 60)) });
+    check('일반 공개 월 상한: 70·80·90% 미리 알림 문구', S2.mails.some(m => /일반 방문자 AI 이번 달 (70|80|90)% 사용/.test(m))); }
+  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v113' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 2, r);
   check('aiUsage: 대화 글·토큰 없음', !/은마|tt x|xxxxxxxx/.test(JSON.stringify(r)));
   r = S.post({ action: 'aiUsage', code: OC }); check('aiUsage: 대표 코드로는 안 줌(시험 토큰만)', r.ok === false);
   r = S.post({ action: 'llmEval', code: TT, rep: { set: 'ai-fields-v1', sum: { n: 10, ok: 9, rate: 90 }, tools: { calc_card: 3 }, why: { '숫자 근거 없음': 1 } } });
@@ -145,7 +153,8 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('화면: 안쪽 스크립트 문법(주석이 줄 뒤 코드를 먹지 않았는지)', (ah.match(/<script>([\s\S]*?)<\/script>/g) || []).every(b => { try { new (require('vm').Script)(b.replace(/^<script>|<\/script>$/g, '')); return true; } catch (e) { console.log('   ', e.message); return false; } }));
   check('화면: referrer 보내지 않음·noindex', /<meta name="referrer" content="no-referrer">/.test(ah) && /noindex/.test(ah));
   check('화면: ?beta= 읽으면 기기에 기억하고 주소에서 바로 지움', /searchParams\.delete\('beta'\)/.test(ah) && /history\.replaceState/.test(ah) && /st\.set\('jdj_beta_tok'/.test(ah));
-  check('화면: 베타 기기 llm 은 늘 ai 동의 뒤에만', /HYBETA && !HYLIVE \? CONS\.has\(LSO, 'ai'\)/.test(ah));
+  check('화면(12/12 대표 — AI 동의 팝업 없음): 일반 공개·베타 기기 llm 은 동의 칸 없이 실제 AI, 미리 보기 기기만 기존 확인', /CONS && !HYPUB && !HYBETA && !\(CONS\.aiAllowed\(LSO, CFG\.CONSENT_UI === true, HYLIVE\)\)/.test(ah) && /\(HYPUB \|\| !\(CONS && !CONS\.aiAllowed/.test(ah));
+  check('화면: 입력창 아래 외부 AI 고지 한 줄(개인정보처리방침 링크)·운영자 도구는 ?ops=1 운영자 보기에서만', /AI 답변을 제공하며 필요한 정보는 외부 AI에서 처리될 수 있어요\./.test(ah) && /privacy\/#asstai/.test(ah) && /\$\('llmBox'\)\.hidden = !OPS;/.test(ah) && /if \(OPS\) document\.getElementById\('pv'\)/.test(ah) && /\$\('csBox'\) && OPS\)/.test(ah));
   check('화면: 베타 링크 확인(betaJoin) → 동의 화면(betaGate) → 상태 확인', /action: 'betaJoin'/.test(ah) && /CONS\.betaGate\(/.test(ah) && /id="betaGate" hidden/.test(ah));
   check('화면: 옛 링크(gone)면 기억 지움', /r\.why === 'gone'\) st\.set\('jdj_beta_tok', null\)/.test(ah));
   check('화면: 대표 [지인 베타 링크 복사]·[링크 새로 만들기]·[지인 베타 켜기]', />지인 베타 링크 복사</.test(ah) && />링크 새로 만들기</.test(ah) && /id="btOpen">지인 베타 켜기</.test(ah) && /action: 'betaLink'/.test(ah));
@@ -199,7 +208,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('자격 증명: clasp 3 다른 사용자 이름만 있어도', (DP.credsOf({ tokens: { default: undefined, work: { client_id: 'a', client_secret: 'b', refresh_token: 'c' } } }) || {}).refresh === 'c');
   check('자격 증명: clasp 2 옛 전역 파일(맨 위 refresh_token) → clasp 기본 클라이언트', (DP.credsOf({ access_token: 'x', refresh_token: 'r1', token_type: 'Bearer' }) || {}).id === '1072944905499-vm2v2i5dvn0a0d2o4ca36i1vge8cvbn0.apps.googleusercontent.com');
   check('자격 증명: refresh_token 없으면 거절', !DP.credsOf({ tokens: { default: { client_id: 'a', client_secret: 'b' } } }) && !DP.credsOf('{}'));
-  check('버전 읽기', DP.versionOf(gs) === 'v112');
+  check('버전 읽기', DP.versionOf(gs) === 'v113');
   check('배포 ID: 따로 안 넣으면 화면 웹 앱 주소에서', /^AKfyc[A-Za-z0-9_-]{20,}$/.test(DP.depFromSite(ROOT)));
   const mkF = (o) => { const calls = []; let pingV = o.ping0 || 'v100', head = [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: '코드', type: 'SERVER_JS', source: '/** ' + DP.MARK + ' v100 */' }];
     const f = async (u, opt) => { opt = opt || {}; calls.push((opt.method || 'GET') + ' ' + u.replace(/\/projects\/[^/]+/, '/projects/S'));
