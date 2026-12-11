@@ -512,7 +512,7 @@
   }
   /** 오늘 뉴스·금리·오늘 거래(assets/asst-news.js) 자료 창구 — 공개 자료만, 한 번 받은 파일은 기억 */
   function newsEnv() {
-    return { today: todayKst(), news: () => getJ('news', DATA + 'news.json'), market: () => getJ('bmkt', DATA + 'brief/market.json'), loanRates: () => getJ('lrates', DATA + 'loan_rates.json'), fssLoans: () => getJ('fssl', DATA + 'fss_loans.json') };
+    return { today: todayKst(), news: () => getJ('news', DATA + 'news.json'), market: () => getJ('bmkt', DATA + 'brief/market.json'), loanRates: () => getJ('lrates', DATA + 'loan_rates.json'), fssLoans: () => getJ('fssl', DATA + 'fss_loans.json'), wide: () => getJ('rwide', DATA + 'region/wide.json') };
   }
   /** 부동산 전문가 상담(assets/asst-plan.js — 내 집 마련 플래너·금리 유형·경계선·소문 확인·월세 vs 매수·시장 흐름, 대표 12/10 13:40) 자료 창구 — 공개 자료만 */
   function planEnv(ctx) {
@@ -531,7 +531,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=8'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=8'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -1232,6 +1232,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const aiQuestion = P => bot((P.say ? P.say + ' ' : '') + P.ask, { quick: P.quick.length ? P.quick.map(x => ['~' + x, x]) : null, why: P.why || undefined });
     let HQS = null;   // 조건으로 집 찾기 대화 상태(assets/home-query.js) — 마지막 답 줄(hqs)에도 적어 두어 다시 열어도 이어져요
     let LEADP = null;   // 이번 질문에서 뗀 앞 문장(assets/asst-lead.js split) — 답 뒤에 그 주제 한 줄(leadTail)
+    let REFIP = 0;   // 대출 갈아타기 점검(assets/asst-refi.js)이 지금 금리를 되물은 시각 — 10분 안의 다음 답(금리·금액)은 같은 점검으로 이어 계산
     /** 앞 문장 주제 한 줄: 답 카드(단지·지역) 바로 뒤에 — 집값 흐름은 공개 주간 실거래 동향(그 구 + 시·도), 금리는 금리 카드 숫자, 겹치는 뉴스 제목. 자료가 없으면 아무것도 붙이지 않음(지어내지 않음) */
     async function leadTail(n0) {
       const L = LEADP; LEADP = null; const AL = root.JDJ_ALEAD;
@@ -1476,6 +1477,26 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           const busy = MPEND || (ST && ST.id && !ST.done && ST.asked) || (HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) || (TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND));
           const LS = busy ? null : AL.split(t);
           if (LS) { stat('guide_lead', { k: LS.kind }); LEADP = LS; t = LS.core; } else t = AL.fix(t);
+        }
+      }
+      /* 대출 갈아타기 점검(대표 12/12 07:29 승인 아이디어 ③, assets/asst-refi.js, 비용 0원): 사용자가 말한 지금 금리·남은 대출금·기간 → 집예보가 받아 둔 은행 공시 금리(fss_loans)와 비교한 한 달 차이.
+         은행·상품 이름 없음, 권유 없음, 넣은 값은 이 기기 계산에만. 금리를 되물은 뒤 10분 안의 짧은 답(금리 숫자)은 같은 점검으로 이어 감 */
+      if (t && qv === undefined && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {
+        const rq = REFIP && Date.now() - REFIP < 600e3 && /\d\s*(%|퍼센트|프로)/.test(t) && t.length <= 60 ? '대출 갈아타기 ' + t : t;
+        if (/(대환|갈아\s*타|갈아\s*탈|갈아\s*탄|옮겨\s*(타|갈)|바꿔\s*(타|탈)|리파이낸싱)/.test(rq)) {
+          if (!root.JDJ_AREFI) await script('assets/asst-refi.js?v=1');
+          const AR = root.JDJ_AREFI;
+          if (AR && AR.isRefi(rq)) {
+            LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+            let RA = null; try { RA = await AR.answer(rq, newsEnv()); } catch (e) { RA = null; } LOG.pop();
+            if (RA && (RA.card || RA.ask)) {
+              stat('guide_topic', { k: 'refi' + (RA.ask ? '_ask' : '') });
+              const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
+              if (RA.ask) { REFIP = Date.now(); bot(RA.ask.t, { why: RA.ask.why, quick: RA.ask.quick }); }
+              else { REFIP = 0; bot('', { card: RA.card, links: (RA.links || []).map(abs), sid: 'topic_refi' }); if (RA.next) bot(RA.next); }
+              if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return;
+            }
+          }
         }
       }
       /* 오늘 부동산 뉴스·금리·오늘 거래(대표 12/10 실기기 P0 — '오늘 부동산 가장 중요한 뉴스는 뭐야?'에 메뉴 카드만 나오던 것, assets/asst-news.js, 비용 0원): 공개 news.json·brief/market.json·loan_rates.json 그대로 */
