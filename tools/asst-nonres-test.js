@@ -116,6 +116,14 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const src = fs.readFileSync(path.join(ROOT, 'assets', 'assistant-tools.js'), 'utf8');
     check('region_rank 가격대 0건 → nonres_rank(오피스텔·빌라·상가) 안내', /이 가격대 아파트 거래가 없어요\. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank/.test(src));
   }
+  /* ②-4 앞 답의 도구 근거를 다음 턴 문맥으로(asst-card turnsOf — hy.facts) */
+  {
+    const AC = require('../assets/asst-card.js');
+    const L = [{ who: 'me', t: '그중 임대수익률이 가장 높은 곳은?' }, { who: 'bot', hy: { kind: 'ai', t: '강남대로 집합상가가 가장 높아요.', facts: '서울 강남구 상권 임대수익률 높은 곳: 강남 강남대로 집합상가 — 예: 전용 66㎡(20평)면 월 임대료 약 573만 원' } }, { who: 'me', t: '전세로 들어가려면 얼마 필요해?' }];
+    const tv = AC.turnsOf(L, '전세로 들어가려면 얼마 필요해?', 6);
+    check('문맥: 앞 답 근거(월 임대료 573만 원)가 다음 턴에 카드 줄로(숫자 근거로도 쓰임)', tv.some(x => x.k === 'card' && /573만 원/.test(x.t)), tv);
+    check('hybrid: 답에 도구 근거 facts 저장', /hy: Object\.assign\(\{ kind: 'ai'[^]*facts \? \{ facts \}/.test(fs.readFileSync(path.join(ROOT, 'assets', 'assistant-hybrid.js'), 'utf8')));
+  }
   /* ③ 질문 낱말 → 종류(대표 실제 화면 시험 21문항 ui-hijack-v1) */
   {
     const set = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'ai-live', 'sets', 'ui-hijack-v1.json'), 'utf8'));
