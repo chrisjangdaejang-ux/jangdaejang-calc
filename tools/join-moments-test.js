@@ -59,7 +59,7 @@ check('로그인 화면: ?from=join_… 이면 그 자리로 · 통계 파일', 
 /* ③-2 자리: 전세 안전 점검 결과 뒤(jeonse_alert) · 보유세 달력(tax_cal) · 관심 단지(fav) — 결과를 막지 않음 */
 const PG = rd('jeonse/safety/index.html');
 check('전세 안전 점검: 결과·사고 칸 뒤, 브리핑 칸 앞에 가입 한 줄', /join-nudge\.js\?v=1/.test(PG) && PG.indexOf("JDJ_JOIN.html('jeonse_alert', JB.SITE)") > PG.indexOf('JS.accBox(') && PG.indexOf("JDJ_JOIN.html('jeonse_alert'") < PG.indexOf("JDJ_PRODUCTS.briefCard('free_jeonse'"));
-check('달력·관심 단지: 로그인 자리 이름 join_tax_cal·join_fav', /'join_tax_cal'\)/.test(rd('mine/calendar/index.html')) && /AU\.btn\('카카오로 10초 가입', 'join_fav'\)/.test(rd('my/watch/index.html')));
+check('달력·관심 단지: 달력은 가입 한 줄(tax_cal)·관심 단지 join_fav', /JDJ_JOIN\.html\('tax_cal', BASE\)/.test(rd('mine/calendar/index.html')) && /AU\.btn\('카카오로 10초 가입', 'join_fav'\)/.test(rd('my/watch/index.html')));
 
 /* ④ 내 비서(guide.js) — 답을 막지 않고 3번째 도움 된 답 뒤 한 번 */
 const GJ = rd('assets/guide.js');

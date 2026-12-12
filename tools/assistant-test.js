@@ -24,7 +24,7 @@ check('config: ASSISTANT_ENABLED=true(대표 2026-12-09 09:47 일반 공개 — 
 check('assistant/: 검색 제외(noindex)', /<meta name="robots" content="noindex, nofollow">/.test(page));
 check('assistant/: 꺼져 있으면 준비 중 · 미리 보기 ?preview=assistant / 끄기 ?preview=off',
   /준비 중이에요/.test(page) && /CFG\.ASSISTANT_ENABLED === true \|\| preview\(\)/.test(page) && /preview=assistant/.test(page) && /preview=off/.test(page));
-check('assistant/: 미리 보기 띠(운영자 미리 보기)는 미리 보기 기기만', /운영자 미리 보기/.test(page) && /if \(preview\(\)\) document\.getElementById\('pv'\)\.hidden = false;/.test(page));
+check('assistant/: 미리 보기 띠(운영자 미리 보기)는 운영자 보기(미리 보기 + ?ops=1)만 — 대표 12/12 08:25', /운영자 미리 보기/.test(page) && /if \(OPS\) document\.getElementById\('pv'\)\.hidden = false;/.test(page));
 check('assistant/: config.js·watch-core.js·assistant-core.js 를 불러옴', /assets\/config\.js\?v=\d+/.test(page) && /assets\/watch-core\.js\?v=\d+/.test(page) && /assets\/assistant-core\.js\?v=\d+/.test(page));
 /* 링크 없음: assistant/ 자기 자신·설정 설명·이 시험 말고는 어디에도 'assistant/' 주소가 없어야 해요 */
 const skipDir = new Set(['.git', 'node_modules', 'assistant', 'tools', 'docs']);
