@@ -361,7 +361,7 @@ check('길잡이 다른 화면은 그대로(옵션 없으면 기록 키 jdj_guid
   const fn = page.slice(page.indexOf('function subOn()'), page.indexOf('function subOff()'));
   check('맞춤 소식 받기 한 번 = ① 찾아본 단지·지역 챙겨 두기 동의 ② 휴대폰 알림 허용 요청', /MEM\.allow\(LSO, TODAY\)/.test(fn) && /pushSub\(\)/.test(fn) && /PUSH\.subscribe\(/.test(page));
   check('맞춤 소식 설명 문구 · 중요 알림은 구 단위만 알림 서버에', /내가 찾아본 단지·지역에 새 소식이 생기면 먼저 알려 드려요\. 이 휴대폰 안에만 저장돼요\./.test(page) && /관심 지역\(구 단위\)을 알림 서버에 알려 줘요/.test(page));
-  check('물어보기 먼저: 첫 화면에 관심 고르기 안내 없음 · 맞춤 소식은 첫 쓸모 있는 답 뒤 대화 속 한 번(meta.offer)', !/관심 고르기/.test(vis) && /if \(consent\(\) === '' && !TS\.meta\.offer\)/.test(page) && /이 단지 소식, 앞으로 먼저 알려 드릴까요\?/.test(page));
+  check('물어보기 먼저: 첫 화면에 관심 고르기 안내 없음 · 맞춤 소식은 첫 쓸모 있는 답 뒤 대화 속 한 번(meta.offer)', !/관심 고르기/.test(vis) && /if \(consent\(\) === '' && !TS\.meta\.offer(\)| && !cards\.some\(function \(m\) \{ return m\.rk \|\| m\.sid === 'rank'; \}\)\))/.test(page) && /이 단지 소식, 앞으로 먼저 알려 드릴까요\?/.test(page));
 }
 /* [챙겨 줘] */
 {

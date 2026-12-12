@@ -36,11 +36,11 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
 
   /* ② 규칙 상담 모듈 도구 9종 */
   const E = Object.assign(R.envOf(), { rules: R.rulesOf() });
-  check('도구 목록: 기존 14 + 규칙 상담 9 + 필지·공식 통계 2 + 지역 순위 1 = 26', TL.NAMES.length === 26 && Object.keys(TL.RULE_KINDS).every(n => TL.NAMES.indexOf(n) >= 0), TL.NAMES);
+  check('도구 목록: 기존 14 + 규칙 상담 9 + 필지·공식 통계 2 + 지역 순위 1 + 비주거 순위 1 = 27', TL.NAMES.length === 27 && Object.keys(TL.RULE_KINDS).every(n => TL.NAMES.indexOf(n) >= 0), TL.NAMES);
   const gsSrc = read('tools/agent-backend.gs'), m = /const LLM_TOOL_NAMES = (\[[^\]]+\])/.exec(gsSrc);
   check('서버 허용 도구 = 화면 도구 목록(26)', m && JSON.stringify(eval(m[1]).sort()) === JSON.stringify(TL.NAMES.slice().sort()));
   const defs = LLM.toolDefs(TL);
-  check('도구 설명: 26개 모두 600자 안(서버 자름 기준)·q 는 문자열', defs.length === 26 && defs.every(d => d.description.length <= 600) && defs.find(d => d.name === 'calc_card').parameters.properties.q.type === 'string');
+  check('도구 설명: 27개 모두 600자 안(서버 자름 기준)·q 는 문자열', defs.length === 27 && defs.every(d => d.description.length <= 600) && defs.find(d => d.name === 'calc_card').parameters.properties.q.type === 'string');
   const T = async (tool, q) => TL.run({ tool, args: { q } }, E);
   let x = await T('calc_card', '증여세 10억 아파트 성년 자녀 한 명');
   check('calc_card 증여세: 2억 1,825만 원(길잡이 계산기와 같은 엔진)', x.ok && /2억 1,825만 원/.test(x.value.head) && x.value.calc === 'gift_when', x.value);
