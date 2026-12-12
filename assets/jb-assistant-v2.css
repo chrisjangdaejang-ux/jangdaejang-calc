@@ -1,0 +1,583 @@
+/* ==========================================================================
+   집예보 AI 비서 전용 실전 디자인 v2.0 (jb-assistant-v2.css)
+   Target File : assistant/index.html (meta jdj-asst-v="14" 호환)
+   Load Order  : assistant/index.html 인라인 <style> 바로 뒤(</head> 직전)에 로드
+   Guarantees  :
+     1) --gch-b, --gch-h, --vv-top, html.vvk, html body.gchat-on .jtab 100% 보존
+     2) 기존 ID/클래스/JS 동적 렌더링 구조 0% 파괴
+     3) AI 서버·스트리밍·음성·문서첨부·피드백·알림 이벤트 100% 유지
+   ========================================================================== */
+
+:root {
+  /* AI 비서 전용 정제 토큰 (기존 --a-* 변수 오버라이드) */
+  --a-bg: #F5F7FB;
+  --a-bub: #FFFFFF;
+  --a-bd: #E2E6F3;
+  --a-tx: #101828;
+  --a-sub: #475467;
+  --a-num: #0B1220;
+  --a-nm: #3B34C8;
+  --a-me: #3B34C8;
+  --a-chip: #FFFFFF;
+  --a-chip-bd: #D0D5EE;
+  --a-chip-tx: #2A249E;
+  --a-bar: rgba(255, 255, 255, 0.96);
+  --a-in: #F8FAFC;
+  --a-in-bd: #D5DCF0;
+  --a-line: #E4E7EC;
+  --a-btn: #3B34C8;
+}
+
+/* ==========================================================================
+   1. 상단 헤더 & 연결 상태 (#aiDot, #aiCap, #todayTalk)
+   ========================================================================== */
+body .top {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: saturate(1.5) blur(12px);
+  -webkit-backdrop-filter: saturate(1.5) blur(12px);
+  border-bottom: 1px solid var(--a-line);
+}
+
+.aidot {
+  width: 9px;
+  height: 9px;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+.aidot.on {
+  background: #0D9668;
+  box-shadow: 0 0 0 3px #D8F5E9, 0 0 8px rgba(13, 150, 104, 0.35);
+}
+
+.aicap {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475467;
+  background: #F2F4F7;
+  border: 1px solid #E4E7EC;
+  padding: 3px 9px;
+}
+
+#todayTalk {
+  min-height: 38px;
+  padding: 0 13px;
+  background: var(--blue-l, #EEF0FF);
+  color: var(--a-chip-tx);
+  border: 1px solid #D4D8F7;
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(59, 52, 200, 0.08);
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+#todayTalk:not(:disabled):hover {
+  background: #E2E6FF;
+}
+#todayTalk:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* ==========================================================================
+   2. 전체 레이아웃 & PC 2단 밸런스 (.wrap, .lay, .main, .side)
+   ========================================================================== */
+.wrap {
+  max-width: 1180px;
+}
+@media (min-width: 1000px) {
+  .lay {
+    grid-template-columns: minmax(0, 1fr) 348px;
+    gap: 20px;
+  }
+  .side {
+    top: 72px;
+  }
+}
+
+/* 경고·연결 장애 배너 (#lderr, #stwarn, .sdark) — 시인성 및 재시도 가독성 강화 */
+.warnbox,
+.sdark {
+  background: #FFF9EB;
+  border: 1px solid #F3CE84;
+  color: #6B3F00;
+  border-radius: 16px;
+  padding: 12px 15px;
+  font-size: 14px;
+  line-height: 1.6;
+  box-shadow: 0 2px 8px rgba(180, 83, 9, 0.06);
+}
+.warnbox.lderr {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.warnbox.lderr::before {
+  content: '!';
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 7px;
+  background: #F59E0B;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   3. 첫인상 · 브랜드 캐릭터 · 말풍선 (.arow, .av, .gb.bot, .gb.me)
+   ========================================================================== */
+#chat .gch-log {
+  gap: 10px;
+}
+
+/* 날짜 구분선 (.gday — guide.js 생성) */
+#chat .gday {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--a-sub);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--a-line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  margin: 10px auto 6px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+}
+
+/* 비서 아바타 & 첫 화면 히어로 캐릭터 */
+.arow {
+  gap: 10px;
+}
+.arow .av {
+  width: 36px;
+  height: 36px;
+  box-shadow: 0 2px 8px rgba(59, 52, 200, 0.16), 0 0 0 2px #FFFFFF;
+}
+.arow .av:has(.bot-face),
+.arow .av:has(.jbot) {
+  width: 38px;
+  height: 38px;
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(59, 52, 200, 0.12), 0 0 0 1.5px #D4D8F7;
+}
+.arow.hero {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F8FF 100%);
+  border: 1px solid #E2E6F6;
+  border-radius: 24px;
+  padding: 20px 18px 18px;
+  box-shadow: 0 6px 22px rgba(16, 24, 40, 0.05);
+  margin-bottom: 6px;
+}
+.arow.hero .av .jbot-hero {
+  filter: drop-shadow(0 6px 14px rgba(59, 52, 200, 0.16));
+}
+.arow.hero .gb.bot {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 0 0 !important;
+}
+
+.arow .nm {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--a-nm);
+  margin: 2px 0 2px 2px;
+}
+
+/* 비서 기본 말풍선 */
+#chat .arow .gb.bot {
+  background: var(--a-bub);
+  color: var(--a-tx);
+  border: 1px solid var(--a-bd);
+  border-radius: 6px 20px 20px 20px;
+  padding: 13px 16px;
+  font-size: 15.5px;
+  line-height: 1.65;
+  box-shadow: 0 2px 10px rgba(16, 24, 40, 0.04);
+}
+#chat .arow .gb.bot.hi {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.58;
+  padding: 14px 16px;
+  border-color: #D8DDF5;
+}
+.gb .anote {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--a-line);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--a-sub);
+}
+
+/* 사용자 말풍선 */
+#chat .gb.me {
+  background: linear-gradient(135deg, #3B34C8 0%, #2E27B0 100%);
+  color: #FFFFFF;
+  border-radius: 20px 6px 20px 20px;
+  padding: 11px 16px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  box-shadow: 0 4px 12px rgba(59, 52, 200, 0.22);
+}
+
+/* ==========================================================================
+   4. 실시간 답변 진행 상태 & 스트리밍 (.atyp, .stx, .cur)
+   ========================================================================== */
+#chat .arow .gb.bot.atyp {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F7F8FF 100%);
+  border: 1.5px solid #D0D5F6;
+  padding: 12px 16px;
+  box-shadow: 0 4px 14px rgba(59, 52, 200, 0.07);
+}
+.atyp .tt {
+  color: var(--a-nm);
+  font-weight: 800;
+}
+.atyp .st {
+  color: var(--a-sub);
+  font-size: 13px;
+  margin-top: 2px;
+}
+#chat .arow .gb.bot.atyp.stx {
+  background: #FFFFFF;
+  border-color: #C7CEFA;
+  font-size: 15.5px;
+  line-height: 1.68;
+  padding: 14px 16px;
+}
+.atyp .sx .cur {
+  width: 3px;
+  height: 1.05em;
+  border-radius: 2px;
+  background: var(--a-nm);
+  opacity: 0.85;
+}
+
+/* ==========================================================================
+   5. 소식 카드 · 통계 · 막대 그래프 · AI 분석 리포트 (.nb, .bars, .mn, .hy-a)
+   ========================================================================== */
+#chat .arow .gb.bot.nb {
+  padding: 12px 14px 12px 17px;
+  border: 1px solid var(--a-bd);
+  border-radius: 8px 18px 18px 18px;
+  box-shadow: 0 3px 12px rgba(16, 24, 40, 0.045);
+}
+.nb:before {
+  left: 6px;
+  top: 12px;
+  bottom: 12px;
+  width: 4px;
+  border-radius: 4px;
+}
+.nb .ct {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--a-tx);
+  line-height: 1.4;
+}
+.nb .nv {
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--a-num);
+}
+.nb details.dm > summary {
+  border: 1px solid var(--a-chip-bd);
+  background: #F8F9FF;
+  color: var(--a-chip-tx);
+  min-height: 32px;
+  padding: 0 11px;
+  transition: background-color 0.15s ease;
+}
+.nb details.dm > summary:hover {
+  background: #ECEFFF;
+}
+
+/* 비교 막대 그래프 (.bars) */
+.bars {
+  gap: 9px;
+  margin: 12px 0 4px;
+  padding: 12px;
+  background: #F8FAFC;
+  border: 1px solid var(--a-line);
+  border-radius: 14px;
+}
+.bars .br {
+  font-size: 13.5px;
+}
+.bars .bt {
+  height: 10px;
+  background: #E8ECF4;
+  border-radius: 999px;
+}
+.bars .bt i {
+  background: linear-gradient(90deg, #5B53E6 0%, #3B34C8 100%);
+  border-radius: 999px;
+}
+.bars .br.me .bt i {
+  background: linear-gradient(90deg, #E12D39 0%, #B4231A 100%);
+}
+
+/* 숫자 격자 (.mn) & 안내 상자 (.tip) */
+.am .mn {
+  gap: 8px;
+  margin-top: 10px;
+}
+.am .mn div {
+  background: #F6F7FD;
+  border: 1px solid #E5E8F7;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.am .mn b {
+  font-size: 16.5px;
+  color: var(--a-num);
+  margin-top: 2px;
+}
+.am .tip {
+  background: #FDFBF2;
+  border: 1px solid #F1E3BC;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+/* 혼합/실제 AI 답변 (.hy-a) 내 표·리스트 가독성 */
+#chat .arow .gb.bot.hy-a {
+  padding: 15px 17px;
+  line-height: 1.68;
+}
+#chat .arow .gb.bot.hy-a table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 13.5px;
+  background: #FFFFFF;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--a-line);
+}
+#chat .arow .gb.bot.hy-a th {
+  background: #F4F6FB;
+  color: var(--a-sub);
+  font-weight: 800;
+  padding: 8px 10px;
+}
+#chat .arow .gb.bot.hy-a td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--a-line);
+}
+
+/* ==========================================================================
+   6. 연속 대화 추천 칩 (.qs2) & 답변 평가·오류 신고 (.afb)
+   ========================================================================== */
+.arow .qs2 {
+  gap: 7px;
+  margin-top: 6px;
+}
+.arow .qs2 button {
+  background: #FFFFFF;
+  border: 1.5px solid #D4D8F5;
+  color: var(--a-chip-tx);
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 14px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.04);
+  transition: all 0.15s ease;
+}
+.arow .qs2 button:hover {
+  background: var(--blue-l, #EEF0FF);
+  border-color: var(--a-btn);
+  transform: translateY(-1px);
+}
+
+/* 답변 평가(👍/👎) 및 오류 신고 펼침 카드 */
+.afb {
+  margin: 0 0 8px 46px;
+}
+.afb > button {
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid var(--a-line);
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.afb > button:hover {
+  border-color: var(--a-btn);
+  background: var(--blue-l, #EEF0FF);
+}
+.afb.open {
+  border: 1px solid #D4D8F5;
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 16px rgba(16, 24, 40, 0.06);
+}
+
+/* ==========================================================================
+   7. 하단 입력창 · 음성 · 문서 첨부 · 한 번 누름 줄 (#chat .gch-in)
+      ※ 주의: 모바일 bottom(var(--gch-b))·여백(var(--gch-h)) 규칙은 절대 덮어쓰지 않음!
+   ========================================================================== */
+#chat .gch-in {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: saturate(1.5) blur(12px);
+  -webkit-backdrop-filter: saturate(1.5) blur(12px);
+  border-top: 1px solid var(--a-line);
+  box-shadow: 0 -4px 18px rgba(16, 24, 40, 0.05);
+  align-items: center;
+}
+
+/* 입력창 위 한 번 누름 질문 줄 (.tb-qb) */
+#chat .gch-in .tb-qb {
+  padding-bottom: 8px;
+  gap: 6px;
+}
+#chat .gch-in .tb-qb button,
+#chat .gch-in .tb-qb a {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: #F8F9FF;
+  border: 1px solid #D6DBF5;
+  color: var(--a-chip-tx);
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: all 0.15s ease;
+}
+#chat .gch-in .tb-qb button:hover,
+#chat .gch-in .tb-qb a:hover {
+  background: #ECEFFF;
+  border-color: var(--a-btn);
+}
+
+/* 입력줄 텍스트 인풋 & 전송 버튼 */
+#chat .gch-in input#gcIn,
+#chat .gch-in input[type="text"] {
+  min-height: 46px;
+  padding: 0 16px;
+  background: #F6F8FC;
+  border: 1.5px solid #D8DFEE;
+  border-radius: 24px;
+  font-size: 15.5px;
+  color: var(--a-tx);
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+#chat .gch-in input#gcIn:focus,
+#chat .gch-in input[type="text"]:focus {
+  background: #FFFFFF;
+  border-color: var(--a-btn);
+  box-shadow: 0 0 0 3px rgba(59, 52, 200, 0.14);
+}
+#chat .gch-in button[type="submit"] {
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #3B34C8 0%, #2A249E 100%);
+  color: #FFFFFF;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(59, 52, 200, 0.24);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+#chat .gch-in button[type="submit"]:active {
+  transform: scale(0.96);
+}
+
+/* 음성 입력(voice.js) · 사진/PDF 첨부(doc-attach.js) 동적 버튼 통일 스타일 */
+#chat .gch-in button:not([type="submit"]):not(.jbot-dock) {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 1px solid #D8DFEE;
+  background: #FFFFFF;
+  color: #344054;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+#chat .gch-in button:not([type="submit"]):not(.jbot-dock):hover {
+  border-color: var(--a-btn);
+  background: var(--blue-l, #EEF0FF);
+  color: var(--a-btn);
+}
+
+/* 외부 AI 고지 문구 (#aiNote) */
+.ainote {
+  margin: 8px 6px 0;
+  font-size: 12px;
+  color: #667085;
+  text-align: center;
+}
+
+/* ==========================================================================
+   8. 우측 사이드바 · 설정 바 · 패널 (.side, .setbar, .mem, .tools, .pan)
+   ========================================================================== */
+.setbar {
+  border: 1px solid var(--a-line);
+  border-radius: 16px;
+  min-height: 48px;
+  padding: 0 16px;
+  box-shadow: 0 2px 8px rgba(16, 24, 40, 0.04);
+}
+.mem,
+.pan {
+  border: 1px solid var(--a-line);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 2px 10px rgba(16, 24, 40, 0.04);
+}
+.mbtn {
+  border-color: #D4D8F5;
+  color: var(--a-chip-tx);
+  transition: all 0.15s ease;
+}
+.mbtn.p {
+  background: var(--a-btn);
+  border-color: var(--a-btn);
+}
+.mbtn.p:hover {
+  background: #2A249E;
+}
+
+.tools {
+  gap: 8px;
+}
+.tools button {
+  min-height: 48px;
+  border: 1px solid var(--a-line);
+  border-radius: 14px;
+  background: #FFFFFF;
+  color: var(--a-tx);
+  font-size: 13.5px;
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.03);
+  transition: all 0.15s ease;
+}
+.tools button:hover {
+  border-color: #C7CEFA;
+  background: #F8F9FF;
+  color: var(--a-btn);
+}
+.tools button[aria-expanded="true"] {
+  background: var(--blue-l, #EEF0FF);
+  border-color: var(--a-btn);
+  color: var(--a-btn);
+}
+.tools button.clrb:hover {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #B42318;
+}
+
+.plan {
+  border-radius: 14px;
+  border-color: var(--a-line);
+  padding: 12px 14px;
+}
+.plan .dd {
+  background: var(--a-btn);
+  border-radius: 8px;
+}

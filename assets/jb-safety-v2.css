@@ -1,0 +1,240 @@
+/* ==========================================================================
+   집예보 전세 안전 점검·등기부 권리분석 전용 디자인 v2.0 (jb-safety-v2.css)
+   Target Files : jeonse/safety/index.html, assets/guard.css
+   Load Order   : aplus.css -> layout.css -> result.css -> guard.css -> jb-theme-v2.css -> jb-safety-v2.css
+   Policy       :
+     1) 검증되지 않은 안전점수(예: 94점) 및 보증금 회수 보장 문구 절대 금지
+     2) 4단계 사실 구분: 확인됨(.ok) / 주의 필요(.warn) / 추가 확인 필요(.check) / 위험 요소(.risk)
+     3) 본인 등기부·계약서 직접 첨부 분석 = 무료 / 집예보 등기부 자동 조회 = 유료(가격 미확정)
+   ========================================================================== */
+
+/* 1. 상단 접수 선택 카드 (무료 첨부 vs 유료 자동 조회) */
+.jb-intake-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+@media (max-width: 640px) {
+  .jb-intake-grid { grid-template-columns: 1fr; }
+}
+.jb-intake-card {
+  background: #FFFFFF;
+  border: 1.5px solid var(--line, #E4E7EC);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-align: left;
+}
+.jb-intake-card.is-free {
+  border-color: var(--blue, #3B34C8);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F8FF 100%);
+  box-shadow: 0 4px 14px rgba(59, 52, 200, 0.08);
+}
+.jb-intake-card.is-paid {
+  border-style: dashed;
+  background: var(--gray2, #F8FAFC);
+}
+.jb-intake-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.jb-intake-card b {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--navy, #101828);
+}
+.jb-intake-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--sub2, #475467);
+  line-height: 1.5;
+}
+.jb-price-tag {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.jb-price-tag.free { background: var(--sig-ok-bg, #E7F7F0); color: var(--sig-ok, #0E7A4F); }
+.jb-price-tag.paid { background: var(--gray, #F2F4F7); color: var(--sub2, #475467); }
+
+/* 2. 첫 화면 핵심 요약 배너 (점수 없이 4단계 항목 집계만 사실 기반으로 표시) */
+.jb-safety-hero {
+  background: #FFFFFF;
+  border: 1.5px solid var(--line, #E4E7EC);
+  border-radius: 22px;
+  padding: 20px;
+  box-shadow: var(--jb-shadow-sm);
+  margin-bottom: 16px;
+}
+.jb-safety-hero.has-risk {
+  border-color: #F6B8B8;
+  background: linear-gradient(180deg, #FFFDFD 0%, #FFF6F6 100%);
+}
+.jb-safety-hero.has-ok {
+  border-color: #B7E4D1;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4FBF8 100%);
+}
+.jb-safety-hero h2 {
+  margin: 8px 0 6px;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--navy, #101828);
+  line-height: 1.35;
+}
+.jb-safety-hero p {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--sub, #344054);
+  line-height: 1.58;
+}
+
+/* 4단계 집계 카운터 띠 */
+.jb-tier-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+@media (max-width: 480px) {
+  .jb-tier-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.jb-tier-box {
+  border-radius: 12px;
+  padding: 10px 10px;
+  text-align: center;
+}
+.jb-tier-box small { display: block; font-size: 12px; font-weight: 800; }
+.jb-tier-box b { display: block; font-size: 20px; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.jb-tier-box.ok    { background: var(--sig-ok-bg, #E7F7F0);    color: var(--sig-ok, #0E7A4F); }
+.jb-tier-box.warn  { background: var(--sig-warn-bg, #FEF5E7);  color: var(--sig-warn, #B45309); }
+.jb-tier-box.check { background: var(--sig-check-bg, #EEF0FF); color: var(--sig-check, #3B34C8); }
+.jb-tier-box.risk  { background: var(--sig-risk-bg, #FDECEC);  color: var(--sig-risk, #C81E1E); }
+
+/* 3. 보증금 회수 시뮬레이션 그래프 카드 (보장 문구 금지 · 가정 기반 시나리오 표기) */
+.jb-sim-card {
+  background: #FFFFFF;
+  border: 1px solid var(--line, #E4E7EC);
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: var(--jb-shadow-xs);
+}
+.jb-sim-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.jb-sim-hd b { font-size: 16px; font-weight: 900; color: var(--navy, #101828); }
+.jb-sim-hd small { font-size: 12px; font-weight: 700; color: var(--sub3, #667085); }
+
+.jb-stack-bar {
+  display: flex;
+  height: 28px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--gray, #F2F4F7);
+  margin-bottom: 10px;
+}
+.jb-seg-prior   { background: #334155; }
+.jb-seg-recover { background: #0E7A4F; }
+.jb-seg-gap     { background: #DC2626; }
+.jb-seg-buffer  { background: #CBD5E1; }
+
+.jb-sim-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sub, #344054);
+  margin-bottom: 10px;
+}
+.jb-sim-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.jb-sim-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.jb-sim-note {
+  font-size: 12.5px;
+  color: var(--sub2, #475467);
+  background: var(--gray2, #F8FAFC);
+  border-radius: 10px;
+  padding: 9px 12px;
+  line-height: 1.55;
+}
+
+/* 4. 항목별 권리분석 카드 리스트 (담보대출·소유권·임대인·선순위·보증보험·대출·건축물대장) */
+.jb-rights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+details.jb-right-card {
+  background: #FFFFFF;
+  border: 1px solid var(--line, #E4E7EC);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--jb-shadow-xs);
+}
+details.jb-right-card > summary {
+  list-style: none;
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+details.jb-right-card > summary::-webkit-details-marker { display: none; }
+.jb-right-l {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.jb-right-l b {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--navy, #101828);
+}
+.jb-right-l small {
+  font-size: 13px;
+  color: var(--sub2, #475467);
+}
+.jb-right-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--line2, #EEF1F6);
+  background: var(--gray2, #F8FAFC);
+  font-size: 14px;
+  color: var(--sub, #344054);
+  line-height: 1.62;
+}
+
+/* 5. 하단 공유·PDF 리포트·AI 추가상담 액션 바 */
+.jb-action-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+@media (max-width: 520px) {
+  .jb-action-row { grid-template-columns: 1fr; }
+}
