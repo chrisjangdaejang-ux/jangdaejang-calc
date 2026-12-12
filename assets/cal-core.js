@@ -7,7 +7,7 @@
 (function (root) {
 'use strict';
 /* CAL-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/cal-test.js 가 비교). */
-const CAL_V = 'cal-2026-12-12';
+const CAL_V = 'cal-2026-12-12b';
 const CAL_TEN = { own: '자가', jeonse: '전세', wolse: '월세' };
 /* 공식 출처(2026-11-25 직접 열어 확인) */
 const CAL_SRC = {
@@ -20,6 +20,7 @@ const CAL_SRC = {
   move: { nm: '주택임대차보호법 제3조(국가법령정보센터)', url: 'https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1018577211&chrClsCd=010202&ancYnChk=' },
   rent: { nm: '서울특별시 내 손안에 서울 「전·월세 계약 꼭 신고하세요」', url: 'https://mediahub.seoul.go.kr/archives/2001807' },
   cy: { nm: '한국부동산원 청약홈 분양 공고', url: 'https://www.applyhome.co.kr/' },
+  gsp: { nm: '국토교통부 「공동주택 공시가격 결정·공시」 보도자료(2024.4.29 — 4월 30일 공시·5월 29일까지 이의신청) · 부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' },
   rentdata: { nm: '국토교통부 아파트·연립다세대·오피스텔 전월세 실거래가 공개 자료', url: 'https://rt.molit.go.kr/' },
   /* 세입자 살면서 할 일(2026-11-27): 날짜는 집예보가 정한 알림 시점이고 법정 기한이 아니에요 */
   hug: { nm: '주택도시보증공사(HUG) 안심전세포털 — 전세보증금반환보증 안내', url: 'https://www.khug.or.kr/jeonse/index_jeonse.jsp' },
@@ -30,7 +31,7 @@ const CAL_SRC = {
 };
 /* ok:false = 공식 원문을 확인하지 못함 → 계산·표시하지 않음 */
 const CAL_RULES = {
-  base: { ok: true, src: ['prop', 'comp'] }, prop1: { ok: true, src: ['prop'] }, prop2: { ok: true, src: ['prop'] },
+  base: { ok: true, src: ['prop', 'comp'] }, gsp: { ok: true, src: ['gsp'] }, prop1: { ok: true, src: ['prop'] }, prop2: { ok: true, src: ['prop'] },
   compN: { ok: true, src: ['comp'] }, compP: { ok: true, src: ['comp'] }, acq: { ok: true, src: ['acq'] }, cgt: { ok: true, src: ['cgt'] },
   renewO: { ok: true, src: ['renew', 'renew2'] }, renewC: { ok: true, src: ['renew', 'renew2'] }, end: { ok: true, src: ['renew'] },
   move: { ok: true, src: ['move'] }, rent: { ok: true, src: ['rent'] }, cy: { ok: true, src: ['cy'] }, ta: { ok: true, src: ['renew', 'rentdata'] },
@@ -98,6 +99,8 @@ function calEv(k, d, o) { return Object.assign({ id: `${k}|${o.home || ''}|${d}`
 function calYear(y, owns) {
   const nm = owns.map(h => h.name).filter(Boolean).slice(0, 3).join(', '), out = [];
   const near = owns.filter(h => [h.cal.acq, h.cal.sell].some(v => v && Math.abs(calDiff(`${y}-06-01`, v)) <= 45));
+  /* 공동주택 공시가격 결정·공시(아이디어 ② 보유세 달력, 2026-12-12): 매년 4월 말(2024년 4월 30일 공시 · 이의신청 5월 29일까지 — 국토교통부 보도자료). 그해 날짜는 국토교통부 발표로 확인 */
+  out.push(calEv('gsp', `${y}-04-30`, { t: '공동주택 공시가격 발표(매년 4월 말 무렵)', s: `올해 재산세·종부세의 기준이 되는 공시가격이 정해져요${nm ? `(${nm})` : ''}. 부동산 공시가격 알리미(www.realtyprice.kr)에서 내 집 값을 확인하고, 생각과 다르면 공시 뒤 약 한 달 안에 이의신청을 할 수 있어요. 정확한 발표일·마감일은 그해 국토교통부 발표를 확인해 주세요.` }));
   out.push(calEv('base', `${y}-06-01`, { t: '재산세·종부세 과세기준일',
     s: '이날 집을 가진 사람이 그해 재산세와 종합부동산세를 내요. 사고팔 때 소유는 보통 잔금을 치른 날부터 따져서, 잔금일이 6월 1일이거나 그 전이면 산 사람이, 6월 2일부터면 판 사람이 그해 세금을 내요(잔금 전에 등기를 먼저 하면 등기일).',
     p: near.length ? `등록하신 ${near.map(h => `${h.name}(${h.cal.sell && Math.abs(calDiff(`${y}-06-01`, h.cal.sell)) <= 45 ? '파는 잔금 ' + calKo(h.cal.sell) : '잔금 ' + calKo(h.cal.acq)})`).join(', ')} — 잔금일이 6월 1일 앞뒤예요. 그해 세금을 누가 낼지 한 번 더 살펴보세요.` : '' }));

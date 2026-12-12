@@ -31,7 +31,8 @@
 <script src="../../assets/auth.js?v=12"></script>
 <script src="../../assets/savefb.js?v=1"></script>
 <script src="../../assets/mine-core.js?v=27"></script>
-<script src="../../assets/cal-core.js?v=6"></script>
+<script src="../../assets/cal-core.js?v=7"></script>
+<script src="../../assets/join-nudge.js?v=1"></script>
 <script src="../../assets/gongsi.js?v=5"></script>
 <script src="../../tax/tax-engine.js?v=5"></script>
 <script src="../../assets/reg-zones.js?v=2"></script>
@@ -246,19 +247,51 @@ function estHtml(e){
 }
 
 /* ---------- 달력 ---------- */
-const KINDS = { all: '전체', tax: '세금', lease: '계약', cy: '청약' };
-const kindOf = k => ({ hold2: 'tax', live2: 'tax', tmp2: 'tax', base: 'tax', prop1: 'tax', prop2: 'tax', compN: 'tax', compP: 'tax', acq: 'tax', cgt: 'tax', renewO: 'lease', renewC: 'lease', end: 'lease', move: 'lease', rent: 'lease', ta: 'lease', tchk: 'lease', tins: 'lease', cy: 'cy' })[k] || 'tax';
+const KINDS = { all: '전체', tax: '세금', lease: '계약', loan: '대출', cy: '청약' };
+const kindOf = k => ({ hold2: 'tax', live2: 'tax', tmp2: 'tax', base: 'tax', prop1: 'tax', prop2: 'tax', compN: 'tax', compP: 'tax', acq: 'tax', cgt: 'tax', renewO: 'lease', renewC: 'lease', end: 'lease', move: 'lease', rent: 'lease', ta: 'lease', tchk: 'lease', tins: 'lease', cy: 'cy', lrc: 'loan', lfee: 'loan' })[k] || 'tax';
 function areas(list){
   const out = [], seen = {};
   list.forEach(h => { const sd = gsido(h.code), gn = gname(h.code); const k = sd + '|' + gn; if (sd && gn && !seen[k]) { seen[k] = 1; out.push({ sd, gn }); } });
   return out;
+}
+/* ---------- 대출 금리가 바뀌는 날·중도상환수수료가 없어지는 날(아이디어 ② — 이 기기에만 저장, 계정·서버로 보내지 않음) ----------
+   집마다 { d: 대출 받은 날, p: 금리가 바뀌는 주기(개월, 0 = 고정) }. 금액은 받지 않아요. */
+const LK = 'jdj_cal_loan', LPS = [0, 6, 12, 36, 60];
+function loanLoad(){ let x = null; try { x = JSON.parse(ls.get(LK) || 'null'); } catch (e) {} const o = {};
+  if (x && typeof x === 'object') Object.keys(x).slice(0, 10).forEach(k => { const v = x[k] || {}; if (C.okDate(v.d)) o[k] = { d: v.d, p: LPS.indexOf(+v.p) >= 0 ? +v.p : 0 }; }); return o; }
+let LOAN = loanLoad();
+function loanEvents(items, t){
+  const out = [], hi = C.add(t, C.AHEAD);
+  items.forEach(x => {
+    const L = LOAN[x.key]; if (!L || x.cal.t !== 'own') return;
+    if (L.p) for (let k = 1; k <= 200; k++) { const d = C.addM(L.d, L.p * k); if (d > hi) break; if (d < t) continue;
+      out.push({ id: `lrc|${x.key}|${d}`, k: 'lrc', d, dd: C.diff(t, d), home: x.key, name: x.name, end: '', src: [], go: 'loan/refi/', t: `대출 금리가 바뀌는 날(${L.p}개월마다)`,
+        s: '변동·혼합금리 대출은 이날부터 그때의 기준금리(COFIX 등)로 금리가 다시 정해져요. 바뀐 금리는 은행 앱·문자로 확인하고, 오른다면 갈아타기 점검으로 한 달 차이를 계산해 볼 수 있어요. 정확한 날짜는 대출 약정서 기준이에요.' }); }
+    const f = C.addM(L.d, 36);
+    if (f >= t && f <= hi) out.push({ id: `lfee|${x.key}|${f}`, k: 'lfee', d: f, dd: C.diff(t, f), home: x.key, name: x.name, end: '', src: [], go: 'loan/refi/', t: '중도상환수수료가 없어지는 날(대출 3년)',
+      s: '대출 받은 날부터 3년이 지나면 미리 갚아도 중도상환수수료를 받을 수 없어요(금융소비자보호법). 갈아타기를 생각한다면 이날 전후 비용 차이를 계산해 보세요.' });
+  });
+  return out;
+}
+function loanForm(x, i){
+  const L = LOAN[hkey(x)] || { d: '', p: 0 };
+  return `<div class="fl"><span>주택담보대출이 있다면(선택)</span><label class="fl" style="margin:4px 0"><span>대출 받은 날</span><input type="date" data-i="${i}" data-lf="d" value="${esc(L.d)}" min="1990-01-01" max="2100-12-31"></label>
+    <label class="fl" style="margin:4px 0"><span>금리가 바뀌는 주기</span><select data-i="${i}" data-lf="p">${LPS.map(p => `<option value="${p}"${L.p === p ? ' selected' : ''}>${p ? p + '개월마다' : '고정금리(안 바뀜)'}</option>`).join('')}</select></label>
+    <small>금리가 바뀌는 날과 중도상환수수료가 없어지는 날(3년)을 알려 드려요. 대출 정보는 이 기기에만 저장하고 어디로도 보내지 않아요.</small></div>`;
+}
+function bindLoan(list){
+  document.querySelectorAll('#homes [data-lf]').forEach(el => { el.onchange = () => { const x = list[+el.dataset.i], k = hkey(x), L = Object.assign({ d: '', p: 0 }, LOAN[k] || {});
+    if (el.dataset.lf === 'd') L.d = el.value; else L.p = +el.value;
+    if (C.okDate(L.d)) LOAN[k] = { d: L.d, p: LPS.indexOf(L.p) >= 0 ? L.p : 0 }; else delete LOAN[k];
+    ls.set(LK, JSON.stringify(LOAN)); refresh(); }; });
 }
 function events(){
   const list = homes(), items = list.map(h => ({ key: hkey(h), name: hname(h), cal: CAL.h[hkey(h)] || {} }));
   const hasOwn = items.some(x => x.cal.t === 'own');
   const t = today();
   let ev = C.events(items, t, { notices: NOTICES, areas: areas(list), pro: !!(PRO && PRO.on()), n: CAL.n });   // pro: 비과세 2년·일시적 2주택(먼저 챙겨 드려요가 켜졌을 때만)
-  if (!hasOwn && !items.some(x => x.cal.t)) ev = ev.concat(C.events([{ key: '00000|x||샘플|x', name: '', cal: { t: 'own' } }], t, {}).filter(e => ['base', 'prop1', 'prop2', 'compN', 'compP'].includes(e.k)).map(e => Object.assign(e, { sample: true })));
+  if (!hasOwn && !items.some(x => x.cal.t)) ev = ev.concat(C.events([{ key: '00000|x||샘플|x', name: '', cal: { t: 'own' } }], t, {}).filter(e => ['gsp', 'base', 'prop1', 'prop2', 'compN', 'compP'].includes(e.k)).map(e => Object.assign(e, { sample: true })));
+  ev = ev.concat(loanEvents(items, t));
   ev.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   return ev;
 }
@@ -293,7 +326,7 @@ function drawEvents(){
       <span class="tg dd">${esc(dd)}</span><span class="tg">${esc(KINDS[kindOf(e.k)])}</span>${span ? `<span class="tg">${esc(span)}</span>` : ''}
       <span class="tt">${esc(e.t)}</span>${e.name && e.k !== 'cy' ? `<span class="nm">${esc(e.name)}</span>` : ''}${e.sample ? '<span class="nm">집을 가진 분 모두에게 해당하는 날짜예요</span>' : ''}
       <span class="ss">${esc(e.s)}</span>${e.p ? `<span class="pp">${esc(e.p)}</span>` : ''}${estHtml(e)}
-      ${e.u ? `<a class="go" href="${esc(e.u)}" target="_blank" rel="noopener">청약홈 공고 보기 ›</a>` : ''}${srcHtml(e)}${moveCta(e, t)}</div></div>`;
+      ${e.u ? `<a class="go" href="${esc(e.u)}" target="_blank" rel="noopener">청약홈 공고 보기 ›</a>` : ''}${e.go ? `<a class="go" href="${BASE}${esc(e.go)}">갈아타기 손익 계산 ›</a>` : ''}${srcHtml(e)}${moveCta(e, t)}</div></div>`;
   });
   $('evs').innerHTML = h;
 }
@@ -346,20 +379,17 @@ function drawHomes(){
     el.innerHTML = `<div class="empty"><b>등록한 집이 아직 없어요.</b><br>내 집 시세에서 지금 사는 단지를 등록하면(전세·월세로 사셔도 돼요) 세금·계약 날짜와 전세 만기 알림을 여기서 모아 볼 수 있어요.<br><a href="${BASE}mine/">내 집 등록하기</a></div>`;
     return;
   }
-  if (!loggedIn()) {
-    el.innerHTML = `<p class="msg" style="margin:0 0 10px;color:var(--sub)">등록한 집 ${list.length}곳: ${list.map(h => esc(h.apt)).join(', ')}</p>` +
-      (AU && AU.gate ? AU.gate('카카오 간편 로그인하면 집마다 자가·전세·월세와 날짜를 넣고, 내 계정에 저장해 다른 기기에서도 볼 수 있어요.', '카카오 간편 로그인하고 날짜 넣기', 'join_tax_cal') : '<p class="msg">로그인 기능을 준비하고 있어요.</p>');
-    return;
-  }
+  /* 로그인 없이도 이 기기에서 날짜를 넣고 달력을 봐요(대표 12/12 08:28). 가입하면 다른 기기 이어 보기·날짜 알림 메일이 더해질 뿐 — 가입 한 줄은 맨 위에 작게(답을 막지 않음) */
+  const join = !loggedIn() && window.JDJ_JOIN ? JDJ_JOIN.html('tax_cal', BASE) : '';
   const n = CAL.n;
-  let h = `<div class="fl"><span>우리 세대가 가진 주택 수</span><div class="hn" role="group" aria-label="보유 주택 수">${[1, 2, 3].map(v => `<button type="button" class="seg1" data-n="${v}" aria-pressed="${n === v}">${v === 3 ? '3채 이상' : v + '채'}</button>`).join('')}</div>
+  let h = join + `<div class="fl"><span>우리 세대가 가진 주택 수</span><div class="hn" role="group" aria-label="보유 주택 수">${[1, 2, 3].map(v => `<button type="button" class="seg1" data-n="${v}" aria-pressed="${n === v}">${v === 3 ? '3채 이상' : v + '채'}</button>`).join('')}</div>
     <small>예상 재산세(참고)를 1세대 1주택 특례로 볼지 정할 때만 써요. 자가가 아니면 비워 두셔도 돼요.</small></div>`;
   h += list.map((x, i) => {
     const c = CAL.h[hkey(x)] || { t: '' }, id = 'h' + i;
     const dateF = (k, label, v, hint) => `<label class="fl"><span>${label}</span><input type="date" data-i="${i}" data-f="${k}" value="${esc(v || '')}" min="1990-01-01" max="2100-12-31">${hint ? `<small>${hint}</small>` : ''}</label>`;
     return `<div class="hm" id="${id}"><h3>${esc(x.apt)}</h3><p class="lc">${esc([gname(x.code), x.dong, x.band].filter(Boolean).join(' · '))}</p>
       <div class="seg" role="group" aria-label="${esc(x.apt)} 사는 방식">${Object.keys(C.TEN).map(t => `<button type="button" data-i="${i}" data-t="${t}" aria-pressed="${c.t === t}">${C.TEN[t]}</button>`).join('')}</div>
-      ${c.t === 'own' ? dateF('acq', '취득일(잔금일)', c.acq, '최근에 샀다면 취득세 신고 기한(60일)을 알려 드려요.') + dateF('sell', '파는 집 잔금일(팔 계획이 있을 때만)', c.sell, '양도소득세 예정신고 기한을 계산해 드려요.') + proForm(x, i, c, dateF) : ''}
+      ${c.t === 'own' ? dateF('acq', '취득일(잔금일)', c.acq, '최근에 샀다면 취득세 신고 기한(60일)을 알려 드려요.') + dateF('sell', '파는 집 잔금일(팔 계획이 있을 때만)', c.sell, '양도소득세 예정신고 기한을 계산해 드려요.') + proForm(x, i, c, dateF) + loanForm(x, i) : ''}
       ${c.t === 'jeonse' || c.t === 'wolse' ? dateF('cs', '계약 시작일(이사한 날)', c.cs, '') + dateF('ce', '계약 만기일', c.ce, '계약갱신요구권을 쓸 수 있는 기간(만기 6개월 전~2개월 전)을 알려 드려요.') + (c.ce ? taForm(x, i, c) : '<p class="msg" style="margin:0">만기일을 넣으면 \'전세 만기 알림\'을 켤 수 있어요.</p>') : ''}</div>`;
   }).join('');
   h += `<button type="button" class="save" id="calSave">이대로 저장하기</button><div class="msg" id="calMsg" role="status"></div>`;
@@ -371,7 +401,7 @@ function drawHomes(){
     if (f === 'acq' && !c0.adj && PRO && PRO.on()) c0.adj = adjAt(x.code, inp.value);   // 취득일을 넣으면 그날 조정대상지역이었는지 자동으로 채움(고칠 수 있음)
     CAL.h[k] = C.clean(Object.assign(c0, { [f]: inp.value })); if (f === 'rs' || f === 'acq') { touch(); drawHomes(); return; } if (inp.value && !CAL.h[k][inp.dataset.f]) { $('calMsg').className = 'msg err'; $('calMsg').textContent = '날짜를 다시 확인해 주세요. 만기일은 시작일보다 뒤여야 해요.'; } touch(); }; });
   $('calSave').onclick = save;
-  bindTa(list); bindPro(list);
+  bindTa(list); bindPro(list); bindLoan(list);
 }
 let tmr = 0;
 /* 고칠 때마다 이 기기에 바로 저장하고, 로그인 중이면 잠시 뒤 내 계정에도(단추를 누르면 바로) */
@@ -382,7 +412,7 @@ async function save(){
   CAL.ms = Date.now(); calStore();
   clearTimeout(tmr); await acctSave();
   stat('feature_use', { feature: 'calendar_save', homes: Object.keys(CAL.h).length, acct: ACCT === 'ok' ? 1 : 0 });
-  const t = ACCT === 'ok' ? '저장했어요. 이 기기와 내 계정에 함께 저장돼 다른 기기에서도 볼 수 있어요.' : '이 기기에 저장했어요. 내 계정 저장은 다음 서버 업데이트 뒤부터 함께 돼요.';
+  const t = ACCT === 'ok' ? '저장했어요. 이 기기와 내 계정에 함께 저장돼 다른 기기에서도 볼 수 있어요.' : !loggedIn() ? '이 기기에 저장했어요. 가입하면 다른 기기에서도 보고 날짜 알림 메일도 받을 수 있어요.' : '이 기기에 저장했어요. 내 계정 저장은 다음 서버 업데이트 뒤부터 함께 돼요.';
   if (SF) SF.ok('calSave', t, { msg: 'calMsg' }); else { $('calMsg').className = 'msg ok'; $('calMsg').textContent = t; }
 }
 async function refresh(){ await estimates(homes()); drawEvents(); await drawTa(); }
