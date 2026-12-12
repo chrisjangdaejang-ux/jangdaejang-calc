@@ -1,4 +1,4 @@
-/* 서버 v116 · 활용신청 자료 확인(apiProbe)·건물 에너지 즉시 조회 시험 — node tools/api-probe-116-test.js
+/* 서버 v117 · 활용신청 자료 확인(apiProbe)·건물 에너지 즉시 조회 시험 — node tools/api-probe-117-test.js
    ① 승인 전(SERVICE_KEY_IS_NOT_REGISTERED) → unregistered ② 틀린 주소(404) 다음 후보로 넘어가 ok, 맞은 주소 기억
    ③ 값 없이 칸 이름만 ④ 필지 조회에 건물 전기·가스 최근 달 ⑤ 키가 결과·로그에 없음. 실제 외부 서버에 접속하지 않음. */
 'use strict';
@@ -24,7 +24,7 @@ const E = H({ cache: true, fetch(url) {
 E.props.DATA_GO_KR_KEY = 'DGKEY-SECRET-1';
 const get = p => { const r = E.get(p); return JSON.parse(r.s || r.getContent()); };
 const a = get({ action: 'apiProbe' });
-ok(a.ok && a.v === 116, 'apiProbe 응답');
+ok(a.ok && a.v === 117, 'apiProbe 응답');
 ok(a.food_rest.st === 'unregistered', '승인 전 → unregistered');
 ok(a.food_cafe.st === 'ok' && a.food_cafe.fields.includes('BPLC_NM') && !JSON.stringify(a).includes('2026-11-02'), '정상 → 칸 이름만(값 없음)');
 ok(a.bld_elec.st === 'ok' && /BldEngyService_v2/.test(a.bld_elec.ep), '틀린 주소(404) → 다음 후보로 ok');
@@ -40,5 +40,5 @@ const TL = require('../assets/assistant-tools.js');
 (async () => {
   const y = await TL.run({ tool: 'parcel_info', args: { addr: '서울 강남구 논현동 12-3' } }, { landAddr: async () => ({ ok: true, v: 116, label: '서울 강남구 논현동 12-3', price: [['2026', 1000000]], feat: { area: 100 }, energy: en }) });
   ok(y.ok && /건물 에너지 사용량/.test(JSON.stringify(y.value)) && /전기 1,300kWh/.test(JSON.stringify(y.value)), '화면: 건물 에너지 줄');
-  console.log(`api-probe-116: ${n}개 통과`);
+  console.log(`api-probe-117: ${n}개 통과`);
 })().catch(e => { console.error(e); process.exit(1); });
