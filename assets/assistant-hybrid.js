@@ -483,7 +483,9 @@
         /* 단위 없이 말한 월세·보증금('월세 1억에 150'·'월세 300 받을')을 실제 AI 가 '150만 원'으로 옮긴 것은 사용자 값(1억 미만·숫자 그대로 있을 때만 — 실제 AI 시험 12/10 J07·J10) */
         const bare = new Set((allN.match(/(?<![\d.])\d{2,4}(?![\d.]|\s*(?:억|천|만|원|%|㎡|평|년|월|일|세|살|채|명|층|개|호|동|번|달|분))/g) || []).map(Number));
         const moneyOk = qm.every(x => userMoney.has(+x.v) || priorMoney.has(+x.v) || (+x.v < 10000 && bare.has(+x.v)));
-        ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d));
+        /* 맨 숫자로 옮긴 금액('1억 5천' → 15000(만 원)·150000000(원))도 사용자·앞 결과 금액이면 통과(같은 시험 calc_card ask_user 85건) */
+        const asMoney = d => userMoney.has(+d) || priorMoney.has(+d) || (+d >= 10000 && +d % 1 === 0 && (userMoney.has(+d / 10000) || priorMoney.has(+d / 10000)));
+        ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d) || asMoney(d));
       }
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
       else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || (k === 'area' && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
@@ -589,6 +591,8 @@
   }
   /** 계산 도구(calc_card·consult_topic)의 짧은 질문에 이미 말한 조건을 붙임 — 계산기가 소득·현금을 다시 묻지 않게(20~30턴 시험 12/10 '되물음 반복(소득)' 32건) */
   function addKnown(q, t, info) {
+    /* 식만 있는 계산(‘1억 5천만 원 + 1억 500만 원’)은 그대로 — 아는 값을 덧붙이면 식이 아니게 돼 계산 카드가 nomatch(새 질문 시험 48982337722 calc_card nomatch 87건) */
+    if (/[-+×*÷/−–]/.test(String(q || '')) && String(q || '').replace(/[\d,.\s%()+\-×*÷/−–=?xX]|억|천|백|만|원/g, '').length <= 2) return String(q || '');
     const got = knownGot(t, info), s = String(q || ''), add = [];
     if (got['현금'] && !/(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)/.test(s)) add.push('현금 ' + got['현금']);
     if (got['소득'] && !/(연봉|소득|월급)/.test(s)) add.push('연봉 ' + got['소득']);
