@@ -1,13 +1,8 @@
-/* 집예보 비서 캐릭터(대표 12/11 14:21 최종 — ChatGPT 와 함께 검토한 8가지 상태 디자인을 그대로, 다시 디자인하지 않음)
-   디자인 원본: 상태 그림(viewBox 0 0 120 120)·.bot 상태 CSS(st-idle/listen/voice/think/happy/alert/serious, 누름 = 짧은 눈웃음)
-   색: #4338CA·#3730A3·#EEF2FF·램프 #22D3EE.
-   - SVG + CSS 만(그림 파일·AI 호출·서버 비용 0). 표정은 실제 작동 상태에만 연결:
-       계산 중 = 대화창에 '답을 준비하고 있어요'(.atyp)가 떠 있는 동안만 · 답변 완료 = 내가 보낸 질문 뒤에 실제 답이 그려졌을 때만
-       확인 필요 = 그 답 글에 위험·손실·확인 필요 말이 있을 때(웃는 표정 금지) · 새 소식 = 이 기기에 처음 들어온 소식 말풍선(기존 소식·알림 기능이 만든 것)만
-       입력 중 = 입력칸에 글을 쓰는 동안 · 음성 듣기 = 기존 말로 묻기(voice.js 마이크 .jv-mic.on)가 실제로 듣는 동안만(새 마이크 권한 요청 없음)
-   - 화면 밖(IntersectionObserver)·다른 앱으로 나감(visibilitychange)·움직임 끄기(설정)·기기 '동작 줄이기'(prefers-reduced-motion)에서는 움직임 멈춤
-   - 비서 이름: 이 기기(localStorage)에만, 최대 10자, 특수문자·HTML 꺾쇠는 지우고 글자로만(textContent) 표시
-   브라우저 window.JDJ_BOT, node require 둘 다(시험: node tools/asst-character-test.js) */
+/* 집예보 비서 캐릭터(대표 12/11 14:21 최종 8가지 상태 디자인 그대로) — SVG+CSS 만(그림 파일·AI·서버 비용 0). 색 #4338CA·#3730A3·#EEF2FF·램프 #22D3EE.
+   표정은 실제 작동에만: 계산 중 = '.atyp' 떠 있는 동안 · 완료 = 내 질문 뒤 답이 그려짐 · 확인 필요 = 위험·손실·확인 필요 답(웃지 않음)
+   · 새 소식 = 이 기기에 처음 들어온 소식만 · 입력 중 = 글 쓰는 동안 · 음성 = voice.js 마이크(.jv-mic.on)가 듣는 동안(새 권한 요청 없음).
+   화면 밖·백그라운드·움직임 끄기는 멈춤, 동작 줄이기는 깜빡임만. 이름: 이 기기에만, 최대 10자, 기호 지우고 글자로만.
+   window.JDJ_BOT / node require(시험: node tools/asst-character-test.js) */
 (function (root) {
   'use strict';
   var NK = 'jdj_bot_name', MK = 'jdj_bot_motion', HK = 'jdj_bot_hello', SK = 'jdj_bot_seen';
@@ -74,10 +69,11 @@
   function face() { return '<svg class="bot-face" viewBox="13 13 94 94" focusable="false"><use href="#jbotS" xlink:href="#jbotS"/></svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  /* 디자인 원본 .bot 상태 CSS — 대화 속 크기에 맞춰 몸 움직임만 '아주 미세하게'(평상시 -4px → -1.5px), 깜빡임은 JS 무작위 3~7초,
-     새 소식은 1~2번만 움직이고 멈춤. 움직이는 것은 .jbot.live 하나씩만, 멈춤 표시(.paused·.still) 때는 모두 멈춤 */
+  /* 상태 CSS(대표 12/12 07:51 '움직임이 작다' → 한눈에): 평상시 둥실 화면 3~4px(--bob 은 그림 단위라 크기별로)·갸웃·램프·3~5초 깜빡.
+     transform·opacity 만. 새 소식 1~2번만. .paused·.still 은 모두 멈춤, 동작 줄이기는 깜빡임만 */
   var CSS = ''
-    + '.jbot{position:relative;display:inline-block;line-height:0;-webkit-tap-highlight-color:transparent}'
+    + '.jbot{position:relative;display:inline-block;line-height:0;-webkit-tap-highlight-color:transparent;--bob:9px;--tl:3deg}'
+    + '.jbot-hero,.jbot-mini{cursor:pointer}.jbot-hero{--bob:5px;--tl:2.5deg}.jbot-mini{width:34px;height:34px;--bob:10px}.jbot-mini .bot-svg{filter:none!important}'
     + '.jbot .bot-svg{width:100%;height:100%;overflow:visible;display:block;filter:drop-shadow(0 0 1.2px rgba(255,255,255,.95))}'   // 어두운 바탕(삼성 인터넷 강제 어둡게 등)에서도 지붕 윤곽이 보이게
     + '.jbot .b{transform-box:view-box;transform-origin:60px 72px;transition:transform .25s ease}'
     + '.jbot .sh{transform-box:view-box;transform-origin:60px 111px}'
@@ -86,16 +82,19 @@
     + '.jbot .lp{transform-box:fill-box;transform-origin:center;transition:fill .3s}'
     + '.jbot .hp,.jbot .th,.jbot .al,.jbot .wv,.jbot .br,.jbot .ms{opacity:0;transition:opacity .2s}'
     + '.jbot.blink .ey{transform:scaleY(.1)}'
-    /* ① 평상시: 눈동자 천천히 좌우 + 몸 아주 미세 */
-    + '.jbot.live .b{animation:jb-fl var(--fl,4.2s) ease-in-out var(--fd,0s) infinite}.jbot.live .sh{animation:jb-sh var(--fl,4.2s) ease-in-out var(--fd,0s) infinite}'
+    /* ① 평상시: 눈동자 천천히 좌우 + 둥실(위아래 3~4px)·고개 갸웃 + 지붕 램프 천천히 깜빡 */
+    + '.jbot.live .b{animation:jb-fl var(--fl,3.4s) ease-in-out var(--fd,0s) infinite}.jbot.live .sh{animation:jb-sh var(--fl,3.4s) ease-in-out var(--fd,0s) infinite}'
+    + '.jbot.live .lp{animation:jb-lp 2.4s ease-in-out infinite}'
     + '.jbot.live .pu{transform:translate(var(--px,0px),var(--py,0px));transition:transform var(--pt,.6s) ease-in-out}'
     /* ② 입력 중: 입력칸 쪽을 보고 살짝 다가감(data-look r = 오른쪽 입력칸 · d = 아래 입력칸) */
     + '.jbot.st-listen .pu{animation:none;transform:translate(2.6px,1.2px)}.jbot.st-listen[data-look="d"] .pu{transform:translate(0,2.6px)}'
-    + '.jbot.st-listen .b{animation:none;transform:translateX(1.5px) scale(1.04)}.jbot.st-listen[data-look="d"] .b{transform:translateY(1.5px) scale(1.04)}'
+    + '.jbot.st-listen .b{animation:jb-lr 1.3s ease-in-out infinite}.jbot.st-listen[data-look="d"] .b{animation-name:jb-ld}'
     /* ③ 음성 듣기: 파동(말소리가 들어올 때 --lv 로 조금 더 크게) */
     + '.jbot.st-voice .wv{opacity:1}.jbot.st-voice .wv circle{transform-box:view-box;transform-origin:60px 72px;animation:jb-wx 1.4s ease-out infinite}.jbot.st-voice .wv circle+circle{animation-delay:.5s}'
     + '.jbot.st-voice .wv{transform-box:view-box;transform-origin:60px 72px;transform:scale(calc(1 + var(--lv,0) * .12));transition:transform .15s}'
     + '.jbot.st-voice .b{animation:jb-nd 1.1s ease-in-out infinite}.jbot.st-voice .pu{animation:none}'
+    /* ④ 계산 중: 고개를 기울여 생각(좌우로 천천히) */
+    + '.jbot.st-think .b{animation:jb-tk 2s ease-in-out infinite}'
     /* ④ 계산 중: 위를 보며 생각 + 램프 점 */
     + '.jbot.st-think .lp{animation:jb-pl .9s ease-in-out infinite}.jbot.st-think .th{opacity:1}.jbot.st-think .th circle{transform-box:fill-box;animation:jb-db 1s infinite}'
     + '.jbot.st-think .th circle:nth-child(2){animation-delay:.2s}.jbot.st-think .th circle:nth-child(3){animation-delay:.4s}.jbot.st-think .pu{animation:jb-lk 1.8s ease-in-out infinite}'
@@ -105,19 +104,24 @@
     + '.jbot.st-alert .lp{fill:#F59E0B;animation:jb-pl .7s ease-in-out 2}.jbot.st-alert .al{opacity:1}.jbot.st-alert .b{animation:jb-wg .9s ease-in-out 2}'
     /* ⑦ 확인 필요: 진지한 표정(눈썹·일자 입, 볼 홍조 없음) — 불안하지 않게 천천히 */
     + '.jbot.st-serious .br,.jbot.st-serious .ms{opacity:1}.jbot.st-serious .mo,.jbot.st-serious .ck{opacity:0}.jbot.st-serious .pu{animation:none}.jbot.st-serious .lp{fill:#A5B4FC}'
-    + '.jbot.st-serious .b{animation:jb-fl 6s ease-in-out infinite}'
+    + '.jbot.st-serious .b{animation:jb-sr 6s ease-in-out infinite}.jbot.st-serious .sh{animation:none}'
     /* ⑧ 누름: 0.25초 눌렸다 복귀 + 짧은 눈웃음(확인 필요·계산 중엔 깜빡임만) */
     + '.jbot.tap .b{animation:none!important;transform:scale(.9) translateY(2px)}.jbot.smile .ey,.jbot.smile .mo{opacity:0}.jbot.smile .hp{opacity:1}'
     /* 멈춤: 화면 밖·백그라운드·움직임 끄기·기기 동작 줄이기 */
     + '.jbot.paused *{animation-play-state:paused!important}'
     + '.jbot.still *{animation:none!important;transition:none!important}'
     + '@media (prefers-reduced-motion:reduce){.jbot *{animation:none!important;transition:none!important}}'
-    + '@keyframes jb-fl{50%{transform:translateY(-1.5px)}}@keyframes jb-sh{50%{transform:scale(.95);opacity:.12}}'
-    + '@keyframes jb-nd{35%{transform:rotate(-2deg)}70%{transform:rotate(2deg)}}'
+    + '@keyframes jb-fl{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(calc(var(--bob,9px) * -.55)) rotate(var(--tl,3deg))}50%{transform:translateY(calc(var(--bob,9px) * -1)) rotate(0)}75%{transform:translateY(calc(var(--bob,9px) * -.55)) rotate(calc(var(--tl,3deg) * -1))}}'
+    + '@keyframes jb-sh{50%{transform:scale(.82);opacity:.09}}@keyframes jb-lp{50%{transform:scale(1.3);opacity:.55}}'
+    + '@keyframes jb-sr{50%{transform:translateY(calc(var(--bob,9px) * -.4))}}'
+    + '@keyframes jb-lr{0%,100%{transform:translate(calc(var(--bob,9px) * .35),0) scale(1.06) rotate(4deg)}50%{transform:translate(calc(var(--bob,9px) * .35),calc(var(--bob,9px) * .3)) scale(1.06) rotate(7deg)}}'
+    + '@keyframes jb-ld{0%,100%{transform:translateY(calc(var(--bob,9px) * .2)) scale(1.06)}50%{transform:translateY(calc(var(--bob,9px) * .55)) scale(1.06) rotate(-3deg)}}'
+    + '@keyframes jb-tk{0%,100%{transform:rotate(-7deg) translateY(calc(var(--bob,9px) * -.3))}50%{transform:rotate(-2deg) translateY(calc(var(--bob,9px) * -.6))}}'
+    + '@keyframes jb-nd{35%{transform:rotate(-5deg)}70%{transform:rotate(5deg)}}'
     + '@keyframes jb-wx{0%{transform:scale(.85);opacity:.7}100%{transform:scale(1.3);opacity:0}}@keyframes jb-lk{0%,100%{transform:translate(-1.5px,-2.5px)}50%{transform:translate(1.5px,-2.5px)}}'
     + '@keyframes jb-pl{50%{transform:scale(1.35);opacity:.6}}@keyframes jb-db{50%{transform:translateY(-3px)}}'
-    + '@keyframes jb-hb{0%,100%{transform:none}35%{transform:translateY(-6px) scale(1.03)}70%{transform:translateY(1.5px)}}'
-    + '@keyframes jb-wg{25%{transform:rotate(-3deg) translateY(-2px)}75%{transform:rotate(3deg) translateY(-2px)}}';
+    + '@keyframes jb-hb{0%,100%{transform:none}35%{transform:translateY(calc(var(--bob,9px) * -2.2)) scale(1.08)}70%{transform:translateY(calc(var(--bob,9px) * .25)) scale(1.02,.96)}}'
+    + '@keyframes jb-wg{25%{transform:rotate(-8deg) translateY(calc(var(--bob,9px) * -.8))}75%{transform:rotate(8deg) translateY(calc(var(--bob,9px) * -.8))}}';
 
   function motionOff() { return get(MK) === 'off'; }
   function setMotion(on) { set(MK, on ? null : 'off'); BOTS.forEach(function (b) { b.motion(); }); }
@@ -148,16 +152,16 @@
         el.setAttribute('data-st', s);
       },
       motion: function () {
-        var off = motionOff() || reduced();
+        var mo = motionOff(), red = reduced(), off = mo || red;   // 기기 '동작 줄이기' = 몸 움직임은 멈추고 눈 깜빡임만(움직임 끄기 설정은 모두 멈춤)
         el.classList.toggle('still', off);
         el.classList.toggle('paused', !off && (!vis || doc.hidden));
         clearTimeout(tmr); tmr = 0; clearTimeout(gtm); gtm = 0;
-        if (!off && vis && !doc.hidden) { blinkLater(); glanceLater(); }
+        if (!mo && vis && !doc.hidden) { blinkLater(); if (!red) glanceLater(); }
       },
       alive: function () { return el.isConnected !== false && !!el.parentNode; },
       stop: function () { clearTimeout(tmr); tmr = 0; clearTimeout(gtm); gtm = 0; if (io) io.disconnect(); }
     };
-    /* 눈동자: 2.5~7초 사이 무작위로 천천히 다른 곳을 봄(왼쪽·오른쪽·가운데·살짝 위 중 바로 전과 다른 곳, 움직이는 속도도 조금씩 다르게) */
+    /* 눈동자: 2.5~7초 무작위로 바로 전과 다른 곳을 봄 */
     var GL = [[0, 0], [-2.4, 0.4], [2.4, 0], [-1.6, -1], [1.4, -0.8], [0, 0.6], [-2.6, 0.2], [2, 0.5]], gLast = 0;
     function glanceLater() {
       gtm = setTimeout(function () {
@@ -167,13 +171,13 @@
         glanceLater();
       }, 2500 + Math.random() * 4500);
     }
-    /* 깜빡임: 3~7초 사이 무작위(같은 간격 반복 안 함) */
+    /* 깜빡임: 3~5초 사이 무작위(같은 간격 반복 안 함 — 대표 12/12 '한눈에 보이게') */
     function blinkLater() {
       tmr = setTimeout(function () {
         if (!B.alive()) return B.stop();
         B.blink(); if (Math.random() < 0.18) setTimeout(B.blink, 260);   // 가끔 두 번 깜빡
         B.blinks = (B.blinks || 0) + 1; blinkLater();
-      }, 3000 + Math.random() * 4000);
+      }, 3000 + Math.random() * 2000);
     }
     B.blink = function () { el.classList.add('blink'); setTimeout(function () { el.classList.remove('blink'); }, 140); };
     if (root.IntersectionObserver) {
@@ -216,9 +220,9 @@
     STATES: STATES, DEF: DEF, MAX: MAX, cleanName: cleanName, riskOf: riskOf, liveSvg: liveSvg, face: face, SYM: SYM, CSS: CSS,
     name: name, setName: setName, motionOff: motionOff, setMotion: setMotion,
     state: function () { return cls(); },
-    /** 공용 연결 지점(3D 캐릭터 등 다른 그림이 얹을 때): 상태가 바뀔 때마다 f(상태, 이유) — 상태 이름은 STATES 7가지. 끊으려면 돌려받은 함수를 부름 */
+    /** 상태가 바뀔 때마다 f(상태, 이유) — 돌려받은 함수로 끊음 */
     onState: function (f) { if (typeof f !== 'function') return function () {}; SUBS.push(f); try { f(cls(), CUR.why || cls()); } catch (e) {} return function () { SUBS = SUBS.filter(function (x) { return x !== f; }); }; },
-    /** 공용 setState: 화면 기능은 모두 이 한 함수로 상태를 알림(아래 typing·think·voice·answered·news·hello·serious 는 이 함수의 줄임) */
+    /** 공용 setState(아래 typing·think·… 의 줄임) */
     setState: function (name, o) {
       o = o || {};
       switch (name) {
@@ -232,7 +236,7 @@
       }
       return false;
     },
-    /** ② 입력 중 */ typing: function (on) { if (ST.input === !!on) return; ST.input = !!on; if (on) { ST.serious = 0; if (CUR.over === 'serious' || CUR.over === 'alert') CUR.over = ''; } upd(); },
+    /** ② 입력 중 */ typing: function (on) { if (ST.input === !!on) return; ST.input = !!on; if (on) { ST.serious = 0; CUR.over = ''; } upd(); },   // 글을 쓰기 시작하면 인사·완료 눈웃음보다 '듣는 표정'이 먼저
     /** ③ 음성 듣기(실제 듣는 동안만) · lv 0~1 말소리 세기(있을 때만) */
     voice: function (on, lv) { ST.voice = !!on; BOTS.forEach(function (b) { b.el.style.setProperty('--lv', on ? String(Math.max(0, Math.min(1, +lv || 0))) : '0'); }); upd(); },
     /** ④ 계산 중(답 준비 표시가 떠 있는 동안만) */ think: function (on) { if (ST.think === !!on) return; ST.think = !!on; if (on) ST.serious = 0; upd(); },
@@ -278,17 +282,37 @@
     if (!form || !input || !log) return null;
     css(doc);
     var dock = doc.createElement('button'); dock.type = 'button'; dock.className = 'jbot-dock';
-    dock.setAttribute('aria-label', name() + ' — 누르면 인사해요');
+    var TIP = '비서 이름·움직임';
+    dock.setAttribute('aria-label', name() + ' — ' + TIP); dock.title = TIP;
     form.insertBefore(dock, input);
     var D = mountBot(dock, 'r');
-    var hero = null, meN = -1, waitAns = false, ready = false;
+    /* 누르면 '비서 이름·움직임' 설정(o.onOpen, 대표 12/12 07:54). 글 쓰는 중엔 인사만 — 입력칸 포커스·키보드 유지 */
+    function writing() { return !!String(input.value || '').trim(); }
+    function opener(el) {
+      el.title = TIP;
+      el.addEventListener('click', function (e) { if (typeof o.onOpen !== 'function' || writing()) return; e.preventDefault(); setTimeout(function () { try { o.onOpen(); } catch (x) {} }, 260); });
+    }
+    dock.addEventListener('mousedown', function (e) { if (doc.activeElement === input) e.preventDefault(); });
+    opener(dock);
+    var hero = null, mini = null, meN = -1, waitAns = false, ready = false;
+    /* 대화 속 얼굴은 가장 최근 비서 말 하나만 움직임(대표 12/12 07:51), 지난 얼굴은 멈춘 그림. 첫 화면은 큰 비서 */
     function heroRow() {
       var has = !!log.querySelector('.gb.me'), r = has ? null : log.querySelector('.arow');
       var cur = log.querySelector('.arow.hero');
       if (cur && cur !== r) { cur.classList.remove('hero'); var a0 = cur.querySelector('.av'); if (a0) a0.innerHTML = face(); }
       if (r && !r.classList.contains('hero')) {
         r.classList.add('hero'); var av = r.querySelector('.av');
-        if (av) { var h = doc.createElement('span'); h.className = 'jbot-hero'; av.innerHTML = ''; av.appendChild(h); hero = mountBot(h, 'd'); }
+        if (av) { var h = doc.createElement('span'); h.className = 'jbot-hero'; av.innerHTML = ''; av.appendChild(h); hero = mountBot(h, 'd'); opener(h); }
+      }
+      var last = null;
+      if (!r) for (var c = log.lastElementChild; c; c = c.previousElementSibling) {
+        if (c.classList && c.classList.contains('arow') && !c.classList.contains('cont')) { last = c; break; }
+      }
+      var m0 = log.querySelector('.av > .jbot-mini'), m0r = m0 && m0.closest('.arow');
+      if (m0 && m0r !== last) { m0.parentNode.innerHTML = face(); mini = null; }
+      if (last && !(m0 && m0r === last)) {
+        var av2 = last.querySelector('.av');
+        if (av2) { var mm = doc.createElement('span'); mm.className = 'jbot-mini'; av2.innerHTML = ''; av2.appendChild(mm); mini = mountBot(mm, 'd'); opener(mm); }
       }
       BOTS = BOTS.filter(function (b) { return b.alive() || (b.stop(), false); });
     }
@@ -325,8 +349,7 @@
     function inp() { API.typing(doc.activeElement === input && !!String(input.value || '').trim()); }
     input.addEventListener('input', inp); input.addEventListener('focus', inp); input.addEventListener('blur', function () { API.typing(false); });
     form.addEventListener('submit', function () { API.typing(false); });
-    /* ③ 기존 말로 묻기(voice.js)가 이 입력줄에 붙어 있으면 그 마이크 상태(.jv-mic.on)를 그대로 따라감 — 새 마이크 권한 요청 없음.
-       말소리 세기는 브라우저 말→글 기능이 주지 않아, 받아 적은 글이 늘어날 때(말이 들어올 때)만 파동을 잠깐 키움 */
+    /* ③ voice.js 마이크(.jv-mic.on)를 따라감(새 권한 없음). 받아 적은 글이 늘 때만 파동을 잠깐 키움 */
     var vT = 0, vLen = 0, vWas = false;
     function micOn() { var m = form.querySelector('.jv-mic'); return !!(m && m.classList.contains('on')); }
     function vChk() {
@@ -340,14 +363,14 @@
     }
     if (VOICE && root.MutationObserver) new root.MutationObserver(vChk).observe(form, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
     return {
-      dock: dock, bot: D, hero: function () { return hero; }, scan: scan,
-      ready: function (day) {   // 첫 화면을 다 그린 뒤 한 번: 아침 첫 접속 인사(하루 한 번) → 이 기기에 처음 들어온 소식이 있으면 새 소식 표시
+      dock: dock, bot: D, hero: function () { return hero; }, mini: function () { return mini; }, scan: scan,
+      ready: function (day) {   // 첫 화면 뒤 한 번: 아침 인사(하루 한 번) → 처음 들어온 소식 표시
         ready = true; if (!NEWS) return { hello: false, news: false };
         var hi = API.hello(day), nw = API.fresh(newsIds());
         if (nw) setTimeout(function () { API.news(); }, hi ? 1800 : 0);
         return { hello: hi, news: nw };
       },
-      rename: function () { var n = name(); dock.setAttribute('aria-label', n + ' — 누르면 인사해요'); BOTS.forEach(function (b) { var s = b.el.querySelector('svg'); if (s) s.setAttribute('aria-label', n); }); }
+      rename: function () { var n = name(); dock.setAttribute('aria-label', n + ' — ' + TIP); BOTS.forEach(function (b) { var s = b.el.querySelector('svg'); if (s) s.setAttribute('aria-label', n); }); }
     };
   }
 

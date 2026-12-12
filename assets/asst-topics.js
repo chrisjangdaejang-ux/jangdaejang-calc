@@ -212,13 +212,37 @@
   /* 배우자 말과 나이 사이 시점 말('남편은 지금 만 55세'·'남편은 다음 달에 만 55세가 돼요'·'남편은 보름 뒤에 만 55세') — 시점 말이 끼면 배우자 나이를 놓치던 것(engine #248 PR #311 ChatGPT 재현) */
   const RE_SPAGE = /(배우자|남편|아내|와이프|집사람|부인|신랑)\S{0,3}\s*(?:(?:지금|현재|올해|이미|벌써|내년|다음\s*(?:달|해|주)|내달|곧|(?:(?:\d+|한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열|몇)\s*(?:일|주일?|달|개월|년)|반\s*년|보름|열흘|며칠|일주일)\s*(?:뒤|후))\S{0,2}\s*(?:생일\S{0,2}\s*)?)?(?:나이\S{0,2}\s*)?(?:만\s*)?(\d{2,3})\s*(?:세|살)/;
   /* 배우자 나이가 들어 있는 절이 다가올 시점('내년에 남편은 만 55세가 돼요')이면 지금 나이가 아님 → fut:1 (지금 배우자 나이로 쓰지 않음, engine #248 PR #311) */
+  /* 같은 배우자 나이를 여러 번 말하면(engine #248 PR #324 ChatGPT 재현: '작년에 남편은 만 54세였어요. 지금 남편은 만 55세예요'·'내년에 남편은 만 55세가 돼요. 지금 남편은 만 54세예요')
+     배우자 나이 절을 모두 보고 지금 절 > (지금 말이 없으면) 다가올 절 > 지난 절 순서로 고름. 배우자 나이 절은 모두 빼고 본인 나이를 읽음(뒤에 남은 배우자 나이를 본인 나이로 읽던 것) */
+  /* 배우자 말이 나온 문장 안에서는 주어 없는 뒤 절도 배우자 이야기('남편은 작년엔 만 54세였고 지금은 만 55세예요'·'남편은 다음 달에 만 55세가 되는데 지금은 만 54세예요')
+     — 본인 말(저는·제가·본인)이 나오면 거기서 멈춤. 문장을 넘어가지는 않음 */
+  const RE_NOSP = /(배우자|남편|아내|와이프|집사람|부인|신랑)\S{0,3}\s*(?:는|은|가|이)?\s*(없|안\s*계|사별|이혼|돌아가)/;
+  const RE_SPW = /(배우자|남편|아내|와이프|집사람|부인|신랑)/, RE_SELFW = /(?<![가-힣])(저는|저도|제가|저\s|저,|나는|내가|본인|제\s*나이)/;
   function spouseAge(t) {
-    t = String(t || ''); const m = RE_SPAGE.exec(t); if (!m) return null;
-    const cl = t.split(/(?<!\d)[.。]+\s*|[.。]+(?!\d)\s*|[!?！？]+\s*|\s*\n+\s*/).filter(c => c && c.trim())
-      .flatMap(c => c.split(/(?:는데|은데|인데|지만|그런데|하지만|고\s+|[,，;]\s*|(?<=(?:예요|이에요|에요|입니다|이야|돼요|되요|됩니다|됐어요))\s+)/)).filter(c => c && c.trim());
-    const c = cl.find(x => RE_SPAGE.test(x)) || m[0];
-    const fut = RE_AFUT.test(c) && !/(지금|현재|아직|올해|이번|이미|벌써)/.test(c);
-    return { sp: +m[2], fut: fut ? 1 : 0, rest: t.replace(m[0], ' ') };
+    t = String(t || ''); if (!RE_SPW.test(t)) return null;
+    const SPL = /(?:는데|은데|인데|지만|그런데|하지만|고\s+|고요[,，]?\s*|[,，;]\s*|(?<=(?:예요|이에요|에요|입니다|이야|돼요|되요|됩니다|됐어요))\s+)/;
+    const NOWW = /(지금|현재|아직|올해|이번|이미|벌써|이제)/, all = [];
+    t.split(/(?<!\d)[.。]+\s*|[.。]+(?!\d)\s*|[!?！？]+\s*|\s*\n+\s*/).filter(c => c && c.trim()).forEach(sent => {
+      const i = sent.search(RE_SPW); if (i < 0 || RE_NOSP.test(sent)) return;   // '남편은 없어요 만 60세예요' — 배우자 없음이면 뒤 나이는 본인
+      let carry = true; const pre = (sent.slice(0, i).split(SPL).pop() || '');   // 배우자 말 앞 시점 말('작년엔 아내가…'·'내년에 남편은…')
+      sent.slice(i).split(SPL).filter(c => c && c.trim()).forEach((c, k) => {
+        if (!carry) return;
+        const tc = k ? c : pre + c;
+        const m = RE_SPAGE.exec(c), self = RE_SELFW.test(c) && !RE_SPW.test(c.replace(RE_SELFW, ''));
+        if (self && !m) { carry = false; return; }
+        let sp = null, cut = c;
+        if (m) { sp = +m[2]; if (ageOf(c.replace(m[0], ' ')) != null) cut = m[0]; }   // 같은 절에 본인 나이가 따로 있으면 배우자 나이 부분만
+        else { const a = ageOf(c); if (a != null) sp = a; }
+        if (sp == null) return;
+        all.push({ sp, cut, fut: RE_AFUT.test(tc) && !NOWW.test(tc), past: RE_TPAST.test(tc) && !NOWW.test(tc) });
+        if (self) carry = false;
+      });
+    });
+    if (!all.length) return null;
+    const nows = all.filter(x => !x.fut && !x.past), futs = all.filter(x => x.fut);
+    const pick = nows.length ? nows[nows.length - 1] : futs.length ? futs[0] : all[all.length - 1];
+    let rest = t; all.forEach(x => { rest = rest.replace(x.cut, ' '); });
+    return { sp: pick.sp, fut: pick.fut ? 1 : 0, rest };
   }
 
   /* ---------- 조건 읽기(앞 조건과 합침) ---------- */
@@ -796,6 +820,8 @@
     /* 문장 두 개로 말한 지난·지금 정정('전에는 신혼부부 특공을 알아봤어요. 오늘부터 일반공급으로 준비할래요', engine #248 PR #299) — 길이 40 넘어도 청약 상담으로 */
     if (cyCtx && t.length <= 90 && nowText(t) !== t && (RE_GEN.test(nowText(t)) || /(신혼\s*부부|특별\s*공급|특공|생애\s*최초)/.test(nowText(t)))) return 'cy';
     if (retireCtx && t.length <= 90 && nowText(t) !== t && (RE_STAY.test(nowText(t)) || RE_JEONSE.test(nowText(t)) || ageOf(nowText(t)))) return 'retire';
+    /* 본인·배우자 나이를 지금·다가올 나이로 함께 말한 긴 문장('저는 만 53세예요. 내년에 남편은 만 55세가 돼요. 지금 남편은 만 54세예요' — engine #248 PR #324): 지난 때 말이 없어도 은퇴 상담으로(메뉴로 빠지던 것) */
+    if (retireCtx && t.length <= 90 && ageOf(t) && (RE_SPAGE.test(t) || ageText(t) !== t) && !/(청약|가점|자녀|아이|아들|딸)/.test(t)) return 'retire';
     if (cyCtx && t.length <= 40 && !CHKQ.test(t) && (RE_NOBANK.test(t) || RE_GEN.test(t) || RE_NONOTICE.test(t) || RE_METRO2.test(t) || RE_METRO3.test(t) || RE_METRO.test(t) && /(바꿀|바꾸|변경|정정|기준|청약|지역)/.test(t))) return 'cy';
     const redevCtx = (pend && /^redev/.test(pend.topic || '') && Date.now() - (pend.at || 0) <= 2 * 3600e3) || (last && /^(redev|rebuild)/.test(last.sc || '')) || (opt.log || []).slice(-6).some(m => m && /(재개발|재건축|정비\s*구역|권리\s*산정|입주권)/.test(headOf(m)));
     /* '매매 계약만 취소됐고 정비구역 지정은 그대로'·'정비구역 지정이 철회됐대'는 앞 대화가 없어도 정비구역 얘기 — 실거래 '해제' 카드로 보내지 않음(engine #251 화면 확인) */
@@ -888,7 +914,7 @@
     return R;
   }
 
-  const API = { rewrite, subjectOf, subjOf, topicOf, isFollow, slotsOf, answer, forceOf, zoneState, danjiRent, supplyFill, commFill, won, man, gajumAsk, cyVals, cyBare, cyScore };
+  const API = { rewrite, subjectOf, subjOf, topicOf, isFollow, slotsOf, answer, forceOf, zoneState, danjiRent, supplyFill, commFill, won, man, gajumAsk, cyVals, cyBare, cyScore, spouseAge, ageOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOPIC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

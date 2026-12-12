@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="13">
+<meta name="jdj-asst-v" content="14">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <title data-site-prefix>비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -40,8 +40,8 @@
 <script src="../assets/owner-msg.js?v=2"></script>
 <script src="../assets/asst-fb.js?v=1"></script>
 <script src="../assets/brand.js?v=1"></script>
-<script src="../assets/asst-bot.js?v=1"></script>
-<script src="../assets/bot3d-mount.js?v=1"></script>
+<script src="../assets/asst-bot.js?v=2"></script>
+<script src="../assets/bot3d-mount.js?v=2"></script>
 <script src="../assets/taskboard-core.js?v=1"></script>
 <script src="../assets/taskboard.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
@@ -65,8 +65,8 @@
 <script src="../assets/rank-core.js?v=10"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
-<script src="../assets/guide-core.js?v=57"></script>
-<script src="../assets/guide.js?v=99"></script>
+<script src="../assets/guide-core.js?v=58"></script>
+<script src="../assets/guide.js?v=100"></script>
 <script src="../assets/llm-gateway.js?v=18"></script>
 <script src="../assets/asst-stream.js?v=2"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -337,7 +337,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
 html body.gchat-on .jtab{display:flex!important}
 /* 입력줄 위치(대표 12/9 15:01 실기기 '아래 두 줄이 바닥에서 떠 본문을 가림', engine #162): 고정 58px 대신 '지금 실제로 보이는 아래 메뉴 높이'(--gch-b)를 스크립트가 재서 넣음
    — 메뉴가 보이면 메뉴 바로 위, 안 보이면(메뉴 숨김·상담 창 안·예전 판) 화면 바닥, 휴대폰 키보드가 열리면 키보드 바로 위. 본문 아래 여백도 입력줄 실제 높이(--gch-h)만큼 */
-@media(max-width:1023px){#chat .gch-in{bottom:var(--gch-b,calc(58px + env(safe-area-inset-bottom)))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(var(--gch-h,104px) + var(--gch-b,calc(58px + env(safe-area-inset-bottom))) + 8px)!important}#chat .gch-log>*{scroll-margin-bottom:calc(var(--gch-h,104px) + var(--gch-b,58px) + 6px)}}
+@media(max-width:1023px){html.vvk header.top{transform:translateY(var(--vv-top,0px))}#chat .gch-in{bottom:var(--gch-b,calc(58px + env(safe-area-inset-bottom)))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(var(--gch-h,104px) + var(--gch-b,calc(58px + env(safe-area-inset-bottom))) + 8px)!important}#chat .gch-log>*{scroll-margin-bottom:calc(var(--gch-h,104px) + var(--gch-b,58px) + 6px)}}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
@@ -779,7 +779,7 @@ html body.gchat-on .jtab{display:flex!important}
         status: function () { return llmPost({ action: 'llmStatus', code: st.get(LLM_KEY) || '', dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; return r; }); },
         usage: function () { return llmPost({ action: 'aiUsage', code: st.get(LLM_KEY) || '', dev: llmDev }); },
         /* 진단(12/12 실제 AI 전부 chat:fail — 서버가 돌려준 why·OpenAI 응답 코드만, 글 없음): 아주 짧은 질문 한 번(약 1원) */
-        probe: function () { return llmPost({ action: 'llm', kind: 'chat', code: st.get(LLM_KEY) || '', dev: llmDev, tier: 'luna', round: 1, tools: [], start: { text: '전세가율이 뭐예요? 한 문장으로', turns: [], today: TODAY } }).then(function (r) { return { ok: !!(r && r.ok), why: r && r.why || '', code: r && r.code || 0, srv: r && r.srv || '', model: r && r.model || '' }; }).catch(function (e) { return { ok: false, why: 'net:' + String(e && e.message || '').slice(0, 40) }; }); },
+        probe: function () { return llmPost({ action: 'llm', kind: 'chat', code: st.get(LLM_KEY) || '', dev: llmDev, tier: 'luna', round: 1, tools: [], start: { text: '전세가율이 뭐예요? 한 문장으로', turns: [], today: TODAY } }).then(function (r) { return { ok: !!(r && r.ok), why: r && r.why || '', code: r && r.code || 0, srv: r && r.srv || '', model: r && r.model || '', et: r && r.et || '', ec: r && r.ec || '', em: r && r.em || '', org: r && r.org || '', proj: r && r.proj || '' }; }).catch(function (e) { return { ok: false, why: 'net:' + String(e && e.message || '').slice(0, 40) }; }); },
         wk: function () { return AST ? { ep: AST.wkOn({ action: 'llm' }) ? 'worker' : 'gas', n: AST.state.n, last: AST.state.last, fails: AST.state.fails, until: AST.state.until ? AST.state.until - Date.now() : 0 } : null; },   // 새 AI 상담 서버 전환 상태(시험 기록용 — 몇 번 새 서버·구글·자동 전환, 마지막 실패 이유)
         report: function (rep) { return llmPost({ action: 'llmEval', code: st.get(LLM_KEY) || '', dev: llmDev, rep: rep }); },
         ask: function (t, turns, users) { var t0 = Date.now(), tf = 0, pc = ''; return Promise.all([hyIx(), futLoad()]).then(function () { return HY.handle(t, null, { first: 1, live: true, turns: turns || [], users: Array.isArray(users) ? users.slice(-40) : null, onPre: function (c) { if (!tf) { tf = Date.now(); pc = String(c && c.head || '').slice(0, 120); } return true; } }); }).then(function (r) {
@@ -931,17 +931,60 @@ html body.gchat-on .jtab{display:flex!important}
   }
   // #132: 이미 등록된 기기의 당일 발송 원고만 서버로부터 복구. 기기 밖에 관심사나 대화는 보내지 않음.
   function pushEntry() { return !!TH.hashId(location.hash) || /[?&](?:from=push(?:&|$)|n=[^&]+)/.test(location.search); }
-  function omReceipt(fromPush) {
+  /* P0 #132 12/12 09:06(대표 실기기 — 서버 접수 08:09 뒤에도 '오늘 전국 소식' 한 줄만): 확인이 한 번뿐이었어요.
+     ① 서버(구글 앱스 스크립트, 1.4MB) 첫 응답이 8초를 넘으면 [] 로 끝나고 다시 묻지 않음 ② 홈 아이콘으로 다시 띄운 설치 앱(뒤에 살아 있던 창)은 새로 불러오지 않아 확인 자체가 없음.
+     그래서: 늦게 온 서버 답도 버리지 않고(late), 실패면 다시 묻고(omRetry), 앱으로 돌아올 때마다 다시 확인(omResume). 실패는 fail 표시가 붙은 빈 배열 */
+  function omReceipt(fromPush, late) {
     // P0 #132: 일반 주소/홈 아이콘에서도 기존 아침 알림 가입 기기는 당일 접수 확인. 서버가 대표 기기 ID와 일치할 때만 원고를 승인한다.
     try {
       var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
       if (!p || !p.m || !PUSH.state().on || !/^[a-f0-9]{32}$/.test(String(p.id || '')) || !/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve([]);
-      return within(fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var fail = function () { var f = []; f.fail = 1; return f; };
+      var P = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || typeof j !== 'object') return fail();   // 서버 오류 화면·빈 답 → 다시 물을 수 있게
         if (!(j && j.ok && j.fresh && j.day === TODAY && /^owner-\d{8}-v\d{1,3}$/.test(String(j.mid || '')) && /^[a-f0-9]{64}$/.test(String(j.msha || '')))) return [];
         if (TH.kvPut) TH.kvPut('otid', [String(p.id), api]);
         return [TODAY, j.mid, j.msha];
-      }).catch(function () { return []; }), 8000).then(function (x) { return Array.isArray(x) ? x : []; });
+      }).catch(fail);
+      return Promise.resolve(within(P, 8000)).then(function (x) {
+        if (Array.isArray(x)) return x;
+        if (typeof late === 'function') P.then(function (y) { if (Array.isArray(y) && y.length) late(y); });   // 8초 뒤에 온 서버 답도 반영
+        return fail();
+      });
     } catch (e) { return Promise.resolve([]); }
+  }
+  /* 원고 확인 → 사이트 원고 받기 → 해시 확인 → 표시. 부팅 뒤(늦은 답·다시 시도·앱 복귀·알림)에 쓰는 길 — 표시되면 오늘 소식 정리(refresh)와 위치 맞춤까지 */
+  var OMC = { busy: 0, at: 0, n: 0, t: 0, done: '' };
+  function omFetchApply(receipt) {
+    if (!receipt || !receipt.length || !OMX) return Promise.resolve(false);
+    return J(SITE + 'assistant/owner-msg.json?day=' + TODAY).then(function (c) {
+      if (!c || typeof c.text !== 'string') return false;
+      return OMX.sha(c.text).then(function (h) {
+        var ok = false; try { ok = omApply(c, receipt, h); } catch (e) {}
+        if (ok) { OMC.done = TODAY; NEWB = false; return Promise.resolve(READY ? refresh() : null).catch(function () {}).then(function () { if (READY && !typing()) { var a = anchorEl(); if (a) jump(a); } return true; }); }
+        return false;
+      });
+    }).catch(function () { return false; });
+  }
+  function omRetry() {
+    var W = [5000, 15000, 45000, 120000];
+    if (OMC.t || OMC.n >= W.length || OMC.done === TODAY) return;
+    OMC.t = setTimeout(function () { OMC.t = 0; omCheck('retry'); }, W[OMC.n++]);
+  }
+  function omCheck(why) {
+    if (!CHAT || !OMX || OMC.busy || OMC.done === TODAY) return Promise.resolve(false);
+    OMC.busy = 1; OMC.at = Date.now();
+    return omReceipt(why === 'push', omFetchApply).then(function (receipt) {
+      if (!receipt.length) { if (receipt.fail) omRetry(); return false; }
+      return omFetchApply(receipt);
+    }).catch(function () { return false; }).then(function (x) { OMC.busy = 0; return x; });
+  }
+  /* 설치 앱을 홈 아이콘으로 다시 띄우거나 탭으로 돌아옴: 날짜가 바뀌었으면 새로 불러오고(오늘 기준 다시 계산), 같은 날이면 오늘 원고만 다시 확인(15초에 한 번) */
+  function omResume() {
+    if (document.hidden) return;
+    try { if (A.todayKST() !== TODAY) { var inp = document.querySelector('#chat textarea, #chat input[type="text"]'); if (!(inp && inp.value)) { location.reload(); return; } } } catch (e) {}
+    if (Date.now() - OMC.at < 15000) return;
+    omCheck('resume');
   }
   function omApply(cfg, sent, h) {
     if (!CHAT || !OMX || !cfg) return false;
@@ -1094,7 +1137,15 @@ html body.gchat-on .jtab{display:flex!important}
      입력 중 = 입력칸에 글을 쓰는 동안 · 새 소식 = 이 기기에 처음 들어온 소식 말풍선 · 음성 = 기존 말로 묻기 마이크가 듣는 동안(이 화면엔 아직 마이크 없음) */
   /* 1차(#97): 얼굴·평상시·입력 중·계산 중·답변 완료·확인 필요·누름·움직임 끄기 · 2차: 새 소식(처음 보는 소식만)·아침 첫 접속 인사·이름 짓기 화면.
      음성은 이 화면에 마이크(voice.js)가 붙으면 voice:true 로 — 지금은 마이크가 없어 꺼 둠 */
-  try { if (BOT && CHAT) BOTUI = BOT.attach({ chat: $('chat'), news: true, voice: false }); } catch (e) { BOTUI = null; }
+  /* 비서(입력줄 옆·가장 최근 말의 얼굴·첫 화면 큰 비서)를 누르면 '비서 이름·움직임' 설정을 열고 이름 칸으로(대표 12/12 07:54 — 이름 바꾸는 곳을 쉽게). 설정 목록의 단추도 그대로 */
+  function openBotSet() {
+    if ($('botset').hidden) openPan('botset'); else botSetDraw();
+    var bs = $('botset'), nmI = $('bsName');
+    try { bs.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { try { bs.scrollIntoView(); } catch (x) {} }
+    try { nmI.focus({ preventScroll: true }); } catch (e) { nmI.focus(); }
+    T('asst_botset_tap', {});
+  }
+  try { if (BOT && CHAT) BOTUI = BOT.attach({ chat: $('chat'), news: true, voice: false, onOpen: openBotSet }); } catch (e) { BOTUI = null; }
   /* 3D 비서(assets/bot3d-mount.js — 대표 12/11 15:02·15:14): 첫 화면 큰 비서 하나만 미리 그린 3D 정지 그림으로(실시간 3D 는 기본 꺼짐). 표정은 위 평면 비서 상태(data-st) 그대로 */
   try { if (BOTUI && window.JDJ_BOT3D) window.JDJ_BOT3D.auto($('chat')); } catch (e) {}
   function botSetDraw() {
@@ -1438,9 +1489,11 @@ html body.gchat-on .jtab{display:flex!important}
   }
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {}; if (d.t !== 'jdj-asst-open') return;
-    omReceipt(true).then(function (receipt) { if (!receipt.length) return; return J(SITE + 'assistant/owner-msg.json?day=' + TODAY).then(function (c) { if (!c || !OMX) return; return OMX.sha(c.text).then(function (h) { omApply(c, receipt, h); }); }); }).catch(function () {}).then(takeInbox).then(function () { WANT = false; if (!typing()) bottom(); });
+    omCheck('push').catch(function () {}).then(takeInbox).then(function () { WANT = false; if (!typing()) bottom(); });
   });
   window.addEventListener('hashchange', function () { goneTo = ''; fromHash(); });
+  document.addEventListener('visibilitychange', omResume);   // P0 #132: 설치 앱·탭으로 돌아올 때 오늘 원고 다시 확인
+  window.addEventListener('pageshow', function (e) { if (e && e.persisted) omResume(); });
 
   /* ---------- 관심 단지 기준(대표 12/7 08:20): 내 집 > 관심 단지 > 기억한 단지 중 첫 곳의 최근 3개월 실거래 중간값 + 공시가격으로 1세대 1주택 종부세(2026·2027) ----------
      계산은 기존 도구(assistant-tools recent_trades·comp_tax — 공개 실거래·공시가격·tax-engine) 그대로. 실패하면 null(카드 없음). 하루 한 번만 계산 */
@@ -1599,6 +1652,11 @@ html body.gchat-on .jtab{display:flex!important}
       });
     })).catch(function () {});
   }
+  /* 전국 소식 제목 비교(P0 #132): 기호·띄어쓰기를 뺀 글자 두 개 묶음 → 겹침 비율(다이스 계수) 0.6 이상이면 같은 소식 */
+  function hotSig(t) { var s = String(t || '').replace(/<[^>]+>/g, '').replace(/[^0-9A-Za-z\uAC00-\uD7A3]/g, '').toLowerCase().slice(0, 60), g = {}; for (var i = 0; i < s.length - 1; i++) g[s.slice(i, i + 2)] = 1; return g; }
+  function hotSame(a, b) { var ka = Object.keys(a), kb = Object.keys(b); if (ka.length < 4 || kb.length < 4) return false; var n = 0; ka.forEach(function (k) { if (b[k]) n++; }); return 2 * n / (ka.length + kb.length) >= 0.6; }
+  /** 전국 소식의 보도 날짜(data/news.json 의 d) — 제목으로 찾음, 없으면 '' */
+  function hotDay(m) { var g = hotSig(m && m.head), it = (NEWS && Array.isArray(NEWS.items) ? NEWS.items : []).filter(function (x) { return x && x.t && hotSame(hotSig(x.t), g); })[0]; return it && /^\d{4}-\d{2}-\d{2}$/.test(String(it.d)) ? String(it.d) : ''; }
   function refresh() {
     drawMem();
     if (!IX) return Promise.resolve();
@@ -1634,6 +1692,10 @@ html body.gchat-on .jtab{display:flex!important}
         if (row0 && row0.am && (row0.am.cv || 0) < 2) { row0.am = m; up = 1; }
         return !(row0 || seenOk(k0));
       });
+      /* P0 #132 12/12(대표 실기기 '오늘 전국 소식'이 어제와 같은 '디에이치 반포124 분양가'): 뉴스 모음은 같은 사건이라도 대표 기사가 바뀌면 id 가 바뀌어
+         열쇠(p:hot-…)로는 이미 보낸 소식인지 못 알아봐요 → 이미 대화 줄에 있는(예전 날 포함) 소식과 제목이 거의 같은 전국 소식은 빼요(글자 두 개 묶음 겹침 60% 이상) */
+      var oldHd = []; log.forEach(function (r) { if (!r) return; if (r.am && r.am.head) oldHd.push(hotSig(r.am.head)); (Array.isArray(r.more) ? r.more : []).forEach(function (x) { if (x && x.head) oldHd.push(hotSig(x.head)); }); });
+      MSGS = MSGS.filter(function (m) { if (m.kind !== 'hot' || TH.has(log, A.msgKey(m, TODAY))) return true; var g = hotSig(m.head); return !oldHd.some(function (o) { return hotSame(o, g); }); });
       var hl = log.filter(function (r) { return r && r.id === 'hello@' + TODAY; })[0];
       if (hl && hl.v !== 2) {
         var tA = log.filter(function (r) { return r && r.am && /^p:/.test(String(r.id)) && dk(r.at) === TODAY; });
@@ -1654,7 +1716,7 @@ html body.gchat-on .jtab{display:flex!important}
         omFold(oa, oi); rows = [];
       }
       if (rows.length && NEWB) {   // 첫 방문자: 전국 큰 이슈 1개만 접힌 한 줄로(나머지는 관심이 생긴 뒤에)
-        var nb1 = fresh.filter(function (m) { return m.kind === 'hot'; }).sort(function (a, b) { return (b.big || 0) - (a.big || 0) || (b.pri || 0) - (a.pri || 0); })[0];
+        var nb1 = fresh.filter(function (m) { return m.kind === 'hot'; }).sort(function (a, b) { return hotDay(b).localeCompare(hotDay(a)) || (b.big || 0) - (a.big || 0) || (b.pri || 0) - (a.pri || 0); })[0];   // P0 #132: 가장 최근 보도부터(닷새 전 분양가 기사가 매일 '오늘 전국 소식'으로 오던 것)
         if (CHAT.find && CHAT.find('more:' + TODAY + ':nb')) nb1 = null;   // 하루 한 줄만
         rows = nb1 ? [{ who: 'bot', more: [nb1], ids: [A.msgKey(nb1, TODAY)], nb: 1, id: 'more:' + TODAY + ':nb', at: Date.now() }] : [];
         if (rows.length && TH.seenAdd) TH.seenAdd(TS.meta, rows[0].ids);
@@ -1930,12 +1992,13 @@ html body.gchat-on .jtab{display:flex!important}
   var hid = TH.hashId(location.hash), INB = FRESH.then(function () { return TH.inboxTake(); });
   /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data) — calc 사이트에는 news.json 이 없어 404 콘솔 오류가 나므로 부르지 않음(자리는 null 로 유지) */
   FRESH.then(function () {
-    var OMR = omReceipt();
+    var OMR = omReceipt(false, omFetchApply);
+    OMR.then(function (x) { OMC.at = Date.now(); if (x && x.fail) omRetry(); });   // P0 #132: 8초 안에 답이 없거나 서버 오류면 5초·15초·45초·2분 뒤 다시
     var OMP = OMR.then(function (receipt) { return preview() || receipt.length ? J(SITE + 'assistant/owner-msg.json?day=' + TODAY) : null; });
     return Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), Promise.resolve(null), OMP,
       OMR.then(function (receipt) { return receipt.length ? receipt : (preview() && TH.kvGet ? TH.kvGet('omsend') : []); }), OMP.then(function (c) { return c && OMX && typeof c.text === 'string' && c.sha256 ? OMX.sha(c.text) : ''; }).catch(function () { return ''; })]);
   }).then(function (r) {
-    try { omApply(r[5], r[6], r[7]); } catch (e) {}
+    try { if (omApply(r[5], r[6], r[7])) OMC.done = TODAY; } catch (e) {}
     IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
     NEWS = [r[3], r[4]].filter(function (n) { return n && n.at && n.items; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0] || null;
     return refresh();
@@ -1970,7 +2033,40 @@ html body.gchat-on .jtab{display:flex!important}
     LB = setv('--gch-b', b + 'px', LB);
     var bar = document.querySelector('#chat .gch-in'); if (bar && bar.offsetHeight) LH = setv('--gch-h', bar.offsetHeight + 'px', LH);
     if (was && ((was !== LB && (k || kw)) || (hw && Math.abs(ih - hw) > 80))) { if (PIN.on()) PIN.fit(); else if (end) PIN.bottom(); }   // 키보드가 열리고 닫힐 때만(보이는 영역만 줄든 화면 높이 자체가 줄든) — 처음 열 때 첫 화면 위치는 건드리지 않음
+    /* 머리줄(대표 12/12 08:04 '키보드가 열리면 위 머리줄이 반쯤 화면 밖'): 브라우저가 보이는 영역을 아래로 밀면(vv.offsetTop) 그만큼 머리줄을 내려 늘 보이게 */
+    var vt = vv && k && KBF() ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    LT = setv('--vv-top', vt ? vt + 'px' : '', LT); if (R.classList.contains('vvk') !== !!vt) R.classList.toggle('vvk', !!vt);
+    if (KBF()) KP.pin();
   }
+  var LT = '';
+  function KBF() { var a = document.activeElement; return !!(a && a.id === 'gcIn'); }
+  /* 입력 중 키보드가 열리는 동안 마지막 대화를 입력줄 바로 위에(대표 12/12 08:04 삼성 키보드 — '입력하는 동안 마지막 답이 첫 줄만 보이고 입력줄 뒤로 가려짐').
+     입력칸을 누를 때 대화 끝 근처(마지막 대화 끝이 입력줄에서 120px 안)·마지막 대화 윗부분이 보이는 중(첫 줄만 보임)·아직 손으로 스크롤하지 않음 중 하나면, 키보드가 올라오는 동안(보이는 영역 크기·위치가 바뀔 때마다 +
+     키보드 움직임이 끝날 때까지 몇 번 더) 마지막 대화 끝이 입력줄 위로 오게 맞춤. 위로 올려 예전 대화를 읽던 중이면(손으로 움직임) 그대로 둠. 방금 보낸 질문은 JDJ_PIN 이 맡음 */
+  var KP = (function () {
+    var NEAR = false, UT = 0, PT = 0, tm = [], tk = 0;
+    function gap(top) {
+      var log = document.querySelector('#chat .gch-log'), l = log && log.lastElementChild, bar = document.querySelector('#chat .gch-in');
+      if (!l || !bar || !bar.offsetHeight) return null;
+      if (top) { var bs = log.querySelectorAll('.gb.bot'); l = bs[bs.length - 1] || l; }   // 마지막 비서 말풍선의 윗부분
+      var r = l.getBoundingClientRect(); return (top ? r.top : r.bottom) - (bar.getBoundingClientRect().top - 8);
+    }
+    function pin() {
+      if (!NEAR || !KBF() || PIN.on() || !matchMedia('(max-width:1023px)').matches) return;
+      var d = gap(); if (d != null && d > 2) { window.scrollTo(0, window.scrollY + d); PT = Date.now(); }
+    }
+    function start() {
+      var d = gap(), t = gap(true); NEAR = d != null && (d <= 120 || t < 0 || UT <= PT);
+      tm.forEach(clearTimeout); tm = [];
+      if (!NEAR) return;
+      pin(); requestAnimationFrame(pin); [120, 300, 600, 1000].forEach(function (ms) { tm.push(setTimeout(pin, ms)); });
+    }
+    ['touchmove', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { UT = Date.now(); NEAR = false; }, { passive: true }); });
+    document.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'gcIn') start(); });
+    document.addEventListener('focusout', function (e) { if (e.target && e.target.id === 'gcIn') { NEAR = false; tm.forEach(clearTimeout); tm = []; } });
+    return { pin: function () { pin(); if (NEAR) { clearTimeout(tk); tk = setTimeout(pin, 150); } }, near: function () { return NEAR; } };
+  })();
+  window.JDJ_KBPIN = KP;
   /* 보낸 뒤 따라가기(JDJ_PIN) — 위 scrollHook 이 부름. 화면 위: 머리줄(고정일 때) 아래, 화면 아래: 입력줄(고정일 때) 위·키보드 위 */
   var PIN = (function () {
     var FOL = 0, END = true, busy = 0, UT = 0, MEID = '', MEAT = 0;

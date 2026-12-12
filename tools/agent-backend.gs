@@ -6,6 +6,9 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v116 변경 요약 한 줄(대표 2026-12-12 09:1x 'OpenAI 429·크레딧 소진은 바로 알림'): OpenAI 429(insufficient_quota·속도 제한 구분)·401/403 이면 메일 + 대표 휴대폰 운영 알림을 바로(같은 일 한 시간에 한 번, 이번 달 사용액 함께). 비용·모델·답 변화 없음. 되돌리기: v115.
+ * v115 변경 요약 한 줄(#316 브이월드 접속 원인 확인): landProbe 에 fresh=1(10분에 한 번, 캐시 무시)·실패 이유 문구(키·주소 가림)·vwDiag(키 유무·브이월드 첫 화면·주소 API·다른 국내 공공 서버 비교 → network/key/ok), 브이월드 오류 JSON(INCORRECT_KEY 등)을 실패로 읽음. 배포 확인(gas-deploy)이 fresh=1 로 물음. 새 유료 API·키 없음. 되돌리기: v114.
+ * v114 변경 요약 한 줄(대표 2026-12-12 07:29 승인 아이디어 ③·⑦): 내 비서 지시문 LLM_SYS 규칙 33(대출 갈아타기 점검 — news_rates 로 지금 금리 vs 은행 공시 한 달 차이, 은행·상품 이름·권유 금지, 수수료 비용 문장) · 34(답이 어려운 핵심 낱말에 기대면 끝에 '알아 두면 좋은 개념' 한 줄, 같은 대화에서 한 번만). 비용·도구 수·권한 변화 없음. 되돌리기: v113.
  * v113 변경 요약 한 줄(대표 12/12 07:02 '답은 우리 저장 자료로' · #316 건물 시가표준액): 필지 조회(landAddr·parcel_info)가 공시지가·개별주택가격·토지특성을 집예보가 모아 둔 timing data/parcel 저장본에서 먼저 읽고 없을 때만 브이월드, 건축HUB 건축물대장 표제부(큰 건물 한 동 — 주용도·구조·연면적·사용승인 연도)와 행안부 기준 건물 시가표준액 추정(상가·사무실·공장, 가감산율 제외), 바깥 자료가 모두 안 되면 source_down 으로 공식 조회 안내. 새 유료 API·새 키·도구 수 변화 없음. 되돌리기: v112.
  * v112 변경 요약 한 줄(engine #313 AI 비서 집중 개선 12/12 실제 AI 시험 48882063348·48882089371): 대표 등록 기기(시험 알림 기기 PUSH_TEST_DEVICE_ID)는 시험 코드 없이 실제 AI(대표 몫·같은 예산) + 내 비서 지시문 LLM_SYS 규칙 30~32 추가 — ㉚ 사용자가 준 숫자로 하는 계산(부족액·수익률·평↔㎡·월세 전환·기간)은 calc_card 에 식으로 넣고 '확인하지 못했어요'로 미루지 않기 ㉛ '기억하고 있어요' 되풀이 금지 ㉜ 구 전체 집계를 동 숫자처럼 쓰지 않기·없는 거래 예시 금지. 비용·모델·도구·개인정보 변화 없음(지시문만). 되돌리기: v111.
  * v111 변경 요약 한 줄(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검'): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글) 전월세 만기 3개월 전 알림을 '갱신·이사 결정 + 갱신 요구 마감일 + 보증금 돌려받을 날 + 보증보험 확인'으로 넓힘(사용자가 등록한 계약만, 주소·금액 안 씀). 비용·도구 수·권한 변화 없음. 되돌리기: v110.
@@ -14008,13 +14011,14 @@ function landVwCall(kind, pnu, rows, page, year, withPnu) {
   const host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim(), d = LAND_VW[kind];
   let j;
   try { j = dpGetJson('https://api.vworld.kr/ned/data/' + d.path + '?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host) + '&pnu=' + encodeURIComponent(pnu) + '&format=json&numOfRows=' + (rows || 100) + '&pageNo=' + (page || 1) + (year ? '&stdrYear=' + encodeURIComponent(year) : '')); }
-  catch (e) { return { ok: false, why: 'connect' }; }
+  catch (e) { return { ok: false, why: 'connect', msg: vwSafeMsg(e, key) }; }
   if (!j || j.http) return { ok: false, why: 'http ' + (j && j.http) };
   if (j.bad) return { ok: false, why: 'format' };
   let arr = null, err = null, total = null;
   (function find(o, depth) {
     if (!o || typeof o !== 'object' || depth > 4 || arr) return;
     if (o.resultCode && String(o.resultCode) !== 'INFO-000' && String(o.resultCode) !== '00') err = String(o.resultCode) + ' ' + String(o.resultMsg || '').slice(0, 60);
+    if (String(o.status || '').toUpperCase() === 'ERROR' && o.error) err = String(o.error.code || 'ERROR') + ' ' + String(o.error.text || '').slice(0, 60);   // v115 브이월드 키 오류(INCORRECT_KEY·UNAVAILABLE_KEY·만료·도메인 불일치)
     if (o.totalCount != null && total == null) total = Number(o.totalCount) || 0;
     if (Array.isArray(o.field)) { arr = o.field; return; }
     Object.keys(o).forEach(k => find(o[k], depth + 1));
@@ -14180,11 +14184,31 @@ function landProbe(p) {
   const pnu = String((p || {}).pnu || '1114010300').replace(/\D/g, '').slice(0, 19);
   if (pnu.length < 5) return { ok: false, err: 'pnu' };
   const C = CacheService.getScriptCache(), ck = 'lpb_' + pnu, hit = C.get(ck);
-  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  const o = { ok: true, v: 109, len: pnu.length };
-  ['price', 'house', 'feat', 'use'].forEach(k => { const x = landVwCall(k, pnu, 1); o[k] = x.ok ? { total: x.total, n: x.rows.length, year: (x.rows[0] || {}).stdrYear || '' } : { err: x.why }; });
+  const fresh = String((p || {}).fresh || '') === '1' && !C.get('lpf');   // v115 배포 확인용 새로 묻기(10분에 한 번만 — 공개 주소라 남용 막음)
+  if (hit && !fresh) { try { return JSON.parse(hit); } catch (e) {} }
+  if (fresh) { try { C.put('lpf', '1', 600); } catch (e) {} }
+  const o = { ok: true, v: 115, len: pnu.length, fresh: fresh, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
+  ['price', 'house', 'feat', 'use'].forEach(k => { const x = landVwCall(k, pnu, 1); o[k] = x.ok ? { total: x.total, n: x.rows.length, year: (x.rows[0] || {}).stdrYear || '' } : { err: x.why, msg: x.msg || '' }; });
+  if (['price', 'house', 'feat', 'use'].every(k => o[k].err)) o.diag = vwDiag();
   try { C.put(ck, JSON.stringify(o), 3600); } catch (e) {}
   return o;
+}
+/** v115 브이월드 접속 원인 가리기(값·키 없이): 키가 있는지·첫 화면 접속·주소 검색 API·다른 국내 공공 서버 비교 → 'network'(구글 서버에서 브이월드까지 연결이 안 됨 — 해외 접속 차단 또는 브이월드 장애) | 'key'(키 만료·도메인 불일치) | 'ok' */
+function vwSafeMsg(e, key) {
+  let m = String((e && e.message) || e || '').replace(/https?:\/\/\S+/g, '(주소)');
+  if (key) m = m.split(key).join('***');
+  return m.replace(/key=[^&\s]+/gi, 'key=***').slice(0, 90);
+}
+function vwDiag() {
+  const P = PropertiesService.getScriptProperties(), key = P.getProperty('VWORLD_KEY'), host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim();
+  const hit = (url, k) => { try { const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true }); const t = String(r.getContentText() || ''); return { http: r.getResponseCode(), err: ((t.match(/"code"\s*:\s*"([A-Z_]+)"/) || [])[1]) || '' }; } catch (e) { return { fail: vwSafeMsg(e, k) }; } };
+  const d = { key: !!key, domain: host.replace(/^https?:\/\//, '').slice(0, 60) };
+  d.home = hit('https://www.vworld.kr/', key);
+  d.api = key ? hit('https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&type=road&format=json&refine=true&simple=true&query=' + encodeURIComponent('서울특별시 중구 세종대로 110') + '&key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host), key) : null;
+  d.other = hit('https://apis.data.go.kr/', '');
+  const net = x => x && (x.fail || x.http >= 500);
+  d.why = !key ? 'no_key' : (net(d.api) && net(d.home) && !net(d.other)) ? 'network' : (d.api && /KEY|DOMAIN/.test(d.api.err || '')) ? 'key' : net(d.api) ? 'network' : 'ok';
+  return d;
 }
 /** 대표 확인용: 편집기 위 함수 목록에서 landSelfTest 를 고르고 '실행' → 아래 '실행 로그'에 자료별 결과. 시험 필지는 서울시청 부지(공공 건물). */
 function landSelfTest() {
@@ -14519,6 +14543,8 @@ const LLM_SYS = [
   '30. 사용자가 준 숫자로 하는 계산(합계·차액·부족액·나눗셈·비율·평↔㎡·단순 수익률·전세→월세 전환·버틸 기간)은 직접 셈하지 말고 calc_card 의 q 에 식으로 넣는다(예: "5억 + 350만 + 220만 − 3억 61만 − 1억 3천만", "2억 ÷ 200만", "1억 4,400만 ÷ 72억"). 앞 대화에 이미 나온 값(매매가·현금·비상금·대출·세금·중개보수)은 다시 묻지 말고 식에 넣는다. 결과가 nomatch·need 이면 숫자와 + − × ÷ 괄호만 남긴 식으로 한 번 더 부른다. 이런 계산을 "확인하지 못했어요"로 미루거나 계산기 화면으로 돌리지 않는다.',   // v112 계산 회피(실제 AI 시험 12/12)
   '31. 이미 들은 조건을 "~는 기억하고 있어요"처럼 답마다 따로 되풀이하지 않는다 — 계산·설명에 쓰기만 한다(사용자가 "기억해?"·"왜 또 물어"라고 할 때만 짧게 정리).',   // v111
   '32. 도구 결과의 지역 단위(시·구 전체 합계인지 동 하나인지)·기간·건수를 그대로 말한다. 구 전체 집계를 동 하나의 숫자처럼 쓰지 않고, 도구 결과에 없는 개별 거래 예시·날짜·금액을 만들지 않는다.',   // v111
+  '33. 대출 갈아타기(대환) 점검은 news_rates 에 사용자가 말한 지금 금리·남은 대출금·남은 기간만 담아 부르고, 결과의 한 달 차이·공시 기준일을 그대로 말한다. 은행·상품 이름을 말하거나 권하지 않고("갈아타세요" 금지), 중도상환수수료·인지세 같은 비용을 빼야 실제로 남는 돈이라고 덧붙인다. 지금 금리를 모르면 되묻는다.',   // v114 아이디어 ③
+  '34. 답이 처음 듣기 어려운 핵심 낱말(전세가율·채권최고액·대항력·확정일자·중도상환수수료·DSR·LTV·코픽스·공시가격·과세기준일·계약갱신요구권·용도지역 등)에 기대고 있으면, 답 맨 끝에 "알아 두면 좋은 개념 — 낱말: 쉬운 한 문장"을 한 줄만 붙인다. 이 대화에서 이미 풀어 준 낱말, 인사·짧은 확인 답에는 붙이지 않는다. 권유·예측을 넣지 않고 600자 안에 포함한다.'   // v114 아이디어 ⑦
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -14800,9 +14826,15 @@ function llmCall(b) {
   const code = res.getResponseCode();
   if (code !== 200) {
     llmAdd(A, tier, 0, 0, 0, true, b._who);
-    if (code === 401 || code === 403) withLock(() => { const u = llmUse(A.P); llmMail(u, 'llm-key', `내 비서 AI 키를 확인해 주세요(OpenAI 응답 ${code})`, ['스크립트 속성 OPENAI_API_KEY 값이 맞는지, 프로젝트에서 모델 사용이 허용돼 있는지 확인해 주세요. 그동안 내 비서는 자체 길잡이로 답해요.']); llmSave(A.P, u); });
-    if (code === 429) withLock(() => { const u = llmUse(A.P); llmMail(u, 'llm-429', '내 비서 AI 요청이 거절됐어요(OpenAI 429 — 크레딧 소진 또는 속도 제한)', ['OpenAI 결제 화면의 남은 크레딧을 확인해 주세요(자동 충전은 꺼 둔 상태가 맞아요). 그동안 내 비서는 자체 길잡이로 답해요.']); llmSave(A.P, u); });
-    return llmFail(code === 429 ? 'busy' : 'fail', { code: code });
+    if (code === 401 || code === 403) withLock(() => { const u = llmUse(A.P); aiAlert(u, 'llm-key', `내 비서 AI 키를 확인해 주세요(OpenAI 응답 ${code})`, ['스크립트 속성 OPENAI_API_KEY 값이 맞는지, 프로젝트에서 모델 사용이 허용돼 있는지 확인해 주세요. 그동안 내 비서는 자체 길잡이로 답해요.']); llmSave(A.P, u); });
+    /* v114 대표 12/12 09:1x '429·크레딧 소진은 바로 알림'(12/12 08:18~ 잔액 -3.37달러로 전부 429, 대표가 늦게 앎): 메일 + 대표 휴대폰 운영 알림을 바로, 같은 일은 한 시간에 한 번. insufficient_quota(크레딧)·rate_limit(속도) 구분 */
+    if (code === 429) { let ec = ''; try { const ej = JSON.parse(res.getContentText() || '{}'); ec = String((ej.error && (ej.error.code || ej.error.type)) || ''); } catch (e) { ec = ''; }
+      const quota = /quota|billing|insufficient/i.test(ec), hr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH');
+      withLock(() => { const u = llmUse(A.P); aiAlert(u, 'llm-429:' + hr, quota ? '내 비서 AI 멈춤 — OpenAI 크레딧 소진(429 insufficient_quota)' : '내 비서 AI 요청 거절(OpenAI 429 ' + (ec || '속도 제한') + ')', [quota ? 'OpenAI 결제 화면(platform.openai.com → Billing)에서 크레딧을 충전하거나 자동 충전을 켜 주세요. 충전 전까지 실제 AI 답이 모두 멈추고 화면은 "AI 연결이 잠시 원활하지 않아" 안내 뒤 집예보 자료로 답해요.' : 'OpenAI 사용 한도(Settings → Limits: 프로젝트·조직 한도)를 확인해 주세요. 그동안 화면은 안내 뒤 집예보 자료로 답해요.', `이번 달 대표·시험·일반 AI 사용 약 ${Math.round(Number(u.mon && u.mon.won) || 0).toLocaleString()}원.`]); llmSave(A.P, u); }); }
+    /* v116 진단(12/12 잔액·한도 정상인데 429 계속): OpenAI 오류 종류·짧은 문구·조직/프로젝트 머리글·요청 모델만 돌려줌(키·대화 글 없음) */
+    let ed = {}; try { const ej = JSON.parse(res.getContentText() || '{}'), er = ej.error || {}, hd = res.getHeaders ? res.getHeaders() : {}, hv = k => String(hd[k] || hd[k.toLowerCase()] || '').slice(0, 40);
+      ed = { et: String(er.type || '').slice(0, 40), ec: String(er.code || '').slice(0, 40), em: String(er.message || '').replace(/sk-[A-Za-z0-9_\-]+/g, 'sk-…').slice(0, 160), org: hv('openai-organization'), proj: hv('openai-project'), model: String(payload.model || '') }; } catch (e) { ed = { model: String(payload && payload.model || '') }; }
+    return llmFail(code === 429 ? 'busy' : 'fail', Object.assign({ code: code }, ed));
   }
   let j; try { j = JSON.parse(res.getContentText()); } catch (e) { llmAdd(A, tier, 0, 0, 0, true, b._who); return llmFail('bad'); }
   const r = llmRead(j), won = llmAdd(A, tier, r.tin, r.tcin, r.tout, false, b._who);
@@ -14822,7 +14854,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v113';
+const SERVER_VERSION = 'v116';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
