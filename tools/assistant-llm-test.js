@@ -45,6 +45,7 @@ const mk = (now, data) => {
   check('서버: 허용 도구 이름 = 화면 assistant-tools 목록', (() => { const m = /const LLM_TOOL_NAMES = (\[[^\]]+\])/.exec(gsSrc); return m && JSON.stringify(eval(m[1]).sort()) === JSON.stringify(TL.NAMES.slice().sort()); })());
 
   const S = mk('2026-12-05T10:00:00+09:00');
+  S.props.LLM_PUBLIC = '0';   // v113 일반 공개 기본 켜짐 — 대표 코드 흐름은 끈 상태에서 확인
   const dev = 'abcdefgh12345678';
   const req0 = { text: '은마 팔고 래미안 사려는데 양도세 얼마 나와요? 제 번호 010-1234-5678', turns: [{ r: 'u', t: '안녕하세요 저는 김철수입니다' }], pending: null, tools: TL.NAMES, today: '2026-12-05' };
   let r = S.post({ action: 'llm', kind: 'plan', dev, code: 'whatever', req: req0 });
