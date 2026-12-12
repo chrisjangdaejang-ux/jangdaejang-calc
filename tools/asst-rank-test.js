@@ -89,7 +89,7 @@ check('더 보여줘: 6위부터', rm.off === 5 && (!rm.rows.length || /^6\./.te
 
 /* ⑤ 화면 연결 */
 const GJ = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
-check('guide.js: 순위 의도를 단지 이름 찾기·실제 AI 먼저보다 앞에서', GJ.indexOf("script('assets/asst-rank.js?v=4')") > 0 && GJ.indexOf('JDJ_ARANK') < GJ.indexOf('const aiFirstOn') && GJ.indexOf("stat('guide_rank'") > 0);
+check('guide.js: 순위 의도를 단지 이름 찾기·실제 AI 먼저보다 앞에서', GJ.indexOf("script('assets/asst-rank.js?v=5')") > 0 && GJ.indexOf('JDJ_ARANK') < GJ.indexOf('const aiFirstOn') && GJ.indexOf("stat('guide_rank'") > 0);
 check('guide.js: 후보 단추는 말한 지역 안에서만(narrowC)', /말한 지역 밖 후보는 내지 않음/.test(GJ) && /if \(!cs\.length\) cs = null;/.test(GJ));
 
 check('guide.js: 순위 카드 이어 묻기(rk)·단추로도 순위(btn 허용)·카드 줄 쌓기(li.st, 넘치지 않게)', /RK\.follow\(t, rkPrev, IX\)/.test(GJ) && /rk: \{ reg: rg, metric: rI\.metric/.test(GJ) && /\.gb\.card li\.st span\{display:block[^}]*white-space:normal[^}]*overflow-wrap:anywhere/.test(GJ) && /c\.stack \? 5 : 4/.test(GJ));
@@ -130,7 +130,7 @@ check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
   r = await run({ region: '대구', metric: 'hi', offset: 5 }); check('도구 region_rank: offset 5 → 6위부터', r.ok && /^6\./.test(r.value.rows[0]), r.value && r.value.rows[0]);
   const LG = require('../assets/llm-gateway.js'), d = LG.toolDefs(TL).find(x => x.name === 'region_rank');
   check('도구 region_rank: 설명 600자 안·region 필수', d && d.description.length <= 600 && (d.parameters.required || []).indexOf('region') >= 0);
-  check('서버: region_rank 허용·지시문 규칙', /'region_rank'\]/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')) && /region_rank 로 확인/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')));
+  check('서버: region_rank 허용·지시문 규칙', /'region_rank'[,\]]/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')) && /region_rank 로 확인/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')));
 console.log(`asst-rank(지역 순위·의도 말·이름 충돌): 질문 ${nQ}개 · ${ok} 통과 · ${bad} 실패`);
 if (bad) { console.log('실패 갈래:', JSON.stringify(fails)); process.exitCode = 1; }
 })();
