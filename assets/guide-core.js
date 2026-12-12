@@ -642,8 +642,9 @@
     }
     /* 한 발화에 두 사람 1년 원리금 — '제 대출 1년 원리금은 300만 원, 배우자 대출 1년 원리금은 600만 원'·'아내 600만이고 본인 300만'(앞뒤 순서·호칭·한글 금액·두 문장)
        → 사람마다 따로 넣어요(engine PR #337 ChatGPT 재현: 배우자 몫을 다시 묻거나 대출 한도 상담으로 빠지던 것) */
+    const completedPair = last && last.sc === 'rent_to_buy' && last.a && last.a.pairDone;
     const twoPay = (() => {
-      if (!pairState || t.length > 120 || !/(원리금|상환액|상환금|갚)/.test(t)) return null;
+      if ((!pairState && !completedPair) || t.length > 120 || !/(원리금|상환액|상환금|갚)/.test(t)) return null;
       const PR = /(배우자|아내|남편|부인|와이프|신랑)|(?:^|[\s,.])(제|내|본인|저의|저는|나는|나의)(?=\s|$|의|는|은|가)/g, marks = [];
       let x; while ((x = PR.exec(t))) marks.push({ who: x[1] ? 'sp' : 'me', i: x.index });
       if (!marks.some(m => m.who === 'sp') || !marks.some(m => m.who === 'me')) return null;
@@ -658,6 +659,14 @@
       }
       return got.me != null && got.sp != null ? got : null;
     })();
+    if (twoPay && completedPair && !pairState) {
+      const pairDone = Object.assign({}, completedPair, { ownDebt: twoPay.me, spouseAnnual: twoPay.sp });
+      const debt = twoPay.me + (last.a.ownIncomeConfirmed ? 0 : twoPay.sp);
+      const a = Object.assign({}, last.a, { pairDone, debt });
+      delete a.side_debt;
+      return { st: { id: 'rent_to_buy', a, from: { debt: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
+        fix: `본인 원리금은 ${won(twoPay.me)}, 배우자 원리금은 ${won(twoPay.sp)}으로 고쳐서 다시 계산할게요.` };
+    }
     if (twoPay) {
       const a = Object.assign({}, pairState, { debt: twoPay.me, spouseAnnual: twoPay.sp });
       delete a.side_debt;
@@ -700,7 +709,7 @@
       if (both || solo) {
         const D = last.a.pairDone, s = Object.assign({}, last.a, { incomePair: { own: D.own, spouse: D.spouse }, debt: D.ownDebt });
         delete s.pairDone; delete s.side_debt;
-        if (D.spouseDbal) { s.spouseDbal = D.spouseDbal; s.spouseAnnual = D.spouseAnnual; } else { delete s.spouseDbal; delete s.spouseAnnual; }
+        if (D.spouseDbal || D.spouseAnnual != null) { s.spouseDbal = D.spouseDbal; s.spouseAnnual = D.spouseAnnual; } else { delete s.spouseDbal; delete s.spouseAnnual; }
         if (both && D.spouseDbal && D.spouseAnnual == null) {
           return { ask: { t: '배우자 대출의 1년 원리금(원금과 이자를 합쳐 1년에 갚는 돈)을 알려 주세요. 확인한 금액으로 합산 기준을 계산할게요.', why: '' }, st: null, last: { sc: 'rent_to_buy', a: Object.assign(s, { spouseCombinePending: true }) } };
         }
