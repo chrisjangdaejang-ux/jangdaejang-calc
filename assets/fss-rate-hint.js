@@ -37,7 +37,7 @@
     var box = document.createElement('div');
     box.id = 'fssHint'; box.className = 'hint';
     box.style.cssText = 'font-size:13px;line-height:1.5;margin-top:6px;color:var(--sub,#4E5968)';
-    box.innerHTML = '<span></span> <button type="button" style="min-height:var(--touch,44px);padding:0 10px;margin:4px 0;border:1px solid var(--line,#E5E8EB);border-radius:10px;background:#fff;color:var(--blue,#3182F6);font-weight:600" hidden></button><br><small style="color:var(--sub2,#6B7684)"></small>';
+    box.innerHTML = '<span></span> <button type="button" style="min-height:var(--touch,44px);padding:0 10px;margin:4px 0;border:1px solid var(--line,#E5E8EB);border-radius:10px;background:#fff;color:var(--blue,#3182F6);font-weight:600" hidden></button><br><small style="color:var(--sub2,#6B7684);font-size:12px"></small>';
     box.querySelector('span').textContent = h.text;
     box.querySelector('small').textContent = h.src;
     var b = box.querySelector('button');
