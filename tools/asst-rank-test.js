@@ -67,6 +67,8 @@ const S0 = Array(36).fill(5000), c0 = '0'.repeat(30) + '111111';
 const T = [fake('정상', '84㎡대', 84.9, S0, c0), fake('튀는값', '84㎡대', 84.9, S0.slice(0, 35).concat([15000]), c0), fake('빈달이어씀', '84㎡대', 84.9, Array(36).fill(9000), '1'.repeat(30) + '000000'), fake('한건', '84㎡대', 84.9, Array(36).fill(9500), '0'.repeat(35) + '1')];
 const tr = R.rank(T, FX.months, M, { metric: 'hi' });
 check('튀는 값(지난 1년 중간값의 1.6배 넘음)·빈 달 값·6개월 1건은 순위 밖', tr.rows.map(r => r.apt).join() === '정상' && tr.skip.odd >= 1 && tr.skip.stale >= 1 && tr.skip.few >= 1, { rows: tr.rows.map(r => r.apt), skip: tr.skip });
+const gp = { '27260': 1940 }, hg = R.rank(FX.units, FX.months, M, { metric: 'pp', guPpy: c => gp[c] || 0 });
+check('거래 적은 평형이 구 중간값 3.5배 넘으면 제외(수성범어W 99㎡대 2건 8,024만 원 = 수성구 4.1배)', !hg.rows.some(r => r.apt === '수성범어W' && r.band === '99㎡대'), hg.rows.map(r => r.apt + r.band));
 const C = R.card(hi, D, 'hi', gu);
 check('카드: 제목 곳 수 = 줄 수(대표 09:55 "5곳인데 4줄")·줄마다 쌓기(stack)', new RegExp(C.ex2.length + '곳$').test(C.head) && C.stack === true && C.ex2.length <= 5, { head: C.head, n: C.ex2.length });
 check('카드: 기준(총액 순)·전용 3.3㎡당 표기·건수·기준 기간·출처·호가 구분', /최근 거래 총액 순/.test(C.ex) && /전용 3\.3㎡당/.test(C.ex2[0][1]) && /최근 6개월 \d+건/.test(C.ex2[0][1]) && /2026년 \d+월~2026년 \d+월 계약 국토교통부 실거래/.test(C.asOf) && /호가/.test(C.ex), C);
@@ -112,6 +114,7 @@ check('guide.js: 순위 카드 이어 묻기(rk)·단추로도 순위(btn 허용
       await br.close();
     } else console.log('브라우저 없음 — 화면 넘침 확인 건너뜀');
   } else console.log('playwright 없음 — 화면 넘침 확인 건너뜀');
+check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
 console.log(`asst-rank(지역 순위·의도 말·이름 충돌): 질문 ${nQ}개 · ${ok} 통과 · ${bad} 실패`);
 if (bad) { console.log('실패 갈래:', JSON.stringify(fails)); process.exitCode = 1; }
 })();

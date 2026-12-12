@@ -111,6 +111,8 @@
       const hist = []; for (let i = Math.max(0, li - 12); i < li; i++) if ((c[i] || 0) > 0 && s[i] > 0) hist.push(s[i]);
       const hm = med(hist), ppy = s[li];
       if (hm > 0 && hist.length >= 3 && (ppy > hm * 1.6 || ppy < hm * 0.6)) { skip.odd++; continue; }
+      /* 거래가 적은(6개월 4건 미만) 평형이 그 구 3.3㎡당 중간값의 3.5배를 넘으면 제외(17개 시·도 점검 12/12 — 대구 수성범어W 99㎡대 2건 8,024만 원 = 수성구 중간값의 4.1배) */
+      const gp = opt.guPpy ? +opt.guPpy(u[0]) || 0 : 0; if (gp > 0 && n6 < 4 && ppy > gp * 3.5) { skip.odd++; continue; }
       const r = { k, band: u[3], area: u[4], ppy, price: M.toPrice(ppy, u[4]), at: months[li], n6 };
       cur.bands.push(r); cands.push(r);
     }

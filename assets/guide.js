@@ -1360,7 +1360,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           let units = null; try { units = await unitsOf(rg.id); } catch (e) { units = null; } LOG.pop();
           if (units && root.JDJ_MINE) {
-            const R = RK.rank(units, IX.months || [], root.JDJ_MINE, Object.assign({ metric: rI.metric, n: rI.n, codes: rg.kind === 'sgg' ? rg.codes : null }, rI.opt || {}));
+            const R = RK.rank(units, IX.months || [], root.JDJ_MINE, Object.assign({ metric: rI.metric, n: rI.n, codes: rg.kind === 'sgg' ? rg.codes : null, guPpy: c => { const v = (((IX.sgg || {})[c] || {}).s || []).filter(x => x > 0); return v.length ? v[v.length - 1] : 0; } }, rI.opt || {}));
             const gu = c => ((IX.sgg || {})[c] || {}).name || '';
             stat('guide_rank', { k: rI.metric, r: rg.kind });
             bot('', { card: RK.card(R, rg, rI.metric, gu), links: [{ t: '지역 시세 순위 보기', href: BASE + 'rank/' }, { t: '지도에서 보기', href: BASE + 'map/' }], sid: 'rank', rk: { reg: rg, metric: rI.metric, opt: Object.assign({}, rI.opt || {}) } });
