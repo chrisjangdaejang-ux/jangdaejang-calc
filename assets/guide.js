@@ -1602,7 +1602,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 부동산 종류 지키기(engine #239 P0 — 대표 12/11 19:38 '청담동 명품거리 건물 최근에 거래된건 알려줘'가 아파트 '디팰리스' 카드로 가던 것): 상가·건물 거래·시세 질문은
          공개 상업업무용 매매 실거래(comm/{구}.json)에서 지역·기간·종류를 맞춰 실제 거래 목록으로. 지역을 되물었으면 다음 짧은 답(구·동)과 합침. 비용 0원 */
       if (t && qv === undefined && !(ST && ST.id && !ST.done && ST.asked && !C().ownQ(t))) {
-        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=1');
+        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=2');
         if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=10');
         const AKd = root.JDJ_AKIND;
         let tk = t;
@@ -1872,7 +1872,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const topicQ = !!(root.JDJ_ASK_CORE && root.JDJ_ASK_CORE.topicOnly && root.JDJ_ASK_CORE.topicOnly(t));
         /** 단지 시세 카드(최근 실거래·기준 월·면적) + 다음 행동 — 단지 경로와 마지막 수단(메뉴 카드 대신)이 함께 씀 */
         /* 말한 종류(건물·상가·토지·오피스텔…)가 아파트가 아닌데 아파트 단지로 바꿔 답하지 않기(assets/asst-kind.js — 단지 카드·비슷한 단지 단추·마지막 수단 모두) */
-        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=1');
+        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=2');
         const kindMis = nm => !!(root.JDJ_AKIND && root.JDJ_AKIND.mismatch(t, nm));
         const kindMiss = () => { const el = root.JDJ_AKIND.elsewhere(t) || { say: '', links: [] }; stat('guide_kind_block', {}); bot(el.say, { links: el.links.map(l => Object.assign({}, l, { href: BASE + l.href })) }); ST = null; save(); paint(); };
         const djShow = async (picks, res, fzNote) => {

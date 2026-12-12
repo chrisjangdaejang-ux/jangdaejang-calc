@@ -21,8 +21,12 @@
   const clean = t => String(t || '').replace(/무주택\S*/g, '').replace(/(아파트|단지)\s*(상가|내\s*상가)/g, '$1상가');
   /** 말한 종류 — { k, ks:[…], label } 또는 null. 아파트를 분명히 말하면 k='apt'. 상가와 건물을 함께 말하면(상가건물) k='cg' */
   function kindOf(t) {
-    const s = clean(t);
-    if (APT.test(s)) return { k: 'apt', ks: ['apt'], label: '아파트' };
+    /* '아파트 단지 내 상가'는 상가, '오피스텔 건물'·'공장 건물'은 오피스텔·공장(engine PR #331 ChatGPT 644문항 진단: 아파트·통건물로 바뀌던 것) */
+    let s = clean(t).replace(/(?:아파트|단지)\s*(?:단지\s*)?(?:내\s*)?상가/g, ' 단지내상가 ').replace(/(오피스텔|공장|창고|물류센터)\s*(?:건물|빌딩|동)/g, '$1');
+    if (APT.test(s)) {
+      const r = /분양권/.test(s) ? 'presale' : /입주권/.test(s) ? 'right' : '';   // 분양권·입주권은 아파트 자료로 보되 하위 종류로 구분(거래 목록·세금은 따로)
+      return r ? { k: 'apt', ks: ['apt'], label: r === 'presale' ? '아파트 분양권' : '입주권', sub: r } : { k: 'apt', ks: ['apt'], label: '아파트' };
+    }
     const ks = Object.keys(KINDS).filter(k => KINDS[k].words.test(s));
     if (!ks.length) return null;
     if (ks.indexOf('g') >= 0 && ks.indexOf('c') >= 0) return { k: 'cg', ks: ['g', 'c'], label: '상가·건물' };
