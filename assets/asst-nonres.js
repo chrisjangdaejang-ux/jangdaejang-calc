@@ -104,12 +104,13 @@
       rows = rows.concat(R.rows);
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
     });
+    if (o.pMin || o.pMax) rows = rows.filter(r => kind === 'land' || ((!o.pMin || r.amt >= o.pMin) && (!o.pMax || r.amt <= o.pMax)));   // 비슷한 가격대(만 원) — '주변에 비슷한 가격의 다른 부동산'
     if (o.dong) { const dn = String(o.dong).replace(/\s/g, ''); rows = rows.filter(r => String(r.d || '').replace(/\s/g, '').indexOf(dn.replace(/동$/, '')) === 0); }
     const total = rows.length;
     const key = kind === 'land' ? (r => r.med) : metric === 'pp' ? (r => r.ppy) : (r => r.amt);
     rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' ? key(a) - key(b) : key(b) - key(a));
     const pick = rows.slice(off, off + n);
-    const place = (o.regionName || '') + (o.dong ? ' ' + o.dong : '');
+    const place = (o.regionName || '') + (o.dong ? ' ' + o.dong : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
     const what = metric === 'lo' ? '낮은' : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '㎡당 가격 높은' : '거래가 높은';
     const head = kind === 'land' ? `${place} 땅(${jimok}) ㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${place} ${K.t} ${what} 거래 ${pick.length}건`;
     let lines, basis, asOf;

@@ -84,6 +84,8 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('도구: 같은 이름 동네(송도 — 인천 연수구·포항) → 어디인지 묻기', a4.ok === false && a4.why === 'need' && /연수구/.test(a4.ask.t) && /포항/.test(a4.ask.t), a4);
     const a5 = await T.run({ kind: 'building', region: '인천 송도' }, E);
     check('도구: "인천 송도" → 인천 안의 송도동(연수구)으로 좁힘', (a5.ok && /연수구 송도동/.test(a5.value.head)) || (a5.why === 'nodata' && /연수구/.test(a5.value.said)), a5);
+    const rp = await T.run({ kind: 'building', region: '서울', price_min: 500000, price_max: 1500000 }, E);
+    check('도구: 가격대(50억~150억) 안 거래만', rp.ok && rp.value.rows.length >= 1 && /50억 원~150억 원/.test(rp.value.head), rp.value && rp.value.head);
     const r7 = await T.run({ kind: 'building', region: '서울', dong: '없는동' }, E);
     check('도구: 동 안에 거래가 없으면 nomatch + 구 전체로 넓히기 안내', r7.ok === false && r7.why === 'nomatch' && /넓혀/.test(r7.value.note), r7);
   }
@@ -95,6 +97,9 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('인자 확인: 인천 송도 → region 인천 연수구 + dong 송도동 통과', !g({ kind: 'offi', region: '인천 연수구', dong: '송도동' }, '인천 송도 가장 비싼 오피스텔').miss.length);
     check('인자 확인: offset 0(1위부터 — 기본값)은 막지 않음(region_rank 도)', !g({ kind: 'offi', region: '부산', metric: 'hi', offset: 0 }, '부산에서 제일 비싼 오피스텔').miss.length && !HY.groundArgs('region_rank', { region: '대구', offset: 0 }, ['대구에서 가장 비싼 아파트는?'], [], {}).miss.length);
     check('인자 확인: 말하지 않은 offset 5 는 여전히 막음', g({ kind: 'building', region: '서울', offset: 5 }, '서울 제일 비싼 건물').miss[0] === 'offset');
+    const gp = HY.groundArgs('nonres_rank', { kind: 'offi', region: '강남구', price_min: 72000, price_max: 108000 }, ['주변에 비슷한 가격의 다른 부동산은?'], [{ tool: 'market_lookup', r: { ok: true, value: { head: '강남구 최근 3개월 중간 전세금은 9억 원이에요' } } }], {});
+    check('인자 확인: 비슷한 가격대(앞 결과 9억 ±20%)는 통과', !gp.miss.length && gp.args.price_min === 72000, gp);
+    check('인자 확인: 앞 대화와 동떨어진 가격대(50억)는 막음', HY.groundArgs('nonres_rank', { kind: 'offi', region: '강남구', price_min: 500000 }, ['주변에 비슷한 가격의 다른 부동산은?'], [{ tool: 'market_lookup', r: { ok: true, value: { head: '9억 원' } } }], {}).miss.indexOf('price_min') >= 0);
     check('인자 확인: 말하지 않은 지역(부산)은 여전히 막음', g({ kind: 'building', region: '부산' }, '강남에서 가장 비싼 빌딩').miss[0] === 'region');
     const r8 = await TL.TOOLS.nonres_rank.run({ kind: 'building', dong: '강남' }, E);
     check('도구: dong 에 구 이름(강남)이 와도 강남구로(경남 진주 강남동 아님)', r8.ok && /서울 강남구 건물/.test(r8.value.head), r8.value && r8.value.head);
@@ -109,6 +114,9 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   }
   /* ④ 서버 지시문·도구 목록·화면 연결 */
   {
+    const GJ = fs.readFileSync(path.join(ROOT, 'assets', 'guide.js'), 'utf8');
+    check('58 문서 3순위: 순위 카드가 답 못 하는 말(수익률·임대·전세·이유·비슷한)은 규칙이 가로채지 않음 · AI 연결 중엔 지역 되묻기도 AI 에게', /\(수익\|임대\|전세\|월세\|세입\|이유\|왜\|어떻게\|주변\|비슷한\)/.test(GJ) && /if \(\(!rg \|\| rg\.kind === 'amb'\) && aiLiveNow\) rI = null;/.test(GJ));
+    check('서버 규칙 35(v126): 그중 임대수익률·비슷한 가격', /그중 임대수익률이 높은 곳/.test(fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8')));
     const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), page = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
     check('서버: 허용 도구에 nonres_rank', /'region_rank', 'nonres_rank'\]/.test(gs));
     check('서버 규칙 35: 비주거는 아파트 순위로 바꾸지 않고 nonres_rank · "확인할 수 없어요"로 끝내지 않음', /아파트 순위\(region_rank\)로 바꾸지 말고 nonres_rank/.test(gs) && /"자료로 확인할 수 없어요"로 끝내지 않는다/.test(gs));
