@@ -464,6 +464,9 @@
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
       else if (sp.type === 'when') ok = grounded('acq', v, texts);
       else if (name === 'chungyak' && k === 'married') ok = /^(n|no|미혼)$/i.test(String(v)) ? /(미혼|싱글|결혼안|혼인안|안했|결혼전)/.test(flatOf(texts.join(' '))) : grounded('acq', v, texts);   // 혼인신고일 또는 미혼(문장에 있을 때만)
+      /* 지역·동 인자(region·dong): AI 가 '마포'를 '마포구', '여의도'를 '영등포구 여의도동'처럼 행정 이름으로 바꿔 넣는 것은 지어낸 값이 아님 — 낱말 하나라도 끝말(구·시·동…)을 뗀 뿌리가 사용자 글에 있으면 통과
+         (12/12 실제 화면 시험 48946449069: '마포 제일 비싼 빌라'·'강남에서 가장 비싼 빌딩'이 region '마포구'·'강남구'로 ask_user 가 돼 '지역을 인식하지 못했어요'로 끝나던 것) */
+      else if (sp.type === 'str' && (k === 'region' || k === 'dong')) { const f = flatOf(texts.join(' ')); ok = grounded('sell_name', v, texts) || String(v).split(/\s+/).some(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
       else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
       else if (sp.type === 'q') {   // 규칙 상담 도구의 짧은 질문(대표 12/10 10:41): 그 안의 금액은 사용자 글·앞 도구 결과 금액에 있는 것만, 그 밖 숫자는 사용자 글·앞 결과·'한 명' 같은 말에 있는 것만(언어모델이 조건을 지어 넣지 않게)
         const G0 = GC(), all = texts.join(' '), allN = all.replace(/(\d),(?=\d{3})/g, '$1');

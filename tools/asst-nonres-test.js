@@ -87,6 +87,16 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const r7 = await T.run({ kind: 'building', region: '서울', dong: '없는동' }, E);
     check('도구: 동 안에 거래가 없으면 nomatch + 구 전체로 넓히기 안내', r7.ok === false && r7.why === 'nomatch' && /넓혀/.test(r7.value.note), r7);
   }
+  /* ②-2 AI 인자 확인(assistant-hybrid groundArgs): '마포'를 '마포구'로, '송도'를 '인천 연수구'+'송도동'으로 넣은 것은 지어낸 값이 아님(12/12 실제 화면 시험 ask_user 로 끝나던 것) */
+  {
+    const HY = require('../assets/assistant-hybrid.js'), g = (a, t) => HY.groundArgs('nonres_rank', a, [t], [], { today: '2026-12-12' });
+    check('인자 확인: 마포 → region 마포구 통과', !g({ kind: 'villa', region: '마포구' }, '마포 제일 비싼 빌라').miss.length);
+    check('인자 확인: 강남 → region 강남구 통과', !g({ kind: 'building', region: '강남구' }, '강남에서 가장 비싼 빌딩 어디야').miss.length);
+    check('인자 확인: 인천 송도 → region 인천 연수구 + dong 송도동 통과', !g({ kind: 'offi', region: '인천 연수구', dong: '송도동' }, '인천 송도 가장 비싼 오피스텔').miss.length);
+    check('인자 확인: 말하지 않은 지역(부산)은 여전히 막음', g({ kind: 'building', region: '부산' }, '강남에서 가장 비싼 빌딩').miss[0] === 'region');
+    const r8 = await TL.TOOLS.nonres_rank.run({ kind: 'building', dong: '강남' }, E);
+    check('도구: dong 에 구 이름(강남)이 와도 강남구로(경남 진주 강남동 아님)', r8.ok && /서울 강남구 건물/.test(r8.value.head), r8.value && r8.value.head);
+  }
   /* ③ 질문 낱말 → 종류(대표 실제 화면 시험 21문항 ui-hijack-v1) */
   {
     const set = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'ai-live', 'sets', 'ui-hijack-v1.json'), 'utf8'));

@@ -389,6 +389,9 @@
       const NR = root.JDJ_NONRES || req('./asst-nonres.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
       if (!NR || !AR || !ix || !E.loadNR) return { ok: false, why: 'nodata' };
       let rg = AR.regionOf(String(a.region || ''), ix), dong = a.dong || '', pre = '';
+      /* dong 에 구·시 이름이 온 경우('강남' → 강남구 — 12/12 실제 화면 시험에서 경남 진주시 강남동으로 찾던 것) */
+      if (dong && !/(동|가|리|읍|면)$/.test(String(dong).trim())) { const r2 = AR.regionOf(String(dong), ix); if (r2 && r2.kind === 'sgg' && (!rg || rg.kind === 'sido')) { rg = r2; dong = ''; } }
+      const sdShort = c => { const g = (ix.sgg || {})[c] || {}, sd = (ix.sido || []).filter(x => x.name === g.sido)[0]; return sd && sd.short ? sd.short : String(g.sido || '').slice(0, 2); };
       /* 동·동네 이름만 온 경우(여의도·송도·성수동·청담동 — 12/12 실제 화면 시험): 토지 목록(land/index.json 동 이름)으로 그 동이 속한 구를 찾음 */
       const SDRE = /^(서울특별시|부산광역시|인천광역시|대구광역시|대전광역시|광주광역시|울산광역시|경기도|서울|부산|인천|대구|대전|광주|울산|경기|강원|충북|충남|전북|전남|경북|경남|제주|세종)/;
       const rest = String(a.region || '').replace(/\s/g, '').replace(SDRE, '').replace(/^(특별자치도|특별자치시|특별시|광역시)/, '');   // '인천 송도' → '송도'
@@ -398,8 +401,8 @@
         const hits = [];
         ((LI && LI.sido) || []).forEach(sd => (sd.g || []).forEach(g => (g.e || []).forEach(e => { if (e.replace(/(동|가)$/, '').replace(/동\d+가$/, '').indexOf(q) === 0 && /(동|가|리|읍)$/.test(e) && !hits.some(h => h.c === g.c)) hits.push({ c: g.c, e: e.replace(/\d+가$/, '').replace(/동?$/, '동'), sd: sd.n }); })));
         const inSido = rg && rg.kind === 'sido' ? hits.filter(h => h.sd === rg.name) : hits;
-        if (inSido.length === 1 && ix.sgg[inSido[0].c]) { const h = inSido[0]; rg = { kind: 'sgg', id: '', name: (ix.sgg[h.c].sido || '').replace(/(특별시|광역시|특별자치시|특별자치도|도)$/, '') + ' ' + ix.sgg[h.c].name, codes: [h.c] }; dong = h.e; }
-        else if (inSido.length > 1) return { ok: false, why: 'need', need: ['region'], ask: { t: `${q} 이름의 동네가 여러 곳이에요. ${inSido.slice(0, 4).map(h => ix.sgg[h.c] ? ix.sgg[h.c].sido.slice(0, 2) + ' ' + ix.sgg[h.c].name : h.c).join(' · ')} 중 어디인가요?` } };
+        if (inSido.length === 1 && ix.sgg[inSido[0].c]) { const h = inSido[0]; rg = { kind: 'sgg', id: '', name: sdShort(h.c) + ' ' + ix.sgg[h.c].name, codes: [h.c] }; dong = h.e; }
+        else if (inSido.length > 1) return { ok: false, why: 'need', need: ['region'], ask: { t: `${q} 이름의 동네가 여러 곳이에요. ${inSido.slice(0, 4).map(h => ix.sgg[h.c] ? sdShort(h.c) + ' ' + ix.sgg[h.c].name : h.c).join(' · ')} 중 어디인가요?` } };
       }
       /* 지역을 말하지 않음(꼬마빌딩 제일 비싼 데 어디): 되묻지 않고 거래가 가장 많은 서울 기준으로 찾고 그렇다고 밝힘 */
       if (!rg && !String(a.region || '').trim()) { rg = AR.regionOf('서울', ix); pre = '지역을 말씀하지 않으셔서 거래가 가장 많은 서울 기준으로 찾았어요. 다른 지역이면 지역 이름을 알려 주세요. '; }
