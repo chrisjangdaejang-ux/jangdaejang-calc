@@ -30,10 +30,10 @@ async function runUi(o, ctx0) {
       const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length), l0 = llm.length, t0 = Date.now();
       const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q); await inp.press('Enter');
       let stable = 0, last = '';
-      for (let i = 0; i < 160; i++) {   // 최대 약 60초
+      for (let i = 0; i < 180; i++) {   // 최대 약 68초
         await pg.waitForTimeout(375);
-        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .gb.typing, #chat .typing, #chat [data-typing]') || /(확인하고 있어요|답을 준비하고 있어요|자세히 계산하고 있어요|찾고 있어요|계산하고 있어요|정리하고 있어요)\s*$/.test(b.map(x => x.innerText).join('\n').trim()) }; }, n0);
-        if (st.n && !st.typing && st.t === last) { if (++stable >= 4) break; } else stable = 0;
+        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .gb.typing, #chat .typing, #chat [data-typing]') || b.some(x => x.innerText.trim().length < 80 && /(확인하고 있어요|준비하고 있어요|계산하고 있어요|찾고 있어요|정리하고 있어요|찾는 중|계산 중|정리 중|기다려 주세요)/.test(x.innerText)) }; }, n0);
+        if (st.n && !st.typing && st.t === last) { if (++stable >= 6) break; } else stable = 0;
         last = st.t;
       }
       const v = await pg.evaluate(([n, vw]) => {
