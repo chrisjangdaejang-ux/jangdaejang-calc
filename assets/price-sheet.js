@@ -113,6 +113,16 @@
   function rentHref(id) {
     return JB.SITE+'jeonse/?k=a&g='+encodeURIComponent(id[0])+'&d='+encodeURIComponent([id[0],id[1],id[4],id[2]].join('|'))+'&b='+encodeURIComponent(id[3]);
   }
+  /* 갱신 계약: 국토교통부 전월세 신고의 종전 보증금·월세(t[7]·t[8])와 비교한 인상률(대표 12/12 11:03) — 갱신이고 종전 값이 있을 때만, 신고 값 그대로 나누기만 */
+  function renewTxt(t,kind,m){
+    if(!t||t[5]!==1)return '';
+    const pre=t[7],preR=t[8],pct=(a,b)=>{const v=Math.round((a/b-1)*1000)/10;return (v>0?'+':'')+v+'%';};
+    if(kind==='monthly'){
+      if(preR>0&&t[4]>0)return '종전 월 '+preR.toLocaleString()+'만원 → '+pct(t[4],preR)+(pre>0&&pre!==t[3]?' · 보증금 '+pct(t[3],pre):'');
+      return pre>0?'종전 보증금 '+m.won(pre):'';
+    }
+    return pre>0&&t[3]>0?'종전 '+m.won(pre)+' → '+pct(t[3],pre):'';
+  }
   function rentTableHtml(rows,id,kind,opts) {
     const label=kind==='jeonse'?'전세':'월세';
     const note='<p class="jps-note">최근 3년 개별 계약 자료 기준이에요. 이전 개별 계약은 아직 이 목록에 연결되지 않았어요. <a href="'+esc(rentHref(id))+'">전월세 시세 자세히 보기</a></p>';
@@ -120,8 +130,8 @@
     if(!rows.length)return '<p class="jps-note">확보한 최근 3년 자료에서 '+label+' 계약이 확인되지 않았어요.</p>'+note;
     const lock=locked()&&rows.length>FREE_TRADES,show=lock?FREE_TRADES:(opts&&opts.show)||10,m=M();
     const row=(t,i)=>{
-      const d=String(t[0]),date=d.slice(0,4)+'.'+d.slice(4,6)+(d.slice(6,8)==='00'?'':'.'+d.slice(6,8)),type=['신규','갱신'][t[5]]||'';
-      return '<tr'+(i>=show?' class="jps-more" hidden':'')+'><td class="jps-dt">'+esc(date)+(type?'<br><small>'+type+'</small>':'')+'</td><td class="n">'+esc(t[1])+'㎡'+(t[2]!=null?'<br><small>'+esc(t[2])+'층</small>':'')+'</td><td class="n"><b>'+esc(t[3]===0?'0원':m.won(t[3]))+'</b>'+(kind==='monthly'?'<br><small>월 '+esc(t[4].toLocaleString())+'만원</small>':'')+'</td></tr>';
+      const d=String(t[0]),date=d.slice(0,4)+'.'+d.slice(4,6)+(d.slice(6,8)==='00'?'':'.'+d.slice(6,8)),type=['신규','갱신'][t[5]]||'',rn=frozenPage()?'':renewTxt(t,kind,m);
+      return '<tr'+(i>=show?' class="jps-more" hidden':'')+'><td class="jps-dt">'+esc(date)+(type?'<br><small>'+type+'</small>':'')+(rn?'<br><small class="jps-rn">'+esc(rn)+'</small>':'')+'</td><td class="n">'+esc(t[1])+'㎡'+(t[2]!=null?'<br><small>'+esc(t[2])+'층</small>':'')+'</td><td class="n"><b>'+esc(t[3]===0?'0원':m.won(t[3]))+'</b>'+(kind==='monthly'?'<br><small>월 '+esc(t[4].toLocaleString())+'만원</small>':'')+'</td></tr>';
     };
     return '<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">전용·층</th><th class="n">'+(kind==='monthly'?'보증금 / 월세':'전세보증금')+'</th></tr></thead><tbody>'+(lock?rows.slice(0,show):rows).map(row).join('')+'</tbody></table></div>'
       +(lock?auth().gate('최근 계약 '+show+'건을 보여 드렸어요. 나머지 <b>'+(rows.length-show)+'건</b>은 무료 로그인하면 볼 수 있어요. 결제는 필요 없어요.','카카오 간편 로그인(무료)하고 더 보기','trades'):rows.length>show?'<button type="button" class="jps-morebtn" data-jps-more>더보기 ('+(rows.length-show)+'건 더)</button>':'')+note;
@@ -750,7 +760,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { rentIdentity, rentRows, rentTableHtml, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);
