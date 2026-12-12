@@ -97,6 +97,7 @@
       if (sent.has(key) || (cnt[ev]||0) >= EV[ev]) return false;
       sent.add(key); cnt[ev] = (cnt[ev]||0) + 1;
       if (window.gtag) gtag('event', ev, p);
+      if (ev === 'feature_use' && p.feature) count('f:' + p.feature); else if (ev === 'join_cta') count('j:' + p.trig + ':' + p.act);   // 우리 서버 하루 합계에도(아래 count)
       (window.JDJ_STAT_LOG = window.JDJ_STAT_LOG || []).push([ev, p]);
       if (window.JDJ_DEBUG) console.log('[jdjStat]', ev, p);
       return true;
@@ -104,6 +105,43 @@
   }
   /* 입력이 멈춘 뒤(ms) 한 번 보내기: 계산 결과가 자주 바뀌는 화면용 */
   jdjStat.later = (id, fn, ms) => { clearTimeout(timers[id]); timers[id] = setTimeout(()=>{ try{ fn(); }catch(_){} }, ms||2500); };
+  /* ---------- 우리 서버 하루 합계(대표 2026-12-12 09:32 — 광고 영업용, 개인 식별자 없음) ----------
+     이 기기에서 센 숫자만 모아(localStorage jdj_use — 날짜·열쇠·횟수) 화면을 떠날 때·5분마다 서버(action=useStat)로 보내고 비움.
+     dau = 이 기기 오늘 첫 방문이면 1(기기 번호·해시를 만들거나 보내지 않음) · ses = 방문(탭) 시작 · q 질문 · ai/rule 답 종류 · f:기능 · j:자리:행동
+     질문 글·금액·주소는 여기로 오지 않음(열쇠 형식으로 막음). 서버 주소가 없는 화면에서는 모아 두었다가 다음 화면에서 보냄 */
+  const UK = 'jdj_use', UKEY = /^(dau|ses|q|ai|rule|f:[a-z][a-z0-9_]{1,30}|j:(jeonse_alert|home|tax_cal|value_alert|chat_save|fav|compare):(view|click|close|done))$/;
+  const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const uget = () => { try { const o = JSON.parse(localStorage.getItem(UK) || 'null'); return o && o.d && o.c ? o : null; } catch (_) { return null; } };
+  const uset = o => { try { localStorage.setItem(UK, JSON.stringify(o)); } catch (_) {} };
+  function count(k, n){
+    try {
+      if (!UKEY.test(String(k))) return false;
+      const d = kst(); let o = uget();
+      if (o && o.d !== d) { flush(); o = uget(); }
+      if (!o || o.d !== d) o = { d, c: {} };
+      if (Object.keys(o.c).length >= 60 && o.c[k] == null) return false;
+      o.c[k] = Math.min(500, (o.c[k] || 0) + (n || 1)); uset(o); return true;
+    } catch (_) { return false; }
+  }
+  function flush(){
+    try {
+      const o = uget(); if (!o || !Object.keys(o.c).length) return false;
+      const api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ((window.JDJ_SITE || {}).API) || '';
+      if (!/^https:\/\//.test(api)) return false;
+      const body = JSON.stringify({ action: 'useStat', d: o.d, c: o.c });
+      const ok = navigator.sendBeacon ? navigator.sendBeacon(api, body) : (fetch(api, { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' } }), true);
+      if (ok) { try { localStorage.removeItem(UK); } catch (_) {} }
+      return ok;
+    } catch (_) { return false; }
+  }
+  jdjStat.count = count; jdjStat.flush = flush;
+  /* 오늘 첫 방문·이번 방문 시작 */
+  try {
+    const d = kst();
+    if (localStorage.getItem('jdj_use_day') !== d) { localStorage.setItem('jdj_use_day', d); count('dau'); }
+    if (!sessionStorage.getItem('jdj_use_ses')) { sessionStorage.setItem('jdj_use_ses', '1'); count('ses'); }
+  } catch (_) {}
+  try { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); }); addEventListener('pagehide', flush); setInterval(flush, 300000); } catch (_) {}
   Object.assign(jdjStat, {band, hold, score, own, sido, regionGroup});
   window.jdjStat = jdjStat;
 
