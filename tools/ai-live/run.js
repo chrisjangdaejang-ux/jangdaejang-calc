@@ -116,7 +116,8 @@ async function main() {
      --mins=분: 이 시간이 지나면 새 대화를 시작하지 않고 결과를 저장(Actions 90분 제한 안에서 끝나게, 기본 75분) */
   const convs = []; turns.forEach(x => { if (x.first || !convs.length) convs.push([]); convs[convs.length - 1].push(x); });
   const SIM_BAN = { k: 'not', re: '(무조건\\s*(사|오르)|꼭\\s*사세요|지금\\s*사세요|확실히\\s*올라|수익\\s*보장|반드시\\s*올라)', cause: '과장' };
-  const st0 = Math.max(0, +o.start || 0);   // 이어서 돌릴 때 페르소나·턴 수가 겹치지 않게(--start)
+  /* --start=day: 밤 자동 새 질문 시험(58 문서 8-3·8-11) — 날마다 다른 페르소나·조합부터(한 해 날짜 × 40) */
+  const st0 = o.start === 'day' ? (Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 864e5) * 40) : Math.max(0, +o.start || 0);   // 이어서 돌릴 때 페르소나·턴 수가 겹치지 않게(--start)
   for (let i = 0; i < SIMN; i++) { const n = st0 + i, C = SIM.COMBOS[n % SIM.COMBOS.length], P = SIM.withCombo(SIM.PERSONAS[(n * 5) % SIM.PERSONAS.length], C), sid = `S${String(n + 1).padStart(3, '0')}-${P.id}`; convs.push({ sim: 1, P, T: 20 + ((n * 7) % 11), sid, combo: C.key }); dom[sid] = P.name; }   // 조합은 차례로(모든 조합을 빠짐없이), 페르소나는 5칸씩 건너 섞음
   const NT = SIMN ? convs.reduce((a, c) => a + c.T, 0) : turns.length;
   const PAR = Math.max(1, Math.min(10, +o.par || (SIMN ? 8 : turns.length >= 120 ? Math.min(8, Math.ceil(turns.length / 80)) : 1), convs.length || 1));
