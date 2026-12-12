@@ -163,7 +163,7 @@ function pageX(url, ss, data) {
   /* ---------- ⑧ 파일 번호 ---------- */
   const SW = read('sw.js');
   check('⑧ 서비스 워커: 화면·jsafe-core v2·diag v1 · 길잡이 파일 새 번호', /'\.\/jeonse\/safety\/'/.test(SW) && /'\.\/assets\/jsafe-core\.js\?v=5'/.test(SW) && /jsafe-core\.js\?v=5/.test(PG)
-    && /guide-core\.js\?v=(5[4-9]|[6-9]\d)/.test(SW) && /guide\.js\?v=(8[8-9]|9\d)/.test(SW) && /guide-next\.js\?v=12/.test(SW) && /scenarios\.json\?v=(2[3-9]|[3-9]\d)/.test(read('solve/admin/index.html')) && /scenarios\.json\?v=(2[3-9]|[3-9]\d)/.test(SW) && /features\.json\?v=3/.test(SW) && /ask-core\.js\?v=17/.test(SW)
+    && /guide-core\.js\?v=(5[4-9]|[6-9]\d)/.test(SW) && /guide\.js\?v=(8[8-9]|9\d|1\d\d)/.test(SW) && /guide-next\.js\?v=12/.test(SW) && /scenarios\.json\?v=(2[3-9]|[3-9]\d)/.test(read('solve/admin/index.html')) && /scenarios\.json\?v=(2[3-9]|[3-9]\d)/.test(SW) && /features\.json\?v=3/.test(SW) && /ask-core\.js\?v=17/.test(SW)
     && /guide-core\.js\?v=(5[4-9]|[6-9]\d)/.test(read('index.html')) && /guide-core\.js\?v=(5[4-9]|[6-9]\d)/.test(read('solve/index.html')) && /scenarios\.json\?v=(2[3-9]|[3-9]\d)/.test(GJ) && /scenarios\.json\?v=16/.test(read('assets/guide-next.js')) && /features\.json\?v=3/.test(GJ));
 
   /* ⑨ 실제 공개 자료(빌라 망원동)로 범위가 그려지는지 · 화면이 금액을 주소에 쓰지 않는지 */
