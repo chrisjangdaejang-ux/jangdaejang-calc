@@ -30,13 +30,15 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
 (async () => {
   /* ---------- ① 서버: ping·시험 토큰 ---------- */
   const gs = read('tools/agent-backend.gs');
-  check('서버: SERVER_VERSION v119 · v119·v117·v116·v115·v114·v113·v112·v111·v110·v109·v108·v107·v106·v104·v103·v102 요약', /const SERVER_VERSION = 'v119';/.test(gs) && gs.indexOf('v119 변경 요약') > 0 && gs.indexOf('v119 변경 요약') < gs.indexOf('v117 변경 요약') && gs.indexOf('v117 변경 요약') > 0 && gs.indexOf('v117 변경 요약') < gs.indexOf('v116 변경 요약') && gs.indexOf('v116 변경 요약') < gs.indexOf('v115 변경 요약') && gs.indexOf('v115 변경 요약') > 0 && gs.indexOf('v115 변경 요약') < gs.indexOf('v114 변경 요약') && gs.indexOf('v114 변경 요약') < gs.indexOf('v113 변경 요약') && gs.indexOf('v113 변경 요약') > 0 && gs.indexOf('v113 변경 요약') < gs.indexOf('v112 변경 요약') && gs.indexOf('v112 변경 요약') < gs.indexOf('v111 변경 요약') && gs.indexOf('v111 변경 요약') > 0 && gs.indexOf('v111 변경 요약') < gs.indexOf('v110 변경 요약') && gs.indexOf('v110 변경 요약') > 0 && gs.indexOf('v110 변경 요약') < gs.indexOf('v109 변경 요약') && gs.indexOf('v109 변경 요약') < gs.indexOf('v108 변경 요약') && gs.indexOf('v108 변경 요약') > 0 && gs.indexOf('v108 변경 요약') < gs.indexOf('v107 변경 요약') && gs.indexOf('v107 변경 요약') > 0 && gs.indexOf('v107 변경 요약') < gs.indexOf('v106 변경 요약') && gs.indexOf('v106 변경 요약') < gs.indexOf('v104 변경 요약') && gs.indexOf('v104 변경 요약') < gs.indexOf('v103 변경 요약') && gs.indexOf('v103 변경 요약') < gs.indexOf('v102 변경 요약') && gs.indexOf('v102 변경 요약') < gs.indexOf('v101 변경 요약') && gs.indexOf('v101 변경 요약') < gs.indexOf('v100 변경 요약'));
+  check('서버: SERVER_VERSION v121 · v121·v120·v119·v117·v116·v115·v114·v113·v112·v111·v110·v109·v108·v107·v106·v104·v103·v102 요약', /const SERVER_VERSION = 'v121';/.test(gs) && gs.indexOf('v121 변경 요약') > 0 && gs.indexOf('v121 변경 요약') < gs.indexOf('v120 변경 요약') && gs.indexOf('v120 변경 요약') > 0 && gs.indexOf('v120 변경 요약') < gs.indexOf('v119 변경 요약') && gs.indexOf('v119 변경 요약') > 0 && gs.indexOf('v119 변경 요약') < gs.indexOf('v117 변경 요약') && gs.indexOf('v117 변경 요약') > 0 && gs.indexOf('v117 변경 요약') < gs.indexOf('v116 변경 요약') && gs.indexOf('v116 변경 요약') < gs.indexOf('v115 변경 요약') && gs.indexOf('v115 변경 요약') > 0 && gs.indexOf('v115 변경 요약') < gs.indexOf('v114 변경 요약') && gs.indexOf('v114 변경 요약') < gs.indexOf('v113 변경 요약') && gs.indexOf('v113 변경 요약') > 0 && gs.indexOf('v113 변경 요약') < gs.indexOf('v112 변경 요약') && gs.indexOf('v112 변경 요약') < gs.indexOf('v111 변경 요약') && gs.indexOf('v111 변경 요약') > 0 && gs.indexOf('v111 변경 요약') < gs.indexOf('v110 변경 요약') && gs.indexOf('v110 변경 요약') > 0 && gs.indexOf('v110 변경 요약') < gs.indexOf('v109 변경 요약') && gs.indexOf('v109 변경 요약') < gs.indexOf('v108 변경 요약') && gs.indexOf('v108 변경 요약') > 0 && gs.indexOf('v108 변경 요약') < gs.indexOf('v107 변경 요약') && gs.indexOf('v107 변경 요약') > 0 && gs.indexOf('v107 변경 요약') < gs.indexOf('v106 변경 요약') && gs.indexOf('v106 변경 요약') < gs.indexOf('v104 변경 요약') && gs.indexOf('v104 변경 요약') < gs.indexOf('v103 변경 요약') && gs.indexOf('v103 변경 요약') < gs.indexOf('v102 변경 요약') && gs.indexOf('v102 변경 요약') < gs.indexOf('v101 변경 요약') && gs.indexOf('v101 변경 요약') < gs.indexOf('v100 변경 요약'));
   check('서버: 비밀값 기본값 없음(시험 토큰·베타 토큰은 스크립트 속성에서만)', !/AI_TEST_TOKEN\s*=\s*'[^']/.test(gs) && !/BETA_LINK_TOKEN\s*=\s*'[^']/.test(gs) && /const LLM_OPEN = false;/.test(gs));
   const dupFn = (gs.match(/^function [A-Za-z0-9_]+\(/gm) || []).filter((f, i, a) => a.indexOf(f) !== i);
   check('서버: 같은 이름 함수 없음(뒤 것이 앞 것을 덮지 않게)', !dupFn.length, dupFn);
   const S = mk('2026-12-10T10:00:00+09:00');
-  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v119' && Object.keys(JSON.parse(ping.s)).length === 2);
+  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v121' && Object.keys(JSON.parse(ping.s)).length === 2);
   S.props.OPENAI_API_KEY = 'k-not-real'; S.props.LLM_TEST_CODE = OC;
+  /* v113: 일반 공개 기본 켜짐 — 대표 코드·시험 토큰 흐름은 공개를 끈 상태(속성 LLM_PUBLIC='0')에서 확인 */
+  S.props.LLM_PUBLIC = '0';
   let r = chat(S, TT); check('시험 토큰 없으면(속성 없음) 대표 코드로 보고 거절', r.ok === false && r.why === 'code', r);
   S.props.AI_TEST_TOKEN = TT;
   r = chat(S, TT); check('시험 토큰 → 실제 AI(대표 코드와 별개)', r.ok === true && r.live === true, r);
@@ -51,13 +53,18 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
     const n0 = (JSON.parse(S.props.LLM_USE).who.owner || {}).n || 0; x = chatO(OID); check('대표 기기: 등록 기기 번호면 실제 AI(대표 몫)', x.ok === true && x.live === true && JSON.parse(S.props.LLM_USE).who.owner.n === n0 + 1, x);
     x = chatO(OID, 'wrong-code'); check('대표 기기: 틀린 코드를 함께 보내면 코드 규칙대로 거절', x.ok === false, x);
     delete S.props.PUSH_TEST_ENABLED; delete S.props.PUSH_TEST_DEVICE_ID; }
+  /* v118 일반 공개 기본 켜짐 · 따로 상한 없음(하나의 월 예산) */
+  { const S2 = mk('2026-12-10T10:00:00+09:00'); S2.props.OPENAI_API_KEY = 'k-not-real'; S2.props.LLM_TEST_CODE = OC;
+    let x = chat(S2, ''); check('일반 공개: 속성 없으면 기본 켜짐 → 코드 없이 실제 AI(who.pub)', x.ok === true && x.live === true && JSON.parse(S2.props.LLM_USE).who.pub.n === 1, x);
+    S2.props.LLM_PUBLIC = '0'; x = chat(S2, ''); check('일반 공개: 속성 LLM_PUBLIC=0 이면 끔', x.ok === false, x); delete S2.props.LLM_PUBLIC;
+    S2.props.LLM_BUDGET_KRW = '1'; x = chat(S2, '', 'qqqqrrrr11112222'); check('일반 공개도 하나의 월 예산(LLM_BUDGET_KRW) 안 — 넘으면 멈춤(pubcap), 따로 5만 원 상한 없음', x.ok === false && x.why === 'pubcap', x); }
   /* v115 OpenAI 429 바로 알림(12/12 크레딧 소진) */
   { const S3 = mk('2026-12-10T10:00:00+09:00'); S3.props.OPENAI_API_KEY = 'k-not-real'; S3.props.LLM_TEST_CODE = OC; S3.props.LLM_PUBLIC = '0';
     const m0 = S3.mails.length; OAI.queue.push({ code: 429, j: { error: { code: 'insufficient_quota', type: 'insufficient_quota' } } });
     let x = chat(S3, OC); check('429 크레딧 소진: busy + 대표 메일 바로(크레딧 소진 문구)', x.ok === false && x.why === 'busy' && S3.mails.slice(m0).some(m => /크레딧 소진\(429 insufficient_quota\)/.test(m)), { x, mails: S3.mails.slice(m0).map(m => m.slice(0, 80)) });
     check('429 크레딧 소진: 대표 휴대폰 운영 알림 대기열', /크레딧 소진/.test(String(S3.props.OPS_ALERT_Q || '')));
     const m1 = S3.mails.length; OAI.queue.push({ code: 429, j: { error: { code: 'insufficient_quota' } } }); chat(S3, OC); check('429: 같은 한 시간 안에는 한 번만', S3.mails.length === m1); }
-  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v119' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 2, r);
+  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v121' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 2, r);
   check('aiUsage: 대화 글·토큰 없음', !/은마|tt x|xxxxxxxx/.test(JSON.stringify(r)));
   r = S.post({ action: 'aiUsage', code: OC }); check('aiUsage: 대표 코드로는 안 줌(시험 토큰만)', r.ok === false);
   r = S.post({ action: 'llmEval', code: TT, rep: { set: 'ai-fields-v1', sum: { n: 10, ok: 9, rate: 90 }, tools: { calc_card: 3 }, why: { '숫자 근거 없음': 1 } } });
@@ -76,7 +83,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   r = B.post({ action: 'betaJoin', code: BT, dev }); check('베타 링크 → 기기 기록(바꾼 값)', r.ok === true && Object.keys(JSON.parse(B.props.BETA_DEV)).length === 1 && !/abcdefgh/.test(B.props.BETA_DEV), B.props.BETA_DEV);
   r = B.post({ action: 'llmStatus', code: BT, dev }); check('베타 llmStatus: live·who beta', r.ok && r.live && r.who === 'beta', r);
   B.props.LLM_BUDGET_KRW = '1'; B.props.LLM_USE = JSON.stringify({ won: 5, d: '2026-12-10', day: { n: 0, won: 0, sol: 0, fail: 0, stop: 0 }, dev: {}, mail: {} });
-  r = chat(B, BT); check('베타는 LLM_BUDGET_KRW(대표·시험) 넘어도 따로 계속', r.ok === true, r);
+  r = chat(B, BT); check('v118 베타도 하나의 월 예산(LLM_BUDGET_KRW) 안 — 넘으면 멈춤(따로 5만 원 상한 없음)', r.ok === false && r.why === 'betacap', r);
   r = chat(B, OC); check('대표·시험 예산은 그대로 막힘', r.ok === false && r.why === 'budget', r);
   delete B.props.LLM_BUDGET_KRW;
   B.props.BETA_DEV_WARN = '10'; B.mails.length = 0;
@@ -87,16 +94,16 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('알림 글: 사용액·남은 금액·소진 예상·추가 금액·올리는 방법', B.mails.some(m => /남은 금액/.test(m) && /BETA_HARD_CAP_KRW/.test(m) && /배포는 다시 안 해도/.test(m)));
   /* 비상 상한 + 대화 유예 */
   const C = mk('2026-12-10T10:00:00+09:00');
-  Object.assign(C.props, { OPENAI_API_KEY: 'k', BETA_OPEN: '1', BETA_LINK_TOKEN: BT, BETA_HARD_CAP_KRW: '3', GH_WATCH_TOKEN: 'gh-not-real' });
+  Object.assign(C.props, { OPENAI_API_KEY: 'k', BETA_OPEN: '1', BETA_LINK_TOKEN: BT, LLM_BUDGET_KRW: '3', GH_WATCH_TOKEN: 'gh-not-real', LLM_PUBLIC: '0' });   // v118 하나의 월 예산
   check('비상 상한 전 대화(기기 1)', chat(C, BT, dev).ok === true);
-  C.props.LLM_USE = (() => { const u = JSON.parse(C.props.LLM_USE); u.mon.who.beta.won = 3; u.mon.won = 3; return JSON.stringify(u); })();
+  C.props.LLM_USE = (() => { const u = JSON.parse(C.props.LLM_USE); u.mon.who.beta.won = 3; u.mon.won = 3; u.won = 3; return JSON.stringify(u); })();
   r = chat(C, BT, dev); check('비상 상한 뒤에도 진행 중 대화(20분 안)는 실제 AI 로 마무리', r.ok === true, r);
   r = chat(C, BT, dev2); check('비상 상한 뒤 새 기기(새 대화)는 betacap → 화면 기본 답', r.ok === false && r.why === 'betacap', r);
-  check('비상 상한 알림 메일 1통(같은 날)', C.mails.filter(m => /월 비상 상한\(3원\)에 닿았어요/.test(m)).length === 1);
+  check('비상 상한 알림 메일 1통(같은 날)', C.mails.filter(m => /AI 월 예산\(3원\)에 닿았어요/.test(m)).length === 1);
   check('비상 상한 알림 → 운영 알림 워크플로 깨움', GH.calls.some(u => /owner-alert\.yml\/dispatches/.test(u)));
   const u0 = JSON.parse(C.props.LLM_USE); u0.blast[Object.keys(u0.blast)[0]].g = 30; C.props.LLM_USE = JSON.stringify(u0);
   r = chat(C, BT, dev); check('유예는 기기당 30번까지', r.ok === false && r.why === 'betacap', r);
-  C.now += 21 * 60000; delete C.props.BETA_HARD_CAP_KRW;
+  C.now += 21 * 60000; delete C.props.LLM_BUDGET_KRW;
   /* 남용 */
   const D = mk('2026-12-10T10:00:00+09:00'); Object.assign(D.props, { OPENAI_API_KEY: 'k', BETA_OPEN: '1', BETA_LINK_TOKEN: BT, BETA_DEV_MAX: '2' });
   chat(D, BT, dev); chat(D, BT, dev); r = chat(D, BT, dev);
@@ -151,7 +158,9 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('화면: 안쪽 스크립트 문법(주석이 줄 뒤 코드를 먹지 않았는지)', (ah.match(/<script>([\s\S]*?)<\/script>/g) || []).every(b => { try { new (require('vm').Script)(b.replace(/^<script>|<\/script>$/g, '')); return true; } catch (e) { console.log('   ', e.message); return false; } }));
   check('화면: referrer 보내지 않음·noindex', /<meta name="referrer" content="no-referrer">/.test(ah) && /noindex/.test(ah));
   check('화면: ?beta= 읽으면 기기에 기억하고 주소에서 바로 지움', /searchParams\.delete\('beta'\)/.test(ah) && /history\.replaceState/.test(ah) && /st\.set\('jdj_beta_tok'/.test(ah));
-  check('화면: 베타 기기 llm 은 늘 ai 동의 뒤에만', /HYBETA && !HYLIVE \? CONS\.has\(LSO, 'ai'\)/.test(ah));
+  check('화면(12/12 대표 — AI 동의 팝업 없음): 일반 공개·베타 기기 llm 은 동의 칸 없이 실제 AI, 미리 보기 기기만 기존 확인', /CONS && !HYPUB && !HYBETA && !\(CONS\.aiAllowed\(LSO, CFG\.CONSENT_UI === true, HYLIVE\)\)/.test(ah) && /\(HYPUB \|\| !\(CONS && !CONS\.aiAllowed/.test(ah));
+  check('화면: 일반 공개 뒤 시험 코드 없는 미리 보기 기기(대표 휴대폰)도 실제 AI(pub)', /pub: HYPUB \|\| OWNER_NOCODE \|\| \(HYLIVE && CFG\.LLM_PUBLIC === true && !st\.get\(LLM_KEY\)\)/.test(ah));
+  check('화면: 입력창 아래 외부 AI 고지 한 줄(개인정보처리방침 링크)·운영자 도구는 ?ops=1 운영자 보기에서만', /AI 답변을 제공하며 필요한 정보는 외부 AI에서 처리될 수 있어요\./.test(ah) && /privacy\/#asstai/.test(ah) && /\$\('llmBox'\)\.hidden = !OPS;/.test(ah) && /if \(OPS\) document\.getElementById\('pv'\)/.test(ah) && /\$\('csBox'\) && OPS\)/.test(ah));
   check('화면: 베타 링크 확인(betaJoin) → 동의 화면(betaGate) → 상태 확인', /action: 'betaJoin'/.test(ah) && /CONS\.betaGate\(/.test(ah) && /id="betaGate" hidden/.test(ah));
   check('화면: 옛 링크(gone)면 기억 지움', /r\.why === 'gone'\) st\.set\('jdj_beta_tok', null\)/.test(ah));
   check('화면: 대표 [지인 베타 링크 복사]·[링크 새로 만들기]·[지인 베타 켜기]', />지인 베타 링크 복사</.test(ah) && />링크 새로 만들기</.test(ah) && /id="btOpen">지인 베타 켜기</.test(ah) && /action: 'betaLink'/.test(ah));
@@ -205,7 +214,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('자격 증명: clasp 3 다른 사용자 이름만 있어도', (DP.credsOf({ tokens: { default: undefined, work: { client_id: 'a', client_secret: 'b', refresh_token: 'c' } } }) || {}).refresh === 'c');
   check('자격 증명: clasp 2 옛 전역 파일(맨 위 refresh_token) → clasp 기본 클라이언트', (DP.credsOf({ access_token: 'x', refresh_token: 'r1', token_type: 'Bearer' }) || {}).id === '1072944905499-vm2v2i5dvn0a0d2o4ca36i1vge8cvbn0.apps.googleusercontent.com');
   check('자격 증명: refresh_token 없으면 거절', !DP.credsOf({ tokens: { default: { client_id: 'a', client_secret: 'b' } } }) && !DP.credsOf('{}'));
-  check('버전 읽기', DP.versionOf(gs) === 'v119');
+  check('버전 읽기', DP.versionOf(gs) === 'v121');
   check('배포 ID: 따로 안 넣으면 화면 웹 앱 주소에서', /^AKfyc[A-Za-z0-9_-]{20,}$/.test(DP.depFromSite(ROOT)));
   const mkF = (o) => { const calls = []; let pingV = o.ping0 || 'v100', head = [{ name: 'appsscript', type: 'JSON', source: '{}' }, { name: '코드', type: 'SERVER_JS', source: '/** ' + DP.MARK + ' v100 */' }];
     const f = async (u, opt) => { opt = opt || {}; calls.push((opt.method || 'GET') + ' ' + u.replace(/\/projects\/[^/]+/, '/projects/S'));
