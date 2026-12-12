@@ -52,7 +52,8 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     check('oracle: 6억 아파트 취득세는 그대로', S.oracleChecks('6억 아파트 사면 취득세 얼마예요?').length === 1); }
   /* ⑤ AI 장애 안내(12/12 08:18~ OpenAI 429 — 규칙 답으로 몰래 바뀌던 것): 실패면 화면에서 한 번만 안내 */
   { const GJ = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
-    check('AI 장애·늦음 안내: 카드 없이 규칙 답으로 바뀔 때는 매번(두 번째부터 짧게) · 카드 없는 질문은 40초까지 기다림', /!preM && \(!H \|\| H\.fallback\)\) \{/.test(GJ) && /AI 연결이 잠시 원활하지 않아/.test(GJ) && /AI 답이 늦어 이번에도/.test(GJ) && /AI_WAIT_LONG = 40000/.test(GJ)); }
+    check('AI 장애·늦음 안내: 카드 없이 규칙 답으로 바뀔 때는 매번(두 번째부터 짧게) · 카드 없는 질문은 40초까지 기다림', /!preM && \(!H \|\| H\.fallback\)\) \{/.test(GJ) && /AI 연결이 잠시 원활하지 않아/.test(GJ) && /AI 답이 늦어 이번에도/.test(GJ) && /AI_WAIT_LONG = 40000/.test(GJ));
+    check('58 문서 2순위: 장애·시간 초과는 규칙 답 대신 상태 안내 + [다시 시도](같은 질문을 AI 로) · 한도·예산만 기본 답', /if \(canRetry && !preM\) \{ retryMsg\(\);/.test(GJ) && /\['\^ai:' \+ t\.slice\(0, 300\), '다시 시도'\]/.test(GJ) && /\^\\\^ai:/.test(GJ) && /budget\|limit\|pubcap/.test(GJ)); }
   console.log(`asst-quality-313(AI 비서 집중 개선 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();

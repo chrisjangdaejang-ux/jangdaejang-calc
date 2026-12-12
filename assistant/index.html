@@ -66,7 +66,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=58"></script>
-<script src="../assets/guide.js?v=105"></script>
+<script src="../assets/guide.js?v=106"></script>
 <script src="../assets/llm-gateway.js?v=18"></script>
 <script src="../assets/asst-stream.js?v=3"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -842,7 +842,7 @@ html body.gchat-on .jtab{display:flex!important}
       if (r && r.hst) TS.meta.hy = r.hst;
       if (r && r.fallback) T('asst_hy', { v: 'fb', why: String(r.fallback).slice(0, 20) }); else if (r && r.msgs) T('asst_hy', { v: 'ok', live: r.trace && r.trace.live ? 1 : 0 });
       if (r && r.msgs && $('llmSt')) { var lv = !!(r.trace && r.trace.live); $('llmSt').textContent = lv ? '실제 AI 연결됨' + (r.trace.model ? ' · ' + r.trace.model : '') : '시험 응답'; $('llmSt').className = 'llmst' + (lv ? ' on' : ''); aiDot(lv); }
-      return r && r.msgs ? r : null;
+      return r && r.msgs ? r : r && r.fallback ? { fallback: String(r.fallback) } : null;   /* 답 못 받은 이유도 넘김 — 장애(다시 시도)와 한도(기본 답)를 나눠 보여 주려고(58 문서 2순위) */
     }).catch(function () { return null; });
   }
 
