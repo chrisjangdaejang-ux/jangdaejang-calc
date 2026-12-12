@@ -82,6 +82,7 @@ async function deploy(o) {
     if (got !== want) throw new Error(`ping ${got || '응답 없음'} ≠ ${want}`);
     log(`확인 끝: 웹 앱이 ${want} 로 답해요(버전 ${ver}).`);
     if (o.smoke && url) {   // v109 배포 뒤 공개 조회 하나 더(값 없이 건수만 — 실패해도 배포는 그대로): 필지 자료를 법정동 코드 앞자리로 묻기가 되는지
+      try { const r = await F(url + '?action=apiProbe', { redirect: 'follow' }); log('활용신청 자료 확인(apiProbe — 상태·칸 이름만): ' + JSON.stringify(await r.json()).slice(0, 1500)); } catch (e) { log('활용신청 자료 확인 건너뜀: ' + String(e.message).slice(0, 80)); }
       for (const pnu of ['1114010300', '11140']) {   // 법정동 10자리 · 시군구 5자리(대량 수집 parcel_bulk 가 쓰는 단위)
         try { const r = await F(url + '?action=landProbe&pnu=' + pnu + (pnu.length === 10 ? '&fresh=1' : ''), { redirect: 'follow' }); log(`필지 자료 확인(landProbe ${pnu} — 건수만): ` + JSON.stringify(await r.json()).slice(0, 900)); } catch (e) { log('필지 자료 확인 건너뜀: ' + String(e.message).slice(0, 80)); }
       }

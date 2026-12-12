@@ -401,9 +401,11 @@
       (j.rules || []).slice(0, 8).forEach(x => rows.push(['토지이용계획', `${x[0]}${x[1] ? `(${x[1]})` : ''}`]));
       const b = j.bld, sv = j.stdval;   // v113 건축물대장 표제부(큰 건물 한 동) · 건물 시가표준액 추정(상가·사무실·공장)
       if (b) nums.push({ k: '건물(건축물대장)', v: [b.use, b.area ? `연면적 ${numKo(b.area)}㎡` : ''].filter(Boolean).join(' · '), s: [b.struct, b.year && `${b.year}년 사용승인`, b.floors && `지상 ${b.floors}층${b.under ? `·지하 ${b.under}층` : ''}`, b.n > 1 && `이 필지 건물 ${b.n}동 중 가장 큰 동`].filter(Boolean).join(', ') });
+      const en = j.energy;   // v116 건물별 월 전기·가스(건축HUB 건물에너지정보)
+      if (en && (en.elec || en.gas)) { const L = a => a && a[a.length - 1]; const e1 = L(en.elec), g1 = L(en.gas); nums.push({ k: '건물 에너지 사용량(최근 달)', v: [e1 && `전기 ${numKo(e1[1])}kWh(${ymKo(e1[0])})`, g1 && `가스 ${numKo(g1[1])}(${ymKo(g1[0])})`].filter(Boolean).join(' · '), s: '건물 전체 합계(관리비·실거주 비용 참고) — 세대별 값 아님' }); }
       if (sv) nums.push({ k: `건물 시가표준액 추정(${sv.year}년 기준)`, v: won(sv.total / 10000), s: `㎡당 ${numKo(sv.per)}원 — 행정안전부 산정 기준(신축가격기준액 × 구조 ${sv.f.struct} × 용도 ${sv.f.use} × 위치 ${sv.f.loc} × 잔가율 ${sv.f.rest}), 층·승강기 등 가감산 빼고 계산한 추정이라 실제 고지와 다를 수 있어요` });
       return { ok: true, value: { head: `${j.label || a.addr} 공적 정보`, nums, rows, many: !!j.many, miss: j.miss || [] },
-        basis: [(j.stored && j.stored.length ? '집예보 저장 자료(국토교통부 공시) · ' : '') + '국토교통부 국가공간정보센터 토지특성·개별공시지가·개별주택가격·토지이용계획(브이월드)', b ? '국토교통부 건축HUB 건축물대장 표제부' : '', sv ? '행정안전부 「지방세 시가표준액 조사·산정 기준」으로 계산한 추정 — 정확한 값은 위택스 시가표준액 조회' : '', j.many ? '같은 주소 후보가 여럿이라 첫 번째 필지 기준' : ''].filter(Boolean),
+        basis: [(j.stored && j.stored.length ? '집예보 저장 자료(국토교통부 공시) · ' : '') + '국토교통부 국가공간정보센터 토지특성·개별공시지가·개별주택가격·토지이용계획(브이월드)', b ? '국토교통부 건축HUB 건축물대장 표제부' : '', en ? '국토교통부 건축HUB 건물에너지정보' : '', sv ? '행정안전부 「지방세 시가표준액 조사·산정 기준」으로 계산한 추정 — 정확한 값은 위택스 시가표준액 조회' : '', j.many ? '같은 주소 후보가 여럿이라 첫 번째 필지 기준' : ''].filter(Boolean),
         asOf: j.asOf || '', src: [{ t: '토지이음(토지이용계획 원문 확인)', url: 'https://www.eum.go.kr/' }, { t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }].concat(sv ? [{ t: '위택스(건물 시가표준액 조회)', url: 'https://www.wetax.go.kr/' }] : []) };
     } };
 
