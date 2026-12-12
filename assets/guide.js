@@ -1302,6 +1302,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const typed = TYPED; TYPED = 0;
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
+      if (qv !== undefined && /^\^ai:/.test(String(qv))) { text = String(qv).slice(4); qv = undefined; stat('guide_ai_retry', {}); }   // [다시 시도](AI 장애 안내) — 같은 질문을 실제 AI 먼저 경로로 다시
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
       if (t && /(재개발|재건축|정비구역|구역|번지일원|입주권)/.test(t)) { const RZ = await getJ('rxz', DATA + 'redev/zones.json').catch(() => null); if (RZ && RZ.z) ctx.zones = RZ.z; }   // 아는 구역이면 단계를 되묻지 않게(engine #176)
@@ -1478,12 +1479,21 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         stat('guide_ai1', { v: H && H.fallback === 'wait' ? 'wait' : 'fb' });
         if (H && H.fallback === 'wait') aiSlow = true;
         /* AI 장애 안내(대표 12/12 08:11 '규칙 답으로 몰래 바꾸지 말 것 — AI 장애 때만, 안내 문구와 함께'): 실제 AI 가 답하지 못했고(429·서버 문제·시간 초과) 먼저 보여 준 카드도 없으면 이 화면에서 한 번만 짧게 알림 */
+        /* engine docs/collab/58 2순위(대표 12/12 14:24): 장애·시간 초과면 규칙 답으로 몰래 바꾸지 않고 상태 안내 + [다시 시도](같은 질문을 실제 AI 로 다시).
+           예산·한도·연결 안 됨(코드·동의·키)처럼 다시 보내도 같은 결과인 이유만 아래 기존 경로(안내 + 집예보 자료 답) */
+        const fbWhy = String((H && H.fallback) || 'none').replace(/^chat:/, '');
+        const canRetry = t && (!H || H.fallback) && !/^(budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off|slow)$/.test(fbWhy);
+        const retryMsg = () => { stat('guide_ai_outage', { v: fbWhy, n: OUTAGE_SAID, retry: 1, pre: preM ? 1 : 0 }); OUTAGE_SAID++;
+          bot((fbWhy === 'wait' ? 'AI 답이 평소보다 늦어지고 있어요.' : 'AI 연결이 잠시 원활하지 않아 답을 받지 못했어요.') + (preM ? ' 위 안내는 집예보 자료로 먼저 찾은 것이에요.' : '') + ' 아래 [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.',
+            { quick: [['^ai:' + t.slice(0, 300), '다시 시도']], outage: fbWhy }); };
+        if (canRetry && !preM) { retryMsg(); if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return; }
         if (!preM && (!H || H.fallback)) { stat('guide_ai_outage', { v: (H && H.fallback) || 'none', n: OUTAGE_SAID }); bot(OUTAGE_SAID++ ? 'AI 답이 늦어 이번에도 집예보 자료로 먼저 안내해요.' : '지금 AI 연결이 잠시 원활하지 않아 집예보 자료로 먼저 안내해 드릴게요. 잠시 뒤 다시 물어보시면 AI가 이어서 답해요.'); }   // 규칙 답으로 몰래 바뀌지 않게 — 매번 알림(두 번째부터 짧게)   // 12초 넘게 안 오면 아래 혼합 경로에서 서버를 한 번 더 부르지 않음(또 기다리지 않게)
         if (preM) {
           /* 이미 보여 준 카드(규칙 상담 모듈 계산)로 마무리 — 카드의 화면 링크·다음에 물어볼 것만 덧붙임 */
           const c = preM.hy, lk = (c.links || []).filter(l => l && l.href).map(l => ({ t: l.t, href: /^\/[^/]/.test(l.href) && root.location ? root.location.origin + l.href : l.href }));   // '/…' 주소는 그대로(화면 href 가 사이트 앞머리를 또 붙이지 않게)
           if (lk.length) LOG.push({ who: 'bot', id: uid(), at: Date.now(), hy: { kind: 'next', head: '이어서 보기', links: lk } });
           if (c.next) bot(c.next);
+          if (canRetry) retryMsg();   // 먼저 보여 준 카드는 두고, AI 답을 못 받은 것은 밝히고 [다시 시도]
           if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return;
         }
       }

@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const SIM = require('./sim.js');
-const FALLBACK = /바로 계산하지 못해요|정확히 못 알아들었어요|AI 연결이 잠시 원활하지 않아|AI 답이 늦어/;
+const FALLBACK = /바로 계산하지 못해요|정확히 못 알아들었어요|AI 연결이 잠시 원활하지 않아|AI 답이 늦어|AI 답이 평소보다 늦어지고/;
 const SCEN = /어느 아파트인가요|단지 이름을 알려|이 가격, 신고가인가요/;
 const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 
