@@ -40,8 +40,8 @@
 <script src="../assets/owner-msg.js?v=2"></script>
 <script src="../assets/asst-fb.js?v=1"></script>
 <script src="../assets/brand.js?v=1"></script>
-<script src="../assets/asst-bot.js?v=1"></script>
-<script src="../assets/bot3d-mount.js?v=1"></script>
+<script src="../assets/asst-bot.js?v=2"></script>
+<script src="../assets/bot3d-mount.js?v=2"></script>
 <script src="../assets/taskboard-core.js?v=1"></script>
 <script src="../assets/taskboard.js?v=1"></script>
 <script src="../assets/sale-status.js?v=1"></script>
@@ -337,7 +337,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
 html body.gchat-on .jtab{display:flex!important}
 /* 입력줄 위치(대표 12/9 15:01 실기기 '아래 두 줄이 바닥에서 떠 본문을 가림', engine #162): 고정 58px 대신 '지금 실제로 보이는 아래 메뉴 높이'(--gch-b)를 스크립트가 재서 넣음
    — 메뉴가 보이면 메뉴 바로 위, 안 보이면(메뉴 숨김·상담 창 안·예전 판) 화면 바닥, 휴대폰 키보드가 열리면 키보드 바로 위. 본문 아래 여백도 입력줄 실제 높이(--gch-h)만큼 */
-@media(max-width:1023px){#chat .gch-in{bottom:var(--gch-b,calc(58px + env(safe-area-inset-bottom)))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(var(--gch-h,104px) + var(--gch-b,calc(58px + env(safe-area-inset-bottom))) + 8px)!important}#chat .gch-log>*{scroll-margin-bottom:calc(var(--gch-h,104px) + var(--gch-b,58px) + 6px)}}
+@media(max-width:1023px){html.vvk header.top{transform:translateY(var(--vv-top,0px))}#chat .gch-in{bottom:var(--gch-b,calc(58px + env(safe-area-inset-bottom)))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(var(--gch-h,104px) + var(--gch-b,calc(58px + env(safe-area-inset-bottom))) + 8px)!important}#chat .gch-log>*{scroll-margin-bottom:calc(var(--gch-h,104px) + var(--gch-b,58px) + 6px)}}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
@@ -1094,7 +1094,15 @@ html body.gchat-on .jtab{display:flex!important}
      입력 중 = 입력칸에 글을 쓰는 동안 · 새 소식 = 이 기기에 처음 들어온 소식 말풍선 · 음성 = 기존 말로 묻기 마이크가 듣는 동안(이 화면엔 아직 마이크 없음) */
   /* 1차(#97): 얼굴·평상시·입력 중·계산 중·답변 완료·확인 필요·누름·움직임 끄기 · 2차: 새 소식(처음 보는 소식만)·아침 첫 접속 인사·이름 짓기 화면.
      음성은 이 화면에 마이크(voice.js)가 붙으면 voice:true 로 — 지금은 마이크가 없어 꺼 둠 */
-  try { if (BOT && CHAT) BOTUI = BOT.attach({ chat: $('chat'), news: true, voice: false }); } catch (e) { BOTUI = null; }
+  /* 비서(입력줄 옆·가장 최근 말의 얼굴·첫 화면 큰 비서)를 누르면 '비서 이름·움직임' 설정을 열고 이름 칸으로(대표 12/12 07:54 — 이름 바꾸는 곳을 쉽게). 설정 목록의 단추도 그대로 */
+  function openBotSet() {
+    if ($('botset').hidden) openPan('botset'); else botSetDraw();
+    var bs = $('botset'), nmI = $('bsName');
+    try { bs.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { try { bs.scrollIntoView(); } catch (x) {} }
+    try { nmI.focus({ preventScroll: true }); } catch (e) { nmI.focus(); }
+    T('asst_botset_tap', {});
+  }
+  try { if (BOT && CHAT) BOTUI = BOT.attach({ chat: $('chat'), news: true, voice: false, onOpen: openBotSet }); } catch (e) { BOTUI = null; }
   /* 3D 비서(assets/bot3d-mount.js — 대표 12/11 15:02·15:14): 첫 화면 큰 비서 하나만 미리 그린 3D 정지 그림으로(실시간 3D 는 기본 꺼짐). 표정은 위 평면 비서 상태(data-st) 그대로 */
   try { if (BOTUI && window.JDJ_BOT3D) window.JDJ_BOT3D.auto($('chat')); } catch (e) {}
   function botSetDraw() {
@@ -1970,7 +1978,40 @@ html body.gchat-on .jtab{display:flex!important}
     LB = setv('--gch-b', b + 'px', LB);
     var bar = document.querySelector('#chat .gch-in'); if (bar && bar.offsetHeight) LH = setv('--gch-h', bar.offsetHeight + 'px', LH);
     if (was && ((was !== LB && (k || kw)) || (hw && Math.abs(ih - hw) > 80))) { if (PIN.on()) PIN.fit(); else if (end) PIN.bottom(); }   // 키보드가 열리고 닫힐 때만(보이는 영역만 줄든 화면 높이 자체가 줄든) — 처음 열 때 첫 화면 위치는 건드리지 않음
+    /* 머리줄(대표 12/12 08:04 '키보드가 열리면 위 머리줄이 반쯤 화면 밖'): 브라우저가 보이는 영역을 아래로 밀면(vv.offsetTop) 그만큼 머리줄을 내려 늘 보이게 */
+    var vt = vv && k && KBF() ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    LT = setv('--vv-top', vt ? vt + 'px' : '', LT); if (R.classList.contains('vvk') !== !!vt) R.classList.toggle('vvk', !!vt);
+    if (KBF()) KP.pin();
   }
+  var LT = '';
+  function KBF() { var a = document.activeElement; return !!(a && a.id === 'gcIn'); }
+  /* 입력 중 키보드가 열리는 동안 마지막 대화를 입력줄 바로 위에(대표 12/12 08:04 삼성 키보드 — '입력하는 동안 마지막 답이 첫 줄만 보이고 입력줄 뒤로 가려짐').
+     입력칸을 누를 때 대화 끝 근처(마지막 대화 끝이 입력줄에서 120px 안)·마지막 대화 윗부분이 보이는 중(첫 줄만 보임)·아직 손으로 스크롤하지 않음 중 하나면, 키보드가 올라오는 동안(보이는 영역 크기·위치가 바뀔 때마다 +
+     키보드 움직임이 끝날 때까지 몇 번 더) 마지막 대화 끝이 입력줄 위로 오게 맞춤. 위로 올려 예전 대화를 읽던 중이면(손으로 움직임) 그대로 둠. 방금 보낸 질문은 JDJ_PIN 이 맡음 */
+  var KP = (function () {
+    var NEAR = false, UT = 0, PT = 0, tm = [], tk = 0;
+    function gap(top) {
+      var log = document.querySelector('#chat .gch-log'), l = log && log.lastElementChild, bar = document.querySelector('#chat .gch-in');
+      if (!l || !bar || !bar.offsetHeight) return null;
+      if (top) { var bs = log.querySelectorAll('.gb.bot'); l = bs[bs.length - 1] || l; }   // 마지막 비서 말풍선의 윗부분
+      var r = l.getBoundingClientRect(); return (top ? r.top : r.bottom) - (bar.getBoundingClientRect().top - 8);
+    }
+    function pin() {
+      if (!NEAR || !KBF() || PIN.on() || !matchMedia('(max-width:1023px)').matches) return;
+      var d = gap(); if (d != null && d > 2) { window.scrollTo(0, window.scrollY + d); PT = Date.now(); }
+    }
+    function start() {
+      var d = gap(), t = gap(true); NEAR = d != null && (d <= 120 || t < 0 || UT <= PT);
+      tm.forEach(clearTimeout); tm = [];
+      if (!NEAR) return;
+      pin(); requestAnimationFrame(pin); [120, 300, 600, 1000].forEach(function (ms) { tm.push(setTimeout(pin, ms)); });
+    }
+    ['touchmove', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { UT = Date.now(); NEAR = false; }, { passive: true }); });
+    document.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'gcIn') start(); });
+    document.addEventListener('focusout', function (e) { if (e.target && e.target.id === 'gcIn') { NEAR = false; tm.forEach(clearTimeout); tm = []; } });
+    return { pin: function () { pin(); if (NEAR) { clearTimeout(tk); tk = setTimeout(pin, 150); } }, near: function () { return NEAR; } };
+  })();
+  window.JDJ_KBPIN = KP;
   /* 보낸 뒤 따라가기(JDJ_PIN) — 위 scrollHook 이 부름. 화면 위: 머리줄(고정일 때) 아래, 화면 아래: 입력줄(고정일 때) 위·키보드 위 */
   var PIN = (function () {
     var FOL = 0, END = true, busy = 0, UT = 0, MEID = '', MEAT = 0;

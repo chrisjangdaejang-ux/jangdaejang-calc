@@ -95,7 +95,34 @@
     /* 중요한 알림(새 소식)은 잠깐 조금 크게 · 첫 방문은 큰 비서를 조금 크게(84→96px, PC 104→120px — 붙일 때 바로 정해 화면이 밀리지 않음) */
     + '.jbot-hero .b3-img{transition:transform .35s ease}.jbot-hero[data-st="alert"] .b3-img{transform:scale(1.08)}'
     + '.arow.hero .av .jbot-hero.b3-first{width:96px;height:96px}@media(min-width:900px){.arow.hero .av .jbot-hero.b3-first{width:120px;height:120px}}'
-    + '@media (prefers-reduced-motion:reduce){.jbot-hero .b3-img{transition:none}}';
+    + '@media (prefers-reduced-motion:reduce){.jbot-hero .b3-img{transition:none}}'
+    /* 정지 그림도 살아 있게(대표 12/12 07:51 '위에 캐릭터는 안 움직이네'): 그림+눈꺼풀+램프 빛을 한 겹(.b3-mv)으로 묶어 함께 움직임.
+       평상시 = 위아래 3.5px 둥실·고개 갸웃(±2.5도) · 3~5초마다 눈 깜빡(평면 비서의 .blink 를 그대로 — 눈 위치가 같은 평상시·확인 필요 그림만) · 지붕 램프 빛이 천천히.
+       상태(입력 중·계산 중·완료·새 소식)는 움직임을 다르게. transform·opacity 만, 멈춤(.paused·.still·동작 줄이기)은 평면 비서 규칙(.jbot *)이 그대로 적용 */
+    + '.jbot-hero .b3-mv{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:50% 70%;pointer-events:none}'
+    + '.jbot-hero.b3-on>.bot-svg *{animation:none!important}'
+    + '.jbot-hero .b3-lid,.jbot-hero .b3-gl{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;pointer-events:none}'
+    + '.jbot-hero.blink[data-st="idle"] .b3-lid,.jbot-hero.blink[data-st="serious"] .b3-lid{opacity:1}'
+    + '.jbot-hero.live .b3-mv{animation:b3-fl var(--fl,3.4s) ease-in-out var(--fd,0s) infinite}'
+    + '.jbot-hero.live[data-st="idle"] .b3-gl,.jbot-hero.live[data-st="listen"] .b3-gl,.jbot-hero.live[data-st="happy"] .b3-gl{animation:b3-gw 2.4s ease-in-out infinite}'
+    + '.jbot-hero[data-st="listen"] .b3-mv{animation:b3-ls 1.3s ease-in-out infinite}'
+    + '.jbot-hero[data-st="think"] .b3-mv{animation:b3-tk 2s ease-in-out infinite}'
+    + '.jbot-hero[data-st="voice"] .b3-mv{animation:b3-nd 1.1s ease-in-out infinite}'
+    + '.jbot-hero[data-st="happy"] .b3-mv{animation:b3-hb 1.1s ease 1}'
+    + '.jbot-hero[data-st="alert"] .b3-mv{animation:b3-wg .9s ease-in-out 2}'
+    + '.jbot-hero[data-st="serious"] .b3-mv{animation:b3-sr 6s ease-in-out infinite}'
+    + '.jbot-hero.tap .b3-mv{animation:none!important;transform:scale(.92) translateY(2px)}'
+    + '@keyframes b3-fl{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-2px) rotate(2.5deg)}50%{transform:translateY(-3.5px) rotate(0)}75%{transform:translateY(-2px) rotate(-2.5deg)}}'
+    + '@keyframes b3-gw{50%{opacity:.85}}@keyframes b3-sr{50%{transform:translateY(-1.5px)}}'
+    + '@keyframes b3-ls{0%,100%{transform:translateY(1px) scale(1.05)}50%{transform:translateY(3px) scale(1.05) rotate(-3deg)}}'
+    + '@keyframes b3-tk{0%,100%{transform:rotate(-6deg) translateY(-1px)}50%{transform:rotate(-2deg) translateY(-2.5px)}}'
+    + '@keyframes b3-nd{35%{transform:rotate(-4deg)}70%{transform:rotate(4deg)}}'
+    + '@keyframes b3-hb{0%,100%{transform:none}35%{transform:translateY(-9px) scale(1.06)}70%{transform:translateY(1px) scale(1.02,.96)}}'
+    + '@keyframes b3-wg{25%{transform:rotate(-7deg) translateY(-3px)}75%{transform:rotate(7deg) translateY(-3px)}}';
+  /* 눈꺼풀(정지 그림 320×320 기준 눈 위치 128.7·188.7, 198.7 / 반지름 14) · 지붕 램프 빛(232.5, 42.5) */
+  var LID = '<svg class="b3-lid" viewBox="0 0 320 320" aria-hidden="true" focusable="false"><g fill="#FFFFFF"><circle cx="128.7" cy="198.7" r="16.5"/><circle cx="188.7" cy="198.7" r="16.5"/></g>'
+    + '<g fill="none" stroke="#3730A3" stroke-width="5" stroke-linecap="round"><path d="M115 199 Q128.7 207 142.4 199"/><path d="M175 199 Q188.7 207 202.4 199"/></g></svg>'
+    + '<svg class="b3-gl" viewBox="0 0 320 320" aria-hidden="true" focusable="false"><defs><radialGradient id="b3g"><stop offset="0" stop-color="#A5F3FC" stop-opacity=".95"/><stop offset=".45" stop-color="#22D3EE" stop-opacity=".5"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></radialGradient></defs><circle cx="232.5" cy="42.5" r="30" fill="url(#b3g)"/></svg>';
   function css() { if (doc.getElementById('b3Css')) return; var s = doc.createElement('style'); s.id = 'b3Css'; s.textContent = CSS; doc.head.appendChild(s); }
 
   var FIRST = (function () { var v = lsGet('jdj_bot3d_seen'); if (!v) { try { root.localStorage.setItem('jdj_bot3d_seen', '1'); } catch (e) {} } return !v; })();   // 이 기기 첫 방문(이번에 연 동안 계속)
@@ -110,10 +137,15 @@
     var im = new root.Image(); im.className = 'b3-img'; im.alt = ''; im.setAttribute('aria-hidden', 'true'); im.decoding = 'async'; im.draggable = false;
     im.onload = function () {
       if (CUR !== c || !c.host.isConnected || c.img !== im) return;
-      if (!im.parentNode) c.host.appendChild(im); c.host.classList.add('b3-on');
+      if (!im.parentNode) {
+        if (!c.mv) { c.mv = doc.createElement('span'); c.mv.className = 'b3-mv'; c.mv.setAttribute('aria-hidden', 'true'); }
+        c.mv.innerHTML = ''; c.mv.appendChild(im); c.mv.insertAdjacentHTML('beforeend', LID);
+        if (!c.mv.parentNode) c.host.appendChild(c.mv);
+      }
+      c.host.classList.add('b3-on');
       if (!c.pre) { c.pre = true; prefetch(c); }
     };
-    im.onerror = function () { if (c.img !== im) return; if (im.parentNode) im.parentNode.removeChild(im); c.img = null; c.host.classList.remove('b3-on'); INFO.mode = 'svg'; };   // 그림을 못 받으면 평면 그림 그대로
+    im.onerror = function () { if (c.img !== im) return; if (im.parentNode) im.parentNode.removeChild(im); if (c.mv && c.mv.parentNode) c.mv.parentNode.removeChild(c.mv); c.mv = null; c.img = null; c.host.classList.remove('b3-on'); INFO.mode = 'svg'; };   // 그림을 못 받으면 평면 그림 그대로
     c.img = im; im.src = src;
   }
   /* 다른 표정 그림은 첫 그림이 뜬 뒤 한가할 때 미리 받아 둠(표정이 바뀔 때 늦지 않게) — 데이터 절약이면 받지 않음(그때그때) */
@@ -127,7 +159,7 @@
     if (!c.img) c.host.classList.remove('b3-on');
     if (INFO.mode === '3d') INFO.mode = 'none';
   }
-  function dropImg(c) { if (c.img) { if (c.img.parentNode) c.img.parentNode.removeChild(c.img); c.img = null; } if (!c.bot) c.host.classList.remove('b3-on'); }
+  function dropImg(c) { if (c.img) { if (c.img.parentNode) c.img.parentNode.removeChild(c.img); c.img = null; } if (c.mv) { if (c.mv.parentNode) c.mv.parentNode.removeChild(c.mv); c.mv = null; } if (!c.bot) c.host.classList.remove('b3-on'); }
   function run(c) {
     if (!c.bot) return;
     if (c.vis && !doc.hidden) c.bot.start(); else c.bot.stop();

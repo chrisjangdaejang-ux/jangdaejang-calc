@@ -24,6 +24,8 @@ check('따라가지 않을 때 새 줄은 바닥 근처에서 보고 있을 때�
 check('키보드 높이는 innerHeight - vv.height(화면이 밀려도 메뉴 자리로 안 돌아감)', /kh = vv \? Math\.round\(innerHeight - vv\.height\)/.test(H) && /kh > 80 \? kb : tabTop\(\)/.test(H));
 check('같은 값이면 --gch-b·--gch-h 를 다시 쓰지 않음', /function setv\(k, v, o\) \{ if \(v === o\) return o;/.test(H));
 check('키보드 열고 닫힐 때 대화 끝을 보고 있었으면 끝을 입력줄 위로', /if \(was && \(\(was !== LB && \(k \|\| kw\)\) \|\| \(hw && Math\.abs\(ih - hw\) > 80\)\)\)/.test(H));
+check('입력 중 키보드가 열리는 동안 마지막 대화를 입력줄 위로(대표 12/12 08:04 — 끝 근처 120px 또는 아직 손대지 않았을 때만, 몇 번 다시 맞춤)', /NEAR = d != null && \(d <= 120 \|\| t < 0 \|\| UT <= PT\)/.test(H) && /\[120, 300, 600, 1000\]\.forEach/.test(H) && /if \(KBF\(\)\) KP\.pin\(\);/.test(H));
+check('키보드로 보이는 영역이 밀려도 머리줄은 보이게(--vv-top)', /html\.vvk header\.top\{transform:translateY\(var\(--vv-top,0px\)\)\}/.test(H));
 check('원고(omApply)·첫 화면(anchorEl·firstView) 그대로', /function omApply\(/.test(H) && /function anchorEl\(\)/.test(H) && /function firstView\(hid\)/.test(H));
 console.log(`내 비서 입력·스크롤 코드: ${pass}개 통과, ${fail}개 실패`);
 
@@ -118,6 +120,39 @@ async function phone(br, base, mode, tag) {
   await ctx.close();
   return { k0, s1 };
 }
+/* 대표 12/12 08:04(삼성 키보드): 대화 끝까지 내리지 않은 채(처음 연 화면·끝 근처) 입력칸을 누르고 키보드가 조금씩 올라오면(보이는 영역이 줄고 아래로 밀림)
+   마지막 대화가 입력줄 뒤로 가려지면 안 됨 + 머리줄은 보이는 영역 안. 위로 올려 읽는 중이면 키보드가 열려도 그대로 */
+async function typingPin(br, base, how) {
+  const W = 412, Hh = 915, tag = `412px 입력 중 키보드(${how})`;
+  const ctx = await br.newContext({ viewport: { width: W, height: Hh }, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625, locale: 'ko-KR', serviceWorkers: 'block' });
+  if (!LIVE) await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await ctx.addInitScript(seed);
+  const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(base, { waitUntil: 'load' }); await sleep(LIVE ? 5000 : 2500);
+  if (how === 'near') await p.evaluate(() => { window.dispatchEvent(new Event('touchmove')); window.scrollTo(0, document.scrollingElement.scrollHeight - innerHeight - 90); });
+  if (how === 'partial') await p.evaluate(() => { window.dispatchEvent(new Event('touchmove')); const bs = document.querySelectorAll('#chat .gch-log .gb.bot'), l = bs[bs.length - 1], bar = document.querySelector('#chat .gch-in').getBoundingClientRect(), r = l.getBoundingClientRect();
+    window.scrollBy(0, r.top - (bar.top - 40)); });   // 마지막 답의 첫 줄만 입력줄 위에 보임(대표 화면)
+  if (how === 'reading') await p.evaluate(() => { window.dispatchEvent(new Event('touchmove')); window.scrollTo(0, Math.max(0, document.scrollingElement.scrollHeight - innerHeight - 1600)); });
+  await sleep(300);
+  const b0 = await measure(p);
+  await p.tap('#gcIn'); await sleep(60);
+  /* 키보드가 3단계로 올라옴(삼성 키보드 애니메이션) — 마지막엔 브라우저가 보이는 영역을 120px 아래로 밈 */
+  await p.evaluate(async () => { const vv = window.visualViewport, H0 = innerHeight; window.__kb = 0; window.__kbOff = 0;
+    Object.defineProperty(vv, 'height', { configurable: true, get: () => H0 - window.__kb });
+    Object.defineProperty(vv, 'offsetTop', { configurable: true, get: () => window.__kbOff || 0 });
+    for (const [kb, off] of [[110, 0], [240, 0], [330, 0], [330, 120]]) { window.__kb = kb; window.__kbOff = off; vv.dispatchEvent(new Event('resize')); vv.dispatchEvent(new Event('scroll')); await new Promise(r => setTimeout(r, 70)); } });
+  await sleep(1200);
+  const k = await measure(p), hd = await p.evaluate(() => { const r = document.querySelector('header.top').getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom) }; });
+  if (how === 'reading') {
+    check(`${tag}: 위로 올려 읽는 중이면 그대로(보이는 대화 위치 ${b0.sy}→${k.sy + k.vt})`, Math.abs(k.sy + k.vt - b0.sy) <= 130 && k.lastBot > k.barTop + 300, { b0: b0.sy, k });
+  } else {
+    check(`${tag}: 마지막 대화 끝이 입력줄 바로 위(가려지지 않음)`, k.lastBot <= k.barTop + 2 && k.barTop - k.lastBot < 160 && k.lastBot > k.vt, k);
+  }
+  check(`${tag}: 머리줄이 보이는 영역 안(화면 밖으로 밀리지 않음)`, hd.t >= k.vt - 1 && hd.b <= k.vt + 90, { hd, vt: k.vt });
+  check(`${tag}: 입력칸이 보이는 영역 안·포커스 유지`, k.inTop >= k.vt && k.inBot <= k.vb && k.focus, k);
+  check(`${tag}: 화면 오류 없음`, !errs.length, errs);
+  await ctx.close();
+}
 async function desktop(br, base) {
   const ctx = await br.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', serviceWorkers: 'block' });
   if (!LIVE) await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
@@ -140,6 +175,7 @@ async function desktop(br, base) {
   const br = await pw.chromium.launch();
   const R = {};
   for (const mode of ['visual', 'content']) R[mode] = await phone(br, base, mode, `412px 키보드(${mode})`);
+  for (const how of ['first', 'near', 'partial', 'reading']) await typingPin(br, base, how);
   R.pc = await desktop(br, base);
   await br.close(); try { srv.close(); } catch (e) {}
   const f = r => `보낸 뒤 내 질문 위치 ${r.s1.meTop}px(머리줄 ${r.s1.top}·입력줄 ${r.s1.barTop}) · 답 시작 ${r.s1.nxTop}px · 키보드 열 때 마지막 대화 끝 ${r.k0.lastBot}px`;
