@@ -66,11 +66,14 @@ for (const rg of REG) for (const [k, want, tpls] of TOPIC) {
 for (const rg of REG) for (const [w, m] of RANK) for (let v = 0; v < 2; v++) { const pol = pick(POL.slice(0, 6)); add({ g: 'rank', q: pol(`${rg.w}${pick(['', '에서', '에서는'])} ${w} ${pick(RTAIL)}`), m, rg }); }
 /* ③ 다른 고민에 '가장·제일'이 섞여도 순위 아님 */
 for (const rg of REG.filter((x, i) => i % 3 === 0)) for (const [k, want, tpls] of TOPIC) add({ g: 'notrank', k, q: `${rg.w} ${pick(TYPES)} ${pick(['가장 중요한 게 뭐예요', '제일 먼저 뭘 봐야 해요', '가장 큰 걱정은'])} ${tpls[0].replace(/\{R\}\s*/, '').replace('{T}', '').replace('{P}', pick(PRICES)[0]).trim()}`, want, rg });
+/* ⑤ 규칙 가로채기 0건(대표 12/12 13:13 '서울에서 제일 비싼 건물은?'): 아파트가 아닌 순위 질문은 아파트 순위 카드로 가로채지 않음(실제 AI 가 자료 범위를 말하고 대안 제시) */
+const NONAPT = ['건물', '빌딩', '꼬마빌딩', '상가', '상가건물', '오피스텔', '땅', '토지', '빌라', '단독주택', '다가구', '공장', '창고', '지식산업센터', '분양권'];
+for (const rg of REG.filter((x, i) => i % 2 === 0)) for (const ty of NONAPT) { const [w] = pick(RANK); add({ g: 'hijack', q: pick(POL.slice(0, 6))(`${rg.w}${pick(['', '에서'])} ${w} ${ty}${pick(['은?', ' 어디야', ' 알려줘', '는 어디예요', ' 순위'])}`) }); }
 /* ④ 이름 충돌 동 */
 for (const dn of COLL) for (const t of ['{D} 아파트 시세', '{D} {T} 전세 얼마', '{D} 아파트 실거래가', '{D}에 있는 빌라 월세', '{D} 재건축']) add({ g: 'coll', q: t.replace('{D}', dn).replace('{T}', pick(TYPES)) });
 
 /* ---------- 검사 ---------- */
-const BASE = { topic: 0, topic_money: 0, topic_region: 0, topic_rank: 0, rank: 0, rank_region: 0, notrank: 0, notrank_topic: 0, coll: 0 };
+const BASE = { hijack: 0, topic: 0, topic_money: 0, topic_region: 0, topic_rank: 0, rank: 0, rank_region: 0, notrank: 0, notrank_topic: 0, coll: 0 };
 const BASE_FILE = path.join(__dirname, 'fixtures', 'asst-understand-base.json');
 try { Object.assign(BASE, JSON.parse(fs.readFileSync(BASE_FILE, 'utf8'))); } catch (e) {}
 const fails = {}, ex = {};
@@ -91,6 +94,8 @@ for (const c of cases) {
   } else if (c.g === 'rank') {
     const it = R.intent(c.q); if (!it || it.metric !== c.m) bad('rank', c, it);
     const rg = R.regionOf(c.q, IX); if (!regOk(c, rg)) bad('rank_region', c, rg);
+  } else if (c.g === 'hijack') {
+    if (R.intent(c.q)) bad('hijack', c, R.intent(c.q));
   } else if (c.g === 'coll') {
     if (R.intent(c.q)) bad('coll', c, R.intent(c.q));
     const rg = R.regionOf(c.q, IX); if (rg && rg.kind !== 'amb' && /^(가장|제일|최고)/.test(c.q)) bad('coll', c, rg);

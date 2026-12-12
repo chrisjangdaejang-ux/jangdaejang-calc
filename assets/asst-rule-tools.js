@@ -297,8 +297,11 @@
     const own0 = /(?:자기\s*자금|자기\s*부담|내\s*돈|자부담)\D{0,8}?(\d+(?:\.\d+)?)\s*%/.exec(q) || /(\d+(?:\.\d+)?)\s*%\s*(?:를|을|는|가)?\s*(?:자기\s*자금|자기\s*부담|내\s*돈)/.exec(q);
     const ltv0 = /(?:LTV|담보\s*인정\s*비율|대출\s*비율)\D{0,6}?(\d+(?:\.\d+)?)\s*%/i.exec(q);
     const cost0 = /(?:세금|취득세|복비|중개\s*보수|취득\s*비|부대\s*비용|비용)[^%\d]{0,16}?(\d+(?:\.\d+)?)\s*%/.exec(q);
-    if (!(own0 || ltv0) || !cost0) return null;
-    const own = own0 ? +own0[1] / 100 : 1 - +ltv0[1] / 100, cost = +cost0[1] / 100;
+    /* 비용 비율이 여럿이면 합침('취득세 1.1%랑 중개보수 0.44%' — 12/12 3회차 S002 '3억 ÷ 1.0154 직접 계산해'를 미룸) · 자기자금·LTV 말이 없으면 현금으로만 사는 것(자기자금 100%) */
+    const costs = []; { const re = /(?:세금|취득세|지방교육세|복비|중개\s*보수|중개\s*수수료|취득\s*비|등기\s*비|부대\s*비용|비용)[^%\d]{0,16}?(\d+(?:\.\d+)?)\s*%/g; let m; while ((m = re.exec(q))) costs.push(+m[1]); }
+    if (!cost0) return null;
+    if (!(own0 || ltv0) && !/(현금|예산|가진\s*돈|모은\s*돈)/.test(q)) return null;
+    const own = own0 ? +own0[1] / 100 : ltv0 ? 1 - +ltv0[1] / 100 : 1, cost = (costs.length ? costs.reduce((x, y) => x + y, 0) : +cost0[1]) / 100;
     if (!(own > 0 && own <= 1) || !(cost >= 0 && cost < 0.2)) return null;
     const ms = G && G.moneys ? G.moneys(q) : [];
     const cash = ms.find(x => /(현금|예산|가진\s*돈|모은\s*돈|쓸\s*수\s*있는\s*돈|기준)\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 10)) || /^\s*(?:원)?\s*(?:기준|에\s*맞|으로|로|안에|이내|예산|이면)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 8)));

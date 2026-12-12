@@ -99,12 +99,15 @@ async function main() {
   /* 사용자 역할 AI 적응형 시험(--sim=대화 수, 대표 12/10 22:14): 정해진 질문 대신 페르소나 AI 가 비서 답을 읽고 다음 말을 만듦 — tools/ai-live/sim.js */
   const SIMN = Math.max(0, Math.min(400, +o.sim || 0)), KEY = String(process.env.OPENAI_API_KEY || '').trim();
   if (SIMN && KEY.length < 20) { fin(G.summary([], { stop: 'nokey' }), [], {}); console.log('OPENAI_API_KEY 가 없어요(사용자 역할·채점 AI)'); process.exitCode = 2; return; }
-  const items = SIMN ? [] : pick(loadSets(o.set, site), o, today);
+  /* 실제 화면 시험(세트 파일 "ui": true — tools/ai-live/ui.js, 대표 12/12 13:28): sim 값은 채점 AI 키를 여는 데만 씀 */
+  const uiSet = String(o.set || '').split(',').some(f => { try { return JSON.parse(fs.readFileSync(path.join(site, f.trim()), 'utf8')).ui === true; } catch (e) { return false; } });
+  const items = SIMN && !uiSet ? [] : pick(loadSets(o.set, site), o, today);
   const turns = EV.turnsOf({ items });
   const dom = {}; items.forEach(it => { dom[it.id] = it.domain || it.set || '기타'; });
   const { srv, port } = await serve(site);
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
+  if (uiSet) { meta.ui = 1; await require('./ui.js').runUi(o, { browser, port, out, meta, items, TOKEN, KEY, budget }); await browser.close(); srv.close(); return; }
   /* 서버 고르기(대표 12/10 19:08 ⑧ — 기존 구글 ↔ 새 Workers 를 같은 세트로 비교): --ep=gas|worker(비우면 config AI_ENDPOINT) · --wk=새 서버 주소(비우면 config AI_WORKER_URL) */
   const EP = /^(gas|worker)$/.test(o.ep || '') ? o.ep : '', WK = /^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/.test(o.wk || '') ? o.wk : '';
   meta.ep = EP || 'config'; if (WK) meta.wk = WK;

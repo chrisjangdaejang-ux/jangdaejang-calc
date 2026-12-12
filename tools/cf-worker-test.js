@@ -191,7 +191,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     const bad2 = await (await cf.call('/chat', chatBody('wrong-code-999'))).json(); await cf.settle();
     check('인증: 틀린 코드 → code, 다시 와도 구글 서버 한 번만(10분 기억)', bad.why === 'code' && bad2.why === 'code' && NET.gas.filter(x => x.code === 'wrong-code-999').length === 1);
     const st = await (await cf.call('/chat', { action: 'llmStatus', code: OWNER, dev })).json();
-    check('상태 확인(llmStatus): 대표 → live·도구 목록·srv wk', st.ok && st.live && st.srv === 'wk' && st.tools.length === 25 && st.left >= 0, st);
+    check('상태 확인(llmStatus): 대표 → live·도구 목록·srv wk', st.ok && st.live && st.srv === 'wk' && st.tools.length === 26 && st.left >= 0, st);
     const stB = await (await cf.call('/chat', { action: 'llmStatus', code: BETA, dev })).json(); await cf.settle();
     check('상태 확인: 지인 베타 → who beta', stB.ok && stB.who === 'beta', stB);
     const nc = await (await cf.call('/chat', chatBody(OWNER, { ca: undefined }))).json();

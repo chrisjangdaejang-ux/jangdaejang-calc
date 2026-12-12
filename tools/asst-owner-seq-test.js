@@ -93,6 +93,17 @@ srv.listen(0, async () => {
       r = await ask('왜 이렇게 비싸요?');
       check(`${t} ⑤: 순위 카드로 못 하는 말은 실제 AI(action=llm)·폴백 문구 없음`, r.llm && !FALLBACK.test(r.text), r);
     }
+    /* 규칙 가로채기 0건(대표 12/12 13:13 '서울에서 제일 비싼 건물은?' → 규칙 '신고가·급매' 시나리오 '어느 아파트인가요?'): 규칙 낱말은 있지만 의도가 다른 말은 실제 AI 로 */
+    if (prof === 'owner') {
+      const HJ = ['서울에서 제일 비싼 건물은?', '강남에서 가장 비싼 빌딩 어디야', '서울 제일 비싼 상가는?', '부산에서 제일 비싼 오피스텔', '경기도 가장 비싼 땅은 어디예요', '제주 제일 비싼 토지',
+        '마포 제일 비싼 빌라', '대구 가장 싼 상가', '서울에서 급매 많은 동네는?', '요즘 신고가 많이 나온 곳 어디야', '비싼 동네가 왜 계속 비싸요?', '꼬마빌딩 제일 비싼 데 어디',
+        '성수동 건물 중에 제일 비싼 건?', '청담동 명품거리 건물 얼마예요', '강남 오피스텔 급매 있어요?', '서울에서 제일 비싼 단독주택은?', '분당 제일 비싼 상가 건물', '여의도 가장 비싼 빌딩은 뭐예요',
+        '대전에서 제일 비싼 땅', '인천 송도 가장 비싼 오피스텔'];
+      let hj = 0, bad = [];
+      for (const q of HJ) { const r = await ask(q); const scen = /어느 아파트인가요|단지 이름을 알려|이 가격, 신고가인가요/.test(r.text); if (r.llm && !scen && !FALLBACK.test(r.text)) hj++; else bad.push({ q, llm: r.llm, t: r.text.slice(0, 80) }); }
+      check(`${prof}: 규칙 가로채기 0건 — 건물·상가·땅·급매·신고가 말 ${HJ.length}개 모두 실제 AI(action=llm)`, hj === HJ.length, bad);
+      await pg.screenshot({ path: `${OUT}/${prof}-hijack.png` });
+    }
     check(`${prof}: 화면 스크립트 오류 없음`, !errs.length, errs);
     await ctx.close();
   }

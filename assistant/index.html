@@ -66,15 +66,16 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=58"></script>
-<script src="../assets/guide.js?v=102"></script>
+<script src="../assets/guide.js?v=103"></script>
 <script src="../assets/llm-gateway.js?v=18"></script>
 <script src="../assets/asst-stream.js?v=2"></script>
 <script src="../assets/future-core.js?v=2"></script>
 <script src="../assets/volume-core.js?v=3"></script>
 <script src="../assets/asst-volume.js?v=1"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
-<script src="../assets/asst-rule-tools.js?v=8"></script>
-<script src="../assets/assistant-tools.js?v=16"></script>
+<script src="../assets/asst-rule-tools.js?v=9"></script>
+<script src="../assets/asst-rank.js?v=3"></script>
+<script src="../assets/assistant-tools.js?v=17"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/assistant-hybrid.js?v=24"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
@@ -693,6 +694,7 @@ html body.gchat-on .jtab{display:flex!important}
       /* 단지 찾기: 이름이 맞는 단지가 없으면 가장 비슷한 단지(ask.js find — 오타·'1차' 덧붙임) */
       findDanji: function (name) { var AK = window.JDJ_ASK; return AK ? (AK.find || AK.ask)(name).then(function (r) { var s0 = r && r.segs && (r.segs.filter(function (x) { return x.pick || (x.cands || []).length; })[0] || null); return s0 ? { pick: s0.pick, cands: s0.cands, dominant: s0.dominant, loose: !!s0.loose } : null; }).catch(function () { return null; }) : Promise.resolve(null); },
       gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
+      loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
       loadUnits: function (code) { return UNITS[code] || (UNITS[code] = J(RAW + 'price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); },
       /* 미래 계획(engine #42): data/plans 자료(공식 발표로 확인한 철도·개발 계획 + 역 주변 시세) · 단지 위치(assets/xy/{시도}.json) */
       future: { D: null, SP: null, xyOf: function (d) { var sd2 = String(d && d.code || '').slice(0, 2); if (!/^\d\d$/.test(sd2)) return Promise.resolve(null); return (XYF[sd2] || (XYF[sd2] = J(SITE + 'assets/xy/' + sd2 + '.json'))).then(function (j) { var r = j && j.rows ? j.rows[d.code + '|' + d.dong + '|' + (d.jibun || '')] : null; return r && r.length >= 2 ? [r[0], r[1]] : null; }); } },
@@ -825,7 +827,7 @@ html body.gchat-on .jtab{display:flex!important}
         onChange: function (k) { if (k === 'wipe') setTimeout(function () { location.reload(); }, 900); } });
     }
   }
-  function hyIx() { return HYIX || (HYIX = J(RAW + 'index.json').then(function (ix) { if (!ix) { HYIX = null; return null; } HYE.months = ix.months || []; HYE.dataAt = ix.updated || ''; HYE.sggName = function (c) { return ((ix.sgg || {})[c] || {}).name || ''; }; HYE.sggList = Object.keys(ix.sgg || {}).map(function (c) { var g = ix.sgg[c], sd = (ix.sido || []).filter(function (x) { return x.name === g.sido; })[0] || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; }); HYE.sidoList = (ix.sido || []).map(function (x) { return { name: x.name, short: x.short, id: x.id }; }); return ix; })); }
+  function hyIx() { return HYIX || (HYIX = J(RAW + 'index.json').then(function (ix) { if (!ix) { HYIX = null; return null; } HYE.months = ix.months || []; HYE.dataAt = ix.updated || ''; HYE.ix = ix; HYE.sggName = function (c) { return ((ix.sgg || {})[c] || {}).name || ''; }; HYE.sggList = Object.keys(ix.sgg || {}).map(function (c) { var g = ix.sgg[c], sd = (ix.sido || []).filter(function (x) { return x.name === g.sido; })[0] || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; }); HYE.sidoList = (ix.sido || []).map(function (x) { return { name: x.name, short: x.short, id: x.id }; }); return ix; })); }
   /** 미래 계획 자료(한 번만) — 못 불러오면 그 상담만 빠지고 나머지는 그대로 */
   function futLoad() {
     if (!HYE || HYE.future.D) return Promise.resolve();
