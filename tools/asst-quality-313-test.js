@@ -73,6 +73,12 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     check('계산 인자: 말하지 않은 숫자(99999)는 여전히 막음', H.groundArgs('calc_card', { q: '99999 + 1' }, T, [], {}).miss[0] === 'q');
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
     check('식만 있는 계산은 아는 값을 덧붙이지 않음(덧붙이면 계산 카드 nomatch)', /식만 있는 계산[^]*return String\(q \|\| ''\);/.test(src) && !!RT.mathCard('1억 5천만 원 + 1억 500만 원', GC2)); }
+  /* 58 문서 8장 rule_info 초안(검증 전 '확인 중' 표시) */
+  { const GC3 = require('../assets/guide-core.js');
+    const a = GC3.infoAnswer('주거용으로 임대한 오피스텔이 취득세 주택 수에 포함되나요?', { tool: true }), b = GC3.infoAnswer('전세 만기 3개월 남았는데 보증금 반환이 늦어질 때 준비할 절차', { tool: true }), c = GC3.infoAnswer('전세계약 만기 전에 갱신하지 않겠다고 임대인에게 통지하는 기한', { tool: true });
+    check('초안: 주거용 오피스텔 주택 수(2020.8.12 이후) · 확인 중 표시 · 지방세법 시행령 출처', a && a.id === 'offi_count' && /2020년 8월 12일/.test(a.head) && /확인 중/.test(a.ex) && a.src.indexOf('acq_offi') >= 0, a && a.id);
+    check('초안: 만기 통지(세입자 2개월 전·집주인 6~2개월)·임차권등기명령 · 확인 중 표시', b && b.id === 'lease_end' && c && c.id === 'lease_end' && /임차권등기명령/.test(JSON.stringify(b.nums)) && /확인 중/.test(b.ex), [b && b.id, c && c.id]);
+    check('초안: 중도 퇴거 질문은 만기 안내로 가지 않음', !(GC3.infoAnswer('전세 만기 전에 이사 나가려면 어떻게 해요?', { tool: true }) || {}).id || GC3.infoAnswer('전세 만기 전에 이사 나가려면 어떻게 해요?', { tool: true }).id !== 'lease_end'); }
   console.log(`asst-quality-313(AI 비서 집중 개선 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
