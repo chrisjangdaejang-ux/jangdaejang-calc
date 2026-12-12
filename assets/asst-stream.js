@@ -12,8 +12,9 @@
      meta 를 받으면 첫 글 시간 제한은 끝 — 도구를 고르는 왕복(글 조각 없이 끝남)·생각이 긴 답도 새 서버가 OpenAI 시간 제한(첫 응답 20초·전체 60초)을 직접 지켜 done 으로 알려 줘요
      (12/11 원인: 글 조각이 9초 안에 안 오면 abort → 'timeout' → 구글 서버로 전환 + 2번이면 5분 차단 — 도구 왕복이 많은 상담은 거의 늘 전환) */
   const FIRST_MS = 9000, STATUS_MS = 15000, TOTAL_MS = 70000, BREAK_N = 2, BREAK_MS = 5 * 60e3;
-  /* 새 서버 탓으로 볼 실패 → 구글 서버로 다시. 그 밖(code·nocode·consent·budget·day·dev·betacap·slow·testday·pubcap·long·bad)은 결과 그대로 */
-  const RETRY = { fail: 1, net: 1, timeout: 1, server: 1, busy: 1, gone: 1, origin: 1, notfound: 1, nokey: 1, wk: 1 };
+  /* 새 서버 탓으로 볼 실패 → 구글 서버로 다시. 그 밖(code·consent·budget·day·dev·betacap·slow·testday·pubcap·long·bad)은 결과 그대로 */
+  /* nocode: 새 서버가 '코드 없는 방문자'를 받지 않을 때(일반 공개 꺼짐 · wk3 이전 서버) — 대표 기기 확인(oid)은 구글 서버만 하므로 구글 서버에 맡김(58 문서 1순위 Worker 전환, 12/12) */
+  const RETRY = { fail: 1, net: 1, timeout: 1, server: 1, busy: 1, gone: 1, origin: 1, notfound: 1, nokey: 1, wk: 1, nocode: 1 };
 
   /** SSE 글 조각 나누기: buf(이어 붙인 글) → [{ ev, data }] + 남은 글 */
   function parseSSE(buf) {
