@@ -103,6 +103,27 @@ body.dat-lock{overflow:hidden}`;
     await loadJs(base + 'assets/reg-upload.js?v=1', () => !!root.JDJ_REGUP);
   }
 
+  /* 계약 전 서류 점검(assets/doc-check.js — 대표 12/12 09:45): 신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·중개대상물 확인·설명서 등 */
+  async function chkLib(base) {
+    await loadJs(base + 'assets/doc-check.js?v=1', () => !!root.JDJ_DOCCHK);
+    const C = root.JDJ_DOCCHK; if (C && !document.getElementById('dckCss')) { const x = document.createElement('style'); x.id = 'dckCss'; x.textContent = C.CSS; document.head.appendChild(x); }
+    return C || null;
+  }
+  /* 여러 서류를 차례로 올려도 이 창이 열려 있는 동안만 숫자를 모아요(CHK — 창을 닫으면 지움, 어디에도 보내지 않음) */
+  let CHK = null;
+  const chk = () => (CHK = CHK || { read: {} });
+  function combineHtml() {
+    const C = root.JDJ_DOCCHK, X = chk(); if (!C) return '';
+    const R = C.combine({ price: X.price, dep: X.dep, debt: X.debt, seniorDep: X.seniorDep, regRead: X.read.reg, fixdRead: X.read.fixd });
+    const got = [X.read.reg ? `등기부 채권최고액 ${C.man(X.debt || 0)}` : '', X.read.fixd ? `먼저 들어온 보증금 ${C.man(X.seniorDep || 0)}` : '', X.read.move ? `전입 세대 ${X.households || 0}곳` : ''].filter(Boolean).join(' · ');
+    return `<section class="dck" data-comb><h3>모아서 보기 — 깡통 위험 비율</h3><p class="dck-l">${got ? '지금까지 읽은 것: ' + esc(got) : '등기부·확정일자 부여현황을 올리면 숫자가 채워져요.'}</p>
+      <div class="dat-row"><label>내 보증금(만 원) <input type="number" inputmode="numeric" data-cmb="dep" value="${X.dep || ''}"></label><label>시세(만 원) <input type="number" inputmode="numeric" data-cmb="price" value="${X.price || ''}"></label></div>
+      ${R.ok ? `<ul class="dck-f"><li class="lv-${R.lv}"><b>${C.LVT[R.lv]}</b> ${esc(R.head)}<small>${esc(R.s)}</small></li></ul>${R.miss.length ? `<p class="dck-l">아직 안 올린 서류: ${esc(R.miss.join(', '))}</p>` : ''}` : '<p class="dck-l">내 보증금과 시세를 넣으면 계산해요(이 기기에서만).</p>'}<p class="dck-x">${esc(C.EXPERT)}</p></section>`;
+  }
+  function bindCombine(box) {
+    box.querySelectorAll('[data-cmb]').forEach(inp => { inp.onchange = () => { const v = Math.round(+inp.value || 0); chk()[inp.dataset.cmb] = v > 0 ? v : 0; const s = box.querySelector('[data-comb]'); if (s) { s.outerHTML = combineHtml(); bindCombine(box); } }; });
+  }
+
   /* ---------- 상태(이 창 메모리에만) ---------- */
   let BASE = '', OV = null, ITEMS = [], DOCS = {}, PW = null, MSG = [], STAGE = 'pick', STOP = false, RETAKE = -1, seq = 0, RUN = 0;
   const bytes = () => Object.keys(DOCS).reduce((a, k) => a + (DOCS[k].size || 0), 0) + ITEMS.filter(i => i.kind === 'image').reduce((a, i) => a + i.file.size, 0);
@@ -116,7 +137,7 @@ body.dat-lock{overflow:hidden}`;
     if (D()) D().ocrStop();
   }
   function close() {
-    wipe();
+    wipe(); CHK = null;
     if (OV) { OV.remove(); OV = null; }
     document.body.classList.remove('dat-lock');
     const b = document.querySelector('.dat-btn'); if (b) try { b.focus(); } catch (e) {}
@@ -256,8 +277,18 @@ body.dat-lock{overflow:hidden}`;
         await regLibs(BASE);
         const reg = root.JDJ_GUARD.parseText(all);
         if (!reg.ok) box.querySelector('[data-reg]').innerHTML = `<p class="dat-warn">${TXT.regFail}</p>`;
-        else root.JDJ_REGUP.render(box.querySelector('[data-reg]'), reg, { base: BASE });
+        else {
+          root.JDJ_REGUP.render(box.querySelector('[data-reg]'), reg, { base: BASE });
+          /* 계약 전 서류 점검: 등기부 채권최고액 합계를 모아서 보기에 */
+          try { const C = await chkLib(BASE), sum = root.JDJ_GUARD.parseReg(reg); if (C && sum) { chk().debt = sum.senior || 0; chk().read.reg = 1; box.querySelector('[data-reg]').insertAdjacentHTML('afterend', combineHtml()); bindCombine(box); } } catch (e) {}
+        }
       } catch (e) { box.querySelector('[data-reg]').innerHTML = `<p class="dat-warn">${TXT.regFail}</p>`; }
+    } else if ((await chkLib(BASE).catch(() => null)) && root.JDJ_DOCCHK.detect(all)) {
+      /* 계약 전 서류(신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·확인·설명서 등) — 확인 결과·주의할 점 + 떼는 법 + 모아서 보기 */
+      const C = root.JDJ_DOCCHK, k = C.detect(all), R = C.read(k, all), X = chk();
+      X.read[k] = 1; if (R.seniorDep != null) X.seniorDep = R.seniorDep; if (R.households != null) X.households = R.households;
+      box.innerHTML = `<section class="dat-sum"><h3>${esc(R.n)}로 읽었어요</h3>${pgs}</section>${warnWeak}${C.resultHtml(R)}${['fixd', 'move', 'trust'].indexOf(k) >= 0 ? combineHtml() : ''}${tail}`;
+      bindCombine(box);
     } else if (K.type === 'contract') {
       box.innerHTML = `<section class="dat-sum"><h3>${esc(TXT.conHead(K.label))}</h3><p>${TXT.conSoon}</p>${pgs}</section>${warnWeak}${tail}`;
     } else {
