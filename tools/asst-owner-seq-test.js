@@ -35,6 +35,7 @@ srv.listen(0, async () => {
       const act = b.action || (/action=(\w+)/.exec(req.url()) || [])[1] || '';
       posts.push({ act, code: !!b.code });
       let out = { ok: true, v: 'v121' };
+      if (act === 'llmStatus') await new Promise(r => setTimeout(r, 3000));   // 실제 구글 서버처럼 늦게(2~4초) — 열자마자 물어도 실제 AI 로(12/12 실제 화면 시험)
       if (act === 'llmStatus') out = { ok: true, live: true, pub: 1, why: '', left: 99, models: { luna: 'gpt-6-luna', sol: 'gpt-6.2-sol' }, tools: [] };
       if (act === 'llm') out = { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 1.2, pct: 11, round: 1, step: 'final', text: '수성구 범어동은 학군·업무지구가 가까워 최근 거래가가 높게 형성돼 있어요. 실거래는 지난 거래라 지금 매물 가격은 중개사무소에서 확인해야 해요.' };
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
@@ -49,7 +50,7 @@ srv.listen(0, async () => {
     const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e.message).slice(0, 160)));
     await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load' });
     await pg.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 });
-    await pg.waitForTimeout(1500);
+    await pg.waitForTimeout(300);
     check(`${prof}: 열 때 실제 AI 상태를 물음(llmStatus — 대표 휴대폰 원인 ①)`, posts.some(p => p.act === 'llmStatus'), posts);
     check(`${prof}: 입력창 아래 외부 AI 고지 한 줄`, await pg.$('#aiNote') !== null);
     const ask = async q => {
@@ -70,6 +71,7 @@ srv.listen(0, async () => {
     const area = s => { const m = /전용 ([\d.]+)㎡/.exec(s); return m ? +m[1] : null; };
     const mono = a => a.every((v, i) => i === 0 || (a[i - 1] != null && v != null && a[i - 1] >= v));
     const cnt = h => { const m = /(\d+)곳$/.exec(h); return m ? +m[1] : null; };
+    { const r0 = await ask('서울 제일 비싼 상가는?'); check(`${prof}: 열자마자(상태 확인 3초 전) 물어도 실제 AI — 규칙 주제 카드로 안 빠짐`, r0.llm && !/임대료와 땅으로 따져요/.test(r0.text), r0); }
     for (const [city, gu] of (prof === 'owner' ? SEQ : SEQ.slice(0, 1))) {
       const t = `${prof} ${city}`;
       let r = await ask(`${city}에서 가장 비싼 아파트는?`);
