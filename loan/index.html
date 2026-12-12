@@ -506,9 +506,9 @@ function calc(){
       <tbody>
         <tr><td>지역·보유</td><td>${esc(GNAME[S.g])}${S.code && sggName(S.code) ? ' · ' + esc(sggName(S.code)) : ''}<small>${esc(OWN[S.own])}</small></td><td class="num">LTV ${pct(r.ltv)}</td></tr>
         <tr><td>① 집값 기준</td><td>${won(o.price)} × ${pct(r.ltv)}</td><td class="num">${won(r.a)}</td></tr>
-        <tr><td>② 가격대별 최대</td><td>${S.g === 'local' ? '지방은 없음' : '집값 ' + won(o.price) + ' 구간'}</td><td class="num">${isFinite(r.b) ? won(r.b) : '-'}</td></tr>
+        <tr><td>② 가격대별 최대</td><td>${S.g === 'local' ? '지방은 없음' : '집값 ' + won(o.price) + ' 구간'}</td><td class="num">${isFinite(r.b) ? won(r.b) : '해당 없음'}</td></tr>
         <tr><td>스트레스 금리</td><td>${esc(TYPE[S.rtype])}${o.band ? ' · ' + esc((BANDS[S.rtype].find(x => x[0] === o.band) || [])[1] || '') : ''}<small>${esc(stressLine(r))}</small></td><td class="num">${sOne}</td></tr>
-        <tr><td>③ 소득 기준</td><td>${r.dsrOff ? '1억 원 이하·다른 대출 없음' : `연 ${won(o.income * r.c.dsrRatio - o.debt)} 갚는 한도 · 심사 금리 ${r.dsrRate}% · ${r.term}년`}</td><td class="num">${r.dsrOff ? '-' : won(r.d)}</td></tr>
+        <tr><td>③ 소득 기준</td><td>${r.dsrOff ? '1억 원 이하·다른 대출 없음' : `연 ${won(o.income * r.c.dsrRatio - o.debt)} 갚는 한도 · 심사 금리 ${r.dsrRate}% · ${r.term}년`}</td><td class="num">${r.dsrOff ? '적용 안 함' : won(r.d)}</td></tr>
         ${r.dtiRatio != null ? `<tr><td>④ 소득 기준(DTI)</td><td>연 ${won(Math.max(0, o.income * r.dtiRatio - o.debt))} 갚는 한도 · 실제 금리 ${o.rate}% · ${r.term}년</td><td class="num">${won(r.dti)}</td></tr>` : ''}
         <tr class="fin"><td>최대 대출</td><td>${r.dtiRatio != null ? '①~④' : '①·②·③'} 중 가장 작은 금액</td><td class="num">${won(r.L)}</td></tr>
       </tbody>

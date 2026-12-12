@@ -60,6 +60,8 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     check('재산세 납기: 주택 7월·9월 절반씩 · 건물 7월 · 땅 9월 · 6월 1일 기준 · 지방세법 제115조', pd && pd.id === 'prop_due' && /7월 16~31일에 절반 · 9월 16~30일에 절반/.test(JSON.stringify(pd.nums)) && /6월 1일/.test(pd.head) && pd.src.indexOf('prop115') >= 0, pd);
     const r3 = GC.infoAnswer('임대차 3법이 뭐였죠?', { tool: true });
     check('임대차 3법: 계약갱신청구권·전월세상한제 5%·전월세신고제 · 주택임대차보호법 출처', r3 && r3.id === 'rent3' && /5%/.test(JSON.stringify(r3.nums)) && r3.src.indexOf('lease63') >= 0, r3);
+    const c1 = GC.infoAnswer('주택 청약통장은 하나만 가질 수 있어요?', { tool: true });
+    check('청약통장 개수: 1인 1계좌(모든 금융기관 합쳐서)', c1 && c1.id === 'cy_one' && /1인 1계좌/.test(JSON.stringify(c1.nums)), c1);
     check('재산세 얼마(계산)는 납기 안내로 가지 않음', !(GC.infoAnswer('재산세 얼마 나와요?', { tool: true }) || {}).id || GC.infoAnswer('재산세 얼마 나와요?', { tool: true }).id !== 'prop_due');
     const R = { rows: [{ code: '27260', dong: '범어동', apt: 'A', area: 84, price: 160000, ppy: 6200, at: '202610', n6: 3 }], from: '202606', to: '202611', off: 0, opt: {} };
     const ch = RK.card(R, { name: '대구광역시' }, 'hi', () => '수성구'), cp = RK.card(R, { name: '대구광역시' }, 'pp', () => '수성구');
