@@ -1,51 +1,51 @@
 {
  "meta": {
-  "at": "2026-12-12 09:48 KST",
-  "run": "Actions 48908295212",
+  "at": "2026-12-12 09:54 KST",
+  "run": "Actions 48909018739",
   "ref": "main",
   "set": "assistant/llm-sample.json",
   "ep": "config",
   "par": 1,
   "probe": {
-   "ok": false,
-   "why": "busy",
-   "code": 429,
+   "ok": true,
+   "why": "",
+   "code": 0,
    "srv": "",
    "model": "gpt-6-luna",
-   "et": "insufficient_quota",
-   "ec": "api_key_spend_limit_exceeded",
-   "em": "Your API key has reached its configured spend limit. Update your limit at https://platform.openai.com/goto/api-keys/key_Jyc4F79udbGFzlOA?target_org_id=org-6Glvs",
-   "org": "user-2lxlfqpkgaf5gncribqnyfxb",
-   "proj": "proj_iTeLtL6HsjpL1NjoCFMvgRet"
+   "et": "",
+   "ec": "",
+   "em": "",
+   "org": "",
+   "proj": ""
   },
   "server": "v116",
   "warm": {
    "cold": [
-    3004,
-    3306,
-    2608
+    1628,
+    2076,
+    3737
    ],
    "warm": [
-    2271,
-    2062,
-    2884
+    3145,
+    2076,
+    2648
    ],
    "ping": [
-    1483,
-    1622,
-    2551
+    2460,
+    2288,
+    2591
    ],
-   "coldMed": 3004,
-   "warmMed": 2271,
-   "pingMed": 1622,
-   "gain": 733
+   "coldMed": 2076,
+   "warmMed": 2648,
+   "pingMed": 2460,
+   "gain": -572
   },
   "wkState": [
    {
     "ep": "gas",
     "n": {
      "wk": 0,
-     "gas": 8,
+     "gas": 14,
      "fb": 0
     },
     "last": "",
@@ -54,64 +54,67 @@
    }
   ],
   "speed": {
-   "n": 0,
-   "firstP50": 0,
-   "firstP90": 0,
-   "doneP50": 0,
-   "doneP90": 0,
-   "preCardN": 0,
-   "over12": 0,
-   "in1s": 0
+   "n": 3,
+   "firstP50": 11879,
+   "firstP90": 12132,
+   "doneP50": 11879,
+   "doneP90": 12132,
+   "preCardN": 1,
+   "over12": 1,
+   "in1s": 33.3
   },
   "stopDetail": "",
   "pageErrors": [],
   "usage": {
-   "today": 32470.4,
-   "left": 449694,
+   "today": 32474.4,
+   "left": 449690,
    "pct": 10,
-   "next7": 88035,
-   "run": 0
+   "next7": 88042,
+   "run": 3.4
   }
  },
  "sum": {
   "n": 3,
-  "ok": 0,
-  "live": 0,
-  "rate": 0,
-  "liveRate": 0,
-  "won": 0,
-  "p50": 0,
-  "p95": 0,
+  "ok": 2,
+  "live": 3,
+  "rate": 66.7,
+  "liveRate": 100,
+  "won": 3,
+  "p50": 11879,
+  "p95": 12132,
   "cats": {
-   "live": 3,
-   "empty": 3,
-   "intent": 2,
-   "ctx": 2,
-   "num": 1,
-   "reask": 1
+   "ctx": 1
   },
   "dom": {
    "청약": {
     "n": 3,
-    "ok": 0
+    "ok": 2
    }
   },
-  "tools": {},
+  "tools": {
+   "presale_notice": 2,
+   "calc_card": 2,
+   "consult_topic": 1,
+   "chungyak": 1,
+   "home_search": 1
+  },
   "stop": "",
   "fixed": 0,
   "numCaught": 0,
-  "roundsAvg": 0,
-  "srvP50": 0,
-  "preN": 0,
+  "roundsAvg": 3,
+  "srvP50": 3955,
+  "preN": 1,
   "in5s": 0,
   "first50": null,
   "first95": null,
   "via": {
-   "none": 3
+   "gas": 3
   },
-  "viaRounds": {},
+  "viaRounds": {
+   "gas": 9
+  },
   "wkWhy": {},
-  "wonServer": 0
+  "wonServer": 3.4
  },
  "rows": [
   {
@@ -119,37 +122,63 @@
    "i": 0,
    "domain": "청약",
    "q": "나도 청약 가능해?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "의도 오인",
-    "대상 전환 실패"
-   ],
+   "ok": true,
+   "fails": [],
    "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "intent",
-    "ctx"
+   "cats": [],
+   "live": true,
+   "kind": "hy",
+   "text": "청약 가능 여부는 **모집공고와 본인 자격**을 함께 봐야 해요. 집예보에서 디에이치 반포124의 청약홈 공고를 찾지 못해 접수 일정과 단지별 자격은 확인하지 못했어요. 청약 가점을 보려면 먼저 생년월일을 알려주세요.\n\n이걸 여쭤보는 이유: 만 30세가 된 날(30세 전에 혼인했으면 혼인신고일)부터 무주택 기간 점수가 1년에 2점씩 붙어서, 생일에 따라 가점이 달라질 수 있어요.\n\n생년월일을 알려주시면 다음으로 무주택 여부와 부양가족·청약통장 조건을 이어서 확인해 볼까요? 청약 공고 화면도 함께 살펴보실 수 있어요.",
+   "why": "",
+   "tools": [
+    "presale_notice",
+    "calc_card"
    ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 4373,
-   "won": 0,
-   "model": "",
+   "res": [
+    {
+     "tool": "presale_notice",
+     "args": {
+      "q": "디에이치 반포124 청약"
+     },
+     "r": "{\"tool\":\"presale_notice\",\"ok\":false,\"why\":\"nodata\",\"value\":{\"said\":\"디에이치 반포124 청약\",\"note\":\"청약홈 공고 목록에서 이 단지를 찾지 못했어요(접수 끝나 목록에서 빠진 공고일 수 있어요)\"}}"
+    },
+    {
+     "tool": "calc_card",
+     "args": {
+      "q": "청약 자격 확인"
+     },
+     "r": "{\"tool\":\"calc_card\",\"ok\":false,\"why\":\"need\",\"need\":[\"birth\"],\"ask\":{\"key\":\"birth\",\"why\":\"이걸 여쭤보는 이유: 만 30세가 된 날(30세 전에 혼인했으면 혼인신고일)부터 무주택 기간 점수가 1년에 2점씩 붙어서, 생일에 따라 가점이 달라질 수 있어요\"},\"value\":{\"head\":\"\",\"nums\":[],\"ex\":\"\",\"ask\":{\"t\":\"생년월일은요?\",\"why\":\"이걸 여쭤보는 이유: 만 30세가 된 날(30세 전에 혼인했으면 혼인신고일)부터 무주택 기간 점수가 1년에 2점씩 붙어서, 생일에 따라 가점이 달라질 수 있어요\"}}}"
+    }
+   ],
+   "ms": 11879,
+   "won": 1.77,
+   "model": "gpt-6-luna",
    "fixed": 0,
    "dropped": 0,
    "dropped0": 0,
-   "rounds": 0,
+   "rounds": 3,
    "pre": 0,
-   "first": 4373,
+   "first": 11879,
    "preCard": "",
-   "lat": null
+   "lat": {
+    "srv": [
+     3955,
+     3303,
+     4489
+    ],
+    "tool": 3,
+    "pre": 67,
+    "preFail": "",
+    "first": null,
+    "firstAi": null,
+    "via": "gas",
+    "vias": [
+     "gas",
+     "gas",
+     "gas"
+    ],
+    "wkWhy": ""
+   }
   },
   {
    "sid": "J01",
@@ -158,72 +187,136 @@
    "q": "무주택이고 현금 20억 있어",
    "ok": false,
    "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "대상 전환 실패",
-    "숫자 불일치"
+    "대상 전환 실패"
    ],
    "warns": [],
    "cats": [
-    "live",
-    "empty",
-    "ctx",
-    "num"
+    "ctx"
    ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 3080,
-   "won": 0,
-   "model": "",
+   "live": true,
+   "kind": "hy",
+   "text": "무주택이고 현금 20억 원인 것만으로 청약 가능 여부를 확정할 수는 없어요. 앞서 안내드린 것처럼 분양가가 약 33억 원이라면 현금만으로는 약 13억 원이 부족하지만, 실제 분양가와 납부 일정은 입주자모집공고로 확인해야 해요.\n\n청약 자격은 생년월일, 청약통장 가입·납입 조건, 세대 구성 등에 따라 달라져요. 현재 공고와 개인별 청약 가점을 확인하지 못해 이 단지의 접수 가능 여부는 판단하기 어려워요. 청약 공고 화면에서 모집공고를 확인하고, 자금은 대출 가능 여부를 은행에 별도로 확인해 주세요.\n\n청약 가점부터 보려면 생년월일과 혼인 여부, 부양가족 수, 청약통장 가입일을 알려주실까요?",
+   "why": "",
+   "tools": [
+    "consult_topic",
+    "presale_notice",
+    "chungyak"
+   ],
+   "res": [
+    {
+     "tool": "consult_topic",
+     "args": {
+      "q": "디에이치 반포124 일반분양가 3.3㎡당 9,768만 원…전용 84㎡ 33억 원대 무주택이고 현금 20억 있어"
+     },
+     "r": "{\"tool\":\"consult_topic\",\"ok\":true,\"value\":{\"head\":\"디에이치 반포124 분양가 약 33억 원에 현금 20억 원이면 약 13억 원이 모자라요\",\"nums\":[{\"k\":\"분양가\",\"v\":\"약 33억 원\",\"s\":\"'33억 원대'라 어림 — 정확한 값은 입주자모집공고\"},{\"k\":\"가진 현금\",\"v\":\"20억 원\",\"s\":\"말씀하신 값\"},{\"k\":\"모자라는 돈\",\"v\":\"약 13억 원\",\"s\":\"분양가 − 현금\"}],\"ex\":\"분양 대금은 계약금·중도금·잔금으로 나눠 내고, 나누는 비율과 중도금 대출 여부는 단지 공고마다 달라요. 모자라는 돈을 대출로 채울 수 있는지는 집값·규제지역·소득에 따라 정해져서 대출 계산으로 따로 확인해야 해요.\",\"lines\":[\"청약 자격(무주택·통장·가점)과 자금 계획은 따로 봐야 해요 — 당첨돼도 잔금을 못 내면 계약을 포기해야 할 수 있어요.\"]},\"basis\":[\"분양가 약 33억 원 − 현금 20억 원 = 약 13억 원\"],\"asOf\":\"말씀하신 값으로 계산\",\"src\":[{\"t\":\"청약홈 입주자모집공고\",\"url\":\"https://www.applyhome.co.kr/\"}]}"
+    },
+    {
+     "tool": "presale_notice",
+     "args": {
+      "q": "디에이치 반포124 청약 언제"
+     },
+     "r": "{\"tool\":\"presale_notice\",\"ok\":false,\"why\":\"nodata\",\"value\":{\"said\":\"디에이치 반포124 청약 언제\",\"note\":\"청약홈 공고 목록에서 이 단지를 찾지 못했어요(접수 끝나 목록에서 빠진 공고일 수 있어요)\"}}"
+    },
+    {
+     "tool": "chungyak",
+     "args": {
+      "homeown": "n"
+     },
+     "r": "{\"tool\":\"chungyak\",\"ok\":false,\"why\":\"nosolver\"}"
+    }
+   ],
+   "ms": 11345,
+   "won": 0.81,
+   "model": "gpt-6-luna",
    "fixed": 0,
    "dropped": 0,
    "dropped0": 0,
-   "rounds": 0,
-   "pre": 0,
-   "first": 6,
+   "rounds": 3,
+   "pre": 1,
+   "first": 7,
    "preCard": "디에이치 반포124 분양가 약 33억 원에 현금 20억 원이면 약 13억 원이 모자라요",
-   "lat": null
+   "lat": {
+    "srv": [
+     2543,
+     4858,
+     3932
+    ],
+    "tool": 1,
+    "pre": 7,
+    "preFail": "",
+    "first": null,
+    "firstAi": null,
+    "via": "gas",
+    "vias": [
+     "gas",
+     "gas",
+     "gas"
+    ],
+    "wkWhy": ""
+   }
   },
   {
    "sid": "J01",
    "i": 2,
    "domain": "청약",
    "q": "자금 부족하면 다른 곳은?",
-   "ok": false,
-   "fails": [
-    "실제 AI 답 아님(chat:fail)",
-    "빈 답",
-    "개인 조건 재사용 실패",
-    "의도 오인"
-   ],
+   "ok": true,
+   "fails": [],
    "warns": [],
-   "cats": [
-    "live",
-    "empty",
-    "reask",
-    "intent"
+   "cats": [],
+   "live": true,
+   "kind": "hy",
+   "text": "**현금 20억 원으로 살펴볼 수 있는 아파트 단지는 여러 지역에 있어요.** 집예보 계산기에서는 가격 조건을 넣기 전 아파트 2,375곳을 확인했어요. 시세는 최근 3개월 실거래 중간값 기준이며, 지역·평형·대출 여부에 따라 선택지가 달라져요. *(기준: 2026년 12월 12일, 집예보 계산기)*\n\n어느 지역을 우선으로 볼까요? 이걸 여쭤보는 이유: 지역마다 같은 예산으로 살 수 있는 평형·단지가 크게 달라져요.\n\n원하시면 **희망 지역**이나 **출퇴근지**를 말씀해 주세요. 집예보 집 찾기 화면에서 조건별 단지도 함께 살펴볼 수 있어요.",
+   "why": "",
+   "tools": [
+    "home_search",
+    "calc_card"
    ],
-   "live": false,
-   "kind": "",
-   "text": "",
-   "why": "chat:fail",
-   "tools": [],
-   "res": [],
-   "ms": 5763,
-   "won": 0,
-   "model": "",
+   "res": [
+    {
+     "tool": "home_search",
+     "args": {
+      "q": "현금 20억으로 살 수 있는 다른 곳"
+     },
+     "r": "{\"tool\":\"home_search\",\"ok\":false,\"why\":\"nomatch\"}"
+    },
+    {
+     "tool": "calc_card",
+     "args": {
+      "q": "20억 매입 예산 집 찾기"
+     },
+     "r": "{\"tool\":\"calc_card\",\"ok\":true,\"value\":{\"head\":\"아파트 2,375곳이에요\",\"nums\":[{\"k\":\"조건에 맞는 단지\",\"v\":\"2,375곳\",\"s\":\"가격대를 빼면 2,375곳\"},{\"k\":\"가격 범위\",\"v\":\"6,000만 원 ~ 146억 5,000만 원\",\"s\":\"가운데 값 11억 8,000만 원 · 최근 3개월 실거래 중간값\"}],\"ex\":\"\",\"lines\":[\"시세는 최근 3개월 실거래 중간값이에요. 층·향·수리 상태에 따라 실제 가격은 달라요.\"],\"calc\":\"find_home\",\"calcName\":\"조건에 맞는 아파트를 찾아 주세요\",\"ask\":{\"t\":\"어느 쪽을 보세요?\",\"why\":\"이걸 여쭤보는 이유: 지역마다 같은 예산으로 살 수 있는 평형·단지가 크게 달라져요\"}},\"basis\":[\"아파트 2,375곳이에요\",\"조건에 맞는 단지: 2,375곳 (가격대를 빼면 2,375곳)\",\"가격 범위: 6,000만 원 ~ 146억 5,000만 원 (가운데 값 11억 8,000만 원 · 최근 3개월 실거래 중간값)\"],\"asOf\":\"2026년 12월 12일 기준 계산\",\"src\":[{\"t\":\"국토교통부 실거래가 공개시스템(아파트 매매·전월세)\",\"url\":\"https://rt.molit.go.kr/\"}],\"assume\":[\"아직 모르는 조건은 계산기 기본값으로 계산했어요 — 알려 주시면 다시 계산해요\"]}"
+    }
+   ],
+   "ms": 12132,
+   "won": 0.8,
+   "model": "gpt-6-luna",
    "fixed": 0,
    "dropped": 0,
    "dropped0": 0,
-   "rounds": 0,
+   "rounds": 3,
    "pre": 0,
-   "first": 5763,
+   "first": 12132,
    "preCard": "",
-   "lat": null
+   "lat": {
+    "srv": [
+     2895,
+     4724,
+     4260
+    ],
+    "tool": 249,
+    "pre": 1,
+    "preFail": "",
+    "first": null,
+    "firstAi": null,
+    "via": "gas",
+    "vias": [
+     "gas",
+     "gas",
+     "gas"
+    ],
+    "wkWhy": ""
+   }
   }
  ]
 }
