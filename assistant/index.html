@@ -66,7 +66,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=58"></script>
-<script src="../assets/guide.js?v=101"></script>
+<script src="../assets/guide.js?v=102"></script>
 <script src="../assets/llm-gateway.js?v=18"></script>
 <script src="../assets/asst-stream.js?v=2"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -731,6 +731,9 @@ html body.gchat-on .jtab{display:flex!important}
     var llmCheck = function () {
       if (!HYLIVE) { HYGW.state.srvLive = false; aiDot(false); return; }
       var code = st.get(LLM_KEY) || ''; HYGW.cfg.code = code;
+      /* 12/12 10:42 대표 휴대폰 P0: 미리 보기 기기에 시험 코드가 없으면 여기서 끝나 실제 AI 가 영영 꺼진 채(규칙 답만)였음 →
+         일반 공개(LLM_PUBLIC)이거나 대표 등록 기기(oid)면 코드 없이 서버 상태를 물어 실제 AI 로 */
+      if (!code && (CFG.LLM_PUBLIC === true || OWNER_NOCODE)) { llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(lv, r && r.why); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, 'fail'); }); return; }
       if (!code) { HYGW.state.srvLive = false; llmShow(false, ''); return; }
       /* srvLive: 실제 AI 연결됨이면 대화를 실제 AI 경로가 이끌어요(assistant-hybrid route — 짧은 인사·단추·단순 숫자 답만 길잡이) */
       llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, ''); });
