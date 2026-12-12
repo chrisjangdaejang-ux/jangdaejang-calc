@@ -64,7 +64,7 @@ check('달력·관심 단지: 로그인 자리 이름 join_tax_cal·join_fav', /
 /* ④ 내 비서(guide.js) — 답을 막지 않고 3번째 도움 된 답 뒤 한 번 */
 const GJ = rd('assets/guide.js');
 check('guide: join-nudge 미리 불러오기', /'assets\/join-nudge\.js\?v=1': 'JDJ_JOIN'/.test(GJ));
-check('guide: 3번째 카드 뒤 chat_save 한 번(이미 있으면 안 넣음) — 카드를 먼저 넣고 뒤에', /JN\.answered\(\) === 3 && JN\.want\('chat_save'\) && !LOG\.some\(m => m && m\.join\)/.test(GJ) && /const n = LOG\.push\([^;]+\); joinAfter\(extra\); return n;/.test(GJ));
+check('guide: 3번째 카드 뒤 chat_save 한 번(이미 있으면 안 넣음) — 카드를 먼저 넣고 뒤에', /JN\.answered\(\) === 3 && JN\.want\('chat_save'\) && !LOG\.some\(m => m && m\.join\)/.test(GJ) && /const n = LOG\.push\(Object\.assign\(\{ who: 'bot', t, id: uid\(\), at: Date\.now\(\) \}, withTip\(extra\) \|\| \{\}\)\); joinAfter\(extra\); return n;/.test(GJ));
 check('guide: 가입 줄 그리기(모듈 없으면 빈칸)', /m\.join \? \(root\.JDJ_JOIN \? root\.JDJ_JOIN\.html\(m\.join, BASE\) : ''\)/.test(GJ));
 check('guide: 질문 수 1·3·5·10 숫자만(문장 안 보냄)', /\[1, 3, 5, 10\]\.indexOf\(qn\) >= 0 && root\.jdjStat\) root\.jdjStat\('ask_n', \{ n: qn \}\)/.test(GJ));
 
