@@ -317,7 +317,7 @@ body.dat-lock{overflow:hidden}`;
     } else if ((await chkLib(BASE).catch(() => null)) && root.JDJ_DOCCHK.detect(all)) {
       /* 계약 전 서류(신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·확인·설명서 등) — 확인 결과·주의할 점 + 떼는 법 + 모아서 보기 */
       const C = root.JDJ_DOCCHK, k = C.detect(all), R = C.read(k, all), X = chk();
-      X.read[k] = 1; if (R.seniorDep != null) X.seniorDep = R.seniorDep; if (R.households != null) X.households = R.households;
+      if (!R.unread) X.read[k] = 1; if (R.seniorDep != null) X.seniorDep = R.seniorDep;   /* 확정일자 금액을 못 읽으면 '읽음'으로 치지 않아 모아서 보기에 '확정일자 부여현황' 빠짐 경고가 남음(Codex P1 PR #134) */ if (R.households != null) X.households = R.households;
       box.innerHTML = `<section class="dat-sum"><h3>${esc(R.n)}로 읽었어요</h3>${pgs}</section>${warnWeak}${C.resultHtml(R)}${['fixd', 'move', 'trust'].indexOf(k) >= 0 ? combineHtml() : ''}${tail}`;
       bindCombine(box);
     } else if (K.type === 'contract') {

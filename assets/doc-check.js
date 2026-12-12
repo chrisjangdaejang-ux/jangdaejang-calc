@@ -42,6 +42,11 @@
   /** 글자 → 서류 종류 열쇠('' = 모름). 제목에 가까운 말이 먼저 */
   function detect(text) {
     const s = String(text || '').replace(/\s+/g, ' ');
+    /* 서류 제목(앞부분)을 본문 항목보다 먼저(Codex P1 PR #134): 확인·설명서 안의 '확정일자 부여현황 정보'·'국세·지방세 체납' 항목 때문에 확정일자·납세 서류로 읽던 것.
+       확인·설명서 제목이 어디든 있으면 확인·설명서(다른 서류가 확인·설명서 제목을 담는 일은 없음) → 앞 80자 제목 → 그다음 기존 순서 */
+    if (KINDS.broker.re.test(s)) return 'broker';
+    const head = s.slice(0, 80);
+    for (const k of ORDER) if (KINDS[k].re.test(head)) return k;
     for (const k of ORDER) if (KINDS[k].re.test(s)) return k;
     return '';
   }
@@ -73,11 +78,16 @@
     const f = [], amts = [];
     const re = /(보증금|임차\s*보증금)\s*[:：]?\s*(금\s*)?([\d,]{4,})\s*(만\s*원|원)?/g; let m;
     while ((m = re.exec(s))) { const v = manOf(m[3], m[4] || (String(m[3]).replace(/[^0-9]/g, '').length <= 6 ? '만원' : '원')); if (v > 0) amts.push(v); }
-    const sum = amts.reduce((a, b) => a + b, 0);
+    /* 표 머리글 '보증금 (원)'·'보증금(만원)' 아래 칸에 금액만 있는 서식(Codex P1 PR #134) — 머리글 뒤 쉼표 금액을 그 단위로 */
+    if (!amts.length) { const h = /보증금\s*[(（]\s*(만\s*원|원)\s*[)）]/.exec(s);
+      if (h) { const unit = h[1], tail = s.slice(h.index + h[0].length), re2 = /(?<![\d.\-])(\d{1,3}(?:,\d{3})+|\d{5,})(?![\d.\-])/g; let m2;
+        while ((m2 = re2.exec(tail))) { const v = manOf(m2[1], unit); if (v > 0) amts.push(v); } } }
+    const sum = amts.reduce((a, b) => a + b, 0), none = !amts.length && /(내역\s*없음|부여\s*현황\s*없음|해당\s*없음)/.test(s);
     if (amts.length) f.push({ lv: sum > 0 ? 'y' : 'g', t: `확정일자를 받은 보증금 ${amts.length}건 · 합계 ${man(sum)}`, s: '나보다 먼저 확정일자를 받은 보증금은 경매 때 나보다 먼저 돌려받아요. 아래 "모아서 보기"에서 시세와 함께 계산해요.' });
-    else if (/(내역\s*없음|부여\s*현황\s*없음|해당\s*없음)/.test(s)) f.push({ lv: 'g', t: '확정일자 받은 다른 계약이 없다고 나와요', s: '잔금 날 다시 한 번 확인하면 더 안전해요.' });
+    else if (none) f.push({ lv: 'g', t: '확정일자 받은 다른 계약이 없다고 나와요', s: '잔금 날 다시 한 번 확인하면 더 안전해요.' });
     else f.push({ lv: 'n', t: '보증금 금액을 읽지 못했어요', s: '표의 보증금 칸이 잘 보이게 다시 찍어 주세요.' });
-    return { f, seniorDep: sum, cnt: amts.length };
+    /* 읽지 못하면 seniorDep 없음(null) — 0원으로 확정해 '모아서 보기'를 초록으로 만들던 것(Codex P1 PR #134). '내역 없음'이 보일 때만 0원 */
+    return { f, seniorDep: amts.length ? sum : none ? 0 : null, cnt: amts.length, unread: !amts.length && !none };
   }
   function readTax(s) {
     const t = s.replace(/\s+/g, ''), f = [];
@@ -100,7 +110,8 @@
     const f = [], lease = /(임대차|임차|보증금|차임)/.test(s);
     const miss = BROKER_FIELDS.concat(lease ? BROKER_LEASE : []).filter(x => !x[1].test(s)).map(x => x[0]);
     if (miss.length) f.push({ lv: 'y', t: `보이지 않는 항목 ${miss.length}개: ${miss.join(', ')}`, s: '사진에서 못 읽었거나 비어 있는 칸이에요. 서명 전에 중개사에게 그 항목의 설명을 요청하고 내용을 채워 달라고 하세요.' });
-    else f.push({ lv: 'g', t: '주요 항목이 모두 보여요', s: '각 칸이 "확인함"으로만 적혀 있지 않은지, 근거 서류(등기부·건축물대장 등)를 함께 받았는지 확인해 주세요.' });
+    /* 항목 이름만 찾을 수 있어 빈 서식도 '모두 보여요'(초록)가 되던 것(Codex P2 PR #134) — 이름이 다 보여도 칸 내용은 '확인 필요'로 */
+    else f.push({ lv: 'n', t: '주요 항목 이름은 모두 보여요', s: '각 칸에 실제 내용이 적혀 있는지(빈칸·"확인함"만 적힌 칸이 없는지), 근거 서류(등기부·건축물대장 등)를 함께 받았는지 직접 확인해 주세요.' });
     if (/(근저당|가압류|압류|신탁)/.test(s)) f.push({ lv: 'y', t: '권리관계에 근저당·압류·신탁 같은 말이 있어요', s: '금액과 말소 조건(잔금 때 갚고 지우는지)이 특약에 적혀 있는지 확인해 주세요.' });
     /* 전입 안 되는 집(대표 12/12 11:22 — '전입신고 안 되는 주거용 오피스텔'인데 최우선변제 가능이라고 한 사례): 용도·전입 불가 문구를 찾으면 맨 앞에 경고 */
     if (/전입\s*(신고)?\s*(이\s*)?(불가|안\s*됨|안\s*되는|불가능|금지)/.test(s) || /(업무\s*시설|근린\s*생활\s*시설)/.test(s)) f.unshift({ lv: 'r', t: '전입신고가 안 되거나 주택이 아닌 용도(업무시설·근린생활시설)라는 말이 보여요', s: '전입신고를 못 하면 대항력·우선변제권(최우선변제 포함)이 생기지 않고, 전세보증보험 가입과 공적 전세대출도 어려워요. 계약 전에 건축물대장 용도와 전입 가능 여부를 꼭 확인해요.' });
