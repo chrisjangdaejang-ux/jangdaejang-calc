@@ -93,6 +93,8 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('인자 확인: 마포 → region 마포구 통과', !g({ kind: 'villa', region: '마포구' }, '마포 제일 비싼 빌라').miss.length);
     check('인자 확인: 강남 → region 강남구 통과', !g({ kind: 'building', region: '강남구' }, '강남에서 가장 비싼 빌딩 어디야').miss.length);
     check('인자 확인: 인천 송도 → region 인천 연수구 + dong 송도동 통과', !g({ kind: 'offi', region: '인천 연수구', dong: '송도동' }, '인천 송도 가장 비싼 오피스텔').miss.length);
+    check('인자 확인: offset 0(1위부터 — 기본값)은 막지 않음(region_rank 도)', !g({ kind: 'offi', region: '부산', metric: 'hi', offset: 0 }, '부산에서 제일 비싼 오피스텔').miss.length && !HY.groundArgs('region_rank', { region: '대구', offset: 0 }, ['대구에서 가장 비싼 아파트는?'], [], {}).miss.length);
+    check('인자 확인: 말하지 않은 offset 5 는 여전히 막음', g({ kind: 'building', region: '서울', offset: 5 }, '서울 제일 비싼 건물').miss[0] === 'offset');
     check('인자 확인: 말하지 않은 지역(부산)은 여전히 막음', g({ kind: 'building', region: '부산' }, '강남에서 가장 비싼 빌딩').miss[0] === 'region');
     const r8 = await TL.TOOLS.nonres_rank.run({ kind: 'building', dong: '강남' }, E);
     check('도구: dong 에 구 이름(강남)이 와도 강남구로(경남 진주 강남동 아님)', r8.ok && /서울 강남구 건물/.test(r8.value.head), r8.value && r8.value.head);
