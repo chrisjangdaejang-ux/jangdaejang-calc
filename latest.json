@@ -1,7 +1,7 @@
 {
  "meta": {
-  "at": "2026-12-12 09:23 KST",
-  "run": "Actions 48905340166",
+  "at": "2026-12-12 09:29 KST",
+  "run": "Actions 48906032589",
   "ref": "main",
   "set": "assistant/llm-sample.json",
   "ep": "config",
@@ -16,24 +16,24 @@
   "server": "v114",
   "warm": {
    "cold": [
-    1838,
-    2985,
-    3068
+    2361,
+    3387,
+    2491
    ],
    "warm": [
-    3358,
-    1751,
-    2714
+    3147,
+    2876,
+    2927
    ],
    "ping": [
-    2505,
-    2368,
-    2791
+    2783,
+    2945,
+    1664
    ],
-   "coldMed": 2985,
-   "warmMed": 2714,
-   "pingMed": 2505,
-   "gain": 271
+   "coldMed": 2491,
+   "warmMed": 2927,
+   "pingMed": 2783,
+   "gain": -436
   },
   "wkState": [
    {
@@ -134,7 +134,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3816,
+   "ms": 3978,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -142,7 +142,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 3816,
+   "first": 3978,
    "preCard": "",
    "lat": null
   },
@@ -171,7 +171,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 3311,
+   "ms": 3665,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -179,7 +179,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 6,
+   "first": 5,
    "preCard": "디에이치 반포124 분양가 약 33억 원에 현금 20억 원이면 약 13억 원이 모자라요",
    "lat": null
   },
@@ -208,7 +208,7 @@
    "why": "chat:fail",
    "tools": [],
    "res": [],
-   "ms": 4266,
+   "ms": 4303,
    "won": 0,
    "model": "",
    "fixed": 0,
@@ -216,7 +216,7 @@
    "dropped0": 0,
    "rounds": 0,
    "pre": 0,
-   "first": 4266,
+   "first": 4303,
    "preCard": "",
    "lat": null
   }
