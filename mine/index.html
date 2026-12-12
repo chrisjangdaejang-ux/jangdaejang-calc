@@ -61,6 +61,7 @@
 <script src="../assets/station-near.js?v=2"></script>
 <script src="../assets/near-core.js?v=3"></script>
 <script src="../assets/fac-view.js?v=1"></script>
+<script src="../assets/danji-nav.js?v=1"></script>
 <script src="../assets/kcost-view.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/mine-core.js?v=27"></script>
@@ -665,6 +666,7 @@ function render(d, map, units){
   <div class="panel">
     <div class="dhead"><div><h2>${esc(d.apt)}</h2><div class="loc">${esc(sidoName(d.code))} ${esc(sggName(d.code))} ${esc(d.dong)} ${esc(d.jibun)}${meta ? ' · ' + esc(meta) : ''}</div>${window.JDJ_WATCH ? JDJ_WATCH.star(favPlace(d), {label: true}) : ''}${MAPJ ? `<div class="mapj-row">${MAPJ.btn(MAPJ_O, 'top', '', 'mine_to_map')}</div>` : ''}</div>
       ${f.fv != null && !RF ? `<div class="fvbadge" title="미래가치 점수(2년 기준)"><small>미래가치 점수</small><b>${f.fv}점</b><small>100점 만점</small></div>` : ''}</div>
+    <div class="dn-chips" id="djChips"></div>
     <div class="bands" role="group" aria-label="평형 선택">${d.bands.map(x => `<button type="button" data-b="${esc(x[3])}" class="${x[3] === S.band ? 'on' : ''}" aria-pressed="${x[3] === S.band}">${esc(BN(x[3]))}</button>`).join('')}</div>
     ${AT.length ? `<div class="areas" role="group" aria-label="우리 집 전용면적 고르기"><span class="al">우리 집 전용면적</span>${AT.map(t => `<button type="button" data-ar="${t.a}" class="${t === AP ? 'on' : ''}" aria-pressed="${t === AP}">${t.a}㎡<small>3년 ${t.n}건</small></button>`).join('')}</div>
     <p class="basis">같은 ${esc(BN(S.band))} 안에도 전용면적이 ${AT.length}가지예요. 우리 집 면적을 누르면 그 면적 시세로 바꿔 보여 드려요.${mine ? ' 내 집에 저장한 면적도 함께 바뀌어요.' : ''} <span id="arMsg" role="status"></span></p>` : ''}
@@ -773,6 +775,9 @@ function render(d, map, units){
 
   <div id="alertSec"></div>
 
+  ${window.JDJ_DNAV ? JDJ_DNAV.safeCard('../') : ''}
+  <div id="djRateBox"></div>
+
   <div id="tmpMine" hidden></div>
 
   ${window.JDJ_CM ? JDJ_CM.slot({t: 'a', g: d.code, d: d.dong, k: [d.jibun, d.apt].join('|'), n: d.apt}) : ''}
@@ -812,6 +817,13 @@ function render(d, map, units){
   fillLife(d);
   fillKc(d, u[4]);
   fillFac(d);
+  /* 단지 위 요약 칩·칸 이동 탭·대출 금리 참고(assets/danji-nav.js — 대표 12/12 11:03, 1차) */
+  if (window.JDJ_DNAV) {
+    DNC = { age: f.by ? PL.ageText(f.by, null, '준공') : '', hh: f.hh ? `${f.hh.toLocaleString()}세대` : '' };
+    dnChips();
+    JDJ_DNAV.css(); JDJ_DNAV.mount($('res'));
+    fetch(DATA + 'fss_loans.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(F => { const el = $('djRateBox'); if (el && S.dkey === d.key) el.innerHTML = JDJ_DNAV.rateCard(F, '../'); }).catch(() => {});
+  }
   fillFx(f, d);
   CUR.ht = HT;
   /* 공유(assets/share.js): 단지 공개 정보(이름·변동률·점수·거래 건수)만. 매수가·매수 시기(bp·bd)는 주소·문구·이미지에 넣지 않음 */
@@ -836,6 +848,8 @@ function render(d, map, units){
     head:'<h2>주변 개발사업<small>서울시·국토부 등 공식 원문으로 확인한 사업만, 이 단지에서 가까운 순이에요</small></h2>'}).catch(e => console.warn('devproj', e));
 }
 
+let DNC = {};
+function dnChips(){ const el = $('djChips'); if (el && window.JDJ_DNAV) el.innerHTML = JDJ_DNAV.chipsHtml(DNC); }
 /* 관리비(assets/kcost-view.js, 공개 data/kcost/{시·도}.json — K-apt 공개 관리비, engine 44 문서 78번): 핵심 숫자 한 줄 + 더 보기, 없으면 칸 전체를 숨김 */
 function fillKc(d, area){
   const el = $('kcSec'); if (!el || !window.JDJ_KCOST) return;
@@ -846,6 +860,7 @@ function fillKc(d, area){
     const o = JDJ_KCOST.unit(F, [d.code, d.dong, d.jibun].join('|'), d.apt), L = JDJ_KCOST.line(o, area);
     if (!L) return;
     JDJ_KCOST.css();
+    DNC.kc = L.v; dnChips();
     el.innerHTML = `<h2>관리비<small>관리사무소가 K-apt 에 공개한 금액으로 어림했어요</small></h2><p style="margin:6px 0 0;font-size:20px;font-weight:800">${esc(L.v)}</p><p class="basis" style="margin-top:2px">${esc(L.s)}</p>`
       + `<details class="jkc-more"><summary>더 보기</summary>${JDJ_KCOST.html(o, F, area, sggName(d.code))}</details>`;
     el.hidden = false;
@@ -860,6 +875,7 @@ function fillFac(d){
   JDJ_FAC.load(DATA, sd).then(F => {
     if (!F || S.sd !== sd || S.dkey !== key) return;
     const o = JDJ_FAC.unit(F, [d.code, d.dong, d.jibun].join('|'), d.apt), h = JDJ_FAC.html(o, F);
+    if (o && window.JDJ_DNAV) { DNC.park = JDJ_DNAV.parkText(o.pk); dnChips(); }
     if (!h) return;
     JDJ_FAC.css();
     el.innerHTML = `<h2>단지 시설<small>주민 공동시설·주차·CCTV·승강기를 정리했어요</small></h2>` + h;
