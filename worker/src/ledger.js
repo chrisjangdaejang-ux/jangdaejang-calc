@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { makeEnv } from './gasenv.js';
 
 /* 구글 서버 스크립트 속성 중 새 서버가 따라 쓰는 값(10분마다 동기화 — 대표가 Apps Script 에서 바꾸면 새 서버도 따라감) */
-export const SYNC_PROPS = ['LLM_BUDGET_KRW', 'BETA_HARD_CAP_KRW', 'BETA_OPEN', 'AI_TEST_DAY_KRW', 'BETA_DEV_WARN', 'BETA_DAY_WARN_KRW', 'BETA_EXPECT_DAY_KRW', 'BETA_DEVICES_WARN', 'BETA_DEV_MAX'];
+export const SYNC_PROPS = ['LLM_BUDGET_KRW', 'BETA_HARD_CAP_KRW', 'BETA_OPEN', 'AI_TEST_DAY_KRW', 'BETA_DEV_WARN', 'BETA_DAY_WARN_KRW', 'BETA_EXPECT_DAY_KRW', 'BETA_DEVICES_WARN', 'BETA_DEV_MAX', 'LLM_PUBLIC', 'LLM_PUB_DEV_DAY', 'LLM_PUB_DAY_N'];
 const AUTH_FRESH = 10 * 60e3, AUTH_MAX = 6 * 3600e3, NEG_TTL = 10 * 60e3;
 
 export class Ledger extends DurableObject {
@@ -63,7 +63,7 @@ export class Ledger extends DurableObject {
   /** 요청 받기: 인증 확인 → 예산 예약(구글 서버 llmReserve 그대로). 돌려줌 { who, tier, pct, stale } | { stop } | { unknown } | { why } */
   async gate(o) {
     const now = Date.now(), S = this.S();
-    let who = o.who === 'test' ? 'test' : null, stale = false;
+    let who = o.who === 'test' ? 'test' : o.who === 'pub' ? 'pub' : null, stale = false;
     if (!who) {
       const a = this.authOf(String(o.ch || ''), now);
       if (!a) return { unknown: 1 };
@@ -73,19 +73,30 @@ export class Ledger extends DurableObject {
     if (!/^[a-z0-9]{12,40}$/.test(String(o.dev || ''))) return { why: 'bad' };
     const A = S.llmProps(), devKey = S._hash('llmd|' + o.dev).slice(1, 33);
     if (who === 'beta') { if (!A.beta) return { why: 'code', beta: 'off' }; S.betaSeen(A, o.dev); }
-    if (o.dry) { await this.save(); return { who, stale, left: this.left(A) }; }   // 상태 확인만(예약 없음)
-    const tier = o.tier === 'sol' ? 'sol' : 'luna';
+    if (who === 'pub' && !A.pub) return { why: 'nocode' };
+    if (o.dry) { await this.save(); return Object.assign({ who, stale, left: this.left(A) }, who === 'pub' ? { pubWhy: this.pubWhy(A, devKey) } : {}); }   // 상태 확인만(예약 없음)
+    const tier = who === 'pub' ? 'luna' : o.tier === 'sol' ? 'sol' : 'luna';
     const est = S.llmWon(tier, Math.max(0, Number(o.estIn) || 0), 0, S.LLM_MAX_OUT[tier], A.fx);
-    const R = S.llmReserve(A, devKey, tier, est, false, who);
+    const R = S.llmReserve(A, devKey, tier, est, who === 'pub', who);
     await this.save();
     if (R.stop) return { stop: R.stop, who };
     return { who, tier: R.tier, pct: R.pct, stale, devKey };
+  }
+  /** 일반 공개가 켜져 있나(구글 서버 스크립트 속성 LLM_PUBLIC — '0' 이면 꺼짐, 10분마다 따라감) */
+  async pubOn() { return !!this.S().llmProps().pub; }
+  /** 일반 방문자 상태 확인(구글 서버 llmStatus 의 b._pub 갈래와 같은 이유 — 예산은 두 서버 합친 하나의 월 예산) */
+  pubWhy(A, devKey) {
+    const S = this.S(), u = S.llmUse(A.P), today = u.d === S.ymd(new Date());
+    if (u.won >= A.budget * S.LLM_PUB_SHARE) return 'pubcap';
+    if ((today ? Number(u.day.pubn || 0) : 0) >= A.pubDayN) return 'pubday';
+    if ((today ? Number(u.dev[devKey] || 0) : 0) >= A.pubDevDay) return 'dev';
+    return '';
   }
   left(A) { const S = this.S(), u = S.llmUse(A.P); return Math.max(0, Math.round((1 - (u.won - S.aiWhoWon(u.who, 'beta')) / A.budget) * 100)); }
   /** 호출 끝: 실제 토큰으로 비용 더하기(구글 서버 llmAdd 그대로 — 70·80·90%·베타 상한 알림 포함) */
   async add(o) {
     const S = this.S(), A = S.llmProps();
-    const tier = o.tier === 'sol' ? 'sol' : 'luna', who = /^(owner|beta|test)$/.test(o.who) ? o.who : 'owner';
+    const tier = o.tier === 'sol' ? 'sol' : 'luna', who = /^(owner|beta|test|pub)$/.test(o.who) ? o.who : 'owner';
     const w = S.llmAdd(A, tier, Math.max(0, +o.tin || 0), Math.max(0, +o.tcin || 0), Math.max(0, +o.tout || 0), !!o.failed, who);
     /* 새 서버 자체 사용액(구글 서버 몫 빼고) — 구글 서버 v103 wkSync 로 넘겨 그쪽 예산 확인에도 더함(두 서버 합쳐 한 예산) */
     const me = JSON.parse(this.props.WK_SELF || 'null') || { main: 0, beta: 0, bm: '', n: 0 }, bm = S.ymd(new Date()).slice(0, 7);
@@ -103,7 +114,8 @@ export class Ledger extends DurableObject {
     if (g && g.ok) {
       const cfg = { LLM_BUDGET_KRW: g.main && g.main.budget, BETA_HARD_CAP_KRW: g.beta && g.beta.cap, BETA_OPEN: g.beta ? (g.beta.open ? '1' : '0') : null, AI_TEST_DAY_KRW: g.test && g.test.dayCap,
         BETA_DEV_WARN: g.beta && g.beta.warn && g.beta.warn.dev, BETA_DAY_WARN_KRW: g.beta && g.beta.warn && g.beta.warn.day, BETA_EXPECT_DAY_KRW: g.beta && g.beta.warn && g.beta.warn.expect,
-        BETA_DEVICES_WARN: g.beta && g.beta.warn && g.beta.warn.devices, BETA_DEV_MAX: g.beta && g.beta.warn && g.beta.warn.devMax };
+        BETA_DEVICES_WARN: g.beta && g.beta.warn && g.beta.warn.devices, BETA_DEV_MAX: g.beta && g.beta.warn && g.beta.warn.devMax,
+        LLM_PUBLIC: g.pub ? (g.pub.on ? '1' : '0') : null, LLM_PUB_DEV_DAY: g.pub && g.pub.devDay, LLM_PUB_DAY_N: g.pub && g.pub.dayN };   // wk4 일반 공개 스위치·한도도 따라감
       SYNC_PROPS.forEach(k => { const v = cfg[k]; if (v != null && v !== '' && String(v) !== P.getProperty(k)) P.setProperty(k, String(v)); });
       /* 구글 서버 누적(who 별) − 지난번 본 값 = 그동안 기존 서버에서 쓴 몫 → 새 장부에 더함(베타는 베타 칸, 나머지는 '기존 서버' 칸) */
       const prev = JSON.parse(P.getProperty('GAS_SEEN') || 'null'), cur = {};

@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v123 변경 요약 한 줄(engine docs/collab/58 1순위 '속도 = Worker 전환', 대표 12/12 14:24): 사용량 확인(aiUsage — 시험 토큰만)에 일반 공개 스위치·한도 숫자(pub: on·devDay·dayN)를 더해 새 AI 상담 서버(Worker)가 10분마다 따라가게 — 코드 없는 일반 방문자도 새 서버에서 같은 하나의 월 예산·기기당 하루·하루 전체 한도로. 지시문·도구·비용 규칙 변화 없음. 되돌리기: v122.
  * v122 변경 요약 한 줄(대표 12/12 10:42 이후 '실제 AI 가 지역 순위를 확인하지 못했어요'): 내 비서 실제 AI 도구 region_rank(지역 안 아파트 순위 — 화면 순위 카드와 같은 공개 실거래·같은 규칙) + 지시문 규칙 35. 비용·모델·개인정보 변화 없음. 되돌리기: v121.
  * v121 변경 요약 한 줄(대표 2026-12-12 08:14~08:25 '모든 사용자 외부 AI·복잡한 체크 없애기' · 09:37 '5만원 상한 없애', 처리방침 calc #62 12/12 시행): 일반 방문자 실제 AI 기본 켜짐(스크립트 속성 LLM_PUBLIC='0' 일 때만 끔 — 장애·비상 스위치) · 일반·지인 베타 따로 상한 없음 — 대표·시험·일반·베타 모두 하나의 월 예산 LLM_BUDGET_KRW(기본 50만 원) 안, 70·80·90% 대표 알림·100% 멈춤. 되돌리기: 속성 LLM_PUBLIC=0 또는 v117.
  * v120 변경 요약 한 줄(대표 2026-12-12 07:29 승인 아이디어 ② 보유세 달력): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글)에 '공동주택 공시가격 발표(매년 4월 말 무렵)' 일정 추가(자가 등록한 집만, 부동산 공시가격 알리미·이의신청 약 한 달 안내). 비용·도구 수·권한 변화 없음. 되돌리기: v119.
@@ -14935,7 +14936,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v122';
+const SERVER_VERSION = 'v123';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -15091,7 +15092,8 @@ function aiTestUsage(b) {
   return { ok: true, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'), v: SERVER_VERSION, key: !!A.key,
     main: { won: Math.round(mainWon), budget: A.budget, left: Math.round(Math.max(0, A.budget - mainWon)), pct: Math.round(mainWon / A.budget * 100), avg7: Math.round(avg), next7: Math.round(avg * 7) },
     test: { today: today ? aiWhoRound(u.day.who).test || { n: 0, won: 0 } : { n: 0, won: 0 }, dayCap: A.testDay, total: aiWhoRound(u.who).test || { n: 0, won: 0 } },
-    who: aiWhoRound(u.who), mon: { m: u.mon.m, who: aiWhoRound(u.mon.who) }, beta: betaStat(A, u), days: (u.days || []).slice(-14) };
+    who: aiWhoRound(u.who), mon: { m: u.mon.m, who: aiWhoRound(u.mon.who) }, beta: betaStat(A, u), days: (u.days || []).slice(-14),
+    pub: { on: !!A.pub, devDay: A.pubDevDay, dayN: A.pubDayN } };   // v123 새 AI 상담 서버(Worker)가 일반 공개 스위치·한도를 따라가게
 }
 /* ---------- 대표가 편집기에서 한 번 실행하는 함수(실행 로그에 값이 나와요 — 채팅·메일로 보내지 마세요) ---------- */
 /** 최초 설정: 두 AI 시험 토큰(없으면 만듦)·지인 베타 링크(없으면 만듦)·베타 켜기. 실행 로그에 GitHub Secrets 에 붙여 넣을 값과 베타 링크를 보여 줌 */
