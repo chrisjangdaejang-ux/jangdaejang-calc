@@ -6,7 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v120 변경 요약 한 줄(대표 2026-12-12 08:14~08:25 '모든 사용자 외부 AI·복잡한 체크 없애기' · 09:37 '5만원 상한 없애', 처리방침 calc #62 12/12 시행): 일반 방문자 실제 AI 기본 켜짐(스크립트 속성 LLM_PUBLIC='0' 일 때만 끔 — 장애·비상 스위치) · 일반·지인 베타 따로 상한 없음 — 대표·시험·일반·베타 모두 하나의 월 예산 LLM_BUDGET_KRW(기본 50만 원) 안, 70·80·90% 대표 알림·100% 멈춤. 되돌리기: 속성 LLM_PUBLIC=0 또는 v117.
+ * v121 변경 요약 한 줄(대표 2026-12-12 08:14~08:25 '모든 사용자 외부 AI·복잡한 체크 없애기' · 09:37 '5만원 상한 없애', 처리방침 calc #62 12/12 시행): 일반 방문자 실제 AI 기본 켜짐(스크립트 속성 LLM_PUBLIC='0' 일 때만 끔 — 장애·비상 스위치) · 일반·지인 베타 따로 상한 없음 — 대표·시험·일반·베타 모두 하나의 월 예산 LLM_BUDGET_KRW(기본 50만 원) 안, 70·80·90% 대표 알림·100% 멈춤. 되돌리기: 속성 LLM_PUBLIC=0 또는 v117.
+ * v120 변경 요약 한 줄(대표 2026-12-12 07:29 승인 아이디어 ② 보유세 달력): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글)에 '공동주택 공시가격 발표(매년 4월 말 무렵)' 일정 추가(자가 등록한 집만, 부동산 공시가격 알리미·이의신청 약 한 달 안내). 비용·도구 수·권한 변화 없음. 되돌리기: v119.
  * v119 변경 요약 한 줄(대표 2026-12-12 09:32 '우리 서버에 하루 합계만'): 새 action=useStat(화면이 센 하루 합계 — 이용 기기·방문·질문·실제 AI/자체 답·기능·가입 권유 자리별 보임/누름/가입, 열쇠 목록 밖·질문 글·금액·주소·기기 번호 받지 않음, 스크립트 속성 35일 보관) · opsStat.use(일일 보고 주간 요약·7일 추세·회원 수). 비용·AI 도구 변화 없음. 되돌리기: v117.
  * v117 변경 요약 한 줄(대표 12/12 09:18 활용신청 4건): action=apiProbe(음식점·카페 인허가·단지/건물 에너지가 기존 DATA_GO_KR_KEY 로 되는지 — 값 없이 상태·칸 이름만, 10분 캐시, 배포 확인이 부름) · 필지 조회(parcel_info)에 건물별 최근 월 전기·가스 사용량(건축HUB 건물에너지정보, 6시간 캐시) 붙임. 새 유료 API·새 키 없음. 되돌리기: v116.
  * v116 변경 요약 한 줄(대표 2026-12-12 09:1x 'OpenAI 429·크레딧 소진은 바로 알림'): OpenAI 429(insufficient_quota·속도 제한 구분)·401/403 이면 메일 + 대표 휴대폰 운영 알림을 바로(같은 일 한 시간에 한 번, 이번 달 사용액 함께). 비용·모델·답 변화 없음. 되돌리기: v115.
@@ -10071,7 +10072,7 @@ function dpPlusBriefs(date, um, brief, M, ix) {
       - 포인트는 재미용 — 현금·상품·혜택으로 바꾸는 기능이 없다(PQ_NOTE).
    ===================================================================== */
 /* CAL-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/cal-test.js 가 비교). */
-const CAL_V = 'cal-2026-12-12';
+const CAL_V = 'cal-2026-12-12b';
 const CAL_TEN = { own: '자가', jeonse: '전세', wolse: '월세' };
 /* 공식 출처(2026-11-25 직접 열어 확인) */
 const CAL_SRC = {
@@ -10084,6 +10085,7 @@ const CAL_SRC = {
   move: { nm: '주택임대차보호법 제3조(국가법령정보센터)', url: 'https://www.law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1018577211&chrClsCd=010202&ancYnChk=' },
   rent: { nm: '서울특별시 내 손안에 서울 「전·월세 계약 꼭 신고하세요」', url: 'https://mediahub.seoul.go.kr/archives/2001807' },
   cy: { nm: '한국부동산원 청약홈 분양 공고', url: 'https://www.applyhome.co.kr/' },
+  gsp: { nm: '국토교통부 「공동주택 공시가격 결정·공시」 보도자료(2024.4.29 — 4월 30일 공시·5월 29일까지 이의신청) · 부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' },
   rentdata: { nm: '국토교통부 아파트·연립다세대·오피스텔 전월세 실거래가 공개 자료', url: 'https://rt.molit.go.kr/' },
   /* 세입자 살면서 할 일(2026-11-27): 날짜는 집예보가 정한 알림 시점이고 법정 기한이 아니에요 */
   hug: { nm: '주택도시보증공사(HUG) 안심전세포털 — 전세보증금반환보증 안내', url: 'https://www.khug.or.kr/jeonse/index_jeonse.jsp' },
@@ -10094,7 +10096,7 @@ const CAL_SRC = {
 };
 /* ok:false = 공식 원문을 확인하지 못함 → 계산·표시하지 않음 */
 const CAL_RULES = {
-  base: { ok: true, src: ['prop', 'comp'] }, prop1: { ok: true, src: ['prop'] }, prop2: { ok: true, src: ['prop'] },
+  base: { ok: true, src: ['prop', 'comp'] }, gsp: { ok: true, src: ['gsp'] }, prop1: { ok: true, src: ['prop'] }, prop2: { ok: true, src: ['prop'] },
   compN: { ok: true, src: ['comp'] }, compP: { ok: true, src: ['comp'] }, acq: { ok: true, src: ['acq'] }, cgt: { ok: true, src: ['cgt'] },
   renewO: { ok: true, src: ['renew', 'renew2'] }, renewC: { ok: true, src: ['renew', 'renew2'] }, end: { ok: true, src: ['renew'] },
   move: { ok: true, src: ['move'] }, rent: { ok: true, src: ['rent'] }, cy: { ok: true, src: ['cy'] }, ta: { ok: true, src: ['renew', 'rentdata'] },
@@ -10162,6 +10164,8 @@ function calEv(k, d, o) { return Object.assign({ id: `${k}|${o.home || ''}|${d}`
 function calYear(y, owns) {
   const nm = owns.map(h => h.name).filter(Boolean).slice(0, 3).join(', '), out = [];
   const near = owns.filter(h => [h.cal.acq, h.cal.sell].some(v => v && Math.abs(calDiff(`${y}-06-01`, v)) <= 45));
+  /* 공동주택 공시가격 결정·공시(아이디어 ② 보유세 달력, 2026-12-12): 매년 4월 말(2024년 4월 30일 공시 · 이의신청 5월 29일까지 — 국토교통부 보도자료). 그해 날짜는 국토교통부 발표로 확인 */
+  out.push(calEv('gsp', `${y}-04-30`, { t: '공동주택 공시가격 발표(매년 4월 말 무렵)', s: `올해 재산세·종부세의 기준이 되는 공시가격이 정해져요${nm ? `(${nm})` : ''}. 부동산 공시가격 알리미(www.realtyprice.kr)에서 내 집 값을 확인하고, 생각과 다르면 공시 뒤 약 한 달 안에 이의신청을 할 수 있어요. 정확한 발표일·마감일은 그해 국토교통부 발표를 확인해 주세요.` }));
   out.push(calEv('base', `${y}-06-01`, { t: '재산세·종부세 과세기준일',
     s: '이날 집을 가진 사람이 그해 재산세와 종합부동산세를 내요. 사고팔 때 소유는 보통 잔금을 치른 날부터 따져서, 잔금일이 6월 1일이거나 그 전이면 산 사람이, 6월 2일부터면 판 사람이 그해 세금을 내요(잔금 전에 등기를 먼저 하면 등기일).',
     p: near.length ? `등록하신 ${near.map(h => `${h.name}(${h.cal.sell && Math.abs(calDiff(`${y}-06-01`, h.cal.sell)) <= 45 ? '파는 잔금 ' + calKo(h.cal.sell) : '잔금 ' + calKo(h.cal.acq)})`).join(', ')} — 잔금일이 6월 1일 앞뒤예요. 그해 세금을 누가 낼지 한 번 더 살펴보세요.` : '' }));
@@ -14929,7 +14933,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v120';
+const SERVER_VERSION = 'v121';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
