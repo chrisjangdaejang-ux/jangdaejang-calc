@@ -18,7 +18,7 @@ async function runUi(o, ctx0) {
   for (const it of items) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     const dev = ('aiui' + Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
-    await ctx.addInitScript(([tok, dv]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); } catch (e) {} }, [TOKEN, dev]);
+    await ctx.addInitScript(([tok, dv]) => { try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_llm_code', tok); localStorage.setItem('jdj_llm_dev', dv); localStorage.setItem('jdj_ai_runner', '1'); } catch (e) {} }, [TOKEN, dev]);   // jdj_ai_runner: 화면이 마지막 AI 도구 결과를 window.JDJ_LAST_TRACE 에(채점 AI 근거 — 12/12 도구 결과 없이 채점해 '근거 없는 숫자'로 오판)
     const pg = await ctx.newPage(); const llm = []; const errs = [];
     pg.on('request', r => { try { if (r.method() === 'POST' && /script\.google|workers\.dev/.test(r.url()) && /"action":"llm"/.test(r.postData() || '')) llm.push(Date.now()); } catch (e) {} });
     pg.on('pageerror', e => errs.push(clip(e && e.message, 160)));
@@ -28,6 +28,7 @@ async function runUi(o, ctx0) {
     const hist = [];
     for (let k = 0; k < (it.turns || []).length; k++) {
       const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length), l0 = llm.length, t0 = Date.now();
+      await pg.evaluate(() => { window.JDJ_LAST_TRACE = null; }).catch(() => null);
       const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q); await inp.press('Enter');
       let stable = 0, last = '';
       for (let i = 0; i < 180; i++) {   // 최대 약 68초
@@ -47,12 +48,14 @@ async function runUi(o, ctx0) {
       const card = /(아파트|곳)\s*\d*곳|\d+곳\n|전용 3\.3㎡당|최근 거래가\(총액\)/.test(v.text);   // 집예보 자료 카드(지역 순위 등)는 규칙이어도 답
       const fails = [].concat(!ai && !card ? ['실제 AI 요청 없음(규칙 답)'] : [], fb ? ['폴백·장애 문구'] : [], scen ? ['엉뚱한 단지 되묻기'] : [], v.over || v.sw > 412 ? ['화면 넘침'] : [], !v.text ? ['빈 답'] : []);
       (it.turns[k].checks || []).forEach(c => { try { const re = new RegExp(c.re); if (c.k === 'has' && !re.test(v.text)) fails.push(c.cause || '필수 내용 없음'); if (c.k === 'not' && re.test(v.text)) fails.push(c.cause || '금지 내용'); } catch (e) {} });
+      const tr = await pg.evaluate(() => window.JDJ_LAST_TRACE || null).catch(() => null), res = tr && Array.isArray(tr.res) ? tr.res : [], tools = tr && Array.isArray(tr.tools) ? tr.tools : [];
       let jd = null;
-      if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res: [] }, it.turns[k].expect || ''); judgeWon += jd.won || 0; if (jd.ok === false) (jd.fails || []).forEach(f => fails.indexOf(f) < 0 && fails.push(f)); }
+      if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || ''); judgeWon += jd.won || 0; if (jd.ok === false) (jd.fails || []).forEach(f => fails.indexOf(f) < 0 && fails.push(f)); }
       hist.push({ r: 'u', t: q }); hist.push({ r: 'b', t: clip(v.text, 900) });
       const first = clip(v.text.split('\n').find(x => x.trim()) || '', 140);
       rows.push({ sid: it.id, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, card, kind: 'ui', text: clip(v.text, 2500), first, ms, shot,
-        judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, m: jd.fakemem ? 1 : 0, why: jd.why } : undefined, warns: [], tools: [], res: [] });
+        judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, m: jd.fakemem ? 1 : 0, d: jd.nodata ? 1 : 0, why: jd.why } : undefined, warns: [], tools,
+        res: res.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: (x.r && x.r.why) || '', head: clip(x.r && x.r.value && x.r.value.head, 120) })), fb: tr && tr.fb || '' });
       console.log(`${it.id}#${k + 1} ${ai ? 'AI' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '합격'} | ${q} → ${first}`);
     }
     if (errs.length) meta.pageErrors = (meta.pageErrors || []).concat(errs).slice(0, 10);
