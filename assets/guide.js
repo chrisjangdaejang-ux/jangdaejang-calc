@@ -991,7 +991,7 @@
 .gb.card{background:#fff;border:2px solid #4338CA;max-width:96%;white-space:normal}
 .gb.card h3{margin:0 0 6px;font-size:16.5px;font-weight:900;line-height:1.45}.gb.card .mtip{margin:6px 0;font-size:13px;line-height:1.55;color:#333D4B;background:#F2F6FF;border-radius:10px;padding:7px 10px;word-break:keep-all}.gb.card .mtip b{color:#2F6BFF;margin-right:4px}.gb.card .msr{margin:4px 0 6px;font-size:12px;color:#6B7684;line-height:1.5;overflow-wrap:anywhere}.gb.card .msr a{color:#4E5968}.gb.card .exn{margin:0 0 6px;font-size:12.5px;color:#7A5C0F;background:#FBF8EF;border-radius:8px;padding:5px 8px}
 .gb.card .mn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.gb.card .mn div{background:#F5F4FD;border-radius:10px;padding:8px}.gb.card .mn small{display:block;font-size:12px;color:#4E5968}.gb.card .mn b{display:block;font-size:15.5px;font-weight:900}
-.gb.card ul{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.gb.card li{padding:5px 0;border-bottom:1px solid #EEF1F5;display:flex;gap:8px}.gb.card li span{margin-left:auto;font-weight:800;white-space:nowrap}
+.gb.card ul{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.gb.card li{padding:5px 0;border-bottom:1px solid #EEF1F5;display:flex;gap:8px}.gb.card li span{margin-left:auto;font-weight:800;white-space:normal;text-align:right;overflow-wrap:anywhere;word-break:keep-all;min-width:0}.gb.card li{min-width:0}.gb.card li.st{display:block}.gb.card li.st b{display:block;font-weight:800;overflow-wrap:anywhere;word-break:keep-all}.gb.card li.st span{display:block;margin:2px 0 0;font-weight:600;color:#4E5968;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}.gb.card{max-width:100%;overflow-wrap:anywhere}
 .gb.card .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.gb.card .ac a{font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;text-decoration:none;display:inline-flex;align-items:center}.gb.card .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}
 .gqk{display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start;max-width:96%}.gqk button{font:inherit;font-size:14px;font-weight:800;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid #C9C6F2;background:#fff;color:#3730A3;cursor:pointer}
 .gch-in{position:sticky;bottom:0;background:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid #EEF1F5;display:flex;gap:8px;z-index:5}
@@ -1013,7 +1013,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const nums = (c.nums || []).slice(0, 4).map(n => `<div><small>${esc(n.k)}</small><b>${esc(n.v)}</b></div>`).join('');
     const tb = (c.tables || [])[0], ki = tb ? (tb.head.indexOf('판정') >= 0 ? tb.head.indexOf('판정') : tb.head.length - 1) : 0, cv = x => x && typeof x === 'object' ? x.t : (x == null ? '' : x);
     const rows = tb ? tb.rows.slice(0, 4).map(r => `<li>${esc(cv(r[0]))}<span>${esc(cv(r[ki]))}</span></li>`).join('') : '';
-    const ex = (c.ex2 || []).slice(0, 4).map(r => `<li>${esc(r[0])}<span>${esc(r[1])}</span></li>`).join('');
+    /* stack: 줄마다 이름 위·값 아래(지역 순위 — 대표 12/12 09:55 휴대폰에서 값이 카드 밖으로 넘치던 것), 5줄까지 */
+    const ex = (c.ex2 || []).slice(0, c.stack ? 5 : 4).map(r => c.stack ? `<li class="st"><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>` : `<li>${esc(r[0])}<span>${esc(r[1])}</span></li>`).join('');
     /* 답 끝 '알아 두면 좋은 개념' 한 줄(아이디어 ⑦ — assets/asst-concept.js 가 고른 것만) */
     const tip = c.tip && c.tip.n && c.tip.t ? `<p class="mtip"><b>알아 두면 좋은 개념</b>${esc(c.tip.n)} — ${esc(c.tip.t)}</p>` : '';
     return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${tip}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
@@ -1340,11 +1341,15 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 지역 안 단지 순위(대표 12/12 08:03 휴대폰 P0 — '대구에서 가장 비싼 아파트는?'이 '가장동' 단지 후보 되묻기로 간 것, assets/asst-rank.js):
          '가장·제일·비싼·싼·거래 많은'은 의도 말. 말한 시·도·구 안에서만 공개 실거래로 순위(기준 기간 함께) — 실제 AI 먼저인 기기에서도 단지 이름 찾기보다 먼저(자료 숫자는 같은 파일) */
-      if (t && qv === undefined && !btn && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {
-        if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=1').catch(() => null);
-        const RK = root.JDJ_ARANK, rI = RK ? RK.intent(t) : null;
+      if (t && qv === undefined && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {   // 단추('~더 보여줘'·'~대구 3.3㎡당…')도 여기서
+        if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=2').catch(() => null);
+        const RK = root.JDJ_ARANK;
+        /* 순위 카드 바로 뒤 이어 묻기('3.3㎡당 순으로'·'84㎡만'·'수성구만'·'10억 이하만'·'더 보여줘' — 대표 12/12 09:56): 앞 순위 조건에 바꾼 것만 얹어 다시 */
+        let rkPrev = null; for (let i = prev.length - 1; i >= Math.max(0, prev.length - 4); i--) { const m = prev[i]; if (m && m.who === 'bot' && m.rk) { rkPrev = m.rk; break; } }
+        const rF = RK && rkPrev ? RK.follow(t, rkPrev, IX) : null;
+        const rI = rF ? { metric: rF.metric, n: 5, opt: rF.opt, reg: rF.reg } : RK ? RK.intent(t) : null;
         if (rI) {
-          const rg = RK.regionOf(t, IX);
+          const rg = rI.reg || RK.regionOf(t, IX);
           if (!rg || rg.kind === 'amb') {
             const qs = rg ? rg.cands.slice(0, 4).map(c => [`~${(IX.sido || []).find(x => x.name === c.sido) ? (IX.sido || []).find(x => x.name === c.sido).short : c.sido} ${c.name} ${t.replace(/^.*?(가장|제일|젤|최고)/, '$1')}`, `${c.sido} ${c.name}`])
               : [['서울', '서울'], ['경기', '경기'], ['부산', '부산'], ['대구', '대구']].map(([a, b]) => [`~${a} ${t}`, b]);
@@ -1355,13 +1360,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           let units = null; try { units = await unitsOf(rg.id); } catch (e) { units = null; } LOG.pop();
           if (units && root.JDJ_MINE) {
-            const R = RK.rank(units, IX.months || [], root.JDJ_MINE, { metric: rI.metric, n: rI.n, codes: rg.kind === 'sgg' ? rg.codes : null });
+            const R = RK.rank(units, IX.months || [], root.JDJ_MINE, Object.assign({ metric: rI.metric, n: rI.n, codes: rg.kind === 'sgg' ? rg.codes : null }, rI.opt || {}));
             const gu = c => ((IX.sgg || {})[c] || {}).name || '';
             stat('guide_rank', { k: rI.metric, r: rg.kind });
-            bot('', { card: RK.card(R, rg, rI.metric, gu), links: [{ t: '지역 시세 순위 보기', href: BASE + 'rank/' }, { t: '지도에서 보기', href: BASE + 'map/' }], sid: 'rank' });
+            bot('', { card: RK.card(R, rg, rI.metric, gu), links: [{ t: '지역 시세 순위 보기', href: BASE + 'rank/' }, { t: '지도에서 보기', href: BASE + 'map/' }], sid: 'rank', rk: { reg: rg, metric: rI.metric, opt: Object.assign({}, rI.opt || {}) } });
             const top = R.rows[0], rn = rg.kind === 'sido' ? (rg.short || rg.name) : rg.name, alt = rI.metric === 'pp' ? '최근 거래 기준 가장 비싼' : '3.3㎡당 가장 비싼';
-            const qk = [top ? [`~${top.dong} ${top.apt} 시세`, `${top.apt} 시세 자세히`] : null, rI.metric === 'vol' || rI.metric === 'lo' ? [`~${rn} 가장 비싼 아파트`, `${rn} 가장 비싼 아파트`] : [`~${rn} ${alt} 아파트`, `${alt} 순으로`], [`~${rn} 거래 가장 많은 아파트`, '거래 많은 순으로']].filter(Boolean).filter(x => x[0] !== '~' + t);
-            bot('1위 단지 시세를 자세히 볼까요, 아니면 다른 기준으로 볼까요?', { quick: qk.slice(0, 3) });
+            const qk = [top ? [`~${top.dong} ${top.apt} 시세`, `${top.apt} 시세 자세히`] : null, R.total > (R.off || 0) + 5 ? ['~더 보여줘', '6위부터 더 보기'] : null, rI.metric === 'vol' || rI.metric === 'lo' ? [`~${rn} 가장 비싼 아파트`, `${rn} 가장 비싼 아파트`] : [`~${rn} ${alt} 아파트`, `${alt} 순으로`], [`~${rn} 거래 가장 많은 아파트`, '거래 많은 순으로']].filter(Boolean).filter(x => x[0] !== '~' + t);
+            bot('1위 단지 시세를 자세히 볼까요, 아니면 다른 기준으로 볼까요? \'84㎡만\'·\'10억 이하만\'·\'수성구만\'처럼 좁혀 물어도 돼요.', { quick: qk.slice(0, 4) });
             ST = null; TPEND = null; save(); paint(); return;
           }
         }

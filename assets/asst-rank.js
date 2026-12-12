@@ -39,7 +39,7 @@
     const sido = (IX && IX.sido) || [], sgg = (IX && IX.sgg) || {};
     /* 붙여 쓴 문장('10억아파트취득세얼마야서울')은 낱말 경계가 없어 이름이 들어 있기만 하면(2글자 이상) — 띄어 쓴 문장은 낱말 경계로 */
     const glued = !/\s/.test(t.trim()) && t.length >= 5;
-    const word = w => glued && w.length >= 2 ? new RegExp(esc(w)) : new RegExp('(^|[^가-힣])' + esc(w) + '(?=$|[^가-힣]|에서|에|의|쪽|권|은|는|이|가|도|요|지역|내|안|전체|통틀어|로|으로|랑|하고|까지|부터)');
+    const word = w => glued && w.length >= 2 ? new RegExp(esc(w)) : new RegExp('(^|[^가-힣])' + esc(w) + '(?=$|[^가-힣]|에서|에|의|쪽|권|은|는|이|가|도|요|지역|내|안|전체|통틀어|로|으로|랑|하고|까지|부터|만)');
     let sd = null, sdHit = '';
     for (const s of sido) { const al = [s.name, s.short].concat(SIDO_ALIAS[s.id] || []).filter(Boolean).sort((a, b) => b.length - a.length);
       const hit = al.find(a => word(a).test(t)); if (hit) { sd = s; sdHit = hit; break; } }
@@ -88,46 +88,78 @@
   const ymKo = ym => ym ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월` : '';
 
   /** units: 시·도 단지 파일(sNN.json units), months: index.json months. codes 가 있으면 그 구만.
-      돌려줌 { rows:[{code, dong, apt, jibun, band, area, price, ppy, at, cnt12}], from, to, n(본 단지 수) } — 최근 6개월 안에 거래가 있는 평형만 */
+      대표 12/12 09:55 휴대폰 지적 반영: ① 순위 기준은 하나(hi·lo = 최근 거래 총액, pp = 전용 3.3㎡당) ② 실제로 거래가 있었던 달 값만(빈 달에 앞 달 값을 이어 쓴 것 제외),
+      최근 3개월 안 거래 ③ 최근 6개월 거래 2건 이상(1건뿐인 평형은 순위 밖) ④ 튀는 값 제외: 그 평형 지난 12개월 3.3㎡당 중간값의 1.6배 넘거나 0.6배 밑, 같은 단지 다른 평형 중간값의 1.8배 넘음.
+      돌려줌 { rows:[{code, dong, apt, jibun, band, area, price, ppy, at, n6, cnt12}], from, to, n, skip:{few, stale, odd} } */
   function rank(units, months, M, opt) {
-    opt = opt || {}; const codes = opt.codes ? new Set(opt.codes) : null, metric = opt.metric || 'hi', N = opt.n || 5;
+    opt = opt || {}; const codes = opt.codes ? new Set(opt.codes) : null, metric = opt.metric || 'hi', N = opt.n || 5, off = opt.off || 0;
+    const okB = b => (!opt.aMin || b.area >= opt.aMin) && (!opt.aMax || b.area <= opt.aMax) && (!opt.pMax || b.price <= opt.pMax) && (!opt.pMin || b.price >= opt.pMin);
     const last = months.length - 1, from = months[Math.max(0, last - 5)], to = months[last];
-    const by = new Map();
+    const med = a => { const v = a.filter(x => x > 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : 0; };
+    const by = new Map(), skip = { few: 0, stale: 0, odd: 0 };
+    const cands = [];
     for (const u of units || []) {
       if (!u || (codes && !codes.has(u[0]))) continue;
-      let sm = null; try { sm = M.bandSummary(u, months); } catch (e) { sm = null; }
-      if (!sm) continue;
       const k = [u[0], u[1], u[8] || '', u[2]].join('|');
-      const cur = by.get(k) || { code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', cnt12: 0, best: null };
-      cur.cnt12 += sm.cnt12 || 0;
-      const recent = sm.ppy > 0 && sm.at && sm.at >= from && (sm.cnt12 || 0) >= 1;
-      if (recent) {
-        const r = { band: sm.band, area: sm.area, price: sm.price, ppy: sm.ppy, at: sm.at, n: sm.cnt12 };
-        const better = !cur.best || (metric === 'lo' ? r.price < cur.best.price : metric === 'pp' ? r.ppy > cur.best.ppy : r.price > cur.best.price);
-        if (better) cur.best = r;
-      }
-      by.set(k, cur);
+      const s = u[6] || [], c = M.counts(u[7]), n = s.length;
+      const cur = by.get(k) || { code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', cnt12: 0, bands: [] };
+      cur.cnt12 += c.slice(-12).reduce((x, y) => x + y, 0); by.set(k, cur);
+      let li = -1; for (let i = n - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }   // 실제 거래가 있었던 마지막 달
+      if (li < 0 || li < n - 3) { skip.stale++; continue; }
+      const n6 = c.slice(-6).reduce((x, y) => x + y, 0);
+      if (n6 < 2) { skip.few++; continue; }
+      const hist = []; for (let i = Math.max(0, li - 12); i < li; i++) if ((c[i] || 0) > 0 && s[i] > 0) hist.push(s[i]);
+      const hm = med(hist), ppy = s[li];
+      if (hm > 0 && hist.length >= 3 && (ppy > hm * 1.6 || ppy < hm * 0.6)) { skip.odd++; continue; }
+      const r = { k, band: u[3], area: u[4], ppy, price: M.toPrice(ppy, u[4]), at: months[li], n6 };
+      cur.bands.push(r); cands.push(r);
     }
+    /* 같은 단지 다른 평형과 견줘 3.3㎡당이 1.8배 넘게 튀면 제외 */
+    for (const d of by.values()) if (d.bands.length >= 2) { d.bands = d.bands.filter(r => { const o = med(d.bands.filter(x => x !== r).map(x => x.ppy)); if (o > 0 && r.ppy > o * 1.8) { skip.odd++; return false; } return true; }); }
     let all = Array.from(by.values());
     if (metric === 'vol') all = all.filter(d => d.cnt12 > 0).sort((a, b) => b.cnt12 - a.cnt12);
-    else { all = all.filter(d => d.best && (metric !== 'lo' || d.best.area >= 40));
-      all.sort((a, b) => metric === 'lo' ? a.best.price - b.best.price : metric === 'pp' ? b.best.ppy - a.best.ppy : b.best.price - a.best.price); }
-    return { rows: all.slice(0, N).map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12 }, d.best || {})), from, to, n: by.size };
+    else {
+      all.forEach(d => { const bs = (metric === 'lo' ? d.bands.filter(b => b.area >= 40) : d.bands).filter(okB); d.best = bs.length ? bs.reduce((m, b) => !m ? b : metric === 'lo' ? (b.price < m.price ? b : m) : metric === 'pp' ? (b.ppy > m.ppy ? b : m) : (b.price > m.price ? b : m), null) : null; });
+      all = all.filter(d => d.best);
+      all.sort((a, b) => metric === 'lo' ? a.best.price - b.best.price : metric === 'pp' ? b.best.ppy - a.best.ppy : b.best.price - a.best.price);
+    }
+    return { off, opt, total: all.length, rows: all.slice(off, off + N).map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12 }, d.best ? { band: d.best.band, area: d.best.area, price: d.best.price, ppy: d.best.ppy, at: d.best.at, n6: d.best.n6 } : {})), from, to, n: by.size, skip, metric };
   }
 
-  /** 화면 카드({head, asOf, ex2, ex}) — gu(code) 는 구 이름 */
+  /** 화면 카드({head, asOf, ex2, ex, stack}) — 줄마다 '이름·평형' 위, '값' 아래(휴대폰 좁은 화면에서 넘치지 않게 — 대표 12/12 09:55) */
   function card(R, reg, metric, gu) {
-    const lab = { hi: '최근 거래 기준 가장 비싼 아파트', pp: '3.3㎡당 가장 비싼 아파트', lo: '최근 거래 기준 가장 싼 아파트(전용 40㎡ 이상)', vol: '최근 1년 거래가 가장 많은 아파트' }[metric];
-    const where = reg.kind === 'sido' ? reg.name : reg.name;
+    const lab = { hi: '최근 거래가(총액) 높은 아파트', pp: '전용 3.3㎡당 가격 높은 아파트', lo: '최근 거래가(총액) 낮은 아파트(전용 40㎡ 이상)', vol: '최근 1년 거래가 많은 아파트' }[metric];
+    const where = reg.name;
     if (!R || !R.rows.length) return { head: `${where} ${lab} — 자료 미확인`, asOf: `${ymKo(R && R.from)}~${ymKo(R && R.to)} 실거래`, ex: '이 기간 공개 실거래 자료에서 조건에 맞는 단지를 찾지 못했어요. 거래가 없다는 뜻은 아니에요.' };
-    const ex2 = R.rows.map((d, i) => [`${i + 1}. ${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt}` + (metric === 'vol' ? '' : ` · ${d.band}(전용 ${d.area}㎡)`),
-      metric === 'vol' ? `최근 1년 ${d.cnt12}건` : metric === 'pp' ? `3.3㎡당 ${won(d.ppy)} · 약 ${won(d.price)}(${ymKo(d.at)})` : `약 ${won(d.price)} · 3.3㎡당 ${won(d.ppy)}(${ymKo(d.at)})`]);
-    return { head: `${where} ${lab} ${R.rows.length}곳`, asOf: metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
-      ex2, ex: metric === 'vol' ? '단지 안 모든 평형 거래 건수를 합쳤어요. 거래가 많다고 값이 오른다는 뜻은 아니에요.'
-        : '평형마다 가장 최근 달 거래의 3.3㎡당 중간값으로 계산한 값이라, 실제 한 건 거래가와 다를 수 있어요. 최근 6개월 안에 거래가 있는 단지만 비교했고, 지금 매물 가격(호가)은 중개사무소에서 확인해야 해요.' };
+    const rows = R.rows.slice(0, 5);
+    const o0 = R.off || 0, ex2 = rows.map((d, i) => [`${o0 + i + 1}. ${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt}` + (metric === 'vol' ? '' : ` · 전용 ${d.area}㎡`),
+      metric === 'vol' ? `최근 1년 ${d.cnt12}건` : metric === 'pp' ? `전용 3.3㎡당 ${won(d.ppy)} · 약 ${won(d.price)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)` : `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)`]);
+    const basis = { hi: '최근 거래 총액 순', pp: '전용면적 3.3㎡당 가격 순', lo: '최근 거래 총액 낮은 순', vol: '최근 1년 거래 건수 순' }[metric];
+    const fl = [R.opt && R.opt.aMin ? `전용 ${R.opt.aMin}~${R.opt.aMax}㎡` : '', R.opt && R.opt.pMax ? `${won(R.opt.pMax)} 이하` : '', R.opt && R.opt.pMin ? `${won(R.opt.pMin)} 이상` : ''].filter(Boolean).join('·');
+    return { head: `${where}${fl ? ' ' + fl : ''} ${lab} ${o0 ? `${o0 + 1}~${o0 + rows.length}위` : rows.length + '곳'}`, stack: true, asOf: metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
+      ex2, ex: metric === 'vol' ? `${basis}. 단지 안 모든 평형 거래 건수를 합쳤어요. 거래가 많다고 값이 오른다는 뜻은 아니에요.`
+        : `${basis}이에요. 평형마다 실제 거래가 있었던 가장 최근 달의 전용 3.3㎡당 중간값으로 계산했고(공급면적 기준 '평당가'보다 높게 보여요), 최근 6개월 거래가 2건 이상인 평형만, 그 평형의 지난 1년 값에서 크게 튀는 거래는 뺐어요. 지금 매물 가격(호가)은 중개사무소에서 확인해야 해요.` };
   }
 
-  const API = { intent, regionOf, rank, card, cleanName, SUP };
+  /** 순위 카드 바로 뒤 이어 묻기(대표 12/12 09:56 '3.3㎡당 가장 비싼 순으로'가 기본 답으로 빠짐): '3.3㎡당 순으로'·'총액 순'·'싼 순'·'거래 많은 순'·'84㎡만'·'34평만'·
+      '수성구만'·'10억 이하만'·'5억 이상'·'더 보여줘' → 앞 순위 조건(prev = {reg, metric, opt})에 바꾼 것만 얹어 돌려줌. 순위 이어 묻기가 아니면 null */
+  function follow(t, prev, IX) {
+    t = String(t || '').trim(); if (!prev || !prev.reg || t.length > 40) return null;
+    const out = { reg: prev.reg, metric: prev.metric, opt: Object.assign({}, prev.opt || {}) }; let hit = 0;
+    if (/(평당|평단|3\.3\s*㎡?\s*당|㎡\s*당|단위\s*면적)/.test(t)) { out.metric = 'pp'; hit = 1; }
+    else if (/(총액|가격\s*순|금액\s*순|비싼\s*순|높은\s*순)/.test(t)) { out.metric = 'hi'; hit = 1; }
+    else if (/(싼\s*순|저렴|낮은\s*순)/.test(t)) { out.metric = 'lo'; hit = 1; }
+    else if (/(거래\s*(?:가|량)?\s*많|거래량)/.test(t)) { out.metric = 'vol'; hit = 1; }
+    const am = /(\d{2,3})\s*(㎡|제곱|m2|평)/.exec(t);
+    if (am && /(만|이상|이하|대|짜리|기준|으로|만요|만\s*보여)/.test(t)) { const v = +am[1], c = am[2] === '평' ? Math.round(v * 3.3058 * 0.76) : v; /* '34평' = 공급 34평 ≈ 전용 85㎡ */ out.opt.aMin = Math.round(c * 0.9); out.opt.aMax = Math.round(c * 1.1); hit = 1; }
+    const pm = /(\d+(?:\.\d+)?)\s*억\s*(?:원)?\s*(이하|아래|밑|미만|이상|넘는|초과)/.exec(t);
+    if (pm) { const v = Math.round(+pm[1] * 10000); if (/이하|아래|밑|미만/.test(pm[2])) out.opt.pMax = v; else out.opt.pMin = v; hit = 1; }
+    if (/(더\s*보여|더\s*알려|다음|그\s*다음|6위|더\s*있)/.test(t)) { out.opt.off = (out.opt.off || 0) + 5; hit = 1; } else if (hit) out.opt.off = 0;
+    if (/만\s*(?:요|보여|$|\?)|만\s*볼/.test(t) || /(구|군|시)\s*(?:만|에서|으로)/.test(t)) { const rg = regionOf(t, IX); if (rg && rg.kind === 'sgg' && (!prev.reg.id || rg.id === prev.reg.id || !rg.id)) { out.reg = rg; out.opt.off = 0; hit = 1; } }
+    return hit ? out : null;
+  }
+
+  const API = { intent, regionOf, rank, card, cleanName, follow, SUP };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ARANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
