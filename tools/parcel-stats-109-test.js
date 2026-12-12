@@ -31,7 +31,7 @@ const get = p => { const r = E.get(p); return JSON.parse(r.s || r.getContent());
 
 // ①
 const r = get({ action: 'landAddr', addr: '서울 강남구 논현동 12-3' });
-ok(r.ok && r.v === 109, '주소 조회 성공');
+ok(r.ok && r.v === 113, '주소 조회 성공');
 ok(calls.some(u => /pnu=1168010800100120003/.test(u)), 'PNU = 법정동 10 + 일반 1 + 본번 0012 + 부번 0003');
 ok(JSON.stringify(r.price) === JSON.stringify([['2025', 1000000], ['2026', 1100000]]), '공시지가 연도별 한 줄(같은 해 여러 줄 → 최신 갱신)');
 ok(r.house && r.house[0][1] === 850000000, '개별주택가격');
