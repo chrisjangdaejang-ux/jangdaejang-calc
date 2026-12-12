@@ -460,6 +460,8 @@
     const priorNums = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).match(/\d+/g) || []).forEach(d => priorNums.add(+d)));
     for (const [k, v] of Object.entries(args || {})) {
       const sp = spec[k]; if (!sp || v == null) continue;
+      /* 기본값과 같은 0(offset 0 = 1위부터)은 지어낸 값이 아님 — 빼고 실행(12/12 실제 화면 시험 48951466818: '부산에서 제일 비싼 오피스텔'·'서울에서 젤 비싼 건물'이 offset 0 때문에 ask_user 로 끝나던 것) */
+      if (k === 'offset' && +v === 0) continue;
       let ok = true;
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
       else if (sp.type === 'when') ok = grounded('acq', v, texts);
