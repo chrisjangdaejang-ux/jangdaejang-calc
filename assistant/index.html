@@ -78,7 +78,7 @@
 <script src="../assets/asst-nonres.js?v=7"></script>
 <script src="../assets/assistant-tools.js?v=24"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=30"></script>
+<script src="../assets/assistant-hybrid.js?v=31"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=7"></script>
@@ -642,6 +642,8 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
     if (m.hy) { var hh = HYB ? HYB.html(m.hy, { esc: esc, href: href, row: 1 }) : null; return hh ? row(hh, cont) : hh; }   // 실제 AI·혼합 답도 얼굴 + 말풍선(대표 12/8 — 예전 전체 폭 '내 비서' 카드 없앰)
     /* 접힌 나머지 소식: 펼치면 같은 소식 말풍선(제목·숫자·[더 보기] 안 설명·출처·단추) — 예전에 저장된 제목만 있는 것은 제목 줄 */
+    /* 오늘 비서톡(nb 묶음)은 펼친 채 본문 카드 전체(대표 12/13 08:23 P0 — 12/12 09:06 에 이어 두 번째: '오늘 전국 소식 · …' 한 줄로 접혀 보이던 것). 지난 날짜만 접음 */
+    if (m.more && m.nb && String(m.id || '').split(':')[1] === TODAY) return m.more.map(function (x) { return x.kind ? nbHtml(x, false, cont) : row('<div class="gb bot am"><p class="bd">' + esc(x.head) + '</p></div>', cont); }).join('');
     if (m.more) return row('<div class="gb bot am mr' + (m.nb ? ' nb1' : '') + '"><details class="more"><summary>' + (m.nb ? '오늘 전국 소식 · ' + esc(String((m.more[0] && (m.more[0].short || m.more[0].head)) || '').slice(0, 24)) : '소식 ' + m.more.length + '개 더 보기') + '</summary><div class="morebody">' + m.more.map(function (x) { return x.kind ? nbBubble(x, false) : '<p class="bd">' + esc(x.head) + (x.at ? ' <span class="at" style="display:inline">· ' + esc(x.at) + '</span>' : '') + '</p>'; }).join('') + '</div></details></div>', cont);
     if (m.hello) return row('<div class="gb bot hi' + (m.n === 0 ? ' hi0' : '') + '">' + esc(m.t) + '</div>', false);   // 첫인사는 늘 얼굴·이름과 함께
     if (m.offer) {
@@ -1732,7 +1734,9 @@ html body.gchat-on .jtab{display:flex!important}
         omFold(oa, oi); rows = [];
       }
       if (rows.length && NEWB) {   // 첫 방문자: 전국 큰 이슈 1개만 접힌 한 줄로(나머지는 관심이 생긴 뒤에)
-        var nb1 = fresh.filter(function (m) { return m.kind === 'hot'; }).sort(function (a, b) { return hotDay(b).localeCompare(hotDay(a)) || (b.big || 0) - (a.big || 0) || (b.pri || 0) - (a.pri || 0); })[0];   // P0 #132: 가장 최근 보도부터(닷새 전 분양가 기사가 매일 '오늘 전국 소식'으로 오던 것)
+        /* 같은 소식이 날짜마다 다시 오던 것(12/11·12/12 둘 다 '디에이치 반포124 분양가' — 대표 12/13): 지난 날짜에 이미 보낸 제목은 빼요 */
+        var nbSeen = log.filter(function (r) { return r && r.nb && r.more && r.more[0]; }).map(function (r) { return String(r.more[0].short || r.more[0].head || '').replace(/\s/g, '').slice(0, 14); });
+        var nb1 = fresh.filter(function (m) { return m.kind === 'hot' && nbSeen.indexOf(String(m.short || m.head || '').replace(/\s/g, '').slice(0, 14)) < 0; }).sort(function (a, b) { return hotDay(b).localeCompare(hotDay(a)) || (b.big || 0) - (a.big || 0) || (b.pri || 0) - (a.pri || 0); })[0];   // P0 #132: 가장 최근 보도부터(닷새 전 분양가 기사가 매일 '오늘 전국 소식'으로 오던 것)
         if (CHAT.find && CHAT.find('more:' + TODAY + ':nb')) nb1 = null;   // 하루 한 줄만
         rows = nb1 ? [{ who: 'bot', more: [nb1], ids: [A.msgKey(nb1, TODAY)], nb: 1, id: 'more:' + TODAY + ':nb', at: Date.now() }] : [];
         if (rows.length && TH.seenAdd) TH.seenAdd(TS.meta, rows[0].ids);

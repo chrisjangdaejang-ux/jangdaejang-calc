@@ -175,6 +175,9 @@ ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_UR
     ok('P0 12/12: 다른 소식은 다른 소식', !H.hotSame(H.hotSig('디에이치 반포124 분양가 확정'), H.hotSig('우리은행 주담대 금리 인하')));
     ok('P0 12/12: 전국 소식 보도 날짜 찾기', H.hotDay({ head: '우리은행, 17일부터 주담대·전세대출 금리 최대 0.36%p 인하' }) === '2026-12-11' && H.hotDay({ head: '없는 소식 제목입니다' }) === '');
     ok('P0 12/12: 이미 대화 줄에 있는(예전 날 포함) 같은 전국 소식은 빼고, 오늘 전국 소식은 최근 보도부터', /MSGS = MSGS\.filter\(function \(m\) \{ if \(m\.kind !== 'hot' \|\| TH\.has\(log, A\.msgKey\(m, TODAY\)\)\) return true; var g = hotSig\(m\.head\); return !oldHd\.some/.test(P) && /hotDay\(b\)\.localeCompare\(hotDay\(a\)\)/.test(P));
+  { const P = R('assistant/index.html');
+    ok('P0 12/13 재발 방지: 오늘 비서톡(nb 묶음)은 접힌 한 줄이 아니라 펼친 본문 카드로(지난 날짜만 접음)', /if \(m\.more && m\.nb && String\(m\.id \|\| ''\)\.split\(':'\)\[1\] === TODAY\) return m\.more\.map\(function \(x\) \{ return x\.kind \? nbHtml\(x, false, cont\)/.test(P));
+    ok('P0 12/13: 지난 날짜에 보낸 같은 제목은 오늘 전국 소식으로 다시 안 옴(nbSeen)', /var nbSeen = log\.filter/.test(P) && /nbSeen\.indexOf\(/.test(P)); }
   }
   console.log(bad ? `\n실패 ${bad}개` : '\n모두 통과');
   process.exit(bad ? 1 : 0);
