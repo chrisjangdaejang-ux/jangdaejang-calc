@@ -13,7 +13,7 @@ import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
 
 const S0 = makeEnv({ props: {}, dirty: new Set(), cache: new Map(), alerts: [], salt: '' });   // 순수 함수만 씀(지시문·가리기·요청 본문·응답 읽기)
-const WK_VERSION = 'wk2';
+const WK_VERSION = 'wk3';   // wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
 const FIRST_BYTE_MS = 20000, TOTAL_MS = 60000;
 const enc = new TextEncoder();
 
@@ -219,6 +219,21 @@ export async function syncOnce(env) {
   return L.sync({ gas: gas && gas.ok ? gas : null, sent: r && r.ok ? Math.min(20, st.alerts.length) : 0 });
 }
 
+/* wk3 브이월드 접속 확인(#316 — 브이월드가 구글·GitHub 서버(해외)는 막고 한국 PC 는 됨, 대표 12/12 10:04 확인).
+   Workers 의 바깥 호출은 요청을 받은 데이터센터(colo)에서 나감 → 한국에서 열면 보통 ICN(인천). 키 없이 첫 화면·주소 API 응답만 봄(값 없음).
+   1분에 한 번만 새로 묻고(데이터센터별 메모리), 결과: colo·요청 나라·첫 화면 HTTP·API HTTP·API 오류 코드(키 없음 오류면 '연결은 됨'). */
+let VWP = null;
+async function vwProbe(req) {
+  const cf = req.cf || {}, now = Date.now();
+  if (VWP && now - VWP.t < 60000) return Object.assign({}, VWP.o, { cached: true });
+  const hit = async u => { try { const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) }); const t = (await r.text()).slice(0, 4000); return { http: r.status, code: ((t.match(/"code"\s*:\s*"([A-Z_]+)"/) || [])[1]) || '' }; } catch (e) { return { fail: String((e && e.name) || 'error').slice(0, 40) }; } };
+  const home = await hit('https://www.vworld.kr/'), api = await hit('https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&type=road&format=json&query=' + encodeURIComponent('서울특별시 중구 세종대로 110'));
+  const reach = x => x && !x.fail && x.http < 500;
+  const o = { ok: true, v: WK_VERSION, colo: String(cf.colo || ''), country: String(cf.country || ''), at: new Date(now + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' '), home, api, vworld: reach(home) && reach(api) ? 'reachable' : 'blocked' };
+  VWP = { t: now, o };
+  return o;
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
@@ -228,6 +243,7 @@ export default {
       try { return await handleChat(req, env, ctx); } catch (e) { return json(fail('server'), originKind(origin, env) ? origin : ''); }
     }
     if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
+    if (req.method === 'GET' && url.pathname === '/vwprobe') return json(await vwProbe(req), '');   // wk3 공개(값·키 없음)
     return json(fail('notfound'), '', 404);
   },
   async scheduled(ev, env, ctx) { ctx.waitUntil(syncOnce(env).catch(() => null)); }
