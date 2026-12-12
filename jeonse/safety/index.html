@@ -31,6 +31,7 @@
 <script src="../../assets/gongsi.js?v=5"></script>
 <script src="../../assets/jsafe-core.js?v=5"></script>
 <script src="../../assets/region-stats-core.js?v=2"></script>
+<script src="../../assets/doc-check.js?v=2"></script>
 <script src="../../assets/join-nudge.js?v=1"></script>
 <script src="../../assets/diag.js?v=1"></script>
 <script src="../../assets/products.js?v=7"></script>
@@ -379,6 +380,9 @@ async function run(top){
   }
   /* 가치 순간 가입 한 줄(대표 12/12 08:28): 점검을 마친 뒤에만, 답을 막지 않음 — 만기 알림·등기 소식은 가입하면 받음(회원·닫음·로그인 꺼짐이면 안 보임) */
   if (window.JDJ_JOIN) $('res').insertAdjacentHTML('beforeend', JDJ_JOIN.html('jeonse_alert', JB.SITE));
+  /* 계약 전에 떼어 볼 서류(대표 12/12 09:45 — 신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·확인·설명서, 떼는 법·누가·동의) */
+  if (window.JDJ_DOCCHK) { if (!document.getElementById('dckCss')) { const x = document.createElement('style'); x.id = 'dckCss'; x.textContent = JDJ_DOCCHK.CSS; document.head.appendChild(x); }
+    $('res').insertAdjacentHTML('beforeend', JDJ_DOCCHK.guideHtml({ upload: !!(window.JDJ_SITE && JDJ_SITE.ATTACH_ENABLED === true) })); }
   /* 결과 아래 가벼운 모닝 브리핑 칸(우리 동네 전세 흐름) — 동네 이름만, 넣은 금액은 쓰지 않아요 */
   if (window.JDJ_PRODUCTS) $('res').insertAdjacentHTML('beforeend', JDJ_PRODUCTS.briefCard('free_jeonse', { g: S.code, dn: S.dong || '' }, { light: true }));
   if (window.jdjStat) jdjStat('feature_use', { feature: 'jsafe' });

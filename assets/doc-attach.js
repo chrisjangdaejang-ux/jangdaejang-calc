@@ -103,6 +103,57 @@ body.dat-lock{overflow:hidden}`;
     await loadJs(base + 'assets/reg-upload.js?v=1', () => !!root.JDJ_REGUP);
   }
 
+  /* 계약 전 서류 점검(assets/doc-check.js — 대표 12/12 09:45): 신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·중개대상물 확인·설명서 등 */
+  async function chkLib(base) {
+    await loadJs(base + 'assets/doc-check.js?v=2', () => !!root.JDJ_DOCCHK);
+    const C = root.JDJ_DOCCHK; if (C && !document.getElementById('dckCss')) { const x = document.createElement('style'); x.id = 'dckCss'; x.textContent = C.CSS; document.head.appendChild(x); }
+    return C || null;
+  }
+  /* 여러 서류를 차례로 올려도 이 창이 열려 있는 동안만 숫자를 모아요(CHK — 창을 닫으면 지움, 어디에도 보내지 않음) */
+  let CHK = null;
+  const chk = () => (CHK = CHK || { read: {} });
+  function combineHtml() {
+    const C = root.JDJ_DOCCHK, X = chk(); if (!C) return '';
+    const R = C.combine({ price: X.price, dep: X.dep, debt: X.debt, seniorDep: X.seniorDep, regRead: X.read.reg, fixdRead: X.read.fixd });
+    const got = [X.read.reg ? `등기부 채권최고액 ${C.man(X.debt || 0)}` : '', X.read.fixd ? `먼저 들어온 보증금 ${C.man(X.seniorDep || 0)}` : '', X.read.move ? `전입 세대 ${X.households || 0}곳` : ''].filter(Boolean).join(' · ');
+    return `<section class="dck" data-comb><h3>모아서 보기 — 깡통 위험 비율</h3><p class="dck-l">${got ? '지금까지 읽은 것: ' + esc(got) : '등기부·확정일자 부여현황을 올리면 숫자가 채워져요.'}</p>
+      <div class="dat-row"><label>내 보증금(만 원) <input type="number" inputmode="numeric" data-cmb="dep" value="${X.dep || ''}"></label><label>시세(만 원) <input type="number" inputmode="numeric" data-cmb="price" value="${X.price || ''}"></label></div>
+      ${R.ok ? `<ul class="dck-f"><li class="lv-${R.lv}"><b>${C.LVT[R.lv]}</b> ${esc(R.head)}<small>${esc(R.s)}</small></li></ul>${R.miss.length ? `<p class="dck-l">아직 안 올린 서류: ${esc(R.miss.join(', '))}</p>` : ''}` : '<p class="dck-l">내 보증금과 시세를 넣으면 계산해요(이 기기에서만).</p>'}<p class="dck-x">${esc(C.EXPERT)}</p></section>`;
+  }
+  /* 등기부 읽은 뒤 한눈에 판정·경매 후 남는 돈·최우선변제·가상 심사·꼭 할 일·요약·이력(assets/reg-insight.js — 대표 12/12 11:22·11:23) — 조건은 이 창 메모리(CHK.o)에만 */
+  async function insLib(base) { await loadJs(base + 'assets/reg-insight.js?v=1', () => !!root.JDJ_REGIN); const R = root.JDJ_REGIN; if (R && !document.getElementById('riCss')) { const x = document.createElement('style'); x.id = 'riCss'; x.textContent = R.CSS; document.head.appendChild(x); } return R; }
+  const SEL = (k, label, opts, v) => `<label>${label} <select data-ri="${k}">${opts.map(([a, b]) => `<option value="${a}"${String(v == null ? '' : v) === a ? ' selected' : ''}>${b}</option>`).join('')}</select></label>`;
+  const NUM = (k, label, v) => `<label>${label} <input type="number" inputmode="numeric" data-ri="${k}" value="${v || ''}"></label>`;
+  function insFormHtml(o) {
+    return `<details class="dck" open><summary><b>내 계약 조건(이 기기에서만)</b></summary><div class="ri-form">
+      ${NUM('dep', '내 보증금(만 원)', o.dep)}${NUM('price', '시세(만 원)', o.price)}
+      ${SEL('type', '집 종류', [['', '고르기'], ['apt', '아파트'], ['villa', '빌라(연립·다세대)'], ['offi', '오피스텔'], ['house', '단독·다가구']], o.type)}
+      ${SEL('use', '건축물대장 용도', [['', '모름'], ['house', '주택'], ['offi_home', '주거용 오피스텔'], ['office', '업무시설'], ['shop', '근린생활시설(상가)']], o.use)}
+      ${SEL('move', '전입신고 가능', [['', '모름'], ['y', '가능'], ['n', '안 된다고 함']], o.move)}
+      ${SEL('viol', '위반건축물', [['', '모름'], ['n', '아님'], ['y', '맞음']], o.viol)}
+      ${SEL('zone', '지역(최우선변제)', [['', '고르기'], ['seoul', '서울'], ['over', '과밀억제권역·세종·용인·화성·김포'], ['metro', '광역시·안산·광주·파주·이천·평택'], ['etc', '그 밖의 지역']], o.zone)}
+      ${SEL('metro', '수도권(서울·경기·인천)', [['1', '예'], ['', '아니요']], o.metro ? '1' : '')}
+      ${NUM('ratioP', '낙찰가율 가정(%)', o.ratioP)}
+      <p class="dck-l" style="margin:6px 0 0">공적 전세대출(버팀목) 조건</p>
+      ${SEL('home', '무주택 세대주', [['', '모름'], ['y', '예'], ['n', '아니요']], o.home)}
+      ${SEL('hk', '가구', [['basic', '일반'], ['newly', '신혼'], ['kids2', '미성년 2자녀 이상'], ['baby', '신생아']], o.hk)}
+      ${NUM('inc', '부부 합산 연소득(만 원)', o.inc)}${NUM('asset', '부부 합산 순자산(만 원)', o.asset)}${NUM('area', '전용면적(㎡)', o.area)}</div></details>`;
+  }
+  function insHtml() {
+    const R = root.JDJ_REGIN, X = chk(); if (!R || !X.reg) return '';
+    const o = X.o = X.o || {};
+    const opt = Object.assign({}, o, { dep: o.dep || X.dep, price: o.price || X.price, debt: X.debt || 0, seniorDep: X.seniorDep || 0, ratio: o.ratioP ? o.ratioP / 100 : 0, metro: !!o.metro });
+    return `<div data-ri-box>${insFormHtml(opt)}${R.html(X.reg, opt)}<div class="dat-row"><button type="button" class="q" data-act="ri-pdf">요약을 PDF로 저장</button></div></div>`;
+  }
+  function bindIns(box) {
+    box.querySelectorAll('[data-ri]').forEach(el => { el.onchange = () => { const X = chk(), o = X.o = X.o || {}, k = el.getAttribute('data-ri'); o[k] = el.type === 'number' ? (Math.round(+el.value || 0) || '') : (k === 'metro' ? !!el.value : el.value);
+      const b = box.querySelector('[data-ri-box]'); if (b) { b.outerHTML = insHtml(); bindIns(box); } }; });
+    const pb = box.querySelector('[data-act="ri-pdf"]'); if (pb) pb.onclick = () => { const r = box.querySelector('.ri'); if (r && root.JDJ_REGIN) root.JDJ_REGIN.printSummary(r.outerHTML); };
+  }
+  function bindCombine(box) {
+    box.querySelectorAll('[data-cmb]').forEach(inp => { inp.onchange = () => { const v = Math.round(+inp.value || 0); chk()[inp.dataset.cmb] = v > 0 ? v : 0; const s = box.querySelector('[data-comb]'); if (s) { s.outerHTML = combineHtml(); bindCombine(box); } }; });
+  }
+
   /* ---------- 상태(이 창 메모리에만) ---------- */
   let BASE = '', OV = null, ITEMS = [], DOCS = {}, PW = null, MSG = [], STAGE = 'pick', STOP = false, RETAKE = -1, seq = 0, RUN = 0;
   const bytes = () => Object.keys(DOCS).reduce((a, k) => a + (DOCS[k].size || 0), 0) + ITEMS.filter(i => i.kind === 'image').reduce((a, i) => a + i.file.size, 0);
@@ -116,7 +167,7 @@ body.dat-lock{overflow:hidden}`;
     if (D()) D().ocrStop();
   }
   function close() {
-    wipe();
+    wipe(); CHK = null;
     if (OV) { OV.remove(); OV = null; }
     document.body.classList.remove('dat-lock');
     const b = document.querySelector('.dat-btn'); if (b) try { b.focus(); } catch (e) {}
@@ -256,8 +307,19 @@ body.dat-lock{overflow:hidden}`;
         await regLibs(BASE);
         const reg = root.JDJ_GUARD.parseText(all);
         if (!reg.ok) box.querySelector('[data-reg]').innerHTML = `<p class="dat-warn">${TXT.regFail}</p>`;
-        else root.JDJ_REGUP.render(box.querySelector('[data-reg]'), reg, { base: BASE });
+        else {
+          root.JDJ_REGUP.render(box.querySelector('[data-reg]'), reg, { base: BASE });
+          /* 계약 전 서류 점검: 등기부 채권최고액 합계를 모아서 보기에 */
+          try { const C = await chkLib(BASE), sum = root.JDJ_GUARD.parseReg(reg); if (C && sum) { chk().debt = sum.senior || 0; chk().read.reg = 1; chk().reg = reg; box.querySelector('[data-reg]').insertAdjacentHTML('afterend', combineHtml()); bindCombine(box); } } catch (e) {}
+          try { if (await insLib(BASE)) { box.querySelector('[data-reg]').insertAdjacentHTML('beforebegin', insHtml()); bindIns(box); } } catch (e) {}
+        }
       } catch (e) { box.querySelector('[data-reg]').innerHTML = `<p class="dat-warn">${TXT.regFail}</p>`; }
+    } else if ((await chkLib(BASE).catch(() => null)) && root.JDJ_DOCCHK.detect(all)) {
+      /* 계약 전 서류(신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·확인·설명서 등) — 확인 결과·주의할 점 + 떼는 법 + 모아서 보기 */
+      const C = root.JDJ_DOCCHK, k = C.detect(all), R = C.read(k, all), X = chk();
+      if (!R.unread) X.read[k] = 1; if (R.seniorDep != null) X.seniorDep = R.seniorDep;   /* 확정일자 금액을 못 읽으면 '읽음'으로 치지 않아 모아서 보기에 '확정일자 부여현황' 빠짐 경고가 남음(Codex P1 PR #134) */ if (R.households != null) X.households = R.households;
+      box.innerHTML = `<section class="dat-sum"><h3>${esc(R.n)}로 읽었어요</h3>${pgs}</section>${warnWeak}${C.resultHtml(R)}${['fixd', 'move', 'trust'].indexOf(k) >= 0 ? combineHtml() : ''}${tail}`;
+      bindCombine(box);
     } else if (K.type === 'contract') {
       box.innerHTML = `<section class="dat-sum"><h3>${esc(TXT.conHead(K.label))}</h3><p>${TXT.conSoon}</p>${pgs}</section>${warnWeak}${tail}`;
     } else {
