@@ -378,7 +378,7 @@
       if (a.area) { opt.aMin = Math.round(a.area * 0.9); opt.aMax = Math.round(a.area * 1.1); }
       if (a.price_max) opt.pMax = a.price_max; if (a.price_min) opt.pMin = a.price_min;
       const R = AR.rank(units, ix.months || [], E.M, opt), C = AR.card(R, rg, metric, c => ((ix.sgg || {})[c] || {}).name || '');
-      if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: C.head } };
+      if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: C.head, next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };   // 대표 7문 '주변 비슷한 가격'(12/12 48964881989 — 아파트 0건에서 멈춤)
       return { ok: true, value: { head: C.head, rows: C.ex2.map(r => r.join(' — ')), total: R.total },
         basis: [C.ex], asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };

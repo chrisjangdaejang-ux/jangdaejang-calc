@@ -111,6 +111,11 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const r8 = await TL.TOOLS.nonres_rank.run({ kind: 'building', dong: '강남' }, E);
     check('도구: dong 에 구 이름(강남)이 와도 강남구로(경남 진주 강남동 아님)', r8.ok && /서울 강남구 건물/.test(r8.value.head), r8.value && r8.value.head);
   }
+  /* ②-3 region_rank 가격대 0건이면 다른 종류로 이어 찾으라는 안내(대표 7문 '주변 비슷한 가격') */
+  {
+    const src = fs.readFileSync(path.join(ROOT, 'assets', 'assistant-tools.js'), 'utf8');
+    check('region_rank 가격대 0건 → nonres_rank(오피스텔·빌라·상가) 안내', /이 가격대 아파트 거래가 없어요\. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank/.test(src));
+  }
   /* ③ 질문 낱말 → 종류(대표 실제 화면 시험 21문항 ui-hijack-v1) */
   {
     const set = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'ai-live', 'sets', 'ui-hijack-v1.json'), 'utf8'));
