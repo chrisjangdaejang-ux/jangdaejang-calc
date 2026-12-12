@@ -640,6 +640,32 @@
       return { st: { id: 'rent_to_buy', a, from: {}, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
         fix: '배우자 대출을 빼고 두 경우를 다시 비교할게요.' };
     }
+    /* 한 발화에 두 사람 1년 원리금 — '제 대출 1년 원리금은 300만 원, 배우자 대출 1년 원리금은 600만 원'·'아내 600만이고 본인 300만'(앞뒤 순서·호칭·한글 금액·두 문장)
+       → 사람마다 따로 넣어요(engine PR #337 ChatGPT 재현: 배우자 몫을 다시 묻거나 대출 한도 상담으로 빠지던 것) */
+    const twoPay = (() => {
+      if (!pairState || t.length > 120 || !/(원리금|상환액|상환금|갚)/.test(t)) return null;
+      const PR = /(배우자|아내|남편|부인|와이프|신랑)|(?:^|[\s,.])(제|내|본인|저의|저는|나는|나의)(?=\s|$|의|는|은|가)/g, marks = [];
+      let x; while ((x = PR.exec(t))) marks.push({ who: x[1] ? 'sp' : 'me', i: x.index });
+      if (!marks.some(m => m.who === 'sp') || !marks.some(m => m.who === 'me')) return null;
+      const got = {};
+      for (let k = 0; k < marks.length; k++) {
+        const seg = t.slice(marks[k].i, k + 1 < marks.length ? marks[k + 1].i : t.length);
+        if (!/(원리금|상환액|상환금|갚)/.test(seg) || /(연봉|소득|월급|보증금|현금|잔액|월\s*(?:원리금|상환)|매월|한\s*달)/.test(seg)) continue;
+        const m = moneys(seg.replace(/1\s*년|일\s*년/g, ''));
+        if (m.length !== 1) return null;
+        if (got[marks[k].who] != null) return null;   // 같은 사람 두 번 — 섞지 않고 다른 길로
+        got[marks[k].who] = m[0].v;
+      }
+      return got.me != null && got.sp != null ? got : null;
+    })();
+    if (twoPay) {
+      const a = Object.assign({}, pairState, { debt: twoPay.me, spouseAnnual: twoPay.sp });
+      delete a.side_debt;
+      if (!spouseBalance) a.spouseDbal = a.spouseDbal || 0;
+      if (a.spouseCombinePending) return finishIncome(a, true);
+      return { st: { id: 'rent_to_buy', a, from: { debt: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
+        fix: `본인 대출 1년 원리금 ${won(twoPay.me)}, 배우자 대출 1년 원리금 ${won(twoPay.sp)}으로 따로 넣었어요 — 합산 가정엔 둘 다, 본인 기준엔 본인 몫만 들어가요.` };
+    }
     /* 배우자 대출 1년 원리금 답 — '배우자 대출 원리금은 1년에 600만 원'·'연간 600만 원 갚아요'·되물은 뒤 '600만 원이요'·'0원'(engine PR #295 교차 검증: 자연스러운 답이 메뉴로 빠지거나 잔액 600만 원으로 덮어쓰던 것) */
     const annual = (() => {
       if (!spouseBalance || /^(?:제|내|본인|저의)\s/.test(t.trim())) return null;
