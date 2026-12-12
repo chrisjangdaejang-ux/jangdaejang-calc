@@ -35,6 +35,7 @@ R = C.read('trust', '신탁원부 ... 위탁자는 수탁자의 사전 승낙 �
 check('신탁: 수탁자 동의 조항 → 위험 + 우선수익자', R.f.some(x => x.lv === 'r' && /동의가 필요/.test(x.t)) && R.f.some(x => /우선수익자/.test(x.t)), R.f);
 R = C.read('broker', '중개대상물 확인·설명서 권리관계 근저당 토지이용계획 입지조건 관리에 관한 사항 거래예정금액 임대차 보증금');
 check('확인·설명서: 빠진 항목 목록(비선호시설·조세·임대차 항목 등)', R.miss.indexOf('비선호시설') >= 0 && R.miss.indexOf('최우선변제금') >= 0 && R.f.some(x => /근저당/.test(x.t)), R.miss);
+check('확인·설명서: 전입 불가·업무시설 문구 → 맨 앞 위험 경고', (() => { const r = C.read('broker', '중개대상물 확인·설명서 용도 업무시설 전입신고 불가 임대차 보증금'); return r.f[0].lv === 'r' && /대항력·우선변제권/.test(r.f[0].s); })());
 check('2차 서류: 떼는 법 먼저(준비 중)', /준비 중/.test(C.read('fund', '자금조달계획서').f[0].s));
 /* ④ 모아서 보기 */
 let K = C.combine({ price: 30000, dep: 20000, debt: 6000, seniorDep: 3000, regRead: 1, fixdRead: 1 });
