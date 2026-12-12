@@ -137,8 +137,8 @@
     let lines, basis, asOf;
     if (kind === 'rent') {
       const h2 = `${place} 상권 ${metric === 'pp' ? '임대료 높은' : metric === 'lo' ? '공실률 낮은' : '임대수익률(소득수익률) 높은'} 곳 ${pick.length}곳`;
-      lines = pick.map((r, i) => `${off + i + 1}. ${r.d} ${r.t} — ` + [r.incY != null ? `소득수익률 연 ${r.incY.toFixed(2)}%` : r.incQ != null ? `소득수익률 분기 ${r.incQ.toFixed(2)}%` : '', r.invY != null ? `투자수익률 연 ${r.invY.toFixed(2)}%` : '', r.rent != null ? `임대료 ㎡당 월 ${(Math.round(r.rent * 10) / 10).toLocaleString('ko-KR')}천 원` : '', r.vac != null ? `공실률 ${r.vac.toFixed(1)}%` : ''].filter(Boolean).join(' · ') + (r.q ? ` (${r.q})` : ''));
-      basis = '한국부동산원 상업용부동산 임대동향조사(R-ONE)의 상권 평균이에요(최근 2년 안 발표값). 개별 건물·호실의 수익률이 아니고, 소득수익률은 임대료 수입 기준(값 상승분 제외)이에요. 수익률 발표가 없는 상권은 임대료·공실률로만 보여 드려요.';
+      lines = pick.map((r, i) => `${off + i + 1}. ${r.d} ${r.t} — ` + [r.incY != null ? `소득수익률 연 ${r.incY.toFixed(2)}%` : r.incQ != null ? `소득수익률 분기 ${r.incQ.toFixed(2)}%` : '', r.invY != null ? `투자수익률 연 ${r.invY.toFixed(2)}%` : '', r.rent != null ? `임대료 ㎡당 월 ${(Math.round(r.rent * 10) / 10).toLocaleString('ko-KR')}천 원` : '', r.vac != null ? `공실률 ${r.vac.toFixed(1)}%` : '', r.rent != null ? `예: 전용 66㎡(20평)면 월 임대료 약 ${won(Math.round(r.rent * 66 / 10))}` : ''].filter(Boolean).join(' · ') + (r.q ? ` (${r.q})` : ''));
+      basis = '한국부동산원 상업용부동산 임대동향조사(R-ONE)의 상권 평균이에요(최근 2년 안 발표값). 개별 건물·호실의 수익률이 아니고, 소득수익률은 임대료 수입 기준(값 상승분 제외)이에요. 수익률 발표가 없는 상권은 임대료·공실률로만 보여 드려요. 월 임대료 예시는 상권 평균 ㎡당 임대료 × 전용 66㎡로 계산한 것이고, 상가는 보통 전세가 아니라 보증금 + 월세로 계약해요.';
       return { kind, metric, head: h2, lines, rows: pick, basis, asOf: pick[0] ? pick[0].q : '', total, src: K.src };
     }
     if (kind === 'land') {
