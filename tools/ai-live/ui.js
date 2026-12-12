@@ -29,11 +29,15 @@ async function runUi(o, ctx0) {
     for (let k = 0; k < (it.turns || []).length; k++) {
       const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length), l0 = llm.length, t0 = Date.now();
       await pg.evaluate(() => { window.JDJ_LAST_TRACE = null; }).catch(() => null);
-      const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q); await inp.press('Enter');
+      const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q);
+      /* 접수 표시 시간(58 문서 목표 0.3초): Enter 부터 화면에 보낸 말 + 답 준비 표시(또는 답)가 그려질 때까지 — 화면 안에서 재요(시험 도구 지연 없이) */
+      const ackP = pg.evaluate(([q0, n]) => new Promise(res => { const t0 = performance.now(), chk = () => { const me = Array.from(document.querySelectorAll('#chat .gb.me')).pop(), ok = me && me.innerText.indexOf(q0.slice(0, 8)) >= 0 && (document.querySelector('#chat .atyp') || document.querySelectorAll('#chat .gb.bot').length > n); if (ok) return res(Math.round(performance.now() - t0)); if (performance.now() - t0 > 8000) return res(-1); requestAnimationFrame(chk); }; requestAnimationFrame(chk); }), [q, n0]).catch(() => -1);
+      await inp.press('Enter');
+      const ack = await ackP;
       let stable = 0, last = '';
       for (let i = 0; i < 180; i++) {   // 최대 약 68초
         await pg.waitForTimeout(375);
-        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .gb.typing, #chat .typing, #chat [data-typing]') || b.some(x => x.innerText.trim().length < 80 && /(확인하고 있어요|준비하고 있어요|계산하고 있어요|찾고 있어요|정리하고 있어요|찾는 중|계산 중|정리 중|기다려 주세요)/.test(x.innerText)) }; }, n0);
+        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .atyp, #chat .gb.typing, #chat .typing, #chat [data-typing]') || b.some(x => x.innerText.trim().length < 80 && /(확인하고 있어요|준비하고 있어요|계산하고 있어요|찾고 있어요|정리하고 있어요|찾는 중|계산 중|정리 중|기다려 주세요)/.test(x.innerText)) }; }, n0);
         if (st.n && !st.typing && st.t === last) { if (++stable >= 6) break; } else stable = 0;
         last = st.t;
       }
@@ -55,7 +59,7 @@ async function runUi(o, ctx0) {
       if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || ''); judgeWon += jd.won || 0; if (jd.ok === false) (jd.fails || []).forEach(f => fails.indexOf(f) < 0 && fails.push(f)); }
       hist.push({ r: 'u', t: q }); hist.push({ r: 'b', t: clip(v.text, 900) });
       const first = clip(v.text.split('\n').find(x => x.trim()) || '', 140);
-      rows.push({ sid: it.id, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, card, kind: 'ui', text: clip(v.text, 2500), first, ms, shot,
+      rows.push({ sid: it.id, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, card, kind: 'ui', text: clip(v.text, 2500), first, ms, ack, shot,
         judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, m: jd.fakemem ? 1 : 0, d: jd.nodata ? 1 : 0, why: jd.why } : undefined, warns: [], tools,
         res: res.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: (x.r && x.r.why) || '', head: clip(x.r && x.r.value && x.r.value.head, 120) })), fb: tr && tr.fb || '' });
       console.log(`${it.id}#${k + 1} ${ai ? 'AI' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '합격'} | ${q} → ${first}`);
@@ -64,7 +68,8 @@ async function runUi(o, ctx0) {
     await ctx.close();
   }
   const n = rows.length, ok = rows.filter(r => r.ok).length, live = rows.filter(r => r.live).length;
-  const sum = { n, ok, live, rate: n ? Math.round(ok / n * 1000) / 10 : 0, liveRate: n ? Math.round(live / n * 1000) / 10 : 0, won: Math.round(judgeWon * 10) / 10, cats: {}, ui: 1 };
+  const pq = (a, p) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.round(p / 100 * (a.length - 1)))] : null; }, acks = rows.map(r => r.ack).filter(x => x >= 0);
+  const sum = { n, ok, live, rate: n ? Math.round(ok / n * 1000) / 10 : 0, liveRate: n ? Math.round(live / n * 1000) / 10 : 0, won: Math.round(judgeWon * 10) / 10, cats: {}, ui: 1, ackP50: pq(acks, 50), ackP95: pq(acks, 95), ackMiss: rows.filter(r => r.ack < 0).length };
   rows.forEach(r => r.fails.forEach(f => { sum.cats[f] = (sum.cats[f] || 0) + 1; }));
   const esc = s => String(s).replace(/\|/g, '/');
   const md = [`# 실제 화면 시험 — ${meta.at}`, '', `- 실행: ${meta.run} · 코드 ${meta.ref} · 세트 ${meta.set} · 412×900 미리 보기 기기 · 운영 서버·실제 OpenAI`,

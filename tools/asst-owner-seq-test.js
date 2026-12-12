@@ -56,7 +56,7 @@ srv.listen(0, async () => {
     const ask = async q => {
       const n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length), p0 = posts.length;
       const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q); await inp.press('Enter');
-      for (let i = 0; i < 40; i++) { await pg.waitForTimeout(250); const st = await pg.evaluate(n => { const b = document.querySelectorAll('#chat .gb.bot'); return { n: b.length, typing: !!document.querySelector('#chat .typing, #chat [data-typing]') }; }, n0); if (st.n > n0 && !st.typing && i > 6) break; }
+      for (let i = 0; i < 40; i++) { await pg.waitForTimeout(250); const st = await pg.evaluate(n => { const b = document.querySelectorAll('#chat .gb.bot'); return { n: b.length, typing: !!document.querySelector('#chat .atyp, #chat .typing, #chat [data-typing]') }; }, n0); if (st.n > n0 && !st.typing && i > 6) break; }
       await pg.waitForTimeout(400);
       return pg.evaluate(([n0, vw]) => {
         const bots = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n0), card = bots.reverse().find(b => b.classList.contains('card')) || null;
