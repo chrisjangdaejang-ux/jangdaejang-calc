@@ -13,7 +13,7 @@ import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
 
 const S0 = makeEnv({ props: {}, dirty: new Set(), cache: new Map(), alerts: [], salt: '' });   // 순수 함수만 씀(지시문·가리기·요청 본문·응답 읽기)
-const WK_VERSION = 'wk3';   // wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
+const WK_VERSION = 'wk4';   // wk4 일반 공개(코드 없는 방문자·대표 기기)도 이 서버에서 — 하나의 월 예산 · wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
 const FIRST_BYTE_MS = 20000, TOTAL_MS = 60000;
 const enc = new TextEncoder();
 
@@ -107,22 +107,26 @@ async function handleChat(req, env, ctx) {
   if (!/^[a-z0-9]{12,40}$/.test(dev)) return json(fail('bad'), origin);
   const isTest = !!testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env)));
   if (ok === 'local' && !isTest) return json(fail('origin'), '', 403);
-  if (code.length < 6) return json(fail('nocode'), origin);
-  const ch = sha256hex('wk|' + code), ip = req.headers.get('CF-Connecting-IP') || '';
+  /* wk4 일반 공개(대표 12/12 08:14 공개 승인 · 58 문서 1순위 'Worker 전환'): 시험 코드가 없는 방문자(대표 기기 포함)는 일반 방문자 몫(who=pub)으로 —
+     구글 서버 llmGate 와 같은 규칙(LLM_PUBLIC 이 '0' 이 아니면 켜짐 · 하나의 월 예산 LLM_BUDGET_KRW · 기기당 하루 LLM_PUB_DEV_DAY · 하루 전체 LLM_PUB_DAY_N · Luna 만). 구글 서버를 기다리지 않음 */
+  const pub = code.length < 6;
+  if (pub && !(await ledger(env).pubOn())) return json(fail('nocode', { live: false }), origin);
+  const ch = sha256hex('wk|' + (pub ? 'pub' : code)), ip = req.headers.get('CF-Connecting-IP') || '';
   const L = ledger(env);
+  const whoIn = isTest ? 'test' : pub ? 'pub' : '';
 
   if (b.action === 'llmStatus') {
-    const g = await gate(env, ctx, L, b, { ch, dev, who: isTest ? 'test' : '', dry: 1 }, ip);
+    const g = await gate(env, ctx, L, b, { ch, dev, who: whoIn, dry: 1 }, ip);
     if (g.why) return json(Object.assign(fail(g.why), { live: false }), origin);
-    const key = !!env.OPENAI_API_KEY;
-    return json({ ok: true, live: key, why: key ? '' : 'nokey', who: g.who === 'owner' ? undefined : g.who, left: g.left, models: S0.LLM_MODEL, tools: S0.LLM_TOOL_NAMES, srv: 'wk', v: WK_VERSION }, origin);
+    const key = !!env.OPENAI_API_KEY, why = !key ? 'nokey' : g.pubWhy || '';
+    return json(Object.assign({ ok: true, live: !why, why: why, who: g.who === 'owner' || g.who === 'pub' ? undefined : g.who, left: g.left, models: S0.LLM_MODEL, tools: S0.LLM_TOOL_NAMES, srv: 'wk', v: WK_VERSION }, g.who === 'pub' ? { pub: 1 } : {}), origin);
   }
   if (b.action !== 'llm') return json(fail('bad'), origin);
   if (b.ca !== 1) return json(fail('consent'), origin);           // 화면의 '실제 AI 상담' 동의가 있어야
   if (!env.OPENAI_API_KEY) return json(fail('nokey'), origin);
   const I = buildInput(b);
   if (!I) return json(fail('bad'), origin);
-  const g = await gate(env, ctx, L, b, { ch, dev, who: isTest ? 'test' : '', tier: I.want, estIn: I.estIn }, ip);
+  const g = await gate(env, ctx, L, b, { ch, dev, who: whoIn, tier: pub ? 'luna' : I.want, estIn: I.estIn }, ip);   // 일반 방문자는 Luna 만(구글 서버와 같음)
   if (g.why) return json(fail(g.why, g.beta ? { beta: g.beta } : null), origin);
   if (g.stop) return json(fail(g.stop), origin);
   const tier = g.tier, who = g.who;

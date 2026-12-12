@@ -50,7 +50,7 @@ ok(get({ action: 'parcelBulk', kind: 'own', pnu: '1168010800', k: 'tok-test-1234
 const pr = get({ action: 'landProbe', pnu: '1168010800' });
 ok(pr.ok && pr.price.total === 3 && !pr.price.rows && pr.use.total === 3, '배포 확인: 건수만');
 ok(get({ action: 'landAddr', addr: 'ab' }).err === 'addr', '짧은 주소 거절');
-ok(/'parcel_info', 'public_stats'\]/.test(E.gs), '서버 허용 도구 목록');
+ok(/'parcel_info', 'public_stats'(, '[a-z_]+')*\]/.test(E.gs), '서버 허용 도구 목록');   // 뒤에 도구가 더 붙어도(v122 region_rank)
 
 // ⑤ ⑥ 화면 도구
 const T = require('../assets/assistant-tools.js');

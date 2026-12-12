@@ -532,7 +532,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=8'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=9'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -992,7 +992,7 @@
 .gb.card{background:#fff;border:2px solid #4338CA;max-width:96%;white-space:normal}
 .gb.card h3{margin:0 0 6px;font-size:16.5px;font-weight:900;line-height:1.45}.gb.card .mtip{margin:6px 0;font-size:13px;line-height:1.55;color:#333D4B;background:#F2F6FF;border-radius:10px;padding:7px 10px;word-break:keep-all}.gb.card .mtip b{color:#2F6BFF;margin-right:4px}.gb.card .msr{margin:4px 0 6px;font-size:12px;color:#6B7684;line-height:1.5;overflow-wrap:anywhere}.gb.card .msr a{color:#4E5968}.gb.card .exn{margin:0 0 6px;font-size:12.5px;color:#7A5C0F;background:#FBF8EF;border-radius:8px;padding:5px 8px}
 .gb.card .mn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.gb.card .mn div{background:#F5F4FD;border-radius:10px;padding:8px}.gb.card .mn small{display:block;font-size:12px;color:#4E5968}.gb.card .mn b{display:block;font-size:15.5px;font-weight:900}
-.gb.card ul{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.gb.card li{padding:5px 0;border-bottom:1px solid #EEF1F5;display:flex;gap:8px}.gb.card li span{margin-left:auto;font-weight:800;white-space:normal;text-align:right;overflow-wrap:anywhere;word-break:keep-all;min-width:0}.gb.card li{min-width:0}.gb.card li.st{display:block}.gb.card li.st b{display:block;font-weight:800;overflow-wrap:anywhere;word-break:keep-all}.gb.card li.st span{display:block;margin:2px 0 0;font-weight:600;color:#4E5968;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}.gb.card{max-width:100%;overflow-wrap:anywhere}
+.gb.card ul{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.gb.card li{padding:5px 0;border-bottom:1px solid #EEF1F5;display:flex;gap:8px}.gb.card li span{margin-left:auto;font-weight:800;white-space:normal;text-align:right;overflow-wrap:anywhere;word-break:keep-all;min-width:0}.gb.card li{min-width:0}.gb.card li.st{display:block}.gb.card li.st b{display:block;font-weight:800;overflow-wrap:anywhere;word-break:keep-all}.gb.card li.st span{display:block;margin:2px 0 0;text-align:left;font-weight:600;color:#4E5968;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}.gb.card{max-width:100%;overflow-wrap:anywhere}
 .gb.card .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.gb.card .ac a{font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;text-decoration:none;display:inline-flex;align-items:center}.gb.card .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}
 .gqk{display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start;max-width:96%}.gqk button{font:inherit;font-size:14px;font-weight:800;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid #C9C6F2;background:#fff;color:#3730A3;cursor:pointer}
 .gch-in{position:sticky;bottom:0;background:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid #EEF1F5;display:flex;gap:8px;z-index:5}
@@ -1031,7 +1031,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const CKx = o.ck || CK, keep = () => !o.keep || !!o.keep(), AI = () => !o.noAI && aiOn();
     chatCss(); document.body.classList.add('gchat-on');   // 대화 중에는 아래 탭 줄을 숨겨 입력창이 가려지지 않게
     let ST = null, LOG = [];
-    const AI_WAIT = 12000, AI_WAIT_LONG = 20000;   // v20 실제 AI 답을 화면이 기다리는 최대 시간(그 뒤엔 먼저 보여 준 카드·규칙 답으로 마무리)
+    const AI_WAIT = 12000, AI_WAIT_LONG = 40000;   // 12/12 대표 '서울에서 제일 비싼 건물은?' — 카드 없는 질문은 실제 AI 를 40초까지 기다림(20초면 구글 서버 p95 22~24초라 규칙 답으로 몰래 바뀌던 것)   // v20 실제 AI 답을 화면이 기다리는 최대 시간(그 뒤엔 먼저 보여 준 카드·규칙 답으로 마무리)
     const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     /* 대화 기록은 이 기기에만 30일 — 지난 기록은 읽지 않고 바로 지움(개인정보처리방침 '대화 기록'과 같은 기간) */
     if (o.store) { try { const sv = o.store.load() || {}; ST = sv.st || null; LOG = Array.isArray(sv.log) ? sv.log : []; } catch (e) {} }
@@ -1302,6 +1302,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const typed = TYPED; TYPED = 0;
       const btn = qv !== undefined && String(qv)[0] === '~';   // 단추로 보낸 글(혼합 경로는 실제 AI 연결돼도 단추 응답은 길잡이로)
       if (btn) { text = String(qv).slice(1); qv = undefined; }
+      if (qv !== undefined && /^\^ai:/.test(String(qv))) { text = String(qv).slice(4); qv = undefined; stat('guide_ai_retry', {}); }   // [다시 시도](AI 장애 안내) — 같은 질문을 실제 AI 먼저 경로로 다시
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
       if (t && /(재개발|재건축|정비구역|구역|번지일원|입주권)/.test(t)) { const RZ = await getJ('rxz', DATA + 'redev/zones.json').catch(() => null); if (RZ && RZ.z) ctx.zones = RZ.z; }   // 아는 구역이면 단계를 되묻지 않게(engine #176)
@@ -1345,7 +1346,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 지역 안 단지 순위(대표 12/12 08:03 휴대폰 P0 — '대구에서 가장 비싼 아파트는?'이 '가장동' 단지 후보 되묻기로 간 것, assets/asst-rank.js):
          '가장·제일·비싼·싼·거래 많은'은 의도 말. 말한 시·도·구 안에서만 공개 실거래로 순위(기준 기간 함께) — 실제 AI 먼저인 기기에서도 단지 이름 찾기보다 먼저(자료 숫자는 같은 파일) */
       if (t && qv === undefined && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {   // 단추('~더 보여줘'·'~대구 3.3㎡당…')도 여기서
-        if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=2').catch(() => null);
+        if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=5').catch(() => null);
         const RK = root.JDJ_ARANK;
         /* 순위 카드 바로 뒤 이어 묻기('3.3㎡당 순으로'·'84㎡만'·'수성구만'·'10억 이하만'·'더 보여줘' — 대표 12/12 09:56): 앞 순위 조건에 바꾼 것만 얹어 다시 */
         let rkPrev = null; for (let i = prev.length - 1; i >= Math.max(0, prev.length - 4); i--) { const m = prev[i]; if (m && m.who === 'bot' && m.rk) { rkPrev = m.rk; break; } }
@@ -1369,12 +1370,15 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             bot('', { card: RK.card(R, rg, rI.metric, gu), links: [{ t: '지역 시세 순위 보기', href: BASE + 'rank/' }, { t: '지도에서 보기', href: BASE + 'map/' }], sid: 'rank', rk: { reg: rg, metric: rI.metric, opt: Object.assign({}, rI.opt || {}) } });
             const top = R.rows[0], rn = rg.kind === 'sido' ? (rg.short || rg.name) : rg.name, alt = rI.metric === 'pp' ? '최근 거래 기준 가장 비싼' : '3.3㎡당 가장 비싼';
             const qk = [top ? [`~${top.dong} ${top.apt} 시세`, `${top.apt} 시세 자세히`] : null, R.total > (R.off || 0) + 5 ? ['~더 보여줘', '6위부터 더 보기'] : null, rI.metric === 'vol' || rI.metric === 'lo' ? [`~${rn} 가장 비싼 아파트`, `${rn} 가장 비싼 아파트`] : [`~${rn} ${alt} 아파트`, `${alt} 순으로`], [`~${rn} 거래 가장 많은 아파트`, '거래 많은 순으로']].filter(Boolean).filter(x => x[0] !== '~' + t);
-            bot('1위 단지 시세를 자세히 볼까요, 아니면 다른 기준으로 볼까요? \'84㎡만\'·\'10억 이하만\'·\'수성구만\'처럼 좁혀 물어도 돼요.', { quick: qk.slice(0, 4) });
+            const guEx = (() => { const c = top && top.code; const g = c && ((IX.sgg || {})[c] || {}).name; return g ? String(g).split(' ').pop() + '만' : '구 이름만'; })();   // 예시 구는 이 지역 1위 단지의 구(대전인데 '수성구만'이라 하던 것 — 12/12 실제 화면 시험)
+            bot(`1위 단지 시세를 자세히 볼까요, 아니면 다른 기준으로 볼까요? '84㎡만'·'10억 이하만'·'${guEx}'처럼 좁혀 물어도 돼요.`, { quick: qk.slice(0, 4) });
             ST = null; TPEND = null; save(); paint(); return;
           }
         }
       }
       /* 부동산 전문가 상담(assets/asst-plan.js, 대표 12/10 13:40 '최고의 부동산 전문가', 비용 0원): 실제 AI 먼저인 기기에서는 조건만 바꾼 이어 묻기('연봉 9천이면?')만 여기서, 나머지는 실제 AI 다음 자리에서 */
+      /* 실제 AI 상태 확인(llmStatus)이 아직이면 기다림(최대 6초 — 12/12 실제 화면 시험: 열자마자 물으면 확인 전이라 규칙 답·주제 카드로 빠지던 것) */
+      if (o.liveReady && t && qv === undefined && !btn) { try { await o.liveReady(); } catch (e) {} }
       const aiFirstOn = !!(o.hybrid && o.llmFirst && !btn && o.llmFirst());
       let aiSlow = false;   // v20 실제 AI 먼저가 AI_WAIT 안에 답하지 못함
       let planDone = false;
@@ -1475,12 +1479,21 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         stat('guide_ai1', { v: H && H.fallback === 'wait' ? 'wait' : 'fb' });
         if (H && H.fallback === 'wait') aiSlow = true;
         /* AI 장애 안내(대표 12/12 08:11 '규칙 답으로 몰래 바꾸지 말 것 — AI 장애 때만, 안내 문구와 함께'): 실제 AI 가 답하지 못했고(429·서버 문제·시간 초과) 먼저 보여 준 카드도 없으면 이 화면에서 한 번만 짧게 알림 */
-        if (!preM && (!H || (H.fallback && H.fallback !== 'wait')) && !OUTAGE_SAID) { OUTAGE_SAID = 1; stat('guide_ai_outage', { v: (H && H.fallback) || 'none' }); bot('지금 AI 연결이 잠시 원활하지 않아 집예보 자료로 먼저 안내해 드릴게요. 잠시 뒤 다시 물어보시면 AI가 이어서 답해요.'); }   // 12초 넘게 안 오면 아래 혼합 경로에서 서버를 한 번 더 부르지 않음(또 기다리지 않게)
+        /* engine docs/collab/58 2순위(대표 12/12 14:24): 장애·시간 초과면 규칙 답으로 몰래 바꾸지 않고 상태 안내 + [다시 시도](같은 질문을 실제 AI 로 다시).
+           예산·한도·연결 안 됨(코드·동의·키)처럼 다시 보내도 같은 결과인 이유만 아래 기존 경로(안내 + 집예보 자료 답) */
+        const fbWhy = String((H && H.fallback) || 'none').replace(/^chat:/, '');
+        const canRetry = t && (!H || H.fallback) && !/^(budget|limit|pubcap|pubday|day|dev|testday|betacap|stop|nocode|code|consent|nokey|nolive|off|slow)$/.test(fbWhy);
+        const retryMsg = () => { stat('guide_ai_outage', { v: fbWhy, n: OUTAGE_SAID, retry: 1, pre: preM ? 1 : 0 }); OUTAGE_SAID++;
+          bot((fbWhy === 'wait' ? 'AI 답이 평소보다 늦어지고 있어요.' : 'AI 연결이 잠시 원활하지 않아 답을 받지 못했어요.') + (preM ? ' 위 안내는 집예보 자료로 먼저 찾은 것이에요.' : '') + ' 아래 [다시 시도]를 누르면 같은 질문을 AI에 다시 보내요.',
+            { quick: [['^ai:' + t.slice(0, 300), '다시 시도']], outage: fbWhy }); };
+        if (canRetry && !preM) { retryMsg(); if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return; }
+        if (!preM && (!H || H.fallback)) { stat('guide_ai_outage', { v: (H && H.fallback) || 'none', n: OUTAGE_SAID }); bot(OUTAGE_SAID++ ? 'AI 답이 늦어 이번에도 집예보 자료로 먼저 안내해요.' : '지금 AI 연결이 잠시 원활하지 않아 집예보 자료로 먼저 안내해 드릴게요. 잠시 뒤 다시 물어보시면 AI가 이어서 답해요.'); }   // 규칙 답으로 몰래 바뀌지 않게 — 매번 알림(두 번째부터 짧게)   // 12초 넘게 안 오면 아래 혼합 경로에서 서버를 한 번 더 부르지 않음(또 기다리지 않게)
         if (preM) {
           /* 이미 보여 준 카드(규칙 상담 모듈 계산)로 마무리 — 카드의 화면 링크·다음에 물어볼 것만 덧붙임 */
           const c = preM.hy, lk = (c.links || []).filter(l => l && l.href).map(l => ({ t: l.t, href: /^\/[^/]/.test(l.href) && root.location ? root.location.origin + l.href : l.href }));   // '/…' 주소는 그대로(화면 href 가 사이트 앞머리를 또 붙이지 않게)
           if (lk.length) LOG.push({ who: 'bot', id: uid(), at: Date.now(), hy: { kind: 'next', head: '이어서 보기', links: lk } });
           if (c.next) bot(c.next);
+          if (canRetry) retryMsg();   // 먼저 보여 준 카드는 두고, AI 답을 못 받은 것은 밝히고 [다시 시도]
           if (ST && ST.done) ST = null; TPEND = null; save(); paint(); return;
         }
       }

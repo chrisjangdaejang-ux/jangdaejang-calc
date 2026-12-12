@@ -89,7 +89,7 @@ check('더 보여줘: 6위부터', rm.off === 5 && (!rm.rows.length || /^6\./.te
 
 /* ⑤ 화면 연결 */
 const GJ = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
-check('guide.js: 순위 의도를 단지 이름 찾기·실제 AI 먼저보다 앞에서', GJ.indexOf("script('assets/asst-rank.js?v=2')") > 0 && GJ.indexOf('JDJ_ARANK') < GJ.indexOf('const aiFirstOn') && GJ.indexOf("stat('guide_rank'") > 0);
+check('guide.js: 순위 의도를 단지 이름 찾기·실제 AI 먼저보다 앞에서', GJ.indexOf("script('assets/asst-rank.js?v=5')") > 0 && GJ.indexOf('JDJ_ARANK') < GJ.indexOf('const aiFirstOn') && GJ.indexOf("stat('guide_rank'") > 0);
 check('guide.js: 후보 단추는 말한 지역 안에서만(narrowC)', /말한 지역 밖 후보는 내지 않음/.test(GJ) && /if \(!cs\.length\) cs = null;/.test(GJ));
 
 check('guide.js: 순위 카드 이어 묻기(rk)·단추로도 순위(btn 허용)·카드 줄 쌓기(li.st, 넘치지 않게)', /RK\.follow\(t, rkPrev, IX\)/.test(GJ) && /rk: \{ reg: rg, metric: rI\.metric/.test(GJ) && /\.gb\.card li\.st span\{display:block[^}]*white-space:normal[^}]*overflow-wrap:anywhere/.test(GJ) && /c\.stack \? 5 : 4/.test(GJ));
@@ -115,6 +115,23 @@ check('guide.js: 순위 카드 이어 묻기(rk)·단추로도 순위(btn 허용
     } else console.log('브라우저 없음 — 화면 넘침 확인 건너뜀');
   } else console.log('playwright 없음 — 화면 넘침 확인 건너뜀');
 check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
+/* ⑦ 실제 AI 도구 region_rank(화면 카드와 같은 자료·규칙) */
+(async () => {
+  const TL = require('../assets/assistant-tools.js'), OS = path.join(__dirname, 'fixtures', 'owner-seq');
+  const ix = JSON.parse(fs.readFileSync(path.join(OS, 'index.json'), 'utf8'));
+  const E = { ix, M, loadSido: async sid => JSON.parse(fs.readFileSync(path.join(OS, sid + '.json'), 'utf8')).units };
+  const run = async a => TL.run({ tool: 'region_rank', args: a }, E);
+  let r = await run({ region: '대구', metric: 'hi' });
+  check('도구 region_rank: 대구 총액 순 5곳·기준 기간·출처', r.ok && r.value.rows.length === 5 && /5곳/.test(r.value.head) && /국토교통부 실거래/.test(r.asOf) && /총액 순/.test(r.basis[0]), r);
+  r = await run({ region: '대구 수성구', metric: 'pp', area: 84 });
+  check('도구 region_rank: 수성구·84㎡·3.3㎡당 순', r.ok && r.value.rows.every(x => /수성구/.test(x) && /전용 (7[6-9]|8\d|9[0-2])(\.\d)?㎡/.test(x)) && /3\.3㎡당/.test(r.value.head), r);
+  r = await run({ region: '중구', metric: 'hi' }); check('도구 region_rank: 같은 이름 구는 되묻기', !r.ok && r.why === 'need', r);
+  r = await run({ region: '가나다', metric: 'hi' }); check('도구 region_rank: 지역 못 찾으면 되묻기', !r.ok && r.why === 'need', r);
+  r = await run({ region: '대구', metric: 'hi', offset: 5 }); check('도구 region_rank: offset 5 → 6위부터', r.ok && /^6\./.test(r.value.rows[0]), r.value && r.value.rows[0]);
+  const LG = require('../assets/llm-gateway.js'), d = LG.toolDefs(TL).find(x => x.name === 'region_rank');
+  check('도구 region_rank: 설명 600자 안·region 필수', d && d.description.length <= 600 && (d.parameters.required || []).indexOf('region') >= 0);
+  check('서버: region_rank 허용·지시문 규칙', /'region_rank'[,\]]/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')) && /region_rank 로 확인/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')));
 console.log(`asst-rank(지역 순위·의도 말·이름 충돌): 질문 ${nQ}개 · ${ok} 통과 · ${bad} 실패`);
 if (bad) { console.log('실패 갈래:', JSON.stringify(fails)); process.exitCode = 1; }
+})();
 })();

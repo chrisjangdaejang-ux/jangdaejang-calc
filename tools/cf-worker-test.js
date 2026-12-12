@@ -191,7 +191,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     const bad2 = await (await cf.call('/chat', chatBody('wrong-code-999'))).json(); await cf.settle();
     check('인증: 틀린 코드 → code, 다시 와도 구글 서버 한 번만(10분 기억)', bad.why === 'code' && bad2.why === 'code' && NET.gas.filter(x => x.code === 'wrong-code-999').length === 1);
     const st = await (await cf.call('/chat', { action: 'llmStatus', code: OWNER, dev })).json();
-    check('상태 확인(llmStatus): 대표 → live·도구 목록·srv wk', st.ok && st.live && st.srv === 'wk' && st.tools.length === 25 && st.left >= 0, st);
+    check('상태 확인(llmStatus): 대표 → live·도구 목록·srv wk', st.ok && st.live && st.srv === 'wk' && st.tools.length === 27 && st.left >= 0, st);
     const stB = await (await cf.call('/chat', { action: 'llmStatus', code: BETA, dev })).json(); await cf.settle();
     check('상태 확인: 지인 베타 → who beta', stB.ok && stB.who === 'beta', stB);
     const nc = await (await cf.call('/chat', chatBody(OWNER, { ca: undefined }))).json();
@@ -226,6 +226,41 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     const b2 = await (await cf.call('/chat', chatBody(BETA))).json(); await cf.settle();
     globalThis.fetch = savedFetch;
     check('재확인: 10분 지난 기억 → 이번엔 답 + 뒤에서 확인 → 다음부터 거절(베타 끄기·링크 바꾸기 따라감)', b1.done.ok && b2.why === 'code' && NET.gas.length === prevStatus + 1, { b1: b1.done, b2 });
+  }
+
+  /* =============== ③-2 wk4 일반 공개(코드 없는 방문자·대표 기기) — 구글 서버를 거치지 않고 일반 방문자 몫(Luna) =============== */
+  {
+    const cp = makeCF(W, LedgerMod.Ledger); await cp.ready();
+    NET.gas.length = 0; NET.oai.length = 0;
+    NET.oaiQ.push(textStream('일반 방문자 답'));
+    const p1 = await readSSE(await cp.call('/chat', chatBody('', { tier: 'sol' }))); await cp.settle();
+    check('일반 공개: 코드 없음 → 바로 실제 AI 답(구글 서버에 묻지 않음)', p1.done && p1.done.ok && p1.done.step === 'final' && NET.gas.length === 0, { done: p1.done, gas: NET.gas });
+    check('일반 공개: 일반 방문자는 Luna 만(sol 요청도)', p1.done.tier === 'luna' && NET.oai.length === 1 && /luna/.test(NET.oai[0].body.model), NET.oai[0] && NET.oai[0].body.model);
+    const ps = await (await cp.call('/chat', { action: 'llmStatus', code: '', dev })).json();
+    check('일반 공개: 상태 확인 live·pub 표시', ps.ok && ps.live && ps.pub === 1 && ps.srv === 'wk' && ps.v === 'wk4', ps);
+    let s0 = await cp.led().stat();
+    check('일반 공개: 사용액이 하나의 예산 pub 칸에', s0.who.pub && s0.who.pub.n === 1 && s0.who.pub.won > 0 && s0.self.main > 0, s0.who);
+    cp.led().props.LLM_PUB_DEV_DAY = '1';
+    const pd = await (await cp.call('/chat', chatBody(''))).json(); await cp.settle();
+    const pds = await (await cp.call('/chat', { action: 'llmStatus', code: '', dev })).json();
+    check('일반 공개: 기기당 하루 상한 → dev(구글 서버 llmReserve 그대로)', pd.why === 'dev' && pds.live === false && pds.why === 'dev', { pd, pds });
+    cp.led().props.LLM_PUB_DEV_DAY = '100'; cp.led().props.LLM_BUDGET_KRW = '1';
+    const pc = await (await cp.call('/chat', chatBody('', { dev: 'otherdev12345678' }))).json(); await cp.settle();
+    check('일반 공개: 하나의 월 예산 다 쓰면 pubcap', pc.why === 'pubcap', pc);
+    cp.led().props.LLM_BUDGET_KRW = '500000'; cp.led().props.LLM_PUBLIC = '0';
+    const off = await (await cp.call('/chat', chatBody(''))).json();
+    const offS = await (await cp.call('/chat', { action: 'llmStatus', code: '', dev })).json();
+    check('일반 공개: 구글 서버에서 LLM_PUBLIC=0 으로 끄면 새 서버도 nocode(화면은 구글 서버로)', off.why === 'nocode' && offS.why === 'nocode' && offS.live === false, { off, offS });
+    NET.gasUse = { ok: true, v: 'v123', main: { won: 0, budget: 500000 }, test: { dayCap: 15000 }, who: {}, pub: { on: true, devDay: 77, dayN: 4000 } };
+    await W.syncOnce(cp.env);
+    check('일반 공개: 10분 동기화로 스위치·한도 따라감(v123 aiUsage.pub)', cp.led().props.LLM_PUBLIC === '1' && cp.led().props.LLM_PUB_DEV_DAY === '77' && cp.led().props.LLM_PUB_DAY_N === '4000', cp.led().props);
+    NET.gasUse = null;
+  }
+  {
+    const E = require('./gs-harness')({ now: '2026-12-12T15:00:00+09:00' });
+    E.props.AI_TEST_TOKEN = TEST_TOKEN;
+    const u = E.post({ action: 'aiUsage', code: TEST_TOKEN });
+    check('v123 aiUsage: 일반 공개 스위치·한도(숫자만)를 새 서버에 넘김', u.ok && u.pub && u.pub.on === true && u.pub.devDay === 100 && u.pub.dayN === 5000, u.pub);
   }
 
   /* =============== ④ 예산(구글 서버 규칙 그대로)·동기화 =============== */
@@ -317,9 +352,14 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     check('통로: 예산 거절은 구글 서버로 다시 보내지 않음(중복 과금 방지)', r5.why === 'budget' && gasN === 3);
     await T.post({ action: 'betaJoin' }, {});
     check('통로: 베타 링크·결제 등 나머지 요청은 늘 구글 서버', gasN === 4);
+    { /* wk4: 새 서버가 코드 없는 방문자를 nocode 로 거절(일반 공개 꺼짐·옛 서버) → 구글 서버가 대표 기기(oid) 확인 */
+      const g0 = gasN, Tn = AST.create({ fetch: async () => mkRes(200, 'application/json', '{"ok":false,"why":"nocode","srv":"wk"}'), url: () => 'https://jipyebo-ai.example.workers.dev', ep: () => 'worker', gas: async () => { gasN++; return { ok: true, step: 'final', text: '구글 답' }; }, now: () => t });
+      const rn = await Tn.post({ action: 'llm', oid: 'a'.repeat(32) }, {});
+      check('통로: 새 서버 nocode → 구글 서버로(대표 기기 확인은 구글 서버만)', rn.via === 'gas-fb' && rn.text === '구글 답' && gasN === g0 + 1, rn);
+    }
     const T2 = AST.create({ fetch: Fk, url: () => '', ep: () => 'worker', gas: async () => { gasN++; return { ok: true }; } });
     await T2.post({ action: 'llm' }, {});
-    check('통로: 주소(AI_WORKER_URL)가 비면 구글 서버', gasN === 5);
+    check('통로: 주소(AI_WORKER_URL)가 비면 구글 서버', gasN === 6);
   }
 
   /* =============== ⑦ 실시간 답 숫자 검증 =============== */

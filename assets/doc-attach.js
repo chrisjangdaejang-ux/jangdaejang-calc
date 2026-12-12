@@ -105,7 +105,7 @@ body.dat-lock{overflow:hidden}`;
 
   /* 계약 전 서류 점검(assets/doc-check.js — 대표 12/12 09:45): 신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·중개대상물 확인·설명서 등 */
   async function chkLib(base) {
-    await loadJs(base + 'assets/doc-check.js?v=1', () => !!root.JDJ_DOCCHK);
+    await loadJs(base + 'assets/doc-check.js?v=2', () => !!root.JDJ_DOCCHK);
     const C = root.JDJ_DOCCHK; if (C && !document.getElementById('dckCss')) { const x = document.createElement('style'); x.id = 'dckCss'; x.textContent = C.CSS; document.head.appendChild(x); }
     return C || null;
   }

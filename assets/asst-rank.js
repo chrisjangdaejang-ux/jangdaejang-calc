@@ -17,7 +17,7 @@
   const VOL = /(거래\s*(?:가|량이|량)?\s*(?:가장|제일|젤)?\s*많|많이\s*(?:거래|팔린|사고판)|거래량|인기\s*(?:많|있|높))/;
   const PP = /(평당|평단가|평단|3\.3\s*㎡?\s*당|㎡\s*당|단위\s*면적)/;
   const TARGET = /(아파트|단지|아팟|아파|집|곳|데|대장주|매물)/;
-  const NOTAPT = /(빌라|다세대|연립|오피스텔|상가|건물|토지|땅|단독|다가구|지역|동네|구는|시는|군은)/;
+  const NOTAPT = /(빌라|다세대|연립|오피스텔|상가|건물|빌딩|꼬마|토지|땅|임야|농지|단독|다가구|공장|창고|지식산업|분양권|입주권|지역|동네|구는|시는|군은)/;
   const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   /** 순위 의도 읽기(지역은 regionOf 로 따로). 아니면 null */
@@ -137,10 +137,11 @@
     const o0 = R.off || 0, ex2 = rows.map((d, i) => [`${o0 + i + 1}. ${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt}` + (metric === 'vol' ? '' : ` · 전용 ${d.area}㎡`),
       metric === 'vol' ? `최근 1년 ${d.cnt12}건` : metric === 'pp' ? `전용 3.3㎡당 ${won(d.ppy)} · 약 ${won(d.price)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)` : `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)`]);
     const basis = { hi: '최근 거래 총액 순', pp: '전용면적 3.3㎡당 가격 순', lo: '최근 거래 총액 낮은 순', vol: '최근 1년 거래 건수 순' }[metric];
-    const fl = [R.opt && R.opt.aMin ? `전용 ${R.opt.aMin}~${R.opt.aMax}㎡` : '', R.opt && R.opt.pMax ? `${won(R.opt.pMax)} 이하` : '', R.opt && R.opt.pMin ? `${won(R.opt.pMin)} 이상` : ''].filter(Boolean).join('·');
+    const fl = [R.opt && R.opt.aMin ? `전용 ${Math.round((R.opt.aMin + R.opt.aMax) / 2)}㎡ 안팎(${R.opt.aMin}~${R.opt.aMax}㎡)` : '', R.opt && R.opt.pMax ? `${won(R.opt.pMax)} 이하` : '', R.opt && R.opt.pMin ? `${won(R.opt.pMin)} 이상` : ''].filter(Boolean).join('·');
     return { head: `${where}${fl ? ' ' + fl : ''} ${lab} ${o0 ? `${o0 + 1}~${o0 + rows.length}위` : rows.length + '곳'}`, stack: true, asOf: metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
       ex2, ex: metric === 'vol' ? `${basis}. 단지 안 모든 평형 거래 건수를 합쳤어요. 거래가 많다고 값이 오른다는 뜻은 아니에요.`
-        : `${basis}이에요. 평형마다 실제 거래가 있었던 가장 최근 달의 전용 3.3㎡당 중간값으로 계산했고(공급면적 기준 '평당가'보다 높게 보여요), 최근 6개월 거래가 2건 이상인 평형만, 그 평형의 지난 1년 값에서 크게 튀는 거래는 뺐어요. 지금 매물 가격(호가)은 중개사무소에서 확인해야 해요.` };
+        /* 대표 12/12 실제 화면 시험(대전 카드 '설명이 길어 읽기 어렵다') — 두 문장으로 */
+        : `${basis}이에요. 단지마다 ${metric === 'lo' ? '가장 싼' : '가장 비싼'} 평형 하나의 최근 거래 중간값으로 비교했어요(최근 6개월 2건 이상 · 튀는 거래 제외 · 호가 아닌 실거래 · 전용 3.3㎡당이라 공급면적 평당가보다 높게 보여요).` };
   }
 
   /** 순위 카드 바로 뒤 이어 묻기(대표 12/12 09:56 '3.3㎡당 가장 비싼 순으로'가 기본 답으로 빠짐): '3.3㎡당 순으로'·'총액 순'·'싼 순'·'거래 많은 순'·'84㎡만'·'34평만'·

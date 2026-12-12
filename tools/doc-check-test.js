@@ -67,7 +67,7 @@ check('첨부: 서류 점검 연결(창 메모리 CHK, 닫으면 지움)', /let 
 const atChk = AT.slice(AT.indexOf('async function chkLib'), AT.indexOf('/* ---------- 상태(이 창 메모리에만)'));
 check('첨부 서류 점검 코드: 전송·저장 없음', !/(fetch\(|sendBeacon|localStorage|sessionStorage|jdjStat)/.test(atChk));
 const PG = rd('jeonse/safety/index.html');
-check('전세 안전 점검 화면: 계약 전 서류 안내', /doc-check\.js\?v=1/.test(PG) && /JDJ_DOCCHK\.guideHtml\(\{ upload: !!\(window\.JDJ_SITE && JDJ_SITE\.ATTACH_ENABLED === true\) \}\)/.test(PG));
+check('전세 안전 점검 화면: 계약 전 서류 안내', /doc-check\.js\?v=2/.test(PG) && /JDJ_DOCCHK\.guideHtml\(\{ upload: !!\(window\.JDJ_SITE && JDJ_SITE\.ATTACH_ENABLED === true\) \}\)/.test(PG));
 
 console.log(`계약 전 서류 점검: ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);
