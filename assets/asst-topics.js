@@ -217,7 +217,14 @@
   /* 배우자 말이 나온 문장 안에서는 주어 없는 뒤 절도 배우자 이야기('남편은 작년엔 만 54세였고 지금은 만 55세예요'·'남편은 다음 달에 만 55세가 되는데 지금은 만 54세예요')
      — 본인 말(저는·제가·본인)이 나오면 거기서 멈춤. 문장을 넘어가지는 않음 */
   const RE_NOSP = /(배우자|남편|아내|와이프|집사람|부인|신랑)\S{0,3}\s*(?:는|은|가|이)?\s*(없|안\s*계|사별|이혼|돌아가)/;
-  const RE_SPW = /(배우자|남편|아내|와이프|집사람|부인|신랑)/, RE_SELFW = /(?<![가-힣])(저는|저도|제가|저\s|저,|나는|내가|본인|제\s*나이)/;
+  const RE_SPW = /(배우자|남편|아내|와이프|집사람|부인|신랑)/, RE_SELFW = /(?<![가-힣])(저는|저도|제가|저\s|저,|나는|내가|본인|제\s*나이|제\s*쪽|이\s*쪽(?=\s*(?:은|는|도)))/;   /* '제 쪽은 만 53세'·'이쪽은 만 53세'도 본인 말(engine #248 PR #330 ChatGPT 재현) */
+  /* 나이를 말한 뒤 '아니'로 고치면 고친 뒤 나이('저는 만 52세예요. 아니 제 나이는 만 53세예요' — 앞 52세가 남던 것, engine #248 PR #330) */
+  function ageFix(t) {
+    t = String(t || ''); const re = /(?:^|[\s.,，…!?])(?:아니|아니요|아니다|아니고|아 참|정정(?:할게요|하면)?)(?=[\s,，.…]|$)/g; let m, cut = -1;
+    while ((m = re.exec(t))) cut = m.index + m[0].length;
+    if (cut < 0) return t; const a = t.slice(0, cut), b = t.slice(cut);
+    return ageOf(a) != null && ageOf(b) != null ? t.slice(0, cut).replace(/(?:만\s*)?\d{2,3}\s*(?:세|살)/g, ' ') + b : t;
+  }
   function spouseAge(t) {
     t = String(t || ''); if (!RE_SPW.test(t)) return null;
     const SPL = /(?:는데|은데|인데|지만|그런데|하지만|고\s+|고요[,，]?\s*|[,，;]\s*|(?<=(?:예요|이에요|에요|입니다|이야|돼요|되요|됩니다|됐어요))\s+)/;
@@ -242,7 +249,7 @@
     const nows = all.filter(x => !x.fut && !x.past), futs = all.filter(x => x.fut);
     const pick = nows.length ? nows[nows.length - 1] : futs.length ? futs[0] : all[all.length - 1];
     let rest = t; all.forEach(x => { rest = rest.replace(x.cut, ' '); });
-    return { sp: pick.sp, fut: pick.fut ? 1 : 0, rest };
+    return { sp: pick.sp, fut: pick.fut ? 1 : 0, rest: ageFix(rest) };
   }
 
   /* ---------- 조건 읽기(앞 조건과 합침) ---------- */
@@ -283,7 +290,7 @@
     if (RE_NONOTICE.test(t)) s.nonotice = 1;
     { const z = zoneState(t); if (z) { s.zoneOff = +(z === 'off'); s.zoneKeep = +(z === 'keep'); s.zonePend = +(z === 'pend'); } }
     if (/재건축/.test(t) && (!/재개발/.test(t) || /재개발.{0,6}(아니|아닌|말고)/.test(t))) s.rebuild = 1; else if (/재개발/.test(t) && /재건축.{0,6}(아니|아닌|말고)/.test(t)) s.rebuild = 0;
-    { const SP = spouseAge(t), fa = futAgeOnly(SP ? SP.rest : t), ag = fa ? null : ageOf(nowText(ageText(SP ? SP.rest : t)));
+    { const SP = spouseAge(t), fa = futAgeOnly(SP ? SP.rest : t), ag = fa ? null : ageOf(nowText(ageText(SP ? SP.rest : ageFix(t))));
       if (SP && SP.fut) { if (!s.sp) s.spFut = SP.sp; } else if (SP) { s.sp = SP.sp; delete s.spFut; }
       if (fa) { if (!s.age) s.ageFut = fa; /* 앞에서 지금 나이를 이미 말했으면 그대로 */ } else if (ag) { s.age = ag; delete s.ageFut; } }
     if (RE_JEONSE.test(tn)) { s.toJeonse = 1; if (tn !== t && !RE_STAY.test(tn)) s.stay = 0; }

@@ -696,6 +696,14 @@
       const spouse = /^(?:배우자|아내|남편|부인|와이프|신랑)\s*(?:의|은|는)?\s*(?:(?:연\s*)?(?:소득|연봉)(?:은|는|이|가)?\s*)?/;
       const rest = t.trim().replace(spouse, '');
       const amount = moneys(rest);
+      if (last.a.pairDone && rest !== t.trim() && M.debt != null && +M.debt >= 0 &&
+          amount.length === 1 && /원리금|상환액/.test(rest) && /1\s*년|연간|한\s*해/.test(rest) && !/월별|매월|한\s*달|월\s*(?:원리금|상환액)|전세/.test(rest)) {
+        const pairDone = Object.assign({}, last.a.pairDone, { spouseAnnual: +M.debt });
+        const debt = pairDone.ownDebt + (last.a.ownIncomeConfirmed ? 0 : pairDone.spouseAnnual);
+        const a = Object.assign({}, last.a, { pairDone, debt });
+        return { st: { id: 'rent_to_buy', a, from: { debt: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
+          fix: `배우자 대출의 1년 원리금을 ${won(pairDone.spouseAnnual)}으로 고쳤어요.` };
+      }
       /* '배우자는 4천만 원 대출이 있어요' — 소득·집값이 아니라 배우자 기존 대출(합산 심사 때 함께 봄). 대출 한도 상담·4천만 원 집으로 빠지던 것(engine #174 PR #292 남은 실패) */
       if (rest !== t.trim() && amount.length === 1 && /(대출|빚|융자)/.test(rest) && !/전세\s*(자금)?\s*대출/.test(rest) && !/(원리금|상환|갚|이자)/.test(rest)) {
         const a = Object.assign({}, last.a, { spouseDbal: amount[0].v, spouseAnnual: null });
