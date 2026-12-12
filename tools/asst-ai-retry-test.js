@@ -27,6 +27,7 @@ srv.listen(0, async () => {
     const act = b.action || (/action=(\w+)/.exec(req.url()) || [])[1] || '';
     posts.push(act);
     let out = { ok: true, v: 'v124' };
+    if (act === 'llmStatus') await new Promise(r => setTimeout(r, 3000));   // 실제처럼 늦은 상태 확인 — 그래도 접수 표시는 곧바로
     if (act === 'llmStatus') out = { ok: true, live: true, pub: 1, why: '', left: 99, models: { luna: 'gpt-6-luna', sol: 'gpt-6.2-sol' }, tools: [] };
     if (act === 'llm') { llmN++; out = mode === 'fail' ? { ok: false, why: 'fail' } : mode === 'budget' ? { ok: false, why: 'pubcap' } : { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 1, pct: 11, round: 1, step: 'final', text: AI_TEXT }; }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(out) });
@@ -41,14 +42,18 @@ srv.listen(0, async () => {
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e.message).slice(0, 160)));
   await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load' });
   await pg.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 });
-  await pg.waitForTimeout(1500);
-  const settle = async (n0, re) => { if (re) { for (let i = 0; i < 80; i++) { await pg.waitForTimeout(250); const tx = await pg.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText).join(' '), n0); if (re.test(tx)) break; } await pg.waitForTimeout(600); return; } for (let i = 0; i < 60; i++) { await pg.waitForTimeout(250); const st = await pg.evaluate(() => ({ n: document.querySelectorAll('#chat .gb.bot').length, typing: !!document.querySelector('#chat .typing, #chat [data-typing]') })); if (st.n > n0 && !st.typing && i > 6) break; } await pg.waitForTimeout(400); };
+  await pg.waitForTimeout(300);
+  const settle = async (n0, re) => { if (re) { for (let i = 0; i < 80; i++) { await pg.waitForTimeout(250); const tx = await pg.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText).join(' '), n0); if (re.test(tx)) break; } await pg.waitForTimeout(600); return; } for (let i = 0; i < 60; i++) { await pg.waitForTimeout(250); const st = await pg.evaluate(() => ({ n: document.querySelectorAll('#chat .gb.bot').length, typing: !!document.querySelector('#chat .atyp, #chat .typing, #chat [data-typing]') })); if (st.n > n0 && !st.typing && i > 6) break; } await pg.waitForTimeout(400); };
   const botsFrom = n0 => pg.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText.replace(/\s+/g, ' ')).join(' / '), n0);
   const nBots = () => pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length);
 
   /* ① 장애: 규칙 답 없이 상태 안내 + [다시 시도] */
   let n0 = await nBots(), l0 = llmN;
-  const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill('전세 계약 전에 뭘 확인해야 해?'); await inp.press('Enter');
+  const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill('전세 계약 전에 뭘 확인해야 해?');
+  const ackP = pg.evaluate(() => new Promise(res => { const t0 = performance.now(), chk = () => { const me = Array.from(document.querySelectorAll('#chat .gb.me')).pop(); if (me && /전세 계약 전에/.test(me.innerText) && document.querySelector('#chat .atyp')) return res(Math.round(performance.now() - t0)); if (performance.now() - t0 > 8000) return res(-1); requestAnimationFrame(chk); }; requestAnimationFrame(chk); }));
+  await inp.press('Enter');
+  const ack = await ackP;
+  check('접수 표시: 열자마자(상태 확인 3초 걸림) 물어도 보낸 말 + 답 준비 표시가 0.3초 안에', ack >= 0 && ack <= 300, ack);
   await settle(n0, /다시 시도|바로 계산하지|먼저 안내/);
   let txt = await botsFrom(n0);
   const btn = await pg.$('#chat button[data-qv^="^ai:"]');

@@ -1056,17 +1056,21 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const dayKo = iso => { const d = new Date(iso + 'T00:00:00Z'); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일`; };
     /* 단추(quick)는 마지막 말에만 — 뒤에 붙는 맞춤 소식 제안(offer)·챙겨 줘(care) 카드는 건너뛰고 그 앞 말까지(청약 가점 결과의 '넣을 만한 청약 보기' 단추가 제안 카드에 가려 사라지던 것) */
     const qLast = () => { let k = LOG.length - 1; while (k > 0 && LOG[k] && (LOG[k].offer || LOG[k].care)) k--; return k; };
+    let BUSY = 0;   // 답을 만드는 중(접수 표시용)
     function paint(noScroll) {
       let lastDay = '';
       const one = (m, i) => { const h = o.render ? o.render(m, i, LOG) : null; if (h != null) return h; return m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
         : m.join ? (root.JDJ_JOIN ? root.JDJ_JOIN.html(m.join, BASE) : '')   /* 가치 순간 가입 한 줄(assets/join-nudge.js) — 회원·닫음·로그인 꺼짐이면 빈칸 */
         : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links, DD.D)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
         : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}${m.why ? `<small class="gwhy">${esc(m.why)}</small>` : ''}</div>${m.pz ? `<div class="gqk"><button type="button" data-qv="^rs:${esc(m.id || '')}">이어서 하기</button></div>` : ''}${m.quick && i === qLast() ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
+      /* 접수 표시(58 문서 1순위 목표 0.3초 — 12/12 측정 p95 3초): 보낸 말 바로 뒤에 답 준비 표시를 화면이 곧바로 그림.
+         그 사이 상태 확인(liveReady)·스크립트 읽기·자료 받기를 기다려도 사용자는 '받았다'를 먼저 봄. LOG 에는 넣지 않음(저장·문맥 영향 없음) */
+      const lastM = LOG[LOG.length - 1], ack = BUSY > 0 && lastM && lastM.who === 'me' ? one({ who: 'bot', t: '…', typing: 1, stage: 'ack', id: 'ack' }, LOG.length, LOG) : '';
       log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => {
         let h = one(m, i);
         if (o.days && m && !m.typing) { const d = dayOf(m.at); if (d !== lastDay) { h = `<div class="gday" role="separator"><span>${esc(dayKo(d))}</span></div>` + h; lastDay = d; } }
         return m && m.id && h ? h.replace(/^((?:<div class="gday"[^>]*>.*?<\/div>)?<(div|section|p))/, `$1 data-mid="${esc(m.id)}"`) : h;
-      }).join('');
+      }).join('') + (ack || '');
       fbWire(log);
       const last = log.lastElementChild;
       /* o.scroll(마지막 줄, 몇 번째 그리기): 부르는 쪽이 어디를 보여 줄지 정함(내 비서 — 새 아침 소식이면 첫인사를 맨 위로, 대표 12/7 09:10) */
@@ -1280,7 +1284,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       LOG.splice(ix + 1, 0, ...out.map((t, k) => ({ who: 'bot', t, id: uid() + k, at: Date.now(), lead: 1 })));   // 한 말풍선에 한 가지(흐름 · 겹치는 기사)
       save(); paint();
     }
-    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; await send1(t, qv, ql); if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } }
+    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; BUSY++; try { await send1(t, qv, ql); } finally { BUSY = Math.max(0, BUSY - 1); if (!BUSY) { const lm = LOG[LOG.length - 1]; if (lm && lm.who === 'me') paint(true); } } if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } }
       /* 우리 서버 하루 합계(assets/stat.js count — 숫자만): 글로 물은 질문 1 + 답이 실제 AI(hy.kind ai)였는지 집예보 자체 계산이었는지 */
       try { const SC = root.jdjStat && root.jdjStat.count; if (SC && String(t || '').trim() && qv === undefined) { const nw = LOG.slice(n0).filter(m => m && m.who === 'bot'); SC('q'); if (nw.some(m => m.hy && m.hy.kind === 'ai')) SC('ai'); else if (nw.length) SC('rule'); } } catch (e) {} };
     let VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null, KPEND = null;   // KPEND: 상가·건물 거래에서 지역을 되물었을 때(assets/asst-kind.js) · MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
@@ -1304,11 +1308,11 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (btn) { text = String(qv).slice(1); qv = undefined; }
       if (qv !== undefined && /^\^ai:/.test(String(qv))) { text = String(qv).slice(4); qv = undefined; stat('guide_ai_retry', {}); }   // [다시 시도](AI 장애 안내) — 같은 질문을 실제 AI 먼저 경로로 다시
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
+      /* 보낸 말·접수 표시를 자료 읽기(warm — 첫 질문은 길잡이 자료·지역 목록을 받느라 1~3초)보다 먼저 그림(58 문서 접수 0.3초) */
+      const prev = LOG.slice(), meM = { who: 'me', t: qlabel || t }; LOG.push(meM); paint();
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
       if (t && /(재개발|재건축|정비구역|구역|번지일원|입주권)/.test(t)) { const RZ = await getJ('rxz', DATA + 'redev/zones.json').catch(() => null); if (RZ && RZ.z) ctx.zones = RZ.z; }   // 아는 구역이면 단계를 되묻지 않게(engine #176)
-      const prev = LOG.slice();
       if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
-      LOG.push({ who: 'me', t: qlabel || t }); paint();
       /* 이번 방문 질문 수(광고 영업용 익명 통계 — 1·3·5·10번째에 숫자만, 문장은 보내지 않음) */
       if (t && !btn && qv === undefined) { try { const qn = (+sessionStorage.getItem('jdj_ask_n') || 0) + 1; sessionStorage.setItem('jdj_ask_n', String(qn)); if ([1, 3, 5, 10].indexOf(qn) >= 0 && root.jdjStat) root.jdjStat('ask_n', { n: qn }); } catch (e) {} }
       /* 되물은 단지·지역(VPEND 등)도 2시간이 지나거나 날짜가 바뀌면 버려요 */
