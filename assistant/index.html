@@ -716,7 +716,7 @@ html body.gchat-on .jtab{display:flex!important}
     var aiWarm = function () { if (AST && AST.wkOn({ action: 'llm' })) return; /* 새 AI 상담 서버는 잠들지 않아 깨울 필요 없음 */ if (!AI_WARM || (!HYLIVE && !HYPUB && !HYBETA) || Date.now() - SRV_AT < AI_WARM_GAP) return; var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || ''; if (!/^https:\/\/script\.google\.com\//.test(api)) return; SRV_AT = Date.now(); try { fetch(api + '?action=ping', { cache: 'no-store' }).catch(function () {}); } catch (e) {} };
     document.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'gcIn') aiWarm(); });
     document.addEventListener('input', function (e) { if (e.target && e.target.id === 'gcIn') aiWarm(); });
-    HYGW = LLMG.create({ on: true, provider: HYLIVE || HYPUB || HYBETA ? 'server' : 'mock', key: '', approved: false, pub: HYPUB || OWNER_NOCODE,
+    HYGW = LLMG.create({ on: true, provider: HYLIVE || HYPUB || HYBETA ? 'server' : 'mock', key: '', approved: false, pub: HYPUB || OWNER_NOCODE || (HYLIVE && CFG.LLM_PUBLIC === true && !st.get(LLM_KEY)),   /* 일반 공개 뒤에는 시험 코드 없는 미리 보기 기기(대표 휴대폰 — 알림을 안 켰어도)도 일반 방문자처럼 실제 AI(12/12 09:56 대표 휴대폰 기본 답) */
       mockFallback: true, post: llmPost, code: HYLIVE ? st.get(LLM_KEY) || '' : HYBETA ? betaTok() : '', dev: llmDev });
     /* 규칙 상담 모듈 도구(assets/asst-rule-tools.js — 대표 12/10 10:41 ①): 실제 AI 가 시세·청약 공고·계산기·뉴스 등을 규칙 경로와 같은 자료·계산으로 부름(guide.js toolEnv, 처음 쓸 때 한 번 만듦) */
     HYE.rules = function () { return G && G.toolEnv ? G.toolEnv() : null; };

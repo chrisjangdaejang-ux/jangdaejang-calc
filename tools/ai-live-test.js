@@ -159,6 +159,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('화면: referrer 보내지 않음·noindex', /<meta name="referrer" content="no-referrer">/.test(ah) && /noindex/.test(ah));
   check('화면: ?beta= 읽으면 기기에 기억하고 주소에서 바로 지움', /searchParams\.delete\('beta'\)/.test(ah) && /history\.replaceState/.test(ah) && /st\.set\('jdj_beta_tok'/.test(ah));
   check('화면(12/12 대표 — AI 동의 팝업 없음): 일반 공개·베타 기기 llm 은 동의 칸 없이 실제 AI, 미리 보기 기기만 기존 확인', /CONS && !HYPUB && !HYBETA && !\(CONS\.aiAllowed\(LSO, CFG\.CONSENT_UI === true, HYLIVE\)\)/.test(ah) && /\(HYPUB \|\| !\(CONS && !CONS\.aiAllowed/.test(ah));
+  check('화면: 일반 공개 뒤 시험 코드 없는 미리 보기 기기(대표 휴대폰)도 실제 AI(pub)', /pub: HYPUB \|\| OWNER_NOCODE \|\| \(HYLIVE && CFG\.LLM_PUBLIC === true && !st\.get\(LLM_KEY\)\)/.test(ah));
   check('화면: 입력창 아래 외부 AI 고지 한 줄(개인정보처리방침 링크)·운영자 도구는 ?ops=1 운영자 보기에서만', /AI 답변을 제공하며 필요한 정보는 외부 AI에서 처리될 수 있어요\./.test(ah) && /privacy\/#asstai/.test(ah) && /\$\('llmBox'\)\.hidden = !OPS;/.test(ah) && /if \(OPS\) document\.getElementById\('pv'\)/.test(ah) && /\$\('csBox'\) && OPS\)/.test(ah));
   check('화면: 베타 링크 확인(betaJoin) → 동의 화면(betaGate) → 상태 확인', /action: 'betaJoin'/.test(ah) && /CONS\.betaGate\(/.test(ah) && /id="betaGate" hidden/.test(ah));
   check('화면: 옛 링크(gone)면 기억 지움', /r\.why === 'gone'\) st\.set\('jdj_beta_tok', null\)/.test(ah));
