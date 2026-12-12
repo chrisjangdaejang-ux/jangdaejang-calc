@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v122 변경 요약 한 줄(대표 12/12 10:42 이후 '실제 AI 가 지역 순위를 확인하지 못했어요'): 내 비서 실제 AI 도구 region_rank(지역 안 아파트 순위 — 화면 순위 카드와 같은 공개 실거래·같은 규칙) + 지시문 규칙 35. 비용·모델·개인정보 변화 없음. 되돌리기: v121.
  * v121 변경 요약 한 줄(대표 2026-12-12 08:14~08:25 '모든 사용자 외부 AI·복잡한 체크 없애기' · 09:37 '5만원 상한 없애', 처리방침 calc #62 12/12 시행): 일반 방문자 실제 AI 기본 켜짐(스크립트 속성 LLM_PUBLIC='0' 일 때만 끔 — 장애·비상 스위치) · 일반·지인 베타 따로 상한 없음 — 대표·시험·일반·베타 모두 하나의 월 예산 LLM_BUDGET_KRW(기본 50만 원) 안, 70·80·90% 대표 알림·100% 멈춤. 되돌리기: 속성 LLM_PUBLIC=0 또는 v117.
  * v120 변경 요약 한 줄(대표 2026-12-12 07:29 승인 아이디어 ② 보유세 달력): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글)에 '공동주택 공시가격 발표(매년 4월 말 무렵)' 일정 추가(자가 등록한 집만, 부동산 공시가격 알리미·이의신청 약 한 달 안내). 비용·도구 수·권한 변화 없음. 되돌리기: v119.
  * v119 변경 요약 한 줄(대표 2026-12-12 09:32 '우리 서버에 하루 합계만'): 새 action=useStat(화면이 센 하루 합계 — 이용 기기·방문·질문·실제 AI/자체 답·기능·가입 권유 자리별 보임/누름/가입, 열쇠 목록 밖·질문 글·금액·주소·기기 번호 받지 않음, 스크립트 속성 35일 보관) · opsStat.use(일일 보고 주간 요약·7일 추세·회원 수). 비용·AI 도구 변화 없음. 되돌리기: v117.
@@ -14574,7 +14575,7 @@ const LLM_FX0 = 1450, LLM_BUDGET0 = 500000, LLM_DAY0 = 500000,   // v104 대표 
 const LLM_MAX_OUT = { luna: 900, sol: 1400 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
 const LLM_MAX_BODY = 90000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
 const LLM_TOOL_NAMES = ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats',
-  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
+  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
 const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
@@ -14623,7 +14624,8 @@ const LLM_SYS = [
   '31. 이미 들은 조건을 "~는 기억하고 있어요"처럼 답마다 따로 되풀이하지 않는다 — 계산·설명에 쓰기만 한다(사용자가 "기억해?"·"왜 또 물어"라고 할 때만 짧게 정리).',   // v111
   '32. 도구 결과의 지역 단위(시·구 전체 합계인지 동 하나인지)·기간·건수를 그대로 말한다. 구 전체 집계를 동 하나의 숫자처럼 쓰지 않고, 도구 결과에 없는 개별 거래 예시·날짜·금액을 만들지 않는다.',   // v111
   '33. 대출 갈아타기(대환) 점검은 news_rates 에 사용자가 말한 지금 금리·남은 대출금·남은 기간만 담아 부르고, 결과의 한 달 차이·공시 기준일을 그대로 말한다. 은행·상품 이름을 말하거나 권하지 않고("갈아타세요" 금지), 중도상환수수료·인지세 같은 비용을 빼야 실제로 남는 돈이라고 덧붙인다. 지금 금리를 모르면 되묻는다.',   // v114 아이디어 ③
-  '34. 답이 처음 듣기 어려운 핵심 낱말(전세가율·채권최고액·대항력·확정일자·중도상환수수료·DSR·LTV·코픽스·공시가격·과세기준일·계약갱신요구권·용도지역 등)에 기대고 있으면, 답 맨 끝에 "알아 두면 좋은 개념 — 낱말: 쉬운 한 문장"을 한 줄만 붙인다. 이 대화에서 이미 풀어 준 낱말, 인사·짧은 확인 답에는 붙이지 않는다. 권유·예측을 넣지 않고 600자 안에 포함한다.'   // v114 아이디어 ⑦
+  '34. 답이 처음 듣기 어려운 핵심 낱말(전세가율·채권최고액·대항력·확정일자·중도상환수수료·DSR·LTV·코픽스·공시가격·과세기준일·계약갱신요구권·용도지역 등)에 기대고 있으면, 답 맨 끝에 "알아 두면 좋은 개념 — 낱말: 쉬운 한 문장"을 한 줄만 붙인다. 이 대화에서 이미 풀어 준 낱말, 인사·짧은 확인 답에는 붙이지 않는다. 권유·예측을 넣지 않고 600자 안에 포함한다.',   // v114 아이디어 ⑦
+  '35. 지역 안 아파트 순위("대구에서 가장 비싼 아파트"·"3.3㎡당 비싼 순"·"거래 많은 단지"·"84㎡만"·"10억 이하만")는 region_rank 로 확인하고 결과 rows 의 단지·값·기준 기간·기준(총액 순인지 전용 3.3㎡당 순인지)을 그대로 말한다. 앞 대화에서 순위를 보여 줬으면 바꾼 조건만 더해 다시 부른다. "순위를 확인하지 못했어요"로 미루지 않는다.',   // v122
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -14933,7 +14935,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v121';
+const SERVER_VERSION = 'v122';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
