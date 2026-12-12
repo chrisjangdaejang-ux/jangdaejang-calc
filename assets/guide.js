@@ -1278,7 +1278,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       LOG.splice(ix + 1, 0, ...out.map((t, k) => ({ who: 'bot', t, id: uid() + k, at: Date.now(), lead: 1 })));   // 한 말풍선에 한 가지(흐름 · 겹치는 기사)
       save(); paint();
     }
-    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; await send1(t, qv, ql); if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } } };
+    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; await send1(t, qv, ql); if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } }
+      /* 우리 서버 하루 합계(assets/stat.js count — 숫자만): 글로 물은 질문 1 + 답이 실제 AI(hy.kind ai)였는지 집예보 자체 계산이었는지 */
+      try { const SC = root.jdjStat && root.jdjStat.count; if (SC && String(t || '').trim() && qv === undefined) { const nw = LOG.slice(n0).filter(m => m && m.who === 'bot'); SC('q'); if (nw.some(m => m.hy && m.hy.kind === 'ai')) SC('ai'); else if (nw.length) SC('rule'); } } catch (e) {} };
     let VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null, KPEND = null;   // KPEND: 상가·건물 거래에서 지역을 되물었을 때(assets/asst-kind.js) · MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
    // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */

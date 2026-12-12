@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v117 변경 요약 한 줄(대표 2026-12-12 09:32 '우리 서버에 하루 합계만'): 새 action=useStat(화면이 센 하루 합계 — 이용 기기·방문·질문·실제 AI/자체 답·기능·가입 권유 자리별 보임/누름/가입, 열쇠 목록 밖·질문 글·금액·주소·기기 번호 받지 않음, 스크립트 속성 35일 보관) · opsStat.use(일일 보고 주간 요약·7일 추세·회원 수). 비용·AI 도구 변화 없음. 되돌리기: v115.
  * v115 변경 요약 한 줄(#316 브이월드 접속 원인 확인): landProbe 에 fresh=1(10분에 한 번, 캐시 무시)·실패 이유 문구(키·주소 가림)·vwDiag(키 유무·브이월드 첫 화면·주소 API·다른 국내 공공 서버 비교 → network/key/ok), 브이월드 오류 JSON(INCORRECT_KEY 등)을 실패로 읽음. 배포 확인(gas-deploy)이 fresh=1 로 물음. 새 유료 API·키 없음. 되돌리기: v114.
  * v114 변경 요약 한 줄(대표 2026-12-12 07:29 승인 아이디어 ③·⑦): 내 비서 지시문 LLM_SYS 규칙 33(대출 갈아타기 점검 — news_rates 로 지금 금리 vs 은행 공시 한 달 차이, 은행·상품 이름·권유 금지, 수수료 비용 문장) · 34(답이 어려운 핵심 낱말에 기대면 끝에 '알아 두면 좋은 개념' 한 줄, 같은 대화에서 한 번만). 비용·도구 수·권한 변화 없음. 되돌리기: v113.
  * v113 변경 요약 한 줄(대표 12/12 07:02 '답은 우리 저장 자료로' · #316 건물 시가표준액): 필지 조회(landAddr·parcel_info)가 공시지가·개별주택가격·토지특성을 집예보가 모아 둔 timing data/parcel 저장본에서 먼저 읽고 없을 때만 브이월드, 건축HUB 건축물대장 표제부(큰 건물 한 동 — 주용도·구조·연면적·사용승인 연도)와 행안부 기준 건물 시가표준액 추정(상가·사무실·공장, 가감산율 제외), 바깥 자료가 모두 안 되면 source_down 으로 공식 조회 안내. 새 유료 API·새 키·도구 수 변화 없음. 되돌리기: v112.
@@ -925,7 +926,8 @@ function doPost(e) {
   if (DV_ACTIONS[b.action]) return out(dvDispatch(b));
   if (PUSH_ACTIONS[b.action]) return out(pushDispatch(b));       // v85 내 비서 알림(웹 푸시) 신청
   if (LLM_ACTIONS[b.action]) return out(llmDispatch(b));         // v86 내 비서 실제 AI(OpenAI) — 시험 코드 기기만(v98 LLM_PUBLIC=1 이면 일반 방문자도 한도 안에서)
-  if (b.action === 'asstFb') { try { return out(asstFb(b)); } catch (x) { return out({ ok: false, err: 'server' }); } }   // v98 내 비서 답 피드백(익명)
+  if (b.action === 'asstFb') { try { return out(asstFb(b)); } catch (x) { return out({ ok: false, err: 'server' }); } }
+  if (b.action === 'useStat') { try { return out(useStat(b)); } catch (x) { return out({ ok: false, err: 'server' }); } }   // 광고 영업용 하루 합계(대표 12/12 09:32 — 식별자 없음)   // v98 내 비서 답 피드백(익명)
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -14847,7 +14849,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v115';
+const SERVER_VERSION = 'v117';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -15159,13 +15161,64 @@ function opsStat() {
   return { ok: true, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'),
     push: { sent: pushSentMap(P), log: parseJ(P.getProperty('PUSH_LOG'), null) || [], watch: parseJ(P.getProperty('PUSH_WATCH'), null) || {} },
     runWatch: parseJ(P.getProperty('RUN_WATCH'), null) || {},
-    asstFb: (function () { try { return asstFbStat(new Date()); } catch (e) { return null; } })(),   // v98 내 비서 답 피드백(어제·오늘, 일일 보고 한 줄 line)
+    asstFb: (function () { try { return asstFbStat(new Date()); } catch (e) { return null; } })(),
+    use: (function () { try { return useWeek(new Date()); } catch (e) { return null; } })(),   // 주간 이용 지표(DAU·방문·질문·AI/규칙 답·기능·가입 권유 자리별 전환·회원 수, 7일 추세)   // v98 내 비서 답 피드백(어제·오늘, 일일 보고 한 줄 line)
     llmEval: parseJ(P.getProperty('LLM_EVAL'), null) || [],   // v100 실제 AI 표본 시험 결과(숫자만, 최근 5번)
     llm: { open: LLM_OPEN, pub: llmPublic(P), pubShare: LLM_PUB_SHARE, key: !!A.key, code: A.code.length >= 6, won: Math.round(u.won), budget: A.budget, n: u.n, fail: u.fail, stop: u.stop, tier: { luna: { n: u.tier.luna.n, won: Math.round(u.tier.luna.won) }, sol: { n: u.tier.sol.n, won: Math.round(u.tier.sol.won) } },
       today: u.d === ymd(new Date()) ? { n: u.day.n, won: Math.round(u.day.won), sol: u.day.sol, fail: u.day.fail, stop: u.day.stop } : { n: 0, won: 0 }, days: u.days.slice(-14),
       who: aiWhoRound(u.who), todayWho: u.d === ymd(new Date()) ? aiWhoRound(u.day.who) : {}, mon: { m: u.mon.m, won: Math.round(u.mon.won || 0), who: aiWhoRound(u.mon.who) }, mainWon: Math.round(u.won - aiWhoWon(u.who, 'beta')), testDay: A.testDay, testToken: A.tt.length >= 24 },   // v101
     beta: betaStat(A, u),                                                                // v101 지인 베타(기기 수·오늘·이번 달·비상 상한)
     alerts: (parseJ(P.getProperty('OPS_ALERT_Q'), null) || []).slice(-10).map(x => ({ at: x.at, st: x.st, t: x.t })) };
+}
+
+/* ===================== 광고 영업용 하루 이용 합계(대표 2026-12-12 08:28·09:32 '우리 서버에 하루 합계만, 개인 식별자 없이') =====================
+   화면 assets/stat.js 가 이 기기에서 센 숫자만 모아 보냄 → POST action=useStat { d:'YYYY-MM-DD', c:{ 열쇠: 횟수 } }
+   열쇠(이 목록 밖은 버림): dau(이 기기 오늘 첫 방문 1 — 기기가 하루 한 번만 1을 보냄, 기기 번호·해시를 받지 않음) · ses(방문 시작) · q(질문) · ai(실제 AI 답) · rule(집예보 자체 계산 답)
+     · f:기능(영문 코드) · j:자리:보임/누름/닫기/완료(가입 권유) — 질문 글·금액·주소·IP·기기 번호는 받지도 저장하지도 않음
+   저장: 스크립트 속성 USE_YYYYMMDD(그날 합계 JSON) 35일 보관 뒤 지움. 제한: 한 요청 열쇠 60개·값 1~500, 1분 1,200건(넘으면 버림, 응답은 ok). */
+const USE_KEY_RE = /^(dau|ses|q|ai|rule|f:[a-z][a-z0-9_]{1,30}|j:(jeonse_alert|home|tax_cal|value_alert|chat_save|fav|compare):(view|click|close|done))$/;
+const USE_KEEP_DAYS = 35, USE_MIN = 1200, USE_MAX_KEYS = 300;
+function useStat(b) {
+  const now = new Date(), today = ymd(now), yday = ymd(new Date(now.getTime() - 864e5));
+  const d = String(b && b.d || ''); if (d !== today && d !== yday) return { ok: true, n: 0 };
+  const c = b && b.c && typeof b.c === 'object' ? b.c : {}, add = {};
+  Object.keys(c).slice(0, 60).forEach(k => { const v = Math.round(Number(c[k])); if (USE_KEY_RE.test(k) && v >= 1 && v <= 500) add[k] = k === 'dau' ? 1 : v; });
+  if (!Object.keys(add).length) return { ok: true, n: 0 };
+  const C = CacheService.getScriptCache(), mk = 'USE_MIN_' + Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMddHHmm'), m = Number(C.get(mk) || 0);
+  if (m >= USE_MIN) return { ok: true, n: 0 };
+  C.put(mk, String(m + 1), 120);
+  const L = LockService.getScriptLock(); if (!L.tryLock(5000)) return { ok: true, n: 0 };
+  try {
+    const P = PropertiesService.getScriptProperties(), key = 'USE_' + d.replace(/-/g, '');
+    const cur = parseJ(P.getProperty(key), null) || {};
+    Object.keys(add).forEach(k => { if (cur[k] != null || Object.keys(cur).length < USE_MAX_KEYS) cur[k] = (Number(cur[k]) || 0) + add[k]; });
+    P.setProperty(key, JSON.stringify(cur));
+    if (Number(C.get('USE_PRUNE') || 0) !== 1) { useStatPrune(P, now); C.put('USE_PRUNE', '1', 21600); }
+  } finally { L.releaseLock(); }
+  return { ok: true, n: Object.keys(add).length };
+}
+function useStatPrune(P, now) {
+  const lim = Utilities.formatDate(new Date(now.getTime() - USE_KEEP_DAYS * 864e5), 'Asia/Seoul', 'yyyyMMdd');
+  Object.keys(P.getProperties ? P.getProperties() : {}).forEach(k => { if (/^USE_\d{8}$/.test(k) && k.slice(4) < lim) P.deleteProperty(k); });
+}
+/** 주간 요약(일일 보고) — 최근 7일(어제까지) 하루 숫자 + 합계·평균 + 가입 권유 자리별 전환 + 회원 수 */
+function useWeek(now) {
+  const P = PropertiesService.getScriptProperties(), days = [];
+  for (let i = 7; i >= 1; i--) { const d = ymd(new Date(now.getTime() - i * 864e5)), x = parseJ(P.getProperty('USE_' + d.replace(/-/g, '')), null) || {};
+    days.push({ d, dau: x.dau || 0, ses: x.ses || 0, q: x.q || 0, ai: x.ai || 0, rule: x.rule || 0, raw: x }); }
+  const sum = k => days.reduce((a, x) => a + (x[k] || 0), 0), f = {}, j = {};
+  days.forEach(x => Object.keys(x.raw).forEach(k => {
+    if (k.indexOf('f:') === 0) f[k.slice(2)] = (f[k.slice(2)] || 0) + x.raw[k];
+    else if (k.indexOf('j:') === 0) { const p = k.split(':'); j[p[1]] = j[p[1]] || { view: 0, click: 0, close: 0, done: 0 }; j[p[1]][p[2]] += x.raw[k]; }
+  }));
+  let members = null; try { const sh = book().getSheetByName(SH_U); members = sh ? Math.max(0, sh.getLastRow() - 1) : 0; } catch (e) { members = null; }
+  const dauAvg = Math.round(sum('dau') / 7), ses = sum('ses'), q = sum('q'), ans = sum('ai') + sum('rule');
+  const topF = Object.keys(f).sort((a, b) => f[b] - f[a]).slice(0, 5).map(k => ({ k, n: f[k] }));
+  const jl = Object.keys(j).map(k => `${k} ${j[k].view}→${j[k].click}→${j[k].done}`).join(' · ');
+  const line = `최근 7일 하루 평균 이용 기기 ${dauAvg} · 방문 ${ses} · 질문 ${q}(방문당 ${ses ? Math.round(q / ses * 10) / 10 : 0}) · 실제 AI 답 비율 ${ans ? Math.round(sum('ai') / ans * 100) : 0}% · 회원 ${members == null ? '-' : members}명`
+    + `${topF.length ? ` · 많이 쓴 기능 ${topF.map(x => `${x.k} ${x.n}`).join(', ')}` : ''}${jl ? ` · 가입 권유(보임→누름→가입) ${jl}` : ''}`;
+  return { days: days.map(x => ({ d: x.d, dau: x.dau, ses: x.ses, q: x.q, ai: x.ai, rule: x.rule })), week: { dauAvg, ses, q, ai: sum('ai'), rule: sum('rule') }, topF, join: j, members, line,
+    trend: days.map(x => x.dau).join(' / ') };
 }
 
 /* ===================== v98 내 비서 답 피드백(대표 2026-12-09 09:47 일반 공개 '다양한 피드백을 받아보고 개선점을 찾아야') =====================
