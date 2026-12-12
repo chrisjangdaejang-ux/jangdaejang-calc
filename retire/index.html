@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="집예보">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="../assets/pwa.js?v=4" defer></script>
+<script src="../assets/biz.js?v=4" defer></script>
+<title>은퇴 후 살 곳 비교 — 주택연금 기준·병원·공원·장보기 | 집예보</title>
+<meta name="application-name" content="집예보">
+<link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/retire/">
+<meta name="description" content="내 집·관심 단지를 은퇴 후 살 곳으로 나란히 비교해요. 주택연금 가입 기준, 가까운 병원·공원·장보기를 한눈에.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="집예보">
+<meta property="og:title" content="은퇴 후 살 곳 비교">
+<meta property="og:description" content="주택연금 기준·병원·공원·장보기를 한 화면에서 비교해요.">
+<meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/retire/">
+<meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/tax.png">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<script>window.JDJ_CONFIG = { tool:'retire', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
+<script src="../assets/track.js?v=3"></script>
+<script src="../assets/stat.js?v=8"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/aplus.css?v=50">
+<script src="../assets/nw.js?v=1" defer></script>
+<script src="../assets/back.js?v=8" defer></script>
+<script src="../assets/tabbar.js?v=11" defer></script>
+<style>
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 40px}
+h1{font-size:25px;margin:14px 0 6px}.lead{color:var(--sub);font-size:15.5px;line-height:1.6;margin:0 0 12px}
+.age{display:flex;align-items:center;gap:8px;margin:8px 0 14px;font-size:15px}.age input{width:90px;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font:inherit;font-size:16px}
+.rc-grid{display:grid;grid-template-columns:96px repeat(var(--n),minmax(0,1fr));gap:6px;align-items:stretch}
+.rc-h{padding:8px 6px}.rc-h b{display:block;font-size:14.5px;line-height:1.35;word-break:keep-all}.rc-h small{color:var(--sub2);font-size:12.5px}
+.rc-k{font-size:13.5px;font-weight:700;color:var(--sub);padding:10px 4px}
+.rc-c{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;font-size:13.5px;line-height:1.45;word-break:keep-all}.rc-c b{display:block;font-size:14px}.rc-c small{display:block;color:var(--sub2);font-size:12.5px;margin-top:2px}
+.rc-c.lv-g{border-color:#B7E3C7}.rc-c.lv-y{border-color:#F5D48A}
+.rc-note,.rc-empty{font-size:13px;color:var(--sub2);line-height:1.6;margin:12px 0}.rc-note a{color:var(--blue)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.pick button{min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:14px}.pick button[aria-pressed=true]{border-color:var(--blue);color:var(--blue);font-weight:700}
+@media(max-width:600px){.rc-grid{grid-template-columns:72px repeat(var(--n),minmax(0,1fr))}.rc-c{padding:6px;font-size:12.5px}.rc-c b{font-size:13px}}
+</style>
+<script src="../assets/agents.js"></script>
+<script src="../assets/config.js?v=24"></script>
+<script src="../assets/mine-core.js?v=27"></script>
+<script src="../assets/watch-core.js?v=2"></script>
+<script src="../assets/gongsi.js?v=5"></script>
+<script src="../assets/life-view.js?v=5"></script>
+<script src="../assets/retire-compare.js?v=1"></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="../" aria-label="집예보 홈">집예보</a><div class="badge plain">은퇴 후 살 곳</div></header>
+<main class="wrap">
+  <h1>은퇴 후 살 곳 비교</h1>
+  <p class="lead">내 집과 관심 단지 중 세 곳까지 골라 주택연금 기준, 가까운 병원·공원·장보기를 나란히 봐요. 고른 곳과 나이는 이 기기에서만 써요.</p>
+  <div id="pick" class="pick" role="group" aria-label="비교할 곳 고르기"></div>
+  <label class="age">내 나이(선택) 만 <input id="age" type="number" inputmode="numeric" min="20" max="110" placeholder="예: 60"> 세</label>
+  <div id="out" aria-live="polite"><p class="rc-empty">불러오고 있어요…</p></div>
+</main>
+<script>
+(function(){
+var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+const DATA = JB.DATA + 'data/', $ = id => document.getElementById(id), RC = window.JDJ_RETIRE, M = window.JDJ_MINE, WC = window.JDJ_WATCH_CORE, GS = window.JDJ_GONGSI, LF = window.JDJ_LIFE;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let homes = []; try { homes = M ? M.parseStore(localStorage.getItem(M.STORE_KEY)) : []; } catch (e) {}
+let favs = []; try { favs = WC && WC.parse ? WC.parse(localStorage.getItem(WC.KEY)) : []; } catch (e) {}
+const all = homes.map(h => Object.assign({ mine: 1 }, h)).concat(favs.filter(f => f && f.code && f.apt && !homes.some(h => h.code === f.code && h.apt === f.apt && h.band === f.band))).slice(0, 12);
+const on = new Set(all.slice(0, 3).map((x, i) => i));
+function pick(){ $('pick').innerHTML = all.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="${on.has(i)}">${x.mine ? '내 집 · ' : ''}${esc(x.apt)}${x.band ? ' ' + esc(x.band) : ''}</button>`).join(''); }
+$('pick').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i; if (on.has(i)) on.delete(i); else if (on.size < 3) on.add(i); pick(); draw(); };
+$('age').oninput = () => draw();
+async function draw(){
+  const sel = [...on].sort((a, b) => a - b).map(i => all[i]);
+  const rows = await Promise.all(sel.map(async p => {
+    const [gs, F] = await Promise.all([GS && GS.get ? GS.get({ code: p.code, dong: p.dong, jibun: p.jibun, apt: p.apt, band: p.band, area: p.ar || 0 }).catch(() => null) : null, LF && p.sd ? LF.load(DATA, p.sd) : null]);
+    return RC.row(p, gs ? { v: gs.v, y: gs.y || +(String(gs.d || '').slice(0, 4)) } : null, LF && F ? LF.unit(F, RC.keyOf(p)) : null, $('age').value);
+  }));
+  $('out').innerHTML = RC.html(rows);
+  if (window.jdjStat) jdjStat('feature_use', { feature: 'retire_compare', n: Math.min(rows.length, 10) });
+}
+pick(); draw();
+})();
+</script>
+</body>
+</html>
