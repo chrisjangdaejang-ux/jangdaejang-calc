@@ -150,7 +150,8 @@
       lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? `${r.g} ${r.d} ${r.n || r.j} — 전용 ${sq(r.a)}㎡ 약 ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymKo(r.dt)} 시세${r.by ? ` · ${r.by}년 준공` : ''}`
         : kind === 'villa' ? `${r.g} ${r.d} ${r.n || r.j} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
         : `${r.g} ${r.d}${r.j ? ' ' + r.j : ''} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
-      const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `구마다 최근 거래 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후) 안에서` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`;
+      /* 1년 최고가 거래(sum.hi1)는 최근 300건 밖일 수 있어 따로 밝힘(12/12 대표 7문 — '8월 14일 이후'라면서 7월 거래가 1위라 모순으로 채점) */
+      const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' ? '과 1년 최고가 거래' : ''}로` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`;
       basis = `${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
       asOf = to ? ymKo(to) : '';
     }

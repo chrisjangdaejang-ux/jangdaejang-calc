@@ -33,7 +33,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const S = NR.rank(D, { kind: 'shop', metric: 'hi', regionName: '서울특별시' });
     const keys = S.rows.map(r => [r.dt, r.d, r.j, r.amt].join('|'));
     check('상가: 같은 거래가 두 번 실린 줄·일괄 거래는 한 번만(호실 수 표시)', new Set(keys).size === keys.length && S.lines.some(l => /개 호실 일괄 거래/.test(l)), S.lines);
-    check('상가: 전용면적·전용 3.3㎡당', S.lines.every(l => /전용 [\d,.]+㎡/.test(l)) && /상가·사무실\(구분 호실\)/.test(S.head));
+    check('상가: 전용면적 · 최근 300건 밖 1년 최고가도 기준에 밝힘', S.lines.every(l => /전용 [\d,.]+㎡/.test(l)) && /상가·사무실\(구분 호실\)/.test(S.head) && (!/이후/.test(S.basis) || /1년 최고가 거래/.test(S.basis)), S.basis);
     const F = NR.rank(D, { kind: 'factory', metric: 'hi', regionName: '서울특별시' });
     check('공장·창고: 공장 및 창고 실거래로', F.rows.length >= 1 && /공장 및 창고/.test(F.basis) && /공장·창고/.test(F.head), F.head);
     const L = NR.rank(docsOf('land', SEOUL), { kind: 'land', metric: 'hi', regionName: '서울특별시' });
@@ -105,6 +105,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const gp = HY.groundArgs('nonres_rank', { kind: 'offi', region: '강남구', price_min: 72000, price_max: 108000 }, ['주변에 비슷한 가격의 다른 부동산은?'], [{ tool: 'market_lookup', r: { ok: true, value: { head: '강남구 최근 3개월 중간 전세금은 9억 원이에요' } } }], {});
     check('인자 확인: 비슷한 가격대(앞 결과 9억 ±20%)는 통과', !gp.miss.length && gp.args.price_min === 72000, gp);
     check('인자 확인: 앞 대화와 동떨어진 가격대(50억)는 막음', HY.groundArgs('nonres_rank', { kind: 'offi', region: '강남구', price_min: 500000 }, ['주변에 비슷한 가격의 다른 부동산은?'], [{ tool: 'market_lookup', r: { ok: true, value: { head: '9억 원' } } }], {}).miss.indexOf('price_min') >= 0);
+    check('인자 확인: 앞 턴 비서 답의 금액(전세 9억) ±50% 가격대는 통과', !HY.groundArgs('nonres_rank', { kind: 'offi', price_min: 72000, price_max: 108000 }, ['주변에 비슷한 가격의 다른 부동산은?'], [], { bot: ['강남구 아파트 전세는 최근 3개월 중간값이 9억 원이에요'] }).miss.length);
     check('인자 확인: 말하지 않은 지역(부산)은 여전히 막음', g({ kind: 'building', region: '부산' }, '강남에서 가장 비싼 빌딩').miss[0] === 'region');
     const r8 = await TL.TOOLS.nonres_rank.run({ kind: 'building', dong: '강남' }, E);
     check('도구: dong 에 구 이름(강남)이 와도 강남구로(경남 진주 강남동 아님)', r8.ok && /서울 강남구 건물/.test(r8.value.head), r8.value && r8.value.head);

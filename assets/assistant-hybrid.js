@@ -465,7 +465,7 @@
       let ok = true;
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
       /* 가격대 범위(price_min·price_max): '비슷한 가격'은 앞 대화·도구 결과 금액의 ±50% 안이면 지어낸 값이 아님(대표 7문 '주변에 비슷한 가격의 다른 부동산' — 12/12) */
-      if (!ok && sp.type === 'money' && (k === 'price_min' || k === 'price_max')) { const G0 = GC(), ms = [].concat(...texts.map(x => (G0 && G0.moneys ? G0.moneys(String(x)) : []).map(m => +m.v))); prior.forEach(p => { const js = JSON.stringify(p.r && p.r.value || {}); (G0 && G0.moneys ? G0.moneys(js) : []).forEach(m => ms.push(+m.v)); }); ok = ms.some(m => m > 0 && +v >= m * 0.5 && +v <= m * 1.5); }
+      if (!ok && sp.type === 'money' && (k === 'price_min' || k === 'price_max')) { const G0 = GC(), ms = [].concat(...texts.concat((ctx && ctx.bot) || []).map(x => (G0 && G0.moneys ? G0.moneys(String(x)) : []).map(m => +m.v)));   /* 앞 턴 비서 답 금액(전세 9억 등)도 '비슷한 가격' 기준 */ prior.forEach(p => { const js = JSON.stringify(p.r && p.r.value || {}); (G0 && G0.moneys ? G0.moneys(js) : []).forEach(m => ms.push(+m.v)); }); ok = ms.some(m => m > 0 && +v >= m * 0.5 && +v <= m * 1.5); }
       else if (sp.type === 'when') ok = grounded('acq', v, texts);
       else if (name === 'chungyak' && k === 'married') ok = /^(n|no|미혼)$/i.test(String(v)) ? /(미혼|싱글|결혼안|혼인안|안했|결혼전)/.test(flatOf(texts.join(' '))) : grounded('acq', v, texts);   // 혼인신고일 또는 미혼(문장에 있을 때만)
       /* 지역·동 인자(region·dong): AI 가 '마포'를 '마포구', '여의도'를 '영등포구 여의도동'처럼 행정 이름으로 바꿔 넣는 것은 지어낸 값이 아님 — 낱말 하나라도 끝말(구·시·동…)을 뗀 뿌리가 사용자 글에 있으면 통과
@@ -624,7 +624,7 @@
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), pre, preMs }, async (name, args) => {
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
-      const g = groundArgs(name, args, texts, prior, { today: E.today });
+      const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3) });
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
       /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
       if (name === 'acq_tax' && g.args && g.args.over85 === 'y' && !/(8[6-9]|9\d|1\d\d|2\d\d)\s*(㎡|m2|제곱|평형)|([3-9]\d)\s*평|대형|85\s*(㎡)?\s*(초과|넘)/.test(texts.join(' '))) { const a2 = Object.assign({}, g.args); delete a2.over85; g.args = a2; }
