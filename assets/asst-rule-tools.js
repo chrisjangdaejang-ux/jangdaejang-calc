@@ -17,7 +17,7 @@
   const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n || 200);
   /* 도구 종류 — 이름: [쉬운 이름, 언제 쓰는지(언어모델 설명)] */
   const KINDS = {
-    market: ['시세(매매·전세·월세)', '단지·동·구·시 아파트 매매·전세·월세 시세, 전세가율, 면적대별 중간값, 예산으로 전세 갈 수 있는 곳. 예: "잠실엘스 84 전세 시세", "마포구 아파트 월세 시세"'],
+    market: ['시세(매매·전세·월세)', '지역별 건물·상가 매매 실거래 최고가와 단위면적 순위, 단지·동·구·시 아파트 매매·전세·월세 시세, 전세가율, 면적대별 중간값, 예산으로 전세 갈 수 있는 곳. 예: "잠실엘스 84 전세 시세", "마포구 아파트 월세 시세"'],
     notice: ['청약 공고 일정', '단지 이름으로 청약 접수·특별공급·1순위·당첨자 발표·계약·입주 예정 날짜(청약홈 공고). 예: "디에이치 반포124 청약 언제"'],
     topic: ['이어지는 상담 계산', '상가·건물 수익률(공실·대출 포함), 재건축 분담금, 재개발 권리, 은퇴 자금·주택연금, 구별 입주 예정 물량, 전세↔월세 비교, 등기부 보는 법, 보증보험, 증여 집/현금 비교, 땅 건축 가능성. 예: "마포구 상가 8억 월세 300 수익률", "송파구 입주 물량"'],
     life: ['관리비·생활', '단지 관리비, 가까운 대형마트·백화점, 버스정류장, 주변 생활(학교·학원·병원·공원), 지역 공매 물건. 예: "은마 관리비", "헬리오시티 주변 생활"'],
@@ -339,6 +339,13 @@
       }   // 사용자가 준 숫자로 하는 계산(식·월 상환액·산출세액·법정상속분·매입가 상한·본전 매도가)
       if (kind === 'market') {
         const AM = M(P, 'AMKT', 'JDJ_AMKT', './asst-market.js'); if (!AM || !P.mkt) return { ok: false, why: 'nodata' };
+        const AK = M(P,'AKIND','JDJ_AKIND','./asst-kind.js');
+        if(AK && AK.rankQ && AK.rankQ(q)){
+          const r=await AK.rankAnswer(q,Object.assign({},P.mkt,{regionFind:AM.regionFind}),P.today).catch(()=>null);
+          if(!r)return {ok:false,why:'nodata'};
+          if(r.ask)return need(r.ask,{links:r.links});
+          return r.card?ok(r.card,{links:r.links},[{t:'국토교통부 실거래가 공개시스템',url:'https://rt.molit.go.kr/'}]):nomatch();
+        }
         const it = AM.intent(q); if (it.other || !(it.deal || it.price || it.budget)) {
           /* 단지 매매 시세('잠실엘스 시세') — 규칙 경로와 같은 단지 시세(danji_find → recent_trades) 도구를 쓰라고 안내 */
           return { ok: false, why: 'nomatch', hint: '단지 매매 시세는 danji_find → recent_trades 도구로' };
