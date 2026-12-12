@@ -58,7 +58,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   /* ② AI 도구 nonres_rank(화면에서 AI 가 고른 도구로 실행) */
   {
     const T = TL.TOOLS.nonres_rank;
-    check('도구: 등록·인자(kind 8종·region 선택 — 비우면 서울 기준)', T && T.args.kind.opts.length === 8 && !T.args.region.req && TL.NAMES.indexOf('nonres_rank') >= 0);
+    check('도구: 등록·인자(kind 9종·region 선택 — 비우면 서울 기준)', T && T.args.kind.opts.length === 9 && !T.args.region.req && TL.NAMES.indexOf('nonres_rank') >= 0);
     loaded.length = 0;
     const r1 = await T.run({ kind: 'building', region: '서울' }, E);
     check('도구: 서울에서 제일 비싼 건물 → 서울 25개 구 상업업무용 자료로 순위', r1.ok && /서울특별시 건물/.test(r1.value.head) && r1.value.rows.length === 5 && loaded.length === 25 && loaded.every(x => /^comm\/11\d{3}$/.test(x)), { head: r1.value && r1.value.head, n: loaded.length });
@@ -90,6 +90,8 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const rpp = await T.run({ kind: 'rent', region: '강남', metric: 'pp' }, E), rv = (rpp.value.rows || []).map(l => +((/임대료 ㎡당 월 ([\d,.]+)천/.exec(l) || [])[1] || '0').replace(/,/g, ''));
     check('도구 rent: 임대료 높은 순 정렬', rpp.ok && rv.every((v, i) => !i || rv[i - 1] >= v), rv);
     check('종류 읽기: 임대수익률 → rent', NR.kindOf('그중 임대수익률이 가장 높은 곳은?') === 'rent');
+    const rj = await T.run({ kind: 'jeonse', region: '강남구', price_min: 72000, price_max: 108000 }, E), mids = (rj.value && rj.value.rows || []).map(l => { const m = /전세 약 (\d+)억(?: ([\d,]+)만)? 원/.exec(l); return m ? +m[1] * 10000 + (m[2] ? +m[2].replace(/,/g, '') : 0) : 0; });
+    check('도구 jeonse(코디네이터 12/12 — 전세는 전세끼리): 강남구 전세 9억 ±20% 안 · 가운데 가까운 순 · 매매 아님 밝힘', rj.ok && /전세 비슷한 곳/.test(rj.value.head) && mids.length >= 3 && mids.every(v => v >= 72000 && v <= 108000) && Math.abs(mids[0] - 90000) <= Math.abs(mids[mids.length - 1] - 90000) && /매매가가 아니라 전세금끼리/.test(rj.value.basis), { head: rj.value && rj.value.head, mids });
     const rp = await T.run({ kind: 'building', region: '서울', price_min: 500000, price_max: 1500000 }, E);
     check('도구: 가격대(50억~150억) 안 거래만', rp.ok && rp.value.rows.length >= 1 && /50억 원~150억 원/.test(rp.value.head), rp.value && rp.value.head);
     const r7 = await T.run({ kind: 'building', region: '서울', dong: '없는동' }, E);
@@ -140,7 +142,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), page = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
     check('서버: 허용 도구에 nonres_rank', /'region_rank', 'nonres_rank'\]/.test(gs));
     check('서버 규칙 35: 비주거는 아파트 순위로 바꾸지 않고 nonres_rank · "확인할 수 없어요"로 끝내지 않음', /아파트 순위\(region_rank\)로 바꾸지 말고 nonres_rank/.test(gs) && /"자료로 확인할 수 없어요"로 끝내지 않는다/.test(gs));
-    check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|land\|offi\|villa\|house\)\$/.test(page));
+    check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종 + 전세 3종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|land\|offi\|villa\|house\|rent\|rent\\\/v\|rent\\\/o\)\$/.test(page));
   }
   console.log(`비주거 순위(nonres_rank): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);

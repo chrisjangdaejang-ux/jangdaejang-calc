@@ -19,7 +19,8 @@
     offi: { f: 'offi', t: '오피스텔', unit: '전용 3.3㎡당', src: '국토교통부 오피스텔 매매 실거래가' },
     villa: { f: 'villa', t: '빌라(연립·다세대)', unit: '대지지분 3.3㎡당', src: '국토교통부 연립·다세대 매매 실거래가' },
     house: { f: 'house', t: '단독·다가구 주택', unit: '대지 3.3㎡당', src: '국토교통부 단독·다가구 매매 실거래가' },
-    rent: { f: 'comm', t: '상권 임대료·수익률', unit: '', src: '한국부동산원 상업용부동산 임대동향조사(R-ONE)' }
+    rent: { f: 'comm', t: '상권 임대료·수익률', unit: '', src: '한국부동산원 상업용부동산 임대동향조사(R-ONE)' },
+    jeonse: { f: 'rent', t: '전세(아파트·빌라·오피스텔)', unit: '', src: '국토교통부 아파트·연립다세대·오피스텔 전월세 실거래' }
   };
   /** 만 원 → '12억 3,000만 원' */
   function won(m) { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e.toLocaleString('ko-KR')}억 원` : `${r.toLocaleString('ko-KR')}만 원`; }
@@ -110,6 +111,17 @@
     });
     return { rows };
   }
+  /** 전세 시세(rent/{구}·rent/v/{구}·rent/o/{구} units — 월별 3개월 중간 전세 보증금 J): 최근 3개월 안 값만. '전세 9억과 비슷한 다른 단지'(대표 7문 — 가격 종류 섞지 않기, 코디네이터 12/12) */
+  function jeonseRows(doc, gname, sub) {
+    const rows = [], m0 = String(doc.m0 || ''), to = String(doc.to || '');
+    if (!m0 || !to) return { rows };
+    (doc.units || []).forEach(u => {
+      const J = Array.isArray(u) ? u[7] : null; if (!Array.isArray(J) || J.length < 2) return;
+      for (let k = J.length - 1; k >= 1; k--) { const v = +J[k]; if (!(v > 0)) continue; const ym = ymAdd(m0, J[0] + k - 1); if (ym < ymAdd(to, -2)) break;
+        rows.push({ g: gname, d: u[0], n: u[1] || '', band: u[2] || '', a: +u[4] || 0, amt: v, dt: ym, cnt: +u[5] || 0, sub }); break; }
+    });
+    return { rows };
+  }
   /** docs: [{ code, name(구 이름), doc }] · o: { kind, metric hi|pp|lo, n, off, dong, jimok } → { rows, lines, head, basis, asOf, total, note } */
   function rank(docs, o) {
     const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo)$/.test(o.metric || '') ? o.metric : 'hi', n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
@@ -120,7 +132,7 @@
     const jimok = o.jimok || '대';
     docs.forEach(x => {
       const doc = x.doc || {};
-      const R = kind === 'rent' ? rentRows(doc, x.name, to) : K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
+      const R = kind === 'jeonse' ? jeonseRows(doc, x.name, x.sub || '') : kind === 'rent' ? rentRows(doc, x.name, to) : K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
       rows = rows.concat(R.rows);
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
     });
@@ -130,6 +142,8 @@
     const total = rows.length;
     const key = kind === 'rent' ? (r => metric === 'pp' ? (r.rent || 0) : metric === 'lo' ? (r.vac != null ? 100 - r.vac : 0) : (r.incY != null ? 1000 + r.incY : r.incQ != null ? 500 + r.incQ : r.rent ? r.rent / 1000 : 0)) : kind === 'land' ? (r => r.med) : metric === 'pp' ? (r => r.ppy) : (r => r.amt);
     rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' ? key(a) - key(b) : key(b) - key(a));
+    const near = o.pMin && o.pMax && kind !== 'land' && kind !== 'rent';   // 가격대가 양쪽 다 있으면 '비슷한 가격' — 가운데 값에 가까운 순
+    if (near) { const mid = (o.pMin + o.pMax) / 2; rows.sort((a, b) => Math.abs(a.amt - mid) - Math.abs(b.amt - mid)); }
     const pick = rows.slice(off, off + n);
     const place = (o.regionName || '') + (o.dong ? ' ' + o.dong : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
     const what = metric === 'lo' ? '낮은' : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '㎡당 가격 높은' : '거래가 높은';
@@ -140,6 +154,13 @@
       lines = pick.map((r, i) => `${off + i + 1}. ${r.d} ${r.t} — ` + [r.incY != null ? `소득수익률 연 ${r.incY.toFixed(2)}%` : r.incQ != null ? `소득수익률 분기 ${r.incQ.toFixed(2)}%` : '', r.invY != null ? `투자수익률 연 ${r.invY.toFixed(2)}%` : '', r.rent != null ? `임대료 ㎡당 월 ${(Math.round(r.rent * 10) / 10).toLocaleString('ko-KR')}천 원` : '', r.vac != null ? `공실률 ${r.vac.toFixed(1)}%` : '', r.rent != null ? `예: 전용 66㎡(20평)면 월 임대료 약 ${won(Math.round(r.rent * 66 / 10))}` : ''].filter(Boolean).join(' · ') + (r.q ? ` (${r.q})` : ''));
       basis = '한국부동산원 상업용부동산 임대동향조사(R-ONE)의 상권 평균이에요(최근 2년 안 발표값). 개별 건물·호실의 수익률이 아니고, 소득수익률은 임대료 수입 기준(값 상승분 제외)이에요. 수익률 발표가 없는 상권은 임대료·공실률로만 보여 드려요. 월 임대료 예시는 상권 평균 ㎡당 임대료 × 전용 66㎡로 계산한 것이고, 상가는 보통 전세가 아니라 보증금 + 월세로 계약해요.';
       return { kind, metric, head: h2, lines, rows: pick, basis, asOf: pick[0] ? pick[0].q : '', total, src: K.src };
+    }
+    if (kind === 'jeonse') {
+      const SUB = { a: '아파트', v: '빌라', o: '오피스텔' };
+      const h2 = `${place} 전세 ${near ? '비슷한' : metric === 'lo' ? '낮은' : '높은'} 곳 ${pick.length}곳`;
+      lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} ${r.n} (${SUB[r.sub] || ''}${r.band ? ' ' + r.band : ''}${r.a ? ` · 전용 약 ${sq(r.a)}㎡` : ''}) — 전세 약 ${won(r.amt)} (${ymKo(r.dt)} 기준 3개월 중간값${r.cnt ? `, 3년 전세 ${num(r.cnt)}건` : ''})`);
+      basis = '국토교통부 전월세 실거래의 전세 보증금(최근 3개월 중간값)이에요. 매매가가 아니라 전세금끼리 비교했어요.';
+      return { kind, metric, head: h2, lines, rows: pick, basis, asOf: pick[0] ? ymKo(pick[0].dt) : '', total, src: K.src };
     }
     if (kind === 'land') {
       const D = docs[0] && docs[0].doc || {};
