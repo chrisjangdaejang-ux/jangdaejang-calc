@@ -380,6 +380,14 @@
      서버는 주소·지번을 저장·기록하지 않음. 값은 공적 장부 값 그대로(시세 아님). 결과 모양: feat{면적·지목·용도지역·이용상황·지형·모양·도로접면}, price[[연도, 원/㎡]], house[[연도, 원, 연면적, 대지]], rules[[규제 이름, 포함/저촉/접함]] */
   const API0 = () => (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || 'https://script.google.com/macros/s/AKfycbyFwqwleAfwHoVSfWHyFVnszvc0fCjsG-WcEVkxRqUz_FmmL4bL-RymfPc3Eh_aNcrRpQ/exec';
   const numKo = v => v == null ? '-' : Math.round(+v).toLocaleString('ko-KR');
+  /* 필지 한 장 요약(아이디어 ⑤, 시행사·분양대행사 — 대표 12/12 07:29): 용도지역별 법정 상한(국토의 계획 및 이용에 관한 법률 시행령 제84조 건폐율·제85조 용적률).
+     실제는 시·군 조례·지구단위계획이 더 낮을 수 있어요(예: 서울 제2종일반주거 용적률 200%) — 상한으로만 말하고 토지이음 확인을 붙임. 공사비는 단가 자료가 없어 '자료 준비 중' */
+  const ZONE_LIM = { '제1종전용주거지역': [50, 100], '제2종전용주거지역': [50, 150], '제1종일반주거지역': [60, 200], '제2종일반주거지역': [60, 250], '제3종일반주거지역': [50, 300], '준주거지역': [70, 500],
+    '중심상업지역': [90, 1500], '일반상업지역': [80, 1300], '근린상업지역': [70, 900], '유통상업지역': [80, 1100], '전용공업지역': [70, 300], '일반공업지역': [70, 350], '준공업지역': [70, 400],
+    '보전녹지지역': [20, 80], '생산녹지지역': [20, 100], '자연녹지지역': [20, 100], '보전관리지역': [20, 80], '생산관리지역': [20, 80], '계획관리지역': [40, 100], '농림지역': [20, 80], '자연환경보전지역': [20, 80] };
+  function zoneLim(zone) { const z = String(zone || '').replace(/\s/g, ''); for (const k of Object.keys(ZONE_LIM)) if (z.indexOf(k) >= 0) return { zone: k, bcr: ZONE_LIM[k][0], far: ZONE_LIM[k][1] }; return null; }
+  /** 법정 상한으로 본 지을 수 있는 규모(면적 ㎡) — 상한일 뿐 실제 허용치는 조례·계획에 따름 */
+  function buildable(zone, area) { const L = zoneLim(zone); if (!L) return null; const a = +area > 0 ? +area : 0; return Object.assign(L, a ? { land: a, foot: Math.floor(a * L.bcr / 100), floor: Math.floor(a * L.far / 100) } : {}); }
   TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함)로 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
     args: { addr: { type: 'addr', req: 1 } },
     async run(a, E) {
@@ -403,6 +411,10 @@
       if (b) nums.push({ k: '건물(건축물대장)', v: [b.use, b.area ? `연면적 ${numKo(b.area)}㎡` : ''].filter(Boolean).join(' · '), s: [b.struct, b.year && `${b.year}년 사용승인`, b.floors && `지상 ${b.floors}층${b.under ? `·지하 ${b.under}층` : ''}`, b.n > 1 && `이 필지 건물 ${b.n}동 중 가장 큰 동`].filter(Boolean).join(', ') });
       const en = j.energy;   // v116 건물별 월 전기·가스(건축HUB 건물에너지정보)
       if (en && (en.elec || en.gas)) { const L = a => a && a[a.length - 1]; const e1 = L(en.elec), g1 = L(en.gas); nums.push({ k: '건물 에너지 사용량(최근 달)', v: [e1 && `전기 ${numKo(e1[1])}kWh(${ymKo(e1[0])})`, g1 && `가스 ${numKo(g1[1])}(${ymKo(g1[0])})`].filter(Boolean).join(' · '), s: '건물 전체 합계(관리비·실거주 비용 참고) — 세대별 값 아님' }); }
+      /* 필지 한 장 요약 — 지을 수 있는 규모(법정 상한) · 대략 공사비(자료 준비 중) */
+      const BL = buildable(f.zone, f.area);
+      if (BL) { rows.push(['지을 수 있는 규모(법정 상한)', `${BL.zone} 건폐율 최대 ${BL.bcr}% · 용적률 최대 ${BL.far}%${BL.floor ? ` → 땅 ${numKo(BL.land)}㎡에 바닥면적 합계 최대 약 ${numKo(BL.floor)}㎡(건물 바닥 최대 약 ${numKo(BL.foot)}㎡)` : ''} — 시·군 조례·지구단위계획이 더 낮을 수 있어 토지이음에서 확인`]);
+        rows.push(['대략 공사비', '자료 준비 중 — 공사비 흐름(건설공사비지수)은 공식 통계로 볼 수 있어요']); }
       if (sv) nums.push({ k: `건물 시가표준액 추정(${sv.year}년 기준)`, v: won(sv.total / 10000), s: `㎡당 ${numKo(sv.per)}원 — 행정안전부 산정 기준(신축가격기준액 × 구조 ${sv.f.struct} × 용도 ${sv.f.use} × 위치 ${sv.f.loc} × 잔가율 ${sv.f.rest}), 층·승강기 등 가감산 빼고 계산한 추정이라 실제 고지와 다를 수 있어요` });
       return { ok: true, value: { head: `${j.label || a.addr} 공적 정보`, nums, rows, many: !!j.many, miss: j.miss || [] },
         basis: [(j.stored && j.stored.length ? '집예보 저장 자료(국토교통부 공시) · ' : '') + '국토교통부 국가공간정보센터 토지특성·개별공시지가·개별주택가격·토지이용계획(브이월드)', b ? '국토교통부 건축HUB 건축물대장 표제부' : '', en ? '국토교통부 건축HUB 건물에너지정보' : '', sv ? '행정안전부 「지방세 시가표준액 조사·산정 기준」으로 계산한 추정 — 정확한 값은 위택스 시가표준액 조회' : '', j.many ? '같은 주소 후보가 여럿이라 첫 번째 필지 기준' : ''].filter(Boolean),
@@ -417,13 +429,13 @@
   const sidoIn = t => { t = String(t || ''); const m = { 충청북: '충북', 충청남: '충남', 전라북: '전북', 전라남: '전남', 경상북: '경북', 경상남: '경남' }; for (const k in m) if (t.indexOf(k) >= 0) return m[k]; return SIDO_SHORT.find(x => t.indexOf(x) >= 0) || ''; };
   const ser = a => (a || []).map(x => [String(x[0]), x[1]]);
   const ago1 = (x, l) => x.find(r => r[0] === String(+l[0].slice(0, 4) - 1) + l[0].slice(4));   // 1년 전 같은 달(분기)
-  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점)', d: 'topic: cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 개인·법인별 토지 소유(시·도), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
-    args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food'], req: 1 }, region: { type: 'str' }, code: { type: 'code' } },
+  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약)', d: 'topic: shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구 + 임대료·공실 준비 중, region 에 구 이름),  cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 개인·법인별 토지 소유(시·도), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
+    args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop'], req: 1 }, region: { type: 'str' }, code: { type: 'code' } },
     async run(a, E) {
       const D = await wideLoad(E); if (!D) return { ok: false, why: 'nodata' };
       const src = (D.src || {})[a.topic] || {}, S = [{ t: src.nm || '공식 통계', url: src.url || '' }], asOf = src.got || D.at || '';
       let code = a.code || '', name = '';
-      if (!code && a.region && (a.topic === 'live' || a.topic === 'food')) {
+      if (!code && a.region && (a.topic === 'live' || a.topic === 'food' || a.topic === 'shop')) {
         const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null;
         if (ex && ex.region && /^\d{5}$/.test(ex.region.code || '')) { code = ex.region.code; name = ex.region.name || ''; }
       }
@@ -473,6 +485,17 @@
         }
         if (!nums.length) return { ok: false, why: 'nodata' };
         return { ok: true, value: { head: '음식점·카페 개업·폐업(인허가 기준)', nums, rows }, basis: ['행정안전부 지방행정 인허가(식품 일반음식점·휴게음식점)'], asOf, src: S };
+      }
+      if (a.topic === 'shop') {   /* 상권 한 장 요약(아이디어 ⑥): 음식점·카페 개업·폐업 + 생활인구(서울 구) + 임대료·공실(자료 준비 중) */
+        if (!code) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '', note: '시·군·구 이름을 알려 주세요' } };
+        const sub = async t => { try { return await TOOLS.public_stats.run({ topic: t, code, region: a.region }, E); } catch (e) { return null; } };
+        const [fo, li] = await Promise.all([sub('food'), sub('live')]);
+        const nmK = x => Object.assign({}, x, { k: String(x.k).replace(code, name || a.region || code) });
+        (fo && fo.ok ? fo.value.nums : []).forEach(x => nums.push(nmK(x)));
+        (li && li.ok ? li.value.nums : []).slice(0, 2).forEach(x => nums.push(nmK(x)));
+        rows.push(['임대료·공실률', '자료 준비 중 — 한국부동산원 상업용부동산 임대동향(분기) 연결을 준비하고 있어요']);
+        if (!nums.length) return { ok: false, why: 'nodata', value: { head: '상권 한 장 요약', rows } };
+        return { ok: true, value: { head: `${name || a.region || code} 상권 한 장 요약`, nums: nums.slice(0, 6), rows }, basis: ['행정안전부 지방행정 인허가(음식점·카페)', '서울 생활인구(서울 자치구만)', '임대료·공실: 자료 준비 중'], asOf, src: S };
       }
       return { ok: false, why: 'nomatch' };
     } };
@@ -537,7 +560,7 @@
     return 'mine/?' + q.join('&');
   }
 
-  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine };
+  const API = { TOOLS, NAMES, RULE_KINDS, checkCall, argOk, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
