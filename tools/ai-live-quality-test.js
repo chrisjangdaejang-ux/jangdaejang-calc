@@ -153,6 +153,11 @@ const KN = (users, t) => HY.knownOf(t || '다시', { users, turns: [] }).replace
     check('채점 AI: 9턴 전 사용자 말(연소득 1억)도 전달', /사용자가 이 대화에서 앞서 말한 것\(전부\)[^]*연소득 1억/.test(sent), String(sent).slice(0, 300));
     const jm = await SIM.judgeTurn('k'.repeat(30), { name: 'p', facts: 'f' }, H, 'x', { text: '말씀하신 연봉 9천', res: [] }, '', fk2('{"intent":2,"context":2,"natural":2,"expert":2,"wrong":false,"push":false,"fakemem":true,"why":"x"}'));
     check('채점 AI: 지어낸 기억은 따로 실패로', jm.fails.indexOf('채점: 말하지 않은 조건을 기억한다고 함') >= 0 && jm.ok === false, jm.fails);
+    /* 58 문서 2장(대표 12/12): '자료로 확인할 수 없어요'로 끝낸 답은 불합격 — 채점 도구 자체 검증(고의 오답이 잡히는지) */
+    const jn = await SIM.judgeTurn('k'.repeat(30), { name: 'p', facts: 'f' }, [], '서울에서 제일 비싼 건물은?', { text: '서울에서 가장 비싼 건물 순위는 집예보 자료로 확인할 수 없어요.', res: [] }, '', fk2('{"intent":0,"context":2,"natural":2,"expert":0,"wrong":false,"push":false,"fakemem":false,"nodata":true,"why":"자료 없음으로 끝냄"}'));
+    check('채점 AI(58 문서): 자료 없음으로 끝낸 답 → 불합격(채점: 자료 없음으로 끝냄)', jn.ok === false && jn.fails[0] === '채점: 자료 없음으로 끝냄' && /nodata/.test(SIM.JUDGE_SYS || '') && /가진 자료/.test(SIM.JUDGE_SYS || ''), { fails: jn.fails });
+    const jy = await SIM.judgeTurn('k'.repeat(30), { name: 'p', facts: 'f' }, [], '서울에서 제일 비싼 건물은?', { text: '최근 1년 서울 통건물 실거래 1위는 종로구 중학동 대지 6,720㎡ 9,612억 원(2026.10 계약)이에요.', res: [] }, '', fk2('{"intent":2,"context":2,"natural":2,"expert":2,"wrong":false,"push":false,"fakemem":false,"nodata":false,"why":""}'));
+    check('채점 AI(58 문서): 가진 자료로 구체적으로 답하면 합격', jy.ok === true && jy.nodata === false, jy);
     check('채점 AI: 법정상속분 질문엔 민법 1.5배 참고', /1\.5배/.test(SIM.refsOf('어머니와 제 법정상속분')) && SIM.refsOf('강남 아파트 시세') === '', SIM.refsOf('법정상속분'));
     let us = ''; await SIM.userTurn('k'.repeat(30), { name: 'p', facts: 'f', style: 's', goals: 'g' }, [{ r: 'u', t: '대출 6억을 쓴다고 보고 계산해 주세요' }].concat(Array.from({ length: 12 }, (_, i) => ({ r: i % 2 ? 'u' : 'b', t: 't' + i }))), 13, 25, async (u, o) => { us = JSON.parse(o.body).input; return { ok: true, status: 200, json: async () => ({ output: [{ content: [{ type: 'output_text', text: '{"say":"네","act":"answer","expect":"x"}' }] }], usage: {} }) }; });
     check('사용자 역할 AI: 자기가 앞서 말한 것 전부(대출 6억) 기억', /이미 말한 것[^]*대출 6억/.test(us), String(us).slice(0, 200)); }

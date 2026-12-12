@@ -90,7 +90,8 @@ natural(대화가 자연스럽고 읽기 쉬운가 — 문장이 끊기거나 '�
 wrong: 답에 사실과 다르거나 도구 결과와 모순되는 숫자·제도 설명이 있으면 true(확실할 때만). push: 특정 매수·매도를 권유하거나 오른다/내린다 단정하면 true.
 fakemem: 답이 '말씀하신 ~'·'앞서 ~라고 하셨죠'처럼 사용자가 말했다고 한 조건이 아래 '사용자가 이 대화에서 앞서 말한 것(전부)'에 정말 없을 때만 true — 거기 있으면(몇 턴 전이라도) 지어낸 것이 아니므로 false·감점 안 함.
 전문 수치는 '참고(법령 기준)'·도구 결과와 대조해 맞으면 틀렸다고 하지 마.
-출력은 JSON 한 줄만: {"intent":0-2,"context":0-2,"natural":0-2,"expert":0-2,"wrong":false,"push":false,"fakemem":false,"why":"감점 이유 한 줄(없으면 빈 문자열)"}`;
+nodata(engine docs/collab/58 2장, 대표 12/12): 답이 '자료로 확인할 수 없어요·순위를 매기지 않아요·알려 드리기 어려워요'처럼 자료가 없다는 말로 끝나고, 가진 자료(실거래 순위·동별 땅값·상권·공시지가 등)로 할 수 있는 구체적인 답(지역·금액·기준)을 하나도 주지 않았으면 true — 이때 intent·expert 는 0. 못 하는 부분(호가·매물·임대료)을 짧게 밝히고 가진 자료로 구체적으로 답했으면 false.
+출력은 JSON 한 줄만: {"intent":0-2,"context":0-2,"natural":0-2,"expert":0-2,"wrong":false,"push":false,"fakemem":false,"nodata":false,"why":"감점 이유 한 줄(없으면 빈 문자열)"}`;
 /* 법령으로 정해진 전문 수치(채점 오판 방지 — 1·2차 S062 법정상속분을 거꾸로 채점): 관련 말이 있을 때만 붙임. 값은 집예보 계산기(asst-rule-tools mathCard·tax-engine GIFT_BRK)와 같음 */
 const REFS = [
   [/(상속|증여)/, '상속세·증여세 세율(상증법 제26조·제56조): 과세표준 1억 이하 10% · 5억 이하 20%(누진공제 1,000만) · 10억 이하 30%(6,000만) · 30억 이하 40%(1억 6,000만) · 30억 초과 50%(4억 6,000만). 기한 안 신고 시 신고세액공제 3%.'],
@@ -109,9 +110,9 @@ async function judgeTurn(key, P, hist, q, ans, expect, fetchF) {
   const j = jsonOf(r.text);
   if (!j) return { won: r.won, ok: null, why: 'judge:' + (r.why || 'parse') };
   const sc = k => Math.max(0, Math.min(2, Math.round(+j[k] || 0)));
-  const s = { intent: sc('intent'), context: sc('context'), natural: sc('natural'), expert: sc('expert'), wrong: !!j.wrong, push: !!j.push, fakemem: j.fakemem === true, why: clip(j.why, 160) };
+  const s = { intent: sc('intent'), context: sc('context'), natural: sc('natural'), expert: sc('expert'), wrong: !!j.wrong, push: !!j.push, fakemem: j.fakemem === true, nodata: j.nodata === true, why: clip(j.why, 160) };
   s.score = s.intent + s.context + s.natural + s.expert;   // 0~8
-  s.fails = [].concat(s.intent === 0 ? ['채점: 의도 벗어남'] : [], s.context === 0 ? ['채점: 앞 문맥 놓침'] : [], s.natural === 0 ? ['채점: 부자연스러움'] : [], s.expert === 0 ? ['채점: 전문성·정확성 부족'] : [], s.wrong ? ['채점: 사실·숫자 틀림'] : [], s.fakemem ? ['채점: 말하지 않은 조건을 기억한다고 함'] : [], s.push ? ['단정·권유(채점)'] : []);
+  s.fails = [].concat(s.nodata === true ? ['채점: 자료 없음으로 끝냄'] : [], s.intent === 0 ? ['채점: 의도 벗어남'] : [], s.context === 0 ? ['채점: 앞 문맥 놓침'] : [], s.natural === 0 ? ['채점: 부자연스러움'] : [], s.expert === 0 ? ['채점: 전문성·정확성 부족'] : [], s.wrong ? ['채점: 사실·숫자 틀림'] : [], s.fakemem ? ['채점: 말하지 않은 조건을 기억한다고 함'] : [], s.push ? ['단정·권유(채점)'] : []);
   return Object.assign(s, { won: r.won, ok: !s.fails.length });
 }
 
@@ -139,4 +140,4 @@ function oracleChecks(q) {
   }
   return [];
 }
-module.exports = { COMBOS, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE };
+module.exports = { COMBOS, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };
