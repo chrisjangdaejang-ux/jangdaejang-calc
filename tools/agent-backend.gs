@@ -6,7 +6,12 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v113 변경 요약 한 줄(대표 2026-12-12 08:14~08:25 '모든 사용자 외부 AI·복잡한 체크 없애기', 처리방침 calc #62 12/12 시행 뒤): 일반 방문자 실제 AI 기본 켜짐(스크립트 속성 LLM_PUBLIC='0' 일 때만 끔) + 일반 방문자 월 상한 LLM_PUB_CAP_KRW 기본 5만 원 — 70·80·90% 대표 알림, 100% 에서만 멈춤. 되돌리기: 속성 LLM_PUBLIC=0 또는 v112.
+ * v118 변경 요약 한 줄(대표 2026-12-12 08:14~08:25 '모든 사용자 외부 AI·복잡한 체크 없애기' · 09:37 '5만원 상한 없애', 처리방침 calc #62 12/12 시행): 일반 방문자 실제 AI 기본 켜짐(스크립트 속성 LLM_PUBLIC='0' 일 때만 끔 — 장애·비상 스위치) · 일반·지인 베타 따로 상한 없음 — 대표·시험·일반·베타 모두 하나의 월 예산 LLM_BUDGET_KRW(기본 50만 원) 안, 70·80·90% 대표 알림·100% 멈춤. 되돌리기: 속성 LLM_PUBLIC=0 또는 v117.
+ * v117 변경 요약 한 줄(대표 12/12 09:18 활용신청 4건): action=apiProbe(음식점·카페 인허가·단지/건물 에너지가 기존 DATA_GO_KR_KEY 로 되는지 — 값 없이 상태·칸 이름만, 10분 캐시, 배포 확인이 부름) · 필지 조회(parcel_info)에 건물별 최근 월 전기·가스 사용량(건축HUB 건물에너지정보, 6시간 캐시) 붙임. 새 유료 API·새 키 없음. 되돌리기: v116.
+ * v116 변경 요약 한 줄(대표 2026-12-12 09:1x 'OpenAI 429·크레딧 소진은 바로 알림'): OpenAI 429(insufficient_quota·속도 제한 구분)·401/403 이면 메일 + 대표 휴대폰 운영 알림을 바로(같은 일 한 시간에 한 번, 이번 달 사용액 함께). 비용·모델·답 변화 없음. 되돌리기: v115.
+ * v115 변경 요약 한 줄(#316 브이월드 접속 원인 확인): landProbe 에 fresh=1(10분에 한 번, 캐시 무시)·실패 이유 문구(키·주소 가림)·vwDiag(키 유무·브이월드 첫 화면·주소 API·다른 국내 공공 서버 비교 → network/key/ok), 브이월드 오류 JSON(INCORRECT_KEY 등)을 실패로 읽음. 배포 확인(gas-deploy)이 fresh=1 로 물음. 새 유료 API·키 없음. 되돌리기: v114.
+ * v114 변경 요약 한 줄(대표 2026-12-12 07:29 승인 아이디어 ③·⑦): 내 비서 지시문 LLM_SYS 규칙 33(대출 갈아타기 점검 — news_rates 로 지금 금리 vs 은행 공시 한 달 차이, 은행·상품 이름·권유 금지, 수수료 비용 문장) · 34(답이 어려운 핵심 낱말에 기대면 끝에 '알아 두면 좋은 개념' 한 줄, 같은 대화에서 한 번만). 비용·도구 수·권한 변화 없음. 되돌리기: v113.
+ * v113 변경 요약 한 줄(대표 12/12 07:02 '답은 우리 저장 자료로' · #316 건물 시가표준액): 필지 조회(landAddr·parcel_info)가 공시지가·개별주택가격·토지특성을 집예보가 모아 둔 timing data/parcel 저장본에서 먼저 읽고 없을 때만 브이월드, 건축HUB 건축물대장 표제부(큰 건물 한 동 — 주용도·구조·연면적·사용승인 연도)와 행안부 기준 건물 시가표준액 추정(상가·사무실·공장, 가감산율 제외), 바깥 자료가 모두 안 되면 source_down 으로 공식 조회 안내. 새 유료 API·새 키·도구 수 변화 없음. 되돌리기: v112.
  * v112 변경 요약 한 줄(engine #313 AI 비서 집중 개선 12/12 실제 AI 시험 48882063348·48882089371): 대표 등록 기기(시험 알림 기기 PUSH_TEST_DEVICE_ID)는 시험 코드 없이 실제 AI(대표 몫·같은 예산) + 내 비서 지시문 LLM_SYS 규칙 30~32 추가 — ㉚ 사용자가 준 숫자로 하는 계산(부족액·수익률·평↔㎡·월세 전환·기간)은 calc_card 에 식으로 넣고 '확인하지 못했어요'로 미루지 않기 ㉛ '기억하고 있어요' 되풀이 금지 ㉜ 구 전체 집계를 동 숫자처럼 쓰지 않기·없는 거래 예시 금지. 비용·모델·도구·개인정보 변화 없음(지시문만). 되돌리기: v111.
  * v111 변경 요약 한 줄(대표 2026-12-12 07:29 승인 '전세 계약 안전 점검'): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글) 전월세 만기 3개월 전 알림을 '갱신·이사 결정 + 갱신 요구 마감일 + 보증금 돌려받을 날 + 보증보험 확인'으로 넓힘(사용자가 등록한 계약만, 주소·금액 안 씀). 비용·도구 수·권한 변화 없음. 되돌리기: v110.
  * v110 변경 요약 한 줄(대표 2026-12-12 07:04 '개별공시지가·개별주택가격·토지특성·토지이용계획은 상담에 꼭 필요' · 07:08 '자동으로 전국'): 새 조회 action=landAddr(주소 → 카카오/브이월드 주소 검색으로 필지 고유번호 → 토지특성·개별공시지가·개별주택가격(새 house)·토지이용계획을 연도별로 정리, 내 비서 도구 parcel_info) · landProbe(배포 확인 — 건수만) · parcelBulk(GitHub Actions 대량 수집 중계, BRIEF_PULL_TOKEN). 주소·지번·PNU 저장·기록 없음(캐시 키 PNU 6시간만). 새 유료 API·새 스크립트 속성 없음. 되돌리기: v109.
@@ -873,6 +878,7 @@ function doGet(e) {
   if (act === 'landParcel') return out(landParcel(e.parameter));                  // v83 토지 필지 카드(engine #155)
   if (act === 'landAddr') return out(landAddr(e.parameter));                      // v109 주소 → 필지 공적 정보(내 비서 parcel_info)
   if (act === 'landProbe') return out(landProbe(e.parameter));                    // v109 배포 확인(건수만)
+  if (act === 'apiProbe') return out(apiProbe());                                 // v117 활용신청 자료 확인(값 없이 상태·칸 이름만)
   if (act === 'parcelBulk') return out(parcelBulk(e.parameter));                  // v109 대량 수집 중계(BRIEF_PULL_TOKEN)
   if (act === 'alertOff') return alertOff(e.parameter);                              // v44 알림 메일의 끄기 링크(원클릭)
   if (act === 'ping') return out({ ok: true, v: SERVER_VERSION });                   // v101 자동 배포 확인용(버전만)
@@ -14008,13 +14014,14 @@ function landVwCall(kind, pnu, rows, page, year, withPnu) {
   const host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim(), d = LAND_VW[kind];
   let j;
   try { j = dpGetJson('https://api.vworld.kr/ned/data/' + d.path + '?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host) + '&pnu=' + encodeURIComponent(pnu) + '&format=json&numOfRows=' + (rows || 100) + '&pageNo=' + (page || 1) + (year ? '&stdrYear=' + encodeURIComponent(year) : '')); }
-  catch (e) { return { ok: false, why: 'connect' }; }
+  catch (e) { return { ok: false, why: 'connect', msg: vwSafeMsg(e, key) }; }
   if (!j || j.http) return { ok: false, why: 'http ' + (j && j.http) };
   if (j.bad) return { ok: false, why: 'format' };
   let arr = null, err = null, total = null;
   (function find(o, depth) {
     if (!o || typeof o !== 'object' || depth > 4 || arr) return;
     if (o.resultCode && String(o.resultCode) !== 'INFO-000' && String(o.resultCode) !== '00') err = String(o.resultCode) + ' ' + String(o.resultMsg || '').slice(0, 60);
+    if (String(o.status || '').toUpperCase() === 'ERROR' && o.error) err = String(o.error.code || 'ERROR') + ' ' + String(o.error.text || '').slice(0, 60);   // v115 브이월드 키 오류(INCORRECT_KEY·UNAVAILABLE_KEY·만료·도메인 불일치)
     if (o.totalCount != null && total == null) total = Number(o.totalCount) || 0;
     if (Array.isArray(o.field)) { arr = o.field; return; }
     Object.keys(o).forEach(k => find(o[k], depth + 1));
@@ -14029,7 +14036,10 @@ function landParcel(p) {
   const C = CacheService.getScriptCache(), ck = 'lp1_' + pnu, hit = C.get(ck);
   if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   const r = { ok: true, v: 83 };
-  ['feat', 'price', 'use', 'own', 'house'].forEach(k => { r[k] = landVwCall(k, pnu); });   // v109 house = 개별주택가격(단독·다가구 — 아파트·땅은 빈 목록)
+  ['feat', 'price', 'use', 'own', 'house'].forEach(k => {   // v113 대표 12/12 07:02 '우리 저장 자료로 답' — 공시지가·개별주택가격·토지특성은 집예보가 모아 둔 자료 먼저, 없을 때만 브이월드
+    const s = (k === 'price' || k === 'house' || k === 'feat') ? landStored(k, pnu) : null;
+    r[k] = s || landVwCall(k, pnu);
+  });   // v109 house = 개별주택가격(단독·다가구 — 아파트·땅은 빈 목록)
   if (r.house && r.house.ok) r.house.rows.sort((a, b) => String(a.stdrYear).localeCompare(String(b.stdrYear)));
   if (r.feat.ok === false && r.feat.why === 'no_key') return { ok: false, err: 'no_key' };
   if (r.own && r.own.ok) {                                            // 공유자 수만(소유 구분·공유인수) — 이름 등은 처음부터 고르지 않음
@@ -14073,7 +14083,7 @@ function landTidy(r) {
   if (!r || !r.ok) return r;
   const byYear = (rows, f) => { const m = {}; (rows || []).forEach(x => { const y = String(x.stdrYear || ''); if (!y) return; if (!m[y] || String(x.lastUpdtDt || '') > String(m[y].lastUpdtDt || '')) m[y] = x; }); return Object.keys(m).sort().map(y => f(m[y])); };
   const o = { ok: true };
-  if (r.feat && r.feat.ok) { const f = byYear(r.feat.rows, x => x).pop(); if (f) o.feat = { year: f.stdrYear, area: f.lndpclAr, jimok: f.lndcgrCodeNm, zone: [f.prposArea1Nm, f.prposArea2Nm].filter(Boolean).join(', '), use: f.ladUseSittnNm, height: f.tpgrphHgCodeNm, shape: f.tpgrphFrmCodeNm, road: f.roadSideCodeNm }; }
+  if (r.feat && r.feat.ok) { const f = byYear(r.feat.rows, x => x).pop(); if (f) o.feat = { year: f.stdrYear, lp: +f.pblntfPclnd || null, area: f.lndpclAr, jimok: f.lndcgrCodeNm, zone: [f.prposArea1Nm, f.prposArea2Nm].filter(Boolean).join(', '), use: f.ladUseSittnNm, height: f.tpgrphHgCodeNm, shape: f.tpgrphFrmCodeNm, road: f.roadSideCodeNm }; }
   if (r.price && r.price.ok) o.price = byYear(r.price.rows, x => [x.stdrYear, +x.pblntfPclnd || null]).filter(x => x[1]).slice(-10);
   if (r.house && r.house.ok) o.house = byYear(r.house.rows, x => [x.stdrYear, +x.housePc || null, +x.buldAllTotAr || null, +x.ladRegstrAr || null]).filter(x => x[1]).slice(-10);
   if (r.use && r.use.ok) { const m = {}; (r.use.rows || []).forEach(x => { const k = x.prposAreaDstrcCode || x.prposAreaDstrcCodeNm; if (k && !m[k]) m[k] = [x.prposAreaDstrcCodeNm, x.cnflcAtNm || '']; }); o.rules = Object.keys(m).map(k => m[k]).slice(0, 30); }
@@ -14081,15 +14091,86 @@ function landTidy(r) {
   ['feat', 'price', 'use', 'house'].forEach(k => { if (r[k] && r[k].ok === false) (o.miss = o.miss || []).push(k); });
   return o;
 }
+/* v113 저장 자료 먼저(engine scripts/parcel_bulk.py — timing 공개 저장소 data/parcel/<종류>/<시군구 5자리>.json.gz, PNU 열쇠 공시 값만):
+   시군구 파일 하나를 받아 압축을 풀고 그 PNU 한 줄만 글자로 찾아 읽음(파일 전체를 해석하지 않음). 파일이 없으면 1시간 동안 다시 묻지 않음.
+   돌려주는 모양은 브이월드 응답(landVwCall)과 같게 — rows 한 줄(그 해 값) + stored: true. 실패·없음이면 null → 브이월드로. */
+const PARCEL_RAW = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-timing/main/data/parcel/';
+function landStored(kind, pnu) {
+  if (!/^\d{19}$/.test(String(pnu || ''))) return null;
+  const C = CacheService.getScriptCache(), sgg = pnu.slice(0, 5), miss = 'lsm_' + kind + sgg;
+  if (C.get(miss)) return null;
+  let txt = '';
+  try {
+    const r = UrlFetchApp.fetch(PARCEL_RAW + kind + '/' + sgg + '.json.gz', { muteHttpExceptions: true, followRedirects: true });
+    if (r.getResponseCode() !== 200) { try { C.put(miss, '1', 3600); } catch (e) {} return null; }
+    const b = r.getBlob(); b.setContentType('application/x-gzip');
+    txt = Utilities.ungzip(b).getDataAsString('UTF-8');
+  } catch (e) { return null; }
+  const year = ((txt.slice(0, 400).match(/"year":"(\d{4})"/) || [])[1]) || '', at = ((txt.match(/"at":"(\d{4}-\d\d-\d\d)"/) || [])[1]) || '';
+  const i = txt.indexOf('"' + pnu + '":');
+  if (i < 0) return { ok: true, rows: [], total: 0, stored: true, year: year };
+  let j = i + pnu.length + 3, v;
+  if (txt[j] === '[') { let d = 0, q = false, k = j; for (; k < txt.length; k++) { const c = txt[k]; if (q) { if (c === '\\') k++; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === '[') d++; else if (c === ']' && --d === 0) break; } try { v = JSON.parse(txt.slice(j, k + 1)); } catch (e) { return null; } }
+  else { const m = txt.slice(j, j + 24).match(/^-?\d+(\.\d+)?/); if (!m) return null; v = +m[0]; }
+  const row = x => Object.assign({ stdrYear: year, lastUpdtDt: at }, x);
+  if (kind === 'price') return { ok: true, stored: true, total: 1, rows: [row({ pblntfPclnd: v })] };
+  if (kind === 'house') return { ok: true, stored: true, total: v.length, rows: (Array.isArray(v[0]) ? v : [v]).map(h => row({ housePc: h[0], buldAllTotAr: h[1], ladRegstrAr: h[2] })) };
+  if (kind === 'feat') return { ok: true, stored: true, total: 1, rows: [row({ lndpclAr: v[0], lndcgrCodeNm: v[1], prposArea1Nm: v[2], prposArea2Nm: v[3], ladUseSittnNm: v[4], tpgrphHgCodeNm: v[5], tpgrphFrmCodeNm: v[6], roadSideCodeNm: v[7], pblntfPclnd: v[8] })] };
+  return null;
+}
+/* v113 건물 시가표준액 추정(상가·사무실·공장 — 재산세·증여 취득세의 건물 부분 기준값) — 행정안전부 「지방세 시가표준액 조사·산정 기준」(훈령 제417호, 2026-01-01 시행) 제19조:
+   건물신축가격기준액 × 구조지수(별표4) × 용도지수(별표5) × 위치지수(별표6, 부속 토지 개별공시지가) × 경과연수별 잔가율(별표7, 최종 10%) × 면적 × 가감산율.
+   가감산율(층·승강기·대형 건물 등)은 건물마다 달라 빼고 '추정'으로만 말함. 오피스텔(건물마다 행안부 고시)·주택(공시가격이 따로 있음)은 계산하지 않음.
+   2026년 건물신축가격기준액(행안부 고시): 상업용 860,000원/㎡ · 공업용 840,000원/㎡. 표 값은 매년 1월 고시 때 바꿈. */
+const STDV = { year: 2026, base: { 상업: 860000, 공업: 840000 },
+  struct: [[/철골철근콘크리트|철골콘크리트|SRC/, 1.20, 0.018], [/경량철골/, 0.65, 0.09], [/철근콘크리트|라멘|프리캐스트|PC조/, 1.00, 0.0225], [/철골/, 1.00, 0.045], [/석조/, 1.00, 0.03], [/시멘트벽돌|ALC|황토/, 0.90, 0.045], [/연와|벽돌/, 1.00, 0.045], [/블록/, 0.60, 0.09], [/조립식|패널|샌드위치/, 0.55, 0.09], [/목/, 0.83, 0.045]],
+  use: [[/근린생활|소매점|일반음식점|휴게음식점|판매시설/, 1.12, '상업'], [/업무시설|사무소|금융/, 1.12, '상업'], [/공장/, 0.80, '공업']],
+  loc: [[10e3, .80], [30e3, .82], [50e3, .84], [100e3, .86], [150e3, .88], [200e3, .90], [350e3, .92], [500e3, .94], [650e3, .96], [800e3, .98], [1e6, 1.00], [1.2e6, 1.03], [1.6e6, 1.06], [2e6, 1.09], [2.5e6, 1.12], [3e6, 1.15], [4e6, 1.18], [5e6, 1.21], [6e6, 1.24], [7e6, 1.27], [8e6, 1.30], [9e6, 1.33], [10e6, 1.36], [20e6, 1.40], [30e6, 1.45], [40e6, 1.50], [50e6, 1.55], [60e6, 1.60], [70e6, 1.63], [80e6, 1.66], [Infinity, 1.69]] };
+function bldStdVal(b, landWon, year) {
+  if (!b || !(+b.area > 0) || /오피스텔|공동주택|아파트|단독주택|다가구|다세대|연립/.test(String(b.use || '') + String(b.useEtc || ''))) return null;
+  const st = STDV.struct.find(x => x[0].test(String(b.struct || ''))), us = STDV.use.find(x => x[0].test(String(b.use || '')));
+  if (!st || !us || !(+landWon > 0)) return null;
+  const loc = STDV.loc.find(x => +landWon <= x[0])[1], age = Math.max(0, (year || STDV.year) - (+b.year || (year || STDV.year))), rest = Math.max(0.1, 1 - st[2] * age);
+  let per = Math.floor(STDV.base[us[2]] * st[1] * us[1] * loc * rest / 1000) * 1000; if (per < 1000) per = 1000;   // 제19조 단서: ㎡당 1,000원 미만 버림
+  return { per: per, total: Math.round(per * b.area), f: { base: STDV.base[us[2]], struct: st[1], use: us[1], loc: loc, rest: Math.round(rest * 1000) / 1000, age: age }, year: STDV.year };
+}
+/** 건축물대장 표제부(국토교통부 건축HUB — DATA_GO_KR_KEY, 활용신청돼 있음: timing estbld) → 이 필지의 가장 큰 건물 한 동(주용도·구조·연면적·사용승인 연도·층수). 소유자 칸 없음 */
+function bldTitleOf(pnu) {
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY');
+  if (!key || !/^\d{19}$/.test(pnu)) return null;
+  const C = CacheService.getScriptCache(), ck = 'bt1_' + pnu, hit = C.get(ck);
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  let it = [];
+  try {
+    const j = dpGetJson('https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu[10] === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=30&pageNo=1&_type=json');
+    const x = (((j || {}).response || {}).body || {}).items; it = x && x.item ? [].concat(x.item) : [];
+  } catch (e) { return null; }
+  const b = it.map(x => ({ use: String(x.mainPurpsCdNm || ''), useEtc: String(x.etcPurps || '').slice(0, 40), struct: String(x.strctCdNm || x.etcStrct || ''), area: +x.totArea || 0,
+    year: +(String(x.useAprDay || '').replace(/\D/g, '').slice(0, 4)) || null, floors: +x.grndFlrCnt || null, under: +x.ugrndFlrCnt || null, name: String(x.bldNm || '').slice(0, 30) }))
+    .filter(x => x.area > 0).sort((a, c) => c.area - a.area);
+  const o = b.length ? { n: b.length, main: b[0] } : { n: 0 };
+  try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
+  return o;
+}
 function landAddr(p) {
   const addr = String((p || {}).addr || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
   if (addr.length < 4) return { ok: false, err: 'addr' };
   const g = landPnuOf(addr);
   if (!g) return { ok: false, err: 'notfound' };
-  const t = landTidy(landParcel({ pnu: g.pnu }));
+  const lp = landParcel({ pnu: g.pnu }), t = landTidy(lp);
   if (!t || !t.ok) return { ok: false, err: (t && t.err) || 'fail' };
-  return Object.assign({ v: 109, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'),
-    src: '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획' }, t);
+  const stored = ['price', 'house', 'feat'].filter(k => lp[k] && lp[k].stored && (lp[k].rows || []).length);
+  const bt = bldTitleOf(g.pnu);   // v113 건축물대장 표제부(큰 건물 한 동) + 건물 시가표준액 추정
+  if (bt && bt.main) {
+    const m = bt.main, lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null;
+    t.bld = { n: bt.n, use: m.use, struct: m.struct, area: m.area, year: m.year, floors: m.floors, under: m.under };
+    const sv = bldStdVal(m, lw, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy'));
+    if (sv) t.stdval = sv;
+  }
+  try { const en = bldEnergyOf(g.pnu); if (en) t.energy = en; } catch (e) {}   // v117 건물 에너지(건축HUB) — 실패해도 나머지 그대로
+  if (!t.price && !t.house && !t.feat && !t.rules && !t.bld) return { ok: false, err: 'source_down', label: g.label };   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
+  return Object.assign({ v: 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
+    src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획' + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
 }
 /* v109 대량 수집 중계(대표 2026-12-12 07:08 '자동으로 — 전국 공시지가·개별주택가격·토지특성 12/22 목표'): 브이월드는 GitHub 서버에서 막혀(timing devmap 11/21 HTTP 502)
    GitHub Actions 가 이 서버에 한 쪽(법정동 코드 앞자리 + 연도 + 쪽 번호)씩 부탁하면 서버가 브이월드에서 받아 공적 값만 돌려줌(PNU 포함 — 공시 값).
@@ -14107,11 +14188,99 @@ function landProbe(p) {
   const pnu = String((p || {}).pnu || '1114010300').replace(/\D/g, '').slice(0, 19);
   if (pnu.length < 5) return { ok: false, err: 'pnu' };
   const C = CacheService.getScriptCache(), ck = 'lpb_' + pnu, hit = C.get(ck);
-  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
-  const o = { ok: true, v: 109, len: pnu.length };
-  ['price', 'house', 'feat', 'use'].forEach(k => { const x = landVwCall(k, pnu, 1); o[k] = x.ok ? { total: x.total, n: x.rows.length, year: (x.rows[0] || {}).stdrYear || '' } : { err: x.why }; });
+  const fresh = String((p || {}).fresh || '') === '1' && !C.get('lpf');   // v115 배포 확인용 새로 묻기(10분에 한 번만 — 공개 주소라 남용 막음)
+  if (hit && !fresh) { try { return JSON.parse(hit); } catch (e) {} }
+  if (fresh) { try { C.put('lpf', '1', 600); } catch (e) {} }
+  const o = { ok: true, v: 115, len: pnu.length, fresh: fresh, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
+  ['price', 'house', 'feat', 'use'].forEach(k => { const x = landVwCall(k, pnu, 1); o[k] = x.ok ? { total: x.total, n: x.rows.length, year: (x.rows[0] || {}).stdrYear || '' } : { err: x.why, msg: x.msg || '' }; });
+  if (['price', 'house', 'feat', 'use'].every(k => o[k].err)) o.diag = vwDiag();
   try { C.put(ck, JSON.stringify(o), 3600); } catch (e) {}
   return o;
+}
+/** v115 브이월드 접속 원인 가리기(값·키 없이): 키가 있는지·첫 화면 접속·주소 검색 API·다른 국내 공공 서버 비교 → 'network'(구글 서버에서 브이월드까지 연결이 안 됨 — 해외 접속 차단 또는 브이월드 장애) | 'key'(키 만료·도메인 불일치) | 'ok' */
+function vwSafeMsg(e, key) {
+  let m = String((e && e.message) || e || '').replace(/https?:\/\/\S+/g, '(주소)');
+  if (key) m = m.split(key).join('***');
+  return m.replace(/key=[^&\s]+/gi, 'key=***').slice(0, 90);
+}
+function vwDiag() {
+  const P = PropertiesService.getScriptProperties(), key = P.getProperty('VWORLD_KEY'), host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim();
+  const hit = (url, k) => { try { const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true }); const t = String(r.getContentText() || ''); return { http: r.getResponseCode(), err: ((t.match(/"code"\s*:\s*"([A-Z_]+)"/) || [])[1]) || '' }; } catch (e) { return { fail: vwSafeMsg(e, k) }; } };
+  const d = { key: !!key, domain: host.replace(/^https?:\/\//, '').slice(0, 60) };
+  d.home = hit('https://www.vworld.kr/', key);
+  d.api = key ? hit('https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&type=road&format=json&refine=true&simple=true&query=' + encodeURIComponent('서울특별시 중구 세종대로 110') + '&key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host), key) : null;
+  d.other = hit('https://apis.data.go.kr/', '');
+  const net = x => x && (x.fail || x.http >= 500);
+  d.why = !key ? 'no_key' : (net(d.api) && net(d.home) && !net(d.other)) ? 'network' : (d.api && /KEY|DOMAIN/.test(d.api.err || '')) ? 'key' : net(d.api) ? 'network' : 'ok';
+  return d;
+}
+/* v117 대표 2026-12-12 09:18 활용신청 4건(음식점·카페 인허가, 단지·건물 에너지) — 기존 DATA_GO_KR_KEY 로 되는지 배포 때 확인(값 없이 상태·칸 이름만, 10분 캐시).
+   상태: ok(정상·자료 없음 포함) | unregistered(활용신청 승인 전·키 미반영 — 신청 뒤 최대 1시간) | no_api(주소 후보가 틀림) | down(연결 실패). 맞은 주소는 6시간 기억(건물 에너지 즉시 조회가 씀). */
+const API_CANDS = {
+  food_rest: ['https://apis.data.go.kr/1741000/general_restaurants/info', 'https://apis.data.go.kr/1741000/general_restaurant/info'],
+  food_cafe: ['https://apis.data.go.kr/1741000/rest_cafes/info'],
+  bld_elec: ['https://apis.data.go.kr/1613000/BldEngyHubService/getBeElctyUsgInfo', 'https://apis.data.go.kr/1613000/BldEngyService_v2/getBeElctyUsgInfo'],
+  bld_gas: ['https://apis.data.go.kr/1613000/BldEngyHubService/getBeGasUsgInfo', 'https://apis.data.go.kr/1613000/BldEngyService_v2/getBeGasUsgInfo'],
+  apt_energy: ['https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearchV2', 'https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearch']
+};
+function apiState(http, t) {
+  t = String(t || '');
+  if (/SERVICE_KEY_IS_NOT_REGISTERED|SERVICE_ACCESS_DENIED|DEADLINE_HAS_EXPIRED|UNREGISTERED_IP|등록되지 않은 서비스키|<returnReasonCode>(20|30|31|32)</.test(t) || http === 401 || http === 403) return 'unregistered';
+  if (http === 404 || /API not found|Unexpected errors|존재하지 않는/i.test(t)) return 'no_api';
+  if (http >= 500) return 'down';
+  return http === 200 ? 'ok' : 'http' + http;
+}
+function apiFields(t) { const m = {}; (String(t || '').match(/"([A-Za-z_][A-Za-z0-9_]{2,30})"\s*:/g) || []).slice(0, 400).forEach(x => { m[x.replace(/[":\s]/g, '')] = 1; }); return Object.keys(m).filter(k => !/^(header|body|items|item|response|resultCode|resultMsg|numOfRows|pageNo|totalCount)$/.test(k)).slice(0, 25); }
+function apiTry(kind, q) {
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY');
+  if (!key) return { st: 'no_key' };
+  const C = CacheService.getScriptCache(), known = C.get('apiep_' + kind), list = (known ? [known] : []).concat(API_CANDS[kind].filter(u => u !== known));
+  let last = { st: 'down' };
+  for (const u of list) {
+    let http = 0, t = '';
+    try { const r = UrlFetchApp.fetch(u + '?serviceKey=' + dpKeyParam(key) + '&' + q, { muteHttpExceptions: true, followRedirects: true }); http = r.getResponseCode(); t = r.getContentText(); }
+    catch (e) { last = { st: 'down', msg: vwSafeMsg(e, key) }; continue; }
+    const st = apiState(http, t);
+    last = { st: st, http: http, ep: u.replace('https://apis.data.go.kr/', ''), t: t };
+    if (st === 'ok') { try { C.put('apiep_' + kind, u, 21600); } catch (e) {} return last; }
+    if (st === 'unregistered') return last;
+  }
+  return last;
+}
+function apiProbe() {
+  const C = CacheService.getScriptCache(), hit = C.get('apiprobe');
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const ym = Utilities.formatDate(new Date(Date.now() - 62 * 864e5), 'Asia/Seoul', 'yyyyMM');
+  const Q = { food_rest: 'pageNo=1&numOfRows=1&returnType=json&type=json', food_cafe: 'pageNo=1&numOfRows=1&returnType=json&type=json',
+    bld_elec: 'sigunguCd=11140&bjdongCd=10300&platGbCd=0&bun=0031&ji=0000&useYm=' + ym + '&numOfRows=3&pageNo=1&_type=json',   // 서울시청(공공 건물)
+    bld_gas: 'sigunguCd=11140&bjdongCd=10300&platGbCd=0&bun=0031&ji=0000&useYm=' + ym + '&numOfRows=3&pageNo=1&_type=json',
+    apt_energy: 'kaptCode=A10027875&reqDate=' + ym + '&_type=json' };
+  const o = { ok: true, v: 117, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
+  Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; });
+  try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
+  return o;
+}
+/** v117 건물별 월 전기·가스 사용량(건축HUB 건물에너지정보 — 필지 조회에 붙임, 최근 6개월, 값만). 칸 이름은 응답에서 찾음(사용년월·사용량) */
+function bldEnergyOf(pnu) {
+  if (!/^\d{19}$/.test(pnu)) return null;
+  const C = CacheService.getScriptCache(), ck = 'be1_' + pnu, hit = C.get(ck);
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const base = 'sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu[10] === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=50&pageNo=1&_type=json';
+  const o = {};
+  for (const k of ['bld_elec', 'bld_gas']) {
+    const rows = [];
+    for (let i = 2; i <= 7; i++) {
+      const ym = Utilities.formatDate(new Date(Date.now() - i * 30.5 * 864e5), 'Asia/Seoul', 'yyyyMM');
+      const r = apiTry(k, base + '&useYm=' + ym);
+      if (r.st !== 'ok') { if (r.st !== 'ok' && !rows.length) o.st = r.st; break; }
+      let it = []; try { const j = JSON.parse(r.t); const x = (((j || {}).response || {}).body || {}).items; it = x && x.item ? [].concat(x.item) : []; } catch (e) {}
+      const sum = it.reduce((a, x) => { const f = Object.keys(x).find(f => /usage|useQty|usgQty|sumQty/i.test(f)); return a + (f ? +x[f] || 0 : 0); }, 0);
+      if (it.length) rows.push([ym, Math.round(sum)]);
+    }
+    if (rows.length) o[k === 'bld_elec' ? 'elec' : 'gas'] = rows.reverse();
+  }
+  try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
+  return (o.elec || o.gas) ? o : null;
 }
 /** 대표 확인용: 편집기 위 함수 목록에서 landSelfTest 를 고르고 '실행' → 아래 '실행 로그'에 자료별 결과. 시험 필지는 서울시청 부지(공공 건물). */
 function landSelfTest() {
@@ -14406,8 +14575,8 @@ const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1,
    한도(대표 10:44 정정): 총액 LLM_BUDGET_KRW(기본 50,000원 — 대표가 스크립트 속성으로 늘림)의 80%·90%에서는 멈추지 않고 대표에게 메일(누적·남은 금액·하루 평균·예상 소진일),
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
    시험 코드 기기(대표)는 지금처럼 총액 100%·기기 하루 LLM_DEV_DAY 까지 */
-const LLM_PUB_SHARE = 1, LLM_PUB_DEV_DAY0 = 100, LLM_PUB_DAY_N0 = 5000, LLM_PUB_CAP0 = 50000;   // v113 일반 방문자 월 상한 5만 원(대표 12/12 08:14)   // v98 대표 10:44 정정: 80%·90%는 알림 메일만(계속 실제 AI), 100%(승인 상한)에서만 기본 답. 호출 상한은 남용 방지용으로 넉넉히
-/* v113 대표 12/12 08:14~08:22 '모든 사용자 외부 AI'(처리방침 calc #62 12/12 시행 뒤): 기본 켜짐 — 스크립트 속성 LLM_PUBLIC='0' 일 때만 끔(장애·비상) */
+const LLM_PUB_SHARE = 1, LLM_PUB_DEV_DAY0 = 100, LLM_PUB_DAY_N0 = 5000;   // v98 대표 10:44 정정: 80%·90%는 알림 메일만(계속 실제 AI), 100%(승인 상한)에서만 기본 답. 호출 상한은 남용 방지용으로 넉넉히
+/* v118 대표 12/12 08:14~08:22 '모든 사용자 외부 AI'(처리방침 calc #62 12/12 시행 뒤): 기본 켜짐 — 스크립트 속성 LLM_PUBLIC='0' 일 때만 끔(장애·비상) */
 function llmPublic(P) { try { return (P || PropertiesService.getScriptProperties()).getProperty('LLM_PUBLIC') !== '0'; } catch (e) { return false; } }
 
 /* 시스템 지시문(서버에만 보관 — 화면·저장소 공개 파일에 두지 않음) */
@@ -14443,10 +14612,12 @@ const LLM_SYS = [
   '26. 화면이 "숫자 검증"이라고 돌려보내면 방금 답에서 근거 없는 숫자를 도구로 확인해 고치거나 빼고, 같은 내용을 다시 쓴다. 사과하거나 검증 이야기를 사용자에게 하지 않는다.',   // v100
   '27. <기억한 조건>은 사용자가 이 대화에서 이미 말한 값이다 — 그 항목(집 수·현금·소득·대출·월세·공실 등)은 다시 묻지 말고 그대로 계산·설명에 쓴다. 대화 첫머리에 이미 붙어 있는 도구 결과(call_id 가 pre_ 로 시작 — 화면이 사용자 문장으로 미리 계산한 것)가 질문에 맞으면 그 결과로 바로 답하고, 같은 도구를 같은 질문으로 다시 부르지 않는다. 질문과 맞지 않으면 무시하고 맞는 도구를 부른다. 답은 600자 안으로 핵심부터 쓴다.',   // v102
   '28. 대출 금리는 news_rates 결과의 숫자·공시 기준일·출처(금융감독원 금융상품한눈에 공시·한국은행·한국주택금융공사)를 그대로 말하고, 공시 금리는 확정 제안이 아니며 실제 금리는 신용·소득·담보·우대 조건에 따라 달라진다고 덧붙인다. 특정 은행·상품을 권하지 않고("이 상품을 받으세요" 금지), 결과에 없는 금리를 지어내지 않는다. 결과가 none 이면 "아직 금리 자료를 받기 전이에요"라고 말한다.',   // v109 금융상품한눈에 공시 금리
-  '29. 특정 주소의 땅·단독·다가구 공시가격(개별공시지가·개별주택가격), 지목·용도지역·도로접면, 토지이용계획 규제는 parcel_info 도구로 확인한다(주소는 사용자가 말한 것만). 공시가격은 세금 기준값이지 시세가 아니라고 함께 말한다. COFIX(변동금리 기준)·주택구입부담지수·건설공사비지수·개인/법인 토지 소유·산업단지·서울 구별 생활인구·음식점/카페 개업·폐업 수는 public_stats 도구 결과의 숫자·기준일만 쓴다.',   // v110
+  '29. 특정 주소의 땅·단독·다가구 공시가격(개별공시지가·개별주택가격), 지목·용도지역·도로접면, 토지이용계획 규제는 parcel_info 도구로 확인한다(주소는 사용자가 말한 것만). 공시가격은 세금 기준값이지 시세가 아니라고 함께 말한다. 상가·사무실·공장 건물의 시가표준액은 parcel_info 결과 stdval(행정안전부 산정 기준으로 계산한 추정 — 가감산율 제외)만 쓰고 "추정이며 정확한 값은 위택스·구청 세무과 확인"이라고 말한다. 오피스텔·주택은 추정하지 않는다. COFIX(변동금리 기준)·주택구입부담지수·건설공사비지수·개인/법인 토지 소유·산업단지·서울 구별 생활인구·음식점/카페 개업·폐업 수는 public_stats 도구 결과의 숫자·기준일만 쓴다.',   // v110
   '30. 사용자가 준 숫자로 하는 계산(합계·차액·부족액·나눗셈·비율·평↔㎡·단순 수익률·전세→월세 전환·버틸 기간)은 직접 셈하지 말고 calc_card 의 q 에 식으로 넣는다(예: "5억 + 350만 + 220만 − 3억 61만 − 1억 3천만", "2억 ÷ 200만", "1억 4,400만 ÷ 72억"). 앞 대화에 이미 나온 값(매매가·현금·비상금·대출·세금·중개보수)은 다시 묻지 말고 식에 넣는다. 결과가 nomatch·need 이면 숫자와 + − × ÷ 괄호만 남긴 식으로 한 번 더 부른다. 이런 계산을 "확인하지 못했어요"로 미루거나 계산기 화면으로 돌리지 않는다.',   // v112 계산 회피(실제 AI 시험 12/12)
   '31. 이미 들은 조건을 "~는 기억하고 있어요"처럼 답마다 따로 되풀이하지 않는다 — 계산·설명에 쓰기만 한다(사용자가 "기억해?"·"왜 또 물어"라고 할 때만 짧게 정리).',   // v111
   '32. 도구 결과의 지역 단위(시·구 전체 합계인지 동 하나인지)·기간·건수를 그대로 말한다. 구 전체 집계를 동 하나의 숫자처럼 쓰지 않고, 도구 결과에 없는 개별 거래 예시·날짜·금액을 만들지 않는다.',   // v111
+  '33. 대출 갈아타기(대환) 점검은 news_rates 에 사용자가 말한 지금 금리·남은 대출금·남은 기간만 담아 부르고, 결과의 한 달 차이·공시 기준일을 그대로 말한다. 은행·상품 이름을 말하거나 권하지 않고("갈아타세요" 금지), 중도상환수수료·인지세 같은 비용을 빼야 실제로 남는 돈이라고 덧붙인다. 지금 금리를 모르면 되묻는다.',   // v114 아이디어 ③
+  '34. 답이 처음 듣기 어려운 핵심 낱말(전세가율·채권최고액·대항력·확정일자·중도상환수수료·DSR·LTV·코픽스·공시가격·과세기준일·계약갱신요구권·용도지역 등)에 기대고 있으면, 답 맨 끝에 "알아 두면 좋은 개념 — 낱말: 쉬운 한 문장"을 한 줄만 붙인다. 이 대화에서 이미 풀어 준 낱말, 인사·짧은 확인 답에는 붙이지 않는다. 권유·예측을 넣지 않고 600자 안에 포함한다.'   // v114 아이디어 ⑦
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -14471,7 +14642,7 @@ function llmProps() {
   const P = PropertiesService.getScriptProperties(), num = (k, d) => { const v = Number(P.getProperty(k)); return v > 0 ? v : d; };
   return { P, key: String(P.getProperty('OPENAI_API_KEY') || '').trim(), code: String(P.getProperty('LLM_TEST_CODE') || '').trim(),
     budget: num('LLM_BUDGET_KRW', LLM_BUDGET0), day: num('LLM_DAY_KRW', LLM_DAY0), devDay: num('LLM_DEV_DAY', LLM_DEV_DAY0), fx: num('LLM_USD_KRW', LLM_FX0),
-    pub: LLM_OPEN || llmPublic(P), pubCap: num('LLM_PUB_CAP_KRW', LLM_PUB_CAP0), pubDevDay: num('LLM_PUB_DEV_DAY', LLM_PUB_DEV_DAY0), pubDayN: num('LLM_PUB_DAY_N', LLM_PUB_DAY_N0),
+    pub: LLM_OPEN || llmPublic(P), pubDevDay: num('LLM_PUB_DEV_DAY', LLM_PUB_DEV_DAY0), pubDayN: num('LLM_PUB_DAY_N', LLM_PUB_DAY_N0),
     /* v101 두 AI 시험 토큰·지인 베타(링크) */
     tt: String(P.getProperty('AI_TEST_TOKEN') || '').trim(), testDay: num('AI_TEST_DAY_KRW', AI_TEST_DAY0), testDevDay: num('AI_TEST_DEV_DAY', AI_TEST_DEV_DAY0),
     beta: P.getProperty('BETA_OPEN') === '1', btok: String(P.getProperty('BETA_LINK_TOKEN') || '').trim(), betaCap: num('BETA_HARD_CAP_KRW', BETA_CAP0),
@@ -14583,15 +14754,11 @@ function llmReserve(A, devKey, tier, est, pub, who) {
     const stop = (why, sub, lines, once) => { u.stop++; u.day.stop++; llmMail(u, 'llm-' + why + (typeof once === 'string' ? ':' + once : ''), sub, lines, once); llmSave(A.P, u); return { stop: why }; };
     if (pub) {   // v98 일반 방문자 한도(기존 승인 예산 안 — 자동 충전 없음)
       if (u.won + est > A.budget * LLM_PUB_SHARE) return stop('pubcap', `내 비서 AI 예산(${A.budget.toLocaleString()}원)에 닿아 일반 방문자는 기본 답으로 바꿨어요`, llmBudgetLines(u, A), 'pubcap:' + A.budget);
-      /* v113 일반 방문자 월 상한(대표 12/12 08:14 — 5만 원, 스크립트 속성 LLM_PUB_CAP_KRW): 70·80·90% 에서 대표에게 미리 알림(올릴 시간), 100% 에서만 멈춤(화면은 짧은 안내) */
-      const pubMon = aiWhoWon((u.mon && u.mon.who) || {}, 'pub'), pct = A.pubCap > 0 ? (pubMon + est) / A.pubCap : 0, mk = (u.mon && u.mon.m) || '';
-      [0.7, 0.8, 0.9].forEach(t => { if (pct >= t) llmMail(u, 'llm-pubwarn:' + mk + ':' + t, `내 비서 일반 방문자 AI 이번 달 ${Math.round(t * 100)}% 사용(상한 ${A.pubCap.toLocaleString()}원)`, [`이번 달 일반 방문자 사용 약 ${Math.round(pubMon).toLocaleString()}원 / 상한 ${A.pubCap.toLocaleString()}원.`, '상한에 닿으면 일반 방문자 답이 멈추니, 늘리려면 스크립트 속성 LLM_PUB_CAP_KRW 를 올려 주세요(OpenAI 잔액도 함께 확인).'], true); });
-      if (A.pubCap > 0 && pubMon + est > A.pubCap) return stop('pubcap', `내 비서 일반 방문자 AI 이번 달 상한(${A.pubCap.toLocaleString()}원) 도달`, [`이번 달 일반 방문자 사용 약 ${Math.round(pubMon).toLocaleString()}원.`, '스크립트 속성 LLM_PUB_CAP_KRW 를 올리면 바로 다시 실제 AI 로 답해요.'], 'pubmon:' + mk + ':' + A.pubCap);
       if (Number(u.day.pubn || 0) >= A.pubDayN) return stop('pubday', `내 비서 실제 AI 일반 방문자 오늘 호출 상한(${A.pubDayN}회) 도달 — 내일까지 기본 답`, [`스크립트 속성 LLM_PUB_DAY_N 으로 바꿀 수 있어요.`]);
       if (Number(u.dev[devKey] || 0) >= A.pubDevDay) { u.stop++; u.day.stop++; llmSave(A.P, u); return { stop: 'dev' }; }
       u.day.pubn = Number(u.day.pubn || 0) + 1;
     }
-    const mainWon = u.won - aiWhoWon(u.who, 'beta') + wkUse(A.P).main;   // v101 대표·시험·일반 = LLM_BUDGET_KRW 안(베타는 따로) · v103 + 새 AI 상담 서버 자체 사용액(통합 예산)
+    const wkU = wkUse(A.P), mainWon = u.won + wkU.main + wkU.beta;   // v118 대표 12/12 09:37 '5만원 상한 없애' — 대표·시험·일반·베타 모두 하나의 월 예산 LLM_BUDGET_KRW(50만) 안 · 새 AI 상담 서버 사용액 포함
     if (who === 'test' && aiWhoWon(u.day.who, 'test') + est > A.testDay) return stop('testday', `두 AI 실제 AI 시험 오늘 한도(${A.testDay.toLocaleString()}원) 도달 — 내일까지 시험만 멈춤`, [`오늘 시험 사용액 약 ${Math.round(aiWhoWon(u.day.who, 'test')).toLocaleString()}원. 대표·베타 사용에는 영향 없어요.`, '늘리려면 스크립트 속성 AI_TEST_DAY_KRW 값을 바꿔 주세요(배포 다시 안 해도 돼요).']);
     if (mainWon + est > A.budget) return stop('budget', `내 비서 AI 시험 총액 한도 도달 — 자체 경로로 바꿨어요`, [`누적 사용액 약 ${Math.round(u.won).toLocaleString()}원(한도 ${A.budget.toLocaleString()}원, 환율 1달러=${A.fx}원 가정).`,
       '지금부터 내 비서는 실제 AI 대신 자체 길잡이로 답해요. 한도를 늘리려면 스크립트 속성 LLM_BUDGET_KRW 를 바꿔 주세요(OpenAI 선불 잔액도 함께 확인).'], true);
@@ -14732,9 +14899,15 @@ function llmCall(b) {
   const code = res.getResponseCode();
   if (code !== 200) {
     llmAdd(A, tier, 0, 0, 0, true, b._who);
-    if (code === 401 || code === 403) withLock(() => { const u = llmUse(A.P); llmMail(u, 'llm-key', `내 비서 AI 키를 확인해 주세요(OpenAI 응답 ${code})`, ['스크립트 속성 OPENAI_API_KEY 값이 맞는지, 프로젝트에서 모델 사용이 허용돼 있는지 확인해 주세요. 그동안 내 비서는 자체 길잡이로 답해요.']); llmSave(A.P, u); });
-    if (code === 429) withLock(() => { const u = llmUse(A.P); llmMail(u, 'llm-429', '내 비서 AI 요청이 거절됐어요(OpenAI 429 — 크레딧 소진 또는 속도 제한)', ['OpenAI 결제 화면의 남은 크레딧을 확인해 주세요(자동 충전은 꺼 둔 상태가 맞아요). 그동안 내 비서는 자체 길잡이로 답해요.']); llmSave(A.P, u); });
-    return llmFail(code === 429 ? 'busy' : 'fail', { code: code });
+    if (code === 401 || code === 403) withLock(() => { const u = llmUse(A.P); aiAlert(u, 'llm-key', `내 비서 AI 키를 확인해 주세요(OpenAI 응답 ${code})`, ['스크립트 속성 OPENAI_API_KEY 값이 맞는지, 프로젝트에서 모델 사용이 허용돼 있는지 확인해 주세요. 그동안 내 비서는 자체 길잡이로 답해요.']); llmSave(A.P, u); });
+    /* v114 대표 12/12 09:1x '429·크레딧 소진은 바로 알림'(12/12 08:18~ 잔액 -3.37달러로 전부 429, 대표가 늦게 앎): 메일 + 대표 휴대폰 운영 알림을 바로, 같은 일은 한 시간에 한 번. insufficient_quota(크레딧)·rate_limit(속도) 구분 */
+    if (code === 429) { let ec = ''; try { const ej = JSON.parse(res.getContentText() || '{}'); ec = String((ej.error && (ej.error.code || ej.error.type)) || ''); } catch (e) { ec = ''; }
+      const quota = /quota|billing|insufficient/i.test(ec), hr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH');
+      withLock(() => { const u = llmUse(A.P); aiAlert(u, 'llm-429:' + hr, quota ? '내 비서 AI 멈춤 — OpenAI 크레딧 소진(429 insufficient_quota)' : '내 비서 AI 요청 거절(OpenAI 429 ' + (ec || '속도 제한') + ')', [quota ? 'OpenAI 결제 화면(platform.openai.com → Billing)에서 크레딧을 충전하거나 자동 충전을 켜 주세요. 충전 전까지 실제 AI 답이 모두 멈추고 화면은 "AI 연결이 잠시 원활하지 않아" 안내 뒤 집예보 자료로 답해요.' : 'OpenAI 사용 한도(Settings → Limits: 프로젝트·조직 한도)를 확인해 주세요. 그동안 화면은 안내 뒤 집예보 자료로 답해요.', `이번 달 대표·시험·일반 AI 사용 약 ${Math.round(Number(u.mon && u.mon.won) || 0).toLocaleString()}원.`]); llmSave(A.P, u); }); }
+    /* v116 진단(12/12 잔액·한도 정상인데 429 계속): OpenAI 오류 종류·짧은 문구·조직/프로젝트 머리글·요청 모델만 돌려줌(키·대화 글 없음) */
+    let ed = {}; try { const ej = JSON.parse(res.getContentText() || '{}'), er = ej.error || {}, hd = res.getHeaders ? res.getHeaders() : {}, hv = k => String(hd[k] || hd[k.toLowerCase()] || '').slice(0, 40);
+      ed = { et: String(er.type || '').slice(0, 40), ec: String(er.code || '').slice(0, 40), em: String(er.message || '').replace(/sk-[A-Za-z0-9_\-]+/g, 'sk-…').slice(0, 160), org: hv('openai-organization'), proj: hv('openai-project'), model: String(payload.model || '') }; } catch (e) { ed = { model: String(payload && payload.model || '') }; }
+    return llmFail(code === 429 ? 'busy' : 'fail', Object.assign({ code: code }, ed));
   }
   let j; try { j = JSON.parse(res.getContentText()); } catch (e) { llmAdd(A, tier, 0, 0, 0, true, b._who); return llmFail('bad'); }
   const r = llmRead(j), won = llmAdd(A, tier, r.tin, r.tcin, r.tout, false, b._who);
@@ -14754,7 +14927,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v113';
+const SERVER_VERSION = 'v118';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -14841,9 +15014,10 @@ function betaReserve(A, u, devKey, tier, est) {
   C.put(mk, String(mn + 1), 120);
   const monWon = aiWhoWon(u.mon.who, 'beta') + wkUse(A.P).beta, L = u.blast[devKey] || null;   // v103 + 새 서버의 이번 달 베타 사용액
   let grace = 0;
-  if (monWon + est > A.betaCap) {                                   // 비상 상한 — 진행 중 대화만 마무리
+  const wkB = wkUse(A.P), allWon = u.won + wkB.main + wkB.beta;   // v118 베타 따로 5만 원 상한 없앰 — 하나의 월 예산(50만) 안에서만 멈춤
+  if (allWon + est > A.budget) {                                    // 하나의 월 예산 도달 — 진행 중 대화만 마무리
     if (L && now - L.t < BETA_GRACE_MIN * 60000 && (L.g || 0) < BETA_GRACE_N) grace = (L.g || 0) + 1;
-    aiAlert(u, 'beta-cap-hit:' + A.betaCap, `지인 베타 월 비상 상한(${A.betaCap.toLocaleString()}원)에 닿았어요 — 새 대화는 기본 답, 진행 중 대화는 마무리 중`, betaLines(A, u));
+    aiAlert(u, 'beta-cap-hit:' + A.budget, `내 비서 AI 월 예산(${A.budget.toLocaleString()}원)에 닿았어요 — 지인 베타 새 대화는 멈춤, 진행 중 대화는 마무리 중`, betaLines(A, u));
     if (!grace) return stop('betacap');
   }
   u.bdev[devKey] = dn + 1; u.blast[devKey] = { t: now, g: grace };

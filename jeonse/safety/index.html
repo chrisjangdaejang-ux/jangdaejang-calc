@@ -31,6 +31,7 @@
 <script src="../../assets/gongsi.js?v=5"></script>
 <script src="../../assets/jsafe-core.js?v=5"></script>
 <script src="../../assets/region-stats-core.js?v=2"></script>
+<script src="../../assets/join-nudge.js?v=1"></script>
 <script src="../../assets/diag.js?v=1"></script>
 <script src="../../assets/products.js?v=7"></script>
 <script src="../../assets/config.js?v=25"></script>
@@ -376,6 +377,8 @@ async function run(top){
     if (my !== RUNNING) return;
     if (ab) $('res').insertAdjacentHTML('beforeend', `<section class="jacc" aria-label="${esc(ab.t)}"><h3>${esc(ab.t)}</h3><div class="jacc-n">${ab.nums.map(n => `<div><small>${esc(n.k)}</small><b>${esc(n.v)}</b>${n.s ? `<span>${esc(n.s)}</span>` : ''}</div>`).join('')}</div><p>${esc(ab.say)}</p><p class="jacc-s">${esc(ab.note)}${ab.asOf ? ` · ${esc(ab.asOf)}` : ''}${ab.src ? ` · <a href="${esc(ab.src.href)}" target="_blank" rel="noopener">${esc(ab.src.t)} 원문</a>` : ''}</p></section>`);
   }
+  /* 가치 순간 가입 한 줄(대표 12/12 08:28): 점검을 마친 뒤에만, 답을 막지 않음 — 만기 알림·등기 소식은 가입하면 받음(회원·닫음·로그인 꺼짐이면 안 보임) */
+  if (window.JDJ_JOIN) $('res').insertAdjacentHTML('beforeend', JDJ_JOIN.html('jeonse_alert', JB.SITE));
   /* 결과 아래 가벼운 모닝 브리핑 칸(우리 동네 전세 흐름) — 동네 이름만, 넣은 금액은 쓰지 않아요 */
   if (window.JDJ_PRODUCTS) $('res').insertAdjacentHTML('beforeend', JDJ_PRODUCTS.briefCard('free_jeonse', { g: S.code, dn: S.dong || '' }, { light: true }));
   if (window.jdjStat) jdjStat('feature_use', { feature: 'jsafe' });

@@ -216,7 +216,7 @@ function drawBrief(rows, gf, bst){
 }
 function drawLogin(){
   const el = $('login'); if (!AU || !AU.on() || AU.user()) { el.innerHTML = ''; return; }
-  el.innerHTML = `<p class="login">관심 목록은 지금 이 기기에만 저장돼 있어요. 카카오 간편 로그인하면 휴대폰·PC 어디서든 같은 목록을 볼 수 있어요.</p>${AU.btn('카카오 간편 로그인', 'watch')}`;
+  el.innerHTML = `<p class="login">관심 목록은 지금 이 기기에만 저장돼 있어요. 카카오 간편 로그인하면 휴대폰·PC 어디서든 같은 목록을 볼 수 있어요.</p>${AU.btn('카카오로 10초 가입', 'join_fav')}`;
 }
 W.onChange(() => main());
 main();

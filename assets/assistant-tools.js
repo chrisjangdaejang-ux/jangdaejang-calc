@@ -380,13 +380,17 @@
      서버는 주소·지번을 저장·기록하지 않음. 값은 공적 장부 값 그대로(시세 아님). 결과 모양: feat{면적·지목·용도지역·이용상황·지형·모양·도로접면}, price[[연도, 원/㎡]], house[[연도, 원, 연면적, 대지]], rules[[규제 이름, 포함/저촉/접함]] */
   const API0 = () => (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || 'https://script.google.com/macros/s/AKfycbyFwqwleAfwHoVSfWHyFVnszvc0fCjsG-WcEVkxRqUz_FmmL4bL-RymfPc3Eh_aNcrRpQ/exec';
   const numKo = v => v == null ? '-' : Math.round(+v).toLocaleString('ko-KR');
-  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함)로 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제)을 국토교통부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
+  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함)로 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
     args: { addr: { type: 'addr', req: 1 } },
     async run(a, E) {
       const F = (E && E.landAddr) || (async addr => { const r = await fetch(API0() + '?action=landAddr&addr=' + encodeURIComponent(addr)); return r.ok ? r.json() : null; });
       let j = null; try { j = await F(a.addr); } catch (e) { j = null; }
       if (!j) return { ok: false, why: 'fail' };
-      if (!j.ok) return j.err === 'notfound' || j.err === 'addr' ? { ok: false, why: 'need', need: ['addr'], value: { said: a.addr, msg: '주소를 찾지 못했어요 — 시·구·동과 번지(또는 도로명·건물 번호)를 함께 알려 주세요' } } : { ok: false, why: 'nodata' };
+      if (!j.ok) {
+        if (j.err === 'notfound' || j.err === 'addr') return { ok: false, why: 'need', need: ['addr'], value: { said: a.addr, msg: '주소를 찾지 못했어요 — 시·구·동과 번지(또는 도로명·건물 번호)를 함께 알려 주세요' } };
+        return { ok: false, why: 'nodata', value: { msg: '공적 자료 창구가 지금 응답하지 않아요 — 잠시 뒤 다시 묻거나 아래 공식 조회에서 바로 확인할 수 있어요' },   // v113 source_down: 지어내지 않고 공식 조회 안내
+          src: [{ t: '부동산 공시가격 알리미(공시지가·개별주택가격)', url: 'https://www.realtyprice.kr/' }, { t: '토지이음(토지이용계획)', url: 'https://www.eum.go.kr/' }] };
+      }
       const f = j.feat || {}, nums = [], rows = [];
       const pr = (j.price || []).slice(-3), hs = (j.house || []).slice(-3);
       if (pr.length) { const l = pr[pr.length - 1]; nums.push({ k: `개별공시지가(${l[0]}년)`, v: `㎡당 ${numKo(l[1])}원`, s: f.area ? `토지 면적 ${numKo(f.area)}㎡ 기준 땅값 합계 약 ${won(l[1] * f.area / 10000)}` : '' }); }
@@ -395,9 +399,14 @@
       pr.forEach(x => rows.push([`${x[0]}년 공시지가`, `㎡당 ${numKo(x[1])}원`]));
       hs.forEach(x => rows.push([`${x[0]}년 개별주택가격`, won(x[1] / 10000)]));
       (j.rules || []).slice(0, 8).forEach(x => rows.push(['토지이용계획', `${x[0]}${x[1] ? `(${x[1]})` : ''}`]));
+      const b = j.bld, sv = j.stdval;   // v113 건축물대장 표제부(큰 건물 한 동) · 건물 시가표준액 추정(상가·사무실·공장)
+      if (b) nums.push({ k: '건물(건축물대장)', v: [b.use, b.area ? `연면적 ${numKo(b.area)}㎡` : ''].filter(Boolean).join(' · '), s: [b.struct, b.year && `${b.year}년 사용승인`, b.floors && `지상 ${b.floors}층${b.under ? `·지하 ${b.under}층` : ''}`, b.n > 1 && `이 필지 건물 ${b.n}동 중 가장 큰 동`].filter(Boolean).join(', ') });
+      const en = j.energy;   // v116 건물별 월 전기·가스(건축HUB 건물에너지정보)
+      if (en && (en.elec || en.gas)) { const L = a => a && a[a.length - 1]; const e1 = L(en.elec), g1 = L(en.gas); nums.push({ k: '건물 에너지 사용량(최근 달)', v: [e1 && `전기 ${numKo(e1[1])}kWh(${ymKo(e1[0])})`, g1 && `가스 ${numKo(g1[1])}(${ymKo(g1[0])})`].filter(Boolean).join(' · '), s: '건물 전체 합계(관리비·실거주 비용 참고) — 세대별 값 아님' }); }
+      if (sv) nums.push({ k: `건물 시가표준액 추정(${sv.year}년 기준)`, v: won(sv.total / 10000), s: `㎡당 ${numKo(sv.per)}원 — 행정안전부 산정 기준(신축가격기준액 × 구조 ${sv.f.struct} × 용도 ${sv.f.use} × 위치 ${sv.f.loc} × 잔가율 ${sv.f.rest}), 층·승강기 등 가감산 빼고 계산한 추정이라 실제 고지와 다를 수 있어요` });
       return { ok: true, value: { head: `${j.label || a.addr} 공적 정보`, nums, rows, many: !!j.many, miss: j.miss || [] },
-        basis: ['국토교통부 국가공간정보센터 토지특성·개별공시지가·개별주택가격·토지이용계획(브이월드)', j.many ? '같은 주소 후보가 여럿이라 첫 번째 필지 기준' : ''].filter(Boolean),
-        asOf: j.asOf || '', src: [{ t: '토지이음(토지이용계획 원문 확인)', url: 'https://www.eum.go.kr/' }, { t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }] };
+        basis: [(j.stored && j.stored.length ? '집예보 저장 자료(국토교통부 공시) · ' : '') + '국토교통부 국가공간정보센터 토지특성·개별공시지가·개별주택가격·토지이용계획(브이월드)', b ? '국토교통부 건축HUB 건축물대장 표제부' : '', en ? '국토교통부 건축HUB 건물에너지정보' : '', sv ? '행정안전부 「지방세 시가표준액 조사·산정 기준」으로 계산한 추정 — 정확한 값은 위택스 시가표준액 조회' : '', j.many ? '같은 주소 후보가 여럿이라 첫 번째 필지 기준' : ''].filter(Boolean),
+        asOf: j.asOf || '', src: [{ t: '토지이음(토지이용계획 원문 확인)', url: 'https://www.eum.go.kr/' }, { t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }].concat(sv ? [{ t: '위택스(건물 시가표준액 조회)', url: 'https://www.wetax.go.kr/' }] : []) };
     } };
 
   /* 상담 통계(전국·시도·서울 구 — 44 문서 57·58·92~96번, 2026-12-12): 공개 data/region/wide.json(엔진 region_pulse.build_wide 원값) — 기기 안에서 읽기만, 비용 0원 */

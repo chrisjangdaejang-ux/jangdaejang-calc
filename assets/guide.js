@@ -39,7 +39,7 @@
     return getJ('rq' + p, DATA + p).then(j => { if (!j || !Array.isArray(j.units)) throw new Error('rq'); return j; }).catch(() => { RQ_OFF = true; return rentFull(code); });
   }
   function load() {
-    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=23'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
+    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=24'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
       .then(([sc, lex]) => Object.assign({}, sc, { lex }));
   }
   const ix = () => getJ('ix', DATA + 'index.json');
@@ -259,8 +259,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=25', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=25': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=26', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=26': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -989,7 +989,7 @@
 .gb.bot .who{display:block;font-size:12px;font-weight:800;color:#5B3FB0;margin-bottom:2px}
 .gb .gwhy{display:block;margin-top:6px;font-size:13px;line-height:1.5;color:#4E5968;white-space:normal}
 .gb.card{background:#fff;border:2px solid #4338CA;max-width:96%;white-space:normal}
-.gb.card h3{margin:0 0 6px;font-size:16.5px;font-weight:900;line-height:1.45}.gb.card .msr{margin:4px 0 6px;font-size:12px;color:#6B7684;line-height:1.5;overflow-wrap:anywhere}.gb.card .msr a{color:#4E5968}.gb.card .exn{margin:0 0 6px;font-size:12.5px;color:#7A5C0F;background:#FBF8EF;border-radius:8px;padding:5px 8px}
+.gb.card h3{margin:0 0 6px;font-size:16.5px;font-weight:900;line-height:1.45}.gb.card .mtip{margin:6px 0;font-size:13px;line-height:1.55;color:#333D4B;background:#F2F6FF;border-radius:10px;padding:7px 10px;word-break:keep-all}.gb.card .mtip b{color:#2F6BFF;margin-right:4px}.gb.card .msr{margin:4px 0 6px;font-size:12px;color:#6B7684;line-height:1.5;overflow-wrap:anywhere}.gb.card .msr a{color:#4E5968}.gb.card .exn{margin:0 0 6px;font-size:12.5px;color:#7A5C0F;background:#FBF8EF;border-radius:8px;padding:5px 8px}
 .gb.card .mn{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.gb.card .mn div{background:#F5F4FD;border-radius:10px;padding:8px}.gb.card .mn small{display:block;font-size:12px;color:#4E5968}.gb.card .mn b{display:block;font-size:15.5px;font-weight:900}
 .gb.card ul{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px}.gb.card li{padding:5px 0;border-bottom:1px solid #EEF1F5;display:flex;gap:8px}.gb.card li span{margin-left:auto;font-weight:800;white-space:nowrap}
 .gb.card .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.gb.card .ac a{font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;text-decoration:none;display:inline-flex;align-items:center}.gb.card .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}
@@ -1014,7 +1014,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const tb = (c.tables || [])[0], ki = tb ? (tb.head.indexOf('판정') >= 0 ? tb.head.indexOf('판정') : tb.head.length - 1) : 0, cv = x => x && typeof x === 'object' ? x.t : (x == null ? '' : x);
     const rows = tb ? tb.rows.slice(0, 4).map(r => `<li>${esc(cv(r[0]))}<span>${esc(cv(r[ki]))}</span></li>`).join('') : '';
     const ex = (c.ex2 || []).slice(0, 4).map(r => `<li>${esc(r[0])}<span>${esc(r[1])}</span></li>`).join('');
-    return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
+    /* 답 끝 '알아 두면 좋은 개념' 한 줄(아이디어 ⑦ — assets/asst-concept.js 가 고른 것만) */
+    const tip = c.tip && c.tip.n && c.tip.t ? `<p class="mtip"><b>알아 두면 좋은 개념</b>${esc(c.tip.n)} — ${esc(c.tip.t)}</p>` : '';
+    return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${tip}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
   }
   /** 대화창. o(선택 — 내 비서 화면이 씀): {ck 기기 저장 키, keep()=false 면 대화 기록을 저장하지 않음, noAI 외부 AI 끔, noMiss 못 알아들은 문장 서버 기록 안 함,
       title 머리 글, head 머리 오른쪽 추가 HTML, pre() 대화 맨 위에 먼저 그릴 HTML(비서가 먼저 건 말), greet {t, quick} 첫인사, noScrollFirst,
@@ -1055,6 +1057,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     function paint(noScroll) {
       let lastDay = '';
       const one = (m, i) => { const h = o.render ? o.render(m, i, LOG) : null; if (h != null) return h; return m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
+        : m.join ? (root.JDJ_JOIN ? root.JDJ_JOIN.html(m.join, BASE) : '')   /* 가치 순간 가입 한 줄(assets/join-nudge.js) — 회원·닫음·로그인 꺼짐이면 빈칸 */
         : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links, DD.D)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
         : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}${m.why ? `<small class="gwhy">${esc(m.why)}</small>` : ''}</div>${m.pz ? `<div class="gqk"><button type="button" data-qv="^rs:${esc(m.id || '')}">이어서 하기</button></div>` : ''}${m.quick && i === qLast() ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
       log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => {
@@ -1070,7 +1073,18 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     }
     /* 이 대화에서 사용자가 한 말 전부(최근 40개) — 최근 6줄 밖에서 말한 현금·연봉·무주택도 기억(20~30턴 실제 AI 시험 12/11 '되물음 반복' 65건) */
     const usersOf = prev => (prev || []).filter(m => m && m.who === 'me' && m.t).map(m => String(m.t)).slice(-40);
-    const bot = (t, extra) => LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, extra || {}));
+    /* 카드 답이면 '알아 두면 좋은 개념' 한 줄을 붙임(아이디어 ⑦): 카드 글에 실제로 쓰인 낱말 하나, 이 대화에서 처음일 때만. 모듈이 아직 없거나 맞는 낱말이 없으면 그대로 */
+    const withTip = extra => {
+      const AC = root.JDJ_ACONCEPT; if (!AC || !extra || !extra.card || extra.card.tip) return extra;
+      let tp = null; try { tp = AC.pick(extra.card, AC.seenOf(LOG)); } catch (e) { tp = null; }
+      return tp ? Object.assign({}, extra, { card: Object.assign({}, extra.card, { tip: tp }) }) : extra;
+    };
+    /* 도움 된 답(카드) 세기 — 이번 방문 3번째 카드 뒤에 '대화 이어 보기 10초 가입' 한 줄 한 번(대표 12/12 08:28 — 답을 막지 않음, 회원·닫음이면 안 보임) */
+    const joinAfter = extra => {
+      const JN = root.JDJ_JOIN; if (!JN || !extra || !extra.card || extra.card.none) return;
+      try { if (JN.answered() === 3 && JN.want('chat_save') && !LOG.some(m => m && m.join)) LOG.push({ who: 'bot', join: 'chat_save', id: uid(), at: Date.now() }); } catch (e) {}
+    };
+    const bot = (t, extra) => { const n = LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, withTip(extra) || {})); joinAfter(extra); return n; };
     /* 답 끝 다음 행동(assets/asst-ctx.js nextActs — 대표 12/9 15:38 '능동적인 해결책'): 화면 링크는 바로 앞 카드 링크 줄에 더하고, 바로 물어볼 것은 단추로. 관심(이 기기 대화 줄)도 한 개 */
     const nextBot = (cx, fb) => {
       const AX = root.JDJ_ACTX; let N = null;
@@ -1290,13 +1304,15 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const prev = LOG.slice();
       if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       LOG.push({ who: 'me', t: qlabel || t }); paint();
+      /* 이번 방문 질문 수(광고 영업용 익명 통계 — 1·3·5·10번째에 숫자만, 문장은 보내지 않음) */
+      if (t && !btn && qv === undefined) { try { const qn = (+sessionStorage.getItem('jdj_ask_n') || 0) + 1; sessionStorage.setItem('jdj_ask_n', String(qn)); if ([1, 3, 5, 10].indexOf(qn) >= 0 && root.jdjStat) root.jdjStat('ask_n', { n: qn }); } catch (e) {} }
       /* 되물은 단지·지역(VPEND 등)도 2시간이 지나거나 날짜가 바뀌면 버려요 */
       if (C().askStale && C().askStale(PAT)) { VPEND = RPEND = SPEND = LPEND = ''; }
       if (C().askStale && C().askStale(PAT)) TPEND = null;   // 이어지는 상담 주제도 2시간·날짜가 바뀌면 버림
       PAT = Date.now();
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
-        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=25');
+        if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=26');
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
       }

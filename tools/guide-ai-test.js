@@ -192,7 +192,8 @@ const sys = (gs.match(/const AI_SYS = \[[\s\S]*?\]\.join/) || [''])[0];
 check('시스템 지침: 역할 고정·주입 방어·숫자 금지·권유 금지·부동산 밖 거절·전문가', /문장 해석기/.test(sys) && /따르지 않고/.test(sys) && /숫자를 지어내지 않는다/.test(sys) && /투자 권유/.test(sys) && /offTopic=true/.test(sys) && /세무사/.test(sys));
 check('시스템 지침에 노하우 기준값(가중치·점수식·비율 숫자) 없음', !/(가중치|weight|점수\s*식|\d+\s*%)/.test(sys));
 const pv = read('privacy/index.html');
-check('개인정보처리방침: AI 처리 위탁·국외 이전 초안(Anthropic·미국·항목·거부 방법) · 켜질 때만 보임', /id="ai" data-ai-only hidden/.test(pv) && /Anthropic, PBC\(미국\)/.test(pv) && /거부 방법/.test(pv) && /AI_ENABLED===true/.test(pv));
+/* 12/12 대표 결정: 쓰지 않는 길잡이 AI(Anthropic) 초안은 빼고 실제 구조(OpenAI — 내 비서 AI 상담 절)로 정정. 길잡이 AI 를 켜는 날 처리방침을 다시 고쳐야 함 */
+check('개인정보처리방침: AI 처리 위탁·국외 이전은 실제 구조(OpenAI·미국·연락처·항목·거부 방법과 효과·법적 근거), 쓰지 않는 Anthropic 초안 없음', !/id="ai" data-ai-only/.test(pv) && !/Anthropic, PBC/.test(pv) && /id="asstai"/.test(pv) && /OpenAI, L\.L\.C\.\(미국\)/.test(pv) && /dpo@openai\.com/.test(pv) && /거부 방법과 효과/.test(pv) && /제28조의8 제1항 제3호/.test(pv));
 check('운영자 화면: AI 사용량 표', /AI 상담 사용량/.test(read('solve/admin/index.html')) && /preview=ai/.test(read('solve/admin/index.html')));
 { const vOf = (t, re) => { const m = re.exec(t); return m ? +m[1] : 0; }, home = read('index.html'), swt = read('sw.js');
   const gc = vOf(home, /guide-core\.js\?v=(\d+)/), gj = vOf(home, /assets\/guide\.js\?v=(\d+)/);

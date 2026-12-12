@@ -997,6 +997,8 @@
        ② 지역 + 단지·아파트 + 찾기·검색·보기 + 조건(억·평·㎡·년) = 조건으로 단지 찾기
        ③ 이사 + 체크리스트·챙길 일·준비·전후 = 이사 준비 일정 */
     const H = N.hay, slots = extract(text, ctx), add = (id, v) => { const e = list.find(x => x.id === id); if (e) e.score += v; else list.push({ id, score: v, pri: 0 }); };
+    /* ④ 전세·보증금 + 안전·들어가도 = 전세 안전(층 A 대량 시험 12/12 — '빌라 전세 3억 들어가도 안전할까요'가 고민 못 고름). '동네 치안 안전'·'투자 안전'은 아님 */
+    if (/전세|보증금|전셋/.test(H) && /안전|들어가도(될|괜찮)|괜찮을까/.test(H) && !/치안|투자|수익/.test(H)) add('deposit_safe', 6);
     if (/\d+억/.test(H) && /대출|담보|주담대/.test(H) && /추천|후보|리스트|목록|괜찮은곳/.test(H) && !/한도|얼마까지|얼마나빌|dsr|ltv|빌라|재개발|오피스텔|상가/.test(H)) add('budget_apts', 8);
     if (slots.region && /단지|아파트/.test(H) && /찾|검색|보여|보고싶|리스트|목록/.test(H) && /\d+(억|평|㎡|년)/.test(H) && !/대출|담보|추천|학교|학군|출퇴근|통근|재개발|재건축|전세|월세|청약|세금|양도|취득/.test(H)) add('find_home', 6);
     if (/이사|이삿날|공과금/.test(H) && /체크리스트|챙길|챙겨|준비|전후|무엇부터|뭐부터|공과금|이삿날/.test(H) && !/전세사기|등기부|확정일자|대항력|돌려받|견적만/.test(H)) add('move_time', 6);
@@ -2317,6 +2319,13 @@
     const s = String(t || ''), sp = /(배우자|남편|아내|와이프|집사람|부인|신랑)\S{0,3}\s*(?:(?:지금|현재|올해|이미|벌써|내년|다음\s*(?:달|해|주)|내달|곧|(?:(?:\d+|한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열|몇)\s*(?:일|주일?|달|개월|년)|반\s*년|보름|열흘|며칠|일주일)\s*(?:뒤|후))\S{0,2}\s*(?:생일\S{0,2}\s*)?)?(?:나이\S{0,2}\s*)?(?:만\s*)?(\d{2,3})\s*(?:세|살)/.exec(s);
     const spCl = sp ? (s.split(/(?<!\d)[.。]+\s*|[.。]+(?!\d)\s*|[!?！？]+\s*|\s*\n+\s*|는데|지만|[,，;]\s*|고\s+/).find(c => c && c.indexOf(sp[2]) >= 0 && /(배우자|남편|아내|와이프|집사람|부인|신랑)/.test(c)) || sp[0]) : '';
     const spFut = !!sp && /(내년|다음\s*(?:달|해|주)|내달|곧|(?:\d+|한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열|몇|반|보름|열흘|며칠|일주일)\s*(?:일|주일?|달|개월|년)?\s*(?:뒤|후|있으면|지나면)|되면|될\s*(?:거|예정))/.test(spCl) && !/(지금|현재|아직|올해|이번|이미|벌써)/.test(spCl);
+    /* 같은 배우자 나이를 지난·지금·다가올 때로 여러 번 말하면(engine #248 PR #324) 비서 주제 읽기(asst-topics spouseAge — 채팅 화면에 먼저 실림)와 같은 답: 지금 절 > 다가올 절 > 지난 절, 배우자 나이 절은 모두 빼고 본인 나이 */
+    const AT = (typeof root !== 'undefined' && root && root.JDJ_ATOPIC) || (typeof module !== 'undefined' && module.exports ? (() => { try { return require('./asst-topics.js'); } catch (e) { return null; } })() : null);
+    const SA = AT && AT.spouseAge ? AT.spouseAge(s) : null;
+    if (SA) { const a2 = AT.ageOf(SA.rest);
+      return { age: a2, sp: SA.fut ? null : SA.sp, spFut: SA.fut ? SA.sp : null, single: false,
+        where: /공시\s*가격/.test(s) && /(어디|조회|확인|찾|모르|몰라|알\s*수)/.test(s),
+        stay: /(계속|그대로|평생|이\s*집에서)\s*(살|거주|머물)|이사\s*(안|않|없이)|팔지\s*(않|말)|안\s*팔/.test(s) }; }
     const rest = sp ? s.replace(sp[0], ' ') : s, ag = /(?:만\s*)?(\d{2,3})\s*(세|살)/.exec(rest);
     const single = /(배우자|남편|아내)\S{0,3}\s*(?:는|은|가|이)?\s*(없|안\s*계|사별|이혼)|혼자\s*(살|사|예요|에요|이에요|입니다)|미혼|독신|싱글|1인\s*가구/.test(s);
     return { age: ag ? +ag[1] : null, sp: sp && !spFut ? +sp[2] : null, spFut: sp && spFut ? +sp[2] : null, single: single && !sp,

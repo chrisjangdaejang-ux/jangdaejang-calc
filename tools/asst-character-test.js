@@ -16,7 +16,11 @@ const B = require('../assets/asst-bot.js');
 check('상태 7가지(평상시·입력 중·음성·계산 중·완료·새 소식·확인 필요)', ['idle', 'listen', 'voice', 'think', 'happy', 'alert', 'serious'].every(s => B.STATES.includes(s) && (s === 'idle' || new RegExp('\\.jbot\\.st-' + s + ' ').test(B.CSS))));
 check('디자인 원본 색(#4338CA·#3730A3·#EEF2FF·램프 #22D3EE)·그림 viewBox', ['#4338CA', '#3730A3', '#EEF2FF', '#22D3EE'].every(c => B.liveSvg().includes(c)) && /M18 57 L60 23 L102 57/.test(B.liveSvg()));
 check('누름: 0.25초 눌림 + 짧은 눈웃음(확인 필요·계산 중엔 깜빡임만)', /\.jbot\.tap \.b\{animation:none!important;transform:scale\(\.9\)/.test(B.CSS) && /\}, 250\);/.test(JS) && /soft = s === 'serious' \|\| s === 'think'/.test(JS));
-check('깜빡임 3~7초 무작위(JS)', /3000 \+ Math\.random\(\) \* 4000/.test(JS));
+check('깜빡임 3~5초 무작위(JS — 대표 12/12 한눈에 보이게)', /3000 \+ Math\.random\(\) \* 2000/.test(JS));
+check('평상시 둥실 3~4px(크기별 --bob: 입력줄 9·대화 속 얼굴 10·큰 비서 5 그림 단위)·고개 갸웃·램프 깜빡', /--bob:9px;--tl:3deg/.test(B.CSS) && /\.jbot-hero,\.jbot-mini\{cursor:pointer\}\.jbot-hero\{--bob:5px/.test(B.CSS) && /\.jbot-mini\{width:34px;height:34px;--bob:10px\}/.test(B.CSS) && /\.jbot\.live \.lp\{animation:jb-lp/.test(B.CSS) && /rotate\(var\(--tl,3deg\)\)/.test(B.CSS));
+check('가장 최근 비서 말의 얼굴 하나만 움직임(지난 얼굴은 멈춘 그림)', /m0\.parentNode\.innerHTML = face\(\)/.test(JS) && /mm\.className = 'jbot-mini'/.test(JS));
+check('동작 줄이기 = 눈 깜빡임만(몸·눈동자 움직임 없음)', /if \(!mo && vis && !doc\.hidden\) \{ blinkLater\(\); if \(!red\) glanceLater\(\); \}/.test(JS));
+check('비서를 누르면 비서 이름·움직임 설정(글 쓰는 중엔 열지 않음)', /function openBotSet\(\)/.test(H) && /onOpen: openBotSet/.test(H) && /typeof o\.onOpen !== 'function' \|\| writing\(\)/.test(JS) && /dock\.title = TIP/.test(JS));
 check('새 소식은 1~2번만 움직이고 멈춤(무한 반복 아님)', /\.jbot\.st-alert \.lp\{fill:#F59E0B;animation:jb-pl \.7s ease-in-out 2\}/.test(B.CSS) && /\.jbot\.st-alert \.b\{animation:jb-wg \.9s ease-in-out 2\}/.test(B.CSS));
 check('답변 완료 눈웃음은 한 번(1번 폴짝) 뒤 1.6초에 평상시', /jb-hb 1\.1s ease 1/.test(B.CSS) && /over\('happy', 1600, 'done'\)/.test(JS));
 check('기기 동작 줄이기·움직임 끄기·화면 밖·백그라운드 멈춤 규칙', /prefers-reduced-motion:reduce\)\{\.jbot \*\{animation:none!important/.test(B.CSS) && /\.jbot\.still \*\{animation:none!important/.test(B.CSS) && /\.jbot\.paused \*\{animation-play-state:paused!important\}/.test(B.CSS) && /IntersectionObserver/.test(JS) && /visibilitychange/.test(JS));
@@ -48,7 +52,7 @@ check('대화 속 얼굴은 캐릭터(class="av" 유지, 없으면 예전 그림
 check('대화 속 얼굴 36px(36~44px 범위)', /\.arow \.av:has\(\.bot-face\),\.arow \.av:has\(\.jbot\)\{width:36px;height:36px/.test(H));
 check('설정: 비서 이름·움직임(이름 칸 최대 10자 · 움직임 끄기)', /data-pan="botset"/.test(H) && /id="bsName" maxlength="10"/.test(H) && /캐릭터 움직임 끄기/.test(H) && /'handoff', 'botset'\]/.test(H));
 check('바뀐 이름은 글자로만(textContent) 안내', /\$\('bsMsg'\)\.textContent = '이제 ‘' \+ BOTNM/.test(H));
-check('2차: 새 소식 연결 켬 · 음성은 이 화면에 마이크가 없어 꺼 둠', /BOT\.attach\(\{ chat: \$\('chat'\), news: true, voice: false \}\)/.test(H) && /var NEWS = o\.news === true, VOICE = o\.voice === true/.test(JS));
+check('2차: 새 소식 연결 켬 · 음성은 이 화면에 마이크가 없어 꺼 둠', /BOT\.attach\(\{ chat: \$\('chat'\), news: true, voice: false, onOpen: openBotSet \}\)/.test(H) && /var NEWS = o\.news === true, VOICE = o\.voice === true/.test(JS));
 check('안내 문구(투자 권유 아님)는 서비스 이름 그대로', /esc\(BOTNM0\) \+ '는 공공 자료로 답하며 투자 권유가 아니에요/.test(H));
 check('첫 화면 뒤 한 번: 아침 첫 접속 인사·새 소식·자료 못 불러옴 연결', /BOTUI\.ready\(new Date\(\)\.getHours\(\) < 12 \? TODAY : ''\); if \(LOADERR\) BOT\.serious\(6000\)/.test(H));
 check('원고(omApply)·첫 화면(firstView) 그대로', /function omApply\(/.test(H) && /function firstView\(hid\)/.test(H));
@@ -122,7 +126,7 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
         return { bt: bt.length, iv, gl: gl.filter(Boolean), fl: d.style.getPropertyValue('--fl') };
       });
       const big = RN.iv.filter(x => x > 400);   // 두 번 깜빡임(0.26초)은 빼고
-      check(tag + '평상시: 깜빡임 3~7초 불규칙(간격이 모두 같지 않음)', big.length >= 1 && big.every(x => x >= 2900 && x <= 7300) && new Set(big.map(x => Math.round(x / 200))).size === big.length, RN);
+      check(tag + '평상시: 깜빡임 3~7초 불규칙(간격이 모두 같지 않음)', big.length >= 1 && big.every(x => x >= 2900 && x <= 5300) && (big.length < 2 || new Set(big.map(x => Math.round(x / 20))).size > 1), RN);
       check(tag + '평상시: 눈동자가 무작위로 다른 곳을 봄(연속 같은 곳 없음)', RN.gl.length >= 2 && RN.gl.every((g, k) => !k || g !== RN.gl[k - 1]), RN);
     }
     /* ② 입력 중 */

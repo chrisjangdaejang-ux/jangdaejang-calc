@@ -86,7 +86,7 @@ function check(name, cond, info) { if (cond) { ok++; console.log('  ok   ' + nam
   check('관심 단지 ★ 직후 한 줄(watch.js → starLine)', /JDJ_BRIEFCTA\.starLine\(/.test(w) && /brief-cta\.js\?v=3/.test(w), '');
   check('광고 칸 화면도 함께 불러옴(ad-slot.js)', /assets\/brief-cta\.js\?v=3/.test(read('assets/ad-slot.js')), '');
   const st = read('assets/stat.js');
-  check('jdjStat 허용: brief_cta · cta_at · act', /brief_cta:12/.test(st) && /cta_at: +v =>/.test(st) && /act: +v => \['view','click','close','sub'\]/.test(st), '');
+  check('jdjStat 허용: brief_cta · cta_at · act', /brief_cta:12/.test(st) && /cta_at: +v =>/.test(st) && /act: +v => \['view','click','close','sub'/.test(st), '');
   check('jdjStat cta_at 목록 = brief-cta 자리 목록', C.AT.every(a => st.includes("'" + a + "'")), C.AT);
   check('누름 기록 data-track 자리별(bcta_자리)', /data-track="bcta_' \+ esc\(at\)/.test(read('assets/brief-cta.js')) && /data-track="bcta_home_card"/.test(read('assets/brief-cta.js')) && /data-track="bcta_strip"/.test(read('assets/brief-cta.js')), '');
   /* 서비스 대표 문구(2026-11-26 대표 확정) */
