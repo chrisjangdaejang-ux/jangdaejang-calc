@@ -131,6 +131,11 @@
       else if (Array.isArray(m.more) && m.more.length && !m.am) m.more.forEach(x => { if (x && (x.head || x.short)) { const f = facts(x); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${x.short || x.head || ''}${x.num ? ' ' + x.num : ''}${x.body ? ' — ' + x.body : ''}`.slice(0, 200), k: 'card' }); } });   // 아침 소식 묶음(omm.more — #239)
       else if (m.am) { const f = facts(m.am); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${m.am.short || m.am.head || ''}${m.am.num ? ' ' + m.am.num : ''}${m.am.body ? ' — ' + m.am.body : ''}`.slice(0, 200), k: 'card', id: m.id }); }
       else if (m.hy) { const tx = m.hy.t || m.hy.head || ''; if (tx) { const s0 = String(tx).replace(/\*\*/g, ''); conv.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0, k: m.hy.cx ? 'card' : undefined }); } }   // 긴 답은 앞 140자 + 끝 57자 — 끝의 되묻기('~볼까요?')가 남아 '네'·'아니요'를 이어 받게(12/11)
+      else if (m.who === 'bot' && m.card && m.card.head && Array.isArray(m.card.ex2) && m.card.ex2.length) {
+        /* 지역 순위 카드: 제목만 넘기면 AI 가 '왜 이렇게 비싸요?'에 순위 단지를 몰라 '확인하지 못했어요'(12/12 실제 화면 시험 대구·대전·부산) → 위 3곳 이름·값까지(한 줄 200자) */
+        const rows = m.card.ex2.slice(0, 3).map(r => `${String(r[0] || '').replace(/^\d+\.\s*/, '').replace(/ · 전용 /, ' 전용 ')} ${String(r[1] || '').split(' (')[0]}`).join(' / ');
+        conv.push({ r: 'b', t: `${m.card.head}: ${rows}`.slice(0, 200), k: 'card' });
+      }
       else if (m.who === 'bot' && m.card && m.card.head) conv.push({ r: 'b', t: String(m.card.head) });
       else if (m.who === 'bot' && m.t && !m.hello) conv.push({ r: 'b', t: String(m.t) });
     });

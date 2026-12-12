@@ -383,12 +383,26 @@
         basis: [C.ex], asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
-  TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·빌딩·꼬마빌딩 · shop 구분상가·사무실 호실 · factory 공장·창고 · land 땅(지목 jimok, 기본 대) · offi 오피스텔 · villa 빌라(연립·다세대) · house 단독·다가구. region: 시·도나 시·군·구(동만 말하면 그 동이 속한 시·군·구를 region 에, 동 이름은 dong 에 — 예: 성수동 → region 성동구, dong 성수동 · 여의도 → 영등포구, 여의도동). metric: hi 거래가 높은 순 · pp 3.3㎡당 높은 순 · lo 낮은 순. 결과 rows 의 위치(동·가려진 지번 그대로)·용도·면적·금액·계약일·기준을 그대로 쓰고, 지번을 채워 넣거나 건물 이름을 지어내지 마세요. 아파트 질문이 아니면 region_rank 대신 이것을 쓰세요.',
-    args: { kind: { type: 'enum', opts: ['building', 'shop', 'factory', 'land', 'offi', 'villa', 'house'], req: 1 }, region: { type: 'str', req: 1 }, dong: { type: 'str' }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo'] }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지'] }, offset: { type: 'int', min: 0, max: 50 } },
+  TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·빌딩·꼬마빌딩 · shop 구분상가·사무실 호실 · factory 공장·창고 · land 땅(지목 jimok, 기본 대) · offi 오피스텔 · villa 빌라(연립·다세대) · house 단독·다가구. region: 시·도나 시·군·구(동만 말하면 dong 에만 넣어도 됨 — 여의도·송도·성수동. 지역을 안 말했으면 비워 두면 서울 기준). metric: hi 거래가 높은 순 · pp 3.3㎡당 높은 순 · lo 낮은 순. 결과 rows 의 위치(동·가려진 지번 그대로)·용도·면적·금액·계약일·기준을 그대로 쓰고, 지번을 채워 넣거나 건물 이름을 지어내지 마세요. 아파트 질문이 아니면 region_rank 대신 이것을 쓰세요.',
+    args: { kind: { type: 'enum', opts: ['building', 'shop', 'factory', 'land', 'offi', 'villa', 'house'], req: 1 }, region: { type: 'str' }, dong: { type: 'str' }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo'] }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지'] }, offset: { type: 'int', min: 0, max: 50 } },
     async run(a, E) {
       const NR = root.JDJ_NONRES || req('./asst-nonres.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
       if (!NR || !AR || !ix || !E.loadNR) return { ok: false, why: 'nodata' };
-      const rg = AR.regionOf(String(a.region || ''), ix);
+      let rg = AR.regionOf(String(a.region || ''), ix), dong = a.dong || '', pre = '';
+      /* 동·동네 이름만 온 경우(여의도·송도·성수동·청담동 — 12/12 실제 화면 시험): 토지 목록(land/index.json 동 이름)으로 그 동이 속한 구를 찾음 */
+      const SDRE = /^(서울특별시|부산광역시|인천광역시|대구광역시|대전광역시|광주광역시|울산광역시|경기도|서울|부산|인천|대구|대전|광주|울산|경기|강원|충북|충남|전북|전남|경북|경남|제주|세종)/;
+      const rest = String(a.region || '').replace(/\s/g, '').replace(SDRE, '').replace(/^(특별자치도|특별자치시|특별시|광역시)/, '');   // '인천 송도' → '송도'
+      if ((!rg || (rg.kind === 'sido' && (dong || rest.length >= 2))) && E.loadNR) {
+        const q = String(dong || rest || a.region || '').replace(/\s/g, '').replace(/(동|가)$/, '').replace(SDRE, '');
+        const LI = q.length >= 2 ? await Promise.resolve(E.loadNR('land', 'index')).catch(() => null) : null;
+        const hits = [];
+        ((LI && LI.sido) || []).forEach(sd => (sd.g || []).forEach(g => (g.e || []).forEach(e => { if (e.replace(/(동|가)$/, '').replace(/동\d+가$/, '').indexOf(q) === 0 && /(동|가|리|읍)$/.test(e) && !hits.some(h => h.c === g.c)) hits.push({ c: g.c, e: e.replace(/\d+가$/, '').replace(/동?$/, '동'), sd: sd.n }); })));
+        const inSido = rg && rg.kind === 'sido' ? hits.filter(h => h.sd === rg.name) : hits;
+        if (inSido.length === 1 && ix.sgg[inSido[0].c]) { const h = inSido[0]; rg = { kind: 'sgg', id: '', name: (ix.sgg[h.c].sido || '').replace(/(특별시|광역시|특별자치시|특별자치도|도)$/, '') + ' ' + ix.sgg[h.c].name, codes: [h.c] }; dong = h.e; }
+        else if (inSido.length > 1) return { ok: false, why: 'need', need: ['region'], ask: { t: `${q} 이름의 동네가 여러 곳이에요. ${inSido.slice(0, 4).map(h => ix.sgg[h.c] ? ix.sgg[h.c].sido.slice(0, 2) + ' ' + ix.sgg[h.c].name : h.c).join(' · ')} 중 어디인가요?` } };
+      }
+      /* 지역을 말하지 않음(꼬마빌딩 제일 비싼 데 어디): 되묻지 않고 거래가 가장 많은 서울 기준으로 찾고 그렇다고 밝힘 */
+      if (!rg && !String(a.region || '').trim()) { rg = AR.regionOf('서울', ix); pre = '지역을 말씀하지 않으셔서 거래가 가장 많은 서울 기준으로 찾았어요. 다른 지역이면 지역 이름을 알려 주세요. '; }
       if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 볼까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 건물·땅이 달라서 순위가 달라져요' } };
       if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
       const K = NR.KINDS[a.kind]; if (!K) return { ok: false, why: 'bad' };
@@ -402,9 +416,9 @@
       }
       const docs = (await Promise.all(codes.slice(0, 60).map(c => Promise.resolve(E.loadNR(K.f, c)).then(doc => doc ? { code: c, name: (ix.sgg[c] || {}).name || '', doc } : null).catch(() => null)))).filter(Boolean);
       if (!docs.length) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t } };
-      const R = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: 5, off: +a.offset || 0, dong: a.dong || '', jimok: a.jimok || '', regionName: rg.name });
-      if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: R.head, total: R.total, note: a.dong ? `${a.dong} 안에는 최근 1년 비교할 거래가 없었어요. 구 전체로 넓혀 볼 수 있어요.` : '' } };
-      return { ok: true, value: { head: R.head, rows: R.lines, total: R.total, basis: narrowed + R.basis }, basis: [narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }] };
+      const R = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: 5, off: +a.offset || 0, dong: dong, jimok: a.jimok || '', regionName: rg.name });
+      if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: R.head, total: R.total, note: dong ? `${dong} 안에는 최근 1년 비교할 거래가 없었어요. 구 전체로 넓혀 볼 수 있어요.` : '' } };
+      return { ok: true, value: { head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }] };
     } };
   TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, jacc 전세금반환보증 사고(건수·금액·사고율), bp 시·도 민간아파트 평균 분양가. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
     args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'jacc', 'bp'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
