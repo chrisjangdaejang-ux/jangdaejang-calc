@@ -35,22 +35,27 @@
 
   /** 문장 속 지역: 시·도(sido id) 또는 시·군·구(code 여러 개). 시·도와 구가 함께면 그 시·도 안의 구. 같은 이름 구가 여러 시·도에 있고 시·도를 말하지 않았으면 amb */
   function regionOf(t, IX) {
-    t = String(t || ''); const sido = (IX && IX.sido) || [], sgg = (IX && IX.sgg) || {};
-    const word = w => new RegExp('(^|[^가-힣])' + esc(w) + '(?=$|[^가-힣]|에서|에|의|쪽|권|은|는|이|가|도|지역|내|안|전체|통틀어)');
-    let sd = null;
+    t = String(t || '').replace(/(재산세|종부세|종합부동산세|취득세|양도세|양도소득세|증여세|상속세|보유세|세종로)/g, '·');   // '재산세종부세'의 '세종'이 지역으로 걸리지 않게
+    const sido = (IX && IX.sido) || [], sgg = (IX && IX.sgg) || {};
+    /* 붙여 쓴 문장('10억아파트취득세얼마야서울')은 낱말 경계가 없어 이름이 들어 있기만 하면(2글자 이상) — 띄어 쓴 문장은 낱말 경계로 */
+    const glued = !/\s/.test(t.trim()) && t.length >= 5;
+    const word = w => glued && w.length >= 2 ? new RegExp(esc(w)) : new RegExp('(^|[^가-힣])' + esc(w) + '(?=$|[^가-힣]|에서|에|의|쪽|권|은|는|이|가|도|요|지역|내|안|전체|통틀어|로|으로|랑|하고|까지|부터)');
+    let sd = null, sdHit = '';
     for (const s of sido) { const al = [s.name, s.short].concat(SIDO_ALIAS[s.id] || []).filter(Boolean).sort((a, b) => b.length - a.length);
-      if (al.some(a => word(a).test(t))) { sd = s; break; } }
+      const hit = al.find(a => word(a).test(t)); if (hit) { sd = s; sdHit = hit; break; } }
     /* '경기 광주'·'경기도 광주시'는 경기 안의 광주시(전남광주 아님) */
     if (sd && sd.id === 's04' && /(경기\s*도?\s*광주)/.test(t)) sd = sido.find(s => s.id === 's08') || sd;
     const hits = [];
     for (const [code, g] of Object.entries(sgg)) {
       const nm = String(g.name || ''); if (!nm) continue;
       const parts = nm.split(/\s+/), base = parts[parts.length - 1], city = parts.length > 1 ? parts[0] : '';
-      const keys = [nm, base].concat(city ? [city] : []);
+      const keys = [nm, base].concat(city ? [city, nm.replace(/\s+/g, '')] : []);   // 붙여 쓴 '청주시흥덕구'
       const short = k => k.length >= 3 && /[구시군]$/.test(k) ? k.slice(0, -1) : '';
       const ks = keys.concat(keys.map(short).filter(k => k.length >= 2 && !/^(중|동|서|남|북)$/.test(k)));
       if (ks.some(k => word(k).test(t))) hits.push({ code, name: nm, sido: g.sido, k: ks.filter(k => word(k).test(t)).sort((a, b) => b.length - a.length)[0] });
     }
+    /* 붙여 쓴 '해운대구'의 '대구'처럼 시·도 이름이 더 긴 구 이름 안에 든 것이면 시·도로 보지 않음 */
+    if (sd && sdHit && hits.some(h => h.k.length > sdHit.length && h.k.indexOf(sdHit) >= 0 && h.sido !== sd.name)) sd = null;
     /* '포항시 남구'면 '남구'(다른 시·도)·'포항시'(북구) 걸림은 버림 — 더 긴 이름이 그 말을 품으면 그쪽 */
     const hits2 = hits.filter(h => !hits.some(o => o !== h && o.k.length > h.k.length && o.k.indexOf(h.k) >= 0));
     let hs = sd ? hits2.filter(h => h.sido === sd.name) : hits2;
