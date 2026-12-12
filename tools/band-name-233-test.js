@@ -17,6 +17,6 @@ check('guide: 40㎡대 대신 45㎡ 미만', /band === '40㎡ 이하' \? '45㎡ 
 const sr = R('switch/rent/index.html');
 check('switch/rent: 지금 집·목록·평형 선택 글자', /esc\(BN\(h\.band\)\)\}<small>/.test(sr) && /지금 집 <b>\$\{esc\(h\.apt\)\} \$\{esc\(BN\(h\.band\)\)\}/.test(sr) && /\$\{x \? esc\(BN\(x\)\) : '모든 평형'\}/.test(sr) && /<option value="\$\{esc\(x\)\}"/.test(sr));
 const sw = R('sw.js');
-check('파일 번호: narrative v33·guide v97 (화면·sw)', /narrative\.js\?v=33/.test(mine) && /narrative\.js\?v=33/.test(rpt) && /narrative\.js\?v=33/.test(sw) && /guide\.js\?v=98/.test(sw) && /guide\.js\?v=98/.test(R('assistant/index.html')));
+check('파일 번호: narrative v33·guide v97 (화면·sw)', /narrative\.js\?v=33/.test(mine) && /narrative\.js\?v=33/.test(rpt) && /narrative\.js\?v=33/.test(sw) && /guide\.js\?v=99/.test(sw) && /guide\.js\?v=99/.test(R('assistant/index.html')));
 console.log(`band-name-233: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
