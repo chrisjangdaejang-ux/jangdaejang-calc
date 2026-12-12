@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v121 변경 요약 한 줄(대표 2026-12-12 08:14~08:25 '모든 사용자 외부 AI·복잡한 체크 없애기' · 09:37 '5만원 상한 없애', 처리방침 calc #62 12/12 시행): 일반 방문자 실제 AI 기본 켜짐(스크립트 속성 LLM_PUBLIC='0' 일 때만 끔 — 장애·비상 스위치) · 일반·지인 베타 따로 상한 없음 — 대표·시험·일반·베타 모두 하나의 월 예산 LLM_BUDGET_KRW(기본 50만 원) 안, 70·80·90% 대표 알림·100% 멈춤. 되돌리기: 속성 LLM_PUBLIC=0 또는 v117.
  * v120 변경 요약 한 줄(대표 2026-12-12 07:29 승인 아이디어 ② 보유세 달력): 달력 알림(CAL-CORE, 화면 assets/cal-core.js 와 같은 글)에 '공동주택 공시가격 발표(매년 4월 말 무렵)' 일정 추가(자가 등록한 집만, 부동산 공시가격 알리미·이의신청 약 한 달 안내). 비용·도구 수·권한 변화 없음. 되돌리기: v119.
  * v119 변경 요약 한 줄(대표 2026-12-12 09:32 '우리 서버에 하루 합계만'): 새 action=useStat(화면이 센 하루 합계 — 이용 기기·방문·질문·실제 AI/자체 답·기능·가입 권유 자리별 보임/누름/가입, 열쇠 목록 밖·질문 글·금액·주소·기기 번호 받지 않음, 스크립트 속성 35일 보관) · opsStat.use(일일 보고 주간 요약·7일 추세·회원 수). 비용·AI 도구 변화 없음. 되돌리기: v117.
  * v117 변경 요약 한 줄(대표 12/12 09:18 활용신청 4건): action=apiProbe(음식점·카페 인허가·단지/건물 에너지가 기존 DATA_GO_KR_KEY 로 되는지 — 값 없이 상태·칸 이름만, 10분 캐시, 배포 확인이 부름) · 필지 조회(parcel_info)에 건물별 최근 월 전기·가스 사용량(건축HUB 건물에너지정보, 6시간 캐시) 붙임. 새 유료 API·새 키 없음. 되돌리기: v116.
@@ -14581,7 +14582,8 @@ const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1,
    100%(승인 상한)에 닿을 때만 일반 방문자 기본 답(pubcap) + 즉시 메일. 남용 방지: 기기당 하루 LLM_PUB_DEV_DAY(100회) · 하루 전체 LLM_PUB_DAY_N(5,000회).
    시험 코드 기기(대표)는 지금처럼 총액 100%·기기 하루 LLM_DEV_DAY 까지 */
 const LLM_PUB_SHARE = 1, LLM_PUB_DEV_DAY0 = 100, LLM_PUB_DAY_N0 = 5000;   // v98 대표 10:44 정정: 80%·90%는 알림 메일만(계속 실제 AI), 100%(승인 상한)에서만 기본 답. 호출 상한은 남용 방지용으로 넉넉히
-function llmPublic(P) { try { return (P || PropertiesService.getScriptProperties()).getProperty('LLM_PUBLIC') === '1'; } catch (e) { return false; } }
+/* v118 대표 12/12 08:14~08:22 '모든 사용자 외부 AI'(처리방침 calc #62 12/12 시행 뒤): 기본 켜짐 — 스크립트 속성 LLM_PUBLIC='0' 일 때만 끔(장애·비상) */
+function llmPublic(P) { try { return (P || PropertiesService.getScriptProperties()).getProperty('LLM_PUBLIC') !== '0'; } catch (e) { return false; } }
 
 /* 시스템 지시문(서버에만 보관 — 화면·저장소 공개 파일에 두지 않음) */
 const LLM_SYS = [
@@ -14762,7 +14764,7 @@ function llmReserve(A, devKey, tier, est, pub, who) {
       if (Number(u.dev[devKey] || 0) >= A.pubDevDay) { u.stop++; u.day.stop++; llmSave(A.P, u); return { stop: 'dev' }; }
       u.day.pubn = Number(u.day.pubn || 0) + 1;
     }
-    const mainWon = u.won - aiWhoWon(u.who, 'beta') + wkUse(A.P).main;   // v101 대표·시험·일반 = LLM_BUDGET_KRW 안(베타는 따로) · v103 + 새 AI 상담 서버 자체 사용액(통합 예산)
+    const wkU = wkUse(A.P), mainWon = u.won + wkU.main + wkU.beta;   // v118 대표 12/12 09:37 '5만원 상한 없애' — 대표·시험·일반·베타 모두 하나의 월 예산 LLM_BUDGET_KRW(50만) 안 · 새 AI 상담 서버 사용액 포함
     if (who === 'test' && aiWhoWon(u.day.who, 'test') + est > A.testDay) return stop('testday', `두 AI 실제 AI 시험 오늘 한도(${A.testDay.toLocaleString()}원) 도달 — 내일까지 시험만 멈춤`, [`오늘 시험 사용액 약 ${Math.round(aiWhoWon(u.day.who, 'test')).toLocaleString()}원. 대표·베타 사용에는 영향 없어요.`, '늘리려면 스크립트 속성 AI_TEST_DAY_KRW 값을 바꿔 주세요(배포 다시 안 해도 돼요).']);
     if (mainWon + est > A.budget) return stop('budget', `내 비서 AI 시험 총액 한도 도달 — 자체 경로로 바꿨어요`, [`누적 사용액 약 ${Math.round(u.won).toLocaleString()}원(한도 ${A.budget.toLocaleString()}원, 환율 1달러=${A.fx}원 가정).`,
       '지금부터 내 비서는 실제 AI 대신 자체 길잡이로 답해요. 한도를 늘리려면 스크립트 속성 LLM_BUDGET_KRW 를 바꿔 주세요(OpenAI 선불 잔액도 함께 확인).'], true);
@@ -14931,7 +14933,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v120';
+const SERVER_VERSION = 'v121';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -15018,9 +15020,10 @@ function betaReserve(A, u, devKey, tier, est) {
   C.put(mk, String(mn + 1), 120);
   const monWon = aiWhoWon(u.mon.who, 'beta') + wkUse(A.P).beta, L = u.blast[devKey] || null;   // v103 + 새 서버의 이번 달 베타 사용액
   let grace = 0;
-  if (monWon + est > A.betaCap) {                                   // 비상 상한 — 진행 중 대화만 마무리
+  const wkB = wkUse(A.P), allWon = u.won + wkB.main + wkB.beta;   // v118 베타 따로 5만 원 상한 없앰 — 하나의 월 예산(50만) 안에서만 멈춤
+  if (allWon + est > A.budget) {                                    // 하나의 월 예산 도달 — 진행 중 대화만 마무리
     if (L && now - L.t < BETA_GRACE_MIN * 60000 && (L.g || 0) < BETA_GRACE_N) grace = (L.g || 0) + 1;
-    aiAlert(u, 'beta-cap-hit:' + A.betaCap, `지인 베타 월 비상 상한(${A.betaCap.toLocaleString()}원)에 닿았어요 — 새 대화는 기본 답, 진행 중 대화는 마무리 중`, betaLines(A, u));
+    aiAlert(u, 'beta-cap-hit:' + A.budget, `내 비서 AI 월 예산(${A.budget.toLocaleString()}원)에 닿았어요 — 지인 베타 새 대화는 멈춤, 진행 중 대화는 마무리 중`, betaLines(A, u));
     if (!grace) return stop('betacap');
   }
   u.bdev[devKey] = dn + 1; u.blast[devKey] = { t: now, g: grace };

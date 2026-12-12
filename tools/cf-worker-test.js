@@ -336,7 +336,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     check('화면: 동의 확인 뒤에만 ca:1', /CONS\.aiAllowed[\s\S]{0,400}ca: 1/.test(page));
     const cfg = read('assets/config.js');
     check('설정: AI_ENDPOINT·AI_WORKER_URL 있음(되돌리기 gas)', /AI_ENDPOINT: '(gas|worker)'/.test(cfg) && /AI_WORKER_URL: '/.test(cfg));
-    check('설정: 일반 공개 LLM_PUBLIC 은 꺼진 그대로', /LLM_PUBLIC: false/.test(cfg));
+    check('설정: 일반 공개 LLM_PUBLIC 켜짐(대표 12/12 08:14~08:22)', /LLM_PUBLIC: true/.test(cfg));
   }
   /* 비밀값이 저장소에 없음 */
   const wfiles = ['worker/wrangler.toml', 'worker/src/index.js', 'worker/src/ledger.js', 'worker/src/gasenv.js', 'assets/asst-stream.js'].map(read).join('\n');
