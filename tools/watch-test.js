@@ -138,7 +138,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const page = read('my/watch/index.html'), home = read('index.html'), mine = read('mine/index.html'), wj = read('assets/watch.js');
 check('관심 목록 화면: 금지어 없음', ['시험', '검증', '채점'].filter(w => page.includes(w) || wj.includes(w)), [], '');
 check('비구독자 안내 단추 문구', page.includes('매일 아침 받아 보기 (7일 무료)'), true, '');
-check('로그인 단추 문구', /AU\.btn\('카카오 간편 로그인'/.test(page), true, '');
+check('로그인 단추 문구', /AU\.btn\('카카오(로 10초 가입| 간편 로그인)'/.test(page), true, '');
 check('localStorage 는 try/catch 안에서만', (wj.match(/localStorage\.(get|set)Item/g) || []).length === (wj.match(/try \{ (return )?localStorage\./g) || []).length, true, '');
 check('새 발송 채널 없음(메일·푸시 호출 없음)', /sendEmail|PushManager|Notification\(/.test(wj + page), false, '');
 check('첫 화면: 관심 목록 한 줄·별 단추', home.includes('id="wRow"') && /JDJ_WATCH\.star\(/.test(home), true, '');

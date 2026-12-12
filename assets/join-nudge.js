@@ -43,7 +43,7 @@
   }
   /** 보여 줄지 — 자리 이름이 맞고, 로그인이 켜져 있고, 회원이 아니고, 7일 안에 닫지 않았을 때 */
   function want(trig, now) { return !!TRIG[trig] && loginOn() && !member() && !dismissed(trig, now); }
-  /** 상자 HTML(못 보여 주면 ''). base = 사이트 앞머리(예: '/jangdaejang-calc/') */
+  /** 상자 HTML(못 보여 주면 ''). base = 사이트 앞머리(화면이 넘겨 줌) */
   function html(trig, base) {
     if (!want(trig)) return '';
     /* 보임은 이번 방문에 자리마다 한 번만 셈 */
