@@ -39,8 +39,10 @@ async function runUi(o, ctx0) {
       }
       const v = await pg.evaluate(([n, vw]) => {
         const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n);
+        /* [더 보기] 안 내용까지 채점(접힌 채로는 innerText 에 안 나와 '근거·설명 없음'으로 감점되던 것) — 단추 글자 '더 보기'는 답이 아님 */
+        b.forEach(x => x.querySelectorAll('details').forEach(d => { d.open = true; }));
         let over = 0; document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.width && r.right > vw + 1 && getComputedStyle(el).position !== 'fixed') over++; });
-        return { text: b.map(x => x.innerText).join('\n').trim(), over, sw: document.documentElement.scrollWidth };
+        return { text: b.map(x => x.innerText).join('\n').split('\n').filter(l => !/^\s*(더 보기|접기)\s*$/.test(l)).join('\n').trim(), over, sw: document.documentElement.scrollWidth };
       }, [n0, 412]);
       const ms = Date.now() - t0, shot = `${it.id}-${k + 1}.png`;
       try { await pg.screenshot({ path: path.join(shots, shot) }); } catch (e) {}
