@@ -38,7 +38,7 @@ check('line: 한 줄 글', AC.line(j) === `알아 두면 좋은 개념 — 전�
 
 /* ③ 화면 연결(guide.js) */
 const GJ = rd('assets/guide.js');
-check('미리 불러오기 목록에 asst-concept', /'assets\/asst-concept\.js\?v=1'\]/.test(GJ) && /'assets\/asst-concept\.js\?v=1': 'JDJ_ACONCEPT'/.test(GJ));
+check('미리 불러오기 목록에 asst-concept', /'assets\/asst-concept\.js\?v=1'[,\]]/.test(GJ) && /'assets\/asst-concept\.js\?v=1': 'JDJ_ACONCEPT'/.test(GJ));
 check('bot(): 카드면 withTip 으로 한 번만(모듈 없으면 그대로)', /const withTip = extra => \{\s*const AC = root\.JDJ_ACONCEPT; if \(!AC \|\| !extra \|\| !extra\.card \|\| extra\.card\.tip\) return extra;/.test(GJ) && /AC\.pick\(extra\.card, AC\.seenOf\(LOG\)\)/.test(GJ) && /withTip\(extra\) \|\| \{\}/.test(GJ));
 check('카드 그리기: 개념 줄은 escape · 출처 줄 앞', /<p class="mtip"><b>알아 두면 좋은 개념<\/b>\$\{esc\(c\.tip\.n\)\} — \$\{esc\(c\.tip\.t\)\}<\/p>/.test(GJ) && GJ.indexOf('${tip}${meta}') > 0);
 check('원래 카드 객체는 바꾸지 않음(복사해서 붙임)', /Object\.assign\(\{\}, extra, \{ card: Object\.assign\(\{\}, extra\.card, \{ tip: tp \}\) \}\)/.test(GJ));
