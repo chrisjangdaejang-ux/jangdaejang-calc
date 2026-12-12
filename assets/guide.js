@@ -1355,7 +1355,14 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         /* 순위 카드 바로 뒤 이어 묻기('3.3㎡당 순으로'·'84㎡만'·'수성구만'·'10억 이하만'·'더 보여줘' — 대표 12/12 09:56): 앞 순위 조건에 바꾼 것만 얹어 다시 */
         let rkPrev = null; for (let i = prev.length - 1; i >= Math.max(0, prev.length - 4); i--) { const m = prev[i]; if (m && m.who === 'bot' && m.rk) { rkPrev = m.rk; break; } }
         const rF = RK && rkPrev ? RK.follow(t, rkPrev, IX) : null;
-        const rI = rF ? { metric: rF.metric, n: 5, opt: rF.opt, reg: rF.reg } : RK ? RK.intent(t) : null;
+        let rI = rF ? { metric: rF.metric, n: 5, opt: rF.opt, reg: rF.reg } : RK ? RK.intent(t) : null;
+        /* 58 문서 3순위(AI 먼저): 순위 카드가 답할 수 없는 말(수익률·임대·전세·월세·이유)은 가로채지 않음 — 12/12 대표 7문 시험 '그중 임대수익률이 가장 높은 곳은?'이 '어느 지역에서 볼까요?'로 막히던 것 */
+        if (rI && !rF && /(수익|임대|전세|월세|세입|이유|왜|어떻게|주변|비슷한)/.test(t)) rI = null;
+        const aiLiveNow = !btn && !!(o.hybrid && o.llmFirst && o.llmFirst());
+        if (rI) {
+          const rg = rI.reg || RK.regionOf(t, IX);
+          if ((!rg || rg.kind === 'amb') && aiLiveNow) rI = null;   // 실제 AI 가 연결돼 있으면 지역 되묻기도 AI 에게(앞 대화의 지역을 이어 받음)
+        }
         if (rI) {
           const rg = rI.reg || RK.regionOf(t, IX);
           if (!rg || rg.kind === 'amb') {
