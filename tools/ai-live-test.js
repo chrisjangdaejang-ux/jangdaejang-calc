@@ -35,7 +35,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   const dupFn = (gs.match(/^function [A-Za-z0-9_]+\(/gm) || []).filter((f, i, a) => a.indexOf(f) !== i);
   check('서버: 같은 이름 함수 없음(뒤 것이 앞 것을 덮지 않게)', !dupFn.length, dupFn);
   const S = mk('2026-12-10T10:00:00+09:00');
-  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v116' && Object.keys(JSON.parse(ping.s)).length === 2);
+  const ping = S.get({ action: 'ping' }); check('ping: 버전만', JSON.parse(ping.s).v === 'v117' && Object.keys(JSON.parse(ping.s)).length === 2);
   S.props.OPENAI_API_KEY = 'k-not-real'; S.props.LLM_TEST_CODE = OC;
   let r = chat(S, TT); check('시험 토큰 없으면(속성 없음) 대표 코드로 보고 거절', r.ok === false && r.why === 'code', r);
   S.props.AI_TEST_TOKEN = TT;
@@ -57,7 +57,7 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
     let x = chat(S3, OC); check('429 크레딧 소진: busy + 대표 메일 바로(크레딧 소진 문구)', x.ok === false && x.why === 'busy' && S3.mails.slice(m0).some(m => /크레딧 소진\(429 insufficient_quota\)/.test(m)), { x, mails: S3.mails.slice(m0).map(m => m.slice(0, 80)) });
     check('429 크레딧 소진: 대표 휴대폰 운영 알림 대기열', /크레딧 소진/.test(String(S3.props.OPS_ALERT_Q || '')));
     const m1 = S3.mails.length; OAI.queue.push({ code: 429, j: { error: { code: 'insufficient_quota' } } }); chat(S3, OC); check('429: 같은 한 시간 안에는 한 번만', S3.mails.length === m1); }
-  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v116' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 2, r);
+  r = S.post({ action: 'aiUsage', code: TT }); check('aiUsage(시험 토큰): 대표·시험 예산·시험 오늘·베타·버전', r.ok && r.v === 'v117' && r.main.budget === 500000 && r.test.today.n === 1 && r.beta && r.who.owner.n === 2, r);
   check('aiUsage: 대화 글·토큰 없음', !/은마|tt x|xxxxxxxx/.test(JSON.stringify(r)));
   r = S.post({ action: 'aiUsage', code: OC }); check('aiUsage: 대표 코드로는 안 줌(시험 토큰만)', r.ok === false);
   r = S.post({ action: 'llmEval', code: TT, rep: { set: 'ai-fields-v1', sum: { n: 10, ok: 9, rate: 90 }, tools: { calc_card: 3 }, why: { '숫자 근거 없음': 1 } } });
