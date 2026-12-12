@@ -32,6 +32,10 @@
 <script src="../../assets/watch-core.js?v=2"></script>
 <script src="../../assets/amem.js?v=4"></script>
 <script src="../../assets/watch.js?v=10"></script>
+<script src="../../assets/mine-core.js?v=27"></script>
+<script src="../../assets/gongsi.js?v=5"></script>
+<script src="../../assets/join-nudge.js?v=1"></script>
+<script src="../../assets/home-value-alert.js?v=1"></script>
 <script src="../../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -98,6 +102,7 @@ details.why summary{cursor:pointer;min-height:32px;display:flex;align-items:cent
 .hint{font-size:13.5px;line-height:1.55;margin:4px 0 0}
 .lnk{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px;font-weight:800;text-decoration:none}
 @media(min-width:900px){.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);column-gap:18px;align-items:start;grid-auto-flow:dense}.s-list{grid-column:1;grid-row:1}.s-rp{grid-column:1;grid-row:2 / span 2;align-self:start}.s-mail{grid-column:2;grid-row:1}.s-set{grid-column:2;grid-row:2}.s-cy{grid-column:2;grid-row:3}.s-cal{grid-column:1;grid-row:4}.s-pv{grid-column:2;grid-row:4}.wrap{max-width:1040px}}
+.hva{list-style:none;margin:0;padding:0}.hva li{padding:8px 0;border-bottom:1px solid var(--line);line-height:1.55}.hva li:last-child{border:0}.hva b{display:block;font-size:15px}.hva small{display:block;color:var(--sub);font-size:13px}.hva .sr{color:var(--sub2);font-size:12px}.hva .tg{display:inline-block;font-size:12px;font-weight:700;color:#4338CA;background:#EEF0FF;border-radius:8px;padding:1px 7px;margin-bottom:3px}
 </style>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
@@ -115,6 +120,7 @@ details.why summary{cursor:pointer;min-height:32px;display:flex;align-items:cent
     <section class="sec s-mail" aria-labelledby="mailT"><h2 id="mailT">메일로 받기</h2><div id="mail" class="card mail"></div></section>
     <section class="sec s-list" aria-labelledby="listT"><h2 id="listT">최근 알림<small>최근 30일, 이 기기에서 본 것</small></h2>
       <div id="list" class="card" aria-live="polite"><p class="note" style="margin:0">불러오고 있어요…</p></div></section>
+    <section class="sec s-hva" aria-labelledby="hvaT"><h2 id="hvaT">내 집 변화<small>등록한 내 집 · 새 거래·공시가격·근처 교통 사업</small></h2><div id="hva" class="card" aria-live="polite"><p class="note" style="margin:0">불러오고 있어요…</p></div></section>
     <section class="sec s-rp" aria-labelledby="rpT" id="rp"><h2 id="rpT">내 집 성적표 메일<small>매주 월요일</small></h2><div id="rpBox" class="card"></div></section>
     <section class="sec s-cal" aria-labelledby="calT" id="cal"><h2 id="calT">내 부동산 달력 메일<small>기한 30일·7일·1일 전</small></h2><div id="calBox" class="card"></div></section>
     <section class="sec s-pv" aria-labelledby="pvT" id="pv" hidden><h2 id="pvT">먼저 챙겨 드려요<small>직접 켠 것만</small></h2><div id="pvBox" class="card"></div></section>
@@ -384,7 +390,7 @@ async function main(){
   await ixP;
   if (PRO) PRO.mount($('proCard'), 'alerts');
   drawSet(); drawRp(); drawCal(); drawPv(); drawCy(); drawMail();
-  await Promise.all([drawList(), loadMine()]);
+  await Promise.all([drawList(), loadMine(), window.JDJ_HVA ? JDJ_HVA.mount($('hva'), { data: DATA, base: BASE }).catch(() => { $('hva').innerHTML = '<p class="note" style="margin:0">내 집 변화를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; }) : null]);
   if (MINE && MINE.sub && MINE.sub.prefs && SERVER === 'ok') {   // 메일 알림 설정은 서버 것이 기준(다른 기기에서 바꾼 것 반영)
     const L0 = W.aprefs(), S0 = AC.cleanPrefs(MINE.sub.prefs);
     if (!newSrv()) { Object.keys(AC.OPTIN).forEach(k => { S0.kinds[k] = L0.kinds[k]; }); S0.rp = L0.rp; }   // 서버가 아직 새 칸(성적표·새 알림 종류)을 모르면 이 기기 값을 지킴
