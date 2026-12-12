@@ -119,7 +119,60 @@
     const L = { g: ['상가·건물 거래', 'mine/?t=c&ck=g'], c: ['상가·건물 거래', 'mine/?t=c'], cg: ['상가·건물 거래', 'mine/?t=c'], off: ['오피스텔 시세', 'mine/?t=o'], villa: ['빌라 시세', 'mine/?t=v'], house: ['단독·다가구 주택', 'villa/'], land: ['토지 분석', 'land/'], fac: ['토지 분석', 'land/'] }[K.k];
     return { say: `${K.label} 질문으로 알아들었어요. 아파트 단지 자료로 바꿔 답하지 않을게요. ${K.label}은 지역(구·동)이나 주소를 함께 적어 주시면 그 종류 자료로 찾아 드려요.`, links: L ? [{ t: L[0], href: L[1] }] : [] };
   }
-  const API = { kindOf, mismatch, commQ, commAnswer, elsewhere, periodOf, leftWords };
+
+  /* 명시적 비아파트 가격 순위는 단지 신고가 상담과 다른 의도. 공개 거래 원자료의 범위를 지켜요. */
+  function rankQ(t) {
+    const K=kindOf(t), s=String(t||'');
+    return !!(K && K.k!=='apt' && /가장|제일|젤|최고가|최고로|최저가|순위|랭킹|상위\s*\d|top\s*\d/i.test(s) &&
+      /비싼|비싸|고가|최고가|최저가|싼|저렴|가격|매매가|거래가|평당|평단가|3\.3\s*(?:㎡|m²|m2)?\s*당|㎡당/i.test(s) && !CALCQ.test(s));
+  }
+  async function rankAnswer(t,E,today) {
+    const K=kindOf(t); if(!rankQ(t)) return null;
+    const no=(msg)=>({kind:'rank_unavailable',card:{head:K.label+' 가격 순위 확인 필요',ex:msg},links:(elsewhere(t)||{}).links||[]});
+    if(!['g','c','cg'].includes(K.k)) return no('이 부동산 종류의 지역 전체 가격 순위 자료는 아직 연결되지 않았어요. 아파트 순위로 대신하지 않아요.');
+    if(/전세|월세|임대|호가|시가|현재\s*가치|현재\s*가격/.test(t)) return no('현재 연결된 순위 자료는 신고된 매매 실거래예요. 임대료나 현재 시가 순위를 확정할 수 없어요.');
+    if(!E||!E.bjd||!E.regionFind||!E.commDoc) return no('가격 순위 자료 연결을 확인하지 못했어요.');
+    const B=await Promise.resolve().then(()=>E.bjd()).catch(()=>null), R=B&&E.regionFind(t,B);
+    if(!R || (R.amb&&R.amb.length)) return {kind:'rank_region',ask:{t:'어느 시·도 또는 시·군·구의 '+K.label+' 가격 순위를 볼까요?',why:'같은 지역의 신고된 매매 거래를 비교해야 정확해요'}};
+    const codes=R.sdOnly?Object.keys(B.g||{}).filter(g=>g.slice(0,2)===R.sd):R.codes||[];
+    if(!codes.length) return no('요청한 지역의 공개 자료를 확인하지 못했어요.');
+    const p=periodOf(t), explicit=p.said||/\d{4}\s*년|역대|전체\s*기간|오늘|어제|이번\s*주|지난\s*주|지난\s*달/.test(t);
+    if(explicit && (p.mo!==12||p.year||/\d{4}\s*년|역대|전체\s*기간/.test(t))) return no('현재 지역별 최고가 집계는 최근 12개월 기준이에요. 요청 기간의 전체 순위는 아직 확인할 수 없어요.');
+    const pp=/평당|평단가|평단|3\.3\s*(?:㎡|m²|m2)?\s*당|㎡\s*당|m²\s*당|m2\s*당/i.test(t);
+    if(K.k==='cg'&&pp) return no('통건물 대지면적과 구분상가 전용면적의 단위 가격은 서로 비교할 수 없어요. 건물 또는 상가를 따로 선택해 주세요.');
+    const lo=/최저가|저렴|(?<!비)싼/.test(t), askedN=/(?:상위|top)\s*(\d+)|(\d+)\s*(?:위까지|개|곳)/i.exec(t), n=askedN?Math.max(1,Math.min(10,Number(askedN[1]||askedN[2]))):1;
+    const ks=K.ks, data=[]; for(let i=0;i<codes.length;i+=5) data.push(...await Promise.all(codes.slice(i,i+5).map(async code=>({code,doc:await Promise.resolve().then(()=>E.commDoc(code)).catch(()=>null)}))));
+    const loaded=data.filter(x=>x.doc&&x.doc.tr&&/^\d{6}/.test(String(x.doc.to||'')));
+    if(!loaded.length) return no('요청한 지역의 실거래 파일을 가져오지 못했어요.');
+    const to=loaded.map(x=>String(x.doc.to).slice(0,6)).sort().pop(), from=ymAdd(to,-11), cutoff=from+'01', latest=to+'31';
+    const fullHi=!R.dong&&!lo&&n===1&&!((K.k==='cg')&&pp);
+    const seen=new Set(), rows=[]; let complete=loaded.length===codes.length, capped=false;
+    for(const {code,doc} of loaded){
+      if(String(doc.to).slice(0,6)!==to) complete=false;
+      for(const k of ks){
+        const ss=(doc.sum||{})[k], tr=(doc.tr||{})[k]||[], hi=ss&&(pp?ss.hip:ss.hi1);
+        if(fullHi&&ss&&(!hi&&ss.n1>ss.nd1)) complete=false;
+        if(fullHi&&!ss&&tr.length) complete=false;
+        if(tr.length>=300) capped=true;
+        const candidates=fullHi&&hi?[hi]:tr;
+        for(const r of candidates){
+          const d=String(r[0]), a=k==='g'?+r[6]:+r[5], price=+r[8];
+          if(!/^\d{8}$/.test(d)||d<cutoff||d>latest||(R.dong&&r[1]!==R.dong)||!(price>0)||(r[9]&3)||(pp&&!(a>0))) continue;
+          const id=[code,k,...r.slice(0,10)].join('|'); if(seen.has(id))continue;seen.add(id);
+          rows.push({code,k,r,a,price,v:pp?price/a*(/㎡\s*당|m²\s*당|m2\s*당/.test(t)&&! /3\.3/.test(t)?1:400/121):price});
+        }
+      }
+    }
+    if(!rows.length)return no('선택한 지역·기간에서 비교 가능한 신고 매매를 확인하지 못했어요. 자료 누락 가능성도 확인이 필요해요.');
+    rows.sort((a,b)=>(lo?a.v-b.v:b.v-a.v)||(+b.r[0]-+a.r[0])||a.code.localeCompare(b.code));
+    const best=rows[0], lab=K.label, span=ymT(from)+'~'+ymT(to), sample=!fullHi||!complete||!loaded.every(x=>ks.every(k=>!(x.doc.tr[k]||[]).length||!!((x.doc.sum||{})[k]||{})[pp?'hip':'hi1']));
+    const place=R.sd&&!R.sdOnly?((B.sd[R.sd]||[])[1]||'')+' '+R.name:R.name;
+    const line=x=>[(B.g[x.code]||x.code)+' '+x.r[1]+' '+(x.r[2]||'지번 미공개')+' · '+dot(x.r[0])+' · '+(x.k==='g'?'대지':'전용')+' '+f(x.a)+'㎡',won(x.v)+(pp?' / 단위면적':'')];
+    const head=place.trim()+' '+lab+' '+(sample?'확인된 거래 중 ':'')+(lo?'최저가':'최고가')+' '+won(best.v)+(pp?' / 단위면적':'');
+    return {kind:'comm_rank',card:{head,nums:[{k:'1위 '+(pp?'단위면적 가격':'거래 총액'),v:won(best.v)},{k:'계약일',v:dot(best.r[0])}],ex:span+' 신고 매매 기준. '+loaded.length+'/'+codes.length+'개 지역 파일 확인. '+(sample?'공개 목록·자료 범위 내 결과이며 지역 전체 순위가 아닐 수 있어요. ':'구별 전체 집계의 최고가를 비교했어요. ')+(capped&&sample?'일부 구별 공개 목록은 최근 300건으로 제한돼요. ':'')+'직거래·지분 거래 제외. 현재 시가나 매물 호가는 아니에요.'+(pp?' 통건물은 대지면적, 구분상가는 전용면적 기준이에요.':''),ex2:rows.slice(0,n).map(line),asOf:'국토교통부 상업업무용 매매 실거래 · '+ymT(to)+'까지'},links:[{t:'거래 내역 보기',href:'mine/?t=c&cg='+best.code+(best.k==='g'?'&ck=g':'')}]};
+  }
+
+  const API = { kindOf, mismatch, commQ, commAnswer, elsewhere, periodOf, leftWords, rankQ, rankAnswer };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AKIND = API;
 })(typeof window !== 'undefined' ? window : this);
