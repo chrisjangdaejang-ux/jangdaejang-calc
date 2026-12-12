@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: 헤드리스 크롬 준비(화면 시험 — 대표 휴대폰 순서·412px 넘침, 12/12 10:45 '같은 오류가 나지 않게')
+        run: npm install --ignore-scripts --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
       - name: 서버 문법 검사
         run: cp tools/agent-backend.gs /tmp/agent-backend.js && node --check /tmp/agent-backend.js
       - name: 전체 시험(tools/*-test.js) — 서버 자동 배포와 같은 기준
