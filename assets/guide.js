@@ -40,7 +40,7 @@
     return getJ('rq' + p, DATA + p).then(j => { if (!j || !Array.isArray(j.units)) throw new Error('rq'); return j; }).catch(() => { RQ_OFF = true; return rentFull(code); });
   }
   function load() {
-    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=24'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
+    return Promise.all([getJ('sc', BASE + 'assets/guide/scenarios.json?v=25'), getJ('lex', BASE + 'assets/guide/lexicon.json?v=3')])
       .then(([sc, lex]) => Object.assign({}, sc, { lex }));
   }
   const ix = () => getJ('ix', DATA + 'index.json');
@@ -1350,7 +1350,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 지역 안 단지 순위(대표 12/12 08:03 휴대폰 P0 — '대구에서 가장 비싼 아파트는?'이 '가장동' 단지 후보 되묻기로 간 것, assets/asst-rank.js):
          '가장·제일·비싼·싼·거래 많은'은 의도 말. 말한 시·도·구 안에서만 공개 실거래로 순위(기준 기간 함께) — 실제 AI 먼저인 기기에서도 단지 이름 찾기보다 먼저(자료 숫자는 같은 파일) */
       if (t && qv === undefined && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {   // 단추('~더 보여줘'·'~대구 3.3㎡당…')도 여기서
-        if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=5').catch(() => null);
+        if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=6').catch(() => null);
         const RK = root.JDJ_ARANK;
         /* 순위 카드 바로 뒤 이어 묻기('3.3㎡당 순으로'·'84㎡만'·'수성구만'·'10억 이하만'·'더 보여줘' — 대표 12/12 09:56): 앞 순위 조건에 바꾼 것만 얹어 다시 */
         let rkPrev = null; for (let i = prev.length - 1; i >= Math.max(0, prev.length - 4); i--) { const m = prev[i]; if (m && m.who === 'bot' && m.rk) { rkPrev = m.rk; break; } }
