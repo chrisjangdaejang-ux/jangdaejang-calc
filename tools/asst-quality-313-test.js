@@ -66,6 +66,13 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     const R = { rows: [{ code: '27260', dong: '범어동', apt: 'A', area: 84, price: 160000, ppy: 6200, at: '202610', n6: 3 }], from: '202606', to: '202611', off: 0, opt: {} };
     const ch = RK.card(R, { name: '대구광역시' }, 'hi', () => '수성구'), cp = RK.card(R, { name: '대구광역시' }, 'pp', () => '수성구');
     check('순위 카드 기준 설명: 총액 순에는 3.3㎡당 설명을 섞지 않음 · 3.3㎡당 순에만 전용면적 설명', !/3\.3㎡당/.test(ch.ex) && /총액 순/.test(ch.ex) && /공급면적 평당가보다/.test(cp.ex), { hi: ch.ex, pp: cp.ex }); }
+  /* 새 질문 상담형 시험 48982337722(58 문서 8-3): calc_card 가 식만 있는 계산을 nomatch·ask_user 로 놓치던 것 */
+  { const H = require('../assets/assistant-hybrid.js'), RT = require('../assets/asst-rule-tools.js'), GC2 = require('../assets/guide-core.js');
+    const T = ['현재 다른 대출은 없어요. 대출 한도가 1억 500만 원이면', '연봉 6천에 현금 1억 5천'];
+    check('계산 인자: 맨 숫자로 옮긴 사용자 금액(15000 + 10500 · 150000000+105000000)은 통과', !H.groundArgs('calc_card', { q: '15000 + 10500' }, T, [], {}).miss.length && !H.groundArgs('calc_card', { q: '150000000+105000000' }, T, [], {}).miss.length);
+    check('계산 인자: 말하지 않은 숫자(99999)는 여전히 막음', H.groundArgs('calc_card', { q: '99999 + 1' }, T, [], {}).miss[0] === 'q');
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
+    check('식만 있는 계산은 아는 값을 덧붙이지 않음(덧붙이면 계산 카드 nomatch)', /식만 있는 계산[^]*return String\(q \|\| ''\);/.test(src) && !!RT.mathCard('1억 5천만 원 + 1억 500만 원', GC2)); }
   console.log(`asst-quality-313(AI 비서 집중 개선 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
