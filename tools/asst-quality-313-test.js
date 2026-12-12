@@ -48,6 +48,9 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     check('oracle: 현금 4억은 집값 아님', S.oracleChecks('무주택 15년인데, 현금 4억으로 단독주택을 사면 취득세가 얼마나 나올까요?').length === 0);
     check('oracle: 세액 6,600만원쯤 맞나요는 집값 아님', S.oracleChecks('친구 조건이면 취득세 6,600만원쯤 맞나요? 아파트').length === 0);
     check('oracle: 6억 아파트 취득세는 그대로', S.oracleChecks('6억 아파트 사면 취득세 얼마예요?').length === 1); }
+  /* ⑤ AI 장애 안내(12/12 08:18~ OpenAI 429 — 규칙 답으로 몰래 바뀌던 것): 실패면 화면에서 한 번만 안내 */
+  { const GJ = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
+    check('AI 장애 안내: 실패(429·오류·시간 초과)면 한 번만, 기다림(wait)은 제외', /!preM && \(!H \|\| \(H\.fallback && H\.fallback !== 'wait'\)\) && !OUTAGE_SAID/.test(GJ) && /AI 연결이 잠시 원활하지 않아/.test(GJ) && /let OUTAGE_SAID = 0;/.test(GJ)); }
   console.log(`asst-quality-313(AI 비서 집중 개선 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
