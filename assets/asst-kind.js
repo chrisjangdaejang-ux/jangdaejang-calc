@@ -139,6 +139,7 @@
     const p=periodOf(t), explicit=p.said||/\d{4}\s*년|역대|전체\s*기간|오늘|어제|이번\s*주|지난\s*주|지난\s*달/.test(t);
     if(explicit && (p.mo!==12||p.year||/\d{4}\s*년|역대|전체\s*기간/.test(t))) return no('현재 지역별 최고가 집계는 최근 12개월 기준이에요. 요청 기간의 전체 순위는 아직 확인할 수 없어요.');
     const pp=/평당|평단가|평단|3\.3\s*(?:㎡|m²|m2)?\s*당|㎡\s*당|m²\s*당|m2\s*당/i.test(t);
+    if(K.k==='cg'&&pp) return no('통건물 대지면적과 구분상가 전용면적의 단위 가격은 서로 비교할 수 없어요. 건물 또는 상가를 따로 선택해 주세요.');
     const lo=/최저가|저렴|(?<!비)싼/.test(t), askedN=/(?:상위|top)\s*(\d+)|(\d+)\s*(?:위까지|개|곳)/i.exec(t), n=askedN?Math.max(1,Math.min(10,Number(askedN[1]||askedN[2]))):1;
     const ks=K.ks, data=[]; for(let i=0;i<codes.length;i+=5) data.push(...await Promise.all(codes.slice(i,i+5).map(async code=>({code,doc:await Promise.resolve().then(()=>E.commDoc(code)).catch(()=>null)}))));
     const loaded=data.filter(x=>x.doc&&x.doc.tr&&/^\d{6}/.test(String(x.doc.to||'')));
