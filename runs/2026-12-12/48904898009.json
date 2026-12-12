@@ -1,0 +1,224 @@
+{
+ "meta": {
+  "at": "2026-12-12 09:20 KST",
+  "run": "Actions 48904898009",
+  "ref": "main",
+  "set": "assistant/llm-sample.json",
+  "ep": "config",
+  "par": 1,
+  "probe": {
+   "ok": false,
+   "why": "busy",
+   "code": 429,
+   "srv": "",
+   "model": ""
+  },
+  "server": "v114",
+  "warm": {
+   "cold": [
+    2915,
+    2390,
+    2056
+   ],
+   "warm": [
+    3594,
+    1999,
+    2061
+   ],
+   "ping": [
+    2866,
+    1601,
+    1786
+   ],
+   "coldMed": 2390,
+   "warmMed": 2061,
+   "pingMed": 1786,
+   "gain": 329
+  },
+  "wkState": [
+   {
+    "ep": "gas",
+    "n": {
+     "wk": 0,
+     "gas": 8,
+     "fb": 0
+    },
+    "last": "",
+    "fails": 0,
+    "until": 0
+   }
+  ],
+  "speed": {
+   "n": 0,
+   "firstP50": 0,
+   "firstP90": 0,
+   "doneP50": 0,
+   "doneP90": 0,
+   "preCardN": 0,
+   "over12": 0,
+   "in1s": 0
+  },
+  "stopDetail": "",
+  "pageErrors": [],
+  "usage": {
+   "today": 32470.4,
+   "left": 449694,
+   "pct": 10,
+   "next7": 88035,
+   "run": 0
+  }
+ },
+ "sum": {
+  "n": 3,
+  "ok": 0,
+  "live": 0,
+  "rate": 0,
+  "liveRate": 0,
+  "won": 0,
+  "p50": 0,
+  "p95": 0,
+  "cats": {
+   "live": 3,
+   "empty": 3,
+   "intent": 2,
+   "ctx": 2,
+   "num": 1,
+   "reask": 1
+  },
+  "dom": {
+   "청약": {
+    "n": 3,
+    "ok": 0
+   }
+  },
+  "tools": {},
+  "stop": "",
+  "fixed": 0,
+  "numCaught": 0,
+  "roundsAvg": 0,
+  "srvP50": 0,
+  "preN": 0,
+  "in5s": 0,
+  "first50": null,
+  "first95": null,
+  "via": {
+   "none": 3
+  },
+  "viaRounds": {},
+  "wkWhy": {},
+  "wonServer": 0
+ },
+ "rows": [
+  {
+   "sid": "J01",
+   "i": 0,
+   "domain": "청약",
+   "q": "나도 청약 가능해?",
+   "ok": false,
+   "fails": [
+    "실제 AI 답 아님(chat:fail)",
+    "빈 답",
+    "의도 오인",
+    "대상 전환 실패"
+   ],
+   "warns": [],
+   "cats": [
+    "live",
+    "empty",
+    "intent",
+    "ctx"
+   ],
+   "live": false,
+   "kind": "",
+   "text": "",
+   "why": "chat:fail",
+   "tools": [],
+   "res": [],
+   "ms": 4412,
+   "won": 0,
+   "model": "",
+   "fixed": 0,
+   "dropped": 0,
+   "dropped0": 0,
+   "rounds": 0,
+   "pre": 0,
+   "first": 4412,
+   "preCard": "",
+   "lat": null
+  },
+  {
+   "sid": "J01",
+   "i": 1,
+   "domain": "청약",
+   "q": "무주택이고 현금 20억 있어",
+   "ok": false,
+   "fails": [
+    "실제 AI 답 아님(chat:fail)",
+    "빈 답",
+    "대상 전환 실패",
+    "숫자 불일치"
+   ],
+   "warns": [],
+   "cats": [
+    "live",
+    "empty",
+    "ctx",
+    "num"
+   ],
+   "live": false,
+   "kind": "",
+   "text": "",
+   "why": "chat:fail",
+   "tools": [],
+   "res": [],
+   "ms": 4080,
+   "won": 0,
+   "model": "",
+   "fixed": 0,
+   "dropped": 0,
+   "dropped0": 0,
+   "rounds": 0,
+   "pre": 0,
+   "first": 7,
+   "preCard": "디에이치 반포124 분양가 약 33억 원에 현금 20억 원이면 약 13억 원이 모자라요",
+   "lat": null
+  },
+  {
+   "sid": "J01",
+   "i": 2,
+   "domain": "청약",
+   "q": "자금 부족하면 다른 곳은?",
+   "ok": false,
+   "fails": [
+    "실제 AI 답 아님(chat:fail)",
+    "빈 답",
+    "개인 조건 재사용 실패",
+    "의도 오인"
+   ],
+   "warns": [],
+   "cats": [
+    "live",
+    "empty",
+    "reask",
+    "intent"
+   ],
+   "live": false,
+   "kind": "",
+   "text": "",
+   "why": "chat:fail",
+   "tools": [],
+   "res": [],
+   "ms": 3906,
+   "won": 0,
+   "model": "",
+   "fixed": 0,
+   "dropped": 0,
+   "dropped0": 0,
+   "rounds": 0,
+   "pre": 0,
+   "first": 3906,
+   "preCard": "",
+   "lat": null
+  }
+ ]
+}
