@@ -1031,7 +1031,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const CKx = o.ck || CK, keep = () => !o.keep || !!o.keep(), AI = () => !o.noAI && aiOn();
     chatCss(); document.body.classList.add('gchat-on');   // 대화 중에는 아래 탭 줄을 숨겨 입력창이 가려지지 않게
     let ST = null, LOG = [];
-    const AI_WAIT = 12000, AI_WAIT_LONG = 20000;   // v20 실제 AI 답을 화면이 기다리는 최대 시간(그 뒤엔 먼저 보여 준 카드·규칙 답으로 마무리)
+    const AI_WAIT = 12000, AI_WAIT_LONG = 40000;   // 12/12 대표 '서울에서 제일 비싼 건물은?' — 카드 없는 질문은 실제 AI 를 40초까지 기다림(20초면 구글 서버 p95 22~24초라 규칙 답으로 몰래 바뀌던 것)   // v20 실제 AI 답을 화면이 기다리는 최대 시간(그 뒤엔 먼저 보여 준 카드·규칙 답으로 마무리)
     const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     /* 대화 기록은 이 기기에만 30일 — 지난 기록은 읽지 않고 바로 지움(개인정보처리방침 '대화 기록'과 같은 기간) */
     if (o.store) { try { const sv = o.store.load() || {}; ST = sv.st || null; LOG = Array.isArray(sv.log) ? sv.log : []; } catch (e) {} }
@@ -1475,7 +1475,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         stat('guide_ai1', { v: H && H.fallback === 'wait' ? 'wait' : 'fb' });
         if (H && H.fallback === 'wait') aiSlow = true;
         /* AI 장애 안내(대표 12/12 08:11 '규칙 답으로 몰래 바꾸지 말 것 — AI 장애 때만, 안내 문구와 함께'): 실제 AI 가 답하지 못했고(429·서버 문제·시간 초과) 먼저 보여 준 카드도 없으면 이 화면에서 한 번만 짧게 알림 */
-        if (!preM && (!H || (H.fallback && H.fallback !== 'wait')) && !OUTAGE_SAID) { OUTAGE_SAID = 1; stat('guide_ai_outage', { v: (H && H.fallback) || 'none' }); bot('지금 AI 연결이 잠시 원활하지 않아 집예보 자료로 먼저 안내해 드릴게요. 잠시 뒤 다시 물어보시면 AI가 이어서 답해요.'); }   // 12초 넘게 안 오면 아래 혼합 경로에서 서버를 한 번 더 부르지 않음(또 기다리지 않게)
+        if (!preM && (!H || H.fallback)) { stat('guide_ai_outage', { v: (H && H.fallback) || 'none', n: OUTAGE_SAID }); bot(OUTAGE_SAID++ ? 'AI 답이 늦어 이번에도 집예보 자료로 먼저 안내해요.' : '지금 AI 연결이 잠시 원활하지 않아 집예보 자료로 먼저 안내해 드릴게요. 잠시 뒤 다시 물어보시면 AI가 이어서 답해요.'); }   // 규칙 답으로 몰래 바뀌지 않게 — 매번 알림(두 번째부터 짧게)   // 12초 넘게 안 오면 아래 혼합 경로에서 서버를 한 번 더 부르지 않음(또 기다리지 않게)
         if (preM) {
           /* 이미 보여 준 카드(규칙 상담 모듈 계산)로 마무리 — 카드의 화면 링크·다음에 물어볼 것만 덧붙임 */
           const c = preM.hy, lk = (c.links || []).filter(l => l && l.href).map(l => ({ t: l.t, href: /^\/[^/]/.test(l.href) && root.location ? root.location.origin + l.href : l.href }));   // '/…' 주소는 그대로(화면 href 가 사이트 앞머리를 또 붙이지 않게)
