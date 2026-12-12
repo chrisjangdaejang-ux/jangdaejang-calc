@@ -23,6 +23,7 @@
   const C = () => root.JDJ_GUIDE_CORE;
   const todayKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const site = () => ((root.JDJ_SITE || {}).SITE_NAME || '').trim() || '집예보';
+  let OUTAGE_SAID = 0;   // AI 장애 안내는 이 화면에서 한 번만
   const stat = (n, p) => { try { if (root.jdjStat) root.jdjStat('feature_use', Object.assign({ feature: n }, p || {})); } catch (e) {} };
 
   /* ---------- 자료 ---------- */
@@ -1279,7 +1280,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       LOG.splice(ix + 1, 0, ...out.map((t, k) => ({ who: 'bot', t, id: uid() + k, at: Date.now(), lead: 1 })));   // 한 말풍선에 한 가지(흐름 · 겹치는 기사)
       save(); paint();
     }
-    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; await send1(t, qv, ql); if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } } };
+    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; await send1(t, qv, ql); if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } }
+      /* 우리 서버 하루 합계(assets/stat.js count — 숫자만): 글로 물은 질문 1 + 답이 실제 AI(hy.kind ai)였는지 집예보 자체 계산이었는지 */
+      try { const SC = root.jdjStat && root.jdjStat.count; if (SC && String(t || '').trim() && qv === undefined) { const nw = LOG.slice(n0).filter(m => m && m.who === 'bot'); SC('q'); if (nw.some(m => m.hy && m.hy.kind === 'ai')) SC('ai'); else if (nw.length) SC('rule'); } } catch (e) {} };
     let VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null, KPEND = null;   // KPEND: 상가·건물 거래에서 지역을 되물었을 때(assets/asst-kind.js) · MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
    // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */
@@ -1470,7 +1473,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           return;
         }
         stat('guide_ai1', { v: H && H.fallback === 'wait' ? 'wait' : 'fb' });
-        if (H && H.fallback === 'wait') aiSlow = true;   // 12초 넘게 안 오면 아래 혼합 경로에서 서버를 한 번 더 부르지 않음(또 기다리지 않게)
+        if (H && H.fallback === 'wait') aiSlow = true;
+        /* AI 장애 안내(대표 12/12 08:11 '규칙 답으로 몰래 바꾸지 말 것 — AI 장애 때만, 안내 문구와 함께'): 실제 AI 가 답하지 못했고(429·서버 문제·시간 초과) 먼저 보여 준 카드도 없으면 이 화면에서 한 번만 짧게 알림 */
+        if (!preM && (!H || (H.fallback && H.fallback !== 'wait')) && !OUTAGE_SAID) { OUTAGE_SAID = 1; stat('guide_ai_outage', { v: (H && H.fallback) || 'none' }); bot('지금 AI 연결이 잠시 원활하지 않아 집예보 자료로 먼저 안내해 드릴게요. 잠시 뒤 다시 물어보시면 AI가 이어서 답해요.'); }   // 12초 넘게 안 오면 아래 혼합 경로에서 서버를 한 번 더 부르지 않음(또 기다리지 않게)
         if (preM) {
           /* 이미 보여 준 카드(규칙 상담 모듈 계산)로 마무리 — 카드의 화면 링크·다음에 물어볼 것만 덧붙임 */
           const c = preM.hy, lk = (c.links || []).filter(l => l && l.href).map(l => ({ t: l.t, href: /^\/[^/]/.test(l.href) && root.location ? root.location.origin + l.href : l.href }));   // '/…' 주소는 그대로(화면 href 가 사이트 앞머리를 또 붙이지 않게)
