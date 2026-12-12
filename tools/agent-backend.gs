@@ -14831,7 +14831,10 @@ function llmCall(b) {
     if (code === 429) { let ec = ''; try { const ej = JSON.parse(res.getContentText() || '{}'); ec = String((ej.error && (ej.error.code || ej.error.type)) || ''); } catch (e) { ec = ''; }
       const quota = /quota|billing|insufficient/i.test(ec), hr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH');
       withLock(() => { const u = llmUse(A.P); aiAlert(u, 'llm-429:' + hr, quota ? '내 비서 AI 멈춤 — OpenAI 크레딧 소진(429 insufficient_quota)' : '내 비서 AI 요청 거절(OpenAI 429 ' + (ec || '속도 제한') + ')', [quota ? 'OpenAI 결제 화면(platform.openai.com → Billing)에서 크레딧을 충전하거나 자동 충전을 켜 주세요. 충전 전까지 실제 AI 답이 모두 멈추고 화면은 "AI 연결이 잠시 원활하지 않아" 안내 뒤 집예보 자료로 답해요.' : 'OpenAI 사용 한도(Settings → Limits: 프로젝트·조직 한도)를 확인해 주세요. 그동안 화면은 안내 뒤 집예보 자료로 답해요.', `이번 달 대표·시험·일반 AI 사용 약 ${Math.round(Number(u.mon && u.mon.won) || 0).toLocaleString()}원.`]); llmSave(A.P, u); }); }
-    return llmFail(code === 429 ? 'busy' : 'fail', { code: code });
+    /* v116 진단(12/12 잔액·한도 정상인데 429 계속): OpenAI 오류 종류·짧은 문구·조직/프로젝트 머리글·요청 모델만 돌려줌(키·대화 글 없음) */
+    let ed = {}; try { const ej = JSON.parse(res.getContentText() || '{}'), er = ej.error || {}, hd = res.getHeaders ? res.getHeaders() : {}, hv = k => String(hd[k] || hd[k.toLowerCase()] || '').slice(0, 40);
+      ed = { et: String(er.type || '').slice(0, 40), ec: String(er.code || '').slice(0, 40), em: String(er.message || '').replace(/sk-[A-Za-z0-9_\-]+/g, 'sk-…').slice(0, 160), org: hv('openai-organization'), proj: hv('openai-project'), model: String(payload.model || '') }; } catch (e) { ed = { model: String(payload && payload.model || '') }; }
+    return llmFail(code === 429 ? 'busy' : 'fail', Object.assign({ code: code }, ed));
   }
   let j; try { j = JSON.parse(res.getContentText()); } catch (e) { llmAdd(A, tier, 0, 0, 0, true, b._who); return llmFail('bad'); }
   const r = llmRead(j), won = llmAdd(A, tier, r.tin, r.tcin, r.tout, false, b._who);
