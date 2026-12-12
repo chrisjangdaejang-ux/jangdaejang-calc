@@ -127,7 +127,7 @@ window.JDJ_SITE = {
   ASSISTANT_ENABLED: true,
   ASSISTANT_FB_TEXT: false,
   PUSH_OPEN: false,
-  LLM_PUBLIC: false,
+  LLM_PUBLIC: true,   // 대표 12/12 08:14~08:22 모든 방문자 외부 AI(처리방침 #62 12/12 시행)
   CONSENT_UI: false,
   HOME2_ENABLED: false,
   ASSISTANT_LLM: 'server',
