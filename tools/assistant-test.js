@@ -92,7 +92,7 @@ check('화면: localStorage 직접 접근은 try 안에서만', !/[^.]localStora
 const OMSHOWN = "body: JSON.stringify({ action: 'pushTestShown', id: String(p.id), mid: cfg.id, msha: cfg.sha256 }) }).catch(function () {});";
 /* v98 일반 공개: 답 피드백 보내기 한 줄(fbPost — action=asstFb, 값·보기 코드·답 종류만 익명, assets/asst-fb.js) */
 const FBPOST = "function fbPost(body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';";
-const OMRECEIPT = "return within(fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {";
+const OMRECEIPT = "var P = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {";   // P0 #132 12/12: 늦은 답 반영(같은 몸통 — 기기 번호 + receiptOnly 만)
 const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function|var gasPost = function/.test(l) &&   /* AI 창구: gasPost(구글 서버) 한 줄 — 새 AI 상담 서버 통로는 assets/asst-stream.js */
    !l.includes(OMSHOWN) && !l.includes(FBPOST) && l.trim() !== OMRECEIPT).join('\n');
 check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장 — AI 시험 창구 한 줄 빼고)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|JDJ_AUTH|auth\.update/.test(pageNoLlm + core));
