@@ -1375,6 +1375,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         }
       }
       /* 부동산 전문가 상담(assets/asst-plan.js, 대표 12/10 13:40 '최고의 부동산 전문가', 비용 0원): 실제 AI 먼저인 기기에서는 조건만 바꾼 이어 묻기('연봉 9천이면?')만 여기서, 나머지는 실제 AI 다음 자리에서 */
+      /* 실제 AI 상태 확인(llmStatus)이 아직이면 기다림(최대 6초 — 12/12 실제 화면 시험: 열자마자 물으면 확인 전이라 규칙 답·주제 카드로 빠지던 것) */
+      if (o.liveReady && t && qv === undefined && !btn) { try { await o.liveReady(); } catch (e) {} }
       const aiFirstOn = !!(o.hybrid && o.llmFirst && !btn && o.llmFirst());
       let aiSlow = false;   // v20 실제 AI 먼저가 AI_WAIT 안에 답하지 못함
       let planDone = false;

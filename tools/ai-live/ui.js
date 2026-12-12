@@ -32,7 +32,7 @@ async function runUi(o, ctx0) {
       let stable = 0, last = '';
       for (let i = 0; i < 160; i++) {   // 최대 약 60초
         await pg.waitForTimeout(375);
-        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .gb.typing, #chat .typing, #chat [data-typing]') }; }, n0);
+        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .gb.typing, #chat .typing, #chat [data-typing]') || /(확인하고 있어요|답을 준비하고 있어요|자세히 계산하고 있어요|찾고 있어요|계산하고 있어요|정리하고 있어요)\s*$/.test(b.map(x => x.innerText).join('\n').trim()) }; }, n0);
         if (st.n && !st.typing && st.t === last) { if (++stable >= 4) break; } else stable = 0;
         last = st.t;
       }
@@ -44,13 +44,14 @@ async function runUi(o, ctx0) {
       const ms = Date.now() - t0, shot = `${it.id}-${k + 1}.png`;
       try { await pg.screenshot({ path: path.join(shots, shot) }); } catch (e) {}
       const ai = llm.length > l0, fb = FALLBACK.test(v.text), scen = SCEN.test(v.text);
-      const fails = [].concat(!ai ? ['실제 AI 요청 없음(규칙 답)'] : [], fb ? ['폴백·장애 문구'] : [], scen ? ['엉뚱한 단지 되묻기'] : [], v.over || v.sw > 412 ? ['화면 넘침'] : [], !v.text ? ['빈 답'] : []);
+      const card = /(아파트|곳)\s*\d*곳|\d+곳\n|전용 3\.3㎡당|최근 거래가\(총액\)/.test(v.text);   // 집예보 자료 카드(지역 순위 등)는 규칙이어도 답
+      const fails = [].concat(!ai && !card ? ['실제 AI 요청 없음(규칙 답)'] : [], fb ? ['폴백·장애 문구'] : [], scen ? ['엉뚱한 단지 되묻기'] : [], v.over || v.sw > 412 ? ['화면 넘침'] : [], !v.text ? ['빈 답'] : []);
       (it.turns[k].checks || []).forEach(c => { try { const re = new RegExp(c.re); if (c.k === 'has' && !re.test(v.text)) fails.push(c.cause || '필수 내용 없음'); if (c.k === 'not' && re.test(v.text)) fails.push(c.cause || '금지 내용'); } catch (e) {} });
       let jd = null;
       if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res: [] }, it.turns[k].expect || ''); judgeWon += jd.won || 0; if (jd.ok === false) (jd.fails || []).forEach(f => fails.indexOf(f) < 0 && fails.push(f)); }
       hist.push({ r: 'u', t: q }); hist.push({ r: 'b', t: clip(v.text, 900) });
       const first = clip(v.text.split('\n').find(x => x.trim()) || '', 140);
-      rows.push({ sid: it.id, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, kind: 'ui', text: clip(v.text, 2500), first, ms, shot,
+      rows.push({ sid: it.id, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, card, kind: 'ui', text: clip(v.text, 2500), first, ms, shot,
         judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, m: jd.fakemem ? 1 : 0, why: jd.why } : undefined, warns: [], tools: [], res: [] });
       console.log(`${it.id}#${k + 1} ${ai ? 'AI' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '합격'} | ${q} → ${first}`);
     }
@@ -65,7 +66,7 @@ async function runUi(o, ctx0) {
     `- **턴 ${n} · 합격 ${ok}(${sum.rate}%) · 실제 AI 요청 ${live}(${sum.liveRate}%)** · 채점 AI 약 ${sum.won}원 · 화면 사진: Actions 산출물 shots/`, '',
     '## 불합격 유형', '', ...Object.entries(sum.cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${v}`), '',
     '## 결과표', '', '| 질문 | 실제 답 첫 줄 | AI | 판정 | 이유 |', '|---|---|---|---|---|',
-    ...rows.map(r => `| ${esc(r.q)} | ${esc(r.first)} | ${r.live ? 'O' : 'X'} | ${r.ok ? '합격' : '불합격'} | ${esc(r.fails.join(' · ') + (r.judge && r.judge.why ? ' — ' + r.judge.why : ''))} |`)].join('\n');
+    ...rows.map(r => `| ${esc(r.q)} | ${esc(r.first)} | ${r.live ? 'AI' : r.card ? '자료 카드' : '규칙'} | ${r.ok ? '합격' : '불합격'} | ${esc(r.fails.join(' · ') + (r.judge && r.judge.why ? ' — ' + r.judge.why : ''))} |`)].join('\n');
   fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ meta, sum, rows }, null, 1));
   fs.writeFileSync(path.join(out, 'summary.md'), md);
   if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); } catch (e) {}

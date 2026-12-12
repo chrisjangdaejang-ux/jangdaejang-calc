@@ -66,7 +66,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=58"></script>
-<script src="../assets/guide.js?v=103"></script>
+<script src="../assets/guide.js?v=104"></script>
 <script src="../assets/llm-gateway.js?v=18"></script>
 <script src="../assets/asst-stream.js?v=2"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -677,6 +677,7 @@ html body.gchat-on .jtab{display:flex!important}
   function aiDot(live, t) { var b = $('aiDot'); if (!b) return; t = t || (live ? '실제 AI 연결됨' : '규칙 답(실제 AI 연결 안 됨)'); b.className = 'aidot' + (live ? ' on' : ''); b.setAttribute('aria-label', 'AI 연결 상태: ' + t); b.title = t; var c = $('aiCap'); if (c) c.hidden = t !== '지금은 기본 답으로 안내해요'; }
   var HYB = window.JDJ_HYBRID, LLMG = window.JDJ_LLM, ATL = window.JDJ_ATOOLS;
   var HY = null, HYE = null, HYIX = null, HYGW = null, RAW = JB.DATA + 'data/';
+  var LIVE_P = null;   // 실제 AI 상태 확인(llmStatus) 진행 중 — 첫 질문이 확인 전에 오면 기다림(12/12 실제 화면 시험: 열자마자 물으면 규칙 답)
   var AI_WARM = true, AI_WARM_GAP = 20000, SRV_AT = 0;   // v20 서버 깨우기(입력창 포커스·글쓰기 시작) — 실제 AI 기기만
   /* 일반 공개(대표 2026-12-09 09:47): 혼합 경로는 누구나 쓰되 언어모델 자리는 모의 응답(기기 안 규칙 — 바깥 전송·비용 0원, 채점 20/20 과 같은 경로).
      실제 유료 AI(서버 action=llm)는 미리 보기 기기 + 시험 코드만(서버 LLM_OPEN=false). 일반 방문자는 서버에 아무것도 보내지 않아요 */
@@ -735,14 +736,14 @@ html body.gchat-on .jtab{display:flex!important}
       var code = st.get(LLM_KEY) || ''; HYGW.cfg.code = code;
       /* 12/12 10:42 대표 휴대폰 P0: 미리 보기 기기에 시험 코드가 없으면 여기서 끝나 실제 AI 가 영영 꺼진 채(규칙 답만)였음 →
          일반 공개(LLM_PUBLIC)이거나 대표 등록 기기(oid)면 코드 없이 서버 상태를 물어 실제 AI 로 */
-      if (!code && (CFG.LLM_PUBLIC === true || OWNER_NOCODE)) { llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(lv, r && r.why); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, 'fail'); }); return; }
+      if (!code && (CFG.LLM_PUBLIC === true || OWNER_NOCODE)) { LIVE_P = llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(lv, r && r.why); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, 'fail'); }); return; }
       if (!code) { HYGW.state.srvLive = false; llmShow(false, ''); return; }
       /* srvLive: 실제 AI 연결됨이면 대화를 실제 AI 경로가 이끌어요(assistant-hybrid route — 짧은 인사·단추·단순 숫자 답만 길잡이) */
-      llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, ''); });
+      LIVE_P = llmPost({ action: 'llmStatus', code: code, dev: llmDev }).then(function (r) { HYGW.state.srvLive = !!(r && r.ok && r.live); HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; llmShow(!!(r && r.ok && r.live), r && (r.why || '')); }).catch(function () { HYGW.state.srvLive = false; llmShow(false, ''); });
     };
     if (HYPUB) {   // 일반 공개 실제 AI: 열 때 한 번 상태 확인(한도면 회색 + '지금은 기본 답으로 안내해요')
       aiDot(false, '확인 중');
-      llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv, lv ? '' : (r && /^(pubcap|budget)$/.test(r.why || '') ? '지금은 기본 답으로 안내해요' : '')); if (!lv) { HYGW.cfg.pub = false; } }).catch(function () { HYGW.state.srvLive = false; HYGW.cfg.pub = false; aiDot(false); });
+      LIVE_P = llmPost({ action: 'llmStatus', dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv, lv ? '' : (r && /^(pubcap|budget)$/.test(r.why || '') ? '지금은 기본 답으로 안내해요' : '')); if (!lv) { HYGW.cfg.pub = false; } }).catch(function () { HYGW.state.srvLive = false; HYGW.cfg.pub = false; aiDot(false); });
     } else if (HYBETA) {   // v101 지인 베타: 서버가 링크를 확인 → 동의 전이면 동의 카드 → 동의 뒤 실제 AI
       aiDot(false, '확인 중');
       var betaLive = function () { llmPost({ action: 'llmStatus', code: betaTok(), dev: llmDev }).then(function (r) { var lv = !!(r && r.ok && r.live); HYGW.state.srvLive = lv; HYGW.state.srvTools = r && Array.isArray(r.tools) ? r.tools : null; aiDot(lv); }).catch(function () { HYGW.state.srvLive = false; aiDot(false); }); };
@@ -1114,6 +1115,7 @@ html body.gchat-on .jtab{display:flex!important}
   var CHAT = G && G.mountChat($('chat'), {
     hybrid: HY ? hybrid : null,
     /* 실제 AI 먼저(대표 12/10 10:41 ②): 실제 AI 가 연결돼 있을 때만(미리 보기 시험 코드 기기 — 일반 공개는 LLM_PUBLIC·동의 뒤). 아니면 지금처럼 규칙 경로 먼저 */
+    liveReady: function () { return LIVE_P ? Promise.race([LIVE_P.catch(function () {}), new Promise(function (r) { setTimeout(r, 6000); })]) : Promise.resolve(); },
     llmFirst: HY ? function () { return !!(HY.live && HY.live()) && (HYLIVE || HYPUB) && (HYPUB || !(CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))); } : null,
     ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
     force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: '부동산, 무엇이든 물어보세요', scroll: scrollHook,
