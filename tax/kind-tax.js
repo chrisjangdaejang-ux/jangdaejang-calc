@@ -17,7 +17,7 @@
     if (P) {
       const a = T().acqTaxKind({ kind, price: P * 1e4 });
       parts.push(`<b>취득세 등 ${won(a.total)}</b> (매수가의 ${pct(a.rate + a.eduRate + a.farmRate)})<br>취득세 ${won(a.acq)}(${pct(a.rate)}) · 지방교육세 ${won(a.edu)} · 농어촌특별세 ${won(a.farm)}` + (a.notes && a.notes.length ? `<br><small>${esc(a.notes.join(' '))}</small>` : ''));
-      if (L() && L().brokerKind) { const b = L().brokerKind(kind, 'sale', P, 0, { offiRes: kind === 'offi' ? false : undefined });   // 이 화면의 오피스텔은 업무용(0.9%) — 주거용 0.5%로 계산하던 것(Codex 검토 PR #78) parts.push(`<b>매매 중개보수 최대 ${won(b.fee * 1e4)}</b>(부가세 10% 포함, 거래금액의 ${pct(b.rate)} 이내 협의)`); }
+      if (L() && L().brokerKind) { const b = L().brokerKind(kind, 'sale', P, 0, { offiRes: kind === 'offi' ? false : undefined });   /* 이 화면의 오피스텔은 업무용(0.9%) — 주거용 0.5%로 계산하던 것(Codex 검토 PR #78) */ parts.push(`<b>매매 중개보수 최대 ${won(b.fee * 1e4)}</b>(부가세 10% 포함, 거래금액의 ${pct(b.rate)} 이내 협의)`); }
     }
     if (A && S && Y >= 0 && q('kYears').value !== '') {
       const today = T().todayStr(), r = T().cgtNonHouse({ kind, acqDate: T().addYears(today, -Y), saleDate: today, acqPrice: A * 1e4, salePrice: S * 1e4, expenses: 0, nonBiz: land && nb });
