@@ -86,6 +86,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('도구: "인천 송도" → 인천 안의 송도동(연수구)으로 좁힘', (a5.ok && /연수구 송도동/.test(a5.value.head)) || (a5.why === 'nodata' && /연수구/.test(a5.value.said)), a5);
     const rr = await T.run({ kind: 'rent', region: '강남' }, E);
     check('도구 rent(그중 임대수익률): 강남구 상권 소득수익률 높은 순 · 한국부동산원 · 개별 건물 아님 밝힘', rr.ok && /서울 강남구 상권 임대수익률/.test(rr.value.head) && rr.value.rows.length >= 3 && /소득수익률 연 [\d.]+%/.test(rr.value.rows[0]) && /개별 건물·호실의 수익률이 아니고/.test(rr.value.basis) && /한국부동산원/.test(rr.src[0].t), rr.value);
+    check('도구 rent: 줄마다 전용 66㎡ 월 임대료 예시(상권 평균 × 66㎡) · 보증금+월세 안내', rr.value.rows.every(l => !/임대료 ㎡당/.test(l) || /예: 전용 66㎡\(20평\)면 월 임대료 약 [\d,]+만 원/.test(l)) && /보증금 \+ 월세/.test(rr.value.basis), rr.value.rows[0]);
     const rpp = await T.run({ kind: 'rent', region: '강남', metric: 'pp' }, E), rv = (rpp.value.rows || []).map(l => +((/임대료 ㎡당 월 ([\d,.]+)천/.exec(l) || [])[1] || '0').replace(/,/g, ''));
     check('도구 rent: 임대료 높은 순 정렬', rpp.ok && rv.every((v, i) => !i || rv[i - 1] >= v), rv);
     check('종류 읽기: 임대수익률 → rent', NR.kindOf('그중 임대수익률이 가장 높은 곳은?') === 'rent');
