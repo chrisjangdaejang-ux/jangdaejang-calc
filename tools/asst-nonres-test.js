@@ -58,7 +58,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   /* ② AI 도구 nonres_rank(화면에서 AI 가 고른 도구로 실행) */
   {
     const T = TL.TOOLS.nonres_rank;
-    check('도구: 등록·인자(kind 7종·region 필수)', T && T.args.kind.opts.length === 7 && T.args.region.req === 1 && TL.NAMES.indexOf('nonres_rank') >= 0);
+    check('도구: 등록·인자(kind 7종·region 선택 — 비우면 서울 기준)', T && T.args.kind.opts.length === 7 && !T.args.region.req && TL.NAMES.indexOf('nonres_rank') >= 0);
     loaded.length = 0;
     const r1 = await T.run({ kind: 'building', region: '서울' }, E);
     check('도구: 서울에서 제일 비싼 건물 → 서울 25개 구 상업업무용 자료로 순위', r1.ok && /서울특별시 건물/.test(r1.value.head) && r1.value.rows.length === 5 && loaded.length === 25 && loaded.every(x => /^comm\/11\d{3}$/.test(x)), { head: r1.value && r1.value.head, n: loaded.length });
@@ -74,6 +74,16 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('도구: 서울 오피스텔 → 자료가 커서 아파트 값 상위 6개 구 안에서(기준에 밝힘)', loaded.length === 6 && (!r5.ok || /6개 구/.test(r5.value.basis)) , { loaded, v: r5.value && r5.value.basis });
     const r6 = await T.run({ kind: 'building', region: '어딘가' }, E);
     check('도구: 지역을 못 알아들으면 되묻기(이유 한 줄)', r6.ok === false && r6.why === 'need' && /지역/.test(r6.ask.t));
+    const a1 = await T.run({ kind: 'building', region: '여의도' }, E);
+    check('도구: 동네 이름만(여의도) → 영등포구 여의도동(토지 목록 동 이름으로 구 찾기)', a1.ok && /서울 영등포구 여의도동 건물/.test(a1.value.head) && a1.value.rows.every(l => /영등포구 여의도동/.test(l)), a1.value);
+    const a2 = await T.run({ kind: 'building', dong: '성수동' }, E);
+    check('도구: dong 만(성수동) → 성동구 성수동1가·2가', a2.ok && /성동구 성수동/.test(a2.value.head), a2.value && a2.value.head);
+    const a3 = await T.run({ kind: 'building' }, E);
+    check('도구: 지역 없음(꼬마빌딩 제일 비싼 데) → 되묻지 않고 서울 기준 + 그렇다고 밝힘', a3.ok && /^서울특별시 건물/.test(a3.value.head) && /서울 기준으로 찾았어요/.test(a3.value.basis), a3.value && a3.value.basis);
+    const a4 = await T.run({ kind: 'offi', region: '송도' }, E);
+    check('도구: 같은 이름 동네(송도 — 인천 연수구·포항) → 어디인지 묻기', a4.ok === false && a4.why === 'need' && /연수구/.test(a4.ask.t) && /포항/.test(a4.ask.t), a4);
+    const a5 = await T.run({ kind: 'building', region: '인천 송도' }, E);
+    check('도구: "인천 송도" → 인천 안의 송도동(연수구)으로 좁힘', (a5.ok && /연수구 송도동/.test(a5.value.head)) || (a5.why === 'nodata' && /연수구/.test(a5.value.said)), a5);
     const r7 = await T.run({ kind: 'building', region: '서울', dong: '없는동' }, E);
     check('도구: 동 안에 거래가 없으면 nomatch + 구 전체로 넓히기 안내', r7.ok === false && r7.why === 'nomatch' && /넓혀/.test(r7.value.note), r7);
   }

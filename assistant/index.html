@@ -75,13 +75,13 @@
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/asst-rule-tools.js?v=9"></script>
 <script src="../assets/asst-rank.js?v=5"></script>
-<script src="../assets/asst-nonres.js?v=1"></script>
-<script src="../assets/assistant-tools.js?v=18"></script>
+<script src="../assets/asst-nonres.js?v=2"></script>
+<script src="../assets/assistant-tools.js?v=19"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/assistant-hybrid.js?v=24"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
-<script src="../assets/asst-card.js?v=5"></script>
+<script src="../assets/asst-card.js?v=6"></script>
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/doc-read.js?v=1" defer></script>
 <script src="../assets/doc-attach.js?v=2" defer data-auto></script>
@@ -697,7 +697,7 @@ html body.gchat-on .jtab{display:flex!important}
       findDanji: function (name) { var AK = window.JDJ_ASK; return AK ? (AK.find || AK.ask)(name).then(function (r) { var s0 = r && r.segs && (r.segs.filter(function (x) { return x.pick || (x.cands || []).length; })[0] || null); return s0 ? { pick: s0.pick, cands: s0.cands, dominant: s0.dominant, loose: !!s0.loose } : null; }).catch(function () { return null; }) : Promise.resolve(null); },
       gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
       loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
-      loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|land|offi|villa|house)$/.test(String(f)) && /^\d{5}$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
+      loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|land|offi|villa|house)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
       loadUnits: function (code) { return UNITS[code] || (UNITS[code] = J(RAW + 'price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); },
       /* 미래 계획(engine #42): data/plans 자료(공식 발표로 확인한 철도·개발 계획 + 역 주변 시세) · 단지 위치(assets/xy/{시도}.json) */
       future: { D: null, SP: null, xyOf: function (d) { var sd2 = String(d && d.code || '').slice(0, 2); if (!/^\d\d$/.test(sd2)) return Promise.resolve(null); return (XYF[sd2] || (XYF[sd2] = J(SITE + 'assets/xy/' + sd2 + '.json'))).then(function (j) { var r = j && j.rows ? j.rows[d.code + '|' + d.dong + '|' + (d.jibun || '')] : null; return r && r.length >= 2 ? [r[0], r[1]] : null; }); } },
@@ -840,6 +840,7 @@ html body.gchat-on .jtab{display:flex!important}
     TYP.live = '';
     return Promise.all([hyIx(), futLoad()]).then(function (a) { return a[0]; }).then(function (ix) { if (!ix) return null; return HY.handle(t, TS.meta.hy || null, info); }).then(function (r) {
       if (r && r.hst) TS.meta.hy = r.hst;
+      if (st.get('jdj_ai_runner') === '1') window.JDJ_LAST_TRACE = r && r.trace ? { tools: r.trace.tools || [], res: r.trace.res || [] } : { fb: (r && r.fallback) || 'none' };   /* 실제 화면 시험 브라우저만(사람 화면 아님): 채점 AI 에 도구 결과 근거 */
       if (r && r.fallback) T('asst_hy', { v: 'fb', why: String(r.fallback).slice(0, 20) }); else if (r && r.msgs) T('asst_hy', { v: 'ok', live: r.trace && r.trace.live ? 1 : 0 });
       if (r && r.msgs && $('llmSt')) { var lv = !!(r.trace && r.trace.live); $('llmSt').textContent = lv ? '실제 AI 연결됨' + (r.trace.model ? ' · ' + r.trace.model : '') : '시험 응답'; $('llmSt').className = 'llmst' + (lv ? ' on' : ''); aiDot(lv); }
       return r && r.msgs ? r : r && r.fallback ? { fallback: String(r.fallback) } : null;   /* 답 못 받은 이유도 넘김 — 장애(다시 시도)와 한도(기본 답)를 나눠 보여 주려고(58 문서 2순위) */
