@@ -40,7 +40,7 @@ ok(world({ newb: 1, pushToday: 1, me: 0, me0: 0 }).anchorEl() === null, '첫 방
 ok(world({ newb: 1, hello: 1, me: 0, me0: 0 }).anchorEl() === null, '첫 방문자는 인사가 있어도 맨 위 그대로');
 ok(/NEWB = !codes\.length && !plans\.length && !omRow\(\);/.test(h), '첫 방문자 판정: 관심 지역·단지·일정 없음 + 대표 원고 없음');
 ok(/if \(NEWB && !document\.querySelector\('#chat \.gb\.me'\)\) \{ try \{ window\.scrollTo\(0, 0\);/.test(h), '첫 방문(대화 없음): 맨 위로');
-ok(/rows\.length && NEWB\) \{[\s\S]{0,200}m\.kind === 'hot'/.test(h) && /more: \[nb1\], ids: \[A\.msgKey\(nb1, TODAY\)\], nb: 1/.test(h), '첫 방문자 오늘 소식: 전국 큰 이슈 1개만 접힌 한 줄');
+ok(/rows\.length && NEWB\) \{[\s\S]{0,700}m\.kind === 'hot'/.test(h) && /more: \[nb1\], ids: \[A\.msgKey\(nb1, TODAY\)\], nb: 1/.test(h), '첫 방문자 오늘 소식: 전국 큰 이슈 1개(오늘 것은 펼친 카드 — 대표 12/13 P0)');
 ok(world({ hello: 0, me: 1, me0: 1 }).anchorEl() === null, '오늘 인사가 없으면 가장 최근 대화 끝');
 /* 오늘 소식이 알림으로 먼저 왔으면(인사 없이) 그 첫 소식 */
 ok(world({ hello: 0, me: 1, me0: 1, pushToday: 1 }).anchorEl().id === 'push', '알림으로 먼저 온 오늘 소식이 있으면 그 첫 소식');
