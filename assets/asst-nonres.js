@@ -18,7 +18,8 @@
     land: { f: 'land', t: '땅(토지)', unit: '㎡당', src: '국토교통부 토지 매매 실거래가' },
     offi: { f: 'offi', t: '오피스텔', unit: '전용 3.3㎡당', src: '국토교통부 오피스텔 매매 실거래가' },
     villa: { f: 'villa', t: '빌라(연립·다세대)', unit: '대지지분 3.3㎡당', src: '국토교통부 연립·다세대 매매 실거래가' },
-    house: { f: 'house', t: '단독·다가구 주택', unit: '대지 3.3㎡당', src: '국토교통부 단독·다가구 매매 실거래가' }
+    house: { f: 'house', t: '단독·다가구 주택', unit: '대지 3.3㎡당', src: '국토교통부 단독·다가구 매매 실거래가' },
+    rent: { f: 'comm', t: '상권 임대료·수익률', unit: '', src: '한국부동산원 상업용부동산 임대동향조사(R-ONE)' }
   };
   /** 만 원 → '12억 3,000만 원' */
   function won(m) { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e.toLocaleString('ko-KR')}억 원` : `${r.toLocaleString('ko-KR')}만 원`; }
@@ -90,6 +91,25 @@
     return { rows, from: doc.pfrom || '', to: doc.to || '' };
   }
 
+  /** 상권 임대동향(comm/{구}.json rone — 한국부동산원 R-ONE): 상권·유형별 소득수익률(분기·연)·임대료(천 원/㎡)·공실률 — 최근 2년 안 값만. '그중 임대수익률이 가장 높은 곳'(대표 7문) */
+  const RTYPES = ['중대형상가', '소규모상가', '집합상가', '오피스'];
+  function rentRows(doc, gname, to) {
+    const rows = [], lim = to ? ymAdd(to, -24) : '000000';
+    (doc.rone || []).forEach(r => {
+      if (!Array.isArray(r) || !r[2] || typeof r[2] !== 'object') return;
+      const nm = String(r[0] || '').split('>').slice(1).join(' ').trim() || String(r[0] || '');
+      RTYPES.forEach(T => {
+        const inc = r[2][T + '|inc'], rent = r[2][T + '|rent'], vac = r[2][T + '|vac'], inv = r[2][T + '|inv'];
+        const at = [inc, rent, vac].filter(Array.isArray).map(x => String(x[1])).sort().pop() || '';
+        if (!at || at < lim) return;
+        const fresh = x => Array.isArray(x) && String(x[1]) >= lim ? x : null;
+        const I = fresh(inc), R = fresh(rent), V = fresh(vac), N = fresh(inv);
+        if (!I && !R) return;
+        rows.push({ g: gname, d: nm, t: T, incQ: I ? +I[0] : null, incY: I && I[4] != null ? +I[4] : null, invY: N && N[4] != null ? +N[4] : null, rent: R ? +R[0] : null, vac: V ? +V[0] : null, q: (I || R || V)[3] || '', amt: 0 });
+      });
+    });
+    return { rows };
+  }
   /** docs: [{ code, name(구 이름), doc }] · o: { kind, metric hi|pp|lo, n, off, dong, jimok } → { rows, lines, head, basis, asOf, total, note } */
   function rank(docs, o) {
     const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo)$/.test(o.metric || '') ? o.metric : 'hi', n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
@@ -100,20 +120,27 @@
     const jimok = o.jimok || '대';
     docs.forEach(x => {
       const doc = x.doc || {};
-      const R = K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
+      const R = kind === 'rent' ? rentRows(doc, x.name, to) : K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
       rows = rows.concat(R.rows);
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
     });
     if (o.pMin || o.pMax) rows = rows.filter(r => kind === 'land' || ((!o.pMin || r.amt >= o.pMin) && (!o.pMax || r.amt <= o.pMax)));   // 비슷한 가격대(만 원) — '주변에 비슷한 가격의 다른 부동산'
-    if (o.dong) { const dn = String(o.dong).replace(/\s/g, ''); rows = rows.filter(r => String(r.d || '').replace(/\s/g, '').indexOf(dn.replace(/동$/, '')) === 0); }
+    if (kind === 'rent') { const seen = new Set(); rows = rows.filter(r => { const k = r.d + '|' + r.t; if (seen.has(k)) return false; seen.add(k); return true; }); }   // 같은 상권이 여러 구 파일에 실림
+    if (o.dong) { const dn = String(o.dong).replace(/\s/g, '').replace(/동$/, ''); rows = rows.filter(r => kind === 'rent' ? String(r.d || '').replace(/\s/g, '').indexOf(dn) >= 0 : String(r.d || '').replace(/\s/g, '').indexOf(dn) === 0); }
     const total = rows.length;
-    const key = kind === 'land' ? (r => r.med) : metric === 'pp' ? (r => r.ppy) : (r => r.amt);
+    const key = kind === 'rent' ? (r => metric === 'pp' ? (r.rent || 0) : metric === 'lo' ? (r.vac != null ? 100 - r.vac : 0) : (r.incY != null ? 1000 + r.incY : r.incQ != null ? 500 + r.incQ : r.rent ? r.rent / 1000 : 0)) : kind === 'land' ? (r => r.med) : metric === 'pp' ? (r => r.ppy) : (r => r.amt);
     rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' ? key(a) - key(b) : key(b) - key(a));
     const pick = rows.slice(off, off + n);
     const place = (o.regionName || '') + (o.dong ? ' ' + o.dong : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
     const what = metric === 'lo' ? '낮은' : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '㎡당 가격 높은' : '거래가 높은';
     const head = kind === 'land' ? `${place} 땅(${jimok}) ㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${place} ${K.t} ${what} 거래 ${pick.length}건`;
     let lines, basis, asOf;
+    if (kind === 'rent') {
+      const h2 = `${place} 상권 ${metric === 'pp' ? '임대료 높은' : metric === 'lo' ? '공실률 낮은' : '임대수익률(소득수익률) 높은'} 곳 ${pick.length}곳`;
+      lines = pick.map((r, i) => `${off + i + 1}. ${r.d} ${r.t} — ` + [r.incY != null ? `소득수익률 연 ${r.incY.toFixed(2)}%` : r.incQ != null ? `소득수익률 분기 ${r.incQ.toFixed(2)}%` : '', r.invY != null ? `투자수익률 연 ${r.invY.toFixed(2)}%` : '', r.rent != null ? `임대료 ㎡당 월 ${(Math.round(r.rent * 10) / 10).toLocaleString('ko-KR')}천 원` : '', r.vac != null ? `공실률 ${r.vac.toFixed(1)}%` : ''].filter(Boolean).join(' · ') + (r.q ? ` (${r.q})` : ''));
+      basis = '한국부동산원 상업용부동산 임대동향조사(R-ONE)의 상권 평균이에요(최근 2년 안 발표값). 개별 건물·호실의 수익률이 아니고, 소득수익률은 임대료 수입 기준(값 상승분 제외)이에요. 수익률 발표가 없는 상권은 임대료·공실률로만 보여 드려요.';
+      return { kind, metric, head: h2, lines, rows: pick, basis, asOf: pick[0] ? pick[0].q : '', total, src: K.src };
+    }
     if (kind === 'land') {
       const D = docs[0] && docs[0].doc || {};
       lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} — ㎡당 가운데 ${won(r.med / 10000)}(3.3㎡당 약 ${won(r.ppy)})${r.p90 ? ` · 비싼 쪽 10% 경계 ㎡당 ${won(r.p90 / 10000)}` : ''} · 일반 거래 ${r.n}건`);
@@ -132,6 +159,7 @@
   /** 질문 낱말 → 종류(없으면 '') — 시험·화면 안내용 */
   function kindOf(t) {
     t = String(t || '');
+    if (/(임대\s*수익|수익률|임대료|공실)/.test(t)) return 'rent';
     if (/공장|창고|물류/.test(t)) return 'factory';
     if (/오피스텔/.test(t)) return 'offi';
     if (/빌라|다세대|연립/.test(t)) return 'villa';

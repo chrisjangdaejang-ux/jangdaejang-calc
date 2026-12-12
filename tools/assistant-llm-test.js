@@ -75,7 +75,7 @@ const mk = (now, data) => {
   const use1 = JSON.parse(S.props.LLM_USE);
   const expWon = ((500 * 0.10 + 1500 * 0.01 + 200 * 0.50) / 1e6) * 1450;
   check('비용 누적: (입력−캐시)×단가 + 캐시×캐시 단가 + 출력×단가, 환율 1,450원', Math.abs(use1.won - expWon) < 1e-9 && use1.n === 1 && use1.tier.luna.n === 1, { won: use1.won, expWon });
-  check('비용 기록: 대화 원문·번호 저장 안 함(숫자만)', !/은마|래미안|010|김철수|양도세/.test(JSON.stringify(S.props.LLM_USE)) && !Object.keys(S.sheets).some(k => /AI/.test(k) && JSON.stringify(S.sheets[k].rows).indexOf('은마') >= 0));
+  check('비용 기록: 대화 원문·번호 저장 안 함(숫자만)', !/은마|래미안|010-?\d{4}-?\d{4}|김철수|양도세/.test(JSON.stringify(S.props.LLM_USE)) && !Object.keys(S.sheets).some(k => /AI/.test(k) && JSON.stringify(S.sheets[k].rows).indexOf('은마') >= 0));
 
   /* 도구 왕복: 1번째 → 도구 요청, 2번째(결과 붙여서) → 최종 */
   OAI.queue.push(toolOut([{ name: 'danji_find', args: { name: '은마' } }]));

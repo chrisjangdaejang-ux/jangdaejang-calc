@@ -58,7 +58,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   /* ② AI 도구 nonres_rank(화면에서 AI 가 고른 도구로 실행) */
   {
     const T = TL.TOOLS.nonres_rank;
-    check('도구: 등록·인자(kind 7종·region 선택 — 비우면 서울 기준)', T && T.args.kind.opts.length === 7 && !T.args.region.req && TL.NAMES.indexOf('nonres_rank') >= 0);
+    check('도구: 등록·인자(kind 8종·region 선택 — 비우면 서울 기준)', T && T.args.kind.opts.length === 8 && !T.args.region.req && TL.NAMES.indexOf('nonres_rank') >= 0);
     loaded.length = 0;
     const r1 = await T.run({ kind: 'building', region: '서울' }, E);
     check('도구: 서울에서 제일 비싼 건물 → 서울 25개 구 상업업무용 자료로 순위', r1.ok && /서울특별시 건물/.test(r1.value.head) && r1.value.rows.length === 5 && loaded.length === 25 && loaded.every(x => /^comm\/11\d{3}$/.test(x)), { head: r1.value && r1.value.head, n: loaded.length });
@@ -84,6 +84,11 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('도구: 같은 이름 동네(송도 — 인천 연수구·포항) → 어디인지 묻기', a4.ok === false && a4.why === 'need' && /연수구/.test(a4.ask.t) && /포항/.test(a4.ask.t), a4);
     const a5 = await T.run({ kind: 'building', region: '인천 송도' }, E);
     check('도구: "인천 송도" → 인천 안의 송도동(연수구)으로 좁힘', (a5.ok && /연수구 송도동/.test(a5.value.head)) || (a5.why === 'nodata' && /연수구/.test(a5.value.said)), a5);
+    const rr = await T.run({ kind: 'rent', region: '강남' }, E);
+    check('도구 rent(그중 임대수익률): 강남구 상권 소득수익률 높은 순 · 한국부동산원 · 개별 건물 아님 밝힘', rr.ok && /서울 강남구 상권 임대수익률/.test(rr.value.head) && rr.value.rows.length >= 3 && /소득수익률 연 [\d.]+%/.test(rr.value.rows[0]) && /개별 건물·호실의 수익률이 아니고/.test(rr.value.basis) && /한국부동산원/.test(rr.src[0].t), rr.value);
+    const rpp = await T.run({ kind: 'rent', region: '강남', metric: 'pp' }, E), rv = (rpp.value.rows || []).map(l => +((/임대료 ㎡당 월 ([\d,.]+)천/.exec(l) || [])[1] || '0').replace(/,/g, ''));
+    check('도구 rent: 임대료 높은 순 정렬', rpp.ok && rv.every((v, i) => !i || rv[i - 1] >= v), rv);
+    check('종류 읽기: 임대수익률 → rent', NR.kindOf('그중 임대수익률이 가장 높은 곳은?') === 'rent');
     const rp = await T.run({ kind: 'building', region: '서울', price_min: 500000, price_max: 1500000 }, E);
     check('도구: 가격대(50억~150억) 안 거래만', rp.ok && rp.value.rows.length >= 1 && /50억 원~150억 원/.test(rp.value.head), rp.value && rp.value.head);
     const r7 = await T.run({ kind: 'building', region: '서울', dong: '없는동' }, E);
