@@ -98,6 +98,7 @@ const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function|var gasP
    !l.includes(OMSHOWN) && !l.includes(FBPOST) && l.trim() !== OMRECEIPT && l.trim() !== OMTODAY).join('\n');
 check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장 — AI 시험 창구 한 줄 빼고)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|JDJ_AUTH|auth\.update/.test(pageNoLlm + core));
 check('화면: AI 시험 창구 POST 한 줄 + 대표 비서톡 조회(등록 기기 번호만)·표시 기록(기기 번호·원고 id·해시만) + 답 피드백만 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 5 && page.split('\n').filter(l => l.trim() === OMTODAY).length === 1 && page.split('\n').filter(l => l.trim() === OMRECEIPT).length === 1 && page.split('\n').filter(l => l.includes(FBPOST)).length === 1 && page.split('\n').filter(l => l.includes(OMSHOWN)).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
+check('서버: ownerToday 가 알림 요청 목록(PUSH_ACTIONS)에 있어 실제로 처리됨(v136 — 빠져 있으면 원고 확인이 비어 미리 보기 화면에 안 보임)', /const PUSH_ACTIONS = \{[^}]*\bownerToday: 1\b/.test(require('fs').readFileSync(require('path').join(__dirname, 'agent-backend.gs'), 'utf8')));
 check('화면: 자동 화면 시험 기기(jdj_ai_runner)는 대표 표시 확인(pv:1)을 남기지 않음', page.includes("if (!pid && (!preview() || st.get('jdj_ai_runner') === '1')) return;"));
 check('계산 파일은 자료를 직접 받지 않음(fetch 없음)', !/fetch\(/.test(core));
 check('이용 기록에는 개수·종류만(지역 이름·단지 이름 없음)', (page.match(/T\('asst_[a-z]+', \{[^}]*\}/g) || []).every(s => !/\.n\b|\.g\b|apt|name/.test(s)) && (page.match(/T\('asst_/g) || []).length >= 2);
