@@ -166,6 +166,20 @@ async function usersCheck(c, site, outDir, o) {
         return r.fulfill({ status: 200, contentType: /\.json$/.test(f) ? 'application/json' : 'application/octet-stream', headers: H, body: fs.readFileSync(f) }); });
       await ctx.route(/googletagmanager|jsdelivr|fonts\.g/, r => r.fulfill({ status: 204, body: '' })); };
   }
+  /* 운영 주소 시험(12/14 06:35·07:45 실패 원인): 50명이 차례로 같은 공개 자료·화면 파일을 매번 새로 받으면 23번째 사람부터 블록 0개·원고 30초 초과(로컬 자료로는 49/50 통과).
+     → 처음 한 번만 받아 기억해 두고 모든 가상 사용자에게 같은 응답을 줌(사람마다 다른 건 기기 저장 칸뿐이라 결과는 같음, 운영 서버 부담도 50분의 1) */
+  if (!o.dataDir && !o.route) {
+    const C = new Map(), H = { 'access-control-allow-origin': '*' }; o.netStat = { hit: 0, miss: 0, bad: {} };
+    o.route = async ctx => { await ctx.route(/chrisjangdaejang-ux\.github\.io\/jangdaejang-(data|calc)\//, async r => {
+        const q = r.request(), url = q.url();
+        if (q.method() !== 'GET' || /owner-msg\.json/.test(url)) return r.fallback();
+        const hit = C.get(url); if (hit) { o.netStat.hit++; return r.fulfill(Object.assign({ headers: H }, hit)); }
+        let res = null; for (let k = 0; k < 3 && !res; k++) { try { const x = await r.fetch({ timeout: 20000 }); if (x.ok() || x.status() === 404) res = x; else { o.netStat.bad[x.status()] = (o.netStat.bad[x.status()] || 0) + 1; await new Promise(z => setTimeout(z, 1500 * (k + 1))); } } catch (e) { o.netStat.bad.err = (o.netStat.bad.err || 0) + 1; } }
+        if (!res) return r.abort();
+        o.netStat.miss++; const v = { status: res.status(), contentType: res.headers()['content-type'] || 'application/octet-stream', body: await res.body() };
+        if (res.ok()) C.set(url, v); return r.fulfill(Object.assign({ headers: H }, v)); });
+      await ctx.route(/googletagmanager|jsdelivr|fonts\.g/, r => r.fulfill({ status: 204, body: '' })); };
+  }
   const ix = o.ix || await get(DATA + 'index.json'); if (!ix) return [{ id: '⑥ 가상 사용자', ok: false, why: '공개 자료 index 를 받지 못함' }];
   const briefs = o.briefs || {}, raw = {};
   if (!o.briefs) {
@@ -268,6 +282,7 @@ async function usersCheck(c, site, outDir, o) {
   const byN = {}; rows.forEach(r => { const k = r.expected ? r.expected.length : 0; byN[k] = (byN[k] || 0) + 1; });
   const lineN = rows.reduce((s, r) => s + (r.lines ? r.lines.length : 0), 0), lineOk = rows.reduce((s, r) => s + (r.lines ? r.lines.filter(l => l.verdict === '일치').length : 0), 0);
   const feat = { sd: Array.from(new Set(rows.flatMap(r => r.sd))).length, cls: Array.from(new Set(rows.flatMap(r => r.cls))).sort(), types: Array.from(new Set(rows.map(r => r.type))).length };
+  if (o.netStat) console.log('[50명 네트워크] 기억한 응답 재사용 ' + o.netStat.hit + '회 · 새로 받음 ' + o.netStat.miss + '회 · 실패 ' + JSON.stringify(o.netStat.bad));
   try { bad.slice(0, 12).forEach(r => console.log('[50명 실패] ' + r.id + ' ' + (r.group || '') + ' ' + (r.edge || '') + ' 표시 ' + r.manuscriptMs + 'ms · ' + String((r.fails || []).join(' / ')).slice(0, 300))); } catch (e) {}
   fs.writeFileSync(path.join(outDir, 'users.json'), JSON.stringify({ today, n: rows.length, pass: rows.length - bad.length, fail: bad.length, groups: { valid: grp('valid'), edge: grp('edge') }, lines: { total: lineN, match: lineOk }, timeMs: { manuscript: tM, block: tB }, byCount: byN, coverage: feat, dataIssues: issues.slice(0, 20), rows }, null, 1));
   const sec = x => x == null ? '-' : (x / 1000).toFixed(1) + '초';
