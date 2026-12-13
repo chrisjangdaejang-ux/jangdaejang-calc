@@ -30,6 +30,11 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
     check('뉴스 점수 반영: 상위 소식이 원고에 있으면 통과', a.ok && !a.warn && /3개 중 [12]개/.test(a.why), a);
     check('뉴스 점수 반영: 상위 소식이 하나도 없으면 주의(막지는 않음)', b.ok && b.warn && /0개/.test(b.why), b);
     check('뉴스 점수 없는 자료: 해당 없음', z.ok && /해당 없음/.test(z.why)); }
+  /* --manuscript 로 고르는 시험 원고(tools/fixtures): 깨끗한 것은 글 검사 전부 통과, 오늘 실제 메모 문장이 든 것은 ⑤ 내부 메모에서만 실패 */
+  { const cc = await G.loadMsg(path.join(__dirname, 'fixtures', 'owner-msg-clean.json'), '2026-12-14'), mm = await G.loadMsg(path.join(__dirname, 'fixtures', 'owner-msg-memo.json'), '2026-12-14');
+    const a = G.textChecks(cc, '2026-12-14', null), b = G.textChecks(mm, '2026-12-14', null);
+    check('시험 원고(깨끗): 글 검사 전부 통과·id 모양·해시 채움', a.every(x => x.ok) && cc.id === 'owner-20261214-v1' && /^[a-f0-9]{64}$/.test(cc.sha256), a.filter(x => !x.ok));
+    check('시험 원고(오늘 메모 문장): ⑤ 내부 메모에서만 실패', res(b, '내부 메모').ok === false && /보유 목록/.test(res(b, '내부 메모').why) && b.filter(x => !x.ok).length === 1, b.filter(x => !x.ok)); }
   check('금액 읽기', G.moneyOf('45억 5,000만원') === 455000 && G.moneyOf('2,700만원') === 2700 && G.moneyOf('41억원') === 410000 && G.weekdayKo('2026-12-14') === '월');
   /* ② 발송 시각 */
   const at = (h, m) => Date.UTC(2026, 11, 13, h - 9, m);   // KST h:m(12/14)

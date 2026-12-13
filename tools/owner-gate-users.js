@@ -64,6 +64,8 @@ function makeUsers(ix, briefs, today, n) {
     const type = TYPES[i % TYPES.length], kind = KINDS[Math.floor(i / TYPES.length) % KINDS.length], k = COUNTS[i], u = Object.assign(base(i, 'valid'), { type, kind });
     const want = type === '전세입자' ? c => c.jeonse : type === '월세입자' ? c => c.wolse : null;
     let cs = choose(k, want, kind);
+    /* 공개 자료에 월세 줄이 하루도 없는 날이 있음(12/13 실제 자료: 월세 0줄) — 월세 사는 사람도 전월세 줄이 있는 단지를 저장할 수 있으니 전세 줄 단지로 대신(없다고 보내기를 막지 않음) */
+    if (!cs.length && type === '월세입자') { cs = choose(k, c => c.jeonse || c.wolse, kind); if (cs.length) u.fallback = '월세 줄 없어 전월세 단지로 대신'; }
     /* 같은 단지의 다른 평형 둘을 함께 저장한 사람(2곳 이상, 최근 대화형 제외): 평형마다 각각 한 줄이어야 함 */
     if (i % 10 === 4 && k >= 2 && type !== '자영업자') {
       const sib = c => P.find(x => x.code === c.code && x.apt === c.apt && x.band !== c.band), first = choose(1, c => !!sib(c), null)[0];
@@ -153,6 +155,17 @@ async function usersCheck(c, site, outDir, o) {
   const today = c.date, N = o.n || 50, DATA = (o.data || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/') + 'data/brief/';
   let pw; try { pw = require('playwright'); } catch (e) { return [{ id: '⑥ 가상 사용자', ok: false, why: 'playwright 없음' }]; }
   const get = async u => { for (let k = 0; k < 2; k++) { try { const r = await (o.fetch || fetch)(u, { signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); } catch (e) {} } return null; };
+  /* 로컬 공개 자료 폴더(--data-dir=jangdaejang-data gh-pages 복제본): 사이트가 받는 자료를 그 폴더에서 그대로 내줌(운영 주소가 막힌 환경 시험용) */
+  if (o.dataDir) {
+    const dir = path.resolve(o.dataDir), rj = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
+    o.ix = o.ix || rj(path.join(dir, 'data/brief/index.json')); o.briefs = o.briefs || {};
+    fs.readdirSync(path.join(dir, 'data/brief')).filter(f => /^\d{5}\.json$/.test(f)).forEach(f => { const S = rj(path.join(dir, 'data/brief', f)); if (S && S.g === f.slice(0, 5)) o.briefs[S.g] = S; });
+    const H = { 'access-control-allow-origin': '*' };
+    o.route = async ctx => { await ctx.route(/jangdaejang-data\//, r => { const m = /jangdaejang-data\/([^?#]*)/.exec(decodeURIComponent(r.request().url())), f = m && path.join(dir, m[1]);
+        if (!f || !f.startsWith(dir) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
+        return r.fulfill({ status: 200, contentType: /\.json$/.test(f) ? 'application/json' : 'application/octet-stream', headers: H, body: fs.readFileSync(f) }); });
+      await ctx.route(/googletagmanager|jsdelivr|fonts\.g/, r => r.fulfill({ status: 204, body: '' })); };
+  }
   const ix = o.ix || await get(DATA + 'index.json'); if (!ix) return [{ id: '⑥ 가상 사용자', ok: false, why: '공개 자료 index 를 받지 못함' }];
   const briefs = o.briefs || {}, raw = {};
   if (!o.briefs) {
@@ -163,7 +176,7 @@ async function usersCheck(c, site, outDir, o) {
   const issues = []; Object.keys(briefs).forEach(g => O.dataIssues(briefs[g]).forEach(x => issues.push(x)));
   const exps = {}; users.forEach(u => { exps[u.id] = expectedFor(u, briefs, today); });
   fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
-  const br = await pw.chromium.launch(), rows = [], shot = {};
+  const br = await pw.chromium.launch(require('./owner-gate.js').launchOpt()), rows = [], shot = {};
   const allLabels = users.map(u => ({ id: u.id, labels: exps[u.id].map(e => e.label), apts: exps[u.id].map(e => e.d.apt) }));
   const SHOT_AT = { 0: 'edge', 1: 'valid', 2: 'valid', 3: 'valid', 5: 'valid' };
   const one = async u => {
@@ -239,6 +252,7 @@ async function usersCheck(c, site, outDir, o) {
       if (names.some(n => n && posts.some(p => p.indexOf(n) >= 0))) fails.push('관심 단지 이름이 서버 요청에 실림');
       if (errs.length) fails.push('화면 오류: ' + errs[0]);
       const nk = exp.length, kindS = u.group === 'edge' ? 'edge' : 'valid';
+      if (fails.length) { rec.shot = `shots/users-FAIL-${u.id}-${nk}곳.png`; await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); if (e) e.scrollIntoView({ block: 'start' }); }).catch(() => null); await pg.waitForTimeout(250); await pg.screenshot({ path: path.join(outDir, rec.shot) }).catch(() => { rec.shot = ''; }); }   // 실패한 사람은 전부 사진
       if (SHOT_AT[nk] === kindS && !shot[nk]) { shot[nk] = 1; await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); if (e) e.scrollIntoView({ block: 'start' }); }).catch(() => null); await pg.waitForTimeout(300); await pg.screenshot({ path: path.join(outDir, 'shots', `users-${u.id}-${nk}곳.png`) }).catch(() => null); }
     } catch (e) { fails.push('오류: ' + String(e && e.message || e).slice(0, 100)); }
     await ctx.close();

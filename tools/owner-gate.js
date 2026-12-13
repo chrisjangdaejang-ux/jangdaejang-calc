@@ -95,7 +95,7 @@ function newsChecks(c, news) {
 /* ---------- ① 운영 화면(412px·PC × 탭·앱) ---------- */
 async function uiChecks(c, site, outDir) {
   let pw; try { pw = require('playwright'); } catch (e) { return [{ id: '① 화면', ok: false, why: 'playwright 없음' }]; }
-  const br = await pw.chromium.launch(), out = [];
+  const br = await pw.chromium.launch(launchOpt()), out = [];
   fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
   try {
     for (const [vw, vh, lab] of [[412, 900, '412px'], [1280, 900, 'PC']]) for (const app of [false, true]) {
@@ -160,6 +160,16 @@ async function memoSelfTest(today) {
     { id: '⑤ 메모 감지기 자체 시험(메모 든 합성 원고는 실패해야 함)', ok: b.ok === false && /보유 목록/.test(b.why || ''), why: b.ok === false ? '메모를 잡음: ' + String(b.why).slice(0, 50) : '메모를 못 잡음(감지기 고장)' }];
 }
 
+/** 브라우저 실행 옵션 — 환경변수 GATE_CHROME 이 있으면 그 크롬을 씀(브라우저 내려받기가 막힌 시험 환경용, 없으면 기본) */
+function launchOpt() { return process.env.GATE_CHROME ? { executablePath: process.env.GATE_CHROME, args: ['--no-sandbox'] } : {}; }
+/** 원고 고르기(--manuscript=파일): 기본은 assistant/owner-msg.json. 시험 원고 파일은 글 안의 {월}·{일}·{요일} 을 오늘로 채우고 날짜가 '{오늘}' 이면 id·날짜·sha256 도 만듦(읽기만 — 보내기와 무관) */
+async function loadMsg(file, today) {
+  if (!file) return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assistant', 'owner-msg.json'), 'utf8'));
+  const c = JSON.parse(fs.readFileSync(file, 'utf8')), [, m, d] = today.split('-').map(Number);
+  c.text = c.text.replace(/\{월\}/g, m).replace(/\{일\}/g, d).replace(/\{요일\}/g, weekdayKo(today));
+  if (c.date === '{오늘}') { c.date = c.from = c.to = today; c.id = 'owner-' + today.replace(/-/g, '') + '-v1'; }
+  c.sha256 = await OM.sha(c.text); return c;
+}
 function todayKST() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 /** 어제(오늘과 다른 날짜의 가장 최근) 원고 — git 기록에서 */
 function prevMsg(today) {
@@ -175,7 +185,7 @@ async function run(o) {
   o = o || {};
   const today = o.today || todayKST(), outDir = o.out || 'gate-out';
   fs.mkdirSync(outDir, { recursive: true });
-  const c = o.msg || JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assistant', 'owner-msg.json'), 'utf8'));
+  const c = o.msg || await loadMsg(o.manuscript, today);
   const rows = textChecks(c, today, o.prev !== undefined ? o.prev : prevMsg(today));
   let news = o.news; if (news === undefined) { try { const r = await fetch(o.newsUrl || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/news.json?gate=' + Date.now(), { signal: AbortSignal.timeout(15000) }); news = r.ok ? await r.json() : null; } catch (e) { news = null; } }
   newsChecks(c, news).forEach(r => rows.push(r));
@@ -183,7 +193,7 @@ async function run(o) {
   /* ⑥ 가상 사용자 50명(대표 12/13 14:21) — 사람마다 다른 기기 저장 상태로 412px 화면 확인, 한 명이라도 실패면 보내지 않음 */
   (await memoSelfTest(today)).forEach(r => rows.push(r));
   /* 50명은 합성 원고(깨끗한 글·정상 id/해시·발송 경로 없음)로 — 오늘 원고의 글(메모 문장 등)과 섞이지 않고 막는 화면·맞춤 블록만 가림. 진짜 원고는 ①·② ~ ⑤ 가 따로 검사 */
-  if (!o.noUi && !o.noUsers) (await require('./owner-gate-users.js').usersCheck(o.synth || await synthMsg(today, false), o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir, { n: o.users || 50 })).forEach(r => rows.push(r));
+  if (!o.noUi && !o.noUsers) (await require('./owner-gate-users.js').usersCheck(o.synth || await synthMsg(today, false), o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir, { n: o.users || 50, dataDir: o.dataDir })).forEach(r => rows.push(r));
   const ok = rows.every(r => r.ok), fails = rows.filter(r => !r.ok).map(r => r.id + (r.why ? ': ' + r.why : ''));
   const md = [`# 대표 비서톡 보내기 전 검증 — ${today} ${c.id || ''}`, '', `결과: **${ok ? '통과(08:00 발송 가능)' : '실패(보내지 않음)'}**`, '', '| 검사 | 결과 | 내용 |', '|---|---|---|']
     .concat(rows.map(r => `| ${r.id} | ${r.ok ? (r.warn ? '주의' : '통과') : '실패'} | ${String(r.why || '').replace(/\|/g, '/')}${r.shot ? ' · ' + r.shot : ''} |`)).join('\n');
@@ -191,11 +201,11 @@ async function run(o) {
   fs.writeFileSync(path.join(outDir, 'gate.md'), md + '\n');
   return { ok, rows, fails, md };
 }
-module.exports = { run, synthMsg, memoSelfTest, textChecks, newsChecks, moneyOf, weekdayKo, heads, same, uiChecks };
+module.exports = { run, loadMsg, launchOpt, synthMsg, memoSelfTest, textChecks, newsChecks, moneyOf, weekdayKo, heads, same, uiChecks };
 
 if (require.main === module) {
   const arg = k => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
-  run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), noUsers: process.argv.includes('--no-users'), users: +arg('users') || undefined, today: arg('today') || undefined }).then(r => {
+  run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), noUsers: process.argv.includes('--no-users'), users: +arg('users') || undefined, manuscript: arg('manuscript') || undefined, dataDir: arg('data-dir') || undefined, today: arg('today') || undefined }).then(r => {
     console.log(r.md);
     if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, r.md + '\n'); } catch (e) {}
     if (!r.ok) { console.log('검증 실패: ' + r.fails.join(' · ')); process.exitCode = 1; }
