@@ -243,6 +243,6 @@ check('why: 쉼표로 갈린 제목도 방향 읽기(서울 집값, 95주 만에
   check('점수: 분양 홍보 감점', NC.scoreOf(g("'○○ 더퍼스트' 분양 청약 접수", '청약', '경기', 3, 5), now) < NC.scoreOf(g('청약 가점 제도 개편', '청약', '경기', 3, 5), now));
   check('왜 중요한지: 종류별 한 줄·매체 수', /3개 언론이 다뤘어요\. 대출 한도/.test(NC.impOf('대출', 5, 3)) && NC.impOf('기타', 5, 1) === NC.IMP['기타']);
   check('왜 중요한지: 권유·다른 앱 이름 없음', Object.values(NC.IMP).every(x => !/(사세요|팔세요|매수하|매도하|직방|호갱|네이버)/.test(x)));
-  const its2 = NC.build(raw, NOW).items; check('결과 항목에 점수·왜 중요한지', its2.length && its2.every(x => typeof x.sc === 'number' && typeof x.imp === 'string' && x.imp.length > 10), its2[0]); }
+  const its2 = NC.build(raw, NOW).items; check('결과 항목에 점수·왜 중요한지', its2.length && its2.every(x => typeof x.sc === 'number' && typeof x.matter === 'string' && x.matter.length > 10 && !('imp' in x)), its2[0]); }
 console.log(`핫이슈 시험: 통과 ${pass} · 실패 ${fail}`);
 if (fail) process.exitCode = 1;

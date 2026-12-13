@@ -541,7 +541,7 @@
       const x = o.x, n = +x.n || 1, u = /^https:\/\//.test(String(x.u || '')) ? x.u : '';
       /* 순서(대표 12/7 11:17): 집예보 자료로 만든 소식 다음, 오늘의 한 줄·금리 앞 — 단 전국 큰 이슈는 자체 분석 바로 다음(대표 12/8 08:22) */
       let m = { id: 'hot-' + sigId(String(x.id)), kind: 'hot', hk: x.k || '기타', wk: wkend ? 1 : 0, ar: o.r.ar, rank: j + 1, pri: o.big ? 126 - j : 66 + (3 - j) + (o.r.hit ? 0.5 : 0), big: o.big ? 1 : 0,
-        head: txt(x.t, 120), body: txt(x.why, 120), imp: txt(x.imp, 120), nums: [], at: `${md(x.d)} · ${txt(x.src, 30)}${n > 1 ? ` 등 ${n}곳` : ''} 보도(제목 기준)`,
+        head: txt(x.t, 120), body: txt(x.why, 120), imp: txt(x.matter || x.imp, 120), nums: [], at: `${md(x.d)} · ${txt(x.src, 30)}${n > 1 ? ` 등 ${n}곳` : ''} 보도(제목 기준)`,
         why: o.big && !o.r.hit ? '전국 관심 이슈예요 — 관심 지역과 직접 연결은 없지만 여러 언론이 다룬 큰 소식이에요.' : o.r.why, tip: o.r.next, links: [o.r.act].concat(u ? [{ t: '기사 원문 보기', href: u, ext: 1 }] : []), ask: [] };
       const bi = bunInfo(x.t);
       if (bi) m = bunCard(m, bi, rc.bun && rc.bun[x.id] || null, rc, today);

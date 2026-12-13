@@ -223,7 +223,7 @@ function build(raw, nowMs, top) {
     return Object.assign({ id: hash(norm(g[0].t)), t: rep.t.slice(0, 120), src: rep.src, u: rep.u, d: kstIso(rep.ms), k, rg, n: srcs.length, why: whyOf(k, rg, rep.t), _last: last }, big ? { big } : {});
   });
   /* 선정 점수(대표 12/13 08:45 — ChatGPT #132 와 같은 기준): 매체 수 × 종류·지역 무게(세금·대출·정책·전세 높게, 분양 홍보 감점) × 최근 24시간 × 급변 × 서울·수도권 핵심지 */
-  groups.forEach(g => { g._s = scoreOf(g, nowMs); g.sc = Math.round(g._s * 10) / 10; g.imp = impOf(g.k, (nowMs - g._last) / 3600e3, g.n); });
+  groups.forEach(g => { g._s = scoreOf(g, nowMs); g.sc = Math.round(g._s * 10) / 10; g.matter = impOf(g.k, (nowMs - g._last) / 3600e3, g.n); });
   groups.sort((a, b) => b._s - a._s || b.n - a.n || b._last - a._last);
   /* 큰 이슈 최소 2개 자리(보도 수가 적어도) — 나머지는 점수 순 */
   const T0 = top || TOP, bigs = groups.filter(g => g.big).slice(0, 2), rest = groups.filter(g => bigs.indexOf(g) < 0);
