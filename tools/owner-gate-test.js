@@ -5,6 +5,27 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const G = require('./owner-gate.js'), P = require('./push-owner-test.js'), OM = require('../assets/owner-msg.js');
 let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 300) : ''); } };
 (async () => {
+  /* #196: simulated public resource requests; no network, no push. */
+  {
+    const { publicSnapshot, SITE, DATA } = require('./owner-gate-public-snapshot.js');
+    const snap = publicSnapshot(SITE, {areas:[]}, {'11710':{g:'11710'}}); let upstream = 0;
+    const route = (url, status = 200, body = 'static', method = 'GET', requestHeaders = {}, responseHeaders = {'content-type':'text/html'}) => ({
+      request: () => ({url: () => url, method: () => method, headers: () => requestHeaders}),
+      fetch: async () => { upstream++; return {status: () => status, headers: () => responseHeaders, body: async () => Buffer.from(body), dispose: async () => {}}; },
+      fulfill: async x => x, fallback: async () => 'fallback'
+    });
+    const results = await Promise.all(Array.from({length:50}, () => snap.handle(route(SITE+'assistant/'))));
+    check('#196 50 independent contexts share one static request', upstream === 1 && results.every(x => x.status === 200 && x.body.toString() === 'static'));
+    check('#196 public brief same run data snapshot', (await snap.handle(route(DATA+'data/brief/11710.json?t=123'))).body === '{"g":"11710"}' && upstream === 1);
+    check('#196 owner manuscript and nonpublic destinations excluded', !snap.match(SITE+'assistant/owner-msg.json?day=x') && !snap.match('https://example.org/private') && publicSnapshot('http://localhost/', {}, {}) === null);
+    check('#196 POST/authenticated/cookie requests never shared', (await snap.handle(route(SITE+'assistant/',200,'','POST'))) === 'fallback' && (await snap.handle(route(SITE+'assistant/',200,'','GET',{authorization:'x'}))) === 'fallback' && (await snap.handle(route(SITE+'assistant/',200,'','GET',{cookie:'x'}))) === 'fallback');
+    check('#196 actual 429 remains failed and marks gate fatal', (await snap.handle(route(SITE+'assets/a.js',429,'Rate limit exceeded'))).status === 429 && snap.stats.blocked && snap.stats.fatal === 1);
+    check('#196 after access limit no new upstream fetches', (await snap.handle(route(SITE+'assets/b.js'))).status === 429 && upstream === 2);
+    const s2 = publicSnapshot(SITE, null, {});
+    check('#196 an HTML rate limit with status 200 is still fatal', (await s2.handle(route(SITE+'assistant/',200,'<h1>Rate limit exceeded</h1>'))).status === 200 && s2.stats.blocked && s2.stats.fatal === 1);
+    const s3 = publicSnapshot(SITE, null, {});
+    check('#196 user-varying response never replayed', (await s3.handle(route(SITE+'assistant/',200,'personal','GET',{}, {'set-cookie':'secret'}))).status === 503 && s3.stats.fatal === 1);
+  }
   const T = '좋은 아침이에요, 대표님! 12월 14일 월요일입니다. 이번 주 흐름을 정리했어요.\n\n**강남권 매매 조정**\n12일 공개 자료에서 A단지 전용 84㎡는 11월 25일 41억원에 계약됐어요. 최근 2년 최고가 45억 5,000만원보다 4억 5,000만원 낮아요.\n\n**전세 갱신 늘어요**\nB단지 갱신 전세가 5억 8,200만원으로 종전 5억 5,500만원보다 2,700만원 늘었어요.\n\n출처: 집예보 12월 12일 국토교통부 실거래.';
   const mk = async (t, id) => { const c = { v: 2, id: id || 'owner-20261214-v1', date: '2026-12-14', from: '2026-12-14', to: '2026-12-14', send: true, text: t, choices: [], src: 'engine#132 comment 1' }; c.sha256 = await OM.sha(t); return c; };
   const res = (rows, id) => (rows.find(r => r.id.indexOf(id) >= 0) || {});
