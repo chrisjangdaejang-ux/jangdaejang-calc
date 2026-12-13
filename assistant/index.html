@@ -941,7 +941,7 @@ html body.gchat-on .jtab{display:flex!important}
       var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
       if (!/^https:\/\/script\.google\.com\//.test(api)) return;
       var pid = p && /^[a-f0-9]{32}$/.test(String(p.id || '')) ? String(p.id) : '';
-      if (!pid && !preview()) return;
+      if (!pid && (!preview() || st.get('jdj_ai_runner') === '1')) return;   // 자동 화면 시험 기기(ai-live ui.js)는 대표 표시 확인으로 세지 않음
       /* 구독 없는 미리 보기 화면(브라우저 탭)도 표시 기록(v135 pv:1) — owner-shown-check '화면 표시 확인' */
       fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(pid ? { action: 'pushTestShown', id: pid, mid: cfg.id, msha: cfg.sha256 } : { action: 'pushTestShown', pv: 1, mid: cfg.id, msha: cfg.sha256 }) }).catch(function () {});
     } catch (e) {}
