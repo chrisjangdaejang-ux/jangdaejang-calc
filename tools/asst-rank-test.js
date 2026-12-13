@@ -57,6 +57,24 @@ check('대구 총액 1위: 수성구 두산위브더제니스', hi.rows[0] && hi
 check('총액 순 하나로(내림차순)', hi.rows.every((r, i) => !i || hi.rows[i - 1].price >= r.price));
 check('모든 줄: 최근 6개월 2건 이상·최근 3개월 안 실제 거래 달', hi.rows.every(r => r.n6 >= 2 && FX.months.indexOf(r.at) >= FX.months.length - 3));
 const pp = R.rank(FX.units, FX.months, M, { metric: 'pp' }); check('전용 3.3㎡당 순 하나로(내림차순)', pp.rows.every((r, i) => !i || pp.rows[i - 1].ppy >= r.ppy) && pp.rows[0].apt === '수성범어W', pp.rows[0]);
+/* 대표 12/13 08:36 '청담동 고급빌라' — 소규모(1~2개 동·30세대 이하) 등기상 아파트도: 동 하나만·거래 드물어도(최근 1년 1건)·세대수 있으면 30세대 이하만 */
+{
+  const L = FX.months.length, z = n => new Array(n).fill(0);
+  const sr = v => z(L - 1).map(() => v).concat([v]), cn = k => { const a = z(L); a[L - 1 - k] = 1; return a; };
+  const U = [
+    ['11680', '청담동', '소규모A', 'b', 200, 0, sr(30000), cn(5), '1-1', { hh: 18 }],     // 18세대 · 5달 전 1건 → 포함
+    ['11680', '청담동', '대단지B', 'b', 84, 0, sr(20000), cn(1), '2-1', { hh: 900 }],     // 900세대 → 제외
+    ['11680', '청담동', '모름C', 'b', 150, 0, sr(25000), cn(2), '3-1', 1],               // 세대수 없음·1년 1건 → 포함(확인 중)
+    ['11680', '삼성동', '소규모D', 'b', 180, 0, sr(28000), cn(1), '4-1', { hh: 20 }]      // 다른 동 → 제외
+  ];
+  const Mx = { counts: a => a, toPrice: (ppy, a) => Math.round(ppy * a / 3.3058) };
+  const S = R.rank(U, FX.months, Mx, { metric: 'hi', small: true, dong: '청담동' });
+  check('소규모: 청담동·30세대 이하·세대수 모름은 거래 드문 단지만', S.rows.map(r => r.apt).sort().join() === '모름C,소규모A', S.rows);
+  const C = R.card(S, { name: '강남구' }, 'hi', () => '강남구');
+  check('소규모 카드: 등기상 아파트·세대수 표시·최근 1년', /청담동 소규모 아파트/.test(C.head) && C.ex2.some(r => /등기상 아파트\(18세대\)/.test(r[0])) && C.ex2.some(r => /세대수 확인 중/.test(r[0])) && C.ex2.every(r => /최근 1년/.test(r[1])), C);
+  const N0 = R.rank(U, FX.months, Mx, { metric: 'hi' });
+  check('소규모 아님: 기존 기준(최근 6개월 2건 이상) 그대로', N0.rows.length === 0, N0.rows);
+}
 const lo = R.rank(FX.units, FX.months, M, { metric: 'lo' }); check('가장 싼: 전용 40㎡ 이상·2건 이상', lo.rows.length && lo.rows.every(r => r.area >= 40 && r.n6 >= 2), lo.rows[0]);
 const vol = R.rank(FX.units, FX.months, M, { metric: 'vol' }); check('거래 많은 1위: 대구월배2차아이파크', vol.rows[0] && vol.rows[0].apt === '대구월배2차아이파크', vol.rows[0]);
 const su = R.rank(FX.units, FX.months, M, { metric: 'hi', codes: ['27260'] }); check('수성구로 좁히면 수성구 단지만', su.rows.length && su.rows.every(r => r.code === '27260'));
@@ -89,7 +107,7 @@ check('더 보여줘: 6위부터', rm.off === 5 && (!rm.rows.length || /^6\./.te
 
 /* ⑤ 화면 연결 */
 const GJ = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
-check('guide.js: 순위 의도를 단지 이름 찾기·실제 AI 먼저보다 앞에서', GJ.indexOf("script('assets/asst-rank.js?v=6')") > 0 && GJ.indexOf('JDJ_ARANK') < GJ.indexOf('const aiFirstOn') && GJ.indexOf("stat('guide_rank'") > 0);
+check('guide.js: 순위 의도를 단지 이름 찾기·실제 AI 먼저보다 앞에서', GJ.indexOf("script('assets/asst-rank.js?v=7')") > 0 && GJ.indexOf('JDJ_ARANK') < GJ.indexOf('const aiFirstOn') && GJ.indexOf("stat('guide_rank'") > 0);
 check('guide.js: 후보 단추는 말한 지역 안에서만(narrowC)', /말한 지역 밖 후보는 내지 않음/.test(GJ) && /if \(!cs\.length\) cs = null;/.test(GJ));
 
 check('guide.js: 순위 카드 이어 묻기(rk)·단추로도 순위(btn 허용)·카드 줄 쌓기(li.st, 넘치지 않게)', /RK\.follow\(t, rkPrev, IX\)/.test(GJ) && /rk: \{ reg: rg, metric: rI\.metric/.test(GJ) && /\.gb\.card li\.st span\{display:block[^}]*white-space:normal[^}]*overflow-wrap:anywhere/.test(GJ) && /c\.stack \? 5 : 4/.test(GJ));
@@ -131,6 +149,15 @@ check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
   const LG = require('../assets/llm-gateway.js'), d = LG.toolDefs(TL).find(x => x.name === 'region_rank');
   check('도구 region_rank: 설명 600자 안·region 필수', d && d.description.length <= 600 && (d.parameters.required || []).indexOf('region') >= 0);
   check('서버: region_rank 허용·지시문 규칙', /'region_rank'[,\]]/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')) && /region_rank 로 확인/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')));
+{ const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), H = require('../assets/assistant-hybrid.js'), T = require('../assets/assistant-tools.js');
+  const e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  check('지시문 37~39(참고 꼬리표·특정인 집·고급빌라) + 유명인 스위치 기본 켬', /'37\. 참고 꼬리표/.test(gs) && /'38\. 특정인/.test(gs) && /'39\. 고급빌라/.test(gs) && /const CELEB_PRESS = true;/.test(gs) && /CELEB_PRESS \?/.test(gs));
+  check('워커 빌드에 유명인 스위치', /'CELEB_PRESS'/.test(fs.readFileSync(path.join(__dirname, '..', 'worker', 'build.js'), 'utf8')));
+  const h = H.md('본문이에요.\n**참고 · 일반 정보:** 고급 주택이 많은 동네예요.\n참고 · 언론 보도: 언론에 보도된 건물은 ○○빌이에요.\n참고 · 일반 정보: 3.3㎡당 2억이에요.', e);
+  check('화면: 참고 꼬리표 두 종류·숫자 섞인 참고 줄은 숨김', /<span class="k">참고 · 일반 정보<\/span>고급 주택/.test(h) && /참고 · 언론 보도<\/span>/.test(h) && !/2억/.test(h), h);
+  const a = H.html({ kind: 'ai', t: '첫 문단이에요.\n\n**  **' }, { esc: e, row: 1 });
+  check('화면: 빈 \'설명 더 보기\' 숨김', !/설명 더 보기/.test(a), a);
+  check('도구: region_rank dong·small', /dong: \{ type: 'str' \}, small: \{ type: 'enum', opts: \['y'\] \}/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8'))); }
 console.log(`asst-rank(지역 순위·의도 말·이름 충돌): 질문 ${nQ}개 · ${ok} 통과 · ${bad} 실패`);
 if (bad) { console.log('실패 갈래:', JSON.stringify(fails)); process.exitCode = 1; }
 })();
