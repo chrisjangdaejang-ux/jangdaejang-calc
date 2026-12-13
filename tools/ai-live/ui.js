@@ -41,22 +41,22 @@ async function runUi(o, ctx0) {
     }
     const hist = [];
     for (let k = 0; k < (it.turns || []).length; k++) {
-      const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length), l0 = llm.length, t0 = Date.now();
+      const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot:not(.om)').length), l0 = llm.length, t0 = Date.now();
       await pg.evaluate(() => { window.JDJ_LAST_TRACE = null; }).catch(() => null);
       const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q);
       /* 접수 표시 시간(58 문서 목표 0.3초): Enter 부터 화면에 보낸 말 + 답 준비 표시(또는 답)가 그려질 때까지 — 화면 안에서 재요(시험 도구 지연 없이) */
-      const ackP = pg.evaluate(([q0, n]) => new Promise(res => { const t0 = performance.now(), chk = () => { const me = Array.from(document.querySelectorAll('#chat .gb.me')).pop(), ok = me && me.innerText.indexOf(q0.slice(0, 8)) >= 0 && (document.querySelector('#chat .atyp') || document.querySelectorAll('#chat .gb.bot').length > n); if (ok) return res(Math.round(performance.now() - t0)); if (performance.now() - t0 > 8000) return res(-1); requestAnimationFrame(chk); }; requestAnimationFrame(chk); }), [q, n0]).catch(() => -1);
+      const ackP = pg.evaluate(([q0, n]) => new Promise(res => { const t0 = performance.now(), chk = () => { const me = Array.from(document.querySelectorAll('#chat .gb.me')).pop(), ok = me && me.innerText.indexOf(q0.slice(0, 8)) >= 0 && (document.querySelector('#chat .atyp') || document.querySelectorAll('#chat .gb.bot:not(.om)').length > n); if (ok) return res(Math.round(performance.now() - t0)); if (performance.now() - t0 > 8000) return res(-1); requestAnimationFrame(chk); }; requestAnimationFrame(chk); }), [q, n0]).catch(() => -1);
       await inp.press('Enter');
       const ack = await ackP;
       let stable = 0, last = '';
       for (let i = 0; i < 180; i++) {   // 최대 약 68초
         await pg.waitForTimeout(375);
-        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .atyp, #chat .gb.typing, #chat .typing, #chat [data-typing]') || b.some(x => x.innerText.trim().length < 80 && /(확인하고 있어요|준비하고 있어요|계산하고 있어요|찾고 있어요|정리하고 있어요|찾는 중|계산 중|정리 중|기다려 주세요)/.test(x.innerText)) }; }, n0);
+        const st = await pg.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot:not(.om)')).slice(n); return { n: b.length, t: b.map(x => x.innerText).join('\n'), typing: !!document.querySelector('#chat .atyp, #chat .gb.typing, #chat .typing, #chat [data-typing]') || b.some(x => x.innerText.trim().length < 80 && /(확인하고 있어요|준비하고 있어요|계산하고 있어요|찾고 있어요|정리하고 있어요|찾는 중|계산 중|정리 중|기다려 주세요)/.test(x.innerText)) }; }, n0);
         if (st.n && !st.typing && st.t === last) { if (++stable >= 6) break; } else stable = 0;
         last = st.t;
       }
       const v = await pg.evaluate(([n, vw]) => {
-        const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n);
+        const b = Array.from(document.querySelectorAll('#chat .gb.bot:not(.om)')).slice(n);
         /* [더 보기] 안 내용까지 채점(접힌 채로는 innerText 에 안 나와 '근거·설명 없음'으로 감점되던 것) — 단추 글자 '더 보기'는 답이 아님 */
         b.forEach(x => x.querySelectorAll('details').forEach(d => { d.open = true; }));
         let over = 0; document.querySelectorAll('body *').forEach(el => { const r = el.getBoundingClientRect(); if (r.width && r.right > vw + 1 && getComputedStyle(el).position !== 'fixed') over++; });
