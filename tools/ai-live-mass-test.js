@@ -66,7 +66,7 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const ob = SIM.oracleChecks('매매 9억 중개보수 얼마?');
   check('사용자 역할: 중개보수 정답(9억 → 495만 원)', ob.length === 1 && new RegExp(ob[0].re).test('최대 495만 원'), ob);
   const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/ai-live-test.yml'), 'utf8'), rs = fs.readFileSync(path.join(ROOT, 'tools/ai-live/run.js'), 'utf8'), ss = fs.readFileSync(path.join(ROOT, 'tools/ai-live/sim.js'), 'utf8');
-  check('사용자 역할: OpenAI 키는 sim 실행에서만 환경 변수로 · 로그에 안 씀', /sim != '0'\) && secrets\.OPENAI_API_KEY/.test(wf) && /process\.env\.OPENAI_API_KEY/.test(rs) && !/console\.log\([^)]*\bKEY\b/.test(rs + ss));
+  check('사용자 역할: OpenAI 키는 sim 실행에서만 환경 변수로 · 로그에 안 씀', /(sim != '0'|schedule == '13 16 \* \* \*')\) && secrets\.OPENAI_API_KEY/.test(wf) && /process\.env\.OPENAI_API_KEY/.test(rs) && !/console\.log\([^)]*\bKEY\b/.test(rs + ss));
   check('사용자 역할: 비용은 실행 상한에 합산(서버 집계 + 사용자·채점 AI)', /- test0 \+ simStat\.won >= budget/.test(rs) && /localWon \+= u\.won/.test(rs) && /localWon \+= jd\.won/.test(rs));
   /* engine #286 흔한 짧은 질문(규칙 경로) — assets/asst-generic.js */
   const AG = require('../assets/asst-generic.js');

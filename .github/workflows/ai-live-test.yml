@@ -17,6 +17,7 @@ on:
       sim: { description: '사용자 역할 AI 적응형 시험 대화 수(0=안 함, 예 60 — 대화마다 20~30턴, 8대 동시, start=페르소나 시작 번호)', required: false, default: '0' }
   schedule:
     - cron: '23 18 * * *'   # 매일 03:23 KST — 두 세트에서 40항목 순환(약 400원)
+    - cron: '13 16 * * *'   # 매일 01:13 KST — 새 질문 상담형 시험(58 문서 8-3·8-11): 40대화(약 500턴, 약 6,000원), 날마다 다른 페르소나·조합
 permissions:
   contents: write
 concurrency:
@@ -49,16 +50,16 @@ jobs:
         env:
           AI_TEST_TOKEN: ${{ secrets.AI_TEST_TOKEN }}
           TEST_REF: ${{ github.event.inputs.ref || 'main' }}
-          IN_SET: ${{ github.event_name == 'schedule' && 'assistant/llm-sample.json,tools/ai-live/sets/fields-v1.json' || github.event.inputs.set }}
+          IN_SET: ${{ github.event_name == 'schedule' && github.event.schedule != '13 16 * * *' && 'assistant/llm-sample.json,tools/ai-live/sets/fields-v1.json' || github.event.inputs.set }}
           IN_MAX: ${{ github.event.inputs.max || '0' }}
-          IN_START: ${{ github.event.inputs.start || '0' }}
+          IN_START: ${{ github.event.schedule == '13 16 * * *' && 'day' || github.event.inputs.start || '0' }}
           IN_ONLY: ${{ github.event.inputs.only || '' }}
-          IN_BUDGET: ${{ github.event_name == 'schedule' && '800' || github.event.inputs.budget }}
-          IN_ROTATE: ${{ github.event_name == 'schedule' && '40' || '0' }}
-          IN_EP: ${{ github.event.inputs.ep || '' }}
+          IN_BUDGET: ${{ github.event.schedule == '13 16 * * *' && '6000' || github.event_name == 'schedule' && '800' || github.event.inputs.budget }}
+          IN_ROTATE: ${{ github.event_name == 'schedule' && github.event.schedule != '13 16 * * *' && '40' || '0' }}
+          IN_EP: ${{ github.event.schedule == '13 16 * * *' && 'worker' || github.event.inputs.ep || '' }}
           IN_WK: ${{ github.event.inputs.wk || '' }}
-          IN_SIM: ${{ github.event.inputs.sim || '0' }}
-          OPENAI_API_KEY: ${{ (github.event.inputs.sim && github.event.inputs.sim != '0') && secrets.OPENAI_API_KEY || '' }}
+          IN_SIM: ${{ github.event.schedule == '13 16 * * *' && '40' || github.event.inputs.sim || '0' }}
+          OPENAI_API_KEY: ${{ ((github.event.inputs.sim && github.event.inputs.sim != '0') || github.event.schedule == '13 16 * * *') && secrets.OPENAI_API_KEY || '' }}
         run: node tools/ai-live/run.js --site=../site --out=out --set="$IN_SET" --max="$IN_MAX" --start="$IN_START" --only="$IN_ONLY" --budget="$IN_BUDGET" --rotate="$IN_ROTATE" --ref="$TEST_REF" --ep="$IN_EP" --wk="$IN_WK" --sim="$IN_SIM"
       - name: 두 서버 동시 접속 비교(conc)
         if: github.event.inputs.conc && github.event.inputs.conc != '0'
