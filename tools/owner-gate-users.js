@@ -33,7 +33,8 @@ function makeUsers(ix, briefs, today, n) {
       const t = pick(S.trades || []); if (!t || !t.a || !t.b) continue;
       const key = a.g + '|' + t.a; if (used[key]) continue;   // 화면도 같은 구·단지 이름은 한 번만 used[key] = 1;
       /* 셋 중 하나는 같은 단지 다른 평형(그 평형은 이번 주 거래 없음 — '이번 주 새 거래 없음' 문장 확인용) */
-      watch.push({ sd: a.sd || 's00', code: String(a.g), dong: t.d || '', apt: t.a, band: (i + j) % 3 === 2 ? '999' : String(t.b) });
+      /* 관심 단지 저장 모양(watch-core)은 시·도 칸이 영문·숫자 코드 — 공개 index 의 '서울' 같은 한글을 넣으면 기기가 버림(12/13 첫 운영 검사 50명 블록 빈칸의 원인) */
+      watch.push({ sd: /^[0-9A-Za-z_-]{1,12}$/.test(String(a.sd || '')) ? String(a.sd) : 'k' + String(a.g).slice(0, 2), code: String(a.g), dong: t.d || '', apt: t.a, band: (i + j) % 3 === 2 ? '999' : String(t.b) });
     }
     users.push({ id: 'U' + String(i + 1).padStart(2, '0'), type, kind, areas: home ? [{ g: String(home.g), n: home.n || home.g, sd: home.sd || '' }] : [], watch });
   }
