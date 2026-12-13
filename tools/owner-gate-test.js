@@ -61,11 +61,12 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
     /* ⑥ 가상 사용자(로컬 사이트·가짜 공개 자료) — 단지 0~5곳·거래 없는 평형·블록 숫자 대조·서버로 단지 이름 안 감 */
     { const U = require('./owner-gate-users.js'), d8 = today.replace(/-/g, '');
       const Sb = (g, ts) => ({ g, date: today, name: g, win: { t: { from: today, to: today, st: 'ok' } }, trades: ts, rents: [], ntr: ts.length });
-      const ix = { areas: [{ g: '11710', n: '송파구', sd: 's00' }, { g: '26350', n: '해운대구', sd: 's01' }, { g: '27260', n: '수성구', sd: 's02' }], months: ['202611'], updated: today };
+      const ix = { areas: [{ g: '11710', n: '송파구', sd: '서울' }, { g: '26350', n: '해운대구', sd: '부산' }, { g: '27260', n: '수성구', sd: '대구' }], months: ['202611'], updated: today };
       const mkT = (pre, d) => [1, 2, 3, 4, 5, 6].map(i => ({ a: pre + i, b: '84', d, dt: d8.slice(0, 6) + '01', p: 100000 + i * 1000, f: i }));
       const briefs = { 11710: Sb('11710', mkT('송파단지', '잠실동')), 26350: Sb('26350', mkT('해운대단지', '우동')), 27260: Sb('27260', mkT('수성단지', '범어동')) };
       const us = U.makeUsers(ix, briefs, today, 50);
       check('가상 사용자 50명: 유형 6·종류 4·단지 0~5곳·지역 여러 시·도', us.length === 50 && new Set(us.map(u => u.type)).size === 6 && new Set(us.map(u => u.kind)).size === 4 && us.some(u => !u.watch.length) && us.some(u => u.watch.length >= 4) && new Set(us.map(u => u.areas[0] && u.areas[0].g)).size === 3);
+      check('가상 사용자: 관심 단지 저장 모양이 기기 규칙(watch-core)을 통과(시·도 칸 한글이면 버려짐)', us.every(u => require('../assets/watch-core.js').parse(JSON.stringify(u.watch)).length === u.watch.length));
       check('가상 사용자: 같은 날이면 같은 사람들(재현)', JSON.stringify(U.makeUsers(ix, briefs, today, 50)) === JSON.stringify(us));
       check('가상 사용자: 일부는 거래 없는 평형(이번 주 새 거래 없음 확인용)', us.some(u => u.watch.some(w => w.band === '999')) && us.some(u => U.expected(u, briefs, today).some(x => /이번 주 새 거래 없음/.test(x))));
       const srv2 = http.createServer((q, s2) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); fs.readFile(f, (e, b) => { if (e) { s2.writeHead(404); return s2.end(); } s2.writeHead(200, { 'content-type': MT[path.extname(f)] || 'application/octet-stream' }); s2.end(b); }); });
