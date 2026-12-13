@@ -1709,11 +1709,13 @@ html body.gchat-on .jtab{display:flex!important}
     (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
     var add = function (g) { g = String(g || ''); if (have[g] && codes.indexOf(g) < 0 && codes.length < 8) codes.push(g); };
     /* 내 단지 블록 대상(대표 12/13 14:17 '잠실엘스 다시 보기 칩이 있는데 블록에 없음'): 내 집 → 관심 등록 → 최근 대화에서 본 단지(칩과 같은 기기 안 대화 줄) → 기억한 단지. 자료를 먼저 받게 맨 앞에 */
-    var MYL = [], myk = {}, myAdd = function (d, own) { if (!d || !d.code || !d.apt) return; var k = d.code + '|' + d.apt; if (myk[k]) return; myk[k] = 1; MYL.push(Object.assign({}, d, own ? { own: 1 } : {})); };
+    var MYL = [], myk = {}, myAdd = function (d, own) { if (!d || !d.code || !d.apt) return; var k = d.code + '|' + d.apt + '|' + (d.band || ''); if (myk[k]) return; myk[k] = 1; MYL.push(Object.assign({}, d, own ? { own: 1 } : {})); };
     hm.forEach(function (d) { myAdd(d, 1); }); (on ? watchAll() : wl).forEach(function (d) { myAdd(d); });
     try { if (window.JDJ_ACTX && CHAT) window.JDJ_ACTX.interest(CHAT.log()).danji.forEach(function (d) { myAdd(d); }); } catch (eI) {}
     (sum.danji || []).forEach(function (d) { myAdd(d); });
-    MYL = MYL.slice(0, 5); MYL.forEach(function (d) { add(d.code); });
+    /* 같은 단지의 다른 평형은 각각 한 줄(예전엔 단지 이름만 보고 둘째 평형을 빼 버렸음 — 12/13 가상 사용자 시험에서 발견), 평형이 비어 있는 항목(대화·기억)은 같은 단지에 평형 있는 항목이 있으면 뺌 */
+    var myBand = {}; MYL.forEach(function (d) { if (d.band) myBand[d.code + '|' + d.apt] = 1; });
+    MYL = MYL.filter(function (d) { return d.band || !myBand[d.code + '|' + d.apt]; }).slice(0, 5); MYL.forEach(function (d) { add(d.code); });
     prefs.areas.forEach(function (a) { add(a.g); });
     plans.forEach(function (p) { add(p.g); });
     hm.forEach(function (d) { add(d.code); }); wl.forEach(function (d) { add(d.code); });

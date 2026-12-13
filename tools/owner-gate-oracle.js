@@ -1,0 +1,160 @@
+/* 가상 사용자 검증의 '독립 계산기'(대표 12/13 15:57 · engine #132 ChatGPT 지적 1번).
+   화면이 쓰는 assets/assistant-core.js(myWeek)를 가져오지 않고, 같은 공개 원자료(data/brief/{구}.json 의 trades·rents)만으로
+   사람마다 · 단지마다 · 줄마다 값을 다시 계산한다(가격·면적대·날짜·층·최고가 대비 변동 방향과 크기·매매/전세/월세 구분).
+   쓰는 규칙(화면 문구 설명 그대로):
+     · 한 사람의 단지 목록 = 내 집(동의한 사람만) → 관심 단지 → 최근 대화에서 본 단지(많이 본 순·최근 순 3곳) → 기억한 단지(동의한 사람만), 같은 구·단지·평형은 한 번만
+       (같은 단지의 다른 평형은 각각 한 줄, 평형이 비어 있는 항목은 같은 단지에 평형 있는 항목이 있으면 뺌), 앞 5곳
+     · 단지 한 줄 = 그날 공개 거래 중 단지 이름·평형대(있으면)·동(있으면)이 같은 것 + 이 기기에 남긴 최근 7일 기록(오늘 포함 7일)
+     · 같은 거래(날짜·금액·층·변동·최고가가 모두 같은 것)는 한 건으로 셈
+     · 매매 한 줄: 건수 · 가장 최근 계약가(월/일 층) · 최근 2년 최고가 대비 변동(있을 때) / 전월세 한 줄: 건수 · 가장 최근 전세 또는 보증금·월세(갱신 전 보증금)
+   순수 함수 — tools/owner-gate-users.js(운영 화면 대조)와 tools/owner-gate-test.js 가 쓴다. */
+'use strict';
+
+const num = x => (x == null || x === '' || !isFinite(+x) ? null : +x);
+/** 만 원 정수 → '41억 5,000만 원' · '41억 원' · '2,700만 원' (화면 표기와 같은 모양, 따로 구현) */
+function fmtWon(m) {
+  m = Math.round(+m); const eok = Math.floor(m / 10000), rest = m % 10000;
+  const man = rest.toLocaleString('ko-KR') + '만 원';
+  return eok ? (rest ? `${eok}억 ${man}` : `${eok}억 원`) : man;
+}
+/** 변동률(%) → '+2.5%' · '−1.2%'(마이너스는 U+2212) */
+function fmtPct(x) { const s = Math.abs(x).toFixed(2).replace(/0$/, ''); return (x > 0 ? '+' : x < 0 ? '−' : '') + s + '%'; }
+/** '41억 5,000만 원'·'2,700만 원'·'41억 원' → 만 원 정수, 아니면 null */
+function parseWon(s) {
+  const m = /^(?:(\d+)억)?\s*(?:([\d,]+)만)?\s*원$/.exec(String(s || '').trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  return (m[1] ? +m[1] * 10000 : 0) + (m[2] ? +m[2].replace(/,/g, '') : 0);
+}
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const dayNo = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+const validDate = s => ISO.test(String(s || '')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+const inWeek = (d, today) => validDate(d) && dayNo(d) <= dayNo(today) && dayNo(d) >= dayNo(today) - 6;
+const md8 = dt => /^\d{8}$/.test(String(dt)) ? `${+String(dt).slice(4, 6)}/${+String(dt).slice(6, 8)}` : '';
+
+/** 한 사람이 기기에 저장한 것(store) → 단지 목록(앞 5곳). store: {myhome:[], consent:'on'|'no'|'', watch:[], chat:[단지], mem:[단지]} */
+function listOf(store) {
+  const on = store.consent === 'on', out = [], seen = {};
+  const add = (d, own) => { if (!d || !d.code || !d.apt) return; const k = d.code + '|' + d.apt + '|' + (d.band || ''); if (seen[k]) return; seen[k] = 1; out.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: !!own }); };
+  if (on) (store.myhome || []).forEach(d => add(d, true));
+  (store.watch || []).forEach(d => add(d));
+  (store.chat || []).slice(0, 3).forEach(d => add(d));
+  if (on) (store.mem || []).forEach(d => add(d));
+  const banded = {}; out.forEach(d => { if (d.band) banded[d.code + '|' + d.apt] = 1; });
+  return out.filter(d => d.band || !banded[d.code + '|' + d.apt]).slice(0, 5);
+}
+
+const match = (t, d) => t && t.a === d.apt && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
+/** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
+function gather(d, S, hist, today) {
+  const tr = [], rt = [];
+  const key = (...a) => a.join('|');
+  const H = hist || {};
+  (H.tr || []).forEach(r => { if (inWeek(r[0], today)) tr.push({ dt: String(r[1]), p: +r[2], f: r[3], dr: r[4], m2: +r[5], src: 'hist', k: key(r[1], r[2], r[3], r[4], r[5]) }); });
+  (H.rt || []).forEach(r => { if (inWeek(r[0], today)) rt.push({ dt: String(r[1]), dep: +r[2], mo: +r[3], pre: +r[4], src: 'hist', k: key(r[1], r[2], r[3], r[4]) }); });
+  if (S && validDate(S.date)) {
+    (S.trades || []).filter(t => match(t, d)).forEach(t => {
+      const p = num(t.p); if (!(p > 0)) return;
+      const o = { dt: String(t.dt == null ? '' : t.dt), p, f: t.f == null ? '' : t.f, dr: t.dr == null ? '' : t.dr, m2: num(t.m2) || 0, src: 'today' };
+      o.k = key(o.dt, o.p, o.f, o.dr, o.m2); if (!tr.some(x => x.k === o.k)) tr.push(o);
+    });
+    (S.rents || []).filter(t => match(t, d)).forEach(t => {
+      const dep = num(t.dep); if (!(dep > 0)) return;
+      const o = { dt: String(t.dt == null ? '' : t.dt), dep, mo: num(t.mo) || 0, pre: num(t.pre) || 0, src: 'today' };
+      o.k = key(o.dt, o.dep, o.mo, o.pre); if (!rt.some(x => x.k === o.k)) rt.push(o);
+    });
+  }
+  return { tr, rt };
+}
+/** 한 줄의 기대값(구조 + 글자). S 가 null 이면 자료를 못 받은 것 */
+function expectLine(d, S, hist, today) {
+  const label = d.apt + (d.band ? ' ' + d.band : '');
+  const g = gather(d, S, hist, today), top = (a, f) => { const mx = a.reduce((m, x) => (String(x.dt) > m ? String(x.dt) : m), ''); return a.filter(x => String(x.dt) === mx).map(f); };
+  const e = { label, trades: g.tr.length, rents: g.rt.length, state: g.tr.length || g.rt.length ? 'rows' : S ? 'none' : 'wait', tradeTop: [], rentTop: [], parts: [] };
+  if (e.state === 'wait') { e.text = `${label} · 오늘 자료 확인 중`; return e; }
+  if (e.state === 'none') { e.text = `${label} · 이번 주 새 거래 없음`; return e; }
+  if (g.tr.length) {
+    /* 가장 최근 날짜가 같은 거래가 여럿이면 그중 아무 거래나 화면에 보여도 맞음(후보를 모두 만든다) */
+    e.tradeTop = top(g.tr, t => {
+      const hasHi = t.dr !== '' && t.m2 > 0, calc = hasHi ? Math.round((t.p / t.m2 - 1) * 1000) / 10 : null;
+      return { p: t.p, md: md8(t.dt), f: t.f, hi: hasHi ? t.m2 : null, dr: hasHi ? +t.dr : null, drCalc: calc,
+        text: `매매 ${g.tr.length}건 · 최근 ${fmtWon(t.p)}(${md8(t.dt)}${t.f !== '' ? ` ${t.f}층` : ''})${hasHi ? ` · 최근 2년 최고 ${fmtWon(t.m2)}보다 ${fmtPct(+t.dr)}` : ''}` };
+    });
+  }
+  if (g.rt.length) {
+    e.rentTop = top(g.rt, r => ({ dep: r.dep, mo: r.mo, pre: r.mo ? 0 : r.pre,
+      text: `전월세 ${g.rt.length}건 · 최근 ${r.mo ? `보증금 ${fmtWon(r.dep)}·월 ${fmtWon(r.mo)}` : `전세 ${fmtWon(r.dep)}`}${!r.mo && r.pre > 0 ? `(갱신 전 ${fmtWon(r.pre)})` : ''}` }));
+  }
+  /* 후보 글자: 매매 후보 × 전월세 후보 */
+  const T = e.tradeTop.length ? e.tradeTop : [null], R = e.rentTop.length ? e.rentTop : [null];
+  e.texts = []; T.forEach(t => R.forEach(r => e.texts.push(`${label} · ${[t && t.text, r && r.text].filter(Boolean).join(' / ')}`)));
+  e.text = e.texts[0];
+  return e;
+}
+
+/** 화면 한 줄 글자 → 칸별로 쪼개기(독립 해석). 못 읽으면 {bad:true} */
+function parseLine(txt, label) {
+  const out = { raw: txt, label: null };
+  const pre = label + ' · ';
+  if (!String(txt).startsWith(pre)) { out.bad = '줄이 단지 이름으로 시작하지 않음'; return out; }
+  out.label = label; const rest = txt.slice(pre.length);
+  if (rest === '이번 주 새 거래 없음') { out.state = 'none'; return out; }
+  if (rest === '오늘 자료 확인 중') { out.state = 'wait'; return out; }
+  out.state = 'rows';
+  const W = '((?:\\d+억)?\\s*(?:[\\d,]+만)?\\s*원)';
+  for (const part of rest.split(' / ')) {
+    let m = new RegExp(`^매매 (\\d+)건 · 최근 ${W}\\((\\d+/\\d+)(?: (\\d+)층)?\\)(?: · 최근 2년 최고 ${W}보다 ([+−])?([\\d.]+)%)?$`).exec(part);
+    if (m) { out.trade = { n: +m[1], p: parseWon(m[2]), md: m[3], f: m[4] == null ? '' : +m[4], hi: m[5] ? parseWon(m[5]) : null, dr: m[7] != null ? (m[6] === '−' ? -1 : 1) * parseFloat(m[7]) : null, sign: m[7] != null ? (m[6] || '') : null }; continue; }
+    m = new RegExp(`^전월세 (\\d+)건 · 최근 (?:전세 ${W}(?:\\(갱신 전 ${W}\\))?|보증금 ${W}·월 ${W})$`).exec(part);
+    if (m) { out.rent = { n: +m[1], kind: m[4] ? '월세' : '전세', dep: parseWon(m[2] || m[4]), pre: m[3] ? parseWon(m[3]) : null, mo: m[5] ? parseWon(m[5]) : 0 }; continue; }
+    out.bad = '읽을 수 없는 칸: ' + part.slice(0, 60); return out;
+  }
+  return out;
+}
+
+/** 기대값(e)과 화면 줄(txt)을 칸별로 비교 → {ok, fails:[칸 설명], fields} — 글자 그대로(독립 포맷터)와 칸별(가격·날짜·층·변동 방향·금액·매매/전월세 구분) 둘 다 */
+function compareLine(e, txt) {
+  const fails = [], p = parseLine(txt, e.label), F = {};
+  if (p.bad) return { ok: false, fails: ['읽기 실패: ' + p.bad], fields: { raw: txt } };
+  if (p.state !== e.state) fails.push(`상태 다름(화면 ${p.state} / 기대 ${e.state})`);
+  if (e.state === 'rows') {
+    const t = p.trade, r = p.rent;
+    if (e.trades && !t) fails.push('매매 칸이 없음'); if (!e.trades && t) fails.push('매매 거래가 없는데 매매 칸이 보임(전월세 섞임?)');
+    if (e.rents && !r) fails.push('전월세 칸이 없음'); if (!e.rents && r) fails.push('전월세 거래가 없는데 전월세 칸이 보임(매매 섞임?)');
+    if (t && e.trades) {
+      F.tradeN = [t.n, e.trades]; if (t.n !== e.trades) fails.push(`매매 건수 ${t.n}≠${e.trades}`);
+      const c = e.tradeTop.find(x => x.p === t.p && x.md === t.md && x.f === t.f);
+      if (!c) fails.push(`최근 매매(가격·날짜·층) 화면 ${t.p}만 ${t.md} ${t.f}층 / 기대 ${e.tradeTop.map(x => `${x.p}만 ${x.md} ${x.f}층`).join(' 또는 ')}`);
+      else {
+        F.price = t.p; F.date = t.md; F.floor = t.f;
+        if ((c.hi != null) !== (t.hi != null)) fails.push('최고가 대비 변동 칸 유무 다름');
+        else if (c.hi != null) {
+          F.hi = t.hi; F.drShown = t.dr; F.drExpected = c.dr; F.drCalc = c.drCalc;
+          if (t.hi !== c.hi) fails.push(`최근 2년 최고가 ${t.hi}≠${c.hi}`);
+          /* 부호까지 비교(절댓값만 비교하지 않음): 화면 방향 = 원자료 방향 = 가격과 최고가의 실제 대소 */
+          const real = Math.sign(c.p - c.hi), shown = Math.sign(t.dr);
+          if (Math.abs(t.dr - c.dr) > 0.006) fails.push(`변동률 화면 ${t.dr}% ≠ 자료 ${c.dr}%`);
+          if (Math.abs(t.dr - c.drCalc) > 0.06) fails.push(`변동률 화면 ${t.dr}% ≠ 가격÷최고가 계산 ${c.drCalc}%`);
+          if (shown !== real && Math.abs(c.drCalc) >= 0.06) fails.push(`변동 방향 반대(화면 ${shown > 0 ? '상승' : shown < 0 ? '하락' : '0'} / 계산 ${real > 0 ? '상승' : real < 0 ? '하락' : '0'})`);
+          if (t.dr !== 0 && ((t.dr > 0) !== (t.p > t.hi))) fails.push('부호가 가격·최고가 대소와 반대');
+        }
+      }
+    }
+    if (r && e.rents) {
+      F.rentN = [r.n, e.rents]; if (r.n !== e.rents) fails.push(`전월세 건수 ${r.n}≠${e.rents}`);
+      const c = e.rentTop.find(x => x.dep === r.dep && x.mo === (r.kind === '월세' ? r.mo : 0) && (r.kind === '월세' ? true : (x.pre || 0) === (r.pre || 0)));
+      if (!c) fails.push(`최근 전월세 화면 ${r.kind} 보증금 ${r.dep}${r.kind === '월세' ? ' 월 ' + r.mo : ''}${r.pre ? ' 갱신전 ' + r.pre : ''} / 기대 ${e.rentTop.map(x => `${x.mo ? '월세' : '전세'} ${x.dep}${x.mo ? ' 월 ' + x.mo : ''}${x.pre ? ' 갱신전 ' + x.pre : ''}`).join(' 또는 ')}`);
+      else { F.deposit = r.dep; F.monthly = r.mo || 0; F.rentKind = r.kind; }
+    }
+  }
+  const same = (e.texts || [e.text]).indexOf(txt) >= 0;
+  if (!same && !fails.length) fails.push('글자가 기대 문장과 다름: ' + txt.slice(0, 90));
+  return { ok: !fails.length, fails, fields: F };
+}
+
+/** 공개 자료 한 구 파일 자체의 앞뒤 맞는지 점검(화면과 무관한 자료 결함 찾기) — 문제 목록 */
+function dataIssues(S) {
+  const out = [];
+  (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = Math.round((t.p / t.m2 - 1) * 1000) / 10; if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
+  return out;
+}
+module.exports = { fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };

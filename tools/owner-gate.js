@@ -45,7 +45,7 @@ function textChecks(c, today, prev) {
   /* ② 소식 */
   const H = heads(t), dup = H.filter((h, i) => H.some((g, j) => j < i && same(g, h)));
   const PH = prev ? heads(prev.text) : [], old = H.filter(h => PH.some(g => same(g, h)));
-  add('② 소식 3건 이하', H.length <= 3, H.length + '건');
+  add('② 소식 1~3건', H.length >= 1 && H.length <= 3, H.length + '건' + (H.length ? '' : ' — 굵은 제목(소식)이 하나도 없음'));
   add('② 같은 날 중복 없음', !dup.length, dup.join(' / '));
   add('② 어제와 겹침 없음', !old.length, old.join(' / '));
   /* ③ 날짜·요일 */
@@ -60,12 +60,18 @@ function textChecks(c, today, prev) {
   const bad = [];
   /* 앞 금액은 같은 문단 안 바로 앞 200자에서(앞 문장 '41억원에 계약' + 다음 문장 '45억 5,000만원보다 4억 5,000만원 낮아요') */
   t.split(/\n{2,}/).forEach(par => {
-    const re = new RegExp(`(${MONEY})(?:보다|에서)\\s*(${MONEY})\\s*(낮|높|늘|줄|많|적|올|내|오르|떨어)`, 'g'); let m;
+    const re = new RegExp(`(${MONEY})(보다|에서)\\s*(${MONEY})\\s*(낮|높|늘|줄|많|적|올|내|오르|떨어)`, 'g'); let m;
     while ((m = re.exec(par))) {
-      const b = moneyOf(m[1]), d = moneyOf(m[2]);
+      const b = moneyOf(m[1]), d = moneyOf(m[3]);
       const before = par.slice(Math.max(0, m.index - 200), m.index).match(new RegExp(MONEY, 'g')) || [];
       const a = before.length ? moneyOf(before[before.length - 1]) : null;
-      if (a != null && b != null && d != null && Math.abs(a - b) !== d) bad.push(`${before[before.length - 1]} ↔ ${m[1]} 차이 ${m[2]}(계산 ${Math.abs(a - b).toLocaleString('ko-KR')}만)`);
+      /* 방향까지(대표 12/13 15:57 — 예전엔 Math.abs 로 부호를 무시해 '낮아요'가 실제로는 높은 경우도 통과): 앞 금액 a 가 b 보다 낮다고 쓰면 a < b, 높다고 쓰면 a > b 이고 차이는 d */
+      if (a != null && b != null && d != null) {
+        const down = /^(낮|적|줄|내|떨어)/.test(m[4]), diff = a - b;
+        if (Math.abs(diff) !== d) bad.push(`${before[before.length - 1]} ↔ ${m[1]} 차이 ${m[3]}(계산 ${Math.abs(diff).toLocaleString('ko-KR')}만)`);
+        else if (m[2] === '보다' && diff !== 0 && (diff < 0) !== down) bad.push(`${before[before.length - 1]} ↔ ${m[1]} 방향 반대('${m[4]}' 인데 실제로는 ${diff < 0 ? '낮음' : '높음'})`);
+        else if (m[2] === '보다' && diff === 0) bad.push(`${before[before.length - 1]} ↔ ${m[1]} 같은 금액인데 '${m[4]}'`);
+      }
     }
   });
   add('③ 차액 계산', !bad.length, bad.join(' / '));
@@ -136,6 +142,24 @@ async function uiChecks(c, site, outDir) {
   return out;
 }
 
+/** 합성 원고(대표 12/13 15:57 5번) — 가상 사용자 50명 시험용. 형식(id·해시)은 정상이고 글은 내부 메모 없는 깨끗한 글. memo=true 면 일부러 메모 문장을 넣은 것(감지기 시험용).
+    발송 경로가 없음: assistant/owner-msg.json 을 바꾸지 않고, 화면 시험이 서버 접수만 흉내(보내기·표시 확인 ACK 없음) */
+async function synthMsg(today, memo) {
+  const [, m, d] = today.split('-').map(Number);
+  const text = `좋은 아침이에요, 대표님! ${m}월 ${d}일 ${weekdayKo(today)}요일입니다. 이번 주 흐름을 정리했어요.\n\n**강남권 매매 조정**\nA단지 거래를 정리했어요. 계약 사례이지 매물은 아니에요.\n\n**전세 갱신 소식**\n갱신 계약 소식도 함께 정리했어요.`
+    + (memo ? '\n\n13일 신규 실거래 집계는 아직 확인되지 않아 12일 공개 자료를 사용했어요. 대표님의 앱 내 보유 목록도 미확인으로, 강남권 거래는 관심 생활권 사례로 안내했어요.' : '') + '\n\n출처: 집예보 국토교통부 실거래.';
+  const c = { v: 2, id: `owner-${today.replace(/-/g, '')}-v99`, date: today, from: today, to: today, send: true, text, choices: [], src: 'engine#132 comment 0' };
+  c.sha256 = await OM.sha(text); return c;
+}
+/** 내부 메모 감지기 자체 시험: 깨끗한 합성 원고는 통과·메모 든 합성 원고는 실패해야 감지기가 살아 있는 것 */
+async function memoSelfTest(today) {
+  const clean = textChecks(await synthMsg(today, false), today, null), memo = textChecks(await synthMsg(today, true), today, null);
+  const f = (rows, k) => rows.find(r => r.id.indexOf(k) >= 0) || {};
+  const a = clean.filter(r => !r.ok).map(r => r.id), b = f(memo, '내부 메모');
+  return [{ id: '⑤ 깨끗한 합성 원고 글 검사 통과', ok: !a.length, why: a.join(',') },
+    { id: '⑤ 메모 감지기 자체 시험(메모 든 합성 원고는 실패해야 함)', ok: b.ok === false && /보유 목록/.test(b.why || ''), why: b.ok === false ? '메모를 잡음: ' + String(b.why).slice(0, 50) : '메모를 못 잡음(감지기 고장)' }];
+}
+
 function todayKST() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 /** 어제(오늘과 다른 날짜의 가장 최근) 원고 — git 기록에서 */
 function prevMsg(today) {
@@ -157,7 +181,9 @@ async function run(o) {
   newsChecks(c, news).forEach(r => rows.push(r));
   if (!o.noUi) (await uiChecks(c, o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir)).forEach(r => rows.push(r));
   /* ⑥ 가상 사용자 50명(대표 12/13 14:21) — 사람마다 다른 기기 저장 상태로 412px 화면 확인, 한 명이라도 실패면 보내지 않음 */
-  if (!o.noUi && !o.noUsers) (await require('./owner-gate-users.js').usersCheck(c, o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir, { n: o.users || 50 })).forEach(r => rows.push(r));
+  (await memoSelfTest(today)).forEach(r => rows.push(r));
+  /* 50명은 합성 원고(깨끗한 글·정상 id/해시·발송 경로 없음)로 — 오늘 원고의 글(메모 문장 등)과 섞이지 않고 막는 화면·맞춤 블록만 가림. 진짜 원고는 ①·② ~ ⑤ 가 따로 검사 */
+  if (!o.noUi && !o.noUsers) (await require('./owner-gate-users.js').usersCheck(o.synth || await synthMsg(today, false), o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir, { n: o.users || 50 })).forEach(r => rows.push(r));
   const ok = rows.every(r => r.ok), fails = rows.filter(r => !r.ok).map(r => r.id + (r.why ? ': ' + r.why : ''));
   const md = [`# 대표 비서톡 보내기 전 검증 — ${today} ${c.id || ''}`, '', `결과: **${ok ? '통과(08:00 발송 가능)' : '실패(보내지 않음)'}**`, '', '| 검사 | 결과 | 내용 |', '|---|---|---|']
     .concat(rows.map(r => `| ${r.id} | ${r.ok ? (r.warn ? '주의' : '통과') : '실패'} | ${String(r.why || '').replace(/\|/g, '/')}${r.shot ? ' · ' + r.shot : ''} |`)).join('\n');
@@ -165,7 +191,7 @@ async function run(o) {
   fs.writeFileSync(path.join(outDir, 'gate.md'), md + '\n');
   return { ok, rows, fails, md };
 }
-module.exports = { run, textChecks, newsChecks, moneyOf, weekdayKo, heads, same, uiChecks };
+module.exports = { run, synthMsg, memoSelfTest, textChecks, newsChecks, moneyOf, weekdayKo, heads, same, uiChecks };
 
 if (require.main === module) {
   const arg = k => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
