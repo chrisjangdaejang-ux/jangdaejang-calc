@@ -1617,7 +1617,7 @@ html body.gchat-on .jtab{display:flex!important}
     var S = M && M.seoul, W = M && M.win;
     if (jeon || !S || !(S.n > 0) || !/(서울|강남|한강|서초|송파|용산|마포|성동|노원|도봉|강북|목동|잠실)/.test(t)) return m;
     var down = /(꺾|하락|내림|내려|떨어|빠지|약세|둔화)/.test(t), k = down ? S.ndrop : S.nhi;
-    if (!(k >= 0)) return m;
+    if (!(k > 0)) return m;   /* 0건이면 숫자를 붙이지 않음 — '집값 하락 확산' 제목 아래 '서울 큰 하락 0건'이 서로 어긋나 보임(대표 12/14 08:15 화면) */
     return Object.assign({}, m, { num: down ? '서울 큰 하락 ' + k + '건' : '서울 신고가 ' + k + '건',
       numSrc: '큰 숫자: 국토교통부 실거래 — ' + (W && W.from ? W.from + '~' + W.to + ' ' : '') + '새로 신고된 서울 아파트 거래 ' + S.n + '건 중 ' + (down ? '최근 2년 최고보다 10% 넘게 낮은 거래 ' + S.ndrop + '건(신고가 ' + S.nhi + '건)' : '신고가 ' + S.nhi + '건(최고보다 10% 넘게 낮은 거래 ' + S.ndrop + '건)') + ' — 자체 집계, 기사 숫자가 아니에요.' });
   }
@@ -1764,6 +1764,8 @@ html body.gchat-on .jtab{display:flex!important}
         if (qa0.length && !after.some(function (r) { return r && (r.who === 'me' || r.qrow); }) && lastI >= 0) CHAT.push([{ who: 'bot', qrow: qa0, qt: ASKQ, id: 'q@' + TODAY + ':up', at: Math.max.apply(null, after.map(function (r) { return +r.at || 0; }).concat([+hl.at])) + 1 }]);
       }
       if (up) { CHAT.sortByTime ? CHAT.sortByTime() : 0; CHAT.repaint(true); log = CHAT.log(); }
+      /* 대표 12/14 08:26 '원고를 못 받았을 때 대신 뜨는 자동 뉴스 카드는 이미지만 실추 — 없애': 비서톡에 자동 전국 뉴스(이슈) 카드를 넣지 않음. 아침 소식은 검증 관문을 통과한 원고만 */
+      MSGS = MSGS.filter(function (m) { return m.kind !== 'hot'; });
       var fresh = MSGS.filter(function (m) { var k = A.msgKey(m, TODAY); return !TH.has(log, k) && !seenOk(k); });
       /* 아침 소식 순서(대표 12/7): ① 전국 핫이슈 ② 눈에 띄는 거래 ③ 내 관심 단지·지역 ④ 금리·청약 — ①②가 있으면 ③까지 '더 보기'에 숨지 않게 */
       var TOPN = Math.min(3, 1 + fresh.filter(function (m) { return m.kind === 'hot' || m.kind === 'deal' || m.kind === 'tax'; }).length);   // 짧게(대표 12/7 09:10 '첫 화면 글자 250자 이하'): 소식 말풍선 최대 3개, 나머지는 '소식 n개 더 보기'로 접기
