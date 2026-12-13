@@ -672,6 +672,10 @@
         const pairDone = Object.assign({}, completedPair, sp ? { spouseAnnual: 0, spouseDbal: 0 } : { ownDebt: 0 });
         const debt = (+pairDone.ownDebt || 0) + (last.a.ownIncomeConfirmed ? 0 : (+pairDone.spouseAnnual || 0));
         const a = Object.assign({}, last.a, { pairDone, debt });
+        if (!sp) {   // 본인 완납이면 이미 갚은 본인 잔액 경고도 지움(engine PR #348 ChatGPT 재현)
+          delete a.dbal;
+          delete a.side_dbal;
+        }
         delete a.side_debt;
         return { st: { id: 'rent_to_buy', a, from: { debt: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
           fix: `${sp ? '배우자' : '본인'} 대출을 다 갚았다고 보고 ${sp ? '배우자' : '본인'} 1년 원리금을 0원으로 고쳐 다시 계산할게요.` };
