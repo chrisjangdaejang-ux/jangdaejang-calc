@@ -32,8 +32,22 @@ async function preflight(cfg, today) {
 }
 /** 사이트에 올라간 원고가 main 원고와 같은가(id·해시·글자) */
 function sameMsg(a,b){return !!(a&&b&&a.v===b.v&&a.id===b.id&&a.sha256===b.sha256&&a.text===b.text&&a.date===b.date&&a.from===b.from&&a.to===b.to&&a.send===b.send&&a.src===b.src&&JSON.stringify(a.choices||[])===JSON.stringify(b.choices||[]));}
-function ownerContext(env){return !!(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_REF==='refs/heads/main'&&['workflow_dispatch','push'].includes(env.GITHUB_EVENT_NAME)&&env.GITHUB_ACTOR==='chrisjangdaejang-ux'&&env.GITHUB_TRIGGERING_ACTOR==='chrisjangdaejang-ux');}
-function automaticHold(event,pf){return event==='push'&&pf.mode!=='message';}
+function ownerContext(env){return !!(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_REF==='refs/heads/main'&&['workflow_dispatch','push','schedule'].includes(env.GITHUB_EVENT_NAME)&&env.GITHUB_ACTOR==='chrisjangdaejang-ux'&&env.GITHUB_TRIGGERING_ACTOR==='chrisjangdaejang-ux');}
+function automaticHold(event,pf){return (event==='push'||event==='schedule')&&pf.mode!=='message';}   // 예약 실행(검증 관문)도 오늘 원고가 없으면 시험 톡을 보내지 않고 보류(경보)
+/** 보내기 전 검증 관문(대표 12/13 08:55 — 원고 06:30 → 검증 06:30~07:40 → 08:00 발송, 실패면 보내지 않고 경보). engine docs/collab/58 8-12 ③
+    o = { phase:'check'|'final'|'push'|'dispatch', gate:'success'|'failure'|''(관문 없는 옛 워크플로 — 예전처럼), mode, now(ms) } → { act:'go'|'wait'|'skip'|'hold', ms?, why } */
+function gatePlan(o){
+  if(o.mode!=='message'||o.gate==null||o.gate==='')return {act:'go',why:''};
+  if(o.gate!=='success')return {act:'hold',why:'gate_failed'};
+  const k=new Date(o.now+9*3600e3), min=k.getUTCHours()*60+k.getUTCMinutes();
+  if(o.phase==='check')return {act:'skip',why:'1차 검증 통과 — 08:00 발송 대기'};
+  if(min>=21*60)return {act:'skip',why:'21시 이후 — 보내지 않음(다음 날 08:00 비서톡에)'};
+  if(min<8*60){
+    if(o.phase==='final'&&8*60-min<=30)return {act:'wait',ms:(8*60-min)*60e3-k.getUTCSeconds()*1e3,why:'08:00까지 기다렸다 발송'};
+    return {act:'skip',why:'08:00 발송 대기(07:45 최종 검증이 보냄)'};
+  }
+  return {act:'go',why:''};
+}
 async function run(o) {
   if(!o.sha||!/^[a-f0-9]{40}$/.test(o.sha)||!/^\d{1,20}-\d{1,6}$/.test(o.request))return {status:'invalid_request'};
   const msg=o.msg||null;   // { mid, msha, mday } — 원고 발송(자료 품질검사 qa 와 무관: 원고는 ChatGPT 가 검증해 올린 글)
@@ -66,6 +80,10 @@ async function main(){
   const hold=async why=>{const mid=cfg&&cfg.id||'';await post('pushTestNote',{mid,reason:why}).catch(()=>null);summary('보류(보내지 않음) · 원고 '+mid+' · 사유 '+why);console.log('대표 비서톡: 보내지 않음 — '+why);process.exitCode=1;};
   if(pf.mode==='hold')return hold(pf.reasons.join(','));
   if(automaticHold(process.env.GITHUB_EVENT_NAME,pf))return hold('automatic_requires_today_v2');
+  const gp=gatePlan({phase:process.env.OWNER_PHASE||'push',gate:process.env.OWNER_GATE,mode:pf.mode,now:Date.now()});
+  if(gp.act==='hold'){let f='';try{f=JSON.parse(fs.readFileSync(process.env.OWNER_GATE_JSON||'gate-out/gate.json','utf8')).rows.filter(x=>!x.ok).map(x=>x.id).join('/').slice(0,120);}catch(e){}return hold('gate_failed'+(f?':'+f:''));}
+  if(gp.act==='skip'){summary(gp.why+' · 원고 '+(cfg&&cfg.id||''));console.log('대표 비서톡: '+gp.why);return;}
+  if(gp.act==='wait'){console.log('대표 비서톡: '+gp.why+' ('+Math.round(gp.ms/60e3)+'분)');await new Promise(r=>setTimeout(r,Math.max(0,gp.ms)));}
   if(pf.mode==='message'){
     const st=await post('pushTestStatus',{});
     if(!st||!st.ok||!Array.isArray(st.ledger))return hold('status_unverified');
@@ -94,7 +112,7 @@ async function main(){
   if(r.status!=='accepted'||!r.recorded)process.exitCode=1;
 }
 function summary(t){try{if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+t+'\n');}catch(e){}}
-module.exports={deploymentOK,verifyDeployment,run,preflight,sameMsg,ownerContext,automaticHold};
+module.exports={deploymentOK,verifyDeployment,run,preflight,sameMsg,ownerContext,automaticHold,gatePlan};
 /* 이 파일 이름이 tools/*-test.js 묶음 시험에 함께 잡혀요 — GitHub Actions 밖(작업자 컴퓨터)에서는 아무것도 보내지 않고 끝(실패로 세지 않음) */
 /* 발송은 calc 저장소의 '대표 전용 시험 톡' 워크플로에서만 — 다른 저장소·다른 워크플로(예: timing 사이트 화면 점검이 tools/*-test.js 묶음으로 실행)에서는 절대 보내지 않음 */
 const OWNER_RUN=process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY===REPO&&process.env.GITHUB_WORKFLOW==='대표 전용 시험 톡';
