@@ -653,7 +653,8 @@
         const seg = t.slice(marks[k].i, k + 1 < marks.length ? marks[k + 1].i : t.length);
         if (!/(원리금|상환액|상환금|갚)/.test(seg) || /(연봉|소득|월급|보증금|현금|잔액|월\s*(?:원리금|상환)|매월|한\s*달)/.test(seg)) continue;
         const amountText = seg.replace(/1\s*년|일\s*년/g, '');
-        const zero = /(?:원리금|상환액|상환금)(?:은|는|이|가|도)?\s*0\s*원/.test(amountText) &&
+        /* 0원 말고도 '없어요'·'영 원'·'0만 원'도 0으로(engine PR #347 ChatGPT 재현: 앞 값이 남아 1,100만 원이 나오던 것) */
+        const zero = /(?:원리금|상환액|상환금)(?:은|는|이|가|도)?\s*(?:0\s*(?:만\s*)?원|영\s*원|없)/.test(amountText) &&
           !/[1-9]/.test(amountText);
         const m = moneys(amountText);
         if (!zero && m.length !== 1) return null;
@@ -662,6 +663,20 @@
       }
       return got.me != null && got.sp != null ? got : null;
     })();
+    /* 결과 뒤 '배우자 대출은 다 갚았어요'·'제 대출은 다 갚았어요' → 그 사람 1년 원리금만 0으로 다시 계산(engine PR #347: 대출 한도 상담으로 빠지던 것).
+       완납이라 배우자 몫은 잔액도 0 — '원리금 없음'만으로는 잔액을 지우지 않아요(twoPay 쪽). */
+    if (completedPair && !pairState && t.length <= 40) {
+      const pm = t.trim().match(/^(?:(배우자|아내|남편|부인|와이프|신랑)|(제|내|본인|저의|저))(?:의|는|은)?\s*(?:기존\s*)?(?:대출|빚)(?:은|는|이|도)?\s*(?:이미\s*)?(?:다\s*갚았|전액\s*상환했|완납했)(?:어요|습니다|어)?[.!]?$/);
+      if (pm) {
+        const sp = !!pm[1];
+        const pairDone = Object.assign({}, completedPair, sp ? { spouseAnnual: 0, spouseDbal: 0 } : { ownDebt: 0 });
+        const debt = (+pairDone.ownDebt || 0) + (last.a.ownIncomeConfirmed ? 0 : (+pairDone.spouseAnnual || 0));
+        const a = Object.assign({}, last.a, { pairDone, debt });
+        delete a.side_debt;
+        return { st: { id: 'rent_to_buy', a, from: { debt: '대화' }, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
+          fix: `${sp ? '배우자' : '본인'} 대출을 다 갚았다고 보고 ${sp ? '배우자' : '본인'} 1년 원리금을 0원으로 고쳐 다시 계산할게요.` };
+      }
+    }
     if (twoPay && completedPair && !pairState) {
       const pairDone = Object.assign({}, completedPair, { ownDebt: twoPay.me, spouseAnnual: twoPay.sp });
       const debt = twoPay.me + (last.a.ownIncomeConfirmed ? 0 : twoPay.sp);
