@@ -222,13 +222,36 @@ function build(raw, nowMs, top) {
     const big = g.some(x => BIG_LONG.test(x.t)) || (srcs.length >= 2 && g.some(x => BIG.test(x.t))) ? 1 : 0;   // 여러 언론(2곳 이상)이 다룬 규제·금리·세법, 또는 최고·역대·분양가
     return Object.assign({ id: hash(norm(g[0].t)), t: rep.t.slice(0, 120), src: rep.src, u: rep.u, d: kstIso(rep.ms), k, rg, n: srcs.length, why: whyOf(k, rg, rep.t), _last: last }, big ? { big } : {});
   });
-  groups.forEach(g => { g._s = g.n * weight(g.k, g.rg, g.t); });
+  /* 선정 점수(대표 12/13 08:45 — ChatGPT #132 와 같은 기준): 매체 수 × 종류·지역 무게(세금·대출·정책·전세 높게, 분양 홍보 감점) × 최근 24시간 × 급변 × 서울·수도권 핵심지 */
+  groups.forEach(g => { g._s = scoreOf(g, nowMs); g.sc = Math.round(g._s * 10) / 10; g.imp = impOf(g.k, (nowMs - g._last) / 3600e3, g.n); });
   groups.sort((a, b) => b._s - a._s || b.n - a.n || b._last - a._last);
   /* 큰 이슈 최소 2개 자리(보도 수가 적어도) — 나머지는 점수 순 */
   const T0 = top || TOP, bigs = groups.filter(g => g.big).slice(0, 2), rest = groups.filter(g => bigs.indexOf(g) < 0);
   const out = bigs.concat(rest).slice(0, T0).sort((a, b) => b._s - a._s || b.n - a.n).map(g => { delete g._last; delete g._s; return g; });
   return { at: new Date(nowMs).toISOString(), win: [kstIso(W.from), kstIso(W.to)], src: 'Google 뉴스 검색(제목·언론사·링크만) — 집예보가 묶고 정리', items: out };
 }
+
+const SHOCK = /(급등|급락|폭등|폭락|최고가|역대|사상\s*최고|최저|급증|급감|반토막|패닉)/;
+const CORE = /(강남|서초|송파|용산|성동|마포|목동|여의도|반포|압구정|잠실|한남|분당|판교|과천)/;
+/** 선정 점수: n(매체 수) × weight(종류·지역·분양 홍보 0.4) × 최근(24시간 1.5 · 48시간 1.0 · 그 전 0.7) × 급변 1.3 × 핵심지 1.2 */
+function scoreOf(g, nowMs) {
+  const age = (nowMs - g._last) / 3600e3, rec = age <= 24 ? 1.5 : age <= 48 ? 1 : 0.7;
+  return g.n * weight(g.k, g.rg, g.t) * rec * (SHOCK.test(g.t) ? 1.3 : 1) * (CORE.test(g.t) ? 1.2 : 1);
+}
+/* 왜 중요한지 한 줄(대표 12/13 08:45) — 종류별로 '나에게 무엇이 달라지나'. 기사 문장 복사 없음 · 다른 앱 이름 없음 · 투자 권유 없음 */
+const IMP = {
+  '대출': '대출 한도·이자가 바뀌면 집을 사거나 전세를 얻을 때 마련할 돈이 달라져요.',
+  '세금': '사고·갖고·팔 때 내는 세금이 바뀌면 같은 집이라도 손에 남는 돈이 달라져요.',
+  '정책': '규제·제도가 바뀌면 살 수 있는 집과 대출·세금 조건이 함께 달라져요.',
+  '전세': '보증금·계약 조건이 바뀌면 다음 전세 계약(갱신·이사) 계획에 바로 영향을 줘요.',
+  '시장': '집값·거래 흐름은 지금 사거나 팔 때 가격을 가늠하는 기준이 돼요.',
+  '공급': '입주·공급 물량은 주변 전세·매매 가격에 영향을 줄 수 있어요.',
+  '청약': '청약 일정·자격이 바뀌면 준비할 통장·자금 계획이 달라져요.',
+  '재건축': '정비사업 단계가 바뀌면 그 동네 집값과 이주 일정에 영향을 줘요.',
+  '교통': '교통 계획은 개통 시기에 따라 출퇴근과 동네 선호를 바꿀 수 있어요.',
+  '기타': '부동산 흐름을 이해하는 데 참고가 되는 소식이에요.'
+};
+function impOf(k, ageH, n) { return (n >= 3 ? `${n}개 언론이 다뤘어요. ` : '') + (IMP[k] || IMP['기타']); }
 
 /* ---------- 전국 눈에 띄는 거래(대표 2026-12-07 08:14) — 매일 아침 브리핑(market.json kr.hi·kr.drop·himax, 국토교통부 공개 실거래 그대로)을 7일 동안 모아 둠 ----------
    주말처럼 어제 올라온 거래가 적은 날도 지난 7일 치를 보여 주려고. 숫자는 브리핑 값 그대로(새로 계산·추측 없음). 주간 자료(data/weekly)는 지역별 움직임만 */
@@ -305,5 +328,5 @@ async function main() {
   fs.writeFileSync(out, JSON.stringify(N));
   console.log('[news] 씀: ' + out);
 }
-module.exports = { mergeHist, HIST_DAYS, HIST_MAX, BIG, BIG_H, isForeign, isOff, RE_OFF, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
+module.exports = { scoreOf, impOf, IMP, SHOCK, CORE, mergeHist, HIST_DAYS, HIST_MAX, BIG, BIG_H, isForeign, isOff, RE_OFF, canon, RE_EVENT, weight, isPromo, mergeDeals, weekMoves, dealKey, parseRss, windowOf, cluster, sim, kindOf, regionOf, whyOf, build, norm, words, QUERIES, TOP };
 if (require.main === module) main().catch(e => { console.log('[news] 멈춤: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });

@@ -32,7 +32,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=26"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=21"></script>
+<script src="../assets/assistant-core.js?v=22"></script>
 <script src="../assets/asst-ctx.js?v=5"></script>
 <script src="../assets/amem.js?v=4"></script>
 <script src="../assets/asst-push.js?v=3"></script>
@@ -309,6 +309,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
 #chat .arow .gb.bot.mr summary{min-height:36px;font-size:13.5px;color:var(--a-chip-tx)}
 .arow.flash .gb{animation:gflash 2.4s ease-out}
 .talk-summary{margin:3px 0 27px;font-size:14px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}
+.nb .imp{margin:6px 0 2px;font-size:13.5px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}.nb .imp b{font-weight:700;margin-right:2px}
 .mr .morebody{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:2px 0 10px}#chat .arow .gb.bot.mr:has(details[open]){padding:2px 8px}#chat .mr .morebody .gb.bot.nb{border-radius:14px}
 #chat .arow .gb.bot.mr{width:auto}#chat .arow .gb.bot.mr:has(details[open]){width:100%}
 /* 아래 버튼 줄·입력칸을 낮게(대화를 덜 가리게) */
@@ -609,6 +610,7 @@ html body.gchat-on .jtab{display:flex!important}
     return ('<div class="gb bot am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
       + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + (m.rel ? '<span class="tg rel">' + esc(m.rel) + '</span>' : '') + (fewOf(m) ? '<span class="tg few">' + esc(fewOf(m)) + '</span>' : '') + '</div>'
       + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
+      + (m.imp ? '<p class="imp"><b>왜 중요한지</b> · ' + esc(m.imp) + '</p>' : '')   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
       + (inner && inner.replace(/<[^>]*>/g, '').replace(/\s|&nbsp;/g, '') ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
   /* 첫인사: 사람처럼 짧게 — 이름은 이 기기에 저장된 호칭이 있을 때만(내 비서 호칭 jdj_asst_name, 없으면 카카오 계정 별명), 없으면 생략 */
