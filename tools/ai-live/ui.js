@@ -27,13 +27,17 @@ async function runUi(o, ctx0) {
     await pg.waitForTimeout(2500);
     /* 첫 화면 사진(대표 12/13 08:41 '구독 없는 브라우저 탭에서 오늘 비서톡이 펼쳐 보이는지') — 첫 항목만: 오늘 원고(.gb.bot.om)를 기다려 그 위치로 옮겨 찍음. 표시 확인(ACK)은 jdj_ai_runner 라 남기지 않음 */
     if (it === items[0]) {
-      const om = await pg.waitForSelector('#chat .gb.bot.om', { timeout: 20000 }).then(() => true).catch(() => false);
+      const t0 = Date.now(), otd = { ms: null, body: '' };
+      const onRes = async r => { try { if (r.request().method() === 'POST' && /"action":"ownerToday"/.test(r.request().postData() || '')) { otd.ms = Date.now() - t0; otd.body = String(await r.text()).slice(0, 200); } } catch (e) { otd.body = 'ERR ' + (e && e.message || '').slice(0, 80); } };
+      pg.on('response', onRes);
+      const om = await pg.waitForSelector('#chat .gb.bot.om', { timeout: 45000 }).then(() => true).catch(() => false);
+      pg.off('response', onRes);
       await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); if (e) e.scrollIntoView({ block: 'start' }); }).catch(() => null);
       await pg.waitForTimeout(500);
       try { await pg.screenshot({ path: path.join(shots, 'first-screen-om.png') }); } catch (e) {}
       const omTxt = await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); return e ? e.innerText.slice(0, 120) : ''; }).catch(() => '');
-      FIRST = om ? '첫 화면 오늘 원고 표시: ' + omTxt.replace(/\s+/g, ' ') : '첫 화면 오늘 원고 안 보임(20초)';
-      fs.writeFileSync(path.join(out, 'first-screen.json'), JSON.stringify({ ok: om, text: omTxt, shot: 'shots/first-screen-om.png' }));
+      FIRST = (om ? '첫 화면 오늘 원고 표시: ' + omTxt.replace(/\s+/g, ' ') : '첫 화면 오늘 원고 안 보임(45초)') + ` · 서버 ownerToday ${otd.ms == null ? '응답 없음' : otd.ms + 'ms ' + otd.body.replace(/[\r\n|]+/g, ' ')}`;
+      fs.writeFileSync(path.join(out, 'first-screen.json'), JSON.stringify({ ok: om, text: omTxt, ownerToday: otd, shot: 'shots/first-screen-om.png' }));
     }
     const hist = [];
     for (let k = 0; k < (it.turns || []).length; k++) {
