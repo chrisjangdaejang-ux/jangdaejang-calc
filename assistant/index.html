@@ -32,7 +32,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=26"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=21"></script>
+<script src="../assets/assistant-core.js?v=22"></script>
 <script src="../assets/asst-ctx.js?v=5"></script>
 <script src="../assets/amem.js?v=4"></script>
 <script src="../assets/asst-push.js?v=3"></script>
@@ -78,7 +78,7 @@
 <script src="../assets/asst-nonres.js?v=7"></script>
 <script src="../assets/assistant-tools.js?v=25"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=32"></script>
+<script src="../assets/assistant-hybrid.js?v=33"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=7"></script>
@@ -309,6 +309,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
 #chat .arow .gb.bot.mr summary{min-height:36px;font-size:13.5px;color:var(--a-chip-tx)}
 .arow.flash .gb{animation:gflash 2.4s ease-out}
 .talk-summary{margin:3px 0 27px;font-size:14px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}
+.nb .imp{margin:6px 0 2px;font-size:13.5px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}.nb .imp b{font-weight:700;margin-right:2px}
 .mr .morebody{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:2px 0 10px}#chat .arow .gb.bot.mr:has(details[open]){padding:2px 8px}#chat .mr .morebody .gb.bot.nb{border-radius:14px}
 #chat .arow .gb.bot.mr{width:auto}#chat .arow .gb.bot.mr:has(details[open]){width:100%}
 /* 아래 버튼 줄·입력칸을 낮게(대화를 덜 가리게) */
@@ -573,7 +574,7 @@ html body.gchat-on .jtab{display:flex!important}
   function contOf(i, L) { var p = L && i > 0 ? L[i - 1] : null, m = L && L[i]; return !!(p && m && p.who === 'bot' && !p.typing && dk(p.at) === dk(m.at)); }
   function row(inner, cont) { return '<div class="arow' + (cont ? ' cont' : '') + '">' + AVT + '<div class="col">' + (cont ? '' : '<span class="nm">' + esc(BOTNM) + '</span>') + inner + '</div></div>'; }
   /* 종류 꼬리표: [색, 글] — 이슈 빨강·거래 주황·세금 초록·금리 파랑·청약 보라·일정 청록·내 관심 남보라 */
-  var KC = { hot: ['k-hot', '이슈'], deal: ['k-deal', '거래'], tax: ['k-tax', '세금'], rate: ['k-rate', '금리'], rone: ['k-rate', '지수'], policy: ['k-rate', '발표'], cy: ['k-cy', '청약'], plan: ['k-plan', '일정'],
+  var KC = { mydj: ['k-my', '내 단지'], hot: ['k-hot', '이슈'], deal: ['k-deal', '거래'], tax: ['k-tax', '세금'], rate: ['k-rate', '금리'], rone: ['k-rate', '지수'], policy: ['k-rate', '발표'], cy: ['k-cy', '청약'], plan: ['k-plan', '일정'],
     hi: ['k-hot', '신고가'], trade: ['k-my', '새 거래'], rent: ['k-my', '전세'], gap: ['k-my', '비교'], today: ['k-my', '내 지역'], insight: ['k-my', '시장 흐름'], brief: ['k-my', '브리핑'], fail: ['k-etc', '자료 없음'], hold: ['k-etc', '자료 확인 중'] };
   function askBtns(ask) {
     return (ask || []).map(function (q) { return q[0].charAt(0) === '+' ? '<button type="button" data-plan="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : q[0].charAt(0) === '!' ? '<button type="button" class="p" data-tbadd="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : q[0].charAt(0) === '#' ? '<button type="button" data-open="' + esc(q[0].slice(1)) + '">' + esc(q[1]) + '</button>' : '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('');
@@ -598,7 +599,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (!m.num && m.nums && m.nums[0] && m.nums[0].v != null && m.kind !== 'hot') m = Object.assign({}, m, { num: String(m.nums[0].v).slice(0, 14) });   // 숫자 없는 '한 줄' 말풍선 방지(대표 12/7 14:03)
     var inner = (m.head && m.head !== short ? '<h3 style="font-size:15px;margin:2px 0 4px">' + esc(m.head) + '</h3>' : '')
       + (m.body && !(m.tag === '자체 분석') ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')   // 자체 분석 본문은 겉(talk-summary)에 이미 — 더 보기 안에 같은 글 반복 안 함
-      + (m.list && m.list.length ? '<ul class="tbl">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
+      + (m.list && m.list.length && m.kind !== 'mydj' ? '<ul class="tbl">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
       + (m.bars && m.bars.length > 1 ? barsHtml(m.bars) : '')
       + (m.nums && m.nums.length > 1 && !(m.bars && m.bars.length > 1) ? '<div class="mn">' + m.nums.map(function (n) { return '<div><small>' + esc(n.k) + '</small><b>' + esc(n.v) + '</b></div>'; }).join('') + '</div>' : '')
       + (m.why && !/직접 연결은 확인되지/.test(m.why) ? '<p class="rwhy"><b>나와 관련된 이유</b> · ' + esc(m.why) + '</p>' : '')   // '직접 연결 없음'은 꼬리표(전국 흐름 등)로 이미 보여 줌 — 반복하지 않음(ChatGPT PR #48)
@@ -609,6 +610,8 @@ html body.gchat-on .jtab{display:flex!important}
     return ('<div class="gb bot am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
       + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + (m.rel ? '<span class="tg rel">' + esc(m.rel) + '</span>' : '') + (fewOf(m) ? '<span class="tg few">' + esc(fewOf(m)) + '</span>' : '') + '</div>'
       + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
+      + (m.imp ? '<p class="imp"><b>왜 중요한지</b> · ' + esc(m.imp) + '</p>' : '')   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
+      + (m.kind === 'mydj' && m.list && m.list.length ? '<ul class="tbl mydj">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')   // 내 단지 블록은 접지 않고   // 대표 12/13 08:45 — 소식마다 선정 이유 한 줄(접지 않고)
       + (inner && inner.replace(/<[^>]*>/g, '').replace(/\s|&nbsp;/g, '') ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
   /* 첫인사: 사람처럼 짧게 — 이름은 이 기기에 저장된 호칭이 있을 때만(내 비서 호칭 jdj_asst_name, 없으면 카카오 계정 별명), 없으면 생략 */
@@ -1708,6 +1711,11 @@ html body.gchat-on .jtab{display:flex!important}
       if (my !== busy) return;
       MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
+      /* 내 단지 블록(대표 12/13 08:45 1차): 내 집·관심 단지의 이번 주 매매·전월세를 이 기기에서만 계산(서버로 보내지 않음), 기록도 기기 안(키 하나·7일) */
+      if (A.myWeek) { try { var MWK = 'jdj_mydj_wk', mh = {}; try { mh = JSON.parse(LSO.getItem(MWK) || '{}') || {}; } catch (e0) { mh = {}; }
+        var mw = A.myWeek(hm.map(function (d) { return Object.assign({ own: 1 }, d); }).concat(on ? watchAll() : wl), briefs, mh, TODAY);
+        try { LSO.setItem(MWK, JSON.stringify(mw.hist)); } catch (e1) {}
+        if (mw.card) MSGS.unshift(mw.card); } catch (e2) {} }
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
       var oh = CHAT.find ? CHAT.find('hello@' + TODAY) : null; if (oh && /따로 챙길 새 소식이 없어요/.test(oh.t || '')) { oh.id = 'hello-old@' + TODAY; oh.gone = 1; }

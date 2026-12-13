@@ -232,5 +232,17 @@ check('조·억 숫자 온전히: 69조4395억', /69조4395억/.test((NY.find(x 
 check('카드 숫자도 조 단위', A.brief({ kind: 'hot', head: '국토부 내년 예산 69조4395억 확정…공적주택 21만8000가구 공급', body: '언론사 3곳이 다뤘어요.', why: '' }).num === '69조4395억');
 
 check('why: 쉼표로 갈린 제목도 방향 읽기(서울 집값, 95주 만에 하락 전환)', /서울 집값이 내렸다는 소식이에요/.test(NC.whyOf('시장', '서울', '서울 집값, 95주 만에 하락 전환')), NC.whyOf('시장', '서울', '서울 집값, 95주 만에 하락 전환'));
+/* 선정 점수·왜 중요한지(대표 12/13 08:45 — ChatGPT #132 와 같은 기준) */
+{ const now = Date.parse('2026-12-13T08:00:00+09:00'), g = (t, k, rg, n, hAgo) => ({ t, k, rg, n, _last: now - hAgo * 3600e3 });
+  const a = NC.scoreOf(g('주담대 한도 축소 발표', '대출', '전국', 3, 5), now), b = NC.scoreOf(g('주담대 한도 축소 발표', '대출', '전국', 3, 40), now);
+  check('점수: 최근 24시간이 더 높음', a > b, [a, b]);
+  check('점수: 매체 수 많을수록', NC.scoreOf(g('주담대 한도 축소', '대출', '전국', 5, 5), now) > a);
+  check('점수: 세금·대출 > 기타', NC.scoreOf(g('양도세 중과 유예', '세금', '전국', 3, 5), now) > NC.scoreOf(g('부동산 박람회 소식', '기타', '전국', 3, 5), now));
+  check('점수: 급변(최고가·급락) 가점', NC.scoreOf(g('강북 아파트 최고가 거래', '시장', '서울', 3, 5), now) > NC.scoreOf(g('강북 아파트 거래 소식', '시장', '서울', 3, 5), now));
+  check('점수: 서울 핵심지 가점', NC.scoreOf(g('반포 아파트 거래 흐름', '시장', '서울', 3, 5), now) > NC.scoreOf(g('노원 아파트 거래 흐름', '시장', '서울', 3, 5), now));
+  check('점수: 분양 홍보 감점', NC.scoreOf(g("'○○ 더퍼스트' 분양 청약 접수", '청약', '경기', 3, 5), now) < NC.scoreOf(g('청약 가점 제도 개편', '청약', '경기', 3, 5), now));
+  check('왜 중요한지: 종류별 한 줄·매체 수', /3개 언론이 다뤘어요\. 대출 한도/.test(NC.impOf('대출', 5, 3)) && NC.impOf('기타', 5, 1) === NC.IMP['기타']);
+  check('왜 중요한지: 권유·다른 앱 이름 없음', Object.values(NC.IMP).every(x => !/(사세요|팔세요|매수하|매도하|직방|호갱|네이버)/.test(x)));
+  const its2 = NC.build(raw, NOW).items; check('결과 항목에 점수·왜 중요한지', its2.length && its2.every(x => typeof x.sc === 'number' && typeof x.imp === 'string' && x.imp.length > 10), its2[0]); }
 console.log(`핫이슈 시험: 통과 ${pass} · 실패 ${fail}`);
 if (fail) process.exitCode = 1;
