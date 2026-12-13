@@ -809,7 +809,7 @@
     lines.forEach(l => {
       /* 참고 꼬리표(대표 12/13 08:34): '참고 · 일반 정보:'·'참고 · 언론 보도:' 줄은 꼬리표를 붙여 구분. 숫자가 섞인 참고 줄은 보여 주지 않음(숫자는 집예보 자료로만) */
       const rf = /^[-•*]?\s*참고\s*[·・:]\s*(일반 정보|언론 보도)\s*[:：]?\s*(.+)$/.exec(l.trim().replace(/\*\*/g, ''));
-      if (rf) { flush(); if (!/\d/.test(rf[2])) out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span>${inl(rf[2])}</p>`); return; }
+      if (rf) { flush(); if (!/\d/.test(rf[2])) out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span> ${inl(rf[2])}</p>`); return; }
       const t = l.trim(), m1 = /^[-•*]\s+(.+)$/.exec(t), m2 = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
       if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [] }; } list.items.push(inl((m1 || m2)[1])); return; }
       flush();
