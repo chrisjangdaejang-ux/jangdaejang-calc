@@ -29,3 +29,11 @@ ck('전월세 조각 경로 = 비서 카드',[['11710','신천동','파크리오
 { const ctx2={self:{JDJ_MINE:root.JDJ_MINE},location:{pathname:'/premium/r/'},module:{exports:{}}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/price-sheet.js'),'utf8'),ctx2);
   ck('심사 중 리포트 화면은 매매 목록 그대로',!ctx2.module.exports.tradesHtml(row,[]).includes('data-jps-kind')); }
 console.log(checks.length+' tests passed (보강 포함)');
+
+// 대표 12/13 #109 재확인: 기본 실거래 금액은 '집값 맞혀 보기' 문제 거래라도 '?'로 가리지 않음(ChatGPT 독립 검토 지적)
+{ const src=fs.readFileSync(path.join(__dirname,'../assets/price-sheet.js'),'utf8');
+  ck('거래 표에 문제 거래 금액 가림 없음',!/quizHide|today\/quiz\.json|풀고 확인/.test(src));
+  const T=[{date:'2026-12-01',ymd:20261201,area:84.9,floor:5,amt:87000}];
+  root.JDJ_MINE.trades=()=>T;
+  const h=P.tradesHtml(row,T); ck('매매 금액 그대로 표시',h.includes('87000만원')&&!h.includes('<b>?</b>')); }
+console.log(checks.length+' tests passed (12/13 가림 없음 포함)');
