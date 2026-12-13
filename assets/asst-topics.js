@@ -111,7 +111,7 @@
     if (Date.now() - (pend.at || 0) > 2 * 3600e3) return false;      // 2시간 지나면 새 대화(다른 되묻기와 같은 기준)
     const s = String(t || '').trim();
     /* 수익률 계산 중 '월세 250'·'매매가 10억'처럼 조건 값만 말해도 이어서(engine #278) */
-    return s.length <= 34 && (FOLLOW.test(s) || (pend.topic === 'yield' && /(월세|임대료|매매가|가격|대지|공실|대출|금리)\s*(?:은|는|을|를|이|가)?\s*\d/.test(s)));
+    return s.length <= 34 && (FOLLOW.test(s) || RE_NOSP.test(s) /* '남편은 안 계세요'·'아내는 없어요' 정정도 이어서(engine #248 PR #344) */ || (pend.topic === 'yield' && /(월세|임대료|매매가|가격|대지|공실|대출|금리)\s*(?:은|는|을|를|이|가)?\s*\d/.test(s)));
   }
 
   /* 정정 표현 묶음(engine #248 — ChatGPT PR #249 변형 27건): 같은 뜻의 다른 말도 같은 조건으로 읽기. slotsOf·forceOf·주제별 답이 같은 정규식을 써요 */
@@ -292,7 +292,9 @@
     if (/재건축/.test(t) && (!/재개발/.test(t) || /재개발.{0,6}(아니|아닌|말고)/.test(t))) s.rebuild = 1; else if (/재개발/.test(t) && /재건축.{0,6}(아니|아닌|말고)/.test(t)) s.rebuild = 0;
     { const SP = spouseAge(t), fa = futAgeOnly(SP ? SP.rest : t), ag = fa ? null : ageOf(nowText(ageText(SP ? SP.rest : ageFix(t))));
       if (SP && SP.fut) { if (!s.sp) s.spFut = SP.sp; } else if (SP) { s.sp = SP.sp; delete s.spFut; }
-      if (fa) { if (!s.age) s.ageFut = fa; /* 앞에서 지금 나이를 이미 말했으면 그대로 */ } else if (ag) { s.age = ag; delete s.ageFut; } }
+      if (fa) { if (!s.age) s.ageFut = fa; /* 앞에서 지금 나이를 이미 말했으면 그대로 */ } else if (ag) { s.age = ag; delete s.ageFut; }
+      /* '아니, 배우자가 없어요'·'이혼해서 지금 배우자가 없어요'·'사별해서…' — 앞서 말한 배우자 나이(지금·다가올)를 지움(engine #248 PR #344: 배우자 57세가 남아 '나이 기준은 맞아요'라 하던 것) */
+      if (!SP && RE_NOSP.test(t)) { delete s.sp; delete s.spFut; } }
     if (RE_JEONSE.test(tn)) { s.toJeonse = 1; if (tn !== t && !RE_STAY.test(tn)) s.stay = 0; }
     if (RE_NOHF.test(t)) s.noHf = 1;
     const rg = /([가-힣]{1,4}(?:구|시|군))(?=\s|$|의|에|은|는|입주|공급)/.exec(t); if (rg && !/^(어느|우리|무슨|이|그)/.test(rg[1])) s.region = rg[1];

@@ -652,10 +652,13 @@
       for (let k = 0; k < marks.length; k++) {
         const seg = t.slice(marks[k].i, k + 1 < marks.length ? marks[k + 1].i : t.length);
         if (!/(원리금|상환액|상환금|갚)/.test(seg) || /(연봉|소득|월급|보증금|현금|잔액|월\s*(?:원리금|상환)|매월|한\s*달)/.test(seg)) continue;
-        const m = moneys(seg.replace(/1\s*년|일\s*년/g, ''));
-        if (m.length !== 1) return null;
+        const amountText = seg.replace(/1\s*년|일\s*년/g, '');
+        const zero = /(?:원리금|상환액|상환금)(?:은|는|이|가|도)?\s*0\s*원/.test(amountText) &&
+          !/[1-9]/.test(amountText);
+        const m = moneys(amountText);
+        if (!zero && m.length !== 1) return null;
         if (got[marks[k].who] != null) return null;   // 같은 사람 두 번 — 섞지 않고 다른 길로
-        got[marks[k].who] = m[0].v;
+        got[marks[k].who] = zero ? 0 : m[0].v;
       }
       return got.me != null && got.sp != null ? got : null;
     })();
