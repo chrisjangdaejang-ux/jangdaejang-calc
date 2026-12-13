@@ -244,7 +244,8 @@ async function usersCheck(c, site, outDir, o) {
       }
       /* ④ 다른 사람 단지가 섞였는지 — 다른 사람의 줄 이름('단지 평형 · ')이 이 화면에 있으면 안 됨 */
       const mine = new Set(exp.map(e => e.label));
-      const mix = []; allLabels.forEach(x => { if (x.id !== u.id) x.labels.forEach(lb => { if (!mine.has(lb) && v.body.indexOf(lb + ' · ') >= 0) mix.push(lb); }); });
+      const shownLb = new Set((v.li || []).map(x => String(x.t || '').split(' · ')[0])); /* 줄 이름 전체가 같을 때만(‘석남동경남아너스빌’ 안의 ‘경남아너스빌’ 같은 부분 일치 오판 방지, 12/14) */
+      const mix = []; allLabels.forEach(x => { if (x.id !== u.id) x.labels.forEach(lb => { if (!mine.has(lb) && shownLb.has(lb)) mix.push(lb); }); });
       if (mix.length) fails.push('④ 다른 사람 단지가 섞임: ' + mix.slice(0, 2).join(', '));
       if (v.wk) { try { const ids = Object.keys(JSON.parse(v.wk) || {}); const own = new Set(exp.map(e => [e.d.code, e.d.dong || '', e.d.apt, e.d.band || ''].join('|'))); const hid = Object.keys(u.store.hist || {}); const ex = ids.filter(x => !own.has(x) && hid.indexOf(x) < 0); if (ex.length) fails.push('④ 이 기기 기록에 모르는 단지가 있음'); } catch (e3) {} }
       const bad = BAD.exec(v.chat); if (bad) fails.push('⑤ 어색·금지 문구: ' + bad[0]);
@@ -267,6 +268,7 @@ async function usersCheck(c, site, outDir, o) {
   const byN = {}; rows.forEach(r => { const k = r.expected ? r.expected.length : 0; byN[k] = (byN[k] || 0) + 1; });
   const lineN = rows.reduce((s, r) => s + (r.lines ? r.lines.length : 0), 0), lineOk = rows.reduce((s, r) => s + (r.lines ? r.lines.filter(l => l.verdict === '일치').length : 0), 0);
   const feat = { sd: Array.from(new Set(rows.flatMap(r => r.sd))).length, cls: Array.from(new Set(rows.flatMap(r => r.cls))).sort(), types: Array.from(new Set(rows.map(r => r.type))).length };
+  try { bad.slice(0, 12).forEach(r => console.log('[50명 실패] ' + r.id + ' ' + (r.group || '') + ' ' + (r.edge || '') + ' 표시 ' + r.manuscriptMs + 'ms · ' + String((r.fails || []).join(' / ')).slice(0, 300))); } catch (e) {}
   fs.writeFileSync(path.join(outDir, 'users.json'), JSON.stringify({ today, n: rows.length, pass: rows.length - bad.length, fail: bad.length, groups: { valid: grp('valid'), edge: grp('edge') }, lines: { total: lineN, match: lineOk }, timeMs: { manuscript: tM, block: tB }, byCount: byN, coverage: feat, dataIssues: issues.slice(0, 20), rows }, null, 1));
   const sec = x => x == null ? '-' : (x / 1000).toFixed(1) + '초';
   return [{ id: `⑥ 가상 사용자 ${rows.length}명(412px · 독립 계산)`, ok: rows.length >= N && !bad.length && lineOk === lineN,
