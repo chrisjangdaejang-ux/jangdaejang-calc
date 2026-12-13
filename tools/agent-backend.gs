@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v136 변경 요약 한 줄(v135 운영 화면 시험에서 오늘 원고 안 보임): ownerToday 를 알림 요청 목록(PUSH_ACTIONS)에 넣음 — 빠져 있어 알림 처리로 넘어가지 못하고 원고 확인이 비었음.
  * v135 변경 요약 한 줄(대표 12/13 08:41~08:49 P0 — 브라우저 탭(알림 구독 없음)으로 열어 대표 원고를 가져간 횟수 0번): ownerToday(인증 없음 — 오늘 접수 원고 id·해시만, 원고는 사이트 공개 파일) · pushTestShown pv:1(미리 보기 화면 표시 기록, 오늘 원고 id·해시 일치 시 처음 한 번). 알림은 보조 수단. 비용 변화 없음. 되돌리기: v134.
  * v134 변경 요약 한 줄(새 질문 시험 48982337722 — 도구 왕복 3~4번이 대부분·p95 20초): 지시문 규칙 36 — 필요한 도구는 첫 차례에 한꺼번에(병렬), 같은 도구·인자 반복 금지, 계산은 calc_card 한 번에 식으로. 비용·개인정보 변화 없음. 되돌리기: v133.
  * v133 변경 요약 한 줄(대표 7문 48979388016 6/7 — 7번 전세끼리 비교할 도구가 없어 되물음): 지시문 규칙 35 — 전세 비교는 nonres_rank kind jeonse(화면 rent/{구}·rent/v·rent/o 전세 중간값)로. 비용·개인정보 변화 없음. 되돌리기: v132.
@@ -14326,7 +14327,7 @@ function pushIsOpen() { if (PUSH_OPEN) return true; try { return PropertiesServi
 const PUSH_PV_MAX = 20;
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'];
 const PUSH_KEEP_DAYS = 180;
-const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1 };
+const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1 };
 PUSH_ACTIONS.opsAlertClaim = 1; PUSH_ACTIONS.opsAlertDone = 1;   // v101 운영 알림 보내기 워크플로(PUSH_TOKEN)
 /* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
@@ -14963,7 +14964,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v135';
+const SERVER_VERSION = 'v136';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
