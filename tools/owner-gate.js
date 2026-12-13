@@ -4,6 +4,7 @@
    ② 소식: 굵은 제목(소식) 3건 이하 · 같은 날 제목 중복 없음 · 어제 원고 제목과 겹치지 않음
    ③ 숫자·날짜: 첫 줄 날짜·요일이 오늘 · 'A보다 B 낮/높/늘/줄' 차액 계산이 맞음 · 공개·발표일이 오늘보다 뒤가 아님
    ④ 내 단지 블록: 원고에 '내 단지' 블록이 있으면 숫자 모양·출처 줄 확인(기기 안 계산 — 서버는 관심 단지를 모름), 없으면 해당 없음
+   ⑥ 가상 사용자 50명(tools/owner-gate-users.js): 412px 원고 펼침·사람마다 단지 블록 숫자 대조·빈 사람 어색한 문장·금지 문구·표시 시간
    ⑤ 금지 문구: assets/owner-msg.js check(투자 권유·다른 앱 이름·빈칸·숫자 모양·광고) + 광고·홍보 문구
    실행: node tools/owner-gate.js [--site=https://…/jangdaejang-calc/] [--out=gate-out] [--no-ui]  → gate-out/gate.json·gate.md·shots/*.png, 실패면 종료 코드 1
    순수 함수(시험): textChecks(c, today, prev) · moneyOf · weekdayKo */
@@ -37,6 +38,10 @@ function textChecks(c, today, prev) {
   const t = c && typeof c.text === 'string' ? c.text : '';
   const ad = AD.map(re => re.exec(t)).filter(Boolean).map(k => k[0]);
   add('⑤ 금지 문구·모양', !base.length && !ad.length, base.concat(ad.map(x => 'ad:' + x)).join(','));
+  /* ⑤ 내부 메모(작성 과정 설명) 문장 없음 — 대표 12/13 14:17 '앱 내 보유 목록도 미확인으로 … 사례로 안내했어요'가 그대로 보임. 맞춤 부분은 화면(기기 블록) 몫 */
+  const META = /(보유\s*목록|관심\s*목록|앱\s*내|기기\s*(정보|목록)|미확인으로|확인되지\s*않아[^.\n]{0,40}(사용|대신)|자료를\s*사용했|사례로\s*안내했|안내했어요|원고|작성했|작성 기준|내부\s*메모)/;
+  const memo = t.split(/(?<=[.!?。])\s+|\n/).filter(x => META.test(x)).map(x => x.trim().slice(0, 60));
+  add('⑤ 내부 메모 문장 없음', !memo.length, memo.join(' / '));
   /* ② 소식 */
   const H = heads(t), dup = H.filter((h, i) => H.some((g, j) => j < i && same(g, h)));
   const PH = prev ? heads(prev.text) : [], old = H.filter(h => PH.some(g => same(g, h)));
@@ -68,6 +73,17 @@ function textChecks(c, today, prev) {
   const my = /\*\*[^*\n]*내 단지[^*\n]*\*\*([\s\S]*?)(?=\n\*\*|\n\n출처|$)/.exec(t);
   add('④ 내 단지 블록', !my || (/(실거래|거래|새 거래 없음)/.test(my[1]) && !/NaN|undefined/.test(my[1])), my ? '' : '해당 없음(원고에 블록 없음 — 화면이 기기 안에서 계산)');
   return out;
+}
+
+/** ② 뉴스 선정 점수 반영(대표 12/13 14:17 — #189 점수 기준이 원고에 실제로 적용되는지): data/news.json 점수(sc) 상위 3개 중 원고 소식(굵은 제목+문단)에 들어간 것.
+    news 에 sc 가 없으면(점수 전 자료) '해당 없음'. 막지 않고 '주의'로 보고(원고 소식은 집예보 자체 자료일 수도 있어서) */
+function newsChecks(c, news) {
+  const it = news && Array.isArray(news.items) ? news.items.filter(x => x && x.t && typeof x.sc === 'number') : [];
+  if (!it.length) return [{ id: '② 점수 상위 소식 반영', ok: true, warn: true, why: '해당 없음(news.json 에 점수 없음)' }];
+  const top = it.slice().sort((a, b) => b.sc - a.sc).slice(0, 3), paras = String(c.text || '').split(/\n{2,}/).filter(p => /\*\*/.test(p));
+  const bg = s => { const x = norm(s), o = new Set(); for (let i = 0; i < x.length - 1; i++) o.add(x.slice(i, i + 2)); return o; };
+  const hit = top.filter(n => { const A = bg(n.t); return paras.some(p => { const B = bg(p); let k = 0; A.forEach(x => { if (B.has(x)) k++; }); return A.size && k / A.size >= 0.45; }); });
+  return [{ id: '② 점수 상위 소식 반영', ok: true, warn: !hit.length, why: `상위 3개 중 ${hit.length}개 반영` + (hit.length ? '' : ' — 상위: ' + top.map(n => n.t.slice(0, 24) + '(' + n.sc + ')').join(' / ')) }];
 }
 
 /* ---------- ① 운영 화면(412px·PC × 탭·앱) ---------- */
@@ -137,19 +153,23 @@ async function run(o) {
   fs.mkdirSync(outDir, { recursive: true });
   const c = o.msg || JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assistant', 'owner-msg.json'), 'utf8'));
   const rows = textChecks(c, today, o.prev !== undefined ? o.prev : prevMsg(today));
+  let news = o.news; if (news === undefined) { try { const r = await fetch(o.newsUrl || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/news.json?gate=' + Date.now(), { signal: AbortSignal.timeout(15000) }); news = r.ok ? await r.json() : null; } catch (e) { news = null; } }
+  newsChecks(c, news).forEach(r => rows.push(r));
   if (!o.noUi) (await uiChecks(c, o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir)).forEach(r => rows.push(r));
+  /* ⑥ 가상 사용자 50명(대표 12/13 14:21) — 사람마다 다른 기기 저장 상태로 412px 화면 확인, 한 명이라도 실패면 보내지 않음 */
+  if (!o.noUi && !o.noUsers) (await require('./owner-gate-users.js').usersCheck(c, o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir, { n: o.users || 50 })).forEach(r => rows.push(r));
   const ok = rows.every(r => r.ok), fails = rows.filter(r => !r.ok).map(r => r.id + (r.why ? ': ' + r.why : ''));
   const md = [`# 대표 비서톡 보내기 전 검증 — ${today} ${c.id || ''}`, '', `결과: **${ok ? '통과(08:00 발송 가능)' : '실패(보내지 않음)'}**`, '', '| 검사 | 결과 | 내용 |', '|---|---|---|']
-    .concat(rows.map(r => `| ${r.id} | ${r.ok ? '통과' : '실패'} | ${String(r.why || '').replace(/\|/g, '/')}${r.shot ? ' · ' + r.shot : ''} |`)).join('\n');
+    .concat(rows.map(r => `| ${r.id} | ${r.ok ? (r.warn ? '주의' : '통과') : '실패'} | ${String(r.why || '').replace(/\|/g, '/')}${r.shot ? ' · ' + r.shot : ''} |`)).join('\n');
   fs.writeFileSync(path.join(outDir, 'gate.json'), JSON.stringify({ today, id: c.id, ok, rows }, null, 1));
   fs.writeFileSync(path.join(outDir, 'gate.md'), md + '\n');
   return { ok, rows, fails, md };
 }
-module.exports = { run, textChecks, moneyOf, weekdayKo, heads, same, uiChecks };
+module.exports = { run, textChecks, newsChecks, moneyOf, weekdayKo, heads, same, uiChecks };
 
 if (require.main === module) {
   const arg = k => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
-  run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), today: arg('today') || undefined }).then(r => {
+  run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), noUsers: process.argv.includes('--no-users'), users: +arg('users') || undefined, today: arg('today') || undefined }).then(r => {
     console.log(r.md);
     if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, r.md + '\n'); } catch (e) {}
     if (!r.ok) { console.log('검증 실패: ' + r.fails.join(' · ')); process.exitCode = 1; }

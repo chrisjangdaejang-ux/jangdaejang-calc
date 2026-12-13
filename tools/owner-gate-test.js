@@ -19,7 +19,14 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
   r = G.textChecks(await mk(T.replace('12일 공개', '15일 공개')), '2026-12-14', null); check('오늘 뒤 공개일 → 실패', res(r, '공개').ok === false);
   r = G.textChecks(await mk(T.replace('이번 주 흐름을', '선착순 분양 문의 흐름을')), '2026-12-14', null); check('광고 문구 → 실패', res(r, '금지').ok === false);
   r = G.textChecks(await mk(T.replace('이번 주 흐름을', '직방 흐름을')), '2026-12-14', null); check('다른 앱 이름 → 실패', res(r, '금지').ok === false);
+  r = G.textChecks(await mk(T.replace('출처:', '13일 신규 실거래 집계는 아직 확인되지 않아 12일 공개 자료를 사용했어요. 대표님의 앱 내 보유 목록도 미확인으로, 강남권 거래는 관심 생활권 사례로 안내했어요.\n\n출처:')), '2026-12-14', null);
+  check('내부 메모 문장(작성 과정 설명) → 실패', res(r, '내부 메모').ok === false && /보유 목록/.test(res(r, '내부 메모').why), res(r, '내부 메모'));
   r = G.textChecks(await mk(T.replace('출처:', '**내 단지 이번 주**\n이번 주 새 거래 없음\n\n출처:')), '2026-12-14', null); check('내 단지 블록 있으면 확인', res(r, '내 단지').ok === true && res(r, '3건').ok === true);
+  { const c0 = await mk(T), nw = { items: [{ t: '강남권 아파트 매매 조정 이어져', sc: 9 }, { t: '청약 제도 개편 발표', sc: 5 }, { t: '전세 갱신 늘어', sc: 4 }, { t: '기타 소식', sc: 1 }] };
+    const a = G.newsChecks(c0, nw)[0], b = G.newsChecks(c0, { items: [{ t: '양도세 중과 유예 연장', sc: 9 }, { t: '기준금리 동결', sc: 8 }, { t: 'DSR 3단계', sc: 7 }] })[0], z = G.newsChecks(c0, { items: [{ t: '옛 자료', n: 3 }] })[0];
+    check('뉴스 점수 반영: 상위 소식이 원고에 있으면 통과', a.ok && !a.warn && /3개 중 [12]개/.test(a.why), a);
+    check('뉴스 점수 반영: 상위 소식이 하나도 없으면 주의(막지는 않음)', b.ok && b.warn && /0개/.test(b.why), b);
+    check('뉴스 점수 없는 자료: 해당 없음', z.ok && /해당 없음/.test(z.why)); }
   check('금액 읽기', G.moneyOf('45억 5,000만원') === 455000 && G.moneyOf('2,700만원') === 2700 && G.moneyOf('41억원') === 410000 && G.weekdayKo('2026-12-14') === '월');
   /* ② 발송 시각 */
   const at = (h, m) => Date.UTC(2026, 11, 13, h - 9, m);   // KST h:m(12/14)
@@ -51,6 +58,29 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
     check('화면 4가지(412px·PC × 탭·앱) 모두 펼쳐 보임', u.length === 4 && u.every(x => x.ok), u);
     check('사진 4장', u.every(x => fs.existsSync(path.join(out, x.shot))));
     check('관문은 표시 확인(ACK)을 서버에 보내지 않음', /pushTestShown|POST/.test(fs.readFileSync(path.join(__dirname, 'owner-gate.js'), 'utf8')) && /r\.request\(\)\.method\(\) === 'POST'\) return r\.fulfill/.test(fs.readFileSync(path.join(__dirname, 'owner-gate.js'), 'utf8')));
+    /* ⑥ 가상 사용자(로컬 사이트·가짜 공개 자료) — 단지 0~5곳·거래 없는 평형·블록 숫자 대조·서버로 단지 이름 안 감 */
+    { const U = require('./owner-gate-users.js'), d8 = today.replace(/-/g, '');
+      const Sb = (g, ts) => ({ g, date: today, name: g, win: { t: { from: today, to: today, st: 'ok' } }, trades: ts, rents: [], ntr: ts.length });
+      const ix = { areas: [{ g: '11710', n: '송파구', sd: 's00' }, { g: '26350', n: '해운대구', sd: 's01' }, { g: '27260', n: '수성구', sd: 's02' }], months: ['202611'], updated: today };
+      const mkT = (pre, d) => [1, 2, 3, 4, 5, 6].map(i => ({ a: pre + i, b: '84', d, dt: d8.slice(0, 6) + '01', p: 100000 + i * 1000, f: i }));
+      const briefs = { 11710: Sb('11710', mkT('송파단지', '잠실동')), 26350: Sb('26350', mkT('해운대단지', '우동')), 27260: Sb('27260', mkT('수성단지', '범어동')) };
+      const us = U.makeUsers(ix, briefs, today, 50);
+      check('가상 사용자 50명: 유형 6·종류 4·단지 0~5곳·지역 여러 시·도', us.length === 50 && new Set(us.map(u => u.type)).size === 6 && new Set(us.map(u => u.kind)).size === 4 && us.some(u => !u.watch.length) && us.some(u => u.watch.length >= 4) && new Set(us.map(u => u.areas[0] && u.areas[0].g)).size === 3);
+      check('가상 사용자: 같은 날이면 같은 사람들(재현)', JSON.stringify(U.makeUsers(ix, briefs, today, 50)) === JSON.stringify(us));
+      check('가상 사용자: 일부는 거래 없는 평형(이번 주 새 거래 없음 확인용)', us.some(u => u.watch.some(w => w.band === '999')) && us.some(u => U.expected(u, briefs, today).some(x => /이번 주 새 거래 없음/.test(x))));
+      const srv2 = http.createServer((q, s2) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); fs.readFile(f, (e, b) => { if (e) { s2.writeHead(404); return s2.end(); } s2.writeHead(200, { 'content-type': MT[path.extname(f)] || 'application/octet-stream' }); s2.end(b); }); });
+      await new Promise(r => srv2.listen(0, r));
+      const J = { 'index.json': ix, 'qa.json': { mode: 'normal', date: today }, 'market.json': { status: 'ok' } }; Object.keys(briefs).forEach(g => { J[g + '.json'] = briefs[g]; });
+      const H = { 'access-control-allow-origin': '*' }, out2 = fs.mkdtempSync('/tmp/gateu-');
+      const route = async ctx => { await ctx.route(/jangdaejang-data\//, r => { const u = r.request().url().split('?')[0], k = Object.keys(J).find(k => u.endsWith('/brief/' + k)); return k ? r.fulfill({ status: 200, contentType: 'application/json', headers: H, body: JSON.stringify(J[k]) }) : r.fulfill({ status: 404, body: '' }); }); await ctx.route(/googletagmanager|jsdelivr/, r => r.fulfill({ status: 204, body: '' })); };
+      const t0 = Date.now(), u2 = await U.usersCheck(c, `http://127.0.0.1:${srv2.address().port}/`, out2, { n: 12, ix, briefs, route, par: 4 });
+      /* 화면이 자료와 다르게 계산하면 잡는지: 관문이 아는 자료(금액 +1억)와 화면 자료가 다르게 */
+      const fake = JSON.parse(JSON.stringify(briefs)); Object.values(fake).forEach(S => S.trades.forEach(t => { t.p += 10000; }));
+      const u3 = await U.usersCheck(c, `http://127.0.0.1:${srv2.address().port}/`, fs.mkdtempSync('/tmp/gateu-'), { n: 6, ix, briefs: fake, route, par: 3 });
+      check('가상 사용자: 블록 숫자가 자료와 다르면 실패(보내지 않음)', u3[0].ok === false && /② 단지 블록/.test(u3[0].why), u3[0]);
+      srv2.close();
+      check('가상 사용자 12명(시험): 모두 통과·표본 사진·결과 파일', u2[0].ok && fs.existsSync(path.join(out2, 'users.json')) && fs.readdirSync(path.join(out2, 'shots')).length >= 2, u2[0]);
+      console.log('  (가상 사용자 12명 ' + Math.round((Date.now() - t0) / 1000) + '초 — ' + u2[0].why + ')'); }
   } else console.log('(playwright 없음 — 화면 검사 건너뜀)');
   console.log(`owner-gate(보내기 전 검증 관문): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;

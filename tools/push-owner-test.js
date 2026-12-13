@@ -81,6 +81,7 @@ async function main(){
   if(pf.mode==='hold')return hold(pf.reasons.join(','));
   if(automaticHold(process.env.GITHUB_EVENT_NAME,pf))return hold('automatic_requires_today_v2');
   const gp=gatePlan({phase:process.env.OWNER_PHASE||'push',gate:process.env.OWNER_GATE,mode:pf.mode,now:Date.now()});
+  if(gp.act==='hold'&&pf.mode==='message'){const st0=await post('pushTestStatus',{});if(st0&&Array.isArray(st0.ledger)&&st0.ledger.some(x=>x.mid===cfg.id&&x.msha===cfg.sha256&&x.status!=='failed')){summary('검증 관문 실패 — 이미 보낸 원고 '+cfg.id+'라 다시 보내지 않음(경보 메일 없음, 결과는 산출물)');console.log('대표 비서톡: 검증 실패 · 이미 보낸 원고');return;}}   // 오후 재점검(머지·수동 실행)에서 이미 보낸 원고로 보류 메일이 가지 않게
   if(gp.act==='hold'){let f='';try{f=JSON.parse(fs.readFileSync(process.env.OWNER_GATE_JSON||'gate-out/gate.json','utf8')).rows.filter(x=>!x.ok).map(x=>x.id).join('/').slice(0,120);}catch(e){}return hold('gate_failed'+(f?':'+f:''));}
   if(gp.act==='skip'){summary(gp.why+' · 원고 '+(cfg&&cfg.id||''));console.log('대표 비서톡: '+gp.why);return;}
   if(gp.act==='wait'){console.log('대표 비서톡: '+gp.why+' ('+Math.round(gp.ms/60e3)+'분)');await new Promise(r=>setTimeout(r,Math.max(0,gp.ms)));}
