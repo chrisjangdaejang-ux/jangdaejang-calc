@@ -2604,6 +2604,8 @@
       }
     } catch (e) { /* 계산이 안 되면 아래 설명 */ }
     if (key === 'dep' && scId === 'wolse_conv') return WHY + '전세 보증금과 월세 보증금의 차이로 매달 이자와 월세를 같은 기준에서 비교해요';
+    /* 학군 이사는 지역을 대출 규칙이 아니라 학교 배정·시세로 써요 — 대출 비율 이유가 붙던 것(engine #286 남은 '학군 좋은 동네' 이유 문장) */
+    if (key === 'region' && scId === 'school_move') return WHY + '학교 배정(학구)과 학원가·집값이 시·군·구마다 달라서, 그 지역 기준으로 시세와 예산을 맞춰 봐요';
     if (WHY_TXT[key]) return WHY + WHY_TXT[key];
     if (scId === 'find_home') return WHY + '답에 맞춰 후보 단지를 좁혀 드려요';
     const q = arguments[4];
