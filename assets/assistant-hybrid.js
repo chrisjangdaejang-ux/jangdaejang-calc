@@ -807,6 +807,9 @@
     const inl = s => e(s).replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/(^|\s)#{1,6}\s+/g, '$1');
     const flush = () => { if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${x}</li>`).join('')}</${list.t}>`); list = null; } };
     lines.forEach(l => {
+      /* 참고 꼬리표(대표 12/13 08:34): '참고 · 일반 정보:'·'참고 · 언론 보도:' 줄은 꼬리표를 붙여 구분. 숫자가 섞인 참고 줄은 보여 주지 않음(숫자는 집예보 자료로만) */
+      const rf = /^[-•*]?\s*참고\s*[·・:]\s*(일반 정보|언론 보도)\s*[:：]?\s*(.+)$/.exec(l.trim().replace(/\*\*/g, ''));
+      if (rf) { flush(); if (!/\d/.test(rf[2])) out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span>${inl(rf[2])}</p>`); return; }
       const t = l.trim(), m1 = /^[-•*]\s+(.+)$/.exec(t), m2 = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
       if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [] }; } list.items.push(inl((m1 || m2)[1])); return; }
       flush();
@@ -839,7 +842,7 @@
       const first = paras.shift() || '', last = paras.length && /[?？]$/.test(paras[paras.length - 1]) && paras[paras.length - 1].length <= 80 ? paras.pop() : '';
       const asOf = dedupAsOf(hy.asOf, hy.t);
       const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
-      const rest = paras.map(x => md(x, e)).join('');
+      const rest0 = paras.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 빈 '더 보기' 숨김(대표 12/13)
       return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${tblH(hy.tbl, e)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
         + (hy.links && hy.links.length ? `<div class="ac">${hy.links.map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${e(href(l.href))}">${e(l.t)} ›</a>`).join('')}</div>` : '') + qk(hy.quick) + '</div>';
     }
@@ -855,6 +858,7 @@
     return '';
   }
   const CSS = '.hy .k{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;margin-bottom:6px;background:#EEEDFB;color:#3730A3}'
+    + '.hy-ref{margin:8px 0 0;font-size:14px;line-height:1.6;color:#444}.hy-ref .k{display:inline-block;margin:0 6px 2px 0;padding:1px 7px;border-radius:9px;background:#eef1f4;color:#4a5560;font-size:12px;font-weight:700;vertical-align:1px}'
     + '.hy.und ul{margin:4px 0 2px;padding-left:18px;font-size:14px;line-height:1.55}.hy-m{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:#4E5968;overflow-wrap:anywhere}.hy-m b{color:#191F28;margin-right:3px}'
     + '.hy-n{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.hy-n div{background:#F7F8FA;border-radius:10px;padding:8px 10px;min-width:0}.hy-n dt{font-size:12.5px;color:#4E5968}.hy-n dd{margin:2px 0 0;font-size:15.5px;font-weight:800;overflow-wrap:anywhere}.hy-n small{display:block;font-size:11.5px;font-weight:500;color:#6B7684;line-height:1.4;margin-top:2px}'
     + '.hy-ch{background:#FFF7E6;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.55;margin:6px 0}'

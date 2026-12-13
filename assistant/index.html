@@ -66,7 +66,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=63"></script>
-<script src="../assets/guide.js?v=112"></script>
+<script src="../assets/guide.js?v=113"></script>
 <script src="../assets/llm-gateway.js?v=18"></script>
 <script src="../assets/asst-stream.js?v=3"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -74,11 +74,11 @@
 <script src="../assets/asst-volume.js?v=1"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/asst-rule-tools.js?v=9"></script>
-<script src="../assets/asst-rank.js?v=6"></script>
+<script src="../assets/asst-rank.js?v=7"></script>
 <script src="../assets/asst-nonres.js?v=7"></script>
-<script src="../assets/assistant-tools.js?v=24"></script>
+<script src="../assets/assistant-tools.js?v=25"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=31"></script>
+<script src="../assets/assistant-hybrid.js?v=32"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=7"></script>
@@ -597,7 +597,7 @@ html body.gchat-on .jtab{display:flex!important}
     var short = m.short || m.head || '';
     if (!m.num && m.nums && m.nums[0] && m.nums[0].v != null && m.kind !== 'hot') m = Object.assign({}, m, { num: String(m.nums[0].v).slice(0, 14) });   // 숫자 없는 '한 줄' 말풍선 방지(대표 12/7 14:03)
     var inner = (m.head && m.head !== short ? '<h3 style="font-size:15px;margin:2px 0 4px">' + esc(m.head) + '</h3>' : '')
-      + (m.body ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')
+      + (m.body && !(m.tag === '자체 분석') ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')   // 자체 분석 본문은 겉(talk-summary)에 이미 — 더 보기 안에 같은 글 반복 안 함
       + (m.list && m.list.length ? '<ul class="tbl">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
       + (m.bars && m.bars.length > 1 ? barsHtml(m.bars) : '')
       + (m.nums && m.nums.length > 1 && !(m.bars && m.bars.length > 1) ? '<div class="mn">' + m.nums.map(function (n) { return '<div><small>' + esc(n.k) + '</small><b>' + esc(n.v) + '</b></div>'; }).join('') + '</div>' : '')
@@ -609,7 +609,7 @@ html body.gchat-on .jtab{display:flex!important}
     return ('<div class="gb bot am nb ' + k[0] + '"><div class="cr"><span class="ck">' + esc(k[1]) + (push ? '·알림' : '') + '</span><span class="ct">' + esc(short) + '</span></div>'
       + '<div class="cn">' + (m.num ? '<strong class="nv' + (String(m.num).length > 8 ? ' sm' : '') + '">' + esc(m.num) + '</strong>' : '') + (m.tag && m.tag !== '자체 분석' ? '<span class="tg">' + esc(m.tag) + '</span>' : '') + (m.rel ? '<span class="tg rel">' + esc(m.rel) + '</span>' : '') + (fewOf(m) ? '<span class="tg few">' + esc(fewOf(m)) + '</span>' : '') + '</div>'
       + (m.tag === '자체 분석' && m.body ? '<p class="talk-summary">' + esc(m.body) + '</p>' : '')
-      + (inner ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
+      + (inner && inner.replace(/<[^>]*>/g, '').replace(/\s|&nbsp;/g, '') ? '<details class="dm"><summary><span class="o">더 보기</span><span class="c">접기</span></summary>' + inner + '</details>' : '') + '</div>');
   }
   /* 첫인사: 사람처럼 짧게 — 이름은 이 기기에 저장된 호칭이 있을 때만(내 비서 호칭 jdj_asst_name, 없으면 카카오 계정 별명), 없으면 생략 */
   function myName() {

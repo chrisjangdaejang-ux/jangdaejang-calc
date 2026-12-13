@@ -100,14 +100,17 @@
     const cands = [];
     for (const u of units || []) {
       if (!u || (codes && !codes.has(u[0]))) continue;
+      if (opt.dong && String(u[1] || '').replace(/\d+가$|동$/, '') !== String(opt.dong).replace(/\d+가$|동$/, '')) continue;   // 동 하나만(대표 12/13 '청담동 고급빌라')
       const k = [u[0], u[1], u[8] || '', u[2]].join('|');
       const s = u[6] || [], c = M.counts(u[7]), n = s.length;
-      const cur = by.get(k) || { code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', cnt12: 0, bands: [] };
+      const cur = by.get(k) || { code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', cnt12: 0, bands: [], hh: 0 };
+      if (u[9] && typeof u[9] === 'object' && +u[9].hh > 0) cur.hh = +u[9].hh;
       cur.cnt12 += c.slice(-12).reduce((x, y) => x + y, 0); by.set(k, cur);
       let li = -1; for (let i = n - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }   // 실제 거래가 있었던 마지막 달
-      if (li < 0 || li < n - 3) { skip.stale++; continue; }
+      /* small(소규모 고급 단지 — 대표 12/13 08:36 '1~2개 동·30세대 이하 아파트 등기도'): 거래가 드물어 최근 12개월 안 1건이면 봄 */
+      if (li < 0 || li < n - (opt.small ? 12 : 3)) { skip.stale++; continue; }
       const n6 = c.slice(-6).reduce((x, y) => x + y, 0);
-      if (n6 < 2) { skip.few++; continue; }
+      if (opt.small ? c.slice(-12).reduce((x, y) => x + y, 0) < 1 : n6 < 2) { skip.few++; continue; }
       const hist = []; for (let i = Math.max(0, li - 12); i < li; i++) if ((c[i] || 0) > 0 && s[i] > 0) hist.push(s[i]);
       const hm = med(hist), ppy = s[li];
       if (hm > 0 && hist.length >= 3 && (ppy > hm * 1.6 || ppy < hm * 0.6)) { skip.odd++; continue; }
@@ -119,25 +122,30 @@
     /* 같은 단지 다른 평형과 견줘 3.3㎡당이 1.8배 넘게 튀면 제외 */
     for (const d of by.values()) if (d.bands.length >= 2) { d.bands = d.bands.filter(r => { const o = med(d.bands.filter(x => x !== r).map(x => x.ppy)); if (o > 0 && r.ppy > o * 1.8) { skip.odd++; return false; } return true; }); }
     let all = Array.from(by.values());
+    /* 소규모: 세대수 자료가 있으면 30세대 이하만, 없으면 최근 1년 거래 4건 이하(세대수 확인 중으로 표시) */
+    if (opt.small) all = all.filter(d => d.hh ? d.hh <= 30 : d.cnt12 <= 4);
     if (metric === 'vol') all = all.filter(d => d.cnt12 > 0).sort((a, b) => b.cnt12 - a.cnt12);
     else {
       all.forEach(d => { const bs = (metric === 'lo' ? d.bands.filter(b => b.area >= 40) : d.bands).filter(okB); d.best = bs.length ? bs.reduce((m, b) => !m ? b : metric === 'lo' ? (b.price < m.price ? b : m) : metric === 'pp' ? (b.ppy > m.ppy ? b : m) : (b.price > m.price ? b : m), null) : null; });
       all = all.filter(d => d.best);
       all.sort((a, b) => metric === 'lo' ? a.best.price - b.best.price : metric === 'pp' ? b.best.ppy - a.best.ppy : b.best.price - a.best.price);
     }
-    return { off, opt, total: all.length, rows: all.slice(off, off + N).map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12 }, d.best ? { band: d.best.band, area: d.best.area, price: d.best.price, ppy: d.best.ppy, at: d.best.at, n6: d.best.n6 } : {})), from, to, n: by.size, skip, metric };
+    return { off, opt, total: all.length, rows: all.slice(off, off + N).map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12, hh: d.hh || 0 }, d.best ? { band: d.best.band, area: d.best.area, price: d.best.price, ppy: d.best.ppy, at: d.best.at, n6: d.best.n6 } : {})), from, to, n: by.size, skip, metric };
   }
 
   /** 화면 카드({head, asOf, ex2, ex, stack}) — 줄마다 '이름·평형' 위, '값' 아래(휴대폰 좁은 화면에서 넘치지 않게 — 대표 12/12 09:55) */
   function card(R, reg, metric, gu) {
     const lab = { hi: '최근 거래가(총액) 높은 아파트', pp: '전용 3.3㎡당 가격 높은 아파트', lo: '최근 거래가(총액) 낮은 아파트(전용 40㎡ 이상)', vol: '최근 1년 거래가 많은 아파트' }[metric];
-    const where = reg.name;
+    const where = reg.name + (R && R.opt && R.opt.dong ? ' ' + R.opt.dong : '');
     if (!R || !R.rows.length) return { head: `${where} ${lab} — 자료 미확인`, asOf: `${ymKo(R && R.from)}~${ymKo(R && R.to)} 실거래`, ex: '이 기간 공개 실거래 자료에서 조건에 맞는 단지를 찾지 못했어요. 거래가 없다는 뜻은 아니에요.' };
     const rows = R.rows.slice(0, 5);
-    const o0 = R.off || 0, ex2 = rows.map((d, i) => [`${o0 + i + 1}. ${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt}` + (metric === 'vol' ? '' : ` · 전용 ${d.area}㎡`),
-      metric === 'vol' ? `최근 1년 ${d.cnt12}건` : metric === 'pp' ? `전용 3.3㎡당 ${won(d.ppy)} · 약 ${won(d.price)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)` : `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)`]);
+    const sm = !!(R.opt && R.opt.small);
+    const o0 = R.off || 0, ex2 = rows.map((d, i) => [`${o0 + i + 1}. ${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt}` + (metric === 'vol' ? '' : ` · 전용 ${d.area}㎡`) + (sm ? ` · 등기상 아파트(${d.hh ? d.hh + '세대' : '세대수 확인 중'})` : ''),
+      sm && metric !== 'vol' ? `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 1년 ${d.cnt12}건)` : metric === 'vol' ? `최근 1년 ${d.cnt12}건` : metric === 'pp' ? `전용 3.3㎡당 ${won(d.ppy)} · 약 ${won(d.price)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)` : `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)`]);
     const basis = { hi: '최근 거래 총액 순', pp: '전용면적 3.3㎡당 가격 순', lo: '최근 거래 총액 낮은 순', vol: '최근 1년 거래 건수 순' }[metric];
     const fl = [R.opt && R.opt.aMin ? `전용 ${Math.round((R.opt.aMin + R.opt.aMax) / 2)}㎡ 안팎(${R.opt.aMin}~${R.opt.aMax}㎡)` : '', R.opt && R.opt.pMax ? `${won(R.opt.pMax)} 이하` : '', R.opt && R.opt.pMin ? `${won(R.opt.pMin)} 이상` : ''].filter(Boolean).join('·');
+    if (sm) return { head: `${where} 소규모 아파트(1~2개 동·30세대 이하 추정) ${rows.length}곳`, stack: true, asOf: `${ymKo(R.from)}~${ymKo(R.to)} 무렵까지 최근 1년 계약 국토교통부 실거래(집예보 집계)`, ex2,
+      ex: '등기상 아파트지만 규모가 작아 고급빌라처럼 거래되는 단지예요. 세대수 자료가 있으면 30세대 이하만, 없으면 최근 1년 거래 4건 이하인 단지를 모았어요(세대수 확인 중). 호가가 아닌 실거래예요.' };
     return { head: `${where}${fl ? ' ' + fl : ''} ${lab} ${o0 ? `${o0 + 1}~${o0 + rows.length}위` : rows.length + '곳'}`, stack: true, asOf: metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
       ex2, ex: metric === 'vol' ? `${basis}. 단지 안 모든 평형 거래 건수를 합쳤어요. 거래가 많다고 값이 오른다는 뜻은 아니에요.`
         /* 대표 12/12 실제 화면 시험(대전 카드 '설명이 길어 읽기 어렵다') — 두 문장으로 */
