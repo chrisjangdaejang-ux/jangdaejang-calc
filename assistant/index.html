@@ -309,6 +309,7 @@ body .top{background-color:#FFFFFF;color:#191F28}
 #chat .arow .gb.bot.mr summary{min-height:36px;font-size:13.5px;color:var(--a-chip-tx)}
 .arow.flash .gb{animation:gflash 2.4s ease-out}
 .talk-summary{margin:3px 0 27px;font-size:14px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}
+.gb.om .omdj{white-space:normal;margin:10px 0 12px;padding:10px 12px;border-radius:12px;background:var(--a-bg2,#f3f5f8);font-size:14px;line-height:1.55}.gb.om .omdj ul{margin:6px 0 4px;padding-left:18px}.gb.om .omdj li{margin:2px 0;overflow-wrap:anywhere}.gb.om .omdj small{display:block;color:#6b7480;font-size:12px}
 .nb .imp{margin:6px 0 2px;font-size:13.5px;line-height:1.55;color:var(--a-tx);overflow-wrap:anywhere}.nb .imp b{font-weight:700;margin-right:2px}
 .mr .morebody{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:2px 0 10px}#chat .arow .gb.bot.mr:has(details[open]){padding:2px 8px}#chat .mr .morebody .gb.bot.nb{border-radius:14px}
 #chat .arow .gb.bot.mr{width:auto}#chat .arow .gb.bot.mr:has(details[open]){width:100%}
@@ -639,7 +640,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.gone || (m.hello && /따로 챙길 새 소식이 없어요/.test(m.t || ''))) return '';
     var cont = contOf(i, L);
     /* 대표 전용 첫 아침 톡(engine #132 원고 — 글자 그대로, [더 보기] 없이 전체) + 선택 단추(누를 때만 질문) */
-    if (m.om) return row('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' + (OMX ? OMX.html(m.t) : esc(m.t)) + '</div>' + (m.choices && m.choices.length ? '<div class="qs2" role="group" aria-label="골라서 물어보기">' + m.choices.map(function (c, k) { return '<button type="button" data-omq="' + k + '" data-id="' + esc(m.id) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : ''), false);
+    if (m.om) return row('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' + omBody(m) + '</div>' + (m.choices && m.choices.length ? '<div class="qs2" role="group" aria-label="골라서 물어보기">' + m.choices.map(function (c, k) { return '<button type="button" data-omq="' + k + '" data-id="' + esc(m.id) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : ''), false);
     if (m.am) return nbHtml(m.am, m.push, cont);
     if (m.qrow) return row('<div class="gb bot ask2">' + esc(m.qt || ASKQ) + '</div><div class="qs2" role="group" aria-label="이어서 물어보기">' + m.qrow.map(function (q) { return ACARD ? ACARD.fixAsk(q, null) : q; }).map(function (q) { return '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>', cont);
     if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
@@ -926,6 +927,15 @@ html body.gchat-on .jtab{display:flex!important}
   /* ---------- 대표 전용 첫 아침 톡(assistant/owner-msg.json — engine #132 ChatGPT 최종 원고, 대표 12/8 10:45) ----------
      미리 보기 기기 + 오늘이 기간 안 + 아직 안 보임 → 오늘 대화만 기기 안 백업(키 하나) 후 지우고, 원고를 오늘 첫 말풍선으로. 오늘 이미 받은 아침 소식은 원고 아래 '소식 n개 더 보기'(접힘)로만 */
   var OMX = window.JDJ_OWNERMSG || null, OMID = '';
+  /* 대표 원고 + 내 단지 블록(오늘 원고일 때만, 인사 문단 바로 다음) — 블록은 이 기기에서 계산한 값(MYDJ) */
+  var MYDJ = null;
+  function omBody(m) {
+    var H = function (t) { return OMX ? OMX.html(t) : esc(t); }, t = String(m.t || '');
+    if (!MYDJ || !MYDJ.list || !MYDJ.list.length || !m.at || dk(m.at) !== TODAY) return H(t);
+    var i = t.indexOf('\n\n'), first = i > 0 ? t.slice(0, i) : t, rest = i > 0 ? t.slice(i + 2) : '';
+    var blk = '<div class="omdj"><b>내 단지 이번 주</b><ul>' + MYDJ.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><small>' + esc(MYDJ.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
+    return H(first) + blk + (rest ? H(rest) : '');
+  }
   function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
   function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }
   /** 아침 소식(말풍선 재료·열쇠)을 원고 아래 접힌 한 줄에 더함 — 원고 사이에 끼우지 않음 */
@@ -1698,6 +1708,12 @@ html body.gchat-on .jtab{display:flex!important}
     var wl = watchOn(prefs), hm = on ? homes() : [], have = {}, codes = [];
     (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
     var add = function (g) { g = String(g || ''); if (have[g] && codes.indexOf(g) < 0 && codes.length < 8) codes.push(g); };
+    /* 내 단지 블록 대상(대표 12/13 14:17 '잠실엘스 다시 보기 칩이 있는데 블록에 없음'): 내 집 → 관심 등록 → 최근 대화에서 본 단지(칩과 같은 기기 안 대화 줄) → 기억한 단지. 자료를 먼저 받게 맨 앞에 */
+    var MYL = [], myk = {}, myAdd = function (d, own) { if (!d || !d.code || !d.apt) return; var k = d.code + '|' + d.apt; if (myk[k]) return; myk[k] = 1; MYL.push(Object.assign({}, d, own ? { own: 1 } : {})); };
+    hm.forEach(function (d) { myAdd(d, 1); }); (on ? watchAll() : wl).forEach(function (d) { myAdd(d); });
+    try { if (window.JDJ_ACTX && CHAT) window.JDJ_ACTX.interest(CHAT.log()).danji.forEach(function (d) { myAdd(d); }); } catch (eI) {}
+    (sum.danji || []).forEach(function (d) { myAdd(d); });
+    MYL = MYL.slice(0, 5); MYL.forEach(function (d) { add(d.code); });
     prefs.areas.forEach(function (a) { add(a.g); });
     plans.forEach(function (p) { add(p.g); });
     hm.forEach(function (d) { add(d.code); }); wl.forEach(function (d) { add(d.code); });
@@ -1713,9 +1729,11 @@ html body.gchat-on .jtab{display:flex!important}
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
       /* 내 단지 블록(대표 12/13 08:45 1차): 내 집·관심 단지의 이번 주 매매·전월세를 이 기기에서만 계산(서버로 보내지 않음), 기록도 기기 안(키 하나·7일) */
       if (A.myWeek) { try { var MWK = 'jdj_mydj_wk', mh = {}; try { mh = JSON.parse(LSO.getItem(MWK) || '{}') || {}; } catch (e0) { mh = {}; }
-        var mw = A.myWeek(hm.map(function (d) { return Object.assign({ own: 1 }, d); }).concat(on ? watchAll() : wl), briefs, mh, TODAY);
+        var mw = A.myWeek(MYL, briefs, mh, TODAY);
         try { LSO.setItem(MWK, JSON.stringify(mw.hist)); } catch (e1) {}
-        if (mw.card) MSGS.unshift(mw.card); } catch (e2) {} }
+        /* 대표 원고가 있는 날: 블록을 원고 맨 위(인사 바로 다음)에 그려 넣음(원고 글자·omApply 는 그대로 — 그릴 때만), 접힌 소식 줄로 보내지 않음 */
+        MYDJ = mw.card || null;
+        if (mw.card && !omRow()) MSGS.unshift(mw.card); else if (omRow() && CHAT) CHAT.repaint(true); } catch (e2) {} }
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
       var oh = CHAT.find ? CHAT.find('hello@' + TODAY) : null; if (oh && /따로 챙길 새 소식이 없어요/.test(oh.t || '')) { oh.id = 'hello-old@' + TODAY; oh.gone = 1; }

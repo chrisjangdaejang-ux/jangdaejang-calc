@@ -26,5 +26,35 @@ const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html
 const blk = page.slice(page.indexOf('/* 내 단지 블록(대표 12/13'), page.indexOf('/* 내 단지 블록(대표 12/13') + 900);
 check('화면: 내 단지 블록 연결·기기 안 키 하나·서버 요청 없음', /A\.myWeek\(/.test(blk) && /jdj_mydj_wk/.test(blk) && !/fetch\(|sendBeacon|XMLHttpRequest/.test(blk), blk.slice(0, 200));
 check('화면: 꼬리표 내 단지 · 줄은 접지 않음', /mydj: \['k-my', '내 단지'\]/.test(page) && /m\.kind === 'mydj' && m\.list && m\.list\.length \? '<ul class="tbl mydj">/.test(page));
+check('대상: 내 집·관심 등록·최근 대화에서 본 단지(칩과 같은 출처)·기억한 단지, 자료를 먼저 받음', /JDJ_ACTX\.interest\(CHAT\.log\(\)\)\.danji\.forEach\(function \(d\) \{ myAdd\(d\); \}\)/.test(page) && /MYL\.forEach\(function \(d\) \{ add\(d\.code\); \}\)/.test(page) && page.indexOf('MYL.forEach(function (d) { add(d.code); })') < page.indexOf('prefs.areas.forEach(function (a) { add(a.g); })'));
+check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴 때만 — 원고 글자·omApply 그대로)', /function omBody\(m\)/.test(page) && /return H\(first\) \+ blk \+ \(rest \? H\(rest\) : ''\);/.test(page) && /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' \+ omBody\(m\)/.test(page));
+/* 화면(412px·미리 보기·구독 없음·원고 있는 날): 원고 안에 블록이 보이고, 관심 단지 이름이 서버로 가지 않음 */
+(async () => {
+  let pw = null; try { pw = require('playwright'); } catch (e) {}
+  if (pw) {
+    const http = require('http'), OM = require('../assets/owner-msg.js'), ROOT = path.join(__dirname, '..'), MT = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), d8 = today.replace(/-/g, '');
+    const text = `좋은 아침이에요! ${+today.slice(5, 7)}월 ${+today.slice(8)}일이에요. 오늘 살펴볼 부동산 소식을 정리했어요.\n\n**시장 소식**\n가 소식이에요. 이번 주 서울 아파트 거래 흐름과 전세 계약 소식을 함께 정리했어요. 계약 사례이지 매물은 아니에요.\n\n출처: 집예보 국토교통부 실거래.`;
+    const om = { v: 2, id: 'owner-' + d8 + '-v1', date: today, from: today, to: today, send: true, text, choices: [], src: 'engine#132 comment 1' }; om.sha256 = await OM.sha(text);
+    const Sb = (g, trades) => ({ g, date: today, name: g, win: { t: { from: today, to: today, st: 'ok' } }, trades, rents: [], ntr: trades.length });
+    const J = { 'index.json': { areas: [{ g: '11710', n: '송파구', sd: 's00' }, { g: '11680', n: '강남구', sd: 's00' }], months: ['202611'], updated: today }, 'qa.json': { mode: 'normal', date: today }, 'market.json': { status: 'ok' },
+      '11710.json': Sb('11710', [{ a: '가단지', b: '84', d: '잠실동', dt: d8.slice(0, 6) + '01', p: 285000, f: 18 }]), '11680.json': Sb('11680', []) };
+    const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MT[path.extname(f)] || 'application/octet-stream' }); r.end(b); }); });
+    await new Promise(r => srv.listen(0, r));
+    const br = await pw.chromium.launch(), ctx = await br.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+    await ctx.addInitScript(() => { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_watch', JSON.stringify([{ sd: 's00', code: '11710', dong: '잠실동', apt: '가단지', band: '84' }, { sd: 's00', code: '11680', dong: '청담동', apt: '나단지', band: '84' }])); });
+    const posts = [], H = { 'access-control-allow-origin': '*' };
+    await ctx.route(/script\.google\.com|workers\.dev/, r => { const b = r.request().postData() || ''; posts.push(b); return r.fulfill({ status: 200, contentType: 'application/json', headers: H, body: /ownerToday/.test(b) ? JSON.stringify({ ok: true, fresh: true, mid: om.id, msha: om.sha256, day: today }) : '{"ok":true}' }); });
+    await ctx.route(/owner-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: H, body: JSON.stringify(om) }));
+    await ctx.route(/jangdaejang-data\//, r => { const u = r.request().url().split('?')[0], k = Object.keys(J).find(k => u.endsWith('/' + k)); return k ? r.fulfill({ status: 200, contentType: 'application/json', headers: H, body: JSON.stringify(J[k]) }) : r.fulfill({ status: 404, body: '' }); });
+    await ctx.route(/googletagmanager|jsdelivr/, r => r.fulfill({ status: 204, body: '' }));
+    const pg = await ctx.newPage(); await pg.goto(`http://127.0.0.1:${srv.address().port}/assistant/`, { waitUntil: 'load' });
+    const ok = await pg.waitForSelector('#chat .gb.bot.om .omdj', { timeout: 30000 }).then(() => true).catch(() => false);
+    const v = await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); const b = e && e.querySelector('.omdj'); return { t: b ? b.innerText : '', order: e ? e.innerText.indexOf('좋은 아침') < e.innerText.indexOf('내 단지 이번 주') && e.innerText.indexOf('내 단지 이번 주') < e.innerText.indexOf('시장 소식') : false, folded: !!document.querySelector('#chat .mr .mydj, #chat details .omdj') }; });
+    await br.close(); srv.close();
+    check('화면: 원고 인사 다음·소식 앞에 내 단지 블록(접히지 않음)', ok && v.order && !v.folded && /가단지 84 · 매매 1건/.test(v.t) && /나단지 84 · 이번 주 새 거래 없음/.test(v.t), v);
+    check('화면: 관심 단지 이름을 서버로 보내지 않음', !posts.some(b => /가단지|나단지/.test(b)), posts.length);
+  } else console.log('(playwright 없음 — 화면 검사 건너뜀)');
 console.log(`asst-mydj(내 단지 블록): ${ok} 통과 · ${bad} 실패`);
 if (bad) process.exitCode = 1;
+})();
