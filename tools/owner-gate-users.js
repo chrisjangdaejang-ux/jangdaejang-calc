@@ -9,6 +9,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const O = require('./owner-gate-oracle.js');
+const { publicSnapshot } = require('./owner-gate-public-snapshot.js');
 
 const TYPES = ['소유자', '전세입자', '월세입자', '무주택자', '자영업자', '중개사'];
 const KINDS = ['아파트', '빌라', '오피스텔'];
@@ -154,7 +155,8 @@ async function usersCheck(c, site, outDir, o) {
   o = o || {};
   const today = c.date, N = o.n || 50, DATA = (o.data || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/') + 'data/brief/';
   let pw; try { pw = require('playwright'); } catch (e) { return [{ id: '⑥ 가상 사용자', ok: false, why: 'playwright 없음' }]; }
-  const get = async u => { for (let k = 0; k < 2; k++) { try { const r = await (o.fetch || fetch)(u, { signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); } catch (e) {} } return null; };
+  let dataBlocked = false;
+  const get = async u => { for (let k = 0; k < 2 && !dataBlocked; k++) { try { const r = await (o.fetch || fetch)(u, { signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); if (r.status === 403 || r.status === 429) dataBlocked = true; if (r.status >= 400 && r.status < 500) break; } catch (e) {} } return null; };
   /* 로컬 공개 자료 폴더(--data-dir=jangdaejang-data gh-pages 복제본): 사이트가 받는 자료를 그 폴더에서 그대로 내줌(운영 주소가 막힌 환경 시험용) */
   if (o.dataDir) {
     const dir = path.resolve(o.dataDir), rj = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
@@ -167,11 +169,15 @@ async function usersCheck(c, site, outDir, o) {
       await ctx.route(/googletagmanager|jsdelivr|fonts\.g/, r => r.fulfill({ status: 204, body: '' })); };
   }
   const ix = o.ix || await get(DATA + 'index.json'); if (!ix) return [{ id: '⑥ 가상 사용자', ok: false, why: '공개 자료 index 를 받지 못함' }];
-  const briefs = o.briefs || {}, raw = {};
+  const briefs = o.briefs || {};
   if (!o.briefs) {
     const gs = (ix.areas || []).map(a => String(a.g)).filter(g => /^\d{5}$/.test(g)), q = gs.slice();
-    await Promise.all(Array.from({ length: 8 }, async () => { while (q.length) { const g = q.shift(), S = await get(DATA + g + '.json'); if (S && S.g === g) { briefs[g] = S; raw[g] = JSON.stringify(S); } } }));
+    await Promise.all(Array.from({ length: 4 }, async () => { while (q.length && !dataBlocked) { const g = q.shift(), S = await get(DATA + g + '.json'); if (S && S.g === g) briefs[g] = S; } }));
+    if (dataBlocked || gs.some(g => !briefs[g])) return [{ id: '⑥ 가상 사용자 자료 준비(미검증)', ok: false, why: '공개 자료 확보 ' + Object.keys(briefs).length + '/' + gs.length + (dataBlocked ? ' · 접속 제한, 추가 요청 중단' : ' · 일부 자료 미확보') }];
   }
+  // #196: ordinary live UI probes are separate. Do not repeat the same public
+  // static network requests for every independent synthetic browser context.
+  const snapshot = !o.dataDir && !o.route ? publicSnapshot(site, ix, briefs) : null;
   const users = makeUsers(ix, briefs, today, N);
   const issues = []; Object.keys(briefs).forEach(g => O.dataIssues(briefs[g]).forEach(x => issues.push(x)));
   const exps = {}; users.forEach(u => { exps[u.id] = expectedFor(u, briefs, today); });
@@ -198,6 +204,8 @@ async function usersCheck(c, site, outDir, o) {
         Object.keys(sp.raw || {}).forEach(k => L.setItem(k, sp.raw[k]));
       } catch (e) {}
     }, { spec: u.spec });
+    // Registered first: later synthetic owner/API and per-user failure routes take precedence.
+    if (snapshot) await ctx.route(url => snapshot.match(url.href), snapshot.handle);
     const posts = [];
     await ctx.route(/script\.google\.com|workers\.dev/, r => { const b = r.request().postData() || ''; if (r.request().method() === 'POST') posts.push(b);
       if (/"action":"ownerToday"/.test(b)) return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, fresh: true, mid: c.id, msha: c.sha256, day: c.date }) });
@@ -267,10 +275,10 @@ async function usersCheck(c, site, outDir, o) {
   const byN = {}; rows.forEach(r => { const k = r.expected ? r.expected.length : 0; byN[k] = (byN[k] || 0) + 1; });
   const lineN = rows.reduce((s, r) => s + (r.lines ? r.lines.length : 0), 0), lineOk = rows.reduce((s, r) => s + (r.lines ? r.lines.filter(l => l.verdict === '일치').length : 0), 0);
   const feat = { sd: Array.from(new Set(rows.flatMap(r => r.sd))).length, cls: Array.from(new Set(rows.flatMap(r => r.cls))).sort(), types: Array.from(new Set(rows.map(r => r.type))).length };
-  fs.writeFileSync(path.join(outDir, 'users.json'), JSON.stringify({ today, n: rows.length, pass: rows.length - bad.length, fail: bad.length, groups: { valid: grp('valid'), edge: grp('edge') }, lines: { total: lineN, match: lineOk }, timeMs: { manuscript: tM, block: tB }, byCount: byN, coverage: feat, dataIssues: issues.slice(0, 20), rows }, null, 1));
+  fs.writeFileSync(path.join(outDir, 'users.json'), JSON.stringify({ today, publicSnapshot: snapshot && snapshot.stats, n: rows.length, pass: rows.length - bad.length, fail: bad.length, groups: { valid: grp('valid'), edge: grp('edge') }, lines: { total: lineN, match: lineOk }, timeMs: { manuscript: tM, block: tB }, byCount: byN, coverage: feat, dataIssues: issues.slice(0, 20), rows }, null, 1));
   const sec = x => x == null ? '-' : (x / 1000).toFixed(1) + '초';
-  return [{ id: `⑥ 가상 사용자 ${rows.length}명(412px · 독립 계산)`, ok: rows.length >= N && !bad.length && lineOk === lineN,
-    why: `통과 ${rows.length - bad.length}/${rows.length}(단지 저장 ${grp('valid').pass}/${grp('valid').n} · 빈·오류 ${grp('edge').pass}/${grp('edge').n}) · 줄 ${lineOk}/${lineN} 일치 · 표시 p50 ${sec(tM.p50)} p95 ${sec(tM.p95)} 최대 ${sec(tM.max)}(블록 p95 ${sec(tB.p95)}) · 단지 수 ${Object.keys(byN).sort().map(k => k + '곳 ' + byN[k] + '명').join(', ')} · 시·도 ${feat.sd}곳` + (bad.length ? ' · 실패: ' + bad.slice(0, 4).map(r => r.id + ' ' + r.fails[0]).join(' / ') : ''),
+  return [{ id: `⑥ 가상 사용자 ${rows.length}명(412px · 독립 계산)`, ok: rows.length >= N && !bad.length && lineOk === lineN && !(snapshot && snapshot.stats.fatal),
+    why: `통과 ${rows.length - bad.length}/${rows.length}(단지 저장 ${grp('valid').pass}/${grp('valid').n} · 빈·오류 ${grp('edge').pass}/${grp('edge').n}) · 줄 ${lineOk}/${lineN} 일치 · 표시 p50 ${sec(tM.p50)} p95 ${sec(tM.p95)} 최대 ${sec(tM.max)}(블록 p95 ${sec(tB.p95)}) · 단지 수 ${Object.keys(byN).sort().map(k => k + '곳 ' + byN[k] + '명').join(', ')} · 시·도 ${feat.sd}곳` + (bad.length ? ' · 실패: ' + bad.slice(0, 4).map(r => r.id + ' ' + r.fails[0]).join(' / ') : '') + (snapshot ? ' · 공개 요청 ' + snapshot.stats.upstream + '회/재사용 ' + (snapshot.stats.hits + snapshot.stats.seeded) + '회' + (snapshot.stats.fatal ? ' · 환경 미검증: ' + snapshot.stats.firstFailure : '') : ''),
     shot: 'shots/users-*.png · users.json' }];
 }
 module.exports = { usersCheck, makeUsers, expectedFor, pool, TYPES, KINDS, EDGES, BAD, COUNTS };
