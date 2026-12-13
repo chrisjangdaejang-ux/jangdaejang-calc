@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v135 변경 요약 한 줄(대표 12/13 08:41~08:49 P0 — 브라우저 탭(알림 구독 없음)으로 열어 대표 원고를 가져간 횟수 0번): ownerToday(인증 없음 — 오늘 접수 원고 id·해시만, 원고는 사이트 공개 파일) · pushTestShown pv:1(미리 보기 화면 표시 기록, 오늘 원고 id·해시 일치 시 처음 한 번). 알림은 보조 수단. 비용 변화 없음. 되돌리기: v134.
  * v134 변경 요약 한 줄(새 질문 시험 48982337722 — 도구 왕복 3~4번이 대부분·p95 20초): 지시문 규칙 36 — 필요한 도구는 첫 차례에 한꺼번에(병렬), 같은 도구·인자 반복 금지, 계산은 calc_card 한 번에 식으로. 비용·개인정보 변화 없음. 되돌리기: v133.
  * v133 변경 요약 한 줄(대표 7문 48979388016 6/7 — 7번 전세끼리 비교할 도구가 없어 되물음): 지시문 규칙 35 — 전세 비교는 nonres_rank kind jeonse(화면 rent/{구}·rent/v·rent/o 전세 중간값)로. 비용·개인정보 변화 없음. 되돌리기: v132.
  * v132 변경 요약 한 줄(코디네이터 12/12 정정 — 전세 9억으로 매매 예를 드는 것은 기준 섞임 · 7문 48976969126 5번 '그중'을 앞앞 턴 대구로): 지시문 규칙 35 — 비슷한 가격은 같은 가격 종류끼리(전세↔전세·매매↔매매, 둘 다면 각각), '그중'은 바로 앞 질문 대상만. 비용·개인정보 변화 없음. 되돌리기: v131.
@@ -14343,6 +14344,7 @@ function pushDispatch(b) {
       if (b.action === 'pushOpen') return pushOpen(b);
       if (b.action === 'pushDone') return pushTok(b) ? pushDone(b) : { ok: false, err: 'auth' };
       if (b.action === 'pushTestPeek') return pushTestPeek(b);   // 인증 없음: 기기 번호만 받고 '방금 이 기기로 시험을 보냈나' 참/거짓만(주소·기록 내용은 안 줌)
+      if (b.action === 'ownerToday') return ownerToday();   // v135 인증 없음: 오늘 접수된 대표 원고의 id·해시만(원고 자체가 사이트에 공개된 파일) — 알림 구독 없는 미리 보기 화면(브라우저 탭)도 원고 표시
       if (b.action === 'pushTestShown') return pushTestShown(b);  // v97 인증 없음: 시험 기기 번호 + 보낸 원고 id·해시가 기록과 같을 때만 '표시함' 한 번
       if (b.action === 'pushTestClaim' || b.action === 'pushTestDone') return pushTok(b) ? (b.action === 'pushTestClaim' ? pushTestClaim(b) : pushTestDone(b)) : { ok: false, err: 'auth' };
       if (b.action === 'pushTestNote' || b.action === 'pushTestStatus') return pushTok(b) ? (b.action === 'pushTestNote' ? pushTestNote(b) : pushTestStatus()) : { ok: false, err: 'auth' };
@@ -14475,8 +14477,21 @@ function ownerShownPlan(b, cfg, ledger, now) {
   const x = ledger.filter(e => e && e.mid === b.mid && e.msha === b.msha && (e.status === 'accepted' || e.status === 'claimed') && !e.shown && Number.isFinite(e.at) && now >= e.at && now - e.at < 2 * 864e5).pop();
   return x || null;
 }
+/* v135 대표 12/13 08:49 '알림은 보조 수단 — 표시의 필수 조건이 되면 안 됨': 브라우저 탭(구독 없음)에서도 오늘 원고를 받게 오늘 접수 건의 id·해시만 돌려줌(기기 번호 불필요, 기록은 바꾸지 않음) */
+function ownerTodayPlan(ledger, now) {
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  const x = (Array.isArray(ledger) ? ledger : []).filter(e => e && Number.isFinite(e.at) && now >= e.at && (e.status === 'claimed' || e.status === 'accepted') && e.day === day && OWNER_MID.test(String(e.mid || '')) && String(e.mid).slice(6, 14) === day.replace(/-/g, '') && /^[a-f0-9]{64}$/.test(String(e.msha || ''))).sort((a, b) => b.at - a.at)[0];
+  return x ? { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day } : { ok: true, fresh: false };
+}
+function ownerToday() { const P = PropertiesService.getScriptProperties(); if (P.getProperty('PUSH_TEST_ENABLED') !== '1') return { ok: true, fresh: false }; return ownerTodayPlan(ownerTestLedger(P), Date.now()); }
+/* v135 미리 보기 화면(구독 없음)의 표시 기록: 기기 번호 대신 pv:1 + 오늘 접수 원고 id·해시가 기록과 같을 때만, 처음 한 번(shownBy pv) */
+function ownerShownPvPlan(b, ledger, now) {
+  if (!b || b.pv !== 1 || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || !Array.isArray(ledger)) return null;
+  return ledger.filter(e => e && e.mid === b.mid && e.msha === b.msha && (e.status === 'accepted' || e.status === 'claimed') && !e.shown && Number.isFinite(e.at) && now >= e.at && now - e.at < 864e5).pop() || null;
+}
 function pushTestShown(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P);
+  if (b && b.pv === 1 && P.getProperty('PUSH_TEST_ENABLED') === '1') { const y = ownerShownPvPlan(b, ledger, now); if (!y) return { ok: true, saved: false }; y.shown = now; y.shownSha = String(b.msha); y.shownBy = 'pv'; P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger)); ownerSendNote(P, { mid: y.mid, result: 'shown:pv' }); return { ok: true, saved: true }; }
   const x = ownerShownPlan(b, { enabled: P.getProperty('PUSH_TEST_ENABLED'), id: P.getProperty('PUSH_TEST_DEVICE_ID') }, ledger, now);
   if (!x) return { ok: true, saved: false };
   x.shown = now; x.shownSha = String(b.msha); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger));
@@ -14948,7 +14963,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v134';
+const SERVER_VERSION = 'v135';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
