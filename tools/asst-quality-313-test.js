@@ -79,6 +79,15 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     check('초안: 주거용 오피스텔 주택 수(2020.8.12 이후) · 확인 중 표시 · 지방세법 시행령 출처', a && a.id === 'offi_count' && /2020년 8월 12일/.test(a.head) && /확인 중/.test(a.ex) && a.src.indexOf('acq_offi') >= 0, a && a.id);
     check('초안: 만기 통지(세입자 2개월 전·집주인 6~2개월)·임차권등기명령 · 확인 중 표시', b && b.id === 'lease_end' && c && c.id === 'lease_end' && /임차권등기명령/.test(JSON.stringify(b.nums)) && /확인 중/.test(b.ex), [b && b.id, c && c.id]);
     check('초안: 중도 퇴거 질문은 만기 안내로 가지 않음', !(GC3.infoAnswer('전세 만기 전에 이사 나가려면 어떻게 해요?', { tool: true }) || {}).id || GC3.infoAnswer('전세 만기 전에 이사 나가려면 어떻게 해요?', { tool: true }).id !== 'lease_end'); }
+  /* 3회차 49039834238 자료 없음 상위 초안(확인 중) */
+  { const GC4 = require('../assets/guide-core.js'), q = t => GC4.infoAnswer(t, { tool: true }) || {};
+    const a = q('도시지역분 0.14%는 재산세 과세표준에 곱하는 건가요, 본세에 곱하는 건가요?');
+    check('초안: 도시지역분 = 과세표준 × 0.14%(조례 0.23% 이내) · 지방세법 제112조 · 확인 중', a.id === 'prop_city' && /과세표준/.test(a.head) && /0\.23%/.test(JSON.stringify(a.nums)) && a.src.indexOf('lt112') >= 0 && /확인 중/.test(a.ex), a.id);
+    const b = q('상가 매입가 10억, 월세 500이면 임대수익 기준으로 대출 한도는 얼마나 잡아요?'), b2 = q('RTI가 뭐예요?');
+    check('초안: 임대업 RTI(주택 1.25·비주택 1.5배) · 확인 중', b.id === 'rti' && b2.id === 'rti' && /1\.5배/.test(JSON.stringify(b.nums)) && /확인 중/.test(b.ex), [b.id, b2.id]);
+    const c = q('5억 일반 토지 소유권이전등기 비용은 항목별로 얼마예요?');
+    check('초안: 토지 등기 비용 항목(세금·채권·수수료·보수) · 확인 중', c.id === 'land_reg' && /국민주택채권/.test(JSON.stringify(c.nums)) && /확인 중/.test(c.ex), c.id);
+    check('초안 기존 질문 흔들림 없음: 아파트 취득세·전세 만기', q('주거용으로 임대한 오피스텔이 취득세 주택 수에 포함되나요?').id === 'offi_count'); }
   console.log(`asst-quality-313(AI 비서 집중 개선 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
