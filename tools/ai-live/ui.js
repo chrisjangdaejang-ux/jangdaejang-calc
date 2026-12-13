@@ -13,7 +13,7 @@ const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().sl
 async function runUi(o, ctx0) {
   const { browser, port, out, meta, items, TOKEN, KEY, budget } = ctx0;
   const shots = path.join(out, 'shots'); fs.mkdirSync(shots, { recursive: true });
-  const rows = []; let won = 0, judgeWon = 0;
+  const rows = []; let won = 0, judgeWon = 0, FIRST = '';
   const P = { name: '대표 휴대폰 순서', facts: '일반 사용자. 지역·건물·세금·대출을 섞어 묻는다.' };
   for (const it of items) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
@@ -25,6 +25,16 @@ async function runUi(o, ctx0) {
     await pg.goto(`http://127.0.0.1:${port}/assistant/`, { waitUntil: 'load', timeout: 60000 });
     await pg.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 });
     await pg.waitForTimeout(2500);
+    /* 첫 화면 사진(대표 12/13 08:41 '구독 없는 브라우저 탭에서 오늘 비서톡이 펼쳐 보이는지') — 첫 항목만: 오늘 원고(.gb.bot.om)를 기다려 그 위치로 옮겨 찍음. 표시 확인(ACK)은 jdj_ai_runner 라 남기지 않음 */
+    if (it === items[0]) {
+      const om = await pg.waitForSelector('#chat .gb.bot.om', { timeout: 20000 }).then(() => true).catch(() => false);
+      await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); if (e) e.scrollIntoView({ block: 'start' }); }).catch(() => null);
+      await pg.waitForTimeout(500);
+      try { await pg.screenshot({ path: path.join(shots, 'first-screen-om.png') }); } catch (e) {}
+      const omTxt = await pg.evaluate(() => { const e = document.querySelector('#chat .gb.bot.om'); return e ? e.innerText.slice(0, 120) : ''; }).catch(() => '');
+      FIRST = om ? '첫 화면 오늘 원고 표시: ' + omTxt.replace(/\s+/g, ' ') : '첫 화면 오늘 원고 안 보임(20초)';
+      fs.writeFileSync(path.join(out, 'first-screen.json'), JSON.stringify({ ok: om, text: omTxt, shot: 'shots/first-screen-om.png' }));
+    }
     const hist = [];
     for (let k = 0; k < (it.turns || []).length; k++) {
       const q = it.turns[k].t, n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length), l0 = llm.length, t0 = Date.now();
@@ -78,7 +88,7 @@ async function runUi(o, ctx0) {
     '## 결과표', '', '| 질문 | 실제 답 첫 줄 | AI | 판정 | 이유 |', '|---|---|---|---|---|',
     ...rows.map(r => `| ${esc(r.q)} | ${esc(r.first)} | ${r.live ? 'AI' : r.card ? '자료 카드' : '규칙'} | ${r.ok ? '합격' : '불합격'} | ${esc(r.fails.join(' · ') + (r.judge && r.judge.why ? ' — ' + r.judge.why : ''))} |`)].join('\n');
   fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ meta, sum, rows }, null, 1));
-  fs.writeFileSync(path.join(out, 'summary.md'), md);
+  fs.writeFileSync(path.join(out, 'summary.md'), (FIRST ? '- ' + FIRST + '\n\n' : '') + md);
   if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); } catch (e) {}
   console.log(`실제 화면 시험: 턴 ${n} · 합격 ${ok}(${sum.rate}%) · 실제 AI ${live}`);
 }
