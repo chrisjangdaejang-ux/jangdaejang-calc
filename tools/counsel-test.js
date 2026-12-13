@@ -456,9 +456,11 @@ check('전문가 찾기: 분야로 거르기(세금 = 세무사만)', E.post({ a
 check('전문가 찾기: 직군으로 거르기', E.post({ action: 'csProList', kind: 'sales' }).items.length === 5);
 E.props.CS_PRO_RANK = JSON.stringify({ r: 0, p: 0, a: 0, f: 1 });
 const t1 = E.post({ action: 'csProList', kind: 'sales' }).items.map(x => x.id).join();
-E.now += 86400000;
-const t2 = E.post({ action: 'csProList', kind: 'sales' }).items.map(x => x.id).join();
-E.now -= 86400000;
+/* 다음 날 순서가 우연히 같을 수 있어(5곳 순서 120가지) — 이후 7일 중 하루라도 바뀌면 순환(12/13 배포 시험 흔들림) */
+let t2 = t1;
+const base0 = E.now;
+for (let d = 1; d <= 7 && t2 === t1; d++) { E.now = base0 + d * 86400000; t2 = E.post({ action: 'csProList', kind: 'sales' }).items.map(x => x.id).join(); }
+E.now = base0;
 check('공정 순환: 날마다 순서가 바뀜(무게는 비공개 설정)', t1 !== t2 && t1.split(',').sort().join() === t2.split(',').sort().join());
 delete E.props.CS_PRO_RANK;
 r = E.post({ action: 'csProNear', gu: '서울 서초구' });
