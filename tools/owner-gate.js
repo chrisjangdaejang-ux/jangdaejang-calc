@@ -1,0 +1,157 @@
+/* 대표 비서톡 보내기 전 검증 관문(대표 12/13 08:41·08:55 — 원고 06:30 → 자동 검증 06:30~07:40 → 모두 통과해야 08:00 발송, 실패면 보내지 않고 경보).
+   engine docs/collab/58 8-12 ③. 검사(하나라도 실패 = 보내지 않음):
+   ① 화면: 운영 사이트(github.io) 412px·PC × 브라우저 탭·앱 모드에서 오늘 원고가 접히지 않고 펼쳐져 보이는지(사진 4장). 서버 접수는 흉내만(표시 확인 ACK 는 보내지 않음)
+   ② 소식: 굵은 제목(소식) 3건 이하 · 같은 날 제목 중복 없음 · 어제 원고 제목과 겹치지 않음
+   ③ 숫자·날짜: 첫 줄 날짜·요일이 오늘 · 'A보다 B 낮/높/늘/줄' 차액 계산이 맞음 · 공개·발표일이 오늘보다 뒤가 아님
+   ④ 내 단지 블록: 원고에 '내 단지' 블록이 있으면 숫자 모양·출처 줄 확인(기기 안 계산 — 서버는 관심 단지를 모름), 없으면 해당 없음
+   ⑤ 금지 문구: assets/owner-msg.js check(투자 권유·다른 앱 이름·빈칸·숫자 모양·광고) + 광고·홍보 문구
+   실행: node tools/owner-gate.js [--site=https://…/jangdaejang-calc/] [--out=gate-out] [--no-ui]  → gate-out/gate.json·gate.md·shots/*.png, 실패면 종료 코드 1
+   순수 함수(시험): textChecks(c, today, prev) · moneyOf · weekdayKo */
+'use strict';
+const fs = require('fs'), path = require('path');
+const OM = require('../assets/owner-msg.js');
+
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+function weekdayKo(ymd) { const [y, m, d] = String(ymd).split('-').map(Number); return WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; }
+/** '41억원'·'45억 5,000만원'·'2,700만원'·'5억 8,200만 원' → 만 원 정수(없으면 null) */
+function moneyOf(s) {
+  const m = /^(?:(\d[\d,]*)\s*억)?\s*(?:(\d[\d,]*)\s*만)?\s*원?$/.exec(String(s).replace(/\s+/g, ' ').trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  return (m[1] ? +m[1].replace(/,/g, '') * 10000 : 0) + (m[2] ? +m[2].replace(/,/g, '') : 0);
+}
+const MONEY = '(?:\\d[\\d,]*\\s*억(?:\\s*\\d[\\d,]*\\s*만)?|\\d[\\d,]*\\s*만)\\s*원';
+const AD = [/분양\s*(문의|상담|홍보)/, /선착순/, /특별\s*분양/, /지금\s*(바로\s*)?(사세요|계약하세요|신청하세요)/, /(광고)/, /할인\s*분양/, /프리미엄\s*보장/];
+function heads(t) { const a = []; String(t || '').replace(/\*\*([^*\n]{2,80})\*\*/g, (_, h) => { a.push(h.trim()); return _; }); return a; }
+function norm(h) { return String(h).replace(/[^가-힣A-Za-z0-9]/g, ''); }
+/** 두 제목이 같은 소식인지(낱말 2글자 묶음 겹침 0.6 이상) */
+function same(a, b) {
+  const g = s => { const x = norm(s), o = new Set(); for (let i = 0; i < x.length - 1; i++) o.add(x.slice(i, i + 2)); return o; };
+  const A = g(a), B = g(b); if (!A.size || !B.size) return false;
+  let n = 0; A.forEach(x => { if (B.has(x)) n++; });
+  return n / Math.min(A.size, B.size) >= 0.6;
+}
+/** 글만 보는 검사 → [{id, ok, why}] — c 오늘 원고, today 'YYYY-MM-DD', prev 어제(가장 최근 다른 날) 원고 또는 null */
+function textChecks(c, today, prev) {
+  const out = [], add = (id, ok, why) => out.push({ id, ok: !!ok, why: why || '' });
+  const base = OM.check(c, today, { send: true });
+  const t = c && typeof c.text === 'string' ? c.text : '';
+  const ad = AD.map(re => re.exec(t)).filter(Boolean).map(k => k[0]);
+  add('⑤ 금지 문구·모양', !base.length && !ad.length, base.concat(ad.map(x => 'ad:' + x)).join(','));
+  /* ② 소식 */
+  const H = heads(t), dup = H.filter((h, i) => H.some((g, j) => j < i && same(g, h)));
+  const PH = prev ? heads(prev.text) : [], old = H.filter(h => PH.some(g => same(g, h)));
+  add('② 소식 3건 이하', H.length <= 3, H.length + '건');
+  add('② 같은 날 중복 없음', !dup.length, dup.join(' / '));
+  add('② 어제와 겹침 없음', !old.length, old.join(' / '));
+  /* ③ 날짜·요일 */
+  const [, mm, dd] = today.split('-').map(Number);
+  const first = t.split('\n')[0] || '', fm = /(\d{1,2})월\s*(\d{1,2})일\s*([일월화수목금토])요일/.exec(first);
+  add('③ 첫 줄 날짜·요일', !!fm && +fm[1] === mm && +fm[2] === dd && fm[3] === weekdayKo(today), fm ? fm[0] : '첫 줄에 날짜·요일 없음');
+  /* 공개·발표·집계 날짜가 오늘보다 뒤면 안 됨(예정 일정은 제외) */
+  const late = [];
+  t.replace(/(?:(\d{1,2})월\s*)?(\d{1,2})일\s*(?:에\s*)?(발표|공개|집계|계약)/g, (w, m1, d1) => { const m2 = m1 ? +m1 : mm, d2 = +d1; if (m2 === mm && d2 > dd) late.push(w); return w; });
+  add('③ 공개·발표일이 오늘 이후 아님', !late.length, late.join(' / '));
+  /* 차액: '… A …(보다) B 낮/높/늘/줄/많/적' — 같은 문장 안 바로 앞 금액 두 개와 차액 */
+  const bad = [];
+  /* 앞 금액은 같은 문단 안 바로 앞 200자에서(앞 문장 '41억원에 계약' + 다음 문장 '45억 5,000만원보다 4억 5,000만원 낮아요') */
+  t.split(/\n{2,}/).forEach(par => {
+    const re = new RegExp(`(${MONEY})(?:보다|에서)\\s*(${MONEY})\\s*(낮|높|늘|줄|많|적|올|내|오르|떨어)`, 'g'); let m;
+    while ((m = re.exec(par))) {
+      const b = moneyOf(m[1]), d = moneyOf(m[2]);
+      const before = par.slice(Math.max(0, m.index - 200), m.index).match(new RegExp(MONEY, 'g')) || [];
+      const a = before.length ? moneyOf(before[before.length - 1]) : null;
+      if (a != null && b != null && d != null && Math.abs(a - b) !== d) bad.push(`${before[before.length - 1]} ↔ ${m[1]} 차이 ${m[2]}(계산 ${Math.abs(a - b).toLocaleString('ko-KR')}만)`);
+    }
+  });
+  add('③ 차액 계산', !bad.length, bad.join(' / '));
+  /* ④ 내 단지 블록(있을 때만) */
+  const my = /\*\*[^*\n]*내 단지[^*\n]*\*\*([\s\S]*?)(?=\n\*\*|\n\n출처|$)/.exec(t);
+  add('④ 내 단지 블록', !my || (/(실거래|거래|새 거래 없음)/.test(my[1]) && !/NaN|undefined/.test(my[1])), my ? '' : '해당 없음(원고에 블록 없음 — 화면이 기기 안에서 계산)');
+  return out;
+}
+
+/* ---------- ① 운영 화면(412px·PC × 탭·앱) ---------- */
+async function uiChecks(c, site, outDir) {
+  let pw; try { pw = require('playwright'); } catch (e) { return [{ id: '① 화면', ok: false, why: 'playwright 없음' }]; }
+  const br = await pw.chromium.launch(), out = [];
+  fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
+  try {
+    for (const [vw, vh, lab] of [[412, 900, '412px'], [1280, 900, 'PC']]) for (const app of [false, true]) {
+      const name = `${lab}-${app ? '앱' : '탭'}`;
+      const ctx = await br.newContext({ viewport: { width: vw, height: vh }, isMobile: vw < 600, hasTouch: vw < 600, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+      await ctx.addInitScript(isApp => {
+        try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_ai_runner', '1'); } catch (e) {}
+        if (isApp) { const mm = window.matchMedia.bind(window); window.matchMedia = q => /display-mode:\s*standalone/.test(q) ? { matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} } : mm(q); try { Object.defineProperty(navigator, 'standalone', { get: () => true }); } catch (e) {} }
+      }, app);
+      /* 서버 접수만 흉내(오늘 원고 id·해시). 표시 확인(pushTestShown) 등 다른 서버 쓰기는 보내지 않음 */
+      await ctx.route(/script\.google\.com|workers\.dev/, r => {
+        const b = r.request().postData() || '';
+        if (/"action":"ownerToday"/.test(b)) return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, fresh: true, mid: c.id, msha: c.sha256, day: c.date }) });
+        if (r.request().method() === 'POST') return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' });
+        return r.continue();
+      });
+      /* 사이트의 원고 파일은 아직 main 과 같은지 모를 수 있어 오늘 원고로 고정(글자 그대로) */
+      await ctx.route(/\/assistant\/owner-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(c) }));
+      const pg = await ctx.newPage(); const errs = [];
+      pg.on('pageerror', e => errs.push(String(e && e.message).slice(0, 120)));
+      let ok = false, why = '';
+      try {
+        await pg.goto(site.replace(/\/?$/, '/') + 'assistant/', { waitUntil: 'load', timeout: 60000 });
+        ok = await pg.waitForSelector('#chat .gb.bot.om', { timeout: 30000 }).then(() => true).catch(() => false);
+        const v = await pg.evaluate(first => {
+          const e = document.querySelector('#chat .gb.bot.om'); if (!e) return { why: '오늘 원고 말풍선 없음' };
+          e.scrollIntoView({ block: 'start' });
+          const closed = e.closest('details:not([open])'), r = e.getBoundingClientRect(), txt = e.innerText || '';
+          return { closed: !!closed, h: r.height, wide: document.documentElement.scrollWidth > window.innerWidth + 1, starts: txt.replace(/\s+/g, ' ').indexOf(first.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 20)) >= 0 };
+        }, c.text.split('\n')[0]);
+        await pg.waitForTimeout(400);
+        await pg.screenshot({ path: path.join(outDir, 'shots', `${name}.png`) });
+        if (!ok) why = '30초 안에 오늘 원고가 안 보임';
+        else if (v.why) { ok = false; why = v.why; }
+        else if (v.closed) { ok = false; why = '접힌 채(details) 안에 있음'; }
+        else if (!v.starts) { ok = false; why = '원고 첫 줄이 보이지 않음'; }
+        else if (v.wide) { ok = false; why = '가로로 넘침'; }
+        else if (v.h < 120) { ok = false; why = '말풍선이 너무 작음(펼쳐지지 않음)'; }
+      } catch (e) { ok = false; why = String(e && e.message || e).slice(0, 120); }
+      out.push({ id: `① 화면 ${name}`, ok, why: why || (errs.length ? '화면 오류 ' + errs[0] : ''), shot: `shots/${name}.png` });
+      await ctx.close();
+    }
+  } finally { await br.close(); }
+  return out;
+}
+
+function todayKST() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
+/** 어제(오늘과 다른 날짜의 가장 최근) 원고 — git 기록에서 */
+function prevMsg(today) {
+  try {
+    const cp = require('child_process'), file = 'assistant/owner-msg.json';
+    const hs = cp.execSync(`git log -n 30 --format=%H -- ${file}`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+    for (const h of hs) { try { const c = JSON.parse(cp.execSync(`git show ${h}:${file}`, { encoding: 'utf8' })); if (c && c.date && c.date < today && typeof c.text === 'string') return c; } catch (e) {} }
+  } catch (e) {}
+  return null;
+}
+
+async function run(o) {
+  o = o || {};
+  const today = o.today || todayKST(), outDir = o.out || 'gate-out';
+  fs.mkdirSync(outDir, { recursive: true });
+  const c = o.msg || JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assistant', 'owner-msg.json'), 'utf8'));
+  const rows = textChecks(c, today, o.prev !== undefined ? o.prev : prevMsg(today));
+  if (!o.noUi) (await uiChecks(c, o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir)).forEach(r => rows.push(r));
+  const ok = rows.every(r => r.ok), fails = rows.filter(r => !r.ok).map(r => r.id + (r.why ? ': ' + r.why : ''));
+  const md = [`# 대표 비서톡 보내기 전 검증 — ${today} ${c.id || ''}`, '', `결과: **${ok ? '통과(08:00 발송 가능)' : '실패(보내지 않음)'}**`, '', '| 검사 | 결과 | 내용 |', '|---|---|---|']
+    .concat(rows.map(r => `| ${r.id} | ${r.ok ? '통과' : '실패'} | ${String(r.why || '').replace(/\|/g, '/')}${r.shot ? ' · ' + r.shot : ''} |`)).join('\n');
+  fs.writeFileSync(path.join(outDir, 'gate.json'), JSON.stringify({ today, id: c.id, ok, rows }, null, 1));
+  fs.writeFileSync(path.join(outDir, 'gate.md'), md + '\n');
+  return { ok, rows, fails, md };
+}
+module.exports = { run, textChecks, moneyOf, weekdayKo, heads, same, uiChecks };
+
+if (require.main === module) {
+  const arg = k => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
+  run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), today: arg('today') || undefined }).then(r => {
+    console.log(r.md);
+    if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, r.md + '\n'); } catch (e) {}
+    if (!r.ok) { console.log('검증 실패: ' + r.fails.join(' · ')); process.exitCode = 1; }
+  }).catch(e => { console.log('검증 오류: ' + (e && e.message)); process.exitCode = 1; });
+}
