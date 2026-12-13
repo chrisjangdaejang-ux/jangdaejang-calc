@@ -742,6 +742,34 @@
     }
     return out;
   }
+  /* ---------- 내 단지 블록(대표 12/13 08:45 1차) — 기기 안에서만 계산(관심 단지를 서버에 보내지 않음) ----------
+     list = 내 집·관심 단지 [{code, dong, apt, band, own}] (앞 5곳), briefs = {구 코드: 그날 공개 실거래 브리핑}, hist = 이 기기에 남긴 지난 7일 기록(없으면 {}), today
+     → { card | null, hist } — 단지마다 이번 주(지난 7일 공개분) 매매·전월세 건수와 최근 값·변동, 없으면 '이번 주 새 거래 없음'. 숫자는 공개 실거래 그대로 */
+  function myWeek(list, briefs, hist, today) {
+    today = today || todayKST(); const H = {}, keep = d => isDate(d) && dday(d, today) <= 0 && dday(d, today) >= -6;
+    Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (x && Array.isArray(x.tr) && Array.isArray(x.rt)) H[k] = { tr: x.tr.filter(r => keep(r[0])), rt: x.rt.filter(r => keep(r[0])) }; });
+    const ds = (list || []).filter(d => d && d.code && d.apt).slice(0, 5);
+    if (!ds.length) return { card: null, hist: H };
+    const lines = [], nums = [];
+    ds.forEach(d => {
+      const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, lab = `${d.apt}${d.band ? ' ' + d.band : ''}`;
+      if (S && isDate(S.date)) {
+        const has = (a, r) => a.some(x => x.slice(1).join('|') === r.slice(1).join('|'));
+        (S.trades || []).filter(t => sameDj(t, d)).forEach(t => { const r = [S.date, String(t.dt || ''), +t.p || 0, t.f == null ? '' : t.f, t.dr == null ? '' : t.dr, +t.m2 || 0]; if (r[2] > 0 && !has(h.tr, r)) h.tr.push(r); });
+        (S.rents || []).filter(t => sameDj(t, d)).forEach(t => { const r = [S.date, String(t.dt || ''), +t.dep || 0, +t.mo || 0, +t.pre || 0]; if (r[2] > 0 && !has(h.rt, r)) h.rt.push(r); });
+      }
+      const tr = h.tr.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))), rt = h.rt.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
+      if (!tr.length && !rt.length) { lines.push(`${lab} · ${S ? '이번 주 새 거래 없음' : '오늘 자료 확인 중'}`); return; }
+      const parts = [];
+      if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); if (nums.length < 2) nums.push({ k: d.apt.slice(0, 8) + ' 매매', v: won(t[2]) }); }
+      if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[4] > 0 ? `(갱신 전 ${won(r[4])})` : ''}`); }
+      lines.push(`${lab} · ${parts.join(' / ')}`);
+    });
+    const sig = sigId(lines.join('|'));
+    return { hist: H, card: { id: 'mydj-' + today + '-' + sig, kind: 'mydj', pri: 133, head: '내 단지 이번 주', short: '내 단지 이번 주', list: lines, nums,
+      body: '지난 7일 동안 공개된 국토교통부 실거래를 이 기기에서 모아 계산했어요(관심 단지는 서버로 보내지 않아요). 계약 사례이지 지금 매물 값은 아니에요.',
+      at: '국토교통부 실거래 공개 자료 · 기기에 남은 최근 7일', links: [{ t: '관심 단지 한눈에', href: 'my/watch/' }], ask: [] } };
+  }
   function proactive(ctx) {
     ctx = ctx || {};
     const today = ctx.today || todayKST(), out = [], briefs = ctx.briefs || {}, mem = ctx.mem || {}, prefs = cleanPrefs(ctx.prefs);
@@ -1088,7 +1116,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
+    todayLine, nationLine, watchNews, myWeek, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
