@@ -94,6 +94,19 @@ async function main() {
     fs.writeFileSync(path.join(out, 'summary.md'), md);
     if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.split('## 실패 발화')[0]); } catch (e) {}
     console.log(`실제 AI 시험: 발화 ${sum.n} · 정상 ${sum.ok}(${sum.rate}%) · 실제 AI ${sum.live} · 약 ${sum.won}원${sum.stop ? ' · 멈춤 ' + sum.stop : ''}`);
+    /* 대표 확인용 대화 원문을 실행 기록(로그)에도 남김 — 결과 파일(artifact)을 못 여는 곳에서도 읽을 수 있게(대표 12/14 17:39).
+       실패한 대화는 모두(최대 30개), 통과한 대화는 앞에서 5개. 시험 질문은 만든 문장이라 고객 정보 없음. */
+    try {
+      const bySid = new Map(); (rows || []).forEach(r => { const k = r.sid || ('#' + r.i); if (!bySid.has(k)) bySid.set(k, []); bySid.get(k).push(r); });
+      const all = [...bySid.entries()], bad = all.filter(([, rs]) => rs.some(r => !r.ok)).slice(0, 30), good = all.filter(([, rs]) => rs.every(r => r.ok)).slice(0, 5);
+      const show = (title, list) => { console.log(`\n===== ${title} (${list.length}개) =====`); list.forEach(([sid, rs]) => {
+        console.log(`\n--- ${sid} (${rs.length}턴) ${rs.every(r => r.ok) ? '통과' : '실패'} ---`);
+        rs.forEach(r => { console.log(`[${r.i}] 질문: ${r.q}`); console.log(`    답(${r.kind || r.why || ''}): ${String(r.text || '(답 없음: ' + (r.why || '') + ')').replace(/\s*\n\s*/g, ' / ').slice(0, 1500)}`);
+          if (r.expect) console.log(`    기대: ${typeof r.expect === 'string' ? r.expect : JSON.stringify(r.expect).slice(0, 300)}`);
+          if (!r.ok) console.log(`    실패 이유: ${(r.fails || []).join(' | ').slice(0, 600)}`);
+          if (r.judge && r.judge.why) console.log(`    채점 의견: ${String(r.judge.why).slice(0, 400)}`); }); }); };
+      show('실패한 대화 원문', bad); show('통과한 대화 원문(앞 5개)', good);
+    } catch (e) { console.log('대화 원문 출력 실패: ' + String(e && e.message || e).slice(0, 120)); }
   };
   if (TOKEN.length < 24) { fin(G.summary([], { stop: 'notoken' }), [], {}); console.log('AI_TEST_TOKEN 이 없어요(GitHub Secret) — 대표 최초 설정 ②'); process.exitCode = 2; return; }
   /* 사용자 역할 AI 적응형 시험(--sim=대화 수, 대표 12/10 22:14): 정해진 질문 대신 페르소나 AI 가 비서 답을 읽고 다음 말을 만듦 — tools/ai-live/sim.js */
