@@ -97,6 +97,7 @@
    "domain": "매매",
    "q": "강남구 10억 이하로 살 수 있는 아파트 있어?",
    "tools": [
+    "region_rank",
     "danji_find",
     "recent_trades",
     "danji_compare",
@@ -279,6 +280,7 @@
    "domain": "전월세",
    "q": "전세 재계약하는데 집주인이 보증금 5% 올려달래",
    "tools": [
+    "rule_info",
     "market_lookup",
     "calc_card",
     "danji_find",
@@ -338,6 +340,7 @@
    "domain": "전월세",
    "q": "계약갱신청구권 쓰면 얼마까지 올릴 수 있어?",
    "tools": [
+    "rule_info",
     "market_lookup",
     "calc_card",
     "danji_find",
@@ -392,6 +395,7 @@
    "domain": "청약",
    "q": "생애최초 특별공급 조건이 뭐야",
    "tools": [
+    "rule_info",
     "presale_notice",
     "chungyak",
     "calc_card",
@@ -428,6 +432,7 @@
    "domain": "청약",
    "q": "신혼부부 특공 소득 기준 알려줘",
    "tools": [
+    "rule_info",
     "presale_notice",
     "chungyak",
     "calc_card",
@@ -482,6 +487,7 @@
    "domain": "청약",
    "q": "당첨되면 계약금 얼마 준비해야 해? 분양가 9억",
    "tools": [
+    "rule_info",
     "presale_notice",
     "chungyak",
     "calc_card",

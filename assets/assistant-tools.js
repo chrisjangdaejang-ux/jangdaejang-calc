@@ -379,12 +379,39 @@
       if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
       let units = null; try { units = await E.loadSido(rg.id); } catch (e) { units = null; }
       if (!units || !units.length) return { ok: false, why: 'nodata' };
-      const metric = a.metric || 'hi', opt = { metric, n: 5, codes: rg.kind === 'sgg' ? rg.codes : null, off: +a.offset || 0, dong: a.dong ? String(a.dong).trim().slice(0, 12) : '', small: a.small === 'y',
+      const q = E.rankQuery || '';
+      const budget = a.price_max > 0 && (!a.metric || ['hi','lo'].includes(a.metric)) &&
+        /이하|예산|살\s*수|추천|이내/.test(q) && !/최저|저렴|싼|싸게|저가|낮은|비싼|최고가/.test(q);
+      const metric = budget ? 'hi' : a.metric || 'hi', opt = { metric, n: 5, codes: rg.kind === 'sgg' ? rg.codes : null, off: +a.offset || 0, dong: a.dong ? String(a.dong).trim().slice(0, 12) : '', small: a.small === 'y',
         guPpy: c => { const v = (((ix.sgg || {})[c] || {}).s || []).filter(x => x > 0); return v.length ? v[v.length - 1] : 0; } };
       if (a.area) { opt.aMin = Math.round(a.area * 0.9); opt.aMax = Math.round(a.area * 1.1); }
       if (a.price_max) opt.pMax = a.price_max; if (a.price_min) opt.pMin = a.price_min;
-      const R = AR.rank(units, ix.months || [], E.M, opt), C = AR.card(R, rg, metric, c => ((ix.sgg || {})[c] || {}).name || '');
+      const R = AR.rank(units, ix.months || [], E.M, opt);
+      if (budget && R.rows.length) {
+        let timer;
+        try {
+          const fetchStations = async () => {
+            const rules = typeof E.rules === 'function' ? await E.rules() : E.rules;
+            if (!rules || !rules.nearestStation) return [];
+            return Promise.all(R.rows.map(async d => {
+              try { return await rules.nearestStation({...d,sd:rg.id}); } catch (_) { return null; }
+            }));
+          };
+          const stations = await Promise.race([fetchStations(),new Promise(resolve => { timer = setTimeout(()=>resolve([]),1500); })]);
+          R.rows.forEach((d,i) => { if (stations[i] && Number.isFinite(stations[i].m)) d.station = stations[i]; });
+          R.rows.sort((a,b) => (a.station ? a.station.m : Infinity) - (b.station ? b.station.m : Infinity));
+        } catch (_) { /* 좌표 자료가 없어도 가격 후보 유지 */ } finally { clearTimeout(timer); }
+      }
+      const C = AR.card(R, rg, metric, c => ((ix.sgg || {})[c] || {}).name || '');
       if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: C.head, next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };   // 대표 7문 '주변 비슷한 가격'(12/12 48964881989 — 아파트 0건에서 멈춤)
+      if (budget) {
+        C.head = rg.name+' 예산 상한에 가까운 실거래 후보 '+R.rows.length+'곳';
+        C.ex = '상한 이하 단지별 최근 거래 중간값이 높은 평형 순으로 후보를 뽑고 이 목록에서 지하철역 직선거리 순으로 정렬. 거리 미확인은 뒤에 표시. 종합 입지 평가나 현재 매물 정보는 아님.';
+        C.ex2.forEach((row,i) => {
+          const st = R.rows[i].station;
+          row.push(st ? st.n+' 직선 약 '+Math.round(st.m)+'m' : '역 거리 미확인');
+        });
+      }
       return { ok: true, value: { head: C.head, rows: C.ex2.map(r => r.join(' — ')), total: R.total },
         basis: [C.ex], asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };

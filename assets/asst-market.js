@@ -187,7 +187,7 @@
     /* 전용 59㎡ ≈ 17.8평·84㎡ ≈ 25.7평(전용 3.3㎡당 전세 단가 × 전용 평수 — 구별 중간 수준의 어림) */
     return rows.map(([n, p]) => [`${n} 59㎡ · 84㎡`, `${wonR(p * 17.8)} · ${wonR(p * 25.7)}`]);
   }
-  async function answer(text, E, pend) {
+  async function answer(text, E, pend, follow) {
     E = E || {};
     const t = String(text || '').trim(); if (!t || t.length > 60) return null;
     let it = intent(t); it.t = t;
@@ -199,6 +199,11 @@
     if (it.other) return null;
     if (!it.deal && !it.price && !it.budget) return null;
     const band = it.band || bandOf(t);
+    // 이미 특정된 단지를 다시 토큰으로 자르면 동·차수 뒤의 단지명이 사라질 수 있다.
+    const dj = !pend && follow && follow.why === 'deal' && follow.t === t && follow.subj && follow.subj.dj;
+    if (dj && dj.code && dj.dong && dj.apt && t.includes(dj.apt) && (it.deal === 'jeonse' || it.deal === 'wolse')) {
+      return danjiRent(dj, it.deal, band, E);
+    }
     const B = E.bjd ? await E.bjd().catch(() => null) : null;
     const R = regionFind(t, B);
     const nm = E.nameText ? E.nameText(t) : { name: '' };

@@ -310,6 +310,79 @@
     return res(`매입가 상한 약 ${wonX(p)} — ${f}`, [{ k: '매입가 상한', v: `약 ${wonX(p)}`, s: `대출 약 ${wonX(p * (1 - own))} · 비용 약 ${wonX(p * cost)}` }],
       [`식: ${f}`, `자기자금 약 ${wonX(p * own)} + 비용 약 ${wonX(p * cost)} = ${wonX(cash.v)}`], `식: ${f}. 대출이 매매가의 ${fmtN((1 - own) * 100, 2)}%만큼 실제로 나오는지는 은행 심사(담보평가·DSR)로 따로 확인해야 해요.`);
   }
+  // 금액은 만 원. 가정한 비율과 확정된 계약 조건을 구분한다.
+  function exampleCard(q, G) {
+    if (!G || !G.moneys) return null;
+    const sale = /분양가|공급금액/.test(q) && /계약금/.test(q);
+    const toJeonse = /월세/.test(q) && /전세\s*(?:로|환산|전환|보증금으로)/.test(q) && /환산|전환|바꾸|바꿔|돌리|치면|전세\s*로\s*얼마/.test(q);
+    if (!sale && !toJeonse) return null;
+    const ms = G.moneys(q);
+    const supplied = Array.from(q.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트)/g), m => +m[1]);
+    if (/[-~∼～]\s*\d|금리|수익률|대출|법정|상한|중도금|연체|위약금/.test(q) || supplied.length > 4 ||
+        supplied.some(x => !(x > 0 && x <= (sale ? 100 : 12)))) return null;
+    if (sale) {
+      if (ms.length !== 1 || !/(?:분양가|공급금액)\s*(?:가|는|은|이)?\s*(?:약\s*)?$/.test(ctxOf(q,ms[0],12)) || !(ms[0].v > 0)) return null;
+      const price = ms[0].v;
+      const nums = (supplied.length ? supplied : [10,20]).map(r => ({k:r+'% 가정',v:wonX(price*r/100)}));
+      const note = '예시 금액이에요. 실제 계약금 비율과 납부일은 입주자모집공고를 확인하세요.';
+      return res('분양가 '+wonX(price)+' 계약금 예시 — '+nums.map(n=>n.k+' '+n.v).join(', '),nums,
+        ['계약금 = 분양가 × 계약금 비율',note],note);
+    }
+    if (!G.extract || ms.length > 2 || !/보증금/.test(q) || /전세\s*(?:금|보증금)?\s*\d/.test(q)) return null;
+    const m = G.extract(q,{}).money || {}, dep = m.wdep ?? m.dep;
+    if (!(dep >= 0 && m.wrent > 0) || (m.wdep != null && m.dep != null)) return null;
+    const nums = (supplied.length ? supplied : [4,5,6]).map(r => ({k:'연 '+r+'% 가정', v:wonX(dep+m.wrent*1200/r)}));
+    const note = '전환율별 예시이며 실제 지역 시세나 법정 상한이 아니에요.';
+    return res('전세 환산 예시 — '+nums.map(n=>n.k+' '+n.v).join(', '),nums,
+      ['보증금 '+wonX(dep)+' + 월세 '+wonX(m.wrent)+' × 12 ÷ 연 전환율',note],note);
+  }
+  // 현재 대화의 사용자 발화만 사용한다. 다른 주제 뒤의 비율은 이전 금액에 적용하지 않는다.
+  function directTurn(text, log, G) {
+    const q = String(text || '').trim();
+    const rate = /^(?:그럼|그러면|아니|그렇다면)?\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로|퍼)\s*(?:로|으로|라면|면|는|일\s*때|일\s*경우)?\s*(?:보면|하면|하면요|계산해\s*줘|얼마야|얼마예요|요)?[?？.!]*$/;
+    const recall = /^(?:앞에서|아까|방금|전에)?\s*(?:내가\s*)?(?:정정한|말한|바꾼|얘기한)?\s*(?:내\s*돈|현금|자기\s*자금)(?:은|이|을)?\s*얼마(?:라고|였|라|로)?\s*(?:말)?(?:했지|했어|했죠|했더라|였지|지|더라|고 했지)[?？.!]*$/;
+    const m = q.match(rate);
+    if (!m && !recall.test(q) && !/계약금|월세/.test(q)) return null;
+    const prev = [];
+    for (let i = log.length - 1; i >= 0 && prev.length < 30; --i) {
+      const x = log[i];
+      if (!x || x.who !== 'me') continue;
+      if (G.askStale && G.askStale(x.at)) break;
+      prev.push(String(x.t || '').trim());
+    }
+    if (recall.test(q)) {
+      for (let i = 0; i < prev.length; i++) {
+        const s = prev[i], label = /(?:내\s*돈|현금|자기\s*자금)(?:은|이|으로|는)?\s*$/;
+        if (!/내\s*돈|현금|자기\s*자금/.test(s)) continue;
+        const amounts = G.moneys(s);
+        if (!amounts.length) continue;
+        if (amounts.length !== 1 || !label.test(s.slice(0,amounts[0].i)) || /아니라|말고|제외|없|부족|추가|가정|빼고/.test(s)) return null;
+        let value = amounts[0].v, corrected = false;
+        for (let j = i-1; j >= 0; j--) {
+          const edit = prev[j], a = G.moneys(edit);
+          if (!/정정|수정|바꿀게/.test(edit)) break;
+          if (a.length !== 1 || !/^(?:아니[ ,]*)?$/.test(edit.slice(0,a[0].i).trim()) ||
+              !/^(?:으로|로)?\s*(?:정정|수정|바꿀게)/.test(edit.slice(a[0].i+a[0].s.length))) return null;
+          value = a[0].v; corrected = true;
+        }
+        if (/정정한|바꾼/.test(q) && !corrected && !/정정|수정/.test(s)) return null;
+        return '이 대화에서 '+(corrected?'정정하신':'말씀하신')+' 자기자금은 '+wonX(value)+'이에요.';
+      }
+      return null;
+    }
+    let base = q;
+    if (m) {
+      base = prev.find(s=>!rate.test(s));
+      if (!base || /(?:-|~|∼|～)\s*\d/.test(base) || (base.match(/%|퍼센트|프로|퍼/g)||[]).length > 1) return null;
+    }
+    if (/[?？].*\S|가점|세금|취득세|위약|반환|대출|중도금|잔금|해지|해제|해약|이자|비교|증액|인상|수익률|법정|상한|중개|보증보험|전세가율|시세|괜찮|위험|말고|아니라|[-~∼～]\s*\d/.test(base)) return null;
+    base = base.replace(/(\d)\s*(?:프로|퍼(?!센트))/g,'$1%');
+    if (m) base = base.replace(/\d+(?:\.\d+)?\s*(?:%|퍼센트)/,'')+' '+m[1]+'%';
+    if (m && /연/.test(q) && /계약금/.test(base)) return null;
+    const card = exampleCard(base,G);
+    return card ? card.value.head+'\n'+card.basis.slice(1).join('\n') : null;
+  }
+
   function rentConvCard(q, G) {
     if (!/월세/.test(q) || !/(환산|전환|바꾸|바꿔|돌리)/.test(q)) return null;
     const ms = G && G.moneys ? G.moneys(q) : [];
@@ -322,7 +395,7 @@
   }
   function mathCard(q, G) {
     G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
-    for (const f of [heirCard, progTaxCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
+    for (const f of [exampleCard, heirCard, progTaxCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
     return null;
   }
 
@@ -457,9 +530,15 @@
       }
       return { ok: false, why: 'tool' };
     }
-    return { run, KINDS };
+    async function nearestStation(d) {
+      const S = M(P, 'STN', 'JDJ_STN', './station-near.js');
+      if (!S || !P.stn || !d.jibun) return null;
+      const [xy,poi] = await Promise.all([P.stn.xyOf(d), P.stn.poi(d.sd)]);
+      return S.nearest(poi,xy,{n:1,max:5000})[0] || null;
+    }
+    return { run, KINDS, nearestStation };
   }
-  const API = { make, KINDS, cardVal, won, mathCard };
+  const API = { make, KINDS, cardVal, won, mathCard, directTurn };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_RTOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
