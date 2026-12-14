@@ -67,7 +67,7 @@ ok(/<body data-noback>/.test(h), "'← 홈으로'·'← 내 비서로' 줄 없�
 const sb = h.indexOf('id="sbody"'), pv = h.indexOf('<div id="pv" class="pvbar"'), aside = h.indexOf('</aside>');
 ok(sb > 0 && pv > sb && pv < aside, '운영자 미리 보기 띠는 설정 안(첫 화면에서 빠짐)');
 ok(h.indexOf('<div data-pwa-slot></div><div id="chat"></div>') > 0 && h.indexOf('id="setbar"') > h.indexOf('id="chat"'), "맞춤 소식 줄(설정)은 대화 위에 두지만 열면 오늘 첫인사로 내려가 첫 화면에서 빠짐");
-const hd = h.slice(h.indexOf('<header class="top">'), h.indexOf('</header>'));
+const hd = h.slice(h.indexOf('<header class="top"'), h.indexOf('</header>'));
 ok(/<span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: [^"]+" title="[^"]+"><\/span>/.test(hd), '머리줄 AI 연결 점(글자 설명 aria-label)');
 ok(/\.aidot\{[^}]*background:#B0B8C1/.test(h) && /\.aidot\.on\{background:#14A06B/.test(h), '점 색: 회색(규칙 답·확인 중) / 초록(실제 AI)');
 ok(/function aiDot\(live, t\)/.test(h) && /aiDot\(live, live \? '' : '규칙 답\(/.test(h) && /aiDot\(false, '확인 중'\)/.test(h) && /aiDot\(lv\);/.test(h), '점은 서버 확인·실제 답 결과로 바뀜');

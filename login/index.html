@@ -21,6 +21,9 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/auth.js?v=12"></script>
+<script src="../assets/amem.js?v=5"></script>
+<script src="../assets/acct-sync.js?v=1"></script>
+<script src="../assets/acct-consent.js?v=1"></script>
 <script src="../assets/mine-core.js?v=27"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -107,8 +110,11 @@ async function finishLogin(){
   app.innerHTML = '<div class="st">카카오 간편 로그인을 마무리하는 중이에요…</div>';
   try {
     const r = await A.finish(code, state);
-    app.innerHTML = `<div class="st"><b>${esc(r.nick)} 님, ${r.isNew ? '반가워요' : '다시 오셨네요'}.</b><br>보던 화면으로 돌아가요…</div>`;
-    setTimeout(() => location.replace(r.back), 700);
+    const go = () => { app.innerHTML = `<div class="st"><b>${esc(r.nick)} 님, ${r.isNew ? '반가워요' : '다시 오셨네요'}.</b><br>보던 화면으로 돌아가요…</div>`; setTimeout(() => location.replace(r.back), 700); };
+    /* 동의 기록이 없는 회원(첫 로그인)에게 한 번만 가입 동의 화면(assets/acct-consent.js) — 선택 항목을 안 해도 로그인은 그대로 */
+    let need = false; try { need = !!(window.JDJ_ACONSENT && window.JDJ_ASYNC && await window.JDJ_ASYNC.needsConsent()); } catch (e) { need = false; }
+    if (need) { app.innerHTML = '<div class="box" id="csBox"></div>'; window.JDJ_ACONSENT.screen(document.getElementById('csBox'), { nick: esc(r.nick), onDone: go }); return; }
+    go();
   } catch (e) {
     intro(`<div class="st err" style="margin-bottom:14px">${esc(e.message)}</div>`);
   }
@@ -183,7 +189,7 @@ async function account(){
 if (!A || !A.on()) { clean(); off(); return; }
 if (q.get('code')) finishLogin();
 else if (q.get('error')) { clean(); intro(`<div class="st err" style="margin-bottom:14px">${q.get('error') === 'access_denied' ? '로그인을 취소했어요. 로그인하지 않아도 대부분의 기능은 그대로 쓸 수 있어요.' : '카카오 간편 로그인을 마치지 못했어요. 다시 눌러 주세요.'}</div>`); }
-else if (A.user()) account();
+else if (A.user()) { account(); if (window.JDJ_ACONSENT) window.JDJ_ACONSENT.sheetIfNeeded(); }
 else intro();
 })();
 </script>

@@ -1323,7 +1323,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const prev = LOG.slice(), meM = { who: 'me', t: qlabel || t }; LOG.push(meM); paint();
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
       if (t && /(재개발|재건축|정비구역|구역|번지일원|입주권)/.test(t)) { const RZ = await getJ('rxz', DATA + 'redev/zones.json').catch(() => null); if (RZ && RZ.z) ctx.zones = RZ.z; }   // 아는 구역이면 단계를 되묻지 않게(engine #176)
-      if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
+      if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); if (root.JDJ_AMEM.learn) root.JDJ_AMEM.learn(root.localStorage, t); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       /* 이번 방문 질문 수(광고 영업용 익명 통계 — 1·3·5·10번째에 숫자만, 문장은 보내지 않음) */
       if (t && !btn && qv === undefined) { try { const qn = (+sessionStorage.getItem('jdj_ask_n') || 0) + 1; sessionStorage.setItem('jdj_ask_n', String(qn)); if ([1, 3, 5, 10].indexOf(qn) >= 0 && root.jdjStat) root.jdjStat('ask_n', { n: qn }); } catch (e) {} }
       /* 되물은 단지·지역(VPEND 등)도 2시간이 지나거나 날짜가 바뀌면 버려요 */
