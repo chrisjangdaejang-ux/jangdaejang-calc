@@ -32,5 +32,24 @@ for (const [q, want] of [['청주시 흥덕구 아파트 지금 사도 돼?', '�
   const st = G.chatStart(q, D, ctx, { m: {}, from: {} }), nx = G.chatNext(st, D, null);
   t(`${q} (바로 지역)`, st.a.region && st.a.region.name === want && !(nx && nx.key === 'region'), JSON.stringify(st.a.region));
 }
+/* 시·도 없이 여러 곳에 있는 구 이름(남구·강서구·동구) → 어느 곳인지 단추로 물음, '부산'·'포항시'·단추로 답하면 그곳 */
+for (const [q, ans, btn, want, wantSido] of [
+  ['남구 아파트 지금 사도 돼?', '부산', '', '남구', '부산광역시'],
+  ['남구 아파트 지금 사도 돼?', '포항시', '', '포항시 남구', '경상북도'],
+  ['남구 아파트 지금 사도 돼?', '', '대구 남구', '남구', '대구광역시'],
+  ['강서구 아파트 대출 한도 얼마야?', '서울', '', '강서구', '서울특별시'],
+  ['동구 집 사도 돼?', '울산이요', '', '동구', '울산광역시'],
+  ['중구 아파트 사도 돼?', '인천이요', '', null, null]]) {
+  const st = G.chatStart(q, D, ctx, { m: {}, from: {} }), nx = G.chatNext(st, D, null);
+  st.asked = { key: nx && nx.key };
+  const asked = nx && nx.key === 'region' && /어느 지역의/.test(nx.q.t) && !st.a.region && nx.quick.length >= 2;
+  if (btn) { const b = nx.quick.find(x => x[1] === btn); G.chatAnswer(st, '', D, ctx, b && b[0]); } else G.chatAnswer(st, ans, D, ctx);
+  const r = st.a.region;
+  t(`${q} → '${btn || ans}'`, asked && (want === null ? !r : r && r.name === want && r.sido === wantSido), JSON.stringify({ q: nx && nx.q.t, r }));
+}
+for (const [q, want] of [['부산 남구 아파트 사도 돼?', '부산광역시'], ['서울 강서구 아파트 사도 돼?', '서울특별시']]) {
+  const st = G.chatStart(q, D, ctx, { m: {}, from: {} });
+  t(`${q} (시·도 함께 → 바로)`, st.a.region && st.a.region.sido === want, JSON.stringify(st.a.region));
+}
 console.log(`asst-city-district-prod: ${ok}/${n}`);
 process.exitCode = ok === n ? 0 : 1;
