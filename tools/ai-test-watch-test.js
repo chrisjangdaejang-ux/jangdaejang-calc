@@ -14,7 +14,8 @@ ok(atPlan({ workflow_runs: [{ created_at: '2026-12-13T16:14:02Z' }] }, {}, d, m,
 ok(atPlan({ workflow_runs: [{ created_at: '2026-12-13T07:37:59Z' }] }, {}, d, m, since) === 'kick', '어제 실행만 있으면 대신 실행');
 ok(atPlan(null, {}, d, m, since) === null, '목록을 못 읽으면 안 함(중복 비용 방지)');
 ok(atPlan({ workflow_runs: [] }, {}, d, 2 * 60 + 30, since) === null, '02:40 전 안 함');
-ok(atPlan({ workflow_runs: [] }, {}, d, 3 * 60 + 20, since) === null, '03:20 뒤 안 함');
+ok(atPlan({ workflow_runs: [] }, {}, d, 3 * 60 + 25, since) === 'kick', 'Codex #200: 03:25 도 창 안(재시도 자리)');
+ok(atPlan({ workflow_runs: [] }, {}, d, 4 * 60 + 10, since) === null, '04:10 뒤 안 함');
 ok(atPlan({ workflow_runs: [] }, { d, k: [{ code: 204 }] }, d, m, since) === null, '오늘 이미 대신 실행함');
 ok(atPlan({ workflow_runs: [] }, { d, k: [{ code: 500 }] }, d, m, since) === 'kick', '실패면 한 번 더');
 ok(atPlan({ workflow_runs: [] }, { d, k: [{ code: 500 }, { code: 403 }] }, d, m, since) === null, '두 번 실패하면 멈춤');

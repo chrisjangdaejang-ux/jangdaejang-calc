@@ -98,6 +98,8 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     check('초안: 상속 순위·조카 대습상속·유증 공제 한도·할증 없음 · 확인 중', c.id === 'heir_order' && /형제자매/.test(J(c)) && /대습상속/.test(J(c)) && /제24조/.test(J(c)) && /할증/.test(J(c)) && /확인 중/.test(c.ex), c);
     const d = q('손자에게 증여하면 할증 있나요');
     check('초안: 세대생략 할증 30%·미성년 20억 초과 40% · 확인 중', d.id === 'gen_skip' && /30%/.test(J(d)) && /40%/.test(J(d)) && /확인 중/.test(d.ex), d);
+    check('Codex 지적: 손자녀가 증여받은 집 양도(이월과세)는 carryover 유지', q('조부모에게 증여받은 집을 손자가 5년 만에 팔면 이월과세가 적용되나요?').id === 'carryover');
+    check('Codex 지적: 상속 할증은 손자녀 몫 비율만큼', /몫/.test(J(d)) && /제27조/.test(J(d)));
     const sc = require('../assets/guide/scenarios.json').src;
     check('초안 출처 5개 등록', ['gift_v49', 'gift57', 'inh27', 'inh24', 'civ1000'].every(k => sc[k] && /^https:\/\/www\.law\.go\.kr\//.test(sc[k].url)));
     check('초안 기존 흔들림 없음: 상속세 일반·이월과세·규칙 경로', q('아버지가 돌아가셨는데 상속세 얼마나 나와요').id === 'inherit' && q('증여받은 집 팔면 양도세는?').id === 'carryover' && !G.infoAnswer('부모님 두 분이 반반 증여하면 공제는 어떻게 돼요?')); }
