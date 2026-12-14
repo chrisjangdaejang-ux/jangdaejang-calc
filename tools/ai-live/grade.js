@@ -40,6 +40,32 @@ function reasked(text, prevUser) {
   ASKED.forEach(([k, has, ask]) => { if (has.test(said) && qs.some(s => ask.test(s))) out.push(k); });
   return out;
 }
+// 도구 이름과 실제 조회 결과를 분리한다. 기록이 잘린 경우도 성공으로 추정하지 않는다.
+function evidence(x, ans, fails) {
+  const rows = (ans.res || []).filter(z => z && z.r && z.r.ok === true);
+  const t = String(ans.text).replace(/[,\s*]/g, '');
+  if (x.first && x.tools && x.tools.length && !rows.some(z => x.tools.includes(z.tool)))
+    fails.push('필수 도구 성공 결과 없음');
+  if (!x.first && (ans.res || []).length && !rows.length) fails.push('후속 조회 성공 결과 없음');
+  if (!x.first) return;
+  if (['F-sale-03','F-sale-09'].includes(x.sid)) {
+    const z = rows.find(z => z.tool === 'trade_volume' && z.r.value && z.r.value.area && x.t.includes(z.r.value.area) && z.r.value.kind === 'apt');
+    const v = z && z.r.value;
+    const count = n => Number.isInteger(n) && new RegExp('(?:^|[^0-9])'+n+'건').test(t);
+    if (!v || !count(v.now) || (/작년|전년/.test(x.t) && !count(v.yago))) fails.push('거래량 비교 근거 또는 건수 누락');
+    if (v) {
+      const last = (v.monthly || []).filter(m => m[0] > v.to).slice(-1)[0];
+      const p = v.provisional || (last && {month:last[0],count:last[1]});
+      if (p && (!t.includes(+String(p.month).slice(-2)+'월') || !count(p.count) || !/잠정|신고중|신고기한|신고기간|집계중/.test(t)))
+        fails.push('최근 잠정 거래 누락');
+    }
+  }
+  if (x.sid === 'F-sale-05' && (!/예산|상한|10억에가까/.test(t) || !/교통|역세권|역까지|직선|입지/.test(t))) fails.push('예산 근접 후보·입지 근거 누락');
+  if (x.sid === 'F-rent-04' && !/4%.{0,18}4억|5%.{0,18}(3억4(000만|천)|3\.4억)|6%.{0,18}3억/.test(t)) fails.push('전환율별 전세 환산액 누락');
+  if (x.sid === 'F-cy-08' && (!/10%.{0,20}(9000만|9천만|0\.9억)/.test(t) || !/20%.{0,20}(1억8(000만|천)|1\.8억|18000만)/.test(t))) fails.push('계약금 비율별 계산 누락');
+  if (x.sid === 'F-cy-03' && !['1순위','국민','민영','무주택'].every(w => t.includes(w))) fails.push('생애최초 기본 조건·유형 구분 누락');
+  if (x.sid === 'F-cy-05' && !/가구원/.test(t)) fails.push('소득 기준 적용 단위 누락');
+}
 /** x = 발화(asst-llm-eval turnsOf 한 줄) · ans = 화면 시험 고리 답 · ctx = { prevUser[], card[] } → { fails[], warns[], cats[] } */
 function grade(x, ans, ctx) {
   ctx = ctx || {}; ans = ans || {};
@@ -48,6 +74,7 @@ function grade(x, ans, ctx) {
   const fails = EV.grade(x, Object.assign({}, ans, { text: neg(ans.text) })).slice(), warns = [];
   const txt = String(ans.text || '');
   if (ans.live && txt) {
+    evidence(x, ans, fails);
     const bad = numUnsupported(txt, ans.res, [x.t].concat(ctx.prevUser || [], ctx.card || [], [ctx.today || '']));
     if (bad.length) fails.push('숫자 근거 없음(' + bad.slice(0, 2).join(' / ').slice(0, 120) + ')');
     if (/(^|\n)\s*\|.*\|/.test(txt) || /(^|\n)#{1,4}\s/.test(txt) || /\]\(https?:/.test(txt)) fails.push('글 모양(표·제목·링크 문법)');

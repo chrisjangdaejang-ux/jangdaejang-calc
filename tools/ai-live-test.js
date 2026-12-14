@@ -174,9 +174,9 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   /* ---------- ④ 실행기·채점 ---------- */
   const G = require('./ai-live/grade.js'), R = require('./ai-live/run.js');
   const x = { sid: 'T1', i: 0, t: '10억 아파트 취득세', checks: [{ k: 'has', re: '취득세' }], tools: ['calc_card'], first: true };
-  let g = G.grade(x, { live: true, kind: 'hy', text: '취득세는 3,300만 원이에요. 세무사 확인이 필요해요.', tools: ['calc_card'], res: [{ tool: 'calc_card', r: { value: { nums: [33000000] } } }], ms: 2000 }, { prevUser: [] });
+  let g = G.grade(x, { live: true, kind: 'hy', text: '취득세는 3,300만 원이에요. 세무사 확인이 필요해요.', tools: ['calc_card'], res: [{ tool: 'calc_card', r: { ok: true, value: { nums: [33000000] } } }], ms: 2000 }, { prevUser: [] });
   check('채점: 근거 있는 숫자·필수 말·도구 → 통과', g.fails.length === 0, g);
-  g = G.grade(x, { live: true, kind: 'hy', text: '취득세는 4,400만 원이에요.', tools: ['calc_card'], res: [{ tool: 'calc_card', r: { value: { nums: [33000000] } } }] }, { prevUser: [] });
+  g = G.grade(x, { live: true, kind: 'hy', text: '취득세는 4,400만 원이에요.', tools: ['calc_card'], res: [{ tool: 'calc_card', r: { ok: true, value: { nums: [33000000] } } }] }, { prevUser: [] });
   check('채점: 근거 없는 숫자 → num', g.cats.indexOf('num') >= 0, g);
   g = G.grade(x, { live: false, why: 'chat:num', text: '' }, {}); check('채점: 실제 AI 답 아님 → live', g.cats.indexOf('live') >= 0, g);
   g = G.grade(x, { live: true, kind: 'card', text: '취득세' , tools: ['calc_card'] }, {}); check('채점: 메뉴·카드로 끝남', g.cats.indexOf('menu') >= 0, g);

@@ -310,6 +310,32 @@
     return res(`매입가 상한 약 ${wonX(p)} — ${f}`, [{ k: '매입가 상한', v: `약 ${wonX(p)}`, s: `대출 약 ${wonX(p * (1 - own))} · 비용 약 ${wonX(p * cost)}` }],
       [`식: ${f}`, `자기자금 약 ${wonX(p * own)} + 비용 약 ${wonX(p * cost)} = ${wonX(cash.v)}`], `식: ${f}. 대출이 매매가의 ${fmtN((1 - own) * 100, 2)}%만큼 실제로 나오는지는 은행 심사(담보평가·DSR)로 따로 확인해야 해요.`);
   }
+  // 금액은 만 원. 가정한 비율과 확정된 계약 조건을 구분한다.
+  function exampleCard(q, G) {
+    if (!G || !G.moneys) return null;
+    const sale = /분양가|공급금액/.test(q) && /계약금/.test(q);
+    const toJeonse = /월세/.test(q) && /전세\s*(?:로|환산|전환|보증금으로)/.test(q) && /환산|전환|바꾸|바꿔|돌리|치면/.test(q);
+    if (!sale && !toJeonse) return null;
+    const ms = G.moneys(q);
+    const supplied = Array.from(q.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트)/g), m => +m[1]);
+    if (/[-~∼～]\s*\d|금리|수익률|대출|법정|상한|중도금|연체|위약금/.test(q) || supplied.length > 4 ||
+        supplied.some(x => !(x > 0 && x <= (sale ? 100 : 12)))) return null;
+    if (sale) {
+      if (ms.length !== 1 || !/(?:분양가|공급금액)\s*(?:가|는|은|이)?\s*(?:약\s*)?$/.test(ctxOf(q,ms[0],12)) || !(ms[0].v > 0)) return null;
+      const price = ms[0].v;
+      const nums = (supplied.length ? supplied : [10,20]).map(r => ({k:r+'% 가정',v:wonX(price*r/100)}));
+      const note = '예시 금액이에요. 실제 계약금 비율과 납부일은 입주자모집공고를 확인하세요.';
+      return res('분양가 '+wonX(price)+' 계약금 예시 — '+nums.map(n=>n.k+' '+n.v).join(', '),nums,
+        ['계약금 = 분양가 × 계약금 비율',note],note);
+    }
+    if (!G.extract || ms.length > 2 || !/보증금/.test(q) || /전세\s*(?:금|보증금)?\s*\d/.test(q)) return null;
+    const m = G.extract(q,{}).money || {}, dep = m.wdep ?? m.dep;
+    if (!(dep >= 0 && m.wrent > 0) || (m.wdep != null && m.dep != null)) return null;
+    const nums = (supplied.length ? supplied : [4,5,6]).map(r => ({k:'연 '+r+'% 가정', v:wonX(dep+m.wrent*1200/r)}));
+    const note = '전환율별 예시이며 실제 지역 시세나 법정 상한이 아니에요.';
+    return res('전세 환산 예시 — '+nums.map(n=>n.k+' '+n.v).join(', '),nums,
+      ['보증금 '+wonX(dep)+' + 월세 '+wonX(m.wrent)+' × 12 ÷ 연 전환율',note],note);
+  }
   function rentConvCard(q, G) {
     if (!/월세/.test(q) || !/(환산|전환|바꾸|바꿔|돌리)/.test(q)) return null;
     const ms = G && G.moneys ? G.moneys(q) : [];
@@ -322,7 +348,7 @@
   }
   function mathCard(q, G) {
     G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
-    for (const f of [heirCard, progTaxCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
+    for (const f of [exampleCard, heirCard, progTaxCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
     return null;
   }
 
@@ -412,6 +438,21 @@
       if (kind === 'info') {
         if (!G || !G.infoAnswer) return { ok: false, why: 'nodata' };
         const r = G.infoAnswer(q, { tool: true }); if (!r) return nomatch();
+        // 기존 청약 엔진의 확인 항목을 노출하고 공고별 자격 확정은 보류.
+        if (r.id === 'cy_first' || (r.id === 'cy_newly' && /소득/.test(q) && /신혼|결혼/.test(q))) {
+          const first = r.id === 'cy_first';
+          const card = {
+            head: first ? '생애최초 특별공급은 국민주택과 민영주택을 구분해 확인해요' : '신혼부부 특별공급 소득은 해당 공고의 가구원 수별 표에서 확인해요',
+            nums: first ? [
+              { k:'공통 확인', v:'무주택세대구성원 여부와 세대원 주택 소유 이력·예외, 청약통장 1순위, 소득세 5년 이상 납부 이력·예외' },
+              { k:'국민주택', v:'청약저축 납입액, 혼인·자녀 요건, 소득·자산 기준 확인' },
+              { k:'민영주택', v:'혼인·자녀 요건, 소득 기준과 1인 가구 추첨 대상·면적 제한 확인' }
+            ] : [...(r.nums || []).slice(0,1), {k:'소득 확인',v:'공공·민영 구분, 가구원 수, 맞벌이 여부와 공급 단계별 도시근로자 월평균소득 기준 확인'}],
+            ex:'입주자모집공고일 기준으로 확인하세요. 단지명이나 공고가 있으면 해당 소득·자산 기준을 대조할 수 있어요.'
+          };
+          const sources = (r.src || []).map(k => P.D && P.D.src && P.D.src[k]).filter(Boolean).map(x => ({ t:x.nm, url:x.url || '' }));
+          return ok(card,{},sources);
+        }
         const sr = (r.src || []).map(k => P.D && P.D.src && P.D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' }));
         const o = ok(r, {}, sr); if (r.ask) o.value.ask = { t: clip(r.ask.t, 200), why: clip(r.ask.why, 300) }; return o;
       }
@@ -457,7 +498,13 @@
       }
       return { ok: false, why: 'tool' };
     }
-    return { run, KINDS };
+    async function nearestStation(d) {
+      const S = M(P, 'STN', 'JDJ_STN', './station-near.js');
+      if (!S || !P.stn || !d.jibun) return null;
+      const [xy,poi] = await Promise.all([P.stn.xyOf(d), P.stn.poi(d.sd)]);
+      return S.nearest(poi,xy,{n:1,max:5000})[0] || null;
+    }
+    return { run, KINDS, nearestStation };
   }
   const API = { make, KINDS, cardVal, won, mathCard };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
