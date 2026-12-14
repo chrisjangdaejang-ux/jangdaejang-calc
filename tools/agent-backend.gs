@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v139 변경 요약 한 줄(Codex #200 지적): 01:13 시험 대신 실행 창을 02:40~04:10 으로 넓힘 — 30분 감시가 창 안에서 3번 돌아 첫 실행 요청이 실패해도 한 번 더 시도. 비용 변화 없음. 되돌리기: v138.
  * v138 변경 요약 한 줄(engine #313 — 12/14 01:13 새 질문 상담형 시험이 GitHub 예약 누락으로 아예 안 돎): aiTestWatch(30분 감시 briefWatch 안) — 02:40~03:20 KST 에 오늘 01:00 뒤 시작한 '실제 AI 시험' 실행이 없으면 같은 입력(sim 40·start day·6,000원 상한·새 서버)으로 한 번 대신 실행(GH_WATCH_TOKEN 재사용, 실패 시 한 번 더·운영 메일). 목록을 못 읽으면 실행 안 함. 새 비용 없음(대표 승인된 01:13 시험과 같음, 늦게 온 예약과 겹쳐도 서버 하루 시험 예산이 막음). 되돌리기: v137.
  * v137 변경 요약 한 줄(대표 12/13 08:12~08:36 휴대폰 질문 3개·'지금 바로 적용'): 지시문 규칙 37 참고 꼬리표('참고 · 일반 정보/언론 보도' — 다른 AI 라면 답할 일반 지식도 함께, 참고에는 숫자 없음·자체 자료와 다르면 자체 자료만) · 38 특정인 집(거주·소유 확인·추정 금지, CELEB_PRESS 켬 = 여러 언론 보도 건물 이름까지만) · 39 고급빌라 = 빌라 + 등기상 소규모 아파트(region_rank small·dong).
  * v136 변경 요약 한 줄(v135 운영 화면 시험에서 오늘 원고 안 보임): ownerToday 를 알림 요청 목록(PUSH_ACTIONS)에 넣음 — 빠져 있어 알림 처리로 넘어가지 못하고 원고 확인이 비었음.
@@ -14523,7 +14524,7 @@ function pushTestStatus() {
    ChatGPT 가 워크플로를 직접 실행하지 못해도 원고 등록(머지)만으로 30분 안에 발송 — 검사는 워크플로·서버(pushTestClaim)가 다시 함. 07:00~21:00, 같은 원고 3번·20분 간격까지 */
 /* v138 01:13 새 질문 상담형 시험(ai-live-test.yml cron '13 16') 대신 실행 — 12/14 GitHub 예약이 아예 안 돌아 합격률을 못 잰 날(engine #313).
    02:40~03:20 KST 에 오늘 01:00 KST 뒤 시작한 이 시험 실행이 하나도 없으면 같은 입력(새 질문 40대화·6,000원 상한·새 서버)으로 한 번 실행. 늦게 온 예약 실행과 겹쳐도 서버 하루 시험 예산(AI_TEST_DAY_KRW)이 막아요. 새 비용 없음(대표 승인된 01:13 시험과 같은 것) */
-const AT_WIN = [2 * 60 + 40, 3 * 60 + 20], AT_KICK_MAX = 2;
+const AT_WIN = [2 * 60 + 40, 4 * 60 + 10], AT_KICK_MAX = 2;   // v139 Codex #200: 30분 감시가 창 안에서 최소 3번 돌게(실패 뒤 한 번 더 시도할 자리)
 const AT_RUNS = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/ai-live-test.yml/runs?per_page=10&created=%3E%3D';
 const AT_DISPATCH = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/ai-live-test.yml/dispatches';
 const AT_INPUTS = { set: '', start: 'day', budget: '6000', ep: 'worker', sim: '40' };
@@ -15000,7 +15001,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v138';
+const SERVER_VERSION = 'v139';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
