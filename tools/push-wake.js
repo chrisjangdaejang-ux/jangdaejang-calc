@@ -42,7 +42,8 @@ function urgentCodes(ix, qa) {
 }
 /** 푸시 한 번의 설정 — 내용(payload)은 늘 null */
 function sendArgs(item, mode, keys) {
-  return [{ endpoint: item.e }, null, { vapidDetails: { subject: SUBJECT, publicKey: keys.pub, privateKey: keys.priv }, TTL: 6 * 3600, urgency: 'normal', topic: 'jdj-asst-' + mode }];
+  /* urgency high(12/15): 'normal' 이면 안드로이드 절전(Doze) 중 알림이 몇 분 늦게 옴 — 12/15 대표 휴대폰 08:00 발송이 08:08 도착. 아침 소식은 사람이 바로 보는 알림이라 high */
+  return [{ endpoint: item.e }, null, { vapidDetails: { subject: SUBJECT, publicKey: keys.pub, privateKey: keys.priv }, TTL: 6 * 3600, urgency: 'high', topic: 'jdj-asst-' + mode }];
 }
 /** 결과 나누기: 201·200 = 도착, 404·410 = 만료(지움), 나머지 = 이번엔 실패(그대로 둠) */
 function sortResult(id, code, acc) { if (code === 200 || code === 201 || code === 202) acc.ok.push(id); else if (code === 404 || code === 410) acc.gone.push(id); else acc.err++; return acc; }
