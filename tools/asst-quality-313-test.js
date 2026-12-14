@@ -88,6 +88,19 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     const c = q('5억 일반 토지 소유권이전등기 비용은 항목별로 얼마예요?');
     check('초안: 토지 등기 비용 항목(세금·채권·수수료·보수) · 확인 중', c.id === 'land_reg' && /국민주택채권/.test(JSON.stringify(c.nums)) && /확인 중/.test(c.ex), c.id);
     check('초안 기존 질문 흔들림 없음: 아파트 취득세·전세 만기', q('주거용으로 임대한 오피스텔이 취득세 주택 수에 포함되나요?').id === 'offi_count'); }
+  /* 12/14 새 질문 시험 49184745110 '자료 없음으로 끝냄' 최다 — 상속·증여 법정 기준 초안 4건(확인 중) */
+  { const G = require('../assets/guide-core.js'), q = t => G.infoAnswer(t, { tool: true }) || {}, J = x => JSON.stringify(x.nums || []);
+    const a = q('상증세법 시행령 제49조 기준으로 기간·감정기관 수를 정리해 주세요');
+    check('초안: 평가기간(상속 전후 6개월·증여 전 6개월~후 3개월)·감정 둘 이상(10억 이하 하나) · 확인 중', a.id === 'gift_valtime' && /전후 각 6개월/.test(J(a)) && /뒤 3개월/.test(J(a)) && /둘 이상/.test(J(a)) && /10억 원 이하/.test(J(a)) && a.src.indexOf('gift_v49') >= 0 && /확인 중/.test(a.ex), a);
+    const b = q('부모님 두 분이 반반 증여하면 공제는 어떻게 돼요?');
+    check('초안: 증여재산공제(배우자 6억·성년 5천만·미성년 2천만·기타 친족 1천만)·부모 합산(제47조②) · 확인 중', b.id === 'gift_ded' && /6억/.test(J(b)) && /5천만/.test(J(b)) && /2천만/.test(J(b)) && /1천만/.test(J(b)) && /한 사람/.test(J(b)) && /확인 중/.test(b.ex), b);
+    const c = q('저는 혼자 살고 자식은 없는데요, 조카한테 물려주면 4억 빌라도 상속세가 많이 나오나여?');
+    check('초안: 상속 순위·조카 대습상속·유증 공제 한도·할증 없음 · 확인 중', c.id === 'heir_order' && /형제자매/.test(J(c)) && /대습상속/.test(J(c)) && /제24조/.test(J(c)) && /할증/.test(J(c)) && /확인 중/.test(c.ex), c);
+    const d = q('손자에게 증여하면 할증 있나요');
+    check('초안: 세대생략 할증 30%·미성년 20억 초과 40% · 확인 중', d.id === 'gen_skip' && /30%/.test(J(d)) && /40%/.test(J(d)) && /확인 중/.test(d.ex), d);
+    const sc = require('../assets/guide/scenarios.json').src;
+    check('초안 출처 5개 등록', ['gift_v49', 'gift57', 'inh27', 'inh24', 'civ1000'].every(k => sc[k] && /^https:\/\/www\.law\.go\.kr\//.test(sc[k].url)));
+    check('초안 기존 흔들림 없음: 상속세 일반·이월과세·규칙 경로', q('아버지가 돌아가셨는데 상속세 얼마나 나와요').id === 'inherit' && q('증여받은 집 팔면 양도세는?').id === 'carryover' && !G.infoAnswer('부모님 두 분이 반반 증여하면 공제는 어떻게 돼요?')); }
   console.log(`asst-quality-313(AI 비서 집중 개선 회귀): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
