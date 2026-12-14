@@ -103,7 +103,7 @@ ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_UR
       {getItem: () => JSON.stringify({id:o.id ?? rid,m:o.m ?? 1})},
       {STORE:'x',state:()=>({on:o.on ?? true})},
       {JDJ_AGENTS:{api:'https://script.google.com/macros/s/test/exec'}}, p=>p,
-      async (url,req)=>{calls++;body=JSON.parse(req.body);return {ok:true,json:async()=>body.id!==rid||o.reject?{ok:true,fresh:false}:{ok:true,fresh:true,day:o.day??day,mid:o.mid??mid,msha:o.hash??hh}};},
+      async (url,req)=>{calls++;const bb=JSON.parse(req.body);(o.bodies=o.bodies||[]).push(bb);if(bb.action==='ownerToday')return {ok:true,json:async()=>o.today||{ok:true,fresh:false}};body=bb;return {ok:true,json:async()=>body.id!==rid||o.reject?{ok:true,fresh:false}:{ok:true,fresh:true,day:o.day??day,mid:o.mid??mid,msha:o.hash??hh}};},
       day,{kvPut:()=>{}});
     return {v:await f(!!o.fromPush),calls,body};
   }
@@ -112,6 +112,14 @@ ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_UR
   ok('P0: 미리 보기·알림 진입 유지',(await receiptCase({preview:true})).v[1]===mid && (await receiptCase({fromPush:true})).v[1]===mid);
   ok('P0: 다른 기기·서버 승인 없음은 원고 없음',(await receiptCase({id:'c'.repeat(32)})).v.length===0 && (await receiptCase({reject:true})).v.length===0);
   ok('P0: 알림 꺼짐·잘못된 ID는 조회 안 함',(await receiptCase({on:false})).calls===0 && (await receiptCase({m:0})).calls===0 && (await receiptCase({id:'bad'})).calls===0);
+  /* P0 #132 12/14 08:15 재발(대표 브라우저 탭): 이 화면에 따로 켠 알림(서버 대표 기기 번호와 다름)이 있으면 pushTestPeek 만 물어 빈 답 → 원고 안 보임.
+     이제 미리 보기 기기는 구독과 상관없이 ownerToday 도 함께 물어 먼저 온 올바른 답을 씀(출처 표시 src) */
+  { const T0 = {ok:true,fresh:true,day,mid,msha:hh};
+    const a = await receiptCase({preview:true,id:'c'.repeat(32),today:T0}), b = await receiptCase({preview:true,today:T0}), c = await receiptCase({preview:false,id:'c'.repeat(32),today:T0});
+    ok('P0 12/14: 미리 보기 + 다른 기기 번호 구독 → ownerToday 로 오늘 원고 확인(src today)', a.v[1]===mid && a.v.src==='today' && a.calls===2);
+    ok('P0 12/14: 미리 보기 + 대표 기기 번호 → 원고 확인(두 길 중 먼저 온 것)', b.v[1]===mid && /^(today|peek)$/.test(b.v.src));
+    ok('P0 12/14: 미리 보기 아닌 기기는 ownerToday 를 묻지 않음(대표 원고 비공개 유지)', c.v.length===0 && c.calls===1 && c.body.action==='pushTestPeek');
+    const d = await receiptCase({preview:true,on:false,today:{ok:true,fresh:false}}); ok('P0 12/14: 미리 보기·구독 없음·접수 전 → 빈 답(fail 아님)', d.v.length===0 && !d.v.fail); }
   ok('P0: 지난 날짜·잘못된 해시 거절',(await receiptCase({day:'2026-12-11'})).v.length===0 && (await receiptCase({hash:'bad'})).v.length===0);
 
   /* P0 #132 12/12 09:06 재발(대표 실기기: 서버 접수 08:09 뒤에도 '오늘 전국 소식' 한 줄만) — Playwright 실제 화면 재현 2가지를 실제 함수로 고정:
@@ -162,7 +170,7 @@ ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_UR
       w.api.OMC().at = 0; w.api.omResume(); await new Promise(z => setTimeout(z, 20)); ok('P0 12/12: 이미 표시한 날은 복귀해도 서버에 다시 묻지 않음', w.calls.peek === 2); }
     { const w = await world({ answer: [] }); w.api.omResume(); w.api.omResume(); await new Promise(z => setTimeout(z, 20)); ok('P0 12/12: 복귀 확인은 15초에 한 번', w.calls.peek === 1); }
     { const w = await world({ day: '2026-12-13' }); w.api.omResume(); ok('P0 12/12: 밤새 열어 둔 앱은 날짜가 바뀌면 새로 불러옴(어제 기준 화면 방지)', w.calls.reload === 1 && w.calls.peek === 0); }
-    ok('P0 12/12: 부팅 확인 실패면 다시 시도 + 늦은 답 반영', P.includes('var OMR = omReceipt(false, omFetchApply);') && /OMR\.then\(function \(x\) \{ OMC\.at = Date\.now\(\); if \(x && x\.fail\) omRetry\(\); \}\)/.test(P));
+    ok('P0 12/12: 부팅 확인 실패면 다시 시도 + 늦은 답 반영', P.includes('var OMR = omReceipt(false, omFetchApply);') && /OMR\.then\(function \(x\) \{ OMC\.at = Date\.now\(\); if \(x && \(x\.fail \|\| !x\.length && preview\(\)\)\) omRetry\(\); \}\)/.test(P));
     ok('P0 12/12: 앱 복귀(visibilitychange·pageshow)와 알림 누름이 같은 확인 경로', P.includes("document.addEventListener('visibilitychange', omResume);") && /addEventListener\('pageshow', function \(e\) \{ if \(e && e\.persisted\) omResume\(\); \}\)/.test(P) && P.includes("omCheck('push')"));
     ok('P0 12/12: 화면 판 표시 올림(뒤에 살아 있던 예전 창이 복귀 때 새로 불러옴)', +(/name="jdj-asst-v" content="(\d+)"/.exec(P) || [0, 0])[1] >= 14);
   }

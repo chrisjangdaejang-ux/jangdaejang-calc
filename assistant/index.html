@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="14">
+<meta name="jdj-asst-v" content="15">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <title data-site-prefix>비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -953,10 +953,12 @@ html body.gchat-on .jtab{display:flex!important}
       if (!rendered || !rendered.querySelector('.gb.om')) return;
       var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
       if (!/^https:\/\/script\.google\.com\//.test(api)) return;
-      var pid = p && /^[a-f0-9]{32}$/.test(String(p.id || '')) ? String(p.id) : '';
-      if (!pid && (!preview() || st.get('jdj_ai_runner') === '1')) return;   // 자동 화면 시험 기기(ai-live ui.js)는 대표 표시 확인으로 세지 않음
+      var pid0 = p && /^[a-f0-9]{32}$/.test(String(p.id || '')) ? String(p.id) : '', pvOk = preview() && st.get('jdj_ai_runner') !== '1';   // 자동 화면 시험 기기(ai-live ui.js)는 대표 표시 확인(pv:1)으로 세지 않음
       /* 구독 없는 미리 보기 화면(브라우저 탭)도 표시 기록(v135 pv:1) — owner-shown-check '화면 표시 확인' */
-      fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(pid ? { action: 'pushTestShown', id: pid, mid: cfg.id, msha: cfg.sha256 } : { action: 'pushTestShown', pv: 1, mid: cfg.id, msha: cfg.sha256 }) }).catch(function () {});
+      var send = function (pid) { return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(pid ? { action: 'pushTestShown', id: pid, mid: cfg.id, msha: cfg.sha256 } : { action: 'pushTestShown', pv: 1, mid: cfg.id, msha: cfg.sha256 }) }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
+      /* P0 #132 12/14: 이 화면의 알림 기기 번호가 서버의 대표 기기와 다르면(브라우저 탭에서 따로 켠 알림) 기기 번호 기록은 저장되지 않아요 → ownerToday 로 받은 원고면 pv:1 로 한 번 더 */
+      if (pid0) send(pid0).then(function (j) { if (!(j && j.saved) && pvOk && OMSRC === 'today') send(''); });
+      else if (pvOk) send('');
     } catch (e) {}
   }
   // #132: 이미 등록된 기기의 당일 발송 원고만 서버로부터 복구. 기기 밖에 관심사나 대화는 보내지 않음.
@@ -964,39 +966,67 @@ html body.gchat-on .jtab{display:flex!important}
   /* P0 #132 12/12 09:06(대표 실기기 — 서버 접수 08:09 뒤에도 '오늘 전국 소식' 한 줄만): 확인이 한 번뿐이었어요.
      ① 서버(구글 앱스 스크립트, 1.4MB) 첫 응답이 8초를 넘으면 [] 로 끝나고 다시 묻지 않음 ② 홈 아이콘으로 다시 띄운 설치 앱(뒤에 살아 있던 창)은 새로 불러오지 않아 확인 자체가 없음.
      그래서: 늦게 온 서버 답도 버리지 않고(late), 실패면 다시 묻고(omRetry), 앱으로 돌아올 때마다 다시 확인(omResume). 실패는 fail 표시가 붙은 빈 배열 */
+  /* P0 #132 12/14 08:15(대표 브라우저 탭 — 서버 접수 08:03 뒤에도 원고 없이 자동 소식 카드만): 이 화면에 알림 구독(기기 번호)이 있으면 pushTestPeek 만 물었어요.
+     서버는 '대표 기기로 등록된 번호'일 때만 원고를 알려 주므로, 브라우저 탭에서 따로 켠 알림(다른 기기 번호)이면 빈 답 → 다시 묻지도, ownerToday 로 넘어가지도 않았어요.
+     또 다른 기기에서 먼저 보여 표시 기록(shown)이 생기면 pushTestPeek 은 더 이상 원고를 알려 주지 않아 설치 앱에서도 안 보였어요.
+     그래서: 미리 보기 기기(대표)는 알림 구독과 상관없이 항상 ownerToday 도 함께 묻고, 둘 중 먼저 온 올바른 답을 써요. 둘 다 실패면 fail(다시 묻기) */
   function omReceipt(fromPush, late) {
     // P0 #132: 일반 주소/홈 아이콘에서도 기존 아침 알림 가입 기기는 당일 접수 확인. 서버가 대표 기기 ID와 일치할 때만 원고를 승인한다.
     try {
       var p = JSON.parse(LSO.getItem(PUSH.STORE) || 'null'), api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';
-      /* 대표 12/13 08:49 '알림은 보조 수단': 알림 구독이 없는 미리 보기 화면(브라우저 탭)도 서버에 오늘 원고 id·해시를 물어 같은 원고를 보여 줌(v135 ownerToday) */
-      if ((!p || !p.m || !PUSH.state().on || !/^[a-f0-9]{32}$/.test(String(p.id || ''))) && preview() && /^https:\/\/script\.google\.com\//.test(api)) {
+      if (!/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve([]);
+      var sub = !!(p && p.m && PUSH.state().on && /^[a-f0-9]{32}$/.test(String(p.id || ''))), asks = [];
+      /* 대표 12/13 08:49 '알림은 보조 수단': 미리 보기 기기(대표)는 알림 구독이 있든 없든 서버에 오늘 원고 id·해시를 물어 같은 원고를 보여 줌(v135 ownerToday) */
+      if (preview()) {
         var Q = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'ownerToday' }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-          if (!j || typeof j !== 'object') { var f = []; f.fail = 1; return f; }
-          if (!(j.ok && j.fresh && j.day === TODAY && /^owner-\d{8}-v\d{1,3}$/.test(String(j.mid || '')) && /^[a-f0-9]{64}$/.test(String(j.msha || '')))) return [];
-          return [TODAY, j.mid, j.msha];
-        }).catch(function () { var f = []; f.fail = 1; return f; });
-        return Promise.resolve(within(Q, 8000)).then(function (x) { if (Array.isArray(x)) return x; if (typeof late === 'function') Q.then(function (y) { if (Array.isArray(y) && y.length) late(y); }); var f = []; f.fail = 1; return f; });
+          if (!j || typeof j !== 'object') return omFail();
+          if (!omGood(j)) return [];
+          var y = [TODAY, j.mid, j.msha]; y.src = 'today'; return y;
+        }).catch(omFail);
+        asks.push(Q);
       }
-      if (!p || !p.m || !PUSH.state().on || !/^[a-f0-9]{32}$/.test(String(p.id || '')) || !/^https:\/\/script\.google\.com\//.test(api)) return Promise.resolve([]);
-      var fail = function () { var f = []; f.fail = 1; return f; };
-      var P = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-        if (!j || typeof j !== 'object') return fail();   // 서버 오류 화면·빈 답 → 다시 물을 수 있게
-        if (!(j && j.ok && j.fresh && j.day === TODAY && /^owner-\d{8}-v\d{1,3}$/.test(String(j.mid || '')) && /^[a-f0-9]{64}$/.test(String(j.msha || '')))) return [];
-        if (TH.kvPut) TH.kvPut('otid', [String(p.id), api]);
-        return [TODAY, j.mid, j.msha];
-      }).catch(fail);
-      return Promise.resolve(within(P, 8000)).then(function (x) {
+      if (sub) {
+        var P = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          if (!j || typeof j !== 'object') return omFail();   // 서버 오류 화면·빈 답 → 다시 물을 수 있게
+          if (!omGood(j)) return [];
+          if (TH.kvPut) TH.kvPut('otid', [String(p.id), api]);
+          var y = [TODAY, j.mid, j.msha]; y.src = 'peek'; return y;
+        }).catch(omFail);
+        asks.push(P);
+      }
+      if (!asks.length) return Promise.resolve([]);
+      var ALL = omFirst(asks);
+      return Promise.resolve(within(ALL, 8000)).then(function (x) {
         if (Array.isArray(x)) return x;
-        if (typeof late === 'function') P.then(function (y) { if (Array.isArray(y) && y.length) late(y); });   // 8초 뒤에 온 서버 답도 반영
-        return fail();
+        if (typeof late === 'function') ALL.then(function (y) { if (Array.isArray(y) && y.length && OMC.done !== TODAY) Promise.resolve(late(y)).then(function (ok) { if (!ok) omRetry(); }); });   // 8초 뒤에 온 서버 답도 반영
+        return omFail();
       });
     } catch (e) { return Promise.resolve([]); }
   }
+  function omGood(j) { return !!(j && j.ok && j.fresh && j.day === TODAY && /^owner-\d{8}-v\d{1,3}$/.test(String(j.mid || '')) && /^[a-f0-9]{64}$/.test(String(j.msha || ''))); }
+  function omFail() { var f = []; f.fail = 1; return f; }
+  /** 여러 확인 중 원고 확인이 하나라도 오면 그것, 아니면 하나라도 실패면 fail, 모두 '없음'이면 [] */
+  function omFirst(asks) {
+    return new Promise(function (res) {
+      var left = asks.length, failed = false;
+      asks.forEach(function (q) {
+        Promise.resolve(q).catch(omFail).then(function (x) {
+          if (Array.isArray(x) && x.length) return res(x);
+          if (!Array.isArray(x) || x.fail) failed = true;
+          if (--left === 0) res(failed ? omFail() : []);
+        });
+      });
+    });
+  }
   /* 원고 확인 → 사이트 원고 받기 → 해시 확인 → 표시. 부팅 뒤(늦은 답·다시 시도·앱 복귀·알림)에 쓰는 길 — 표시되면 오늘 소식 정리(refresh)와 위치 맞춤까지 */
-  var OMC = { busy: 0, at: 0, n: 0, t: 0, done: '' };
+  var OMC = { busy: 0, at: 0, n: 0, t: 0, done: '' }, OMSRC = '';
+  /** 이 원고가 이미 오늘 대화에 펼쳐져 있나 */
+  function omHave(id) { try { return !!(CHAT && CHAT.log().some(function (m) { return m && m.om && !m.gone && m.id === 'om:' + id; })); } catch (e) { return false; } }
   function omFetchApply(receipt) {
     if (!receipt || !receipt.length || !OMX) return Promise.resolve(false);
-    return J(SITE + 'assistant/owner-msg.json?day=' + TODAY).then(function (c) {
+    if (omHave(receipt[1])) { OMC.done = TODAY; return Promise.resolve(true); }
+    /* 원고 해시를 주소에 붙여 받음: 접수 전에 받아 둔 예전 원고(휴대폰·사이트 중간 저장)가 다시 오지 않게 — 원고마다 주소가 달라요 */
+    return J(SITE + 'assistant/owner-msg.json?day=' + TODAY + '&h=' + String(receipt[2] || '').slice(0, 12)).then(function (c) {
       if (!c || typeof c.text !== 'string') return false;
       return OMX.sha(c.text).then(function (h) {
         var ok = false; try { ok = omApply(c, receipt, h); } catch (e) {}
@@ -1005,17 +1035,19 @@ html body.gchat-on .jtab{display:flex!important}
       });
     }).catch(function () { return false; });
   }
+  /* 다시 묻기(실패·대표 기기에서 아직 접수 전·표시 실패): 5초·15초·45초·2분, 대표 기기(미리 보기)는 그 뒤 3분마다 — 오늘 원고가 보일 때까지 최대 약 2시간(40번) */
   function omRetry() {
     var W = [5000, 15000, 45000, 120000];
-    if (OMC.t || OMC.n >= W.length || OMC.done === TODAY) return;
-    OMC.t = setTimeout(function () { OMC.t = 0; omCheck('retry'); }, W[OMC.n++]);
+    if (OMC.t || OMC.n >= (preview() ? 40 : W.length) || OMC.done === TODAY) return;   // 일반 기기는 예전처럼 네 번까지(서버 부담 상한)
+    var ms = OMC.n < W.length ? W[OMC.n] : 180000; OMC.n++;
+    OMC.t = setTimeout(function () { OMC.t = 0; omCheck('retry'); }, ms);
   }
   function omCheck(why) {
     if (!CHAT || !OMX || OMC.busy || OMC.done === TODAY) return Promise.resolve(false);
     OMC.busy = 1; OMC.at = Date.now();
     return omReceipt(why === 'push', omFetchApply).then(function (receipt) {
-      if (!receipt.length) { if (receipt.fail) omRetry(); return false; }
-      return omFetchApply(receipt);
+      if (!receipt.length) { if (receipt.fail || preview()) omRetry(); return false; }
+      return omFetchApply(receipt).then(function (ok) { if (!ok) omRetry(); return ok; });   // 접수는 됐는데 표시 단계에서 실패(원고 파일·해시·화면) → 다시
     }).catch(function () { return false; }).then(function (x) { OMC.busy = 0; return x; });
   }
   /* 설치 앱을 홈 아이콘으로 다시 띄우거나 탭으로 돌아옴: 날짜가 바뀌었으면 새로 불러오고(오늘 기준 다시 계산), 같은 날이면 오늘 원고만 다시 확인(15초에 한 번) */
@@ -1027,10 +1059,13 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function omApply(cfg, sent, h) {
     if (!CHAT || !OMX || !cfg) return false;
+    OMSRC = sent && sent.src || '';
     var v2 = !!(cfg.v === 2 || cfg.sha256 != null);
     if (v2 && h !== cfg.sha256) return false;
+    /* 이미 본 원고로 표시돼 있어도 오늘 대화에 그 원고가 없으면(대화 정리·저장 실패) 다시 펼침 — 서버가 접수한 원고는 반드시 보이게 */
+    var lso = v2 && OMX.sentOk(cfg, TODAY, sent) && !omHave(cfg.id) ? { getItem: function (k) { return k === OMX.SEEN ? '[]' : LSO.getItem(k); } } : LSO;
     // v2 는 서버 승인된 해당 기기에서만, v1 은 기존 미리 보기 제한 유지.
-    if (!OMX.active(cfg, TODAY, v2 ? OMX.sentOk(cfg, TODAY, sent) : preview(), LSO, sent)) {
+    if (!OMX.active(cfg, TODAY, v2 ? OMX.sentOk(cfg, TODAY, sent) : preview(), lso, sent)) {
       if (v2 && OMX.sentOk(cfg, TODAY, sent) && CHAT.log().some(function (m) { return m && m.om && !m.gone && m.id === 'om:' + cfg.id && m.t === cfg.text; })) omShown(cfg);
       return false;
     }
@@ -1038,7 +1073,7 @@ html body.gchat-on .jtab{display:flex!important}
     try { LSO.setItem(OMX.BAK, JSON.stringify({ id: cfg.id, day: TODAY, at: Date.now(), st: CHAT.state ? CHAT.state() : null, rows: S.today })); } catch (e) {}
     var at = Date.now(), om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
     // 오늘 기존 질문·답변·문맥은 지우지 않는다. 기존 자동 아침 소식만 접어 구분.
-    S.today.forEach(function (m) { if (m && (m.am && /^p:/.test(String(m.id || '')) || m.more && !m.omm || m.hello || m.om)) m.gone = 1; });
+    S.today.forEach(function (m) { if (m && (m.am && /^p:/.test(String(m.id || '')) || m.more && !m.omm || m.hello || m.om || /^omdiag:/.test(String(m.id || '')))) m.gone = 1; });   // 예전 '알림이 꺼져 있어…' 안내 줄도 원고가 오면 숨김
     CHAT.push([om], true); if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true);
     if (F.more.length) omFold(F.more, F.ids);
     OMX.markSeen(LSO, cfg.id); OMID = om.id; T('asst_owner_msg', { v: cfg.id });
@@ -2055,15 +2090,15 @@ html body.gchat-on .jtab{display:flex!important}
   /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data) — calc 사이트에는 news.json 이 없어 404 콘솔 오류가 나므로 부르지 않음(자리는 null 로 유지) */
   FRESH.then(function () {
     var OMR = omReceipt(false, omFetchApply);
-    OMR.then(function (x) { OMC.at = Date.now(); if (x && x.fail) omRetry(); });
-    /* 대표 기기 진단(12/13 08:41 owner-shown-check '기기가 원고를 가져간 횟수 0번'): 미리 보기 기기인데 이 화면에 알림 구독이 없으면(브라우저 탭으로 열었거나 알림 권한·구독이 풀림) 대표 원고 접수를 물을 수 없음 → 하루 한 번 이유와 할 일을 한 줄로 */
-    OMR.then(function (x) { try { var ps = PUSH && PUSH.state ? PUSH.state() : null; if (!preview() || (x && x.length) || !ps || (ps.on && ps.perm === 'granted') || !CHAT || (CHAT.find && CHAT.find('omdiag:' + TODAY))) return;
-      CHAT.push([{ who: 'bot', id: 'omdiag:' + TODAY, at: Date.now(), t: '이 화면은 휴대폰 알림이 ' + (ps.perm === 'denied' ? '막혀' : '꺼져') + ' 있어 오늘 대표 원고를 받을 수 없어요. 홈 화면에 설치한 앱으로 열고, 설정의 [휴대폰 알림 켜기]를 눌러 주세요.' }], true); T('asst_omdiag', { on: ps.on ? 1 : 0, perm: ps.perm, sa: ps.standalone ? 1 : 0 }); } catch (e) {} });   // P0 #132: 8초 안에 답이 없거나 서버 오류면 5초·15초·45초·2분 뒤 다시
+    OMR.then(function (x) { OMC.at = Date.now(); if (x && (x.fail || !x.length && preview())) omRetry(); });   // 대표 기기: 아직 접수 전이어도 다시 확인
+    /* (12/14) 예전 '알림이 꺼져 있어 원고를 받을 수 없어요' 안내 줄은 뺐어요: 미리 보기 기기는 알림 구독 없이도 ownerToday 로 원고를 받아요(대표에게 조작을 요구하지 않음) */
     var OMP = OMR.then(function (receipt) { return preview() || receipt.length ? J(SITE + 'assistant/owner-msg.json?day=' + TODAY) : null; });
     return Promise.all([J(DATA + 'index.json'), J(DATA + 'qa.json'), J(DATA + 'market.json'), J(JB.DATA + 'data/news.json'), Promise.resolve(null), OMP,
       OMR.then(function (receipt) { return receipt.length ? receipt : (preview() && TH.kvGet ? TH.kvGet('omsend') : []); }), OMP.then(function (c) { return c && OMX && typeof c.text === 'string' && c.sha256 ? OMX.sha(c.text) : ''; }).catch(function () { return ''; })]);
   }).then(function (r) {
-    try { if (omApply(r[5], r[6], r[7])) OMC.done = TODAY; } catch (e) {}
+    try { if (omApply(r[5], r[6], r[7]) || r[6] && r[6].length && omHave(r[6][1])) OMC.done = TODAY; } catch (e) {}
+    /* 접수 확인은 왔는데 첫 표시가 안 됐으면(먼저 받은 원고 파일이 예전 것·해시 다름 등) 원고 해시 주소로 다시 받고, 그래도 안 되면 다시 묻기 */
+    if (OMC.done !== TODAY && Array.isArray(r[6]) && r[6].length && r[6][0] === TODAY) omFetchApply(r[6]).then(function (ok) { if (!ok) omRetry(); });
     IX = r[0]; QA = r[1]; M = r[2]; LOADERR = !IX; $('lderr').hidden = !LOADERR;
     NEWS = [r[3], r[4]].filter(function (n) { return n && n.at && n.items; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0] || null;
     return refresh();
