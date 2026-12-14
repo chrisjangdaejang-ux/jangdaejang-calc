@@ -22,3 +22,25 @@ assert.match(calc(),/−264/);
 o.std=0;
 assert.doesNotMatch(calc(),/<table/);
 console.log('입주·단지 비교·이자·세금·수익률 검증 통과');
+
+// 실제 계산기와 독립적으로 100만원씩 전수 탐색하여 경계와 첫 회수 가격 대조
+const T = require('../tax/tax-engine.js');
+const X = require('../assets/premium-extra.js');
+const L = require('../assets/loan-core.js');
+for (const buy of [43000, 87500, 115000, 149000, 175000]) {
+  const input = {T, today:'2026-12-14', buy, sale:buy, houses:1, resid:2, std:26700, adj:false};
+  const taxes = X.taxRows(input);
+  for (const row of taxes.rows) {
+    const fixed = 2000 + row.h * 1000 + row.holdSum / 10000;
+    const price = I.recovery(buy,fixed,row.taxAt,L);
+    let candidate = buy;
+    while (candidate <= buy*2) {
+      const tax = X.taxRows({...input,sale:candidate}).rows.find(r=>r.h===row.h).cgt;
+      if (candidate-buy-fixed-L.brokerSale(candidate).broker-tax/10000 >= 0) break;
+      candidate += 100;
+    }
+    assert.equal(price,candidate);
+  }
+}
+assert.equal(I.recovery(43000,4000,()=>({total:NaN}),L),null);
+console.log('25개 가격·기간의 회수액 전수 대조 및 결측 검증 통과');

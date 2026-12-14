@@ -81,9 +81,33 @@
     return out + '<p><b>보유 · 매도</b> · 집값이 10% 낮아지면 지금 추정 시세보다 ' + fmt(x.P/10) + ' 낮은 ' + fmt(x.P*0.9) + '이에요. 아래 팔 가격에 넣으면 기간별 손익을 비교할 수 있어요.</p><small>변화 폭은 부담을 가늠하기 위한 가정이에요. 실제 변동을 예측한 값이 아니에요.</small></div>';
   }
 
-  function result(o, R, m, sellFee, etc, fmt) {
+  // 중개보수 요율이 바뀌면 순손익이 일시적으로 줄 수 있어 요율 구간별로 탐색.
+  // 매도가 100만원 단위. 회수액은 가격 전망이 아니며 탐색 한도 밖은 표시하지 않는다.
+  function recovery(buy, fixed, taxAt, loan) {
+    const net = p => p - buy - fixed - loan.brokerSale(p).broker - taxAt(p).total / 10000;
+    const cap = Math.ceil((buy + fixed) * 4 / 100);
+    if (!Number.isSafeInteger(cap) || !Number.isFinite(buy) || buy <= 0) return null;
+    let lo = Math.ceil((buy + fixed) / 100);
+    for (const [limit] of loan.FEE_SALE) {
+      let hi = Math.min(cap, Math.ceil(limit / 100) - 1);
+      if (hi < lo) continue;
+      if (net(hi * 100) < 0) { lo = hi + 1; continue; }
+      while (lo < hi) {
+        const mid = lo + Math.floor((hi - lo) / 2);
+        if (net(mid * 100) >= 0) hi = mid;
+        else lo = mid + 1;
+      }
+      const price = lo * 100;
+      return net(price) >= 0 && net(price - 100) < 0 ? price : null;
+    }
+    return null;
+  }
+
+  function result(o, R, m, sellFee, etc, fmt, loan, panel, x) {
+    if (panel) panel.replaceChildren();
     if (!R.one || !o.std || o.buy !== o.price || !['none','first'].includes(m.c.own) || !o.buy) return '<p>비용 반영 손익은 무주택·생애최초로 지금 시세에 매수해 1주택을 보유하는 경우에 공시가격을 입력하면 표시돼요.</p>';
     let balance = m.l.L, interest = 0, month = 0;
+    const points = [];
     const rows = R.rows.map(r => {
       while (month < Math.min(r.h, m.c.term)*12) {
         const charge = balance * m.c.rate / 1200;
@@ -92,12 +116,48 @@
         month++;
       }
       const net = o.sale - o.buy - m.cd.total - sellFee - etc - interest - r.total / 10000;
+      if (loan && r.taxAt && r.holdSum != null) {
+        const fixed = m.cd.total + etc + interest + r.holdSum / 10000;
+        const price = recovery(o.buy, fixed, r.taxAt, loan);
+        if (price) points.push({ h: r.h, price, net, interest, hold: r.holdSum / 10000, fee: loan.brokerSale(price).broker, tax: r.taxAt(price).total / 10000 });
+      }
       return `<tr><td>${r.h}년</td><td>${fmt(interest)}</td><td><b>${net < 0 ? '−' : ''}${fmt(Math.abs(net))}</b><br>${(100*net/o.buy).toFixed(1)}%</td></tr>`;
     });
+    if (panel && points.length) {
+      const last = x.peers[0];
+      const caution = last && last.n === 1 ? '최근 거래월에 한 건만 거래됐어요. 계약 전 같은 면적의 비슷한 층·향 거래를 더 확인하세요.' : '';
+      panel.innerHTML = `<section style="margin-top:18px;padding:16px;border:1px solid #cbd5ee;border-radius:14px;background:#f6f8ff">
+        <h3>얼마에 팔아야 비용까지 회수할까요?</h3>
+        <p>${x.stale ? '마지막 거래월 기준 ' : ''}${fmt(o.buy)}에 사면 처음에 <b>현금 ${fmt(m.need)}</b>이 필요하고 매달 원리금은 <b>${fmt(m.mon)}</b>이에요.</p>
+        <label>보유 기간 <select style="font-size:16px;padding:7px 12px;border-radius:8px">${points.map(v => `<option value="${v.h}" ${v.h === (x.holdYears || 2) ? 'selected' : ''}>${v.h}년</option>`).join('')}</select></label>
+        <div aria-live="polite"></div>
+        <small>비용 회수 기준은 예상 시세와 달라요. ${caution}</small>
+        <details class="jp-check"><summary>어떤 비용을 넣었나요?</summary>
+        <p data-split></p>
+        <small>보유 기간이 지난 다음 날 매도하는 1주택 기준이에요. 100만원 단위로 매도가를 높여 손실이 사라지는 첫 금액을 찾았어요. 중개보수는 상한, 금리·공시가격은 고정, 양도세 필요경비는 0원으로 가정해 실제보다 비용이 커질 수 있어요. 거주 편익·임대수입·추가 수리비는 제외해요.</small></details></section>`;
+      const select = panel.querySelector('select');
+      const update = () => {
+        const v = points[select.selectedIndex];
+        x.holdYears = v.h;
+        const gap = v.price - o.buy;
+        const other = points.find(p => p.h === (v.h === 1 ? 2 : 1));
+        const explain = v.h <= 2 && other && (v.h === 1 ? v : other).price > (v.h === 2 ? v : other).price &&
+          (v.h === 1 ? v : other).tax > (v.h === 2 ? v : other).tax
+          ? '<p>이 조건에서는 1년 뒤 팔 때 단기 양도세 부담이 커서 2년 뒤보다 비용 회수에 필요한 매도가가 더 높아요. 양도세 계산에서 필요경비는 0원으로 가정했어요.</p>' : '';
+        const outcome = Math.round(Math.abs(v.net)) ? fmt(Math.abs(v.net)) + (v.net < 0 ? ' 손실' : ' 이익') : '손익 약 0원';
+        panel.querySelector('[aria-live]').innerHTML = `<p><strong style="font-size:1.35em;color:#3730a3">${fmt(v.price)}</strong> · 매입가보다 ${fmt(gap)} 높아요 (+${(100*gap/o.buy).toFixed(1)}%).</p>
+          <div style="display:flex;height:12px;border-radius:8px;overflow:hidden" aria-hidden="true"><div style="width:${100*o.buy/v.price}%;background:#4338ca"></div><div style="flex:1;background:#0f847c"></div></div>
+          <p><b style="color:#3730a3">매입가 ${fmt(o.buy)}</b> ＋ <b style="color:#09665f">회수할 비용 약 ${fmt(gap)}</b></p>
+          <p>${v.h}년 뒤 ${fmt(o.sale)}에 팔면 <b>${outcome}</b>으로 계산돼요.</p>${explain}`;
+        panel.querySelector('[data-split]').textContent = `회수 기준 가격으로 팔 때 취득세 등과 매수 중개보수 ${fmt(m.cd.total)}, 대출이자 ${fmt(v.interest)}, 보유세 ${fmt(v.hold)}, 양도세 ${fmt(v.tax)}, 매도 중개보수 ${fmt(v.fee)}, 기타 비용 ${fmt(etc)}을 반영했어요.`;
+      };
+      select.onchange = update;
+      update();
+    }
     return '<h3>매도 후 손익 · 매입가 대비 누적 수익률</h3><div class="tblwrap"><table class="pr-tbl"><thead><tr><th>보유</th><th>누적 이자</th><th>손익 · 수익률</th></tr></thead><tbody>' + rows.join('') +
       '</tbody></table></div><small>매매 차액에서 취득세 등과 매수 중개보수 합계 ' + fmt(m.cd.total) + ', 매도 중개보수 상한 ' + fmt(sellFee) + ', 기타 비용 ' + fmt(etc) + ', 위 표 세금과 누적 이자를 뺐어요. 금리는 일정하다고 봤어요. 원금 상환은 비용에서 제외했고 임대 수입·수리비·중도상환수수료·물가 변화는 반영하지 않았어요.</small>';
   }
-  const api = { supply, comparison, local, risk, result };
+  const api = { recovery, supply, comparison, local, risk, result };
   if (typeof module !== 'undefined') module.exports = api;
   else root.JDJ_INSIGHT = api;
 })(typeof window !== 'undefined' ? window : {});

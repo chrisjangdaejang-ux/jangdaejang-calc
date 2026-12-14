@@ -149,7 +149,8 @@
         <div><span>최근 6개월</span><b>${x.ch == null ? '-' : (x.ch >= 0 ? '+' : '') + (x.ch * 100).toFixed(1) + '%'}</b><small>평당가 변화</small></div>
         <div><span>실거래</span><b>${x.n}건</b><small>자료 기간 거래 수</small></div>
         <div><span>구 평균 대비</span><b>${x.rel == null ? '-' : (x.rel >= 0 ? `${Math.round(x.rel * 100)}% 낮음` : `${Math.round(-x.rel * 100)}% 높음`)}</b><small>평당가 기준</small></div>
-      </div></div>
+      </div>
+      ${insight ? '<div data-recovery></div>' : ''}</div>
       <div class="pr-sec" data-sec="trend"><h3>최근 3년 시세 흐름</h3>${chart(x.series, IX.months)}</div>
       ${insight ? insight.local(x, g, window.JDJ_REGION_NOTES, esc, fmt) : ''}
       <div class="pr-sec" data-sec="fv"><h3>${f.fv != null ? '미래가치 점수와 그 이유' : '단지 특성과 지역 흐름'}</h3>
@@ -254,8 +255,8 @@
       on('cI', 'income', true); on('cC', 'cash', true); on('cO', 'own', false); on('cR', 'rate', true);
       if (PX()) {
         PX().css();
-        PX().bindTax(box, items, { persist: !S._tmp, result: insight && ((x, o, R) =>
-          insight.result(o, R, money(x), LOAN().brokerSale(o.sale).broker, S.etc, fmt)) });
+        PX().bindTax(box, items, { persist: !S._tmp, result: insight && ((x, o, R, panel) =>
+          insight.result(o, R, money(x), LOAN().brokerSale(o.sale).broker, S.etc, fmt, LOAN(), panel, x)) });
       }
       if (NARON) box.querySelectorAll('.nar').forEach(el => { const x = items[+el.id.slice(4)];
         window.JDJ_NAR.bind(el); });
