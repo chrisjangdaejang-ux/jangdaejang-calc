@@ -5,6 +5,7 @@
    결과: result.json(rows) · summary.md(질문 / 실제 답 첫 줄 / AI 여부 / 합격·불합격 / 이유 표) */
 'use strict';
 const fs = require('fs'), path = require('path');
+const G = require('./grade.js');
 const SIM = require('./sim.js');
 const FALLBACK = /바로 계산하지 못해요|정확히 못 알아들었어요|AI 연결이 잠시 원활하지 않아|AI 답이 늦어|AI 답이 평소보다 늦어지고/;
 const SCEN = /어느 아파트인가요|단지 이름을 알려|이 가격, 신고가인가요/;
@@ -67,16 +68,18 @@ async function runUi(o, ctx0) {
       const ai = llm.length > l0, fb = FALLBACK.test(v.text), scen = SCEN.test(v.text);
       const card = /(아파트|곳)\s*\d*곳|\d+곳\n|전용 3\.3㎡당|최근 거래가\(총액\)/.test(v.text);   // 집예보 자료 카드(지역 순위 등)는 규칙이어도 답
       const fails = [].concat(!ai && !card ? ['실제 AI 요청 없음(규칙 답)'] : [], fb ? ['폴백·장애 문구'] : [], scen ? ['엉뚱한 단지 되묻기'] : [], v.over || v.sw > 412 ? ['화면 넘침'] : [], !v.text ? ['빈 답'] : []);
-      (it.turns[k].checks || []).forEach(c => { try { const re = new RegExp(c.re); if (c.k === 'has' && !re.test(v.text)) fails.push(c.cause || '필수 내용 없음'); if (c.k === 'not' && re.test(v.text)) fails.push(c.cause || '금지 내용'); } catch (e) {} });
+      if (stable < 6) fails.push('답변 표시 완료 미확인');
+      (it.turns[k].checks || []).forEach(c => { try { const re = new RegExp(c.re); if (c.k === 'has' && !re.test(v.text)) fails.push(c.cause || '필수 내용 없음'); if (c.k === 'not' && re.test(v.text)) fails.push(c.cause || '금지 내용'); } catch (e) { fails.push('검사식 오류'); } });
       const tr = await pg.evaluate(() => window.JDJ_LAST_TRACE || null).catch(() => null), res = tr && Array.isArray(tr.res) ? tr.res : [], tools = tr && Array.isArray(tr.tools) ? tr.tools : [];
       let jd = null;
-      if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || ''); judgeWon += jd.won || 0; if (jd.ok === false) (jd.fails || []).forEach(f => fails.indexOf(f) < 0 && fails.push(f)); }
+      if (KEY && v.text) { jd = await SIM.judgeTurn(KEY, P, hist, q, { text: v.text, res }, it.turns[k].expect || ''); judgeWon += jd.won || 0; }
+      if (KEY) G.applyJudge(fails, jd);
       hist.push({ r: 'u', t: q }); hist.push({ r: 'b', t: clip(v.text, 900) });
       const first = clip(v.text.split('\n').find(x => x.trim()) || '', 140);
-      rows.push({ sid: it.id, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, card, kind: 'ui', text: clip(v.text, 2500), first, ms, ack, shot,
+      rows.push({ sid: it.id, act: it.turns[k].act, i: k, domain: it.domain || '화면', q, ok: !fails.length, fails, cats: fails.length ? ['ui'] : [], live: ai, card, kind: 'ui', text: clip(v.text, 2500), first, ms, ack, shot,
         judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, m: jd.fakemem ? 1 : 0, d: jd.nodata ? 1 : 0, why: jd.why } : undefined, warns: [], tools,
         res: res.map(x => ({ tool: x.tool, ok: !!(x.r && x.r.ok), why: (x.r && x.r.why) || '', head: clip(x.r && x.r.value && x.r.value.head, 120) })), fb: tr && tr.fb || '' });
-      console.log(`${it.id}#${k + 1} ${ai ? 'AI' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '합격'} | ${q} → ${first}`);
+      console.log(`${it.id}#${k + 1} ${ai ? 'AI' : '규칙'} ${fails.length ? '불합격 ' + fails.join('·') : '발화 자동 검사 무오류'} | ${q} → ${first}`);
     }
     if (errs.length) meta.pageErrors = (meta.pageErrors || []).concat(errs).slice(0, 10);
     await ctx.close();
@@ -86,14 +89,16 @@ async function runUi(o, ctx0) {
   const sum = { n, ok, live, rate: n ? Math.round(ok / n * 1000) / 10 : 0, liveRate: n ? Math.round(live / n * 1000) / 10 : 0, won: Math.round(judgeWon * 10) / 10, cats: {}, ui: 1, ackP50: pq(acks, 50), ackP95: pq(acks, 95), ackMiss: rows.filter(r => r.ack < 0).length };
   rows.forEach(r => r.fails.forEach(f => { sum.cats[f] = (sum.cats[f] || 0) + 1; }));
   const esc = s => String(s).replace(/\|/g, '/');
+  meta.dialog = G.dialogEvidence(rows, items.map(it => ({ sid:it.id, n:(it.turns || []).length })));
   const md = [`# 실제 화면 시험 — ${meta.at}`, '', `- 실행: ${meta.run} · 코드 ${meta.ref} · 세트 ${meta.set} · 412×900 미리 보기 기기 · 운영 서버·실제 OpenAI`,
-    `- **턴 ${n} · 합격 ${ok}(${sum.rate}%) · 실제 AI 요청 ${live}(${sum.liveRate}%)** · 채점 AI 약 ${sum.won}원 · 화면 사진: Actions 산출물 shots/`, '',
+    G.dialogNote(meta.dialog),
+    `- **턴 ${n} · 발화 자동 검사 무오류 ${ok}(${sum.rate}%) · 실제 AI 요청 ${live}(${sum.liveRate}%)** · 채점 AI 약 ${sum.won}원 · 화면 사진: Actions 산출물 shots/`, '',
     '## 불합격 유형', '', ...Object.entries(sum.cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${v}`), '',
     '## 결과표', '', '| 질문 | 실제 답 첫 줄 | AI | 판정 | 이유 |', '|---|---|---|---|---|',
-    ...rows.map(r => `| ${esc(r.q)} | ${esc(r.first)} | ${r.live ? 'AI' : r.card ? '자료 카드' : '규칙'} | ${r.ok ? '합격' : '불합격'} | ${esc(r.fails.join(' · ') + (r.judge && r.judge.why ? ' — ' + r.judge.why : ''))} |`)].join('\n');
+    ...rows.map(r => `| ${esc(r.q)} | ${esc(r.first)} | ${r.live ? 'AI' : r.card ? '자료 카드' : '규칙'} | ${r.ok ? '발화 자동 검사 무오류' : '불합격'} | ${esc(r.fails.join(' · ') + (r.judge && r.judge.why ? ' — ' + r.judge.why : ''))} |`)].join('\n');
   fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify({ meta, sum, rows }, null, 1));
   fs.writeFileSync(path.join(out, 'summary.md'), (FIRST ? '- ' + FIRST + '\n\n' : '') + md);
   if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); } catch (e) {}
-  console.log(`실제 화면 시험: 턴 ${n} · 합격 ${ok}(${sum.rate}%) · 실제 AI ${live}`);
+  console.log(`실제 화면 시험: 턴 ${n} · 발화 자동 검사 무오류 ${ok}(${sum.rate}%) · 실제 AI ${live}`);
 }
 module.exports = { runUi, FALLBACK };
