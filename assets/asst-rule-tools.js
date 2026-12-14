@@ -314,7 +314,7 @@
   function exampleCard(q, G) {
     if (!G || !G.moneys) return null;
     const sale = /분양가|공급금액/.test(q) && /계약금/.test(q);
-    const toJeonse = /월세/.test(q) && /전세\s*(?:로|환산|전환|보증금으로)/.test(q) && /환산|전환|바꾸|바꿔|돌리|치면/.test(q);
+    const toJeonse = /월세/.test(q) && /전세\s*(?:로|환산|전환|보증금으로)/.test(q) && /환산|전환|바꾸|바꿔|돌리|치면|전세\s*로\s*얼마/.test(q);
     if (!sale && !toJeonse) return null;
     const ms = G.moneys(q);
     const supplied = Array.from(q.matchAll(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트)/g), m => +m[1]);
@@ -336,6 +336,53 @@
     return res('전세 환산 예시 — '+nums.map(n=>n.k+' '+n.v).join(', '),nums,
       ['보증금 '+wonX(dep)+' + 월세 '+wonX(m.wrent)+' × 12 ÷ 연 전환율',note],note);
   }
+  // 현재 대화의 사용자 발화만 사용한다. 다른 주제 뒤의 비율은 이전 금액에 적용하지 않는다.
+  function directTurn(text, log, G) {
+    const q = String(text || '').trim();
+    const rate = /^(?:그럼|그러면|아니|그렇다면)?\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로|퍼)\s*(?:로|으로|라면|면|는|일\s*때|일\s*경우)?\s*(?:보면|하면|하면요|계산해\s*줘|얼마야|얼마예요|요)?[?？.!]*$/;
+    const recall = /^(?:앞에서|아까|방금|전에)?\s*(?:내가\s*)?(?:정정한|말한|바꾼|얘기한)?\s*(?:내\s*돈|현금|자기\s*자금)(?:은|이|을)?\s*얼마(?:라고|였|라|로)?\s*(?:말)?(?:했지|했어|했죠|했더라|였지|지|더라|고 했지)[?？.!]*$/;
+    const m = q.match(rate);
+    if (!m && !recall.test(q) && !/계약금|월세/.test(q)) return null;
+    const prev = [];
+    for (let i = log.length - 1; i >= 0 && prev.length < 30; --i) {
+      const x = log[i];
+      if (!x || x.who !== 'me') continue;
+      if (G.askStale && G.askStale(x.at)) break;
+      prev.push(String(x.t || '').trim());
+    }
+    if (recall.test(q)) {
+      for (let i = 0; i < prev.length; i++) {
+        const s = prev[i], label = /(?:내\s*돈|현금|자기\s*자금)(?:은|이|으로|는)?\s*$/;
+        if (!/내\s*돈|현금|자기\s*자금/.test(s)) continue;
+        const amounts = G.moneys(s);
+        if (!amounts.length) continue;
+        if (amounts.length !== 1 || !label.test(s.slice(0,amounts[0].i)) || /아니라|말고|제외|없|부족|추가|가정|빼고/.test(s)) return null;
+        let value = amounts[0].v, corrected = false;
+        for (let j = i-1; j >= 0; j--) {
+          const edit = prev[j], a = G.moneys(edit);
+          if (!/정정|수정|바꿀게/.test(edit)) break;
+          if (a.length !== 1 || !/^(?:아니[ ,]*)?$/.test(edit.slice(0,a[0].i).trim()) ||
+              !/^(?:으로|로)?\s*(?:정정|수정|바꿀게)/.test(edit.slice(a[0].i+a[0].s.length))) return null;
+          value = a[0].v; corrected = true;
+        }
+        if (/정정한|바꾼/.test(q) && !corrected && !/정정|수정/.test(s)) return null;
+        return '이 대화에서 '+(corrected?'정정하신':'말씀하신')+' 자기자금은 '+wonX(value)+'이에요.';
+      }
+      return null;
+    }
+    let base = q;
+    if (m) {
+      base = prev.find(s=>!rate.test(s));
+      if (!base || /(?:-|~|∼|～)\s*\d/.test(base) || (base.match(/%|퍼센트|프로|퍼/g)||[]).length > 1) return null;
+    }
+    if (/[?？].*\S|가점|세금|취득세|위약|반환|대출|중도금|잔금|해지|해제|해약|이자|비교|증액|인상|수익률|법정|상한|중개|보증보험|전세가율|시세|괜찮|위험|말고|아니라|[-~∼～]\s*\d/.test(base)) return null;
+    base = base.replace(/(\d)\s*(?:프로|퍼(?!센트))/g,'$1%');
+    if (m) base = base.replace(/\d+(?:\.\d+)?\s*(?:%|퍼센트)/,'')+' '+m[1]+'%';
+    if (m && /연/.test(q) && /계약금/.test(base)) return null;
+    const card = exampleCard(base,G);
+    return card ? card.value.head+'\n'+card.basis.slice(1).join('\n') : null;
+  }
+
   function rentConvCard(q, G) {
     if (!/월세/.test(q) || !/(환산|전환|바꾸|바꿔|돌리)/.test(q)) return null;
     const ms = G && G.moneys ? G.moneys(q) : [];
@@ -438,21 +485,6 @@
       if (kind === 'info') {
         if (!G || !G.infoAnswer) return { ok: false, why: 'nodata' };
         const r = G.infoAnswer(q, { tool: true }); if (!r) return nomatch();
-        // 기존 청약 엔진의 확인 항목을 노출하고 공고별 자격 확정은 보류.
-        if (r.id === 'cy_first' || (r.id === 'cy_newly' && /소득/.test(q) && /신혼|결혼/.test(q))) {
-          const first = r.id === 'cy_first';
-          const card = {
-            head: first ? '생애최초 특별공급은 국민주택과 민영주택을 구분해 확인해요' : '신혼부부 특별공급 소득은 해당 공고의 가구원 수별 표에서 확인해요',
-            nums: first ? [
-              { k:'공통 확인', v:'무주택세대구성원 여부와 세대원 주택 소유 이력·예외, 청약통장 1순위, 소득세 5년 이상 납부 이력·예외' },
-              { k:'국민주택', v:'청약저축 납입액, 혼인·자녀 요건, 소득·자산 기준 확인' },
-              { k:'민영주택', v:'혼인·자녀 요건, 소득 기준과 1인 가구 추첨 대상·면적 제한 확인' }
-            ] : [...(r.nums || []).slice(0,1), {k:'소득 확인',v:'공공·민영 구분, 가구원 수, 맞벌이 여부와 공급 단계별 도시근로자 월평균소득 기준 확인'}],
-            ex:'입주자모집공고일 기준으로 확인하세요. 단지명이나 공고가 있으면 해당 소득·자산 기준을 대조할 수 있어요.'
-          };
-          const sources = (r.src || []).map(k => P.D && P.D.src && P.D.src[k]).filter(Boolean).map(x => ({ t:x.nm, url:x.url || '' }));
-          return ok(card,{},sources);
-        }
         const sr = (r.src || []).map(k => P.D && P.D.src && P.D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' }));
         const o = ok(r, {}, sr); if (r.ask) o.value.ask = { t: clip(r.ask.t, 200), why: clip(r.ask.why, 300) }; return o;
       }
@@ -506,7 +538,7 @@
     }
     return { run, KINDS, nearestStation };
   }
-  const API = { make, KINDS, cardVal, won, mathCard };
+  const API = { make, KINDS, cardVal, won, mathCard, directTurn };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_RTOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

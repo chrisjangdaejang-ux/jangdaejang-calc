@@ -139,6 +139,12 @@ async function converse(texts, E, cardLog) {
     let t = texts[i];
     rec.per.push({ t, start: rec.text.length, r0: rec.routes.length, l0: rec.links.length, a0: rec.askN, q0: rec.quick, s0: rec.src, k0: rec.asks.length, m0: rec.log.length + 1 });
     rec.log.push({ who: 'me', t, at: Date.now() });
+    const exact = RT.directTurn(t, rec.log.slice(0,-1), G);
+    if (exact) {
+      ST = hst = rec.tp = rec.volPend = null;
+      rec.routes.push('directTurn'); if (!rec.route) rec.route = 'directTurn';
+      push(exact); bm({t:exact}); continue;
+    }
     /* ⓪-a 가리키는 말 풀기(화면 guide.js 와 같은 순서 — 맨 먼저, assets/asst-topics.js rewrite): '그거·그 집·이렇게' → 방금 대화의 대상, '아니 ○○ 말한 거야' → ○○로 바꾸기 */
     { const RW = ATOP.rewrite(t, rec.log.slice(0, -1)); if (RW) { if (RW.sw) { rec.log[rec.log.length - 1].subj = RW.subj; push(RW.say); bm({ t: RW.say }); rec.tp = null; } t = RW.t; } }
     /* ⓪-c 이어 묻는 짧은 말(assets/asst-ctx.js follow — 화면 guide.js 와 같은 조건): '그럼 전세는?'·'59는?'·'강남구는?'·'대출 얼마나 나와?' → 완전한 질문, '옆 단지랑 비교해줘' → 옆 단지 */

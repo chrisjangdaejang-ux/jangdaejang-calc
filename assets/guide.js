@@ -532,7 +532,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=9'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=10'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -1330,6 +1330,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (C().askStale && C().askStale(PAT)) { VPEND = RPEND = SPEND = LPEND = ''; }
       if (C().askStale && C().askStale(PAT)) TPEND = null;   // 이어지는 상담 주제도 2시간·날짜가 바뀌면 버림
       PAT = Date.now();
+      if (t && !btn && qv === undefined && root.JDJ_RTOOLS && root.JDJ_RTOOLS.directTurn) {
+        const exact = root.JDJ_RTOOLS.directTurn(t, prev, C());
+        if (exact) {
+          ST = TPEND = MPEND = KPEND = null; VPEND = RPEND = SPEND = LPEND = '';
+          bot(exact); save(); paint(); return;
+        }
+      }
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
         if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=27');

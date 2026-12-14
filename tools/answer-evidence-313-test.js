@@ -34,5 +34,27 @@ function check(sid, tool, results, text, pass) {
   assert.match((await rank('강남구 10억 이하 가장 싼 아파트')).value.rows[0],/단지40000/);
   env.rules = null;
   assert.match((await rank('강남구 예산 10억 추천')).value.rows[0],/단지99000.*미확인/);
+  // 한 회차 안에서 비율 변경, 주제 전환, 조건 정정, 다시 회상하기.
+  const run = require('./assistant-eval/run'), core = require('../assets/guide-core');
+  const seq = ['내 돈 1억이면 가능해?', '아니 2억으로 정정할게', '연봉 6천이고 빚은 없어',
+    '보증금 1억 월세 100만 원을 전세로 바꾸면 얼마야?', '연 5%로 보면?', '그럼 6프로는?',
+    '분양가 9억 계약금 10%면 얼마야?', '20%면?', '15퍼면?', '생애최초 특별공급 조건은?', '앞에서 정정한 내 돈은 얼마라고 했지?'];
+  const rec = await run.converse(seq,run.envOf());
+  const line = i => rec.text.slice(rec.per[i].start,rec.per[i+1]?.start);
+  assert.match(line(4),/5% 가정 3억 4,000만/);
+  assert.doesNotMatch(line(4),/4%|6%/);
+  assert.match(line(5),/6% 가정 3억 원/);
+  assert.match(line(6),/10% 가정 9,000만/);
+  assert.match(line(7),/20% 가정 1억 8,000만/);
+  assert.match(line(8),/15% 가정 1억 3,500만/);
+  assert.match(line(9),/국민주택.*민영주택/s);
+  assert.match(line(10),/정정하신 자기자금은 2억 원/);
+  const direct = require('../assets/asst-rule-tools').directTurn;
+  const log = seq.map(t=>({who:'me',t}));
+  for (const q of ['5%면?', '분양가 9억 계약금 0%', '분양가 9억 계약금 10%면 해약 위약금은?', '분양가 9억 계약금과 대출 얼마야?'])
+    assert.equal(direct(q,log,core),null,q);
+  assert.equal(direct('20%면?',[{who:'me',t:seq[6],at:1}],core),null);
+  assert.equal(direct(seq.at(-1),[{who:'bot',t:'내 돈 1억'}],core),null);
+  assert.equal(direct('연 5%면?',[{who:'me',t:seq[6]}],core),null);
   console.log('313 조회·금액·청약·예산 회귀 확인');
 })().catch(e=>{console.error(e);process.exitCode=1;});
