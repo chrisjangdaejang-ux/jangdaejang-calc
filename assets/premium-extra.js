@@ -113,7 +113,8 @@
     box.querySelectorAll('[data-tx]').forEach(function (sec) {
       var x = items[+sec.getAttribute('data-tx')]; if (!x) return;
       var k = ukey(x), mine = st.u[k] || {};
-      var q = function (n) { return sec.querySelector('[data-k="' + n + '"]'); };
+      var unit = sec.closest('.pr-unit') || sec;
+      var q = function (n) { return unit.querySelector('[data-k="' + n + '"]'); };
       q('houses').value = String(st.houses || 1);
       q('resid').value = st.resid != null ? st.resid : 2;
       q('buy').value = comma(mine.buy || x.P);
@@ -157,6 +158,14 @@
         inp.addEventListener('input', function () { if (inp.getAttribute('data-k') !== 'resid') { var v = num(inp.value); inp.value = v ? comma(v) : ''; } else inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, 2); upd(true); });
       });
       q('houses').addEventListener('change', function () { upd(true); });
+      var offer = unit.querySelector('[data-offer]');
+      if (offer) {
+        ['buy', 'sale'].forEach(function (key) {
+          var label = q(key).closest('label');
+          label.firstChild.nodeValue = key === 'buy' ? '검토 매수가(만원)' : '팔 가격(만원)';
+          offer.appendChild(label);
+        });
+      }
       upd(false);
       /* 공시가격: 같은 평형 호별 중간값을 미리 넣기(자료가 없으면 직접 입력) */
       var G = root.JDJ_GONGSI;

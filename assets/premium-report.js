@@ -60,7 +60,7 @@
     const lp = v[v.length - 1];
     return `<svg class="pr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 3년 평당가 흐름(만원)"><g font-size="11" fill="#6B7684">${ticks}${xl}</g>
       <path d="${d}" fill="none" stroke="#4338CA" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${sx(lp[0])}" cy="${sy(lp[1])}" r="4" fill="#4338CA"/></svg>
-      <p class="links" style="margin-top:2px">평당가(만원/3.3㎡), 국토교통부 실거래가 월별 중간값 · 거래 없는 달은 건너뜀</p>`;
+      <p class="links" style="margin-top:2px">평당가(만원/3.3㎡), 국토교통부 실거래가 · 각 월까지 3개월 이동 중간값</p>`;
   }
 
   /* 미래가치 점수가 움직인 이유 — 무료 리포트 상세와 같은 '쉬운 말' 규칙(assets/plain-words.js) */
@@ -131,6 +131,19 @@
     return { c, l, cd, need, mon, left: S.cash - need };
   }
 
+  function finance(x, m, buy) {
+    return `<div class="pr-sec" data-sec="money"><h3>대출·필요 현금 <small>(${insight ? '검토 매수가 ' + fmt(buy) + ' 기준' : S._ro ? '아래 계산 조건 기준' : '아래 내 조건 기준'})</small></h3>
+      ${PL.easy(esc(`지금 조건이면 대출 ${PL.won(m.l.L)}을 받고도 현금 ${PL.won(m.need)}이 필요해요. ` + (m.left >= 0 ? `보유 현금으로 낼 수 있고 ${PL.won(m.left)}이 남아요.` : `보유 현금보다 ${PL.won(-m.left)} 부족해요.`)))}
+      <div class="pr-stats">
+        <div><span>대출 가능액</span><b>${fmtS(m.l.L)}</b><small>${BY_TXT[m.l.by]} 기준</small></div>
+        <div><span>취득세 등</span><b>${fmtS(m.cd.tax)}</b><small>취득세율 ${m.cd.rate}% · 지방교육세 포함</small></div>
+        <div><span>중개보수</span><b>${fmtS(m.cd.broker)}</b><small>법정 상한·부가세 포함</small></div>
+        <div class="${m.left >= 0 ? 'pos' : 'neg'}"><span>필요 현금</span><b>${fmtS(m.need)}</b><small>${m.left >= 0 ? `보유 현금으로 가능 · ${fmt(m.left)} 남음` : `보유 현금보다 ${fmt(-m.left)} 부족`}</small></div>
+        <div><span>월 상환액</span><b>${Math.round(m.mon).toLocaleString()}만</b><small>${m.c.rate}% · ${m.c.term}년 원리금균등 · 월소득의 ${S.income ? Math.round(m.mon / (S.income / 12) * 100) : 0}%</small></div>
+      </div></div>
+      ${insight ? insight.risk(x, m, monthly, esc, fmt) : ''}`;
+  }
+
   function unitHtml(x, ctx, i, total) {
     const f = x.f || {}, IX = ctx.IX, g = IX.sgg[x.code] || {}, Y = new Date().getFullYear(), m = money(x);
     const rs = reasonsOf(x, ctx), hz = horizons(x, ctx).filter(z => Number.isFinite(z.v)), G = ctx.G;
@@ -145,12 +158,12 @@
         ${window.JDJ_PRICE ? `<div class="noprint" style="margin-top:10px">${window.JDJ_PRICE.btn({ sd: x.sd, sgg: x.code, dong: x.dong, apt: x.apt, band: x.band, jibun: x.jb }, 'premium')}${window.JDJ_PRICE.loanHref && x.P > 0 ? ` <a class="pr-loan" href="${esc(window.JDJ_PRICE.loanHref({ src: 'premium', price: x.P, code: x.code, apt: x.apt, band: x.band, area: x.area }))}" data-track="premium_to_loan" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#4338CA;text-decoration:none">이 집 대출 한도 계산하기 ›</a>` : ''}</div>` : ''}
       </div>${f.fv != null ? `<div class="ring" aria-label="미래가치 ${f.fv}점"><b>${f.fv}</b><small>미래가치</small></div>` : ''}</div>
       <div class="pr-stats">
-        <div><span>추정 시세</span><b>${fmtS(x.P)}</b><small>${x.stale ? '최근 3개월 거래 없음 · 마지막 거래 기준' : '최근 3개월 중 마지막 거래월 중간값'}</small></div>
+        <div><span>추정 시세</span><b>${fmtS(x.P)}</b><small>${x.stale ? '최근 3개월 거래 없음 · 마지막 거래 기준' : '최근 3개월 평당가 중간값으로 환산'}</small></div>
         <div><span>최근 6개월</span><b>${x.ch == null ? '-' : (x.ch >= 0 ? '+' : '') + (x.ch * 100).toFixed(1) + '%'}</b><small>평당가 변화</small></div>
         <div><span>실거래</span><b>${x.n}건</b><small>자료 기간 거래 수</small></div>
         <div><span>구 평균 대비</span><b>${x.rel == null ? '-' : (x.rel >= 0 ? `${Math.round(x.rel * 100)}% 낮음` : `${Math.round(-x.rel * 100)}% 높음`)}</b><small>평당가 기준</small></div>
       </div>
-      ${insight ? '<div data-recovery></div>' : ''}</div>
+      ${insight ? insight.offerHtml(x, esc, fmt) + '<div data-recovery></div>' : ''}</div>
       <div class="pr-sec" data-sec="trend"><h3>최근 3년 시세 흐름</h3>${chart(x.series, IX.months)}</div>
       ${insight ? insight.local(x, g, window.JDJ_REGION_NOTES, esc, fmt) : ''}
       <div class="pr-sec" data-sec="fv"><h3>${f.fv != null ? '미래가치 점수와 그 이유' : '단지 특성과 지역 흐름'}</h3>
@@ -166,16 +179,7 @@
         ${hz.map(z => `<tr${z.ok ? '' : ' class="jp-ref"'}><td>${z.h}년</td><td><b>${z.v != null ? z.v + '점' : '-'}</b>${z.v != null ? `<br><small>${esc(fvRank(x, ctx, z.v))}</small>` : ''}</td><td>${esc(z.rec)}</td></tr>`).join('')}
       </tbody></table></div>
       ${f.fv != null ? `<details class="jp-check"><summary>이 점수 방식을 믿을 수 있나요?</summary><p>${esc(PL.checkText(mm2, 2, G, { from: ctx.MODEL && ctx.MODEL.data_from }))}</p></details>` : ''}</div>` : ''}
-      <div class="pr-sec" data-sec="money"><h3>대출·필요 현금 <small>(${S._ro ? '아래 계산 조건 기준' : '아래 내 조건 기준'})</small></h3>
-      ${PL.easy(esc(`지금 조건이면 대출 ${PL.won(m.l.L)}을 받고도 현금 ${PL.won(m.need)}이 필요해요. ` + (m.left >= 0 ? `보유 현금으로 낼 수 있고 ${PL.won(m.left)}이 남아요.` : `보유 현금보다 ${PL.won(-m.left)} 부족해요.`)))}
-      <div class="pr-stats">
-        <div><span>대출 가능액</span><b>${fmtS(m.l.L)}</b><small>${BY_TXT[m.l.by]} 기준</small></div>
-        <div><span>취득세 등</span><b>${fmtS(m.cd.tax)}</b><small>취득세율 ${m.cd.rate}% · 지방교육세 포함</small></div>
-        <div><span>중개보수</span><b>${fmtS(m.cd.broker)}</b><small>법정 상한·부가세 포함</small></div>
-        <div class="${m.left >= 0 ? 'pos' : 'neg'}"><span>필요 현금</span><b>${fmtS(m.need)}</b><small>${m.left >= 0 ? `보유 현금으로 가능 · ${fmt(m.left)} 남음` : `보유 현금보다 ${fmt(-m.left)} 부족`}</small></div>
-        <div><span>월 상환액</span><b>${Math.round(m.mon).toLocaleString()}만</b><small>${m.c.rate}% · ${m.c.term}년 원리금균등 · 월소득의 ${S.income ? Math.round(m.mon / (S.income / 12) * 100) : 0}%</small></div>
-      </div></div>
-      ${insight ? insight.risk(x, m, monthly, esc, fmt) : ''}
+      ${insight ? `<div data-finance>${finance(x, m, x.P)}</div>` : finance(x,m,x.P)}
       ${PX() ? PX().taxHtml(x, i) + PX().casesHtml(x, ctx.AN, IX) + PX().scenHtml(x, ctx.AN) : ''}
     </section>`;
   }
@@ -230,8 +234,14 @@
         const [code, dong, apt, band, area, n, series] = u, recent = lastNZ(series), ppy = recent || lastAny(series), sp = IX.sgg[code] ? lastNZ(IX.sgg[code].s) : 0;
         if (insight && !regions.has(p.sd)) regions.set(p.sd, j('region/' + p.sd + '.json'));
         const plan = insight && insight.supply(await regions.get(p.sd), code, IX.dataTo);
-        const peers = insight && window.JDJ_MINE ? insight.comparison(units, u, IX.months, window.JDJ_MINE.counts, PY) : [];
-        items.push({ plan, peers, jst: PL.jrStats(units), sd: p.sd, jb: u[8], code, dong, apt, band, area, n, series, P: Math.round(ppy * area / PY / 100) * 100, stale: !recent, ch: change6(series), rel: sp ? (sp - ppy) / sp : null, f: (window.JDJ_MINE ? window.JDJ_MINE.cleanFx(u[9]) : u[9]) || null });
+        let market = { peers: [], recent: [] };
+        if (insight && window.JDJ_PRICE && window.JDJ_MINE) {
+          try {
+            const data = await window.JDJ_PRICE.loadSgg(code, p.sd);
+            market = insight.market(data, u, IX.months, window.JDJ_MINE);
+          } catch (_) { /* 개별 거래가 없어도 기본 리포트는 유지 */ }
+        }
+        items.push({ plan, ...market, jst: PL.jrStats(units), sd: p.sd, jb: u[8], code, dong, apt, band, area, n, series, P: Math.round(ppy * area / PY / 100) * 100, stale: !recent, ch: change6(series), rel: sp ? (sp - ppy) / sp : null, f: (window.JDJ_MINE ? window.JDJ_MINE.cleanFx(u[9]) : u[9]) || null });
       } catch (e) { miss.push(p); }
     }
     /* 보유 기간별 세금·과거 사례·가격 시나리오(assets/premium-extra.js) — 사례·범위 자료는 data/analog/ (없으면 '준비 중' 안내) */
@@ -255,8 +265,11 @@
       on('cI', 'income', true); on('cC', 'cash', true); on('cO', 'own', false); on('cR', 'rate', true);
       if (PX()) {
         PX().css();
-        PX().bindTax(box, items, { persist: !S._tmp, result: insight && ((x, o, R, panel) =>
-          insight.result(o, R, money(x), LOAN().brokerSale(o.sale).broker, S.etc, fmt, LOAN(), panel, x)) });
+        PX().bindTax(box, items, { persist: !S._tmp, result: insight && ((x, o, R, panel) => {
+          const m = money({ ...x, P: o.buy });
+          panel.closest('.pr-unit').querySelector('[data-finance]').innerHTML = finance(x, m, o.buy);
+          return insight.result(o, R, m, LOAN().brokerSale(o.sale).broker, S.etc, fmt, LOAN(), panel, x);
+        }) });
       }
       if (NARON) box.querySelectorAll('.nar').forEach(el => { const x = items[+el.id.slice(4)];
         window.JDJ_NAR.bind(el); });
