@@ -18,8 +18,13 @@
     const k = V.kindOf(t); if (!k) return '';
     if (NOT.test(t)) return '';
     if (/(값|가격|시세|얼마)/.test(t) && !/(거래|건수|몇\s*건|팔렸|팔리|매매량|손바뀜)/.test(t)) return '';   // '땅값 많이 올랐어?'는 값 질문 — 거래량으로 가로채지 않음
+    /* 아파트·빌라·오피스텔·상가·건물·공장(engine #358 새 종류)은 '거래량·몇 건·거래가 늘었나'처럼 건수를 묻는 말이 분명할 때만
+       — 실거래가·시세·계약 취소 같은 다른 질문을 거래량으로 가로채지 않음(asst-mass 3,986문항·#143 회귀) */
+    if (NEWK.test(k) && !STRICT.test(t)) return '';
     return VOLW.test(t) ? k : '';
   }
+  const NEWK = /^(apt|villa|off|shop|building|factory)$/;
+  const STRICT = /(거래\s*량|거래\s*건수|매매\s*건수|몇\s*건|매매량|손바뀜|거래(?:가|는|이|도)?\s*(?:많|적|늘|줄|활발|뜸|없|있)|많이\s*(?:거래|팔)|거래\s*(?:동향|추이|분위기)|거래\s*(?:돼|되|됐|된))/;
   /** 문장 속 기간(개월) — 없으면 3 */
   function monthsOf(text) {
     const f = flat(text);
