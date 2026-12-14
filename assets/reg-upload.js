@@ -12,6 +12,9 @@
 .ru details{margin:10px 0;border:1px solid var(--line,#E5E8EB);border-radius:12px;padding:0 12px}.ru summary{cursor:pointer;font-weight:800;min-height:46px;display:flex;align-items:center;font-size:15px}
 .ru ol{margin:4px 0 12px;padding-left:22px;font-size:14.5px;line-height:1.65}.ru ol li{margin:2px 0;word-break:keep-all}
 .ru .ru-pick{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:14px;background:var(--blue,#4338CA);color:#fff;font:inherit;font-size:16.5px;font-weight:800;cursor:pointer;border:0;box-sizing:border-box}
+.ru .ru-drop{border:2px dashed #A5B4FC;border-radius:16px;padding:12px;text-align:center;background:#F8FAFF}
+.ru.drag .ru-drop,.ru .ru-drop:focus-within{outline:3px solid #4338CA;background:#EEF2FF}
+.ru .ru-drop p{margin:0 0 10px}.ru .ru-review{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16em;overflow:auto;font:inherit}
 .ru .ru-pick input{position:absolute;width:1px;height:1px;opacity:0}.ru .ru-msg{font-size:14.5px;margin:8px 0 0;min-height:1em}.ru .ru-msg.err{color:#B42318}.ru .ru-msg.ok{color:#0E7A4F}
 .ru .ru-res{margin-top:12px}.ru .ru-src{font-size:13px;color:#6B7684}
 .ez{border:1px solid var(--line,#E5E8EB);border-radius:16px;padding:14px;margin:14px 0;background:#fff}.ez h3{margin:0 0 8px;font-size:18px}.ez h3 small,.ez h4 small{font-weight:600;color:#6B7684;font-size:13px;margin-left:4px}
@@ -60,33 +63,104 @@
     const base = opt.base || '';
     el.innerHTML = `<section class="ru" aria-labelledby="ruT">
       <h3 id="ruT">내가 뗀 등기부 올리기<span class="ru-free">무료</span></h3>
-      <p>인터넷등기소에서 직접 뗀 등기부(PDF)를 고르면 집주인·근저당·압류·경매·신탁 같은 위험 신호를 쉬운 말로 정리하고, <b>선순위 채권</b> 칸도 채워 드려요.</p>
+      <p>인터넷등기소에서 직접 뗀 등기부 PDF나 사진을 고르면 집주인·근저당·압류·경매·신탁 같은 위험 신호를 쉬운 말로 정리하고, <b>선순위 채권</b> 칸도 채울 수 있어요.</p>
       <p class="ru-priv"><span aria-hidden="true">🔒</span> <b>파일은 이 기기 안에서만 읽어요.</b> 파일·이름·주민번호는 집예보 서버를 포함해 어디에도 보내지 않고 저장하지도 않아요. 화면을 닫으면 사라져요.</p>
       <details><summary>등기부 PDF 받는 방법(열람 수수료 1,100원)</summary><ol>${GET_STEPS.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         <p class="ru-src">메뉴 이름은 2026년 11월 27일 공개 안내글로 정리했어요. 인터넷등기소 화면이 바뀌면 이름이 조금 다를 수 있어요. <a href="https://www.iros.go.kr/" target="_blank" rel="noopener">인터넷등기소 열기 ↗</a></p></details>
-      <label class="ru-pick" data-track="regup_pick"><input type="file" accept="application/pdf,.pdf" data-ru-file><span aria-hidden="true">📄</span> 등기부 PDF 고르기</label>
+      <div class="ru-drop">
+        <p><b>등기부 한 건을 여기에 끌어다 놓으세요</b><br>PDF 1개 또는 JPG·PNG 사진 최대 12장<br>파일당 15MB · 합계 60MB · 사진은 파일명 순서로 읽어요.</p>
+        <label class="ru-pick" data-track="regup_pick"><input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-ru-file><span aria-hidden="true">📄</span> 등기부 PDF·사진 고르기</label>
+      </div>
       <p class="ru-msg" data-ru-msg aria-live="polite"></p>
       <div class="ru-res" data-ru-res></div>
     </section>`;
     const msg = (t, c) => { const m = el.querySelector('[data-ru-msg]'); m.className = 'ru-msg' + (c ? ' ' + c : ''); m.textContent = t || ''; };
     const inp = el.querySelector('[data-ru-file]');
-    inp.addEventListener('change', async () => {
-      const f = inp.files && inp.files[0]; inp.value = '';
-      if (!f) return;
-      if (f.size > 15 * 1024 * 1024) return msg('파일이 너무 커요(15MB까지). 등기부 PDF가 맞는지 확인해 주세요.', 'err');
-      msg('이 기기에서 등기부를 읽는 중이에요…');
-      let text = '';
-      try { text = await pdfText(new Uint8Array(await f.arrayBuffer()), base); }
-      catch (e) { return msg('PDF를 열지 못했어요. 비밀번호가 걸려 있거나 손상된 파일일 수 있어요. 인터넷등기소에서 다시 저장해 주세요.', 'err'); }
-      const reg = G.parseText(text);
-      if (!reg.ok) return msg(text.replace(/\s/g, '').length < 30 ? '글자를 읽을 수 없는 PDF예요(사진처럼 저장된 파일). 인터넷등기소 열람 화면에서 [저장]으로 받은 PDF를 골라 주세요.' : '등기부 모양을 찾지 못했어요. 인터넷등기소에서 받은 등기사항증명서 PDF가 맞는지 확인해 주세요.', 'err');
-      text = '';                                                   // 원문 글자는 바로 버림(나눈 줄은 이 화면을 그리는 동안만 기기 메모리에)
+    const section = el.querySelector('.ru'), result = el.querySelector('[data-ru-res]');
+    let busy = false;
+    const fileDrag = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    section.addEventListener('dragover', e => {
+      if (!fileDrag(e)) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+      section.classList.add('drag');
+    });
+    section.addEventListener('dragleave', e => { if (!section.contains(e.relatedTarget)) section.classList.remove('drag'); });
+    section.addEventListener('drop', e => {
+      section.classList.remove('drag');
+      if (!fileDrag(e)) return;
+      e.preventDefault(); e.stopPropagation(); read(Array.from(e.dataTransfer.files));
+    });
+    inp.addEventListener('change', () => {
+      const files = Array.from(inp.files); inp.value = '';
+      if (files.length) read(files);
+    });
+    const fail = t => msg(t, 'err');
+    async function read(files) {
+      if (busy) return;
+      result.replaceChildren();
+      const pdf = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+      const photo = f => /\.(jpe?g|png)$/i.test(f.name) || /^image\/(jpeg|png)$/.test(f.type);
+      if (!files.length || files.some(f=>!pdf(f) && !photo(f))) return fail('PDF 또는 JPG·PNG 사진을 골라 주세요.');
+      if (files.some(pdf) && files.length !== 1) return fail('PDF는 한 번에 한 개씩, 사진과 따로 골라 주세요.');
+      if (files.length > 12 || files.some(f=>!f.size || f.size > 15*1048576) || files.reduce((v,f)=>v+f.size,0)>60*1048576)
+        return fail('빈 파일은 제외하고 파일당 15MB, 합계 60MB, 사진 12장 이내로 골라 주세요.');
+      busy = inp.disabled = true;
+      const photos = !pdf(files[0]), D = root.JDJ_DOCREAD;
+      try {
+        if (!photos) {
+          msg('이 기기에서 등기부를 읽는 중이에요…');
+          const text = await pdfText(new Uint8Array(await files[0].arrayBuffer()),base);
+          const reg = G.parseText(text);
+          if (!reg.ok) return fail(text.replace(/\s/g,'').length < 30 ? '글자가 없는 스캔 PDF예요. 각 쪽을 JPG·PNG 사진으로 고르거나 글자가 있는 원본 PDF를 선택해 주세요.' : '등기부 모양을 찾지 못했어요. 등기사항증명서 PDF인지 확인해 주세요.');
+          return show(reg);
+        }
+        if (!D) return fail('사진 읽기 도구를 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.');
+        // KakaoTalk_날짜.jpg가 KakaoTalk_날짜_01.jpg보다 먼저 오도록 확장자를 빼고 정렬한다.
+        const stem = f => f.name.replace(/\.[^.]*$/, '');
+        files.sort((a,b)=>stem(a).localeCompare(stem(b),'ko',{numeric:true}));
+        const pages = [], weak = [];
+        for (const [i,f] of files.entries()) {
+          const label = '사진 '+(i+1)+'/'+files.length+'장';
+          msg(label+'을 읽고 있어요…');
+          const c = await D.imageCanvas(f,D.LIM.side);
+          try {
+            const r = await D.ocr(c,base,(v,stage)=>msg(label+(stage==='load'?' · 한국어 인식 준비 중':' · 글자 인식 '+Math.round(v*100)+'%')));
+            pages.push(r.text);
+            if (!D.hasText(r.text) || r.conf < 55) weak.push(i+1);
+          } finally { c.width = c.height = 0; }
+        }
+        const text = pages.join('\n').replace(/[【[(〈]\s*([갑을])\s*구\s*[】\])〉]/g,'【$1구】');
+        if ((text.match(/등기사항(?:전부|일부)증명서/g)||[]).length > 1)
+          return fail('여러 등기부가 섞여 있을 수 있어요. 한 건씩 골라 주세요.');
+        const reg = G.parseText(text);
+        if (weak.length) return fail(weak.join(', ')+'쪽 글자가 흐리거나 부족해요. 선명한 사진이나 원본 PDF로 다시 시도해 주세요.');
+        if (!reg.ok || !reg.eul.length || reg.eul.some(x=>/^(근저당권설정|전세권설정)(등기)?$/.test(x.purpose) && !x.amount))
+          return fail('갑구·을구의 권리와 금액을 충분히 읽지 못했어요. 누락된 쪽을 확인하거나 원본 PDF를 골라 주세요. 채권이 없다는 뜻은 아니에요.');
+        msg('사진에서 읽은 금액·순위·말소 여부는 틀릴 수 있어요. 한 등기부의 모든 쪽이 맞는지 원본과 대조해 주세요.');
+        // 이름·주소·주민번호가 있는 원문은 표시하지 않는다.
+        const details = document.createElement('details'), title = document.createElement('summary'), review = document.createElement('div');
+        title.textContent = '사진 '+files.length+'장 · 인식된 등기 내역';
+        review.className = 'ru-review';
+        const rows = (label, entries) => entries.map(x => [label, x.no+'번', x.purpose, x.at, x.amount ? x.amount+'원' : ''].join(' '));
+        review.textContent = rows('갑구',reg.gap).concat(rows('을구',reg.eul)).join('\n');
+        details.open = true; details.append(title,review); result.append(details);
+        const apply = document.createElement('button');
+        apply.type = 'button'; apply.className = 'ru-pick'; apply.textContent = '원본 대조 후 분석 결과 반영';
+        apply.addEventListener('click',()=>show(reg),{once:true}); result.append(apply);
+      } catch (e) {
+        fail(photos ? '사진을 읽지 못했어요. 인터넷 연결과 사진 형식을 확인한 뒤 다시 시도해 주세요.' : 'PDF를 열지 못했어요. 비밀번호가 걸려 있거나 손상된 파일일 수 있어요.');
+      } finally {
+        if (photos && D) await D.ocrStop();
+        busy = inp.disabled = false;
+      }
+    }
+    function show(reg) {
       const sum = render(el.querySelector('[data-ru-res]'), reg, opt);
       msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.`, 'ok');
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'regup' }); } catch (e) {}   // 집계에는 '썼다'만(내용 없음)
       if (opt.onReg) opt.onReg(reg);                               // 중개사 확인·설명서 칸 보조(같은 기기 안)
-      if (opt.onResult) opt.onResult(sum);
-    });
+        if (opt.onResult) opt.onResult(sum);
+    }
   }
   /** 결과 한 벌: 진단(diag.js) + 쉽게 읽는 등기부 + 내 보증금 순서(참고 계산) + 특약 문구 예시. 업체 열람 결과(같은 모양)도 이 함수로 그려요 */
   function render(box, reg, opt) {
