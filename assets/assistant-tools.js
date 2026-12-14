@@ -430,6 +430,36 @@
       if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: R.head, total: R.total, note: dong ? `${dong} 안에는 최근 1년 비교할 거래가 없었어요. 구 전체로 넓혀 볼 수 있어요.` : '' } };
       return { ok: true, value: { head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }] };
     } };
+  /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
+  const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';
+  const ymdDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}` : '';
+  TOOLS.villa_gap = { t: '빌라 갭투자·같은 빌라 매매·전세 비교', d: '같은 빌라·같은 평형에서 매매와 전세가 둘 다 실거래로 확인된 사례(매매 중간값·전세 중간값·갭·전세가율·실제 계약일). 빌라 갭투자·"같은 집 매매 전세 둘 다"·"전세 끼고 얼마 필요" 질문은 이 도구로 확인하고 n 이 0 일 때만 없다고 말하세요. region 구·시·군(필수) · dong 동 · budget 자기자금 만 원(갭 이 금액 이하만) · area 전용㎡(±8) · limit. items 의 건물·평형·금액·기간·계약일·assume 을 그대로 쓰고 지어내지 마세요. 오른다는 말은 금지.',
+    args: { region: { type: 'str', req: 1 }, dong: { type: 'str' }, budget: { type: 'money' }, area: { type: 'int', min: 20, max: 300 }, limit: { type: 'int', min: 1, max: 10 } },
+    async run(a, E) {
+      const VG = root.JDJ_VGAP || req('./villa-gap.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
+      if (!VG || !AR || !ix || !E.loadNR) return { ok: false, why: 'nodata' };
+      let rg = AR.regionOf(String(a.region || ''), ix), dong = String(a.dong || '').trim();
+      if (!rg || rg.kind === 'sido') {   // 동 이름만 온 경우(자양동) — 토지 목록의 동 이름으로 속한 구를 찾음
+        const q = String(dong || a.region || '').replace(/\s/g, '').replace(/(동|가)$/, '');
+        const LI = q.length >= 2 ? await Promise.resolve(E.loadNR('land', 'index')).catch(() => null) : null, hits = [];
+        ((LI && LI.sido) || []).forEach(sd => (sd.g || []).forEach(g => (g.e || []).forEach(e => { if (e.replace(/(동|가)$/, '').replace(/동?\d+가$/, '').indexOf(q) === 0 && /(동|가)$/.test(e) && !hits.some(h => h.c === g.c) && (!rg || sd.n === rg.name)) hits.push({ c: g.c, e: e.replace(/\d+가$/, '').replace(/동?$/, '동') }); })));
+        if (hits.length === 1 && ix.sgg[hits[0].c]) { rg = { kind: 'sgg', name: ix.sgg[hits[0].c].name, codes: [hits[0].c] }; dong = hits[0].e; }
+      }
+      if (!rg || rg.kind === 'sido' || rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 구·시·군의 빌라를 볼까요? (예: 광진구 자양동)', why: '이걸 여쭤보는 이유: 빌라 매매·전세 사례는 구 단위 자료로 찾아서' } };
+      const docs = (await Promise.all(rg.codes.slice(0, 8).map(c => Promise.resolve(E.loadNR('villa', c)).then(doc => doc ? { code: c, name: (ix.sgg[c] || {}).name || rg.name, doc } : null).catch(() => null)))).filter(Boolean);
+      if (!docs.length) return { ok: false, why: 'nodata', value: { said: rg.name, kind: '빌라' } };
+      const budget = +a.budget > 0 ? +a.budget : 0, R = VG.find(docs, { dong, budget, area: +a.area || 0, limit: +a.limit || 5 });
+      const where = `${rg.name}${dong ? ' ' + dong : ''}`, W = v => won(v);
+      const assume = ['같은 건물·같은 평형끼리만 맞춘 사례예요(같은 동 비슷한 빌라 기준은 뺐어요)', '매매와 전세의 계약 기간이 서로 다를 수 있어요 — 각 기간을 함께 보여 드려요', '갱신 계약은 전세 계약에서 뺐어요(신규 계약만)', '실거래는 지난 계약이지 지금 나온 매물이 아니에요', '갭(매매 − 전세)에는 취득세·중개보수가 들어 있지 않아요'].concat(R.inv ? [`전세 중간값이 매매 중간값 이상인(갭 0 이하) ${R.inv}곳 평형은 갭투자 후보에서 뺐어요`] : []);
+      const items = R.items.map(i => {
+        const warn = i.r >= 0.8 ? `전세가율 ${Math.round(i.r * 100)}% — 전세가율이 높으면 전세가 내려가거나 집값이 떨어질 때 보증금 반환 위험이 커져요(공식 기준: HUG 보증금 + 선순위채권 ≤ 주택가격의 90%)` : '';
+        const line = `${i.name} (${i.g} ${i.d}${i.y ? ` · ${i.y}년 준공` : ''}) ${i.bd} · 전용 ${i.a}㎡ — 매매 중간값 ${W(i.s)}(${i.ns}건${i.sp.length === 2 ? `, ${ymDotG(i.sp[0])}~${ymDotG(i.sp[1])}` : ''}) · 전세 중간값 ${W(i.jeon)}(${i.nj}건, ${i.jw === 12 ? '최근 1년' : '최근 3개월'} 계약 기준, 가장 최근 ${ymDotG(i.at)}) · 갭 ${W(i.gap)} · 전세가율 ${Math.round(i.r * 100)}%`
+          + (i.lastS ? ` · 최근 매매 ${W(i.lastS.amt)}(${ymdDotG(i.lastS.dt)}${i.lastS.fl ? `, ${i.lastS.fl}층` : ''})` : '') + (i.lastJ ? ` · 최근 신규 전세 ${W(i.lastJ.dep)}(${ymdDotG(i.lastJ.dt)}${i.lastJ.fl ? `, ${i.lastJ.fl}층` : ''})` : '') + (i.lo ? ' · 표본 적음' : '');
+        return Object.assign({}, i, { line, warn });
+      });
+      const basis = `${where} 빌라(연립·다세대) 중 같은 건물·같은 평형의 매매와 전세가 모두 확인되고 갭이 있는 ${R.total}곳 평형${budget ? `에서 갭 ${W(budget)} 이하 ${R.n}곳` : ''}${a.area ? `(전용 ${a.area}㎡ ±8㎡)` : ''}${R.n ? `, ${budget ? '갭 낮은 순' : '계약 수 많은 순'} ${items.length}곳` : ' — 조건에 맞는 사례가 없어요'}`;
+      return { ok: true, value: { region: where, dong, n: R.n, items, total: R.total }, basis: [basis], asOf: R.to ? ymDotG(R.to) + ' 기준' : '', assume, src: [{ t: '국토교통부 연립·다세대 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
+    } };
   TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, jacc 전세금반환보증 사고(건수·금액·사고율), bp 시·도 민간아파트 평균 분양가. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
     args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'jacc', 'bp'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
     async run(a, E) {
