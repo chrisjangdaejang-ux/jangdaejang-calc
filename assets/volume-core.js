@@ -408,6 +408,13 @@
       say, monthly, med: null, recent: [], top: [], dongSum: null, nFiles: have.length, sgg: F1 ? have[0] : '' };
     const names = absent.map(x => (all.find(a => a.c === x) || {}).n).filter(Boolean);
     const basis = [`${area} ${K.nm} ${span(c.from, c.to)} 계약 ${n0(c.now)}건` + (c.yago == null ? '' : ` — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`)];
+    // 아파트 매매 마지막 달은 신고가 진행 중이다. 비교 합계에 넣지 않고 실제 받은 건수만 병기.
+    if (kd === 'apt' && !absent.length && got.every(s => Number.isSafeInteger(s.arr[s.arr.length - 1]) && s.arr[s.arr.length - 1] >= 0)) {
+      const count = arr[arr.length - 1];
+      const note = ymKo(to) + ' 계약은 현재 ' + n0(count) + '건으로 신고 중인 잠정치예요. 추가 신고로 달라질 수 있어 비교에서 뺐어요.';
+      value.provisional = { month: to, count, note };
+      basis.push(note);
+    }
     const ver = String(got[0].v || I.v || I.updated || '').replace(/-/g, '.').split('/')[0];
     return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${ver})`,
       assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요'].concat(XNOTE[kd],

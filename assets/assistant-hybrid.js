@@ -463,6 +463,7 @@
       const A = root.JDJ_AVOL || (typeof require === 'function' ? require('./asst-volume.js') : null);
       const months = A && A.explicitMonths && A.explicitMonths(texts[0]);
       if (months) out.months = months;
+      else if (A && A.defaultWindow && A.defaultWindow(texts[0]) && !texts.slice(1).some(t => A.explicitMonths(t))) out.months = A.monthsOf(texts[0]);
     }
     const priorNums = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).match(/\d+/g) || []).forEach(d => priorNums.add(+d)));
     for (const [k, v] of Object.entries(args || {})) {
