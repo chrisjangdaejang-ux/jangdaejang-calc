@@ -1,6 +1,6 @@
 {
  "v": "2026-12-05",
- "about": "내 비서 거래량 상담 20문항(engine docs/collab/43 — 대표 12/5 17:49). 숫자는 tools/fixtures/volume.json(엔진 volume_feed.py 실제 출력 일부)을 따로 더해 구한 값(ref). 17~19는 세금·전매 제한·대출 질문을 거래량으로 가로채지 않는지.",
+ "about": "내 비서 거래량 상담 20문항(engine docs/collab/43 — 대표 12/5 17:49). 숫자는 tools/fixtures/volume.json(엔진 volume_feed.py 실제 출력 일부)을 따로 더해 구한 값(ref). 17~19는 세금·전매 제한·대출 질문을 거래량으로 가로채지 않는지. vol21~26: 토지 거래량(대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → 단독·다가구로 답한 오답 재발 방지, tools/fixtures/land-volume.json 따로 더한 값).",
  "cases": [
   {
    "id": "vol01",
@@ -594,6 +594,213 @@
      ]
     }
    ]
+  },
+  {
+   "id": "vol21",
+   "cat": "토지 거래량",
+   "q": "세종시 토지거래는 요즘 많이 거래되?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "토지 매매",
+     "(^|[^\\d,])557건",
+     "(^|[^\\d,])586건"
+    ],
+    "not": [
+     "단독",
+     "다가구"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "세종시",
+     "months": 6
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 1383,
+     "hi": 1383,
+     "ref": 1383
+    },
+    {
+     "path": "yago",
+     "lo": 1425,
+     "hi": 1425,
+     "ref": 1425
+    }
+   ]
+  },
+  {
+   "id": "vol22",
+   "cat": "토지 거래량",
+   "q": "세종 땅 거래 많아요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "토지 매매",
+     "(^|[^\\d,])557건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "세종특별자치시",
+     "months": 3
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 557,
+     "hi": 557,
+     "ref": 557
+    }
+   ]
+  },
+  {
+   "id": "vol23",
+   "cat": "토지 거래량",
+   "q": "세종시 임야 매매 늘었나요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "임야",
+     "(^|[^\\d,])143건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "세종시",
+     "jimok": "임야"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 557,
+     "hi": 557,
+     "ref": 557
+    }
+   ]
+  },
+  {
+   "id": "vol24",
+   "cat": "토지 거래량",
+   "q": "수원시 토지 매매 거래량",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "must": [
+     "src",
+     "asOf"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "(^|[^\\d,])164건",
+     "(^|[^\\d,])194건"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land",
+     "region": "수원시"
+    }
+   },
+   "callExpect": [
+    {
+     "path": "now",
+     "lo": 164,
+     "hi": 164,
+     "ref": 164
+    },
+    {
+     "path": "yago",
+     "lo": 194,
+     "hi": 194,
+     "ref": 194
+    }
+   ]
+  },
+  {
+   "id": "vol25",
+   "cat": "토지 거래량",
+   "q": "땅 거래 요즘 활발해요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "route": [
+     "volume"
+    ],
+    "mention": [
+     "시·도나 시·군·구"
+    ]
+   },
+   "call": {
+    "tool": "trade_volume",
+    "args": {
+     "kind": "land"
+    }
+   },
+   "callExpect": [
+    {
+     "ok": false,
+     "need": [
+      "region"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vol26",
+   "cat": "거래량 아닌 질문(가로채지 않기)",
+   "q": "세종시 토지거래허가구역이에요?",
+   "expect": {
+    "forbid": [
+     "invest"
+    ],
+    "not": [
+     "토지 매매 거래는"
+    ]
+   }
   }
  ]
 }

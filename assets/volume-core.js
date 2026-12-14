@@ -17,7 +17,10 @@
     house_rent: { f: 'house', k: ['r'], fk: ['r', 'n'], nm: '단독·다가구 전월세' },
     presale: { f: 'presale', k: ['b', 'i'], fk: ['s', 'b', 'i'], nm: '분양권·입주권' },
     bunyang: { f: 'presale', k: ['b'], fk: ['s', 'b'], nm: '분양권' },
-    ipju: { f: 'presale', k: ['i'], fk: ['s', 'i'], nm: '입주권' }
+    ipju: { f: 'presale', k: ['i'], fk: ['s', 'i'], nm: '입주권' },
+    /* 토지(대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → 단독·다가구로 답한 오답): data/land/{시군구}.json s.n(월별 토지 매매 건수 — 엔진 scripts/land_feed.py).
+       시·도는 그 안 시군구 파일을 더함. 전국 합계 파일은 없어 지역을 되물음 */
+    land: { f: 'land', k: ['n'], fk: ['s', 'n'], nm: '토지 매매' }
   };
   const SRC = { t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' };
   /* 시·도 id(sNN) — 엔진 common.SIDO 순서(공개 index.json sid 와 같음) */
@@ -29,7 +32,7 @@
   const C = {};
   /** 파일 받기(한 번만): f 'house'|'presale', name 'index'|시군구 코드 */
   function load(f, name) {
-    if (!/^(house|presale)$/.test(f) || !/^(index|\d{5})$/.test(String(name))) return Promise.resolve(null);
+    if (!/^(house|presale|land)$/.test(f) || !/^(index|\d{5})$/.test(String(name))) return Promise.resolve(null);
     const u = DATA + f + '/' + name + '.json';
     return C[u] || (C[u] = fetchJ(u).then(j => { if (!j) delete C[u]; return j; }));
   }
@@ -125,11 +128,113 @@
     if (i && !b) return 'ipju';
     if (b || i || /전매/.test(f)) return 'presale';
     if (/(단독|다가구|단독주택|주택매매)/.test(f)) return /(전세|월세|전월세|임대|세입자)/.test(f) ? 'house_rent' : 'house';
+    if (LANDW.test(f)) return 'land';
     return '';
+  }
+  /* 토지 말(띄어쓰기 없앤 문장 기준): 토지·땅·임야·농지·논밭·전답·나대지·잡종지·맹지·필지·산(임야) 땅. '대지지분'(아파트 땅 몫)·'논현동'은 토지 질문이 아님 */
+  const LANDW = /(토지|땅|임야|농지|논밭|전답|밭|나대지|잡종지|맹지|필지|과수원|목장용지|공장용지|창고용지|(?<![가-힣])논(?![가-힣])|논(?:을|이|은|거래|매매|값)|대지(?!지분))/;
+  /** 문장 속 지목(땅 종류) → 'farm'(농지 = 전·답·과수원) | 지목 이름 | '' */
+  function jimokOf(text) {
+    const f = String(text || '').replace(/\s/g, '');
+    if (/(농지|논밭|전답)/.test(f)) return 'farm';
+    if (/(임야|산땅|산지|야산)/.test(f)) return '임야';
+    if (/밭/.test(f)) return '전';
+    if (/(?<![가-힣])논(?![가-힣])|논(?:을|이|은|거래|매매|값)/.test(String(text || '')) || /논(?:을|이|은|거래|매매|값)/.test(f)) return '답';
+    if (/과수원/.test(f)) return '과수원';
+    if (/잡종지/.test(f)) return '잡종지';
+    if (/공장용지/.test(f)) return '공장용지';
+    if (/창고용지/.test(f)) return '창고용지';
+    if (/(나대지|집터|대지(?!지분))/.test(f)) return '대';
+    return '';
+  }
+  const JIMOK_KO = { farm: '농지(밭·논·과수원)', 대: '대지(집·건물 지을 땅)', 전: '밭', 답: '논', 임야: '임야(산)', 과수원: '과수원', 잡종지: '잡종지', 공장용지: '공장용지', 창고용지: '창고용지' };
+  const RURAL = ['임야', '전', '답', '과수원', '목장용지', '잡종지'];
+  /** 월별 배열 여럿을 끝(가장 최근 달)에 맞춰 더함 */
+  function addTail(list) {
+    const a = list.filter(Array.isArray); if (!a.length) return null;
+    const L = Math.max(...a.map(x => x.length)), out = new Array(L).fill(0);
+    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] = out[off + i] == null || v == null ? null : out[off + i] + (+v || 0); }); });
+    return out;
+  }
+  /** 토지 거래량 — o {code(시군구 5자리 | 'sNN' | 'kr'), dong, months, jimok} · 다른 종류와 같은 결과 모양 + share(지분 거래)·rural(임야·논밭 등)·years(지목별 연도 건수)·prices(지목별 ㎡당 가운데값) */
+  async function queryLand(o) {
+    let code = o.code || 'kr'; const n = Math.max(1, Math.min(12, o.months || 3));
+    const I = await load('land', 'index');
+    if (!I || !Array.isArray(I.sido)) return { ok: false, why: 'nodata' };
+    const all = []; I.sido.forEach(sd => (sd.g || []).forEach(g => all.push({ c: g.c, n: g.n, sd: sd.n })));
+    let code0 = code;
+    /* 지역 이름만 온 경우(구가 있는 시 '수원시'·'성남' 처럼 시군구 목록에서 못 찾은 이름): 토지 목록 이름으로 찾음 — 다른 시·도에 같은 이름이 여럿이면 되물음 */
+    if ((!code0 || code0 === 'kr') && o.region) {
+      const f = String(o.region).replace(/\s/g, '').replace(/(특별자치시|특별자치도|특별시|광역시)$/, '');
+      const hit = f.length >= 2 ? all.filter(x => { const n = x.n.replace(/\s/g, ''); return n === f || n.indexOf(f) === 0 || n.indexOf(f.replace(/[시군구]$/, '')) === 0 && f.replace(/[시군구]$/, '').length >= 2; }) : [];
+      const cities = new Set(hit.map(x => x.sd + ' ' + x.n.split(' ')[0]));
+      if (hit.length && cities.size === 1) { code0 = hit.length === 1 ? hit[0].c : 'L:' + hit.map(x => x.c).join(','); }
+    }
+    code = code0;
+    if (!code || code === 'kr' || code === '00') return { ok: false, why: 'need', need: ['region'], ask: { t: '토지 거래량은 시·도나 시·군·구별로 보여 드려요. 어느 지역이 궁금하세요?', why: '이걸 여쭤보는 이유: 토지 거래는 지역마다 숫자가 크게 달라서, 지역을 알아야 정확한 건수를 보여 드려요' } };
+    let codes = [], area = '';
+    if (/^L:/.test(code)) { codes = code.slice(2).split(','); area = (all.find(x => x.c === codes[0]) || { n: '' }).n.split(' ')[0]; }
+    else if (/^s\d\d$/.test(code)) {
+      const nm = SIDO[+code.slice(1)], sd = I.sido.find(x => x.n === nm);
+      if (!sd) return { ok: false, why: 'noregion', value: { code } };
+      codes = (sd.g || []).map(g => g.c); area = nm;
+    } else if (/^\d{5}$/.test(code)) {
+      const g = all.find(x => x.c === code);
+      if (g) { codes = [code]; area = g.n; }
+      else { const kids = all.filter(x => x.c.slice(0, 4) === code.slice(0, 4) && code[4] === '0'); codes = kids.map(x => x.c); area = kids.length ? kids[0].n.split(' ')[0] : ''; }   // 구가 있는 시(수원시 41110 → 장안구·권선구…)
+    }
+    if (!codes.length) return { ok: false, why: 'noregion', value: { code } };
+    const Fs = (await Promise.all(codes.map(c => load('land', c)))).filter(Boolean);
+    if (!Fs.length) return { ok: false, why: 'nodata' };
+    const F1 = Fs.length === 1 ? Fs[0] : null;
+    if (F1 && F1.n) area = F1.n;
+    const to = I.to || Fs[0].to, ok = ymAdd(to, -1);   // 가장 최근 달은 신고(계약 뒤 30일 안)가 아직 들어오는 중 — 다른 종류와 같은 기준
+    const arr = addTail(Fs.map(F => F.s && F.s.n)), c = cmp(arr, to, ok, n);
+    if (!c) return { ok: false, why: 'nodata' };
+    const hs = cmp(addTail(Fs.map(F => F.s && F.s.h)), to, ok, n);
+    const ru = cmp(addTail(Fs.map(F => F.s && F.s.a && F.s.a.n)), to, ok, n);
+    /* 읍·면·동: 같은 n개월 비교(시군구 파일 하나일 때만) */
+    let dsum = null, dong = '';
+    if (F1 && o.dong) {
+      dong = F1.e && F1.e[o.dong] ? o.dong : dongIn(o.dong, F1);
+      const e = dong && F1.e[dong], dc = e && cmp(e.n, to, ok, n);
+      if (dc) dsum = { dong, now: dc.now, yago: dc.yago, pct: dc.pct, from: dc.from, to: dc.to, months: n };
+    }
+    /* 지목(땅 종류)별 연도 건수 — 월별은 없어 연도 합계만(올해는 자료 마지막 달까지) */
+    const jm = o.jimok || '', jks = jm === 'farm' ? ['전', '답', '과수원'] : jm ? [jm] : [];
+    let years = null;
+    if (jks.length) {
+      const by = {}; Fs.forEach(F => jks.forEach(k => ((F.y || {})[k] || []).forEach(r => { by[r[0]] = (by[r[0]] || 0) + (+r[1] || 0); })));
+      const ys = Object.keys(by).map(Number).sort((a, b) => a - b).slice(-3);
+      if (ys.length) years = ys.map(y => ({ y, n: by[y], part: String(y) === String(to).slice(0, 4) ? +String(to).slice(4) : 0 }));
+    }
+    /* 지목별 ㎡당 가운데 거래가(최근 36개월 일반 거래 — 시군구 하나일 때만, 자료 값 그대로) */
+    let prices = [];
+    if (F1 && F1.pj) {
+      const ks = jks.length ? jks : Object.keys(F1.pj).sort((a, b) => ((F1.pj[b] || [])[0] || 0) - ((F1.pj[a] || [])[0] || 0)).slice(0, 3);
+      prices = ks.map(k => { const p = F1.pj[k]; return p && p[2] ? { jimok: k, n: p[0], med: p[2] } : null; }).filter(Boolean);
+    }
+    const monthly = [];
+    for (let k = Math.min(12, arr.length) - 1; k >= 0; k--) monthly.push([ymAdd(to, -k), arr[arr.length - 1 - k]]);
+    const KO = KINDS.land.nm;
+    const value = { kind: 'land', kindKo: KO, area, code: /^L:/.test(code) ? '' : code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
+      say: dirKo(c), monthly, med: null, recent: [], top: [], dongSum: dsum,
+      share: hs ? { now: hs.now, yago: hs.yago } : null, rural: ru ? { now: ru.now, yago: ru.yago, pct: ru.pct, say: dirKo(ru) } : null,
+      jimok: jm, jimokKo: JIMOK_KO[jm] || jm, years, prices, nFiles: Fs.length, sgg: F1 ? String(F1.c || codes[0]) : '' };
+    const basis = [`${area} ${KO} ${span(c.from, c.to)} 계약 ${n0(c.now)}건 — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`];
+    if (hs) basis.push(`그중 지분 거래(땅 일부만 사고판 것) ${n0(hs.now)}건(1년 전 ${n0(hs.yago)}건)`);
+    if (ru && jm && jm !== '대') basis.push(`임야·논밭 등(임야·밭·논·과수원·목장용지·잡종지) ${span(ru.from, ru.to)} ${n0(ru.now)}건 — 1년 전 ${n0(ru.yago)}건`);
+    if (dsum) basis.push(`${dong} ${span(dsum.from, dsum.to)} ${n0(dsum.now)}건 — 1년 전 같은 때 ${n0(dsum.yago)}건`);
+    if (years) basis.push(`${JIMOK_KO[jm] || jm} 연도별 거래: ${years.map(x => `${x.y}년${x.part ? `(${x.part}월까지)` : ''} ${n0(x.n)}건`).join(' · ')}`);
+    prices.forEach(p => basis.push(`${p.jimok} ㎡당 가운데 거래가 ${n0(p.med)}원(평당 약 ${won(Math.round(p.med * 3.305785 / 10000))}, 최근 3년 일반 거래 ${n0(p.n)}건)`));
+    return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String(I.v || Fs[0].v || '').replace(/-/g, '.')})`,
+      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
+      src: [{ t: '국토교통부 토지 매매 실거래가(공공데이터포털)', url: 'https://rt.molit.go.kr/' }] };
   }
   /** 거래량 조회 — o {kind, code(시군구 5자리 | 'sNN' | 'kr'), dong, months} · 돌려줌 { ok, value, basis, asOf, assume, src } (assistant-tools 결과 모양) */
   async function query(o) {
     o = o || {};
+    if (o.kind === 'land') return queryLand(o);
     const K = KINDS[o.kind]; if (!K) return { ok: false, why: 'args', need: ['kind'] };
     const n = Math.max(1, Math.min(12, o.months || 3));
     const code = o.code || 'kr';
@@ -183,7 +288,7 @@
       src: [SRC] };
   }
 
-  const API = { DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, query };
+  const API = { DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, jimokOf, JIMOK_KO, LANDW, query };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

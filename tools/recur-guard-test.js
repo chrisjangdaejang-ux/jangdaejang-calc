@@ -29,7 +29,9 @@ const MAP = [
   ['같은 질문 재질문', ['asst-house-in-test.js', 'assistant-context-test.js'], []],
   ['약관·화면·서버 불일치', ['products-test.js', 'kcp-cardreview-test.js', 'paid-lock-test.js'], []],
   ['다른 부동산 앱 이름 노출', ['rival-name-test.js'], ['rival']],
-  ['겹침·가독성·다크 모드·깨진 링크', [], ['overlap', 'tiny-font', 'contrast', 'dark', 'link', 'console']]
+  ['겹침·가독성·다크 모드·깨진 링크', [], ['overlap', 'tiny-font', 'contrast', 'dark', 'link', 'console']],
+  ['부동산 종류 바꿔치기(토지 질문 → 단독·다가구 답, 대표 12/14 09:57)', ['volume-test.js', 'asst-kind-239-test.js'], []],
+  ["분명한 새 질문 앞 '아까 ○○ 잠시 두고' 첫 말풍선(대표 12/14 09:57)", ['asst-stale-flow-test.js'], []]
 ];
 const sweep = fs.readFileSync(path.join(ROOT, 'tools/e2e/sweep.js'), 'utf8'), ci = fs.readFileSync(path.join(ROOT, 'tools/e2e/ci.js'), 'utf8');
 for (const [kind, tests, types] of MAP) {
@@ -47,12 +49,14 @@ const PROBE = ['세금 계산해줘', '양도세 얼마 나와요', '취득세 �
   '학군 좋은 동네', '역세권 아파트', '강남 아파트 추천', '내 집 마련 어떻게 해요', '아파트 사고 싶어요', '집 사야 할까요', '지금 사도 돼요?', '집값 떨어질까요', '부동산 전망', '서울 집값 전망',
   '금리 오르면 어떻게 돼요', '오늘 부동산 뉴스', '이번주 시장 분위기', '송파구 미래가치', '헬리오시티 미래가치', '전세 사기 안 당하려면', '깡통전세 확인', '등기부등본 보는 법', '갈아타기 해야 할까요',
   '은퇴하고 어디 살까', '주택연금 얼마 받아요', '상가 수익률', '오피스텔 수익률', '공시가격 조회', '중개수수료 얼마', '이사 비용',
+  '세종시 토지거래는 요즘 많이 거래되?', '땅 거래 많아요?', '양평군 임야 거래 늘었어?', '세종 농지 매매 몇 건이에요',
   '자이 시세', '래미안 시세', '푸르지오 전세', '힐스테이트', 'e편한세상 시세', '아이파크 시세', '롯데캐슬 시세', '더샵 시세', '위브 시세'];
 const NOCALC = /바로\s*계산하지\s*못해요|계산하지\s*못해요|잘\s*모르겠어요|이해하지\s*못했어요/;
 const GENERIC = /^(?:[가-힣]+구\s)?(오피스텔|토지|땅|빌라|다세대|단독주택|상가|자이|래미안|푸르지오|힐스테이트|e편한세상|아이파크|롯데캐슬|더샵|위브)/;
 function classify(q, r) {
   const t = r.text.replace(/\s+/g, ' ').trim(), out = [];
   if (NOCALC.test(t)) out.push('NOCALC');
+  if (/(토지|땅|임야|농지|논밭)/.test(q) && !/(단독|다가구)/.test(q) && /단독·다가구|다가구 매매/.test(t)) out.push('KIND_SWAP');   // 토지 질문을 단독·다가구 숫자로 답함(대표 12/14 09:57)
   else if (r.route === 'miss') out.push('MISS');
   /* 일반 낱말 질문에 단지 하나로 바로 답(고르기·되묻기 없이) — 답 첫머리가 단지 이름 하나뿐 */
   if (GENERIC.test(q) && r.route === 'danji' && !/여러|어느 단지|혹시 이 단지|골라|찾지 못했어요/.test(t)) out.push('WRONG_DANJI');

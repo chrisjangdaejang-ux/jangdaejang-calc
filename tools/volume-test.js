@@ -9,7 +9,8 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const V = require('../assets/volume-core.js'), AV = require('../assets/asst-volume.js'), TL = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js');
 const FX = JSON.parse(rd('tools/fixtures/volume.json'));
-V.setFetch(async u => { const m = /data\/(house|presale)\/(\w+)\.json/.exec(u); return m && FX[m[1]] ? FX[m[1]][m[2]] || null : null; });
+FX.land = JSON.parse(rd('tools/fixtures/land-volume.json'));   // 토지(대표 12/14 09:57 '세종시 토지거래' 오답) — 엔진 land_feed.py 실제 출력 일부
+V.setFetch(async u => { const m = /data\/(house|presale|land)\/(\w+)\.json/.exec(u); return m && FX[m[1]] ? FX[m[1]][m[2]] || null : null; });
 const CTX = JSON.parse(rd('tools/guide-eval/ctx.json'));
 let pass = 0, fail = 0;
 function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAIL', name, info === undefined ? '' : JSON.stringify(info).slice(0, 300)); } }
@@ -82,17 +83,59 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
   const gs = rd('tools/agent-backend.gs');
   check('서버(v88): 허용 도구·지시문 11', /const LLM_TOOL_NAMES = \[[^\]]*'trade_volume'/.test(gs) && /'11\. 단독·다가구[^']*trade_volume/.test(gs));
 
+  /* ⑤ 토지 거래량(대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → trade_volume 에 토지 종류가 없어 AI 가 house 로 불러
+     '세종시 단독·다가구 매매 … 49건'으로 답하고 '토지 거래량을 확인해 드릴까요?'로 끝남). 숫자는 tools/fixtures/land-volume.json 을 따로 더한 값 */
+  for (const t of ['세종시 토지거래는 요즘 많이 거래되?', '땅 거래 많아요?', '세종 토지 매매 늘었나요', '임야 거래량 어때요', '농지 거래 줄었어?', '논밭 매매 요즘 활발해요?', '나대지 거래 몇 건이에요', '세종 논 거래 줄었어?', '맹지 거래 많아요?'])
+    check(`토지 종류: ${t}`, V.kindOf(t) === 'land' && !!AV.detect(t), [V.kindOf(t), AV.detect(t)]);
+  for (const t of ['논현동 단독주택 거래 늘었나요?', '대지지분 큰 아파트 거래', '아파트 거래 늘었어요?', '분양권 거래'])
+    check(`토지 아님: ${t}`, V.kindOf(t) !== 'land', V.kindOf(t));
+  for (const t of ['세종시 토지거래허가구역이에요?', '땅 양도세 얼마예요?', '농지 취득 자격 되나요', '임야 공시지가 알려줘', '세종 땅값 많이 올랐어?', '임야 시세 많이 떨어졌나요'])
+    check(`토지 거래량 아님(세금·규제·공시지가): ${t}`, !AV.detect(t));
+  check('땅 종류 읽기', V.jimokOf('임야 거래') === '임야' && V.jimokOf('농지 거래') === 'farm' && V.jimokOf('밭 매매') === '전' && V.jimokOf('세종 논 거래') === '답' && V.jimokOf('논현동 거래') === '' && V.jimokOf('나대지') === '대' && V.jimokOf('토지 거래') === '');
+  const l6 = await V.query({ kind: 'land', code: '36110', months: 6 });
+  check('토지: 세종 6개월(따로 더한 값 1,383·1,425)', l6.ok && l6.value.kind === 'land' && l6.value.kindKo === '토지 매매' && l6.value.area === '세종시' && l6.value.now === 1383 && l6.value.yago === 1425 && l6.value.from === '202605' && l6.value.to === '202610', l6.value);
+  check('토지: 단독·다가구 말 없음(종류 바꿔치기 금지)', !/단독|다가구/.test(JSON.stringify(l6)), l6.basis);
+  check('토지: 지분 거래 961건·근거·출처·가정', l6.value.share.now === 961 && l6.basis.some(b => /지분 거래/.test(b)) && /토지 매매 실거래가/.test(l6.src[0].t) && l6.assume.some(a => /오르거나 내린다는 뜻이 아니/.test(a)));
+  const ls = await V.query({ kind: 'land', code: 's07', months: 3 });
+  check('토지: 시·도 이름(세종 s07) → 세종시 557·586', ls.ok && ls.value.now === 557 && ls.value.yago === 586, ls.value);
+  const lsw = await V.query({ kind: 'land', code: '41110', months: 3 });
+  check('토지: 구가 있는 시(수원시 41110 → 4개 구 합계 164·194)', lsw.ok && lsw.value.now === 164 && lsw.value.yago === 194 && lsw.value.nFiles === 4, lsw.value);
+  const ld = await V.query({ kind: 'land', code: '36110', months: 3, dong: '장군면', jimok: '임야' });
+  check('토지: 읍·면(장군면 45·69)·임야 연도 건수·㎡당 가운데값', ld.value.dongSum && ld.value.dongSum.now === 45 && ld.value.dongSum.yago === 69 && ld.value.years.map(x => x.n).join() === '276,246,143' && ld.value.years[2].part === 11 && ld.value.prices[0].med === 137418, ld.value);
+  const lk = await V.query({ kind: 'land' });
+  check('토지: 전국은 합계 파일이 없어 지역 되묻기(이유 줄)', !lk.ok && lk.why === 'need' && /이걸 여쭤보는 이유/.test(lk.ask.why), lk);
+  check('도구: trade_volume 종류에 land·jimok', TL.TOOLS.trade_volume.args.kind.opts.indexOf('land') >= 0 && TL.TOOLS.trade_volume.args.jimok && /토지 질문을 단독·다가구로 답하기 금지/.test(TL.TOOLS.trade_volume.d) && TL.checkCall({ tool: 'trade_volume', args: { kind: 'land', region: '세종시', jimok: 'farm' } }).ok);
+  const tl = await TL.run({ tool: 'trade_volume', args: { kind: 'land', region: '세종시', months: 6 } }, TE);
+  check('도구: 세종시 토지 → 1,383건', tl.ok && tl.value.kind === 'land' && tl.value.now === 1383, tl);
+  const tl2 = await TL.run({ tool: 'trade_volume', args: { kind: 'land', region: '세종특별자치시', months: 6 } }, TE);
+  check('도구: 세종특별자치시도 같은 숫자', tl2.ok && tl2.value.now === 1383, tl2);
+  const al = await AV.answer('세종시 토지거래는 요즘 많이 거래되?', E);
+  check('답(규칙 경로): 세종시 토지 매매 카드·땅 위험 신호 링크', al && al.card && /세종시 토지 매매 거래량/.test(al.card.head) && /세종시 토지 매매 거래는/.test(al.say) && !/단독|다가구/.test(al.say) && al.links.some(l => /^land\/\?c=36110$/.test(l.href)), al && (al.card || al.ask));
+  const al2 = await AV.answer('땅 거래 많아요?', E);
+  check('답(규칙 경로): 지역 없는 토지 질문은 되묻기', al2 && al2.ask && /시·도나 시·군·구/.test(al2.ask.t), al2);
+  /* AI 경로 인자 바로잡기(assistant-hybrid groundArgs): 사용자가 토지를 물었는데 AI 가 kind house 를 고르면 land 로 */
+  global.window = undefined;
+  const HYB = require('../assets/assistant-hybrid.js');
+  const g1 = HYB.groundArgs('trade_volume', { kind: 'house', region: '세종시', months: 6 }, ['세종시 토지거래는 요즘 많이 거래되?'], [], { today: '2026-12-14' });
+  check('AI 인자: 토지 질문 + kind house → land', g1.args.kind === 'land' && g1.args.region === '세종시', g1);
+  const g2 = HYB.groundArgs('trade_volume', { kind: 'house_rent', region: '세종시' }, ['세종 임야 매매 많이 되나요'], [], {});
+  check('AI 인자: 임야 → land + jimok 임야', g2.args.kind === 'land' && g2.args.jimok === '임야', g2);
+  const g3 = HYB.groundArgs('trade_volume', { kind: 'land', region: '강남구' }, ['강남구 단독주택 거래 늘었어요?'], [], {});
+  check('AI 인자: 단독주택 질문 + kind land → house', g3.args.kind === 'house' && !g3.args.jimok, g3);
+  const g4 = HYB.groundArgs('trade_volume', { kind: 'bunyang', region: '마포구' }, ['마포구 거래 요즘 어때요'], [], {});
+  check('AI 인자: 종류를 말하지 않으면 AI 선택 그대로', g4.args.kind === 'bunyang', g4);
+
   /* ④ 화면 연결·버전 */
   const tv = rd('assets/temp-view.js');
   check('시장 온도: mini·full·overview 에 거래량 줄(온도 계산엔 안 넣음)', /tmp-vol/.test(tv) && /tmp-volw/.test(tv) && (tv.match(/volIdx\(\)\.then/g) || []).length === 3 && /온도 계산에는 넣지 않았어요/.test(tv));
   const home = rd('index.html');
-  check('첫 화면 오늘의 집값 소식: 전국 거래량 한 줄', /id="t3Vol"/.test(home) && /assets\/volume-core\.js\?v=3/.test(home) && /VC\.line\(IH, IPr, 'kr'\)/.test(home));
+  check('첫 화면 오늘의 집값 소식: 전국 거래량 한 줄', /id="t3Vol"/.test(home) && /assets\/volume-core\.js\?v=4/.test(home) && /VC\.line\(IH, IPr, 'kr'\)/.test(home));
   const gd = rd('assets/guide.js');
   check('길잡이: 거래량 질문을 안내 카드 다음·혼합 경로 앞에서 받음', gd.indexOf('JDJ_AVOL.detect(volQ)') > gd.indexOf('C().infoAnswer(t)') && gd.indexOf('JDJ_AVOL.detect(volQ)') < gd.indexOf('if (o.hybrid && t && qv === undefined)'));
   const as = rd('assistant/index.html');
-  check('내 비서 화면: 거래량 부품·지역 목록', /volume-core\.js\?v=3/.test(as) && /asst-volume\.js\?v=1/.test(as) && /HYE\.sggList = /.test(as));
+  check('내 비서 화면: 거래량 부품·지역 목록', /volume-core\.js\?v=4/.test(as) && /asst-volume\.js\?v=2/.test(as) && /HYE\.sggList = /.test(as));
   const sw = rd('sw.js');
-  check('서비스 워커: 새 파일·바뀐 버전', sw.includes("'./assets/volume-core.js?v=3'") && sw.includes("'./assets/asst-volume.js?v=1'") && sw.includes("'./assets/temp-view.js?v=3'") && /'\.\/assets\/guide\.js\?v=(4[1-9]|[5-9]\d|1\d\d)'/.test(sw));
+  check('서비스 워커: 새 파일·바뀐 버전', sw.includes("'./assets/volume-core.js?v=4'") && sw.includes("'./assets/asst-volume.js?v=2'") && sw.includes("'./assets/temp-view.js?v=3'") && /'\.\/assets\/guide\.js\?v=(4[1-9]|[5-9]\d|1\d\d)'/.test(sw));
   const vers = new Set(); (function walk(d) { for (const f of fs.readdirSync(path.join(ROOT, d))) { if (/^(node_modules|\.git|tools)$/.test(f)) continue; const p = path.join(d, f), st = fs.statSync(path.join(ROOT, p)); if (st.isDirectory()) walk(p); else if (/\.(html|js)$/.test(f)) (rd(p).match(/volume-core\.js\?v=\d+/g) || []).forEach(x => vers.add(x)); } })('.');
   check('volume-core.js 버전이 모든 곳에서 같음', vers.size === 1, [...vers]);
   const NEW = rd('assets/volume-core.js') + rd('assets/asst-volume.js');

@@ -347,17 +347,19 @@
 
   /* 거래량(engine docs/collab/43 — 대표 12/5 17:49 '단독·다가구, 분양권·입주권 거래량이 있어야 전문적인 상담'): 종류·지역(시·군·구 또는 시·도, 없으면 전국)·동·기간(최근 n개월, 기본 3)
      → 최근 n개월 건수 vs 1년 전 같은 때(국토교통부 실거래 신고 건수 그대로) · 동 최근 12개월 · 가운데 거래가 · 최근 거래 3건 · 분양권 많은 단지. assets/volume-core.js query 그대로 */
-  TOOLS.trade_volume = { t: '거래량(단독·다가구·분양권·입주권)', d: 'kind: house 단독·다가구 매매, house_rent 단독·다가구 전월세, presale 분양권+입주권, bunyang 분양권, ipju 입주권. region 에 구·시·군 이름이나 시·도 이름(없으면 전국). 거래가 늘고 줄었다는 사실만 말하고 값이 오른다·내린다는 말은 하지 마세요.',
-    args: { kind: { type: 'enum', opts: ['house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12 } },
+  /* 토지(대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → 이 도구에 토지 종류가 없어 AI 가 house(단독·다가구)로 불러 단독·다가구 숫자로 답하던 것):
+     kind land = data/land 토지 매매 월별 건수(시·군·구, 시·도는 합계) · jimok 땅 종류(farm 농지=밭·논·과수원, 임야, 대 등)면 그 종류 연도별 건수·㎡당 가운데값도 */
+  TOOLS.trade_volume = { t: '거래량(토지·단독·다가구·분양권·입주권)', d: 'kind: land 토지·땅·임야·농지 매매(땅 종류는 jimok: farm 농지·임야·대·전 밭·답 논·잡종지), house 단독·다가구 매매, house_rent 단독·다가구 전월세, presale 분양권+입주권, bunyang 분양권, ipju 입주권. 사용자가 말한 종류 그대로 고르고 다른 종류로 바꿔 답하지 마세요(토지 질문을 단독·다가구로 답하기 금지). region 에 구·시·군 이름이나 시·도 이름(토지는 지역 필수, 다른 종류는 없으면 전국). 거래가 늘고 줄었다는 사실만 말하고 값이 오른다·내린다는 말은 하지 마세요.',
+    args: { kind: { type: 'enum', opts: ['land', 'house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, jimok: { type: 'enum', opts: ['farm', '임야', '대', '전', '답', '과수원', '잡종지', '공장용지', '창고용지'] }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12 } },
     async run(a, E) {
       const V = (E && E.VOL) || root.JDJ_VOL || req('./volume-core.js'); if (!V) return { ok: false, why: 'nodata' };
       let code = a.code || '';
       if (!code && a.region) {
         const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null;
         code = ex && ex.region && ex.region.code ? ex.region.code : V.sidOf(a.region);
-        if (!code && !/전국|우리나라|대한민국/.test(a.region)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region } };
+        if (!code && a.kind !== 'land' && !/전국|우리나라|대한민국/.test(a.region)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region } };   // 토지는 아래 query 가 토지 목록 이름으로 한 번 더 찾음(구가 있는 시 '수원시')
       }
-      return V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months });
+      return V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months, jimok: a.kind === 'land' ? a.jimok : '', region: a.kind === 'land' ? a.region : '' });
     } };
 
   /* 동네 구성 통계(engine #193·#194): 1·2인 세대 비중·노후 주택·무주택/다주택·빈집·통근·시도 평균 분양가 — assets/region-stats-core.js query 그대로 */

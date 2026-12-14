@@ -85,7 +85,7 @@ check(`계산기(생년월일·가입일)와 같은 점수 300개 중 ${same}개
 const GS = read('assets/guide.js'), AH = read('assistant/index.html');
 check('guide.js: 가점 말이면 계산기 엔진(cy-engine)을 먼저 불러 둠', /!root\.JDJ_CYE\) await script\('chungyak\/cy-engine\.js\?v=8'\)/.test(GS));
 check('guide.js: 가점 결과 뒤 청약 상담(cy_where)에 부양가족·집 여부 넘김', /TPEND\.topic === 'cyscore'/.test(GS) && /put\('deps', cs\.deps\)/.test(GS));
-check('단추는 맞춤 소식 제안·챙겨 줘 카드 앞 말에도(guide.js·내 비서 화면)', /const qLast = \(\) =>/.test(GS) && /m\.quick && i === qLast\(\)/.test(GS) && /while \(k > 0 && L\[k\] && \(L\[k\]\.offer \|\| L\[k\]\.care\)\) k--;/.test(AH));
+check('단추는 맞춤 소식 제안·챙겨 줘 카드 앞 말에도(guide.js·내 비서 화면)', /const qLast = \(\) =>/.test(GS) && /m\.quick && i === qLast\(\)/.test(GS) && /while \(k > 0 && L\[k\] && \(L\[k\]\.offer \|\| L\[k\]\.care( \|\| L\[k\]\.pzOnly)?\)\) k--;/.test(AH));   // pzOnly: 맨 아래 [아까 ○○ 이어서 하기] 단추 줄(대표 12/14)
 check("생년월일 '1990년 5월 1일'·'1985.3.2' 읽기(예전엔 20○○년만)", G.extract('1990년 5월 1일', ctx).date === '1990-05-01' && G.extract('1985.3.2', ctx).date === '1985-03-02' && G.extract('2024년 3월 2일', ctx).date === '2024-03-02');
 check("'1순위 되나요?' → 청약 상담(사이트 기능 '우리 구는 몇 위' 아님)", G.classify('1순위 되나요?', D, ctx).top.id === 'cy_where');
 

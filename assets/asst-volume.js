@@ -1,4 +1,4 @@
-/* 내 비서·길잡이 '거래량' 상담(engine docs/collab/43 — 대표 지시 2026-12-05 17:49 "단독·다가구주택, 분양권·입주권 거래량이 있어야 전문적인 상담이 가능하다")
+/* 내 비서·길잡이 '거래량' 상담(토지 추가 — 대표 12/14 09:57 '세종시 토지거래' 오답, engine docs/collab/43 — 대표 지시 2026-12-05 17:49 "단독·다가구주택, 분양권·입주권 거래량이 있어야 전문적인 상담이 가능하다")
    "이 동네 분양권 거래 늘었어요?" · "마포구 단독주택 거래량" · "강남 다가구 전월세 거래 많아요?" 같은 문장 → 정해진 순서로 바로 답(비용 0원, 바깥 전송 없음)
      ① 종류(분양권·입주권·둘 다·단독·다가구 매매·전월세) ② 지역(시·군·구 → 없으면 시·도 → 없으면 전국) ③ 동(그 시·군·구 자료에 있는 동 이름) ④ 기간(최근 n개월, 기본 3)
      → assets/volume-core.js query(국토교통부 실거래 신고 건수 그대로): 최근 n개월 vs 1년 전 같은 때 · 동 최근 12개월 · 가운데 거래가 · 최근 거래 · 분양권 많은 단지
@@ -11,12 +11,13 @@
   const flat = s => String(s || '').replace(/\s/g, '');
   const VOLW = /(거래|팔렸|팔리|건수|몇\s*건|활발|뜸|늘었|늘어|줄었|줄어|많아|많이|많나|적어|적나|분위기|동향|움직임|추이|매매량|손바뀜)/;
   /* 세금·자격·전매 제한·대출·청약 신청 같은 고민은 길잡이 몫 */
-  const NOT = /(양도세|취득세|종부세|재산세|세금|비과세|자격|가점|당첨|대출|청약\s*(넣|신청|해도)|조합원|분담금|감정\s*평가|이주비|다물권|명의|전매\s*(제한|가능|금지|풀|돼|되나|할\s*수)|언제부터\s*팔|증여|상속|계약서|등기|사기)/;
+  const NOT = /(토지\s*거래\s*허가|허가\s*구역|개발\s*행위|형질\s*변경|지목\s*변경|공시\s*지가|양도세|취득세|종부세|재산세|세금|비과세|자격|가점|당첨|대출|청약\s*(넣|신청|해도)|조합원|분담금|감정\s*평가|이주비|다물권|명의|전매\s*(제한|가능|금지|풀|돼|되나|할\s*수)|언제부터\s*팔|증여|상속|계약서|등기|사기)/;
   /** 거래량 질문인지 → 종류 이름 또는 '' */
   function detect(text) {
     const t = String(text || '').trim(), V = VOL(); if (!V || t.length < 4 || t.length > 300) return '';
     const k = V.kindOf(t); if (!k) return '';
     if (NOT.test(t)) return '';
+    if (/(값|가격|시세|얼마)/.test(t) && !/(거래|건수|몇\s*건|팔렸|팔리|매매량|손바뀜)/.test(t)) return '';   // '땅값 많이 올랐어?'는 값 질문 — 거래량으로 가로채지 않음
     return VOLW.test(t) ? k : '';
   }
   /** 문장 속 기간(개월) — 없으면 3 */
@@ -46,18 +47,25 @@
     let dong = '';
     if (/^\d{5}$/.test(code)) { const F = await V.load(V.KINDS[kind].f, code); dong = F ? V.dongIn(text, F) : ''; }
     const n = monthsOf(text);
-    const r = await V.query({ kind, code: code || 'kr', dong, months: n });
+    const r = await V.query({ kind, code: code || 'kr', dong, months: n, jimok: kind === 'land' && V.jimokOf ? V.jimokOf(text) : '', region: kind === 'land' && !code ? ((/([가-힣]{2,5}(?:시|군))(?![가-힣])/.exec(String(text || '')) || [])[1] || '') : '' });   // 토지: 구가 있는 시('수원시')는 토지 목록 이름으로
+    if (r && !r.ok && r.why === 'need' && r.ask) return { kind, ask: Object.assign({ key: 'region' }, r.ask), card: null, links: [] };   // 토지는 전국 합계가 없어 지역을 되물음
     if (!r || !r.ok) return { kind, r, card: { head: '거래량 자료를 아직 불러오지 못했어요', ex: '잠시 뒤 다시 물어봐 주세요. 국토교통부 실거래 신고 자료로 매일 새로 세요.', nums: [] }, links: [], hy: null };
     const v = r.value, W = V.won, N = V.n0;
     const where = `${v.area}${v.dong ? ' ' + v.dong : ''}`;
     const nums = [{ k: `${v.dong ? v.area + ' ' : ''}최근 ${v.months}개월(${V.span(v.from, v.to)})`, v: `${N(v.now)}건` }, { k: '1년 전 같은 때', v: `${N(v.yago)}건` }];
-    if (v.dongSum) nums.push({ k: `${v.dong} 최근 12개월`, v: `${N(v.dongSum.now)}건`, s: `그 전 12개월 ${N(v.dongSum.yago)}건` });
+    if (v.dongSum && kind === 'land') nums.push({ k: `${v.dong} 같은 기간`, v: `${N(v.dongSum.now)}건`, s: `1년 전 ${N(v.dongSum.yago)}건` });
+    else if (v.dongSum) nums.push({ k: `${v.dong} 최근 12개월`, v: `${N(v.dongSum.now)}건`, s: `그 전 12개월 ${N(v.dongSum.yago)}건` });
     if (v.med && v.med.v) nums.push({ k: `가운데 거래가(${V.ymKo(v.med.ym)})`, v: W(v.med.v), s: kind === 'house' ? '집 크기 섞임' : '평형 섞임' });
-    else nums.push({ k: `그 앞 ${v.months}개월`, v: `${N(v.prev)}건` });
+    else if (kind !== 'land') nums.push({ k: `그 앞 ${v.months}개월`, v: `${N(v.prev)}건` });
+    if (kind === 'land' && v.share) nums.push({ k: '그중 지분 거래', v: `${N(v.share.now)}건`, s: `땅 일부만 사고판 것 · 1년 전 ${N(v.share.yago)}건` });
+    if (kind === 'land' && v.years && v.years.length) { const y = v.years[v.years.length - 1]; nums.push({ k: `${v.jimokKo} ${y.y}년${y.part ? `(${y.part}월까지)` : ''}`, v: `${N(y.n)}건`, s: v.years.slice(0, -1).map(x => `${x.y}년 ${N(x.n)}건`).join(' · ') }); }
+    if (kind === 'land' && v.prices && v.prices[0]) nums.push({ k: `${v.prices[0].jimok} ㎡당 가운데 거래가`, v: `${N(v.prices[0].med)}원`, s: `최근 3년 일반 거래 ${N(v.prices[0].n)}건` });
     const ex2 = v.top && v.top.length ? v.top.map(x => [`${x.apt}(${x.dong})`, `최근 12개월 분양권 ${N(x.b12)}건 · 입주권 ${N(x.i12)}건`])
       : (v.recent || []).map(x => [`${String(x.date).slice(0, 4)}.${String(x.date).slice(4, 6)}.${String(x.date).slice(6, 8)} ${x.dong}${x.apt ? ' ' + x.apt : x.type ? ' ' + x.type : ''}`, x.dep != null ? `보증금 ${W(x.dep)}${x.rent ? ` · 월세 ${N(x.rent)}만 원` : ''}` : `${W(x.amt)}${x.kind ? ` · ${x.kind}` : ''}`]);
     const say = `${v.area} ${v.kindKo} 거래는 ${V.span(v.from, v.to)} 계약 ${N(v.now)}건으로, ${v.say}.`
-      + (v.dongSum ? ` ${v.dong}만 보면 최근 12개월 ${N(v.dongSum.now)}건(그 전 12개월 ${N(v.dongSum.yago)}건)이에요.` : '')
+      + (v.dongSum && kind === 'land' ? ` ${v.dong}만 보면 같은 기간 ${N(v.dongSum.now)}건(1년 전 ${N(v.dongSum.yago)}건)이에요.` : '')
+      + (kind === 'land' && v.share && v.share.now ? ` 그중 땅 일부만 사고판 지분 거래가 ${N(v.share.now)}건이에요.` : '')
+      + (v.dongSum && kind !== 'land' ? ` ${v.dong}만 보면 최근 12개월 ${N(v.dongSum.now)}건(그 전 12개월 ${N(v.dongSum.yago)}건)이에요.` : '')
       + (v.few ? ' 거래가 적어 한두 건으로도 비율이 크게 바뀌어요.' : '')
       + ' 거래가 늘거나 줄었다는 사실이지, 값이 오르거나 내린다는 뜻은 아니에요.'
       + (code ? '' : ' 구·동 이름을 함께 적어 주시면 그 동네 숫자로 보여 드려요.');
@@ -67,6 +75,7 @@
     links.push({ t: `${v.area === '전국' ? '전국' : v.area} 시장 온도 보기`, href: T && T.pageUrl ? T.pageUrl(code || 'kr') : 'temp/' + (code ? '?g=' + encodeURIComponent(code) : '') });
     if (kind === 'ipju' || kind === 'presale') links.push({ t: '재개발 구역 보기', href: 'redev/' });
     if (kind === 'house' || kind === 'house_rent') links.push({ t: '빌라·주택 보기', href: 'villa/' });
+    if (kind === 'land') links.push({ t: '땅 위험 신호 체크', href: 'land/' + (/^\d{5}$/.test(v.sgg || '') ? '?c=' + v.sgg : '') });
     links.push({ t: '국토교통부 실거래가 공개시스템', href: V.SRC.url, ext: 1 });
     const card = { head: `${where} ${v.kindKo} 거래량`, ex: say, nums: nums.slice(0, 4), ex2: ex2.slice(0, 3), asOf };
     const hy = { kind: 'card', tag: '거래량', head: card.head, nums: nums.slice(0, 4).map(x => ({ k: x.k, v: x.v, s: x.s })), asOf: [r.asOf], assume: r.assume, src: r.src };

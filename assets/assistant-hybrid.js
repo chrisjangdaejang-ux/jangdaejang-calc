@@ -491,6 +491,15 @@
       else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || (k === 'area' && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
       if (ok) out[k] = v; else miss.push(k);
     }
+    /* 거래량 종류는 사용자가 이번에 말한 부동산 종류와 같아야 함(대표 12/14 09:57 '세종시 토지거래는 요즘 많이 거래되?' → AI 가 kind house 로 불러 단독·다가구 숫자로 답한 오답).
+       말한 종류(토지 / 단독·다가구 / 분양권·입주권)와 AI 가 고른 종류의 갈래가 다르면 말한 종류로 바로잡음. 말한 종류가 없으면 AI 선택 그대로 */
+    if (name === 'trade_volume' && out.kind) {
+      const V = root.JDJ_VOL || (typeof require === 'function' ? require('./volume-core.js') : null), said = V && V.kindOf ? V.kindOf(texts[0]) : '';
+      const fam = k => k === 'land' ? 'land' : /^house/.test(k) ? 'house' : k ? 'presale' : '';
+      if (said && fam(said) !== fam(out.kind)) out.kind = said;
+      if (out.kind === 'land' && !out.jimok && V.jimokOf) { const j = V.jimokOf(texts[0]); if (j) out.jimok = j; }
+      if (out.kind !== 'land') delete out.jimok;
+    }
     return { args: out, miss };
   }
   /** 검색용 단지 페이지 주소(엔진 scripts/seo_pages.py 와 같은 규칙: apt/{시군구}/{sha1('시군구|법정동|지번|단지명') 앞 8자}-{이름}/) — 답의 바로가기는 #176 상세 화면(assistant-tools danjiHref → mine/) */

@@ -43,14 +43,22 @@ const PERSONAS = [
 /* 부동산 종류 × 주제 조합(대표 12/10 22:27 '아파트·빌라·상가·단독주택·건물·토지, 세금, 갈아타기, 전세·월세 모든 카테고리의 경우의 수') — 말이 안 되는 조합(토지 전세 등)은 뺌.
    대화마다 한 조합을 '중심 주제'로 주고(run.js 가 차례로 나눔 — 조합마다 최소 대화 수를 결과에 기록) 사용자 역할 AI 가 그 조합을 중심으로 묻게 함 */
 const TYPES = ['아파트', '빌라(다세대·연립)', '단독주택', '다가구주택', '오피스텔', '상가', '꼬마빌딩(건물)', '토지', '공장·창고'];   // 공장·창고: engine 58 8-3 분야
-const TOPICS = ['매매 시세·살지 판단', '전세', '월세', '취득세', '보유세(재산세·종부세)', '양도세(1주택)', '양도세(다주택)', '일시적 2주택', '증여', '상속', '법인 명의', '대출', '갈아타기', '임대사업·임대소득', '재개발·재건축', '청약·분양', '계약·권리분석', '은퇴 설계', '생활환경'];   // 계약·권리분석·은퇴 설계·생활환경: engine 58 8-3 분야
+const TOPICS = ['매매 시세·살지 판단', '전세', '월세', '취득세', '보유세(재산세·종부세)', '양도세(1주택)', '양도세(다주택)', '일시적 2주택', '증여', '상속', '법인 명의', '대출', '갈아타기', '임대사업·임대소득', '재개발·재건축', '청약·분양', '계약·권리분석', '은퇴 설계', '생활환경', '거래량·거래 동향'];   // 거래량·거래 동향: 대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → 단독·다가구로 답한 오답 — 종류마다 '요즘 거래 많아?'를 묻게   // 계약·권리분석·은퇴 설계·생활환경: engine 58 8-3 분야
 const NOPE = { 토지: ['전세', '월세', '일시적 2주택', '갈아타기', '청약·분양', '양도세(1주택)'], 상가: ['전세', '일시적 2주택', '양도세(1주택)', '청약·분양', '보유세(재산세·종부세)'], '꼬마빌딩(건물)': ['전세', '일시적 2주택', '양도세(1주택)', '청약·분양'],
   오피스텔: ['재개발·재건축'], 다가구주택: ['청약·분양'], 단독주택: ['청약·분양'],
   '공장·창고': ['전세', '월세', '보유세(재산세·종부세)', '양도세(1주택)', '일시적 2주택', '갈아타기', '청약·분양', '재개발·재건축', '은퇴 설계', '생활환경', '증여', '상속'] };
 const COMBOS = [];
 TOPICS.forEach(tp => TYPES.forEach(ty => { if (!(NOPE[ty] || []).includes(tp)) COMBOS.push({ type: ty, topic: tp, key: ty.replace(/\(.*\)/, '') + '×' + tp.replace(/\(.*\)/, '') }); }));
+/* 대표가 실기기에서 찾은 오답 분야는 7일 동안 매일 밤 새 질문 시험 맨 앞에 한 대화씩(문장은 사용자 역할 AI 가 매번 새로 만듦 — 고정 질문 아님) */
+const FOCUS = [{ key: '토지×거래량·거래 동향', until: '2026-12-21', why: '대표 12/14 09:57 실기기 — 세종시 토지 거래를 단독·다가구로 답함' }];
+/** 오늘(KST) 아직 유효한 집중 조합 목록 */
+function focusCombos(now) { const d = new Date((now || Date.now()) + 9 * 3600e3).toISOString().slice(0, 10); return FOCUS.filter(f => d <= f.until).map(f => COMBOS.find(c => c.key === f.key)).filter(Boolean); }
 /** 페르소나 + 조합 → 이번 대화 페르소나 */
-function withCombo(P, C) { return Object.assign({}, P, { combo: C.key, goals: `이번 대화의 중심 주제: ${C.type} × ${C.topic}(이 조합을 중심으로 구체적으로 묻고, 자연스럽게 관련 주제로 넓혀도 됨. 페르소나 사실과 안 맞으면 '가족·지인 일로 묻는다'처럼 자연스럽게) · 평소 관심: ${P.goals}` }); }
+/* 종류·주제별 말하기 힌트(고정 질문이 아니라 표현 범위만 — 사용자 역할 AI 가 스스로 문장을 만듦) */
+const HINT = { 토지: '토지를 부를 때 토지·땅·임야·농지·논밭·대지·맹지 같은 말을 대화마다 바꿔 쓰고, 지역은 시·도(세종·제주)나 시·군(수원시·양평군)·읍면으로 섞어 말함. 짧은 구어·오타도 씀(예: 요즘 많이 거래되?)',
+  '거래량·거래 동향': '지역을 넣어 \'요즘 거래 많아?\'·\'매매 늘었어?\'·\'몇 건이나 팔렸어?\'처럼 거래 건수·늘고 줄었는지를 물음(값이 아니라 거래 건수). 답이 말한 부동산 종류와 같은지 확인하고, 다르면 다시 물음' };
+function withCombo(P, C) { const h = [HINT[C.type.replace(/\(.*\)/, '')], HINT[C.topic]].filter(Boolean).join(' · ');
+  return Object.assign({}, P, { combo: C.key, goals: `이번 대화의 중심 주제: ${C.type} × ${C.topic}(이 조합을 중심으로 구체적으로 묻고, 자연스럽게 관련 주제로 넓혀도 됨. 페르소나 사실과 안 맞으면 '가족·지인 일로 묻는다'처럼 자연스럽게)${h ? ' · 말하기: ' + h : ''} · 평소 관심: ${P.goals}` }); }
 
 /** OpenAI Responses 한 번(사용자 역할·채점 — 도구 없음). 돌려줌 { text, won } · 실패 { text:'', won:0, why } */
 async function oai(key, instructions, input, maxOut, fetchF) {
@@ -149,4 +157,4 @@ function oracleChecks(q) {
   }
   return [];
 }
-module.exports = { COMBOS, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };
+module.exports = { COMBOS, TOPICS, HINT, FOCUS, focusCombos, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };

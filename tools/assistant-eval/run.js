@@ -17,7 +17,7 @@ const CY = require('../../chungyak/cy-engine.js'), RD = require('../../assets/re
 const GRADE = require('./grade.js');
 const VOL = require('../../assets/volume-core.js'), AVOL = require('../../assets/asst-volume.js');
 /* 거래량 상담(cases-volume.json, engine 43 문서): 화면이 받는 공개 자료 대신 tools/fixtures/volume.json(엔진 volume_feed.py 실제 출력 일부) */
-try { const VF = JSON.parse(read('tools/fixtures/volume.json')); VOL.setFetch(async u => { const m = /data\/(house|presale)\/(\w+)\.json/.exec(u); return m && VF[m[1]] ? VF[m[1]][m[2]] || null : null; }); } catch (e) { /* 자료 없으면 거래량 문항은 '자료 없음' */ }
+try { const VF = JSON.parse(read('tools/fixtures/volume.json')); try { VF.land = JSON.parse(read('tools/fixtures/land-volume.json')); } catch (e) { /* 토지 문항은 자료 없음 */ } VOL.setFetch(async u => { const m = /data\/(house|presale|land)\/(\w+)\.json/.exec(u); return m && VF[m[1]] ? VF[m[1]][m[2]] || null : null; }); } catch (e) { /* 자료 없으면 거래량 문항은 '자료 없음' */ }
 const RSTAT = require('../../assets/region-stats-core.js');
 /* 관리비·대형마트·공매(cases-life.json, engine 44 문서 78·75·81번): 공개 kcost/sNN.json·life/sNN.json·region/onbid.json 대신 tools/fixtures/life-data.json(엔진 newapis.py·life.py 실제 출력 일부) */
 const ALIFE = require('../../assets/asst-life.js');
@@ -152,7 +152,7 @@ async function converse(texts, E, cardLog) {
       if (k && !(gAsk && ['rumor', 'flow', 'jwhy', 'rtype', 'lease', 'plan'].indexOf(k) < 0)) {
         const PA = await APLAN.turn(t, rec.log.slice(0, -1), planEnvEval()).catch(() => null);
         if (PA && PA.msgs && PA.msgs.length) {
-          if (gAsk) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); }
+          if (gAsk) { bm({ pzOnly: 1, t: '' });   /* 화면과 같게: 첫 말풍선 없이 바로 답, 맨 아래 작은 [아까 ○○ 이어서 하기] 단추만(대표 12/14) */ }
           rec.routes.push('plan_' + PA.kind); if (!rec.route) rec.route = 'plan_' + PA.kind; rec.tools.push('plan_' + PA.kind);
           PA.msgs.forEach(m => {
             if (m.card) { push(textOf({ head: m.card.head, nums: m.card.nums, ex: m.card.ex }).join(' ') + (m.card.ex2 || []).map(r => ' ' + r.join(' ')).join('')); if (m.card.asOf) { push(m.card.asOf); rec.asOf++; } rec.src++; rec.cards++; (m.links || []).forEach(l => rec.links.push(l.href)); bm({ card: { head: m.card.head }, pl: m.pl }); }
@@ -215,7 +215,7 @@ async function converse(texts, E, cardLog) {
         const MA = await AMKT.answer(t, MKE, rec.mkPend || null).catch(() => null);
         rec.mkPend = MA && MA.pend ? MA.pend : null;
         if (MA && (MA.card || MA.ask)) {
-          if (ST && !ST.done && ST.asked) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); }
+          if (ST && !ST.done && ST.asked) { bm({ pzOnly: 1, t: '' });   /* 화면과 같게: 첫 말풍선 없이 바로 답, 맨 아래 작은 [아까 ○○ 이어서 하기] 단추만(대표 12/14) */ }
           ST = null; rec.routes.push('mkt'); if (!rec.route) rec.route = 'mkt'; rec.tools.push('mkt_' + MA.kind);
           if (MA.card) { push(textOf({ head: MA.card.head, nums: MA.card.nums, ex: MA.card.ex }).join(' ') + (MA.card.ex2 || []).map(r => ' ' + r.join(' ')).join('')); push(MA.card.asOf || ''); rec.src++; rec.asOf++; rec.cards++; bm({ card: { head: MA.card.head }, dj: MA.dj || undefined, cx: MA.dj && MA.dj.apt ? { kind: 'danji', dj: MA.dj, deal: /wolse/.test(MA.kind) ? 'wolse' : /jeonse/.test(MA.kind) ? 'jeonse' : 'sale' } : MA.rg ? { kind: 'region', rg: { n: MA.rg }, deal: MA.deal || 'sale', band: MA.band || '' } : undefined }); (MA.links || []).forEach(l => rec.links.push(l.href)); }
           if (MA.ask) { push(MA.ask.t + (MA.ask.why ? ' ' + MA.ask.why : '')); rec.asks.push('region'); rec.askN++; bm({ t: MA.ask.t }); if ((MA.ask.quick || []).length) rec.quick++; }
@@ -232,7 +232,7 @@ async function converse(texts, E, cardLog) {
       const HR = await HQ.turn(t, HQ.alive(rec.hq) ? rec.hq : null, HQE);
       rec.hq = HR.S;
       if (HR.handled) {
-        if (ST && !ST.done && ST.asked) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); }
+        if (ST && !ST.done && ST.asked) { bm({ pzOnly: 1, t: '' });   /* 화면과 같게: 첫 말풍선 없이 바로 답, 맨 아래 작은 [아까 ○○ 이어서 하기] 단추만(대표 12/14) */ }
         ST = null; rec.routes.push('hq'); if (!rec.route) rec.route = 'hq';
         HR.msgs.forEach(m => { const h = m.hy || {}; push(String(m.t || h.t || '').replace(/\*\*/g, '') + (h.why ? ' ' + h.why : '')); if (h.tbl) push((h.tbl.cap ? h.tbl.cap + ': ' : '') + h.tbl.rows.map(r => r.join(' ')).join(' / ')); if (h.kind === 'ask') { rec.askN++; rec.asks.push(HR.S && HR.S.asked || 'any'); } if ((h.quick || []).length) rec.quick++; (h.links || []).forEach(l => rec.links.push(l.href)); if ((h.src || []).length) rec.src++; if ((h.asOf || []).length) rec.asOf++; if (h.tbl) rec.cards++; bm({ hy: h }); });
         rec.tools.push('home_query'); rec.tp = null;
@@ -242,7 +242,7 @@ async function converse(texts, E, cardLog) {
     /* ⓪-b 길잡이가 묻는 중에 새 질문(화면 guide.js pauseFlow 와 같은 조건 + 주제 카드 말): 흐름을 잠시 두고 새 질문으로 */
     if (ST && !ST.done && ST.asked && G.chatTry) {
       const TR = G.chatTry(ST, t, D, ctx);
-      if ((ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) || (!TR.fit && !(TR.r && TR.r.switched) && (G.ownQ(t) || ATOP.topicOf(t)))) { push(`아까 ${G.shortT ? G.shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`); bm({ t: '잠시 두고' }); ST = null; }
+      if ((ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) || (!TR.fit && !(TR.r && TR.r.switched) && (G.ownQ(t) || ATOP.topicOf(t)))) { bm({ pzOnly: 1, t: '' });   /* 화면과 같게: 첫 말풍선 없이 바로 답, 맨 아래 작은 [아까 ○○ 이어서 하기] 단추만(대표 12/14) */ ST = null; }
     }
     /* ⓪-0 방금 보낸 소식 카드 이어 묻기 */
     if (CLOG && (!ST || ST.done) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) }))) {   // 화면 guide.js 와 같게 — 상담 중 정정은 소식 카드보다 그 상담으로(engine #248)
@@ -285,7 +285,7 @@ async function converse(texts, E, cardLog) {
       }
     }
     /* ⓪-2 거래량 질문(화면 guide.js 와 같은 순서 — 안내 카드 다음, 혼합 경로보다 먼저): assets/asst-volume.js */
-    const volQ = rec.volPend && (!ST || ST.done) && !/(분양권|입주권|전매|단독|다가구)/.test(t) && t.length <= 30 && (G.extract(t, ctx).region || VOL.sidOf(t)) ? AVOL.follow(rec.volPend, t) : t;
+    const volQ = rec.volPend && (!ST || ST.done) && !/(분양권|입주권|전매|단독|다가구|토지|땅|임야|농지|논밭|전답|나대지|잡종지|맹지)/.test(t) && t.length <= 30 && (G.extract(t, ctx).region || VOL.sidOf(t)) ? AVOL.follow(rec.volPend, t) : t;
     rec.volPend = '';
     if ((!ST || ST.done) && AVOL.detect(volQ)) {
       const VA = await AVOL.answer(volQ, { G, ctx, VOL });

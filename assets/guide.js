@@ -260,8 +260,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=27', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=3', 'assets/asst-volume.js?v=1', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=27': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=3': 'JDJ_VOL', 'assets/asst-volume.js?v=1': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=27', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=4', 'assets/asst-volume.js?v=2', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=27': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=4': 'JDJ_VOL', 'assets/asst-volume.js?v=2': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -1055,12 +1055,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const dayOf = at => { const d = new Date((at || Date.now()) + 9 * 3600e3); return d.toISOString().slice(0, 10); };
     const dayKo = iso => { const d = new Date(iso + 'T00:00:00Z'); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${'일월화수목금토'[d.getUTCDay()]}요일`; };
     /* 단추(quick)는 마지막 말에만 — 뒤에 붙는 맞춤 소식 제안(offer)·챙겨 줘(care) 카드는 건너뛰고 그 앞 말까지(청약 가점 결과의 '넣을 만한 청약 보기' 단추가 제안 카드에 가려 사라지던 것) */
-    const qLast = () => { let k = LOG.length - 1; while (k > 0 && LOG[k] && (LOG[k].offer || LOG[k].care)) k--; return k; };
+    const qLast = () => { let k = LOG.length - 1; while (k > 0 && LOG[k] && (LOG[k].offer || LOG[k].care || LOG[k].pzOnly)) k--; return k; };   // 맨 아래 [아까 ○○ 이어서 하기] 단추 줄(pzOnly)도 건너뜀
     let BUSY = 0;   // 답을 만드는 중(접수 표시용)
     function paint(noScroll) {
       let lastDay = '';
       const one = (m, i) => { const h = o.render ? o.render(m, i, LOG) : null; if (h != null) return h; return m.who === 'me' ? `<div class="gb me">${esc(m.t)}</div>`
         : m.join ? (root.JDJ_JOIN ? root.JDJ_JOIN.html(m.join, BASE) : '')   /* 가치 순간 가입 한 줄(assets/join-nudge.js) — 회원·닫음·로그인 꺼짐이면 빈칸 */
+        : m.pzOnly ? (m.pz ? `<div class="gqk gpz"><button type="button" data-qv="^rs:${esc(m.id || '')}">아까 ${esc(m.pzt || '하던 얘기')} 이어서 하기</button></div>` : '')
         : m.card ? `<div class="gb bot card">${miniCard(m.card, m.links, DD.D)}${i === LOG.length - 1 || LOG.slice(i + 1).every(x => x.who === 'bot') ? fbHtml(m.sid || 'chat', 'top') : ''}</div>`
         : `<div class="gb bot"><span class="who">${esc(o.who || site())}</span>${esc(m.t)}${m.why ? `<small class="gwhy">${esc(m.why)}</small>` : ''}</div>${m.pz ? `<div class="gqk"><button type="button" data-qv="^rs:${esc(m.id || '')}">이어서 하기</button></div>` : ''}${m.quick && i === qLast() ? `<div class="gqk">${m.quick.map(qv => `<button type="button" data-qv="${esc(qv[0])}">${esc(qv[1])}</button>`).join('')}</div>` : ''}`; };
       /* 접수 표시(58 문서 1순위 목표 0.3초 — 12/12 측정 p95 3초): 보낸 말 바로 뒤에 답 준비 표시를 화면이 곧바로 그림.
@@ -1284,7 +1285,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       LOG.splice(ix + 1, 0, ...out.map((t, k) => ({ who: 'bot', t, id: uid() + k, at: Date.now(), lead: 1 })));   // 한 말풍선에 한 가지(흐름 · 겹치는 기사)
       save(); paint();
     }
-    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; BUSY++; try { await send1(t, qv, ql); } finally { BUSY = Math.max(0, BUSY - 1); if (!BUSY) { const lm = LOG[LOG.length - 1]; if (lm && lm.who === 'me') paint(true); } } if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } }
+    let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; BUSY++; try { await send1(t, qv, ql); } finally { BUSY = Math.max(0, BUSY - 1); try { pauseTail(); } catch (e) { PZP = null; } if (!BUSY) { const lm = LOG[LOG.length - 1]; if (lm && lm.who === 'me') paint(true); } } if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } }
       /* 우리 서버 하루 합계(assets/stat.js count — 숫자만): 글로 물은 질문 1 + 답이 실제 AI(hy.kind ai)였는지 집예보 자체 계산이었는지 */
       try { const SC = root.jdjStat && root.jdjStat.count; if (SC && String(t || '').trim() && qv === undefined) { const nw = LOG.slice(n0).filter(m => m && m.who === 'bot'); SC('q'); if (nw.some(m => m.hy && m.hy.kind === 'ai')) SC('ai'); else if (nw.length) SC('rule'); } } catch (e) {} };
     let VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null, KPEND = null;   // KPEND: 상가·건물 거래에서 지역을 되물었을 때(assets/asst-kind.js) · MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
@@ -1292,12 +1293,21 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */
     const lastMeAt = L => { for (let i = L.length - 1; i >= 0; i--) if (L[i] && L[i].who === 'me' && L[i].at) return +L[i].at; return 0; };
     /** 묻던 흐름을 잠시 두기: 상태는 안내 줄(pz)에 담아 두고 [이어서 하기]로 되살려요(이 기기 대화 기록 안에만). 앞서 잠시 둔 것은 하나만 남겨요 */
+    /* 대표 12/14 09:57 실기기: 분명한 새 질문인데 첫 말풍선이 '아까 ○○ 얘기는 잠시 두고…' 안내 + [이어서 하기]라 군더더기였던 것 →
+       새 질문에 바로 답하고, 답이 끝난 뒤 맨 아래에 작은 단추 [아까 ○○ 이어서 하기] 하나만(말풍선 없음 — pzOnly). 잠시 둔 상태는 그 단추 줄(pz)에 담아요 */
+    let PZP = null;
     function pauseFlow(D, why) {
       LOG.forEach(m => { if (m && m.pz) delete m.pz; });
       const pz = JSON.parse(JSON.stringify(ST)); pz.asked = null; delete pz.askAt;
       ST = null;
       stat('guide_pause', { s: pz.id, w: why });
-      bot(`아까 ${C().shortT(pz.id, D)} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`, { pz, pzw: why });
+      PZP = { pz, pzw: why, pzt: C().shortT(pz.id, D) };
+    }
+    /** 답을 다 보낸 뒤: 잠시 둔 흐름이 있으면 맨 아래에 작은 [아까 ○○ 이어서 하기] 단추 한 줄 */
+    function pauseTail() {
+      if (!PZP) return; const P = PZP; PZP = null;
+      if (ST && ST.id === P.pz.id) return;   // 이미 같은 흐름으로 돌아갔으면 단추 없음
+      LOG.push({ who: 'bot', t: '', id: uid(), at: Date.now(), pzOnly: 1, pz: P.pz, pzw: P.pzw, pzt: P.pzt }); save(); paint(true);
     }
     /* '최근 질문' 기억은 사람이 직접 적거나 말한 질문만(대표 12/10 08:16 — 소식 카드 질문 단추·빠른 단추·대표 원고 선택지·맡긴 일 다시 묻기까지 '최근 질문'으로 쌓여,
        묻지 않은 주제의 이슈 카드에 '최근 질문' 꼬리표가 붙던 것). 입력창 보내기·음성·다른 화면에서 적어 온 질문(ask)만 TYPED 1 */
@@ -1406,7 +1416,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         let PA = null; try { PA = await AP.turn(t, prev, planEnv(ctx)); } catch (e) { PA = null; } LOG.pop();
         if (!PA || !PA.msgs || !PA.msgs.length) return false;
         planDone = true; stat('guide_topic', { k: 'plan_' + PA.kind });
-        if (gAsk) bot(`아까 ${C().shortT ? C().shortT(ST.id, D) : ''} 얘기는 잠시 두고 — 새로 물어보신 것부터 답할게요.`);
+        if (gAsk) pauseFlow(D, 'new');   // 첫 말풍선 없이 바로 답 — 답 맨 아래 [아까 ○○ 이어서 하기] 단추만(대표 12/14)
         const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
         PA.msgs.forEach(m => { if (m.card) bot('', { card: m.card, links: (m.links || []).map(abs), sid: m.sid || 'topic_plan', pl: m.pl }); else bot(m.t, { why: m.why || undefined, quick: m.quick && m.quick.length ? m.quick : null }); });
         ST = null; TPEND = null; save(); paint(); return true;
@@ -1730,13 +1740,13 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           paint();   // 바로잡은 뒤 말씀하신 금액으로 계산도 이어서
         }
       }
-      /* 거래량 질문(단독·다가구 매매·전월세, 분양권·입주권 — engine 43 문서, 대표 12/5 17:49): 국토교통부 실거래 신고 건수로 바로 답(assets/asst-volume.js, 비용 0원).
+      /* 거래량 질문(토지·단독·다가구 매매·전월세, 분양권·입주권 — engine 43 문서 · 토지 대표 12/14 09:57, 대표 12/5 17:49): 국토교통부 실거래 신고 건수로 바로 답(assets/asst-volume.js, 비용 0원).
          세금·자격·전매 제한 질문은 가로채지 않음(asst-volume NOT). 길잡이가 묻는 중이 아닐 때만 */
-      const volQ = VPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && !/(분양권|입주권|전매|단독|다가구)/.test(t) && t.length <= 30 && root.JDJ_AVOL && (C().extract(t, ctx).region || (root.JDJ_VOL && root.JDJ_VOL.sidOf(t))) ? root.JDJ_AVOL.follow(VPEND, t) : t;   // 지역을 되물은 뒤 '강남구'처럼 지역만 적으면 앞 질문과 합침
+      const volQ = VPEND && t && qv === undefined && (!ST || !ST.id || ST.done) && !C().ownQ(t) && !/(분양권|입주권|전매|단독|다가구|토지|땅|임야|농지|논밭|전답|나대지|잡종지|맹지)/.test(t) && t.length <= 30 && root.JDJ_AVOL && (C().extract(t, ctx).region || (root.JDJ_VOL && root.JDJ_VOL.sidOf(t))) ? root.JDJ_AVOL.follow(VPEND, t) : t;   // 지역을 되물은 뒤 '강남구'처럼 지역만 적으면 앞 질문과 합침
       VPEND = '';
-      if (volQ && qv === undefined && (!ST || !ST.id || ST.done) && /(분양권|입주권|전매|단독|다가구)/.test(volQ)) {
-        if (!root.JDJ_VOL) await script('assets/volume-core.js?v=3');
-        if (!root.JDJ_AVOL) await script('assets/asst-volume.js?v=1');
+      if (volQ && qv === undefined && (!ST || !ST.id || ST.done) && /(분양권|입주권|전매|단독|다가구|토지|땅|임야|농지|논밭|전답|나대지|잡종지|맹지)/.test(volQ)) {
+        if (!root.JDJ_VOL) await script('assets/volume-core.js?v=4');
+        if (!root.JDJ_AVOL) await script('assets/asst-volume.js?v=2');
         if (root.JDJ_AVOL && root.JDJ_AVOL.detect(volQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const VA = await root.JDJ_AVOL.answer(volQ, { G: C(), ctx }).catch(() => null); LOG.pop();
