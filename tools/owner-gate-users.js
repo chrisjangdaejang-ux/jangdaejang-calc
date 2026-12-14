@@ -71,7 +71,7 @@ function makeUsers(ix, briefs, today, n) {
       const sib = c => P.find(x => x.code === c.code && x.apt === c.apt && x.band !== c.band), first = choose(1, c => !!sib(c), null)[0];
       if (first) { cs = [first, sib(first)].concat(cs.filter(c => c.apt !== first.apt).slice(0, k - 2)); u.twoBands = true; }
     }
-    if (!cs.length) { u.fail.push('자료에서 단지를 고르지 못함'); users.push(u); continue; }
+    if (cs.length < k) { u.fail.push('단지 후보 부족 ' + cs.length + '/' + k); users.push(u); continue; }
     const S = u.spec, st = u.store;
     /* 사람 유형별로 앱이 실제로 읽는 저장 칸에 나눠 넣기 */
     const on = type === '소유자' || type === '중개사' || i % 3 === 0;
@@ -114,11 +114,13 @@ function makeUsers(ix, briefs, today, n) {
     }
     if (e === 4) {   // 지운 단지: 관심 3곳 중 1곳을 지움 — 지운 단지의 최근 기록이 기기에 남아 있어도 보이면 안 됨
       const cs = choose(3, null, null), keep = cs.slice(0, 2), gone = cs[2];
+      if (!gone) { u.fail.push('삭제 시험 단지 후보 부족 ' + cs.length + '/3'); users.push(u); continue; }
       S.watch = keep.map(wItem); st.watch = keep.map(dj);
       S.watchOps = [{ op: 'del', p: wItem(gone), at: Date.parse(today + 'T00:00:00Z') }]; S.hist = { [[gone.code, gone.dong, gone.apt, gone.band].join('|')]: { tr: [[d8(today, 1), d8(today, 1).replace(/-/g, ''), 77777, 4, '', 0]], rt: [] } }; st.hist = S.hist;
     }
     if (e === 5) {   // 이름·평형을 고친 단지: 공개 자료에 그 이름·평형이 없음
       const cs = choose(2, null, null);
+      if (cs.length < 2) { u.fail.push('수정 시험 단지 후보 부족 ' + cs.length + '/2'); users.push(u); continue; }
       const w = [Object.assign({}, cs[0], { apt: cs[0].apt + '(고침)' }), Object.assign({}, cs[1], { band: '999' })];
       S.watch = w.map(wItem); st.watch = w.map(dj);
     }
@@ -187,6 +189,18 @@ async function usersCheck(c, site, outDir, o) {
     await Promise.all(Array.from({ length: 8 }, async () => { while (q.length) { const g = q.shift(), S = await get(DATA + g + '.json'); if (S && S.g === g) { briefs[g] = S; raw[g] = JSON.stringify(S); } } }));
   }
   const users = makeUsers(ix, briefs, today, N);
+  // 후보 부족은 실제 화면 검증 성공이 아니다. 예외 없이 보류 사유와 미실행 건수를 남긴다.
+  const missing = users.filter(u => u.fail.some(f => f.includes('단지 후보 부족')));
+  if (missing.length) {
+    const received = Object.keys(briefs).length, total = ix.areas.length;
+    const candidates = new Set(pool(ix, briefs).map(v => v.code + '|' + v.apt)).size;
+    const why = '단지 후보 부족 · 지역 자료 ' + received + '/' + total + ' · 후보 ' + candidates +
+      '곳 · 준비 실패 ' + missing.length + '명 · 화면 검사 미실행 · 자료 복구 후 재검증';
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, 'users.json'), JSON.stringify({ today, n: 0, pass: 0, fail: 0, skipped: users.length,
+      why, preparation: missing.map(u => ({ id: u.id, fail: u.fail })) }, null, 1));
+    return [{ id: '⑥ 가상 사용자 단지 후보 부족', ok: false, why }];
+  }
   const issues = []; Object.keys(briefs).forEach(g => O.dataIssues(briefs[g]).forEach(x => issues.push(x)));
   const exps = {}; users.forEach(u => { exps[u.id] = expectedFor(u, briefs, today); });
   fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
