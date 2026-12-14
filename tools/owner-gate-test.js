@@ -188,6 +188,17 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
       r3 = await run3('일반 방문자 탭', { pv: false, sub: OTHER, wait: 6000 });
       check('⑦-⑦ 미리 보기 아닌 일반 화면: 대표 원고 안 보임·ownerToday 묻지 않음(대신 다른 카드도 원고처럼 보이지 않음)', !r3.shown && r3.v.n === 0 && !r3.calls.includes('ownerToday'), [r3.shown, r3.calls]);
       await br3.close(); srv3.close(); }
+    /* ⑦ 관문 본체(tools/owner-gate-paths.js — owner-gate.js 가 실제로 돌리는 '대표 실제 화면 경로' 9가지)를 지금 코드(로컬 사이트)로: 모두 통과해야 함.
+       예전 코드(8e171f09 전 assistant/index.html)로는 (c) 다른 알림 번호 등 7가지가 실패하는 것을 12/14 확인(engine #132) */
+    { const PT = require('./owner-gate-paths.js'), ROOT = path.join(__dirname, '..'), MT = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+      const srv4 = http.createServer((q, s4) => { let p = decodeURIComponent(q.url.split('?')[0]); if (!p.startsWith('/jangdaejang-calc/')) { s4.writeHead(404); return s4.end(); } p = p.slice(17); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT)) { s4.writeHead(403); return s4.end(); } fs.readFile(f, (e, b) => { if (e) { s4.writeHead(404); return s4.end(); } s4.writeHead(200, { 'content-type': MT[path.extname(f)] || 'application/octet-stream' }); s4.end(b); }); });
+      await new Promise(r => srv4.listen(0, r));
+      const day = '2026-12-15', cc = await G.loadMsg(path.join(__dirname, 'fixtures', 'owner-msg-clean.json'), day), t7 = Date.now();
+      const pr = await PT.pathsCheck(cc, `http://127.0.0.1:${srv4.address().port}/jangdaejang-calc/`, fs.mkdtempSync('/tmp/gatep-'), { today: day });
+      srv4.close();
+      check('⑦ 관문 본체: 대표 실제 화면 경로 9가지(a~h) 모두 통과', pr.length === 9 && pr.every(x => x.ok), pr.filter(x => !x.ok));
+      check('⑦ 관문 본체: 표 이름이 ⑦ 대표 실제 화면 경로', pr.every(x => /^⑦ 대표 실제 화면 경로 \(/.test(x.id)));
+      console.log('  (⑦ 대표 실제 화면 경로 ' + Math.round((Date.now() - t7) / 1000) + '초)'); }
   } else console.log('(playwright 없음 — 화면 검사 건너뜀)');
   console.log(`owner-gate(보내기 전 검증 관문): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;

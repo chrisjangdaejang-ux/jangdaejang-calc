@@ -197,6 +197,7 @@ async function usersCheck(c, site, outDir, o) {
     const exp = exps[u.id], fails = [], rec = { id: u.id, group: u.group, type: u.type, kind: u.kind, edge: u.edge || null, saved: { home: (u.store.myhome || []).length, watch: (u.store.watch || []).length, chat: (u.store.chat || []).length, mem: (u.store.mem || []).length, hist: !!u.hist || !!u.store.hist, consent: u.store.consent || 'none' }, sd: u.sds || [], cls: u.cls || [] };
     u.fail.forEach(f => fails.push('준비: ' + f));
     const ctx = await br.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+    await require('./owner-gate.js').pinClock(ctx, today);   // 예행연습(--today 가 실제 날짜와 다를 때)만 화면 시계를 그날로
     await ctx.addInitScript(s => {
       try {
         const now = Date.now(), L = localStorage, set = (k, v) => L.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));

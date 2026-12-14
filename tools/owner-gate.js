@@ -6,6 +6,9 @@
    ④ 내 단지 블록: 원고에 '내 단지' 블록이 있으면 숫자 모양·출처 줄 확인(기기 안 계산 — 서버는 관심 단지를 모름), 없으면 해당 없음
    ⑥ 가상 사용자 50명(tools/owner-gate-users.js): 412px 원고 펼침·사람마다 단지 블록 숫자 대조·빈 사람 어색한 문장·금지 문구·표시 시간
    ⑤ 금지 문구: assets/owner-msg.js check(투자 권유·다른 앱 이름·빈칸·숫자 모양·광고) + 광고·홍보 문구
+   ⑦ 대표 실제 화면 경로(tools/owner-gate-paths.js, P0 #132 12/14): 운영 사이트 + 오늘 원고 + 실제 서버 함수(agent-backend.gs)로 만든 답으로, 대표가 원고를 여는 모든 길
+      (설치 앱 알림·홈 아이콘·브라우저 탭(다른 알림 번호·구독 없음)·접수 전에 연 탭·다른 기기 먼저 표시·서버 늦음/오류·서비스 워커에 남은 어제 파일)에서
+      오늘 원고가 제한 시간 안에 보이고 대체 카드가 없고 표시 기록(ACK)을 보내는지. 하나라도 실패면 보내지 않음
    실행: node tools/owner-gate.js [--site=https://…/jangdaejang-calc/] [--out=gate-out] [--no-ui]  → gate-out/gate.json·gate.md·shots/*.png, 실패면 종료 코드 1
    순수 함수(시험): textChecks(c, today, prev) · moneyOf · weekdayKo */
 'use strict';
@@ -101,6 +104,7 @@ async function uiChecks(c, site, outDir) {
     for (const [vw, vh, lab] of [[412, 900, '412px'], [1280, 900, 'PC']]) for (const app of [false, true]) {
       const name = `${lab}-${app ? '앱' : '탭'}`;
       const ctx = await br.newContext({ viewport: { width: vw, height: vh }, isMobile: vw < 600, hasTouch: vw < 600, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+      await pinClock(ctx, c.date);
       await ctx.addInitScript(isApp => {
         try { localStorage.setItem('jdj_assistant_preview', '1'); localStorage.setItem('jdj_ai_runner', '1'); } catch (e) {}
         if (isApp) { const mm = window.matchMedia.bind(window); window.matchMedia = q => /display-mode:\s*standalone/.test(q) ? { matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} } : mm(q); try { Object.defineProperty(navigator, 'standalone', { get: () => true }); } catch (e) {} }
@@ -160,6 +164,9 @@ async function memoSelfTest(today) {
     { id: '⑤ 메모 감지기 자체 시험(메모 든 합성 원고는 실패해야 함)', ok: b.ok === false && /보유 목록/.test(b.why || ''), why: b.ok === false ? '메모를 잡음: ' + String(b.why).slice(0, 50) : '메모를 못 잡음(감지기 고장)' }];
 }
 
+/** 예행연습(--today 가 실제 오늘과 다를 때, 예: 12/14 에 12/15 원고로 연습)만: 화면 시계를 그날 07:45 KST 로 맞춤(실제 시간처럼 흐름).
+    실제 06:35·07:45 실행은 오늘 = 실제 날짜라 시계를 건드리지 않아요(예전과 같음). 12/14 예행연습에서 ①·⑥ 이 '원고 안 보임'으로 실패한 원인(화면은 12/14, 원고는 12/15) */
+async function pinClock(ctx, today) { if (today && today !== todayKST()) await ctx.clock.install({ time: new Date(Date.parse(today + 'T07:45:00+09:00')) }); }
 /** 브라우저 실행 옵션 — 환경변수 GATE_CHROME 이 있으면 그 크롬을 씀(브라우저 내려받기가 막힌 시험 환경용, 없으면 기본) */
 function launchOpt() { return process.env.GATE_CHROME ? { executablePath: process.env.GATE_CHROME, args: ['--no-sandbox'] } : {}; }
 /** 원고 고르기(--manuscript=파일): 기본은 assistant/owner-msg.json. 시험 원고 파일은 글 안의 {월}·{일}·{요일} 을 오늘로 채우고 날짜가 '{오늘}' 이면 id·날짜·sha256 도 만듦(읽기만 — 보내기와 무관) */
@@ -190,6 +197,8 @@ async function run(o) {
   let news = o.news; if (news === undefined) { try { const r = await fetch(o.newsUrl || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/news.json?gate=' + Date.now(), { signal: AbortSignal.timeout(15000) }); news = r.ok ? await r.json() : null; } catch (e) { news = null; } }
   newsChecks(c, news).forEach(r => rows.push(r));
   if (!o.noUi) (await uiChecks(c, o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir)).forEach(r => rows.push(r));
+  /* ⑦ 대표 실제 화면 경로(P0 #132 — 12/12~12/14 사흘 연속 '서버 접수됐는데 대표 화면에 안 보임'인데 관문은 통과): 접수 뒤 대표가 여는 모든 길을 실제 서버 함수 답으로 */
+  if (!o.noUi && !o.noPaths) (await require('./owner-gate-paths.js').pathsCheck(c, o.site || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', outDir, { dataDir: o.dataDir, today })).forEach(r => rows.push(r));
   /* ⑥ 가상 사용자 50명(대표 12/13 14:21) — 사람마다 다른 기기 저장 상태로 412px 화면 확인, 한 명이라도 실패면 보내지 않음 */
   (await memoSelfTest(today)).forEach(r => rows.push(r));
   /* 50명은 합성 원고(깨끗한 글·정상 id/해시·발송 경로 없음)로 — 오늘 원고의 글(메모 문장 등)과 섞이지 않고 막는 화면·맞춤 블록만 가림. 진짜 원고는 ①·② ~ ⑤ 가 따로 검사 */
@@ -201,11 +210,11 @@ async function run(o) {
   fs.writeFileSync(path.join(outDir, 'gate.md'), md + '\n');
   return { ok, rows, fails, md };
 }
-module.exports = { run, loadMsg, launchOpt, synthMsg, memoSelfTest, textChecks, newsChecks, moneyOf, weekdayKo, heads, same, uiChecks };
+module.exports = { run, loadMsg, launchOpt, pinClock, synthMsg, memoSelfTest, textChecks, newsChecks, moneyOf, weekdayKo, heads, same, uiChecks };
 
 if (require.main === module) {
   const arg = k => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
-  run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), noUsers: process.argv.includes('--no-users'), users: +arg('users') || undefined, manuscript: arg('manuscript') || undefined, dataDir: arg('data-dir') || undefined, today: arg('today') || undefined }).then(r => {
+  run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), noUsers: process.argv.includes('--no-users'), noPaths: process.argv.includes('--no-paths'), users: +arg('users') || undefined, manuscript: arg('manuscript') || undefined, dataDir: arg('data-dir') || undefined, today: arg('today') || undefined }).then(r => {
     console.log(r.md);
     if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, r.md + '\n'); } catch (e) {}
     if (!r.ok) { console.log('검증 실패: ' + r.fails.join(' · ')); process.exitCode = 1; }
