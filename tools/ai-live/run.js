@@ -174,14 +174,16 @@ async function main() {
         let jd = null;
         if (simP) {   // 채점 AI(기준표) — 의도·문맥·자연스러움·전문성·틀린 사실·권유
           jd = await SIM.judgeTurn(KEY, simP.P, simHist, x.t, Object.assign({}, ans, { res: resBrief(ans.res) }), x.expect); localWon += jd.won; simStat.won += jd.won; simStat.judgeWon += jd.won;
-          if (jd.ok === null) simStat.judgeErr++; else if (ans.live) { jd.fails.forEach(f => { if (g.fails.indexOf(f) < 0) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }
+          if (jd.ok === null) simStat.judgeErr++;
+          G.applyJudge(g.fails, jd);
+          g.cats = Array.from(new Set(g.fails.map(G.catOf)));
           simHist.push({ r: 'u', t: x.t }); simHist.push({ r: 'b', t: String(ans.text || '(답 없음: ' + (ans.why || '') + ')').slice(0, 900) });
         }
         rows.push({ ci, sid: x.sid, combo: simP ? simP.combo : undefined, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, m: jd.fakemem ? 1 : 0, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
           tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
           rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
         done++;
-        console.log(`${done}/${NT} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '통과'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
+        console.log(`${done}/${NT} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '발화 자동 검사 무오류'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
         hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); if (ans.text) { const s0 = String(ans.text).replace(/\*\*/g, ''); hist.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0 }); }   // 화면 asst-card turnsOf 와 같은 모양(앞 140 + 끝 57)
         if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = stop || 'server:' + ans.why; break; }
         /* 실제 AI 답이 30번 연달아 없으면(서버 시험 하루 한도 AI_TEST_DAY_KRW 도달은 화면에 'chat:fail' 로 보임 — 12/11 sim 2차 48696204923: 1,215턴 헛돌며 사용자·채점 AI 413원) 멈춤 */
@@ -208,6 +210,8 @@ async function main() {
   rows.sort((a, b) => a.ci - b.ci || a.i - b.i); rows.forEach(r => { delete r.ci; });
   const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
   meta.speed = speedOf(rows);
+  meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
+  console.log(G.dialogNote(meta.dialog));
   if (SIMN) {   // 사용자 역할 시험 요약: 채점 AI 평균(0~8)·대화별·페르소나별
     const J = rows.filter(r => r.judge), avg = xs => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : 0, by = {};
     rows.forEach(r => { const b = by[r.domain] = by[r.domain] || { n: 0, ok: 0, s: [] }; b.n++; if (r.ok) b.ok++; if (r.judge) b.s.push(r.judge.s); });
@@ -216,7 +220,7 @@ async function main() {
     Object.keys(cb).forEach(k => { cb[k] = { n: cb[k].n, ok: cb[k].ok, convs: cb[k].convs.size, avg: avg(cb[k].s) }; });
     const cv = {}; rows.forEach(r => { const c = cv[r.sid] = cv[r.sid] || { n: 0, ok: 0 }; c.n++; if (r.ok) c.ok++; });
     meta.sim = { convs: Object.keys(cv).length, turns: rows.length, judged: J.length, avg: avg(J.map(r => r.judge.s)), intent: avg(J.map(r => r.judge.i)), context: avg(J.map(r => r.judge.c)), natural: avg(J.map(r => r.judge.n)), expert: avg(J.map(r => r.judge.e)),
-      wrong: J.filter(r => r.judge.w).length, push: J.filter(r => r.judge.p).length, fakemem: J.filter(r => r.judge.m).length, convAllOk: Object.values(cv).filter(c => c.ok === c.n).length, convRate80: Object.values(cv).filter(c => c.ok / c.n >= 0.8).length,
+      wrong: J.filter(r => r.judge.w).length, push: J.filter(r => r.judge.p).length, fakemem: J.filter(r => r.judge.m).length, convAllOk: meta.dialog.candidates, convRate80: Object.values(cv).filter(c => c.ok / c.n >= 0.8).length,
       won: Math.round(simStat.won * 10) / 10, userWon: Math.round(simStat.userWon * 10) / 10, judgeWon: Math.round(simStat.judgeWon * 10) / 10, userErr: simStat.userErr, judgeErr: simStat.judgeErr, persona: by, combo: cb, comboAll: SIM.COMBOS.length };
     console.log(`사용자 역할 시험: 대화 ${meta.sim.convs} · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8 · 사용자·채점 AI 약 ${meta.sim.won}원`);
   }
