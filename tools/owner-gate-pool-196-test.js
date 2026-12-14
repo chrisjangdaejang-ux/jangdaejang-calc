@@ -24,3 +24,20 @@ async function test() {
   console.log('후보 0~3곳 · 삭제·수정·50명 미검증 보류 확인');
 }
 test().catch(e=>{console.error(e);process.exitCode=1;});
+
+// 새 신고가 없는 날에도 저장할 이름만 선택한다. 과거 가격·건수는 화면과 정답에 주입하지 않는다.
+const index = { ...ix, date:today };
+const gap = Array.from({length:9}, (_,i) => ({a:'실험단지'+i, d:'예시동', b:'84㎡대', ns:3, nj:4, to:'2026-12-11'}));
+const current = {g:'11110',date:today,win:{t:{st:'ok'},r:{st:'none'}},gap,trades:[],rents:[]};
+const set = {'11110':current};
+const snapshot = JSON.stringify(set);
+assert.equal(U.pool(index,set).length,0);
+assert.equal(U.pool(index,set,true).length,9);
+const saved=U.makeUsers(index,set,today,50,true);
+assert.equal(saved.length,50);
+assert.ok(saved.every(u=>!u.fail.length));
+assert.ok(U.expectedFor(saved[0],set,today).every(e=>e.state==='none'));
+assert.equal(JSON.stringify(set),snapshot);
+for(const change of [{date:'2026-12-14'},{win:{t:{st:'fail'},r:{st:'ok'}}},{trades:null},{gap:gap.map(v=>({...v,to:'2026-12-16'}))}]) {
+  assert.equal(U.pool(index,{'11110':{...current,...change}},true).length,0);
+}
