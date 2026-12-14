@@ -39,7 +39,7 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
   /* ② 발송 시각 */
   const at = (h, m) => Date.UTC(2026, 11, 13, h - 9, m);   // KST h:m(12/14)
   const gp = (phase, gate, h, m, mode) => P.gatePlan({ phase, gate, mode: mode || 'message', now: at(h, m) });
-  check('관문 없는 옛 워크플로: 예전처럼', gp('push', undefined, 7, 0).act === 'go' && gp('push', '', 7, 0).act === 'go');
+  check('관문 결과 누락: 보내지 않고 보류(경보)', gp('push', undefined, 7, 0).act === 'hold' && gp('push', '', 7, 0).act === 'hold');
   check('검증 실패: 보내지 않고 보류(경보)', gp('final', 'failure', 7, 45).act === 'hold' && gp('check', 'failure', 6, 35).act === 'hold');
   check('06:35 1차 통과: 보내지 않고 대기', gp('check', 'success', 6, 35).act === 'skip');
   const w = gp('final', 'success', 7, 45); check('07:45 최종 통과: 08:00까지 기다렸다 발송', w.act === 'wait' && w.ms > 14 * 60e3 && w.ms <= 15 * 60e3, w);
