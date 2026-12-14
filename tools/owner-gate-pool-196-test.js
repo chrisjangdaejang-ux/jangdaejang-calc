@@ -41,3 +41,16 @@ assert.equal(JSON.stringify(set),snapshot);
 for(const change of [{date:'2026-12-14'},{win:{t:{st:'fail'},r:{st:'ok'}}},{trades:null},{gap:gap.map(v=>({...v,to:'2026-12-16'}))}]) {
   assert.equal(U.pool(index,{'11110':{...current,...change}},true).length,0);
 }
+const areas = Array.from({length:20},(_,i)=>({g:String(11000+i), sd:'지역'+i}));
+for (const n of [0,1,2,3,4,5]) {
+  const daily = Object.fromEntries(areas.map((a,i)=>[a.g,{...current,g:a.g,gap:[],trades:i<n?[{a:'단지'+i,d:'동',b:'59㎡대'}]:[]}]));
+  const us=U.makeUsers({date:today,areas},daily,today,50,true);
+  assert.equal(us.length,50);
+  assert.ok(us.every(u=>!u.fail.length), '신규 '+n+'곳');
+  assert.equal(us[44].spec.watchOps.length,1);
+  assert.equal(us[45].spec.watch.length,2);
+  if (!n) {
+    delete daily[areas[0].g];
+    assert.ok(U.makeUsers({date:today,areas},daily,today,50,true).some(u=>u.fail.length));
+  }
+}

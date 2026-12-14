@@ -49,7 +49,27 @@ const sdOf = c => 'k' + String(c.code).slice(0, 2);
 function makeUsers(ix, briefs, today, n, useSaved = false) {
   n = n || 50;
   const R = rng('jdj-users-v2-' + today), pick = a => a[Math.floor(R() * a.length)];
-  const P = pool(ix, briefs, useSaved), byRegion = {}; P.forEach(c => { (byRegion[c.sd || '-'] = byRegion[c.sd || '-'] || []).push(c); });
+  // 정상 응답의 빈 목록과 수집 실패를 구별한다. 가상 이름은 시험 기기에만 저장한다.
+  const P = pool(ix, briefs, useSaved);
+  const emptyDay = !P.length;
+  const verified = (ix.areas || []).filter(a => {
+    const s = briefs[a.g];
+    return /^\d{5}$/.test(String(a.g)) && s && s.g === String(a.g) && ix.date === today &&
+      s.date === today && Array.isArray(s.trades) && Array.isArray(s.rents) &&
+      (!s.win || [s.win.t, s.win.r].every(w => w && ['none','ok'].includes(w.st)));
+  });
+  const complete = (ix.areas || []).every(a => briefs[a.g] && briefs[a.g].date === today &&
+    String(a.g) === briefs[a.g].g && Array.isArray(briefs[a.g].trades) && Array.isArray(briefs[a.g].rents));
+  if ((emptyDay || useSaved) && verified.length >= 5 && complete) {
+    // 신규 1~4곳인 날도 실제 후보를 보존하고, 부족한 사용자만 빈 단지 사례로 채운다.
+    if (new Set(P.map(c => c.code + '|' + c.apt)).size < 5 ||
+        !P.some(c => c.jeonse || c.saved)) {
+      verified.forEach((a, j) => P.push({code:String(a.g), sd:a.sd || '', gu:a.name, dong:'',
+        apt:'가상단지' + j + (j % 3 === 1 ? '빌라' : j % 3 === 2 ? '오피스텔' : ''),
+        band:'84㎡대', tr:0, jeonse:0, wolse:0, saved:1, cls:KINDS[j % 3]}));
+    }
+  }
+  const byRegion = {}; P.forEach(c => { (byRegion[c.sd || '-'] = byRegion[c.sd || '-'] || []).push(c); });
   const regions = Object.keys(byRegion).sort();
   const emptyGus = (ix && ix.areas || []).filter(a => briefs[a.g] && !(briefs[a.g].trades || []).length && !(briefs[a.g].rents || []).length);
   let rr = 0;
@@ -73,7 +93,7 @@ function makeUsers(ix, briefs, today, n, useSaved = false) {
   /* ---- 단지가 저장된 40명 ---- */
   for (let i = 0; i < 40; i++) {
     const type = TYPES[i % TYPES.length], kind = KINDS[Math.floor(i / TYPES.length) % KINDS.length], k = COUNTS[i], u = Object.assign(base(i, 'valid'), { type, kind });
-    const want = type === '전세입자' ? c => c.jeonse : type === '월세입자' ? c => c.wolse : null;
+    const want = emptyDay ? null : type === '전세입자' ? c => c.jeonse : type === '월세입자' ? c => c.wolse : null;
     let cs = choose(k, want, kind);
     /* 공개 자료에 월세 줄이 하루도 없는 날이 있음(12/13 실제 자료: 월세 0줄) — 월세 사는 사람도 전월세 줄이 있는 단지를 저장할 수 있으니 전세 줄 단지로 대신(없다고 보내기를 막지 않음) */
     if (!cs.length && type === '월세입자') { cs = choose(k, c => c.jeonse || c.wolse, kind); if (cs.length) u.fallback = '월세 줄 없어 전월세 단지로 대신'; }
@@ -201,9 +221,12 @@ async function usersCheck(c, site, outDir, o) {
   }
   let users = makeUsers(ix, briefs, today, N);
   const short = u => u.fail.some(f => f.includes('단지 후보 부족'));
-  const useSaved = users.some(short) && ix.date === today && Array.isArray(ix.areas) &&
+  const useSaved = (users.some(short) || !pool(ix, briefs).length) && ix.date === today && Array.isArray(ix.areas) &&
     ix.areas.every(a => briefs[a.g] && briefs[a.g].date === today);
-  if (useSaved) users = makeUsers(ix, briefs, today, N, true);
+  if (useSaved) {
+    const backup = makeUsers(ix, briefs, today, N, true);
+    users = !pool(ix, briefs).length ? backup : users.map((u, i) => short(u) ? backup[i] : u);
+  }
   // 후보 부족은 실제 화면 검증 성공이 아니다. 예외 없이 보류 사유와 미실행 건수를 남긴다.
   const missing = users.filter(short);
   if (missing.length) {
