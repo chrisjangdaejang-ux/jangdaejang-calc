@@ -349,17 +349,21 @@
      → 최근 n개월 건수 vs 1년 전 같은 때(국토교통부 실거래 신고 건수 그대로) · 동 최근 12개월 · 가운데 거래가 · 최근 거래 3건 · 분양권 많은 단지. assets/volume-core.js query 그대로 */
   /* 토지(대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → 이 도구에 토지 종류가 없어 AI 가 house(단독·다가구)로 불러 단독·다가구 숫자로 답하던 것):
      kind land = data/land 토지 매매 월별 건수(시·군·구, 시·도는 합계) · jimok 땅 종류(farm 농지=밭·논·과수원, 임야, 대 등)면 그 종류 연도별 건수·㎡당 가운데값도 */
-  TOOLS.trade_volume = { t: '거래량(토지·단독·다가구·분양권·입주권)', d: 'kind: land 토지·땅·임야·농지 매매(땅 종류는 jimok: farm 농지·임야·대·전 밭·답 논·잡종지), house 단독·다가구 매매, house_rent 단독·다가구 전월세, presale 분양권+입주권, bunyang 분양권, ipju 입주권. 사용자가 말한 종류 그대로 고르고 다른 종류로 바꿔 답하지 마세요(토지 질문을 단독·다가구로 답하기 금지). region 에 구·시·군 이름이나 시·도 이름(토지는 지역 필수, 다른 종류는 없으면 전국). 거래가 늘고 줄었다는 사실만 말하고 값이 오른다·내린다는 말은 하지 마세요.',
-    args: { kind: { type: 'enum', opts: ['land', 'house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, jimok: { type: 'enum', opts: ['farm', '임야', '대', '전', '답', '과수원', '잡종지', '공장용지', '창고용지'] }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12 } },
+  /* 아파트·빌라·오피스텔·상가·건물·공장(대표 12/14 — '세종시 아파트 거래량'·'강남구 오피스텔 요즘 많이 거래돼?'·'화성시 공장 거래 늘었어?'에 종류가 없어 답을 못 하던 것):
+     kind apt·villa·off·shop·building·factory = 시군구 파일의 월별 매매 계약 건수(assets/volume-core.js queryX) — 종류마다 세는 범위(직거래·지분 제외 여부)는 결과 assume 에 그대로 적힘.
+     아파트는 전국 합계도 되지만 나머지는 지역(시·도·시·군·구) 필수. 공장·빌라 등은 공개 자료에 1년 전이 다 없으면 yago null(비교 없음) */
+  const VOLX = /^(apt|villa|off|shop|building|factory)$/;
+  TOOLS.trade_volume = { t: '거래량(아파트·빌라·오피스텔·상가·건물·공장·토지·단독·다가구·분양권·입주권)', d: 'kind: apt 아파트 매매, villa 빌라(연립·다세대) 매매, off 오피스텔 매매, shop 구분상가·사무실 매매, building 통건물·꼬마빌딩 매매, factory 공장·창고 매매, land 토지·땅·임야·농지 매매(땅 종류는 jimok: farm 농지·임야·대·전 밭·답 논·잡종지), house 단독·다가구 매매, house_rent 단독·다가구 전월세, presale 분양권+입주권, bunyang 분양권, ipju 입주권(\'아파트 분양권\'은 bunyang). 사용자가 말한 종류 그대로 고르고 다른 종류로 바꿔 답하지 마세요(토지 질문을 단독·다가구로 답하기 금지, 오피스텔·빌라 질문을 아파트로 답하기도 금지). region 에 구·시·군 이름이나 시·도 이름(아파트·그 밖 종류 모두 지역을 말했으면 넣기, 아파트·단독·분양권 등은 없으면 전국, 토지·빌라·오피스텔·상가·건물·공장은 지역 필수). 결과의 yago 가 null 이면 1년 전 비교 자료가 없다는 뜻이니 지어내지 말고 최근 건수만 말하세요. assume 에 적힌 세는 범위(직거래·지분 제외 등)를 함께 알려 주세요. 거래가 늘고 줄었다는 사실만 말하고 값이 오른다·내린다는 말은 하지 마세요.',
+    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'off', 'shop', 'building', 'factory', 'land', 'house', 'house_rent', 'presale', 'bunyang', 'ipju'], req: 1 }, jimok: { type: 'enum', opts: ['farm', '임야', '대', '전', '답', '과수원', '잡종지', '공장용지', '창고용지'] }, code: { type: 'code' }, region: { type: 'str' }, dong: { type: 'str' }, months: { type: 'int', min: 1, max: 12 } },
     async run(a, E) {
       const V = (E && E.VOL) || root.JDJ_VOL || req('./volume-core.js'); if (!V) return { ok: false, why: 'nodata' };
       let code = a.code || '';
       if (!code && a.region) {
         const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null;
         code = ex && ex.region && ex.region.code ? ex.region.code : V.sidOf(a.region);
-        if (!code && a.kind !== 'land' && !/전국|우리나라|대한민국/.test(a.region)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region } };   // 토지는 아래 query 가 토지 목록 이름으로 한 번 더 찾음(구가 있는 시 '수원시')
+        if (!code && a.kind !== 'land' && !VOLX.test(a.kind) && !/전국|우리나라|대한민국/.test(a.region)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region } };   // 토지·새 종류는 아래 query 가 시군구 목록 이름으로 한 번 더 찾고 못 찾으면 되물음
       }
-      return V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months, jimok: a.kind === 'land' ? a.jimok : '', region: a.kind === 'land' ? a.region : '' });
+      return V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months, jimok: a.kind === 'land' ? a.jimok : '', region: a.kind === 'land' ? a.region : (VOLX.test(a.kind) && !code ? a.region : '') });
     } };
 
   /* 동네 구성 통계(engine #193·#194): 1·2인 세대 비중·노후 주택·무주택/다주택·빈집·통근·시도 평균 분양가 — assets/region-stats-core.js query 그대로 */

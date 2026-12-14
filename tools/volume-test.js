@@ -35,7 +35,7 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
   check('#74 분양권+입주권 더할 때 null 은 null 로', sm[0] === 2 && sm[1] === null && sm[2] === 4, sm);
   check('비교: 거래가 적으면 few', c.few === true && V.cmp(arr.map(x => x * 10), '202611', '202610', 3).few === false);
   check('시·도 이름 → sNN', V.sidOf('서울 분양권') === 's00' && V.sidOf('경기도') === 's08' && V.sidOf('제주특별자치도') === 's15' && V.sidOf('없는곳') === '');
-  check('종류 고르기', V.kindOf('분양권 거래') === 'bunyang' && V.kindOf('입주권') === 'ipju' && V.kindOf('분양권 입주권') === 'presale' && V.kindOf('다가구 전월세') === 'house_rent' && V.kindOf('단독주택 매매') === 'house' && V.kindOf('아파트 거래') === '');
+  check('종류 고르기', V.kindOf('분양권 거래') === 'bunyang' && V.kindOf('입주권') === 'ipju' && V.kindOf('분양권 입주권') === 'presale' && V.kindOf('다가구 전월세') === 'house_rent' && V.kindOf('단독주택 매매') === 'house' && V.kindOf('아파트 거래') === 'apt');   // 아파트는 12/14 engine #358 로 거래량 종류가 됨(전에는 '')
   const HI = FX.house.index, PI = FX.presale.index;
   check('index: 시군구 칸 25달·전국·시도 칸', HI.g['11680'].t.length === 25 && Array.isArray(HI.kr.t) && HI.sid.s00 && PI.sid.s08);
   const ln = V.line(HI, PI, '11440');
@@ -54,9 +54,9 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
   check('조회: 없는 종류는 되묻기', (await V.query({ kind: 'apt' })).ok === false);
 
   /* ② 대화 */
-  for (const t of ['마포구 분양권 거래 늘었어요?', '강남 다가구 전월세 거래 많아요?', '성북구 입주권 거래 몇 건이에요', '단독주택 거래량 어때요'])
+  for (const t of ['마포구 분양권 거래 늘었어요?', '강남 다가구 전월세 거래 많아요?', '성북구 입주권 거래 몇 건이에요', '단독주택 거래량 어때요', '아파트 거래 늘었어요?', '세종시 아파트 거래량 알려줘'])
     check(`거래량 질문: ${t}`, !!AV.detect(t));
-  for (const t of ['분양권 양도세 얼마예요?', '입주권 전매 제한 언제 풀려요?', '다가구 주택 사려는데 대출 얼마나 나와요?', '분양권 취득세', '입주권 자격 되나요', '아파트 거래 늘었어요?'])
+  for (const t of ['분양권 양도세 얼마예요?', '입주권 전매 제한 언제 풀려요?', '다가구 주택 사려는데 대출 얼마나 나와요?', '분양권 취득세', '입주권 자격 되나요', '아파트 양도세 거래 늘었어요?'])
     check(`거래량 아님: ${t}`, !AV.detect(t));
   const E = { G, ctx: { sgg: CTX.sgg, sido: CTX.sido }, VOL: V };
   const a1 = await AV.answer('아현동 분양권 거래 늘었어요?', E);
