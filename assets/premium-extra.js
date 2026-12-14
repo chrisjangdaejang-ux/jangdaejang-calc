@@ -140,6 +140,7 @@
         if (R.one && o.std) notes.push('종합부동산세는 나이 공제 없이, 보유 5년부터 보유기간 공제를 넣었어요.');
         if (saleSame && o.buy === o.sale) notes.push('산 가격과 팔 가격이 같으면 차익이 없어 양도세가 0원이에요. 팔 가격을 바꾸면 기간별 양도세가 바로 다시 계산돼요.');
         sec.querySelector('[data-o="tbl"]').innerHTML = '<div class="tblwrap"><table class="pr-tbl px-tax"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+          (opt && opt.result ? opt.result(x, o, R) : '') +
           (notes.length ? '<ul class="px-notes">' + notes.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '');
         sec.querySelector('[data-o="how"]').textContent = '세금 계산 화면과 같은 계산 엔진으로 ' + dayKo(T.AS_OF) + ' 시행 법령에, 2026년 12월 2일 국회를 통과한 개정 소득세법(2028년에 판 집부터 장기거주 소득공제·공제 한도, 2027~2028년 다주택 중과 한시 완화 — 공포 전)을 팔 날짜 기준으로 더해 계산했어요. ' +
           '1주택 비과세(2년 보유, 조정대상지역에서 산 집은 2년 거주)·12억 원 넘는 부분 과세·장기보유특별공제(보유 3년부터)·단기 보유 세율·다주택 중과는 엔진 규칙 그대로예요. ' +
@@ -204,7 +205,7 @@
   /* ---------------- ③ 1~10년 가격 시나리오 ---------------- */
   function covText(b) { return !b || !b.n ? '검증할 과거 결과가 아직 없어요' : '4월 기준 ' + b['04'] + '% · 10월 기준 ' + b['10'] + '%'; }
   function scenHtml(x, AN) {
-    var head = '<div class="pr-sec" data-sec="scen"><h3>1~10년 가격 시나리오 <small>(보수·기준·낙관)</small></h3>';
+    var head = '<div class="pr-sec" data-sec="scen"><h3>가격 시나리오 <small>(보수·기준·낙관)</small></h3>';
     var M = AN && AN.meta;
     if (!M || !M.bt) return head + '<p class="px-empty">가격 시나리오 검증 자료를 준비하고 있어요. 검증을 마친 기간부터 이 리포트에 자동으로 보여요(같은 링크, 추가 비용 없음).</p></div>';
     var ship = M.ship || [], rec = recOf(AN, x), q = rec && rec.q || {}, tg = M.target || [40, 60];
@@ -213,15 +214,20 @@
     var easy = shown.length
       ? '한 값으로 맞히려는 예측이 아니에요. 지금 이 단지와 비슷했던 과거 단지들이 실제로 걸어간 결과를 모아, 아래쪽 4분의 1 지점(보수)·가운데(기준)·위쪽 4분의 1 지점(낙관)을 보여 드려요. 과거 검증에서 실제 결과가 보수~낙관 사이에 절반쯤 들어간 기간만 실었어요.'
       : '과거 자료로 검증해 보니 아직 어느 기간도 범위가 실제 결과를 충분히 맞히지 못해서, 이번에는 가격 범위를 싣지 않았어요. 매달 새 자료로 다시 검증해 기준을 채운 기간부터 이 자리에 보여 드려요(같은 링크, 추가 비용 없음).';
-    var rows = HZ.map(function (h) {
+    var rows = [], pending = [];
+    HZ.forEach(function (h) {
       var v = q[String(h)], ok = shown.indexOf(h) >= 0, b = bt(h);
       var p = function (c) { return '<b>' + sgn(c) + '</b><br><small>' + esc(manL(Math.round(x.P * (1 + c / 100) / 100) * 100)) + '</small>'; };
-      return '<tr' + (ok ? '' : ' class="jp-ref"') + '><td><b>' + h + '년 뒤</b></td>' +
-        (ok ? '<td>' + p(v[0]) + '</td><td>' + p(v[1]) + '</td><td>' + p(v[2]) + '</td>' : '<td colspan="3">아직 믿을 만한 범위가 나오지 않아 싣지 않았어요</td>') +
-        '<td><small>' + esc(covText(b)) + '</small></td></tr>';
-    }).join('');
+      if (!ok) {
+        pending.push('<li>' + h + '년 뒤 · ' + esc(covText(b)) + ' — 아직 믿을 만한 범위가 나오지 않아 싣지 않았어요</li>');
+        return;
+      }
+      rows.push('<tr><td><b>' + h + '년 뒤</b></td><td>' + p(v[0]) + '</td><td>' + p(v[1]) + '</td><td>' + p(v[2]) + '</td>' +
+        '<td><small>' + esc(covText(b)) + '</small></td></tr>');
+    });
     return head + '<p class="jp-easy"><b>쉽게 말하면:</b> ' + esc(easy) + '</p>' +
-      '<div class="tblwrap"><table class="pr-tbl px-scen"><thead><tr><th>기간</th><th>보수<br><small>하위 25%</small></th><th>기준<br><small>가운데</small></th><th>낙관<br><small>상위 25%</small></th><th>과거 검증<br><small>범위 안에 든 비율</small></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (rows.length ? '<div class="tblwrap"><table class="pr-tbl px-scen"><thead><tr><th>기간</th><th>보수<br><small>하위 25%</small></th><th>기준<br><small>가운데</small></th><th>낙관<br><small>상위 25%</small></th><th>과거 검증<br><small>범위 안에 든 비율</small></th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '') +
+      (pending.length ? '<details class="jp-check"><summary>공개하지 않은 기간의 검증 기록</summary><ul>' + pending.join('') + '</ul></details>' : '') +
       '<p class="px-small">금액은 지금 추정 시세(' + esc(manL(x.P)) + ')에 비율을 곱한 값이에요. 실거래 자료 ' + esc(ymKo(M.to)) + '까지 기준.</p>' +
       '<details class="jp-check"><summary>어떻게 검증했나요?</summary><p>과거의 4월·10월 시점마다 그때까지 나온 자료만으로 범위를 만들어 보고, 그 뒤 실제 결과가 보수~낙관 사이에 들어갔는지 세었어요. ' +
       '범위가 제대로라면 절반쯤 들어가야 해요. 4월 시점과 10월 시점 두 묶음 모두 ' + tg[0] + '~' + tg[1] + '% 안에 든 기간만 실어요. ' +
