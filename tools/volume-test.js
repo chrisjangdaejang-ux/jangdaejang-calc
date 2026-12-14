@@ -81,7 +81,7 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('FAI
   const t2 = await TL.run({ tool: 'trade_volume', args: { kind: 'bunyang', region: '없는동네' } }, TE);
   check('도구: 모르는 지역은 되묻기(이유 줄)', !t2.ok && t2.need[0] === 'region' && /이걸 여쭤보는 이유/.test((t2.ask || {}).why || ''), t2);
   const gs = rd('tools/agent-backend.gs');
-  check('서버(v88): 허용 도구·지시문 11', /const LLM_TOOL_NAMES = \[[^\]]*'trade_volume'/.test(gs) && /'11\. 단독·다가구[^']*trade_volume/.test(gs));
+  check('서버(v88): 허용 도구·지시문 11', /const LLM_TOOL_NAMES = \[[^\]]*'trade_volume'/.test(gs) && /'11\. 토지[^']*단독·다가구[^']*trade_volume[^']*kind land/.test(gs));
 
   /* ⑤ 토지 거래량(대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → trade_volume 에 토지 종류가 없어 AI 가 house 로 불러
      '세종시 단독·다가구 매매 … 49건'으로 답하고 '토지 거래량을 확인해 드릴까요?'로 끝남). 숫자는 tools/fixtures/land-volume.json 을 따로 더한 값 */
