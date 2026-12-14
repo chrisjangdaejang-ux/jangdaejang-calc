@@ -101,10 +101,10 @@
         say = `${subject} 거래는 비교 기간의 건수를 확인할 수 없어요.`;
       }
     } else {
-      nums = [{ k: `${v.dong ? v.area + ' ' : ''}최근 ${v.months}개월(${V.span(v.from, v.to)})`, v: `${N(v.now)}건` }, { k: '1년 전 같은 때', v: `${N(v.yago)}건` }];
+      nums = [{ k: `${v.dong ? v.area + ' ' : ''}최근 ${v.months}개월(${V.span(v.from, v.to)})`, v: `${N(v.now)}건` }].concat(v.yago == null ? [] : [{ k: '1년 전 같은 때', v: `${N(v.yago)}건` }]);   // 1년 전 자료가 없는 종류·지역(공장·빌라 일부)은 '0건'으로 보이지 않게 칸을 뺌(engine #358)
       if (v.dongSum) nums.push({ k: `${v.dong} 최근 12개월`, v: `${N(v.dongSum.now)}건`, s: `그 전 12개월 ${N(v.dongSum.yago)}건` });
       if (v.med && v.med.v) nums.push({ k: `가운데 거래가(${V.ymKo(v.med.ym)})`, v: W(v.med.v), s: kind === 'house' ? '집 크기 섞임' : '평형 섞임' });
-      else if (kind !== 'land') nums.push({ k: `그 앞 ${v.months}개월`, v: `${N(v.prev)}건` });
+      else if (kind !== 'land' && v.prev != null) nums.push({ k: `그 앞 ${v.months}개월`, v: `${N(v.prev)}건` });
       if (kind === 'land' && v.share) nums.push({ k: '그중 지분 거래', v: `${N(v.share.now)}건`, s: `땅 일부만 사고판 것 · 1년 전 ${N(v.share.yago)}건` });
       if (kind === 'land' && v.prices && v.prices[0]) nums.push({ k: `${v.prices[0].jimok} ㎡당 가운데 거래가`, v: `${N(v.prices[0].med)}원`, s: `최근 3년 일반 거래 ${N(v.prices[0].n)}건` });
       say = `${v.area} ${v.kindKo} 거래는 ${V.span(v.from, v.to)} 계약 ${N(v.now)}건으로, ${v.say}.`
