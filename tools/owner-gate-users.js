@@ -38,7 +38,11 @@ const sdOf = c => 'k' + String(c.code).slice(0, 2);
 function makeUsers(ix, briefs, today, n) {
   n = n || 50;
   const R = rng('jdj-users-v2-' + today), pick = a => a[Math.floor(R() * a.length)];
-  const P = pool(ix, briefs), byRegion = {}; P.forEach(c => { (byRegion[c.sd || '-'] = byRegion[c.sd || '-'] || []).push(c); });
+  /* 오늘 새 거래·전월세가 전국 0건인 날(12/15 실제: 주말 뒤 공개 자료 trades·rents 0줄 → 후보 0개 → 'code' 읽다 검사 자체가 멈춰 비서톡 보류됨):
+     실제 구마다 '가상단지'를 저장한 사람으로 만들어, 새 거래가 없을 때 블록이 어색하지 않게 '없음'으로 나오는지를 시험(검사를 멈추지 않음) */
+  let P = pool(ix, briefs); const emptyDay = !P.length;
+  if (emptyDay) P = (ix && Array.isArray(ix.areas) ? ix.areas : []).filter(a => /^\d{5}$/.test(String(a.g))).map((a, j) => ({ code: String(a.g), sd: a.sd || '', gu: a.name || a.n || a.g, dong: '', apt: '가상단지' + (j % 3 === 1 ? '빌라' : j % 3 === 2 ? '오피스텔' : ''), band: '84㎡대', tr: 0, jeonse: 0, wolse: 0, cls: KINDS[j % 3] }));
+  const byRegion = {}; P.forEach(c => { (byRegion[c.sd || '-'] = byRegion[c.sd || '-'] || []).push(c); });
   const regions = Object.keys(byRegion).sort();
   const emptyGus = (ix && ix.areas || []).filter(a => briefs[a.g] && !(briefs[a.g].trades || []).length && !(briefs[a.g].rents || []).length);
   let rr = 0;
@@ -62,7 +66,7 @@ function makeUsers(ix, briefs, today, n) {
   /* ---- 단지가 저장된 40명 ---- */
   for (let i = 0; i < 40; i++) {
     const type = TYPES[i % TYPES.length], kind = KINDS[Math.floor(i / TYPES.length) % KINDS.length], k = COUNTS[i], u = Object.assign(base(i, 'valid'), { type, kind });
-    const want = type === '전세입자' ? c => c.jeonse : type === '월세입자' ? c => c.wolse : null;
+    const want = emptyDay ? null : type === '전세입자' ? c => c.jeonse : type === '월세입자' ? c => c.wolse : null;
     let cs = choose(k, want, kind);
     /* 공개 자료에 월세 줄이 하루도 없는 날이 있음(12/13 실제 자료: 월세 0줄) — 월세 사는 사람도 전월세 줄이 있는 단지를 저장할 수 있으니 전세 줄 단지로 대신(없다고 보내기를 막지 않음) */
     if (!cs.length && type === '월세입자') { cs = choose(k, c => c.jeonse || c.wolse, kind); if (cs.length) u.fallback = '월세 줄 없어 전월세 단지로 대신'; }
@@ -114,11 +118,13 @@ function makeUsers(ix, briefs, today, n) {
     }
     if (e === 4) {   // 지운 단지: 관심 3곳 중 1곳을 지움 — 지운 단지의 최근 기록이 기기에 남아 있어도 보이면 안 됨
       const cs = choose(3, null, null), keep = cs.slice(0, 2), gone = cs[2];
+      if (!gone) { u.note = '지울 단지 3곳을 고르지 못해 빈 상태로 시험(자료)'; users.push(u); continue; }
       S.watch = keep.map(wItem); st.watch = keep.map(dj);
       S.watchOps = [{ op: 'del', p: wItem(gone), at: Date.parse(today + 'T00:00:00Z') }]; S.hist = { [[gone.code, gone.dong, gone.apt, gone.band].join('|')]: { tr: [[d8(today, 1), d8(today, 1).replace(/-/g, ''), 77777, 4, '', 0]], rt: [] } }; st.hist = S.hist;
     }
     if (e === 5) {   // 이름·평형을 고친 단지: 공개 자료에 그 이름·평형이 없음
       const cs = choose(2, null, null);
+      if (cs.length < 2) { u.note = '고친 단지 2곳을 고르지 못해 빈 상태로 시험(자료)'; users.push(u); continue; }
       const w = [Object.assign({}, cs[0], { apt: cs[0].apt + '(고침)' }), Object.assign({}, cs[1], { band: '999' })];
       S.watch = w.map(wItem); st.watch = w.map(dj);
     }
@@ -126,7 +132,7 @@ function makeUsers(ix, briefs, today, n) {
       const g = emptyGus.length ? emptyGus[Math.floor(R() * emptyGus.length)] : null;
       if (g) { const c = { code: String(g.g), sd: g.sd || '', gu: g.name, dong: '', apt: '가상단지', band: '84㎡대' }; S.watch = [wItem(c)]; st.watch = [dj(c)]; } else u.fail.push('거래 없는 구가 없어 이 항목 건너뜀(자료)');
     }
-    if (e === 7) { const cs = choose(2, c => c.jeonse || c.tr, null); S.watch = cs.map(wItem); st.watch = cs.map(dj); u.fetchFail = Array.from(new Set(cs.map(c => c.code))); }
+    if (e === 7) { const cs = choose(2, emptyDay ? null : c => c.jeonse || c.tr, null); S.watch = cs.map(wItem); st.watch = cs.map(dj); u.fetchFail = Array.from(new Set(cs.map(c => c.code))); }
     if (e === 8) {   // 7일이 지난 기록만 있는 단지
       const cs = choose(1, null, null); if (cs[0]) { const c = Object.assign({}, cs[0], { apt: cs[0].apt + '(옛)' }); S.watch = [wItem(c)]; st.watch = [dj(c)];
         S.hist = { [[c.code, c.dong, c.apt, c.band].join('|')]: { tr: [[d8(today, 8), d8(today, 8).replace(/-/g, ''), 55555, 2, '', 0]], rt: [[d8(today, 12), d8(today, 12).replace(/-/g, ''), 20000, 0, 0]] } }; st.hist = S.hist; }
@@ -134,6 +140,7 @@ function makeUsers(ix, briefs, today, n) {
     if (e === 9) { S.raw = { jdj_watch: '{깨진', jdj_myhome: 'nope', jdj_amem: '[]', jdj_asst_thread: 'x', jdj_mydj_wk: '[1,2' }; }
     users.push(u);
   }
+  users.emptyDay = emptyDay;
   return users.slice(0, n);
 }
 
