@@ -503,7 +503,7 @@
        말한 종류(토지 / 단독·다가구 / 분양권·입주권)와 AI 가 고른 종류의 갈래가 다르면 말한 종류로 바로잡음. 말한 종류가 없으면 AI 선택 그대로 */
     if (name === 'trade_volume' && out.kind) {
       const V = root.JDJ_VOL || (typeof require === 'function' ? require('./volume-core.js') : null), said = V && V.kindOf ? V.kindOf(texts[0]) : '';
-      const fam = k => k === 'land' ? 'land' : /^house/.test(k) ? 'house' : k ? 'presale' : '';
+      const fam = k => k === 'land' ? 'land' : /^house/.test(k) ? 'house' : /^(apt|villa|off|shop|building|factory)$/.test(k) ? k : k ? 'presale' : '';   // 아파트·빌라·오피스텔·상가·건물·공장은 각각 다른 갈래
       if (said && fam(said) !== fam(out.kind)) out.kind = said;
       if (out.kind === 'land' && !out.jimok && V.jimokOf) { const j = V.jimokOf(texts[0]); if (j) out.jimok = j; }
       if (out.kind !== 'land') delete out.jimok;
