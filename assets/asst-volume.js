@@ -20,13 +20,24 @@
     if (/(값|가격|시세|얼마)/.test(t) && !/(거래|건수|몇\s*건|팔렸|팔리|매매량|손바뀜)/.test(t)) return '';   // '땅값 많이 올랐어?'는 값 질문 — 거래량으로 가로채지 않음
     return VOLW.test(t) ? k : '';
   }
-  /** 문장 속 기간(개월) — 없으면 3 */
+  // 명시한 조회 기간만 반환한다. 비교 기준·불분명한 기간은 AI 인자로 강제하지 않는다.
+  const MONTH_WORDS = { 한:1, 두:2, 세:3, 석:3, 네:4, 넉:4, 다섯:5, 여섯:6, 일곱:7, 여덟:8, 아홉:9, 열:10, 열한:11, 열두:12 };
+  function explicitMonths(text) {
+    const q = String(text || '').split(/말고|아니라/).pop();
+    if (/(?:\d|한|두|세|석|네|넉)\s*(?:달|개월)?\s*[~～–-]\s*(?:\d|한|두|세|석|네|넉)|한두\s*달|두세\s*달|서너\s*달/.test(q)) return null;
+    const periods = new Set();
+    const re = /(?<![\d.,])(\d{1,2})\s*(?:개월|달)|(?:^|[^가-힣\d]|최근|지난|요새|요즘)(열한|열두|한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열)\s*달|(?<![\d.])(반\s*년|1\s*년|일\s*년|한\s*해)/g;
+    for (const m of q.matchAll(re)) {
+      const tail = q.slice(m.index + m[0].length).trimStart();
+      if (/^(?:전(?!체|세|월세)|후|뒤|반|째|이상|이하|미만|치고|말고|만기|계약|보유|살았|거주|거치|이자|연체)/.test(tail)) continue;
+      const n = m[1] ? +m[1] : m[2] ? MONTH_WORDS[m[2]] : m[3].startsWith('반') ? 6 : 12;
+      if (n < 1 || n > 12) return null;
+      periods.add(n);
+    }
+    return periods.size === 1 ? [...periods][0] : null;
+  }
   function monthsOf(text) {
-    const f = flat(text);
-    const m = /(\d{1,2})개월/.exec(f); if (m && +m[1] >= 1 && +m[1] <= 12) return +m[1];
-    if (/(1년|일년|한해|작년대비|올해)/.test(f)) return 12;
-    if (/(반년|6달|여섯달)/.test(f)) return 6;
-    return 3;
+    return explicitMonths(text) || (/(작년대비|올해)/.test(flat(text)) ? 12 : 3);
   }
   /** 답 만들기. E: { G(guide-core), VOL?, ctx:{sgg, sido} } → { kind, r(query 결과), card, hy, links } | null */
   async function answer(text, E) {
@@ -139,7 +150,7 @@
     msgs.push({ who: 'bot', hy: { kind: 'next', head: '더 볼 곳', links: A.links.filter(l => !l.ext).map(l => ({ t: l.t, href: l.href })) } });
     return { msgs, hst: null, trace: { local: 'volume', kind: A.kind, tools: ['trade_volume'] } };
   }
-  const API = { detect, answer, maybe, follow, monthsOf, NOT, VOLW };
+  const API = { detect, answer, maybe, follow, monthsOf, explicitMonths, NOT, VOLW };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
