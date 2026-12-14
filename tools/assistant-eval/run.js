@@ -168,6 +168,7 @@ async function converse(texts, E, cardLog) {
         }
       }
     }
+    let rentFollow = null;
     if (!rec.mkPend && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp))) {
       let FW = ACTX.follow(t, rec.log.slice(0, -1));
       if (FW && ST && !ST.done && ST.asked && ['holdtax', 'deal'].indexOf(FW.why) < 0 && !(FW.why === 'money' && /^(그럼|그러면)?\s*(취득세|세금)/.test(t))) FW = null;   // 화면과 같게 — 길잡이가 묻는 중이면 새 주제 말만
@@ -178,7 +179,10 @@ async function converse(texts, E, cardLog) {
         push(`${S.dj.apt} 옆 단지: ${R.rows.map(r => r.apt).join(' · ') || '없음'}`); rec.cards++; rec.src++; rec.asOf++; rec.quick++;
         bm({ card: { head: S.dj.apt + ' 옆 단지' }, cx: S }); continue;
       }
-      if (FW && FW.t) { rec.tools.push('ctx_' + FW.why); t = FW.t; }
+      if (FW && FW.t) {
+        if (FW.why === 'deal' && FW.subj && FW.subj.dj) rentFollow = FW;
+        rec.tools.push('ctx_' + FW.why); t = FW.t;
+      }
     }
     /* ⓪-k 조건 찾기 되묻기 중 분명한 새 질문(뉴스·금리·계산 고민·단지 이름)이면 되묻기를 접음(화면 guide.js 와 같게) */
     if (ALEAD && rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) {
@@ -218,7 +222,7 @@ async function converse(texts, E, cardLog) {
     if (MKE && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp)) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) && (!(ST && !ST.done && ST.asked) || G.ownQ(t) || rec.mkPend)) {
       const it = AMKT.intent(t);
       if (rec.mkPend || (!it.other && (it.deal || it.price || it.budget))) {
-        const MA = await AMKT.answer(t, MKE, rec.mkPend || null).catch(() => null);
+        const MA = await AMKT.answer(t, MKE, rec.mkPend || null, rentFollow).catch(() => null);
         rec.mkPend = MA && MA.pend ? MA.pend : null;
         if (MA && (MA.card || MA.ask)) {
           if (ST && !ST.done && ST.asked) { bm({ pzOnly: 1, t: '' });   /* 화면과 같게: 첫 말풍선 없이 바로 답, 맨 아래 작은 [아까 ○○ 이어서 하기] 단추만(대표 12/14) */ }

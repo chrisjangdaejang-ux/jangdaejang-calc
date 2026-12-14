@@ -56,5 +56,9 @@ function check(sid, tool, results, text, pass) {
   assert.equal(direct('20%면?',[{who:'me',t:seq[6],at:1}],core),null);
   assert.equal(direct(seq.at(-1),[{who:'bot',t:'내 돈 1억'}],core),null);
   assert.equal(direct('연 5%면?',[{who:'me',t:seq[6]}],core),null);
+  const rentFollow = await run.converse(['가락(1차)쌍용아파트 시세','그럼 전세는?','월세는?'],run.envOf());
+  assert.match(rentFollow.text,/가락\(1차\)쌍용아파트 84㎡대 전세는 최근 8억 원/);
+  assert.match(rentFollow.text,/가락\(1차\)쌍용아파트 84㎡대 월세는 보증금 5억 원/);
+  assert.doesNotMatch(rentFollow.text,/어느 단지/);
   console.log('313 조회·금액·청약·예산 회귀 확인');
 })().catch(e=>{console.error(e);process.exitCode=1;});
