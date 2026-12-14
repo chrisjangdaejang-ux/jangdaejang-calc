@@ -20,7 +20,15 @@
     ipju: { f: 'presale', k: ['i'], fk: ['s', 'i'], nm: '입주권' },
     /* 토지(대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → 단독·다가구로 답한 오답): data/land/{시군구}.json s.n(월별 토지 매매 건수 — 엔진 scripts/land_feed.py).
        시·도는 그 안 시군구 파일을 더함. 전국 합계 파일은 없어 지역을 되물음 */
-    land: { f: 'land', k: ['n'], fk: ['s', 'n'], nm: '토지 매매' }
+    land: { f: 'land', k: ['n'], fk: ['s', 'n'], nm: '토지 매매' },
+    /* 아파트·빌라·오피스텔·상가·건물·공장(대표 12/14 — '세종시 아파트 거래량' 등 종류가 없어 답을 못 하던 것): 시군구 파일에서 월별 매매 계약 건수를 세는 종류 — queryX.
+       x = 종류 이름 · f 'x' 는 위 load 가 받지 않는 칸(동 찾기용 파일 없음) · short 되묻는 말에 쓰는 이름 */
+    apt: { f: 'x', k: [], fk: [], x: 'apt', short: '아파트', nm: '아파트 매매(직거래 제외)' },
+    villa: { f: 'x', k: [], fk: [], x: 'villa', short: '빌라', nm: '빌라(연립·다세대) 매매' },
+    off: { f: 'x', k: [], fk: [], x: 'off', short: '오피스텔', nm: '오피스텔 매매' },
+    shop: { f: 'x', k: [], fk: [], x: 'shop', short: '상가·사무실', nm: '구분상가·사무실 매매(직거래·지분 제외)' },
+    building: { f: 'x', k: [], fk: [], x: 'building', short: '건물', nm: '통건물 매매(직거래·지분 제외)' },
+    factory: { f: 'x', k: [], fk: [], x: 'factory', short: '공장·창고', nm: '공장·창고 매매' }
   };
   const SRC = { t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' };
   /* 시·도 id(sNN) — 엔진 common.SIDO 순서(공개 index.json sid 와 같음) */
@@ -120,7 +128,7 @@
     });
     return best;
   }
-  /** 문장 → 종류(house·house_rent·presale·bunyang·ipju) 또는 '' */
+  /** 문장 → 종류(house·house_rent·presale·bunyang·ipju·land·apt·villa·off·shop·building·factory) 또는 '' */
   function kindOf(text) {
     const f = String(text || '').replace(/\s/g, '');
     const b = /분양권/.test(f), i = /입주권/.test(f);
@@ -129,7 +137,17 @@
     if (b || i || /전매/.test(f)) return 'presale';
     if (/(단독|다가구|단독주택|주택매매)/.test(f)) return /(전세|월세|전월세|임대|세입자)/.test(f) ? 'house_rent' : 'house';
     if (LANDW.test(f)) return 'land';
-    return '';
+    return newKindOf(text, f);
+  }
+  /* 아파트·빌라·오피스텔·상가·건물·공장 말(위 분양권·입주권·단독·다가구·토지가 아닐 때만). 구체적인 종류를 먼저 보고 '아파트'는 맨 뒤('아파트형 공장'은 공장).
+     전월세 질문·순위/단지 질문은 이 거래량 종류가 아님('' → 다른 도구가 답함) */
+  const NEWW = [['off', /오피스텔/], ['villa', /(빌라|연립|다세대)/], ['shop', /(상가|사무실|점포|근린|근생)/], ['building', /(통건물|꼬마빌딩|빌딩|건물)/], ['factory', /(공장|창고|물류센터|지식산업센터)/], ['apt', /아파트/]];
+  const NEW_RENT = /(전세|월세|전월세|임대|세입자|보증금)/, NEW_NOT = /(순위|랭킹|top|가장|제일|1위|몇위|단지|어느아파트|어떤아파트|(?:이|우리|내|저|그)아파트)/i;
+  function newKindOf(text, f) {
+    f = f || String(text || '').replace(/\s/g, '');
+    if (NEW_RENT.test(f) || NEW_NOT.test(f)) return '';
+    const hit = NEWW.find(x => x[1].test(f));
+    return hit ? hit[0] : '';
   }
   /* 토지 말(띄어쓰기 없앤 문장 기준): 토지·땅·임야·농지·논밭·전답·나대지·잡종지·맹지·필지·산(임야) 땅. '대지지분'(아파트 땅 몫)·'논현동'은 토지 질문이 아님 */
   const LANDW = /(토지|땅|임야|농지|논밭|전답|밭|나대지|잡종지|맹지|필지|과수원|목장용지|공장용지|창고용지|(?<![가-힣])논(?![가-힣])|논(?:을|이|은|거래|매매|값)|대지(?!지분))/;
@@ -237,10 +255,172 @@
       assume: [dongMiss ? `'${dongMiss}'은(는) 토지 자료에서 찾지 못해 ${area} 전체 숫자예요` : '', `가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
       src: [{ t: '국토교통부 토지 매매 실거래가(공공데이터포털)', url: 'https://rt.molit.go.kr/' }] };
   }
+  /* ---------- 아파트·빌라·오피스텔·상가·건물·공장 거래량(queryX) ----------
+     전부 '월별 매매 계약 건수'를 공개 파일에서 그대로 읽어 더함(새로 모으거나 추정하지 않음). 종류별 자료(엔진 scripts/ 의 만드는 쪽 설명 그대로):
+       apt      data/index.json sgg[시군구].c = 최근 36달 월별 건수(끝 칸 = dataTo). 해제·직거래 뺀 건수(build_site scnt — 시세용 중개 거래만)
+       off      data/offi/{시군구}.json units[].tc = 건물별 월별 매매 건수 [시작 칸(hm 기준), 값…](offi.month_counts — 해제만 뺌, 직거래 포함). 최근 36달 안 거래가 있는 건물만 실려 있어 최근 36달은 빠짐없음
+       shop     data/comm/{시군구}.json n.c = 구분상가·사무실 월별 건수 [시작 칸(hm 기준), 값…] — 해제·직거래·지분 거래 뺀 건수(commercial.series 가 시세 못 쓰는 거래를 뺌)
+       building data/comm/{시군구}.json n.g = 통건물 월별 건수 — 위와 같고 대지면적 없는 거래도 뺌
+       villa    data/villa/h/{시군구}.json ta = 건물별 모든 매매(해제 제외, 직거래 포함) 최신순 — 건물마다 상한이 있어 잘린 건물의 가장 오래된 달 이전은 모름(null)
+       factory  data/comm/{시군구}.json ind.tr.c·g = 공장·창고 최근 거래 줄(해제 제외, 직거래·지분 포함) — 구·종류마다 줄 수 상한. 36달 건수(ind.n[k][1])보다 줄이 적으면 잘린 것 → 줄 가장 오래된 달 이전은 모름
+     모르는 달(null)이 비교 기간에 있으면: 1년 전만 모르면 now 만 주고 yago null(지어내지 않음) · 지금 기간이 모르면 자료 없음.
+     시·도·구 있는 시는 시군구 파일을 모두 받아 더하고, 하나라도 못 받았거나 끝 달이 다르면 partial(일부만 더한 숫자를 보여 주지 않음). 지역→시군구 목록은 data/land/index.json(256곳, 이름 포함) */
+  const XPATH = /^(index|land\/index|offi\/(index|\d{5})|comm\/(index|\d{5})|villa\/index|villa\/h\/\d{5})$/;
+  /** x 종류용 파일 받기(한 번만) — name 'index'(= data/index.json) · 'land/index' · 'offi/11680' · 'comm/index' · 'villa/h/11680' */
+  function loadX(name) {
+    if (!XPATH.test(String(name))) return Promise.resolve(null);
+    const u = DATA + name + '.json';
+    return C[u] || (C[u] = fetchJ(u).then(j => { if (!j) delete C[u]; return j; }));
+  }
+  /* 오늘(KST) 달 — 빌라 자료는 이번 달(신고 중) 파일까지 들어 있어 '지난달'로 끝 달을 맞추는 데만 씀. 시험에서 바꿀 수 있음 */
+  let todayYm = () => { const d = new Date(Date.now() + 9 * 3600e3); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
+  function setToday(v) { todayYm = typeof v === 'function' ? v : () => String(v); }
+  const mIdx = ym => +String(ym).slice(0, 4) * 12 + +String(ym).slice(4, 6);
+  /** [시작 칸, 값…] → 길이 L 월 칸(칸 0 = 자료 첫 달) 합 배열 */
+  function unpackTo(a, p, L) { if (Array.isArray(p)) for (let i = 1; i < p.length; i++) { const k = (+p[0] || 0) + i - 1; if (k >= 0 && k < L) a[k] += +p[i] || 0; } return a; }
+  /** 월 칸 배열(끝 칸 = to) 의 끝 36달(자료가 모자라면 앞은 null = 모름) */
+  function tail36(a) { return a.length >= 36 ? a.slice(a.length - 36) : new Array(36 - a.length).fill(null).concat(a); }
+  /** 거래 줄(첫 칸 = 계약일 YYYYMMDD) → 끝 달(to) 기준 36달 월별 건수. 모르는 달(floor 이하)은 null */
+  function countRows(rows, to, floor) {
+    const a = new Array(36).fill(0), base = mIdx(to) - 35;
+    rows.forEach(d => { const k = mIdx(String(Math.floor(d / 100))) - base; if (k >= 0 && k < 36) a[k]++; });
+    if (floor) for (let k = 0; k < 36; k++) if (mIdx(ymAdd(to, k - 35)) <= mIdx(floor)) a[k] = null;
+    return a;
+  }
+  /** 파일 하나 → { to, arr(36달, 끝 칸 = to), v } 또는 null(모양이 안 맞음) */
+  function serX(kd, F, I) {
+    if (!F) return null;
+    if (kd === 'villa') {
+      if (!F.ta || !/^\d{6}$/.test(String(F.to))) return null;
+      const now = todayYm(), to = mIdx(F.to) > mIdx(now) - 1 ? ymAdd(now, -1) : String(F.to);   // 끝 달 = 지난달(이번 달 파일은 신고가 막 시작이라 뺌)
+      const lists = Object.keys(F.ta).map(k => F.ta[k]).filter(Array.isArray);
+      /* 건물마다 줄 수 상한 — 이 파일에서 가장 긴 목록과 같은 길이면 잘렸을 수 있어, 그 건물 가장 오래된 달(그 달 포함) 이전은 모름 */
+      const mx = Math.max(0, ...lists.map(x => x.length)); let floor = '';
+      lists.forEach(x => { if (x.length && x.length === mx) { const o = String(Math.min(...x.map(r => +r[0]))).slice(0, 6); if (o > floor) floor = o; } });
+      const rows = []; lists.forEach(x => x.forEach(r => rows.push(+r[0])));
+      return { to, arr: countRows(rows, to, floor), v: I && I.updated };
+    }
+    if (!/^\d{6}$/.test(String(F.to))) return null;
+    if (kd === 'factory') {
+      const ind = F.ind; if (!ind) return { to: String(F.to), arr: new Array(36).fill(0), v: F.v };   // 공장·창고 거래가 36달 동안 없는 구는 칸이 없음(만드는 쪽: ind_doc 이 거래 없으면 None)
+      let floor = ''; const rows = [];
+      ['c', 'g'].forEach(k => {
+        const tr = ((ind.tr || {})[k]) || [], n36 = (((ind.n || {})[k]) || [])[1];
+        if (!tr.length) return;
+        tr.forEach(r => rows.push(+r[0]));
+        if (!(n36 >= 0) || tr.length < n36) { const o = String(Math.min(...tr.map(r => +r[0]))).slice(0, 6); if (o > floor) floor = o; }   // 줄이 36달 건수보다 적으면 잘린 것
+      });
+      return { to: String(F.to), arr: countRows(rows, String(F.to), floor), v: F.v };
+    }
+    if (!/^\d{6}$/.test(String(F.hm))) return null;
+    const L = mIdx(F.to) - mIdx(F.hm) + 1; if (L < 1) return null;
+    const a = new Array(L).fill(0);
+    if (kd === 'off') { if (!Array.isArray(F.units)) return null; F.units.forEach(u => unpackTo(a, u && u.tc, L)); }
+    else unpackTo(a, F.n && F.n[kd === 'shop' ? 'c' : 'g'], L);
+    return { to: String(F.to), arr: tail36(a), v: F.v };
+  }
+  /** 비교 — 모든 칸이 있으면 cmp 와 같고, 1년 전 기간만 모르면 now 만(yago·pct null) */
+  function cmpX(arr, to, ok, n) {
+    const c = cmp(arr, to, ok, n); if (c) return c;
+    n = Math.max(1, Math.min(12, n || 3));
+    const back = Math.max(0, mIdx(to) - mIdx(ok || to)), j = arr.length - 1 - back, i = j - n + 1;
+    if (i < 0) return null;
+    const w = arr.slice(i, j + 1); if (w.some(v => v == null)) return null;
+    const now = w.reduce((s, v) => s + (+v || 0), 0), okm = ymAdd(to, -back);
+    const pv = i - n >= 0 ? arr.slice(i - n, j - n + 1) : null;
+    return { now, yago: null, prev: pv && !pv.some(v => v == null) ? pv.reduce((s, v) => s + (+v || 0), 0) : null, pct: null, n, from: ymAdd(okm, -(n - 1)), to: okm, yfrom: ymAdd(okm, -(n - 1) - 12), yto: ymAdd(okm, -12), few: now < 10 };
+  }
+  /** 지역 → 시군구 코드 목록 { codes, area, code } | { err } — LI = land/index.json, all = [{c, n, sd}] */
+  function regionX(o, kd, LI, all) {
+    const K = KINDS[kd], need = { ok: false, why: 'need', need: ['region'], ask: { t: `${K.short} 거래량은 시·도나 시·군·구별로 보여 드려요. 어느 지역이 궁금하세요?`, why: '이걸 여쭤보는 이유: 지역마다 거래 숫자가 크게 달라서, 지역을 알아야 정확한 건수를 보여 드려요' } };
+    let code = o.code || 'kr';
+    if ((code === 'kr' || code === '00') && o.region) {   // 이름만 온 경우(구가 있는 시 '수원시' 등): 시군구 목록 이름으로 찾음 — 다른 시·도에 같은 이름이 여럿이면 되물음
+      const f = String(o.region).replace(/\s/g, '').replace(/(특별자치시|특별자치도|특별시|광역시)$/, ''), f2 = f.replace(/[시군구]$/, '');
+      const hit = f.length >= 2 ? all.filter(x => { const m = x.n.replace(/\s/g, ''); return m === f || m.indexOf(f) === 0 || (f2.length >= 2 && m.indexOf(f2) === 0); }) : [];
+      const cities = new Set(hit.map(x => x.sd + ' ' + x.n.split(' ')[0]));
+      if (hit.length && cities.size === 1) return { codes: hit.map(x => x.c), area: hit.length === 1 ? hit[0].n : hit[0].n.split(' ')[0], code: hit.length === 1 ? hit[0].c : '' };
+      if (hit.length || !/(전국|우리나라|대한민국)/.test(f)) return { err: need };   // 여러 곳이거나 못 찾은 이름은 전국으로 바꿔 답하지 않고 되물음
+    }
+    if (code === 'kr' || code === '00') return kd === 'apt' ? { codes: all.map(x => x.c), area: '전국', code: 'kr' } : { err: need };   // 아파트만 전국 합계(파일 하나 — data/index.json), 나머지는 시군구 파일을 수백 개 받아야 해 지역을 되물음
+    if (/^s\d\d$/.test(code)) {
+      const nm = SIDO[+code.slice(1)], sd = LI.sido.find(x => x.n === nm);
+      return sd && (sd.g || []).length ? { codes: sd.g.map(g => g.c), area: nm, code } : { err: { ok: false, why: 'noregion', value: { code } } };
+    }
+    if (/^\d{5}$/.test(code)) {
+      const g = all.find(x => x.c === code);
+      if (g) return { codes: [code], area: g.n, code };
+      const kids = code[4] === '0' ? all.filter(x => x.c.slice(0, 4) === code.slice(0, 4)) : [];   // 구가 있는 시(화성시 41590 → 만세구·효행구·병점구·동탄구)
+      if (kids.length) return { codes: kids.map(x => x.c), area: kids[0].n.split(' ')[0], code };
+    }
+    return { err: { ok: false, why: 'noregion', value: { code } } };
+  }
+  /** 이 종류 자료가 있는 시군구(파일을 받아야 하는 곳) → { 코드: true } */
+  function haveX(kd, I) {
+    const h = {};
+    if (kd === 'apt') Object.keys(I.sgg || {}).forEach(c => { h[c] = true; });
+    else if (kd === 'off') Object.keys(I.sgg || {}).forEach(c => { if (I.sgg[c] && I.sgg[c].n > 0) h[c] = true; });   // 칸에 n(건물 수)이 없는 구는 오피스텔 파일이 없음(36달 안 매매·전월세 거래 없음)
+    else if (kd === 'villa') (I.sido || []).forEach(sd => (sd.g || []).forEach(g => { h[g.c] = true; }));
+    else Object.keys(I.sgg || {}).forEach(c => { h[c] = true; });
+    return h;
+  }
+  const XSRC = {
+    apt: { t: '국토교통부 아파트 매매 실거래가(공공데이터포털)' }, villa: { t: '국토교통부 연립·다세대 매매 실거래가(공공데이터포털)' }, off: { t: '국토교통부 오피스텔 매매 실거래가(공공데이터포털)' },
+    shop: { t: '국토교통부 상업업무용 부동산 매매 실거래가(공공데이터포털)' }, building: { t: '국토교통부 상업업무용 부동산 매매 실거래가(공공데이터포털)' }, factory: { t: '국토교통부 공장 및 창고 등 부동산 매매 실거래가(공공데이터포털)' }
+  };
+  const XNOTE = {
+    apt: ['직거래는 세지 않았고(중개 거래만), 분양권·입주권 전매는 아파트 매매에 넣지 않았어요'],
+    villa: ['연립·다세대(빌라) 매매이고 직거래도 포함한 신고 건수예요(단독·다가구는 따로 세요)'],
+    off: ['직거래도 포함한 오피스텔 매매 신고 건수예요'],
+    shop: ['구분 소유 상가·사무실(호실 단위) 매매이고, 직거래와 건물 일부 지분만 사고판 거래는 세지 않았어요'],
+    building: ['통건물(일반 건물 한 채) 매매이고, 직거래·지분 거래·대지면적이 없는 거래는 세지 않았어요'],
+    factory: ['공장·창고 등 매매(구분 소유와 통건물 합산)이고 직거래·지분 거래도 포함한 신고 건수예요']
+  };
+  /** 아파트·빌라·오피스텔·상가·건물·공장 거래량 — o {kind, code(시군구 5자리 | 'sNN' | 'kr'), region(이름만 온 경우), months} · 다른 종류와 같은 결과 모양 */
+  async function queryX(o) {
+    const kd = o.kind, K = KINDS[kd], n = Math.max(1, Math.min(12, o.months || 3));
+    const LI = await loadX('land/index');
+    if (!LI || !Array.isArray(LI.sido)) return { ok: false, why: 'nodata' };
+    const all = []; LI.sido.forEach(sd => (sd.g || []).forEach(g => all.push({ c: g.c, n: g.n, sd: sd.n })));
+    const R = regionX(o, kd, LI, all); if (R.err) return R.err;
+    const I = await loadX(kd === 'apt' ? 'index' : kd === 'villa' ? 'villa/index' : (kd === 'off' ? 'offi' : 'comm') + '/index');
+    if (!I) return { ok: false, why: 'nodata' };
+    const H = haveX(kd, I), have = R.codes.filter(c => H[c]), absent = R.codes.filter(c => !H[c]);
+    if (!have.length) return { ok: false, why: 'nodata' };
+    let sers;
+    if (kd === 'apt') {
+      const M = I.months || [], dto = String(I.dataTo || M[M.length - 1] || '');
+      sers = have.map(c => { const a = I.sgg[c] && I.sgg[c].c; return Array.isArray(a) && a.length === M.length && M[M.length - 1] === dto ? { to: dto, arr: a.slice(), v: I.updated } : null; });
+    } else {
+      const Fs = await Promise.all(have.map(c => loadX(kd === 'villa' ? `villa/h/${c}` : `${kd === 'off' ? 'offi' : 'comm'}/${c}`)));
+      sers = Fs.map(F => serX(kd, F, I));
+    }
+    const got = sers.filter(Boolean);
+    if (got.length < have.length) return have.length > 1 ? { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: got.length } } : { ok: false, why: 'nodata' };
+    const to = got.map(s => s.to).sort().pop(), same = got.filter(s => s.to === to);
+    if (same.length < got.length) return { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: same.length } };   // 끝 달이 다른 파일이 섞이면 더하지 않음
+    const arr = addTail(got.map(s => s.arr)), ok = ymAdd(to, -1), c = arr && cmpX(arr, to, ok, n);
+    if (!c) return { ok: false, why: 'nodata' };
+    const area = R.area || '전국', F1 = have.length === 1;
+    const monthly = [];
+    for (let k = Math.min(12, arr.length) - 1; k >= 0; k--) monthly.push([ymAdd(to, -k), arr[arr.length - 1 - k]]);
+    const say = c.yago == null ? '1년 전 같은 때 건수는 공개 자료에 다 들어 있지 않아 비교하지 않았어요' : dirKo(c);
+    const value = { kind: kd, kindKo: K.nm, area, code: R.code, dong: '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
+      say, monthly, med: null, recent: [], top: [], dongSum: null, nFiles: have.length, sgg: F1 ? have[0] : '' };
+    const names = absent.map(x => (all.find(a => a.c === x) || {}).n).filter(Boolean);
+    const basis = [`${area} ${K.nm} ${span(c.from, c.to)} 계약 ${n0(c.now)}건` + (c.yago == null ? '' : ` — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`)];
+    const ver = String(got[0].v || I.v || I.updated || '').replace(/-/g, '.').split('/')[0];
+    return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${ver})`,
+      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요'].concat(XNOTE[kd],
+        c.yago == null ? ['1년 전 같은 때와 견줄 수 있는 건수가 공개 자료에 다 들어 있지 않아, 이 지역은 최근 건수만 보여 드려요'] : [],
+        names.length ? [`${names.slice(0, 3).join('·')}${names.length > 3 ? ' 등' : ''}은(는) 이 종류 자료에 없어 합계에 넣지 못했어요`] : [],
+        [c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean)),
+      src: [{ t: XSRC[kd].t, url: 'https://rt.molit.go.kr/' }] };
+  }
   /** 거래량 조회 — o {kind, code(시군구 5자리 | 'sNN' | 'kr'), dong, months} · 돌려줌 { ok, value, basis, asOf, assume, src } (assistant-tools 결과 모양) */
   async function query(o) {
     o = o || {};
     if (o.kind === 'land') return queryLand(o);
+    if (KINDS[o.kind] && KINDS[o.kind].x) return queryX(o);
     const K = KINDS[o.kind]; if (!K) return { ok: false, why: 'args', need: ['kind'] };
     const n = Math.max(1, Math.min(12, o.months || 3));
     const code = o.code || 'kr';
@@ -294,7 +474,7 @@
       src: [SRC] };
   }
 
-  const API = { DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, jimokOf, JIMOK_KO, LANDW, query };
+  const API = { DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, newKindOf, loadX, setToday, jimokOf, JIMOK_KO, LANDW, query };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
