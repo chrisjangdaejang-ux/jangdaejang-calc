@@ -180,6 +180,28 @@
     }
     return false;
   }
+  function cityDistrictChoice(raw, sgg, sidos) {
+    const groups = new Map();
+    for (const g of sgg) {
+      const match = /^(.+시)\s+(\S+구)$/.exec(g.name || '');
+      if (!match || !g.code) continue;
+      const name = match[1], key = JSON.stringify([g.sido, name]);
+      if (!groups.has(key)) groups.set(key, { name, districts: [] });
+      const { districts } = groups.get(key);
+      if (!districts.some(d => d.code === g.code)) districts.push(g);
+    }
+    const matches = [...groups.values()].filter(({ name, districts }) => {
+      if (districts.length < 2) return false;
+      const alias = name.slice(0, -1);
+      return [name, alias].some(word => {
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const token = new RegExp(escaped + '(?:에서는|에서|으로|은|는|이|가|도|로|요)?(?![가-힣A-Za-z0-9])');
+        const match = token.exec(raw);
+        return match && wordAt(raw.slice(0, match.index + word.length), word, sidos);
+      });
+    });
+    return matches.length === 1 ? matches[0] : undefined;
+  }
   /** 문장 → {money:{role:만원}, moneys:[{v, role}], date, endMonth, houses, kids, newly, own, rel, deal, area, myscore, stage, region:{code,name}, sido}
       ctx.sgg: [{code, name, sido, short}] · ctx.today 'YYYY-MM-DD'(달만 쓴 날짜를 다가오는 달로) */
   function zoneIn(flat, ZS) {
@@ -297,6 +319,10 @@
         if (codes.length === 1 && !HR.amb.length) { const g = sgg.find(x => x.code === codes[0]); if (g) best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; } } catch (e) {}
     }
     if (best) out.region = { code: best.code, name: best.name, sido: best.sido, short: best.short };
+    else {
+      const choice = cityDistrictChoice(raw, sgg, (ctx && ctx.sido) || []);
+      if (choice) out.cityChoice = choice;
+    }
     const sd = ((ctx && ctx.sido) || []).find(s => flat.indexOf(s.short) >= 0 || flat.indexOf(String(s.name).replace(/\s/g, '')) >= 0);
     if (sd) out.sido = sd.name; else if (best) out.sido = best.sido;
     const incomes = ms0.flatMap((m, i) => {
@@ -528,6 +554,17 @@
   const BARE_MONEY_RX = /^[\d.,]+(억|천|천만|만|백만)?([\d.,]+(천|천만|만|백만)?)?(원|만원)?(정도|쯤)?(이요|이에요|예요|입니다|이야|요)?[.!]?$/;   // '7천'·'5천만 원 정도요' — 금액만 말한 답
   const RECAP_RX = /(다시(한번|한번만)?(알려|계산|보여|정리|말해|얘기|설명)|정리해(줘|주세요|줄래)|(그래서|결국|그럼)(얼마|필요한돈|내가필요한)|필요한돈(이|은)?(얼마|다시)|총(얼마|정리))/;
   const PRICE_K = ['price', 'cash', 'salep', 'acqp', 'value', 'amt', 'newprice', 'dep', 'pub', 'kb', 'wdep'];
+  function setCityChoice(st, sc, slots) {
+    if (sc.ext || sc.id === 'find_home' || !(sc.ask || []).includes('region')) return false;
+    if (slots.region) delete st.cityChoice;
+    if (!slots.cityChoice) return false;
+    st.cityChoice = slots.cityChoice;
+    delete st.a.region;
+    delete st.from.region;
+    st.skip = st.skip.filter(k => k !== 'region');
+    st.done = false;
+    return true;
+  }
   function chatStart(text, D, ctx, mem) {
     const r = classify(text, D, ctx);
     if (!r.top) return { id: '', a: {}, from: {}, r, skip: [], tries: 0 };
@@ -535,6 +572,7 @@
     const st = { id: sc.id, a: {}, from: {}, skip: [], tries: 0, alts: r.alts.map(x => x.id) };
     (sc.ask || []).forEach(k => { if (mem && mem.m && mem.m[k] != null) { st.a[k] = mem.m[k]; st.from[k] = mem.from[k]; } });
     const ap = apply(sc, r.slots, st.a); st.a = ap.a; Object.assign(st.from, ap.from);
+    setCityChoice(st, sc, r.slots);
     if (sc.id === 'find_home') st.nf = narrowInit(r.slots, D, '');
     else if (XB(sc)) st.nf = root.JDJ_GBUDGET.init(sc.id, r.slots, D);   // 보유 현금 + 대출로 살 수 있는 서울 아파트(assets/guide-budget.js)
     else if (sc.ext === 'redev' && root.JDJ_GREDEV) st.nf = root.JDJ_GREDEV.init(sc.id, r.slots, D);   // 재개발 예산·재건축 몸테크(assets/guide-redev.js)
@@ -553,6 +591,14 @@
     /* 결과를 크게 바꾸는 조건(must — 양도세: 주택 수·실제로 산 기간·살 때 조정대상지역)은 계산이 끝나도 먼저 되물어요(대표 실사용 12/4 18:20) */
     const mk = (sc.must || []).find(k => D.q[k] && !known(k) && st.skip.indexOf(k) < 0 && !(k === 'adj' && st.a.region) && !(k === 'rs' && (st.a.hh === '2' || st.a.hh === '3')));   // 다주택이면 실거주 기간은 비과세·거주 공제에 쓰이지 않아요
     if (mk) { const q = D.q[mk]; return { key: mk, q, must: 1, quick: (q.type === 'choice' ? q.opts.slice() : q.type === 'yesno3' ? [['y', '네'], ['n', '아니요']] : (q.quick || []).slice()).concat([['?', '잘 모르겠어요']]) }; }
+    if (st.cityChoice && !known('region') && D.q.region && !st.skip.includes('region')) {
+      const { name, districts } = st.cityChoice;
+      return {
+        key: 'region', awaitingDistrict: 1,
+        q: { ...D.q.region, t: `${name} 안에서 어느 구인가요? 구에 따라 규제나 시세가 달라요.` },
+        quick: districts.map(g => ['region:' + g.code, g.name.slice(name.length).trim()])
+      };
+    }
     if (Q && Q.exact) return null;
     const CYF = ['birth', 'married', 'homeown', 'deps', 'accd'];
     const cand = ((Q && Q.need) || []).concat(sc.ask || []).filter((k, i, arr) => arr.indexOf(k) === i && D.q[k] && !known(k) && st.skip.indexOf(k) < 0 && condOk(sc, st.a, k)
@@ -866,12 +912,36 @@
     const nx = st.asked ? (st.asked.nf ? { key: st.asked.key, nf: 1, ext: GXc ? 1 : 0, q: GXc ? GXc.Q[st.asked.key] : D.narrow.q[st.asked.key] } : { key: st.asked.key, q: D.q[st.asked.key] }) : null;
     /* 단추로 고른 값 */
     if (quickVal !== undefined && nx) {
+      if (nx.key === 'region' && st.cityChoice) {
+        const district = st.cityChoice.districts.find(g => quickVal === 'region:' + g.code);
+        if (!district) return { ok: false };
+        const { code, name, sido, short } = district;
+        st.a.region = { code, name, sido, short };
+        st.from.region = '대화';
+        delete st.cityChoice;
+        return { ok: true };
+      }
       if (quickVal === '?') { if (nx.q.type === 'yesno3') st.a[nx.key] = '?'; else if (nx.q.def != null) st.a[nx.key] = nx.q.def; else st.skip.push(nx.key); return { ok: true }; }
       if (nx.nf) { st.nf = nx.ext ? GXc.set(st.id, st.nf, nx.key, quickVal) : narrowSet(D, st.nf, nx.key, quickVal); return { ok: true }; }
       st.a[nx.key] = nx.q.type === 'money' || nx.q.type === 'num' ? +quickVal : quickVal; st.from[nx.key] = ''; return { ok: true };
     }
     /* 새 고민으로 바뀌었는지: 지금 질문에 대한 답으로 못 읽고, 다른 고민이 뚜렷하면 */
-    const sl = extract(t, ctx);
+    let sl = extract(t, ctx);
+    /* 시 안의 구를 묻는 중: '남구'·'덕양구요'처럼 구 이름만 답하면 그 시의 구로 받음. 다른 시·도에도 있는 구 이름(남구·중구)을
+       시·도 없이 답했는데 그 시의 구가 아니면 다른 지역으로 바꾸지 않고 다시 물음(Claude 교차 검증: 포항 '남구'가 광주 남구로 들어가던 것) */
+    if (nx && nx.key === 'region' && st.cityChoice && !sl.cityChoice) {
+      const cc = st.cityChoice, bare = flat.replace(/[.!?~]+$/, '');
+      const district = cc.districts.find(g => {
+        const label = g.name.slice(cc.name.length).trim();
+        return [label, label.length > 2 ? label.slice(0, -1) : ''].filter(Boolean).some(name =>
+          [name, name + '요', name + '이요', name + '입니다', name + '이에요', name + '예요'].includes(bare));
+      });
+      if (district) sl = { ...sl, region: district, sido: district.sido };
+      else if (sl.region && !cc.districts.some(g => g.code === sl.region.code) &&
+        (((ctx && ctx.sgg) || []).filter(g => g.name === sl.region.name).length > 1)) {
+        sl = { ...sl }; delete sl.region; delete sl.sido;
+      }
+    }
     let got = false;
     if (nx && SKIP_RX.test(flat)) {
       if (nx.nf) st.nf._skip = (st.nf._skip || []).concat([nx.key]);
@@ -894,6 +964,10 @@
       if (/(대출)/.test(flat)) { st.nf.loan = YES_RX.test(flat) || /(받아야|필요|받을)/.test(flat) ? 'y' : 'n'; got = true; }
       if (got) return { ok: true };
     } else if (sc) {
+      if (sl.cityChoice) {
+        const next = classify(t, D, ctx).top;
+        if (next && next.score >= 5 && next.id !== sc.id) return { ok: false, switched: next.id };
+      }
       const sig = o => JSON.stringify(Object.keys(o).filter(k => k[0] !== '_').sort().map(k => [k, o[k]]));
       /* 금액을 묻는 중에 '7천'·'5천만 원 정도'처럼 금액만 답하면 그 칸의 답 — 다른 칸(현금 등)에 넣지 않아요
          (engine #174 확인 중 발견: 연 소득 질문에 '7천' → 현금 8억까지 7천만 원으로 덮어쓰던 것) */
@@ -925,6 +999,7 @@
       const SIDE = ['cash', 'dbal', 'debt', 'keep', 'income', 'jloan'], sm = sl.moneys || [];
       if (nx && sm.length && sm.every(x => SIDE.indexOf(x.role) >= 0) && !/(얼마|까지|될까|할까|어때|어떨|알려|궁금|가능|\?|계산|비교|추천)/.test(flat))
         sm.forEach(x => { if (st.a[x.role] == null && st.a['side_' + x.role] == null) st.a['side_' + x.role] = x.v; });
+      if (setCityChoice(st, sc, sl)) return { ok: true, cityChoice: true };
       if (sig(st.a) !== before) return { ok: true };
     }
     /* '필요한 돈을 다시 알려줘'·'다시 계산해 줘' = 지금 고민을 받은 조건으로 다시 보여 달라는 말(engine #174·#242 — 새 질문으로 보고 '잠시 두고' 공통 안내로 돌아가던 것) */
@@ -2676,7 +2751,7 @@
     let r; try { r = chatAnswer(c, text, D, ctx); } catch (e) { r = { ok: false }; }
     const s0 = st.a || {}, chg = k => c.a[k] != null && c.a[k] !== s0[k];
     /* 예산 고민 정정('현금 3억 중 5천은 남겨 둘 거야'·'기존 신용대출 5천 있어'·'8억짜리 집이면?') = 지금 상담에 맞는 답(engine #174 B8·B9) */
-    let fit = !!(r && r.ok && (r.recap || chg('tprice') || chg('keep') || chg('dbal') || (chg('jloan') && !/한도/.test(String(text || ''))) || Object.keys(c.a).some(k => k.indexOf('side_') === 0 && chg(k)) || (['income', 'debt'].some(chg) && !/(얼마|까지|될까|할까|어때|어떨|알려|궁금|가능|\?|계산|비교|추천)/.test(String(text || '').replace(/\s/g, ''))) || (chg('cash') && /(현금|가진|모은|예산|자금)/.test(String(text || '')))));   // '8억짜리 집이면?' = 예산 고민에 살 집 값을 더한 답
+    let fit = !!(r && r.ok && (r.recap || (key === 'region' && r.cityChoice) || chg('tprice') || chg('keep') || chg('dbal') || (chg('jloan') && !/한도/.test(String(text || ''))) || Object.keys(c.a).some(k => k.indexOf('side_') === 0 && chg(k)) || (['income', 'debt'].some(chg) && !/(얼마|까지|될까|할까|어때|어떨|알려|궁금|가능|\?|계산|비교|추천)/.test(String(text || '').replace(/\s/g, ''))) || (chg('cash') && /(현금|가진|모은|예산|자금)/.test(String(text || '')))));   // '8억짜리 집이면?' = 예산 고민에 살 집 값을 더한 답
     if (!fit && r && r.ok && key) {
       if (c.asked.nf) fit = true;
       else {
@@ -2696,7 +2771,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
