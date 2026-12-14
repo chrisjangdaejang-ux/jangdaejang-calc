@@ -184,11 +184,15 @@
       else { const kids = all.filter(x => x.c.slice(0, 4) === code.slice(0, 4) && code[4] === '0'); codes = kids.map(x => x.c); area = kids.length ? kids[0].n.split(' ')[0] : ''; }   // 구가 있는 시(수원시 41110 → 장안구·권선구…)
     }
     if (!codes.length) return { ok: false, why: 'noregion', value: { code } };
-    const Fs = (await Promise.all(codes.map(c => load('land', c)))).filter(Boolean);
+    const got = await Promise.all(codes.map(c => load('land', c))), Fs = got.filter(Boolean);
     if (!Fs.length) return { ok: false, why: 'nodata' };
+    const to = I.to || Fs[0].to, ok = ymAdd(to, -1);
+    /* 여러 시군구를 더할 때 한 곳이라도 못 받았거나 자료 끝 달이 다르면 합계·증감률을 내지 않음
+       (engine #239 ChatGPT 재현: 서울 25곳 중 2곳만 받아도 '서울특별시 497건'으로 답하던 것) */
+    const miss = codes.filter((c, i) => !got[i] || String(got[i].to || to) !== String(to));
+    if (miss.length) return { ok: false, why: 'partial', value: { area, need: codes.length, got: codes.length - miss.length, miss: miss.slice(0, 5) } };
     const F1 = Fs.length === 1 ? Fs[0] : null;
-    if (F1 && F1.n) area = F1.n;
-    const to = I.to || Fs[0].to, ok = ymAdd(to, -1);   // 가장 최근 달은 신고(계약 뒤 30일 안)가 아직 들어오는 중 — 다른 종류와 같은 기준
+    if (F1 && F1.n) area = F1.n;   // 가장 최근 달은 신고(계약 뒤 30일 안)가 아직 들어오는 중 — 다른 종류와 같은 기준
     const arr = addTail(Fs.map(F => F.s && F.s.n)), c = cmp(arr, to, ok, n);
     if (!c) return { ok: false, why: 'nodata' };
     const hs = cmp(addTail(Fs.map(F => F.s && F.s.h)), to, ok, n);
@@ -200,6 +204,8 @@
       const e = dong && F1.e[dong], dc = e && cmp(e.n, to, ok, n);
       if (dc) dsum = { dong, now: dc.now, yago: dc.yago, pct: dc.pct, from: dc.from, to: dc.to, months: n };
     }
+    /* 말한 읍·면·동을 자료에서 못 찾으면 시군구 전체 숫자라는 걸 밝힘(조용히 바꿔 답하지 않음 — engine #239) */
+    const dongMiss = o.dong && !dsum ? String(o.dong) : '';
     /* 지목(땅 종류)별 연도 건수 — 월별은 없어 연도 합계만(올해는 자료 마지막 달까지) */
     const jm = o.jimok || '', jks = jm === 'farm' ? ['전', '답', '과수원'] : jm ? [jm] : [];
     let years = null;
@@ -220,7 +226,7 @@
     const value = { kind: 'land', kindKo: KO, area, code: /^L:/.test(code) ? '' : code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
       say: dirKo(c), monthly, med: null, recent: [], top: [], dongSum: dsum,
       share: hs ? { now: hs.now, yago: hs.yago } : null, rural: ru ? { now: ru.now, yago: ru.yago, pct: ru.pct, say: dirKo(ru) } : null,
-      jimok: jm, jimokKo: JIMOK_KO[jm] || jm, years, prices, nFiles: Fs.length, sgg: F1 ? String(F1.c || codes[0]) : '' };
+      jimok: jm, jimokKo: JIMOK_KO[jm] || jm, years, prices, nFiles: Fs.length, sgg: F1 ? String(F1.c || codes[0]) : '', dongMiss };
     const basis = [`${area} ${KO} ${span(c.from, c.to)} 계약 ${n0(c.now)}건 — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`];
     if (hs) basis.push(`그중 지분 거래(땅 일부만 사고판 것) ${n0(hs.now)}건(1년 전 ${n0(hs.yago)}건)`);
     if (ru && jm && jm !== '대') basis.push(`임야·논밭 등(임야·밭·논·과수원·목장용지·잡종지) ${span(ru.from, ru.to)} ${n0(ru.now)}건 — 1년 전 ${n0(ru.yago)}건`);
@@ -228,7 +234,7 @@
     if (years) basis.push(`${JIMOK_KO[jm] || jm} 연도별 거래: ${years.map(x => `${x.y}년${x.part ? `(${x.part}월까지)` : ''} ${n0(x.n)}건`).join(' · ')}`);
     prices.forEach(p => basis.push(`${p.jimok} ㎡당 가운데 거래가 ${n0(p.med)}원(평당 약 ${won(Math.round(p.med * 3.305785 / 10000))}, 최근 3년 일반 거래 ${n0(p.n)}건)`));
     return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String(I.v || Fs[0].v || '').replace(/-/g, '.')})`,
-      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
+      assume: [dongMiss ? `'${dongMiss}'은(는) 토지 자료에서 찾지 못해 ${area} 전체 숫자예요` : '', `가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
       src: [{ t: '국토교통부 토지 매매 실거래가(공공데이터포털)', url: 'https://rt.molit.go.kr/' }] };
   }
   /** 거래량 조회 — o {kind, code(시군구 5자리 | 'sNN' | 'kr'), dong, months} · 돌려줌 { ok, value, basis, asOf, assume, src } (assistant-tools 결과 모양) */
