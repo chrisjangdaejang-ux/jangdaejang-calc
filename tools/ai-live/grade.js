@@ -86,24 +86,67 @@ function serverReport(sum, set) {
   return { v: 1, set: String(set || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 30), sum: { n: sum.n, live: sum.live, ok: sum.ok, rate: sum.rate, fixed: sum.fixed, droppedQ: 0, numCaught: sum.numCaught, p50: sum.p50, p95: sum.p95, in3s: 0, won: sum.won, sol: 0, stop: /^[a-zA-Z]{0,12}$/.test(sum.stop) ? sum.stop : '' }, tools: sum.tools, why };
 }
 /** 사람이 읽는 요약(한국어 markdown) — 실패 항목은 질문·답 앞부분까지 */
+// 자동 검사와 실제 상담 승인을 분리한다. 누락된 대화도 계획 수에 남긴다.
+function dialogEvidence(rows, plans) {
+  const groups = new Map();
+  for (const r of rows) {
+    if (!groups.has(r.sid)) groups.set(r.sid, []);
+    groups.get(r.sid).push(r);
+  }
+  const details = plans.map(({sid, n}) => {
+    const a = groups.get(sid) || [], reasons = [];
+    if (!n || a.length !== n || a.some((r,i) => r.i !== i)) reasons.push('중단·순서 누락');
+    if (a.length < 20) reasons.push('20턴 미만');
+    if (a.some(r => !r.ok || !r.live || !String(r.q || '').trim() || !String(r.text || '').trim())) reasons.push('질문·답변 오류');
+    if (a.some(r => !r.judge)) reasons.push('의미 채점 누락');
+    if (a.some(r => r.judge && (r.judge.why || r.judge.w || r.judge.m || r.judge.p || r.judge.d ||
+      ['i','c','n','e'].some(k => r.judge[k] !== 2)))) reasons.push('채점 의견·부분 답변 재검토');
+    // 첫 주제에서 두 차례 이상 이어 묻고 다른 질문 뒤에도 맥락을 점검한다.
+    let follow = 0, switched = false, after = false;
+    for (const r of a.slice(1)) {
+      if (r.act === 'switch') {
+        switched = switched || follow >= 2;
+        follow = 0;
+      } else if (['ask','clarify','change'].includes(r.act)) {
+        follow++;
+        if (switched) after = true;
+      }
+    }
+    if (!switched || !after) reasons.push('후속 질문·주제 전환·전환 후 질문 미확인');
+    return { sid, planned:n, seen:a.length, reasons };
+  });
+  return { planned: plans.length, candidates: details.filter(d => !d.reasons.length).length,
+    unjudged: rows.filter(r => !r.judge).length, details };
+}
+function dialogNote(d) {
+  return d ? `- 연속 상담 계획 ${d.planned}건 중 독립 검토 후보 ${d.candidates}건 · 의미 채점 누락 ${d.unjudged}턴. 실제 화면과 원자료 교차 검증 전에는 상담 통과 보류.` : '- 실제 상담 통과 여부는 미확인입니다.';
+}
+function applyJudge(fails, jd) {
+  if (!jd || jd.ok == null) fails.push('채점: 의미 채점 누락');
+  else if (!jd.ok) for (const f of jd.fails && jd.fails.length ? jd.fails : ['채점: 답변 검토 필요']) {
+    if (!fails.includes(f)) fails.push(f);
+  }
+}
+
 function markdown(sum, rows, meta) {
   meta = meta || {};
   const L = [`# 실제 AI 시험 결과 — ${meta.at || ''}`, '',
     `- 실행: ${meta.run || '-'} · 시험한 코드: ${meta.ref || 'main'} · 질문 세트: ${meta.set || '-'} · 서버 ${meta.server || '?'}`,
-    `- **발화 ${sum.n}개 · 정상 답 ${sum.ok}개(${sum.rate}%)** · 실제 AI 답 ${sum.live}개(${sum.liveRate}%) · 숫자 검증 재시도 ${sum.fixed} · 걸린 시간 p50 ${(sum.p50 / 1000).toFixed(1)}초·p95 ${(sum.p95 / 1000).toFixed(1)}초${sum.first50 != null ? ` · 실시간 첫 AI 글자 p50 ${(sum.first50 / 1000).toFixed(1)}초·p95 ${(sum.first95 / 1000).toFixed(1)}초` : ''}${sum.via ? ` · 서버 ${Object.keys(sum.via).map(k => k + ' ' + sum.via[k]).join(', ')}` : ''}${sum.viaRounds && Object.keys(sum.viaRounds).length ? ` · 왕복별 ${Object.keys(sum.viaRounds).map(k => k + ' ' + sum.viaRounds[k]).join(', ')}` : ''}${sum.wkWhy && Object.keys(sum.wkWhy).length ? ` · 새 서버→구글 이유 ${JSON.stringify(sum.wkWhy)}` : ''}`,
+    dialogNote(meta.dialog),
+    `- **발화 ${sum.n}개 · 발화 자동 검사 무오류 ${sum.ok}개(${sum.rate}%)** · 실제 AI 답 ${sum.live}개(${sum.liveRate}%) · 숫자 검증 재시도 ${sum.fixed} · 걸린 시간 p50 ${(sum.p50 / 1000).toFixed(1)}초·p95 ${(sum.p95 / 1000).toFixed(1)}초${sum.first50 != null ? ` · 실시간 첫 AI 글자 p50 ${(sum.first50 / 1000).toFixed(1)}초·p95 ${(sum.first95 / 1000).toFixed(1)}초` : ''}${sum.via ? ` · 서버 ${Object.keys(sum.via).map(k => k + ' ' + sum.via[k]).join(', ')}` : ''}${sum.viaRounds && Object.keys(sum.viaRounds).length ? ` · 왕복별 ${Object.keys(sum.viaRounds).map(k => k + ' ' + sum.viaRounds[k]).join(', ')}` : ''}${sum.wkWhy && Object.keys(sum.wkWhy).length ? ` · 새 서버→구글 이유 ${JSON.stringify(sum.wkWhy)}` : ''}`,
     `- 이번 실행 비용(화면 어림) 약 ${sum.won.toLocaleString()}원${meta.usage ? ` · 서버 집계 시험 사용액 오늘 약 ${Number(meta.usage.today || 0).toLocaleString()}원 · 대표·시험 예산 남은 금액 약 ${Number(meta.usage.left || 0).toLocaleString()}원(${meta.usage.pct || 0}% 씀)` : ''}${sum.stop ? ` · **멈춘 이유: ${sum.stop}**` : ''}`,
     ...(sum.srvP50 ? [`- 속도 나눠 보기: 발화당 서버 왕복 평균 ${sum.roundsAvg}번 · 서버 왕복 1번 중간값 ${(sum.srvP50 / 1000).toFixed(1)}초 · 미리 계산으로 붙인 발화 ${sum.preN}개 · 5초 안 ${sum.in5s}%`] : []),
     ...(meta.speed && meta.speed.n ? [`- 화면 속도(v20 먼저 보여 주기): 첫 내용 표시 p50 ${(meta.speed.firstP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.firstP90 / 1000).toFixed(1)}초 · 완료 p50 ${(meta.speed.doneP50 / 1000).toFixed(1)}초·p90 ${(meta.speed.doneP90 / 1000).toFixed(1)}초 · 숫자 카드 먼저 ${meta.speed.preCardN}/${meta.speed.n} · 1초 안 첫 내용 ${meta.speed.in1s}% · 12초 넘은 답(화면은 카드·규칙 답으로 마무리) ${meta.speed.over12}`] : []),
     ...(meta.warm ? [`- 서버 깨우기 효과(AI 안 부름): 차가운 요청 중간값 ${meta.warm.coldMed}ms · ping 뒤 ${meta.warm.warmMed}ms · 차이 ${meta.warm.gain}ms (ping 자체 ${meta.warm.pingMed}ms)`] : []),
-    ...(meta.sim ? [`- **사용자 역할 AI 시험**: 대화 ${meta.sim.convs}개 · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8(의도 ${meta.sim.intent} · 문맥 ${meta.sim.context} · 자연스러움 ${meta.sim.natural} · 전문성 ${meta.sim.expert}, 각 2점) · 틀린 사실 ${meta.sim.wrong} · 말하지 않은 조건 기억 주장 ${meta.sim.fakemem || 0} · 권유 ${meta.sim.push} · 모든 턴 정상인 대화 ${meta.sim.convAllOk} · 80% 이상 정상 ${meta.sim.convRate80} · 사용자·채점 AI 비용 약 ${meta.sim.won}원`] : []),
+    ...(meta.sim ? [`- **사용자 역할 AI 시험**: 대화 ${meta.sim.convs}개 · 턴 ${meta.sim.turns} · 채점 평균 ${meta.sim.avg}/8(의도 ${meta.sim.intent} · 문맥 ${meta.sim.context} · 자연스러움 ${meta.sim.natural} · 전문성 ${meta.sim.expert}, 각 2점) · 틀린 사실 ${meta.sim.wrong} · 말하지 않은 조건 기억 주장 ${meta.sim.fakemem || 0} · 권유 ${meta.sim.push} · 독립 검토 후보 ${meta.sim.convAllOk} · 기록 발화 자동 검사 80% 이상 ${meta.sim.convRate80} · 사용자·채점 AI 비용 약 ${meta.sim.won}원`] : []),
     '- 규칙 기반 시험(비용 0원)과 따로 셈 — 이 표는 실제 외부 AI 답만', '', '## 실패 갈래', ''];
   const ks = Object.keys(sum.cats).sort((a, b) => sum.cats[b] - sum.cats[a]);
   L.push(ks.length ? ks.map(k => `- ${CAT_KO[k]}: ${sum.cats[k]}건`).join('\n') : '- 없음');
-  L.push('', '## 분야별', '', '| 분야 | 발화 | 정상 |', '|---|---|---|');
+  L.push('', '## 분야별', '', '| 분야 | 발화 | 자동 검사 무오류 |', '|---|---|---|');
   Object.keys(sum.dom).sort().forEach(d => L.push(`| ${d} | ${sum.dom[d].n} | ${sum.dom[d].ok} |`));
   if (meta.sim && meta.sim.combo) {   // 부동산 종류 × 주제 조합별(대표 12/10 22:27)
     const ks2 = Object.keys(meta.sim.combo).sort();
-    L.push('', `## 종류 × 주제 조합별(${ks2.length}/${meta.sim.comboAll}개 조합)`, '', '| 조합 | 대화 | 턴 | 정상 | 채점 평균 |', '|---|---|---|---|---|');
+    L.push('', `## 종류 × 주제 조합별(${ks2.length}/${meta.sim.comboAll}개 조합)`, '', '| 조합 | 대화 | 턴 | 자동 검사 무오류 | 채점 평균 |', '|---|---|---|---|---|');
     ks2.forEach(k => { const c = meta.sim.combo[k]; L.push(`| ${k} | ${c.convs} | ${c.n} | ${c.ok}(${Math.round(c.ok / c.n * 100)}%) | ${c.avg} |`); });
   }
   const bad = rows.filter(r => !r.ok);
@@ -111,4 +154,4 @@ function markdown(sum, rows, meta) {
   bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}${r.judge && r.judge.why ? `\n  - 채점 AI: ${r.judge.s}/8 ${r.judge.why}` : ''}`));
   return L.join('\n') + '\n';
 }
-module.exports = { grade, summary, serverReport, markdown, numUnsupported, reasked, catOf, CAT_KO };
+module.exports = { dialogEvidence, dialogNote, applyJudge, grade, summary, serverReport, markdown, numUnsupported, reasked, catOf, CAT_KO };

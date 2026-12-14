@@ -411,7 +411,7 @@ check('길잡이 다른 화면은 그대로(옵션 없으면 기록 키 jdj_guid
   const c4 = run(Q0, [['2']]);
   check('세금 되묻기: 2주택이면 실거주는 묻지 않고(비과세·거주공제 없음) 다주택으로 계산', c4.asked.join() === 'hh!' && /2주택/.test(c4.last.note), c4.asked);
   check('세금 되묻기: 답한 말로도(\'산 날부터 쭉 살았어요\'·\'안 살았어요\')', (() => { const c = run(Q0, [['1'], '산 날부터 쭉 살았어요']); return c.st.a.rs === 'acq' && c.shown.length === 1; })());
-  check('세금 되묻기: 화면은 되묻는 동안 카드를 숨기고 이유를 먼저 말함', /if \(card && !\(nx && nx\.must\)\)/.test(gjs) && /세금은 집이 몇 채인지, 실제로 산 기간이 얼마인지에 따라 몇억 원씩 달라져요/.test(gjs));
+  check('세금 되묻기: 화면은 되묻는 동안 카드를 숨기고 이유를 먼저 말함', /if \(card && !\(nx && \(?nx\.must(?: \|\| nx\.awaitingDistrict\))?\)\)/.test(gjs) && /세금은 집이 몇 채인지, 실제로 산 기간이 얼마인지에 따라 몇억 원씩 달라져요/.test(gjs));
   /* tax-engine 비과세·장기보유특별공제(보유·거주 구분)를 공개 사례(국세청 「2026 주택과 세금」 — tax/tax-verified.js 의 cgt 쪽수)와 대조 */
   const TV = require('../tax/tax-verified.js'), EOK = 1e8;
   const cg = p => TX.calcCGT(Object.assign({ expenses: 0, residMonths: 0, houses: 1, acqAdj: false, saleAdj: false }, p));
