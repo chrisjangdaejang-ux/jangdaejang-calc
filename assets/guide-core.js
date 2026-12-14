@@ -633,8 +633,13 @@
     };
     const paidOffReply = pairState && pairState.spouseCombinePending &&
       /^(?:이미\s*)?다\s*갚았(?:어요|습니다|어)[.!]?$/.test(t.trim());
-    if (spouseBalance && t.length <= 60 &&
-        (paidOffReply || /^(?:배우자|아내|남편|부인|와이프|신랑)(?:의|는|은)?\s*(?:기존\s*)?(?:대출|빚)(?:은|는|이|을|도)?\s*(?:없|(?:이미\s*)?다\s*갚|(?:전액\s*)?상환했)/.test(t.trim()))) {
+    const payoffStatement = /^(?:배우자|아내|남편|부인|와이프|신랑)(?:의|는|은)?\s*(?:기존\s*)?(?:대출|빚)(?:은|는|이|을|도)?\s*((?:없|(?:이미\s*)?다\s*갚|(?:전액\s*)?상환(?:했|할|하|예정)).*)$/.exec(t.trim());
+    const payoffConfirmed = payoffStatement &&
+      /^(?:없(?:어요|습니다|어|음|다|네요)|(?:이미\s*)?다\s*갚았(?:어요|습니다|어|음|다)|(?:전액\s*)?상환했(?:어요|습니다|어|음|다))[.!]?$/.test(payoffStatement[1]);
+    if (spouseBalance && t.length <= 60 && payoffStatement && !payoffConfirmed && pairState.spouseCombinePending) {
+      return { ask: { t: '현재 배우자 대출이 남아 있다면 1년 원리금을 알려 주세요. 이미 전부 상환했다면 다 갚았다고 말씀해 주세요.', why: '' }, st: null };
+    }
+    if (spouseBalance && t.length <= 60 && (paidOffReply || payoffConfirmed)) {
       const a = Object.assign({}, pairState, { spouseDbal: 0, spouseAnnual: 0 });
       if (a.spouseCombinePending) return finishIncome(a, true);
       return { st: { id: 'rent_to_buy', a, from: {}, skip: ['region', 'lrate'].filter(k => a[k] == null), tries: 0 },
