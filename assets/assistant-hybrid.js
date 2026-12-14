@@ -457,8 +457,16 @@
   function groundArgs(name, args, texts, prior, ctx) {
     const y0 = +String((ctx && ctx.today) || '').slice(0, 4) || 0;
     const T = TL(), spec = (T.TOOLS[name] || {}).args || {}, out = {}, miss = [];
+    // AI가 거래량 도구를 고른 뒤에만 이번 질문의 기간을 확인한다.
+    // '반년'처럼 숫자가 없는 말도 근거이며, 다른 턴의 숫자로 덮어쓰지 않는다.
+    if (name === 'trade_volume') {
+      const A = root.JDJ_AVOL || (typeof require === 'function' ? require('./asst-volume.js') : null);
+      const months = A && A.explicitMonths && A.explicitMonths(texts[0]);
+      if (months) out.months = months;
+    }
     const priorNums = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).match(/\d+/g) || []).forEach(d => priorNums.add(+d)));
     for (const [k, v] of Object.entries(args || {})) {
+      if (k === 'months' && out.months) continue;
       const sp = spec[k]; if (!sp || v == null) continue;
       /* 기본값과 같은 0(offset 0 = 1위부터)은 지어낸 값이 아님 — 빼고 실행(12/12 실제 화면 시험 48951466818: '부산에서 제일 비싼 오피스텔'·'서울에서 젤 비싼 건물'이 offset 0 때문에 ask_user 로 끝나던 것) */
       if (k === 'offset' && +v === 0) continue;
