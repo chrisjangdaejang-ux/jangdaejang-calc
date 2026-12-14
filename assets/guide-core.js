@@ -318,8 +318,20 @@
       try { const HR = root.JDJ_HQ.region(raw, root.JDJ_HQ.DICT), codes = [...new Set(HR.dongs.map(d => d.code).concat(HR.gus.map(g => g.code)))];
         if (codes.length === 1 && !HR.amb.length) { const g = sgg.find(x => x.code === codes[0]); if (g) best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; } } catch (e) {}
     }
+    /* 시·도 없이 여러 시·도에 같은 이름이 있는 구만 말하면(남구·중구·강서구·동구…) 한 곳으로 정하지 않고 어느 곳인지 고르게 함
+       (Claude 12/14 운영 지역 사전 점검: '남구 아파트 사도 돼?'가 광주 남구로 정해져 규제·시세가 다른 곳으로 계산되던 것) */
+    if (best && best.sc != null) {
+      const last = String(best.name).split(' ').pop(), city = String(best.name).indexOf(' ') > 0 ? String(best.name).split(' ')[0].replace(/시$/, '') : '';
+      const said = (best.short && flat.indexOf(best.short) >= 0) || (best.sido && flat.indexOf(String(best.sido).replace(/\s/g, '')) >= 0) || (city && flat.indexOf(city) >= 0);
+      const same = said ? [] : sgg.filter(g => String(g.name || '').split(' ').pop() === last).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+      if (same.length > 1 && /구$/.test(last)) {
+        out.cityChoice = { name: last, amb: 1, districts: same.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })),
+          lab: same.map(g => String(g.name).indexOf(' ') > 0 ? String(g.name) : `${g.short || g.sido} ${g.name}`) };
+        best = null;
+      }
+    }
     if (best) out.region = { code: best.code, name: best.name, sido: best.sido, short: best.short };
-    else {
+    else if (!out.cityChoice) {
       const choice = cityDistrictChoice(raw, sgg, (ctx && ctx.sido) || []);
       if (choice) out.cityChoice = choice;
     }
@@ -592,11 +604,11 @@
     const mk = (sc.must || []).find(k => D.q[k] && !known(k) && st.skip.indexOf(k) < 0 && !(k === 'adj' && st.a.region) && !(k === 'rs' && (st.a.hh === '2' || st.a.hh === '3')));   // 다주택이면 실거주 기간은 비과세·거주 공제에 쓰이지 않아요
     if (mk) { const q = D.q[mk]; return { key: mk, q, must: 1, quick: (q.type === 'choice' ? q.opts.slice() : q.type === 'yesno3' ? [['y', '네'], ['n', '아니요']] : (q.quick || []).slice()).concat([['?', '잘 모르겠어요']]) }; }
     if (st.cityChoice && !known('region') && D.q.region && !st.skip.includes('region')) {
-      const { name, districts } = st.cityChoice;
+      const { name, districts, amb, lab } = st.cityChoice;
       return {
         key: 'region', awaitingDistrict: 1,
-        q: { ...D.q.region, t: `${name} 안에서 어느 구인가요? 구에 따라 규제나 시세가 달라요.` },
-        quick: districts.map(g => ['region:' + g.code, g.name.slice(name.length).trim()])
+        q: { ...D.q.region, t: amb ? `어느 지역의 ${name}인가요? 같은 이름의 구가 여러 곳에 있어서, 지역에 따라 규제나 시세가 달라요.` : `${name} 안에서 어느 구인가요? 구에 따라 규제나 시세가 달라요.` },
+        quick: districts.map((g, i) => ['region:' + g.code, amb ? lab[i] : g.name.slice(name.length).trim()])
       };
     }
     if (Q && Q.exact) return null;
@@ -934,14 +946,19 @@
     let sl = extract(t, ctx);
     /* 시 안의 구를 묻는 중: '남구'·'덕양구요'처럼 구 이름만 답하면 그 시의 구로 받음. 다른 시·도에도 있는 구 이름(남구·중구)을
        시·도 없이 답했는데 그 시의 구가 아니면 다른 지역으로 바꾸지 않고 다시 물음(Claude 교차 검증: 포항 '남구'가 광주 남구로 들어가던 것) */
-    if (nx && nx.key === 'region' && st.cityChoice && !sl.cityChoice) {
+    if (nx && nx.key === 'region' && st.cityChoice && (!sl.cityChoice || sl.cityChoice.amb || st.cityChoice.amb)) {
       const cc = st.cityChoice, bare = flat.replace(/[.!?~]+$/, '');
-      const district = cc.districts.find(g => {
+      /* 같은 이름 구 고르기: '부산'·'포항시'·'부산 남구요'처럼 시·도나 시 이름으로 답하면 그곳의 구 */
+      const pick = cc.amb ? cc.districts.filter((g, i) => {
+        const keys = [g.short, String(g.sido || '').replace(/\s/g, ''), String(g.name).indexOf(' ') > 0 ? String(g.name).split(' ')[0] : '', String(g.name).indexOf(' ') > 0 ? String(g.name).split(' ')[0].replace(/시$/, '') : ''].filter(k => k && k.length >= 2);
+        return keys.some(k => bare.indexOf(k) === 0);
+      }) : [];
+      const district = pick.length === 1 ? pick[0] : cc.amb ? null : cc.districts.find(g => {
         const label = g.name.slice(cc.name.length).trim();
         return [label, label.length > 2 ? label.slice(0, -1) : ''].filter(Boolean).some(name =>
           [name, name + '요', name + '이요', name + '입니다', name + '이에요', name + '예요'].includes(bare));
       });
-      if (district) sl = { ...sl, region: district, sido: district.sido };
+      if (district) { sl = { ...sl, region: district, sido: district.sido }; delete sl.cityChoice; }
       else if (sl.region && !cc.districts.some(g => g.code === sl.region.code) &&
         (((ctx && ctx.sgg) || []).filter(g => g.name === sl.region.name).length > 1)) {
         sl = { ...sl }; delete sl.region; delete sl.sido;
