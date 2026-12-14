@@ -18,4 +18,16 @@ t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 
   t(c, false); assert.ok(!/횟수|1797204846569번/.test(c.why) && /08:34 KST/.test(c.why) && c.peekAt === P, c.why); n++;
   const z = plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', at: T - 40 * M }]), d, T, 600, T - 50 * M);
   t(z, false); assert.ok(/가져간 기록 없음/.test(z.why), z.why); n++; }
+for (const peek of [0, T - M]) for (const shown of [0, T]) {
+  const state = st([{ mid: om.id, msha: 'b', status: 'accepted', at: T - 5*M, peek, shown, shownSha: 'b' }]);
+  state.log = [{mid: om.id, result: 'shown:pv', at: T}];
+  const c = plan(om, state, d, T, 600, T - 10*M);
+  t(c, true);
+  assert.strictEqual(c.peekAt, peek);
+  assert.strictEqual(c.why.includes('미리 보기'), !!shown);
+  assert.strictEqual(c.why.includes('조회 기록 없음'), !peek);
+  assert.ok(c.why.includes('휴대폰 알림 표시 여부는 별도 확인'));
+  state.log[0].mid = 'other';
+  assert.ok(!plan(om, state, d, T, 600, T - 10*M).why.includes('미리 보기'));
+}
 console.log('owner-shown-check ' + n + '/' + n);
