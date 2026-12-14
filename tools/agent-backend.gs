@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v138 변경 요약 한 줄(engine #313 — 12/14 01:13 새 질문 상담형 시험이 GitHub 예약 누락으로 아예 안 돎): aiTestWatch(30분 감시 briefWatch 안) — 02:40~03:20 KST 에 오늘 01:00 뒤 시작한 '실제 AI 시험' 실행이 없으면 같은 입력(sim 40·start day·6,000원 상한·새 서버)으로 한 번 대신 실행(GH_WATCH_TOKEN 재사용, 실패 시 한 번 더·운영 메일). 목록을 못 읽으면 실행 안 함. 새 비용 없음(대표 승인된 01:13 시험과 같음, 늦게 온 예약과 겹쳐도 서버 하루 시험 예산이 막음). 되돌리기: v137.
  * v137 변경 요약 한 줄(대표 12/13 08:12~08:36 휴대폰 질문 3개·'지금 바로 적용'): 지시문 규칙 37 참고 꼬리표('참고 · 일반 정보/언론 보도' — 다른 AI 라면 답할 일반 지식도 함께, 참고에는 숫자 없음·자체 자료와 다르면 자체 자료만) · 38 특정인 집(거주·소유 확인·추정 금지, CELEB_PRESS 켬 = 여러 언론 보도 건물 이름까지만) · 39 고급빌라 = 빌라 + 등기상 소규모 아파트(region_rank small·dong).
  * v136 변경 요약 한 줄(v135 운영 화면 시험에서 오늘 원고 안 보임): ownerToday 를 알림 요청 목록(PUSH_ACTIONS)에 넣음 — 빠져 있어 알림 처리로 넘어가지 못하고 원고 확인이 비었음.
  * v135 변경 요약 한 줄(대표 12/13 08:41~08:49 P0 — 브라우저 탭(알림 구독 없음)으로 열어 대표 원고를 가져간 횟수 0번): ownerToday(인증 없음 — 오늘 접수 원고 id·해시만, 원고는 사이트 공개 파일) · pushTestShown pv:1(미리 보기 화면 표시 기록, 오늘 원고 id·해시 일치 시 처음 한 번). 알림은 보조 수단. 비용 변화 없음. 되돌리기: v134.
@@ -5133,7 +5134,8 @@ function briefWatch() {
   let cw = []; try { cw = collectWatch(new Date()); } catch (e) { cw = ['collect-error']; }   // v84 #68 1·3·6시간 재수집(하루 종일)
   let pw = []; try { pw = pushWatch(new Date()); } catch (e) { pw = ['push-error']; }          // v86 내 비서 알림 빠진 실행 다시 깨우기
   let rw = []; try { rw = runWatch(new Date()); } catch (e) { rw = ['run-error']; }            // v88 GitHub 정기 실행(cron) 누락 — 실거래 수집이 6시간 30분 넘게 안 돌면 대신 실행
-  try { rw = rw.concat(ownerSendWatch(new Date())); } catch (e) { rw.push('owner-send-error'); }   // v97 대표 비서톡 — 사이트에 올라간 오늘 원고(ChatGPT 등록)를 대표 기기 한 대로(engine #234)
+  try { rw = rw.concat(ownerSendWatch(new Date())); } catch (e) { rw.push('owner-send-error'); }
+  try { rw = rw.concat(aiTestWatch(new Date())); } catch (e) { rw.push('ai-test-error'); }   // v138 01:13 새 질문 상담형 시험이 GitHub 예약 누락으로 안 돌면(12/14) 02:40~03:20 사이 한 번 대신 실행   // v97 대표 비서톡 — 사이트에 올라간 오늘 원고(ChatGPT 등록)를 대표 기기 한 대로(engine #234)
   const r = briefWatchMorning(); return cw.concat(pw, rw, r);
 }
 /* v84 #68 수집 실패 자동 재수집 — 맨 위 v84 설명. 돌려줌: 한 일(글자 목록) */
@@ -14519,6 +14521,34 @@ function pushTestStatus() {
 }
 /* v97 원고 감시(briefWatch 30분 트리거 안 — 새 트리거 없음): 사이트에 올라간 오늘 원고(v2·send:true)가 아직 안 나갔으면 대표 전용 발송 워크플로를 깨움.
    ChatGPT 가 워크플로를 직접 실행하지 못해도 원고 등록(머지)만으로 30분 안에 발송 — 검사는 워크플로·서버(pushTestClaim)가 다시 함. 07:00~21:00, 같은 원고 3번·20분 간격까지 */
+/* v138 01:13 새 질문 상담형 시험(ai-live-test.yml cron '13 16') 대신 실행 — 12/14 GitHub 예약이 아예 안 돌아 합격률을 못 잰 날(engine #313).
+   02:40~03:20 KST 에 오늘 01:00 KST 뒤 시작한 이 시험 실행이 하나도 없으면 같은 입력(새 질문 40대화·6,000원 상한·새 서버)으로 한 번 실행. 늦게 온 예약 실행과 겹쳐도 서버 하루 시험 예산(AI_TEST_DAY_KRW)이 막아요. 새 비용 없음(대표 승인된 01:13 시험과 같은 것) */
+const AT_WIN = [2 * 60 + 40, 3 * 60 + 20], AT_KICK_MAX = 2;
+const AT_RUNS = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/ai-live-test.yml/runs?per_page=10&created=%3E%3D';
+const AT_DISPATCH = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/ai-live-test.yml/dispatches';
+const AT_INPUTS = { set: '', start: 'day', budget: '6000', ep: 'worker', sim: '40' };
+function aiTestWatchPlan(runs, st, date, mins, since) {
+  if (mins < AT_WIN[0] || mins >= AT_WIN[1]) return null;
+  if (!runs || !Array.isArray(runs.workflow_runs)) return null;   // 목록을 못 읽으면 실행하지 않음(중복 비용 방지)
+  if (runs.workflow_runs.some(r => r && String(r.created_at || '') >= since)) return null;
+  const k = st && st.d === date && Array.isArray(st.k) ? st.k : [];
+  if (k.some(x => x.code === 204) || k.length >= AT_KICK_MAX) return null;
+  return 'kick';
+}
+function aiTestWatch(nowD) {
+  const P = PropertiesService.getScriptProperties(), tok = P.getProperty('GH_WATCH_TOKEN');
+  const date = ymd(nowD), hm = Utilities.formatDate(nowD, 'Asia/Seoul', 'HH:mm'), mins = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  if (mins < AT_WIN[0] || mins >= AT_WIN[1] || !tok) return [];
+  let st = parseJ(P.getProperty('AI_TEST_WATCH'), null) || {}; if (st.d !== date) st = { d: date, k: [] };
+  const since = new Date(Date.parse(date + 'T01:00:00+09:00')).toISOString().slice(0, 19) + 'Z';
+  const H = { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  let runs = null; try { const r = UrlFetchApp.fetch(AT_RUNS + since, { muteHttpExceptions: true, headers: H }); runs = r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; } catch (e) { runs = null; }
+  if (!aiTestWatchPlan(runs, st, date, mins, since)) return [];
+  let code = 0; try { code = UrlFetchApp.fetch(AT_DISPATCH, { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: H, payload: JSON.stringify({ ref: 'main', inputs: AT_INPUTS }) }).getResponseCode(); } catch (e) { code = -1; }
+  st.k.push({ t: hm, code: code }); P.setProperty('AI_TEST_WATCH', JSON.stringify(st));
+  if (code !== 204) bOps('ai-test-kick-' + code, date, `새 질문 상담형 시험 대신 실행 실패(GitHub 응답 ${code})`, ['01:13 예약 실행이 돌지 않아 대신 실행하려 했지만 실패했어요.', 'calc 저장소 Actions → \'실제 AI 시험\' → Run workflow 로 직접 실행할 수 있어요(sim 40, start day, budget 6000, ep worker).']);
+  return ['ai-test:' + code];
+}
 const OS_WIN = [7 * 60, 21 * 60], OS_KICK_MAX = 3, OS_KICK_GAP = 20;
 const OS_DISPATCH = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/asst-owner-test.yml/dispatches';
 const OS_URL = WEB_ROOT + 'assistant/owner-msg.json';   // 사이트 주소가 바뀌면 함께(domain-test — 예전 주소 직접 쓰기 금지)
@@ -14970,7 +15000,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v137';
+const SERVER_VERSION = 'v138';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

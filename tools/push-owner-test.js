@@ -35,9 +35,10 @@ function sameMsg(a,b){return !!(a&&b&&a.v===b.v&&a.id===b.id&&a.sha256===b.sha25
 function ownerContext(env){return !!(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_REF==='refs/heads/main'&&['workflow_dispatch','push','schedule'].includes(env.GITHUB_EVENT_NAME)&&env.GITHUB_ACTOR==='chrisjangdaejang-ux'&&env.GITHUB_TRIGGERING_ACTOR==='chrisjangdaejang-ux');}
 function automaticHold(event,pf){return (event==='push'||event==='schedule')&&pf.mode!=='message';}   // 예약 실행(검증 관문)도 오늘 원고가 없으면 시험 톡을 보내지 않고 보류(경보)
 /** 보내기 전 검증 관문(대표 12/13 08:55 — 원고 06:30 → 검증 06:30~07:40 → 08:00 발송, 실패면 보내지 않고 경보). engine docs/collab/58 8-12 ③
-    o = { phase:'check'|'final'|'push'|'dispatch', gate:'success'|'failure'|''(관문 없는 옛 워크플로 — 예전처럼), mode, now(ms) } → { act:'go'|'wait'|'skip'|'hold', ms?, why } */
+    o = { phase:'check'|'final'|'push'|'dispatch', gate:'success'|'failure'|''(누락은 보류), mode, now(ms) } → { act:'go'|'wait'|'skip'|'hold', ms?, why } */
 function gatePlan(o){
-  if(o.mode!=='message'||o.gate==null||o.gate==='')return {act:'go',why:''};
+  if(o.mode!=='message')return {act:'go',why:''};
+  if(o.gate==null||o.gate==='')return {act:'hold',why:'gate_missing'};
   if(o.gate!=='success')return {act:'hold',why:'gate_failed'};
   const k=new Date(o.now+9*3600e3), min=k.getUTCHours()*60+k.getUTCMinutes();
   if(o.phase==='check')return {act:'skip',why:'1차 검증 통과 — 08:00 발송 대기'};
@@ -82,7 +83,7 @@ async function main(){
   if(automaticHold(process.env.GITHUB_EVENT_NAME,pf))return hold('automatic_requires_today_v2');
   const gp=gatePlan({phase:process.env.OWNER_PHASE||'push',gate:process.env.OWNER_GATE,mode:pf.mode,now:Date.now()});
   if(gp.act==='hold'&&pf.mode==='message'){const st0=await post('pushTestStatus',{});if(st0&&Array.isArray(st0.ledger)&&st0.ledger.some(x=>x.mid===cfg.id&&x.msha===cfg.sha256&&x.status!=='failed')){summary('검증 관문 실패 — 이미 보낸 원고 '+cfg.id+'라 다시 보내지 않음(경보 메일 없음, 결과는 산출물)');console.log('대표 비서톡: 검증 실패 · 이미 보낸 원고');return;}}   // 오후 재점검(머지·수동 실행)에서 이미 보낸 원고로 보류 메일이 가지 않게
-  if(gp.act==='hold'){let f='';try{f=JSON.parse(fs.readFileSync(process.env.OWNER_GATE_JSON||'gate-out/gate.json','utf8')).rows.filter(x=>!x.ok).map(x=>x.id).join('/').slice(0,120);}catch(e){}return hold('gate_failed'+(f?':'+f:''));}
+  if(gp.act==='hold'){let f='';try{f=JSON.parse(fs.readFileSync(process.env.OWNER_GATE_JSON||'gate-out/gate.json','utf8')).rows.filter(x=>!x.ok).map(x=>x.id).join('/').slice(0,120);}catch(e){}return hold(gp.why+(f?':'+f:''));}
   if(gp.act==='skip'){summary(gp.why+' · 원고 '+(cfg&&cfg.id||''));console.log('대표 비서톡: '+gp.why);return;}
   if(gp.act==='wait'){console.log('대표 비서톡: '+gp.why+' ('+Math.round(gp.ms/60e3)+'분)');await new Promise(r=>setTimeout(r,Math.max(0,gp.ms)));}
   if(pf.mode==='message'){
