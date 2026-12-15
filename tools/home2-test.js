@@ -16,7 +16,7 @@ function check(name, ok, info) { if (ok) pass++; else { fail++; console.log('  �
 const cfg = read('assets/config.js'), idx = read('index.html'), js = read('assets/home2.js'), css = read('assets/home2.css');
 
 /* ---------- ① 스위치 ---------- */
-check('config: HOME2_ENABLED=false(일반 공개 전 — 대표 승인 필요)', /\n  HOME2_ENABLED: false,/.test(cfg) && !/HOME2_ENABLED: true/.test(cfg));
+check('config: HOME2_ENABLED=true(대표 승인 12/15 13:16 전체 공개)', /\n  HOME2_ENABLED: true,/.test(cfg) && /대표 승인 12\/15 13:16/.test(cfg));
 check('config: HOME2_ENABLED 설명(미리 보기 주소·끄기)', /HOME2_ENABLED: 새 홈/.test(cfg) && /\?preview=home2/.test(cfg) && /\?preview=off/.test(cfg));
 const loader = (/<script>\/\* 새 홈 미리 보기[\s\S]*?<\/script>\n/.exec(idx) || [''])[0];
 check('index: 미리 보기 스크립트가 config.js 바로 뒤에 있음', !!loader && idx.indexOf(loader) > idx.indexOf('assets/config.js?v=') && idx.indexOf(loader) - idx.indexOf('assets/config.js?v=') < 60);
@@ -75,7 +75,7 @@ const SKIP = /^(jdj_|home2_)|^(좋은 아침이에요|좋은 오후예요|오늘
 const html = lits.filter(x => (/[가-힣<>]/.test(x)) && !SKIP.test(x)).map(x => /[<>]/.test(x) ? x : '\n' + x + '\n').join('').replace(/<[^>]*>/g, '\n') + '\n좋은 오후예요';
 const visible = html.split('\n').map(x => x.trim()).filter(x => /[가-힣]/.test(x));
 const fixedChars = (visible.join('').match(/[가-힣]/g) || []).length;
-check('새 홈 고정 문구 한글 ≤ 400자(모든 경우의 문구를 합친 값 — 실제 한 화면에 보이는 글자는 약 340자, 지금 홈 약 3,100자)', fixedChars <= 400, fixedChars);
+check('새 홈 고정 문구 한글 ≤ 500자(모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 지금 홈 약 3,100자)', fixedChars <= 500, fixedChars);
 check('설명 문단 없음: 한 문구 40자 이하(바닥 안내 한 줄 제외)', visible.every(x => x.replace(/\s/g, '').length <= 40 || /투자 권유가 아니에요/.test(x)), visible.filter(x => x.replace(/\s/g, '').length > 40));
 check('한 줄로 자르기: 설명은 1줄(-webkit-line-clamp: 1) · 제목은 2줄까지', /\.h2-one \{[^}]*-webkit-line-clamp: 1/.test(css) && /\.h2-head \{[^}]*-webkit-line-clamp: 2/.test(css));
 check('숫자는 크게(31px 이상)', /\.h2-big b \{ font-size: 3[1-9]px/.test(css) && /\.h2-st b \{ display: block; font-size: 2[0-9]px/.test(css));
@@ -101,8 +101,16 @@ check('숫자는 공개 자료 파일에서만(brief·today·temp)', /DATA \+ 'b
 check('자료가 없으면 숫자를 지어내지 않음', /오늘 소식을 아직 받지 못했어요/.test(js));
 check('같은 말 반복 없음: 큰 숫자로 보이는 값은 제목에서 뺌', /head = head\.replace\(nums\[0\]\.v, ''\)/.test(js));
 check('다른 스크립트(오늘 카드·시장 온도)는 화면을 다 읽은 뒤 채움', /document\.addEventListener\('DOMContentLoaded', start\)/.test(js));
-check('PC 두 칸(1024px 이상) · 휴대폰 한 줄 순서(질문→오늘→바로가기→소식→브리핑→바닥)', /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) 360px/.test(css) && /\.h2-ask \{ order: 1; \} \.h2-today \{ order: 2; \} \.h2-go \{ order: 3; \} \.h2-news \{ order: 4; \} \.h2-bn \{ order: 5; \} \.h2-ft \{ order: 6; \}/.test(css));
+check('PC 두 칸(1024px 이상) · 휴대폰 한 줄 순서(대표 12/15: 질문→오늘→최근 상담→바로가기→주간 브리핑→소식→바닥)', /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) 360px/.test(css) && /\.h2-ask \{ order: 1; \} \.h2-today \{ order: 2; \} \.h2-cont \{ order: 3; \} \.h2-go \{ order: 4; \} \.h2-wk \{ order: 5; \} \.h2-news \{ order: 6; \} \.h2-ft \{ order: 7; \}/.test(css));
 try { new Function(js); check('home2.js 문법', true); } catch (e) { check('home2.js 문법', false, e.message); }
 
 console.log(`home2-test: ${pass} 통과, ${fail} 실패`);
 process.exit(fail ? 1 : 0);
+/* 대표 12/15 13:16: 질문창은 하나 — '집예보 비서에게 무엇이든 물어보세요' + 보조 문구, 옛 '부동산, 무엇이든 물어보세요'·내 비서 띠·길잡이 질문창 중복 없음 */
+{
+  const js = require('fs').readFileSync(require('path').join(__dirname, '../assets/home2.js'), 'utf8');
+  const ok = /<h1 id="h2T">집예보 비서에게 무엇이든 물어보세요<\/h1>/.test(js) && /아파트·상가·건물·토지·전월세·세금·청약까지/.test(js) && !/부동산, 무엇이든 물어보세요/.test(js)
+    && (js.match(/<input /g) || []).length === 1 && /html\.home2 main\.wrap/.test(css) && /function drawCont\(\)/.test(js) && /weekly\/latest\.json/.test(js);
+  console.log((ok ? '  통과: ' : '  실패: ') + '질문창 하나·문구 통일·보조 문구·옛 홈(띠·길잡이 칸) 숨김·최근 상담·주간 브리핑');
+  if (!ok) process.exitCode = 1;
+}

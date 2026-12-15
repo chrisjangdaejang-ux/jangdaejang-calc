@@ -133,7 +133,7 @@ window.JDJ_SITE = {
   PUSH_OPEN: false,
   LLM_PUBLIC: true,   // 대표 12/12 08:14~08:22 모든 방문자 외부 AI(처리방침 #62 12/12 시행)
   CONSENT_UI: false,
-  HOME2_ENABLED: false,
+  HOME2_ENABLED: true,   /* 대표 승인 12/15 13:16 — 새 홈 전체 공개(질문창은 집예보 비서 하나) */
   ASSISTANT_LLM: 'server',
   AI_ENDPOINT: 'worker',   // 12/12 58 문서 1순위 전환 — 운영 확인: wk4 일반 공개 상태 live·pub · Luna 답 1.7초 (Actions 48940373629), 시험 64턴 p50 1.8초·p95 4.2초 (48937059397)
   AI_WORKER_URL: 'https://jipyebo-ai.chrisjangdaejang.workers.dev',
