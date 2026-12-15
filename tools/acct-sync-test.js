@@ -1,6 +1,8 @@
 /* 비서 기록 계정 저장(assets/acct-sync.js · amem 기억 노트 · 서버 cleanAsst) 자동 검증 — 실행: node tools/acct-sync-test.js
    서버는 tools/agent-backend.gs 를 가짜 시트 위에서 그대로 돌리고(auth-test.js 와 같은 방식), 기기는 Map 저장소 두 개(휴대폰·PC)로 흉내 냅니다. 바깥 서버에는 접속하지 않아요. */
 'use strict';
+globalThis.JDJ_SITE = Object.assign(globalThis.JDJ_SITE || {}, { ACCT_SYNC_LIVE: true });   // 시험은 켠 상태(운영은 처리방침 승인 전 false — 아래 '꺼짐' 시험)
+
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 let ok = 0, bad = 0;
@@ -236,3 +238,10 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   console.log(`\n계정 저장(acct-sync): ${ok} 통과 · ${bad} 실패`);
   process.exit(bad ? 1 : 0);
 })();
+/* 처리방침 승인 전 운영 상태(ACCT_SYNC_LIVE=false, 미리 보기 아님) → 동기화·동의 창이 꺼져 있어야 함 */
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../assets/config.js'), 'utf8');
+  const ok = /ACCT_SYNC_LIVE:\s*false/.test(src) && /gateOn\(\) && !!\(a &&/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/acct-sync.js'), 'utf8')) && /gateOn\(\) && !!\(a &&/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/hist-sync.js'), 'utf8'));
+  console.log((ok ? '  통과: ' : '  실패: ') + '처리방침 승인 전: 계정 저장·대화 기록 동기화는 운영자 미리 보기 기기만(ACCT_SYNC_LIVE false)');
+  if (!ok) process.exitCode = 1;
+}

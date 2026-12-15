@@ -125,6 +125,8 @@ window.JDJ_SITE = {
   VOICE_ENABLED: true,
   LAND_ENABLED: true,
   ASSISTANT_ENABLED: true,
+  /* ACCT_SYNC_LIVE: 회원 비서 기록·대화 기록 계정 저장과 가입 동의 화면(engine #377). 개인정보처리방침 개정(대표 승인) 전에는 false — 운영자 미리 보기(?preview=assistant) 기기에서만 동작 */
+  ACCT_SYNC_LIVE: false,
   ASSISTANT_FB_TEXT: false,
   PUSH_OPEN: false,
   LLM_PUBLIC: true,   // 대표 12/12 08:14~08:22 모든 방문자 외부 AI(처리방침 #62 12/12 시행)

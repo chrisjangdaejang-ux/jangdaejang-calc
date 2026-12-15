@@ -84,7 +84,8 @@
     const url = () => { const u = String(o.url ? o.url() : ((root.JDJ_SITE || {}).AI_WORKER_URL || '')).replace(/\/+$/, ''); return WK.test(u) ? u : ''; };
     const gj = k => { try { const v = JSON.parse(ls.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
     const sess = () => { const j = ls && gj('jdj_auth'); if (!j || !/^[0-9a-f]{64}$/.test(String(j.s || ''))) return ''; if (j.exp && j.exp < new Date(now()).toISOString().slice(0, 10)) return ''; return String(j.s); };
-    const live = () => { const a = AU(); return !!(a && a.on && a.on() && a.user && a.user()); };
+    const gateOn = () => { try { const C = root.JDJ_SITE || {}; return C.ACCT_SYNC_LIVE === true || root.localStorage.getItem('jdj_assistant_preview') === '1'; } catch (e) { return false; } };   // 처리방침 승인 전에는 운영자 미리 보기 기기만(config ACCT_SYNC_LIVE — 대표 승인 뒤 true)
+    const live = () => { const a = AU(); return gateOn() && !!(a && a.on && a.on() && a.user && a.user()); };
     const consent = () => { const y = Y(); try { return !!(y && y.consent && y.consent(ls).chat); } catch (e) { return false; } };
     const active = () => !!(ls && F && url() && live() && sess() && consent());
     const load = () => { const j = gj(KEY) || {}; return { v: 1, who: String(j.who || ''), cur: Math.max(0, +j.cur || 0), sent: j.sent && typeof j.sent === 'object' ? j.sent : {} }; };

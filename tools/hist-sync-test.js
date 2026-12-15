@@ -5,6 +5,8 @@
    ④ 화면 쪽(assets/hist-sync.js): 합치기 순서·중복 · 보내기는 기다리지 않음(타이머만) · 실패해도 조용히 다시 · 두 기기 이어 보기 · 동의 끄면 서버 사본 삭제
    저장소는 SQLite 입니다 — 이 컴퓨터에 node:sqlite(Node 22.5+)가 있으면 진짜 SQLite 로, 없으면(배포 시험 Node 20) 같은 문장만 흉내 내는 가짜로 같은 시험을 돌려요. 바깥 서버에는 접속하지 않아요. */
 'use strict';
+globalThis.JDJ_SITE = Object.assign(globalThis.JDJ_SITE || {}, { ACCT_SYNC_LIVE: true });   // 시험은 켠 상태(운영은 처리방침 승인 전 false — 아래 '꺼짐' 시험)
+
 const fs = require('fs'), path = require('path'), os = require('os'), Mod = require('module');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 let pass = 0, fail = 0;
@@ -273,7 +275,7 @@ async function clientChecks(makeSql) {
   const W = await import(path.join(TMP, 'index.mjs')), CS = await import(path.join(TMP, 'chatstore.mjs'));
   const Y = require('../assets/acct-sync.js'), HS = require('../assets/hist-sync.js');
   const WK = 'https://jipyebo-ai.chrisjangdaejang.workers.dev';
-  globalThis.JDJ_SITE = { AI_WORKER_URL: WK };
+  globalThis.JDJ_SITE = { AI_WORKER_URL: WK, ACCT_SYNC_LIVE: true };
   const DOS = new Map();
   const CHATS = { idFromName: n => n, get: id => { if (!DOS.has(id)) { const sql = makeSql(); let alarm = null; DOS.set(id, { sql, inst: new CS.ChatStore({ storage: { sql: { exec: sql.exec }, transactionSync: f => f(), getAlarm: async () => alarm, setAlarm: async t => { alarm = t; }, deleteAlarm: async () => { alarm = null; }, deleteAll: async () => { sql.reset(); } } }, {}) }); } return DOS.get(id).inst; } };
   const env = { ALLOWED_ORIGINS: ORIGIN, GAS_URL: 'https://script.google.com/macros/s/TEST/exec', CHATS };
