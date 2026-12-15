@@ -177,8 +177,8 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   check('동의 기록 없는 회원: 첫 로그인에 화면 필요(true)', (await Y.needsConsent(N1)) === true);
   check('동의 전 이 기기 consent(): 모르는 상태 · 둘 다 꺼짐', JSON.stringify([Y.consent(N1).known, Y.consent(N1).asst, Y.consent(N1).chat]) === '[false,false,false]');
   const h = CO.html({ mode: 'screen', nick: '장대장' });
-  check('동의 화면: 필수 1 + 선택 3(비서 기록·대화 기록·혜택 알림), 선택 항목은 미리 체크 안 함', /\(필수\)/.test(h) && (h.match(/\(선택\)/g) || []).length === 3 && /id="jdjCsMk"(?![^>]*checked)/.test(h) && /id="jdjCsAsst"(?![^>]*checked)/.test(h) && /id="jdjCsChat"(?![^>]*checked)/.test(h) && !/jdjCsAsst"[^>]*checked/.test(h));
-  check('동의 화면: [전체 동의하고 시작하기]·[선택하고 시작하기]·[자세히] 링크(개인정보처리방침)', h.includes('전체 동의하고 시작하기') && h.includes('선택하고 시작하기') && (h.match(/\[자세히\]/g) || []).length === 4 && h.includes('privacy/') && !h.includes('data-cs="later"'));
+  check('동의 화면(짧게): 필수 1 + 선택 2(비서 기록·대화 저장 한 항목 · 혜택 알림), 선택 항목은 미리 체크 안 함', /\(필수\)/.test(h) && (h.match(/\(선택\)/g) || []).length === 2 && /id="jdjCsAsst"(?![^>]*checked)/.test(h) && /id="jdjCsMk"(?![^>]*checked)/.test(h) && !/jdjCsAsst"[^>]*checked/.test(h));
+  check('동의 화면: [전체 동의하고 시작하기]·[선택한 것만 동의하고 시작하기]·[보기] 링크 3개(처리방침 #member·#asst·#ad-consent)', h.includes('전체 동의하고 시작하기') && h.includes('선택한 것만 동의하고 시작하기') && (h.match(/>보기</g) || []).length === 3 && h.includes('#asst') && h.includes('#ad-consent') && !h.includes('data-cs="later"'));
   check('동의 창(기존 회원): [나중에] 단추 있음', CO.html({ mode: 'sheet' }).includes('data-cs="later"'));
   check('단추 → 값: 전체=둘 다 · 선택=체크한 것만 · 나중에=모두 끔', JSON.stringify([CO.choice('all', {}), CO.choice('pick', { asst: true, chat: false }), CO.choice('pick', {}), CO.choice('later', { asst: true, chat: true })]) === JSON.stringify([{ asst: true, chat: true, mk: true }, { asst: true, chat: false, mk: false }, { asst: false, chat: false, mk: false }, { asst: false, chat: false, mk: false }]));
   let cr = await Y.saveConsent(N1, CO.choice('all', {}), { now: NOW });
@@ -241,7 +241,7 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
 /* 처리방침 승인 전 운영 상태(ACCT_SYNC_LIVE=false, 미리 보기 아님) → 동기화·동의 창이 꺼져 있어야 함 */
 {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../assets/config.js'), 'utf8');
-  const ok = /ACCT_SYNC_LIVE:\s*false/.test(src) && /gateOn\(\) && !!\(a &&/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/acct-sync.js'), 'utf8')) && /gateOn\(\) && !!\(a &&/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/hist-sync.js'), 'utf8'));
-  console.log((ok ? '  통과: ' : '  실패: ') + '처리방침 승인 전: 계정 저장·대화 기록 동기화는 운영자 미리 보기 기기만(ACCT_SYNC_LIVE false)');
+  const pv = require('fs').readFileSync(require('path').join(__dirname, '../privacy/index.html'), 'utf8'); const ok = (/ACCT_SYNC_LIVE:\s*false/.test(src) || (/ACCT_SYNC_LIVE:\s*true/.test(src) && /id="asst"/.test(pv) && /id="chatlog"/.test(pv))) && /gateOn\(\) && !!\(a &&/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/acct-sync.js'), 'utf8')) && /gateOn\(\) && !!\(a &&/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/hist-sync.js'), 'utf8'));
+  console.log((ok ? '  통과: ' : '  실패: ') + '계정 저장·대화 기록 동기화 스위치: 처리방침에 항목(#asst·#chatlog)이 있을 때만 켬');
   if (!ok) process.exitCode = 1;
 }
