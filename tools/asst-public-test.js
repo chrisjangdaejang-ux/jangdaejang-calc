@@ -17,7 +17,7 @@ const cfg = read('assets/config.js'), page = read('assistant/index.html'), home 
 /* ① */
 check('① ASSISTANT_ENABLED=true', /\n  ASSISTANT_ENABLED: true,/.test(cfg));
 check('① 하단 탭 ASSIST_LIVE=true(설정과 같음)', /var ASSIST_LIVE = true;/.test(tb));
-check('① 다른 공개 스위치 그대로(HOME2·PAID·LEADS·COUNSEL·PROACTIVE false)', ['HOME2_ENABLED', 'PAID_OPEN', 'LEADS_ENABLED', 'COUNSEL_ENABLED', 'PROACTIVE_ENABLED', 'AI_ENABLED'].every(k => new RegExp('\\n  ' + k + ': false,').test(cfg)));
+check('① 다른 공개 스위치 그대로(PAID·LEADS·COUNSEL·PROACTIVE false — HOME2 는 대표 승인 12/15 13:16 로 true)', /\n  HOME2_ENABLED: true,/.test(cfg) && ['PAID_OPEN', 'LEADS_ENABLED', 'COUNSEL_ENABLED', 'PROACTIVE_ENABLED', 'AI_ENABLED'].every(k => new RegExp('\\n  ' + k + ': false,').test(cfg)));
 check('① LLM_PUBLIC=true(대표 12/12 08:14~08:22 모든 방문자 외부 AI) · PUSH_OPEN·ASSISTANT_FB_TEXT=false(대표 별도 승인 전)', /\n  LLM_PUBLIC: true,/.test(cfg) && /\n  PUSH_OPEN: false,/.test(cfg) && /\n  ASSISTANT_FB_TEXT: false,/.test(cfg));
 
 /* ② */

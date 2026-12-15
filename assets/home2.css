@@ -6,7 +6,7 @@ html.home2 body { background: #F3F5F9; }
 .h2m { max-width: 560px; margin: 0 auto; padding: 0 0 8px; color: #191F28; display: flex; flex-direction: column; }
 .h2m > * { min-width: 0; }
 .h2-side { display: contents; }
-.h2-ask { order: 1; } .h2-today { order: 2; } .h2-go { order: 3; } .h2-news { order: 4; } .h2-bn { order: 5; } .h2-ft { order: 6; }
+.h2-ask { order: 1; } .h2-today { order: 2; } .h2-cont { order: 3; } .h2-go { order: 4; } .h2-wk { order: 5; } .h2-news { order: 6; } .h2-ft { order: 7; }
 .h2m [hidden] { display: none !important; }
 .h2m h1, .h2m h2, .h2m p { margin: 0; }
 .h2m a { color: inherit; text-decoration: none; }
@@ -95,7 +95,7 @@ html.home2 body { background: #F3F5F9; }
 }
 /* PC(1024px 이상): HomePC 시안처럼 두 칸 — 왼쪽 질문·바로가기(5칸×2줄 — 9칸 한 줄은 글자가 붙어서)·소식, 오른쪽 오늘 나에게 중요한 것·브리핑 */
 @media (min-width: 1024px) {
-  .h2m { max-width: 1160px; padding: 24px 24px 8px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "ask side" "go side" "news side" "ft ft"; gap: 20px 24px; align-items: start; }
+  .h2m { max-width: 1160px; padding: 24px 24px 8px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "ask side" "go side" "wk side" "news side" "ft ft"; gap: 20px 24px; align-items: start; }
   .h2m .h2-card { margin: 0; }
   .h2-ask { grid-area: ask; padding: 28px; border-radius: 20px; }
   .h2-ask h1 { font-size: 34px; }
@@ -103,6 +103,7 @@ html.home2 body { background: #F3F5F9; }
   .h2-go { grid-area: go; padding: 18px 12px; }
   .h2-go nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .h2-news { grid-area: news; }
+  .h2-wk { grid-area: wk; }
   .h2-side { grid-area: side; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 16px; }
   .h2-ft { grid-area: ft; margin: 8px 0 0; }
 }
@@ -110,3 +111,7 @@ html.home2 body { background: #F3F5F9; }
   .h2-go nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media print { .h2-ask, .h2-go, .h2-bn { display: none !important; } }
+/* 대표 12/15 13:16: 질문창 하나(집예보 비서) · 보조 문구 · 최근 상담 이어서 보기 · 주간 브리핑 */
+.h2-sub { margin: 4px 0 0; font-size: 15px; font-weight: 700; color: var(--sub3, #4E5968); }
+.h2-cont .h2-q { font-weight: 800; }
+.h2-wk .h2-wl { -webkit-line-clamp: 3; }

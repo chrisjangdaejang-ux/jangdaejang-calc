@@ -72,20 +72,25 @@
     m.innerHTML =
       '<section class="h2-ask" aria-labelledby="h2T">'
       + '<p class="h2-hi"><span id="h2Hi">' + esc(greet()) + '</span> · <b>오늘의 집값, 내일의 집예보</b></p>'
-      + '<h1 id="h2T">부동산, 무엇이든 물어보세요</h1>'
+      + '<h1 id="h2T">집예보 비서에게 무엇이든 물어보세요</h1>'
+      + '<p class="h2-sub">아파트·상가·건물·토지·전월세·세금·청약까지</p>'
       + '<form class="h2-f" id="h2F" role="search" novalidate><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>'
-      + '<label for="h2Q" style="position:absolute;left:-9999px">질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="아파트·땅·세금·대출 고민">'
+      + '<label for="h2Q" style="position:absolute;left:-9999px">집예보 비서에게 질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="예: 현금 3억이면 어디까지 살 수 있어요?">'
       + '<button type="submit" data-track="home2_ask">묻기</button></form>'
       + '<div class="h2-ex" role="group" aria-label="이렇게 물어보세요">' + EX.map(function (t) { return '<button type="button" data-ex="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
       + '</section>'
       + '<div class="h2-side">'
       + '<section class="h2-card h2-today" id="h2Today" aria-live="polite" aria-label="오늘 나에게 중요한 것">' + skel() + '</section>'
-      + '<div class="h2-card h2-bn"><span class="tx">매일 아침 7시, 우리 동네 소식<small>메일 브리핑 · 휴대폰 알림</small></span>'
-      + '<a class="b" id="h2Brief" href="' + esc(SITE + 'brief/subscribe/?cta=home_card') + '" data-track="home2_brief">받기</a></div>'
+      + '<section class="h2-card h2-cont" id="h2Cont" hidden aria-label="최근 상담 이어서 보기"></section>'
       + '</div>'
       + '<section class="h2-card h2-go" aria-label="바로가기"><nav>'
       + GO.map(function (g) { return '<a href="' + esc(SITE + g[0]) + '"' + (g[1] === 'all' ? ' class="all"' : '') + ' data-track="home2_go_' + g[1] + '"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICON[g[1]] + '</svg></span>' + esc(g[2]) + '</a>'; }).join('')
       + '</nav></section>'
+      + '<section class="h2-card h2-wk" id="h2Wk" aria-labelledby="h2WT">'
+      + '<div class="h2-hd"><h2 id="h2WT">주간 브리핑</h2><small id="h2WAt"></small></div>'
+      + '<p class="h2-one h2-wl" id="h2WL">불러오는 중…</p>'
+      + '<div class="h2-act"><a class="p" id="h2WGo" href="' + esc(SITE + 'weekly/') + '" data-track="home2_weekly">주간 브리핑 보기</a><a id="h2Brief" href="' + esc(SITE + 'brief/subscribe/?cta=home_card') + '" data-track="home2_brief">매일 아침 받기</a></div>'
+      + '</section>'
       + '<section class="h2-card h2-news" id="h2News" aria-labelledby="h2NT">'
       + '<div class="h2-hd"><h2 id="h2NT">오늘의 집값 소식</h2><small id="h2At"></small></div>'
       + '<div id="h2NB"><div class="h2-sk w"></div><div class="h2-sk"></div></div>'
@@ -127,6 +132,38 @@
   function moveBiz() {
     var b = $('bizinfo'), d = $('h2Biz');
     if (b && d && b.parentNode !== d) d.appendChild(b);
+  }
+
+  /* ---------- 최근 상담 이어서 보기 · 비서가 먼저 챙긴 내용(대표 12/15 13:16 배치 3번) — 이 기기 대화 줄(jdj_asst_thread)만 읽음, 서버 요청 없음 ---------- */
+  function drawCont() {
+    var el = $('h2Cont'); if (!el) return;
+    var th = null; try { th = JSON.parse(lget('jdj_asst_thread') || 'null'); } catch (e) {}
+    var log = th && Array.isArray(th.log) ? th.log : [];
+    var me = null, bot = 0, i;
+    for (i = log.length - 1; i >= 0; i--) { var m = log[i]; if (!m) continue; if (!me && m.who === 'me' && m.t) me = m; if (m.who === 'bot' && m.am) bot++; }
+    var au = asstUrl('') || SITE + 'assistant/';
+    if (me) {
+      var d = new Date(+me.at || Date.now()), ago = Math.floor((Date.now() - d) / 864e5);
+      el.innerHTML = '<div class="h2-lab">최근 상담 이어서 보기<small>' + (ago <= 0 ? '오늘' : ago === 1 ? '어제' : ago + '일 전') + '</small></div>'
+        + '<p class="h2-head h2-q">“' + esc(String(me.t).slice(0, 60)) + '”</p>'
+        + '<div class="h2-act"><a class="p" href="' + esc(au) + '" data-track="home2_cont">이어서 상담하기</a></div>';
+    } else if (bot) {
+      el.innerHTML = '<div class="h2-lab">비서가 먼저 챙긴 내용</div>'
+        + '<p class="h2-head">새 소식 ' + bot + '개를 챙겨 두었어요</p>'
+        + '<div class="h2-act"><a class="p" href="' + esc(au) + '" data-track="home2_cont_bot">비서 소식 보기</a></div>';
+    } else { el.hidden = true; return; }
+    el.hidden = false;
+  }
+  /* ---------- 주간 브리핑(배치 5번) — 공개 자료 data/weekly/latest.json 의 한 줄 그대로(숫자를 새로 만들지 않음) ---------- */
+  function drawWeekly() {
+    if (typeof fetch !== 'function') return;
+    fetch(DATA + 'weekly/latest.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (w) {
+      if (!w || !w.kr_line) { $('h2WL').textContent = '이번 주 브리핑을 아직 받지 못했어요.'; return; }
+      var f = String(w.from || '').slice(5).replace('-', '/'), t = String(w.to || '').slice(5).replace('-', '/');
+      $('h2WAt').textContent = f && t ? f + '~' + t + (w.status === 'prov' ? ' · 잠정' : '') : '';
+      $('h2WL').textContent = firstSentence(String(w.kr_line).replace(/^전국 지난주\([^)]*\) /, '전국 '));
+      if (w.w) $('h2WGo').href = SITE + 'weekly/' + encodeURIComponent(w.w) + '/';
+    }).catch(function () { $('h2WL').textContent = '이번 주 브리핑을 아직 받지 못했어요.'; });
   }
 
   /* ---------- ③ 오늘 나에게 중요한 것 ---------- */
@@ -239,7 +276,7 @@
 
   function start() {
     var hi = $('h2Hi'); if (hi) hi.textContent = greet();
-    moveBiz();
+    moveBiz(); drawCont(); drawWeekly();
     J(DATA + 'brief/market.json').then(function (M) {
       today(M);
       return Promise.all([J(DATA + 'today/index.json'), J(DATA + 'today/quiz.json')]).then(function (r) { news(M, r[0], r[1]); });
