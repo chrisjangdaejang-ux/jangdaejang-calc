@@ -524,7 +524,7 @@
     for (const x of results) if (x.tool === 'future_plans' && x.r && x.r.ok) (x.r.value.alts || []).forEach(a => put(`${a.top.apt}(${a.station}) 단지 정보`, a.href));
     for (const x of results) if (x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.links)) x.r.value.links.forEach(l => { if (l && l.href && !/^javascript:/i.test(l.href)) put(l.t, l.href); });   // 규칙 상담 도구 카드의 화면 링크(같은 단지·지역 상세)
     for (const x of results) if (x.r && x.r.ok && TOOL_LINK[x.tool]) put(TOOL_LINK[x.tool][0], TOOL_LINK[x.tool][1]);
-    if (!L.length) put('지도에서 찾아보기', 'map/');
+    if (!L.length && results.some(x => x && x.r && x.r.ok && x.tool !== 'rule_info' && x.tool !== 'consult_topic')) put('지도에서 찾아보기', 'map/');   // 12/15 홈 확인: 용어 설명(전세가율이 뭐예요?)에도 '지도에서 찾아보기'가 붙던 것 — 자료 도구를 쓴 답에만
     return L;
   }
   /* 자기 말 부정(대표 12/8 07:54 '제가 앞서 …고 알려드렸다면, 그 표현은 정정할게요') — 대화 기록에 비서가 보낸 카드가 있으면 이런 문장은 빼요 */

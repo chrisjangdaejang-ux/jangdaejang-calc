@@ -16,3 +16,12 @@ const nx = H.html({ kind: 'next', head: '다음에 해 볼 것', links: [{ t: '�
 check('규칙 답(다음에 해 볼 것)에도', /양식으로 자세히 계산하기 \(종부세 계산\(여러 채\)\)/.test(nx), nx);
 console.log(`asst-form-button: ${pass} 통과 · ${fail} 실패`);
 if (fail) process.exitCode = 1;
+/* 12/15 홈 확인 반복 오류: 일반 지식 답에 '집예보 자료에서 확인하지 못했어요'·용어 답에 '지도에서 찾아보기' */
+{
+  const fs = require('fs'), gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8');
+  const ok1 = /'47\. 일반 지식은 자신 있게[^\n]*쓰지 않는다[^\n]*숫자를 새로 만들지 않고/.test(gs);
+  const ok2 = /if \(!L\.length && results\.some\(x => x && x\.r && x\.r\.ok && x\.tool !== 'rule_info'/.test(hy);
+  console.log((ok1 ? '  통과: ' : '  실패: ') + '규칙 47 일반 지식은 자료 유무 말 없이');
+  console.log((ok2 ? '  통과: ' : '  실패: ') + "용어 답에는 기본 '지도에서 찾아보기' 안 붙임");
+  if (!(ok1 && ok2)) process.exitCode = 1;
+}
