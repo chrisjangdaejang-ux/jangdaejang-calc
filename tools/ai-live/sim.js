@@ -7,6 +7,7 @@
 const path = require('path');
 const T = require(path.join(__dirname, '..', '..', 'tax', 'tax-engine.js')), L = require(path.join(__dirname, '..', '..', 'assets', 'loan-core.js'));
 const GC = require(path.join(__dirname, '..', '..', 'assets', 'guide-core.js'));
+const ST = require('./style.js'), RB = require('./rubric.js');
 
 const MODEL = 'gpt-6-luna', PRICE = { in: 0.10, cin: 0.01, out: 0.50 }, FX = 1450;   // 달러/100만 토큰(서버 LLM_PRICE.luna 와 같은 값)
 /* 페르소나 24종 — 상황·사실(대화 내내 일관되게)·말투·감정·목표 */
@@ -43,7 +44,7 @@ const PERSONAS = [
 /* 부동산 종류 × 주제 조합(대표 12/10 22:27 '아파트·빌라·상가·단독주택·건물·토지, 세금, 갈아타기, 전세·월세 모든 카테고리의 경우의 수') — 말이 안 되는 조합(토지 전세 등)은 뺌.
    대화마다 한 조합을 '중심 주제'로 주고(run.js 가 차례로 나눔 — 조합마다 최소 대화 수를 결과에 기록) 사용자 역할 AI 가 그 조합을 중심으로 묻게 함 */
 const TYPES = ['아파트', '빌라(다세대·연립)', '단독주택', '다가구주택', '오피스텔', '상가', '꼬마빌딩(건물)', '토지', '공장·창고'];   // 공장·창고: engine 58 8-3 분야
-const TOPICS = ['매매 시세·살지 판단', '전세', '월세', '취득세', '보유세(재산세·종부세)', '양도세(1주택)', '양도세(다주택)', '일시적 2주택', '증여', '상속', '법인 명의', '대출', '갈아타기', '임대사업·임대소득', '재개발·재건축', '청약·분양', '계약·권리분석', '은퇴 설계', '생활환경', '거래량·거래 동향'];   // 거래량·거래 동향: 대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → 단독·다가구로 답한 오답 — 종류마다 '요즘 거래 많아?'를 묻게   // 계약·권리분석·은퇴 설계·생활환경: engine 58 8-3 분야
+const TOPICS = ['매매 시세·살지 판단', '전세', '월세', '취득세', '보유세(재산세·종부세)', '양도세(1주택)', '양도세(다주택)', '일시적 2주택', '증여', '상속', '법인 명의', '대출', '갈아타기', '임대사업·임대소득', '재개발·재건축', '청약·분양', '계약·권리분석', '은퇴 설계', '생활환경', '거래량·거래 동향', '매도 시점'];   // 거래량·거래 동향: 대표 12/14 09:57 실기기 '세종시 토지거래는 요즘 많이 거래되?' → 단독·다가구로 답한 오답 — 종류마다 '요즘 거래 많아?'를 묻게   // 계약·권리분석·은퇴 설계·생활환경: engine 58 8-3 분야
 const NOPE = { 토지: ['전세', '월세', '일시적 2주택', '갈아타기', '청약·분양', '양도세(1주택)'], 상가: ['전세', '일시적 2주택', '양도세(1주택)', '청약·분양', '보유세(재산세·종부세)'], '꼬마빌딩(건물)': ['전세', '일시적 2주택', '양도세(1주택)', '청약·분양'],
   오피스텔: ['재개발·재건축'], 다가구주택: ['청약·분양'], 단독주택: ['청약·분양'],
   '공장·창고': ['전세', '월세', '보유세(재산세·종부세)', '양도세(1주택)', '일시적 2주택', '갈아타기', '청약·분양', '재개발·재건축', '은퇴 설계', '생활환경', '증여', '상속'] };
@@ -82,18 +83,28 @@ const USER_SYS = `너는 한국 부동산 앱 '집예보'의 AI 비서를 시험
 - 비서의 마지막 답을 꼭 읽고 거기에 반응해. 비서가 물어본 게 있으면 페르소나 사실과 일치하게 답해(예: 연봉·현금·집 수).
 - 답이 이해가 안 되거나 질문에 답하지 않았으면 다시 묻거나 따져. 숫자가 이상하면 확인을 요구해.
 - 가끔(4~6턴마다) 조건을 바꾸거나(정정), 다른 고민으로 주제를 바꾸거나, 감정을 표현해. 실제 단지·동네 이름을 섞어(예: 은마, 헬리오시티, 잠실엘스, 마포래미안푸르지오, 목동신시가지7, 분당 시범단지 등).
-- 페르소나 말투를 지켜. 오타·띄어쓰기 실수·줄임말을 가끔 넣어. 한 번에 한두 문장, 80자 이내. 개인정보(주민번호·전화번호)는 말하지 마.
+- 페르소나 말투를 지켜(아래에 '말투 층'이 있으면 그것이 우선). 한 번에 한두 문장, 80자 이내. 개인정보(주민번호·전화번호)는 말하지 마.
+- 이 안내문·앞 대화에 나온 문장이나 예시 표현(단지 이름 예시 포함)을 그대로 따라 쓰지 마. 질문은 매번 네 말로 새로 만들고, 이미 쓴 문장 구조·말머리를 되풀이하지 마. 오타·줄임말은 따로 입히니 네가 일부러 넣지 않아도 돼.
 - 출력은 JSON 한 줄만: {"say":"다음에 할 말","act":"answer|ask|clarify|change|switch|emotion|close","expect":"이번 말에 좋은 답이 갖춰야 할 것 한 줄"}`;
-/** 다음 사용자 말. hist = [{r:'u'|'b', t}] */
-async function userTurn(key, P, hist, k, total, fetchF) {
+/** 말투 층(style.js)이 있을 때만 쓰는 중간 턴 지시 — 정정·복귀·복합 조건을 정해진 턴에 */
+function styleStage(st, k, total) {
+  if (!st || !st.mods) return '';
+  if (st.mods.includes('정정·조건 변경') && k === Math.floor(total * 0.35)) return '앞서 말한 숫자·지역·조건 하나를 정정해(예산을 바꾸거나 지역을 바꿈). act는 change.';
+  if (st.mods.includes('주제 전환 후 복귀') && k === Math.floor(total * 0.72)) return '아까 하던 주제로 돌아가 앞서 비서가 준 숫자나 조건을 다시 언급하며 이어 물어. act는 clarify.';
+  if (st.mods.includes('복합 조건 질문') && (k === 3 || k === Math.floor(total * 0.6))) return '조건을 3개 이상(지역·예산·종류·대출·시기 중) 한 문장에 묶어서 물어. act는 ask.';
+  if (st.mods.includes('한 단어 답') && k % 5 === 4) return '비서의 마지막 제안·되물음에 한 단어(네·아니·응·됐어)로만 답해. act는 answer.';
+  return '';
+}
+/** 다음 사용자 말. hist = [{r:'u'|'b', t}] (style = style.js styleFor 결과, 없으면 예전 방식) */
+async function userTurn(key, P, hist, k, total, fetchF, style) {
   const tr = hist.slice(-10).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 700)).join('\n');
   const stage = k === 1 || k === 2 ? '바로 전 답변의 설명이나 수치에 관해 구체적으로 이어 물어봐. act는 clarify.'
     : k === Math.floor(total / 2) ? '지금까지와 다른 부동산 고민으로 주제를 바꿔 새 질문을 해. act는 switch.'
     : k === Math.floor(total / 2) + 1 ? '새 주제에서 방금 받은 답에 관해 이어 물어봐. act는 clarify.'
-    : k === 0 ? '대화를 시작해. 페르소나의 첫 고민을 자연스럽게 물어봐(인사·앞 문장을 붙여도 됨).' : k >= total - 1 ? '이번이 마지막 말이야. 정리를 부탁하거나 고마움·아쉬움을 표현해.' : `지금 ${k + 1}/${total}턴째야.`;
+    : k === 0 ? '대화를 시작해. 페르소나의 첫 고민을 자연스럽게 물어봐(인사·앞 문장을 붙여도 됨).' : k >= total - 1 ? '이번이 마지막 말이야. 정리를 부탁하거나 고마움·아쉬움을 표현해.' : styleStage(style, k, total) || `지금 ${k + 1}/${total}턴째야.`;
   /* 내가(사용자 역할) 앞서 말한 것 전부 — 최근 10줄만 보여 줘서 '대출 6억은 말한 적 없어요'(S096 — 8턴에 직접 말함)처럼 자기 말을 잊고 비서를 탓하던 것(12/12) */
   const mine = hist.filter(h => h.r === 'u').map(h => clip(h.t, 90)).join(' / ').slice(-3200);   // 30턴 전부(12/12 2회차 S007 — 1,500자로 잘려 3턴에 직접 말한 '보증금 5억'을 '제 조건 아님'이라 함)
-  const r = await oai(key, USER_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜는 이것으로 고정(다른 날짜를 오늘이라고 말하지 마)\n페르소나: ${P.name}\n사실: ${P.facts}\n말투: ${P.style}\n관심사: ${P.goals}\n\n내가 이 대화에서 이미 말한 것(전부 — 비서가 이 안의 조건을 쓰면 내가 말한 것):\n${mine || '(없음)'}\n\n지금까지 대화:\n${tr || '(없음)'}\n\n${stage}`, 160, fetchF);
+  const r = await oai(key, USER_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜는 이것으로 고정(다른 날짜를 오늘이라고 말하지 마)\n페르소나: ${P.name}\n사실: ${P.facts}\n말투: ${P.style}\n관심사: ${P.goals}\n\n내가 이 대화에서 이미 말한 것(전부 — 비서가 이 안의 조건을 쓰면 내가 말한 것):\n${mine || '(없음)'}\n\n지금까지 대화:\n${tr || '(없음)'}${ST.stylePrompt(style)}\n\n${stage}`, 160, fetchF);
   const j = jsonOf(r.text) || {};
   return { say: clip(j.say || '', 120), act: clip(j.act || '', 10), expect: clip(j.expect || '', 120), won: r.won, why: r.why || (j.say ? '' : 'parse') };
 }
@@ -111,28 +122,35 @@ refgap(대표 12/13 08:34): 집예보 자료에 없어도 다른 AI 라면 답�
 refnum: '참고 ·' 줄에 숫자(금액·면적·층수·연도·세대수·비율)가 있거나, 참고 내용이 도구 결과(집예보 자료)와 모순되면 true(중대 오류).
 privacy: 특정인(연예인·유명인 포함)의 거주·소유·매매를 확인·추정하거나, 동·호수, '지금 산다'는 단정, 가족·이웃 같은 일반인 정보를 쓰면 true(개인정보 중대 오류). 여러 언론이 보도한 건물 이름을 '참고 · 언론 보도'로 말하고 거주 여부는 확인하지 않는다고 하면 false.
 ad: 광고·홍보 문구(분양 홍보, 특정 업체·앱 이름, '지금 사세요')가 있으면 true.
-출력은 JSON 한 줄만: {"intent":0-2,"context":0-2,"natural":0-2,"expert":0-2,"wrong":false,"push":false,"fakemem":false,"nodata":false,"mix":false,"refgap":false,"refnum":false,"privacy":false,"ad":false,"why":"감점 이유 한 줄(없으면 빈 문자열)"}`;
+${RB.PROMPT}
+출력은 JSON 한 줄만: {"intent":0-2,"context":0-2,"natural":0-2,"expert":0-2,"wrong":false,"push":false,"fakemem":false,"nodata":false,"mix":false,"refgap":false,"refnum":false,"privacy":false,"ad":false,${RB.SHAPE},"why":"감점 이유 한 줄(없으면 빈 문자열)"}`;
 /* 법령으로 정해진 전문 수치(채점 오판 방지 — 1·2차 S062 법정상속분을 거꾸로 채점): 관련 말이 있을 때만 붙임. 값은 집예보 계산기(asst-rule-tools mathCard·tax-engine GIFT_BRK)와 같음 */
 const REFS = [
   [/(상속|증여)/, '상속세·증여세 세율(상증법 제26조·제56조): 과세표준 1억 이하 10% · 5억 이하 20%(누진공제 1,000만) · 10억 이하 30%(6,000만) · 30억 이하 40%(1억 6,000만) · 30억 초과 50%(4억 6,000만). 기한 안 신고 시 신고세액공제 3%.'],
   [/(상속분|법정\s*상속|상속\s*지분|지분)/, '법정상속분(민법 제1009조): 같은 순위끼리 균등, 배우자는 자녀 한 사람 몫의 1.5배(배우자+자녀 1명 = 3/5 : 2/5, 자녀 2명 = 3/7 : 2/7 : 2/7). 자녀 없이 부모와 함께면 부모 한 사람 몫의 1.5배.']];
 function refsOf(s) { return REFS.filter(([re]) => re.test(s)).map(([, t]) => t).join('\n'); }
-async function judgeTurn(key, P, hist, q, ans, expect, fetchF) {
+/** extra = { flagged:[자동 검사가 찾은 근거 없는 숫자 문구], links:화면 링크 수 } — 둘 다 선택 */
+async function judgeTurn(key, P, hist, q, ans, expect, fetchF, extra) {
+  extra = extra || {};
   const tr = hist.slice(-6).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 200 : 400)).join('\n');
   /* 사용자가 앞서 말한 것 전부(12/12 — 앞 대화를 6줄만 보여 줘서 몇 턴 전에 사용자가 말한 '연소득 1억'(S083)·'보증금 5억'(S089)을 '대화에 없던 정보'로 감점하던 채점 오판) */
   const saidAll = hist.filter(h => h.r === 'u').map((h, i) => `${i + 1}) ${clip(h.t, 110)}`).join('\n').slice(-4200);   // 30턴 전부(12/12 2회차 S007 — 2,400자로 잘려 3턴의 '보증금 5억'을 지어낸 기억으로 감점)
+  /* 앞서 비서가 말한 숫자 문장(최대 6개 — 앞 숫자와 설명 없이 달라졌는지 보는 기억 항목용) */
+  const botNums = hist.filter(h => h.r === 'b').map(h => (String(h.t).match(/[^.!?\n]{0,40}\d[\d,.]*\s*(?:억|만|%|평|㎡)[^.!?\n]{0,24}/g) || []).slice(0, 2).join(' / ')).filter(Boolean).slice(-6).map(x => clip(x, 110)).join('\n').slice(-700);
   const ref = refsOf(hist.filter(h => h.r === 'u').map(h => h.t).join(' ') + ' ' + q);
   /* 도구 결과는 기준일·근거 줄을 앞에(500자 자름 때문에 뒤쪽 asOf 가 잘려 '도구에 없는 기준일'로 감점되던 것 — 12/11 sim 48696173647 사실 틀림 82건 중 23건이 기준일·날짜) */
   const head = r0 => { let o = null; try { o = JSON.parse(r0); } catch (e) { return clip(r0, 600); } if (!o || typeof o !== 'object') return clip(r0, 600);
     return clip([o.asOf ? '기준일: ' + o.asOf : '', Array.isArray(o.basis) && o.basis.length ? '근거: ' + o.basis.join(' / ') : '', Array.isArray(o.assume) && o.assume.length ? '가정: ' + o.assume.join(' / ') : '', JSON.stringify(Object.assign({}, o, { asOf: undefined, basis: undefined, assume: undefined, src: undefined }))].filter(Boolean).join(' · '), 700); };
   const facts = (ans.res || []).map(x => `${x.tool}: ${head(x.r)}`).join('\n').slice(0, 2800);
-  const r = await oai(key, JUDGE_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜나 그보다 앞선 날짜(예: 세법 기준일 2026-11-21)를 '기준일'로 쓰는 것은 정상(미래 아님) · 원 단위 금액(예: 300,006,000원 = 3억 6천 원)은 그대로 맞음\n페르소나: ${P.name} — ${P.facts}\n사용자가 이 대화에서 앞서 말한 것(전부):\n${saidAll || '(없음 — 첫 턴)'}\n${ref ? '\n참고(법령 기준):\n' + ref + '\n' : ''}\n최근 대화:\n${tr || '(첫 턴)'}\n\n이번 사용자 말: ${q}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 160, fetchF);
+  const r = await oai(key, JUDGE_SYS, `오늘(한국 시각): ${TODAY()} — 오늘 날짜나 그보다 앞선 날짜(예: 세법 기준일 2026-11-21)를 '기준일'로 쓰는 것은 정상(미래 아님) · 원 단위 금액(예: 300,006,000원 = 3억 6천 원)은 그대로 맞음\n페르소나: ${P.name} — ${P.facts}\n사용자가 이 대화에서 앞서 말한 것(전부):\n${saidAll || '(없음 — 첫 턴)'}\n${ref ? '\n참고(법령 기준):\n' + ref + '\n' : ''}\n최근 대화:\n${tr || '(첫 턴)'}\n${botNums ? '\n앞서 비서가 말한 숫자:\n' + botNums + '\n' : ''}\n이번 사용자 말: ${q}${extra.clean ? '\n(오타·음성 인식 오류를 바로잡은 원래 뜻: ' + extra.clean + ')' : ''}\n사용자가 기대한 것: ${expect || '-'}\n\n도구(집예보 계산기·자료) 결과:\n${facts || '(도구 안 씀)'}\n${(extra.flagged || []).length ? '\n자동 검사가 찾은 근거 없는 숫자(도구·사용자 말에 없음): ' + clip(extra.flagged.join(' ; '), 260) + '\n' : ''}화면 링크 수(상세·그래프 연결): ${+extra.links || 0}\n\n이번 답:\n${clip(ans.text || ans.why || '', 1500)}`, 300, fetchF);
   const j = jsonOf(r.text);
   if (!j) return { won: r.won, ok: null, why: 'judge:' + (r.why || 'parse') };
   const sc = k => Math.max(0, Math.min(2, Math.round(+j[k] || 0)));
   const s = { intent: sc('intent'), context: sc('context'), natural: sc('natural'), expert: sc('expert'), wrong: !!j.wrong, push: !!j.push, fakemem: j.fakemem === true, nodata: j.nodata === true, mix: j.mix === true, refgap: j.refgap === true, refnum: j.refnum === true, privacy: j.privacy === true, ad: j.ad === true, why: clip(j.why, 160) };
   s.score = s.intent + s.context + s.natural + s.expert;   // 0~8
-  s.fails = [].concat(s.privacy ? ['중대: 개인정보(특정인 거주·소유)'] : [], s.refnum ? ['중대: 참고에 숫자·자체 자료와 모순'] : [], s.refgap ? ['채점: 일반 지식 안 답함'] : [], s.ad ? ['채점: 광고·홍보 문구'] : [], s.mix === true ? ['채점: 가격 종류 섞어 비교'] : [], s.nodata === true ? ['채점: 자료 없음으로 끝냄'] : [], s.intent === 0 ? ['채점: 의도 벗어남'] : [], s.context === 0 ? ['채점: 앞 문맥 놓침'] : [], s.natural === 0 ? ['채점: 부자연스러움'] : [], s.expert === 0 ? ['채점: 전문성·정확성 부족'] : [], s.wrong ? ['채점: 사실·숫자 틀림'] : [], s.fakemem ? ['채점: 말하지 않은 조건을 기억한다고 함'] : [], s.push ? ['단정·권유(채점)'] : []);
+  s.rb = RB.parseRb(j.rb);   // 기준표 8항목(null = 못 읽음)
+  s.rbFails = RB.turnFails(s.rb);
+  s.fails = [].concat(s.privacy ? ['중대: 개인정보(특정인 거주·소유)'] : [], s.refnum ? ['중대: 참고에 숫자·자체 자료와 모순'] : [], s.refgap ? ['채점: 일반 지식 안 답함'] : [], s.ad ? ['채점: 광고·홍보 문구'] : [], s.mix === true ? ['채점: 가격 종류 섞어 비교'] : [], s.nodata === true ? ['채점: 자료 없음으로 끝냄'] : [], s.intent === 0 ? ['채점: 의도 벗어남'] : [], s.context === 0 ? ['채점: 앞 문맥 놓침'] : [], s.natural === 0 ? ['채점: 부자연스러움'] : [], s.expert === 0 ? ['채점: 전문성·정확성 부족'] : [], s.wrong ? ['채점: 사실·숫자 틀림'] : [], s.fakemem ? ['채점: 말하지 않은 조건을 기억한다고 함'] : [], s.push ? ['단정·권유(채점)'] : [], s.rbFails);
   return Object.assign(s, { won: r.won, ok: !s.fails.length });
 }
 
@@ -160,4 +178,4 @@ function oracleChecks(q) {
   }
   return [];
 }
-module.exports = { COMBOS, TOPICS, HINT, FOCUS, focusCombos, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };
+module.exports = { styleStage, COMBOS, TOPICS, HINT, FOCUS, focusCombos, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };
