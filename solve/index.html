@@ -94,6 +94,15 @@
       e.preventDefault(); try { window.top.location.href = a.href; } catch (x) { location.href = a.href; }
     });
   }
+  /* 대화로 묻기는 내 비서(실제 AI가 뜻을 먼저 이해 — 대표 12/12·12/15 10:30 '서울에서 가장 살기 좋은 아파트 추천'을 단지 이름으로 읽던 것)로.
+     양식으로 보기(?s=·?form=)는 그대로 여기서. 상담 창(embed)은 머리줄 질문 칸이 내 비서로 바로 가므로 남은 링크만 이어 받음 */
+  var S0 = window.JDJ_SITE || {};
+  if (chat && S0.ASSISTANT_ENABLED === true) {
+    var q0 = ''; try { q0 = sessionStorage.getItem('jdj_guide_chat_in') || q.get('q') || ''; sessionStorage.removeItem('jdj_guide_chat_in'); } catch (e) { q0 = q.get('q') || ''; }
+    var to = '../assistant/' + (q0 ? '?q=' + encodeURIComponent(String(q0).slice(0, 200)) : '');
+    if (emb) { try { window.top.location.href = new URL(to, location.href).href; } catch (e) { location.replace(to); } } else location.replace(to);
+    return;
+  }
   if (on) { if (chat) G.mountChat(document.getElementById('flow')); else G.mountFlow(document.getElementById('flow')); }
 })();
 </script>

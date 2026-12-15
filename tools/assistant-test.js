@@ -50,6 +50,8 @@ const hits = [];
     /* 예외: 홈 화면 아이콘 길게 누르기 바로가기(./?go=asst)는 index.html 머리에서 켜짐·미리 보기일 때만 비서로, 아니면 상담 대화(solve/)로 */
     /* 일반 공개(2026-12-09): 홈 첫 화면 [내 비서에게 물어보기](asstGo — 켜짐·미리 보기일 때만 보임) + 홈 아이콘 바로가기 = 두 곳 */
     if (rel === 'index.html' && (s.match(/assistant\//g) || []).length === 2 && /<a class="asst-go" id="asstGo" hidden href="assistant\/"/.test(s) && /location\.replace\(on\?'assistant\/\?src=pwa-sc':'solve\/\?chat=1&src=pwa-sc'\)/.test(s) && /on=S\.ASSISTANT_ENABLED===true;try\{on=on\|\|localStorage\.getItem\('jdj_assistant_preview'\)==='1';\}/.test(s) && !/preview=assistant/.test(s)) continue;
+    /* 12/15 대표 10:30: 길잡이 대화(solve ?chat=1)는 내 비서가 켜졌을 때만 assistant/?q= 로(머리줄 질문 칸은 tabbar MID_ASST 재사용) */
+    if (rel === 'solve/index.html' && /if \(chat && S0\.ASSISTANT_ENABLED === true\)/.test(s) && (s.match(/assistant\//g) || []).length === 1) continue;
     if (/assistant\//.test(s) || /preview=assistant/.test(s)) hits.push(rel);
   }
 })('');
