@@ -179,6 +179,9 @@
     var P = null, fr = null;
     function close(back) { if (!P || P.hidden) return; P.hidden = true; document.documentElement.classList.remove('jai-lock'); if (back !== false && history.state && history.state.jai) { P._ign = true; history.back(); } if (P._from && P._from.focus) try { P._from.focus({ preventScroll: true }); } catch (e) {} }   // 닫아도 보던 자리 그대로(스크롤 이동 없음)
     function open(text, from) {
+      /* 내 비서가 켜져 있으면 질문은 내 비서(실제 AI)로 바로 — 길잡이 규칙 대화창 대신(대표 12/15 10:30) */
+      var S1 = window.JDJ_SITE || {};
+      if (S1.ASSISTANT_ENABLED === true) { location.href = B + MID_ASST[0] + (text ? '?q=' + encodeURIComponent(String(text).slice(0, 200)) : ''); return; }
       try { if (text) sessionStorage.setItem('jdj_guide_chat_in', text); } catch (e) {}
       if (!P) {
         P = document.createElement('div'); P.className = 'jaip'; P.setAttribute('role', 'dialog'); P.setAttribute('aria-modal', 'true'); P.setAttribute('aria-label', '집예보 상담');

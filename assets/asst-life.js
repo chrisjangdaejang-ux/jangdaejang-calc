@@ -43,9 +43,13 @@
   /* 세금·대출·청약·분양가 계산 같은 고민은 다른 길(길잡이·청약)이 맡음 — '관리비 포함 대출'처럼 섞이면 가로채지 않음 */
   const NOT = /(양도세|취득세|종부세|재산세|세금|비과세|대출|주담대|가점|당첨|청약|분담금|이주비|조합원|증여|상속|낙찰\s*받으면\s*세금)/;
   /** 질문 종류 → 'cost' | 'mart' | 'auction' | '' */
+  const RECO = /(추천|가장|제일|젤|어디가|어디(가|로)?\s*(좋|나아|낫)|어느\s*(동네|지역|단지|아파트|곳)|순위|베스트|top\s*\d|\d+\s*(억|만\s*원)\s*(으로|이면|정도|대|안에서|이하|까지))/i;
   function topicOf(text) {
     const t = String(text || ''); if (t.length < 3 || t.length > 200) return '';
     if (NOT.test(t)) return '';
+    /* '서울에서 가장 살기 좋은 아파트 추천해줘'·'전세 10억으로 살기 좋은 동네 어디야'처럼 여러 단지·지역 중에서 골라 달라는 말은
+       한 단지의 생활환경 질문이 아님 — 여기서 잡지 않고 추천(AI·지역 순위) 몫으로(대표 12/15 10:30: '서울 가장 살기'를 단지 이름으로 읽음) */
+    if (RECO.test(t)) return '';
     if (COST.test(t)) return 'cost';
     if (AUC.test(t) && AUCQ.test(t)) return 'auction';
     if (MART.test(t) && MARTQ.test(t) && !/(상가|임대료|매출|창업|점포\s*(내|차리))/.test(t)) return 'mart';
