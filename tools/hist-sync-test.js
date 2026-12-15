@@ -201,6 +201,9 @@ async function suite(label, makeSql) {
   x = await call('push', { s: SC, msgs: [mk(3)] });
   ok('지우기를 하면 기억을 비워 바로 다시 확인 → 동의 없음 403', x.status === 403 && x.j.why === 'consent' && DOS.get('chat|' + SESS[SC].u).sql.rows().length === 0);
   const CSA = await import(path.join(TMP, 'chatstore.mjs'));
+  /* 12/15 실화면: 동의를 끈 상태에서 '동의 없음'이 기억된 뒤 다시 켜면 10분 동안 거절되던 문제 → 기억한 '동의 없음'은 바로 다시 확인 */
+  CS.authCacheClear(); SESS[SC].chat = ''; x = await call('pull', { s: SC }); ok('동의 끈 상태: 거절(consent)', x.status === 403);
+  SESS[SC].chat = '2026-12-15'; x = await call('pull', { s: SC }); ok('다시 켠 직후: 기억한 동의 없음을 믿지 않고 바로 받음', x.status === 200, x.status);
   CS.authCacheClear(); SESS[SC].chat = '2026-12-15'; n0 = gasCalls.length;
   let hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12); hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 9 * 60e3); const n1 = gasCalls.length;
   hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 11 * 60e3);

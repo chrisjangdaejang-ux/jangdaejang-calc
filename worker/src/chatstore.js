@@ -134,7 +134,8 @@ export async function authOf(env, s, now) {
 export async function histOp(env, op, b, now) {
   now = now == null ? Date.now() : now;
   if (!env.CHATS) return { status: 503, body: { ok: false, why: 'nostore', srv: 'wk' } };
-  const a = await authOf(env, b && b.s, now);
+  let a = await authOf(env, b && b.s, now);
+  if (a.ok && a.hit && !a.chat && op !== 'wipe') { AC.delete(sha256hex('hs|' + b.s)); a = await authOf(env, b && b.s, now); }   // 기억해 둔 '동의 없음'은 믿지 않고 바로 다시 확인(동의를 다시 켠 직후 10분 동안 거절되던 문제 — 12/15 실화면 확인)
   if (!a.ok) return { status: a.why === 'auth' ? 401 : 503, body: { ok: false, why: a.why, srv: 'wk' } };
   if (op !== 'wipe' && !a.chat) return { status: 403, body: { ok: false, why: 'consent', srv: 'wk' } };   // 동의 없으면 보내기·받기 거절(지우기는 동의를 끈 뒤에도 해야 해서 예외)
   const stub = env.CHATS.get(env.CHATS.idFromName('chat|' + a.u), { locationHint: env.LEDGER_HINT || 'apac' });
