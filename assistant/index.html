@@ -83,9 +83,12 @@
 <script src="../assets/asst-budget-search.js?v=1"></script>
 <script src="../assets/asst-nonres.js?v=7"></script>
 <script src="../assets/villa-gap.js?v=1"></script>
-<script src="../assets/assistant-tools.js?v=28"></script>
+<script src="../assets/factors-core.js?v=1"></script>
+<script src="../assets/trackrec-core.js?v=2"></script>
+<script src="../assets/asst-data-tools.js?v=1"></script>
+<script src="../assets/assistant-tools.js?v=29"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=35"></script>
+<script src="../assets/assistant-hybrid.js?v=36"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -733,7 +736,7 @@ html body.gchat-on .jtab{display:flex!important}
       gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
       loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
       loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|land|offi|villa|house|rent|rent\/v|rent\/o)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
-      loadAux: function (p) { var k = 'ax' + p; return /^(poi\/s\d\d|s\d\d_xy)$/.test(String(p)) ? (UNITS[k] || (UNITS[k] = J(RAW + p + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 예산·통근 단지 찾기(budget_search): 역 위치·단지 위치 공개 자료 */
+      loadAux: function (p) { var k = 'ax' + p, RE = (window.JDJ_ADATA && window.JDJ_ADATA.AUX_RE) || /^(poi\/s\d\d|s\d\d_xy)$/; return RE.test(String(p)) ? (UNITS[k] || (UNITS[k] = J(RAW + p + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 예산·통근 단지 찾기(budget_search): 역 위치·단지 위치 공개 자료 · 모든 자료 연결(12/15 — future_value·supply_info·danji_facility·future_plans 덧붙임: asst-data-tools.js AUX_RE 허용 목록의 공개 파일만) */
       loadUnits: function (code) { return UNITS[code] || (UNITS[code] = J(RAW + 'price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); },
       /* 미래 계획(engine #42): data/plans 자료(공식 발표로 확인한 철도·개발 계획 + 역 주변 시세) · 단지 위치(assets/xy/{시도}.json) */
       future: { D: null, SP: null, xyOf: function (d) { var sd2 = String(d && d.code || '').slice(0, 2); if (!/^\d\d$/.test(sd2)) return Promise.resolve(null); return (XYF[sd2] || (XYF[sd2] = J(SITE + 'assets/xy/' + sd2 + '.json'))).then(function (j) { var r = j && j.rows ? j.rows[d.code + '|' + d.dong + '|' + (d.jibun || '')] : null; return r && r.length >= 2 ? [r[0], r[1]] : null; }); } },

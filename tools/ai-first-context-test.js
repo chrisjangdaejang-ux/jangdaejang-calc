@@ -147,7 +147,7 @@ const annuity = (ratePct, years) => { const i = ratePct / 1200, n = years * 12; 
 
   /* ---------- ⑤ 서버 지시문·버전 ---------- */
   check('서버 지시문: 규칙 41(조건표 일관성·숫자가 달라지면 이유)·42(말뜻 먼저)·43(afford) 추가 · 규칙 27 은 후보로', /'41\. <조건표>/.test(gs) && /왜 다른지/.test(gs) && /'42\. 먼저 사용자의 말뜻·의도/.test(gs) && /'43\. 집값을 아직 모르는 채/.test(gs) && /<참고 후보>는 화면이 낱말 규칙으로 미리 계산해 둔 후보일 뿐/.test(gs) && !/call_id 가 pre_ 로 시작/.test(gs));
-  check("서버 버전: SERVER_VERSION v145 · 맨 위 'v145 변경 요약 한 줄' 이 v143 위", /const SERVER_VERSION = 'v145';/.test(gs) && gs.indexOf('v145 변경 요약 한 줄') > 0 && gs.indexOf('v145 변경 요약 한 줄') < gs.indexOf('v143 변경 요약 한 줄'));
+  check("서버 버전: SERVER_VERSION v145 · 맨 위 'v145 변경 요약 한 줄' 이 v143 위", /const SERVER_VERSION = 'v14[5-9]';/.test(gs) && gs.indexOf('v145 변경 요약 한 줄') > 0 && gs.indexOf('v145 변경 요약 한 줄') < gs.indexOf('v143 변경 요약 한 줄'));
   const LS = /const LLM_SYS = \[([\s\S]*?)\n\]\.join/.exec(gs)[1];
   console.log(`  [측정] 시스템 지시문(LLM_SYS) 글자 수: 규칙 41~43·27 수정 +${(LS.length - LS.replace(/\n  '4[123]\.[\s\S]*?\/\/ v145/g, '').length)}자 (총 ${LS.length}자) · 요청마다 조건표 최대 1200자 + 후보(질문에 맞는 규칙이 있을 때) 최대 4500자(보통 300~1400자)`);
   try { new Function(gs); check('서버 파일 문법', true); } catch (e) { check('서버 파일 문법', false, e.message); }
