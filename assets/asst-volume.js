@@ -82,10 +82,12 @@
       assume = [];
       asOf = '요청 범위의 집계 미확인';
       if (v.jimok) {
-        const y = !dong && v.years && v.years[v.years.length - 1];
+        const ys = dong ? (v.dong === dong && v.dongYears) : v.years, y = ys && ys[ys.length - 1];
         if (y) {
-          const period = y.part ? `${y.y}년 ${y.part}월까지` : `${y.y}년`;
-          say = `${subject} 거래는 월별로 확인할 수 없어요. 연도별 자료에서 가장 최근 집계는 ${period} ${N(y.n)}건이에요.`;
+          const period = y.part ? `${y.y}년 1~${y.part}월` : `${y.y}년`;
+          say = `${subject} 거래는 월별로 확인할 수 없어요. 연도별 자료(지분 거래를 뺀 일반 거래)에서 가장 최근 집계는 ${period} ${N(y.n)}건이에요.`;
+          const p = ys.length > 1 && ys[ys.length - 2];
+          if (p && !p.head) say += ` ${p.y}년 한 해는 ${N(p.n)}건이었어요` + (y.part ? '(기간이 달라 바로 비교할 수는 없어요).' : '.');
           nums.push({ k: period, v: `${N(y.n)}건` });
           asOf = period + ' 계약 기준';
           if (y.part) {

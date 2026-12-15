@@ -232,6 +232,20 @@
       const ys = Object.keys(by).map(Number).sort((a, b) => a - b).slice(-3);
       if (ys.length) years = ys.map(y => ({ y, n: by[y], part: String(y) === String(to).slice(0, 4) ? +String(to).slice(4) : 0 }));
     }
+    /* 읍·면·동 지목별 연도 건수(시군구 파일 하나·읍면동 자료가 있을 때만) — 엔진 land_feed.py years(emd) 그대로.
+       12/15 시험(S13881): '옥천면 논밭 몇 건' 에 자료가 있는데도 '확인 안 됨'으로 끝내던 것 */
+    let dongYears = null;
+    if (jks.length && F1 && dsum && F1.e[dsum.dong] && F1.e[dsum.dong].y) {
+      const ey = F1.e[dsum.dong].y, by = {};
+      jks.forEach(k => (ey[k] || []).forEach(r => { by[r[0]] = (by[r[0]] || 0) + (+r[1] || 0); }));
+      const ys = Object.keys(by).map(Number).sort((a, b) => a - b).slice(-3);
+      if (ys.length) dongYears = ys.map(y => ({ y, n: by[y], part: String(y) === String(to).slice(0, 4) ? +String(to).slice(4) : 0 }));
+    }
+    /* 연도 건수 글 — 올해는 '1~N월 잠정 누계'(N월 = 자료 끝 달, 신고 중). 지분 거래·면적·금액 없는 거래는 엔진이 세지 않음(값 계산용 일반 거래만) */
+    const fy = String((F1 || Fs[0]).from || ''), fyY = +fy.slice(0, 4), fyM = +fy.slice(4, 6);
+    [years, dongYears].forEach(a => a && a.forEach(x => { if (x.y === fyY && fyM > 1) x.head = fyM; }));
+    const yTxt = ys => ys.map(x => `${x.y}년${x.head ? ` ${x.head}~${x.part || 12}월(자료 시작 달부터)` : x.part ? ` 1~${x.part}월(${x.part}월은 신고 중 잠정)` : ''} ${n0(x.n)}건`).join(' · ');
+    const YNOTE = '지목별 건수는 지분 거래를 뺀 일반 거래만 센 연도 합계예요. 월별이 없어 전년 같은 기간(1~N월) 비교는 할 수 없고, 위의 전체 토지 월별 건수(지분 거래 포함)와 더하거나 빼서 비교하면 안 돼요';
     /* 지목별 ㎡당 가운데 거래가(최근 36개월 일반 거래 — 시군구 하나일 때만, 자료 값 그대로) */
     let prices = [];
     if (F1 && F1.pj) {
@@ -244,12 +258,14 @@
     const value = { kind: 'land', kindKo: KO, area, code: /^L:/.test(code) ? '' : code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
       say: dirKo(c), monthly, med: null, recent: [], top: [], dongSum: dsum,
       share: hs ? { now: hs.now, yago: hs.yago } : null, rural: ru ? { now: ru.now, yago: ru.yago, pct: ru.pct, say: dirKo(ru) } : null,
-      jimok: jm, jimokKo: JIMOK_KO[jm] || jm, years, prices, nFiles: Fs.length, sgg: F1 ? String(F1.c || codes[0]) : '', dongMiss };
+      jimok: jm, jimokKo: JIMOK_KO[jm] || jm, years, dongYears, prices, nFiles: Fs.length, sgg: F1 ? String(F1.c || codes[0]) : '', dongMiss };
     const basis = [`${area} ${KO} ${span(c.from, c.to)} 계약 ${n0(c.now)}건 — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`];
     if (hs) basis.push(`그중 지분 거래(땅 일부만 사고판 것) ${n0(hs.now)}건(1년 전 ${n0(hs.yago)}건)`);
-    if (ru && jm && jm !== '대') basis.push(`임야·논밭 등(임야·밭·논·과수원·목장용지·잡종지) ${span(ru.from, ru.to)} ${n0(ru.now)}건 — 1년 전 ${n0(ru.yago)}건`);
+    if (ru && jm && jm !== '대') basis.push(`임야·논밭 등(임야·밭·논·과수원·목장용지·잡종지를 모두 합친 것${jm === 'farm' ? ' — 농지(밭·논·과수원)만 센 숫자가 아님' : ''}) ${span(ru.from, ru.to)} ${n0(ru.now)}건 — 1년 전 ${n0(ru.yago)}건`);
     if (dsum) basis.push(`${dong} ${span(dsum.from, dsum.to)} ${n0(dsum.now)}건 — 1년 전 같은 때 ${n0(dsum.yago)}건`);
-    if (years) basis.push(`${JIMOK_KO[jm] || jm} 연도별 거래: ${years.map(x => `${x.y}년${x.part ? `(${x.part}월까지)` : ''} ${n0(x.n)}건`).join(' · ')}`);
+    if (years) basis.push(`${area} ${JIMOK_KO[jm] || jm} 연도별 일반 거래(지분 거래 뺌): ${yTxt(years)}`);
+    if (dongYears) basis.push(`${dsum.dong} ${JIMOK_KO[jm] || jm} 연도별 일반 거래(지분 거래 뺌): ${yTxt(dongYears)}`);
+    if (years || dongYears) basis.push(YNOTE);
     prices.forEach(p => basis.push(`${p.jimok} ㎡당 가운데 거래가 ${n0(p.med)}원(평당 약 ${won(Math.round(p.med * 3.305785 / 10000))}, 최근 3년 일반 거래 ${n0(p.n)}건)`));
     return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String(I.v || Fs[0].v || '').replace(/-/g, '.')})`,
       assume: [dongMiss ? `'${dongMiss}'은(는) 토지 자료에서 찾지 못해 ${area} 전체 숫자예요` : '', `가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
