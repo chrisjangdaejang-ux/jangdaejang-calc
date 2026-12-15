@@ -1080,6 +1080,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     }
     /* 이 대화에서 사용자가 한 말 전부(최근 40개) — 최근 6줄 밖에서 말한 현금·연봉·무주택도 기억(20~30턴 실제 AI 시험 12/11 '되물음 반복' 65건) */
     const usersOf = prev => (prev || []).filter(m => m && m.who === 'me' && m.t).map(m => String(m.t)).slice(-40);
+    /* v144 조건표용 — 앞에서 비서가 말한 AI 답(글 + 도구 결과에서 저장한 숫자·근거 hy.nums)과 그때까지 사용자가 몇 번 물었는지 */
+    const botsOf = prev => { const out = []; let u = 0; (prev || []).forEach(m => { if (!m || m.typing) return; if (m.who === 'me' && m.t) u++; else if (m.who === 'bot' && m.hy && m.hy.kind === 'ai' && m.hy.t) out.push({ t: String(m.hy.t).replace(/\*\*/g, ''), nums: Array.isArray(m.hy.nums) ? m.hy.nums : null, u }); }); return out.slice(-8); };
     /* 카드 답이면 '알아 두면 좋은 개념' 한 줄을 붙임(아이디어 ⑦): 카드 글에 실제로 쓰인 낱말 하나, 이 대화에서 처음일 때만. 모듈이 아직 없거나 맞는 낱말이 없으면 그대로 */
     const withTip = extra => {
       const AC = root.JDJ_ACONCEPT; if (!AC || !extra || !extra.card || extra.card.tip) return extra;
@@ -1470,7 +1472,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         };
         try {
           const r0 = C().classify(t, D, ctx);
-          const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, users: usersOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
+          const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
           let tmo = 0; const tw0 = Date.now();
           /* 새 AI 상담 서버 실시간 답(engine 47 문서 24장): 기다리는 시간이 지나도 답 글이 흘러 들어오는 중이면(4초 안에 새 글 — llm-gateway JDJ_ASTREAM_AT) 끝까지 기다림(최대 45초) — 쓰던 답을 지우고 카드로 끝내지 않게 */
           const chk = res => { const lv = +(root.JDJ_ASTREAM_AT || 0); if (lv > tw0 && Date.now() - lv < 4000 && Date.now() - tw0 < 45000) { tmo = setTimeout(() => chk(res), 1000); return; } res({ fallback: 'wait' }); };
@@ -1862,7 +1864,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (o.hybrid && t && qv === undefined) {
         let H = null;
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-        if (!djOnly && !aiSlow) try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null, users: usersOf(prev) }); } catch (e) { H = null; }
+        if (!djOnly && !aiSlow) try { const r0 = C().classify(t, D, ctx); H = await o.hybrid(t, { guideBusy: !!(ST && ST.id && !ST.done), ruleTop: r0.top ? r0.top.id : null, btn, hq: HQS && root.JDJ_HQ && root.JDJ_HQ.alive(HQS) ? root.JDJ_HQ.brief(HQS.Q) : '', turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing && (m.t || (m.hy && m.hy.t))).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: m.t || m.hy.t })), ctxCard: o.ctxCard ? o.ctxCard(prev, t) : null, users: usersOf(prev), bots: botsOf(prev) }); } catch (e) { H = null; }
         LOG.pop();
         if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; save(); paint(); return; }
       }

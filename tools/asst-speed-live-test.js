@@ -79,23 +79,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let r = await gw.chat({ text: '공실 두 달 가정', turns: [U('월세 300 받을 상가 8억이면?')], today: '2026-12-10', known: '월세 300 · 공실 두 달', pre: [preR], preMs: 3 }, async () => { throw new Error('도구를 다시 부르면 안 됨'); });
   const p0 = posts[0];
   check('미리 계산: 서버 1번 왕복으로 최종 답(도구 고르기 왕복 생략)', r.ok && posts.length === 1 && r.rounds === 1 && r.lat.srv.length === 1 && r.lat.preN === 1, { r, n: posts.length });
-  check('미리 계산 요청 모양: round 2 · items[0]=사용자 글(서버 llmUserMsg 와 같은 틀 + 기억한 조건) · function_call·function_call_output 짝(call_id 같음)',
-    p0.round === 2 && !p0.start && p0.items[0].role === 'user' && /^<오늘>2026-12-10<\/오늘>\n<대화>\n사용자: 월세 300 받을 상가 8억이면\?\n<\/대화>\n<상태>없음<\/상태>\n<기억한 조건>월세 300 · 공실 두 달<\/기억한 조건>\n<새 문장>\n공실 두 달 가정\n<\/새 문장>$/.test(p0.items[0].content)
-    && p0.items[1].type === 'function_call' && p0.items[1].name === 'consult_topic' && p0.items[2].type === 'function_call_output' && p0.items[2].call_id === p0.items[1].call_id, p0.items && p0.items.slice(0, 2));
-  check('미리 계산 결과도 숫자 근거(3,000만·3.75%가 빠지지 않음)·결과 목록에 pre 표시', /3,000만 원/.test(r.text) && /3\.75%/.test(r.text) && r.results[0].pre === 1);
+  check('미리 계산 요청 모양(v145): 후보로만 — round 1 · start.cand(함수 호출·function_call_output 없음) · 서버 1번 왕복',
+    p0.round === 1 && p0.start && typeof p0.start.cand === 'string' && /consult_topic/.test(p0.start.cand) && !p0.items && !JSON.stringify(p0).includes('function_call_output') && p0.start.known === '월세 300 · 공실 두 달', p0.start);
+  check('미리 계산 후보 숫자도 근거(3,000만·3.75%가 빠지지 않음)·답에 쓰인 후보만 결과 목록에 pre 표시', /3,000만 원/.test(r.text) && /3\.75%/.test(r.text) && r.results[0].pre === 1);
   const gsrc = read('tools/agent-backend.gs');
   check('서버 v101 도 받는 모양: round>1 은 items 그대로(llmItems 가 user·function_call·function_call_output 허용)', /if \(kind === 'plan' \|\| round === 1 \|\| \(fx && !Array\.isArray\(b\.items\)\)\) input = \[llmUserMsg/.test(gsrc) && /x\.type === 'function_call' && LLM_TOOL_NAMES\.indexOf\(x\.name\) >= 0/.test(gsrc) && /x\.role === 'user' && typeof x\.content === 'string'/.test(gsrc));
-  check('서버 v102: <기억한 조건>(가림·300자) · 규칙 27(다시 묻지 않기·pre_ 결과로 바로 답·600자)', /const kn = s\.known \? aiMask\(String\(s\.known\), 300\)/.test(gsrc) && /<기억한 조건>\$\{kn\}<\/기억한 조건>/.test(gsrc) && /'27\. <기억한 조건>/.test(gsrc));
-  /* 미리 계산 요청이 거절되면(bad) 붙이지 않은 보통 경로로 다시 — 답이 안 나오는 일 없음 */
-  posts.length = 0;
-  gw = mk((b, k) => k === 1 ? { ok: false, why: 'bad' } : { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: '조건을 알려 주세요.' });
-  r = await gw.chat({ text: '공실 두 달 가정', turns: [], today: '2026-12-10', pre: [preR] }, async () => ({ ok: false }));
-  check('미리 계산 거절(bad) → 보통 경로(round 1·start)로 다시 · 답 나옴', r.ok && posts.length === 2 && posts[1].round === 1 && posts[1].start && r.lat.preFail === 'bad', posts.map(p => p.round));
-  /* Sol 은 미리 계산 안 붙임(추론 항목 모양) */
+  check('서버 v102: <기억한 조건>(가림·300자) · 규칙 27(다시 묻지 않기·<참고 후보> 맞을 때만·600자)', /const kn = s\.known \? aiMask\(String\(s\.known\), 300\)/.test(gsrc) && /<기억한 조건>\$\{kn\}<\/기억한 조건>/.test(gsrc) && /'27\. <기억한 조건>/.test(gsrc));
+  /* v145 Sol 도 후보를 start.cand 로 받음(function_call_output 이 아니라서 추론 항목 모양과 충돌 없음) */
   posts.length = 0;
   gw = mk(() => ({ ok: true, live: true, tier: 'sol', model: 'gpt-6.2-sol', won: 1, step: 'final', text: '답이에요.' }));
   await gw.chat({ text: '양도세랑 대출 둘 다 알려줘 10억 팔고 12억 사요', turns: [], today: '2026-12-10', pre: [preR] }, async () => ({ ok: false }));
-  check('Sol 질문은 미리 계산을 붙이지 않음(지금처럼 round 1)', posts[0].tier === 'sol' && posts[0].round === 1 && posts[0].start, posts[0] && posts[0].round);
+  check('Sol 질문도 후보를 start.cand 로(round 1)', posts[0].tier === 'sol' && posts[0].round === 1 && posts[0].start && /consult_topic/.test(posts[0].start.cand), posts[0] && posts[0].round);
 
   /* 여러 도구 동시 실행 */
   posts.length = 0;

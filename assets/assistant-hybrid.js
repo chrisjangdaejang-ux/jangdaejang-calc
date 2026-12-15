@@ -514,7 +514,7 @@
     return `apt/${d.code}/${id}-${slug}/`;
   }
   const TOOL_LINK = { future_plans: ['지도에서 개발·교통 예정 보기', 'map/'], transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], reg_check: ['지도에서 보기', 'map/'],
-    market_lookup: ['지역 시세 보기', 'map/'], presale_notice: ['청약 공고 보기', 'chungyak/'], consult_topic: ['고민 해결 길잡이', 'solve/'], home_search: ['지도에서 조건으로 찾기', 'map/'], calc_card: ['계산기 열기', 'solve/'], news_rates: ['오늘 브리핑 보기', 'brief/'] };
+    market_lookup: ['지역 시세 보기', 'map/'], presale_notice: ['청약 공고 보기', 'chungyak/'], consult_topic: ['고민 해결 길잡이', 'solve/'], home_search: ['지도에서 조건으로 찾기', 'map/'], calc_card: ['계산기 열기', 'solve/'], news_rates: ['오늘 브리핑 보기', 'brief/'], afford: ['내 집 마련 계산기', 'buy/'] };
   /** 답에 붙일 기존 화면 링크(#176): 단지 상세 → 계산기·청약·지도 */
   async function linksOf(results) {
     const L = [], seen = {};
@@ -531,7 +531,7 @@
   const SELF_DENY = /(알려\s*드렸다면|말씀\s*드렸다면|안내\s*드렸다면|말했다면|그렇게\s*말씀드렸다면|표현은\s*정정)/;
   function noSelfDeny(text) { return String(text || '').split('\n').map(l => l.split(/(?<=[.!?요][*"”’]*) +/).filter(x => !SELF_DENY.test(x)).join(' ').replace(/\*\*\s*\*\*/g, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
   const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', parcel_info: '땅·주택 공적 정보 확인 중', public_stats: '공식 통계 확인 중', trade_volume: '거래량 확인 중', villa_gap: '같은 빌라 매매·전세 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중',
-    market_lookup: '시세 자료 확인 중', presale_notice: '청약 공고 확인 중', consult_topic: '상담 계산 중', life_info: '생활 정보 확인 중', near_station: '가까운 역 찾는 중', home_search: '조건에 맞는 집 찾는 중', rule_info: '제도 안내 찾는 중', calc_card: '집예보 계산기로 계산 중', news_rates: '뉴스·금리 확인 중' };
+    market_lookup: '시세 자료 확인 중', presale_notice: '청약 공고 확인 중', consult_topic: '상담 계산 중', life_info: '생활 정보 확인 중', near_station: '가까운 역 찾는 중', home_search: '조건에 맞는 집 찾는 중', rule_info: '제도 안내 찾는 중', calc_card: '집예보 계산기로 계산 중', news_rates: '뉴스·금리 확인 중', afford: '살 수 있는 집값 계산 중' };
   /* ---------- v18 미리 계산·기억한 조건(실제 AI 시험 12/10 Actions 48487261205 — 응답 p50 12.3초·p95 24.7초, 실패 7/30) ----------
      preTools: 규칙 상담 모듈(asst-rule-tools — 주제 상담·계산기·제도 안내)이 확실히 알아듣는 질문은 실제 AI 에 묻기 전에 이 기기에서 먼저 계산(0원·수 ms)해
        첫 요청에 '이미 부른 도구 결과'로 붙여요(llm-gateway chat req.pre) → 실제 AI 가 도구를 고르는 서버 왕복 1번(약 4~5초)이 빠져요.
@@ -573,13 +573,32 @@
     [/(월세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|만)?\s*원?(?:에\s*\d[\d,]*\s*(?:만\s*원?)?)?)/, '월세'],
     [/(보증금)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '보증금'],
     [/(공실)\s*((?:\d+|한|두|세|네|다섯|여섯)\s*(?:달|개월))/, '공실']];
-  function knownGot(t, info) {
+  /* v144 조건표용 확장(대표 12/15 — 외부 AI 가 앞 대화의 사실을 잃지 않게): got(기존 7 칸 + 집 수·무주택·임대) 외에 more(지역·출퇴근지·목적·예산 상한·매매가 미정·평형·전세 만기·대상 단지)와
+     corr(정정: 앞 값→새 값 — 최신 값이 기준). knownGot 은 예전 그대로 got 만 돌려줌(되묻기 줄이기·addKnown 은 그대로) */
+  const BAD_GU = /^(요구|연구|청구|추구|탐구|도구|기구|입구|출구|지구|전구|문구|질구|사구|구구)$/;
+  function knownFull(t, info) {
     const users = (info && Array.isArray(info.users) && info.users.length ? info.users.map(String) : ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat([String(t || '')]);   // info.users: 대화 전체 사용자 말(화면 guide.js usersOf)
-    const got = {};
+    const got = {}, more = {}, corr = [];
     users.forEach(u0 => {
       /* 정정 '현금 9억 아니고 7억이에요'·'연봉 5천 말고 6천' → 뒤 금액(12/10 실제 AI 시험: 앞 금액 9억을 기억해 정정 전 값으로 다시 계산) */
-      const u = String(u0).replace(new RegExp(AMT + '\\s*(?:이|가)?\\s*(?:아니(?:고|라|구|구요|에요)|말고|가\\s*아니라)\\s*,?\\s*', 'g'), '');
-      KNOWN.forEach(([re, k]) => { const m = re.exec(u); if (m) got[k] = String(m[2]).replace(/\s+/g, ' ').trim(); });
+      const fromAmts = [];
+      const u = String(u0).replace(new RegExp(AMT + '\\s*(?:이|가)?\\s*(?:아니(?:고|라|구|구요|에요)|말고|가\\s*아니라)\\s*,?\\s*', 'g'), m0 => { const a0 = new RegExp('^' + AMT).exec(m0); if (a0) fromAmts.push(a0[0].replace(/\s+/g, ' ').trim()); return ''; });
+      KNOWN.forEach(([re, k]) => {
+        const m = re.exec(u); if (!m) return;
+        const nv = String(m[2]).replace(/\s+/g, ' ').trim(), pv = got[k];
+        const nz = x => String(x).replace(/\s|원/g, '').replace(/천만$/, '천');   // '6천'과 '6천만 원'은 같은 값(정정 아님)
+        if (pv && nz(pv) !== nz(nv)) corr.push({ k, from: pv, to: nv }); else if (!pv && fromAmts.length && nz(fromAmts[0]) !== nz(nv)) corr.push({ k, from: fromAmts[0], to: nv });
+        got[k] = nv;
+      });
+      /* 지역·출퇴근지·목적·예산 상한·매매가 미정·평형·전세 만기(최신 말이 기준) */
+      const gus = []; String(u).replace(/([가-힣]{2,4}구)(?=로|에|의|를|은|는|가|도|만|쪽|부터|까지|\s|$|[.,?!])/g, (m, g) => { if (!BAD_GU.test(g)) gus.push(g); return m; });
+      if (gus.length) more['지역'] = gus[gus.length - 1]; else if (/서울/.test(u) && !more['지역']) more['지역'] = '서울';   // 구 이름이 한 번 나오면 뒤의 '서울' 말이 덮지 않음
+      const cm = /([가-힣]{2,4}구)\s*(?:로|까지|쪽으로)?\s*출퇴근/.exec(u); if (cm && !BAD_GU.test(cm[1])) more['출퇴근지'] = cm[1];
+      if (/(실거주|직접\s*살|거주\s*목적)/.test(u)) more['목적'] = '실거주'; else if (/(갭\s*투자|투자\s*목적|투자용|임대\s*수익)/.test(u)) more['목적'] = '투자';
+      const bm = new RegExp('(?:예산|상한|최대)\\s*(?:은|는|이|가)?\\s*(?:약\\s*)?(' + AMT + ')').exec(u); if (bm) more['예산 상한'] = bm[1].replace(/\s+/g, ' ').trim();
+      if (/(매매가|집값|가격)\S{0,2}\s*(?:를|은|는)?\s*(?:아직\s*)?(?:정하지\s*못|모르|안\s*정했|미정)/.test(u)) more['매매가'] = '아직 미정'; else if (/(\d[\d,.]*\s*(?:억|만)[^.?!]{0,8})\s*(?:짜리|정도)?\s*(?:아파트|집)?\s*(?:을|를)?\s*(?:사|매수|알아)/.test(u) && more['매매가'] === '아직 미정') delete more['매매가'];
+      const pm = /(\d{2,3})\s*(?:㎡|제곱|m2)|(\d{2})\s*평/.exec(u); if (pm) more['평형'] = pm[1] ? pm[1] + '㎡' : pm[2] + '평';
+      const jm = /전세[^.?!]{0,12}(?:만기|끝나)[^.?!]{0,8}?(\d+\s*(?:개월|달|년)(?:\s*(?:뒤|후|남))?)|(?:만기|계약\s*끝)[^.?!]{0,6}?(\d+\s*(?:개월|달)\s*(?:뒤|후|남))/.exec(u); if (jm) more['전세 만기'] = (jm[1] || jm[2]).replace(/\s+/g, ' ');
       /* '5억 아파트 1주택 취득세 얼마야?'처럼 세금 예시 질문의 '1주택'은 내 집 수가 아님(무주택이라고 한 사람이 '1주택(팔 예정)'으로 계산되던 것) */
       const taxEx = /(취득세|양도세|종부세|보유세|비과세|중과)/.test(u) && !/(저는|제가|저희|우리|보유\s*중|갖고|가지고|있어요|있는데|있고)/.test(u);
       /* '송파 아파트 한 채뿐이고'·'집은 2채입니다'(12/12 sim S016·S041·S005·S100 — '한 채뿐'을 못 읽어 '우리 세대가 가진 집이 이 집 하나뿐인가요?'를 다시 물음) */
@@ -589,8 +608,10 @@
       if (/(무주택|집\s*없|집이\s*없)/.test(u)) got['무주택'] = '예';
       if (/(한\s*채|1\s*채|하나)\S{0,3}\s*(는|은)?\s*(임대|세\s*줬|세를\s*줬|세입자)/.test(u) || /임대\s*중/.test(u)) got['임대'] = /(한\s*채|1\s*채|하나)/.test(u) ? '1채 임대 중' : '임대 중';
     });
-    return got;
+    const cx = info && info.ctxCard; if (cx && cx.apt) more['대상 단지'] = String(cx.apt) + (cx.w ? ' ' + cx.w : '');
+    return { got, more, corr };
   }
+  function knownGot(t, info) { return knownFull(t, info).got; }
   /** 이번 말이 주택이 아닌 부동산(상가·건물·오피스텔·토지) 이야기인가 — '무주택'의 '주택'은 빼고 봄 */
   function nonRes(t) { const x = String(t || '').replace(/무주택\S*/g, ''); return /(상가|건물|빌딩|근생|근린생활|오피스텔|공장|창고|사무실|지식산업센터|토지|땅|임야|농지|나대지)/.test(x) && !/(아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권)/.test(x); }
   function knownOf(t, info) {
@@ -628,6 +649,50 @@
     }
     return null;
   }
+  /* ---------- v144 조건표(대표 12/15 — 외부 AI 가 앞 대화를 잃거나 앞 숫자를 이유 없이 뒤집지 않게) ----------
+     매 요청에 붙이는 ≤1200자 표: ① 사용자가 말한 사실(knownFull — 최신 값 기준) ② 바뀐 값(정정 전→후) ③ 비서가 앞 답에서 이미 말한 숫자와 근거(가정).
+     ③은 도구 결과에서 구조로 저장한 hy.nums({what, value, basis})가 있으면 그것을, 없으면 앞 답 글에서 '한도·상한·월 상환…' 줄의 금액만 뽑아요(낱말 규칙으로 길을 고르는 것이 아니라 기억 메모). */
+  const GIVEN_LABEL = /((?:[가-힣]{1,6}\s)?(?:한도|가능|상한|예산|월\s*상환|상환액|부족|필요|취득세|중개보수|이자|원금|DSR|LTV))/;
+  function givenFrom(results) {
+    const T = TL(), won = (T && T.won) || (x => String(x)), out = [], cut = (x, n) => String(x == null ? '' : x).replace(/\s+/g, ' ').trim().slice(0, n);
+    (results || []).forEach(x => {
+      if (!x || !x.r || !x.r.ok || !x.r.value || typeof x.r.value !== 'object') return;
+      const v = x.r.value, a = x.args || {}, as = (x.r.assume || []).filter(Boolean).map(z => cut(z, 40));
+      if (x.tool === 'loan_limit' && v.max != null) out.push({ what: '대출 한도', value: won(v.max), basis: cut(`집값 ${won(a.price)} 가정 · LTV ${Math.round((v.ltv || 0) * 100)}%${a.income ? ' · 연소득 ' + won(a.income) : ' · 소득 심사 전'} · 금리 ${v.rate}% · ${v.term}년`, 90) });
+      else if (x.tool === 'afford') {
+        const gn = String(v.groupName || '').split('(')[0], tail = `금리 ${v.rate}%(스트레스 +${v.stress}%p) · ${v.term}년 · ${gn}`;
+        if (v.dsrPrincipal != null) out.push({ what: '소득(DSR) 기준 대출 원금 한도', value: won(v.dsrPrincipal), basis: cut(`연소득 ${won(a.income)}${a.debt_pay ? ' · 기존 대출 월 ' + won(a.debt_pay) : ' · 기존 대출 없음 가정'} · ${tail}`, 100) });
+        if (v.ceiling != null) out.push({ what: '살 수 있는 집값 상한', value: won(v.ceiling), basis: cut(`현금 ${won(a.cash)} · 담보 비율 ${Math.round((v.ltv || 0) * 100)}% · 대출 ${won((v.at || {}).loan)} · 취득세·중개보수·기타 포함 · ${gn}`, 100) });
+        if (v.fromPay) out.push({ what: '월 상환액으로 빌릴 원금', value: won(v.fromPay.principal), basis: cut(`매달 ${won(v.fromPay.pay)} · 금리 ${v.rate}% · ${v.term}년(DSR 심사 기준 ${won(v.fromPay.principalStress)})`, 100) });
+      } else if (Array.isArray(v.nums)) v.nums.filter(n => n && n.k && n.v).slice(0, 3).forEach(n => out.push({ what: cut(n.k, 24), value: cut(n.v, 30), basis: cut([v.head, n.s, as[0]].filter(Boolean).join(' · '), 90) }));
+    });
+    return out.slice(0, 5);
+  }
+  function givenFromText(tx) {
+    const out = [], re = new RegExp(AMT, 'g');
+    String(tx || '').replace(/\*\*/g, '').split(/(?<=[.!?요다])\s+|\n+/).forEach(sn => {
+      const lab = GIVEN_LABEL.exec(sn), am = sn.match(re); if (!lab || !am || out.length >= 3) return;
+      out.push({ what: lab[1].replace(/\s+/g, ' '), value: am[0].replace(/\s+/g, ' ').trim(), basis: sn.replace(/\s+/g, ' ').trim().slice(0, 80) });
+    });
+    return out;
+  }
+  const BOT_FULL_MIN = 14;
+  function ctabOf(t, info) {
+    const K = knownFull(t, info), P = o => Object.keys(o).map(k => `${k} ${o[k]}`);
+    const facts = P(K.got).concat(P(K.more)).join(' · ');
+    const ch = K.corr.slice(-4).map(c => `${c.k} ${c.from}→${c.to}(지금은 ${c.to})`).join(' · ');
+    const bots = (info && Array.isArray(info.bots) && info.bots.length ? info.bots : ((info && info.turns) || []).filter(x => x && x.r === 'b' && x.k !== 'card').map(x => ({ t: x.t }))).slice(-8);
+    const lines = [];
+    bots.forEach((b, i) => { const g = Array.isArray(b.nums) && b.nums.length ? b.nums : String((b && b.t) || '').length >= BOT_FULL_MIN ? givenFromText(b.t) : []; g.forEach(n => lines.push(`${b.u != null ? '(' + b.u + '번째 답) ' : ''}${n.what} ${n.value}${n.basis ? ' (근거: ' + String(n.basis).slice(0, 130) + ')' : ''}`)); });
+    const head = ['<조건표 — 사용자가 말한 사실·정정·비서가 앞 답에서 이미 말한 숫자>'];
+    if (facts) head.push('말한 사실: ' + facts);
+    if (ch) head.push('바뀐 값: ' + ch);
+    if (!facts && !ch && !lines.length) return '';
+    let txt = head.join('\n'); const keep = [];
+    for (let i = lines.length - 1; i >= 0; i--) { if ((txt + '\n앞 답 숫자:\n' + keep.concat(lines[i]).join('\n')).length > 1200) break; keep.unshift(lines[i]); }   // 넘치면 오래된 것부터 버림
+    if (keep.length) txt += '\n앞 답 숫자:\n' + keep.join('\n');
+    return txt.slice(0, 1200);
+  }
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
@@ -635,7 +700,7 @@
     const p0 = Date.now(), pre = info.noPre ? [] : await preTools(t, info, E).catch(() => []), preMs = Date.now() - p0;   // v18 미리 계산(0원)
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
-    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), pre, preMs }, async (name, args) => {
+    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), ctab: ctabOf(t, info), pre, preMs }, async (name, args) => {
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3) });
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
@@ -656,8 +721,8 @@
     const rs = r.results.map(x => x.r);
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
-    const msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}) };
-    return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })), lat: r.lat || null, pre: r.results.filter(x => x.pre).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
+    const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
+    return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 
   /* ---------- 전체 ---------- */
@@ -880,7 +945,7 @@
     + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, nonRes, addKnown, botAsked, preCard, PRE_TAG };
+  const API = { create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

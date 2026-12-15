@@ -290,9 +290,10 @@
     function build(req) {
       /* 보내는 것: 가린 새 문장 · 가린 최근 대화 몇 줄 · 이어서 묻는 중이면 고민 종류와 아직 필요한 칸 이름 · 허용 도구 이름 · 기준일.
          보내지 않는 것: 기기 번호·로그인 정보·관심 단지 목록·내 일정·위치 */
-      const turns = (req.turns || []).slice(-lim.turns).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, 200) }));
+      let full = 2;   // v144 최근 비서 답 2개(f:1 — 화면 turnsOf)는 900자까지(앞 숫자의 가정이 남게) — 서버 v144 가 같은 규칙으로 읽음
+      const turns = (req.turns || []).slice(-lim.turns).reverse().map(x => { const f = x.f === 1 && x.r !== 'u' && full > 0; if (f) full--; const o = { r: x.r === 'u' ? 'u' : 'b', t: mask(x.t, f ? 900 : 200) }; if (f) o.f = 1; return o; }).reverse();
       return { text: mask(req.text, 600), turns, pending: req.pending ? { goal: String(req.pending.goal || ''), need: (req.pending.need || []).slice(0, 8), known: (req.pending.known || []).slice(0, 12) } : null,
-        tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '', known: req.known ? mask(String(req.known), 300) : '' };   // v13 known: 사용자가 이미 말한 조건 한 줄(되묻기 줄이기 — 서버 v102 부터 읽음)   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
+        tools: (req.tools || []).slice(0, 20), today: req.today || '', hq: req.hq ? mask(String(req.hq), 300) : '', known: req.known ? mask(String(req.known), 300) : '', ctab: req.ctab ? mask(String(req.ctab), 1200) : '', cand: req.cand ? mask(String(req.cand), 4500) : '' };   // v13 known: 사용자가 이미 말한 조건 한 줄(되묻기 줄이기 — 서버 v102 부터 읽음)   // hq: 집 찾기 조건 한 줄(지역·종류·방 수 등 — 개인정보 없음, engine #168)
     }
     const race = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), ms))]);
     async function srv(o, h) {   // h: 흘려보내기 받는 곳(새 AI 상담 서버 — assets/asst-stream.js). 구글 서버는 h 를 쓰지 않음
@@ -354,23 +355,25 @@
       if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
       const start = build(req || {}), pick = pickModel(req || {}, 'chat'), defs = toolDefs();
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
-      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || '')]);   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
+      const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
       const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume }).slice(0, 6000);
-      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;
+      let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
       /* v14 실시간 답(새 AI 상담 서버 흘려보내기 — 대표 12/10 19:08 ③): 글 조각을 받는 대로 화면 준비 말풍선에 보여 줌.
          숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
          최종 답은 지금처럼 전체를 numGuard(+필요하면 재작성) — 화면은 그 답으로 바꿈. 구글 서버 경로면 이 부분은 쓰이지 않음 */
       const view = (req && typeof req.onDelta === 'function') ? req.onDelta : (typeof root.JDJ_ASTREAM_VIEW === 'function' ? root.JDJ_ASTREAM_VIEW : null);
       const c0 = Date.now(), sv = view ? streamView(view, () => srcs.concat(userTexts), (ms, ai) => { if (lat.first == null) lat.first = ms; if (ai && lat.firstAi == null) lat.firstAi = ms; }, c0) : null;
-      /* ① 미리 계산 결과 붙이기 — Luna 만(Sol 은 추론 항목을 함께 보내야 하는 모양이라 지금처럼) */
-      const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object').slice(0, 3);
-      if (pre.length && tier === 'luna') {
-        items = [userMsgOf(start)];
-        pre.forEach((p, i) => { const id = 'pre_' + i + '_' + p.tool; items.push({ type: 'function_call', call_id: id, name: p.tool, arguments: JSON.stringify(p.args || {}) }); });
-        pre.forEach((p, i) => { const s = slimOf(p.r); srcs.push(s); results.push({ tool: p.tool, args: p.args || {}, r: p.r, pre: 1 }); items.push({ type: 'function_call_output', call_id: 'pre_' + i + '_' + p.tool, output: s }); });
-        round0 = 2; lat.preN = pre.length;
-      }
+      /* ① 미리 계산 결과는 '후보'로만(대표 12/15 '외부 AI 가 말뜻·의도·상황·앞 대화를 먼저 이해한 뒤 집예보 자료를 쓰게'):
+         예전에는 화면 낱말 규칙의 결과를 function_call_output(AI 가 직접 고른 도구 결과)로 붙여 규칙이 질문을 잘못 읽으면 AI 가 그 결과에 끌려갔어요.
+         이제 start.cand(서버 v144 가 <참고 후보> 블록으로 — 질문과 맞을 때만 근거, 아니면 무시하고 도구를 직접 호출)로 보내요. 맞는 후보면 AI 가 첫 왕복에서 바로 답해 속도 이득은 그대로.
+         숫자 확인 허용 글에는 후보 숫자를 넣되, 실제로 답에 쓰인 후보(답에 후보 고유 숫자가 있음)만 결과·근거 목록에 남겨요 */
+      const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object' && p.r.ok !== false).slice(0, 3);
+      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, 1400) }));
+      if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
+      cands.forEach(c => srcs.push(c.s));
+      const candNums = c => { const mine = new Set(numsOf(c.s).filter(x => +x >= 100).map(nrm)), base = allowSet([String((req && req.text) || '')].concat(userTexts)); return Array.from(mine).filter(x => !base.has(x)); };
+      const candUsed = text => cands.filter(c => { const ns = candNums(c); if (!ns.length) return false; const an = new Set(numsOf(text).map(nrm)); return ns.some(x => an.has(x)); });
       /* v100 숫자 검증층(대표 12/10 10:41 ② — 숫자는 집예보 계산기·자료 결과만): 최종 답에 도구 결과·사용자 글에 없는 숫자가 있으면 그 답을 거절하고
          '이 숫자들은 근거가 없다 — 도구로 확인하거나 빼고 다시 써라'를 한 번 돌려보냄(재시도 1번 — v13 부터 답이 크게 깨질 때만). 그래도 남으면 그 문장을 빼고(numGuard), 다 빠지면 자체 경로 */
       for (let round = round0; round <= ROUNDS + 1; round++) {
@@ -382,10 +385,6 @@
         if (r && r.wkWhy) lat.wkWhy = String(r.wkWhy).slice(0, 12);   // 새 서버에서 구글로 넘어간 이유(시험 기록)
         if (!r.ok) {
           if (MOCK_WHY[r.why]) { st.live = false; st.why = r.why; return { ok: false, why: 'nolive' }; }
-          /* 미리 계산을 붙인 첫 요청이 거절되면(모양·서버 차이) 붙이지 않은 보통 경로로 한 번 더 — 답이 안 나오는 일 없게 */
-          if (round === round0 && round0 === 2 && !results.some(x => !x.pre) && /^(bad|fail|long)$/.test(String(r.why || ''))) {
-            lat.preFail = String(r.why || ''); items = null; round0 = 1; results.length = 0; srcs.length = 0; round = 0; continue;
-          }
           return note({ ok: false, why: LIMIT_WHY[r.why] || (r.why === 'timeout' ? 'timeout' : 'fail'), srv: r.why, won, lat });
         }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
@@ -404,7 +403,7 @@
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
           if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0, lat });
-          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results, won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
+          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results: results.concat(candUsed(G.text).map(c => ({ tool: c.tool, args: c.args, r: c.r, pre: 1 }))), cands: cands.map(c => ({ tool: c.tool, args: c.args, r: c.r })), won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
         }
         items = (Array.isArray(r.items) ? r.items : []).slice();
         /* ② 여러 도구를 동시에(각 결과는 부른 순서대로 붙임) */
@@ -423,13 +422,6 @@
       }
       st.spent += won;
       return note({ ok: false, why: 'rounds', won, lat });
-    }
-    /** 서버 llmUserMsg 와 같은 모양의 첫 사용자 글(미리 계산 경로 — 서버가 받은 뒤 aiMask 로 한 번 더 가림). b = build() 결과 */
-    function userMsgOf(b) {
-      const turns = (b.turns || []).slice(-lim.turns).map(x => `${x.r === 'u' ? '사용자' : '비서'}: ${String(x.t || '').slice(0, 200)}`).filter(x => !/: $/.test(x));
-      const today = /^\d{4}-\d{2}-\d{2}$/.test(String(b.today || '')) ? b.today : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-      const hq = b.hq ? String(b.hq).slice(0, 300).replace(/[<>]/g, '') : '', kn = b.known ? String(b.known).slice(0, 300).replace(/[<>]/g, '') : '';
-      return { role: 'user', content: `<오늘>${today}</오늘>\n<대화>\n${turns.join('\n') || '(처음)'}\n</대화>\n<상태>없음</상태>${hq ? `\n<검색 조건>${hq}</검색 조건>` : ''}${kn ? `\n<기억한 조건>${kn}</기억한 조건>` : ''}\n<새 문장>\n${String(b.text || '').slice(0, 600)}\n</새 문장>` };
     }
     return { plan, chat, build, cfg, limits: lim, state: st, adapter: () => ADAPTERS[cfg.provider] || null, live: () => st.live };
   }

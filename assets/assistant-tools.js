@@ -196,6 +196,47 @@
         src: [{ t: '금융위원회 가계부채 관리방안·은행업감독규정', url: 'https://www.fsc.go.kr/' }] };
     } };
 
+  /* 살 수 있는 집값(afford) — 집값을 아직 모를 때 '연소득·현금·기존 대출'로 살 수 있는 가격 범위를 거꾸로 계산하고(대출 한도 계산기와 같은 loan-core ctx·dsrMax·maxPrice),
+     '월 상환액 → 빌릴 수 있는 원금'도 같은 연금 공식(loan-core annuity)으로. 금리는 말한 값이 없으면 대출 계산기 기본 가정(연 4%)이고 스트레스 가산·LTV·가격대 한도는 loan-rules 의 기준일 표 그대로 */
+  TOOLS.afford = { t: '살 수 있는 집값·월 상환액으로 빌릴 원금', d: '집값을 모를 때 연소득·현금으로 살 수 있는 집값 범위와 소득(DSR) 기준 대출 원금 한도(income·cash). pay 만 주면 월 상환액으로 빌릴 수 있는 원금. 기존 대출은 월 상환액(debt_pay). 지역은 region(구 이름)이나 code.',
+    args: { income: { type: 'money' }, cash: { type: 'money' }, debt_pay: { type: 'money' }, pay: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, region: { type: 'str' }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, rate: { type: 'int', min: 1, max: 15 }, term: { type: 'int', min: 5, max: 40 } },
+    run(a, E) {
+      const L = E.L, R = L.R;
+      if (!(a.income && a.cash) && !a.pay) return { ok: false, why: 'need', need: [a.income ? 'cash' : 'income'], value: {} };
+      let code = a.code || '';
+      if (!code && a.region) { const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null; code = ex && ex.region && ex.region.code ? ex.region.code : ''; }
+      const unknownRegion = !code && !a.group;
+      const g = a.group || (code ? R.groupOf(code) : L.ANY_GROUP), own = a.own || 'none', rate = a.rate || 4, rateGiven = !!a.rate;
+      const GN = { reg: '규제지역(조정대상·투기과열)', capfree: '수도권 비규제지역', local: '지방(비수도권)' }, OWN = { none: '무주택', first: '생애 첫 집', one: '1주택(기존 집 처분 조건)' };
+      const c0 = L.ctx({ g, own, rtype: 'var', income: a.income || 0, cash: a.cash || 0, debt: (a.debt_pay || 0) * 12, rate, term: a.term });
+      const term = c0.term, assume = [`${OWN[own]} 기준`, `금리 연 ${rate}%${rateGiven ? '' : '(대출 계산기 기본 가정 — 실제 금리 아님)'} · ${term}년 원리금 균등${a.term && a.term > term ? ` (말씀하신 ${a.term}년은 이 지역 규제 최대 ${term}년으로 줄였어요)` : ''}`,
+        `소득 기준(DSR)에는 금리에 스트레스 금리 ${c0.stress}%p를 더해요(변동금리 기준, 규칙 기준일 ${R.ASOF})`, `담보 비율(LTV) ${Math.round(c0.ltv * 100)}% · 은행 DSR ${Math.round(c0.dsrRatio * 100)}%`];
+      const value = { group: g, groupName: GN[g], own, rate, term, stress: c0.stress, dsrRate: Math.round((rate + c0.stress) * 100) / 100, ltv: c0.ltv, regionKnown: !unknownRegion }, basis = [];
+      if (a.pay) {
+        const an = L.annuity(rate, term), anS = L.annuity(rate + c0.stress, term);
+        value.fromPay = { pay: a.pay, principal: Math.floor(a.pay * an), principalStress: Math.floor(a.pay * anS), perMan: Math.round(L.monthly(10000, rate, term)) };
+        basis.push(`매달 ${won(a.pay)}를 연 ${rate}%로 ${term}년 갚는 원금 = ${won(value.fromPay.principal)}`, `같은 금액을 DSR 심사(스트레스 금리 ${c0.stress}%p 더한 연 ${value.dsrRate}%)로 보면 원금 ${won(value.fromPay.principalStress)}`);
+      }
+      if (a.income && a.cash) {
+        const dsrP = Math.floor(L.dsrMax(c0)), room = Math.max(0, a.income * c0.dsrRatio - (a.debt_pay || 0) * 12);
+        const pAll = L.maxPrice(c0, undefined), pLtv = L.maxPrice(c0, Infinity), c1 = L.ctx({ g, own, rtype: 'var', income: a.income, cash: a.cash, debt: (a.debt_pay || 0) * 12, rate, term: a.term });
+        const n = pAll ? L.need(pAll, c1, undefined) : null, cd = n ? n.cost : null;
+        let cashOnly = 0; for (let P = 1000; P <= 800000; P += 100) { if (P + L.extra(P, Object.assign({}, c1), false) <= a.cash) cashOnly = P; else break; }
+        value.dsrPrincipal = dsrP; value.dsrPayYear = Math.round(room); value.dsrPayMonth = Math.round(room / 12);
+        value.ceiling = pAll; value.ceilingLtvOnly = pLtv; value.cashOnly = cashOnly;
+        if (n) value.at = { price: pAll, loan: Math.floor(n.loan.L), by: n.loan.by, cost: Math.round(n.need - (pAll - n.loan.L)), tax: Math.round(cd.acq - cd.relief + cd.edu + cd.farm), broker: Math.round(cd.broker), etc: c1.etc, own: Math.round(n.need), left: Math.round(a.cash - n.need), pay: Math.round(L.monthly(n.loan.L, rate, term)) };
+        value.range = { lo: cashOnly, hi: pAll };
+        basis.push(`소득 기준(DSR): 연소득 ${won(a.income)} × ${Math.round(c0.dsrRatio * 100)}%${a.debt_pay ? ` − 기존 대출 연 원리금 ${won(Math.round(a.debt_pay * 12))}` : ''} = 매달 ${won(Math.round(room / 12))}까지 → 대출 원금 ${won(dsrP)}`,
+          (pLtv === pAll ? `담보 비율·가격대 한도로 살 수 있는 집값 상한 ${won(pLtv)} — 소득 기준(DSR)은 이 한도를 더 줄이지 않아요` : `담보 비율·가격대 한도만 보면 살 수 있는 집값 ${won(pLtv)}, 소득 기준까지 함께 보면 ${won(pAll)}`),
+          `현금 ${won(a.cash)}으로 필요한 돈(집값 − 대출 + 취득세·중개보수·기타 ${won(c1.etc)})을 맞추는 상한 — 대출 없이 현금만이면 ${won(cashOnly)}`);
+        if (n) basis.push(`상한 ${won(pAll)}일 때: 대출 ${won(Math.floor(n.loan.L))}(막는 규칙: ${({ LTV: '담보 비율', CAP: '가격대별 최대 금액', DSR: '소득 기준(DSR)', DTI: '소득 기준(DTI)', BAN: '대출 금지' })[n.loan.by] || n.loan.by}), 취득세·중개보수·기타 ${won(Math.round(n.need - (pAll - n.loan.L)))}, 월 상환 ${won(value.at.pay)}`);
+        if (unknownRegion) assume.push('지역을 몰라 수도권 비규제지역으로 계산했어요 — 규제지역이면 담보 비율이 낮아 상한이 줄어요');
+        assume.push('취득세·중개보수는 집예보 세금·중개보수 엔진 값(중개보수는 법정 상한), 이사·등기·수리 등 기타 비용 1,000만 원 가정', '이미 가진 다른 주택담보·신용대출은 월 상환액(debt_pay)으로만 반영해요');
+        if (!a.debt_pay) assume.push('기존 대출은 없다고 계산했어요');
+      }
+      return { ok: true, value, basis, asOf: `대출 규칙 기준일 ${R.ASOF} · 규제지역 ${R.REG_CHECKED}`, assume, src: [{ t: '금융위원회 가계부채 관리방안·스트레스 DSR 시행방안', url: 'https://www.fsc.go.kr/' }] };
+    } };
+
   /* 갈아타기 순자금: 판 돈 − 세금 − 중개보수 − 갚을 대출 = 손에 남는 돈 → 살 집 + 취득세 + 중개보수 − 대출 = 필요한 내 돈 → 부족/여유 */
   TOOLS.switch_funds = { t: '갈아타기 순자금', args: { sale: { type: 'money', req: 1 }, tax: { type: 'int', min: 0, max: 9999999, req: 1 }, debt: { type: 'int', min: 0, max: 9999999 }, buy: { type: 'money', req: 1 }, buy_tax: { type: 'int', min: 0, max: 9999999, req: 1 }, loan: { type: 'int', min: 0, max: 9999999, req: 1 }, cash: { type: 'int', min: 0, max: 9999999 } },
     run(a, E) {
@@ -614,6 +655,11 @@
         return R.run(k, a.q);
       } };
   });
+
+  /* 예산·통근 조건으로 단지 찾기(대표 12/15 실제 화면 — '전세 10억 서울 아파트' → '삼성역까지 대중교통 30분'에 '후보를 찾지 못했어요'): 로직은 assets/asst-budget-search.js(통근 어림은 assets/asst-transit.js) */
+  TOOLS.budget_search = { t: '예산·통근 조건 단지 찾기', d: 'deal: jeonse 전세·sale 매매·wolse 월세. max·min: 만 원(전세는 보증금, 사용자가 말한 예산 그대로). region: 시·도나 시·군·구(예 서울·부산·강남구). commute_to: 직장·목적지 지하철역 이름(예 삼성역), commute_max: 대중교통 최대 분, 둘 다 있을 때만 통근 조건(집예보는 지하철+도보 어림한 추정이라 결과의 추정 표시를 그대로 전하세요). area: 전용㎡(84 → 76~92). rent_max: 월세 상한(만 원). kind: 기본 apt(아파트만 — villa·offi 는 안내만). sort: price(예산 상한에 가까운 순, 기본)·commute·trades. 사용자가 예산·지역·통근 조건을 말하면 단지 이름을 묻지 말고 먼저 이 도구로 후보를 찾고, rows 의 단지·값·기준 월·통근 시간을 그대로 쓰세요.',
+    args: { deal: { type: 'enum', opts: ['jeonse', 'sale', 'wolse'], req: 1 }, max: { type: 'money', req: 1 }, region: { type: 'str', req: 1 }, min: { type: 'money' }, area: { type: 'int', min: 20, max: 300 }, rent_max: { type: 'money' }, kind: { type: 'enum', opts: ['apt', 'villa', 'offi'] }, commute_to: { type: 'str' }, commute_max: { type: 'int', min: 5, max: 120 }, sort: { type: 'enum', opts: ['price', 'commute', 'trades'] }, n: { type: 'int', min: 1, max: 10 } },
+    async run(a, E) { const B = root.JDJ_BSEARCH || req('./asst-budget-search.js'); return B ? B.run(a, E) : { ok: false, why: 'nodata' }; } };
 
   const NAMES = Object.keys(TOOLS);
 

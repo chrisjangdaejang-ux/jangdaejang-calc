@@ -201,6 +201,9 @@ async function suite(label, makeSql) {
   x = await call('push', { s: SC, msgs: [mk(3)] });
   ok('지우기를 하면 기억을 비워 바로 다시 확인 → 동의 없음 403', x.status === 403 && x.j.why === 'consent' && DOS.get('chat|' + SESS[SC].u).sql.rows().length === 0);
   const CSA = await import(path.join(TMP, 'chatstore.mjs'));
+  /* 12/15 실화면: 동의를 끈 상태에서 '동의 없음'이 기억된 뒤 다시 켜면 10분 동안 거절되던 문제 → 기억한 '동의 없음'은 바로 다시 확인 */
+  CS.authCacheClear(); SESS[SC].chat = ''; x = await call('pull', { s: SC }); ok('동의 끈 상태: 거절(consent)', x.status === 403);
+  SESS[SC].chat = '2026-12-15'; x = await call('pull', { s: SC }); ok('다시 켠 직후: 기억한 동의 없음을 믿지 않고 바로 받음', x.status === 200, x.status);
   CS.authCacheClear(); SESS[SC].chat = '2026-12-15'; n0 = gasCalls.length;
   let hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12); hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 9 * 60e3); const n1 = gasCalls.length;
   hr = await CS.histOp(env, 'push', { s: SC, msgs: [mk(1)] }, 1e12 + 11 * 60e3);
@@ -227,7 +230,7 @@ function staticChecks() {
   check('index.js: ChatStore 내보내기 · /hist/ 길 3개', /export \{ ChatStore \} from '\.\/chatstore\.js'/.test(idx) && /\/\^\\\/hist\\\/\(push\|pull\|wipe\)\$\//.test(idx));
   check('chatstore.js: 비밀값·카카오 회원번호 없음 · 대화 글을 console 에 남기지 않음', !/console\./.test(cs) && !/kakao|카카오id|sk-/i.test(cs.replace(/카카오 회원번호가 아님|카카오 회원번호는|카카오 회원번호 없음|카카오 계정|카카오 회원/g, '')));
   const gs = read('tools/agent-backend.gs');
-  check('서버: v144 · 머리 요약이 v143 위 · chatAuth 는 USER_ACTIONS 에 있고 잠금·쓰기 없음', /const SERVER_VERSION = 'v144';/.test(gs) && gs.indexOf('v144 변경 요약') > 0 && gs.indexOf('v144 변경 요약') < gs.indexOf('v143 변경 요약') && /USER_ACTIONS = \{[^}]*chatAuth: 1/.test(gs) && /if \(b\.action === 'chatAuth'\) return chatAuth\(b\);\s*\/\/[^\n]*\n\s*return withLock/.test(gs) && !/function chatAuth\(b\) \{[^}]*(setValue|appendRow|put)/.test(gs));
+  check('서버: v144 이상 · 머리 요약이 v143 위 · chatAuth 는 USER_ACTIONS 에 있고 잠금·쓰기 없음', /const SERVER_VERSION = 'v1(4[4-9]|[5-9]\d)';/.test(gs) && gs.indexOf('v144 변경 요약') > 0 && gs.indexOf('v144 변경 요약') < gs.indexOf('v143 변경 요약') && /USER_ACTIONS = \{[^}]*chatAuth: 1/.test(gs) && /if \(b\.action === 'chatAuth'\) return chatAuth\(b\);\s*\/\/[^\n]*\n\s*return withLock/.test(gs) && !/function chatAuth\(b\) \{[^}]*(setValue|appendRow|put)/.test(gs));
   const pg = read('assistant/index.html'), HSJ = read('assets/hist-sync.js'), auth = read('assets/auth.js');
   check('화면: hist-sync.js 불러옴(acct-sync 뒤)', pg.indexOf('acct-sync.js') > 0 && pg.indexOf('acct-sync.js') < pg.indexOf('hist-sync.js') && /hist-sync\.js\?v=\d+/.test(pg));
   check('화면: 설정 스위치 문구·끈 뒤 안내 문구', pg.includes('id="acChat"') && pg.includes('대화 기록도 내 계정에 저장') && pg.includes('서버에 저장된 대화 기록을 지웠어요. 이 기기의 대화는 그대로예요.') && /AY\.setChat\(LSO, (true|false)\)/.test(pg));
