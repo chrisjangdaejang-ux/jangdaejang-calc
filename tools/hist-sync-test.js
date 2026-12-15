@@ -245,6 +245,7 @@ async function clientChecks(makeSql) {
   const head = read('tools/auth-test.js');
   const cut = head.slice(0, head.indexOf("\nconst rows = [];"));
   const H = new Function('require', '__dirname', cut + '\n;return { post, ctx, R, sheets, setUser: u => { kakaoUser = u; } };')(require, path.join(ROOT, 'tools'));
+H.ctx.ACCT_FROM_MS = 0;   // 시험은 시행일 뒤로 가정
   const KID = 4012345678;
   const login = () => H.post({ action: 'kakaoLogin', code: 'abcDEF1234567890_-xyz', redirectUri: H.R });
   const sA1 = login(), sA2 = login();

@@ -177,7 +177,7 @@
 
   /* ---------- 서버와 주고받기 ---------- */
   const AU = () => root.JDJ_AUTH || null;
-  const gateOn = () => { try { const C = root.JDJ_SITE || {}; if (root.localStorage.getItem('jdj_assistant_preview') === '1') return true; if (C.ACCT_SYNC_LIVE !== true) return false; const f = C.ACCT_SYNC_FROM ? Date.parse(C.ACCT_SYNC_FROM) : 0; return !(f > 0) || Date.now() >= f; } catch (e) { return false; } };   // 처리방침 승인 전에는 운영자 미리 보기 기기만(config ACCT_SYNC_LIVE — 대표 승인 뒤 true)
+  const gateOn = () => { try { const C = root.JDJ_SITE || {}; const f = C.ACCT_SYNC_FROM ? Date.parse(C.ACCT_SYNC_FROM) : 0; if (C.ACCT_SYNC_LIVE === true && (!(f > 0) || Date.now() >= f)) return true; return root.localStorage.getItem('jdj_assistant_preview') === '1'; } catch (e) { return false; } };   // 처리방침 승인 전에는 운영자 미리 보기 기기만(config ACCT_SYNC_LIVE — 대표 승인 뒤 true)
   const live = () => { const a = AU(); return gateOn() && !!(a && a.on && a.on() && a.user && a.user()); };
   const who = () => { const a = AU(); const u = a && a.user && a.user(); return u ? txt(u.nick, 40) : ''; };
 

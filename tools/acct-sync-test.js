@@ -12,6 +12,7 @@ const check = (n, c, i) => { if (c) ok++; else { bad++; console.log('  실패:',
 const head = fs.readFileSync(path.join(__dirname, 'auth-test.js'), 'utf8');
 const cut = head.slice(0, head.indexOf("\nconst rows = [];")).replace("cleanUserData };", "cleanUserData, cleanAsst, cleanPlace };");
 const H = new Function('require', '__dirname', cut + '\n;return { post, T, sheets, ctx, R, calls };')(require, __dirname);
+H.ctx.ACCT_FROM_MS = 0;   // 시험은 시행일 뒤로 가정(시행 전 거절은 아래 따로 시험)
 const login = () => H.post({ action: 'kakaoLogin', code: 'abcDEF1234567890_-xyz', redirectUri: H.R });
 const sessA = login(), sessB = login();
 let net = 0, logged = true;
@@ -83,6 +84,8 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   check('서버: 대화·금액 칸은 받지 않음', !/chat|log|money|cash|income|bp|대화/.test(JSON.stringify(c)), c);
   c = CA(Object.assign({}, good, { pl: [{ id: 'p1', d: '2026-13-45', k: 'visit', at: NOW }, { id: 'p2', d: '2026-12-20', k: 'hack', at: NOW }, { id: 'p3', d: '2026-12-20', k: 'visit', t: '전화 01012345678 메모', at: NOW }] }), NOW);
   check('서버: 일정 — 종류 아닌 것 거절·긴 숫자 지움', c.pl.length === 1 && !/0101/.test(c.pl[0].t) || c.pl.length === 2, c.pl);
+  { H.ctx.ACCT_FROM_MS = 8.64e15; const sP = login(); const r0 = H.post({ action: 'userSave', s: sP.s, data: { asst: good, cs: { at: TODAY, asst: TODAY, chat: TODAY } } }); const ca = H.post({ action: 'chatAuth', s: sP.s });
+    check('서버 시행일 전(운영자 아님): 비서 기록·동의 기록 저장 안 함 · 대화 동의 없음으로 응답', r0.ok && !serverAsst(sP).on && !H.post({ action: 'userLoad', s: sP.s }).data.cs.at && ca.chat === '', JSON.stringify({ a: serverAsst(sP).on, cs: H.post({ action: 'userLoad', s: sP.s }).data.cs, ca, adm: H.ctx.bIsAdmin && H.ctx.bAdminIds && H.ctx.bAdminIds() })); H.ctx.ACCT_FROM_MS = 0; }
   let sv = H.post({ action: 'userSave', s: sessA.s, data: { asst: good } });
   check('서버: userSave 가 asst 를 저장·userLoad 가 돌려줌', sv.ok && serverAsst(sessA).on === TODAY && serverAsst(sessA).nt[0].t === '무주택' && serverAsst(sessB).dj.length === 1);
   sv = H.post({ action: 'userSave', s: sessA.s, data: { asst: Object.assign({}, good, { on: '' }) } });
@@ -245,3 +248,31 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   console.log((ok ? '  통과: ' : '  실패: ') + '계정 저장·대화 기록 동기화 스위치: 처리방침에 항목(#asst·#chatlog)이 있을 때만 켬');
   if (!ok) process.exitCode = 1;
 }
+
+/* 처리방침 '시행 7일 전 공지' — 12/22 전에는 일반 기기 꺼짐, 시행 뒤·미리 보기 기기는 켜짐 (대표 12/15 10:47) */
+{
+  const src = fs.readFileSync(path.join(__dirname, '../assets/config.js'), 'utf8');
+  const pv = fs.readFileSync(path.join(__dirname, '../privacy/index.html'), 'utf8');
+  const m = /ACCT_SYNC_FROM:\s*'([^']+)'/.exec(src);
+  const f = m ? Date.parse(m[1]) : NaN;
+  const okDate = m && f === Date.parse('2026-12-22T00:00:00+09:00') && /12월 15일 공지 · 2026년 12월 22일 시행/.test(pv) && !/12\.15 시행/.test(pv);
+  console.log((okDate ? '  통과: ' : '  실패: ') + '시행일 12/22 · 공지 12/15 · 처리방침 표시 일치');
+  const noPolice = !/대검찰청|경찰청/.test(pv) && /118/.test(pv) && /1833-6972/.test(pv);
+  console.log((noPolice ? '  통과: ' : '  실패: ') + '상담 기관은 118·1833-6972 두 곳만');
+  const box = { JDJ_SITE: { ACCT_SYNC_LIVE: true, ACCT_SYNC_FROM: m && m[1] }, localStorage: { s: {}, getItem(k) { return this.s[k] || null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } } };
+  const code = fs.readFileSync(path.join(__dirname, '../assets/acct-sync.js'), 'utf8');
+  const g = /const gateOn = \(\) => \{([\s\S]*?)\};   \/\//.exec(code);
+  const gate = (now) => { const R = box; const D = { now: () => now }; return new Function('root', 'Date', g[1].replace(/^\s*try \{/, 'try {'))(R, Object.assign(function () {}, { parse: Date.parse, now: D.now })); };
+  const before = gate(Date.parse('2026-12-21T23:59:00+09:00')), after = gate(Date.parse('2026-12-22T00:00:01+09:00'));
+  box.localStorage.setItem('jdj_assistant_preview', '1'); const pre = gate(Date.parse('2026-12-16T10:00:00+09:00'));
+  const ok3 = before === false && after === true && pre === true;
+  console.log((ok3 ? '  통과: ' : '  실패: ') + `날짜 문: 시행 전 일반 ${before} · 시행 뒤 ${after} · 미리 보기 기기 ${pre}`);
+  if (!(okDate && noPolice && ok3)) process.exitCode = 1;
+}
+/* 시행일 전: 운영자 아닌 회원이 보낸 비서 기록·동의 기록은 서버가 받지 않음 (대표 12/15 10:47 — 처리방침 사전 공지 약속) */
+(async () => {
+  const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+  const ok = /var ACCT_FROM_MS = Date\.parse\('2026-12-21T15:00:00Z'\)/.test(gs) && /if \(!acctOpen\(u\.k\)\) \{ delete data\.asst; delete data\.cs; \}/.test(gs) && /chat: cs && acctOpen\(u\.k\) \? cs\.chat : ''/.test(gs);
+  console.log((ok ? '  통과: ' : '  실패: ') + '서버 시행일 문(12/22 00:00 KST, 운영자 예외)·userSave·chatAuth 적용');
+  if (!ok) process.exitCode = 1;
+})();
