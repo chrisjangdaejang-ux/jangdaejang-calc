@@ -153,7 +153,7 @@
     list.forEach(r => { const w = F ? [0.4, 0.35, 0.1, 0.15] : [0, 0.55, 0.2, 0.25];
       r.sc = Math.round(100 * ((F && r.cm ? w[0] * nz(r.cm.min, rC, 1) : 0) + w[1] * nz(+r.area || 0, rA) + w[2] * nz(+r.price || 0, rP) + w[3] * nz(Math.min(12, +r.n || 0), rN)) - (r.thin ? 30 : 0)); });
     const SORTS = {
-      best: (x, y) => (y.sc - x.sc) || cmpP(x, y),
+      best: (x, y) => (x.thin - y.thin) || (y.sc - x.sc) || cmpP(x, y),   // 거래 적은 곳은 점수와 상관없이 뒤(12/15 회귀 재생: 강남 10억 이하에서 6개월 1건 단지가 1위)
       area: (x, y) => (x.thin - y.thin) || ((+y.area || 0) - (+x.area || 0)) || (x.price - y.price),
       cheap: (x, y) => (x.thin - y.thin) || (x.price - y.price) || ((+y.area || 0) - (+x.area || 0)),
       commute: F ? (x, y) => (x.thin - y.thin) || (x.cm.min - y.cm.min) || (y.price - x.price) : cmpP,
