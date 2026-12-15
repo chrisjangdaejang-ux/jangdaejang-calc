@@ -48,11 +48,12 @@ async function runHomeCheck({ browser, port, TOKEN, EP, WK, log }) {
       const ord = h.order.filter(x => x != null); if (ord.some((y, i) => i && y < ord[i - 1])) r.fails.push('배치 순서 다름: ' + JSON.stringify(h.order));
       /* 질문 → 내 비서로 이동 → 실제 AI 답 */
       await pg.fill('#h2Q', Q);
-      await Promise.all([pg.waitForURL(/\/assistant\//, { timeout: 20000 }), pg.press('#h2Q', 'Enter')]).catch(() => r.fails.push('내 비서로 이동 안 함'));
+      await pg.press('#h2Q', 'Enter'); await pg.waitForURL(/\/assistant\//, { timeout: 20000 }).catch(() => {}); if (!/\/assistant\//.test(pg.url())) r.fails.push('내 비서로 이동 안 함');
       const asked = await pg.waitForFunction(q => (document.body.innerText || '').indexOf(q) >= 0, Q, { timeout: 20000 }).then(() => true).catch(() => false);
       if (!asked) r.fails.push('내 비서에 질문이 안 넘어감');
       r.url = pg.url().replace(/^http:\/\/127\.0\.0\.1:\d+/, '');
       const t0 = Date.now();
+      await pg.waitForFunction(() => !!window.JDJ_LAST_TRACE, null, { timeout: 90000 }).catch(() => {});
       const ans = await pg.waitForFunction(() => { const b = [...document.querySelectorAll('.gb.bot.hy')].pop(); const t = b ? b.innerText : ''; return t && t.length > 20 && !/답을 만드는 중|생각하는 중/.test(t) ? t : null; }, null, { timeout: 90000 }).then(x => x.jsonValue()).catch(() => '');
       r.ms = Date.now() - t0; r.ans = String(ans || '').replace(/\s+/g, ' ').slice(0, 220);
       const tr = await pg.evaluate(() => window.JDJ_LAST_TRACE || null).catch(() => null);
