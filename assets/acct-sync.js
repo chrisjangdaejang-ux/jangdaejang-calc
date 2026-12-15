@@ -9,6 +9,7 @@
    - 옮기지 않는 것: 대화 원문(jdj_asst_thread), 물어본 문장(amem q), 비교 기록(amem cmp — 시세 금액이 들어 있음), 소득·현금·보증금 같은 금액, localStorage 원본.
    - 합치기 merge(): 같은 항목은 한 번만, 같은 항목이 둘 다 있으면 더 늦게 바꾼 쪽, 한 기기에서 지운 것은 '지움 기록'(30일)으로 남겨 다른 기기가 되살리지 않게.
    - 동의를 끄면 서버 사본을 바로 지워요(기기 안 기록은 그대로). 로그아웃하면 기기 기록은 두고 주고받기만 멈춰요. 탈퇴하면 서버가 회원 자료째 지워요(userDelete).
+   - 대화 기록 계정 저장(대표 12/15, assets/hist-sync.js): 대화 동의(chat)를 끄면 서버의 대화 사본도 바로 지워요(histWipe — 못 지우면 표시 'jdj_hsync_wipe' 를 남겨 다음에 지움).
    window.JDJ_ASYNC */
 (function (root) {
   'use strict';
@@ -234,7 +235,7 @@
     return wipePending(ls).then(ok => ({ ok: true, state: 'off', wiped: ok }));
   }
   /** 탈퇴·계정 전환 때 이 기기 표시 모두 지움(기기 안 기록은 그대로) */
-  function forget(ls) { try { ls.removeItem(KEY); ls.removeItem(WIPE); ls.removeItem('jdj_async_cs'); } catch (e) {} }
+  function forget(ls) { try { ls.removeItem(KEY); ls.removeItem(WIPE); ls.removeItem('jdj_async_cs'); ls.removeItem('jdj_hsync'); ls.removeItem(HW); } catch (e) {} }
 
   /* ---------- 화면 쪽 이음: 기기 기록이 바뀌면 잠시 뒤 맞추기 ---------- */
   const WATCH = ['jdj_amem', 'jdj_asst', 'jdj_asst_plan'];
@@ -260,6 +261,36 @@
     return { known: ISO.test(String(j.at || '')), v: String(j.v || ''), at: String(j.at || ''), asst: ISO.test(String(j.asst || '')), chat: ISO.test(String(j.chat || '')), asstAt: ISO.test(String(j.asst || '')) ? j.asst : '', chatAt: ISO.test(String(j.chat || '')) ? j.chat : '' };
   }
   const putCs = (ls, rec) => sj(ls, CS, Object.assign({ v: CS_VER, at: '', asst: '', chat: '', mk: '', who: who() }, rec, { who: who() }));
+
+  /* ---------- 대화 기록 서버 사본 지우기(새 AI 상담 서버 /hist/wipe — 세션만 확인, 동의를 끈 뒤에도 가능) ---------- */
+  const HW = 'jdj_hsync_wipe', WKRE = /^https:\/\/[a-z0-9.-]+\.workers\.dev$/;
+  const sessOf = ls => { const j = ls && gj(ls, 'jdj_auth'); return j && /^[0-9a-f]{64}$/.test(String(j.s || '')) ? String(j.s) : ''; };
+  const wkUrl = opt => { const u = String(opt && opt.url ? opt.url() : ((root.JDJ_SITE || {}).AI_WORKER_URL || '')).replace(/\/+$/, ''); return WKRE.test(u) ? u : ''; };
+  /** 서버에 저장된 내 대화 기록 지우기. 못 지우면(로그아웃·연결 안 됨) 표시를 남겨 다음에 로그인할 때 지움 → {ok, state, wiped} */
+  function histWipe(ls, opt) {
+    opt = opt || {};
+    try { ls.setItem(HW, who() || '1'); ls.removeItem('jdj_hsync'); } catch (e) {}
+    const F = opt.fetch || (typeof fetch === 'function' ? fetch.bind(root) : null), s = sessOf(ls), u = wkUrl(opt);
+    if (!F || !s || !u) return Promise.resolve({ ok: true, state: s ? 'nonet' : 'loggedout', wiped: false });
+    return Promise.resolve().then(() => F(u + '/hist/wipe', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ s }) }))
+      .then(r => r.json()).then(j => { const ok = !!(j && j.ok); if (ok) { try { ls.removeItem(HW); } catch (e) {} } return { ok: true, state: ok ? 'wiped' : 'retry', wiped: ok }; })
+      .catch(() => ({ ok: true, state: 'retry', wiped: false }));
+  }
+  /** 지우지 못한 표시가 남아 있으면 지우기(로그인 중일 때만) */
+  function histWipePending(ls, opt) {
+    let f = ''; try { f = ls ? String(ls.getItem(HW) || '') : ''; } catch (e) { f = ''; }
+    if (!f || !live()) return Promise.resolve(false);
+    if (f !== '1' && f !== who()) { try { ls.removeItem(HW); } catch (e) {} return Promise.resolve(false); }   // 다른 사람이 로그인한 기기 — 남의 계정 사본을 지우지 않음
+    return histWipe(ls, opt).then(r => !!r.wiped);
+  }
+  /** 이 기기의 대화 동의 표시만 맞추기(서버 기록은 건드리지 않음 — 다른 기기에서 바꾼 동의를 따라갈 때) */
+  function syncChatLocal(ls, date) {
+    ls = ls || ls0(); if (!ls) return false;
+    const j = gj(ls, CS); if (!j) return false;
+    const want = ISO.test(String(date || '')) ? String(date) : '';
+    if ((ISO.test(String(j.chat || '')) ? j.chat : '') === want) return false;
+    return putCs(ls, Object.assign({}, j, { chat: want }));
+  }
   /** 아직 한 번도 안 물어본 회원인가(로그인 중일 때만 서버 확인, 이 기기에 기록이 있으면 요청 없음) */
   function needsConsent(ls) {
     ls = ls || ls0();
@@ -276,9 +307,11 @@
   function saveConsent(ls, v, opt) {
     ls = ls || ls0(); v = v || {}; opt = opt || {}; const now = opt.now == null ? Date.now() : opt.now, today = todayKST(now);
     if (!live()) return Promise.resolve({ ok: false, state: 'loggedout' });
+    const hadChat = consent(ls).chat;
     const rec = { v: CS_VER, at: today, asst: v.asst ? today : '', chat: v.chat ? today : '', mk: v.mk ? today : '' };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일
     return AU().update(d => { d.cs = rec; }).then(() => {
       putCs(ls, rec);
+      if (hadChat && !v.chat) histWipe(ls, opt);   // 대화 기록 동의를 거둠 → 서버 사본도 바로 지움(기다리지 않음)
       if (v.asst) return enable(ls, opt);
       return meta(ls).on ? disable(ls) : { ok: true, state: 'off' };
     }).then(r => ({ ok: r.ok !== false, state: r.state, consent: consent(ls) })).catch(e => ({ ok: false, state: 'error', err: e && e.message }));
@@ -287,10 +320,10 @@
   function setChat(ls, on, opt) {
     ls = ls || ls0(); const today = todayKST(opt && opt.now);
     if (!live()) return Promise.resolve({ ok: false, state: 'loggedout' });
-    return AU().update(d => { d.cs = Object.assign({ v: CS_VER, at: today, asst: '' }, d.cs || {}, { chat: on ? today : '' }); }).then(() => { const j = gj(ls, CS) || {}; putCs(ls, Object.assign({}, j, { v: j.v || CS_VER, at: j.at || today, chat: on ? today : '' })); return { ok: true, consent: consent(ls) }; }).catch(e => ({ ok: false, err: e && e.message }));
+    return AU().update(d => { d.cs = Object.assign({ v: CS_VER, at: today, asst: '' }, d.cs || {}, { chat: on ? today : '' }); }).then(() => { const j = gj(ls, CS) || {}; putCs(ls, Object.assign({}, j, { v: j.v || CS_VER, at: j.at || today, chat: on ? today : '' })); if (on) { try { ls.removeItem(HW); } catch (e) {} return { ok: true, consent: consent(ls) }; } return histWipe(ls, opt).then(w => ({ ok: true, consent: consent(ls), wiped: w.wiped, wipe: w.state })); }).catch(e => ({ ok: false, err: e && e.message }));
   }
 
-  const API = { CS_VER, consent, needsConsent, saveConsent, setChat, KEY, WIPE, CAP, TOMB_MS, sanitize, merge, canon, meta, isOn, readDevice, localDeleted, applyDevice, sync, enable, disable, forget, watch, wipePending };
+  const API = { CS_VER, consent, needsConsent, saveConsent, setChat, KEY, WIPE, CAP, TOMB_MS, sanitize, merge, canon, meta, isOn, readDevice, localDeleted, applyDevice, sync, enable, disable, forget, watch, wipePending, histWipe, histWipePending, syncChatLocal };
   root.JDJ_ASYNC = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

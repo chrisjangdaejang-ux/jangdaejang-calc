@@ -98,8 +98,15 @@
     const p = j ? post({ action: 'userLogout', s: j.s }).catch(() => {}) : Promise.resolve();
     return p.then(() => { ls.del(LS); ls.del(DIRTY); emit(); track('logout'); });
   }
+  /* 탈퇴 전에 서버에 저장된 내 대화 기록(새 AI 상담 서버 /hist/wipe, 대표 12/15)부터 지움 — 세션이 있어야 해서 userDelete 보다 먼저, 6초 넘게 걸리면 기다리지 않음(못 지워도 365일 안 열면 서버가 알아서 지움) */
+  function wipeHist() {
+    const j = sess(), w = String(CFG.AI_WORKER_URL || '').replace(/\/+$/, '');
+    if (!j || !/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(w) || typeof fetch !== 'function') return Promise.resolve(false);
+    const req = fetch(w + '/hist/wipe', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ s: j.s }) }).then(r => r.json()).then(x => !!(x && x.ok)).catch(() => false);
+    return Promise.race([req, new Promise(ok => setTimeout(() => ok(false), 6000))]);
+  }
   function withdraw() {
-    return call('userDelete').then(r => { ls.del(LS); ls.del(DIRTY); ls.del('jdj_async'); ls.del('jdj_async_wipe'); ls.del('jdj_async_cs');   // 비서 기록 계정 저장 표시(assets/acct-sync.js)도 이 기기에서 지움
+    return wipeHist().then(() => call('userDelete')).then(r => { ls.del(LS); ls.del(DIRTY); ls.del('jdj_async'); ls.del('jdj_async_wipe'); ls.del('jdj_async_cs'); ls.del('jdj_hsync'); ls.del('jdj_hsync_wipe');   // 비서 기록·대화 기록 계정 저장 표시(assets/acct-sync.js·hist-sync.js)도 이 기기에서 지움
       emit(); track('withdraw'); return r; });
   }
 

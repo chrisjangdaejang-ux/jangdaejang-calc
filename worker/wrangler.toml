@@ -20,9 +20,18 @@ GAS_URL = "https://script.google.com/macros/s/AKfycbyFwqwleAfwHoVSfWHyFVnszvc0fC
 name = "LEDGER"
 class_name = "Ledger"
 
+# 대화 기록 계정 저장(대표 12/15): 회원 한 명 = 저장소 하나(SQLite) — worker/src/chatstore.js
+[[durable_objects.bindings]]
+name = "CHATS"
+class_name = "ChatStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Ledger"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ChatStore"]
 
 [triggers]
 crons = ["*/10 * * * *"]

@@ -35,8 +35,9 @@
 <script src="../assets/assistant-core.js?v=22"></script>
 <script src="../assets/asst-ctx.js?v=5"></script>
 <script src="../assets/amem.js?v=5"></script>
-<script src="../assets/auth.js?v=12"></script>
-<script src="../assets/acct-sync.js?v=1"></script>
+<script src="../assets/auth.js?v=13"></script>
+<script src="../assets/acct-sync.js?v=2"></script>
+<script src="../assets/hist-sync.js?v=1"></script>
 <script src="../assets/acct-consent.js?v=1"></script>
 <script src="../assets/asst-push.js?v=3"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
@@ -385,6 +386,11 @@ html body.gchat-on .jtab{display:flex!important}
         <div id="acIn" hidden>
           <label class="bsck"><input type="checkbox" id="acToggle"> 내 계정에 비서 기록 저장(휴대폰을 바꿔도 이어서)</label>
           <p id="acTx">켜면 비서가 챙겨 둔 <b>찾아본 단지·지역, 관심 목록, 내 일정, 맞춤 소식 설정</b>과 <b>비서가 기억한 내 상황 요약</b>(직접 보고 고치고 지울 수 있어요)이 <span data-site-name></span> 서버에 내 카카오 계정과 연결해 저장돼요. 그래서 휴대폰을 바꾸거나 PC에서 열어도 이어서 쓸 수 있어요. <b>대화 원문 전체는 저장하지 않아요.</b> 단지 목록과 일정에는 소득·현금 같은 금액이 들어가지 않고, 상황 요약에는 직접 말씀하신 내용만 짧게 들어가요. 언제든 끌 수 있고, 끄면 서버에 저장된 사본이 바로 삭제돼요(이 기기 안 기록은 그대로예요).</p>
+          <div class="chatsave">
+            <label class="bsck"><input type="checkbox" id="acChat"> 대화 기록도 내 계정에 저장</label>
+            <p id="acChatTx">켜면 내 비서와 나눈 <b>대화(질문과 답)</b>가 <span data-site-name></span> 서버에 내 카카오 계정과 연결해 저장돼요. 그래서 휴대폰을 바꾸거나 PC에서 열어도 지난 대화를 그대로 볼 수 있어요. 위의 비서 기록과는 따로 켜고 끌 수 있어요. 전화번호·주민번호·카드·계좌번호처럼 보이는 글은 저장하기 전에 가려요. 최근 1,000개까지, 2년 동안 보관하고, 1년 넘게 열지 않으면 모두 지워요. 언제든 끌 수 있고, 끄면 서버에 저장된 대화를 바로 지워요(이 기기 안 대화는 그대로예요).</p>
+            <p class="smsg" id="acChatMsg" role="status"></p>
+          </div>
         </div>
         <div id="acOut" hidden><p id="acOutTx">로그인하면 휴대폰을 바꿔도 비서 기록을 이어서 쓸 수 있어요.</p><span id="acBtn"></span></div>
         <p class="smsg" id="acMsg" role="status"></p>
@@ -539,10 +545,11 @@ html body.gchat-on .jtab{display:flex!important}
   $('mailLink').href = SITE + 'brief/subscribe/';
 
   /* ---------- 대화 줄(이 휴대폰 안 — assets/asst-thread.js) ---------- */
+  var HS = null;   // 대화 기록 계정 저장(assets/hist-sync.js) — 아래 계정 저장 쪽에서 만들어요
   var TS = TH.load(LSO), HOLOCK = false;   // HOLOCK: 다른 기기 내용을 막 합쳤을 때(다시 열기 전) 옛 대화 줄로 덮어쓰지 않게
   var store = {
     load: function () { return { st: TS.st, log: TS.log }; },
-    save: function (s2, log) { if (HOLOCK) return; TS.st = s2; TS.log = TH.trim(log); warnSave(TH.save(LSO, TS)); }
+    save: function (s2, log) { if (HOLOCK) return; TS.st = s2; TS.log = TH.trim(log); warnSave(TH.save(LSO, TS)); if (HS) { try { HS.note(TS.log); } catch (e) {} }   /* 대화 기록 계정 저장: 기다리지 않고 타이머만(2초 뒤 뒤에서 보냄) */ }
   };
 
   /* ---------- 비서가 먼저 보내는 말(대표 12/7 09:10 '서비스와 사용자를 가깝게 만드는 채팅창') ----------
@@ -558,6 +565,7 @@ html body.gchat-on .jtab{display:flex!important}
   var GREET = { t: '안녕하세요, 저는 AI 비서예요. 내 집 마련·시세·전세·세금처럼 부동산 고민을 편하게 물어보세요. 공개 자료로 계산해서 바로 답해 드릴게요.',
     quick: [['@buy_when', '내 집 마련, 언제 살까'], ['^sise', '우리 동네 시세'], ['@deposit_safe', '전세 보증금 안전할까'], ['@acq_tax', '집 살 때 세금 계산']] };
   var GREET_NOTE = '<small class="anote"><b>' + esc(BOTNM0) + '는 공공 자료로 답하며 투자 권유가 아니에요.</b><br>바깥으로 연락하거나 대신 신청하지는 않아요. 대화는 이 기기 안에만 저장돼요(서버 저장 없음).</small>';   // 서비스 이름은 config SITE_NAME(화면에 하드코딩 없음)
+  try { if (window.JDJ_ASYNC && window.JDJ_ASYNC.consent(LSO).chat) GREET_NOTE = GREET_NOTE.replace('대화는 이 기기 안에만 저장돼요(서버 저장 없음).', '대화는 이 기기와, 내가 켠 대로 내 계정에 저장돼요.'); } catch (e) {}   // 대화 기록 계정 저장에 동의한 회원에게는 사실대로
   var AVT = BOT ? '<span class="av" aria-hidden="true">' + BOT.face() + '</span>' : '<span class="av" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="60" r="6" fill="#4338CA"/><circle cx="78" cy="24" r="7" fill="#5EEAD4"/></svg></span>';
   var ACARD = window.JDJ_ACARD || null;
   /** 표본 꼬리표: 새 카드는 few, 예전에 저장된 기간 비교 카드는 본문 건수로(assets/asst-card.js facts) */
@@ -1337,7 +1345,7 @@ html body.gchat-on .jtab{display:flex!important}
   function drawAcct() {
     if (!AY || !AUM || !AUM.on || !AUM.on()) { $('acctBox').hidden = true; return; }
     var u = acLive(); $('acctBox').hidden = false; $('acIn').hidden = !u; $('acOut').hidden = u;
-    if (u) $('acToggle').checked = AY.isOn(LSO);
+    if (u) { $('acToggle').checked = AY.isOn(LSO); $('acChat').checked = !!AY.consent(LSO).chat; }
     else if (!$('acBtn').firstChild) $('acBtn').innerHTML = AUM.btn('카카오 간편 로그인', 'asst_acct');
   }
   var acWatch = null;
@@ -1359,10 +1367,38 @@ html body.gchat-on .jtab{display:flex!important}
         });
       }
     });
+    /* 대화 기록 계정 저장 스위치(대표 12/15) — 켜면 이 기기 대화를 올리고 다른 기기 대화를 받아 합침, 끄면 서버 사본 삭제 */
+    $('acChat').addEventListener('change', function () {
+      var box = $('acChat'), msg = $('acChatMsg'); box.disabled = true;
+      if (box.checked) {
+        msg.textContent = '대화 기록을 계정에 저장하는 중이에요…';
+        AY.setChat(LSO, true).then(function (r) {
+          box.disabled = false; box.checked = !!(r.ok && AY.consent(LSO).chat); T('asst_chat_sync', { v: r.ok ? 'on' : 'fail' });
+          msg.textContent = r.ok ? '켰어요. 이제 대화가 내 계정에 저장돼 다른 기기에서도 이어져요.' : '지금은 저장하지 못했어요. 잠시 뒤 다시 켜 주세요.';
+          if (r.ok && HS) HS.start();
+        });
+      } else {
+        if (HS) HS.stop();
+        AY.setChat(LSO, false).then(function (r) {
+          box.disabled = false; box.checked = !!(r.ok ? false : AY.consent(LSO).chat); T('asst_chat_sync', { v: r.ok ? 'off' : 'fail' });
+          msg.textContent = !r.ok ? '지금은 끄지 못했어요. 잠시 뒤 다시 시도해 주세요.' : r.wiped ? '서버에 저장된 대화 기록을 지웠어요. 이 기기의 대화는 그대로예요.' : '껐어요. 서버에 저장된 대화 기록은 인터넷이 연결되는 대로 바로 지울게요. 이 기기의 대화는 그대로예요.';
+        });
+      }
+    });
     AUM.onChange(function () { drawAcct(); if (acLive()) AY.sync(LSO).then(function (r) { if (r.changed) acApplied(); drawAcct(); }); });
   }
   function startWatch() { if (acWatch || !AY) return; acWatch = AY.watch(LSO, { onApplied: acApplied, onOff: function () { drawAcct(); $('acMsg').textContent = '다른 기기에서 계정 저장을 꺼서 이 기기도 껐어요.'; } }); }
-  if (AY && AUM) { startWatch(); if (window.JDJ_ACONSENT) window.JDJ_ACONSENT.sheetIfNeeded({ onDone: function () { drawAcct(); } });  AY.sync(LSO).then(function (r) { if (r.changed) acApplied(); drawAcct(); }); }
+  /* 대화 기록 계정 저장(assets/hist-sync.js): 로그인 + '대화 기록을 내 계정에 저장' 동의가 있을 때만. 기기 대화를 먼저 보여 주고 뒤에서 받아 끼워 넣음 */
+  function histStart() {
+    if (!HS || !AUM || !AUM.load) return;
+    AUM.load().then(function (d) { var cs = d && d.data && d.data.cs; if (cs && AY.syncChatLocal) AY.syncChatLocal(LSO, cs.chat || ''); }).catch(function () {}).then(function () { return HS.start(); }).then(function () { drawAcct(); }).catch(function () {});
+  }
+  if (AY && AUM && window.JDJ_HSYNC) {
+    HS = window.JDJ_HSYNC.create({ ls: LSO, log: function () { return CHAT ? CHAT.log() : TS.log; },
+      onMerge: function (list) { if (CHAT && CHAT.absorb) CHAT.absorb(list); else { TS.log = TH.trim(TS.log.concat(list)); warnSave(TH.save(LSO, TS)); } } });
+    AUM.onChange(function () { if (acLive()) histStart(); else HS.stop(); });
+  }
+  if (AY && AUM) { startWatch(); if (window.JDJ_ACONSENT) window.JDJ_ACONSENT.sheetIfNeeded({ onDone: function () { drawAcct(); histStart(); } }).then(function () { histStart(); }); else histStart();  AY.sync(LSO).then(function (r) { if (r.changed) acApplied(); drawAcct(); }); }
   $('setbar').addEventListener('click', function () { var o = !$('side').classList.contains('open'); $('side').classList.toggle('open', o); $('setbar').setAttribute('aria-expanded', String(o)); $('setbar').querySelector('em').textContent = o ? '닫기 ▴' : '설정 ▾'; });
 
   /* ---------- 대화 줄 안 버튼 ---------- */
