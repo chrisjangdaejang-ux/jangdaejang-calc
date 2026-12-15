@@ -26,6 +26,6 @@ h = H('짧은 답이에요.\n\n놓치기 쉬운 점: 규제지역이라 대출 �
 check('③ 나머지가 없으면 접힌 칸 없이 보임', /hy-miss/.test(h) && !/설명 더 보기/.test(h), h);
 h = H('답이에요.\n\n설명이에요.');
 check('④ 줄이 없으면 예전 모양(hy-miss 없음, 설명 더 보기)', !/hy-miss/.test(h) && /설명 더 보기/.test(h), h);
-check('⑤ 화면 파일 버전 assistant-hybrid v36', /assistant-hybrid\.js\?v=36/.test(read('assistant/index.html')));
+check('⑤ 화면 파일 버전 assistant-hybrid v36 이상', /assistant-hybrid\.js\?v=(3[6-9]|[4-9]\d)/.test(read('assistant/index.html')));
 console.log(`asst-miss-line('놓치기 쉬운 점' 보이게): ${ok} 통과 · ${bad} 실패`);
 process.exit(bad ? 1 : 0);

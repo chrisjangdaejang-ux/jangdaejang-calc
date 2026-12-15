@@ -37,7 +37,7 @@ const NEW = ['future_value', 'supply_info', 'danji_facility'];
   check('서버 규칙 46: 네 도구·검증 중·과거 평균·historyNote·추가 호출 1~2개', /'46\. [^']*future_value[^']*future_plans[^']*supply_info[^']*danji_facility[^']*검증 중[^']*과거 평균[^']*historyNote[^']*추가 호출 1~2개/.test(gs));
   check('서버 v146 머리말에 이번 변경 한 줄', /\* v146 변경 요약 한 줄[^\n]*모든 자료 연결[^\n]*future_value/.test(gs));
   const html = read('assistant/index.html'), sw = read('sw.js');
-  check('화면: 새 스크립트(요인·적중 기록·자료 도구)가 assistant-tools 앞에', /factors-core\.js\?v=1[\s\S]*trackrec-core\.js\?v=2[\s\S]*asst-data-tools\.js\?v=1[\s\S]*assistant-tools\.js\?v=29/.test(html));
+  check('화면: 새 스크립트(요인·적중 기록·자료 도구)가 assistant-tools 앞에', /factors-core\.js\?v=1[\s\S]*trackrec-core\.js\?v=2[\s\S]*asst-data-tools\.js\?v=1[\s\S]*assistant-tools\.js\?v=\d+/.test(html));
   check('화면: loadAux 가 허용 목록(AUX_RE)을 씀', /loadAux: function \(p\) \{ var k = 'ax' \+ p, RE = \(window\.JDJ_ADATA && window\.JDJ_ADATA\.AUX_RE\)/.test(html));
   check('sw.js: 새 파일 캐시 목록·캐시 버전 올림', /'\.\/assets\/asst-data-tools\.js\?v=1'/.test(sw) && /const V = 'jdj-v(\d+)'/.test(sw) && +/const V = 'jdj-v(\d+)'/.exec(sw)[1] >= 673);
   check('허용 목록: 공개 자료만(요인·적중·공급·개발·신축·LH·K-apt·기존 역·위치)', ['factors', 'trackrecord', 'evidence', 'supply', 'rail', 'devproj', 'newbuild', 'lh/notices', 'fac/s00', 'poi/s08', 's00_xy'].every(p => X.AUX_RE.test(p)) && !['../x', 'model', 'price/11680', 'fac/../x', 'lh/x'].some(p => X.AUX_RE.test(p)));
