@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v143 변경 요약 한 줄(12/14 실제 시험 — 광진구 자양동 빌라 갭투자에 '같은 집 매매·전세 확인 사례 없음'이라 잘못 답함): 새 도구 villa_gap(빌라 카드 jr·jl·tr — 같은 건물·같은 평형 매매·전세 중간값·갭·전세가율·실제 계약일) 허용 + 지시문 규칙 40. 비용·개인정보 변화 없음. 되돌리기: v141.
  * v142 변경 요약 한 줄(대표 12/15 계정 저장 결정): 회원 저장 자료에 비서 기록(asst — 별도 동의한 회원만: 찾아본 단지·지역·내 일정·맞춤 소식 설정·비서 기억 노트 — 대화 원문 제외, 금액은 노트 안 짧은 요약만) 칸 추가 — userSave 에서 엄격 검증·userLoad 로 돌려줌, 동의 끄면 빈 값으로 즉시 삭제, 탈퇴 시 회원 행과 함께 삭제. 비용 변화 없음. 되돌리기: v141.
  * v141 변경 요약 한 줄(engine #358): 거래량 규칙 11에 아파트·빌라·오피스텔·상가·건물·공장 추가, 1년 전 숫자 없으면 비교하지 않기(calc volume-core 새 종류와 짝)
  * v140 변경 요약 한 줄(대표 12/14 09:57 실기기): 거래량 규칙 11에 토지 추가 — 토지 질문을 단독·다가구 숫자로 답하던 것 방지(calc e96138d3 도구 land 와 짝)
@@ -14715,7 +14716,7 @@ const LLM_FX0 = 1450, LLM_BUDGET0 = 500000, LLM_DAY0 = 500000,   // v104 대표 
 const LLM_MAX_OUT = { luna: 900, sol: 1400 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
 const LLM_MAX_BODY = 90000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
 const LLM_TOOL_NAMES = ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats',
-  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
+  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
 const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
@@ -14772,6 +14773,7 @@ const LLM_SYS = [
   '37. 참고 꼬리표(대표 12/13 08:34): 집예보 자료에 없지만 다른 AI 라면 답할 일반 지식(제도·용어의 일반 설명, 동네·건물 형태의 널리 알려진 특징)은 빼지 말고 함께 답한다. 집예보 자료로 답한 부분을 먼저 쓰고, 그 뒤 새 줄을 "참고 · 일반 정보:"로 시작한다. 여러 언론이 보도한 내용이면 "참고 · 언론 보도:"로 시작한다. 참고 부분에는 숫자(금액·면적·층수·연도·세대수·비율)를 쓰지 않는다 — 숫자는 집예보 도구 결과로만. 참고 내용이 집예보 자료와 다르면 참고는 버리고 집예보 자료만 쓴다. 확실하지 않으면 참고를 쓰지 않는다.',
   '38. 특정인(연예인·운동선수·정치인 등)의 집: 거주·소유·매매 여부를 확인하거나 추정하지 않는다. 동·호수, "지금 산다"는 단정, 가족·이웃 같은 일반인 정보는 절대 쓰지 않는다. ' + (CELEB_PRESS ? '여러 언론이 보도한 건물 이름까지만 "참고 · 언론 보도: 언론에 보도된 건물은 ○○예요. 지금 거주 여부는 확인하지 않아요."처럼 말할 수 있다. 보도가 하나뿐이거나 기억이 불확실하면 건물 이름도 쓰지 않는다. 그 건물·동네의 숫자는 집예보 실거래 도구 결과로만 답한다.' : '건물 이름도 말하지 않고 "특정인의 거주·소유 정보는 다루지 않아요"라고 한 뒤 그 동네 고급 주택 실거래로 안내한다.'),
   '39. 고급빌라 질문(예: 청담동 고급빌라 시세): 연립·다세대(빌라) 실거래 nonres_rank(kind villa, region 구, dong 동)와 함께 등기상 아파트지만 1~2개 동·30세대 이하인 소규모 고급 아파트 region_rank(region 구, dong 동, small y)를 같은 차례에 부른다. 답에서 둘을 "빌라(연립·다세대)"와 "등기상 아파트(소규모)"로 나눠 밝힌다.',
+  '40. 빌라 갭투자·같은 빌라 매매·전세 비교("자기자금 1억으로 빌라"·"같은 집 매매 전세 둘 다 확인된 사례") 질문은 villa_gap 도구(region 구, dong 동, budget 자기자금 만 원, area 전용㎡)로 확인하고, 결과 n 이 0 일 때만 없다고 말한다. 건물·평형·매매·전세 중간값·기간·갭·전세가율·실제 계약일은 items 그대로 말하고 assume 의 전제(같은 건물·같은 평형·갱신 제외·지난 실거래·취득세 중개보수 별도)를 한 줄로 밝힌다. 오른다는 말은 하지 않는다.',
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -15081,7 +15083,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v142';
+const SERVER_VERSION = 'v143';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
