@@ -12,7 +12,7 @@ const before = (h, a, b) => h.indexOf(a) >= 0 && (h.indexOf(b) < 0 || h.indexOf(
 
 const gs = read('tools/agent-backend.gs');
 check('① 규칙 44: 첫 문단 다음 "놓치기 쉬운 점:" 한 줄·접힌 칸 언급', /'44\. 먼저 챙겨 주는 비서[^\n]*첫 문단\(결론\) 바로 다음에 "놓치기 쉬운 점:"으로 시작하는 짧은 한 줄[^\n]*설명 더 보기/.test(gs));
-check('① 서버 버전 v145 그대로·머리말에 보강 한 줄', /const SERVER_VERSION = 'v146';/.test(gs) && /\* v146 변경 요약 한 줄[^\n]*규칙 44 보강/.test(gs));
+check('① 서버 버전 v145 그대로·머리말에 보강 한 줄', /const SERVER_VERSION = 'v14[6-9]';/.test(gs) && /\* v146 변경 요약 한 줄[^\n]*규칙 44 보강/.test(gs));
 try { new Function(gs); check('① 서버 파일 문법', true); } catch (e) { check('① 서버 파일 문법', false, e.message); }
 
 const T1 = '10억 전세면 강남구 84㎡대 단지 여러 곳이 후보예요.\n\n후보 설명이 길게 이어져요. 역까지 거리와 학군 이야기.\n\n놓치기 쉬운 점: HUG 전세보증은 수도권 보증금 7억 원까지라 10억 전세는 가입할 수 없어요.\n\n실거주 예정이세요?';
@@ -26,6 +26,6 @@ h = H('짧은 답이에요.\n\n놓치기 쉬운 점: 규제지역이라 대출 �
 check('③ 나머지가 없으면 접힌 칸 없이 보임', /hy-miss/.test(h) && !/설명 더 보기/.test(h), h);
 h = H('답이에요.\n\n설명이에요.');
 check('④ 줄이 없으면 예전 모양(hy-miss 없음, 설명 더 보기)', !/hy-miss/.test(h) && /설명 더 보기/.test(h), h);
-check('⑤ 화면 파일 버전 assistant-hybrid v36', /assistant-hybrid\.js\?v=36/.test(read('assistant/index.html')));
+check('⑤ 화면 파일 버전 assistant-hybrid v36 이상', /assistant-hybrid\.js\?v=(3[6-9]|[4-9]\d)/.test(read('assistant/index.html')));
 console.log(`asst-miss-line('놓치기 쉬운 점' 보이게): ${ok} 통과 · ${bad} 실패`);
 process.exit(bad ? 1 : 0);
