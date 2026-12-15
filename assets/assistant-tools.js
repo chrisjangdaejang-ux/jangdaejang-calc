@@ -615,6 +615,11 @@
       } };
   });
 
+  /* 예산·통근 조건으로 단지 찾기(대표 12/15 실제 화면 — '전세 10억 서울 아파트' → '삼성역까지 대중교통 30분'에 '후보를 찾지 못했어요'): 로직은 assets/asst-budget-search.js(통근 어림은 assets/asst-transit.js) */
+  TOOLS.budget_search = { t: '예산·통근 조건 단지 찾기', d: 'deal: jeonse 전세·sale 매매·wolse 월세. max·min: 만 원(전세는 보증금, 사용자가 말한 예산 그대로). region: 시·도나 시·군·구(예 서울·부산·강남구). commute_to: 직장·목적지 지하철역 이름(예 삼성역), commute_max: 대중교통 최대 분, 둘 다 있을 때만 통근 조건(집예보는 지하철+도보 어림한 추정이라 결과의 추정 표시를 그대로 전하세요). area: 전용㎡(84 → 76~92). rent_max: 월세 상한(만 원). kind: 기본 apt(아파트만 — villa·offi 는 안내만). sort: price(예산 상한에 가까운 순, 기본)·commute·trades. 사용자가 예산·지역·통근 조건을 말하면 단지 이름을 묻지 말고 먼저 이 도구로 후보를 찾고, rows 의 단지·값·기준 월·통근 시간을 그대로 쓰세요.',
+    args: { deal: { type: 'enum', opts: ['jeonse', 'sale', 'wolse'], req: 1 }, max: { type: 'money', req: 1 }, region: { type: 'str', req: 1 }, min: { type: 'money' }, area: { type: 'int', min: 20, max: 300 }, rent_max: { type: 'money' }, kind: { type: 'enum', opts: ['apt', 'villa', 'offi'] }, commute_to: { type: 'str' }, commute_max: { type: 'int', min: 5, max: 120 }, sort: { type: 'enum', opts: ['price', 'commute', 'trades'] }, n: { type: 'int', min: 1, max: 10 } },
+    async run(a, E) { const B = root.JDJ_BSEARCH || req('./asst-budget-search.js'); return B ? B.run(a, E) : { ok: false, why: 'nodata' }; } };
+
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */
