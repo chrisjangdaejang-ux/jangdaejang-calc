@@ -92,7 +92,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rg-'));
 {
   const reg = RG.loadRegistry(), ids = reg.map(c => c.id);
   check('시드 사례 5건: S001·S002(2)·F-sale-05·추천(단지 이름 아님)', reg.length >= 5 && ['S001-loan-range-1214', 'S002-villa-gap-1214', 'S002-villa-gap-no-1214', 'F-sale-05-1214', 'life-reco-not-complex-1215'].every(i => ids.includes(i)), ids);
-  check('시드 사례는 모두 fixed 상태 · 질문·규칙 있음', reg.every(c => c.status === 'fixed' && c.user && (c.must.length || c.mustNot.length)));
+  check('시드 사례: 상태는 fixed·open 중 하나(고치는 중은 open) · 질문·규칙 있음', reg.every(c => (c.status === 'fixed' || c.status === 'open') && c.user && (c.must.length || c.mustNot.length)));
   const byId = Object.fromEntries(reg.map(c => [c.id, c]));
   check('S001: 현금 1억5천·연봉 6천이 앞 말에 있음 + 집값 범위 필수', byId['S001-loan-range-1214'].prior.join(' ').includes('1억 5천') && byId['S001-loan-range-1214'].prior.join(' ').includes('6천') && byId['S001-loan-range-1214'].must.length >= 1);
   const GOODS = { 'S001-loan-range-1214': '대출까지 합치면 약 5억 원대 초반까지 보시면 돼요. 현금 1억 5천과 대출을 더한 값이에요.', 'F-sale-05-1214': '강남구에서 10억 이하 아파트는 도곡·개포 일부 단지가 있어요. 오피스텔은 제외했어요.', 'life-reco-not-complex-1215': '전세 10억 안에서 서울 살기 좋은 동네는 기준에 따라 달라요.', 'S002-villa-gap-1214': '자양동에서 같은 건물 매매 3억 2천만 원, 전세 2억 8천만 원 사례가 있어요.', 'S002-villa-gap-no-1214': '네, 알겠어요.' };
