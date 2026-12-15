@@ -661,6 +661,30 @@
     args: { deal: { type: 'enum', opts: ['jeonse', 'sale', 'wolse'], req: 1 }, max: { type: 'money', req: 1 }, region: { type: 'str', req: 1 }, min: { type: 'money' }, area: { type: 'int', min: 20, max: 300 }, rent_max: { type: 'money' }, kind: { type: 'enum', opts: ['apt', 'villa', 'offi'] }, commute_to: { type: 'str' }, commute_max: { type: 'int', min: 5, max: 120 }, sort: { type: 'enum', opts: ['price', 'commute', 'trades'] }, n: { type: 'int', min: 1, max: 10 } },
     async run(a, E) { const B = root.JDJ_BSEARCH || req('./asst-budget-search.js'); return B ? B.run(a, E) : { ok: false, why: 'nodata' }; } };
 
+  /* 모든 자료 연결(대표 12/15 11:01 '집예보가 가지고 있는 모든 자료를 AI가 사용할 수 있게' · 11:13 '묻지 않은 것도 먼저'): 화면에만 쓰이던 공개 자료 → 도구. 로직은 assets/asst-data-tools.js(화면과 같은 함수·문구)
+     자료 지도: tools/ai-data-coverage.json */
+  const ADT = () => root.JDJ_ADATA || req('./asst-data-tools.js');
+  TOOLS.future_value = { t: '미래가치 근거·집값 요인·예측 적중 기록', d: '단지의 앞날·"오를까·왜 비싼가·투자 가치" 질문에. danji(danji_find 결과)·area. 단지 근거(재건축 단계·신설역·학군·역세권·대장 단지·주변 공급 — 사실), 이 단지에 해당하는 집값 요인의 과거 성적, 예측 적중 기록을 돌려줘요. forecast.fv 가 null 이면 "단지별 예측은 검증 중이라 공개 전"이라고 말하고 오른다·내린다 단정 금지. 과거 성적은 "과거 평균"이라고 밝히세요.',
+    args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
+    async run(a, E) { const X = ADT(); return X ? X.futureValue(a, E) : { ok: false, why: 'nodata' }; } };
+  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구)', d: '입주 물량·공급·새 아파트·LH 공고 질문, 전세·매매 상담에서 주변 공급 확인에. region 구·시·군(또는 danji — 단지 주변 신축 현장 1km·대규모 공급지구까지). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
+    args: { region: { type: 'str' }, danji: { type: 'danji' }, code: { type: 'code' }, area: { type: 'int', min: 20, max: 300 } },
+    async run(a, E) { if (!a.region && !a.danji && !a.code) return { ok: false, why: 'need', need: ['region'] }; const X = ADT(); return X ? X.supplyInfo(a, E) : { ok: false, why: 'nodata' }; } };
+  TOOLS.danji_facility = { t: '단지 시설(주차·승강기·CCTV·전기차 충전·주민 시설)', d: '주차(세대당 대수)·승강기·CCTV·전기차 충전기·커뮤니티·어린이집 등 단지 시설 질문, 실거주 단지 비교에. danji(danji_find 결과). K-apt 에 관리사무소가 등록한 값 그대로 — 결과에 없는 시설은 "자료에 없음"이라고 말하세요.',
+    args: { danji: { type: 'danji', req: 1 } },
+    async run(a, E) { const X = ADT(); return X ? X.danjiFacility(a, E) : { ok: false, why: 'nodata' }; } };
+  /* future_plans 덧붙임: 철도 단계별 과거 가격 변화(rail.json) · 단지 주변 개발사업(devproj.json) — 계획 자료에 없는 개발사업 이름(예 GBC·잠실 MICE)도 찾음 */
+  { const FP = TOOLS.future_plans, run0 = FP.run;
+    FP.d += ' projects(주변 개발사업)·history(과거 평균)는 과거 사례로만, historyNote 면 숫자 없이.';
+    FP.run = async function (a, E) {
+      const r = await run0.call(this, a, E), X = ADT(); if (!X || !E || !E.loadAux) return r;
+      let x = null; try { x = await X.planExtra(a, E, { rail: !!(r && r.ok && r.value && (r.value.plans || []).some(p => p.kind === '철도')), planNames: r && r.ok && r.value ? (r.value.plans || []).map(p => p.name) : [] }); } catch (e) { x = null; }
+      if (!x || (!x.history.length && !x.historyNote && !x.projects.length)) return r;
+      if (r && r.ok) { r.value.history = x.history; if (x.historyNote) r.value.historyNote = x.historyNote; r.value.projects = x.projects; r.basis = (r.basis || []).concat(x.basis).slice(0, 8); r.src = (r.src || []).concat(x.src).slice(0, 7); if (x.asOf) r.asOf = [r.asOf, x.asOf].filter(Boolean).join(' · '); if (x.history.length) r.assume = (r.assume || []).concat([X.SAY.past]); return r; }
+      if (x.projects.length && r && /^(notfound|maybe|unknown_plan|nodata)$/.test(r.why || '')) return { ok: true, value: { target: a.place || (a.danji && a.danji.apt) || '', found: 0, plans: [], alts: [], projects: x.projects, history: [] }, basis: x.basis, asOf: x.asOf, assume: ['개발사업 일정은 목표일 뿐이고 바뀔 수 있어요'], src: x.src };
+      return r;
+    }; }
+
   const NAMES = Object.keys(TOOLS);
 
   /* ---------- 확인 ---------- */
