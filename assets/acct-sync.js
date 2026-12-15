@@ -176,7 +176,8 @@
 
   /* ---------- 서버와 주고받기 ---------- */
   const AU = () => root.JDJ_AUTH || null;
-  const live = () => { const a = AU(); return !!(a && a.on && a.on() && a.user && a.user()); };
+  const gateOn = () => { try { const C = root.JDJ_SITE || {}; return C.ACCT_SYNC_LIVE === true || root.localStorage.getItem('jdj_assistant_preview') === '1'; } catch (e) { return false; } };   // 처리방침 개정 반영 전에는 운영자 미리 보기 기기만(engine #377 ChatGPT 12/15 09:48 지적)
+  const live = () => { const a = AU(); return gateOn() && !!(a && a.on && a.on() && a.user && a.user()); };
   const who = () => { const a = AU(); const u = a && a.user && a.user(); return u ? txt(u.nick, 40) : ''; };
 
   /** 서버 사본이 있어야 하는데 지우지 못한 게 남아 있으면 지움(로그인 중일 때만) */

@@ -1,6 +1,8 @@
 /* 비서 기록 계정 저장(assets/acct-sync.js · amem 기억 노트 · 서버 cleanAsst) 자동 검증 — 실행: node tools/acct-sync-test.js
    서버는 tools/agent-backend.gs 를 가짜 시트 위에서 그대로 돌리고(auth-test.js 와 같은 방식), 기기는 Map 저장소 두 개(휴대폰·PC)로 흉내 냅니다. 바깥 서버에는 접속하지 않아요. */
 'use strict';
+globalThis.JDJ_SITE = Object.assign(globalThis.JDJ_SITE || {}, { ACCT_SYNC_LIVE: true });   // 시험은 켠 상태
+
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 let ok = 0, bad = 0;
