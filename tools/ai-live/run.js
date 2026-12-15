@@ -114,7 +114,7 @@ async function main() {
           if (r.judge && r.judge.why) console.log(`    채점 의견: ${String(r.judge.why).slice(0, 400)}`);
           if (r.judge && r.judge.rb) console.log(`    기준표: ${RB.KEYS.map(k => RB.KO[k] + ' ' + (r.judge.rb[k] == null ? '-' : r.judge.rb[k])).join(' · ')}`); }); }); };
       show('실패한 대화 원문', bad); show('통과한 대화 원문(앞 5개)', good);
-      if (regRowsOut.length) { console.log(`\n===== 회귀 재생 실패(${regRowsOut.filter(r => !r.ok && !r.inconclusive).length}건) =====`); regRowsOut.filter(r => !r.ok).forEach(r => console.log(`\n--- ${r.id} (${r.status}) ${r.inconclusive ? '판정 불가:' + r.why : r.regression ? '기존 기능 오류 발생' : '아직 못 고친 사례'} ---\n질문: ${r.q}\n답: ${String(r.text || '').replace(/\s*\n\s*/g, ' / ').slice(0, 800)}\n이유: ${(r.fails || []).join(' | ').slice(0, 500)}`)); }
+      if (regRowsOut.length) { console.log(`\n===== 회귀 재생 실패(${regRowsOut.filter(r => !r.ok && !r.inconclusive).length}건) =====`); regRowsOut.filter(r => !r.ok).forEach(r => console.log(`\n--- ${r.id} (${r.status}) ${r.inconclusive ? '판정 불가:' + r.why : r.regression ? '기존 기능 오류 발생' : '아직 못 고친 사례'} ---\n질문: ${r.q}\n답: ${String(r.text || '').replace(/\s*\n\s*/g, ' / ').slice(0, 800)}\n이유: ${(r.fails || []).join(' | ').slice(0, 500)}\n도구: ${(r.res || []).map(x => `${x.tool}${x.ok ? '✓' : '✗' + (x.why ? '(' + x.why + ')' : '')} ${x.args}`).join(' · ') || '(부른 도구 없음)'} · 숫자 확인으로 고침 ${r.fixed || 0} · 뺀 문장 ${r.dropped || 0} · 왕복 ${r.rounds || 0}`)); }
     } catch (e) { console.log('대화 원문 출력 실패: ' + String(e && e.message || e).slice(0, 120)); }
   };
   if (TOKEN.length < 24) { fin(G.summary([], { stop: 'notoken' }), [], {}); console.log('AI_TEST_TOKEN 이 없어요(GitHub Secret) — 대표 최초 설정 ②'); process.exitCode = 2; return; }
