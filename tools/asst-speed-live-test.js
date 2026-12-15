@@ -79,13 +79,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let r = await gw.chat({ text: '공실 두 달 가정', turns: [U('월세 300 받을 상가 8억이면?')], today: '2026-12-10', known: '월세 300 · 공실 두 달', pre: [preR], preMs: 3 }, async () => { throw new Error('도구를 다시 부르면 안 됨'); });
   const p0 = posts[0];
   check('미리 계산: 서버 1번 왕복으로 최종 답(도구 고르기 왕복 생략)', r.ok && posts.length === 1 && r.rounds === 1 && r.lat.srv.length === 1 && r.lat.preN === 1, { r, n: posts.length });
-  check('미리 계산 요청 모양(v144): 후보로만 — round 1 · start.cand(함수 호출·function_call_output 없음) · 서버 1번 왕복',
+  check('미리 계산 요청 모양(v145): 후보로만 — round 1 · start.cand(함수 호출·function_call_output 없음) · 서버 1번 왕복',
     p0.round === 1 && p0.start && typeof p0.start.cand === 'string' && /consult_topic/.test(p0.start.cand) && !p0.items && !JSON.stringify(p0).includes('function_call_output') && p0.start.known === '월세 300 · 공실 두 달', p0.start);
   check('미리 계산 후보 숫자도 근거(3,000만·3.75%가 빠지지 않음)·답에 쓰인 후보만 결과 목록에 pre 표시', /3,000만 원/.test(r.text) && /3\.75%/.test(r.text) && r.results[0].pre === 1);
   const gsrc = read('tools/agent-backend.gs');
   check('서버 v101 도 받는 모양: round>1 은 items 그대로(llmItems 가 user·function_call·function_call_output 허용)', /if \(kind === 'plan' \|\| round === 1 \|\| \(fx && !Array\.isArray\(b\.items\)\)\) input = \[llmUserMsg/.test(gsrc) && /x\.type === 'function_call' && LLM_TOOL_NAMES\.indexOf\(x\.name\) >= 0/.test(gsrc) && /x\.role === 'user' && typeof x\.content === 'string'/.test(gsrc));
   check('서버 v102: <기억한 조건>(가림·300자) · 규칙 27(다시 묻지 않기·<참고 후보> 맞을 때만·600자)', /const kn = s\.known \? aiMask\(String\(s\.known\), 300\)/.test(gsrc) && /<기억한 조건>\$\{kn\}<\/기억한 조건>/.test(gsrc) && /'27\. <기억한 조건>/.test(gsrc));
-  /* v144 Sol 도 후보를 start.cand 로 받음(function_call_output 이 아니라서 추론 항목 모양과 충돌 없음) */
+  /* v145 Sol 도 후보를 start.cand 로 받음(function_call_output 이 아니라서 추론 항목 모양과 충돌 없음) */
   posts.length = 0;
   gw = mk(() => ({ ok: true, live: true, tier: 'sol', model: 'gpt-6.2-sol', won: 1, step: 'final', text: '답이에요.' }));
   await gw.chat({ text: '양도세랑 대출 둘 다 알려줘 10억 팔고 12억 사요', turns: [], today: '2026-12-10', pre: [preR] }, async () => ({ ok: false }));

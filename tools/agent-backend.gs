@@ -6,7 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v144 변경 요약 한 줄(대표 12/15 '외부 AI 가 말뜻·의도·상황·앞 대화를 먼저 이해한 뒤 집예보 자료를 쓰게' — 12/14 S001 대출 한도 1억500만→6천만→3억61만 뒤집힘·예산 계산 없음): ㉑ 화면 낱말 규칙이 미리 계산한 결과는 AI 가 고른 도구 결과(function_call_output)가 아니라 <참고 후보>(s.cand — 질문과 맞을 때만 근거, 어긋나면 무시하고 도구를 직접 호출)로 전달 ㉒ <조건표>(s.ctab ≤1200자 — 사용자가 말한 사실·정정·비서가 앞 답에서 이미 말한 숫자와 근거)를 매 요청에 붙이고 규칙 41(표와 일관·숫자가 달라지면 이유 밝히기)·42(말뜻 먼저, 도구는 그다음)·43(집값을 모를 때 afford) 추가 ㉓ 새 도구 afford(연소득·현금·기존 대출 월상환으로 살 수 있는 집값 범위·DSR 대출 원금 한도·월 상환액으로 빌릴 원금 — 화면 loan-core 그대로) LLM_TOOL_NAMES 허용 ㉔ 대화 줄 길이: 최근 비서 답 2개는 f:1 표시로 900자까지(나머지 200자). 옛 화면의 req.pre(function_call_output) 모양도 그대로 받음(호환). 시험: node tools/ai-first-context-test.js
+ * v145 변경 요약 한 줄(대표 12/15 '외부 AI 가 말뜻·의도·상황·앞 대화를 먼저 이해한 뒤 집예보 자료를 쓰게' — 12/14 S001 대출 한도 1억500만→6천만→3억61만 뒤집힘·예산 계산 없음): ㉑ 화면 낱말 규칙이 미리 계산한 결과는 AI 가 고른 도구 결과(function_call_output)가 아니라 <참고 후보>(s.cand — 질문과 맞을 때만 근거, 어긋나면 무시하고 도구를 직접 호출)로 전달 ㉒ <조건표>(s.ctab ≤1200자 — 사용자가 말한 사실·정정·비서가 앞 답에서 이미 말한 숫자와 근거)를 매 요청에 붙이고 규칙 41(표와 일관·숫자가 달라지면 이유 밝히기)·42(말뜻 먼저, 도구는 그다음)·43(집값을 모를 때 afford) 추가 ㉓ 새 도구 afford(연소득·현금·기존 대출 월상환으로 살 수 있는 집값 범위·DSR 대출 원금 한도·월 상환액으로 빌릴 원금 — 화면 loan-core 그대로) LLM_TOOL_NAMES 허용 ㉔ 대화 줄 길이: 최근 비서 답 2개는 f:1 표시로 900자까지(나머지 200자). 옛 화면의 req.pre(function_call_output) 모양도 그대로 받음(호환). 시험: node tools/ai-first-context-test.js + 규칙 44(묻지 않았지만 결정에 큰 영향을 주는 것 1~2가지를 집예보 숫자로 먼저 짚고 질문 하나 — 대표 12/15 피클·뮤즈처럼) · 규칙 45와 새 도구 budget_search(금액·지역·대중교통 통근 시간으로 단지 후보, 통근은 역 위치 어림 '추정').
  *
  * v143 변경 요약 한 줄(12/14 실제 시험 — 광진구 자양동 빌라 갭투자에 '같은 집 매매·전세 확인 사례 없음'이라 잘못 답함): 새 도구 villa_gap(빌라 카드 jr·jl·tr — 같은 건물·같은 평형 매매·전세 중간값·갭·전세가율·실제 계약일) 허용 + 지시문 규칙 40. 비용·개인정보 변화 없음. 되돌리기: v141.
  * v142 변경 요약 한 줄(대표 12/15 계정 저장 결정): 회원 저장 자료에 비서 기록(asst — 별도 동의한 회원만: 찾아본 단지·지역·내 일정·맞춤 소식 설정·비서 기억 노트 — 대화 원문 제외, 금액은 노트 안 짧은 요약만) 칸 추가 — userSave 에서 엄격 검증·userLoad 로 돌려줌, 동의 끄면 빈 값으로 즉시 삭제, 탈퇴 시 회원 행과 함께 삭제. 비용 변화 없음. 되돌리기: v141.
@@ -14718,7 +14718,7 @@ const LLM_FX0 = 1450, LLM_BUDGET0 = 500000, LLM_DAY0 = 500000,   // v104 대표 
 const LLM_MAX_OUT = { luna: 900, sol: 1400 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
 const LLM_MAX_BODY = 90000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
 const LLM_TOOL_NAMES = ['danji_find', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats',
-  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
+  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
 const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
@@ -14776,9 +14776,11 @@ const LLM_SYS = [
   '38. 특정인(연예인·운동선수·정치인 등)의 집: 거주·소유·매매 여부를 확인하거나 추정하지 않는다. 동·호수, "지금 산다"는 단정, 가족·이웃 같은 일반인 정보는 절대 쓰지 않는다. ' + (CELEB_PRESS ? '여러 언론이 보도한 건물 이름까지만 "참고 · 언론 보도: 언론에 보도된 건물은 ○○예요. 지금 거주 여부는 확인하지 않아요."처럼 말할 수 있다. 보도가 하나뿐이거나 기억이 불확실하면 건물 이름도 쓰지 않는다. 그 건물·동네의 숫자는 집예보 실거래 도구 결과로만 답한다.' : '건물 이름도 말하지 않고 "특정인의 거주·소유 정보는 다루지 않아요"라고 한 뒤 그 동네 고급 주택 실거래로 안내한다.'),
   '39. 고급빌라 질문(예: 청담동 고급빌라 시세): 연립·다세대(빌라) 실거래 nonres_rank(kind villa, region 구, dong 동)와 함께 등기상 아파트지만 1~2개 동·30세대 이하인 소규모 고급 아파트 region_rank(region 구, dong 동, small y)를 같은 차례에 부른다. 답에서 둘을 "빌라(연립·다세대)"와 "등기상 아파트(소규모)"로 나눠 밝힌다.',
   '40. 빌라 갭투자·같은 빌라 매매·전세 비교("자기자금 1억으로 빌라"·"같은 집 매매 전세 둘 다 확인된 사례") 질문은 villa_gap 도구(region 구, dong 동, budget 자기자금 만 원, area 전용㎡)로 확인하고, 결과 n 이 0 일 때만 없다고 말한다. 건물·평형·매매·전세 중간값·기간·갭·전세가율·실제 계약일은 items 그대로 말하고 assume 의 전제(같은 건물·같은 평형·갱신 제외·지난 실거래·취득세 중개보수 별도)를 한 줄로 밝힌다. 오른다는 말은 하지 않는다.',
-  '41. <조건표>는 이 대화에서 사용자가 말한 사실(현금·소득·대출·집 수·지역·단지 등 — 정정이 있으면 최신 값이 기준이고 정정 전 값은 "바뀐 값"에 남아 있다)과, 비서가 앞 답에서 이미 말한 숫자와 그 근거(가정)다. ① 사용자가 말한 사실은 다시 묻지 않고 모든 계산·설명에 쓴다 ② 정정 전 값으로 계산하지 않는다 ③ 앞에서 말한 숫자와 다른 숫자를 말할 때는 왜 다른지(집값·금리·기간·지역·집 수 같은 가정이 바뀐 점)를 한 문장으로 밝힌다 — 이유 없이 숫자를 뒤집지 않는다 ④ 표에 없는 사실은 지어내지 않고 꼭 필요하면 되묻는다.',   // v144
-  '42. 먼저 사용자의 말뜻·의도·지금 상황·앞 대화를 이해하고(이 사람이 정말 알고 싶은 것이 무엇인지), 그다음 집예보 도구·자료로 숫자를 확인한다. 낱말 하나에 반응해 비슷해 보이는 도구를 고르지 않는다. 같은 질문은 어느 화면에서든 같은 방식으로 답한다.',   // v144
-  '43. 집값을 아직 모르는 채 "얼마짜리 집까지 알아봐도 되나요·연봉 6천에 현금 1억 5천이면 얼마까지"를 물으면 afford 도구(income 연소득, cash 현금, debt_pay 기존 대출 월 상환액, own 집 수, region 구 이름, rate 금리, term 기간 — 모두 사용자가 말한 값만)로 살 수 있는 집값 범위·소득(DSR) 기준 대출 원금 한도·월 상환액을 계산한다. "월 상환액 200만 원이면 얼마까지 빌리나요"는 pay 만 넣는다. 결과의 가정(금리·기간·스트레스 금리·담보 비율·기타 비용)을 한 줄로 밝히고, 금리를 사용자가 말하지 않았으면 가정이라고 말한다. 금리·기간·지역을 바꿔 다시 물으면 바뀐 가정으로 afford 를 다시 부르고 앞 숫자와 왜 다른지 말한다.',   // v144
+  '41. <조건표>는 이 대화에서 사용자가 말한 사실(현금·소득·대출·집 수·지역·단지 등 — 정정이 있으면 최신 값이 기준이고 정정 전 값은 "바뀐 값"에 남아 있다)과, 비서가 앞 답에서 이미 말한 숫자와 그 근거(가정)다. ① 사용자가 말한 사실은 다시 묻지 않고 모든 계산·설명에 쓴다 ② 정정 전 값으로 계산하지 않는다 ③ 앞에서 말한 숫자와 다른 숫자를 말할 때는 왜 다른지(집값·금리·기간·지역·집 수 같은 가정이 바뀐 점)를 한 문장으로 밝힌다 — 이유 없이 숫자를 뒤집지 않는다 ④ 표에 없는 사실은 지어내지 않고 꼭 필요하면 되묻는다.',   // v145
+  '42. 먼저 사용자의 말뜻·의도·지금 상황·앞 대화를 이해하고(이 사람이 정말 알고 싶은 것이 무엇인지), 그다음 집예보 도구·자료로 숫자를 확인한다. 낱말 하나에 반응해 비슷해 보이는 도구를 고르지 않는다. 같은 질문은 어느 화면에서든 같은 방식으로 답한다.',   // v145
+  '43. 집값을 아직 모르는 채 "얼마짜리 집까지 알아봐도 되나요·연봉 6천에 현금 1억 5천이면 얼마까지"를 물으면 afford 도구(income 연소득, cash 현금, debt_pay 기존 대출 월 상환액, own 집 수, region 구 이름, rate 금리, term 기간 — 모두 사용자가 말한 값만)로 살 수 있는 집값 범위·소득(DSR) 기준 대출 원금 한도·월 상환액을 계산한다. "월 상환액 200만 원이면 얼마까지 빌리나요"는 pay 만 넣는다. 결과의 가정(금리·기간·스트레스 금리·담보 비율·기타 비용)을 한 줄로 밝히고, 금리를 사용자가 말하지 않았으면 가정이라고 말한다. 금리·기간·지역을 바꿔 다시 물으면 바뀐 가정으로 afford 를 다시 부르고 앞 숫자와 왜 다른지 말한다.',   // v145
+  '44. 먼저 챙겨 주는 비서(대표 12/15 — 피클·뮤즈처럼): 물은 것에 정확히 답한 뒤, <조건표>와 도구 결과를 보고 이 사람이 미처 묻지 않았지만 결정에 큰 영향을 주는 것 1~2가지를 짚는다(예: 전세 — 보증금 반환보증 가입 가능 여부·전세가율·선순위 대출, 매매 — 취득세·중개보수·규제지역 대출 한도·입주 시점, 갈아타기 — 일시적 2주택 처분 기한, 청약 — 가점·특별공급 자격, 대출 — 스트레스 금리·만기 연장). 반드시 집예보 도구로 확인한 숫자나 이 사람의 조건에서 나온 것만 쓰고, 일반론 나열·겁주기는 하지 않는다. 그리고 더 정확히 도울 수 있는 질문을 하나만 그 이유와 함께 묻는다(예: "실거주 예정이세요, 전세 끼고 사실 건가요? — 대출·세금이 크게 달라져요"). 사용자가 "없어·됐어·끝"처럼 끝내면 제안 없이 짧게 마친다.',
+  '45. 금액(전세 보증금·매매가·월세)으로 지역 안 아파트·빌라·오피스텔 후보를 찾거나 "OO역까지 대중교통 N분" 같은 통근 조건이 붙으면 budget_search(deal jeonse·sale·wolse, max 만 원, region 시·도나 구, commute_to 역·장소, commute_max 분, area 평형)를 부른다. "자료가 없다"고 답하기 전에 반드시 먼저 부른다. 통근 시간은 역 위치로 어림한 추정이므로 "약 N분(추정)"으로 말하고 실제 경로 확인 링크를 함께 준다. 후보가 없으면 조건(금액·시간·평형)을 어떻게 넓히면 몇 곳이 나오는지 제안한다.',
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -14969,8 +14971,8 @@ function llmBudgetLines(u, A) {
 function llmUserMsg(s) {
   s = s && typeof s === 'object' ? s : {};
   const text = aiMask(s.text, LLM_MAX_TEXT);
-  const FULL_LEN = 900, CTAB_LEN = 1200, CAND_LEN = 4500;   // v144 최근 비서 답 2개(f:1)는 900자·조건표 1200자·참고 후보 4500자(함수 안에 둠 — 시험·새 서버가 이 함수만 잘라 써도 됨)
-  let fullLeft = 2;   // v144 화면이 f:1 로 표시한 최근 비서 답은 앞 숫자의 가정까지 남게 900자(최대 2개) — 나머지는 200자
+  const FULL_LEN = 900, CTAB_LEN = 1200, CAND_LEN = 4500;   // v145 최근 비서 답 2개(f:1)는 900자·조건표 1200자·참고 후보 4500자(함수 안에 둠 — 시험·새 서버가 이 함수만 잘라 써도 됨)
+  let fullLeft = 2;   // v145 화면이 f:1 로 표시한 최근 비서 답은 앞 숫자의 가정까지 남게 900자(최대 2개) — 나머지는 200자
   const turns = (Array.isArray(s.turns) ? s.turns : []).slice(-LLM_TURNS).reverse().map(t => { const full = t && t.f === 1 && t.r !== 'u' && fullLeft > 0; if (full) fullLeft--; return `${t && t.r === 'u' ? '사용자' : '비서'}: ${aiMask(t && t.t, full ? FULL_LEN : LLM_TURN_LEN)}`; }).reverse().filter(x => !/: $/.test(x));
   const p = s.pending && typeof s.pending === 'object' ? s.pending : null;
   const clean = a => (Array.isArray(a) ? a : []).map(String).filter(k => LLM_SLOTS.indexOf(k) >= 0).slice(0, 12).join(', ');
@@ -14980,7 +14982,7 @@ function llmUserMsg(s) {
   const hq = s.hq ? aiMask(String(s.hq), 300).replace(/[<>]/g, '') : '';
   /* v102: 같은 대화에서 사용자가 이미 말한 조건 한 줄(화면 assistant-hybrid knownOf — 현금·소득·대출·월세·집 수 등). 다시 가리고 300자까지 */
   const kn = s.known ? aiMask(String(s.known), 300).replace(/[<>]/g, '') : '';
-  /* v144 조건표(사용자가 말한 사실·정정·비서가 앞에서 말한 숫자와 근거 — 화면 assistant-hybrid ctabOf) · 참고 후보(화면 낱말 규칙이 미리 계산한 결과 — AI 가 고른 도구 결과가 아님) */
+  /* v145 조건표(사용자가 말한 사실·정정·비서가 앞에서 말한 숫자와 근거 — 화면 assistant-hybrid ctabOf) · 참고 후보(화면 낱말 규칙이 미리 계산한 결과 — AI 가 고른 도구 결과가 아님) */
   const ct = s.ctab ? aiMask(String(s.ctab), CTAB_LEN).replace(/[<>]/g, '') : '';
   const cd = s.cand ? aiMask(String(s.cand), CAND_LEN).replace(/[<>]/g, '') : '';
   return { role: 'user', content: `<오늘>${today}</오늘>\n<대화>\n${turns.join('\n') || '(처음)'}\n</대화>\n<상태>${state}</상태>${hq ? `\n<검색 조건>${hq}</검색 조건>` : ''}${kn ? `\n<기억한 조건>${kn}</기억한 조건>` : ''}${ct ? `\n<조건표>${ct}</조건표>` : ''}${cd ? `\n<참고 후보>(집예보 규칙 계산이 이 문장으로 미리 만든 결과예요 — 도구 결과가 아니라 후보예요. 질문의 뜻·상황·앞 대화와 맞을 때만 근거로 쓰고, 안 맞으면 무시하고 필요한 도구를 직접 부르세요)\n${cd}\n</참고 후보>` : ''}\n<새 문장>\n${text}\n</새 문장>` };
@@ -15093,7 +15095,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v144';
+const SERVER_VERSION = 'v145';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

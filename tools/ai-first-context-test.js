@@ -1,4 +1,4 @@
-/* 집예보 AI 비서 구조 점검(대표 12/15 '외부 AI 가 말뜻·의도·상황·앞 대화를 먼저 이해한 뒤 집예보 자료·도구를 쓰게') — 서버 v144
+/* 집예보 AI 비서 구조 점검(대표 12/15 '외부 AI 가 말뜻·의도·상황·앞 대화를 먼저 이해한 뒤 집예보 자료·도구를 쓰게') — 서버 v145
    ① 화면 낱말 규칙의 미리 계산 결과는 AI 가 고른 도구 결과(function_call_output)가 아니라 '참고 후보'(start.cand)로
    ② 조건표(사용자가 말한 사실·정정·비서가 앞서 말한 숫자와 근거) — 12/14 S001 8턴 다시 재생
    ③ 새 도구 afford(연소득·현금 → 살 수 있는 집값·DSR 원금 한도 / 월 상환액 → 빌릴 원금)
@@ -43,7 +43,7 @@ const annuity = (ratePct, years) => { const i = ratePct / 1200, n = years * 12; 
   check('afford: 현금도 월 상환액도 없으면 지어내지 않고 cash 를 되물음', MN.ok === false && MN.need && MN.need[0] === 'cash', MN);
   check('afford: 인자 확인(허용 목록·모양) · 모르는 인자 버림', TL.checkCall({ tool: 'afford', args: { income: 6000, cash: 15000, junk: 1 } }).ok && TL.checkCall({ tool: 'afford', args: { income: '6천' } }).ok === false && TL.NAMES.indexOf('afford') >= 0);
   const defs = LLM.toolDefs();
-  check('afford: 도구 설명 600자 안 · 서버 허용 목록(LLM_TOOL_NAMES)에 있음', defs.find(d => d.name === 'afford').description.length <= 600 && /'villa_gap', 'afford'\]/.test(gs));
+  check('afford: 도구 설명 600자 안 · 서버 허용 목록(LLM_TOOL_NAMES)에 있음', defs.find(d => d.name === 'afford').description.length <= 600 && /'villa_gap', 'afford'(, 'budget_search')?\]/.test(gs));
   const gArgs = HYB.groundArgs('afford', { income: 6000, cash: 15000, own: 'none', rate: 7 }, [S001[0]], [], { today: '2026-12-15' });
   check('afford: 사용자가 말하지 않은 금리(7%)는 지어낸 값으로 막고, 말한 연소득·현금은 통과', gArgs.miss.indexOf('rate') >= 0 && gArgs.args.income === 6000 && gArgs.args.cash === 15000, gArgs);
 
@@ -147,12 +147,21 @@ const annuity = (ratePct, years) => { const i = ratePct / 1200, n = years * 12; 
 
   /* ---------- ⑤ 서버 지시문·버전 ---------- */
   check('서버 지시문: 규칙 41(조건표 일관성·숫자가 달라지면 이유)·42(말뜻 먼저)·43(afford) 추가 · 규칙 27 은 후보로', /'41\. <조건표>/.test(gs) && /왜 다른지/.test(gs) && /'42\. 먼저 사용자의 말뜻·의도/.test(gs) && /'43\. 집값을 아직 모르는 채/.test(gs) && /<참고 후보>는 화면이 낱말 규칙으로 미리 계산해 둔 후보일 뿐/.test(gs) && !/call_id 가 pre_ 로 시작/.test(gs));
-  check("서버 버전: SERVER_VERSION v144 · 맨 위 'v144 변경 요약 한 줄' 이 v143 위", /const SERVER_VERSION = 'v144';/.test(gs) && gs.indexOf('v144 변경 요약 한 줄') > 0 && gs.indexOf('v144 변경 요약 한 줄') < gs.indexOf('v143 변경 요약 한 줄'));
+  check("서버 버전: SERVER_VERSION v145 · 맨 위 'v145 변경 요약 한 줄' 이 v143 위", /const SERVER_VERSION = 'v145';/.test(gs) && gs.indexOf('v145 변경 요약 한 줄') > 0 && gs.indexOf('v145 변경 요약 한 줄') < gs.indexOf('v143 변경 요약 한 줄'));
   const LS = /const LLM_SYS = \[([\s\S]*?)\n\]\.join/.exec(gs)[1];
-  console.log(`  [측정] 시스템 지시문(LLM_SYS) 글자 수: 규칙 41~43·27 수정 +${(LS.length - LS.replace(/\n  '4[123]\.[\s\S]*?\/\/ v144/g, '').length)}자 (총 ${LS.length}자) · 요청마다 조건표 최대 1200자 + 후보(질문에 맞는 규칙이 있을 때) 최대 4500자(보통 300~1400자)`);
+  console.log(`  [측정] 시스템 지시문(LLM_SYS) 글자 수: 규칙 41~43·27 수정 +${(LS.length - LS.replace(/\n  '4[123]\.[\s\S]*?\/\/ v145/g, '').length)}자 (총 ${LS.length}자) · 요청마다 조건표 최대 1200자 + 후보(질문에 맞는 규칙이 있을 때) 최대 4500자(보통 300~1400자)`);
   try { new Function(gs); check('서버 파일 문법', true); } catch (e) { check('서버 파일 문법', false, e.message); }
   try { require('../worker/build.js').generate(); check('새 서버(worker) 생성 코드: 구글 서버 원본에서 문제없이 만들어짐', true); } catch (e) { check('새 서버(worker) 생성 코드', false, e.message); }
 
   console.log(`ai-first-context: ${ok} 통과 · ${bad} 실패`);
   process.exit(bad ? 1 : 0);
 })();
+/* 대표 12/15 11:13 '고객이 생각지도 못한 것을 먼저 짚어 주기' · 10:52 '전세 10억 삼성역 30분' — 서버 지시문 규칙 44·45 */
+{
+  const gs = require('fs').readFileSync(require('path').join(__dirname, 'agent-backend.gs'), 'utf8');
+  const ok44 = /'44\. 먼저 챙겨 주는 비서/.test(gs) && /질문을 하나만 그 이유와 함께/.test(gs) && /제안 없이 짧게 마친다/.test(gs);
+  const ok45 = /'45\. [^']*budget_search[^']*"자료가 없다"고 답하기 전에 반드시 먼저 부른다/.test(gs) && /'afford', 'budget_search'\]/.test(gs);
+  console.log((ok44 ? '  통과: ' : '  실패: ') + '규칙 44 — 묻지 않은 중요한 것 1~2가지 + 질문 하나, 끝내면 제안 없음');
+  console.log((ok45 ? '  통과: ' : '  실패: ') + '규칙 45 — 금액·통근 조건이면 자료 없다 하기 전에 budget_search, 서버 허용');
+  if (!(ok44 && ok45)) process.exitCode = 1;
+}
