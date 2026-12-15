@@ -2044,6 +2044,19 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       clear() { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; VPEND = RPEND = SPEND = LPEND = ''; save(); start0(); },   // 처음부터: 조건 찾기·이어지는 상담·되물음 상태도 함께 비움(12/10 — 지난 집 찾기 조건이 새 질문을 가로채던 것)
       log: () => LOG.slice(), find: id => LOG.find(m => m && m.id === id) || null, state: () => ST,
       /* 시간 순서로 다시 줄 세우기(내 비서 — 알림으로 먼저 들어온 소식보다 첫인사가 위에 오게). 다시 열 때 저장소(trim)와 같은 순서 */
+      /* 다른 기기에서 이어 온 대화 줄 끼워 넣기(대화 기록 계정 저장 — assets/hist-sync.js): 같은 id 는 바꾸고 새 줄은 at 순서 자리에(입력 중 표시는 맨 아래 그대로). 돌려줌: 반영한 개수 */
+      absorb(list) {
+        let n = 0;
+        (list || []).forEach(m => {
+          if (!m || !m.id || !(+m.at > 0) || m.typing) return;
+          const i = LOG.findIndex(x => x && x.id === m.id);
+          if (i >= 0) { LOG[i] = m; n++; return; }
+          let j = LOG.length; while (j > 0 && LOG[j - 1] && (LOG[j - 1].typing || (+LOG[j - 1].at || 0) > +m.at)) j--;
+          LOG.splice(j, 0, m); n++;
+        });
+        if (n) { save(); paint(true); }
+        return n;
+      },
       sortByTime() { LOG.sort((a, b) => (+(a && a.at) || 0) - (+(b && b.at) || 0)); save(); } };
   }
 

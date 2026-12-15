@@ -125,8 +125,10 @@ window.JDJ_SITE = {
   VOICE_ENABLED: true,
   LAND_ENABLED: true,
   ASSISTANT_ENABLED: true,
-  /* ACCT_SYNC_LIVE: 회원 비서 기록 계정 저장·가입 동의 화면(engine #377). 개인정보처리방침 개정 반영 전에는 false — 운영자 미리 보기(?preview=assistant) 기기에서만 */
-  ACCT_SYNC_LIVE: false,
+  /* ACCT_SYNC_LIVE: 회원 비서 기록·대화 기록 계정 저장과 가입 동의 화면(engine #377). 개인정보처리방침 개정(대표 승인 12/15 09:57 — 일반 소비자 AI 앱 가입 동의 수준, 변호사 검토 생략) 반영과 함께 true */
+  ACCT_SYNC_LIVE: true,
+  /* 처리방침 '시행 7일 전 공지' 약속(9장) — 12/15 공지, 12/22 00:00(한국 시각)부터 일반 회원에게 동의 화면·계정 저장. 그 전에는 운영자 미리 보기 기기만 */
+  ACCT_SYNC_FROM: '2026-12-22T00:00:00+09:00',
   ASSISTANT_FB_TEXT: false,
   PUSH_OPEN: false,
   LLM_PUBLIC: true,   // 대표 12/12 08:14~08:22 모든 방문자 외부 AI(처리방침 #62 12/12 시행)

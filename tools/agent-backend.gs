@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v144 변경 요약 한 줄(대표 12/15 대화 기록 계정 저장 결정): 새 요청 chatAuth(POST {s} → {ok, u 내부 해시(카카오 회원번호 아님), chat 대화 기록 계정 저장 동의일 또는 ''}) — 새 AI 상담 서버(Cloudflare Worker, 대화 기록 /hist/*)가 회원 세션과 동의를 10분마다 확인하는 용도, 시트 쓰기 없음·대화 원문은 구글 서버에 오지 않음. 비용 변화 없음. + 처리방침 시행일(12/22) 전에는 운영자 계정만 비서 기록·동의·대화 기록 보관(acctOpen). 되돌리기: v142.
  * v143 변경 요약 한 줄(12/14 실제 시험 — 광진구 자양동 빌라 갭투자에 '같은 집 매매·전세 확인 사례 없음'이라 잘못 답함): 새 도구 villa_gap(빌라 카드 jr·jl·tr — 같은 건물·같은 평형 매매·전세 중간값·갭·전세가율·실제 계약일) 허용 + 지시문 규칙 40. 비용·개인정보 변화 없음. 되돌리기: v141.
  * v142 변경 요약 한 줄(대표 12/15 계정 저장 결정): 회원 저장 자료에 비서 기록(asst — 별도 동의한 회원만: 찾아본 단지·지역·내 일정·맞춤 소식 설정·비서 기억 노트 — 대화 원문 제외, 금액은 노트 안 짧은 요약만) 칸 추가 — userSave 에서 엄격 검증·userLoad 로 돌려줌, 동의 끄면 빈 값으로 즉시 삭제, 탈퇴 시 회원 행과 함께 삭제. 비용 변화 없음. 되돌리기: v141.
  * v141 변경 요약 한 줄(engine #358): 거래량 규칙 11에 아파트·빌라·오피스텔·상가·건물·공장 추가, 1년 전 숫자 없으면 비교하지 않기(calc volume-core 새 종류와 짝)
@@ -2821,7 +2822,7 @@ function adInquiry(b) {
          → 서버가 만든 무작위 세션 토큰을 화면에 주고, 시트에는 그 해시만 저장
    저장: '회원'(카카오 회원번호·닉네임·저장 자료) · '세션'(세션 해시) · '관심알림'(알림 신청) — 탈퇴 시 세 시트에서 바로 삭제
    ===================================================================== */
-const USER_ACTIONS = { kakaoLogin: 1, userLoad: 1, userSave: 1, alertSubscribe: 1, userLogout: 1, userDelete: 1 };
+const USER_ACTIONS = { kakaoLogin: 1, userLoad: 1, chatAuth: 1, userSave: 1, alertSubscribe: 1, userLogout: 1, userDelete: 1 };
 // 카카오 로그인 돌아올 주소: 예전 주소와 새 도메인 둘 다 허용(바꾸는 날 로그인이 끊기지 않게). 카카오 개발자 콘솔 [Redirect URI]에도 둘 다 등록.
 const KAKAO_REDIRECTS = [WEB_ROOT + 'login/', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/login/', 'https://zipyebo.com/login/'].filter((u, i, a) => a.indexOf(u) === i);
 const SH_U = '회원', SH_S = '세션', SH_UA = '관심알림';
@@ -2836,6 +2837,7 @@ function userDispatch(b) {
   try {
     if (b.action === 'kakaoLogin') return kakaoLogin(b);           // 카카오 확인(네트워크)은 잠금 밖, 시트 쓰기만 잠금 안
     if (b.action === 'userLoad') return userLoad(b);
+    if (b.action === 'chatAuth') return chatAuth(b);                 // v143 대화 기록 서버(Worker)가 세션·동의 확인(읽기만)
     return withLock(() => {
       if (b.action === 'userSave') return userSave(b);
       if (b.action === 'alertSubscribe') return alertSubscribe(b);
@@ -3075,10 +3077,10 @@ function cleanUserData(d, blim) {
     rp: cleanRp(d.rp),                                                   // v49 내 집 정보 보정·대출 잔액·순자산 기록(그 사람만 읽음)
     cal: calCleanAll(d.cal)                                              // v55 내 부동산 달력(자가·전세·월세, 날짜, 보유 주택 수 — 금액 없음)
   };
-  const as = cleanAsst(d.asst);                                          // v142 비서 기록(별도 동의한 회원만). 동의 없으면 칸 자체를 두지 않음 = 서버 사본 삭제
-  if (as) out.asst = as;
   const cs = cleanCs(d.cs);                                              // v142 가입 동의 기록(비서 기록·대화 기록 계정 저장)
   if (cs) out.cs = cs;
+  const as = cleanAsst(d.asst);                                          // v142 비서 기록(별도 동의한 회원만). 동의 없으면 칸 자체를 두지 않음 = 서버 사본 삭제
+  if (as) out.asst = as;                                                 // asst.on = 회원이 켠 날(동의 기록) — 없으면 cleanAsst 가 null
   const json = JSON.stringify(out);
   if (json.length > USER_DATA_MAX) throw new Error('저장할 자료가 너무 많아요. 리포트나 관심 단지를 조금 지운 뒤 다시 저장해 주세요.');
   return out;
@@ -3107,14 +3109,26 @@ function userAlerts(k) {
     .map(r => ({ id: String(r[ALC['id']]), kind: String(r[ALC['종류']]), key: String(r[ALC['대상키']]), name: String(r[ALC['대상이름']]).replace(/^'/, ''), at: r[ALC['신청일']] instanceof Date ? ymd(r[ALC['신청일']]) : String(r[ALC['신청일']]).slice(0, 10) }));
 }
 
+/* v143 대화 기록 계정 저장 — 새 서버(Cloudflare Worker /hist/*)가 회원 세션을 확인하는 곳. 읽기만(시트 쓰기·잠금 없음).
+   돌려주는 것: u = 이 회원 전용 해시 32자(카카오 회원번호는 절대 안 줌 — Worker 가 대화 저장 칸 이름으로만 씀) · chat = 대화 기록 계정 저장 동의일(없으면 '').
+   동의가 없어도 ok 로 알려 줌(Worker 가 '동의 없음'을 거절하고, 지우기(wipe)는 동의를 끈 뒤에도 해야 하므로 세션만 확인) */
+function chatUid(k) { return hashOf('chatU|' + k).slice(1, 33); }
+/* v144 처리방침 '시행 7일 전 공지'(9장): 회원 선택 항목은 2026-12-22 00:00(한국 시각) 시행. 그 전에는 운영자 계정만 서버에 보관 — 옛 화면이 보내도 서버가 받지 않음 */
+var ACCT_FROM_MS = Date.parse('2026-12-21T15:00:00Z');
+function acctOpen(k, nowMs) { return (nowMs || Date.now()) >= ACCT_FROM_MS || bIsAdmin(k); }
+function chatAuth(b) {
+  const u = sessionUser(b.s), cs = cleanCs(u.data && u.data.cs);
+  return { ok: true, u: chatUid(u.k), chat: cs && acctOpen(u.k) ? cs.chat : '' };
+}
 function userLoad(b) {
   const u = sessionUser(b.s);
   const d = u.data && typeof u.data === 'object' ? u.data : {};
-  return { ok: true, nick: u.nick, data: { v: 1, homes: d.homes || [], favs: d.favs || [], reports: d.reports || [], areas: d.areas || { list: [], kinds: { notice: true, mu: true }, t: '' }, brief: cleanBrief(d.brief, bLim(bIsAdmin(u.k))), rp: cleanRp(d.rp), cal: calCleanAll(d.cal), asst: cleanAsst(d.asst) || {}, cs: cleanCs(d.cs) || {} }, alerts: userAlerts(u.k) };
+  return { ok: true, nick: u.nick, data: { v: 1, homes: d.homes || [], favs: d.favs || [], reports: d.reports || [], areas: d.areas || { list: [], kinds: { notice: true, mu: true }, t: '' }, brief: cleanBrief(d.brief, bLim(bIsAdmin(u.k))), rp: cleanRp(d.rp), cal: calCleanAll(d.cal), asst: (acctOpen(u.k) && cleanAsst(d.asst)) || {}, cs: (acctOpen(u.k) && cleanCs(d.cs)) || {} }, alerts: userAlerts(u.k) };
 }
 function userSave(b) {
   const u = sessionUser(b.s);
   const data = cleanUserData(b.data, bLim(bIsAdmin(u.k)));
+  if (!acctOpen(u.k)) { delete data.asst; delete data.cs; }             // v144 시행일 전에는 일반 회원의 비서 기록·동의 기록을 서버에 두지 않음
   const sh = book().getSheetByName(SH_U);
   sh.getRange(u.row, UC['저장자료'] + 1).setValue(JSON.stringify(data));
   sh.getRange(u.row, UC['수정일'] + 1).setValue(new Date());
@@ -15083,7 +15097,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v143';
+const SERVER_VERSION = 'v144';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
