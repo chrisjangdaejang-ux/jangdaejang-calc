@@ -462,6 +462,8 @@
       const sp = spec[k]; if (!sp || v == null) continue;
       /* 기본값과 같은 0(offset 0 = 1위부터)은 지어낸 값이 아님 — 빼고 실행(12/12 실제 화면 시험 48951466818: '부산에서 제일 비싼 오피스텔'·'서울에서 젤 비싼 건물'이 offset 0 때문에 ask_user 로 끝나던 것) */
       if (k === 'offset' && +v === 0) continue;
+      /* 결과 개수(limit·n)는 사용자 사실이 아니라 보여 줄 줄 수 — 도구 범위 안이면 그대로(12/15 회귀 재생: villa_gap limit 10 이 '지어낸 숫자'로 막혀 빌라 갭 사례 대신 면적을 되묻던 것) */
+      if ((k === 'limit' || k === 'n') && sp.type === 'int') { out[k] = v; continue; }
       let ok = true;
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
       /* 가격대 범위(price_min·price_max): '비슷한 가격'은 앞 대화·도구 결과 금액의 ±50% 안이면 지어낸 값이 아님(대표 7문 '주변에 비슷한 가격의 다른 부동산' — 12/12) */
