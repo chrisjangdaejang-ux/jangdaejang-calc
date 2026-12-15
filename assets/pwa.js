@@ -70,7 +70,7 @@
     else steps = ['오른쪽 위 <span class="k">⋮</span> 버튼을 누르세요', '<b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르세요'];
     const m = document.createElement('div'); m.className = 'jdjpwa-how';
     m.innerHTML = `<div class="bx"><h3>홈 화면에 추가하기</h3>${inApp ? '<p style="margin:0 0 8px">지금은 앱 안의 브라우저라 바로 추가할 수 없어요. 아래처럼 열어 주세요.</p>' : ''}<ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol>
-      <p style="margin:12px 0 0;font-size:14px;color:#4E5968">설치는 무료이고, 앱처럼 아이콘을 눌러 바로 계산기를 열 수 있어요.</p><button class="ok">알겠어요</button></div>`;
+      <p style="margin:12px 0 0;font-size:14px;color:#4E5968">설치는 무료이고, 앱처럼 아이콘을 눌러 바로 집예보를 열 수 있어요.</p><button class="ok">알겠어요</button></div>`;
     m.onclick = e => { if (e.target === m || e.target.classList.contains('ok')) m.remove(); };
     document.body.appendChild(m); ga('pwa_howto', { inapp: inApp, ios: isIOS });
   }
@@ -125,7 +125,7 @@
       return;
     }
     bar = document.createElement('div'); bar.className = 'jdjpwa';
-    bar.innerHTML = `<img src="${JB.SITE}assets/icons/zy-icon-192.png" alt=""><div class="tx"><b>홈 화면에 추가하세요</b><small>앱처럼 아이콘 한 번에 계산기를 열 수 있어요</small></div>
+    bar.innerHTML = `<img src="${JB.SITE}assets/icons/zy-icon-192.png" alt=""><div class="tx"><b>홈 화면에 추가하세요</b><small>앱처럼 아이콘 한 번에 집예보와 내 비서를 열 수 있어요</small></div>
       <button class="go">추가하기</button><button class="x" aria-label="닫기">×</button>`;
     bar.querySelector('.go').onclick = install;
     bar.querySelector('.x').onclick = () => { close(7); ga('pwa_dismiss'); };
@@ -134,7 +134,7 @@
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
   window.addEventListener('appinstalled', () => { ga('pwa_install'); close(365); });
   window.JDJ_PWA = { show: () => show(true), install };
-  // 계산기를 조금 써 본 뒤(12초 또는 화면을 내린 뒤) 한 번만 안내
+  // 집예보를 조금 써 본 뒤(12초 또는 화면을 내린 뒤) 한 번만 안내
   if (noBar) return;
   let t = setTimeout(() => show(false), fromExt ? 2500 : 12000);
   window.addEventListener('scroll', function f() { if (scrollY > 600) { clearTimeout(t); window.removeEventListener('scroll', f); setTimeout(() => show(false), 1500); } }, { passive: true });
