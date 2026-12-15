@@ -53,9 +53,18 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   check('2턴: 추정 가정·출처(국토교통부·역 위치)', r2.assume.some(t => /추정/.test(t)) && r2.src.length === 2 && /실거래/.test(r2.asOf), [r2.assume, r2.src]);
   check('2턴: 호가가 아닌 실거래·3개월 중간값 한계를 notes 에', r2.value.notes.some(t => /실거래 기준/.test(t) && /호가/.test(t)));
   check('2턴: 제외 이유(30분 초과·역 없음) 밝힘', r2.value.notes.some(t => /통근 30분을 넘는 단지 \d+곳 제외/.test(t)));
-  check('2턴: 가격 높은(예산 가까운) 순', it.every((x, i) => i === 0 || x.thin !== false || it[i - 1].thin || it[i - 1].price >= x.price || x.thin));
+  check('2턴: 기본은 추천 순 3곳(통근·넓이·거래 수) · 표·단추', it.length === Math.min(3, r2.total) && /추천 순/.test(r2.sortKo) && r2.tbl.rows.length === it.length && /전체 \d+곳/.test(r2.tbl.cap) && r2.quick.some(q => /^전체 \d+곳 보기$/.test(q[1])) && r2.quick.some(q => q[1] === '넓은 면적순') && r2.quick.some(q => q[1] === '전세금 낮은 순'), [it.length, r2.tbl, r2.quick]);
   const rs = await call(Object.assign({}, A2, { sort: 'commute' }));
   check('2턴: sort commute — 통근 짧은 순', rs.ok && rs.value.items.filter(x => !x.thin).every((x, i, a) => i === 0 || a[i - 1].commute <= x.commute), rs.value && rs.value.items.map(x => x.commute));
+  /* 대표 12/15 13:31: [넓은 면적순]·[전세금 낮은 순]·[전체 보기] — 고객이 원하는 쪽으로 좁혀 고르게 */
+  const ra = await call(Object.assign({}, A2, { sort: 'area', n: '10' }));
+  check('정렬: 넓은 면적 순', ra.ok && ra.value.items.filter(x => !x.thin).every((x, i, a) => i === 0 || a[i - 1].area >= x.area) && !ra.quick.some(q => q[1] === '넓은 면적순'), ra.value && ra.value.items.map(x => x.area));
+  const rc = await call(Object.assign({}, A2, { sort: 'cheap', n: '10' }));
+  check('정렬: 전세금 낮은 순', rc.ok && rc.value.items.filter(x => !x.thin).every((x, i, a) => i === 0 || a[i - 1].price <= x.price), rc.value && rc.value.items.map(x => x.price));
+  const rl = await call(Object.assign({}, A2, { n: 'all' }));
+  check('전체 보기: 최대 30곳 표·전체 보기 단추는 없음', rl.ok && rl.value.items.length === Math.min(30, rl.total) && !rl.quick.some(q => /전체/.test(q[1])), rl.value && [rl.value.items.length, rl.total]);
+  check('추천 순 점수: 거래 적은 곳은 뒤', r2.ok && (() => { const L = rl.value.items; const k = L.findIndex(x => x.thin); return k < 0 || L.slice(k).every(x => x.thin); })());
+  check('인자: n 은 3·5·10·all 만', TL.checkCall({ id: 'y', tool: 'budget_search', args: Object.assign({}, A2, { n: 'all', sort: 'area' }) }).ok && !TL.checkCall({ id: 'z', tool: 'budget_search', args: Object.assign({}, A2, { n: 7 }) }).ok);
   const r84 = await call(Object.assign({}, A2, { area: 84 }));
   check('2턴: 84㎡ 안팎만(76~92)', r84.ok && r84.value.items.every(x => x.area >= 75.6 && x.area <= 92.4), r84.value && r84.value.items.map(x => x.area));
   const rco = await call(Object.assign({}, A2, { commute_to: '코엑스' }));
