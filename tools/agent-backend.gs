@@ -3058,7 +3058,7 @@ function cleanAsst(a, nowMs) {
 function cleanCs(c) {
   if (!c || typeof c !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(c.at || ''))) return null;
   const iso = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '';
-  return { v: /^v\d{1,2}$/.test(String(c.v || '')) ? String(c.v) : 'v1', at: String(c.at), asst: iso(c.asst), chat: iso(c.chat) };
+  return { v: /^v\d{1,2}$/.test(String(c.v || '')) ? String(c.v) : 'v1', at: String(c.at), asst: iso(c.asst), chat: iso(c.chat), mk: iso(c.mk) };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일(정보통신망법 — 2년마다 다시 확인 필요)
 }
 function cleanUserData(d, blim) {
   d = d && typeof d === 'object' ? d : {};

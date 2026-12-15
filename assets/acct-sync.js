@@ -259,7 +259,7 @@
     ls = ls || ls0(); const j = (ls && gj(ls, CS)) || {};
     return { known: ISO.test(String(j.at || '')), v: String(j.v || ''), at: String(j.at || ''), asst: ISO.test(String(j.asst || '')), chat: ISO.test(String(j.chat || '')), asstAt: ISO.test(String(j.asst || '')) ? j.asst : '', chatAt: ISO.test(String(j.chat || '')) ? j.chat : '' };
   }
-  const putCs = (ls, rec) => sj(ls, CS, Object.assign({ v: CS_VER, at: '', asst: '', chat: '', who: who() }, rec, { who: who() }));
+  const putCs = (ls, rec) => sj(ls, CS, Object.assign({ v: CS_VER, at: '', asst: '', chat: '', mk: '', who: who() }, rec, { who: who() }));
   /** 아직 한 번도 안 물어본 회원인가(로그인 중일 때만 서버 확인, 이 기기에 기록이 있으면 요청 없음) */
   function needsConsent(ls) {
     ls = ls || ls0();
@@ -276,7 +276,7 @@
   function saveConsent(ls, v, opt) {
     ls = ls || ls0(); v = v || {}; opt = opt || {}; const now = opt.now == null ? Date.now() : opt.now, today = todayKST(now);
     if (!live()) return Promise.resolve({ ok: false, state: 'loggedout' });
-    const rec = { v: CS_VER, at: today, asst: v.asst ? today : '', chat: v.chat ? today : '' };
+    const rec = { v: CS_VER, at: today, asst: v.asst ? today : '', chat: v.chat ? today : '', mk: v.mk ? today : '' };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일
     return AU().update(d => { d.cs = rec; }).then(() => {
       putCs(ls, rec);
       if (v.asst) return enable(ls, opt);

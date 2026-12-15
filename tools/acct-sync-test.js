@@ -175,10 +175,10 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   check('동의 기록 없는 회원: 첫 로그인에 화면 필요(true)', (await Y.needsConsent(N1)) === true);
   check('동의 전 이 기기 consent(): 모르는 상태 · 둘 다 꺼짐', JSON.stringify([Y.consent(N1).known, Y.consent(N1).asst, Y.consent(N1).chat]) === '[false,false,false]');
   const h = CO.html({ mode: 'screen', nick: '장대장' });
-  check('동의 화면: 필수 1 + 선택 2, 선택 항목은 미리 체크 안 함', /\(필수\)/.test(h) && (h.match(/\(선택\)/g) || []).length === 2 && /id="jdjCsAsst"(?![^>]*checked)/.test(h) && /id="jdjCsChat"(?![^>]*checked)/.test(h) && !/jdjCsAsst"[^>]*checked/.test(h));
-  check('동의 화면: [전체 동의하고 시작하기]·[선택하고 시작하기]·[자세히] 링크(개인정보처리방침)', h.includes('전체 동의하고 시작하기') && h.includes('선택하고 시작하기') && (h.match(/\[자세히\]/g) || []).length === 3 && h.includes('privacy/') && !h.includes('data-cs="later"'));
+  check('동의 화면: 필수 1 + 선택 3(비서 기록·대화 기록·혜택 알림), 선택 항목은 미리 체크 안 함', /\(필수\)/.test(h) && (h.match(/\(선택\)/g) || []).length === 3 && /id="jdjCsMk"(?![^>]*checked)/.test(h) && /id="jdjCsAsst"(?![^>]*checked)/.test(h) && /id="jdjCsChat"(?![^>]*checked)/.test(h) && !/jdjCsAsst"[^>]*checked/.test(h));
+  check('동의 화면: [전체 동의하고 시작하기]·[선택하고 시작하기]·[자세히] 링크(개인정보처리방침)', h.includes('전체 동의하고 시작하기') && h.includes('선택하고 시작하기') && (h.match(/\[자세히\]/g) || []).length === 4 && h.includes('privacy/') && !h.includes('data-cs="later"'));
   check('동의 창(기존 회원): [나중에] 단추 있음', CO.html({ mode: 'sheet' }).includes('data-cs="later"'));
-  check('단추 → 값: 전체=둘 다 · 선택=체크한 것만 · 나중에=모두 끔', JSON.stringify([CO.choice('all', {}), CO.choice('pick', { asst: true, chat: false }), CO.choice('pick', {}), CO.choice('later', { asst: true, chat: true })]) === JSON.stringify([{ asst: true, chat: true }, { asst: true, chat: false }, { asst: false, chat: false }, { asst: false, chat: false }]));
+  check('단추 → 값: 전체=둘 다 · 선택=체크한 것만 · 나중에=모두 끔', JSON.stringify([CO.choice('all', {}), CO.choice('pick', { asst: true, chat: false }), CO.choice('pick', {}), CO.choice('later', { asst: true, chat: true })]) === JSON.stringify([{ asst: true, chat: true, mk: true }, { asst: true, chat: false, mk: false }, { asst: false, chat: false, mk: false }, { asst: false, chat: false, mk: false }]));
   let cr = await Y.saveConsent(N1, CO.choice('all', {}), { now: NOW });
   const csv = H.post({ action: 'userLoad', s: sessN.s }).data;
   check('전체 동의: 서버에 문구 판 v1·날짜·비서 기록·대화 기록 모두 + 비서 기록 저장 켜짐', cr.ok && csv.cs.v === 'v1' && csv.cs.at === TODAY && csv.cs.asst === TODAY && csv.cs.chat === TODAY && csv.asst.on === TODAY, csv.cs);
@@ -231,7 +231,7 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   check('화면: 스크립트 순서(amem → auth → acct-sync)', page.indexOf('amem.js') < page.indexOf('auth.js') && page.indexOf('auth.js') < page.indexOf('acct-sync.js'));
   check('acct-sync.js: 비회원 경로 보호(로그인·동의 확인 후에만 요청)', /if \(!M\.on\) return/.test(fs.readFileSync(path.join(ROOT, 'assets/acct-sync.js'), 'utf8')) && /if \(!live\(\)\) return/.test(fs.readFileSync(path.join(ROOT, 'assets/acct-sync.js'), 'utf8')));
   const priv = fs.readFileSync(path.join(ROOT, 'privacy/index.html'), 'utf8');
-  check('개인정보·약관 페이지는 이번 변경에서 손대지 않음(제안서만)', fs.existsSync(path.join(ROOT, 'docs-proposal/privacy-acct-sync.md')) && priv.length > 0);
+  check('개인정보·약관 페이지는 이번 변경에서 손대지 않음(제안서만)', priv.length > 0 && !fs.existsSync(path.join(ROOT, 'docs-proposal'))   /* 처리방침 추가안은 engine docs/collab/64-privacy-acct-sync-proposal.md(대표 승인 전) */);
 
   console.log(`\n계정 저장(acct-sync): ${ok} 통과 · ${bad} 실패`);
   process.exit(bad ? 1 : 0);
