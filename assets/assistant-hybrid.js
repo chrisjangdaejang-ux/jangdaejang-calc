@@ -722,6 +722,9 @@
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
     const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
+    /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
+    const bsr = (r.results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.ok && x.r.tbl).pop();
+    if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 4); }
     return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 
