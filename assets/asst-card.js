@@ -130,7 +130,7 @@
       if (m.who === 'me' && m.t) conv.push({ r: 'u', t: String(m.t) });
       else if (Array.isArray(m.more) && m.more.length && !m.am) m.more.forEach(x => { if (x && (x.head || x.short)) { const f = facts(x); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${x.short || x.head || ''}${x.num ? ' ' + x.num : ''}${x.body ? ' — ' + x.body : ''}`.slice(0, 200), k: 'card' }); } });   // 아침 소식 묶음(omm.more — #239)
       else if (m.am) { const f = facts(m.am); conv.push({ r: 'b', t: f ? line(f) : `아침 소식으로 비서가 보낸 카드: ${m.am.short || m.am.head || ''}${m.am.num ? ' ' + m.am.num : ''}${m.am.body ? ' — ' + m.am.body : ''}`.slice(0, 200), k: 'card', id: m.id }); }
-      else if (m.hy) { const tx = m.hy.t || m.hy.head || ''; if (tx) { const s0 = String(tx).replace(/\*\*/g, ''); conv.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0, k: m.hy.cx ? 'card' : undefined }); } }
+      else if (m.hy) { const tx = m.hy.t || m.hy.head || ''; if (tx) { const s0 = String(tx).replace(/\*\*/g, ''); conv.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0, full: s0, k: m.hy.cx ? 'card' : undefined }); } }
       /* 앞 답의 도구 근거(hy.facts — 숫자 포함): 다음 턴 AI 가 '그 금액·그 상권'을 이어 받고 숫자 근거로도 쓰게(카드 줄로 — 한 줄 200자) */
       if (m.hy && m.hy.facts) conv.push({ r: 'b', t: ('직전 답의 근거 자료 — ' + String(m.hy.facts)).slice(0, 200), k: 'card' });   // 긴 답은 앞 140자 + 끝 57자 — 끝의 되묻기('~볼까요?')가 남아 '네'·'아니요'를 이어 받게(12/11)
       else if (m.who === 'bot' && m.card && m.card.head && Array.isArray(m.card.ex2) && m.card.ex2.length) {
@@ -139,7 +139,7 @@
         conv.push({ r: 'b', t: `${m.card.head}: ${rows}`.slice(0, 200), k: 'card' });
       }
       else if (m.who === 'bot' && m.card && m.card.head) conv.push({ r: 'b', t: String(m.card.head) });
-      else if (m.who === 'bot' && m.t && !m.hello) conv.push({ r: 'b', t: String(m.t) });
+      else if (m.who === 'bot' && m.t && !m.hello) conv.push({ r: 'b', t: String(m.t), full: String(m.t) });
     });
     const P = pick(L, text, now);
     /* 가리키는 카드가 없으면 가장 최근 소식 카드를 앞에 고정(비서톡 연속 상담 채점 #239 — 카드 뒤 세 번째 말부터 카드가 6줄 밖으로 밀려 '그거'가 무엇인지 잃던 것) */
@@ -150,7 +150,9 @@
     const room = n - pin.length, users = rest.map((x, i) => x.r === 'u' ? i : -1).filter(i => i >= 0).slice(-3), keep = new Set(users);
     for (let i = rest.length - 1; i >= 0 && keep.size < room; i--) keep.add(i);
     const tail = rest.filter((x, i) => keep.has(i)).slice(-room);
-    return pin.concat(tail).map(x => { const o = { r: x.r, t: x.t }; if (x.k) o.k = x.k; return o; });
+    /* v144 최근 비서 답 2개는 900자까지 그대로(f:1 — 대표 12/15: 예전엔 앞 140자+끝 57자만 보내 숫자만 남고 그 숫자를 만든 가정(집값·금리·기간)이 사라져 대출 한도 1억500만→6천만→3억61만으로 뒤집힘). 더 오래된 답은 예전 줄임 그대로 */
+    const lastFull = new Set(); for (let i = tail.length - 1; i >= 0 && lastFull.size < 2; i--) if (tail[i].r === 'b' && tail[i].full && !tail[i].k) lastFull.add(i);
+    return pin.concat(tail).map((x, i) => { const f = lastFull.has(i - pin.length); const o = { r: x.r, t: f ? x.full.slice(0, 900) : x.t }; if (x.k) o.k = x.k; if (f && x.full.length > x.t.length) o.f = 1; return o; });
   }
   /** 실제 AI 상담에서 같은 이름 단지 여럿(danji_find many)이면 가리킨 카드의 동·구 단지로 고르기 */
   function resolveMany(f, cands) {
