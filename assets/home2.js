@@ -75,7 +75,7 @@
       + '<h1 id="h2T">집예보 비서에게 무엇이든 물어보세요</h1>'
       + '<p class="h2-sub">아파트·상가·건물·토지·전월세·세금·청약까지</p>'
       + '<form class="h2-f" id="h2F" role="search" novalidate><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>'
-      + '<label for="h2Q" style="position:absolute;left:-9999px">집예보 비서에게 질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="예: 현금 3억이면 어디까지 살 수 있어요?">'
+      + '<label for="h2Q" style="position:absolute;left:-9999px">집예보 비서에게 질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="궁금한 것을 편하게 적어 주세요">'
       + '<button type="submit" data-track="home2_ask">묻기</button></form>'
       + '<div class="h2-ex" role="group" aria-label="이렇게 물어보세요">' + EX.map(function (t) { return '<button type="button" data-ex="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
       + '</section>'

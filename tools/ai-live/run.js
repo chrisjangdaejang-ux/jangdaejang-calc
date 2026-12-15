@@ -18,7 +18,7 @@ const G = require('./grade.js'), SIM = require('./sim.js'), ST = require('./styl
 function args(argv) { const o = {}; argv.forEach(a => { const m = /^--([a-z]+)=(.*)$/.exec(a); if (m) o[m[1]] = m[2]; });
   /* 워크플로(.github/workflows — 보호됨)가 새 입력을 못 넘기므로 'only' 칸에 ';' 로 이어 적은 토큰도 받음: only="regress;seed=2026-12-15#17" · regress-only · regress=사례id,… */
   const keep = []; String(o.only || '').split(';').map(x => x.trim()).filter(Boolean).forEach(t => { let m;
-    if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
+    if (t === 'home-check') o.homecheck = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
   if (o.only !== undefined) o.only = keep.join(';'); if (!o.regress && /^(1|true)$/.test(String(process.env.AI_LIVE_REGRESS || ''))) o.regress = '1'; if (!o.seed && process.env.AI_LIVE_SEED) o.seed = process.env.AI_LIVE_SEED; return o; }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
 /** 사이트 폴더를 그대로 보여 주는 작은 서버(바깥에 열지 않음 — 127.0.0.1) */
@@ -129,6 +129,10 @@ async function main() {
   const { srv, port } = await serve(site);
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
+  /* 홈 질문창 확인(대표 12/15 13:16) — only=home-check: 크롬·카카오 앱 안 브라우저·설치 앱·PC 네 환경 */
+  if (o.homecheck) { const EPh = /^(gas|worker)$/.test(o.ep || '') ? o.ep : ''; const hc = await require('./home-check.js').runHomeCheck({ browser, port, TOKEN, EP: EPh, WK: '', log: console.log });
+    fs.writeFileSync(path.join(out, 'home-check.json'), JSON.stringify(hc, null, 1)); const bad = hc.filter(x => !x.ok).length; console.log(`홈 질문창 확인: ${hc.length - bad}/${hc.length} 환경 통과`); if (bad) console.log('::error title=홈 질문창 확인 실패::' + hc.filter(x => !x.ok).map(x => x.ko + ': ' + x.fails.join(' | ')).join(' / '));
+    await browser.close(); srv.close(); return; }
   if (uiSet) { meta.ui = 1; await require('./ui.js').runUi(o, { browser, port, out, meta, items, TOKEN, KEY, budget }); await browser.close(); srv.close(); return; }
   /* 서버 고르기(대표 12/10 19:08 ⑧ — 기존 구글 ↔ 새 Workers 를 같은 세트로 비교): --ep=gas|worker(비우면 config AI_ENDPOINT) · --wk=새 서버 주소(비우면 config AI_WORKER_URL) */
   const EP = /^(gas|worker)$/.test(o.ep || '') ? o.ep : '', WK = /^https:\/\/[a-z0-9.-]+\.workers\.dev\/?$/.test(o.wk || '') ? o.wk : '';

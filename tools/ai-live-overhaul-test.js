@@ -193,3 +193,11 @@ function report() { if (--pending > 0) return; fs.rmSync(tmp, { recursive: true,
   console.log((ok ? '  통과: ' : '  실패: ') + '채점 기준: 집예보 자체 화면 안내는 광고 아님');
   if (!ok) process.exitCode = 1;
 }
+/* 홈 질문창 확인(대표 12/15 13:16): only=home-check — 네 환경·입력창 하나·문구·옛 칸 숨김·실제 AI */
+{
+  const HCm = require('./ai-live/home-check.js'), runSrc = require('fs').readFileSync(require('path').join(__dirname, 'ai-live/run.js'), 'utf8');
+  const ok = HCm.PROFILES.map(p => p.id).join(',') === 'chrome,kakao,app,pc' && typeof HCm.readHome === 'function' && /t === 'home-check'\) o\.homecheck = '1'/.test(runSrc) && /require\('\.\/home-check\.js'\)\.runHomeCheck/.test(runSrc)
+    && HCm.PROFILES.find(p => p.id === 'kakao').path === '?ext=1' && HCm.PROFILES.find(p => p.id === 'app').standalone === true;
+  console.log((ok ? '  통과: ' : '  실패: ') + '홈 질문창 확인 4환경(크롬·카카오·설치 앱·PC) · only=home-check');
+  if (!ok) process.exitCode = 1;
+}
