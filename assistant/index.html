@@ -34,7 +34,10 @@
 <script src="../assets/watch-core.js?v=2"></script>
 <script src="../assets/assistant-core.js?v=22"></script>
 <script src="../assets/asst-ctx.js?v=5"></script>
-<script src="../assets/amem.js?v=4"></script>
+<script src="../assets/amem.js?v=5"></script>
+<script src="../assets/auth.js?v=12"></script>
+<script src="../assets/acct-sync.js?v=1"></script>
+<script src="../assets/acct-consent.js?v=1"></script>
 <script src="../assets/asst-push.js?v=3"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
 <script src="../assets/owner-msg.js?v=2"></script>
@@ -66,7 +69,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=64"></script>
-<script src="../assets/guide.js?v=115"></script>
+<script src="../assets/guide.js?v=116"></script>
 <script src="../assets/llm-gateway.js?v=18"></script>
 <script src="../assets/asst-stream.js?v=3"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -349,7 +352,7 @@ html body.gchat-on .jtab{display:flex!important}
 </head>
 <body data-noback>
 <!-- data-noback: 아래 메뉴('내 비서' 선택 표시)와 머리줄 집예보 표시(누르면 홈)가 있어 '← 홈으로'·'← 내 비서로' 줄은 겹쳐요 → 이 화면에선 안 붙임(대표 12/8 첫 화면 정리) -->
-<header class="top">
+<header class="top" data-noacct>
   <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
   <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span><small class="aicap" id="aiCap" hidden>지금은 기본 답으로 안내해요</small>
   <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 받은 소식 첫 소식부터 보기"></button>
@@ -369,10 +372,23 @@ html body.gchat-on .jtab{display:flex!important}
         <div class="row"><span class="lb" id="memT"><span class="dot" id="memDot"></span><span id="memLb">맞춤 소식: 꺼져 있어요</span></span>
           <button type="button" class="mbtn p" id="subOn">맞춤 소식 받기</button>
           <button type="button" class="mbtn" id="subOff" hidden>그만 받기</button></div>
-        <p id="memTx">내가 찾아본 단지·지역에 새 소식이 생기면 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>
+        <p id="memTx">내가 찾아본 단지·지역에 새 소식이 생기면 먼저 알려 드려요. 지금 쓰는 기기 안에만 저장돼서 휴대폰과 PC에 따로 남아요 — 카카오 간편 로그인을 한 분은 아래에서 '내 계정에 비서 기록 저장'을 켜면 휴대폰을 바꿔도 이어서 쓸 수 있고, 로그인하지 않은 분은 [다른 기기에서 이어 보기]로 옮길 수 있어요.</p>
         <ul class="memlist" id="memList"></ul>
+        <div id="noteBox" hidden>
+          <p class="lb2" id="noteH"><b>비서가 기억하는 것</b> <small>대화에서 직접 말씀하신 상황만 짧게 적어 둬요. 마음대로 고치고 지울 수 있어요.</small></p>
+          <ul class="memlist notelist" id="noteList"></ul>
+        </div>
         <div class="row2"><button type="button" class="mbtn warn" id="memClear">저장한 내용 지우기</button></div>
         <p class="smsg" id="memMsg" role="status"></p>
+      </section>
+      <section class="mem" id="acctBox" hidden aria-labelledby="acT">
+        <p class="lb2" id="acT"><b>비서 기록 계정 저장</b></p>
+        <div id="acIn" hidden>
+          <label class="bsck"><input type="checkbox" id="acToggle"> 내 계정에 비서 기록 저장(휴대폰을 바꿔도 이어서)</label>
+          <p id="acTx">켜면 비서가 챙겨 둔 <b>찾아본 단지·지역, 관심 목록, 내 일정, 맞춤 소식 설정</b>과 <b>비서가 기억한 내 상황 요약</b>(직접 보고 고치고 지울 수 있어요)이 <span data-site-name></span> 서버에 내 카카오 계정과 연결해 저장돼요. 그래서 휴대폰을 바꾸거나 PC에서 열어도 이어서 쓸 수 있어요. <b>대화 원문 전체는 저장하지 않아요.</b> 단지 목록과 일정에는 소득·현금 같은 금액이 들어가지 않고, 상황 요약에는 직접 말씀하신 내용만 짧게 들어가요. 언제든 끌 수 있고, 끄면 서버에 저장된 사본이 바로 삭제돼요(이 기기 안 기록은 그대로예요).</p>
+        </div>
+        <div id="acOut" hidden><p id="acOutTx">로그인하면 휴대폰을 바꿔도 비서 기록을 이어서 쓸 수 있어요.</p><span id="acBtn"></span></div>
+        <p class="smsg" id="acMsg" role="status"></p>
       </section>
       <section class="mem llmbox" id="llmBox" hidden aria-labelledby="llmT">
         <div class="row"><span class="lb" id="llmT">AI 시험 연결(운영자)</span><span class="llmst" id="llmSt">시험 응답</span></div>
@@ -422,7 +438,7 @@ html body.gchat-on .jtab{display:flex!important}
 
       <section class="pan" id="setup" hidden aria-labelledby="setT">
         <h2 id="setT">관심 지역·단지 <button type="button" class="x" data-close>닫기</button></h2>
-        <p>골라 두지 않아도 괜찮아요. 물어보신 단지·지역은 맞춤 소식을 받는 동안 자동으로 챙겨 둬요. 고른 내용은 <b>이 휴대폰 안에만</b> 저장돼요.</p>
+        <p>골라 두지 않아도 괜찮아요. 물어보신 단지·지역은 맞춤 소식을 받는 동안 자동으로 챙겨 둬요. 고른 내용은 <b>지금 쓰는 기기 안에만</b> 저장돼요.</p>
         <div class="step">
           <h3>1. 관심 지역 <small>시·군·구, 최대 3곳</small></h3>
           <div class="pick">
@@ -440,7 +456,7 @@ html body.gchat-on .jtab{display:flex!important}
 
       <section class="pan" id="plans" hidden aria-labelledby="plT">
         <h2 id="plT">내 일정 <button type="button" class="x" data-close>닫기</button></h2>
-        <p>날짜를 넣으면 한 달 전·일주일 전·하루 전·당일에 비서가 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>
+        <p>날짜를 넣으면 한 달 전·일주일 전·하루 전·당일에 비서가 먼저 알려 드려요. 지금 쓰는 기기 안에만 저장돼요.</p>
         <div class="pform">
           <div><label for="pd">날짜</label><input type="date" id="pd"></div>
           <div><label for="pk">종류</label><select id="pk"></select></div>
@@ -1292,8 +1308,62 @@ html body.gchat-on .jtab{display:flex!important}
     var items = [];
     S.danji.slice(0, 6).forEach(function (d) { items.push(d.apt + (d.band ? ' ' + d.band : '')); });
     S.areas.forEach(function (g) { var n = areaName(g); if (n && items.length < 9 && !S.danji.some(function (d) { return d.code === g; })) items.push(n); });
+    drawNotes(); if (typeof drawAcct === 'function' && AY !== undefined) drawAcct();
     $('memList').innerHTML = on ? (items.length ? items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') : '<li>아직 챙겨 둔 단지·지역이 없어요 — 물어보시면 챙겨 둘게요</li>') : '';
   }
+
+  /* ---------- 비서가 기억하는 것(amem note) · 내 계정에 비서 기록 저장(assets/acct-sync.js) ---------- */
+  var AY = window.JDJ_ASYNC, AUM = window.JDJ_AUTH;
+  function drawNotes() {
+    var on = consent() === 'on', ns = on && MEM.notes ? MEM.notes(LSO) : [];
+    $('noteBox').hidden = !on;
+    if (!on) return;
+    $('noteList').innerHTML = ns.length ? ns.map(function (n) {
+      var src = n.src ? ' <small>' + esc(n.src.slice(5).replace('-', '/')) + ' 적음</small>' : '';
+      return '<li><b>' + esc(MEM.NOTE_F[n.f] || '') + '</b> ' + esc(n.t) + src + ' <button type="button" class="mbtn" data-ned="' + esc(n.id) + '">고치기</button> <button type="button" class="mbtn warn" data-ndel="' + esc(n.id) + '">지우기</button></li>';
+    }).join('') : '<li>아직 적어 둔 내용이 없어요 — 대화하다가 상황이나 목표를 말씀해 주시면 짧게 적어 둘게요</li>';
+  }
+  $('noteList').addEventListener('click', function (e) {
+    var d = e.target.closest('[data-ndel]'), g = e.target.closest('[data-ned]');
+    if (d) { MEM.remove(LSO, 'note', d.getAttribute('data-ndel')); T('asst_note', { v: 'del' }); drawNotes(); if (AY && AY.isOn(LSO)) acWatch && acWatch.run(); return; }
+    if (g) {
+      var id = g.getAttribute('data-ned'), cur = MEM.notes(LSO).filter(function (n) { return n.id === id; })[0]; if (!cur) return;
+      var v = window.prompt('고쳐 쓸 내용을 적어 주세요(80자까지, 전화번호·계좌번호 같은 건 적지 마세요)', cur.t);
+      if (v == null) return;
+      if (!MEM.edit(LSO, id, v)) { $('memMsg').textContent = '그 내용은 저장할 수 없어요. 조금 다르게 적어 주세요.'; return; }
+      T('asst_note', { v: 'edit' }); drawNotes(); if (AY && AY.isOn(LSO)) acWatch && acWatch.run();
+    }
+  });
+  function acLive() { return !!(AUM && AUM.on && AUM.on() && AUM.user && AUM.user()); }
+  function drawAcct() {
+    if (!AY || !AUM || !AUM.on || !AUM.on()) { $('acctBox').hidden = true; return; }
+    var u = acLive(); $('acctBox').hidden = false; $('acIn').hidden = !u; $('acOut').hidden = u;
+    if (u) $('acToggle').checked = AY.isOn(LSO);
+    else if (!$('acBtn').firstChild) $('acBtn').innerHTML = AUM.btn('카카오 간편 로그인', 'asst_acct');
+  }
+  var acWatch = null;
+  function acApplied() { plans = A.loadPlans(st); prefs = A.loadPrefs(st); drawMem(); refresh(); }
+  if (AY && AUM) {
+    $('acToggle').addEventListener('change', function () {
+      var box = $('acToggle'), msg = $('acMsg'); box.disabled = true;
+      if (box.checked) {
+        msg.textContent = '계정에 저장하는 중이에요…';
+        AY.enable(LSO).then(function (r) {
+          box.disabled = false; box.checked = AY.isOn(LSO); T('asst_acct', { v: r.ok ? 'on' : 'fail' });
+          msg.textContent = r.ok ? '켰어요. 이제 비서 기록이 내 계정에 저장돼 다른 기기에서도 이어져요.' + (consent() === 'on' ? '' : ' (맞춤 소식을 꺼 두셔서 찾아본 단지·지역·상황 요약은 옮기지 않았어요)') : '지금은 저장하지 못했어요. 잠시 뒤 다시 켜 주세요.';
+          if (r.ok) { if (r.changed) acApplied(); if (!acWatch) startWatch(); }
+        });
+      } else {
+        AY.disable(LSO).then(function (r) {
+          box.disabled = false; box.checked = false; T('asst_acct', { v: 'off' });
+          msg.textContent = r.wiped ? '껐어요. 서버에 저장된 사본을 바로 지웠어요. 이 기기 안 기록은 그대로예요.' : '껐어요. 서버 사본은 인터넷이 연결되는 대로 바로 지울게요. 이 기기 안 기록은 그대로예요.';
+        });
+      }
+    });
+    AUM.onChange(function () { drawAcct(); if (acLive()) AY.sync(LSO).then(function (r) { if (r.changed) acApplied(); drawAcct(); }); });
+  }
+  function startWatch() { if (acWatch || !AY) return; acWatch = AY.watch(LSO, { onApplied: acApplied, onOff: function () { drawAcct(); $('acMsg').textContent = '다른 기기에서 계정 저장을 꺼서 이 기기도 껐어요.'; } }); }
+  if (AY && AUM) { startWatch(); if (window.JDJ_ACONSENT) window.JDJ_ACONSENT.sheetIfNeeded({ onDone: function () { drawAcct(); } });  AY.sync(LSO).then(function (r) { if (r.changed) acApplied(); drawAcct(); }); }
   $('setbar').addEventListener('click', function () { var o = !$('side').classList.contains('open'); $('side').classList.toggle('open', o); $('setbar').setAttribute('aria-expanded', String(o)); $('setbar').querySelector('em').textContent = o ? '닫기 ▴' : '설정 ▾'; });
 
   /* ---------- 대화 줄 안 버튼 ---------- */

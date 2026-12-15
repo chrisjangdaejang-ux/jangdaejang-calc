@@ -6,7 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v142 변경 요약 한 줄(12/14 실제 시험 — 광진구 자양동 빌라 갭투자에 '같은 집 매매·전세 확인 사례 없음'이라 잘못 답함): 새 도구 villa_gap(빌라 카드 jr·jl·tr — 같은 건물·같은 평형 매매·전세 중간값·갭·전세가율·실제 계약일) 허용 + 지시문 규칙 40. 비용·개인정보 변화 없음. 되돌리기: v141.
+ * v143 변경 요약 한 줄(12/14 실제 시험 — 광진구 자양동 빌라 갭투자에 '같은 집 매매·전세 확인 사례 없음'이라 잘못 답함): 새 도구 villa_gap(빌라 카드 jr·jl·tr — 같은 건물·같은 평형 매매·전세 중간값·갭·전세가율·실제 계약일) 허용 + 지시문 규칙 40. 비용·개인정보 변화 없음. 되돌리기: v141.
+ * v142 변경 요약 한 줄(대표 12/15 계정 저장 결정): 회원 저장 자료에 비서 기록(asst — 별도 동의한 회원만: 찾아본 단지·지역·내 일정·맞춤 소식 설정·비서 기억 노트 — 대화 원문 제외, 금액은 노트 안 짧은 요약만) 칸 추가 — userSave 에서 엄격 검증·userLoad 로 돌려줌, 동의 끄면 빈 값으로 즉시 삭제, 탈퇴 시 회원 행과 함께 삭제. 비용 변화 없음. 되돌리기: v141.
  * v141 변경 요약 한 줄(engine #358): 거래량 규칙 11에 아파트·빌라·오피스텔·상가·건물·공장 추가, 1년 전 숫자 없으면 비교하지 않기(calc volume-core 새 종류와 짝)
  * v140 변경 요약 한 줄(대표 12/14 09:57 실기기): 거래량 규칙 11에 토지 추가 — 토지 질문을 단독·다가구 숫자로 답하던 것 방지(calc e96138d3 도구 land 와 짝)
  * v139 변경 요약 한 줄(Codex #200 지적): 01:13 시험 대신 실행 창을 02:40~04:10 으로 넓힘 — 30분 감시가 창 안에서 3번 돌아 첫 실행 요청이 실패해도 한 번 더 시도. 비용 변화 없음. 되돌리기: v138.
@@ -2987,6 +2988,79 @@ function cleanAreas(a) {
   if (a.mkt && typeof a.mkt === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(a.mkt.at || ''))) o.mkt = { at: String(a.mkt.at) };
   return o;
 }
+/* v142 비서 기록(회원이 별도 동의한 경우만): {v, on 동의일, t 마지막 저장(ms),
+   dj [{k search|watch|own, code, dong, apt, band, at}] ≤50 · ar [{g, n, at}] ≤30 · pl [{id, d, k, g, n, t, done[], rd[], at}] ≤50
+   nt [{id, f 상황·목표·예산·날짜·선호·주제, t ≤80자, src, d, at}] ≤40 — 비서가 기억한 내 상황 요약(예산·대출 요약은 여기에만, 전화·메일·주민번호·계좌 모양은 지움)
+   pa {areas [{g, n, sd}] ≤3, topics [코드] ≤7, at} · del [{k dj|ar|pl, id, at}] ≤100(30일 지난 것은 버림)}
+   금액·대화 내용·긴 글은 받지 않는다(이름·날 이름 글자 수 제한, 모양 안 맞으면 버림). 동의일(on)이 없으면 통째로 비움. */
+const AS_MAX = 16000, AS_NF = { sit: 1, goal: 1, budget: 1, date: 1, pref: 1, topic: 1 }, AS_ISO = /^\d{4}-\d{2}-\d{2}$/, AS_KINDS = { visit: 1, contract: 1, balance: 1, cy: 1, loan: 1, jeonse: 1, day: 1, tax: 1 }, AS_TOPICS = { buy: 1, jeonse: 1, cy: 1, tax: 1, loan: 1, redev: 1, land: 1 };
+function asText(s, n) { return String(s == null ? '' : s).replace(/[<>"'`\\=@\u0000-\u001F]/g, '').replace(/\s+/g, ' ').trim().slice(0, n); }
+function asNote(s) {
+  const r = asText(String(s == null ? '' : s)
+    .replace(/https?:\/\/\S+/gi, ' ').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, ' ')
+    .replace(/\d{6}\s*-\s*[1-4]\d{6}/g, ' ').replace(/(?:\d[\s-]?){10,}/g, ' ')
+    .replace(/(01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}/g, ' ').replace(/\d{2,6}-\d{2,6}-\d{2,8}/g, ' ').replace(/\d{7,}/g, ' ')
+    .replace(/\d*\s*동\s*\d+\s*호/g, ' ').replace(/\d+\s*-\s*\d+\s*(번지)?/g, ' ').replace(/\d+\s*번지/g, ' '), 80);
+  return r.replace(/[\s.,·-]/g, '').length < 2 ? '' : r;
+}
+function cleanAsst(a, nowMs) {
+  if (!a || typeof a !== 'object' || !AS_ISO.test(String(a.on || ''))) return null;
+  const now = nowMs || Date.now(), atOf = x => { const v = Math.round(Number(x)); return isFinite(v) && v > 0 && v <= now + 864e5 ? v : 0; };
+  const seen = {}, once = (k, f) => { const key = k + '\u0001' + f; if (seen[key]) return false; seen[key] = 1; return true; };
+  const dj = (Array.isArray(a.dj) ? a.dj : []).slice(0, 120).map(x => {
+    if (!x || typeof x !== 'object') return null;
+    const k = String(x.k), o = { k: k, code: asText(x.code, 5), dong: asText(x.dong, 20), apt: asText(x.apt, 60), band: asText(x.band, 12), at: atOf(x.at) };
+    return (k === 'search' || k === 'watch' || k === 'own') && UD_CODE.test(o.code) && o.apt && o.band && o.at ? o : null;
+  }).filter(o => o && once('dj', [o.k, o.code, o.dong, o.apt, o.band].join('|'))).slice(0, 50);
+  const ar = (Array.isArray(a.ar) ? a.ar : []).slice(0, 60).map(x => x && typeof x === 'object' && UD_CODE.test(String(x.g)) && atOf(x.at) ? { g: String(x.g), n: asText(x.n, 20), at: atOf(x.at) } : null)
+    .filter(o => o && once('ar', o.g)).slice(0, 30);
+  const pl = (Array.isArray(a.pl) ? a.pl : []).slice(0, 100).map(x => {
+    if (!x || typeof x !== 'object' || !AS_ISO.test(String(x.d)) || !AS_KINDS[String(x.k)] || !atOf(x.at)) return null;
+    const id = asText(x.id, 20).replace(/[^0-9A-Za-z_-]/g, ''); if (!id) return null;
+    const ints = (v, max, lim) => (Array.isArray(v) ? v : []).map(Number).filter((n, i, z) => Math.floor(n) === n && n >= 0 && n < max && z.indexOf(n) === i).slice(0, lim);
+    const o = { id: id, d: String(x.d), k: String(x.k), g: UD_CODE.test(String(x.g || '')) ? String(x.g) : '', n: asText(x.n, 30), t: asText(String(x.t || '').replace(/[\d\s.-]{7,}/g, ' '), 30), done: ints(x.done, 10, 10), at: atOf(x.at) };
+    const rd = ints(x.rd, 400, 6); if (rd.length) o.rd = rd;
+    return o;
+  }).filter(o => o && once('pl', o.id)).slice(0, 50);
+  const nt = (Array.isArray(a.nt) ? a.nt : []).slice(0, 80).map(x => {
+    if (!x || typeof x !== 'object' || !AS_NF[String(x.f)] || !atOf(x.at)) return null;
+    const id = String(x.id == null ? '' : x.id).replace(/[^0-9A-Za-z가-힣|_-]/g, '').slice(0, 24), t = asNote(x.t); if (!id || !t) return null;
+    const o = { id: id, f: String(x.f), t: t, src: AS_ISO.test(String(x.src || '')) ? String(x.src) : '', at: atOf(x.at) };
+    if (AS_ISO.test(String(x.d || ''))) o.d = String(x.d);
+    return o;
+  }).filter(o => o && once('nt', o.id)).slice(0, 40);
+  let pa = null;
+  if (a.pa && typeof a.pa === 'object' && atOf(a.pa.at)) {
+    const sa = {};
+    const areas = (Array.isArray(a.pa.areas) ? a.pa.areas : []).slice(0, 6).map(x => x && typeof x === 'object' && UD_CODE.test(String(x.g)) && asText(x.n, 30) ? { g: String(x.g), n: asText(x.n, 30), sd: asText(x.sd, 12) } : null)
+      .filter(x => x && !sa[x.g] && (sa[x.g] = 1)).slice(0, 3);
+    const topics = (Array.isArray(a.pa.topics) ? a.pa.topics : []).map(String).filter((t, i, z) => AS_TOPICS[t] && z.indexOf(t) === i);
+    pa = { areas: areas, topics: topics, at: atOf(a.pa.at) };
+  }
+  const del = (Array.isArray(a.del) ? a.del : []).slice(0, 200).map(x => {
+    if (!x || typeof x !== 'object' || !{ dj: 1, ar: 1, pl: 1, nt: 1 }[String(x.k)] || !atOf(x.at) || now - atOf(x.at) > 30 * 864e5) return null;
+    const id = String(x.id == null ? '' : x.id).slice(0, 140);
+    const ok = x.k === 'dj' ? /^(search|watch|own)\|\d{5}\|[^|<>"'`\\=@]{0,20}\|[^|<>"'`\\=@]{1,60}\|[^|<>"'`\\=@]{1,12}$/.test(id) : x.k === 'ar' ? UD_CODE.test(id) : x.k === 'nt' ? /^[0-9A-Za-z가-힣|_-]{1,24}$/.test(id) : /^[0-9A-Za-z_-]{1,20}$/.test(id);
+    return ok ? { k: String(x.k), id: id, at: atOf(x.at) } : null;
+  }).filter(o => o && once('del' + o.k, o.id)).slice(0, 100);
+  const out = { v: 1, on: String(a.on), t: atOf(a.t) || now, dj: dj, ar: ar, pl: pl, nt: nt, pa: pa, del: del };
+  /* 시트 한 칸(5만 자)을 다른 저장 자료와 나눠 쓰므로 비서 기록은 1만 2천 자까지 — 넘으면 삭제 기록·오래된 것부터 덜어냄 */
+  while (JSON.stringify(out).length > AS_MAX) {
+    if (out.del.length) out.del.sort((x, y) => y.at - x.at).pop();
+    else if (out.dj.length > 10) out.dj.sort((x, y) => y.at - x.at).pop();
+    else if (out.pl.length > 10) out.pl.sort((x, y) => y.at - x.at).pop();
+    else if (out.nt.length > 10) out.nt.sort((x, y) => y.at - x.at).pop();
+    else break;
+  }
+  return out;
+}
+/* v142 가입 동의 기록(대표 12/15 — 첫 카카오 로그인 때 한 번): {v 문구 판 'v1', at 기록한 날, asst 비서 기록 계정 저장 동의일(없으면 ''), chat 대화 기록 계정 저장 동의일(없으면 '')}.
+   기록이 있으면 다시 묻지 않음(거절도 기록). 동의 철회 = 그 칸을 ''로. 모양이 안 맞으면 null(= 아직 안 물어봄) */
+function cleanCs(c) {
+  if (!c || typeof c !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(c.at || ''))) return null;
+  const iso = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : '';
+  return { v: /^v\d{1,2}$/.test(String(c.v || '')) ? String(c.v) : 'v1', at: String(c.at), asst: iso(c.asst), chat: iso(c.chat), mk: iso(c.mk) };   // mk: 혜택·이벤트(광고성) 알림 수신 동의일(정보통신망법 — 2년마다 다시 확인 필요)
+}
 function cleanUserData(d, blim) {
   d = d && typeof d === 'object' ? d : {};
   const uniq = (arr, key) => { const seen = {}; return arr.filter(x => { const k = key(x); if (seen[k]) return false; seen[k] = 1; return true; }); };
@@ -3001,6 +3075,10 @@ function cleanUserData(d, blim) {
     rp: cleanRp(d.rp),                                                   // v49 내 집 정보 보정·대출 잔액·순자산 기록(그 사람만 읽음)
     cal: calCleanAll(d.cal)                                              // v55 내 부동산 달력(자가·전세·월세, 날짜, 보유 주택 수 — 금액 없음)
   };
+  const as = cleanAsst(d.asst);                                          // v142 비서 기록(별도 동의한 회원만). 동의 없으면 칸 자체를 두지 않음 = 서버 사본 삭제
+  if (as) out.asst = as;
+  const cs = cleanCs(d.cs);                                              // v142 가입 동의 기록(비서 기록·대화 기록 계정 저장)
+  if (cs) out.cs = cs;
   const json = JSON.stringify(out);
   if (json.length > USER_DATA_MAX) throw new Error('저장할 자료가 너무 많아요. 리포트나 관심 단지를 조금 지운 뒤 다시 저장해 주세요.');
   return out;
@@ -3032,7 +3110,7 @@ function userAlerts(k) {
 function userLoad(b) {
   const u = sessionUser(b.s);
   const d = u.data && typeof u.data === 'object' ? u.data : {};
-  return { ok: true, nick: u.nick, data: { v: 1, homes: d.homes || [], favs: d.favs || [], reports: d.reports || [], areas: d.areas || { list: [], kinds: { notice: true, mu: true }, t: '' }, brief: cleanBrief(d.brief, bLim(bIsAdmin(u.k))), rp: cleanRp(d.rp), cal: calCleanAll(d.cal) }, alerts: userAlerts(u.k) };
+  return { ok: true, nick: u.nick, data: { v: 1, homes: d.homes || [], favs: d.favs || [], reports: d.reports || [], areas: d.areas || { list: [], kinds: { notice: true, mu: true }, t: '' }, brief: cleanBrief(d.brief, bLim(bIsAdmin(u.k))), rp: cleanRp(d.rp), cal: calCleanAll(d.cal), asst: cleanAsst(d.asst) || {}, cs: cleanCs(d.cs) || {} }, alerts: userAlerts(u.k) };
 }
 function userSave(b) {
   const u = sessionUser(b.s);
@@ -15005,7 +15083,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v142';
+const SERVER_VERSION = 'v143';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

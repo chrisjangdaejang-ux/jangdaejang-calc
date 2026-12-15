@@ -99,7 +99,8 @@
     return p.then(() => { ls.del(LS); ls.del(DIRTY); emit(); track('logout'); });
   }
   function withdraw() {
-    return call('userDelete').then(r => { ls.del(LS); ls.del(DIRTY); emit(); track('withdraw'); return r; });
+    return call('userDelete').then(r => { ls.del(LS); ls.del(DIRTY); ls.del('jdj_async'); ls.del('jdj_async_wipe'); ls.del('jdj_async_cs');   // 비서 기록 계정 저장 표시(assets/acct-sync.js)도 이 기기에서 지움
+      emit(); track('withdraw'); return r; });
   }
 
   /* ---------- 저장 자료 ---------- */

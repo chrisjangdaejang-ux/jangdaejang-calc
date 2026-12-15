@@ -105,8 +105,8 @@ async function main(){
   if(!sha){if(msg)return hold('not_deployed');throw Error('latest_deployment_not_verified');}
   const qa=msg?null:await json(DATA+'qa.json');
   const request=String(process.env.GITHUB_RUN_ID||'')+'-'+String(process.env.GITHUB_RUN_ATTEMPT||'');
-  const webpush=require('web-push');
-  const r=await run({sha,request,qa,msg,now:Date.now,claim:b=>post('pushTestClaim',b),done:b=>post('pushTestDone',b),send:e=>webpush.sendNotification({endpoint:e},null,{vapidDetails:{subject:SITE,publicKey:pub,privateKey:priv},TTL:3600,urgency:'normal',topic:'jdj-owner-test'})});
+  const webpush=require('web-push');   // urgency high: normal 이면 휴대폰 절전 중 몇 분 늦게 옴(12/15 08:00 발송 → 08:08 도착)
+  const r=await run({sha,request,qa,msg,now:Date.now,claim:b=>post('pushTestClaim',b),done:b=>post('pushTestDone',b),send:e=>webpush.sendNotification({endpoint:e},null,{vapidDetails:{subject:SITE,publicKey:pub,privateKey:priv},TTL:3600,urgency:'high',topic:'jdj-owner-test'})});
   // 외부 응답/주소/식별자/비밀값은 로그에 쓰지 않음. accepted = 중계 접수, 실제 수신은 별도.
   console.log((msg?'대표 비서톡 '+msg.mid:'대표 전용 시험')+': '+r.status+(r.reason?' ('+r.reason+')':'')+' · 기록 '+(r.recorded===true?'성공':'미확인')+' · 배포 '+sha.slice(0,12));
   summary((msg?'원고 '+msg.mid+' (sha256 '+msg.msha.slice(0,12)+')':'시험 톡')+' → '+r.status+(r.reason?' · 사유 '+r.reason:'')+' · 배포 '+sha.slice(0,12));

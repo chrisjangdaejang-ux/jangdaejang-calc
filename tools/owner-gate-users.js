@@ -20,13 +20,24 @@ const clsOf = a => /빌라|맨션|하이츠|연립|주택|빌$/.test(a) ? '빌�
 const d8 = (today, back) => { const t = new Date(today + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - back); return t.toISOString().slice(0, 10); };
 
 /** 공개 자료(구별 브리핑)에서 단지 후보 모으기: 오늘 거래·전월세 줄이 실제로 있는 (구·동·단지·평형대) */
-function pool(ix, briefs) {
+function pool(ix, briefs, savedOnly = false) {
   const out = [];
   (ix && Array.isArray(ix.areas) ? ix.areas : []).forEach(a => {
     const S = briefs[a.g]; if (!S || !/^\d{5}$/.test(String(a.g))) return;
     const m = new Map();
-    const add = (r, k) => { if (!r.a || !r.b) return; const key = [r.d || '', r.a, r.b].join('|'); const c = m.get(key) || { code: String(a.g), sd: a.sd || '', gu: a.name || a.n || a.g, dong: r.d || '', apt: r.a, band: r.b, tr: 0, jeonse: 0, wolse: 0, cls: clsOf(r.a) }; c[k]++; m.set(key, c); };
+    const add = (r, k) => { if (!r.a || !r.b) return; const key = [r.d || '', r.a, r.b].join('|'); const c = m.get(key) || { code: String(a.g), sd: a.sd || '', gu: a.name || a.n || a.g, dong: r.d || '', apt: r.a, band: r.b, tr: 0, jeonse: 0, wolse: 0, saved: 0, cls: clsOf(r.a) }; c[k]++; m.set(key, c); };
     (S.trades || []).forEach(t => add(t, 'tr')); (S.rents || []).forEach(t => add(t, (+t.mo > 0 ? 'wolse' : 'jeonse')));
+    // 신규 신고가 드문 날에도 저장할 단지의 식별자만 보충한다.
+    // 전세가율 자료의 가격·건수는 오늘의 거래나 기대값으로 절대 넣지 않는다.
+    if (savedOnly && S.g === String(a.g) && S.date === ix.date && Array.isArray(S.trades) &&
+        Array.isArray(S.rents) && Array.isArray(S.gap) && S.win && S.win.t && S.win.r &&
+        ['none','ok'].includes(S.win.t.st) && ['none','ok'].includes(S.win.r.st)) {
+      for (const r of S.gap) {
+        if (!r || !r.d || !r.a || !r.b || !r.to || r.to > ix.date || !(r.nj > 0 && r.ns > 0)) continue;
+        const key = [r.d, r.a, r.b].join('|');
+        if (!m.has(key)) add(r, 'saved');
+      }
+    }
     m.forEach(c => out.push(c));
   });
   return out;
@@ -35,10 +46,30 @@ function pool(ix, briefs) {
 const sdOf = c => 'k' + String(c.code).slice(0, 2);
 
 /** 가상 사용자 만들기 — 같은 날이면 같은 사람들(재현 가능). 반환: [{id, group, type, kind, edge, spec(기기 저장 칸), store(독립 계산기 입력), fail[]}] */
-function makeUsers(ix, briefs, today, n) {
+function makeUsers(ix, briefs, today, n, useSaved = false) {
   n = n || 50;
   const R = rng('jdj-users-v2-' + today), pick = a => a[Math.floor(R() * a.length)];
-  const P = pool(ix, briefs), byRegion = {}; P.forEach(c => { (byRegion[c.sd || '-'] = byRegion[c.sd || '-'] || []).push(c); });
+  // 정상 응답의 빈 목록과 수집 실패를 구별한다. 가상 이름은 시험 기기에만 저장한다.
+  const P = pool(ix, briefs, useSaved);
+  const emptyDay = !P.length;
+  const verified = (ix.areas || []).filter(a => {
+    const s = briefs[a.g];
+    return /^\d{5}$/.test(String(a.g)) && s && s.g === String(a.g) && ix.date === today &&
+      s.date === today && Array.isArray(s.trades) && Array.isArray(s.rents) &&
+      (!s.win || [s.win.t, s.win.r].every(w => w && ['none','ok'].includes(w.st)));
+  });
+  const complete = (ix.areas || []).every(a => briefs[a.g] && briefs[a.g].date === today &&
+    String(a.g) === briefs[a.g].g && Array.isArray(briefs[a.g].trades) && Array.isArray(briefs[a.g].rents));
+  if ((emptyDay || useSaved) && verified.length >= 5 && complete) {
+    // 신규 1~4곳인 날도 실제 후보를 보존하고, 부족한 사용자만 빈 단지 사례로 채운다.
+    if (new Set(P.map(c => c.code + '|' + c.apt)).size < 5 ||
+        !P.some(c => c.jeonse || c.saved)) {
+      verified.forEach((a, j) => P.push({code:String(a.g), sd:a.sd || '', gu:a.name, dong:'',
+        apt:'가상단지' + j + (j % 3 === 1 ? '빌라' : j % 3 === 2 ? '오피스텔' : ''),
+        band:'84㎡대', tr:0, jeonse:0, wolse:0, saved:1, cls:KINDS[j % 3]}));
+    }
+  }
+  const byRegion = {}; P.forEach(c => { (byRegion[c.sd || '-'] = byRegion[c.sd || '-'] || []).push(c); });
   const regions = Object.keys(byRegion).sort();
   const emptyGus = (ix && ix.areas || []).filter(a => briefs[a.g] && !(briefs[a.g].trades || []).length && !(briefs[a.g].rents || []).length);
   let rr = 0;
@@ -62,16 +93,17 @@ function makeUsers(ix, briefs, today, n) {
   /* ---- 단지가 저장된 40명 ---- */
   for (let i = 0; i < 40; i++) {
     const type = TYPES[i % TYPES.length], kind = KINDS[Math.floor(i / TYPES.length) % KINDS.length], k = COUNTS[i], u = Object.assign(base(i, 'valid'), { type, kind });
-    const want = type === '전세입자' ? c => c.jeonse : type === '월세입자' ? c => c.wolse : null;
+    const want = emptyDay ? null : type === '전세입자' ? c => c.jeonse : type === '월세입자' ? c => c.wolse : null;
     let cs = choose(k, want, kind);
     /* 공개 자료에 월세 줄이 하루도 없는 날이 있음(12/13 실제 자료: 월세 0줄) — 월세 사는 사람도 전월세 줄이 있는 단지를 저장할 수 있으니 전세 줄 단지로 대신(없다고 보내기를 막지 않음) */
     if (!cs.length && type === '월세입자') { cs = choose(k, c => c.jeonse || c.wolse, kind); if (cs.length) u.fallback = '월세 줄 없어 전월세 단지로 대신'; }
+    if (useSaved && cs.length < k) cs = choose(k, c => c.saved || !want || want(c), kind);
     /* 같은 단지의 다른 평형 둘을 함께 저장한 사람(2곳 이상, 최근 대화형 제외): 평형마다 각각 한 줄이어야 함 */
     if (i % 10 === 4 && k >= 2 && type !== '자영업자') {
       const sib = c => P.find(x => x.code === c.code && x.apt === c.apt && x.band !== c.band), first = choose(1, c => !!sib(c), null)[0];
       if (first) { cs = [first, sib(first)].concat(cs.filter(c => c.apt !== first.apt).slice(0, k - 2)); u.twoBands = true; }
     }
-    if (!cs.length) { u.fail.push('자료에서 단지를 고르지 못함'); users.push(u); continue; }
+    if (cs.length < k) { u.fail.push('단지 후보 부족 ' + cs.length + '/' + k); users.push(u); continue; }
     const S = u.spec, st = u.store;
     /* 사람 유형별로 앱이 실제로 읽는 저장 칸에 나눠 넣기 */
     const on = type === '소유자' || type === '중개사' || i % 3 === 0;
@@ -114,11 +146,13 @@ function makeUsers(ix, briefs, today, n) {
     }
     if (e === 4) {   // 지운 단지: 관심 3곳 중 1곳을 지움 — 지운 단지의 최근 기록이 기기에 남아 있어도 보이면 안 됨
       const cs = choose(3, null, null), keep = cs.slice(0, 2), gone = cs[2];
+      if (!gone) { u.fail.push('삭제 시험 단지 후보 부족 ' + cs.length + '/3'); users.push(u); continue; }
       S.watch = keep.map(wItem); st.watch = keep.map(dj);
       S.watchOps = [{ op: 'del', p: wItem(gone), at: Date.parse(today + 'T00:00:00Z') }]; S.hist = { [[gone.code, gone.dong, gone.apt, gone.band].join('|')]: { tr: [[d8(today, 1), d8(today, 1).replace(/-/g, ''), 77777, 4, '', 0]], rt: [] } }; st.hist = S.hist;
     }
     if (e === 5) {   // 이름·평형을 고친 단지: 공개 자료에 그 이름·평형이 없음
       const cs = choose(2, null, null);
+      if (cs.length < 2) { u.fail.push('수정 시험 단지 후보 부족 ' + cs.length + '/2'); users.push(u); continue; }
       const w = [Object.assign({}, cs[0], { apt: cs[0].apt + '(고침)' }), Object.assign({}, cs[1], { band: '999' })];
       S.watch = w.map(wItem); st.watch = w.map(dj);
     }
@@ -126,7 +160,7 @@ function makeUsers(ix, briefs, today, n) {
       const g = emptyGus.length ? emptyGus[Math.floor(R() * emptyGus.length)] : null;
       if (g) { const c = { code: String(g.g), sd: g.sd || '', gu: g.name, dong: '', apt: '가상단지', band: '84㎡대' }; S.watch = [wItem(c)]; st.watch = [dj(c)]; } else u.fail.push('거래 없는 구가 없어 이 항목 건너뜀(자료)');
     }
-    if (e === 7) { const cs = choose(2, c => c.jeonse || c.tr, null); S.watch = cs.map(wItem); st.watch = cs.map(dj); u.fetchFail = Array.from(new Set(cs.map(c => c.code))); }
+    if (e === 7) { const cs = choose(2, c => c.jeonse || c.tr || c.saved, null); S.watch = cs.map(wItem); st.watch = cs.map(dj); u.fetchFail = Array.from(new Set(cs.map(c => c.code))); }
     if (e === 8) {   // 7일이 지난 기록만 있는 단지
       const cs = choose(1, null, null); if (cs[0]) { const c = Object.assign({}, cs[0], { apt: cs[0].apt + '(옛)' }); S.watch = [wItem(c)]; st.watch = [dj(c)];
         S.hist = { [[c.code, c.dong, c.apt, c.band].join('|')]: { tr: [[d8(today, 8), d8(today, 8).replace(/-/g, ''), 55555, 2, '', 0]], rt: [[d8(today, 12), d8(today, 12).replace(/-/g, ''), 20000, 0, 0]] } }; st.hist = S.hist; }
@@ -153,7 +187,6 @@ const stat = a => { const s = a.filter(x => x != null).sort((x, y) => x - y); re
 async function usersCheck(c, site, outDir, o) {
   o = o || {};
   const today = c.date, N = o.n || 50, DATA = (o.data || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/') + 'data/brief/';
-  let pw; try { pw = require('playwright'); } catch (e) { return [{ id: '⑥ 가상 사용자', ok: false, why: 'playwright 없음' }]; }
   const get = async u => { for (let k = 0; k < 2; k++) { try { const r = await (o.fetch || fetch)(u, { signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); } catch (e) {} } return null; };
   /* 로컬 공개 자료 폴더(--data-dir=jangdaejang-data gh-pages 복제본): 사이트가 받는 자료를 그 폴더에서 그대로 내줌(운영 주소가 막힌 환경 시험용) */
   if (o.dataDir) {
@@ -186,7 +219,27 @@ async function usersCheck(c, site, outDir, o) {
     const gs = (ix.areas || []).map(a => String(a.g)).filter(g => /^\d{5}$/.test(g)), q = gs.slice();
     await Promise.all(Array.from({ length: 8 }, async () => { while (q.length) { const g = q.shift(), S = await get(DATA + g + '.json'); if (S && S.g === g) { briefs[g] = S; raw[g] = JSON.stringify(S); } } }));
   }
-  const users = makeUsers(ix, briefs, today, N);
+  let users = makeUsers(ix, briefs, today, N);
+  const short = u => u.fail.some(f => f.includes('단지 후보 부족'));
+  const useSaved = (users.some(short) || !pool(ix, briefs).length) && ix.date === today && Array.isArray(ix.areas) &&
+    ix.areas.every(a => briefs[a.g] && briefs[a.g].date === today);
+  if (useSaved) {
+    const backup = makeUsers(ix, briefs, today, N, true);
+    users = !pool(ix, briefs).length ? backup : users.map((u, i) => short(u) ? backup[i] : u);
+  }
+  // 후보 부족은 실제 화면 검증 성공이 아니다. 예외 없이 보류 사유와 미실행 건수를 남긴다.
+  const missing = users.filter(short);
+  if (missing.length) {
+    const received = Object.keys(briefs).length, total = (ix.areas || []).length;
+    const candidates = new Set(pool(ix, briefs, useSaved).map(v => v.code + '|' + v.apt)).size;
+    const why = '단지 후보 부족 · 지역 자료 ' + received + '/' + total + ' · 후보 ' + candidates +
+      '곳 · 준비 실패 ' + missing.length + '명 · 화면 검사 미실행 · 자료 복구 후 재검증';
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, 'users.json'), JSON.stringify({ today, n: 0, pass: 0, fail: 0, skipped: users.length,
+      why, preparation: missing.map(u => ({ id: u.id, fail: u.fail })) }, null, 1));
+    return [{ id: '⑥ 가상 사용자 단지 후보 부족', ok: false, why }];
+  }
+  let pw; try { pw = require('playwright'); } catch (e) { return [{ id: '⑥ 가상 사용자', ok: false, why: 'playwright 없음' }]; }
   const issues = []; Object.keys(briefs).forEach(g => O.dataIssues(briefs[g]).forEach(x => issues.push(x)));
   const exps = {}; users.forEach(u => { exps[u.id] = expectedFor(u, briefs, today); });
   fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
@@ -285,10 +338,10 @@ async function usersCheck(c, site, outDir, o) {
   const feat = { sd: Array.from(new Set(rows.flatMap(r => r.sd))).length, cls: Array.from(new Set(rows.flatMap(r => r.cls))).sort(), types: Array.from(new Set(rows.map(r => r.type))).length };
   if (o.netStat) console.log('[50명 네트워크] 기억한 응답 재사용 ' + o.netStat.hit + '회 · 새로 받음 ' + o.netStat.miss + '회 · 실패 ' + JSON.stringify(o.netStat.bad));
   try { bad.slice(0, 12).forEach(r => console.log('[50명 실패] ' + r.id + ' ' + (r.group || '') + ' ' + (r.edge || '') + ' 표시 ' + r.manuscriptMs + 'ms · ' + String((r.fails || []).join(' / ')).slice(0, 300))); } catch (e) {}
-  fs.writeFileSync(path.join(outDir, 'users.json'), JSON.stringify({ today, n: rows.length, pass: rows.length - bad.length, fail: bad.length, groups: { valid: grp('valid'), edge: grp('edge') }, lines: { total: lineN, match: lineOk }, timeMs: { manuscript: tM, block: tB }, byCount: byN, coverage: feat, dataIssues: issues.slice(0, 20), rows }, null, 1));
+  fs.writeFileSync(path.join(outDir, 'users.json'), JSON.stringify({ today, useSaved, n: rows.length, pass: rows.length - bad.length, fail: bad.length, groups: { valid: grp('valid'), edge: grp('edge') }, lines: { total: lineN, match: lineOk }, timeMs: { manuscript: tM, block: tB }, byCount: byN, coverage: feat, dataIssues: issues.slice(0, 20), rows }, null, 1));
   const sec = x => x == null ? '-' : (x / 1000).toFixed(1) + '초';
   return [{ id: `⑥ 가상 사용자 ${rows.length}명(412px · 독립 계산)`, ok: rows.length >= N && !bad.length && lineOk === lineN,
-    why: `통과 ${rows.length - bad.length}/${rows.length}(단지 저장 ${grp('valid').pass}/${grp('valid').n} · 빈·오류 ${grp('edge').pass}/${grp('edge').n}) · 줄 ${lineOk}/${lineN} 일치 · 표시 p50 ${sec(tM.p50)} p95 ${sec(tM.p95)} 최대 ${sec(tM.max)}(블록 p95 ${sec(tB.p95)}) · 단지 수 ${Object.keys(byN).sort().map(k => k + '곳 ' + byN[k] + '명').join(', ')} · 시·도 ${feat.sd}곳` + (bad.length ? ' · 실패: ' + bad.slice(0, 4).map(r => r.id + ' ' + r.fails[0]).join(' / ') : ''),
+    why: (useSaved ? '저장 단지 식별자 보충 · 당일 자료 대조 · ' : '') + `통과 ${rows.length - bad.length}/${rows.length}(단지 저장 ${grp('valid').pass}/${grp('valid').n} · 빈·오류 ${grp('edge').pass}/${grp('edge').n}) · 줄 ${lineOk}/${lineN} 일치 · 표시 p50 ${sec(tM.p50)} p95 ${sec(tM.p95)} 최대 ${sec(tM.max)}(블록 p95 ${sec(tB.p95)}) · 단지 수 ${Object.keys(byN).sort().map(k => k + '곳 ' + byN[k] + '명').join(', ')} · 시·도 ${feat.sd}곳` + (bad.length ? ' · 실패: ' + bad.slice(0, 4).map(r => r.id + ' ' + r.fails[0]).join(' / ') : ''),
     shot: 'shots/users-*.png · users.json' }];
 }
 module.exports = { usersCheck, makeUsers, expectedFor, pool, TYPES, KINDS, EDGES, BAD, COUNTS };

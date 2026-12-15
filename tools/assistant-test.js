@@ -96,7 +96,7 @@ const FBPOST = "function fbPost(body) { var api = (window.JDJ_AGENTS && window.J
 const OMRECEIPT = "var P = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushTestPeek', id: String(p.id), receiptOnly: true }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {";   // P0 #132 12/12: 늦은 답 반영(같은 몸통 — 기기 번호 + receiptOnly 만)
 const pageNoLlm = page.split('\n').filter(l => !/var llmPost = function|var gasPost = function/.test(l) &&   /* AI 창구: gasPost(구글 서버) 한 줄 — 새 AI 상담 서버 통로는 assets/asst-stream.js */
    !l.includes(OMSHOWN) && !l.includes(FBPOST) && l.trim() !== OMRECEIPT && l.trim() !== OMTODAY).join('\n');
-check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장 — AI 시험 창구 한 줄 빼고)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|JDJ_AUTH|auth\.update/.test(pageNoLlm + core));
+check('화면·계산: 서버로 보내는 코드 없음(POST·sendBeacon·XMLHttpRequest·auth 저장 — AI 시험 창구 한 줄 빼고)', !/method\s*:\s*['"]POST|sendBeacon|XMLHttpRequest|auth\.update/.test(pageNoLlm + core) && !/JDJ_AUTH\b(?!\s*;)[^;]*\.(update|load|call|syncHomes|pushHomes)\(/.test(pageNoLlm));   // 계정 저장(assets/acct-sync.js)용 로그인 확인·단추만 JDJ_AUTH 로 — 저장·불러오기는 그 파일이
 check('화면: AI 시험 창구 POST 한 줄 + 대표 비서톡 조회(등록 기기 번호만)·표시 기록(기기 번호·원고 id·해시만) + 답 피드백만 · 키 없음', (page.match(/method\s*:\s*['"]POST/g) || []).length === 5 && page.split('\n').filter(l => l.trim() === OMTODAY).length === 1 && page.split('\n').filter(l => l.trim() === OMRECEIPT).length === 1 && page.split('\n').filter(l => l.includes(FBPOST)).length === 1 && page.split('\n').filter(l => l.includes(OMSHOWN)).length === 1 && /var llmPost = function/.test(page) && !/OPENAI_API_KEY|\bsk-[A-Za-z0-9_-]{16,}/.test(page));
 check('서버: ownerToday 가 알림 요청 목록(PUSH_ACTIONS)에 있어 실제로 처리됨(v136 — 빠져 있으면 원고 확인이 비어 미리 보기 화면에 안 보임)', /const PUSH_ACTIONS = \{[^}]*\bownerToday: 1\b/.test(require('fs').readFileSync(require('path').join(__dirname, 'agent-backend.gs'), 'utf8')));
 check('화면: 자동 화면 시험 기기(jdj_ai_runner)는 대표 표시 확인(pv:1)을 남기지 않음', page.includes("pvOk = preview() && st.get('jdj_ai_runner') !== '1';") && page.includes("else if (pvOk) send('');"));
@@ -359,11 +359,11 @@ check('길잡이 다른 화면은 그대로(옵션 없으면 기록 키 jdj_guid
 {
   const vis = page.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   const BAN = /기억|깨우기|시·군·구 코드|전체 지우기|관심 바꾸기|양식으로 보기|처음부터/;
-  check('화면 어디에도 \'기억\'·\'깨우기 신호\'·\'시·군·구 코드\'·\'전체 지우기\' 같은 말 없음(내 비서 화면·비서 문구)', !BAN.test(vis) && !BAN.test(core.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/^\s*\*.*$/gm, '')), (vis.match(BAN) || [])[0]);
+  check('화면 어디에도 \'기억\'(비서가 기억하는 것·기억한 상황 요약 제외)·\'깨우기 신호\'·\'시·군·구 코드\'·\'전체 지우기\' 같은 말 없음(내 비서 화면·비서 문구)', !BAN.test(vis.replace(/비서가 기억(하는|한)/g, '')) && !BAN.test(core.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/^\s*\*.*$/gm, '')), (vis.match(BAN) || [])[0]);
   check('맞춤 소식: 버튼 하나로(예전 기억 켜기·아침 알림 받기 버튼 없음) · 상태 \'받는 중 / 꺼져 있어요\'', !/id="memOn"|id="memOff"|아침 알림 받기/.test(page) && /맞춤 소식: 받는 중/.test(page) && /맞춤 소식: 꺼져 있어요/.test(page));
   const fn = page.slice(page.indexOf('function subOn()'), page.indexOf('function subOff()'));
   check('맞춤 소식 받기 한 번 = ① 찾아본 단지·지역 챙겨 두기 동의 ② 휴대폰 알림 허용 요청', /MEM\.allow\(LSO, TODAY\)/.test(fn) && /pushSub\(\)/.test(fn) && /PUSH\.subscribe\(/.test(page));
-  check('맞춤 소식 설명 문구 · 중요 알림은 구 단위만 알림 서버에', /내가 찾아본 단지·지역에 새 소식이 생기면 먼저 알려 드려요\. 이 휴대폰 안에만 저장돼요\./.test(page) && /관심 지역\(구 단위\)을 알림 서버에 알려 줘요/.test(page));
+  check('맞춤 소식 설명 문구 · 중요 알림은 구 단위만 알림 서버에', /내가 찾아본 단지·지역에 새 소식이 생기면 먼저 알려 드려요\. 지금 쓰는 기기 안에만 저장돼서 휴대폰과 PC에 따로 남아요/.test(page) && /관심 지역\(구 단위\)을 알림 서버에 알려 줘요/.test(page));
   check('물어보기 먼저: 첫 화면에 관심 고르기 안내 없음 · 맞춤 소식은 첫 쓸모 있는 답 뒤 대화 속 한 번(meta.offer)', !/관심 고르기/.test(vis) && /if \(consent\(\) === '' && !TS\.meta\.offer(\)| && !cards\.some\(function \(m\) \{ return m\.rk \|\| m\.sid === 'rank'; \}\)\))/.test(page) && /이 단지 소식, 앞으로 먼저 알려 드릴까요\?/.test(page));
 }
 /* [챙겨 줘] */
