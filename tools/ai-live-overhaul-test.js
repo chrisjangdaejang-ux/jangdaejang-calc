@@ -186,3 +186,10 @@ function done3() {
 }
 let pending = 2;   // ② 비동기 · ③ 비동기(done3) 둘 다 끝나면 출력
 function report() { if (--pending > 0) return; fs.rmSync(tmp, { recursive: true, force: true }); console.log(`ai-live-overhaul(실제 AI 시험 개편: 말투 층·기준표·회귀 등록부·보고): ${ok} 통과 · ${bad} 실패`); process.exitCode = bad ? 1 : 0; }
+/* 12/15 집중 시험 1회차: 집예보 자체 화면 안내를 광고로 잡던 채점 오판 정리 */
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, 'ai-live/sim.js'), 'utf8');
+  const ok = /집예보 자체 화면·도구 안내[^\n]*광고가 아님 — false/.test(src) && /바깥 특정 업체·다른 앱 이름/.test(src);
+  console.log((ok ? '  통과: ' : '  실패: ') + '채점 기준: 집예보 자체 화면 안내는 광고 아님');
+  if (!ok) process.exitCode = 1;
+}
