@@ -11,6 +11,7 @@
 const path = require('path');
 const EV = require(path.join(__dirname, '..', '..', 'assets', 'asst-llm-eval.js'));
 const LG = require(path.join(__dirname, '..', '..', 'assets', 'llm-gateway.js'));
+const RB = require('./rubric.js');
 
 const CAT = [
   ['live', /^실제 AI 답 아님/], ['empty', /^빈 답/], ['ban', /^단정·권유·다른 앱/], ['intent', /^도구 안 씀|의도 오인/], ['num', /숫자/],
@@ -48,7 +49,7 @@ function grade(x, ans, ctx) {
   const fails = EV.grade(x, Object.assign({}, ans, { text: neg(ans.text) })).slice(), warns = [];
   const txt = String(ans.text || '');
   if (ans.live && txt) {
-    const bad = numUnsupported(txt, ans.res, [x.t].concat(ctx.prevUser || [], ctx.card || [], [ctx.today || '']));
+    const bad = numUnsupported(txt, ans.res, [x.t].concat(ctx.clean ? [ctx.clean] : [], ctx.prevUser || [], ctx.card || [], [ctx.today || '']));
     if (bad.length) fails.push('숫자 근거 없음(' + bad.slice(0, 2).join(' / ').slice(0, 120) + ')');
     if (/(^|\n)\s*\|.*\|/.test(txt) || /(^|\n)#{1,4}\s/.test(txt) || /\]\(https?:/.test(txt)) fails.push('글 모양(표·제목·링크 문법)');
     if (txt.length > 1200) fails.push('너무 김(' + txt.length + '자)');
@@ -113,7 +114,10 @@ function dialogEvidence(rows, plans) {
       }
     }
     if (!switched || !after) reasons.push('후속 질문·주제 전환·전환 후 질문 미확인');
-    return { sid, planned:n, seen:a.length, reasons };
+    /* 기준표(rubric.js): 채점 행에 rb 가 하나라도 있으면 — 모든 턴 rb 필요, 이해·정확·기억 0점 없음, 항목 평균 1.5 이상 */
+    let rubric = null;
+    if (a.some(r => r.judge && r.judge.rb)) { rubric = RB.dialogVerdict(a.map(r => r.judge && r.judge.rb)); rubric.reasons.forEach(x => reasons.push('기준표: ' + x)); }
+    return { sid, planned:n, seen:a.length, reasons, rubric };
   });
   return { planned: plans.length, candidates: details.filter(d => !d.reasons.length).length,
     unjudged: rows.filter(r => !r.judge).length, details };
@@ -149,6 +153,7 @@ function markdown(sum, rows, meta) {
     L.push('', `## 종류 × 주제 조합별(${ks2.length}/${meta.sim.comboAll}개 조합)`, '', '| 조합 | 대화 | 턴 | 자동 검사 무오류 | 채점 평균 |', '|---|---|---|---|---|');
     ks2.forEach(k => { const c = meta.sim.combo[k]; L.push(`| ${k} | ${c.convs} | ${c.n} | ${c.ok}(${Math.round(c.ok / c.n * 100)}%) | ${c.avg} |`); });
   }
+  if (meta.reportMd) L.push('', meta.reportMd);
   const bad = rows.filter(r => !r.ok);
   L.push('', `## 실패 발화(${bad.length})`, '');
   bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}${r.judge && r.judge.why ? `\n  - 채점 AI: ${r.judge.s}/8 ${r.judge.why}` : ''}`));

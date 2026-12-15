@@ -11,6 +11,8 @@ import { makeEnv } from './gasenv.js';
 import { sha256hex, eqConst } from './sha256.js';
 import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
+import { histOp, HIST } from './chatstore.js';
+export { ChatStore } from './chatstore.js';
 
 const S0 = makeEnv({ props: {}, dirty: new Set(), cache: new Map(), alerts: [], salt: '' });   // 순수 함수만 씀(지시문·가리기·요청 본문·응답 읽기)
 const WK_VERSION = 'wk4';   // wk4 일반 공개(코드 없는 방문자·대표 기기)도 이 서버에서 — 하나의 월 예산 · wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
@@ -204,6 +206,19 @@ async function handleChat(req, env, ctx) {
 function oaiUrl(env) { return /^http:\/\/127\.0\.0\.1:\d+\//.test(String(env.OPENAI_URL || '')) ? env.OPENAI_URL : S0.LLM_URL; }
 function wonOf(tier, r) { return Math.round(S0.llmWon(tier, r.tin, r.tcin, r.tout, S0.LLM_FX0) * 100) / 100; }
 
+/* ---------- /hist/push · /hist/pull · /hist/wipe — 대화 기록 계정 저장(대표 12/15, worker/src/chatstore.js) ----------
+   집예보 주소에서 온 요청만. 회원 세션 s 를 구글 서버 chatAuth 로 확인(10분 기억) + 동의일이 있어야(지우기는 세션만). 대화 글은 console 에 남기지 않음 */
+async function handleHist(req, env, op) {
+  const origin = req.headers.get('Origin') || '', ok = originKind(origin, env);
+  if (ok !== 'site') return json(fail('origin'), '', 403);
+  const raw = await req.text();
+  if (raw.length > HIST.BODY_MAX) return json(fail('long'), origin, 413);
+  let b; try { b = JSON.parse(raw); } catch (e) { return json(fail('bad'), origin, 400); }
+  if (!b || typeof b !== 'object') return json(fail('bad'), origin, 400);
+  const r = await histOp(env, op, b);
+  return json(r.body, origin, r.status);
+}
+
 /* ---------- /usage — 두 AI 시험 토큰만: 새 서버 사용량 숫자(보고·비교용) ---------- */
 async function handleUsage(req, env) {
   let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
@@ -245,6 +260,9 @@ export default {
     if (url.pathname === '/health') return json({ ok: true, v: WK_VERSION, gas: S0.SERVER_VERSION, sha: GAS_SHA.slice(0, 12), key: !!env.OPENAI_API_KEY, test: !!testTok(env) }, originKind(origin, env) ? origin : '');
     if (req.method === 'POST' && url.pathname === '/chat') {
       try { return await handleChat(req, env, ctx); } catch (e) { return json(fail('server'), originKind(origin, env) ? origin : ''); }
+    }
+    if (req.method === 'POST' && /^\/hist\/(push|pull|wipe)$/.test(url.pathname)) {
+      try { return await handleHist(req, env, url.pathname.slice(6)); } catch (e) { return json(fail('server'), originKind(origin, env) === 'site' ? origin : '', 500); }
     }
     if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
     if (req.method === 'GET' && url.pathname === '/vwprobe') return json(await vwProbe(req), '');   // wk3 공개(값·키 없음)

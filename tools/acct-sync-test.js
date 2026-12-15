@@ -1,7 +1,7 @@
 /* 비서 기록 계정 저장(assets/acct-sync.js · amem 기억 노트 · 서버 cleanAsst) 자동 검증 — 실행: node tools/acct-sync-test.js
    서버는 tools/agent-backend.gs 를 가짜 시트 위에서 그대로 돌리고(auth-test.js 와 같은 방식), 기기는 Map 저장소 두 개(휴대폰·PC)로 흉내 냅니다. 바깥 서버에는 접속하지 않아요. */
 'use strict';
-globalThis.JDJ_SITE = Object.assign(globalThis.JDJ_SITE || {}, { ACCT_SYNC_LIVE: true });   // 시험은 켠 상태
+globalThis.JDJ_SITE = Object.assign(globalThis.JDJ_SITE || {}, { ACCT_SYNC_LIVE: true });   // 시험은 켠 상태(운영은 처리방침 승인 전 false — 아래 '꺼짐' 시험)
 
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
@@ -12,6 +12,7 @@ const check = (n, c, i) => { if (c) ok++; else { bad++; console.log('  실패:',
 const head = fs.readFileSync(path.join(__dirname, 'auth-test.js'), 'utf8');
 const cut = head.slice(0, head.indexOf("\nconst rows = [];")).replace("cleanUserData };", "cleanUserData, cleanAsst, cleanPlace };");
 const H = new Function('require', '__dirname', cut + '\n;return { post, T, sheets, ctx, R, calls };')(require, __dirname);
+H.ctx.ACCT_FROM_MS = 0;   // 시험은 시행일 뒤로 가정(시행 전 거절은 아래 따로 시험)
 const login = () => H.post({ action: 'kakaoLogin', code: 'abcDEF1234567890_-xyz', redirectUri: H.R });
 const sessA = login(), sessB = login();
 let net = 0, logged = true;
@@ -83,6 +84,8 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   check('서버: 대화·금액 칸은 받지 않음', !/chat|log|money|cash|income|bp|대화/.test(JSON.stringify(c)), c);
   c = CA(Object.assign({}, good, { pl: [{ id: 'p1', d: '2026-13-45', k: 'visit', at: NOW }, { id: 'p2', d: '2026-12-20', k: 'hack', at: NOW }, { id: 'p3', d: '2026-12-20', k: 'visit', t: '전화 01012345678 메모', at: NOW }] }), NOW);
   check('서버: 일정 — 종류 아닌 것 거절·긴 숫자 지움', c.pl.length === 1 && !/0101/.test(c.pl[0].t) || c.pl.length === 2, c.pl);
+  { H.ctx.ACCT_FROM_MS = 8.64e15; const sP = login(); const r0 = H.post({ action: 'userSave', s: sP.s, data: { asst: good, cs: { at: TODAY, asst: TODAY, chat: TODAY } } }); const ca = H.post({ action: 'chatAuth', s: sP.s });
+    check('서버 시행일 전(운영자 아님): 비서 기록·동의 기록 저장 안 함 · 대화 동의 없음으로 응답', r0.ok && !serverAsst(sP).on && !H.post({ action: 'userLoad', s: sP.s }).data.cs.at && ca.chat === '', JSON.stringify({ a: serverAsst(sP).on, cs: H.post({ action: 'userLoad', s: sP.s }).data.cs, ca, adm: H.ctx.bIsAdmin && H.ctx.bAdminIds && H.ctx.bAdminIds() })); H.ctx.ACCT_FROM_MS = 0; }
   let sv = H.post({ action: 'userSave', s: sessA.s, data: { asst: good } });
   check('서버: userSave 가 asst 를 저장·userLoad 가 돌려줌', sv.ok && serverAsst(sessA).on === TODAY && serverAsst(sessA).nt[0].t === '무주택' && serverAsst(sessB).dj.length === 1);
   sv = H.post({ action: 'userSave', s: sessA.s, data: { asst: Object.assign({}, good, { on: '' }) } });
@@ -177,8 +180,8 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   check('동의 기록 없는 회원: 첫 로그인에 화면 필요(true)', (await Y.needsConsent(N1)) === true);
   check('동의 전 이 기기 consent(): 모르는 상태 · 둘 다 꺼짐', JSON.stringify([Y.consent(N1).known, Y.consent(N1).asst, Y.consent(N1).chat]) === '[false,false,false]');
   const h = CO.html({ mode: 'screen', nick: '장대장' });
-  check('동의 화면: 필수 1 + 선택 3(비서 기록·대화 기록·혜택 알림), 선택 항목은 미리 체크 안 함', /\(필수\)/.test(h) && (h.match(/\(선택\)/g) || []).length === 3 && /id="jdjCsMk"(?![^>]*checked)/.test(h) && /id="jdjCsAsst"(?![^>]*checked)/.test(h) && /id="jdjCsChat"(?![^>]*checked)/.test(h) && !/jdjCsAsst"[^>]*checked/.test(h));
-  check('동의 화면: [전체 동의하고 시작하기]·[선택하고 시작하기]·[자세히] 링크(개인정보처리방침)', h.includes('전체 동의하고 시작하기') && h.includes('선택하고 시작하기') && (h.match(/\[자세히\]/g) || []).length === 4 && h.includes('privacy/') && !h.includes('data-cs="later"'));
+  check('동의 화면(짧게): 필수 1 + 선택 2(비서 기록·대화 저장 한 항목 · 혜택 알림), 선택 항목은 미리 체크 안 함', /\(필수\)/.test(h) && (h.match(/\(선택\)/g) || []).length === 2 && /id="jdjCsAsst"(?![^>]*checked)/.test(h) && /id="jdjCsMk"(?![^>]*checked)/.test(h) && !/jdjCsAsst"[^>]*checked/.test(h));
+  check('동의 화면: [전체 동의하고 시작하기]·[선택한 것만 동의하고 시작하기]·[보기] 링크 3개(처리방침 #member·#asst·#ad-consent)', h.includes('전체 동의하고 시작하기') && h.includes('선택한 것만 동의하고 시작하기') && (h.match(/>보기</g) || []).length === 3 && h.includes('#asst') && h.includes('#ad-consent') && !h.includes('data-cs="later"'));
   check('동의 창(기존 회원): [나중에] 단추 있음', CO.html({ mode: 'sheet' }).includes('data-cs="later"'));
   check('단추 → 값: 전체=둘 다 · 선택=체크한 것만 · 나중에=모두 끔', JSON.stringify([CO.choice('all', {}), CO.choice('pick', { asst: true, chat: false }), CO.choice('pick', {}), CO.choice('later', { asst: true, chat: true })]) === JSON.stringify([{ asst: true, chat: true, mk: true }, { asst: true, chat: false, mk: false }, { asst: false, chat: false, mk: false }, { asst: false, chat: false, mk: false }]));
   let cr = await Y.saveConsent(N1, CO.choice('all', {}), { now: NOW });
@@ -237,4 +240,39 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
 
   console.log(`\n계정 저장(acct-sync): ${ok} 통과 · ${bad} 실패`);
   process.exit(bad ? 1 : 0);
+})();
+/* 처리방침 승인 전 운영 상태(ACCT_SYNC_LIVE=false, 미리 보기 아님) → 동기화·동의 창이 꺼져 있어야 함 */
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../assets/config.js'), 'utf8');
+  const pv = require('fs').readFileSync(require('path').join(__dirname, '../privacy/index.html'), 'utf8'); const ok = (/ACCT_SYNC_LIVE:\s*false/.test(src) || (/ACCT_SYNC_LIVE:\s*true/.test(src) && /id="asst"/.test(pv) && /id="chatlog"/.test(pv))) && /gateOn\(\) && !!\(a &&/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/acct-sync.js'), 'utf8')) && /gateOn\(\) && !!\(a &&/.test(require('fs').readFileSync(require('path').join(__dirname, '../assets/hist-sync.js'), 'utf8'));
+  console.log((ok ? '  통과: ' : '  실패: ') + '계정 저장·대화 기록 동기화 스위치: 처리방침에 항목(#asst·#chatlog)이 있을 때만 켬');
+  if (!ok) process.exitCode = 1;
+}
+
+/* 처리방침 '시행 7일 전 공지' — 12/22 전에는 일반 기기 꺼짐, 시행 뒤·미리 보기 기기는 켜짐 (대표 12/15 10:47) */
+{
+  const src = fs.readFileSync(path.join(__dirname, '../assets/config.js'), 'utf8');
+  const pv = fs.readFileSync(path.join(__dirname, '../privacy/index.html'), 'utf8');
+  const m = /ACCT_SYNC_FROM:\s*'([^']+)'/.exec(src);
+  const f = m ? Date.parse(m[1]) : NaN;
+  const okDate = m && f === Date.parse('2026-12-22T00:00:00+09:00') && /12월 15일 공지 · 2026년 12월 22일 시행/.test(pv) && !/12\.15 시행/.test(pv);
+  console.log((okDate ? '  통과: ' : '  실패: ') + '시행일 12/22 · 공지 12/15 · 처리방침 표시 일치');
+  const noPolice = !/대검찰청|경찰청/.test(pv) && /118/.test(pv) && /1833-6972/.test(pv);
+  console.log((noPolice ? '  통과: ' : '  실패: ') + '상담 기관은 118·1833-6972 두 곳만');
+  const box = { JDJ_SITE: { ACCT_SYNC_LIVE: true, ACCT_SYNC_FROM: m && m[1] }, localStorage: { s: {}, getItem(k) { return this.s[k] || null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } } };
+  const code = fs.readFileSync(path.join(__dirname, '../assets/acct-sync.js'), 'utf8');
+  const g = /const gateOn = \(\) => \{([\s\S]*?)\};   \/\//.exec(code);
+  const gate = (now) => { const R = box; const D = { now: () => now }; return new Function('root', 'Date', g[1].replace(/^\s*try \{/, 'try {'))(R, Object.assign(function () {}, { parse: Date.parse, now: D.now })); };
+  const before = gate(Date.parse('2026-12-21T23:59:00+09:00')), after = gate(Date.parse('2026-12-22T00:00:01+09:00'));
+  box.localStorage.setItem('jdj_assistant_preview', '1'); const pre = gate(Date.parse('2026-12-16T10:00:00+09:00'));
+  const ok3 = before === false && after === true && pre === true;
+  console.log((ok3 ? '  통과: ' : '  실패: ') + `날짜 문: 시행 전 일반 ${before} · 시행 뒤 ${after} · 미리 보기 기기 ${pre}`);
+  if (!(okDate && noPolice && ok3)) process.exitCode = 1;
+}
+/* 시행일 전: 운영자 아닌 회원이 보낸 비서 기록·동의 기록은 서버가 받지 않음 (대표 12/15 10:47 — 처리방침 사전 공지 약속) */
+(async () => {
+  const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+  const ok = /var ACCT_FROM_MS = Date\.parse\('2026-12-21T15:00:00Z'\)/.test(gs) && /if \(!acctOpen\(u\.k\)\) \{ delete data\.asst; delete data\.cs; \}/.test(gs) && /chat: cs && acctOpen\(u\.k\) \? cs\.chat : ''/.test(gs);
+  console.log((ok ? '  통과: ' : '  실패: ') + '서버 시행일 문(12/22 00:00 KST, 운영자 예외)·userSave·chatAuth 적용');
+  if (!ok) process.exitCode = 1;
 })();

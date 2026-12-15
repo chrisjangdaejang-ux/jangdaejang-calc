@@ -7,7 +7,7 @@
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
  * v145 변경 요약 한 줄(대표 12/15 '외부 AI 가 말뜻·의도·상황·앞 대화를 먼저 이해한 뒤 집예보 자료를 쓰게' — 12/14 S001 대출 한도 1억500만→6천만→3억61만 뒤집힘·예산 계산 없음): ㉑ 화면 낱말 규칙이 미리 계산한 결과는 AI 가 고른 도구 결과(function_call_output)가 아니라 <참고 후보>(s.cand — 질문과 맞을 때만 근거, 어긋나면 무시하고 도구를 직접 호출)로 전달 ㉒ <조건표>(s.ctab ≤1200자 — 사용자가 말한 사실·정정·비서가 앞 답에서 이미 말한 숫자와 근거)를 매 요청에 붙이고 규칙 41(표와 일관·숫자가 달라지면 이유 밝히기)·42(말뜻 먼저, 도구는 그다음)·43(집값을 모를 때 afford) 추가 ㉓ 새 도구 afford(연소득·현금·기존 대출 월상환으로 살 수 있는 집값 범위·DSR 대출 원금 한도·월 상환액으로 빌릴 원금 — 화면 loan-core 그대로) LLM_TOOL_NAMES 허용 ㉔ 대화 줄 길이: 최근 비서 답 2개는 f:1 표시로 900자까지(나머지 200자). 옛 화면의 req.pre(function_call_output) 모양도 그대로 받음(호환). 시험: node tools/ai-first-context-test.js + 규칙 44(묻지 않았지만 결정에 큰 영향을 주는 것 1~2가지를 집예보 숫자로 먼저 짚고 질문 하나 — 대표 12/15 피클·뮤즈처럼) · 규칙 45와 새 도구 budget_search(금액·지역·대중교통 통근 시간으로 단지 후보, 통근은 역 위치 어림 '추정').
- *
+ * v144 변경 요약 한 줄(대표 12/15 대화 기록 계정 저장 결정): 새 요청 chatAuth(POST {s} → {ok, u 내부 해시(카카오 회원번호 아님), chat 대화 기록 계정 저장 동의일 또는 ''}) — 새 AI 상담 서버(Cloudflare Worker, 대화 기록 /hist/*)가 회원 세션과 동의를 10분마다 확인하는 용도, 시트 쓰기 없음·대화 원문은 구글 서버에 오지 않음. 비용 변화 없음. + 처리방침 시행일(12/22) 전에는 운영자 계정만 비서 기록·동의·대화 기록 보관(acctOpen). 되돌리기: v142.
  * v143 변경 요약 한 줄(12/14 실제 시험 — 광진구 자양동 빌라 갭투자에 '같은 집 매매·전세 확인 사례 없음'이라 잘못 답함): 새 도구 villa_gap(빌라 카드 jr·jl·tr — 같은 건물·같은 평형 매매·전세 중간값·갭·전세가율·실제 계약일) 허용 + 지시문 규칙 40. 비용·개인정보 변화 없음. 되돌리기: v141.
  * v142 변경 요약 한 줄(대표 12/15 계정 저장 결정): 회원 저장 자료에 비서 기록(asst — 별도 동의한 회원만: 찾아본 단지·지역·내 일정·맞춤 소식 설정·비서 기억 노트 — 대화 원문 제외, 금액은 노트 안 짧은 요약만) 칸 추가 — userSave 에서 엄격 검증·userLoad 로 돌려줌, 동의 끄면 빈 값으로 즉시 삭제, 탈퇴 시 회원 행과 함께 삭제. 비용 변화 없음. 되돌리기: v141.
  * v141 변경 요약 한 줄(engine #358): 거래량 규칙 11에 아파트·빌라·오피스텔·상가·건물·공장 추가, 1년 전 숫자 없으면 비교하지 않기(calc volume-core 새 종류와 짝)
@@ -2823,7 +2823,7 @@ function adInquiry(b) {
          → 서버가 만든 무작위 세션 토큰을 화면에 주고, 시트에는 그 해시만 저장
    저장: '회원'(카카오 회원번호·닉네임·저장 자료) · '세션'(세션 해시) · '관심알림'(알림 신청) — 탈퇴 시 세 시트에서 바로 삭제
    ===================================================================== */
-const USER_ACTIONS = { kakaoLogin: 1, userLoad: 1, userSave: 1, alertSubscribe: 1, userLogout: 1, userDelete: 1 };
+const USER_ACTIONS = { kakaoLogin: 1, userLoad: 1, chatAuth: 1, userSave: 1, alertSubscribe: 1, userLogout: 1, userDelete: 1 };
 // 카카오 로그인 돌아올 주소: 예전 주소와 새 도메인 둘 다 허용(바꾸는 날 로그인이 끊기지 않게). 카카오 개발자 콘솔 [Redirect URI]에도 둘 다 등록.
 const KAKAO_REDIRECTS = [WEB_ROOT + 'login/', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/login/', 'https://zipyebo.com/login/'].filter((u, i, a) => a.indexOf(u) === i);
 const SH_U = '회원', SH_S = '세션', SH_UA = '관심알림';
@@ -2838,6 +2838,7 @@ function userDispatch(b) {
   try {
     if (b.action === 'kakaoLogin') return kakaoLogin(b);           // 카카오 확인(네트워크)은 잠금 밖, 시트 쓰기만 잠금 안
     if (b.action === 'userLoad') return userLoad(b);
+    if (b.action === 'chatAuth') return chatAuth(b);                 // v143 대화 기록 서버(Worker)가 세션·동의 확인(읽기만)
     return withLock(() => {
       if (b.action === 'userSave') return userSave(b);
       if (b.action === 'alertSubscribe') return alertSubscribe(b);
@@ -3077,10 +3078,10 @@ function cleanUserData(d, blim) {
     rp: cleanRp(d.rp),                                                   // v49 내 집 정보 보정·대출 잔액·순자산 기록(그 사람만 읽음)
     cal: calCleanAll(d.cal)                                              // v55 내 부동산 달력(자가·전세·월세, 날짜, 보유 주택 수 — 금액 없음)
   };
-  const as = cleanAsst(d.asst);                                          // v142 비서 기록(별도 동의한 회원만). 동의 없으면 칸 자체를 두지 않음 = 서버 사본 삭제
-  if (as) out.asst = as;
   const cs = cleanCs(d.cs);                                              // v142 가입 동의 기록(비서 기록·대화 기록 계정 저장)
   if (cs) out.cs = cs;
+  const as = cleanAsst(d.asst);                                          // v142 비서 기록(별도 동의한 회원만). 동의 없으면 칸 자체를 두지 않음 = 서버 사본 삭제
+  if (as) out.asst = as;                                                 // asst.on = 회원이 켠 날(동의 기록) — 없으면 cleanAsst 가 null
   const json = JSON.stringify(out);
   if (json.length > USER_DATA_MAX) throw new Error('저장할 자료가 너무 많아요. 리포트나 관심 단지를 조금 지운 뒤 다시 저장해 주세요.');
   return out;
@@ -3109,14 +3110,26 @@ function userAlerts(k) {
     .map(r => ({ id: String(r[ALC['id']]), kind: String(r[ALC['종류']]), key: String(r[ALC['대상키']]), name: String(r[ALC['대상이름']]).replace(/^'/, ''), at: r[ALC['신청일']] instanceof Date ? ymd(r[ALC['신청일']]) : String(r[ALC['신청일']]).slice(0, 10) }));
 }
 
+/* v143 대화 기록 계정 저장 — 새 서버(Cloudflare Worker /hist/*)가 회원 세션을 확인하는 곳. 읽기만(시트 쓰기·잠금 없음).
+   돌려주는 것: u = 이 회원 전용 해시 32자(카카오 회원번호는 절대 안 줌 — Worker 가 대화 저장 칸 이름으로만 씀) · chat = 대화 기록 계정 저장 동의일(없으면 '').
+   동의가 없어도 ok 로 알려 줌(Worker 가 '동의 없음'을 거절하고, 지우기(wipe)는 동의를 끈 뒤에도 해야 하므로 세션만 확인) */
+function chatUid(k) { return hashOf('chatU|' + k).slice(1, 33); }
+/* v144 처리방침 '시행 7일 전 공지'(9장): 회원 선택 항목은 2026-12-22 00:00(한국 시각) 시행. 그 전에는 운영자 계정만 서버에 보관 — 옛 화면이 보내도 서버가 받지 않음 */
+var ACCT_FROM_MS = Date.parse('2026-12-21T15:00:00Z');
+function acctOpen(k, nowMs) { return (nowMs || Date.now()) >= ACCT_FROM_MS || bIsAdmin(k); }
+function chatAuth(b) {
+  const u = sessionUser(b.s), cs = cleanCs(u.data && u.data.cs);
+  return { ok: true, u: chatUid(u.k), chat: cs && acctOpen(u.k) ? cs.chat : '' };
+}
 function userLoad(b) {
   const u = sessionUser(b.s);
   const d = u.data && typeof u.data === 'object' ? u.data : {};
-  return { ok: true, nick: u.nick, data: { v: 1, homes: d.homes || [], favs: d.favs || [], reports: d.reports || [], areas: d.areas || { list: [], kinds: { notice: true, mu: true }, t: '' }, brief: cleanBrief(d.brief, bLim(bIsAdmin(u.k))), rp: cleanRp(d.rp), cal: calCleanAll(d.cal), asst: cleanAsst(d.asst) || {}, cs: cleanCs(d.cs) || {} }, alerts: userAlerts(u.k) };
+  return { ok: true, nick: u.nick, data: { v: 1, homes: d.homes || [], favs: d.favs || [], reports: d.reports || [], areas: d.areas || { list: [], kinds: { notice: true, mu: true }, t: '' }, brief: cleanBrief(d.brief, bLim(bIsAdmin(u.k))), rp: cleanRp(d.rp), cal: calCleanAll(d.cal), asst: (acctOpen(u.k) && cleanAsst(d.asst)) || {}, cs: (acctOpen(u.k) && cleanCs(d.cs)) || {} }, alerts: userAlerts(u.k) };
 }
 function userSave(b) {
   const u = sessionUser(b.s);
   const data = cleanUserData(b.data, bLim(bIsAdmin(u.k)));
+  if (!acctOpen(u.k)) { delete data.asst; delete data.cs; }             // v144 시행일 전에는 일반 회원의 비서 기록·동의 기록을 서버에 두지 않음
   const sh = book().getSheetByName(SH_U);
   sh.getRange(u.row, UC['저장자료'] + 1).setValue(JSON.stringify(data));
   sh.getRange(u.row, UC['수정일'] + 1).setValue(new Date());
