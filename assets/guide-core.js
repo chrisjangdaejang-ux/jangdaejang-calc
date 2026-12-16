@@ -95,7 +95,10 @@
       } else if (m[8] != null) {
         v = parseFloat(m[8].replace(/,/g, '')) / 10000;
       } else if (m[9] != null) {
-        if (!MONEY_CUE.test(raw.slice(Math.max(0, m.index - 8), m.index)) && !HAN_MONEY_ONLY.test(raw)) continue;
+        /* 한글 숫자 + 억('사억 삼천만 원 예산'·'삼억이면'·'이억 안쪽')은 앞에 돈 말이 없어도 금액 — 음성 입력에서 흔함(12/16 03:08 시험: '사억 삼천만 원 예산으로'를 못 읽어 budget_search·future_plans 금액이 '지어낸 값'으로 막힘 6번).
+           붙은 낱말('기억'·'추억')·'억울·억제' 같은 말은 빼요: 앞 글자가 한글이 아니고, 숫자와 억 사이 띄어쓰기 없고, 억 뒤가 다른 낱말로 이어지지 않을 때만 */
+        const hanEok = m[10] === '억' && !/[가-힣]$/.test(raw.slice(Math.max(0, m.index - 1), m.index)) && /^[일이삼사오육칠팔구십백]+억/.test(m[0]) && !/^(?:울|압|제|측|양|지|척|새|센|세|만금)/.test(raw.slice(m.index + m[9].length + 1));
+        if (!hanEok && !MONEY_CUE.test(raw.slice(Math.max(0, m.index - 8), m.index)) && !HAN_MONEY_ONLY.test(raw)) continue;
         const n = hanNum(m[9]); if (!(n > 0)) continue;
         v = m[10] === '억' ? n * 10000 : m[10] === '백만' ? n * 100 : m[10] === '만' ? n : n * 1000;
         if (m[12]) v += (m[11] ? HN[m[11]] : 1) * (m[12] === '천' ? 1000 : 100);

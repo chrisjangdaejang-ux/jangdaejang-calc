@@ -464,6 +464,8 @@
       if (k === 'offset' && +v === 0) continue;
       /* 결과 개수(limit·n)는 사용자 사실이 아니라 보여 줄 줄 수 — 도구 범위 안이면 그대로(12/15 회귀 재생: villa_gap limit 10 이 '지어낸 숫자'로 막혀 빌라 갭 사례 대신 면적을 되묻던 것) */
       if ((k === 'limit' || k === 'n') && sp.type === 'int') { out[k] = v; continue; }
+      /* 조회 기간(months)도 사용자 사실이 아니라 거래량을 셀 기간 — 도구 범위(1~12) 안이면 그대로(12/16 03:08 시험: '최근 1년'·'1년 33건'에 AI 가 months 12 를 넣었는데 글에 '12'가 없어 9번 ask_user → '기간 입력이 필요해요'로 끝남) */
+      if (k === 'months' && sp.type === 'int' && +v >= (sp.min || 1) && +v <= (sp.max || 12) && +v % 1 === 0) { out[k] = +v; continue; }
       let ok = true;
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
       /* 가격대 범위(price_min·price_max): '비슷한 가격'은 앞 대화·도구 결과 금액의 ±50% 안이면 지어낸 값이 아님(대표 7문 '주변에 비슷한 가격의 다른 부동산' — 12/12) */
@@ -475,7 +477,8 @@
       else if (sp.type === 'str' && (k === 'region' || k === 'dong')) { const f = flatOf(texts.join(' ')); ok = grounded('sell_name', v, texts) || String(v).split(/\s+/).some(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
       else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
       else if (sp.type === 'q') {   // 규칙 상담 도구의 짧은 질문(대표 12/10 10:41): 그 안의 금액은 사용자 글·앞 도구 결과 금액에 있는 것만, 그 밖 숫자는 사용자 글·앞 결과·'한 명' 같은 말에 있는 것만(언어모델이 조건을 지어 넣지 않게)
-        const G0 = GC(), all = texts.join(' '), allN = all.replace(/(\d),(?=\d{3})/g, '$1');
+        /* 계산기(calc_card)는 앞 비서 답 숫자(취득세 612만·중개보수 149만·세율 4.6%)로 하는 식도 지어낸 값이 아님 — 사용자에게 이미 보여 준 숫자(12/16 03:08 시험: '18000+612+149−15000+2000'·'1억 2천만 원 × 4.6%'가 ask_user 38번 → 계산 없이 숫자 틀림) */
+        const G0 = GC(), all = texts.concat(name === 'calc_card' ? ((ctx && ctx.bot) || []) : []).join(' '), allN = all.replace(/(\d),(?=\d{3})/g, '$1');
         const userMoney = new Set((G0 && G0.moneys ? G0.moneys(all) : []).map(x => +x.v));
         const priorMoney = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).replace(/(\d),(?=\d{3})/g, '$1').match(/\d{4,}/g) || []).forEach(d => priorMoney.add(+d)));
         prior.forEach(p => { const js = JSON.stringify(p.r && p.r.value || {}); (G0 && G0.moneys ? G0.moneys(js) : []).forEach(x => priorMoney.add(+x.v)); });

@@ -124,7 +124,7 @@
     const cand = S.match(/[(\s]*#\d+#[)\s]*(?:[-+*/][(\s]*#\d+#[)\s]*)+/g); if (!cand) return null;
     const ex = cand.map(s => s.trim()).sort((a, b) => b.length - a.length)[0];
     const toks = ex.match(/#\d+#|[-+*/()]/g) || [];
-    if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q)) return null;   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
+    if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q) && !(pureExpr && /^\s*[\d,.]+\s*(?:억|천|백|만|원|\s)*?\s+-\s+[\d,.]+/.test(q))) return null;   // 식만 넣고 띄어 쓴 'A - B'(12/16 시험 '7억 - 7억'·'18000 - 15000' nomatch)는 빼기 · 붙여 쓴 '2억-3억'은 범위일 수 있어 그대로   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
     let r; try { r = evalExpr(toks, T); } catch (e) { return null; }
     if (!isFinite(r.v)) return null;
     const shown = toks.map(t => /^#\d+#$/.test(t) ? (o => o.money ? wonX(o.v) : o.pct ? `${fmtN(o.v * 100)}%` : fmtN(o.v))(T[+t.slice(1, -1)]) : t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
