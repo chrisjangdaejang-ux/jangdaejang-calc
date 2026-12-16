@@ -58,3 +58,12 @@ const g = (n, a, q) => H.groundArgs(n, a, [q], [], {});
   console.log((ok2 ? '  통과: ' : '  실패: ') + '⑤ 서버 요청 한도 160,000자');
   if (!(ok1 && ok2)) process.exitCode = 1;
 }
+/* ⑥ 대표 12/16 10:49: 비교·투자 판단 질문 — 판단 틀 먼저(규칙 49) */
+{
+  const gs = require('fs').readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+  const ok = /'49\. 비교·투자 판단 질문[^\n]*되묻기로 시작하지 않는다[^\n]*유리한 경우[^\n]*공통 리스크[^\n]*참고 · 보도 기준/.test(gs) && /v152 변경 요약[^\n]*규칙 49/.test(gs);
+  const reg = require('./ai-live/regress/seed-1214.json'), cs = Array.isArray(reg) ? reg : reg.cases;
+  const ok2 = ['compare-hannam-seongsu-1216', 'compare-danji-1216', 'compare-region-1216'].every(id => cs.some(c => c.id === id));
+  console.log((ok && ok2 ? '  통과: ' : '  실패: ') + '⑥ 규칙 49 비교 판단 틀 + 영구 회귀 3건');
+  if (!(ok && ok2)) process.exitCode = 1;
+}
