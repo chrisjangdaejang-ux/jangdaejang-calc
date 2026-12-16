@@ -625,6 +625,8 @@ $('rules').innerHTML = rulesHtml();
 fillTerm(); fillBand(); rateHint();
 const Q = new URLSearchParams(location.search);
 const qp = num(Q.get('p')), qg = /^\d{5}$/.test(Q.get('g') || '') ? Q.get('g') : '', qn = (Q.get('n') || '').slice(0, 40), qb = (Q.get('b') || '').slice(0, 12);
+/* 내 비서 '조건 직접 입력해서 찾기'(#i=연 소득 만 원): 비서에게 말한 연 소득을 미리 채워요(고칠 수 있음). 소득은 주소 # 뒤에만(서버·통계로 안 감) — 읽고 바로 지움 */
+{ const hm = /(?:^#|[;&])i=(\d{1,6})(?:[;&]|$)/.exec(location.hash || ''); if (hm) { if (+hm[1] > 0) $('income').value = comma(+hm[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } }
 if (qp > 0 && qp < 10000000) usePrice(qp, qn ? `${qn}${qb ? ' ' + qb : ''} 최근 시세로 채웠어요. 실제 매매가로 바꿔도 돼요.` : '');
 /* 내 집 마련 계산기에서 넘어올 때(src=buy): 최대 매수 금액은 주소가 아니라 이 탭(sessionStorage jdj_buyp, 30분)에서만 받음 */
 else if (Q.get('src') === 'buy') { try { const b = JSON.parse(sessionStorage.getItem('jdj_buyp') || 'null'); if (b && b.p > 0 && b.p < 10000000 && Date.now() - b.at < 1800e3) usePrice(Math.round(b.p), '내 예산으로 계산한 최대 매수 금액으로 채웠어요. 실제 매매가로 바꿔도 돼요.'); } catch (e) {} }
