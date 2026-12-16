@@ -48,51 +48,131 @@
   function danjiText(t, AC) { AC = AC || req('./ask-core.js'); return AC && AC.nameText ? AC.nameText(t) : { name: '', hint: null }; }
   const sdOf = code => /^11/.test(code) ? '서울' : /^41/.test(code) ? '경기' : /^28/.test(code) ? '인천' : '그 밖의 지역';
 
-  /* 단지 찾기: 이름 → 한 곳(시·군·구·동 함께) 또는 후보 여럿(되묻기) */
-  TOOLS.danji_find = { t: '단지 찾기', args: { name: { type: 'str', req: 1 } },
+  /* 단지 찾기: 이름 → 한 곳(시·군·구·동 함께) 또는 후보 여럿(되묻기)
+     같은 이름 단지가 여럿이어도 한 곳의 거래가 다음 곳의 2배 이상(10건 이상)이면 그 단지로 먼저 보고 value.note 로 알림
+     (12/16 실제 AI 시험 coverage-v1 C057 '은마 전세가율 얼마예요' — 강남구 대치동 은마 202건·대구 태전동 은마 1건인데 되묻고 미룸) */
+  TOOLS.danji_find = { t: '단지 찾기', d: '단지 이름이 들어간 질문(시세·매매·전세·전세가율·최고가·비교)이면 지역 시세 도구(market_lookup)보다 먼저 이 도구로 단지를 찾고, 그 결과(value)를 recent_trades·danji_compare 의 danji·a·b·c 인자에 그대로 넣어요. value.note 가 있으면(같은 이름 단지가 여럿이라 거래가 가장 많은 곳으로 고름) 답에 그 사실을 한 줄로 전하고 되묻지 말고 바로 답해요. name 에는 사용자가 말한 단지 이름만.',
+    args: { name: { type: 'str', req: 1 } },
     async run(a, E) {
       const r = await E.findDanji(a.name);
       const sg = c => (E.sggName && E.sggName(c)) || '';
       if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name } };
-      if (!r.pick) return { ok: false, why: 'many', value: { name: a.name, cands: r.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), n: d.n })) } };
-      const d = r.pick;
-      return { ok: true, value: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), said: a.name, n: d.n, loose: !!r.loose },
-        basis: [`'${a.name}' → ${sg(d.code)} ${d.dong} ${d.apt}(국토교통부 실거래 신고 이름)`], asOf: E.dataAt || '', assume: r.dominant ? ['같은 이름 단지 중 거래가 가장 많은 곳으로 골랐어요'] : r.loose ? [`이름이 똑같은 단지가 없어 가장 비슷한 ${sg(d.code)} ${d.dong} ${J0(d.apt)} 골랐어요 — 다른 단지면 알려 주세요`] : [], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+      let pick = r.pick, note = '';
+      if (!pick) {
+        const cs = (r.cands || []).slice().sort((x, y) => (+y.n || 0) - (+x.n || 0)), top = cs[0], nx = cs[1];
+        const nm = x => String((x && x.apt) || '').replace(/[\s\-·()]/g, '').toLowerCase(), same = top && cs.every(x => nm(x) === nm(top));   // 이름이 똑같은 단지들일 때만(비슷한 다른 이름 후보는 그대로 되묻기)
+        if (same && +top.n >= 10 && (!nx || +top.n >= (+nx.n || 0) * 2)) {
+          pick = top;
+          note = `'${a.name}' 이름의 단지가 ${cs.length}곳이라 최근 거래가 가장 많은 ${sg(top.code)} ${top.dong} ${J0(top.apt)} 먼저 봤어요(다른 곳: ${cs.slice(1, 3).map(d => `${sg(d.code) || sdOf(d.code)} ${d.dong}`.trim()).join('·')}) — 다른 단지면 알려 주세요`;
+        }
+        else return { ok: false, why: 'many', value: { name: a.name, cands: r.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), n: d.n })) } };
+      }
+      const d = pick;
+      if (!note && r.dominant) note = `'${a.name}' 이름의 단지가 여러 곳이라 최근 거래가 가장 많은 ${sg(d.code)} ${d.dong} ${J0(d.apt)} 먼저 봤어요 — 다른 단지면 알려 주세요`;
+      const value = { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), said: a.name, n: d.n, loose: !!r.loose };
+      if (note) value.note = note;
+      return { ok: true, value,
+        basis: [`'${a.name}' → ${sg(d.code)} ${d.dong} ${d.apt}(국토교통부 실거래 신고 이름)`], asOf: E.dataAt || '', assume: note ? ['같은 이름 단지 중 거래가 가장 많은 곳으로 골랐어요'] : r.loose ? [`이름이 똑같은 단지가 없어 가장 비슷한 ${sg(d.code)} ${d.dong} ${J0(d.apt)} 골랐어요 — 다른 단지면 알려 주세요`] : [], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
 
-  /* 최근 실거래: 단지 → 평형 하나(말한 평형, 없으면 84㎡대) 최근 3개월 중간값·최근 거래 3건·1년 범위 */
-  TOOLS.recent_trades = { t: '최근 실거래', args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
+  /* 같은 평형 전세(공개 전월세 자료 rent/{구}.json — 화면 asst-card.js jeonse 와 같은 칸): 최근 전세 중간값·전세가율.
+     전세가율은 자료에 엔진이 낸 값(jr: 같은 평형 최근 매매 중간값 ÷ 전세 중간값)이 있으면 그대로, 없으면 같은 3개월 안의 전세 중간값 ÷ 매매 중간값(매매가 최근 3개월 값일 때만) */
+  async function jeonseOf(d, band, sale, E) {
+    if (!E || !(E.loadRentDj || E.loadRent)) return null;
+    let R = null; try { R = await (E.loadRentDj ? E.loadRentDj(d.code, d.dong, d.apt) : E.loadRent(d.code)); } catch (e) { R = null; }
+    if (!R || !Array.isArray(R.units) || !/^\d{6}$/.test(String(R.m0 || ''))) return null;
+    const same = R.units.filter(x => x && x[0] === d.dong && x[1] === d.apt && x[2] === band);
+    const u = same.find(x => !d.jibun || String(x[3]) === String(d.jibun)) || same[0]; if (!u) return null;
+    const S = u[7], x11 = u[11] || {}, ymAt = i => { const y = Math.floor(R.m0 / 100), m = R.m0 % 100 - 1 + i; return String((y + Math.floor(m / 12)) * 100 + (m % 12) + 1); };
+    let now = null, at = '';
+    if (Array.isArray(S) && S.length >= 2) { const start = +S[0] || 0, vals = S.slice(1); let li = vals.length - 1; while (li >= 0 && !(vals[li] > 0)) li--; if (li >= 0) { now = vals[li]; at = ymAt(start + li); } }
+    const jr = x11.jr && x11.jr.r > 0 ? x11.jr : null, out = { jeonse: now, at, rentTo: String(R.to || ''), ratio: null };
+    if (jr) out.ratio = { pct: Math.round(jr.r * 1000) / 10, sale: jr.s, jeonse: jr.j, at: String(jr.at || ''), how: '같은 평형 최근 전세 중간값 ÷ 매매 중간값(집예보 전월세 자료 값)' };
+    else if (now && sale && sale.price > 0 && !sale.lastOnly && at && sale.at && Math.abs((+at.slice(0, 4) * 12 + +at.slice(4)) - (+String(sale.at).slice(0, 4) * 12 + +String(sale.at).slice(4))) <= 2)
+      out.ratio = { pct: Math.round(now / sale.price * 1000) / 10, sale: sale.price, jeonse: now, at, how: '같은 평형 최근 전세 중간값 ÷ 최근 3개월 매매 중간값' };
+    if (!now && !out.ratio) return null;
+    return out;
+  }
+  /** 같은 단지 행 찾기: 구 코드·동·이름·지번이 모두 맞는 행, 없으면 구 코드·이름만 맞는 행(지번·동을 AI 가 다르게 옮겼을 때 — 지번 묶음이 여럿이면 거래가 가장 많은 묶음) */
+  function danjiRows(units, d) {
+    const all = (units || []).filter(u => u && u[0] === d.code);
+    let rows = all.filter(u => u[1] === d.dong && u[2] === d.apt && (!d.jibun || String(u[8]) === String(d.jibun)));
+    if (rows.length) return { rows, fixed: false };
+    const nm = all.filter(u => u[2] === d.apt);
+    if (!nm.length) return { rows: [], fixed: false };
+    const g = new Map(); nm.forEach(u => { const k = u[1] + '|' + u[8]; if (!g.has(k)) g.set(k, []); g.get(k).push(u); });
+    rows = [...g.values()].sort((x, y) => y.reduce((s, u) => s + (+u[5] || 0), 0) - x.reduce((s, u) => s + (+u[5] || 0), 0))[0];
+    return { rows, fixed: true };
+  }
+
+  /* 최근 실거래: 단지 → 평형 하나(말한 평형, 없으면 84㎡대) 최근 3개월 중간값·최근 거래 3건·1년 범위 + 같은 평형 전세 중간값·전세가율(jeonseRatio)
+     12/16 coverage-v1 C013 '래미안대치팰리스 최고가' nodata: 84㎡대가 최근 3개월 거래가 없어(대치동 토지거래허가) 3개월 중간값 0 → 실패로 끝남.
+     → 평형을 말하지 않았으면 최근 3개월 거래가 있는 평형으로, 말했으면(또는 모든 평형이 없으면) 마지막 실거래 달 값(M.lastDeal — 단지 화면과 같은 값)과 그 사실 */
+  TOOLS.recent_trades = { t: '최근 실거래', d: '단지 하나의 매매 시세·최근 거래·최고가(신고가)와 같은 평형 전세 중간값(value.jeonse)·전세가율(value.jeonseRatio.pct %)을 함께 돌려줘요 — 단지 전세 시세·전세가율 질문도 이 도구로. danji 는 danji_find 결과 value 그대로, area 는 전용㎡(34평이면 84). value.lastOnly 면 최근 3개월 거래가 없어 마지막 실거래 달 값이라고 밝혀요.',
+    args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) {
       const units = await E.loadUnits(a.danji.code);
-      const rows = (units || []).filter(u => u[0] === a.danji.code && u[1] === a.danji.dong && u[2] === a.danji.apt && (!a.danji.jibun || String(u[8]) === String(a.danji.jibun)));
+      const DR = danjiRows(units, a.danji), rows = DR.rows;
       if (!rows.length) return { ok: false, why: 'nodata' };
-      const band = E.A.pickBand({ bands: rows }, a.area ? { area: a.area } : null), u = rows.find(x => x[3] === band) || rows[0];
-      const all = E.M.trades(u) || [], sm = E.M.bandSummary(u, E.months), tr = all.slice(0, 3);
+      const dj = DR.fixed ? Object.assign({}, a.danji, { dong: rows[0][1], jibun: String(rows[0][8] || '') }) : a.danji;
+      let band = E.A.pickBand({ bands: rows }, a.area ? { area: a.area } : null), u = rows.find(x => x[3] === band) || rows[0];
+      let sm = E.M.bandSummary(u, E.months), moved = '';
+      if ((!sm || !sm.price) && !a.area) {
+        const alt = rows.filter(x => x !== u).map(x => ({ x, s: E.M.bandSummary(x, E.months) })).filter(o => o.s && o.s.price > 0).sort((p, q) => (q.s.cnt12 || 0) - (p.s.cnt12 || 0))[0];
+        if (alt) { moved = `${u[3]}는 최근 3개월 거래가 없어 거래가 있는 ${alt.x[3]} 기준이에요`; u = alt.x; sm = alt.s; }
+      }
+      let lastOnly = false;
+      if (sm && !sm.price && E.M.lastDeal) {
+        const ld = E.M.lastDeal(u, E.months);
+        if (ld && ld.price > 0) { sm = Object.assign({}, sm, { price: ld.price, at: String(ld.at), stale: true }); lastOnly = true; }
+      }
+      if (!sm || !sm.price) return { ok: false, why: 'nodata' };
+      const all = E.M.trades(u) || [], tr = all.slice(0, 3);
       /* 신고가 질문(실제 AI 대량 시험 12/10 M0157 '최근에 신고가 나왔어?'에 답하지 못함): 자료에 있는 이 평형 거래 중 가장 높은 값과 날짜 · 가장 최근 거래가 그 값인지 */
       const hi = all.reduce((m, x) => (x && +x.amt > (m ? +m.amt : 0) ? x : m), null), first = all.length ? all[all.length - 1] : null;
-      if (!sm || !sm.price) return { ok: false, why: 'nodata' };
-      return { ok: true, value: { band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
-          last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null },
-        basis: [`${a.danji.apt} ${u[3]} 최근 3개월 실거래 중간값 ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : '', hi && first ? `${first.date} 이후 자료에 있는 ${u[3]} 거래 중 최고가 ${hi.date} ${won(hi.amt)}(${hi.floor}층)${tr[0] && +tr[0].amt >= +hi.amt ? ' — 가장 최근 거래가 이 최고가(신고가)' : ' — 가장 최근 거래는 최고가보다 낮음'}` : ''].filter(Boolean),
-        asOf: `${ymKo(sm.at)} 실거래까지(자료 ${E.dataAt || ''})`, assume: [a.area ? '' : `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : ''].filter(Boolean),
-        src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+      const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E).catch(() => null);
+      const value = { band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
+        last: tr.map(x => ({ date: x.date, amt: x.amt, floor: x.floor })), bands: rows.map(x => x[3]), high: hi ? { date: hi.date, amt: hi.amt, floor: hi.floor, since: first ? first.date : '', lastIsHigh: !!(tr[0] && +tr[0].amt >= +hi.amt) } : null };
+      if (JS && JS.jeonse) { value.jeonse = JS.jeonse; value.jeonseAt = JS.at; }
+      if (JS && JS.ratio) value.jeonseRatio = JS.ratio;
+      if (a.danji.note) value.note = a.danji.note;
+      const basis = [`${dj.apt} ${u[3]} ${lastOnly ? `최근 3개월 거래 없음 — 마지막 실거래 달(${ymKo(sm.at)}) 중간값` : '최근 3개월 실거래 중간값'} ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : '', hi && first ? `${first.date} 이후 자료에 있는 ${u[3]} 거래 중 최고가 ${hi.date} ${won(hi.amt)}(${hi.floor}층)${tr[0] && +tr[0].amt >= +hi.amt ? ' — 가장 최근 거래가 이 최고가(신고가)' : ' — 가장 최근 거래는 최고가보다 낮음'}` : '',
+        JS && JS.jeonse ? `${u[3]} 최근 전세 중간값 ${won(JS.jeonse)}(${ymKo(JS.at)})` : '',
+        JS && JS.ratio ? `${u[3]} 전세가율 ${JS.ratio.pct}% — 전세 ${won(JS.ratio.jeonse)} ÷ 매매 ${won(JS.ratio.sale)}(${ymKo(JS.ratio.at)}, ${JS.ratio.how})` : JS && JS.jeonse ? `${u[3]} 전세가율: 같은 기간 매매 중간값이 없어 계산하지 않았어요` : ''].filter(Boolean);
+      const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }];
+      return { ok: true, value, basis,
+        asOf: `${ymKo(sm.at)} 실거래까지(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
+        src };
     } };
 
-  /* 단지 비교: 두 단지 최근 실거래 결과 → 나란히(같은 기준 줄만) */
-  TOOLS.danji_compare = { t: '단지 비교', args: { a: { type: 'danji', req: 1 }, b: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
+  /* 단지 비교: 2~4개 단지 최근 실거래 결과 → 나란히(같은 기준 줄만)
+     12/16 coverage-v1 C016 '잠실엘스 리센츠 트리지움 시세 비교해줘' — a·b 두 곳만 받아 market_lookup nomatch 로 끝남 → c·d 선택 인자 */
+  TOOLS.danji_compare = { t: '단지 비교', d: '단지 2~4곳 매매 시세·전세가율을 같은 평형 기준으로 나란히. 단지마다 danji_find 를 먼저 부르고 그 value 를 a·b(세 번째·네 번째는 c·d)에 그대로. area 는 전용㎡(34평이면 84, 말 안 하면 단지마다 대표 평형).',
+    args: { a: { type: 'danji', req: 1 }, b: { type: 'danji', req: 1 }, c: { type: 'danji' }, d: { type: 'danji' }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) {
-      const x = await TOOLS.recent_trades.run({ danji: a.a, area: a.area }, E), y = await TOOLS.recent_trades.run({ danji: a.b, area: a.area }, E);
-      if (!x.ok || !y.ok) return { ok: false, why: 'nodata' };
+      const ds = [a.a, a.b, a.c, a.d].filter(Boolean);
+      const rs = await Promise.all(ds.map(d => TOOLS.recent_trades.run({ danji: d, area: a.area }, E).catch(() => ({ ok: false, why: 'fail' }))));
+      const ok = ds.map((d, i) => ({ d, r: rs[i] })).filter(o => o.r && o.r.ok);
+      if (ok.length < 2) return { ok: false, why: 'nodata', value: { miss: ds.filter((d, i) => !(rs[i] && rs[i].ok)).map(d => d.apt) } };
+      const miss = ds.filter((d, i) => !(rs[i] && rs[i].ok)).map(d => d.apt);
       const pct = c => c && c.pct != null ? `${c.pct >= 0 ? '+' : ''}${Math.round(c.pct * 1000) / 10}%` : '자료 부족';
+      const col = f => ok.map(o => f(o.r.value, o.d));
       const rows = [
-        ['위치', `${a.a.gu || ''} ${a.a.dong}`.trim(), `${a.b.gu || ''} ${a.b.dong}`.trim()],
-        ['평형', x.value.band, y.value.band],
-        ['최근 실거래(3개월 중간값)', won(x.value.price), won(y.value.price)],
-        ['1년 전보다', pct(x.value.ch1), pct(y.value.ch1)],
-        ['최근 1년 거래', `${x.value.cnt12}건`, `${y.value.cnt12}건`],
-        ['기준 달', ymKo(x.value.at), ymKo(y.value.at)]
+        ['위치'].concat(col((v, d) => `${d.gu || ''} ${d.dong}`.trim())),
+        ['평형'].concat(col(v => v.band)),
+        ['최근 실거래(3개월 중간값)'].concat(col(v => won(v.price) + (v.lastOnly ? `(마지막 거래 ${ymKo(v.at)})` : ''))),
+        ['1년 전보다'].concat(col(v => pct(v.ch1))),
+        ['최근 1년 거래'].concat(col(v => `${v.cnt12}건`)),
+        ['기준 달'].concat(col(v => ymKo(v.at)))
       ];
-      return { ok: true, value: { head: [a.a.apt, a.b.apt], rows, gap: y.value.price - x.value.price }, basis: ['두 단지 모두 국토교통부 실거래 같은 기준(최근 3개월 중간값)'], asOf: x.asOf, assume: x.assume.concat(y.assume), src: x.src };
+      if (ok.some(o => o.r.value.jeonse)) rows.push(['전세(최근 중간값)'].concat(col(v => v.jeonse ? won(v.jeonse) : '자료 없음')));
+      if (ok.some(o => o.r.value.jeonseRatio)) rows.push(['전세가율'].concat(col(v => v.jeonseRatio ? `${v.jeonseRatio.pct}%` : '계산 안 함')));
+      const x = ok[0].r, y = ok[1].r;
+      const value = { head: ok.map(o => o.d.apt), rows, gap: y.value.price - x.value.price, prices: ok.map(o => ({ apt: o.d.apt, band: o.r.value.band, price: o.r.value.price })) };
+      if (miss.length) value.miss = miss;
+      const asm = [].concat(...ok.map(o => o.r.assume || [])).filter((s, i, A) => A.indexOf(s) === i);
+      if (miss.length) asm.push(`${miss.join('·')}은 실거래 자료를 찾지 못해 빼고 비교했어요`);
+      return { ok: true, value, basis: [`${ok.length}개 단지 모두 국토교통부 실거래 같은 기준(최근 3개월 중간값)`], asOf: x.asOf, assume: asm, src: x.src };
     } };
 
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */

@@ -41,9 +41,10 @@ const nums = s => (String(s).match(/\d[\d,.]*/g) || []).map(x => x.replace(/,/g,
   check('서버 규칙 51: future_plans region · supply_info 시·도 · region_stats bp·jacc · LH 는 presale_notice 아님', /'51\. 지역 이름만 있는 질문도[^\n]*future_plans 에 region[^\n]*supply_info 에 region\(시·도\)[^\n]*region_stats\(bp·jacc[^\n]*presale_notice 가 아니라 supply_info/.test(gs));
   check('서버: 규칙 문장 안 작은따옴표 없음(규칙 51)', (() => { const l = gs.split('\n').find(x => /^  '51\./.test(x)) || ''; const body = l.slice(3, l.lastIndexOf("',")); return body && body.indexOf("'") < 0; })());
   const html = read('assistant/index.html'), sw = read('sw.js');
-  check('화면: 바뀐 스크립트 버전(asst-rule-tools 12 · asst-data-tools 5 · assistant-tools 34)', /asst-rule-tools\.js\?v=12"/.test(html) && /asst-data-tools\.js\?v=5"/.test(html) && /assistant-tools\.js\?v=(3[4-9]|[4-9]\d)"/.test(html));
-  check('sw.js: 같은 버전 캐시 목록', sw.indexOf("'./assets/asst-rule-tools.js?v=12'") >= 0 && sw.indexOf("'./assets/asst-data-tools.js?v=5'") >= 0 && +/const V = 'jdj-v(\d+)'/.exec(sw)[1] >= 688);
-  check('guide.js: 규칙 도구를 같은 버전으로 불러옴', /asst-rule-tools\.js\?v=12'/.test(read('assets/guide.js')));
+  const vOf = (s, f, q) => +((new RegExp(f.replace(/[.\-]/g, '\\$&') + '\\?v=(\\d+)' + q).exec(s) || [, 0])[1]);   // 뒤 PR 이 올려도 통과(이상)
+  check('화면: 바뀐 스크립트 버전(asst-rule-tools 12 · asst-data-tools 5 · assistant-tools 34 이상)', vOf(html, 'asst-rule-tools.js', '"') >= 12 && vOf(html, 'asst-data-tools.js', '"') >= 5 && vOf(html, 'assistant-tools.js', '"') >= 34);
+  check('sw.js: 같은 버전 캐시 목록', vOf(sw, './assets/asst-rule-tools.js', "'") === vOf(html, 'asst-rule-tools.js', '"') && vOf(sw, './assets/asst-data-tools.js', "'") === vOf(html, 'asst-data-tools.js', '"') && +/const V = 'jdj-v(\d+)'/.exec(sw)[1] >= 688);
+  check('guide.js: 규칙 도구를 같은 버전으로 불러옴', vOf(read('assets/guide.js'), 'asst-rule-tools.js', "'") === vOf(html, 'asst-rule-tools.js', '"'));
 
   /* ② future_plans region */
   let r = await call('future_plans', { region: '강남구' });
