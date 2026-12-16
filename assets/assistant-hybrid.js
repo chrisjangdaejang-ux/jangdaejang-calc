@@ -468,6 +468,8 @@
       if (k === 'months' && sp.type === 'int' && +v >= (sp.min || 1) && +v <= (sp.max || 12) && +v % 1 === 0) { out[k] = +v; continue; }
       let ok = true;
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
+      /* 월세 상한·보증금 상한: '월세 70'·'보증금 1천'처럼 단위 없이 말한 값도 사용자 값(12/16 경쟁 AI 비교 R003 — rent_max 70 이 막혀 ask_user) */
+      if (!ok && sp.type === 'money' && (k === 'rent_max' || k === 'deposit_max' || (k === 'max' && args && args.deal === 'wolse'))) { const G0 = (ctx && ctx.G && ctx.G.extract) ? ctx.G : GC(), ex = G0 && G0.extract ? G0.extract(texts.join(' '), (ctx && ctx.ex) || {}) : null, mo = (ex && ex.money) || {}; ok = (k === 'rent_max' ? +mo.wrent : +mo.dep) === +v || (k === 'max' && +mo.wrent === +v); }
       /* 가격대 범위(price_min·price_max): '비슷한 가격'은 앞 대화·도구 결과 금액의 ±50% 안이면 지어낸 값이 아님(대표 7문 '주변에 비슷한 가격의 다른 부동산' — 12/12) */
       if (!ok && sp.type === 'money' && (k === 'price_min' || k === 'price_max')) { const G0 = GC(), ms = [].concat(...texts.concat((ctx && ctx.bot) || []).map(x => (G0 && G0.moneys ? G0.moneys(String(x)) : []).map(m => +m.v)));   /* 앞 턴 비서 답 금액(전세 9억 등)도 '비슷한 가격' 기준 */ prior.forEach(p => { const js = JSON.stringify(p.r && p.r.value || {}); (G0 && G0.moneys ? G0.moneys(js) : []).forEach(m => ms.push(+m.v)); }); ok = ms.some(m => m > 0 && +v >= m * 0.5 && +v <= m * 1.5); }
       else if (sp.type === 'when') ok = grounded('acq', v, texts);
@@ -539,7 +541,7 @@
         /* 한 글자 오타('잠싱엘스' → 잠실엘스): 사용자 낱말과 글자 하나만 다르면 통과(같은 시험) */
         if (!ok && k === 'name') { const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1 || a.length < 3) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; };
           const uw = texts.join(' ').split(/[\s,.?!]+/).map(flatOf).filter(w => w.length >= 3).map(w => w.replace(/(시세|실거래|전세|매매|아파트|은|는|이|가|을|를|의)$/, '')); if (uw.some(w => lev1(w, flatOf(String(v))))) ok = true; }
-        if (!ok && (k === 'place' || k === 'name')) { const ws = String(v).split(/\s+/).filter(Boolean); if (ws.length && ws.every(w => { const c = flatOf(w).replace(/(역|선|노선|지구|단지|아파트|신도시)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; })) ok = true; }
+        if (!ok && (k === 'place' || k === 'name' || k === 'station')) { const ws = String(v).split(/\s+/).filter(Boolean); if (ws.length && ws.every(w => { const c = flatOf(w).replace(/(역|선|노선|지구|단지|아파트|신도시)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; })) ok = true; }
       }
       if (ok) out[k] = v; else miss.push(k);
     }
@@ -759,11 +761,13 @@
          결과에 assumed 를 붙여 답과 숫자 검사(numGuard)가 가정 숫자를 근거로 알게 함 */
       const asm = args && typeof args.assume === 'string' ? args.assume.trim().slice(0, 160) : '';
       let assumed = '';
+      /* 집 찾기 통근 시간: 역(commute_to)은 말했는데 시간을 말하지 않았으면 되묻지 않고 대중교통 40분 이내로 가정(규칙 50과 같은 방식 — 12/16 경쟁 AI 비교 R003 '여의도 출퇴근 오피스텔'이 ask_user 로 끝남) */
+      if (name === 'budget_search' && g.miss.length && g.miss.every(k => k === 'commute_max') && g.args.commute_to) { g.args = Object.assign({}, g.args, { commute_max: 40 }); g.miss = []; assumed = (assumed ? assumed + ' · ' : '') + '출퇴근 시간을 말씀하지 않아 대중교통 40분 이내로 가정'; }
       if (g.miss.length && asm) { const sp = (T.TOOLS[name] || {}).args || {}, AS = { money: 1, int: 1, when: 1, enum: 1, q: 1 };
         /* 가정 못 하는 선택 인자(지역·동 같은 이름)는 지어내지 않고 빼고 계산(12/16 재시험 — afford region '서울' 을 넣어 ask_user) */
         const opt = k => sp[k] && !sp[k].req && !AS[sp[k].type];
         if (g.miss.every(k => sp[k] && (AS[sp[k].type] || opt(k)))) { g.args = Object.assign({}, g.args); g.miss.forEach(k => { if (AS[sp[k].type]) g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
-      else if (asm) assumed = asm;
+      else if (asm) assumed = assumed ? assumed + ' · ' + asm : asm;
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
       /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
       if (name === 'acq_tax' && g.args && g.args.over85 === 'y' && !/(8[6-9]|9\d|1\d\d|2\d\d)\s*(㎡|m2|제곱|평형)|([3-9]\d)\s*평|대형|85\s*(㎡)?\s*(초과|넘)/.test(texts.join(' '))) { const a2 = Object.assign({}, g.args); delete a2.over85; g.args = a2; }
@@ -791,7 +795,9 @@
     const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
     const bsr = (r.results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.ok && x.r.tbl).pop();
-    if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 4); }
+    if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
+    /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
+    if (!bsr) { const qx = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
     /* 단지 비교 표(대표 12/16 15:49 — 경쟁 AI 는 두 단지를 표로 한눈에): danji_compare 결과를 표로, 재건축 단지면 redev_zone 의 진행 단계·착공 예상 줄을 더함(경쟁 AI 표에 없는 줄) */
     const dcr = !bsr && (r.results || []).filter(x => x && x.tool === 'danji_compare' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && Array.isArray(x.r.value.head)).pop();
     if (dcr) { const v = dcr.r.value, rows = v.rows.map(rw => rw.map(c => String(c == null ? '' : c)));

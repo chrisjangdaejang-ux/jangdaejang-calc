@@ -71,7 +71,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('도구: 대구 가장 싼 상가 → 대구 안 상가 낮은 순', r4.ok && /대구광역시 상가·사무실\(구분 호실\) 낮은/.test(r4.value.head), r4.value && r4.value.head);
     loaded.length = 0;
     const r5 = await T.run({ kind: 'offi', region: '서울', metric: 'hi' }, E);
-    check('도구: 서울 오피스텔 → 자료가 커서 아파트 값 상위 6개 구 안에서(기준에 밝힘)', loaded.length === 6 && (!r5.ok || /6개 구/.test(r5.value.basis)) , { loaded, v: r5.value && r5.value.basis });
+    check('도구: 서울 오피스텔 → 자료가 커서 아파트 값 상위 6개 구 안에서(기준에 밝힘 · 비슷한 종류 단추 확인용 빌라 파일 1개는 따로 — 12/16)', loaded.filter(x => /^offi\//.test(x)).length === 6 && loaded.filter(x => !/^offi\//.test(x)).length <= 1 && (!r5.ok || /6개 구/.test(r5.value.basis)) , { loaded, v: r5.value && r5.value.basis });
     const r6 = await T.run({ kind: 'building', region: '어딘가' }, E);
     check('도구: 지역을 못 알아들으면 되묻기(이유 한 줄)', r6.ok === false && r6.why === 'need' && /지역/.test(r6.ask.t));
     const a1 = await T.run({ kind: 'building', region: '여의도' }, E);
@@ -142,7 +142,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), page = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
     check('서버: 허용 도구에 nonres_rank', /'region_rank', 'nonres_rank'(, 'villa_gap')?(, 'afford')?(, 'budget_search')?\]/.test(gs));
     check('서버 규칙 35: 비주거는 아파트 순위로 바꾸지 않고 nonres_rank · "확인할 수 없어요"로 끝내지 않음', /아파트 순위\(region_rank\)로 바꾸지 말고 nonres_rank/.test(gs) && /"자료로 확인할 수 없어요"로 끝내지 않는다/.test(gs));
-    check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종 + 전세 3종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|land\|offi\|villa\|house\|rent\|rent\\\/v\|rent\\\/o\)\$/.test(page));
+    check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종 + 전세 3종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|land\|offi\|villa\|house\|rent\|rent\\\/v\|rent\\\/o(\|rent\\\/d)?\)\$/.test(page));
   }
   console.log(`비주거 순위(nonres_rank): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
