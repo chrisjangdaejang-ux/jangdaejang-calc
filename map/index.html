@@ -511,6 +511,8 @@ async function hqInit(){
   const raw = Q.get('hq'); if (!raw || !window.JDJ_HQ) return null;
   const bj = await J(JB.SITE + 'assets/bjd.json?v=1'); if (!bj) return null;
   JDJ_HQ.setDict(bj); HQQ = JDJ_HQ.fromUrl(raw); if (!HQQ) return null;
+  /* 내 비서 '조건 직접 입력해서 찾기'의 월세 상한(hq 의 m, 만 원) */
+  try { const m0 = +(JSON.parse(decodeURIComponent(raw)) || {}).m; if (m0 > 0 && !HQQ.rent) HQQ.rent = { hi: m0 }; } catch (e) {}
   const apt = !HQQ.types.length || HQQ.types.includes('apt');
   $('hqBar').hidden = false;
   $('hqBar').innerHTML = `<b>조건 검색</b> ${esc(JDJ_HQ.chips(HQQ).join(' · '))}<small>${apt ? '조건에 안 맞는 단지는 뺐어요. 방 개수처럼 확인 못 한 조건이 있는 단지는 남겨 두었어요(지도에는 아파트만).' : '지도에는 아파트만 있어요 — 빌라·오피스텔 후보는 내 비서 목록에서 봐 주세요.'}</small><a href="./">조건 풀기</a>`;
