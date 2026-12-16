@@ -419,6 +419,7 @@
           const s = slimOf(out); srcs.push(s);
           items.push({ type: 'function_call_output', call_id: c.call_id, output: s });
         });
+        fitItems(items);
       }
       st.spent += won;
       return note({ ok: false, why: 'rounds', won, lat });
@@ -426,7 +427,18 @@
     return { plan, chat, build, cfg, limits: lim, state: st, adapter: () => ADAPTERS[cfg.provider] || null, live: () => st.live };
   }
 
-  const API = { create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
+  /** 요청 크기 맞추기(12/16 대표 휴대폰 '한남5구역 20억·성수2구역 17억' → 도구를 여러 번 부른 뒤 요청이 서버 한도(90,000자)를 넘어 'long' →
+      'AI 연결이 잠시 원활하지 않아요'가 다시 시도해도 똑같이 나던 것): 도구 결과 합이 ITEM_BUDGET 을 넘으면 오래된 결과부터 줄임(최소 1,200자 — ok·why·head·basis 는 앞에 있어 남음) */
+  const ITEM_BUDGET = 60000;
+  function fitItems(items) {
+    const outs = items.filter(x => x && x.type === 'function_call_output' && typeof x.output === 'string');
+    let tot = outs.reduce((a, x) => a + x.output.length, 0);
+    for (let cap = 3000; tot > ITEM_BUDGET && cap >= 1200; cap -= 600) {
+      for (const x of outs) { if (tot <= ITEM_BUDGET) break; if (x.output.length > cap) { tot -= x.output.length - cap; x.output = x.output.slice(0, cap) + '…(줄임)'; } }
+    }
+    return items;
+  }
+  const API = { fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

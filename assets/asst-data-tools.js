@@ -56,6 +56,7 @@
     const t = String(a.region).replace(/\s/g, '');
     if (IX && IX.sgg) { const hit = Object.keys(IX.sgg).filter(c => { const n = String(IX.sgg[c].name || '').replace(/\s/g, ''); return n && (t.indexOf(n) >= 0 || n.split(/(?=[가-힣]+구$)/).pop() === t); }); if (hit.length === 1) return { code: hit[0], name: IX.sgg[hit[0]].name, sido: IX.sgg[hit[0]].sido }; }
     const sd = IX && (IX.sido || []).find(s => t.indexOf(String(s.short || '').replace(/\s/g, '')) >= 0 || t.indexOf(String(s.name || '').replace(/\s/g, '')) >= 0);
+    if (!sd && /^(전국|전체|대한민국|한국|모든\s*지역)$/.test(t)) return { code: '', name: '전국', sido: '' };   // 'LH 공고 지금 뭐 나와 있어요' → region 전국(12/16 질문 종류 점검 ask_user)
     return sd ? { code: '', name: sd.name, sido: sd.name } : null;
   }
   /** 단지 파일 units → 이 단지·평형 행(말한 전용㎡에 가장 가까운 평형, 없으면 거래 많은 평형) */
@@ -215,7 +216,7 @@
     /* LH 공고(접수 마감 전만) */
     if (LH && LH.rows) {
       const sd = String(R.sido || '').slice(0, 2), gn = String(R.name || '').replace(/^.*\s/, '');
-      const open = LH.rows.filter(r => String(r.sd || '').slice(0, 2) === sd && (!r.g || !R.code || gn.indexOf(r.g) >= 0 || String(r.g).indexOf(gn) >= 0) && (!today || String((r.rc || [])[1] || r.pw || '99999999') >= today));
+      const open = LH.rows.filter(r => (R.name === '전국' || String(r.sd || '').slice(0, 2) === sd) && (!r.g || !R.code || gn.indexOf(r.g) >= 0 || String(r.g).indexOf(gn) >= 0) && (!today || String((r.rc || [])[1] || r.pw || '99999999') >= today));
       v.lh = open.sort((x, y) => String((x.rc || [])[0]).localeCompare(String((y.rc || [])[0]))).slice(0, 5).map(r => ({ t: clip(r.n, 70), kind: r.kind, where: `${r.sd} ${r.g || '(시·도 전체)'}`.trim(), apply: r.rc ? `${ymdKo(r.rc[0])}~${ymdKo(r.rc[1])}` : '', hh: r.hh || null, url: r.u }));
       basis.push(v.lh.length ? `LH 공고(접수 마감 전) ${v.lh.length}건: ` + v.lh.slice(0, 3).map(x => `${x.t}(${x.kind}, 접수 ${x.apply})`).join(' · ') : `${R.sido || R.name} LH 공고: 접수 마감 전 공고 없음(${LH.at || ''} 기준)`);
       src.push({ t: 'LH 청약플러스(한국토지주택공사)', url: 'https://apply.lh.or.kr/' }); if (LH.at) asOf.push(`LH 공고 ${LH.at}`);
