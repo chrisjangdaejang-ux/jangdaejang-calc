@@ -52,7 +52,9 @@ function grade(x, ans, ctx) {
     const bad = numUnsupported(txt, ans.res, [x.t].concat(ctx.clean ? [ctx.clean] : [], ctx.prevUser || [], ctx.card || [], [ctx.today || '']));
     if (bad.length) fails.push('숫자 근거 없음(' + bad.slice(0, 2).join(' / ').slice(0, 120) + ')');
     if (/(^|\n)\s*\|.*\|/.test(txt) || /(^|\n)#{1,4}\s/.test(txt) || /\]\(https?:/.test(txt)) fails.push('글 모양(표·제목·링크 문법)');
-    if (txt.length > 1200) fails.push('너무 김(' + txt.length + '자)');
+    /* 비교·투자 판단 질문은 규칙 49 답 모양(조건부 결론·항목 비교·유리한 경우 둘·공통 리스크)이라 1,600자까지(12/16 회귀 은마 vs 잠실주공5단지 1,220자가 '너무 김'으로 실패) */
+    const lim = /(중에?|vs|비교|어느\s*(쪽|곳|게)|어디가|투자\s*가치|오를까)/.test(String(x.t || '')) ? 1600 : 1200;
+    if (txt.length > lim) fails.push('너무 김(' + txt.length + '자)');
     const ra = reasked(txt, ctx.prevUser);
     if (ra.length) fails.push('되물음 반복(' + ra.join('·') + ')');
   }
