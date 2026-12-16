@@ -44,6 +44,12 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   const t5 = await run('연봉 7천이면 대출 얼마나 나와요?', { name: 'afford', args: { income: 7000, region: '서울', rate: 4.5, assume: '무주택·연 4.5%' } });
   const r5 = t5 && t5.res && t5.res[0] && t5.res[0].r;
   check('assume: 사용자가 말 안 한 지역(서울)은 빼고 계산(ok)', r5 && r5.ok === true && r5.value.regionKnown === false, r5);
+  /* v158 단지 비교 표 */
+  const mkGw2 = () => ({ cfg: { on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678' }, adapter: () => ({ ready: () => true }), state: { srvLive: true, live: true },
+    chat: async () => ({ ok: true, text: '비교', results: [{ tool: 'danji_compare', args: {}, r: { ok: true, value: { head: ['은마', '잠실주공5단지'], rows: [['매매(최근 중간값)', '31억', '38억']] } } }, { tool: 'redev_zone', args: {}, r: { ok: true, value: { zones: [{ name: '은마아파트', stage: '조합설립인가(5단계 — 착공은 10단계)', since: '2023년 9월', startEst: '비슷한 구역 흐름대로라면 착공은 2031~2034년 무렵' }] } } }], won: 0.3, tier: 'luna', model: 'gpt-6-luna', rounds: 2 }) });
+  const o6 = await HYB.create({ gw: mkGw2(), E }).handle('은마랑 잠실주공5단지 중 어디가 나아?', null, { live: true, first: 1, turns: [], users: [] });
+  const tb = o6 && o6.msgs && o6.msgs[0].hy.tbl;
+  check('단지 비교 표: 머리줄·실거래 줄·재건축 단계·착공 예상 줄', tb && tb.head.join('|') === '항목|은마|잠실주공5단지' && tb.rows.some(r => r[0] === '재건축 진행 단계' && /조합설립인가/.test(r[1]) && r[2] === '-') && tb.rows.some(r => r[0] === '착공 예상(참고)' && /2031~2034년/.test(r[1])), tb);
   const hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8'), gw = fs.readFileSync(path.join(__dirname, '../assets/llm-gateway.js'), 'utf8');
   check('결과에 가정 표시(assumed) · AI 에 넘기는 결과(slimOf)에도 포함', /assumed: '가정: ' \+ assumed/.test(hy) && /assumed: out\.assumed \|\| undefined/.test(gw));
   check('서버: 규칙 50(가정하고 먼저 답하기)·규칙 1 가정 허용·규칙 25 가정 값', /'50\. 가정하고 먼저 답하기[^\n]*assume[^\n]*가정:[^\n]*단지·지역·이름은 가정하지 않는다/.test(gs) && /'1\. 숫자·금액[^\n]*규칙 50대로 흔한 경우를 가정\(assume\)/.test(gs) && /'25\.[^\n]*규칙 50의 assume 에 밝힌 가정 값은 넣어도 된다/.test(gs));

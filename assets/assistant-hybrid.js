@@ -768,6 +768,15 @@
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
     const bsr = (r.results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.ok && x.r.tbl).pop();
     if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 4); }
+    /* 단지 비교 표(대표 12/16 15:49 — 경쟁 AI 는 두 단지를 표로 한눈에): danji_compare 결과를 표로, 재건축 단지면 redev_zone 의 진행 단계·착공 예상 줄을 더함(경쟁 AI 표에 없는 줄) */
+    const dcr = !bsr && (r.results || []).filter(x => x && x.tool === 'danji_compare' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && Array.isArray(x.r.value.head)).pop();
+    if (dcr) { const v = dcr.r.value, rows = v.rows.map(rw => rw.map(c => String(c == null ? '' : c)));
+      const rz = (r.results || []).filter(x => x && x.tool === 'redev_zone' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.zones)).map(x => x.r.value.zones).reduce((a, b) => a.concat(b), []);
+      if (rz.length) { const key = n => String(n || '').replace(/\s|아파트|재건축|재개발|정비구역|구역|지구/g, '');
+        const zOf = apt => rz.find(z => key(z.name) === key(apt)) || rz.find(z => key(z.name).indexOf(key(apt)) === 0 || key(apt).indexOf(key(z.name)) === 0);
+        const hit = v.head.map(zOf); if (hit.some(Boolean)) { rows.push(['재건축 진행 단계'].concat(hit.map(z => z ? String(z.stage).replace(/\(.*\)/, '') + (z.since ? ` (${z.since}~)` : '') : '-')));
+          if (hit.some(z => z && z.startEst)) rows.push(['착공 예상(참고)'].concat(hit.map(z => { const m = z && /착공은\s*(\d{4}~\d{4}년)/.exec(z.startEst || ''); return m ? m[1] + ' 무렵' : '-'; }))); } }
+      msg.hy.tbl = { cap: '단지 비교 — 국토교통부 실거래(같은 평형 최근 3개월 중간값) 기준', head: ['항목'].concat(v.head.map(String)), rows }; }
     return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 
