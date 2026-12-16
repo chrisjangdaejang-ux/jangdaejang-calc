@@ -195,6 +195,8 @@
     ['retire', /(은퇴|노후|연금|주택연금|생활비)/], ['cy', /(청약|가점|특공|특별공급)/], ['redev', /(재개발|재건축|조합|몸테크)/], ['rent', /(전세|월세|보증금|재계약)/]];
   const CORRECT = /(아니|정정|잘못|였어|이었어|었어요|바꿔|사실은|다시\s*계산)/;
   function pickModel(req, kind) {
+    /* 시험 전용(대표 12/16 비용 조사 — 일반 방문자는 서버가 Luna 만 쓰므로 고객이 실제로 받는 품질을 재려고): 시험 실행기가 localStorage jdj_ai_tier=luna 를 넣으면 기본 모델만 */
+    try { if (root.localStorage && root.localStorage.getItem('jdj_ai_runner') === '1' && root.localStorage.getItem('jdj_ai_tier') === 'luna') return { tier: 'luna', why: 'forced:test' }; } catch (e) { /* 저장소 막힘 */ }
     const t = String((req && req.text) || ''), f = t.replace(/\s/g, ''), G = GC();
     const hit = INTENTS.filter(([, re]) => re.test(f)).map(([k]) => k);
     const money = G ? G.moneys(t).length : (t.match(/\d+\s*(억|천|만)/g) || []).length;
