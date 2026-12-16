@@ -111,6 +111,7 @@ async function main() {
         rs.forEach(r => { console.log(`[${r.i}] 질문: ${r.q}${r.qc ? '  (원래 뜻: ' + r.qc + ')' : ''}`); console.log(`    답(${r.kind || r.why || ''}): ${String(r.text || '(답 없음: ' + (r.why || '') + ')').replace(/\s*\n\s*/g, ' / ').slice(0, 1500)}`);
           if (r.expect) console.log(`    기대: ${typeof r.expect === 'string' ? r.expect : JSON.stringify(r.expect).slice(0, 300)}`);
           if (!r.ok) console.log(`    실패 이유: ${(r.fails || []).join(' | ').slice(0, 600)}`);
+          if (!r.ok) console.log(`    도구: ${(r.res || []).map(x => { let ok = '?', why = ''; try { const j = JSON.parse(x.r || 'null'); ok = j && j.ok ? '✓' : '✗'; why = j && !j.ok ? (j.why || '') : ''; } catch (e) { ok = /"ok":true/.test(x.r || '') ? '✓' : '✗'; } return `${x.tool}${ok}${why ? '(' + why + ')' : ''} ${JSON.stringify(x.args || {}).slice(0, 120)}`; }).join(' · ') || '(부른 도구 없음: ' + (r.tools || []).join(',') + ')'}`);   // 12/16 질문 종류 점검: 왜 '확인하지 못했어요'인지 로그에서 바로
           if (r.judge && r.judge.why) console.log(`    채점 의견: ${String(r.judge.why).slice(0, 400)}`);
           if (r.judge && r.judge.rb) console.log(`    기준표: ${RB.KEYS.map(k => RB.KO[k] + ' ' + (r.judge.rb[k] == null ? '-' : r.judge.rb[k])).join(' · ')}`); }); }); };
       show('실패한 대화 원문', bad); show('통과한 대화 원문(앞 5개)', good);
