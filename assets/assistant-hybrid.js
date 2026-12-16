@@ -475,7 +475,12 @@
       /* 지역·동 인자(region·dong): AI 가 '마포'를 '마포구', '여의도'를 '영등포구 여의도동'처럼 행정 이름으로 바꿔 넣는 것은 지어낸 값이 아님 — 낱말 하나라도 끝말(구·시·동…)을 뗀 뿌리가 사용자 글에 있으면 통과
          (12/12 실제 화면 시험 48946449069: '마포 제일 비싼 빌라'·'강남에서 가장 비싼 빌딩'이 region '마포구'·'강남구'로 ask_user 가 돼 '지역을 인식하지 못했어요'로 끝나던 것) */
       /* 구역 이름(redev_zone zone): AI 가 '한남뉴타운'을 '한남2구역, 한남3구역…'으로, '성수전략정비구역'을 '성수전략2'로 풀어 넣는 것은 지어낸 값이 아님 — 이름마다 앞 두 글자가 사용자 글에 있으면 통과(12/16 10:35) */
-      else if (sp.type === 'str' && k === 'zone') { const f = flatOf(texts.join(' ')); ok = String(v).split(/\s*(?:,|·|\/|\bvs\b)\s*/).filter(Boolean).every(w => { const c = flatOf(w).replace(/^[가-힣]{1,3}구(?=[가-힣]{2})/, '').slice(0, 2); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
+      /* 재건축 투자 어림(redev_value)의 가정 한 줄(assume)은 사실이 아니라 설명 — 그대로 결과 가정에 붙임(12/16 16:02) */
+      else if (k === 'assume' && sp.type === 'str') ok = true;
+      /* 단지별 매수가·분담금('은마 31억, 잠실주공5 38억'): 이름은 구역 이름처럼, 금액은 사용자 글·앞 결과 금액에 있어야 통과 */
+      else if (sp.type === 'str' && (k === 'prices' || k === 'contribs')) { const G0 = GC(), um = new Set((G0 && G0.moneys ? G0.moneys(texts.join(' ')) : []).map(x => +x.v)), X = root.JDJ_ADATA || (typeof require === 'function' ? require('./asst-data-tools.js') : null), L = X && X.namedMoneys ? X.namedMoneys(v) : [], f = flatOf(texts.join(' '));
+        ok = L.length > 0 && L.every(x => (um.has(+x.v) || priorNums.has(+x.v)) && flatOf(x.name).slice(0, 2).length === 2 && f.indexOf(flatOf(x.name).slice(0, 2)) >= 0); }
+      else if (sp.type === 'str' && (k === 'zone' || k === 'zones')) { const f = flatOf(texts.join(' ')); ok = String(v).split(/\s*(?:,|·|\/|\bvs\b)\s*/).filter(Boolean).every(w => { const c = flatOf(w).replace(/^[가-힣]{1,3}구(?=[가-힣]{2})/, '').slice(0, 2); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
       else if (sp.type === 'str' && (k === 'region' || k === 'dong')) { const f = flatOf(texts.join(' ')), pj = prior.filter(p => p.r && p.r.ok).map(p => JSON.stringify(p.r.value || {})).join(' ');
         /* 여러 지역을 쉼표로('용산구, 성동구'·'마포구,성동구'): 지역마다 따로 — 사용자 글의 뿌리('마포')나 앞 도구 결과(redev_zone 의 gu '용산구')에 있으면 통과(12/16 일반 AI 비교 시험: 한남 vs 성수 price_trend ask_user 2번) */
         const parts = String(v).split(/\s*[,·/]\s*/).filter(Boolean);
@@ -499,7 +504,7 @@
         ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d) || asMoney(d));
       }
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
-      else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+(?:\.\d+)?/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || (k === 'area' && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
+      else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+(?:\.\d+)?/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || ((k === 'area' || k === 'new_area') && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
       /* AI 가 덧붙인 행정 이름(12/16 질문 종류 점검 105종: '헬리오시티' → danji_find {name:'헬리오시티 송파구 가락동'}·'래미안대치팰리스 대치동'·'강남역 오피스텔' → dong '역삼동' 이
          지어낸 값으로 막혀 시세·비교·재건축·오피스텔 질문 9건이 '확인하지 못했어요'로 끝나던 것) —
          ① 이름·장소(name·place): 사용자가 말하지 않은 구·동·시 낱말만 떼고 남은 이름이 사용자 글에 있으면 뗀 이름으로 부름(위치를 지어 넣지 않음)
@@ -541,7 +546,7 @@
     const slug = String(d.apt).replace(/[^0-9A-Za-z가-힣]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'apt';
     return `apt/${d.code}/${id}-${slug}/`;
   }
-  const TOOL_LINK = { future_plans: ['지도에서 개발·교통 예정 보기', 'map/'], transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], redev_zone: ['재개발·재건축 구역 지도', 'villa/zone/'], reg_check: ['지도에서 보기', 'map/'],
+  const TOOL_LINK = { future_plans: ['지도에서 개발·교통 예정 보기', 'map/'], transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], redev_zone: ['재개발·재건축 구역 지도', 'villa/zone/'], redev_value: ['재개발 분담금 계산기', 'villa/calc/'], reg_check: ['지도에서 보기', 'map/'],
     market_lookup: ['지역 시세 보기', 'map/'], presale_notice: ['청약 공고 보기', 'chungyak/'], consult_topic: ['고민 해결 길잡이', 'solve/'], home_search: ['지도에서 조건으로 찾기', 'map/'], calc_card: ['계산기 열기', 'solve/'], news_rates: ['오늘 브리핑 보기', 'brief/'], afford: ['내 집 마련 계산기', 'buy/'] };
   /** 답에 붙일 기존 화면 링크(#176): 단지 상세 → 계산기·청약·지도 */
   async function linksOf(results) {
@@ -558,7 +563,7 @@
   /* 자기 말 부정(대표 12/8 07:54 '제가 앞서 …고 알려드렸다면, 그 표현은 정정할게요') — 대화 기록에 비서가 보낸 카드가 있으면 이런 문장은 빼요 */
   const SELF_DENY = /(알려\s*드렸다면|말씀\s*드렸다면|안내\s*드렸다면|말했다면|그렇게\s*말씀드렸다면|표현은\s*정정)/;
   function noSelfDeny(text) { return String(text || '').split('\n').map(l => l.split(/(?<=[.!?요][*"”’]*) +/).filter(x => !SELF_DENY.test(x)).join(' ').replace(/\*\*\s*\*\*/g, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
-  const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', parcel_info: '땅·주택 공적 정보 확인 중', public_stats: '공식 통계 확인 중', trade_volume: '거래량 확인 중', villa_gap: '같은 빌라 매매·전세 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중', redev_zone: '재개발 구역 진행 단계 확인 중',
+  const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', parcel_info: '땅·주택 공적 정보 확인 중', public_stats: '공식 통계 확인 중', trade_volume: '거래량 확인 중', villa_gap: '같은 빌라 매매·전세 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중', redev_zone: '재개발 구역 진행 단계 확인 중', redev_value: '재건축 투자 어림 계산 중',
     market_lookup: '시세 자료 확인 중', presale_notice: '청약 공고 확인 중', consult_topic: '상담 계산 중', life_info: '생활 정보 확인 중', near_station: '가까운 역 찾는 중', home_search: '조건에 맞는 집 찾는 중', rule_info: '제도 안내 찾는 중', calc_card: '집예보 계산기로 계산 중', news_rates: '뉴스·금리 확인 중', afford: '살 수 있는 집값 계산 중' };
   /* ---------- v18 미리 계산·기억한 조건(실제 AI 시험 12/10 Actions 48487261205 — 응답 p50 12.3초·p95 24.7초, 실패 7/30) ----------
      preTools: 규칙 상담 모듈(asst-rule-tools — 주제 상담·계산기·제도 안내)이 확실히 알아듣는 질문은 실제 AI 에 묻기 전에 이 기기에서 먼저 계산(0원·수 ms)해
@@ -777,6 +782,9 @@
         const hit = v.head.map(zOf); if (hit.some(Boolean)) { rows.push(['재건축 진행 단계'].concat(hit.map(z => z ? String(z.stage).replace(/\(.*\)/, '') + (z.since ? ` (${z.since}~)` : '') : '-')));
           if (hit.some(z => z && z.startEst)) rows.push(['착공 예상(참고)'].concat(hit.map(z => { const m = z && /착공은\s*(\d{4}~\d{4}년)/.exec(z.startEst || ''); return m ? m[1] + ' 무렵' : '-'; }))); } }
       msg.hy.tbl = { cap: '단지 비교 — 국토교통부 실거래(같은 평형 최근 3개월 중간값) 기준', head: ['항목'].concat(v.head.map(String)), rows }; }
+    /* 재건축·재개발 투자 어림(redev_value — 대표 12/16 16:02): 항목 × 단지 표를 다른 표보다 먼저(현재 시세·분담금 어림·총투자금·비교 신축·완공 뒤 가치·예상 차익·완공 예상) */
+    const rvr = (r.results || []).filter(x => x && x.tool === 'redev_value' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
+    if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: '재건축 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; msg.hy.assume = (rvr.r.assume || []).slice(0, 6); }
     return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 
@@ -952,7 +960,7 @@
   /** 작은 표(카드 기준 기간별 값·건수) — 모든 칸 escape */
   function tblH(T, e) {
     if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
-    return `<div class="hy-tw"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map(r => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${e(c)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="hy-tw"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map(r => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${e(c)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note ? `<p class="hy-m">${e(T.note)}</p>` : ''}</div>`;
   }
   /** 기준 줄 중복 빼기: 같은 줄 두 번, 답 글에 이미 그 날짜·기간이 그대로 있는 줄 */
   function dedupAsOf(a, text) {
@@ -986,7 +994,7 @@
       for (let i = paras.length - 1; i >= 0; i--) { const ls = paras[i].split('\n'), keep = ls.filter(l => !MISS.test(l)); ls.filter(l => MISS.test(l)).reverse().forEach(l => miss.unshift(l.trim().replace(/^[-*·•]\s*/, ''))); if (keep.join('').trim()) paras[i] = keep.join('\n'); else paras.splice(i, 1); }
       const missH = miss.length ? `<p class="hy-miss">${miss.map(x => md(x, e).replace(/^<p>|<\/p>$/g, '')).join('<br>')}</p>` : '';
       const asOf = dedupAsOf(hy.asOf, hy.t);
-      const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
+      const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (Array.isArray(hy.assume) && hy.assume.length ? `<p class="hy-m"><b>가정</b> ${hy.assume.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
       const rest0 = paras.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 빈 '더 보기' 숨김(대표 12/13)
       return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${missH}${tblH(hy.tbl, e)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
         + (hy.links && hy.links.length ? `<div class="ac">${formLinks(hy.links).map((l, i) => `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : ''}>${e(l.t)} ›</a>`).join('')}</div>` : '') + qk(hy.quick) + '</div>';
