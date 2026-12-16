@@ -416,6 +416,8 @@
       /* 묶음(한남뉴타운 → 한남2·3·4·5구역, 성수전략정비구역 → 성수전략1~4) 또는 숫자 없는 이름 */
       const pre = ZS.filter(z => { const n = zNorm(z.n); return n.indexOf(r0) === 0 && /^\d*(-\d+)?$/.test(n.slice(r0.length)) && inGu(z); });
       if (pre.length && (group || !/\d/.test(r0))) { pre.sort((a, b) => (b.st || 0) - (a.st || 0)).slice(0, 8).forEach(add); return; }
+      /* 이름 앞부분만('압구정 재건축' → 압구정아파트지구 특별계획구역 1~6): 앞부분이 같은 구역 전부(최대 8곳, 진행 빠른 순 — 12/16 재시험 notfound) */
+      if (!/\d/.test(r0) && r0.length >= 2) { const pf = ZS.filter(z => zNorm(z.n).indexOf(r0) === 0 && inGu(z)); if (pf.length) { pf.sort((a, b) => (b.st || 0) - (a.st || 0)).slice(0, 8).forEach(add); return; } }
       /* '성수2구역' → 성수전략2 (앞말·끝 숫자가 같은 한 곳) */
       const m = /^([가-힣]+?)(\d+(?:-\d+)?)$/.exec(r0);
       if (m) { const c = ZS.filter(z => { const n = zNorm(z.n); return n.indexOf(m[1]) === 0 && n.slice(-m[2].length) === m[2] && !/\d/.test(n.slice(m[1].length, n.length - m[2].length)) && inGu(z); }); if (c.length && c.length <= 2) { c.forEach(add); return; } }

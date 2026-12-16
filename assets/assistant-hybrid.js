@@ -736,7 +736,9 @@
       const asm = args && typeof args.assume === 'string' ? args.assume.trim().slice(0, 160) : '';
       let assumed = '';
       if (g.miss.length && asm) { const sp = (T.TOOLS[name] || {}).args || {}, AS = { money: 1, int: 1, when: 1, enum: 1, q: 1 };
-        if (g.miss.every(k => sp[k] && AS[sp[k].type])) { g.args = Object.assign({}, g.args); g.miss.forEach(k => { g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
+        /* 가정 못 하는 선택 인자(지역·동 같은 이름)는 지어내지 않고 빼고 계산(12/16 재시험 — afford region '서울' 을 넣어 ask_user) */
+        const opt = k => sp[k] && !sp[k].req && !AS[sp[k].type];
+        if (g.miss.every(k => sp[k] && (AS[sp[k].type] || opt(k)))) { g.args = Object.assign({}, g.args); g.miss.forEach(k => { if (AS[sp[k].type]) g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
       else if (asm) assumed = asm;
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
       /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
