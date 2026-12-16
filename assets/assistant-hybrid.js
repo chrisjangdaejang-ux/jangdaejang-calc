@@ -579,6 +579,151 @@
     if (!L.length && results.some(x => x && x.r && x.r.ok && x.tool !== 'rule_info' && x.tool !== 'consult_topic')) put('지도에서 찾아보기', 'map/');   // 12/15 홈 확인: 용어 설명(전세가율이 뭐예요?)에도 '지도에서 찾아보기'가 붙던 것 — 자료 도구를 쓴 답에만
     return L;
   }
+  /* ---------- '조건 직접 입력해서 찾기'(대표 12/16 21:29 — 혹시 답을 잘못 찾아 줄 경우를 대비해 모든 답에 조건을 직접 넣어 찾는 화면 단추) ----------
+     이번 답에 쓴 주 도구 → 그 일을 하는 화면, 사용자가 말한 조건(근거 확인을 통과하고 사용자 글에 있는 값 — 가정값·앞 결과에서 온 값은 빼요)만 주소로 미리 채워 보내요.
+     맞는 화면이 없으면 고민 해결 길잡이(solve/?q=질문&form=1 — 양식으로 고르기). sum: '이렇게 이해했어요' 한 줄(잘못 알아들었으면 바로 보이게) */
+  const COND_T = '조건 직접 입력해서 찾기';
+  const COND_PRI = ['redev_value', 'redev_zone', 'redev_stage', 'danji_compare', 'transfer_tax', 'acq_tax', 'comp_tax', 'chungyak', 'loan_limit', 'afford', 'switch_funds', 'budget_search', 'villa_gap', 'nonres_rank', 'region_rank', 'recent_trades', 'future_value', 'danji_facility', 'danji_find', 'price_trend', 'region_stats', 'trade_volume', 'supply_info', 'public_stats'];
+  const KIND_KO = { apt: '아파트', villa: '빌라', offi: '오피스텔' };
+  const pathOf = h => String(h || '').replace(/^\.\//, '').split(/[?#]/)[0];
+  /** 사용자 글에 있는 값만(근거 확인은 앞 도구 결과 숫자도 통과시키므로 한 번 더 — 주소에 지어낸 값이 들어가지 않게) */
+  function saidArgs(name, args, texts) {
+    const T = TL(), sp = (T.TOOLS[name] || {}).args || {}, out = {}, all = texts.join(' '), f = flatOf(all);
+    for (const [k, v] of Object.entries(args || {})) {
+      const s = sp[k]; if (!s || v == null || v === '' || k === 'assume') continue;
+      let ok = true;
+      if (s.type === 'money') ok = grounded('salep', v, texts);
+      else if (s.type === 'when') ok = grounded('acq', v, texts);
+      else if (s.type === 'int') ok = (all.match(/\d+(?:\.\d+)?/g) || []).some(d => +d === +v) || (k === 'area' && grounded('area', v, texts)) || (k === 'hh' && grounded('hh', v, texts));
+      else if (k === 'own') ok = grounded('own', v, texts);
+      else if (k === 'homeown') ok = v === 'n' ? /(무주택|집없|집이없)/.test(f) : /(집있|집이있|주택소유|1주택|유주택)/.test(f);
+      if (ok) out[k] = v;
+    }
+    return out;
+  }
+  function regionOf(v, E) {
+    const G = E && E.G; if (!v || !G || !G.extract) return null;
+    const ex = G.extract(String(v), { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] });
+    if (ex && ex.region && ex.region.code) return { code: ex.region.code, name: ex.region.name, short: ex.region.short || '' };
+    if (ex && ex.sido) { const s = ((E && E.sidoList) || []).find(x => x.name === ex.sido); return { code: '', name: ex.sido, short: s ? s.short : String(ex.sido).slice(0, 2) }; }
+    return null;
+  }
+  const qs = o => Object.keys(o).filter(k => o[k] != null && o[k] !== '').map(k => k + '=' + encodeURIComponent(String(o[k]))).join('&');
+  const hs = (v, o) => { const p = Object.keys(o).filter(k => o[k] != null && o[k] !== '').map(k => k + '=' + encodeURIComponent(String(o[k]))); return v + (p.length ? ';' + p.join(';') : ''); };
+  const isoD = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+  const whenKo = v => { const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(v || '')); return m ? `${m[1]}년${m[2] ? ` ${+m[2]}월` : ''}${m[3] ? ` ${+m[3]}일` : ''}` : String(v || ''); };
+  /** used: [{ tool, args(사용자 값만) }] · o: { t 질문, E, links 답의 링크 } → { t, href, sum[] } */
+  function condOf(used, o) {
+    o = o || {}; const E = o.E || {}, T = TL(), links = Array.isArray(o.links) ? o.links : [];
+    const pick = COND_PRI.map(n => used.filter(u => u && u.tool === n).pop()).find(Boolean);
+    const solve = () => { const fl = links.find(l => l && FORM_RE.test(String(l.href || ''))); return fl ? fl.href : 'solve/?q=' + encodeURIComponent(String(o.t || '').slice(0, 200)) + '&form=1'; };
+    const out = (href, sum) => ({ t: COND_T, href: href || solve(), sum: (sum || []).filter(Boolean).slice(0, 6) });
+    if (!pick) { const hq = links.find(l => /^map\/\?hq=/.test(String(l.href || ''))); return out(hq ? hq.href : '', []); }
+    const a = pick.args || {}, sum = [], rg = a.region ? regionOf(a.region, E) : (a.code ? { code: a.code, name: (((E.sggList || []).find(x => x.code === a.code)) || {}).name || '', short: '' } : null);
+    const rgName = a.region ? String(a.region) : rg && rg.name ? rg.name : '';
+    const mine = links.filter(l => /^mine\/\?/.test(String(l.href || '')) && /[?&]d=/.test(l.href));
+    switch (pick.tool) {
+      case 'budget_search': {
+        const k = a.kind || '', d = a.deal;
+        if (d === 'wolse') sum.push(a.rent_max ? `월세 ${won(a.rent_max)} 이하` : '월세', a.max ? `보증금 ${won(a.max)} 이하` : '');
+        else if (d === 'jeonse') sum.push(a.max ? `전세 ${won(a.max)} 이하` : '전세');
+        else sum.push(a.max ? `매매 ${won(a.max)} 이하` : '매매');
+        if (a.min) sum.push(`${won(a.min)} 이상`);
+        sum.push(rgName, KIND_KO[k] || '', a.area ? `전용 ${a.area}㎡` : '', a.commute_to ? `${a.commute_to}까지${a.commute_max ? ` ${a.commute_max}분 안` : ''}` : '');
+        if (k === 'villa' || k === 'offi') {
+          if (d === 'sale') return out(rg && rg.code ? (k === 'offi' ? `mine/?t=o&og=${rg.code}` : `mine/?t=v&vg=${rg.code}`) : (k === 'offi' ? 'mine/?t=o' : 'mine/?t=v'), sum);
+          return out('jeonse/?' + qs({ k: k === 'offi' ? 'o' : 'v', g: rg && rg.code, sdn: rg && !rg.code ? rg.short : '' }), sum);
+        }
+        const hq = { d: [], g: rg && rg.code ? [rg.code] : [], t: ['apt'], l: d ? [d] : [], b: a.max || a.min ? [a.min || 0, a.max || 0] : null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } };
+        if (a.rent_max) hq.m = a.rent_max;
+        return out('map/?hq=' + encodeURIComponent(JSON.stringify(hq)), sum);
+      }
+      case 'afford': {
+        const r = rg ? (/^11/.test(rg.code) || rg.short === '서울' ? 'seoul' : LOCAL_RX.test(rg.name || '') ? 'local' : '') : '';
+        sum.push(a.income ? `연 소득 ${won(a.income)}` : '', a.cash ? `가진 현금 ${won(a.cash)}` : '', a.debt_pay ? `다른 대출 월 ${won(a.debt_pay)}` : '', a.pay ? `월 상환 ${won(a.pay)}` : '', { none: '무주택', first: '생애최초', one: '1주택' }[a.own] || '', rgName, a.rate ? `금리 ${a.rate}%` : '', a.term ? `${a.term}년 만기` : '');
+        const q = qs({ o: a.own, r, rt: a.rate, tm: a.term }), h = hs('', { i: a.income, c: a.cash, d: a.debt_pay ? a.debt_pay * 12 : '' }).slice(1);   // 소득·현금은 # 뒤에만(서버·통계로 안 감)
+        return out('buy/' + (q ? '?' + q : '') + (h ? '#' + h : ''), sum);
+      }
+      case 'loan_limit': {
+        sum.push(a.price ? `집값 ${won(a.price)}` : '', a.income ? `연 소득 ${won(a.income)}` : '', { none: '무주택', first: '생애최초', one: '1주택', multi: '2주택 이상' }[a.own] || '', rgName, a.rate ? `금리 ${a.rate}%` : '');
+        const q = qs({ p: a.price, o: a.own, g: rg && rg.code });   // 연 소득은 # 뒤에만(서버·통계로 안 감 — 대출 화면 원칙)
+        return out('loan/' + (q ? '?' + q : '') + (a.income ? '#i=' + a.income : ''), sum);
+      }
+      case 'transfer_tax': {
+        const sd = rg && rg.code ? T.sdOf(rg.code) : '', gu = rg && rg.code ? (rg.name || '').split(' ').pop() : '';
+        sum.push(a.acq ? `산 때 ${whenKo(a.acq)}` : '', a.acqp ? `산 가격 ${won(a.acqp)}` : '', a.salep ? `팔 가격 ${won(a.salep)}` : '', a.hh ? `우리 세대 ${a.hh}주택` : '', a.rs_months != null ? `실제로 산 기간 ${a.rs_months}개월` : a.live === 'acq' ? '산 날부터 쭉 거주' : '', rgName);
+        return out('tax/#' + hs('cgt', { ad: isoD(a.acq), ap: a.acqp, sp: a.salep, hs: a.hh, rm: a.rs_months, sd: sd && sd !== '그 밖의 지역' ? sd : '', gu: sd && sd !== '그 밖의 지역' ? gu : '' }), sum);
+      }
+      case 'acq_tax': {
+        sum.push(a.price ? `집값 ${won(a.price)}` : '', a.houses ? `사고 나면 ${a.houses}주택` : '', a.over85 === 'y' ? '전용 85㎡ 초과' : '', a.first === 'y' ? '생애최초' : '', rgName);
+        return out('tax/#' + hs('acq', { pr: a.price, n: a.houses, o85: a.over85 === 'y' ? 1 : '', fh: a.first === 'y' ? 1 : '' }), sum);
+      }
+      case 'comp_tax': {
+        sum.push(a.price ? `공시가격 ${won(a.price)}` : '', a.danji && a.danji.apt ? a.danji.apt : '', a.one === 'y' ? '1세대 1주택' : '', a.age ? `만 ${a.age}세` : '', a.years ? `${a.years}년 보유` : '');
+        return out('tax/#' + hs('cpt', { std: a.price }), sum);
+      }
+      case 'chungyak': {
+        const sc = /가점\D{0,6}(\d{1,2})\s*점/.exec(String(o.t || '')), sido = a.csido ? String(a.csido).slice(0, 2) : '';
+        sum.push(sc ? `가점 ${sc[1]}점` : '', a.homeown === 'n' ? '무주택' : a.homeown === 'y' ? '집 있음' : '', a.nohome_years != null ? `무주택 ${a.nohome_years}년` : '', a.deps != null ? `부양가족 ${a.deps}명` : '', a.acc_years != null ? `통장 ${a.acc_years}년` : '', a.birth ? `생년 ${whenKo(a.birth)}` : '', sido);
+        const q = qs({ score: sc ? sc[1] : '', sido, own: a.homeown, birth: isoD(a.birth), acc: isoD(a.accd) });
+        return out('chungyak/' + (q ? '?' + q : ''), sum);
+      }
+      case 'switch_funds': sum.push(a.sale ? `팔 집 ${won(a.sale)}` : '', a.buy ? `살 집 ${won(a.buy)}` : ''); return out('switch/', sum);
+      case 'redev_value': case 'redev_zone': case 'redev_stage': {
+        const zs = String(a.zones || a.zone || ''), zid = (links.map(l => /^villa\/z\/([^/?#]+)\//.exec(String(l.href || ''))).find(Boolean) || [])[1];
+        sum.push(zs, a.price ? `매수가 ${won(a.price)}` : '', a.contrib ? `분담금 ${won(a.contrib)}` : '');
+        if (pick.tool === 'redev_value') return out('villa/calc/' + (zid ? '?z=' + zid : ''), sum);
+        return out('villa/zone/' + (zid ? '?z=' + zid : ''), sum);
+      }
+      case 'danji_compare': {
+        const ks = mine.map(l => { const m = /[?&]sd=(s\d\d)/.exec(l.href), d = /[?&]d=([^&]+)/.exec(l.href); try { return m && d ? m[1] + '|' + decodeURIComponent(d[1]) : ''; } catch (e) { return ''; } }).filter(Boolean);
+        ['a', 'b', 'c', 'd'].forEach(k => { if (a[k] && a[k].apt) sum.push(a[k].apt); });
+        if (a.area) sum.push(`전용 ${a.area}㎡`);
+        const pk = x => String(x).replace(/%/g, '%25').replace(/!/g, '%21');
+        return out(ks.length >= 2 ? 'ask/?k=' + encodeURIComponent(ks.slice(0, 4).map(pk).join('!')) : 'ask/', sum);
+      }
+      case 'villa_gap': sum.push(rgName, '빌라', a.budget ? `예산 ${won(a.budget)}` : ''); return out(rg && rg.code ? `mine/?t=v&vg=${rg.code}` : 'mine/?t=v', sum);
+      case 'nonres_rank': {
+        const K = { building: '건물', shop: '상가', factory: '공장', land: '토지', offi: '오피스텔', villa: '빌라', house: '단독·다가구', rent: '월세', jeonse: '전세' };
+        sum.push(rgName, K[a.kind] || '', a.price_max ? `${won(a.price_max)} 이하` : '', a.price_min ? `${won(a.price_min)} 이상` : '');
+        const g = rg && rg.code;
+        const h = a.kind === 'offi' ? (g ? `mine/?t=o&og=${g}` : 'mine/?t=o') : a.kind === 'villa' ? (g ? `mine/?t=v&vg=${g}` : 'mine/?t=v') : a.kind === 'land' ? 'map/?k=land' : /^(building|shop|factory)$/.test(a.kind) ? 'map/?k=bld' + (g ? '&g=' + g : '') : 'jeonse/?' + qs({ k: a.kind === 'house' ? 'd' : 'a', g, sdn: rg && !g ? rg.short : '' });
+        return out(h, sum);
+      }
+      case 'region_rank': {
+        sum.push(rgName, '아파트', a.price_max ? `${won(a.price_max)} 이하` : '', a.price_min ? `${won(a.price_min)} 이상` : '', a.area ? `전용 ${a.area}㎡` : '');
+        const hq = { d: [], g: rg && rg.code ? [rg.code] : [], t: ['apt'], l: ['sale'], b: a.price_max || a.price_min ? [a.price_min || 0, a.price_max || 0] : null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } };
+        return out('map/?hq=' + encodeURIComponent(JSON.stringify(hq)), sum);
+      }
+      case 'recent_trades': case 'future_value': case 'danji_facility': case 'danji_find': {
+        const dj = a.danji && a.danji.apt ? a.danji.apt : a.name || '';
+        sum.push(dj, a.area ? `전용 ${a.area}㎡` : '');
+        return out(mine[0] ? mine[0].href : (a.danji && T.danjiHref ? T.danjiHref(a.danji) : ''), sum);
+      }
+      default: {   // price_trend·region_stats·trade_volume·supply_info·public_stats — 지역 화면
+        sum.push(rgName);
+        return out(rg && rg.code ? `apt/${rg.code}/` : '', sum);
+      }
+    }
+  }
+  /** 마지막 답 칸(ai·next·card·cmp·vars)에 cond — 규칙 경로(대출·종부세·갈아타기)는 그 상담에서 사용자가 말한 값(hst.slots, 사용자 글로 다시 확인)으로 */
+  function addCond(msgs, t, H, E) {
+    if (msgs.some(m => m && m.hy && m.hy.cond)) return;
+    const m = msgs.slice().reverse().find(x => x && x.hy && /^(ai|next|card|cmp|vars)$/.test(x.hy.kind));
+    if (!m) return;
+    const sl = (H && H.slots) || {}, texts = [t].concat((H && H.texts) || []), used = [];
+    if (H && H.goal === 'loan') used.push({ tool: 'loan_limit', args: saidArgs('loan_limit', { price: sl.price, income: sl.income, own: sl.own, code: sl.code }, texts) });
+    else if (H && H.goal === 'hold') used.push({ tool: 'comp_tax', args: saidArgs('comp_tax', { price: sl.pub }, texts) });
+    else if (H && H.goal === 'switch') used.push({ tool: 'switch_funds', args: saidArgs('switch_funds', { sale: sl.salep, buy: sl.buyp }, texts) });
+    const links = msgs.reduce((a, x) => a.concat(x && x.hy && Array.isArray(x.hy.links) ? x.hy.links : []), []);
+    m.hy.cond = condOf(used, { t, E, links });
+  }
+  /** 답 링크 + cond → 같은 화면 링크는 cond 하나로 합쳐 맨 끝(중복 단추 없음). cond 없으면 예전처럼 formLinks */
+  function condLinks(links, cond) {
+    if (!cond || !cond.href) return formLinks(links);
+    const p = pathOf(cond.href), L = (Array.isArray(links) ? links : []).filter(l => l && l.href && pathOf(l.href) !== p);
+    return L.map(l => Object.assign({}, l)).concat([{ t: cond.t || COND_T, href: cond.href, cond: true }]);
+  }
   /* 자기 말 부정(대표 12/8 07:54 '제가 앞서 …고 알려드렸다면, 그 표현은 정정할게요') — 대화 기록에 비서가 보낸 카드가 있으면 이런 문장은 빼요 */
   const SELF_DENY = /(알려\s*드렸다면|말씀\s*드렸다면|안내\s*드렸다면|말했다면|그렇게\s*말씀드렸다면|표현은\s*정정)/;
   function noSelfDeny(text) { return String(text || '').split('\n').map(l => l.split(/(?<=[.!?요][*"”’]*) +/).filter(x => !SELF_DENY.test(x)).join(' ').replace(/\*\*\s*\*\*/g, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
@@ -748,6 +893,7 @@
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
+    const used = [];   // 이번 답에 부른 도구와 사용자가 말한 인자(조건 직접 입력해서 찾기)
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
     const p0 = Date.now(), pre = info.noPre ? [] : await preTools(t, info, E).catch(() => []), preMs = Date.now() - p0;   // v18 미리 계산(0원)
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
@@ -758,12 +904,13 @@
       /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 — 되묻기 36건): AI 가 assume(가정 한 줄)을 밝히고 넣은 계산 값(금액·숫자·날짜·선택지·짧은 질문)은 통과 — 단지·지역·이름은 가정 금지.
          결과에 assumed 를 붙여 답과 숫자 검사(numGuard)가 가정 숫자를 근거로 알게 함 */
       const asm = args && typeof args.assume === 'string' ? args.assume.trim().slice(0, 160) : '';
-      let assumed = '';
+      let assumed = '', asmK = [];
       if (g.miss.length && asm) { const sp = (T.TOOLS[name] || {}).args || {}, AS = { money: 1, int: 1, when: 1, enum: 1, q: 1 };
         /* 가정 못 하는 선택 인자(지역·동 같은 이름)는 지어내지 않고 빼고 계산(12/16 재시험 — afford region '서울' 을 넣어 ask_user) */
         const opt = k => sp[k] && !sp[k].req && !AS[sp[k].type];
-        if (g.miss.every(k => sp[k] && (AS[sp[k].type] || opt(k)))) { g.args = Object.assign({}, g.args); g.miss.forEach(k => { if (AS[sp[k].type]) g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
+        if (g.miss.every(k => sp[k] && (AS[sp[k].type] || opt(k)))) { asmK = g.miss.slice(); g.args = Object.assign({}, g.args); g.miss.forEach(k => { if (AS[sp[k].type]) g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
       else if (asm) assumed = asm;
+      { const ua = Object.assign({}, g.args); asmK.forEach(k => { delete ua[k]; }); used.push({ tool: name, args: saidArgs(name, ua, texts) }); }   // '조건 직접 입력해서 찾기' — 가정값 빼고 사용자 값만
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
       /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
       if (name === 'acq_tax' && g.args && g.args.over85 === 'y' && !/(8[6-9]|9\d|1\d\d|2\d\d)\s*(㎡|m2|제곱|평형)|([3-9]\d)\s*평|대형|85\s*(㎡)?\s*(초과|넘)/.test(texts.join(' '))) { const a2 = Object.assign({}, g.args); delete a2.over85; g.args = a2; }
@@ -789,6 +936,7 @@
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
     const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
+    msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
     const bsr = (r.results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.ok && x.r.tbl).pop();
     if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 4); }
@@ -822,8 +970,14 @@
   function create(o) {
     const gw = o.gw, E = o.E;
     const liveOn = () => typeof o.live === 'function' ? !!o.live() : gwLive(gw);
-    /** handle(text, hst, info) → Promise<{ msgs, hst, trace } | { fallback: 이유 } | null> */
+    /** handle(text, hst, info) → Promise<{ msgs, hst, trace } | { fallback: 이유 } | null>
+        모든 답(실제 AI·규칙 경로·미래 계획)의 마지막 답 칸에 '조건 직접 입력해서 찾기'(cond)가 없으면 붙여요 — 맞는 화면이 없으면 길잡이(solve/) */
     async function handle(text, hst, info) {
+      const o = await handle0(text, hst, info);
+      try { if (o && Array.isArray(o.msgs)) addCond(o.msgs, String(text || '').trim(), o.hst, E); } catch (e) { /* 단추를 못 붙여도 답은 그대로 */ }
+      return o;
+    }
+    async function handle0(text, hst, info) {
       info = Object.assign({}, info || {});
       if (info.live == null) info.live = liveOn();
       const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
@@ -997,6 +1151,14 @@
     out.unshift(Object.assign(l, { form: true, t0: l.t, t: '양식으로 자세히 계산하기' + (nm ? ` (${nm})` : '') }));
     return out;
   }
+  /** 답 단추 줄: 링크(같은 화면 링크는 cond 로 합침) + 맨 끝 [조건 직접 입력해서 찾기 ›] — 위에 '이렇게 이해했어요: …' 한 줄(조건이 있을 때만). always: 링크가 없어도 줄(규칙 답 next) */
+  function linkRow(hy, e, href, extra, always) {
+    const L = condLinks(hy.links || [], hy.cond), c = hy.cond, sum = c && Array.isArray(c.sum) ? c.sum.filter(Boolean) : [];
+    if (!L.length && !extra && !always) return '';
+    const a = L.map((l, i) => l.cond ? `<a class="hy-cond${L.length === 1 ? ' p' : ''}" href="${e(href(l.href))}" data-track="asst_cond">${e(l.t)} ›</a>`
+      : `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : ''}>${e(l.t)} ›</a>`).join('');
+    return (sum.length ? `<p class="hy-und2"><b>이렇게 이해했어요:</b> ${sum.map(e).join(' · ')}</p>` : '') + `<div class="ac">${a}${extra || ''}</div>`;
+  }
   /** m.hy → HTML. h: { esc, href } */
   function html(hy, h) {
     const e = h.esc, href = h.href || (x => x);
@@ -1016,17 +1178,17 @@
       const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (Array.isArray(hy.assume) && hy.assume.length ? `<p class="hy-m"><b>가정</b> ${hy.assume.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
       const rest0 = paras.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 빈 '더 보기' 숨김(대표 12/13)
       return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${missH}${tblH(hy.tbl, e)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
-        + (hy.links && hy.links.length ? `<div class="ac">${formLinks(hy.links).map((l, i) => `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : ''}>${e(l.t)} ›</a>`).join('')}</div>` : '') + qk(hy.quick) + '</div>';
+        + linkRow(hy, e, href) + qk(hy.quick) + '</div>';
     }
     if (hy.kind === 'lead') return `<div class="gb bot hy">${W}${e(hy.t)}</div>`;
     if (hy.kind === 'und') return `<div class="gb bot hy und"><span class="k">이렇게 이해했어요</span><ul>${hy.items.map(x => `<li>${e(x)}</li>`).join('')}</ul><p class="hy-m">다르면 ‘${e(hy.fix || '거주는 5년이었어요')}’처럼 바로 고쳐 말씀해 주세요.</p></div>`;
     if (hy.kind === 'ask') return `<div class="gb bot hy">${W}${e(hy.t)}${hy.why ? `<p class="hy-m hy-why">${e(hy.why)}</p>` : ''}${qk(hy.quick)}</div>`;
     if (hy.kind === 'card') return `<div class="gb bot am hy"><span class="k tr">${e(hy.tag || '계산')}</span><h3>${e(hy.head)}</h3>`
       + (hy.changed ? `<p class="hy-ch"><b>바뀐 조건</b> ${hy.changed.map(e).join(' · ')}<br><b>달라진 결과</b> ${hy.diff.map(e).join(' · ')}</p>` : '')
-      + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}</div>`;
-    if (hy.kind === 'cmp') return `<div class="gb bot am hy"><span class="k of">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><div class="hy-tw"><table class="hy-t"><tbody>${hy.rows.map((r, i) => `<tr${i === 0 ? ' class="h"' : ''}><th scope="${i === 0 ? 'col' : 'row'}">${e(r[0])}</th><td>${e(r[1])}</td><td>${e(r[2])}</td></tr>`).join('')}</tbody></table></div>${meta(hy)}</div>`;
-    if (hy.kind === 'vars') return `<div class="gb bot am hy"><span class="k hi">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><ol class="hy-v">${hy.items.map(v => `<li><b>${e(v.t)}</b>${e(v.d)}${v.src ? `<small>근거: ${e(v.src)}</small>` : ''}</li>`).join('')}</ol>${meta(hy)}</div>`;
-    if (hy.kind === 'next') return `<div class="gb bot am hy"><h3>${e(hy.head)}</h3><div class="ac">${formLinks(hy.links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : ''}>${e(l.t)} ›</a>`).join('')}${(hy.quick || []).map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div></div>`;
+      + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
+    if (hy.kind === 'cmp') return `<div class="gb bot am hy"><span class="k of">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><div class="hy-tw"><table class="hy-t"><tbody>${hy.rows.map((r, i) => `<tr${i === 0 ? ' class="h"' : ''}><th scope="${i === 0 ? 'col' : 'row'}">${e(r[0])}</th><td>${e(r[1])}</td><td>${e(r[2])}</td></tr>`).join('')}</tbody></table></div>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
+    if (hy.kind === 'vars') return `<div class="gb bot am hy"><span class="k hi">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><ol class="hy-v">${hy.items.map(v => `<li><b>${e(v.t)}</b>${e(v.d)}${v.src ? `<small>근거: ${e(v.src)}</small>` : ''}</li>`).join('')}</ol>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
+    if (hy.kind === 'next') return `<div class="gb bot am hy"><h3>${e(hy.head)}</h3>${linkRow(hy, e, href, (hy.quick || []).map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join(''), 1)}</div>`;
     return '';
   }
   const CSS = '.hy .k{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 7px;margin-bottom:6px;background:#EEEDFB;color:#3730A3}'
@@ -1042,9 +1204,11 @@
     + '.hy-miss{margin:6px 0;padding:8px 10px;border-radius:10px;background:#FFF7E6;font-size:14.5px;line-height:1.55;color:#191F28}'
     + '.hy-more{margin:2px 0 6px}.hy-more>summary{list-style:none;display:inline-flex;align-items:center;min-height:36px;font-size:13.5px;font-weight:800;color:#3730A3;cursor:pointer}.hy-more>summary::-webkit-details-marker{display:none}.hy-more>summary .c,.hy-more[open]>summary .o{display:none}.hy-more[open]>summary .c{display:inline}.hy-more[open]>summary{color:#4E5968}'
     + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
+    + '.hy-und2{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:#4E5968;overflow-wrap:anywhere}.hy-und2 b{color:#191F28;font-weight:700;margin-right:2px}'
+    + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { formLinks, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
+  const API = { formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

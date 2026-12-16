@@ -917,6 +917,12 @@ async function init() {
   const HS = history.state; let back2res = false;
   if (HS && (typeof HS.cyq === 'number' || HS.cyr)) { try { const k = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); if (k && k.A) { Object.assign(A, k.A, { ref: A.ref }); QI = HS.cyr ? (k.QI || 0) : HS.cyq; back2res = !!HS.cyr; } } catch (e) {} }
   else { try { history.replaceState({ cyq: 0 }, ''); } catch (e) {} }
+  /* 내 비서 '조건 직접 입력해서 찾기'(?own=n&birth=YYYY-MM-DD&acc=YYYY-MM-DD&sido=서울): 비서에게 말한 답만 미리 넣고 첫 질문부터 고칠 수 있게 */
+  if (!back2res) { const P0 = new URLSearchParams(location.search), d8 = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
+    if (P0.get('own') === 'n' || P0.get('own') === 'y') A.own = P0.get('own') === 'y';
+    if (d8(P0.get('birth'))) A.birth = P0.get('birth');
+    if (d8(P0.get('acc'))) A.accDate = P0.get('acc');
+    const s0 = P0.get('score') == null ? sidoFrom(P0.get('sido')) : null; if (s0 && $('eSido').querySelector(`option[value="${s0}"]`)) $('eSido').value = s0; }
   renderQ();
   if (!back2res && SH && SH.viewing() && (SH.viewing().x || {}).r) { QI = Math.max(0, visible().length - 1); back2res = true; }   // 공유받은 답으로 바로 결과
   if (back2res) showResult(false);

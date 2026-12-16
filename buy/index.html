@@ -693,6 +693,10 @@ function pickSeg(id, v){ const b=$(id).querySelector(`button[data-v="${v}"]`); i
 if (QS.has('i')) fillNum('income', QS.get('i'));
 if (QS.has('c')) fillNum('cash', QS.get('c'));
 if (QS.has('d')) fillNum('debt', QS.get('d'));
+/* 내 비서 '조건 직접 입력해서 찾기'(#i=;c=;d= 만 원): 비서에게 말한 소득·현금·다른 대출 — 주소 # 뒤에만(서버·통계로 안 감), 읽고 바로 지움 */
+const FROM_ASST = (() => { const H0 = {}; String(location.hash || '').slice(1).split(/[;&]/).forEach(x => { const m = /^([icd])=(\d{1,7})$/.exec(x); if (m) H0[m[1]] = m[2]; });
+  if (Object.keys(H0).length) { if (H0.i) fillNum('income', H0.i); if (H0.c) fillNum('cash', H0.c); if (H0.d) fillNum('debt', H0.d); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  return H0; })();
 /* 리포트에서 돌아올 때(full=1): 이 기기에 저장해 둔 내 금액으로 채움 */
 if (QS.get('full')==='1' && !QS.has('c') && window.JDJ_SHARE){ const F=JDJ_SHARE.loadFin(); if(F){ if(F.i!=null) fillNum('income',F.i); if(F.c!=null) fillNum('cash',F.c); if(F.d!=null) fillNum('debt',F.d); if(F.e!=null && !isNaN(+F.e)) ETC=+F.e; } }
 /* 대출 한도 화면에서 넘어올 때(src=loan): 거기서 넣은 연소득·다른 대출을 이 기기 저장값에서(주소엔 싣지 않음) */
@@ -724,12 +728,12 @@ function showTop(on){
 $('rEdit').addEventListener('click', () => showTop(false));
 (function(){
   const N=4; let step=1;
-  const fullLink = QS.has('c') || QS.get('full')==='1';
+  const fullLink = QS.has('c') || QS.get('full')==='1' || !!FROM_ASST.c;   // 비서에서 소득·현금을 받아 왔으면 바로 결과
   let doneBefore=false; try{ doneBefore = sessionStorage.getItem('jdj_buy_done')==='1'; }catch(e){}
   const want = parseInt(QS.get('step'),10) || (FROM_LOAN && FROM_LOAN.i!=null ? 2 : NaN);   // 연소득을 이미 넣고 왔으면 질문 2(현금)부터
   if (fullLink || (doneBefore && !want)) return;
   document.body.classList.add('wiz');
-  if (!QS.has('i') && !(FROM_LOAN && FROM_LOAN.i!=null)) { $('income').value=''; }
+  if (!QS.has('i') && !FROM_ASST.i && !(FROM_LOAN && FROM_LOAN.i!=null)) { $('income').value=''; }
   $('cash').value='';
   render();
   const fields = [...document.querySelectorAll('#form .field[data-step]')];
