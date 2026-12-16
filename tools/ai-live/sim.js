@@ -156,6 +156,25 @@ async function judgeTurn(key, P, hist, q, ans, expect, fetchF, extra) {
   return Object.assign(s, { won: r.won, ok: !s.fails.length });
 }
 
+/* 일반 AI(ChatGPT 같은 범용 AI) 답과 나란히 비교(대표 12/16 11:54 '질문을 계속해서 챗GPT의 답변과 비교해 봐. 거기에 우리 집예보 수치만 넣으면 되잖아')
+   같은 모델(GPT-6 Luna)에 집예보 도구·지시문 없이 '부동산에 밝은 범용 AI'로 같은 대화를 묻고, 채점 AI 가 두 답을 비교:
+   우리 답이 일반 AI 보다 해결력·구조·전문성·자연스러움에서 못하면 실패('일반 AI보다 못함') + 일반 AI 답에 있었는데 우리 답에 빠진 것을 적음.
+   일반 AI 의 숫자는 확인되지 않은 것이라 숫자 많음으로 이기지 않게(채점 지시). */
+const BASE_SYS = '당신은 한국 부동산·세금·대출에 밝은 범용 AI 비서입니다(일반 ChatGPT처럼). 사용자 질문에 바로 도움이 되게 답하세요: 조건이 모자라도 먼저 일반적인 판단 틀과 결론(조건부)을 주고, 항목별로 비교·정리하고, 주의할 점과 다음에 확인할 것 하나를 붙이세요. 600자 안팎, 한국어 존댓말.';
+const VS_SYS = '당신은 부동산 상담 품질 심사관입니다. 같은 대화에 대한 두 답(A=집예보 비서, B=일반 AI)을 비교합니다. 기준: ① 사용자 문제를 바로 해결하는가(되묻기·"확인하지 못했어요"로 미루지 않음) ② 판단 틀·구조(조건부 결론·항목 비교·유리한 경우·리스크) ③ 전문성·정확성 ④ 대화 자연스러움·앞 대화 반영. B 의 구체적 숫자(시세·세액 등)는 출처가 없어 확인되지 않은 것이므로 숫자가 많다는 이유로 B 를 높게 보지 말고, A 의 숫자는 집예보 자료 근거로 보며 가치로 인정합니다. JSON 한 줄만: {"win":"A"|"B"|"tie","miss":["B에 있는데 A에 빠진 중요한 내용(최대 3개, 짧게)"],"plus":["A에만 있는 집예보 자료 가치(최대 2개)"],"why":"한 문장"}';
+async function baseAnswer(key, hist, q, fetchF) {
+  const tr = (hist || []).slice(-6).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 300 : 500)).join('\n');
+  return oai(key, BASE_SYS, (tr ? '앞 대화:\n' + tr + '\n\n' : '') + '사용자: ' + q, 900, fetchF);
+}
+async function vsBase(key, hist, q, ours, fetchF) {
+  const b = await baseAnswer(key, hist, q, fetchF); if (!b.text) return { won: b.won, win: null, why: 'base:' + (b.why || 'empty') };
+  const tr = (hist || []).slice(-4).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, 300)).join('\n');
+  const r = await oai(key, VS_SYS, `${tr ? '앞 대화:\n' + tr + '\n\n' : ''}질문: ${clip(q, 400)}\n\n[A 집예보 비서 답]\n${clip(ours, 1800)}\n\n[B 일반 AI 답]\n${clip(b.text, 1800)}`, 300, fetchF);
+  const j = jsonOf(r.text), won = (+b.won || 0) + (+r.won || 0);
+  if (!j || !/^(A|B|tie)$/.test(j.win)) return { won, win: null, base: b.text, why: 'vs:' + (r.why || 'parse') };
+  return { won, win: j.win, miss: (j.miss || []).slice(0, 3).map(x => clip(x, 80)), plus: (j.plus || []).slice(0, 2).map(x => clip(x, 80)), why: clip(j.why, 200), base: b.text };
+}
+
 /** 숫자 정답(집예보 계산기로 다시 계산): 사용자 말에 금액 하나 + 취득세/중개보수가 분명할 때만 → has 검사 */
 function manRe(man) {
   man = Math.round(man); const e = Math.floor(man / 10000), r = man % 10000, c = n => n.toLocaleString('en-US');
@@ -180,4 +199,4 @@ function oracleChecks(q) {
   }
   return [];
 }
-module.exports = { styleStage, COMBOS, TOPICS, HINT, FOCUS, focusCombos, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };
+module.exports = { baseAnswer, vsBase, BASE_SYS, VS_SYS, styleStage, COMBOS, TOPICS, HINT, FOCUS, focusCombos, withCombo, PERSONAS, oai, userTurn, judgeTurn, oracleChecks, manRe, refsOf, MODEL, PRICE, JUDGE_SYS };
