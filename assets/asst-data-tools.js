@@ -257,7 +257,7 @@
   }
 
   /* 내 비서 화면 loadAux 가 받는 공개 파일(허용 목록 — 이 밖은 부르지 않음) */
-  const AUX_RE = /^(poi\/s\d\d|s\d\d_xy|fac\/s\d\d|factors|trackrecord|evidence|supply|rail|devproj|newbuild|lh\/notices)$/;
+  const AUX_RE = /^(poi\/s\d\d|s\d\d_xy|fac\/s\d\d|factors|trackrecord|evidence|supply|rail|devproj|newbuild|lh\/notices|brief\/\d{5}|brief\/wk\/\d{5})$/;   // brief: 지역 집값 흐름(price_trend, 12/16)
   const API = { futureValue, planExtra, supplyInfo, danjiFacility, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ADATA = API;

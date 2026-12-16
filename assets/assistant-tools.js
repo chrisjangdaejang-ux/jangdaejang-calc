@@ -673,6 +673,11 @@
   TOOLS.danji_facility = { t: '단지 시설(주차·승강기·CCTV·전기차 충전·주민 시설)', d: '주차(세대당 대수)·승강기·CCTV·전기차 충전기·커뮤니티·어린이집 등 단지 시설 질문, 실거주 단지 비교에. danji(danji_find 결과). K-apt 에 관리사무소가 등록한 값 그대로 — 결과에 없는 시설은 "자료에 없음"이라고 말하세요.',
     args: { danji: { type: 'danji', req: 1 } },
     async run(a, E) { const X = ADT(); return X ? X.danjiFacility(a, E) : { ok: false, why: 'nodata' }; } };
+  /* 지역 집값 흐름 — 대표 12/16 09:09 '강남권 아파트 가격이 많이 떨어지고 있어?'에 '알 수 없어요'(흐름 도구가 없었음) */
+  const TRD = () => root.JDJ_TREND || (typeof require === 'function' ? (() => { try { return require('./asst-trend.js'); } catch (e) { return null; } })() : null);
+  TOOLS.price_trend = { t: '지역 아파트 값 흐름(오르나·내리나)', d: '집값이 오르나·내리나·떨어지나·하락·상승·조정·흐름·요즘 어때 질문에 먼저. region: 구·시·도 이름이나 강남권·강남3구·마용성·노도강·금관구, 여러 구는 쉼표로. 최근 30일 같은 단지·같은 평형 거래가 직전 3개월보다 얼마나 달라졌나(브리핑과 같은 값)·3.3㎡당 중간값 1년 전 대비·3년 최고 대비·거래량 변화·동별.',
+    args: { region: { type: 'str', req: 1 } },
+    async run(a, E) { const X = TRD(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };
   /* future_plans 덧붙임: 철도 단계별 과거 가격 변화(rail.json) · 단지 주변 개발사업(devproj.json) — 계획 자료에 없는 개발사업 이름(예 GBC·잠실 MICE)도 찾음 */
   { const FP = TOOLS.future_plans, run0 = FP.run;
     FP.d += ' projects(주변 개발사업)·history(과거 평균)는 과거 사례로만, historyNote 면 숫자 없이.';

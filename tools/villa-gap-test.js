@@ -83,7 +83,7 @@ const mk = () => ({ ix, loadNR: async (f, c) => (f === 'villa' && c === '11215')
 
   /* 서버·화면 연결 */
   const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-  check('서버: 허용 도구·지시문 규칙 40·v145', /'nonres_rank', 'villa_gap', 'afford'(, 'budget_search')?\]/.test(gs) && /'40\. 빌라 갭투자/.test(gs) && /villa_gap/.test(gs) && gs.indexOf("const SERVER_VERSION = 'v149'") > 0);
+  check('서버: 허용 도구·지시문 규칙 40·v145', /'nonres_rank', 'villa_gap', 'afford'(, 'budget_search')?\]/.test(gs) && /'40\. 빌라 갭투자/.test(gs) && /villa_gap/.test(gs) && gs.indexOf("const SERVER_VERSION = 'v150'") > 0);
   const html = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8');
   check('화면: villa-gap.js 를 assistant-tools.js 보다 먼저 불러옴', html.indexOf('villa-gap.js') > 0 && html.indexOf('villa-gap.js') < html.indexOf('assistant-tools.js'));
 
