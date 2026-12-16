@@ -77,7 +77,7 @@
 <script src="../assets/volume-core.js?v=5"></script>
 <script src="../assets/asst-volume.js?v=3"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
-<script src="../assets/asst-rule-tools.js?v=10"></script>
+<script src="../assets/asst-rule-tools.js?v=11"></script>
 <script src="../assets/asst-rank.js?v=7"></script>
 <script src="../assets/asst-transit.js?v=1"></script>
 <script src="../assets/asst-budget-search.js?v=3"></script>
@@ -85,11 +85,11 @@
 <script src="../assets/villa-gap.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/trackrec-core.js?v=2"></script>
-<script src="../assets/asst-data-tools.js?v=2"></script>
+<script src="../assets/asst-data-tools.js?v=3"></script>
 <script src="../assets/asst-trend.js?v=2"></script>
-<script src="../assets/assistant-tools.js?v=31"></script>
+<script src="../assets/assistant-tools.js?v=32"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=40"></script>
+<script src="../assets/assistant-hybrid.js?v=41"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -765,6 +765,9 @@ html body.gchat-on .jtab{display:flex!important}
       mockFallback: true, post: llmPost, code: HYLIVE ? st.get(LLM_KEY) || '' : HYBETA ? betaTok() : '', dev: llmDev });
     /* 규칙 상담 모듈 도구(assets/asst-rule-tools.js — 대표 12/10 10:41 ①): 실제 AI 가 시세·청약 공고·계산기·뉴스 등을 규칙 경로와 같은 자료·계산으로 부름(guide.js toolEnv, 처음 쓸 때 한 번 만듦) */
     HYE.rules = function () { return G && G.toolEnv ? G.toolEnv() : null; };
+    /* 청약 가점·재개발 단계 계산(chungyak·redev_stage)은 길잡이 시나리오가 있어야 함 — 내 비서 화면엔 SC 가 비어 늘 'nosolver'(12/16 질문 종류 점검: 청약 가점·압구정·한남3구역 단계 실패) */
+    HYE.scP = function () { return HYE._scP || (HYE._scP = fetch('../assets/guide/scenarios.json?v=16', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && Array.isArray(j.sc)) HYE.SC = j.sc; return HYE.SC; }).catch(function () { HYE._scP = null; return HYE.SC; })); };
+    HYE.scP();
     HY = HYB.create({ gw: HYGW, E: HYE });
     /* 운영자 표시: 설정 안 'AI 시험 연결' 칸 — 실제 AI 연결됨 / 시험 응답 */
     var llmShow = function (live, why) {

@@ -355,7 +355,19 @@
         const AN = M(P, 'ANOTICE', 'JDJ_ANOTICE', './asst-notice.js'); if (!AN || !P.notices) return { ok: false, why: 'nodata' };
         if (!AN.isWhen(q) && !AN.isWhen(q + ' 청약 언제')) return nomatch();
         const J = await Promise.resolve(P.notices()).catch(() => null); if (!J) return { ok: false, why: 'nodata' };
-        const r = AN.answer(AN.isWhen(q) ? q : q + ' 청약 언제', J, P.today); if (!r) return { ok: false, why: 'nodata', value: { said: q, note: '청약홈 공고 목록에서 이 단지를 찾지 못했어요(접수 끝나 목록에서 빠진 공고일 수 있어요)' } };
+        const r = AN.answer(AN.isWhen(q) ? q : q + ' 청약 언제', J, P.today);
+        /* 단지 이름 없이 '이번 주·이번 달 청약 일정'(12/16 질문 종류 점검 — nodata 로 '확인하지 못했어요'): 접수 중·접수 예정 공고 목록(청약홈 공고 그대로) */
+        if (!r && /(이번\s*주|이번\s*달|다음\s*주|요즘|지금|일정|뭐\s*있|어떤\s*청약|청약\s*(일정|목록))/.test(q)) {
+          const rows = (J && Array.isArray(J.rows) ? J.rows : []).filter(x => x && Array.isArray(x.rc) && x.rc[1]);
+          const td = String(P.today || '').replace(/-/g, '').slice(0, 8) || new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10).replace(/-/g, '');
+          const end = /이번\s*달/.test(q) ? td.slice(0, 6) + '31' : String(+td + (/다음\s*주/.test(q) ? 14 : 7));
+          const md = d => `${+String(d).slice(4, 6)}/${+String(d).slice(6, 8)}`;
+          const L = rows.filter(x => x.rc[1] >= td && (x.sp && x.sp[0] ? x.sp[0] : (x.r1 && x.r1[0]) || x.rc[0]) <= end).sort((a, b) => ((a.sp && a.sp[0]) || a.rc[0]).localeCompare((b.sp && b.sp[0]) || b.rc[0])).slice(0, 12);
+          const lines = L.map(x => `${x.sd ? x.sd.replace(/(특별시|광역시|특별자치시|특별자치도|도)$/, '') + ' ' : ''}${x.g || ''} ${x.n} — ${x.sp && x.sp[0] ? '특별공급 ' + md(x.sp[0]) + ' · ' : ''}${x.r1 && x.r1[0] ? '1순위 ' + md(x.r1[0]) : '접수 ' + md(x.rc[0]) + '~' + md(x.rc[1])}${x.pw ? ' · 발표 ' + md(x.pw) : ''}${x.hh ? ' · ' + x.hh + '세대' : ''}`);
+          return ok({ head: L.length ? `접수 중이거나 곧 접수하는 청약 ${L.length}곳(${md(td)}~${md(end)})` : `${md(td)}~${md(end)} 접수하는 청약 공고는 청약홈 목록에 없어요`, rows: lines.map((l, i) => [L[i].n, l]), ex: '청약홈 공고 기준 — 접수일·발표일은 공고문에서 다시 확인해 주세요', asOf: J.updated || '' },
+            { links: [{ t: '청약 공고 모두 보기', href: 'chungyak/' }] }, [{ t: '청약홈(한국부동산원)', url: 'https://www.applyhome.co.kr/' }]);
+        }
+        if (!r) return { ok: false, why: 'nodata', value: { said: q, note: '청약홈 공고 목록에서 이 단지를 찾지 못했어요(접수 끝나 목록에서 빠진 공고일 수 있어요)' } };
         if (r.ask) return need(r.ask, {});
         return ok(r.card, { links: r.links, next: r.next }, [{ t: '청약홈(한국부동산원)', url: 'https://www.applyhome.co.kr/' }]);
       }

@@ -494,6 +494,23 @@
       }
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
       else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || (k === 'area' && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
+      /* AI 가 덧붙인 행정 이름(12/16 질문 종류 점검 105종: '헬리오시티' → danji_find {name:'헬리오시티 송파구 가락동'}·'래미안대치팰리스 대치동'·'강남역 오피스텔' → dong '역삼동' 이
+         지어낸 값으로 막혀 시세·비교·재건축·오피스텔 질문 9건이 '확인하지 못했어요'로 끝나던 것) —
+         ① 이름·장소(name·place): 사용자가 말하지 않은 구·동·시 낱말만 떼고 남은 이름이 사용자 글에 있으면 뗀 이름으로 부름(위치를 지어 넣지 않음)
+         ② 동(dong)이 선택 인자면 빼고 부름(구 전체로) ③ 지역(region)은 사용자가 말한 동·역 이름이 들어 있는 다른 인자(dong)가 근거면 통과 */
+      if (!ok && sp.type === 'str' && typeof v === 'string') {
+        const f = flatOf(texts.join(' ')), ADM = /(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/;
+        const said = w => { const c = flatOf(w).replace(ADM, ''); return c.length >= 2 && f.indexOf(c) >= 0; };
+        if (k === 'name' || k === 'place') {
+          const SD = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/;
+          const cands = [v.split(/\s+/).filter(w => !ADM.test(w) && !SD.test(w)).join(' ').trim(),            // 구·동·시 낱말을 모두 뗀 이름
+            v.split(/\s+/).filter(w => f.indexOf(flatOf(w)) >= 0).join(' ').trim()];                          // 사용자 글에 있는 낱말만
+          const core = cands.find(c => c && c !== v && grounded('sell_name', c, texts));
+          if (core) { out[k] = core; continue; }
+        }
+        if (k === 'dong' && !sp.req) continue;
+        if (k === 'region' && args.dong && said(String(args.dong))) ok = true;
+      }
       if (ok) out[k] = v; else miss.push(k);
     }
     /* 거래량 종류는 사용자가 이번에 말한 부동산 종류와 같아야 함(대표 12/14 09:57 '세종시 토지거래는 요즘 많이 거래되?' → AI 가 kind house 로 불러 단독·다가구 숫자로 답한 오답).

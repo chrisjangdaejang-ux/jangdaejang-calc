@@ -318,7 +318,8 @@
     } };
 
   /* 청약·재개발 단계: 길잡이 계산(guide-core solve) 그대로 — 카드 숫자를 값으로 */
-  function viaSolve(id, a, E) {
+  async function viaSolve(id, a, E) {
+    if ((!E.SC || !E.SC.length) && E.scP) { try { await E.scP(); } catch (e) {} }   // 내 비서 화면: 시나리오를 처음 부를 때 받음(12/16)
     const sc = (E.SC || []).find(x => x.id === id); if (!sc || !E.G) return { ok: false, why: 'nosolver' };
     const r = E.G.solve(sc, a, E);
     if (!r || r.err) return { ok: false, why: 'fail' };
