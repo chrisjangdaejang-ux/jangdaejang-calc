@@ -60,7 +60,8 @@
       let pick = r.pick, note = '';
       if (!pick) {
         const cs = (r.cands || []).slice().sort((x, y) => (+y.n || 0) - (+x.n || 0)), top = cs[0], nx = cs[1];
-        if (top && +top.n >= 10 && (!nx || +top.n >= (+nx.n || 0) * 2)) {
+        const nm = x => String((x && x.apt) || '').replace(/[\s\-·()]/g, '').toLowerCase(), same = top && cs.every(x => nm(x) === nm(top));   // 이름이 똑같은 단지들일 때만(비슷한 다른 이름 후보는 그대로 되묻기)
+        if (same && +top.n >= 10 && (!nx || +top.n >= (+nx.n || 0) * 2)) {
           pick = top;
           note = `'${a.name}' 이름의 단지가 ${cs.length}곳이라 최근 거래가 가장 많은 ${sg(top.code)} ${top.dong} ${J0(top.apt)} 먼저 봤어요(다른 곳: ${cs.slice(1, 3).map(d => `${sg(d.code) || sdOf(d.code)} ${d.dong}`.trim()).join('·')}) — 다른 단지면 알려 주세요`;
         }

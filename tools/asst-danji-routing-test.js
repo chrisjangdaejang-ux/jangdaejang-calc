@@ -26,6 +26,8 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   check('① 고른 사실 value.note(거래가 가장 많은 곳 · 다른 곳 위치 · 다르면 알려 달라)', r.ok && /거래가 가장 많은/.test(r.value.note) && /강남구 대치동 은마를/.test(r.value.note) && /북구 태전동/.test(r.value.note) && /알려 주세요/.test(r.value.note), r.value && r.value.note);
   r = await T.TOOLS.danji_find.run({ name: '현대' }, env({ findDanji: async () => ({ pick: null, cands: [Object.assign({}, EM, { apt: '현대', n: 50 }), Object.assign({}, DAEGU, { apt: '현대', n: 40 })] }) }));
   check('① 거래 수가 비슷한 후보(50·40건)는 그대로 되묻기(many)', !r.ok && r.why === 'many' && r.value.cands.length === 2, r);
+  r = await T.TOOLS.danji_find.run({ name: '청담편한세상' }, env({ findDanji: async () => ({ pick: null, cands: [Object.assign({}, EM, { apt: '청담대림이-편한세상', n: 80 }), Object.assign({}, EM, { apt: '청담2차e편한세상', n: 5 })] }) }));
+  check('① 이름이 서로 다른 비슷한 후보는 거래 수가 차이 나도 되묻기(many)', !r.ok && r.why === 'many', r);
   r = await T.TOOLS.danji_find.run({ name: '은마' }, env({ findDanji: async () => ({ pick: EM, cands: [], dominant: true }) }));
   check('① 화면 찾기가 이미 압도적 한 곳(dominant)으로 고른 경우도 value.note', r.ok && /거래가 가장 많은/.test(r.value.note || ''), r);
   r = await T.TOOLS.danji_find.run({ name: '잠실엘스' }, env({ findDanji: async () => ({ pick: DJ('잠실엘스'), cands: [] }) }));
