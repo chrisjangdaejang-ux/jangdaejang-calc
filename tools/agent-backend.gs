@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v152 변경 요약 한 줄(대표 12/16 10:35 '한남5구역 매수가 20억·성수2구역 17억' → 'AI 연결이 잠시 원활하지 않아요' 두 번): 요청 크기 한도 90,000 → 160,000자(도구를 여러 번 부른 비교 질문이 한도를 넘어 다시 시도해도 같은 실패) + 화면이 도구 결과 합 60,000자 넘으면 오래된 결과부터 줄임. 비용: 큰 비교 질문만 입력이 조금 늘어남. 되돌리기: v151.
  * v151 변경 요약 한 줄(대표 12/16 09:33 '-1.7%라면 구체적인 가격으로'): price_trend 에 실제 가격 예시(거래 많은 단지·평형 직전 3개월 → 최근 달 거래가)와 쉽게 말해 OO억 집이면 약 OO만 원 한 줄, 규칙 48 에 예시 함께 쓰기. 비용 변화 없음. 되돌리기: v150.
  * v150 변경 요약 한 줄(대표 12/16 09:09 '강남권 아파트 가격이 많이 떨어지고 있어?' → '알 수 없어요'): 새 도구 price_trend(지역 집값 흐름 — 브리핑과 같은 같은 단지·평형 30일 비교 + 3.3㎡당 중간값 1년·최고 대비 + 거래량, 강남권·마용성 같은 권역) + 규칙 48. 비용 변화 없음. 되돌리기: v149.
  * v149 변경 요약 한 줄(12/15 회귀 재생 F-sale-05): 규칙 45 — 예산 단지 찾기 답에 물은 지역·금액 조건을 그대로 한 번 밝힘(동 이름만 말하던 것). 화면: 추천 순에서도 거래 적은 곳은 뒤. 비용 변화 없음. 되돌리기: v148.
@@ -14735,7 +14736,7 @@ const LLM_PRICE = { luna: { in: 0.10, cin: 0.01, out: 0.50 }, sol: { in: 2.00, c
 const LLM_FX0 = 1450, LLM_BUDGET0 = 500000, LLM_DAY0 = 500000,   // v104 대표 2026-12-10 22:16 승인: 대표·시험 예산 월 15만 원(지인 베타 비상 상한 5만 원은 따로 그대로)
  LLM_DEV_DAY0 = 80, LLM_SOL_SHARE = 0.7, LLM_ROUNDS = 4;
 const LLM_MAX_OUT = { luna: 900, sol: 1400 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
-const LLM_MAX_BODY = 90000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
+const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
   'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
@@ -15117,7 +15118,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v151';
+const SERVER_VERSION = 'v152';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

@@ -44,3 +44,17 @@ const g = (n, a, q) => H.groundArgs(n, a, [q], [], {});
   check('④ region 전국 → 전국(LH 공고 전체)', AD.regionOf({ region: '전국' }, {}, IX) && AD.regionOf({ region: '전국' }, {}, IX).name === '전국');
   console.log(`asst-coverage-fix: ${pass} 통과 · ${fail} 실패`); if (fail) process.exitCode = 1;
 })();
+/* ⑤ 12/16 10:35 대표 휴대폰: 도구를 여러 번 부른 비교 질문이 요청 크기 한도를 넘어 'AI 연결이 잠시 원활하지 않아요'(다시 시도해도 같음) */
+{
+  const LG = require(path.join(__dirname, '../assets/llm-gateway.js'));
+  const big = Array.from({ length: 18 }, (_, i) => ({ type: 'function_call_output', call_id: 'c' + i, output: '{"ok":true,"value":{"head":"결과 ' + i + '"' + ',"x":"' + 'ㄱ'.repeat(5990) + '"}}' }));
+  const before = big.reduce((a, x) => a + x.output.length, 0);
+  LG.fitItems(big);
+  const after = big.reduce((a, x) => a + x.output.length, 0);
+  const ok1 = before > 100000 && after <= 62000 && big.every(x => /^\{"ok":true,"value":\{"head":"결과 \d+"/.test(x.output));
+  const gs = require('fs').readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+  const ok2 = /const LLM_MAX_BODY = 160000,/.test(gs);
+  console.log((ok1 ? '  통과: ' : '  실패: ') + `⑤ 도구 결과 합 ${before}자 → ${after}자(앞부분 ok·head 남김)`);
+  console.log((ok2 ? '  통과: ' : '  실패: ') + '⑤ 서버 요청 한도 160,000자');
+  if (!(ok1 && ok2)) process.exitCode = 1;
+}
