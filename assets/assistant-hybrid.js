@@ -957,7 +957,7 @@
       msg.hy.tbl = { cap: '단지 비교 — 국토교통부 실거래(같은 평형 최근 3개월 중간값) 기준', head: ['항목'].concat(v.head.map(String)), rows }; }
     /* 재건축·재개발 투자 어림(redev_value — 대표 12/16 16:02): 항목 × 단지 표를 다른 표보다 먼저(현재 시세·분담금 어림·총투자금·비교 신축·완공 뒤 가치·예상 차익·완공 예상) */
     const rvr = (r.results || []).filter(x => x && x.tool === 'redev_value' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
-    if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: '재건축 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; msg.hy.assume = (rvr.r.assume || []).slice(0, 6); }
+    if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; msg.hy.assume = (rvr.r.assume || []).slice(0, 6); }
     return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 

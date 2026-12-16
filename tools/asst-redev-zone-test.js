@@ -10,7 +10,9 @@ const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
 const hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8');
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { if (ok) pass++; else { fail++; console.log('✗', n, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
-const E = { loadAux: async p => (p === 'redev/zones' ? D : null), today: '20261216' };
+const XF = p => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/redev-value', p), 'utf8')); } catch (e) { return null; } };
+const XI = XF('zone-index.json');   // 전국·소규모 구역 목록(jangdaejang-data data/redev/zone/index.json 2026-12-17 일부) + 구역 파일 두 개
+const E = { loadAux: async p => (p === 'redev/zones' ? D : p === 'redev/zone/index' ? XI : /^redev\/zone\//.test(p) ? XF('zone/' + p.slice(11) + '.json') : null), today: '20261216' };
 (async () => {
   const run = (zone) => TL.run({ id: 't', tool: 'redev_zone', args: { zone } }, E);
   const g = await run('한남뉴타운, 성수전략정비구역');
@@ -42,6 +44,25 @@ const E = { loadAux: async p => (p === 'redev/zones' ? D : null), today: '202612
     check('비교 질문에만 답 모양', has('한남뉴타운과 성수전략정비구역중 어디가 더 투자 가치가 높을까?') && has('잠실엘스랑 헬리오시티 중에 어디가 더 나아요?') && has('마포랑 성동 중에 실거주로 어디가 좋아요?') && !has('은마 시세 얼마야') && !has('강남 집값 떨어져?')); }
   /* 여러 지역 쉼표(price_trend region '용산구, 성동구') — 앞 redev_zone 결과의 구 이름이면 통과 */
   check('화면: 쉼표 여러 지역 근거 확인', /split\(\/\\s\*\[,·\/\]\\s\*\/\)/.test(hy) && /pj\.indexOf\(w\.trim\(\)\) >= 0/.test(hy));
+  /* 12/17 전국 조합 시험 실패 '광주 남구 재개발 단계' → 서울 자료만 있다고 답함: 전국 목록(redev/zone/index.json)에서 찾기 */
+  const gn = await run('광주 남구 재개발');
+  const gnN = XI.z.filter(z => z.sido === '광주광역시' && z.gn === '남구' && ['rd', 'ct', 're', 'sd', 'pr'].indexOf(z.t) >= 0).length;
+  check('지역 + 유형만(광주 남구 재개발) → 그 지역 구역 목록·서울 구역 안 섞임', gn.ok && gn.value.list && gn.value.list.total === gnN && gnN >= 2 && gn.value.zones.every(z => z.gu === '광주 남구') && /^광주광역시 남구 재개발 구역 \d+곳/.test(gn.value.head), gn.value);
+  check('지역 목록: 출처(국토부 전국 통합 15160169)·구역 페이지 링크·확인 안내', gn.src.some(s => /15160169/.test(s.url)) && gn.links.some(l => /^villa\/z\//.test(l.href)) && /토지이음/.test(gn.value.note), gn.src);
+  const gr = await run('광주 남구 재건축');
+  check('광주 남구 재건축 → 재건축만(방림삼일·월산신우)', gr.ok && gr.value.zones.length >= 2 && gr.value.zones.every(z => /재건축/.test(z.type)) && gr.value.zones.some(z => z.name === '방림삼일'), gr.value.zones.map(z => z.name));
+  const bl = await run('광주 방림삼일');
+  check('지방 구역 이름: 단계(조합설립인가 5단계)·계획 세대·고시 기준 단계·출처', bl.ok && bl.value.zones.length === 1 && /^조합설립인가\(5단계/.test(bl.value.zones[0].stage) && /계획 549세대/.test(bl.value.zones[0].households) && /사업시행계획인가/.test(bl.value.zones[0].gosi) && bl.src.some(s => /15160169/.test(s.url)) && bl.src.some(s => /15083101/.test(s.url)), bl.value);
+  const bs = await run('부산 대연9');
+  check('부산 구역(부산 정비사업 API 3069406)', bs.ok && /추진위원회 구성/.test(bs.value.zones[0].stage) && bs.src.some(s => /3069406/.test(s.url)), bs.value);
+  const mx = await run('한남3구역, 광주 방림삼일');
+  check('서울 + 지방 섞어서: 두 곳 모두', mx.ok && mx.value.zones.length === 2 && mx.value.zones[1].name === '방림삼일' && mx.src.some(s => /OA-22856/.test(s.url)) && mx.src.some(s => /15160169/.test(s.url)), mx.value && mx.value.zones.map(z => z.name));
+  const sm = await run('서대문구 가로주택정비');
+  check('서울 소규모(서울플랜+ 소규모정비 OA-23113 목록) — 구 + 유형', sm.ok && sm.value.zones.length >= 1 && sm.value.zones.every(z => z.type === '가로주택정비'), sm.value);
+  const tst = await run('부산 교리테스트 재개발');
+  check('원자료 시험 줄(교리테스트)은 답에 안 나옴', !tst.ok && tst.why === 'notfound', tst.value);
+  check('전국 목록 허용 파일(redev/zone/index·구역 id)만 — 경로 바꾸기 막음', AD.AUX_RE.test('redev/zone/index') && AD.AUX_RE.test('redev/zone/광주방림삼일') && AD.AUX_RE.test('redev/zone/m11410현저동15번지일대가로주택정비사업') && !AD.AUX_RE.test('redev/zone/../x') && !AD.AUX_RE.test('redev/zone/a/b'));
+  check('지역 이름 읽기: 경기 광주시 ≠ 광주광역시', AD.placeOf('광주시 재개발', XI.z).sido === '경기도' && AD.placeOf('광주 남구 재개발', XI.z).sido === '광주광역시' && AD.placeOf('광주 남구 재개발', XI.z).gu === '남구');
   console.log(`redev_zone: ${pass} 통과 / ${fail} 실패`);
   process.exit(fail ? 1 : 0);
 })();
