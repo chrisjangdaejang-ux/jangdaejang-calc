@@ -13,12 +13,13 @@ const HYB = require(path.join(__dirname, '../assets/assistant-hybrid.js'));
 const M = require(path.join(__dirname, '../assets/mine-core.js'));
 const T = require(path.join(__dirname, '../tax/tax-engine.js'));
 const FX = p => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/redev-value', p), 'utf8'));
-const Z = FX('zones.json'), P = FX('price.json');
+const Z = FX('zones.json'), P = FX('price.json'), XI = FX('zone-index.json');
+const XZ = id => { try { return FX('zone/' + id + '.json'); } catch (e) { return null; } };
 const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8');
 let pass = 0, fail = 0;
 const check = (n, ok, x) => { if (ok) pass++; else { fail++; console.log('✗', n, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); } };
 const mkE = o => Object.assign({ M, T, today: '2026-12-16', months: P.months, dataAt: P.updated,
-  loadAux: async p => (p === 'redev/zones' ? Z : null), loadUnits: async c => P.units[c] || [],
+  loadAux: async p => (p === 'redev/zones' ? Z : p === 'redev/zone/index' ? XI : /^redev\/zone\//.test(p) ? XZ(p.slice(11)) : null), loadUnits: async c => P.units[c] || [],
   future: { xyOf: async d => P.xy[`${d.code}|${d.dong}|${d.jibun || ''}`] || null } }, o || {});
 const run = (args, E) => TL.run({ id: 't', tool: 'redev_value', args }, E || mkE());
 const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every((v, i, a) => i === 0 || a[i - 1] <= v);
@@ -30,7 +31,7 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   check('등록: 서버 허용 목록 = 화면 목록(redev_value 포함)', m && eval(m[1]).indexOf('redev_value') >= 0 && JSON.stringify(eval(m[1]).sort()) === JSON.stringify(TL.NAMES.slice().sort()));
   check('서버 규칙 52: redev_value·어림 범위·가정·확정 수익처럼 말하지 않기', /'52\. 재건축·재개발 단지 비교·투자 가치·총투자금·분담금 질문은 redev_value 를 부르고[^\n]*어림 범위[^\n]*가정[^\n]*확정 수익처럼 말하지 않는다/.test(gs));
   check('서버 버전 형식 그대로(이 변경에서 올리지 않음 — PR 본문 "서버 규칙 변경 있음")', /const SERVER_VERSION = 'v1\d\d';/.test(gs));
-  check('화면: 표(redev_value 우선·cap)·진행 표시·링크', /x\.tool === 'redev_value'/.test(hy) && /cap: '재건축 투자 어림 — 추정, 가정은 아래'/.test(hy) && /redev_value: '재건축 투자 어림 계산 중'/.test(hy) && /redev_value: \['재개발 분담금 계산기', 'villa\/calc\/'\]/.test(hy));
+  check('화면: 표(redev_value 우선·cap)·진행 표시·링크', /x\.tool === 'redev_value'/.test(hy) && /cap: v\.cap \|\| '재건축·재개발 투자 어림 — 추정, 가정은 아래'/.test(hy) && /redev_value: '재건축 투자 어림 계산 중'/.test(hy) && /redev_value: \['재개발 분담금 계산기', 'villa\/calc\/'\]/.test(hy));
 
   /* ② 두 단지 비교(실거래로 시세) */
   const r = await run({ zones: '은마, 잠실주공5단지', known: 'n' });   // 구조 어림 시험(조합 공개값은 아래 따로)
@@ -51,7 +52,7 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   check('머리말: 같은 급 신축이 없는 잠실주공5단지(2km 밖·더 싼 단지와 견줌)는 차익 보류 — 엉뚱한 −23억 같은 값 안 냄(12/16)', /같은 급 비교 신축이 없는 곳\(잠실주공5단지\)/.test(r.value.head) && /총투자금/.test(r.value.head) && !/−2\d\.\d억/.test(JSON.stringify(r.value.rows)), r.value.head);
   check('표: 보류 칸 표시', r.value.rows.some(rw => /완공 뒤 예상 가치/.test(rw[0]) && rw.indexOf('보류(같은 급 신축 없음)') > 0) && r.value.rows.some(rw => rw[0] === '예상 차익(추정)' && rw.indexOf('보류') > 0));
   const rowN = r.value.rows.map(x => x[0]);
-  check('표: 항목 × 단지(현재 시세·분담금 어림·총투자금·비교 신축·완공 뒤 예상 가치·예상 차익·완공 예상)', ['현재 시세', '분담금 어림(추정)', '총투자금', '비교 신축(84㎡대)', '예상 차익(추정)', '완공 예상'].every(n => rowN.indexOf(n) >= 0) && rowN.some(n => /^완공 뒤 예상 가치/.test(n)) && r.value.rows.every(x => x.length === 3), rowN);
+  check('표: 항목 × 단지(현재 시세·분담금 어림·총투자금·비교 신축·완공 뒤 예상 가치·예상 차익·완공 예상)', ['현재 시세', '분담금 어림(추정·참고용)', '총투자금', '비교 신축(84㎡대)', '예상 차익(추정)', '완공 예상'].every(n => rowN.indexOf(n) >= 0) && rowN.some(n => /^완공 뒤 예상 가치/.test(n)) && r.value.rows.every(x => x.length === 3), rowN);
   check('가정 표시: 공사비·연면적·기타 사업비·일반분양가·추정·지금 가격 기준·출처(공사비 보도)', r.assume.some(a => /추정/.test(a) && /공사비 3\.3㎡당 950\/1,000\/1,150만 원/.test(a) && /기타 사업비 25\/30\/35%/.test(a) && /일반분양가/.test(a)) && r.assume.some(a => /지금 비교 신축 가격 수준/.test(a)) && r.src.some(s => /newsis/.test(s.url)) && /추정/.test(r.value.cap) && /가정/.test(r.value.tnote), r.assume);
   check('근거: 분담금 구조식(계획·일반분양·기존 가구)·비교 신축 가격·기준일', r.basis.some(b => /분담금 구조/.test(b) && /계획 5,850세대/.test(b) && /기존 4,424가구/.test(b)) && r.basis.some(b => /대치르엘 84㎡대/.test(b)) && /실거래 2026년 11월까지/.test(r.asOf), r.basis);
   check('멀리 있는 비교 신축만 있으면 그 사실을 가정에 밝힘', r.assume.some(a => /^잠실주공5단지: 가까운\(1\.5km 안\) 신축이 없어/.test(a)), r.assume);
@@ -116,10 +117,31 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
     const H = HYB.create({ gw, E: E2 });
     const o = await H.handle('은마랑 잠실주공5단지 중 어디가 투자 가치가 더 높아? 분담금 포함 총투자금으로', null, { live: true, first: 1, turns: [], users: [] });
     const mg = o && o.msgs && o.msgs[0], tb = mg && mg.hy && mg.hy.tbl;
-    check('화면 표: cap·머리(항목·은마·잠실주공5단지)·줄·가정 한 줄', tb && tb.cap === '재건축 투자 어림 — 추정, 가정은 아래' && tb.head.join() === '항목,은마,잠실주공5단지' && tb.rows.length >= 7 && /가정\(추정\)/.test(tb.note) && mg.hy.assume.length >= 3, mg && mg.hy);
+    check('화면 표: cap·머리(항목·은마·잠실주공5단지)·줄·가정 한 줄', tb && tb.cap === '재건축·재개발 투자 어림 — 추정, 가정은 아래' && tb.head.join() === '항목,은마,잠실주공5단지' && tb.rows.length >= 7 && /가정\(추정\)/.test(tb.note) && mg.hy.assume.length >= 3, mg && mg.hy);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'); const h = HYB.html ? HYB.html(mg.hy, { row: 1, esc }) : '';
-    check('화면 글: 표 caption·가정 줄 그려짐', typeof h === 'string' && h.indexOf('<caption>재건축 투자 어림') >= 0 && h.indexOf('<b>가정</b>') >= 0, String(h).slice(0, 300)); }
+    check('화면 글: 표 caption·가정 줄 그려짐', typeof h === 'string' && h.indexOf('<caption>재건축·재개발 투자 어림') >= 0 && h.indexOf('<b>가정</b>') >= 0, String(h).slice(0, 300)); }
 
+  /* ⑧ 대표 12/17 03:19 ② — 공개값 없는 모든 구역에도 넓은 범위 어림 + '집예보 어림(추정·참고용)' 크게 · 소규모·리모델링은 어림 미제공 · 지방 구역도 찾기 */
+  const BN = '집예보 어림(추정·참고용) — 감정평가·관리처분 뒤 크게 달라질 수 있어요';
+  check('구조 어림(공개값 안 씀): 첫 문단·표 머리말·note 에 경고', r.value.head.indexOf('⚠ ' + BN) === 0 && r.value.cap.indexOf(BN) >= 0 && r.value.note.indexOf('⚠ ' + BN) === 0 && r.value.estAny === 1, [r.value.head.slice(0, 60), r.value.cap]);
+  const kn2 = await run({ zones: '은마, 잠실주공5단지' });
+  check('공개값만 쓴 답에는 경고 없음(조합 추정 표시 그대로)', kn2.ok && kn2.value.estAny === 0 && kn2.value.head.indexOf('⚠') < 0 && /추정, 가정은 아래/.test(kn2.value.cap), kn2.value.head);
+  const Zw = JSON.parse(JSON.stringify(Z)); Zw.z.forEach(z => { if (/은마/.test(z.n)) { delete z.old; delete z.new; } });
+  const wd = await run({ zones: '은마', known: 'n' }, mkE({ loadAux: async p => (p === 'redev/zones' ? Zw : null) })), wi = wd.ok && wd.value.items[0];
+  check('가구 수 자료 없음 → 계산 안 함이 아니라 넓은 범위(낮음≤중간≤높음, 최고가 최저의 1.5배 넘게)', wi && wi.contrib.wide && wi.contrib.hi > 0 && ord(wi.contrib) && wi.contrib.hi >= (wi.contrib.lo || 1) * 1.5 && ord(wi.total), wi && wi.contrib);
+  check('넓은 범위: 표 칸 표시·근거 식·가정(서울 구역 하위 20%~상위 20% 비율)·경고', /집예보 어림 — 가구 수 자료가 없어 넓은 범위/.test(wd.value.rows[1][1]) && wd.basis.some(b => /넓은 범위/.test(b) && /최저~최고/.test(b)) && wd.assume.some(a => /하위 20%~상위 20%/.test(a) && /1\.31~1\.86배/.test(a)) && wd.value.head.indexOf('⚠ ' + BN) === 0, [wd.value.rows[1], wd.assume]);
+  check('넓은 범위 가정 비율 = 서울 616곳 실제 분포(재건축 1.31·1.54·1.86, 재개발 1.04·1.43·2.48)', JSON.stringify(X.RV.ratio) === JSON.stringify({ rb: [1.86, 1.54, 1.31], rd: [2.48, 1.43, 1.04] }));
+  const gj = await run({ zones: '광주 남구 방림삼일' }), gji = gj.value && gj.value.items && gj.value.items[0];
+  check('지방 구역(광주 방림삼일 — 국토부 전국 통합): "자료에 없어"가 아니라 구역을 찾고 시세가 없으면 매수가를 물음', !gj.ok && gji && gji.name === '방림삼일' && /매수가를 알려 주시면/.test(gji.note) && !/자료\)?에 없어/.test(gji.note), gj.value);
+  const gj2 = await run({ zones: '광주 방림삼일', price: 50000 }), gji2 = gj2.value && gj2.value.items && gj2.value.items[0];
+  check('지방 구역 + 매수가: 같은 지역 비교 신축 실거래가 없으면 지어내지 않고 이유를 말함', !gj2.ok && gji2 && /비교 신축/.test(gji2.note), gj2.value);
+  const ty = await run({ zones: '부산 대연동 가로주택정비' }), tyi = ty.value && ty.value.items && ty.value.items[0];
+  check('가로주택정비(소규모): 어림 미제공 — 조합 공지 확인', !ty.ok && tyi && tyi.why === 'type' && /어림 미제공/.test(tyi.note) && /조합 공지/.test(tyi.note) && ty.value.noEst === 1, ty.value);
+  const tr = await run({ zones: '목동 우성 리모델링' }), tri = tr.value && tr.value.items && tr.value.items[0];
+  check('리모델링(구역 자료 밖이어도): 어림 미제공 — 조합 공지 확인', !tr.ok && tri && tri.why === 'type' && /어림 미제공/.test(tri.note), tr.value);
+  const mx = await run({ zones: '은마, 부산 대연맨션 소규모재건축', known: 'n' });
+  check('섞어 물으면: 은마는 어림, 소규모 재건축 칸은 "어림 미제공(조합 공지 확인)"', mx.ok && mx.value.rows[1][2] === '어림 미제공(조합 공지 확인)' && mx.value.items[1].why === 'type', mx.value.rows[1]);
+  check('원자료 시험 줄(교리테스트) 빼기', X.zonesOfExt('부산 교리테스트', XI.z.map(z => Object.assign({}, z, { st: z.lv }))).zones.length === 2 && (await run({ zones: '부산 교리테스트 재개발', price: 50000 })).value.items[0].why === 'nodata' && !/교리테스트/.test(JSON.stringify((await run({ zones: '부산 교리테스트 재개발', price: 50000 })).value.items[0].name || '')));
   console.log(`redev_value: ${pass} 통과 / ${fail} 실패`);
   process.exit(fail ? 1 : 0);
 })();
