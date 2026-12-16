@@ -476,7 +476,11 @@
          (12/12 실제 화면 시험 48946449069: '마포 제일 비싼 빌라'·'강남에서 가장 비싼 빌딩'이 region '마포구'·'강남구'로 ask_user 가 돼 '지역을 인식하지 못했어요'로 끝나던 것) */
       /* 구역 이름(redev_zone zone): AI 가 '한남뉴타운'을 '한남2구역, 한남3구역…'으로, '성수전략정비구역'을 '성수전략2'로 풀어 넣는 것은 지어낸 값이 아님 — 이름마다 앞 두 글자가 사용자 글에 있으면 통과(12/16 10:35) */
       else if (sp.type === 'str' && k === 'zone') { const f = flatOf(texts.join(' ')); ok = String(v).split(/\s*(?:,|·|\/|\bvs\b)\s*/).filter(Boolean).every(w => { const c = flatOf(w).replace(/^[가-힣]{1,3}구(?=[가-힣]{2})/, '').slice(0, 2); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
-      else if (sp.type === 'str' && (k === 'region' || k === 'dong')) { const f = flatOf(texts.join(' ')); ok = grounded('sell_name', v, texts) || String(v).split(/\s+/).some(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
+      else if (sp.type === 'str' && (k === 'region' || k === 'dong')) { const f = flatOf(texts.join(' ')), pj = prior.filter(p => p.r && p.r.ok).map(p => JSON.stringify(p.r.value || {})).join(' ');
+        /* 여러 지역을 쉼표로('용산구, 성동구'·'마포구,성동구'): 지역마다 따로 — 사용자 글의 뿌리('마포')나 앞 도구 결과(redev_zone 의 gu '용산구')에 있으면 통과(12/16 일반 AI 비교 시험: 한남 vs 성수 price_trend ask_user 2번) */
+        const parts = String(v).split(/\s*[,·/]\s*/).filter(Boolean);
+        if (parts.length > 1 && parts.every(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return (c.length >= 2 && f.indexOf(c) >= 0) || pj.indexOf(w.trim()) >= 0; })) { out[k] = v; continue; }
+        ok = grounded('sell_name', v, texts) || String(v).split(/\s+/).some(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
       else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
       else if (sp.type === 'q') {   // 규칙 상담 도구의 짧은 질문(대표 12/10 10:41): 그 안의 금액은 사용자 글·앞 도구 결과 금액에 있는 것만, 그 밖 숫자는 사용자 글·앞 결과·'한 명' 같은 말에 있는 것만(언어모델이 조건을 지어 넣지 않게)
         /* 계산기(calc_card)는 앞 비서 답 숫자(취득세 612만·중개보수 149만·세율 4.6%)로 하는 식도 지어낸 값이 아님 — 사용자에게 이미 보여 준 숫자(12/16 03:08 시험: '18000+612+149−15000+2000'·'1억 2천만 원 × 4.6%'가 ask_user 38번 → 계산 없이 숫자 틀림) */
