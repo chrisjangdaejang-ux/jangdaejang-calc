@@ -60,6 +60,13 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   check('근거 확인: 전국 통과', g2.miss.length === 0, g2);
   const g3 = HYB.groundArgs('future_plans', { place: '강남역' }, ['GTX-A 개통되면 동탄 집값 어떻게 됐어요'], [], { today: '2026-12-16' });
   check('근거 확인: 말하지 않은 장소(강남역)는 여전히 막음', g3.miss.indexOf('place') >= 0, g3);
+  /* 줄임말·오타·평대·후보 단지(12/16 저녁 일반 AI 비교 남은 15건) */
+  const GX2 = Object.assign({ today: '2026-12-16' }, { G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } }), GA = (n, a, t, p) => HYB.groundArgs(n, a, [t], p || [], GX2);
+  check('30평대 → 전용 84㎡ 통과', GA('budget_search', { deal: 'jeonse', max: 80000, region: '송파구', area: 84, kind: 'apt' }, '송파구 30평대 전세 8억 이하로').miss.length === 0);
+  check('잠실 → 송파구 통과', GA('price_trend', { region: '송파구' }, 'ㅇㅇ 잠실 집값 요새 어케됨').miss.length === 0);
+  check('한 글자 오타(잠싱엘스 → 잠실엘스) 통과 · 다른 이름(래미안)은 막음', GA('danji_find', { name: '잠실엘스' }, '잠싱엘스 시세').miss.length === 0 && GA('danji_find', { name: '래미안' }, '잠싱엘스 시세').miss.length === 1);
+  check('지역 말 안 함 + assume 의 서울 가정은 통과 · assume 없으면 막음', GA('budget_search', { deal: 'jeonse', max: 35000, region: '서울', assume: '서울 기준' }, '삼억 오천으로 전세 구할 수 있어?').miss.length === 0 && GA('budget_search', { deal: 'jeonse', max: 35000, region: '서울' }, '삼억 오천으로 전세 구할 수 있어?').miss.length === 1);
+  check('같은 이름 후보(many) 중 하나는 통과', GA('recent_trades', { danji: { code: '11680', dong: '대치동', apt: '은마' } }, '은마 전세가율 얼마예요', [{ tool: 'danji_find', r: { ok: false, why: 'many', value: { cands: [{ code: '11680', dong: '대치동', apt: '은마' }] } } }]).miss.length === 0);
   const hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8'), gw = fs.readFileSync(path.join(__dirname, '../assets/llm-gateway.js'), 'utf8');
   check('결과에 가정 표시(assumed) · AI 에 넘기는 결과(slimOf)에도 포함', /assumed: '가정: ' \+ assumed/.test(hy) && /assumed: out\.assumed \|\| undefined/.test(gw));
   check('서버: 규칙 50(가정하고 먼저 답하기)·규칙 1 가정 허용·규칙 25 가정 값', /'50\. 가정하고 먼저 답하기[^\n]*assume[^\n]*가정:[^\n]*단지·지역·이름은 가정하지 않는다/.test(gs) && /'1\. 숫자·금액[^\n]*규칙 50대로 흔한 경우를 가정\(assume\)/.test(gs) && /'25\.[^\n]*규칙 50의 assume 에 밝힌 가정 값은 넣어도 된다/.test(gs));

@@ -503,7 +503,10 @@
         const asMoney = d => userMoney.has(+d) || priorMoney.has(+d) || (+d >= 10000 && +d % 1 === 0 && (userMoney.has(+d / 10000) || priorMoney.has(+d / 10000)));
         ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d) || asMoney(d));
       }
-      else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt);
+      /* 단지: 앞 danji_find 결과이거나, 같은 이름 후보가 여럿(many)일 때 그 후보 중 하나(12/16 일반 AI 비교 — '은마 전세가율'에서 AI 가 후보 중 대치동 은마를 골랐는데 막혀 되물음) */
+      else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && ((p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt) || (p.r.why === 'many' && p.r.value && Array.isArray(p.r.value.cands) && p.r.value.cands.some(c => c.code === v.code && c.apt === v.apt && (!v.dong || c.dong === v.dong)))));
+      /* 면적: '30평대'(흔히 전용 84㎡)·'20평대'(59㎡)·'40평대'(114㎡) — 12/16 일반 AI 비교 '송파구 30평대 전세 8억'이 area 84 로 막힘 */
+      else if (sp.type === 'int' && (k === 'area' || k === 'new_area') && (() => { const PD = { 1: [39, 49], 2: [59], 3: [84], 4: [114, 135], 5: [135, 165] }, all = texts.join(' '); let hit = false; (all.match(/([1-5])0\s*평\s*대/g) || []).forEach(m => { (PD[+/([1-5])/.exec(m)[1]] || []).forEach(a => { if (Math.abs(+v - a) / a <= 0.1) hit = true; }); }); return hit; })()) ok = true;
       else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+(?:\.\d+)?/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || ((k === 'area' || k === 'new_area') && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
       /* AI 가 덧붙인 행정 이름(12/16 질문 종류 점검 105종: '헬리오시티' → danji_find {name:'헬리오시티 송파구 가락동'}·'래미안대치팰리스 대치동'·'강남역 오피스텔' → dong '역삼동' 이
          지어낸 값으로 막혀 시세·비교·재건축·오피스텔 질문 9건이 '확인하지 못했어요'로 끝나던 것) —
@@ -523,12 +526,19 @@
         if (k === 'region' && args.dong && said(String(args.dong))) ok = true;
         /* 넓은 지역(서울·경기·수도권·전국 등 시·도 이름 하나)은 지어낸 구체 값이 아님 — 통과(12/16 일반 AI 비교: '여의도역까지 30분 전세 5억'에 region '서울', 'LH 공고'에 '전국'이 막혀 지역을 되물음) */
         if (k === 'region' && /^(전국|수도권)$/.test(String(v).trim())) ok = true;
+        /* 사용자가 말한 동·역·생활권('잠실'·'여의도역')이 속한 구(송파구·영등포구)는 지어낸 값이 아님(12/16 'ㅇㅇ 잠실 집값 요새 어케됨'에 price_trend 송파구가 막힘) */
+        if (k === 'region' && !ok && ctx && ctx.G && ctx.G.extract) { const ex = ctx.G.extract(texts.join(' '), ctx.ex || {}), rn = ex && ex.region && ex.region.name; if (rn && String(v).split(/\s*[,·]\s*/).every(w => w.indexOf(rn) >= 0 || rn.indexOf(flatOf(w).replace(/(시|구|군)$/, '')) >= 0 || f.indexOf(flatOf(w).replace(/(특별시|광역시|시|구|군|동)$/, '')) >= 0)) ok = true; }
+        /* 사용자가 지역을 전혀 말하지 않았고 AI 가 assume 에 밝힌 시·도 가정(삼억 오천으로 전세 → '서울 기준')은 통과 */
+        if (k === 'region' && !ok && args && typeof args.assume === 'string' && args.assume.trim() && /^(서울|경기|인천|수도권|전국)$/.test(String(v).trim()) && ctx && ctx.G && ctx.G.extract) { const ex = ctx.G.extract(texts.join(' '), ctx.ex || {}); if (!(ex && ex.region)) ok = true; }
         if (k === 'region' && !ok && ctx && ctx.G && ctx.G.extract && /^(서울|서울시|서울특별시|경기|경기도|인천|인천시|인천광역시|부산|부산시|부산광역시|대구|대구시|광주|광주시|대전|대전시|울산|울산시|세종|세종시|강원|강원도|충북|충남|전북|전남|경북|경남|제주|제주도)$/.test(String(v).trim())) {
           /* 시·도 이름은 사용자 글에서 찾은 지역(여의도역 → 영등포구 → 서울)의 시·도와 같을 때만(강남 이야기에 '부산'은 막음) */
           const ex = ctx.G.extract(texts.join(' '), ctx.ex || {}), sh = ex && ex.region && ex.region.short;
           if (sh && String(v).trim().indexOf(sh) === 0) ok = true;
         }
         /* 장소 이름의 낱말 뿌리('GTX-A 동탄역' → GTX-A·동탄)가 모두 사용자 글에 있으면 통과(같은 시험: 동탄 GTX-A 질문에 future_plans place 가 막힘) */
+        /* 한 글자 오타('잠싱엘스' → 잠실엘스): 사용자 낱말과 글자 하나만 다르면 통과(같은 시험) */
+        if (!ok && k === 'name') { const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1 || a.length < 3) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; };
+          const uw = texts.join(' ').split(/[\s,.?!]+/).map(flatOf).filter(w => w.length >= 3).map(w => w.replace(/(시세|실거래|전세|매매|아파트|은|는|이|가|을|를|의)$/, '')); if (uw.some(w => lev1(w, flatOf(String(v))))) ok = true; }
         if (!ok && (k === 'place' || k === 'name')) { const ws = String(v).split(/\s+/).filter(Boolean); if (ws.length && ws.every(w => { const c = flatOf(w).replace(/(역|선|노선|지구|단지|아파트|신도시)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; })) ok = true; }
       }
       if (ok) out[k] = v; else miss.push(k);
