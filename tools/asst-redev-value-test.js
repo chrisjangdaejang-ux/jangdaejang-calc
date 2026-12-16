@@ -48,7 +48,8 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   check('예상 차익 = 완공 뒤 가치 − 총투자금(중간)', em && em.gain.mid === em.value.mid - em.total.mid, em && em.gain);
   check('완공 예상: 은마 사업시행인가 기준 과거 같은 유형 + 공사 3~4년 → 연도 범위·연 환산', em && em.done && em.done.lo >= 2030 && em.done.hi > em.done.lo && em.annual != null, em && em.done);
   check('완공 예상: 잠실주공5단지(지금 단계 자료 없음) → "이르면 ○년 이후"만·연 환산 생략', js && js.done && js.done.hi == null && js.annual == null && r.value.rows.find(x => x[0] === '완공 예상')[2].indexOf('이르면') === 0, js && js.done);
-  check('머리말: 두 단지 중간 가정 차익 비교 한 줄 + 가정 바뀌면 달라짐', /^어림으로는 (두 곳 모두|은마가|잠실주공5단지가)/.test(r.value.head) && /(가정이 바뀌면 달라져요|오르는 만큼은 넣지 않은 값)/.test(r.value.head) && /은마 [+−]/.test(r.value.head), r.value.head);
+  check('머리말: 같은 급 신축이 없는 잠실주공5단지(2km 밖·더 싼 단지와 견줌)는 차익 보류 — 엉뚱한 −23억 같은 값 안 냄(12/16)', /같은 급 비교 신축이 없는 곳\(잠실주공5단지\)/.test(r.value.head) && /총투자금/.test(r.value.head) && !/−2\d\.\d억/.test(JSON.stringify(r.value.rows)), r.value.head);
+  check('표: 보류 칸 표시', r.value.rows.some(rw => /완공 뒤 예상 가치/.test(rw[0]) && rw.indexOf('보류(같은 급 신축 없음)') > 0) && r.value.rows.some(rw => rw[0] === '예상 차익(추정)' && rw.indexOf('보류') > 0));
   const rowN = r.value.rows.map(x => x[0]);
   check('표: 항목 × 단지(현재 시세·분담금 어림·총투자금·비교 신축·완공 뒤 예상 가치·예상 차익·완공 예상)', ['현재 시세', '분담금 어림(추정)', '총투자금', '비교 신축(84㎡대)', '예상 차익(추정)', '완공 예상'].every(n => rowN.indexOf(n) >= 0) && rowN.some(n => /^완공 뒤 예상 가치/.test(n)) && r.value.rows.every(x => x.length === 3), rowN);
   check('가정 표시: 공사비·연면적·기타 사업비·일반분양가·추정·지금 가격 기준·출처(공사비 보도)', r.assume.some(a => /추정/.test(a) && /공사비 3\.3㎡당 950\/1,000\/1,150만 원/.test(a) && /기타 사업비 25\/30\/35%/.test(a) && /일반분양가/.test(a)) && r.assume.some(a => /지금 비교 신축 가격 수준/.test(a)) && r.src.some(s => /newsis/.test(s.url)) && /추정/.test(r.value.cap) && /가정/.test(r.value.tnote), r.assume);

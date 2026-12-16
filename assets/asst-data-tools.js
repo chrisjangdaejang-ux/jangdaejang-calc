@@ -615,6 +615,11 @@
       const val = p => Math.round(p * newA / PY_ / 100) * 100;
       if (comps.every(c => c.km != null && c.km > 1.5)) it.notes.push(`가까운(1.5km 안) 신축이 없어 ${comps.map(c => c.name).join('·')}(${comps.map(c => c.km + 'km').join('·')})와 견줬어요 — 입지 차이만큼 완공 뒤 가치가 낮게 잡혔을 수 있어요`);
       it.comps = comps; it.value = { lo: val(ppys[0]), mid: val(pMid), hi: val(ppys[ppys.length - 1]) };
+      /* 비교 신축 믿을 만한지(12/16 — 잠실주공5단지를 2km 밖 23~28억 단지와 견줘 '완공 뒤 22~28억·차익 −23억'이라는 엉뚱한 값이 나온 것):
+         가까운(1.5km 안) 신축이 하나도 없거나, 비교 신축의 3.3㎡당 값이 지금 이 낡은 단지보다 싸면(같은 급 생활권이 아님) 완공 뒤 가치·차익을 보류 */
+      const ownPpy = it.area > 0 ? it.price * PY_ / it.area : 0, far = comps.every(c => c.km != null && c.km > 1.5);
+      if (far || (ownPpy > 0 && pMid < ownPpy * 0.95)) { it.noVal = far ? 'far' : 'cheap'; it.value = { lo: null, mid: null, hi: null };
+        it.notes.push(far ? '같은 생활권(1.5km 안) 신축이 없어 완공 뒤 가치·차익은 계산하지 않았어요 — 비교할 단지를 말씀해 주시면 그 단지 기준으로 계산해요' : `가까운 신축(${comps.map(c => c.name).join('·')})의 3.3㎡당 값이 지금 이 단지보다 낮아 같은 급 비교가 아니라고 보고 완공 뒤 가치·차익은 계산하지 않았어요 — 비교할 단지를 말씀해 주시면 그 기준으로 계산해요`); }
       /* 3) 분담금 */
       const cSaid = contribL.find(x => nameHit(x.name, z.n, part)) || (parts.length === 1 && a.contrib != null && +a.contrib > 0 ? { v: +a.contrib } : null);
       const supPy = newA / RV.supply / PY_;
@@ -643,7 +648,7 @@
       const tax = it.tax || 0, C = it.contrib;
       it.total = { lo: C.lo != null ? it.price + C.lo + tax : null, mid: C.mid != null ? it.price + C.mid + tax : null, hi: C.hi != null ? it.price + C.hi + tax : null };
       /* 5) 예상 차익(낮음 = 가치 낮은 쪽 − 총투자금 높은 쪽) */
-      it.gain = { lo: it.total.hi != null ? it.value.lo - it.total.hi : null, mid: it.total.mid != null ? it.value.mid - it.total.mid : null, hi: it.total.lo != null ? it.value.hi - it.total.lo : null };
+      it.gain = it.noVal ? { lo: null, mid: null, hi: null } : { lo: it.total.hi != null ? it.value.lo - it.total.hi : null, mid: it.total.mid != null ? it.value.mid - it.total.mid : null, hi: it.total.lo != null ? it.value.hi - it.total.lo : null };
       it.done = doneOf(z, D, today);
       if (it.done && it.done.ok && it.done.hi && it.gain.mid != null && it.total.mid > 0) {
         const yrs = ((it.done.lo + it.done.hi) / 2) - (+today.slice(0, 4) || 2026) + 0.5;
@@ -661,14 +666,15 @@
       ['취득세 어림'].concat(items.map(x => cell(x, y => y.tax != null ? eok(y.tax) : '생략'))),
       ['총투자금'].concat(items.map(x => cell(x, y => rng(y.total.lo, y.total.hi, y.total.mid)))),
       ['비교 신축(84㎡대)'].concat(items.map(x => cell(x, compS))),
-      [`완공 뒤 예상 가치(전용 ${newA}㎡, 지금 가격 기준)`].concat(items.map(x => cell(x, y => rng(y.value.lo, y.value.hi, y.value.mid)))),
-      ['예상 차익(추정)'].concat(items.map(x => cell(x, y => rng(y.gain.lo, y.gain.hi, y.gain.mid, eokS)))),
+      [`완공 뒤 예상 가치(전용 ${newA}㎡, 지금 가격 기준)`].concat(items.map(x => cell(x, y => y.noVal ? '보류(같은 급 신축 없음)' : rng(y.value.lo, y.value.hi, y.value.mid)))),
+      ['예상 차익(추정)'].concat(items.map(x => cell(x, y => y.noVal ? '보류' : rng(y.gain.lo, y.gain.hi, y.gain.mid, eokS)))),
       ['완공 예상'].concat(items.map(x => cell(x, y => !y.done ? '알 수 없음' : y.done.hi ? `${y.done.lo}~${y.done.hi}년 무렵(참고)` : `이르면 ${y.done.lo}년 이후`))),
       ['연 환산(참고)'].concat(items.map(x => cell(x, y => y.annual != null ? `연 ${y.annual > 0 ? '+' : y.annual < 0 ? '−' : ''}${Math.abs(y.annual)}%(약 ${y.years}년)` : '기간 몰라 생략')))
     ];
     let head;
     const cmp = good.filter(x => x.gain.mid != null);
-    if (good.length === 1) {
+    if (good.length === 1 && good[0].noVal) { const x = good[0]; head = `${cols[items.indexOf(x)]} 어림(추정): 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)} — 같은 급 비교 신축이 없어 완공 뒤 가치·차익은 보류했어요(비교할 단지를 말씀해 주시면 계산해요)`; }
+    else if (good.length === 1) {
       const x = good[0];
       head = `${cols[items.indexOf(x)]} 어림(추정): 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)} → 완공 뒤 지금 가격 기준 ${rng(x.value.lo, x.value.hi, x.value.mid)}, 예상 차익 ${rng(x.gain.lo, x.gain.hi, x.gain.mid, eokS)} — 가정이 바뀌면 달라져요`;
     } else if (cmp.length >= 2) {
@@ -676,7 +682,8 @@
       const dy = A.done && B.done && A.done.hi && B.done.hi ? (A.done.lo + A.done.hi) / 2 - (B.done.lo + B.done.hi) / 2 : null;
       head = `어림으로는 ${nm(A)}가 차익 여지가 더 커 보여요(중간 가정 차익 ${s.map(x => `${nm(x)} ${eokS(x.gain.mid)}`).join(' · ')}${dy != null && Math.abs(dy) >= 1 ? ` · 완공은 ${dy < 0 ? nm(A) : nm(B)}가 ${Math.round(Math.abs(dy))}년쯤 빠를 전망` : ''}) — 공사비·일반분양가 같은 가정이 바뀌면 달라져요`;
       if (s.every(x => x.gain.mid < 0)) head = `어림으로는 두 곳 모두 지금 가격 기준 차익이 마이너스예요 — 그중 ${nm(A)}가 덜 불리해 보여요(중간 가정 ${s.map(x => `${nm(x)} ${eokS(x.gain.mid)}`).join(' · ')}). 앞으로 신축 값이 오르는 만큼은 넣지 않은 값이에요`;
-    } else head = `분담금을 어림할 수 없는 곳이 있어 차익을 나란히 견주지 못했어요 — ${good.map(x => `${cols[items.indexOf(x)]} 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`).join(' · ')}`;
+    } else if (good.some(x => x.noVal)) head = `같은 급 비교 신축이 없는 곳(${good.filter(x => x.noVal).map(x => cols[items.indexOf(x)]).join('·')})이 있어 차익을 나란히 견주지 않았어요 — 총투자금: ${good.map(x => `${cols[items.indexOf(x)]} ${rng(x.total.lo, x.total.hi, x.total.mid)}`).join(' · ')}. 비교할 신축을 말씀해 주시면 그 기준으로 계산해요`;
+    else head = `분담금을 어림할 수 없는 곳이 있어 차익을 나란히 견주지 못했어요 — ${good.map(x => `${cols[items.indexOf(x)]} 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`).join(' · ')}`;
     const basis = [];
     good.forEach(x => {
       const nm = cols[items.indexOf(x)], c = x.contrib;
