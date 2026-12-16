@@ -25,6 +25,19 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   const t3 = await run('은마 전세가율 얼마예요', { name: 'danji_compare', args: { a: { code: '11680', dong: '대치동', apt: '은마' }, b: { code: '11680', dong: '대치동', apt: '래미안대치팰리스' }, assume: '비교 대상 가정' } });
   const r3 = t3 && t3.res && t3.res[0] && t3.res[0].r;
   check('단지는 assume 이 있어도 가정 금지(ask_user)', r3 && r3.ok === false && r3.why === 'ask_user', t3 && t3.res);
+  /* v156: 연봉만으로 대출 한도(현금 없이) · 금리 소수 · need 면 retry 안내 · calc_card q 에 가정 덧붙임 */
+  const a1 = await TL.run({ id: 'x', tool: 'afford', args: { income: 7000 } }, E);
+  check('afford: 연봉만 → 소득 기준 대출 원금 한도(현금 되묻지 않음)·가정에 밝힘', a1.ok && a1.value.noCash && a1.value.dsrPrincipal > 30000 && a1.assume.some(x => /현금\(보유 자금\)을 말씀하지 않아/.test(x)), a1);
+  const a2 = await TL.run({ id: 'x', tool: 'loan_limit', args: { price: 80000, income: 7000, rate: 4.5 } }, E);
+  check('금리 소수(4.5%) 허용', a2.ok && a2.value.rate === 4.5, a2);
+  check('도구 설명: 금리는 number(소수 허용)', D('loan_limit').parameters.properties.rate.type === 'number');
+  const t4 = await run('무주택 5년 부양가족 3명이면 청약 가점 몇 점?', { name: 'chungyak', args: { homeown: 'n', deps: 3, assume: '혼인 미확인' } });
+  const r4 = t4 && t4.res && t4.res[0] && t4.res[0].r;
+  check('need 결과에 retry(가정해 다시 부르기) 안내', r4 && !r4.ok && /규칙 50/.test(r4.retry || ''), r4);
+  let qSeen = ''; const T0 = TL.TOOLS.calc_card.run; TL.TOOLS.calc_card.run = async a => { qSeen = a.q; return { ok: true, value: { head: 'x' } }; };
+  await run('5년 보유한 아파트 3억 차익 나면 양도세는?', { name: 'calc_card', args: { q: '아파트 5년 보유 양도차익 3억 양도세', assume: '1세대 1주택·실거주 2년' } });
+  TL.TOOLS.calc_card.run = T0;
+  check('calc_card q 에 가정 덧붙임', /\(1세대 1주택·실거주 2년\)/.test(qSeen), qSeen);
   const hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8'), gw = fs.readFileSync(path.join(__dirname, '../assets/llm-gateway.js'), 'utf8');
   check('결과에 가정 표시(assumed) · AI 에 넘기는 결과(slimOf)에도 포함', /assumed: '가정: ' \+ assumed/.test(hy) && /assumed: out\.assumed \|\| undefined/.test(gw));
   check('서버: 규칙 50(가정하고 먼저 답하기)·규칙 1 가정 허용·규칙 25 가정 값', /'50\. 가정하고 먼저 답하기[^\n]*assume[^\n]*가정:[^\n]*단지·지역·이름은 가정하지 않는다/.test(gs) && /'1\. 숫자·금액[^\n]*규칙 50대로 흔한 경우를 가정\(assume\)/.test(gs) && /'25\.[^\n]*규칙 50의 assume 에 밝힌 가정 값은 넣어도 된다/.test(gs));

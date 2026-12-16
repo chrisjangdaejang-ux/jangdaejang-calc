@@ -40,7 +40,7 @@ const annuity = (ratePct, years) => { const i = ratePct / 1200, n = years * 12; 
   check('afford(월 상환액 모드): 200만 원·30년·연 4% → 원금 = 독립 연금 공식', M.ok && Math.abs(M.value.fromPay.principal - Math.floor(200 * annuity(4, 30))) <= 1 && M.value.fromPay.principal === 41892, M.value);
   check('afford(월 상환액 모드): DSR 심사 기준(스트레스 +3%p)은 더 적은 원금', Math.abs(M.value.fromPay.principalStress - Math.floor(200 * annuity(7, 30))) <= 1 && M.value.fromPay.principalStress < M.value.fromPay.principal, M.value.fromPay);
   const MN = await TL.run({ tool: 'afford', args: { income: 6000 } }, E);
-  check('afford: 현금도 월 상환액도 없으면 지어내지 않고 cash 를 되물음', MN.ok === false && MN.need && MN.need[0] === 'cash', MN);
+  check('afford: 현금 없이 연봉만이면 되묻지 않고 소득 기준 대출 한도만(현금 0 지어내지 않음 — 살 수 있는 집값 범위는 계산 안 함, 12/16 v156)', MN.ok === true && MN.value.noCash === true && MN.value.dsrPrincipal > 0 && !MN.value.range, MN);
   check('afford: 인자 확인(허용 목록·모양) · 모르는 인자 버림', TL.checkCall({ tool: 'afford', args: { income: 6000, cash: 15000, junk: 1 } }).ok && TL.checkCall({ tool: 'afford', args: { income: '6천' } }).ok === false && TL.NAMES.indexOf('afford') >= 0);
   const defs = LLM.toolDefs();
   check('afford: 도구 설명 600자 안 · 서버 허용 목록(LLM_TOOL_NAMES)에 있음', defs.find(d => d.name === 'afford').description.length <= 600 && /'villa_gap', 'afford'(, 'budget_search')?\]/.test(gs));

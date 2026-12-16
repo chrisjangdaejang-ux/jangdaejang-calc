@@ -20,7 +20,7 @@
   const T_ = {
     str: v => typeof v === 'string' && v.trim().length >= 1 && v.length <= 40 && !/[<>{}]/.test(v),
     money: v => Number.isInteger(v) && v > 0 && v < 10000000,
-    int: (v, s) => Number.isInteger(v) && v >= (s.min == null ? 0 : s.min) && v <= (s.max == null ? 999 : s.max),
+    int: (v, s) => (s.dec ? (typeof v === 'number' && isFinite(v) && Math.round(v * 100) === Math.round(v * 100 * 1e6) / 1e6) : Number.isInteger(v)) && v >= (s.min == null ? 0 : s.min) && v <= (s.max == null ? 999 : s.max),
     when: v => typeof v === 'string' && (ISO.test(v) || YM.test(v) || YY.test(v)),
     enum: (v, s) => (s.opts || []).indexOf(v) >= 0,
     code: v => typeof v === 'string' && /^\d{5}$/.test(v),
@@ -260,7 +260,7 @@
     } };
 
   /* 대출 한도·매달 갚을 돈: loan-core limit 그대로. 소득을 모르면 소득 심사 전 최대(담보 비율·가격대 한도)만 */
-  TOOLS.loan_limit = { t: '대출 한도·이자', args: { price: { type: 'money', req: 1 }, income: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, debt: { type: 'money' }, rate: { type: 'int', min: 1, max: 15 } },
+  TOOLS.loan_limit = { t: '대출 한도·이자', args: { price: { type: 'money', req: 1 }, income: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, debt: { type: 'money' }, rate: { type: 'int', min: 1, max: 15, dec: 1 } },
     run(a, E) {
       const L = E.L, own = a.own || 'none', rate = a.rate || 4;
       const r = L.limit({ price: a.price, code: a.code, g: a.code ? undefined : (a.group || L.ANY_GROUP), own, income: a.income || 0, debt: a.debt || 0, rate });
@@ -279,10 +279,12 @@
   /* 살 수 있는 집값(afford) — 집값을 아직 모를 때 '연소득·현금·기존 대출'로 살 수 있는 가격 범위를 거꾸로 계산하고(대출 한도 계산기와 같은 loan-core ctx·dsrMax·maxPrice),
      '월 상환액 → 빌릴 수 있는 원금'도 같은 연금 공식(loan-core annuity)으로. 금리는 말한 값이 없으면 대출 계산기 기본 가정(연 4%)이고 스트레스 가산·LTV·가격대 한도는 loan-rules 의 기준일 표 그대로 */
   TOOLS.afford = { t: '살 수 있는 집값·월 상환액으로 빌릴 원금', d: '집값을 모를 때 연소득·현금으로 살 수 있는 집값 범위와 소득(DSR) 기준 대출 원금 한도(income·cash). pay 만 주면 월 상환액으로 빌릴 수 있는 원금. 기존 대출은 월 상환액(debt_pay). 지역은 region(구 이름)이나 code.',
-    args: { income: { type: 'money' }, cash: { type: 'money' }, debt_pay: { type: 'money' }, pay: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, region: { type: 'str' }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, rate: { type: 'int', min: 1, max: 15 }, term: { type: 'int', min: 5, max: 40 } },
+    args: { income: { type: 'money' }, cash: { type: 'money' }, debt_pay: { type: 'money' }, pay: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, region: { type: 'str' }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, rate: { type: 'int', min: 1, max: 15, dec: 1 }, term: { type: 'int', min: 5, max: 40 } },
     run(a, E) {
       const L = E.L, R = L.R;
-      if (!(a.income && a.cash) && !a.pay) return { ok: false, why: 'need', need: [a.income ? 'cash' : 'income'], value: {} };
+      /* 연봉만 말한 '대출 얼마 나와요?'(12/16 일반 AI 비교 — 현금을 되물어 미룸): 소득 기준(DSR) 대출 원금 한도는 현금 없이도 나오므로 현금 0으로 계산하고 그 사실을 가정에 밝힘 */
+      const noCash = !!a.income && !a.cash && !a.pay; if (noCash) a = Object.assign({}, a, { cash: 0 });
+      if (!(a.income && (a.cash || noCash)) && !a.pay) return { ok: false, why: 'need', need: [a.income ? 'cash' : 'income'], value: {} };
       let code = a.code || '';
       if (!code && a.region) { const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null; code = ex && ex.region && ex.region.code ? ex.region.code : ''; }
       const unknownRegion = !code && !a.group;
@@ -296,6 +298,14 @@
         const an = L.annuity(rate, term), anS = L.annuity(rate + c0.stress, term);
         value.fromPay = { pay: a.pay, principal: Math.floor(a.pay * an), principalStress: Math.floor(a.pay * anS), perMan: Math.round(L.monthly(10000, rate, term)) };
         basis.push(`매달 ${won(a.pay)}를 연 ${rate}%로 ${term}년 갚는 원금 = ${won(value.fromPay.principal)}`, `같은 금액을 DSR 심사(스트레스 금리 ${c0.stress}%p 더한 연 ${value.dsrRate}%)로 보면 원금 ${won(value.fromPay.principalStress)}`);
+      }
+      if (noCash) {   // 현금을 말하지 않음: 소득 기준(DSR) 대출 원금 한도만
+        const dsrP = Math.floor(L.dsrMax(c0)), room = Math.max(0, a.income * c0.dsrRatio - (a.debt_pay || 0) * 12);
+        value.dsrPrincipal = dsrP; value.dsrPayYear = Math.round(room); value.dsrPayMonth = Math.round(room / 12); value.noCash = true;
+        basis.push(`소득 기준(DSR): 연소득 ${won(a.income)} × ${Math.round(c0.dsrRatio * 100)}%${a.debt_pay ? ` − 기존 대출 연 원리금 ${won(Math.round(a.debt_pay * 12))}` : ''} = 매달 ${won(Math.round(room / 12))}까지 → 대출 원금 한도 약 ${won(dsrP)}`);
+        assume.push('현금(보유 자금)을 말씀하지 않아 소득 기준 대출 원금 한도만 계산했어요 — 실제 대출은 집값의 담보 비율(LTV)과 가격대별 최대 금액으로 더 줄 수 있어요(현금을 알려 주시면 살 수 있는 집값까지 계산)');
+        if (unknownRegion) assume.push('지역을 몰라 수도권 비규제지역으로 계산했어요');
+        if (!a.debt_pay) assume.push('기존 대출은 없다고 계산했어요');
       }
       if (a.income && a.cash) {
         const dsrP = Math.floor(L.dsrMax(c0)), room = Math.max(0, a.income * c0.dsrRatio - (a.debt_pay || 0) * 12);
