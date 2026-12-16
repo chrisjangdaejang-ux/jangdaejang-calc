@@ -1,0 +1,113 @@
+/* 단지 이름 질문 경로 시험(12/16 실제 AI 시험 coverage-v1 — 일반 AI 보다 못한 답 4건) — 실행: node tools/asst-danji-routing-test.js
+   ① '은마 전세가율 얼마예요' → 되묻고 미룸: danji_find 가 같은 이름 단지 중 거래가 가장 많은 곳을 먼저 고르고(value.note), recent_trades 가 같은 평형 전세 중간값·전세가율(jeonseRatio)
+   ② '잠실엘스 리센츠 트리지움 시세 비교해줘' → market_lookup nomatch: danji_compare 가 c·d(세 번째·네 번째 단지)까지
+   ③ '래미안대치팰리스 최근 실거래' → recent_trades nodata: 84㎡대 최근 3개월 거래 없음(대치동 토지거래허가) → 거래 있는 평형·마지막 실거래 달 값, 지번·동이 달라도 같은 단지 행
+   ④ '은마 전세 시세'에 market_lookup 을 고름: 도구 설명·서버 규칙 24 — 단지 이름이 있으면 danji_find → recent_trades 먼저
+   자료: tools/fixtures/danji-routing.json(jangdaejang-data 2026-12-16 공개 자료 일부, 지번 칸 비움) */
+'use strict';
+const fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const T = require('../assets/assistant-tools.js'), M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js');
+const GW = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js');
+const FX = JSON.parse(read('tools/fixtures/danji-routing.json'));
+let ok = 0, bad = 0;
+const check = (name, cond, got) => { if (cond) ok++; else { bad++; console.log('  실패: ' + name + (got !== undefined ? ' — ' + JSON.stringify(got).slice(0, 400) : '')); } };
+
+const DJ = n => { const u = FX.price.find(x => x[2] === n); return { code: u[0], dong: u[1], apt: u[2], jibun: '', sd: 's00', gu: FX.sgg[u[0]], n: FX.price.filter(x => x[2] === n).reduce((s, x) => s + x[5], 0) }; };
+const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, sggName: c => FX.sgg[c] || '',
+  loadUnits: async c => FX.price.filter(u => u[0] === c), loadRent: async c => FX.rent[c] || null }, o || {});
+
+(async () => {
+  /* ① danji_find — 같은 이름 단지 여럿 */
+  const EM = DJ('은마'), DAEGU = { code: '27230', dong: '태전동', apt: '은마', jibun: '', sd: 's02', n: 1 };
+  let r = await T.TOOLS.danji_find.run({ name: '은마' }, env({ findDanji: async () => ({ pick: null, cands: [DAEGU, EM] }) }));
+  check('① 은마 후보 2곳(강남 거래 많음·대구 1건) → 되묻지 않고 강남구 대치동 은마', r.ok && r.value.code === '11680' && r.value.dong === '대치동' && r.value.apt === '은마', r);
+  check('① 고른 사실 value.note(거래가 가장 많은 곳 · 다른 곳 위치 · 다르면 알려 달라)', r.ok && /거래가 가장 많은/.test(r.value.note) && /강남구 대치동 은마를/.test(r.value.note) && /북구 태전동/.test(r.value.note) && /알려 주세요/.test(r.value.note), r.value && r.value.note);
+  r = await T.TOOLS.danji_find.run({ name: '현대' }, env({ findDanji: async () => ({ pick: null, cands: [Object.assign({}, EM, { apt: '현대', n: 50 }), Object.assign({}, DAEGU, { apt: '현대', n: 40 })] }) }));
+  check('① 거래 수가 비슷한 후보(50·40건)는 그대로 되묻기(many)', !r.ok && r.why === 'many' && r.value.cands.length === 2, r);
+  r = await T.TOOLS.danji_find.run({ name: '은마' }, env({ findDanji: async () => ({ pick: EM, cands: [], dominant: true }) }));
+  check('① 화면 찾기가 이미 압도적 한 곳(dominant)으로 고른 경우도 value.note', r.ok && /거래가 가장 많은/.test(r.value.note || ''), r);
+  r = await T.TOOLS.danji_find.run({ name: '잠실엘스' }, env({ findDanji: async () => ({ pick: DJ('잠실엘스'), cands: [] }) }));
+  check('① 한 곳뿐이면 note 없음', r.ok && !r.value.note, r);
+
+  /* ① recent_trades — 같은 평형 전세 중간값·전세가율 */
+  const ru = FX.rent['11680'].units.find(u => u[1] === '은마' && u[2] === '84㎡대'), jr = ru[11].jr;
+  r = await T.TOOLS.recent_trades.run({ danji: EM }, env());
+  check('① 은마 recent_trades: 84㎡대 매매 중간값', r.ok && r.value.band === '84㎡대' && r.value.price > 0, r);
+  check('① 은마 전세가율 = 자료 값(같은 평형 전세 중간값 ÷ 매매 중간값) 그대로', r.ok && r.value.jeonseRatio && r.value.jeonseRatio.pct === Math.round(jr.r * 1000) / 10 && r.value.jeonseRatio.jeonse === jr.j && r.value.jeonseRatio.sale === jr.s, r.value && r.value.jeonseRatio);
+  check('① 전세가율의 매매값 = 같은 평형 최근 3개월 매매 중간값(같은 기준)', r.ok && r.value.jeonseRatio.sale === r.value.price, [r.value.jeonseRatio, r.value.price]);
+  check('① 전세 중간값·기준 달 + 근거 줄(전세가율 %·전세 ÷ 매매)', r.ok && r.value.jeonse > 0 && /^\d{6}$/.test(r.value.jeonseAt) && r.basis.some(b => /전세가율 \d+(\.\d)?% — 전세 .+ ÷ 매매/.test(b)) && /전월세 \d{4}년 \d+월까지/.test(r.asOf), r.basis);
+  r = await T.TOOLS.recent_trades.run({ danji: EM }, env({ loadRent: undefined }));
+  check('① 전월세 자료 창구가 없으면 매매만(실패하지 않음)', r.ok && !r.value.jeonseRatio && r.value.price > 0, r);
+  /* jr 값이 없는 행: 같은 3개월 안의 전세 중간값 ÷ 매매 중간값으로만 계산 */
+  const R2 = JSON.parse(JSON.stringify(FX.rent['11680'])); R2.units.forEach(u => { if (u[11]) delete u[11].jr; });
+  r = await T.TOOLS.recent_trades.run({ danji: EM }, env({ loadRent: async () => R2 }));
+  check('① 자료 전세가율이 없으면 최근 전세 중간값 ÷ 최근 3개월 매매 중간값', r.ok && r.value.jeonseRatio && r.value.jeonseRatio.pct === Math.round(r.value.jeonse / r.value.price * 1000) / 10, r.value && [r.value.jeonseRatio, r.value.jeonse, r.value.price]);
+
+  /* ③ 래미안대치팰리스 nodata */
+  const RD = DJ('래미안대치팰리스');
+  const u84 = FX.price.find(u => u[2] === '래미안대치팰리스' && u[3] === '84㎡대');
+  check('③ 자료 확인: 래미안대치팰리스 84㎡대는 최근 3개월 거래 없음(예전 nodata 원인)', !M.bandSummary(u84, FX.months).price);
+  r = await T.TOOLS.recent_trades.run({ danji: RD }, env());
+  check('③ 평형을 말하지 않으면 최근 3개월 거래가 있는 평형으로(nodata 아님)', r.ok && r.value.band !== '84㎡대' && r.value.price > 0 && !r.value.lastOnly, r);
+  check('③ 평형을 바꾼 사실을 assume 으로', r.ok && r.assume.some(s => /84㎡대는 최근 3개월 거래가 없어 거래가 있는 .+ 기준/.test(s)), r.assume);
+  check('③ 최고가(신고가) 질문용 high 도 함께', r.ok && r.value.high && r.value.high.amt > 0, r.value && r.value.high);
+  r = await T.TOOLS.recent_trades.run({ danji: RD, area: 84 }, env());
+  const ld = M.lastDeal(u84, FX.months);
+  check('③ 84㎡대를 말하면 마지막 실거래 달 값(단지 화면 M.lastDeal 과 같은 값) + lastOnly', r.ok && r.value.band === '84㎡대' && r.value.lastOnly && r.value.price === ld.price && r.value.at === String(ld.at), r.value);
+  check('③ 마지막 실거래 달 값이라고 근거·가정에 밝힘', r.ok && /최근 3개월 거래 없음 — 마지막 실거래 달/.test(r.basis[0]) && r.assume.some(s => /마지막 실거래 달/.test(s)), [r.basis, r.assume]);
+  check('③ 매매가 오래된 값이면 전세가율을 만들지 않음(전세 중간값만)', r.ok && !r.value.jeonseRatio && r.value.jeonse > 0 && r.basis.some(b => /전세가율: 같은 기간 매매 중간값이 없어/.test(b)), r.value);
+  r = await T.TOOLS.recent_trades.run({ danji: Object.assign({}, RD, { jibun: '9999', dong: '대치1동' }) }, env());
+  check('③ AI 가 지번·동을 다르게 옮겨도 같은 구·같은 이름 단지 행으로(nodata 아님)', r.ok && r.value.price > 0 && r.assume.some(s => /대치동 래미안대치팰리스 자료로 찾았어요/.test(s)), r);
+  r = await T.TOOLS.recent_trades.run({ danji: Object.assign({}, RD, { apt: '없는단지' }) }, env());
+  check('③ 이름이 없는 단지는 그대로 nodata(지어내지 않음)', !r.ok && r.why === 'nodata', r);
+
+  /* ② 세 단지 이상 비교 */
+  const C3 = ['잠실엘스', '리센츠', '트리지움'].map(DJ);
+  r = await T.TOOLS.danji_compare.run({ a: C3[0], b: C3[1], c: C3[2] }, env());
+  check('② 잠실엘스·리센츠·트리지움 세 곳 나란히(head 3·줄마다 4칸)', r.ok && r.value.head.join(',') === '잠실엘스,리센츠,트리지움' && r.value.rows.every(x => x.length === 4), r.value);
+  const one = await Promise.all(C3.map(d => T.TOOLS.recent_trades.run({ danji: d }, env())));
+  check('② 비교 표 값 = 단지마다 recent_trades 값 그대로', r.ok && r.value.prices.every((p, i) => p.price === one[i].value.price && p.band === one[i].value.band), [r.value && r.value.prices, one.map(x => x.value.price)]);
+  check('② 같은 평형 기준(말 안 하면 84㎡대)·전세가율 줄', r.ok && r.value.rows.find(x => x[0] === '평형').slice(1).every(b => b === '84㎡대') && r.value.rows.some(x => x[0] === '전세가율'), r.value && r.value.rows);
+  r = await T.TOOLS.danji_compare.run({ a: C3[0], b: C3[1], c: C3[2], d: EM, area: 84 }, env());
+  check('② 네 곳(d)까지', r.ok && r.value.head.length === 4 && r.value.rows.every(x => x.length === 5), r.value && r.value.head);
+  r = await T.TOOLS.danji_compare.run({ a: C3[0], b: C3[1], c: Object.assign({}, RD, { apt: '없는단지' }) }, env());
+  check('② 한 곳 자료가 없으면 나머지로 비교하고 뺀 사실을 assume', r.ok && r.value.head.length === 2 && r.value.miss[0] === '없는단지' && r.assume.some(s => /없는단지은 실거래 자료를 찾지 못해/.test(s)), r);
+  r = await T.TOOLS.danji_compare.run({ a: C3[0], b: C3[1] }, env());
+  check('② 두 곳 비교(예전 모양 그대로: head 2·줄마다 3칸·gap)', r.ok && r.value.head.length === 2 && r.value.rows.every(x => x.length === 3) && r.value.gap === one[1].value.price - one[0].value.price, r.value);
+  let ck = T.checkCall({ tool: 'danji_compare', args: { a: C3[0], b: C3[1], c: C3[2] } });
+  check('② 인자 확인: c 받음', ck.ok && ck.call.args.c && ck.call.args.c.apt === '트리지움', ck);
+  ck = T.checkCall({ tool: 'danji_compare', args: { a: C3[0], b: C3[1], c: { apt: '트리지움' } } });
+  check('② 인자 확인: 모양이 틀린 c 거절', !ck.ok && ck.bad.indexOf('c') >= 0, ck);
+  const prior = C3.slice(0, 2).map(d => ({ tool: 'danji_find', r: { ok: true, value: d } }));
+  let g = HYB.groundArgs('danji_compare', { a: C3[0], b: C3[1], c: C3[2] }, ['잠실엘스 리센츠 트리지움 시세 비교해줘'], prior, {});
+  check('② 근거 확인: danji_find 로 찾지 않은 c 는 막음', g.miss.indexOf('c') >= 0, g);
+  g = HYB.groundArgs('danji_compare', { a: C3[0], b: C3[1], c: C3[2] }, ['잠실엘스 리센츠 트리지움 시세 비교해줘'], prior.concat([{ tool: 'danji_find', r: { ok: true, value: C3[2] } }]), {});
+  check('② 근거 확인: 세 단지 모두 danji_find 결과면 통과', !g.miss.length && g.args.c && g.args.c.apt === '트리지움', g);
+
+  /* ④ 도구 고르기 — 설명·서버 규칙 */
+  const defs = GW.toolDefs(T), D = n => defs.find(x => x.name === n);
+  check('④ 도구 수 그대로 35개(새 도구 없이 인자·설명만)', defs.length === 35, defs.length);
+  check('④ 설명 모두 600자 안(서버 자름 기준)', defs.every(x => x.description.length <= 600), defs.filter(x => x.description.length > 600).map(x => x.name));
+  check('④ danji_find 설명: 단지 이름 질문은 market_lookup 보다 먼저, note 면 되묻지 않음', /market_lookup\)보다 먼저/.test(D('danji_find').description) && /되묻지 말고/.test(D('danji_find').description) && /전세가율/.test(D('danji_find').description));
+  check('④ recent_trades 설명: 전세 시세·전세가율도 이 도구', /전세가율/.test(D('recent_trades').description) && /단지 전세 시세·전세가율 질문도 이 도구로/.test(D('recent_trades').description));
+  check('④ danji_compare 설명·인자: 2~4곳, c·d', /2~4곳/.test(D('danji_compare').description) && D('danji_compare').parameters.properties.c && D('danji_compare').parameters.properties.d && D('danji_compare').parameters.required.join(',') === 'a,b');
+  check('④ market_lookup 설명: 단지 이름이 있으면 danji_find → recent_trades 먼저', /단지 이름이 있는 매매·전세 시세·전세가율·비교 질문은 이 도구보다 danji_find → recent_trades/.test(D('market_lookup').description));
+  const GS = read('tools/agent-backend.gs');
+  const r24 = (GS.match(/'24\. [^\n]*/) || [''])[0];
+  check('④ 서버 규칙 24: 단지 이름 매매·전세·전세가율 → danji_find → recent_trades, 비교 → danji_compare(a·b·c·d)', /단지 이름이 들어간 매매·전세 시세·전세가율·최고가는 danji_find → recent_trades/.test(r24) && /danji_compare\(a·b·c·d\)/.test(r24) && /단지 이름 없는 동·구 시세·월세·예산 전세 찾기는 market_lookup/.test(r24), r24.slice(0, 200));
+  check('④ 서버 규칙 24: 예전 "전세가율은 market_lookup" 없음', !/전세가율은 market_lookup/.test(GS));
+  const names = (GS.match(/const LLM_TOOL_NAMES = \[([^\]]+)\]/) || [, ''])[1].match(/'[a-z_]+'/g) || [];
+  check('④ 서버 허용 도구 35개·화면 목록과 같음', names.length === 35 && names.map(s => s.slice(1, -1)).sort().join() === T.NAMES.slice().sort().join(), names.length);
+
+  /* 화면 자료 창구: 내 비서 화면이 전월세 자료를 단지 조각 먼저(guide.js rentDj 와 같은 해시) */
+  const H = read('assistant/index.html');
+  check('화면: 내 비서 도구 창구에 loadRent·loadRentDj(rent/q 조각 → 구 파일)', /loadRent: function \(code\)/.test(H) && /loadRentDj: function \(code, dong, apt\)/.test(H) && /'rent\/q\/' \+ code \+ '\/' \+ \(h % 8\)/.test(H) && /Math\.imul\(h, 31\)/.test(H));
+  const hJs = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h % 8; };
+  const hG = s => { let h = 0; for (const ch of s) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; return h % 8; };
+  check('화면: 조각 번호 = guide.js rentDj 와 같은 값(단지 5곳)', ['대치동|은마', '대치동|래미안대치팰리스', '잠실동|잠실엘스', '잠실동|리센츠', '잠실동|트리지움'].every(s => hJs(s) === hG(s)));
+
+  console.log(`asst-danji-routing: ${ok} 통과 · ${bad} 실패`);
+  process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
