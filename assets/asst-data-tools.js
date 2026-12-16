@@ -54,10 +54,32 @@
     if (ex && ex.region && /^\d{5}$/.test(ex.region.code || '')) return { code: ex.region.code, name: ex.region.name || sggNm(IX, ex.region.code), sido: ((IX && IX.sgg && IX.sgg[ex.region.code]) || {}).sido || '' };
     /* index.json 으로 한 번 더: 구 이름 그대로 · 시·도 이름 */
     const t = String(a.region).replace(/\s/g, '');
-    if (IX && IX.sgg) { const hit = Object.keys(IX.sgg).filter(c => { const n = String(IX.sgg[c].name || '').replace(/\s/g, ''); return n && (t.indexOf(n) >= 0 || n.split(/(?=[가-힣]+구$)/).pop() === t); }); if (hit.length === 1) return { code: hit[0], name: IX.sgg[hit[0]].name, sido: IX.sgg[hit[0]].sido }; }
+    if (IX && IX.sgg) {
+      const nm = c => String(IX.sgg[c].name || '').replace(/\s/g, '');
+      let hit = Object.keys(IX.sgg).filter(c => { const n = nm(c); return n && (t.indexOf(n) >= 0 || n.split(/(?=[가-힣]+구$)/).pop() === t); });
+      /* '강남구' 안에 '남구'(부산·대구·울산)도 들어 있어 여럿이 잡힘 → 이름이 글 끝과 똑같은 것을 먼저, 같은 이름 구가 여러 시·도면 글의 시·도, 없으면 서울(12/16 실제 AI 시험) */
+      if (hit.length > 1) { const ex = hit.filter(c => t === nm(c) || t.slice(-nm(c).length) === nm(c) && !hit.some(d => d !== c && nm(d).length > nm(c).length && t.indexOf(nm(d)) >= 0)); if (ex.length) hit = ex; }
+      if (hit.length > 1) { const sd0 = (IX.sido || []).find(s => s.short && t.indexOf(s.short) >= 0); const by = sd0 ? hit.filter(c => IX.sgg[c].sido === sd0.name) : hit.filter(c => /^서울/.test(IX.sgg[c].sido || '')); if (by.length === 1) hit = by; }
+      if (hit.length === 1) return { code: hit[0], name: IX.sgg[hit[0]].name, sido: IX.sgg[hit[0]].sido };
+    }
     const sd = IX && (IX.sido || []).find(s => t.indexOf(String(s.short || '').replace(/\s/g, '')) >= 0 || t.indexOf(String(s.name || '').replace(/\s/g, '')) >= 0);
     if (!sd && /^(전국|전체|대한민국|한국|모든\s*지역)$/.test(t)) return { code: '', name: '전국', sido: '' };   // 'LH 공고 지금 뭐 나와 있어요' → region 전국(12/16 질문 종류 점검 ask_user)
     return sd ? { code: '', name: sd.name, sido: sd.name } : null;
+  }
+  /** 지역 이름 → 그 안 시·군·구 코드 목록 { name, sido, codes[], sd:시·도 단위인지 } — 구 하나(강남구)·구가 있는 시(수원시 → 4개 구)·시·도(서울 → 25개 구).
+      future_plans·supply_info 의 지역 목록(12/16 실제 AI 시험 '강남구 주변 개발 호재'·'서울 신축 아파트 짓는 곳 어디 많아?')에 씀 */
+  function regionCodes(a, E, IX) {
+    const R = regionOf(a, E, IX), said = String(a.region || '').replace(/\s/g, '');
+    const cityOf = () => {   // '수원시'·'경기 성남시'처럼 구가 여럿인 시 → 그 안 구 모두
+      const m = /([가-힣]{1,4}시)/.exec(said.replace(/^(서울|부산|대구|인천|광주|대전|울산|세종)(특별시|광역시|특별자치시)?/, ''));
+      if (!m || !IX || !IX.sgg) return null;
+      const cs = Object.keys(IX.sgg).filter(c => String(IX.sgg[c].name || '').replace(/\s/g, '').indexOf(m[1]) === 0);
+      return cs.length ? { code: cs.length === 1 ? cs[0] : '', name: cs.length === 1 ? IX.sgg[cs[0]].name : m[1], sido: IX.sgg[cs[0]].sido, codes: cs, sd: false } : null;
+    };
+    if (!R) return cityOf();
+    if (R.code) { const c = !/구$/.test(said) ? cityOf() : null; return c && c.codes.length > 1 ? c : Object.assign({ codes: [R.code], sd: false }, R); }
+    if (R.name === '전국' || !IX || !IX.sgg) return Object.assign({ codes: [], sd: true }, R);
+    return cityOf() || { code: '', name: R.name, sido: R.sido, codes: Object.keys(IX.sgg).filter(c => IX.sgg[c].sido === R.sido), sd: true };
   }
   /** 단지 파일 units → 이 단지·평형 행(말한 전용㎡에 가장 가까운 평형, 없으면 거래 많은 평형) */
   function unitOf(units, d, area) {
@@ -186,10 +208,129 @@
     return out;
   }
 
+  /* ---------- ②-2 지역(구·시·시·도) 단위 미래 계획 목록(future_plans region) ----------
+     12/16 실제 AI 시험 '강남구 주변 개발 호재 뭐 있어요' → future_plans 가 단지·역 기준이라 notfound. 같은 공개 자료로 지역 안 목록:
+       철도: 계획 자료(future-plans.json) 노선의 아직 개통 안 한 역 중 이 지역에 있는 역(역 좌표 → 가장 가까운 단지(sNN_xy)의 시·군·구, 1.5km 안일 때만)
+       개발: 개발사업(devproj.json sgg) + 계획 자료 개발·공공주택지구(at 좌표 — 같은 방법) · 정비사업은 개수와 앞선 곳 몇 개만(구역 자세히는 redev_zone)
+       공급지구: supply.json zones 중 이름에 지역 이름이 든 곳(위치 자료가 없어 이름으로만)
+     새 숫자 없음 — 단계·목표 시기·출처는 자료 그대로. */
+  async function xyPts(E, IX, codes) {
+    const sids = [], set = {}; codes.forEach(c => { set[c] = 1; const s = sidOf(IX, c); if (s && sids.indexOf(s) < 0) sids.push(s); });
+    const pts = [];
+    for (const s of sids.slice(0, 3)) { const j = await aux(E, s + '_xy'), m = j && (j.xy || j.rows); if (m) Object.keys(m).forEach(k => { const v = m[k]; if (v && isFinite(v[0]) && isFinite(v[1])) pts.push([+v[0], +v[1], k.slice(0, 5)]); }); }
+    return pts;
+  }
+  function gOf(pts, xy, FC) {
+    if (!xy || !pts.length) return '';
+    let best = null, bd = Infinity;
+    for (const p of pts) { const dx = (p[0] - xy[0]) * 88.2, dy = (p[1] - xy[1]) * 111, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = p; } }
+    return best && Math.sqrt(bd) <= 1.5 ? best[2] : '';
+  }
+  async function regionPlans(a, E) {
+    const FC = root.JDJ_FUT_CORE || req('./future-core.js'), FU = E && E.future, IX = await ixOf(E);
+    if (!FC || !FU || !FU.D) return { ok: false, why: 'nodata' };
+    const RC = regionCodes({ region: a.region }, E, IX);
+    if (!RC || !RC.codes.length) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
+    const D = FU.D, inR = {}; RC.codes.forEach(c => { inR[c] = 1; });
+    const [pts, DP, SP] = await Promise.all([xyPts(E, IX, RC.codes), aux(E, 'devproj'), aux(E, 'supply')]);
+    const where = xy => gOf(pts, xy, FC);
+    const gname = c => sggNm(IX, c);
+    /* 철도: 아직 개통 안 한 역이 이 지역에 있는 노선 */
+    const rail = [];
+    (D.lines || []).forEach(L => {
+      const sts = (L.stations || []).filter(s => s.xy && s.st !== 'open').map(s => ({ s, g: where(s.xy) })).filter(x => inR[x.g]);
+      if (!sts.length) return;
+      rail.push({ name: L.name, stage: FC.stageKo(D, L), now: L.stageSay || '', due: L.due ? L.due.say : null, noDue: L.due ? '' : (L.dueNote || '공식 목표 시기 없음'), certainty: FC.certainty(L),
+        stations: sts.slice(0, 6).map(x => `${String(x.s.n).replace(/역$/, '')}역${RC.codes.length > 1 ? `(${gname(x.g)})` : ''}`), delays: (L.delays || []).length, rank: FC.RANK[L.stage] || 0 });
+    });
+    rail.sort((x, y) => y.rank - x.rank);
+    /* 개발사업(devproj — 구 코드가 자료에 있음) */
+    const projects = DP && DP.projects ? DP.projects.filter(p => (p.sgg || []).some(c => inR[c])).map(p => Object.assign(devOne(p, null, ''), { gu: (p.sgg || []).filter(c => inR[c]).map(gname).join('·') })) : [];
+    /* 계획 자료 개발·공공주택지구(좌표) — 개발사업과 같은 사업은 한 번만 */
+    const areas = [], zones = [];
+    (D.areas || []).forEach(A => {
+      if (!A.at) return; const g = where(A.at); if (!inR[g]) return;
+      if (A.zone || A.kind === '정비사업') { zones.push({ name: A.name, stage: A.stageSay || FC.stageKo(D, A), gu: gname(g), rank: FC.RANK[A.stage] || 0 }); return; }
+      if (projects.some(p => tokSame(p.name, A.name)) || (DP && DP.projects && DP.projects.some(q => 'dev_' + q.id === A.id && (q.sgg || []).some(c => inR[c])))) return;
+      areas.push({ name: A.name, kind: A.kind, stage: FC.stageKo(D, A), now: A.stageSay || '', due: A.due ? A.due.say : null, noDue: A.due ? '' : (A.dueNote || '공식 목표 시기 없음'), gu: gname(g) });
+    });
+    zones.sort((x, y) => y.rank - x.rank);
+    /* 대규모 공급지구(이름에 지역 이름이 든 곳만) */
+    const key = String(RC.name || '').replace(/\s/g, '').replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구|도)$/, '');
+    const STG = ['', '발표', '분양·착공', '입주 진행'];
+    const supply = key.length >= 2 && SP && SP.zones ? Object.values(SP.zones).filter(z => z && !z.x && String(z.n || '').indexOf(key) >= 0).slice(0, 4).map(z => `${z.n} ${n0(z.u)}가구(${STG[z.st] || '계획'}${z.plan ? `, 첫 입주 목표 ${String(z.plan).length >= 6 ? ymKo(z.plan) : z.plan + '년'}` : ''})`) : [];
+    /* 철도 단계별 과거 변화(검증 보류면 숫자 없이) — 단지 future_plans 와 같은 함수 */
+    let hx = null; try { hx = await planExtra({}, E, { rail: rail.length > 0 }); } catch (e) { hx = null; }
+    const n = rail.length + projects.length + areas.length + zones.length + supply.length;
+    const links = [{ t: '지도에서 개발·교통 예정 보기', href: 'map/' }].concat(zones.length ? [{ t: '재개발·재건축 구역 지도', href: 'villa/zone/' }] : []);
+    if (!n) return { ok: false, why: 'nodata', value: { region: RC.name, note: `${RC.name}에서 집예보 계획 자료(철도 새 역·개발사업·공공주택지구·정비구역)로 확인된 것이 없어요`, links }, asOf: `미래 계획 확인일 ${D.checked || ''}`, links };
+    const basis = rail.slice(0, 4).map(r => `철도 ${r.name}: ${r.stations.join('·')} — ${r.now || r.stage}${r.due ? ` · ${r.due}` : ' · 공식 목표 시기 없음'}`)
+      .concat(projects.slice(0, 4).map(p => `개발사업 ${p.name}: 지금 ${p.now || '확인 안 됨'} · 다음 ${p.next}`))
+      .concat(areas.slice(0, 3).map(x => `${x.kind} ${x.name}: ${x.now || x.stage}${x.due ? ` · ${x.due}` : ''}`))
+      .concat(zones.length ? [`정비사업(재개발·재건축) ${zones.length}곳 — 앞선 곳: ${zones.slice(0, 3).map(z => `${z.name}(${z.stage})`).join(' · ')}`] : [])
+      .concat(supply.length ? ['대규모 공급지구: ' + supply.join(' · ')] : [])
+      .concat(hx ? hx.basis.slice(0, 1) : []);
+    const src = []; (D.lines || []).filter(L => rail.some(r => r.name === L.name)).slice(0, 3).forEach(L => FC.srcList(L, [].concat(L.stageSrc || [], L.due ? [L.due.src] : [])).forEach(s => { if (s && s.url && !src.some(x => x.url === s.url) && src.length < 5) src.push({ t: `${s.org} — ${s.title}`, url: s.url }); }));
+    projects.forEach(p => { if (p.src && p.src.url && !src.some(s => s.url === p.src.url) && src.length < 7) src.push(p.src); });
+    const head = `${RC.name} 개발·교통 계획 — 철도 ${rail.length}개 노선 · 개발사업 ${projects.length + areas.length}곳 · 정비사업 ${zones.length}곳${supply.length ? ` · 공급지구 ${supply.length}곳` : ''}`;
+    return { ok: true, value: { head, region: RC.name, codes: RC.codes.length, rail: rail.slice(0, 6).map(r => { const o = Object.assign({}, r); delete o.rank; return o; }), projects: projects.slice(0, 6), areas: areas.slice(0, 6), zones: zones.slice(0, 5).map(z => ({ name: z.name, stage: z.stage, gu: z.gu })), zoneCount: zones.length, supply,
+      history: hx ? hx.history : [], historyNote: hx ? hx.historyNote : '', note: '역·사업 위치는 가장 가까운 단지의 시·군·구로 나눈 것이라 경계 근처는 옆 구일 수 있어요. 목표 시기는 목표일 뿐이고 바뀔 수 있어요.', links },
+      basis: basis.slice(0, 10), asOf: [`미래 계획 확인일 ${D.checked || ''}`, DP && projects.length ? `개발사업 기준일 ${DP.checked || DP.asof || ''}` : ''].filter(Boolean).join(' · '),
+      assume: ['목표 시기는 목표일 뿐이고 바뀔 수 있어요', '역·사업 위치는 가장 가까운 단지의 시·군·구로 나눴어요(경계 근처는 옆 구일 수 있어요)'].concat(hx && hx.history.length ? [SAY.past] : []),
+      src, links };
+  }
+
   /* ---------- ③ 공급(supply_info) ---------- */
   const KM = (p, q) => { const dx = (p[0] - q[0]) * 88.2, dy = (p[1] - q[1]) * 111; return Math.sqrt(dx * dx + dy * dy); };
+  /** LH 공고 중 접수 마감 전(지역 R — 시·도 앞 두 글자·구 이름) */
+  function lhOpen(LH, R, today) {
+    const sd = String(R.sido || '').slice(0, 2), gn = String(R.name || '').replace(/^.*\s/, '');
+    const open = LH.rows.filter(r => (R.name === '전국' || String(r.sd || '').slice(0, 2) === sd) && (!r.g || !R.code || gn.indexOf(r.g) >= 0 || String(r.g).indexOf(gn) >= 0) && (!today || String((r.rc || [])[1] || r.pw || '99999999') >= today));
+    return open.sort((x, y) => String((x.rc || [])[0]).localeCompare(String((y.rc || [])[0]))).slice(0, 5).map(r => ({ t: clip(r.n, 70), kind: r.kind, where: `${r.sd} ${r.g || '(시·도 전체)'}`.trim(), apply: r.rc ? `${ymdKo(r.rc[0])}~${ymdKo(r.rc[1])}` : '', hh: r.hh || null, url: r.u }));
+  }
+  /** 시·도·구가 여럿인 시 → 구별 많은 순(12/16 실제 AI 시험 '서울 신축 아파트 짓는 곳 어디 많아?' — 지역 질문에 바로 답 못 하던 것)
+      입주 예정(청약홈 공고 rent/index sgg.sup 합) · 신축 현장(건축 인허가 newbuild rows — 아파트 같은 공동주택만 따로 셈) · LH 공고. 더하기·세기만(새 숫자 없음) */
+  async function supplyRank(a, E, IX, RC) {
+    const today = String(E.today || '').replace(/-/g, ''), inR = {}; RC.codes.forEach(c => { inR[c] = 1; });
+    const [NB, LH, RI] = await Promise.all([aux(E, 'newbuild'), aux(E, 'lh/notices'), E.loadNR ? E.loadNR('rent', 'index').catch(() => null) : null]);
+    const v = { region: RC.name, scope: RC.sd ? '시·도' : '시', move: null, newbuild: null, lh: [], links: [{ t: '지도에서 지역별 보기', href: 'map/' }] }, basis = [], src = [], asOf = [];
+    const gname = c => sggNm(IX, c) || c;
+    if (RI && RI.sgg) {
+      const by = RC.codes.map(c => { const s = RI.sgg[c] && RI.sgg[c].sup; return s && s.n > 0 ? { c, n: +s.n, k: (s.rows || []).filter(r => r && r[1] > 0).length, top: (s.rows || []).slice().sort((x, y) => (+y[1] || 0) - (+x[1] || 0))[0] } : null; }).filter(Boolean).sort((x, y) => y.n - x.n);
+      const tot = by.reduce((t, x) => t + x.n, 0);
+      v.move = { total: tot, gu: by.length, rank: by.slice(0, 6).map(x => `${gname(x.c)} ${n0(x.n)}세대(${x.k}곳${x.top ? `, 가장 큰 곳 ${x.top[0]} ${n0(x.top[1])}세대 ${ymKo(x.top[2])}` : ''})`), note: '청약홈 분양 공고의 공급 세대 기준 — 조합원 몫·공고 전 사업장은 빠져 실제 입주는 더 많을 수 있어요' };
+      basis.push(by.length ? `${RC.name} 입주 예정(청약홈 공고, 앞으로 24개월) 많은 구: ${v.move.rank.slice(0, 4).join(' · ')} — ${RC.name} 합계 ${n0(tot)}세대` : `${RC.name} 입주 예정(청약홈 공고): 자료에 없음`);
+      src.push({ t: '청약홈 분양정보(한국부동산원)', url: 'https://www.applyhome.co.kr/' }); if (RI.to) asOf.push(`입주 예정 ${ymKo(RI.to)} 기준`);
+    }
+    if (NB && NB.rows) {
+      const rows = NB.rows.filter(r => inR[r.g]), K = NB.kinds || {}, ST = NB.stages || {};
+      if (rows.length) {
+        const g = {}; rows.forEach(r => { const o = g[r.g] = g[r.g] || { n: 0, u: 0, apt: 0, aptU: 0, build: 0 }; o.n++; o.u += +r.u || 0; if (r.k === 'gong') { o.apt++; o.aptU += +r.u || 0; } if (r.st === 'build') o.build++; });
+        const st = {}; rows.forEach(r => { const k = ST[r.st] || r.st; st[k] = st[k] || { n: 0, u: 0 }; st[k].n++; st[k].u += +r.u || 0; });
+        const rk = Object.keys(g).sort((x, y) => g[y].u - g[x].u);
+        v.newbuild = { n: rows.length, units: rows.reduce((t, r) => t + (+r.u || 0), 0), by: Object.keys(st).map(k => `${k} ${st[k].n}곳·${n0(st[k].u)}세대`),
+          rank: rk.slice(0, 6).map(c => `${gname(c)} ${g[c].n}곳·${n0(g[c].u)}세대(공동주택 ${g[c].apt}곳·${n0(g[c].aptU)}세대, 공사 중 ${g[c].build}곳)`),
+          aptRank: Object.keys(g).filter(c => g[c].aptU > 0).sort((x, y) => g[y].aptU - g[x].aptU).slice(0, 6).map(c => `${gname(c)} 공동주택 ${g[c].apt}곳·${n0(g[c].aptU)}세대`),
+          big: rows.filter(r => r.k !== 'shop').sort((x, y) => (+y.u || 0) - (+x.u || 0)).slice(0, 5).map(r => `${r.dn} ${K[r.k] || r.k} ${n0(r.u)}세대(${ST[r.st] || r.st}${r.pm ? `, 허가 ${ymKo(r.pm)}` : ''})`), note: SAY.newbuild };
+        basis.push(`${RC.name} 신축 현장(건축 인허가 기록) 세대 수 많은 구: ${v.newbuild.rank.slice(0, 4).join(' · ')} — 전체 ${rows.length}곳·${n0(v.newbuild.units)}세대`);
+        if (v.newbuild.aptRank.length) basis.push(`공동주택(아파트·연립 등) 신축 세대 많은 구: ${v.newbuild.aptRank.slice(0, 4).join(' · ')}`);
+      } else basis.push(`${RC.name} 신축 현장(건축 인허가 기록): 자료에 없음(지금 자료는 서울·경기·인천 위주)`);
+      src.push({ t: NB.src || '국토교통부 건축HUB 건축인허가정보', url: 'https://www.data.go.kr/' }); if (NB.asof) asOf.push(`신축 현장 ${NB.asof}`);
+    }
+    if (LH && LH.rows) {
+      v.lh = lhOpen(LH, { name: RC.name, sido: RC.sido, code: '' }, today);
+      basis.push(v.lh.length ? `LH 공고(접수 마감 전) ${v.lh.length}건: ` + v.lh.slice(0, 3).map(x => `${x.t}(${x.kind}, 접수 ${x.apply})`).join(' · ') : `${RC.sido || RC.name} LH 공고: 접수 마감 전 공고 없음(${LH.at || ''} 기준)`);
+      src.push({ t: 'LH 청약플러스(한국토지주택공사)', url: 'https://apply.lh.or.kr/' }); if (LH.at) asOf.push(`LH 공고 ${LH.at}`);
+      if (v.lh[0] && v.lh[0].url) v.links.push({ t: 'LH 공고 원문', href: v.lh[0].url });
+    }
+    const any = (v.move && v.move.gu) || (v.newbuild && v.newbuild.n) || v.lh.length;
+    if (!any) return { ok: false, why: 'nodata', value: Object.assign(v, { note: `${RC.name}에서 확인된 입주 예정·신축 현장·LH 공고가 자료에 없어요` }), basis, asOf: asOf.join(' · '), src };
+    v.head = `${RC.name} 공급 많은 곳 — 입주 예정 ${v.move ? n0(v.move.total) + '세대' : '자료 없음'}${v.move && v.move.rank[0] ? `(1위 ${v.move.rank[0].replace(/\(.*$/, '')})` : ''} · 신축 현장 ${v.newbuild ? v.newbuild.n + '곳' : '자료 없음'}${v.newbuild && v.newbuild.rank[0] ? `(1위 ${v.newbuild.rank[0].replace(/\(.*$/, '')})` : ''} · LH 공고 ${v.lh.length}건`;
+    return { ok: true, value: v, basis, asOf: asOf.join(' · '), assume: ['입주 예정은 청약홈 공고분만, 신축 현장은 인허가 기록만이라 서로 겹치거나 빠질 수 있어요', '구별 순위는 세대 수 합계 순이에요(분양가·분양 여부는 이 자료로 알 수 없어요)'], src, links: v.links };
+  }
   async function supplyInfo(a, E) {
     const IX = await ixOf(E), R = regionOf(a, E, IX);
+    if (!a.danji && !a.code && a.region) { const RC = regionCodes(a, E, IX); if (RC && RC.codes.length > 1) return supplyRank(a, E, IX, RC); }
     if (!R) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
     const today = String(E.today || '').replace(/-/g, '');
     const [NB, LH, SP, RI] = await Promise.all([R.code ? aux(E, 'newbuild') : null, aux(E, 'lh/notices'), aux(E, 'supply'), R.code && E.loadNR ? E.loadNR('rent', 'index').catch(() => null) : null]);
@@ -215,9 +356,7 @@
     }
     /* LH 공고(접수 마감 전만) */
     if (LH && LH.rows) {
-      const sd = String(R.sido || '').slice(0, 2), gn = String(R.name || '').replace(/^.*\s/, '');
-      const open = LH.rows.filter(r => (R.name === '전국' || String(r.sd || '').slice(0, 2) === sd) && (!r.g || !R.code || gn.indexOf(r.g) >= 0 || String(r.g).indexOf(gn) >= 0) && (!today || String((r.rc || [])[1] || r.pw || '99999999') >= today));
-      v.lh = open.sort((x, y) => String((x.rc || [])[0]).localeCompare(String((y.rc || [])[0]))).slice(0, 5).map(r => ({ t: clip(r.n, 70), kind: r.kind, where: `${r.sd} ${r.g || '(시·도 전체)'}`.trim(), apply: r.rc ? `${ymdKo(r.rc[0])}~${ymdKo(r.rc[1])}` : '', hh: r.hh || null, url: r.u }));
+      v.lh = lhOpen(LH, R, today);
       basis.push(v.lh.length ? `LH 공고(접수 마감 전) ${v.lh.length}건: ` + v.lh.slice(0, 3).map(x => `${x.t}(${x.kind}, 접수 ${x.apply})`).join(' · ') : `${R.sido || R.name} LH 공고: 접수 마감 전 공고 없음(${LH.at || ''} 기준)`);
       src.push({ t: 'LH 청약플러스(한국토지주택공사)', url: 'https://apply.lh.or.kr/' }); if (LH.at) asOf.push(`LH 공고 ${LH.at}`);
       if (v.lh[0] && v.lh[0].url) v.links.push({ t: 'LH 공고 원문', href: v.lh[0].url });
@@ -321,7 +460,7 @@
 
   /* 내 비서 화면 loadAux 가 받는 공개 파일(허용 목록 — 이 밖은 부르지 않음) */
   const AUX_RE = /^(poi\/s\d\d|s\d\d_xy|fac\/s\d\d|factors|trackrecord|evidence|supply|rail|devproj|newbuild|lh\/notices|brief\/\d{5}|brief\/wk\/\d{5}|redev\/zones)$/;   // brief: 지역 집값 흐름(price_trend, 12/16) · redev/zones: 구역 단계(redev_zone, 12/16)
-  const API = { futureValue, planExtra, supplyInfo, danjiFacility, redevZone, zonesOf, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
+  const API = { futureValue, planExtra, regionPlans, regionCodes, supplyRank, supplyInfo, danjiFacility, redevZone, zonesOf, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ADATA = API;
 })(typeof window !== 'undefined' ? window : globalThis);
