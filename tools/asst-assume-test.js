@@ -50,6 +50,13 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   const o6 = await HYB.create({ gw: mkGw2(), E }).handle('은마랑 잠실주공5단지 중 어디가 나아?', null, { live: true, first: 1, turns: [], users: [] });
   const tb = o6 && o6.msgs && o6.msgs[0].hy.tbl;
   check('단지 비교 표: 머리줄·실거래 줄·재건축 단계·착공 예상 줄', tb && tb.head.join('|') === '항목|은마|잠실주공5단지' && tb.rows.some(r => r[0] === '재건축 진행 단계' && /조합설립인가/.test(r[1]) && r[2] === '-') && tb.rows.some(r => r[0] === '착공 예상(참고)' && /2031~2034년/.test(r[1])), tb);
+  /* 넓은 지역·장소 낱말 뿌리(12/16 일반 AI 비교 — 여의도 30분 전세·LH 공고·동탄 GTX-A) */
+  const g1 = HYB.groundArgs('budget_search', { deal: 'jeonse', max: 50000, region: '서울', commute_to: '여의도역', commute_max: 30, kind: 'apt' }, ['여의도역까지 대중교통 30분 안에 전세 5억 아파트'], [], { today: '2026-12-16' });
+  check('근거 확인: 시·도 이름 하나(서울)는 통과', g1.miss.length === 0 && g1.args.region === '서울', g1);
+  const g2 = HYB.groundArgs('supply_info', { region: '전국' }, ['LH 공고 지금 뭐 나와 있어요'], [], { today: '2026-12-16' });
+  check('근거 확인: 전국 통과', g2.miss.length === 0, g2);
+  const g3 = HYB.groundArgs('future_plans', { place: '강남역' }, ['GTX-A 개통되면 동탄 집값 어떻게 됐어요'], [], { today: '2026-12-16' });
+  check('근거 확인: 말하지 않은 장소(강남역)는 여전히 막음', g3.miss.indexOf('place') >= 0, g3);
   const hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8'), gw = fs.readFileSync(path.join(__dirname, '../assets/llm-gateway.js'), 'utf8');
   check('결과에 가정 표시(assumed) · AI 에 넘기는 결과(slimOf)에도 포함', /assumed: '가정: ' \+ assumed/.test(hy) && /assumed: out\.assumed \|\| undefined/.test(gw));
   check('서버: 규칙 50(가정하고 먼저 답하기)·규칙 1 가정 허용·규칙 25 가정 값', /'50\. 가정하고 먼저 답하기[^\n]*assume[^\n]*가정:[^\n]*단지·지역·이름은 가정하지 않는다/.test(gs) && /'1\. 숫자·금액[^\n]*규칙 50대로 흔한 경우를 가정\(assume\)/.test(gs) && /'25\.[^\n]*규칙 50의 assume 에 밝힌 가정 값은 넣어도 된다/.test(gs));

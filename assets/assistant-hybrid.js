@@ -521,6 +521,10 @@
         }
         if (k === 'dong' && !sp.req) continue;
         if (k === 'region' && args.dong && said(String(args.dong))) ok = true;
+        /* 넓은 지역(서울·경기·수도권·전국 등 시·도 이름 하나)은 지어낸 구체 값이 아님 — 통과(12/16 일반 AI 비교: '여의도역까지 30분 전세 5억'에 region '서울', 'LH 공고'에 '전국'이 막혀 지역을 되물음) */
+        if (k === 'region' && /^(서울|서울시|서울특별시|경기|경기도|인천|인천시|수도권|전국|부산|대구|광주|대전|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주)$/.test(String(v).trim())) ok = true;
+        /* 장소 이름의 낱말 뿌리('GTX-A 동탄역' → GTX-A·동탄)가 모두 사용자 글에 있으면 통과(같은 시험: 동탄 GTX-A 질문에 future_plans place 가 막힘) */
+        if (!ok && (k === 'place' || k === 'name')) { const ws = String(v).split(/\s+/).filter(Boolean); if (ws.length && ws.every(w => { const c = flatOf(w).replace(/(역|선|노선|지구|단지|아파트|신도시)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; })) ok = true; }
       }
       if (ok) out[k] = v; else miss.push(k);
     }
