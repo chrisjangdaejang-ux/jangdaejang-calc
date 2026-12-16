@@ -33,7 +33,7 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   check('화면: 표(redev_value 우선·cap)·진행 표시·링크', /x\.tool === 'redev_value'/.test(hy) && /cap: '재건축 투자 어림 — 추정, 가정은 아래'/.test(hy) && /redev_value: '재건축 투자 어림 계산 중'/.test(hy) && /redev_value: \['재개발 분담금 계산기', 'villa\/calc\/'\]/.test(hy));
 
   /* ② 두 단지 비교(실거래로 시세) */
-  const r = await run({ zones: '은마, 잠실주공5단지' });
+  const r = await run({ zones: '은마, 잠실주공5단지', known: 'n' });   // 구조 어림 시험(조합 공개값은 아래 따로)
   const [em, js] = r.ok ? r.value.items : [];
   check('두 단지: 결과·열 이름', r.ok && JSON.stringify(r.value.cols) === JSON.stringify(['은마', '잠실주공5단지']), r.value);
   check('시세: 가장 거래 많은 평형의 최근 실거래 중간값(은마 74㎡대 31.4억·잠실주공5 74㎡대 37억 7,700만)', em && em.price === 314000 && /74㎡대/.test(em.priceHow) && js && js.price === 377700, [em && em.price, js && js.price]);
@@ -72,11 +72,18 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   check('권리가액 미반영 표시(대지지분 없을 때)', r.assume.some(a => /권리가액/.test(a) && /감정평가 뒤 크게 달라져요/.test(a)));
 
   /* ④ 의미 없는 값은 계산 불가 */
-  const neg = await run({ zones: '은마', cost: 300 });
+  const neg = await run({ zones: '은마', cost: 300, known: 'n' });
   const n0 = neg.ok ? neg.value.items[0] : null;
   check('가정이 음수(돌려받음)를 내면 그 시나리오는 계산 불가(null)·표에 "계산 불가"', n0 && n0.contrib.lo == null && n0.total.lo == null && /계산 불가/.test(neg.value.rows[1][1]), n0 && n0.contrib);
 
   /* ⑤ 자료 없음 */
+  /* 조합 공개 추정 분담금·구청 재건축부담금 예정액 우선(대표 12/16 18:45) */
+  const kn = await run({ zones: '은마' });
+  const kx = kn.ok && kn.value.items[0];
+  check('은마: 조합 추정 분담금(2026.9 공고 76→84㎡ 7.4억) 우선·확정 아님 표시·출처', kx && kx.contrib.mid === 74000 && /조합 추정 · 2026년 9월 22일/.test(JSON.stringify(kn.value.rows)) && kn.src.some(x => /bizwatch/.test(x.url)) && kn.src.some(x => /gangnam\.go\.kr/.test(x.url)), kx && kx.contrib);
+  check('은마: 재건축부담금 예정액 줄(평균 4.6억·감경 전·확정 아님)', kn.value.rows.some(rw => /재건축부담금 예정액/.test(rw[0]) && /4\.6억|4억 6,?3/.test(rw[1])), kn.value.rows.map(r => r[0]));
+  const kc = await run({ zones: '은마', cost: 1000 });
+  check('공사비를 말하면 조합 값 대신 구조 어림', kc.ok && !kc.value.items[0].contrib.union);
   const nd = await run({ zones: '은마, 부산없는아파트' });
   check('자료 없는 단지: nodata 열(숫자 지어내지 않음)·다른 단지는 계산', nd.ok && nd.value.items[1].why === 'nodata' && nd.value.rows.every(x => x[2] === '자료 없음'), nd.value.items[1]);
   const nd2 = await run({ zones: '부산없는아파트' });
