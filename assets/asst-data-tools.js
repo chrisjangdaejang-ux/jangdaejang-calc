@@ -403,8 +403,10 @@
      새 숫자를 만들지 않아요. 서울 밖 구역은 자료가 없어요. ---------- */
   const RDC = () => root.JDJ_REDEV || req('./redev-core.js');
   const zNorm = s => String(s || '').replace(/\s/g, '').replace(/아파트|재건축|재개발|정비사업|재정비촉진(지구|구역)?|촉진(지구|구역)|정비구역|정비|구역|지구|일대|일원/g, '');
+  /* 여러 구역 나누기 — 숫자 사이 쉼표·가운뎃점('개포주공6,7단지'·'잠실우성1,2,3차'·'반포주공1단지(1,2,4주구)')은 한 이름으로 둠 */
+  const PART_RE = /\s*(?:(?<=\D)\s*[,·]|[,·](?!\s*\d)|\/|\||\bvs\.?\b|와\s|과\s|랑\s|하고\s|및\s|그리고\s)\s*/i;
   function zonesOf(q, ZS) {
-    const parts = String(q || '').split(/\s*(?:,|·|\/|\||\bvs\.?\b|와\s|과\s|랑\s|하고\s|및\s|그리고\s)\s*/i).map(s => s.trim()).filter(Boolean), out = [], seen = {}, miss = [];
+    const parts = String(q || '').split(PART_RE).map(s => s.trim()).filter(Boolean), out = [], seen = {}, miss = [];
     const add = z => { if (z && !seen[z.id]) { seen[z.id] = 1; out.push(z); } };
     parts.forEach(p => {
       const gm = /^(?:서울(?:특별)?시\s*)?([가-힣]{1,3}구)\s+(.+)$/.exec(p), gu = gm && ZS.some(z => z.gn === gm[1]) ? gm[1] : '', inGu = z => !gu || z.gn === gu;
@@ -422,6 +424,9 @@
       /* '성수2구역' → 성수전략2 (앞말·끝 숫자가 같은 한 곳) */
       const m = /^([가-힣]+?)(\d+(?:-\d+)?)$/.exec(r0);
       if (m) { const c = ZS.filter(z => { const n = zNorm(z.n); return n.indexOf(m[1]) === 0 && n.slice(-m[2].length) === m[2] && !/\d/.test(n.slice(m[1].length, n.length - m[2].length)) && inGu(z); }); if (c.length && c.length <= 2) { c.forEach(add); return; } }
+      /* '개포주공6단지' → 개포주공6,7단지(여러 단지를 묶은 구역 — 이름의 숫자 목록에 들어 있으면, 두 곳 이하일 때만) */
+      const m2 = /^([가-힣]+?)(\d+)(단지|차)?$/.exec(r0);
+      if (m2) { const c = ZS.filter(z => { const mm = /^([가-힣]+?)\(?((?:\d+[,·])+\d+)/.exec(zNorm(z.n)); return mm && mm[1].replace(/단지$/, '') === m2[1].replace(/단지$/, '') && mm[2].split(/[,·]/).indexOf(m2[2]) >= 0 && inGu(z); }); if (c.length && c.length <= 2) { c.forEach(add); return; } }
       miss.push(p);
     });
     return { zones: out, miss };
@@ -468,15 +473,9 @@
      + 취득세(tax-engine acqTax). 분담금은 사업 구조 어림(가정은 모두 assume·basis 에) — '추정'. 미래 상승률은 넣지 않음(지금 가격 수준 기준). 자료 없는 단지는 nodata. ---------- */
   const PY_ = 3.3058;
   /* 기본 가정(바꿀 때는 출처와 함께) — 공사비: 서울 재건축 최근 시공 계약·입찰가(3.3㎡당) */
-  /* 조합이 공개한 추정 분담금·구청 재건축부담금 예정액(대표 12/16 18:45 '신뢰할 수 있는 기사·조합 자료를 찾아 맞으면 쓰고, 확정이면 확정이라고'):
-     구조 어림보다 우선. 모두 '추정·예정액'(관리처분인가·준공 뒤 확정) — 출처·기준일을 함께 보여 줌. 키: 기존 전용(㎡)>새 전용(㎡), 값 만 원 */
-  const KNOWN_CONTRIB = {
-    '은마': { asOf: '2026년 9월 22일 조합원 분양신청 공고', status: '조합 추정(관리처분계획인가 때 확정 — 확정 아님)', cost: 950,
-      map: { '84>84': 43021, '76>76': 44813, '76>84': 74000, '84>109': 130900, '76>109': 162300 },
-      src: [{ t: '비즈워치 2026.9.24 — 은마 재건축, 전용 84㎡ 그대로 가도 분담금 4.3억', url: 'https://news.bizwatch.co.kr/article/real_estate/2026/09/24/0002' }, { t: '한국경제 2026.11.6 — 은마 재건축 부담금 4.6억', url: 'https://www.hankyung.com/article/2026110617271' }],
-      rcp: { avg: 46334, asOf: '2026년 10월 30일 강남구 통지', note: '재건축초과이익 부담금 예정액 1인당 평균(2035년 10월 준공 가정, 확정 아님 — 1세대 1주택 장기보유는 최대 70% 감경)', src: { t: '강남구청 보도자료 — 은마아파트 재건축부담금, 확정액 아닌 예정액', url: 'https://www.gangnam.go.kr/board/B_000031/1075588/view.do?mid=ID01' } } }
-  };
-  const knownOf = name => { const k = Object.keys(KNOWN_CONTRIB).find(k => String(name || '').replace(/\s|아파트|재건축/g, '') === k); return k ? KNOWN_CONTRIB[k] : null; };
+  /* 공개 분담금·조합원 분양가(대표 12/16 18:45·21:04 — 은마 한 곳이 아니라 모든 재건축·재개발에): assets/redev-contrib-data.js(구역 id 로 찾음)
+     구조 어림보다 우선. 상태(확정·조합 추정·보도 추정)·기준일·출처를 함께 보여 줌. 1년 넘은 자료는 '오래된 추정' */
+  const RCD = () => root.JDJ_REDEV_CONTRIB || req('./redev-contrib-data.js');
   const RV = {
     cost: [950, 1000, 1150],      // 만 원/3.3㎡ — 낮음: 목동 6·8·10·12·13단지 950~990만 원, 중간: 목동 4단지 1,010만 원(뉴시스 2026.9.14), 높음: 압구정 2·3·5구역 1,103~1,167만 원·여의도 대교 1,120만 원(뉴시스 2026.9.14·더팩트 2025.7.17)
     gfa: [1.6, 1.8, 2.0],         // 공사 연면적 ÷ 공급면적(지하 주차장·공용 시설 포함) — 목동 4단지 연면적 53만 6,434㎡ ÷ 2,436세대 = 세대당 약 220㎡(전용 84㎡ 공급 112㎡의 약 2배)
@@ -485,7 +484,10 @@
     supply: 0.75,                 // 전용률(전용 ÷ 공급) — 공급면적 = 전용 ÷ 0.75 근사
     appr: 0.7,                    // 대지지분 반영 때만: 평균 권리가액 ≈ 지금 시세의 70%(감정평가액은 보통 시세보다 낮음) 가정
     build: [3, 4],                // 착공 → 완공(입주) 공사 기간(년)
-    newYear: 2015                 // 비교 신축: 이 해 이후 준공(가까운 신축 자료 nb 가 없을 때 — 첫 실거래 해로 근사)
+    newYear: 2015,                // 비교 신축: 이 해 이후 준공(가까운 신축 자료 nb 가 없을 때 — 첫 실거래 해로 근사)
+    /* 재건축 구조 어림 보정(docs/redev-contrib-calibration.md · node tools/redev-contrib-calib.js): 공개 분담금 4곳(은마·개포주공6,7·압구정2·4)과 견주면
+       중간 가정은 46~80% 낮고 '높음' 가정이 가장 가까움(공개값 ÷ 높음 중앙값 1.05) → 가운데 = 높음 가정 × c, 위아래 = 중앙 오차 ±err%. 재개발은 견줄 곳이 1곳뿐이라 보정 안 함 */
+    rb: { c: 1.05, err: 16, n: 4 }
   };
   const RV_SRC = [{ t: '뉴시스 2026.9.14 — 목동 재건축 공사비도 평당 1000만원 시대(목동 4단지 1,010만 원·압구정 1,103~1,167만 원)', url: 'https://newsis.com/view/NISX20260914_0003788928' },
     { t: '더팩트 2025.7.17 — 강남 재건축 평당 공사비 1000만원 훌쩍(여의도 대교 1,120만 원·압구정2 1,150만 원)', url: 'https://news.tf.co.kr/read/economy/2224932.htm' }];
@@ -595,7 +597,7 @@
   async function redevValue(a, E) {
     const D = await aux(E, 'redev/zones');
     if (!D || !Array.isArray(D.z)) return { ok: false, why: 'nodata', value: { note: '재개발·재건축 구역 자료를 불러오지 못했어요' } };
-    const parts = String(a.zones || '').split(/\s*(?:,|·|\/|\||\bvs\.?\b|와\s|과\s|랑\s|하고\s|및\s|그리고\s)\s*/i).map(s => s.trim()).filter(Boolean).slice(0, 4);
+    const parts = String(a.zones || '').split(PART_RE).map(s => s.trim()).filter(Boolean).slice(0, 4);
     if (!parts.length) return { ok: false, why: 'need', need: ['zones'] };
     const priceL = namedMoneys(a.prices), contribL = namedMoneys(a.contribs);
     const newA = +a.new_area > 0 ? +a.new_area : 84, userCost = +a.cost > 0 ? +a.cost : 0;
@@ -606,6 +608,9 @@
       if (!z) { items.push({ said: part, ok: false, why: 'nodata', note: `'${clip(part, 20)}'은(는) 서울시 정비사업 추진현황(재개발·재건축 구역 자료)에 없어 어림하지 않았어요` }); continue; }
       const it = { said: part, name: z.n, gu: z.gn, dong: z.umd || '', type: (D.types || {})[z.t] || z.t, stage: `${(D.stages || {})[z.st] || z.sn || ''}`, old: z.old || 0, new: z.new || 0, zid: z.id, notes: [] };
       if (zs.length > 1) it.notes.push(`'${part}'에 맞는 구역이 ${zs.length}곳이라 가장 앞선 ${z.n}으로 계산했어요`);
+      const R_ = RCD(), KE = R_ && a.known !== 'n' ? R_.find(z.id, z.n) : null, kLab = KE ? R_.label(KE, today) : '';
+      const kMp = KE ? R_.mpOf(KE, newA) : null;
+      const kMpS = kMp ? `공개된 조합원 분양가 전용 ${kMp.area}㎡ ${kMp.lo === kMp.hi ? eok(kMp.lo) : eok(kMp.lo) + '~' + eok(kMp.hi)}(${kLab})${KE.ratio ? ` · 비례율 ${KE.ratio}%` : ''} — 내 분담금 ≈ 조합원 분양가 − 내 권리가액(감정가${KE.ratio ? ` × ${KE.ratio}%` : ' × 비례율'})` : '';
       /* 1) 지금 시세 */
       let units = []; try { units = await E.loadUnits(z.g); } catch (e) { units = []; }
       const dj = await danjiOfZone(z, part, units, E);
@@ -616,7 +621,9 @@
       if (pSaid) { it.price = pSaid.v; it.priceHow = '말씀하신 매수가'; }
       else if (now) { it.price = now.price; it.priceHow = `${band[3]}(전용 ${band[4]}㎡) ${now.last ? `마지막 실거래 달(${ymKo(now.at)}) 중간값` : `최근 3개월 실거래 중간값(${ymKo(now.at)})`}`; }
       if (dj) { it.danji = dj.d; it.band = band ? band[3] : ''; it.area = band ? band[4] : 0; }
-      if (!(it.price > 0)) { items.push(Object.assign(it, { ok: false, why: 'nodata', note: `${z.n}은(는) 아파트 실거래 자료가 없어 지금 시세를 몰라요 — 매수가를 알려 주시면 계산해요` })); continue; }
+      if (!(it.price > 0)) { const kx = KE ? [kMpS, KE.avg > 0 ? `공개된 평균 분담금 ${eok(KE.avg)}(${kLab})` : ''].filter(Boolean).join(' · ') : '';
+        if (kx) it.knownSrc = KE.src;
+        items.push(Object.assign(it, { ok: false, why: 'nodata', note: `${z.n}은(는) 아파트 실거래 자료가 없어 지금 시세를 몰라요 — 매수가를 알려 주시면 계산해요${kx ? ` (참고: ${kx})` : ''}` })); continue; }
       /* 2) 비교 신축 → 완공 뒤 예상 가치(지금 가격 수준) */
       const comps = await newComps(z, dj && dj.d, E);
       if (!comps.length) { items.push(Object.assign(it, { ok: false, why: 'nodata', note: `${z.gn}에서 최근 1년 안 84㎡대 실거래가 있는 비교 신축을 찾지 못해 완공 뒤 가치를 어림하지 않았어요` })); continue; }
@@ -632,10 +639,13 @@
       /* 3) 분담금 */
       const cSaid = contribL.find(x => nameHit(x.name, z.n, part)) || (parts.length === 1 && a.contrib != null && +a.contrib > 0 ? { v: +a.contrib } : null);
       const supPy = newA / RV.supply / PY_;
-      const KN = !cSaid && !userCost && !(+a.land > 0) && a.known !== 'n' ? knownOf(z.n) : null, akey = KN ? `${(it.area || 0) < 80 ? 76 : 84}>${Math.round(newA) < 80 ? 76 : Math.round(newA) <= 90 ? 84 : Math.round(newA) <= 112 ? 109 : Math.round(newA)}` : '';
+      /* 공개값(구역 id) — 말한 분담금·공사비·대지지분이 있으면 그 값으로 구조 어림. 기존 면적 ±5㎡ 안이면 같은 평형 */
+      const useKn = KE && !cSaid && !userCost && !(+a.land > 0), kp = useKn ? R_.pick(KE, it.area || 0, newA) : null, kAvg = useKn && !kp && KE.avg > 0 ? KE.avg : null;
+      if (KE && KE.rcp && !cSaid) { it.rcp = KE.rcp; it.knownSrc = KE.src; }
+      if (kMpS) { it.mp = kMp; it.mpS = kMpS; it.knownSrc = KE.src; }
       if (cSaid) { it.contrib = { lo: cSaid.v, mid: cSaid.v, hi: cSaid.v, said: true }; }
-      else if (KN && KN.map[akey] != null) { const v = KN.map[akey]; it.contrib = { lo: v, mid: v, hi: v, union: true, asOf: KN.asOf, status: KN.status }; it.knownSrc = KN.src;
-        if (KN.rcp) it.rcp = KN.rcp; it.notes.push(`분담금은 ${KN.asOf} 기준 ${KN.status} 값이에요(기존 ${akey.replace('>', '㎡ → 새 ')}㎡, 공사비 3.3㎡당 ${KN.cost}만 원 반영 — 공사비가 오르면 더 늘 수 있어요)`); }
+      else if (kp || kAvg != null) { const v = kp ? kp.v : kAvg; it.contrib = { lo: v, mid: v, hi: v, known: true, refund: !!(kp && kp.refund), label: kLab }; it.knownSrc = KE.src;
+        it.notes.push(`분담금은 ${kLab} 값이에요(${kp ? (kp.key.indexOf('*>') === 0 ? `평형 무관 → 새 ${kp.key.slice(2)}㎡` : `기존 ${kp.key.replace('>', '㎡ → 새 ')}㎡`) + (kp.refund ? ' — 돌려받는 돈' : '') : '평균 조합원'}${KE.cost ? `, 공사비 3.3㎡당 ${n0(KE.cost)}만 원 반영` : ''}${KE.status !== 'final' ? ' — 공사비가 오르면 더 늘 수 있어요' : ''})${KE.note ? ` · ${clip(KE.note, 140)}` : ''}`); }
       else if (it.old > 0 && it.new > 0) {
         const gen = Math.max(0, it.new - it.old);
         const sc = [0, 1, 2].map(i => {
@@ -651,7 +661,9 @@
           if (avg > 0) { landAdj = Math.round((1 - (+a.land) / avg) * it.price * RV.appr); it.land = { said: +a.land, avg: Math.round(avg * 10) / 10, adj: landAdj }; }
         }
         it.contrib = { lo: null, mid: null, hi: null, sc };
-        ['lo', 'mid', 'hi'].forEach((k, i) => { const v = sc[i].c + landAdj; it.contrib[k] = v > 0 ? Math.round(v / 100) * 100 : null; });
+        const cal = z.t === 'rb' && sc[2].c > 0 ? RV.rb : null;   // 말한 공사비도 같은 보정(높음 가정의 연면적·사업비·일반분양가에 그 공사비)
+        if (cal) { const b = sc[2].c * cal.c; [['lo', 1 - cal.err / 100], ['mid', 1], ['hi', 1 + cal.err / 100]].forEach(([k, f]) => { const v = b * f + landAdj; it.contrib[k] = v > 0 ? Math.round(v / 100) * 100 : null; }); it.contrib.err = cal.err; it.contrib.cal = 1; }
+        else ['lo', 'mid', 'hi'].forEach((k, i) => { const v = sc[i].c + landAdj; it.contrib[k] = v > 0 ? Math.round(v / 100) * 100 : null; });
         if (it.contrib.lo == null && it.contrib.mid == null && it.contrib.hi == null) it.contribNote = '가정대로면 일반분양 수익이 공사비보다 커서 음수(돌려받음)가 나와 의미 있는 값이 아니에요 — 분양가상한제·임대주택 몫으로 실제 일반분양 수익은 더 작을 수 있어 계산 불가로 둬요';
       }
       else { it.contrib = { lo: null, mid: null, hi: null }; it.contribNote = '기존·계획 가구 수 자료가 없어 분담금을 어림하지 못했어요 — 아는 분담금을 알려 주시면 계산해요'; }
@@ -669,14 +681,16 @@
       }
       it.ok = true; items.push(it);
     }
+    const kLabOf = y => { const R_ = RCD(), e = R_ && R_.find(y.zid, y.name); return e ? R_.label(e, today) : ''; };
     const good = items.filter(x => x.ok), cols = items.map(x => x.ok ? x.name.replace(/아파트$/, '') : x.said);
-    if (!good.length) return { ok: false, why: 'nodata', value: { cols, items: items.map(x => ({ said: x.said, name: x.name || '', note: x.note })), note: items.map(x => x.note).filter(Boolean).join(' / ') }, src: [{ t: '서울시 정비사업 추진현황(서울 열린데이터광장 OA-22856)', url: 'https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do' }] };
+    if (!good.length) return { ok: false, why: 'nodata', value: { cols, items: items.map(x => ({ said: x.said, name: x.name || '', note: x.note })), note: items.map(x => x.note).filter(Boolean).join(' / ') }, src: [{ t: '서울시 정비사업 추진현황(서울 열린데이터광장 OA-22856)', url: 'https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do' }].concat(items.reduce((o, x) => o.concat((x.knownSrc || []).map(k => ({ t: `${k.t}${k.date ? ` (${k.date})` : ''}`, url: k.url }))), [])) };
     const cell = (x, f) => x.ok ? f(x) : (x.note ? '자료 없음' : '');
     const compS = x => x.comps.map(c => `${c.name} ${eok(c.price)}(3.3㎡당 ${eok2(c.ppy)} · ${c.byApprox ? `첫 거래 ${c.by}년` : `${c.by}년 입주`}${c.km != null ? ` · ${c.km}km` : ''})`).join(' / ');
     const rows = [
       ['현재 시세'].concat(items.map(x => cell(x, y => `${eok(y.price)}${y.priceHow === '말씀하신 매수가' ? '(말씀하신 값)' : y.band ? `(${y.band} 실거래)` : ''}`))),
-      ['분담금 어림(추정)'].concat(items.map(x => cell(x, y => y.contrib.said ? `${eok(y.contrib.mid)}(말씀하신 값)` : y.contrib.union ? `${eok(y.contrib.mid)}(조합 추정 · ${y.contrib.asOf.replace(/ 조합원 분양신청 공고/, '')})` : rng(y.contrib.lo, y.contrib.hi, y.contrib.mid)))),
-      ...(items.some(x => x.ok && x.rcp) ? [['재건축부담금 예정액(평균·감경 전)'].concat(items.map(x => cell(x, y => y.rcp ? `${eok(y.rcp.avg)}(구청 예정액 — 확정 아님)` : '자료 없음')))] : []),
+      ['분담금 어림(추정)'].concat(items.map(x => cell(x, y => y.contrib.said ? `${eok(y.contrib.mid)}(말씀하신 값)` : y.contrib.known ? `${y.contrib.refund ? '환급 ' + eok(-y.contrib.mid) : eok(y.contrib.mid)}(${y.contrib.label})` : rng(y.contrib.lo, y.contrib.hi, y.contrib.mid) + (y.contrib.cal ? `(구조 어림 — 과거 공개값 ${RV.rb.n}곳 대비 오차 ±${RV.rb.err}%)` : y.contrib.sc ? '(구조 어림 — 공개값과 견줘 보정하지 않은 값)' : '')))),
+      ...(items.some(x => x.ok && x.mp) ? [['조합원 분양가(공개값)'].concat(items.map(x => cell(x, y => y.mp ? `전용 ${y.mp.area}㎡ ${y.mp.lo === y.mp.hi ? eok(y.mp.lo) : eok(y.mp.lo) + '~' + eok(y.mp.hi)}(${kLabOf(y)})` : '자료 없음')))] : []),
+      ...(items.some(x => x.ok && x.rcp) ? [['재건축부담금 예정액(평균·감경 전)'].concat(items.map(x => cell(x, y => y.rcp ? `${eok(y.rcp.avg)}(${ymKo(String(y.rcp.asOf || '').replace(/-/g, '').slice(0, 6))} 예정액 — 확정 아님)` : '자료 없음')))] : []),
       ['취득세 어림'].concat(items.map(x => cell(x, y => y.tax != null ? eok(y.tax) : '생략'))),
       ['총투자금'].concat(items.map(x => cell(x, y => rng(y.total.lo, y.total.hi, y.total.mid)))),
       ['비교 신축(84㎡대)'].concat(items.map(x => cell(x, compS))),
@@ -701,27 +715,31 @@
     const basis = [];
     good.forEach(x => {
       const nm = cols[items.indexOf(x)], c = x.contrib;
-      basis.push(`${nm}: 현재 시세 ${eok(x.price)}(${x.priceHow}) + 분담금 ${c.said ? eok(c.mid) + '(말씀하신 값)' : rng(c.lo, c.hi, c.mid) + '(추정)'} + 취득세 ${x.tax != null ? eok(x.tax) : '생략'} = 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`);
+      basis.push(`${nm}: 현재 시세 ${eok(x.price)}(${x.priceHow}) + 분담금 ${c.said ? eok(c.mid) + '(말씀하신 값)' : c.known ? `${c.refund ? '환급 ' + eok(-c.mid) : eok(c.mid)}(${c.label})` : rng(c.lo, c.hi, c.mid) + '(추정)'} + 취득세 ${x.tax != null ? eok(x.tax) : '생략'} = 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`);
       basis.push(`${nm} 비교 신축(${x.comps[0].how === 'nb' ? '구역 가까운 신축' : `같은 구 ${RV.newYear}년 이후 첫 실거래 단지${x.comps.some(cc => cc.km != null) ? '·가까운 순' : ''}`}): ${x.comps.map(cc => `${cc.name} ${cc.band} ${eok(cc.price)}(3.3㎡당 ${eok2(cc.ppy)}, ${ymKo(cc.at)}${cc.last ? ' 마지막 거래' : ''})`).join(' · ')} → 전용 ${newA}㎡ 환산 ${rng(x.value.lo, x.value.hi, x.value.mid)}`);
+      if (!c.said && c.sc && c.cal) basis.push(`${nm} 분담금 보정: 과거 공개 분담금 ${RV.rb.n}곳(은마·개포주공6,7·압구정2·4구역)과 견주면 중간 가정이 크게 낮고 높음 가정이 가장 가까워, 높음 가정 × ${RV.rb.c}를 가운데로 위아래 ±${RV.rb.err}%(중앙 오차)로 잡았어요`);
       if (!c.said && c.sc) basis.push(`${nm} 분담금 구조(평균 조합원·모두 전용 ${newA}㎡ 받는다고 볼 때): [계획 ${n0(x.new)}세대 × 세대당 공사·사업비 ${c.sc.map(s => eok(s.unitCost)).join('/')} − 일반분양 ${n0(Math.max(0, x.new - x.old))}세대 × 일반분양가 ${c.sc.map(s => eok(s.genP)).join('/')}] ÷ 기존 ${n0(x.old)}가구${x.land ? ` + 대지지분 보정 ${eokS(x.land.adj)}(말씀하신 ${x.land.said}평 · 구역 평균 약 ${x.land.avg}평)` : ''} (낮음/중간/높음)`);
       if (x.contribNote) basis.push(`${nm}: ${x.contribNote}`);
+      if (x.mpS) basis.push(`${nm}: ${x.mpS}`);
       if (x.done) basis.push(`${nm} 완공 예상: ${x.done.how}`);
     });
     const assume = [
       `분담금은 추정이에요 — 공사비 3.3㎡당 ${userCost ? n0(userCost) + '만 원(말씀하신 값)' : RV.cost.map(n0).join('/') + '만 원(낮음/중간/높음 — 서울 재건축 최근 시공 계약·입찰가)'}, 공사 연면적 = 공급면적 × ${RV.gfa.join('/')}배(지하 주차장·공용 포함), 공급면적 = 전용 ÷ ${RV.supply}, 기타 사업비 ${RV.etc.map(r => Math.round(r * 100)).join('/')}%, 일반분양가 = 비교 신축 시세의 ${RV.sale.map(r => Math.round(r * 100)).join('/')}%`,
       a.land > 0 && parts.length === 1 ? `대지지분 보정: 평균 권리가액 ≈ 지금 시세의 ${Math.round(RV.appr * 100)}%, 구역 평균 대지지분 = 구역 경계 면적 ÷ 기존 가구(거친 근사)` : '개인별 권리가액(감정평가) 차이는 반영하지 않은 평균 조합원 기준이에요 — 감정평가 뒤 크게 달라져요(대지지분이 평균보다 크면 분담금이 줄어요)',
+      ...(good.some(x => x.contrib && x.contrib.cal) ? [`재건축 분담금 어림은 과거 공개 분담금 ${RV.rb.n}곳과 견줘 보정했어요(높음 가정 × ${RV.rb.c}를 가운데로 — 과거 공개값 ${RV.rb.n}곳 대비 오차 ±${RV.rb.err}%)`] : []),
+      ...(good.some(x => x.contrib && x.contrib.known) ? ['공개된 분담금(조합 공고·관리처분·보도)이 있는 곳은 그 값을 썼어요 — 확정이 아니면 공사비·분양가에 따라 바뀌어요'] : []),
       '완공 뒤 가치는 지금 비교 신축 가격 수준 그대로예요(앞으로 오르내림은 넣지 않았어요)',
       ...(good.some(x => x.rcp) ? ['재건축부담금 예정액은 감경 전 평균 — 총투자금 높음엔 그대로, 중간엔 절반(1세대 1주택 장기보유 감경 어림)을 더했어요'] : []),
       '취득세는 무주택자가 1주택으로 살 때 일반 세율이에요(집이 이미 있으면 훨씬 커요) · 보유세·대출 이자·이주비 이자는 빼고 계산했어요',
       '계획 세대 중 공공임대(싼 값에 넘김)·분양가상한제가 있으면 일반분양 수익이 더 작아 분담금이 늘어요'
     ].concat(good.reduce((o, x) => o.concat(x.notes.map(n => `${cols[items.indexOf(x)]}: ${n}`)), []), a.assume ? [`가정(대화): ${clip(a.assume, 120)}`] : []);
     const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }, { t: '서울시 정비사업 추진현황(서울 열린데이터광장 OA-22856)', url: 'https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do' }].concat(RV_SRC, [{ t: '지방세법 제11조(취득세 세율)', url: 'https://www.law.go.kr/법령/지방세법' }]);
-    good.forEach(x => { (x.knownSrc || []).forEach(k => src.push(k)); if (x.rcp && x.rcp.src) src.push(x.rcp.src); });
+    items.forEach(x => { (x.knownSrc || []).forEach(k => { if (!src.some(s0 => s0.url === k.url)) src.push({ t: `${k.t}${k.date ? ` (${k.date})` : ''}`, url: k.url }); }); if (x.ok && x.rcp && x.rcp.src) [].concat(x.rcp.src).forEach(k => { if (!src.some(s0 => s0.url === k.url)) src.push({ t: `${k.t}${k.date ? ` (${k.date})` : ''}`, url: k.url }); }); });
     const links = good.slice(0, 2).map(x => ({ t: `${x.name} 구역 정보(단계·착공 예상)`, href: `villa/z/${encodeURIComponent(x.zid)}/` })).concat([{ t: '재개발 분담금 계산기', href: 'villa/calc/' }]);
     const asOfM = good.map(x => x.comps.map(c => c.at)).reduce((p, q) => p.concat(q), []).concat(good.map(x => x.danji ? '' : '')).filter(Boolean).sort().pop();
     const tnote = `가정(추정): 공사비 3.3㎡당 ${userCost ? n0(userCost) + '만 원' : RV.cost.map(n0).join('/') + '만 원'} · 기타 사업비 ${RV.etc.map(r => Math.round(r * 100)).join('/')}% · 일반분양가 신축 시세의 ${RV.sale.map(r => Math.round(r * 100)).join('/')}%(낮음/중간/높음) · 평균 조합원 기준 · 신축 가격은 지금 수준 그대로 — 자세히는 '기준·출처 보기'`;
     return { ok: true, value: { head, cols, rows, tnote, cap: '재건축 투자 어림 — 추정, 가정은 아래', newArea: newA,
-      items: items.map(x => x.ok ? { name: x.name, gu: x.gu, stage: x.stage, price: x.price, priceHow: x.priceHow, contrib: { lo: x.contrib.lo, mid: x.contrib.mid, hi: x.contrib.hi, said: !!x.contrib.said }, tax: x.tax, total: x.total, value: x.value, gain: x.gain, comps: x.comps.map(c => ({ name: c.name, band: c.band, price: c.price, ppy: c.ppy, at: c.at, by: c.by, km: c.km })), done: x.done ? { lo: x.done.lo, hi: x.done.hi } : null, annual: x.annual, years: x.years, notes: x.notes } : { said: x.said, name: x.name || '', why: 'nodata', note: x.note }),
+      items: items.map(x => x.ok ? { name: x.name, gu: x.gu, stage: x.stage, price: x.price, priceHow: x.priceHow, contrib: { lo: x.contrib.lo, mid: x.contrib.mid, hi: x.contrib.hi, said: !!x.contrib.said, known: !!x.contrib.known, refund: !!x.contrib.refund, label: x.contrib.label || '', err: x.contrib.err || null, cal: !!x.contrib.cal }, mp: x.mp || null, tax: x.tax, total: x.total, value: x.value, gain: x.gain, comps: x.comps.map(c => ({ name: c.name, band: c.band, price: c.price, ppy: c.ppy, at: c.at, by: c.by, km: c.km })), done: x.done ? { lo: x.done.lo, hi: x.done.hi } : null, annual: x.annual, years: x.years, notes: x.notes } : { said: x.said, name: x.name || '', why: 'nodata', note: x.note }),
       note: '분담금·차익은 사업 구조로 낸 어림(추정)이라 확정 수익이 아니에요. 조합 공식 추정 분담금·감정평가가 나오면 그 값으로 다시 계산하세요.', links },
       basis: basis.slice(0, 12), asOf: [asOfM ? `실거래 ${ymKo(asOfM)}까지` : '', D.asof ? `서울시 정비사업 추진현황 ${ymKo(D.asof)} 자료` : '', T && T.AS_OF ? `세법 기준일 ${T.AS_OF}` : ''].filter(Boolean).join(' · '),
       assume, src, links };
