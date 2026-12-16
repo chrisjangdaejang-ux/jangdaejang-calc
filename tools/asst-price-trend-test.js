@@ -6,7 +6,8 @@ const LLM = require(path.join(__dirname, '../assets/llm-gateway.js'));
 const FX = path.join(__dirname, 'fixtures/trend/');
 const ix = JSON.parse(fs.readFileSync(FX + 'index.json', 'utf8'));
 const rd = f => fs.existsSync(FX + f) ? JSON.parse(fs.readFileSync(FX + f, 'utf8')) : null;
-const E = { ix, loadAux: async p => { const m = /^brief\/(wk\/)?(\d{5})$/.exec(p); return m ? rd((m[1] ? 'wk-' : 'brief-') + m[2] + '.json') : null; } };
+const M = require(path.join(__dirname, '../assets/mine-core.js'));
+const E = { ix, M, loadSido: async sd => sd === 's00' ? rd('s00-11680.json').units : null, loadAux: async p => { const m = /^brief\/(wk\/)?(\d{5})$/.exec(p); return m ? rd((m[1] ? 'wk-' : 'brief-') + m[2] + '.json') : null; } };
 let pass = 0, fail = 0; const check = (n, c, i) => { if (c) pass++; else { fail++; console.log('  실패: ' + n, i === undefined ? '' : JSON.stringify(i).slice(0, 400)); } };
 (async () => {
   const g = await TL.run({ id: 't', tool: 'price_trend', args: { region: '강남권' } }, E);
@@ -23,12 +24,18 @@ let pass = 0, fail = 0; const check = (n, c, i) => { if (c) pass++; else { fail+
   const yoy = Math.round((av(now) / av(ya) - 1) * 1000) / 10;
   check('1년 전 같은 3개월 대비(독립 계산)', k.value.all.yoy === yoy, [k.value.all.yoy, yoy]);
   check('같은 집 비교가 아니라는 안내·실거래 신고 지연 안내', k.value.notes.some(x => /같은 집 비교가 아니에요/.test(x)) && k.value.notes.some(x => /30일 안/.test(x)));
+  /* 대표 12/16 09:33: 퍼센트를 실제 가격으로 */
+  const ex = k.value.examples || [];
+  check('실제 가격 예시: 거래 많은 단지·평형 직전 3개월 → 최근 달(억 원)', ex.length >= 3 && ex.every(x => x.before > 0 && x.now > 0 && x.apt) && k.value.lines.some(l => /^실제 가격으로 보면/.test(l)) && k.value.lines.some(l => /억.*→.*억/.test(l)), k.value.lines);
+  const e0 = ex[0]; check('예시 변화율 = (지금 ÷ 이전 − 1)(독립 계산, 반올림 차 0.2% 안)', e0 && Math.abs(e0.chg - (e0.now / e0.before - 1) * 100) < 0.2, e0);
+  check('쉽게 말해: OO억 집이면 약 OO만 원(100만 원 단위)', k.value.lines.some(l => /^쉽게 말해: 최근 30일 변화 -?\d+(\.\d)?%는 .*억.*짜리 집이면 약 .*00만 원 (낮게|높게) 거래된 정도예요\.$/.test(l)), k.value.lines.filter(l => /쉽게/.test(l)));
+  check('지금이 최고 수준이면 "지금이 3년 안 가장 높은 수준"(최고 대비 0% 대신)', !k.value.lines.some(l => /최고[^\n]*보다 0%/.test(l)));
   const m = await TL.run({ id: 't3', tool: 'price_trend', args: { region: '마용성' } }, E);
   check('마용성 = 마포·용산·성동', m.ok && /마포구/.test(m.value.region) && /용산구/.test(m.value.region) && /성동구/.test(m.value.region));
   const c = await TL.run({ id: 't4', tool: 'price_trend', args: { region: '강남구, 송파구' } }, E);
   check('여러 구 쉼표', c.ok && c.value.rows.length === 2, c.value && c.value.region);
   const sd = await TL.run({ id: 't5', tool: 'price_trend', args: { region: '서울' } }, E);
-  check('서울 전체: 구별은 가장 내린·오른 곳만(줄 수 제한)', sd.ok && sd.value.lines.length <= 12, sd.value && sd.value.lines.length);
+  check('서울 전체: 구별은 가장 내린·오른 곳만(줄 수 제한)', sd.ok && sd.value.lines.length <= 20, sd.value && sd.value.lines.length);
   const x = await TL.run({ id: 't6', tool: 'price_trend', args: { region: '없는동네구' } }, E);
   check('모르는 지역: 되묻기', !x.ok && x.why === 'need');
   const d = LLM.toolDefs(TL).find(t => t.name === 'price_trend');
