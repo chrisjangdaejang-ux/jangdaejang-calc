@@ -1,0 +1,32 @@
+/* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 — 105개 중 36개에서 일반 AI 가 더 나음, 거의 모두 되묻기·미루기)
+   ① 도구 설명에 assume 인자(계산 인자가 있는 도구만, 단지·지역 도구는 없음) ② AI 가 assume 을 밝히고 넣은 계산 값은 근거 확인 통과·결과에 '가정:' 표시
+   ③ assume 없으면 예전처럼 ask_user ④ 단지·지역은 assume 이 있어도 막음 ⑤ 서버 규칙 50·규칙 1·25. 실행: node tools/asst-assume-test.js */
+const fs = require('fs'), path = require('path');
+const R = require('./assistant-eval/run.js'), TL = require('../assets/assistant-tools.js'), LLM = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js');
+const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; console.log('✗', n, x === undefined ? '' : JSON.stringify(x).slice(0, 500)); } };
+(async () => {
+  const defs = LLM.toolDefs(TL), D = n => defs.find(d => d.name === n);
+  check('도구 설명: 계산 도구(loan_limit·transfer_tax·chungyak·calc_card)에 assume', ['loan_limit', 'transfer_tax', 'chungyak', 'calc_card'].every(n => D(n) && D(n).parameters.properties.assume), defs.filter(d => !d.parameters.properties.assume).map(d => d.name));
+  check('도구 설명: 단지 찾기(danji_find)·구역(redev_zone)에는 assume 없음', !D('danji_find').parameters.properties.assume && !D('redev_zone').parameters.properties.assume);
+  check('도구 설명 길이: 서버 자름(3000자) 안', defs.every(d => JSON.stringify(d.parameters).length < 3000), defs.map(d => [d.name, JSON.stringify(d.parameters).length]).filter(x => x[1] >= 3000));
+  const E = Object.assign(R.envOf(), { rules: R.rulesOf() });
+  /* 가짜 창구: AI 가 도구를 한 번 부르고, 그 결과를 돌려받아 끝냄 */
+  const mkGw = call => ({ cfg: { on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678' }, adapter: () => ({ ready: () => true }), state: { srvLive: true, live: true },
+    chat: async (req, cb) => { const r = await cb(call.name, call.args); return { ok: true, text: '가정: 무주택·연 4.5% 기준이면 …', results: [{ tool: call.name, args: call.args, r }], won: 0.3, tier: 'luna', model: 'gpt-6-luna', rounds: 2 }; } });
+  const run = async (q, call) => { const H = HYB.create({ gw: mkGw(call), E }); const o = await H.handle(q, null, { live: true, first: 1, turns: [], users: [] }); return o && o.trace && o.trace.res ? o.trace : o; };
+  const q1 = '연봉 7천이면 대출 얼마나 나와요?';
+  const t1 = await run(q1, { name: 'loan_limit', args: { price: 80000, income: 7000, own: 'none', rate: 4, assume: '무주택·수도권 8억 아파트·연 4%·40년 만기' } });
+  const r1 = t1 && t1.res && t1.res[0] && t1.res[0].r;
+  check('assume 있음: 사용자가 말 안 한 집값 8억·금리 4% 통과 → 계산됨(ok)·결과에 가정 표시', r1 && r1.ok === true && /^가정: 무주택/.test(r1.assumed), t1 && t1.res);
+  const t2 = await run(q1, { name: 'loan_limit', args: { price: 80000, income: 7000, own: 'none', rate: 4 } });
+  const r2 = t2 && t2.res && t2.res[0] && t2.res[0].r;
+  check('assume 없음: 예전처럼 ask_user(지어낸 값 막기 유지)', r2 && r2.ok === false && r2.why === 'ask_user', t2 && t2.res);
+  const t3 = await run('은마 전세가율 얼마예요', { name: 'danji_compare', args: { a: { code: '11680', dong: '대치동', apt: '은마' }, b: { code: '11680', dong: '대치동', apt: '래미안대치팰리스' }, assume: '비교 대상 가정' } });
+  const r3 = t3 && t3.res && t3.res[0] && t3.res[0].r;
+  check('단지는 assume 이 있어도 가정 금지(ask_user)', r3 && r3.ok === false && r3.why === 'ask_user', t3 && t3.res);
+  const hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8'), gw = fs.readFileSync(path.join(__dirname, '../assets/llm-gateway.js'), 'utf8');
+  check('결과에 가정 표시(assumed) · AI 에 넘기는 결과(slimOf)에도 포함', /assumed: '가정: ' \+ assumed/.test(hy) && /assumed: out\.assumed \|\| undefined/.test(gw));
+  check('서버: 규칙 50(가정하고 먼저 답하기)·규칙 1 가정 허용·규칙 25 가정 값', /'50\. 가정하고 먼저 답하기[^\n]*assume[^\n]*가정:[^\n]*단지·지역·이름은 가정하지 않는다/.test(gs) && /'1\. 숫자·금액[^\n]*규칙 50대로 흔한 경우를 가정\(assume\)/.test(gs) && /'25\.[^\n]*규칙 50의 assume 에 밝힌 가정 값은 넣어도 된다/.test(gs));
+  console.log(`asst-assume: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
+})();

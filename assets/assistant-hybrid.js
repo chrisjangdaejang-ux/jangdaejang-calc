@@ -731,6 +731,13 @@
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), ctab: ctabOf(t, info), pre, preMs }, async (name, args) => {
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3) });
+      /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 — 되묻기 36건): AI 가 assume(가정 한 줄)을 밝히고 넣은 계산 값(금액·숫자·날짜·선택지·짧은 질문)은 통과 — 단지·지역·이름은 가정 금지.
+         결과에 assumed 를 붙여 답과 숫자 검사(numGuard)가 가정 숫자를 근거로 알게 함 */
+      const asm = args && typeof args.assume === 'string' ? args.assume.trim().slice(0, 160) : '';
+      let assumed = '';
+      if (g.miss.length && asm) { const sp = (T.TOOLS[name] || {}).args || {}, AS = { money: 1, int: 1, when: 1, enum: 1, q: 1 };
+        if (g.miss.every(k => sp[k] && AS[sp[k].type])) { g.args = Object.assign({}, g.args); g.miss.forEach(k => { g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
+      else if (asm) assumed = asm;
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
       /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
       if (name === 'acq_tax' && g.args && g.args.over85 === 'y' && !/(8[6-9]|9\d|1\d\d|2\d\d)\s*(㎡|m2|제곱|평형)|([3-9]\d)\s*평|대형|85\s*(㎡)?\s*(초과|넘)/.test(texts.join(' '))) { const a2 = Object.assign({}, g.args); delete a2.over85; g.args = a2; }
@@ -743,6 +750,7 @@
         const d = ACD.resolveMany(CF, res.value.cands);
         if (d) res = await T.run({ id: 'c', tool: name, args: { name: `${d.dong} ${d.apt}` } }, E);
       }
+      if (assumed && res && typeof res === 'object') res = Object.assign({}, res, { assumed: '가정: ' + assumed });
       prior.push({ tool: name, r: res }); return res;
     });
     if (!r || !r.ok) return { fallback: (r && r.why) || 'chat', lat: r && r.lat };
