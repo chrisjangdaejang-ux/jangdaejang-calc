@@ -85,8 +85,9 @@
 <script src="../assets/villa-gap.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/trackrec-core.js?v=2"></script>
-<script src="../assets/asst-data-tools.js?v=1"></script>
-<script src="../assets/assistant-tools.js?v=30"></script>
+<script src="../assets/asst-data-tools.js?v=2"></script>
+<script src="../assets/asst-trend.js?v=1"></script>
+<script src="../assets/assistant-tools.js?v=31"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/assistant-hybrid.js?v=39"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
@@ -1216,7 +1217,7 @@ html body.gchat-on .jtab{display:flex!important}
     liveReady: function () { return LIVE_P ? Promise.race([LIVE_P.catch(function () {}), new Promise(function (r) { setTimeout(r, 6000); })]) : Promise.resolve(); },
     llmFirst: HY ? function () { return !!(HY.live && HY.live()) && (HYLIVE || HYPUB) && (HYPUB || !(CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))); } : null,
     ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
-    force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: '부동산, 무엇이든 물어보세요', scroll: scrollHook,
+    force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: BOTNM0 + '에게 무엇이든 물어보세요', scroll: scrollHook,
     keepPre: keepPre,   // v20 먼저 보여 준 카드 아래에 AI 문장이 붙을 때: 카드 윗부분은 화면에 남긴 채 AI 문장 시작이 보이게(맨 아래로 휙 내려가지 않게)
     greet: GREET,
     onTurn: function (fresh, S0) {
