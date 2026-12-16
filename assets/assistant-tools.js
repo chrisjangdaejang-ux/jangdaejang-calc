@@ -572,7 +572,15 @@
       if (!docs.length) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t } };
       const R = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: 5, off: +a.offset || 0, dong: dong, jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: a.price_max || 0 });
       if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: R.head, total: R.total, note: dong ? `${dong} 안에는 최근 1년 비교할 거래가 없었어요. 구 전체로 넓혀 볼 수 있어요.` : '' } };
-      return { ok: true, value: { head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }] };
+      /* 비슷한 다른 종류 단추(대표 12/16 21:33 — 오피스텔·빌라 구분을 모르는 분께 '빌라도 찾아드릴까요?'): 그 종류 자료 파일이 실제로 있을 때만 · 처음 보는 사람용 한 줄 차이 */
+      let quick, kindNote;
+      if (a.kind === 'offi' || a.kind === 'villa') {
+        const BS = root.JDJ_BSEARCH || req('./asst-budget-search.js'), sib = a.kind === 'offi' ? [['villa', 'villa', '빌라(다세대)'], ['apt', '', '아파트']] : [['offi', 'offi', '오피스텔'], ['apt', '', '아파트']];
+        const has = await Promise.all(sib.map(([k, f]) => f ? Promise.resolve(E.loadNR(f, codes[0])).then(d => !!d).catch(() => false) : Promise.resolve(!!(ix.sgg || {})[codes[0]])));
+        quick = sib.filter((x, i) => has[i]).map(([k, f, b]) => [`~${rg.short || rg.name}${dong ? ' ' + dong : ''} ${b}도 같은 기준으로 보여 줘`, `${b}도 보기`]);
+        kindNote = BS && BS.KIND_NOTE ? [BS.KIND_NOTE[a.kind]].filter(Boolean) : undefined;
+      }
+      return { ok: true, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
   const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';
@@ -784,8 +792,8 @@
   });
 
   /* 예산·통근 조건으로 단지 찾기(대표 12/15 실제 화면 — '전세 10억 서울 아파트' → '삼성역까지 대중교통 30분'에 '후보를 찾지 못했어요'): 로직은 assets/asst-budget-search.js(통근 어림은 assets/asst-transit.js) */
-  TOOLS.budget_search = { t: '예산·통근 조건 단지 찾기', d: 'deal: jeonse 전세·sale 매매·wolse 월세. max·min: 만 원(전세는 보증금, 사용자가 말한 예산 그대로). region: 시·도나 시·군·구(예 서울·부산·강남구). commute_to: 직장·목적지 지하철역 이름(예 삼성역), commute_max: 대중교통 최대 분, 둘 다 있을 때만 통근 조건(집예보는 지하철+도보 어림한 추정이라 결과의 추정 표시를 그대로 전하세요). area: 전용㎡(84 → 76~92). rent_max: 월세 상한(만 원). kind: 기본 apt(아파트만 — villa·offi 는 안내만). sort: best(추천 순, 기본 — 통근·넓이·거래 수 함께)·area(넓은 면적)·cheap(금액 낮은)·commute·trades·price. n: 기본 3, all=전체 보기(최대 30). 사용자가 예산·지역·통근 조건을 말하면 단지 이름을 묻지 말고 먼저 이 도구로 후보를 찾고, rows 의 단지·값·기준 월·통근 시간을 그대로 쓰세요.',
-    args: { deal: { type: 'enum', opts: ['jeonse', 'sale', 'wolse'], req: 1 }, max: { type: 'money', req: 1 }, region: { type: 'str', req: 1 }, min: { type: 'money' }, area: { type: 'int', min: 20, max: 300 }, rent_max: { type: 'money' }, kind: { type: 'enum', opts: ['apt', 'villa', 'offi'] }, commute_to: { type: 'str' }, commute_max: { type: 'int', min: 5, max: 120 }, sort: { type: 'enum', opts: ['best', 'area', 'cheap', 'commute', 'trades', 'price'] }, n: { type: 'enum', opts: ['3', '5', '10', 'all'] } },
+  TOOLS.budget_search = { t: '예산·통근·역 조건 집 찾기(아파트·오피스텔·빌라·원룸 전월세)', d: 'deal jeonse 전세·sale 매매·wolse 월세. 월세는 rent_max(월세 상한 만 원)·deposit_max(보증금 상한, 말 안 했으면 비움 — max 에 월세를 넣지 않기). 전세·매매는 max·min(만 원). kind apt·offi 오피스텔·villa 빌라·house 단독·다가구 원룸(오피스텔·빌라·원룸은 전월세만). region 시·도나 구, 역·생활권(강남역·여의도)은 station 에(도보 15분 안). commute_to 역·commute_max 분(말 안 했으면 assume 에 40분 가정). area 전용㎡. sort best·area·cheap·near·trades. n 3·5·10·all. 실제 계약된 값(광고 아님) — rows·fit(이런 경우에 적합)·tips(관리비·계약 체크)·ask 를 그대로 쓰세요.',
+    args: { deal: { type: 'enum', opts: ['jeonse', 'sale', 'wolse'], req: 1 }, max: { type: 'money' }, region: { type: 'str', req: 1 }, min: { type: 'money' }, area: { type: 'int', min: 10, max: 300 }, rent_max: { type: 'money' }, deposit_max: { type: 'money' }, kind: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'] }, station: { type: 'str' }, commute_to: { type: 'str' }, commute_max: { type: 'int', min: 5, max: 120 }, sort: { type: 'enum', opts: ['best', 'area', 'cheap', 'commute', 'near', 'trades', 'price'] }, n: { type: 'enum', opts: ['3', '5', '10', 'all'] } },
     async run(a, E) { const B = root.JDJ_BSEARCH || req('./asst-budget-search.js'); return B ? B.run(a, E) : { ok: false, why: 'nodata' }; } };
 
   /* 모든 자료 연결(대표 12/15 11:01 '집예보가 가지고 있는 모든 자료를 AI가 사용할 수 있게' · 11:13 '묻지 않은 것도 먼저'): 화면에만 쓰이던 공개 자료 → 도구. 로직은 assets/asst-data-tools.js(화면과 같은 함수·문구)

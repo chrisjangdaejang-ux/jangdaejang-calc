@@ -102,7 +102,9 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   const n5 = await call({ deal: 'jeonse', max: 50000, region: '가나다라', commute_to: '삼성역', commute_max: 30 });
   check('없음: 지역을 못 찾으면 되묻기', !n5.ok && n5.why === 'need' && n5.need[0] === 'region', n5);
   const n6 = await call({ deal: 'jeonse', max: 50000, region: '서울', kind: 'villa' });
-  check('없음: 빌라는 이 도구가 아니라 nonres_rank 안내', !n6.ok && /nonres_rank/.test(n6.value.next), n6);
+  check('빌라 전세: 이제 이 도구가 실제 계약(rent/v)으로 찾음(12/16 경쟁 AI 비교) · 매매만 nonres_rank 안내', n6.ok && /빌라/.test(n6.value.head), n6.why);
+  const n6b = await call({ deal: 'sale', max: 50000, region: '서울', kind: 'villa' });
+  check('빌라 매매는 nonres_rank 안내', !n6b.ok && /nonres_rank/.test(n6b.value.next), n6b);
   const n7 = await call({ deal: 'jeonse', max: 100000, region: '서울', commute_to: '삼성역', commute_max: 5 });
   check('없음: 5분 안(역 근처 단지 없음)이면 가까운 후보라도 설명', !n7.ok ? n7.why === 'nomatch' && /통근 5분/.test(n7.value.head + n7.value.notes.join(' ')) : n7.value.items.every(x => x.commute <= 5), n7.why);
   const d0 = await call({ deal: 'sale', max: 200000, region: 'seoul', commute_to: '삼성역', commute_max: 40 });
@@ -110,7 +112,7 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
 
   /* ⑦ 도구 등록·서버 허용 목록 */
   const T = TL.TOOLS.budget_search;
-  check('등록: 도구 목록에 있음·필수 deal·max·region', TL.NAMES.indexOf('budget_search') >= 0 && ['deal', 'max', 'region'].every(k => T.args[k].req) && !T.args.commute_to.req);
+  check('등록: 도구 목록에 있음·필수 deal·region(월세는 max 없이 rent_max 만 가능 — 12/16)', TL.NAMES.indexOf('budget_search') >= 0 && ['deal', 'region'].every(k => T.args[k].req) && !T.args.max.req && !T.args.commute_to.req);
   const def = LG.toolDefs(TL).find(x => x.name === 'budget_search');
   check('등록: 설명 600자 안', def && def.description.length <= 600, def && def.description.length);
   check('등록: 모르는 거래 종류는 거부', !TL.checkCall({ tool: 'budget_search', args: { deal: 'buy', max: 1, region: '서울' } }).ok);
