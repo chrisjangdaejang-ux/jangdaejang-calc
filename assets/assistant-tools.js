@@ -347,7 +347,7 @@
      + price(만 원, 사용자가 말한 예산 또는 recent_trades 결과)를 주면 비슷한 시세에서 이미 개통했거나 목표가 확실한 역 주변 2~3곳.
      자료: data/plans/future-plans.json(공식 발표·발표 보도로 확인한 것만) · station-prices.json — E.future = { D, SP, xyOf(d) } (assets/future-core.js 계산) */
   TOOLS.future_plans = { t: '미래 계획(철도·개발)', d: '단지·역·노선 주변 철도·개발 계획의 단계와 공식 목표 시기, 지연 이력, 주의사항. 목표 연도는 결과의 due 에 있을 때만 말하고, 없으면 공식 목표가 없다고 말하세요. 오른다·내린다 예측 금지.',
-    args: { danji: { type: 'danji' }, place: { type: 'str' }, price: { type: 'money' }, commute: { type: 'str' } },
+    args: { danji: { type: 'danji' }, place: { type: 'str' }, region: { type: 'str' }, price: { type: 'money' }, commute: { type: 'str' } },
     async run(a, E) {
       const FC = (root.JDJ_FUT_CORE || req('./future-core.js')), FU = E && E.future;
       if (!FC || !FU || !FU.D) return { ok: false, why: 'nodata' };
@@ -502,6 +502,18 @@
       const basis = `${where} 빌라(연립·다세대) 중 같은 건물·같은 평형의 매매와 전세가 모두 확인되고 갭이 있는 ${R.total}곳 평형${budget ? `에서 갭 ${W(budget)} 이하 ${R.n}곳` : ''}${a.area ? `(전용 ${a.area}㎡ ±8㎡)` : ''}${R.n ? `, ${budget ? '갭 낮은 순' : '계약 수 많은 순'} ${items.length}곳` : ' — 조건에 맞는 사례가 없어요'}`;
       return { ok: true, value: { region: where, dong, n: R.n, items, total: R.total }, basis: [basis], asOf: R.to ? ymDotG(R.to) + ' 기준' : '', assume, src: [{ t: '국토교통부 연립·다세대 매매·전월세 실거래가', url: 'https://rt.molit.go.kr/' }] };
     } };
+  /* 전세보증 사고 시·도 합계(more.json sd[약칭].jacc — 공표 자료 그대로): 12/16 실제 AI 시험 '서울 전세사고'처럼 시·도만 말한 질문(구별 숫자는 region-stats-core query) */
+  async function jaccSido(RS, key) {
+    const D = RS.load ? await RS.load() : null, j = D && D.sd && D.sd[key] && D.sd[key].jacc;
+    if (!j) return { ok: false, why: 'need', need: ['region'], value: { said: key, note: '구 이름으로 물어봐 주세요' } };
+    const S = (D.src || {}).jacc || {}, at = S.at || '', when = at ? `${at.slice(0, 4)}년 ${+at.slice(4, 6)}월 ${+at.slice(6, 8)}일 공표 파일` : '공표 파일';
+    const n0k = v => Math.round(+v || 0).toLocaleString('ko-KR'), eok = v => v == null ? '-' : v >= 1e8 ? `${(Math.round(v / 1e7) / 10).toLocaleString('ko-KR')}억 원` : `${n0k(v / 1e4)}만 원`;
+    const nums = [{ k: `${key} 전세보증 사고`, v: `${n0k(j[0])}건`, s: `사고 금액 ${eok(j[1])}` }, { k: '사고율(공사 공표)', v: `${j[2]}%` }];
+    const say = `주택도시보증공사가 낸 ${when} 기준으로 ${key} 전체 전세금반환보증 사고는 ${n0k(j[0])}건(사고 금액 ${eok(j[1])}), 공사가 공표한 사고율은 ${j[2]}%예요. 구별 숫자는 구 이름으로 물어봐 주세요.`;
+    return { ok: true, value: { head: `${key} 전세보증 사고 ${nums[0].v}(사고율 ${j[2]}%)`, area: key, topic: 'jacc', main: { k: '전세보증 사고', v: nums[0].v }, nums, say },
+      asOf: `${when}${S.got ? ` · 집예보가 받은 날 ${S.got}` : ''}`, src: [{ t: S.nm || '주택도시보증공사 지역별 전세금반환보증 사고현황', url: S.url || '' }],
+      assume: ['보증에 가입한 전세 계약만 세요(가입 안 한 계약의 사고는 빠져요)', '사고율의 정확한 정의는 주택도시보증공사 원문을 따라요'] };
+  }
   TOOLS.region_stats = { t: '동네 구성 통계', d: 'topic: hh 1·2인 세대 비중, age 지은 지 30년 넘은 집 비중, own 무주택·다주택 가구, vac 빈집 비율, com 출퇴근·통학 지역, jacc 전세금반환보증 사고(건수·금액·사고율), bp 시·도 민간아파트 평균 분양가. region 에 구·시·군 이름(bp 는 시·도 이름도 됨). 통계 사실만 말하고 집값이 오른다·내린다는 말은 하지 마세요.',
     args: { topic: { type: 'enum', opts: ['hh', 'age', 'own', 'vac', 'com', 'jacc', 'bp'], req: 1 }, code: { type: 'code' }, region: { type: 'str' } },
     async run(a, E) {
@@ -512,7 +524,8 @@
         if (ex && ex.region && /^\d{5}$/.test(ex.region.code || '')) { code = ex.region.code; name = ex.region.name || ''; }
       }
       const sidoShort = a.region ? RS.sidoOf(a.region) : '';
-      if (!code && !(a.topic === 'bp' && sidoShort)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
+      if (!code && !((a.topic === 'bp' || a.topic === 'jacc') && sidoShort)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
+      if (!code && a.topic === 'jacc') return jaccSido(RS, sidoShort);
       return RS.query({ topic: a.topic, code, name, sidoShort });
     } };
 
@@ -570,10 +583,21 @@
   const sidoIn = t => { t = String(t || ''); const m = { 충청북: '충북', 충청남: '충남', 전라북: '전북', 전라남: '전남', 경상북: '경북', 경상남: '경남' }; for (const k in m) if (t.indexOf(k) >= 0) return m[k]; return SIDO_SHORT.find(x => t.indexOf(x) >= 0) || ''; };
   const ser = a => (a || []).map(x => [String(x[0]), x[1]]);
   const ago1 = (x, l) => x.find(r => r[0] === String(+l[0].slice(0, 4) - 1) + l[0].slice(4));   // 1년 전 같은 달(분기)
-  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약)', d: 'topic: shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구 + 임대료·공실 준비 중, region 에 구 이름),  cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 개인·법인별 토지 소유(시·도), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
-    args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop'], req: 1 }, region: { type: 'str' }, code: { type: 'code' } },
+  TOOLS.public_stats = { t: '공식 통계(금리·부담·공사비·토지·산업단지·생활인구·음식점·상권 요약·분양가·전세보증 사고)', d: 'topic: bp 시·도 평균 분양가(평당, region 서울 등), jacc 전세보증 사고(구 또는 시·도), shop 상권 한 장 요약(음식점·카페 개업·폐업 + 생활인구, region 에 구 이름), cofix 변동금리 기준 COFIX(신규취급액·잔액), hai 주택구입부담지수(소득 대비 집 사기 부담, 시·도), cci 건설공사비지수(재건축·신축 공사비 흐름), land 개인·법인별 토지 소유(시·도), kicox 산업단지 입주·가동 업체·고용(지방 일자리), live 서울 구별 낮·밤 생활인구(상가 상담), food 음식점·카페 개업·폐업 수(구별, 최근 13개월). region 에 시·도나 구 이름(없으면 전국). 통계 사실만 말하고 오른다·내린다는 말은 하지 마세요.',
+    args: { topic: { type: 'enum', opts: ['cofix', 'hai', 'cci', 'land', 'kicox', 'live', 'food', 'shop', 'bp', 'jacc'], req: 1 }, region: { type: 'str' }, code: { type: 'code' } },
     async run(a, E) {
-      const D = await wideLoad(E); if (!D) return { ok: false, why: 'nodata' };
+      /* 분양가(bp)·전세보증 사고(jacc)는 동네 통계(region_stats — more.json) 자료: 12/16 실제 AI 시험에서 '서울 분양가 요즘 평당 얼마'·'강서구 전세사고'를 public_stats(bp·jacc)로 불러 인자 오류로 끝나던 것 → 같은 결과로 넘김 */
+      if (a.topic === 'bp' || a.topic === 'jacc') {
+        const r = await TOOLS.region_stats.run({ topic: a.topic, region: a.region, code: a.code }, E);
+        if (r && r.ok && r.value && !r.value.head) { const m = r.value.main || {}, k = String(m.k || (a.topic === 'bp' ? '민간아파트 평균 분양가' : '전세보증 사고')), ar = String(r.value.area || ''); r.value.head = `${k.indexOf(ar) >= 0 ? k : `${ar} ${k}`} ${m.v || ''}${m.s ? ` · ${m.s}` : ''}`.trim(); }
+        if (r && r.ok) { if (!Array.isArray(r.basis)) r.basis = [r.value.say || r.value.head].filter(Boolean); if (!Array.isArray(r.links)) r.links = (r.src || []).filter(x => x && x.url).slice(0, 1).map(x => ({ t: '공식 통계 원문', href: x.url })); }
+        return r;
+      }
+      const D = await wideLoad(E);
+      /* 받아 둔 공식 통계 파일에 그 주제가 없으면(지금 공개 wide.json 에 hai·cofix·live·food 없음) 숫자 없이 이유·공식 원문 — 지어내지 않음 */
+      const OFF = { hai: ['주택구입부담지수', '한국주택금융공사 주택금융통계시스템', 'https://houstat.hf.go.kr/', '연소득·현금으로 살 수 있는 집값은 집예보에서 바로 계산해 드릴 수 있어요', 'afford'], cofix: ['COFIX', '은행연합회 소비자포털(COFIX 공시)', 'https://portal.kfb.or.kr/', '은행 주택담보대출 평균 금리는 집예보 금리 안내로 볼 수 있어요', 'news_rates'], live: ['서울 생활인구', '서울 열린데이터광장 생활인구', 'https://data.seoul.go.kr/dataList/OA-14991/S/1/datasetView.do', '', ''], food: ['음식점·카페 개업·폐업', '지방행정 인허가 데이터개방', 'https://www.localdata.go.kr/', '', ''] };
+      if (OFF[a.topic] && !(D && D[a.topic])) { const o = OFF[a.topic]; return { ok: false, why: 'nodata', value: { head: `${o[0]} — 집예보가 받아 둔 공식 통계에 아직 없어요`, note: `${o[0]} 최신 값은 집예보 자료에 아직 없어 숫자로 말씀드리지 못해요. 공식 원문(${o[1]})에서 확인하세요.${o[3] ? ' ' + o[3] + '.' : ''}`, alt: o[4] || '' }, src: [{ t: o[1], url: o[2] }], links: [{ t: o[1], href: o[2] }] }; }
+      if (!D) return { ok: false, why: 'nodata' };
       const src = (D.src || {})[a.topic] || {}, S = [{ t: src.nm || '공식 통계', url: src.url || '' }], asOf = src.got || D.at || '';
       let code = a.code || '', name = '';
       if (!code && a.region && (a.topic === 'live' || a.topic === 'food' || a.topic === 'shop')) {
@@ -668,7 +692,7 @@
   TOOLS.future_value = { t: '미래가치 근거·집값 요인·예측 적중 기록', d: '단지의 앞날·"오를까·왜 비싼가·투자 가치" 질문에. danji(danji_find 결과)·area. 단지 근거(재건축 단계·신설역·학군·역세권·대장 단지·주변 공급 — 사실), 이 단지에 해당하는 집값 요인의 과거 성적, 예측 적중 기록을 돌려줘요. forecast.fv 가 null 이면 "단지별 예측은 검증 중이라 공개 전"이라고 말하고 오른다·내린다 단정 금지. 과거 성적은 "과거 평균"이라고 밝히세요.',
     args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) { const X = ADT(); return X ? X.futureValue(a, E) : { ok: false, why: 'nodata' }; } };
-  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구)', d: '입주 물량·공급·새 아파트·LH 공고 질문, 전세·매매 상담에서 주변 공급 확인에. region 구·시·군(또는 danji — 단지 주변 신축 현장 1km·대규모 공급지구까지). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
+  TOOLS.supply_info = { t: '공급(입주 예정·신축 현장·LH 공고·대규모 공급지구)', d: '입주 물량·공급·새 아파트·신축 짓는 곳·LH 공고(행복주택·국민임대·매입임대·공공분양 등 LH 임대 공고는 presale_notice 말고 이것) 질문, 전세·매매 상담의 주변 공급 확인에. region 구·시·군, 또는 시·도(서울·경기)면 구별 많은 순(rank), 또는 danji(단지 주변 신축 1km·공급지구). 청약홈 입주 예정 세대, 건축 인허가 신축 현장(분양가는 모름), 접수 중인 LH 공고, 공급 단계별 과거 평균. 결과에 없는 물량을 지어내지 말고 입주 예정은 청약홈 공고분이라 더 많을 수 있다고 함께 말하세요.',
     args: { region: { type: 'str' }, danji: { type: 'danji' }, code: { type: 'code' }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) { if (!a.region && !a.danji && !a.code) return { ok: false, why: 'need', need: ['region'] }; const X = ADT(); return X ? X.supplyInfo(a, E) : { ok: false, why: 'nodata' }; } };
   TOOLS.danji_facility = { t: '단지 시설(주차·승강기·CCTV·전기차 충전·주민 시설)', d: '주차(세대당 대수)·승강기·CCTV·전기차 충전기·커뮤니티·어린이집 등 단지 시설 질문, 실거주 단지 비교에. danji(danji_find 결과). K-apt 에 관리사무소가 등록한 값 그대로 — 결과에 없는 시설은 "자료에 없음"이라고 말하세요.',
@@ -685,8 +709,19 @@
     async run(a, E) { const X = ADT(); return X && X.redevZone ? X.redevZone(a, E) : { ok: false, why: 'nodata' }; } };
   /* future_plans 덧붙임: 철도 단계별 과거 가격 변화(rail.json) · 단지 주변 개발사업(devproj.json) — 계획 자료에 없는 개발사업 이름(예 GBC·잠실 MICE)도 찾음 */
   { const FP = TOOLS.future_plans, run0 = FP.run;
-    FP.d += ' projects(주변 개발사업)·history(과거 평균)는 과거 사례로만, historyNote 면 숫자 없이.';
+    FP.d += ' projects(주변 개발사업)·history(과거 평균)는 과거 사례로만, historyNote 면 숫자 없이. 구·시 이름만이면 되묻지 말고 region 에 그 이름 → 지역 안 새 역·개발사업.';
+    /* 지역(구·시·시·도) 이름만 — 12/16 실제 AI 시험 '강남구 주변 개발 호재 뭐 있어요'가 단지·역 기준이라 notfound 이던 것: region 이면 지역 안 철도 새 역·개발사업·공공주택지구·정비사업 목록(asst-data-tools regionPlans).
+       place 에 '강남구'처럼 지역 이름만 넣어 계획을 못 찾았을 때도 같은 목록으로 */
+    const REGX = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)?\s*([가-힣]{1,5}(특별자치시|특별자치도|특별시|광역시|시|군|구|도))?(\s*[가-힣]{1,4}구)?$/;
+    const regionRun = async (rg, E) => { const X = ADT(); return X && X.regionPlans && E && E.loadAux ? X.regionPlans({ region: rg }, E) : { ok: false, why: 'nodata' }; };
     FP.run = async function (a, E) {
+      if (a.region && !a.danji && !a.place) return regionRun(a.region, E);
+      const r0 = await run1.call(this, a, E);
+      if (r0 && !r0.ok && a.place && !a.danji && /^(notfound|maybe|unknown_plan|nodata)$/.test(r0.why || '') && REGX.test(String(a.place).trim()) && /\S/.test(String(a.place))) { const rr = await regionRun(String(a.place).trim(), E); if (rr && (rr.ok || rr.why === 'nodata')) return rr; }
+      if (r0 && !r0.ok && a.region && !a.danji) { const rr = await regionRun(a.region, E); if (rr && rr.ok) return rr; }
+      return r0;
+    };
+    const run1 = async function (a, E) {
       const r = await run0.call(this, a, E), X = ADT(); if (!X || !E || !E.loadAux) return r;
       let x = null; try { x = await X.planExtra(a, E, { rail: !!(r && r.ok && r.value && (r.value.plans || []).some(p => p.kind === '철도')), planNames: r && r.ok && r.value ? (r.value.plans || []).map(p => p.name) : [] }); } catch (e) { x = null; }
       if (!x || (!x.history.length && !x.historyNote && !x.projects.length)) return r;
