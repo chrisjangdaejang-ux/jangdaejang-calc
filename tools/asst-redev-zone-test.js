@@ -27,6 +27,8 @@ const E = { loadAux: async p => (p === 'redev/zones' ? D : null), today: '202612
   check('구 이름 붙은 구역', v.ok && v.value.zones.length === 1 && v.value.zones[0].name === '한남3구역' && /이주/.test(v.value.zones[0].stage), v.value);
   const e = await run('은마');
   check('재건축 단지 이름', e.ok && /은마/.test(e.value.zones[0].name) && e.value.zones[0].type === '재건축', e.value);
+  const ap = await run('압구정 재건축');
+  check('이름 앞부분: 압구정 재건축 → 압구정 구역들', ap.ok && ap.value.zones.length >= 1 && ap.value.zones.every(z => /^압구정/.test(z.name)), ap.value);
   const x = await run('부산 없는구역');
   check('없는 구역: notfound·지어내지 않음', !x.ok && x.why === 'notfound' && /찾지 못했어요/.test(x.value.note), x);
   check('공개 파일 허용 목록(redev/zones)', AD.AUX_RE.test('redev/zones') && !AD.AUX_RE.test('redev/budget'));
