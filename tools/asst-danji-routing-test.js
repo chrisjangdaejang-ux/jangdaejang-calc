@@ -109,6 +109,8 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   const hJs = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h % 8; };
   const hG = s => { let h = 0; for (const ch of s) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0; return h % 8; };
   check('화면: 조각 번호 = guide.js rentDj 와 같은 값(단지 5곳)', ['대치동|은마', '대치동|래미안대치팰리스', '잠실동|잠실엘스', '잠실동|리센츠', '잠실동|트리지움'].every(s => hJs(s) === hG(s)));
+  const AC2 = require('../assets/asst-card.js');
+  check('화면: 조각 주소 = asst-card.js rentQ 와 같음(조각 수 8)', AC2.RQ_N === 8 && [['대치동', '은마'], ['잠실동', '트리지움']].every(([d, a]) => AC2.rentQ('11680', d, a) === `rent/q/11680/${hJs(d + '|' + a)}.json`));
 
   console.log(`asst-danji-routing: ${ok} 통과 · ${bad} 실패`);
   process.exit(bad ? 1 : 0);

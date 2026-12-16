@@ -206,15 +206,18 @@
     return { tier: 'luna', why: hit.length ? 'simple:' + hit[0] : 'simple' };
   }
   /** 도구 설명(OpenAI function 모양) — assistant-tools.js 허용 목록에서 그대로 만들어요(새 도구 없음) */
+  const ASSUMABLE = { money: 1, int: 1, when: 1, enum: 1, q: 1 };   // 가정해 넣을 수 있는 인자 갈래(단지·지역·이름은 가정 금지)
   function toolDefs(TL) {
     TL = TL || root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
     if (!TL) return [];
-    const ty = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액만)' } : s.type === 'int' ? { type: 'integer', minimum: s.min, maximum: s.max }
+    const ty = s => s.type === 'money' ? { type: 'integer', description: '만 원 단위 정수(사용자가 말한 금액, 또는 assume 에 밝힌 가정 금액)' } : s.type === 'int' ? { type: 'integer', minimum: s.min, maximum: s.max }
       : s.type === 'when' ? { type: 'string', description: 'YYYY 또는 YYYY-MM 또는 YYYY-MM-DD' } : s.type === 'enum' ? { type: 'string', enum: s.opts } : s.type === 'code' ? { type: 'string', description: '시·군·구 코드 5자리' }
-      : s.type === 'q' ? { type: 'string', description: '짧은 한국어 질문 한 문장(사용자가 말한 값만)' }
+      : s.type === 'q' ? { type: 'string', description: '짧은 한국어 질문 한 문장(사용자가 말한 값, 또는 assume 에 밝힌 가정 값)' }
       : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };
     return TL.NAMES.map(n => { const T = TL.TOOLS[n], props = {}, req = [];
       Object.keys(T.args).forEach(k => { props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
+      /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 36/105 — 조건이 모자라면 되묻기·'확인하지 못했어요'로 미뤄 일반 AI 보다 못했던 것): 계산 인자가 있는 도구는 assume(가정 한 줄)을 받아요 */
+      if (Object.keys(T.args).some(k => ASSUMABLE[T.args[k].type])) props.assume = { type: 'string', description: '사용자가 말하지 않은 값을 가장 흔한 경우로 가정해 넣을 때만 — 가정 한 줄(예 "무주택·수도권·연 4.5%·40년 만기"). 넣으면 답 첫 문단에 "가정: …"을 밝혀요' };
       return { name: n, description: `${T.t} — 집예보 계산 도구(공개 자료·법령 규칙). 결과의 value·basis·asOf·assume 만 근거로 써요.${T.d ? ' ' + T.d : ''}`, parameters: { type: 'object', properties: props, required: req } }; });
   }
   /* ---------- v86 지어낸 숫자 막기 ----------
@@ -357,7 +360,7 @@
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
-      const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume }).slice(0, 6000);
+      const slimOf = out => JSON.stringify({ ok: !!out.ok, why: out.why || undefined, need: out.need || undefined, value: out.value, basis: out.basis, asOf: out.asOf, assume: out.assume, assumed: out.assumed || undefined }).slice(0, 6000);
       let items = null, won = 0, tier = pick.tier, model = '', fix = null, fixed = 0, dropped0 = [], round0 = 1;   // v144 미리 계산은 후보(start.cand)라 더는 round 2 로 건너뛰지 않음
       /* v14 실시간 답(새 AI 상담 서버 흘려보내기 — 대표 12/10 19:08 ③): 글 조각을 받는 대로 화면 준비 말풍선에 보여 줌.
          숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
