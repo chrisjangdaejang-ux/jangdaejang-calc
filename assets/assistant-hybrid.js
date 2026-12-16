@@ -477,7 +477,8 @@
       else if (sp.type === 'str' && (k === 'region' || k === 'dong')) { const f = flatOf(texts.join(' ')); ok = grounded('sell_name', v, texts) || String(v).split(/\s+/).some(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
       else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
       else if (sp.type === 'q') {   // 규칙 상담 도구의 짧은 질문(대표 12/10 10:41): 그 안의 금액은 사용자 글·앞 도구 결과 금액에 있는 것만, 그 밖 숫자는 사용자 글·앞 결과·'한 명' 같은 말에 있는 것만(언어모델이 조건을 지어 넣지 않게)
-        const G0 = GC(), all = texts.join(' '), allN = all.replace(/(\d),(?=\d{3})/g, '$1');
+        /* 계산기(calc_card)는 앞 비서 답 숫자(취득세 612만·중개보수 149만·세율 4.6%)로 하는 식도 지어낸 값이 아님 — 사용자에게 이미 보여 준 숫자(12/16 03:08 시험: '18000+612+149−15000+2000'·'1억 2천만 원 × 4.6%'가 ask_user 38번 → 계산 없이 숫자 틀림) */
+        const G0 = GC(), all = texts.concat(name === 'calc_card' ? ((ctx && ctx.bot) || []) : []).join(' '), allN = all.replace(/(\d),(?=\d{3})/g, '$1');
         const userMoney = new Set((G0 && G0.moneys ? G0.moneys(all) : []).map(x => +x.v));
         const priorMoney = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).replace(/(\d),(?=\d{3})/g, '$1').match(/\d{4,}/g) || []).forEach(d => priorMoney.add(+d)));
         prior.forEach(p => { const js = JSON.stringify(p.r && p.r.value || {}); (G0 && G0.moneys ? G0.moneys(js) : []).forEach(x => priorMoney.add(+x.v)); });
