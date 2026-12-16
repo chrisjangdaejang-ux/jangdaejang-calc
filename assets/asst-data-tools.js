@@ -257,9 +257,71 @@
       basis: rows.map(r => `${r[0]}: ${r[1]}`), asOf: `K-apt 조회 ${o.at || (F.at || []).slice(-1)[0] || ''}`, assume: [SAY.fac], src: [{ t: F.src || '국토교통부 공동주택관리정보시스템(K-apt)', url: 'https://www.k-apt.go.kr/' }], links: [{ t: `${d.apt} 시세·생활 자세히`, href: danjiLink(d) }].filter(l => l.href) };
   }
 
+  /* ---------- ⑤ 재개발·재건축 구역(redev_zone) — 대표 12/16 10:35·10:49 '한남뉴타운과 성수전략정비구역 중 어디가 투자 가치가 높아?'
+     구역 이름(여럿·뉴타운·전략정비구역 같은 묶음 이름 포함)으로 서울시 정비사업 추진현황(data/redev/zones.json — 재개발 구역 지도 villa/zone/ 과 같은 자료)의
+     현재 단계·단계 이력·기존→계획 가구 수·착공까지 남은 단계·과거 비슷한 구역 기준 착공 예상(redev-core speed — 화면과 같은 문장)·가까운 신축·이주 주변 전세 흐름을 돌려줘요.
+     새 숫자를 만들지 않아요. 서울 밖 구역은 자료가 없어요. ---------- */
+  const RDC = () => root.JDJ_REDEV || req('./redev-core.js');
+  const zNorm = s => String(s || '').replace(/\s/g, '').replace(/아파트|재건축|재개발|정비사업|재정비촉진(지구|구역)?|촉진(지구|구역)|정비구역|정비|구역|지구|일대|일원/g, '');
+  function zonesOf(q, ZS) {
+    const parts = String(q || '').split(/\s*(?:,|·|\/|\||\bvs\.?\b|와\s|과\s|랑\s|하고\s|및\s|그리고\s)\s*/i).map(s => s.trim()).filter(Boolean), out = [], seen = {}, miss = [];
+    const add = z => { if (z && !seen[z.id]) { seen[z.id] = 1; out.push(z); } };
+    parts.forEach(p => {
+      const gm = /^(?:서울(?:특별)?시\s*)?([가-힣]{1,3}구)\s+(.+)$/.exec(p), gu = gm && ZS.some(z => z.gn === gm[1]) ? gm[1] : '', inGu = z => !gu || z.gn === gu;
+      const raw = (gu ? gm[2] : p).replace(/\s/g, '');
+      const group = /(뉴타운|전략)/.test(raw);
+      const r0 = zNorm(raw).replace(/뉴타운/g, '');
+      if (!r0) return;
+      const exact = ZS.filter(z => zNorm(z.n) === r0 && inGu(z));
+      if (exact.length && !group) { exact.slice(0, 3).forEach(add); return; }
+      /* 묶음(한남뉴타운 → 한남2·3·4·5구역, 성수전략정비구역 → 성수전략1~4) 또는 숫자 없는 이름 */
+      const pre = ZS.filter(z => { const n = zNorm(z.n); return n.indexOf(r0) === 0 && /^\d*(-\d+)?$/.test(n.slice(r0.length)) && inGu(z); });
+      if (pre.length && (group || !/\d/.test(r0))) { pre.sort((a, b) => (b.st || 0) - (a.st || 0)).slice(0, 8).forEach(add); return; }
+      /* '성수2구역' → 성수전략2 (앞말·끝 숫자가 같은 한 곳) */
+      const m = /^([가-힣]+?)(\d+(?:-\d+)?)$/.exec(r0);
+      if (m) { const c = ZS.filter(z => { const n = zNorm(z.n); return n.indexOf(m[1]) === 0 && n.slice(-m[2].length) === m[2] && !/\d/.test(n.slice(m[1].length, n.length - m[2].length)) && inGu(z); }); if (c.length && c.length <= 2) { c.forEach(add); return; } }
+      miss.push(p);
+    });
+    return { zones: out, miss };
+  }
+  async function redevZone(a, E) {
+    const D = await aux(E, 'redev/zones'), R = RDC();
+    if (!D || !Array.isArray(D.z)) return { ok: false, why: 'nodata', value: { note: '재개발·재건축 구역 자료를 불러오지 못했어요' } };
+    const { zones, miss } = zonesOf(a.zone, D.z), ST = D.stages || (R && R.STAGES) || {}, TY = D.types || {};
+    if (!zones.length) {
+      const k = zNorm(a.zone).replace(/\d.*$/, '').slice(0, 2), alts = k ? D.z.filter(z => zNorm(z.n).indexOf(k) === 0).slice(0, 6).map(z => `${z.n}(${z.gn})`) : [];
+      return { ok: false, why: 'notfound', value: { q: a.zone, alts, note: `서울시 정비사업 추진현황에서 '${clip(a.zone, 30)}'을(를) 찾지 못했어요 — 서울 밖 구역이나 이름이 다른 구역은 이 자료에 없어요` }, src: [{ t: '서울시 정비사업 추진현황(서울 열린데이터광장)', url: 'https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do' }] };
+    }
+    const rows = zones.map(z => {
+      const h = (z.h || []).slice().sort((x, y) => String(x[1]).localeCompare(String(y[1])));
+      const cur = h.filter(x => +x[0] === +z.st).pop(), at = cur ? cur[1] : '';
+      const left = Object.keys(ST).map(Number).filter(k => k > (+z.st || 0) && k >= 3).sort((x, y) => x - y).map(k => ST[k]);
+      const sp = R && R.speed ? R.speed(z, D) : null;
+      const mvx = R && R.mv ? R.mv(z, D) : null;
+      return {
+        name: z.n, gu: z.gn, dong: z.umd || '', type: TY[z.t] || z.t, stage: `${ST[z.st] || z.sn || ''}(${z.st}단계 — 착공은 10단계)`, since: at ? ymKo(at) : '',
+        left: left.length ? left.join(' → ') : '착공 단계',
+        history: h.map(x => `${ST[x[0]] || x[0]} ${ymKo(x[1])}`).join(' · '),
+        households: z.old || z.new ? `기존 ${z.old ? n0(z.old) + '가구' : '자료 없음'} → 계획 ${z.new ? n0(z.new) + '세대' : '자료 없음'}` : '',
+        startEst: sp ? [sp.head, sp.mine, sp.badge === 'ok' ? '(과거로 돌아가 맞혀 본 기록이 기준을 넘은 예상)' : sp.badge === 'ref' ? '(참고용 — 과거 맞힌 기록이 기준 미달)' : ''].filter(Boolean).join(' ') : '',
+        nearNew: (z.nb || []).slice(0, 3).map(n => `${n.n}(${n.by}년 입주, ${n.b}, 약 ${n.km}km)`),
+        jeonse: mvx && mvx.rows && mvx.rows.length ? mvx.rows.slice(0, 3).map(r => `${r.dong} 전세 1년 ${r.line}`) : [],
+        href: `villa/z/${encodeURIComponent(z.id)}/`
+      };
+    });
+    const by = rows.slice().sort((x, y) => (+(zones[rows.indexOf(y)].st) || 0) - (+(zones[rows.indexOf(x)].st) || 0));
+    const head = rows.length === 1 ? `${rows[0].name}(${rows[0].gu}) — 지금 ${rows[0].stage}${rows[0].since ? `, ${rows[0].since}부터` : ''}`
+      : `${rows.length}개 구역 진행 단계: ` + rows.map(r => `${r.name} ${(ST[zones[rows.indexOf(r)].st] || '')}`).join(' · ') + ` — 가장 앞선 곳 ${by[0].name}`;
+    const basis = rows.map(r => `${r.name}(${r.gu} ${r.dong}, ${r.type}): ${r.stage}${r.since ? ` ${r.since}부터` : ''} · 남은 단계 ${r.left}${r.households ? ' · ' + r.households : ''}${r.startEst ? ' · ' + clip(r.startEst, 220) : ''}`);
+    return { ok: true, value: { head, zones: rows, miss, note: '단계·날짜는 서울시 정비사업 추진현황 자료 그대로예요. 최근 고시가 늦게 반영될 수 있어 계약 전 토지이음·구청 고시로 확인하세요. 착공 예상은 과거 비슷한 구역 기준의 참고값이에요.', links: rows.slice(0, 2).map(r => ({ t: `${r.name} 구역 정보(단계 이력·지도)`, href: r.href })).concat([{ t: '재개발·재건축 구역 지도', href: 'villa/zone/' }]) },
+      basis, asOf: D.asof ? `서울시 정비사업 추진현황 ${ymKo(D.asof)} 자료` : '', assume: ['단계 이력은 원자료 날짜 그대로 — 분담금·사업성·시세는 이 자료에 없어요'],
+      src: [{ t: '서울시 정비사업 추진현황(서울 열린데이터광장 OA-22856)', url: 'https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do' }],
+      links: rows.slice(0, 2).map(r => ({ t: `${r.name} 구역 정보(단계 이력·지도)`, href: r.href })).concat([{ t: '재개발·재건축 구역 지도', href: 'villa/zone/' }]) };
+  }
+
   /* 내 비서 화면 loadAux 가 받는 공개 파일(허용 목록 — 이 밖은 부르지 않음) */
-  const AUX_RE = /^(poi\/s\d\d|s\d\d_xy|fac\/s\d\d|factors|trackrecord|evidence|supply|rail|devproj|newbuild|lh\/notices|brief\/\d{5}|brief\/wk\/\d{5})$/;   // brief: 지역 집값 흐름(price_trend, 12/16)
-  const API = { futureValue, planExtra, supplyInfo, danjiFacility, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
+  const AUX_RE = /^(poi\/s\d\d|s\d\d_xy|fac\/s\d\d|factors|trackrecord|evidence|supply|rail|devproj|newbuild|lh\/notices|brief\/\d{5}|brief\/wk\/\d{5}|redev\/zones)$/;   // brief: 지역 집값 흐름(price_trend, 12/16) · redev/zones: 구역 단계(redev_zone, 12/16)
+  const API = { futureValue, planExtra, supplyInfo, danjiFacility, redevZone, zonesOf, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ADATA = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -679,6 +679,10 @@
   TOOLS.price_trend = { t: '지역 아파트 값 흐름(오르나·내리나)', d: '집값이 오르나·내리나·떨어지나·하락·상승·조정·흐름·요즘 어때 질문에 먼저. region: 구·시·도 이름이나 강남권·강남3구·마용성·노도강·금관구, 여러 구는 쉼표로. 최근 30일 같은 단지·같은 평형 거래가 직전 3개월보다 얼마나 달라졌나(브리핑과 같은 값)·3.3㎡당 중간값 1년 전 대비·3년 최고 대비·거래량 변화·동별.',
     args: { region: { type: 'str', req: 1 } },
     async run(a, E) { const X = TRD(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };
+  /* 재개발·재건축 구역(이름으로) — 대표 12/16 10:35·10:49 '한남뉴타운과 성수전략정비구역 중 어디가 투자 가치가 높아?'(redev_stage 는 단계 번호만 받아 구역 비교가 안 됐음) */
+  TOOLS.redev_zone = { t: '재개발·재건축 구역 정보', d: '재개발·재건축·뉴타운·정비구역·구역 이름을 말하면 먼저(비교·투자 가치·언제 입주·진행 상황). zone: 구역 이름 그대로, 여럿은 쉼표로(예 "한남뉴타운, 성수전략정비구역"·"한남5구역, 성수2구역"·"은마"). 서울시 정비사업 추진현황의 현재 단계·단계 이력·기존→계획 가구 수·착공까지 남은 단계·과거 비슷한 구역 기준 착공 예상·가까운 신축·이주 주변 전세. 서울만.',
+    args: { zone: { type: 'str', req: 1 } },
+    async run(a, E) { const X = ADT(); return X && X.redevZone ? X.redevZone(a, E) : { ok: false, why: 'nodata' }; } };
   /* future_plans 덧붙임: 철도 단계별 과거 가격 변화(rail.json) · 단지 주변 개발사업(devproj.json) — 계획 자료에 없는 개발사업 이름(예 GBC·잠실 MICE)도 찾음 */
   { const FP = TOOLS.future_plans, run0 = FP.run;
     FP.d += ' projects(주변 개발사업)·history(과거 평균)는 과거 사례로만, historyNote 면 숫자 없이.';
