@@ -522,7 +522,12 @@
         if (k === 'dong' && !sp.req) continue;
         if (k === 'region' && args.dong && said(String(args.dong))) ok = true;
         /* 넓은 지역(서울·경기·수도권·전국 등 시·도 이름 하나)은 지어낸 구체 값이 아님 — 통과(12/16 일반 AI 비교: '여의도역까지 30분 전세 5억'에 region '서울', 'LH 공고'에 '전국'이 막혀 지역을 되물음) */
-        if (k === 'region' && /^(서울|서울시|서울특별시|경기|경기도|인천|인천시|수도권|전국|부산|대구|광주|대전|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주)$/.test(String(v).trim())) ok = true;
+        if (k === 'region' && /^(전국|수도권)$/.test(String(v).trim())) ok = true;
+        if (k === 'region' && !ok && ctx && ctx.G && ctx.G.extract && /^(서울|서울시|서울특별시|경기|경기도|인천|인천시|인천광역시|부산|부산시|부산광역시|대구|대구시|광주|광주시|대전|대전시|울산|울산시|세종|세종시|강원|강원도|충북|충남|전북|전남|경북|경남|제주|제주도)$/.test(String(v).trim())) {
+          /* 시·도 이름은 사용자 글에서 찾은 지역(여의도역 → 영등포구 → 서울)의 시·도와 같을 때만(강남 이야기에 '부산'은 막음) */
+          const ex = ctx.G.extract(texts.join(' '), ctx.ex || {}), sh = ex && ex.region && ex.region.short;
+          if (sh && String(v).trim().indexOf(sh) === 0) ok = true;
+        }
         /* 장소 이름의 낱말 뿌리('GTX-A 동탄역' → GTX-A·동탄)가 모두 사용자 글에 있으면 통과(같은 시험: 동탄 GTX-A 질문에 future_plans place 가 막힘) */
         if (!ok && (k === 'place' || k === 'name')) { const ws = String(v).split(/\s+/).filter(Boolean); if (ws.length && ws.every(w => { const c = flatOf(w).replace(/(역|선|노선|지구|단지|아파트|신도시)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; })) ok = true; }
       }
@@ -739,7 +744,7 @@
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), ctab: ctabOf(t, info), pre, preMs }, async (name, args) => {
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
-      const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3) });
+      const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
       /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 — 되묻기 36건): AI 가 assume(가정 한 줄)을 밝히고 넣은 계산 값(금액·숫자·날짜·선택지·짧은 질문)은 통과 — 단지·지역·이름은 가정 금지.
          결과에 assumed 를 붙여 답과 숫자 검사(numGuard)가 가정 숫자를 근거로 알게 함 */
       const asm = args && typeof args.assume === 'string' ? args.assume.trim().slice(0, 160) : '';

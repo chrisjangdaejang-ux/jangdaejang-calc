@@ -51,8 +51,11 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   const tb = o6 && o6.msgs && o6.msgs[0].hy.tbl;
   check('단지 비교 표: 머리줄·실거래 줄·재건축 단계·착공 예상 줄', tb && tb.head.join('|') === '항목|은마|잠실주공5단지' && tb.rows.some(r => r[0] === '재건축 진행 단계' && /조합설립인가/.test(r[1]) && r[2] === '-') && tb.rows.some(r => r[0] === '착공 예상(참고)' && /2031~2034년/.test(r[1])), tb);
   /* 넓은 지역·장소 낱말 뿌리(12/16 일반 AI 비교 — 여의도 30분 전세·LH 공고·동탄 GTX-A) */
-  const g1 = HYB.groundArgs('budget_search', { deal: 'jeonse', max: 50000, region: '서울', commute_to: '여의도역', commute_max: 30, kind: 'apt' }, ['여의도역까지 대중교통 30분 안에 전세 5억 아파트'], [], { today: '2026-12-16' });
-  check('근거 확인: 시·도 이름 하나(서울)는 통과', g1.miss.length === 0 && g1.args.region === '서울', g1);
+  const GX = { G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } };
+  const g1 = HYB.groundArgs('budget_search', { deal: 'jeonse', max: 50000, region: '서울', commute_to: '여의도역', commute_max: 30, kind: 'apt' }, ['여의도역까지 대중교통 30분 안에 전세 5억 아파트'], [], Object.assign({ today: '2026-12-16' }, GX));
+  const g1b = HYB.groundArgs('nonres_rank', { kind: 'building', region: '부산' }, ['강남에서 가장 비싼 빌딩'], [], Object.assign({ today: '2026-12-16' }, GX));
+  check('근거 확인: 강남 이야기에 부산은 막음', g1b.miss.indexOf('region') >= 0, g1b);
+  check('근거 확인: 사용자 글 지역(여의도역→서울)과 같은 시·도 이름은 통과', g1.miss.length === 0 && g1.args.region === '서울', g1);
   const g2 = HYB.groundArgs('supply_info', { region: '전국' }, ['LH 공고 지금 뭐 나와 있어요'], [], { today: '2026-12-16' });
   check('근거 확인: 전국 통과', g2.miss.length === 0, g2);
   const g3 = HYB.groundArgs('future_plans', { place: '강남역' }, ['GTX-A 개통되면 동탄 집값 어떻게 됐어요'], [], { today: '2026-12-16' });
