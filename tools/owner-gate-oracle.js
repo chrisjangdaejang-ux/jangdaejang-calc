@@ -11,6 +11,18 @@
 'use strict';
 
 const num = x => (x == null || x === '' || !isFinite(+x) ? null : +x);
+/* Python scripts/brief.py: round((p / m2 - 1) * 100, 1).
+   toFixed rounds the actual binary float, but exact ties round away from zero.
+   Only .25/.75 are exactly representable decimal tenth midpoints; choose even there.
+   Do not round a scaled intermediate or use an epsilon (can change near-ties). */
+function changePct(p, m2) {
+  const x = (p / m2 - 1) * 100, a = Math.abs(x);
+  if (a % 0.5 === 0.25) {
+    const lo = Math.floor(a * 10);
+    return Math.sign(x) * (lo + lo % 2) / 10;
+  }
+  return Number(x.toFixed(1));
+}
 /** 만 원 정수 → '41억 5,000만 원' · '41억 원' · '2,700만 원' (화면 표기와 같은 모양, 따로 구현) */
 function fmtWon(m) {
   m = Math.round(+m); const eok = Math.floor(m / 10000), rest = m % 10000;
@@ -75,7 +87,7 @@ function expectLine(d, S, hist, today) {
   if (g.tr.length) {
     /* 가장 최근 날짜가 같은 거래가 여럿이면 그중 아무 거래나 화면에 보여도 맞음(후보를 모두 만든다) */
     e.tradeTop = top(g.tr, t => {
-      const hasHi = t.dr !== '' && t.m2 > 0, calc = hasHi ? Math.round((t.p / t.m2 - 1) * 1000) / 10 : null;
+      const hasHi = t.dr !== '' && t.m2 > 0, calc = hasHi ? changePct(t.p, t.m2) : null;
       return { p: t.p, md: md8(t.dt), f: t.f, hi: hasHi ? t.m2 : null, dr: hasHi ? +t.dr : null, drCalc: calc,
         text: `매매 ${g.tr.length}건 · 최근 ${fmtWon(t.p)}(${md8(t.dt)}${t.f !== '' ? ` ${t.f}층` : ''})${hasHi ? ` · 최근 2년 최고 ${fmtWon(t.m2)}보다 ${fmtPct(+t.dr)}` : ''}` };
     });
@@ -154,7 +166,7 @@ function compareLine(e, txt) {
 /** 공개 자료 한 구 파일 자체의 앞뒤 맞는지 점검(화면과 무관한 자료 결함 찾기) — 문제 목록 */
 function dataIssues(S) {
   const out = [];
-  (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = Math.round((t.p / t.m2 - 1) * 1000) / 10; if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
+  (S.trades || []).forEach(t => { if (t.dr != null && t.m2 > 0 && t.p > 0) { const c = changePct(t.p, t.m2); if (Math.abs(c - t.dr) > 0.06 || (t.dr !== 0 && (t.dr > 0) !== (t.p > t.m2))) out.push(`${S.g} ${t.a}: 최고가 대비 ${t.dr}% ≠ 계산 ${c}%`); } });
   return out;
 }
 module.exports = { fmtWon, fmtPct, parseWon, listOf, gather, expectLine, parseLine, compareLine, dataIssues, inWeek, md8 };
