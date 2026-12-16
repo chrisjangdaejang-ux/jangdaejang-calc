@@ -8,6 +8,7 @@
                      + 단지 주변 개발사업(devproj.json — assets/devproj-view.js forUnit·caseOf·factCase 와 같은 규칙)
      supply_info   : 입주 예정(rent/index.json sgg.sup — 청약홈) · 신축 현장(newbuild.json — 건축HUB 인허가) · LH 공고(lh/notices.json)
                      · 단지 주변 대규모 공급지구(sNN.json sl + supply.json zones) · 공급 단계별 과거 가격 변화(supply.json summary, 사례 10 이상만)
+     redev_value   : 재건축·재개발 투자 가치 어림(구역 자료 + 단지 실거래 + 취득세 — 분담금은 사업 구조 어림 '추정', 시험 node tools/asst-redev-value-test.js)
      danji_facility: 단지 시설(fac/sNN.json — K-apt: 주차·세대당 주차·CCTV·승강기·전기차 충전기·주민 시설 — assets/fac-view.js 와 같은 자료)
    E(자료 창구 — 내 비서 화면 HYE): loadAux(p) 공개 파일(허용 목록) · loadSido(sid) 단지 파일 units · loadNR('rent','index') · ix/ixP index.json · G(지역 이름) · future.xyOf(단지 좌표) · today
    돌려주는 모양: { ok, value{…, links}, basis[], asOf, assume[], src[{t,url}], links[] } · 자료 없음은 { ok:false, why:'nodata', value:{note} } — 숫자를 지어내지 않음.
@@ -460,9 +461,258 @@
       links: rows.slice(0, 2).map(r => ({ t: `${r.name} 구역 정보(단계 이력·지도)`, href: r.href })).concat([{ t: '재개발·재건축 구역 지도', href: 'villa/zone/' }]) };
   }
 
+  /* ---------- ⑥ 재건축·재개발 투자 가치 어림(redev_value) — 대표 12/16 16:02
+     '현재 시세랑 추가 분담금을 계산하면 총투자금이 나오잖아. 같은 구 신축급(없으면 가까운 신축)이 얼마 정도니 이 아파트는 완공 뒤 얼마 정도 될 가능성이 있다.
+      그래서 어떤 아파트가 더 투자 가치가 있을 가능성이 높다고 본다 — 이런 기능.'
+     자료: 구역(redev/zones.json — 단계·기존/계획 가구·가까운 신축 nb·착공 예상 speed) + 단지 실거래(price/{구}.json units — 화면 내 집 시세와 같은 bandSummary·lastDeal)
+     + 취득세(tax-engine acqTax). 분담금은 사업 구조 어림(가정은 모두 assume·basis 에) — '추정'. 미래 상승률은 넣지 않음(지금 가격 수준 기준). 자료 없는 단지는 nodata. ---------- */
+  const PY_ = 3.3058;
+  /* 기본 가정(바꿀 때는 출처와 함께) — 공사비: 서울 재건축 최근 시공 계약·입찰가(3.3㎡당) */
+  const RV = {
+    cost: [950, 1000, 1150],      // 만 원/3.3㎡ — 낮음: 목동 6·8·10·12·13단지 950~990만 원, 중간: 목동 4단지 1,010만 원(뉴시스 2026.9.14), 높음: 압구정 2·3·5구역 1,103~1,167만 원·여의도 대교 1,120만 원(뉴시스 2026.9.14·더팩트 2025.7.17)
+    gfa: [1.6, 1.8, 2.0],         // 공사 연면적 ÷ 공급면적(지하 주차장·공용 시설 포함) — 목동 4단지 연면적 53만 6,434㎡ ÷ 2,436세대 = 세대당 약 220㎡(전용 84㎡ 공급 112㎡의 약 2배)
+    etc: [0.25, 0.30, 0.35],      // 공사비 밖 사업비(설계·감리·금융 이자·이주비 이자·보상·세금·조합 운영) 비율 가정
+    sale: [0.85, 0.78, 0.70],     // 일반분양가 = 비교 신축 시세의 몇 %(분양가상한제 지역은 더 낮을 수 있음)
+    supply: 0.75,                 // 전용률(전용 ÷ 공급) — 공급면적 = 전용 ÷ 0.75 근사
+    appr: 0.7,                    // 대지지분 반영 때만: 평균 권리가액 ≈ 지금 시세의 70%(감정평가액은 보통 시세보다 낮음) 가정
+    build: [3, 4],                // 착공 → 완공(입주) 공사 기간(년)
+    newYear: 2015                 // 비교 신축: 이 해 이후 준공(가까운 신축 자료 nb 가 없을 때 — 첫 실거래 해로 근사)
+  };
+  const RV_SRC = [{ t: '뉴시스 2026.9.14 — 목동 재건축 공사비도 평당 1000만원 시대(목동 4단지 1,010만 원·압구정 1,103~1,167만 원)', url: 'https://newsis.com/view/NISX20260914_0003788928' },
+    { t: '더팩트 2025.7.17 — 강남 재건축 평당 공사비 1000만원 훌쩍(여의도 대교 1,120만 원·압구정2 1,150만 원)', url: 'https://news.tf.co.kr/read/economy/2224932.htm' }];
+  const eok = m => { if (m == null || !isFinite(m)) return ''; const v = Math.round(m / 1000) / 10; return (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace(/\.0$/, '') + '억'; };
+  const eokS = m => (m > 0 ? '+' : '') + eok(m);
+  const eok2 = m => (Math.round(m / 100) / 100).toFixed(2) + '억';
+  /** 낮음~높음(중간) — 한쪽 가정이 계산 불가면 되는 값만 이름 붙여서 */
+  const rng = (a, b, mid, f) => { f = f || eok;
+    if (a == null && b == null) return mid != null ? `중간 ${f(mid)}(낮음·높음 가정은 계산 불가)` : '계산 불가';
+    if (a == null || b == null) return [a != null ? `낮음 ${f(a)}` : '', mid != null ? `중간 ${f(mid)}` : '', b != null ? `높음 ${f(b)}` : ''].filter(Boolean).join(' · ') + `(${a == null ? '낮음' : '높음'} 가정은 계산 불가)`;
+    return f(a) === f(b) ? f(a) : `${f(a)}~${f(b)}${mid != null ? `(중간 ${f(mid)})` : ''}`; };
+  /** '31억'·'31.5억'·'31억 5천'·'31억 5,000만'·'5천만'·'315000만'·'315000' → 만 원 */
+  function manOf(s) {
+    s = String(s || '').replace(/\s+/g, '');
+    let m = /(\d+(?:\.\d+)?)억(?:(\d{1,4}(?:,\d{3})?)(천만|천|만)?)?/.exec(s);
+    if (m) { let v = parseFloat(m[1]) * 10000; if (m[2]) { const n = +m[2].replace(/,/g, ''); v += m[3] === '천' || m[3] === '천만' ? n * 1000 : (!m[3] && n < 10 ? n * 1000 : n); } return Math.round(v); }
+    m = /(\d+(?:,\d{3})*)(천만|천|만)/.exec(s); if (m) { const n = +m[1].replace(/,/g, ''); return m[2] === '만' ? n : n * 1000; }
+    m = /(\d{4,})/.exec(s.replace(/,/g, '')); return m ? +m[1] : 0;
+  }
+  /** 'A 31억, B 38억' → [{name, v}] */
+  function namedMoneys(s) {
+    /* 금액은 끝부분('잠실주공5 38억'의 5는 이름) */
+    const MR = /(\d+(?:\.\d+)?\s*억(?:\s*\d{1,4}(?:,\d{3})?\s*(?:천만|천|만)?)?|\d[\d,]*\s*(?:천만|천|만)|\d{4,}|\d{1,3}(?:,\d{3})+)\s*(?:원)?\s*(?:정도|쯤|에)?\s*$/;
+    return String(s || '').split(/\s*[,/|·]\s*(?=[^\d\s])|\s+(?:그리고|및)\s+/).map(p => { const m = MR.exec(p); return m && m.index > 0 ? { name: p.slice(0, m.index).replace(/\s*(은|는|이|가|을|를|도|매수가|시세|가격|분담금|:)\s*$/g, '').trim(), v: manOf(m[1]) } : null; }).filter(x => x && x.name && x.v > 0);
+  }
+  const zKey = s => zNorm(s).replace(/단지/g, '').toLowerCase();
+  /** 구역 이름 ↔ 사용자가 말한 이름(값 붙이기용) — 정규화 이름이 서로 포함, 또는 앞 두 글자·숫자가 같음 */
+  function nameHit(said, zname, part) {
+    const a = zKey(said), b = zKey(zname), c = zKey(part || '');
+    if (!a) return false;
+    if (a === b || a === c || (b && (b.indexOf(a) >= 0 || a.indexOf(b) >= 0)) || (c && (c.indexOf(a) >= 0 || a.indexOf(c) >= 0))) return true;
+    const dg = x => (x.match(/\d+/g) || []).join('|');
+    return a.slice(0, 2) === b.slice(0, 2) && dg(a) === dg(b);
+  }
+  /** 구역 → 단지 실거래 행(같은 구 파일에서 이름이 맞는 단지 — '잠실주공5단지' ↔ '주공아파트 5단지', '은마아파트' ↔ '은마') */
+  async function danjiOfZone(z, part, units, E) {
+    const k1 = zKey(z.n), dn = String(z.umd || '').replace(/동$/, ''), k2 = dn && k1.indexOf(zKey(dn)) === 0 ? k1.slice(zKey(dn).length) : '', kp = zKey(part);
+    const ok = u => { const k = zKey(u[2]); return k && (k === k1 || (k2 && k === k2) || k === kp); };
+    let rows = (units || []).filter(u => u && u[0] === z.g && ok(u));
+    if (rows.some(u => u[1] === z.umd)) rows = rows.filter(u => u[1] === z.umd);
+    if (!rows.length && E && E.findDanji) {   // 단지 찾기(화면 ask.js) — 같은 구일 때만
+      let r = null; try { r = await E.findDanji(part); } catch (e) { r = null; }
+      const d = r && (r.pick || ((r.cands || []).length === 1 ? r.cands[0] : null));
+      if (d && d.code === z.g) rows = (units || []).filter(u => u && u[0] === d.code && u[2] === d.apt && (!d.dong || u[1] === d.dong));
+    }
+    if (!rows.length) return null;
+    const g = new Map(); rows.forEach(u => { const k = u[1] + '|' + u[2] + '|' + u[8]; if (!g.has(k)) g.set(k, []); g.get(k).push(u); });
+    const best = [...g.values()].sort((x, y) => y.reduce((s, u) => s + (+u[5] || 0), 0) - x.reduce((s, u) => s + (+u[5] || 0), 0))[0];
+    return { d: { code: best[0][0], dong: best[0][1], apt: best[0][2], jibun: String(best[0][8] || '') }, rows: best };
+  }
+  /** 평형 한 줄 시세: 최근 3개월 중간값(없으면 마지막 실거래 달) — 화면 내 집 시세와 같은 함수 */
+  function bandNow(u, E) {
+    const M = E && E.M; if (!M || !M.bandSummary) return null;
+    let sm = null; try { sm = M.bandSummary(u, E.months || []); } catch (e) { sm = null; }
+    if (sm && sm.price > 0) return { price: sm.price, ppy: sm.ppy, at: String(sm.at || ''), last: false, cnt12: sm.cnt12 };
+    const ld = M.lastDeal ? M.lastDeal(u, E.months || []) : null;
+    return ld && ld.price > 0 ? { price: ld.price, ppy: ld.ppy || Math.round(ld.price / u[4] * PY_), at: String(ld.at || ''), last: true, cnt12: 0 } : null;
+  }
+  const monthsAgo = (ym, today) => { const a = String(ym || ''), b = String(today || '').replace(/-/g, ''); return a.length >= 6 && b.length >= 6 ? (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(4, 6) - +a.slice(4, 6)) : 99; };
+  /** 비교 신축 2~3곳: 구역 자료의 가까운 신축(nb) → 없으면 같은 구 첫 실거래 2015년 이후 84㎡대(가까운 순 — 위치 자료가 있을 때) */
+  async function newComps(z, me, E) {
+    const out = [], today = E.today, PICK = '84㎡대';
+    const take = (u, meta) => { const b = bandNow(u, E); if (!b || !(b.ppy > 0) || monthsAgo(b.at, today) > 13) return false; out.push(Object.assign({ name: u[2], dong: u[1], code: u[0], jibun: String(u[8] || ''), band: u[3], area: u[4], ppy: b.ppy, price: b.price, at: b.at, last: b.last }, meta)); return true; };
+    for (const n of (z.nb || []).slice(0, 4)) {
+      if (out.length >= 3) break;
+      let us = []; try { us = await E.loadUnits(n.g); } catch (e) { us = []; }
+      const rows = (us || []).filter(u => u && u[0] === n.g && u[2] === n.n && (!n.j || String(u[8]) === String(n.j)));
+      const u = rows.find(x => x[3] === (n.b || PICK)) || rows.find(x => x[3] === PICK);
+      if (u) take(u, { by: n.by, km: n.km, how: 'nb' });
+    }
+    if (out.length >= 2) return out;
+    let us = []; try { us = await E.loadUnits(z.g); } catch (e) { us = []; }
+    const cand = (us || []).filter(u => u && u[0] === z.g && u[3] === PICK && (+u[5] || 0) >= 3 && u[12] && /^\d{6}$/.test(String(u[12].f || '')) && +String(u[12].f).slice(0, 4) >= RV.newYear
+      && !(me && u[2] === me.apt && u[1] === me.dong) && !out.some(o => o.name === u[2] && o.dong === u[1]));
+    let xyz = z.pt && z.pt.length >= 2 ? z.pt : null;
+    const xs = await Promise.all(cand.map(async u => { let xy = null; if (xyz && E.future && E.future.xyOf) { try { xy = await E.future.xyOf({ code: u[0], dong: u[1], jibun: String(u[8] || '') }); } catch (e) { xy = null; } } return { u, km: xy ? KM(xy, xyz) : null }; }));
+    const anyXy = xs.some(x => x.km != null);
+    xs.sort((p, q) => anyXy ? ((p.km == null ? 99 : p.km) - (q.km == null ? 99 : q.km)) : ((+q.u[5] || 0) - (+p.u[5] || 0)));
+    /* 위치 자료가 있으면 3km 안 먼저(2곳 안 되면 가까운 순 그대로) · 작은 단지·나홀로 아파트처럼 값이 동떨어진 곳(가장 비싼 곳의 70% 미만)은 뺌 */
+    const near = anyXy ? xs.filter(x => x.km != null && x.km <= 3) : xs, pool0 = [];
+    for (const x of (near.length >= 2 ? near : xs).slice(0, 8)) { const b = bandNow(x.u, E); if (b && b.ppy > 0 && monthsAgo(b.at, today) <= 13) pool0.push(x); }
+    const ppyOf = x => bandNow(x.u, E).ppy, top = Math.max(0, ...pool0.map(ppyOf), ...out.map(o => o.ppy));
+    for (const x of pool0) { if (out.length >= 3) break; if (ppyOf(x) < top * 0.7) continue; take(x.u, { by: +String(x.u[12].f).slice(0, 4), byApprox: true, km: x.km != null ? Math.round(x.km * 10) / 10 : null, how: 'gu' }); }
+    return out;
+  }
+  /** 완공 예상: 착공 예상(redev-core speed 의 연도 sp.y, 없으면 같은 유형 과거 구역의 '지금 단계 → 착공' 기간) + 공사 3~4년 */
+  function doneOf(z, D, today) {
+    const y0 = +String(today || '').slice(0, 4) || 2026, ST = D.stages || {}, h = (z.h || []).slice().sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+    const st10 = h.find(x => +x[0] === 10);
+    if (st10) { const y = +String(st10[1]).slice(0, 4); return { lo: y + RV.build[0], hi: y + RV.build[1], how: `착공 ${ymKo(st10[1])}(원자료) + 공사 ${RV.build[0]}~${RV.build[1]}년`, ok: true }; }
+    const sp = z.sp;
+    if (sp && sp.y) return { lo: sp.y[0] + RV.build[0], hi: sp.y[1] + RV.build[1], how: `착공 예상 ${sp.y[0] === sp.y[1] ? sp.y[0] : sp.y[0] + '~' + sp.y[1]}년(과거 비슷한 구역 흐름 — ${sp.ok ? '맞힌 기록 있음' : '참고용'}) + 공사 ${RV.build[0]}~${RV.build[1]}년`, ok: true };
+    if (z.t === 'nt' || z.x) return null;
+    const cur = h.filter(x => +x[0] === +z.st).pop(), at = cur ? String(cur[1]) : '';
+    const add = (ym, mo) => { const y = +ym.slice(0, 4), m = +ym.slice(4, 6) - 1 + mo; return y + Math.floor(m / 12); };
+    const g = D.speed && D.speed[`${z.st}|${z.t === 'dd' ? 'rd' : z.t}|`];
+    if (g && at && g.p20 != null && (g.p80 != null || g.p50 != null)) {
+      const lo = Math.max(add(at, g.p20), y0), hi = Math.max(add(at, g.p80 != null ? g.p80 : g.p50), lo);
+      if (monthsAgo(at, today) <= (g.p80 != null ? g.p80 : g.p50)) return { lo: lo + RV.build[0], hi: hi + RV.build[1], how: `${ST[z.st] || ''}(${ymKo(at)}) 뒤 착공까지 과거 같은 유형 구역 보통 ${Math.round(g.p20 / 12 * 10) / 10}~${Math.round((g.p80 != null ? g.p80 : g.p50) / 12 * 10) / 10}년(${g.n + g.nc}곳 기준 — 참고용) + 공사 ${RV.build[0]}~${RV.build[1]}년`, ok: true };
+    }
+    /* 지금 단계 기준 자료가 없으면: 다음 단계(예 사업시행인가)부터의 가장 짧은 기간으로 '이르면 ○년 이후'만 */
+    const nk = Object.keys(D.speed || {}).map(k => k.split('|')).filter(k => k[1] === (z.t === 'dd' ? 'rd' : z.t) && !k[2] && +k[0] > +z.st).sort((a, b) => +a[0] - +b[0])[0];
+    const g2 = nk && D.speed[nk.join('|')];
+    if (g2 && g2.p20 != null) return { lo: y0 + Math.ceil(g2.p20 / 12) + RV.build[0], hi: null, how: `아직 ${ST[g2.from] || ''} 전 — 그 뒤 착공까지 과거 같은 유형 구역 빨라도 ${Math.round(g2.p20 / 12 * 10) / 10}년(참고용) + 공사 ${RV.build[0]}년이라 이르면 이때 이후`, ok: false };
+    return null;
+  }
+  async function redevValue(a, E) {
+    const D = await aux(E, 'redev/zones');
+    if (!D || !Array.isArray(D.z)) return { ok: false, why: 'nodata', value: { note: '재개발·재건축 구역 자료를 불러오지 못했어요' } };
+    const parts = String(a.zones || '').split(/\s*(?:,|·|\/|\||\bvs\.?\b|와\s|과\s|랑\s|하고\s|및\s|그리고\s)\s*/i).map(s => s.trim()).filter(Boolean).slice(0, 4);
+    if (!parts.length) return { ok: false, why: 'need', need: ['zones'] };
+    const priceL = namedMoneys(a.prices), contribL = namedMoneys(a.contribs);
+    const newA = +a.new_area > 0 ? +a.new_area : 84, userCost = +a.cost > 0 ? +a.cost : 0;
+    const T = E && E.T, today = String(E.today || '');
+    const items = [];
+    for (let pi = 0; pi < parts.length; pi++) {
+      const part = parts[pi], zs = zonesOf(part, D.z).zones, z = zs[0];
+      if (!z) { items.push({ said: part, ok: false, why: 'nodata', note: `'${clip(part, 20)}'은(는) 서울시 정비사업 추진현황(재개발·재건축 구역 자료)에 없어 어림하지 않았어요` }); continue; }
+      const it = { said: part, name: z.n, gu: z.gn, dong: z.umd || '', type: (D.types || {})[z.t] || z.t, stage: `${(D.stages || {})[z.st] || z.sn || ''}`, old: z.old || 0, new: z.new || 0, zid: z.id, notes: [] };
+      if (zs.length > 1) it.notes.push(`'${part}'에 맞는 구역이 ${zs.length}곳이라 가장 앞선 ${z.n}으로 계산했어요`);
+      /* 1) 지금 시세 */
+      let units = []; try { units = await E.loadUnits(z.g); } catch (e) { units = []; }
+      const dj = await danjiOfZone(z, part, units, E);
+      let band = null, now = null;
+      if (dj) { band = dj.rows.slice().sort((x, y) => (+y[5] || 0) - (+x[5] || 0))[0]; now = bandNow(band, E); }
+      const pSaid = priceL.find(x => nameHit(x.name, z.n, part)) || (parts.length === 1 && +a.price > 0 ? { v: +a.price } : null);
+      if (!pSaid && parts.length > 1 && +a.price > 0 && !priceL.length && pi === 0) it.notes.push('매수가가 하나뿐이라 어느 단지 값인지 몰라 실거래 시세로 계산했어요 — prices 에 "단지 금액"으로 각각 알려 주세요');
+      if (pSaid) { it.price = pSaid.v; it.priceHow = '말씀하신 매수가'; }
+      else if (now) { it.price = now.price; it.priceHow = `${band[3]}(전용 ${band[4]}㎡) ${now.last ? `마지막 실거래 달(${ymKo(now.at)}) 중간값` : `최근 3개월 실거래 중간값(${ymKo(now.at)})`}`; }
+      if (dj) { it.danji = dj.d; it.band = band ? band[3] : ''; it.area = band ? band[4] : 0; }
+      if (!(it.price > 0)) { items.push(Object.assign(it, { ok: false, why: 'nodata', note: `${z.n}은(는) 아파트 실거래 자료가 없어 지금 시세를 몰라요 — 매수가를 알려 주시면 계산해요` })); continue; }
+      /* 2) 비교 신축 → 완공 뒤 예상 가치(지금 가격 수준) */
+      const comps = await newComps(z, dj && dj.d, E);
+      if (!comps.length) { items.push(Object.assign(it, { ok: false, why: 'nodata', note: `${z.gn}에서 최근 1년 안 84㎡대 실거래가 있는 비교 신축을 찾지 못해 완공 뒤 가치를 어림하지 않았어요` })); continue; }
+      const ppys = comps.map(c => c.ppy).sort((x, y) => x - y), pMid = ppys.length % 2 ? ppys[(ppys.length - 1) / 2] : Math.round((ppys[ppys.length / 2 - 1] + ppys[ppys.length / 2]) / 2);
+      const val = p => Math.round(p * newA / PY_ / 100) * 100;
+      if (comps.every(c => c.km != null && c.km > 1.5)) it.notes.push(`가까운(1.5km 안) 신축이 없어 ${comps.map(c => c.name).join('·')}(${comps.map(c => c.km + 'km').join('·')})와 견줬어요 — 입지 차이만큼 완공 뒤 가치가 낮게 잡혔을 수 있어요`);
+      it.comps = comps; it.value = { lo: val(ppys[0]), mid: val(pMid), hi: val(ppys[ppys.length - 1]) };
+      /* 3) 분담금 */
+      const cSaid = contribL.find(x => nameHit(x.name, z.n, part)) || (parts.length === 1 && a.contrib != null && +a.contrib > 0 ? { v: +a.contrib } : null);
+      const supPy = newA / RV.supply / PY_;
+      if (cSaid) { it.contrib = { lo: cSaid.v, mid: cSaid.v, hi: cSaid.v, said: true }; }
+      else if (it.old > 0 && it.new > 0) {
+        const gen = Math.max(0, it.new - it.old);
+        const sc = [0, 1, 2].map(i => {
+          const cost = userCost || RV.cost[i], unitCost = supPy * RV.gfa[i] * cost * (1 + RV.etc[i]);
+          const genP = val(i === 0 ? ppys[ppys.length - 1] : i === 1 ? pMid : ppys[0]) * RV.sale[i];
+          let c = (it.new * unitCost - gen * genP) / it.old;
+          return { c, cost, unitCost, genP };
+        });
+        /* 대지지분(평)을 말했고 구역 경계가 있으면: 평균 대지지분(구역 면적 ÷ 기존 가구 — 거친 근사)과 견줘 권리가액 차이만큼 더하거나 뺌 */
+        let landAdj = 0;
+        if (+a.land > 0 && parts.length === 1 && z.poly && z.poly.length) {
+          const ar = polyM2(z.poly), avg = ar > 0 ? ar / it.old / PY_ : 0;
+          if (avg > 0) { landAdj = Math.round((1 - (+a.land) / avg) * it.price * RV.appr); it.land = { said: +a.land, avg: Math.round(avg * 10) / 10, adj: landAdj }; }
+        }
+        it.contrib = { lo: null, mid: null, hi: null, sc };
+        ['lo', 'mid', 'hi'].forEach((k, i) => { const v = sc[i].c + landAdj; it.contrib[k] = v > 0 ? Math.round(v / 100) * 100 : null; });
+        if (it.contrib.lo == null && it.contrib.mid == null && it.contrib.hi == null) it.contribNote = '가정대로면 일반분양 수익이 공사비보다 커서 음수(돌려받음)가 나와 의미 있는 값이 아니에요 — 분양가상한제·임대주택 몫으로 실제 일반분양 수익은 더 작을 수 있어 계산 불가로 둬요';
+      }
+      else { it.contrib = { lo: null, mid: null, hi: null }; it.contribNote = '기존·계획 가구 수 자료가 없어 분담금을 어림하지 못했어요 — 아는 분담금을 알려 주시면 계산해요'; }
+      /* 4) 취득세(무주택 → 1주택 일반 세율) */
+      if (T && T.acqTax) { try { const r = T.acqTax({ price: it.price * 1e4, houses: 1, adj: false, over85: (it.area || 0) > 85 }); it.tax = Math.round(r.total / 1e4); it.taxRate = r.rate; } catch (e) { it.tax = null; } }
+      const tax = it.tax || 0, C = it.contrib;
+      it.total = { lo: C.lo != null ? it.price + C.lo + tax : null, mid: C.mid != null ? it.price + C.mid + tax : null, hi: C.hi != null ? it.price + C.hi + tax : null };
+      /* 5) 예상 차익(낮음 = 가치 낮은 쪽 − 총투자금 높은 쪽) */
+      it.gain = { lo: it.total.hi != null ? it.value.lo - it.total.hi : null, mid: it.total.mid != null ? it.value.mid - it.total.mid : null, hi: it.total.lo != null ? it.value.hi - it.total.lo : null };
+      it.done = doneOf(z, D, today);
+      if (it.done && it.done.ok && it.done.hi && it.gain.mid != null && it.total.mid > 0) {
+        const yrs = ((it.done.lo + it.done.hi) / 2) - (+today.slice(0, 4) || 2026) + 0.5;
+        if (yrs > 0) { it.years = Math.round(yrs * 10) / 10; it.annual = Math.round((Math.pow(Math.max(0.01, it.value.mid / it.total.mid), 1 / yrs) - 1) * 1000) / 10; }
+      }
+      it.ok = true; items.push(it);
+    }
+    const good = items.filter(x => x.ok), cols = items.map(x => x.ok ? x.name.replace(/아파트$/, '') : x.said);
+    if (!good.length) return { ok: false, why: 'nodata', value: { cols, items: items.map(x => ({ said: x.said, name: x.name || '', note: x.note })), note: items.map(x => x.note).filter(Boolean).join(' / ') }, src: [{ t: '서울시 정비사업 추진현황(서울 열린데이터광장 OA-22856)', url: 'https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do' }] };
+    const cell = (x, f) => x.ok ? f(x) : (x.note ? '자료 없음' : '');
+    const compS = x => x.comps.map(c => `${c.name} ${eok(c.price)}(3.3㎡당 ${eok2(c.ppy)} · ${c.byApprox ? `첫 거래 ${c.by}년` : `${c.by}년 입주`}${c.km != null ? ` · ${c.km}km` : ''})`).join(' / ');
+    const rows = [
+      ['현재 시세'].concat(items.map(x => cell(x, y => `${eok(y.price)}${y.priceHow === '말씀하신 매수가' ? '(말씀하신 값)' : y.band ? `(${y.band} 실거래)` : ''}`))),
+      ['분담금 어림(추정)'].concat(items.map(x => cell(x, y => y.contrib.said ? `${eok(y.contrib.mid)}(말씀하신 값)` : rng(y.contrib.lo, y.contrib.hi, y.contrib.mid)))),
+      ['취득세 어림'].concat(items.map(x => cell(x, y => y.tax != null ? eok(y.tax) : '생략'))),
+      ['총투자금'].concat(items.map(x => cell(x, y => rng(y.total.lo, y.total.hi, y.total.mid)))),
+      ['비교 신축(84㎡대)'].concat(items.map(x => cell(x, compS))),
+      [`완공 뒤 예상 가치(전용 ${newA}㎡, 지금 가격 기준)`].concat(items.map(x => cell(x, y => rng(y.value.lo, y.value.hi, y.value.mid)))),
+      ['예상 차익(추정)'].concat(items.map(x => cell(x, y => rng(y.gain.lo, y.gain.hi, y.gain.mid, eokS)))),
+      ['완공 예상'].concat(items.map(x => cell(x, y => !y.done ? '알 수 없음' : y.done.hi ? `${y.done.lo}~${y.done.hi}년 무렵(참고)` : `이르면 ${y.done.lo}년 이후`))),
+      ['연 환산(참고)'].concat(items.map(x => cell(x, y => y.annual != null ? `연 ${y.annual > 0 ? '+' : y.annual < 0 ? '−' : ''}${Math.abs(y.annual)}%(약 ${y.years}년)` : '기간 몰라 생략')))
+    ];
+    let head;
+    const cmp = good.filter(x => x.gain.mid != null);
+    if (good.length === 1) {
+      const x = good[0];
+      head = `${cols[items.indexOf(x)]} 어림(추정): 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)} → 완공 뒤 지금 가격 기준 ${rng(x.value.lo, x.value.hi, x.value.mid)}, 예상 차익 ${rng(x.gain.lo, x.gain.hi, x.gain.mid, eokS)} — 가정이 바뀌면 달라져요`;
+    } else if (cmp.length >= 2) {
+      const s = cmp.slice().sort((p, q) => q.gain.mid - p.gain.mid), A = s[0], B = s[1], nm = x => cols[items.indexOf(x)];
+      const dy = A.done && B.done && A.done.hi && B.done.hi ? (A.done.lo + A.done.hi) / 2 - (B.done.lo + B.done.hi) / 2 : null;
+      head = `어림으로는 ${nm(A)}가 차익 여지가 더 커 보여요(중간 가정 차익 ${s.map(x => `${nm(x)} ${eokS(x.gain.mid)}`).join(' · ')}${dy != null && Math.abs(dy) >= 1 ? ` · 완공은 ${dy < 0 ? nm(A) : nm(B)}가 ${Math.round(Math.abs(dy))}년쯤 빠를 전망` : ''}) — 공사비·일반분양가 같은 가정이 바뀌면 달라져요`;
+      if (s.every(x => x.gain.mid < 0)) head = `어림으로는 두 곳 모두 지금 가격 기준 차익이 마이너스예요 — 그중 ${nm(A)}가 덜 불리해 보여요(중간 가정 ${s.map(x => `${nm(x)} ${eokS(x.gain.mid)}`).join(' · ')}). 앞으로 신축 값이 오르는 만큼은 넣지 않은 값이에요`;
+    } else head = `분담금을 어림할 수 없는 곳이 있어 차익을 나란히 견주지 못했어요 — ${good.map(x => `${cols[items.indexOf(x)]} 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`).join(' · ')}`;
+    const basis = [];
+    good.forEach(x => {
+      const nm = cols[items.indexOf(x)], c = x.contrib;
+      basis.push(`${nm}: 현재 시세 ${eok(x.price)}(${x.priceHow}) + 분담금 ${c.said ? eok(c.mid) + '(말씀하신 값)' : rng(c.lo, c.hi, c.mid) + '(추정)'} + 취득세 ${x.tax != null ? eok(x.tax) : '생략'} = 총투자금 ${rng(x.total.lo, x.total.hi, x.total.mid)}`);
+      basis.push(`${nm} 비교 신축(${x.comps[0].how === 'nb' ? '구역 가까운 신축' : `같은 구 ${RV.newYear}년 이후 첫 실거래 단지${x.comps.some(cc => cc.km != null) ? '·가까운 순' : ''}`}): ${x.comps.map(cc => `${cc.name} ${cc.band} ${eok(cc.price)}(3.3㎡당 ${eok(cc.ppy)}, ${ymKo(cc.at)}${cc.last ? ' 마지막 거래' : ''})`).join(' · ')} → 전용 ${newA}㎡ 환산 ${rng(x.value.lo, x.value.hi, x.value.mid)}`);
+      if (!c.said && c.sc) basis.push(`${nm} 분담금 구조(평균 조합원·모두 전용 ${newA}㎡ 받는다고 볼 때): [계획 ${n0(x.new)}세대 × 세대당 공사·사업비 ${c.sc.map(s => eok(s.unitCost)).join('/')} − 일반분양 ${n0(Math.max(0, x.new - x.old))}세대 × 일반분양가 ${c.sc.map(s => eok(s.genP)).join('/')}] ÷ 기존 ${n0(x.old)}가구${x.land ? ` + 대지지분 보정 ${eokS(x.land.adj)}(말씀하신 ${x.land.said}평 · 구역 평균 약 ${x.land.avg}평)` : ''} (낮음/중간/높음)`);
+      if (x.contribNote) basis.push(`${nm}: ${x.contribNote}`);
+      if (x.done) basis.push(`${nm} 완공 예상: ${x.done.how}`);
+    });
+    const assume = [
+      `분담금은 추정이에요 — 공사비 3.3㎡당 ${userCost ? n0(userCost) + '만 원(말씀하신 값)' : RV.cost.map(n0).join('/') + '만 원(낮음/중간/높음 — 서울 재건축 최근 시공 계약·입찰가)'}, 공사 연면적 = 공급면적 × ${RV.gfa.join('/')}배(지하 주차장·공용 포함), 공급면적 = 전용 ÷ ${RV.supply}, 기타 사업비 ${RV.etc.map(r => Math.round(r * 100)).join('/')}%, 일반분양가 = 비교 신축 시세의 ${RV.sale.map(r => Math.round(r * 100)).join('/')}%`,
+      a.land > 0 && parts.length === 1 ? `대지지분 보정: 평균 권리가액 ≈ 지금 시세의 ${Math.round(RV.appr * 100)}%, 구역 평균 대지지분 = 구역 경계 면적 ÷ 기존 가구(거친 근사)` : '개인별 권리가액(감정평가) 차이는 반영하지 않은 평균 조합원 기준이에요 — 감정평가 뒤 크게 달라져요(대지지분이 평균보다 크면 분담금이 줄어요)',
+      '완공 뒤 가치는 지금 비교 신축 가격 수준 그대로예요(앞으로 오르내림은 넣지 않았어요)',
+      '취득세는 무주택자가 1주택으로 살 때 일반 세율이에요(집이 이미 있으면 훨씬 커요) · 보유세·대출 이자·이주비 이자는 빼고 계산했어요',
+      '계획 세대 중 공공임대(싼 값에 넘김)·분양가상한제가 있으면 일반분양 수익이 더 작아 분담금이 늘어요'
+    ].concat(good.reduce((o, x) => o.concat(x.notes.map(n => `${cols[items.indexOf(x)]}: ${n}`)), []), a.assume ? [`가정(대화): ${clip(a.assume, 120)}`] : []);
+    const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }, { t: '서울시 정비사업 추진현황(서울 열린데이터광장 OA-22856)', url: 'https://data.seoul.go.kr/dataList/OA-22856/F/1/datasetView.do' }].concat(RV_SRC, [{ t: '지방세법 제11조(취득세 세율)', url: 'https://www.law.go.kr/법령/지방세법' }]);
+    const links = good.slice(0, 2).map(x => ({ t: `${x.name} 구역 정보(단계·착공 예상)`, href: `villa/z/${encodeURIComponent(x.zid)}/` })).concat([{ t: '재개발 분담금 계산기', href: 'villa/calc/' }]);
+    const asOfM = good.map(x => x.comps.map(c => c.at)).reduce((p, q) => p.concat(q), []).concat(good.map(x => x.danji ? '' : '')).filter(Boolean).sort().pop();
+    const tnote = `가정(추정): 공사비 3.3㎡당 ${userCost ? n0(userCost) + '만 원' : RV.cost.map(n0).join('/') + '만 원'} · 기타 사업비 ${RV.etc.map(r => Math.round(r * 100)).join('/')}% · 일반분양가 신축 시세의 ${RV.sale.map(r => Math.round(r * 100)).join('/')}%(낮음/중간/높음) · 평균 조합원 기준 · 신축 가격은 지금 수준 그대로 — 자세히는 '기준·출처 보기'`;
+    return { ok: true, value: { head, cols, rows, tnote, cap: '재건축 투자 어림 — 추정, 가정은 아래', newArea: newA,
+      items: items.map(x => x.ok ? { name: x.name, gu: x.gu, stage: x.stage, price: x.price, priceHow: x.priceHow, contrib: { lo: x.contrib.lo, mid: x.contrib.mid, hi: x.contrib.hi, said: !!x.contrib.said }, tax: x.tax, total: x.total, value: x.value, gain: x.gain, comps: x.comps.map(c => ({ name: c.name, band: c.band, price: c.price, ppy: c.ppy, at: c.at, by: c.by, km: c.km })), done: x.done ? { lo: x.done.lo, hi: x.done.hi } : null, annual: x.annual, years: x.years, notes: x.notes } : { said: x.said, name: x.name || '', why: 'nodata', note: x.note }),
+      note: '분담금·차익은 사업 구조로 낸 어림(추정)이라 확정 수익이 아니에요. 조합 공식 추정 분담금·감정평가가 나오면 그 값으로 다시 계산하세요.', links },
+      basis: basis.slice(0, 12), asOf: [asOfM ? `실거래 ${ymKo(asOfM)}까지` : '', D.asof ? `서울시 정비사업 추진현황 ${ymKo(D.asof)} 자료` : '', T && T.AS_OF ? `세법 기준일 ${T.AS_OF}` : ''].filter(Boolean).join(' · '),
+      assume, src, links };
+  }
+  /** 구역 경계(경도·위도 다각형 여럿) → ㎡ */
+  function polyM2(poly) {
+    let s = 0;
+    (poly || []).forEach(p => { if (!p || p.length < 3) return; const lat0 = p[0][1] * Math.PI / 180, kx = 111320 * Math.cos(lat0), ky = 110540; let a = 0; for (let i = 0; i < p.length - 1; i++) a += p[i][0] * kx * p[i + 1][1] * ky - p[i + 1][0] * kx * p[i][1] * ky; s += Math.abs(a) / 2; });
+    return s;
+  }
+
   /* 내 비서 화면 loadAux 가 받는 공개 파일(허용 목록 — 이 밖은 부르지 않음) */
   const AUX_RE = /^(poi\/s\d\d|s\d\d_xy|fac\/s\d\d|factors|trackrecord|evidence|supply|rail|devproj|newbuild|lh\/notices|brief\/\d{5}|brief\/wk\/\d{5}|redev\/zones)$/;   // brief: 지역 집값 흐름(price_trend, 12/16) · redev/zones: 구역 단계(redev_zone, 12/16)
-  const API = { futureValue, planExtra, regionPlans, regionCodes, supplyRank, supplyInfo, danjiFacility, redevZone, zonesOf, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
+  const API = { futureValue, planExtra, regionPlans, regionCodes, supplyRank, supplyInfo, danjiFacility, redevZone, redevValue, manOf, namedMoneys, RV, zonesOf, regionOf, unitOf, sidOf, devCase, devFact, SAY, AUX_RE, MIN_CASES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ADATA = API;
 })(typeof window !== 'undefined' ? window : globalThis);

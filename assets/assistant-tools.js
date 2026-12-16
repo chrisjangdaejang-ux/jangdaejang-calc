@@ -809,6 +809,10 @@
   TOOLS.redev_zone = { t: '재개발·재건축 구역 정보', d: '재개발·재건축·뉴타운·정비구역·구역 이름을 말하면 먼저(비교·투자 가치·언제 입주·진행 상황). zone: 구역 이름 그대로, 여럿은 쉼표로(예 "한남뉴타운, 성수전략정비구역"·"한남5구역, 성수2구역"·"은마"). 서울시 정비사업 추진현황의 현재 단계·단계 이력·기존→계획 가구 수·착공까지 남은 단계·과거 비슷한 구역 기준 착공 예상·가까운 신축·이주 주변 전세. 서울만.',
     args: { zone: { type: 'str', req: 1, max: 200 } },
     async run(a, E) { const X = ADT(); return X && X.redevZone ? X.redevZone(a, E) : { ok: false, why: 'nodata' }; } };
+  /* 재건축·재개발 투자 가치 어림 — 대표 12/16 16:02 '현재 시세 + 추가 분담금 = 총투자금, 같은 구 신축급 시세로 완공 뒤 가치, 어느 쪽이 투자 가치가 더 있을지'(로직 asst-data-tools redevValue) */
+  TOOLS.redev_value = { t: '재건축·재개발 투자 가치 어림(총투자금·분담금·완공 뒤 가치·차익)', d: '재건축·재개발 단지 비교·투자 가치·총투자금·분담금 질문에(redev_zone 다음 또는 바로). zones: 구역·단지 이름 1~4개 쉼표로(예 "은마, 잠실주공5단지"). 사용자가 말한 값만: price(매수가 만 원, 한 곳), prices("은마 31억, 잠실주공5 38억" 여러 곳), contrib/contribs(아는 분담금), land(대지지분 평), new_area(받을 전용㎡, 기본 84), cost(공사비 3.3㎡당 만 원). 현재 시세+분담금 어림(낮음·중간·높음)+취득세=총투자금, 같은 구 신축 시세로 완공 뒤 가치(지금 가격 기준), 예상 차익·완공 예상. 모두 추정 — 결과의 범위와 assume 을 함께 말하고 확정 수익처럼 말하지 않기.',
+    args: { zones: { type: 'str', req: 1, max: 120 }, price: { type: 'money' }, prices: { type: 'str', max: 120 }, contrib: { type: 'money' }, contribs: { type: 'str', max: 120 }, land: { type: 'int', min: 1, max: 200, dec: 1 }, new_area: { type: 'int', min: 20, max: 300 }, cost: { type: 'int', min: 300, max: 3000 }, assume: { type: 'str', max: 160 } },
+    async run(a, E) { const X = ADT(); return X && X.redevValue ? X.redevValue(a, E) : { ok: false, why: 'nodata' }; } };
   /* future_plans 덧붙임: 철도 단계별 과거 가격 변화(rail.json) · 단지 주변 개발사업(devproj.json) — 계획 자료에 없는 개발사업 이름(예 GBC·잠실 MICE)도 찾음 */
   { const FP = TOOLS.future_plans, run0 = FP.run;
     FP.d += ' projects(주변 개발사업)·history(과거 평균)는 과거 사례로만, historyNote 면 숫자 없이. 구·시 이름만이면 되묻지 말고 region 에 그 이름 → 지역 안 새 역·개발사업.';
