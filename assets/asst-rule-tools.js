@@ -320,6 +320,41 @@
     return res(`전세 ${wonX(J.v)} → 보증금 ${wonX(B.v)} 월세로 바꾸면 — ${nums.map(n => `${n.k} ${n.v}`).join(', ')}`, nums, [`식: (전세 − 보증금) × 전환율 ÷ 12 = ${wonX(gap)} × 전환율 ÷ 12`],
       '말씀하신 전환율로 계산했어요. 계약 중·갱신 때 올릴 수 있는 전환율 상한은 주택임대차보호법(기준금리 + 2%p와 연 10% 중 낮은 값)이에요.');
   }
+  /* ⑫ 증여로 받은 집의 취득세 + 증여세 함께(12/16 실제 AI 시험 '증여세랑 취득세 같이 계산해줘 5억 아파트 자녀 증여' — 취득세를 매매 세율 1%(550만 원)로 계산하던 것)
+     증여(무상취득) 취득세: 지방세법 제11조 제1항 제2호 3.5% + 지방교육세 0.3% (+ 전용 85㎡ 초과면 농어촌특별세 0.2%)
+       · 조정대상지역 안 3억 원 이상 주택 증여는 12%(제13조의2 제2항) — 증여하는 분이 1세대1주택이고 배우자·직계존비속에게 주면 제외(2026.1.1 시행 개정법도 유지, 행정안전부 2025.12.31 안내)
+     증여세: 상속세 및 증여세법 제53조 증여재산공제(배우자 6억·성년 자녀 5,000만·미성년 2,000만, 10년 합산) · 제26조 세율 · 제69조 신고세액공제 3% — tax-engine giftTax·giftAcqTax 그대로(길잡이 증여 계산기와 같은 엔진).
+     증여 여부는 문장의 '증여' 낱말로. 모르는 조건은 가정(assume)으로 밝힘 */
+  const GIFT_ACQ_SRC = [{ t: '지방세법 제11조(무상취득 3.5%)', url: 'https://www.law.go.kr/법령/지방세법/제11조' }, { t: '지방세법 제13조의2(조정대상지역 3억 원 이상 증여 취득 12% 중과·1세대1주택자 배우자·직계존비속 증여 제외)', url: 'https://www.law.go.kr/법령/지방세법/제13조의2' },
+    { t: '상속세 및 증여세법 제53조(증여재산공제 — 10년 합산)', url: 'https://www.law.go.kr/법령/상속세및증여세법/제53조' }, { t: '상속세 및 증여세법 제26조·제56조(세율)', url: 'https://www.law.go.kr/법령/상속세및증여세법/제26조' },
+    { t: '뉴시스 2025.12.31 — 행정안전부 2026년 지방세법 개정 안내(증여 3.5%·조정대상지역 3억 원 이상 12%·1주택자 배우자·자녀 증여 제외)', url: 'https://www.newsis.com/view/NISX20251231_0003461784' }];
+  function giftAcqCard(q, G, TX) {
+    if (!/증여/.test(q) || !/취득세/.test(q) || !TX || !TX.giftTax || !TX.giftAcqTax) return null;
+    if (/(부담부|대출\s*(?:끼|승계|넘)|전세\s*(?:끼|승계)|손자|손녀|손주|상가|건물|토지|땅|오피스텔|분양권|입주권|법인)/.test(q)) return null;   // 빚 넘기기·세대생략·주택 아닌 것은 다른 계산(길잡이 증여·종류별 안내)
+    const ms = (G && G.moneys ? G.moneys(q) : []).filter(x => x.v >= 1000); if (!ms.length) return null;
+    const val = ms.slice().sort((a, b) => b.v - a.v)[0].v * 1e4;
+    const rel = /(배우자|아내|남편|와이프)/.test(q) ? 'spouse' : /(미성년|만\s*1?\d\s*세|중학생|고등학생|초등학생)/.test(q) ? 'minor' : /(자녀|아들|딸|자식|애한테|아이)/.test(q) ? 'child' : /(부모|어머니|아버지|엄마|아빠)\S{0,3}(?:에게|한테|께)/.test(q) ? 'parent' : 'child';
+    const relSaid = /(배우자|아내|남편|와이프|자녀|아들|딸|자식|아이|미성년|부모|어머니|아버지|엄마|아빠)/.test(q);
+    const am = /전용\s*(\d{2,3}(?:\.\d+)?)\s*(?:㎡|m²|m2|제곱)/.exec(q), over85 = am ? +am[1] > 85 : /85\s*㎡?\s*(?:초과|넘)/.test(q);
+    const g = TX.giftTax({ value: val, rel, filed: true });
+    const ga = TX.giftAcqTax({ value: val, stdPrice: 0, debt: 0, adj: false, close: rel !== 'other', over85 });
+    const gh = TX.giftAcqTax({ value: val, stdPrice: val, debt: 0, adj: true, donorOne: false, close: true, over85 });
+    const W = x => wonX(x / 1e4), relT = { spouse: '배우자', child: '성년 자녀', minor: '미성년 자녀', parent: '부모' }[rel];
+    const seoul = /(서울|강남|서초|송파|용산|마포|성동|광진|동작|영등포|양천|강동|노원|과천|분당|성남|광명|하남)/.test(q);
+    const tot = g.tax + ga.total;
+    const head = `${W(val)} 집을 ${relT}에게 증여하면 증여세 ${W(g.tax)} + 증여 취득세 ${W(ga.total)} = 합계 ${W(tot)}이에요`;
+    const nums = [
+      { k: '증여세(받는 분)', v: W(g.tax), s: `(${W(val)} − 증여재산공제 ${W(g.ded)}) = 과세표준 ${W(g.base)} × ${Math.round(g.rate * 100)}% − 누진공제 → 산출 ${W(g.calc)}, 기한 안 신고 3% 공제 ${W(g.filing)} 뺌` },
+      { k: '증여 취득세(받는 분)', v: W(ga.total), s: `무상취득 3.5% ${W(ga.gift.acq)} + 지방교육세 0.3% ${W(ga.gift.edu)}${ga.gift.farm ? ` + 농어촌특별세 0.2% ${W(ga.gift.farm)}` : ''} — 매매 세율(1~3%)이 아니에요` },
+      { k: '합계', v: W(tot), s: '증여세 + 증여 취득세' },
+      val >= 3e8 && { k: '조정대상지역이면(12% 중과)', v: `취득세 ${W(gh.total)}`, s: `조정대상지역 안 3억 원 이상 주택 증여 — 증여하는 분이 1세대1주택이고 ${rel === 'spouse' ? '배우자' : '직계존비속'}에게 주면 중과 없이 3.5%` },
+      { k: '증여재산공제', v: W(g.ded), s: `${relT} — 10년 동안 같은 분(부모는 두 분 합산)에게 받은 증여를 합쳐 한 번 공제` }
+    ].filter(Boolean);
+    const relGuess = !relSaid || (rel === 'child' && !/성년/.test(q));
+    const assume = [`받는 분은 ${relT}${relGuess ? '로 가정' : ''}(${rel === 'minor' ? '미성년 공제 2,000만 원' : rel === 'spouse' ? '배우자 공제 6억 원' : '성년 자녀 공제 5,000만 원 — 미성년이면 2,000만 원'})`, '10년 안에 같은 분께 받은 다른 증여는 없다고 가정', `조정대상지역이 아닌 곳(또는 증여하는 분이 1세대1주택)으로 계산 — 3.5%${seoul ? ' · 서울은 지금 전역이 조정대상지역이라 증여하는 분이 집이 2채 이상이면 12% 중과(위 줄)' : ''}`, `${am ? '' : '전용 85㎡ 이하로 가정(넘으면 농어촌특별세 0.2% 더함) · '}시가(비슷한 집 매매가)를 ${W(val)}으로 보고, 빚을 함께 넘기지 않는 증여`];
+    return { ok: true, value: { head, nums, ex: '증여세는 받는 분이 증여일이 속한 달 말일부터 3개월 안에 세무서에, 증여 취득세는 증여일이 속한 달 말일부터 3개월 안에 시·군·구청에 신고·납부해요. 증여 취득세의 과세표준은 시가인정액(2023년부터)이에요.', lines: ['계산 가정: ' + assume.join(' · '), '실제 신고 전에는 세무사와 확인해 주세요.'], assume, calc: 'gift_acq' },
+      basis: [head].concat(nums.map(n => `${n.k}: ${n.v} (${n.s})`)).slice(0, 8), assume, asOf: `세법 기준일 ${TX.AS_OF || '2026-11-21'} · 증여 취득세율 2026년 12월 16일 행정안전부 2026년 지방세법 개정 안내로 확인`, src: GIFT_ACQ_SRC };
+  }
   function mathCard(q, G) {
     G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
     for (const f of [heirCard, progTaxCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
@@ -333,6 +368,9 @@
       q = clip(q, 160);
       if (!q) return { ok: false, why: 'args' };
       const ctx = P.ctx || {}, D = P.D;
+      if (kind === 'calc' || kind === 'topic') {   // 증여 취득세 + 증여세(매매 세율로 계산하던 것 — 12/16)
+        let gc = null; try { gc = giftAcqCard(q, G, root.JDJ_TAX || req('../tax/tax-engine.js')); } catch (e) { gc = null; } if (gc) return gc;
+      }
       if (kind === 'calc' || kind === 'info' || kind === 'topic') {
         const mc = mathCard(q, G);
         if (mc) {   // 제도 안내(rule_info)도 함께 물었으면('세율과 일괄공제 기준') 그 카드 제목을 덧붙임
@@ -428,7 +466,8 @@
       if (kind === 'info') {
         if (!G || !G.infoAnswer) return { ok: false, why: 'nodata' };
         const r = G.infoAnswer(q, { tool: true }); if (!r) return nomatch();
-        const sr = (r.src || []).map(k => P.D && P.D.src && P.D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' }));
+        /* 출처는 길잡이 출처표 열쇠(scenarios.json src) 또는 안내 카드에 직접 적은 {nm, url}(법령 숫자 안내 — 12/16) */
+        const sr = (r.src || []).map(k => k && typeof k === 'object' ? k : P.D && P.D.src && P.D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' }));
         const o = ok(r, {}, sr); if (r.ask) o.value.ask = { t: clip(r.ask.t, 200), why: clip(r.ask.why, 300) }; return o;
       }
       if (kind === 'calc') {
@@ -475,7 +514,7 @@
     }
     return { run, KINDS };
   }
-  const API = { make, KINDS, cardVal, won, mathCard };
+  const API = { make, KINDS, cardVal, won, mathCard, giftAcqCard };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_RTOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);
