@@ -474,6 +474,8 @@
       else if (name === 'chungyak' && k === 'married') ok = /^(n|no|미혼)$/i.test(String(v)) ? /(미혼|싱글|결혼안|혼인안|안했|결혼전)/.test(flatOf(texts.join(' '))) : grounded('acq', v, texts);   // 혼인신고일 또는 미혼(문장에 있을 때만)
       /* 지역·동 인자(region·dong): AI 가 '마포'를 '마포구', '여의도'를 '영등포구 여의도동'처럼 행정 이름으로 바꿔 넣는 것은 지어낸 값이 아님 — 낱말 하나라도 끝말(구·시·동…)을 뗀 뿌리가 사용자 글에 있으면 통과
          (12/12 실제 화면 시험 48946449069: '마포 제일 비싼 빌라'·'강남에서 가장 비싼 빌딩'이 region '마포구'·'강남구'로 ask_user 가 돼 '지역을 인식하지 못했어요'로 끝나던 것) */
+      /* 구역 이름(redev_zone zone): AI 가 '한남뉴타운'을 '한남2구역, 한남3구역…'으로, '성수전략정비구역'을 '성수전략2'로 풀어 넣는 것은 지어낸 값이 아님 — 이름마다 앞 두 글자가 사용자 글에 있으면 통과(12/16 10:35) */
+      else if (sp.type === 'str' && k === 'zone') { const f = flatOf(texts.join(' ')); ok = String(v).split(/\s*(?:,|·|\/|\bvs\b)\s*/).filter(Boolean).every(w => { const c = flatOf(w).replace(/^[가-힣]{1,3}구(?=[가-힣]{2})/, '').slice(0, 2); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
       else if (sp.type === 'str' && (k === 'region' || k === 'dong')) { const f = flatOf(texts.join(' ')); ok = grounded('sell_name', v, texts) || String(v).split(/\s+/).some(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
       else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
       else if (sp.type === 'q') {   // 규칙 상담 도구의 짧은 질문(대표 12/10 10:41): 그 안의 금액은 사용자 글·앞 도구 결과 금액에 있는 것만, 그 밖 숫자는 사용자 글·앞 결과·'한 명' 같은 말에 있는 것만(언어모델이 조건을 지어 넣지 않게)
@@ -535,7 +537,7 @@
     const slug = String(d.apt).replace(/[^0-9A-Za-z가-힣]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'apt';
     return `apt/${d.code}/${id}-${slug}/`;
   }
-  const TOOL_LINK = { future_plans: ['지도에서 개발·교통 예정 보기', 'map/'], transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], reg_check: ['지도에서 보기', 'map/'],
+  const TOOL_LINK = { future_plans: ['지도에서 개발·교통 예정 보기', 'map/'], transfer_tax: ['양도세 계산기', 'tax/'], acq_tax: ['취득세 계산기', 'tax/'], comp_tax: ['종부세 계산기', 'tax/'], loan_limit: ['대출 계산기', 'loan/'], chungyak: ['청약 공고·가점', 'chungyak/'], redev_stage: ['재개발 길잡이', 'solve/'], redev_zone: ['재개발·재건축 구역 지도', 'villa/zone/'], reg_check: ['지도에서 보기', 'map/'],
     market_lookup: ['지역 시세 보기', 'map/'], presale_notice: ['청약 공고 보기', 'chungyak/'], consult_topic: ['고민 해결 길잡이', 'solve/'], home_search: ['지도에서 조건으로 찾기', 'map/'], calc_card: ['계산기 열기', 'solve/'], news_rates: ['오늘 브리핑 보기', 'brief/'], afford: ['내 집 마련 계산기', 'buy/'] };
   /** 답에 붙일 기존 화면 링크(#176): 단지 상세 → 계산기·청약·지도 */
   async function linksOf(results) {
@@ -552,7 +554,7 @@
   /* 자기 말 부정(대표 12/8 07:54 '제가 앞서 …고 알려드렸다면, 그 표현은 정정할게요') — 대화 기록에 비서가 보낸 카드가 있으면 이런 문장은 빼요 */
   const SELF_DENY = /(알려\s*드렸다면|말씀\s*드렸다면|안내\s*드렸다면|말했다면|그렇게\s*말씀드렸다면|표현은\s*정정)/;
   function noSelfDeny(text) { return String(text || '').split('\n').map(l => l.split(/(?<=[.!?요][*"”’]*) +/).filter(x => !SELF_DENY.test(x)).join(' ').replace(/\*\*\s*\*\*/g, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
-  const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', parcel_info: '땅·주택 공적 정보 확인 중', public_stats: '공식 통계 확인 중', trade_volume: '거래량 확인 중', villa_gap: '같은 빌라 매매·전세 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중',
+  const STAGE = { danji_find: '단지 찾는 중', recent_trades: '실거래 자료 확인 중', danji_compare: '단지 나란히 비교 중', future_plans: '주변 개발·교통 계획 살펴보는 중', region_stats: '동네 통계 확인 중', parcel_info: '땅·주택 공적 정보 확인 중', public_stats: '공식 통계 확인 중', trade_volume: '거래량 확인 중', villa_gap: '같은 빌라 매매·전세 확인 중', transfer_tax: '양도세 계산 중', acq_tax: '취득세 계산 중', comp_tax: '종부세 계산 중', loan_limit: '대출 한도 계산 중', switch_funds: '갈아타기 돈 계산 중', reg_check: '규제 지역 확인 중', chungyak: '청약 가점 확인 중', redev_stage: '재개발 단계 확인 중', redev_zone: '재개발 구역 진행 단계 확인 중',
     market_lookup: '시세 자료 확인 중', presale_notice: '청약 공고 확인 중', consult_topic: '상담 계산 중', life_info: '생활 정보 확인 중', near_station: '가까운 역 찾는 중', home_search: '조건에 맞는 집 찾는 중', rule_info: '제도 안내 찾는 중', calc_card: '집예보 계산기로 계산 중', news_rates: '뉴스·금리 확인 중', afford: '살 수 있는 집값 계산 중' };
   /* ---------- v18 미리 계산·기억한 조건(실제 AI 시험 12/10 Actions 48487261205 — 응답 p50 12.3초·p95 24.7초, 실패 7/30) ----------
      preTools: 규칙 상담 모듈(asst-rule-tools — 주제 상담·계산기·제도 안내)이 확실히 알아듣는 질문은 실제 AI 에 묻기 전에 이 기기에서 먼저 계산(0원·수 ms)해
