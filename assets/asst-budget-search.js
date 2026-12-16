@@ -435,7 +435,7 @@
     if (farN && F) miss.push(`${tgtName}까지 ${cmax}분을 넘거나 역이 먼 ${farN}곳은 뺐어요`);
     if (noXy && (stn || F)) miss.push(`위치를 알 수 없는 ${noXy}곳은 뺐어요`);
     if (skipped.length) miss.push(`확인하지 못한 구: ${skipped.slice(0, 6).join('·')}${skipped.length > 6 ? ' 등' : ''}`);
-    if (kind !== 'apt') miss.push(kind === 'house' ? '단독·다가구는 건물별이 아니라 동·면적대별 3개월 중간값이에요(건물 이름이 공개되지 않아요)' : '건물 좌표 자료가 아직 없어 역 거리·통근은 같은 동 가까운 지번 아파트 위치(없으면 동 가운데)로 어림했어요 — 실제 도보 시간은 지도에서 확인하세요');
+    if (kind !== 'apt') miss.push(kind === 'house' ? '단독·다가구는 건물별이 아니라 동·면적대별 3개월 중간값이에요(건물 이름이 공개되지 않아요)' : '역 거리·통근은 같은 동 가까운 지번 아파트 위치(없으면 동 가운데)로 어림했어요(오피스텔·빌라 건물 좌표는 아직 공개 전) — 실제 도보 시간은 지도에서 확인하세요');
     miss.push('광고 매물이 아니라 실제 계약(국토교통부 전월세 실거래) 기준이에요. 갱신 계약은 5% 상한이 있어 뺐어요');
     const asOf = `${ymKo(to)}까지 국토교통부 ${K.t.replace(/\(.*\)/, '')} 전월세 실거래(집예보 집계)`;
     const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }].concat(stn || F || top.some(r => r.stn) ? [{ t: '역 위치: 서울시 역사마스터 정보 · 전국도시철도역사정보 표준데이터(행정안전부)', url: 'https://www.data.go.kr/data/15013205/standard.do' }] : []);
