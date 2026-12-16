@@ -33,6 +33,17 @@ async function preflight(cfg, today) {
 /** 사이트에 올라간 원고가 main 원고와 같은가(id·해시·글자) */
 function sameMsg(a,b){return !!(a&&b&&a.v===b.v&&a.id===b.id&&a.sha256===b.sha256&&a.text===b.text&&a.date===b.date&&a.from===b.from&&a.to===b.to&&a.send===b.send&&a.src===b.src&&JSON.stringify(a.choices||[])===JSON.stringify(b.choices||[]));}
 function ownerContext(env){return !!(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_REF==='refs/heads/main'&&['workflow_dispatch','push','schedule'].includes(env.GITHUB_EVENT_NAME)&&env.GITHUB_ACTOR==='chrisjangdaejang-ux'&&env.GITHUB_TRIGGERING_ACTOR==='chrisjangdaejang-ux');}
+/** #196(ChatGPT 12/16 01:33): GitHub 예약이 몇 시간 늦게 돈 밤 실행(00:39~01:51)이 '어제 원고'를 보고 보류 경보를 냄 → 고장 아님.
+    자동 실행(schedule·push)이고 한국 시간 06:30(원고 준비 기한) 전이며, 막힌 이유가 '날짜가 오늘 아님'뿐이고 원고 날짜가 오늘보다 앞이면 '정상 대기'(경보·보류 메모 없음, 보내지도 않음).
+    06:30 이후 오늘 원고 없음, 손으로 돌린 실행, 다른 사유(금지어·해시 등)가 섞이면 그대로 보류 경보. 전날 원고 발송·검증 우회 없음. */
+const DATE_ONLY=new Set(['date_not_today','range_not_one_day']);
+function nightWait(event,pf,cfg,today,now){
+  if(event!=='schedule'&&event!=='push')return false;
+  if(!pf||pf.mode!=='hold'||!pf.reasons.length||!pf.reasons.every(x=>DATE_ONLY.has(x)))return false;
+  if(!cfg||typeof cfg.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(cfg.date)||!(cfg.date<today))return false;
+  const k=new Date(now+9*3600e3);
+  return k.getUTCHours()*60+k.getUTCMinutes()<6*60+30;
+}
 function automaticHold(event,pf){return (event==='push'||event==='schedule')&&pf.mode!=='message';}   // 예약 실행(검증 관문)도 오늘 원고가 없으면 시험 톡을 보내지 않고 보류(경보)
 /** 보내기 전 검증 관문(대표 12/13 08:55 — 원고 06:30 → 검증 06:30~07:40 → 08:00 발송, 실패면 보내지 않고 경보). engine docs/collab/58 8-12 ③
     o = { phase:'check'|'final'|'push'|'dispatch', gate:'success'|'failure'|''(누락은 보류), mode, now(ms) } → { act:'go'|'wait'|'skip'|'hold', ms?, why } */
@@ -79,6 +90,7 @@ async function main(){
   const today=todayKST(), cfg=(()=>{try{return JSON.parse(fs.readFileSync(path.join(__dirname,'../assistant/owner-msg.json'),'utf8'));}catch(e){return null;}})();
   const pf=await preflight(cfg,today); let msg=null;
   const hold=async why=>{const mid=cfg&&cfg.id||'';await post('pushTestNote',{mid,reason:why}).catch(()=>null);summary('보류(보내지 않음) · 원고 '+mid+' · 사유 '+why);console.log('대표 비서톡: 보내지 않음 — '+why);process.exitCode=1;};
+  if(nightWait(process.env.GITHUB_EVENT_NAME,pf,cfg,today,Date.now())){summary('정상 대기 — 06:30 원고 준비 전, 남은 원고는 '+(cfg.date||'')+'(오늘 '+today+') · 보내지 않음·경보 없음');console.log('대표 비서톡: 06:30 원고 준비 전이라 정상 대기(보내지 않음)');return;}
   if(pf.mode==='hold')return hold(pf.reasons.join(','));
   if(automaticHold(process.env.GITHUB_EVENT_NAME,pf))return hold('automatic_requires_today_v2');
   const gp=gatePlan({phase:process.env.OWNER_PHASE||'push',gate:process.env.OWNER_GATE,mode:pf.mode,now:Date.now()});
@@ -114,7 +126,7 @@ async function main(){
   if(r.status!=='accepted'||!r.recorded)process.exitCode=1;
 }
 function summary(t){try{if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+t+'\n');}catch(e){}}
-module.exports={deploymentOK,verifyDeployment,run,preflight,sameMsg,ownerContext,automaticHold,gatePlan};
+module.exports={deploymentOK,verifyDeployment,run,preflight,sameMsg,ownerContext,automaticHold,gatePlan,nightWait};
 /* 이 파일 이름이 tools/*-test.js 묶음 시험에 함께 잡혀요 — GitHub Actions 밖(작업자 컴퓨터)에서는 아무것도 보내지 않고 끝(실패로 세지 않음) */
 /* 발송은 calc 저장소의 '대표 전용 시험 톡' 워크플로에서만 — 다른 저장소·다른 워크플로(예: timing 사이트 화면 점검이 tools/*-test.js 묶음으로 실행)에서는 절대 보내지 않음 */
 const OWNER_RUN=process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY===REPO&&process.env.GITHUB_WORKFLOW==='대표 전용 시험 톡';

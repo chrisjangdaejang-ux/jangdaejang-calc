@@ -150,6 +150,21 @@ const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
 assert.ok(sw.includes("fresh ? A.pushPick(msgs, [], [], today)") && sw.includes("if (fresh) await asstPut('fresh', [today0]);") && sw.includes("action: 'pushTestPeek', id"));
 const page=fs.readFileSync(path.join(__dirname,'../assistant/index.html'),'utf8');
 assert.ok(page.includes("LSO.setItem('jdj_asst_thread_bak'") && page.indexOf("LSO.setItem('jdj_asst_thread_bak'")<page.indexOf('TH.freshReset(') && /asst-thread\.js\?v=\d+/.test(page));
-console.log('대표 전용 시험 발송: 107 checks passed (기존 98 + 명시 재발송 9, mock only)');
+{ // #196 밤 늦은 예약 실행: 06:30 전 어제 원고는 정상 대기, 그 뒤·수동·다른 사유는 보류 경보 유지
+  const {nightWait}=require('./push-owner-test.js');
+  const at=t=>Date.parse('2026-12-16T'+t+':00+09:00'), y={date:'2026-12-15'}, hd=r=>({mode:'hold',reasons:r});
+  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('00:39')),true);
+  assert.equal(nightWait('push',hd(['date_not_today','range_not_one_day']),y,'2026-12-16',at('06:29')),true);
+  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('06:30')),false);   // 준비 기한 뒤 = 진짜 누락
+  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('07:45')),false);
+  assert.equal(nightWait('workflow_dispatch',hd(['date_not_today']),y,'2026-12-16',at('01:00')),false);   // 손으로 돌린 실행은 그대로 알림
+  assert.equal(nightWait('schedule',hd(['date_not_today','banned_word']),y,'2026-12-16',at('01:00')),false);   // 다른 사유 섞임
+  assert.equal(nightWait('schedule',hd(['sha_mismatch']),{date:'2026-12-16'},'2026-12-16',at('01:00')),false);
+  assert.equal(nightWait('schedule',hd(['date_not_today']),{date:'2026-12-17'},'2026-12-16',at('01:00')),false);   // 미래 날짜 원고는 이상
+  assert.equal(nightWait('schedule',{mode:'message',reasons:[]},y,'2026-12-16',at('01:00')),false);
+  assert.equal(nightWait('schedule',hd(['date_not_today']),null,'2026-12-16',at('01:00')),false);
+  assert.ok(pt.indexOf('nightWait(process.env.GITHUB_EVENT_NAME')<pt.indexOf("if(pf.mode==='hold')return hold("));
+}
+console.log('대표 전용 시험 발송: 118 checks passed (기존 98 + 명시 재발송 9 + 밤 정상 대기 11, mock only)');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
