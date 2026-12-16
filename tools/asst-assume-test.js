@@ -38,6 +38,12 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   await run('5년 보유한 아파트 3억 차익 나면 양도세는?', { name: 'calc_card', args: { q: '아파트 5년 보유 양도차익 3억 양도세', assume: '1세대 1주택·실거주 2년' } });
   TL.TOOLS.calc_card.run = T0;
   check('calc_card q 에 가정 덧붙임', /\(1세대 1주택·실거주 2년\)/.test(qSeen), qSeen);
+  /* v157 */
+  const c1 = await TL.run({ id: 'x', tool: 'chungyak', args: { homeown: 'n', deps: 3, nohome_years: 5 } }, E);
+  check('청약: 무주택 5년 12점 + 부양가족 3명 20점 = 32점(생년월일 안 물음)', c1.ok && c1.value.total === 32 && /통장 가입 기간 점수/.test(c1.value.head), c1);
+  const t5 = await run('연봉 7천이면 대출 얼마나 나와요?', { name: 'afford', args: { income: 7000, region: '서울', rate: 4.5, assume: '무주택·연 4.5%' } });
+  const r5 = t5 && t5.res && t5.res[0] && t5.res[0].r;
+  check('assume: 사용자가 말 안 한 지역(서울)은 빼고 계산(ok)', r5 && r5.ok === true && r5.value.regionKnown === false, r5);
   const hy = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8'), gw = fs.readFileSync(path.join(__dirname, '../assets/llm-gateway.js'), 'utf8');
   check('결과에 가정 표시(assumed) · AI 에 넘기는 결과(slimOf)에도 포함', /assumed: '가정: ' \+ assumed/.test(hy) && /assumed: out\.assumed \|\| undefined/.test(gw));
   check('서버: 규칙 50(가정하고 먼저 답하기)·규칙 1 가정 허용·규칙 25 가정 값', /'50\. 가정하고 먼저 답하기[^\n]*assume[^\n]*가정:[^\n]*단지·지역·이름은 가정하지 않는다/.test(gs) && /'1\. 숫자·금액[^\n]*규칙 50대로 흔한 경우를 가정\(assume\)/.test(gs) && /'25\.[^\n]*규칙 50의 assume 에 밝힌 가정 값은 넣어도 된다/.test(gs));
