@@ -80,8 +80,16 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   /* 조합 공개 추정 분담금·구청 재건축부담금 예정액 우선(대표 12/16 18:45) */
   const kn = await run({ zones: '은마' });
   const kx = kn.ok && kn.value.items[0];
-  check('은마: 조합 추정 분담금(2026.9 공고 76→84㎡ 7.4억) 우선·확정 아님 표시·출처', kx && kx.contrib.mid === 74000 && /조합 추정 · 2026년 9월 22일/.test(JSON.stringify(kn.value.rows)) && kn.src.some(x => /bizwatch/.test(x.url)) && kn.src.some(x => /gangnam\.go\.kr/.test(x.url)), kx && kx.contrib);
+  check('은마: 조합 추정 분담금(2026.9 공고 76→84㎡ 7.4억) 우선·확정 아님 표시·출처', kx && kx.contrib.mid === 74000 && /조합 추정\(2026\.9 공고 — 확정 아님\)/.test(JSON.stringify(kn.value.rows)) && kn.src.some(x => /bizwatch/.test(x.url)) && kn.src.some(x => /gangnam\.go\.kr/.test(x.url)), kx && kx.contrib);
   check('은마: 재건축부담금 예정액 줄(평균 4.6억·감경 전·확정 아님)', kn.value.rows.some(rw => /재건축부담금 예정액/.test(rw[0]) && /4\.6억|4억 6,?3/.test(rw[1])), kn.value.rows.map(r => r[0]));
+  check('은마: 조합원 분양가(공개값) 줄(84㎡ 32.3억)·출처에 날짜', kn.value.rows.some(rw => /조합원 분양가\(공개값\)/.test(rw[0]) && /84㎡ 32\.3억/.test(rw[1])) && kn.src.some(x => /\(2026-09-24\)$/.test(x.t)), kn.value.rows.map(r => r[0]));
+  /* 공개 자료 파일(assets/redev-contrib-data.js — 구역 id 로) 일반화: 은마 한 곳이 아니라 모든 구역(대표 12/16 21:04) */
+  const jw = await run({ zones: '잠실주공5단지' }), jx = jw.ok && jw.value.items[0];
+  check('잠실주공5(구역 id): 34평(76㎡)→84㎡ 환급 5.1억·조합 추정 표시', jx && jx.contrib.known && jx.contrib.refund && jx.contrib.mid === -50650 && /환급 5\.1억\(조합 추정\(2026\.9 공고 — 확정 아님\)\)/.test(JSON.stringify(jw.value.rows)) && jx.total.mid < jx.price + jx.tax, jx && jx.contrib);
+  const sx = await run({ zones: '은마', known: 'n' }), sxi = sx.ok && sx.value.items[0];
+  check('구조 어림(재건축): 보정 표시 — 과거 공개값 4곳 대비 오차 ±16%·낮음<중간<높음', sxi && sxi.contrib.cal && sxi.contrib.lo < sxi.contrib.mid && sxi.contrib.mid < sxi.contrib.hi && /과거 공개값 4곳 대비 오차 ±16%/.test(sx.value.rows[1][1]) && sx.basis.some(b => /높음 가정 × 1\.05/.test(b)), sxi && sxi.contrib);
+  check('보정 값: 높음 가정 × 1.05 가 가운데(위아래 ±16%)', sxi && Math.abs(sxi.contrib.hi / sxi.contrib.mid - 1.16) < 0.01 && Math.abs(sxi.contrib.lo / sxi.contrib.mid - 0.84) < 0.01, sxi && sxi.contrib);
+  check("여러 단지 묶은 이름: '개포주공6단지'·'개포주공6,7단지' → 개포주공6,7단지(쉼표로 나누지 않음)", ['개포주공6단지', '개포주공6,7단지', '개포주공 7단지'].every(q => (X.zonesOf(q, [{ id: '11680개포주공67단지', n: '개포주공6,7단지', gn: '강남구' }]).zones[0] || {}).id === '11680개포주공67단지') && X.zonesOf('은마, 잠실주공5단지', Z.z).zones.length === 2);
   const kc = await run({ zones: '은마', cost: 1000 });
   check('공사비를 말하면 조합 값 대신 구조 어림', kc.ok && !kc.value.items[0].contrib.union);
   const nd = await run({ zones: '은마, 부산없는아파트' });
