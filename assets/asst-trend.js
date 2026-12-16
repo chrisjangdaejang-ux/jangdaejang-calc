@@ -57,6 +57,29 @@
       vol3: sum(r3.map(i => C[i])), volY: sum(y3.map(i => C[i])), volChg: pct(sum(r3.map(i => C[i])), sum(y3.map(i => C[i]))), to: M[last], from3: M[last - 2] };
   }
 
+
+  /** 숫자를 실제 가격으로(대표 12/16 09:33 '-1.7%라면 구체적인 가격으로'): 그 지역에서 최근 거래가 많은 단지·평형의
+      '직전 3개월 중간 거래가 → 최근 달 거래가'(월별 실거래 중간값 — 같은 집 비교) 몇 개 + 30일 변화율을 그 지역 대표 가격에 곱한 금액 */
+  function examplesOf(units, months, codes, M, n) {
+    const set = new Set(codes), out = [], L = months.length - 1;
+    const med = a => { const v = a.filter(x => x > 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : 0; };
+    for (const u of units || []) {
+      if (!u || !set.has(u[0])) continue;
+      const s = u[6] || [], c = M.counts(u[7]), k = s.length; if (k < 6) continue;
+      let li = -1; for (let i = k - 1; i >= k - 2; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }
+      if (li < 0) continue;
+      const prev = [], pn = []; for (let i = li - 3; i < li; i++) if (i >= 0 && (c[i] || 0) > 0 && s[i] > 0) { prev.push(s[i]); pn.push(c[i]); }
+      if (prev.length < 2) continue;
+      const pp = med(prev), cp = s[li]; if (!(pp > 0) || cp > pp * 1.4 || cp < pp * 0.7) continue;
+      const area = +u[4] || 0, n3 = c.slice(Math.max(0, li - 3), li + 1).reduce((x, y) => x + y, 0);
+      out.push({ code: u[0], dong: u[1], apt: u[2], band: u[3], area, before: M.toPrice(pp, area), now: M.toPrice(cp, area), at: months[li - (k - 1 - L)] || months[L], n: n3, chg: Math.round((cp / pp - 1) * 1000) / 10 });
+    }
+    out.sort((a, b) => b.n - a.n);
+    const seen = new Set(), pick = []; for (const x of out) { if (seen.has(x.apt)) continue; seen.add(x.apt); pick.push(x); if (pick.length >= (n || 5)) break; }
+    return pick;
+  }
+  const eok = v => { v = Math.round(+v || 0); const e = Math.floor(v / 10000), m = v % 10000; return e ? `${e}억${m ? ' ' + m.toLocaleString('ko-KR') + '만' : ''} 원` : `${m.toLocaleString('ko-KR')}만 원`; };
+
   async function run(a, E) {
     const AR = root.JDJ_ARANK || req('./asst-rank.js');
     const ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
@@ -87,24 +110,34 @@
       ? `${rg.label} 아파트: 최근 30일 같은 단지·같은 평형 거래 ${mN}건이 직전 3개월 중간값보다 ${sgn(mChg)}(중간값) — ${dir(mChg)}. ${mUp}건은 올랐어요.`
       : `${rg.label} 아파트: 최근 30일 같은 단지·같은 평형 거래가 ${mN}건이라 흐름을 단정하기엔 적어요.`;
     const lines = [head,
-      `3.3㎡당 거래가 중간값(${ym(all.from3)}~${ym(all.to)}): 1년 전 같은 3개월보다 ${sgn(all.yoy)} · 3년 안 가장 높던 3개월(~${ym(all.peakAt)})보다 ${sgn(all.fromPeak)}`,
+      `3.3㎡당 거래가 중간값(${ym(all.from3)}~${ym(all.to)}): 1년 전 같은 3개월보다 ${sgn(all.yoy)} · ${all.fromPeak != null && all.fromPeak >= -0.5 ? '지금이 3년 안 가장 높은 수준' : `3년 안 가장 높던 3개월(~${ym(all.peakAt)})보다 ${sgn(all.fromPeak)}`} · 지금 ${eok(all.now)}/3.3㎡`,
       `거래량(같은 3개월): 1년 전보다 ${sgn(all.volChg)}(${all.volY}건 → ${all.vol3}건)`];
     const show = rows.length > 6 ? rows.filter(r => r.m30 && r.m30.n >= 10 && r.m30.chg != null).sort((x, y) => x.m30.chg - y.m30.chg).filter((r, i, A) => i < 3 || i >= A.length - 3) : rows;
     if (rows.length > 6) lines.push(`구별(최근 30일 같은 집 비교 — 가장 내린 3곳·가장 오른 3곳, 거래 10건 이상)`);
-    if (rows.length > 1) show.forEach(r => lines.push(`- ${r.name}: 최근 30일 같은 집 비교 ${r.m30 ? `${sgn(r.m30.chg)}(${r.m30.n}건)` : '자료 없음'} · 1년 전보다 ${sgn(r.yoy)} · 최고 대비 ${sgn(r.fromPeak)}`));
+    if (rows.length > 1) show.forEach(r => lines.push(`- ${r.name}: 최근 30일 같은 집 비교 ${r.m30 ? `${sgn(r.m30.chg)}(${r.m30.n}건)` : '자료 없음'} · 1년 전보다 ${sgn(r.yoy)} · ${r.fromPeak != null && r.fromPeak >= -0.5 ? '3년 최고 수준' : '최고 대비 ' + sgn(r.fromPeak)}`));
     else if (rows[0] && rows[0].dong.length) lines.push('동별(최근 30일 같은 집 비교): ' + rows[0].dong.map(x => `${x.d} ${sgn(+x.chg)}(${x.n}건)`).join(' · '));
     if (rows.length === 1 && rows[0].wk) lines.push('주간 브리핑: ' + rows[0].wk);
+    /* 실제 가격 예시 */
+    let ex = [];
+    try { const M = E.M || root.JDJ_MINE || req('./mine-core.js'), sids = Array.from(new Set(gus.map(c => { const g = ix.sgg[c]; const sd = g && (ix.sido || []).find(x => x.name === g.sido); return sd ? sd.id : ''; }).filter(Boolean)));
+      if (M && E.loadSido && sids.length === 1) { const units = await E.loadSido(sids[0]); ex = examplesOf(units, ix.months || [], gus, M, 5); } } catch (e) { ex = []; }
+    if (ex.length) {
+      lines.push('실제 가격으로 보면(최근 거래 많은 단지, 같은 평형 직전 3개월 중간 거래가 → 최근 달 중간 거래가):');
+      ex.forEach(x => lines.push(`- ${x.dong} ${x.apt} 전용 ${x.area}㎡: ${eok(x.before)} → ${eok(x.now)}(${sgn(x.chg)}, ${String(x.at).slice(0, 4)}년 ${+String(x.at).slice(4, 6)}월)`));
+      const typ = ex.map(x => x.before).sort((a, b) => a - b)[Math.floor(ex.length / 2)];
+      if (mChg != null && typ > 0) lines.push(`쉽게 말해: 최근 30일 변화 ${sgn(mChg)}는 ${eok(typ)}짜리 집이면 약 ${eok(Math.max(100, Math.round(Math.abs(typ * mChg / 100) / 100) * 100))} ${mChg < 0 ? '낮게' : '높게'} 거래된 정도예요.`);
+    }
     const notes = ['같은 단지·같은 평형 비교는 모닝 브리핑과 같은 방법(최근 30일 거래 ÷ 그 집의 직전 3개월 중간값)이에요',
       '3.3㎡당 중간값은 그 달 거래된 단지 구성에 따라 달라져서 같은 집 비교가 아니에요 — 방향 참고용',
       '실거래 신고는 계약 뒤 30일 안이라 최근 한 달은 늘어날 수 있어요'];
     const asOf = (per.find(p => p.date) || {}).date || ym(all.to);
-    return { ok: true, value: { head, region: rg.label, kind: rg.kind, lines, rows, all, m30: { n: mN, chg: mChg, up: mUp }, notes },
+    return { ok: true, value: { head, region: rg.label, kind: rg.kind, lines, rows, all, m30: { n: mN, chg: mChg, up: mUp }, examples: ex, notes },
       basis: [`${rg.label} 아파트 매매 실거래(국토교통부, 집예보 집계) · 최근 30일 같은 집 비교 + 월별 3.3㎡당 중간값·거래량`], asOf,
       src: ['국토교통부 아파트 매매 실거래가 공개 자료(집예보 집계 — 모닝 브리핑·주간 브리핑과 같은 자료)'],
       links: [{ t: '주간 브리핑 보기', href: 'weekly/' }, { t: '지도에서 지역 시세 보기', href: 'map/' }] };
   }
 
-  const API = { run, codesOf, seriesOf, GROUPS };
+  const API = { run, codesOf, seriesOf, examplesOf, GROUPS };
   if (typeof module === 'object' && module.exports) module.exports = API;
   root.JDJ_TREND = API;
 })(typeof window !== 'undefined' ? window : globalThis);
