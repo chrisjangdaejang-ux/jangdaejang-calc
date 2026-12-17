@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=5"></script>
+<script src="../assets/check-core.js?v=6"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -286,8 +286,9 @@ async function onSgg() {
   if (!g) return;
   msg('자료를 불러오는 중이에요…');
   const path = S.t === 'offi' ? 'offi/' : S.t === 'villa' ? 'villa/' : S.t === 'comm' ? 'comm/' : 'land/';
+  const requestedType = S.t, requestedListing = S.parsed;
   const doc = await Jn(DATA + path + g + '.json');
-  if (S.region.g !== g) return;
+  if (S.region.g !== g || S.t !== requestedType || S.parsed !== requestedListing) return;
   if (!doc) { msg('이 지역 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
   S.doc = doc; msg('');
   if (S.t === 'comm' || S.t === 'land') openForm();
@@ -500,6 +501,14 @@ function openForm() {
   if ($('fBand')) $('fBand').onchange = () => { S.band = $('fBand').value; $('fArea').value = ''; const u = bandsOf(S.pick).find(x => x[3] === S.band); $('fArea').placeholder = u ? u[4] : ''; if ($('fBandConfirm')) $('fBandConfirm').checked = true; };
   if ($('fKind')) $('fKind').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; document.querySelectorAll('#fKind button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('fPrices').innerHTML = priceFields(b.dataset.k, readPrices()); wireReadouts(); };
   if ($('fCk')) $('fCk').onclick = e => { const b = e.target.closest('button[data-ck]'); if (!b) return; document.querySelectorAll('#fCk button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('fAreaL').textContent = b.dataset.ck === 'g' ? '대지면적 ㎡' : '전용면적 ㎡'; };
+  if ($('fCk') && !S.item && S.parsed) {
+    const raw = S.parsed.raw || '';
+    if (/통\s*건물|꼬마\s*빌딩|사옥|(?:상업용|수익형|업무용)\s*건물|빌딩\s*(?:전체|통매매)/.test(raw) && !/구분\s*상가|사무실|호실/.test(raw)) {
+      $('fCk').querySelector('[data-ck="g"]').click();
+      const lot = /대지(?:면적)?\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(평|㎡|m²|m2)/.exec(raw);
+      $('fArea').value = lot ? (lot[2] === '평' ? Math.round(+lot[1] * CK.PY * 100) / 100 : +lot[1]) : '';
+    }
+  }
   if ($('fEmd')) { const fj = () => { const d = S.doc, e = $('fEmd').value, pj = (e && d.e[e] && d.e[e].pj) || d.pj || {}; const ks = Object.keys(Object.assign({}, d.pj || {}, pj)).sort((a, b) => (((d.pj || {})[b] || [0])[0]) - (((d.pj || {})[a] || [0])[0])); $('fJimok').innerHTML = ks.map(k => `<option>${esc(k)}</option>`).join(''); const raw = (S.parsed && S.parsed.raw) || '', g = ks.find(k => k.length >= 2 && raw.includes(k)) || (/대지/.test(raw) && ks.includes('대') ? '대' : ''); if (g) $('fJimok').value = g; }; $('fEmd').onchange = fj; fj(); }
   wireReadouts();
   ['fGs', 'fMDep', 'fMRent'].forEach(id => { if ($(id)) $(id).addEventListener('input', () => { const v = manIn($(id).value); $(id).value = v ? v.toLocaleString('ko-KR') : id === 'fMDep' && /^0+$/.test($(id).value) ? '0' : ''; }); });
@@ -519,12 +528,15 @@ async function readText(text, auto) {
   text = String(text || '').trim();
   if (!text) { msg('매물 글을 붙여 넣어 주세요.'); return; }
   const p = CK.parseListing(text); p.raw = text;
-  const unsupported = /(?:^|[\s,])(?:단독주택|다가구(?:주택)?|공장|창고|입주권|분양권)(?=[\s,.!?]|$)/.exec(text);
-  if (unsupported && !/아파트|빌라|오피스텔|상가/.test(text)) {
+  const unsupported = CK.unsupportedListing(text);
+  if (unsupported) {
     searchRequest++; resetAptResult(); S.parsed = null; S.item = null; $('got').hidden = true;
-    msg(unsupported[0].trim() + ' 전용 비교 양식은 아직 없어요. 아파트 시세로 대신 계산하지 않았어요.'); return;
+    msg(unsupported + ' 전용 비교 양식은 아직 없어요. 아파트 시세로 대신 계산하지 않았어요.'); return;
   }
+  resetAptResult();
+  S.doc = null; S.region = { sd: '', g: '' };
   S.parsed = p; S.item = null;
+  if (p.type !== 'apt' || /아파트/.test(text)) auto = true;
   stat('feature_use', { feature: 'check_paste' });
   /* 이름에 '빌라'가 든 아파트(실거래 아파트 자료의 '대우빌라' 등 — 실사용 시험 12/17 통영): 그 지역 아파트 자료에 이름이 맞는 단지가 있으면 아파트로 */
   if (p.type === 'villa' && S.t === 'apt' && p.name && (p.dong || p.sgg) && !/다세대|연립|도시형/.test(text)) {
@@ -556,11 +568,11 @@ async function readText(text, auto) {
     msg(CANDS.length ? '동과 단지 이름을 확인한 뒤 맞는 단지를 골라 주세요.' : '입력한 지역과 단지 이름이 일치하는 곳을 찾지 못했어요. 동과 차수를 확인해 주세요.');
   } else {
     if (S.t === 'comm' || S.t === 'land') {
-      await ix(); const g = guessSgg(p.sgg, text); if (g) { S.region = { sd: sidoOf(g), g }; }
+      await ix(); const g = guessSgg(p.sgg, text); S.region = g ? { sd: sidoOf(g), g } : { sd: '', g: '' };
       setMode('pick'); fillRegion();
       if (!g) msg('시·군·구를 골라 주세요. 그다음 아래 칸을 확인해 주세요.');
     } else {
-      await ix(); const g = guessSgg(p.sgg, text); if (g) S.region = { sd: sidoOf(g), g };
+      await ix(); const g = guessSgg(p.sgg, text); S.region = g ? { sd: sidoOf(g), g } : { sd: '', g: '' };
       $('dq').value = p.name || p.dong || ''; setMode('pick'); await fillRegion();
       if (!g) msg('시·군·구를 고른 뒤 건물 이름으로 찾아 주세요.');
       else { let n = 0; const wait = () => S.doc ? search() : (++n < 50 && setTimeout(wait, 200)); setTimeout(wait, 200); }
