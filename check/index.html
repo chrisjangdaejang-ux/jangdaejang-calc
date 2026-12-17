@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=2"></script>
+<script src="../assets/check-core.js?v=4"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -92,6 +92,7 @@ h1{font-size:clamp(26px,6.2vw,38px);margin:6px 0 8px;letter-spacing:-.6px;line-h
 .dots{width:100%;overflow:hidden}
 .dots svg{display:block;width:100%}
 .ptab{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px}
+.pbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pbtns .btn{min-height:44px}
 .ptab th,.ptab td{padding:9px 6px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
 .ptab th{font-size:12.5px;color:var(--sub2);font-weight:700}
 .ptab td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -321,7 +322,7 @@ async function findApt(query, locationHint) {
   }
   const list = [...byKey.values()];
   const locationTokens = new Set([dong, sgg, sido].filter(Boolean).map(normN));
-  const selectionIsClear = list.length === 1 && segments.length === 1 && r.skipped.every(token => locationTokens.has(normN(token)))
+  const selectionIsClear = list.length === 1 && segments.length === 1 && (r.skipped || []).every(token => locationTokens.has(normN(token)))
     && !r.segs[0].dominant && r.segs[0].pick === list[0];
   const selected = selectionIsClear ? list[0] : null;
   S.hint = (r && r.hint) || null;
@@ -436,7 +437,7 @@ function openForm() {
     const range = preferred.range && preferred.range.join('~');
     head = `<b>${esc(d.apt)}</b><small>${esc(sggName(d.code))} ${esc(d.dong)}</small><button type="button" class="linkb" id="reFind">다른 단지 찾기</button>`;
     body = `<div class="grid3"><div class="w2"><label for="fBand">평형</label><select id="fBand">${b ? '' : '<option value="" selected>평형을 골라 주세요</option>'}${bs.map(u => `<option value="${esc(u[3])}"${u[3] === S.band ? ' selected' : ''}>${esc(exclusiveLabel(u[4]))} · ${esc(u[3])}</option>`).join('')}</select></div>
-      <div><label for="fArea">전용 ㎡ <span class="opt">선택</span></label><input id="fArea" inputmode="decimal" value="${it.area || (ar && ar.excl) || ''}" placeholder="${displayArea || ''}"></div>
+      <div><label for="fArea">전용 ㎡ <span class="opt">선택</span></label><input id="fArea" inputmode="text" value="${it.area || (ar && ar.excl) || ''}" placeholder="${displayArea || ''}"></div>
       <div><label for="fFloor">층 <span class="opt">선택</span></label><input id="fFloor" inputmode="numeric" value="${it.floor || (fl && fl.floor) || ''}" placeholder="${fl && fl.word ? fl.word + '층' : '예: 12'}"></div></div>
       <p class="hint">${range ? `${ar.py}평형은 전용 ${range}㎡ 범위에서 찾았어요. ` : ''}${confirmArea ? (b ? '실제 전용면적을 확인해 주세요.' : '맞는 평형을 골라 주거나 전용면적을 입력해 주세요.') : '전용 ㎡를 비우면 선택한 전용면적으로 계산해요.'}</p>
       ${confirmArea && b ? '<label><input id="fBandConfirm" type="checkbox" style="display:inline-block;width:auto;height:auto;margin-right:6px">선택한 평형이 맞아요</label>' : ''}`;
@@ -471,7 +472,7 @@ function openForm() {
   $('formBox').hidden = false;
   if (t === 'apt' && S.mode === 'paste' && CANDS.length > 1) $('altC').innerHTML = '<span class="note" style="width:100%">다른 단지일 수도 있어요</span>' + candHtml(CANDS); else $('altC').innerHTML = '';
   if ($('reFind')) $('reFind').onclick = () => { setMode('pick'); $('formBox').hidden = true; $('dq').focus(); };
-  if ($('fBand')) $('fBand').onchange = () => { S.band = $('fBand').value; const u = bandsOf(S.pick).find(x => x[3] === S.band); $('fArea').placeholder = u ? u[4] : ''; if ($('fBandConfirm')) $('fBandConfirm').checked = true; };
+  if ($('fBand')) $('fBand').onchange = () => { S.band = $('fBand').value; $('fArea').value = ''; const u = bandsOf(S.pick).find(x => x[3] === S.band); $('fArea').placeholder = u ? u[4] : ''; if ($('fBandConfirm')) $('fBandConfirm').checked = true; };
   if ($('fKind')) $('fKind').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; document.querySelectorAll('#fKind button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('fPrices').innerHTML = priceFields(b.dataset.k, readPrices()); wireReadouts(); };
   if ($('fCk')) $('fCk').onclick = e => { const b = e.target.closest('button[data-ck]'); if (!b) return; document.querySelectorAll('#fCk button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('fAreaL').textContent = b.dataset.ck === 'g' ? '대지면적 ㎡' : '전용면적 ㎡'; };
   if ($('fEmd')) { const fj = () => { const d = S.doc, e = $('fEmd').value, pj = (e && d.e[e] && d.e[e].pj) || d.pj || {}; const ks = Object.keys(Object.assign({}, d.pj || {}, pj)).sort((a, b) => (((d.pj || {})[b] || [0])[0]) - (((d.pj || {})[a] || [0])[0])); $('fJimok').innerHTML = ks.map(k => `<option>${esc(k)}</option>`).join(''); const raw = (S.parsed && S.parsed.raw) || '', g = ks.find(k => k.length >= 2 && raw.includes(k)) || (/대지/.test(raw) && ks.includes('대') ? '대' : ''); if (g) $('fJimok').value = g; }; $('fEmd').onchange = fj; fj(); }
@@ -541,11 +542,62 @@ $('pclear').addEventListener('click', () => { searchRequest++; if (S.t === 'apt'
 
 /* ───────── 평가 ───────── */
 $('evalBtn').addEventListener('click', () => { runEval().catch(() => { $('fmsg').textContent = '계산하지 못했어요. 잠시 뒤 다시 시도해 주세요.'; }); });
+/* 단지 위치(공개 assets/xy — 지번 좌표) — 근처 단지 비교용. 못 받으면 같은 동만 */
+const XYC = {};
+function xyLoad(code) { const k = String(code || '').slice(0, 2); if (!k) return Promise.resolve(null); return XYC[k] || (XYC[k] = fetch(SITE + 'assets/xy/' + k + '.json').then(r => r.ok ? r.json() : null).then(j => j && j.rows || null).catch(() => null)); }
+/* 근처 단지 ㎡당 비교: 1km 안부터(다른 단지가 3곳 미만이면 2·3·5km), '더 넓게 보기'를 누르면 한 단계씩 — 넓힌 반경 안에 다른 구 단지가 있으면 그 구 자료도 받아요 */
+const PEER_U = {};
+async function drawPeers(R) {
+  const P0 = S.peer, box = $('peerBox'); if (!P0 || !box) return;
+  const { u, to, pick, d, o, area } = P0;
+  const XY = await xyLoad(d.code), xyOf = XY ? v => XY[v[0] + '|' + v[1] + '|' + (v[8] || '')] || null : null, mxy = xyOf ? xyOf(u) : null;
+  let units = S.units || [];
+  if (S.peer !== P0) return;
+  if (XY && mxy) {
+    const codes = CK.sggNear(XY, mxy, R || CK.RADII[CK.RADII.length - 1]).filter(c => c !== d.code);
+    if (codes.length) {
+      box.querySelector('.pmore') && (box.querySelector('.pmore').textContent = '가까운 구 자료를 불러오는 중이에요…');
+      await Promise.all(codes.map(c => PEER_U[c] || (PEER_U[c] = P.loadSgg(c, d.sd).then(g => (g && g.units) || []).catch(() => []))));
+      if (S.peer !== P0) return;
+      for (const c of codes) units = units.concat(await PEER_U[c]);
+    }
+  }
+  const pe = CK.peers(units, u, to, pick, xyOf, R || 0);
+  P0.R = pe.R;
+  if (!(pe.length > 1 || (pe.length === 1 && !pe[0].me))) {
+    box.innerHTML = pe.next ? `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교</h2><p>약 ${pe.R}km 안에 같은 평형대(${esc(u[3])}) 최근 거래가 있는 단지가 없어요.</p><button type="button" class="btn pmore" data-r="${pe.next}">더 넓게 보기 · ${pe.next}km</button></div>` : '';
+    return wirePeers(box);
+  }
+  const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
+  const where = x => x.me ? ' (이 단지)' : x.km > 0 && (x.dong !== d.dong || x.code !== d.code) ? ` <small>${esc(x.code !== d.code ? (sggName(x.code) + ' ') : '')}${esc(x.dong)} · 약 ${x.km < 0.95 ? Math.max(100, Math.round(x.km * 10) * 100) + 'm' : x.km.toFixed(1) + 'km'}</small>` : '';
+  const rows = pe.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${where(x)}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(Math.round(x.ppm))}<br><small>${x.n}건</small></td></tr>`);
+  if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${won(Math.round(meP))}</td></tr>`);
+  const scope = pe.R ? `${esc(d.dong)}에서 약 ${pe.R}km 안` : esc(d.dong);
+  box.innerHTML = `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교<small>${scope} 같은 평형대(${esc(u[3])}) 단지 · 최근 12개월 매매 ㎡당 중간값(거래 2건 이상인 단지만) · 낮은 순</small></h2><table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">㎡당</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p class="basis">연식·세대수·역까지 거리가 달라 ㎡당 가격이 다른 것이 자연스러워요. 비슷한 조건의 단지끼리 견줘 보세요.</p>
+    <div class="pbtns">${pe.next ? `<button type="button" class="btn pmore" data-r="${pe.next}" data-track="check_peer_wide">더 넓게 보기 · ${pe.next}km</button>` : ''}${R && pe.R > CK.RADII[0] ? `<button type="button" class="btn pless" data-r="${CK.RADII[0]}">가까운 곳만 · ${CK.RADII[0]}km</button>` : ''}</div></div>`;
+  wirePeers(box);
+}
+function wirePeers(box) { box.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { const r = +b.getAttribute('data-r'); stat('feature_use', { feature: 'check_peer_r' + r }); drawPeers(r); })); }
 async function runEval() {
   $('fmsg').textContent = '';
   const request = searchRequest, kind = curKind(), pv = readPrices();
   if (kind === 'wolse' ? !(pv.deposit >= 0 && pv.rent > 0) : !(pv.price > 0)) { $('fmsg').textContent = kind === 'wolse' ? '보증금과 월세를 만원 단위로 넣어 주세요.' : '가격을 만원 단위로 넣어 주세요(예: 12억 5,000만 원 → 125,000).'; return; }
-  const area = parseFloat(String($('fArea') ? $('fArea').value : '').replace(/[^\d.]/g, '')) || 0;
+  const aRaw = String($('fArea') ? $('fArea').value : '').trim();
+  let area = parseFloat(aRaw.replace(/[^\d.]/g, '')) || 0;
+  if (/평/.test(aRaw)) {
+    if (S.t === 'apt') {
+      const parsed = CK.parseArea(aRaw);
+      const match = CK.pickAptBand(bandsOf(S.pick), parsed, M.areaTypes);
+      if (!parsed || !match.pick || match.confirm) {
+        $('res').innerHTML = '';
+        $('fmsg').textContent = '이 단지에서 평형을 하나로 정하기 어려워요. 평형을 직접 고르거나 전용면적(㎡)을 입력해 주세요.';
+        $('fBand').focus(); return;
+      }
+      area = parsed.excl || match.pick.exclusive;
+      S.band = $('fBand').value = match.pick.band[3];
+    } else area = Math.round(area * CK.PY * 100) / 100;
+  }
   const confirmArea = $('fBandConfirm');
   if (S.t === 'apt' && !area && (!S.band || (confirmArea && !confirmArea.checked))) {
     $('fmsg').textContent = '선택한 평형을 확인하거나 전용면적을 입력해 주세요.';
@@ -602,23 +654,6 @@ const ffLine = ff => !ff ? '' : ff.ok ? `${esc(ff.groupKo)} 보정 ${ff.factor.t
   : ff.reason === 'thin' ? `층 보정 안 함 — 같은 층대 거래가 적어(${ff.n}건, 전체 ${ff.nAll}건) 차이를 믿기 어려워요` : '층을 넣지 않아 층 보정 없이 계산했어요';
 
 const dealDate = t => String(t.d).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3');
-async function peerArea(d, selectedUnits) {
-  const sd = S.ix.sido.find(x => x.id === d.sd);
-  const [parcels, mapped] = await Promise.all([
-    Jn(SITE + 'assets/xy/' + d.code.slice(0, 2) + '.json'),
-    sd && Jn(DATA + (sd.xy || sd.id + '_xy.json'))
-  ]);
-  const xy = (parcels && parcels.rows) || (mapped && mapped.xy) || {};
-  const prefix = [d.code, d.dong, ''].join('|'), exact = xy[prefix + d.jibun];
-  const points = exact ? [] : Object.entries(xy).filter(([key]) => key.startsWith(prefix)).map(([, point]) => point);
-  const center = exact || (points.length ? [0, 1].map(i => points.reduce((sum, p) => sum + p[i], 0) / points.length) : null);
-  if (!center) return { units: selectedUnits, distanceOf: null, basis: d.dong };
-  const distance = p => distM(center[1], center[0], p[1], p[0]);
-  const distanceOf = u => { const point = xy[[u[0], u[1], u[8]].join('|')]; return point ? distance(point) : null; };
-  const codes = [...new Set(Object.entries(xy).filter(([, p]) => distance(p) <= CK.PEER_RANGE_M).map(([key]) => key.split('|')[0]))].filter(code => code !== d.code);
-  const nearby = await Promise.all(codes.map(code => P.loadSgg(code, d.sd).then(g => g.units).catch(() => [])));
-  return { units: selectedUnits.concat(...nearby), distanceOf, basis: exact ? '단지 기준' : d.dong + ' 중심 기준' };
-}
 async function evalApt(o, request) {
   const d = S.pick; if (!d) { $('res').innerHTML = ''; $('fmsg').textContent = '단지를 먼저 골라 주세요.'; return; }
   const bs = bandsOf(d), shownArea = Number($('fArea').placeholder) || 0;
@@ -645,7 +680,7 @@ async function evalApt(o, request) {
   /* 전세 시세(전체 기간 시세 자료가 있을 때) */
   let ht = null, jr = [0, ''], jeon = 0, saleM = 0;
   const sg = S.sg;
-  const [hf, around] = await Promise.all([P.loadHist(sg).catch(() => null), peerArea(d, S.units)]);
+  const hf = await P.loadHist(sg).catch(() => null);
   if (request !== searchRequest || S.pick !== d) return;
   ht = P.histOf(sg, hf, u);
   if (ht) { jr = M.jrNow(ht); if (jr[0] > 0) { const i = ht.months.indexOf(jr[1]); jeon = Math.round(ht.j[i] / u[4] * area); saleM = Math.round(ht.s[i] / u[4] * area); } }
@@ -672,16 +707,9 @@ async function evalApt(o, request) {
     html += `<div class="sec"><h2>${o.kind === 'sale' ? '최근 거래 사이 어디쯤일까요' : '이 평형 최근 매매 거래'}<small>${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 매매 실거래 ${r.n}건(직거래 제외)을 싼 것부터 비싼 것까지 놓았어요. 면적이 조금씩 달라 모두 전용 ${area}㎡로 환산했어요.</small></h2>
       <div class="dots" id="dots"></div>${o.kind === 'sale' ? `<p><b>${esc(CK.rankText(r, o.price))}</b></p>` : ''}</div>`;
   }
-  /* 주변 비교: 기준점이 동 중심이면 그 사실을 화면에 표시해요. */
-  const pe = CK.peers(around.units, u, to, pick, around.distanceOf, area).slice(0, 8);
-  if (pe.length) {
-    const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
-    const rows = pe.map(x => `<tr><td>${esc(x.apt)}<br><small>${esc(x.dong)}${x.m == null ? '' : ' · 직선 약 ' + Math.round(x.m / 10) * 10 + 'm'} · ${esc(exclusiveLabel(x.latest.area))}</small><div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(x.latest.amt)}<br><small>${won(Math.round(x.ppm))}/㎡ · ${esc(dealDate(x.latest))}<br>최근 12개월 ${x.n12}건</small></td></tr>`);
-    if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${won(o.price)}<br><small>${won(Math.round(meP))}/㎡</small></td></tr>`);
-    const basis = around.distanceOf ? `${esc(around.basis)} 직선 ${CK.PEER_RANGE_M / 1000}km` : `${esc(around.basis)} 내 비교 · 거리 자료 없음`;
-    html += `<div class="sec"><h2>근처 비슷한 단지 매매<small>${basis} · 비슷한 전용면적의 최근 24개월 마지막 실거래</small></h2><table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">실거래가</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-      <p class="basis">계약 시점과 연식·세대수·층이 다르면 가격 차이가 날 수 있어요.</p></div>`;
-  }
+  /* 주변 비교 — 가까운 곳부터, 누르면 넓게(대표 12/17 20:43) */
+  S.peer = { u, to, pick, d, o, area, R: 0 };
+  html += '<div id="peerBox"></div>';
   /* 전세 끼고 사기 */
   if (o.kind === 'sale') {
     const gc = jeon > 0 ? CK.gapCash(o.price, jeon) : null;
@@ -694,6 +722,7 @@ async function evalApt(o, request) {
   html += cardBox();
   $('res').innerHTML = html;
   if (r && r.pts.length) mountDots($('dots'), r.pts, o.kind === 'sale' ? o.price : 0);
+  if ($('peerBox')) drawPeers();
   afterRender({ t: 'apt', apt: d.apt, band: u[3], dong: d.dong, sd: d.sd, d: d.key, b: u[3], area, diff: o.kind === 'sale' && r ? r.diff : (o.kind === 'jeonse' && jeon > 0 ? o.price / jeon - 1 : null) }, o, r);
   const factorBox = $('fac');
   factors(d, factorBox).catch(() => { if (factorBox.isConnected) factorBox.innerHTML = '<div><span>자료를 불러오지 못했어요.</span></div>'; });

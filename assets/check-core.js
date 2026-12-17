@@ -83,6 +83,15 @@
   /** 면적 → { excl(전용㎡), supply(공급㎡), py(평 숫자 그대로), basis: 'excl'|'supply'|'py-supply'|'py-excl'|'bare' } 또는 null
       '전용 84.97㎡' · '공급 112㎡' · '112.4/84.97㎡'(큰 값 공급·작은 값 전용) · '34평'(평형 = 보통 공급 기준) · '전용 25.7평' */
   var U = '(㎡|m²|m2|평)';
+  /* 평(평형) → 보통 전용면적(대표 12/17 20:43 '34평이면 전용 84·85, 25평이면 59·60'): 아파트 평형은 공급면적이라 전용은 약 75%.
+     흔한 전용 크기(59·74·84㎡ 등) 중 가장 가까운 것으로 맞춰요. 오래된 단지는 전용 비율이 더 커서(48평 → 135㎡ 등) 평형 고르기에서 실제 평형으로 다시 맞춰요 */
+  var STD_EXCL = [33, 39, 45, 49, 59, 74, 84, 99, 114, 125, 135, 150, 165, 185, 200];
+  function pyToExcl(py) {
+    py = +py; if (!(py > 0)) return 0;
+    var est = py * PY * 0.755;
+    if (py < 10 || py > 70) return Math.round(est);
+    return STD_EXCL.reduce(function (b, v) { return Math.abs(v - est) < Math.abs(b - est) ? v : b; }, STD_EXCL[0]);
+  }
   function parseArea(text) {
     var t = String(text || '').replace(/제곱미터/g, '㎡'), out = {}, m;
     var toM2 = function (v, u) { v = +v; return u === '평' ? Math.round(v * PY * 100) / 100 : v; };
@@ -92,8 +101,8 @@
       if (lo > 0 && hi / lo >= 1.02 && hi / lo <= 2.2) { out.excl = lo; out.supply = hi; out.basis = m[3] === '평' ? 'py-excl' : 'excl'; }
     }
     if (!out.excl && (m = new RegExp('전용(?:면적)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*[/／])\\s*' + U + '?').exec(t))) { out.excl = toM2(m[1], m[2] || '㎡'); out.basis = m[2] === '평' ? 'py-excl' : 'excl'; }
-    if (!out.supply && (m = new RegExp('공급(?:면적)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*[/／])\\s*' + U + '?').exec(t))) { out.supply = toM2(m[1], m[2] || '㎡'); if (m[2] === '평') out.py = +m[1]; if (!out.basis) out.basis = out.py ? 'py-supply' : 'supply'; }
-    if (!out.excl && !out.supply && (m = /(\d+(?:\.\d+)?)\s*평(?:형)?/.exec(t))) { out.py = +m[1]; out.supply = toM2(m[1], '평'); out.basis = 'py-supply'; }
+    if (!out.supply && (m = new RegExp('공급(?:면적)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*[/／])\\s*' + U + '?').exec(t))) { out.supply = toM2(m[1], m[2] || '㎡'); if (m[2] === '평') { out.py = +m[1]; out.estExcl = pyToExcl(out.py); } if (!out.basis) out.basis = out.py ? 'py-supply' : 'supply'; }
+    if (!out.excl && !out.supply && (m = /(\d+(?:\.\d+)?)\s*평(?:형)?/.exec(t))) { out.py = +m[1]; out.supply = toM2(m[1], '평'); out.estExcl = pyToExcl(m[1]); out.basis = 'py-supply'; }
     if (!out.excl && !out.supply && (m = /(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)/.exec(t))) { out.excl = +m[1]; out.basis = 'bare'; }
     if (!out.excl && !out.supply) return null;
     if (out.excl && !(out.excl > 5 && out.excl < 2000)) return null;
@@ -326,29 +335,37 @@
     });
     return out.sort(function (a, b) { return b.sc - a.sc || (b.d.n || 0) - (a.d.n || 0); }).map(function (x) { return x.d; });
   }
-  var PEER_RANGE_M = 1200, PEER_AREA_TOLERANCE = 0.12;
-  /** 위치와 전용면적이 비슷한 다른 단지의 최근 매매. 같은 단지에서도 주택형을 섞지 않아요. */
-  function peers(units, me, to, pick, distanceOf, area) {
-    var from = ymAdd(to, -23), year = ymAdd(to, -11), byComplex = new Map();
-    var key = function (u) { return [u[0], u[1], u[2], u[8]].join('|'); };
-    var subject = key(me);
-    (units || []).forEach(function (u) {
-      var k = key(u);
-      if (k === subject || !(area > 0)) return;
-      var m = distanceOf ? distanceOf(u) : null;
-      if (distanceOf ? m == null || m > PEER_RANGE_M : u[0] !== me[0] || u[1] !== me[1]) return;
-      var ts = within(pick(u), from, to).filter(function (t) { return Math.abs(t.area / area - 1) <= PEER_AREA_TOLERANCE; });
-      if (!ts.length) return;
-      var latest = ts.slice().sort(function (a, b) { return b.d.localeCompare(a.d); })[0];
-      var difference = Math.abs(latest.area - area), old = byComplex.get(k);
-      if (!old || difference < old.difference || (difference === old.difference && latest.d > old.latest.d)) {
-        byComplex.set(k, { apt: u[2], dong: u[1], code: u[0], m: m, latest: latest, difference: difference,
-          ppm: latest.amt / latest.area, n12: ts.filter(function (t) { return t.ym >= year; }).length });
-      }
-    });
-    return [...byComplex.values()].sort(function (a, b) {
-      return (a.m || 0) - (b.m || 0) || a.difference - b.difference || b.latest.d.localeCompare(a.latest.d);
-    });
+  function kmOf(a, b) { if (!a || !b) return null; var dx = (a[0] - b[0]) * 88.2, dy = (a[1] - b[1]) * 111; return Math.sqrt(dx * dx + dy * dy); }
+  /** 근처 같은 평형대 단지 ㎡당 비교. xyOf(u) → [경도, 위도] 를 주면 같은 동만이 아니라 반경 R km 안 단지까지(다른 구 단지도 units 에 있으면 함께).
+      대표 12/17 20:43 '가까운 지역부터 비교하고 사용자가 원하면 점점 넓혀 주는 방식' → R 을 주면 그 반경만, 안 주면 1km(다른 단지 3곳 미만이면 다음 단계로).
+      반환 배열에 .R(쓴 반경) · .next(더 넓힐 다음 반경, 없으면 0). 가까운 단지 12곳까지(이 단지 포함) */
+  var RADII = [1, 2, 3, 5];
+  function peers(units, me, to, pick, xyOf, R) {
+    var from = ymAdd(to, -11), mxy = xyOf ? xyOf(me) : null, out;
+    var pass = function (R) { var o = [], seen = {}; (units || []).forEach(function (u) {
+      if (u[3] !== me[3]) return;
+      var same = u[0] === me[0] && u[1] === me[1];
+      var self = same && u[2] === me[2] && u[8] === me[8];
+      var km = self ? 0 : (mxy ? kmOf(mxy, xyOf(u)) : null);
+      if (mxy ? (km == null || km > R) : !same) return;
+      var k = [u[0], u[1], u[2], u[8]].join('|'); if (seen[k]) return;
+      var ts = within(pick(u), from, to); if (ts.length < 2) return;
+      seen[k] = 1;
+      o.push({ apt: u[2], code: u[0], dong: u[1], km: km, n: ts.length, ppm: median(ts.map(function (t) { return t.amt / t.area; })), me: self });
+    }); return o; };
+    if (!mxy) { out = pass(0); out.R = 0; out.next = 0; return out.sort(function (a, b) { return a.ppm - b.ppm; }); }
+    var use = R || RADII[0];
+    out = pass(use);
+    if (!R) for (var i = 1; i < RADII.length && out.filter(function (x) { return !x.me; }).length < 3; i++) { use = RADII[i]; out = pass(use); }
+    if (out.length > 12) out = out.sort(function (a, b) { return (b.me - a.me) || a.km - b.km; }).slice(0, 12);
+    out.R = use; out.next = RADII.filter(function (r) { return r > use; })[0] || 0;
+    return out.sort(function (a, b) { return a.ppm - b.ppm; });
+  }
+  /** 반경 R km 안에 단지가 있는 시·군·구 코드(위치 표 rows 키 '코드|동|지번' 기준) — 다른 구 자료를 받을지 정할 때 */
+  function sggNear(rows, mxy, R) {
+    var out = {}; if (!rows || !mxy) return [];
+    for (var k in rows) { var c = k.slice(0, 5); if (out[c]) continue; var km = kmOf(mxy, rows[k]); if (km != null && km <= R) out[c] = 1; }
+    return Object.keys(out);
   }
 
   /** 전세 끼고 사기: 필요한 현금 = 매물 가격 − 전세 보증금(시세). 전세가율 = 전세 ÷ 매물 가격. 세금·중개보수·이사 비용은 따로 */
@@ -494,11 +511,11 @@
 
   var API = { PY: PY, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
-    toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, inDong: inDong, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
-    normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, PEER_RANGE_M: PEER_RANGE_M, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
+    toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
+    normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
     prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
-    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine };
+    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_CHECK = API;
 })(typeof self !== 'undefined' ? self : this);

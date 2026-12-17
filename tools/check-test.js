@@ -109,20 +109,15 @@ check('거래가 15건 미만이면 층 보정 안 함(이유 thin)', [thin.ok, 
 check('층을 모르면 보정 안 함', C.floorFactor(mts, {}).reason, 'nofloor');
 check('낱말 층(고층)', C.floorFactor(mts, { word: '고' }).group, 'high');
 
-const subject = ['11680','청담동','비교 대상','135㎡대',136.4,3];
-const nearby = ['11680','삼성동','가까운 단지','114㎡대',122,2];
-const distant = ['11680','청담동','먼 단지','135㎡대',136.4,1];
-const farArea = ['11680','삼성동','면적 다른 단지','135㎡대',118,1];
-const tradesByUnit = new Map([
-  [subject, [T(20251120,136.41,11,345000)]],
-  [nearby, [T(20261015,121.93,2,385000), T(20261113,121.93,8,400000,true)]],
-  [distant, [T(20260915,136.4,9,335000)]],
-  [farArea, [T(20261020,118,4,360000)]],
-]);
-const peerPick = u => C.normTrades(tradesByUnit.get(u), 'apt');
-const peers = C.peers([subject, nearby, distant, farArea], subject, '202611', peerPick, u => u === distant ? 1600 : 630, 136.41);
-check('주변 비교: 동 경계 통과·거리/전용 제한·직거래 제외', peers.map(p => [p.apt, p.dong, p.latest.amt, p.n12]), [['가까운 단지','삼성동',385000,1]]);
-check('주변 비교: 위치 없으면 같은 동이라는 범위만 사용', C.peers([subject, nearby, distant], subject, '202611', peerPick, null, 136.41).map(p => [p.apt, p.m]), [['먼 단지', null]]);
+// 좌표가 있으면 같은 동도 거리 제한. 좌표가 없을 때만 동 기준.
+const testUnits = ['기준','가까운 동','같은 동 먼 곳','거리 미상','직거래만'].map((name,i) => ['A',i===1?'옆동':'우리동',name,'84',84,2]);
+const readDeals = u => C.normTrades([T(20261015,84,2,385000,u===testUnits[4]), T(20261113,84,8,400000)], 'apt');
+const coords = u => [[127,37],[127.005,37],[127.04,37],null,[127.002,37]][testUnits.indexOf(u)];
+const neighbors = (xy, radius) => C.peers(testUnits,testUnits[0],'202611',readDeals,xy,radius).map(x=>x.apt);
+check('1km 비교에서 같은 동 3.53km·거리 미상·중개 1건 제외', neighbors(coords,1), ['기준','가까운 동']);
+check('5km 확대 시 같은 동 3.53km 포함', neighbors(coords,5), ['기준','가까운 동','같은 동 먼 곳']);
+check('기준 좌표 없을 때 같은 동만 비교', neighbors(null,0), ['기준','같은 동 먼 곳','거리 미상']);
+check('공급 34평형 명시도 해당 단지 타입이 없으면 자동 선택 금지', C.pickAptBand(apartmentBands.filter(u=>u[4]!==84.91),C.parseArea('공급 34평형')).pick,null);
 
 /* ② 그 밖 계산 */
 check('전세 끼고 사기: 현금 = 가격 − 전세, 전세가율', C.gapCash(100000, 60000), { cash: 40000, ratio: 0.6 });
