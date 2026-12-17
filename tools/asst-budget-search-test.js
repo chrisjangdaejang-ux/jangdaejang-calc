@@ -146,6 +146,29 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   check('서버: 규칙 54(추천 거절 금지·afford → budget_search value)', /'54\. 예산으로/.test(gs) && /sort value/.test(gs));
   check('화면: 아침 원고는 오늘 첫 질문보다 앞(12/17)', /if \(me0 && me0 <= at\) at = me0 - 1;/.test(html));
 
+  /* ⑪ 전체 후보 보기와 정렬 단추는 앞 카드의 확정 조건과 위치를 직접 사용. */
+  const HY = require('../assets/assistant-hybrid.js');
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const E = mkE(), criteria = { deal: 'sale', max: 120000, region: '서울', kind: 'apt', n: '5', sort: 'value' };
+  const ob = await call(criteria, E);
+  const hy = { kind: 'ai', t: ob.value.head, tbl: ob.tbl, quick: ob.quick, budget: ob.search };
+  const shown = HY.html(hy, { esc });
+  check('목록 버튼: 전체와 정렬이 새 질문 경로에 연결되지 않아요', /data-budget-action="all"/.test(shown) && /data-budget-action="cheap"/.test(shown) && !/data-qv="~같은 조건에서/.test(shown), shown);
+  const expanded = (await HY.budgetFollow(hy, 'all', E)).hy;
+  check('목록 버튼: 기존 다섯 단지와 순서를 그대로 유지', expanded && expanded.kind === 'budget' && JSON.stringify(ob.tbl.rows) === JSON.stringify(expanded.tbl.rows.slice(0, 5)) && expanded.budget.sort === 'value', expanded);
+  const areaOrder = (await HY.budgetFollow(expanded, 'area', E)).hy;
+  const areas = areaOrder.tbl.rows.map(r => parseFloat(r[1]));
+  check('목록 버튼: 동일 예산·거래·지역, 넓은 면적부터', areaOrder.budget.max === criteria.max && areaOrder.budget.deal === criteria.deal && areaOrder.budget.region === criteria.region && areas.every((x, i) => !i || areas[i - 1] >= x));
+  if (expanded.quick.some(q => /^다음 /.test(q[1]))) {
+    const page2 = (await HY.budgetFollow(expanded, 'next', E)).hy;
+    check('목록 버튼: 넓은 지역 결과는 다음 페이지에서 나머지 표시', page2.budget.offset === 30 && page2.tbl.hrefs.every(x => !expanded.tbl.hrefs.includes(x)) && page2.tbl.cap.includes('31~'));
+  }
+  const legacy = Object.assign({}, hy, { budget: undefined });
+  const oldResult = (await HY.budgetFollow(legacy, 'all', E)).hy;
+  check('목록 버튼: 기존에 저장한 카드에서도 금액·거래·정렬 유지', oldResult && oldResult.budget.max === 120000 && oldResult.budget.deal === 'sale' && oldResult.budget.sort === 'value' && JSON.stringify(oldResult.tbl.rows) === JSON.stringify(expanded.tbl.rows));
+  const noData = await HY.budgetFollow(hy, 'all', mkE({ loadSido: async () => [] }));
+  check('목록 버튼: 자료 수신 실패 시 재시도 안내', /다시 불러오지 못/.test(noData.t));
+
   console.log(`asst-budget-search(예산·통근 단지 찾기·통근 어림): ${ok} 통과 · ${bad} 실패`);
   if (bad) { console.log('실패 갈래:', JSON.stringify(fails)); process.exitCode = 1; }
 })();
