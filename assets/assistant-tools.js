@@ -810,6 +810,11 @@
     async run(a, E) { const X = ADT(); return X ? X.danjiFacility(a, E) : { ok: false, why: 'nodata' }; } };
   /* 지역 집값 흐름 — 대표 12/16 09:09 '강남권 아파트 가격이 많이 떨어지고 있어?'에 '알 수 없어요'(흐름 도구가 없었음) */
   const TRD = () => root.JDJ_TREND || (typeof require === 'function' ? (() => { try { return require('./asst-trend.js'); } catch (e) { return null; } })() : null);
+  /* 지역 최근 청약 당첨 가점(대표 12/17 13:22 — '서울에서 청약 당첨되려면 몇 점'·'고양시 최근 청약 점수'에 단지 예시 없이 답함) — 로직 assets/asst-cy-scores.js */
+  const CYS = () => root.JDJ_CYSCORES || (typeof require === 'function' ? (() => { try { return require('./asst-cy-scores.js'); } catch (e) { return null; } })() : null);
+  TOOLS.cy_scores = { t: '지역 청약 당첨 가점(최저~최고, 단지 예시)', d: '"몇 점이면 당첨·커트라인·당첨선·최근 청약 점수·가점 몇 점에 됐나" 질문에 먼저. region 시·도나 시·군·구(말 안 했으면 assume 에 서울), band 0 60㎡ 이하·1 60~85㎡·2 85㎡ 초과, months 기간, danji 단지 이름. 청약홈 공식 해당지역 가점제 결과 — head·rows(단지별 최저~최고·평균·경쟁률)를 그대로 쓰고, 특별공급은 가점이 아니라 자격·추첨이라고 따로 설명, 끝에 가점이 몇 점인지 묻기.',
+    args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 } },
+    async run(a, E) { const X = CYS(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };
   TOOLS.price_trend = { t: '지역 아파트 값 흐름(오르나·내리나)', d: '집값이 오르나·내리나·떨어지나·하락·상승·조정·흐름·요즘 어때 질문에 먼저. region: 구·시·도 이름이나 강남권·강남3구·마용성·노도강·금관구, 여러 구는 쉼표로. 최근 30일 같은 단지·같은 평형 거래가 직전 3개월보다 얼마나 달라졌나(브리핑과 같은 값)·3.3㎡당 중간값 1년 전 대비·3년 최고 대비·거래량 변화·동별.',
     args: { region: { type: 'str', req: 1 } },
     async run(a, E) { const X = TRD(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };

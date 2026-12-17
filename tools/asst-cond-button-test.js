@@ -55,7 +55,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
   check('청약: 요약', h4 && h4.cond.sum.join(' · ') === '무주택 · 무주택 5년 · 부양가족 3명 · 통장 10년', h4 && h4.cond.sum);
   one('청약', h4);
   const h4b = await run('청약 가점 64점이면 서울 당첨 가능해요?', [{ name: 'rule_info', args: { q: '청약 가점 64점 서울 당첨' } }]);
-  check('청약(가점을 말함, 일반 상담 도구): 맞는 양식 없으면 길잡이', h4b && /^solve\/\?q=/.test(h4b.cond.href), h4b && h4b.cond);
+  check('청약(가점을 말함, 일반 상담 도구): 청약 화면(대표 12/17 13:22 — 전체가 아니라 그 분야)', h4b && /^chungyak\//.test(h4b.cond.href), h4b && h4b.cond);
 
   /* ⑤ 단지 비교 */
   const djA = { name: '은마' }, djB = { name: '잠실엘스' };
@@ -75,7 +75,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
   /* 일반 지식 → 길잡이(질문을 넣은 주소) */
   const h7 = await run('전세권 설정이 뭐예요?', [{ name: 'rule_info', args: { q: '전세권 설정' } }]);
-  check('일반 지식: solve/?q=질문&form=1', h7 && h7.cond.href === 'solve/?q=' + encodeURIComponent('전세권 설정이 뭐예요?') + '&form=1', h7 && h7.cond);
+  check('일반 지식(전세권): 그 분야 화면 jeonse/(대표 12/17 13:22)', h7 && h7.cond.href === 'jeonse/', h7 && h7.cond);
   check('일반 지식: 조건 없으면 이해 줄 없음', h7 && !h7.cond.sum.length && !/hy-und2/.test(view(h7)));
   one('일반 지식', h7);
 
