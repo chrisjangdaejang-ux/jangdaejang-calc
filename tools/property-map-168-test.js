@@ -42,3 +42,18 @@ assert.equal(G.classify('광주 전세 계약서 특약 검토해줘',R.D,R.ctx)
 assert.equal(H.detect('부산 중구 다세대 매매 8억 이하 찾아줘'), true);
 assert.equal(H.detect('인천 제물포구 다가구 매매 8억 이하 찾아줘'), true);
 assert.equal(A.detect('서울 종로구 분양권 매매 8억 이하 찾아줘'),'bunyang');
+const Lead = require('../assets/asst-lead.js');
+const two = '인천 부평 투룸 빌라 전세 1억5천.';
+assert.equal(Lead.danjiQ(two),false);
+assert.equal(H.detect(two),true);
+assert.equal(H.parse(two).Q.rooms.n,2);
+assert.equal(H.parse(two).Q.budget.hi,15000);
+assert.equal(H.parse('강남구 빌라 3룸 5억 이하').Q.rooms.n,3);
+assert.equal(H.parse('강남구 빌라 3룸 5억 이하').Q.budget.hi,50000);
+assert.equal(A.mapKind('서울 성수동 사옥 매매 거래 알려줘.'),'building');
+assert.equal(A.mapKind('제주 서귀포 표선면 농지 3억 이하.'),'land');
+assert.equal(A.mapKind('경기 화성시 창고 매매 20억 이하.'),'factory');
+const changed = A.follow('경기 화성시 창고 매매 20억 이하.', '같은 조건으로 충남 아산도 보여줘');
+assert.deepEqual(H.gusOf({region:H.region(changed)}),['44200']);
+assert.equal(A.mapKind(changed),'factory');
+assert.match(changed,/20억/);

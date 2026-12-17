@@ -21,7 +21,7 @@
       if (/빌라|다세대|연립/.test(t)) return 'villa';
     }
     if (NOT.test(text) || STRICT.test(text) || /아파트(?!형공장)|오피스텔|빌라|분양권|입주권|주택|보증금|임대|전세|월세|수익|수익률|공실|전매|취소|해제|신고기한|신고방법|평균|계산|건축|용도지역|가능한가/.test(t)) return '';
-    if (!/지도|거래내역|실거래목록|매매내역|(?:매매|억|만원).*(?:찾아|보여|검색)/.test(t)) return '';
+    if (!/지도|거래내역|매매거래알려|실거래목록|매매내역|(?:매매|농지|토지|임야|창고|공장)\d+(?:억|만원)이하|(?:매매|억|만원).*(?:찾아|보여|검색)/.test(t)) return '';
     if (/공장용지|창고용지|토지|농지|임야|나대지/.test(t)) return 'land';
     if (/창고|공장|지식산업센터|물류센터/.test(t)) return 'factory';
     if (/통건물|빌딩|사옥|상업용건물|수익형건물/.test(t)) return 'building';
@@ -181,7 +181,20 @@
     return { kind, r, card, hy, say, links, code: code || 'kr' };
   }
   /** 되물은 뒤 이어지는 답(지역만 적음)을 앞 질문과 합치기: '강남구' + '논현동 단독주택 거래 늘었나요?' */
-  function follow(prevQ, text) { return `${String(text || '').trim()} ${String(prevQ || '').trim()}`.trim(); }
+  function follow(prevQ, text) {
+    const t = String(text || '').trim(), old = String(prevQ || '').trim();
+    const H = root.JDJ_HQ, kind = mapKind(old);
+    // 예: 화성시의 구를 묻던 중 '같은 조건으로 아산도' → 두 지역을 섞지 않는다.
+    if (kind && H && H.DICT && !mapKind(t)) {
+      const region = H.region(t);
+      if (region.amb.length === 0 && H.gusOf({region}).length === 1) {
+        const type = { shop:'상가', building:'통건물', factory:'공장', land:'토지', villa:'빌라', offi:'오피스텔' }[kind];
+        const price = old.match(/\d[\d,.]*\s*(?:억|만원)(?:\s*이하)?/);
+        return [t,type,'매매 지도',price ? price[0] : ''].join(' ').trim();
+      }
+    }
+    return (t+' '+old).trim();
+  }
   /** 혼합 비서 경로(assistant-hybrid handle 맨 앞): 거래량 질문이면 { msgs, hst, trace } */
   async function maybe(text, hst, E) {
     if (!detect(text)) return null;

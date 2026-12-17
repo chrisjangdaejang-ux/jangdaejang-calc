@@ -293,7 +293,9 @@
     const offRoom = /방\s*(수|개수)?\s*(는|은|도)?\s*/.test(f) && OFF.test(f) && !/(재건축|주차|예산)/.test(f);
     if (offRoom && Q.rooms) { Q.rooms = null; off.push('방 개수 조건 해제'); got = true; }
     else {
-      const rm = countOf(f, '방|침실|룸', !!Q.rooms || opt.asked === 'rooms');
+      const roomText = f.replace(/(?:^|\s)(원|투|쓰리|포|\d{1,2})\s*룸(?=\s|$|[,.!?]|으로|짜리|만|을)/g,
+        (_,w) => ' 방 ' + (Number(w) || ({원:1, 투:2, 쓰리:3, 포:4})[w]) + '개');
+      const rm = countOf(roomText, '방|침실|룸', !!Q.rooms || opt.asked === 'rooms');
       if (rm) { const old = Q.rooms ? Q.rooms.n + Q.rooms.op : ''; Q.rooms = rm; if (old && old !== rm.n + rm.op) ch.push('방 → ' + roomsLabel(rm)); got = true; }
     }
     if (/(화장실|욕실)/.test(f) && OFF.test(f) && Q.baths) { Q.baths = null; off.push('욕실 조건 해제'); got = true; }
@@ -392,6 +394,8 @@
   function detect(text, D) {
     const t = String(text || '').replace(NAME_EMB, ' '), f = t.replace(/\s+/g, ' ');
     if (OTHER_TOPIC.test(f)) return false;
+    if (/(?:^|\s)(?:원|투|쓰리|포)룸(?:\s|$|[,.!?]|으로|짜리|만|을)/.test(f) &&
+        /전세|월세|매매|찾아|구해/.test(f) && !/계약서|특약|시세|실거래|갱신|보증금.*반환/.test(f)) return true;
     const st = STRUCT_W.test(f), house = HOUSE_W.test(f), verb = SEARCH_V.test(f);
     if (st && (house || verb || /(방|복층|테라스|펜트)/.test(f))) return true;
     if (!house || PLAN_W.test(f)) return false;   // 교통·계획·시세 질문은 그 경로로(구조 조건이 있으면 위에서 이미 받음)
