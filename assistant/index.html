@@ -80,7 +80,7 @@
 <script src="../assets/asst-rule-tools.js?v=16"></script>
 <script src="../assets/asst-rank.js?v=7"></script>
 <script src="../assets/asst-transit.js?v=1"></script>
-<script src="../assets/asst-budget-search.js?v=6"></script>
+<script src="../assets/asst-budget-search.js?v=7"></script>
 <script src="../assets/asst-nonres.js?v=7"></script>
 <script src="../assets/villa-gap.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
@@ -90,7 +90,7 @@
 <script src="../assets/asst-trend.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=41"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=54"></script>
+<script src="../assets/assistant-hybrid.js?v=56"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -1433,6 +1433,23 @@ html body.gchat-on .jtab{display:flex!important}
     if (e.target.closest('[data-sise]')) { T('asst_start', { v: 'sise' }); CHAT.push([{ who: 'me', t: '우리 동네 시세' }, { who: 'bot', t: '시세가 궁금한 아파트 단지 이름을 적어 주세요. 평형도 함께 적으면 더 정확해요(예: 잠실엘스 84㎡, 헬리오시티). 국토교통부 실거래 자료로 바로 찾아 드릴게요.' }]); setTimeout(function () { try { $('gcIn').focus(); } catch (x) {} }, 50); return; }
     var omb = e.target.closest('[data-omq]');
     if (omb) { var omm = CHAT.find(omb.getAttribute('data-id')), oc = omm && omm.choices && omm.choices[+omb.getAttribute('data-omq')]; if (oc && oc[1]) { T('asst_owner_choice', { v: +omb.getAttribute('data-omq') }); CHAT.send(String(oc[1])); } return; }
+    var bb = e.target.closest('[data-budget-action]');
+    if (bb && HYB && HYE && CHAT) {
+      var root = bb.closest('[data-mid]'), prior = root && CHAT.find(root.getAttribute('data-mid'));
+      if (!prior || !prior.hy || bb.disabled) return;
+      var label = bb.textContent.trim();
+      bb.disabled = true;
+      bb.setAttribute('aria-busy', 'true');
+      bb.textContent = '목록 불러오는 중';
+      hyIx().then(function () { return HYB.budgetFollow(prior.hy, bb.getAttribute('data-budget-action'), HYE); }).then(function (m) {
+        CHAT.push([{ who: 'me', t: label }, m]);
+      }).catch(function () { CHAT.push([{ who: 'bot', t: '목록을 불러오지 못했어요. 잠시 뒤 같은 버튼을 눌러 주세요.' }]); }).finally(function () {
+        bb.textContent = label;
+        bb.disabled = false;
+        bb.removeAttribute('aria-busy');
+      });
+      return;
+    }
     var cyb = e.target.closest('[data-cy]'); if (cyb && ACY) { cyClick(cyb); return; }
     var b = e.target.closest('[data-act]');
     if (b) {

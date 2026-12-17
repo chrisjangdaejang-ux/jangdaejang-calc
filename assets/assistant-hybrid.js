@@ -943,7 +943,7 @@
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
     const bsr = (r.results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.ok && x.r.tbl).pop();
-    if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
+    if (bsr) { const v = bsr.r; msg.hy.budget = v.search; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
     /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
     if (!bsr) { const qx = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
     /* 단지 비교 표(대표 12/16 15:49 — 경쟁 AI 는 두 단지를 표로 한눈에): danji_compare 결과를 표로, 재건축 단지면 redev_zone 의 진행 단계·착공 예상 줄을 더함(경쟁 AI 표에 없는 줄) */
@@ -1116,6 +1116,55 @@
     return { route, handle, live: liveOn };
   }
 
+  /* 검색 카드에 붙은 버튼은 카드의 조건으로 공개 실거래 자료를 다시 정렬·표시한다. */
+  function budgetAction(hy, label) {
+    if (!hy || !hy.tbl || !(hy.budget || (hy.quick || []).some(q => /^전체 \d+곳 보기$/.test(q[1])))) return '';
+    if (/^전체 \d+곳 보기$/.test(label)) return 'all';
+    if (/^다음 \d+곳 보기$/.test(label)) return 'next';
+    if (label === '넓은 면적순') return 'area';
+    if (/^(매매가|전세금|보증금|월세) 낮은 순$/.test(label)) return 'cheap';
+    if (label === '역 가까운 순') return 'near';
+    if (label === '통근 짧은 순') return 'commute';
+    return '';
+  }
+  /* 이전 버전에서 저장한 카드: ‘전체 보기’ 값에 실제 검색 조건이 적혀 있다. */
+  function legacyBudget(hy, G) {
+    const full = (hy.quick || []).find(q => /^전체 \d+곳 보기$/.test(q[1]));
+    const m = full && /^~(.+?) (아파트|오피스텔|빌라(?:\([^)]*\))?|원룸(?:\([^)]*\))?|단독·다가구(?:\([^)]*\))?) (매매|전세|월세)\s*(.*), 전체 \d+곳 보여 줘$/.exec(full[0]);
+    if (!m || !G || !G.moneys) return null;
+    const region = m[1].replace(/ 근처\(직선 약 1\.2km 안\)$/, ''), body = m[4], parts = body.split(' · ');
+    const deal = { 매매: 'sale', 전세: 'jeonse', 월세: 'wolse' }[m[3]];
+    const kind = m[2] === '아파트' ? 'apt' : m[2] === '오피스텔' ? 'offi' : m[2].startsWith('빌라') ? 'villa' : 'house';
+    const a = { region, deal, kind, n: String(hy.tbl.rows.length) };
+    const amounts = G.moneys(parts[0]);
+    if (amounts.length) {
+      if (deal === 'wolse') a.deposit_max = amounts[0].v;
+      else {
+        if (/~|이상/.test(parts[0])) a.min = amounts[0].v;
+        if (!a.min || amounts.length > 1) a.max = amounts[amounts.length - 1].v;
+      }
+    }
+    if (deal === 'wolse') { const rent = parts.find(p => /^월세 /.test(p)); if (rent) a.rent_max = (G.moneys(rent)[0] || {}).v; }
+    const area = /전용 (\d+)㎡/.exec(body), commute = / · (.+?)까지 대중교통 (\d+)분/.exec(body);
+    if (area) a.area = +area[1];
+    if (commute) { a.commute_to = commute[1]; a.commute_max = +commute[2]; }
+    if (region !== m[1]) a.station = region;
+    const cap = hy.tbl.cap || '';
+    a.sort = /^집예보 통계/.test(cap) ? 'value' : /^넓은 면적/.test(cap) ? 'area' : /^(매매가|전세금|보증금|월세) 낮은 순/.test(cap) ? 'cheap' : /^역 가까운/.test(cap) ? 'near' : /^통근.*짧은 순/.test(cap) ? 'commute' : 'best';
+    return a;
+  }
+  async function budgetFollow(hy, action, E) {
+    const B = root.JDJ_BSEARCH || (typeof require === 'function' ? require('./asst-budget-search.js') : null);
+    const a = hy.budget || legacyBudget(hy, E.G || GC());
+    if (!B || !a || !a.region) return { who: 'bot', t: '앞서 사용한 검색 조건을 불러오지 못했어요. 바로 위 [조건 직접 입력해서 찾기]에서 조건을 확인해 주세요.' };
+    const page = action === 'all' || action === 'next';
+    const args = Object.assign({}, a, { n: page ? 'all' : a.n, sort: page ? a.sort : action, offset: action === 'next' ? (+a.offset || 0) + hy.tbl.rows.length : 0 });
+    const r = await B.run(args, E);
+    if (!r.ok || !r.tbl) return { who: 'bot', t: r.value && r.value.head || '지금은 후보 목록을 다시 불러오지 못했어요. 잠시 뒤 같은 버튼을 눌러 주세요.' };
+    return { who: 'bot', hy: { kind: 'budget', t: r.value.head, tbl: Object.assign({}, r.tbl, { note: (r.value.notes || []).join(' ') }), budget: r.search, quick: r.quick, cond: hy.cond,
+      asOf: r.asOf ? [r.asOf] : [], src: r.src || [], assume: hy.assume || [] } };
+  }
+
   /* ---------- 화면(대화 줄 한 칸) ---------- */
   /** 안전한 최소 마크다운(대표 12/8 '**' 그대로 보임): 먼저 글자를 모두 escape 한 뒤 **굵게** · 줄바꿈 · '- '/'• '/'1. ' 목록만 태그로. 제목(#)·표·링크 문법은 글자로 두되 기호만 정리 */
   function md(text, e) {
@@ -1171,9 +1220,12 @@
   function html(hy, h) {
     const e = h.esc, href = h.href || (x => x);
     const meta = c => (c.asOf && c.asOf.length ? `<p class="hy-m"><b>기준</b> ${c.asOf.map(e).join(' · ')}</p>` : '') + (c.assume && c.assume.length ? `<p class="hy-m"><b>가정</b> ${c.assume.map(e).join(' · ')}</p>` : '') + (c.src && c.src.length ? `<p class="hy-m"><b>근거</b> ${c.src.map(s => s.url ? `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.t)}</a>` : e(s.t)).join(' · ')}</p>` : '');
-    const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
+    const qk = q => q && q.length ? `<div class="ac">${q.map(x => {
+      const action = budgetAction(hy, x[1]);
+      return `<button type="button" ${action ? `data-budget-action="${e(action)}"` : `data-qv="${e(x[0])}"`}>${e(x[1])}</button>`;
+    }).join('')}</div>` : '';
     const W = h.row ? '' : '<span class="who">내 비서</span>';   // 내 비서 화면은 줄(얼굴·이름)이 이름을 보여 줌 — 말풍선 안 '내 비서' 머리글 없음(대표 12/8)
-    if (hy.kind === 'ai') {
+    if (hy.kind === 'ai' || hy.kind === 'budget') {
       /* 긴 답: 첫 문단(핵심 2~4문장) + 카드 기준 작은 표 + [더 보기] 안 나머지(사실·가능성·단정 못 하는 이유) — 대표 12/8 '핵심 2~3줄 + 더 보기' */
       const paras = String(hy.t || '').replace(/\r/g, '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
       const first = paras.shift() || '', last = paras.length && /[?？]$/.test(paras[paras.length - 1]) && paras[paras.length - 1].length <= 80 ? paras.pop() : '';
@@ -1217,7 +1269,7 @@
     + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
+  const API = { formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, budgetFollow };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
