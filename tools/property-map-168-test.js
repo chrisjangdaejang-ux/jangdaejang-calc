@@ -1,0 +1,38 @@
+'use strict';
+const A = require('../assets/asst-volume.js'), H = require('../assets/home-query.js');
+const B = require('../assets/bldmap-core.js'), assert = require('node:assert/strict');
+const D = H.setDict(require('../assets/bjd.json'));
+(async () => {
+  let n = 0;
+  for (const [code,g] of Object.entries(D.g)) {
+    for (const [type,kind] of Object.entries({'사무실':'shop','통건물':'building','창고':'factory','토지':'land','오피스텔':'offi','빌라':'villa'})) {
+      const q = (g.sido===g.name ? g.name : g.sido+' '+g.name)+' '+type+' 최근 거래 내역을 지도에서 보여줘';
+      const r = await A.answer(q, { HQ:H });
+      assert.equal(r?.kind, kind, q);
+      const link = r?.links?.[0]?.href;
+      assert.ok(link,q);
+      const url = new URL(link,'https://example.invalid/');
+      assert.equal(url.searchParams.get('g'),code,q);
+      if (['shop','building','factory'].includes(kind)) {
+        const s = B.fromQuery(url.searchParams);
+        assert.equal(s.k,'bld');
+        assert.equal(s.types.c, kind !== 'building');
+        assert.equal(s.types.g, kind !== 'shop');
+        assert.equal(s.us,kind==='factory'?'f':'');
+      } else assert.equal(url.searchParams.get('t'),kind);
+      n++;
+    }
+  }
+  assert.ok((await A.answer('중구 상가 지도',{HQ:H})).ask);
+  assert.deepEqual(H.gusOf({region:H.region('신안군 지도읍 토지 지도')}),['12870']);
+  assert.deepEqual(H.gusOf({region:H.region('구례군 토지면 지도')}),['12730']);
+  for (const q of ['여수시 상가 월세 100만','서울 상가 거래량 몇 건','창고 취득세 계산','강남구 오피스텔 전세 지도','강남구 아파트 실거래 지도']) assert.equal(A.mapKind(q),'',q);
+  console.log('종류·지도·입력 링크',n,'건 통과');
+})().catch(e=>{console.error(e);process.exitCode=1;});
+// 지도 중심 자료가 누락된 군에서는 거래 자료에 있는 좌표만 사용한다.
+const fs = require('node:fs'), vm = require('node:vm');
+const src = fs.readFileSync(require.resolve('../assets/bldmap.js'),'utf8');
+const point = vm.runInNewContext(src.match(/function districtPoint\(doc\)[\s\S]+?\n  }/)[0]+';districtPoint');
+assert.equal(point(null), null);
+assert.equal(point({dc:{a:[0,0]}}), null);
+assert.equal(point({dc:{a:[130.9,37.5,'h']}}).join(','),'130.9,37.5');
