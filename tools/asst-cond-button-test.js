@@ -30,7 +30,17 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
   const HQ = require('../assets/home-query.js'); HQ.setDict(JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/bjd.json'), 'utf8')));
   const Qb = hq && HQ.fromUrl(h1b.cond.href.slice(8));
   check('지도가 같은 조건으로 되살림(지역·종류·거래·보증금)', Qb && Qb.deal[0] === 'wolse' && Qb.types[0] === 'apt' && Qb.budget.hi === 20000 && Qb.region.gus[0].code === '11440', Qb);
-  check('지도 화면: hq 의 월세 상한(m) 읽기', /HQQ\.rent = \{ hi: m0 \}/.test(fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8')));
+  // 지도 초기화 함수에 실제 비서 링크를 전달해 조건과 화면 표시를 함께 확인한다.
+  const mapPage = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8');
+  const init = mapPage.match(/async function hqInit\(\)\s*\{[\s\S]*?\n\}/);
+  const bar = { hidden: true };
+  const ctx = { Q: new URL(h1b.cond.href, 'https://example.invalid/').searchParams,
+    window: { JDJ_HQ: HQ }, JDJ_HQ: HQ, JB: { SITE: '' }, GEO: null, HQQ: null,
+    J: async () => JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/bjd.json'), 'utf8')), $: () => bar, esc };
+  if (init) await require('node:vm').runInNewContext(init[0] + '\nhqInit()', ctx);
+  check('지도 화면: 월세 150만 원과 보증금 2억원이 동시에 복원·표시됨',
+    ctx.HQQ?.rent?.hi === 150 && ctx.HQQ?.budget?.hi === 20000 && !bar.hidden &&
+    /150만/.test(bar.innerHTML) && /2억/.test(bar.innerHTML), bar);
 
   /* ② 대출 한도 */
   const h2 = await run('연봉 7천 무주택인데 9억 아파트 사면 대출 얼마나 나와요?', [{ name: 'loan_limit', args: { price: 90000, income: 7000, own: 'none' } }]);
