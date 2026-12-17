@@ -55,7 +55,7 @@
   }
   /* 금액 한 덩어리(정규식 조각) — 뒤에 ㎡·평·층·동·호가 붙은 숫자는 금액으로 보지 않아요 */
   var NUM = '\\d[\\d,]*(?![\\d,])';
-  var NOT_UNIT = '(?!\\s*(?:㎡|m²|m2|평|층|동|호|년|%|세대|개|분|차|단지|km|m\\b))';   // '4차'·'2단지'는 금액이 아님(대표 12/17 20:23 '대림이편한세상4차' → '4' 를 금액으로 지워 4차가 빠졌음)
+  var NOT_UNIT = '(?!\\s*(?:㎡|m²|m2|평|층|차|단지|동|호|년|%|세대|개|분|km|m\\b))';
   var MONEY = '(?:' + NUM + '(?:\\.\\d+)?\\s*억(?:\\s*' + NUM + NOT_UNIT + '(?:\\s*천(?:\\s*\\d+' + NOT_UNIT + ')?)?\\s*만?(?:\\s*원)?)?'
     + '|' + NUM + '\\s*천(?:\\s*\\d+' + NOT_UNIT + ')?\\s*만(?:\\s*원)?'
     + '|' + NUM + '(?:\\.\\d+)?\\s*만\\s*원?'
@@ -101,7 +101,7 @@
       if (lo > 0 && hi / lo >= 1.02 && hi / lo <= 2.2) { out.excl = lo; out.supply = hi; out.basis = m[3] === '평' ? 'py-excl' : 'excl'; }
     }
     if (!out.excl && (m = new RegExp('전용(?:면적)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*[/／])\\s*' + U + '?').exec(t))) { out.excl = toM2(m[1], m[2] || '㎡'); out.basis = m[2] === '평' ? 'py-excl' : 'excl'; }
-    if (!out.supply && (m = new RegExp('공급(?:면적)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*[/／])\\s*' + U + '?').exec(t))) { out.supply = toM2(m[1], m[2] || '㎡'); if (!out.basis) out.basis = 'supply'; }
+    if (!out.supply && (m = new RegExp('공급(?:면적)?\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*[/／])\\s*' + U + '?').exec(t))) { out.supply = toM2(m[1], m[2] || '㎡'); if (m[2] === '평') { out.py = +m[1]; out.estExcl = pyToExcl(out.py); } if (!out.basis) out.basis = out.py ? 'py-supply' : 'supply'; }
     if (!out.excl && !out.supply && (m = /(\d+(?:\.\d+)?)\s*평(?:형)?/.exec(t))) { out.py = +m[1]; out.supply = toM2(m[1], '평'); out.estExcl = pyToExcl(m[1]); out.basis = 'py-supply'; }
     if (!out.excl && !out.supply && (m = /(\d+(?:\.\d+)?)\s*(?:㎡|m²|m2)/.exec(t))) { out.excl = +m[1]; out.basis = 'bare'; }
     if (!out.excl && !out.supply) return null;
@@ -110,6 +110,36 @@
   }
 
   /** 층 → { floor, total, word: '저'|'중'|'고' } 또는 null.  '12층' · '12/25층' · '12층/25층' · '고/25층' · '저층' */
+  function commonPyeongRange(py) {
+    if (py === 24 || py === 25) return [59, 60];
+    if (py === 33 || py === 34) return [84, 85];
+    return null;
+  }
+
+  function pickAptBand(bands, area, areaTypes) {
+    var target = area && area.excl;
+    var supply = area && area.supply;
+    var range = !target && commonPyeongRange(area && area.py);
+    var candidates = bands.flatMap(function (band) {
+      var types = areaTypes ? areaTypes(band) : [];
+      return (types.length ? types : [{ a: +band[4] }]).map(function (type) { return { band: band, exclusive: type.a }; });
+    });
+    if (!candidates.length) return { pick: null, confirm: false, range: range };
+    if (target) {
+      candidates.sort(function (a, b) { return Math.abs(a.exclusive - target) - Math.abs(b.exclusive - target) || b.band[5] - a.band[5]; });
+      return { pick: candidates[0], confirm: false, range: null };
+    }
+    if (range) {
+      var same = candidates.filter(function (c) { var a = Math.round(c.exclusive); return a >= range[0] && a <= range[1]; });
+      same.sort(function (a, b) { return a.exclusive - b.exclusive || b.band[5] - a.band[5]; });
+      return { pick: same[0] || null, confirm: same.length !== 1, range: range };
+    }
+    if (!supply) return { pick: null, confirm: false, range: null };
+    var fits = candidates.filter(function (c) { var ratio = c.exclusive / supply; return ratio >= 0.65 && ratio <= 0.9; });
+    fits.sort(function (a, b) { return b.exclusive - a.exclusive; });
+    return { pick: fits[0] || null, confirm: true, range: null };
+  }
+
   function parseFloor(text) {
     var t = String(text || ''), m;
     if ((m = /(\d{1,3})\s*층?\s*[/／]\s*(\d{1,3})\s*층/.exec(t))) { var f = +m[1], n = +m[2]; if (f >= 1 && f <= n) return { floor: f, total: n }; }
@@ -131,7 +161,7 @@
   }
 
   /* 단지 이름이 아닌 낱말(매물 글에 흔한 말) */
-  var STOP = ['매매', '전세', '월세', '반전세', '보증금', '전용', '공급', '면적', '계약', '층', '저층', '중층', '고층', '해당층', '방', '욕실', '화장실', '남향', '남동향', '남서향', '동향', '서향', '북향',
+  var STOP = ['매매', '전세', '월세', '반전세', '보증금', '전용', '전용면적', '공급', '공급면적', '면적', '평', '평형', '계약', '층', '저층', '중층', '고층', '해당층', '방', '욕실', '화장실', '남향', '남동향', '남서향', '동향', '서향', '북향',
     '확장', '올수리', '수리', '리모델링', '급매', '급급매', '초급매', '입주', '즉시입주', '입주가능', '협의', '가능', '융자', '융자없음', '대출', '주차', '관리비', '엘리베이터', '역세권', '학군', '초품아',
     '매물', '가격', '호가', '희망가', '금액', '만원', '억', '아파트', '단지', '동', '호', '세대', '거실', '주방', '베란다', '발코니', '시스템', '에어컨', '옵션', '풀옵션', '인테리어', '조망', '뷰', '한강뷰',
     '네고', '문의', '연락', '주세요', '드립니다', '있음', '없음', '좋음', '깨끗', '깔끔', '신축', '구축', '준공', '사용승인', '년식', '현관', '구조', '판상형', '타워형', '복도식', '계단식', '중개', '부동산',
@@ -141,15 +171,17 @@
   function nameHint(text) {
     var t = String(text || '').replace(/\r/g, '\n');
     var m, label = /(?:단지\s*명?|아파트\s*명|건물\s*명|매물\s*명)\s*[:：]\s*([^\n,/|]+)/.exec(t);
-    var dong = '', sgg = '';
+    var dong = '', sgg = '', sido = '';
     var all = t.replace(/https?:\/\/\S+/g, ' ').replace(new RegExp(MONEY, 'g'), ' ').replace(/[\[\]{}()<>"'“”‘’!?~·•★☆※#@*=+_|\\]/g, ' ').replace(/[,:：/／]/g, ' ');
     var toks = all.split(/\s+/).filter(Boolean);
     var keep = [];
     for (var i = 0; i < toks.length; i++) {
       var w = toks[i].replace(/^[.\-]+|[.\-]+$/g, '');
       if (!w || w.length < 2 && !/^\d+차$/.test(w)) continue;
-      if (/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)(특별시|광역시|특별자치시|특별자치도|도)?$/.test(w)) continue;
-      if (/^[가-힣]{1,5}(시|군|구)$/.test(w) && !/아파트|단지/.test(w)) { if (/구$/.test(w)) sgg = sgg || w; continue; }
+      var region = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)(특별시|광역시|특별자치시|특별자치도|도)?$/.exec(w)
+        || (!sido && /^(서울|부산|대구|인천|광주|대전|울산|세종)시$/.exec(w));
+      if (region) { sido = sido || region[1]; continue; }
+      if (/^[가-힣]{1,5}(시|군|구)$/.test(w) && !/아파트|단지/.test(w)) { sgg = sgg || w; continue; }
       if (/^[가-힣]{1,5}\d?(동|가|읍|면|리)$/.test(w) && !/^\d/.test(w) && w.length <= 6 && !/단지|타운|마을|빌$/.test(w)) { if (/동$/.test(w)) dong = dong || w; continue; }
       if (STOP.indexOf(w) >= 0 || STOP_RE.test(w)) continue;
       if (/[㎡]|m²|m2/.test(w) || /^\d+(\.\d+)?(평|층)/.test(w)) continue;
@@ -157,14 +189,14 @@
       keep.push(w);
     }
     var name = label ? label[1].trim() : keep.slice(0, 3).join(' ');
-    return { name: name.replace(/\s+/g, ' ').trim().slice(0, 40), dong: dong, sgg: sgg };
+    return { name: name.replace(/\s+/g, ' ').trim().slice(0, 40), dong: dong, sgg: sgg, sido: sido };
   }
 
   /** 붙여 넣은 글 한 번에 → { type, price, area, floor, name, dong, sgg, ok(무엇이든 읽었는지) } */
   function parseListing(text) {
     var t = String(text || '').slice(0, 4000);
     var price = parsePrice(t), area = parseArea(t), floor = parseFloor(t), nh = nameHint(t);
-    return { type: guessType(t), price: price, area: area, floor: floor, name: nh.name, dong: nh.dong, sgg: nh.sgg, ok: !!(price || area || floor || nh.name) };
+    return { type: guessType(t), price: price, area: area, floor: floor, name: nh.name, dong: nh.dong, sgg: nh.sgg, sido: nh.sido, ok: !!(price || area || floor || nh.name) };
   }
   /** 첫 화면 찾기 칸: 매물 글처럼 보이나(가격 + 면적·층·매매/전세 같은 말 중 하나 이상) */
   function looksLikeListing(text) {
@@ -279,7 +311,6 @@
     return (units || []).filter(function (u) { return u !== me && u[0] === me[0] && u[1] === me[1] && u[2] === me[2] && u[8] === me[8] && a > 0 && Math.abs((+u[4] || 0) / a - 1) <= 0.15; })
       .reduce(function (s, u) { return s.concat(pick(u)); }, []);
   }
-  /** 같은 동 비슷한 평형 단지들 ㎡당 비교(최근 12개월, 단지마다 거래 2건 이상) → [{apt, n, ppm, me}] ㎡당 낮은 순 */
   /* 같은 동 안에서 단지 이름 맞추기(대표 12/17 20:23 '청담동 대림이편한세상4차' → 행당동 대림e-편한세상을 고름):
      매물 글에 동이 있으면 그 동 단지부터. 실거래 이름은 '청담4차이-편한세상'처럼 동 이름·차수·e/이 표기가 달라, 표기를 맞춘 뒤 두 글자 조각 겹침 + 차수로 점수 */
   function nmNorm(s) { return String(s || '').toLowerCase().replace(/\(.*?\)|아파트|apt/g, '').replace(/e-?편한/g, '이편한').replace(/[\s\-·.]/g, ''); }
@@ -313,12 +344,14 @@
     var from = ymAdd(to, -11), mxy = xyOf ? xyOf(me) : null, out;
     var pass = function (R) { var o = [], seen = {}; (units || []).forEach(function (u) {
       if (u[3] !== me[3]) return;
-      var same = u[0] === me[0] && u[1] === me[1], km = same ? 0 : null;
-      if (!same) { if (!mxy || !R) return; km = kmOf(mxy, xyOf(u)); if (km == null || km > R) return; if (km < 0.05) km = 0.05; }
-      var k = [u[0], u[2], u[8]].join('|'); if (seen[k]) return;
+      var same = u[0] === me[0] && u[1] === me[1];
+      var self = same && u[2] === me[2] && u[8] === me[8];
+      var km = self ? 0 : (mxy ? kmOf(mxy, xyOf(u)) : null);
+      if (mxy ? (km == null || km > R) : !same) return;
+      var k = [u[0], u[1], u[2], u[8]].join('|'); if (seen[k]) return;
       var ts = within(pick(u), from, to); if (ts.length < 2) return;
       seen[k] = 1;
-      o.push({ apt: u[2], code: u[0], dong: u[1], km: same ? (u[2] === me[2] && u[8] === me[8] ? 0 : (mxy && xyOf(u) ? kmOf(mxy, xyOf(u)) : 0)) : km, n: ts.length, ppm: median(ts.map(function (t) { return t.amt / t.area; })), me: u === me || (u[0] === me[0] && u[2] === me[2] && u[8] === me[8]) });
+      o.push({ apt: u[2], code: u[0], dong: u[1], km: km, n: ts.length, ppm: median(ts.map(function (t) { return t.amt / t.area; })), me: self });
     }); return o; };
     if (!mxy) { out = pass(0); out.R = 0; out.next = 0; return out.sort(function (a, b) { return a.ppm - b.ppm; }); }
     var use = R || RADII[0];
@@ -437,7 +470,7 @@
     return '<ul class="cks-list">' + list.map(function (x) {
       var dw = x.diff != null ? diffWord(x.diff) : null, dt = new Date(x.at || 0);
       var when = x.at ? (dt.getMonth() + 1) + '월 ' + dt.getDate() + '일' : '';
-      var sub = [TYPE_KO[x.t] || '', x.band || (x.area ? x.area + '㎡' : ''), x.floor ? x.floor + '층' : '', when].filter(Boolean).join(' · ');
+      var sub = [TYPE_KO[x.t] || '', x.dong, x.band || (x.area ? x.area + '㎡' : ''), x.floor ? x.floor + '층' : '', when].filter(Boolean).join(' · ');
       return '<li><button type="button" class="cks-open" data-seen-open="' + esc(x.id) + '"><b>' + esc(x.apt || x.dong || '이름 없는 매물') + '</b><span class="cks-p">' + esc(priceLine(x)) + '</span>'
         + (dw && dw.text ? '<span class="cks-d cks-' + dw.dir + '">' + esc(dw.text.replace(/이에요$/, '')) + '</span>' : '')
         + (x.want ? '<span class="cks-w">원하는 가격 ' + esc(won(x.want)) + '</span>' : '')
@@ -478,7 +511,7 @@
 
   var API = { PY: PY, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
-    toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
+    toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
     prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
