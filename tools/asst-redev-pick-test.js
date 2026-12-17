@@ -75,6 +75,10 @@ const E = { ix: IX, M, loadSido: async s => s === 's04' ? UN : null,
   check('화면: 웹 매물 칸(원문 새 창·확인 안내·나쁜 주소 없음)', /지금 올라온 매물 광고/.test(wh) && /집예보가 확인한 매물이 아니에요/.test(wh) && /href="https:\/\/example\.com\/a" target="_blank" rel="noopener nofollow ugc"/.test(wh) && !/javascript/.test(wh) && (wh.match(/<li>/g) || []).length === 1, wh);
   check('화면: 찾는 중·못 찾음·한도', /찾고 있어요/.test(HY.webH({ kind: 'web', wait: 1, t0: Date.now() }, es)) && /한도/.test(HY.webH({ kind: 'web', fail: 'webcap' }, es, u => u)) && /찾지 못했어요/.test(HY.webH({ kind: 'web', items: [] }, es, u => u)));
   check('화면: 매물 질문이면 답 아래 웹 칸 부름', /HYB\.webWant\(t\)\) try \{ webKick\(t, r\.msgs\)/.test(html) && /action: 'webList'/.test(html));
+  /* ⑥ v163 미래 비교 꼴(앞 대화 두 대상 '5년 뒤 어느 쪽이 더 오를까') — 회피 금지 <답 모양> */
+  { const m = /const futQ = !cmpQ && (\/.*\/)\.test/.exec(gs), re = m ? eval(m[1]) : null;
+    check('v163: 미래 비교 꼴 잡기', re && re.test('5년뒤 어느쪽이 더 많이 오를까?') && re.test('앞으로 어디가 더 오를까요') && !re.test('5년 뒤 집값 어때'));
+    check('v163: 미래 비교 답 모양(회피 금지·조건부 전망)', /const futForm = '[^']*말할 수 없어요·예측하기 어려워요"로 시작하지 않는다/.test(gs) && /: futQ \? futForm : ''/.test(gs)); }
   console.log(`asst-redev-pick(재개발 구역 추천·웹 매물 칸): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
