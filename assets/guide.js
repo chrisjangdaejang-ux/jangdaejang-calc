@@ -1067,11 +1067,17 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 접수 표시(58 문서 1순위 목표 0.3초 — 12/12 측정 p95 3초): 보낸 말 바로 뒤에 답 준비 표시를 화면이 곧바로 그림.
          그 사이 상태 확인(liveReady)·스크립트 읽기·자료 받기를 기다려도 사용자는 '받았다'를 먼저 봄. LOG 에는 넣지 않음(저장·문맥 영향 없음) */
       const lastM = LOG[LOG.length - 1], ack = BUSY > 0 && lastM && lastM.who === 'me' ? one({ who: 'bot', t: '…', typing: 1, stage: 'ack', id: 'ack' }, LOG.length, LOG) : '';
+      /* 다시 그려도 읽던 자리 그대로(대표 12/17 17:32 '글씨를 보다 보면 갑자기 위로 올라감'): 답 아래에 웹 매물 칸 등이 늦게 붙으며 대화 전체를 다시 그릴 때
+         펼쳐 둔 '설명 더 보기'가 접혀 글이 짧아지고 화면이 위로 튀었음 → 펼친 칸은 다시 펼쳐 글 길이·읽던 자리 그대로 */
+      const OPEN = [], key = el => el.getAttribute('data-mid');
+      log.querySelectorAll('[data-mid] details[open]').forEach(d => { const h = d.closest('[data-mid]'); if (h) OPEN.push([key(h), Array.prototype.indexOf.call(h.querySelectorAll('details'), d)]); });
       log.innerHTML = (o.pre ? o.pre() : '') + LOG.map((m, i) => {
         let h = one(m, i);
         if (o.days && m && !m.typing) { const d = dayOf(m.at); if (d !== lastDay) { h = `<div class="gday" role="separator"><span>${esc(dayKo(d))}</span></div>` + h; lastDay = d; } }
         return m && m.id && h ? h.replace(/^((?:<div class="gday"[^>]*>.*?<\/div>)?<(div|section|p))/, `$1 data-mid="${esc(m.id)}"`) : h;
       }).join('') + (ack || '');
+      const byMid = id => { for (const el of log.querySelectorAll('[data-mid]')) if (key(el) === id) return el; return null; };
+      OPEN.forEach(x => { const h = byMid(x[0]), d = h && h.querySelectorAll('details')[x[1]]; if (d) d.open = true; });
       fbWire(log);
       const last = log.lastElementChild;
       /* o.scroll(마지막 줄, 몇 번째 그리기): 부르는 쪽이 어디를 보여 줄지 정함(내 비서 — 새 아침 소식이면 첫인사를 맨 위로, 대표 12/7 09:10) */
