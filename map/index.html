@@ -1747,8 +1747,26 @@ function drawCmp(){
   $('cmpClr').onclick = () => { saveCmp([]); if (SEL && SEL.d) openCard(SEL.d, SEL.band, true); };
 }
 
-/* ---------- 검색 (mine-core searchDanji — 지금 불러온 시·도 + 검색어 앞 지역 이름) ---------- */
-let qt = null;
+/* ---------- 검색 (지도 주변에서 먼저, 결과가 없으면 같은 전국 단지 검색으로) ---------- */
+let qt = null, runSearchId = 0, openSearchQuery = '', nationwideSearch = null;
+function nationwideAsk(q) {
+  if (!nationwideSearch) {
+    const load = src => new Promise((resolve, reject) => {
+      const tag = document.createElement('script');
+      tag.src = JB.SITE + src; tag.onload = resolve; tag.onerror = reject; document.head.appendChild(tag);
+    });
+    nationwideSearch = load('assets/ask-core.js?v=17').then(() => load('assets/ask.js?v=18'))
+      .then(() => window.JDJ_ASK).catch(() => { nationwideSearch = null; return null; });
+  }
+  return nationwideSearch.then(a => a ? a.ask(q) : null).catch(() => null);
+}
+function showSearchResults(out, query, results) {
+  out.innerHTML = results;
+  const open = openSearchQuery === query;
+  openSearchQuery = '';
+  const buttons = out.querySelectorAll('button');
+  if (open && buttons.length === 1) buttons[0].click();
+}
 function sidoFromQuery(q){
   const t = q.trim().split(/\s+/);
   if (t.length < 2) return null;
@@ -1775,8 +1793,10 @@ function ensurePrice(ids){
 }
 const ALX = {};                                                     // alias/sNN.json(최근 3년 목록에 없는 K-apt 단지) — 결과가 없을 때만 읽음
 function aliasX(id){ if (!ALX[id]) ALX[id] = J(DATA + 'alias/' + id + '.json').then(j => (j && j.x) || []); return ALX[id]; }
-function runSearch(){
-  const q = $('q').value.trim(), out = $('sres');
+async function runSearch(){
+  const request = ++runSearchId, q = $('q').value.trim(), out = $('sres');
+  const active = () => request === runSearchId && $('q').value.trim() === q;
+  if (!IX || !MAP) { out.innerHTML = '<li class="msg">지도를 불러오는 중이에요…</li>'; return; }
   $('qClr').hidden = !q;
   if (!q) { out.innerHTML = ''; return; }
   const sq = sidoFromQuery(q), ids = sq ? [sq.id] : [...new Set([centerSido(), ...Object.keys(SD).filter(id => SD[id].st === 'ok')].filter(Boolean))];
@@ -1803,25 +1823,49 @@ function runSearch(){
     const url = C.mineUrl({ sd: x.id, key: d.key }, (d.bands.find(u => u[3] === '84㎡대') || d.bands.slice().sort((a, b) => b[5] - a[5])[0] || [])[3]);
     return `<li><button type="button" data-href="${esc(url)}"><b>${esc(d.apt)}</b><small>${where} · 시세 보기(점수 자료 없음, 최근 3년 거래 ${d.n.toLocaleString()}건)</small>${via}</button></li>`;
   };
-  if (res.length) { out.innerHTML = res.slice(0, 12).map(row).join(''); return; }
+  if (res.length) { showSearchResults(out, q, res.slice(0, 12).map(row).join('')); return; }
+  if (!sq && text.replace(/\s/g, '').length >= 2) {
+    out.innerHTML = '<li class="msg">전국 단지에서 찾는 중이에요…</li>';
+    const match = await nationwideAsk(q);
+    if (!active()) return;
+    for (const group of match && match.segs || []) {
+      for (const d of [group.pick].concat(group.cands || []).filter(Boolean)) {
+        if (!d.sd || !d.key || seen.has(d.sd + d.key)) continue;
+        seen.add(d.sd + d.key);
+        const loaded = SD[d.sd];
+        res.push({ id: d.sd, d, m: loaded && loaded.st === 'ok' ? loaded.byKey.get(d.key) : null });
+      }
+    }
+    if (res.length) { showSearchResults(out, q, res.slice(0, 12).map(row).join('')); return; }
+  }
+  openSearchQuery = '';
   // 결과 없음: 같은 동(검색어에 동 이름이 있으면)·비슷한 이름 후보 + K-apt 에는 있지만 시세 목록에 없는 단지 안내, 검색어만 익명으로 남김
   const cand = [];
   for (const id of ids) { const p = PLIST[id]; if (p && p.st === 'ok') for (const c of M.suggestDanji(p.g, text, 5)) cand.push(Object.assign({ id }, c)); }
   cand.sort((a, b) => b.s - a.s);
-  const head = `<li class="msg">'${esc(text)}' 이름의 단지를 ${sq ? esc(sdn(sq.id)) + '에서' : '지금 지도 주변 지역에서'} 찾지 못했어요.${sq ? '' : " 다른 지역이면 '부산 해운대'처럼 지역 이름을 앞에 붙여 주세요."}</li>`;
+  const head = `<li class="msg">'${esc(text)}' 이름의 단지를 ${sq ? esc(sdn(sq.id)) + '에서' : '실거래 자료에서'} 찾지 못했어요. 단지 이름 일부나 지역을 함께 입력해 보세요.</li>`;
   const sug = cand.length ? `<li class="msg">${cand[0].dong ? '이 동네 단지 중 이름이 비슷한 곳' : '이름이 비슷한 단지'}이에요</li>` + cand.slice(0, 5).map(c => row({ id: c.id, d: c.d, m: SD[c.id] && SD[c.id].st === 'ok' ? SD[c.id].byKey.get(c.d.key) : null, via: '' })).join('') : '';
   out.innerHTML = head + sug;
   M.logMiss(text, 'map');
   Promise.all(ids.map(aliasX)).then(xs => {
-    if ($('q').value.trim() !== q) return;
+    if (!active()) return;
     const rows = M.missRows([].concat(...xs), text, 2);
     if (!rows.length) return;
     out.insertAdjacentHTML('afterbegin', rows.map(r => `<li class="msg"><b>${esc(r[2])}</b> (${esc(sggName(r[0]))} ${esc(r[1])}${r[4] ? ' · ' + r[4] + '년' : ''})은 ${esc(M.MISS_WHY[r[5]] || M.MISS_WHY.none)}${r[5] === 'old' && r[6] ? ` (마지막 거래 ${esc(M.ymLabel(r[6]))})` : ''}. 그래서 시세를 보여 드릴 수 없어요.</li>`).join(''));
   });
 }
-$('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(runSearch, 200); });
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qt); runSearch(); const f = $('sres').querySelector('button'); if (f) f.click(); } if (e.key === 'Escape') { $('sres').innerHTML = ''; } });
-$('qClr').onclick = () => { $('q').value = ''; runSearch(); $('q').focus(); };
+$('q').addEventListener('input', () => { openSearchQuery = ''; clearTimeout(qt); qt = setTimeout(runSearch, 200); });
+$('q').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault(); clearTimeout(qt);
+    openSearchQuery = $('q').value.trim(); runSearch();
+  }
+  if (e.key === 'Escape') {
+    clearTimeout(qt); runSearchId++; openSearchQuery = '';
+    $('sres').innerHTML = '';
+  }
+});
+$('qClr').onclick = () => { clearTimeout(qt); openSearchQuery = ''; $('q').value = ''; runSearch(); $('q').focus(); };
 $('sres').addEventListener('click', e => {
   const h = e.target.closest('button[data-href]'); if (h) { if (window.jdjStat) jdjStat('feature_use', {feature:'map_search_price'}); location.href = h.dataset.href; return; }
   const b = e.target.closest('button[data-k]'); if (!b) return;
