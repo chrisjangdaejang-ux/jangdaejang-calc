@@ -80,7 +80,7 @@
 <script src="../assets/asst-rule-tools.js?v=16"></script>
 <script src="../assets/asst-rank.js?v=7"></script>
 <script src="../assets/asst-transit.js?v=1"></script>
-<script src="../assets/asst-budget-search.js?v=5"></script>
+<script src="../assets/asst-budget-search.js?v=6"></script>
 <script src="../assets/asst-nonres.js?v=7"></script>
 <script src="../assets/villa-gap.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
@@ -88,9 +88,9 @@
 <script src="../assets/redev-contrib-data.js?v=1"></script>
 <script src="../assets/asst-data-tools.js?v=12"></script>
 <script src="../assets/asst-trend.js?v=2"></script>
-<script src="../assets/assistant-tools.js?v=40"></script>
+<script src="../assets/assistant-tools.js?v=41"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=54"></script>
+<script src="../assets/assistant-hybrid.js?v=55"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -1123,7 +1123,10 @@ html body.gchat-on .jtab{display:flex!important}
     }
     var S = OMX.split(CHAT.log(), TODAY, dk), F = OMX.fold(S.today);
     try { LSO.setItem(OMX.BAK, JSON.stringify({ id: cfg.id, day: TODAY, at: Date.now(), st: CHAT.state ? CHAT.state() : null, rows: S.today })); } catch (e) {}
-    var at = Date.now(), om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
+    /* 대표 12/17 12:53: 새로 설치한 앱에서 바로 질문을 보낸 뒤 아침 원고가 늦게 도착해 '질문 → 아침 원고 → 답' 순서로 끼어 보임 → 오늘 내가 보낸 첫 질문보다 앞에 놓아요(아침 원고는 하루의 맨 앞 소식) */
+    var at = Date.now(), me0 = S.today.filter(function (m) { return m && m.who === 'me' && !m.gone && +m.at > 0; }).map(function (m) { return +m.at; }).sort(function (x, y) { return x - y; })[0];
+    if (me0 && me0 <= at) at = me0 - 1;
+    var om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
     // 오늘 기존 질문·답변·문맥은 지우지 않는다. 기존 자동 아침 소식만 접어 구분.
     S.today.forEach(function (m) { if (m && (m.am && /^p:/.test(String(m.id || '')) || m.more && !m.omm || m.hello || m.om || /^omdiag:/.test(String(m.id || '')))) m.gone = 1; });   // 예전 '알림이 꺼져 있어…' 안내 줄도 원고가 오면 숨김
     CHAT.push([om], true); if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true);

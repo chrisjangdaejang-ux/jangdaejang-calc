@@ -124,6 +124,28 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   const hh = html.indexOf('asst-transit.js'), tt = html.indexOf('assistant-tools.js');
   check('화면: 새 모듈은 도구 목록 뒤에 실려도 도구가 부를 때 읽음(순서 무관)', hh > 0 && tt > 0);
 
+  /* ⑨ 대표 12/17 12:53 '현금 5억+대출로 미래가치 뛰어난 집 추천'에 추천을 거절 → sort value(집예보 통계 순) */
+  const v1 = await call({ deal: 'sale', max: 120000, region: '서울', sort: 'value', n: '5' });
+  const vv = Object.assign({}, v1 && v1.value || {}, { tbl: v1 && v1.tbl });
+  check('통계 순: 후보·표 머리(1년 흐름·6개월 거래·세대수·준공)', v1.ok && vv.tbl && JSON.stringify(vv.tbl.head) === JSON.stringify(['단지', '전용', '매매', '1년 흐름', '6개월 거래', '세대수·준공']) && vv.rows.length >= 3, vv.tbl);
+  check('통계 순: 예산 넘는 후보 없음', (vv.items || []).every(r => r.price <= 120000), vv.items);
+  check('통계 순: 예측 아님 표시', /미래 가격 예측 아님/.test(vv.tbl && vv.tbl.cap || ''), vv.tbl && vv.tbl.cap);
+  const perGu = {}; (vv.items || []).slice(0, 3).forEach(r => { perGu[r.gu] = (perGu[r.gu] || 0) + 1; });
+  check('통계 순: 앞 3곳은 한 구에 2곳까지(다른 구 후보가 있으면)', new Set((vv.items || []).map(r => r.gu)).size < 2 || Object.values(perGu).every(n => n <= 2), vv.items && vv.items.map(r => r.gu));
+  check('통계 순: 줄 글에 근거(1년·세대·준공)', vv.rows.some(t => /1년 [+-]?\d|1년 비교 거래 없음/.test(t)), vv.rows);
+  check('통계 순: 등록(sort value 허용)', TL.checkCall({ tool: 'budget_search', args: { deal: 'sale', max: 1000, region: '서울', sort: 'value' } }).ok);
+  /* ⑩ 대표 12/17 13:07 '추천한 부동산을 누르면 그 부동산 개요로 바로' — 표 첫 칸 링크 */
+  check('바로 가기: 통계 순 표에 단지 상세 주소', v1.tbl && Array.isArray(v1.tbl.hrefs) && v1.tbl.hrefs.length === v1.tbl.rows.length && v1.tbl.hrefs.every(h => /^mine\/\?/.test(h)), v1.tbl && v1.tbl.hrefs);
+  { const HY = require('../assets/assistant-hybrid.js'), es = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const h = HY.tblH({ head: ['단지', '전용'], rows: [['상계동 보람아파트', '69㎡'], ['나쁜 주소', '1']], hrefs: ['mine/?d=1', 'javascript:alert(1)'] }, es, u => '../' + u);
+    check('바로 가기: 표 이름 칸이 링크(사이트 안 주소만)', /<a class="hy-tgo" href="\.\.\/mine\/\?d=1"[^>]*>상계동 보람아파트 ›<\/a>/.test(h) && !/javascript:/.test(h), h);
+    const hs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
+    check('바로 가기: 답 카드로 주소 전달(msg.hy.tbl.hrefs)', /hrefs: Array\.isArray\(v\.tbl\.hrefs\)/.test(hs)); }
+  { const bs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-budget-search.js'), 'utf8');
+    check('바로 가기: 전월세 표도 빈 주소로 덮지 않음', !/hrefs: top\.map\(\(\) => ''\)/.test(bs) && /jeonse\/\?k=\$\{K\.k\}&g=/.test(bs)); }
+  check('서버: 규칙 54(추천 거절 금지·afford → budget_search value)', /'54\. 예산으로/.test(gs) && /sort value/.test(gs));
+  check('화면: 아침 원고는 오늘 첫 질문보다 앞(12/17)', /if \(me0 && me0 <= at\) at = me0 - 1;/.test(html));
+
   console.log(`asst-budget-search(예산·통근 단지 찾기·통근 어림): ${ok} 통과 · ${bad} 실패`);
   if (bad) { console.log('실패 갈래:', JSON.stringify(fails)); process.exitCode = 1; }
 })();
