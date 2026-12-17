@@ -148,7 +148,7 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #tps,body.rtop #inBox,body.rtop
   <section id="inBox" aria-label="매물 넣기">
     <div class="seg" role="group" aria-label="넣는 방법" id="modeSeg">
       <button type="button" data-m="paste" class="on" aria-pressed="true">매물 글 붙여 넣기</button>
-      <button type="button" data-m="pick" aria-pressed="false">직접 고르기</button>
+      <button type="button" data-m="pick" aria-pressed="false">단지·지역으로 찾기</button>
     </div>
     <div class="form" id="pastePane">
       <label for="ptxt">매물 글</label>
@@ -221,7 +221,9 @@ const fmtIn = n => n > 0 ? Number(n).toLocaleString('ko-KR') : '';
 const jo = (w, a, b) => (PL && PL.J) ? PL.J(String(w || ''), a, b) : `${w}${a}(${b})`;   // 받침에 맞는 조사
 
 /* ───────── 종류·방법 고르기 ───────── */
+let searchRequest = 0;
 function setType(t, keep) {
+  searchRequest++;
   if (!T_KO[t]) t = 'apt';
   S.t = t; S.pick = null; S.doc = null;
   document.querySelectorAll('#tps button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -236,6 +238,7 @@ function setType(t, keep) {
   if (!apt) fillRegion();
 }
 function setMode(m) {
+  if (S.mode !== m) searchRequest++;
   S.mode = m;
   document.querySelectorAll('#modeSeg button').forEach(b => { const on = b.dataset.m === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('pastePane').hidden = m !== 'paste'; $('pickPane').hidden = m !== 'pick';
@@ -312,10 +315,12 @@ function candHtml(list) {
 }
 let CANDS = [];
 async function search() {
+  const request = ++searchRequest;
   const q = $('dq').value.trim(); if (!q) { msg('이름을 넣어 주세요.'); return; }
   if (S.t === 'apt') {
     msg('단지를 찾는 중이에요…');
     const list = await findApt(q, '');
+    if (request !== searchRequest || $('dq').value.trim() !== q) return;
     if (list === null) { msg('자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
     CANDS = list; msg(list.length ? '' : `'${q}' 이름의 단지를 찾지 못했어요. 이름 일부만 넣어 보세요. 최근 3년 안에 매매 거래가 있었던 단지만 찾을 수 있어요.`);
     $('dres').innerHTML = candHtml(list);
@@ -452,7 +457,7 @@ async function readText(text, auto) {
     const list = await findApt(p.name, p.dong);
     if (list === null) { msg('자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
     CANDS = list;
-    if (!list.length) { msg(`'${p.name}' 단지를 찾지 못했어요. 직접 고르기에서 단지 이름 일부로 찾아 주세요.`); $('dq').value = p.name; setMode('pick'); return; }
+    if (!list.length) { msg(`'${p.name}' 단지를 찾지 못했어요. 단지·지역으로 찾기에서 단지 이름 일부로 검색해 보세요.`); $('dq').value = p.name; setMode('pick'); return; }
     msg(''); $('dres').innerHTML = candHtml(list);
     choose(0);
   } else {
