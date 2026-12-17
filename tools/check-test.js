@@ -145,7 +145,7 @@ check('manifest: 공유 받기(share_target) GET → check/', man.share_target &
 const sw = read('sw.js');
 check('sw.js: check/ 미리 저장 + check-core 판', sw.includes("'./check/'") && sw.includes(`'./assets/check-core.js?v=${(page.match(/check-core\.js\?v=(\d+)/) || [])[1]}'`), true);
 check('sw.js: 주소에 값이 붙은 check/ 는 기기 캐시에 저장 안 함', /startsWith\(BASE \+ 'check\/'\) && u\.search\) return/.test(sw), true);
-const vOf = (t, f) => (t.match(new RegExp(f.replace(/[.]/g, '\\.') + '\\?v=(\\d+)')) || [])[1];
+const vOf = (t, f) => (t.match(new RegExp('/' + f.replace(/[.]/g, '\\.') + '\\?v=(\\d+)')) || [])[1];   // '/' 앞: adcheck-core.js 와 헷갈리지 않게
 check('check-core 판이 모든 화면에서 같음', [...new Set(['check/index.html', 'index.html', 'mine/index.html', 'sw.js'].map(f => vOf(read(f), 'check-core.js')))].length, 1);
 
 /* ④ 내가 본 매물 */
