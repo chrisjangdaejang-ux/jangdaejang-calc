@@ -33,11 +33,11 @@
   function create(o) {
     const F = o.fetch || (typeof fetch === 'function' ? fetch.bind(root) : null), now = o.now || (() => Date.now());
     const st = { fails: 0, until: 0, last: '', n: { wk: 0, gas: 0, fb: 0 } };
-    const wkOn = body => !!(o.ep && o.ep() === 'worker' && o.url && o.url() && F && body && (body.action === 'llm' || body.action === 'llmStatus') && now() >= st.until);
+    const wkOn = body => !!(o.ep && o.ep() === 'worker' && o.url && o.url() && F && body && (body.action === 'llm' || body.action === 'llmStatus' || body.action === 'webList') && now() >= st.until);
 
     async function viaWorker(body, h) {
       const ac = typeof AbortController === 'function' ? new AbortController() : null;
-      let tFirst = setTimeout(() => ac && ac.abort(), body && body.action === 'llmStatus' ? STATUS_MS : FIRST_MS);
+      let tFirst = setTimeout(() => ac && ac.abort(), body && body.action === 'webList' ? TOTAL_MS : body.action === 'llmStatus' ? STATUS_MS : FIRST_MS);   // 웹 매물 칸은 검색이 길어 첫 응답 제한 없이(전체 제한만)
       const tAll = setTimeout(() => ac && ac.abort(), TOTAL_MS);
       try {
         const res = await F(String(o.url()).replace(/\/+$/, '') + '/chat', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ac ? ac.signal : undefined });

@@ -815,6 +815,11 @@
   TOOLS.cy_scores = { t: '지역 청약 당첨 가점(최저~최고, 단지 예시)', d: '"몇 점이면 당첨·커트라인·당첨선·최근 청약 점수·가점 몇 점에 됐나" 질문에 먼저. region 시·도나 시·군·구(말 안 했으면 assume 에 서울), band 0 60㎡ 이하·1 60~85㎡·2 85㎡ 초과, months 기간, danji 단지 이름. 청약홈 공식 해당지역 가점제 결과 — head·rows(단지별 최저~최고·평균·경쟁률)를 그대로 쓰고, 특별공급은 가점이 아니라 자격·추첨이라고 따로 설명, 끝에 가점이 몇 점인지 묻기.',
     args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 } },
     async run(a, E) { const X = CYS(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };
+  /* 재개발·재건축 구역 순위(대표 12/17 14:20 '광주에서 3억으로 투자할 수 있는 재개발 매물 추천'에 '근거 없어요') — 로직 assets/asst-redev-pick.js */
+  const RDP = () => root.JDJ_REDEVPICK || (typeof require === 'function' ? (() => { try { return require('./asst-redev-pick.js'); } catch (e) { return null; } })() : null);
+  TOOLS.redev_pick = { t: '재개발·재건축 구역 추천(지역·예산 → 순위)', d: '"OO에서 N억으로 투자할 재개발·재건축 추천·매물·어디가 좋아" 질문에 먼저. region 시·도나 시·군·구, budget 쓸 수 있는 돈(만 원), kind rd 재개발·rb 재건축, n 3·5. 결과의 순위·이유(단계·세대수·구역 동네 빌라 실거래 진입가·같은 구 신축 84㎡ 시세·예산 안 여부)를 그대로 쓰고, 1순위 총투자금은 redev_value 로 이어서. 예측 아님.',
+    args: { region: { type: 'str', req: 1 }, budget: { type: 'money' }, kind: { type: 'enum', opts: ['rd', 'rb'] }, n: { type: 'int', min: 3, max: 6 } },
+    async run(a, E) { const X = RDP(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };
   TOOLS.price_trend = { t: '지역 아파트 값 흐름(오르나·내리나)', d: '집값이 오르나·내리나·떨어지나·하락·상승·조정·흐름·요즘 어때 질문에 먼저. region: 구·시·도 이름이나 강남권·강남3구·마용성·노도강·금관구, 여러 구는 쉼표로. 최근 30일 같은 단지·같은 평형 거래가 직전 3개월보다 얼마나 달라졌나(브리핑과 같은 값)·3.3㎡당 중간값 1년 전 대비·3년 최고 대비·거래량 변화·동별.',
     args: { region: { type: 'str', req: 1 } },
     async run(a, E) { const X = TRD(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };
