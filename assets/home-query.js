@@ -97,7 +97,25 @@
     if (!D) return out;
     const raw = String(text || '').replace(/[·,，、/|&+~()\[\]{}<>"'“”‘’!?？！.:;]/g, ' ');
     const toks = raw.split(/\s+/).filter(Boolean), mentions = [];
-    for (const tk of toks) for (const m of scanTok(D, tk)) mentions.push(m);
+    for (let i = 0; i < toks.length; i++) {
+      let tk = toks[i];
+      // '다가구'의 다가를 전주·천안 다가동으로 읽지 않는다. 명시한 다가동은 유지한다.
+      if (/^다가구/.test(tk)) continue;
+      tk = tk.replace(/^세종시(?=$|에서|에|의|는|도|만)/, '세종특별자치시');
+      // '포항시 남구'처럼 구 이름이 여러 도시에 있어도 전체 명칭을 먼저 찾는다.
+      if (/시$/.test(tk) && toks[i + 1]) {
+        const gu = /^[가-힣]+?구/.exec(toks[i + 1]);
+        const hit = gu && D.keys.get(tk + gu[0]);
+        if (hit && hit.some(x => x.t === 'g' && x.full)) {
+          const next = toks[i + 2] || '';
+          // '포항시 남구와 북구'처럼 같은 시의 두 구를 말한 경우
+          const sibling = /^[가-힣]+?구/.exec(next);
+          if (sibling && D.keys.has(tk + sibling[0])) toks[i+2] = tk + next;
+          tk += toks[++i];
+        }
+      }
+      for (const m of scanTok(D, tk)) mentions.push(m);
+    }
     const anyFull = mentions.some(m => m.full && m.v.some(v => v.t === 'd' || v.t === 'g'));
     const said = { sd: [], g: [], city: [] };
     /* 시·도 이름이 다른 뜻(동·시)과 겹치면('대전'=대전광역시·대전동, '광주'=광주·경기 광주시) 시·도로 — 다른 시·도를 함께 말했으면('경기 광주') 그 시·도 안의 시·구로 */
@@ -169,7 +187,11 @@
     { const cities = uniq(gCodes.map(c => D.g[c].city).filter(Boolean)); for (const ct of cities) { const ins = gm.filter(x => x.v.every(v => v.t === 'g' && D.g[v.code] && D.g[v.code].city === ct)); if (ins.length) { const keep = ins.flatMap(x => x.v.map(v => v.code)); for (let i = gCodes.length - 1; i >= 0; i--) if (D.g[gCodes[i]].city === ct && keep.indexOf(gCodes[i]) < 0) gCodes.splice(i, 1); } } }
     /* 구를 말하고 그 구의 동도 말했으면 구는 상위 문맥(동만 찾기) — '강남구 삼성동' = 삼성동 */
     for (const code of uniq(gCodes)) if (!out.dongs.some(x => x.code === code)) out.gus.push({ code, name: D.g[code].name, sido: D.g[code].sido });
-    /* 시·도만 말했으면(서울 아파트) 시·도 전체 */
+    // 세종은 시도와 시군구 이름이 같아 시도만 남는다. 하위 동이 있으면 동을 유지한다.
+    if (said.sd.length === 1 && said.sd[0] === '36' && !out.dongs.length && !out.gus.length && !out.amb.length && D.g['36110']) {
+      const { code, name, sido } = D.g['36110'];
+      out.gus.push({ code, name, sido });
+    }
     return out;
   }
   /** 지역 이름 글자: '삼성동과 청담동' · '압구정동·청담동·삼성동' · '서울 성동구' */
