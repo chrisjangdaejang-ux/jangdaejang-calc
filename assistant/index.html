@@ -451,7 +451,8 @@ html body.gchat-on .jtab{display:flex!important}
 
       <section class="pan" id="setup" hidden aria-labelledby="setT">
         <h2 id="setT">관심 지역·단지 <button type="button" class="x" data-close>닫기</button></h2>
-        <p>골라 두지 않아도 괜찮아요. 물어보신 단지·지역은 맞춤 소식을 받는 동안 자동으로 챙겨 둬요. 고른 내용은 <b>지금 쓰는 기기 안에만</b> 저장돼요.</p>
+        <p>계속 보고 싶은 부동산을 골라 주세요. 최근 알아본 내용은 대화창의 이어 보기에서 다시 열 수 있어요.</p>
+        <div class="step" id="weekTargets"><h3 id="weekTargetsTitle" tabindex="-1">정기 브리핑 대상 <small>최대 3개</small></h3><div id="weekTargetList"></div><p class="smsg" id="weekTargetStatus" role="status"></p></div>
         <div class="step">
           <h3>1. 관심 지역 <small>시·군·구, 최대 3곳</small></h3>
           <div class="pick">
@@ -673,7 +674,10 @@ html body.gchat-on .jtab{display:flex!important}
     var cont = contOf(i, L);
     if (m.weekHelp) return row(weekHelpHtml(m.weekHelp), cont);
     if (m.am && m.am.kind === 'mydj' && String(m.am.id || '').indexOf('mydj-' + TODAY + '-') === 0) {
-      if (!MYDJ) return nbHtml(m.am, m.push, cont);
+      if (!WEEK_READY) return nbHtml(m.am, m.push, cont);
+      if (!MYDJ || (L || []).slice(i + 1).some(function (entry) {
+        return entry && !entry.gone && entry.am && entry.am.kind === 'mydj' && String(entry.am.id || '').indexOf('mydj-' + TODAY + '-') === 0;
+      })) return '';
       var visible = weekLines(MYDJ);
       return visible.length ? nbHtml(Object.assign({}, MYDJ, { list: visible }), m.push, cont) : '';
     }
@@ -692,9 +696,9 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.hello) return row('<div class="gb bot hi' + (m.n === 0 ? ' hi0' : '') + '">' + esc(m.t) + '</div>', false);   // 첫인사는 늘 얼굴·이름과 함께
     if (m.offer) {
       var c = consent(), done = m.done || (c === 'on' ? 'on' : c === 'no' ? 'no' : '');
-      return row('<div class="gb bot am offer"><h3>' + esc(m.dj ? '이 단지 소식, 앞으로 먼저 알려 드릴까요?' : '이런 소식, 앞으로 먼저 알려 드릴까요?') + '</h3>'
-        + '<p class="bd">물어보신 단지·지역에 새 거래·신고가·공식 발표가 생기면 ' + (PUSH_OK ? '이 대화창과 휴대폰 알림으로' : '이 대화창으로') + ' 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>'
-        + (done === 'on' ? '<span class="ok">맞춤 소식을 받고 있어요 ✓</span>' : done === 'no' ? '<span class="ok" style="color:var(--sub2)">알겠어요. 마음이 바뀌면 [맞춤 소식 받기]를 눌러 주세요.</span>'
+      return row('<div class="gb bot am offer"><h3>' + esc('골라 둔 부동산 소식을 꾸준히 받아보실래요?') + '</h3>'
+        + '<p class="bd">고른 부동산에 새 거래나 중요한 변화가 생기면 ' + (PUSH_OK ? '이 대화창과 휴대폰 알림으로' : '이 대화창으로') + ' 먼저 알려 드려요. 이 휴대폰 안에만 저장돼요.</p>'
+        + (done === 'on' ? '<span class="ok">맞춤 소식을 받고 있어요</span><div class="ac"><button type="button" data-week-targets="1">정기 브리핑 대상 고르기</button></div>' : done === 'no' ? '<span class="ok" style="color:var(--sub2)">알겠어요. 마음이 바뀌면 [맞춤 소식 받기]를 눌러 주세요.</span>'
           : '<div class="ac"><button type="button" class="p" data-act="sub" data-id="' + esc(m.id) + '">맞춤 소식 받기</button><button type="button" data-act="nosub" data-id="' + esc(m.id) + '">괜찮아요</button></div>') + '</div>', cont);
     }
     if (m.care) {
@@ -980,12 +984,69 @@ html body.gchat-on .jtab{display:flex!important}
   var OMX = window.JDJ_OWNERMSG || null, OMID = '';
   /* 대표 원고 + 내 단지 블록(오늘 원고일 때만, 인사 문단 바로 다음) — 블록은 이 기기에서 계산한 값(MYDJ) */
   var MYDJ = null;
-  var WEEK_ROWS = [], WEEK_HELP = {}, WEEK_SERIAL = 0, WEEK_HIDE = 'jdj_asst_week_hide';
+  var WEEK_ROWS = [], WEEK_READY = false, WEEK_HELP = {}, WEEK_SERIAL = 0, WEEK_HIDE = 'jdj_asst_week_hide';
   var WEEK_REASON = {
     home: '내 집에 등록한 단지', watch: '관심 단지로 저장한 항목',
-    recent: '최근 비서 대화에서 본 단지', memory: '비서가 이 기기에서 기억한 단지'
+    recent: '최근 비서 대화에서 본 단지'
   };
   function weekKey(d) { return [d.code, d.dong || '', d.apt].join('|'); }
+  var WEEK_TARGET = 'jdj_asst_week_targets', WEEK_LIMIT = 3;
+  function weekCandidates(homeList, savedList) {
+    var items = [], seen = new Set();
+    function add(d, origin) {
+      if (!d || !d.code || !d.apt || seen.has(weekKey(d))) return;
+      seen.add(weekKey(d));
+      items.push(Object.assign({}, d, { origin: origin }, origin === 'home' ? { own: 1 } : {}));
+    }
+    homeList.forEach(function (d) { add(d, 'home'); });
+    savedList.forEach(function (d) { add(d, 'watch'); });
+    return items;
+  }
+  function weekSelection(items, defaultItems) {
+    var keys = null;
+    try { var saved = JSON.parse(st.get(WEEK_TARGET) || 'null'); if (Array.isArray(saved)) keys = saved; } catch (e) {}
+    if (keys === null) keys = defaultItems.map(weekKey);
+    return [...new Set(keys)].map(function (key) {
+      return items.find(function (d) { return weekKey(d) === key; });
+    }).filter(Boolean).slice(0, WEEK_LIMIT);
+  }
+  function weekTargetState() {
+    var homeList = consent() === 'on' ? homes() : [];
+    var items = weekCandidates(homeList, watchAll());
+    return { items: items, chosen: weekSelection(items, weekCandidates(homeList, watchOn(prefs))) };
+  }
+  function drawWeekTargets(note) {
+    var state = weekTargetState(), selected = state.chosen.map(weekKey);
+    $('weekTargetList').innerHTML = state.items.length ? '<div class="alist">' + state.items.map(function (d) {
+      var key = weekKey(d), active = selected.indexOf(key) >= 0;
+      return '<button type="button" class="btn" data-week-target="' + esc(key) + '" aria-pressed="' + active + '">'
+        + esc(d.apt + (d.dong ? ' · ' + d.dong : '')) + ' · ' + (active ? '선택됨' : '추가') + '</button>';
+    }).join('') + '</div>' : '<p class="hint">내 집이나 관심 목록에 단지를 저장하면 여기서 고를 수 있어요.</p>';
+    $('weekTargetStatus').textContent = note || (selected.length + '개 선택 중 · 최대 ' + WEEK_LIMIT + '개');
+  }
+  function changeWeekTarget(key) {
+    var state = weekTargetState(), item = state.items.find(function (d) { return weekKey(d) === key; });
+    if (!item) return;
+    var keys = state.chosen.map(weekKey), selected = keys.indexOf(key);
+    if (selected < 0 && keys.length >= WEEK_LIMIT) {
+      $('weekTargetStatus').textContent = '최대 3개예요. 선택한 부동산 하나를 빼고 추가해 주세요.';
+      return;
+    }
+    if (selected >= 0) keys.splice(selected, 1); else keys.push(key);
+    var ok = st.set(WEEK_TARGET, JSON.stringify(keys));
+    warnSave(ok);
+    drawWeekTargets(ok ? '정기 브리핑에 저장했어요. ' + keys.length + '/3개' : '지금 열린 화면에만 적용됐어요. 기기에 저장할 수 없어요.');
+    var buttons = $('weekTargetList').querySelectorAll('[data-week-target]');
+    var current = Array.prototype.find.call(buttons, function (b) { return b.getAttribute('data-week-target') === key; });
+    if (current) current.focus();
+    refresh();
+  }
+  function openWeekTargets() {
+    if ($('setup').hidden) openPan('setup');
+    else if (window.matchMedia && matchMedia('(max-width:999px)').matches && !$('side').classList.contains('open')) $('setbar').click();
+    $('weekTargets').scrollIntoView({ block: 'nearest' });
+    $('weekTargetsTitle').focus({ preventScroll: true });
+  }
   function weekHidden() {
     try { var a = JSON.parse(st.get(WEEK_HIDE) || '[]'); return Array.isArray(a) ? a : []; }
     catch (e) { return []; }
@@ -1009,6 +1070,10 @@ html body.gchat-on .jtab{display:flex!important}
     } else if (/(왜|어째서|이유|계속|자꾸|그만|숨겨|빼줘|끄는)/.test(q) && /(알림|소식|브리핑|정보|안내|내단지)/.test(q)) {
       var names = WEEK_ROWS.filter(function (item) { return flat(item.apt).length >= 2 && q.indexOf(flat(item.apt)) >= 0; });
       if (names.length && names.every(function (item) { return weekKey(item) === weekKey(names[0]); })) d = names[0];
+      else if (!names.length && window.JDJ_ACTX) {
+        var recent = window.JDJ_ACTX.interest(log).danji.filter(function (item) { return flat(item.apt).length >= 2 && q.indexOf(flat(item.apt)) >= 0; });
+        if (recent.length === 1) d = Object.assign({}, recent[0], { origin: 'recent' });
+      }
     }
     if (!d || !WEEK_REASON[d.origin]) return null;
     var id = 'week-' + Date.now() + '-' + (++WEEK_SERIAL);
@@ -1020,6 +1085,9 @@ html body.gchat-on .jtab{display:flex!important}
     var p = WEEK_HELP[id];
     if (!p) return '<div class="gb bot">브리핑에 나온 단지 이름으로 다시 물어보세요.</div>';
     var name = p.d.apt, hidden = weekHidden().indexOf(weekKey(p.d)) >= 0;
+    if (p.d.origin === 'recent') {
+      return '<div class="gb bot"><p>' + esc(name + '는 최근 비서 대화에서 본 단지예요. 지금 정기 브리핑 대상에는 없어요. 계속 받고 싶다면 관심 단지에 저장한 후 브리핑 대상으로 골라 주세요.') + '</p><div class="ac"><button type="button" class="p" data-week-targets="1">정기 브리핑 대상 고르기</button></div></div>';
+    }
     var text = hidden ? name + '는 이 기기의 주간 단지 브리핑에서 숨겨져 있어요.'
       : p.follow ? '아래 버튼을 누르면 이 기기의 주간 단지 브리핑에서 ' + name + '만 숨길 수 있어요.'
         : name + '는 ' + WEEK_REASON[p.d.origin] + '이라 ‘내 단지 이번 주’에 들어갔어요. 이 목록은 새 거래가 없는 단지도 함께 보여줘요.';
@@ -1027,7 +1095,7 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function toggleWeekHidden(id) {
     var p = WEEK_HELP[id];
-    if (!p) return false;
+    if (!p || p.d.origin === 'recent') return false;
     var key = weekKey(p.d), hidden = weekHidden(), exists = hidden.indexOf(key) >= 0;
     var values = exists ? hidden.filter(function (item) { return item !== key; }) : hidden.concat(key);
     warnSave(st.set(WEEK_HIDE, JSON.stringify(values)));
@@ -1039,7 +1107,7 @@ html body.gchat-on .jtab{display:flex!important}
     var lines = weekLines(MYDJ);
     if (!lines.length) return H(t);
     var i = t.indexOf('\n\n'), first = i > 0 ? t.slice(0, i) : t, rest = i > 0 ? t.slice(i + 2) : '';
-    var blk = '<div class="omdj"><b>내 단지 이번 주</b><ul>' + lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><small>' + esc(MYDJ.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
+    var blk = '<div class="omdj"><b>내 단지 이번 주</b><ul>' + lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><small>' + esc(MYDJ.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small><div class="ac"><button type="button" data-week-targets="1">정기 브리핑 대상 고르기</button></div></div>';
     return H(first) + blk + (rest ? H(rest) : '');
   }
   function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
@@ -1396,7 +1464,7 @@ html body.gchat-on .jtab{display:flex!important}
     S.danji.slice(0, 6).forEach(function (d) { items.push(d.apt + (d.band ? ' ' + d.band : '')); });
     S.areas.forEach(function (g) { var n = areaName(g); if (n && items.length < 9 && !S.danji.some(function (d) { return d.code === g; })) items.push(n); });
     drawNotes(); if (typeof drawAcct === 'function' && AY !== undefined) drawAcct();
-    $('memList').innerHTML = on ? (items.length ? items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') : '<li>아직 챙겨 둔 단지·지역이 없어요 — 물어보시면 챙겨 둘게요</li>') : '';
+    $('memList').innerHTML = on ? (items.length ? items.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') : '<li>맞춤 대화에 기억해 둔 단지·지역이 없어요.</li>') : '';
   }
 
   /* ---------- 비서가 기억하는 것(amem note) · 내 계정에 비서 기록 저장(assets/acct-sync.js) ---------- */
@@ -1487,8 +1555,9 @@ html body.gchat-on .jtab{display:flex!important}
     if (window.confirm('이 휴대폰에 저장된 대화를 모두 지울까요? 맞춤 소식·내 일정·관심 단지는 그대로예요.')) { TS.meta.hy = null; CHAT.clear(); updateTodayTalk(); T('asst_clear', {}); }
   });
   $('chat').addEventListener('click', function (e) {
+    if (e.target.closest('[data-week-targets]')) { openWeekTargets(); return; }
     var wk = e.target.closest('[data-week-hide]');
-    if (wk && toggleWeekHidden(wk.getAttribute('data-week-hide'))) { CHAT.repaint(true); return; }
+    if (wk && toggleWeekHidden(wk.getAttribute('data-week-hide'))) { CHAT.repaint(true); refresh(); return; }
     /* 시작 단추 '우리 동네 시세': '시세'만으로는 어느 곳인지 몰라 길잡이가 엉뚱한 단지(이름에 '동네'가 든 단지)를 고를 수 있어요 → 단지 이름부터 여쭤봐요 */
     if (e.target.closest('[data-sise]')) { T('asst_start', { v: 'sise' }); CHAT.push([{ who: 'me', t: '우리 동네 시세' }, { who: 'bot', t: '시세가 궁금한 아파트 단지 이름을 적어 주세요. 평형도 함께 적으면 더 정확해요(예: 잠실엘스 84㎡, 헬리오시티). 국토교통부 실거래 자료로 바로 찾아 드릴게요.' }]); setTimeout(function () { try { $('gcIn').focus(); } catch (x) {} }, 50); return; }
     var omb = e.target.closest('[data-omq]');
@@ -1552,8 +1621,9 @@ html body.gchat-on .jtab{display:flex!important}
   function openSetup() {
     draft = A.cleanPrefs(prefs);
     if (!A.hasPrefs(prefs) && !draft.areas.length) { try { var aw = JSON.parse((LSO && LSO.getItem('jdj_areas')) || 'null'); (aw && aw.list || []).forEach(function (x) { var m = (IX && IX.areas || []).filter(function (a) { return a.g === x.g; })[0]; if (m) draft = A.addArea(draft, { g: m.g, n: m.name, sd: m.sd }).p; }); } catch (e) {} }
-    fillSd(); fillGg(); drawAreas(); drawApts(); drawTopics(); $('amsg').textContent = '';
+    fillSd(); fillGg(); drawAreas(); drawApts(); drawTopics(); drawWeekTargets(); $('amsg').textContent = '';
   }
+  $('weekTargetList').addEventListener('click', function (e) { var b = e.target.closest('[data-week-target]'); if (b) changeWeekTarget(b.getAttribute('data-week-target')); });
   $('sd').addEventListener('change', fillGg);
   $('addA').addEventListener('click', function () {
     var g = $('gg').value, m = (IX && IX.areas || []).filter(function (a) { return a.g === g; })[0];
@@ -1929,30 +1999,23 @@ html body.gchat-on .jtab{display:flex!important}
     drawMem();
     if (!IX) return Promise.resolve();
     var my = ++busy;
-    var on = consent() === 'on', sum = on ? MEM.summary(LSO) : { danji: [], areas: [], cmps: [], qs: [] };
-    var wl = watchOn(prefs), hm = on ? homes() : [], have = {}, codes = [];
+    var tracking = weekTargetState(), MYL = tracking.chosen, hidden = weekHidden();
+    var active = MYL.filter(function (d) { return hidden.indexOf(weekKey(d)) < 0; });
+    var hm = active.filter(function (d) { return d.origin === 'home'; });
+    var wl = active.filter(function (d) { return d.origin === 'watch'; });
+    var have = {}, codes = [];
     (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
     var add = function (g) { g = String(g || ''); if (have[g] && codes.indexOf(g) < 0 && codes.length < 8) codes.push(g); };
-    /* 내 단지 블록 대상(대표 12/13 14:17 '잠실엘스 다시 보기 칩이 있는데 블록에 없음'): 내 집 → 관심 등록 → 최근 대화에서 본 단지(칩과 같은 기기 안 대화 줄) → 기억한 단지. 자료를 먼저 받게 맨 앞에 */
-    var MYL = [], myk = {}, myAdd = function (d, origin) { if (!d || !d.code || !d.apt) return; var k = d.code + '|' + d.apt + '|' + (d.band || ''); if (myk[k]) return; myk[k] = 1; MYL.push(Object.assign({}, d, { origin: origin }, origin === 'home' ? { own: 1 } : {})); };
-    hm.forEach(function (d) { myAdd(d, 'home'); }); (on ? watchAll() : wl).forEach(function (d) { myAdd(d, 'watch'); });
-    try { if (window.JDJ_ACTX && CHAT) window.JDJ_ACTX.interest(CHAT.log()).danji.forEach(function (d) { myAdd(d, 'recent'); }); } catch (eI) {}
-    (sum.danji || []).forEach(function (d) { myAdd(d, 'memory'); });
-    /* 같은 단지의 다른 평형은 각각 한 줄(예전엔 단지 이름만 보고 둘째 평형을 빼 버렸음 — 12/13 가상 사용자 시험에서 발견), 평형이 비어 있는 항목(대화·기억)은 같은 단지에 평형 있는 항목이 있으면 뺌 */
-    var myBand = {}; MYL.forEach(function (d) { if (d.band) myBand[d.code + '|' + d.apt] = 1; });
-    MYL = MYL.filter(function (d) { return d.band || !myBand[d.code + '|' + d.apt]; }).slice(0, 5); MYL.forEach(function (d) { add(d.code); });
+    MYL.forEach(function (d) { add(d.code); });
     prefs.areas.forEach(function (a) { add(a.g); });
     plans.forEach(function (p) { add(p.g); });
-    hm.forEach(function (d) { add(d.code); }); wl.forEach(function (d) { add(d.code); });
-    (on ? watchAll() : []).forEach(function (d) { add(d.code); });
-    sum.danji.forEach(function (d) { add(d.code); }); sum.cmps.forEach(function (c) { c.ds.forEach(function (d) { add(d.code); }); }); sum.areas.forEach(add);
     NEWB = !codes.length && !plans.length && !omRow();
     var briefs = {}, wks = {};
     return Promise.all(codes.map(function (g) { return J(DATA + g + '.json').then(function (S) { briefs[g] = S && S.g === g ? S : null; }); })
       .concat(prefs.areas.map(function (a) { return J(DATA + 'wk/' + a.g + '.json').then(function (W) { wks[a.g] = W; }); }))
-      .concat([baseOf(hm.concat(on ? watchAll() : wl, sum.danji || [])), bunPrep()])).then(function () {
+      .concat([baseOf(active), bunPrep()])).then(function () {
       if (my !== busy) return;
-      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: on ? watchAll() : wl, homes: hm, mem: sum });
+      MSGS = A.proactive({ today: TODAY, now: Date.now(), cyScore: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, qa: QA, M: M, news: NEWS, base: BASE, bun: BUN, briefs: briefs, wks: wks, prefs: prefs, plans: plans, watch: wl, homes: hm });
       MSGS = pinMine(MSGS.map(function (m) { return hotNum(m, briefs); }));
       /* 내 단지 블록(대표 12/13 08:45 1차): 내 집·관심 단지의 이번 주 매매·전월세를 이 기기에서만 계산(서버로 보내지 않음), 기록도 기기 안(키 하나·7일) */
       if (A.myWeek) { try { var MWK = 'jdj_mydj_wk', mh = {}; try { mh = JSON.parse(LSO.getItem(MWK) || '{}') || {}; } catch (e0) { mh = {}; }
@@ -1961,6 +2024,7 @@ html body.gchat-on .jtab{display:flex!important}
         /* 대표 원고가 있는 날: 블록을 원고 맨 위(인사 바로 다음)에 그려 넣음(원고 글자·omApply 는 그대로 — 그릴 때만), 접힌 소식 줄로 보내지 않음 */
         MYDJ = mw.card || null;
         WEEK_ROWS = MYDJ ? MYL : [];
+        WEEK_READY = true;
         if (mw.card && !omRow()) MSGS.unshift(mw.card); else if (omRow() && CHAT) CHAT.repaint(true); } catch (e2) {} }
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
@@ -2024,7 +2088,7 @@ html body.gchat-on .jtab{display:flex!important}
       }   // 새로 바뀐 소식이 없거나 알림으로 이미 받았으면 '새 소식이 없어요' 빈 인사를 보내지 않음(engine #132 12/7 대표 지적)
       if (TH.seenMirror) TH.seenMirror(TS.meta);
       tidyToday(); updateTodayTalk(); drawMem(); drawTasks(); drawQuick();
-      MEM.mirror(MEM.snap(prefs, sum, plans, on ? watchAll() : wl, preview(), { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
+      MEM.mirror(MEM.snap(prefs, null, plans, active, preview(), { own: hm.length > 0, buy: plans.some(function (p) { return /^(visit|contract|balance|loan)$/.test(p.k); }), cy: TS.meta.cy && TS.meta.cy.my != null ? TS.meta.cy.my : null, tp: prefs.topics || [] }));   // 알림 문장용 한 벌(이 휴대폰 안 IndexedDB)
     });
   }
 
@@ -2053,16 +2117,42 @@ html body.gchat-on .jtab{display:flex!important}
   }
   /* 한 번 누름 버튼 줄 — 입력창 바로 위, 가로로 넘겨요(상황에 맞는 것 먼저, 최대 6개) */
   var QB = [];
+  function recentSearches(log, now) {
+    var AX = window.JDJ_ACTX;
+    if (!AX) return [];
+    var since = now - 7 * 864e5, hits = new Map(), question = '';
+    (log || []).forEach(function (m) {
+      if (!m || !m.at || m.at < since || m.at > now || m.gone || m.typing) return;
+      if (m.who === 'me') { question = String(m.t || '').trim(); return; }
+      var cx = AX.cxOf(m);
+      if (!cx || !question) return;
+      var label = (cx.dj && cx.dj.apt) || (cx.rg && cx.rg.n);
+      if (!label || label.length < 2 || !question.replace(/\s/g, '').includes(label.replace(/\s/g, ''))) return;
+      var key = cx.dj ? weekKey(cx.dj) : 'region|' + label, hit = hits.get(key), day = dk(m.at);
+      if (hit) hit.days.add(day);
+      else hit = { days: new Set([day]) };
+      hit.label = label;
+      hit.at = m.at;
+      hit.question = question;
+      hits.set(key, hit);
+      question = '';
+    });
+    return Array.from(hits.values()).sort(function (a, b) { return b.days.size - a.days.size || b.at - a.at; }).slice(0, 2);
+  }
   function drawQuick() {
     if (!TBC || !TBU || !CHAT) return;
     var form = document.querySelector('#chat .gch-in'); if (!form) return;
     var bar = form.querySelector('.tb-qb');
     if (!bar) { bar = document.createElement('div'); bar.className = 'tb-qb'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '한 번 누름 질문'); form.insertBefore(bar, form.firstChild); bar.addEventListener('click', qbClick); }
     var h = new Date(Date.now() + 9 * 3600e3).getUTCHours(), S = TBC.summary(boardItems());
-    QB = TBC.quick({ hour: h, danji: myDanji(), homes: homes(), topics: prefs.topics, cy: !!TS.meta.cy, plans: plans, nTasks: S.n });
-    /* 관심 이어 보기(engine #239 — 대표 12/9 15:38 '사용자별 관심사'): 이 기기 대화 줄(원래 기기 안 30일)에서 최근 본 단지·지역 — 새로 저장·서버 전송 없음(assets/asst-ctx.js interest·starters) */
-    if (window.JDJ_ACTX) { try { var AX = window.JDJ_ACTX, st = AX.starters(AX.interest(CHAT.log())), at = QB.length && QB[0].id === 'brief' ? 1 : 0;
-      st.forEach(function (x, k) { var v = x[0].replace(/^~/, ''); if (!QB.some(function (q) { return q.v === v; })) QB.splice(at + k, 0, { id: 'int' + k, t: x[1], a: 'send', v: v }); }); QB = QB.slice(0, 6); } catch (e) {} }
+    var registered = weekTargetState().chosen;
+    QB = TBC.quick({ hour: h, danji: registered, homes: registered.filter(function (d) { return d.origin === 'home'; }), topics: prefs.topics, cy: !!TS.meta.cy, plans: plans, nTasks: S.n });
+    // An explicit tap repeats the verified search on this device with its original conditions.
+    var at = QB.length && QB[0].id === 'brief' ? 1 : 0;
+    recentSearches(CHAT.log(), Date.now()).forEach(function (hit, i) {
+      if (!QB.some(function (q) { return q.v === hit.question; })) QB.splice(at + i, 0, { id: 'int' + i, t: hit.label + ' 이어보기', a: 'send', v: hit.question });
+    });
+    QB = QB.slice(0, 6);
     bar.innerHTML = TBU.quickHtml(QB);
   }
   function qbClick(e) {
