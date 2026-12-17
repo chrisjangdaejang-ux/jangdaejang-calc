@@ -76,12 +76,23 @@
      금액 단위 만 원(G.moneys). 해당 없으면 null → 원래 도구 흐름 그대로. */
   const fmtN = (x, d) => { const r = Math.round(x * Math.pow(10, d == null ? 4 : d)) / Math.pow(10, d == null ? 4 : d); return r.toLocaleString('ko-KR', { maximumFractionDigits: d == null ? 4 : d }); };
   const wonX = m => { const neg = m < 0; m = Math.abs(m); const w = Math.round(m * 10000); const s = w >= 10000 ? won(Math.round(m)) : `${w.toLocaleString('ko-KR')}원`; return (neg ? '-' : '') + s; };
+  /* 식 계산 카드 전용: 1억 아래에서 만 원 아래 끝수가 있으면 원까지('316만 5,120원' — 317만 원으로 반올림해 보이던 것, 12/17). 다른 카드(월 상환액 등)는 그대로 */
+  const wonP = m => { const neg = m < 0; m = Math.abs(m); const w = Math.round(m * 10000); return w >= 10000 && w < 1e8 && w % 10000 ? (neg ? '-' : '') + `${Math.floor(w / 10000).toLocaleString('ko-KR')}만 ${(w % 10000).toLocaleString('ko-KR')}원` : wonX(neg ? -m : m); };
   const wonWon = m => `${Math.round(m * 10000).toLocaleString('ko-KR')}원`;
   const MATH_SRC = { t: '말씀하신 숫자로 계산(사칙연산)', url: '' };
   /** 문장 → 피연산자 목록(금액은 만 원, 일반 수, %)과 자리표시 문장('#0#') */
   function operands(q, G) {
     const T = [], spans = [];
-    (G && G.moneys ? G.moneys(q) : []).forEach(m => { const i = q.indexOf(m.s, m.i != null ? Math.max(0, m.i - 2) : 0); if (i >= 0) spans.push({ a: i, b: i + m.s.length, v: m.v, money: 1 }); });
+    /* 만 원 아래까지 적은 금액(12/17 08:01 실제 AI 시험 49926928950): '316만 5,120원'을 316만으로만 읽어 5,120을 따로 계산하고,
+       '283만 3천 원'의 '3천 원'을 3천만 원으로 읽어 틀린 값이 나오자 AI 가 '확인된 계산 결과가 없다'며 금액을 안 말함 · '㎡당 1만 2,600원'은 1만으로만 읽음.
+       → 'N만 M원'·'N만 M천 원'·'1만 원 미만 M원'은 원 단위까지 한 금액(만 원 단위 소수)으로 먼저 읽음. 끝에 '원'이 있을 때만(날짜·범위 오인 막기) */
+    const wre = /(?<![\d,.억만천백]\s*)(?:(\d+(?:,\d{3})*)\s*만\s*(\d{1,3}(?:,\d{3})?|\d{1,4})\s*(천)?\s*원|(\d{1,3}(?:,\d{3})?|\d{1,4})\s*(천)?\s*원)/g; let w;
+    while ((w = wre.exec(q))) {
+      const big = w[1] != null, n = +String(big ? w[2] : w[4]).replace(/,/g, ''), sub = n * ((big ? w[3] : w[5]) ? 1000 : 1);
+      if (!(sub > 0 && sub < 10000)) continue;
+      spans.push({ a: w.index, b: w.index + w[0].length, v: (big ? +w[1].replace(/,/g, '') : 0) + sub / 10000, money: 1 });
+    }
+    (G && G.moneys ? G.moneys(q) : []).forEach(m => { const i = q.indexOf(m.s, m.i != null ? Math.max(0, m.i - 2) : 0); if (i >= 0 && !spans.some(s => i < s.b && i + m.s.length > s.a)) spans.push({ a: i, b: i + m.s.length, v: m.v, money: 1 }); });
     const re = /\d+(?:,\d{3})*(?:\.\d+)?\s*%?/g; let m;
     while ((m = re.exec(q))) { const a = m.index, b = a + m[0].length; if (spans.some(s => a < s.b && b > s.a)) continue; const pct = /%$/.test(m[0]); spans.push({ a, b, v: parseFloat(m[0].replace(/,/g, '')) / (pct ? 100 : 1), money: 0, pct }); }
     spans.sort((x, y) => x.a - y.a);
@@ -109,11 +120,13 @@
   /* ① 식: '4억 2,400만 원 ÷ 0.9956' · '4억 2,400만 원을 0.9956으로 나누면' · 'A에 B를 곱하면' · 'A에서 B를 빼면' */
   function exprCard(q, G) {
     /* 식만 있는 질문(12/12 2회차 S001 — 실제 AI 가 '50000만 원 + 350만 원 + … − 30061만 원'·'5억 + 350만 − 3억 61만'처럼 식만 넣으면 계산 말이 없어 null → '부족액을 확인하지 못했어요' 7턴 반복)도 계산 */
-    const pureExpr = /[-+×*÷/−–]/.test(q) && q.replace(/[\d,.\s%()+\-×*÷/−–=?xX]|억|천|백|만|원/g, '').length <= 2;
+    const pureExpr = /[-+×*÷/−–]/.test(q) && q.replace(/[\d,.\s%()+\-×*÷/−–=?xX]|억|천|백|만|원|㎡|평당|㎡당|월/g, '').length <= 2;
     if (!pureExpr && !/(계산|얼마|값|결과|나누|나눈|나눠|곱하|곱한|더하|더한|빼|뺀|=|맞나|맞죠|맞는지|답|몇|합계|합치|총액|모두\s*합|부족액|차액)/.test(q)) return null;
     const { T, P } = operands(q, G); if (T.length < 2) return null;
     let S = P.replace(/[÷/]/g, ' / ').replace(/[×*✕]/g, ' * ').replace(/[−–]/g, ' - ').replace(/\+/g, ' + ')
-      .replace(/(#\d+#)\s*x\s*(#\d+#)/gi, '$1 * $2');
+      .replace(/(#\d+#)\s*x\s*(#\d+#)/gi, '$1 * $2')
+      /* 면적 × 단가('251.2㎡ × ㎡당 월 1만 2,600원' — 12/17 시험에서 nomatch 로 월세 어림을 거부): 수 뒤 단위·연산자 뒤 '㎡당·평당·월·연'은 식에서 뺌 */
+      .replace(/(#\d+#)\s*(?:㎡|m²|m2|평)(?![가-힣])/g, '$1').replace(/([*/+-])\s*(?:(?:㎡|m²|m2|평)\s*당\s*)?(?:(?:매)?월|연)?\s*(?:임대료|월세)?\s*(#\d+#)/g, '$1 $2');
     /* 말로 쓴 식(두 수) */
     S = S.replace(/(#\d+#)\s*(?:만\s*)?원?\s*(?:을|를)\s*(#\d+#)\s*(?:으로|로)\s*나(?:누|눈|눠|뉘)/g, '$1 / $2 ')
       .replace(/(#\d+#)\s*(?:만\s*)?원?\s*(?:에|에다)\s*(#\d+#)\s*(?:을|를)?\s*곱/g, '$1 * $2 ')
@@ -127,8 +140,8 @@
     if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q) && !(pureExpr && /^\s*[\d,.]+\s*(?:억|천|백|만|원|\s)*?\s+-\s+[\d,.]+/.test(q))) return null;   // 식만 넣고 띄어 쓴 'A - B'(12/16 시험 '7억 - 7억'·'18000 - 15000' nomatch)는 빼기 · 붙여 쓴 '2억-3억'은 범위일 수 있어 그대로   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
     let r; try { r = evalExpr(toks, T); } catch (e) { return null; }
     if (!isFinite(r.v)) return null;
-    const shown = toks.map(t => /^#\d+#$/.test(t) ? (o => o.money ? wonX(o.v) : o.pct ? `${fmtN(o.v * 100)}%` : fmtN(o.v))(T[+t.slice(1, -1)]) : t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
-    const val = r.d ? (Math.abs(r.v) >= 1 ? `약 ${wonX(r.v)}` : wonWon(r.v)) : /(개월|몇\s*달|기간|버티|버틸)/.test(q) && toks.includes('/') && r.v > 0 && r.v < 1200 ? monthsTxt(r.v) : fmtN(r.v);
+    const shown = toks.map(t => /^#\d+#$/.test(t) ? (o => o.money ? wonP(o.v) : o.pct ? `${fmtN(o.v * 100)}%` : fmtN(o.v))(T[+t.slice(1, -1)]) : t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+    const val = r.d ? (Math.abs(r.v) >= 1 ? `약 ${wonP(r.v)}` : wonWon(r.v)) : /(개월|몇\s*달|기간|버티|버틸)/.test(q) && toks.includes('/') && r.v > 0 && r.v < 1200 ? monthsTxt(r.v) : fmtN(r.v);
     return res(`${shown} = ${val}`, [{ k: '계산 결과', v: val, s: r.d ? `원 단위 ${wonWon(r.v)}` : '말씀하신 숫자 그대로 계산' }, { k: '식', v: shown.slice(0, 60), s: '사칙연산(곱셈·나눗셈 먼저)' }],
       [`식: ${shown}`, `결과: ${val}`], '말씀하신 숫자로만 계산했어요. 만 원 아래는 반올림했어요.');
   }
