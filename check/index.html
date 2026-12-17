@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=2"></script>
+<script src="../assets/check-core.js?v=3"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -92,6 +92,7 @@ h1{font-size:clamp(26px,6.2vw,38px);margin:6px 0 8px;letter-spacing:-.6px;line-h
 .dots{width:100%;overflow:hidden}
 .dots svg{display:block;width:100%}
 .ptab{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px}
+.pbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pbtns .btn{min-height:44px}
 .ptab th,.ptab td{padding:9px 6px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:top}
 .ptab th{font-size:12.5px;color:var(--sub2);font-weight:700}
 .ptab td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -368,6 +369,7 @@ function bandsOf(d) {
 function pickBand(bs, area) {
   if (!bs.length) return null;
   if (area && area.excl) return bs.slice().sort((a, b) => Math.abs(a[4] - area.excl) - Math.abs(b[4] - area.excl) || b[5] - a[5])[0];
+  if (area && area.supply && area.estExcl) { const lo = bs.filter(u => u[4] < area.supply); if (lo.length) return lo.slice().sort((a, b) => Math.abs(a[4] - area.estExcl) - Math.abs(b[4] - area.estExcl) || b[5] - a[5])[0]; }   // 34평 → 84㎡대(대표 12/17 20:43)
   if (area && area.supply) { const lo = bs.filter(u => u[4] < area.supply); if (lo.length) return lo[lo.length - 1]; }
   const b = M.defaultBand(bs); return bs.find(u => u[3] === b) || bs[0];
 }
@@ -394,9 +396,9 @@ function openForm() {
     S.band = b ? b[3] : '';
     head = `<b>${esc(d.apt)}</b><small>${esc(sggName(d.code))} ${esc(d.dong)}</small><button type="button" class="linkb" id="reFind">다른 단지 찾기</button>`;
     body = `<div class="grid3"><div class="w2"><label for="fBand">평형</label><select id="fBand">${bs.map(u => `<option value="${esc(u[3])}"${u[3] === S.band ? ' selected' : ''}>${esc(u[3])} (전용 ${u[4]}㎡)</option>`).join('')}</select></div>
-      <div><label for="fArea">전용 ㎡ <span class="opt">선택</span></label><input id="fArea" inputmode="decimal" value="${it.area || (ar && ar.excl) || ''}" placeholder="${b ? b[4] : ''}"></div>
+      <div><label for="fArea">전용 ㎡ <span class="opt">선택</span></label><input id="fArea" inputmode="text" value="${it.area || (ar && ar.excl) || ''}" placeholder="${b ? b[4] : ''} 또는 34평"></div>
       <div><label for="fFloor">층 <span class="opt">선택</span></label><input id="fFloor" inputmode="numeric" value="${it.floor || (fl && fl.floor) || ''}" placeholder="${fl && fl.word ? fl.word + '층' : '예: 12'}"></div></div>
-      <p class="hint">${ar && ar.basis === 'py-supply' ? `글의 '${ar.py}평'은 보통 공급면적이라, 전용이 그보다 작은 평형 중 가장 큰 것으로 골라 두었어요. 다르면 평형을 바꿔 주세요. ` : ''}전용 ㎡를 비우면 이 평형 대표 전용면적으로 계산해요.</p>`;
+      <p class="hint">${ar && ar.basis === 'py-supply' ? `글의 '${ar.py}평'은 보통 공급면적이라 전용 약 ${ar.estExcl || ''}㎡ 안팎으로 보고, 이 단지에서 가장 가까운 평형(${esc(b ? b[3] : '')})으로 골라 두었어요. 다르면 평형을 바꿔 주세요. ` : ''}전용 ㎡를 비우면 이 평형 대표 전용면적으로 계산해요.</p>`;
   } else if (t === 'offi' || t === 'villa') {
     const u = S.pick; if (!u) return;
     head = `<b>${esc(bldName(u))}</b><small>${esc(sggName(S.region.g))} ${esc(u.d)}${yrOf(u) ? ' · ' + esc(yrOf(u)) + '년 준공' : ''}</small><button type="button" class="linkb" id="reFind">다른 건물 찾기</button>`;
@@ -455,7 +457,7 @@ async function readText(text, auto) {
   if (p.type !== S.t && (auto || S.t === 'apt')) setType(p.type, true);
   const lines = [];
   lines.push(p.name ? `단지·건물 이름: <b>${esc(p.name)}</b>${p.dong ? ' (' + esc(p.dong) + ')' : ''}` : '<span class="no">단지·건물 이름: 못 읽었어요</span>');
-  lines.push(p.area ? `면적: <b>${p.area.excl ? '전용 ' + p.area.excl + '㎡' : ''}${p.area.excl && p.area.supply ? ' · ' : ''}${p.area.supply ? (p.area.py ? p.area.py + '평(공급 ' + p.area.supply + '㎡로 봤어요)' : '공급 ' + p.area.supply + '㎡') : ''}</b>` : '<span class="no">면적: 못 읽었어요</span>');
+  lines.push(p.area ? `면적: <b>${p.area.excl ? '전용 ' + p.area.excl + '㎡' : ''}${p.area.excl && p.area.supply ? ' · ' : ''}${p.area.supply ? (p.area.py ? p.area.py + '평(보통 전용 약 ' + p.area.estExcl + '㎡ — 공급 ' + p.area.supply + '㎡)' : '공급 ' + p.area.supply + '㎡') : ''}</b>` : '<span class="no">면적: 못 읽었어요</span>');
   lines.push(p.floor ? `층: <b>${p.floor.floor ? p.floor.floor + '층' : p.floor.word + '층'}${p.floor.total ? ' / ' + p.floor.total + '층' : ''}</b>` : '<span class="no">층: 못 읽었어요</span>');
   lines.push(p.price ? `가격: <b>${p.price.kind === 'wolse' ? '월세 보증금 ' + won(p.price.deposit) + ' / 월 ' + won(p.price.rent) : (p.price.kind === 'jeonse' ? '전세 ' : '매매 ') + won(p.price.price)}</b>${p.price.guess ? ' (매매로 봤어요)' : ''}` : '<span class="no">가격: 못 읽었어요</span>');
   $('got').innerHTML = `<h2>이렇게 읽었어요</h2><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul><p class="note" style="margin:6px 0 0">다르면 아래 칸에서 고쳐 주세요.</p>`;
@@ -498,11 +500,45 @@ $('evalBtn').addEventListener('click', () => { runEval().catch(() => { $('fmsg')
 /* 단지 위치(공개 assets/xy — 지번 좌표) — 근처 단지 비교용. 못 받으면 같은 동만 */
 const XYC = {};
 function xyLoad(code) { const k = String(code || '').slice(0, 2); if (!k) return Promise.resolve(null); return XYC[k] || (XYC[k] = fetch(SITE + 'assets/xy/' + k + '.json').then(r => r.ok ? r.json() : null).then(j => j && j.rows || null).catch(() => null)); }
+/* 근처 단지 ㎡당 비교: 1km 안부터(다른 단지가 3곳 미만이면 2·3·5km), '더 넓게 보기'를 누르면 한 단계씩 — 넓힌 반경 안에 다른 구 단지가 있으면 그 구 자료도 받아요 */
+const PEER_U = {};
+async function drawPeers(R) {
+  const P0 = S.peer, box = $('peerBox'); if (!P0 || !box) return;
+  const { u, to, pick, d, o, area } = P0;
+  const XY = await xyLoad(d.code), xyOf = XY ? v => XY[v[0] + '|' + v[1] + '|' + (v[8] || '')] || null : null, mxy = xyOf ? xyOf(u) : null;
+  let units = S.units || [];
+  if (XY && mxy && R) {
+    const codes = CK.sggNear(XY, mxy, R).filter(c => c !== d.code);
+    if (codes.length) {
+      box.querySelector('.pmore') && (box.querySelector('.pmore').textContent = '가까운 구 자료를 불러오는 중이에요…');
+      await Promise.all(codes.map(c => PEER_U[c] || (PEER_U[c] = P.loadSgg(c, d.sd).then(g => (g && g.units) || []).catch(() => []))));
+      if (S.peer !== P0) return;
+      for (const c of codes) units = units.concat(await PEER_U[c]);
+    }
+  }
+  const pe = CK.peers(units, u, to, pick, xyOf, R || 0);
+  P0.R = pe.R;
+  if (!(pe.length > 1 || (pe.length === 1 && !pe[0].me))) {
+    box.innerHTML = pe.next ? `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교</h2><p>약 ${pe.R}km 안에 같은 평형대(${esc(u[3])}) 최근 거래가 있는 단지가 없어요.</p><button type="button" class="btn pmore" data-r="${pe.next}">더 넓게 보기 · ${pe.next}km</button></div>` : '';
+    return wirePeers(box);
+  }
+  const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
+  const where = x => x.me ? ' (이 단지)' : x.km > 0 && (x.dong !== d.dong || x.code !== d.code) ? ` <small>${esc(x.code !== d.code ? (sggName(x.code) + ' ') : '')}${esc(x.dong)} · 약 ${x.km < 0.95 ? Math.max(100, Math.round(x.km * 10) * 100) + 'm' : x.km.toFixed(1) + 'km'}</small>` : '';
+  const rows = pe.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${where(x)}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(Math.round(x.ppm))}<br><small>${x.n}건</small></td></tr>`);
+  if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${won(Math.round(meP))}</td></tr>`);
+  const scope = pe.R ? `${esc(d.dong)}에서 약 ${pe.R}km 안` : esc(d.dong);
+  box.innerHTML = `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교<small>${scope} 같은 평형대(${esc(u[3])}) 단지 · 최근 12개월 매매 ㎡당 중간값(거래 2건 이상인 단지만) · 낮은 순</small></h2><table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">㎡당</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p class="basis">연식·세대수·역까지 거리가 달라 ㎡당 가격이 다른 것이 자연스러워요. 비슷한 조건의 단지끼리 견줘 보세요.</p>
+    <div class="pbtns">${pe.next ? `<button type="button" class="btn pmore" data-r="${pe.next}" data-track="check_peer_wide">더 넓게 보기 · ${pe.next}km</button>` : ''}${R && pe.R > CK.RADII[0] ? `<button type="button" class="btn pless" data-r="${CK.RADII[0]}">가까운 곳만 · ${CK.RADII[0]}km</button>` : ''}</div></div>`;
+  wirePeers(box);
+}
+function wirePeers(box) { box.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => { const r = +b.getAttribute('data-r'); stat('feature_use', { feature: 'check_peer_r' + r }); drawPeers(r); })); }
 async function runEval() {
   $('fmsg').textContent = '';
   const kind = curKind(), pv = readPrices();
   if (kind === 'wolse' ? !(pv.deposit >= 0 && pv.rent > 0) : !(pv.price > 0)) { $('fmsg').textContent = kind === 'wolse' ? '보증금과 월세를 만원 단위로 넣어 주세요.' : '가격을 만원 단위로 넣어 주세요(예: 12억 5,000만 원 → 125,000).'; return; }
-  const area = parseFloat(String($('fArea') ? $('fArea').value : '').replace(/[^\d.]/g, '')) || 0;
+  const aRaw = String($('fArea') ? $('fArea').value : ''), aNum = parseFloat(aRaw.replace(/[^\d.]/g, '')) || 0;
+  const area = /평/.test(aRaw) && S.t === 'apt' ? CK.pyToExcl(aNum) : /평/.test(aRaw) ? Math.round(aNum * 3.3058 * 100) / 100 : aNum;   // 칸에 '34평'이라 써도 전용 84㎡로(대표 12/17 20:43)
   const floor = $('fFloor') ? manIn($('fFloor').value) : 0;
   const word = !floor && S.parsed && S.parsed.floor && S.parsed.floor.word ? S.parsed.floor.word : '';
   $('res').innerHTML = '<div class="loading">최근 실거래와 맞춰 보는 중이에요…</div>';
@@ -568,7 +604,7 @@ async function evalApt(o) {
   /* 같은 단지 거래가 1년 안에 적으면 다른 단지보다 먼저 같은 단지 2~3년 거래(가장 최근 거래 기준) — 같은 단지가 다른 단지 평균보다 시세에 가까워요 */
   if (!r || r.n < 2) {
     const r4 = CK.evaluate({ trades: own, to, area, price: o.kind === 'sale' ? o.price : 0, floor: fl, spans: [24, 36], latest: true });
-    if (r4 && r4.n >= 1) { r = r4; scope = 'old'; }
+    if (r4 && r4.n >= 1) { r4.n12 = r ? r.n : 0; r = r4; scope = 'old'; }
   }
   if (!r || r.n < CK.MIN_DEALS && scope !== 'old') {
     const near = (S.units || []).filter(x => x[0] === u[0] && x[1] === u[1] && x[3] === u[3] && !(x[2] === u[2] && x[8] === u[8])).reduce((a, x) => a.concat(pick(x)), []);
@@ -579,7 +615,7 @@ async function evalApt(o) {
   try { const hf = await P.loadHist(S.sg); ht = P.histOf(S.sg, hf, u); } catch (e) { ht = null; }
   if (ht) { jr = M.jrNow(ht); if (jr[0] > 0) { const i = ht.months.indexOf(jr[1]); jeon = Math.round(ht.j[i] / u[4] * area); saleM = Math.round(ht.s[i] / u[4] * area); } }
   S.last = { o, r, u, d, area, scope, jeon, jr, saleM };
-  const scopeTag = scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳐 계산했어요' : scope === 'near' ? `이 단지 거래가 적어 ${d.dong} 같은 평형대 다른 단지 거래로 계산했어요` : scope === 'old' && r ? `이 평형은 최근 1년 거래가 없어 최근 ${r.months / 12}년 거래 ${r.n}건 중 가장 최근 거래(${CK.ymLabel(String(r.last.d).slice(0, 6))})를 기준으로 했어요 — 그 뒤 시세 변화는 빠져 있어요` : '';
+  const scopeTag = scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳐 계산했어요' : scope === 'near' ? `이 단지 거래가 적어 ${d.dong} 같은 평형대 다른 단지 거래로 계산했어요` : scope === 'old' && r ? `이 평형은 최근 1년 거래가 ${r.n12 ? r.n12 + '건뿐이라' : '없어'} 최근 ${r.months / 12}년 거래 ${r.n}건 중 가장 최근 거래(${CK.ymLabel(String(r.last.d).slice(0, 6))})를 기준으로 했어요 — 그 뒤 시세 변화는 빠져 있어요` : '';
   const who = `${esc(d.apt)} · ${esc(u[3])} · 전용 ${area}㎡${o.floor ? ' · ' + o.floor + '층' : o.word ? ' · ' + o.word + '층' : ''}`;
   let html = '';
   if (o.kind === 'sale') {
@@ -601,16 +637,9 @@ async function evalApt(o) {
     html += `<div class="sec"><h2>${o.kind === 'sale' ? '최근 거래 사이 어디쯤일까요' : '이 평형 최근 매매 거래'}<small>${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 매매 실거래 ${r.n}건(직거래 제외)을 싼 것부터 비싼 것까지 놓았어요. 면적이 조금씩 달라 모두 전용 ${area}㎡로 환산했어요.</small></h2>
       <div class="dots" id="dots"></div>${o.kind === 'sale' ? `<p><b>${esc(CK.rankText(r, o.price))}</b></p>` : ''}</div>`;
   }
-  /* 주변 비교 */
-  const XY = await xyLoad(d.code), xyOf = XY ? v => XY[v[0] + '|' + v[1] + '|' + (v[8] || '')] || null : null;
-  const pe = CK.peers(S.units, u, to, pick, xyOf);
-  if (pe.length > 1 || (pe.length === 1 && !pe[0].me)) {
-    const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
-    const rows = pe.slice(0, 10).map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${x.me ? ' (이 단지)' : x.dong && x.dong !== d.dong ? ` <small>${esc(x.dong)}${x.km != null ? ' · 약 ' + (x.km < 0.95 ? Math.max(100, Math.round(x.km * 10) * 100) + 'm' : x.km.toFixed(1) + 'km') : ''}</small>` : ''}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(Math.round(x.ppm))}<br><small>${x.n}건</small></td></tr>`);
-    if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${won(Math.round(meP))}</td></tr>`);
-    html += `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교<small>${pe.R ? `${esc(d.dong)}과 가까운 동(약 ${pe.R}km 안)` : esc(d.dong)}의 같은 평형대(${esc(u[3])}) 단지 · 최근 12개월 매매 ㎡당 중간값(거래 2건 이상인 단지만) · 낮은 순</small></h2><table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">㎡당</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-      <p class="basis">연식·세대수·역까지 거리가 달라 ㎡당 가격이 다른 것이 자연스러워요. 비슷한 조건의 단지끼리 견줘 보세요.</p></div>`;
-  }
+  /* 주변 비교 — 가까운 곳부터, 누르면 넓게(대표 12/17 20:43) */
+  S.peer = { u, to, pick, d, o, area, R: 0 };
+  html += '<div id="peerBox"></div>';
   /* 전세 끼고 사기 */
   if (o.kind === 'sale') {
     const gc = jeon > 0 ? CK.gapCash(o.price, jeon) : null;
@@ -623,6 +652,7 @@ async function evalApt(o) {
   html += cardBox();
   $('res').innerHTML = html;
   if (r && r.pts.length) mountDots($('dots'), r.pts, o.kind === 'sale' ? o.price : 0);
+  if ($('peerBox')) drawPeers();
   afterRender({ t: 'apt', apt: d.apt, band: u[3], dong: d.dong, sd: d.sd, d: d.key, b: u[3], area, diff: o.kind === 'sale' && r ? r.diff : (o.kind === 'jeonse' && jeon > 0 ? o.price / jeon - 1 : null) }, o, r);
   factors(d, u).catch(() => { if ($('fac')) $('fac').innerHTML = '<div><span>자료를 불러오지 못했어요.</span></div>'; });
 }
