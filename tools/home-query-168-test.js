@@ -168,6 +168,14 @@ const ORIG = '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾�
     ok('후속 정정 80만 원으로 지도 링크 갱신', second && restore(second).rent?.hi === 80, second);
     const offi = await HQ.turn('오피스텔만 보여줘', changed.S, R.HQE);
     ok('오피스텔만 남으면 아파트 지도 링크를 붙이지 않음', !mapLink(offi), last(offi).links);
+    const terse = await R.converse(['강남구 삼성동 아파트나 오피스텔 월세 100만 원 이하.', '80으로 낮춰줘.', '오피스텔만'], R.envOf());
+    ok('짧은 월세 검색·정정·오피스텔만 모두 조건 검색', terse.routes.join() === 'hq,hq,hq' && segs(terse)[2].includes('80만'), terse.routes);
+    const highRent = HQ.parse('강남구 삼성동 아파트 월세 1,500만원 이하 찾아줘').Q;
+    ok('월세 1,500만원은 보증금이 아님', !highRent.budget && highRent.rent?.hi === 1500, highRent);
+    const rentOnly = HQ.parse('월세 1500만원 보증금 2억').Q;
+    ok('월세 먼저 말해도 보증금 구분', rentOnly.budget?.hi === 20000 && rentOnly.rent?.hi === 1500, rentOnly);
+    ok('전세 전환 시 이전 월세 상한 제거', !HQ.parse('전세로 변경', rentOnly).Q.rent);
+    ok('방 개수는 월세 정정으로 오인하지 않음', HQ.parse('방 3개로 바꿔줘', rentOnly).Q.rent?.hi === 1500);
     const legacy = HQ.fromUrl(JSON.stringify({ t: ['apt'], l: ['wolse'], m: 90 }));
     ok('기존 m 값이 들어 있는 링크도 월세 90만 원 유지', legacy.rent?.hi === 90, legacy);
     const map = fs.readFileSync(path.join(__dirname, '..', 'map', 'index.html'), 'utf8');

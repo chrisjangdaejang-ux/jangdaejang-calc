@@ -264,6 +264,7 @@
     if (/(월세|반전세)/.test(fl)) dl.push('wolse');
     if (dl.length) { const old = Q.deal.join(); Q.deal = /(도\s*(괜찮|좋|돼|봐)|도요)/.test(f) && Q.deal.length ? uniq(Q.deal.concat(dl)) : dl; if (old && old !== Q.deal.join()) ch.push('거래 → ' + Q.deal.map(x => DEAL_KO[x]).join('·')); got = true; }
     else if (opt.asked === 'deal' && /(다|모두|전부|상관\s*없|아무거나|다\s*괜찮|다\s*좋)/.test(f)) { Q.deal = ['sale', 'jeonse', 'wolse']; got = true; }
+    if (dl.length && !Q.deal.includes('wolse')) Q.rent = null;
     /* 방·욕실 */
     const offRoom = /방\s*(수|개수)?\s*(는|은|도)?\s*/.test(f) && OFF.test(f) && !/(재건축|주차|예산)/.test(f);
     if (offRoom && Q.rooms) { Q.rooms = null; off.push('방 개수 조건 해제'); got = true; }
@@ -280,7 +281,10 @@
     /* 예산(만원) — 주차·방 숫자와 섞이지 않게 금액 말만 */
     if (/(예산|가격|금액|돈)/.test(f) && OFF.test(f) && Q.budget) { Q.budget = null; off.push('예산 조건 해제'); got = true; }
     else if (GC()) {
-      const ms = GC().moneys(t).filter(m => m.v >= 1000);
+      // 월세 1,500만원을 보증금으로도 읽지 않도록 월세 금액만 가린다.
+      const monthly = /월세\s*(?:는|가)?\s*((?:\d{1,2},\d{3}|\d{1,5}))(?!\d|[,.]\d|\s*(?:억|천|년|개월|%|원)|\s*(?:만\s*원?)?\s*이상)\s*(?:만\s*원?)?/;
+      const wr = monthly.exec(f);
+      const ms = GC().moneys(t.replace(monthly, ' ')).filter(m => m.v >= 1000);
       const rg = /(\d+(?:\.\d+)?)\s*억?\s*(?:에서|~|-|–|부터)\s*(\d+(?:\.\d+)?)\s*억/.exec(t);
       if (rg) { Q.budget = { lo: Math.round(+rg[1] * 1e4), hi: Math.round(+rg[2] * 1e4) }; got = true; }
       else if (ms.length) {
@@ -290,7 +294,10 @@
           Q.budget = lo ? { lo: m.v, hi: null } : { lo: 0, hi: m.v }; got = true;
         }
       }
-      const wr = /월세\s*(?:는|가)?\s*(\d{2,4})\s*(?:만\s*원?)?\s*(이하|까지|이내)?/.exec(f); if (wr) { Q.rent = { hi: +wr[1] }; got = true; }
+      const correction = !wr && prev && prev.rent && Q.deal.join() === 'wolse' &&
+        /^\s*(\d{2,3})\s*(?:만\s*원?)?\s*(?:으?로)\s*(?:낮춰|줄여|내려|바꿔|올려)(?:\s*줘)?[.!?\s]*$/.exec(f);
+      const cap = wr ? Number(wr[1].replace(',', '')) : correction ? +correction[1] : 0;
+      if (cap > 0) { Q.rent = { hi: cap }; got = true; }
     }
     /* 면적: '50평 이상'·'전용 200㎡ 이상'(평은 공급 기준 관례 — 앱 다른 화면과 같은 ×2.48 전용 환산) */
     { const pa = /(\d{2,3})\s*평\s*(이상|넘는|이하|까지|대)?/.exec(f), sa = /(?:전용\s*)?(\d{2,3}(?:\.\d+)?)\s*(?:㎡|m2|제곱미터)\s*(이상|넘는|이하|까지|대)?/.exec(f);
@@ -368,6 +375,9 @@
     const multi = R.dongs.length + R.gus.length + R.amb.length;
     if ((R.dongs.length || R.amb.some(a => a.cands[0].t === 'd')) && verb) return true;
     if (multi >= 2 && verb) return true;
+    // '찾아줘'가 없는 동 단위 복수 유형 월세 검색도 같은 조건 검색으로.
+    if (R.dongs.length && /아파트/.test(f) && /오피스텔/.test(f) &&
+        /월세\s*\d[\d,]*\s*만\s*원?\s*(이하|이내|까지)[.!?\s]*$/.test(f)) return true;
     if (/(빌라|연립|다세대|오피스텔|단독)/.test(f) && /(이나|나\s|또는|혹은)/.test(f) && verb) return true;   // 종류 OR
     return false;
   }
@@ -476,7 +486,7 @@
           const lim = toYm ? +(String(+String(toYm).slice(0, 4) - 1) + String(toYm).slice(4, 6) + '00') : 0;
           const rs = (r.kind === 'offi' ? (r.jl || []).map(x => ({ d: x[0], a: +x[1], dep: +x[3], mon: 0 })).concat((r.wr || []).map(x => ({ d: x[0], a: +x[1], dep: +x[3], mon: +x[4] }))) : (r.rent || [])).filter(x => Math.abs(x.a - ty.a) <= 1 && ymdNum(x.d) >= lim);
           const want = rs.filter(x => (deal.indexOf('jeonse') >= 0 && !x.mon) || (deal.indexOf('wolse') >= 0 && x.mon));
-          if (!want.length) okR = 'unk'; else okR = want.some(x => (!Q.budget || !Q.budget.hi || x.dep <= Q.budget.hi) && (!Q.rent || !x.mon || x.mon <= Q.rent.hi)) ? 'ok' : 'no';
+          if (!want.length) okR = 'unk'; else okR = want.some(x => (!Q.budget || ((!Q.budget.hi || x.dep <= Q.budget.hi) && (!Q.budget.lo || x.dep >= Q.budget.lo))) && (!Q.rent || !x.mon || x.mon <= Q.rent.hi)) ? 'ok' : 'no';
         }
         const st = [okS, okR].filter(Boolean); const s = st.indexOf('ok') >= 0 ? 'ok' : st.indexOf('unk') >= 0 ? 'unk' : 'no';
         c.push({ k: 'budget', st: s, t: s === 'unk' ? (okS === 'unk' ? '최근 1년 거래가 없어 가격 확인 못 함' : '최근 1년 전월세 계약이 없어 가격 확인 못 함') : rc.inYear && okS ? `최근 매매 ${won(rc.inYear.p)}(${ymdKo(rc.inYear.d)})${s === 'no' ? ' — 예산 밖' : ''}` : s === 'no' ? '최근 계약 금액이 예산 밖' : '예산 안 계약 있음' });
