@@ -892,6 +892,51 @@
     if (keep.length) txt += '\n앞 답 숫자:\n' + keep.join('\n');
     return txt.slice(0, 1200);
   }
+  async function affordableCandidates(results, t, info, E) {
+    const text = flatOf(t);
+    if (!/(추천|후보|찾아|골라|어디)/.test(text) || !/(매수|매매|구입|살수|살만)/.test(text)) return null;
+    if (/(빌라|오피스텔|상가|건물|토지|다가구|단독|재개발구역)/.test(text)) return null;
+    if (/(전세|월세)/.test(text) && !/(매수|매매|구입)/.test(text)) return null;
+    if (results.some(x => x.tool === 'budget_search')) return null;
+    const found = results.filter(x => x.tool === 'afford' && x.r && x.r.ok && x.r.value && x.r.value.ceiling > 0).pop();
+    if (!found) return null;
+
+    const index = E.ix || (E.ixP ? await E.ixP() : null);
+    const areas = root.JDJ_ARANK || (typeof require === 'function' ? require('./asst-rank.js') : null);
+    if (!index || !areas) return null;
+    const history = (info.turns || []).filter(x => x && x.r === 'u').map(x => x.t);
+    const region = [t, ...history.reverse()].map(q => areas.regionOf(q, index)).find(Boolean);
+    if (region && region.kind === 'amb') return null;
+
+    const conditions = knownFull(t, info).more;
+    // 통근·역 조건은 검색 도구가 정확히 처리할 때만 적용한다.
+    if (/(출퇴근|통근|대중교통|역에서|역근처|역세권)/.test(text) || conditions['출퇴근지']) return null;
+    if (conditions['평형'] && !conditions['평형'].endsWith('㎡')) return null;
+    const area = parseInt(conditions['평형'], 10) || 0;
+    const v = found.r.value;
+    // 검색 상한에는 사용자가 직접 말한 더 낮은 예산도 반영한다.
+    const cap = conditions['예산 상한'] && E.G && E.G.moneys ? E.G.moneys(conditions['예산 상한'])[0] : null;
+    const place = region ? region.name : '서울';
+    const args = { deal: 'sale', kind: 'apt', region: place, max: cap && cap.v > 0 ? Math.min(v.ceiling, cap.v) : v.ceiling, n: '3' };
+    if (area) args.area = area;
+    const match = await TL().run({ id: 'afford-candidates', tool: 'budget_search', args }, Object.assign({}, E, { ix: index }));
+    if (!match || !match.ok || !match.tbl) return null;
+
+    const inputs = found.args || {};
+    const assumptions = [found.r.assumed, ...(found.r.assume || []).filter(x => /무주택|생애 첫|1주택|금리 연|수도권 비규제|기존 대출/.test(x))].filter(Boolean).slice(0, 5);
+    const example = !region || !!found.r.assumed || !knownGot(t, info)['소득'];
+    const intro = `${example ? '예시 계산으로는' : '입력하신 조건으로는'} ${v.groupName || '계산에 사용한 지역 조건'}에서 집값 상한이 약 **${won(v.ceiling)}**이에요.`;
+    const costs = v.at && v.at.cost != null ? `대출 약 ${won(v.at.loan)} · 월 상환 약 ${won(v.at.pay)} · 포함된 취득세·중개보수·기타비용 약 ${won(v.at.cost)}예요.` : '';
+    const scope = region ? `${place}의 같은 면적 실거래로 후보를 골랐어요.` : '희망 지역을 아직 확인하지 못해 서울 실거래를 예시로 골랐어요.';
+    const next = '후보는 최근 실거래의 면적·가격·거래 건수로 비교했어요. 지금 나온 매물은 따로 확인해야 해요.';
+    const ask = region ? '어느 역이나 생활권을 중심으로 볼까요?' : '희망 지역이나 주로 출퇴근하는 곳을 알려 주세요.';
+    const details = inputs.income && example ? `연소득 ${won(inputs.income)}을 기준으로 계산했어요.` : '';
+    return {
+      result: { tool: 'budget_search', args, r: match },
+      text: [intro, costs, details, ...assumptions, scope, next, ask].filter(Boolean).join('\n\n'),
+      confirmed: region ? { ...args, max: undefined, n: undefined } : null
+    };
+  }
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
@@ -936,10 +981,13 @@
       prior.push({ tool: name, r: res }); return res;
     });
     if (!r || !r.ok) return { fallback: (r && r.why) || 'chat', lat: r && r.lat };
+    const fallbackCandidates = await affordableCandidates(r.results, t, info, E).catch(() => null);
+    if (fallbackCandidates) r.results = r.results.concat(fallbackCandidates.result);
     const rs = r.results.map(x => x.r);
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
-    const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
+    const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: fallbackCandidates ? fallbackCandidates.text : card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
+    if (fallbackCandidates && fallbackCandidates.confirmed) used.push({ tool: 'budget_search', args: fallbackCandidates.confirmed });
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
     const bsr = (r.results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.ok && x.r.tbl).pop();
