@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const HY = require('../assets/assistant-hybrid.js');
+const TL = require('../assets/assistant-tools.js');
+const R = require('../assets/rent-core.js');
 const L = require('../assets/loan-core.js');
 const M = require('../assets/mine-core.js');
 const G = require('../assets/guide-core.js');
@@ -55,5 +57,22 @@ const search = output => output.trace.res.find(x => x.tool === 'budget_search');
   assert.equal(empty.msgs[0].hy.tbl, undefined);
   const existing = await chat(original, fixture, [], match);
   assert.equal(existing.trace.tools.filter(tool => tool === 'budget_search').length, 1);
-  console.log('매수 예산→실거래 후보: 8개 흐름 통과');
+  const saleHtml = HY.tblH(raw.msgs[0].hy.tbl, String);
+  assert.match(saleHtml, /href="mine\/\?sd=/);
+  assert.doesNotMatch(HY.tblH({ rows: [['샘플']], hrefs: ['javascript:alert(1)'] }, String), /href=/);
+  const unit = ['노고산동', '시험 오피스텔', '30㎡대', '101-1', 30.7, 0, 3, [], [], [],
+    [[20261102, 30.7, 3, 1000, 85, 0]], { xy: [126.9368, 37.5552] }];
+  const rental = await TL.run({ tool:'budget_search', args:{deal:'wolse',kind:'offi',region:'마포구',rent_max:150,n:'3'} }, {
+    ...E,
+    ix: { ...ix, sgg: { ...ix.sgg, '11440': { name:'마포구',sido:'서울' } } },
+    loadNR: async (f, g) => g === '11440' ? {to:'202611',units:[unit]} : null
+  });
+  assert.equal(rental.ok, true, JSON.stringify(rental));
+  const address = new URL(rental.tbl.hrefs[0], 'https://example.invalid/').searchParams;
+  assert.equal(address.get('k'), 'o');
+  assert.equal(address.get('g'), '11440');
+  assert.equal(R.groupBld([unit]).get(address.get('d')).name, '시험 오피스텔');
+  assert.equal(address.get('b'), '30㎡대');
+  assert.match(HY.tblH(rental.tbl, String), /class="hy-property-link"/);
+  console.log('매수 예산→실거래 후보 8개 흐름과 부동산 상세 링크 통과');
 })().catch(error => { console.error(error); process.exitCode = 1; });
