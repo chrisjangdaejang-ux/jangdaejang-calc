@@ -355,7 +355,7 @@
         const m = cs.filter(c => (!rmax || +c[4] <= rmax) && (!dmax || +c[3] <= dmax) && (!dmin || +c[3] >= dmin) && (deal !== 'wolse' || dmax || +c[3] <= +c[4] * 240));   // 보증금을 말하지 않은 월세는 반전세(준전세: 보증금이 월세의 240배 초과) 빼고
         const ex = u[11] && typeof u[11] === 'object' ? u[11] : {};
         const use = m.length ? m : cs, deps = use.map(c => +c[3]).sort((x, y) => x - y), rents = use.map(c => +c[4]).sort((x, y) => x - y);
-        r = { g, gu: sgn(g), dong: u[0], name: u[1] || u[3] || '', band: u[2], jibun: u[3] || '', area: Math.round(med0(use.map(c => +c[1] * 10)) ) / 10, dep: med0(deps), rent: med0(rents), dlo: deps[0], dhi: deps[deps.length - 1], rlo: rents[0], rhi: rents[rents.length - 1], n: m.length, nAll: cs.length, at: String(Math.max(...use.map(c => +c[0]))), by: +ex.by || 0 };
+        r = { g, gu: sgn(g), dong: u[0], name: u[1] || u[3] || '', rentKey: [u[0], u[3], u[1]].join('|'), band: u[2], jibun: u[3] || '', area: Math.round(med0(use.map(c => +c[1] * 10)) ) / 10, dep: med0(deps), rent: med0(rents), dlo: deps[0], dhi: deps[deps.length - 1], rlo: rents[0], rhi: rents[rents.length - 1], n: m.length, nAll: cs.length, at: String(Math.max(...use.map(c => +c[0]))), by: +ex.by || 0 };
         if (!m.length) { if ((deal === 'wolse' && rmax && r.rent <= rmax * 1.2) || (dmax && r.dep <= dmax * 1.15)) nearMiss.push(r); continue; }
         const key = g + '|' + u[0] + '|' + (u[3] || '');
         const xy = kind === 'apt' && XY[key] ? XY[key] : Array.isArray(ex.xy) ? ex.xy : null;
@@ -448,6 +448,13 @@
         next: `${up ? `월세 상한을 ${num(Math.round(rmax * 1.2))}만 원으로 올리면 ${up}곳이 있어요. ` : ''}조건을 조금 풀거나(월세·보증금 상한, 역 거리) 다른 종류(${sibs.map(s => KIND[s].b).join('·') || '다른 종류'})로 찾아 보세요. 있는 자료로 거른 결과이고 빈 방이 없다는 뜻은 아니에요.` },
         basis: [cond], asOf, assume, src, quick: sibQ.concat([swapQ]).slice(0, 5) };
     }
+    const details = top.map(r => {
+      const key = kind === 'apt' ? [r.g, r.rentKey].join('|') : r.dongLvl ? r.dong : r.rentKey;
+      if (!key) return '';
+      const q = new URLSearchParams({ k: K.k, sd: sid, g: r.g, d: key });
+      if (r.band && !r.dongLvl) q.set('b', r.band);
+      return 'jeonse/?' + q.toString();
+    });
     const tblHead = ['건물', '전용', deal === 'wolse' ? '보증금 / 월세' : '전세', '12개월 계약'].concat(F ? ['통근(추정)'] : top.some(r => r.stn) ? ['가까운 역'] : []);
     return { ok: true,
       value: { head: `${cond} — 실제 계약된 곳 ${list.length}곳 중 ${top.length}곳`, rows: top.map(rowTxt), fit, tips, ask, kindNote, also: sibs.map(s => KIND[s].b),
@@ -455,7 +462,7 @@
         total: list.length, notes: miss, sort },
       basis: [cond + ` · ${SORT_KO[sort] || SORT_KO.best}`], asOf, assume, src, links: [],
       tbl: { cap: `${SORT_KO[sort] || SORT_KO.best} ${top.length}곳 · 전체 ${list.length}곳 · 실제 계약 기준(광고 아님)`, head: tblHead,
-        rows: top.map(r => [r.dongLvl ? r.name : `${r.dong} ${r.name}`, `${r.area}㎡`, deal === 'wolse' ? `${won(r.dep)} / ${num(r.rent)}만` : won(r.dep), r.dongLvl ? `3년 ${r.n}건` : `${r.n}건`].concat(F ? [r.cm ? `약 ${r.cm.min}분` : '-'] : tblHead.length > 4 ? [r.stn ? `${r.stn} ${r.walk}분${r.approx ? '(어림)' : ''}` : '-'] : [])), hrefs: top.map(() => '') },
+        rows: top.map(r => [r.dongLvl ? r.name : `${r.dong} ${r.name}`, `${r.area}㎡`, deal === 'wolse' ? `${won(r.dep)} / ${num(r.rent)}만` : won(r.dep), r.dongLvl ? `3년 ${r.n}건` : `${r.n}건`].concat(F ? [r.cm ? `약 ${r.cm.min}분` : '-'] : tblHead.length > 4 ? [r.stn ? `${r.stn} ${r.walk}분${r.approx ? '(어림)' : ''}` : '-'] : [])), hrefs: details },
       quick: [].concat(!ALL && list.length > N ? [[`~${cond}, 전체 ${list.length}곳 보여 줘`, `전체 ${list.length}곳 보기`]] : [], sibQ.slice(0, 2),
         sort !== 'area' ? [['~같은 조건에서 넓은 면적 순으로 보여 줘', '넓은 면적순']] : [],
         sort !== 'cheap' ? [[`~같은 조건에서 ${deal === 'wolse' ? '월세' : '전세금'} 낮은 순으로 보여 줘`, `${deal === 'wolse' ? '월세' : '전세금'} 낮은 순`]] : [],
