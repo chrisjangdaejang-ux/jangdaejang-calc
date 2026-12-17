@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=1"></script>
+<script src="../assets/check-core.js?v=2"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -299,6 +299,15 @@ async function findApt(name, dong) {
   const seg = r.segs.find(s => s.pick) || r.segs[0];
   let list = (seg.pick ? [seg.pick] : []).concat((seg.cands || []).filter(d => !seg.pick || d.key !== seg.pick.key));
   if (dong) list.sort((a, b) => (b.dong === dong) - (a.dong === dong));
+  /* 매물 글에 동이 있으면 그 동 단지부터(대표 12/17 20:23 '청담동 대림이편한세상4차'를 행당동 단지로 고름 — 실거래 이름은 '청담4차이-편한세상') */
+  if (dong) {
+    const A = window.JDJ_ASK, all = () => [...((A.groups && A.groups()) || new Map()).values()];
+    let hit = CK.inDong(all(), dong, name);
+    if (!hit.length && A.nameGroups) {
+      try { const NG = await A.nameGroups(), h0 = NG ? CK.inDong([...NG.values()], dong, name)[0] : null; if (h0) { await A.ask(h0.apt, null, 3); hit = CK.inDong(all(), dong, name); } } catch (e) {}
+    }
+    if (hit.length) { const ks = new Set(hit.map(d => d.key)); list = hit.concat(list.filter(d => !ks.has(d.key)).slice(0, 3)); }   // 동에서 찾았으면 먼 동네 비슷한 이름은 3곳만
+  }
   S.hint = r.hint || null;
   return list.slice(0, 8);
 }
@@ -486,6 +495,9 @@ $('pclear').addEventListener('click', () => { $('ptxt').value = ''; $('got').hid
 
 /* ───────── 평가 ───────── */
 $('evalBtn').addEventListener('click', () => { runEval().catch(() => { $('fmsg').textContent = '계산하지 못했어요. 잠시 뒤 다시 시도해 주세요.'; }); });
+/* 단지 위치(공개 assets/xy — 지번 좌표) — 근처 단지 비교용. 못 받으면 같은 동만 */
+const XYC = {};
+function xyLoad(code) { const k = String(code || '').slice(0, 2); if (!k) return Promise.resolve(null); return XYC[k] || (XYC[k] = fetch(SITE + 'assets/xy/' + k + '.json').then(r => r.ok ? r.json() : null).then(j => j && j.rows || null).catch(() => null)); }
 async function runEval() {
   $('fmsg').textContent = '';
   const kind = curKind(), pv = readPrices();
@@ -553,7 +565,12 @@ async function evalApt(o) {
     const sim = CK.similarBands(S.units, u, pick);
     if (sim.length) { const r2 = CK.evaluate({ trades: own.concat(sim), floorTrades: own, to, area, price: o.kind === 'sale' ? o.price : 0, floor: fl }); if (r2 && (!r || r2.n > r.n)) { r = r2; scope = 'similar'; } }
   }
-  if (!r || r.n < CK.MIN_DEALS) {
+  /* 같은 단지 거래가 1년 안에 적으면 다른 단지보다 먼저 같은 단지 2~3년 거래(가장 최근 거래 기준) — 같은 단지가 다른 단지 평균보다 시세에 가까워요 */
+  if (!r || r.n < 2) {
+    const r4 = CK.evaluate({ trades: own, to, area, price: o.kind === 'sale' ? o.price : 0, floor: fl, spans: [24, 36], latest: true });
+    if (r4 && r4.n >= 1) { r = r4; scope = 'old'; }
+  }
+  if (!r || r.n < CK.MIN_DEALS && scope !== 'old') {
     const near = (S.units || []).filter(x => x[0] === u[0] && x[1] === u[1] && x[3] === u[3] && !(x[2] === u[2] && x[8] === u[8])).reduce((a, x) => a.concat(pick(x)), []);
     if (near.length) { const r3 = CK.evaluate({ trades: near, floorTrades: own, to, area, price: o.kind === 'sale' ? o.price : 0, floor: fl }); if (r3 && (!r || r3.n > r.n)) { r = r3; scope = 'near'; } }
   }
@@ -562,12 +579,12 @@ async function evalApt(o) {
   try { const hf = await P.loadHist(S.sg); ht = P.histOf(S.sg, hf, u); } catch (e) { ht = null; }
   if (ht) { jr = M.jrNow(ht); if (jr[0] > 0) { const i = ht.months.indexOf(jr[1]); jeon = Math.round(ht.j[i] / u[4] * area); saleM = Math.round(ht.s[i] / u[4] * area); } }
   S.last = { o, r, u, d, area, scope, jeon, jr, saleM };
-  const scopeTag = scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳐 계산했어요' : scope === 'near' ? `이 단지 거래가 적어 ${d.dong} 같은 평형대 다른 단지 거래로 계산했어요` : '';
+  const scopeTag = scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳐 계산했어요' : scope === 'near' ? `이 단지 거래가 적어 ${d.dong} 같은 평형대 다른 단지 거래로 계산했어요` : scope === 'old' && r ? `이 평형은 최근 1년 거래가 없어 최근 ${r.months / 12}년 거래 ${r.n}건 중 가장 최근 거래(${CK.ymLabel(String(r.last.d).slice(0, 6))})를 기준으로 했어요 — 그 뒤 시세 변화는 빠져 있어요` : '';
   const who = `${esc(d.apt)} · ${esc(u[3])} · 전용 ${area}㎡${o.floor ? ' · ' + o.floor + '층' : o.word ? ' · ' + o.word + '층' : ''}`;
   let html = '';
   if (o.kind === 'sale') {
     if (!r) html += `<div class="hd"><div class="ey">매물 가격 평가</div><div class="big">비교할 거래가 없어요</div><p class="who">${who}</p><p class="basis">최근 12개월 동안 이 단지·근처 같은 평형 매매 실거래가 없어서 비교하지 않았어요. 오래된 거래로 비교하면 지금 시세와 많이 다를 수 있어요.</p></div>`;
-    else html += headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · ㎡당 중간값 ${won(Math.round(r.ppm))} × 전용 ${area}㎡${r.few ? ' · 거래가 적어 참고만 해 주세요' : ''}</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>`, scopeTag + (r.widened ? (scopeTag ? ' · ' : '') + `최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 12개월로 넓혔어요` : ''));
+    else html += headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · ${r.byLast ? "가장 최근 거래 ㎡당" : "㎡당 중간값"} ${won(Math.round(r.ppm))} × 전용 ${area}㎡${r.few ? ' · 거래가 적어 참고만 해 주세요' : ''}</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>`, scopeTag + (r.widened && !r.byLast ? (scopeTag ? ' · ' : '') + `최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 12개월로 넓혔어요` : ''));
   } else {
     /* 전세·월세 매물 */
     const jrHere = o.kind === 'jeonse' && saleM > 0 ? o.price / saleM : null;
@@ -585,12 +602,13 @@ async function evalApt(o) {
       <div class="dots" id="dots"></div>${o.kind === 'sale' ? `<p><b>${esc(CK.rankText(r, o.price))}</b></p>` : ''}</div>`;
   }
   /* 주변 비교 */
-  const pe = CK.peers(S.units, u, to, pick);
+  const XY = await xyLoad(d.code), xyOf = XY ? v => XY[v[0] + '|' + v[1] + '|' + (v[8] || '')] || null : null;
+  const pe = CK.peers(S.units, u, to, pick, xyOf);
   if (pe.length > 1 || (pe.length === 1 && !pe[0].me)) {
     const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
-    const rows = pe.slice(0, 8).map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${x.me ? ' (이 단지)' : ''}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(Math.round(x.ppm))}<br><small>${x.n}건</small></td></tr>`);
+    const rows = pe.slice(0, 10).map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${x.me ? ' (이 단지)' : x.dong && x.dong !== d.dong ? ` <small>${esc(x.dong)}${x.km != null ? ' · 약 ' + (x.km < 0.95 ? Math.max(100, Math.round(x.km * 10) * 100) + 'm' : x.km.toFixed(1) + 'km') : ''}</small>` : ''}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(Math.round(x.ppm))}<br><small>${x.n}건</small></td></tr>`);
     if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${won(Math.round(meP))}</td></tr>`);
-    html += `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교<small>${esc(d.dong)}의 같은 평형대(${esc(u[3])}) 단지 · 최근 12개월 매매 ㎡당 중간값(거래 2건 이상인 단지만) · 낮은 순</small></h2><table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">㎡당</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    html += `<div class="sec"><h2>근처 비슷한 단지와 ㎡당 가격 비교<small>${pe.R ? `${esc(d.dong)}과 가까운 동(약 ${pe.R}km 안)` : esc(d.dong)}의 같은 평형대(${esc(u[3])}) 단지 · 최근 12개월 매매 ㎡당 중간값(거래 2건 이상인 단지만) · 낮은 순</small></h2><table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">㎡당</th></tr></thead><tbody>${rows.join('')}</tbody></table>
       <p class="basis">연식·세대수·역까지 거리가 달라 ㎡당 가격이 다른 것이 자연스러워요. 비슷한 조건의 단지끼리 견줘 보세요.</p></div>`;
   }
   /* 전세 끼고 사기 */
@@ -684,7 +702,7 @@ async function evalBld(o) {
   S.last = { o, r, area };
   let html = '';
   if (o.kind === 'sale') {
-    html += r ? headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · ㎡당 중간값 ${won(Math.round(r.ppm))} × 전용 ${area}㎡</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>`, tag)
+    html += r ? headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · ${r.byLast ? "가장 최근 거래 ㎡당" : "㎡당 중간값"} ${won(Math.round(r.ppm))} × 전용 ${area}㎡</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>`, tag)
       : `<div class="hd"><div class="ey">매물 가격 평가</div><div class="big">비교할 거래가 없어요</div><p class="who">${who}</p><p class="basis">이 건물과 같은 동 비슷한 면적 매매 실거래가 최근 ${isO ? 12 : 36}개월 동안 없어 비교하지 않았어요.</p></div>`;
   } else if (o.kind === 'jeonse') {
     html += headHtml(o, jeon > 0 ? { diff: o.price / jeon - 1 } : null, who, `<dt>전세 보증금</dt><dd>${won(o.price)}</dd><dt>이 건물 전세</dt><dd>${jeon > 0 ? won(jeon) + `<br><small class="basis">최근 12개월 전세 계약 ${jl.length}건 ㎡당 중간값 × 전용 ${area}㎡</small>` : '최근 12개월 이 건물 전세 계약이 없어 비교하지 않았어요'}</dd>`

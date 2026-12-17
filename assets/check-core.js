@@ -55,7 +55,7 @@
   }
   /* 금액 한 덩어리(정규식 조각) — 뒤에 ㎡·평·층·동·호가 붙은 숫자는 금액으로 보지 않아요 */
   var NUM = '\\d[\\d,]*(?![\\d,])';
-  var NOT_UNIT = '(?!\\s*(?:㎡|m²|m2|평|층|동|호|년|%|세대|개|분|km|m\\b))';
+  var NOT_UNIT = '(?!\\s*(?:㎡|m²|m2|평|층|동|호|년|%|세대|개|분|차|단지|km|m\\b))';   // '4차'·'2단지'는 금액이 아님(대표 12/17 20:23 '대림이편한세상4차' → '4' 를 금액으로 지워 4차가 빠졌음)
   var MONEY = '(?:' + NUM + '(?:\\.\\d+)?\\s*억(?:\\s*' + NUM + NOT_UNIT + '(?:\\s*천(?:\\s*\\d+' + NOT_UNIT + ')?)?\\s*만?(?:\\s*원)?)?'
     + '|' + NUM + '\\s*천(?:\\s*\\d+' + NOT_UNIT + ')?\\s*만(?:\\s*원)?'
     + '|' + NUM + '(?:\\.\\d+)?\\s*만\\s*원?'
@@ -234,10 +234,13 @@
     if (!use.length) return null;
     var ppm = median(use.map(function (t) { return t.amt / t.area; }));
     var ff = floorFactor(o.floorTrades || ts, o.floor);
+    /* 1년 넘게 거슬러 올라간 같은 단지 거래(o.latest)는 값이 오른 만큼 중간값이 낮게 나와요 → 가장 최근 거래를 기준으로(대표 12/17 20:23 청담4차 48평 '최근 거래 35억대') */
+    var lastT = use.slice().sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); })[0];
+    if (o.latest && span > 12 && lastT) ppm = lastT.amt / lastT.area;
     var base = Math.round(ppm * area * (ff.ok ? ff.factor : 1));
     var pts = use.map(function (t) { return { amt: Math.round(t.amt / t.area * area), d: t.d, floor: t.floor }; }).sort(function (a, b) { return a.amt - b.amt; });
     var r = { n: use.length, from: ymAdd(to, -(span - 1)), to: to, months: span, ppm: ppm, base: base, ff: ff, pts: pts,
-      lo: pts[0].amt, hi: pts[pts.length - 1].amt, widened: span > 6, few: use.length < MIN_DEALS };
+      lo: pts[0].amt, hi: pts[pts.length - 1].amt, widened: span > 6, few: use.length < MIN_DEALS, byLast: !!(o.latest && span > 12), last: lastT ? { amt: Math.round(lastT.amt / lastT.area * area), d: lastT.d } : null };
     if (price > 0) {
       r.diff = price / base - 1;
       r.rank = pts.filter(function (p) { return p.amt < price; }).length;   // 매물보다 싼 거래 수
@@ -268,15 +271,47 @@
       .reduce(function (s, u) { return s.concat(pick(u)); }, []);
   }
   /** 같은 동 비슷한 평형 단지들 ㎡당 비교(최근 12개월, 단지마다 거래 2건 이상) → [{apt, n, ppm, me}] ㎡당 낮은 순 */
-  function peers(units, me, to, pick) {
-    var from = ymAdd(to, -11), out = [], seen = {};
-    (units || []).forEach(function (u) {
-      if (u[0] !== me[0] || u[1] !== me[1] || u[3] !== me[3]) return;
+  /* 같은 동 안에서 단지 이름 맞추기(대표 12/17 20:23 '청담동 대림이편한세상4차' → 행당동 대림e-편한세상을 고름):
+     매물 글에 동이 있으면 그 동 단지부터. 실거래 이름은 '청담4차이-편한세상'처럼 동 이름·차수·e/이 표기가 달라, 표기를 맞춘 뒤 두 글자 조각 겹침 + 차수로 점수 */
+  function nmNorm(s) { return String(s || '').toLowerCase().replace(/\(.*?\)|아파트|apt/g, '').replace(/e-?편한/g, '이편한').replace(/[\s\-·.]/g, ''); }
+  function chaOf(s) { var m = /(\d+)\s*차/.exec(String(s || '')); return m ? +m[1] : 0; }
+  function grams(s) { var g = {}, n = 0; for (var i = 0; i < s.length - 1; i++) { var k = s.slice(i, i + 2); if (!g[k]) { g[k] = 1; n++; } } return { g: g, n: n }; }
+  function nameScore(q, name, dong) {
+    var dn = String(dong || '').replace(/\d*동$/, ''), strip = function (s) { s = nmNorm(s).replace(/\d+차/g, ''); return dn && s.indexOf(dn) === 0 && s.length > dn.length + 1 ? s.slice(dn.length) : s; };
+    var a = grams(strip(q)), b = grams(strip(name)); if (!a.n || !b.n) return 0;
+    var c = 0; for (var k in a.g) if (b.g[k]) c++;
+    var sc = 2 * c / (a.n + b.n), qc = chaOf(q), nc = chaOf(name);
+    if (qc && nc && sc >= 0.3) sc += qc === nc ? 0.5 : -1;   // 차수는 이름이 어느 정도 맞을 때만(상지리츠빌4차 ≠ 이편한세상4차)
+    return sc;
+  }
+  /** groups: 단지 묶음 목록({ code, dong, apt, al, n }) → 같은 동에서 이름이 맞는 단지(점수 순). 점수 0.4 미만은 버림 */
+  function inDong(groups, dong, name) {
+    if (!dong || !name) return [];
+    var out = [];
+    (groups || []).forEach(function (d) {
+      if (!d || d.dong !== dong) return;
+      var sc = [d.apt].concat(d.al || []).reduce(function (m, n) { return Math.max(m, nameScore(name, n, dong)); }, 0);
+      if (sc >= 0.4) out.push({ d: d, sc: sc });
+    });
+    return out.sort(function (a, b) { return b.sc - a.sc || (b.d.n || 0) - (a.d.n || 0); }).map(function (x) { return x.d; });
+  }
+  function kmOf(a, b) { if (!a || !b) return null; var dx = (a[0] - b[0]) * 88.2, dy = (a[1] - b[1]) * 111; return Math.sqrt(dx * dx + dy * dy); }
+  /** 근처 같은 평형대 단지 ㎡당 비교. xyOf(u) → [경도, 위도] 를 주면 같은 동만이 아니라 가까운 동(반경 R km — 단지가 4곳 미만이면 넓힘)까지(대표 12/17 '청담동이나 길 건너 삼성동처럼 지도상 가까운 곳') */
+  function peers(units, me, to, pick, xyOf) {
+    var from = ymAdd(to, -11), out = [], seen = {}, mxy = xyOf ? xyOf(me) : null;
+    var pass = function (R) { out = []; seen = {}; (units || []).forEach(function (u) {
+      if (u[0] !== me[0] || u[3] !== me[3]) return;
+      var km = u[1] === me[1] ? 0 : null;
+      if (km == null) { if (!mxy || !R) return; km = kmOf(mxy, xyOf(u)); if (km == null || km > R) return; }
+
       var k = [u[2], u[8]].join('|'); if (seen[k]) return;
       var ts = within(pick(u), from, to); if (ts.length < 2) return;
       seen[k] = 1;
-      out.push({ apt: u[2], n: ts.length, ppm: median(ts.map(function (t) { return t.amt / t.area; })), me: u === me || (u[2] === me[2] && u[8] === me[8]) });
-    });
+      out.push({ apt: u[2], dong: u[1], km: km, n: ts.length, ppm: median(ts.map(function (t) { return t.amt / t.area; })), me: u === me || (u[2] === me[2] && u[8] === me[8]) });
+    }); };
+    pass(mxy ? 1.5 : 0); if (mxy && out.length < 4) pass(2.5);
+    if (mxy && out.length > 10) out = out.sort(function (a, b) { return (b.me - a.me) || a.km - b.km; }).slice(0, 10);
+    out.R = mxy ? (out.some(function (x) { return x.km > 1.5; }) ? 2.5 : 1.5) : 0;
     return out.sort(function (a, b) { return a.ppm - b.ppm; });
   }
 
@@ -427,7 +462,7 @@
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
     prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
-    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine };
+    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameScore: nameScore };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_CHECK = API;
 })(typeof self !== 'undefined' ? self : this);
