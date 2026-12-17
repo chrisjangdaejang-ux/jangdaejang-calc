@@ -41,6 +41,13 @@
 <script src="../assets/nw.js?v=1" defer></script>
 <script src="../assets/back.js?v=8" defer></script>
 <style>
+body.check-mint{
+  --bg:#F7FAF8;--text:#162C26;--sub:#34564B;--sub2:#46645A;
+  --gray:#E8F5EE;--gray2:#F3FAF6;--line:#CFDED6;--line2:#E2EDE6;
+  --blue:#0A6B4A;--blue-d:#07563C;--blue-l:#E8F5EE;
+  background:var(--bg);
+}
+.check-mint :focus-visible{outline-color:var(--blue)}
 .wrap{max-width:860px;margin:0 auto;padding:22px 16px 60px}
 h1{font-size:clamp(26px,6.2vw,38px);margin:6px 0 8px;letter-spacing:-.6px;line-height:1.3}
 .lead{margin:0 0 14px;font-size:16px;color:var(--sub2);line-height:1.65}
@@ -51,11 +58,11 @@ h1{font-size:clamp(26px,6.2vw,38px);margin:6px 0 8px;letter-spacing:-.6px;line-h
 .seg button{font:inherit;font-size:15.5px;font-weight:700;border:0;background:transparent;color:var(--sub2);min-height:46px;border-radius:10px;cursor:pointer}
 .seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .seg3{grid-template-columns:1fr 1fr 1fr}
-.form{border:1px solid #D4D1F5;background:#F5F8FF;border-radius:16px;padding:14px}
+.form{border:1px solid #BBDDCB;background:var(--gray2);border-radius:16px;padding:14px}
 .form label,.form .lb{display:block;font-size:14px;font-weight:700;margin:0 0 4px}
 .form input,.form select,.form textarea{width:100%;font:inherit;font-size:16px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);min-width:0;box-sizing:border-box}
 .form textarea{min-height:132px;padding:10px 12px;line-height:1.55;resize:vertical}
-.form input:focus,.form select:focus,.form textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(67,56,202,.15)}
+.form input:focus,.form select:focus,.form textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(10,107,74,.18)}
 .form .hint{font-size:13px;color:var(--sub2);margin:4px 0 10px;line-height:1.5}
 .form .opt{font-size:12px;font-weight:700;color:var(--sub2);background:#fff;border:1px solid var(--line);border-radius:5px;padding:0 6px;margin-left:4px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
@@ -81,7 +88,7 @@ h1{font-size:clamp(26px,6.2vw,38px);margin:6px 0 8px;letter-spacing:-.6px;line-h
 .sec h2 small{display:block;font-size:13.5px;font-weight:500;color:var(--sub2);margin-top:3px;letter-spacing:0;line-height:1.55}
 .sec p{margin:6px 0 0;font-size:15px;line-height:1.7}
 .basis{font-size:13px!important;color:var(--sub2);line-height:1.6!important}
-.hd{border:2px solid var(--blue);border-radius:18px;padding:16px;background:#fff;margin:16px 0}
+.hd{border:1px solid #86BEA4;border-radius:18px;padding:16px;background:var(--gray2);margin:16px 0}
 .hd .ey{font-size:13px;font-weight:800;color:var(--blue)}
 .hd .big{font-size:clamp(22px,5.6vw,30px);font-weight:900;letter-spacing:-.5px;line-height:1.35;margin:4px 0 6px}
 .hd .big .low{color:var(--down)}.hd .big .high{color:var(--up)}
@@ -98,7 +105,7 @@ h1{font-size:clamp(26px,6.2vw,38px);margin:6px 0 8px;letter-spacing:-.6px;line-h
 .ptab tr.me td{background:var(--blue-l);font-weight:800}
 .ptab tr.ask td{background:#FFFBF0;font-weight:800}
 .bar{position:relative;height:10px;background:var(--gray);border-radius:99px;min-width:40px}
-.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:#A5A1E8}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:#63A488}
 .ck{list-style:none;margin:0;padding:0}
 .ck li{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:15px;line-height:1.6}
 .ck li:last-child{border-bottom:0}
@@ -128,9 +135,9 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #tps,body.rtop #inBox,body.rtop
 </style>
 <script src="../assets/biz.js?v=4" defer></script>   <!-- #86 카드사 심사: 사업자 정보·약관·환불 링크 바닥글 -->
 </head>
-<body>
+<body class="check-mint">
 <header class="top">
-  <a class="brand" href="../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name>집예보</span></a>
+  <a class="brand" href="../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="var(--blue)"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name>집예보</span></a>
   <div class="badge plain">매물 가격 확인</div>
 </header>
 <main class="wrap" id="app">
@@ -405,6 +412,18 @@ function priceFields(kind, p) {
     <div><label for="fRent">월세 (만원)</label><input id="fRent" inputmode="numeric" value="${fmtIn(p.rent)}" placeholder="예: 150"><div class="readout" id="fRentR"></div></div></div>`;
   return `<label for="fPrice">${kind === 'jeonse' ? '전세 보증금' : '매물 가격'} (만원)</label><input id="fPrice" inputmode="numeric" value="${fmtIn(p.price)}" placeholder="예: 125,000 (12억 5,000만 원)"><div class="readout" id="fPriceR"></div>`;
 }
+function exclusiveLabel(area, listingArea) {
+  const exclusive = Number(area);
+  if (!(exclusive > 0) || !Number.isFinite(exclusive)) return '';
+  // 공급면적은 붙여넣은 전용면적과 같은 경우에만 쓰고, 전용 면적으로 평형을 추정하지 않아요.
+  const supply = listingArea && Number(listingArea.supply);
+  const base = `전용 ${exclusive}㎡`;
+  if (Number.isFinite(supply) && supply > exclusive && Math.abs(Number(listingArea.excl) - exclusive) < 0.05) {
+    return `${base} (${Math.round(supply / CK.PY)}평형, 공급면적 기준)`;
+  }
+  const pyeong = (exclusive / CK.PY).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
+  return `${base} (전용 약 ${pyeong}평)`;
+}
 function openForm() {
   const t = S.t, pr = (S.parsed && S.parsed.price) || {}, ar = (S.parsed && S.parsed.area) || null, fl = (S.parsed && S.parsed.floor) || null;
   let kind = S.item && S.item.kind || pr.kind || 'sale'; if ((t === 'comm' || t === 'land') && kind !== 'sale') kind = 'sale';
@@ -423,7 +442,7 @@ function openForm() {
     const confirmArea = preferred.confirm && !explicitBand;
     const range = preferred.range && preferred.range.join('~');
     head = `<b>${esc(d.apt)}</b><small>${esc(sggName(d.code))} ${esc(d.dong)}</small><button type="button" class="linkb" id="reFind">다른 단지 찾기</button>`;
-    body = `<div class="grid3"><div class="w2"><label for="fBand">평형</label><select id="fBand">${b ? '' : '<option value="" selected>평형을 골라 주세요</option>'}${bs.map(u => `<option value="${esc(u[3])}"${u[3] === S.band ? ' selected' : ''}>${esc(u[3])} (전용 ${u[4]}㎡)</option>`).join('')}</select></div>
+    body = `<div class="grid3"><div class="w2"><label for="fBand">평형</label><select id="fBand">${b ? '' : '<option value="" selected>평형을 골라 주세요</option>'}${bs.map(u => `<option value="${esc(u[3])}"${u[3] === S.band ? ' selected' : ''}>${esc(exclusiveLabel(u[4]))} · ${esc(u[3])}</option>`).join('')}</select></div>
       <div><label for="fArea">전용 ㎡ <span class="opt">선택</span></label><input id="fArea" inputmode="decimal" value="${it.area || (ar && ar.excl) || ''}" placeholder="${displayArea || ''}"></div>
       <div><label for="fFloor">층 <span class="opt">선택</span></label><input id="fFloor" inputmode="numeric" value="${it.floor || (fl && fl.floor) || ''}" placeholder="${fl && fl.word ? fl.word + '층' : '예: 12'}"></div></div>
       <p class="hint">${range ? `${ar.py}평형은 전용 ${range}㎡ 범위에서 찾았어요. ` : ''}${confirmArea ? (b ? '실제 전용면적을 확인해 주세요.' : '맞는 평형을 골라 주거나 전용면적을 입력해 주세요.') : '전용 ㎡를 비우면 선택한 전용면적으로 계산해요.'}</p>
@@ -559,7 +578,7 @@ function dotsSvg(pts, price, W, fmt) {
   let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) { lo *= 0.97; hi *= 1.03; }
   const padL = 16, padR = 16, w = Math.max(240, W), plot = w - padL - padR, x = v => padL + (v - lo) / (hi - lo) * plot;
   const H = 118, y0 = 64, fs = 12.5;
-  const cnt = {}, dots = pts.map(p => { const k = Math.round(x(p.amt) / 9); cnt[k] = (cnt[k] || 0) + 1; return `<circle cx="${x(p.amt).toFixed(1)}" cy="${(y0 - (cnt[k] - 1) * 11).toFixed(1)}" r="5" fill="#8C86E0" stroke="#fff" stroke-width="1.5"/>`; }).join('');
+  const cnt = {}, dots = pts.map(p => { const k = Math.round(x(p.amt) / 9); cnt[k] = (cnt[k] || 0) + 1; return `<circle cx="${x(p.amt).toFixed(1)}" cy="${(y0 - (cnt[k] - 1) * 11).toFixed(1)}" r="5" fill="#378566" stroke="#fff" stroke-width="1.5"/>`; }).join('');
   const ax = `<line x1="${padL}" x2="${w - padR}" y1="${y0 + 9}" y2="${y0 + 9}" stroke="#D1D6DB" stroke-width="2" stroke-linecap="round"/>`;
   const lab = (v, a, yy, t, c) => `<text x="${x(v).toFixed(1)}" y="${yy}" font-size="${fs}" text-anchor="${a}" fill="${c || '#4E5968'}" font-weight="700">${esc(t)}</text>`;
   const minT = lab(pts[0].amt, 'start', y0 + 30, '최저 ' + fmt(pts[0].amt)), maxT = lab(pts[pts.length - 1].amt, 'end', y0 + 30, '최고 ' + fmt(pts[pts.length - 1].amt));
@@ -639,10 +658,10 @@ async function evalApt(o, request) {
   if (ht) { jr = M.jrNow(ht); if (jr[0] > 0) { const i = ht.months.indexOf(jr[1]); jeon = Math.round(ht.j[i] / u[4] * area); saleM = Math.round(ht.s[i] / u[4] * area); } }
   S.last = { o, r, u, d, area, scope, jeon, jr, saleM };
   const scopeTag = scope === 'similar' ? '이 평형 거래가 적어 비슷한 평형(전용 ±15%)까지 합쳐 계산했어요' : scope === 'near' ? `이 단지 거래가 적어 ${d.dong} 같은 평형대 다른 단지 거래로 계산했어요` : '';
-  const who = `${esc(d.dong)} ${esc(d.apt)} · ${esc(u[3])} · 전용 ${area}㎡${o.floor ? ' · ' + o.floor + '층' : o.word ? ' · ' + o.word + '층' : ''}`;
+  const who = `${esc(d.dong)} ${esc(d.apt)} · ${esc(exclusiveLabel(area, S.parsed && S.parsed.area))}${o.floor ? ' · ' + o.floor + '층' : o.word ? ' · ' + o.word + '층' : ''}`;
   let html = '';
   if (o.kind === 'sale') {
-    if (!r) html += `<div class="hd"><div class="ey">매물 가격 평가</div><div class="big">최근 12개월 이 평형 매매가 없어요</div><p class="who">${who}</p><dl class="kv"><dt>매물 가격</dt><dd>${won(o.price)}</dd>${latest ? `<dt>같은 평형 마지막 실거래</dt><dd>${won(latest.amt)}<br><small class="basis">${esc(dealDate(latest))} 계약 · 전용 ${latest.area}㎡${latest.floor ? ' · ' + latest.floor + '층' : ''}</small></dd>` : ''}</dl></div>`;
+    if (!r) html += `<div class="hd"><div class="ey">매물 가격 평가</div><div class="big">최근 12개월 이 평형 매매가 없어요</div><p class="who">${who}</p><dl class="kv"><dt>매물 가격</dt><dd>${won(o.price)}</dd>${latest ? `<dt>같은 평형 마지막 실거래</dt><dd>${won(latest.amt)}<br><small class="basis">${esc(dealDate(latest))} 계약 · ${esc(exclusiveLabel(latest.area))}${latest.floor ? ' · ' + latest.floor + '층' : ''}</small></dd>` : ''}</dl></div>`;
     else html += headHtml(o, r, who, `<dt>매물 가격</dt><dd>${won(o.price)}</dd><dt>비교 기준</dt><dd>${won(r.base)}<br><small class="basis">${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 계약 ${r.n}건 · ㎡당 중간값 ${won(Math.round(r.ppm))} × 전용 ${area}㎡${r.few ? ' · 거래가 적어 참고만 해 주세요' : ''}</small></dd><dt>층</dt><dd><small class="basis">${esc(ffLine(r.ff))}</small></dd>`, scopeTag + (r.widened ? (scopeTag ? ' · ' : '') + `최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 12개월로 넓혔어요` : ''));
   } else {
     /* 전세·월세 매물 */
@@ -664,7 +683,7 @@ async function evalApt(o, request) {
   const pe = CK.peers(around.units, u, to, pick, around.distanceOf, area).slice(0, 8);
   if (pe.length) {
     const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
-    const rows = pe.map(x => `<tr><td>${esc(x.apt)}<br><small>${esc(x.dong)}${x.m == null ? '' : ' · 직선 약 ' + Math.round(x.m / 10) * 10 + 'm'} · 전용 ${x.latest.area}㎡</small><div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(x.latest.amt)}<br><small>${won(Math.round(x.ppm))}/㎡ · ${esc(dealDate(x.latest))}<br>최근 12개월 ${x.n12}건</small></td></tr>`);
+    const rows = pe.map(x => `<tr><td>${esc(x.apt)}<br><small>${esc(x.dong)}${x.m == null ? '' : ' · 직선 약 ' + Math.round(x.m / 10) * 10 + 'm'} · ${esc(exclusiveLabel(x.latest.area))}</small><div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${won(x.latest.amt)}<br><small>${won(Math.round(x.ppm))}/㎡ · ${esc(dealDate(x.latest))}<br>최근 12개월 ${x.n12}건</small></td></tr>`);
     if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${won(o.price)}<br><small>${won(Math.round(meP))}/㎡</small></td></tr>`);
     const basis = around.distanceOf ? `${esc(around.basis)} 직선 ${CK.PEER_RANGE_M / 1000}km` : `${esc(around.basis)} 내 비교 · 거리 자료 없음`;
     html += `<div class="sec"><h2>근처 비슷한 단지 매매<small>${basis} · 비슷한 전용면적의 최근 24개월 마지막 실거래</small></h2><table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">실거래가</th></tr></thead><tbody>${rows.join('')}</tbody></table>
@@ -757,7 +776,7 @@ async function evalBld(o) {
   /* 전세: 이 건물 최근 전세 계약(오피스텔 jl · 빌라 jl) ㎡당 중간값 */
   const jl = (u.jl || []).map(t => ({ ym: String(t[0]).slice(0, 6), area: +t[1], dep: +t[3] })).filter(t => t.area > 0 && t.dep > 0 && t.ym >= CK.ymAdd(vto, -11));
   const jeon = jl.length ? Math.round(CK.median(jl.map(t => t.dep / t.area)) * area) : 0;
-  const nm = bldName(u), who = `${esc(nm)} · 전용 ${area}㎡${o.floor ? ' · ' + o.floor + '층' : ''}`;
+  const nm = bldName(u), who = `${esc(nm)} · ${esc(exclusiveLabel(area, S.parsed && S.parsed.area))}${o.floor ? ' · ' + o.floor + '층' : ''}`;
   const tag = scope === 'dong' ? `이 건물 거래가 적어 ${u.d} 비슷한 면적(±20%) ${T_KO[S.t]} 거래로 계산했어요` : (r && r.months > 6 ? `최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 ${r.months}개월로 넓혔어요` : '');
   S.last = { o, r, area };
   let html = '';
