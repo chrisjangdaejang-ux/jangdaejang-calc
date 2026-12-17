@@ -892,6 +892,51 @@
     if (keep.length) txt += '\n앞 답 숫자:\n' + keep.join('\n');
     return txt.slice(0, 1200);
   }
+  async function affordableCandidates(results, t, info, E) {
+    const text = flatOf(t);
+    if (!/(추천|후보|찾아|골라|어디)/.test(text) || !/(매수|매매|구입|살수|살만)/.test(text)) return null;
+    if (/(빌라|오피스텔|상가|건물|토지|다가구|단독|재개발구역)/.test(text)) return null;
+    if (/(전세|월세)/.test(text) && !/(매수|매매|구입)/.test(text)) return null;
+    if (results.some(x => x.tool === 'budget_search')) return null;
+    const found = results.filter(x => x.tool === 'afford' && x.r && x.r.ok && x.r.value && x.r.value.ceiling > 0).pop();
+    if (!found) return null;
+
+    const index = E.ix || (E.ixP ? await E.ixP() : null);
+    const areas = root.JDJ_ARANK || (typeof require === 'function' ? require('./asst-rank.js') : null);
+    if (!index || !areas) return null;
+    const history = (info.turns || []).filter(x => x && x.r === 'u').map(x => x.t);
+    const region = [t, ...history.reverse()].map(q => areas.regionOf(q, index)).find(Boolean);
+    if (region && region.kind === 'amb') return null;
+
+    const conditions = knownFull(t, info).more;
+    // 통근·역 조건은 검색 도구가 정확히 처리할 때만 적용한다.
+    if (/(출퇴근|통근|대중교통|역에서|역근처|역세권)/.test(text) || conditions['출퇴근지']) return null;
+    if (conditions['평형'] && !conditions['평형'].endsWith('㎡')) return null;
+    const area = parseInt(conditions['평형'], 10) || 0;
+    const v = found.r.value;
+    // 검색 상한에는 사용자가 직접 말한 더 낮은 예산도 반영한다.
+    const cap = conditions['예산 상한'] && E.G && E.G.moneys ? E.G.moneys(conditions['예산 상한'])[0] : null;
+    const place = region ? region.name : '서울';
+    const args = { deal: 'sale', kind: 'apt', region: place, max: cap && cap.v > 0 ? Math.min(v.ceiling, cap.v) : v.ceiling, n: '3' };
+    if (area) args.area = area;
+    const match = await TL().run({ id: 'afford-candidates', tool: 'budget_search', args }, Object.assign({}, E, { ix: index }));
+    if (!match || !match.ok || !match.tbl) return null;
+
+    const inputs = found.args || {};
+    const assumptions = [found.r.assumed, ...(found.r.assume || []).filter(x => /무주택|생애 첫|1주택|금리 연|수도권 비규제|기존 대출/.test(x))].filter(Boolean).slice(0, 5);
+    const example = !region || !!found.r.assumed || !knownGot(t, info)['소득'];
+    const intro = `${example ? '예시 계산으로는' : '입력하신 조건으로는'} ${v.groupName || '계산에 사용한 지역 조건'}에서 집값 상한이 약 **${won(v.ceiling)}**이에요.`;
+    const costs = v.at && v.at.cost != null ? `대출 약 ${won(v.at.loan)} · 월 상환 약 ${won(v.at.pay)} · 포함된 취득세·중개보수·기타비용 약 ${won(v.at.cost)}예요.` : '';
+    const scope = region ? `${place}의 같은 면적 실거래로 후보를 골랐어요.` : '희망 지역을 아직 확인하지 못해 서울 실거래를 예시로 골랐어요.';
+    const next = '후보는 최근 실거래의 면적·가격·거래 건수로 비교했어요. 지금 나온 매물은 따로 확인해야 해요.';
+    const ask = region ? '어느 역이나 생활권을 중심으로 볼까요?' : '희망 지역이나 주로 출퇴근하는 곳을 알려 주세요.';
+    const details = inputs.income && example ? `연소득 ${won(inputs.income)}을 기준으로 계산했어요.` : '';
+    return {
+      result: { tool: 'budget_search', args, r: match },
+      text: [intro, costs, details, ...assumptions, scope, next, ask].filter(Boolean).join('\n\n'),
+      confirmed: region ? { ...args, max: undefined, n: undefined } : null
+    };
+  }
   async function chatAnswer(gw, E, t, info, hst) {
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
@@ -936,14 +981,17 @@
       prior.push({ tool: name, r: res }); return res;
     });
     if (!r || !r.ok) return { fallback: (r && r.why) || 'chat', lat: r && r.lat };
+    const fallbackCandidates = await affordableCandidates(r.results, t, info, E).catch(() => null);
+    if (fallbackCandidates) r.results = r.results.concat(fallbackCandidates.result);
     const rs = r.results.map(x => x.r);
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
-    const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
+    const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: fallbackCandidates ? fallbackCandidates.text : card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
+    if (fallbackCandidates && fallbackCandidates.confirmed) used.push({ tool: 'budget_search', args: fallbackCandidates.confirmed });
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
     const bsr = (r.results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.ok && x.r.tbl).pop();
-    if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
+    if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: v.tbl.hrefs }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
     /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
     if (!bsr) { const qx = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
     /* 단지 비교 표(대표 12/16 15:49 — 경쟁 AI 는 두 단지를 표로 한눈에): danji_compare 결과를 표로, 재건축 단지면 redev_zone 의 진행 단계·착공 예상 줄을 더함(경쟁 AI 표에 없는 줄) */
@@ -1136,10 +1184,15 @@
     flush();
     return out.join('');
   }
-  /** 작은 표(카드 기준 기간별 값·건수) — 모든 칸 escape */
-  function tblH(T, e) {
+  /** 추천 표는 도구가 확인한 개별 부동산 주소를 이름에 연결한다. */
+  function tblH(T, e, href = x => x) {
     if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
-    return `<div class="hy-tw"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map(r => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${e(c)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note ? `<p class="hy-m">${e(T.note)}</p>` : ''}</div>`;
+    const name = (label, i) => {
+      const link = Array.isArray(T.hrefs) && T.hrefs[i];
+      return typeof link === 'string' && /^(?:mine|jeonse)\/\?[^\s]+$/.test(link)
+        ? `<a class="hy-property-link" href="${e(href(link))}">${e(label)}</a>` : e(label);
+    };
+    return `<div class="hy-tw"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, j) => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${name(c, j)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note ? `<p class="hy-m">${e(T.note)}</p>` : ''}</div>`;
   }
   /** 기준 줄 중복 빼기: 같은 줄 두 번, 답 글에 이미 그 날짜·기간이 그대로 있는 줄 */
   function dedupAsOf(a, text) {
@@ -1183,7 +1236,7 @@
       const asOf = dedupAsOf(hy.asOf, hy.t);
       const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (Array.isArray(hy.assume) && hy.assume.length ? `<p class="hy-m"><b>가정</b> ${hy.assume.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
       const rest0 = paras.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 빈 '더 보기' 숨김(대표 12/13)
-      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${missH}${tblH(hy.tbl, e)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
+      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${missH}${tblH(hy.tbl, e, href)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
         + linkRow(hy, e, href) + qk(hy.quick) + '</div>';
     }
     if (hy.kind === 'lead') return `<div class="gb bot hy">${W}${e(hy.t)}</div>`;
@@ -1210,6 +1263,7 @@
     + '.hy-miss{margin:6px 0;padding:8px 10px;border-radius:10px;background:#FFF7E6;font-size:14.5px;line-height:1.55;color:#191F28}'
     + '.hy-more{margin:2px 0 6px}.hy-more>summary{list-style:none;display:inline-flex;align-items:center;min-height:36px;font-size:13.5px;font-weight:800;color:#3730A3;cursor:pointer}.hy-more>summary::-webkit-details-marker{display:none}.hy-more>summary .c,.hy-more[open]>summary .o{display:none}.hy-more[open]>summary .c{display:inline}.hy-more[open]>summary{color:#4E5968}'
     + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
+    + '.hy-property-link{display:inline-flex;align-items:center;min-height:44px;color:#3730A3;text-decoration:underline;text-underline-offset:2px}.hy-property-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}'
     + '.hy-und2{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:#4E5968;overflow-wrap:anywhere}.hy-und2 b{color:#191F28;font-weight:700;margin-right:2px}'
     + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
