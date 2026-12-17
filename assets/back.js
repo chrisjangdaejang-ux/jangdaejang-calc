@@ -5,7 +5,7 @@
    - 검색·공유 링크로 바로 들어왔으면 '← 홈으로'(홈 링크).
    - 한 화면 안에서 내용만 바뀌는 흐름(탭·고른 건물·질문 단계)은 화면이 history.state 에 { jbn: 깊이, jbl: '돌아갈 곳 이름' } 을 남기면
      '← (그 이름)으로' + 뒤로 가기. 내 집 시세(mine/)는 JDJ_BACK.inpage() 로 탭·건물 바꿈을 기록에 쌓는다.
-   - 첫 화면(홈)·머리줄이 없는 화면(고객용 카드 brief/c 등)·<body data-noback> 화면에는 붙이지 않는다.
+   - 첫 화면(홈)·머리줄이 없는 화면은 제외한다. 본문 뒤로가기 줄을 숨기는 화면은 머리줄에 버튼을 둔다.
    - 이미 위치 표시(nav.bc, 단지·지역 검색용 페이지)가 있으면 위치 표시는 새로 만들지 않는다.
    tools/back-test.js 가 이름표·조사(로/으로)·판단 규칙을 확인한다. */
 (function (root) {
@@ -154,7 +154,7 @@
   /* 우리 링크를 눌러 온 기록은 이 화면을 열 때 한 번만 읽고 지움(나중에 검색으로 바로 들어온 것과 헷갈리지 않게) — 대신 이 기록 칸(history.state.jbf)에 적어 둠 */
   var NAV0 = readJ(NAV_K);
   try { var s0 = SS(); if (s0) s0.removeItem(NAV_K); } catch (e) {}
-  var bar = null, btn = null, bc = null, dec = null, cont = null;
+  var bar = null, btn = null, bc = null, dec = null, cont = null, heading = null;
 
   /* 우리 링크를 누를 때 '어디서 왔는지' 기록(referrer 를 안 보내는 화면에서도 돌아갈 곳을 알 수 있게) */
   document.addEventListener('click', function (e) {
@@ -182,8 +182,9 @@
     if (document.getElementById('jbk-css')) return;
     var st = document.createElement('style'); st.id = 'jbk-css';
     st.textContent =
-      '.jbk{box-sizing:border-box;width:100%;margin:0 auto;padding-top:8px;padding-bottom:0;display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:2px;font-family:inherit}' +
+      '.jbk{position:sticky;top:var(--jdj-back-top,64px);z-index:35;background:#fff;box-sizing:border-box;width:100%;margin:0 auto;padding-top:6px;padding-bottom:6px;display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:2px;font-family:inherit}' +
       '.jbk-btn{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 14px 0 12px;border:1px solid #D5DEEC;border-radius:12px;background:#fff;color:#4338CA;font-size:15px;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 2px rgba(15,23,42,.04)}' +
+      '.jbk-inline{min-width:44px;justify-content:center;padding:0;margin-inline-end:8px}' +
       '.jbk-btn:hover{background:#F3F7FF;border-color:#B9CBF3}' +
       '.jbk-btn:focus-visible{outline:3px solid rgba(67,56,202,.35);outline-offset:2px}' +
       '.jbk-bc{display:flex;flex-wrap:wrap;align-items:center;min-width:0;font-size:13.5px;color:#6B7684;line-height:1.3}' +
@@ -193,7 +194,7 @@
       '.jbk-bc b{font-weight:700;color:#333D4B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw;display:inline-block;vertical-align:middle}' +
       '.jbk-solo{flex:none;padding-left:12px;padding-right:12px;padding-bottom:6px}' +
       '@media(max-width:420px){.jbk-btn{font-size:14.5px;padding:0 12px 0 10px}.jbk-bc{font-size:13px}}' +
-      '@media print{.jbk{display:none!important}}';
+      '@media print{.jbk,.jbk-inline{display:none!important}}';
     document.head.appendChild(st);
   }
   /* 본문 칸(main 또는 머리줄 다음 칸)과 같은 폭·왼쪽 여백 */
@@ -213,7 +214,12 @@
   function paint() {
     if (!bar) return;
     dec = state();
-    btn.textContent = dec.text;
+    if (btn.classList.contains('jbk-inline')) {
+      btn.textContent = '←';
+      btn.setAttribute('title', dec.text.replace(/^←\s*/, ''));
+    } else {
+      btn.textContent = dec.text;
+    }
     btn.setAttribute('href', JB.SITE + (dec.mode === 'back' && dec.href ? dec.href : ''));
     btn.setAttribute('data-mode', dec.mode);
     btn.setAttribute('aria-label', dec.mode === 'home' ? '홈으로 가기' : dec.text.replace(/^←\s*/, '') + ' 돌아가기');
@@ -227,39 +233,65 @@
   }
   API.refresh = paint;
 
+  function syncTop() {
+    if (!heading || !bar) return;
+    var top = heading.getBoundingClientRect().height;
+    var bottom = top + (bar.isConnected ? bar.getBoundingClientRect().height : 0);
+    document.documentElement.style.setProperty('--jdj-back-top', top + 'px');
+    document.documentElement.style.setProperty('--jdj-back-bottom', bottom + 'px');
+  }
+
   function build() {
     if (HERE === null || HERE === '' || bar) return;
     var B = document.body, head = document.querySelector('body > header.top, header.top');
-    if (!B || !head || B.hasAttribute('data-noback')) return;
+    if (!B || !head) return;
+    heading = head;
     css();
     bar = document.createElement('nav'); bar.className = 'jbk'; bar.setAttribute('aria-label', '이전 화면과 지금 위치');
     btn = document.createElement('a'); btn.className = 'jbk-btn'; btn.setAttribute('data-track', 'nav_back');
-    bar.appendChild(btn);
-    if (!document.querySelector('nav.bc, .bc[aria-label="위치"]')) { bc = document.createElement('div'); bc.className = 'jbk-bc'; bar.appendChild(bc); }
+    var inline = B.hasAttribute('data-noback');
+    if (inline) {
+      btn.classList.add('jbk-inline');
+      head.insertBefore(btn, head.firstChild);
+    } else {
+      bar.appendChild(btn);
+    }
+    if (!inline && !document.querySelector('nav.bc, .bc[aria-label="위치"]')) { bc = document.createElement('div'); bc.className = 'jbk-bc'; bar.appendChild(bc); }
     var nx = head.nextElementSibling;
     while (nx && /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(nx.tagName)) nx = nx.nextElementSibling;
     var mn = document.querySelector('main');
     cont = mn && mn.parentNode === head.parentNode ? mn : nx;
-    if (cont) {
+    if (!inline && cont) {
       var ds = getComputedStyle(cont).display;
       if (/flex|grid/.test(ds) && cont.tagName !== 'MAIN') bar.classList.add('jbk-solo');   // 지도처럼 칸 전체가 화면 높이를 채우는 곳
       cont.parentNode.insertBefore(bar, cont);
-    } else { bar.classList.add('jbk-solo'); head.parentNode.insertBefore(bar, head.nextSibling); cont = null; }
+    } else if (!inline) { bar.classList.add('jbk-solo'); head.parentNode.insertBefore(bar, head.nextSibling); cont = null; }
     if (getComputedStyle(B).display === 'flex') bar.style.flex = 'none';
     btn.addEventListener('click', function (e) {
       if (!dec || dec.mode !== 'back' || e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;   // 새 탭으로 열기는 링크 그대로
       e.preventDefault();
       gesture = 0;
       var before = location.href, left = false;
-      addEventListener('pagehide', function () { left = true; }, { once: true });
+      var navigated = function () { left = true; };
+      addEventListener('pagehide', navigated, { once: true });
+      addEventListener('popstate', navigated, { once: true });
       history.back();
-      setTimeout(function () { if (!left && location.href === before && document.visibilityState !== 'hidden') location.href = btn.getAttribute('href') || JB.SITE; }, 700);
+      setTimeout(function () {
+        removeEventListener('pagehide', navigated);
+        removeEventListener('popstate', navigated);
+        if (!left && location.href === before && document.visibilityState !== 'hidden') location.href = btn.getAttribute('href') || JB.SITE;
+      }, 700);
     });
-    paint(); align();
+    paint(); align(); syncTop();
     if (dec && dec.mode === 'back' && dec.from !== 'state' && !document.referrer && history.replaceState) {
       try { var cs0 = history.state && typeof history.state === 'object' ? history.state : {}, ns0 = {}; for (var k0 in cs0) ns0[k0] = cs0[k0]; ns0.jbf = dec.href; (API._origR || history.replaceState.bind(history))(ns0, ''); } catch (e) {}
     }
-    var rz = 0; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(align, 120); });
+    if (typeof ResizeObserver === 'function') {
+      var observer = new ResizeObserver(syncTop);
+      observer.observe(heading);
+      if (!inline) observer.observe(bar);
+    }
+    var rz = 0; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { align(); syncTop(); }, 120); });
     rememberName();
   }
 
@@ -268,7 +300,7 @@
      화면 코드는 지금처럼 history.replaceState 로 주소만 바꾸면 된다: 사람이 누른 직후(5초 안)에 key 가 바뀌면 replace 대신 push 로 쌓는다.
      처음 열 때·뒤로 가기로 되돌리는 중에는 쌓지 않는다(예전 주소 ?sd=&d=&t=v&vb= 그대로 열림). */
   var gesture = 0, restoring = false, rtimer = 0;
-  ['pointerdown', 'keydown', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (!(e.target && e.target.closest && e.target.closest('.jbk'))) gesture = Date.now(); }, true); });
+  ['pointerdown', 'keydown', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (!(e.target && e.target.closest && e.target.closest('.jbk,.jbk-btn'))) gesture = Date.now(); }, true); });
   API.inpage = function (opt) {
     if (!opt || typeof opt.key !== 'function' || API._inpage) return;
     API._inpage = opt;
