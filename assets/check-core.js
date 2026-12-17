@@ -55,7 +55,7 @@
   }
   /* 금액 한 덩어리(정규식 조각) — 뒤에 ㎡·평·층·동·호가 붙은 숫자는 금액으로 보지 않아요 */
   var NUM = '\\d[\\d,]*(?![\\d,])';
-  var NOT_UNIT = '(?!\\s*(?:㎡|m²|m2|평|층|동|호|년|%|세대|개|분|차|단지|km|m\\b))';   // '4차'·'2단지'는 금액이 아님(대표 12/17 20:23 '대림이편한세상4차' → '4' 를 금액으로 지워 4차가 빠졌음)
+  var NOT_UNIT = '(?!\\s*(?:㎡|m²|m2|평|층|동|호|년|%|세대|개|분|차|단지|가(?!격)|km|m\\b))';   // '4차'·'2단지'는 금액이 아님(대표 12/17 20:23 '대림이편한세상4차' → '4' 를 금액으로 지워 4차가 빠졌음)
   var MONEY = '(?:' + NUM + '(?:\\.\\d+)?\\s*억(?:\\s*' + NUM + NOT_UNIT + '(?:\\s*천(?:\\s*\\d+' + NOT_UNIT + ')?)?\\s*만?(?:\\s*원)?)?'
     + '|' + NUM + '\\s*천(?:\\s*\\d+' + NOT_UNIT + ')?\\s*만(?:\\s*원)?'
     + '|' + NUM + '(?:\\.\\d+)?\\s*만\\s*원?'
@@ -131,7 +131,7 @@
   }
 
   /* 단지 이름이 아닌 낱말(매물 글에 흔한 말) */
-  var STOP = ['매매', '전세', '월세', '반전세', '보증금', '전용', '공급', '면적', '계약', '층', '저층', '중층', '고층', '해당층', '방', '욕실', '화장실', '남향', '남동향', '남서향', '동향', '서향', '북향',
+  var STOP = ['매매가', '매도가', '호가', '희망가', '가격', '금액', '매가', '매매', '전세', '월세', '반전세', '보증금', '전용', '공급', '면적', '계약', '층', '저층', '중층', '고층', '해당층', '방', '욕실', '화장실', '남향', '남동향', '남서향', '동향', '서향', '북향',
     '확장', '올수리', '수리', '리모델링', '급매', '급급매', '초급매', '입주', '즉시입주', '입주가능', '협의', '가능', '융자', '융자없음', '대출', '주차', '관리비', '엘리베이터', '역세권', '학군', '초품아',
     '매물', '가격', '호가', '희망가', '금액', '만원', '억', '아파트', '단지', '동', '호', '세대', '거실', '주방', '베란다', '발코니', '시스템', '에어컨', '옵션', '풀옵션', '인테리어', '조망', '뷰', '한강뷰',
     '네고', '문의', '연락', '주세요', '드립니다', '있음', '없음', '좋음', '깨끗', '깔끔', '신축', '구축', '준공', '사용승인', '년식', '현관', '구조', '판상형', '타워형', '복도식', '계단식', '중개', '부동산',
@@ -141,7 +141,7 @@
   function nameHint(text) {
     var t = String(text || '').replace(/\r/g, '\n');
     var m, label = /(?:단지\s*명?|아파트\s*명|건물\s*명|매물\s*명)\s*[:：]\s*([^\n,/|]+)/.exec(t);
-    var dong = '', sgg = '';
+    var dong = '', sgg = '', sggLv = 0, places = [];
     var all = t.replace(/https?:\/\/\S+/g, ' ').replace(new RegExp(MONEY, 'g'), ' ').replace(/[\[\]{}()<>"'“”‘’!?~·•★☆※#@*=+_|\\]/g, ' ').replace(/[,:：/／]/g, ' ');
     var toks = all.split(/\s+/).filter(Boolean);
     var keep = [];
@@ -149,13 +149,21 @@
       var w = toks[i].replace(/^[.\-]+|[.\-]+$/g, '');
       if (!w || w.length < 2 && !/^\d+차$/.test(w)) continue;
       if (/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)(특별시|광역시|특별자치시|특별자치도|도)?$/.test(w)) continue;
-      if (/^[가-힣]{1,5}(시|군|구)$/.test(w) && !/아파트|단지/.test(w)) { if (/구$/.test(w)) sgg = sgg || w; continue; }
-      if (/^[가-힣]{1,5}\d?(동|가|읍|면|리)$/.test(w) && !/^\d/.test(w) && w.length <= 6 && !/단지|타운|마을|빌$/.test(w)) { if (/동$/.test(w)) dong = dong || w; continue; }
+      /* 시·군·구 · 동·가·읍·면·리(대표 12/17 21:18 화면 실사용 시험: '양구군 서희스타힐스'·'영월읍 하송리 드림채'·'송천동1가 한양'이 서울 같은 이름 단지로 감) */
+      if (/^[가-힣]{1,5}(시|군|구)$/.test(w) && !/아파트|단지/.test(w)) { var lv = /구$/.test(w) ? 3 : /군$/.test(w) ? 2 : 1; if (lv >= sggLv) { sgg = w; sggLv = lv; } continue; }
+      /* 리는 보통 2~3글자(하송리·관촌리) — '세림아름누리'·'웰니스고수리' 같은 단지 이름은 장소로 보지 않음(실사용 시험 12/17) */
+      if (STOP.indexOf(w) < 0 && /^[가-힣]{1,5}\d?(동|가|읍|면|리)$/.test(w) && w.length <= (/리$/.test(w) ? 4 : 6) && !/단지|타운|마을|빌$/.test(w) && (!/가$/.test(w) || /\d가$/.test(w))) { places.push(w); continue; }   // '가'는 '송천동1가'처럼 숫자 뒤만('롯데인벤스가'는 이름)
       if (STOP.indexOf(w) >= 0 || STOP_RE.test(w)) continue;
       if (/[㎡]|m²|m2/.test(w) || /^\d+(\.\d+)?(평|층)/.test(w)) continue;
       if (!/[가-힣A-Za-z]/.test(w)) continue;
       keep.push(w);
     }
+    /* 이름이 하나도 안 남았으면 장소처럼 생긴 낱말 하나('대동' 아파트)를 이름으로 */
+    if (!keep.length && !label) { var ni = -1; for (var q = 0; q < places.length; q++) if (/(동|리)$/.test(places[q])) { ni = q; break; } if (ni >= 0) keep.push(places.splice(ni, 1)[0]); }
+    for (var pi = 0; pi < places.length; pi++) { var pw0 = places[pi];
+      if (/리$/.test(pw0) && pi > 0 && /(읍|면)$/.test(places[pi - 1])) { dong = places[pi - 1] + ' ' + pw0; break; }
+      if (!dong && /(동|가|리)$/.test(pw0)) dong = pw0; }
+    if (!dong) for (var pj = 0; pj < places.length; pj++) if (/(읍|면)$/.test(places[pj])) { dong = places[pj]; break; }
     var name = label ? label[1].trim() : keep.slice(0, 3).join(' ');
     return { name: name.replace(/\s+/g, ' ').trim().slice(0, 40), dong: dong, sgg: sgg };
   }
@@ -293,17 +301,27 @@
     if (qc && nc && sc >= 0.3) sc += qc === nc ? 0.5 : -1;   // 차수는 이름이 어느 정도 맞을 때만(상지리츠빌4차 ≠ 이편한세상4차)
     return sc;
   }
-  /** groups: 단지 묶음 목록({ code, dong, apt, al, n }) → 같은 동에서 이름이 맞는 단지(점수 순). 점수 0.4 미만은 버림 */
-  function inDong(groups, dong, name) {
-    if (!dong || !name) return [];
+  /** 자료의 동('영월읍 하송리'·'송천동1가')이 글의 동·읍·면·리와 맞나 */
+  function dongHit(dd, dong) {
+    if (!dong) return true; dd = String(dd || '');
+    if (dd === dong) return true;
+    var a = dd.split(' '), b = String(dong).split(' ');
+    return b.every(function (w) { return a.indexOf(w) >= 0; });
+  }
+  /** groups: 단지 묶음 목록({ code, dong, apt, al, n }) → 그 지역(동·읍·면·리, 시·군·구 이름 sgg — sggOf(code) 로 이름)에서 이름이 맞는 단지(점수 순). 점수 0.4 미만은 버림 */
+  function inRegion(groups, reg, name, sggOf) {
+    reg = reg || {}; if (!name || !(reg.dong || reg.sgg)) return [];
     var out = [];
     (groups || []).forEach(function (d) {
-      if (!d || d.dong !== dong) return;
-      var sc = [d.apt].concat(d.al || []).reduce(function (m, n) { return Math.max(m, nameScore(name, n, dong)); }, 0);
+      if (!d || !dongHit(d.dong, reg.dong)) return;
+      if (reg.sgg && sggOf && String(sggOf(d.code) || '').indexOf(reg.sgg) < 0) return;
+      var dw = String(d.dong || '').split(' ').pop();
+      var sc = [d.apt].concat(d.al || []).reduce(function (m, n) { return Math.max(m, nameScore(name, n, dw)); }, 0);
       if (sc >= 0.4) out.push({ d: d, sc: sc });
     });
     return out.sort(function (a, b) { return b.sc - a.sc || (b.d.n || 0) - (a.d.n || 0); }).map(function (x) { return x.d; });
   }
+  function inDong(groups, dong, name) { return dong ? inRegion(groups, { dong: dong }, name) : []; }
   function kmOf(a, b) { if (!a || !b) return null; var dx = (a[0] - b[0]) * 88.2, dy = (a[1] - b[1]) * 111; return Math.sqrt(dx * dx + dy * dy); }
   /** 근처 같은 평형대 단지 ㎡당 비교. xyOf(u) → [경도, 위도] 를 주면 같은 동만이 아니라 반경 R km 안 단지까지(다른 구 단지도 units 에 있으면 함께).
       대표 12/17 20:43 '가까운 지역부터 비교하고 사용자가 원하면 점점 넓혀 주는 방식' → R 을 주면 그 반경만, 안 주면 1km(다른 단지 3곳 미만이면 다음 단계로).
@@ -482,7 +500,7 @@
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
     prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
-    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
+    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_CHECK = API;
 })(typeof self !== 'undefined' ? self : this);

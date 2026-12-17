@@ -1755,7 +1755,7 @@ function nationwideAsk(q) {
       const tag = document.createElement('script');
       tag.src = JB.SITE + src; tag.onload = resolve; tag.onerror = reject; document.head.appendChild(tag);
     });
-    nationwideSearch = load('assets/ask-core.js?v=17').then(() => load('assets/ask.js?v=18'))
+    nationwideSearch = load('assets/ask-core.js?v=17').then(() => load('assets/ask.js?v=19'))
       .then(() => window.JDJ_ASK).catch(() => { nationwideSearch = null; return null; });
   }
   return nationwideSearch.then(a => a ? a.ask(q) : null).catch(() => null);
