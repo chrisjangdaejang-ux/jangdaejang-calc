@@ -23,15 +23,33 @@
     if (NEWK.test(k) && !STRICT.test(t)) return '';
     return VOLW.test(t) ? k : '';
   }
+  // 명시한 조회 기간만 반환한다. 비교 기준·불분명한 기간은 AI 인자로 강제하지 않는다.
+  const MONTH_WORDS = { 한:1, 두:2, 세:3, 석:3, 네:4, 넉:4, 다섯:5, 여섯:6, 일곱:7, 여덟:8, 아홉:9, 열:10, 열한:11, 열두:12 };
+  function explicitMonths(text) {
+    const q = String(text || '').split(/말고|아니라/).pop();
+    if (/(?:\d|한|두|세|석|네|넉)\s*(?:달|개월)?\s*[~～–-]\s*(?:\d|한|두|세|석|네|넉)|한두\s*달|두세\s*달|서너\s*달/.test(q)) return null;
+    const periods = new Set();
+    const re = /(?<![\d.,])(\d{1,2})\s*(?:개월|달)|(?:^|[^가-힣\d]|최근|지난|요새|요즘)(열한|열두|한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열)\s*달|(?<![\d.])(반\s*년|1\s*년|일\s*년|한\s*해)/g;
+    for (const m of q.matchAll(re)) {
+      const tail = q.slice(m.index + m[0].length).trimStart();
+      if (/^(?:전(?!체|세|월세)|후|뒤|반|째|이상|이하|미만|치고|말고|만기|계약|보유|살았|거주|거치|이자|연체)/.test(tail)) continue;
+      const n = m[1] ? +m[1] : m[2] ? MONTH_WORDS[m[2]] : m[3].startsWith('반') ? 6 : 12;
+      if (n < 1 || n > 12) return null;
+      periods.add(n);
+    }
+    return periods.size === 1 ? [...periods][0] : null;
+  }
   const NEWK = /^(apt|villa|off|shop|building|factory)$/;
   const STRICT = /(거래\s*량|거래\s*건수|매매\s*건수|몇\s*건|매매량|손바뀜|거래(?:가|는|이|도)?\s*(?:많|적|늘|줄|활발|뜸|없|있)|많이\s*(?:거래|팔)|거래\s*(?:동향|추이|분위기)|거래\s*(?:돼|되|됐|된))/;
   /** 문장 속 기간(개월) — 없으면 3 */
+  // 기간 단위 없이 최근 흐름·전년 동기를 묻는 거래량 질문은 공용 기본 3개월.
+  function defaultWindow(text) {
+    const q = flat(text);
+    return STRICT.test(q) && /요즘|요새|최근|(?:작년|전년)(?:이랑|하고|과|대비|같은|동기)/.test(q)
+      && !/개월|달|분기|반기|올해|연간|년간|반년|[0-9]월|[0-9]년|한해|일년/.test(q);
+  }
   function monthsOf(text) {
-    const f = flat(text);
-    const m = /(\d{1,2})개월/.exec(f); if (m && +m[1] >= 1 && +m[1] <= 12) return +m[1];
-    if (/(1년|일년|한해|작년대비|올해)/.test(f)) return 12;
-    if (/(반년|6달|여섯달)/.test(f)) return 6;
-    return 3;
+    return explicitMonths(text) || (/올해/.test(flat(text)) ? 12 : 3);
   }
   /** 답 만들기. E: { G(guide-core), VOL?, ctx:{sgg, sido} } → { kind, r(query 결과), card, hy, links } | null */
   async function answer(text, E) {
@@ -109,12 +127,14 @@
       }
     } else {
       nums = [{ k: `${v.dong ? v.area + ' ' : ''}최근 ${v.months}개월(${V.span(v.from, v.to)})`, v: `${N(v.now)}건` }].concat(v.yago == null ? [] : [{ k: '1년 전 같은 때', v: `${N(v.yago)}건` }]);   // 1년 전 자료가 없는 종류·지역(공장·빌라 일부)은 '0건'으로 보이지 않게 칸을 뺌(engine #358)
+      if (v.provisional) nums.push({ k: V.ymKo(v.provisional.month) + ' 계약(신고 중·잠정)', v: N(v.provisional.count) + '건' });
       if (v.dongSum) nums.push({ k: `${v.dong} 최근 12개월`, v: `${N(v.dongSum.now)}건`, s: `그 전 12개월 ${N(v.dongSum.yago)}건` });
       if (v.med && v.med.v) nums.push({ k: `가운데 거래가(${V.ymKo(v.med.ym)})`, v: W(v.med.v), s: kind === 'house' ? '집 크기 섞임' : '평형 섞임' });
       else if (kind !== 'land' && v.prev != null) nums.push({ k: `그 앞 ${v.months}개월`, v: `${N(v.prev)}건` });
       if (kind === 'land' && v.share) nums.push({ k: '그중 지분 거래', v: `${N(v.share.now)}건`, s: `땅 일부만 사고판 것 · 1년 전 ${N(v.share.yago)}건` });
       if (kind === 'land' && v.prices && v.prices[0]) nums.push({ k: `${v.prices[0].jimok} ㎡당 가운데 거래가`, v: `${N(v.prices[0].med)}원`, s: `최근 3년 일반 거래 ${N(v.prices[0].n)}건` });
       say = `${v.area} ${v.kindKo} 거래는 ${V.span(v.from, v.to)} 계약 ${N(v.now)}건으로, ${v.say}.`
+        + (v.provisional ? ' ' + v.provisional.note : '')
         + (kind === 'land' && v.share && v.share.now ? ` 그중 땅 일부만 사고판 지분 거래가 ${N(v.share.now)}건이에요.` : '')
         + (v.dongSum && kind !== 'land' ? ` ${v.dong}만 보면 최근 12개월 ${N(v.dongSum.now)}건(그 전 12개월 ${N(v.dongSum.yago)}건)이에요.` : '')
         + (v.few ? ' 거래가 적어 한두 건으로도 비율이 크게 바뀌어요.' : '')
@@ -146,7 +166,7 @@
     msgs.push({ who: 'bot', hy: { kind: 'next', head: '더 볼 곳', links: A.links.filter(l => !l.ext).map(l => ({ t: l.t, href: l.href })) } });
     return { msgs, hst: null, trace: { local: 'volume', kind: A.kind, tools: ['trade_volume'] } };
   }
-  const API = { detect, answer, maybe, follow, monthsOf, NOT, VOLW };
+  const API = { detect, answer, maybe, follow, monthsOf, explicitMonths, defaultWindow, NOT, VOLW };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
