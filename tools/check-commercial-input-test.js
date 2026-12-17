@@ -41,3 +41,10 @@ console.log('상가 입력', cases.length, '통과');
   }
   console.log('누락 지역 2건 및 비교 최소 건수 3건 통과');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+(async () => {
+  const src = page.match(/const offiSummaryOnly[\s\S]*?async function availOf\(t\) \{[\s\S]*?\n\}/)[0];
+  const ctx = {DATA:'/',Jn:async()=>({sgg:{'28720':{dem:{}},'11110':{n:5,dem:{}}}})};
+  const list = await vm.runInNewContext(src+"\navailOf('offi').then(()=>Array.from(offiSummaryOnly))",ctx);
+  assert.deepEqual(Array.from(list),['28720']);
+  console.log('오피스텔 지역 통계와 건물 거래 자료 구분 통과');
+})().catch(e=>{console.error(e);process.exitCode=1;});

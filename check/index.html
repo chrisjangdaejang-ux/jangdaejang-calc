@@ -268,11 +268,19 @@ $('tps').addEventListener('click', e => { const b = e.target.closest('button[dat
 $('modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) setMode(b.dataset.m); });
 
 /* ───────── 지역 고르기(오피스텔·빌라·상가·건물·토지) ───────── */
+const offiSummaryOnly = new Set();
 const AVAIL = {};   // 종류별 자료가 있는 구 코드
 async function availOf(t) {
   if (AVAIL[t]) return AVAIL[t];
   let set = null;
-  if (t === 'offi') { const x = await Jn(DATA + 'offi/index.json'); set = x && x.sgg ? new Set(Object.keys(x.sgg)) : null; }
+  if (t === 'offi') {
+    const x = await Jn(DATA + 'offi/index.json');
+    if (x && x.sgg) {
+      set = new Set(Object.keys(x.sgg));
+      // 고용·공급 등 지역 통계만 있고 건물 파일이 없는 지역도 있다.
+      for (const g of set) if (!x.sgg[g].n && (x.sgg[g].dem || x.sgg[g].sup) && !x.sgg[g].rs) offiSummaryOnly.add(g);
+    }
+  }
   if (t === 'comm') { const x = await Jn(DATA + 'comm/index.json'); set = x && x.sgg ? new Set(Object.keys(x.sgg)) : null; }
   if (t === 'villa') { const x = await Jn(DATA + 'villa/index.json'); set = x && x.sido ? new Set([].concat(...x.sido.map(s => (s.g || []).map(g => g.c)))) : null; }
   if (t === 'land') { const x = await Jn(DATA + 'land/index.json'); if (x && x.sido) { set = new Set(); S.landIx = x; x.sido.forEach(s => (s.g || []).forEach(g => set.add(g.c))); } }
@@ -300,6 +308,10 @@ $('rSgg').addEventListener('change', onSgg);
 async function onSgg() {
   const g = $('rSgg').value; S.region = { sd: $('rSido').value, g }; S.doc = null; $('dres').innerHTML = ''; $('formBox').hidden = true;
   if (!g) return;
+  if (S.t === 'offi' && offiSummaryOnly.has(g)) {
+    resetAptResult();
+    msg(sggName(g) + '은 현재 오피스텔 건물별 거래 자료가 제공되지 않아요. 다른 시·군·구를 선택해 주세요.'); return;
+  }
   msg('자료를 불러오는 중이에요…');
   const path = S.t === 'offi' ? 'offi/' : S.t === 'villa' ? 'villa/' : S.t === 'comm' ? 'comm/' : 'land/';
   const requestedType = S.t, requestedListing = S.parsed;
@@ -393,7 +405,10 @@ async function search() {
     if (result.selected) choose(0);
     return;
   }
-  if (!S.doc) { msg('먼저 시·군·구를 골라 주세요.'); return; }
+  if (!S.doc) {
+    if (S.t === 'offi' && offiSummaryOnly.has(S.region.g)) return onSgg();
+    msg('먼저 시·군·구를 골라 주세요.'); return;
+  }
   CANDS = findBld(S.doc, q);
   msg(CANDS.length ? '' : `이 지역에서 '${q}'을(를) 찾지 못했어요. 이름 일부나 동 이름(예: 역삼동)으로 찾아 보세요.`);
   $('dres').innerHTML = candHtml(CANDS);
