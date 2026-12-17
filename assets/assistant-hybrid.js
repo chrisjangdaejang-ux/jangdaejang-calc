@@ -585,7 +585,7 @@
      이번 답에 쓴 주 도구 → 그 일을 하는 화면, 사용자가 말한 조건(근거 확인을 통과하고 사용자 글에 있는 값 — 가정값·앞 결과에서 온 값은 빼요)만 주소로 미리 채워 보내요.
      맞는 화면이 없으면 고민 해결 길잡이(solve/?q=질문&form=1 — 양식으로 고르기). sum: '이렇게 이해했어요' 한 줄(잘못 알아들었으면 바로 보이게) */
   const COND_T = '조건 직접 입력해서 찾기';
-  const COND_PRI = ['redev_value', 'redev_zone', 'redev_stage', 'danji_compare', 'transfer_tax', 'acq_tax', 'comp_tax', 'chungyak', 'loan_limit', 'afford', 'switch_funds', 'budget_search', 'villa_gap', 'nonres_rank', 'region_rank', 'recent_trades', 'future_value', 'danji_facility', 'danji_find', 'price_trend', 'region_stats', 'trade_volume', 'supply_info', 'public_stats'];
+  const COND_PRI = ['redev_value', 'redev_zone', 'redev_stage', 'danji_compare', 'transfer_tax', 'acq_tax', 'comp_tax', 'cy_scores', 'chungyak', 'loan_limit', 'afford', 'switch_funds', 'budget_search', 'villa_gap', 'nonres_rank', 'region_rank', 'recent_trades', 'future_value', 'danji_facility', 'danji_find', 'price_trend', 'region_stats', 'trade_volume', 'supply_info', 'public_stats'];
   const KIND_KO = { apt: '아파트', villa: '빌라', offi: '오피스텔' };
   const pathOf = h => String(h || '').replace(/^\.\//, '').split(/[?#]/)[0];
   /** 사용자 글에 있는 값만(근거 확인은 앞 도구 결과 숫자도 통과시키므로 한 번 더 — 주소에 지어낸 값이 들어가지 않게) */
@@ -615,12 +615,18 @@
   const isoD = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
   const whenKo = v => { const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(v || '')); return m ? `${m[1]}년${m[2] ? ` ${+m[2]}월` : ''}${m[3] ? ` ${+m[3]}일` : ''}` : String(v || ''); };
   /** used: [{ tool, args(사용자 값만) }] · o: { t 질문, E, links 답의 링크 } → { t, href, sum[] } */
+  /** 도구 없이 답했을 때 질문 낱말로 그 분야 화면(대표 12/17 13:22 '청약은 청약, 대출은 대출, 양도세는 양도세 — 전체로 넘어가면 불편') — 맞는 분야가 없으면 '' (길잡이) */
+  const CAT_RX = [[/(전세\s*사기|깡통|보증보험|반환보증|등기부|선순위|전세\s*안전)/, 'jeonse/safety/'], [/(청약|가점|특별공급|특공|분양권|당첨|무순위|줍줍)/, 'chungyak/'],
+    [/(양도세|양도소득세|비과세)/, 'tax/#cgt'], [/(취득세)/, 'tax/#acq'], [/(종부세|종합부동산세|보유세|재산세)/, 'tax/#cpt'], [/(증여|상속)/, 'tax/'],
+    [/(대출|LTV|DSR|DTI|주담대|디딤돌|보금자리|이자)/i, 'loan/'], [/(재개발|재건축|분담금|정비구역|뉴타운|모아타운)/, 'villa/zone/'], [/(갈아타|이사\s*(갈|할)|만기\s*이사|재계약)/, 'switch/timing/'],
+    [/(전세|월세|전월세|보증금)/, 'jeonse/'], [/(상가|건물|빌딩|공장|창고|사무실)/, 'map/?k=bld'], [/(토지|땅)/, 'map/?k=land'], [/(얼마짜리|살 수 있는 집|내 집 마련|예산)/, 'buy/']];
+  function catOf(t) { const s = String(t || ''); const hit = CAT_RX.find(x => x[0].test(s)); return hit ? hit[1] : ''; }
   function condOf(used, o) {
     o = o || {}; const E = o.E || {}, T = TL(), links = Array.isArray(o.links) ? o.links : [];
     const pick = COND_PRI.map(n => used.filter(u => u && u.tool === n).pop()).find(Boolean);
     const solve = () => { const fl = links.find(l => l && FORM_RE.test(String(l.href || ''))); return fl ? fl.href : 'solve/?q=' + encodeURIComponent(String(o.t || '').slice(0, 200)) + '&form=1'; };
     const out = (href, sum) => ({ t: COND_T, href: href || solve(), sum: (sum || []).filter(Boolean).slice(0, 6) });
-    if (!pick) { const hq = links.find(l => /^map\/\?hq=/.test(String(l.href || ''))); return out(hq ? hq.href : '', []); }
+    if (!pick) { const hq = links.find(l => /^map\/\?hq=/.test(String(l.href || ''))); return out(hq ? hq.href : catOf(o.t), []); }
     const a = pick.args || {}, sum = [], rg = a.region ? regionOf(a.region, E) : (a.code ? { code: a.code, name: (((E.sggList || []).find(x => x.code === a.code)) || {}).name || '', short: '' } : null);
     const rgName = a.region ? String(a.region) : rg && rg.name ? rg.name : '';
     const mine = links.filter(l => /^mine\/\?/.test(String(l.href || '')) && /[?&]d=/.test(l.href));
@@ -669,6 +675,11 @@
         sum.push(sc ? `가점 ${sc[1]}점` : '', a.homeown === 'n' ? '무주택' : a.homeown === 'y' ? '집 있음' : '', a.nohome_years != null ? `무주택 ${a.nohome_years}년` : '', a.deps != null ? `부양가족 ${a.deps}명` : '', a.acc_years != null ? `통장 ${a.acc_years}년` : '', a.birth ? `생년 ${whenKo(a.birth)}` : '', sido);
         const q = qs({ score: sc ? sc[1] : '', sido, own: a.homeown, birth: isoD(a.birth), acc: isoD(a.accd) });
         return out('chungyak/' + (q ? '?' + q : ''), sum);
+      }
+      case 'cy_scores': {   // 지역 청약 당첨 가점 → 청약 화면(그 시·도)
+        const sd2 = (String(a.region || '서울').match(/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/) || [])[1] || '';
+        sum.push(a.region ? String(a.region) : '', a.band != null && a.band !== '' ? ({ 0: '60㎡ 이하', 1: '60~85㎡', 2: '85㎡ 초과' })[a.band] : '', '청약 당첨 가점');
+        return out('chungyak/' + (sd2 ? '?sido=' + encodeURIComponent(sd2) : ''), sum);
       }
       case 'switch_funds': sum.push(a.sale ? `팔 집 ${won(a.sale)}` : '', a.buy ? `살 집 ${won(a.buy)}` : ''); return out('switch/', sum);
       case 'redev_value': case 'redev_zone': case 'redev_stage': {
@@ -942,7 +953,7 @@
     const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
-    const bsr = (r.results || []).filter(x => x && x.tool === 'budget_search' && x.r && x.r.ok && x.r.tbl).pop();
+    const bsr = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores') && x.r && x.r.ok && x.r.tbl).pop();   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
     if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
     /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
     if (!bsr) { const qx = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }

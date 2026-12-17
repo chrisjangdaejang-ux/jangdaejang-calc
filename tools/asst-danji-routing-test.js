@@ -90,7 +90,7 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
 
   /* ④ 도구 고르기 — 설명·서버 규칙 */
   const defs = GW.toolDefs(T), D = n => defs.find(x => x.name === n);
-  check('④ 도구 수 36개(12/16 재건축 투자 어림 redev_value +1)', defs.length === 36, defs.length);
+  check('④ 도구 수 37개(12/17 청약 당첨 가점 cy_scores +1)', defs.length === 37, defs.length);
   check('④ 설명 모두 600자 안(서버 자름 기준)', defs.every(x => x.description.length <= 600), defs.filter(x => x.description.length > 600).map(x => x.name));
   check('④ danji_find 설명: 단지 이름 질문은 market_lookup 보다 먼저, note 면 되묻지 않음', /market_lookup\)보다 먼저/.test(D('danji_find').description) && /되묻지 말고/.test(D('danji_find').description) && /전세가율/.test(D('danji_find').description));
   check('④ recent_trades 설명: 전세 시세·전세가율도 이 도구', /전세가율/.test(D('recent_trades').description) && /단지 전세 시세·전세가율 질문도 이 도구로/.test(D('recent_trades').description));
@@ -101,7 +101,7 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   check('④ 서버 규칙 24: 단지 이름 매매·전세·전세가율 → danji_find → recent_trades, 비교 → danji_compare(a·b·c·d)', /단지 이름이 들어간 매매·전세 시세·전세가율·최고가는 danji_find → recent_trades/.test(r24) && /danji_compare\(a·b·c·d\)/.test(r24) && /단지 이름 없는 동·구 시세·월세·예산 전세 찾기는 market_lookup/.test(r24), r24.slice(0, 200));
   check('④ 서버 규칙 24: 예전 "전세가율은 market_lookup" 없음', !/전세가율은 market_lookup/.test(GS));
   const names = (GS.match(/const LLM_TOOL_NAMES = \[([^\]]+)\]/) || [, ''])[1].match(/'[a-z_]+'/g) || [];
-  check('④ 서버 허용 도구 36개·화면 목록과 같음', names.length === 36 && names.map(s => s.slice(1, -1)).sort().join() === T.NAMES.slice().sort().join(), names.length);
+  check('④ 서버 허용 도구 37개·화면 목록과 같음', names.length === 37 && names.map(s => s.slice(1, -1)).sort().join() === T.NAMES.slice().sort().join(), names.length);
 
   /* 화면 자료 창구: 내 비서 화면이 전월세 자료를 단지 조각 먼저(guide.js rentDj 와 같은 해시) */
   const H = read('assistant/index.html');
