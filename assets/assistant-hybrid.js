@@ -12,6 +12,7 @@
   const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
   const TL = () => root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
   const AFU = () => root.JDJ_AFUT || (typeof require === 'function' ? require('./assistant-future.js') : null);   // 미래 계획 상담(engine #42)
+  const SR = () => root.JDJ_SWITCH_RECOMMEND || (typeof require === 'function' ? require('./asst-switch-recommend.js') : null);
   const ACX = () => root.JDJ_ASK_CORE || (typeof require === 'function' ? require('./ask-core.js') : null);
   /** 문장 속 단지 이름·평형(ask-core nameText) — 브라우저·node 모두 */
   const nameOf = t => { const a = ACX(); return a && a.nameText ? a.nameText(t) : { name: '', hint: null }; };
@@ -754,7 +755,8 @@
     const card = turns.filter(x => x && x.k === 'card').map(x => String(x.t || '')).pop() || '';
     const tail = s => (s.length > 160 ? s.slice(s.length - 160) : s);
     const follow = t.length <= PRE_SHORT && users.length > 0;
-    const ctxQ = follow ? tail(users.slice(-2).concat([t]).join(' ')) : t;
+    const switchPick = SR() && SR().requested(t, SR().usersOf(info || {}));
+    const ctxQ = follow && !switchPick ? tail(users.slice(-2).concat([t]).join(' ')) : t;
     const qs = [['consult_topic', ctxQ], ['rule_info', t], ['news_rates', t], ['presale_notice', ctxQ], ['market_lookup', ctxQ]];   // 뉴스·금리·청약 일정·시세는 해당 질문이 아니면 nomatch(붙지 않음)
     if (!follow) qs.splice(1, 0, ['calc_card', t]);
     if (/거래\s*(량|건수|많|적|늘|줄|없|안\s*되)/.test(t)) for (let i = qs.length - 1; i >= 0; i--) if (qs[i][0] === 'market_lookup') qs.splice(i, 1);   // 거래가 많은지·줄었는지는 거래량 도구(trade_volume) 몫 — 시세 카드를 미리 붙이지 않음   // 계산기는 새 질문만(짧은 이어지는 말 '현금 4억 있어'·'대출 4억이면?'을 계산기 혼자 읽으면 집 예산·담보 대출 같은 엉뚱한 계산이 나와서)
@@ -818,6 +820,11 @@
       if (/(무주택|집\s*없|집이\s*없)/.test(u)) got['무주택'] = '예';
       if (/(한\s*채|1\s*채|하나)\S{0,3}\s*(는|은)?\s*(임대|세\s*줬|세를\s*줬|세입자)/.test(u) || /임대\s*중/.test(u)) got['임대'] = /(한\s*채|1\s*채|하나)/.test(u) ? '1채 임대 중' : '임대 중';
     });
+    const G = GC(), sw = SR();
+    if (G && sw) {
+      const sale = sw.inputs(users, G);
+      if (sale.sale) more['매도 예정가'] = G.won(sale.sale);
+    }
     const cx = info && info.ctxCard; if (cx && cx.apt) more['대상 단지'] = String(cx.apt) + (cx.w ? ' ' + cx.w : '');
     return { got, more, corr };
   }
@@ -998,6 +1005,12 @@
       info = Object.assign({}, info || {});
       if (info.live == null) info.live = liveOn();
       const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
+      const sw = SR();
+      if (sw) {
+        const result = await sw.answer(t, info, hst, E, TL());
+        if (result) return result;
+        if (hst && hst.goal === 'switch_recommend') hst = null;
+      }
       /* 미래 계획 상담(engine #42 — 팔까·버틸까·갈아탈까, 개통 시기·주의사항·대안 지역): 확인된 자료로 정해진 순서대로 답해요(비용 0원).
          실제 AI 가 연결돼 있고 서버가 future_plans 도구를 받을 수 있으면(v87~) 실제 AI 가 그 도구로 상담을 이끌어요 */
       const AF = AFU();
