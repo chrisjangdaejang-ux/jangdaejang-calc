@@ -418,11 +418,25 @@ function exclusiveLabel(area, listingArea) {
   const pyeong = (exclusive / CK.PY).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
   return `${base} (전용 약 ${pyeong}평)`;
 }
+// 매매가·보증금·월세를 별도로 읽는다. 임대료가 매매가로 넘어가는 것을 막는다.
+function commercialInputs(text) {
+  const raw = String(text || '').slice(0, 4000);
+  const sale = /(?:매매(?:가격|금액|가)?|매도가|호가|희망가)\s*[:：]?\s*\d/.exec(raw);
+  const m = /(?:월세|차임|(?:^|[\s·,])월)\s*[:：]?\s*([\d,]+(?:\.\d+)?\s*(?:억|천\s*만?|만)?\s*원?)(?![\d,]|\s*(?:일|년|개월|층|평|㎡|%))/.exec(raw);
+  const d = /보증금\s*[:：]?\s*([\d,]+(?:\.\d+)?\s*(?:억(?:\s*[\d,]+\s*천?\s*만?)?|천\s*만?|만)?\s*원?)/.exec(raw);
+  const pair = CK.parsePrice(raw);
+  const both = pair && pair.kind === 'wolse' && pair.rent != null;
+  const offer = sale ? CK.parsePrice(raw.slice(sale.index).split(/보증금|월세|차임/)[0]) : (!d && !m ? pair : null);
+  return { price: offer && offer.kind === 'sale' ? offer.price : 0,
+    deposit: both ? pair.deposit : d ? CK.toMan(d[1]) : null,
+    rent: both ? pair.rent : m ? CK.toMan(m[1]) : 0 };
+}
 function openForm() {
   const t = S.t, pr = (S.parsed && S.parsed.price) || {}, ar = (S.parsed && S.parsed.area) || null, fl = (S.parsed && S.parsed.floor) || null;
   let kind = S.item && S.item.kind || pr.kind || 'sale'; if ((t === 'comm' || t === 'land') && kind !== 'sale') kind = 'sale';
   const it = S.item || {};
   const pv = { price: it.price || pr.price || 0, deposit: it.deposit || pr.deposit || 0, rent: it.rent || pr.rent || 0 };
+  if (t === 'comm' && S.parsed && !S.item) Object.assign(pv, commercialInputs(S.parsed.raw));
   let head = '', body = '';
   if (t === 'apt') {
     const d = S.pick; if (!d) return;
@@ -464,9 +478,9 @@ function openForm() {
       <label for="fArea" style="margin-top:10px">면적 ㎡</label><input id="fArea" inputmode="decimal" value="${it.area || (ar && (ar.excl || ar.supply)) || ''}" placeholder="예: 330"><p class="hint">평으로 알면 × 3.3058 해서 넣어 주세요(예: 100평 = 330.58㎡).</p>`;
   }
   const extra = t === 'comm' ? `<div class="grid3" style="margin-top:10px"><div><label for="fGs">공시지가 ㎡당 (원) <span class="opt">선택</span></label><input id="fGs" inputmode="numeric" placeholder="예: 12,500,000"></div>
-      <div><label for="fMDep">보증금 (만원) <span class="opt">선택</span></label><input id="fMDep" inputmode="numeric" placeholder="예: 5,000"></div><div><label for="fMRent">월세 (만원) <span class="opt">선택</span></label><input id="fMRent" inputmode="numeric" placeholder="예: 300"></div></div>
-      <p class="hint">공시지가는 <a href="https://www.realtyprice.kr/notice/main/mainBody.htm" target="_blank" rel="noopener">부동산 공시가격 알리미</a>에서 확인해 넣을 수 있어요. 월세를 넣으면 수익률을 이 지역 평균과 비교해 드려요.</p>`
-    : t === 'land' ? `<label for="fGs" style="margin-top:10px">공시지가 ㎡당 (원) <span class="opt">선택</span></label><input id="fGs" inputmode="numeric" placeholder="예: 85,000"><p class="hint">공시지가는 <a href="https://www.realtyprice.kr/notice/main/mainBody.htm" target="_blank" rel="noopener">부동산 공시가격 알리미</a>에서 확인할 수 있어요. 넣으면 제시 가격이 공시지가의 몇 배인지 보여 드려요.</p>` : '';
+      <div><label for="fMDep">보증금 (만원) <span class="opt">선택</span></label><input id="fMDep" value="${pv.deposit === 0 && S.parsed ? '0' : fmtIn(pv.deposit)}" inputmode="numeric" placeholder="예: 5,000"></div><div><label for="fMRent">월세 (만원) <span class="opt">선택</span></label><input id="fMRent" value="${fmtIn(pv.rent)}" inputmode="numeric" placeholder="예: 300"></div></div>
+      <p class="hint">매매가를 입력하면 보증금과 월세로 매입 수익률을 계산해요. 임대차 시세 비교는 지원하지 않아요. 공시지가는 <a href="https://www.realtyprice.kr/notice/main/mainBody.htm" target="_blank" rel="noopener">부동산 공시가격 알리미</a>에서 확인해 넣을 수 있어요. 월세를 넣으면 수익률을 이 지역 평균과 비교해 드려요.</p>`
+    : t === 'land' ? `<label for="fGs" style="margin-top:10px">공시지가 ㎡당 (원) <span class="opt">선택</span></label><input id="fGs" inputmode="numeric" placeholder="예: 85,000"><p class="hint">매매가를 입력하면 보증금과 월세로 매입 수익률을 계산해요. 임대차 시세 비교는 지원하지 않아요. 공시지가는 <a href="https://www.realtyprice.kr/notice/main/mainBody.htm" target="_blank" rel="noopener">부동산 공시가격 알리미</a>에서 확인할 수 있어요. 넣으면 제시 가격이 공시지가의 몇 배인지 보여 드려요.</p>` : '';
   $('picked').innerHTML = head;
   $('fBody').innerHTML = body + kindSeg(kind) + `<div id="fPrices">${priceFields(kind, pv)}</div>` + extra;
   $('formBox').hidden = false;
@@ -477,7 +491,7 @@ function openForm() {
   if ($('fCk')) $('fCk').onclick = e => { const b = e.target.closest('button[data-ck]'); if (!b) return; document.querySelectorAll('#fCk button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('fAreaL').textContent = b.dataset.ck === 'g' ? '대지면적 ㎡' : '전용면적 ㎡'; };
   if ($('fEmd')) { const fj = () => { const d = S.doc, e = $('fEmd').value, pj = (e && d.e[e] && d.e[e].pj) || d.pj || {}; const ks = Object.keys(Object.assign({}, d.pj || {}, pj)).sort((a, b) => (((d.pj || {})[b] || [0])[0]) - (((d.pj || {})[a] || [0])[0])); $('fJimok').innerHTML = ks.map(k => `<option>${esc(k)}</option>`).join(''); const raw = (S.parsed && S.parsed.raw) || '', g = ks.find(k => k.length >= 2 && raw.includes(k)) || (/대지/.test(raw) && ks.includes('대') ? '대' : ''); if (g) $('fJimok').value = g; }; $('fEmd').onchange = fj; fj(); }
   wireReadouts();
-  ['fGs', 'fMDep', 'fMRent'].forEach(id => { if ($(id)) $(id).addEventListener('input', () => { const v = manIn($(id).value); $(id).value = v ? v.toLocaleString('ko-KR') : ''; }); });
+  ['fGs', 'fMDep', 'fMRent'].forEach(id => { if ($(id)) $(id).addEventListener('input', () => { const v = manIn($(id).value); $(id).value = v ? v.toLocaleString('ko-KR') : id === 'fMDep' && /^0+$/.test($(id).value) ? '0' : ''; }); });
 }
 function wireReadouts() {
   [['fPrice', 'fPriceR'], ['fDep', 'fDepR'], ['fRent', 'fRentR']].forEach(([i, r]) => {
@@ -494,14 +508,23 @@ async function readText(text, auto) {
   text = String(text || '').trim();
   if (!text) { msg('매물 글을 붙여 넣어 주세요.'); return; }
   const p = CK.parseListing(text); p.raw = text;
+  const unsupported = /(?:^|[\s,])(?:단독주택|다가구(?:주택)?|공장|창고|입주권|분양권)(?=[\s,.!?]|$)/.exec(text);
+  if (unsupported && !/아파트|빌라|오피스텔|상가/.test(text)) {
+    searchRequest++; resetAptResult(); S.parsed = null; S.item = null; $('got').hidden = true;
+    msg(unsupported[0].trim() + ' 전용 비교 양식은 아직 없어요. 아파트 시세로 대신 계산하지 않았어요.'); return;
+  }
   S.parsed = p; S.item = null;
   stat('feature_use', { feature: 'check_paste' });
   if (p.type !== S.t && (auto || S.t === 'apt')) setType(p.type, true);
   const lines = [];
+  if (S.t === 'comm') {
+    const cash = commercialInputs(text);
+    lines.push('상가·건물 매매가 ' + (cash.price ? won(cash.price) : '미입력') + ' · 보증금 ' + (cash.deposit != null ? won(cash.deposit) : '미입력') + ' · 월세 ' + (cash.rent ? won(cash.rent) : '미입력'));
+  }
   lines.push(p.name ? `단지·건물 이름: <b>${esc(p.name)}</b>${p.dong ? ' (' + esc(p.dong) + ')' : ''}` : '<span class="no">단지·건물 이름: 못 읽었어요</span>');
   lines.push(p.area ? `면적: <b>${p.area.excl ? '전용 ' + p.area.excl + '㎡' : ''}${p.area.excl && p.area.supply ? ' · ' : ''}${p.area.supply ? (p.area.py ? p.area.py + '평(공급 ' + p.area.supply + '㎡로 봤어요)' : '공급 ' + p.area.supply + '㎡') : ''}</b>` : '<span class="no">면적: 못 읽었어요</span>');
   lines.push(p.floor ? `층: <b>${p.floor.floor ? p.floor.floor + '층' : p.floor.word + '층'}${p.floor.total ? ' / ' + p.floor.total + '층' : ''}</b>` : '<span class="no">층: 못 읽었어요</span>');
-  lines.push(p.price ? `가격: <b>${p.price.kind === 'wolse' ? '월세 보증금 ' + won(p.price.deposit) + ' / 월 ' + won(p.price.rent) : (p.price.kind === 'jeonse' ? '전세 ' : '매매 ') + won(p.price.price)}</b>${p.price.guess ? ' (매매로 봤어요)' : ''}` : '<span class="no">가격: 못 읽었어요</span>');
+  if (S.t !== 'comm') lines.push(p.price ? `가격: <b>${p.price.kind === 'wolse' ? '월세 보증금 ' + won(p.price.deposit) + ' / 월 ' + won(p.price.rent) : (p.price.kind === 'jeonse' ? '전세 ' : '매매 ') + won(p.price.price)}</b>${p.price.guess ? ' (매매로 봤어요)' : ''}` : '<span class="no">가격: 못 읽었어요</span>');
   $('got').innerHTML = `<h2>이렇게 읽었어요</h2><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul><p class="note" style="margin:6px 0 0">다르면 아래 칸에서 고쳐 주세요.</p>`;
   $('got').hidden = false;
   if (S.t === 'apt') {
@@ -842,8 +865,9 @@ async function evalComm(o) {
   const li = [];
   if (gs > 0) { const x = per * 10000 / gs; li.push(`<li><span class="tg n">공시지가</span><div>매물 ㎡당 가격은 넣어 주신 공시지가(㎡당 ${gs.toLocaleString('ko-KR')}원)의 <b>${x >= 10 ? Math.round(x) : x.toFixed(1)}배</b>예요.<small>${k === 'c' ? '한 칸 매물은 건물값이 함께 들어 있어 대지 공시지가와 바로 견주기 어려워요. 참고만 해 주세요.' : '건물값이 함께 들어 있어 대지 공시지가보다 높은 것이 보통이에요.'}</small></div></li>`); }
   if (rent > 0) {
-    const y = CK.yieldOf(o.price, dep, rent), ro = (doc.rone || [])[0], it = ro && ro[2] ? (ro[2][(k === 'g' ? '중대형상가' : '집합상가') + '|inc'] || ro[2]['소규모상가|inc']) : null;
-    li.push(`<li><span class="tg n">수익률</span><div>이 매물 월세 수익률은 연 <b>${y != null ? (y * 100).toFixed(2) + '%' : '-'}</b>예요(1년 월세 ÷ (매물 가격 − 보증금)).${it && it[4] != null ? `<small>참고: ${esc(String(ro[0]).replace(/>/g, ' '))} ${k === 'g' ? '중대형상가' : '집합상가'} 소득수익률 최근 1년 ${(+it[4]).toFixed(2)}%(한국부동산원 ${esc(it[3] || '')}). 계산 방식이 달라 같은 숫자로 보면 안 되고 대략 견주는 데만 써 주세요.</small>` : ''}</div></li>`);
+    const y = $('fMDep').value.trim() ? CK.yieldOf(o.price, dep, rent) : null, ro = (doc.rone || [])[0], it = ro && ro[2] ? (ro[2][(k === 'g' ? '중대형상가' : '집합상가') + '|inc'] || ro[2]['소규모상가|inc']) : null;
+    if (!$('fMDep').value.trim()) li.push('<li>보증금을 입력하면 수익률을 계산해요. 무보증이면 0을 입력해 주세요.</li>');
+    else li.push(`<li><span class="tg n">수익률</span><div>이 매물 월세 수익률은 연 <b>${y != null ? (y * 100).toFixed(2) + '%' : '-'}</b>예요(1년 월세 ÷ (매물 가격 − 보증금)).${it && it[4] != null ? `<small>참고: ${esc(String(ro[0]).replace(/>/g, ' '))} ${k === 'g' ? '중대형상가' : '집합상가'} 소득수익률 최근 1년 ${(+it[4]).toFixed(2)}%(한국부동산원 ${esc(it[3] || '')}). 계산 방식이 달라 같은 숫자로 보면 안 되고 대략 견주는 데만 써 주세요.</small>` : ''}</div></li>`);
   }
   if (li.length) html += `<div class="sec"><h2>함께 보는 숫자</h2><ul class="ck">${li.join('')}</ul></div>`;
   html += checkHtml(S.region.g, dn, 0, 'comm', {});
