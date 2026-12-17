@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" type="image/png" href="../../assets/icons/zy-favicon-48.png">
+<link rel="apple-touch-icon" href="../../assets/icons/zy-apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="집예보">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="../../assets/pwa.js?v=5" defer></script>
+<script src="../../assets/biz.js?v=4" defer></script>
+<title>전월세 갈아타는 타이밍 — 재계약·만기 이사·지금 이사 24개월 총 주거비 비교 | 집예보</title>
+<meta name="application-name" content="집예보">
+<link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/switch/timing/">
+<meta name="description" content="재계약할까, 만기에 옮길까, 지금 옮길까? 월세·관리비·대출이자와 중개보수·이사비·조기 종료 비용을 넣으면 오늘부터 24개월 총 주거비를 바로 비교해요. 보증금 반환일과 새 집 잔금일이 어긋나는지도 확인해요.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="집예보">
+<meta property="og:title" content="전월세 갈아타는 타이밍 — 24개월 총 주거비 비교 | 집예보">
+<meta property="og:description" content="재계약·만기 이사·지금 이사, 어느 쪽이 덜 드는지 내 계약 조건으로 바로 계산해요.">
+<meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/switch/timing/">
+<meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/switch.png">
+<meta property="og:locale" content="ko_KR">
+<script>window.JDJ_CONFIG = { tool:'tmove', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
+<script src="../../assets/track.js?v=3"></script>
+<script src="../../assets/stat.js?v=8"></script>
+<script src="../../assets/config.js?v=17"></script>
+<script src="../../assets/mine-core.js?v=27"></script>
+<script src="../../assets/cal-core.js?v=7"></script>
+<script src="../../assets/reg-zones.js?v=2"></script>
+<script src="../../assets/loan-rules.js?v=4"></script>
+<script src="../../assets/loan-core.js?v=7"></script>
+<script src="../../assets/tmove-core.js?v=1"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/aplus.css?v=50">
+<script src="../../assets/tabbar.js?v=11" defer></script>
+<script src="../../assets/back.js?v=8" defer></script>
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:18px 16px 60px}
+.hd{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(26px,5.6vw,40px);margin:6px 0 6px;letter-spacing:-.02em}
+.lead{margin:0;font-size:17px;color:var(--sub2);word-break:keep-all}
+.cbar{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px;min-height:56px;box-sizing:border-box}
+.cbar b{font-size:14.5px;color:var(--sub);font-weight:800}
+.btn2{font:inherit;font-size:14.5px;font-weight:800;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--blue-l);color:var(--blue-d);cursor:pointer;white-space:nowrap}
+.btn1{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-size:18px;font-weight:800;cursor:pointer;margin:18px 0 0}
+h2.sh{font-size:21px;margin:26px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cd{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.cd.best{background:var(--blue-l);border-color:var(--blue)}
+.cd h3{margin:0;font-size:16px}.cd.best h3{color:var(--blue-d)}
+.cd .v{font-size:clamp(22px,4.4vw,32px);font-weight:900;margin:6px 0 4px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.cd .v small{font-size:14px;font-weight:800;margin-left:2px}
+.cd.best .v{color:var(--blue-d)}
+.cd .s{font-size:13.5px;color:var(--sub2);margin:0}.cd .alt{font-size:13px;color:#8A5A00;margin:6px 0 0;font-weight:700}
+@media(max-width:560px){.cards{gap:6px}.cd{padding:10px}.cd h3{font-size:14px}.cd .s{font-size:12px}}
+.hl{background:var(--blue-l);border:1px solid #C7C2F5;border-radius:18px;padding:16px 18px;margin-top:12px}
+.hl p{margin:0}.hl .t{font-size:17px;font-weight:800}.hl .big{font-size:clamp(26px,5.6vw,38px);font-weight:900;color:var(--blue-d);margin:2px 0}
+.hl .why{font-size:14.5px;color:var(--sub2)}.hl .warn{font-size:14.5px;font-weight:800;color:#8A5A00;margin-top:6px}
+.g2{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-top:14px;align-items:start}
+.g2>div{display:grid;gap:14px}
+@media(max-width:860px){.g2{grid-template-columns:1fr}}
+.box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.box h3{margin:0 0 8px;font-size:19px}.box .sub{font-size:13.5px;color:var(--sub2);margin:0 0 8px}
+table.ct{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+table.ct th,table.ct td{padding:9px 4px;border-bottom:1px solid var(--line2);text-align:right}
+table.ct th:first-child,table.ct td:first-child{text-align:left}
+table.ct thead th{font-size:14px;color:var(--sub2);border-bottom:2px solid var(--line)}
+table.ct tr.sum td{font-weight:900;border-bottom:0}
+.est{font-size:12px;color:var(--sub2);font-weight:500}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two .k{font-size:14px;color:var(--sub2);font-weight:800}.two .n{font-size:clamp(22px,4.4vw,30px);font-weight:900;margin:2px 0}.two .c{font-size:14px;color:var(--blue-d)}
+.risk{background:#FFF8EC;border:1px solid #F1D6A6;border-radius:18px;padding:16px 18px}
+.risk h3{color:#7A4A00;margin:0 0 8px;font-size:19px}
+.risk ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.risk li{padding-left:16px;position:relative}.risk li:before{content:'';position:absolute;left:2px;top:9px;width:7px;height:7px;border-radius:50%;background:#B7791F}
+.risk li b{display:block}.risk li span{font-size:14px;color:var(--sub2)}.risk li.bad b{color:#B42318}
+.fund .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:15px}.fund .row:last-child{border-bottom:0}
+.fund .row b{font-variant-numeric:tabular-nums}
+.basis{font-size:14px;color:var(--sub2);line-height:1.7;margin-top:14px}.basis b{color:var(--text);font-size:16px}
+/* 조건 넣는 칸 */
+.form{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}
+.form[hidden]{display:none}
+.form h3{margin:16px 0 8px;font-size:17px}.form h3:first-child{margin-top:0}
+.fg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:640px){.fg{grid-template-columns:1fr 1fr}}
+.fg label{display:block;font-size:13.5px;font-weight:700;margin-bottom:4px;color:var(--text)}
+.fg input,.fg select{width:100%;box-sizing:border-box;font:inherit;font-size:16px;min-height:46px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);min-width:0}
+.fg input:focus,.fg select:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(67,56,202,.15)}
+.fg .full{grid-column:1/-1}
+.seg{display:inline-flex;gap:4px;background:var(--gray);border-radius:12px;padding:4px;flex-wrap:wrap}
+.seg button{font:inherit;font-size:14.5px;font-weight:800;min-height:40px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--sub2);cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue-d);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.hint{font-size:13px;color:var(--sub2);margin:4px 0 0;line-height:1.5;word-break:keep-all}
+.loaded{background:var(--blue-l);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--blue-d);margin:0 0 10px}
+.warns{margin:10px 0 0;padding:0;list-style:none;font-size:13.5px;color:#8A5A00}.warns li{margin:2px 0}
+.mk-q{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.mk-q select{font:inherit;font-size:14px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:#fff;max-width:100%}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../../" aria-label="집예보 홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg>집예보</a>
+  <div class="badge plain">갈아타기 타이밍</div>
+</header>
+
+<main class="wrap" id="app">
+  <div class="hd">
+    <div><h1>전월세 갈아타는 타이밍</h1><p class="lead">재계약할까, 만기에 옮길까, 지금 옮길까?</p></div>
+    <div class="cbar"><b id="cTag">예시 조건 · 만기 5개월 전</b><button type="button" class="btn2" id="openForm" aria-controls="form" aria-expanded="false" data-track="tmv_cond">조건 바꾸기</button></div>
+  </div>
+
+  <section class="form" id="form" hidden aria-label="내 계약 조건">
+    <p class="loaded" id="loaded" hidden></p>
+    <h3>지금 사는 집</h3>
+    <div class="fg">
+      <div class="full" id="homeW" hidden><label for="home">저장한 집에서 불러오기</label><select id="home"></select></div>
+      <div><label for="kind">계약 형태</label><select id="kind"><option value="wolse">월세</option><option value="jeonse">전세</option></select></div>
+      <div><label for="end">계약 만기일</label><input id="end" type="date"></div>
+      <div><label for="mLeft">만기까지 남은 개월</label><input id="mLeft" inputmode="numeric" placeholder="만기일을 넣으면 자동"></div>
+      <div><label for="c_dep">보증금 (만원)</label><input id="c_dep" inputmode="numeric"></div>
+      <div><label for="c_rent">월세 (만원)</label><input id="c_rent" inputmode="numeric"></div>
+      <div><label for="c_fee">관리비 (만원/월)</label><input id="c_fee" inputmode="numeric"></div>
+      <div><label for="c_loan">전월세 대출 잔액 (만원)</label><input id="c_loan" inputmode="numeric"></div>
+      <div><label for="c_rate">대출 금리 (연 %)</label><input id="c_rate" inputmode="decimal"></div>
+      <div><label for="c_total">월 부담 직접 입력 (만원)</label><input id="c_total" inputmode="numeric" placeholder="넣으면 이 값 우선"></div>
+    </div>
+    <h3>재계약(갱신)하면</h3>
+    <div class="fg">
+      <div><label for="r_dep">보증금 (만원)</label><input id="r_dep" inputmode="numeric"></div>
+      <div><label for="r_rent">월세 (만원)</label><input id="r_rent" inputmode="numeric"></div>
+      <div><label for="r_fee">관리비 (만원/월)</label><input id="r_fee" inputmode="numeric"></div>
+      <div><label for="r_loan">대출 잔액 (만원)</label><input id="r_loan" inputmode="numeric"></div>
+      <div><label for="r_rate">대출 금리 (연 %)</label><input id="r_rate" inputmode="decimal"></div>
+      <div><label for="r_total">월 부담 직접 입력 (만원)</label><input id="r_total" inputmode="numeric" placeholder="넣으면 이 값 우선"></div>
+      <p class="hint full">계약갱신요구권을 쓰면 보증금·월세 인상은 5% 이내예요(주택임대차보호법 제6조의3·제7조).</p>
+    </div>
+    <h3>새 집</h3>
+    <div class="fg">
+      <div><label for="n_dep">보증금 (만원)</label><input id="n_dep" inputmode="numeric"></div>
+      <div><label for="n_rent">월세 (만원)</label><input id="n_rent" inputmode="numeric"></div>
+      <div><label for="n_fee">관리비 (만원/월)</label><input id="n_fee" inputmode="numeric"></div>
+      <div><label for="n_loan">대출 금액 (만원)</label><input id="n_loan" inputmode="numeric"></div>
+      <div><label for="n_rate">대출 금리 (연 %)</label><input id="n_rate" inputmode="decimal"></div>
+      <div><label for="n_total">월 부담 직접 입력 (만원)</label><input id="n_total" inputmode="numeric" placeholder="넣으면 이 값 우선"></div>
+      <div><label for="n_broker">새 집 중개보수 (만원)</label><input id="n_broker" inputmode="numeric" placeholder="비우면 법정 상한 어림"></div>
+      <div><label for="n_move">이사비 (만원)</label><input id="n_move" inputmode="numeric"></div>
+    </div>
+    <h3>지금 이사하면 — 살던 집</h3>
+    <div class="fg">
+      <div class="full"><span class="lb" id="eL" style="display:block;font-size:13.5px;font-weight:700;margin-bottom:4px">조기 종료 비용(집주인과 합의·특약)</span>
+        <div class="seg" id="eSt" role="group" aria-labelledby="eL"><button type="button" data-e="agreed">합의된 금액 있음</button><button type="button" data-e="none">부담 없음</button><button type="button" data-e="unknown">아직 미정</button></div></div>
+      <div><label for="e_amt" id="eAmtL">합의한 금액 (만원)</label><input id="e_amt" inputmode="numeric"></div>
+      <div><label for="overlap">월 부담이 겹치는 개월</label><input id="overlap" inputmode="numeric" placeholder="0"></div>
+      <p class="hint full">조기 종료 비용은 보통 새 세입자 중개보수 등을 대신 내는 것으로 특약이나 합의로 정해요. 겹치는 개월은 이사한 뒤에도 살던 집 월세·관리비·이자가 나가는 기간이에요.</p>
+    </div>
+    <h3>보증금 날짜와 자금</h3>
+    <div class="fg">
+      <div><label for="ret">기존 보증금 반환일</label><input id="ret" type="date"></div>
+      <div><label for="pay">새 집 잔금일</label><input id="pay" type="date"></div>
+      <div><label for="cash">잔금에 쓸 수 있는 현금 (만원)</label><input id="cash" inputmode="numeric"></div>
+    </div>
+    <h3>이사하면 달라지는 생활 (선택)</h3>
+    <div class="fg">
+      <div><label for="w0">지금 출퇴근 (분)</label><input id="w0" inputmode="numeric"></div>
+      <div><label for="w1">새 집 출퇴근 (분)</label><input id="w1" inputmode="numeric"></div>
+      <div></div>
+      <div><label for="a0">지금 전용면적 (㎡)</label><input id="a0" inputmode="decimal"></div>
+      <div><label for="a1">새 집 전용면적 (㎡)</label><input id="a1" inputmode="decimal"></div>
+    </div>
+    <ul class="warns" id="warns" aria-live="polite"></ul>
+    <p class="hint">넣은 금액은 이 기기에만 저장하고 서버·공유 링크로 보내지 않아요. 바꾸면 결과가 바로 다시 계산돼요.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn2" id="reset">예시 조건으로 되돌리기</button><button type="button" class="btn2" id="closeForm">결과 보기</button></div>
+  </section>
+
+  <h2 class="sh">24개월 총 주거비</h2>
+  <div class="cards" id="cards" aria-live="polite"></div>
+  <div class="hl" id="hl"></div>
+
+  <div class="g2">
+    <div>
+      <section class="box"><h3>이사할 때 한 번 드는 비용</h3><div id="oneT"></div></section>
+      <section class="box fund"><h3>보증금 자금 <span class="est">(주거비와 따로)</span></h3><div id="fund"></div></section>
+      <section class="risk"><h3>결정 전에 확인할 위험</h3><ul id="risk"></ul></section>
+    </div>
+    <div>
+      <section class="box" id="mkBox"><h3>지금 동네와 이사 희망 동네</h3>
+        <div class="mk-q">
+          <select id="mkKind" aria-label="집 형태"><option value="a">아파트</option><option value="v">빌라</option><option value="o">오피스텔</option></select>
+          <select id="mkArea" aria-label="전용면적"><option value="0-39">전용 40㎡ 미만</option><option value="40-59" selected>전용 40~59㎡</option><option value="60-84">전용 60~84㎡</option><option value="85-999">전용 85㎡ 이상</option></select>
+          <select id="mkDep" aria-label="보증금"></select>
+        </div>
+        <div class="mk-q">
+          <select id="g0" aria-label="지금 동네 시·군·구"></select><select id="d0" aria-label="지금 동네 동"></select>
+        </div>
+        <div class="mk-q">
+          <select id="g1" aria-label="희망 동네 시·군·구"></select><select id="d1" aria-label="희망 동네 동"></select>
+        </div>
+        <div id="mk" aria-live="polite"><p class="sub">동네를 고르면 국토교통부 전월세 실거래로 최근 3개월 시세를 보여 드려요.</p></div>
+      </section>
+      <section class="box" id="lifeBox" hidden><h3>이사하면 달라지는 생활</h3><div class="two" id="life"></div></section>
+      <div class="basis" id="basis"></div>
+    </div>
+  </div>
+  <button type="button" class="btn1" id="mine" data-track="tmv_mine">내 계약 조건으로 비교하기</button>
+</main>
+<footer class="foot">넣은 금액으로 계산한 참고용 결과예요. 특정 계약을 권하지 않아요.<br>★ 집예보 · <a href="../../">홈</a> · <a href="../rent/">이사 갈 집 구하기</a> · <a href="../../jeonse/">전월세 시세</a> · <a href="../../jeonse/safety/">전세 안전 점검</a> · <a href="../../mine/calendar/">내 부동산 달력</a></footer>
+
+<script>
+var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+(function(){
+'use strict';
+const T = window.JDJ_TMV, M = window.JDJ_MINE, CC = window.JDJ_CAL_CORE;
+const DATA = JB.DATA + 'data/', $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const stat = (n, p) => { try { if (window.jdjStat) jdjStat(n, p || {}); } catch (e) {} };
+const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+const fmt = T.fmt, man = v => { const s = fmt(v); return s; };
+const n0 = v => { v = Math.round(+v || 0); return v.toLocaleString('ko-KR'); };
+
+/* ---------- 칸 목록 ---------- */
+const F = ['kind', 'end', 'mLeft', 'c_dep', 'c_rent', 'c_fee', 'c_loan', 'c_rate', 'c_total', 'r_dep', 'r_rent', 'r_fee', 'r_loan', 'r_rate', 'r_total',
+  'n_dep', 'n_rent', 'n_fee', 'n_loan', 'n_rate', 'n_total', 'n_broker', 'n_move', 'e_amt', 'overlap', 'ret', 'pay', 'cash', 'w0', 'w1', 'a0', 'a1'];
+/* 시안 예시: 만기 5개월 · 지금 월 120 · 갱신 후 125 · 새 집 100 · 중개보수 60 · 이사비 90 · 조기 종료 60(합의) */
+const EX = { v: { kind: 'wolse', mLeft: '5', c_total: '120', r_total: '125', n_total: '100', n_broker: '60', n_move: '90', e_amt: '60', w0: '42', w1: '28', a0: '43', a1: '51' }, e: 'agreed' };
+const KEY = 'jdj_tmv';
+const S = { mode: 'ex', e: 'agreed', home: '' };
+
+const homes = () => { try { return M.parseStore(ls.get(M.STORE_KEY)); } catch (e) { return []; } };
+const calAll = () => { try { return CC.cleanAll(JSON.parse(ls.get('jdj_cal') || 'null')); } catch (e) { return { h: {} }; } };
+const depOf = hid => { try { const x = JSON.parse(ls.get('jdj_ta_me') || 'null'); return x && x.dep && +x.dep[hid] > 0 ? +x.dep[hid] : 0; } catch (e) { return 0; } };
+const rentHomes = () => { const cal = calAll().h || {}; return homes().map(h => ({ h, c: cal[M.homeId(h)] })).filter(o => o.c && (o.c.t === 'jeonse' || o.c.t === 'wolse')); };
+
+function put(v) { F.forEach(k => { const el = $(k); if (el) el.value = v[k] == null ? '' : v[k]; }); }
+function get() { const v = {}; F.forEach(k => { const el = $(k); if (el && String(el.value).trim() !== '') v[k] = String(el.value).trim(); }); return v; }
+function segE() { document.querySelectorAll('#eSt [data-e]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.e === S.e))); $('eAmtL').textContent = S.e === 'unknown' ? '예상 금액 (만원, 선택)' : '합의한 금액 (만원)'; $('e_amt').disabled = S.e === 'none'; }
+function save() { if (S.mode === 'ex') return; ls.set(KEY, JSON.stringify({ v: get(), e: S.e, home: S.home, mk: mkState(), t: today() })); }
+
+/* 저장한 집(내 부동산 달력의 전세·월세 계약 + 갈아타기에 넣은 보증금) 불러오기 — 이미 넣은 금액은 덮어쓰지 않아요 */
+function loadHome(hid, force) {
+  const o = rentHomes().find(x => M.homeId(x.h) === hid); if (!o) return false;
+  const v = get(), dep = depOf(hid), msg = [];
+  if (force || !v.kind || S.mode === 'ex') { $('kind').value = o.c.t; }
+  if (o.c.ce && (force || !v.end)) { $('end').value = o.c.ce; $('mLeft').value = ''; msg.push('만기일 ' + o.c.ce.replace(/-/g, '.')); }
+  if (dep && !v.c_dep) { $('c_dep').value = String(dep); msg.push('보증금 ' + fmt(dep)); }
+  S.home = hid;
+  $('loaded').hidden = !msg.length;
+  $('loaded').textContent = msg.length ? `저장한 계약(${esc(o.h.apt)})에서 ${msg.join(' · ')}을 불러왔어요. 직접 넣은 금액이 있으면 그 값을 먼저 써요.` : '';
+  mkFromHome(o);
+  return true;
+}
+
+function inputObj() {
+  const v = get(), w = v.kind === 'jeonse' ? 'jeonse' : 'wolse';
+  const side = p => ({ kind: w, dep: v[p + 'dep'], rent: v[p + 'rent'], fee: v[p + 'fee'], loan: v[p + 'loan'], rate: v[p + 'rate'], total: v[p + 'total'] });
+  return { today: today(), end: v.end, m: v.end ? null : v.mLeft, cur: side('c_'), ren: side('r_'), nw: Object.assign(side('n_'), { broker: v.n_broker, move: v.n_move }),
+    early: { st: S.e, amt: v.e_amt }, overlap: v.overlap, ret: v.ret, pay: v.pay, cash: v.cash };
+}
+
+/* ---------- 결과 그리기 ---------- */
+let R = null;
+function draw() {
+  const r = R = T.calc(inputObj()), v = get();
+  $('cTag').textContent = `${S.mode === 'ex' ? '예시 조건' : '내 조건'} · ${r.m ? '만기 ' + r.m + '개월 전' : '만기가 지났거나 이번 달'}`;
+  if (v.end) $('mLeft').placeholder = `${r.m}개월(만기일로 계산)`; else $('mLeft').placeholder = '만기일을 넣으면 자동';
+  const card = (k, h3, s, extra) => { const x = r.rows[k]; return `<div class="cd${r.best === k ? ' best' : ''}"><h3>${h3}</h3><div class="v">${n0(x.v)}<small>만 원</small></div><p class="s">${s}</p>${extra || ''}</div>`; };
+  $('cards').innerHTML = card('renew', '재계약', `만기 후 월 ${n0(r.R.v)}만 원`)
+    + card('expiry', '만기 이사', `만기 후 월 ${n0(r.N.v)}만 원`)
+    + card('now', '지금 이사', `이사 후 월 ${n0(r.N.v)}만 원`, r.rows.nowHi ? `<p class="alt">조기 종료 비용 미정 — 예상 ${fmt(r.EHi)}을 내면 ${n0(r.rows.nowHi.v)}만 원</p>` : (r.est === 'unknown' ? '<p class="alt">조기 종료 비용 미정 — 부담 없을 때 기준</p>' : ''));
+  /* 강조 칸 */
+  let hl = '';
+  if (r.best === 'renew') hl = `<p class="t">재계약이 가장 적게 들어요</p><p class="big">${fmt(Math.min(r.rows.expiry.v, r.rows.now.v) - r.rows.renew.v)} 적게</p><p class="why">두 번째로 적은 ${r.rows.expiry.v <= r.rows.now.v ? '만기 이사' : '지금 이사'}와 비교 · 갱신 후 월 ${n0(r.R.v)}만 원 × ${r.H - r.m}개월, 이사 일회 비용 없음</p>`;
+  else if (r.diff > 0) hl = `<p class="t">지금 이사가 만기 이사보다</p><p class="big">${fmt(r.diff)} 적게 들어요</p><p class="why">${esc(r.why.join(' − '))}</p>`;
+  else if (r.diff < 0) hl = `<p class="t">만기 이사가 지금 이사보다</p><p class="big">${fmt(-r.diff)} 적게 들어요</p><p class="why">${esc(r.why.join(' − '))}</p>`;
+  else hl = `<p class="t">지금 이사와 만기 이사가</p><p class="big">같아요</p><p class="why">${esc(r.why.join(' − '))}</p>`;
+  if (r.diffHi != null && r.best !== 'renew') hl += `<p class="why">조기 종료 비용 ${fmt(r.EHi)}을 내면 차이는 ${r.diffHi >= 0 ? '지금 이사가 ' + fmt(r.diffHi) + ' 적음' : '만기 이사가 ' + fmt(-r.diffHi) + ' 적음'}</p>`;
+  hl += r.delay && r.delay.late ? `<p class="warn">기존 보증금을 새 집 잔금일보다 ${r.delay.days}일 늦게 돌려받아요 — 아래 보증금 자금 확인</p>` : '<p class="warn">결정 전 기존 보증금 반환일 확인</p>';
+  $('hl').innerHTML = hl;
+  /* 일회 비용 표 */
+  const eNow = r.est === 'unknown' ? (r.EHi != null ? `0~${n0(r.EHi)}만 원` : '미정') : man(r.E);
+  const bTag = r.B.est ? ' <span class="est">(법정 상한 어림)</span>' : '';
+  const rows = [['살던 집 조기 종료 비용', '0원', eNow], ['새 집 중개보수' + bTag, man(r.B.v), man(r.B.v)], ['이사비', man(r.M), man(r.M)]];
+  if (r.k) rows.push([`살던 집 월 부담 겹침 ${r.k}개월`, '0원', man(r.k * r.C.v)]);
+  const sumNow = r.est === 'unknown' && r.EHi != null ? `${n0(r.rows.now.one + r.k * r.C.v)}~${n0(r.rows.nowHi.one + r.k * r.C.v)}만 원` : man(r.rows.now.one + r.k * r.C.v);
+  $('oneT').innerHTML = `<table class="ct"><thead><tr><th></th><th>만기 이사</th><th>지금 이사</th></tr></thead><tbody>${rows.map(x => `<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('')}<tr class="sum"><td>합계</td><td>${man(r.rows.expiry.one)}</td><td>${sumNow}</td></tr></tbody></table><p class="sub" style="margin-top:8px">재계약은 이사 일회 비용이 없어요. 보증금 원금은 아래 보증금 자금에서 따로 확인해요.</p>`;
+  /* 보증금 자금 */
+  const f = r.funds, fr = [];
+  if (f.back || f.need2) {
+    fr.push(['돌려받을 보증금(대출 갚은 뒤)', man(f.back)], ['새 집에 낼 보증금(대출 뺀 내 돈)', man(f.need2)]);
+    fr.push(f.net === 0 ? ['이사해도 보증금 차이', '없음'] : [f.net > 0 ? '이사하면 더 필요한 돈' : '이사하면 남는 돈', man(Math.abs(f.net))]);
+  }
+  if (f.renewAdd) fr.push(['재계약하면 더 낼 보증금', man(f.renewAdd)]);
+  let dl = '';
+  if (r.delay && r.delay.late) dl = `<p class="sub" style="color:#B42318;font-weight:800;margin-top:8px">기존 보증금 반환일이 새 집 잔금일보다 ${r.delay.days}일 늦어요. 잔금일에는 돌려받을 보증금 없이 ${man(r.delay.needAtPay)}이 필요해요${r.delay.short != null ? (r.delay.short ? ` — 넣은 현금으로는 ${man(r.delay.short)}이 모자라요` : ' — 넣은 현금으로 충분해요') : ' — 잔금에 쓸 수 있는 현금을 넣으면 모자라는 돈을 계산해요'}. 그 사이 빌리는 돈의 이자는 주거비에 넣지 않았어요.</p>`;
+  else if (r.delay && r.delay.late === false) dl = '<p class="sub" style="margin-top:8px">기존 보증금 반환일이 새 집 잔금일과 같거나 빨라요.</p>';
+  else dl = '<p class="sub" style="margin-top:8px">기존 보증금 반환일과 새 집 잔금일을 넣으면 날짜가 어긋나는지 확인해요.</p>';
+  $('fund').innerHTML = (fr.length ? fr.map(x => `<div class="row"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('') : '<p class="sub">지금 집·새 집 보증금을 넣으면 필요한 자금을 계산해요.</p>') + dl;
+  /* 위험 */
+  const rk = [];
+  if (r.delay && r.delay.late) rk.push(['bad', '기존 보증금 반환일', `새 집 잔금일보다 ${r.delay.days}일 늦어요 — 잔금 자금을 미리 마련해야 해요`]);
+  else rk.push(['', '기존 보증금 반환일', '새집 잔금일 전에 받을 수 있는지 확인']);
+  rk.push(r.est === 'unknown' ? ['bad', '조기 종료 조건', '비용이 아직 미정이에요 — 특약·합의로 부담액을 확정하세요'] : r.est === 'agreed' ? ['', '조기 종료 조건', `합의한 ${fmt(r.E)}을 특약으로 남겼는지 확인`] : ['', '조기 종료 조건', '부담 없음이 계약서·문자로 남아 있는지 확인']);
+  rk.push(r.k ? ['bad', '월세가 겹치는 기간', `${r.k}개월 동안 살던 집 월 부담 ${fmt(r.k * r.C.v)}이 더 나가요`] : ['', '월세가 겹치는 기간', '기존 집 비용과 새 집 월세가 겹치는 기간 확인']);
+  rk.push(['', '새집 등기부·보증', '권리관계와 보증 가입 가능 여부 확인 — <a href="../../jeonse/safety/" data-track="tmv_safety">전세 안전 점검</a>']);
+  $('risk').innerHTML = rk.map(x => `<li class="${x[0]}"><b>${x[1]}</b><span>${x[2]}</span></li>`).join('');
+  /* 생활 */
+  const lf = [];
+  if (+v.w0 > 0 && +v.w1 > 0) { const d = +v.w0 - +v.w1; lf.push(`<div><div class="k">출퇴근</div><div class="n">${+v.w0}분 → ${+v.w1}분</div><div class="c">${d > 0 ? d + '분 단축' : d < 0 ? -d + '분 늘어남' : '같음'}</div></div>`); }
+  if (+v.a0 > 0 && +v.a1 > 0) { const d = Math.round((+v.a1 - +v.a0) * 10) / 10; lf.push(`<div><div class="k">전용면적</div><div class="n">${+v.a0}㎡ → ${+v.a1}㎡</div><div class="c">${d > 0 ? d + '㎡ 넓어짐' : d < 0 ? -d + '㎡ 좁아짐' : '같음'}</div></div>`); }
+  $('lifeBox').hidden = !lf.length; $('life').innerHTML = lf.join('');
+  /* 경고·기준 */
+  $('warns').innerHTML = r.warn.map(x => `<li>· ${esc(x)}</li>`).join('');
+  $('basis').innerHTML = `<b>계산 기준</b><br>오늘부터 ${r.H}개월, 새 집 조건은 이사 시점이 달라도 같다고 가정<br>월 부담에 월세·관리비·대출이자 포함(직접 넣은 월 부담이 있으면 그 값)<br>일회 비용: 새 집 중개보수·이사비·(지금 이사) 조기 종료 비용 — 만기 이사는 살던 집 비용 0원${r.B.est ? '<br>중개보수는 법정 상한 요율(공인중개사법 시행규칙 제20조, 부가세 10% 포함 최대)로 어림' : ''}<br>보증금 원금은 주거비에 넣지 않고 따로 표시 · 반환이 늦어 빌리는 돈의 이자는 미반영`;
+  mkDep();
+}
+
+/* ---------- 동네 시세 ---------- */
+let IX = null; const FJ = {};
+const getJ = u => FJ[u] || (FJ[u] = fetch(u, { cache: 'no-cache' }).then(x => x.ok ? x.json() : null).catch(() => null));
+const SUB = { a: '', v: 'v/', o: 'o/' };
+const DEPS = [[0, 500, '보증금 500만 이하'], [500, 1000, '보증금 500~1,000만'], [1000, 1500, '보증금 1,000~1,500만'], [1500, 3000, '보증금 1,500~3,000만'], [3000, 5000, '보증금 3,000~5,000만'], [5000, 10000, '보증금 5,000만~1억'], [10000, 1e9, '보증금 1억 이상'], ['j', 'j', '전세(월세 없음)']];
+function mkState() { return { k: $('mkKind').value, a: $('mkArea').value, dp: $('mkDep').value, g0: $('g0').value, d0: $('d0').value, g1: $('g1').value, d1: $('d1').value }; }
+let depTouched = false;
+function mkDep() {
+  const sel = $('mkDep'); if (!sel.options.length) sel.innerHTML = DEPS.map((d, i) => `<option value="${i}">${d[2]}</option>`).join('');
+  if (depTouched) return;
+  const v = get(), dep = +v.n_dep || 0, rent = +v.n_rent || 0;
+  let i = 2;
+  if (v.n_dep && !rent && !v.n_total) i = 7; else if (dep) i = DEPS.findIndex(d => d[0] !== 'j' && dep >= d[0] && dep <= d[1]);
+  if (i < 0) i = 2; if (String(i) !== sel.value) { sel.value = String(i); mkRun(); }
+}
+function sggOpts(sel, pick) {
+  if (!IX) return; const by = {};
+  Object.keys(IX.sgg || {}).forEach(g => { const s = IX.sgg[g]; (by[s.sido] = by[s.sido] || []).push([g, s.name]); });
+  sel.innerHTML = '<option value="">시·군·구 고르기</option>' + (IX.sido || []).map(sd => by[sd.name] ? `<optgroup label="${esc(sd.short || sd.name)}">${by[sd.name].sort((a, b) => a[1].localeCompare(b[1], 'ko')).map(x => `<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</optgroup>` : '').join('');
+  if (pick) sel.value = pick;
+}
+async function dongOpts(gSel, dSel, pick) {
+  const g = gSel.value; dSel.innerHTML = '<option value="">동 고르기</option>'; if (!g) return;
+  const j = await getJ(DATA + 'rent/' + SUB[$('mkKind').value] + g + '.json'); if (!j) return;
+  const ds = [...new Set((j.units || []).map(u => u[0]))].sort((a, b) => a.localeCompare(b, 'ko'));
+  dSel.innerHTML = '<option value="">동 고르기</option>' + ds.map(d => `<option>${esc(d)}</option>`).join('');
+  if (pick && ds.indexOf(pick) >= 0) dSel.value = pick;
+}
+let mkSeq = 0;
+async function mkRun() {
+  const st = mkState(), seq = ++mkSeq;
+  if (!st.g0 && !st.g1) return;
+  const [aLo, aHi] = st.a.split('-').map(Number), D = DEPS[+st.dp] || DEPS[2], mode = D[0] === 'j' ? 'j' : 'w';
+  const one = async (g, d) => { if (!g || !d) return null; const j = await getJ(DATA + 'rent/' + SUB[st.k] + g + '.json'); if (!j) return { err: 1 };
+    return T.market(j.units, { dong: d, aLo, aHi: aHi + 0.99, dLo: mode === 'w' ? D[0] : 0, dHi: mode === 'w' ? D[1] : null, mode, to: j.to }); };
+  const [a, b] = await Promise.all([one(st.g0, st.d0), one(st.g1, st.d1)]); if (seq !== mkSeq) return;
+  const nm = g => (IX && IX.sgg[g] && IX.sgg[g].name) || '';
+  const col = (lab, x, g, d) => {
+    if (!x) return `<div><div class="k">${lab}</div><p class="sub">동을 골라 주세요</p></div>`;
+    if (x.err) return `<div><div class="k">${lab}</div><p class="sub">자료를 불러오지 못했어요</p></div>`;
+    if (!x.med) return `<div><div class="k">${lab} · ${esc(nm(g))} ${esc(d)}</div><p class="sub">최근 3개월 계약이 ${x.n}건이라 시세를 내지 않아요(2건 이상일 때만)</p></div>`;
+    const ch = x.chg == null ? '직전 3개월 비교 불가' : x.chg === 0 ? '보합' : `${fmt(Math.abs(x.chg))} ${x.chg > 0 ? '상승' : '하락'}`;
+    return `<div><div class="k">${lab} · ${esc(nm(g))} ${esc(d)}</div><div class="n">${fmt(x.med)}</div><div class="c">${ch} · 신규 ${x.nNew}건</div></div>`;
+  };
+  const any = [a, b].find(x => x && !x.err && x.from);
+  $('mk').innerHTML = `<p class="sub">${esc(D[2])} · ${esc($('mkArea').selectedOptions[0].textContent)} · ${({ a: '아파트', v: '빌라', o: '오피스텔' })[st.k]}</p><div class="two">${col('현재 동네', a, st.g0, st.d0)}${col('이사 희망 동네', b, st.g1, st.d1)}</div>`
+    + `<p class="sub" style="margin-top:8px">${any ? `${any.from}~${any.to} 계약 ` : ''}${mode === 'w' ? '월세' : '전세 보증금'} 중간값 · 직전 3개월 대비 · 국토교통부 전월세 실거래(신고 지연으로 최근 달은 늘어날 수 있어요)</p>`;
+}
+function mkFromHome(o) {
+  if (!IX) { mkPending = o; return; }
+  const h = o.h, ta = o.c && o.c.ta;
+  const bm = /(\d+)/.exec((ta && ta.band) || h.band || ''), bn = bm ? +bm[1] : 0; if (bn) $('mkArea').value = bn < 40 ? '0-39' : bn < 60 ? '40-59' : bn < 85 ? '60-84' : '85-999';
+  sggOpts($('g0'), h.code); dongOpts($('g0'), $('d0'), h.dong).then(mkRun);
+  if (ta && ta.ty && SUB[ta.ty] != null) $('mkKind').value = ta.ty;
+  const ar = ta && ta.areas && ta.areas[0];
+  if (ar) { sggOpts($('g1'), ar.g); dongOpts($('g1'), $('d1'), ar.d).then(mkRun); }
+}
+let mkPending = null;
+
+/* ---------- 시작 ---------- */
+function setMine() { if (S.mode === 'ex') { S.mode = 'mine'; } }
+function openForm(o) { $('form').hidden = !o; $('openForm').setAttribute('aria-expanded', String(o)); if (o) { stat('tmv_form'); $('form').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+$('openForm').onclick = () => openForm($('form').hidden);
+$('mine').onclick = () => openForm(true);
+$('closeForm').onclick = () => { openForm(false); $('cards').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('form').addEventListener('input', e => { if (e.target.id === 'home') return; if (e.target.id === 'end' && e.target.value) $('mLeft').value = ''; setMine(); draw(); save(); });
+$('form').addEventListener('change', e => { if (e.target.id === 'home') { if (e.target.value) { setMine(); loadHome(e.target.value, true); draw(); save(); } return; } setMine(); draw(); save(); });
+$('eSt').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; S.e = b.dataset.e; segE(); setMine(); draw(); save(); });
+$('reset').onclick = () => { ls.del(KEY); S.mode = 'ex'; S.e = EX.e; S.home = ''; put(EX.v); segE(); $('loaded').hidden = true; $('home').value = ''; draw(); };
+['mkKind', 'mkArea', 'mkDep'].forEach(id => $(id).addEventListener('change', () => { if (id === 'mkDep') depTouched = true;
+  if (id === 'mkKind') { dongOpts($('g0'), $('d0'), $('d0').value).then(() => dongOpts($('g1'), $('d1'), $('d1').value)).then(mkRun); } else mkRun(); save(); }));
+['g0', 'g1'].forEach(id => $(id).addEventListener('change', () => { dongOpts($(id), $(id === 'g0' ? 'd0' : 'd1')).then(mkRun); save(); }));
+['d0', 'd1'].forEach(id => $(id).addEventListener('change', () => { mkRun(); save(); }));
+
+/* 저장한 집 목록 */
+const RH = rentHomes();
+if (RH.length) { $('homeW').hidden = false; $('home').innerHTML = '<option value="">고르기</option>' + RH.map(o => `<option value="${esc(M.homeId(o.h))}">${esc(o.h.apt)} ${esc(o.h.dong || '')} · ${o.c.t === 'jeonse' ? '전세' : '월세'}${o.c.ce ? ' · 만기 ' + o.c.ce.replace(/-/g, '.') : ''}</option>`).join(''); }
+
+/* 우선순위: 이 화면에 직접 넣은 값(jdj_tmv) > 저장한 계약(달력·갈아타기) > 시안 예시 */
+let st = null; try { st = JSON.parse(ls.get(KEY) || 'null'); } catch (e) {}
+if (st && st.v) { S.mode = 'mine'; S.e = st.e || 'none'; S.home = st.home || ''; put(st.v); if (S.home) { $('home').value = S.home; } }
+else if (RH.length) { S.mode = 'mine'; S.e = 'none'; put({}); $('home').value = M.homeId(RH[0].h); loadHome(M.homeId(RH[0].h), true); openForm(true); }
+else { put(EX.v); S.e = EX.e; }
+segE(); draw();
+getJ(DATA + 'index.json').then(ix => {
+  IX = ix; if (!IX) { $('mk').innerHTML = '<p class="sub">동네 시세 자료를 불러오지 못했어요.</p>'; return; }
+  const m = st && st.mk;
+  sggOpts($('g0'), m && m.g0); sggOpts($('g1'), m && m.g1);
+  if (m) { if (m.k) $('mkKind').value = m.k; if (m.a) $('mkArea').value = m.a; if (m.dp) { $('mkDep').value = m.dp; depTouched = true; }
+    Promise.all([dongOpts($('g0'), $('d0'), m.d0), dongOpts($('g1'), $('d1'), m.d1)]).then(mkRun); }
+  else if (mkPending) mkFromHome(mkPending);
+  else if (S.home) { const o = RH.find(x => M.homeId(x.h) === S.home); if (o) mkFromHome(o); }
+});
+stat('tmv_view', { mode: S.mode });
+})();
+</script>
+</body>
+</html>
