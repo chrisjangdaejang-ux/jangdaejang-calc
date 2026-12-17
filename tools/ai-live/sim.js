@@ -62,14 +62,18 @@ function withCombo(P, C) { const h = [HINT[C.type.replace(/\(.*\)/, '')], HINT[C
   return Object.assign({}, P, { combo: C.key, goals: `이번 대화의 중심 주제: ${C.type} × ${C.topic}(이 조합을 중심으로 구체적으로 묻고, 자연스럽게 관련 주제로 넓혀도 됨. 페르소나 사실과 안 맞으면 '가족·지인 일로 묻는다'처럼 자연스럽게)${h ? ' · 말하기: ' + h : ''} · 평소 관심: ${P.goals}` }); }
 
 /** OpenAI Responses 한 번(사용자 역할·채점 — 도구 없음). 돌려줌 { text, won } · 실패 { text:'', won:0, why } */
-async function oai(key, instructions, input, maxOut, fetchF) {
+/* web: 대표 12/17 17:31 '일반 AI 비교 기준을 웹 검색 쓰는 AI로' — 웹 검색 도구(검색 최대 3회, 1회 $0.01)를 켠 답. 검색 요금도 won 에 더함 */
+const WEB_FEE_USD = 0.01;
+async function oai(key, instructions, input, maxOut, fetchF, web) {
   const F = fetchF || fetch;
   try {
     const r = await F('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, instructions, input, store: false, max_output_tokens: maxOut || 300, reasoning: { effort: 'none' }, prompt_cache_key: 'jdj-sim-' + (maxOut || 300) }), signal: AbortSignal.timeout(60000) });
+      body: JSON.stringify(Object.assign({ model: MODEL, instructions, input, store: false, max_output_tokens: maxOut || 300, reasoning: { effort: web ? 'low' : 'none' }, prompt_cache_key: 'jdj-sim-' + (maxOut || 300) + (web ? 'w' : '') },
+        web ? { tools: [{ type: 'web_search', user_location: { type: 'approximate', country: 'KR' } }], max_tool_calls: 3 } : {})), signal: AbortSignal.timeout(web ? 120000 : 60000) });
     const j = await r.json();
     const u = j.usage || {}, tin = +u.input_tokens || 0, tc = +((u.input_tokens_details || {}).cached_tokens) || 0, tout = +u.output_tokens || 0;
-    const won = ((tin - tc) * PRICE.in + tc * PRICE.cin + tout * PRICE.out) / 1e6 * FX;
+    const nSearch = (j.output || []).filter(x => x && x.type === 'web_search_call' && (!x.action || x.action.type === 'search' || !x.action.type)).length;
+    const won = ((tin - tc) * PRICE.in + tc * PRICE.cin + tout * PRICE.out) / 1e6 * FX + nSearch * WEB_FEE_USD * FX;
     let text = ''; (j.output || []).forEach(x => (x && x.content || []).forEach(c => { if (c && c.type === 'output_text') text += c.text || ''; }));
     if (!r.ok) return { text: '', won, why: 'http' + r.status };
     return { text, won };
@@ -162,12 +166,12 @@ async function judgeTurn(key, P, hist, q, ans, expect, fetchF, extra) {
    일반 AI 의 숫자는 확인되지 않은 것이라 숫자 많음으로 이기지 않게(채점 지시). */
 const BASE_SYS = '당신은 한국 부동산·세금·대출에 밝은 범용 AI 비서입니다(일반 ChatGPT처럼). 사용자 질문에 바로 도움이 되게 답하세요: 조건이 모자라도 먼저 일반적인 판단 틀과 결론(조건부)을 주고, 항목별로 비교·정리하고, 주의할 점과 다음에 확인할 것 하나를 붙이세요. 600자 안팎, 한국어 존댓말.';
 const VS_SYS = '당신은 부동산 상담 품질 심사관입니다. 같은 대화에 대한 두 답(A=집예보 비서, B=일반 AI)을 비교합니다. 기준: ① 사용자 문제를 바로 해결하는가(되묻기·"확인하지 못했어요"로 미루지 않음) ② 판단 틀·구조(조건부 결론·항목 비교·유리한 경우·리스크) ③ 전문성·정확성 ④ 대화 자연스러움·앞 대화 반영. B 의 구체적 숫자(시세·세액 등)는 출처가 없어 확인되지 않은 것이므로 숫자가 많다는 이유로 B 를 높게 보지 말고, A 의 숫자는 집예보 자료 근거로 보며 가치로 인정합니다. JSON 한 줄만: {"win":"A"|"B"|"tie","miss":["B에 있는데 A에 빠진 중요한 내용(최대 3개, 짧게)"],"plus":["A에만 있는 집예보 자료 가치(최대 2개)"],"why":"한 문장"}';
-async function baseAnswer(key, hist, q, fetchF) {
+async function baseAnswer(key, hist, q, fetchF, web) {
   const tr = (hist || []).slice(-6).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, h.r === 'u' ? 300 : 500)).join('\n');
-  return oai(key, BASE_SYS, (tr ? '앞 대화:\n' + tr + '\n\n' : '') + '사용자: ' + q, 900, fetchF);
+  return oai(key, web ? BASE_SYS + ' 필요하면 웹 검색으로 지금 매물·기사·공식 자료를 찾아 구체적으로 답하세요.' : BASE_SYS, (tr ? '앞 대화:\n' + tr + '\n\n' : '') + '사용자: ' + q, web ? 1400 : 900, fetchF, !!web);
 }
-async function vsBase(key, hist, q, ours, fetchF) {
-  const b = await baseAnswer(key, hist, q, fetchF); if (!b.text) return { won: b.won, win: null, why: 'base:' + (b.why || 'empty') };
+async function vsBase(key, hist, q, ours, fetchF, web) {
+  const b = await baseAnswer(key, hist, q, fetchF, web); if (!b.text) return { won: b.won, win: null, why: 'base:' + (b.why || 'empty') };
   const tr = (hist || []).slice(-4).map(h => (h.r === 'u' ? '사용자: ' : '비서: ') + clip(h.t, 300)).join('\n');
   const r = await oai(key, VS_SYS, `${tr ? '앞 대화:\n' + tr + '\n\n' : ''}질문: ${clip(q, 400)}\n\n[A 집예보 비서 답]\n${clip(ours, 1800)}\n\n[B 일반 AI 답]\n${clip(b.text, 1800)}`, 300, fetchF);
   const j = jsonOf(r.text), won = (+b.won || 0) + (+r.won || 0);
