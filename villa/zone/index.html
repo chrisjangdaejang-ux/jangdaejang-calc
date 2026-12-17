@@ -52,12 +52,13 @@ h1 em{font-style:normal;color:var(--blue)}
 .chip{flex:none;font:inherit;font-size:14.5px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--sub2);padding:0 14px;border-radius:999px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .chip .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.row2 select,.row2 input{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:16px;font-weight:700;background:#fff;color:var(--ink)}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,230px));gap:8px}
+.row2 select{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:16px;font-weight:700;background:#fff;color:var(--ink)}
 .lay{display:grid;gap:14px}
-@media(min-width:960px){.lay{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.mapc{position:sticky;top:64px}}
+@media(min-width:960px){.lay{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.mapc{position:sticky;top:calc(var(--jdj-back-bottom,64px) + 81px)}}
 #map{height:min(56vh,440px);border-radius:16px;border:1px solid var(--line);background:#EEF2F7;overflow:hidden}
 @media(min-width:960px){#map{height:calc(100vh - 150px);max-height:720px}}
+.zone-count{transform:translate(-50%,-50%);border:1px solid var(--blue);border-radius:999px;background:#fff;color:var(--blue);padding:4px 9px;min-height:38px;font:inherit;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer}
 .mapnote{font-size:13.5px;color:var(--muted);margin:6px 2px 0;line-height:1.5}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13.5px;color:var(--sub2);margin:6px 2px 0}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
@@ -113,7 +114,12 @@ h1 em{font-style:normal;color:var(--blue)}
 .src a{color:inherit}
 .back{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--blue);text-decoration:none;font-size:14.5px}
 /* 휴대폰: 거르기는 아래에서 올라오는 시트로 접고 지도를 첫 화면 안에(2026-11-27 벤치마크 1-2) */
-.ftool{display:none}
+.zone-search{position:sticky;top:var(--jdj-back-bottom,64px);z-index:20;background:#fff;padding:6px 0}
+.zone-search input,#map,#sum{scroll-margin-top:calc(var(--jdj-back-bottom,64px) + 81px)}
+.ftool{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.ftool button{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--blue);background:var(--blue-l);color:var(--blue);font:inherit;font-size:14px;font-weight:900;cursor:pointer;white-space:nowrap}
+.ftool input{min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:16px;background:#fff}
+#fOpen{display:none}
 .fsum{font-size:13.5px;color:var(--muted);margin:0 0 8px;word-break:keep-all}
 .zlink{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px;font-weight:900;color:var(--blue);text-decoration:none;margin-right:8px}
 @media(max-width:959px){
@@ -128,7 +134,6 @@ h1 em{font-style:normal;color:var(--blue)}
   .fl .grab{display:block;width:44px;height:5px;border-radius:3px;background:#D1D6DB;margin:2px auto 8px}
   .fl .fhead{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:17px}
   .fl .fdone{min-height:48px;width:100%;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-size:16px;font-weight:900;margin-top:6px;cursor:pointer}
-  .fl .row2 input{display:none}
   .fl .row2{grid-template-columns:1fr}
   .fdim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1090}
   #map{height:52vh}
@@ -146,10 +151,17 @@ h1 em{font-style:normal;color:var(--blue)}
 <main class="wrap">
   <span class="tag">구역 지도 · 착공까지 기간</span>
   <h1>이 구역, <em>착공</em>까지 얼마나 남았을까요?</h1>
-  <p class="lead">서울 재개발·재건축 구역의 지금 단계와 단계별 실제 날짜를 보여 드려요. 과거 비슷한 구역이 착공까지 몇 년 걸렸는지 모아, 구역마다 착공 예상 시기도 함께 보여 드려요.</p>
+  <p class="lead">전국 재개발·재건축 구역을 검색하고 현재 단계를 확인하세요. 위치 자료가 확인된 구역은 지도에 표시해요.</p>
 
-  <div class="ftool"><button type="button" id="fOpen" aria-controls="fSheet" aria-expanded="false">거르기</button><input id="fQm" placeholder="구역·동 이름 찾기" autocomplete="off" aria-label="구역·동 이름 찾기"></div>
-  <p class="fsum" id="fSum"></p>
+  <div class="zone-search">
+    <form class="ftool" id="fSearch" role="search" aria-label="정비사업 구역 검색">
+      <input id="fQm" type="search" placeholder="구역명·지역 검색" autocomplete="off" aria-label="구역·동 이름 찾기">
+      <button type="submit">검색</button>
+      <button type="button" id="fOpen" aria-controls="fSheet" aria-expanded="false">거르기</button>
+      <button type="button" id="fAll">전체 보기</button>
+    </form>
+    <p class="fsum" id="fSum" role="status"></p>
+  </div>
   <div class="fl" id="fSheet" role="dialog" aria-label="구역 거르기">
     <span class="grab" aria-hidden="true"></span>
     <div class="fhead">거르기<button type="button" class="more" id="fReset">처음으로</button></div>
@@ -160,18 +172,19 @@ h1 em{font-style:normal;color:var(--blue)}
     <span class="k">바로 보기</span>
     <div class="chips" id="fQuick" role="group" aria-label="바로 보기"></div>
     <div class="row2">
-      <select id="fGu" aria-label="구 고르기"><option value="">서울 전체</option></select>
-      <input id="fQ" placeholder="구역·동 이름 찾기" autocomplete="off" aria-label="구역·동 이름 찾기">
+      <select id="fSd" aria-label="시·도 고르기"><option value="">전국</option></select>
+      <select id="fGu" aria-label="시·군·구 고르기"><option value="">시·군·구 전체</option></select>
     </div>
     <button type="button" class="fdone" id="fDone">구역 보기</button>
   </div>
 
   <div class="lay">
     <div class="mapc">
+      <p class="mapnote" id="locationStatus" role="status"></p>
       <div id="map" role="region" aria-label="구역 지도"></div>
       <div class="legend" id="legend"></div>
       <p class="mapnote" id="mapNote"></p>
-      <p><a class="zlink" href="../z/">서울 밖·소규모 정비까지 전국 구역 목록 ›</a><a class="zlink" href="../calc/">분담금·수익 계산기 ›</a></p>
+      <p><a class="zlink" href="../z/">전국 구역 목록 ›</a><a class="zlink" href="../calc/">분담금·수익 계산기 ›</a></p>
     </div>
     <div>
       <div class="sum" id="sum"></div>
@@ -194,13 +207,36 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
 (function () {
   'use strict';
   const R = window.JDJ_REDEV, RC = window.JDJ_RCALC, esc = R.esc, $ = id => document.getElementById(id);
-  const S = { type: '', stage: '', gu: '', q: '', mv: false, ok: false, sort: 'soon', shown: 20, sel: null };
-  let D = null, MAP = null, SH = [], PINS = [];
+  const S = { type: '', stage: '', sido: '', gu: '', q: '', mv: false, ok: false, sort: 'soon', shown: 20, sel: null };
+  let D = null, MAP = null, SH = [], PINS = [], types = R.TYPES, zoneSlugs = {}, nationalReady = false, centers = {};
+  const SEOUL = '서울특별시';
+  const titleOf = z => types[z.t] || R.typeName(z);
+  const queryKey = text => String(text || '').normalize('NFKC').toLowerCase().replace(/[\s.(),·-]/g, '').replace(/구역/g, '');
+
+  function attachNational(mapRows, national) {
+    const original = new Map(mapRows.map(z => [z.id, z]));
+    const rows = [];
+    for (const row of national.z) {
+      const map = original.get(row.id);
+      rows.push(Object.assign({}, row, { st: row.lv, catalogOnly: !map }, map || {}, { sido: row.sido }));
+      original.delete(row.id);
+    }
+    for (const row of original.values()) rows.push(Object.assign({ sido: row.t === 'nt' ? '경기도' : SEOUL }, row));
+    return rows;
+  }
+
+  function fillAreas() {
+    const groups = new Map();
+    for (const z of D.z) if (z.g && (!S.sido || z.sido === S.sido)) groups.set(z.g, S.sido ? z.gn : z.sido + ' ' + z.gn);
+    $('fGu').innerHTML = '<option value="">시·군·구 전체</option>' + [...groups].sort((a, b) => a[1].localeCompare(b[1], 'ko'))
+      .map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join('');
+    $('fGu').value = S.gu;
+  }
   const track = (n, p) => { try { if (window.JDJ_TRACK) JDJ_TRACK.event(n, p || {}); } catch (e) {} };
 
   function chips() {
-    const t = [['', '전체']].concat(Object.keys(R.TYPES).map(k => [k, R.TYPES[k]])).concat([['sh', '신속통합기획']]);
-    $('fType').innerHTML = t.map(([k, n]) => `<button class="chip${S.type === k ? ' on' : ''}" data-k="${k}">${k && k !== 'sh' ? `<i class="dot" style="background:${R.COLOR[k]}"></i>` : ''}${esc(n)}</button>`).join('');
+    const t = [['', '전체']].concat(Object.keys(types).map(k => [k, types[k]])).concat([['sh', '신속통합기획']]);
+    $('fType').innerHTML = t.map(([k, n]) => `<button class="chip${S.type === k ? ' on' : ''}" data-k="${k}">${k && k !== 'sh' ? `<i class="dot" style="background:${(R.COLOR[k] || '#4E5968')}"></i>` : ''}${esc(n)}</button>`).join('');
     $('fStage').innerHTML = [['', '전체']].concat(R.SG.map(g => [g[0], g[1]])).map(([k, n]) => `<button class="chip${S.stage === k ? ' on' : ''}" data-k="${k}">${esc(n)}</button>`).join('');
     $('fQuick').innerHTML = [['soon', '착공 예상 빠른 순', S.sort === 'soon'], ['stage', '단계 높은 순', S.sort === 'stage'], ['ok', '맞힌 기록 있는 예상만', S.ok], ['mv', '이주 앞둔 구역 주변 전세', S.mv]]
       .map(([k, n, on]) => `<button class="chip${on ? ' on' : ''}" data-k="${k}">${esc(n)}</button>`).join('');
@@ -213,9 +249,12 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
       if (k === 'ok') S.ok = !S.ok; else if (k === 'mv') S.mv = !S.mv; else S.sort = k;
       S.shown = 20; track('redev_filter', { f: k }); draw();
     };
+    $('fSd').onchange = () => { if (!D) return; S.sido = $('fSd').value; S.gu = ''; S.shown = 20; S.sel = null; fillAreas(); draw(true); };
     $('fGu').onchange = () => { S.gu = $('fGu').value; S.shown = 20; draw(true); };
-    let tq; const onQ = el => () => { clearTimeout(tq); tq = setTimeout(() => { S.q = el.value.trim(); $('fQ').value = $('fQm').value = S.q; S.shown = 20; draw(true); }, 250); };
-    $('fQ').oninput = onQ($('fQ')); $('fQm').oninput = onQ($('fQm'));
+    let tq;
+    const search = () => { clearTimeout(tq); if (!D) return; S.q = $('fQm').value.trim(); S.shown = 20; S.sel = null; draw(true); };
+    $('fQm').oninput = () => { clearTimeout(tq); tq = setTimeout(search, 250); };
+    $('fSearch').onsubmit = e => { e.preventDefault(); search(); $('sum').scrollIntoView({ block: 'start' }); };
     /* 휴대폰 거르기 시트 */
     const sheet = $('fSheet');
     const openSheet = on => { sheet.classList.toggle('open', on); $('fOpen').setAttribute('aria-expanded', on); let d = document.querySelector('.fdim');
@@ -223,7 +262,15 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
       if (on) track('redev_filter_sheet', {}); };
     $('fOpen').onclick = () => openSheet(!sheet.classList.contains('open'));
     $('fDone').onclick = () => { openSheet(false); $('map').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    $('fReset').onclick = () => { Object.assign(S, { type: '', stage: '', gu: '', mv: false, ok: false, sort: 'soon', shown: 20 }); $('fGu').value = ''; draw(true); };
+    const showAll = () => {
+      clearTimeout(tq);
+      if (!D) return;
+      Object.assign(S, { type: '', stage: '', sido: '', gu: '', q: '', mv: false, ok: false, sort: 'soon', shown: 20, sel: null });
+      $('fQm').value = $('fSd').value = '';
+      fillAreas(); draw(true);
+    };
+    $('fReset').onclick = showAll;
+    $('fAll').onclick = showAll;
     $('list').onclick = e => {
       const m = e.target.closest('[data-more]'); if (m) { const z = byId(m.dataset.more); const box = m.parentElement.querySelector('.det'); if (box) { box.remove(); m.textContent = '단계 이력·자세히 보기'; } else { m.insertAdjacentHTML('afterend', detail(z)); m.textContent = '접기'; track('redev_detail', { id: z.id }); } return; }
       const fw = e.target.closest('[data-follow]'); if (fw && PRO) { const z = byId(fw.dataset.follow), r = PRO.toggleZone(z); track('redev_follow', { id: z.id, on: r.on ? 1 : 0 });
@@ -237,18 +284,41 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   }
   const byId = id => D.z.find(z => z.id === id);
 
-  function current() { return R.sort(R.filter(D.z, S), S.sort); }
-  function draw(fit) { chips(); list(); shapes(fit); fsum(); }
+  function current() {
+    const words = S.q.split(/\s+/).map(queryKey).filter(Boolean);
+    const rows = R.filter(D.z, Object.assign({}, S, { q: '' })).filter(z => {
+      if (S.sido && z.sido !== S.sido) return false;
+      const hay = queryKey([z.n, z.umd, z.gn, z.sido, titleOf(z)].filter(Boolean).join(' '));
+      return words.every(word => hay.includes(word));
+    });
+    return R.sort(rows, S.sort);
+  }
+  function draw(fit) { const matches = current(); chips(); list(matches); geoStatus(matches); shapes(fit, matches); fsum(matches.length); }
+  function regionMarkers(matches) {
+    const counts = new Map();
+    for (const z of matches) if (centers[z.sido]) counts.set(z.sido, (counts.get(z.sido) || 0) + 1);
+    return [...counts].map(([name, count]) => ({ name, count, point: centers[name] }));
+  }
+  function geoStatus(matches) {
+    const total = matches.length, count = matches.filter(z => z.pt).length;
+    const map = $('map'), wasHidden = map.hidden;
+    map.hidden = !count && !regionMarkers(matches).length;
+    if (MAP && wasHidden && count && MAP.relayout) MAP.relayout();
+    $('locationStatus').textContent = total
+      ? `지도 위치 확인 ${count.toLocaleString('ko-KR')}곳 · 위치 자료 미확인 ${(total - count).toLocaleString('ko-KR')}곳은 목록에서 상세 정보를 볼 수 있어요.`
+      : '';
+  }
   /* 고른 조건 요약(휴대폰 첫 화면) — 단추에는 고른 조건 수 */
-  function fsum() {
+  function fsum(n = D ? current().length : 0) {
     const on = [];
-    if (S.type) on.push(S.type === 'sh' ? '신속통합기획' : R.TYPES[S.type]);
+    if (S.q) on.push('검색 ‘' + S.q + '’');
+    if (S.type) on.push(S.type === 'sh' ? '신속통합기획' : types[S.type]);
+    if (S.sido) on.push(S.sido);
     if (S.stage) on.push((R.SG.find(g => g[0] === S.stage) || [])[1]);
     if (S.gu) on.push($('fGu').selectedOptions[0] ? $('fGu').selectedOptions[0].textContent : '');
     if (S.ok) on.push('맞힌 기록 있는 예상만'); if (S.mv) on.push('이주 앞둔 구역 주변 전세');
     $('fOpen').textContent = on.length ? `거르기 ${on.length}` : '거르기';
-    const n = D ? current().length : 0;
-    $('fSum').textContent = D ? `${on.length ? on.join(' · ') : '서울 전체'} · ${S.sort === 'stage' ? '단계 높은 순' : '착공 예상 빠른 순'} · ${n.toLocaleString('ko-KR')}곳` : '';
+    $('fSum').textContent = D ? `${on.length ? on.join(' · ') : nationalReady ? '전국' : '서울 중심 자료'} · ${S.sort === 'stage' ? '단계 높은 순' : '착공 예상 빠른 순'} · ${n.toLocaleString('ko-KR')}곳` : '';
   }
 
   function stageLine(z) {
@@ -258,18 +328,19 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     return bar + `<div class="stg">지금 단계: ${esc(z.sn || '확인 필요')}${last ? ` <small>(${R.ym(last)})</small>` : ''}${z.x ? ' <small>· 원자료 날짜 확인 필요</small>' : ''}</div>`;
   }
   function spBox(z) {
+    if (z.catalogOnly) return '';
     const s = R.speed(z, D);
     if (s.state !== 'est') return `<div class="sp ref">${esc(s.head)}</div>`;
     const bd = s.badge === 'ok' ? '<span class="bd ok">맞힌 기록 있음</span>' : '<span class="bd ref">참고</span>';
     return `<div class="sp${s.badge === 'ok' ? '' : ' ref'}">${bd}<b>${esc(s.mine)}</b><br>${esc(s.head)}.</div>`;
   }
   function card(z) {
-    const tb = `<span class="tb" style="background:${R.COLOR[z.t] || '#4E5968'}">${esc(R.typeName(z))}</span>${z.sh ? '<span class="tb sh">신속통합기획</span>' : ''}`;
-    const loc = [z.gn, z.umd].filter(Boolean).join(' ');
+    const tb = `<span class="tb" style="background:${R.COLOR[z.t] || '#4E5968'}">${esc(titleOf(z))}</span>${z.sh ? '<span class="tb sh">신속통합기획</span>' : ''}`;
+    const loc = [z.sido, z.gn, z.umd].filter(Boolean).join(' ');
     const fly = z.pt ? `<button class="more" data-fly="${esc(z.id)}">지도에서 보기</button>` : '';
     return `<div class="zc${S.sel === z.id ? ' sel' : ''}" id="z-${esc(z.id)}"><div class="hd"><div><div>${tb}</div><div class="nm">${esc(z.n)}</div><div class="loc">${esc(loc)}${z.new ? ` · 새로 지을 집 ${z.new.toLocaleString('ko-KR')}세대` : ''}</div></div></div>
       ${stageLine(z)}${spBox(z)}
-      <button class="more" data-more="${esc(z.id)}">단계 이력·자세히 보기</button> ${fly}${followBtn(z)}<br><a class="zlink" href="${JB.SITE}villa/z/${encodeURIComponent(RC.slug(z.id))}/" data-track="redev_to_zone_page">구역 페이지(고시·사업 정보·판정) ›</a></div>`;
+      <button class="more" data-more="${esc(z.id)}">단계 이력·자세히 보기</button> ${fly}${z.catalogOnly ? '' : followBtn(z)}<br><a class="zlink" href="${JB.SITE}villa/z/${encodeURIComponent(zoneSlugs[z.id] || RC.slug(z.id))}/" data-track="redev_to_zone_page">구역 페이지(고시·사업 정보·판정) ›</a></div>`;
   }
   /* 먼저 챙겨 드려요: 구역 따라보기(assets/proactive.js — 기능이 꺼져 있으면 버튼이 없음). 구역 id·단계 번호·이름만 저장 */
   const PRO = window.JDJ_PRO || null;
@@ -281,7 +352,11 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   function detail(z) {
     const tl = R.timeline(z, D).map(r => `<li class="${r.est ? 'est' : ''}"><b>${esc(r.name)}</b> ${esc(r.at)}${r.est ? (r.ok ? ' <span class="bd ok">맞힌 기록 있음</span>' : ' <span class="bd ref">참고</span>') : ''}${r.plain ? `<small>${esc(r.plain)}</small>` : ''}</li>`).join('');
     let h = `<div class="det"><h4>단계 이력(실제 날짜)</h4>${tl ? `<ul class="tl">${tl}</ul>` : '<p class="note">원자료에 단계 날짜가 없어요.</p>'}`;
-    if (z.t !== 'nt') { const am = RC && RC.monthsIn ? RC.monthsIn(D.asof, new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) : null; h += `<p class="note">날짜: 서울시 정비사업 추진현황(${esc(R.ym(D.asof))} 기준${am ? ', ' + am + '개월 전' : ''}) — 인가 날짜는 처음 받은 날 기준이에요.${am != null && am >= 3 ? ` <b style="color:#8A4B00">그 뒤 바뀐 단계는 반영되지 않았을 수 있어요 — <a href="${JB.SITE}villa/z/${encodeURIComponent(RC.slug(z.id))}/#zs-gosi">구역 페이지 고시 목록</a>·구청에서 확인해 주세요.</b>` : ''}</p>`; }
+    if (z.catalogOnly) {
+      h += `<p class="note">전국 정비사업 공개 자료 기준${z.asof ? ' · ' + esc(z.asof) : ''}. 구역별 고시·출처는 상세 페이지에서 확인하세요.</p>`;
+      return h + '</div>';
+    }
+    if (z.t !== 'nt') { const am = RC && RC.monthsIn ? RC.monthsIn(D.asof, new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)) : null; h += `<p class="note">날짜: 서울시 정비사업 추진현황(${esc(R.ym(D.asof))} 기준${am ? ', ' + am + '개월 전' : ''}) — 인가 날짜는 처음 받은 날 기준이에요.${am != null && am >= 3 ? ` <b style="color:#8A4B00">그 뒤 바뀐 단계는 반영되지 않았을 수 있어요 — <a href="${JB.SITE}villa/z/${encodeURIComponent(zoneSlugs[z.id] || RC.slug(z.id))}/#zs-gosi">구역 페이지 고시 목록</a>·구청에서 확인해 주세요.</b>` : ''}</p>`; }
     else if (z.srcs && z.srcs.length) h += `<p class="note">출처: ${z.srcs.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">발표·보도 ${i + 1} ↗</a>`).join(' · ')}</p>`;
     const s = R.speed(z, D);
     if (s.state === 'est') h += `<h4>착공 예상은 어떻게 나왔나요</h4><p class="note">${esc(s.who)} 구역 기준이에요. ${esc(s.why)}</p>`;
@@ -301,8 +376,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     h += `<h4>함께 보면 좋아요</h4>${z.nb && z.nb.length ? `<p class="note" style="margin-top:0">가까운 새 아파트(준공 ${D.new_years}년 안, ${D.near_km}km 안)의 미래가치를 보면 이 구역이 다 지어진 뒤 모습을 가늠하는 데 도움이 돼요.</p>` : ''}<div class="links">${links.map(([u, t, tr]) => `<a href="${esc(u)}" data-track="${tr}">${t}<span>›</span></a>`).join('')}</div></div>`;
     return h;
   }
-  function list() {
-    const zs = current();
+  function list(zs = current()) {
     const est = zs.filter(z => z.sp && z.sp.y && !R.started(z)), ok = est.filter(z => z.sp.ok).length;
     $('sum').innerHTML = zs.length ? `구역 <b>${zs.length.toLocaleString('ko-KR')}곳</b> · 착공 예상이 있는 곳 ${est.length}곳(맞힌 기록 있음 ${ok}곳)` : '';
     if (!zs.length) { $('list').innerHTML = '<div class="empty">조건에 맞는 구역이 없어요. 위에서 고른 조건을 바꿔 보세요.</div>'; return; }
@@ -311,10 +385,34 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
 
   /* ---------- 지도 ---------- */
   function clearMap() { SH.forEach(s => s.remove()); PINS.forEach(p => p.remove()); SH = []; PINS = []; }
-  function shapes(fit) {
+  function shapes(fit, matches = current()) {
     if (!MAP) return;
     clearMap();
-    const zs = current().filter(z => z.pt);
+    const zs = matches.filter(z => z.pt);
+    const regions = regionMarkers(matches);
+    if (regions.length && (!zs.length || (!S.sido && MAP.zoom() < 10))) {
+      for (const region of regions) {
+        const node = document.createElement('div');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'zone-count';
+        button.textContent = region.name + ' ' + region.count.toLocaleString('ko-KR') + '곳';
+        button.setAttribute('aria-label', button.textContent + ' 목록 보기');
+        button.onclick = ev => {
+          ev.stopPropagation();
+          if (S.sido === region.name) { $('sum').scrollIntoView({ block: 'start' }); return; }
+          $('fSd').value = region.name;
+          $('fSd').onchange();
+        };
+        node.appendChild(button);
+        PINS.push(MAP.add(region.point[1], region.point[0], node, 30));
+      }
+      if (fit) {
+        if (regions.length === 1) MAP.setView(regions[0].point[1], regions[0].point[0], 10);
+        else MAP.setView(36.1, 127.8, 7);
+      }
+      return;
+    }
     const b = MAP.bounds(), z0 = MAP.zoom(), inB = z => z.pt[0] >= b.w && z.pt[0] <= b.e && z.pt[1] >= b.s && z.pt[1] <= b.n;
     zs.forEach(z => {
       const c = R.COLOR[z.t] || '#4E5968', on = S.sel === z.id;
@@ -329,6 +427,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
       node.querySelector('button').onclick = ev => { ev.stopPropagation(); pick(z); };
       PINS.push(MAP.add(z.pt[1], z.pt[0], node, S.sel === z.id ? 50 : 0));
     });
+    if (fit && !S.sido && !S.gu && !S.q && nationalReady && regions.length > 1) { MAP.setView(36.1, 127.8, 7); return; }
     if (fit && zs.length) {
       const xs = zs.map(z => z.pt[0]), ys = zs.map(z => z.pt[1]);
       const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
@@ -349,9 +448,9 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   function fly(z) { if (!z || !z.pt || !MAP) return; S.sel = z.id; MAP.setView(z.pt[1], z.pt[0], 15); $('map').scrollIntoView({ behavior: 'smooth', block: 'start' }); list(); shapes(); }
 
   function legend() {
-    $('legend').innerHTML = Object.keys(R.TYPES).filter(k => k !== 'nt').map(k => `<span><i style="background:${R.COLOR[k]}"></i>${esc(R.TYPES[k])}</span>`).join('') + '<span><i class="dash"></i>신속통합기획(점선)</span>';
-    const nP = D.z.filter(z => z.poly).length, nPt = D.z.filter(z => z.pt && !z.poly).length, nNo = D.z.filter(z => !z.pt && z.t !== 'nt').length;
-    $('mapNote').textContent = `면으로 표시한 ${nP}곳은 서울시가 공개한 정비구역 경계(법적 효력 없는 참고자료)예요. 점으로 표시한 ${nPt}곳은 경계가 너무 작아 약 100m 단위로 단순화하면 모양이 무너지거나 경계 자료가 없는 곳이라, 경계 가운데나 구역 대표 지번 위치에 표시했어요. 위치 자료가 없는 ${nNo}곳과 1기 신도시는 목록에만 있어요.`;
+    $('legend').innerHTML = Object.keys(R.TYPES).filter(k => k !== 'nt').map(k => `<span><i style="background:${(R.COLOR[k] || '#4E5968')}"></i>${esc(R.TYPES[k])}</span>`).join('') + '<span><i class="dash"></i>신속통합기획(점선)</span>';
+    const nP = D.z.filter(z => z.poly).length, nPt = D.z.filter(z => z.pt && !z.poly).length;
+    $('mapNote').textContent = `면으로 표시한 ${nP}곳은 서울시가 공개한 정비구역 경계(법적 효력 없는 참고자료)예요. 점으로 표시한 ${nPt}곳은 경계가 너무 작아 약 100m 단위로 단순화하면 모양이 무너지거나 경계 자료가 없는 곳이라, 경계 가운데나 구역 대표 지번 위치에 표시했어요. 시·도 이름과 숫자는 지역별 구역 수예요. 개별 구역 위치는 확인된 곳만 표시해요.`;
   }
   function how() {
     const rows = R.holdRows(D), a = D.hold_all || {};
@@ -365,24 +464,43 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   function src() {
     const S2 = D.src || {};
     const l = (k, extra) => S2[k] ? `<a href="${esc(S2[k][1])}" target="_blank" rel="noopener">${esc(S2[k][0])}</a>${extra || ''}` : '';
-    $('src').innerHTML = '자료: ' + [l('stage', `(${esc(D.src_file || '')})`), l('plan'), l('poly'), l('rent', ' — 이주 주변 전세'), l('region', ' — 권역 구분'), '1기 신도시 선도지구는 국토교통부·경기도 발표와 보도(구역마다 링크)'].filter(Boolean).join(' · ') + `. 자료 만든 날 ${esc(D.v)}.`;
+    $('src').innerHTML = '자료: ' + [nationalReady ? '<a href="https://www.data.go.kr/data/15160169/fileData.do" target="_blank" rel="noopener">국토교통부 전국 정비사업 통합 자료</a>' : '', l('stage', `(${esc(D.src_file || '')})`), l('plan'), l('poly'), l('rent', ' — 이주 주변 전세'), l('region', ' — 권역 구분'), '1기 신도시 선도지구는 국토교통부·경기도 발표와 보도(구역마다 링크)'].filter(Boolean).join(' · ') + `. 자료 만든 날 ${esc(D.v)}.`;
   }
 
   async function start() {
     chips(); bind();
-    try {
-      const r = await fetch(JB.DATA + 'data/redev/zones.json'); if (!r.ok) throw new Error('nodata');
-      D = await r.json();
-    } catch (e) {
-      $('list').innerHTML = '<div class="empty">구역 자료를 준비하고 있어요. 매일 새벽 자료를 만든 뒤부터 보여 드려요.</div>';
-      $('map').style.display = 'none'; return;
+    const get = path => fetch(JB.DATA + 'data/redev/' + path).then(r => r.ok ? r.json() : null).catch(() => null);
+    const json = path => fetch(path).then(r => r.ok ? r.json() : null).catch(() => null);
+    const [map, national, market, geo] = await Promise.all([
+      get('zones.json'), get('zone/index.json'), json(JB.DATA + 'data/index.json'), json(JB.SITE + 'assets/map-geo.json')
+    ]);
+    for (const area of market && market.sido || []) {
+      const p = geo && geo.sido && geo.sido[area.id] && geo.sido[area.id].c;
+      if (Array.isArray(p) && p.length === 2) centers[area.name] = p;
     }
-    const gus = {}; D.z.forEach(z => { if (z.g) gus[z.g] = z.gn; });
-    $('fGu').innerHTML = '<option value="">서울 전체</option>' + Object.keys(gus).sort((a, b) => gus[a].localeCompare(gus[b], 'ko')).map(g => `<option value="${g}">${esc(gus[g])}</option>`).join('') + '<option value="" disabled>1기 신도시는 사업 종류에서 골라요</option>';
-    legend(); how(); src(); list(); fsum();
+    if (!map && (!national || !Array.isArray(national.z))) {
+      $('list').innerHTML = '<div class="empty">구역 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>';
+      $('map').hidden = true; return;
+    }
+    D = map || { z: [] };
+    if (national && Array.isArray(national.z)) {
+      nationalReady = true;
+      types = Object.assign({}, R.TYPES, national.types || {});
+      zoneSlugs = RC.slugs(national.z.map(z => z.id));
+      D.z = attachNational(D.z, national);
+    } else {
+      D.z = D.z.map(z => Object.assign({ sido: z.t === 'nt' ? '경기도' : SEOUL }, z));
+    }
+    const regions = [...new Set(D.z.map(z => z.sido).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+    $('fSd').innerHTML = '<option value="">' + (nationalReady ? '전국' : '표시 가능한 지역') + '</option>' + regions.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+    fillAreas();
+    S.q = $('fQm').value.trim();
+    legend(); how(); src(); draw(false);
     try { const q = new URLSearchParams(location.search).get('z'); const zq = q && byId(q); if (zq) setTimeout(() => pick(zq), 0); } catch (e) {}   // 알림 메일의 '구역 지도에서 보기'
     try {
-      MAP = await window.JDJ_MAPE.create($('map'), { lat: 37.555, lng: 126.99, zoom: 11 });
+      if (!D.z.some(z => z.pt) && !Object.keys(centers).length) return;
+      const nationwide = nationalReady && Object.keys(centers).length > 1;
+      MAP = await window.JDJ_MAPE.create($('map'), nationwide ? { lat: 36.1, lng: 127.8, zoom: 7 } : { lat: 37.555, lng: 126.99, zoom: 11 });
       MAP.onIdle(() => shapes());
       shapes();
     } catch (e) { $('map').innerHTML = '<div class="empty">지도를 불러오지 못했어요. 아래 목록은 그대로 볼 수 있어요.</div>'; }
