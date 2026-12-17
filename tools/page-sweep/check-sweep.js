@@ -83,7 +83,11 @@ srv.listen(0, '127.0.0.1', async () => {
     try {
       await p.goto(base, { waitUntil: 'load' }); await sleep(600);
       await p.fill('textarea', x.text); await p.click('#pread');
-      await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 25000 }).catch(() => {});
+      await p.waitForFunction(() => { const f = document.getElementById('formBox'), c = document.querySelector('#dres button[data-i]'); return (f && !f.hidden) || (c && !/찾는 중/.test((document.getElementById('msg') || {}).textContent || '')); }, null, { timeout: 25000 }).catch(() => {});
+      await sleep(400);
+      /* 바로 고르지 않고 후보만 보여 주면: 사람처럼 맨 위 후보를 누르고, '직접 골라야 함'으로 셈 */
+      const manual = await p.evaluate(() => { const f = document.getElementById('formBox'); if (f && !f.hidden) return 0; const c = document.querySelectorAll('#dres button[data-i]'); if (c.length) { c[0].click(); return c.length; } return -1; });
+      if (manual > 0) { rec.warns.push('직접 골라야 함(후보 ' + manual + '개)'); await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 15000 }).catch(() => {}); }
       const pick = await p.evaluate(() => { const f = document.getElementById('formBox'), hd = f && f.querySelector('b'), sm = f && f.querySelector('b + small'), bd = document.getElementById('fBand');
         return { apt: hd ? hd.textContent.trim() : '', where: sm ? sm.textContent.trim() : '', band: bd ? bd.value : '', got: (document.getElementById('got') || {}).innerText || '', msg: (document.getElementById('msg') || document.querySelector('.msg') || {}).innerText || '' }; });
       Object.assign(rec, { pApt: pick.apt, pWhere: pick.where, pBand: pick.band, got: pick.got.replace(/\s+/g, ' ').slice(0, 300) });

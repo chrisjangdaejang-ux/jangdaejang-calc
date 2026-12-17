@@ -55,6 +55,21 @@ check('매물 글처럼 보임', C.looksLikeListing('은마 34평 매매 22억')
 check('단지 이름만은 매물 글 아님', C.looksLikeListing('헬리오시티'), false);
 check('가격 없는 글은 매물 글 아님', C.looksLikeListing('헬리오시티 84㎡ 12층'), false);
 
+for (const name of ['대림이편한세상4차', '대림이편한세상 4차', '청담4차이-편한세상', '푸르지오5단지']) {
+  const p = C.parseListing(`서울시 강남구 청담동 ${name} 48평형 40억`);
+  check('단지 차수·지역 유지: ' + name, [p.name, p.sido, p.sgg, p.dong, p.price.price], [name, '서울', '강남구', '청담동', 400000]);
+}
+
+const apartmentBands = [59.9, 74.8, 84.91, 98.1, 118.2, 136.41, 151].map(a => ['', '', '', `${a}`, a, 3]);
+for (const [input, expected] of [['25평',59.9], ['25 평형',59.9], ['공급 25평',59.9], ['34평',84.91], ['34평형',84.91], ['48평형',136.41], ['공급 160.85㎡ 전용 136.41㎡',136.41], ['전용 25평',84.91]]) {
+  const r = C.pickAptBand(apartmentBands, C.parseArea(input));
+  check('아파트 공급 평형을 실제 전용으로 연결: ' + input, r.pick?.exclusive, expected);
+}
+check('전용 25평은 공급 25평형과 다른 명시 전용면적', C.parseArea('전용 25평').basis, 'py-excl');
+check('34평 해당 주택형이 없는 단지에서 다른 평형을 확정하지 않음', C.pickAptBand(apartmentBands.filter(u => u[4] !== 84.91), C.parseArea('34평형')).pick, null);
+check('34평 후보가 실제로 두 전용 타입이면 확인', C.pickAptBand(apartmentBands.concat([['','','','85',85,2]]), C.parseArea('34평형')).confirm, true);
+check('같은 평형 묶음에서 전용 84㎡대 타입 선택', C.pickAptBand([['','','','84㎡대',82.2,7]], C.parseArea('34평형'), () => [{a:82.2},{a:84.91}]).pick.exclusive, 84.91);
+
 /* ② 비교 계산 */
 const T = (d, area, floor, amt, direct) => [d, area, floor, amt, direct ? 1 : 0, 0];
 const raw = [T(20261010, 84, 10, 100000), T(20260920, 84, 5, 98000), T(20260815, 84, 12, 102000), T(20260701, 84, 2, 95000), T(20260601, 84, 8, 99000), T(20260505, 84, 7, 50000, true), T(20251201, 84, 9, 90000)];
@@ -93,6 +108,16 @@ const thin = C.floorFactor(C.normTrades(mk.slice(0, 12), 'apt'), { floor: 2 });
 check('거래가 15건 미만이면 층 보정 안 함(이유 thin)', [thin.ok, thin.factor, thin.reason], [false, 1, 'thin']);
 check('층을 모르면 보정 안 함', C.floorFactor(mts, {}).reason, 'nofloor');
 check('낱말 층(고층)', C.floorFactor(mts, { word: '고' }).group, 'high');
+
+// 좌표가 있으면 같은 동도 거리 제한. 좌표가 없을 때만 동 기준.
+const testUnits = ['기준','가까운 동','같은 동 먼 곳','거리 미상','직거래만'].map((name,i) => ['A',i===1?'옆동':'우리동',name,'84',84,2]);
+const readDeals = u => C.normTrades([T(20261015,84,2,385000,u===testUnits[4]), T(20261113,84,8,400000)], 'apt');
+const coords = u => [[127,37],[127.005,37],[127.04,37],null,[127.002,37]][testUnits.indexOf(u)];
+const neighbors = (xy, radius) => C.peers(testUnits,testUnits[0],'202611',readDeals,xy,radius).map(x=>x.apt);
+check('1km 비교에서 같은 동 3.53km·거리 미상·중개 1건 제외', neighbors(coords,1), ['기준','가까운 동']);
+check('5km 확대 시 같은 동 3.53km 포함', neighbors(coords,5), ['기준','가까운 동','같은 동 먼 곳']);
+check('기준 좌표 없을 때 같은 동만 비교', neighbors(null,0), ['기준','같은 동 먼 곳','거리 미상']);
+check('공급 34평형 명시도 해당 단지 타입이 없으면 자동 선택 금지', C.pickAptBand(apartmentBands.filter(u=>u[4]!==84.91),C.parseArea('공급 34평형')).pick,null);
 
 /* ② 그 밖 계산 */
 check('전세 끼고 사기: 현금 = 가격 − 전세, 전세가율', C.gapCash(100000, 60000), { cash: 40000, ratio: 0.6 });
