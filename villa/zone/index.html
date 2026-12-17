@@ -293,7 +293,18 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     });
     return R.sort(rows, S.sort);
   }
-  function draw(fit) { const matches = current(); chips(); list(matches); geoStatus(matches); shapes(fit, matches); fsum(matches.length); }
+  function draw(fit, initial = false) {
+    const matches = current();
+    chips(); list(matches); geoStatus(matches); shapes(fit, matches); fsum(matches.length);
+    if (initial) return;
+    const url = new URL(location.href);
+    for (const [key, value] of Object.entries({ q: S.q, sido: S.sido, gu: S.gu, type: S.type, stage: S.stage, sort: S.sort === 'soon' ? '' : S.sort, checked: S.ok ? '1' : '', moving: S.mv ? '1' : '' })) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    url.searchParams.delete('z');
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
+  }
   function regionMarkers(matches) {
     const counts = new Map();
     for (const z of matches) if (centers[z.sido]) counts.set(z.sido, (counts.get(z.sido) || 0) + 1);
@@ -493,16 +504,26 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     }
     const regions = [...new Set(D.z.map(z => z.sido).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
     $('fSd').innerHTML = '<option value="">' + (nationalReady ? '전국' : '표시 가능한 지역') + '</option>' + regions.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+    const query = new URLSearchParams(location.search);
+    S.sido = regions.includes(query.get('sido')) ? query.get('sido') : '';
+    $('fSd').value = S.sido;
+    S.gu = query.get('gu') || '';
     fillAreas();
-    S.q = $('fQm').value.trim();
-    legend(); how(); src(); draw(false);
+    S.gu = $('fGu').value;
+    S.q = $('fQm').value = (query.get('q') || $('fQm').value).trim().slice(0, 100);
+    S.type = Object.prototype.hasOwnProperty.call(types, query.get('type')) || query.get('type') === 'sh' ? query.get('type') : '';
+    S.stage = R.SG.some(g => g[0] === query.get('stage')) ? query.get('stage') : '';
+    S.sort = query.get('sort') === 'stage' ? 'stage' : 'soon';
+    S.ok = query.get('checked') === '1';
+    S.mv = query.get('moving') === '1';
+    legend(); how(); src(); draw(false, true);
     try { const q = new URLSearchParams(location.search).get('z'); const zq = q && byId(q); if (zq) setTimeout(() => pick(zq), 0); } catch (e) {}   // 알림 메일의 '구역 지도에서 보기'
     try {
       if (!D.z.some(z => z.pt) && !Object.keys(centers).length) return;
       const nationwide = nationalReady && Object.keys(centers).length > 1;
       MAP = await window.JDJ_MAPE.create($('map'), nationwide ? { lat: 36.1, lng: 127.8, zoom: 7 } : { lat: 37.555, lng: 126.99, zoom: 11 });
       MAP.onIdle(() => shapes());
-      shapes();
+      shapes(!!(S.sido || S.gu || S.q));
     } catch (e) { $('map').innerHTML = '<div class="empty">지도를 불러오지 못했어요. 아래 목록은 그대로 볼 수 있어요.</div>'; }
   }
   start();
