@@ -48,15 +48,21 @@
   function filter(zs, o) {
     o = o || {};
     var q = String(o.q || '').replace(/\s/g, '');
+    var key = function (s) { return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s.(),·-]/g, '').replace(/구역/g, ''); };
+    var words = o.searchTypes ? String(o.q || '').split(/\s+/).map(key).filter(Boolean) : null;
     return (zs || []).filter(function (z) {
       if (o.type === 'sh') { if (!z.sh) return false; }
       else if (o.type && z.t !== o.type) return false;
       if (o.stage && stageGroup(z) !== o.stage) return false;
+      if (o.sido && z.sido !== o.sido) return false;
       if (o.gu && z.g !== o.gu) return false;
       if (o.mv && !(z.mv && z.mv.r && z.mv.r.length)) return false;
       if (o.ok && !(z.sp && z.sp.ok && z.sp.y)) return false;
-      if (q && (z.n + (z.umd || '') + (z.gn || '')).replace(/\s/g, '').indexOf(q) < 0) return false;
-      return true;
+      if (words) {
+        var haystack = key([z.n, z.umd, z.gn, z.sido, o.searchTypes[z.t]].filter(Boolean).join(' '));
+        return words.every(function (word) { return haystack.indexOf(word) >= 0; });
+      }
+      return !q || (z.n + (z.umd || '') + (z.gn || '')).replace(/\s/g, '').indexOf(q) >= 0;
     });
   }
   /* 정렬: 'soon' 착공 예상 이른 순(예상 없는 곳은 뒤, 이미 착공한 곳은 맨 뒤) · 'stage' 단계 높은 순 · 'name' 이름순 */
