@@ -58,7 +58,7 @@ check('공시가격: 시세×비율 추정 없이 공시가격 자료(gongsi.js)
 check('팔 가격 기본값 = 지금 시세 + 오른다고 가정하지 않았다는 표시', /q\('sale'\)\.value = comma\(mine\.sale \|\| x\.P\)/.test(SRC) && SRC.includes('팔 가격 = 지금 시세 그대로(오른다고 가정하지 않았어요)'));
 check('산 가격 기본값 = 지금 시세', /q\('buy'\)\.value = comma\(mine\.buy \|\| x\.P\)/.test(SRC));
 check('입력: 주택 수·실거주·산 가격·팔 가격·공시가격', ['houses', 'resid', 'buy', 'sale', 'std'].every(k => SRC.includes(`data-k="${k}"`)));
-check('전문가 화면(임시 조건)에서는 저장하지 않음', /bindTax\(box, items, \{ persist: !S\._tmp \}\)/.test(PR) && /opt\.persist !== false/.test(SRC));
+check('전문가 화면(임시 조건)에서는 저장하지 않음', /bindTax\(box, items, \{ persist: !S\._tmp, result: insight/.test(PR) && /opt\.persist !== false/.test(SRC));
 
 /* ---------- ③ 과거 사례 ---------- */
 const x = { code: '11710', dong: '가락동', apt: '헬리오시티', band: '84㎡대', jb: '913', P: 150000, f: { hh: 9510 } };
@@ -84,6 +84,7 @@ check('자료 파일이 아직 없으면 준비 중 안내', X.casesHtml(x, { me
 
 /* ---------- ④ 가격 시나리오 ---------- */
 const s0 = X.scenHtml(x, AN);
+check('기준 미달 기간은 접어 두고 검증 기록 유지', !s0.split('<details')[0].includes('아직 믿을 만한') && s0.includes('공개하지 않은 기간의 검증 기록'));
 check('기준 못 채우면 모든 기간 "아직 믿을 만한 범위가 나오지 않아 싣지 않았어요"', (s0.match(/아직 믿을 만한 범위가 나오지 않아 싣지 않았어요/g) || []).length === 5);
 check('기간마다 검증 적중률(4월·10월) 표시', s0.includes('4월 기준 41% · 10월 기준 39%') && s0.includes('4월 기준 28% · 10월 기준 29%'));
 check('검증할 결과가 없는 기간(10년)은 그렇다고', s0.includes('검증할 과거 결과가 아직 없어요'));
