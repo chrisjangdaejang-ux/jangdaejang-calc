@@ -163,5 +163,38 @@ check('⑦ 청약 가점 화면: 이어 가기 링크는 숨김 기본, 미리 �
 check('⑦ 내 비서 일반 공개(ASSISTANT_ENABLED=true, 대표 2026-12-09 09:47)', /ASSISTANT_ENABLED:\s*true/.test(cfg));
 check('⑦ 서비스 워커가 새 assistant-core 를 씀', /assistant-core\.js\?v=22/.test(read('sw.js')) && /assistant-core\.js\?v=22/.test(page));
 
+/* 서울 점수 일반 질문과 고양시 종료 공고는 같은 청약홈 과거 자료에서 답해요. */
+check('서울 청약 당첨에 필요한 점수 문의', ACY.historyIntent('서울에서 청약 당첨되려면 몇점 정도 되야해?'));
+check('고양시 완료 청약 점수 문의', ACY.historyIntent('경기도 고양시 최근 청약 완료된 아파트들 청약 점수 알려줘'));
+check('개인 가점 계산은 기존 상담으로', !ACY.historyIntent('무주택 5년이고 청약 가점 몇 점이에요?'));
+check('신청 자격 질문은 기존 상담으로', !ACY.historyIntent('생애최초 청약 특별공급 자격 조건 알려주세요'));
+const hOpts = { today: '2026-12-17', label: '경기 고양시', sido: '경기도', districts: ['고양시 덕양구', '고양시 일산동구'] };
+const scoreRow = (loc, name, area, group, lo, hi, no, ym = '202611') => [loc, name, ym, area, 1, group, lo, (lo + hi) / 2, hi, '', no];
+const realGoyang = '2026000585';
+const historic = ACY.historyData([
+  scoreRow('고양시 덕양구', '고양 한신더휴 퍼스트원', 71, 'h', 48, 63, realGoyang),
+  scoreRow('고양시 덕양구', '고양 한신더휴 퍼스트원', 84, 'h', 54, 63, realGoyang),
+  scoreRow('고양시 덕양구', '고양 한신더휴 퍼스트원', 84, 'h', 56, 65, realGoyang),
+  scoreRow('고양시 덕양구', '기타지역 점수', 84, 'e', 30, 57, realGoyang),
+  scoreRow('파주시', '인접 도시', 84, 'h', 20, 84, '2026000901'),
+  scoreRow('고양시 일산동구', '과거 단지', 84, 'h', 50, 55, '2026000098', '202605'),
+  scoreRow('고양시 일산동구', '기간 지남', 84, 'h', 10, 17, '2024000911', '202511'),
+  scoreRow('고양시 덕양구', '가점 없음', 84, 'h', 0, 0, '2026000902'),
+  scoreRow('고양시 덕양구', '발표 전', 84, 'h', 33, 66, '2026000903')
+], [{ no: realGoyang, pw: '20261209', ty: [['059.8728', 59.87, 7, 19], ['071.9348', 71.93, 21, 24], ['084.9614', 84.96, 13, 18]] }, { no: '2026000903', pw: '20261221' }], hOpts);
+check('지역·발표일·공고월·거주구분·유효 점수로 필터', historic.count === 2 && historic.items.map(x => x.name).join() === '고양 한신더휴 퍼스트원,과거 단지', historic);
+check('같은 전용면적 주택형을 범위로 합산', historic.items[0].span === '48~65점' && historic.items[0].sizes[1].text === '54~65점' && historic.items[0].sizes[1].types === 2);
+const hHTML = ACY.html(historic, {});
+check('실제 공급 수와 청약 다음 단계 두 버튼', /특별공급 61세대/.test(hHTML) && /청약 가점 확인하기/.test(hHTML) && /청약 당첨 가능성 확인하기/.test(hHTML));
+check('내 55점: 주택형 기준 비교와 청약 진단으로 이동', /최저점보다 7점 높아요/.test(ACY.html(Object.assign({}, historic, { score: 55 }), {})) && /&amp;score=55#gen/.test(ACY.html(Object.assign({}, historic, { score: 55 }), {})));
+const rank = require('../assets/asst-rank.js');
+const provinceWords = ['서울', '부산', '대구', '인천', '전남광주', '대전', '울산', '세종', '경기도', '강원도', '충북', '충청남도', '전라북도', '경북', '경상남도', '제주도'];
+const regions = { sido: CYE.SIDO.map((name, i) => ({ id: `s${String(i).padStart(2, '0')}`, name })), sgg: {} };
+provinceWords.forEach((name, i) => {
+  const q = `${name} 최근 청약 완료된 아파트들 당첨 가점 알려줘`;
+  check(`전국 시·도 청약 조회 — ${name}`, ACY.historyIntent(q) && rank.regionOf(q, regions)?.name === CYE.SIDO[i]);
+});
+check('대화의 숫자와 일반 날짜를 구분하고 명시적 0을 허용', ACY.historyScore('제 가점은 55점이에요') === 55 && ACY.historyScore('0점') === 0 && ACY.historyScore('55년생이에요') == null);
+
 console.log(`assistant-cy-test: ${pass} 통과, ${fail} 실패`);
 if (fail) process.exit(1);

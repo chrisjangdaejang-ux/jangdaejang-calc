@@ -360,12 +360,79 @@
       basis: '과거 당첨 가점 범위는 청약홈에 공개된 같은 지역·같은 면적대 과거 단지의 해당지역 최저 당첨 가점을 모아, 가운데 절반이 들어간 구간이에요.' } };
   }
 
+  /* 청약홈 실제 당첨 결과. 점수 파일에는 타입 코드가 없어서 같은 전용면적의 주택형은 합쳐 보여 줌. */
+  function historyIntent(text) {
+    const t = String(text || '');
+    if (!/청약|분양/.test(t) || /내\s*(?:청약\s*)?(?:가점|점수|당첨)|무주택\s*\d|부양가족\s*\d|통장\s*\d|가점\s*(?:확인|계산)|대출|양도세/.test(t)) return false;
+    if (/최근|지난|과거|끝난|완료|마감|단지별|주택형별|최저|최고|커트라인|당첨선/.test(t) && /가점|점수|몇\s*점|커트라인|당첨선/.test(t)) return true;
+    return /당첨/.test(t) && /몇\s*점|얼마나\s*필요|가점이?\s*(?:얼마|어느\s*정도)/.test(t);
+  }
+  function historySubregion(text, sido, region, districts) {
+    if (sido.id !== 's04' || region.kind !== 'sido' || /전남광주|광주\s*[··ㆍ및와]\s*전남|전남\s*[··ㆍ및과]\s*광주/.test(text)) return null;
+    const gwangju = /광주/.test(text), jeonnam = /전남|전라남도/.test(text);
+    if (gwangju === jeonnam) return null;
+    const city = new Set(['동구', '서구', '남구', '북구', '광산구']);
+    return { label: gwangju ? '광주' : '전남', districts: Object.values(districts).filter(d => d.sido === sido.name && city.has(d.name) === gwangju).map(d => d.name) };
+  }
+  function historyScore(t) {
+    const m = /^(?:(?:제|내)\s*(?:청약\s*)?(?:가점|점수)(?:은|는|이)?\s*)?(\d{1,2})\s*(?:점)?\s*(?:이에요|예요|입니다|이야)?[.!?]?$/u.exec(String(t || '').trim());
+    return m ? +m[1] : null;
+  }
+  function historyData(rows, notices, opt) {
+    const from = `${+opt.today.slice(0, 4) - 1}${opt.today.slice(5, 7)}`;
+    const to = opt.today.replace(/-/g, '').slice(0, 6), end = d8(opt.today);
+    const byNo = new Map((notices || []).map(n => [String(n.no), n])), results = new Map();
+    const range = (lo, hi) => lo === hi ? `${lo}점` : `${lo}~${hi}점`;
+    for (const r of rows || []) {
+      const [loc, name, ym, area, , region, low, , high, , no] = r;
+      const id = String(no), n = byNo.get(id), lo = Number(low), hi = Number(high);
+      if (!/^\d{10}$/.test(id) || !/^\d{6}$/.test(ym) || ym < from || ym > to || region !== 'h' || (n && n.pw && n.pw > end)) continue;
+      if (!name || !loc || (opt.districts.length && !opt.districts.includes(loc)) || !(+area > 0) || (opt.area && +area !== opt.area)) continue;
+      if (low == null || high == null || !Number.isInteger(lo) || !Number.isInteger(hi) || lo <= 0 || hi < lo || hi > 84) continue;
+      const key = +area;
+      if (!results.has(id)) results.set(id, { id, name, loc, ym, announced: n && /^\d{8}$/.test(n.pw) ? n.pw : '', sizes: new Map() });
+      const a = results.get(id).sizes;
+      const old = a.get(key);
+      a.set(key, old ? { lo: Math.min(old.lo, lo), hi: Math.max(old.hi, hi), count: old.count + 1 } : { lo, hi, count: 1 });
+    }
+    const ordered = [...results.values()].sort((a, b) => (b.announced || b.ym + '00').localeCompare(a.announced || a.ym + '00') || b.id.localeCompare(a.id));
+    const items = ordered.slice(0, 3).map(x => {
+      const n = byNo.get(x.id), sizes = [...x.sizes].sort(([a], [b]) => a - b).map(([area, r]) => ({ area, lo: r.lo, text: range(r.lo, r.hi), types: r.count }));
+      const groups = [...x.sizes.values()], lo = Math.min(...groups.map(r => r.lo)), hi = Math.max(...groups.map(r => r.hi));
+      const special = (n && Array.isArray(n.ty) ? n.ty : []).filter(r => +r[3] > 0).map(r => {
+        const type = /[A-Z]$/i.exec(r[0]);
+        return { label: `${Math.floor(+r[1])}㎡${type ? type[0] : ''}`, count: +r[3] };
+      });
+      const official = 'https://www.applyhome.co.kr/ai/aia/selectAPTLttotPblancDetail.do?houseManageNo=' + x.id + '&pblancNo=' + x.id;
+      return { id: x.id, name: x.name, loc: x.loc, at: x.announced ? `${dotD(x.announced)} 발표` : `${ymDot(x.ym)} 공고`,
+        link: n ? `cy/${x.id}/` : official, official, sizes, lo, span: range(lo, hi), special, total: special.reduce((s, r) => s + r.count, 0) };
+    });
+    return { k: 'history', label: opt.label, sido: opt.sido, area: opt.area || 0, from: ymDot(from), to: ymDot(to), items, count: ordered.length, unavailable: !!opt.unavailable };
+  }
+  function historyHtml(c, e, href) {
+    const region = c.label + (c.area ? ` 전용 ${c.area}㎡` : '');
+    const form = `chungyak/?sido=${encodeURIComponent(c.sido || '')}`;
+    const compare = c.score != null;
+    const gap = lo => c.score === lo ? '최저점과 같아요' : c.score > lo ? `최저점보다 ${c.score - lo}점 높아요` : `최저점보다 ${lo - c.score}점 낮아요`;
+    const list = c.items.map(x => `<li><div class="cyj-h"><a style="text-decoration:underline" href="${e(href(x.link))}">${e(x.name)}</a><b>${e(x.span)}</b></div>`
+      + `<div class="cyj-s">${e(x.loc)} · ${e(x.at)}</div><ul class="cyj-b">${x.sizes.map(a => `<li>${e(a.area)}㎡${a.types > 1 ? `대(${e(a.types)}개 주택형)` : ''} ${e(a.text)}${compare ? `<span class="cyj-g">${e(gap(a.lo))}</span>` : ''}</li>`).join('')}</ul>`
+      + (x.total ? `<div class="cyj-s"><b>특별공급 ${e(x.total)}세대</b> ${x.special.map(s => `${e(s.label)} ${e(s.count)}세대`).join(' · ')}</div>` : '')
+      + `<div class="cyj-s"><a href="${e(x.official)}" target="_blank" rel="noopener">특별공급 유형별 배정·신청 자격 공고 보기</a></div></li>`).join('');
+    const head = compare ? `내 ${c.score}점으로 ${region} 과거 당첨 가점과 비교했어요` : `${region} 최근 청약 당첨 가점`;
+    const note = c.unavailable ? '청약홈 결과 자료를 지금 불러오지 못했어요. 잠시 뒤 다시 물어보거나 청약홈에서 확인해 주세요.' : '이 조건에 해당하는 공개 가점제 당첨 결과를 최근 1년 자료에서 찾지 못했어요. 면적이나 지역을 넓혀 살펴볼 수 있어요.';
+    return `<div class="gb bot am hy cy"><h3>${e(head)}</h3>${list ? `<p class="bd">청약홈 일반공급 가점제 해당지역 당첨자 최저~최고점이에요. ${e(c.from)}~${e(c.to)} 공고 ${e(c.count)}곳 중 최근 ${e(c.items.length)}곳을 보여 드려요.</p><ol class="cyj">${list}</ol>` : `<p class="bd">${e(note)}</p>`}`
+      + (list ? '<p class="hy-m">특별공급은 유형마다 자격과 선정 방식이 달라요. 신혼부부는 혼인 기간과 소득, 생애최초는 세대의 주택 소유 이력과 소득, 신생아는 출생 시점, 다자녀는 자녀 수, 노부모 부양은 부양 기간과 세대주 요건 등을 공고별로 확인해요. 일반공급 추첨 물량도 별도로 확인할 수 있어요.</p><p class="hy-m">과거 당첨 결과이며 앞으로의 당첨이나 신청 자격은 공고와 경쟁에 따라 달라져요.</p>' : '')
+      + (!compare && list ? '<p class="bd">현재 청약 가점이 몇 점인가요? 점수를 알려 주시면 위 단지들의 최저점과 비교해 드릴게요.</p>' : '')
+      + `<div class="ac"><a class="p" href="${e(href(form + '#wiz'))}">청약 가점 확인하기</a><a href="${e(href(form + (compare ? '&score=' + c.score + '#gen' : '#quickBox')))}">청약 당첨 가능성 확인하기</a></div></div>`;
+  }
+
   /* ---------- 화면 ---------- */
   const AREA = { here: '내 주소 기준 해당지역', etc: '기타지역(해당지역 다음 순서)', chk: '같은 시·도 — 해당지역인지 시·군 확인', '': '' };
   function html(c, h) {
     const e = (h && h.esc) || esc0, href = (h && h.href) || (x => x), done = c.done;
     const btn = (v, t, p) => `<button type="button"${p ? ' class="p"' : ''} data-cy="${e(v)}"${done ? ' disabled' : ''}>${e(t)}</button>`;
     const chosen = done ? `<span class="ok">${e(done)} ✓</span>` : '';
+    if (c.k === 'history') return historyHtml(c, e, href);
     if (c.k === 'offer') return `<div class="gb bot am cy"><span class="k of">청약 다음 단계</span><h3>이 가점(${e(c.my)}점)으로 당첨 가능성이 있는 단지를 알려 드릴까요?</h3><p class="bd">지금 접수 예정·접수 중인 공고 중 내 지역·자격에 맞는 곳을 고르고, 과거 같은 지역·비슷한 평형의 실제 당첨 가점과 나란히 보여 드려요.</p>${done ? chosen : `<div class="ac">${btn('go', '네', 1)}${btn('no', '나중에')}</div>`}</div>`;
     if (c.k === 'lead') return c.t ? `<div class="gb bot hy"><span class="who">내 비서</span>${e(c.t)}${c.link ? `<div class="ac"><a class="p" href="${e(href(c.link.href))}">${e(c.link.t)} ›</a></div>` : ''}</div>` : '';
     if (c.k === 'ask') return `<div class="gb bot hy cy"><span class="who">내 비서</span>${e(c.t)}${c.why ? `<p class="hy-m hy-why">${e(c.why)}</p>` : ''}${done ? `<div>${chosen}</div>` : `<div class="ac">${c.o.map(o => btn('a:' + c.key + ':' + o[0], o[1])).join('')}</div>`}</div>`;
@@ -401,7 +468,7 @@
     + '.cyj-w{font-size:12.5px;color:#9A3412;line-height:1.5;margin:6px 0 0;overflow-wrap:anywhere}.cyj-t td small{display:block;font-size:12px;color:#0E7A4F;font-weight:700}'
     + '.cy .ok{display:inline-block;margin-top:8px;font-size:13.5px;font-weight:700;color:#0E7A4F}';
 
-  const API = { RULE, REMIND, BUY_Q, QS, profileFrom, profileFromGuide, offer, openNow, firstDay, areaOf, bandsOf, matches, typicalLo, typicalHi, careFirst, care, nextAsk, setAns, engineA, supply, scenarios, scenMsg, buyCheck, buyMsg, start, answer, cont, matchMsg, sidoAsk, gapTxt, html, CSS };
+  const API = { RULE, REMIND, BUY_Q, QS, profileFrom, profileFromGuide, offer, openNow, firstDay, areaOf, bandsOf, matches, typicalLo, typicalHi, careFirst, care, nextAsk, setAns, engineA, supply, scenarios, scenMsg, buyCheck, buyMsg, start, answer, cont, matchMsg, sidoAsk, gapTxt, historyIntent, historySubregion, historyScore, historyData, html, CSS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ACY = API;
 })(typeof window !== 'undefined' ? window : globalThis);

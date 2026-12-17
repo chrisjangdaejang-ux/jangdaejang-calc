@@ -618,7 +618,22 @@
   function condOf(used, o) {
     o = o || {}; const E = o.E || {}, T = TL(), links = Array.isArray(o.links) ? o.links : [];
     const pick = COND_PRI.map(n => used.filter(u => u && u.tool === n).pop()).find(Boolean);
-    const solve = () => { const fl = links.find(l => l && FORM_RE.test(String(l.href || ''))); return fl ? fl.href : 'solve/?q=' + encodeURIComponent(String(o.t || '').slice(0, 200)) + '&form=1'; };
+    const question = String(o.t || '');
+    const solve = () => {
+      const fl = links.find(l => l && (FORM_RE.test(String(l.href || '')) || /^tax\/#(?:cgt|acq|cpt)(?:;|$)/.test(l.href)));
+      if (/양도소득세|양도세/.test(question)) return fl && /^tax\/#cgt(?:;|$)/.test(fl.href) ? fl.href : 'tax/#cgt';
+      if (/취득세/.test(question)) return fl && /^tax\/#acq(?:;|$)/.test(fl.href) ? fl.href : 'tax/#acq';
+      if (/종부세|종합부동산세/.test(question)) return fl && /^tax\/#cpt(?:;|$)/.test(fl.href) ? fl.href : 'tax/#cpt';
+      if (/청약|특별\s*공급|당첨\s*가점/.test(question)) {
+        if (fl && /^chungyak\//.test(fl.href)) return fl.href;
+        const score = /가점\s*(?:은|는|이|이요)?\s*(\d{1,2})\s*점/.exec(question);
+        const rg = regionOf(question, E);
+        const q = qs({ score: score && +score[1] <= 84 ? +score[1] : '', sido: rg && rg.short });
+        return 'chungyak/' + (q ? '?' + q : '') + (score && +score[1] <= 84 ? '#gen' : '#wiz');
+      }
+      if (/대출|주담대|담보\s*한도|DSR|LTV/i.test(question)) return fl && /^loan\//.test(fl.href) ? fl.href : 'loan/';
+      return fl ? fl.href : 'solve/?q=' + encodeURIComponent(question.slice(0, 200)) + '&form=1';
+    };
     const out = (href, sum) => ({ t: COND_T, href: href || solve(), sum: (sum || []).filter(Boolean).slice(0, 6) });
     if (!pick) { const hq = links.find(l => /^map\/\?hq=/.test(String(l.href || ''))); return out(hq ? hq.href : '', []); }
     const a = pick.args || {}, sum = [], rg = a.region ? regionOf(a.region, E) : (a.code ? { code: a.code, name: (((E.sggList || []).find(x => x.code === a.code)) || {}).name || '', short: '' } : null);
@@ -993,6 +1008,8 @@
       if (AF && E && E.future && E.future.D && !(info.live && futureLive(gw))) {
         try { const fr = await AF.maybe(t, hst, E); if (fr) return fr; } catch (e) { /* 미래 계획 경로가 실패하면 아래 기존 경로 */ }
       }
+      const f = flatOf(t);
+      if (hst && hst.goal !== 'switch' && !SELLBUY.test(f) && /양도소득세|양도세|취득세/.test(f) && !/대출|주담대/.test(f)) hst = null;
       if (!route(t, hst, info)) return null;
       const G = GC(), T = TL(), live = hst && hst.goal && Date.now() - (hst.at || 0) < 3 * 864e5;
       let P, S, H;

@@ -70,7 +70,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=67"></script>
-<script src="../assets/guide.js?v=123"></script>
+<script src="../assets/guide.js?v=124"></script>
 <script src="../assets/llm-gateway.js?v=23"></script>
 <script src="../assets/asst-stream.js?v=3"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -90,11 +90,11 @@
 <script src="../assets/asst-trend.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=41"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=54"></script>
+<script src="../assets/assistant-hybrid.js?v=55"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
-<script src="../assets/assistant-cy.js?v=2"></script>
+<script src="../assets/assistant-cy.js?v=3"></script>
 <script src="../assets/doc-read.js?v=1" defer></script>
 <script src="../assets/doc-attach.js?v=2" defer data-auto></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
@@ -681,7 +681,14 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.am) return nbHtml(m.am, m.push, cont);
     if (m.qrow) return row('<div class="gb bot ask2">' + esc(m.qt || ASKQ) + '</div><div class="qs2" role="group" aria-label="이어서 물어보기">' + m.qrow.map(function (q) { return ACARD ? ACARD.fixAsk(q, null) : q; }).map(function (q) { return '<button type="button" data-qv="' + esc(q[0]) + '">' + esc(q[1]) + '</button>'; }).join('') + '</div>', cont);
     if (m.cy) return ACY ? ACY.html(m.cy, { esc: esc, href: href }) : null;
-    if (m.hy) { var hh = HYB ? HYB.html(m.hy, { esc: esc, href: href, row: 1 }) : null; return hh ? row(hh, cont) : hh; }   // 실제 AI·혼합 답도 얼굴 + 말풍선(대표 12/8 — 예전 전체 폭 '내 비서' 카드 없앰)
+    if (m.hy) {
+      var hy = m.hy, old = hy.cond && /^solve\/\?/.test(hy.cond.href || '');
+      if (old && HYB && HYB.condOf) {
+        var q = new URLSearchParams(hy.cond.href.split('?')[1]).get('q');
+        if (q) hy = Object.assign({}, hy, { cond: HYB.condOf([], { t: q, links: hy.links }) });
+      }
+      var hh = HYB ? HYB.html(hy, { esc: esc, href: href, row: 1 }) : null; return hh ? row(hh, cont) : hh;
+    }   // 실제 AI·혼합 답도 얼굴 + 말풍선(대표 12/8 — 예전 전체 폭 '내 비서' 카드 없앰)
     /* 접힌 나머지 소식: 펼치면 같은 소식 말풍선(제목·숫자·[더 보기] 안 설명·출처·단추) — 예전에 저장된 제목만 있는 것은 제목 줄 */
     /* 오늘 비서톡(nb 묶음)은 펼친 채 본문 카드 전체(대표 12/13 08:23 P0 — 12/12 09:06 에 이어 두 번째: '오늘 전국 소식 · …' 한 줄로 접혀 보이던 것). 지난 날짜만 접음 */
     if (m.more && m.nb && String(m.id || '').split(':')[1] === TODAY) return m.more.map(function (x) { return x.kind ? nbHtml(x, false, cont) : row('<div class="gb bot am"><p class="bd">' + esc(x.head) + '</p></div>', cont); }).join('');
@@ -708,6 +715,7 @@ html body.gchat-on .jtab{display:flex!important}
       var k = L ? L.length - 1 : -1; while (k > 0 && L[k] && (L[k].offer || L[k].care || L[k].pzOnly)) k--;   // 뒤에 붙은 맞춤 소식 제안·챙겨 줘 카드는 건너뜀(그 앞 말의 단추가 사라지던 것 — 청약 가점 결과 '넣을 만한 청약 보기')
       var last = L && i === k;
       return row('<div class="gb bot">' + esc(m.t) + (m.why ? '<small class="gwhy">' + esc(m.why) + '</small>' : '') + (m.t === GREET.t || /^안녕하세요, 저는 AI 비서예요/.test(m.t) ? GREET_NOTE : '') + '</div>'
+        + (m.direct ? '<div class="gb card"><div class="ac"><a class="p" data-track="asst_cond" href="' + esc(m.direct.href) + '">' + esc(m.direct.t) + ' ›</a></div></div>' : '')
         + (m.pz ? '<div class="qs2"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">이어서 하기</button></div>' : '')   // 묻던 길잡이 흐름을 잠시 둠(대표 12/8) — 누르면 묻던 질문부터 다시
         + (m.quick && (last || m.t === GREET.t) ? '<div class="qs2">' + m.quick.map(function (qv) { return qv[0] === '^sise' ? '<button type="button" data-sise="1">' + esc(qv[1]) + '</button>' : '<button type="button" data-qv="' + esc(qv[0]) + '">' + esc(qv[1]) + '</button>'; }).join('') + '</div>' : ''), cont);
     }
