@@ -1163,6 +1163,7 @@
        ③ 이사 + 체크리스트·챙길 일·준비·전후 = 이사 준비 일정 */
     const H = N.hay, slots = extract(text, ctx), add = (id, v) => { const e = list.find(x => x.id === id); if (e) e.score += v; else list.push({ id, score: v, pri: 0 }); };
     /* ④ 전세·보증금 + 안전·들어가도 = 전세 안전(층 A 대량 시험 12/12 — '빌라 전세 3억 들어가도 안전할까요'가 고민 못 고름). '동네 치안 안전'·'투자 안전'은 아님 */
+    if (/전세|월세|임대차/.test(H) && /계약서|특약/.test(H) && /확인|검토|점검|주의|체크/.test(H)) add('contract_check', 7);
     if (/전세|보증금|전셋/.test(H) && /안전|들어가도(될|괜찮)|괜찮을까/.test(H) && !/치안|투자|수익/.test(H)) add('deposit_safe', 6);
     if (/\d+억/.test(H) && /대출|담보|주담대/.test(H) && /추천|후보|리스트|목록|괜찮은곳/.test(H) && !/한도|얼마까지|얼마나빌|dsr|ltv|빌라|재개발|오피스텔|상가/.test(H)) add('budget_apts', 8);
     if (slots.region && /단지|아파트/.test(H) && /찾|검색|보여|보고싶|리스트|목록/.test(H) && /\d+(억|평|㎡|년)/.test(H) && !/대출|담보|추천|학교|학군|출퇴근|통근|재개발|재건축|전세|월세|청약|세금|양도|취득/.test(H)) add('find_home', 6);

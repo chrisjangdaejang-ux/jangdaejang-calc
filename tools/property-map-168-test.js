@@ -36,3 +36,9 @@ const point = vm.runInNewContext(src.match(/function districtPoint\(doc\)[\s\S]+
 assert.equal(point(null), null);
 assert.equal(point({dc:{a:[0,0]}}), null);
 assert.equal(point({dc:{a:[130.9,37.5,'h']}}).join(','),'130.9,37.5');
+const G = require('../assets/guide-core.js');
+const R = require('./assistant-eval/run.js');
+assert.equal(G.classify('광주 전세 계약서 특약 검토해줘',R.D,R.ctx).top.id,'contract_check');
+assert.equal(H.detect('부산 중구 다세대 매매 8억 이하 찾아줘'), true);
+assert.equal(H.detect('인천 제물포구 다가구 매매 8억 이하 찾아줘'), true);
+assert.equal(A.detect('서울 종로구 분양권 매매 8억 이하 찾아줘'),'bunyang');

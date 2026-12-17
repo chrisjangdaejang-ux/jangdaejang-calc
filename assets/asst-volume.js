@@ -52,6 +52,7 @@
     const mk = mapKind(t); if (mk) return mk;
     const k = V.kindOf(t); if (!k) return '';
     if (NOT.test(t)) return '';
+    if (/^(bunyang|ipju|presale)$/.test(k) && /매매/.test(t) && /찾아|보여|검색/.test(t)) return k;
     if (/(값|가격|시세|얼마)/.test(t) && !/(거래|건수|몇\s*건|팔렸|팔리|매매량|손바뀜)/.test(t)) return '';   // '땅값 많이 올랐어?'는 값 질문 — 거래량으로 가로채지 않음
     /* 아파트·빌라·오피스텔·상가·건물·공장(engine #358 새 종류)은 '거래량·몇 건·거래가 늘었나'처럼 건수를 묻는 말이 분명할 때만
        — 실거래가·시세·계약 취소 같은 다른 질문을 거래량으로 가로채지 않음(asst-mass 3,986문항·#143 회귀) */
@@ -75,6 +76,12 @@
     const ctx = (E && E.ctx) || { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] };
     const G = E && E.G, ex = G && G.extract ? G.extract(text, ctx) : null;
     let code = ex && ex.region && ex.region.code ? ex.region.code : '';
+    // 앞에서 광역 시도까지만 읽은 경우에도 명시된 한 시군구를 우선한다.
+    const H = (E && E.HQ) || root.JDJ_HQ;
+    if (H && H.DICT && /^(bunyang|ipju|presale|house|house_rent)$/.test(kind)) {
+      const region = H.region(text), gs = H.gusOf({region});
+      if (!region.amb.length && gs.length === 1) code = gs[0];
+    }
     if (!code) { const s = V.sidOf(text); if (s) code = s; }
     /* 지역을 못 찾았는데 '○○동'·'이 동네'처럼 특정 동네를 가리키면 전국 숫자 대신 되묻기(같은 동 이름이 여러 지역에 있어서) */
     if (!code) {
@@ -166,6 +173,9 @@
     if (kind === 'house' || kind === 'house_rent') links.push({ t: '빌라·주택 보기', href: 'villa/' });
     if (kind === 'land') links.push({ t: '땅 위험 신호 체크', href: 'land/' + (/^\d{5}$/.test(v.sgg || '') ? '?c=' + v.sgg : '') });
     links.push({ t: '국토교통부 실거래가 공개시스템', href: V.SRC.url, ext: 1 });
+    if (/^(bunyang|ipju|presale|house|house_rent)$/.test(kind) && /지도|거래\s*내역|찾아|보여|검색/.test(text)) {
+      say = '개별 매물과 거래 위치는 이 화면에서 확인할 수 없어요. 가격별로 거르지 않은 거래량이에요. ' + say;
+    }
     const card = { head, ex: say, nums: nums.slice(0, 4), ex2: ex2.slice(0, 3), asOf: '국토교통부 실거래 신고 기준 · ' + asOf };
     const hy = { kind: 'card', tag: '거래량', head: card.head, nums: nums.slice(0, 4).map(x => ({ k: x.k, v: x.v, s: x.s })), asOf: [asOf], assume, src: r.src };
     return { kind, r, card, hy, say, links, code: code || 'kr' };

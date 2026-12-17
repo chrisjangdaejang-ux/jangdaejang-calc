@@ -136,8 +136,12 @@
     }
     if (!supply) return { pick: null, confirm: false, range: null };
     var fits = candidates.filter(function (c) { var ratio = c.exclusive / supply; return ratio >= 0.65 && ratio <= 0.9; });
-    fits.sort(function (a, b) { return b.exclusive - a.exclusive; });
-    return { pick: fits[0] || null, confirm: true, range: null };
+    // 공급 평형에서 제일 큰 타입을 고르면 30평이 74㎡ 대신 84㎡로 바뀐다.
+    // 공급면적만으로 여러 타입이 가능하면 우선순위만 정하고 사용자가 확인한다.
+    var estimate = supply * 0.755;
+    fits.sort(function (a, b) { return area.py && area.py < 33 ? Math.abs(a.exclusive - estimate) - Math.abs(b.exclusive - estimate) : b.exclusive - a.exclusive; });
+    var single = area.py && fits.length === 1 && Math.abs(fits[0].exclusive - estimate) <= 2;
+    return { pick: fits[0] || null, confirm: !single, range: null };
   }
 
   function parseFloor(text) {
@@ -154,8 +158,10 @@
   function guessType(text) {
     var t = String(text || '');
     if (/오피스텔/.test(t)) return 'offi';
-    if (/토지|임야|지목|농지|대지\s*\d|(?:^|\s)(?:전|답)\s*\d/.test(t) && !/아파트/.test(t)) return 'land';
+    if (/통\s*건물|꼬마\s*빌딩|사옥|(?:상업용|수익형|업무용)\s*건물|빌딩\s*(?:전체|통매매)/.test(t)) return 'comm';
+    if (/토지|공장용지|창고용지|임야|지목|농지|대지\s*\d|(?:^|\s)(?:전|답)\s*\d/.test(t) && !/아파트/.test(t)) return 'land';
     if (/상가|점포|사무실|근린|꼬마\s*빌딩|통\s*건물|빌딩|구분\s*상가/.test(t)) return 'comm';
+    if (/(?:^|\s)오피스(?=\s|$)/.test(t)) return 'comm';
     if (/빌라|다세대|연립|도시형/.test(t)) return 'villa';
     return 'apt';
   }
@@ -201,6 +207,12 @@
   }
 
   /** 붙여 넣은 글 한 번에 → { type, price, area, floor, name, dong, sgg, ok(무엇이든 읽었는지) } */
+  function unsupportedListing(text) {
+    var right = /(?:조합원\s*)?(?:입주권|분양권)/.exec(text);
+    if (right) return right[0];
+    var m = /(?:^|[\s,[(])((?:단독|전원|농가|다중)\s*주택|다가구(?:\s*주택)?|아파트형\s*공장|지식산업센터|물류센터|타운하우스|공장|창고)(?=(?:을|를|은|는|의|이|가)?(?:[\s,.!?\])]|$)|매매|전세|월세)/.exec(text);
+    return m ? m[1] : '';
+  }
   function parseListing(text) {
     var t = String(text || '').slice(0, 4000);
     var price = parsePrice(t), area = parseArea(t), floor = parseFloor(t), nh = nameHint(t);
@@ -529,7 +541,7 @@
 
   var API = { PY: PY, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
-    toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
+    toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, unsupportedListing: unsupportedListing, parseListing: parseListing, looksLikeListing: looksLikeListing,
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
     prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,

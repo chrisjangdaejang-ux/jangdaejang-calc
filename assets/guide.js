@@ -1758,7 +1758,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!root.JDJ_AVOL) await script('assets/asst-volume.js?v=4');
         if (root.JDJ_AVOL && root.JDJ_AVOL.detect(volQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-          const HQ = root.JDJ_AVOL.mapKind && root.JDJ_AVOL.mapKind(volQ) ? await hqReady().catch(() => null) : null;
+          const HQ = await hqReady().catch(() => null);
           const VA = await root.JDJ_AVOL.answer(volQ, { G: C(), ctx, HQ }).catch(() => null); LOG.pop();
           if (VA && VA.ask) { VPEND = volQ; bot(VA.ask.t, { why: VA.ask.why }); ST = null; save(); paint(); return; }
           if (VA && VA.card) {
