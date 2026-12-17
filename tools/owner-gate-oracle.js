@@ -2,8 +2,7 @@
    화면이 쓰는 assets/assistant-core.js(myWeek)를 가져오지 않고, 같은 공개 원자료(data/brief/{구}.json 의 trades·rents)만으로
    사람마다 · 단지마다 · 줄마다 값을 다시 계산한다(가격·면적대·날짜·층·최고가 대비 변동 방향과 크기·매매/전세/월세 구분).
    쓰는 규칙(화면 문구 설명 그대로):
-     · 한 사람의 단지 목록 = 내 집(동의한 사람만) → 관심 단지 → 최근 대화에서 본 단지(많이 본 순·최근 순 3곳) → 기억한 단지(동의한 사람만), 같은 구·단지·평형은 한 번만
-       (같은 단지의 다른 평형은 각각 한 줄, 평형이 비어 있는 항목은 같은 단지에 평형 있는 항목이 있으면 뺌), 앞 5곳
+     · 정기 대상은 동의한 내 집과 관심 목록에서 최대 3곳. 같은 구·동·단지는 한 번, 최근 검색과 대화 기억은 제외.
      · 단지 한 줄 = 그날 공개 거래 중 단지 이름·평형대(있으면)·동(있으면)이 같은 것 + 이 기기에 남긴 최근 7일 기록(오늘 포함 7일)
      · 같은 거래(날짜·금액·층·변동·최고가가 모두 같은 것)는 한 건으로 셈
      · 매매 한 줄: 건수 · 가장 최근 계약가(월/일 층) · 최근 2년 최고가 대비 변동(있을 때) / 전월세 한 줄: 건수 · 가장 최근 전세 또는 보증금·월세(갱신 전 보증금)
@@ -43,16 +42,19 @@ const validDate = s => ISO.test(String(s || '')) && new Date(s + 'T00:00:00Z').t
 const inWeek = (d, today) => validDate(d) && dayNo(d) <= dayNo(today) && dayNo(d) >= dayNo(today) - 6;
 const md8 = dt => /^\d{8}$/.test(String(dt)) ? `${+String(dt).slice(4, 6)}/${+String(dt).slice(6, 8)}` : '';
 
-/** 한 사람이 기기에 저장한 것(store) → 단지 목록(앞 5곳). store: {myhome:[], consent:'on'|'no'|'', watch:[], chat:[단지], mem:[단지]} */
+/** 등록한 부동산에서 정기 브리핑 대상 최대 3곳을 고르는 독립 기준. */
 function listOf(store) {
-  const on = store.consent === 'on', out = [], seen = {};
-  const add = (d, own) => { if (!d || !d.code || !d.apt) return; const k = d.code + '|' + d.apt + '|' + (d.band || ''); if (seen[k]) return; seen[k] = 1; out.push({ code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: !!own }); };
-  if (on) (store.myhome || []).forEach(d => add(d, true));
-  (store.watch || []).forEach(d => add(d));
-  (store.chat || []).slice(0, 3).forEach(d => add(d));
-  if (on) (store.mem || []).forEach(d => add(d));
-  const banded = {}; out.forEach(d => { if (d.band) banded[d.code + '|' + d.apt] = 1; });
-  return out.filter(d => d.band || !banded[d.code + '|' + d.apt]).slice(0, 5);
+  const key = item => [String(item.code), item.dong || '', item.apt].join('|');
+  const registered = (store.consent === 'on' ? (store.myhome || []) : []).map(d => ({ ...d, own: true }))
+    .concat((store.watch || []).map(d => ({ ...d, own: false })));
+  const unique = new Map();
+  for (const item of registered) if (item.code && item.apt && !unique.has(key(item))) unique.set(key(item), item);
+  const order = Array.isArray(store.weekTargets) ? [...new Set(store.weekTargets)] : [...unique.keys()];
+  const hidden = new Set(store.weekHidden || []);
+  return order.filter(id => unique.has(id)).slice(0, 3).filter(id => !hidden.has(id)).map(id => {
+    const d = unique.get(id);
+    return { code: String(d.code), dong: d.dong || '', apt: d.apt, band: d.band || '', own: d.own };
+  });
 }
 
 const match = (t, d) => t && t.a === d.apt && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);

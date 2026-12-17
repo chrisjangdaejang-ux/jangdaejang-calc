@@ -26,7 +26,31 @@ const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html
 const blk = page.slice(page.indexOf('/* 내 단지 블록(대표 12/13'), page.indexOf('/* 내 단지 블록(대표 12/13') + 900);
 check('화면: 내 단지 블록 연결·기기 안 키 하나·서버 요청 없음', /A\.myWeek\(/.test(blk) && /jdj_mydj_wk/.test(blk) && !/fetch\(|sendBeacon|XMLHttpRequest/.test(blk), blk.slice(0, 200));
 check('화면: 꼬리표 내 단지 · 줄은 접지 않음', /mydj: \['k-my', '내 단지'\]/.test(page) && /m\.kind === 'mydj' && m\.list && m\.list\.length \? '<ul class="tbl mydj">/.test(page));
-check('대상: 내 집·관심 등록·최근 대화에서 본 단지(칩과 같은 출처)·기억한 단지, 자료를 먼저 받음', /JDJ_ACTX\.interest\(CHAT\.log\(\)\)\.danji\.forEach\(function \(d\) \{ myAdd\(d\); \}\)/.test(page) && /MYL\.forEach\(function \(d\) \{ add\(d\.code\); \}\)/.test(page) && page.indexOf('MYL.forEach(function (d) { add(d.code); })') < page.indexOf('prefs.areas.forEach(function (a) { add(a.g); })'));
+const refresh = page.slice(page.indexOf('function refresh()'), page.indexOf('function myDanji()'));
+check('대상: 직접 저장한 단지 최대 3개, 최근 대화는 이어 보기', /WEEK_LIMIT = 3/.test(page) && /weekTargetState\(\)/.test(refresh) && !/ACTX\.interest|mem:\s*sum/.test(refresh) && /recentSearches\(CHAT\.log\(\), Date\.now\(\)\)/.test(page) && refresh.indexOf('MYL.forEach(function (d) { add(d.code); })') < refresh.indexOf('prefs.areas.forEach(function (a) { add(a.g); })'));
+
+const recentSource = page.slice(page.indexOf('  function recentSearches('), page.indexOf('  function drawQuick()'));
+const AX = require('../assets/asst-ctx.js');
+const searches = new Function('window', 'weekKey', 'dk', recentSource + '\nreturn recentSearches')(
+  { JDJ_ACTX: AX }, d => [d.code, d.dong, d.apt].join('|'), at => new Date(at + 9 * 360e4).toISOString().slice(0, 10)
+);
+const now = Date.parse('2026-12-17T09:30:00+09:00');
+const activity = (days, q, cx) => [{ who: 'me', t: q, at: now - days * 864e5 }, { who: 'bot', cx, at: now - days * 864e5 + 1 }];
+const busan = { rg: { n: '해운대구' }, deal: 'wolse' };
+const daegu = { dj: { apt: '수성단지', dong: '범어동', code: '27260' }, deal: 'jeonse' };
+const fromSearch = searches([
+  ...activity(9, '광주 서구 건물 매매', { rg: { n: '서구' } }),
+  ...activity(5, '해운대구 오피스텔 월세 70만 원 이하', busan),
+  ...activity(4, '수성단지 전세 알려줘', daegu),
+  ...activity(2, '해운대구 오피스텔 보증금 천만 원, 월세 60만 원 이하', busan),
+  ...activity(1, '월세는?', busan),
+  ...activity(1, '완주군 토지 매매 2억 이하', { rg: { n: '완주군' } })
+], now);
+check('이어 보기: 여러 날 본 지역 먼저, 한도를 포함한 마지막 검색 문장 유지', fromSearch.length === 2 && fromSearch[0].label === '해운대구' && /보증금 천만 원, 월세 60만 원 이하/.test(fromSearch[0].question));
+check('이어 보기: 일주일 전에 본 곳·대상 없는 짧은 후속 질문은 후보에서 제외', searches([
+  ...activity(9, '광주 서구 건물 매매', { rg: { n: '서구' } }),
+  ...activity(1, '월세는?', busan)
+], now).length === 0);
 check('대표 원고 날: 블록을 원고 인사 문단 바로 다음에(그릴 때만 — 원고 글자·omApply 그대로)', /function omBody\(m\)/.test(page) && /return H\(first\) \+ blk \+ \(rest \? H\(rest\) : ''\);/.test(page) && /if \(m\.om\) return row\('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' \+ omBody\(m\)/.test(page));
 /* 화면(412px·미리 보기·구독 없음·원고 있는 날): 원고 안에 블록이 보이고, 관심 단지 이름이 서버로 가지 않음 */
 (async () => {
