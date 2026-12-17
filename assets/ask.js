@@ -367,5 +367,5 @@
     pop.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; VOICE = false; q.value = b.dataset.q; run(b.dataset.q); });
     return { run };
   }
-  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index, needSido, nameGroups };
+  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index, needSido, nameGroups, loadSido };
 })(typeof self !== 'undefined' ? self : this);
