@@ -19,3 +19,25 @@ for (const [text, price, deposit, rent] of cases) {
   assert.deepEqual([c.price,c.deposit,c.rent], [price,deposit,rent], text);
 }
 console.log('상가 입력', cases.length, '통과');
+
+// 아파트 통계에 없던 군을 입력형 검색에서는 찾을 수 있어야 한다.
+(async () => {
+  const S = { t:'comm', ix:{sgg:{}} };
+  const names = JSON.parse(fs.readFileSync(path.join(__dirname,'../assets/bjd.json'),'utf8'));
+  const ix = vm.runInNewContext(page.match(/async function ix\(\) \{[\s\S]*?\n\}/)[0]+';ix', {S,SITE:'/',Jn:async()=>names});
+  await ix();
+  assert.equal(S.ix.sgg['28720'].name,'옹진군');
+  assert.equal(S.ix.sgg['47760'].name,'영양군');
+  const run = vm.runInNewContext(page.match(/async function evalComm\(o\) \{[\s\S]*?\n\}/)[0]+';evalComm', {
+    S, CK, $: id => ({value:'',innerHTML:''}), document:{querySelector:()=>null},
+    sggName:()=> '시험군', esc:String, manIn:()=>0, won:String, headHtml:()=>'', checkHtml:()=>'', paidHtml:()=>'',
+    cardBox:()=>'', mountDots:()=>{}, afterRender:()=>{}
+  });
+  S.region = {g:'28720'};
+  for (const n of [1,2,3]) {
+    S.doc = {to:'202611', tr:{c:Array.from({length:n},()=>[20261101,'','','','',100,0,0,30000,0])}};
+    await run({area:100,price:40000});
+    assert.equal(!!S.last.r,n>=3);
+  }
+  console.log('누락 지역 2건 및 비교 최소 건수 3건 통과');
+})().catch(e=>{console.error(e);process.exitCode=1;});

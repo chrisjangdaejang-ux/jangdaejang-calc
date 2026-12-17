@@ -215,7 +215,23 @@ const q0 = new URLSearchParams(location.search);
 S.pro = q0.get('mode') === 'pro';
 function stat(name, o) { try { if (window.jdjStat) window.jdjStat(name, o || {}); } catch (e) {} }   // 금액·글 없이 기능 이름만
 function msg(t, el) { (el || $('msg')).textContent = t || ''; }
-const ix = () => S.ix ? Promise.resolve(S.ix) : J(DATA + 'index.json').then(x => (S.ix = x));
+// 아파트 거래가 없는 군도 다른 유형의 자료가 있으면 지역을 선택할 수 있어야 한다.
+// 지역명만 보완하고 각 유형의 실제 지원 범위는 availOf가 제한한다.
+async function ix() {
+  const x = S.ix || await J(DATA + 'index.json');
+  S.ix = x;
+  if (S.t !== 'apt' && !x.regionNamesReady) {
+    const names = await Jn(SITE + 'assets/bjd.json?v=1');
+    if (names && names.g && names.sd) {
+      for (const [code, name] of Object.entries(names.g)) {
+        const sd = names.sd[code.slice(0,2)];
+        if (!x.sgg[code] && sd && typeof name === 'string') x.sgg[code] = { name, sido:sd[0] };
+      }
+      x.regionNamesReady = true;
+    }
+  }
+  return x;
+}
 const sggName = c => ((S.ix && S.ix.sgg[c]) || {}).name || '';
 const sidoOf = c => { const nm = ((S.ix && S.ix.sgg[c]) || {}).sido; const s = S.ix && S.ix.sido.find(x => x.name === nm); return s ? s.id : ''; };
 const lastYm = () => S.ix && S.ix.months ? String(S.ix.months[S.ix.months.length - 1]) : '';
@@ -883,11 +899,11 @@ async function evalComm(o) {
   const per = o.price / o.area, gs = $('fGs') ? manIn($('fGs').value) : 0, dep = $('fMDep') ? manIn($('fMDep').value) : 0, rent = $('fMRent') ? manIn($('fMRent').value) : 0;
   const kname = k === 'g' ? '건물 한 채(대지 ㎡당)' : '상가·사무실 한 칸(전용 ㎡당)', where = wide || !dn ? sggName(S.region.g) + ' 전체' : dn;
   const who = `${esc(sggName(S.region.g))} ${esc(dn || '')} · ${esc(kname)} · ${o.area}㎡`;
-  const r = s ? { diff: per / s.ppm - 1, base: Math.round(s.ppm * o.area), pts: s.pts.map(v => ({ amt: Math.round(v * o.area) })), n: s.n, lo: Math.round(s.lo * o.area), hi: Math.round(s.hi * o.area) } : null;
+  const r = s && s.n >= CK.MIN_DEALS ? { diff: per / s.ppm - 1, base: Math.round(s.ppm * o.area), pts: s.pts.map(v => ({ amt: Math.round(v * o.area) })), n: s.n, lo: Math.round(s.lo * o.area), hi: Math.round(s.hi * o.area) } : null;
   if (r) r.rank = r.pts.filter(p => p.amt < o.price).length;
   S.last = { o, r };
   let html = r ? headHtml(o, r, who, `<dt>매물 ㎡당</dt><dd>${won(Math.round(per))}</dd><dt>비교 기준</dt><dd>${won(Math.round(s.ppm))} <small class="basis">${esc(where)} ${esc(CK.ymLabel(s.from))}~${esc(CK.ymLabel(s.to))} 계약 ${s.n}건 ㎡당 중간값(직거래·지분 거래 제외)</small></dd>`, wide && dn ? `${dn} 거래가 적어 ${sggName(S.region.g)} 전체 거래로 계산했어요` : '')
-    : `<div class="hd"><div class="ey">매물 가격 평가</div><div class="big">비교할 거래가 없어요</div><p class="who">${who}</p><p class="basis">최근 12개월 이 지역 같은 종류 매매 실거래가 없어 비교하지 않았어요.</p></div>`;
+    : `<div class="hd"><div class="ey">매물 가격 평가</div><div class="big">${s ? '거래가 적어 가격 판단을 보류했어요' : '비교할 거래가 없어요'}</div><p class="who">${who}</p><p class="basis">${esc(where)} · 최근 12개월 직거래·지분 거래를 제외하고 면적과 가격을 확인할 수 있는 거래 ${s ? s.n : 0}건이에요. ${CK.MIN_DEALS}건 이상일 때 비교해요.</p></div>`;
   if (r) html += `<div class="sec"><h2>최근 거래 사이 어디쯤일까요<small>${esc(where)} 최근 12개월 실거래 ${s.n}건의 ㎡당 가격에 매물 면적 ${o.area}㎡를 곱해 놓았어요. 층·용도·도로 접면에 따라 차이가 커요.</small></h2><div class="dots" id="dots"></div><p><b>${esc(CK.rankText(r, o.price))}</b></p></div>`;
   const li = [];
   if (gs > 0) { const x = per * 10000 / gs; li.push(`<li><span class="tg n">공시지가</span><div>매물 ㎡당 가격은 넣어 주신 공시지가(㎡당 ${gs.toLocaleString('ko-KR')}원)의 <b>${x >= 10 ? Math.round(x) : x.toFixed(1)}배</b>예요.<small>${k === 'c' ? '한 칸 매물은 건물값이 함께 들어 있어 대지 공시지가와 바로 견주기 어려워요. 참고만 해 주세요.' : '건물값이 함께 들어 있어 대지 공시지가보다 높은 것이 보통이에요.'}</small></div></li>`); }
