@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="15">
+<meta name="jdj-asst-v" content="16">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <title data-site-prefix>비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -90,7 +90,7 @@
 <script src="../assets/asst-trend.js?v=2"></script>
 <script src="../assets/assistant-tools.js?v=40"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
-<script src="../assets/assistant-hybrid.js?v=53"></script>
+<script src="../assets/assistant-hybrid.js?v=54"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -675,7 +675,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.gone || (m.hello && /따로 챙길 새 소식이 없어요/.test(m.t || ''))) return '';
     var cont = contOf(i, L);
     /* 대표 전용 첫 아침 톡(engine #132 원고 — 글자 그대로, [더 보기] 없이 전체) + 선택 단추(누를 때만 질문) */
-    if (m.om) return row('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' + omBody(m) + '</div>' + (m.choices && m.choices.length ? '<div class="qs2" role="group" aria-label="골라서 물어보기">' + m.choices.map(function (c, k) { return '<button type="button" data-omq="' + k + '" data-id="' + esc(m.id) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : ''), false);
+    if (m.om) return row('<div class="gb bot om" style="white-space:pre-line;max-width:100%"><b class="om-label">오늘 받은 비서톡</b><br>' + omBody(m) + '</div>' + (m.choices && m.choices.length ? '<div class="qs2" role="group" aria-label="골라서 물어보기">' + m.choices.map(function (c, k) { return '<button type="button" data-omq="' + k + '" data-id="' + esc(m.id) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : ''), false);
     /* 잠시 둔 길잡이 흐름: 새 질문 답 맨 아래 작은 단추 하나(말풍선 없음 — 대표 12/14 09:57 '잠시 두고' 첫 말풍선이 군더더기). 누른 뒤엔 아무것도 안 그림 */
     if (m.pzOnly) return m.pz ? row('<div class="qs2 pzq"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">아까 ' + esc(m.pzt || '하던 얘기') + ' 이어서 하기</button></div>', true) : '';
     if (m.am) return nbHtml(m.am, m.push, cont);
@@ -982,12 +982,30 @@ html body.gchat-on .jtab{display:flex!important}
   }
   function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
   function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }
+  function omBeforeQuestion(at) {
+    var first = CHAT.log().filter(function (m) { return m && m.who === 'me' && !m.gone && m.at && dk(m.at) === TODAY; })
+      .reduce(function (earliest, m) { return Math.min(earliest, +m.at); }, Infinity);
+    return Math.min(at, Math.max(Date.parse(TODAY + 'T00:00:00+09:00'), first - 2));
+  }
+  function omRestorePosition() {
+    var om = omRow(); if (!om) return;
+    var at = omBeforeQuestion(+om.at), more = omMore();
+    if (+om.at === at && (!more || +more.at === at + 1)) return;
+    om.at = at;
+    if (more) more.at = at + 1;
+    if (CHAT.sortByTime) CHAT.sortByTime();
+    CHAT.repaint(true);
+  }
   /** 아침 소식(말풍선 재료·열쇠)을 원고 아래 접힌 한 줄에 더함 — 원고 사이에 끼우지 않음 */
   function omFold(ams, ids) {
     var om = omRow(); if (!om || !ams.length) return;
     var mr = omMore();
     if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); CHAT.repaint(true); bump(); }
-    else CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true);
+    else {
+      CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true);
+      if (CHAT.sortByTime) CHAT.sortByTime();
+      CHAT.repaint(true);
+    }
   }
   /* v97(engine #132·#234 — 대표 12/9 08:48): v2 원고는 서버가 이 기기로 보낸 그 원고일 때만(sent = 서비스 워커가 남긴 [오늘, id, 해시], h = 이 화면이 다시 계산한 글 해시).
      날짜 지난 원고·다른 id·글자가 바뀐 원고는 보이지 않아요. 보인 뒤 서버에 '이 기기가 실제로 보여 준 원고 id·해시'를 한 번 남겨요(다음 날 아침 점검: 원고·발송·표시 일치) */
@@ -1068,7 +1086,7 @@ html body.gchat-on .jtab{display:flex!important}
   function omHave(id) { try { return !!(CHAT && CHAT.log().some(function (m) { return m && m.om && !m.gone && m.id === 'om:' + id; })); } catch (e) { return false; } }
   function omFetchApply(receipt) {
     if (!receipt || !receipt.length || !OMX) return Promise.resolve(false);
-    if (omHave(receipt[1])) { OMC.done = TODAY; return Promise.resolve(true); }
+    if (omHave(receipt[1])) { omRestorePosition(); OMC.done = TODAY; return Promise.resolve(true); }
     /* 원고 해시를 주소에 붙여 받음: 접수 전에 받아 둔 예전 원고(휴대폰·사이트 중간 저장)가 다시 오지 않게 — 원고마다 주소가 달라요 */
     return J(SITE + 'assistant/owner-msg.json?day=' + TODAY + '&h=' + String(receipt[2] || '').slice(0, 12)).then(function (c) {
       if (!c || typeof c.text !== 'string') return false;
@@ -1115,7 +1133,7 @@ html body.gchat-on .jtab{display:flex!important}
     }
     var S = OMX.split(CHAT.log(), TODAY, dk), F = OMX.fold(S.today);
     try { LSO.setItem(OMX.BAK, JSON.stringify({ id: cfg.id, day: TODAY, at: Date.now(), st: CHAT.state ? CHAT.state() : null, rows: S.today })); } catch (e) {}
-    var at = Date.now(), om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
+    var at = omBeforeQuestion(Date.now()), om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
     // 오늘 기존 질문·답변·문맥은 지우지 않는다. 기존 자동 아침 소식만 접어 구분.
     S.today.forEach(function (m) { if (m && (m.am && /^p:/.test(String(m.id || '')) || m.more && !m.omm || m.hello || m.om || /^omdiag:/.test(String(m.id || '')))) m.gone = 1; });   // 예전 '알림이 꺼져 있어…' 안내 줄도 원고가 오면 숨김
     CHAT.push([om], true); if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true);
@@ -2216,6 +2234,7 @@ html body.gchat-on .jtab{display:flex!important}
   var hid = TH.hashId(location.hash), INB = FRESH.then(function () { return TH.inboxTake(); });
   /* 전국 핫이슈(data/news.json): 공개 자료(jangdaejang-data) — calc 사이트에는 news.json 이 없어 404 콘솔 오류가 나므로 부르지 않음(자리는 null 로 유지) */
   FRESH.then(function () {
+    omRestorePosition();
     var OMR = omReceipt(false, omFetchApply);
     OMR.then(function (x) { OMC.at = Date.now(); if (x && (x.fail || !x.length && preview())) omRetry(); });   // 대표 기기: 아직 접수 전이어도 다시 확인
     /* (12/14) 예전 '알림이 꺼져 있어 원고를 받을 수 없어요' 안내 줄은 뺐어요: 미리 보기 기기는 알림 구독 없이도 ownerToday 로 원고를 받아요(대표에게 조작을 요구하지 않음) */
