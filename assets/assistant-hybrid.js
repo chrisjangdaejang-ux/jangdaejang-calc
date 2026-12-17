@@ -586,7 +586,7 @@
      이번 답에 쓴 주 도구 → 그 일을 하는 화면, 사용자가 말한 조건(근거 확인을 통과하고 사용자 글에 있는 값 — 가정값·앞 결과에서 온 값은 빼요)만 주소로 미리 채워 보내요.
      맞는 화면이 없으면 고민 해결 길잡이(solve/?q=질문&form=1 — 양식으로 고르기). sum: '이렇게 이해했어요' 한 줄(잘못 알아들었으면 바로 보이게) */
   const COND_T = '조건 직접 입력해서 찾기';
-  const COND_PRI = ['redev_value', 'redev_zone', 'redev_stage', 'danji_compare', 'transfer_tax', 'acq_tax', 'comp_tax', 'cy_scores', 'chungyak', 'loan_limit', 'afford', 'switch_funds', 'budget_search', 'villa_gap', 'nonres_rank', 'region_rank', 'recent_trades', 'future_value', 'danji_facility', 'danji_find', 'price_trend', 'region_stats', 'trade_volume', 'supply_info', 'public_stats'];
+  const COND_PRI = ['redev_pick', 'redev_value', 'redev_zone', 'redev_stage', 'danji_compare', 'transfer_tax', 'acq_tax', 'comp_tax', 'cy_scores', 'chungyak', 'loan_limit', 'afford', 'switch_funds', 'budget_search', 'villa_gap', 'nonres_rank', 'region_rank', 'recent_trades', 'future_value', 'danji_facility', 'danji_find', 'price_trend', 'region_stats', 'trade_volume', 'supply_info', 'public_stats'];
   const KIND_KO = { apt: '아파트', villa: '빌라', offi: '오피스텔' };
   const pathOf = h => String(h || '').replace(/^\.\//, '').split(/[?#]/)[0];
   /** 사용자 글에 있는 값만(근거 확인은 앞 도구 결과 숫자도 통과시키므로 한 번 더 — 주소에 지어낸 값이 들어가지 않게) */
@@ -683,6 +683,10 @@
         return out('chungyak/' + (sd2 ? '?sido=' + encodeURIComponent(sd2) : ''), sum);
       }
       case 'switch_funds': sum.push(a.sale ? `팔 집 ${won(a.sale)}` : '', a.buy ? `살 집 ${won(a.buy)}` : ''); return out('switch/', sum);
+      case 'redev_pick': {   // 지역 재개발·재건축 구역 순위 → 구역 지도(그 지역)
+        sum.push(rgName || '', a.budget ? `예산 ${won(a.budget)}` : '', a.kind === 'rb' ? '재건축' : a.kind === 'rd' ? '재개발' : '재개발·재건축');
+        return out('villa/zone/', sum);
+      }
       case 'redev_value': case 'redev_zone': case 'redev_stage': {
         const zs = String(a.zones || a.zone || ''), zid = (links.map(l => /^villa\/z\/([^/?#]+)\//.exec(String(l.href || ''))).find(Boolean) || [])[1];
         sum.push(zs, a.price ? `매수가 ${won(a.price)}` : '', a.contrib ? `분담금 ${won(a.contrib)}` : '');
@@ -998,6 +1002,9 @@
         모든 답(실제 AI·규칙 경로·미래 계획)의 마지막 답 칸에 '조건 직접 입력해서 찾기'(cond)가 없으면 붙여요 — 맞는 화면이 없으면 길잡이(solve/) */
     async function handle(text, hst, info) {
       const o = await handle0(text, hst, info);
+      /* 대표 12/17 14:20: 답은 계림4·학동4인데 단추는 '서동·도산7통 구역 정보'(지역 목록 앞 두 곳) → 답 글에 없는 구역·단지 이름의 '… 정보' 단추는 뺌 */
+      try { if (o && Array.isArray(o.msgs)) o.msgs.forEach(m => { const h = m && m.hy; if (!h || h.kind !== 'ai' || !Array.isArray(h.links) || !h.t) return; const T0 = String(h.t).replace(/\s/g, '');
+        h.links = h.links.filter(l => { const mm = /^(.+?)\s*구역 정보/.exec(String(l && l.t || '')); return !mm || T0.indexOf(mm[1].replace(/\s/g, '')) >= 0; }); }); } catch (e) {}
       try { if (o && Array.isArray(o.msgs)) addCond(o.msgs, String(text || '').trim(), o.hst, E); } catch (e) { /* 단추를 못 붙여도 답은 그대로 */ }
       return o;
     }
@@ -1161,10 +1168,28 @@
     return out.join('');
   }
   /** 작은 표(카드 기준 기간별 값·건수) — 모든 칸 escape */
+  /* v162 웹 매물 칸(대표 12/17 14:23·14:25 — 위에 집예보 분석, 아래에 웹에서 찾은 매물 광고 · 재개발만이 아니라 모든 매물 질문)
+     webWant: 매물을 찾는 질문인가(뜻·제도만 묻는 질문은 아님) · webCtx: 집예보가 이해한 조건 + 집예보 후보 이름(웹 검색이 그 후보 쪽 광고를 먼저 찾게) */
+  const WEB_RX = /(매물|급매|물건\s*(추천|있|찾|좀|보여)|나와\s*있는|올라온\s*(집|아파트|빌라|매물|상가|땅)|경매\s*(물건|나온)|살\s*만한\s*(집|아파트|빌라|오피스텔|상가|땅|곳))/;
+  const WEB_NO = /(뜻|이\s*뭐|란\s*무엇|정의|차이(가|는)?\s*뭐|세금|양도세|취득세|종부세)/;
+  function webWant(t) { const s = String(t || ''); return WEB_RX.test(s) && !WEB_NO.test(s); }
+  function webCtx(msgs) {
+    const L = (msgs || []).filter(m => m && m.hy), last = L[L.length - 1], sum = last && last.hy.cond && Array.isArray(last.hy.cond.sum) ? last.hy.cond.sum : [];
+    const tb = L.map(m => m.hy.tbl).filter(x => x && Array.isArray(x.rows))[0], names = tb ? tb.rows.slice(0, 4).map(r => String(r[0] || '').replace(/\s*›$/, '')) : [];
+    return [sum.filter(Boolean).join(' · '), names.length ? '집예보 후보: ' + names.join(', ') : ''].filter(Boolean).join(' / ').slice(0, 400);
+  }
+  function webH(hy, e, href) {
+    const H = '<h3>지금 올라온 매물 광고</h3>', sub = '<p class="hy-m">웹에서 찾은 광고예요 — 집예보가 확인한 매물이 아니에요. 계약 전에 실제 매물인지, 등기부·권리관계를 꼭 확인하세요.</p>';
+    if (hy.wait) return `<div class="gb bot am hy hy-web">${H}<p class="hy-wait">${Date.now() - (+hy.t0 || 0) < 120000 ? '위 기준에 맞는 매물 광고를 웹에서 찾고 있어요(20~40초)…' : '매물 광고를 불러오지 못했어요. 다시 물어봐 주세요.'}</p></div>`;
+    const it = Array.isArray(hy.items) ? hy.items.filter(x => x && /^https?:\/\//i.test(String(x.url || ''))) : [];
+    if (hy.fail || !it.length) return `<div class="gb bot am hy hy-web">${H}<p class="hy-wait">${hy.fail === 'webcap' ? '오늘 매물 광고 찾기 한도를 다 썼어요. 내일 다시 찾아 드릴게요.' : hy.fail ? '지금은 매물 광고를 찾지 못했어요. 잠시 뒤 다시 물어봐 주세요.' : '조건에 맞는 매물 광고를 찾지 못했어요.'}${hy.note ? ' ' + e(hy.note) : ''}</p>${linkRow({ links: [{ t: '전세 안전·등기부 확인', href: 'jeonse/safety/' }] }, e, href)}</div>`;
+    const li = it.map(x => `<li><a class="hy-wl" href="${e(x.url)}" target="_blank" rel="noopener nofollow ugc" data-track="asst_web_go"><b>${e(x.title || x.kind || '매물')}</b><span class="hy-wp">${e([x.deal, x.price].filter(Boolean).join(' '))}</span><small>${e([x.place, x.kind, x.posted ? '등록 ' + x.posted : ''].filter(Boolean).join(' · '))}</small>${x.detail ? `<small>${e(x.detail)}</small>` : ''}<span class="hy-wo">원문 보기 ›</span></a></li>`).join('');
+    return `<div class="gb bot am hy hy-web">${H}${sub}<ul class="hy-wls">${li}</ul>${hy.note ? `<p class="hy-m">${e(hy.note)}</p>` : ''}</div>`;
+  }
   function tblH(T, e, href) {
     if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
     /* 첫 칸(단지·건물 이름)에 상세 화면 주소가 있으면 누르면 바로 그 개요로(대표 12/17 13:07) — 사이트 안 상대 주소만 */
-    const H = Array.isArray(T.hrefs) ? T.hrefs : [], go = (c, k) => { const u = String(H[k] || ''); return u && /^[a-z][a-z0-9/_-]*\/(\?|$)/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}" data-track="asst_tbl_go">${e(c)} ›</a>` : e(c); };
+    const H = Array.isArray(T.hrefs) ? T.hrefs : [], go = (c, k) => { const u = String(H[k] || ''); return u && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}" data-track="asst_tbl_go">${e(c)} ›</a>` : e(c); };
     return `<div class="hy-tw"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note ? `<p class="hy-m">${e(T.note)}</p>` : ''}</div>`;
   }
   /** 기준 줄 중복 빼기: 같은 줄 두 번, 답 글에 이미 그 날짜·기간이 그대로 있는 줄 */
@@ -1218,6 +1243,7 @@
     if (hy.kind === 'card') return `<div class="gb bot am hy"><span class="k tr">${e(hy.tag || '계산')}</span><h3>${e(hy.head)}</h3>`
       + (hy.changed ? `<p class="hy-ch"><b>바뀐 조건</b> ${hy.changed.map(e).join(' · ')}<br><b>달라진 결과</b> ${hy.diff.map(e).join(' · ')}</p>` : '')
       + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
+    if (hy.kind === 'web') return webH(hy, e, href);
     if (hy.kind === 'cmp') return `<div class="gb bot am hy"><span class="k of">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><div class="hy-tw"><table class="hy-t"><tbody>${hy.rows.map((r, i) => `<tr${i === 0 ? ' class="h"' : ''}><th scope="${i === 0 ? 'col' : 'row'}">${e(r[0])}</th><td>${e(r[1])}</td><td>${e(r[2])}</td></tr>`).join('')}</tbody></table></div>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
     if (hy.kind === 'vars') return `<div class="gb bot am hy"><span class="k hi">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><ol class="hy-v">${hy.items.map(v => `<li><b>${e(v.t)}</b>${e(v.d)}${v.src ? `<small>근거: ${e(v.src)}</small>` : ''}</li>`).join('')}</ol>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
     if (hy.kind === 'next') return `<div class="gb bot am hy"><h3>${e(hy.head)}</h3>${linkRow(hy, e, href, (hy.quick || []).map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join(''), 1)}</div>`;
@@ -1228,6 +1254,7 @@
     + '.hy.und ul{margin:4px 0 2px;padding-left:18px;font-size:14px;line-height:1.55}.hy-m{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:#4E5968;overflow-wrap:anywhere}.hy-m b{color:#191F28;margin-right:3px}'
     + '.hy-n{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.hy-n div{background:#F7F8FA;border-radius:10px;padding:8px 10px;min-width:0}.hy-n dt{font-size:12.5px;color:#4E5968}.hy-n dd{margin:2px 0 0;font-size:15.5px;font-weight:800;overflow-wrap:anywhere}.hy-n small{display:block;font-size:11.5px;font-weight:500;color:#6B7684;line-height:1.4;margin-top:2px}'
     + '.hy-ch{background:#FFF7E6;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.55;margin:6px 0}'
+    + '.hy-wls{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}.hy-wl{display:block;border:1px solid #E5E8EB;border-radius:12px;padding:10px 12px;text-decoration:none;color:#191F28}.hy-wl b{display:block;font-size:15px}.hy-wl small{display:block;font-size:12.5px;color:#6B7684;margin-top:2px;word-break:keep-all}.hy-wp{display:block;font-weight:800;color:#3730A3;margin-top:2px}.hy-wo{display:block;font-size:13px;font-weight:800;color:#3730A3;margin-top:6px}.hy-wait{color:#4E5968;font-size:14px;margin:6px 0 0}'
     + '.hy-tgo{color:#3730A3;font-weight:800;text-decoration:none;display:inline-block;min-height:32px;padding:4px 0}.hy-tgo:hover{text-decoration:underline}'
     + '.hy-tw{overflow-x:auto;margin-top:8px}.hy-t{width:100%;border-collapse:collapse;font-size:13.5px}.hy-t th,.hy-t td{padding:6px 6px;border-bottom:1px solid #EEF0F3;text-align:left;vertical-align:top;overflow-wrap:anywhere}.hy-t th{color:#4E5968;font-weight:600;width:34%}.hy-t tr.h td{font-weight:800}'
     + '.hy-v{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.55}.hy-v li{margin-bottom:8px}.hy-v b{display:block}.hy-v small{display:block;font-size:12px;color:#6B7684}'
@@ -1241,7 +1268,7 @@
     + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
+  const API = { webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

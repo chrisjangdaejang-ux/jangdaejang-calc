@@ -123,6 +123,23 @@ async function handleChat(req, env, ctx) {
     const key = !!env.OPENAI_API_KEY, why = !key ? 'nokey' : g.pubWhy || '';
     return json(Object.assign({ ok: true, live: !why, why: why, who: g.who === 'owner' || g.who === 'pub' ? undefined : g.who, left: g.left, models: S0.LLM_MODEL, tools: S0.LLM_TOOL_NAMES, srv: 'wk', v: WK_VERSION }, g.who === 'pub' ? { pub: 1 } : {}), origin);
   }
+  /* v162 웹 매물 칸(대표 12/17 14:23·14:25): 매물 질문에만 화면이 따로 부름 — 같은 동의·확인·예산, 검색 최대 3회, 하루 웹 칸 한도 */
+  if (b.action === 'webList') {
+    if (b.ca !== 1) return json(fail('consent'), origin);
+    if (!env.OPENAI_API_KEY) return json(fail('nokey'), origin);
+    const q = S0.aiMask(String(b.q || '')).slice(0, 300).trim(); if (!q) return json(fail('bad'), origin);
+    const g = await gate(env, ctx, L, b, { ch, dev, who: whoIn, tier: 'luna', estIn: 12000 }, ip);
+    if (g.why) return json(fail(g.why, g.beta ? { beta: g.beta } : null), origin);
+    if (g.stop) return json(fail(g.stop), origin);
+    const t = await L.webTake(g.devKey); if (t && t.stop) return json(fail('webcap', { why: t.stop }), origin);
+    let res;
+    try { res = await fetch(oaiUrl(env), { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(S0.webListPayload(q, S0.aiMask(String(b.ctx || '')), g.devKey)), signal: AbortSignal.timeout(TOTAL_MS) }); }
+    catch (e) { ctx.waitUntil(L.add({ tier: 'luna', who: g.who, failed: 1 }).catch(() => null)); return json(fail('net'), origin); }
+    if (res.status !== 200) { ctx.waitUntil(L.add({ tier: 'luna', who: g.who, failed: 1, code: res.status }).catch(() => null)); return json(fail(res.status === 429 ? 'busy' : 'fail', { code: res.status }), origin); }
+    let j; try { j = await res.json(); } catch (e) { return json(fail('bad'), origin); }
+    const r = S0.webListRead(j), u = await L.add({ tier: 'luna', who: g.who, tin: r.tin, tcin: r.tcin, tout: r.tout, search: r.n }).catch(() => null);
+    return json({ ok: true, live: true, items: r.items, note: r.note, n: r.n, won: u && u.won || 0, srv: 'wk' }, origin);
+  }
   if (b.action !== 'llm') return json(fail('bad'), origin);
   if (b.ca !== 1) return json(fail('consent'), origin);           // 화면의 '실제 AI 상담' 동의가 있어야
   if (!env.OPENAI_API_KEY) return json(fail('nokey'), origin);

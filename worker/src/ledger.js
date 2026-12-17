@@ -82,6 +82,8 @@ export class Ledger extends DurableObject {
     if (R.stop) return { stop: R.stop, who };
     return { who, tier: R.tier, pct: R.pct, stale, devKey };
   }
+  /** v162 웹 매물 칸 하루 한도(구글 서버 webTake 그대로) → { ok } | { stop } */
+  async webTake(devKey) { const S = this.S(), A = S.llmProps(); const r = S.webTake(A.P, String(devKey || '')); await this.save(); return r; }
   /** 일반 공개가 켜져 있나(구글 서버 스크립트 속성 LLM_PUBLIC — '0' 이면 꺼짐, 10분마다 따라감) */
   async pubOn() { return !!this.S().llmProps().pub; }
   /** 일반 방문자 상태 확인(구글 서버 llmStatus 의 b._pub 갈래와 같은 이유 — 예산은 두 서버 합친 하나의 월 예산) */
@@ -97,7 +99,8 @@ export class Ledger extends DurableObject {
   async add(o) {
     const S = this.S(), A = S.llmProps();
     const tier = o.tier === 'sol' ? 'sol' : 'luna', who = /^(owner|beta|test|pub)$/.test(o.who) ? o.who : 'owner';
-    const w = S.llmAdd(A, tier, Math.max(0, +o.tin || 0), Math.max(0, +o.tcin || 0), Math.max(0, +o.tout || 0), !!o.failed, who);
+    let w = S.llmAdd(A, tier, Math.max(0, +o.tin || 0), Math.max(0, +o.tcin || 0), Math.max(0, +o.tout || 0), !!o.failed, who);
+    if (+o.search > 0) w += S.webFee(A, +o.search, who);   // v162 웹 매물 칸: 검색 요금(1회 $0.01)도 같은 예산·웹 칸 하루 몫에
     /* 새 서버 자체 사용액(구글 서버 몫 빼고) — 구글 서버 v103 wkSync 로 넘겨 그쪽 예산 확인에도 더함(두 서버 합쳐 한 예산) */
     const me = JSON.parse(this.props.WK_SELF || 'null') || { main: 0, beta: 0, bm: '', n: 0 }, bm = S.ymd(new Date()).slice(0, 7);
     if (me.bm !== bm) { me.bm = bm; me.beta = 0; }
