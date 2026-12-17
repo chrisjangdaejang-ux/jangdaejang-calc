@@ -660,16 +660,16 @@
     } catch (e) { return null; }
   }
   async function cyRows(sidoName) {
-    const I = await getJ('cyix', DATA + 'chungyak/index.json').catch(() => null);
+    const I = await getJ('cyix', DATA + 'chungyak/index.json');
     const files = I && I.scores && I.scores.sido ? I.scores.sido.filter(x => (root.JDJ_CYE ? root.JDJ_CYE.sidoNorm(x.n) : x.n) === sidoName) : [];
-    const all = await Promise.all(files.map(f => getJ('cys' + f.f, DATA + 'chungyak/scores/' + f.f + '.json').then(j => j.rows || []).catch(() => [])));
-    return [].concat.apply([], all);
+    const all = await Promise.all(files.map(f => getJ('cys' + f.f, DATA + 'chungyak/scores/' + f.f + '.json').then(j => { if (!Array.isArray(j.rows)) throw new Error('청약 가점 자료'); return j.rows; })));
+    return all.flat();
   }
   async function env(sc, a, IX) {
     const E = Object.assign(ENG(), { IX });
     const need = sc.need || [];
     const jobs = [];
-    if (need.indexOf('cy') >= 0) { jobs.push(cyRows(a.csido || '서울특별시').then(r => { E.cyRows = r; })); jobs.push(cyNotices().then(r => { E.cyNotices = r; })); }
+    if (need.indexOf('cy') >= 0) { jobs.push(cyRows(a.csido || '서울특별시').then(r => { E.cyRows = r; }).catch(() => {})); jobs.push(cyNotices().then(r => { E.cyNotices = r; })); }
     if (need.indexOf('region') >= 0 && a.region && a.region.sd) jobs.push(getJ('rg' + a.region.sd, DATA + 'region/' + a.region.sd + '.json').then(j => { const g = j && j.gu && j.gu[a.region.code]; E.sup = g && g.sup ? { [a.region.code]: g.sup } : null; }).catch(() => {}));
     if (need.indexOf('jsafe') >= 0) { if (!root.JDJ_JSAFE) await script('assets/jsafe-core.js?v=5'); E.JS = root.JDJ_JSAFE; }
     if (need.indexOf('kk') >= 0 && a.danji) { if (!root.JDJ_KK) await script('assets/kk-core.js?v=1'); E.KK = root.JDJ_KK; jobs.push(getJ('kk', DATA + 'rent/kk.json').catch(() => getJ('kk2', BASE + 'data/kkang.json')).then(j => { E.kkData = j; }).catch(() => {})); }
@@ -1213,8 +1213,10 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       const nx = C().chatNext(ST, D, Q);
       const links = [{ t: '자세히 보기', href: solveUrl(sc.id, '&from=chat'), hand: 1 }];
+      const calcLink = !card?.noCalc && (sc.next || []).find(n => n.k === 'calc');
+      const direct = root.JDJ_ACY && calcLink ? { t: '조건 직접 입력해서 찾기', href: hrefOf(calcLink, a, sc.id) } : null;
       /* 결과를 크게 바꾸는 조건(must)을 되묻는 동안에는 카드를 아직 보여 주지 않아요 — 한 가지 가정으로 낸 숫자가 답처럼 보이지 않게(대표 실사용 12/4 18:20) */
-      if (card && !(nx && (nx.must || nx.awaitingDistrict))) { const n0 = !card.noCalc && (sc.next || []).find(n => n.k === 'calc'); if (n0) links.push({ t: n0.t, href: hrefOf(n0, a, sc.id) }); if (card.same && card.same.href && /^villa\/z\//.test(card.same.href)) links.splice(1, 0, { t: card.same.t, href: BASE + card.same.href }); bot('', { card, links, sid: sc.id, due: card.due || undefined }); LASTSC = { sc: sc.id, a: Object.assign({}, ST.a) }; TPEND = null; }
+      if (card && !(nx && (nx.must || nx.awaitingDistrict))) { if (direct) links.push(direct); else if (calcLink) links.push({ t: calcLink.t, href: hrefOf(calcLink, a, sc.id) }); if (card.same && card.same.href && /^villa\/z\//.test(card.same.href)) links.splice(1, 0, { t: card.same.t, href: BASE + card.same.href }); bot('', { card, links, sid: sc.id, due: card.due || undefined }); LASTSC = { sc: sc.id, a: Object.assign({}, ST.a) }; TPEND = null; }
       try { const AM = root.JDJ_AMEM; if (AM) { if (a.region && a.region.code) AM.add('area', { g: a.region.code, n: a.region.name }); if (a.danji && a.danji.code && a.danji.apt) AM.add('search', { code: a.danji.code, dong: a.danji.dong, apt: a.danji.apt, band: a.danji.band }); } } catch (e) {}   // 챙길 단지·지역(맞춤 소식에 동의했을 때만 적혀요)
       if (nx) {
         ST.asked = { key: nx.key, nf: nx.nf ? 1 : 0, ext: nx.ext ? 1 : 0 }; ST.askAt = Date.now();   // 물은 때 — 2시간·날짜가 바뀌면 만료(C().askStale)
@@ -1228,7 +1230,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           return;
         }
         const hd = ST._heard ? ST._heard + ' ' : ''; delete ST._heard;   // 알아들은 조건 한 줄(guide-core heard — 비서톡 연속 상담 #239)
-        bot(hd + pre + nx.q.t + (sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : ''), { quick: nx.quick.map(x => [String(x[0]), x[1]]), why: why || undefined });
+        bot(hd + pre + nx.q.t + (sc.id === 'gift_when' && !card && !ST.expSaid ? (ST.expSaid = 1, ' 증여·상속은 시기·방법에 따라 세금이 크게 달라져요. 결정 전에 세무사와 꼭 확인해 주세요.') : ''), { quick: nx.quick.map(x => [String(x[0]), x[1]]), why: why || undefined, direct: card && !(nx.must || nx.awaitingDistrict) ? null : direct });
       } else if (C().houseAsk && C().houseAsk(ST, D, Q)) {
         /* 집 여러 채(houses)는 양식 칸이라 말풍선 단추로 못 받음 — '계산했어요'로 끝내지 않고 한 집씩 직접 묻기(engine #239 J05). 다음 답은 이어지는 주제(asst-topics order)가 받음 */
         const ha = C().houseAsk(ST, D, Q); ST.asked = null; ST.done = true; LASTSC = { sc: sc.id, a: Object.assign({}, ST.a) };
@@ -1346,6 +1348,36 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (t && qv === undefined && root.JDJ_ACTX && root.JDJ_ACTX.pickFollow) {
         const PF = root.JDJ_ACTX.pickFollow(t, prev);
         if (PF) { stat('guide_ctx', { k: 'pick' }); bot(PF.ask.t, { why: PF.ask.why, quick: PF.ask.quick }); save(); paint(); return; }
+      }
+      const CYH = root.JDJ_ACY;
+      if (CYH && t && qv === undefined) {
+        const lastAnswer = prev.slice().reverse().find(m => m.who === 'bot' && !m.typing && !m.offer && !m.care && !m.pzOnly);
+        const last = lastAnswer && lastAnswer.cy && lastAnswer.cy.k === 'history' && Date.now() - lastAnswer.at < 2 * 3600e3 ? lastAnswer.cy : null;
+        const score = last && last.items.length ? CYH.historyScore(t) : null;
+        if (score != null) {
+          if (score > 84) bot('청약 가점은 0점부터 84점까지예요. 확인하신 점수를 다시 적어 주세요.');
+          else bot('', { cy: Object.assign({}, last, { score }), sid: 'cy_history' });
+          save(); paint(); return;
+        }
+        if (CYH.historyIntent(t)) {
+          if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=7').catch(() => null);
+          const r = root.JDJ_ARANK && root.JDJ_ARANK.regionOf(t, IX);
+          const sd = r && ((IX && IX.sido) || []).find(s => s.id === r.id);
+          if (!sd) {
+            const labels = r && r.kind === 'amb' ? r.cands.map(x => `${x.sido} ${x.name}`) : ['서울', '경기', '인천'];
+            bot('어느 지역의 최근 청약 당첨 가점을 볼까요? 시·도나 시·군·구를 알려 주세요.', { quick: [...new Set(labels)].map(x => [`~${x} 최근 청약 당첨 가점`, x]) });
+          } else {
+            const area = /(?:전용\s*)?(\d{2,3})\s*(?:㎡|m²|m2|제곱미터|형)/i.exec(t);
+            const sub = CYH.historySubregion(t, sd, r, IX.sgg);
+            const districts = sub ? sub.districts : (r.codes || []).map(code => IX.sgg[code].name);
+            LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
+            const [scores, notices] = await Promise.all([cyRows(sd.name).catch(() => null), getJ('cyhist_notices', BASE + 'cy/notices.json').then(j => j.rows || []).catch(() => [])]);
+            LOG.pop();
+            bot('', { cy: CYH.historyData(scores, notices, { label: sub ? sub.label : r.name, sido: sd.name, districts, area: area ? +area[1] : 0, today: ctx.today, unavailable: scores == null }), sid: 'cy_history' });
+          }
+          if (ST && ST.id && !ST.done && ST.asked) pauseFlow(D, 'new');
+          ST = null; TPEND = null; save(); paint(); return;
+        }
       }
       /* #239: 날짜가 명시된 실제 계약은 AI/3개월 시세 카드 전에 계약일 자료로 답한다. */
       if(t && qv===undefined && !(ST&&ST.id&&!ST.done&&ST.asked) && !(HQS&&HQS.asked&&root.JDJ_HQ&&root.JDJ_HQ.alive(HQS))){

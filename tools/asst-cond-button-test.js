@@ -55,7 +55,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
   check('청약: 요약', h4 && h4.cond.sum.join(' · ') === '무주택 · 무주택 5년 · 부양가족 3명 · 통장 10년', h4 && h4.cond.sum);
   one('청약', h4);
   const h4b = await run('청약 가점 64점이면 서울 당첨 가능해요?', [{ name: 'rule_info', args: { q: '청약 가점 64점 서울 당첨' } }]);
-  check('청약(가점을 말함, 일반 상담 도구): 맞는 양식 없으면 길잡이', h4b && /^solve\/\?q=/.test(h4b.cond.href), h4b && h4b.cond);
+  check('청약(가점을 말함, 일반 상담 도구): 청약 진단으로 바로', h4b && h4b.cond.href === 'chungyak/?score=64&sido=%EC%84%9C%EC%9A%B8#gen', h4b && h4b.cond);
+  check('청약(개인 조건 없음): 가점 계산기로 바로', HYB.condOf([], { t: '서울에서 청약 당첨되려면 몇점 정도 되야해?', E }).href === 'chungyak/?sido=%EC%84%9C%EC%9A%B8#wiz');
+  check('대출(일반 상담 도구): 대출 화면으로 바로', HYB.condOf([{ tool: 'rule_info', args: {} }], { t: '주택담보대출 한도가 얼마예요?', E }).href === 'loan/');
+  check('양도세(도구 없음): 양도세 계산기로 바로', HYB.condOf([], { t: '아파트 팔 때 양도세는?', E }).href === 'tax/#cgt');
 
   /* ⑤ 단지 비교 */
   const djA = { name: '은마' }, djB = { name: '잠실엘스' };
