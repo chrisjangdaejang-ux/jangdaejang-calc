@@ -983,8 +983,8 @@ html body.gchat-on .jtab{display:flex!important}
   function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
   function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }
   function omBeforeQuestion(at) {
-    var first = CHAT.log().filter(function (m) { return m && m.who === 'me' && !m.gone && m.at && dk(m.at) === TODAY; })
-      .reduce(function (earliest, m) { return Math.min(earliest, +m.at); }, Infinity);
+    var first = CHAT.log().filter(function (m) { return m && m.who === 'me' && !m.gone && dk(m.at || at) === TODAY; })
+      .reduce(function (earliest, m) { return Math.min(earliest, +m.at || at); }, Infinity);
     return Math.min(at, Math.max(Date.parse(TODAY + 'T00:00:00+09:00'), first - 2));
   }
   function omRestorePosition() {
