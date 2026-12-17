@@ -69,9 +69,25 @@
     return Rank.regionOf(place, index);
   }
 
+  function scopeResidence(t, history) {
+    const question = history[history.length - 1] || '';
+    return /^(?:네[, ]*|응[, ]*)?(?:실거주|직접\s*거주)(?:를|는)?\s*했(?:어|습니다|어요|는데)[.!]?$/.test(t)
+      && SELL.test(question) && /(양도세|양도소득세|세금)/.test(question)
+      && !/(?:실거주|거주)[^.!?]{0,9}\d+\s*(?:년|개월)|\d+\s*년[^.!?]{0,9}(?:실거주|거주)/.test(question);
+  }
+
   async function answer(t, info, hst, E, Tools) {
     const G = E.G, Rank = root.JDJ_ARANK || (typeof require === 'function' ? require('./asst-rank.js') : null);
     const index = E.ix, history = usersOf(info);
+    if (!info.btn && scopeResidence(t, history)) {
+      return {
+        msgs: [{ who: 'bot', hy: { kind: 'ask',
+          t: '실제로 거주하셨군요. 그 집에서 몇 년 몇 개월 사셨나요?',
+          why: '앞 계산은 거주 기간을 넣기 전의 예시예요. 실제로 사신 기간을 알려 주시면 양도세를 다시 계산해 드릴게요.',
+          quick: [['^ai:그럼 매도하고 어디로 갈아타면 좋을까?', '갈아타기 후보 먼저 보기']]
+        } }], hst: null, trace: { provider: 'local', live: false, tools: [] }
+      };
+    }
     const previous = hst && hst.goal === 'switch_recommend' && Date.now() - hst.at < 2 * 3600e3 ? hst : null;
     const action = previous ? ACTION[t] : null;
     const noLoan = previous && t === '추가 대출 없이 보기';
@@ -119,10 +135,13 @@
       else high = price - 1;
     }
     const max = low;
+    const deductions = [`매도 중개보수 예시 ${won(Math.round(saleCost))}`];
+    if (state.debt != null) deductions.push(`남은 대출 ${won(state.debt)}`);
+    if (state.tax != null) deductions.push(`알려 주신 양도세 ${won(state.tax)}`);
     const basis = [
       state.included
         ? `말씀하신 현금 ${won(state.cash || 0)}에 매도대금이 포함돼 한 번만 반영했어요.`
-        : `보유 현금 ${won(state.cash || 0)} + 매도 예정가 ${won(state.sale)}에서 매도 중개보수 예시 ${won(Math.round(saleCost))}${state.debt != null ? `와 남은 대출 ${won(state.debt)}` : ''}${state.tax != null ? ` 및 알려 주신 양도세 ${won(state.tax)}` : ''}을 반영했어요.`,
+        : `보유 현금 ${won(state.cash || 0)} + 매도 예정가 ${won(state.sale)}에 ${deductions.join(', ')} 항목을 반영했어요.`,
       !state.included && (state.debt == null || state.tax == null) ? `${[state.debt == null && '남은 대출', state.tax == null && '양도세'].filter(Boolean).join('·')}는 금액을 확인하면 차감해요.` : '',
       '먼저 팔고 추가 대출 없이 사는 경우예요. 새 집은 일반 1주택 취득비용과 중개보수를 반영한 검색용 상한으로 봐 주세요.'
     ].filter(Boolean).join(' ');
