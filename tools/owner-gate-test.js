@@ -85,7 +85,9 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
       const us = U.makeUsers(ix, briefs, today, 50), V = us.filter(u => u.group === 'valid'), E = us.filter(u => u.group === 'edge');
       const exp = u => U.expectedFor(u, briefs, today);
       check('가상 사용자 50명: 단지 저장 40 + 빈·오류 10', us.length === 50 && V.length === 40 && E.length === 10 && new Set(E.map(u => u.edge)).size === 10, [V.length, E.length]);
-      check('가상 사용자: 저장 단지 1·2·3·5곳이 12·10·10·8명(실제 줄 수)', JSON.stringify([1, 2, 3, 5].map(k => V.filter(u => exp(u).length === k).length)) === '[12,10,10,8]', [1, 2, 3, 5].map(k => V.filter(u => exp(u).length === k).length));
+      const shows = V.map(user => exp(user).length);
+      check('가상 사용자: 0·1·2·3곳 표시, 4번째 저장 단지는 선택 대상으로만', [0, 1, 2, 3].every(k => shows.includes(k)) && shows.every(k => k <= 3) && V.some(user => (user.store.myhome || []).length + (user.store.watch || []).length >= 4 && exp(user).length === 3), shows);
+      check('가상 사용자: 검색만 한 단지는 정기 브리핑 대상이 되지 않음', V.filter(user => !(user.store.myhome || []).length && !(user.store.watch || []).length && (user.store.chat || []).length).some(user => exp(user).length === 0));
       check('가상 사용자: 유형 6가지·아파트·빌라·오피스텔·시·도 4곳 이상', new Set(V.map(u => u.type)).size === 6 && new Set(V.flatMap(u => u.cls)).size === 3 && new Set(V.flatMap(u => u.sds)).size >= 4, [new Set(V.flatMap(u => u.cls)).size, new Set(V.flatMap(u => u.sds)).size]);
       check('가상 사용자: 같은 단지 중복 없음(대표 지적 used[key]=1 — 한 사람의 어느 목록에도 같은 구·단지·평형이 두 번 없음) · 같은 단지 두 평형 사람 2명 이상', V.every(u => ['myhome', 'watch', 'chat', 'mem'].every(k => new Set(u.store[k].map(d => d.code + '|' + d.apt + '|' + d.band)).size === u.store[k].length)) && V.filter(u => u.twoBands).length >= 2 && V.filter(u => u.type !== '소유자' && !u.twoBands).every(u => { const a = ['myhome', 'watch', 'chat', 'mem'].flatMap(k => u.store[k].map(d => d.code + '|' + d.apt + '|' + d.band)); return new Set(a).size === a.length; }));
       check('가상 사용자: 실제 저장 칸을 채움(내 집 jdj_myhome · 관심 jdj_watch · 기억 jdj_amem · 대화 jdj_asst_thread · 기록 jdj_mydj_wk)', V.some(u => u.spec.myhome) && V.some(u => u.spec.watch) && V.some(u => u.spec.amem && u.spec.amem.it.length) && V.some(u => u.spec.thread) && V.some(u => u.spec.hist) && E.some(u => u.spec.raw.jdj_watch));
@@ -115,7 +117,7 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
       const uj = fs.existsSync(path.join(out2, 'users.json')) ? JSON.parse(fs.readFileSync(path.join(out2, 'users.json'), 'utf8')) : null;
       check('가상 사용자 50명(시험): 모두 통과', u2[0].ok && uj && uj.pass === 50, u2[0].why);
       check('users.json: 사람마다 실제 줄·순서·보임·글자·기대값·판정 + 표시 p50/p95/최댓값', uj && uj.rows.length === 50 && uj.rows.filter(r => r.lines).every(r => r.lines.every(l => 'actual' in l && 'expected' in l && 'visible' in l && l.verdict && l.i != null)) && uj.timeMs.manuscript.p50 != null && uj.timeMs.manuscript.max != null && uj.lines.total > 40 && uj.lines.total === uj.lines.match, uj && [uj.lines, uj.timeMs]);
-      check('표본 사진: 0·1·2·3·5곳', [0, 1, 2, 3, 5].every(k => fs.readdirSync(path.join(out2, 'shots')).some(f => new RegExp('-' + k + '곳\\.png$').test(f))), fs.readdirSync(path.join(out2, 'shots')));
+      check('표본 사진: 0·1·2·3곳', [0, 1, 2, 3].every(k => fs.readdirSync(path.join(out2, 'shots')).some(f => new RegExp('-' + k + '곳\\.png$').test(f))), fs.readdirSync(path.join(out2, 'shots')));
       console.log('  (가상 사용자 50명 ' + Math.round((Date.now() - t0) / 1000) + '초 — ' + u2[0].why + ')'); }
     /* ⑤ 메모 감지기·글 검사 보강(대표 12/13 15:57) */
     { const mc = await G.memoSelfTest(today); check('깨끗한 합성 원고는 통과·메모 든 합성 원고는 메모 감지기가 실패시킴', mc.every(x => x.ok), mc);
