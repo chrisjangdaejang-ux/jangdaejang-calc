@@ -30,7 +30,7 @@
 <script src="../../assets/counsel-core.js?v=6"></script>
 <script src="../../assets/counsel.js?v=6"></script>
 <script src="../../assets/map-engine.js?v=3"></script>
-<script src="../../assets/redev-core.js?v=3"></script>
+<script src="../../assets/redev-core.js?v=4"></script>
 <script src="../../assets/reg-zones.js?v=2"></script>
 <script src="../../assets/redev-calc.js?v=2"></script>
 <script src="../../assets/alerts-core.js?v=5"></script>
@@ -211,7 +211,6 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   let D = null, MAP = null, SH = [], PINS = [], types = R.TYPES, zoneSlugs = {}, nationalReady = false, centers = {};
   const SEOUL = '서울특별시';
   const titleOf = z => types[z.t] || R.typeName(z);
-  const queryKey = text => String(text || '').normalize('NFKC').toLowerCase().replace(/[\s.(),·-]/g, '').replace(/구역/g, '');
 
   function attachNational(mapRows, national) {
     const original = new Map(mapRows.map(z => [z.id, z]));
@@ -284,15 +283,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   }
   const byId = id => D.z.find(z => z.id === id);
 
-  function current() {
-    const words = S.q.split(/\s+/).map(queryKey).filter(Boolean);
-    const rows = R.filter(D.z, Object.assign({}, S, { q: '' })).filter(z => {
-      if (S.sido && z.sido !== S.sido) return false;
-      const hay = queryKey([z.n, z.umd, z.gn, z.sido, titleOf(z)].filter(Boolean).join(' '));
-      return words.every(word => hay.includes(word));
-    });
-    return R.sort(rows, S.sort);
-  }
+  function current() { return R.sort(R.filter(D.z, S), S.sort); }
   function draw(fit, initial = false) {
     const matches = current();
     chips(); list(matches); geoStatus(matches); shapes(fit, matches); fsum(matches.length);
@@ -502,6 +493,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     } else {
       D.z = D.z.map(z => Object.assign({ sido: z.t === 'nt' ? '경기도' : SEOUL }, z));
     }
+    S.searchTypes = types;
     const regions = [...new Set(D.z.map(z => z.sido).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
     $('fSd').innerHTML = '<option value="">' + (nationalReady ? '전국' : '표시 가능한 지역') + '</option>' + regions.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
     const query = new URLSearchParams(location.search);
