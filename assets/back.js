@@ -208,7 +208,13 @@
     if (cs.maxWidth && cs.maxWidth !== 'none' && cs.boxSizing !== 'border-box') bar.style.maxWidth = 'calc(' + cs.maxWidth + ' + ' + (pl + (parseFloat(cs.paddingRight) || 0)) + 'px)';
   }
   function state() {
-    return decide({ here: { rel: HERE, search: location.search }, ref: document.referrer, origin: location.origin, nav: NAV0,
+    var ref = document.referrer;
+    var nav = window.navigation;
+    if (nav && nav.currentEntry && typeof nav.entries === 'function') {
+      var previous = nav.entries().find(function (entry) { return entry.index === nav.currentEntry.index - 1; });
+      if (previous && previous.url) ref = previous.url;
+    }
+    return decide({ here: { rel: HERE, search: location.search }, ref: ref, origin: location.origin, nav: NAV0,
       now: Date.now(), histLen: history.length, state: history.state, names: readJ(NM_K) || {} });
   }
   function paint() {
