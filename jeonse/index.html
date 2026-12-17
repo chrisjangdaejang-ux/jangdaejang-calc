@@ -392,7 +392,7 @@ function pickDong(keepKey){
   $('danji').disabled = !list.length;
   /* 다른 화면(내 집 시세 오피스텔 탭)에서 넘어온 키는 건물 이름 표기가 다를 수 있어 동·지번이 같은 건물로 대신 */
   if (keepKey && !grp.has(keepKey)){ const p = String(keepKey).split('|'), alt = p[1] ? [...grp.keys()].find(k => k.startsWith(p[0] + '|' + p[1] + '|')) : null; if (alt) keepKey = alt; }
-  if (keepKey && grp.has(keepKey)){ $('danji').value = keepKey; showUnit(keepKey); }
+  if (keepKey && grp.has(keepKey)){ $('danji').value = keepKey; showUnit(keepKey, S.band); }
 }
 let qt = null;
 function runSearch(){
