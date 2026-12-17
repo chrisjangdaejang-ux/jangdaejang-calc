@@ -595,7 +595,9 @@
     if ((!Q.budget || !Q.area) && !opt.list && Q.notes.indexOf('lux') < 0) P.splice(P.length - 1, 0, `${[!Q.budget ? '예산' : '', !Q.area ? '면적' : ''].filter(Boolean).join('·')}을 말씀해 주시면 앞 조건은 그대로 두고 더 좁혀 드려요.`);
     const links = [];
     show.slice(0, 2).forEach(x => links.push({ t: `${x.r.name} 실거래·그래프`, href: x.r.href + '&hq=' + hqParam(Q) }));
-    links.push({ t: '같은 조건 지도로 보기', href: mapUrl(Q) });
+    if (!Q.types.length || Q.types.includes('apt')) {
+      links.push({ t: '아파트 후보 지도 보기', href: mapUrl(Q) });
+    }
     if (!opt.list && nUnk && !nOk) P.push(`${ukK} 미확인 후보를 보여 드릴까요?`);   // 마지막 짧은 질문(화면에 바로 보임)
     const text = P.join('\n\n');
     return [{ hy: { kind: 'ai', t: text, tbl, links, quick: quick.length ? quick : null, asOf: env.asOf ? [env.asOf] : [], src: [{ t: '국토교통부 실거래가 공개시스템' }] }, t: text.replace(/\*\*/g, ''), quick: quick.length ? quick : null }];
@@ -637,7 +639,7 @@
   function mapUrl(Q) { return 'map/?hq=' + hqParam(Q); }
   /** 조건 → 주소 칸 글자(지도·단지 화면이 fromUrl 로 되살림) */
   function hqParam(Q) {
-    const o = { d: Q.region.dongs.map(d => d.code + ':' + d.names.join('+')), g: Q.region.gus.map(g => g.code), t: Q.types, l: Q.deal, b: Q.budget ? [Q.budget.lo || 0, Q.budget.hi || 0] : null, r: Q.rooms ? [Q.rooms.n, Q.rooms.op] : null, w: Q.baths ? [Q.baths.n, Q.baths.op] : null, p: Q.parking ? Q.parking.n : null, a: Q.area ? [Q.area.lo || 0, Q.area.hi || 0] : null, y: Q.built || null, x: Q.noRebuild ? 1 : 0, f: Q.feat };
+    const o = { d: Q.region.dongs.map(d => d.code + ':' + d.names.join('+')), g: Q.region.gus.map(g => g.code), t: Q.types, l: Q.deal, b: Q.budget ? [Q.budget.lo || 0, Q.budget.hi || 0] : null, m: Q.rent ? Q.rent.hi : undefined, r: Q.rooms ? [Q.rooms.n, Q.rooms.op] : null, w: Q.baths ? [Q.baths.n, Q.baths.op] : null, p: Q.parking ? Q.parking.n : null, a: Q.area ? [Q.area.lo || 0, Q.area.hi || 0] : null, y: Q.built || null, x: Q.noRebuild ? 1 : 0, f: Q.feat };
     return encodeURIComponent(JSON.stringify(o));
   }
   function fromUrl(s, D) {
@@ -648,6 +650,7 @@
     (o.g || []).forEach(c => { if (D && D.g[c]) Q.region.gus.push({ code: c, name: D.g[c].name, sido: D.g[c].sido }); });
     Q.types = (o.t || []).filter(x => TYPE_KO[x]); Q.deal = (o.l || []).filter(x => DEAL_KO[x]);
     if (o.b) Q.budget = { lo: +o.b[0] || 0, hi: +o.b[1] || null }; if (o.r) Q.rooms = { n: +o.r[0], op: o.r[1] }; if (o.w) Q.baths = { n: +o.w[0], op: o.w[1] };
+    if (Number.isFinite(Number(o.m)) && Number(o.m) > 0) Q.rent = { hi: Number(o.m) };
     if (o.p) Q.parking = { n: +o.p, op: 'ge' }; if (o.a) Q.area = { lo: +o.a[0] || 0, hi: +o.a[1] || null }; if (o.y) Q.built = o.y; Q.noRebuild = !!o.x; if (o.f) Q.feat = { any: o.f.any || [], all: o.f.all || [] };
     return Q;
   }
