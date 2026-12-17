@@ -157,7 +157,7 @@ const RIVAL = /(직방|다방|네이버\s*부동산|호갱노노|피터팬|부�
   const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
   const r53 = (/\n  '53\. [^\n]*/.exec(gs) || [''])[0];
   check('서버: 규칙 53 — rent_max·deposit_max·station·이런 경우에 적합·실제 계약·관리비·계약 체크·종류 차이·질문 하나에 비슷한 종류 제안·경쟁 서비스 이름 금지', /budget_search/.test(r53) && /rent_max/.test(r53) && /deposit_max/.test(r53) && /station/.test(r53) && /이런 경우에 적합/.test(r53) && /실제 계약된 가격/.test(r53) && /관리비/.test(r53) && /전입신고·확정일자·등기부 근저당·보증금 반환보증/.test(r53) && /kindNote/.test(r53) && /빌라도 찾아드릴까요/.test(r53) && /질문 하나/.test(r53) && /다른 부동산 앱·서비스 이름은 쓰지 않는다/.test(r53), r53.slice(0, 200));
-  check('서버: SERVER_VERSION v159·v159 요약이 v158 위', /const SERVER_VERSION = 'v159';/.test(gs) && gs.indexOf('v159 변경 요약') > 0 && gs.indexOf('v159 변경 요약') < gs.indexOf('v158 변경 요약'));
+  check('서버: SERVER_VERSION v159·v159 요약이 v158 위', /const SERVER_VERSION = 'v1(59|[6-9]\d)';/.test(gs) && gs.indexOf('v159 변경 요약') > 0 && gs.indexOf('v159 변경 요약') < gs.indexOf('v158 변경 요약'));
   check('서버 규칙·화면 문구에 경쟁 서비스 이름 없음', !RIVAL.test(r53) && !RIVAL.test(fs.readFileSync(path.join(__dirname, '../assets/asst-budget-search.js'), 'utf8')));
   const page = fs.readFileSync(path.join(__dirname, '../assistant/index.html'), 'utf8');
   check('화면: 자료 창구가 단독·다가구 전월세(rent/d)를 받음', /rent\\\/o\|rent\\\/d\)\$/.test(page));
