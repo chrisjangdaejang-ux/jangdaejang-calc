@@ -70,7 +70,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=67"></script>
-<script src="../assets/guide.js?v=123"></script>
+<script src="../assets/guide.js?v=124"></script>
 <script src="../assets/llm-gateway.js?v=23"></script>
 <script src="../assets/asst-stream.js?v=4"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -93,7 +93,7 @@
 <script src="../assets/assistant-tools.js?v=43"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/asst-switch-recommend.js?v=1"></script>
-<script src="../assets/assistant-hybrid.js?v=57"></script>
+<script src="../assets/assistant-hybrid.js?v=58"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -263,7 +263,12 @@ body .top{background-color:#FFFFFF;color:#191F28}
 #todayTalk:disabled{cursor:default;opacity:1}#todayTalk[hidden]{display:none}
 #setJump{display:none}
 @media(max-width:999px){#setJump{display:inline-flex;align-items:center;flex:none;font:inherit;font-size:13px;font-weight:800;min-height:44px;white-space:nowrap;cursor:pointer;background:#fff;color:#3730A3;border:1px solid #D6CFFF;padding:0 12px;border-radius:999px;margin-left:auto}#setJump+*{margin-left:0}.side{scroll-margin-top:68px}}
-@media(max-width:360px){#setJump{padding:0;width:44px;justify-content:center}#setJump .sjt{display:none}}
+@media(max-width:430px){#setJump{padding:0;width:44px;justify-content:center}#setJump .sjt{display:none}#todayTalk{padding:0 9px}#todayTalk[data-short]:not([data-short=""]){font-size:0}#todayTalk[data-short]:not([data-short=""])::after{content:attr(data-short);font-size:13px}}
+/* 대표 12/17 17:32 '좌우로 화면이 조금씩 움직임': 360px 휴대폰에서 [←][●][오늘 톡 8개][⚙][검색][공유]가 머리줄을 36px 넘겨 화면 전체가 옆으로 밀렸음 → 430px 이하 '톡 8개'·설정 그림만, 380px 이하 로고 그림만. 남는 넘침이 있어도 화면이 옆으로 움직이지 않게 */
+@media(max-width:380px){.top .brand [data-site-name]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+html,body{overflow-x:clip}
+#toEnd{position:fixed;right:14px;z-index:60;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #D6CFFF;background:#fff;color:#3730A3;font:inherit;font-size:13.5px;font-weight:800;box-shadow:0 4px 14px rgba(25,31,40,.16);cursor:pointer;touch-action:manipulation}
+#toEnd[hidden]{display:none}#toEnd:focus-visible{outline:2px solid #4338CA;outline-offset:2px}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px}
 /* 한 줄 = [얼굴] + [이름·말풍선]. 이어지는 비서 말은 얼굴 자리만 비워 둠 */
@@ -894,6 +899,7 @@ html body.gchat-on .jtab{display:flex!important}
   }
   /* v162 웹 매물 칸(대표 12/17 14:23·14:25 '위에 우리 분석, 아래에 웹에서 찾은 매물'): 답과 동시에 서버 webList(웹 검색 최대 3회 — 서버 하루 한도)를 부르고,
      답이 그려진 뒤 '찾는 중' 칸 → 결과로 바꿔요. 실제 AI 를 쓰는 기기·동의가 있을 때만(비용). 화면에는 원문 주소·가격·동까지만(전화번호·지번은 서버에서 지움) */
+  window.JDJ_ASST_REPAINT = function () { if (CHAT) CHAT.push([], true); };   /* 화면 시험용: 늦게 붙는 칸처럼 화면을 옮기지 않고 다시 그리기 */
   function webKick(t, msgs) {
     if (!CHAT || !WEBPOST || !(HYLIVE || HYPUB || HYBETA)) return;
     var post = WEBPOST, id = 'web:' + Date.now(), t0 = Date.now(), done = null;
@@ -1213,7 +1219,7 @@ html body.gchat-on .jtab{display:flex!important}
     var b=$('todayTalk');if(!b||!CHAT)return;
     var n=todayEntries(CHAT.log(),TODAY).count;
     /* 아래 메뉴 가운데 '내 비서'가 이 화면을 이미 알려 주니(대표 12/7 18:35), 머리줄에는 오늘 톡이 있을 때만 '오늘 톡 n개'(누르면 첫 소식으로) — 같은 이름표 두 번 없음 */
-    b.textContent=n?'오늘 톡 '+n+'개':'';b.disabled=!n;b.hidden=!n;
+    b.textContent=n?'오늘 톡 '+n+'개':'';b.disabled=!n;b.hidden=!n;b.setAttribute('data-short',n?'톡 '+n+'개':'');
     b.setAttribute('aria-label',n?'오늘 받은 톡 '+n+'개 첫 소식부터 보기':'');
   }
   function showTodayTalk(){
@@ -2355,6 +2361,21 @@ html body.gchat-on .jtab{display:flex!important}
     return { sent: sent, fit: fit, on: on, end: function () { return END; }, bottom: bottom };
   })();
   window.JDJ_PIN = PIN;
+  /* '맨 아래로' 단추(대표 12/17 17:32 '제일 마지막으로 내리는 스크롤이 있어야 돼'): 대화 끝에서 한 화면 가까이 위로 올라가 있으면 입력줄 바로 위 오른쪽에 ↓ 단추 — 누르면 마지막 답 끝으로 */
+  (function () {
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'toEnd'; b.hidden = true; b.setAttribute('aria-label', '대화 맨 아래로 가기'); b.innerHTML = '<span aria-hidden="true">↓</span> 맨 아래로';
+    b.setAttribute('data-track', 'asst_to_end'); document.body.appendChild(b);
+    var q = 0;
+    function place() {
+      q = 0; var se = document.scrollingElement || document.documentElement, far = se.scrollHeight - (window.scrollY + innerHeight);
+      var on = far > innerHeight * 0.8 && !!document.querySelector('#chat .gch-log .gb'); if (b.hidden === on) b.hidden = !on; if (!on) return;
+      var bar = document.querySelector('#chat .gch-in'), top = bar && bar.offsetHeight ? bar.getBoundingClientRect().top : innerHeight - 90;
+      b.style.top = Math.max(80, Math.min(top, innerHeight) - 54) + 'px';
+    }
+    function soon2() { if (!q) q = requestAnimationFrame(place); }
+    addEventListener('scroll', soon2, { passive: true }); addEventListener('resize', soon2); if (window.visualViewport) visualViewport.addEventListener('resize', soon2); setTimeout(place, 1500);
+    b.addEventListener('click', function () { PIN.bottom(); b.hidden = true; });
+  })();
   var q = 0; function soon() { if (q) return; q = requestAnimationFrame(function () { q = 0; fit(); }); }
   addEventListener('resize', soon); addEventListener('orientationchange', soon); addEventListener('pageshow', soon); addEventListener('load', soon);
   if (vv) { vv.addEventListener('resize', soon); vv.addEventListener('scroll', soon); }
