@@ -245,7 +245,7 @@ async function usersCheck(c, site, outDir, o) {
   fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
   const br = await pw.chromium.launch(require('./owner-gate.js').launchOpt()), rows = [], shot = {};
   const allLabels = users.map(u => ({ id: u.id, labels: exps[u.id].map(e => e.label), apts: exps[u.id].map(e => e.d.apt) }));
-  const SHOT_AT = { 0: 'edge', 1: 'valid', 2: 'valid', 3: 'valid', 5: 'valid' };
+  const SHOT_AT = { 0: 'edge', 1: 'valid', 2: 'valid', 3: 'valid' };
   const one = async u => {
     const exp = exps[u.id], fails = [], rec = { id: u.id, group: u.group, type: u.type, kind: u.kind, edge: u.edge || null, saved: { home: (u.store.myhome || []).length, watch: (u.store.watch || []).length, chat: (u.store.chat || []).length, mem: (u.store.mem || []).length, hist: !!u.hist || !!u.store.hist, consent: u.store.consent || 'none' }, sd: u.sds || [], cls: u.cls || [] };
     u.fail.forEach(f => fails.push('준비: ' + f));
