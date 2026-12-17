@@ -150,6 +150,30 @@ const ORIG = '삼성동 청담동에서 방6개 있는 아파트나 빌라 찾�
     const gd = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8'), hy = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
     ok('내 비서 → 혼합 경로 → 창구로 hq 전달', /hq: HQS && root\.JDJ_HQ/.test(gd) && /hq: info\.hq \|\| ''/.test(hy)); }
 
+  console.log('월세 검색 → 지도 링크');
+  {
+    const q = '서울 강남구 삼성동에서 아파트나 오피스텔 월세 100만원 이하 찾아줘';
+    const initial = await HQ.turn(q, null, R.HQE);
+    const last = r => r.msgs[r.msgs.length - 1].hy;
+    const mapLink = r => (last(r).links || []).find(l => l.href.startsWith('map/?hq='));
+    const restore = l => HQ.fromUrl(new URLSearchParams(l.href.split('?')[1]).get('hq'));
+    const before = mapLink(initial);
+    ok('아파트가 있는 혼합 검색은 지도 범위를 링크 이름에 표시', before && before.t === '아파트 후보 지도 보기', before);
+    const returned = before && restore(before);
+    ok('지도 링크에 지역·종류·월세 100만 원 조건 유지',
+      returned && returned.region.dongs[0]?.code === '11680' && returned.types.includes('offi') &&
+      returned.types.includes('apt') && returned.deal.includes('wolse') && returned.rent?.hi === 100, returned);
+    const changed = await HQ.turn('월세 80만원 이하로 바꿔줘', initial.S, R.HQE);
+    const second = mapLink(changed);
+    ok('후속 정정 80만 원으로 지도 링크 갱신', second && restore(second).rent?.hi === 80, second);
+    const offi = await HQ.turn('오피스텔만 보여줘', changed.S, R.HQE);
+    ok('오피스텔만 남으면 아파트 지도 링크를 붙이지 않음', !mapLink(offi), last(offi).links);
+    const legacy = HQ.fromUrl(JSON.stringify({ t: ['apt'], l: ['wolse'], m: 90 }));
+    ok('기존 m 값이 들어 있는 링크도 월세 90만 원 유지', legacy.rent?.hi === 90, legacy);
+    const map = fs.readFileSync(path.join(__dirname, '..', 'map', 'index.html'), 'utf8');
+    ok('지도 안내에 전월세 금액은 검색 결과에서 확인하도록 표시', map.includes('월세와 보증금 조건은 검색 결과에서 확인해 주세요.'));
+  }
+
   console.log(fail ? `home-query-168-test: FAIL ${fail}/${n}` : `home-query-168-test: all ok (${n})`);
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.error(e); process.exitCode = 1; });
