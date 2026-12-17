@@ -258,6 +258,8 @@ html,body{background-color:#F4F6FA;color:#191F28;color-scheme:only light}
 body .top{background-color:#FFFFFF;color:#191F28}
 #todayTalk{font:inherit;font-size:13px;font-weight:800;min-height:44px;white-space:nowrap;cursor:pointer;background:#F1EFFF;color:#3730A3;border:1px solid #D6CFFF;padding:0 10px;border-radius:999px}
 #todayTalk:disabled{cursor:default;opacity:1}#todayTalk[hidden]{display:none}
+#setJump{display:none}
+@media(max-width:999px){#setJump{display:inline-flex;align-items:center;flex:none;font:inherit;font-size:13px;font-weight:800;min-height:44px;white-space:nowrap;cursor:pointer;background:#fff;color:#3730A3;border:1px solid #D6CFFF;padding:0 12px;border-radius:999px;margin-left:auto}#setJump+*{margin-left:0}.side{scroll-margin-top:68px}}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px}
 /* 한 줄 = [얼굴] + [이름·말풍선]. 이어지는 비서 말은 얼굴 자리만 비워 둠 */
@@ -364,6 +366,7 @@ html body.gchat-on .jtab{display:flex!important}
   <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
   <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span><small class="aicap" id="aiCap" hidden>지금은 기본 답으로 안내해요</small>
   <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 받은 소식 첫 소식부터 보기"></button>
+  <button type="button" id="setJump" aria-controls="sbody" aria-label="설정 열기(알림·관심 지역·맡긴 일)">⚙ 설정</button>
 </header>
 
 <main class="wrap" id="app">
@@ -1414,6 +1417,7 @@ html body.gchat-on .jtab{display:flex!important}
     AUM.onChange(function () { if (acLive()) histStart(); else HS.stop(); });
   }
   if (AY && AUM) { startWatch(); if (window.JDJ_ACONSENT) window.JDJ_ACONSENT.sheetIfNeeded({ onDone: function () { drawAcct(); histStart(); } }).then(function () { histStart(); }); else histStart();  AY.sync(LSO).then(function (r) { if (r.changed) acApplied(); drawAcct(); }); }
+  $('setJump').addEventListener('click', function () { if (!$('side').classList.contains('open')) $('setbar').click(); var sd = $('side'); try { sd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { sd.scrollIntoView(); } try { $('setbar').focus({ preventScroll: true }); } catch (e) {} });
   $('setbar').addEventListener('click', function () { var o = !$('side').classList.contains('open'); $('side').classList.toggle('open', o); $('setbar').setAttribute('aria-expanded', String(o)); $('setbar').querySelector('em').textContent = o ? '닫기 ▴' : '설정 ▾'; });
 
   /* ---------- 대화 줄 안 버튼 ---------- */
