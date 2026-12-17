@@ -65,11 +65,13 @@
 
   /* ================= 구역 목록 ================= */
   function listPage() {
-    var S = { q: '', sido: '', t: '', sort: 'name', shown: 60 }, IX = null, SL = {};
+    var query = new URLSearchParams(location.search);
+    var S = { q: (query.get('q') || '').slice(0, 100), sido: query.get('sido') || '', t: query.get('kind') || '', sort: 'name', shown: 60 }, IX = null, SL = {};
+    var searchKey = function (s) { return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s.(),·-]/g, '').replace(/구역/g, ''); };
     app.hidden = false;
     app.innerHTML = '<div class="zl-top"><span class="tag">재개발·재건축 구역</span><h1 class="zh1">구역을 찾아보세요</h1>' +
       '<p class="lead">공식 공개 자료에 있는 정비구역이에요. 이름을 누르면 단계 이력·고시·사업 정보·판정을 한 페이지에서 볼 수 있어요. <a href="' + JB.SITE + 'villa/zone/">지도에서 보기 ›</a></p></div>' +
-      '<div class="zl-f"><input id="zq" placeholder="구역·동 이름 찾기" autocomplete="off" aria-label="구역·동 이름 찾기">' +
+      '<div class="zl-f"><form id="zsearch" role="search" aria-label="전국 정비사업 구역 검색"><input id="zq" type="search" placeholder="예: 부산 대연9, 성수전략1구역" autocomplete="off" aria-label="구역·동 이름 찾기"></form>' +
       '<div class="row2"><select id="zsd" aria-label="시·도 고르기"><option value="">전국</option></select><select id="zt" aria-label="사업 종류 고르기"><option value="">모든 사업 종류</option></select></div>' +
       '<div class="chips" id="zsort" role="group" aria-label="정렬"></div></div><p class="sum" id="zsum"></p><div id="zlist"><div class="loading">구역 목록을 불러오는 중이에요…</div></div>';
     var st = $('zstatic'); if (st) st.hidden = true;
@@ -79,13 +81,27 @@
       $('zsd').innerHTML = '<option value="">전국 (' + j.z.length.toLocaleString('ko-KR') + '곳)</option>' + Object.keys(sd).sort(function (a, b) { return sd[b] - sd[a]; }).map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + ' (' + sd[s].toLocaleString('ko-KR') + '곳)</option>'; }).join('');
       var ts = {}; j.z.forEach(function (z) { ts[z.t] = 1; });
       $('zt').innerHTML = '<option value="">모든 사업 종류</option>' + Object.keys(j.types || {}).filter(function (k) { return ts[k]; }).map(function (k) { return '<option value="' + k + '">' + esc(j.types[k]) + '</option>'; }).join('');
+      $('zq').value = S.q;
+      $('zsd').value = S.sido;
+      $('zt').value = S.t;
+      S.sido = $('zsd').value;
+      S.t = $('zt').value;
+      if (SORTS.some(function (s) { return s[0] === query.get('sort'); })) S.sort = query.get('sort');
       draw();
     }).catch(function () { $('zlist').innerHTML = '<div class="empty">구역 목록을 준비하고 있어요. 자료를 만든 뒤부터 보여 드려요. <a href="' + JB.SITE + 'villa/zone/">구역 지도</a>는 지금 볼 수 있어요.</div>'; if (st) st.hidden = false; });
     var SORTS = [['name', '이름순'], ['lv', '단계 높은 순'], ['gosi', '고시 많은 순']];
     function draw() {
       $('zsort').innerHTML = SORTS.map(function (s) { return '<button class="chip' + (S.sort === s[0] ? ' on' : '') + '" data-k="' + s[0] + '">' + s[1] + '</button>'; }).join('');
-      var q = S.q.replace(/\s/g, '');
-      var zs = IX.z.filter(function (z) { return (!S.sido || z.sido === S.sido) && (!S.t || z.t === S.t) && (!q || (z.n + (z.gn || '') + (z.sido || '')).replace(/\s/g, '').indexOf(q) >= 0); });
+      var words = S.q.split(/\s+/).map(searchKey).filter(Boolean);
+      var zs = IX.z.filter(function (z) {
+        if (S.sido && z.sido !== S.sido || S.t && z.t !== S.t) return false;
+        var haystack = searchKey([z.n, z.gn, z.sido, (IX.types || {})[z.t]].filter(Boolean).join(' '));
+        return words.every(function (word) { return haystack.indexOf(word) >= 0; });
+      });
+      var url = new URL(location.href);
+      var filters = { q: S.q, sido: S.sido, kind: S.t, sort: S.sort === 'name' ? '' : S.sort };
+      Object.keys(filters).forEach(function (key) { if (filters[key]) url.searchParams.set(key, filters[key]); else url.searchParams.delete(key); });
+      if (url.href !== location.href) history.replaceState(history.state, '', url);
       zs.sort(function (a, b) { return S.sort === 'lv' ? (b.lv || 0) - (a.lv || 0) || a.n.localeCompare(b.n, 'ko') : S.sort === 'gosi' ? (b.gosi || 0) - (a.gosi || 0) || a.n.localeCompare(b.n, 'ko') : (a.sido + a.gn).localeCompare(b.sido + b.gn, 'ko') || a.n.localeCompare(b.n, 'ko'); });
       $('zsum').innerHTML = '구역 <b>' + zs.length.toLocaleString('ko-KR') + '곳</b>' + (S.sort !== 'name' ? ' · ' + (S.sort === 'lv' ? '단계가 높은 순서' : '연결된 고시가 많은 순서') + '로 줄 세웠어요(추천 순위 아님)' : '') + ' · 자료 만든 날 ' + esc(IX.v || '');
       $('zlist').innerHTML = zs.length ? zs.slice(0, S.shown).map(function (z) {
@@ -94,7 +110,10 @@
       }).join('') + (zs.length > S.shown ? '<button class="morebtn" id="zmore">더 보기 (' + (zs.length - S.shown).toLocaleString('ko-KR') + '곳 남음)</button>' : '') : '<div class="empty">조건에 맞는 구역이 없어요. 찾는 말이나 조건을 바꿔 보세요.</div>';
     }
     function base() { return /\/villa\/z\/$/.test(location.pathname) ? '' : JB.SITE + 'villa/z/'; }
-    var tq; app.addEventListener('input', function (e) { if (e.target.id === 'zq') { clearTimeout(tq); tq = setTimeout(function () { S.q = e.target.value.trim(); S.shown = 60; if (IX) draw(); }, 200); } });
+    var tq;
+    var search = function () { clearTimeout(tq); S.q = $('zq').value.trim().slice(0, 100); S.shown = 60; if (IX) draw(); };
+    $('zsearch').addEventListener('submit', function (e) { e.preventDefault(); search(); });
+    $('zq').addEventListener('input', function () { clearTimeout(tq); tq = setTimeout(search, 200); });
     app.addEventListener('change', function (e) { if (e.target.id === 'zsd') S.sido = e.target.value; else if (e.target.id === 'zt') S.t = e.target.value; else return; S.shown = 60; if (IX) draw(); });
     app.addEventListener('click', function (e) {
       var b = e.target.closest('#zsort button'); if (b) { S.sort = b.dataset.k; if (IX) draw(); return; }
