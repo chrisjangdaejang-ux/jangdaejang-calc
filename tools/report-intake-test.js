@@ -144,7 +144,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('④ 회신 알림 형식만 읽음(접수번호 형식)', SWF.rpPayload(ev({ t: 'rp', rid: r.id, bd: 'a', re: 'b' })) && !SWF.rpPayload(ev({ t: 'rp', rid: 'x' })) && !SWF.rpPayload(ev({ t: 'om', rid: r.id })));
   const shown = await SWF.rpShow({ rid: r.id, bd: '바로잡았어요', re: '바로잡았어요 전체' });
   check('④ 알림 제목·대화 줄: 닉네임님 · 내 비서 대화에 남김', /^청약 꿈나무님, 보내 주신 의견을 확인했어요/.test(shown.body) && kept.length === 1 && kept[0].id === 'rp:' + r.id && kept[0].kind === 'reply' && kept[0].body === '바로잡았어요 전체', [shown, kept]);
-  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v720';/.test(sw) && /'\.\/assets\/report\.js\?v=1'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=12'/.test(sw));
+  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v720';/.test(sw) && /'\.\/assets\/report\.js\?v=1'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
 
   /* ---------- ⑤ 작업(이슈) 만들기 ---------- */
   const SY = require(path.join(ROOT, 'tools/report-sync.js'));
@@ -161,8 +161,8 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('⑥ 하단 탭이 공용 스크립트를 한 번만 불러옴(상담 창 iframe 안에서는 안 부름)', /rs\.src = JB\.SITE \+ 'assets\/report\.js\?v=1'/.test(tb) && tb.indexOf("rs.src") > tb.indexOf('embed=1'));
   const pages = [];
   (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) { if (!/^(\.|node_modules|apt|cy|villa|tools|design|docs)/.test(e.name)) walk(p); } else if (e.name === 'index.html') pages.push(p); }); })(ROOT);
-  const old = pages.filter(p => /assets\/tabbar\.js\?v=11/.test(fs.readFileSync(p, 'utf8')));
-  check('⑥ 손으로 만든 화면은 모두 하단 탭 v12', pages.length > 50 && old.length === 0, old.slice(0, 5));
+  const withTab = pages.filter(p => /assets\/tabbar\.js\?v=\d+/.test(fs.readFileSync(p, 'utf8')));
+  check('⑥ 하단 탭이 있는 화면이 충분(공용 스크립트가 이 탭을 통해 모든 화면에) · 판은 그대로(검색용 페이지와 같은 판 — 서비스 워커 판 올림으로 새 내용)', withTab.length > 50, withTab.length);
   const H = rd('assistant/index.html');
   check('⑥ 내 비서 ⚙: 호칭 바꾸기·알려주세요 · 첫 방문 한 번만 묻기 · 인사에 닉네임', /id="nickEdit">어떻게 불러 드릴까요</.test(H) && /id="rpOpen">알려주세요</.test(H) && /st\.set\('jdj_nick_ask'/.test(H) && /LSO\.getItem\('jdj_nick'\)/.test(H));
 
