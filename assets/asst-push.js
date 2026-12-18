@@ -110,7 +110,15 @@
       알림을 켠 적 있는 기기(이 기기에 번호가 있음)이고 휴대폰 알림 허용이 그대로면, 앱을 열 때마다:
       ① 브라우저 구독이 사라졌으면 조용히 다시 만들고(허용이 이미 있어 묻지 않음) ② 알림 주소가 바뀌었거나 오늘 아직 안 알렸으면 서버에 다시 알려요(예전 번호 함께 → 대표 기기 연결도 옮김).
       서버가 지운 줄도 이걸로 다시 생겨요. 허용을 끈 기기는 건드리지 않아요. → {ok, act:'none'|'resub'|'sync', why} */
+  // 미리 보기 기기는 로그인 전 동기화가 끝나도 로그인 후 다시 연결.
+  // 세션은 페이지 메모리에서만 비교하고 저장소·로그에는 쓰지 않음.
+  var healing = null, lastSession = '';
   function heal() {
+    if (healing) return healing;
+    healing = healOnce().finally(function () { healing = null; });
+    return healing;
+  }
+  function healOnce() {
     var s = load();
     if (!s.id || !support() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return Promise.resolve({ ok: true, act: 'none' });
     return key().then(function (k) {
@@ -122,10 +130,13 @@
           return (old ? Promise.resolve(old) : r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) })).then(function (sub) {
             var ep = String(sub.endpoint || '').slice(-24), moved = !!(s.ep && s.ep !== ep);
             var needKeys = !s.kv && !!keysOf(sub);   // 예전에 켠 기기: 공개 키를 아직 안 보냈으면 한 번 보냄(12/18 원고 직접 싣기)
-            if (!made && !moved && !needKeys && s.h === today()) return { ok: true, act: 'none' };
+            var current = s.pv && s.m !== 0 ? sessOf() : '';
+            var loginChanged = /^[0-9a-f]{64}$/.test(current) && lastSession !== current;
+            if (!made && !moved && !needKeys && !loginChanged && s.h === today()) return { ok: true, act: 'none' };
             if (s.u && !(s.g && s.g.length) && !made && !moved && !needKeys) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
             return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub))).then(function (res) {
               if (!res || !res.ok || !res.id) return { ok: false, act: made ? 'resub' : 'sync', why: 'server' };
+              if (current && current === sessOf()) lastSession = current;
               s.id = res.id; s.ep = ep; s.h = today(); if (keysOf(sub)) s.kv = 1; ls.set(STORE, JSON.stringify(s));
               return { ok: true, act: made ? 'resub' : 'sync' };
             });
@@ -148,5 +159,13 @@
 
   var API = { STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
+  // 카카오 로그인 화면에서 돌아오는 경우에도 기존 동의 기기만 갱신.
+  if (root.document && root.document.addEventListener) {
+    root.document.addEventListener('visibilitychange', function () {
+      if (root.document.hidden) return;
+      var s = load();
+      if (s.pv && s.id && s.m !== 0 && sessOf() && lastSession !== sessOf()) heal();
+    });
+  }
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
