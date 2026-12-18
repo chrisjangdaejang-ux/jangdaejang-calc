@@ -484,7 +484,10 @@ const J = (u, o) => fetch(u, Object.assign({cache:'no-cache'}, o || {})).then(r 
 const Q = new URLSearchParams(location.search);
 /* 상가·건물·땅 실거래 지도(?k=bld · ?k=land): 같은 화면을 assets/bldmap.js 가 넘겨받음 — 아래 아파트 지도 코드는 돌리지 않음 */
 if (window.JDJ_BMAP && JDJ_BMAP.isOn()) { JDJ_BMAP.start(); return; }
-const S = { mode: ['price','fv','jr','reg'].includes(Q.get('m')) ? Q.get('m') : 'price', size: ['s','m','l'].includes(Q.get('sz')) ? Q.get('sz') : '',
+/* 미래가치 점수는 2차 출시(대표 결정 2026-12-04 '미래예측은 2차') — 검증 통과·대표 승인 전에는 점수가 비어 있어(공개 자료 fv 0건) 단추·배지 설명을 숨김(대표 12/18 10:42).
+   켜는 날: assets/config.js JDJ_SITE.FUTURE_ENABLED = true(보호 영역 — 대표 승인). 미리 보기: 주소 끝 ?preview=fv */
+const FV_ON = !!(window.JDJ_SITE && window.JDJ_SITE.FUTURE_ENABLED) || Q.get('preview') === 'fv';
+const S = { mode: (FV_ON ? ['price','fv','jr','reg'] : ['price','jr','reg']).includes(Q.get('m')) ? Q.get('m') : 'price', size: ['s','m','l'].includes(Q.get('sz')) ? Q.get('sz') : '',
   price: (C.priceOf(Q.get('pr')) || {}).id || '', age: [5,10].includes(+Q.get('ag')) ? +Q.get('ag') : 0, stn: Q.get('sn') === '1', hh: C.HHS.some(h => h.id && h.id === +Q.get('hh')) ? +Q.get('hh') : 0, jg: C.JRS.some(j => j.id && j.id === Q.get('jg')) ? Q.get('jg') : '', fut: Q.get('fu') !== '0', bun: Q.get('ly') === 'bun' || Q.get('ly') === 'all', nb: Q.get('nb') === '1' };
 /* '지도에서 보기'(assets/mapjump.js): 결과 화면에서 오면 그 집에 맞춰 열고, 표시 핀·카드·돌아가기, 주변 역·학교를 켬 */
 const MJ = window.JDJ_MAPJ, F = MJ ? MJ.parse(Q) : { on: false, items: [] };
@@ -535,7 +538,7 @@ const sggName = code => sggOf(code).name || '';
 
 /* ---------- 위쪽 조작 칸 ---------- */
 function drawControls(){
-  $('mode').innerHTML = C.MODES.map(m => `<button type="button" data-m="${m.id}" class="${S.mode === m.id ? 'on' : ''}" aria-pressed="${S.mode === m.id}">${m.t}</button>`).join('');
+  $('mode').innerHTML = C.MODES.filter(m => m.id !== 'fv' || FV_ON).map(m => `<button type="button" data-m="${m.id}" class="${S.mode === m.id ? 'on' : ''}" aria-pressed="${S.mode === m.id}">${m.t}</button>`).join('');
   document.body.classList.toggle('reg', S.mode === 'reg');
   if (S.mode === 'reg') { $('fil').innerHTML = regChips(); return; }
   $('fil').innerHTML = C.SIZES.map(z => `<button type="button" class="chip${S.size === z.id ? ' on' : ''}" data-sz="${z.id}" aria-pressed="${S.size === z.id}"${z.d ? ` title="${z.d}"` : ''}>${z.t}</button>`).join('')
@@ -594,7 +597,7 @@ function legend(){
   const fu = futLegend(lv);
   /* 미래가치 · 구 단계: 구 말풍선 색(파랑·회색·주황)의 뜻 — ⓘ 칩과 같은 내용을 기호 설명에도 */
   if (lv === 'sgg' && S.mode === 'fv') { el.innerHTML = `<div class="gu-lg"><span><i class="dot t5" aria-hidden="true"></i>파랑 상위권</span><span><i class="dot t3" aria-hidden="true"></i>회색 중위권</span><span><i class="dot t1" aria-hidden="true"></i>주황 하위권</span><span class="sm">같은 시·도 안에서 매긴 구별 미래가치 순위예요</span></div>` + fu; return legFold(); }
-  if (lv !== 'danji') { el.innerHTML = fu; return legFold(); }
+  if (lv !== 'danji' || !FV_ON) { el.innerHTML = fu; return legFold(); }   // 점수 공개 전에는 '배지 = 미래가치 점수' 설명 없음
   const scale = `<span class="scl">${S.mode === 'fv' ? '' : '배지 = '}미래가치 점수 낮음 <i class="t1"></i><i class="t2"></i><i class="t3"></i><i class="t4"></i><i class="t5"></i> 높음 ⓘ</span>`;
   el.innerHTML = `<button type="button" class="lgb" aria-expanded="${LEGOPEN}">${scale}</button>` + (LEGOPEN ? C.TONES.map(t => `<span><i class="${t[0]}"></i>${t[2]} · ${t[1]}</span>`).join('') + '<span class="sm">앞으로 2년, 같은 시·도 아파트와 비교한 점수(100점 만점)</span>' : '') + fu;
   el.querySelector('.lgb').onclick = () => { LEGOPEN = !LEGOPEN; legend(); render(); };
