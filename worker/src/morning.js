@@ -10,6 +10,8 @@
 const RAW = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/' + 'jangdaejang-calc' + '/main/' + ['assistant', 'owner-msg.json'].join('/');   // (사이트 링크 검사가 이 파일을 화면 링크로 오해하지 않게 나눠 씀)
 const SITE = 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/';
 const MID_RE = /^owner-(\d{8})-v\d{1,3}$/;
+const DAILY_RE = /^daily-(\d{8})-v\d{1,3}$/;
+const RAW_DAILY = RAW.replace(/owner-msg\.json$/, 'daily-msg.json');   // 모든 사용자 공용 원고(ChatGPT, engine #132 — 대표 12/18 13:02)
 const enc = new TextEncoder();
 
 /* ---------- 바이트·base64url ---------- */
@@ -104,7 +106,7 @@ export function ready(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN && e
 /** 이번 예약 실행에서 할 일: 'send'(08:00~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · '' */
 export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : ''; }
 
-export async function morning(env, now, deps) {
+async function ownerMorning(env, now, deps) {
   deps = deps || {};
   now = now || Date.now();
   if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
@@ -135,4 +137,52 @@ export async function morning(env, now, deps) {
   }
   const led = await call({ action: 'pushOmLedger', mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone }, 30000);
   return { act: 'send', n: tg.items.length, okN, gone: gone.length, recorded: !!(led && led.ok) };
+}
+
+/* ---------- 모든 사용자 공용 아침 원고(daily-msg.json — 대표 12/18 13:02) ----------
+   대표 원고 발송(위)은 그대로 두고, 같은 08:00 실행에서 대표가 아닌 기기(아침 켬·공개 키)에 공용 원고를 보내요.
+   오늘 공용 원고가 없거나 검사에 걸리면 아무것도 안 보냄(대체물 없음). */
+export async function checkDaily(dy, day) {
+  if (!dy || dy.day !== day) return 'date';
+  const m = DAILY_RE.exec(String(dy.id || '')); if (!m || m[1] !== day.replace(/-/g, '')) return 'id';
+  if (typeof dy.text !== 'string' || dy.text.length < 40) return 'text';
+  if (/대표님/.test(dy.text)) return 'owner_word';   // 공용 원고에 대표 호칭 금지
+  if (!/^[a-f0-9]{64}$/.test(String(dy.sha256 || ''))) return 'sha';
+  if (await sha256hexBytes(dy.text) !== dy.sha256) return 'sha_mismatch';
+  return '';
+}
+export function dailyPayloadOf(dy) {
+  const p = payloadOf({ id: dy.id, sha256: dy.sha256, date: dy.day, text: dy.text });
+  p.t = 'dy'; return p;
+}
+export async function dailyMorning(env, now, deps) {
+  const day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
+  let dy = deps.dy;
+  if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; } catch (e) { dy = null; } }
+  const bad = await checkDaily(dy, day);
+  if (bad) return { act: 'skip', why: 'msg_' + bad };
+  const tg = await call({ action: 'pushDailyTargets', mid: dy.id, msha: dy.sha256 });
+  if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
+  if (tg.sent) return { act: 'skip', why: 'already_sent' };
+  const items = (tg.items || []).slice(0, 200);
+  if (!items.length) return { act: 'skip', why: 'no_target', total: tg.total || 0, withKey: tg.withKey || 0 };
+  const text = JSON.stringify(dailyPayloadOf(dy)), gone = [];
+  let okN = 0;
+  for (let i = 0; i < items.length; i += 10) {
+    const rs = await Promise.all(items.slice(i, i + 10).map(t => (deps.sendOne || sendOne)(t, text, env, now).catch(() => ({ ok: false }))));
+    rs.forEach((r, j) => { if (r && r.ok) okN++; else if (r && r.gone) gone.push(items[i + j].id); });
+  }
+  const led = await call({ action: 'pushDailyLedger', mid: dy.id, msha: dy.sha256, day, n: items.length, okN, gone }, 30000);
+  return { act: 'send', n: items.length, okN, gone: gone.length, recorded: !!(led && led.ok), total: tg.total || 0, withKey: tg.withKey || 0 };
+}
+
+/** 08:00 실행: 대표 원고(예전과 똑같이) → 공용 원고. 시험에서 대표 원고만 넣으면(deps.om 만) 공용 원고는 건너뜀 */
+export async function morning(env, now, deps) {
+  deps = deps || {};
+  now = now || Date.now();
+  const r = await ownerMorning(env, now, deps);
+  if (!ready(env) || (deps.phase || phaseOf(now)) !== 'send') return r;
+  if (deps.om !== undefined && !('dy' in deps)) return r;
+  let dy; try { dy = await dailyMorning(env, now, deps); } catch (e) { dy = { act: 'skip', why: 'err' }; }
+  return Object.assign({}, r, { dy });
 }
