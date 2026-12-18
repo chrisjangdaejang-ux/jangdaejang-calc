@@ -8,7 +8,52 @@ import { makeEnv } from './gasenv.js';
 export const SYNC_PROPS = ['LLM_BUDGET_KRW', 'BETA_HARD_CAP_KRW', 'BETA_OPEN', 'AI_TEST_DAY_KRW', 'BETA_DEV_WARN', 'BETA_DAY_WARN_KRW', 'BETA_EXPECT_DAY_KRW', 'BETA_DEVICES_WARN', 'BETA_DEV_MAX', 'LLM_PUBLIC', 'LLM_PUB_DEV_DAY', 'LLM_PUB_DAY_N'];
 const AUTH_FRESH = 10 * 60e3, AUTH_MAX = 6 * 3600e3, NEG_TTL = 10 * 60e3;
 
+// #341 daily only. A separate named object per KST day, never the AI budget object.
+// The only durable per-device field is an opaque registration ID and outcome.
+async function dailyTxn(storage,b) {
+  return storage.transaction(async tx=>{
+    const meta=(await tx.get('daily-meta')) || {mid:b.mid,sha:b.sha,day:b.day,cursor:0,size:null};
+    if(meta.mid!==b.mid || meta.sha!==b.sha || meta.day!==b.day)throw Error('daily_conflict');
+    if(b.op==='resume')return {cursor:meta.cursor,size:meta.size};
+    if(b.op==='reset'){meta.cursor=0;meta.size=null;await tx.put('daily-meta',meta);return true}
+    const ids=b.ids;
+    if(!Array.isArray(ids)||ids.length>100||new Set(ids).size!==ids.length||!ids.every(k=>/^[a-f0-9]{32}$/.test(k)))throw Error('daily_ids');
+    const keys=ids.map(k=>'d:'+k), old=keys.length?await tx.get(keys):new Map(), save={},take=[];
+    if(b.op==='claim'){
+      if(b.cursor!==meta.cursor || (meta.size!=null && b.size!==meta.size))return null;
+      meta.size=b.size;
+      keys.forEach((k,i)=>{
+        const prev=old.get(k);
+        if(prev && !(prev.state==='retry' && prev.after<=b.now && prev.n<5))return;
+        save[k]={state:'sending',token:b.token,n:(prev?.n||0)+1};
+        take.push(ids[i]);
+      });
+    } else if(b.op==='settle'){
+      keys.forEach((k,i)=>{
+        const prev=old.get(k), state=b.states[i];
+        if(!prev||prev.state!=='sending'||prev.token!==b.token)throw Error('daily_claim');
+        save[k]={state:state==='retry'&&prev.n>=5?'exhausted':state,n:prev.n,after:b.now+60000*2**(prev.n-1)};
+      });
+      if(meta.cursor===b.cursor){meta.cursor=b.next??0;if(b.next==null)meta.size=null}
+    } else throw Error('daily_op');
+    save['daily-meta']=meta;
+    await tx.put(save);
+    return take;
+  });
+}
+
 export class Ledger extends DurableObject {
+  async dailyPage(b) {
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(b.day)||!this.ctx.id.equals(this.env.LEDGER.idFromName('daily-v2:'+b.day)))throw Error('daily_object');
+    if(b.day!==new Date(Date.now()+32400000).toISOString().slice(0,10))throw Error('expired_day');
+    if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+72*3600000);
+    return dailyTxn(this.ctx.storage,b);
+  }
+  async alarm() {
+    const meta=await this.ctx.storage.get('daily-meta');
+    if(meta && this.ctx.id.equals(this.env.LEDGER.idFromName('daily-v2:'+meta.day)))await this.ctx.storage.deleteAll();
+  }
+
   constructor(ctx, env) {
     super(ctx, env);
     this.env = env;
@@ -153,3 +198,4 @@ export class Ledger extends DurableObject {
       gas: u.gas || null, self: JSON.parse(A.P.getProperty('WK_SELF') || 'null'), days: (u.days || []).slice(-14), gasSyncAt: Number(A.P.getProperty('GAS_SYNC_AT') || 0), alerts: this.alerts.map(a => ({ at: a.at, sub: a.sub, body: a.body, phone: a.phone })) };
   }
 }
+
