@@ -144,10 +144,12 @@
     rows = rows.filter(r => key(r) > 0).sort((a, b) => metric === 'lo' ? key(a) - key(b) : key(b) - key(a));
     const near = o.pMin && o.pMax && kind !== 'land' && kind !== 'rent';   // 가격대가 양쪽 다 있으면 '비슷한 가격' — 가운데 값에 가까운 순
     if (near) { const mid = (o.pMin + o.pMax) / 2; rows.sort((a, b) => Math.abs(a.amt - mid) - Math.abs(b.amt - mid)); }
-    const pick = rows.slice(off, off + n);
+    const lowBuilding = kind === 'building' && metric === 'lo';
+    const selected = rows.slice(off, off + n);
+    const pick = lowBuilding ? selected.map(r => ({ ...r, ppy: 0 })) : selected;
     const place = (o.regionName || '') + (o.dong ? ' ' + o.dong : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
     const what = metric === 'lo' ? '낮은' : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '㎡당 가격 높은' : '거래가 높은';
-    const head = kind === 'land' ? `${place} 땅(${jimok}) ㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${place} ${K.t} ${what} 거래 ${pick.length}건`;
+    const head = lowBuilding ? `${place} 일반건축물 조회 표본 중 ${near ? '비슷한' : '낮은'} 신고액 ${pick.length}건` : kind === 'land' ? `${place} 땅(${jimok}) ㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${place} ${K.t} ${what} 거래 ${pick.length}건`;
     let lines, basis, asOf;
     if (kind === 'rent') {
       const h2 = `${place} 상권 ${metric === 'pp' ? '임대료 높은' : metric === 'lo' ? '공실률 낮은' : '임대수익률(소득수익률) 높은'} 곳 ${pick.length}곳`;
@@ -168,12 +170,13 @@
       basis = `지목 '${jimok}' 땅의 동별 ㎡당 거래가 분포예요(최근 36개월${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, 지분 거래 제외, 일반 거래 3건 이상인 동만). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요. 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
       asOf = D.to ? ymKo(D.to) : '';
     } else {
-      lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? `${r.g} ${r.d} ${r.n || r.j} — 전용 ${sq(r.a)}㎡ 약 ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymKo(r.dt)} 시세${r.by ? ` · ${r.by}년 준공` : ''}`
+      lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) + (lowBuilding ? ' — 토지 포함 여부와 소유권 이전 범위 미확인' : '') : kind === 'offi' ? `${r.g} ${r.d} ${r.n || r.j} — 전용 ${sq(r.a)}㎡ 약 ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymKo(r.dt)} 시세${r.by ? ` · ${r.by}년 준공` : ''}`
         : kind === 'villa' ? `${r.g} ${r.d} ${r.n || r.j} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
         : `${r.g} ${r.d}${r.j ? ' ' + r.j : ''} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
       /* 1년 최고가 거래(sum.hi1)는 최근 300건 밖일 수 있어 따로 밝힘(12/12 대표 7문 — '8월 14일 이후'라면서 7월 거래가 1위라 모순으로 채점) */
       const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' ? '과 1년 최고가 거래' : ''}로` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`;
       basis = `${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
+      if (lowBuilding) basis = '구별 최근 신고 최대 300건과 1년 최고가 자료에서 지분 표시 건을 제외했어요. 올해 전체 거래의 최저가나 토지와 건물을 통째로 산 가격으로 단정할 수 없어요. ' + K.src + (to ? ' · ' + ymKo(from) + '~' + ymKo(to) : '');
       asOf = to ? ymKo(to) : '';
     }
     return { kind, metric, head, lines, rows: pick, basis, asOf, total, src: K.src };
