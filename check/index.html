@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=5"></script>
+<script src="../assets/check-core.js?v=6"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -342,7 +342,16 @@ async function findApt(query, locationHint) {
 function findBld(doc, q) {
   const n = normN(q); if (!doc || !n) return [];
   const rows = S.t === 'offi' ? (doc.units || []) : (doc.b || []);
-  return rows.filter(u => normN(u.n).includes(n) || u.d === q.trim() || normN(u.d) === n).sort((a, b) => ((b.t || b.tr || []).length) - ((a.t || a.tr || []).length)).slice(0, 12);
+  const byTrades = (a, b) => ((b.t || b.tr || []).length) - ((a.t || a.tr || []).length);
+  const hit = rows.filter(u => normN(u.n).includes(n) || u.d === q.trim() || normN(u.d) === n);
+  if (hit.length) return hit.sort(byTrades).slice(0, 12);
+  /* 글에서 읽은 이름에 별명·지역 낱말이 섞이면('울산역 동문디이스트') 통째로는 못 찾아요 → 낱말마다 찾아 가장 많이 맞는 건물(화면 실사용 시험 12/18) */
+  const toks = q.trim().split(/\s+/).map(normN).filter(t => t.length >= 2);
+  if (toks.length < 2) return [];
+  const sc = u => toks.filter(t => normN(u.n).includes(t)).reduce((a, t) => a + t.length, 0);
+  const best = rows.map(u => [u, sc(u)]).filter(x => x[1] >= 3);
+  const top = Math.max(0, ...best.map(x => x[1]));
+  return best.filter(x => x[1] === top).map(x => x[0]).sort(byTrades).slice(0, 12);
 }
 const yrOf = u => S.t === 'offi' ? u.by : u.y;
 const bldName = u => { const n = String(u.n || '').replace(/\([\d\-]+\)$/, '').trim(); return n && !/^\(?[\d\-]+\)?$/.test(n) ? n : `${u.d} 이름 없는 ${S.t === 'offi' ? '오피스텔' : '빌라'}(${maskJ(u.j)})`; };
@@ -569,7 +578,9 @@ async function readText(text, auto) {
 }
 /* 글 속 '강남구' 같은 낱말 → 구 코드(이름이 같은 구가 여러 곳이면 시·도 낱말로 가리고, 그래도 여럿이면 고르지 않음) */
 function guessSgg(word, text) {
-  if (!S.ix || !word) return '';
+  if (!S.ix) return '';
+  /* 시·군·구가 하나뿐인 시·도('세종시 보람동' — 글에 구 낱말이 없음, 화면 실사용 시험 12/18) */
+  if (!word) { const one = S.ix.sido.filter(s => (text || '').includes(s.short) || (text || '').includes(s.name)).map(s => Object.keys(S.ix.sgg).filter(c => S.ix.sgg[c].sido === s.name)).filter(cs => cs.length === 1); return one.length === 1 ? one[0][0] : ''; }
   const cs = Object.keys(S.ix.sgg).filter(c => S.ix.sgg[c].name === word || S.ix.sgg[c].name.split(' ').pop() === word);
   if (cs.length === 1) return cs[0];
   const hit = cs.filter(c => { const s = S.ix.sido.find(x => x.name === S.ix.sgg[c].sido); return s && (text.includes(s.short) || text.includes(s.name)); });
