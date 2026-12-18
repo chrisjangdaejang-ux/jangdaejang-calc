@@ -88,13 +88,17 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           AI_TEST_TOKEN: ${{ secrets.AI_TEST_TOKEN }}
+          # 대표 12/18 11:37 '비서톡 사슬을 줄여라': 아침 비서톡을 이 서버가 08:00 에 원고를 알림에 실어 직접 보냄(worker/src/morning.js) — 기존 알림 열쇠·서버 토큰 그대로(새 비밀값 없음)
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: |
           set -o pipefail
           npx -y "$WRANGLER" deploy 2>&1 | tee /tmp/deploy.txt
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' /tmp/deploy.txt | head -1)
           [ -n "$URL" ] || { echo "::error::배포 주소를 찾지 못했어요(workers.dev 하위 주소가 아직 없을 수 있음 — 24-6 ③)"; exit 1; }
           # 비밀값(값은 파일로만 — 로그에 안 나옴). LEDGER_SALT 는 시험 토큰에서 만든 고정값(기기 번호 바꾸기용 — 배포마다 바뀌지 않게)
-          node -e 'const c=require("crypto");const t=String(process.env.AI_TEST_TOKEN||"").trim();require("fs").writeFileSync("/tmp/sec.json",JSON.stringify({OPENAI_API_KEY:String(process.env.OPENAI_API_KEY||"").trim(),AI_TEST_TOKEN:t,LEDGER_SALT:c.createHash("sha256").update("wk-salt|"+t).digest("hex").slice(0,32)}))'
+          node -e 'const c=require("crypto");const t=String(process.env.AI_TEST_TOKEN||"").trim();require("fs").writeFileSync("/tmp/sec.json",JSON.stringify({OPENAI_API_KEY:String(process.env.OPENAI_API_KEY||"").trim(),AI_TEST_TOKEN:t,LEDGER_SALT:c.createHash("sha256").update("wk-salt|"+t).digest("hex").slice(0,32),PUSH_TOKEN:String(process.env.PUSH_TOKEN||"").trim(),VAPID_PUBLIC_KEY:String(process.env.VAPID_PUBLIC_KEY||"").trim(),VAPID_PRIVATE_KEY:String(process.env.VAPID_PRIVATE_KEY||"").trim()}))'
           npx -y "$WRANGLER" secret bulk /tmp/sec.json > /dev/null; rm -f /tmp/sec.json
           ok=0
           for i in 1 2 3 4 5 6; do

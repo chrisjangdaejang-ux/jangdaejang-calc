@@ -35,11 +35,11 @@
 <script src="../assets/assistant-core.js?v=23"></script>
 <script src="../assets/asst-ctx.js?v=5"></script>
 <script src="../assets/amem.js?v=5"></script>
-<script src="../assets/auth.js?v=13"></script>
+<script src="../assets/auth.js?v=14"></script>
 <script src="../assets/acct-sync.js?v=4"></script>
 <script src="../assets/hist-sync.js?v=2"></script>
 <script src="../assets/acct-consent.js?v=2"></script>
-<script src="../assets/asst-push.js?v=3"></script>
+<script src="../assets/asst-push.js?v=4"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
 <script src="../assets/owner-msg.js?v=2"></script>
 <script src="../assets/asst-fb.js?v=1"></script>
@@ -2228,6 +2228,7 @@ html body.gchat-on .jtab{display:flex!important}
     setTimeout(function () { FB.flush(LSO, fbPost).then(function () { fbDecorate(); }); }, 4000);   // 지난번 쌓인 것(서버 v98 배포 전 전송 대기분)
   }
   try { PUSH.touch(); } catch (e) {}
+  try { if (PUSH.heal) PUSH.heal(); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
   try { ownerTestSync(); } catch (e) {}
   /* engine #234 대표 전용 시험 톡(대표 12/8 10:38 '처음 보낸다 생각하고 다시'): 서비스 워커가 시험 신호를 받았으면(kv/fresh = 오늘)
      오늘 대화(아침 묶음·오늘 질문·답)와 오늘 보낸 기록만 지우고 — 지우기 전 대화 전체를 이 기기 안에 1개 백업(jdj_asst_thread_bak) —

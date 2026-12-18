@@ -1,0 +1,138 @@
+/* 대표 아침 비서톡 08:00 발송 — Cloudflare 예약 실행(10분마다 도는 scheduled 안)에서 직접 보내요.
+   대표 12/18 11:37 '사슬이 너무 길다 — 알림이 매일 확실히 와야 사람들이 연다(뮤즈·피클처럼)'.
+   예전 길: GitHub 예약(자주 늦거나 빠짐) → 40분 검사 → 08:00 대기 → 서버 → 고정 기기 1대 → 내용 없는 깨우기 → 기기가 서버에 다시 묻기 → 원고 받기 → 해시 확인 → 표시.
+   새 길: ① main 의 내 비서 원고 파일 owner-msg.json(ChatGPT 원고, 글 검사는 여기서 다시) ② 08:00~08:59 사이 첫 예약 실행이 보냄
+          ③ 알림에 원고 제목·첫 줄·id·해시를 직접 실어(웹 푸시 암호화 aes128gcm + VAPID) — 기기가 서버에 다시 묻지 않음
+          ④ 대표 기기 전부(서버 pushOmTargets: 대표 카카오 운영자 계정으로 켠 기기 + 예전 고정 대표 번호) → 결과를 서버 발송 기록에(pushOmLedger)
+   07:00 점검: 대표 기기(공개 키 있는)가 0대면 그 자리에서 운영 메일(서버 pushTestNote → 보류 메일).
+   비밀값: VAPID_PUBLIC_KEY·VAPID_PRIVATE_KEY·PUSH_TOKEN(배포 워크플로가 넣음) — 하나라도 없으면 아무것도 하지 않음(예전 GitHub 길이 그대로 보냄). */
+
+const RAW = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/' + 'jangdaejang-calc' + '/main/' + ['assistant', 'owner-msg.json'].join('/');   // (사이트 링크 검사가 이 파일을 화면 링크로 오해하지 않게 나눠 씀)
+const SITE = 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/';
+const MID_RE = /^owner-(\d{8})-v\d{1,3}$/;
+const enc = new TextEncoder();
+
+/* ---------- 바이트·base64url ---------- */
+export function b64u(buf) {
+  const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function unb64u(s) {
+  s = String(s || '').replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  const bin = atob(s), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out;
+}
+const cat = (...a) => { const n = a.reduce((x, y) => x + y.length, 0), o = new Uint8Array(n); let i = 0; a.forEach(x => { o.set(x, i); i += x.length; }); return o; };
+const kstNow = now => new Date(now + 9 * 3600e3);
+export const kstDay = now => kstNow(now).toISOString().slice(0, 10);
+export const kstMin = now => { const k = kstNow(now); return k.getUTCHours() * 60 + k.getUTCMinutes(); };
+
+/* ---------- VAPID(RFC 8292) — ES256 서명 ---------- */
+async function vapidKey(pub, priv) {
+  const P = unb64u(pub);
+  if (P.length !== 65 || P[0] !== 4) throw Error('vapid_pub');
+  return crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: b64u(P.slice(1, 33)), y: b64u(P.slice(33, 65)), d: String(priv), ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+}
+export async function vapidAuth(endpoint, pub, priv, now, subject) {
+  const aud = new URL(endpoint).origin;
+  const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64u(enc.encode(JSON.stringify({ aud, exp: Math.floor(now / 1000) + 12 * 3600, sub: subject || SITE })));
+  const k = await vapidKey(pub, priv);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k, enc.encode(head + '.' + body));
+  return 'vapid t=' + head + '.' + body + '.' + b64u(sig) + ', k=' + pub;
+}
+
+/* ---------- 내용 암호화(RFC 8291 aes128gcm) ---------- */
+async function hkdf(salt, ikm, info, len) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, len * 8));
+}
+/** text(UTF-8) → 암호문 몸통. p256dh·auth = 기기 공개 키(base64url). 시험용으로 eph(임시 키 쌍)·salt 를 넘길 수 있어요 */
+export async function encryptPayload(text, p256dh, auth, eph, salt) {
+  const ua = unb64u(p256dh), au = unb64u(auth);
+  if (ua.length !== 65 || au.length < 16) throw Error('bad_keys');
+  const kp = eph || await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, kp.privateKey, 256));
+  const ikm = await hkdf(au, shared, cat(enc.encode('WebPush: info\0'), ua, asPub), 32);
+  const s = salt || crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(s, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(s, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, cat(enc.encode(text), new Uint8Array([2]))));
+  const rs = new Uint8Array([0, 0, 16, 0]);   // 기록 크기 4096
+  return cat(s, rs, new Uint8Array([asPub.length]), asPub, ct);
+}
+const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
+/** 한 기기에 보내기 → { ok, gone, code } (gone = 404·410 만료) */
+export async function sendOne(t, text, env, now, fetchF) {
+  if (!PUSH_HOSTS.test(String(t.e || ''))) return { ok: false, code: 'host' };
+  const body = await encryptPayload(text, t.p, t.a);
+  const auth = await vapidAuth(t.e, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, now);
+  const r = await (fetchF || fetch)(t.e, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '3600', Urgency: 'high', Topic: 'jdjom', Authorization: auth }, body, signal: AbortSignal.timeout(15000) });
+  return { ok: [200, 201, 202].includes(r.status), gone: r.status === 404 || r.status === 410, code: r.status };
+}
+
+/* ---------- 원고 검사(GitHub 관문과 같은 최소 조건 — 날짜·형식·해시) ---------- */
+export async function sha256hexBytes(s) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(s)))); return [...h].map(b => b.toString(16).padStart(2, '0')).join(''); }
+export async function checkMsg(om, day) {
+  if (!om || om.v !== '2' && om.v !== 2) return 'v';
+  if (om.send !== true) return 'send';
+  if (om.date !== day || om.from > day || om.to < day) return 'date';
+  const m = MID_RE.exec(String(om.id || '')); if (!m || m[1] !== day.replace(/-/g, '')) return 'id';
+  if (typeof om.text !== 'string' || om.text.length < 40) return 'text';
+  if (!/^[a-f0-9]{64}$/.test(String(om.sha256 || ''))) return 'sha';
+  if (await sha256hexBytes(om.text) !== om.sha256) return 'sha_mismatch';
+  return '';
+}
+/** 알림에 싣는 것: 제목(첫 줄)·두 번째 줄·id·해시·날짜 — 기기는 이것만으로 알림을 띄우고, 누르면 화면이 같은 원고(사이트 파일, 해시 확인)를 보여 줘요 */
+export function payloadOf(om) {
+  const ln = String(om.text || '').split('\n').map(x => x.replace(/\*\*/g, '').trim()).filter(Boolean);
+  const ti = (ln[0] || '집예보 비서').slice(0, 60), bd = ln.slice(1).find(x => x.length > 4) || '';
+  return { t: 'om', mid: String(om.id), msha: String(om.sha256), day: String(om.date), ti, bd: bd.slice(0, 160) };
+}
+
+/* ---------- 08:00 발송 · 07:00 점검 ---------- */
+async function gas(env, body, ms) {
+  try {
+    const r = await fetch(env.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ tok: env.PUSH_TOKEN }, body)), redirect: 'follow', signal: AbortSignal.timeout(ms || 20000) });
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
+export function ready(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY); }
+/** 이번 예약 실행에서 할 일: 'send'(08:00~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · '' */
+export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : ''; }
+
+export async function morning(env, now, deps) {
+  deps = deps || {};
+  now = now || Date.now();
+  if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
+  const ph = deps.phase || phaseOf(now), day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
+  if (!ph) return { act: 'skip', why: 'not_time' };
+  if (ph === 'check') {
+    const t = await call({ action: 'pushOmTargets' });
+    if (!t || !t.ok) return { act: 'check', why: 'server' };
+    if (!t.items.length) { await call({ action: 'pushTestNote', mid: 'device', reason: '07:00 점검: 원고를 실어 보낼 대표 기기 0대(대표 기기 ' + (t.own || 0) + '대 · 공개 키 없는 기기 ' + (t.noKey || 0) + '대) — 휴대폰 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기(대표 카카오 로그인 상태)' }); return { act: 'check', why: 'no_target', own: t.own || 0 }; }
+    return { act: 'check', why: 'ok', n: t.items.length };
+  }
+  /* 발송 */
+  let om = deps.om;
+  if (!om) { try { const r = await fetch(RAW + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); om = r.ok ? await r.json() : null; } catch (e) { om = null; } }
+  const bad = await checkMsg(om, day);
+  if (bad) return { act: 'skip', why: 'msg_' + bad };   // 원고가 없거나 오늘 것이 아니면 보내지 않음(대체물 없음 — 대표 12/14)
+  const st = await call({ action: 'pushTestStatus' });
+  if (!st || !st.ok || !Array.isArray(st.ledger)) return { act: 'skip', why: 'status' };
+  if (st.ledger.some(x => x && x.mid === om.id && x.msha === om.sha256 && (x.status === 'accepted' || x.status === 'claimed'))) return { act: 'skip', why: 'already_sent' };
+  if (Array.isArray(st.log) && st.log.some(e => e && e.mid === om.id && /^hold:/.test(String(e.result || '')) && !/automatic_requires|not_deployed|status_unverified/.test(String(e.result)))) return { act: 'skip', why: 'gate_hold' };   // GitHub 검사(owner-gate)가 이 원고를 보류했으면 보내지 않음
+  const tg = await call({ action: 'pushOmTargets' });
+  if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
+  const text = JSON.stringify(payloadOf(om)), gone = [];
+  let okN = 0;
+  for (const t of tg.items.slice(0, 10)) {
+    let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now); } catch (e) { r = { ok: false }; }
+    if (r.ok) okN++; else if (r.gone) gone.push(t.id);
+  }
+  const led = await call({ action: 'pushOmLedger', mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone }, 30000);
+  return { act: 'send', n: tg.items.length, okN, gone: gone.length, recorded: !!(led && led.ok) };
+}
