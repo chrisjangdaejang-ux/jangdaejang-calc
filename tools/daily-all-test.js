@@ -25,6 +25,10 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const pl = M.dailyPayloadOf(dy);
   check('① 알림 내용 t:dy · id·해시·날짜·제목·핵심 줄', pl.t === 'dy' && pl.mid === dy.id && pl.msha === dy.sha256 && pl.day === day && /^좋은 아침이에요/.test(pl.ti) && pl.bd === '서울 매매 3주 연속 하락, 전세는 상승', pl);
 
+  const nm = Object.assign({}, dy, { text: '{name}, ' + dy.text }); nm.sha256 = await M.sha256hexBytes(nm.text);
+  check('① 호칭 자리 {name} 은 알림 제목에서 지움(닉네임은 서버로 안 감)', (await M.checkDaily(nm, day)) === '' && /^좋은 아침이에요/.test(M.dailyPayloadOf(nm).ti) && !/\{name\}/.test(JSON.stringify(M.dailyPayloadOf(nm))));
+  { const H0 = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8'); check('① 화면: {name} → 닉네임님 / 없으면 지움', /function nameFill\(t\)/.test(H0) && /t: nameFill\(cfg\.text\)/.test(H0)); }
+
   /* ② 08:00 흐름 */
   const env = { GAS_URL: 'https://x', PUSH_TOKEN: 't', VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'q' };
   const om = { v: '2', id: 'owner-20261219-v1', date: day, from: day, to: day, send: true, text: '좋은 아침이에요, 대표님! 12월 19일 토요일입니다. 오늘 챙길 소식이에요.\n\n**서울 매매 3주 연속 하락**\n본문.' };
@@ -78,7 +82,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const e1 = ledP([], b, T0);
   check('③ 기록: 받은 기기 있으면 accepted', e1.entry && e1.entry.status === 'accepted' && e1.entry.okN === 2 && e1.entry.n === 3, e1);
   check('③ 기록: 같은 원고 두 번 안 감 · 날짜·모양 틀리면 거절 · 0대면 failed(다음 실행이 다시)', ledP([e1.entry], b, T0).err === 'message_already_sent' && ledP([], Object.assign({}, b, { day: '2026-12-20' }), T0).err === 'message_invalid' && ledP([], Object.assign({}, b, { mid: 'owner-20261219-v1' }), T0).err === 'message_invalid' && ledP([], Object.assign({}, b, { okN: 0 }), T0).entry.status === 'failed');
-  check('③ 서버 판 v170 · 두 요청 모두 PUSH_TOKEN 인증 · 따로 보관(PUSH_DAILY_LEDGER) · 대표 줄은 안 지움', /const SERVER_VERSION = 'v170';/.test(gs) && /pushDailyTargets'\) return pushTok\(b\) \?/.test(gs) && /pushDailyLedger'\) return pushTok\(b\) \?/.test(gs) && /PUSH_ACTIONS = \{ pushDailyTargets: 1, pushDailyLedger: 1,/.test(gs) && /setProperty\('PUSH_DAILY_LEDGER'/.test(gs) && /Number\(rows\[i\]\[8\]\) !== 1 && gone\.indexOf/.test(gs));
+  check('③ 서버 판 v170 · 두 요청 모두 PUSH_TOKEN 인증 · 따로 보관(PUSH_DAILY_LEDGER) · 대표 줄은 안 지움', /const SERVER_VERSION = 'v17[01]';/.test(gs) && /pushDailyTargets'\) return pushTok\(b\) \?/.test(gs) && /pushDailyLedger'\) return pushTok\(b\) \?/.test(gs) && /PUSH_ACTIONS = \{ pushDailyTargets: 1, pushDailyLedger: 1,/.test(gs) && /setProperty\('PUSH_DAILY_LEDGER'/.test(gs) && /Number\(rows\[i\]\[8\]\) !== 1 && gone\.indexOf/.test(gs));
 
   /* ④ 서비스 워커 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -96,11 +100,11 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const html = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
   const da = fs.readFileSync(path.join(ROOT, 'assistant', 'daily-msg.json'), 'utf8');
   check('⑤ 공용 원고 자리 파일은 비어 있음(오늘 날짜가 아니라 보이지도 가지도 않음)', JSON.parse(da).day === '' && JSON.parse(da).text === '');
-  const fn = html.slice(html.indexOf('function dyApply'), html.indexOf('function omApply'));
+  const fn = html.slice(html.indexOf('function nameFill'), html.indexOf('function omApply'));
   check('⑤ 화면: 오늘·daily id·해시 맞을 때만 · 대표 원고가 오늘 있으면 안 보임 · 고를 질문 3개까지', /cfg\.day !== TODAY/.test(fn) && /h !== cfg\.sha256/.test(fn) && /\^om:owner-/.test(fn) && /slice\(0, 3\)/.test(fn) && /om: 1, dy: 1/.test(fn) && /dyApply\(r\[8\], r\[9\]\)/.test(html));
   const log = []; let pushed = null;
   const ctx = { CHAT: { log: () => log, push: a => { pushed = a; log.push(...a); }, repaint: () => {} }, TODAY: day, OMX: { split: () => ({ today: log }) }, dk: t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10), T: () => {} };
-  const dyA = new Function('CHAT', 'TODAY', 'OMX', 'dk', 'T', fn + '\nreturn dyApply;')(ctx.CHAT, ctx.TODAY, ctx.OMX, ctx.dk, ctx.T);
+  const dyA = new Function('CHAT', 'TODAY', 'OMX', 'dk', 'T', 'st', fn + '\nreturn dyApply;')(ctx.CHAT, ctx.TODAY, ctx.OMX, ctx.dk, ctx.T, { get: () => '' });
   check('⑤ 해시 다르면 안 보임', dyA(dy, 'x'.repeat(64)) === false && !pushed);
   check('⑤ 맞으면 한 번 보이고 두 번째는 안 겹침', dyA(dy, dy.sha256) === true && pushed && pushed[0].id === 'dy:' + dy.id && pushed[0].choices.length === 1 && dyA(dy, dy.sha256) === false && log.length === 1);
   log.length = 0; log.push({ who: 'bot', om: 1, id: 'om:owner-20261219-v1', at: T0 });

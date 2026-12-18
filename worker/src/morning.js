@@ -152,7 +152,7 @@ export async function checkDaily(dy, day) {
   return '';
 }
 export function dailyPayloadOf(dy) {
-  const p = payloadOf({ id: dy.id, sha256: dy.sha256, date: dy.day, text: dy.text });
+  const p = payloadOf({ id: dy.id, sha256: dy.sha256, date: dy.day, text: String(dy.text).replace(/\{name\}(,\s*|\s+)?/g, '') });   // 호칭 자리 {name} 은 알림에서 지움(닉네임은 기기 안에만)
   p.t = 'dy'; return p;
 }
 export async function dailyMorning(env, now, deps) {

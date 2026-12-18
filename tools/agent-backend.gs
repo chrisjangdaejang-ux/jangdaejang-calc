@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v171 변경 요약 한 줄(대표 12/18 14:41 '지인들에게 사용해 보라고'): 지인 베타 링크(betaLink)를 대표 카카오 운영자 계정 세션(s)으로도 받기 — 시험 코드 없이 내 비서 ⚙ 알림 설정 [지인 초대 링크 복사], 링크 읽기만(지인 베타 켜기/끄기는 그대로 시험 코드 화면). 비용 변화 없음. 되돌리기: v170.
  * v170 변경 요약 한 줄(대표 12/18 13:02 '아침 원고는 모든 사용자에 맞게'): 공용 아침 원고(daily-msg.json) 발송 대상 pushDailyTargets(대표가 아닌 아침 켬·공개 키 기기, 최대 200 — 등록 기기 수 전체·키 있음·대표도 함께) · 발송 기록 pushDailyLedger(스크립트 속성 PUSH_DAILY_LEDGER, 같은 원고 두 번 안 감, 만료 기기 줄 정리 — 대표 줄 제외), 둘 다 PUSH_TOKEN 인증. 대표 원고 길은 그대로. 비용 변화 없음. 되돌리기: v169.
  * v169 변경 요약 한 줄(대표 12/18 11:37 '비서톡 사슬을 줄여라 — 알림이 매일 확실히 와야 연다'): 알림 신청 줄에 기기 공개 키(키)·대표 표시(대표) 칸 추가 — 미리 보기 기기가 대표 카카오 운영자 계정(BRIEF_ADMIN_IDS)으로 로그인한 채 알림을 켜면 그 줄만 대표=1(기기 번호 자동 재지정이 아니라 카카오 본인 확인 — ChatGPT 보안 검토 v168 과 같은 기준).
  *   새 요청(PUSH_TOKEN 인증): pushOmTargets(대표=1 이고 공개 키 있는 줄 + 예전 고정 대표 번호 줄) · pushOmLedger(Cloudflare 가 08:00 에 원고를 알림에 직접 실어 보낸 결과를 발송 기록에 남기고, 만료 줄 지우고, 0대 성공이면 운영 메일).
@@ -15382,7 +15383,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v170';
+const SERVER_VERSION = 'v171';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -15519,12 +15520,28 @@ function betaJoin(b) {
 /** 대표 기기(시험 코드): 지인 베타 링크 보기 · 새로 만들기(renew — 옛 링크 끊김) · 켜기/끄기(open 1|0) */
 function betaLinkGet(b) {
   const A = llmProps(), cd = String(b.code || '').trim();
+  if (!cd && b.s) return betaLinkOps(b, A);   // v171 대표 카카오 운영자 세션(시험 코드 없이) — 링크 읽기만
   if (A.code.length < 6 || !safeEq(cd, A.code)) return llmFail('code');
   return withLock(() => {
     if (b.renew === 1 || !A.btok) A.P.setProperty('BETA_LINK_TOKEN', betaNewTok());
     if (b.open === 1) A.P.setProperty('BETA_OPEN', '1'); else if (b.open === 0) A.P.setProperty('BETA_OPEN', '0');
     const t = String(A.P.getProperty('BETA_LINK_TOKEN') || ''), u = llmUse(A.P);
     return { ok: true, open: A.P.getProperty('BETA_OPEN') === '1', url: WEB_ROOT + 'assistant/?beta=' + t, stat: betaStat(llmProps(), u) };
+  });
+}
+/** v171 지인 초대 링크(대표 카카오 운영자 계정 세션만): 토큰이 없으면 만들어 저장, BETA_OPEN 은 바꾸지 않음(켜기는 대표 승인 사항) */
+function betaLinkOpsPlan(isOps, tok, open) {
+  if (!isOps) return { err: 'ops' };
+  return { make: String(tok || '').length < 16, open: open === '1' };
+}
+function betaLinkOps(b, A) {
+  let ops = false;
+  try { const u = sessionUser(b.s); ops = !!bIsAdmin(u.k); } catch (e) { ops = false; }
+  const p = betaLinkOpsPlan(ops, A.btok, A.P.getProperty('BETA_OPEN'));
+  if (p.err) return llmFail('ops');
+  return withLock(() => {
+    if (String(A.P.getProperty('BETA_LINK_TOKEN') || '').length < 16) A.P.setProperty('BETA_LINK_TOKEN', betaNewTok());
+    return { ok: true, open: A.P.getProperty('BETA_OPEN') === '1', url: WEB_ROOT + 'assistant/?beta=' + String(A.P.getProperty('BETA_LINK_TOKEN') || '') };
   });
 }
 function betaNewTok() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 22); }

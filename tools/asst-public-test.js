@@ -47,7 +47,7 @@ const ids = (sc.sc || sc).map(x => x.id);
 check('③ 시작 단추 고민 이름이 길잡이에 있음', ['buy_when', 'deposit_safe', 'acq_tax'].every(i => ids.indexOf(i) >= 0));
 
 /* ④ */
-check('④ PUSH_OK = preview() || PUSH_OPEN', /var PUSH_OK = preview\(\) \|\| CFG\.PUSH_OPEN === true;/.test(page));
+check('④ PUSH_OK = preview() || 지인 베타 링크 기기 || PUSH_OPEN (12/18 — 일반 방문자는 그대로 꺼짐)', /var PUSH_OK = preview\(\) \|\| !!betaTok\(\) \|\| CFG\.PUSH_OPEN === true;/.test(page));
 check('④ 맞춤 소식 켜기: 일반 방문자는 알림 허용 창 없이 기기 안만', /if \(!PUSH_OK\) \{ \$\('memMsg'\)\.textContent = '맞춤 소식을 켰어요\. 새 소식은 이 대화창에 먼저 쌓아 둘게요\. 휴대폰 알림은 준비 중이에요\.'/.test(page));
 check('④ 알림 켜기 단추 준비 중·누를 수 없음, 시험 알림 숨김', /\$\('pushOn'\)\.disabled = !PUSH_OK; \$\('pushOn'\)\.textContent = PUSH_OK \? '휴대폰 알림 켜기' : '휴대폰 알림 켜기 · 준비 중';/.test(page) && /\$\('pushTest'\)\.hidden = !PUSH_OK;/.test(page)
   && /\$\('pushOn'\)\.addEventListener\('click', function \(\) \{ if \(!PUSH_OK\) return;/.test(page) && /\$\('pushTest'\)\.addEventListener\('click', function \(\) \{\n    if \(!PUSH_OK\) return;/.test(page));
