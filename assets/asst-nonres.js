@@ -30,11 +30,44 @@
   const num = v => Math.round(+v || 0).toLocaleString('ko-KR');
   const sq = v => (+v > 0 ? (Math.round(+v * 10) / 10).toLocaleString('ko-KR') : '');
 
+  /** 공개 자료의 가린 지번('6**')을 화면 굵은 글씨 표시(**)와 헷갈리지 않는 전각 별표로('6＊＊') — 대표 12/18 21:57 '6\\*\\*'로 깨져 보임 */
+  const mj = j => String(j || '').replace(/\*/g, '＊');
+  /** ㎡당 값(만 원) — 종류마다 비교 면적: 건물·단독 대지, 상가·공장 건물(전용), 빌라·오피스텔은 이미 계산된 3.3㎡당 */
+  function ppmOf(r, kind) {
+    if (kind === 'villa' || kind === 'offi') return r.ppy > 0 ? r.ppy / PY : 0;
+    const a = kind === 'building' || kind === 'house' ? (r.la > 0 ? r.la : r.ba) : r.ba;
+    return a > 0 && r.amt > 0 ? r.amt / a : 0;
+  }
+  const medOf = a => { const v = a.slice().sort((x, y) => x - y), m = v.length >> 1; return v.length ? (v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) : 0; };
+  /** 같은 구·같은 용도(없으면 같은 구, 그래도 적으면 전체) ㎡당 가운데 값보다 10배 넘게 싸거나 비싼 거래는 순위에서 뺌.
+      대표 12/18 21:57: '서울 건물 제일 싼 거래'로 성수동1가 대지 618㎡ 1,000만 원(같은 날 같은 가린 지번 255억 거래와 함께 신고 — 일괄 거래 일부·입력 오류로 보임)이 1위로 나옴.
+      면적이 없는 줄은 금액이 같은 무리 가운데 금액의 5% 아래일 때만 뺌. → { keep, out } */
+  function dropOdd(rows, kind) {
+    const grp = {}, gu = {}, all = [], amts = {};
+    rows.forEach(r => { const v = ppmOf(r, kind); r._p = v; const k = r.g + '|' + (r.use || r.t || ''); if (v > 0) { (grp[k] = grp[k] || []).push(v); (gu[r.g] = gu[r.g] || []).push(v); all.push(v); } (amts[k] = amts[k] || []).push(r.amt); });
+    const mAll = all.length >= 5 ? medOf(all) : 0, M = {}, MA = {};
+    const ref = r => { const k = r.g + '|' + (r.use || r.t || ''); if (!(k in M)) M[k] = (grp[k] || []).length >= 5 ? medOf(grp[k]) : (gu[r.g] || []).length >= 5 ? medOf(gu[r.g]) : mAll; return M[k]; };
+    const refA = r => { const k = r.g + '|' + (r.use || r.t || ''); if (!(k in MA)) MA[k] = (amts[k] || []).length >= 5 ? medOf(amts[k]) : 0; return MA[k]; };
+    const keep = [], out = [];
+    rows.forEach(r => {
+      let odd = false;
+      if (r._p > 0) { const m = ref(r); odd = m > 0 && (r._p < m * 0.1 || r._p > m * 10); }
+      else { const m = refA(r); odd = m > 0 && r.amt < m * 0.05; }
+      (odd ? out : keep).push(r);
+    });
+    return { keep, out };
+  }
   /** 상업업무용·공장 거래 줄 → 행 (지분 거래는 일부 지분 값이라 빼고, 해제 거래는 엔진이 이미 뺌) */
+  /** '일반 건물'로 신고됐지만 대지가 33㎡(10평) 미만인 줄 — 건물 한 동이 아니라 집합건물 한 칸(구분상가)으로 보임.
+      대표 12/18 22:01: '그다음으로 싼 건물' → 중구 충무로4가 대지 10.3㎡·건물 136.6㎡ 2,000만 원 — '구분상가 같은데? 건물이 아니고?' */
+  const unitLike = t => (+t[6] > 0 && +t[6] < 33) || (!(+t[6] > 0) && +t[5] > 0 && +t[5] < 33);   // 대지 10평(33㎡) 미만 — 시장·상가 안 한 칸(대지 5.8㎡·건물 9.3㎡ 같은 줄)이지 건물 한 동이 아님
   function commRows(doc, kind, gname, from) {
-    const tr = kind === 'factory' ? [].concat(((doc.ind || {}).tr || {}).g || [], ((doc.ind || {}).tr || {}).c || []) : ((doc.tr || {})[kind === 'building' ? 'g' : 'c'] || []);
+    const T = doc.tr || {};
+    const tr = kind === 'factory' ? [].concat(((doc.ind || {}).tr || {}).g || [], ((doc.ind || {}).tr || {}).c || [])
+      : kind === 'building' ? (T.g || []).filter(t => !unitLike(t))            // 건물: 한 동을 통째로 산 거래만
+      : (T.c || []).concat((T.g || []).filter(unitLike));                       // 상가·사무실: 집합 한 칸 + 한 칸으로 보이는 '일반' 신고
     const hi1 = kind === 'factory' ? null : ((doc.sum || {})[kind === 'building' ? 'g' : 'c'] || {}).hi1;
-    const all = tr.slice(); if (Array.isArray(hi1) && !all.some(t => t[0] === hi1[0] && t[2] === hi1[2] && t[8] === hi1[8])) all.push(hi1);
+    const all = tr.slice(); if (Array.isArray(hi1) && !(kind === 'building' && unitLike(hi1)) && !all.some(t => t[0] === hi1[0] && t[2] === hi1[2] && t[8] === hi1[8])) all.push(hi1);
     let oldest = '';
     tr.forEach(t => { const d = String(t[0]); if (!oldest || d < oldest) oldest = d; });
     const rows = [], seen = new Set();
@@ -52,7 +85,7 @@
     return { rows, oldest, n: tr.length };
   }
   function commLine(r, kind) {
-    const where = `${r.g} ${r.d}${r.j && r.j !== '*' ? ' ' + r.j : ''}`.trim();
+    const where = `${r.g} ${r.d}${r.j && r.j !== '*' ? ' ' + mj(r.j) : ''}`.trim();
     const sz = kind === 'building' ? [r.la ? `대지 ${sq(r.la)}㎡` : '', r.ba ? `건물 ${sq(r.ba)}㎡` : '', r.tot ? `연면적 ${num(r.tot)}㎡(건축물대장 추정)` : ''] : [r.ba ? `${kind === 'factory' ? '건물' : '전용'} ${sq(r.ba)}㎡` : '', r.fl != null && r.fl !== '' ? `${r.fl}층` : ''];
     if (r.multi > 1 && kind !== 'building') sz.push(`같은 날 ${r.multi}개 호실 일괄 거래(금액은 신고된 그대로)`);
     return [where, [r.use, r.lu].filter(Boolean).join(' · '), sz.filter(Boolean).join(' · '), won(r.amt) + (r.ppy ? ` (${KINDS[kind].unit} ${won(r.ppy)})` : ''), `${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}${r.direct ? ' · 직거래' : ''}`].filter(Boolean).join(' — ');
@@ -136,6 +169,8 @@
       rows = rows.concat(R.rows);
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
     });
+    let odd = [];
+    if (kind !== 'land' && kind !== 'rent' && kind !== 'jeonse') { const D2 = dropOdd(rows, kind); rows = D2.keep; odd = D2.out; }
     if (o.pMin || o.pMax) rows = rows.filter(r => kind === 'land' || ((!o.pMin || r.amt >= o.pMin) && (!o.pMax || r.amt <= o.pMax)));   // 비슷한 가격대(만 원) — '주변에 비슷한 가격의 다른 부동산'
     if (kind === 'rent') { const seen = new Set(); rows = rows.filter(r => { const k = r.d + '|' + r.t; if (seen.has(k)) return false; seen.add(k); return true; }); }   // 같은 상권이 여러 구 파일에 실림
     if (o.dong) { const dn = String(o.dong).replace(/\s/g, '').replace(/동$/, ''); rows = rows.filter(r => kind === 'rent' ? String(r.d || '').replace(/\s/g, '').indexOf(dn) >= 0 : String(r.d || '').replace(/\s/g, '').indexOf(dn) === 0); }
@@ -168,15 +203,16 @@
       basis = `지목 '${jimok}' 땅의 동별 ㎡당 거래가 분포예요(최근 36개월${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, 지분 거래 제외, 일반 거래 3건 이상인 동만). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요. 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
       asOf = D.to ? ymKo(D.to) : '';
     } else {
-      lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? `${r.g} ${r.d} ${r.n || r.j} — 전용 ${sq(r.a)}㎡ 약 ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymKo(r.dt)} 시세${r.by ? ` · ${r.by}년 준공` : ''}`
-        : kind === 'villa' ? `${r.g} ${r.d} ${r.n || r.j} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
-        : `${r.g} ${r.d}${r.j ? ' ' + r.j : ''} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
+      lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? `${r.g} ${r.d} ${r.n || mj(r.j)} — 전용 ${sq(r.a)}㎡ 약 ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymKo(r.dt)} 시세${r.by ? ` · ${r.by}년 준공` : ''}`
+        : kind === 'villa' ? `${r.g} ${r.d} ${r.n || mj(r.j)} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
+        : `${r.g} ${r.d}${r.j ? ' ' + mj(r.j) : ''} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
       /* 1년 최고가 거래(sum.hi1)는 최근 300건 밖일 수 있어 따로 밝힘(12/12 대표 7문 — '8월 14일 이후'라면서 7월 거래가 1위라 모순으로 채점) */
       const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' ? '과 1년 최고가 거래' : ''}로` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`;
-      basis = `${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
+      basis = `${kind === 'building' ? '건물 한 동을 통째로 산 거래만 봤어요(구분상가·사무실 한 칸 거래는 뺐어요). ' : kind === 'shop' ? '상가·사무실 한 칸(구분 호실) 거래만 봤어요. ' : ''}${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
       asOf = to ? ymKo(to) : '';
     }
-    return { kind, metric, head, lines, rows: pick, basis, asOf, total, src: K.src };
+    if (odd.length) basis += ` 같은 구·같은 용도의 ㎡당 가운데 값보다 10배 넘게 싸거나 비싸게 신고된 ${odd.length}건은 일괄 거래의 일부·지분·특수 관계 거래·입력 오류일 수 있어 일반 거래로 보기 어려워 순위에서 뺐어요.`;
+    return { kind, metric, head, lines, rows: pick, basis, asOf, total, src: K.src, odd: odd.length };
   }
   /** 질문 낱말 → 종류(없으면 '') — 시험·화면 안내용 */
   function kindOf(t) {
@@ -191,7 +227,7 @@
     if (/건물|빌딩|꼬마|상업용|통건물/.test(t)) return 'building';
     return '';
   }
-  const API = { KINDS, rank, kindOf, won };
+  const API = { KINDS, rank, kindOf, won, dropOdd, mj, unitLike };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_NONRES = API;
 })(typeof window !== 'undefined' ? window : globalThis);
