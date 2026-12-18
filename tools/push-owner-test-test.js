@@ -27,7 +27,8 @@ assert.equal(f(req,cfg,[[rows[0][0],'https://example.com/x',1]]).err,'invalid_de
   assert.equal(f(req,cfg,[[nr[0],nr[1],1,'','2026-12-06']],acc).err,'device_not_unique_or_inactive');   // 마지막 성공 전에 만든 줄
   assert.equal(f(req,cfg,[[nr[0],nr[1],1,'','']],acc).err,'device_not_unique_or_inactive');            // 만든날 없음
   assert.equal(f(req,cfg,[[nr[0],nr[1],0,'','2026-12-08']],acc).err,'device_not_unique_or_inactive');   // 아침 알림 꺼짐
-  assert.equal(f().rebind,undefined); }
+  assert.equal(f().rebind,undefined);
+  const dg=f(req,cfg,[nr,['k'+id,'https://fcm.googleapis.com/old',0,'','2026-12-01']],acc).d; assert.deepEqual([dg.own,dg.ownOn,dg.act,dg.made.join(),dg.last],[1,0,1,'2026-12-08','2026-12-07']); assert.ok(!/fcm|k[a-f0-9]{32}/.test(JSON.stringify(dg))); }
 assert.equal(f({...req,at:now-301000}).err,'invalid_request');
 assert.equal(f({...req,sha:'main'}).err,'invalid_request');
 assert.equal(f(req,cfg,rows,null).err,'ledger_invalid');
