@@ -72,7 +72,7 @@ const fx = async u => /kcost\/s11\.json/.test(u) ? KF : /life\/s11\.json/.test(u
   const a6 = await A.answer('공매 물건 있어요?', E);
   check('공매 지역 없으면 되묻기(이유 줄)', a6.ask && a6.ask.key === 'region' && /여쭤보는 이유/.test(a6.ask.why));
   const a7 = await A.answer('송파구 경매 물건 있어요?', E);
-  check('경매를 물으면 공매로 답하고 법원 경매 안내', /법원 경매/.test(a7.say) && a7.links.some(l => /courtauction/.test(l.href)));
+  check('경매는 법원 경매만 안내하고 공매 공고와 구분', /법원 경매/.test(a7.card.head) && !/공매|온비드/.test(JSON.stringify(a7)) && a7.links.some(l => /courtauction/.test(l.href)));
   check('되물은 뒤 합치기', A.follow('관리비 얼마 나와요?', '헬리오시티') === '헬리오시티 관리비 얼마 나와요?');
 
   /* ④ 화면 연결 */
@@ -80,9 +80,9 @@ const fx = async u => /kcost\/s11\.json/.test(u) ? KF : /life\/s11\.json/.test(u
   check('지도 카드: 관리비 줄(자료 있을 때만)', /id="kcrV"/.test(map) && /JDJ_KCOST\.line\(o, b\.area\)/.test(map));
   check('지도 지역 분석: 공매 물건 카드', /id="rpOnbid"/.test(map) && /JDJ_ONBID\.card\(cur\.code/.test(map));
   check('내 집 시세: 관리비 칸', /id="kcSec"/.test(mine) && /fillKc\(d, u\[4\]\)/.test(mine));
-  check('길잡이·내 비서: 관리비·대형마트·공매 경로', /JDJ_ALIFE\.answer\(lfQ/.test(gd) && /asst-life\.js\?v=6/.test(gd));
+  check('길잡이·내 비서: 관리비·대형마트·공매 경로', /JDJ_ALIFE\.answer\(lfQ/.test(gd) && /asst-life\.js\?v=7/.test(gd));
   const v = s => (new RegExp(s.replace(/[.?]/g, '\\$&') + '(\\d+)').exec(sw) || [])[1];
-  check('서비스 워커: 새 파일 판 번호', v('./assets/kcost-view.js?v=') === '1' && v('./assets/onbid-view.js?v=') === '1' && v('./assets/asst-life.js?v=') === '6' && v('./assets/life-view.js?v=') === '5', [v('./assets/kcost-view.js?v='), v('./assets/life-view.js?v=')]);
+  check('서비스 워커: 새 파일 판 번호', v('./assets/kcost-view.js?v=') === '1' && v('./assets/onbid-view.js?v=') === '1' && v('./assets/asst-life.js?v=') === '7' && v('./assets/life-view.js?v=') === '5', [v('./assets/kcost-view.js?v='), v('./assets/life-view.js?v=')]);
   console.log(`${pass} 통과, ${fail} 실패`);
   process.exit(fail ? 1 : 0);
 })();
