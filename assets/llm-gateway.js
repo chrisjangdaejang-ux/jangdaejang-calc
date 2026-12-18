@@ -287,6 +287,76 @@
   /* ---------- 창구 ---------- */
   /** cfg: { on, provider('mock'|'a'|'b'), key, approved, limits, spent(기기 오늘 쓴 비용 — 부르는 쪽이 보관) }
       plan(req) → Promise<{ ok:true, plan, provider, tin, tout, won, sent(보낸 글) } | { ok:false, why:'off'|'nokey'|'limit'|'day'|'fail'|'timeout'|'bad' }> */
+  // 앞 대화는 사용자 발화만 사용. 가격을 말한 뒤 예산을 추가해도 과세 대상 가격은 바꾸지 않는다.
+  function amountContext(req) {
+    const core = GC();
+    if (!core || !core.moneys || !core.won || !req) return null;
+    const messages = (req.turns || []).filter(x => x && x.r === 'u').slice(-6).map(x => x.t).concat(req.text);
+    let price, budget, presale, deposit, last = '', lease = false, pay = false;
+    for (const raw of messages) {
+      const t = String(raw || '').trim();
+      if (/새 질문|다른 질문|처음부터|조건 초기화|다른 물건|다른 단지|다른 매물/.test(t)) {
+        price = budget = presale = deposit = undefined; lease = pay = false;
+      }
+      if (/월세|반전세/.test(t)) { lease = false; deposit = undefined; }
+      else if (/전세(?!대출|자금대출)/.test(t)) lease = true;
+      if (/매매가|매입가|분양가|매매로/.test(t)) { lease = false; deposit = undefined; }
+      if (/매매가|매입가|분양가/.test(t) && /아니|말고|취소/.test(t)) { price = presale = budget = undefined; pay = false; }
+      if (presale && /계약금|중도금|중도그|잔금/.test(t)) pay = true;
+      let ms = core.moneys(t);
+      // '전세 ... 칠천 생각해요'처럼 금액 단서가 멀리 있는 경우. 단위 없는 숫자는 추측하지 않는다.
+      const end = lease && !ms.length && t.match(/(?:^|\s)([일이삼사오육칠팔구]천)(?:만\s*원?)?\s*생각/);
+      if (end) ms = core.moneys(end[1]);
+
+      if (ms.length === 1 && Number.isSafeInteger(ms[0].v) && ms[0].v > 0) {
+        const v = ms[0].v;
+        if (/(?:예산|가용자금|보유현금|내 돈)(?:이|은|는|을|으로|:)?\s*$/.test(t.slice(0, ms[0].i)) && !/매매가|매입가|분양가/.test(t)) {
+          budget = v;
+        } else if (!/대출|예산|옵션|아니|말고/.test(t) && /분양가|분양\s*[0-9일이삼사오육칠팔구]|(금액|가격)은/.test(t) && !/분양권/.test(t) &&
+                   (/분양/.test(t) || (presale && pay && !/계약금|중도금|대출|잔금/.test(t)))) {
+          presale = v; price = budget = undefined; lease = false;
+        } else if (/매매가|매입가|짜리.*(매매|매입|분양권)/.test(t) && !/예산|보증금|전세|대출/.test(t)) {
+          price = v; budget = presale = undefined; pay = lease = false;
+        } else if (lease && (/전세|보증금/.test(t) || end) && !/대출액|전세대출|월세/.test(t)) {
+          deposit = v; price = presale = budget = undefined; pay = false;
+        }
+      } else if (ms.length > 1) {
+        price = presale = budget = deposit = undefined; pay = false;
+      }
+      last = t;
+    }
+    const fmt = v => core.won(v);
+    if (price && budget && price !== budget && (/예산|가용자금|보유현금|내 돈|취득세|보유세|주택|세금/.test(last))) {
+      const gap = price - budget;
+      const fact = '앞서 말씀하신 매매가 ' + fmt(price) + '과 예산 ' + fmt(budget) + '은 별개예요. ' +
+        (gap > 0 ? '예산이 총매입 한도라면 매매가만으로도 ' + fmt(gap) + '이 부족해요. ' : '') +
+        '이 예산은 보유 현금인가요, 대출까지 포함한 총액인가요?';
+      return {fact,price,budget};
+    }
+    if (presale && pay && /계약금|중도금|중도그|잔금|금액은|가격은/.test(last) && !/대출|이자|세금|연체|%|자납/.test(last)) {
+      return {presale, fact:'분양가 ' + fmt(presale) + '. 납부 비율만으로 답하지 말고 공고의 일정을 우선하고 확인되지 않으면 가정과 실제 납부액을 구분.'};
+    }
+    if (lease && deposit && /전망|내년|보험|보증|비교/.test(last)) {
+      return {fact:'전세 검토 금액 ' + fmt(deposit) + '. 지역 자료가 부족하면 상승·하락을 단정하지 말고 이 금액 기준 비교 순서와 조건별 판단을 제시.' +
+        (messages.some(x=>/보험|보증가입/.test(x)) ? ' 보증 가입은 금액 요건과 선순위 권리·다른 세입자의 보증금 등 개별 심사 요건 구분.' : '')};
+    }
+    return null;
+  }
+
+  function installmentExample(price, results) {
+    // 규칙 자료에 실제로 두 비율이 함께 있을 때만 예시를 보인다. 공고 수치로 단정하지 않는다.
+    if (!price || price % 10 || results.some(x=>x.tool==='presale_notice' && x.r && x.r.ok)) return '';
+    const basis = results.some(x=>{
+      if (!['rule_info','calc_card'].includes(x.tool) || !x.r || !x.r.ok) return false;
+      const t = JSON.stringify(x.r.value || {});
+      return /계약금.{0,45}10\s*[~∼～]\s*20%/.test(t) && /중도금.{0,45}60%/.test(t);
+    });
+    if (!basis) return '';
+    const f = n => GC().won(n);
+    return '분양가 ' + f(price) + '의 납부 예시예요. 실제 비율과 일정은 모집공고에서 확인하세요.\n' +
+      [1,2].map(k => '계약금 ' + (10*k) + '%라면 ' + f(price*k/10) + ', 중도금 60%는 ' + f(price*6/10) + ', 나머지 잔금은 ' + f(price*(4-k)/10) + '이에요.').join('\n');
+  }
+
   function create(cfg) {
     cfg = Object.assign({ on: false, provider: 'mock' }, cfg || {});
     const lim = Object.assign({ msLive: 25000 }, LIMITS, cfg.limits || {});
@@ -377,6 +447,12 @@
       const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, 1400) }));
       if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
       cands.forEach(c => srcs.push(c.s));
+      const amounts = amountContext(req);
+      if (amounts) {
+        start.cand = ('[사용자 금액 구분] ' + amounts.fact + '\n' + (start.cand || '')).slice(0,4500);
+        srcs.push(amounts.fact);
+      }
+      let priceConflict = false;
       const candNums = c => { const mine = new Set(numsOf(c.s).filter(x => +x >= 100).map(nrm)), base = allowSet([String((req && req.text) || '')].concat(userTexts)); return Array.from(mine).filter(x => !base.has(x)); };
       const candUsed = text => cands.filter(c => { const ns = candNums(c); if (!ns.length) return false; const an = new Set(numsOf(text).map(nrm)); return ns.some(x => an.has(x)); });
       /* v100 숫자 검증층(대표 12/10 10:41 ② — 숫자는 집예보 계산기·자료 결과만): 최종 답에 도구 결과·사용자 글에 없는 숫자가 있으면 그 답을 거절하고
@@ -407,6 +483,9 @@
           }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
+          if (priceConflict && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
+          const example = amounts && installmentExample(amounts.presale, results);
+          if (example && !/계약금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text)) G.text = example + (G.text ? '\n\n' + G.text : '');
           if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0, lat });
           return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results: results.concat(candUsed(G.text).map(c => ({ tool: c.tool, args: c.args, r: c.r, pre: 1 }))), cands: cands.map(c => ({ tool: c.tool, args: c.args, r: c.r })), won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
         }
@@ -415,6 +494,12 @@
         const calls = (r.calls || []).slice(0, 6), t1 = Date.now();
         const outs = await Promise.all(calls.map(async c => {
           let args = {}; try { args = JSON.parse(c.arguments || '{}'); } catch (e) { args = {}; }
+          if (amounts && amounts.budget && (
+              (c.name === 'acq_tax' && +args.price === amounts.budget) ||
+              (c.name === 'calc_card' && /취득세|보유세/.test(args.q || '') && GC().moneys(String(args.q)).some(m=>m.v===amounts.budget)))) {
+            priceConflict = true;
+            return {c,args,out:{ok:false,why:'budget_not_price',need:amounts.fact}};
+          }
           let out; try { out = await runTool(c.name, args); } catch (e) { out = { ok: false, why: 'error' }; }
           return { c, args, out: out && typeof out === 'object' ? out : { ok: false, why: 'empty' } };
         }));
