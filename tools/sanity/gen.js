@@ -42,7 +42,8 @@ const OWNER_SEEDS = [
 function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 const pick = (R, a) => a[Math.floor(R() * a.length)];
 
-function fill(t, k, sido, period) { return t.replace('{k}', k).replace('{r}', sido).replace('{p}', PERIOD[period] || '').replace(/\s+/g, ' ').replace(/^ /, '').trim(); }
+/* 틀에 {p} 자리가 없으면 기간을 맨 앞에 붙임 — 전에는 기간 표시 없는 질문에도 '올해' 정답을 붙여 거짓 '기간 어긋남'이 났음 */
+function fill(t, k, sido, period) { if (t.indexOf('{p}') < 0 && PERIOD[period]) t = '{p} ' + t; return t.replace('{k}', k).replace('{r}', sido).replace('{p}', PERIOD[period] || '').replace(/\s+/g, ' ').replace(/^ /, '').trim(); }
 
 /** 질문 만들기. o: { seed, n, kinds, sidos, full } — full 이면 모든 조합 */
 function generate(o) {

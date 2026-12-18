@@ -10,25 +10,15 @@
     "대구"
    ],
    "families": {
-    "mask_eaten_by_md": 212,
-    "period_mismatch": 199,
-    "unit_as_building": 60,
-    "unit_as_building_text": 40,
-    "price_outlier_low": 12,
-    "route_kind": 10,
-    "price_outlier_high": 4
+    "tiny_building": 6,
+    "dense_building": 1
    }
   },
   "nation": {
    "seed": 20261219,
    "n": 400,
    "families": {
-    "period_mismatch": 80,
-    "mask_eaten_by_md": 63,
-    "unit_as_building": 37,
-    "unit_as_building_text": 17,
-    "price_outlier_low": 7,
-    "route_kind": 7
+    "tiny_building": 3
    }
   }
  }

@@ -455,6 +455,17 @@
   /* ---------- v86 실제 AI 도구 왕복 상담(engine #141·#142 — 대표 승인 2026-12-05 09:12 내부 시험) ----------
      계획 경로(갈아타기·대출·종부세)에 맞지 않는 질문만. 실제 AI 가 연결돼 있을 때만(모의 응답에서는 지금처럼 자체 경로).
      AI 가 부르는 도구 인자도 지어낸 값이면 실행하지 않고 '사용자에게 물어보라'고 돌려줘요: 금액·날짜·이름은 사용자 글에, 단지는 앞 단지 찾기 결과에, 정수는 사용자 글이나 앞 도구 결과에 있어야 해요. */
+  /** 순위 도구 기간 키(asst-nonres periodKey: ty·ly·m3·ym202605…) — 이번 말에 있으면 그것, '그다음은?'처럼 종류·기간 없이 이어 물으면 바로 앞 사용자 말(2개까지)의 기간 */
+  function rankPeriod(t, turns) {
+    const NRm = root.JDJ_NONRES || (typeof require === 'function' ? require('./asst-nonres.js') : null);
+    if (!NRm || !NRm.periodKey) return '';
+    let pk = NRm.periodKey(t);
+    if (!pk && !NRm.kindOf(t)) {
+      const us = (turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).filter(x => x !== String(t || ''));
+      for (let i = us.length - 1, k = 0; i >= 0 && k < 2 && !pk; i--, k++) pk = NRm.periodKey(us[i]);
+    }
+    return pk;
+  }
   function groundArgs(name, args, texts, prior, ctx) {
     const y0 = +String((ctx && ctx.today) || '').slice(0, 4) || 0;
     const T = TL(), spec = (T.TOOLS[name] || {}).args || {}, out = {}, miss = [];
@@ -949,6 +960,8 @@
       if (assumed && g.args && typeof g.args.q === 'string' && g.args.q.indexOf(assumed) < 0) g.args = Object.assign({}, g.args, { q: (g.args.q + ' (' + assumed + ')').slice(0, 300) });
       /* 상가·건물·오피스텔·토지 취득세를 주택 세율 도구(acq_tax)로 부르면 1~3%로 틀림 → 주택 아님 4.6% 안내(rule_info)로(부동산 종류×세금 조합 점검 12/11 — '상가 5억 취득세'가 550만 원으로 나옴) */
       if (name === 'acq_tax' && nonRes(t)) { const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: /취득세/.test(t) ? t : t + ' 취득세' } }, E); if (rr && rr.ok) { prior.push({ tool: 'rule_info', r: rr }); return rr; } }
+      /* 순위 기간(상식 시험 12/18 — '올해·최근 3개월·작년'을 물어도 늘 최근 1년으로 찾던 것): 이번 말에 기간이 있으면 그 기간, '그다음은?'처럼 종류·기간 없이 이어 물으면 앞에서 말한 기간 */
+      if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
       const ACD = root.JDJ_ACARD || (typeof require === 'function' ? require('./asst-card.js') : null);
       if (name === 'danji_find' && CF && res && !res.ok && res.why === 'many' && res.value && ACD) {
@@ -1155,7 +1168,27 @@
   /** 안전한 최소 마크다운(대표 12/8 '**' 그대로 보임): 먼저 글자를 모두 escape 한 뒤 **굵게** · 줄바꿈 · '- '/'• '/'1. ' 목록만 태그로. 제목(#)·표·링크 문법은 글자로 두되 기호만 정리 */
   function md(text, e) {
     const lines = String(text || '').replace(/\r/g, '').split('\n'), out = []; let list = null;
-    const inl = s => e(String(s).replace(/\\\*/g, '＊'))   /* 12/18 21:57 AI가 가린 지번 별표를 '\\*'로 적어 굵은 글씨가 깨짐 → 전각 별표 */ .replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/(^|\s)#{1,6}\s+/g, '$1');
+    /* 12/18 밤: AI 가 가린 지번을 역슬래시 없이 '7**' 로 적으면 굵은 글씨 표시로 먹혀 '7'만 보였음.
+       숫자 바로 뒤 별표 묶음은 가린 지번으로 보고 전각 '＊'로 — 굵은 글씨가 열려 있으면 마지막 두 개는 닫는 표시로 남김.
+       ('**구로동 7** 1.4억'처럼 숫자 뒤 '**'가 굵은 글씨를 닫는 경우: 줄 나머지 '**' 수가 짝수면 닫는 표시로 봄) */
+    const maskFix = line => {
+      let out = '', open = false, i = 0;
+      const restPairs = from => (line.slice(from).replace(/[0-9]\*+/g, '').match(/\*\*/g) || []).length;
+      while (i < line.length) {
+        if (line[i] !== '*') { out += line[i++]; continue; }
+        let j = i; while (line[j] === '*') j++;
+        const k = j - i, dig = /[0-9]/.test(line[i - 1] || '');
+        if (dig) {
+          let m = k;
+          if (open && k >= 3) m = k - 2;
+          else if (open && k === 2 && restPairs(j) % 2 === 0) m = 0;
+          out += '＊'.repeat(m) + '*'.repeat(k - m); if (k - m >= 2) open = !open;
+        } else { out += line.slice(i, j); if (k >= 2) open = (Math.floor(k / 2) % 2) ? !open : open; }
+        i = j;
+      }
+      return out;
+    };
+    const inl = s => e(String(s).replace(/\\\*/g, '＊').split('\n').map(maskFix).join('\n'))   /* 12/18 21:57 AI가 가린 지번 별표를 '\\*'로 적어 굵은 글씨가 깨짐 → 전각 별표 */ .replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/(^|\s)#{1,6}\s+/g, '$1');
     const flush = () => { if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${x}</li>`).join('')}</${list.t}>`); list = null; } };
     lines.forEach(l => {
       /* 참고 꼬리표(대표 12/13 08:34): '참고 · 일반 정보:'·'참고 · 언론 보도:' 줄은 꼬리표를 붙여 구분. 숫자가 섞인 참고 줄은 보여 주지 않음(숫자는 집예보 자료로만) */
@@ -1272,7 +1305,7 @@
     + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
+  const API = { rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

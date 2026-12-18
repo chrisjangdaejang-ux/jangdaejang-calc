@@ -32,6 +32,41 @@
 
   /** 공개 자료의 가린 지번('6**')을 화면 굵은 글씨 표시(**)와 헷갈리지 않는 전각 별표로('6＊＊') — 대표 12/18 21:57 '6\\*\\*'로 깨져 보임 */
   const mj = j => String(j || '').replace(/\*/g, '＊');
+  /** 질문 속 기간 → 열쇠(대표 12/18 22:10 상식 시험: '올해·최근 3개월·작년'을 물어도 늘 최근 12개월로 찾던 것).
+      'm3' 최근 3개월 · 'ty' 올해 · 'ly' 작년 · 'lly' 재작년 · 'y2025' 그해 · 'ym202605' 그달 · 'pm' 지난달 · '' 말 안 함(기본 최근 1년) */
+  function periodKey(t) {
+    const s = String(t || '');
+    let m = /(\d{4})\s*년\s*(\d{1,2})\s*월/.exec(s); if (m && +m[2] >= 1 && +m[2] <= 12) return 'ym' + m[1] + String(+m[2]).padStart(2, '0');
+    m = /(\d{1,2})\s*개월/.exec(s); if (m && +m[1] >= 1) return 'm' + Math.min(36, +m[1]);
+    if (/재작년/.test(s)) return 'lly';
+    if (/(작년|지난\s*해|전년)/.test(s)) return 'ly';
+    if (/(올해|금년|이번\s*해|올\s*한\s*해)/.test(s)) return 'ty';
+    if (/(지난\s*달|저번\s*달)/.test(s)) return 'pm';
+    if (/(이번\s*달|이달)/.test(s)) return 'm1';
+    m = /(\d{4})\s*년(?!\s*\d{1,2}\s*월)/.exec(s); if (m && +m[1] >= 2006 && +m[1] <= 2100) return 'y' + m[1];
+    m = /(?:최근|지난)\s*(\d)\s*년/.exec(s); if (m && +m[1] >= 1) return 'm' + Math.min(36, +m[1] * 12);
+    if (/(최근|지난)\s*(한\s*)?1?\s*년/.test(s)) return 'm12';
+    return '';
+  }
+  /** 열쇠 + 자료 마지막 달(to) → { from, till, label } (없으면 null) */
+  function periodRange(key, to) {
+    key = String(key || ''); to = String(to || '').slice(0, 6); if (!key || !/^\d{6}$/.test(to)) return null;
+    const Y = +to.slice(0, 4), mo = ym => `${ym.slice(0, 4)}년 ${+ym.slice(4, 6)}월`;
+    const span = (a, b) => a.slice(0, 4) === b.slice(0, 4) ? (a === b ? mo(a) : `${a.slice(0, 4)}년 ${+a.slice(4, 6)}~${+b.slice(4, 6)}월`) : `${mo(a)}~${mo(b)}`;
+    let from, till, said;
+    let m = /^m(\d{1,2})$/.exec(key);
+    if (m) { const n = Math.max(1, Math.min(36, +m[1])); from = ymAdd(to, -(n - 1)); till = to; said = `최근 ${n === 12 ? '1년' : n + '개월'}`; }
+    else if (key === 'ty') { from = `${Y}01`; till = to; said = '올해'; }
+    else if (key === 'ly') { from = `${Y - 1}01`; till = `${Y - 1}12`; said = '작년'; }
+    else if (key === 'lly') { from = `${Y - 2}01`; till = `${Y - 2}12`; said = '재작년'; }
+    else if (key === 'pm') { from = till = ymAdd(to, -1); said = '지난달'; }
+    else if ((m = /^y(\d{4})$/.exec(key))) { from = `${m[1]}01`; till = `${m[1]}12` > to ? to : `${m[1]}12`; said = `${m[1]}년`; }
+    else if ((m = /^ym(\d{6})$/.exec(key))) { from = till = m[1]; said = mo(m[1]); }
+    else return null;
+    if (from > to) return { from, till, label: said, empty: 1 };
+    const sp = span(from, till);
+    return { from, till, label: /^(y|ym)\d/.test(key) ? sp : `${said}(${sp})` };
+  }
   /** ㎡당 값(만 원) — 종류마다 비교 면적: 건물·단독 대지, 상가·공장 건물(전용), 빌라·오피스텔은 이미 계산된 3.3㎡당 */
   function ppmOf(r, kind) {
     if (kind === 'villa' || kind === 'offi') return r.ppy > 0 ? r.ppy / PY : 0;
@@ -160,13 +195,14 @@
     const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo)$/.test(o.metric || '') ? o.metric : 'hi', n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
     /* 마지막 달: 자료의 to(없으면 — 빌라 구 파일 — 가장 늦은 계약일의 달). 빌라 1년 창이 꺼져 2024년 거래가 1위로 나오던 것(12/12 실제 화면 시험) */
     const to = docs.map(x => String((x.doc || {}).to || '')).filter(Boolean).sort().pop() || docs.map(x => ((x.doc || {}).b || []).map(b => String(b.dt || '').slice(0, 6)).sort().pop() || '').filter(Boolean).sort().pop() || '';
-    const from = to ? ymAdd(to, -11) : '000000';
+    const P = o.period ? periodRange(o.period, to) : null;   // 물어본 기간(없으면 최근 1년)
+    const from = P ? P.from : to ? ymAdd(to, -11) : '000000', till = P ? P.till : '999999';
     let rows = [], oldest = '', notes = [];
     const jimok = o.jimok || '대';
     docs.forEach(x => {
       const doc = x.doc || {};
       const R = kind === 'jeonse' ? jeonseRows(doc, x.name, x.sub || '') : kind === 'rent' ? rentRows(doc, x.name, to) : K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
-      rows = rows.concat(R.rows);
+      rows = rows.concat(P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? R.rows.filter(r => !r.dt || String(r.dt).slice(0, 6) <= till) : R.rows);
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
     });
     let odd = [];
@@ -182,7 +218,8 @@
     const pick = rows.slice(off, off + n);
     const place = (o.regionName || '') + (o.dong ? ' ' + o.dong : '') + (o.pMin || o.pMax ? ` ${o.pMin ? won(o.pMin) : ''}~${o.pMax ? won(o.pMax) : ''}` : '');
     const what = metric === 'lo' ? '낮은' : metric === 'pp' ? `${K.unit} 가격 높은` : kind === 'land' ? '㎡당 가격 높은' : '거래가 높은';
-    const head = kind === 'land' ? `${place} 땅(${jimok}) ㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${place} ${K.t} ${what} 거래 ${pick.length}건`;
+    const pl = P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? P.label + ' ' : '';
+    const head = kind === 'land' ? `${place} 땅(${jimok}) ㎡당 가격 ${metric === 'lo' ? '낮은' : '높은'} 동 ${pick.length}곳` : `${place} ${pl}${K.t} ${what} 거래 ${pick.length}건`;
     let lines, basis, asOf;
     if (kind === 'rent') {
       const h2 = `${place} 상권 ${metric === 'pp' ? '임대료 높은' : metric === 'lo' ? '공실률 낮은' : '임대수익률(소득수익률) 높은'} 곳 ${pick.length}곳`;
@@ -200,14 +237,15 @@
     if (kind === 'land') {
       const D = docs[0] && docs[0].doc || {};
       lines = pick.map((r, i) => `${off + i + 1}. ${r.g} ${r.d} — ㎡당 가운데 ${won(r.med / 10000)}(3.3㎡당 약 ${won(r.ppy)})${r.p90 ? ` · 비싼 쪽 10% 경계 ㎡당 ${won(r.p90 / 10000)}` : ''} · 일반 거래 ${r.n}건`);
-      basis = `지목 '${jimok}' 땅의 동별 ㎡당 거래가 분포예요(최근 36개월${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, 지분 거래 제외, 일반 거래 3건 이상인 동만). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요. 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
+      basis = `지목 '${jimok}' 땅의 동별 ㎡당 거래가 분포예요(최근 36개월${D.pfrom ? ` ${ymKo(D.pfrom)}~${ymKo(D.to)}` : ''}, 지분 거래 제외, 일반 거래 3건 이상인 동만). 땅은 필지마다 값 차이가 커서 한 필지 최고가 대신 동별 가운데 값으로 비교해요.${P ? ` 땅 값은 이 36개월 묶음으로만 있어 물어보신 기간(${P.label})만 따로 나눠 보지는 못했어요.` : ''} 특정 필지는 주소로 개별공시지가를 확인할 수 있어요.`;
       asOf = D.to ? ymKo(D.to) : '';
     } else {
       lines = pick.map((r, i) => `${off + i + 1}. ` + (K.f === 'comm' ? commLine(r, kind) : kind === 'offi' ? `${r.g} ${r.d} ${r.n || mj(r.j)} — 전용 ${sq(r.a)}㎡ 약 ${won(r.amt)} (전용 3.3㎡당 ${won(r.ppy)}) — ${ymKo(r.dt)} 시세${r.by ? ` · ${r.by}년 준공` : ''}`
         : kind === 'villa' ? `${r.g} ${r.d} ${r.n || mj(r.j)} (${r.t}) — 전용 ${sq(r.a)}㎡${r.l ? ` · 대지권 ${sq(r.l)}㎡` : ''} ${won(r.amt)}${r.ppy ? ` (대지지분 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`
         : `${r.g} ${r.d}${r.j ? ' ' + mj(r.j) : ''} ${r.t} — 연면적 ${sq(r.ba)}㎡ · 대지 ${sq(r.la)}㎡ ${won(r.amt)}${r.ppy ? ` (대지 3.3㎡당 ${won(r.ppy)})` : ''} — ${ymd8(r.dt)} 계약${r.by ? ` · ${r.by}년 준공` : ''}`));
       /* 1년 최고가 거래(sum.hi1)는 최근 300건 밖일 수 있어 따로 밝힘(12/12 대표 7문 — '8월 14일 이후'라면서 7월 거래가 1위라 모순으로 채점) */
-      const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' ? '과 1년 최고가 거래' : ''}로` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)` : `최근 1년(${ymKo(from)}~${ymKo(to)}) 계약`;
+      const pw = P ? `물어보신 기간 ${P.label}` : `최근 1년(${ymKo(from)}~${ymKo(to)})`;
+      const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `${pw} 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' && !P ? '과 1년 최고가 거래' : ''}로` : `${pw} 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)${P ? ` — 오피스텔은 최근 3개월 시세만 있어 물어보신 기간(${P.label}) 대신 이 값으로` : ''}` : `${pw} 계약`;
       basis = `${kind === 'building' ? '건물 한 동을 통째로 산 거래만 봤어요(구분상가·사무실 한 칸 거래는 뺐어요). ' : kind === 'shop' ? '상가·사무실 한 칸(구분 호실) 거래만 봤어요. ' : ''}${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
       asOf = to ? ymKo(to) : '';
     }
@@ -222,12 +260,12 @@
     if (/오피스텔/.test(t)) return 'offi';
     if (/빌라|다세대|연립/.test(t)) return 'villa';
     if (/단독|다가구/.test(t)) return 'house';
-    if (/땅|토지|임야|농지|대지\s*값/.test(t)) return 'land';
+    if (/땅|토지|임야|농지|나대지|필지/.test(t) || (/대지(?!\s*지분|권)/.test(t) && !/건물|빌딩|꼬마|상가|아파트|빌라|단독|다가구|오피스텔/.test(t))) return 'land';   // '서울 대지 최저가'·'대지 평당 제일 비싼 곳'(상식 시험 12/18 — 못 읽거나 아파트 순위로 가던 것)
     if (/상가|점포|사무실|호실/.test(t) && !/건물|빌딩/.test(t)) return 'shop';
     if (/건물|빌딩|꼬마|상업용|통건물/.test(t)) return 'building';
     return '';
   }
-  const API = { KINDS, rank, kindOf, won, dropOdd, mj, unitLike };
+  const API = { KINDS, rank, kindOf, won, dropOdd, mj, unitLike, periodKey, periodRange };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_NONRES = API;
 })(typeof window !== 'undefined' ? window : globalThis);

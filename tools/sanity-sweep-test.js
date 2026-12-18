@@ -37,6 +37,37 @@ const codes = v => v.map(x => x.code);
   check("① 이어 묻기 '그다음은?': 앞에서 보여 준 거래를 또 보여 줌 → 잡음", codes(SG.gradeFollow(A, B, { metric: 'lo' })).includes('follow_duplicate'));
   check("① 이어 묻기: 종류가 바뀜(건물 → 상가) → 잡음", codes(SG.gradeFollow(A, { kind: 'shop', metric: 'lo', rows: [normal] }, { metric: 'lo' })).includes('follow_kind_changed'));
 }
+/* ①-2 12/18 밤 수정 회귀(기간·대지 종류·가린 지번·판정기 거짓 경보) */
+{
+  const NR = require('../assets/asst-nonres.js'), AR = require('../assets/asst-rank.js'), HY = require('../assets/assistant-hybrid.js');
+  check("①-2 답 글 '대지 3.3㎡당 1억' 은 구분상가 한 칸으로 잡지 않음(거짓 경보)", !SG.gradeText('서울 건물 — 대지 3.3㎡당 1억 2,000만 원', { kind: 'building' }).length);
+  check("①-2 답 글 '대지 10.3㎡' 건물은 여전히 잡음", codes(SG.gradeText('서울 건물 — 대지 10.3㎡ · 건물 136.6㎡', { kind: 'building' })).includes('unit_as_building_text'));
+  const tiny = SG.gradeRows('building', [{ g: '구로구', d: '구로동', amt: 14000, la: 56, ba: 22, dt: '20260601' }], {});
+  check('①-2 대지 56㎡·건물 22㎡ 작은 한 동 → 확인 필요(warn)일 뿐 치명 오류 아님', tiny.length === 1 && tiny[0].code === 'tiny_building' && tiny[0].sev === 'warn', tiny);
+  const pk = q => NR.periodKey(q);
+  check("①-2 기간 읽기: 올해·최근 3개월·작년·2026년 5월·최근 2년·이어 묻기(없음)", pk('서울 건물중 올해 제일 싼') === 'ty' && pk('최근 3개월 부산 상가 최저가') === 'm3' && pk('작년 가장 비싼 공장') === 'ly' && pk('2026년 5월 단독 최고가') === 'ym202605' && pk('최근 2년 토지') === 'm24' && pk('그다음은?') === '', ['ty', 'm3', 'ly', 'ym202605', 'm24', ''].map(String));
+  const pr = NR.periodRange('ty', '202611'), pl = NR.periodRange('ly', '202611');
+  check('①-2 기간 범위: 올해=2026.01~11 · 작년=2025.01~12', pr.from === '202601' && pr.till === '202611' && pl.from === '202501' && pl.till === '202512', [pr, pl]);
+  ['서울 대지 최저가', '대지 평당 제일 비싼 곳', '부산 땅 제일 싼 곳', '나대지 최고가', '경기 필지 가장 비싼'].forEach(q => check(`①-2 '${q}' → 토지(아파트 순위로 가지 않음)`, NR.kindOf(q) === 'land' && !AR.intent(q), [NR.kindOf(q), AR.intent(q)]));
+  check("①-2 '대지지분 높은 아파트 제일 비싼 곳'·'강남 제일 비싼 아파트' 는 아파트 그대로", !!AR.intent('대지지분 높은 아파트 제일 비싼 곳') && !!AR.intent('강남 제일 비싼 아파트'));
+  check("①-2 '대지 넓은 건물 제일 싼' 은 건물", NR.kindOf('대지 넓은 건물 제일 싼') === 'building', NR.kindOf('대지 넓은 건물 제일 싼'));
+  const strip = h => String(h).replace(/<[^>]+>/g, '');
+  const esc = s2 => String(s2).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  ['7**', '7\\*\\*', '1***'].forEach(v => { const o = strip(HY.md(`- **구로동 ${v}** 1.4억 · **서울** · 구로동 ${v} 다시`, esc)); check(`①-2 화면 글: AI 가 쓴 가린 지번 '${v}' 가 굵은 글씨에 먹히거나 역슬래시로 보이지 않음`, !/\\/.test(o) && /[0-9０-９][＊*]/.test(o) && !/\*\*/.test(o.replace(/[0-9０-９][＊*]+/g, '')), o); });
+  /* 기간 끝까지: 질문 → 도구 인자(rankPeriod) → 거래 고르기 → 답 글 */
+  const turns = [{ r: 'u', t: '서울 건물중 올해 제일 싸게 거래된 사례는?' }, { r: 'a', t: '…' }, { r: 'u', t: '그다음으로 저렴하게 거래된것은?' }];
+  check("①-2 도구 인자: '올해' 질문 → ty · 이어 묻기 '그다음으로 저렴하게…' → 앞 기간 ty 이어 받음 · '부산 가장 싼 상가'(새 질문) → 기간 없음", HY.rankPeriod('서울 건물중 올해 제일 싸게 거래된 사례는?', []) === 'ty' && HY.rankPeriod('그다음으로 저렴하게 거래된것은?', turns) === 'ty' && HY.rankPeriod('부산 가장 싼 상가', turns) === '');
+  const L = S.loader(''), ix = L.ix, codes2 = Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c] || {}).sido === '서울특별시');
+  const docs = codes2.map(c => { const d = L.doc('comm', c); return d ? { code: c, name: ix.sgg[c].name, doc: d } : null; }).filter(Boolean);
+  if (docs.length) {
+    const to = docs.map(x => String(x.doc.to || '')).sort().pop();
+    ['ty', 'm3', 'ly'].forEach(p => { const R = NR.rank(docs, { kind: 'building', metric: 'lo', n: 5, regionName: '서울특별시', period: p }), P = NR.periodRange(p, to);
+      check(`①-2 순위(고정 자료 서울 건물 ${p}): 고른 거래가 모두 ${P.from}~${P.till} 안 · 답에 기간(${P.label}) 밝힘`, R.rows.every(r => r.dt.slice(0, 6) >= P.from && r.dt.slice(0, 6) <= P.till) && R.head.indexOf(P.label) >= 0, { head: R.head, dts: R.rows.map(r => r.dt) }); });
+    const T = require('../assets/assistant-tools.js');
+    check("①-2 도구가 '올해' 같은 말 그대로 받아도 기간으로 읽음", NR.periodKey('올해') === 'ty' && /올해/.test(NR.rank(docs, { kind: 'building', metric: 'lo', n: 3, regionName: '서울특별시', period: NR.periodKey('올해') }).head));
+  }
+  check("①-2 도구 글: 가린 지번은 마크다운 별표가 아닌 '＊'", NR.mj('7**') === '7＊＊');
+}
 /* 질문 만들기 */
 {
   const a = G.generate({ seed: 1, n: 200 }), b = G.generate({ seed: 1, n: 200 });
@@ -49,7 +80,7 @@ const codes = v => v.map(x => x.code);
 /* ② 대표 실제 질문 재현(고정 자료 — 성동구 파일에 성수동1가 1,000만 원 줄이 그대로 있음) */
 {
   const r = S.run({ seed: 1, n: 1, sidos: ['서울'], kinds: ['building'] });
-  const own = r.fails.filter(f => f.q === '서울 건물중 올해 제일 싸게 거래된 사례는?');
+  const own = r.fails.filter(f => f.q === '서울 건물중 올해 제일 싸게 거래된 사례는?' && f.sev !== 'warn');   // warn(아주 작은 건물 한 동 등 '확인 필요')은 오류로 세지 않음
   const c = new Set(own.map(f => f.code));
   /* 지금(12/18 main)은 걸리는 게 맞음 — 다른 수정(순위 도구)이 들어가면 이 목록이 비어야 함. SANITY_STRICT=1 이면 '하나도 없어야 통과' */
   if (process.env.SANITY_STRICT === '1') check('② 대표 질문: 상식 판정 오류 없음(수정 뒤)', own.length === 0, own.slice(0, 5));
