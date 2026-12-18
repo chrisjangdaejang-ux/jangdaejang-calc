@@ -20,11 +20,15 @@
   function standalone() { try { return !!(root.matchMedia && root.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { return false; } }
 
   /* ---------- 서버로 보내는 몸통(정해진 칸만 — 시험이 칸 이름을 검사해요) ---------- */
-  function subBody(endpoint, opt, pv) {
+  function subBody(endpoint, opt, pv, prev) {
     opt = opt || {};
     var g = opt.urgent ? (opt.codes || []).map(String).filter(function (c, i, a) { return CODE.test(c) && a.indexOf(c) === i; }).slice(0, 3) : [];
-    return { action: 'pushSub', e: String(endpoint || ''), m: opt.morning === false ? 0 : 1, g: g, pv: pv ? 1 : 0 };
+    var b = { action: 'pushSub', e: String(endpoint || ''), m: opt.morning === false ? 0 : 1, g: g, pv: pv ? 1 : 0 };
+    if (/^[a-f0-9]{32}$/.test(String(prev || ''))) b.prev = String(prev);   // #196 예전 기기 번호(주소가 바뀌었을 때 대표 기기 연결을 서버가 옮기도록 — 번호만)
+    return b;
   }
+  var PREV = 'jdj_apush_prev';   // 알림을 끈 뒤 다시 켤 때 쓰는 예전 기기 번호(32자 해시만)
+  function prevId() { var s = load(); return s.id || ls.get(PREV) || ''; }
   function unsubBody(endpoint) { return { action: 'pushUnsub', e: String(endpoint || '') }; }
   function openBody(id) { return { action: 'pushOpen', id: String(id || '').replace(/[^a-f0-9]/g, '').slice(0, 40) }; }
   function post(body) {
@@ -66,9 +70,9 @@
           if (!r) return { ok: false, why: 'support' };
           return r.pushManager.getSubscription().then(function (old) { return old || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) }); })
             .then(function (sub) {
-              return post(subBody(sub.endpoint, opt, pv)).then(function (res) {
+              return post(subBody(sub.endpoint, opt, pv, prevId())).then(function (res) {
                 if (!res || !res.ok || !res.id) return { ok: false, why: 'server' };
-                ls.set(STORE, JSON.stringify({ id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, t: today() }));
+                ls.set(STORE, JSON.stringify({ id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, t: today() })); ls.del(PREV);
                 return { ok: true };
               });
             });
@@ -79,6 +83,7 @@
   /** 알림 끄기: 서버에서 이 기기 알림 주소를 지우고 브라우저 구독도 끊어요 */
   function unsubscribe() {
     return reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).then(function (sub) {
+      var was = load().id; if (/^[a-f0-9]{32}$/.test(String(was || ''))) ls.set(PREV, String(was));
       ls.del(STORE);
       if (!sub) return { ok: true };
       var e = sub.endpoint;
