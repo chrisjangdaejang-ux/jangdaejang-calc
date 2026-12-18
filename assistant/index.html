@@ -1393,6 +1393,7 @@ html body.gchat-on .jtab{display:flex!important}
   $('memClear').addEventListener('click', function () { MEM.clear(LSO); $('memMsg').textContent = '저장한 단지·지역·질문을 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.'; T('asst_sub', { v: 'clear' }); drawMem(); refresh(); });
   function drawMem() {
     var c = consent(), on = c === 'on', S = MEM.summary(LSO), lb = on ? '맞춤 소식: 받는 중' : '맞춤 소식: 꺼져 있어요';
+    try { var ps = PUSH.state(); if (on && ps.on && ps.support && ps.perm !== 'granted') lb += ' · 휴대폰 알림 꺼짐'; } catch (e) {}   // 12/18 21:13 허용이 꺼진 걸 맨 위에서 바로 보이게
     $('memDot').className = 'dot' + (on ? ' on' : ''); $('sbDot').className = 'dot' + (on ? ' on' : '');
     $('memLb').textContent = lb; $('sbT').textContent = lb;
     $('subOn').hidden = on; $('subOff').hidden = !on;
@@ -1609,8 +1610,11 @@ html body.gchat-on .jtab{display:flex!important}
     $('iosTip').hidden = !(s.ios && !s.standalone);
     $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
     $('pushOn').hidden = s.on || !on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
+    /* 12/18 21:13 대표 휴대폰: 화면은 '받는 중'인데 크롬 알림 허용이 꺼져 있었음(2주 오류의 원인) → 허용이 꺼졌으면 그대로 알리고 다시 켜기 단추 */
+    var permOff = s.on && s.support && s.perm !== 'granted';
+    if (permOff) { $('pushSt').textContent = '휴대폰 알림 허용이 꺼져 있어서 알림이 오지 않아요. 아래 [휴대폰 알림 다시 켜기]를 누르고 [허용]을 눌러 주세요.' + (s.perm === 'denied' ? ' 허용 창이 안 뜨면 크롬 주소창 왼쪽 아이콘 → 권한 → 알림을 [허용]으로 바꿔 주세요.' : ''); $('pushOn').hidden = false; $('pushOn').textContent = '휴대폰 알림 다시 켜기'; }
     /* 일반 방문자: 알림 켜기 단추는 '준비 중'(누를 수 없음) · 시험 알림·중요 소식 선택·시험 발송 기기 정보는 없음 */
-    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? '휴대폰 알림 켜기' : '휴대폰 알림 켜기 · 준비 중';
+    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? (permOff ? '휴대폰 알림 다시 켜기' : '휴대폰 알림 켜기') : '휴대폰 알림 켜기 · 준비 중';
     $('pushTest').hidden = !PUSH_OK; $('pushU').closest('label').hidden = !PUSH_OK;
     if (!PUSH_OK) { $('pushOn').hidden = s.on; $('pushSt').textContent = '휴대폰 알림은 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둬요' + (on ? '.' : ' — [맞춤 소식 받기]를 누르면 이 기기 안에 챙겨 둘게요.'); }
     var id = PUSH_OK ? ownerTestSync() : '';
