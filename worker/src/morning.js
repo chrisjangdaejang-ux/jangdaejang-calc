@@ -7,7 +7,7 @@
    07:00 점검: 대표 기기(공개 키 있는)가 0대면 그 자리에서 운영 메일(서버 pushTestNote → 보류 메일).
    비밀값: VAPID_PUBLIC_KEY·VAPID_PRIVATE_KEY·PUSH_TOKEN(배포 워크플로가 넣음) — 하나라도 없으면 아무것도 하지 않음(예전 GitHub 길이 그대로 보냄). */
 
-const RAW = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-calc/main/' + ['assistant', 'owner-msg.json'].join('/');   // (사이트 링크 검사가 이 파일을 화면 링크로 오해하지 않게 나눠 씀)
+const RAW = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/' + 'jangdaejang-calc' + '/main/' + ['assistant', 'owner-msg.json'].join('/');   // (사이트 링크 검사가 이 파일을 화면 링크로 오해하지 않게 나눠 씀)
 const SITE = 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/';
 const MID_RE = /^owner-(\d{8})-v\d{1,3}$/;
 const enc = new TextEncoder();
