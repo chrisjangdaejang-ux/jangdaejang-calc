@@ -15,19 +15,21 @@ const ymOf = d => String(d || '').slice(0, 6);
 /** 종류별 '단위 면적당 값' — 건물·단독은 대지, 상가·공장은 건물(전용), 빌라·오피스텔은 전용 */
 function unitPrice(kind, r) {
   if (!r || !(+r.amt > 0)) return 0;
-  if (kind === 'building' || kind === 'house') return +r.la >= 33 ? r.amt / r.la : 0;
+  if (kind === 'building' || kind === 'house') return +r.la > 0 ? r.amt / r.la : +r.ba > 0 ? r.amt / r.ba : 0;   // 화면 dropOdd(ppmOf)와 같은 면적 기준
   if (kind === 'shop' || kind === 'factory') return +r.ba >= 3 ? r.amt / r.ba : 0;
   if (kind === 'villa' || kind === 'offi') return +r.a >= 10 ? r.amt / r.a : 0;
   return 0;
 }
 
-/** 같은 시·군·구(부족하면 같은 시·도 전체) 중간값 표 — ctx.pool: 같은 종류 전체 거래 줄(rank 와 같은 자료에서 뽑은 것) */
+/** 중간값 표 — 화면 dropOdd 와 같은 무리: 같은 구·같은 용도(5건 미만이면 같은 구, 그래도 적으면 전체).
+    ctx.pool: 같은 종류·같은 기간 거래 줄(sweep.js poolOf). 반환: r → 기준 중간값 */
 function medians(kind, pool) {
-  const by = {}, all = [];
-  (pool || []).forEach(r => { const u = unitPrice(kind, r); if (!u) return; (by[r.g] = by[r.g] || []).push(u); all.push(u); });
-  const out = { _all: median(all), _n: all.length };
-  Object.keys(by).forEach(g => { out[g] = by[g].length >= 5 ? median(by[g]) : 0; });
-  return out;
+  const grp = {}, gu = {}, all = [];
+  (pool || []).forEach(r => { const u = unitPrice(kind, r); if (!u) return; const k = r.g + '|' + (r.use || ''); (grp[k] = grp[k] || []).push(u); (gu[r.g] = gu[r.g] || []).push(u); all.push(u); });
+  const mAll = all.length >= 5 ? median(all) : 0, M = {};
+  const ref = r => { const k = r.g + '|' + (r.use || ''); if (!(k in M)) M[k] = (grp[k] || []).length >= 5 ? median(grp[k]) : (gu[r.g] || []).length >= 5 ? median(gu[r.g]) : mAll; return M[k]; };
+  ref._all = mAll; ref._n = all.length;
+  return ref;
 }
 
 /** 기간: '올해' → 그해 1월~, '작년' → 작년 한 해, '최근 3개월' → to 기준 3개월 */
@@ -53,15 +55,19 @@ function gradeRows(kind, rows, ctx) {
     if (kind === 'building') {
       const la = +r.la || 0, ba = +r.ba || 0;
       if (la > 0 && la < 33) out.push({ code: 'unit_as_building', sev: 'fatal', why: `대지 ${la}㎡ — 건물 한 동을 통째로 사기엔 땅이 너무 작아요(구분상가·호실 한 칸일 가능성)`, row: at });
-      else if (ba > 0 && ba < 25) out.push({ code: 'unit_as_building', sev: 'fatal', why: `건물 ${ba}㎡ — 통건물이라 보기 어려운 크기`, row: at });
-      else if (la > 0 && ba > 0 && la / ba < 0.06) out.push({ code: 'unit_as_building', sev: 'fatal', why: `대지 ${la}㎡에 건물 ${ba}㎡(대지/건물 ${(la / ba).toFixed(2)}) — 집합건물 한 칸 거래 모양`, row: at });
+      /* 대지 33㎡ 이상에 건물이 아주 작은 줄(대지 56㎡·건물 22㎡ 등)은 옛 단층 작은 집·창고 한 동일 수 있어 '확인 필요'(warn) */
+      else if (ba > 0 && ba < 25) out.push({ code: 'tiny_building', sev: 'warn', why: `건물 ${ba}㎡ — 아주 작은 건물 한 동(옛 단층 건물·창고일 수 있음)`, row: at });
+      /* 연면적에는 지하층이 들어가 대지의 16배를 넘는 큰 건물도 실제로 있음(대지 3,525㎡·연면적 59,500㎡) — '확인 필요'(warn) */
+      else if (la > 0 && ba > 0 && la / ba < 0.06) out.push({ code: 'dense_building', sev: 'warn', why: `대지 ${la}㎡에 건물 ${ba}㎡(대지/건물 ${(la / ba).toFixed(2)}) — 집합건물 한 칸 거래 모양`, row: at });
     }
     if (kind === 'shop' && +r.ba > 0 && +r.ba < 3) out.push({ code: 'tiny_area', sev: 'warn', why: `전용 ${r.ba}㎡ — 면적이 비정상적으로 작게 신고된 줄`, row: at });
     /* ② 같은 지역 같은 종류 ㎡당 값의 10분의 1 아래·10배 위 — 12/18 21:57 성수동1가 대지 618㎡ 1,000만 원(지역 중간의 1% 수준) */
-    const u = unitPrice(kind, r), m = med[r.g] || med._all;
+    const u = unitPrice(kind, r), m = med(r);
     if (u && m) {
       const f = u / m;
-      if (f < LO_FACTOR) out.push({ code: 'price_outlier_low', sev: 'fatal', why: `㎡당 값이 같은 지역 중간값의 ${(f * 100).toFixed(1)}% — 지분·특수관계·잘못 신고 등 일반 거래로 보기 어려움`, row: at });
+      /* 화면 dropOdd 도 같은 10% 기준 — 중간값 반올림·무리 차이로 9.5~10% 경계 줄은 '확인 필요'(warn) */
+      if (f < LO_FACTOR && f >= LO_FACTOR * 0.95) out.push({ code: 'price_edge_low', sev: 'warn', why: `㎡당 값이 같은 지역 중간값의 ${(f * 100).toFixed(1)}% — 순위에서 빼는 기준(10%) 바로 경계`, row: at });
+      else if (f < LO_FACTOR) out.push({ code: 'price_outlier_low', sev: 'fatal', why: `㎡당 값이 같은 지역 중간값의 ${(f * 100).toFixed(1)}% — 지분·특수관계·잘못 신고 등 일반 거래로 보기 어려움`, row: at });
       else if (f > HI_FACTOR) out.push({ code: 'price_outlier_high', sev: 'warn', why: `㎡당 값이 같은 지역 중간값의 ${f.toFixed(1)}배 — 면적 단위 오류·일괄 거래 가능성`, row: at });
     }
     /* ③ 물어본 기간 밖 거래 — '올해 제일 싼'에 작년 12월 거래 */
@@ -103,7 +109,7 @@ function gradeText(text, ctx) {
     if (!okExcl && !okSup) out.push({ code: 'pyeong_mismatch', sev: 'fatal', why: `${s} — ㎡와 평이 맞지 않음(${m2}㎡ ≈ ${r1.toFixed(1)}평)` });
   });
   /* 같은 답 안에서 '건물'을 묻고 '상가 한 칸·호실' 줄을 건물이라 부름 */
-  if (ctx && ctx.kind === 'building' && /건물/.test(t) && /(대지\s*(?:[0-9]|[12][0-9]|3[0-2])(?:\.\d+)?\s*㎡)/.test(t)) out.push({ code: 'unit_as_building_text', sev: 'fatal', why: '건물이라며 대지 33㎡ 미만 줄을 보여 줌(구분상가 한 칸 모양)' });
+  if (ctx && ctx.kind === 'building' && /건물/.test(t) && /대지\s*(?:[0-9]|[12][0-9]|3[0-2])(?:\.\d+)?\s*㎡(?!\s*당)/.test(t.replace(/\d+(?:\.\d+)?\s*㎡\s*당/g, ''))) out.push({ code: 'unit_as_building_text', sev: 'fatal', why: '건물이라며 대지 33㎡ 미만 줄을 보여 줌(구분상가 한 칸 모양)' });
   return out;
 }
 

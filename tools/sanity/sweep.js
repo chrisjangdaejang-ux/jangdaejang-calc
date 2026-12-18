@@ -25,18 +25,25 @@ function loader(git) {
   return { ix, doc: (f, c) => { const k = f + '/' + c; if (!cache.has(k)) { const p = path.join(FX, f, c + '.json'); cache.set(k, fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null); } return cache.get(k); }, mode: 'fixture' };
 }
 
-/** 같은 종류 전체 거래 줄(중간값 계산용) — rank 의 행 모양({g, amt, la, ba, a}) */
-function poolOf(kind, docs) {
-  const out = [];
+/** 같은 종류 전체 거래 줄(중간값 계산용) — rank 의 행 모양({g, use, amt, la, ba, a, dt}).
+    화면과 같은 비교 무리: 같은 기간(from~till)·지분 거래 제외·'건물'에서는 구분상가 한 칸 모양(대지 33㎡ 미만) 제외. */
+function poolOf(kind, docs, from, till) {
+  const out = [], inWin = d => { const ym = String(d || '').slice(0, 6); return (!from || ym >= from) && (!till || ym <= till); };
+  const unit = NR.unitLike;
+  const seen = new Set();   // 화면처럼 같은 날·같은 지번·같은 금액 줄은 한 거래로
+  const push = (g, t) => { if (!Array.isArray(t)) return; const k = [g, t[0], t[1], t[2], t[8]].join('|'); if (seen.has(k)) return; seen.add(k); if (!(+t[9] & 2) && inWin(t[0])) out.push({ g, use: t[3] || '', amt: +t[8], ba: +t[5] || 0, la: +t[6] || 0, dt: String(t[0]) }); };
   docs.forEach(x => {
-    const d = x.doc || {}, g = x.name;
-    if (kind === 'building' || kind === 'shop') ((d.tr || {})[kind === 'building' ? 'g' : 'c'] || []).forEach(t => { if (Array.isArray(t) && !(+t[9] & 2)) out.push({ g, amt: +t[8], ba: +t[5] || 0, la: +t[6] || 0 }); });
-    else if (kind === 'factory') [].concat(((d.ind || {}).tr || {}).g || [], ((d.ind || {}).tr || {}).c || []).forEach(t => { if (Array.isArray(t) && !(+t[9] & 2)) out.push({ g, amt: +t[8], ba: +t[5] || 0, la: +t[6] || 0 }); });
-    else if (kind === 'house') (d.rt || []).forEach(t => out.push({ g, amt: +t[7], ba: +t[4] || 0, la: +t[5] || 0 }));
+    const d = x.doc || {}, g = x.name, T = d.tr || {};
+    if (kind === 'building') (T.g || []).filter(t => !unit(t)).forEach(t => push(g, t));
+    else if (kind === 'shop') (T.c || []).concat((T.g || []).filter(unit)).forEach(t => push(g, t));
+    else if (kind === 'factory') [].concat(((d.ind || {}).tr || {}).g || [], ((d.ind || {}).tr || {}).c || []).forEach(t => push(g, t));
+    else if (kind === 'house') (d.rt || []).forEach(t => { if (inWin(t[0])) out.push({ g, use: t[2] || '', amt: +t[7], ba: +t[4] || 0, la: +t[5] || 0, dt: String(t[0]) }); });
     else if (kind === 'villa') (d.b || []).forEach(b => out.push({ g, amt: +b.p, a: +b.a || 0 }));
   });
   return out;
 }
+const ymAdd = (ym, k) => { let y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6) + k; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return `${y}${String(m).padStart(2, '0')}`; };
+const PKEY = { thisyear: 'ty', m3: 'm3', lastyear: 'ly', none: '' };
 
 const FILE = { building: 'comm', shop: 'comm', factory: 'comm', land: 'land', offi: 'offi', villa: 'villa', house: 'house' };
 const METRIC = { lo: 'lo', hi: 'hi', pp: 'pp', lo3: 'lo' };
@@ -57,14 +64,22 @@ function one(Q, L, out) {
   if (!docs.length) return;   // 고정 자료에 그 시·도 파일이 없으면 건너뜀(운영 자료 밤 시험에서 봄)
   Q._data = 1;
   const metric = METRIC[Q.metric], off = Q.metric === 'lo3' ? 2 : 0, n = Q.metric === 'lo3' ? 1 : 5;
-  const R = NR.rank(docs, { kind: Q.kind, metric, n, off, regionName: sdFull });
+  /* 물어본 기간: 질문 글에서 읽은 값(화면·AI 도구가 쓰는 같은 함수) — 생성기가 정한 정답과 다르면 기간 읽기 오류 */
+  const pk = NR.periodKey ? NR.periodKey(Q.q) : '';
+  if (Q.period && Q.period !== 'none' && pk !== PKEY[Q.period]) fail('period_parse', `물어본 기간 '${Q.period}'을(를) '${pk || '못 읽음'}'(으)로 읽음`);
+  const R = NR.rank(docs, { kind: Q.kind, metric, n, off, regionName: sdFull, period: pk });
   const to = docs.map(x => String((x.doc || {}).to || '')).filter(Boolean).sort().pop() || '';
-  const pool = poolOf(Q.kind, docs);
+  const P = pk && NR.periodRange ? NR.periodRange(pk, to) : null;
+  const pool = poolOf(Q.kind, docs, P && !P.empty ? P.from : to ? ymAdd(to, -11) : '', P && !P.empty ? P.till : '');
+  if (pk && R.lines.length && !/물어보신 기간|올해|작년|최근|개월|\d{4}년/.test([R.head, R.basis].concat(R.lines).join('\n'))) fail('period_unstated', '답에 어느 기간 거래인지 안 밝힘');
   SG.gradeRows(Q.kind, R.rows, { pool, period: Q.period === 'none' ? '' : Q.period, to, regionNames: docs.map(x => x.name), metric: metric === 'pp' ? '' : metric })
     .forEach(v => fail(v.code, v.why, v.row, v.sev));
   /* ③ 답 글 그리기: 가린 지번('6**')이 굵은 글씨 표시로 먹히지 않는지 — 화면과 같은 md() */
   const text = R.lines.join('\n'), html = HY.md(text, esc), plain = strip(html);
-  R.rows.forEach(r => { if (r.j && /\*/.test(r.j) && plain.indexOf(r.j) < 0) fail('mask_eaten_by_md', `가린 지번 '${r.j}'의 별표가 화면에서 굵은 글씨 표시로 먹혀 사라짐`, { g: r.g, d: r.d }); });
+  R.rows.forEach(r => { if (r.j && r.j !== '*' && /\*/.test(r.j) && plain.indexOf(r.j) < 0 && plain.indexOf(NR.mj ? NR.mj(r.j) : r.j) < 0) fail('mask_eaten_by_md', `가린 지번 '${r.j}'의 별표가 화면에서 굵은 글씨 표시로 먹혀 사라짐`, { g: r.g, d: r.d }); });
+  /* AI 가 지번을 '7**'·'7\\*\\*'(마크다운 피하려 역슬래시)로 옮겨 적어도 화면 글에 별표·역슬래시가 깨지지 않아야 함 */
+  R.rows.slice(0, 2).forEach(r => { if (!r.j || !/\*/.test(r.j)) return; const raw = r.j, esc2 = raw.replace(/\*/g, '\\*');
+    [raw, esc2].forEach(v => { const p2 = strip(HY.md(`- **${r.d} ${v}** ${r.g}`, esc)); if (/\\/.test(p2) || (p2.indexOf(raw) < 0 && p2.indexOf(NR.mj ? NR.mj(raw) : raw) < 0 && !/[0-9０-９][＊*]/.test(p2))) fail('mask_ai_text', `AI 글 '${v}' 가린 지번이 화면에서 깨짐: ${p2.slice(0, 40)}`); }); });
   if (/<b>/.test(html) && !/\*\*[^*]+\*\*/.test(text.replace(/\d\*\*/g, ''))) fail('mask_made_bold', '가린 지번 별표 때문에 엉뚱한 글자가 굵게 표시됨');
   SG.gradeText(text, { kind: Q.kind }).forEach(v => fail(v.code, v.why, null, v.sev));
   /* ④ 이어 묻기 '그다음은?' — 같은 기준·겹침 없음·순서 이어짐 */
@@ -72,7 +87,7 @@ function one(Q, L, out) {
     if (!F.expect || !F.expect.same || !F.expect.offset) return;
     const m2 = F.expect.metric || metric;
     if (m2 !== metric) return;   // '최고가' 다음 '그다음으로 저렴한' 처럼 기준을 바꾼 이어 묻기는 새 질문으로 봄(겹침·순서 판정 안 함)
-    const R2 = NR.rank(docs, { kind: Q.kind, metric: m2, n: 5, off: off + n, regionName: sdFull });
+    const R2 = NR.rank(docs, { kind: Q.kind, metric: m2, n: 5, off: off + n, regionName: sdFull, period: pk });   // '그다음은?' 은 앞 질문 기간을 이어 받음(assistant-hybrid.js)
     SG.gradeFollow(R, R2, { metric }).forEach(v => fail(v.code, `[이어 묻기 '${F.q}'] ` + v.why, null, v.sev));
     SG.gradeRows(Q.kind, R2.rows, { pool, period: Q.period === 'none' ? '' : Q.period, to, regionNames: docs.map(x => x.name), metric: metric === 'pp' ? '' : metric })
       .forEach(v => fail(v.code, `[이어 묻기 '${F.q}'] ` + v.why, v.row, v.sev));
@@ -85,7 +100,7 @@ function run(o) {
   const Qs = G.generate({ seed: o.seed || 20261218, n: o.n || 400, full: !!o.full, sidos: o.sidos, kinds: o.kinds });
   const fails = [];
   let graded = 0;
-  Qs.forEach(Q => { const before = fails.length; one(Q, L, fails); graded++; Q._f = fails.length - before; });
+  Qs.forEach(Q => { const before = fails.length; one(Q, L, fails); graded++; Q._f = fails.slice(before).filter(f => f.sev !== 'warn').length; Q._w = fails.length - before - Q._f; });   // 통과율은 치명 오류만(warn '확인 필요'는 묶음 수로만)
   const fam = {};
   fails.forEach(f => { const k = f.code; if (!fam[k]) fam[k] = { n: 0, q: new Set(), ex: [] }; fam[k].n++; fam[k].q.add(f.q); if (fam[k].ex.length < 3) fam[k].ex.push({ q: f.q, why: f.why, row: f.row }); });
   const families = Object.keys(fam).map(k => ({ code: k, n: fam[k].n, questions: fam[k].q.size, ex: fam[k].ex })).sort((a, b) => b.n - a.n);

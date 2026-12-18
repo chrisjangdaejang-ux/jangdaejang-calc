@@ -40,7 +40,8 @@ check('① 정상 거래만 있으면 빼는 것 없음(고정 일반 표)', NR.
 /* ③ 화면 굵은 글씨: AI가 '6\*\*' 로 적어도 전각 별표로 보이고 굵은 글씨가 깨지지 않음 */
 const fs = require('fs');
 const hy = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
-check("③ 화면: 역슬래시 별표(\\*)는 전각 별표로 바꾼 뒤 굵은 글씨 처리", /e\(String\(s\)\.replace\(\/\\\\\\\*\/g, '＊'\)\)/.test(hy));
+{ const HYm = require(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js')), o = HYm.md('- **성수동1가 6\\*\\*** 1,000만 원 · 성수동1가 6** · **서울**', x => x);
+  check("③ 화면: 역슬래시 별표(\\*)·맨 별표(6**) 모두 전각 별표로 바뀌고 굵은 글씨가 깨지지 않음", !/\\/.test(o) && (o.match(/6＊＊/g) || []).length === 2 && /<b>서울<\/b>/.test(o) && !/\*/.test(o), o); }
 { const esc = s => s; const inl = s => esc(String(s).replace(/\\\*/g, '＊')).replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '');
   const out = inl('서울 건물 실거래 중 가장 낮은 사례는 성동구 성수동1가 6\\*\\*로, **2026년 5월 22일 계약된** 1,000만 원이에요.');
   check('③ 실제 화면 글: 6＊＊ 그대로 · 굵은 글씨 한 묶음', /6＊＊로/.test(out) && /<b>2026년 5월 22일 계약된<\/b>/.test(out) && !/\\/.test(out), out); }
