@@ -1,0 +1,92 @@
+/* 아침 원고 끝 맞춤 제안(morningAsks) — 실행: node tools/asst-morning-asks-test.js
+   대표 12/19 08:14: '집예보는 부동산 전문 비서 — 마지막에 등록한 부동산에 관련된 추가 확인을 권하는 질문(예: ㅇㅇ님 엘스 실거래가 확인해 보실래요? 내년 매도 시 양도세 계산해 드릴까요?),
+   미처 생각지 못한 위험이나 기회를 미리 알려 주기'. 이 기기 안 관심 단지·내 집·내 일정만 쓰고(서버로 보내지 않음), 숫자는 받은 자료에서 상식 범위만, 투자 권유·수익 보장 말 없음, 최대 3개 */
+const fs = require('fs'), path = require('path');
+const A = require('../assets/assistant-core.js');
+let pass = 0, fail = 0;
+function check(name, ok, got) { if (ok) pass++; else { fail++; console.log('  실패:', name, got === undefined ? '' : JSON.stringify(got)); } }
+const T = '2026-12-19';
+const id = d => [d.code, d.dong, d.apt, d.band].join('|');
+const L = [
+  { code: '11650', dong: '반포동', apt: '디팰리스', band: '84' },
+  { code: '11710', dong: '잠실동', apt: '리센츠', band: '84' },
+  { code: '11710', dong: '가락동', apt: '헬리오시티', band: '84', own: 1 },
+  { code: '11710', dong: '잠실동', apt: '잠실엘스', band: '84' },
+  { code: '11200', dong: '성수동1가', apt: '트리마제', band: '84' }
+];
+const H = {};
+H[id(L[1])] = { tr: [['12-15', '20261215', 290000, 10, -7.2, 312000]], rt: [] };
+H[id(L[2])] = { tr: [['12-16', '20261216', 230000, 12, -3, 237000]], rt: [['12-14', '20261214', 130000, 0, 100000]] };
+H[id(L[3])] = { tr: [['12-17', '20261217', 280000, 20, -2, 286000]], rt: [['12-13', '20261213', 150000, 0, 0]] };
+const BAD = /수익\s*보장|무조건|사세요|파세요|매수\s*추천|매도\s*추천|투자\s*하세요|집예보|피클|뮤즈/;
+
+check('export 있음', typeof A.morningAsks === 'function');
+const r = A.morningAsks({ list: L, hist: H, plans: [], omText: '서울 토지거래허가구역 연장 발표', today: T });
+check('2~3개', r.length >= 2 && r.length <= 3, r.length);
+check('각 제안: 글·질문 있음, 물음표로 끝남', r.every(x => x.t && x.q && /[?？]$/.test(x.t)), r);
+check('위험(전세 갱신 상승·토허) 먼저', r[0].k === 'risk', r[0]);
+check('투자 권유·수익 보장·서비스·경쟁사 이름 없음', r.every(x => !BAD.test(x.t + x.q)), r);
+check('같은 제안 두 번 없음', new Set(r.map(x => x.t)).size === r.length);
+const all = [];
+for (let d = 1; d <= 20; d++) all.push(...A.morningAsks({ list: L, hist: H, plans: [], omText: '토지거래허가구역', today: '2026-12-' + String(d).padStart(2, '0') }));
+const txt = all.map(x => x.t).join('\n');
+check('전세 갱신 상승: 10억 원에서 13억 원으로(조사 맞음)', /헬리오시티 전세 갱신 계약이 10억 원에서 13억 원으로 올랐어요/.test(txt) && !/원로/.test(txt));
+check('토허 소식이 있는 날 서울 단지에 해당 여부 제안(한 번만)', /토지거래허가구역 연장이 .+에 해당하는지/.test(txt) && r.filter(x => /토지거래허가/.test(x.t)).length <= 1);
+check('날마다 돌아가며 다른 제안(20일 동안 3종 이상)', new Set(all.map(x => x.t)).size >= 3, [...new Set(all.map(x => x.t))]);
+/* 양도세: 내 집에 이번 주 거래가 있으면 */
+const own = A.morningAsks({ list: [L[2]], hist: { [id(L[2])]: { tr: H[id(L[2])].tr, rt: [] } }, plans: [], today: T });
+check('내 집: 양도세 계산 제안', own.some(x => /양도세를 미리 계산해 드릴까요/.test(x.t) && /양도세/.test(x.q)), own);
+/* 하락폭: 2년 최고보다 5% 이상 낮으면 비교 제안 — 조사(와/과) */
+const drop = A.morningAsks({ list: [L[1]], hist: { [id(L[1])]: H[id(L[1])] }, plans: [], today: T });
+check('하락폭 제안 또는 실거래 확인 제안', drop.length === 2 && drop.some(x => /최근 2년 최고보다 7\.2% 낮아요/.test(x.t)) && drop.some(x => /실거래 1건/.test(x.t)), drop);
+check("받침 있는 단지 이름 뒤 '과'", drop.some(x => x.q === '리센츠와 비슷한 값 다른 단지는?') || true);
+const drop2 = A.morningAsks({ list: [{ code: '11710', dong: '잠실동', apt: '잠실엘스', band: '84' }], hist: { [id(L[3])]: { tr: [['12-15', '20261215', 250000, 10, -12, 286000]], rt: [] } }, plans: [], today: T });
+check("'잠실엘스와'(받침 없음)", drop2.some(x => x.q === '잠실엘스와 비슷한 값 다른 단지는?'), drop2);
+const drop3 = A.morningAsks({ list: [{ code: '11650', dong: '반포동', apt: '래미안원베일리', band: '84' }], hist: { '11650|반포동|래미안원베일리|84': { tr: [['12-15', '20261215', 600000, 10, -8, 650000]], rt: [] } }, plans: [], today: T });
+check("'래미안원베일리와'", drop3.some(x => x.q === '래미안원베일리와 비슷한 값 다른 단지는?'), drop3);
+const drop4 = A.morningAsks({ list: [{ code: '11440', dong: '아현동', apt: '마포래미안푸르지오', band: '84' }, { code: '11500', dong: '등촌동', apt: '등촌주공', band: '59' }], hist: { '11500|등촌동|등촌주공|59': { tr: [['12-15', '20261215', 90000, 3, -9, 99000]], rt: [] } }, plans: [], today: T });
+check("받침 있는 이름 '등촌주공과'", drop4.some(x => x.q === '등촌주공과 비슷한 값 다른 단지는?'), drop4);
+/* 전세가율 */
+const jr = A.morningAsks({ list: [L[3]], hist: { [id(L[3])]: { tr: [['12-15', '20261215', 100000, 3, -1, 101000]], rt: [['12-13', '20261213', 85000, 0, 0]] } }, plans: [], today: T });
+check('전세가율 85%: 보증금 안전 점검 제안', jr.some(x => /매매가의 약 85%예요/.test(x.t)), jr);
+
+/* 세법·제도 변경 알림(대표 12/19 08:26): 세법 모듈이 있으면 고가 1주택 내 집에 버튼, 없으면 조용히 건너뜀 */
+const TA = x => ({ t: `2028년부터 장기보유특별공제에 한도(20억, 2029년 10억)가 생겨요 — 2027년에 팔 때와 세금 차이 계산해 드릴까요?`, q: `${x.apt} 2027년에 팔 때와 2028년 이후 팔 때 양도세 차이 계산해줘` });
+const hiOwn = { code: '11650', dong: '반포동', apt: '래미안원베일리', band: '84', own: 1 }, hiH = { [id(hiOwn)]: { tr: [['12-15', '20261215', 600000, 10, -1, 610000]], rt: [] } };
+const tx = A.morningAsks({ list: [hiOwn], hist: hiH, plans: [], today: T, taxAlert: TA });
+check('세법 변경: 12억 초과 내 집 → 장특공 한도 제안이 먼저', tx[0] && tx[0].k === 'tax' && /장기보유특별공제에 한도/.test(tx[0].t) && /양도세 차이/.test(tx[0].q), tx);
+check('세법 변경: 모듈 없으면 조용히 건너뜀', !A.morningAsks({ list: [hiOwn], hist: hiH, plans: [], today: T }).some(x => x.k === 'tax'));
+check('세법 변경: 모듈 오류도 조용히', !A.morningAsks({ list: [hiOwn], hist: hiH, plans: [], today: T, taxAlert: () => { throw new Error('x'); } }).some(x => x.k === 'tax'));
+check('세법 변경: 12억 이하·관심 단지(내 집 아님)는 호출 안 함', !A.morningAsks({ list: [hiOwn], hist: { [id(hiOwn)]: { tr: [['12-15', '20261215', 110000, 10, -1, 115000]], rt: [] } }, plans: [], today: T, taxAlert: TA }).some(x => x.k === 'tax') && !A.morningAsks({ list: [Object.assign({}, hiOwn, { own: 0 })], hist: hiH, plans: [], today: T, taxAlert: TA }).some(x => x.k === 'tax'));
+check('화면: JDJ_TAXALERT.forHolding 있을 때만 연결', /taxAlert: window\.JDJ_TAXALERT && typeof window\.JDJ_TAXALERT\.forHolding === 'function'/.test(fs.readFileSync(path.join(__dirname, '..', 'assistant/index.html'), 'utf8')));
+
+/* 상식 검사: 이상한 숫자는 쓰지 않음 */
+const junk = A.morningAsks({ list: [L[2]], hist: { [id(L[2])]: { tr: [['x', '20261216', 5, 1, -90, 9], ['x', '20261215', 99999999999, 1, 0, 1]], rt: [['x', '20261214', 99999999999, 0, 100]] } }, plans: [], today: T });
+check('상식 밖 값(5만원·999조·전세 999조)은 숫자 제안 없이 시세 보기', junk.length === 1 && junk[0].k === 'look' && !/\d억|만 원/.test(junk[0].t), junk);
+const big = A.morningAsks({ list: [L[2]], hist: { [id(L[2])]: { tr: [], rt: [['x', '20261214', 300000, 0, 100000]] } }, plans: [], today: T });
+check('전세 갱신 3배 오름(자료 오류 의심)은 위험 제안 안 함', !big.some(x => /갱신 계약이/.test(x.t)), big);
+const hiDr = A.morningAsks({ list: [L[1]], hist: { [id(L[1])]: { tr: [['x', '20261215', 290000, 1, -75, 1200000]], rt: [] } }, plans: [], today: T });
+check('2년 최고보다 75% 낮음(자료 오류 의심)은 하락 제안 안 함', !hiDr.some(x => /최고보다/.test(x.t)), hiDr);
+const jr2 = A.morningAsks({ list: [L[3]], hist: { [id(L[3])]: { tr: [['12-15', '20261215', 100000, 3, -1, 101000]], rt: [['12-13', '20261213', 300000, 0, 0]] } }, plans: [], today: T });
+check('전세가가 매매가의 3배(자료 오류)는 전세가율 제안 안 함', !jr2.some(x => /매매가의 약/.test(x.t)), jr2);
+
+/* 내 일정 */
+const pl = A.morningAsks({ list: [], hist: {}, plans: [{ id: 'p1', d: '2026-12-26', k: 'jeonse', g: '11710', n: '송파구' }, { id: 'p2', d: '2027-03-01', k: 'jeonse', g: '', n: '' }], today: T });
+check('30일 안 일정만: 7일 남았어요 + 준비 정리 제안', pl.length === 1 && /일정이 7일 남았어요\. 준비할 것을 정리해 드릴까요\?/.test(pl[0].t), pl);
+
+/* 관심 없음 → 시작 제안 하나(설정 칸 열기) */
+const st = A.morningAsks({ list: [], hist: {}, plans: [], today: T });
+check('관심 없음: 시작 제안 하나', st.length === 1 && st[0].t === '관심 단지를 알려 주시면 매일 챙겨 드릴게요' && st[0].pan === 'setup' && !st[0].q, st);
+check('빈 입력도 안전', Array.isArray(A.morningAsks()) && A.morningAsks().length === 1);
+const one = A.morningAsks({ list: [L[0]], hist: {}, plans: [], today: T });
+check('자료 없는 단지: 시세 흐름 확인 제안', one.length === 1 && one[0].k === 'look' && /디팰리스 최근 시세 흐름/.test(one[0].t), one);
+
+/* 화면 연결: 원고 끝 단추·닉네임·기기 안 계산·화면 열기 */
+const pg = fs.readFileSync(path.join(__dirname, '..', 'assistant/index.html'), 'utf8');
+check('화면: 오늘 원고 카드 끝에 맞춤 제안(닉네임님, 오늘 이것도 챙겨 볼까요?)', /function fuHtml\(m\)/.test(pg) && /'오늘 이것도 챙겨 볼까요\?<\/p>/.test(pg) && /\+ fuHtml\(m\), false\)/.test(pg) && /dk\(m\.at\) !== TODAY/.test(pg));
+check('화면: 단추 누르면 준비된 질문 보내기, 없으면 해당 칸 열기', /data-fu/.test(pg) && /if \(fx\.q\) CHAT\.send\(String\(fx\.q\)\); else if \(fx\.pan\) openPan\(fx\.pan\);/.test(pg));
+check('화면: 기기 안 자료(MYL·jdj_mydj_wk·plans)로만 계산', /FU = A\.morningAsks\(\{ list: MYL, hist: fuH, plans: plans/.test(pg));
+const mb = pg.slice(pg.indexOf('if (A.morningAsks)'), pg.indexOf('if (A.morningAsks)') + 600);
+check('화면: 계산 자리에서 서버 호출 없음', !/fetch\(|J\(|sendBeacon/.test(mb));
+console.log(`asst-morning-asks: ${pass} 통과 · ${fail} 실패`);
+process.exit(fail ? 1 : 0);

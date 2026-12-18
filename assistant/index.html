@@ -32,7 +32,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=30"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=23"></script>
+<script src="../assets/assistant-core.js?v=24"></script>
 <script src="../assets/asst-ctx.js?v=5"></script>
 <script src="../assets/amem.js?v=5"></script>
 <script src="../assets/auth.js?v=14"></script>
@@ -333,6 +333,7 @@ html,body{overflow-x:clip}
 .k-cy{--kc:var(--k-cy);--kb:var(--k-cy-b)}.k-plan{--kc:var(--k-plan);--kb:var(--k-plan-b)}.k-my{--kc:var(--k-my);--kb:var(--k-my-b)}.k-etc{--kc:var(--k-etc);--kb:var(--k-etc-b)}
 /* 마지막 말: 질문 + 질문 단추 2~3개 */
 #chat .arow .gb.bot.ask2{font-size:15.5px;font-weight:600;padding:9px 14px;white-space:normal}
+.arow .fu{margin-top:10px}.arow .fu p{margin:0 0 6px;font-size:14px;font-weight:800;color:var(--a-sub,#555)}
 .arow .qs2{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .arow .qs2 button{font:inherit;font-size:14px;font-weight:800;min-height:44px;padding:0 13px;border-radius:999px;border:1.5px solid var(--a-chip-bd);background:var(--a-chip);color:var(--a-chip-tx);cursor:pointer;text-align:left}
 #chat .arow .gb.bot.mr{padding:2px 12px;border-style:dashed}
@@ -710,7 +711,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.gone || (m.hello && /따로 챙길 새 소식이 없어요/.test(m.t || ''))) return '';
     var cont = contOf(i, L);
     /* 대표 전용 첫 아침 톡(engine #132 원고 — 글자 그대로, [더 보기] 없이 전체) + 선택 단추(누를 때만 질문) */
-    if (m.om) return row('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' + omBody(m) + '</div>' + (m.choices && m.choices.length ? '<div class="qs2" role="group" aria-label="골라서 물어보기">' + m.choices.map(function (c, k) { return '<button type="button" data-omq="' + k + '" data-id="' + esc(m.id) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : ''), false);
+    if (m.om) return row('<div class="gb bot om" style="white-space:pre-line;max-width:100%">' + omBody(m) + '</div>' + (m.choices && m.choices.length ? '<div class="qs2" role="group" aria-label="골라서 물어보기">' + m.choices.map(function (c, k) { return '<button type="button" data-omq="' + k + '" data-id="' + esc(m.id) + '">' + esc(c[0]) + '</button>'; }).join('') + '</div>' : '') + fuHtml(m), false);
     /* 잠시 둔 길잡이 흐름: 새 질문 답 맨 아래 작은 단추 하나(말풍선 없음 — 대표 12/14 09:57 '잠시 두고' 첫 말풍선이 군더더기). 누른 뒤엔 아무것도 안 그림 */
     if (m.pzOnly) return m.pz ? row('<div class="qs2 pzq"><button type="button" data-qv="^rs:' + esc(m.id || '') + '">아까 ' + esc(m.pzt || '하던 얘기') + ' 이어서 하기</button></div>', true) : '';
     if (m.am) return nbHtml(m.am, m.push, cont);
@@ -1026,12 +1027,20 @@ html body.gchat-on .jtab{display:flex!important}
   var OMX = window.JDJ_OWNERMSG || null, OMID = '';
   /* 대표 원고 + 내 단지 블록(오늘 원고일 때만, 인사 문단 바로 다음) — 블록은 이 기기에서 계산한 값(MYDJ) */
   var MYDJ = null;
+  /* 아침 원고 끝 '오늘 이것도 챙겨 볼까요?'(대표 12/19 08:14): 관심 단지·내 집·내 일정으로 이 기기에서만 고른 제안 최대 3개(서버로 보내지 않음) */
+  var FU = [];
   function omBody(m) {
     var H = function (t) { return OMX ? OMX.html(t) : esc(t); }, t = String(m.t || '');
     if (!MYDJ || !MYDJ.list || !MYDJ.list.length || !m.at || dk(m.at) !== TODAY) return H(t);
     var i = t.indexOf('\n\n'), first = i > 0 ? t.slice(0, i) : t, rest = i > 0 ? t.slice(i + 2) : '';
     var blk = '<div class="omdj"><b>내 단지 이번 주</b><ul>' + MYDJ.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><small>' + esc(MYDJ.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
     return H(first) + blk + (rest ? H(rest) : '');
+  }
+  function fuHtml(m) {
+    if (!FU.length || !m || !m.at || dk(m.at) !== TODAY) return '';
+    var nk = String(st.get('jdj_nick') || '').replace(/[<>&"'{}]/g, '').trim().slice(0, 12);
+    return '<div class="fu"><p>' + (nk ? esc(nk) + '님, ' : '') + '오늘 이것도 챙겨 볼까요?</p><div class="qs2" role="group" aria-label="맞춤 확인 제안">' +
+      FU.map(function (x, k) { return '<button type="button" data-fu="' + k + '">' + esc(x.t) + '</button>'; }).join('') + '</div></div>';
   }
   function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
   function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }
@@ -1240,12 +1249,12 @@ html body.gchat-on .jtab{display:flex!important}
     if (sent && READY && PIN) { WANT = false; PIN.sent(); return; }
     if (PIN && PIN.on()) { PIN.fit(); return; }
     if (entryInteracted && !WANT && !READY) return;   // 계산 중 사용자가 이미 화면을 움직였으면 그대로(ChatGPT PR #48 — 읽던 위치 유지)
-    if (!READY || WANT) { WANT = false; var a = typing() || pushEntry() ? null : anchorEl(); if (a) { jump(a); return; } if (!READY) { if (last) last.scrollIntoView({ block: 'end' }); return; } }
+    if (!READY || WANT) { WANT = false; var a = typing() ? null : anchorEl(); if (a) { jump(a); return; } if (!READY) { if (last) last.scrollIntoView({ block: 'end' }); return; } }
     if (PIN) { if (PIN.end()) PIN.bottom(); return; }
     if (last && last.scrollIntoView) last.scrollIntoView({ block: 'end', behavior: 'auto' });
   }
   /* 홈 화면 추가 안내 한 줄이 대화 맨 위에 생기면(assets/pwa.js) 아직 화면을 만지지 않았을 때 첫인사 자리를 다시 맞춤 */
-  window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted && !typing()) { if (pushEntry()) bottom(); else { var a = anchorEl(); if (a) jump(a); } } });
+  window.addEventListener('jdjpwa:slot', function () { if (READY && !entryInteracted && !typing()) { var a = anchorEl(); if (a) jump(a); else if (pushEntry()) bottom(); } });
   /* #132: 일반 대화 진입과 알림 진입 구별. 실제 오늘 저장된 소식 ID만 세고, 접힌 목록도 포함한다. */
   function todayEntries(L, today) {
     var seen=new Set(), rows=[], count=0;
@@ -1284,8 +1293,11 @@ html body.gchat-on .jtab{display:flex!important}
     updateTodayTalk();
     if (entryInteracted && !hid) return;
     if (typing()) return;
-    if (hid || pushEntry()) { bottom(); return; }
+    /* 대표 12/19 08:14 '창을 열면 제일 하단 글씨가 보여 — 오늘 날짜부터 위에 보여야': 알림으로 열어도 오늘 날짜 줄·오늘 첫 소식이 화면 맨 위.
+       특정 소식 알림(아침 원고가 아닌 것)은 그 소식으로. 오늘 새 소식이 없을 때만 예전처럼 맨 아래 */
+    if (hid && !/^(om|dy):/.test(hid) && goMsg(hid)) return;
     var a = anchorEl(); if (a) { jump(a); return; }
+    if (hid || pushEntry()) { if (showTodayTalk()) return; bottom(); return; }
     if (ME0 >= 0 && document.querySelectorAll('#chat .gb.me').length > ME0) return;   // 방금 보낸 질문·답은 이미 아래에 보여요
     if (NEWB && !document.querySelector('#chat .gb.me')) { try { window.scrollTo(0, 0); } catch (e) {} return; }   // 첫 방문: 머리줄·첫인사가 맨 위
     if (hid) { goMsg(hid); return; }
@@ -1502,6 +1514,8 @@ html body.gchat-on .jtab{display:flex!important}
   $('chat').addEventListener('click', function (e) {
     /* 시작 단추 '우리 동네 시세': '시세'만으로는 어느 곳인지 몰라 길잡이가 엉뚱한 단지(이름에 '동네'가 든 단지)를 고를 수 있어요 → 단지 이름부터 여쭤봐요 */
     if (e.target.closest('[data-sise]')) { T('asst_start', { v: 'sise' }); CHAT.push([{ who: 'me', t: '우리 동네 시세' }, { who: 'bot', t: '시세가 궁금한 아파트 단지 이름을 적어 주세요. 평형도 함께 적으면 더 정확해요(예: 잠실엘스 84㎡, 헬리오시티). 국토교통부 실거래 자료로 바로 찾아 드릴게요.' }]); setTimeout(function () { try { $('gcIn').focus(); } catch (x) {} }, 50); return; }
+    var fub = e.target.closest('[data-fu]');
+    if (fub) { var fx = FU[+fub.getAttribute('data-fu')]; if (fx) { T('asst_fu', { k: fx.k }); if (fx.q) CHAT.send(String(fx.q)); else if (fx.pan) openPan(fx.pan); } return; }
     var omb = e.target.closest('[data-omq]');
     if (omb) { var omm = CHAT.find(omb.getAttribute('data-id')), oc = omm && omm.choices && omm.choices[+omb.getAttribute('data-omq')]; if (oc && oc[1]) { T('asst_owner_choice', { v: +omb.getAttribute('data-omq') }); CHAT.send(String(oc[1])); } return; }
     var cyb = e.target.closest('[data-cy]'); if (cyb && ACY) { cyClick(cyb); return; }
@@ -1842,11 +1856,18 @@ html body.gchat-on .jtab{display:flex!important}
     var id = TH.hashId(location.hash); if (!id || id === goneTo) return;
     T('asst_open', { v: 'push' });
     goneTo = id;
-    if (!typing()) bottom();
+    if (!typing()) pushView(id);
+  }
+  /* 열린 채로 알림을 눌렀을 때도 첫 진입과 같은 규칙(대표 12/19 08:14): 특정 소식 알림은 그 소식, 아침 원고·그 밖에는 오늘 날짜 줄부터, 오늘 소식이 없을 때만 맨 아래 */
+  function pushView(id) {
+    if (id && !/^(om|dy):/.test(id) && goMsg(id)) return;
+    var a = anchorEl(); if (a) { jump(a); return; }
+    if (showTodayTalk()) return;
+    bottom();
   }
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {}; if (d.t !== 'jdj-asst-open') return;
-    omCheck('push').catch(function () {}).then(takeInbox).then(function () { WANT = false; if (!typing()) bottom(); });
+    omCheck('push').catch(function () {}).then(takeInbox).then(function () { WANT = false; if (!typing()) pushView(String(d.m || '')); });
   });
   window.addEventListener('hashchange', function () { goneTo = ''; fromHash(); });
   document.addEventListener('visibilitychange', omResume);   // P0 #132: 설치 앱·탭으로 돌아올 때 오늘 원고 다시 확인
@@ -2050,6 +2071,10 @@ html body.gchat-on .jtab{display:flex!important}
         /* 대표 원고가 있는 날: 블록을 원고 맨 위(인사 바로 다음)에 그려 넣음(원고 글자·omApply 는 그대로 — 그릴 때만), 접힌 소식 줄로 보내지 않음 */
         MYDJ = mw.card || null;
         if (mw.card && !omRow()) MSGS.unshift(mw.card); else if (omRow() && CHAT) CHAT.repaint(true); } catch (e2) {} }
+      if (A.morningAsks) { try { var fuH = {}; try { fuH = JSON.parse(LSO.getItem('jdj_mydj_wk') || '{}') || {}; } catch (e3) {}
+        FU = A.morningAsks({ list: MYL, hist: fuH, plans: plans, areas: prefs.areas, omText: (omRow() || {}).t || '', today: TODAY,
+          taxAlert: window.JDJ_TAXALERT && typeof window.JDJ_TAXALERT.forHolding === 'function' ? function (x) { return window.JDJ_TAXALERT.forHolding(x); } : null });
+        if (omRow() && CHAT) CHAT.repaint(true); } catch (e4) { FU = []; } }
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
       var oh = CHAT.find ? CHAT.find('hello@' + TODAY) : null; if (oh && /따로 챙길 새 소식이 없어요/.test(oh.t || '')) { oh.id = 'hello-old@' + TODAY; oh.gone = 1; }
