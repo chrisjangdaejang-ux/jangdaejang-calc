@@ -31,7 +31,20 @@ check('④ 건물 답에 범위 한 줄', /건물 한 동을 통째로 산 거�
 check('④ 큰 건물(대지 3,525㎡·연면적 59,500㎡)·작은 단독 건물(대지 62.8㎡)은 한 칸으로 보지 않음', !NR.unitLike([0, '', '', '', '', 59500.43, 3525.1, null, 69745300]) && !NR.unitLike([0, '', '', '', '', 38.84, 62.8, null, 228000]));
 check('④ 대지 5.8㎡·건물 9.3㎡(시장 안 한 칸)는 건물이 아님', NR.unitLike([0, '', '', '', '', 9.28, 5.8, null, 8000]));
 check('① 1위는 일반 거래 중 가장 싼 52억', R.rows[0] && R.rows[0].amt === 520000, R.rows[0]);
-check('① 뺀 건수를 답 근거에 밝힘', R.odd === 1 && /10배 넘게 싸거나 비싸게 신고된 1건/.test(R.basis) && /순위에서 뺐어요/.test(R.basis), R.basis);
+check('① 이상 거래는 순위에서 빼고 참고에 따로 적었다고 근거에 밝힘', R.odd === 1 && /10배 넘게 싸거나 비싸게 신고된 거래/.test(R.basis) && /순위에서는 빼고, 아래 '참고'에 이유와 함께 따로 적었어요/.test(R.basis), R.basis);
+/* 대표 12/19 06:58: 이상 거래를 무조건 빼지 말고 — 일반 거래 순위를 먼저, '참고 — 이런 거래도 있었어요'에 이유와 함께 */
+check('⑤ 참고 칸 제목', R.noteHead === '참고 — 이런 거래도 있었어요', R.noteHead);
+check('⑤ 참고 1번은 성수동1가 1,000만 원 — 대지 ㎡당 1.6만 원·보통 값의 1%도 안 됨·같은 날 같은 지번 255억 묶음 거래 일부', (R.notes || [])[0] && /성수동1가 6＊＊/.test(R.notes[0]) && /1,000만 원/.test(R.notes[0]) && /대지 ㎡당 1\.6만 원/.test(R.notes[0]) && /1%도 안 돼 정상 거래로 보기 어려워요/.test(R.notes[0]) && /같은 날 같은 지번에 255억 원 거래가 함께 신고돼 있어, 여러 필지·건물을 묶어 판 거래의 일부일 가능성이 커요/.test(R.notes[0]), R.notes);
+check('⑤ 일반 1위(52억)보다 비싼 70억 지분 거래는 가장 싼 참고에 안 나옴', !(R.notes || []).some(x => /70억 원/.test(x)), R.notes);
+{ const d2 = { to: '202611', tr: { g: g.concat([[20260601, '성수동2가', '5**', '제2종근린생활', '준공업', 100, 120, null, 30000, 2, 1990]]), c: [] }, sum: { g: {} } };
+  const R2 = NR.rank([{ code: '11200', name: '서울 성동구', doc: d2 }], { kind: 'building', metric: 'lo', n: 5, regionName: '서울' });
+  check('⑤ 일반 1위보다 싼 지분 거래(3억)는 참고에 지분 거래 설명과 함께', (R2.notes || []).some(x => /3억 원/.test(x) && /지분 거래예요/.test(x)) && !R2.rows.some(r => r.amt === 30000), R2.notes); }
+check('⑤ 참고 거래는 순위(rows·lines)에 없음', !R.lines.some(l => /1,000만 원/.test(l)), R.lines);
+check('⑤ 구분상가(충무로 2,000만 원)는 건물 참고에도 없음(이상 거래가 아니라 다른 종류)', !(R.notes || []).some(x => /충무로/.test(x)), R.notes);
+{ const S = NR.rank([{ code: '11200', name: '서울 성동구', doc }], { kind: 'shop', metric: 'lo', n: 5, regionName: '서울' });
+  check('⑤ 상가 질문: 충무로4가 2,000만 원은 일반 구분상가 순위에(참고 아님)', S.rows.some(r => r.amt === 2000) && !(S.notes || []).some(x => /충무로/.test(x)), [S.rows.map(r => r.amt), S.notes]); }
+check('⑤ 높은 순 답에는 싼 이상 거래 참고를 붙이지 않음', !(RH0().notes || []).some(x => /1,000만 원/.test(x)));
+function RH0() { return NR.rank([{ code: '11200', name: '서울 성동구', doc }], { kind: 'building', metric: 'hi', n: 5, regionName: '서울' }); }
 check("② 가린 지번은 굵은 글씨와 헷갈리지 않는 전각 별표('7＊＊'), 반각 별표·역슬래시 없음", R.lines.every(l => !/\*|\\/.test(l)) && R.lines.some(l => /＊＊/.test(l)), R.lines);
 const RH = NR.rank([{ code: '11200', name: '서울 성동구', doc }], { kind: 'building', metric: 'hi', n: 5, regionName: '서울' });
 check('① 높은 순위는 정상 255억이 1위', RH.rows[0] && RH.rows[0].amt === 2550000, RH.rows[0]);

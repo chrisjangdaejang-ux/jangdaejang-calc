@@ -82,6 +82,7 @@ function one(Q, L, out) {
     [raw, esc2].forEach(v => { const p2 = strip(HY.md(`- **${r.d} ${v}** ${r.g}`, esc)); if (/\\/.test(p2) || (p2.indexOf(raw) < 0 && p2.indexOf(NR.mj ? NR.mj(raw) : raw) < 0 && !/[0-9０-９][＊*]/.test(p2))) fail('mask_ai_text', `AI 글 '${v}' 가린 지번이 화면에서 깨짐: ${p2.slice(0, 40)}`); }); });
   if (/<b>/.test(html) && !/\*\*[^*]+\*\*/.test(text.replace(/\d\*\*/g, ''))) fail('mask_made_bold', '가린 지번 별표 때문에 엉뚱한 글자가 굵게 표시됨');
   SG.gradeText(text, { kind: Q.kind }).forEach(v => fail(v.code, v.why, null, v.sev));
+  if (SG.gradeNotes) SG.gradeNotes(R).forEach(v => fail(v.code, v.why, null, v.sev));   // 참고 칸(이상 거래 설명) — 허용하되 이유·겹침 검사
   /* ④ 이어 묻기 '그다음은?' — 같은 기준·겹침 없음·순서 이어짐 */
   (Q.follow || []).forEach(F => {
     if (!F.expect || !F.expect.same || !F.expect.offset) return;
