@@ -108,7 +108,10 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   const AP = require('../assets/asst-push.js');
   const keys = { p: b64u(uaPub), a: b64u(auth) };
   const s0 = AP.subBody('https://fcm.googleapis.com/x', {}, false, '', keys), s1b = AP.subBody('https://fcm.googleapis.com/x', {}, true, '', keys);
-  check('⑥ 신청: 공개 키는 함께 · 카카오 세션은 미리 보기 기기만', s0.k && s0.k.p === keys.p && !('s' in s0) && s1b.s === 'a'.repeat(64));
+  check('⑥ 신청: 공개 키는 함께 · 카카오 로그인 세션은 미리 보기 여부와 상관없이 보냄(12/18 20:14 대표 휴대폰이 미리 보기 기기가 아니라 대표 기기 0대)', s0.k && s0.k.p === keys.p && s0.s === 'a'.repeat(64) && s1b.s === 'a'.repeat(64));
+  global.JDJ_AUTH = { sessTok: () => '' };
+  check('⑥ 로그인 안 한 기기: 세션 없음', !('s' in AP.subBody('https://fcm.googleapis.com/x', {}, false, '', keys)));
+  global.JDJ_AUTH = { sessTok: () => 'a'.repeat(64) };
   check('⑥ 모양 틀린 키는 안 보냄', !('k' in AP.subBody('https://fcm.googleapis.com/x', {}, false, '', { p: 'x', a: 'y' })));
   check('⑥ 브라우저 구독에서 공개 키 꺼내기', JSON.stringify(AP.keysOf({ toJSON: () => ({ keys: { p256dh: keys.p, auth: keys.a } }) })) === JSON.stringify(keys) && AP.keysOf({}) === null);
 
