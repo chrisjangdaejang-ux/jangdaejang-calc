@@ -221,7 +221,9 @@ function otherNames(allowed) {
   FAMOUS.forEach(x => out.add(x));
   return [...out].filter(x => !COMMONW.has(x) && !al.has(x) && ![...al].some(a => a.includes(x) || x.includes(a)) && x.length >= 2);
 }
-const mention = (text, names) => names.some(n => text.includes(n));
+// #367 MX044 '이사하는 날'의 동사를 부산 사하로 세지 않는다. 정식 지명은 붙여 써도 인정.
+const placeIn = (text, n) => n === '사하' ? text.includes('사하구') || /(?:^|[^가-힣]|부산)사하(?:에서|에|의|로|는|도|역|$|[^가-힣])/.test(text) : text.includes(n);
+const mention = (text, names) => names.some(n => placeIn(text, n));
 
 /* 첫 질문 템플릿(존댓말 꼴 — 반말·짧은 말은 아래에서 바꿈). {P}지역 {T}종류 {D}거래 {M}가격 {P2}비교 지역 {TX}세금 */
 const Q0 = {
@@ -329,7 +331,7 @@ const near = (a, v, f) => a >= v / f && a <= v * f;
 function check(mx, text) {
   const t = String(text || '').replace(/\*\*/g, ''), fails = [];
   if (!mx || !t.trim()) return fails;
-  const R = mx.region, has = mention(t, R.names), other = otherNames(R.allowed).filter(n => t.includes(n));
+  const R = mx.region, has = mention(t, R.names), other = otherNames(R.allowed).filter(n => placeIn(t, n));
   if (mx.regionMust && !has) fails.push(`조합: 지역 빠짐(물은 곳 ${R.sido} ${R.sgg}${other.length ? ' · 답은 ' + other.slice(0, 3).join('·') : ''})`);
   else if (!has && other.length) fails.push(`조합: 다른 지역 답(물은 곳 ${R.sido} ${R.sgg} · 답은 ${other.slice(0, 3).join('·')})`);
   /* 종류: 물은 종류 말이 없고 다른 종류 말만 있으면 */
