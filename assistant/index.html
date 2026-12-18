@@ -1647,7 +1647,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (!tok || betaTok() || !/^https:\/\/script\.google\.com\//.test(api)) return;
     var msg = function (t) { $('omtMsg').textContent = t; };
     var show = function (r) {
-      if (!r.n) return msg('보낼 대표 기기가 없어요. 위 [휴대폰 알림 켜기]를 대표 카카오 로그인 상태에서 다시 눌러 주세요.' + (r.noKey ? ' (알림은 켜져 있지만 열쇠가 없는 기기 ' + r.noKey + '대 — 이 화면을 한 번 열면 자동으로 채워져요)' : ''));
+      if (!r.n) return msg('보낼 대표 기기가 없어요. 위 [휴대폰 알림 켜기]를 대표 계정으로 로그인한 상태에서 다시 눌러 주세요.' + (r.noKey ? ' (알림은 켜져 있지만 열쇠가 없는 기기 ' + r.noKey + '대 — 이 화면을 한 번 열면 자동으로 채워져요)' : ''));
       msg(r.okN ? '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 시험 알림이 왔으면 내일 아침 8시 비서톡도 같은 길로 와요.' + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
     };
     var watch = function () {
