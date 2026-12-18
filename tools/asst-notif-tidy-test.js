@@ -35,7 +35,7 @@ ok(R.f.wkWord(Date.parse('2026-12-06T03:00:00Z')) === '주말에', '일요일은
 ok(run(L).r === false, '두 번째엔 바꿀 것 없음');
 // ⑤ 예전 판이 7개를 다 펼쳐 저장 → 3개 + 더 보기 1개
 L = [{ who: 'bot', hello: 1, v: 2, n: 7, id: 'hello@' + TODAY, t: '좋은 아침이에요 오늘 눈여겨볼 소식 7가지 골라 왔어요', at: t0 }]
-  .concat([1, 2, 3, 4, 5, 6, 7].map(i => ({ who: 'bot', id: 'p:k' + i, at: t0 + i, am: { kind: 'hot', head: 'H' + i, short: 'H' + i } })));
+  .concat([1, 2, 3, 4, 5, 6, 7].map(i => ({ who: 'bot', id: 'p:k' + i, at: t0 + i, am: { kind: 'hot', head: '아파트 소식 H' + i, short: '아파트 소식 H' + i } })));
 run(L);
 const vis = L.filter(r => !r.gone && (r.am || r.more));
 ok(/소식 3가지 골라 왔어요 · 더 보기 4$/.test(L.find(r => r.hello).t), '첫인사 숫자 = 보이는 3 · 더 보기 4: ' + L.find(r => r.hello).t);
