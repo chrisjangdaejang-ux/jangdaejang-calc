@@ -283,21 +283,21 @@ check('#196 다시 구독: 예전 기기 번호(32자 해시)만 prev 로 더 �
 check('알림 신청: 시·군·구 코드는 중요 알림에 따로 동의했을 때만, 5자리 최대 3개', (() => { const b = AP.subBody('https://fcm.googleapis.com/x', { urgent: true, codes: ['99110', '99110', '1', '99120', '99130', '99140', '가나구'] }); return JSON.stringify(b.g) === '["99110","99120","99130"]'; })());
 check('알림 끄기·열림 표시: 칸이 정해진 것뿐(열림은 기기 번호만)', Object.keys(AP.unsubBody('e')).sort().join() === 'action,e' && JSON.stringify(AP.openBody('ab<x>12')) === '{"action":"pushOpen","id":"ab12"}');
 const apSrc = read('assets/asst-push.js');
-check('알림 화면 코드: 관심 단지·이름·문장을 보내는 칸 없음(POST 몸통은 subBody·unsubBody·openBody 만)', (apSrc.match(/post\(/g) || []).length === 4 && /post\(subBody\(/.test(apSrc) && /post\(unsubBody\(/.test(apSrc) && /post\(openBody\(/.test(apSrc) && !/apt|danji|msg|title:/.test(apSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/showNotification\(title, \{[^}]*\}/, '')));
+check('알림 화면 코드: 관심 단지·이름·문장을 보내는 칸 없음(POST 몸통은 subBody·unsubBody·openBody 만 — 신청은 처음 켤 때·앱 열 때 되살리기 두 곳)', (apSrc.match(/post\(/g) || []).length === 5 && /post\(subBody\(/.test(apSrc) && /post\(unsubBody\(/.test(apSrc) && /post\(openBody\(/.test(apSrc) && !/apt|danji|msg|title:/.test(apSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/showNotification\(title, \{[^}]*\}/, '')));
 check('알림: 비밀 열쇠는 화면·설정에 없음(공개 열쇠 칸만)', /PUSH_PUBLIC_KEY: '',/.test(cfg) && !/PRIVATE/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|[A-Z_]+:.*비밀).*$/gm, '')) && !/VAPID_PRIVATE_KEY/.test(apSrc + page));
 const pwSrc = read('tools/push-wake.js');
 check('깨우기 신호: 내용(payload) 없음 — sendNotification(구독, null, …) · 로그에 기기 주소 없음', PW.sendArgs({ e: 'https://fcm.googleapis.com/x', id: 'a' }, 'm', { pub: 'p', priv: 'k' })[1] === null && Object.keys(PW.sendArgs({ e: 'https://x/y' }, 'm', { pub: 'p', priv: 'k' })[0]).join() === 'endpoint' && !/console\.log\([^)]*(\.e\b|endpoint|items\[)/.test(pwSrc));
 check('깨우기 신호: 품질검사 차단·오늘 자료 없음이면 보내지 않음', PW.gate({ date: '2026-12-04', mode: 'hold' }, '2026-12-04').go === false && PW.gate({ date: '2026-12-03', mode: 'normal' }, '2026-12-04').go === false && PW.gate(null, '2026-12-04').go === false && PW.gate({ date: '2026-12-04', mode: 'supplement' }, '2026-12-04').go === true);
 check('깨우기 신호: 중요 알림은 신고가 나온 지역만(수집 실패 지역 빼고)', JSON.stringify(PW.urgentCodes({ areas: [{ g: '99110', hi: 1 }, { g: '99120', hi: 0 }, { g: '99130', hi: 2 }] }, { areas_fail: ['99130'] })) === '["99110"]');
 check('깨우기 신호: 결과 나누기(도착·만료 지움·실패 그대로)', (() => { const a = { ok: [], gone: [], err: 0 }; PW.sortResult('a', 201, a); PW.sortResult('b', 410, a); PW.sortResult('c', 404, a); PW.sortResult('d', 500, a); return a.ok.join() === 'a' && a.gone.join() === 'b,c' && a.err === 1; })());
-check('서비스 워커: push → 기기 안에서 문장 만들기(받은 내용 안 읽음) · 누르면 내 비서 열기', /addEventListener\('push'/.test(swSrc) && /addEventListener\('notificationclick'/.test(swSrc) && !/e\.data\.(json|text)/.test(swSrc) && /A\.pushText\(msgs\)/.test(swSrc) && /openWindow\(href\)/.test(swSrc) && !/JDJ_AGENTS|script\.google/.test(swSrc));
+check('서비스 워커: push → 기기 안에서 문장 만들기(받은 내용은 대표 원고 모양[omPayload]만 읽음 — v169 원고 직접 싣기) · 누르면 내 비서 열기', /addEventListener\('push'/.test(swSrc) && /addEventListener\('notificationclick'/.test(swSrc) && (swSrc.match(/e\.data\.(json|text)/g) || []).length === 1 && /const j = e && e\.data \? e\.data\.json\(\) : null;/.test(swSrc) && /A\.pushText\(msgs\)/.test(swSrc) && /openWindow\(href\)/.test(swSrc) && !/JDJ_AGENTS|script\.google/.test(swSrc));
 check('알림 문장: 차단이면 숫자 없음 · 아니면 가장 중요한 한 줄 + 나머지 개수', (() => { const h = A.pushText(H.filter(m => m.kind === 'hold')), n = A.pushText(P2); return !/\d/.test(h.body) && /자료를 확인하고 있어요/.test(h.body) && /시험숲마을 84㎡대 신고가 9억 8,000만 원.* 외 2가지/.test(n.body) && /집예보 비서 · 오늘 소식 3가지/.test(n.title); })());
 check('열쇠 만들기 화면: 브라우저 안에서만(서버로 보내지 않음) · 검색 제외 · 어디에도 링크 없음', (() => { const k = read('tools/push-keys.html'); return /noindex/.test(k) && !/fetch\(|XMLHttpRequest|sendBeacon|<form/.test(k) && /generateKey/.test(k); })());
 
 /* ---------- ⑥ 서버 v85(알림 신청 보관·180일 정리) ---------- */
 const gsSrc = read('tools/agent-backend.gs');
 check('서버: 파일 맨 위 v85 변경 요약', gsSrc.indexOf('v85 변경 요약') > 0 && gsSrc.indexOf('v85 변경 요약') < gsSrc.indexOf('v84 변경 요약'));
-check('서버: 알림신청 칸은 정해진 것뿐(기기번호·알림주소·아침·지역·만든날·마지막도착·마지막열림)', /PUSHH = \['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'\]/.test(gsSrc) && /const PUSH_OPEN = false;/.test(gsSrc) && /PUSH_KEEP_DAYS = 180/.test(gsSrc));
+check('서버: 알림신청 칸은 정해진 것뿐(기기번호·알림주소·아침·지역·만든날·마지막도착·마지막열림 + v169 키(기기 공개 키)·대표(운영자 계정 표시))', /PUSHH = \['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표'\]/.test(gsSrc) && /const PUSH_OPEN = false;/.test(gsSrc) && /PUSH_KEEP_DAYS = 180/.test(gsSrc));
 check('서버: 180일 정리는 알림신청 시트만(다른 시트를 지우지 않음)', (() => { const b = gsSrc.slice(gsSrc.indexOf('function pushPrune'), gsSrc.indexOf('function pushPrune') + 1200); return /getSheetByName\(SH_PUSH\)/.test(b) && !/getSheetByName\((?!SH_PUSH)/.test(b) && !/deleteSheet|clear\(/.test(b); })());
 const GS = require('./gs-harness')({ now: '2026-12-04T09:00:00+09:00' });
 GS.props.PUSH_TOKEN = 'T'.repeat(32);
@@ -306,7 +306,7 @@ const r1 = GS.post({ action: 'pushSub', e: EP, m: 1, g: [], pv: 0 });
 check('서버: 공개 전(PUSH_OPEN=false)에는 일반 신청을 받지 않음', r1.ok === false && r1.code === 'closed' && !GS.sheets['알림신청'].rows.slice(1).length);
 const r2 = GS.post({ action: 'pushSub', e: EP, m: 1, g: ['99110', 'x', '11680', '11650', '11710'], pv: 1, apt: '시험숲마을', name: '홍길동' });
 const prow = GS.sheets['알림신청'].rows[1];
-check('서버: 미리 보기 신청 → 기기 번호만 돌려줌 · 저장 칸 7개 · 이름·단지 등 다른 값 저장 안 함 · 코드 최대 3개', r2.ok && /^[0-9a-f]{32}$/.test(r2.id) && prow.length === 7 && !/시험숲마을|홍길동/.test(JSON.stringify(GS.sheets)) && prow[3] === '99110,11680,11650', prow);
+check('서버: 미리 보기 신청 → 기기 번호만 돌려줌 · 저장 칸 9개(키·대표는 비어 있음) · 이름·단지 등 다른 값 저장 안 함 · 코드 최대 3개', r2.ok && /^[0-9a-f]{32}$/.test(r2.id) && prow.length === 9 && prow[7] === '' && prow[8] === '' && !/시험숲마을|홍길동/.test(JSON.stringify(GS.sheets)) && prow[3] === '99110,11680,11650', prow);
 check('서버: 푸시 중계 주소가 아니면 거절', GS.post({ action: 'pushSub', e: 'https://evil.example/x', pv: 1 }).ok === false);
 check('서버: 목록 읽기는 비밀 토큰이 맞아야(GitHub Actions 전용)', GS.post({ action: 'pushList', tok: 'wrong', mode: 'm' }).ok === false && (() => { const L = GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'm' }); return L.ok && L.total === 1 && L.items[0].e === EP && Object.keys(L.items[0]).sort().join() === 'e,id'; })());
 check('서버: 중요 알림 목록은 코드가 겹치는 기기만', GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'u', g: ['11650'] }).total === 1 && GS.post({ action: 'pushList', tok: 'T'.repeat(32), mode: 'u', g: ['26110'] }).total === 0);

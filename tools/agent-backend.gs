@@ -6,6 +6,9 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v169 변경 요약 한 줄(대표 12/18 11:37 '비서톡 사슬을 줄여라 — 알림이 매일 확실히 와야 연다'): 알림 신청 줄에 기기 공개 키(키)·대표 표시(대표) 칸 추가 — 미리 보기 기기가 대표 카카오 운영자 계정(BRIEF_ADMIN_IDS)으로 로그인한 채 알림을 켜면 그 줄만 대표=1(기기 번호 자동 재지정이 아니라 카카오 본인 확인 — ChatGPT 보안 검토 v168 과 같은 기준).
+ *   새 요청(PUSH_TOKEN 인증): pushOmTargets(대표=1 이고 공개 키 있는 줄 + 예전 고정 대표 번호 줄) · pushOmLedger(Cloudflare 가 08:00 에 원고를 알림에 직접 실어 보낸 결과를 발송 기록에 남기고, 만료 줄 지우고, 0대 성공이면 운영 메일).
+ *   기존 GitHub 08:00 발송 길은 그대로 두되 같은 원고를 이미 보냈으면 서버가 거절(message_already_sent) — 두 번 가지 않음. 비용 변화 없음. 되돌리기: v168.
  * v168 변경 요약 한 줄(ChatGPT 보안 교차 검토 calc #320 — '활성 기기 1대'·prev 해시는 대표 본인 증명이 아님, 보호 설정 자동 변경): v164·v166 자동 재지정(ownerFollowPick)과 v164 다시 구독 prev 재지정(ownerSubFollow) 호출을 끔. 대표 기기 못 찾으면 지금처럼 보내지 않고 진단(v165)·지워짐 경보(v167)만. 재등록 절차는 대표 승인 뒤.
  * v167 변경 요약 한 줄(calc #196 재발 방지): 대표 기기 알림 신청 줄이 지워지는 순간(만료 410·알림 끄기·180일 정리) 운영 알림 메일 + 발송 기록 device:gone(ownerGoneAlert) — 다음 날 08:11 발송 실패로 알게 되는 일 막기.
  * v166 변경 요약 한 줄(calc #196 진단 own 0·act 1·made 12/05·last 12/17): 자동 재연결 후보를 '마지막 성공 날 이후 새로 만든 아침 켠 줄 정확히 1개'로 — 그 전에 만든 다른 기기 줄이 남아 있어도 대표가 알림을 다시 켜면 이어짐. 성공 기록이 없으면 옮기지 않음.
@@ -14448,9 +14451,9 @@ const PUSH_OPEN = false;
 /** v98 알림 일반 공개 스위치 — 코드 PUSH_OPEN 또는 스크립트 속성 PUSH_PUBLIC=1(개인정보처리방침 '웹 알림 구독 정보' 공개·대표 승인 뒤에만 넣어요) */
 function pushIsOpen() { if (PUSH_OPEN) return true; try { return PropertiesService.getScriptProperties().getProperty('PUSH_PUBLIC') === '1'; } catch (e) { return false; } }
 const PUSH_PV_MAX = 20;
-const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림'];
+const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표'];   // v169 키 = 기기 공개 키 JSON {p,a}(원고를 알림에 직접 실을 때), 대표 = 대표 카카오 운영자 계정으로 켠 기기 1
 const PUSH_KEEP_DAYS = 180;
-const PUSH_ACTIONS = { pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1 };
+const PUSH_ACTIONS = { pushOmTargets: 1, pushOmLedger: 1, pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1 };
 PUSH_ACTIONS.opsAlertClaim = 1; PUSH_ACTIONS.opsAlertDone = 1;   // v101 운영 알림 보내기 워크플로(PUSH_TOKEN)
 /* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
@@ -14462,7 +14465,9 @@ function pushCodes(g) { return (Array.isArray(g) ? g : []).map(String).filter((c
 function pushDispatch(b) {
   try {
     if (b.action === 'pushList') return pushTok(b) ? pushList(b) : { ok: false, err: 'auth' };
+    if (b.action === 'pushOmTargets') return pushTok(b) ? pushOmTargets() : { ok: false, err: 'auth' };   // v169
     return withLock(() => {
+      if (b.action === 'pushOmLedger') return pushTok(b) ? pushOmLedger(b) : { ok: false, err: 'auth' };   // v169
       if (b.action === 'pushSub') return pushSub(b);
       if (b.action === 'pushUnsub') return pushUnsub(b);
       if (b.action === 'pushOpen') return pushOpen(b);
@@ -14477,17 +14482,73 @@ function pushDispatch(b) {
     });
   } catch (x) { return { ok: false, err: 'server' }; }
 }
+/* v169 원고를 알림에 직접 싣기(대표 12/18 11:37) — 기기 공개 키·대표 표시 */
+function pushKeyCell(k) {
+  if (!k || typeof k !== 'object') return '';
+  const p = String(k.p || ''), a = String(k.a || '');
+  return /^[A-Za-z0-9_-]{80,100}$/.test(p) && /^[A-Za-z0-9_-]{16,32}$/.test(a) ? JSON.stringify({ p: p, a: a }) : '';
+}
+/** 대표 표시: 미리 보기 기기(pv)가 대표 카카오 운영자 계정(BRIEF_ADMIN_IDS) 세션을 함께 보냈을 때만 1. 세션이 있는데 운영자가 아니면 0, 세션이 없으면 null(그대로 둠) */
+function pushOwnerOf(b) {
+  if (!b || !b.s) return null;
+  try { const u = sessionUser(b.s); return bIsAdmin(u.k) ? 1 : 0; } catch (e) { return null; }
+}
+function pushHeadFix(sh) { try { const h = sh.getRange(1, 8, 1, 2).getValues()[0]; if (String(h[0]) !== '키' || String(h[1]) !== '대표') sh.getRange(1, 8, 1, 2).setValues([['키', '대표']]); } catch (e) {} }
+/** 대표 원고를 받을 기기: 대표=1 줄 + 예전 고정 대표 번호 줄(PUSH_TEST_DEVICE_ID) 중 아침 켬·공개 키 있는 것. 주소·키는 인증된 발송(Cloudflare)에만 */
+function pushOmTargetsPlan(rows, fixedId) {
+  const out = [], seen = {};
+  (Array.isArray(rows) ? rows : []).forEach(r => {
+    const k = String(r[0] || ''), own = Number(r[8]) === 1 || (!!fixedId && k === 'k' + fixedId);
+    if (!own || Number(r[2]) !== 1 || seen[k]) return;
+    let ky = null; try { ky = JSON.parse(String(r[7] || '') || 'null'); } catch (e) { ky = null; }
+    if (!ky || !ky.p || !ky.a) return;
+    seen[k] = 1; out.push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a });
+  });
+  return out;
+}
+function pushOmTargets() {
+  const P = PropertiesService.getScriptProperties(), sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [];
+  const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
+  const items = pushOmTargetsPlan(rows, /^[a-f0-9]{32}$/.test(fixed) ? fixed : '');
+  const ownRows = rows.filter(r => Number(r[8]) === 1 || (fixed && String(r[0]) === 'k' + fixed)).length;
+  return { ok: true, items: items, own: ownRows, noKey: ownRows - items.length };
+}
+/** Cloudflare 08:00 발송 결과 {mid, msha, day, n, okN, gone:[기기번호]} → 발송 기록(대표 원고 기록과 같은 모양 — 앱 표시·표시 확인이 그대로 씀) */
+function pushOmLedgerPlan(ledger, b, now) {
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+  if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
+  const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0));
+  if (ledger.some(x => x && x.mid === b.mid && x.msha === b.msha && x.status === 'accepted')) return { err: 'message_already_sent' };
+  return { entry: { request: 'cf-' + now, sha: 'cf', at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: okN > 0 ? 'accepted' : 'failed', via: 'cf', n: n, okN: okN, done: now } };
+}
+function pushOmLedger(b) {
+  const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P) || [];
+  const p = pushOmLedgerPlan(ledger, b, now);
+  if (p.err) return { ok: false, err: p.err };
+  ledger.push(p.entry); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60)));
+  ownerSendNote(P, { mid: p.entry.mid, result: 'sent:cf ' + p.entry.okN + '/' + p.entry.n });
+  const gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 20);
+  if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (e) {} sh.deleteRow(i + 2); } } catch (e) {} }
+  if (!p.entry.okN) bOps('owner-cf-fail-' + p.entry.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + p.entry.mid + ' 를 대표 기기 ' + p.entry.n + '대에 보냈지만 한 대도 받지 못했어요.', '대표 휴대폰 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기(대표 카카오 로그인 상태)로 다시 켜 주세요.']);
+  return { ok: true, status: p.entry.status };
+}
 /** 신청·바꾸기 {e: 알림 주소, m: 아침 0/1, g: 시·군·구 코드(중요 알림 동의 시), pv} → {ok, id} */
 function pushSub(b) {
   const e = String(b.e || '').slice(0, 800);
   if (!PUSH_HOSTS.test(e)) return { ok: false, err: '알림 주소가 올바르지 않아요.' };
   const sh = pushSheet(), rows = pushRows(sh), id = pushId(e), today = ymd(new Date());
   const m = Number(b.m) === 0 ? 0 : 1, g = pushCodes(b.g).join(',');
-  const i = rows.findIndex(r => String(r[0]) === uKey(id));
-  if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); return { ok: true, id }; }
+  const i = rows.findIndex(r => String(r[0]) === uKey(id)), ky = pushKeyCell(b.k), own = pushOwnerOf(b);
+  pushHeadFix(sh);
+  if (i >= 0) {
+    sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]);
+    if (ky) sh.getRange(i + 2, 8).setValue(ky);
+    if (own !== null) sh.getRange(i + 2, 9).setValue(own);
+    return { ok: true, id, k: !!(ky || String(rows[i][7] || '')), o: own === 1 ? 1 : Number(rows[i][8]) === 1 && own !== 0 ? 1 : 0 };
+  }
   if (!pushIsOpen() && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
-  sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today]);
-  return { ok: true, id };
+  sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : '']);
+  return { ok: true, id, k: !!ky, o: own === 1 ? 1 : 0 };
 }
 /** #196: 화면이 다시 구독하며 예전 기기 번호(prev)를 보냈고 그게 대표 기기 번호면, 대표 번호를 새 번호로 옮겨요(예전 번호를 아는 기기만 가능 — 32자 해시) */
 function ownerSubFollow(prev, id) {
@@ -15280,7 +15341,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v168';
+const SERVER_VERSION = 'v169';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

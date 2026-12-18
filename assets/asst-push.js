@@ -20,11 +20,21 @@
   function standalone() { try { return !!(root.matchMedia && root.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) { return false; } }
 
   /* ---------- 서버로 보내는 몸통(정해진 칸만 — 시험이 칸 이름을 검사해요) ---------- */
-  function subBody(endpoint, opt, pv, prev) {
+  /* 알림에 원고를 직접 실어 보내려면(대표 12/18 '사슬을 줄여라' — 기기가 서버에 다시 묻지 않게) 기기 공개 암호 키 두 개가 필요해요.
+     브라우저가 만든 공개 키(p256dh·auth)만 — 개인을 알아볼 수 있는 값이 아니에요. 모양이 맞을 때만 보냄 */
+  function sessOf() { try { var A = root.JDJ_AUTH; return A && A.sessTok ? String(A.sessTok() || '') : ''; } catch (e) { return ''; } }
+  function keysOf(sub) {
+    try { var j = sub && sub.toJSON ? sub.toJSON() : null, k = j && j.keys; if (k && /^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh || '')) && /^[A-Za-z0-9_-]{16,32}$/.test(String(k.auth || ''))) return { p: String(k.p256dh), a: String(k.auth) }; } catch (e) {}
+    return null;
+  }
+  function subBody(endpoint, opt, pv, prev, keys) {
     opt = opt || {};
     var g = opt.urgent ? (opt.codes || []).map(String).filter(function (c, i, a) { return CODE.test(c) && a.indexOf(c) === i; }).slice(0, 3) : [];
     var b = { action: 'pushSub', e: String(endpoint || ''), m: opt.morning === false ? 0 : 1, g: g, pv: pv ? 1 : 0 };
-    if (/^[a-f0-9]{32}$/.test(String(prev || ''))) b.prev = String(prev);   // #196 예전 기기 번호(주소가 바뀌었을 때 대표 기기 연결을 서버가 옮기도록 — 번호만)
+    if (/^[a-f0-9]{32}$/.test(String(prev || ''))) b.prev = String(prev);
+    if (keys && /^[A-Za-z0-9_-]{80,100}$/.test(String(keys.p || '')) && /^[A-Za-z0-9_-]{16,32}$/.test(String(keys.a || ''))) b.k = { p: String(keys.p), a: String(keys.a) };   // 원고를 알림에 직접 실을 때 쓰는 공개 키
+    var st = pv ? sessOf() : '';
+    if (/^[0-9a-f]{64}$/.test(st)) b.s = st;   // 미리 보기 기기만: 카카오 로그인 세션 → 서버가 대표 운영자 계정인지 확인해 '대표 기기'로 표시(기기 번호 자동 재지정 대신 — ChatGPT 보안 검토 v168)   // #196 예전 기기 번호(주소가 바뀌었을 때 대표 기기 연결을 서버가 옮기도록 — 번호만)
     return b;
   }
   var PREV = 'jdj_apush_prev';   // 알림을 끈 뒤 다시 켤 때 쓰는 예전 기기 번호(32자 해시만)
@@ -70,9 +80,9 @@
           if (!r) return { ok: false, why: 'support' };
           return r.pushManager.getSubscription().then(function (old) { return old || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) }); })
             .then(function (sub) {
-              return post(subBody(sub.endpoint, opt, pv, prevId())).then(function (res) {
+              return post(subBody(sub.endpoint, opt, pv, prevId(), keysOf(sub))).then(function (res) {
                 if (!res || !res.ok || !res.id) return { ok: false, why: 'server' };
-                ls.set(STORE, JSON.stringify({ id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, t: today() })); ls.del(PREV);
+                ls.set(STORE, JSON.stringify({ kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24) })); ls.del(PREV);
                 return { ok: true };
               });
             });
@@ -96,6 +106,34 @@
     s.t = today(); ls.set(STORE, JSON.stringify(s));
     return post(openBody(s.id)).then(function () { return true; });
   }
+  /** 알림 신청 되살리기(대표 12/18 '뮤즈·피클처럼 알림이 와야 열어 본다' — 12/18 대표 휴대폰 알림 주소가 바뀌어 서버에서 지워진 뒤 아무도 몰랐음).
+      알림을 켠 적 있는 기기(이 기기에 번호가 있음)이고 휴대폰 알림 허용이 그대로면, 앱을 열 때마다:
+      ① 브라우저 구독이 사라졌으면 조용히 다시 만들고(허용이 이미 있어 묻지 않음) ② 알림 주소가 바뀌었거나 오늘 아직 안 알렸으면 서버에 다시 알려요(예전 번호 함께 → 대표 기기 연결도 옮김).
+      서버가 지운 줄도 이걸로 다시 생겨요. 허용을 끈 기기는 건드리지 않아요. → {ok, act:'none'|'resub'|'sync', why} */
+  function heal() {
+    var s = load();
+    if (!s.id || !support() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return Promise.resolve({ ok: true, act: 'none' });
+    return key().then(function (k) {
+      if (!k) return { ok: false, act: 'none', why: 'nokey' };
+      return reg().then(function (r) {
+        if (!r) return { ok: false, act: 'none', why: 'support' };
+        return r.pushManager.getSubscription().then(function (old) {
+          var made = !old;
+          return (old ? Promise.resolve(old) : r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) })).then(function (sub) {
+            var ep = String(sub.endpoint || '').slice(-24), moved = !!(s.ep && s.ep !== ep);
+            var needKeys = !s.kv && !!keysOf(sub);   // 예전에 켠 기기: 공개 키를 아직 안 보냈으면 한 번 보냄(12/18 원고 직접 싣기)
+            if (!made && !moved && !needKeys && s.h === today()) return { ok: true, act: 'none' };
+            if (s.u && !(s.g && s.g.length) && !made && !moved && !needKeys) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
+            return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub))).then(function (res) {
+              if (!res || !res.ok || !res.id) return { ok: false, act: made ? 'resub' : 'sync', why: 'server' };
+              s.id = res.id; s.ep = ep; s.h = today(); if (keysOf(sub)) s.kv = 1; ls.set(STORE, JSON.stringify(s));
+              return { ok: true, act: made ? 'resub' : 'sync' };
+            });
+          });
+        });
+      });
+    }).catch(function () { return { ok: false, act: 'none', why: 'error' }; });
+  }
   /** 시험 알림: 서버 없이 이 기기에서만 */
   function test(title, body, url) {
     if (!support()) return Promise.resolve({ ok: false, why: ios() && !standalone() ? 'ios' : 'support' });
@@ -108,7 +146,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, unsubscribe: unsubscribe, touch: touch, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

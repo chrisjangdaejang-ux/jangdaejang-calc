@@ -252,5 +252,7 @@
     addEventListener('storage', e => { if (e.key === LS) emit(); });
   }
 
-  root.JDJ_AUTH = { chipName, on, user, onChange, login, finish, logout, withdraw, load, update, syncHomes, pushHomes, favs, isFav, toggleFav, saveReport, removeReport, removeFav, alerts, subscribe, unsubscribe, btn, gate, style, placeId, LOGIN_PAGE };
+  /** v169 대표 기기 표시용: 미리 보기 기기의 알림 신청에만 함께 보냄(asst-push.js) — 서버가 대표 카카오 운영자 계정인지 확인 */
+  function sessTok() { const j = sess(); return j ? String(j.s) : ''; }
+  root.JDJ_AUTH = { sessTok, chipName, on, user, onChange, login, finish, logout, withdraw, load, update, syncHomes, pushHomes, favs, isFav, toggleFav, saveReport, removeReport, removeFav, alerts, subscribe, unsubscribe, btn, gate, style, placeId, LOGIN_PAGE };
 })(typeof window !== 'undefined' ? window : this);

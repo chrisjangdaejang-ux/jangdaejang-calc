@@ -12,10 +12,11 @@ import { sha256hex, eqConst } from './sha256.js';
 import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
 import { histOp, HIST } from './chatstore.js';
+import { morning, ready as omReady } from './morning.js';
 export { ChatStore } from './chatstore.js';
 
 const S0 = makeEnv({ props: {}, dirty: new Set(), cache: new Map(), alerts: [], salt: '' });   // 순수 함수만 씀(지시문·가리기·요청 본문·응답 읽기)
-const WK_VERSION = 'wk4';   // wk4 일반 공개(코드 없는 방문자·대표 기기)도 이 서버에서 — 하나의 월 예산 · wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
+const WK_VERSION = 'wk5';   // wk5 대표 아침 비서톡 08:00 직접 발송(원고를 알림에 실어 — morning.js, 대표 12/18) · wk4 일반 공개(코드 없는 방문자·대표 기기)도 이 서버에서 — 하나의 월 예산 · wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
 const FIRST_BYTE_MS = 20000, TOTAL_MS = 60000;
 const enc = new TextEncoder();
 
@@ -274,7 +275,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') { const k = originKind(origin, env); return new Response(null, { status: k ? 204 : 403, headers: k ? cors(origin) : {} }); }
-    if (url.pathname === '/health') return json({ ok: true, v: WK_VERSION, gas: S0.SERVER_VERSION, sha: GAS_SHA.slice(0, 12), key: !!env.OPENAI_API_KEY, test: !!testTok(env) }, originKind(origin, env) ? origin : '');
+    if (url.pathname === '/health') return json({ ok: true, v: WK_VERSION, gas: S0.SERVER_VERSION, sha: GAS_SHA.slice(0, 12), key: !!env.OPENAI_API_KEY, test: !!testTok(env), om: omReady(env) }, originKind(origin, env) ? origin : '');
     if (req.method === 'POST' && url.pathname === '/chat') {
       try { return await handleChat(req, env, ctx); } catch (e) { return json(fail('server'), originKind(origin, env) ? origin : ''); }
     }
@@ -285,5 +286,8 @@ export default {
     if (req.method === 'GET' && url.pathname === '/vwprobe') return json(await vwProbe(req), '');   // wk3 공개(값·키 없음)
     return json(fail('notfound'), '', 404);
   },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(syncOnce(env).catch(() => null)); }
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(syncOnce(env).catch(() => null));
+    if (omReady(env)) ctx.waitUntil(morning(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && r.act !== 'skip') console.log('om', JSON.stringify(r)); }).catch(e => console.log('om-err', String(e && e.message || e).slice(0, 80))));   // 대표 아침 비서톡 08:00 직접 발송·07:00 점검(대표 12/18)
+  }
 };
