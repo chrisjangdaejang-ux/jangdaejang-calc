@@ -267,6 +267,13 @@ body .top{background-color:#FFFFFF;color:#191F28}
 /* 대표 12/17 17:32 '좌우로 화면이 조금씩 움직임': 360px 휴대폰에서 [←][●][오늘 톡 8개][⚙][검색][공유]가 머리줄을 36px 넘겨 화면 전체가 옆으로 밀렸음 → 430px 이하 '톡 8개'·설정 그림만, 380px 이하 로고 그림만. 남는 넘침이 있어도 화면이 옆으로 움직이지 않게 */
 @media(max-width:380px){.top .brand [data-site-name]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 html,body{overflow-x:clip}
+/* 12/18 17:37 대표(삼성 휴대폰, 큰 글씨): ⚙ 설정 칸 오른쪽이 잘림 — 휴대폰 한 줄 배치에서 칸이 화면보다 넓어지지 않게(글자 크게 키운 휴대폰·자동 글자 확대 포함) */
+@media(max-width:999px){.lay{grid-template-columns:minmax(0,1fr)}}
+.side,.side>*,.pan,.mem,.side section{min-width:0;max-width:100%;box-sizing:border-box}
+.side .hint,.side p,.side li,.side label,.side small{overflow-wrap:anywhere}
+.side .btn,.side .mbtn{max-width:100%;white-space:normal;text-align:center;height:auto}
+.memlist li{white-space:normal;overflow:visible}
+.side input,.side select,.side textarea{max-width:100%;box-sizing:border-box}
 #toEnd{position:fixed;right:14px;z-index:60;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #D6CFFF;background:#fff;color:#3730A3;font:inherit;font-size:13.5px;font-weight:800;box-shadow:0 4px 14px rgba(25,31,40,.16);cursor:pointer;touch-action:manipulation}
 #toEnd[hidden]{display:none}#toEnd:focus-visible{outline:2px solid #4338CA;outline-offset:2px}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
@@ -524,7 +531,7 @@ html body.gchat-on .jtab{display:flex!important}
           <button type="button" class="btn ghost" id="omtSend">대표 휴대폰 시험 알림 보내기</button>
           <p class="smsg" id="omtMsg" role="status"></p>
         </div>
-        <p class="hint">알림에는 내용을 담아 보내지 않아요. 알림 서버는 '새 소식이 있어요'라는 신호만 보내고, 알림 문장은 이 휴대폰이 공개 자료와 이 휴대폰에 저장된 관심 정보로 직접 만들어요.</p>
+        <p class="hint">아침 비서톡은 이 휴대폰만 열 수 있게 암호화해서 알림에 담아 보내요 — 중간의 알림 서버도 내용을 볼 수 없어요. 관심 단지·지역 소식은 이 휴대폰이 공개 자료와 이 휴대폰에 저장된 관심 정보로 직접 만들어요.</p>
         <p class="hint">같은 소식을 메일로도 받고 싶으면(원하는 분만) <a id="mailLink" href="#">메일로도 받기</a></p>
       </section>
       </div>
