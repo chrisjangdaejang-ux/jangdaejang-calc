@@ -86,8 +86,8 @@
     const keep = [], out = [];
     rows.forEach(r => {
       let odd = false;
-      if (r._p > 0) { const m = ref(r); odd = m > 0 && (r._p < m * 0.1 || r._p > m * 10); }
-      else { const m = refA(r); odd = m > 0 && r.amt < m * 0.05; }
+      if (r._p > 0) { const m = ref(r); r._m = m; odd = m > 0 && (r._p < m * 0.1 || r._p > m * 10); r._hi = odd && r._p > m * 10; }
+      else { const m = refA(r); r._ma = m; odd = m > 0 && r.amt < m * 0.05; }
       (odd ? out : keep).push(r);
     });
     return { keep, out };
@@ -105,19 +105,19 @@
     const all = tr.slice(); if (Array.isArray(hi1) && !(kind === 'building' && unitLike(hi1)) && !all.some(t => t[0] === hi1[0] && t[2] === hi1[2] && t[8] === hi1[8])) all.push(hi1);
     let oldest = '';
     tr.forEach(t => { const d = String(t[0]); if (!oldest || d < oldest) oldest = d; });
-    const rows = [], seen = new Set();
+    const rows = [], shares = [], seen = new Set();
     all.forEach(t => {
       if (!Array.isArray(t) || !(+t[8] > 0)) return;
       /* 같은 날·같은 지번·같은 금액 줄은 한 거래로(같은 줄이 두 번 실렸거나, 한 건물 여러 호실을 한꺼번에 사고 호실마다 전체 금액이 적힌 일괄 거래) */
       const k = [t[0], t[1], t[2], t[8]].join('|'); if (seen.has(k)) { const r0 = rows.filter(r => r.k === k)[0]; if (r0 && (t[5] !== r0.ba0 || t[7] !== r0.fl)) r0.multi++; return; } seen.add(k);
       if (String(t[0]).slice(0, 6) < from) return;
-      if (+t[9] & 2) return;   // 지분 거래 제외
+      const share = !!(+t[9] & 2);   // 지분 거래 — 순위에서는 빼고 '참고'에만(대표 12/19: 무조건 빼지 말고 참고로)
       const g = kind === 'building', ba = +t[5] || 0, la = +t[6] || 0, area = g ? la : ba;
       const est = Array.isArray(t[11]) && t[11].length >= 5 ? t[11] : null;
-      rows.push({ k, multi: 1, ba0: t[5], g: gname, d: t[1], j: String(t[2] || ''), use: t[3] || '', lu: t[4] || '', ba, la, fl: t[7], amt: +t[8], dt: String(t[0]), by: +t[10] || 0, direct: !!(+t[9] & 1), hi: !!(+t[9] & 4),
+      (share ? shares : rows).push({ k, multi: 1, share, ba0: t[5], g: gname, d: t[1], j: String(t[2] || ''), use: t[3] || '', lu: t[4] || '', ba, la, fl: t[7], amt: +t[8], dt: String(t[0]), by: +t[10] || 0, direct: !!(+t[9] & 1), hi: !!(+t[9] & 4),
         tot: est && +est[4] > 0 ? Math.round(+est[4]) : 0, ppy: area >= (g ? 33 : 10) ? +t[8] / area * PY : 0 });   // 면적이 아주 작게 신고된 줄(대지 3㎡ 등)은 3.3㎡당 비교에서 뺌
     });
-    return { rows, oldest, n: tr.length };
+    return { rows, shares, oldest, n: tr.length };
   }
   function commLine(r, kind) {
     const where = `${r.g} ${r.d}${r.j && r.j !== '*' ? ' ' + mj(r.j) : ''}`.trim();
@@ -190,6 +190,32 @@
     });
     return { rows };
   }
+  const NOTE_HEAD = '참고 — 이런 거래도 있었어요';
+  const ppmTxt = v => v >= 10 ? won(v) : `${(Math.round(v * 10) / 10).toLocaleString('ko-KR')}만 원`;
+  /** 이상 거래·지분 거래 → 참고 줄(최대 3) — 어떤 거래일 가능성이 있는지 쉬운 말로 */
+  function noteRows(cand, allRows, kind, metric) {
+    const big = {};   // 같은 날·같은 동·같은(가린) 지번의 가장 큰 거래
+    allRows.forEach(r => { if (!r.j) return; const k = [String(r.dt).slice(0, 8), r.g, r.d, r.j].join('|'); if (!big[k] || r.amt > big[k]) big[k] = r.amt; });
+    const lo = metric === 'lo';
+    const list = cand.filter(r => r.amt > 0 && (lo ? (r.share || !r._hi) : (!r.share && (r._hi || false)))).sort((a, b) => lo ? a.amt - b.amt : metric === 'pp' ? (b._p || 0) - (a._p || 0) : b.amt - a.amt).slice(0, 3);
+    const per = kind === 'building' || kind === 'house' ? '대지 ㎡당' : kind === 'villa' || kind === 'offi' ? '전용 ㎡당' : '㎡당';
+    return list.map(r => {
+      const where = `${r.g} ${r.d}${r.n && typeof r.n === 'string' ? ' ' + r.n : r.j ? ' ' + mj(r.j) : ''}`.trim();
+      const sz = [r.la ? `대지 ${sq(r.la)}㎡` : '', r.ba ? `${kind === 'shop' ? '전용' : '건물'} ${sq(r.ba)}㎡` : '', r.a ? `전용 ${sq(r.a)}㎡` : ''].filter(Boolean).join(' · ');
+      const when = r.dt ? `${String(r.dt).length >= 8 ? ymd8(r.dt) : ymKo(r.dt)} 계약` : '';
+      const bk = r.j ? big[[String(r.dt).slice(0, 8), r.g, r.d, r.j].join('|')] : 0;
+      let why;
+      if (r.share) why = '지분 거래예요 — 건물·땅 전체가 아니라 일부 지분만 사고판 값이라 전체 시세로 보면 안 돼요.';
+      else if (r._hi) why = `${per} ${ppmTxt(r._p)} — 같은 구 같은 용도 보통 값(${per} ${ppmTxt(r._m)})의 약 ${Math.round(r._p / r._m)}배예요. 여러 필지를 한꺼번에 산 거래이거나 특수한 용도, 신고 입력 오류일 수 있어요.`;
+      else {
+        const pct = r._p > 0 && r._m > 0 ? r._p / r._m * 100 : 0;
+        why = r._p > 0 && r._m > 0 ? `${per} ${ppmTxt(r._p)} — 같은 구 같은 용도 보통 값(${per} ${ppmTxt(r._m)})의 ${pct < 1 ? '1%도 안 돼' : `약 ${Math.round(pct)}%라`} 정상 거래로 보기 어려워요.`
+          : `금액이 같은 구 같은 용도 보통 거래가(${won(r._ma || 0)})의 5%도 안 돼 정상 거래로 보기 어려워요.`;
+        why += bk && bk >= r.amt * 10 ? ` 같은 날 같은 지번에 ${won(bk)} 거래가 함께 신고돼 있어, 여러 필지·건물을 묶어 판 거래의 일부일 가능성이 커요.` : ' 신고 입력 오류이거나 가족 간 거래 같은 특수한 거래일 수 있어요.';
+      }
+      return `${where}${sz ? ` (${sz})` : ''} ${won(r.amt)}${when ? ` · ${when}` : ''} — ${why}`;
+    });
+  }
   /** docs: [{ code, name(구 이름), doc }] · o: { kind, metric hi|pp|lo, n, off, dong, jimok } → { rows, lines, head, basis, asOf, total, note } */
   function rank(docs, o) {
     const kind = KINDS[o.kind] ? o.kind : 'building', K = KINDS[kind], metric = /^(hi|pp|lo)$/.test(o.metric || '') ? o.metric : 'hi', n = Math.max(1, Math.min(10, o.n || 5)), off = Math.max(0, o.off || 0);
@@ -197,18 +223,21 @@
     const to = docs.map(x => String((x.doc || {}).to || '')).filter(Boolean).sort().pop() || docs.map(x => ((x.doc || {}).b || []).map(b => String(b.dt || '').slice(0, 6)).sort().pop() || '').filter(Boolean).sort().pop() || '';
     const P = o.period ? periodRange(o.period, to) : null;   // 물어본 기간(없으면 최근 1년)
     const from = P ? P.from : to ? ymAdd(to, -11) : '000000', till = P ? P.till : '999999';
-    let rows = [], oldest = '', notes = [];
+    let rows = [], oldest = '', notes = [], shares = [];
     const jimok = o.jimok || '대';
     docs.forEach(x => {
       const doc = x.doc || {};
       const R = kind === 'jeonse' ? jeonseRows(doc, x.name, x.sub || '') : kind === 'rent' ? rentRows(doc, x.name, to) : K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
       rows = rows.concat(P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? R.rows.filter(r => !r.dt || String(r.dt).slice(0, 6) <= till) : R.rows);
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
+      if (R.shares) shares = shares.concat(P ? R.shares.filter(r => !r.dt || String(r.dt).slice(0, 6) <= till) : R.shares);
     });
+    const allRows = rows.concat(shares);   // 같은 날·같은 지번 큰 거래 찾기(묶음 거래 일부인지)
     let odd = [];
     if (kind !== 'land' && kind !== 'rent' && kind !== 'jeonse') { const D2 = dropOdd(rows, kind); rows = D2.keep; odd = D2.out; }
     if (o.pMin || o.pMax) rows = rows.filter(r => kind === 'land' || ((!o.pMin || r.amt >= o.pMin) && (!o.pMax || r.amt <= o.pMax)));   // 비슷한 가격대(만 원) — '주변에 비슷한 가격의 다른 부동산'
     if (kind === 'rent') { const seen = new Set(); rows = rows.filter(r => { const k = r.d + '|' + r.t; if (seen.has(k)) return false; seen.add(k); return true; }); }   // 같은 상권이 여러 구 파일에 실림
+    const inDong = r => { if (!o.dong) return true; const dn = String(o.dong).replace(/\s/g, '').replace(/동$/, ''); return String(r.d || '').replace(/\s/g, '').indexOf(dn) === 0; };
     if (o.dong) { const dn = String(o.dong).replace(/\s/g, '').replace(/동$/, ''); rows = rows.filter(r => kind === 'rent' ? String(r.d || '').replace(/\s/g, '').indexOf(dn) >= 0 : String(r.d || '').replace(/\s/g, '').indexOf(dn) === 0); }
     const total = rows.length;
     const key = kind === 'rent' ? (r => metric === 'pp' ? (r.rent || 0) : metric === 'lo' ? (r.vac != null ? 100 - r.vac : 0) : (r.incY != null ? 1000 + r.incY : r.incQ != null ? 500 + r.incQ : r.rent ? r.rent / 1000 : 0)) : kind === 'land' ? (r => r.med) : metric === 'pp' ? (r => r.ppy) : (r => r.amt);
@@ -246,11 +275,15 @@
       /* 1년 최고가 거래(sum.hi1)는 최근 300건 밖일 수 있어 따로 밝힘(12/12 대표 7문 — '8월 14일 이후'라면서 7월 거래가 1위라 모순으로 채점) */
       const pw = P ? `물어보신 기간 ${P.label}` : `최근 1년(${ymKo(from)}~${ymKo(to)})`;
       const span = K.f === 'comm' || kind === 'house' ? (oldest && oldest.slice(0, 6) > from ? `${pw} 계약 가운데 구마다 최근 신고 ${kind === 'house' ? 30 : 300}건(${ymd8(oldest)} 이후)${K.f === 'comm' && kind !== 'factory' && !P ? '과 1년 최고가 거래' : ''}로` : `${pw} 계약`) : kind === 'offi' ? `최근 3개월 안 시세(월별 ㎡당 중간값 × 대표 전용면적)${P ? ` — 오피스텔은 최근 3개월 시세만 있어 물어보신 기간(${P.label}) 대신 이 값으로` : ''}` : `${pw} 계약`;
-      basis = `${kind === 'building' ? '건물 한 동을 통째로 산 거래만 봤어요(구분상가·사무실 한 칸 거래는 뺐어요). ' : kind === 'shop' ? '상가·사무실 한 칸(구분 호실) 거래만 봤어요. ' : ''}${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
+      basis = `${kind === 'building' ? '건물 한 동을 통째로 산 거래만 봤어요(구분상가·사무실 한 칸 거래는 뺐어요). ' : kind === 'shop' ? '상가·사무실 한 칸(구분 호실) 거래만 봤어요. ' : ''}${span} ${K.src}로 비교했어요.${K.f === 'comm' ? ' 지분 거래는 순위에서 뺐고, 지번은 국토교통부 공개 그대로(일부 가림)예요.' : ''} 매물 호가가 아니라 신고된 거래가예요.`;
       asOf = to ? ymKo(to) : '';
     }
-    if (odd.length) basis += ` 같은 구·같은 용도의 ㎡당 가운데 값보다 10배 넘게 싸거나 비싸게 신고된 ${odd.length}건은 일괄 거래의 일부·지분·특수 관계 거래·입력 오류일 수 있어 일반 거래로 보기 어려워 순위에서 뺐어요.`;
-    return { kind, metric, head, lines, rows: pick, basis, asOf, total, src: K.src, odd: odd.length };
+    /* 참고 칸(대표 12/19 06:58): 이상 거래를 무조건 빼지 말고, 일반 거래 순위를 먼저 보여 준 뒤 '이런 거래도 있었어요'로 이유와 함께 — 순위·첫 답으로는 쓰지 않음 */
+    /* 참고는 순위 끝과 같은 쪽 거래만: 낮은 순이면 일반 1위보다 싼 거래, 높은 순이면 일반 마지막보다 비싼 거래(70억 지분 거래가 '가장 싼' 참고로 나오지 않게) */
+    const a0 = pick.length ? pick[0].amt : Infinity, aN = pick.length ? pick[pick.length - 1].amt : 0;
+    const NT = noteRows(odd.concat(shares).filter(inDong).filter(r => metric === 'lo' ? r.amt < a0 : metric === 'hi' ? r.amt > aN : true), allRows, kind, metric);
+    if (odd.length || NT.length) basis += ` 같은 구·같은 용도의 보통 ㎡당 값보다 10배 넘게 싸거나 비싸게 신고된 거래${shares.length ? '와 지분만 판 거래' : ''}는 일반 거래로 보기 어려워 순위에서는 빼고${NT.length ? ", 아래 '참고'에 이유와 함께 따로 적었어요" : ' 셈하지 않았어요'}.`;
+    return Object.assign({ kind, metric, head, lines, rows: pick, basis, asOf, total, src: K.src, odd: odd.length }, NT.length ? { noteHead: NOTE_HEAD, notes: NT } : {});
   }
   /** 질문 낱말 → 종류(없으면 '') — 시험·화면 안내용 */
   function kindOf(t) {

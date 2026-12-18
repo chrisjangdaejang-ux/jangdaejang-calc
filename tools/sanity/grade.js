@@ -113,6 +113,22 @@ function gradeText(text, ctx) {
   return out;
 }
 
+/** 참고 칸(대표 12/19 06:58 — 이상 거래는 빼지 말고 일반 거래 뒤 '참고 — 이런 거래도 있었어요'에 이유와 함께):
+    R = rank() 결과. 참고 줄은 순위 줄과 겹치면 안 되고, 줄마다 '어떤 거래일 가능성' 설명이 있어야 함. 참고는 허용(오류 아님) */
+function gradeNotes(R) {
+  const out = [], notes = (R && R.notes) || [];
+  if (!notes.length) return out;
+  if (R.noteHead !== '참고 — 이런 거래도 있었어요') out.push({ code: 'note_head', sev: 'fatal', why: `참고 칸 제목이 다름: ${R.noteHead}` });
+  notes.forEach((x, i) => {
+    if (!/(정상 거래로 보기 어려워요|지분 거래예요|일 수 있어요|가능성이 커요)/.test(x)) out.push({ code: 'note_no_reason', sev: 'fatal', why: `참고 ${i + 1}번에 어떤 거래일 가능성인지 설명이 없음: ${x.slice(0, 80)}` });
+    if (/\\|(?<![＊])\*/.test(x)) out.push({ code: 'note_mask', sev: 'fatal', why: `참고 ${i + 1}번 가린 지번 표시가 깨짐` });
+    const lead = x.split(' — ')[0];
+    if ((R.lines || []).some(l => l.indexOf(lead.split(' (')[0]) >= 0 && l.indexOf(lead.split(' ').slice(-3).join(' ')) >= 0)) out.push({ code: 'note_in_rank', sev: 'fatal', why: `참고 거래가 순위에도 나옴: ${lead}` });
+  });
+  if (notes.length > 3) out.push({ code: 'note_too_many', sev: 'warn', why: `참고가 ${notes.length}줄(3줄까지)` });
+  return out;
+}
+
 /** 이어 묻기 '그다음은?': first·next = rank() 결과(같은 kind·지역·metric, off 다름) */
 function gradeFollow(first, next, o) {
   const out = [];
@@ -133,4 +149,4 @@ function gradeFollow(first, next, o) {
 /** 판정 모아 세기 */
 function tally(list) { const c = {}; list.forEach(v => { c[v.code] = (c[v.code] || 0) + 1; }); return c; }
 
-module.exports = { gradeRows, gradeText, gradeFollow, medians, unitPrice, periodRange, tally, LO_FACTOR, HI_FACTOR };
+module.exports = { gradeRows, gradeText, gradeFollow, gradeNotes, medians, unitPrice, periodRange, tally, LO_FACTOR, HI_FACTOR };

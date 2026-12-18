@@ -533,7 +533,7 @@
         basis: [C.ex], asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
-  TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·빌딩·꼬마빌딩 · shop 구분상가·사무실 호실 · factory 공장·창고 · land 땅(지목 jimok, 기본 대) · offi 오피스텔 · villa 빌라(연립·다세대) · house 단독·다가구 · rent 상권 임대수익률·임대료·공실률(한국부동산원) · jeonse 아파트·빌라·오피스텔 전세금(전세끼리 비교할 때). region: 시·도나 시·군·구(동만 말하면 dong 에만 넣어도 됨 — 여의도·송도·성수동. 지역을 안 말했으면 비워 두면 서울 기준). price_min·price_max(만 원): "주변 비슷한 가격의 다른 부동산"이면 앞 대화 금액의 ±20%. metric: hi 거래가 높은 순 · pp 3.3㎡당 높은 순 · lo 낮은 순. 결과 rows 의 위치(동·가려진 지번 그대로)·용도·면적·금액·계약일·기준을 그대로 쓰고, 지번을 채워 넣거나 건물 이름을 지어내지 마세요. 아파트 질문이 아니면 region_rank 대신 이것을 쓰세요.',
+  TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·빌딩·꼬마빌딩 · shop 구분상가·사무실 호실 · factory 공장·창고 · land 땅(지목 jimok, 기본 대) · offi 오피스텔 · villa 빌라(연립·다세대) · house 단독·다가구 · rent 상권 임대수익률·임대료·공실률(한국부동산원) · jeonse 아파트·빌라·오피스텔 전세금(전세끼리 비교할 때). region: 시·도나 시·군·구(동만 말하면 dong 에만 넣어도 됨 — 여의도·송도·성수동. 지역을 안 말했으면 비워 두면 서울 기준). price_min·price_max(만 원): "주변 비슷한 가격의 다른 부동산"이면 앞 대화 금액의 ±20%. metric: hi 거래가 높은 순 · pp 3.3㎡당 높은 순 · lo 낮은 순. 결과 rows 의 위치(동·가려진 지번 그대로)·용도·면적·금액·계약일·기준을 그대로 쓰고, 지번을 채워 넣거나 건물 이름을 지어내지 마세요. 아파트 질문이 아니면 region_rank 대신 이것을 쓰세요. notes 가 있으면 rows(일반 거래 순위)를 먼저 답하고, 끝에 noteHead 제목으로 notes 를 이유와 함께 짧게 덧붙이세요 — notes 의 거래를 1위·첫 답으로 쓰지 마세요.',
     args: { kind: { type: 'enum', opts: ['building', 'shop', 'factory', 'land', 'offi', 'villa', 'house', 'rent', 'jeonse'], req: 1 }, region: { type: 'str' }, dong: { type: 'str' }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo'] }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지'] }, price_min: { type: 'money' }, price_max: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, period: { type: 'str', max: 10 } },
     async run(a, E) {
       const NR = root.JDJ_NONRES || req('./asst-nonres.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
@@ -580,7 +580,7 @@
         quick = sib.filter((x, i) => has[i]).map(([k, f, b]) => [`~${rg.short || rg.name}${dong ? ' ' + dong : ''} ${b}도 같은 기준으로 보여 줘`, `${b}도 보기`]);
         kindNote = BS && BS.KIND_NOTE ? [BS.KIND_NOTE[a.kind]].filter(Boolean) : undefined;
       }
-      return { ok: true, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
+      return { ok: true, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
   const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';
