@@ -122,6 +122,8 @@ async function main(){
   // 외부 응답/주소/식별자/비밀값은 로그에 쓰지 않음. accepted = 중계 접수, 실제 수신은 별도.
   console.log((msg?'대표 비서톡 '+msg.mid:'대표 전용 시험')+': '+r.status+(r.reason?' ('+r.reason+')':'')+' · 기록 '+(r.recorded===true?'성공':'미확인')+' · 배포 '+sha.slice(0,12));
   summary((msg?'원고 '+msg.mid+' (sha256 '+msg.msha.slice(0,12)+')':'시험 톡')+' → '+r.status+(r.reason?' · 사유 '+r.reason:'')+' · 배포 '+sha.slice(0,12));
+  /* v172 cf_first: 새 길(Cloudflare 08:00)이 이 원고를 맡는 시간 — 예전 길은 보류 기록을 남기지 않고 조용히 끝(보류 기록이 새 길을 막지 않게, 실패로 세지 않음) */
+  if(msg&&r.status==='not_claimed'&&/^cf_first/.test(String(r.reason))){console.log('대표 비서톡: Cloudflare 08:00 발송이 맡음 — 예전 길은 보내지 않음');return;}
   if(msg&&r.status==='not_claimed'&&!/already_sent/.test(String(r.reason)))await post('pushTestNote',{mid:msg.mid,reason:'server_'+r.reason}).catch(()=>null);
   if(r.status!=='accepted'||!r.recorded)process.exitCode=1;
 }

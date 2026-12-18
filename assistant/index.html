@@ -518,6 +518,12 @@ html body.gchat-on .jtab{display:flex!important}
           <button type="button" class="btn ghost" id="invCopy">지인 초대 링크 복사</button>
           <p class="smsg" id="invMsg" role="status"></p>
         </div>
+        <!-- 12/18 16:35 대표 휴대폰 시험 알림(대표 카카오 운영자 계정 기기만 — 서버 omTestStatus 가 세션으로 확인) — 아침 8시 발송과 같은 길(Cloudflare 10분 실행 → 원고를 알림에 실어 → 서비스 워커) -->
+        <div id="omtBox" hidden>
+          <p class="hint"><b>아침 비서톡 미리 시험</b> · 내일 아침 8시와 똑같은 길로 이 휴대폰(대표 기기)에 시험 알림을 보내요. 10분 안에 와요.</p>
+          <button type="button" class="btn ghost" id="omtSend">대표 휴대폰 시험 알림 보내기</button>
+          <p class="smsg" id="omtMsg" role="status"></p>
+        </div>
         <p class="hint">알림에는 내용을 담아 보내지 않아요. 알림 서버는 '새 소식이 있어요'라는 신호만 보내고, 알림 문장은 이 휴대폰이 공개 자료와 이 휴대폰에 저장된 관심 정보로 직접 만들어요.</p>
         <p class="hint">같은 소식을 메일로도 받고 싶으면(원하는 분만) <a id="mailLink" href="#">메일로도 받기</a></p>
       </section>
@@ -1632,6 +1638,41 @@ html body.gchat-on .jtab{display:flex!important}
       var done = function () { $('invMsg').textContent = '복사했어요. 카카오톡 대화창에 붙여 넣어 지인에게 보내 주세요.' + (inv.open ? '' : ' 지인 베타가 꺼져 있어요(대표 승인 후 켬)'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inv.url).then(done).catch(function () { window.prompt('아래 링크를 길게 눌러 복사해 주세요', inv.url); });
       else window.prompt('아래 링크를 길게 눌러 복사해 주세요', inv.url);
+    });
+  })();
+  /* 12/18 16:35 대표 휴대폰 시험 알림: 운영자 세션 기기만. 누르면 서버에 요청만 남기고(omTestReq · 하루 5번), Cloudflare 10분 실행이 08:00 과 같은 길로 보냄 → 30초마다 결과(omTestStatus) 확인 */
+  (function () {
+    var tok = '', api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '', poll = 0;
+    try { tok = window.JDJ_AUTH && JDJ_AUTH.sessTok ? JDJ_AUTH.sessTok() : ''; } catch (e) { tok = ''; }
+    if (!tok || betaTok() || !/^https:\/\/script\.google\.com\//.test(api)) return;
+    var msg = function (t) { $('omtMsg').textContent = t; };
+    var show = function (r) {
+      if (!r.n) return msg('보낼 대표 기기가 없어요. 위 [휴대폰 알림 켜기]를 대표 계정으로 로그인한 상태에서 다시 눌러 주세요.' + (r.noKey ? ' (알림은 켜져 있지만 열쇠가 없는 기기 ' + r.noKey + '대 — 이 화면을 한 번 열면 자동으로 채워져요)' : ''));
+      msg(r.okN ? '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 시험 알림이 왔으면 내일 아침 8시 비서톡도 같은 길로 와요.' + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
+    };
+    var watch = function () {
+      clearTimeout(poll);
+      poll = setTimeout(function () {
+        fbPost({ action: 'omTestStatus', s: tok }).then(function (r) {
+          if (!r || !r.ok) return watch();
+          if (r.done && r.r) return show(r.r);
+          if (r.req && r.now - r.req > 15 * 60000) return msg('결과를 받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+          watch();
+        }).catch(watch);
+      }, 30000);
+    };
+    fbPost({ action: 'omTestStatus', s: tok }).then(function (r) {
+      if (!r || !r.ok) return;
+      $('omtBox').hidden = false;
+      if (r.req && !r.done && r.now - r.req < 15 * 60000) { msg('시험 알림을 보내는 중이에요. 10분 안에 와요.'); watch(); }
+      else if (r.done && r.r && r.now - r.done < 3600e3) show(r.r);
+    }).catch(function () {});
+    $('omtSend').addEventListener('click', function () {
+      msg('요청하는 중…');
+      fbPost({ action: 'omTestReq', s: tok }).then(function (r) {
+        if (!r || !r.ok) return msg(r && r.err === 'limit' ? '오늘 시험은 5번까지예요. 내일 다시 해 주세요.' : '요청하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+        msg('요청했어요. 10분 안에 이 휴대폰에 시험 알림이 와요(아침 8시 발송과 같은 길로 보내요).'); watch();
+      }).catch(function () { msg('요청하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); });
     });
   })();
   $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
