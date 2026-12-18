@@ -27,7 +27,7 @@
     villa: { f: 'x', k: [], fk: [], x: 'villa', short: '빌라', nm: '빌라(연립·다세대) 매매' },
     off: { f: 'x', k: [], fk: [], x: 'off', short: '오피스텔', nm: '오피스텔 매매' },
     shop: { f: 'x', k: [], fk: [], x: 'shop', short: '상가·사무실', nm: '구분상가·사무실 매매(직거래·지분 제외)' },
-    building: { f: 'x', k: [], fk: [], x: 'building', short: '건물', nm: '통건물 매매(직거래·지분 제외)' },
+    building: { f: 'x', k: [], fk: [], x: 'building', short: '건물', nm: '일반건축물 매매 신고(직거래·지분 표시 제외)' },
     factory: { f: 'x', k: [], fk: [], x: 'factory', short: '공장·창고', nm: '공장·창고 매매' }
   };
   const SRC = { t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' };
@@ -129,8 +129,17 @@
     return best;
   }
   /** 문장 → 종류(house·house_rent·presale·bunyang·ipju·land·apt·villa·off·shop·building·factory) 또는 '' */
+  /* 명시적으로 제외·정정한 종류는 종류 판별에 쓰지 않는다.
+     '공장 건물'은 공장, '아파트 단지 내 구분상가'는 호실, 대지면적은 토지라는 별도 거래 유형이 아니다. */
+  function kindText(text) {
+    return String(text || '').replace(/\s/g, '')
+      .replace(/(?:구분상가|집합상가|상가|사무실|점포|통건물|일반건물|꼬마빌딩|빌딩|건물|오피스텔|빌라|연립|다세대|단독주택|단독|다가구|공장|창고|토지|땅|아파트|분양권|입주권)(?:은|는|이|가|을|를)?(?:말고|말구|아니고|아니라|빼고|제외하고)/g, '')
+      .replace(/(?:아파트)?단지(?:내)?(?=(?:구분|집합)?상가)/g, '')
+      .replace(/(오피스텔|공장|창고|물류센터)(?:건물|빌딩)/g, '$1')
+      .replace(/대지면적/g, '');
+  }
   function kindOf(text) {
-    const f = String(text || '').replace(/\s/g, '');
+    const f = kindText(text);
     const b = /분양권/.test(f), i = /입주권/.test(f);
     if (b && !i) return 'bunyang';
     if (i && !b) return 'ipju';
@@ -144,7 +153,7 @@
   const NEWW = [['off', /오피스텔/], ['villa', /(빌라|연립|다세대)/], ['shop', /(상가|사무실|점포|근린|근생)/], ['building', /(통건물|꼬마빌딩|빌딩|건물)/], ['factory', /(공장|창고|물류센터|지식산업센터)/], ['apt', /아파트/]];
   const NEW_RENT = /(전세|월세|전월세|임대|세입자|보증금)/, NEW_NOT = /(순위|랭킹|top|가장|제일|1위|몇위|단지|어느아파트|어떤아파트|(?:이|우리|내|저|그)아파트)/i;
   function newKindOf(text, f) {
-    f = f || String(text || '').replace(/\s/g, '');
+    f = kindText(f || text);
     if (NEW_RENT.test(f) || NEW_NOT.test(f)) return '';
     const hit = NEWW.find(x => x[1].test(f));
     return hit ? hit[0] : '';
@@ -388,7 +397,7 @@
     villa: ['연립·다세대(빌라) 매매이고 직거래도 포함한 신고 건수예요(단독·다가구는 따로 세요)'],
     off: ['직거래도 포함한 오피스텔 매매 신고 건수예요'],
     shop: ['구분 소유 상가·사무실(호실 단위) 매매이고, 직거래와 건물 일부 지분만 사고판 거래는 세지 않았어요'],
-    building: ['통건물(일반 건물 한 채) 매매이고, 직거래·지분 거래·대지면적이 없는 거래는 세지 않았어요'],
+    building: ['일반건축물로 신고된 매매이고, 토지 포함 여부와 건물 전체 소유권 이전 여부는 이 자료만으로 확인할 수 없어요. 직거래·지분 표시 거래·대지면적이 없는 거래는 세지 않았어요'],
     factory: ['공장·창고 등 매매(구분 소유와 통건물 합산)이고 직거래·지분 거래도 포함한 신고 건수예요']
   };
   /** 아파트·빌라·오피스텔·상가·건물·공장 거래량 — o {kind, code(시군구 5자리 | 'sNN' | 'kr'), region(이름만 온 경우), months} · 다른 종류와 같은 결과 모양 */
@@ -494,3 +503,4 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
