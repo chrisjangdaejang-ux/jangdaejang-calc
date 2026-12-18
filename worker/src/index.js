@@ -16,7 +16,7 @@ import { morning, ready as omReady } from './morning.js';
 export { ChatStore } from './chatstore.js';
 
 const S0 = makeEnv({ props: {}, dirty: new Set(), cache: new Map(), alerts: [], salt: '' });   // 순수 함수만 씀(지시문·가리기·요청 본문·응답 읽기)
-const WK_VERSION = 'wk5';   // wk5 대표 아침 비서톡 08:00 직접 발송(원고를 알림에 실어 — morning.js, 대표 12/18) · wk4 일반 공개(코드 없는 방문자·대표 기기)도 이 서버에서 — 하나의 월 예산 · wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
+const WK_VERSION = 'wk6';   // wk6 모든 사용자 공용 아침 원고(daily-msg.json)도 08:00 직접 발송(대표 12/18 13:02) · wk5 대표 아침 비서톡 08:00 직접 발송(원고를 알림에 실어 — morning.js, 대표 12/18) · wk4 일반 공개(코드 없는 방문자·대표 기기)도 이 서버에서 — 하나의 월 예산 · wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
 const FIRST_BYTE_MS = 20000, TOTAL_MS = 60000;
 const enc = new TextEncoder();
 
@@ -288,6 +288,6 @@ export default {
   },
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(syncOnce(env).catch(() => null));
-    if (omReady(env)) ctx.waitUntil(morning(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && r.act !== 'skip') console.log('om', JSON.stringify(r)); }).catch(e => console.log('om-err', String(e && e.message || e).slice(0, 80))));   // 대표 아침 비서톡 08:00 직접 발송·07:00 점검(대표 12/18)
+    if (omReady(env)) ctx.waitUntil(morning(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && (r.act !== 'skip' || r.dy && r.dy.act !== 'skip')) console.log('om', JSON.stringify(r)); }).catch(e => console.log('om-err', String(e && e.message || e).slice(0, 80))));   // 대표 아침 비서톡 08:00 직접 발송·07:00 점검(대표 12/18)
   }
 };
