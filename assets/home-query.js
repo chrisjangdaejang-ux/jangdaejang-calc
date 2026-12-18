@@ -14,6 +14,7 @@
    브라우저 window.JDJ_HQ, node require 둘 다. 시험: node tools/home-query-168-test.js */
 (function (root) {
   'use strict';
+  const Units = typeof require==='function' && typeof module!=='undefined' ? require('./area-units.js') : globalThis.JDJ_AREA;
   const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
   const flatOf = s => String(s || '').replace(/\s/g, '');
   const won = m => (GC() ? GC().won(m) : String(m));
@@ -350,10 +351,22 @@
       const cap = wr ? Number(wr[1].replace(',', '')) : correction ? +correction[1] : 0;
       if (cap > 0) { Q.rent = { hi: cap }; got = true; }
     }
-    /* 면적: '50평 이상'·'전용 200㎡ 이상'(평은 공급 기준 관례 — 앱 다른 화면과 같은 ×2.48 전용 환산) */
-    { const pa = /(\d{2,3})\s*평\s*(이상|넘는|이하|까지|대)?/.exec(f), sa = /(?:전용\s*)?(\d{2,3}(?:\.\d+)?)\s*(?:㎡|m2|제곱미터)\s*(이상|넘는|이하|까지|대)?/.exec(f);
-      const v = sa ? +sa[1] : pa ? Math.round(+pa[1] * 2.48) : 0, q = (sa || pa || [])[2] || '';
-      if (v >= 15 && v <= 400) { Q.area = /(이상|넘는)/.test(q) ? { lo: v, hi: null } : /(이하|까지)/.test(q) ? { lo: 0, hi: v } : { lo: Math.round(v * 0.9), hi: Math.round(v * 1.1) }; got = true; } }
+    // 평형은 아파트 공급면적의 관용 표현. 전용 평수와 비주거 면적은 직접 환산.
+    {
+      const pu=Units && Units.read(f);
+      const sa=/(?:전용\s*)?(\d{1,3}(?:\.\d+)?)\s*(?:㎡|m2|제곱미터|제곱)\s*(이상|넘는|이하|까지|대)?/i.exec(f) || /전용\s*(\d{2,3})(?![\d.]|\s*평)\s*(이상|넘는|이하|까지)?/.exec(f);
+      const pa=/(\d+(?:\.\d+)?)\s*평(?:형)?\s*(이상|넘는|이하|까지|대)?/.exec(Units?Units.normalize(f):f);
+      const direct=pu && (pu.exact || (Q.types.length>0 && !Q.types.includes('apt') && !/평형/.test(f)));
+      const v=sa?+sa[1]:direct?Math.round(pu.py*330.58)/100:pu?pu.area:pa?Math.round(+pa[1]*2.48):0;
+      const q=(sa||pa||[])[2]||'';
+      if(v>=5 && v<=400){
+        const r=!sa && !direct && pu && pu.range;
+        const lo=r?r[0]-0.5:direct?v-0.5:Math.round(v*0.9),hi=r?r[1]+0.499:direct?v+0.5:Math.round(v*1.1);
+        Q.area=/이상|넘는/.test(q)?{lo:r?lo:v,hi:null}:/이하|까지/.test(q)?{lo:0,hi:r?hi:v}:{lo,hi};
+        if(!sa && pu){Q.area.py=pu.py;Q.area.direct=!!direct;Q.area.wide=q==='대';}
+        got=true;
+      }
+    }
     /* 준공(사용승인) — 사용자가 연도·연수를 말했을 때만(임의 연식 제외 없음) */
     { const by = /(20\d\d|19\d\d)\s*년\s*(이후|이후에|부터|넘어서)\s*(지어진|준공|입주|사용승인|지은|완공)?/.exec(f), wy = /(\d{1,2})\s*년\s*(이내|안\s*된|미만|안쪽)\s*(신축|아파트|집|된|지어진)?/.exec(f);
       if (by) { Q.built = { after: +by[1] }; got = true; }
@@ -384,7 +397,13 @@
   const roomsLabel = r => r ? `방 ${r.n}개${r.op === 'ge' ? ' 이상' : r.op === 'le' ? ' 이하' : ''}` : '';
   const bathsLabel = r => r ? `욕실 ${r.n}개${r.op === 'ge' ? ' 이상' : r.op === 'le' ? ' 이하' : ''}` : '';
   const budgetLabel = (b, deal) => !b ? '' : `${(deal || []).length === 1 && deal[0] !== 'sale' ? '보증금 ' : ''}${b.lo && b.hi ? `${won(b.lo)}~${won(b.hi)}` : b.hi ? `${won(b.hi)} 이하` : `${won(b.lo)} 이상`}`;
-  const areaLabel = a => !a ? '' : a.lo && a.hi ? `전용 ${a.lo}~${a.hi}㎡` : a.hi ? `전용 ${a.hi}㎡ 이하` : `전용 ${a.lo}㎡ 이상`;
+  function areaLabel(a){
+    if(!a)return '';
+    const fmt=n=>Number(n.toFixed(2));
+    const range=a.lo && a.hi ? (a.direct ? fmt((a.lo+a.hi)/2)+'㎡' : Math.round(a.lo)+'~'+Math.round(a.hi)+'㎡') : a.hi?fmt(a.hi)+'㎡ 이하':fmt(a.lo)+'㎡ 이상';
+    if(!a.py)return '전용 '+range;
+    return (a.direct?'전용 ':'')+a.py+(a.direct?'평':'평형')+(a.wide?'대':'')+(!a.lo?' 이하':!a.hi?' 이상':'')+' (전용 '+range+(a.direct?' 환산':' 추정')+')';
+  }
   const builtLabel = (b, Y) => !b ? '' : b.after ? `${b.after}년 이후 준공` : `준공 ${b.within}년 이내${b.said ? `(‘${b.said}’을 ${Y ? Y - b.within + '년 이후 사용승인으로' : '이렇게'} 봤어요)` : ''}`;
   /** 조건 칩(사람이 읽는 한 줄 목록) */
   function chips(Q, Y) {
@@ -430,6 +449,7 @@
     if ((R.dongs.length || R.amb.some(a => a.cands[0].t === 'd')) && verb) return true;
     if (multi && verb && /다세대|연립|빌라|다가구|단독주택|오피스텔/.test(f) &&
         /매매\s*\d[\d,.]*\s*(?:억|만)/.test(f) && !/분양권|입주권|재개발|재건축/.test(f)) return true;
+    if (multi && verb && /아파트/.test(f) && !/평(?:형)?대/.test(f) && Units && Units.read(f))return true;
     if (multi >= 2 && verb) return true;
     // '찾아줘'가 없는 동 단위 복수 유형 월세 검색도 같은 조건 검색으로.
     if (R.dongs.length && /아파트/.test(f) && /오피스텔/.test(f) &&
@@ -609,7 +629,7 @@
     const n = Q.region.dongs.length + Q.region.gus.length;
     const s2 = n >= 2 ? `${n === 2 ? '두' : n === 3 ? '세' : n + '곳의'} ${Q.region.gus.length ? '곳을' : '동을'} 함께 살펴볼게요.`.replace('곳의 동을', '곳을') : n === 1 ? '' : '';
     const s3 = Q.rooms || Q.baths || Q.feat.any.length || Q.feat.all.length ? `${Q.rooms ? '방 개수' : Q.baths ? '욕실 수' : '테라스·정원·복층 같은 구조'}는 평형만으로 확정할 수 없어 실제 확인 가능한 자료를 기준으로 찾아야 해요.` : '';
-    return [s1, s2, s3].filter(Boolean).join(' ');
+    return [s1,areaLabel(Q.area), s2, s3].filter(Boolean).join(' ');
   }
   /** 참고로만 쓰는 말(거르지 않음)에 대한 한 줄 */
   function noteLines(Q) {
@@ -653,7 +673,7 @@
     let tbl = null;
     if (show.length) {
       tbl = { cap: nOk ? '조건에 모두 맞는 곳(거래 많은 순 · 추천 아님)' : `${Object.keys(R.unkBy).map(k => KK[k] || k).slice(0, 2).join('·')} 미확인 후보(거래 많은 순 · 추천 아님)`, head: ['단지·건물', '최근 실거래', nOk ? (structQ ? '확인된 구조' : '준공') : '확인 못 한 것'],
-        rows: show.slice(0, 8).map(x => { const p = x.c.price; return [`${x.r.name} (${x.r.dong} · ${TYPE_KO[x.r.kind]}${Q.notes.indexOf('school') >= 0 && x.r.school ? ` · 가까운 중학교 ${x.r.school}` : ''})`, p ? `${won(p.p)} · 전용 ${Math.round(p.a)}㎡ · ${ymdKo(p.d)}` : '최근 거래 없음', (nOk ? (structQ ? x.c.why.filter(w => ['rooms', 'baths', 'feat'].indexOf(w.k) >= 0).map(w => w.t) : [x.r.by ? `${x.r.by}년` : '']) : x.c.why.filter(w => w.st === 'unk').map(w => w.t)).filter(Boolean).join(', ') || '-']; }) };
+        rows: show.slice(0, 8).map(x => { const p = x.c.price; return [`${x.r.name} (${x.r.dong} · ${TYPE_KO[x.r.kind]}${Q.notes.indexOf('school') >= 0 && x.r.school ? ` · 가까운 중학교 ${x.r.school}` : ''})`, p ? `${won(p.p)} · ${Units?Units.label(p.a,x.r.kind==='apt'):'전용 '+Math.round(p.a)+'㎡'} · ${ymdKo(p.d)}` : '최근 거래 없음', (nOk ? (structQ ? x.c.why.filter(w => ['rooms', 'baths', 'feat'].indexOf(w.k) >= 0).map(w => w.t) : [x.r.by ? `${x.r.by}년` : '']) : x.c.why.filter(w => w.st === 'unk').map(w => w.t)).filter(Boolean).join(', ') || '-']; }) };
     }
     const quick = [];
     if (!opt.list && nUnk && !nOk) quick.push(['~확인 못 한 후보도 보여줘', `${ukK} 미확인 후보 보기`]);
@@ -705,7 +725,7 @@
   function mapUrl(Q) { return 'map/?hq=' + hqParam(Q); }
   /** 조건 → 주소 칸 글자(지도·단지 화면이 fromUrl 로 되살림) */
   function hqParam(Q) {
-    const o = { d: Q.region.dongs.map(d => d.code + ':' + d.names.join('+')), g: Q.region.gus.map(g => g.code), t: Q.types, l: Q.deal, b: Q.budget ? [Q.budget.lo || 0, Q.budget.hi || 0] : null, m: Q.rent ? Q.rent.hi : undefined, r: Q.rooms ? [Q.rooms.n, Q.rooms.op] : null, w: Q.baths ? [Q.baths.n, Q.baths.op] : null, p: Q.parking ? Q.parking.n : null, a: Q.area ? [Q.area.lo || 0, Q.area.hi || 0] : null, y: Q.built || null, x: Q.noRebuild ? 1 : 0, f: Q.feat };
+    const o = { d: Q.region.dongs.map(d => d.code + ':' + d.names.join('+')), g: Q.region.gus.map(g => g.code), t: Q.types, l: Q.deal, b: Q.budget ? [Q.budget.lo || 0, Q.budget.hi || 0] : null, m: Q.rent ? Q.rent.hi : undefined, r: Q.rooms ? [Q.rooms.n, Q.rooms.op] : null, w: Q.baths ? [Q.baths.n, Q.baths.op] : null, p: Q.parking ? Q.parking.n : null, a: Q.area ? [Q.area.lo || 0, Q.area.hi || 0] : null, py: Q.area && Q.area.py ? [Q.area.py,+Q.area.direct,+Q.area.wide]:undefined, y: Q.built || null, x: Q.noRebuild ? 1 : 0, f: Q.feat };
     return encodeURIComponent(JSON.stringify(o));
   }
   function fromUrl(s, D) {
@@ -717,7 +737,7 @@
     Q.types = (o.t || []).filter(x => TYPE_KO[x]); Q.deal = (o.l || []).filter(x => DEAL_KO[x]);
     if (o.b) Q.budget = { lo: +o.b[0] || 0, hi: +o.b[1] || null }; if (o.r) Q.rooms = { n: +o.r[0], op: o.r[1] }; if (o.w) Q.baths = { n: +o.w[0], op: o.w[1] };
     if (Number.isFinite(Number(o.m)) && Number(o.m) > 0) Q.rent = { hi: Number(o.m) };
-    if (o.p) Q.parking = { n: +o.p, op: 'ge' }; if (o.a) Q.area = { lo: +o.a[0] || 0, hi: +o.a[1] || null }; if (o.y) Q.built = o.y; Q.noRebuild = !!o.x; if (o.f) Q.feat = { any: o.f.any || [], all: o.f.all || [] };
+    if (o.p) Q.parking = { n: +o.p, op: 'ge' }; if (o.a) Q.area = { lo: +o.a[0] || 0, hi: +o.a[1] || null }; if(Q.area && Array.isArray(o.py) && +o.py[0]>0 && +o.py[0]<=500)Object.assign(Q.area,{py:+o.py[0],direct:!!o.py[1],wide:!!o.py[2]}); if (o.y) Q.built = o.y; Q.noRebuild = !!o.x; if (o.f) Q.feat = { any: o.f.any || [], all: o.f.all || [] };
     return Q;
   }
   /** 이 대화에서 결과를 내기 전 필요한 자료 — 구 코드 목록 */

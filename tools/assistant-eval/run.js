@@ -415,9 +415,14 @@ async function converse(texts, E, cardLog) {
           if (!fzDone && !picks.length && pr.segs) { const cs = (pr.segs.find(x => (x.cands || []).length >= 2) || {}).cands; if (cs) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('같은 이름 단지가 여러 곳이에요. 어느 단지인가요? ' + cs.slice(0, 4).map(d => `${d.dong} ${d.apt}`).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; rec.quick++; bm({ t: '같은 이름 단지가 여러 곳이에요. 어느 단지인가요?', quick: cs.slice(0, 4).map(d => ['~' + d.dong + ' ' + d.apt + ' 시세', `${d.dong} ${d.apt}`]) }); ST = null; fzDone = true; } }   // 화면 guide.js 와 같게(12/10 대량 시험)
           if (fzDone) continue;
           if (picks.length) {
-            const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
+            const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { ...(pr.hint?.area ? {area:Math.round(pr.hint.area)} : {}), danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
             rec.routes.push('danji'); rec.route = rec.routes[0];
-            push(`${d.apt}${tr.ok ? ' ' + tr.basis.join(' ') : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; } bm({ card: { head: d.apt }, dj: { apt: d.apt, code: d.code, dong: d.dong }, cx: { kind: 'danji', dj: { sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, band: (tr.ok && tr.value && tr.value.band) || (AC.pickBand ? AC.pickBand(d, pr.hint) : '') }, deal: 'sale', px: tr.ok && tr.value ? tr.value.price || undefined : undefined, gu: ({ '11680': '강남구', '11710': '송파구', '11650': '서초구' })[d.code] } });
+            const U=require('../../assets/area-units.js');
+            if(tr.ok && U.mismatch(pr.hint?.area,tr.value.area)){
+              const note=d.apt+' 전용 '+pr.hint.area+'㎡ 안팎 거래를 확인하지 못했어요. 다른 면적은 '+U.label(tr.value.area)+'예요.';
+              push(note);bm({card:{head:note}});ST=null;continue;
+            }
+            push(`${d.apt}${tr.ok ? ' ' + U.bands(tr.basis.join(' ')) : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; } bm({ card: { head: d.apt }, dj: { apt: d.apt, code: d.code, dong: d.dong }, cx: { kind: 'danji', dj: { sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, band: (tr.ok && tr.value && tr.value.band) || (AC.pickBand ? AC.pickBand(d, pr.hint) : '') }, deal: 'sale', px: tr.ok && tr.value ? tr.value.price || undefined : undefined, gu: ({ '11680': '강남구', '11710': '송파구', '11650': '서초구' })[d.code] } });
             rec.links.push(TL.danjiHref({ code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, sd: d.sd }));
             ST = null; continue;
           }

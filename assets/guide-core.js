@@ -9,6 +9,7 @@
    window.JDJ_GUIDE_CORE = { norm, extract, classify, pending, solve, mask, won, pct, fill, nextFor, BAD } */
 (function (root) {
   'use strict';
+  const Units = typeof require==='function' && typeof module!=='undefined' ? require('./area-units.js') : globalThis.JDJ_AREA;
   const RX_PUNCT = /[?!？！.,，、·・/|&+~"'“”‘’()\[\]{}<>:;…\-_=*#@^]/g;
 
   /* ---------- 금액·숫자 글자 ---------- */
@@ -271,6 +272,7 @@
     if (/(배우자|아내|남편|와이프|부인)/.test(flat)) out.rel = 'spouse'; else if (/(미성년|어린)/.test(flat)) out.rel = 'minor'; else if (/(아들|딸|자녀|자식|손주|손자|손녀)/.test(flat)) out.rel = 'child'; else if (/(부모님께|부모에게|어머니께|아버지께)/.test(flat)) out.rel = 'parent';
     if (/월세/.test(flat) && !/전세/.test(flat)) out.deal = 'wolse'; else if (/전세/.test(flat)) out.deal = 'jeonse'; else if (/(매매|매수|매도|사고|살때|팔때|집값)/.test(flat)) out.deal = 'sale';
     let ar = /(\d{2,3})\s*평/.exec(raw); if (ar && +ar[1] >= 8 && +ar[1] <= 120) out.area = Math.round(+ar[1] * 2.48);
+    const pyInput=Units && Units.read(raw); if(pyInput) out.area=pyInput.area;
     ar = /(\d{2,3})\s*(㎡|m2|제곱|타입)/i.exec(raw); if (ar && +ar[1] >= 20 && +ar[1] <= 300) out.area = +ar[1];
     const sc = /(가점|점수)\D{0,4}(\d{1,2})\s*점/.exec(raw) || (/청약/.test(flat) ? /(\d{1,2})\s*점/.exec(raw) : null);
     if (sc) { const v = +sc[sc.length - 1]; if (v >= 0 && v <= 84) out.myscore = v; }
@@ -3042,7 +3044,7 @@
   }
   // 바로 전 질문에 대한 명시적 보충만 받는다. 대화 원문이나 주소를 그대로 답에 붙이지 않는다.
   // 질문 앞의 완곡한 표현만 걷어 낸다. 저장·표시되는 원문은 그대로 둔다.
-  function spoken(t){return String(t||'').replace(/^(?:내가|제가)\s*궁금한\s*(?:건|것은)\s+/,'').replace(/^(?:하나\s*여쭤볼게요|나\s*좀\s*도와줘|있지)[.,!]\s*/,'')
+  function spoken(t){return (Units?Units.normalize(t):String(t||'')).replace(/^(?:내가|제가)\s*궁금한\s*(?:건|것은)\s+/,'').replace(/^(?:하나\s*여쭤볼게요|나\s*좀\s*도와줘|있지)[.,!]\s*/,'')
     .replace(/(아파트)(최근)?(실거래가|관리비)/g,'$1 $2 $3')
     .replace(/\s*(?:있잖아|알아보는 중이야|관련해서 좀 물어볼게)?\.\s+(?=뭐|뭘|어디|얼마|언제|어떻게|몇|지금|나도|진짜|보증금|먼저|대출|가입)/g,' ') || t;}
   async function publicPrice(t,log,find,load) {
@@ -3050,19 +3052,21 @@
     const recap=/^(?:방금|아까)?\s*(?:말한|얘기한)?\s*조건(?:으로|을)?\s*(?:다시\s*)?(?:정리|요약)해\s*줘[.!?]*$/.test(t);
     const more=recap?prior.at(-1)||'':t;
     const size=/^전용\s*(\d{2,3})(?:㎡|제곱미터|제곱)?(?:로|으로|이야|예요|만)?(?:\s*보여줘)?[.?]*$/.exec(more);
-    const q=size?prior.at(recap?-2:-1)||'':t;
+    const py=Units && Units.read(more);
+    const onlyPy=py && /^(?:그럼\s*)?(?:전용\s*)?\d+평(?:형)?(?:으로|은|는|이야|요|만|도)?(?:\s*(?:바꿔줘|보여줘))?[?.!]*$/.test(Units.normalize(more));
+    const q=size||onlyPy?prior.at(recap?-2:-1)||'':t;
     if(!/공시\s*가격/.test(q) || /세금|세액|재산세|종부|보유세|양도|증여|상속|실거래|비교|계산|토지|개별주택|왜/.test(q))return '';
     const name=spoken(q).split(/공시\s*가격/)[0].trim().replace(/^(?:혹시|요즘|저기요)\s*/,'').replace(/(?:의|은|는)$/,'');
     if (!/(?:아파트|단지|주공|래미안|자이|은마)/.test(name) || name.length<2 || name==='아파트') return '';
-    const m=size || /전용\s*(\d{2,3})/.exec(q);
-    if(!m)return '아파트 공시가격을 확인하려면 전용면적이 필요해요. 전용 몇 ㎡인가요?';
+    const m=size || (py && [null,py.area]) || /전용\s*(\d{2,3})/.exec(q);
+    if(!m)return '아파트 공시가격을 확인하려면 전용면적이 필요해요. 몇 평형이나 전용 몇 ㎡인가요?';
     const area=+m[1],fail='전용 '+area+'㎡에 해당하는 공시가격을 확인하지 못했어요. 동 이름과 정확한 아파트 이름, 전용면적을 함께 알려 주세요.';
     try{
-      const d=await find(name.replace(/전용\s*\d+\s*(㎡|제곱미터)?/,'').trim());
+      const d=await find(name.replace(/(?:전용\s*)?\d+\s*평(?:형)?/,'').replace(/전용\s*\d+\s*(㎡|제곱미터)?/,'').trim());
       if(!d)return fail;
       const g=await load(d,area);
       if(!g || !(Math.abs(g.area-area)<1)) return fail;
-      return d.apt+' 전용 약 '+Number(g.area).toFixed(1)+'㎡가 속한 '+g.band+' 구간 공시가격 중간값은 '+won(g.v)+'이에요. '+(g.y?g.y+'년 ':'')+'국토교통부 공동주택 공시가격 기준이며 특정 동·호의 가격과 다를 수 있어요.';
+      return d.apt+' '+(py&&!py.exact?py.py+'평형 추정 · ':'')+'전용 약 '+Number(g.area).toFixed(1)+'㎡가 속한 '+g.band+' 구간 공시가격 중간값은 '+won(g.v)+'이에요. '+(g.y?g.y+'년 ':'')+'국토교통부 공동주택 공시가격 기준이며 특정 동·호의 가격과 다를 수 있어요.';
     }catch(e){return fail;}
   }
   function refineQuery(t,log) {
@@ -3071,6 +3075,10 @@
     const old=last[last.length-(recap?2:1)]||'';
     const detail=(recap?last[last.length-1]||'':t).replace(/[.!?~\s]/g,'');
     if (!old || old.length>90 || /세금|대출|계약|신고|증여|수익|취소|비교|공시/.test(old)) return t;
+    const py=Units && Units.read(detail);
+    if(py && /^(?:그럼|그러면|아니)?(?:전용)?\d+평(?:형)?(?:은|는|도|으로|이야|만|요)?(?:보여줘|바꿔줘|알려줘)?$/.test(Units.normalize(detail)) && /관리비|실거래가|시세/.test(old)) {
+      return spoken(old).replace(/(?:전용\s*)?\d+\s*(?:평형?|㎡|제곱미터)/,'').replace(/관리비|실거래가|시세/,' 전용 '+Math.round(py.area)+'㎡ $&');
+    }
     const area=/^(?:전용)?(\d{2,3})(?:제곱미터|제곱|㎡|m2)?(?:이야|예요|로|으로|만)?(?:보여줘|알려줘|봐줘)?$/.exec(detail);
     if (area && /전용|제곱|㎡|m2/.test(detail) && /관리비|실거래가/.test(old) && !/평|㎡|전용|제곱/.test(old)) return spoken(old).replace(/관리비|실거래가/,'전용 '+area[1]+'㎡ $&');
     const months=/^(?:최근)?(한|두|세|석|[1-9]|1[0-2])(?:달|개월)(?:만|로|동안)?(?:보여줘|알려줘)?$/.exec(detail);

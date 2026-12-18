@@ -8,6 +8,7 @@
    쓰는 곳: assets/guide.js 대화(내 비서·고민 해결 대화) — window.JDJ_AMKT / node require. 시험: tools/asst-public-quality-test.js */
 (function (root) {
   'use strict';
+  const Units = typeof require==='function' && typeof module!=='undefined' ? require('./area-units.js') : globalThis.JDJ_AREA;
   const flat = s => String(s || '').replace(/\s/g, '');
   function won(m) {
     if (m == null || !isFinite(+m)) return '';
@@ -51,6 +52,8 @@
   }
   /** 면적 낱말 → 면적대 이름('84㎡'·'34평'·'국평') */
   function bandOf(text) {
+    const p=Units && Units.read(text);
+    if(p && !/전용\s*\d+\s*(?:㎡|m2|제곱)/.test(text))return p.area;
     const t = String(text || '');
     if (/국평|국민\s*평형/.test(t)) return 84;
     let m = /(\d{2,3})\s*(㎡|m2|제곱|타입)/.exec(t); if (m) return +m[1];
@@ -321,7 +324,9 @@
       return { b: u[2], bn: bnum(u[2]), n: tr.length, rec, now: now || median(rec.map(r => r[3])), mo: median(rec.map(r => r[4])), jr: x.jr && x.jr.r > 0 ? x.jr.r : null, tr };
     }).filter(r => r.n).sort((a, b) => a.bn - b.bn);
     if (!rows.length) return { kind: 'danji_' + deal + '_none', card: { head: `${J(d.apt, '은', '는')} 최근 ${w} 계약 신고가 없어요`, ex: deal === 'wolse' ? '월세 계약이 없어 전세 시세로 대신 볼 수 있어요.' : '전세 계약이 없어 월세 시세로 대신 볼 수 있어요.', asOf: SRC_R }, links: [LK.map], next: '다른 쪽으로 볼까요?', quick: [q(`${d.apt} ${deal === 'wolse' ? '전세' : '월세'} 시세`, deal === 'wolse' ? '전세' : '월세')] };
-    const main = (band && rows.find(r => Math.abs(r.bn - band) <= 6)) || rows.find(r => r.bn >= 80 && r.bn <= 90) || rows.slice().sort((a, b) => b.n - a.n)[0];
+    const match=band && rows.filter(r=>Math.abs(r.bn-band)<=6).sort((a,b)=>Math.abs(a.bn-band)-Math.abs(b.bn-band))[0];
+    if(band && !match)return {kind:'danji_'+deal+'_none',card:{head:d.apt+' 전용 '+band+'㎡ 안팎 '+w+' 거래를 확인하지 못했어요',ex:'확인 가능한 면적은 '+rows.map(r=>Units?Units.bands(r.b):r.b).join(', ')+'예요. 어느 면적을 볼까요?'},links:[]};
+    const main = match || rows.find(r => r.bn >= 80 && r.bn <= 90) || rows.slice().sort((a, b) => b.n - a.n)[0];
     const recent = main.tr.slice().sort((a, b) => b[0] - a[0]).slice(0, 3);
     if (deal === 'jeonse') {
       const nums = [{ k: `${main.b} 전세 시세`, v: wonR(main.now), s: '최근 3개월 계약 중간값' }];

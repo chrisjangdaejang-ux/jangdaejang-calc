@@ -8,6 +8,7 @@
    window.JDJ_CHECK = { parse…, evaluate…, floorFactor…, prefillUrl…, seen… }  · node: module.exports 같은 것 */
 (function (root) {
   'use strict';
+  const Units = typeof require==='function' && typeof module!=='undefined' ? require('./area-units.js') : globalThis.JDJ_AREA;
   var PY = 3.3058;
   var SEEN_KEY = 'jdj_check_seen', SEEN_MAX = 30, HAND_KEY = 'jdj_check_in';
   var MIN_DEALS = 3;                 // 비교에 쓰는 최소 거래 수(이보다 적으면 기간·범위를 넓히고 그렇다고 적어요)
@@ -93,6 +94,7 @@
     return STD_EXCL.reduce(function (b, v) { return Math.abs(v - est) < Math.abs(b - est) ? v : b; }, STD_EXCL[0]);
   }
   function parseArea(text) {
+    if(Units)text=Units.normalize(text);
     var t = String(text || '').replace(/제곱미터/g, '㎡'), out = {}, m;
     var toM2 = function (v, u) { v = +v; return u === '평' ? Math.round(v * PY * 100) / 100 : v; };
     /* '112.4/84.97㎡'·'공급/전용 112.4/84.97㎡' 처럼 두 숫자를 / 로 붙인 꼴을 먼저(큰 값 공급·작은 값 전용) */
@@ -111,6 +113,7 @@
 
   /** 층 → { floor, total, word: '저'|'중'|'고' } 또는 null.  '12층' · '12/25층' · '12층/25층' · '고/25층' · '저층' */
   function commonPyeongRange(py) {
+    if(Units)return Units.range(py);
     if (py === 24 || py === 25) return [59, 60];
     if (py === 33 || py === 34) return [84, 85];
     return null;
@@ -214,6 +217,7 @@
     return m ? m[1] : '';
   }
   function parseListing(text) {
+    if(Units)text=Units.normalize(text);
     var t = String(text || '').slice(0, 4000);
     var price = parsePrice(t), area = parseArea(t), floor = parseFloor(t), nh = nameHint(t);
     return { type: guessType(t), price: price, area: area, floor: floor, name: nh.name, dong: nh.dong, sgg: nh.sgg, sido: nh.sido, ok: !!(price || area || floor || nh.name) };

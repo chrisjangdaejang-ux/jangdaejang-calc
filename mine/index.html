@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="../assets/area-units.js?v=1"></script>
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=5" defer></script>
@@ -65,8 +66,8 @@
 <script src="../assets/kcost-view.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/mine-core.js?v=27"></script>
-<script src="../assets/check-core.js?v=6"></script>
-<script src="../assets/ask-core.js?v=17"></script>
+<script src="../assets/check-core.js?v=7"></script>
+<script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/ask.js?v=19"></script>
 <script src="../assets/price-sheet.js?v=31"></script>
 <script src="../assets/mapjump.js?v=4"></script>
@@ -594,7 +595,7 @@ async function hqNote(d){
   const raw = new URLSearchParams(location.search).get('hq'); if (!raw) return;
   const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
   if (!window.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=62');
-  if (!window.JDJ_HQ) await ld('assets/home-query.js?v=6');
+  if (!window.JDJ_HQ) await ld('assets/home-query.js?v=7');
   const H = window.JDJ_HQ; if (!H) return;
   if (!H.DICT) { const bj = await fetch(JB.SITE + 'assets/bjd.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null); if (!bj) return; H.setDict(bj); }
   const Qh = H.fromUrl(raw); if (!Qh || !CUR || CUR.d.key !== d.key) return;
@@ -639,7 +640,7 @@ function render(d, map, units){
   const meta = [f.by ? PL.ageText(f.by, null, '준공') : '', f.hh ? `${f.hh.toLocaleString()}세대` : ''].filter(Boolean).join(' · ');
   const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';   /* 빈 숫자 칸 '-' 대신 이유(대표 지적 '빈 숫자 칸' — sweep empty-num 12/10) */
   const chBasis = c => c ? `${ym(c.fromAt)} ${M.manS(c.from)} → ${ym(c.toAt)} ${M.manS(c.to)}` : '비교할 달의 거래가 없어요';
-  const sumRows = d.bands.map(x => { const b = M.bandSummary(x, IX.months); return `<tr class="${x[3] === S.band ? 'on' : ''}"><td class="sh">${esc(BN(x[3]))}${x[3] === S.band ? ' <span class="nowb">지금 보는 평형</span>' : ''}<br><small>전용 ${x[4]}㎡</small></td>
+  const sumRows = d.bands.map(x => { const b = M.bandSummary(x, IX.months); return `<tr class="${x[3] === S.band ? 'on' : ''}"><td class="sh">${esc(window.JDJ_AREA?.label(x[4])||BN(x[3]))}${x[3] === S.band ? ' <span class="nowb">지금 보는 평형</span>' : ''}<br><small>전용 ${x[4]}㎡</small></td>
     <td class="num" data-l="최근 시세"><span class="sv">${b.price && !M.isFew(x) ? `${M.won(b.price)}<br><small>${M.manS(b.ppy)}/3.3㎡</small>` : (() => { const l = M.lastDeal(x, IX.months); return l ? `${M.won(l.price)}<br><small>${ym(l.at)} ${M.isFew(x) ? '최근 거래' : '마지막 거래'}</small>` : '-'; })()}</span></td>
     <td class="num" data-l="${M.isFew(x) ? '거래 달·평당가' : '최근 1년 범위'}"><span class="sv">${M.isFew(x) ? `<span class="fewl">${M.monthDeals(x, IX.months).map(m => `${ym(m.at)} ${M.manS(m.ppy)}`).join('<br>')}</span>`
       : b.range.months ? (b.range.lo === b.range.hi ? M.won(b.range.lo) : `${M.won(b.range.lo)}<br>~ ${M.won(b.range.hi)}`) : '-'}</span></td>
@@ -667,8 +668,8 @@ function render(d, map, units){
     <div class="dhead"><div><h2>${esc(d.apt)}</h2><div class="loc">${esc(sidoName(d.code))} ${esc(sggName(d.code))} ${esc(d.dong)} ${esc(d.jibun)}${meta ? ' · ' + esc(meta) : ''}</div>${window.JDJ_WATCH ? JDJ_WATCH.star(favPlace(d), {label: true}) : ''}${MAPJ ? `<div class="mapj-row">${MAPJ.btn(MAPJ_O, 'top', '', 'mine_to_map')}</div>` : ''}</div>
       ${f.fv != null && !RF ? `<div class="fvbadge" title="미래가치 점수(2년 기준)"><small>미래가치 점수</small><b>${f.fv}점</b><small>100점 만점</small></div>` : ''}</div>
     <div class="dn-chips" id="djChips"></div>
-    <div class="bands" role="group" aria-label="평형 선택">${d.bands.map(x => `<button type="button" data-b="${esc(x[3])}" class="${x[3] === S.band ? 'on' : ''}" aria-pressed="${x[3] === S.band}">${esc(BN(x[3]))}</button>`).join('')}</div>
-    ${AT.length ? `<div class="areas" role="group" aria-label="우리 집 전용면적 고르기"><span class="al">우리 집 전용면적</span>${AT.map(t => `<button type="button" data-ar="${t.a}" class="${t === AP ? 'on' : ''}" aria-pressed="${t === AP}">${t.a}㎡<small>3년 ${t.n}건</small></button>`).join('')}</div>
+    <div class="bands" role="group" aria-label="평형 선택">${d.bands.map(x => `<button type="button" data-b="${esc(x[3])}" class="${x[3] === S.band ? 'on' : ''}" aria-pressed="${x[3] === S.band}">${esc(window.JDJ_AREA?.label(x[4])||BN(x[3]))}</button>`).join('')}</div>
+    ${AT.length ? `<div class="areas" role="group" aria-label="우리 집 전용면적 고르기"><span class="al">우리 집 전용면적</span>${AT.map(t => `<button type="button" data-ar="${t.a}" class="${t === AP ? 'on' : ''}" aria-pressed="${t === AP}">${esc(window.JDJ_AREA?.label(t.a)||t.a+"㎡")}<small>3년 ${t.n}건</small></button>`).join('')}</div>
     <p class="basis">같은 ${esc(BN(S.band))} 안에도 전용면적이 ${AT.length}가지예요. 우리 집 면적을 누르면 그 면적 시세로 바꿔 보여 드려요.${mine ? ' 내 집에 저장한 면적도 함께 바뀌어요.' : ''} <span id="arMsg" role="status"></span></p>` : ''}
     ${JO.length ? RJ.bandTop(JO, '../jeonse/checklist/') : ''}
     ${RF ? `<section class="rf-v" aria-label="결론">
