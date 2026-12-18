@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v168 변경 요약 한 줄(ChatGPT 보안 교차 검토 calc #320 — '활성 기기 1대'·prev 해시는 대표 본인 증명이 아님, 보호 설정 자동 변경): v164·v166 자동 재지정(ownerFollowPick)과 v164 다시 구독 prev 재지정(ownerSubFollow) 호출을 끔. 대표 기기 못 찾으면 지금처럼 보내지 않고 진단(v165)·지워짐 경보(v167)만. 재등록 절차는 대표 승인 뒤.
  * v167 변경 요약 한 줄(calc #196 재발 방지): 대표 기기 알림 신청 줄이 지워지는 순간(만료 410·알림 끄기·180일 정리) 운영 알림 메일 + 발송 기록 device:gone(ownerGoneAlert) — 다음 날 08:11 발송 실패로 알게 되는 일 막기.
  * v166 변경 요약 한 줄(calc #196 진단 own 0·act 1·made 12/05·last 12/17): 자동 재연결 후보를 '마지막 성공 날 이후 새로 만든 아침 켠 줄 정확히 1개'로 — 그 전에 만든 다른 기기 줄이 남아 있어도 대표가 알림을 다시 켜면 이어짐. 성공 기록이 없으면 옮기지 않음.
  * v165 변경 요약 한 줄(calc #196 12/18 09:46 재시도도 not_claimed): 대표 기기를 못 찾으면 원인 진단(대표 번호 줄 수·아침 켠 줄 수·만든날·마지막 접수 날 — 숫자·날짜만)을 함께 돌려 Actions 로그에 남김(ownerDeviceDiag).
@@ -14483,10 +14484,9 @@ function pushSub(b) {
   const sh = pushSheet(), rows = pushRows(sh), id = pushId(e), today = ymd(new Date());
   const m = Number(b.m) === 0 ? 0 : 1, g = pushCodes(b.g).join(',');
   const i = rows.findIndex(r => String(r[0]) === uKey(id));
-  if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); ownerSubFollow(b.prev, id); return { ok: true, id }; }
+  if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); return { ok: true, id }; }
   if (!pushIsOpen() && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
   sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today]);
-  ownerSubFollow(b.prev, id);
   return { ok: true, id };
 }
 /** #196: 화면이 다시 구독하며 예전 기기 번호(prev)를 보냈고 그게 대표 기기 번호면, 대표 번호를 새 번호로 옮겨요(예전 번호를 아는 기기만 가능 — 32자 해시) */
@@ -14555,9 +14555,9 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
   if (today.length>=5 || today.some(x=>now-x.at<60000)) return err('test_limit');
   let found=rows.filter(r=>String(r[0])==='k'+cfg.id && Number(r[2])===1), rebind='';
   if (found.length!==1) {
-    const f=ownerFollowPick(rows, cfg, ledger);
-    if (!f) { const o=err('device_not_unique_or_inactive'); o.d=ownerDeviceDiag(rows, cfg, ledger); return o; }
-    found=[f.row]; rebind=f.id;
+    /* v168(ChatGPT 보안 교차 검토 #320 comment 7825902525): '아침 켠 기기 1대'는 대표 본인 증명이 아님 → 자동 재지정 끔. 진단만 돌려줌.
+       재지정은 대표 승인된 절차로만(ownerFollowPick 은 시험·검토용으로 남겨 두되 부르지 않음). */
+    const o=err('device_not_unique_or_inactive'); o.d=ownerDeviceDiag(rows, cfg, ledger); return o;
   }
   const endpoint=String(found[0][1]||'').replace(/^'/,'');
   if (!PUSH_HOSTS.test(endpoint)) return err('invalid_device');
@@ -15280,7 +15280,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v167';
+const SERVER_VERSION = 'v168';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
