@@ -279,6 +279,7 @@ check('먼저 챙기기 문구: ~요 말투 · 투자 권유 없음 · 다른 �
 const AP = require('../assets/asst-push.js'), PW = require('./push-wake.js');
 const sb = AP.subBody('https://fcm.googleapis.com/fcm/send/x', { morning: true, urgent: false, codes: ['99110'] }, true);
 check('알림 신청: 서버로 보내는 칸은 action·e(기기 알림 주소)·m·g·pv 뿐', Object.keys(sb).sort().join() === 'action,e,g,m,pv' && sb.g.length === 0);
+check('#196 다시 구독: 예전 기기 번호(32자 해시)만 prev 로 더 보냄 — 다른 값은 안 보냄', AP.subBody('https://fcm.googleapis.com/x', {}, true, 'a'.repeat(32)).prev === 'a'.repeat(32) && !('prev' in AP.subBody('https://fcm.googleapis.com/x', {}, true, 'abc<x>')));
 check('알림 신청: 시·군·구 코드는 중요 알림에 따로 동의했을 때만, 5자리 최대 3개', (() => { const b = AP.subBody('https://fcm.googleapis.com/x', { urgent: true, codes: ['99110', '99110', '1', '99120', '99130', '99140', '가나구'] }); return JSON.stringify(b.g) === '["99110","99120","99130"]'; })());
 check('알림 끄기·열림 표시: 칸이 정해진 것뿐(열림은 기기 번호만)', Object.keys(AP.unsubBody('e')).sort().join() === 'action,e' && JSON.stringify(AP.openBody('ab<x>12')) === '{"action":"pushOpen","id":"ab12"}');
 const apSrc = read('assets/asst-push.js');
