@@ -7,6 +7,7 @@
    화면: assets/ask.js(입력창), ask/(단지 비교) · 검증: node tools/ask-test.js */
 (function (root) {
   'use strict';
+  const Units = typeof require==='function' && typeof module!=='undefined' ? require('./area-units.js') : globalThis.JDJ_AREA;
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const M = () => root.JDJ_MINE || (typeof require === 'function' ? require('./mine-core.js') : null);
   const PW = () => root.JDJ_PLAIN || (typeof require === 'function' ? (require('./plain-words.js'), globalThis.JDJ_PLAIN) : null);
@@ -31,15 +32,17 @@
   /* 평 뒤 조사·어미('34평인데'·'34평이요'·'34평짜리')와 '34py'·'국평'·'전용84'도 평형으로(engine #168 — 대표 휴대폰 12/6 종부세 질문에서 평형을 못 읽어 공시가격을 되묻던 것) */
   const PY_TAIL = '(형|대)?(인데요?|이요|이에요|예요|이고|이야|입니다|짜리|정도|쯤|요|은|는|이|을|를|에|의|도|만)?';
   function bandHint(tok) {
-    tok = String(tok || '');
+    tok = Units ? Units.normalize(tok) : String(tok || '');
     if (/^(국평|국민평형)(이|은|는|이요|인데|이에요|짜리)?$/.test(tok)) return { area: 84, py: 34 };
-    let m = new RegExp('^(\\d{2,3})(평|py|PY|Py)' + PY_TAIL + '$').exec(tok); if (m) { const p = +m[1]; return p >= 8 && p <= 120 ? { area: Math.round(p * 2.48), py: p } : null; }
+    let m = new RegExp('^(\\d{2,3})(평|py|PY|Py)' + PY_TAIL + '$').exec(tok); if (m) { const p = +m[1]; return p >= 8 && p <= 120 ? { area: Units ? Units.target(p) : Math.round(p * 2.48), py: p } : null; }
     m = /^전용\s*(\d{2,3})(㎡|m2|제곱미터|타입|형)?$/i.exec(tok); if (m && +m[1] >= 20 && +m[1] <= 300) return { area: +m[1] };
     m = /^(\d{2,3})(㎡대|㎡|m2|제곱|제곱미터|타입|형|a|b)?$/i.exec(tok); if (m && +m[1] >= 30 && +m[1] <= 300) return { area: +m[1] };
     return null;
   }
   /** 문장 → {tokens, hint, sido}. 불용어·물음표·조사 정리, 'A vs B'·'A랑 B'·'A, B' 모두 낱말로 */
   function clean(text) {
+    const areaInput=Units && Units.read(text);
+    if(areaInput)text=Units.normalize(text).replace(/전용(?:면적)?\s*\d+(?:\.\d+)?평(?:형)?/g,' ').replace(/([가-힣A-Za-z])(\d{1,3}평(?:형)?)/g,'$1 $2');
     let s = String(text || '').replace(/[?!？！.,，、·・/|&+~"'“”‘’()\[\]{}<>]/g, ' ').replace(/\s+/g, ' ').trim();
     s = s.replace(/(사도|사면|살까|사야)\s*(될까요?|되나요|돼요|괜찮을까요?|할까요?)/g, ' ').replace(/(비교)\s*(해\s*줘|해\s*주세요|해\s*봐|하면)/g, ' ');
     const out = []; let hint = null;
@@ -59,6 +62,7 @@
       if (base.length < 2 && !/\d/.test(base)) continue;
       out.push({ t, alt: base });
     }
+    if(areaInput && areaInput.exact)hint={area:areaInput.area};
     return { tokens: out, hint };
   }
 
@@ -148,7 +152,8 @@
   const NONAME = /^(올해|금년|내년|후년|이번|대략|대충|정도|내야|낼|가진|보유|보유중|소유|사는|전세|월세|하면|우리|저희|제|내|저|나|집|우리집|저희집|제집|내집|전용|아파트|공시|공시가격|공시지가|한채|두채|세채|하나|시세|좀|혹시|그럼|그러면|만약|지금|현재|기준|분|년분|어떻게|매매가|가격|동네|우리동네|이동네|근처|주변|여기|거기|요즘|요새|평균|월세가|전세가|전셋값|시세가)(은|는|이|가|을|를|도|만|요|에|의)?$/;
   function nameText(t) {
     /* '은마34평'처럼 붙여 쓴 평형·'전용 84'를 떼어 읽기('잠실주공5단지'·'1차'처럼 이름 속 숫자는 그대로) */
-    const s0 = String(t || '').replace(/([가-힣a-zA-Z])(\d{2,3}\s*(평|py|㎡|m2)(?![가-힣]*단지))/g, '$1 $2').replace(/전용\s+(\d{2,3})/g, '전용$1');
+    const pu=Units && Units.read(t);
+    const s0 = (Units ? Units.normalize(t) : String(t || '')).replace(/전용(?:면적)?\s*(\d+(?:\.\d+)?)평(?:형)?/g,(_,p)=>' 전용'+Math.round(p*3.3058)+' ').replace(/([가-힣a-zA-Z])(\d{2,3}\s*(평|py|㎡|m2)(?![가-힣]*단지))/g, '$1 $2').replace(/전용\s+(\d{2,3})/g, '전용$1');
     const toks = s0.replace(/[?!？！.,，~"'“”‘’()]/g, ' ').split(/\s+/).filter(Boolean), out = [];
     let hint = null, done = false;
     for (const w of toks) {
@@ -159,6 +164,7 @@
       if (w.length < 2) { if (out.length) done = true; continue; }
       out.push(w); if (out.length >= 3) done = true;
     }
+    if(pu && pu.exact)hint={area:pu.area};
     return { name: out.join(' '), hint };
   }
   /* 상담 주제 말(단지 이름이 아님): 문장의 낱말이 모두 이것(+조사·어미)뿐이면 단지 이름 찾기를 건너뜀 — 2026-12-09 속도

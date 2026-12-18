@@ -8,6 +8,7 @@
    쓰는 곳: assets/guide.js 대화(내 비서·고민 해결 대화) — window.JDJ_AMKT / node require. 시험: tools/asst-public-quality-test.js */
 (function (root) {
   'use strict';
+  const Units = typeof require==='function' && typeof module!=='undefined' ? require('./area-units.js') : globalThis.JDJ_AREA;
   const flat = s => String(s || '').replace(/\s/g, '');
   function won(m) {
     if (m == null || !isFinite(+m)) return '';
@@ -34,7 +35,7 @@
   const RX_LOCAL = /(우리\s*동네|이\s*동네|저희\s*동네|우리\s*지역|집\s*근처|사는\s*(곳|데|동네)|^동네|\s동네\s|근처|주변|여기)/;
   const RX_BUDGET = /(얼마\s*(정도\s*)?(있어야|필요|들어|모아야|준비)|돈이?\s*얼마|들어가려면|구하려면|얻으려면|살려면|있어야\s*(해|돼|하나|되나|할까)|얼마면\s*(돼|될까|되나|가능))/;
   /* 다른 상담이 맡을 말(세금·대출 한도·청약·조건으로 집 찾기·안전 점검·비교) — 가로채지 않음 */
-  const RX_OTHER = /(세금|양도세|취득세|종부세|보유세|재산세|증여|상속|대출\s*한도|DSR|LTV|청약|가점|분양|재건축|재개발|분담금|찾아\s*줘|추천|방\s*\d|\d\s*개\s*있는|깡통|안전|보증보험|사기|비교|vs|VS|갱신|계약갱신|만기|이사|관리비|역까지|지하철|학군|학교|인구|가구|경매|공매|오를까|떨어질까|전망|미래|언제\s*(살|사|팔)|팔까|팔고|왜|공시|대출|이자|수익률|상가|빌라|오피스텔|토지|땅|단독|다가구|분양권|입주권|신고가|급매|호가|가정|대지|건물|리모델링|용적률|건폐율|공실|임대료|수익)/;
+  const RX_OTHER = /(계약서|특약|세금|양도세|취득세|종부세|보유세|재산세|증여|상속|대출\s*한도|DSR|LTV|청약|가점|분양|재건축|재개발|분담금|찾아\s*줘|추천|방\s*\d|\d\s*개\s*있는|깡통|안전|보증보험|사기|비교|vs|VS|갱신|계약갱신|만기|이사|관리비|역까지|지하철|학군|학교|인구|가구|경매|공매|오를까|떨어질까|전망|미래|언제\s*(살|사|팔)|팔까|팔고|왜|공시|대출|이자|수익률|상가|빌라|오피스텔|토지|땅|단독|다가구|분양권|입주권|신고가|급매|호가|가정|대지|건물|리모델링|용적률|건폐율|공실|임대료|수익)/;
   /* 금액 조건('5억 이하'·'4억에')이 있으면 조건으로 집 찾기·계산 상담 몫 — 가로채지 않음 */
   const RX_AMT = /\d+(\.\d+)?\s*(억|천\s*만|천만|만\s*원)/;
   function intent(text) {
@@ -51,6 +52,8 @@
   }
   /** 면적 낱말 → 면적대 이름('84㎡'·'34평'·'국평') */
   function bandOf(text) {
+    const p=Units && Units.read(text);
+    if(p && !/전용\s*\d+\s*(?:㎡|m2|제곱)/.test(text))return p.area;
     const t = String(text || '');
     if (/국평|국민\s*평형/.test(t)) return 84;
     let m = /(\d{2,3})\s*(㎡|m2|제곱|타입)/.exec(t); if (m) return +m[1];
@@ -321,7 +324,9 @@
       return { b: u[2], bn: bnum(u[2]), n: tr.length, rec, now: now || median(rec.map(r => r[3])), mo: median(rec.map(r => r[4])), jr: x.jr && x.jr.r > 0 ? x.jr.r : null, tr };
     }).filter(r => r.n).sort((a, b) => a.bn - b.bn);
     if (!rows.length) return { kind: 'danji_' + deal + '_none', card: { head: `${J(d.apt, '은', '는')} 최근 ${w} 계약 신고가 없어요`, ex: deal === 'wolse' ? '월세 계약이 없어 전세 시세로 대신 볼 수 있어요.' : '전세 계약이 없어 월세 시세로 대신 볼 수 있어요.', asOf: SRC_R }, links: [LK.map], next: '다른 쪽으로 볼까요?', quick: [q(`${d.apt} ${deal === 'wolse' ? '전세' : '월세'} 시세`, deal === 'wolse' ? '전세' : '월세')] };
-    const main = (band && rows.find(r => Math.abs(r.bn - band) <= 6)) || rows.find(r => r.bn >= 80 && r.bn <= 90) || rows.slice().sort((a, b) => b.n - a.n)[0];
+    const match=band && rows.filter(r=>Math.abs(r.bn-band)<=6).sort((a,b)=>Math.abs(a.bn-band)-Math.abs(b.bn-band))[0];
+    if(band && !match)return {kind:'danji_'+deal+'_none',card:{head:d.apt+' 전용 '+band+'㎡ 안팎 '+w+' 거래를 확인하지 못했어요',ex:'확인 가능한 면적은 '+rows.map(r=>Units?Units.bands(r.b):r.b).join(', ')+'예요. 어느 면적을 볼까요?'},links:[]};
+    const main = match || rows.find(r => r.bn >= 80 && r.bn <= 90) || rows.slice().sort((a, b) => b.n - a.n)[0];
     const recent = main.tr.slice().sort((a, b) => b[0] - a[0]).slice(0, 3);
     if (deal === 'jeonse') {
       const nums = [{ k: `${main.b} 전세 시세`, v: wonR(main.now), s: '최근 3개월 계약 중간값' }];

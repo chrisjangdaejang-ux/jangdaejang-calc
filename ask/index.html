@@ -32,7 +32,8 @@
 <script src="../assets/plain-words.js?v=23"></script>
 <script src="../assets/mine-core.js?v=27"></script>
 <script src="../assets/price-sheet.js?v=31"></script>
-<script src="../assets/ask-core.js?v=17"></script>
+<script src="../assets/area-units.js?v=1"></script>
+<script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/ask.js?v=19"></script>
 <script src="../assets/fac-view.js?v=1"></script>
@@ -333,7 +334,7 @@ function chartCard(items){
   const note = { sale: '선 = 그 달까지 3개월 매매 실거래 중간값(이 평형 전용면적으로 환산), 점 = 실제 신고된 매매 거래(최근 3년, 직거래 제외)',
     jeonse: '선 = 3개월 전세 실거래 중간값, 점 = 실제 신고된 전세 계약(최근 3년)', rent: '선 = 3개월 월세 중간값(보증금 별도), 점 = 실제 신고된 월세 계약(최근 3년)',
     cnt: '이 평형의 달마다 신고된 매매 건수(최근 3년, 직거래 제외)' }[TAB];
-  return `<section class="card" id="chartCard"><h2>실거래 흐름 비교<small>${items.map(x => `${esc(x.apt)} ${esc(x.band)}`).join(' · ')}</small></h2>
+  return `<section class="card" id="chartCard"><h2>실거래 흐름 비교<small>${items.map(x => `${esc(x.apt)} ${esc(window.JDJ_AREA?.label(x.area)||x.band)}`).join(' · ')}</small></h2>
     ${rangeUi()}
     <div class="tabs" role="tablist" aria-label="그래프 종류">${TABS.map(t => `<button type="button" role="tab" data-t="${t[0]}" class="${t[0] === TAB ? 'on' : ''}" aria-selected="${t[0] === TAB}">${t[1]}</button>`).join('')}</div>
     <div class="lg">${TAB === 'cnt' ? '' : `<button type="button" class="dotbtn${DOTS ? ' on' : ''}" id="dotBtn" aria-pressed="${DOTS}">${DOTS ? '실거래 점 숨기기' : '실거래 점 보기'}</button>`}</div>
@@ -354,7 +355,7 @@ function panels(items){
     <label class="sr" for="dsel${i}" style="position:absolute;left:-9999px">단지 ${i + 1} 단지명</label>
     <select id="dsel${i}" data-i="${i}">${x.danjis.map(d => `<option value="${esc(d.key)}" ${d.key === x.dkey ? 'selected' : ''}>${esc(d.apt)}${x.danjis.some(o => o !== d && o.apt === d.apt) ? ' · ' + esc(d.dong) : ''}</option>`).join('')}</select>
     <label class="sr" for="bsel${i}" style="position:absolute;left:-9999px">${esc(x.apt)} 면적</label>
-    <select class="bsel" id="bsel${i}" data-i="${i}">${x.bands.map(u => `<option value="${esc(u[3])}" ${u[3] === x.band ? 'selected' : ''}>${esc(u[3])}</option>`).join('')}</select>
+    <select class="bsel" id="bsel${i}" data-i="${i}">${x.bands.map(u => `<option value="${esc(u[3])}" ${u[3] === x.band ? 'selected' : ''}>${esc(window.JDJ_AREA?.label(u[4])||u[3])}</option>`).join('')}</select>
     <div class="pr">${x.price ? `<span class="pl">최근 시세</span><b>${M.won(x.price.v)}</b>` : x.avg ? `<span class="pl">실거래 평균</span><b>${M.won(x.avg.v)}</b>` : '<span class="pl">최근 거래 없음</span>'}</div>
     ${window.JDJ_WATCH ? (() => { const k = String(x.dkey || '').split('|'); return JDJ_WATCH.star({ sd: x.sd, code: k[0], dong: k[1], jibun: k[2] || '', apt: k[3] || x.apt, band: x.band }); })() : ''}
     <button type="button" class="re" data-re="${i}">재선택</button>

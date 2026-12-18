@@ -13,10 +13,83 @@
   /* 세금·자격·전매 제한·대출·청약 신청 같은 고민은 길잡이 몫 */
   const NOT = /(토지\s*거래\s*허가|허가\s*구역|개발\s*행위|형질\s*변경|지목\s*변경|공시\s*지가|양도세|취득세|종부세|재산세|세금|비과세|자격|가점|당첨|대출|청약\s*(넣|신청|해도)|조합원|분담금|감정\s*평가|이주비|다물권|명의|전매\s*(제한|가능|금지|풀|돼|되나|할\s*수)|언제부터\s*팔|증여|상속|계약서|등기|사기)/;
   /** 거래량 질문인지 → 종류 이름 또는 '' */
+  // 매매 거래 지도를 묻는 경우에만 연결한다. 통계·세금·임대·수익률은 기존 경로 유지.
+  const MAP_TYPE = /공장용지|창고용지|지식산업센터|물류센터|아파트형공장|단독주택|다가구|분양권|입주권|아파트|오피스텔|다세대|연립|빌라|점포|상가|사무실|통건물|사옥|꼬마빌딩|빌딩|공장|창고|토지|임야|농지|나대지/;
+  function listing(text) {
+    const t = flat(text);
+    return MAP_TYPE.test(t) && /지도(?!읍)|거래내역|매매내역|실거래목록/.test(t) &&
+      !NOT.test(text) && !STRICT.test(t.replace(/거래된/g,'')) &&
+      !/임대|전세|월세|공실|수익|보증금|취소|해제|평균|시세|건축|용도지역|신고|계산|전매|학교|학군|지하철|버스|근처|위험|경매|공매/.test(t) &&
+      /거래|팔렸|매매/.test(t);
+  }
+  // 다음 한 질문에서 지역만 변경한 경우. 임의의 문장, 다른 상담, 새 유형이면 이전 조건 만료.
+  function nextMap(seed, text, H) {
+    if (!seed || !H || !H.DICT) return '';
+    const name = flat(text).replace(/^(?:그럼|그러면|이번엔|같은조건으로|아니)+/,'')
+      .replace(/[?!.~]+$/,'').replace(/(?:으로|로)?(?:바꿔줘|보여줘|해줘|변경해줘)$/,'').replace(/(?:은|는|도|요|으로|로)$/,'');
+    const r = H.region(text);
+    if (r.amb.length || H.gusOf({region:r}).length !== 1) return '';
+    const item = r.dongs[0] || r.gus[0], g = H.DICT.g[item.code];
+    if (!g || ![item.name,g.name+item.name,g.name,g.last].some(x=>x && ['',g.short,g.sido,g.city].some(y=>flat((y||'')+x)===name))) return '';
+    return text+' '+seed;
+  }
+  function seedOf(text) {
+    const m=flat(text).match(MAP_TYPE);
+    if (!m || !listing(text)) return '';
+    const price = text.match(/\d[\d,.]*\s*(?:억|만원)(?:\s*이하)?/);
+    return m[0]+' 매매 실거래 지도'+(price?' '+price[0]:'');
+  }
+  function mapKind(text) {
+    const t = flat(text);
+    if (listing(text)) {
+      const type = t.match(MAP_TYPE)[0];
+      if (/^(아파트|단독주택|다가구|분양권|입주권)$/.test(type)) return type==='아파트'?'apt':type;
+      if (type==='오피스텔') return 'offi';
+      if (/빌라|다세대|연립/.test(type)) return 'villa';
+      if (/용지|토지|임야|농지|나대지/.test(type)) return 'land';
+      if (/공장|창고|센터/.test(type)) return 'factory';
+      if (/사옥|빌딩|건물/.test(type)) return 'building';
+      return 'shop';
+    }
+    if (!NOT.test(text) && !STRICT.test(text) && /지도|거래내역/.test(t) && !/임대|월세|전세|아파트|취소|해제|분양권|입주권/.test(t)) {
+      if (/오피스텔/.test(t)) return 'offi';
+      if (/빌라|다세대|연립/.test(t)) return 'villa';
+    }
+    if (NOT.test(text) || STRICT.test(text) || /아파트(?!형공장)|오피스텔|빌라|분양권|입주권|주택|보증금|임대|전세|월세|수익|수익률|공실|전매|취소|해제|신고기한|신고방법|평균|계산|건축|용도지역|가능한가/.test(t)) return '';
+    if (!/지도|거래내역|매매거래알려|실거래목록|매매내역|(?:매매|농지|토지|임야|창고|공장)\d+(?:억|만원)이하|(?:매매|억|만원).*(?:찾아|보여|검색)/.test(t)) return '';
+    if (/공장용지|창고용지|토지|농지|임야|나대지/.test(t)) return 'land';
+    if (/창고|공장|지식산업센터|물류센터/.test(t)) return 'factory';
+    if (/통건물|빌딩|사옥|상업용건물|수익형건물/.test(t)) return 'building';
+    if (/상가|점포|사무실/.test(t)) return 'shop';
+    return '';
+  }
+  function mapResult(text, kind, H, landOn) {
+    const reg = H && H.region(text);
+    const codes = reg ? H.gusOf({ region: reg }) : [];
+    const name = { apt:'아파트', offi:'오피스텔', villa:'빌라·다세대', shop:'상가·사무실', building:'통건물', factory:'공장·창고 등', land:'토지' }[kind] || kind;
+    if (!reg || reg.amb.length || codes.length !== 1) {
+      return { kind, ask:{ key:'region', t: name + ' 거래를 어느 시·군·구에서 볼까요?', why:'같은 지명이 있는 곳은 시·도와 구 이름을 함께 알려 주세요.' } };
+    }
+    const g = codes[0], place = H.DICT.g[g];
+    const label = place.sido === place.name ? place.name : place.short + ' ' + place.name;
+    if (kind==='apt') return {kind,card:{head:label+' 아파트 매매',ex:'해당 지역의 아파트 매매 조건으로 지도를 열어요.'},links:[{t:'아파트 지도',href:H.mapUrl(H.parse(text+' 아파트 매매').Q)}]};
+    if (/^(단독주택|다가구|분양권|입주권)$/.test(kind)) return {kind,card:{head:label+' '+name+' 매매',ex:'개별 거래 위치와 가격 조건은 확인할 수 없어요. 지역 거래량과 국토교통부 실거래 자료를 확인해 주세요.'},links:[{t:'지역 거래량',href:'temp/?g='+g},{t:'국토교통부 실거래가',href:'https://rt.molit.go.kr/',ext:1}]};
+    if (kind === 'offi' || kind === 'villa') return {kind, card:{head:label+' '+name+' 매매', ex:'건물별 지도 대신 해당 지역의 매물 가격 확인을 열어요. 건물 이름이나 동을 입력해 주세요.'}, links:[{t:name+' 직접 검색',href:'check/?t='+kind+'&g='+g}]};
+    if (kind === 'land' && !landOn) return { kind, card:{head:label + ' 토지 매매', ex:'토지 지도는 아직 준비 중이에요. 매물 가격 확인에서 읍·면·동과 지목을 선택해 주세요.'}, links:[{t:'토지 매물 가격 확인',href:'check/?t=land&g='+g}] };
+    const q = new URLSearchParams({k:kind === 'land' ? 'land' : 'bld',g});
+    if (kind === 'factory') q.set('us','f');
+    if (kind === 'shop' || kind === 'building') q.set('ty',kind === 'shop' ? 'c' : 'g');
+    const money = /\d\s*(?:억|만|원)/.test(text);
+    return { kind, card:{head:label + ' ' + name + ' 매매 실거래', ex:'시·군·구 중심으로 열려요. 지도에서 위치를 확대해 계약일과 거래 금액을 확인하세요.' +
+      (money ? ' 요청하신 금액은 자동 적용되지 않아요. 지도에서 가격 범위를 선택해 주세요.' : '')},
+      links:[{t:name+' 실거래 지도 열기',href:'map/?'+q.toString()}] };
+  }
   function detect(text) {
     const t = String(text || '').trim(), V = VOL(); if (!V || t.length < 4 || t.length > 300) return '';
+    const mk = mapKind(t); if (mk) return mk;
     const k = V.kindOf(t); if (!k) return '';
     if (NOT.test(t)) return '';
+    if (/^(bunyang|ipju|presale)$/.test(k) && /매매/.test(t) && /찾아|보여|검색/.test(t)) return k;
     if (/(값|가격|시세|얼마)/.test(t) && !/(거래|건수|몇\s*건|팔렸|팔리|매매량|손바뀜)/.test(t)) return '';   // '땅값 많이 올랐어?'는 값 질문 — 거래량으로 가로채지 않음
     /* 아파트·빌라·오피스텔·상가·건물·공장(engine #358 새 종류)은 '거래량·몇 건·거래가 늘었나'처럼 건수를 묻는 말이 분명할 때만
        — 실거래가·시세·계약 취소 같은 다른 질문을 거래량으로 가로채지 않음(asst-mass 3,986문항·#143 회귀) */
@@ -36,9 +109,16 @@
   /** 답 만들기. E: { G(guide-core), VOL?, ctx:{sgg, sido} } → { kind, r(query 결과), card, hy, links } | null */
   async function answer(text, E) {
     const V = (E && E.VOL) || VOL(), kind = detect(text); if (!V || !kind) return null;
+    if (mapKind(text)) return mapResult(text, kind, (E && E.HQ) || root.JDJ_HQ, !!(root.JDJ_SITE && root.JDJ_SITE.LAND_ENABLED));
     const ctx = (E && E.ctx) || { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] };
     const G = E && E.G, ex = G && G.extract ? G.extract(text, ctx) : null;
     let code = ex && ex.region && ex.region.code ? ex.region.code : '';
+    // 앞에서 광역 시도까지만 읽은 경우에도 명시된 한 시군구를 우선한다.
+    const H = (E && E.HQ) || root.JDJ_HQ;
+    if (H && H.DICT && /^(bunyang|ipju|presale|house|house_rent)$/.test(kind)) {
+      const region = H.region(text), gs = H.gusOf({region});
+      if (!region.amb.length && gs.length === 1) code = gs[0];
+    }
     if (!code) { const s = V.sidOf(text); if (s) code = s; }
     /* 지역을 못 찾았는데 '○○동'·'이 동네'처럼 특정 동네를 가리키면 전국 숫자 대신 되묻기(같은 동 이름이 여러 지역에 있어서) */
     if (!code) {
@@ -130,12 +210,28 @@
     if (kind === 'house' || kind === 'house_rent') links.push({ t: '빌라·주택 보기', href: 'villa/' });
     if (kind === 'land') links.push({ t: '땅 위험 신호 체크', href: 'land/' + (/^\d{5}$/.test(v.sgg || '') ? '?c=' + v.sgg : '') });
     links.push({ t: '국토교통부 실거래가 공개시스템', href: V.SRC.url, ext: 1 });
+    if (/^(bunyang|ipju|presale|house|house_rent)$/.test(kind) && /지도|거래\s*내역|찾아|보여|검색/.test(text)) {
+      say = '개별 매물과 거래 위치는 이 화면에서 확인할 수 없어요. 가격별로 거르지 않은 거래량이에요. ' + say;
+    }
     const card = { head, ex: say, nums: nums.slice(0, 4), ex2: ex2.slice(0, 3), asOf: '국토교통부 실거래 신고 기준 · ' + asOf };
     const hy = { kind: 'card', tag: '거래량', head: card.head, nums: nums.slice(0, 4).map(x => ({ k: x.k, v: x.v, s: x.s })), asOf: [asOf], assume, src: r.src };
     return { kind, r, card, hy, say, links, code: code || 'kr' };
   }
   /** 되물은 뒤 이어지는 답(지역만 적음)을 앞 질문과 합치기: '강남구' + '논현동 단독주택 거래 늘었나요?' */
-  function follow(prevQ, text) { return `${String(text || '').trim()} ${String(prevQ || '').trim()}`.trim(); }
+  function follow(prevQ, text) {
+    const t = String(text || '').trim(), old = String(prevQ || '').trim();
+    const H = root.JDJ_HQ, kind = mapKind(old);
+    // 예: 화성시의 구를 묻던 중 '같은 조건으로 아산도' → 두 지역을 섞지 않는다.
+    if (kind && H && H.DICT && !mapKind(t)) {
+      const region = H.region(t);
+      if (region.amb.length === 0 && H.gusOf({region}).length === 1) {
+        const type = { shop:'상가', building:'통건물', factory:'공장', land:'토지', villa:'빌라', offi:'오피스텔' }[kind];
+        const price = old.match(/\d[\d,.]*\s*(?:억|만원)(?:\s*이하)?/);
+        return [t,type,'매매 지도',price ? price[0] : ''].join(' ').trim();
+      }
+    }
+    return (t+' '+old).trim();
+  }
   /** 혼합 비서 경로(assistant-hybrid handle 맨 앞): 거래량 질문이면 { msgs, hst, trace } */
   async function maybe(text, hst, E) {
     if (!detect(text)) return null;
@@ -146,7 +242,7 @@
     msgs.push({ who: 'bot', hy: { kind: 'next', head: '더 볼 곳', links: A.links.filter(l => !l.ext).map(l => ({ t: l.t, href: l.href })) } });
     return { msgs, hst: null, trace: { local: 'volume', kind: A.kind, tools: ['trade_volume'] } };
   }
-  const API = { detect, answer, maybe, follow, monthsOf, NOT, VOLW };
+  const API = { listing, nextMap, seedOf, mapKind, detect, answer, maybe, follow, monthsOf, NOT, VOLW };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

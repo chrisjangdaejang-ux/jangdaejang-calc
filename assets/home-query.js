@@ -14,6 +14,7 @@
    브라우저 window.JDJ_HQ, node require 둘 다. 시험: node tools/home-query-168-test.js */
 (function (root) {
   'use strict';
+  const Units = typeof require==='function' && typeof module!=='undefined' ? require('./area-units.js') : globalThis.JDJ_AREA;
   const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
   const flatOf = s => String(s || '').replace(/\s/g, '');
   const won = m => (GC() ? GC().won(m) : String(m));
@@ -99,8 +100,12 @@
     const toks = raw.split(/\s+/).filter(Boolean), mentions = [];
     for (let i = 0; i < toks.length; i++) {
       let tk = toks[i];
+      if (/^다시$/.test(tk) && /^(정리|보여|알려|찾|계산|검색|봐|말해|해)/.test(toks[i+1]||'')) continue;
+      if (/^예산(은|이|을|으로|까지|도)?$/.test(tk) && /억|만원|예산(은|이|을)/.test(raw) && !/충남|충청남도/.test(raw)) continue;
       // '다가구'의 다가를 전주·천안 다가동으로 읽지 않는다. 명시한 다가동은 유지한다.
       if (/^다가구/.test(tk)) continue;
+      // "지도에서 보여줘"의 지도를 신안군 지도읍으로 인식하지 않는다. 지도읍은 지명으로 유지.
+      if (/^(?:지도|토지)(?:에서|에|로|를|보기|상|상에서|좀|도|만|보여줘|열어줘)?$/.test(tk)) continue;
       tk = tk.replace(/^세종시(?=$|에서|에|의|는|도|만)/, '세종특별자치시');
       // '포항시 남구'처럼 구 이름이 여러 도시에 있어도 전체 명칭을 먼저 찾는다.
       if (/시$/.test(tk) && toks[i + 1]) {
@@ -237,13 +242,36 @@
   const RB_RX = /(오래된\s*)?(재건축|재개발|정비)[^.]{0,14}?(제외|빼|말고|아닌|안\s*되는|없는|피해)\S*/, RB_RX2 = /(제외|빼)\S*\s*(오래된\s*)?(재건축|재개발)\S*(\s*(아파트|단지))?/;
   const OFF = /(상관\s*없|상관\s*안|안\s*따져|빼\s*(줘|주세요|고|도)|없애|풀어|무시|아무래도|어느\s*쪽이든|괜찮아)/;
   /** 문장 → 바뀐 조건. prev = 앞 조건(쌓기·고치기·풀기), opt { asked: 'deal'|'region'|..., D(사전) } → { Q, changed:[글], off:[글], got:bool, amb, regionNew:bool } */
+  function cityBudget(text,D) {
+    const t = String(text||'');
+    if (!/(전세|전셋집|매매)/.test(t) || !/(?:\d|[일이삼사오육칠팔구십열])\s*억/.test(t) ||
+        /월세|수익|상가|토지|창고|공장|건물|분양권|입주권|지도|계약|실거래|시세|세금|대출|매도|사기|보증보험|비교|얼마|가능한가|올랐|갱신|반환|증여|청약/.test(t)) return false;
+    const r=region(t,D || DICT);
+    return r.sido.length===1 && !r.amb.length && !r.dongs.length && !r.gus.length;
+  }
+  function travel(text) {
+    const m=/(?:^|\s)([가-힣0-9]{1,12}역)(?:까지|으로|에|에서)?\s*(?:대중교통으로?|차로|도보로?)?\s*(\d{1,3}|[이삼사오육칠팔구]?십[일이삼사오육칠팔구]?)\s*분/.exec(text);
+    if (!m) return null;
+    const n=x=>'영일이삼사오육칠팔구'.indexOf(x);
+    const [a,b]=m[2].split('십');
+    const minutes=Number(m[2]) || (n(a)||1)*10+n(b||'');
+    return minutes>0 && minutes<=240 ? {station:m[1],minutes} : null;
+  }
   function parse(text, prev, opt) {
     opt = opt || {};
-    const D = opt.D || DICT, t = String(text || ''), f = t.replace(/\s+/g, ' '), fl = flatOf(t);
+    const D = opt.D || DICT, t = String(text || '').replace(/전셋집/g,'전세 집').replace(/(^|\s)열\s*억/g,'$110억'), f = t.replace(/\s+/g, ' '), fl = flatOf(t);
     const Q = clone(prev), ch = [], off = [];
     let got = false;
     /* 지역 */
     const R = region(t, D, prev && prev.region && (prev.region.dongs.length || prev.region.gus.length) ? { sido: ((prev.region.dongs[0] || prev.region.gus[0]) || {}).code ? String((prev.region.dongs[0] || prev.region.gus[0]).code).slice(0, 2) : '', gus: prev.region.dongs.map(d => d.code).concat(prev.region.gus.map(g => g.code)) } : null);
+    const trip = travel(t);
+    if (trip) { Q.commute=trip; got=true; }
+    if (Q.commute && /(?:출퇴근|통근|시간|역).*(빼|제외|해제|상관없)/.test(t)) {delete Q.commute; got=true;}
+    if (R.gus.length || R.dongs.length) delete Q.searchCity;
+    else if (R.sido.length===1 && !R.amb.length && (cityBudget(t,D) || prev && prev.searchCity)) {
+      const sd=D.sd.find(x=>x.p===R.sido[0]);
+      if(sd){Q.searchCity=sd.short; Q.region={gus:[],dongs:[]};got=true;}
+    }
     let amb = R.amb.length ? R.amb : null, regionNew = false;
     if (R.dongs.length || R.gus.length) {
       const had = Q.region.dongs.length || Q.region.gus.length;
@@ -291,7 +319,9 @@
     const offRoom = /방\s*(수|개수)?\s*(는|은|도)?\s*/.test(f) && OFF.test(f) && !/(재건축|주차|예산)/.test(f);
     if (offRoom && Q.rooms) { Q.rooms = null; off.push('방 개수 조건 해제'); got = true; }
     else {
-      const rm = countOf(f, '방|침실|룸', !!Q.rooms || opt.asked === 'rooms');
+      const roomText = f.replace(/(?:^|\s)(원|투|쓰리|포|\d{1,2})\s*룸(?=\s|$|[,.!?]|으로|짜리|만|을)/g,
+        (_,w) => ' 방 ' + (Number(w) || ({원:1, 투:2, 쓰리:3, 포:4})[w]) + '개');
+      const rm = countOf(roomText, '방|침실|룸', !!Q.rooms || opt.asked === 'rooms');
       if (rm) { const old = Q.rooms ? Q.rooms.n + Q.rooms.op : ''; Q.rooms = rm; if (old && old !== rm.n + rm.op) ch.push('방 → ' + roomsLabel(rm)); got = true; }
     }
     if (/(화장실|욕실)/.test(f) && OFF.test(f) && Q.baths) { Q.baths = null; off.push('욕실 조건 해제'); got = true; }
@@ -321,10 +351,22 @@
       const cap = wr ? Number(wr[1].replace(',', '')) : correction ? +correction[1] : 0;
       if (cap > 0) { Q.rent = { hi: cap }; got = true; }
     }
-    /* 면적: '50평 이상'·'전용 200㎡ 이상'(평은 공급 기준 관례 — 앱 다른 화면과 같은 ×2.48 전용 환산) */
-    { const pa = /(\d{2,3})\s*평\s*(이상|넘는|이하|까지|대)?/.exec(f), sa = /(?:전용\s*)?(\d{2,3}(?:\.\d+)?)\s*(?:㎡|m2|제곱미터)\s*(이상|넘는|이하|까지|대)?/.exec(f);
-      const v = sa ? +sa[1] : pa ? Math.round(+pa[1] * 2.48) : 0, q = (sa || pa || [])[2] || '';
-      if (v >= 15 && v <= 400) { Q.area = /(이상|넘는)/.test(q) ? { lo: v, hi: null } : /(이하|까지)/.test(q) ? { lo: 0, hi: v } : { lo: Math.round(v * 0.9), hi: Math.round(v * 1.1) }; got = true; } }
+    // 평형은 아파트 공급면적의 관용 표현. 전용 평수와 비주거 면적은 직접 환산.
+    {
+      const pu=Units && Units.read(f);
+      const sa=/(?:전용\s*)?(\d{1,3}(?:\.\d+)?)\s*(?:㎡|m2|제곱미터|제곱)\s*(이상|넘는|이하|까지|대)?/i.exec(f) || /전용\s*(\d{2,3})(?![\d.]|\s*평)\s*(이상|넘는|이하|까지)?/.exec(f);
+      const pa=/(\d+(?:\.\d+)?)\s*평(?:형)?\s*(이상|넘는|이하|까지|대)?/.exec(Units?Units.normalize(f):f);
+      const direct=pu && (pu.exact || (Q.types.length>0 && !Q.types.includes('apt') && !/평형/.test(f)));
+      const v=sa?+sa[1]:direct?Math.round(pu.py*330.58)/100:pu?pu.area:pa?Math.round(+pa[1]*2.48):0;
+      const q=(sa||pa||[])[2]||'';
+      if(v>=5 && v<=400){
+        const r=!sa && !direct && pu && pu.range;
+        const lo=r?r[0]-0.5:direct?v-0.5:Math.round(v*0.9),hi=r?r[1]+0.499:direct?v+0.5:Math.round(v*1.1);
+        Q.area=/이상|넘는/.test(q)?{lo:r?lo:v,hi:null}:/이하|까지/.test(q)?{lo:0,hi:r?hi:v}:{lo,hi};
+        if(!sa && pu){Q.area.py=pu.py;Q.area.direct=!!direct;Q.area.wide=q==='대';}
+        got=true;
+      }
+    }
     /* 준공(사용승인) — 사용자가 연도·연수를 말했을 때만(임의 연식 제외 없음) */
     { const by = /(20\d\d|19\d\d)\s*년\s*(이후|이후에|부터|넘어서)\s*(지어진|준공|입주|사용승인|지은|완공)?/.exec(f), wy = /(\d{1,2})\s*년\s*(이내|안\s*된|미만|안쪽)\s*(신축|아파트|집|된|지어진)?/.exec(f);
       if (by) { Q.built = { after: +by[1] }; got = true; }
@@ -355,7 +397,13 @@
   const roomsLabel = r => r ? `방 ${r.n}개${r.op === 'ge' ? ' 이상' : r.op === 'le' ? ' 이하' : ''}` : '';
   const bathsLabel = r => r ? `욕실 ${r.n}개${r.op === 'ge' ? ' 이상' : r.op === 'le' ? ' 이하' : ''}` : '';
   const budgetLabel = (b, deal) => !b ? '' : `${(deal || []).length === 1 && deal[0] !== 'sale' ? '보증금 ' : ''}${b.lo && b.hi ? `${won(b.lo)}~${won(b.hi)}` : b.hi ? `${won(b.hi)} 이하` : `${won(b.lo)} 이상`}`;
-  const areaLabel = a => !a ? '' : a.lo && a.hi ? `전용 ${a.lo}~${a.hi}㎡` : a.hi ? `전용 ${a.hi}㎡ 이하` : `전용 ${a.lo}㎡ 이상`;
+  function areaLabel(a){
+    if(!a)return '';
+    const fmt=n=>Number(n.toFixed(2));
+    const range=a.lo && a.hi ? (a.direct ? fmt((a.lo+a.hi)/2)+'㎡' : Math.round(a.lo)+'~'+Math.round(a.hi)+'㎡') : a.hi?fmt(a.hi)+'㎡ 이하':fmt(a.lo)+'㎡ 이상';
+    if(!a.py)return '전용 '+range;
+    return (a.direct?'전용 ':'')+a.py+(a.direct?'평':'평형')+(a.wide?'대':'')+(!a.lo?' 이하':!a.hi?' 이상':'')+' (전용 '+range+(a.direct?' 환산':' 추정')+')';
+  }
   const builtLabel = (b, Y) => !b ? '' : b.after ? `${b.after}년 이후 준공` : `준공 ${b.within}년 이내${b.said ? `(‘${b.said}’을 ${Y ? Y - b.within + '년 이후 사용승인으로' : '이렇게'} 봤어요)` : ''}`;
   /** 조건 칩(사람이 읽는 한 줄 목록) */
   function chips(Q, Y) {
@@ -380,7 +428,7 @@
   /* ---------- 의도 ---------- */
   const SEARCH_V = /(찾아|찾고|찾는|찾을|구해|구하|알아봐|알아보|보여|추천|골라|있어\?|있나|있을까|있는\s*(곳|데|단지)|목록|리스트|어디|볼\s*수|살\s*만한|살만한)/;
   const PLAN_W = /(개통|노선|GTX|착공|준공\s*예정|호선|[가-힣]선(\s|$|이|은|역)|역\s*도보|계획|발표|호재|확정|시세|실거래|얼마)/;
-  const HOUSE_W = /(아파트|빌라|연립|다세대|오피스텔|단독|주택|집|매물|타운하우스)/;
+  const HOUSE_W = /(아파트|빌라|연립|다세대|오피스텔|단독|다가구|주택|집|매물|타운하우스)/;
   const STRUCT_W = /(방\s*\d|방\s*(한|두|세|네|다섯|여섯|일곱|여덟)\s*(개|칸)|\d\s*룸|침실|화장실\s*\d|욕실\s*\d|주차\s*\d|세대\s*당\s*주차|복층|테라스|정원|마당|펜트|재건축[^.]{0,10}(제외|빼|말고))/;
   const OTHER_TOPIC = /(양도세|취득세|종부세|재산세|증여|상속|대출|DSR|LTV|청약|가점|갈아타|팔고|매도|세금|분담금|전세\s*보증|보증보험|관리비)/;
   /** 새 문장이 '조건으로 집 찾기'인지: 구조 조건(방·욕실·주차·특화·재건축 제외) 또는 동 단위·여러 지역 + 집 + 찾는 말 */
@@ -389,13 +437,19 @@
   const NAME_EMB = /[가-힣A-Za-z](방\s*\d|테라스|펜트|복층|정원|마당)|(테라스|펜트(?!하우스)|복층|정원|마당)(?![이가은는을를도와과랑나에로의만]|있|딸|달|포함|하우스|\s|$|[,.?!])[가-힣A-Za-z]/g;
   function detect(text, D) {
     const t = String(text || '').replace(NAME_EMB, ' '), f = t.replace(/\s+/g, ' ');
-    if (OTHER_TOPIC.test(f)) return false;
+    if (OTHER_TOPIC.test(f) || /팔\s*시기|언제\s*팔|언제\s*파는/.test(f)) return false;
+    if (cityBudget(t,D)) return true;
+    if (/(?:^|\s)(?:원|투|쓰리|포)룸(?:\s|$|[,.!?]|으로|짜리|만|을)/.test(f) &&
+        /전세|월세|매매|찾아|구해/.test(f) && !/계약서|특약|시세|실거래|갱신|보증금.*반환/.test(f)) return true;
     const st = STRUCT_W.test(f), house = HOUSE_W.test(f), verb = SEARCH_V.test(f);
     if (st && (house || verb || /(방|복층|테라스|펜트)/.test(f))) return true;
     if (!house || PLAN_W.test(f)) return false;   // 교통·계획·시세 질문은 그 경로로(구조 조건이 있으면 위에서 이미 받음)
     const R = region(t, D || DICT);
     const multi = R.dongs.length + R.gus.length + R.amb.length;
     if ((R.dongs.length || R.amb.some(a => a.cands[0].t === 'd')) && verb) return true;
+    if (multi && verb && /다세대|연립|빌라|다가구|단독주택|오피스텔/.test(f) &&
+        /매매\s*\d[\d,.]*\s*(?:억|만)/.test(f) && !/분양권|입주권|재개발|재건축/.test(f)) return true;
+    if (multi && verb && /아파트/.test(f) && !/평(?:형)?대/.test(f) && Units && Units.read(f))return true;
     if (multi >= 2 && verb) return true;
     // '찾아줘'가 없는 동 단위 복수 유형 월세 검색도 같은 조건 검색으로.
     if (R.dongs.length && /아파트/.test(f) && /오피스텔/.test(f) &&
@@ -575,7 +629,7 @@
     const n = Q.region.dongs.length + Q.region.gus.length;
     const s2 = n >= 2 ? `${n === 2 ? '두' : n === 3 ? '세' : n + '곳의'} ${Q.region.gus.length ? '곳을' : '동을'} 함께 살펴볼게요.`.replace('곳의 동을', '곳을') : n === 1 ? '' : '';
     const s3 = Q.rooms || Q.baths || Q.feat.any.length || Q.feat.all.length ? `${Q.rooms ? '방 개수' : Q.baths ? '욕실 수' : '테라스·정원·복층 같은 구조'}는 평형만으로 확정할 수 없어 실제 확인 가능한 자료를 기준으로 찾아야 해요.` : '';
-    return [s1, s2, s3].filter(Boolean).join(' ');
+    return [s1,areaLabel(Q.area), s2, s3].filter(Boolean).join(' ');
   }
   /** 참고로만 쓰는 말(거르지 않음)에 대한 한 줄 */
   function noteLines(Q) {
@@ -619,7 +673,7 @@
     let tbl = null;
     if (show.length) {
       tbl = { cap: nOk ? '조건에 모두 맞는 곳(거래 많은 순 · 추천 아님)' : `${Object.keys(R.unkBy).map(k => KK[k] || k).slice(0, 2).join('·')} 미확인 후보(거래 많은 순 · 추천 아님)`, head: ['단지·건물', '최근 실거래', nOk ? (structQ ? '확인된 구조' : '준공') : '확인 못 한 것'],
-        rows: show.slice(0, 8).map(x => { const p = x.c.price; return [`${x.r.name} (${x.r.dong} · ${TYPE_KO[x.r.kind]}${Q.notes.indexOf('school') >= 0 && x.r.school ? ` · 가까운 중학교 ${x.r.school}` : ''})`, p ? `${won(p.p)} · 전용 ${Math.round(p.a)}㎡ · ${ymdKo(p.d)}` : '최근 거래 없음', (nOk ? (structQ ? x.c.why.filter(w => ['rooms', 'baths', 'feat'].indexOf(w.k) >= 0).map(w => w.t) : [x.r.by ? `${x.r.by}년` : '']) : x.c.why.filter(w => w.st === 'unk').map(w => w.t)).filter(Boolean).join(', ') || '-']; }) };
+        rows: show.slice(0, 8).map(x => { const p = x.c.price; return [`${x.r.name} (${x.r.dong} · ${TYPE_KO[x.r.kind]}${Q.notes.indexOf('school') >= 0 && x.r.school ? ` · 가까운 중학교 ${x.r.school}` : ''})`, p ? `${won(p.p)} · ${Units?Units.label(p.a,x.r.kind==='apt'):'전용 '+Math.round(p.a)+'㎡'} · ${ymdKo(p.d)}` : '최근 거래 없음', (nOk ? (structQ ? x.c.why.filter(w => ['rooms', 'baths', 'feat'].indexOf(w.k) >= 0).map(w => w.t) : [x.r.by ? `${x.r.by}년` : '']) : x.c.why.filter(w => w.st === 'unk').map(w => w.t)).filter(Boolean).join(', ') || '-']; }) };
     }
     const quick = [];
     if (!opt.list && nUnk && !nOk) quick.push(['~확인 못 한 후보도 보여줘', `${ukK} 미확인 후보 보기`]);
@@ -671,7 +725,7 @@
   function mapUrl(Q) { return 'map/?hq=' + hqParam(Q); }
   /** 조건 → 주소 칸 글자(지도·단지 화면이 fromUrl 로 되살림) */
   function hqParam(Q) {
-    const o = { d: Q.region.dongs.map(d => d.code + ':' + d.names.join('+')), g: Q.region.gus.map(g => g.code), t: Q.types, l: Q.deal, b: Q.budget ? [Q.budget.lo || 0, Q.budget.hi || 0] : null, m: Q.rent ? Q.rent.hi : undefined, r: Q.rooms ? [Q.rooms.n, Q.rooms.op] : null, w: Q.baths ? [Q.baths.n, Q.baths.op] : null, p: Q.parking ? Q.parking.n : null, a: Q.area ? [Q.area.lo || 0, Q.area.hi || 0] : null, y: Q.built || null, x: Q.noRebuild ? 1 : 0, f: Q.feat };
+    const o = { d: Q.region.dongs.map(d => d.code + ':' + d.names.join('+')), g: Q.region.gus.map(g => g.code), t: Q.types, l: Q.deal, b: Q.budget ? [Q.budget.lo || 0, Q.budget.hi || 0] : null, m: Q.rent ? Q.rent.hi : undefined, r: Q.rooms ? [Q.rooms.n, Q.rooms.op] : null, w: Q.baths ? [Q.baths.n, Q.baths.op] : null, p: Q.parking ? Q.parking.n : null, a: Q.area ? [Q.area.lo || 0, Q.area.hi || 0] : null, py: Q.area && Q.area.py ? [Q.area.py,+Q.area.direct,+Q.area.wide]:undefined, y: Q.built || null, x: Q.noRebuild ? 1 : 0, f: Q.feat };
     return encodeURIComponent(JSON.stringify(o));
   }
   function fromUrl(s, D) {
@@ -683,7 +737,7 @@
     Q.types = (o.t || []).filter(x => TYPE_KO[x]); Q.deal = (o.l || []).filter(x => DEAL_KO[x]);
     if (o.b) Q.budget = { lo: +o.b[0] || 0, hi: +o.b[1] || null }; if (o.r) Q.rooms = { n: +o.r[0], op: o.r[1] }; if (o.w) Q.baths = { n: +o.w[0], op: o.w[1] };
     if (Number.isFinite(Number(o.m)) && Number(o.m) > 0) Q.rent = { hi: Number(o.m) };
-    if (o.p) Q.parking = { n: +o.p, op: 'ge' }; if (o.a) Q.area = { lo: +o.a[0] || 0, hi: +o.a[1] || null }; if (o.y) Q.built = o.y; Q.noRebuild = !!o.x; if (o.f) Q.feat = { any: o.f.any || [], all: o.f.all || [] };
+    if (o.p) Q.parking = { n: +o.p, op: 'ge' }; if (o.a) Q.area = { lo: +o.a[0] || 0, hi: +o.a[1] || null }; if(Q.area && Array.isArray(o.py) && +o.py[0]>0 && +o.py[0]<=500)Object.assign(Q.area,{py:+o.py[0],direct:!!o.py[1],wide:!!o.py[2]}); if (o.y) Q.built = o.y; Q.noRebuild = !!o.x; if (o.f) Q.feat = { any: o.f.any || [], all: o.f.all || [] };
     return Q;
   }
   /** 이 대화에서 결과를 내기 전 필요한 자료 — 구 코드 목록 */
@@ -692,6 +746,11 @@
   async function turn(text, S, env) {
     env = env || {}; const D = env.D || DICT; const t = String(text || '').trim();
     const active = S && S.on && S.Q;
+    if (active && /^(?:방금|아까|앞에서)?\s*(?:말한|얘기한|말했던)?\s*조건(?:으로|을)?\s*(?:다시\s*)?(?:정리|요약)해\s*줘[.!?]*$/.test(t)) {
+      const c=S.Q.commute;
+      const tx=[S.Q.searchCity,...chips(S.Q),c && c.station+'까지 '+c.minutes+'분 희망(이동 시간 미검증)'].filter(Boolean).join(' · ');
+      return {S,msgs:[{hy:{kind:'lead',t:tx},t:tx}],handled:true};
+    }
     const fresh = !active && detect(t, D);
     let P = null;
     if (active) {
@@ -721,6 +780,15 @@
       return { S, msgs, handled: true };
     }
     const need = want(S.Q);
+    const trip=S.Q.commute;
+    const travelNote=trip ? trip.station+'까지 '+trip.minutes+'분 이내는 희망 조건이에요. 실제 이동 시간은 확인하지 못해 검색에 반영하지 않았어요.' : '';
+    if (need==='region' && (S.Q.searchCity || trip)) {
+      S.asked='region';
+      const tx=[S.Q.searchCity,...chips(S.Q),travelNote,'어느 구나 동을 먼저 살펴볼까요?'].filter(Boolean).join(' · ');
+      msgs.push({hy:{kind:'ask',t:tx},t:tx});
+      return { S, msgs, handled:true };
+    }
+    if (travelNote) msgs.push({hy:{kind:'lead',t:travelNote},t:travelNote});
     if (need === 'house') {
       S.asked = null;
       const tx = `단독·다가구는 국토교통부가 건물 이름·지번 없이 동 단위로만 실거래를 공개해서, 조건에 맞는 집을 한 채씩 골라 드릴 수 없어요. ${regionLabel(S.Q.region, 1)}의 단독·다가구 거래량과 전월세 흐름은 볼 수 있어요 — 아파트·빌라도 함께 찾아볼까요?`;
@@ -788,7 +856,7 @@
   /** 앞 대화가 묻는 중인지(2시간 넘으면 만료 — guide-core askStale 과 같은 기준) */
   function alive(S) { if (!S || !S.on) return false; const G = GC(); return !(G && G.askStale && G.askStale(S.at)); }
 
-  const API = { webEnv, hqParam, dict, setDict, region, regionLabel, parse, detect, chips, brief, typesLabel, roomsLabel, rowsOf, check, search, turn, alive, mapUrl, fromUrl, gusOf, empty, resultMsgs, whyMsg, FOLLOW, TYPE_KO, get DICT() { return DICT; } };
+  const API = { cityBudget, webEnv, hqParam, dict, setDict, region, regionLabel, parse, detect, chips, brief, typesLabel, roomsLabel, rowsOf, check, search, turn, alive, mapUrl, fromUrl, gusOf, empty, resultMsgs, whyMsg, FOLLOW, TYPE_KO, get DICT() { return DICT; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_HQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);

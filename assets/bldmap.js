@@ -504,6 +504,14 @@ body.bm .mwrap{background:#EEF1F4}
   }
 
   /* ---------- 시작 ---------- */
+  // 아파트 좌표가 없는 군은 거래 자료의 읍면 중심 중 가운데에 가까운 한 곳을 사용한다.
+  function districtPoint(doc) {
+    const pts = Object.values((doc && doc.dc) || {}).filter(p => Array.isArray(p) && p[0] > 124 && p[0] < 132 && p[1] > 32 && p[1] < 39.5);
+    if (!pts.length) return null;
+    const mid = i => pts.map(p => p[i]).sort((a,b) => a-b)[Math.floor(pts.length/2)];
+    const x = mid(0), y = mid(1), dist = p => (p[0]-x)**2 + (p[1]-y)**2;
+    return pts.reduce((a,p) => dist(p) < dist(a) ? p : a).slice(0,2);
+  }
   async function start() {
     shell(); layout();
     const [ix, geo] = await Promise.all([J(DATA + 'bmap/index.json'), J(SITE + 'assets/map-geo.json')]);
@@ -513,6 +521,18 @@ body.bm .mwrap{background:#EEF1F4}
     if (LAND() && !ix.lto) { status('땅 거래 자료를 준비하고 있어요'); }
     const lat = parseFloat(Q.get('lat')), lng = parseFloat(Q.get('lng')), z = parseInt(Q.get('z'), 10);
     const sel = S.sel ? S.sel.split('|') : null;
+    const target = S.g || (sel && sel[0]);
+    if (target && !gCenter(target) && ix.sgg[target]) {
+      const doc = await J(DATA + 'bmap/' + target + '.json');
+      const pt = districtPoint(doc);
+      if (pt) {
+        GEO = GEO || {}; GEO.sgg = GEO.sgg || {}; GEO.sgg[target] = pt;
+        FILES[target] = { st:'ok', doc, deals:BC.decode(doc) };
+        const sd = target.slice(0,2);
+        if (!sel) { const data = await J(SITE + 'assets/dong/' + sd + '.json'); DONG[sd] = data && data.rows; }
+      }
+      if (!pt && !isFinite(lat)) { status('이 지역의 지도 위치를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'); return; }
+    }
     const gc = S.g ? gCenter(S.g) : sel ? gCenter(sel[0]) : null;
     let dc = null;
     if (sel) { const sd = sel[0].slice(0, 2), d = await J(SITE + 'assets/dong/' + sd + '.json'); if (d && d.rows) { DONG[sd] = d.rows; dc = BC.dongCenter(sel[0], sel[1], d.rows); } }

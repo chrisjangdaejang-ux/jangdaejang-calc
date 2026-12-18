@@ -88,6 +88,10 @@
       const ex = G && G.extract ? G.extract(text, ctx) : null;
       const code = ex && ex.region && /^\d{5}$/.test(ex.region.code || '') ? ex.region.code : '';
       const court = /경매/.test(text) && !/공매|온비드/.test(text);
+      if (court) {
+        const district = (code && ex.region.name) || (text.match(/[가-힣]{2,6}(?:구|군)(?=로|에서|는|만|\s|$)/)||[])[0] || '';
+        return {topic,code,card:{head:district+' 법원 경매',ex:'법원경매정보에서 물건 상세검색을 열고 소재지와 용도를 선택해 주세요. 현재 대화에서는 개별 경매 물건을 조회하지 못했어요.'},links:[{t:'대법원 법원경매정보',href:OB().COURT,ext:1}]};
+      }
       if (!code) return { topic, ask: { key: 'region', t: '어느 지역 공매 물건이 궁금하세요? ‘송파구’, ‘수원시 영통구’처럼 구·시 이름을 적어 주세요.', why: WHY_RG }, card: null, links: [] };
       const name = (ex.region.name || sggName(E, code) || '').trim();
       const r = await OB().get(code);

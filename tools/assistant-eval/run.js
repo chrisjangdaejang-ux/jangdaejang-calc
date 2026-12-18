@@ -137,8 +137,15 @@ async function converse(texts, E, cardLog) {
   const push = (s) => { rec.text += (rec.text ? '\n' : '') + s; };
   for (let i = 0; i < texts.length; i++) {
     let t = texts[i];
+    const lastMap = rec.mapSeed;
+    rec.mapSeed = '';
     rec.per.push({ t, start: rec.text.length, r0: rec.routes.length, l0: rec.links.length, a0: rec.askN, q0: rec.quick, s0: rec.src, k0: rec.asks.length, m0: rec.log.length + 1 });
+    const spoken=G.spoken(t);
+    const extraDetail=G.activeSummary(spoken,ST,D) || (!ST||ST.done) && (await G.publicPrice(spoken,rec.log,async name=>(await E.findDanji(name))?.pick,async(d,area)=>GS.pick(await E.gongsi.load(d.code),{...d,area,band:null})) || G.detailFollow(spoken,rec.log));
     rec.log.push({ who: 'me', t, at: Date.now() });
+    t=spoken;
+    if(!ST||ST.done) t=G.refineQuery(t,rec.log.slice(0,-1));
+    if(extraDetail){rec.routes.push('detail');push(extraDetail);bm({t:extraDetail});continue;}
     /* ⓪-a 가리키는 말 풀기(화면 guide.js 와 같은 순서 — 맨 먼저, assets/asst-topics.js rewrite): '그거·그 집·이렇게' → 방금 대화의 대상, '아니 ○○ 말한 거야' → ○○로 바꾸기 */
     { const RW = ATOP.rewrite(t, rec.log.slice(0, -1)); if (RW) { if (RW.sw) { rec.log[rec.log.length - 1].subj = RW.subj; push(RW.say); bm({ t: RW.say }); rec.tp = null; } t = RW.t; } }
     /* ⓪-c 이어 묻는 짧은 말(assets/asst-ctx.js follow — 화면 guide.js 와 같은 조건): '그럼 전세는?'·'59는?'·'강남구는?'·'대출 얼마나 나와?' → 완전한 질문, '옆 단지랑 비교해줘' → 옆 단지 */
@@ -208,10 +215,23 @@ async function converse(texts, E, cardLog) {
         ST = null; rec.tp = null; continue;
       }
     }
+    if ((!ST || ST.done) && HQ) {
+      const query = AVOL.nextMap(lastMap,t,HQ) || t;
+      if (AVOL.listing(query)) {
+        const result = await AVOL.answer(query,{HQ});
+        if (result && (result.ask || result.card)) {
+          rec.mapSeed=AVOL.seedOf(query); rec.volPend=''; rec.hq=null; ST=null;
+          rec.routes.push('volume'); if (!rec.route) rec.route='volume';
+          if (result.ask) {push(result.ask.t); rec.askN++; rec.asks.push('region'); bm({t:result.ask.t});}
+          else {push(result.card.head+' '+result.card.ex);result.links.forEach(l=>rec.links.push(l.href));bm({card:result.card});}
+          continue;
+        }
+      }
+    }
     /* ⓪-m 시세 질문(화면 guide.js 와 같은 순서 — 가리키는 말 풀기 다음, 조건으로 집 찾기 전): assets/asst-market.js — 단지 전월세·구/시/동 시세 요약·지역 되묻기 */
     if (MKE && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp)) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) && (!(ST && !ST.done && ST.asked) || G.ownQ(t) || rec.mkPend)) {
       const it = AMKT.intent(t);
-      if (rec.mkPend || (!it.other && (it.deal || it.price || it.budget))) {
+      if (!(HQ && HQ.cityBudget(t)) && (rec.mkPend || (!it.other && (it.deal || it.price || it.budget)))) {
         const MA = await AMKT.answer(t, MKE, rec.mkPend || null).catch(() => null);
         rec.mkPend = MA && MA.pend ? MA.pend : null;
         if (MA && (MA.card || MA.ask)) {
@@ -395,9 +415,14 @@ async function converse(texts, E, cardLog) {
           if (!fzDone && !picks.length && pr.segs) { const cs = (pr.segs.find(x => (x.cands || []).length >= 2) || {}).cands; if (cs) { rec.routes.push('danji'); rec.route = rec.routes[0]; push('같은 이름 단지가 여러 곳이에요. 어느 단지인가요? ' + cs.slice(0, 4).map(d => `${d.dong} ${d.apt}`).join(' · ') + ' ' + (G.WHY || '') + '단지마다 시세·공시가격이 달라서, 맞는 단지를 골라야 숫자가 정확해요'); rec.asks.push('danji', 'any'); rec.askN++; rec.quick++; bm({ t: '같은 이름 단지가 여러 곳이에요. 어느 단지인가요?', quick: cs.slice(0, 4).map(d => ['~' + d.dong + ' ' + d.apt + ' 시세', `${d.dong} ${d.apt}`]) }); ST = null; fzDone = true; } }   // 화면 guide.js 와 같게(12/10 대량 시험)
           if (fzDone) continue;
           if (picks.length) {
-            const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
+            const d = picks[0], tr = await TL.run({ tool: 'recent_trades', args: { ...(pr.hint?.area ? {area:Math.round(pr.hint.area)} : {}), danji: { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun } } }, E);
             rec.routes.push('danji'); rec.route = rec.routes[0];
-            push(`${d.apt}${tr.ok ? ' ' + tr.basis.join(' ') : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; } bm({ card: { head: d.apt }, dj: { apt: d.apt, code: d.code, dong: d.dong }, cx: { kind: 'danji', dj: { sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, band: (tr.ok && tr.value && tr.value.band) || (AC.pickBand ? AC.pickBand(d, pr.hint) : '') }, deal: 'sale', px: tr.ok && tr.value ? tr.value.price || undefined : undefined, gu: ({ '11680': '강남구', '11710': '송파구', '11650': '서초구' })[d.code] } });
+            const U=require('../../assets/area-units.js');
+            if(tr.ok && U.mismatch(pr.hint?.area,tr.value.area)){
+              const note=d.apt+' 전용 '+pr.hint.area+'㎡ 안팎 거래를 확인하지 못했어요. 다른 면적은 '+U.label(tr.value.area)+'예요.';
+              push(note);bm({card:{head:note}});ST=null;continue;
+            }
+            push(`${d.apt}${tr.ok ? ' ' + U.bands(tr.basis.join(' ')) : ''}`); if (tr.ok) { rec.src++; rec.asOf++; rec.cards++; } bm({ card: { head: d.apt }, dj: { apt: d.apt, code: d.code, dong: d.dong }, cx: { kind: 'danji', dj: { sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, band: (tr.ok && tr.value && tr.value.band) || (AC.pickBand ? AC.pickBand(d, pr.hint) : '') }, deal: 'sale', px: tr.ok && tr.value ? tr.value.price || undefined : undefined, gu: ({ '11680': '강남구', '11710': '송파구', '11650': '서초구' })[d.code] } });
             rec.links.push(TL.danjiHref({ code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt, sd: d.sd }));
             ST = null; continue;
           }

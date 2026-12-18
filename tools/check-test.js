@@ -69,6 +69,20 @@ check('전용 25평은 공급 25평형과 다른 명시 전용면적', C.parseAr
 check('34평 해당 주택형이 없는 단지에서 다른 평형을 확정하지 않음', C.pickAptBand(apartmentBands.filter(u => u[4] !== 84.91), C.parseArea('34평형')).pick, null);
 check('34평 후보가 실제로 두 전용 타입이면 확인', C.pickAptBand(apartmentBands.concat([['','','','85',85,2]]), C.parseArea('34평형')).confirm, true);
 check('같은 평형 묶음에서 전용 84㎡대 타입 선택', C.pickAptBand([['','','','84㎡대',82.2,7]], C.parseArea('34평형'), () => [{a:82.2},{a:84.91}]).pick.exclusive, 84.91);
+const testBands = (...areas) => areas.map(a => ['', '', '', String(a), a, 1]);
+const dr = C.pickAptBand(testBands(84.9,74.5,121.5), C.parseArea('30평'));
+check('30평은 74.5㎡ 우선, 실제로 84.9㎡도 가능하면 확인', [dr.pick.exclusive, dr.confirm], [74.5,true]);
+const gb = C.pickAptBand(testBands(79.4,108.2,55.9), C.parseArea('22평'));
+check('22평 단일 근접 후보는 비교 가능', [gb.pick.exclusive, gb.confirm], [55.9,false]);
+check('22평 후보 둘이면 확인', C.pickAptBand(testBands(55.9,54), C.parseArea('22평')).confirm,true);
+check('22평 후보가 추정치와 멀면 확인', C.pickAptBand(testBands(49), C.parseArea('22평')).confirm,true);
+for (const type of ['조합원입주권','아파트 분양권','아파트형공장','다가구주택을','지식산업센터','단독 주택','물류센터','창고','농가주택','타운하우스']) {
+  check(type + ' 일반 아파트 평가 보류', !!C.unsupportedListing('전국 ' + type + ' 8억'),true);
+}
+for (const [kind,type] of [['창고용지','land'],['공장용지','land'],['통건물 대지 120㎡','comm'],['사옥','comm'],['업무용 건물','comm'],['오피스','comm'],['오피스텔','offi'],['아파트','apt']]) {
+  const q = kind + ' 매매 8억';
+  check(kind + ' 구분', [C.unsupportedListing(q),C.parseListing(q).type], ['',type]);
+}
 
 /* ② 비교 계산 */
 const T = (d, area, floor, amt, direct) => [d, area, floor, amt, direct ? 1 : 0, 0];

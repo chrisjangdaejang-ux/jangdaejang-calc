@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="../assets/area-units.js?v=1"></script>
 <script src="../assets/reg-zones.js?v=2"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=5" defer></script>
@@ -40,7 +41,7 @@
 <script src="../assets/mine-core.js?v=27"></script>
 <script src="../assets/map-core.js?v=8"></script>
 <script src="../assets/guide-core.js?v=62"></script>
-<script src="../assets/home-query.js?v=5"></script>
+<script src="../assets/home-query.js?v=7"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
@@ -52,7 +53,7 @@
 <script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/map-engine.js?v=3"></script>
 <script src="../assets/bldmap-core.js?v=3"></script>
-<script src="../assets/bldmap.js?v=3"></script>
+<script src="../assets/bldmap.js?v=4"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
@@ -1492,9 +1493,9 @@ function openCard(d, band, keep){
   const inCmp = loadCmp().some(x => C.cmpId(x) === C.cmpId(d));
   /* 순서(핵심 먼저, 대표 12/6 화면 배열 원칙 engine #49): 이름 → 평형 → 최근 시세·전세가율(·미래가치 점수가 있을 때만) → 최근 실거래 → 시세 흐름 → 학군·생활·단지 시설(뒤늦게 불러와도 실거래를 밀어내지 않음) → 매물 평가 */
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2>${window.JDJ_WATCH ? JDJ_WATCH.star({ sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun || '', apt: d.apt, band: b.band }, { small: true }) : ''}<button type="button" class="x" aria-label="닫기">×</button></div>
-    <p class="pk">${esc(b.band)} · ${b.price > 0 ? `<b>${esc(M.won(b.price))}</b>` : '최근 3개월 거래 없음'}</p>
+    <p class="pk">${esc(window.JDJ_AREA?.label(b.area)||b.band)} · ${b.price > 0 ? `<b>${esc(M.won(b.price))}</b>` : '최근 3개월 거래 없음'}</p>
     <p class="meta">${esc(meta)}</p>
-    ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
+    ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(window.JDJ_AREA?.label(u[4])||u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
       <dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><span class="ppy">${esc(C.ppyText(b.ppy))}</span><small>${esc(M.ymLabel(b.at))} 기준 · 최근 3개월 실거래 중간값</small>` : '최근 3개월 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
@@ -1757,7 +1758,7 @@ function nationwideAsk(q) {
       const tag = document.createElement('script');
       tag.src = JB.SITE + src; tag.onload = resolve; tag.onerror = reject; document.head.appendChild(tag);
     });
-    nationwideSearch = load('assets/ask-core.js?v=17').then(() => load('assets/ask.js?v=19'))
+    nationwideSearch = load('assets/ask-core.js?v=18').then(() => load('assets/ask.js?v=18'))
       .then(() => window.JDJ_ASK).catch(() => { nationwideSearch = null; return null; });
   }
   return nationwideSearch.then(a => a ? a.ask(q) : null).catch(() => null);
