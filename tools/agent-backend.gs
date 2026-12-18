@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v167 변경 요약 한 줄(calc #196 재발 방지): 대표 기기 알림 신청 줄이 지워지는 순간(만료 410·알림 끄기·180일 정리) 운영 알림 메일 + 발송 기록 device:gone(ownerGoneAlert) — 다음 날 08:11 발송 실패로 알게 되는 일 막기.
  * v166 변경 요약 한 줄(calc #196 진단 own 0·act 1·made 12/05·last 12/17): 자동 재연결 후보를 '마지막 성공 날 이후 새로 만든 아침 켠 줄 정확히 1개'로 — 그 전에 만든 다른 기기 줄이 남아 있어도 대표가 알림을 다시 켜면 이어짐. 성공 기록이 없으면 옮기지 않음.
  * v165 변경 요약 한 줄(calc #196 12/18 09:46 재시도도 not_claimed): 대표 기기를 못 찾으면 원인 진단(대표 번호 줄 수·아침 켠 줄 수·만든날·마지막 접수 날 — 숫자·날짜만)을 함께 돌려 Actions 로그에 남김(ownerDeviceDiag).
  * v164 변경 요약 한 줄(calc #196 12/18 08:11 P0 — 대표 휴대폰 알림 주소가 바뀌어 PUSH_TEST_DEVICE_ID 가 낡아 비서톡 3번 not_claimed): 예전 번호 줄 없음·일반 공개 전·아침 알림 켠 기기 정확히 1대·마지막 성공 뒤 만든 줄일 때만 그 기기로 대표 번호 자동 재연결(ownerFollowPick, 기록 device:follow) + 다시 구독 때 화면이 예전 번호(prev)를 보내면 대표 번호를 옮김(ownerSubFollow).
@@ -14498,10 +14499,21 @@ function ownerSubFollow(prev, id) {
     return true;
   } catch (e) { return false; }
 }
+/** #196(12/18): 대표 기기 알림 신청 줄이 지워질 때 그 자리에서 운영 알림(메일) — 12/17 09:25 성공 뒤 줄이 지워진 것을 다음 날 08:11 발송 실패로야 알았음.
+    대표가 다시 켜면 v164·v166 자동 재연결로 이어져요. 줄 키(k+번호)만 비교하고 주소·번호는 알림에 넣지 않아요. */
+function ownerGoneAlert(k, why) {
+  try {
+    const P = PropertiesService.getScriptProperties(), id = String(P.getProperty('PUSH_TEST_DEVICE_ID') || '');
+    if (P.getProperty('PUSH_TEST_ENABLED') !== '1' || !/^[a-f0-9]{32}$/.test(id) || String(k) !== 'k' + id) return false;
+    ownerSendNote(P, { mid: 'device', result: 'device:gone ' + String(why || '').slice(0, 60) });
+    bOps('owner-device-gone', ymd(new Date()), '대표 휴대폰 알림 신청이 지워졌어요', ['이유: ' + String(why || ''), '이대로면 다음 날 08:00 대표 비서톡이 휴대폰에 가지 않아요.', '대표 휴대폰 내 비서 → 설정 ▾ → 알림 설정 → [휴대폰 알림 켜기]를 누르면 자동으로 다시 이어져요(서버 v164·v166).']);
+    return true;
+  } catch (e) { return false; }
+}
 function pushUnsub(b) {
   const e = String(b.e || '').slice(0, 800); if (!e) return { ok: true, n: 0 };
   const sh = pushSheet(), rows = pushRows(sh), k = uKey(pushId(e));
-  for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === k) sh.deleteRow(i + 2);
+  for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][0]) === k) { ownerGoneAlert(k, '화면에서 [휴대폰 알림 끄기]·[전부 지우기]·동의 철회'); sh.deleteRow(i + 2); }
   return { ok: true };
 }
 /** 앱을 열었다는 표시(하루 한 번) — 기기 번호만 */
@@ -14755,7 +14767,7 @@ function pushDone(b) {
   let del = 0;
   for (let i = rows.length - 1; i >= 0; i--) {
     const k = String(rows[i][0]);
-    if (gone[k]) { sh.deleteRow(i + 2); del++; }
+    if (gone[k]) { ownerGoneAlert(k, '푸시 중계가 만료(404·410)라고 알려 와 자동 삭제'); sh.deleteRow(i + 2); del++; }
     else if (ok[k]) sh.getRange(i + 2, 6).setValue(today);
   }
   if (Number(b.fin) === 1 || Number(b.fin) === 2) {            // v86 다 보낸 뒤 한 번: 발송 기록(숫자만) + fin 1 이면 오늘 보냄 표시(2 = 모두 실패, 기록만 — 감시가 다시 깨움)
@@ -14775,7 +14787,7 @@ function pushPrune(now) {
   const rows = pushRows(sh), cut = ymd(new Date(now.getTime() - PUSH_KEEP_DAYS * 864e5));
   const last = r => [r[4], r[5], r[6]].map(v => v instanceof Date ? ymd(v) : String(v || '')).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v)).sort().pop() || '';
   let del = 0;
-  for (let i = rows.length - 1; i >= 0; i--) if (last(rows[i]) < cut) { sh.deleteRow(i + 2); del++; }
+  for (let i = rows.length - 1; i >= 0; i--) if (last(rows[i]) < cut) { ownerGoneAlert(String(rows[i][0]), '180일 정리'); sh.deleteRow(i + 2); del++; }
   return del;
 }
 
@@ -15268,7 +15280,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v166';
+const SERVER_VERSION = 'v167';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
