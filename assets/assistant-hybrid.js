@@ -1155,7 +1155,7 @@
   /** 안전한 최소 마크다운(대표 12/8 '**' 그대로 보임): 먼저 글자를 모두 escape 한 뒤 **굵게** · 줄바꿈 · '- '/'• '/'1. ' 목록만 태그로. 제목(#)·표·링크 문법은 글자로 두되 기호만 정리 */
   function md(text, e) {
     const lines = String(text || '').replace(/\r/g, '').split('\n'), out = []; let list = null;
-    const inl = s => e(s).replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/(^|\s)#{1,6}\s+/g, '$1');
+    const inl = s => e(String(s).replace(/\\\*/g, '＊'))   /* 12/18 21:57 AI가 가린 지번 별표를 '\\*'로 적어 굵은 글씨가 깨짐 → 전각 별표 */ .replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/(^|\s)#{1,6}\s+/g, '$1');
     const flush = () => { if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${x}</li>`).join('')}</${list.t}>`); list = null; } };
     lines.forEach(l => {
       /* 참고 꼬리표(대표 12/13 08:34): '참고 · 일반 정보:'·'참고 · 언론 보도:' 줄은 꼬리표를 붙여 구분. 숫자가 섞인 참고 줄은 보여 주지 않음(숫자는 집예보 자료로만) */
