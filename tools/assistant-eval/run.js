@@ -141,7 +141,7 @@ async function converse(texts, E, cardLog) {
     rec.mapSeed = '';
     rec.per.push({ t, start: rec.text.length, r0: rec.routes.length, l0: rec.links.length, a0: rec.askN, q0: rec.quick, s0: rec.src, k0: rec.asks.length, m0: rec.log.length + 1 });
     const spoken=G.spoken(t);
-    const extraDetail=(!ST||ST.done) && (await G.publicPrice(spoken,rec.log,async name=>(await E.findDanji(name))?.pick,async(d,area)=>GS.pick(await E.gongsi.load(d.code),{...d,area,band:null})) || G.detailFollow(spoken,rec.log));
+    const extraDetail=G.activeSummary(spoken,ST,D) || (!ST||ST.done) && (await G.publicPrice(spoken,rec.log,async name=>(await E.findDanji(name))?.pick,async(d,area)=>GS.pick(await E.gongsi.load(d.code),{...d,area,band:null})) || G.detailFollow(spoken,rec.log));
     rec.log.push({ who: 'me', t, at: Date.now() });
     t=spoken;
     if(!ST||ST.done) t=G.refineQuery(t,rec.log.slice(0,-1));

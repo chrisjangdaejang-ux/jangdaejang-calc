@@ -1351,6 +1351,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         });
         if(priceText){mapSeed='';bot(priceText);save();paint();return;}
       }
+      const brief=recent && !btn && qv===undefined && C().activeSummary && C().activeSummary(t,ST,D);
+      if (brief) {mapSeed='';bot(brief);save();paint();return;}
       const extraDetail = recent && !btn && qv===undefined && (!ST||ST.done) && C().detailFollow && C().detailFollow(t,prev);
       if (extraDetail) {mapSeed=''; bot(extraDetail); save(); paint(); return;}
       if (recent && !btn && qv===undefined && (!ST||ST.done) && C().refineQuery) t=C().refineQuery(t,prev);

@@ -128,7 +128,7 @@
     /* 바로 앞이 '현금·가진 돈·모은 돈'이면 현금('가진 돈 3억 연봉 7천'의 3억 · '연봉 7천에 현금 3억'의 3억 — 앞쪽 연봉에 끌려가지 않게, 2026-12-03 상담 칸 점검) */
     /* '…집 예산 연봉 5천만'의 5천만은 연봉 — 바로 앞이 연봉·소득이면 그보다 앞의 '예산·현금'에 끌려가지 않게(12/10 실제 AI 시험 '되물음 반복(소득)' — 계산기가 연봉을 현금으로 읽어 소득을 다시 물음) */
     if (/(연봉|연소득|소득|월급|수입)(은|는|이|가|도|이요)?$/.test(before)) return 'income';
-    if (/(현금|가진돈|모은돈|모아둔돈|예산|자금|저축|예금)\S{0,2}$/.test(before)) return 'cash';
+    if (/(현금|내돈|가진돈|모은돈|모아둔돈|예산|자금|저축|예금)\S{0,2}$/.test(before)) return 'cash';
     /* 바로 앞이 '집값·매매가·주택가격'이면 집값 — 뒤에 오는 '연봉'에 끌려가지 않게('집값 9억 연봉 6천'의 9억, engine #143 u4-09 · 혼합 비서 #142) */
     if (/(집값|주택가격|매매가격?|아파트가격|아파트값|집가격)\S{0,2}$/.test(before)) return 'price';
     /* '서울 집 8억 연봉 칠천'의 8억 — 바로 앞이 집·아파트면 1억 이상은 집값(뒤 '연봉'에 끌려가지 않게, 300문항 채점 12/5) */
@@ -421,7 +421,7 @@
     if (M.wdep != null && !put('wdep', M.wdep)) { if (M.dep == null) M.dep = M.wdep; } put('pub', M.pub); put('acqp', M.acqp); if (M.acqp != null && sc.id === 'exempt' && a.acqp == null) { a.acqp = M.acqp; from.acqp = F; }   // 비과세 고민: 산 값을 말했으면 비과세가 안 될 때 세금까지(묻지는 않음)
     if (M.salep != null && !put('salep', M.salep)) put('price', M.salep);
     /* '현금 3억'처럼 현금이라고 분명히 말한 금액은 집값 칸으로 넘기지 않아요(engine #174 PR #245 확인 중 발견: 대출 한도 상담에서 '현금 3억' → '3억 원 집이면') */
-    if (M.cash != null && !put('cash', M.cash) && !/(현금|가진돈|모은돈|모아둔돈|저축|예금)/.test(String(sl.raw || '').replace(/\s/g, ''))) put('price', M.cash) || put('amt', M.cash);
+    if (M.cash != null && !put('cash', M.cash) && !/(현금|내돈|가진돈|모은돈|모아둔돈|저축|예금)/.test(String(sl.raw || '').replace(/\s/g, ''))) put('price', M.cash) || put('amt', M.cash);
     put('debt', M.debt);   // 다른 대출 1년 원리금(DSR에 들어가요)
     /* 남겨 둘 돈: 쓸 돈 = 전체 현금 − 남겨 둘 돈(전체 현금은 cashAll 로 따로 — 다시 말해도 두 번 빼지 않게) */
     if (has('cash') && (M.keep != null || (a.keep > 0 && M.cash != null))) {
@@ -3080,6 +3080,26 @@
     if(district && stats) return district[1]+' '+stats[0]+' 비중';
     return t;
   }
+  // 상담 도중 요약은 다음 입력 칸을 채우지 않는다. 실제 입력값과 직전 보충 설명만 표시.
+  function activeSummary(t,st,D) {
+    if (!st || st.done || !st.asked || !/^(?:(?:방금|아까|앞에서)\s*)?(?:말한|얘기한)?\s*조건(?:으로|을)?\s*(?:다시\s*)?(?:정리|요약)해\s*줘[.!?]*$/.test(t)) return '';
+    const sc=D.sc.find(x=>x.id===st.id);
+    const next={hh:'가구 전체가 보유한 집은 몇 채인가요?',region:'어느 지역을 보고 계세요?',rinc:'부부 합산 연 소득은 얼마인가요?',income:'부부 합산 연 소득은 얼마인가요?',deal:'매매, 전세, 월세 중 어떤 거래인가요?',newprice:'새로 살 집 가격은 얼마인가요?'};
+    if (!sc || !next[st.asked.key]) return '';
+    const a=st.a||{}, nf=st.nf||{}, values=[];
+    if (a.region && a.region.name)values.push(a.region.name);
+    for (const [key,label] of Object.entries({cash:'보유 현금',income:'연 소득',dep:'보증금',price:'집값',newprice:'새 집 가격',wrent:'월세'})){
+      const value=a[key]??(key==='cash'?nf.cash:null);
+      if (Number.isFinite(value) && value>0)values.push(label+' '+won(value));
+    }
+    const raw=a._raw||'';
+    if (/^갈아타려고(해|해요|합니다)$/.test(raw)) values.push('갈아타기 희망');
+    if (/^(지금|현재)은?전세(야|예요|입니다)$/.test(raw)) values.push('현재 전세 거주');
+    if (/^집(은|이)?(한|1)채(야|예요|입니다)$/.test(raw)) values.push('보유 주택 한 채');
+    if (st.id==='move_time' && /^(한|두|세|\d+)달남았/.test(raw)) values.push('이사까지 '+raw.split('남았')[0]+' 남음');
+    if (!values.length)return '';
+    return '상담 주제는 “'+sc.t+'”예요. 지금까지 확인한 내용은 '+values.join(' · ')+'입니다. '+next[st.asked.key];
+  }
   function detailFollow(t,log) {
     const last=log.slice(-10).filter(m=>m.who==='me').slice(-2).map(m=>String(m.t||''));
     const recap=/^(?:(?:방금|아까|앞에서)\s*)?(?:말한|얘기한)?\s*조건(?:으로|을)?\s*(?:다시\s*)?(?:정리|요약)해\s*줘[.!?]*$/.test(t);
@@ -3110,7 +3130,7 @@
     if (/경매/.test(old) && !/공매/.test(old) && /^[가-힣]{2,5}(?:구|군)(?:로|으로)(?:좁혀|바꿔)줘$/.test(detail)) return '법원 경매 검색 조건은 '+detail.replace(/(?:으로|로)(좁혀|바꿔)줘$/,'')+(/아파트/.test(old)?' 아파트':'')+'예요. 앞서 안내한 법원경매정보에서 소재지와 용도를 지정해 주세요. 개별 물건은 조회하지 못했어요.';
     return '';
   }
-  const API = { spoken, publicPrice, refineQuery, detailFollow, houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { activeSummary, spoken, publicPrice, refineQuery, detailFollow, houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
