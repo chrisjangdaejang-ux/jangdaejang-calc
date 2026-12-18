@@ -34,7 +34,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const om = { v: '2', id: 'owner-20261219-v1', date: day, from: day, to: day, send: true, text: '좋은 아침이에요, 대표님! 12월 19일 토요일입니다. 오늘 챙길 소식이에요.\n\n**서울 매매 3주 연속 하락**\n본문.' };
   om.sha256 = await M.sha256hexBytes(om.text);
   const ids = n => Array.from({ length: n }, (_, i) => ({ id: (i.toString(16) + 'f'.repeat(32)).slice(0, 32), e: 'https://fcm.googleapis.com/fcm/send/' + i, p: 'x', a: 'y' }));
-  const fake = o => { const calls = []; return { calls, gas: async b => { calls.push(b); if (b.action === 'pushTestStatus') return { ok: true, ledger: [], log: [] }; if (b.action === 'pushOmTargets') return { ok: true, items: o.own || [], own: (o.own || []).length, noKey: 0 }; if (b.action === 'pushDailyTargets') return { ok: true, items: o.sent ? [] : (o.fr || []), sent: !!o.sent, total: 5, withKey: 4, owner: 1 }; return { ok: true }; } }; };
+  const fake = o => { const calls = []; return { calls, gas: async b => { calls.push(b); if (b.action === 'pushTestStatus') return { ok: true, ledger: [], log: [] }; if (b.action === 'pushOmLedger' && b.claim) return { ok: true, request: 'cf-1' }; if (b.action === 'pushOmTargets') return { ok: true, items: o.own || [], own: (o.own || []).length, noKey: 0 }; if (b.action === 'pushDailyTargets') return { ok: true, items: o.sent ? [] : (o.fr || []), sent: !!o.sent, total: 5, withKey: 4, owner: 1 }; return { ok: true }; } }; };
   const OWN = [{ id: 'a'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/o', p: 'x', a: 'y' }], FR = ids(23);
   let f = fake({ own: OWN, fr: FR }), sent = [];
   let r = await M.morning(env, T0, { om, dy, gas: f.gas, sendOne: async (t, txt) => { const j = JSON.parse(txt); sent.push([t.id, j.t, j.mid]); return t.id === FR[1].id ? { ok: false, gone: true } : { ok: true }; } });
@@ -82,7 +82,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const e1 = ledP([], b, T0);
   check('③ 기록: 받은 기기 있으면 accepted', e1.entry && e1.entry.status === 'accepted' && e1.entry.okN === 2 && e1.entry.n === 3, e1);
   check('③ 기록: 같은 원고 두 번 안 감 · 날짜·모양 틀리면 거절 · 0대면 failed(다음 실행이 다시)', ledP([e1.entry], b, T0).err === 'message_already_sent' && ledP([], Object.assign({}, b, { day: '2026-12-20' }), T0).err === 'message_invalid' && ledP([], Object.assign({}, b, { mid: 'owner-20261219-v1' }), T0).err === 'message_invalid' && ledP([], Object.assign({}, b, { okN: 0 }), T0).entry.status === 'failed');
-  check('③ 서버 판 v170 · 두 요청 모두 PUSH_TOKEN 인증 · 따로 보관(PUSH_DAILY_LEDGER) · 대표 줄은 안 지움', /const SERVER_VERSION = 'v17[0-2]';/.test(gs) && /pushDailyTargets'\) return pushTok\(b\) \?/.test(gs) && /pushDailyLedger'\) return pushTok\(b\) \?/.test(gs) && /PUSH_ACTIONS = \{ pushDailyTargets: 1, pushDailyLedger: 1,/.test(gs) && /setProperty\('PUSH_DAILY_LEDGER'/.test(gs) && /Number\(rows\[i\]\[8\]\) !== 1 && gone\.indexOf/.test(gs));
+  check('③ 서버 판 v170 · 두 요청 모두 PUSH_TOKEN 인증 · 따로 보관(PUSH_DAILY_LEDGER) · 대표 줄은 안 지움', /const SERVER_VERSION = 'v1(7[0-9]|[89][0-9])';/.test(gs) && /pushDailyTargets'\) return pushTok\(b\) \?/.test(gs) && /pushDailyLedger'\) return pushTok\(b\) \?/.test(gs) && /PUSH_ACTIONS = \{[^}]*pushDailyTargets: 1, pushDailyLedger: 1,/.test(gs) && /setProperty\('PUSH_DAILY_LEDGER'/.test(gs) && /Number\(rows\[i\]\[8\]\) !== 1 && gone\.indexOf/.test(gs));
 
   /* ④ 서비스 워커 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');

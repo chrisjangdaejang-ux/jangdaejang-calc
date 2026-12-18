@@ -39,7 +39,7 @@
 <script src="../assets/acct-sync.js?v=4"></script>
 <script src="../assets/hist-sync.js?v=2"></script>
 <script src="../assets/acct-consent.js?v=2"></script>
-<script src="../assets/asst-push.js?v=4"></script>
+<script src="../assets/asst-push.js?v=6"></script>
 <script src="../assets/asst-thread.js?v=4"></script>
 <script src="../assets/owner-msg.js?v=2"></script>
 <script src="../assets/asst-fb.js?v=1"></script>
@@ -70,7 +70,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=67"></script>
-<script src="../assets/guide.js?v=124"></script>
+<script src="../assets/guide.js?v=125"></script>
 <script src="../assets/llm-gateway.js?v=23"></script>
 <script src="../assets/asst-stream.js?v=4"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -78,10 +78,10 @@
 <script src="../assets/asst-volume.js?v=3"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/asst-rule-tools.js?v=16"></script>
-<script src="../assets/asst-rank.js?v=7"></script>
+<script src="../assets/asst-rank.js?v=8"></script>
 <script src="../assets/asst-transit.js?v=1"></script>
 <script src="../assets/asst-budget-search.js?v=6"></script>
-<script src="../assets/asst-nonres.js?v=7"></script>
+<script src="../assets/asst-nonres.js?v=10"></script>
 <script src="../assets/villa-gap.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/trackrec-core.js?v=2"></script>
@@ -90,10 +90,10 @@
 <script src="../assets/asst-trend.js?v=2"></script>
 <script src="../assets/asst-cy-scores.js?v=1"></script>
 <script src="../assets/asst-redev-pick.js?v=1"></script>
-<script src="../assets/assistant-tools.js?v=43"></script>
+<script src="../assets/assistant-tools.js?v=45"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/asst-switch-recommend.js?v=1"></script>
-<script src="../assets/assistant-hybrid.js?v=58"></script>
+<script src="../assets/assistant-hybrid.js?v=61"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -267,6 +267,13 @@ body .top{background-color:#FFFFFF;color:#191F28}
 /* 대표 12/17 17:32 '좌우로 화면이 조금씩 움직임': 360px 휴대폰에서 [←][●][오늘 톡 8개][⚙][검색][공유]가 머리줄을 36px 넘겨 화면 전체가 옆으로 밀렸음 → 430px 이하 '톡 8개'·설정 그림만, 380px 이하 로고 그림만. 남는 넘침이 있어도 화면이 옆으로 움직이지 않게 */
 @media(max-width:380px){.top .brand [data-site-name]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 html,body{overflow-x:clip}
+/* 12/18 17:37 대표(삼성 휴대폰, 큰 글씨): ⚙ 설정 칸 오른쪽이 잘림 — 휴대폰 한 줄 배치에서 칸이 화면보다 넓어지지 않게(글자 크게 키운 휴대폰·자동 글자 확대 포함) */
+@media(max-width:999px){.lay{grid-template-columns:minmax(0,1fr)}}
+.side,.side>*,.pan,.mem,.side section{min-width:0;max-width:100%;box-sizing:border-box}
+.side .hint,.side p,.side li,.side label,.side small{overflow-wrap:anywhere}
+.side .btn,.side .mbtn{max-width:100%;white-space:normal;text-align:center;height:auto}
+.memlist li{white-space:normal;overflow:visible}
+.side input,.side select,.side textarea{max-width:100%;box-sizing:border-box}
 #toEnd{position:fixed;right:14px;z-index:60;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #D6CFFF;background:#fff;color:#3730A3;font:inherit;font-size:13.5px;font-weight:800;box-shadow:0 4px 14px rgba(25,31,40,.16);cursor:pointer;touch-action:manipulation}
 #toEnd[hidden]{display:none}#toEnd:focus-visible{outline:2px solid #4338CA;outline-offset:2px}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
@@ -524,7 +531,13 @@ html body.gchat-on .jtab{display:flex!important}
           <button type="button" class="btn ghost" id="nickEdit">어떻게 불러 드릴까요</button>
           <button type="button" class="btn ghost" id="rpOpen">알려주세요</button>
         </div>
-        <p class="hint">알림에는 내용을 담아 보내지 않아요. 알림 서버는 '새 소식이 있어요'라는 신호만 보내고, 알림 문장은 이 휴대폰이 공개 자료와 이 휴대폰에 저장된 관심 정보로 직접 만들어요.</p>
+        <!-- 12/18 16:35 대표 휴대폰 시험 알림(대표 카카오 운영자 계정 기기만 — 서버 omTestStatus 가 세션으로 확인) — 아침 8시 발송과 같은 길(Cloudflare 10분 실행 → 원고를 알림에 실어 → 서비스 워커) -->
+        <div id="omtBox" hidden>
+          <p class="hint"><b>아침 비서톡 미리 시험</b> · 내일 아침 8시와 똑같은 길로 이 휴대폰(대표 기기)에 시험 알림을 보내요. 10분 안에 와요.</p>
+          <button type="button" class="btn ghost" id="omtSend">대표 휴대폰 시험 알림 보내기</button>
+          <p class="smsg" id="omtMsg" role="status"></p>
+        </div>
+        <p class="hint">아침 비서톡은 이 휴대폰만 열 수 있게 암호화해서 알림에 담아 보내요 — 중간의 알림 서버도 내용을 볼 수 없어요. 관심 단지·지역 소식은 이 휴대폰이 공개 자료와 이 휴대폰에 저장된 관심 정보로 직접 만들어요.</p>
         <p class="hint">같은 소식을 메일로도 받고 싶으면(원하는 분만) <a id="mailLink" href="#">메일로도 받기</a></p>
       </section>
       </div>
@@ -1387,6 +1400,7 @@ html body.gchat-on .jtab{display:flex!important}
   $('memClear').addEventListener('click', function () { MEM.clear(LSO); $('memMsg').textContent = '저장한 단지·지역·질문을 지웠어요. 대화·내 일정·관심 단지 목록은 그대로예요.'; T('asst_sub', { v: 'clear' }); drawMem(); refresh(); });
   function drawMem() {
     var c = consent(), on = c === 'on', S = MEM.summary(LSO), lb = on ? '맞춤 소식: 받는 중' : '맞춤 소식: 꺼져 있어요';
+    try { var ps = PUSH.state(); if (on && ps.on && ps.support && ps.perm !== 'granted') lb += ' · 휴대폰 알림 꺼짐'; } catch (e) {}   // 12/18 21:13 허용이 꺼진 걸 맨 위에서 바로 보이게
     $('memDot').className = 'dot' + (on ? ' on' : ''); $('sbDot').className = 'dot' + (on ? ' on' : '');
     $('memLb').textContent = lb; $('sbT').textContent = lb;
     $('subOn').hidden = on; $('subOff').hidden = !on;
@@ -1603,8 +1617,11 @@ html body.gchat-on .jtab{display:flex!important}
     $('iosTip').hidden = !(s.ios && !s.standalone);
     $('pushSt').textContent = !s.support && !s.ios ? WHY.support : s.on ? '휴대폰 알림: 받는 중' + (s.u ? ' · 중요한 소식은 바로 알려 드려요' : '') + '.' : on ? '휴대폰 알림: 꺼져 있어요. 새 소식은 이 대화창에 먼저 쌓아 둬요.' : '맞춤 소식이 꺼져 있어요. 위 [맞춤 소식 받기]를 누르면 휴대폰 알림 허용도 함께 물어봐요.';
     $('pushOn').hidden = s.on || !on; $('pushOff').hidden = !s.on; $('pushU').checked = s.u;
+    /* 12/18 21:13 대표 휴대폰: 화면은 '받는 중'인데 크롬 알림 허용이 꺼져 있었음(2주 오류의 원인) → 허용이 꺼졌으면 그대로 알리고 다시 켜기 단추 */
+    var permOff = s.on && s.support && s.perm !== 'granted';
+    if (permOff) { $('pushSt').textContent = '휴대폰 알림 허용이 꺼져 있어서 알림이 오지 않아요. 아래 [휴대폰 알림 다시 켜기]를 누르고 [허용]을 눌러 주세요.' + (s.perm === 'denied' ? ' 허용 창이 안 뜨면 크롬 주소창 왼쪽 아이콘 → 권한 → 알림을 [허용]으로 바꿔 주세요.' : ''); $('pushOn').hidden = false; $('pushOn').textContent = '휴대폰 알림 다시 켜기'; }
     /* 일반 방문자: 알림 켜기 단추는 '준비 중'(누를 수 없음) · 시험 알림·중요 소식 선택·시험 발송 기기 정보는 없음 */
-    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? '휴대폰 알림 켜기' : '휴대폰 알림 켜기 · 준비 중';
+    $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? (permOff ? '휴대폰 알림 다시 켜기' : '휴대폰 알림 켜기') : '휴대폰 알림 켜기 · 준비 중';
     $('pushTest').hidden = !PUSH_OK; $('pushU').closest('label').hidden = !PUSH_OK;
     if (!PUSH_OK) { $('pushOn').hidden = s.on; $('pushSt').textContent = '휴대폰 알림은 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둬요' + (on ? '.' : ' — [맞춤 소식 받기]를 누르면 이 기기 안에 챙겨 둘게요.'); }
     var id = PUSH_OK ? ownerTestSync() : '';
@@ -1653,6 +1670,49 @@ html body.gchat-on .jtab{display:flex!important}
       if (J.nick.get() || st.get('jdj_nick_ask') || preview()) return;
       if (navigator.webdriver) return;   // 자동 화면 시험(브라우저 자동 조작)에서는 묻지 않음 — 다른 시험 화면을 가리지 않게
       setTimeout(function () { var ae = document.activeElement; if (document.querySelector('#jrp-bg,[role=dialog]:not([hidden])') || J.nick.get() || (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName))) return; /* 글자 입력 중이면 이번엔 묻지 않음(다음 방문에) */ st.set('jdj_nick_ask', String(Date.now())); J.nickSheet({ onDone: function () { show(); try { refresh(); } catch (e) {} } }); }, 2500);
+    });
+  })();
+  /* 12/18 16:35 대표 휴대폰 시험 알림: 운영자 세션 기기만. 누르면 서버에 요청만 남기고(omTestReq · 하루 5번), Cloudflare 10분 실행이 08:00 과 같은 길로 보냄 → 30초마다 결과(omTestStatus) 확인 */
+  (function () {
+    var tok = '', api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '', poll = 0;
+    try { tok = window.JDJ_AUTH && JDJ_AUTH.sessTok ? JDJ_AUTH.sessTok() : ''; } catch (e) { tok = ''; }
+    if (!tok || betaTok() || !/^https:\/\/script\.google\.com\//.test(api)) return;
+    var msg = function (t) { $('omtMsg').textContent = t; };
+    var show = function (r) {
+      if (!r.n) return msg('보낼 대표 기기가 없어요. 위 [휴대폰 알림 켜기]를 대표 계정으로 로그인한 상태에서 다시 눌러 주세요.' + (r.noKey ? ' (알림은 켜져 있지만 열쇠가 없는 기기 ' + r.noKey + '대 — 이 화면을 한 번 열면 자동으로 채워져요)' : ''));
+      msg(r.okN ? '대표 기기 ' + r.n + '대 중 ' + r.okN + '대에 보냈어요. 시험 알림이 왔으면 내일 아침 8시 비서톡도 같은 길로 와요.' + (r.gone ? ' 받을 수 없게 된 기기 ' + r.gone + '대가 있어요.' : '') : '대표 기기 ' + r.n + '대에 보냈지만 받지 못했어요. 위 [휴대폰 알림 켜기]를 다시 누른 뒤 한 번 더 시험해 주세요.');
+    };
+    var watch = function () {
+      clearTimeout(poll);
+      poll = setTimeout(function () {
+        fbPost({ action: 'omTestStatus', s: tok }).then(function (r) {
+          if (!r || !r.ok) return watch();
+          if (r.done && r.r) return show(r.r);
+          if (r.req && r.now - r.req > 15 * 60000) return msg('결과를 받지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+          watch();
+        }).catch(watch);
+      }, 30000);
+    };
+    fbPost({ action: 'omTestStatus', s: tok }).then(function (r) {
+      if (!r || !r.ok) return;
+      $('omtBox').hidden = false;
+      if (r.req && !r.done && r.now - r.req < 15 * 60000) { msg('시험 알림을 보내는 중이에요. 10분 안에 와요.'); watch(); }
+      else if (r.done && r.r) { show(r.r); var t = new Date(r.done); $('omtMsg').textContent = '[' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ' 시험 결과] ' + $('omtMsg').textContent; }   // 결과는 시간이 지나도 남김(12/18 20:07 — 1시간 지나 사라져 원인을 볼 수 없었음)
+    }).catch(function () {});
+    $('omtSend').addEventListener('click', function () {
+      msg('이 휴대폰을 대표 기기로 다시 확인하는 중…');
+      /* 12/18 20:51: heal 은 이 기기에 번호가 없으면 건너뛰어 대표 표시가 안 붙을 수 있었음 → 알림 켜기와 같은 신청(pushSub)을 다시 해서 알림 주소·열쇠·대표 표시를 서버에 확실히 맞춘 뒤 요청 */
+      pushSub().catch(function () { return { ok: false, why: 'server' }; }).then(function (h) {
+        if (!h || !h.ok) return msg('이 휴대폰 알림 신청을 다시 맞추지 못했어요(' + ((h && WHY[h.why]) || '잠시 뒤 다시 눌러 주세요') + ').');
+        if (h.o !== 1) return msg('알림 신청은 됐지만 서버가 이 휴대폰을 대표 기기로 확인하지 못했어요. 대표 계정(카카오 간편 로그인)인지 확인해 주세요.');
+        if (h.k !== 1) return msg('알림 신청은 됐지만 이 휴대폰의 알림 열쇠가 서버에 없어요. 잠시 뒤 다시 눌러 주세요.');
+        msg('이 휴대폰을 대표 기기로 확인했어요. 시험 알림을 요청하는 중…');
+        return fbPost({ action: 'omTestReq', s: tok });
+      }).then(function (r) {
+        if (r === undefined) return;
+        if (!r || !r.ok) return msg(r && r.err === 'limit' ? '오늘 시험은 5번까지예요. 내일 다시 해 주세요.' : '요청하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+        msg('요청했어요. 10분 안에 이 휴대폰에 시험 알림이 와요(아침 8시 발송과 같은 길로 보내요).'); watch();
+      }).catch(function () { msg('요청하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); });
     });
   })();
   $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });

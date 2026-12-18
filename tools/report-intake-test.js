@@ -50,7 +50,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
 
   /* ---------- ② 서버(GAS) — 가짜 시트로 처음부터 끝까지 ---------- */
   const gs = rd('tools/agent-backend.gs');
-  check('② 서버 v172 · 요약 줄 · 접수 창구 연결 · 하루 요약(opsStat.rpt)', /const SERVER_VERSION = 'v172';/.test(gs) && gs.indexOf('v172 변경 요약') < gs.indexOf('v171 변경 요약') && /if \(RPT_ACTIONS\[b\.action\]\) return out\(rptDispatch\(b\)\);/.test(gs) && /rpt: \(function \(\) \{ try \{ return rptStat\(new Date\(\)\);/.test(gs));
+  check('② 서버 v174 · 요약 줄 · 접수 창구 연결 · 하루 요약(opsStat.rpt)', /const SERVER_VERSION = 'v174';/.test(gs) && gs.indexOf('v174 변경 요약') < gs.indexOf('v171 변경 요약') && /if \(RPT_ACTIONS\[b\.action\]\) return out\(rptDispatch\(b\)\);/.test(gs) && /rpt: \(function \(\) \{ try \{ return rptStat\(new Date\(\)\);/.test(gs));
   const sec = gs.slice(gs.indexOf('const SH_RPT'), gs.length);
   function Sheet(head) { this.rows = [head.slice()]; }
   Sheet.prototype.getLastRow = function () { return this.rows.length; };
@@ -132,7 +132,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   wr = await W.replies({}, T10, { gas: fg });
   check('③ 비밀값 없으면 건너뜀', wr.why === 'no_secrets');
   const idx = rd('worker/src/index.js'), mjs = rd('worker/src/morning.js');
-  check('③ 예약 실행에 연결 · wk7 · 대표 원고 기본 묶음(jdjom) 그대로', /import \{ replies \} from '\.\/reply\.js';/.test(idx) && /replies\(env, ev && ev\.scheduledTime \|\| Date\.now\(\)\)/.test(idx) && /const WK_VERSION = 'wk7';/.test(idx) && /Topic: topic \|\| 'jdjom'/.test(mjs));
+  check('③ 예약 실행에 연결 · wk8 · 대표 원고 기본 묶음(jdjom) 그대로', /import \{ replies \} from '\.\/reply\.js';/.test(idx) && /replies\(env, ev && ev\.scheduledTime \|\| Date\.now\(\)\)/.test(idx) && /const WK_VERSION = 'wk8';/.test(idx) && /Topic: topic \|\| 'jdjom'/.test(mjs));
 
   /* ---------- ④ 서비스 워커 회신 표시 ---------- */
   const sw = rd('sw.js');
@@ -144,7 +144,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('④ 회신 알림 형식만 읽음(접수번호 형식)', SWF.rpPayload(ev({ t: 'rp', rid: r.id, bd: 'a', re: 'b' })) && !SWF.rpPayload(ev({ t: 'rp', rid: 'x' })) && !SWF.rpPayload(ev({ t: 'om', rid: r.id })));
   const shown = await SWF.rpShow({ rid: r.id, bd: '바로잡았어요', re: '바로잡았어요 전체' });
   check('④ 알림 제목·대화 줄: 닉네임님 · 내 비서 대화에 남김', /^청약 꿈나무님, 보내 주신 의견을 확인했어요/.test(shown.body) && kept.length === 1 && kept[0].id === 'rp:' + r.id && kept[0].kind === 'reply' && kept[0].body === '바로잡았어요 전체', [shown, kept]);
-  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v720';/.test(sw) && /'\.\/assets\/report\.js\?v=1'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
+  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v7[2-9][0-9]';/.test(sw) && /'\.\/assets\/report\.js\?v=1'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
 
   /* ---------- ⑤ 작업(이슈) 만들기 ---------- */
   const SY = require(path.join(ROOT, 'tools/report-sync.js'));

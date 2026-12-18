@@ -53,12 +53,12 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   /* ④ 08:00 발송 흐름 */
   const env = { GAS_URL: 'https://x', PUSH_TOKEN: 't', VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: jwk.d };
   const T0 = Date.parse('2026-12-18T23:00:00Z');   // 12/19 08:00 KST
-  check('④ 08:00~08:59 발송 · 07:00~07:09 점검 · 그 밖은 없음', M.phaseOf(T0) === 'send' && M.phaseOf(T0 + 59 * 6e4) === 'send' && M.phaseOf(T0 + 60 * 6e4) === '' && M.phaseOf(T0 - 60 * 6e4) === 'check' && M.phaseOf(T0 - 50 * 6e4) === '');
-  const fake = (o) => { const calls = []; return { calls, gas: async b => { calls.push(b); if (b.action === 'pushTestStatus') return { ok: true, ledger: o.ledger || [], log: o.log || [] }; if (b.action === 'pushOmTargets') return { ok: true, items: o.items || [], own: (o.items || []).length, noKey: 0 }; if (b.action === 'pushOmLedger') return { ok: true }; if (b.action === 'pushTestNote') return { ok: true }; return null; } }; };
+  check('④ 08:00~08:59 발송 · 07:00~07:09 점검 · 그 밖은 없음', M.phaseOf(T0) === 'send' && M.phaseOf(T0 + 59 * 6e4) === 'send' && M.phaseOf(T0 + 60 * 6e4) === '' && M.phaseOf(T0 - 60 * 6e4) === 'check' && M.phaseOf(T0 - 50 * 6e4) === '' && M.phaseOf(T0 - 30 * 6e4) === 'pre' && M.phaseOf(T0 - 20 * 6e4) === '');
+  const fake = (o) => { const calls = []; return { calls, gas: async b => { calls.push(b); if (b.action === 'pushTestStatus') return { ok: true, ledger: o.ledger || [], log: o.log || [] }; if (b.action === 'pushOmTargets') return { ok: true, items: o.items || [], own: (o.items || []).length, noKey: 0 }; if (b.action === 'pushOmLedger') return b.claim ? { ok: true, request: 'cf-1' } : { ok: true }; if (b.action === 'pushTestNote') return { ok: true }; return null; } }; };
   const T = [{ id: 'a'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/1', p: b64u(uaPub), a: b64u(auth) }, { id: 'b'.repeat(32), e: 'https://fcm.googleapis.com/fcm/send/2', p: b64u(uaPub), a: b64u(auth) }];
   let f = fake({ items: T }), sent = [];
   let r = await M.morning(env, T0, { om, gas: f.gas, sendOne: async (t, txt) => { sent.push([t.id, JSON.parse(txt).mid]); return t.id[0] === 'a' ? { ok: true } : { ok: false, gone: true }; } });
-  const led = f.calls.find(x => x.action === 'pushOmLedger');
+  const led = f.calls.find(x => x.action === 'pushOmLedger' && !x.claim);
   check('④ 보냄: 대표 기기 2대 중 1대 성공 · 만료 1대는 지우라고 알림 · 발송 기록 남김', r.act === 'send' && r.okN === 1 && r.gone === 1 && sent.length === 2 && sent.every(s => s[1] === om.id) && led && led.mid === om.id && led.msha === om.sha256 && led.day === day && led.okN === 1 && led.n === 2 && led.gone.join() === 'b'.repeat(32), [r, led]);
   f = fake({ items: T, ledger: [{ mid: om.id, msha: om.sha256, status: 'accepted' }] }); sent = [];
   r = await M.morning(env, T0 + 10 * 6e4, { om, gas: f.gas, sendOne: async () => { sent.push(1); return { ok: true }; } });
@@ -100,7 +100,7 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   check('⑤ 대표 표시: 운영자 카카오 세션이면 1 · 다른 회원 0 · 세션 없음·틀림은 그대로(null)', po({ s: 'good' }) === 1 && po({ s: 'other' }) === 0 && po({}) === null && po({ s: 'bad' }) === null);
   const keyCell = new Function(cut('function pushKeyCell', 'function pushOwnerOf') + '\nreturn pushKeyCell;')();
   check('⑤ 공개 키 칸: 모양 맞을 때만 저장', keyCell({ p: b64u(uaPub), a: b64u(auth) }) === ky && keyCell({ p: 'x', a: 'y' }) === '' && keyCell(null) === '');
-  check('⑤ 서버 판 v170 · 새 요청은 PUSH_TOKEN 인증', /const SERVER_VERSION = 'v17[0-2]';/.test(gs) && /pushOmTargets'\) return pushTok\(b\) \?/.test(gs) && /pushOmLedger'\) return pushTok\(b\) \?/.test(gs));
+  check('⑤ 서버 판 v170 · 새 요청은 PUSH_TOKEN 인증', /const SERVER_VERSION = 'v1(7[0-9]|[89][0-9])';/.test(gs) && /pushOmTargets'\) return pushTok\(b\) \?/.test(gs) && /pushOmLedger'\) return pushTok\(b\) \?/.test(gs));
 
   /* ⑥ 화면 알림 신청 */
   global.window = global; global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
@@ -108,7 +108,10 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   const AP = require('../assets/asst-push.js');
   const keys = { p: b64u(uaPub), a: b64u(auth) };
   const s0 = AP.subBody('https://fcm.googleapis.com/x', {}, false, '', keys), s1b = AP.subBody('https://fcm.googleapis.com/x', {}, true, '', keys);
-  check('⑥ 신청: 공개 키는 함께 · 카카오 세션은 미리 보기 기기만', s0.k && s0.k.p === keys.p && !('s' in s0) && s1b.s === 'a'.repeat(64));
+  check('⑥ 신청: 공개 키는 함께 · 카카오 로그인 세션은 미리 보기 여부와 상관없이 보냄(12/18 20:14 대표 휴대폰이 미리 보기 기기가 아니라 대표 기기 0대)', s0.k && s0.k.p === keys.p && s0.s === 'a'.repeat(64) && s1b.s === 'a'.repeat(64));
+  global.JDJ_AUTH = { sessTok: () => '' };
+  check('⑥ 로그인 안 한 기기: 세션 없음', !('s' in AP.subBody('https://fcm.googleapis.com/x', {}, false, '', keys)));
+  global.JDJ_AUTH = { sessTok: () => 'a'.repeat(64) };
   check('⑥ 모양 틀린 키는 안 보냄', !('k' in AP.subBody('https://fcm.googleapis.com/x', {}, false, '', { p: 'x', a: 'y' })));
   check('⑥ 브라우저 구독에서 공개 키 꺼내기', JSON.stringify(AP.keysOf({ toJSON: () => ({ keys: { p256dh: keys.p, auth: keys.a } }) })) === JSON.stringify(keys) && AP.keysOf({}) === null);
 
