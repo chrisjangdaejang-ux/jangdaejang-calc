@@ -185,19 +185,43 @@ export async function dailyMorning(env, now, deps) {
   if (dy === undefined) { try { const r = await (deps.fetch || fetch)(RAW_DAILY + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); dy = r.ok ? await r.json() : null; } catch (e) { dy = null; } }
   const bad = await checkDaily(dy, day);
   if (bad) return { act: 'skip', why: 'msg_' + bad };
-  const tg = await call({ action: 'pushDailyTargets', mid: dy.id, msha: dy.sha256 });
-  if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
-  if (tg.sent) return { act: 'skip', why: 'already_sent' };
-  const items = (tg.items || []).slice(0, 200);
-  if (!items.length) return { act: 'skip', why: 'no_target', total: tg.total || 0, withKey: tg.withKey || 0 };
-  const text = JSON.stringify(dailyPayloadOf(dy)), gone = [];
-  let okN = 0;
-  for (let i = 0; i < items.length; i += 10) {
-    const rs = await Promise.all(items.slice(i, i + 10).map(t => (deps.sendOne || sendOne)(t, text, env, now).catch(() => ({ ok: false }))));
-    rs.forEach((r, j) => { if (r && r.ok) okN++; else if (r && r.gone) gone.push(items[i + j].id); });
-  }
-  const led = await call({ action: 'pushDailyLedger', mid: dy.id, msha: dy.sha256, day, n: items.length, okN, gone }, 30000);
-  return { act: 'send', n: items.length, okN, gone: gone.length, recorded: !!(led && led.ok), total: tg.total || 0, withKey: tg.withKey || 0 };
+  // #341 Every page is fenced by a per-day Durable Object before any network send.
+  const store=deps.dailyStore || env.LEDGER.get(env.LEDGER.idFromName('daily-v2:'+day));
+  const rpc=b=>store.dailyPage({day,mid:dy.id,sha:dy.sha256,now,...b});
+  let {cursor,size}=await rpc({op:'resume'});
+  const text=JSON.stringify(dailyPayloadOf(dy));
+  let n=0,okN=0,gone=0,unknown=0,retry=0,total=0,withKey=0;
+  {
+    const tg=await call({action:'pushDailyTargets',protocol:2,mid:dy.id,msha:dy.sha256,cursor,size});
+    if(tg?.err==='daily_changed')await rpc({op:'reset'});
+    if(!tg?.ok || tg.protocol!==2 || !Array.isArray(tg.items) || tg.items.length>25 ||
+      !Number.isSafeInteger(tg.size)||tg.size<cursor||(size!=null&&size!==tg.size)||
+      tg.next!==(cursor+25<tg.size?cursor+25:null))throw Error('daily_page');
+    if(tg.sent)return {act:'skip',why:'already_sent'};
+    total+=tg.total||0;withKey+=tg.withKey||0;size=tg.size;
+    const token=crypto.randomUUID();
+    const ids=await rpc({op:'claim',ids:tg.items.map(t=>t.id),token,cursor,size});
+    if(!ids)return {act:'skip',why:'busy'};
+    const wanted=new Set(ids), items=tg.items.filter(t=>wanted.has(t.id)), states=[];
+    if(items.length!==ids.length)throw Error('daily_mismatch');
+    for(let i=0;i<items.length;i+=5){
+      const rs=await Promise.all(items.slice(i,i+5).map(async t=>{
+        try {
+          const r=await (deps.sendOne||sendOne)(t,text,env,now);
+          return r.ok?'accepted':r.gone?'gone':r.code===429?'retry':'unknown';
+        } catch { return 'unknown'; }
+      }));
+      states.push(...rs);
+    }
+    n+=ids.length;okN+=states.filter(x=>x==='accepted').length;gone+=states.filter(x=>x==='gone').length;
+    unknown+=states.filter(x=>x==='unknown').length;retry+=states.filter(x=>x==='retry').length;
+    await rpc({op:'settle',ids,token,cursor,next:tg.next,states});
+    cursor=tg.next;
+  } // the dedicated object schedules the next page after settlement
+  if(!n)return {act:'skip',why:'no_target',total,withKey,more:cursor!==null};
+  const led=await call({action:'pushDailyLedger',protocol:2,mid:dy.id,msha:dy.sha256,day,n,okN,gone,unknown,retry},30000);
+  return {act:'send',n,okN,gone,unknown,retry,more:cursor!==null,recorded:!!led?.ok,total,withKey};
+
 }
 
 /** 08:00 실행: 대표 원고(예전과 똑같이) → 공용 원고. 시험에서 대표 원고만 넣으면(deps.om 만) 공용 원고는 건너뜀 */
@@ -231,3 +255,4 @@ export async function omTest(env, now, deps) {
   await call({ action: 'omTestDone', req: tk.req, n: items.length, okN, gone, own: tk.own || 0, noKey: tk.noKey || 0 });
   return { act: 'test', n: items.length, okN, gone };
 }
+

@@ -6,7 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v173 변경 요약 한 줄(대표 12/18 20:51 시험 알림 '보낼 대표 기기 0대'): 알림 신청(pushSub)에서 대표 운영자 계정 기기는 미리 보기 여부·신청 상한과 상관없이 받고 대표=1로 표시 — 대표 휴대폰이 미리 보기 기기가 아니라 대표 표시가 붙지 않던 문제.
+ * v174 변경 요약 한 줄(대표 12/18 #341) — 공용 아침 발송 200대 제한 제거. v2 25행 단위 다음 페이지 제공·중복 처리는 일자별 Worker 장부.\n * v173 변경 요약 한 줄(대표 12/18 20:51 시험 알림 '보낼 대표 기기 0대'): 알림 신청(pushSub)에서 대표 운영자 계정 기기는 미리 보기 여부·신청 상한과 상관없이 받고 대표=1로 표시 — 대표 휴대폰이 미리 보기 기기가 아니라 대표 표시가 붙지 않던 문제.
  * v172 변경 요약 한 줄(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이 보내야 해'): ① 대표 휴대폰 시험 알림(omTestReq·omTestStatus 운영자 세션, omTestTake·omTestDone Cloudflare) — 08:00 과 같은 길로 미리 시험, 발송 기록 안 건드림, 하루 5번 ② Cloudflare 발송이 보내기 전 '보내는 중' 칸(pushOmLedger claim·request) — 겹침 방지, 10분 지난 칸은 막지 않음 ③ Cloudflare 가 살아 있으면 08:30 전 예전 GitHub 길 원고 발송 안 받음(cf_first — 예전 길 실패·보류 기록이 새 길을 막던 문제). 새 트리거·유료 API 없음. 되돌리기: v171.
  * v171 변경 요약 한 줄(대표 12/18 14:41 '지인들에게 사용해 보라고'): 지인 베타 링크(betaLink)를 대표 카카오 운영자 계정 세션(s)으로도 받기 — 시험 코드 없이 내 비서 ⚙ 알림 설정 [지인 초대 링크 복사], 링크 읽기만(지인 베타 켜기/끄기는 그대로 시험 코드 화면). 비용 변화 없음. 되돌리기: v170.
  * v170 변경 요약 한 줄(대표 12/18 13:02 '아침 원고는 모든 사용자에 맞게'): 공용 아침 원고(daily-msg.json) 발송 대상 pushDailyTargets(대표가 아닌 아침 켬·공개 키 기기, 최대 200 — 등록 기기 수 전체·키 있음·대표도 함께) · 발송 기록 pushDailyLedger(스크립트 속성 PUSH_DAILY_LEDGER, 같은 원고 두 번 안 감, 만료 기기 줄 정리 — 대표 줄 제외), 둘 다 PUSH_TOKEN 인증. 대표 원고 길은 그대로. 비용 변화 없음. 되돌리기: v169.
@@ -14566,7 +14566,7 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha) {
     let ky = null; try { ky = JSON.parse(String(r[7] || '') || 'null'); } catch (e) { ky = null; }
     const hasKey = !!(ky && ky.p && ky.a); if (hasKey) withKey++;
     const own = Number(r[8]) === 1 || (!!fixedId && k === 'k' + fixedId); if (own) { owner++; return; }
-    if (Number(r[2]) !== 1 || !hasKey || seen[k] || out.length >= 200) return;
+    if (Number(r[2]) !== 1 || !hasKey || seen[k]) return;
     seen[k] = 1; out.push({ id: k.slice(1), e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a });
   });
   const sent = (Array.isArray(ledger) ? ledger : []).some(x => x && x.mid === mid && x.msha === msha && x.status === 'accepted');
@@ -14574,22 +14574,33 @@ function pushDailyTargetsPlan(rows, fixedId, ledger, mid, msha) {
 }
 function pushDailyLedgerGet(P) { try { const j = JSON.parse(P.getProperty('PUSH_DAILY_LEDGER') || '[]'); return Array.isArray(j) ? j : []; } catch (e) { return []; } }
 function pushDailyTargets(b) {
-  const P = PropertiesService.getScriptProperties(), sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [];
+  // Old clients must not consume just the first page during a rolling upgrade.
+  if (b.protocol !== 2 || !Number.isSafeInteger(b.cursor) || b.cursor < 0) return { ok:false, err:'daily_protocol' };
+  const P = PropertiesService.getScriptProperties(), sh = book().getSheetByName(SH_PUSH);
   const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
+  const count = sh ? Math.max(0, sh.getLastRow()-1) : 0;
+  if (b.cursor > count || (b.size != null && b.size !== count)) return { ok:false, err:'daily_changed' };
+  const n = Math.min(25,count-b.cursor);
+  const rows = n ? sh.getRange(2+b.cursor,1,n,PUSHH.length).getValues() : [];
   const p = pushDailyTargetsPlan(rows, /^[a-f0-9]{32}$/.test(fixed) ? fixed : '', pushDailyLedgerGet(P), String(b.mid || ''), String(b.msha || ''));
-  return Object.assign({ ok: true }, p);
+  return Object.assign({ok:true, protocol:2, size:count, next:b.cursor+n<count ? b.cursor+n : null},p);
 }
 function pushDailyLedgerPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   if (!Array.isArray(ledger) || !b || !DAILY_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
   const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0));
   if (ledger.some(x => x && x.mid === b.mid && x.msha === b.msha && x.status === 'accepted')) return { err: 'message_already_sent' };
-  return { entry: { at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: okN > 0 ? 'accepted' : 'failed', via: 'cf', n: n, okN: okN } };
+  return { entry: { at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: b.protocol === 2 ? 'batch' : (okN > 0 && okN === n ? 'accepted' : okN ? 'partial' : 'failed'), via: 'cf', n: n, okN: okN } };
 }
 function pushDailyLedger(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = pushDailyLedgerGet(P);
   const p = pushDailyLedgerPlan(ledger, b, now);
   if (p.err) return { ok: false, err: p.err };
+  // v2 deduplicates in the per-device ledger. Never delete sheet rows while paging.
+  if (b.protocol === 2) {
+    P.setProperty('PUSH_DAILY_LAST', JSON.stringify(p.entry));
+    return {ok:true,status:p.entry.status};
+  }
   ledger.push(p.entry); P.setProperty('PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-60)));
   const gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 200);
   if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (Number(rows[i][8]) !== 1 && gone.indexOf(String(rows[i][0]).slice(1)) >= 0) sh.deleteRow(i + 2); } catch (e) {} }   // 대표 줄은 여기서 지우지 않음
@@ -15449,7 +15460,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v173';
+const SERVER_VERSION = 'v174';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
