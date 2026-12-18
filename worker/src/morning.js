@@ -104,8 +104,18 @@ async function gas(env, body, ms) {
 }
 export function ready(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY); }
 /** 이번 예약 실행에서 할 일: 'send'(08:00~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · '' */
-export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : ''; }
+export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 450 && m < 460 ? 'pre' : ''; }   // v172 pre = 07:30 원고 점검
 
+async function fetchJson(url, now) { try { const r = await fetch(url + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+/** v172 이 원고를 이번 실행에서 보내지 않을 이유: 이미 받음(accepted) · 10분 안에 다른 실행이 보내는 중(claimed) · 원고 내용 검사(owner-gate)의 보류.
+    예전엔 '보내는 중'이면 몇 시간이 지나도 막았고(예전 GitHub 길이 칸만 잡고 못 보내면 그날 끝), 서버·기기 문제로 남은 보류 기록(server_…)도 새 길을 막았어요 */
+export function sendSkip(st, om, now) {
+  const same = x => x && x.mid === om.id && x.msha === om.sha256;
+  if (st.ledger.some(x => same(x) && x.status === 'accepted')) return 'already_sent';
+  if (st.ledger.some(x => same(x) && x.status === 'claimed' && now - (+x.at || 0) < 600000)) return 'busy';
+  if (Array.isArray(st.log) && st.log.some(e => e && e.mid === om.id && /^hold:/.test(String(e.result || '')) && !/^hold:server_|automatic_requires|not_deployed|status_unverified/.test(String(e.result)))) return 'gate_hold';   // 원고 내용 검사(owner-gate)가 보류한 원고만
+  return '';
+}
 async function ownerMorning(env, now, deps) {
   deps = deps || {};
   now = now || Date.now();
@@ -118,24 +128,38 @@ async function ownerMorning(env, now, deps) {
     if (!t.items.length) { await call({ action: 'pushTestNote', mid: 'device', reason: '07:00 점검: 원고를 실어 보낼 대표 기기 0대(대표 기기 ' + (t.own || 0) + '대 · 공개 키 없는 기기 ' + (t.noKey || 0) + '대) — 휴대폰 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기(대표 카카오 로그인 상태)' }); return { act: 'check', why: 'no_target', own: t.own || 0 }; }
     return { act: 'check', why: 'ok', n: t.items.length };
   }
+  if (ph === 'pre') {   // v172 07:30 원고 점검 — 08:00 전에 원고가 없거나 검사에 걸리면 운영 메일(대체물은 절대 안 보냄 — 대표 12/14). ChatGPT·운영이 30분 안에 고칠 수 있게
+    let om0 = deps.om, dy0 = deps.dy;
+    if (om0 === undefined) om0 = await fetchJson(RAW, now);
+    const bad0 = await checkMsg(om0, day);
+    if (bad0) await call({ action: 'pushTestNote', mid: 'premsg', reason: '07:30 점검: 오늘 대표 원고(owner-msg.json)가 없거나 검사에 걸림(' + bad0 + ') — 08:00 전에 고쳐 올리지 않으면 오늘 비서톡은 보내지 않아요(대체물 없음)' });
+    if (dy0 === undefined && !('om' in deps)) dy0 = await fetchJson(RAW_DAILY, now);
+    const badD = dy0 === undefined ? '' : await checkDaily(dy0, day);
+    if (badD) await call({ action: 'pushTestNote', mid: 'predaily', reason: '07:30 점검: 오늘 공용 원고(daily-msg.json)가 없거나 검사에 걸림(' + badD + ') — 08:00 전에 올리지 않으면 지인·사용자 비서톡은 보내지 않아요' });
+    return { act: 'pre', om: bad0 || 'ok', dy: badD || (dy0 === undefined ? 'skip' : 'ok') };
+  }
   /* 발송 */
   let om = deps.om;
-  if (!om) { try { const r = await fetch(RAW + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); om = r.ok ? await r.json() : null; } catch (e) { om = null; } }
+  if (!om) om = await fetchJson(RAW, now);
   const bad = await checkMsg(om, day);
   if (bad) return { act: 'skip', why: 'msg_' + bad };   // 원고가 없거나 오늘 것이 아니면 보내지 않음(대체물 없음 — 대표 12/14)
   const st = await call({ action: 'pushTestStatus' });
   if (!st || !st.ok || !Array.isArray(st.ledger)) return { act: 'skip', why: 'status' };
-  if (st.ledger.some(x => x && x.mid === om.id && x.msha === om.sha256 && (x.status === 'accepted' || x.status === 'claimed'))) return { act: 'skip', why: 'already_sent' };
-  if (Array.isArray(st.log) && st.log.some(e => e && e.mid === om.id && /^hold:/.test(String(e.result || '')) && !/automatic_requires|not_deployed|status_unverified/.test(String(e.result)))) return { act: 'skip', why: 'gate_hold' };   // GitHub 검사(owner-gate)가 이 원고를 보류했으면 보내지 않음
+  const skip = sendSkip(st, om, now);
+  if (skip) return { act: 'skip', why: skip };
   const tg = await call({ action: 'pushOmTargets' });
   if (!tg || !tg.ok) return { act: 'skip', why: 'targets' };
+  /* v172 보내기 전 '보내는 중' 칸 — 예전 GitHub 길·다음 10분 실행과 겹쳐 보내지 않게. 칸을 못 만들면 보내지 않음(다음 10분 실행이 다시) */
+  const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day }, 30000);
+  if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
   const text = JSON.stringify(payloadOf(om)), gone = [];
   let okN = 0;
   for (const t of tg.items.slice(0, 10)) {
     let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now); } catch (e) { r = { ok: false }; }
     if (r.ok) okN++; else if (r.gone) gone.push(t.id);
   }
-  const led = await call({ action: 'pushOmLedger', mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone }, 30000);
+  let led = null;
+  for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmLedger', request: cl.request, mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone }, 30000);   // 결과 기록은 세 번까지(기록이 빠지면 다음 실행이 다시 보낼 수 있어서)
   return { act: 'send', n: tg.items.length, okN, gone: gone.length, recorded: !!(led && led.ok) };
 }
 
@@ -185,4 +209,25 @@ export async function morning(env, now, deps) {
   if (deps.om !== undefined && !('dy' in deps)) return r;
   let dy; try { dy = await dailyMorning(env, now, deps); } catch (e) { dy = { act: 'skip', why: 'err' }; }
   return Object.assign({}, r, { dy });
+}
+
+/* ---------- v172 대표 휴대폰 시험 알림(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이') ----------
+   대표가 내 비서 ⚙ → 알림 설정 [대표 휴대폰 시험 알림 보내기]를 누르면 서버에 요청만 남고, 이 10분 예약 실행이 가져가
+   08:00 과 똑같은 길(대표 기기 목록 → 원고를 알림에 실어 암호화 → 같은 서비스 워커)로 '시험 알림'을 보내요. 발송 기록·원고 표시 기록은 건드리지 않음 */
+export function testPayload(now) { return { t: 'omt', day: kstDay(now), ti: '집예보 비서 시험 알림', bd: '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다' }; }
+export async function omTest(env, now, deps) {
+  deps = deps || {};
+  now = now || Date.now();
+  if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
+  const call = deps.gas || ((b, ms) => gas(env, b, ms));
+  const tk = await call({ action: 'omTestTake' });
+  if (!tk || !tk.ok || !tk.take) return { act: 'skip', why: tk && tk.ok ? 'none' : 'server' };
+  const items = Array.isArray(tk.items) ? tk.items.slice(0, 10) : [], text = JSON.stringify(testPayload(now));
+  let okN = 0, gone = 0;
+  for (const t of items) {
+    let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now); } catch (e) { r = { ok: false }; }
+    if (r.ok) okN++; else if (r.gone) gone++;
+  }
+  await call({ action: 'omTestDone', req: tk.req, n: items.length, okN, gone, own: tk.own || 0, noKey: tk.noKey || 0 });
+  return { act: 'test', n: items.length, okN, gone };
 }

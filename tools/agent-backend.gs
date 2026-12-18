@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v172 변경 요약 한 줄(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이 보내야 해'): ① 대표 휴대폰 시험 알림(omTestReq·omTestStatus 운영자 세션, omTestTake·omTestDone Cloudflare) — 08:00 과 같은 길로 미리 시험, 발송 기록 안 건드림, 하루 5번 ② Cloudflare 발송이 보내기 전 '보내는 중' 칸(pushOmLedger claim·request) — 겹침 방지, 10분 지난 칸은 막지 않음 ③ Cloudflare 가 살아 있으면 08:30 전 예전 GitHub 길 원고 발송 안 받음(cf_first — 예전 길 실패·보류 기록이 새 길을 막던 문제). 새 트리거·유료 API 없음. 되돌리기: v171.
  * v171 변경 요약 한 줄(대표 12/18 14:41 '지인들에게 사용해 보라고'): 지인 베타 링크(betaLink)를 대표 카카오 운영자 계정 세션(s)으로도 받기 — 시험 코드 없이 내 비서 ⚙ 알림 설정 [지인 초대 링크 복사], 링크 읽기만(지인 베타 켜기/끄기는 그대로 시험 코드 화면). 비용 변화 없음. 되돌리기: v170.
  * v170 변경 요약 한 줄(대표 12/18 13:02 '아침 원고는 모든 사용자에 맞게'): 공용 아침 원고(daily-msg.json) 발송 대상 pushDailyTargets(대표가 아닌 아침 켬·공개 키 기기, 최대 200 — 등록 기기 수 전체·키 있음·대표도 함께) · 발송 기록 pushDailyLedger(스크립트 속성 PUSH_DAILY_LEDGER, 같은 원고 두 번 안 감, 만료 기기 줄 정리 — 대표 줄 제외), 둘 다 PUSH_TOKEN 인증. 대표 원고 길은 그대로. 비용 변화 없음. 되돌리기: v169.
  * v169 변경 요약 한 줄(대표 12/18 11:37 '비서톡 사슬을 줄여라 — 알림이 매일 확실히 와야 연다'): 알림 신청 줄에 기기 공개 키(키)·대표 표시(대표) 칸 추가 — 미리 보기 기기가 대표 카카오 운영자 계정(BRIEF_ADMIN_IDS)으로 로그인한 채 알림을 켜면 그 줄만 대표=1(기기 번호 자동 재지정이 아니라 카카오 본인 확인 — ChatGPT 보안 검토 v168 과 같은 기준).
@@ -14455,7 +14456,7 @@ function pushIsOpen() { if (PUSH_OPEN) return true; try { return PropertiesServi
 const PUSH_PV_MAX = 20;
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표'];   // v169 키 = 기기 공개 키 JSON {p,a}(원고를 알림에 직접 실을 때), 대표 = 대표 카카오 운영자 계정으로 켠 기기 1
 const PUSH_KEEP_DAYS = 180;
-const PUSH_ACTIONS = { pushDailyTargets: 1, pushDailyLedger: 1, pushOmTargets: 1, pushOmLedger: 1, pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1 };
+const PUSH_ACTIONS = { omTestReq: 1, omTestStatus: 1, omTestTake: 1, omTestDone: 1, pushDailyTargets: 1, pushDailyLedger: 1, pushOmTargets: 1, pushOmLedger: 1, pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1 };
 PUSH_ACTIONS.opsAlertClaim = 1; PUSH_ACTIONS.opsAlertDone = 1;   // v101 운영 알림 보내기 워크플로(PUSH_TOKEN)
 /* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
@@ -14468,9 +14469,13 @@ function pushDispatch(b) {
   try {
     if (b.action === 'pushList') return pushTok(b) ? pushList(b) : { ok: false, err: 'auth' };
     if (b.action === 'pushOmTargets') return pushTok(b) ? pushOmTargets() : { ok: false, err: 'auth' };   // v169
+    if (b.action === 'omTestStatus') return omTestStatus(b);   // v172 대표 휴대폰 시험 알림 결과(운영자 세션)
+    if (b.action === 'omTestTake') return pushTok(b) ? withLock(() => omTestTake()) : { ok: false, err: 'auth' };   // v172 Cloudflare 10분 실행
     if (b.action === 'pushDailyTargets') return pushTok(b) ? pushDailyTargets(b) : { ok: false, err: 'auth' };   // v170
     return withLock(() => {
       if (b.action === 'pushOmLedger') return pushTok(b) ? pushOmLedger(b) : { ok: false, err: 'auth' };   // v169
+      if (b.action === 'omTestReq') return omTestReq(b);   // v172 대표 휴대폰 시험 알림 요청(운영자 세션 · 하루 5번)
+      if (b.action === 'omTestDone') return pushTok(b) ? omTestDone(b) : { ok: false, err: 'auth' };   // v172
       if (b.action === 'pushDailyLedger') return pushTok(b) ? pushDailyLedger(b) : { ok: false, err: 'auth' };   // v170
       if (b.action === 'pushSub') return pushSub(b);
       if (b.action === 'pushUnsub') return pushUnsub(b);
@@ -14521,20 +14526,35 @@ function pushOmTargets() {
 function pushOmLedgerPlan(ledger, b, now) {
   const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10);
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || '')) || b.day !== day || String(b.mid).slice(6, 14) !== day.replace(/-/g, '')) return { err: 'message_invalid' };
+  const same = x => x && x.mid === b.mid && x.msha === b.msha;
+  if (ledger.some(x => same(x) && x.status === 'accepted')) return { err: 'message_already_sent' };
+  /* v172 보내기 전 먼저 '보내는 중' 칸(claim) — 예전 GitHub 길이 같은 원고를 겹쳐 보내지 않게(예전 길은 같은 원고의 실패 아닌 기록이 있으면 안 보냄).
+     10분 안의 '보내는 중'이 있으면 다른 실행이 보내는 중 → busy. 10분 지난 '보내는 중'(보내다 멈춘 것)은 막지 않음 */
+  if (b.claim === true) {
+    if (ledger.some(x => same(x) && x.status === 'claimed' && now - (+x.at || 0) < 600000)) return { err: 'busy' };
+    return { entry: { request: 'cf-' + now, sha: 'cf', at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: 'claimed', via: 'cf', n: 0, okN: 0 } };
+  }
   const okN = Math.max(0, Math.floor(Number(b.okN) || 0)), n = Math.max(0, Math.floor(Number(b.n) || 0));
-  if (ledger.some(x => x && x.mid === b.mid && x.msha === b.msha && x.status === 'accepted')) return { err: 'message_already_sent' };
+  if (b.request) {   // v172 먼저 만든 '보내는 중' 칸을 결과로 바꿈
+    const x = ledger.find(e => e && e.request === String(b.request) && same(e) && e.status === 'claimed' && e.via === 'cf');
+    if (!x) return { err: 'request_not_claimed' };
+    return { update: x, status: okN > 0 ? 'accepted' : 'failed', n: n, okN: okN };
+  }
   return { entry: { request: 'cf-' + now, sha: 'cf', at: now, day: day, mid: String(b.mid), msha: String(b.msha), status: okN > 0 ? 'accepted' : 'failed', via: 'cf', n: n, okN: okN, done: now } };
 }
 function pushOmLedger(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerTestLedger(P) || [];
   const p = pushOmLedgerPlan(ledger, b, now);
   if (p.err) return { ok: false, err: p.err };
-  ledger.push(p.entry); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60)));
-  ownerSendNote(P, { mid: p.entry.mid, result: 'sent:cf ' + p.entry.okN + '/' + p.entry.n });
+  if (b.claim === true) { ledger.push(p.entry); P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60))); return { ok: true, request: p.entry.request }; }   // v172 보내는 중
+  const e = p.update || p.entry;
+  if (p.update) { e.status = p.status; e.n = p.n; e.okN = p.okN; e.done = now; } else ledger.push(e);
+  P.setProperty('PUSH_TEST_LEDGER', JSON.stringify(ledger.slice(-60)));
+  ownerSendNote(P, { mid: e.mid, result: 'sent:cf ' + e.okN + '/' + e.n });
   const gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 20);
-  if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (e) {} sh.deleteRow(i + 2); } } catch (e) {} }
-  if (!p.entry.okN) bOps('owner-cf-fail-' + p.entry.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + p.entry.mid + ' 를 대표 기기 ' + p.entry.n + '대에 보냈지만 한 대도 받지 못했어요.', '대표 휴대폰 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기(대표 카카오 로그인 상태)로 다시 켜 주세요.']);
-  return { ok: true, status: p.entry.status };
+  if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (x) {} sh.deleteRow(i + 2); } } catch (x) {} }
+  if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '대표 휴대폰 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기(대표 카카오 로그인 상태)로 다시 켜 주세요.']);
+  return { ok: true, status: e.status };
 }
 /* v170 모든 사용자 아침 공용 원고(assistant 폴더 daily-msg.json — 대표 12/18 13:02 '모든 사용자에 맞게') — 대표 기기는 대표 원고만, 나머지 아침 켬·공개 키 있는 기기에 공용 원고 */
 const DAILY_MID = /^daily-(\d{8})-v\d{1,3}$/;
@@ -14693,10 +14713,55 @@ function ownerTestLedger(P) {
   if (!raw) return [];
   try { const x=JSON.parse(raw); return Array.isArray(x)?x:null; } catch(e){return null;}
 }
+/** v172 Cloudflare 발송 길이 먼저인 때: 새 서버가 살아 있고(WK_USE 2시간 안) 한국 시간 08:30 전 */
+function omCfFirstPlan(w, now) { const k = new Date(now + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(); return !!(w && now - (+w.at || 0) < 2 * 3600000) && m < 8 * 60 + 30; }
+function omCfFirst(P, now) { return omCfFirstPlan(parseJ(P.getProperty('WK_USE'), null), now); }
+
+/* v172 대표 휴대폰 시험 알림(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이 보내야 해') — 08:00 발송과 똑같은 길을 미리 시험:
+   화면(대표 카카오 운영자 세션) [대표 휴대폰 시험 알림 보내기] → omTestReq: 요청 표시만(하루 5번)
+   → Cloudflare 10분 예약 실행 → omTestTake(PUSH_TOKEN): 대기 요청 + 대표 기기 목록(pushOmTargets 와 같음) → 08:00 과 같은 암호화·발송·서비스 워커 표시 → omTestDone: 결과
+   → 화면 omTestStatus 로 결과 확인. 발송 기록(PUSH_TEST_LEDGER)·표시 기록은 건드리지 않음(내일 원고 표시에 영향 없음) */
+function omTestIsOps(b) { if (!b || !b.s) return false; try { const u = sessionUser(b.s); return !!(u && bIsAdmin(u.k)); } catch (e) { return false; } }
+function omTestGet(P) { const x = parseJ(P.getProperty('OM_TEST'), null); return x && typeof x === 'object' ? x : {}; }
+function omTestReqPlan(st, now) {
+  const day = new Date(now + 9 * 3600000).toISOString().slice(0, 10), n = st.day === day ? (+st.n || 0) : 0;
+  if (st.req && !st.done && now - st.req < 15 * 60000) return { pending: true, at: st.req };
+  if (n >= 5) return { err: 'limit' };
+  return { st: { day: day, n: n + 1, req: now, taken: 0, done: 0, r: null } };
+}
+function omTestReq(b) {
+  if (!omTestIsOps(b)) return { ok: false, err: 'auth' };
+  const P = PropertiesService.getScriptProperties(), p = omTestReqPlan(omTestGet(P), Date.now());
+  if (p.err) return { ok: false, err: p.err };
+  if (p.pending) return { ok: true, pending: true, at: p.at };
+  P.setProperty('OM_TEST', JSON.stringify(p.st)); return { ok: true, at: p.st.req };
+}
+function omTestStatus(b) {
+  if (!omTestIsOps(b)) return { ok: false, err: 'auth' };
+  const st = omTestGet(PropertiesService.getScriptProperties());
+  return { ok: true, req: +st.req || 0, taken: +st.taken || 0, done: +st.done || 0, r: st.r || null, now: Date.now() };
+}
+function omTestTakePlan(st, now) { return !!(st.req && !st.done && !st.taken && now - st.req < 15 * 60000); }
+function omTestTake() {
+  const P = PropertiesService.getScriptProperties(), st = omTestGet(P), now = Date.now();
+  if (!omTestTakePlan(st, now)) return { ok: true, take: false };
+  const t = pushOmTargets(); st.taken = now; P.setProperty('OM_TEST', JSON.stringify(st));
+  return { ok: true, take: true, req: st.req, items: t.items, own: t.own, noKey: t.noKey };
+}
+function omTestDone(b) {
+  const P = PropertiesService.getScriptProperties(), st = omTestGet(P);
+  if (!st.req || Number(b.req) !== Number(st.req)) return { ok: false, err: 'req' };
+  const num = x => Math.max(0, Math.floor(Number(x) || 0));
+  st.done = Date.now(); st.r = { n: num(b.n), okN: num(b.okN), gone: num(b.gone), own: num(b.own), noKey: num(b.noKey) };
+  P.setProperty('OM_TEST', JSON.stringify(st)); return { ok: true };
+}
 function pushTestClaim(b) {
   const P=PropertiesService.getScriptProperties(), now=Date.now(), day=ymd(new Date(now));
   const cfg={enabled:P.getProperty('PUSH_TEST_ENABLED'),id:P.getProperty('PUSH_TEST_DEVICE_ID'),open:pushIsOpen()};
   if(cfg.enabled!=='1')return {ok:false,err:'test_disabled'};
+  /* v172 원고 발송은 Cloudflare 08:00 길이 먼저(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이'): Cloudflare 서버가 살아 있으면(10분 동기화 WK_USE 가 2시간 안)
+     08:30 전에는 예전 GitHub 길의 원고 발송을 받지 않음 — 두 길이 같은 원고를 겹쳐 보내거나, 예전 길의 실패·보류 기록이 새 길을 막지 않게. 08:30 뒤에도 안 나갔으면 예전 길이 예비로 보냄 */
+  if (b && b.mid != null && b.retryUnshown !== true && omCfFirst(P, now)) { ownerSendNote(P, { mid: b.mid, result: 'info:cf_first' }); return { ok: false, err: 'cf_first' }; }
   const ledger=ownerTestLedger(P);
   const sh=book().getSheetByName(SH_PUSH);
   if(!sh)return {ok:false,err:'device_not_registered'};
@@ -15383,7 +15448,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v171';
+const SERVER_VERSION = 'v172';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
