@@ -137,8 +137,15 @@ async function converse(texts, E, cardLog) {
   const push = (s) => { rec.text += (rec.text ? '\n' : '') + s; };
   for (let i = 0; i < texts.length; i++) {
     let t = texts[i];
+    const lastMap = rec.mapSeed;
+    rec.mapSeed = '';
     rec.per.push({ t, start: rec.text.length, r0: rec.routes.length, l0: rec.links.length, a0: rec.askN, q0: rec.quick, s0: rec.src, k0: rec.asks.length, m0: rec.log.length + 1 });
+    const spoken=G.spoken(t);
+    const extraDetail=(!ST||ST.done) && (await G.publicPrice(spoken,rec.log,async name=>(await E.findDanji(name))?.pick,async(d,area)=>GS.pick(await E.gongsi.load(d.code),{...d,area,band:null})) || G.detailFollow(spoken,rec.log));
     rec.log.push({ who: 'me', t, at: Date.now() });
+    t=spoken;
+    if(!ST||ST.done) t=G.refineQuery(t,rec.log.slice(0,-1));
+    if(extraDetail){rec.routes.push('detail');push(extraDetail);bm({t:extraDetail});continue;}
     /* ⓪-a 가리키는 말 풀기(화면 guide.js 와 같은 순서 — 맨 먼저, assets/asst-topics.js rewrite): '그거·그 집·이렇게' → 방금 대화의 대상, '아니 ○○ 말한 거야' → ○○로 바꾸기 */
     { const RW = ATOP.rewrite(t, rec.log.slice(0, -1)); if (RW) { if (RW.sw) { rec.log[rec.log.length - 1].subj = RW.subj; push(RW.say); bm({ t: RW.say }); rec.tp = null; } t = RW.t; } }
     /* ⓪-c 이어 묻는 짧은 말(assets/asst-ctx.js follow — 화면 guide.js 와 같은 조건): '그럼 전세는?'·'59는?'·'강남구는?'·'대출 얼마나 나와?' → 완전한 질문, '옆 단지랑 비교해줘' → 옆 단지 */
@@ -208,10 +215,23 @@ async function converse(texts, E, cardLog) {
         ST = null; rec.tp = null; continue;
       }
     }
+    if ((!ST || ST.done) && HQ) {
+      const query = AVOL.nextMap(lastMap,t,HQ) || t;
+      if (AVOL.listing(query)) {
+        const result = await AVOL.answer(query,{HQ});
+        if (result && (result.ask || result.card)) {
+          rec.mapSeed=AVOL.seedOf(query); rec.volPend=''; rec.hq=null; ST=null;
+          rec.routes.push('volume'); if (!rec.route) rec.route='volume';
+          if (result.ask) {push(result.ask.t); rec.askN++; rec.asks.push('region'); bm({t:result.ask.t});}
+          else {push(result.card.head+' '+result.card.ex);result.links.forEach(l=>rec.links.push(l.href));bm({card:result.card});}
+          continue;
+        }
+      }
+    }
     /* ⓪-m 시세 질문(화면 guide.js 와 같은 순서 — 가리키는 말 풀기 다음, 조건으로 집 찾기 전): assets/asst-market.js — 단지 전월세·구/시/동 시세 요약·지역 되묻기 */
     if (MKE && !(rec.hq && rec.hq.asked && HQ && HQ.alive(rec.hq)) && !(rec.tp && ATOP.isFollow(t, rec.tp)) && !(ATOP.forceOf && ATOP.forceOf(t, rec.tp || null, { last: rec.lastSc || null, log: rec.log.slice(0, -1) })) && (!(ST && !ST.done && ST.asked) || G.ownQ(t) || rec.mkPend)) {
       const it = AMKT.intent(t);
-      if (rec.mkPend || (!it.other && (it.deal || it.price || it.budget))) {
+      if (!(HQ && HQ.cityBudget(t)) && (rec.mkPend || (!it.other && (it.deal || it.price || it.budget)))) {
         const MA = await AMKT.answer(t, MKE, rec.mkPend || null).catch(() => null);
         rec.mkPend = MA && MA.pend ? MA.pend : null;
         if (MA && (MA.card || MA.ask)) {

@@ -3040,7 +3040,77 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  // 바로 전 질문에 대한 명시적 보충만 받는다. 대화 원문이나 주소를 그대로 답에 붙이지 않는다.
+  // 질문 앞의 완곡한 표현만 걷어 낸다. 저장·표시되는 원문은 그대로 둔다.
+  function spoken(t){return String(t||'').replace(/^(?:내가|제가)\s*궁금한\s*(?:건|것은)\s+/,'').replace(/^(?:하나\s*여쭤볼게요|나\s*좀\s*도와줘|있지)[.,!]\s*/,'')
+    .replace(/(아파트)(최근)?(실거래가|관리비)/g,'$1 $2 $3')
+    .replace(/\s*(?:있잖아|알아보는 중이야|관련해서 좀 물어볼게)?\.\s+(?=뭐|뭘|어디|얼마|언제|어떻게|몇|지금|나도|진짜|보증금|먼저|대출|가입)/g,' ') || t;}
+  async function publicPrice(t,log,find,load) {
+    const prior=log.slice(-10).filter(m=>m.who==='me').slice(-2).map(m=>m.t||'');
+    const recap=/^(?:방금|아까)?\s*(?:말한|얘기한)?\s*조건(?:으로|을)?\s*(?:다시\s*)?(?:정리|요약)해\s*줘[.!?]*$/.test(t);
+    const more=recap?prior.at(-1)||'':t;
+    const size=/^전용\s*(\d{2,3})(?:㎡|제곱미터|제곱)?(?:로|으로|이야|예요|만)?(?:\s*보여줘)?[.?]*$/.exec(more);
+    const q=size?prior.at(recap?-2:-1)||'':t;
+    if(!/공시\s*가격/.test(q) || /세금|세액|재산세|종부|보유세|양도|증여|상속|실거래|비교|계산|토지|개별주택|왜/.test(q))return '';
+    const name=spoken(q).split(/공시\s*가격/)[0].trim().replace(/^(?:혹시|요즘|저기요)\s*/,'').replace(/(?:의|은|는)$/,'');
+    if (!/(?:아파트|단지|주공|래미안|자이|은마)/.test(name) || name.length<2 || name==='아파트') return '';
+    const m=size || /전용\s*(\d{2,3})/.exec(q);
+    if(!m)return '아파트 공시가격을 확인하려면 전용면적이 필요해요. 전용 몇 ㎡인가요?';
+    const area=+m[1],fail='전용 '+area+'㎡에 해당하는 공시가격을 확인하지 못했어요. 동 이름과 정확한 아파트 이름, 전용면적을 함께 알려 주세요.';
+    try{
+      const d=await find(name.replace(/전용\s*\d+\s*(㎡|제곱미터)?/,'').trim());
+      if(!d)return fail;
+      const g=await load(d,area);
+      if(!g || !(Math.abs(g.area-area)<1)) return fail;
+      return d.apt+' 전용 약 '+Number(g.area).toFixed(1)+'㎡가 속한 '+g.band+' 구간 공시가격 중간값은 '+won(g.v)+'이에요. '+(g.y?g.y+'년 ':'')+'국토교통부 공동주택 공시가격 기준이며 특정 동·호의 가격과 다를 수 있어요.';
+    }catch(e){return fail;}
+  }
+  function refineQuery(t,log) {
+    const last=log.slice(-10).filter(m=>m.who==='me').slice(-2).map(m=>String(m.t||''));
+    const recap=/^(?:방금|아까)?\s*(?:말한|얘기한)?\s*조건(?:으로|을)?\s*(?:다시\s*)?(?:정리|요약)해\s*줘[.!?]*$/.test(t);
+    const old=last[last.length-(recap?2:1)]||'';
+    const detail=(recap?last[last.length-1]||'':t).replace(/[.!?~\s]/g,'');
+    if (!old || old.length>90 || /세금|대출|계약|신고|증여|수익|취소|비교|공시/.test(old)) return t;
+    const area=/^(?:전용)?(\d{2,3})(?:제곱미터|제곱|㎡|m2)?(?:이야|예요|로|으로|만)?(?:보여줘|알려줘|봐줘)?$/.exec(detail);
+    if (area && /전용|제곱|㎡|m2/.test(detail) && /관리비|실거래가/.test(old) && !/평|㎡|전용|제곱/.test(old)) return spoken(old).replace(/관리비|실거래가/,'전용 '+area[1]+'㎡ $&');
+    const months=/^(?:최근)?(한|두|세|석|[1-9]|1[0-2])(?:달|개월)(?:만|로|동안)?(?:보여줘|알려줘)?$/.exec(detail);
+    if(months && /거래량/.test(old) && /입주권|분양권|토지|다가구|단독/.test(old) && !/개월|달|년/.test(old)) return old+' 최근 '+({한:1,두:2,세:3,석:3}[months[1]]||months[1])+'개월';
+    const district=/^([가-힣]{2,6}(?:구|군|시))(?:도|는|은|로|으로)?(?:같이)?(?:봐줘|알려줘|보여줘)?$/.exec(detail);
+    const stats=old.match(/(?:[12]\s*인\s*(?:가구|세대)|빈집|고령화)/);
+    if(district && stats) return district[1]+' '+stats[0]+' 비중';
+    return t;
+  }
+  function detailFollow(t,log) {
+    const last=log.slice(-10).filter(m=>m.who==='me').slice(-2).map(m=>String(m.t||''));
+    const recap=/^(?:(?:방금|아까|앞에서)\s*)?(?:말한|얘기한)?\s*조건(?:으로|을)?\s*(?:다시\s*)?(?:정리|요약)해\s*줘[.!?]*$/.test(t);
+    const old=last[recap?last.length-2:last.length-1]||'';
+    const detail=(recap?last[last.length-1]||'':t).replace(/[.!?~\s]/g,'');
+    if (!old || !detail) return '';
+    if (/주택.*비과세|비과세.*주택/.test(old) && /(?:일시적|2주택|두채)/.test(old.replace(/\s/g,'')) && /^(?:새집|신규주택)(?:을)?산지\d+년(?:됐어|됐어요|이야)$/.test(detail)) return '일시적 2주택 비과세를 확인 중이고 새 집을 산 지 '+detail.match(/\d+년/)[0]+'이군요. 기한을 계산하려면 두 집의 정확한 취득일과 새 집 계약일, 각 소재지가 필요해요. 먼저 잔금일을 알려 주세요.';
+    if (/내\s*집\s*마련|매수\s*시기/.test(old) && /^(?:지금|현재)(?:은|는)?전세(?:야|예요|살아|살고있어)$/.test(detail)) return '현재 전세로 살고 계시고 내 집 마련 시기를 고민 중이시군요. 매수 때 쓸 수 있는 보증금과 전세 만기가 언제인지 알려 주세요.';
+    if (/대형마트|백화점/.test(old) && /^(?:걸어서|도보로)(?:얼마나|몇분)(?:걸려|걸려요|이야)?$/.test(detail)) return '앞서 본 상업시설까지의 직선거리와 실제 도보 시간은 달라요. 출발할 단지 출입구와 도착할 마트가 어디인가요?';
+    if (/GTX[- ]?[A-F]/i.test(old) && /^(?:개통이?)?지연될수도있어(?:요)?$/.test(detail)) return old.match(/GTX[- ]?[A-F]/i)[0]+' 개통 일정은 바뀔 수 있어요. 앞서 안내한 일정은 예정일이에요. 특정 구간의 지연이 확정됐다는 정보는 확인하지 못했어요.';
+    if (recap && /중개보수|복비/.test(old) && /^(매매|전세)\d+(억|만원)(이야|예요)?$/.test(detail)) return '중개보수 계산 조건은 '+(/아파트/.test(old)?'아파트 ':'')+detail.replace(/이야|예요/,'')+'이에요. 앞서 안내한 금액은 상한 기준이에요.';
+    if (recap && /재개발|재건축/.test(old) && /^(조합설립|사업시행인가|관리처분인가)(단계)?(야|예요|이야)?$/.test(detail)) return old.match(/재개발|재건축/)[0]+' '+detail.match(/조합설립|사업시행인가|관리처분인가/)[0]+' 단계로 말씀하셨어요. 정확한 인가 여부와 사업 일정을 확인하려면 구역 이름이 필요해요.';
+    if (/임대\s*수익률/.test(old) && /^월세(?:는|가)?\d+만원(?:이야|이에요)?$/.test(detail)) return (/오피스텔/.test(old)?'오피스텔 ':'')+'월세 '+detail.match(/\d+만원/)[0]+' 기준으로 임대 수익률을 계산하려면 매입가와 임대보증금도 알려 주세요.';
+    if (/급매/.test(old) && /^\d{1,3}평(?:형)?(?:이야|이에요|으로)?$/.test(detail)) return '말씀하신 '+detail.match(/\d+평/)[0]+'형 급매가 최근 거래보다 저렴한지 보려면 같은 단지의 비슷한 층과 면적을 비교해야 해요. 단지 이름과 매도 호가가 얼마인가요?';
+    if (/입주\s*물량/.test(old) && /^내년(?:도|은|에)?(?:알려줘|보여줘|어때)?$/.test(detail)) {
+      const place=(old.match(/[가-힣]{2,6}(?:구|시|군)(?=\s|입주)/)||[])[0]||'';
+      return place+' 내년 입주 물량만 따로 확인하길 원하시는군요. 앞서 안내한 기간 전체 수치를 내년 물량으로 볼 수 없어요. 연도별 합계는 아직 확인하지 못했어요.';
+    }
+    const money=moneys(detail);
+    if (/^(?:보증금|전세금|지금)(?:은|이|는)?[영일이삼사오육칠팔구십백천만억원0-9,.]+(?:이야|야|이에요|입니다|정도)?$/.test(detail) && money.length===1) {
+      const price=won(money[0].v);
+      if (/보증보험|반환보증/.test(old)) return '전세보증보험 가입을 알아보시고 보증금은 '+price+'이군요. 가입 가능 여부를 확인하려면 주택 유형과 지역, 계약 기간도 필요해요. 어느 지역의 어떤 집인가요?';
+      if (/보증금.*(인상|올려)|월세.*인상/.test(old)) return '현재 보증금은 '+price+'이고 인상 요청을 받으셨군요. 집주인이 얼마로 올려 달라고 했나요?';
+      if (/전세.*(안전|사기|돌려)|보증금.*돌려/.test(old)) return (/빌라/.test(old)?'빌라 ':'')+'전세 보증금 '+price+'을 돌려받을 수 있을지 확인 중이에요. 보증금만으로 안전 여부를 판단하기 어려워요. 매매 시세와 등기부상 근저당 금액을 아시나요?';
+    }
+    if (/전세.*사기|계약서.*특약/.test(old) && /^다가구(?:주택)?(?:계약|전세)(이야|이에요|입니다)?$/.test(detail)) return '다가구 전세 계약이라면 같은 건물의 다른 세입자 보증금도 확인해 주세요. 선순위 보증금과 등기부의 근저당 금액을 확인하셨나요?';
+    if (/분양.*(광고|문자)/.test(old) && /^수익(?:률)?(?:을)?보장(?:한대|해준대|한다고해요)$/.test(detail)) return '분양 광고에서 수익 보장을 내세웠군요. 누가 얼마 동안 어떤 조건으로 지급한다는 건지 계약서 문구와 대조해 볼게요. 개인정보를 가리고 해당 문구를 보내 주세요.';
+    if (/경매/.test(old) && !/공매/.test(old) && /^[가-힣]{2,5}(?:구|군)(?:로|으로)(?:좁혀|바꿔)줘$/.test(detail)) return '법원 경매 검색 조건은 '+detail.replace(/(?:으로|로)(좁혀|바꿔)줘$/,'')+(/아파트/.test(old)?' 아파트':'')+'예요. 앞서 안내한 법원경매정보에서 소재지와 용도를 지정해 주세요. 개별 물건은 조회하지 못했어요.';
+    return '';
+  }
+  const API = { spoken, publicPrice, refineQuery, detailFollow, houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

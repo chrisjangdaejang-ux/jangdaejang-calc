@@ -6,6 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v165 변경 요약 한 줄(calc #196 12/18 09:46 재시도도 not_claimed): 대표 기기를 못 찾으면 원인 진단(대표 번호 줄 수·아침 켠 줄 수·만든날·마지막 접수 날 — 숫자·날짜만)을 함께 돌려 Actions 로그에 남김(ownerDeviceDiag).
+ * v164 변경 요약 한 줄(calc #196 12/18 08:11 P0 — 대표 휴대폰 알림 주소가 바뀌어 PUSH_TEST_DEVICE_ID 가 낡아 비서톡 3번 not_claimed): 예전 번호 줄 없음·일반 공개 전·아침 알림 켠 기기 정확히 1대·마지막 성공 뒤 만든 줄일 때만 그 기기로 대표 번호 자동 재연결(ownerFollowPick, 기록 device:follow) + 다시 구독 때 화면이 예전 번호(prev)를 보내면 대표 번호를 옮김(ownerSubFollow).
  * v163 변경 요약 한 줄(12/17 실제 AI 재시험 — '5년뒤 어느쪽이 더 많이 오를까?'(앞 대화 두 단지)에 '말할 수 없어요'로 회피): 미래 비교 꼴(futQ)도 <답 모양>(조건부 전망·근거·A/B 조건·공통 리스크, 회피 금지).
  * v162 변경 요약 한 줄(대표 12/17 14:23·14:25 '매물 추천은 위에 집예보 정보, 아래에 웹 매물 — 모든 정보에'): action=webList(웹 검색 매물 최대 6건 — 전화번호·지번 제거, 원문 주소 필수, 검색 최대 3회, 하루 LLM_WEB_DAY_KRW 3,000원·기기 15회) · 규칙 56(매물 질문은 집예보 분석을 먼저, 매물 목록은 화면 아래 칸이 따로).
  * v161 변경 요약 한 줄(대표 12/17 13:22 청약 '몇 점이면 당첨'에 단지 예시 없이 답함): cy_scores 도구(청약홈 공식 해당지역 당첨 가점 최저~최고 단지 예시) · 규칙 55(범위 → 예시 단지 → 특별공급 → 가점 묻기·단추).
@@ -14479,10 +14481,21 @@ function pushSub(b) {
   const sh = pushSheet(), rows = pushRows(sh), id = pushId(e), today = ymd(new Date());
   const m = Number(b.m) === 0 ? 0 : 1, g = pushCodes(b.g).join(',');
   const i = rows.findIndex(r => String(r[0]) === uKey(id));
-  if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); return { ok: true, id }; }
+  if (i >= 0) { sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]); ownerSubFollow(b.prev, id); return { ok: true, id }; }
   if (!pushIsOpen() && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
   sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today]);
+  ownerSubFollow(b.prev, id);
   return { ok: true, id };
+}
+/** #196: 화면이 다시 구독하며 예전 기기 번호(prev)를 보냈고 그게 대표 기기 번호면, 대표 번호를 새 번호로 옮겨요(예전 번호를 아는 기기만 가능 — 32자 해시) */
+function ownerSubFollow(prev, id) {
+  try {
+    prev = String(prev || ''); if (!/^[a-f0-9]{32}$/.test(prev) || prev === id) return false;
+    const P = PropertiesService.getScriptProperties();
+    if (P.getProperty('PUSH_TEST_ENABLED') !== '1' || P.getProperty('PUSH_TEST_DEVICE_ID') !== prev) return false;
+    P.setProperty('PUSH_TEST_DEVICE_ID', id); ownerSendNote(P, { mid: 'device', result: 'device:prev' });
+    return true;
+  } catch (e) { return false; }
 }
 function pushUnsub(b) {
   const e = String(b.e || '').slice(0, 800); if (!e) return { ok: true, n: 0 };
@@ -14527,11 +14540,38 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
   }
   const today=ledger.filter(x=>x.day===day);
   if (today.length>=5 || today.some(x=>now-x.at<60000)) return err('test_limit');
-  const found=rows.filter(r=>String(r[0])==='k'+cfg.id && Number(r[2])===1);
-  if (found.length!==1) return err('device_not_unique_or_inactive');
+  let found=rows.filter(r=>String(r[0])==='k'+cfg.id && Number(r[2])===1), rebind='';
+  if (found.length!==1) {
+    const f=ownerFollowPick(rows, cfg, ledger);
+    if (!f) { const o=err('device_not_unique_or_inactive'); o.d=ownerDeviceDiag(rows, cfg, ledger); return o; }
+    found=[f.row]; rebind=f.id;
+  }
   const endpoint=String(found[0][1]||'').replace(/^'/,'');
   if (!PUSH_HOSTS.test(endpoint)) return err('invalid_device');
-  return {ok:true,item:{e:endpoint},entry:Object.assign({request:b.request,sha:b.sha,at:now,day:day,status:'claimed'},msg||{})};
+  const out={ok:true,item:{e:endpoint},entry:Object.assign({request:b.request,sha:b.sha,at:now,day:day,status:'claimed'},msg||{})};
+  if (rebind) { out.rebind=rebind; out.entry.rebind=1; }
+  return out;
+}
+/* #196(12/18 08:11 P0): 대표 휴대폰 알림 주소가 새로 만들어지면 기기 번호(주소 해시)가 바뀌어 고정 속성 PUSH_TEST_DEVICE_ID 가 낡음 → 발송·대표 몫 AI 모두 끊김.
+   자동 재연결은 아래가 모두 맞을 때만: 예전 번호 줄이 시트에 아예 없음(끄기·만료로 지워짐 — 꺼 둔 줄이 남아 있으면 안 옮김) · 일반 공개 전(cfg.open 거짓 — 미리 보기 신청만 받는 동안)
+   · 아침 알림 켠 줄이 정확히 1개 · 그 줄의 만든날이 대표 기기로 마지막 접수(accepted)된 날 이후. 하나라도 아니면 지금처럼 보내지 않음 → {row, id} 또는 null */
+/* #196 진단(숫자·날짜만 — 알림 주소·기기 번호 없음): 대표 번호 줄 수·그중 아침 켠 줄 수·전체 아침 켠 줄 수·그 줄들의 만든날·대표 기기 마지막 접수 날·일반 공개 여부 */
+function ownerDeviceDiag(rows, cfg, ledger) {
+  const R=Array.isArray(rows)?rows:[], own=R.filter(r=>String(r[0])==='k'+cfg.id), act=R.filter(r=>Number(r[2])===1);
+  const made=v=>v instanceof Date ? new Date(v.getTime()+9*3600000).toISOString().slice(0,10) : String(v||'').slice(0,10);
+  const last=(Array.isArray(ledger)?ledger:[]).filter(x=>x&&x.status==='accepted').map(x=>String(x.day||'')).sort().pop()||'';
+  return {own:own.length, ownOn:own.filter(r=>Number(r[2])===1).length, ownMorning:own.map(r=>String(r[2])).join(','), act:act.length, made:act.map(r=>made(r[4])).sort(), all:R.length, last:last, open:!!cfg.open};
+}
+function ownerFollowPick(rows, cfg, ledger) {
+  if (cfg.open || !Array.isArray(rows)) return null;
+  if (rows.some(r=>String(r[0])==='k'+cfg.id)) return null;
+  const act=rows.filter(r=>Number(r[2])===1 && /^k[a-f0-9]{32}$/.test(String(r[0])));
+  if (act.length!==1) return null;
+  const made=v=>v instanceof Date ? new Date(v.getTime()+9*3600000).toISOString().slice(0,10) : String(v||'');
+  const last=(Array.isArray(ledger)?ledger:[]).filter(x=>x&&x.status==='accepted'&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.day||''))).map(x=>x.day).sort().pop()||'';
+  const m=made(act[0][4]);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m) || m<last) return null;
+  return {row:act[0], id:String(act[0][0]).slice(1)};
 }
 function ownerTestLedger(P) {
   const raw=P.getProperty('PUSH_TEST_LEDGER');
@@ -14540,13 +14580,18 @@ function ownerTestLedger(P) {
 }
 function pushTestClaim(b) {
   const P=PropertiesService.getScriptProperties(), now=Date.now(), day=ymd(new Date(now));
-  const cfg={enabled:P.getProperty('PUSH_TEST_ENABLED'),id:P.getProperty('PUSH_TEST_DEVICE_ID')};
+  const cfg={enabled:P.getProperty('PUSH_TEST_ENABLED'),id:P.getProperty('PUSH_TEST_DEVICE_ID'),open:pushIsOpen()};
   if(cfg.enabled!=='1')return {ok:false,err:'test_disabled'};
   const ledger=ownerTestLedger(P);
   const sh=book().getSheetByName(SH_PUSH);
   if(!sh)return {ok:false,err:'device_not_registered'};
   const p=ownerTestPlan(b,cfg,pushRows(sh),ledger,now,day);
   if(!p.ok){ if (b && b.mid) ownerSendNote(P, { mid: b.mid, result: 'server:' + p.err }); return p; }
+  if(p.rebind){   // #196 대표 기기 자동 재연결 — 번호만 옮기고 기록(주소·개인정보 없음)
+    if(pushId(p.item.e)!==p.rebind)return {ok:false,err:'device_identity_mismatch'};
+    P.setProperty('PUSH_TEST_DEVICE_ID',p.rebind); cfg.id=p.rebind;
+    if (b && b.mid) ownerSendNote(P, { mid: b.mid, result: 'device:follow' });
+  }
   if(pushId(p.item.e)!==cfg.id)return {ok:false,err:'device_identity_mismatch'};
   // 예약 기록이 먼저 성공해야 주소를 반환. 전송 결과 불명확할 때 자동 재발송하지 않는다.
   P.setProperty('PUSH_TEST_LEDGER',JSON.stringify(ledger.filter(x=>now-x.at<7*864e5).slice(-39).concat([p.entry])));
@@ -15223,7 +15268,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v163';
+const SERVER_VERSION = 'v165';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

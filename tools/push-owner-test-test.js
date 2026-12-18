@@ -17,6 +17,18 @@ assert.equal(f(req,{...cfg,id:'d'.repeat(32)}).err,'device_not_unique_or_inactiv
 assert.equal(f(req,cfg,[rows[0],rows[0]]).err,'device_not_unique_or_inactive');
 assert.equal(f(req,cfg,[[rows[0][0],rows[0][1],0]]).err,'device_not_unique_or_inactive');
 assert.equal(f(req,cfg,[[rows[0][0],'https://example.com/x',1]]).err,'invalid_device');
+// #196 12/18: 대표 기기 번호가 낡았을 때 자동 재연결 — 조건이 하나라도 어긋나면 지금처럼 막음
+{ const nid='e'.repeat(32), nr=['k'+nid,'https://fcm.googleapis.com/new-sub',1,'','2026-12-08'], acc=[{request:'9-1',at:now-864e5,day:'2026-12-07',status:'accepted'}];
+  const g=f(req,cfg,[nr],acc); assert.equal(g.ok,true); assert.equal(g.rebind,nid); assert.equal(g.item.e,nr[1]); assert.equal(g.entry.rebind,1);
+  assert.equal(f(req,cfg,[[nr[0],nr[1],1,'',new Date('2026-12-07T15:30:00Z')]],acc).rebind,nid);   // 시트가 날짜를 Date 로 줄 때(KST 12/8)
+  assert.equal(f(req,{...cfg,open:true},[nr],acc).err,'device_not_unique_or_inactive');            // 일반 공개 뒤엔 안 옮김
+  assert.equal(f(req,cfg,[nr,['k'+'c'.repeat(32),'https://fcm.googleapis.com/x',1,'','2026-12-08']],acc).err,'device_not_unique_or_inactive');   // 켠 기기 2대
+  assert.equal(f(req,cfg,[nr,['k'+id,'https://fcm.googleapis.com/old',0,'','2026-12-01']],acc).err,'device_not_unique_or_inactive');   // 예전 줄이 꺼진 채 남아 있음
+  assert.equal(f(req,cfg,[[nr[0],nr[1],1,'','2026-12-06']],acc).err,'device_not_unique_or_inactive');   // 마지막 성공 전에 만든 줄
+  assert.equal(f(req,cfg,[[nr[0],nr[1],1,'','']],acc).err,'device_not_unique_or_inactive');            // 만든날 없음
+  assert.equal(f(req,cfg,[[nr[0],nr[1],0,'','2026-12-08']],acc).err,'device_not_unique_or_inactive');   // 아침 알림 꺼짐
+  assert.equal(f().rebind,undefined);
+  const dg=f(req,cfg,[nr,['k'+id,'https://fcm.googleapis.com/old',0,'','2026-12-01']],acc).d; assert.deepEqual([dg.own,dg.ownOn,dg.act,dg.made.join(),dg.last],[1,0,1,'2026-12-08','2026-12-07']); assert.ok(!/fcm|k[a-f0-9]{32}/.test(JSON.stringify(dg))); }
 assert.equal(f({...req,at:now-301000}).err,'invalid_request');
 assert.equal(f({...req,sha:'main'}).err,'invalid_request');
 assert.equal(f(req,cfg,rows,null).err,'ledger_invalid');

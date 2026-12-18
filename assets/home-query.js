@@ -99,6 +99,8 @@
     const toks = raw.split(/\s+/).filter(Boolean), mentions = [];
     for (let i = 0; i < toks.length; i++) {
       let tk = toks[i];
+      if (/^다시$/.test(tk) && /^(정리|보여|알려|찾|계산|검색|봐|말해|해)/.test(toks[i+1]||'')) continue;
+      if (/^예산(은|이|을|으로|까지|도)?$/.test(tk) && /억|만원|예산(은|이|을)/.test(raw) && !/충남|충청남도/.test(raw)) continue;
       // '다가구'의 다가를 전주·천안 다가동으로 읽지 않는다. 명시한 다가동은 유지한다.
       if (/^다가구/.test(tk)) continue;
       // "지도에서 보여줘"의 지도를 신안군 지도읍으로 인식하지 않는다. 지도읍은 지명으로 유지.
@@ -239,13 +241,36 @@
   const RB_RX = /(오래된\s*)?(재건축|재개발|정비)[^.]{0,14}?(제외|빼|말고|아닌|안\s*되는|없는|피해)\S*/, RB_RX2 = /(제외|빼)\S*\s*(오래된\s*)?(재건축|재개발)\S*(\s*(아파트|단지))?/;
   const OFF = /(상관\s*없|상관\s*안|안\s*따져|빼\s*(줘|주세요|고|도)|없애|풀어|무시|아무래도|어느\s*쪽이든|괜찮아)/;
   /** 문장 → 바뀐 조건. prev = 앞 조건(쌓기·고치기·풀기), opt { asked: 'deal'|'region'|..., D(사전) } → { Q, changed:[글], off:[글], got:bool, amb, regionNew:bool } */
+  function cityBudget(text,D) {
+    const t = String(text||'');
+    if (!/(전세|전셋집|매매)/.test(t) || !/(?:\d|[일이삼사오육칠팔구십열])\s*억/.test(t) ||
+        /월세|수익|상가|토지|창고|공장|건물|분양권|입주권|지도|계약|실거래|시세|세금|대출|매도|사기|보증보험|비교|얼마|가능한가|올랐|갱신|반환|증여|청약/.test(t)) return false;
+    const r=region(t,D || DICT);
+    return r.sido.length===1 && !r.amb.length && !r.dongs.length && !r.gus.length;
+  }
+  function travel(text) {
+    const m=/(?:^|\s)([가-힣0-9]{1,12}역)(?:까지|으로|에|에서)?\s*(?:대중교통으로?|차로|도보로?)?\s*(\d{1,3}|[이삼사오육칠팔구]?십[일이삼사오육칠팔구]?)\s*분/.exec(text);
+    if (!m) return null;
+    const n=x=>'영일이삼사오육칠팔구'.indexOf(x);
+    const [a,b]=m[2].split('십');
+    const minutes=Number(m[2]) || (n(a)||1)*10+n(b||'');
+    return minutes>0 && minutes<=240 ? {station:m[1],minutes} : null;
+  }
   function parse(text, prev, opt) {
     opt = opt || {};
-    const D = opt.D || DICT, t = String(text || ''), f = t.replace(/\s+/g, ' '), fl = flatOf(t);
+    const D = opt.D || DICT, t = String(text || '').replace(/전셋집/g,'전세 집').replace(/(^|\s)열\s*억/g,'$110억'), f = t.replace(/\s+/g, ' '), fl = flatOf(t);
     const Q = clone(prev), ch = [], off = [];
     let got = false;
     /* 지역 */
     const R = region(t, D, prev && prev.region && (prev.region.dongs.length || prev.region.gus.length) ? { sido: ((prev.region.dongs[0] || prev.region.gus[0]) || {}).code ? String((prev.region.dongs[0] || prev.region.gus[0]).code).slice(0, 2) : '', gus: prev.region.dongs.map(d => d.code).concat(prev.region.gus.map(g => g.code)) } : null);
+    const trip = travel(t);
+    if (trip) { Q.commute=trip; got=true; }
+    if (Q.commute && /(?:출퇴근|통근|시간|역).*(빼|제외|해제|상관없)/.test(t)) {delete Q.commute; got=true;}
+    if (R.gus.length || R.dongs.length) delete Q.searchCity;
+    else if (R.sido.length===1 && !R.amb.length && (cityBudget(t,D) || prev && prev.searchCity)) {
+      const sd=D.sd.find(x=>x.p===R.sido[0]);
+      if(sd){Q.searchCity=sd.short; Q.region={gus:[],dongs:[]};got=true;}
+    }
     let amb = R.amb.length ? R.amb : null, regionNew = false;
     if (R.dongs.length || R.gus.length) {
       const had = Q.region.dongs.length || Q.region.gus.length;
@@ -293,7 +318,9 @@
     const offRoom = /방\s*(수|개수)?\s*(는|은|도)?\s*/.test(f) && OFF.test(f) && !/(재건축|주차|예산)/.test(f);
     if (offRoom && Q.rooms) { Q.rooms = null; off.push('방 개수 조건 해제'); got = true; }
     else {
-      const rm = countOf(f, '방|침실|룸', !!Q.rooms || opt.asked === 'rooms');
+      const roomText = f.replace(/(?:^|\s)(원|투|쓰리|포|\d{1,2})\s*룸(?=\s|$|[,.!?]|으로|짜리|만|을)/g,
+        (_,w) => ' 방 ' + (Number(w) || ({원:1, 투:2, 쓰리:3, 포:4})[w]) + '개');
+      const rm = countOf(roomText, '방|침실|룸', !!Q.rooms || opt.asked === 'rooms');
       if (rm) { const old = Q.rooms ? Q.rooms.n + Q.rooms.op : ''; Q.rooms = rm; if (old && old !== rm.n + rm.op) ch.push('방 → ' + roomsLabel(rm)); got = true; }
     }
     if (/(화장실|욕실)/.test(f) && OFF.test(f) && Q.baths) { Q.baths = null; off.push('욕실 조건 해제'); got = true; }
@@ -391,7 +418,10 @@
   const NAME_EMB = /[가-힣A-Za-z](방\s*\d|테라스|펜트|복층|정원|마당)|(테라스|펜트(?!하우스)|복층|정원|마당)(?![이가은는을를도와과랑나에로의만]|있|딸|달|포함|하우스|\s|$|[,.?!])[가-힣A-Za-z]/g;
   function detect(text, D) {
     const t = String(text || '').replace(NAME_EMB, ' '), f = t.replace(/\s+/g, ' ');
-    if (OTHER_TOPIC.test(f)) return false;
+    if (OTHER_TOPIC.test(f) || /팔\s*시기|언제\s*팔|언제\s*파는/.test(f)) return false;
+    if (cityBudget(t,D)) return true;
+    if (/(?:^|\s)(?:원|투|쓰리|포)룸(?:\s|$|[,.!?]|으로|짜리|만|을)/.test(f) &&
+        /전세|월세|매매|찾아|구해/.test(f) && !/계약서|특약|시세|실거래|갱신|보증금.*반환/.test(f)) return true;
     const st = STRUCT_W.test(f), house = HOUSE_W.test(f), verb = SEARCH_V.test(f);
     if (st && (house || verb || /(방|복층|테라스|펜트)/.test(f))) return true;
     if (!house || PLAN_W.test(f)) return false;   // 교통·계획·시세 질문은 그 경로로(구조 조건이 있으면 위에서 이미 받음)
@@ -696,6 +726,11 @@
   async function turn(text, S, env) {
     env = env || {}; const D = env.D || DICT; const t = String(text || '').trim();
     const active = S && S.on && S.Q;
+    if (active && /^(?:방금|아까|앞에서)?\s*(?:말한|얘기한|말했던)?\s*조건(?:으로|을)?\s*(?:다시\s*)?(?:정리|요약)해\s*줘[.!?]*$/.test(t)) {
+      const c=S.Q.commute;
+      const tx=[S.Q.searchCity,...chips(S.Q),c && c.station+'까지 '+c.minutes+'분 희망(이동 시간 미검증)'].filter(Boolean).join(' · ');
+      return {S,msgs:[{hy:{kind:'lead',t:tx},t:tx}],handled:true};
+    }
     const fresh = !active && detect(t, D);
     let P = null;
     if (active) {
@@ -725,6 +760,15 @@
       return { S, msgs, handled: true };
     }
     const need = want(S.Q);
+    const trip=S.Q.commute;
+    const travelNote=trip ? trip.station+'까지 '+trip.minutes+'분 이내는 희망 조건이에요. 실제 이동 시간은 확인하지 못해 검색에 반영하지 않았어요.' : '';
+    if (need==='region' && (S.Q.searchCity || trip)) {
+      S.asked='region';
+      const tx=[S.Q.searchCity,...chips(S.Q),travelNote,'어느 구나 동을 먼저 살펴볼까요?'].filter(Boolean).join(' · ');
+      msgs.push({hy:{kind:'ask',t:tx},t:tx});
+      return { S, msgs, handled:true };
+    }
+    if (travelNote) msgs.push({hy:{kind:'lead',t:travelNote},t:travelNote});
     if (need === 'house') {
       S.asked = null;
       const tx = `단독·다가구는 국토교통부가 건물 이름·지번 없이 동 단위로만 실거래를 공개해서, 조건에 맞는 집을 한 채씩 골라 드릴 수 없어요. ${regionLabel(S.Q.region, 1)}의 단독·다가구 거래량과 전월세 흐름은 볼 수 있어요 — 아파트·빌라도 함께 찾아볼까요?`;
@@ -792,7 +836,7 @@
   /** 앞 대화가 묻는 중인지(2시간 넘으면 만료 — guide-core askStale 과 같은 기준) */
   function alive(S) { if (!S || !S.on) return false; const G = GC(); return !(G && G.askStale && G.askStale(S.at)); }
 
-  const API = { webEnv, hqParam, dict, setDict, region, regionLabel, parse, detect, chips, brief, typesLabel, roomsLabel, rowsOf, check, search, turn, alive, mapUrl, fromUrl, gusOf, empty, resultMsgs, whyMsg, FOLLOW, TYPE_KO, get DICT() { return DICT; } };
+  const API = { cityBudget, webEnv, hqParam, dict, setDict, region, regionLabel, parse, detect, chips, brief, typesLabel, roomsLabel, rowsOf, check, search, turn, alive, mapUrl, fromUrl, gusOf, empty, resultMsgs, whyMsg, FOLLOW, TYPE_KO, get DICT() { return DICT; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_HQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);

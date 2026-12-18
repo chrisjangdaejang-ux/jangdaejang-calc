@@ -260,8 +260,8 @@
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
   /* 대화 질문 경로가 차례로 부르던 파일(주제 카드·시세·조건 검색·역·통계·거래량 — 질문마다 0.2~0.5초씩 차례로 기다리던 것)을 쉬는 동안 한꺼번에(서로 기대지 않는 파일만) */
-  const CHAT_PRE = ['assets/asst-topics.js?v=27', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=5', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=5', 'assets/asst-volume.js?v=4', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
-  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=27': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=5': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=5': 'JDJ_VOL', 'assets/asst-volume.js?v=4': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
+  const CHAT_PRE = ['assets/asst-topics.js?v=27', 'assets/asst-market.js?v=10', 'assets/home-query.js?v=6', 'assets/station-near.js?v=2', 'assets/region-stats-core.js?v=2', 'assets/volume-core.js?v=5', 'assets/asst-volume.js?v=4', 'assets/asst-lead.js?v=1', 'assets/asst-concept.js?v=1', 'assets/join-nudge.js?v=1'];
+  const CHAT_PRE_OK = { 'assets/asst-topics.js?v=27': 'JDJ_ATOPIC', 'assets/asst-market.js?v=10': 'JDJ_AMKT', 'assets/home-query.js?v=6': 'JDJ_HQ', 'assets/station-near.js?v=2': 'JDJ_STN', 'assets/region-stats-core.js?v=2': 'JDJ_RSTAT', 'assets/volume-core.js?v=5': 'JDJ_VOL', 'assets/asst-volume.js?v=4': 'JDJ_AVOL', 'assets/asst-lead.js?v=1': 'JDJ_ALEAD', 'assets/asst-concept.js?v=1': 'JDJ_ACONCEPT', 'assets/join-nudge.js?v=1': 'JDJ_JOIN' };
   let PRE = false, PRED = false;
   function chatPre() { if (PRE) return; PRE = true; CHAT_PRE.forEach(f => { if (!root[CHAT_PRE_OK[f]]) script(f); }); }
   /** 입력칸을 누르면(곧 질문) 단지 이름 찾기 자료(서울 단지 목록·두 글자 색인)와 법정동 사전을 미리 */
@@ -293,7 +293,7 @@
   }
   /* 조건으로 집 찾기(assets/home-query.js) — 법정동 사전(assets/bjd.json)을 한 번 받아 두면 다른 상담의 지역 읽기(guide-core extract)도 동 이름을 알아들어요 */
   async function hqReady() {
-    if (!root.JDJ_HQ) await script('assets/home-query.js?v=5');
+    if (!root.JDJ_HQ) await script('assets/home-query.js?v=6');
     const H = root.JDJ_HQ; if (!H) return null;
     if (!H.DICT) { try { H.setDict(await getJ('bjd', BASE + 'assets/bjd.json?v=1')); } catch (e) { return null; } }
     return H;
@@ -532,7 +532,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=16'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=16'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=7']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -1297,7 +1297,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     let send = async (t, qv, ql) => { LEADP = null; const n0 = LOG.length; BUSY++; try { await send1(t, qv, ql); } finally { BUSY = Math.max(0, BUSY - 1); try { pauseTail(); } catch (e) { PZP = null; } if (!BUSY) { const lm = LOG[LOG.length - 1]; if (lm && lm.who === 'me') paint(true); } } if (LEADP) { try { await leadTail(n0); } catch (e) { LEADP = null; } }
       /* 우리 서버 하루 합계(assets/stat.js count — 숫자만): 글로 물은 질문 1 + 답이 실제 AI(hy.kind ai)였는지 집예보 자체 계산이었는지 */
       try { const SC = root.jdjStat && root.jdjStat.count; if (SC && String(t || '').trim() && qv === undefined) { const nw = LOG.slice(n0).filter(m => m && m.who === 'bot'); SC('q'); if (nw.some(m => m.hy && m.hy.kind === 'ai')) SC('ai'); else if (nw.length) SC('rule'); } } catch (e) {} };
-    let VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null, KPEND = null;   // KPEND: 상가·건물 거래에서 지역을 되물었을 때(assets/asst-kind.js) · MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
+    let mapSeed = '', VPEND = '', RPEND = '', SPEND = '', LPEND = '', PAT = 0, TPEND = null, LASTSC = null, MPEND = null, KPEND = null;   // KPEND: 상가·건물 거래에서 지역을 되물었을 때(assets/asst-kind.js) · MPEND: 시세 질문에서 지역을 되물었을 때(assets/asst-market.js)   // TPEND: 이어지는 상담 주제(assets/asst-topics.js — 앞 조건 기억) · LASTSC: 방금 끝난 길잡이 계산(고민·값)   // PAT: 마지막으로 말을 받은 때(되물은 단지·지역 합치기도 2시간·날짜가 바뀌면 만료)
    // LPEND: 관리비·대형마트·공매 질문에서 단지·지역을 되물었을 때   // SPEND: 가까운 역 질문에서 단지를 되물었을 때   // VPEND: 거래량 질문에서 지역을 되물었을 때 그 질문(다음 답과 합침)
     /** 지난 대화에서 마지막으로 내가 말한 때(예전 판이 저장한 흐름엔 물은 때가 없어서) */
     const lastMeAt = L => { for (let i = L.length - 1; i >= 0; i--) if (L[i] && L[i].who === 'me' && L[i].at) return +L[i].at; return 0; };
@@ -1335,9 +1335,27 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 이번 방문 질문 수(광고 영업용 익명 통계 — 1·3·5·10번째에 숫자만, 문장은 보내지 않음) */
       if (t && !btn && qv === undefined) { try { const qn = (+sessionStorage.getItem('jdj_ask_n') || 0) + 1; sessionStorage.setItem('jdj_ask_n', String(qn)); if ([1, 3, 5, 10].indexOf(qn) >= 0 && root.jdjStat) root.jdjStat('ask_n', { n: qn }); } catch (e) {} }
       /* 되물은 단지·지역(VPEND 등)도 2시간이 지나거나 날짜가 바뀌면 버려요 */
-      if (C().askStale && C().askStale(PAT)) { VPEND = RPEND = SPEND = LPEND = ''; }
+      if (C().askStale && C().askStale(PAT)) { mapSeed = VPEND = RPEND = SPEND = LPEND = ''; }
       if (C().askStale && C().askStale(PAT)) TPEND = null;   // 이어지는 상담 주제도 2시간·날짜가 바뀌면 버림
+      const recent = !C().askStale || !C().askStale(PAT);
       PAT = Date.now();
+      if (!btn && qv===undefined && C().spoken) t=C().spoken(t);
+      if (!btn && qv===undefined && (!ST||ST.done) && C().publicPrice) {
+        const priceText=await C().publicPrice(t,recent?prev:[],async name=>{
+          const A=root.JDJ_ASK, r=await (A.find||A.ask)(name);
+          return r && r.segs && r.segs.length===1 && r.segs[0].pick;
+        },async (d,area)=>{
+          if(!root.JDJ_GONGSI) await script('assets/gongsi.js?v=5');
+          const GS=root.JDJ_GONGSI;
+          return GS.pick(await GS.load(d.code),Object.assign({},d,{area,band:null}));
+        });
+        if(priceText){mapSeed='';bot(priceText);save();paint();return;}
+      }
+      const extraDetail = recent && !btn && qv===undefined && (!ST||ST.done) && C().detailFollow && C().detailFollow(t,prev);
+      if (extraDetail) {mapSeed=''; bot(extraDetail); save(); paint(); return;}
+      if (recent && !btn && qv===undefined && (!ST||ST.done) && C().refineQuery) t=C().refineQuery(t,prev);
+      const lastMap = mapSeed;
+      mapSeed = '';
       /* 가리키는 말 풀기(engine #239 비서톡 연속 상담): '그거·그 집·이렇게' → 방금 대화의 대상(소식 카드·단지 카드), '아니 ○○ 말한 거야' → ○○로 대상 바꾸기(assets/asst-topics.js, 비용 0원) */
       if (t && qv === undefined) {
         if (!root.JDJ_ATOPIC) await script('assets/asst-topics.js?v=27');
@@ -1454,7 +1472,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (pm) delete pm.pz;
         const psc = pz && D.sc.find(x => x.id === pz.id);
         if (!psc) { bot('그 얘기는 이미 이어서 했어요. 궁금한 것을 편하게 적어 주세요.'); save(); paint(); return; }
-        ST = pz; ST.done = false; ST.asked = null; VPEND = RPEND = SPEND = LPEND = '';
+        ST = pz; ST.done = false; ST.asked = null; mapSeed = VPEND = RPEND = SPEND = LPEND = '';
         stat('guide_resume', { s: ST.id });
         bot(`좋아요, 아까 ${C().shortT(psc.id, D)} 얘기를 이어서 할게요.`);
         LOG.push({ who: 'bot', t: '…', typing: 1 }); paint(); LOG.pop();
@@ -1615,6 +1633,24 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           if (ST && ST.done) ST = null; save(); paint(); return;
         }
       }
+      if (t && qv === undefined && (!ST || !ST.id || ST.done) && (lastMap || /지도|거래\s*내역|매매\s*내역|실거래\s*목록/.test(t))) {
+        if (!root.JDJ_AVOL) await script('assets/asst-volume.js?v=4');
+        const A = root.JDJ_AVOL;
+        if (A && A.listing) {
+          const H = await hqReady().catch(() => null);
+          const query = A.nextMap(lastMap,t,H) || t;
+          if (H && A.listing(query)) {
+            const result = await A.answer(query,{HQ:H}).catch(()=>null);
+            if (result && (result.ask || result.card)) {
+              mapSeed = A.seedOf(query);
+              VPEND = ''; ST = null; HQS = null;
+              if (result.ask) bot(result.ask.t,{why:result.ask.why});
+              else bot('',{card:result.card,links:result.links.map(l=>Object.assign({},l,{href:/^(https?:|\/)/.test(l.href)?l.href:BASE+l.href})),sid:'volume'});
+              save(); paint(); return;
+            }
+          }
+        }
+      }
       /* 시세 질문(assets/asst-market.js — 2026-12-09 일반 공개 직후 실제 질문 점검, 비용 0원): 거래 종류(매매·전세·월세)를 먼저 읽고
          단지 + 전세·월세 → 그 단지 전월세(면적별·최근 계약·전세가율), 구·시·동 + 시세 → 지역 요약(중간값·면적대·흐름·거래량),
          '우리 동네 시세'·지역 없는 '전세로 들어가려면 얼마' → 지역을 되묻고(이유 한 줄) 전세 예산은 대표 지역 어림도 함께. 단지 매매 시세는 기존 단지 경로 그대로 */
@@ -1650,7 +1686,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const forceT = root.JDJ_ATOPIC && root.JDJ_ATOPIC.forceOf ? root.JDJ_ATOPIC.forceOf(t, TPEND, { last: LASTSC, log: prev }) : null;   // 은퇴·청약·재개발 상담 중 정정은 그 상담으로
         if (MK && !hqAsk && !forceT && !(TPEND && root.JDJ_ATOPIC && root.JDJ_ATOPIC.isFollow(t, TPEND)) && (!gBusyM || C().ownQ(t) || MPEND)) {
           const it = MK.intent(t);
-          if (MPEND || (!it.other && (it.deal || it.price || it.budget))) {
+          if (/억/.test(t) && /전세|전셋집|매매/.test(t)) await hqReady().catch(()=>null);
+          if (!(root.JDJ_HQ?.cityBudget?.(t)) && (MPEND || (!it.other && (it.deal || it.price || it.budget)))) {
             LOG.push({ who: 'bot', t: '…', typing: 1, stage: 'mkt' }); paint();
             let MA = null; try { MA = await MK.answer(t, mktEnv(IX), MPEND); } catch (e) { MA = null; }
             LOG.pop();
@@ -1822,7 +1859,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!root.JDJ_LIFE) await script('assets/life-view.js?v=5');
         if (!root.JDJ_STN) await script('assets/station-near.js?v=2');
         if (!root.JDJ_NEAR) await script('assets/near-core.js?v=3');
-        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=6');
+        if (!root.JDJ_ALIFE) await script('assets/asst-life.js?v=7');
         if (root.JDJ_ALIFE && root.JDJ_ALIFE.topicOf(lfQ)) {
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
           const AK = root.JDJ_ASK;
@@ -2033,7 +2070,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const b = e.target.closest('[data-qv]'); if (b) { send('', b.dataset.qv, b.textContent); return; }
       const a = e.target.closest('a'); if (a && ST && ST.id && /solve\/\?s=/.test(a.getAttribute('href') || '')) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} }
     });
-    if (el.querySelector('[data-reset]')) el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; VPEND = RPEND = SPEND = LPEND = ''; ls.del(CKx); start0(); });
+    if (el.querySelector('[data-reset]')) el.querySelector('[data-reset]').addEventListener('click', () => { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; mapSeed = VPEND = RPEND = SPEND = LPEND = ''; ls.del(CKx); start0(); });
     if (el.querySelector('[data-form]')) el.querySelector('[data-form]').addEventListener('click', e => { e.preventDefault(); if (ST && ST.id) { try { sessionStorage.setItem(IN, JSON.stringify({ a: stripA(ST.a), from: ST.from, nf: ST.nf && ST.nf.id ? ST.nf : undefined, t: Date.now() })); } catch (x) {} (root.JDJ_EMBED ? root.top : root).location.href = solveUrl(ST.id, '&from=chat'); } else (root.JDJ_EMBED ? root.top : root).location.href = BASE + 'solve/'; });
     /* 휴대폰 키보드가 열리면 입력창을 키보드 위로 */
     if (root.visualViewport) { const vv = root.visualViewport, bar = el.querySelector('.gch-in'); const fit = () => { if (matchMedia('(max-width:600px)').matches) bar.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
@@ -2050,7 +2087,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     { const qi = el.querySelector('#gcIn'); if (qi) ['focus', 'pointerdown', 'touchstart'].forEach(ev => qi.addEventListener(ev, dataPre, { passive: true, once: true })); }
     return { repaint: paint, send, ask: t => { TYPED = 1; return send(t); },   // ask: 사람이 직접 적은 질문(다른 화면 입력창에서 넘어온 것) — '최근 질문' 기억에 남김
       push(list, noScroll) { (list || []).forEach(m => { if (m) LOG.push(Object.assign({ id: uid(), at: Date.now() }, m)); }); save(); paint(noScroll === true); },
-      clear() { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; VPEND = RPEND = SPEND = LPEND = ''; save(); start0(); },   // 처음부터: 조건 찾기·이어지는 상담·되물음 상태도 함께 비움(12/10 — 지난 집 찾기 조건이 새 질문을 가로채던 것)
+      clear() { ST = null; LOG = []; HQS = null; TPEND = null; MPEND = null; LASTSC = null; mapSeed = VPEND = RPEND = SPEND = LPEND = ''; save(); start0(); },   // 처음부터: 조건 찾기·이어지는 상담·되물음 상태도 함께 비움(12/10 — 지난 집 찾기 조건이 새 질문을 가로채던 것)
       log: () => LOG.slice(), find: id => LOG.find(m => m && m.id === id) || null, state: () => ST,
       /* 시간 순서로 다시 줄 세우기(내 비서 — 알림으로 먼저 들어온 소식보다 첫인사가 위에 오게). 다시 열 때 저장소(trim)와 같은 순서 */
       /* 다른 기기에서 이어 온 대화 줄 끼워 넣기(대화 기록 계정 저장 — assets/hist-sync.js): 같은 id 는 바꾸고 새 줄은 at 순서 자리에(입력 중 표시는 맨 아래 그대로). 돌려줌: 반영한 개수 */

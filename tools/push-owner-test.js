@@ -65,7 +65,7 @@ async function run(o) {
   const msg=o.msg||null;   // { mid, msha, mday } — 원고 발송(자료 품질검사 qa 와 무관: 원고는 ChatGPT 가 검증해 올린 글)
   if(!msg&&(!o.qa||!['normal','supplement'].includes(o.qa.mode)||!gate(o.qa,todayKST(o.now())).go))return {status:'qa_blocked'};
   const p=await o.claim(Object.assign({request:o.request,sha:o.sha,at:o.now()},msg||{}));
-  if(!p||p.ok!==true||!p.item||typeof p.item.e!=='string')return {status:'not_claimed',reason:p&&p.err||'server'};
+  if(!p||p.ok!==true||!p.item||typeof p.item.e!=='string')return {status:'not_claimed',reason:(p&&p.err||'server')+(p&&p.d&&typeof p.d==='object'?' '+JSON.stringify(p.d).slice(0,300):'')};
   if(!/^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//.test(p.item.e))return {status:'invalid_target'};
   let status='unknown';
   try {
