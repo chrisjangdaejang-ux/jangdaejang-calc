@@ -23,6 +23,9 @@ assert.equal(f(req,cfg,[[rows[0][0],'https://example.com/x',1]]).err,'invalid_de
   assert.equal(f(req,cfg,[[nr[0],nr[1],1,'',new Date('2026-12-07T15:30:00Z')]],acc).rebind,nid);   // 시트가 날짜를 Date 로 줄 때(KST 12/8)
   assert.equal(f(req,{...cfg,open:true},[nr],acc).err,'device_not_unique_or_inactive');            // 일반 공개 뒤엔 안 옮김
   assert.equal(f(req,cfg,[nr,['k'+'c'.repeat(32),'https://fcm.googleapis.com/x',1,'','2026-12-08']],acc).err,'device_not_unique_or_inactive');   // 켠 기기 2대
+  assert.equal(f(req,cfg,[['k'+'c'.repeat(32),'https://fcm.googleapis.com/x',1,'','2026-12-05'],nr],acc).rebind,nid);   // 12/18 실제: 마지막 성공 전 다른 기기 줄(12/05) + 새 줄 → 새 줄
+  assert.equal(f(req,cfg,[['k'+'c'.repeat(32),'https://fcm.googleapis.com/x',1,'','2026-12-05']],acc).err,'device_not_unique_or_inactive');   // 12/18 진단 상태(옛 줄만) → 안 옮김
+  assert.equal(f(req,cfg,[nr],[]).err,'device_not_unique_or_inactive');   // 성공 기록 없음 → 안 옮김
   assert.equal(f(req,cfg,[nr,['k'+id,'https://fcm.googleapis.com/old',0,'','2026-12-01']],acc).err,'device_not_unique_or_inactive');   // 예전 줄이 꺼진 채 남아 있음
   assert.equal(f(req,cfg,[[nr[0],nr[1],1,'','2026-12-06']],acc).err,'device_not_unique_or_inactive');   // 마지막 성공 전에 만든 줄
   assert.equal(f(req,cfg,[[nr[0],nr[1],1,'','']],acc).err,'device_not_unique_or_inactive');            // 만든날 없음
