@@ -772,6 +772,53 @@
       body: '지난 7일 동안 공개된 국토교통부 실거래를 이 기기에서 모아 계산했어요(관심 단지는 서버로 보내지 않아요). 계약 사례이지 지금 매물 값은 아니에요.',
       at: '국토교통부 실거래 공개 자료 · 기기에 남은 최근 7일', links: [{ t: '관심 단지 한눈에', href: 'my/watch/' }], ask: [] } };
   }
+  /* ---------- 아침 원고 끝 '오늘 이것도 챙겨 볼까요?' 맞춤 권유(대표 12/19 08:14 — 알아서 찾아 주는 부동산 비서) ----------
+     기기 안에서만 계산: list = 내 집·관심·최근 본 단지(myWeek 와 같은 목록), hist = myWeek 가 돌려준 지난 7일 기록, plans = 내 일정, omText = 오늘 원고 글.
+     숫자는 기기에 받은 공개 실거래 그대로만(상식 범위 밖이면 버림). 투자 권유·수익 장담 없이 '확인해 볼까요?' 제안만. 최대 3개, 단지마다 하나, 날마다 순서가 바뀜.
+     관심 정보가 하나도 없으면 관심 단지 등록 권유 1개. → [{ t: 단추 글, q: 보낼 질문 | '', pan: 열 칸 | '', k: 종류 }] */
+  function morningAsks(ctx) {
+    ctx = ctx || {}; const today = ctx.today || todayKST(), H = ctx.hist || {}, out = [];
+    const ds = (ctx.list || []).filter(d => d && d.code && d.apt).slice(0, 5);
+    const plans = cleanPlans(ctx.plans).filter(x => { const n = dday(x.d, today); return n >= 0 && n <= 30; });
+    const seed = s => { let h = 5381; s = String(s); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h; };
+    const okWon = v => Number.isFinite(v) && v >= 1000 && v <= 50000000;   // 만원 단위 1천만 원 ~ 5천억 원
+    const om = String(ctx.omText || '');
+    const jw = w => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '과' : '와'; };
+    let toh = /토지거래허가|토허/.test(om);
+    ds.forEach(d => {
+      const h = H[djId(d)] || { tr: [], rt: [] }, nm = d.apt;
+      const tr = (h.tr || []).filter(r => okWon(+r[2])).slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
+      const rt = (h.rt || []).filter(r => okWon(+r[2])).slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
+      const jeon = rt.filter(r => !(+r[3]));
+      /* 위험 먼저: 전세 갱신 금액 오름 · 전세가율 높음 · 오늘 원고의 토지거래허가 소식 */
+      const up = jeon.find(r => +r[4] > 0 && okWon(+r[4]) && +r[2] > +r[4] && +r[2] / +r[4] <= 2);
+      if (up) out.push({ k: 'risk', d: nm, t: `${nm} 전세 갱신 계약이 ${won(+up[4])}에서 ${won(+up[2])}으로 올랐어요. 계약 만기 전에 전세 시세를 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
+      if (tr.length && jeon.length) { const r = +jeon[0][2] / +tr[0][2]; if (r >= 0.7 && r <= 1.2) out.push({ k: 'risk', d: nm, t: `${nm} 전세가가 최근 매매가의 약 ${Math.round(r * 100)}%예요. 전세 보증금이 안전한지 점검해 볼까요?`, q: `${nm} 전세가율 높으면 위험한가요? 보증금 안전 점검해줘` }); }
+      if (toh && /^(11|41)/.test(String(d.code))) { toh = false; out.push({ k: 'risk', d: nm, t: `오늘 소식의 토지거래허가구역 연장이 ${nm}에 해당하는지 확인해 드릴까요?`, q: `${nm} 토지거래허가구역에 해당돼? 사고팔 때 조건은?` }); }
+      /* 세법·제도 변경(대표 12/19 08:26 '일반 AI보다 부동산 수준이 높아야 — 장특공 한도 같은 정보'): 고가 1주택(최근 실거래 12억 초과) 내 집만,
+         제도 문구·질문은 세법 모듈(ctx.taxAlert = JDJ_TAXALERT.forHolding)이 정함 — 없으면 조용히 건너뜀. 취득가·거주기간은 추측하지 않고 단추를 누른 뒤 물음 */
+      if (d.own && tr.length && +tr[0][2] > 120000 && typeof ctx.taxAlert === 'function') {
+        try { const ta = ctx.taxAlert({ apt: nm, code: String(d.code), band: d.band || '', price: +tr[0][2], today });
+          const a1 = Array.isArray(ta) ? ta[0] : ta;
+          if (a1 && typeof a1.t === 'string' && a1.t.trim() && a1.t.length <= 140) out.push({ k: 'tax', d: nm, t: a1.t.trim(), q: typeof a1.q === 'string' && a1.q.trim() ? a1.q.trim() : `${nm} 팔 때 바뀌는 세금 계산해줘` });
+        } catch (e) {}
+      }
+      /* 변화·기회 */
+      const dr = tr.length ? +tr[0][4] : NaN;
+      if (tr.length && Number.isFinite(dr) && dr <= -5 && dr >= -60) out.push({ k: 'move', d: nm, t: `${nm} 최근 거래가 최근 2년 최고보다 ${Math.abs(dr).toFixed(1).replace(/\.0$/, '')}% 낮아요. 비슷한 값의 다른 단지와 비교해 볼까요?`, q: `${nm}${jw(nm)} 비슷한 값 다른 단지는?` });
+      if (tr.length && d.own) out.push({ k: 'move', d: nm, t: `${nm} 이번 주 매매가 ${tr.length}건 신고됐어요. 파실 계획이 있으시면 양도세를 미리 계산해 드릴까요?`, q: `${nm} 팔면 양도세 얼마예요?` });
+      else if (tr.length) out.push({ k: 'move', d: nm, t: `${nm} 이번 주 실거래 ${tr.length}건, 최근 ${won(+tr[0][2])}이에요. 실거래가를 자세히 확인해 보실래요?`, q: `${nm} 실거래가 보여줘` });
+      if (!tr.length && jeon.length) out.push({ k: 'move', d: nm, t: `${nm} 이번 주 전월세 ${rt.length}건, 최근 전세 ${won(+jeon[0][2])}이에요. 전세 시세를 자세히 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
+      if (!tr.length && !rt.length) out.push({ k: 'look', d: nm, t: `${nm} 최근 시세 흐름을 한번 확인해 보실래요?`, q: `${nm} 시세 변동 알려줘` });
+    });
+    plans.forEach(x => { const n = dday(x.d, today), k = KINDS[x.k]; out.push({ k: 'plan', d: 'plan:' + x.id, t: `${x.n ? x.n + ' ' : ''}${k.t} 일정이 ${n === 0 ? '오늘이에요' : n + '일 남았어요'}. 준비할 것을 정리해 드릴까요?`, q: `${x.n ? x.n + ' ' : ''}${k.t} 준비할 것 정리해줘` }); });
+    if (!ds.length && !plans.length) return [{ k: 'start', t: '관심 단지를 알려 주시면 매일 챙겨 드릴게요', q: '', pan: 'setup' }];
+    const pri = { risk: 0, tax: 1, plan: 2, move: 3, look: 4 }, got = {}, pick = [];
+    out.sort((a, b) => pri[a.k] - pri[b.k] || seed(today + a.t) - seed(today + b.t));
+    out.forEach(x => { if (pick.length < 3 && !got[x.d]) { got[x.d] = 1; pick.push({ k: x.k, t: x.t, q: x.q, pan: '' }); } });
+    out.forEach(x => { if (pick.length < 3 && pick.every(y => y.t !== x.t) && (got[x.d] || 0) < 2) { got[x.d] = 2; pick.push({ k: x.k, t: x.t, q: x.q, pan: '' }); } });
+    return pick;
+  }
   function proactive(ctx) {
     ctx = ctx || {};
     const today = ctx.today || todayKST(), out = [], briefs = ctx.briefs || {}, mem = ctx.mem || {}, prefs = cleanPrefs(ctx.prefs);
@@ -1118,7 +1165,7 @@
 
   const A = { KEYS, MAX_AREAS, MAX_APTS, MAX_PLANS, TOPICS, TOPIC_KEYS, KINDS, HOLD_TEXT, esc, store, cleanPrefs, hasPrefs, loadPrefs, savePrefs, addArea,
     cleanPlans, loadPlans, savePlans, addPlan, toggleTodo, delPlan, todayKST, dday, ddayLabel, dateKo, md, won, pct, qaMode, areaState, failText, windowText,
-    todayLine, nationLine, watchNews, myWeek, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
+    todayLine, nationLine, watchNews, myWeek, morningAsks, officials, relate, hotRelate, hotNews, dealCards, dealRelate, dealNote, simCards, bandName, bandKey, followUps, brief, digest, asksOf, policyKind, policyStage, policyLinks, sigId, planView, plansView, actions, greet, shortSd, proactive, opener, pushText, pushPick, PLAN_LINK, PLAN_DAYS, dueFrom, dueKind, dateKoY, msgKey, sdTag, hotShort, numDedup, offTopic, RE_OFF, titleShort, bunInfo, bunCompare, bigOf };
   root.JDJ_ASSIST = A;
   if (typeof module !== 'undefined') module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);
