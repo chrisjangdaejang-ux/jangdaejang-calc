@@ -68,11 +68,11 @@ export async function encryptPayload(text, p256dh, auth, eph, salt) {
 }
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
 /** 한 기기에 보내기 → { ok, gone, code } (gone = 404·410 만료) */
-export async function sendOne(t, text, env, now, fetchF) {
+export async function sendOne(t, text, env, now, fetchF, topic) {
   if (!PUSH_HOSTS.test(String(t.e || ''))) return { ok: false, code: 'host' };
   const body = await encryptPayload(text, t.p, t.a);
   const auth = await vapidAuth(t.e, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, now);
-  const r = await (fetchF || fetch)(t.e, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '3600', Urgency: 'high', Topic: 'jdjom', Authorization: auth }, body, signal: AbortSignal.timeout(15000) });
+  const r = await (fetchF || fetch)(t.e, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '3600', Urgency: 'high', Topic: topic || 'jdjom', Authorization: auth }, body, signal: AbortSignal.timeout(15000) });
   return { ok: [200, 201, 202].includes(r.status), gone: r.status === 404 || r.status === 410, code: r.status };
 }
 

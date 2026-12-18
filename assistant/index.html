@@ -100,7 +100,7 @@
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/doc-read.js?v=1" defer></script>
 <script src="../assets/doc-attach.js?v=2" defer data-auto></script>
-<script src="../assets/tabbar.js?v=11" defer></script>
+<script src="../assets/tabbar.js?v=12" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
@@ -518,6 +518,12 @@ html body.gchat-on .jtab{display:flex!important}
           <button type="button" class="btn ghost" id="invCopy">지인 초대 링크 복사</button>
           <p class="smsg" id="invMsg" role="status"></p>
         </div>
+        <!-- 12/18 호칭(닉네임)·알려주세요(engine #410) — 닉네임은 이 휴대폰에만(assets/report.js) -->
+        <div id="nickBox">
+          <p class="hint"><b>호칭</b> · <span id="nickNow">아직 정하지 않았어요</span></p>
+          <button type="button" class="btn ghost" id="nickEdit">어떻게 불러 드릴까요</button>
+          <button type="button" class="btn ghost" id="rpOpen">알려주세요</button>
+        </div>
         <p class="hint">알림에는 내용을 담아 보내지 않아요. 알림 서버는 '새 소식이 있어요'라는 신호만 보내고, 알림 문장은 이 휴대폰이 공개 자료와 이 휴대폰에 저장된 관심 정보로 직접 만들어요.</p>
         <p class="hint">같은 소식을 메일로도 받고 싶으면(원하는 분만) <a id="mailLink" href="#">메일로도 받기</a></p>
       </section>
@@ -667,7 +673,8 @@ html body.gchat-on .jtab{display:flex!important}
   }
   /* 첫인사: 사람처럼 짧게 — 이름은 이 기기에 저장된 호칭이 있을 때만(내 비서 호칭 jdj_asst_name, 없으면 카카오 계정 별명), 없으면 생략 */
   function myName() {
-    var n = '';
+    var n = '', nk = String((LSO && LSO.getItem('jdj_nick')) || '').trim();
+    if (/^[가-힣a-zA-Z0-9 ]{1,10}$/.test(nk) && !/^[0-9 ]+$/.test(nk)) return nk;   // 12/18 닉네임(assets/report.js — 이 휴대폰에만)이 있으면 그 이름으로
     try { var j = JSON.parse((LSO && LSO.getItem('jdj_asst_name')) || 'null'); if (j && j.n) n = String(j.n); } catch (e) {}
     if (!n) try { var a = JSON.parse((LSO && LSO.getItem('jdj_auth')) || 'null'); if (a && a.nick && a.nick !== '카카오 회원') n = String(a.nick); } catch (e) {}
     n = n.replace(/\s*(님|씨)$/, '').trim();
@@ -1632,6 +1639,20 @@ html body.gchat-on .jtab{display:flex!important}
       var done = function () { $('invMsg').textContent = '복사했어요. 카카오톡 대화창에 붙여 넣어 지인에게 보내 주세요.' + (inv.open ? '' : ' 지인 베타가 꺼져 있어요(대표 승인 후 켬)'); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inv.url).then(done).catch(function () { window.prompt('아래 링크를 길게 눌러 복사해 주세요', inv.url); });
       else window.prompt('아래 링크를 길게 눌러 복사해 주세요', inv.url);
+    });
+  })();
+  /* 12/18 호칭·알려주세요(engine #410): 공용 스크립트 assets/report.js(하단 탭이 불러옴)가 준비되면 연결. 첫 방문엔 한 번만 '어떻게 불러 드릴까요?' */
+  (function () {
+    function R(cb, n) { if (window.JDJ_REPORT) return cb(window.JDJ_REPORT); if ((n || 0) < 40) setTimeout(function () { R(cb, (n || 0) + 1); }, 250); }
+    function show() { var n = R0() ? R0().nick.get() : ''; $('nickNow').textContent = n ? n + '님으로 불러 드려요' : '아직 정하지 않았어요'; }
+    function R0() { return window.JDJ_REPORT || null; }
+    $('nickEdit').addEventListener('click', function () { R(function (J) { J.nickSheet({ onDone: function () { show(); try { refresh(); } catch (e) {} } }); }); });
+    $('rpOpen').addEventListener('click', function () { R(function (J) { J.open(); }); });
+    R(function (J) {
+      show();
+      if (J.nick.get() || st.get('jdj_nick_ask') || preview()) return;
+      if (navigator.webdriver) return;   // 자동 화면 시험(브라우저 자동 조작)에서는 묻지 않음 — 다른 시험 화면을 가리지 않게
+      setTimeout(function () { var ae = document.activeElement; if (document.querySelector('#jrp-bg,[role=dialog]:not([hidden])') || J.nick.get() || (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName))) return; /* 글자 입력 중이면 이번엔 묻지 않음(다음 방문에) */ st.set('jdj_nick_ask', String(Date.now())); J.nickSheet({ onDone: function () { show(); try { refresh(); } catch (e) {} } }); }, 2500);
     });
   })();
   $('pushOff').addEventListener('click', function () { within(PUSH.unsubscribe(), 8000).then(function () { $('pushMsg').textContent = '휴대폰 알림을 껐어요. 알림 서버에 남은 이 휴대폰 알림 주소도 지웠어요.'; T('asst_push', { v: 'off' }); drawPush(); }); });
