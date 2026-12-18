@@ -82,8 +82,8 @@
             .then(function (sub) {
               return post(subBody(sub.endpoint, opt, pv, prevId(), keysOf(sub))).then(function (res) {
                 if (!res || !res.ok || !res.id) return { ok: false, why: 'server' };
-                ls.set(STORE, JSON.stringify({ kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24) })); ls.del(PREV);
-                return { ok: true };
+                ls.set(STORE, JSON.stringify({ kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+                return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
             });
         });

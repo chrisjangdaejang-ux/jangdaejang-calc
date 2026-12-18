@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v173 변경 요약 한 줄(대표 12/18 20:51 시험 알림 '보낼 대표 기기 0대'): 알림 신청(pushSub)에서 대표 운영자 계정 기기는 미리 보기 여부·신청 상한과 상관없이 받고 대표=1로 표시 — 대표 휴대폰이 미리 보기 기기가 아니라 대표 표시가 붙지 않던 문제.
  * v172 변경 요약 한 줄(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이 보내야 해'): ① 대표 휴대폰 시험 알림(omTestReq·omTestStatus 운영자 세션, omTestTake·omTestDone Cloudflare) — 08:00 과 같은 길로 미리 시험, 발송 기록 안 건드림, 하루 5번 ② Cloudflare 발송이 보내기 전 '보내는 중' 칸(pushOmLedger claim·request) — 겹침 방지, 10분 지난 칸은 막지 않음 ③ Cloudflare 가 살아 있으면 08:30 전 예전 GitHub 길 원고 발송 안 받음(cf_first — 예전 길 실패·보류 기록이 새 길을 막던 문제). 새 트리거·유료 API 없음. 되돌리기: v171.
  * v171 변경 요약 한 줄(대표 12/18 14:41 '지인들에게 사용해 보라고'): 지인 베타 링크(betaLink)를 대표 카카오 운영자 계정 세션(s)으로도 받기 — 시험 코드 없이 내 비서 ⚙ 알림 설정 [지인 초대 링크 복사], 링크 읽기만(지인 베타 켜기/끄기는 그대로 시험 코드 화면). 비용 변화 없음. 되돌리기: v170.
  * v170 변경 요약 한 줄(대표 12/18 13:02 '아침 원고는 모든 사용자에 맞게'): 공용 아침 원고(daily-msg.json) 발송 대상 pushDailyTargets(대표가 아닌 아침 켬·공개 키 기기, 최대 200 — 등록 기기 수 전체·키 있음·대표도 함께) · 발송 기록 pushDailyLedger(스크립트 속성 PUSH_DAILY_LEDGER, 같은 원고 두 번 안 감, 만료 기기 줄 정리 — 대표 줄 제외), 둘 다 PUSH_TOKEN 인증. 대표 원고 길은 그대로. 비용 변화 없음. 되돌리기: v169.
@@ -14608,7 +14609,7 @@ function pushSub(b) {
     if (own !== null) sh.getRange(i + 2, 9).setValue(own);
     return { ok: true, id, k: !!(ky || String(rows[i][7] || '')), o: own === 1 ? 1 : Number(rows[i][8]) === 1 && own !== 0 ? 1 : 0 };
   }
-  if (!pushIsOpen() && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
+  if (!pushIsOpen() && own !== 1 && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
   sh.appendRow([uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : '']);
   return { ok: true, id, k: !!ky, o: own === 1 ? 1 : 0 };
 }
@@ -15448,7 +15449,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v172';
+const SERVER_VERSION = 'v173';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

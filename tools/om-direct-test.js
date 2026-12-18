@@ -100,7 +100,7 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   check('⑤ 대표 표시: 운영자 카카오 세션이면 1 · 다른 회원 0 · 세션 없음·틀림은 그대로(null)', po({ s: 'good' }) === 1 && po({ s: 'other' }) === 0 && po({}) === null && po({ s: 'bad' }) === null);
   const keyCell = new Function(cut('function pushKeyCell', 'function pushOwnerOf') + '\nreturn pushKeyCell;')();
   check('⑤ 공개 키 칸: 모양 맞을 때만 저장', keyCell({ p: b64u(uaPub), a: b64u(auth) }) === ky && keyCell({ p: 'x', a: 'y' }) === '' && keyCell(null) === '');
-  check('⑤ 서버 판 v170 · 새 요청은 PUSH_TOKEN 인증', /const SERVER_VERSION = 'v17[0-2]';/.test(gs) && /pushOmTargets'\) return pushTok\(b\) \?/.test(gs) && /pushOmLedger'\) return pushTok\(b\) \?/.test(gs));
+  check('⑤ 서버 판 v170 · 새 요청은 PUSH_TOKEN 인증', /const SERVER_VERSION = 'v1(7[0-9]|[89][0-9])';/.test(gs) && /pushOmTargets'\) return pushTok\(b\) \?/.test(gs) && /pushOmLedger'\) return pushTok\(b\) \?/.test(gs));
 
   /* ⑥ 화면 알림 신청 */
   global.window = global; global.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
