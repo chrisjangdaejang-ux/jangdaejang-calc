@@ -458,6 +458,7 @@
   function groundArgs(name, args, texts, prior, ctx) {
     const y0 = +String((ctx && ctx.today) || '').slice(0, 4) || 0;
     const T = TL(), spec = (T.TOOLS[name] || {}).args || {}, out = {}, miss = [];
+    const botF = flatOf(((ctx && ctx.bot) || []).join(' ')), botSaid = w => { const c = flatOf(String(w || '')); return c.length >= 3 && botF.indexOf(c) >= 0; };
     const priorNums = new Set(); prior.forEach(p => (JSON.stringify(p.r && p.r.value || {}).match(/\d+/g) || []).forEach(d => priorNums.add(+d)));
     for (const [k, v] of Object.entries(args || {})) {
       const sp = spec[k]; if (!sp || v == null) continue;
@@ -489,7 +490,7 @@
         const parts = String(v).split(/\s*[,·/]\s*/).filter(Boolean);
         if (parts.length > 1 && parts.every(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return (c.length >= 2 && f.indexOf(c) >= 0) || pj.indexOf(w.trim()) >= 0; })) { out[k] = v; continue; }
         ok = grounded('sell_name', v, texts) || String(v).split(/\s+/).some(w => { const c = flatOf(w).replace(/(특별자치시|특별자치도|특별시|광역시|도|시|군|구|동|읍|면|리|\d+가)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; }) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0); }
-      else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0);
+      else if (sp.type === 'str') ok = grounded('sell_name', v, texts) || prior.some(p => p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(v)) >= 0) || ((k === 'name' || k === 'place') && botSaid(v));
       else if (sp.type === 'q') {   // 규칙 상담 도구의 짧은 질문(대표 12/10 10:41): 그 안의 금액은 사용자 글·앞 도구 결과 금액에 있는 것만, 그 밖 숫자는 사용자 글·앞 결과·'한 명' 같은 말에 있는 것만(언어모델이 조건을 지어 넣지 않게)
         /* 계산기(calc_card)는 앞 비서 답 숫자(취득세 612만·중개보수 149만·세율 4.6%)로 하는 식도 지어낸 값이 아님 — 사용자에게 이미 보여 준 숫자(12/16 03:08 시험: '18000+612+149−15000+2000'·'1억 2천만 원 × 4.6%'가 ask_user 38번 → 계산 없이 숫자 틀림) */
         const G0 = GC(), all = texts.concat(name === 'calc_card' ? ((ctx && ctx.bot) || []) : []).join(' '), allN = all.replace(/(\d),(?=\d{3})/g, '$1');
@@ -524,6 +525,9 @@
             v.split(/\s+/).filter(w => f.indexOf(flatOf(w)) >= 0).join(' ').trim()];                          // 사용자 글에 있는 낱말만
           const core = cands.find(c => c && c !== v && grounded('sell_name', c, texts));
           if (core) { out[k] = core; continue; }
+          /* 앞 비서 답에서 보여 준 단지 이름('동림동 운암산코오롱하늘채')을 '두 단지도요?'에서 AI 가 다시 부를 때 — 비서가 이미 보여 준 이름이라 지어낸 값이 아님(12/18 03:08 시험 광주 북구 danji_find ask_user) */
+          const bc = [v, cands[0]].find(c => c && botSaid(c));
+          if (bc) { out[k] = bc; continue; }
         }
         if (k === 'dong' && !sp.req) continue;
         if (k === 'region' && args.dong && said(String(args.dong))) ok = true;
