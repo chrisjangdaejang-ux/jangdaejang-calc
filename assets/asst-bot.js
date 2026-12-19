@@ -65,7 +65,7 @@
   }
   /** 대화 속 작은 얼굴(평상시 표정 그대로, 움직이지 않음) — 한 번 정의한 그림(symbol)을 다시 씀 */
   var SYM = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="jbotS" viewBox="13 13 94 94">'
-    + BODY + '<g>' + EYES + PUP + '</g>' + MOUTH + CHEEK + LAMP + '</symbol></svg>';
+    + BODY + '<g class="fe">' + EYES + PUP + '</g>' + MOUTH + CHEEK + LAMP + '</symbol></svg>';
   function face() { return '<svg class="bot-face" viewBox="13 13 94 94" focusable="false"><use href="#jbotS" xlink:href="#jbotS"/></svg>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -108,6 +108,9 @@
     /* ⑧ 누름: 0.25초 눌렸다 복귀 + 짧은 눈웃음(확인 필요·계산 중엔 깜빡임만) */
     + '.jbot.tap .b{animation:none!important;transform:scale(.9) translateY(2px)}.jbot.smile .ey,.jbot.smile .mo{opacity:0}.jbot.smile .hp{opacity:1}'
     /* 멈춤: 화면 밖·백그라운드·움직임 끄기·기기 동작 줄이기 */
+    /* 12/19 대화 속 얼굴도 깜빡 */
+    + '#jbotS .fe{transform-box:view-box;transform-origin:60px 75px;animation:jb-fb 4.6s ease-in-out infinite}.jbot-still-faces #jbotS .fe{animation:none}'
+    + '@keyframes jb-fb{0%,92%,100%{transform:scaleY(1)}94.5%{transform:scaleY(.1)}}@media (prefers-reduced-motion:reduce){#jbotS .fe{animation:none}}'
     + '.jbot.paused *{animation-play-state:paused!important}'
     + '.jbot.still *{animation:none!important;transition:none!important}'
     + '@media (prefers-reduced-motion:reduce){.jbot *{animation:none!important;transition:none!important}}'
@@ -124,7 +127,7 @@
     + '@keyframes jb-wg{25%{transform:rotate(-8deg) translateY(calc(var(--bob,9px) * -.8))}75%{transform:rotate(8deg) translateY(calc(var(--bob,9px) * -.8))}}';
 
   function motionOff() { return get(MK) === 'off'; }
-  function setMotion(on) { set(MK, on ? null : 'off'); BOTS.forEach(function (b) { b.motion(); }); }
+  function setMotion(on) { set(MK, on ? null : 'off'); try { root.document.documentElement.classList.toggle('jbot-still-faces', !on); } catch (e) {} BOTS.forEach(function (b) { b.motion(); }); }
   function reduced() { try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
 
   /* ---------- 한 마리 = 상태 표시 하나(같은 상태를 여러 그림에 함께) ---------- */
@@ -270,6 +273,7 @@
   function css(doc) {
     if (doc.getElementById('jbotCss')) return;
     var s = doc.createElement('style'); s.id = 'jbotCss'; s.textContent = CSS; doc.head.appendChild(s);
+    if (motionOff()) doc.documentElement.classList.add('jbot-still-faces');
     var d = doc.createElement('div'); d.innerHTML = SYM; doc.body.insertBefore(d.firstChild, doc.body.firstChild);
   }
   function mountBot(el, look) { css(el.ownerDocument); return makeBot(el, look); }
