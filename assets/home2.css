@@ -149,3 +149,12 @@ html.home2 body { background: #F3F5F9; }
 @media (max-width: 639px) { .h2-dg { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .h2-dg > div:first-child { grid-column: 1 / -1; } }
 .h2-ts .h2-lab { flex-wrap: wrap; justify-content: flex-start; row-gap: 2px; }
 .h2-ts .h2-lab small { margin-left: auto; }
+/* 어떤 부동산인가요 11칸(대표 12/19 원룸·투룸 추가): 빈칸 없이 줄 맞춤
+   휴대폰(2칸) 5줄 + 마지막 한 칸은 가로 전체 · 태블릿·PC(640~) 4·4·3 — 마지막 줄은 칸이 조금 넓고 빈자리 없음
+   (PC 6·5는 칸이 좁아 '빌라 연립·다세대'·'단독·다가구'가 세 줄로 꺾여서 4칸으로) */
+@media (max-width: 639px) { .h2-kind nav > a:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 640px) {
+  .h2-kind nav { grid-template-columns: repeat(12, minmax(0, 1fr)) !important; }
+  .h2-kind nav > a { grid-column: span 3; }
+  .h2-kind nav > a:nth-child(n+9) { grid-column: span 4; }
+}
