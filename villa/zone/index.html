@@ -68,6 +68,7 @@ h1 em{font-style:normal;color:var(--blue)}
 .jm-pin .zl{pointer-events:none;position:absolute;transform:translate(-50%,8px);white-space:nowrap;font-size:12.5px;font-weight:900;background:rgba(255,255,255,.92);border-radius:6px;padding:1px 5px;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.15)}
 .sum{font-size:14.5px;color:var(--muted);margin:2px 0 8px}
 .sum b{color:var(--ink)}
+.zsc{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line,#E5E8EB);border-radius:14px;background:#fff;max-width:520px}.zsc figcaption{font-size:14px;font-weight:800;color:var(--ink);margin:0 0 4px}.zsc svg{display:block;width:100%;height:auto}.zsc text{font-size:12.5px;fill:#4E5968}.zsc text.n{font-weight:700;fill:#191F28}.zsc rect{fill:#4338CA}
 .zc{border:1px solid var(--line);border-radius:16px;background:#fff;padding:14px 16px;margin-bottom:10px}
 .zc.sel{border-color:var(--blue);box-shadow:0 0 0 2px rgba(67,56,202,.18)}
 .zc .hd{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
@@ -378,9 +379,17 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     h += `<h4>함께 보면 좋아요</h4>${z.nb && z.nb.length ? `<p class="note" style="margin-top:0">가까운 새 아파트(준공 ${D.new_years}년 안, ${D.near_km}km 안)의 미래가치를 보면 이 구역이 다 지어진 뒤 모습을 가늠하는 데 도움이 돼요.</p>` : ''}<div class="links">${links.map(([u, t, tr]) => `<a href="${esc(u)}" data-track="${tr}">${t}<span>›</span></a>`).join('')}</div></div>`;
     return h;
   }
+  /* 진행 단계별 구역 수 막대(대표 12/19 '카테고리 → 통계 → 그래프 → 지도', engine #381) — 지금 고른 조건의 구역을 단계 묶음(R.SG)으로 세기만 */
+  function stageChart(zs) {
+    const rows = R.SG.map(g => [g[1], zs.filter(z => R.stageGroup(z) === g[0]).length]), max = Math.max(1, ...rows.map(r => r[1]));
+    if (rows.every(r => !r[1])) return '';
+    const W = 320, rh = 26, lw = 118, H = rows.length * rh + 6;
+    return `<figure class="zsc" aria-label="진행 단계별 구역 수"><figcaption>진행 단계별 구역 수</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(rows.map(r => r[0] + ' ' + r[1] + '곳').join(', '))}">${rows.map((r, i) => { const y = i * rh + 3, w = Math.round((W - lw - 44) * r[1] / max);
+      return `<text x="${lw - 8}" y="${y + 15}" text-anchor="end">${esc(r[0])}</text><rect x="${lw}" y="${y + 3}" width="${Math.max(r[1] ? 3 : 0, w)}" height="16" rx="4"></rect><text class="n" x="${lw + Math.max(r[1] ? 3 : 0, w) + 6}" y="${y + 15}">${r[1].toLocaleString('ko-KR')}곳</text>`; }).join('')}</svg></figure>`;
+  }
   function list(zs = current()) {
     const est = zs.filter(z => z.sp && z.sp.y && !R.started(z)), ok = est.filter(z => z.sp.ok).length;
-    $('sum').innerHTML = zs.length ? `구역 <b>${zs.length.toLocaleString('ko-KR')}곳</b> · 착공 예상이 있는 곳 ${est.length}곳(맞힌 기록 있음 ${ok}곳)` : '';
+    $('sum').innerHTML = zs.length ? `구역 <b>${zs.length.toLocaleString('ko-KR')}곳</b> · 착공 예상이 있는 곳 ${est.length}곳(맞힌 기록 있음 ${ok}곳)` + stageChart(zs) : '';
     if (!zs.length) { $('list').innerHTML = '<div class="empty">조건에 맞는 구역이 없어요. 위에서 고른 조건을 바꿔 보세요.</div>'; return; }
     $('list').innerHTML = zs.slice(0, S.shown).map(card).join('') + (zs.length > S.shown ? `<button class="morebtn" id="moreList">더 보기 (${(zs.length - S.shown).toLocaleString('ko-KR')}곳 남음)</button>` : '');
   }

@@ -66,6 +66,7 @@ h1{font-size:clamp(27px,6.4vw,40px);margin:6px 0 8px}
 .sum{background:var(--text);color:#fff;border-radius:16px;padding:16px;margin:12px 0}
 .sum b{font-size:20px}.sum p{margin:6px 0 0;font-size:15px;line-height:1.65;color:#D1D6DB}
 .where{font-size:14px;color:var(--sub2);margin:0 0 4px}
+.lmap{margin:0 0 10px;font-size:15px;font-weight:700}.lmap a{display:inline-flex;align-items:center;min-height:44px;color:#4338CA;text-decoration:none}
 .vt{font-size:14px;font-weight:800;margin:12px 0 0!important;color:var(--text)}
 .chart{margin:10px 0 2px}
 .chart svg{width:100%;height:190px;display:block}
@@ -166,6 +167,7 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
   <section class="panel" id="res" hidden aria-labelledby="rT" aria-live="polite">
     <h2 id="rT">이 땅에서 보이는 위험 신호</h2>
     <p class="where" id="where"></p>
+    <p class="lmap" id="lMap" hidden><a id="lMapA" href="../map/?k=land" data-track="land_to_map">이 동네 땅 실거래 지도로 보기 ›</a></p>
     <div class="sum" id="sum"></div>
     <div class="sig" id="sigShare"></div>
     <div class="sig" id="sigPrice"></div>
@@ -412,6 +414,8 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #app>.tabs,body.rtop #inBox{dis
       CUR = { d: d, emd: emd };
       var tc = document.getElementById('toCheck'); if (tc) tc.href = '../check/?t=land&g=' + encodeURIComponent(c) + '&dn=' + encodeURIComponent(emd);
       $('where').textContent = d.sd + ' ' + d.n + ' ' + emd;
+      /* 지도 연결(대표 12/19 '통계 → 그래프 → 지도', engine #381): 같은 읍·면·동 땅 거래 묶음 지도(map/?k=land, assets/bldmap.js) — 돌아오기(bk)는 이 결과 */
+      $('lMapA').href = '../map/?k=land&g=' + encodeURIComponent(c) + '&sel=' + encodeURIComponent(c + '|' + emd) + '&bk=' + encodeURIComponent('land/?c=' + c + '&e=' + encodeURIComponent(emd)); $('lMap').hidden = false;
       var f = renderShare(d, emd), p = renderPrice(d, emd), o = renderOwn(); renderZone(d, emd);
       var reds = (f === 'r' ? 1 : 0) + (p === 'r' ? 1 : 0) + (o === 'r' ? 1 : 0), ys = (f === 'y' ? 1 : 0) + (p === 'y' ? 1 : 0);
       var head = reds ? '위험 신호 ' + reds + '개' + (ys ? ' · 주의 ' + ys + '개' : '') + '가 보여요' : ys ? '주의할 신호 ' + ys + '개가 보여요' : '이 자료에서는 큰 위험 신호가 보이지 않아요';
