@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v183 변경 요약 한 줄(v182 운영 점검 — 업체 주소 찾기 실제 응답이 { success, results, totalCount, page } 라 items 만 읽던 '주소로 고유번호 찾기'가 늘 0건): results·items 둘 다 읽고 고유번호·주소 칸 이름 여러 개 받기 · 점검에 결과 칸 이름 추가. 되돌리기: v182.
  * v182 변경 요약 한 줄(v181 운영 점검 실제 결과 — 업체 시험 키가 열람 요청 응답에 'completed' 만 주고 결과는 GET 에서만 줌): 열람 요청 응답이 completed 인데 결과(parsedData)가 없으면 '분석 불가·결제 취소'로 끝내지 않고 처리 중으로 보고 GET 으로 다시 물음(유료 열람 오취소 막기) · 점검에 주소 찾기 응답 칸 이름 추가. 되돌리기: v181.
  * v181 변경 요약 한 줄(대표 12/19 13:49 등등기고 시험 키·DATA_GO_KR_KEY 넣음 — '등기 1차 출시 필수 + 시험'): GitHub Actions 전용(PUSH_TOKEN) 운영 점검 guardSandboxCheck(시험 키 dgg_test_ 일 때만 유료 열람과 같은 업체 길 찾기→열람→다시 묻기→분석→이름 가림을 돌려 숫자·상태만, 주문·결제·시트 없음, 실제 키면 거절) · dpVerifyCheck(중개사 등록번호 자동 확인 match/mismatch/notfound 상태만) · 공공데이터 응답 {header,body} 모양도 읽기(PR #370 수정만 먼저). 새 유료 API·키·트리거 없음. 되돌리기: v180.
  * v180 변경 요약 한 줄(engine #279·#86 ChatGPT 독립 QA 12/19 — 유료 '등기 바로 확인(열람 1,500원)' 출시 차단 결함 5건): ① 업체 공식 응답 구조(parsedData.section_a·section_b·rank_no·received_date·rights_notes·cancelled) 읽기(jgDgParse — 순위·접수일·원인·금액·말소·권리자 가림), 구조 모름·갑구 없음·근저당 금액 못 읽음 = '분석할 수 없음'(빈 배열을 안전으로 돌려주지 않음) ② 결제 취소를 실제 NHN KCP 취소(kcpCancelCore)로 보내고 결과 확인 — 실패·개인키 없음·부분 취소는 '취소 대기' + 운영 알림(메일·OPS_ALERT_Q) + 재시도(guardDaily·손님 재방문 10분), 화면 문구는 실제 상태 ③ 주문당 업체 열람 요청 1번(업체 조회 번호를 '업체번호' 칸에 저장, 이후 조회만) ④ 비동기 조회('열람 중' pending·retryMs, 15분 넘으면 업체 취소 + 결제 취소) ⑤ 열람(참고용)·정식 발급 구분 문구, 법인등기 판매 보류. NHN KCP 결제창 kind 'guard'(정식 판매 live 에서만, 손님 1곳 1,500원). GUARD_ENABLED·PAID_OPEN=false·가격 그대로, 시트 칸·트리거 변화 없음. 따로 실행할 함수 없음 — 배포 관리 → 새 버전만. 되돌리기: v178(또는 바로 앞 버전). 시험: node tools/guard-p0-test.js · node tools/guard-test.js
@@ -13169,6 +13170,8 @@ function jgDg(method, path, body) {
   const code = res.getResponseCode(); j = j && typeof j === 'object' ? j : {};
   return { code: code, j: j, ok: code >= 200 && code < 300, why: code >= 200 && code < 300 ? '' : String(j.error || code).slice(0, 80) };
 }
+function jgDgList(j) { j = j || {}; const L = Array.isArray(j.results) ? j.results : Array.isArray(j.items) ? j.items : j.data && Array.isArray(j.data.results) ? j.data.results : j.data && Array.isArray(j.data.items) ? j.data.items : Array.isArray(j.data) ? j.data : []; return L.filter(x => x && typeof x === 'object'); }
+function jgDgPick(x, ks) { for (let i = 0; i < ks.length; i++) if (x[ks[i]] != null && x[ks[i]] !== '') return x[ks[i]]; return ''; }
 function jgDgRecipients() { const v = parseJ(PropertiesService.getScriptProperties().getProperty('GUARD_DG_RECIPIENT'), []); return Array.isArray(v) ? v.slice(0, 3) : []; }
 /* 열람 결과(parsedData) → GUARD-CORE reg 모양 — 업체 공식 API 가이드 https://deunggigo.kr/api-guide 의 응답 구조(2026-12-19 다시 확인, engine #279 ChatGPT QA):
    inquiry.parsedData = { title_section:[…], section_a:[갑구 줄], section_b:[을구 줄], summary_ownership:[…] }
@@ -13250,7 +13253,8 @@ const JG_VA_DG = {
   readCancel(id) { return jgDg('post', JG_DG_F.inquiries + '/' + encodeURIComponent(id) + '/cancel', {}).ok; },
   find(addr) {
     const r = jgDg('post', JG_DG_F.search, { address: addr, pageSize: 20 }); if (!r.ok) return null;
-    return (r.j.items || []).slice(0, 20).map(x => ({ no: jgUniq(x.uniqueNo), label: [x.address, x.dong, x.ho].filter(Boolean).join(' ').slice(0, 80), kind: String(x.propertyType || '').slice(0, 20) })).filter(x => x.no);
+    const L = jgDgList(r.j);   // v183: 실제 응답은 { success, results, totalCount, page }(12/19 시험 키 확인) — 예전 문서 모양 items 도 받음
+    return L.slice(0, 20).map(x => ({ no: jgUniq(jgDgPick(x, ['uniqueNo', 'uniqueNumber', 'unique_no', 'uniqNo'])), label: [jgDgPick(x, ['address', 'addr', 'location', 'fullAddress']), x.dong, x.ho].filter(Boolean).join(' ').slice(0, 80), kind: String(jgDgPick(x, ['propertyType', 'kindCls', 'type', 'kind']) || '').slice(0, 20) })).filter(x => x.no);
   },
   hook(body) { const p = typeof body === 'string' ? parseJ(body, null) : body; return jgDgEvents([p]); }
 };
@@ -15602,7 +15606,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v182';
+const SERVER_VERSION = 'v183';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -16377,12 +16381,12 @@ function guardSandboxCheck(b) {
   const addr = str(b.addr, 60) || '서울특별시 강남구 역삼동';
   // ① 주소 → 고유번호(같은 어댑터 find)
   let t = Date.now(); const sr = jgDg('post', JG_DG_F.search, { address: addr, pageSize: 5 });
-  const it0 = (sr.j && sr.j.items) || [];
-  out.search = { http: sr.code, why: sr.why, topKeys: opsKeys(sr.j), n: Array.isArray(it0) ? it0.length : -1, total: sr.j && sr.j.total, fields: opsKeys(it0[0]), uniq14: (Array.isArray(it0) ? it0 : []).filter(x => String(x.uniqueNo || '').replace(/[^0-9]/g, '').length === 14).length, ms: Date.now() - t };
+  const it0 = jgDgList(sr.j);
+  out.search = { http: sr.code, why: sr.why, topKeys: opsKeys(sr.j), n: Array.isArray(it0) ? it0.length : -1, total: sr.j && sr.j.total, fields: opsKeys(it0[0]), uniq14: it0.filter(x => String(jgDgPick(x, ['uniqueNo', 'uniqueNumber', 'unique_no', 'uniqNo'])).replace(/[^0-9]/g, '').length === 14).length, totalCount: sr.j && sr.j.totalCount, success: sr.j && sr.j.success, resultsType: Array.isArray(sr.j && sr.j.results) ? 'array' : typeof (sr.j && sr.j.results), resultsKeys: opsKeys(sr.j && sr.j.results), ms: Date.now() - t };
   let found = JG_VA_DG.find(addr) || [];
   out.find = { n: found.length, alt: [] };
   ['서울특별시 강남구 테헤란로 152', '강남구 역삼동 737', '서울 송파구 잠실동 아파트'].forEach(a => { if (found.length) return; const f = JG_VA_DG.find(a) || [], r = jgDg('post', JG_DG_F.search, { address: a, pageSize: 5 });
-    out.find.alt.push({ n: f.length, http: r.code, raw: Array.isArray(r.j && r.j.items) ? r.j.items.length : -1, total: r.j && r.j.total, topKeys: opsKeys(r.j) }); if (f.length) found = f; });
+    out.find.alt.push({ n: f.length, http: r.code, raw: jgDgList(r.j).length, fields: opsKeys(jgDgList(r.j)[0]), total: r.j && r.j.total, topKeys: opsKeys(r.j) }); if (f.length) found = f; });
   let nos = found.map(x => x.no).filter(Boolean).slice(0, Math.min(3, Math.max(1, Number(b.n) || 3)));
   if (!nos.length) nos = ['1146-1996-005038'];                 // 시험 응답이 비면 가짜 번호 하나(시험 키 — 과금 없음)
   out.reads = nos.map((no, k) => {
