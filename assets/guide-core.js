@@ -2685,7 +2685,7 @@
        전세 보증금으로 들어가는 계산('전세 3억 들어가려는데 전세대출 얼마')은 아래 rent_in(보통 80% 가정 계산) 그대로 */
     { id: 'scope_loan', sc: '', when: (f, t) => LOAN_Q(f) && !!scopeOfText(t) && !(RENT_IN(f) && !/(월세|반전세)/.test(f) && !/(상가|점포|가게|사무실|건물|빌딩)/.test(f)),
       make: (f, t) => { const DS = DSC(), st = scopeOfText(t); if (!DS || !st) return null; const g = DS.guide(st, 'loan_limit'), v = g.value;
-        return { head: v.head, nums: v.nums.slice(0, 6).map(n => Object.assign({ k: n.k, v: n.v }, n.s ? { s: n.s } : {})), ex: (g.assume || []).concat(['한도 숫자는 은행 심사 전에는 정할 수 없어 지어내지 않아요.']).join(' '), src: g.scope === 'nonhouse' && st.kind !== 'land' ? ['fsc_rti'] : g.scope === 'lease' ? ['hug'] : [], scope: g.scope }; } },
+        return { head: v.head, nums: v.nums.filter(n => n.k !== '고친 금액').slice(0, 5).concat(v.nums.filter(n => n.k === '고친 금액').slice(-1)).map(n => Object.assign({ k: n.k, v: n.v }, n.s ? { s: n.s } : {})), ex: (g.assume || []).concat(['한도 숫자는 은행 심사 전에는 정할 수 없어 지어내지 않아요.']).join(' '), src: g.scope === 'nonhouse' && st.kind !== 'land' ? ['fsc_rti'] : g.scope === 'lease' ? ['hug'] : [], scope: g.scope }; } },
     { id: 'rent_in', sc: 'wolse_conv', when: (f, t) => RENT_IN(f) && (/전세(자금)?대출(한도|얼마|받으면|받을|가능)/.test(f) || (extract(t, { sgg: [], sido: [] }).moneys || []).some(m => m.role === 'dep')),
       make: (f, t) => { const M = extract(t, { sgg: [], sido: [] }).moneys || [];
         const dep = (M.find(m => m.role === 'dep') || {}).v || 0, cm = M.find(m => m.role === 'cash'), cash = cm ? cm.v : null;

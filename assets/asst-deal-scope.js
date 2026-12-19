@@ -215,6 +215,7 @@
     ['price', 'budget', 'cash', 'deposit', 'rent', 'debt', 'income'].forEach(r => { const a = st.amounts[r]; if (a) rows.push({ k: ROLE_KO[r] + '(말씀하신 값)', v: r === 'rent' ? '월 ' + won(a.v) : won(a.v) }); });
     return rows;
   }
+  function corrOf(st) { return (st.hist || []).filter(h => ROLE_KO[h.role] && h.from !== h.to).map(h => `${ROLE_KO[h.role]} ${h.role === 'rent' ? '월 ' : ''}${won(h.from)} → ${won(h.to)}(사용자가 고친 최신 값으로 계산)`); }
   function askOf(st) {
     const u = st.unclear[st.unclear.length - 1]; if (!u) return null;
     const g = u.guess ? ROLE_KO[u.guess] : '';
@@ -254,6 +255,8 @@
       src = comm ? [SRC.fsc] : [SRC.nhuf, SRC.hug, SRC.hf];
     }
     knownRows(st).filter(r => !nums.some(n => n.v === r.v) && !(b === 'lease' && /^(보증금|월세)/.test(r.k))).slice(0, 3).forEach(r => nums.push(r));
+    /* 사용자가 고친 금액(정정 이력) — 앞 금액이 비서 실수가 아니라 사용자가 고친 것임을 밝히고 앞·뒤 금액을 근거로 남김(12/20 재시험 50520225439 MX032#1) */
+    corrOf(st).slice(-2).forEach(c => nums.push({ k: '고친 금액', v: c }));
     const ask = st.unclear.length && st.unclear[st.unclear.length - 1].at === st.last ? askOf(st) : null;   // 이번 말에서 생긴 확인만 묻기
     const value = { scopeBlock: b, kind: kw, deal: b === 'lease' ? 'lease' : 'buy', region: rg, noLimit: true, head, nums, say };
     if (ask) { value.ask = { t: ask.t, why: ask.why }; basis.push(`'${ask.v ? won(ask.v) : ''}'의 역할이 분명하지 않아 매매가를 바꾸지 않았어요`); }
@@ -287,6 +290,7 @@
     if (st.kind) p.push('부동산 종류 ' + (KIND_KO[st.kind] || st.kind));
     if (st.deal) p.push('거래 ' + (st.deal === 'lease' ? (st.lease === 'wolse' ? '월세 임차(보증금)' : '전세 임차(보증금)') : '매수'));
     if (st.region) p.push('지역 ' + st.region.name + (st.group ? `(대출 지역 구분 ${({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' })[st.group]} — 지역이 같으면 바꾸지 않기)` : ''));
+    const cr = corrOf(st).slice(-2); if (cr.length) p.push('고친 금액: ' + cr.join(', '));
     const am = Object.keys(st.amounts).map(r => `${ROLE_KO[r]} ${r === 'rent' ? '월 ' : ''}${won(st.amounts[r].v)}`); if (am.length) p.push('금액 역할: ' + am.join(', '));
     const b = blockOf(st); if (b) p.push(b === 'lease' ? '주택 매매 대출 도구(loan_limit·afford) 쓰지 않기 — 보증금 대출은 확인 방법·조건으로' : `주택 매매 대출 도구(loan_limit·afford) 쓰지 않기 — ${KIND_KO[st.kind]} 대출은 은행 감정·심사(한도 숫자 만들지 않기)`);
     if (st.unclear.length) { const u = st.unclear[st.unclear.length - 1]; p.push(`확인 필요: '${u.text}'의 ${won(u.v)} — 역할 불분명${u.guess ? `(${ROLE_KO[u.guess]} 오타일 수 있음)` : ''}, 매매가를 바꾸지 말고 짧게 물어보기`); }
