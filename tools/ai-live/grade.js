@@ -25,7 +25,33 @@ function catOf(f) { for (const [k, re] of CAT) if (re.test(f)) return k; return 
 function numUnsupported(text, res, userTexts) {
   const srcs = (res || []).map(x => x && x.r).filter(Boolean).concat(userTexts || []);
   if (!LG.numGuard) return [];
-  return LG.numGuard(text, srcs).dropped.map(d => (d.n || []).join(',') + ' ← ' + d.s);
+  // A dotted full transaction date is not a decimal amount. Verify the exact
+  // calendar date, not separate year/month/day tokens (which could accept a
+  // fabricated combination). Do not waive other numeric checks.
+  const full = /(?<!\d)((?:19|20)\d{2})([.\-/])(\d{1,2})\2(\d{1,2})(?!\d)/g;
+  const korean = /(?<!\d)((?:19|20)\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g;
+  const compact = /(?<!\d)((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/g;
+  const key = (y, m, d) => {
+    y = +y; m = +m; d = +d;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+      ? [y, m, d].join('-') : null;
+  };
+  const known = new Set();
+  for (const src of srcs) {
+    const s = typeof src === 'string' ? src : JSON.stringify(src);
+    for (const m of s.matchAll(full)) { const k = key(m[1], m[3], m[4]); if (k) known.add(k); }
+    for (const re of [korean, compact]) {
+      for (const m of s.matchAll(re)) { const k = key(m[1], m[2], m[3]); if (k) known.add(k); }
+    }
+  }
+  const badDates = [];
+  const remainder = String(text || '').replace(full, (raw, y, sep, m, d) => {
+    const k = key(y, m, d);
+    if (!k || !known.has(k)) badDates.push(raw + ' ← 정확한 날짜 근거 없음');
+    return ' '; // the whole token was separately assessed, including invalid dates
+  });
+  return badDates.concat(LG.numGuard(remainder, srcs).dropped.map(d => (d.n || []).join(',') + ' ← ' + d.s));
 }
 /* 이미 말한 조건 다시 묻기(12/12 채점 정밀화 — 1·2차 '되물음 반복' 41건 중 절반가량이 오판: '연소득은 아직 모르겠고'를 말한 것으로 보거나, 묻지 않는 문장('남는 현금을 함께 볼까요')·사용자가 은행에 그대로 보낼 문구(“…몇 채로 산정되는지”)를 되물음으로 셈)
    말함 = 금액·채 수까지 말한 것만(무주택은 말 자체) · 물음 = 물음표로 끝나거나 '알려 주시면/알려주실래요' 문장 중 숫자·따옴표 문구·'이미 말씀하신' 이 없는 것 */
