@@ -7,8 +7,11 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 let ok = 0, bad = 0;
 const check = (m, c, x) => { if (c) ok++; else { bad++; console.log('실패:', m, x !== undefined ? JSON.stringify(x) : ''); } };
 
+/* 미래가치 상세 리포트는 2차 출시(대표 12/20 08:02) — 꺼져 있으면 칸 없음. 아래 칸 모양 검증은 켠 상태(FUTURE_ENABLED)로 */
 globalThis.JDJ_SITE = { PAID_OPEN: false, PAY_REVIEW: true };
 const T = require('../assets/premium-teaser.js');
+check('꺼짐(1차 출시): 단지 리포트 미리 보기 칸 없음', T.html({ preview: '과거 단지 10건 중 7건이 더 올랐어요.', key: '11710|잠실동|잠실엘스|84' }) === '');
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: false, PAY_REVIEW: true };
 let h = T.html({ preview: '과거 단지 10건 중 7건이 더 올랐어요. 둘째 문장', key: '11710|잠실동|잠실엘스|84', track: 't' });
 check('미리 보기: 첫 문장만', h.includes('과거 단지 10건 중 7건이 더 올랐어요.') && !h.includes('둘째 문장'), h);
 check('단추 문구', h.includes('>자세히 보기 (유료)</a>'));
@@ -18,9 +21,9 @@ check('자물쇠·흐림 없음', !/🔒|blur\(/.test(h + T.CSS));
 check('심사용 결제 중엔 곧 열려요 없음', !h.includes('곧 열려요'));
 check('미리 보기 문장이 없으면 줄 자체가 없음', !T.html({}).includes('jpt-p'));
 check('글자 이스케이프', T.html({ preview: '<b>x' }).includes('&lt;b&gt;x'));
-globalThis.JDJ_SITE = { PAID_OPEN: false, PAY_REVIEW: false };
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: false, PAY_REVIEW: false };
 check('결제 닫힘 → 곧 열려요', T.html({}).includes('결제는 곧 열려요'));
-globalThis.JDJ_SITE = { PAID_OPEN: true, PAY_REVIEW: false };
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: true, PAY_REVIEW: false };
 check('결제 열림 → 곧 열려요 없음', !T.html({}).includes('곧 열려요'));
 check('config: 지금은 결제 닫힘 + 예전 시험 결제창(PAY_REVIEW) 끔 — 결제대행사 NHN KCP 하나(12/8)', /PAID_OPEN:\s*false/.test(read('assets/config.js')) && /PAY_REVIEW:\s*true/.test(read('assets/config.js')));
 

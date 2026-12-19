@@ -41,8 +41,23 @@
   const toYmdEnd = to => Number(ymAdd(to, 1) + '01');
   /* 신고 끝난 달(완결월): assets/period-core.js 공용 규칙(지도·통계와 같은 정의) — 화면은 이 파일보다 먼저 실음 */
   const PC = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require('./period-core.js') : root.JDJ_PERIOD;
-  /** 자료 끝 달 → 시세 계산에 쓰는 마지막 달(신고 끝난 달) */
+  /** 자료 끝 달 → 신고 끝난 마지막 달(거래량 비교용 — 시세는 아래 날짜 창) */
   const closedTo = to => PC ? PC.closedMonth(to) : ymAdd(to, -1);
+  /** 시세 기간(대표 2026-12-20 08:02 '통계가 있는 날짜로'): 자료가 덮는 마지막 계약일(= min(자료 끝 달 말일, 자료를 받은 날))까지 최근 12개월, 날짜 단위.
+      files = 이 시세에 쓰는 파일들(to 'YYYYMM'), got = 자료를 받은 날('2026-12-19…'). 파일마다 끝이 다르면 가장 이른 끝(모든 파일이 같은 기간을 덮도록)
+      → { from:'YYYYMMDD', to:'YYYYMMDD', got:'YYYYMMDD' } | null */
+  function priceWindow(files, got, months) {
+    if (!PC) return null;
+    const ends = (files || []).filter(f => f && /^\d{6}$/.test(String(f.to))).map(f => PC.coverEnd(f.to, got)).filter(Boolean).sort();
+    if (!ends.length) return null;
+    const w = PC.priceWin(ends[0], months || 12); if (!w) return null;
+    w.got = PC.ymdOf(got); return w;
+  }
+  /** 시세 창 → 계산 범위 [lo, hi) — win 이 {from,to}(날짜)면 그대로, 'YYYYMM' 이면 그 달까지 months 개월(예전 방식) */
+  function range(to, months) {
+    if (to && typeof to === 'object') return { lo: +to.from, hi: PC ? +PC.dayAdd(String(to.to), 1) : +to.to + 1, from: String(to.from), to: String(to.to) };
+    months = months || 12; return { lo: fromYmd(to, months), hi: toYmdEnd(to), from: ymAdd(to, -(months - 1)), to: String(to) };
+  }
 
   /** 전월세 계약 모으기 — files {v, o}(rent/v·rent/o 파일, 없으면 null), o {band, dong, to, months(기본 36 = 자료 창 전체)}
       → 최신순 [{k, dong, name, jibun, ymd, area, floor, dep, rent, ct(0 신규·1 갱신·2 미기재)}] */
@@ -62,16 +77,17 @@
   }
   /** 시세 계산에 쓰는 계약: 갱신(ct 1)은 법정 5% 상한 때문에 새로 구하는 집 시세와 달라 뺀다 */
   const isNew = d => d.ct !== 1;
-  /** 최근 months 개월 신규·미기재 계약 → {wolse:{n, dep, rent}, jeonse:{n, dep}, renew(뺀 갱신 수), from, to} */
+  /** 기간 안 신규·미기재 계약 → {wolse:{n, dep, rent}, jeonse:{n, dep}, renew(뺀 갱신 수), from, to}
+      to = 날짜 창 {from,to}(priceWindow — 화면이 씀, from·to 는 'YYYYMMDD') 또는 'YYYYMM'(그 달까지 months 개월, from·to 는 'YYYYMM') */
   function rentStats(deals, to, months) {
-    months = months || 12; const lo = fromYmd(to, months), hi = toYmdEnd(to), w = [], j = []; let renew = 0;
+    const R0 = range(to, months), lo = R0.lo, hi = R0.hi, w = [], j = []; let renew = 0;
     for (const d of deals) {
       if (d.ymd < lo || d.ymd >= hi) continue;
       if (!isNew(d)) { renew++; continue; }
       if (d.rent > 0) w.push(d); else if (d.dep > 0) j.push(d);
     }
     return { wolse: { n: w.length, dep: dist(w.map(d => d.dep)), rent: dist(w.map(d => d.rent)) }, jeonse: { n: j.length, dep: dist(j.map(d => d.dep)) },
-      renew, from: ymAdd(to, -(months - 1)), to: String(to), byKind: ['v', 'o'].map(k => ({ k, w: dist(w.filter(d => d.k === k).map(d => d.rent)), wd: dist(w.filter(d => d.k === k).map(d => d.dep)), j: dist(j.filter(d => d.k === k).map(d => d.dep)) })) };
+      renew, from: R0.from, to: R0.to, byKind: ['v', 'o'].map(k => ({ k, w: dist(w.filter(d => d.k === k).map(d => d.rent)), wd: dist(w.filter(d => d.k === k).map(d => d.dep)), j: dist(j.filter(d => d.k === k).map(d => d.dep)) })) };
   }
   /** 월별 추이 — 그 달까지 3개월(신규·미기재) 계약의 중간값. 3건 미만인 달은 null(점 안 찍음)
       → {months, rent:[…], jeon:[…], nr:[…], nj:[…]} */
@@ -108,10 +124,10 @@
     }
     return out.sort((a, b) => b.ymd - a.ymd || b.amt - a.amt);
   }
-  /** 최근 months 개월 매매(직거래 제외 — 가족 간 거래 등이 섞일 수 있어서) → {n, amt, direct} */
+  /** 기간 안 매매(직거래 제외 — 가족 간 거래 등이 섞일 수 있어서) → {n, amt, direct} — to 는 rentStats 와 같음(날짜 창 또는 'YYYYMM') */
   function saleStats(deals, to, months) {
-    months = months || 12; const lo = fromYmd(to, months), hi = toYmdEnd(to), s = deals.filter(d => d.ymd >= lo && d.ymd < hi);
-    return { n: s.filter(d => !d.direct).length, amt: dist(s.filter(d => !d.direct).map(d => d.amt)), direct: s.filter(d => d.direct).length, from: ymAdd(to, -(months - 1)), to: String(to) };
+    const R0 = range(to, months), s = deals.filter(d => d.ymd >= R0.lo && d.ymd < R0.hi);
+    return { n: s.filter(d => !d.direct).length, amt: dist(s.filter(d => !d.direct).map(d => d.amt)), direct: s.filter(d => d.direct).length, from: R0.from, to: R0.to };
   }
   /** 단독·다가구(rent/d 파일) — 크기에 가까운 계약면적대 행: 동마다 최근 값 [{dong, area, nj, nw, j:{v, at}, wd:{v, at}, wr:{v, at}}]
       값은 엔진이 만든 '그 달까지 3개월 계약 중간값'을 그대로 읽기만(여러 동을 다시 평균 내지 않음) */
@@ -141,7 +157,7 @@
   const ymKo = ym => ym ? `${String(ym).slice(0, 4)}년 ${parseInt(String(ym).slice(4, 6), 10)}월` : '';
   const ymdDot = ymd => { const s = String(ymd); return `${s.slice(2, 4)}.${s.slice(4, 6)}` + (s.length >= 8 && s.slice(6, 8) !== '00' ? '.' + s.slice(6, 8) : ''); };
 
-  const API = { closedTo, BANDS, D_BAND, KL, bandOf, bandOfArea, ymAdd, monthsFrom, q, dist, rentDeals, isNew, rentStats, monthly, convRate, saleDeals, saleStats, houseRows, dongs, won, ymKo, ymdDot };
+  const API = { closedTo, priceWindow, BANDS, D_BAND, KL, bandOf, bandOfArea, ymAdd, monthsFrom, q, dist, rentDeals, isNew, rentStats, monthly, convRate, saleDeals, saleStats, houseRows, dongs, won, ymKo, ymdDot };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ONEROOM = API;
 })(typeof window !== 'undefined' ? window : this);

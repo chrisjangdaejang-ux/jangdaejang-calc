@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v184 변경 요약 한 줄(대표 2026-12-20 08:02 '유료 미래가치 리포트 결제 화면 지금 숨겨도 될 듯' — 1차 출시에서 미래가치 상품 숨김): FUTURE_SALE_OPEN=false 동안 미래가치 상품(단지 리포트 9,900원·비교 패키지 29,000원) 새 주문(createOrder → code fv_closed)·결제창(kcpExpect — 거래등록·승인 안 함)·예측 맞히기 이용권 사용을 거절. 이미 결제 끝난 주문 열람·환불, 청약 당첨 플랜·등기 바로 확인 등 다른 상품, 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN) 그대로. 화면은 assets/config.js FUTURE_ENABLED 로 같이 숨김. 자동 배포. 되돌리기: v183. 시험: node tools/fv-sale-gate-test.js
  * v183 변경 요약 한 줄(v182 운영 점검 — 업체 주소 찾기 실제 응답이 { success, results, totalCount, page } 라 items 만 읽던 '주소로 고유번호 찾기'가 늘 0건): results·items 둘 다 읽고 고유번호·주소 칸 이름 여러 개 받기 · 점검에 결과 칸 이름 추가. 되돌리기: v182.
  * v182 변경 요약 한 줄(v181 운영 점검 실제 결과 — 업체 시험 키가 열람 요청 응답에 'completed' 만 주고 결과는 GET 에서만 줌): 열람 요청 응답이 completed 인데 결과(parsedData)가 없으면 '분석 불가·결제 취소'로 끝내지 않고 처리 중으로 보고 GET 으로 다시 물음(유료 열람 오취소 막기) · 점검에 주소 찾기 응답 칸 이름 추가. 되돌리기: v181.
  * v181 변경 요약 한 줄(대표 12/19 13:49 등등기고 시험 키·DATA_GO_KR_KEY 넣음 — '등기 1차 출시 필수 + 시험'): GitHub Actions 전용(PUSH_TOKEN) 운영 점검 guardSandboxCheck(시험 키 dgg_test_ 일 때만 유료 열람과 같은 업체 길 찾기→열람→다시 묻기→분석→이름 가림을 돌려 숫자·상태만, 주문·결제·시트 없음, 실제 키면 거절) · dpVerifyCheck(중개사 등록번호 자동 확인 match/mismatch/notfound 상태만) · 공공데이터 응답 {header,body} 모양도 읽기(PR #370 수정만 먼저). 새 유료 API·키·트리거 없음. 되돌리기: v180.
@@ -1567,6 +1568,13 @@ const PRICE = {
   pack:   { name: '비교 패키지', amount: 29000, min: 2, max: 3 },
   cy:     { name: '청약 당첨 플랜', amount: 9900, min: 1, max: 1, cy: true, alias: ['청약 분양가 리포트'] }   // 청약 공고 1곳 — 키의 평형 자리가 'cy'+공고번호. 2026-11-27 이름만 바뀜(키 cy 그대로) — 예전 이름으로 저장된 주문도 alias 로 찾음
 };
+/* v184 미래가치 상품(단지 리포트·비교 패키지)은 2차 출시 — 대표 결정 2026-12-04·12/18, 2026-12-20 08:02 '지금 숨겨도 될 듯'(카드사 심사용으로도 열어 두지 않음).
+   false 동안: 새 주문(createOrder)·결제창(kcpExpect → kcpRegister·kcpApprove)·예측 맞히기 이용권(quizVoucherUse)이 이 두 상품을 거절해요.
+   이미 결제가 끝난 주문의 열람(openReport·findOrder)·환불(refundRequest)은 그대로. 켜는 날은 화면 assets/config.js FUTURE_ENABLED 와 함께 true(대표 승인 — 보호 영역). */
+const FUTURE_SALE_OPEN = false;
+const FV_PRODUCTS = { single: 1, pack: 1 };
+const FV_CLOSED_MSG = '미래가치 상세 리포트·비교 패키지는 2차 출시 때 열려요. 지금은 결제할 수 없어요.';
+function fvSaleClosed(key) { return !FUTURE_SALE_OPEN && !!FV_PRODUCTS[key]; }
 const REFUND_DAYS = 7;       // 열람 전 전액 환불 가능 기간(결제일부터)
 const VIEW_DAYS = 90;        // 열람 기간(대표 승인 2026-12-08 13:16 — NHN KCP 카드사 심사 '판매 상품 이용 기간 90일 이하'. 가격 그대로)
 const VIEW_DAYS_OLD = 365;   // 이미 결제가 완료된 기존 주문만 예전 1년 그대로(권리 보존)
@@ -1667,6 +1675,7 @@ function parseKey(k) {
 function createOrder(b) {
   const P = PRICE[b.product];
   if (!P) throw new Error('상품을 다시 선택해 주세요.');
+  if (fvSaleClosed(b.product)) return { ok: false, err: FV_CLOSED_MSG, code: 'fv_closed' };   // v184 미래가치 상품 2차 출시 전
   const seen = {};
   const keys = (Array.isArray(b.keys) ? b.keys : []).slice(0, 5).map(parseKey).filter(x => x && !seen[x.k] && (seen[x.k] = true));
   if (keys.some(x => /~cy\d+$/.test(x.k)) !== !!P.cy) throw new Error(P.cy ? '청약 공고를 다시 골라 주세요.' : '단지를 다시 골라 주세요.');
@@ -1771,8 +1780,9 @@ function kcpExpect(kind, orderId) {
   if (!KCP_KINDS[kind]) return null;
   if (kind === 'report') {
     const o = findRow(orderId); if (!o) return null;
-    const P = PRICE[productKeyOf(o.r[OC['상품']])];
+    const pk = productKeyOf(o.r[OC['상품']]), P = PRICE[pk];
     if (!P || Number(o.r[OC['금액']]) !== P.amount) return null;
+    if (fvSaleClosed(pk) && String(o.r[OC['상태']]) !== ST.paid) return null;   // v184 미래가치 상품 2차 출시 전 — 결제창·승인 안 함(이미 결제 끝난 주문 대조는 그대로)
     kcpTermCheck({ days: VIEW_DAYS });
     return { kind: kind, orderId: String(o.r[OC['주문번호']]), amount: P.amount, name: (SITE_NAME + ' ' + P.name).slice(0, 100), status: String(o.r[OC['상태']]), row: o.row };
   }
@@ -11135,6 +11145,7 @@ function quizVoucherUse(b) {
   if (!o) throw new Error('주문을 찾지 못했어요.');
   const key = productKeyOf(o.r[OC['상품']]);
   if (['single', 'cy'].indexOf(key) < 0) throw new Error('이용권은 단지 리포트·청약 당첨 플랜 한 건에 쓸 수 있어요.');
+  if (fvSaleClosed(key)) throw new Error(FV_CLOSED_MSG);   // v184 미래가치 상품 2차 출시 전
   if (String(o.r[OC['상태']]) !== ST.wait) throw new Error('이미 처리된 주문이에요.');
   const g = qzGrantsOf(uid).find(x => x.k === 'report' && x.st === QR_ST.can && x.left > 0);
   if (!g) throw new Error('쓸 수 있는 리포트 이용권이 없어요.');
@@ -15606,7 +15617,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v183';
+const SERVER_VERSION = 'v184';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

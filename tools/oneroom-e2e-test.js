@@ -9,9 +9,11 @@
    결과: 지역 × 화면 크기 표 + /tmp/oneroom-e2e/result.json · 화면 사진 /tmp/oneroom-e2e/*.png. 실패가 있으면 종료 코드 1.
 
    정답 계산은 이 파일 안에서 원자료(JSON)를 직접 읽어 따로 한다(화면 코드 assets/oneroom-core.js 를 쓰지 않음):
-     원룸 = 전용 33㎡ 이하 · 신고 끝난 최근 12개월(자료 끝 달은 신고 중이라 뺌 — 지도·통계와 같은 완결월, 2026-12-20) · 갱신(구분 1) 뺌 · 월세 = 월세 > 0 계약의 월세 중간값 · 전세 = 월세 0 계약 보증금 중간값
-     매매 = 빌라(villa/h)·오피스텔(offi) 같은 크기·기간 직거래 뺀 금액 중간값
-   틀린 계산(갱신 포함·투룸 크기·전체 기간·신고 중인 달 포함)으로 나온 값과 화면 값이 같으면 실패(그 값들이 정답과 다를 때만). */
+     원룸 = 전용 33㎡ 이하 · 기간 = 자료가 덮는 마지막 계약일(= min(자료 끝 달 말일, 자료를 받은 날 — 파일 판 표시 'YYYY-MM-DD/…'))까지 최근 12개월, 날짜 단위
+       (대표 2026-12-20 08:02 '통계가 있는 날짜로 표기' — 신고가 아직 들어오는 마지막 달도 넣고, 화면에 실제 날짜 '…년 …월 …일 ~ …년 …월 …일 계약 · …월 …일까지 신고된 거래 기준'과 최근 달 안내)
+       · 갱신(구분 1) 뺌 · 월세 = 월세 > 0 계약의 월세 중간값 · 전세 = 월세 0 계약 보증금 중간값
+     매매 = 빌라(villa/h)·오피스텔(offi) 같은 크기·같은 날짜 기간 직거래 뺀 금액 중간값
+   틀린 계산(갱신 포함·투룸 크기·전체 기간·예전 '신고 끝난 달까지(달 단위)')으로 나온 값과 화면 값이 같으면 실패(그 값들이 정답과 다를 때만). */
 'use strict';
 /* 합치기 전 전체 시험(CI)에서는 건너뜀 — 브라우저 16번·바깥 자료를 받는 긴 시험이라 직접 실행(또는 OR_E2E=1)으로만 */
 if (process.env.CI && process.env.OR_E2E !== '1') { console.log('원룸·투룸 끝까지 시험: CI 에서는 건너뜀(직접 실행: node tools/oneroom-e2e-test.js)'); process.exit(0); }
@@ -40,8 +42,23 @@ function median(a) { if (!a.length) return null; const s = [...a].sort((x, y) =>
 const ymShift = (ym, n) => { const t = +String(ym).slice(0, 4) * 12 + +String(ym).slice(4, 6) - 1 + n; return String(Math.floor(t / 12)) + String(t % 12 + 1).padStart(2, '0'); };
 /* 완결월은 시험이 따로 셈(화면 코드 period-core 를 쓰지 않음): 자료 끝 달의 전달 */
 const closedOf = to => ymShift(to, -1);
+/* 날짜 창은 시험이 따로 셈(화면 코드 period-core 를 쓰지 않음) */
+const D8 = d => Number(String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'));
+const dOf = n => { const s = String(n); return new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8))); };
+/** 파일들(to 'YYYYMM', v 'YYYY-MM-DD/…') → { lo, end, got } : end = min(각 파일 끝 달 말일, 받은 날)의 가장 이른 값, lo = end 의 12개월 전 다음 날 */
+function windowOf(fs) {
+  let got = 0; const ends = [];
+  for (const f of fs) { if (!f || !/^\d{6}$/.test(String(f.to))) continue; const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(f.v || '')); const g = m ? Number(m[1] + m[2] + m[3]) : 0; if (g && !got) got = g;
+    const me = D8(new Date(Date.UTC(+String(f.to).slice(0, 4), +String(f.to).slice(4, 6), 0))); ends.push(g && g < me ? g : me); }
+  if (!ends.length) return null; const end = Math.min(...ends), e = dOf(end);
+  const back = new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() - 12, 1)); const last = new Date(Date.UTC(back.getUTCFullYear(), back.getUTCMonth() + 1, 0)).getUTCDate();
+  back.setUTCDate(Math.min(e.getUTCDate(), last)); back.setUTCDate(back.getUTCDate() + 1);
+  return { lo: D8(back), end, got };
+}
+const korDay = n => { const s = String(n); return `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월 ${+s.slice(6, 8)}일`; };
 function oracle(files, o) {
-  const end = o.pending ? files.to : closedOf(files.to), lo = o.all ? 0 : Number(ymShift(end, -11) + '01'), hi = o.all ? 1e9 : Number(ymShift(end, 1) + '01'), inBand = a => o.big ? a > 33 && a <= 60 : a > 0 && a <= 33;
+  const WN = files.win, nx = n => { const d = dOf(n); d.setUTCDate(d.getUTCDate() + 1); return D8(d); };
+  const lo = o.all ? 0 : o.oldMonth ? Number(ymShift(closedOf(files.to), -11) + '01') : WN.lo, hi = o.all ? 1e9 : o.oldMonth ? Number(ymShift(closedOf(files.to), 1) + '01') : nx(WN.end), inBand = a => o.big ? a > 33 && a <= 60 : a > 0 && a <= 33;
   const W = [], J = [], rows = [];
   for (const f of [files.v, files.o]) for (const u of (f && f.units) || []) for (const t of (o.dong && u[0] !== o.dong ? [] : u[10] || [])) {
     if (!inBand(t[1])) continue; rows.push(t);
@@ -50,8 +67,9 @@ function oracle(files, o) {
   }
   return { rent: median(W), jeon: median(J), nW: W.length, nJ: J.length, rows };
 }
-function saleOracle(vh, of, to, o) {
-  o = o || {}; const end = o.pending ? to : closedOf(to), lo = Number(ymShift(end, -11) + '01'), hi = Number(ymShift(end, 1) + '01'), A = [];
+function saleOracle(vh, of, to, o, W) {
+  o = o || {}; const end = closedOf(to), dn = n => { const d = dOf(n); d.setUTCDate(d.getUTCDate() + 1); return D8(d); };
+  const lo = o.oldMonth ? Number(ymShift(end, -11) + '01') : W.lo, hi = o.oldMonth ? Number(ymShift(end, 1) + '01') : dn(W.end), A = [];
   if (vh && vh.ta) for (const k of Object.keys(vh.ta)) for (const t of vh.ta[k]) if (t[0] >= lo && t[0] < hi && t[1] > 0 && t[1] <= 33 && (o.direct || t[4] !== 1)) A.push(t[3]);
   if (of && of.units) for (const u of of.units) for (const t of u.t || []) if (t[0] >= lo && t[0] < hi && t[1] > 0 && t[1] <= 33 && (o.direct || t[5] !== 1)) A.push(t[3]);
   return { med: median(A), n: A.length };
@@ -132,21 +150,31 @@ async function runFlow(browser, base, R, v) {
     const rx = await getJSON(base, 'rent/index.json'), k = (rx.sgg[g.v] || {}).k || {};
     const files = { v: k.v ? await getJSON(base, `rent/v/${g.v}.json`) : null, o: k.o ? await getJSON(base, `rent/o/${g.v}.json`) : null };
     files.to = (files.v || files.o || {}).to;
+    const dsrc = k.d ? await getJSON(base, `rent/d/${g.v}.json`) : null;
+    files.win = windowOf([files.v, files.o, dsrc]);
+    if (!files.win) { fail('기간', '자료 끝 달·받은 날을 읽지 못함'); throw new Error('stop'); }
     /** 화면 숫자 ↔ 정답 (o: {big 투룸, dong}) — 이름표 lab 으로 기록 */
     const checkNums = async (lab, o) => {
     const shown = await p.evaluate(() => { const t = s => { const e = document.querySelector(s); return e ? e.textContent.trim() : null; };
-      return { per: t('[data-n="period"]'), basis: t('#res .basis'), wr: t('[data-n="wr"]'), jd: t('[data-n="jd"]'), sa: t('[data-n="sa"]'), empty: !!document.querySelector('#noDeals'), wrr: t('[data-n="wrr"]'),
+      return { per: t('[data-n="period"]'), ptxt: document.querySelector('[data-n="periodText"]') ? document.querySelector('[data-n="periodText"]').innerText.replace(/\s+/g, ' ').trim() : null, basis: t('#res .basis'), wr: t('[data-n="wr"]'), jd: t('[data-n="jd"]'), sa: t('[data-n="sa"]'), empty: !!document.querySelector('#noDeals'), wrr: t('[data-n="wrr"]'),
         rows: [...document.querySelectorAll('#deals tbody tr')].slice(0, 8).map(e => [+e.dataset.ymd, +e.dataset.dep, +e.dataset.rent]) }; });
-    const want = oracle(files, o), wrongs = { '갱신 포함': oracle(files, Object.assign({ renew: 1 }, o)), [o.big ? '원룸 크기' : '투룸 크기']: oracle(files, Object.assign({}, o, { big: !o.big })), '전체 기간': oracle(files, Object.assign({ all: 1 }, o)), '신고 중인 달 포함': oracle(files, Object.assign({ pending: 1 }, o)) };
+    const want = oracle(files, o), wrongs = { '갱신 포함': oracle(files, Object.assign({ renew: 1 }, o)), [o.big ? '원룸 크기' : '투룸 크기']: oracle(files, Object.assign({}, o, { big: !o.big })), '전체 기간': oracle(files, Object.assign({ all: 1 }, o)), '예전 신고 끝난 달까지(달 단위)': oracle(files, Object.assign({ oldMonth: 1 }, o)) };
     if (o.dong) wrongs['동 전체'] = oracle(files, { big: o.big });
     r.nums[lab] = `월세 ${shown.wr || '—'}(정답 ${want.rent ?? '—'}) · 전세 ${shown.jd || '—'}(정답 ${want.jeon ?? '—'})`;
-    /* 기간: 신고 끝난 달까지 12개월(끝 달 = 신고 중이라 뺌) — 화면 기간 표기가 정확히 그 창인지 + 뺀 이유 안내 */
-    const wantPer = `${ymShift(closedOf(files.to), -11)}-${closedOf(files.to)}`;
-    if (shown.per !== wantPer) fail(lab, `기간 표기 ${shown.per} ≠ 신고 끝난 12개월 ${wantPer}`);
-    r.nums[lab] += ` · 기간 ${shown.per}`;
+    /* 기간: 자료가 덮는 마지막 계약일까지 최근 12개월(날짜) — 화면 숨은 값·보이는 글이 정확히 그 날짜인지 + 받은 날 + 최근 달 안내 */
+    const W = files.win, wantPer = `${W.lo}-${W.end}`, gs = String(W.got), sameY = gs.slice(0, 4) === String(W.end).slice(0, 4);
+    const wantTxt = `${korDay(W.lo)} ~ ${korDay(W.end)} 계약 · ${sameY ? `${+gs.slice(4, 6)}월 ${+gs.slice(6, 8)}일` : korDay(gs)}까지 신고된 거래 기준`;
+    if (shown.per !== wantPer) fail(lab, `기간 숨은 값 ${shown.per} ≠ 날짜 창 ${wantPer}`);
+    if (shown.ptxt !== wantTxt) fail(lab, `기간 글 '${shown.ptxt}' ≠ '${wantTxt}'`);
+    if (/^\d{4}년 \d{1,2}월 ~ /.test(shown.ptxt || '')) fail(lab, '기간이 아직 달 이름만(예전 표기)');
+    r.ptxt = shown.ptxt;
+    r.nums[lab] += ` · 기간 ${shown.ptxt || shown.per}`;
     if (!want.nW && !want.nJ) { shown.empty ? pass(lab) : fail(lab, '원자료에 계약이 없는데 숫자를 보여 줌'); r.note = (r.note ? r.note + ' · ' : '') + lab + ' 최근 1년 계약 없음 — 안내 문구 확인'; return shown; }
     if (shown.empty) { fail(lab, '계약이 있는데 없다고 함'); return shown; }
-    if (!/신고가 아직 들어오는 중이라 시세 계산에서 뺐어요/.test(shown.basis || '')) fail(lab, "'신고 중인 끝 달은 뺐어요' 안내가 없음");
+    { const e30 = dOf(W.end); e30.setUTCDate(e30.getUTCDate() + 30); const needNote = D8(e30) > W.got;
+      const note = `가장 최근 달(${+String(W.end).slice(4, 6)}월) 계약은 신고 기한(계약 뒤 30일)이 남아 있어 앞으로 더 들어올 수 있어요.`;
+      if (needNote !== (shown.basis || '').includes(note)) fail(lab, needNote ? '최근 달(신고 중) 안내가 없음' : '신고 기한이 지났는데 최근 달 안내가 있음');
+      if (/시세 계산에서 뺐어요/.test(shown.basis || '')) fail(lab, "예전 '신고 중인 달은 뺐어요' 글이 남음"); }
     const sw = manOf(shown.wr), sj = manOf(shown.jd);
     if (want.nW && !sameRent(sw, want.rent)) fail(lab, `월세 화면 ${shown.wr} ≠ 정답 ${want.rent}`);
     if (want.nJ && !sameMan(sj, want.jeon)) fail(lab, `전세 화면 ${shown.jd} ≠ 정답 ${want.jeon}`);
@@ -186,13 +214,13 @@ async function runFlow(browser, base, R, v) {
     } else if (hrows.length) fail('다가구', '원자료가 없는데 줄이 있음'); else pass('다가구');
     /* 매매 */
     const vh = k.v ? await getJSON(base, `villa/h/${g.v}.json`) : null, of = k.o ? await getJSON(base, `offi/${g.v}.json`) : null;
-    const so = saleOracle(vh, of, files.to), sbad = saleOracle(vh, of, files.to, { direct: 1 }), spend = saleOracle(vh, of, files.to, { pending: 1 });
+    const so = saleOracle(vh, of, files.to, {}, files.win), sbad = saleOracle(vh, of, files.to, { direct: 1 }, files.win), spend = saleOracle(vh, of, files.to, { oldMonth: 1 }, files.win);
     r.nums['원룸 매매'] = `${shown.sa || '—'}(정답 ${so.med ?? '—'})`;
     if (so.n) {
       const sv = manOf(shown.sa);
       if (!sameMan(sv, so.med)) fail('매매', `화면 ${shown.sa} ≠ 정답 ${so.med}`);
       else if (Math.round(sbad.med) !== Math.round(so.med) && sameMan(sv, sbad.med)) fail('매매', '직거래를 넣은 계산과 같음');
-      else if (spend.med != null && Math.round(spend.med) !== Math.round(so.med) && sameMan(sv, spend.med)) fail('매매', '신고 중인 달을 넣은 계산과 같음');
+      else if (spend.med != null && Math.round(spend.med) !== Math.round(so.med) && sameMan(sv, spend.med)) fail('매매', "예전 '신고 끝난 달까지(달 단위)' 계산과 같음");
       else pass('매매');
 
     } else { shown.sa ? fail('매매', '매매 자료가 없는데 값이 보임') : pass('매매'); }

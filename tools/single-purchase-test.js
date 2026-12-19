@@ -276,7 +276,9 @@ function payFlow(E, s, use, id, text) {
   check('상품 안내: 72시간·전액 취소·이용 기간 없음', /id: 'cs_offer'[^]*?72시간 안에 제안을 열어 보지도 않거나[^]*?전액이 자동으로 취소/.test(PR) && (PR.match(/한 번 제공\(이용 기간 없음 · 자동 결제 없음\)/g) || []).length === 3);
   const tbl = site => { const c = { window: { JDJ_SITE: site }, globalThis: {} }; vm.createContext(c); vm.runInContext(PR, c); return (c.window.JDJ_PRODUCTS.table().match(/data-product="([a-z_]+)"/g) || []).map(x => x.slice(14, -1)); };
   const t0 = tbl({});
-  check('공개 상품 표(premium/): 충전형(하트·이사 포인트) 숨김 · 리포트 3종 그대로', t0.indexOf('heart') < 0 && t0.indexOf('move_points') < 0 && ['single', 'pack', 'cy'].every(id => t0.indexOf(id) >= 0), t0);
+  check('공개 상품 표(premium/): 충전형(하트·이사 포인트) 숨김 · 청약 당첨 플랜 그대로 · 미래가치 리포트 2종은 2차 출시 전 숨김(대표 12/20)', t0.indexOf('heart') < 0 && t0.indexOf('move_points') < 0 && t0.indexOf('cy') >= 0 && ['single', 'pack'].every(id => t0.indexOf(id) < 0), t0);
+  const tF = tbl({ FUTURE_ENABLED: true });
+  check('미래가치 공개(FUTURE_ENABLED) 때 리포트 3종 그대로', ['single', 'pack', 'cy'].every(id => tF.indexOf(id) >= 0), tF);
   check('공개 상품 표: 단건 3종은 기능이 열리기 전에는 안 나옴(심사 중 상품 추가 없음)', ['cs_offer', 'cs_accept', 'move_open'].every(id => t0.indexOf(id) < 0));
   const t1 = tbl({ CHARGE_SALE_OPEN: true, COUNSEL_ENABLED: true, MOVE_ENABLED: true });
   check('스위치를 켜면 다시 보임(충전형·단건)', ['heart', 'move_points', 'cs_offer', 'cs_accept', 'move_open'].every(id => t1.indexOf(id) >= 0), t1);

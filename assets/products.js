@@ -15,7 +15,8 @@
   var BRIEF_REFUND = '첫 브리핑을 받기 전에는 결제일부터 7일 안에 전액 환불, 받기 시작한 뒤에는 남은 날만큼 나눠서 환불해 드려요(위약금 없음). 자동으로 다시 결제되지 않아요.';
   var BRIEF_EX = ['자동 결제는 없어요. 30일이 지나면 그대로 끝나고, 끝나기 3일 전과 마지막 날에 알려 드려요.', '특정 단지를 사거나 팔라고 권하지 않아요. 공공 자료를 정리한 정보예요.'];
   var P = [
-    { id: 'single', group: 'report', name: '미래가치 상세 리포트', sub: '관심 단지 1곳', amount: 9900, unit: '1회',
+    /* fv: 미래가치 상품(2차 출시 — 대표 12/04·12/18, 12/20 08:02 '지금 숨겨도 될 듯'). assets/config.js FUTURE_ENABLED(또는 이 기기 미리 보기 ?preview=fv)일 때만 보이고 팔림 */
+    { id: 'single', group: 'report', fv: true, name: '미래가치 상세 리포트', sub: '관심 단지 1곳', amount: 9900, unit: '1회',
       includes: ['최근 3년 시세 흐름 그래프와 지금 시세·최근 6개월 변화·구 평균 대비 위치',
         '오를 이유·조심할 점마다 이 단지 숫자, 과거 비슷한 경우의 결과, 그 의미를 풀어 쓴 설명',
         '1·2·3·5·7년 보유 기간별 미래가치 점수와 과거에 얼마나 맞았는지(적중 기록)',
@@ -26,7 +27,7 @@
       delivery: '결제 즉시 웹 화면 + PDF 저장(전문가라면 내 이름을 넣어 고객에게 보내기)', validity: '결제일부터 90일 열람(PDF로 저장한 파일은 계속 보관)', refund: REPORT_REFUND, refundHref: 'refund/',
       href: 'premium/?p=single', cta: '단지 리포트 선택',
       sample: { title: '예시아파트 84㎡대', rows: [['지금 시세', '9억 8,000만 원(최근 3개월 실거래 중간값)'], ['최근 6개월', '평당가 +2.4%'], ['2년 미래가치 점수', '72점 · 같은 구 상위 30%'], ['오를 이유 ①', '역까지 걸어서 6분 — 과거 비슷한 단지 10곳 중 7곳이 2년 뒤 구 평균보다 더 올랐어요'], ['필요 현금', '3억 1,200만 원(대출 6억 7,000만 원 · 연 4.0% · 30년)'], ['월 상환액', '320만 원'], ['5년 보유 뒤 팔 때 세금', '보유세 합계 1,240만 원 · 양도세 0원(1주택 비과세)'], ['비슷했던 과거 단지 7곳', '5년 뒤 가운데 값 +32%(가장 낮은 곳 −8% ~ 높은 곳 +71%)']] } },
-    { id: 'pack', group: 'report', name: '비교 패키지', sub: '후보 단지 2~3곳', amount: 29000, unit: '1회',
+    { id: 'pack', group: 'report', fv: true, name: '비교 패키지', sub: '후보 단지 2~3곳', amount: 29000, unit: '1회',
       includes: ['고른 단지 2~3곳 각각의 미래가치 상세 리포트 전체(보유 기간별 세금 표·비슷한 과거 단지 사례 포함)',
         '한눈에 비교표: 추정 시세·2년 점수·필요 현금·월 상환·최근 6개월·준공·세대·지하철·하락기 방어',
         '2년 점수가 가장 높은 곳과 필요한 현금이 가장 적은 곳을 한 줄로 정리',
@@ -94,7 +95,7 @@
       sample: { title: '예시 · 가정 이사 요청', rows: [['요청', '예시동 → 예시구 · 3룸 · 12월 20일'], ['연락처 열람', '8,000원 카드 1건 결제'], ['열어 본 업체', '3곳 중 2번째']] } },
     { id: 'dongne', group: 'pro', name: '동네 파트너', sub: '제휴 중개사 · 동마다 3자리', amount: 9900, unit: '1개월',
       includes: ['내 동네 모닝 브리핑 맨 아래 \'우리 동네 한마디\' 칸에 사무소 소개(제휴·광고 표시)', '사무소 동 포함 3개 동까지, 동 하나 더 30일 5,000원', '중개사 플러스 이용권 포함', '30일 이용권을 한 번에 결제(자동 결제 없음 · 한 번에 최대 90일)'],
-      excludes: ['미래가치 점수·순위에는 광고비가 반영되지 않아요.', '중개 거래를 대신 연결하거나 성사를 보장하지 않아요.'],
+      excludes: ['시세·통계·점수·순위에는 광고비가 반영되지 않아요.', '중개 거래를 대신 연결하거나 성사를 보장하지 않아요.'],
       delivery: '승인 다음 날부터 브리핑·동네 화면에 노출', validity: '첫 30일 무료, 그 뒤 30일 이용권을 직접 결제(자동 결제 없음) · 해지는 버튼 하나, 이용권이 끝나는 날까지 이용', refund: '결제 뒤 7일 안에 해지하고 한 번도 보이지 않았다면 전액 환불돼요. 그 밖에는 동네 파트너 약관 7항을 따라요. 자동으로 다시 결제되지 않아요.', refundHref: 'refund/#autopay',
       href: 'dongne/', cta: '동네 파트너 신청',
       sample: { title: '예시 · 우리 동네 한마디', rows: [['예시공인중개사사무소', '예시동 15년 · 이번 주 84㎡ 급매 문의가 늘었어요'], ['표시', '제휴·광고']] } },
@@ -135,7 +136,17 @@
   ];
   var BY = {}; P.forEach(function (p) { BY[p.id] = p; });
   /* gate: 그 설정(assets/config.js)이 true 일 때만 보이는 상품(숨긴 기능의 상품) */
-  function shown(p) { return !!p && (!p.gate || (root.JDJ_SITE || {})[p.gate] === true); }
+  /* fv: 미래가치 상품(단지 리포트·비교 패키지)은 미래가치 공개(assets/config.js FUTURE_ENABLED · ?preview=fv · jdj_fv_preview=1)일 때만.
+     설정 파일을 싣지 않은 화면은 꺼진 것으로 봐요(안전한 쪽) */
+  function fvOn() {
+    try {
+      if (typeof root.JDJ_FV_ON === 'function') return root.JDJ_FV_ON() === true;
+      if ((root.JDJ_SITE || {}).FUTURE_ENABLED === true) return true;
+      if (typeof location !== 'undefined' && /[?&]preview=fv(&|$)/.test(location.search || '')) return true;
+      return typeof localStorage !== 'undefined' && localStorage.getItem('jdj_fv_preview') === '1';
+    } catch (e) { return false; }
+  }
+  function shown(p) { return !!p && (!p.gate || (root.JDJ_SITE || {})[p.gate] === true) && (!p.fv || fvOn()); }
   function get(id) { return shown(BY[id]) ? BY[id] : null; }
   function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }
   function priceText(p) { return p ? won(p.amount) + (p.from ? '부터' : '') + (p.unit === '1개월' ? ' · 1개월' : p.unit === '1회' ? ' · 1회' : '') : ''; }
@@ -347,7 +358,7 @@
   /** 서버 상품 이름(결제 완료 응답 j.product) → 상품 키 */
   function idOfServerName(n) { n = String(n || ''); if (root.JDJ_PAY && root.JDJ_PAY.prodName) n = root.JDJ_PAY.prodName(n);   // 옛 이름(재배포 전 서버)은 pay.js 변환표로
     return ({ '단지 리포트': 'single', '비교 패키지': 'pack', '청약 당첨 플랜': 'cy' })[n] || ''; }
-  var api = { buyerTrialOn: buyerTrialOn, LIST: P.filter(shown), ALL: P, shown: shown, ctxFromKeys: ctxFromKeys, idOfServerName: idOfServerName, BRIEF_LINK: BRIEF_LINK, briefCard: briefCard, briefUrl: briefUrl, get: get, box: box, table: table, fill: fill, priceText: priceText, sampleHref: sampleHref, won: won, first: first, soon: soonOpen, style: style, CSS: CSS };
+  var api = { fvOn: fvOn, FV_IDS: P.filter(function (p) { return p.fv; }).map(function (p) { return p.id; }), buyerTrialOn: buyerTrialOn, get LIST() { return P.filter(shown); }, ALL: P, shown: shown, ctxFromKeys: ctxFromKeys, idOfServerName: idOfServerName, BRIEF_LINK: BRIEF_LINK, briefCard: briefCard, briefUrl: briefUrl, get: get, box: box, table: table, fill: fill, priceText: priceText, sampleHref: sampleHref, won: won, first: first, soon: soonOpen, style: style, CSS: CSS };
   root.JDJ_PRODUCTS = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

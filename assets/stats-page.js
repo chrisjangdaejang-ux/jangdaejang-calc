@@ -39,7 +39,7 @@ function viewResult(r,req){
  // 공용 응답은 잠정 달을 포함한 최신 12개 월만 전달: 12개월 비교에서 첫 달 하나가 그래프 밖일 수 있다.
  const total=expected.reduce((a,x)=>a+(x.n||0),0), full=expected.length===req.months;
  if(new Set(expected.map(x=>x.ym)).size!==expected.length||expected.some(x=>x.n===null)||(!full&&!(req.months===12&&expected.length===11&&points.some(p=>p.partial)))||(full?total!==v.now:total>v.now))return null;
- return {kind:req.kind,code:req.code,area:String(v.area||''),kindKo:String(v.kindKo||''),from:String(v.from),to:String(v.to),now:v.now,yago:safeN(v.yago),pct:typeof v.pct==='number'&&Number.isFinite(v.pct)?v.pct:null,points,asOf:String(r.asOf||''),notes:(Array.isArray(r.assume)?r.assume:[]).filter(x=>typeof x==='string')};
+ return {kind:req.kind,code:req.code,months:req.months,area:String(v.area||''),kindKo:String(v.kindKo||''),from:String(v.from),to:String(v.to),now:v.now,yago:safeN(v.yago),pct:typeof v.pct==='number'&&Number.isFinite(v.pct)?v.pct:null,points,asOf:String(r.asOf||''),notes:(Array.isArray(r.assume)?r.assume:[]).filter(x=>typeof x==='string')};
 }
 function mapHref(kind,code,geo){
  if(!codeOK(code))return '';
@@ -103,7 +103,11 @@ function districtOptions(){
 }
 function show(r,v){
  const result=$('result');result.replaceChildren();result.hidden=false;
- result.append(el('h3',v.area+' · '+v.kindKo),el('p',ym(v.from)+'~'+ym(v.to)+' 계약 · '+v.asOf,'note'));
+ /* 기간은 실제 날짜로(대표 2026-12-20 08:02 '통계가 있는 날짜로 표기') — 건수 비교라 신고 끝난 달까지(assets/period-core.js volLabel) */
+ const PDv=root.JDJ_PERIOD, VL=PDv&&PDv.volLabel?PDv.volLabel(v.to,v.months||+$('months').value,v.asOf):null;
+ const pt=el('p',VL?VL.text:ym(v.from)+'~'+ym(v.to)+' 계약 · '+v.asOf,'note');pt.id='periodText';
+ result.append(el('h3',v.area+' · '+v.kindKo),pt);
+ if(VL&&v.yago!==null)result.append(el('p','1년 전 같은 기간: '+PDv.dayKo(VL.yago.from)+' ~ '+PDv.dayKo(VL.yago.to)+' 계약','note'));
  const metrics=el('div',null,'metrics');
  [['최근 '+$('months').value+'개월',fmt(v.now)],['1년 전 같은 기간',fmt(v.yago)],['전년 대비',v.pct===null?'비교 불가':(v.pct>0?'+':'')+v.pct+'%']].forEach(([l,n])=>{const box=el('div',l,'metric');box.append(el('strong',n));metrics.append(box);});
  result.append(metrics,el('h3','월별 거래 건수'));
@@ -114,7 +118,7 @@ function show(r,v){
  if(detail){const d=el('a',v.kind==='house_rent'?'같은 지역 전월세 상세·동 위치 보기':['villa','off'].includes(v.kind)?'같은 지역 건물 검색·상세 지도 보기':'같은 지역 실거래 상세 보기');d.href=detail;d.id='detailLink';links.append(d);result.append(links);}
  if(h){const a=el('a',v.kind==='apt'?'선택 지역 거래량 지도 보기':'선택 지역 중심 거래 지도 보기');a.href=h;a.id='mapLink';links.append(a);result.append(links,el('p','지도는 별도의 거래 자료·기간·필터를 사용하고 화면 범위에 인접 지역이 함께 보일 수 있어요. 위 거래량 합계와 동일하다고 단정하지 않아요.','note'));}
  else {result.append(el('p',v.kind==='house_rent'?'전월세 상세의 지도는 동 가운데 위치와 주변 아파트를 보여 줘요. 단독·다가구 전월세 거래 지도는 아니에요.':'이 부동산 종류의 지역 전체 거래 지도는 아직 연결되지 않았어요.','note'));if(related){const a=el('a',related.label);a.href=related.href;links.append(a);result.append(links);}}
- const ul=el('ul',null,'note');v.notes.forEach(t=>ul.append(el('li',t)));result.append(ul);
+ const ul=el('ul',null,'note');v.notes.filter(t=>!(VL&&/^가장 최근 달\(/.test(t))).forEach(t=>ul.append(el('li',t)));result.append(ul);
  const src=el('a','국토교통부 실거래가 공개시스템');src.href='https://rt.molit.go.kr/';src.target='_blank';src.rel='noopener noreferrer';result.append(src);
 }
 $('sido').onchange=()=>{districtOptions();saveSelection(false);};$('district').onchange=()=>{resetResult();renderTopics();saveSelection(false);};$('months').onchange=()=>{resetResult();saveSelection(false);};

@@ -103,6 +103,26 @@
       pack: { name: '비교 패키지', amount: 29000, min: 2, max: 3, desc: '후보 단지 2~3곳' },
       cy: { name: '청약 당첨 플랜', amount: 9900, min: 1, max: 1, desc: '청약 공고 1곳 · 당첨되면 내 돈 계획표·청약 전략표·입주 때 영향을 준 요인' }   // 키 평형 자리 'cy'+공고번호(assets/cy-price.js)
     },
+    /* 미래가치 상품(단지 리포트·비교 패키지)은 2차 출시 — 대표 12/04·12/18 · 12/20 08:02 '지금 숨겨도 될 듯'(카드사 심사용으로 열어 두지 않음).
+       assets/config.js FUTURE_ENABLED(또는 이 기기 미리 보기 ?preview=fv · jdj_fv_preview=1)가 아니면 상품 안내·결제 화면이 결제로 이어지지 않고 아래 안내만 보여요.
+       서버(tools/agent-backend.gs FUTURE_SALE_OPEN)도 같은 상품의 주문을 거절해요. 이미 산 리포트 다시 보기(premium/view)는 그대로 열려요. */
+    FV_PLANS: ['single', 'pack'],
+    isFvPlan(p) { return P.FV_PLANS.indexOf(String(p || '')) >= 0; },
+    fvOpen() {
+      try {
+        if (typeof window.JDJ_FV_ON === 'function') return window.JDJ_FV_ON() === true;
+        if ((window.JDJ_SITE || {}).FUTURE_ENABLED === true) return true;
+        return /[?&]preview=fv(&|$)/.test(location.search || '') || localStorage.getItem('jdj_fv_preview') === '1';
+      } catch (e) { return false; }
+    },
+    /** 지금 팔 수 있는 상품인지(미래가치 상품은 2차 출시 전에는 아님) */
+    sellable(p) { return !!P.PRODUCTS[p] && (!P.isFvPlan(p) || P.fvOpen()); },
+    /** 미래가치 상품 '2차 출시 때 열려요' 안내(결제 단추 없음) */
+    fvClosedHtml() {
+      return '<div class="msg info" id="fvClosed" role="status" style="margin:16px 0"><b>미래가치 상세 리포트·비교 패키지는 2차 출시 때 열려요.</b><br>'
+        + '단지의 앞날을 점수로 보여 드리는 기능이라, 과거 자료로 충분히 맞는지 확인을 마친 뒤 열어 드릴게요. 지금은 결제할 수 없고, 돈이 나가지 않아요.<br>'
+        + '시세·실거래·대출·세금 계산과 전세 안전 점검은 지금 모두 무료로 쓸 수 있어요.</div>';
+    },
     /* 예전 상품 이름 → 지금 이름(2026-11-27 청약 상품 이름 변경, 키 cy 그대로). 서버 재배포 전 주문·예전 주문도 새 이름으로 보이게 */
     LEGACY: { '청약 분양가 리포트': '청약 당첨 플랜' },
     prodName(s) { s = String(s == null ? '' : s); Object.keys(P.LEGACY).forEach(function (o) { s = s.split(o).join(P.LEGACY[o]); }); return s; },

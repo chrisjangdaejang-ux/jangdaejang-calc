@@ -66,6 +66,11 @@ const fmt = n => Number(n).toLocaleString('en-US');
 /** 받침 있으면 '이에요', 없으면 '예요' */
 function ieyo(w) { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '이에요' : '예요'; }
 const ymLabel = ym => `${ym.slice(0, 4)}년 ${Number(ym.slice(4, 6))}월`;
+/* 실제 날짜 표시(대표 2026-12-20 08:02 '통계가 있는 날짜로 표기') — 이 파일은 따로 받아 쓰여서(타이밍 워크플로) 화면 assets/period-core.js 와 같은 글을 여기 따로 둠
+   '2026년 10월 1일 ~ 31일 계약' · 신고분 '12월 19일까지' */
+const lastDay = ym => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(4, 6)), 0)).getUTCDate();
+const monthDays = ym => `${ymLabel(ym)} 1일 ~ ${lastDay(ym)}일`;
+function mdOf(ms, refYm) { if (ms == null) return ''; const p = kstParts(ms); return String(p.y) === String(refYm).slice(0, 4) ? `${p.mo}월 ${p.d}일` : `${p.y}년 ${p.mo}월 ${p.d}일`; }
 
 /* ---------- 실거래 건수(manifest: {시군구: {YYYYMM: {n, ts}}}) ---------- */
 function sumManifest(mf) {
@@ -157,20 +162,23 @@ function todayStat(aptMf, index, nowMs, srcMs) {
   const up = rows.slice().sort((x, y) => y.pct - x.pct || y.a - x.a)[0];
   const dn = rows.slice().sort((x, y) => x.pct - y.pct || y.a - x.a)[0];
   const kr = Math.round((t1 - t0) / t0 * 1000) / 10;
-  const M = ymLabel(ym), M0 = ymLabel(ym0), sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
-  const method = `시군구별로 ${M} 아파트 매매 신고 건수를 ${M0}과 비교(두 달 모두 100건 이상인 ${rows.length}개 시군구). 신고 기한(계약 후 30일)이 지난 달만 써요.`;
-  const basis = { source: `${TRADE_SRC}(아파트 매매)`, period: `${M} vs ${M0}`, method, month: ym, base_month: ym0, n_sgg: rows.length };
+  const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
+  /* 실제 날짜: 비교한 계약 기간(그 달 1일~말일)과 자료를 받은 날(아파트 매매 원천 마지막 성공 시각) */
+  const D = monthDays(ym), D0 = monthDays(ym0), got = srcMs != null ? mdOf(srcMs, ym) : '';
+  const method = `시군구별로 ${D} 계약 아파트 매매 신고 건수를 ${D0} 계약과 비교(두 달 모두 100건 이상인 ${rows.length}개 시군구). 신고 기한(계약 후 30일)이 지난 달만 써요.`;
+  const basis = { source: `${TRADE_SRC}(아파트 매매)`, period: `${D} 계약 vs ${D0} 계약${got ? ` · ${got}까지 신고분` : ''}`, method, month: ym, base_month: ym0, n_sgg: rows.length,
+    from: `${ym}01`, to: `${ym}${lastDay(ym)}`, got: srcMs != null ? kstDay(srcMs) : null };
   const cand = [];
   if (up.pct > 0) cand.push({ k: 'sgg_up', title: '거래가 가장 많이 늘어난 곳',
-    text: `${M} 아파트 매매가 1년 전보다 가장 많이 늘어난 곳은 ${up.sd} ${up.nm}${ieyo(up.nm)}. ${fmt(up.b)}건 → ${fmt(up.a)}건(${sg(up.pct)})이에요.`, value: up.pct, area: { code: up.c, name: `${up.sd} ${up.nm}` } });
+    text: `${D} 계약 기준, 아파트 매매가 1년 전 같은 달보다 가장 많이 늘어난 곳은 ${up.sd} ${up.nm}${ieyo(up.nm)}. ${fmt(up.b)}건 → ${fmt(up.a)}건(${sg(up.pct)})이에요.`, value: up.pct, area: { code: up.c, name: `${up.sd} ${up.nm}` } });
   if (dn.pct < 0) cand.push({ k: 'sgg_down', title: '거래가 가장 많이 줄어든 곳',
-    text: `${M} 아파트 매매가 1년 전보다 가장 많이 줄어든 곳은 ${dn.sd} ${dn.nm}${ieyo(dn.nm)}. ${fmt(dn.b)}건 → ${fmt(dn.a)}건(${sg(dn.pct)})이에요.`, value: dn.pct, area: { code: dn.c, name: `${dn.sd} ${dn.nm}` } });
+    text: `${D} 계약 기준, 아파트 매매가 1년 전 같은 달보다 가장 많이 줄어든 곳은 ${dn.sd} ${dn.nm}${ieyo(dn.nm)}. ${fmt(dn.b)}건 → ${fmt(dn.a)}건(${sg(dn.pct)})이에요.`, value: dn.pct, area: { code: dn.c, name: `${dn.sd} ${dn.nm}` } });
   cand.push({ k: 'kr_total', title: '전국 아파트 거래량',
-    text: `${M} 전국 아파트 매매는 ${fmt(t1)}건으로, 1년 전 ${fmt(t0)}건보다 ${kr >= 0 ? '늘었어요' : '줄었어요'}(${sg(kr)}).`, value: kr, area: { code: '00', name: '전국' } });
+    text: `${D} 계약 기준, 전국 아파트 매매는 ${fmt(t1)}건으로, 1년 전 같은 달 ${fmt(t0)}건보다 ${kr >= 0 ? '늘었어요' : '줄었어요'}(${sg(kr)}).`, value: kr, area: { code: '00', name: '전국' } });
   const dayNo = Math.floor((nowMs + KST) / 864e5);
   const pick = cand[dayNo % cand.length];
   const out = Object.assign({ date: kstDay(nowMs) }, pick, { basis: pick.k === 'kr_total'
-    ? Object.assign({}, basis, { method: `전국 시군구의 ${M} 아파트 매매 신고 건수 합계를 ${M0}과 비교. 신고 기한(계약 후 30일)이 지난 달만 써요.` }) : basis });
+    ? Object.assign({}, basis, { method: `전국 시군구의 ${D} 계약 아파트 매매 신고 건수 합계를 ${D0} 계약과 비교. 신고 기한(계약 후 30일)이 지난 달만 써요.` }) : basis });
   Object.assign(out, stamp(srcMs, nowMs));
   return out;
 }
