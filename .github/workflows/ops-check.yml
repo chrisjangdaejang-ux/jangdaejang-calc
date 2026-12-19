@@ -1,0 +1,31 @@
+name: 운영 점검(등기 시험 키·중개사 자동 확인)
+# 대표 2026-12-19 승인 '등기 1차 출시 필수 + 시험'(engine #279) · 중개사 등록번호 자동 확인(engine #416).
+# 서버 v181 guardSandboxCheck(등등기고 시험 키 dgg_test_ 일 때만 — 실제 키면 서버가 거절, 주문·결제 없음) ·
+# dpVerifyCheck(공공데이터 중개사무소 표준데이터로 match/mismatch/notfound 상태만)을 PUSH_TOKEN(기존 비밀값)으로 불러
+# 숫자·상태만 기록해요. 이름·전화·금액·고유번호·키는 서버가 돌려주지 않음. 수동 실행만.
+on:
+  workflow_dispatch:
+    inputs:
+      which: { description: 'guard | dp | both', required: false, default: 'both' }
+permissions:
+  contents: read
+concurrency:
+  group: jdj-ops-check
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 점검(숫자·상태만)
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          WHICH: ${{ github.event.inputs.which || 'both' }}
+        run: node tools/ops-check.js "$WHICH"
