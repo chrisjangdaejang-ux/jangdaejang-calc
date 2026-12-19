@@ -6,7 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v179 변경 요약 한 줄(대표 12/19 engine #416 전국 노출 권역 적용 · ChatGPT #417 미충족 8건): 중개사 노출 지역을 시군구 대신 공식 집계로 만든 권역(data/agent-zone-map.json — 사무소 권역 1곳은 사무소 시군구+동으로 고정, 추가 2곳 같은 시·도·세종 생활권 예외)으로 — 없는 코드·잘못된 값·나뉜 시군구 통째 선택(우회) 거절, 변경은 줄 한 번에 저장(실패 시 예전 값 유지), 예전 회원 시군구 추가 지역은 그 시군구에서 사무소가 가장 많은 권역으로 읽고 관리 화면에 안내(이용 기간 그대로), 승인됐어도 만료일 없으면 노출 안 함. 가격·결제 변경 없음. 되돌리기: v178.
+ * v179 변경 요약 한 줄(대표 12/19 engine #416 전국 노출 권역 적용 · ChatGPT #417 미충족 8건): 중개사 노출 지역을 시군구 대신 공식 집계로 만든 권역(data/agent-zone-map.json — 사무소 권역 1곳은 사무소 시군구+동으로 고정, 추가 2곳 같은 시·도·세종 생활권 예외)으로 — 없는 코드·잘못된 값·나뉜 시군구 통째 선택(우회) 거절, 변경은 줄 한 번에 저장(실패 시 예전 값 유지), 예전 회원 시군구 추가 지역은 그 시군구에서 사무소가 가장 많은 권역으로 읽고 관리 화면에 안내(이용 기간 그대로), 승인됐어도 만료일 없으면 노출 안 함. 공공데이터 응답 두 모양({response:{header,body}}·{header,body}) 모두 읽기(중개사무소 자동 확인·집계). 가격·결제 변경 없음. 되돌리기: v178.
  * v178 변경 요약 한 줄(engine #367 12/19 2차 재시험 — 무주택 7년 16점은 맞혔지만 일반 AI 비교에서 예치금·기간 기산점 안내가 빠짐): 규칙 57 ⑦ 에 무주택기간 시작 시점·통장 예치금·공급 유형 함께 짚기. 지시문만. 되돌리기: v177.
  * v177 변경 요약 한 줄(engine #367 12/19 1차 재시험 6/10 통과 — 남은 청약 가점·전망): 규칙 57 ⑦ 청약 가점 항목을 말하면 chungyak 으로 항목 점수부터 ⑧ 전망에서 시세 없으면 거래량·공급으로 조건부 판단·예산 수준. 지시문만. 되돌리기: v176.
  * v176 변경 요약 한 줄(대표 12/19 engine #416 '전국 모든 지역의 실제 중개사무소 수를 확인해서 세부 노출 권역 확정'): GitHub Actions 전용(PUSH_TOKEN) brkCensus — 공공데이터포털 중개사무소 표준데이터(기존 DATA_GO_KR_KEY)를 쪽마다 받아 시도·시군구·읍면동별 사무소 수·좌표 합계·등록번호 짧은 지문·기준일만 돌려줌(이름·대표자·전화·지번 안 돌려줌·저장 안 함) · brkCensusVw — 브이월드 영업 상태 대조(되면). 새 유료 API·키·트리거·시트 없음. 되돌리기: v175.
@@ -8240,7 +8240,7 @@ function dpVerify(a) {
   let items = [];
   try {
     const j = dpGetJson('https://api.data.go.kr/openapi/tn_pubr_public_med_office_api?serviceKey=' + dpKeyParam(key) + '&pageNo=1&numOfRows=20&type=json&estblRegNo=' + encodeURIComponent(a.reg));
-    const h = j && j.response && j.response.header, body = j && j.response && j.response.body;
+    const R0 = j && (j.response || j), h = R0 && R0.header, body = R0 && R0.body;   // v179: 응답이 {response:{header,body}} 또는 {header,body} 두 모양(engine #416 12/19 실제 확인)
     if (!h) return { st: 'unknown', why: '공공 자료 응답을 읽지 못했어요(' + (j && j.http ? 'http ' + j.http : '형식') + ')', src: 'std' };
     if (String(h.resultCode) !== '00' && String(h.resultCode) !== '03') return { st: 'unknown', why: '공공 자료 오류 ' + String(h.resultCode) + ' ' + String(h.resultMsg || '').slice(0, 40), src: 'std' };
     const it = body && body.items; items = Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [];
@@ -16228,8 +16228,8 @@ function brkPart(addr, road) {
 }
 function brkAddrKey(lot, road) { return brkPart(lot, false) + '~' + brkPart(road, true); }
 function brkItems(j) {
-  const body = j && j.response && j.response.body, it = body && body.items;
-  return { head: j && j.response && j.response.header, total: Number(body && body.totalCount) || 0, items: Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [] };
+  const R0 = j && (j.response || j), body = R0 && R0.body, it = body && body.items;   // v179: {header,body} 모양도
+  return { head: R0 && R0.header, total: Number(body && body.totalCount) || 0, items: Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [] };
 }
 const BRK_CAT_KEY = /(sttus|stts|Stts|Sttus|SeCd|Se$|Clsc|clsc)/;
 const BRK_NO_KEY = /(Nm|Addr|addr|Telno|telno|phone|Phone|No$|no$|rprsv|brkr|Hmpg|hmpg)/;

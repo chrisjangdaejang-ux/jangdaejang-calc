@@ -10,7 +10,7 @@ const fetched = [];
 const fake = (i) => ({ estblRegNo: '41570-2020-0000' + i, medOfficeNm: '가짜공인중개사사무소' + i, rprsvNm: '홍길동', telno: '031-000-000' + i,
   lctnLotnoAddr: i % 2 ? '경기도 김포시 고촌읍 신곡리 12' + i : '경기도 김포시 풍무동 3' + i + '-1', lctnRoadNmAddr: '경기도 김포시 김포한강4로 ' + i + ' (풍무동)',
   latitude: '37.6' + i, longitude: '126.7' + i, crtrYmd: '2026-12-01', opbizLreaClscSe: i % 3 ? '공인중개사' : '법인' });
-const pdResp = (p) => ({ response: { header: { resultCode: '00' }, body: { totalCount: 7, items: p === 1 ? [0, 1, 2, 3, 4].map(fake) : p === 2 ? [fake(5), fake(6), fake(1)] : [] } } });
+const pdResp = (p) => (p === 2 ? (x => x.response) : (x => x))({ response: { header: { resultCode: '00' }, body: { totalCount: 7, items: p === 1 ? [0, 1, 2, 3, 4].map(fake) : p === 2 ? [fake(5), fake(6), fake(1)] : [] } } });   // 2쪽은 {header,body} 모양(실제 응답)
 const resp = (o, code) => ({ getResponseCode: () => code || 200, getContentText: () => JSON.stringify(o) });
 const ctx = {
   console,
