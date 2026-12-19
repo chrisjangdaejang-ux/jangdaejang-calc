@@ -287,7 +287,7 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
 <main class="wrap">
   <span class="tag" id="mineTag">내 집 시세</span>
   <h1 id="mineH1">우리 집, <em>지금 얼마</em>일까요?<br>앞으로는 어떨까요?</h1>
-  <p class="lead" id="mineLead">단지 이름을 찾으면 최근 시세와 실거래, 가격 흐름을 볼 수 있어요. 미래가치 예측은 검증된 결과만 공개해요.</p>
+  <p class="lead" id="mineLead">단지 이름을 찾으면 최근 시세와 실거래, 가격 흐름을 볼 수 있어요.<span data-fv> 미래가치 예측은 검증된 결과만 공개해요.</span></p>
 
 
   <div class="mtabs" role="tablist" aria-label="부동산 종류" id="mtabs"><button type="button" role="tab" data-t="a" class="on" aria-selected="true">아파트</button><button type="button" role="tab" data-t="v" aria-selected="false">빌라</button><button type="button" role="tab" data-t="o" aria-selected="false">오피스텔</button><button type="button" role="tab" data-t="c" aria-selected="false">상가·건물</button></div>
@@ -418,6 +418,10 @@ const num = s => { const v = parseInt(String(s || '').replace(/[^\d]/g, ''), 10)
 let IX = null, LABEL = null, EVD = null, SUP = null, MH = null, MREG = false, DEVP = null, POL = null;
 /* 새 분석 설명(assets/narrative.js) — 대표 승인(11/20)으로 기본 적용, ?nar=0 이면 예전 설명 */
 const NARON = !/[?&]nar=0(&|$)/.test(location.search) && !!window.JDJ_NAR;
+/* 미래가치(점수·근거·불러오는 중 안내·상세 리포트 링크)는 2차 출시(대표 12/04·12/18 '2차 전에 잘못된 점수가 화면에 나가면 안 됨', engine #381) —
+   assets/config.js FUTURE_ENABLED(지도·홈·전체 기능·순위와 같은 켜기 값)일 때만. 시세·추이·실거래는 그대로. 미리 보기: ?preview=fv · jdj_fv_preview=1 */
+const FV = (() => { try { return (window.JDJ_SITE && window.JDJ_SITE.FUTURE_ENABLED === true) || /[?&]preview=fv(&|$)/.test(location.search) || localStorage.getItem('jdj_fv_preview') === '1'; } catch (e) { return false; } })();
+if (!FV) document.querySelectorAll('[data-fv]').forEach(e => { e.hidden = true; });
 const PL = window.JDJ_PLAIN;
 const P = window.JDJ_PRICE;
 const LIST = {}, GROUPS = {}, SMAP = {};
@@ -625,7 +629,7 @@ function stat(d){
   jdjStat('interest_profile', {from:'mine', sido:jdjStat.sido(sidoName(d.code)), sgg:sggName(d.code)});
 }
 function render(d, map, units){
-  const u0 = d.bands.find(x => x[3] === S.band), f = M.scoreOf(u0, map) || {}, has = M.hasScore(u0);
+  const u0 = d.bands.find(x => x[3] === S.band), f0 = M.scoreOf(u0, map) || {}, f = FV ? f0 : Object.assign({}, f0, { fv: null }), has = M.hasScore(u0);   // 2차 전: 점수 숫자(fv)는 어디에도 쓰지 않음(준공·세대수 등 단지 정보는 그대로)
   const homes = loadHomes(), id = M.homeId({code:d.code, dong:d.dong, jibun:d.jibun, apt:d.apt, band:S.band}), mine = homes.find(h => M.homeId(h) === id);
   /* 평형 안 전용면적 고르기(공개 칸 13, 타입이 여럿일 때만): 고른 값 → 저장한 내 집 값 → 가장 많이 거래된 면적. u = 고른 면적 기준 행(시세·변동·근거·저장), u0 = 평형 전체(추이·실거래 목록) */
   const AT = M.areaTypes(u0), AP = M.areaPick(AT, S.ar || (mine && mine.ar)), u = AP ? M.areaUnit(u0, AP.a, IX.months) : u0, ALT = u !== u0;
@@ -762,7 +766,7 @@ function render(d, map, units){
     ${f.lg != null ? `<p class="basis" style="margin-top:10px">${esc((M.reasons({lg:f.lg, ln:f.ln}, {apt:d.apt, dong:d.dong})[0]) || '')}</p>` : ''}
   </div>
 
-  <div class="panel">
+  ${FV ? `<div class="panel" id="fvSec">
     <h2>미래가치 점수와 근거<small>공개 자료에 있는 점수를 그대로 보여 드려요 (2년 보유 기준, 같은 시·도 단지 비교)</small></h2>
     ${f.fv != null && window.JDJ_CONF ? JDJ_CONF.html(JDJ_CONF.build(f, {MH, sido: sidoName(d.code), cnt: c}), {more: '../guide/method/#conf'}) : ''}
     ${f.fv != null ? (NARON ? JDJ_NAR.html(JDJ_NAR.build(f, {apt:d.apt, dong:d.dong, code:d.code, band:S.band, area:u0[4], IX, EV:EVD, MH, SP:SUP, PL, year:new Date().getFullYear(), s:u0[6], regionUsed:MREG, jibun:d.jibun, pol:POL, dev: DEVP ? {data:DEVP, u:{code:d.code, dong:d.dong, jibun:d.jibun}, o:{apt:d.apt, sggName}} : null}), {id:'narM', premKey: pk, premTrack:'mine_to_premium'})
@@ -771,7 +775,7 @@ function render(d, map, units){
       : has && CUR && CUR.d.key === d.key && CUR.scoreWait ? `<p class="note" style="font-size:15px" id="scoreWait">미래가치 점수를 불러오는 중이에요… 시세·추이·실거래는 위에서 먼저 확인할 수 있어요.</p>`
       : !has ? `<p class="note" style="font-size:15px">거래가 적어 미래가치 점수는 아직 매기지 않아요(최근 3년 ${u0[5]}건). 시세·추이·거래량과 실거래 목록은 위에서 확인할 수 있어요.</p>`
       : `<p class="note" style="font-size:15px">이 단지·평형은 아직 미래가치 점수가 없어요. 점수를 매길 거래 자료가 충분히 쌓이면 자동으로 보여 드려요.</p>${rs.length ? `<ul class="why">${rs.map(rli).join('')}</ul>` : ''}`}
-  </div>
+  </div>` : ''}
 
   <div class="panel" id="fxSec" hidden></div>
 
@@ -810,7 +814,7 @@ function render(d, map, units){
       <a class="main" href="../switch/?src=mine&amp;sd=${encodeURIComponent(S.sd)}&amp;d=${encodeURIComponent(d.key)}&amp;b=${encodeURIComponent(S.band)}"><b>이 집 팔고 갈아타기 계산 →</b><small>양도세·매도 후 남는 돈·새 대출 (이 단지·평형을 지금 집으로 넣어 드려요)</small></a>
       ${(sm.price || (last && last.price)) && window.JDJ_PRICE ? `<a href="${esc(JDJ_PRICE.loanHref({src:'mine', price: sm.price || last.price, code: d.code, apt: d.apt, band: S.band, area: u[4]}))}" data-track="mine_to_loan"><b>이 집 대출 한도 계산하기 →</b><small>최근 시세·지역을 채워 LTV·DSR 한도와 매달 갚을 돈을 보여 드려요</small></a>` : ''}
       <a href="../tax/"><b>이 집 세금 계산 →</b><small>양도세·취득세·보유세</small></a>
-      ${has ? `<a href="../premium/?p=single&amp;k=${encodeURIComponent(pk)}"><b>이 단지 미래가치 상세 리포트 (유료) →</b><small>보유 기간별 근거·오를/내릴 이유·적중 기록 상세</small></a>` : ''}
+      ${has && FV ? `<a href="../premium/?p=single&amp;k=${encodeURIComponent(pk)}"><b>이 단지 미래가치 상세 리포트 (유료) →</b><small>보유 기간별 근거·오를/내릴 이유·적중 기록 상세</small></a>` : ''}
     </div>
   </div>
 

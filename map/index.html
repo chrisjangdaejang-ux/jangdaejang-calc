@@ -1182,7 +1182,7 @@ function regPanel(focus){
   const per = chartInd ? `<div class="rp-per"><div class="seg" role="group" aria-label="기간">${RC.PERIODS.filter(p => REG.freq !== 'w' || p.m && p.m <= 36).map(p => `<button type="button" data-per="${p.id}" class="${REG.per === p.id ? 'on' : ''}" aria-pressed="${REG.per === p.id}">${p.t}</button>`).join('')}</div>`
     + (wk && ind.id === 'price' ? `<div class="seg" role="group" aria-label="월간·주간"><button type="button" data-fq="m" class="${REG.freq === 'm' ? 'on' : ''}">월간</button><button type="button" data-fq="w" class="${REG.freq === 'w' ? 'on' : ''}">주간</button></div>` : '') + '</div>' : '';
   const pl = RC.pastLine(ind.id, EV || null, sd.id, sd.short, R && R.used);
-  const tag = pl.used === true ? '<b class="tag use">미래가치 점수에 넣는 지표</b>' : pl.used === false ? '<b class="tag ref">참고 지표(미래가치 점수엔 안 씀)</b>' : '';
+  const tag = !FV_ON ? '' : pl.used === true ? '<b class="tag use">미래가치 점수에 넣는 지표</b>' : pl.used === false ? '<b class="tag ref">참고 지표(미래가치 점수엔 안 씀)</b>' : '';   // 미래가치 2차 전에는 점수 관련 이름표 없음
   const pastTxt = pl.past ? `${esc(pl.past)} <small>(${esc(pl.span)} ${esc(sd.short)} 사례)</small>` : EV === null ? '과거 사례를 불러오고 있어요…' : '이 지표가 과거 집값과 맞았는지는 아직 정리된 자료가 없어요.';
   const loading = RS.st === 'wait' ? '<p class="rp-src">지역 자료를 불러오고 있어요…</p>' : RS.st === 'err' ? '<p class="rp-src">지역 자료를 불러오지 못했어요. 가격 변화·거래량·전세가율만 보여요.</p>' : '';
   el.innerHTML = `<div class="grab"></div>
@@ -1230,7 +1230,9 @@ function regGu(r, sd, R, ind){
   } else if (ind.id === 'vol') {
     const v = RC.vol(x.c);
     h = `${nm} ${v && v.pct != null ? sgnB(v.pct) : ''}`;
-    kv = v ? `<span>최근 1년 <b>${RC.n0(v.y1)}건</b></span>${v.y0 != null ? `<span>그 전 1년 <b>${RC.n0(v.y0)}건</b></span>` : ''}` : '';
+    const vt = IX && IX.months ? String(IX.months[IX.months.length - 1]) : '', vok = vt ? RC.ymAdd(vt, -1) : '';
+    kv = v ? `<span>${vok ? esc(RC.ymDot(RC.ymAdd(vok, -11))) + '~' + esc(RC.ymDot(vok)) : '최근 12개월'} <b>${RC.n0(v.y1)}건</b></span>${v.y0 != null ? `<span>그 전 12개월 <b>${RC.n0(v.y0)}건</b></span>` : ''}` : '';
+    if (v && vt) more = `<p class="rp-gpast">${esc(ymKo(vt))}은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요 — 통계 화면과 같은 기준이에요.</p>`;
   } else if (ind.id === 'sup') {
     const s = g.sup || [0, 0, 0, 0];
     h = `${nm} <em>${RC.n0(s[0] + s[1] + s[2])}세대</em> <small>3년 안 입주 예정</small>`;
@@ -1252,7 +1254,7 @@ function regGu(r, sd, R, ind){
 }
 function regRank(rows, ind){
   const L = RC.rank(rows), max = Math.max(0, ...L.map(r => Math.abs(r.st.v || 0))), dv = !!DIV[ind.id];
-  const head = { price: '구별 가격 변화', vol: '구별 거래량 증감(최근 1년)', sup: '구별 입주 예정(3년 안)', uns: '구별 미분양', jr: '구별 전세가율', out: '구별 외지인 매입 비율', dev: '구별 정비구역 수' }[ind.id];
+  const head = { price: '구별 가격 변화', vol: '구별 거래량 증감(신고 끝난 최근 12개월)', sup: '구별 입주 예정(3년 안)', uns: '구별 미분양', jr: '구별 전세가율', out: '구별 외지인 매입 비율', dev: '구별 정비구역 수' }[ind.id];
   return `<div class="rp-rank"><h4>${head}</h4>` + L.map(r => {
     const v = r.st.v, w = v == null || !max ? 0 : Math.abs(v) / max * (dv ? 50 : 100);
     const col = r.st.tone === 'few' ? '#B0B8C1' : dv ? (v >= 0 ? RC.COL.up : RC.COL.dn) : RC.COL.seq;
@@ -1265,7 +1267,7 @@ function regSrc(ind, R, cur){
   const ixn = cur && cur.st && cur.st.src === 'idx' ? ((src.ix || {})[REG.freq === 'w' ? 'ws' : 'ms'] || {}) : null;
   if (ind.id === 'price') return ixn ? `출처: 한국부동산원 ${REG.freq === 'w' ? '주간' : '월간'} 아파트 매매가격지수${ixn.desc ? '(' + esc(ixn.desc) + ' 기준)' : ''}. 평당가는 국토교통부 실거래가(${esc(ymKo(to))}까지).`
     : `출처: 국토교통부 아파트 매매·전월세 실거래가(${esc(ymKo(to))}까지, 직거래·해제 제외). 평당가 = 전용 3.3㎡당 값, 구 안 모든 거래의 3개월 중간값이에요. 증감은 고른 기간 처음 달과 마지막 달 평당가를 비교했어요.`;
-  if (ind.id === 'vol') return `출처: 국토교통부 아파트 매매 실거래가(${esc(ymKo(to))}까지 신고분). 최근 12개월 거래 건수를 그 전 12개월과 비교했어요.`;
+  if (ind.id === 'vol') return `출처: 국토교통부 아파트 매매 실거래가(${esc(ymKo(to))}까지 신고분, 직거래 제외). 신고가 끝난 최근 12개월(${esc(ymKo(RC.ymAdd(to, -12)))}~${esc(ymKo(RC.ymAdd(to, -1)))}) 거래 건수를 그 전 12개월과 비교했어요. 가장 최근 달(${esc(ymKo(to))})은 신고가 아직 들어오는 중이라 비교에서 뺐어요(통계 화면과 같은 기준).`;
   if (ind.id === 'jr') return `출처: 국토교통부 아파트 매매·전월세 실거래가(${esc(ymKo(to))}까지). 전세가율 = 구 전체 전셋값 ÷ 집값이에요.`;
   if (ind.id === 'sup') return `출처: ${esc((src.sup || {}).nm || '청약홈 분양 모집공고')}${(src.sup || {}).at ? '(' + esc(src.sup.at) + ' 확인)' : ''}. 공고의 입주예정월·공급 세대를 더했어요. 재건축·재개발 조합원 몫은 공고에 없어 빠져요.`;
   if (ind.id === 'uns') return `출처: ${esc((src.uns || {}).nm || '')}${(src.uns || {}).ym ? '(' + esc(ymKo(src.uns.ym)) + ' 기준)' : ''}.`;
@@ -1285,7 +1287,8 @@ function regCharts(r, ind){
     barChart(bx, RC.bars(s, P.m).map(b => ({ lab: b.lab, v: b.pct, txt: RC.sgn(b.pct), col: b.pct >= 0 ? RC.COL.up : RC.COL.dn })), true, P.m && P.m <= 12 ? '매매 평당가 월별 증감' : '매매 평당가 해마다 증감(그해 마지막 달 기준)');
   } else if (ind.id === 'vol') {
     box.innerHTML = '';
-    barChart(bx, (r.x.c || []).map((v, i) => ({ lab: (+String(IX.months[i]).slice(4)) === 1 ? String(IX.months[i]).slice(2, 4) + '년' : '', v, txt: `${ymKo(IX.months[i])} ${v}건`, col: RC.COL.seq })), false, '월별 매매 건수(최근 3년)');
+    const nM = (r.x.c || []).length;
+    barChart(bx, (r.x.c || []).map((v, i) => ({ lab: (+String(IX.months[i]).slice(4)) === 1 ? String(IX.months[i]).slice(2, 4) + '년' : '', v, txt: `${ymKo(IX.months[i])} ${v}건${i === nM - 1 ? '*' : ''}`, col: i === nM - 1 ? '#B0B8C1' : RC.COL.seq })), false, '월별 매매 건수(최근 3년 · 회색* = 신고 중인 달, 잠정)');
   } else if (ind.id === 'sup') {
     const s = r.g.sup || [0, 0, 0];
     box.innerHTML = '';
@@ -1683,12 +1686,14 @@ function focusCard(all){
     : !F.jibun && F.kind !== 'a' ? `${place} 가운데를 보여 드려요. 주변 아파트 시세와 개발·교통 예정을 함께 볼 수 있어요.`
     : `이 ${subj}${jo} 건물별 지도 위치 자료가 아직 없어 ${place} 가운데를 점선 동그라미로 보여 드려요. 실제 위치와 다를 수 있어요.`;
   const gNote = '';
+  /* 아파트가 아닌 종류(빌라·오피스텔·단독·원룸·상가 건물)로 왔을 때: 지도에 보이는 핀은 주변 '아파트' 단지 — 그 종류 거래 지도가 아님을 그대로(engine #381 ChatGPT 12/19) */
+  const scope = F.kind !== 'a' && MJ.what ? MJ.what({ kind: F.kind, g: F.g, dong: F.dong, jibun: F.jibun, ll: F.ll, est: F.est }).note : '';
   const src = P.prec === 'exact' && /^[ovc]$/.test(F.kind) ? '건물 위치: 행정안전부 주소정보(도로명주소 건물 출입구 위치)를 약 100m 단위로 줄여 보여 드려요.' : '';   // 공공 주소 좌표(소수 셋째 자리) — 출처 표시
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(P.name || F.name || P.label)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc([sggName(P.code), P.dong, kind].filter(Boolean).join(' · '))}</p>
     <dl class="kv">${F.price > 0 ? (P.prec === 'est' ? `<dt>거래금액</dt><dd><b>${esc(M.won(F.price))}</b></dd>` : `<dt>최근 시세</dt><dd><b>${esc(M.won(F.price))}</b><small>결과 화면과 같은 값이에요</small></dd>`) : ''}${P.prec === 'est' && F.facts ? `<dt>건축물대장</dt><dd>${esc(F.facts)}</dd>` : ''}</dl>
     ${P.prec === 'est' ? `<p class="note loc est"><b>추정 위치 · 공개 자료(건축물대장)로 맞춰 본 결과예요</b><br>신고된 면적·준공·용도가 한 건물과만 맞았어요. 약 100m 단위이고 지번은 공개하지 않아요. 실제와 다를 수 있어요.<br><small>${F.est === 'p' ? '위치는 행정안전부 주소정보 좌표 기준이에요' : '위치는 지도 서비스 좌표 기준 추정이에요'}</small></p>` : ''}
-    ${where ? `<p class="note loc">${where}${esc(gNote)}</p>` : ''}${src ? `<p class="note">${esc(src)}</p>` : ''}
+    ${where ? `<p class="note loc">${where}${esc(gNote)}</p>` : ''}${scope ? `<p class="note" id="mapScope">${esc(scope.replace('주변 아파트 단지가 함께 보여요', '지도의 단지 표시는 주변 아파트예요'))}.</p>` : ''}${src ? `<p class="note">${esc(src)}</p>` : ''}
     ${back ? `<div class="acts" style="grid-template-columns:1fr">${back}</div>` : ''}`;
   showSheet();
   reveal(P.lat, P.lng);
