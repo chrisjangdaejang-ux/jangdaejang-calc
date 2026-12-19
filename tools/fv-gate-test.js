@@ -56,5 +56,17 @@ check('④ all/ 에 부동산 통계(stats/) 칸', /href="\.\.\/stats\/"[^>]*>[\
 check('④ 공용 이전으로 이름표에 stats/', /'stats\/': \['부동산 통계'\]/.test(back));
 check('④ stats/ 화면이 있음', fs.existsSync(path.join(ROOT, 'stats/index.html')));
 
+/* ⑤ 창 제목·검색 설명(2026-12-20): 1차 글에는 '미래가치'가 없고, 원래 글은 [data-fv-text]·[data-fv-content] 에 남겨 켜면 되돌림 */
+for (const f of ['index.html', 'mine/index.html', 'map/index.html', 'rank/index.html']) {
+  const h = read(f), head = h.slice(0, h.indexOf('</head>'));
+  const tags = (head.match(/<title[^>]*>[^<]*<\/title>|<meta [^>]*>|<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/g) || []);
+  const shown = tags.map(t => t.replace(/\sdata-fv-(text|content)="[^"]*"/g, '')).join('\n');
+  check(`⑤ ${f} 창 제목·검색 설명(보이는 값)에 미래가치 없음`, !/미래가치/.test(shown), (shown.match(/.{0,30}미래가치.{0,20}/g) || []));
+  const keep = tags.filter(t => /data-fv-(text|content)="/.test(t));
+  check(`⑤ ${f} 바꾼 글마다 원래 글(미래가치 포함)을 남김`, keep.length >= 1 && keep.every(t => /data-fv-(text|content)="[^"]*미래가치/.test(t)), keep.length);
+}
+check('⑤ 켜면 되돌리는 처리: config(JDJ_FV_RESTORE)·순위 화면 안', /window\.JDJ_FV_RESTORE = function/.test(cfg) && /if \(!window\.JDJ_FV_ON\(\)\) return; window\.JDJ_FV_RESTORE\(\)/.test(cfg.replace(/typeof document === 'undefined' \|\| /, '')) && /if \(FV\) \{ document\.querySelectorAll\('\[data-fv-text\]'\)/.test(rank));
+check('⑤ 제목을 바꾸는 화면(내 집 시세·지도·홈)은 config.js 를 실음', ['index.html', 'mine/index.html', 'map/index.html'].every(f => /assets\/config\.js/.test(read(f))));
+
 console.log(`\nfv-gate-test: ${ok} 통과, ${bad} 실패`);
 process.exit(bad ? 1 : 0);

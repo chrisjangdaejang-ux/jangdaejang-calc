@@ -27,7 +27,8 @@
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/rent-core.js?v=7"></script>
-<script src="../assets/oneroom-core.js?v=1"></script>
+<script src="../assets/period-core.js?v=1"></script>
+<script src="../assets/oneroom-core.js?v=2"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -220,7 +221,8 @@ function render(){
   if (!CUR) return;
   const B = O.bandOf(S.b), m = CUR.meta, to = m.to, f = CUR.files;
   const deals = O.rentDeals(f, { band: S.b, dong: S.dong, to });
-  const st = O.rentStats(deals, to, 12);
+  /* 시세(중간값)는 신고 끝난 달까지 12개월 — 끝 달은 신고(계약 뒤 30일 안)가 들어오는 중이라 뺌(assets/period-core.js · 지도·통계와 같은 완결월, engine #381) */
+  const cto = O.closedTo(to), st = O.rentStats(deals, cto, 12);
   const place = `${sidoName(CUR.g)} ${sggName(CUR.g)}${S.dong ? ' ' + S.dong : ''}`;
   CUR.deals = deals; CUR.st = st;
   saveUrl();
@@ -228,19 +230,19 @@ function render(){
   /* 지도 위치(assets/map-geo.json)는 법정동코드의 시·군·구 전부를 담아요(2026-12-19, tools/map-geo-test.js) — 모든 지역에 지도 단추 */
   const mapBtn = window.JDJ_MAPJ ? JDJ_MAPJ.btn({ kind: 'r', g: CUR.g, dong: S.dong, name: (S.dong || sggName(CUR.g)) + ' ' + B.label }, 'top', '', 'oneroom_to_map') : '';
   const w = st.wolse, j = st.jeonse, conv = (j.n >= 3 && w.n >= 3) ? O.convRate(j.dep.med, w.dep.med, w.rent.med) : null;
-  const period = `${O.ymKo(st.from)} ~ ${O.ymKo(st.to)}`;
+  const period = `${O.ymKo(st.from)} ~ ${O.ymKo(st.to)}`, pend = `${O.ymKo(to)} 계약은 신고가 아직 들어오는 중이라 시세 계산에서 뺐어요(최근 계약 목록에는 보여요).`;
   const kindRows = st.byKind.filter(x => x.w.n || x.j.n).map(x => `<tr><td class="kd">${O.KL[x.k]}<small>${(x.w.n + x.j.n).toLocaleString('ko-KR')}건</small></td><td class="num">${x.w.n ? rentS(x.w.med) : '—'}<small>${x.w.n ? '보증금 ' + manS(x.wd.med) : ''}</small></td><td class="num">${x.j.n ? manS(x.j.med) : '—'}</td></tr>`).join('');
   const none = !w.n && !j.n;
   $('res').innerHTML = `
   <div class="panel">
-    <div class="dhead"><div><h2>${esc(place)} ${B.label} 시세</h2><div class="loc">빌라·오피스텔 ${esc(B.desc)} · ${period} 계약</div></div><div class="mapj-row">${mapBtn}</div></div>
+    <div class="dhead"><div><h2>${esc(place)} ${B.label} 시세</h2><div class="loc">빌라·오피스텔 ${esc(B.desc)} · ${period} 계약<span data-n="period" hidden>${st.from}-${st.to}</span></div></div><div class="mapj-row">${mapBtn}</div></div>
     ${none ? `<div class="empty" id="noDeals" style="margin-top:12px">${period} 동안 이 지역 빌라·오피스텔 ${B.label} 신규 전월세 계약이 신고되지 않았어요.${S.dong ? ' 동을 \'동 전체\'로 바꿔 보세요.' : ''} 아래 단독·다가구 자료가 있으면 함께 확인해 보세요.</div>` : `
     <div class="stats" id="sts">
       <div class="st key"><div class="k">월세 (보통)</div><div class="v" data-n="wr">${w.n ? '월 ' + rentS(w.rent.med) : '—'}</div><div class="d">${w.n ? '보증금 ' + manS(w.dep.med) + ' · ' + w.n.toLocaleString('ko-KR') + '건' : '월세 계약이 없어요'}</div></div>
       <div class="st"><div class="k">월세 가운데 절반 범위</div><div class="v" data-n="wrr">${w.n >= 4 ? rRange(w.rent.p25, w.rent.p75) : '—'}</div><div class="d">${w.n >= 4 ? '보증금 ' + mRange(w.dep.p25, w.dep.p75) : '계약이 적어 범위를 보여 드리지 않아요'}</div></div>
       <div class="st"><div class="k">전세 (보통)</div><div class="v" data-n="jd">${j.n ? manS(j.dep.med) : '—'}</div><div class="d">${j.n ? (j.n >= 4 ? '가운데 절반 ' + mRange(j.dep.p25, j.dep.p75) + ' · ' : '') + j.n.toLocaleString('ko-KR') + '건' : '전세 계약이 없어요'}</div></div>
     </div>
-    <p class="basis">'보통'은 ${period} 신규 계약을 금액 순서로 줄 세웠을 때 한가운데 값(중간값)이에요. '가운데 절반'은 너무 싸거나 비싼 계약 4분의 1씩을 빼고 남은 범위예요.${st.renew ? ` 기존 세입자의 갱신 계약 ${st.renew.toLocaleString('ko-KR')}건은 인상 상한(5%) 때문에 새로 구하는 집 시세와 달라서 뺐어요.` : ''}</p>
+    <p class="basis">'보통'은 ${period} 신규 계약을 금액 순서로 줄 세웠을 때 한가운데 값(중간값)이에요. '가운데 절반'은 너무 싸거나 비싼 계약 4분의 1씩을 빼고 남은 범위예요. ${pend}${st.renew ? ` 기존 세입자의 갱신 계약 ${st.renew.toLocaleString('ko-KR')}건은 인상 상한(5%) 때문에 새로 구하는 집 시세와 달라서 뺐어요.` : ''}</p>
     ${kindRows ? `<div class="tbl"><table><thead><tr><th>종류</th><th class="num">월세 (보통)</th><th class="num">전세 (보통)</th></tr></thead><tbody>${kindRows}</tbody></table></div>` : ''}`}
   </div>
   ${none ? '' : `
@@ -334,7 +336,7 @@ function drawCharts(){
   const jf = (v, ax) => ax ? (v >= 10000 ? (Math.round(v / (ax < 1000 ? 100 : 1000)) / (ax < 1000 ? 100 : 10)) + '억' : Math.round(v).toLocaleString('ko-KR') + '만') : manS(v);
   line($('chW'), s.months, s.rent, rf, '#4338CA');
   line($('chJ'), s.months, s.jeon, jf, '#0B8A5A');
-  $('chTbl').innerHTML = `<table><thead><tr><th>달</th><th class="num">월세 중간값</th><th class="num">전세 중간값</th></tr></thead><tbody>${s.months.map((mm, i) => [mm, i]).reverse().map(([mm, i]) => `<tr><td>${O.ymKo(mm)}</td><td class="num">${s.rent[i] == null ? '—' : rentS(s.rent[i])}<small>${s.nr[i]}건</small></td><td class="num">${s.jeon[i] == null ? '—' : manS(s.jeon[i])}<small>${s.nj[i]}건</small></td></tr>`).join('')}</tbody></table>`;
+  $('chTbl').innerHTML = `<table><thead><tr><th>달</th><th class="num">월세 중간값</th><th class="num">전세 중간값</th></tr></thead><tbody>${s.months.map((mm, i) => [mm, i]).reverse().map(([mm, i]) => `<tr><td>${O.ymKo(mm)}${mm > O.closedTo(m.to) ? '<small class="pend">신고 중(잠정)</small>' : ''}</td><td class="num">${s.rent[i] == null ? '—' : rentS(s.rent[i])}<small>${s.nr[i]}건</small></td><td class="num">${s.jeon[i] == null ? '—' : manS(s.jeon[i])}<small>${s.nj[i]}건</small></td></tr>`).join('')}</tbody></table>`;
 }
 function calc(){
   const n = id => { const v = String($(id).value).replace(/[^\d.]/g, ''); return v === '' ? '' : +v; };
@@ -351,12 +353,12 @@ function drawSale(){
   if (!CUR.sale){ return; }
   const { vh, of } = CUR.sale, to = CUR.meta.to;
   if (!vh && !of){ box.innerHTML = '<div class="empty">이 지역은 빌라·오피스텔 매매 자료가 없어요.</div>'; return; }
-  const all = O.saleDeals(vh, of, { band: S.b, dong: S.dong, to }), st = O.saleStats(all, to, 12);
+  const all = O.saleDeals(vh, of, { band: S.b, dong: S.dong, to }), st = O.saleStats(all, O.closedTo(to), 12);   // 전월세와 같은 기간(신고 끝난 달까지)
   CUR.saleDeals = all; CUR.saleSt = st;
   if (!st.n){ box.innerHTML = `<div class="empty">최근 1년 동안 이 지역 ${O.bandOf(S.b).label} 매매 신고가 없어요.</div>`; return; }
   const rows = all.slice(0, 10).map(d => `<tr data-ymd="${d.ymd}" data-amt="${d.amt}"><td class="dt">${O.ymdDot(d.ymd)}</td><td><span class="ctag ${d.k}">${O.KL[d.k]}</span> ${esc(nameOf(d))}<small>${esc(d.dong)} · 전용 ${d.area}㎡${d.floor > 0 ? ' · ' + d.floor + '층' : d.floor < 0 ? ' · 지하' : ''}${d.direct ? ' · 직거래' : ''}</small></td><td class="num">${manS(d.amt)}</td></tr>`).join('');
   box.innerHTML = `<div class="stats s2"><div class="st"><div class="k">매매 (보통)</div><div class="v" data-n="sa">${manS(st.amt.med)}</div><div class="d">${st.n.toLocaleString('ko-KR')}건</div></div><div class="st"><div class="k">가운데 절반 범위</div><div class="v">${st.n >= 4 ? mRange(st.amt.p25, st.amt.p75) : '—'}</div><div class="d">${st.n >= 4 ? '너무 싸거나 비싼 4분의 1씩 뺀 범위' : '거래가 적어요'}</div></div></div>
-  <p class="basis">직거래 ${st.direct.toLocaleString('ko-KR')}건은 가족 간 거래 등이 섞일 수 있어 '보통'·범위 계산에서 뺐어요(아래 목록에는 표시).</p>
+  <p class="basis">${O.ymKo(st.from)} ~ ${O.ymKo(st.to)} 계약(${O.ymKo(to)}은 신고 중이라 뺌). 직거래 ${st.direct.toLocaleString('ko-KR')}건은 가족 간 거래 등이 섞일 수 있어 '보통'·범위 계산에서 뺐어요(아래 목록에는 표시).</p>
   <div class="tbl"><table id="sdeals"><thead><tr><th>계약일</th><th>집</th><th class="num">매매가</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function drawHouse(){
