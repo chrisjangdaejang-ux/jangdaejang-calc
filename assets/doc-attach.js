@@ -100,7 +100,7 @@ body.dat-lock{overflow:hidden}`;
   /* 등기부 분석은 기존 파일 그대로(전세 안전 점검·지킴이와 같은 판정) — 처음 필요할 때만 불러옴 */
   async function regLibs(base) {
     loadCss(base + 'assets/diag.css?v=1');
-    await loadJs(base + 'assets/guard-core.js?v=5', () => !!root.JDJ_GUARD);
+    await loadJs(base + 'assets/guard-core.js?v=6', () => !!root.JDJ_GUARD);
     await loadJs(base + 'assets/diag.js?v=1', () => !!root.JDJ_DIAG);
     await loadJs(base + 'assets/reg-upload.js?v=3', () => !!root.JDJ_REGUP);
   }
