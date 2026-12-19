@@ -173,6 +173,7 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
       check(`길잡이 정상: "${q}" → ${id} 그대로(안내 카드로 가로채지 않음)`, st.id === id && !(ia && ia.id === 'scope_loan'), { ia: ia && ia.id, st: st.id }); }
     const jin = GC.infoAnswer('아파트 전세 3억 들어가려는데 전세대출 얼마나 나와?');
     check('길잡이 정상: 전세로 들어가기 계산은 기존 rent_in(보통 80% 가정) 그대로', jin && jin.id === 'rent_in', jin && jin.id);
+    for (const q of ['아 전세대출은 4억이야', '정정할게. 전세대출 잔액은 4억이야', '기존 대출이 3천 있어요']) { const ia = GC.infoAnswer(q); check(`길잡이: 대출 금액을 고치거나 알려 주는 말 "${q}"은 안내 카드로 가로채지 않음`, !(ia && ia.id === 'scope_loan'), ia && ia.id); }
     const mth = GC.infoAnswer('상가 대출 1억 연 5% 원리금균등 10년 월 상환액');
     check('길잡이: 상가 대출 월 상환액 계산 질문은 안내 카드로 가로채지 않음', !(mth && mth.id === 'scope_loan'), mth && mth.id);
   }

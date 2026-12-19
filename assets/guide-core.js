@@ -583,11 +583,13 @@
   /* calc #385: 대화 거래 범위(assets/asst-deal-scope.js — AI 비서와 같은 규칙). 상가·건물·토지·오피스텔 매수나 전세·월세 보증금(임차) 문장이면
      주택 매매 대출 시나리오(대출 한도·예산·특례대출 등)로 계산하지 않음 — 길잡이(solve/·첫 화면)도 확인 방법·조건부 안내 카드(INFO scope_loan)로 */
   const DSC = () => root.JDJ_DSCOPE || (typeof require === 'function' ? (() => { try { return require('./asst-deal-scope.js'); } catch (e) { return null; } })() : null);
-  const LOAN_Q = f => /(대출|한도|LTV|DSR|빌릴|빌려|융자|담보)/i.test(f) && !/(월상환|원리금|상환액|이자(가|는)?얼마|이자차이|금리(가|는)?(얼마|오르|내리))/.test(f);
+  /* 대출을 '묻는' 말만('대출 얼마·가능·한도·몇 프로') — '아 전세대출은 4억이야'처럼 가진 대출 금액을 고치는 말은 아님(전세→매매 상담 정정 그대로) */
+  const LOAN_Q = f => (/(한도|LTV|DSR|빌릴|빌려|몇프로|몇퍼센트)/i.test(f) || /(대출|융자|담보)\S{0,6}(얼마|가능|되나|될까|되요|돼요|돼\?|되\?|나와|나올|나오|받을|받으|받아|몇|어떻게|\?)/.test(f))
+    && !/(월상환|원리금|상환액|이자(가|는)?얼마|이자차이|금리(가|는)?(얼마|오르|내리))/.test(f) && !/(정정|잔액|잔금)/.test(f);
   function scopeOfText(t) { const DS = DSC(); if (!DS) return null; try { const st = DS.read([String(t || '')], { G: API }); return DS.blockOf(st) ? st : null; } catch (e) { return null; } }
   function chatStart(text, D, ctx, mem) {
     const r = classify(text, D, ctx);
-    if (r.top && DSC() && DSC().HOUSE_LOAN_SC[r.top.id] && scopeOfText(text)) { r.blocked = r.top.id; r.top = null; }   // calc #385
+    if (r.top && DSC() && DSC().HOUSE_LOAN_SC[r.top.id] && LOAN_Q(String(text || '').replace(/\s/g, '')) && scopeOfText(text)) { r.blocked = r.top.id; r.top = null; }   // calc #385 — 대출을 묻는 말만(상가 취득세·부대비용 질문은 그대로)
     if (!r.top) return { id: '', a: {}, from: {}, r, skip: [], tries: 0 };
     const sc = D.sc.find(x => x.id === r.top.id);
     const st = { id: sc.id, a: {}, from: {}, skip: [], tries: 0, alts: r.alts.map(x => x.id) };
