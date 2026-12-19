@@ -275,6 +275,8 @@ async function homeEntry(p, base, C) {
 }
 
 (async () => {
+  /* 합치기 전 전체 시험(pr-test.yml: tools/*-test.js 를 5분 안에 하나씩)에서는 건너뜀 — 브라우저 160번·바깥 자료를 받는 긴 시험이라 직접 실행(또는 CAT_E2E=1)으로만 */
+  if (process.env.CI && process.env.CAT_E2E !== '1') { console.log('카테고리 끝까지 시험: CI 에서는 건너뜀(직접 실행: node tools/category-e2e-test.js)'); process.exit(0); }
   fs.mkdirSync(OUT, { recursive: true });
   let base = process.env.CAT_BASE, srv = null;
   if (!base) { const S = require('./e2e/server'); const port = +(process.env.CAT_PORT || 8796); srv = await S.start(port); base = `http://127.0.0.1:${port}${L.SITE}`; console.log('시험 대상: 이 저장소 파일 + 공개 데이터 ' + ((S.snapshot().sha || '').slice(0, 12) || S.snapshot().origin)); }
