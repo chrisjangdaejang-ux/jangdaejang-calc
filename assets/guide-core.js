@@ -602,6 +602,8 @@
   /* 대출 기본 가정 금리 하나(calc #385 H1 — 계산 카드 4% vs AI 본문 4.5%): 대출 계산기 엔진(loan-core ctx) 기본값을 계산 카드·이자 안내·AI 도구가 함께 씀 */
   const LOAN_DEF = () => root.JDJ_LOAN || (typeof require === 'function' ? (() => { try { return require('./loan-core.js'); } catch (e) { return null; } })() : null);
   const DEF_RATE = () => { const D = DSC(); return D && D.defRate ? D.defRate(LOAN_DEF()) : 4; };
+  /** 문장에 기존 대출 매달 납입액·1년 원리금(공용 표 debtMon·debtPay)이 있나 */
+  const existingPay = t => { const D = DSC(); if (!D || !D.amountsOf) return false; try { return D.amountsOf(t, { moneys, extract }).some(a => a.role === 'debtMon' || a.role === 'debtPay'); } catch (e) { return false; } };
   /** 이자·원리금 계산의 원금 — 금액 역할 공용 표(asst-deal-scope principalOf). 1년 원리금·매달 납입액·소득 등이면 null */
   const loanPrincipal = t => { const D = DSC(); if (!D || !D.principalOf) { const m0 = moneys(String(t || ''))[0]; return m0 || null; } try { return D.principalOf(t, { moneys, extract }); } catch (e) { return null; } };
   /* 대출을 '묻는' 말만('대출 얼마·가능·한도·몇 프로') — '아 전세대출은 4억이야'처럼 가진 대출 금액을 고치는 말은 아님(전세→매매 상담 정정 그대로) */
@@ -2567,7 +2569,7 @@
           ex: '잔금 날 집주인이 새로 대출을 받으면 그 근저당이 내 전입신고(다음 날 효력)보다 앞설 수 있어요 — 계약서에 "잔금 다음 날까지 담보 설정 금지" 특약을 넣으세요. 매매 시세와 보증금을 알려 주시면 전세가율과 보증보험 가능 여부를 계산해 드려요.',
           src: ['lh3', { nm: '주택임대차보호법 제3조의7(임대인의 정보 제시 의무)', url: 'https://www.law.go.kr/법령/주택임대차보호법/제3조의7' }, { nm: '국세징수법 제109조(미납국세 등의 열람)', url: 'https://www.law.go.kr/법령/국세징수법/제109조' }, 'hug', { nm: '찾기쉬운 생활법령정보 — 부동산등기부 확인', url: 'https://www.easylaw.go.kr/CSA/template/hwp/csm/649/3-1-2-15/parsed/content.view.html' }],
           asOf: '2026년 12월 16일 국가법령정보센터·HUG 상품개요 확인' }; } },
-    { id: 'kb_loan_inv', sc: 'loan_limit', tool: true, when: f => /(월|매달|매월|한달|달마다)/.test(f) && /(상환|갚|납입|원리금|낼수|낼돈)/.test(f) && /(빌릴|빌려|대출받을|원금|얼마까지|한도|최대)/.test(f) && /(계산|공식|얼마|방법|역산|몇|구하|어떻게)/.test(f),
+    { id: 'kb_loan_inv', sc: 'loan_limit', tool: true, when: (f, t) => /(월|매달|매월|한달|달마다)/.test(f) && /(상환|갚|납입|원리금|낼수|낼돈)/.test(f) && /(빌릴|빌려|대출받을|원금|얼마까지|한도|최대)/.test(f) && /(계산|공식|얼마|방법|역산|몇|구하|어떻게)/.test(f) && !existingPay(t),   // 기존 대출 매달 납입액·1년 원리금을 알려 주는 말은 '월 상환액 → 빌릴 원금' 공식이 아님(calc #385 H1 실제 AI 50538689636 MON#1)
       make: (f, t, M) => {
         const pay = KB_LAB(M, t, /(월|매달|매월|한\s*달|달마다)\S{0,4}\s*$/) || (M.length === 1 ? M[0] : null);
         const rm = /(\d+(?:\.\d+)?)\s*%/.exec(t), yr = /(\d{1,2})\s*년/.exec(t), rp = rm ? +rm[1] : null, n = yr ? +yr[1] * 12 : null;

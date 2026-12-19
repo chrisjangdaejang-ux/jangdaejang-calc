@@ -286,6 +286,10 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
     for (const [q, P, r, y] of [['대출 4억 받으면 한 달 이자 얼마', 40000, DEF, 30], ['대출 2억 연 5% 10년 원리금 얼마', 20000, 5, 10], ['대출 잔액 1억 남았는데 한 달 이자 얼마예요?', 10000, DEF, 30], ['기존 대출 금리 5%, 잔액 1억인데 한 달 이자 얼마예요?', 10000, 5, 30], ['기존 대출 1년 원리금 600만이고 대출 3억 더 받으면 한 달 이자 얼마?', 30000, DEF, 30]]) {
       const ia = GC.infoAnswer(q, { tool: true }), i = r / 100 / 12, pmt = Math.round(P * i / (1 - Math.pow(1 + i, -y * 12)));
       check(`규칙 안내 정상: "${q}" → 원금 ${P}·연 ${r}%·${y}년(원리금 균등 월 ${pmt}만)`, ia && ia.id === 'loan_pay' && ia.head.indexOf(DS.won(P).replace(' 원', '')) === 0 && ia.head.indexOf(`연 ${r}%`) > 0 && ia.nums[1].k === `원리금 균등 ${y}년` && ia.nums[1].v === `한 달 약 ${DS.won(pmt)}`, ia && { head: ia.head, nums: ia.nums }); }
+    { const cx = '금천구 아파트 6억 사려는데 대출 한도 얼마나 돼요? 연봉 7천이에요 기존 대출 월 납입액이 50만 원이에요', ia = GC.infoAnswer(cx, { tool: true }), cp = GC.infoAnswer('월 상환액 150만 원이면 얼마까지 빌릴 수 있어요?', { tool: true });
+      check("규칙 안내: 앞 말 + '기존 대출 월 납입액 50만' → '월 상환액 → 빌릴 원금' 공식 카드 아님(실제 AI 50538689636 MON#1) · 감당할 상환액 질문은 공식 카드 그대로", !(ia && ia.id === 'kb_loan_inv') && cp && cp.id === 'kb_loan_inv', { ia: ia && ia.id, cp: cp && cp.id }); }
+    { const q = '매달 150만 원씩 갚을 수 있으면 이자 얼마예요 대출', ia = GC.infoAnswer(q, { tool: true });
+      check(`규칙 안내: 감당할 상환액 "${q}" → 150만 원을 새 원금으로 한 이자 카드 아님`, !(ia && ia.id === 'loan_pay'), ia && ia.id); }
     check('기본 가정 금리 하나: 대출 계산기 엔진(loan-core) 기본값 = 길잡이 질문 기본값(scenarios lrate def)', DEF === E.L.ctx({ g: 'reg' }).rate && DEF === R.D.q.lrate.def, [DEF, R.D.q.lrate.def]);
   }
 
