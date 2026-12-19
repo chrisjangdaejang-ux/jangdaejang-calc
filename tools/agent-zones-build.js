@@ -120,8 +120,9 @@ function bisect(nodes, max, maxParts) {
   const weight = g => g.reduce((s, x) => s + x.n, 0);
   for (let guard = 0; guard < 500; guard++) {
     parts.sort((a, b) => weight(b) - weight(a));
-    const g = parts[0];
-    if (weight(g) <= max || g.length < 2 || (maxParts && parts.length >= maxParts)) break;
+    const gi = parts.findIndex(p => p.length >= 2 && weight(p) > max);   // 한 동뿐인 큰 묶음은 건너뛰고 나눌 수 있는 가장 큰 묶음
+    if (gi < 0 || (maxParts && parts.length >= maxParts)) break;
+    const g = parts[gi];
     const lat0 = g.reduce((s, x) => s + x.p[1], 0) / g.length, k = Math.cos(lat0 * Math.PI / 180);
     const W = g.map(x => x.n + 0.5), sw = W.reduce((a, b) => a + b, 0);
     const mx = g.reduce((s, x, i) => s + W[i] * x.p[0] * k, 0) / sw, my = g.reduce((s, x, i) => s + W[i] * x.p[1], 0) / sw;
@@ -131,7 +132,7 @@ function bisect(nodes, max, maxParts) {
     const s = g.map(x => ({ x, t: (x.p[0] * k - mx) * ux + (x.p[1] - my) * uy })).sort((a, b) => a.t - b.t || a.x.code.localeCompare(b.x.code));
     const half = weight(g) / 2; let acc = 0, cut = 1, best = Infinity;
     for (let i = 0; i < s.length - 1; i++) { acc += s[i].x.n; const d = Math.abs(acc - half); if (d < best) { best = d; cut = i + 1; } }
-    parts.shift();
+    parts.splice(gi, 1);
     parts.push(s.slice(0, cut).map(o => o.x), s.slice(cut).map(o => o.x));
   }
   return parts;
@@ -176,10 +177,11 @@ function build(census, opt) {
     /* 분류 기준 수: 국토부 등록현황(시군구 공식 수)이 있으면 그것, 없으면 표준데이터 수. 표준데이터에 이 시군구 사무소가 하나도 없으면 '세부 분할 자료 대기' — 시군구 전체 1권역(지금과 같은 노출) */
     const regN = REG && REG[g] != null ? REG[g] : null, basis = regN != null ? regN : n + un, pending = n + un === 0;
     const cls = sd === '11' || basis >= RULE.A_MIN ? 'A' : basis >= RULE.B_MIN ? 'B' : 'C';
-    const S = sgg[g] = { name, sido: E.sido[sd], cls, n, unassigned: un, regN, basis: regN != null ? '등록현황' : '표준데이터', pending, zones: [] };
-    const scale = regN != null && n > 0 ? Math.max(1, regN / n) : 1;   // 표준데이터가 일부만 담으면 그만큼 권역 크기 기준을 줄임
+    const thin = !pending && cls !== 'C' && n < basis * 0.5;   // 읍면동을 아는 사무소가 절반도 안 되면 나누지 않고 대기(잘못 나누는 것보다 시군구 전체가 안전)
+    const S = sgg[g] = { name, sido: E.sido[sd], cls, n, unassigned: un, regN, basis: regN != null ? '등록현황' : '표준데이터', pending: pending || thin, zones: [] };
+    const scale = n > 0 ? Math.max(1, basis / n) : 1;   // 읍면동을 아는 사무소가 일부(미배정·등록현황과 차이)면 그만큼 권역 크기 기준을 줄임(나머지도 같은 분포라고 봄)
     let groups;
-    if (cls === 'C' || pending) groups = [codes];
+    if (cls === 'C' || pending || thin) groups = [codes];
     else {
       const pos = c => N.cxy[c] || apt[c] || null;
       let nodes = codes.filter(c => pos(c)).map(c => ({ code: c, n: N.counts[c], p: pos(c) }));
@@ -187,7 +189,7 @@ function build(census, opt) {
       if (nodes.length < 2 || wPos < n * 0.9) {   // 좌표가 모자라면 코드 순서(읍·면·동 번호는 대체로 이웃끼리 이어짐)로 자르기
         nodes = codes.map((c, i) => ({ code: c, n: N.counts[c], p: [127 + i * 1e-3, 36] })); S.byCode = true;
       }
-      const max = (cls === 'A' ? RULE.MAX : Math.max(RULE.MAX, Math.ceil(n * scale / 3))) / scale;
+      const max = (cls === 'A' ? RULE.MAX : Math.max(RULE.MAX, Math.ceil(basis / 3))) / scale;
       groups = bisect(nodes, max, cls === 'B' ? RULE.B_MAX_ZONES : 0).map(p => p.map(x => x.code));
       if (!groups.length || !groups[0].length) groups = [codes.slice()];
       const zoneOf = {}; groups.forEach((gr, i) => gr.forEach(c => { zoneOf[c] = i; }));
@@ -215,10 +217,10 @@ function build(census, opt) {
           : cls === 'B' ? `생활권 분할 최대 ${RULE.B_MAX_ZONES}개 규칙 — 6개월 검토 때 재분할 검토` : `좌표 없는 동을 붙인 뒤 ${RULE.MAX}곳을 넘음 — 6개월 검토`;
       }
       if (cls === 'C' && zn >= RULE.REVIEW) exceptionReason = '시군구 전체';
-      if (pending && (regN || 0) >= RULE.B_MIN) exceptionReason = `세부 분할 자료 대기 — 등록현황 ${regN}곳(읍면동 분포 자료가 들어오면 나눔)`;
+      if ((pending || thin) && basis >= RULE.B_MIN) exceptionReason = `세부 분할 자료 대기 — 기준 ${basis}곳(읍면동 분포 자료가 들어오면 나눔)`;
       zones.push({ id, name: label, sido: E.sido[sd], sgg: g, sggName: name, cls, n: zn, members: gr.map(c => [c, E.emd[c], N.counts[c]]),
-        verify: pending ? '세부 분할 자료 대기(표준데이터에 이 시군구 사무소 없음' + (regN != null ? ` · 등록현황 ${regN}곳` : '') + ') — 시군구 전체 1권역' : '공식 집계(표준데이터' + (regN != null ? '·등록현황 시군구 수' : '') + ')' + (census.vworld && census.vworld.ok ? '·브이월드 영업 상태 대조' : ''),
-        pending, regN: groups.length === 1 ? regN : null, note: notes.join(' · '), exceptionReason });
+        verify: pending || thin ? '세부 분할 자료 대기(' + (pending ? '표준데이터에 이 시군구 사무소 없음' : `읍면동을 아는 사무소 ${n}곳/${basis}곳`) + (regN != null ? ` · 등록현황 ${regN}곳` : '') + ') — 시군구 전체 1권역' : '공식 집계(표준데이터' + (regN != null ? '·등록현황 시군구 수' : '') + ')' + (census.vworld && census.vworld.ok ? '·브이월드 영업 상태 대조' : ''),
+        pending: pending || thin, est: Math.round(zn * scale), regN: groups.length === 1 ? regN : null, note: notes.join(' · '), exceptionReason });
       S.zones.push(id);
     });
   });
