@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       vw: { description: '브이월드 영업 상태 대조(1=함, 0=안 함)', required: false, default: '1' }
-      mode: { description: 'direct(저장소 비밀값 DATA_GO_KR_KEY 로 바로) · gas(서버 경유) · probe', required: false, default: 'direct' }
+      mode: { description: 'direct(저장소 비밀값 DATA_GO_KR_KEY 로 바로) · gas(서버 경유 — 서버 속성에 키가 있을 때)', required: false, default: 'direct' }
 permissions:
   contents: write
 concurrency:
@@ -25,11 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: 내려받기 주소 찾기
-        if: github.event.inputs.mode == 'probe'
-        run: node tools/agent-census-probe.js
       - name: 집계(숫자만)
-        if: github.event.inputs.mode != 'probe'
         env:
           MODE: ${{ github.event.inputs.mode || 'direct' }}
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
