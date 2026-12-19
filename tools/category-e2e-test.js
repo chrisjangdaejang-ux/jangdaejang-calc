@@ -112,6 +112,57 @@ function findRec(raws, n, idents, exact) {
   return '';
 }
 
+
+/* ---------- 정답 계산기(원자료 구조 그대로) — ChatGPT 독립 QA(#381 20:33) 요청 ----------
+   화면이 받은 공개 파일을 시험이 따로 읽어, 고른 기록(주소에 적힌 구 코드·동·지번·이름·평형)을 열쇠로 찾고
+   그 기록의 '가장 최근 거래'(계약일·금액)나 건수를 계산해 화면 첫 줄과 똑같은지 본다. 일부러 1만 원·하루 틀린 값은 반드시 불일치여야 함. */
+const ymdOf = s => { const m = /(\d{2,4})\.(\d{1,2})\.(\d{1,2})/.exec(String(s || '')); if (!m) return null; const y = m[1].length === 2 ? '20' + m[1] : m[1]; return +(y + m[2].padStart(2, '0') + m[3].padStart(2, '0')); };
+function fileJ(W, re) { for (let i = W.files.length - 1; i >= 0; i--) if (re.test(W.files[i])) { try { return JSON.parse(W.raw[i]); } catch (e) { return null; } } return null; }
+const newest = list => (list || []).filter(t => Array.isArray(t) && /^\d{8}$/.test(String(t[0]))).slice().sort((a, b) => +b[0] - +a[0])[0] || null;
+/** 화면 글에서 label 뒤 첫 '날짜 … 금액'(dateFirst) 또는 '금액 … 날짜' */
+function shownTrade(txt, label, amtFirst) {
+  const i = label ? txt.search(label) : 0; if (i < 0) return null;
+  const t = txt.slice(i);
+  const re = amtFirst ? new RegExp('(' + AMT_RE.source + ')[\\s\\S]{0,40}?(\\d{2,4}\\.\\d{1,2}\\.\\d{1,2})') : new RegExp('(\\d{2,4}\\.\\d{1,2}\\.\\d{1,2})[\\s\\S]{0,80}?(' + AMT_RE.source + ')');
+  const m = re.exec(t); if (!m) return null;
+  return amtFirst ? { ymd: ymdOf(m[m.length - 1]), man: manOf(m[1]) } : { ymd: ymdOf(m[1]), man: manOf(m[2]) };
+}
+const ORACLE = {
+  '아파트': (W, q, txt) => { const [code, dong, jibun, name] = String(q.get('d') || '').split('|'), band = q.get('b') || '';
+    const J = fileJ(W, new RegExp('^data/price/' + code + '\\.json$')); if (!J) return { why: 'price 파일 없음' };
+    const u = (J.units || []).find(x => x[0] === code && x[1] === dong && x[8] === jibun && x[2] === name && x[3] === band); if (!u) return { why: `단지 기록 없음(${name} ${band})` };
+    const t = newest((u[11] || []).filter(x => !x[4])); return { want: t && { ymd: +t[0], man: t[3] }, got: shownTrade(txt, /최근 실거래/), key: `${name} ${band}` }; },
+  '연립·다세대(빌라)': (W, q, txt) => { const code = q.get('vg'), [dong, jibun, name] = String(q.get('vb') || '').split('|');
+    const J = fileJ(W, new RegExp('^data/villa/' + code + '\\.json$')); if (!J) return { why: 'villa 파일 없음' };
+    const b = (J.b || []).find(x => x.d === dong && x.j === jibun && (x.n || '') === (name || '')); if (!b) return { why: `건물 기록 없음(${dong} ${jibun})` };
+    const t = (b.tr || []).slice().sort((a, c) => +c[0] - +a[0])[0]; return { want: t && { ymd: +t[0], man: +t[1] }, got: shownTrade(txt, /최근 거래가/, true), key: `${b.n || ''} ${jibun}` }; },
+  '오피스텔': (W, q, txt) => { const code = q.get('og'), [dong, jibun] = String(q.get('ob') || '').split('|');
+    const J = fileJ(W, new RegExp('^data/offi/' + code + '\\.json$')); if (!J) return { why: 'offi 파일 없음' };
+    const u = (J.units || []).find(x => x.d === dong && x.j === jibun); if (!u) return { why: `건물 기록 없음(${dong} ${jibun})` };
+    const t = newest(u.t); return { want: t && { ymd: +t[0], man: t[3] }, got: shownTrade(txt, /거래금액/), key: `${dong} ${jibun}` }; },
+  '상가(구분상가)': (W, q, txt) => { const code = q.get('cg'), [dong, jibun] = String(q.get('cb') || '').split('|');
+    const J = fileJ(W, new RegExp('^data/comm/' + code + '\\.json$')); if (!J) return { why: 'comm 파일 없음' };
+    const u = (J.units || []).find(x => x.d === dong && x.j === jibun); if (!u) return { why: `건물 기록 없음(${dong} ${jibun})` };
+    const t = newest(u.t); return { want: t && { ymd: +t[0], man: t[3] }, got: shownTrade(txt, /거래금액/), key: `${dong} ${jibun}` }; },
+  '건물(통건물)': (W, q, txt, row) => { const code = q.get('cg');
+    const J = fileJ(W, new RegExp('^data/comm/' + code + '\\.json$')); if (!J) return { why: 'comm 파일 없음' };
+    const t = newest(J.tr && J.tr.g); return { want: t && { ymd: +t[0], man: t[8], dong: t[1] }, got: shownTrade(row || '', null), key: `${code} 통건물 최근 거래` }; },
+  '전월세': (W, q, txt, row) => { const code = q.get('g'), [, dong, jibun, name] = String(q.get('d') || '').split('|'), band = q.get('b') || '';
+    const J = fileJ(W, new RegExp('^data/rent/' + code + '\\.json$')); if (!J) return { why: 'rent 파일 없음' };
+    const u = (J.units || []).find(x => Array.isArray(x) && x.includes(dong) && x.includes(band) && (x.includes(name) || x.includes(jibun))); if (!u) return { why: `단지 기록 없음(${name} ${band})` };
+    const t = newest(u[10]); return { want: t && { ymd: +t[0], man: t[3] }, got: shownTrade(row || '', null), key: `${name} ${band}` }; },
+  '단독·다가구': (W, q, txt, row) => { const code = q.get('g'), dong = q.get('d'), band = q.get('b');
+    const J = fileJ(W, new RegExp('^data/rent/d/' + code + '\\.json$')); if (!J) return { why: 'rent/d 파일 없음' };
+    const u = (J.units || []).find(x => x[0] === dong && x[1] === band); if (!u) return { why: `동·면적대 기록 없음(${dong} ${band})` };
+    const m = /전세\s*(\d+)[\s\S]*?월세\s*(\d+)/.exec(row || ''); return { want: { nj: u[2], nw: u[3] }, got: m ? { nj: +m[1], nw: +m[2] } : null, key: `${dong} ${band}` }; },
+  '토지': (W, q, txt, row) => { const code = q.get('c'), emd = q.get('e');
+    const J = fileJ(W, new RegExp('^data/land/' + code + '\\.json$')); if (!J) return { why: 'land 파일 없음' };
+    const jm = String(row || '').trim().split(/\s+/)[0], pj = J.e && J.e[emd] && J.e[emd].pj && J.e[emd].pj[jm]; if (!pj) return { why: `동·지목 기록 없음(${emd} ${jm})` };
+    const m = /(\d[\d,]*)\s*건/.exec(row || ''), a = (String(row).match(AMT_RE) || [])[0];
+    return { want: { n: pj[0], med: Math.round(pj[2] / 10000) }, got: m ? { n: +m[1].replace(/,/g, ''), med: a ? manOf(a) : Math.round(pj[2] / 10000) } : null, key: `${emd} ${jm}` }; }
+};
+const same = (a, b) => a && b && Object.keys(a).filter(k => k !== 'dong').every(k => a[k] === b[k]);
+
 async function newCtx(browser, v, mock) {
   const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: v.m, hasTouch: v.m, locale: 'ko-KR', timezoneId: 'Asia/Seoul', deviceScaleFactor: v.m ? 2 : 1 });
   /* 운영 주소(CAT_BASE)로 돌릴 때는 가짜 서버·지도 타일 대체를 쓰지 않음(실제 카카오맵·서버 그대로). 이 저장소로 돌릴 때만 바깥 서버를 대신함 */
@@ -181,7 +232,10 @@ async function chartVisible(p, resSel) {
 /** 지도 확인: 열린 지도 칸 크기와 표시(핀·묶음·구역) 수 */
 async function readMap(p, expect) {
   await p.waitForFunction(() => document.querySelector('.leaflet-container, #map'), null, { timeout: 20000 }).catch(() => {});
-  await sleep(2500);
+  await sleep(1500);
+  /* 큰 자료(서울 단지 3.7MB 등)를 받는 동안 '불러오는 중' — 다 받은 뒤 확인(최대 30초) */
+  await p.waitForFunction(() => !/불러오는 중/.test((document.querySelector('.leaflet-container, #map') || document.body).parentElement.innerText), null, { timeout: 30000 }).catch(() => {});
+  await sleep(1000);
   return p.evaluate((expect) => {
     const m = document.querySelector('.leaflet-container') || document.querySelector('#map');
     if (!m) return { ok: false, why: '지도 칸 없음' };
@@ -297,6 +351,17 @@ async function runFlow(p, W, base, C, R, v) {
       else pass('숫자');
     }
   }
+  /* 정답 계산기 대조 */
+  if (ORACLE[C.cat]) {
+    const q = new URL(p.url()).searchParams, row = C.row ? await p.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ') : ''; }, C.row) : '';
+    let o; try { o = ORACLE[C.cat](W, q, res.txt, row); } catch (e) { o = { why: '계산 오류 ' + e.message.slice(0, 60) }; }
+    const bump = x => x && Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? v + 1 : v]));
+    if (o.why) { r.steps['정답'] = '✗'; r.why.push('정답 계산: ' + o.why); }
+    else if (!o.want) { r.steps['정답'] = '✗'; r.why.push(`정답 계산: ${o.key} 기록에 거래가 없음`); }
+    else if (!same(o.want, o.got)) { r.steps['정답'] = '✗'; r.why.push(`정답 계산: ${o.key} 원자료 ${JSON.stringify(o.want)} ≠ 화면 ${JSON.stringify(o.got)}`); }
+    else if (same(o.want, bump(o.got))) { r.steps['정답'] = '✗'; r.why.push('정답 계산: 음성 대조 실패'); }
+    else { r.steps['정답'] = '○'; r.oracle = `${o.key} ${JSON.stringify(o.want)}`; }
+  }
   /* 그래프 */
   if (C.noChart) r.steps['그래프'] = '–';
   else if (!res.charts.length) fail('그래프', '그래프가 없음');
@@ -362,7 +427,7 @@ async function homeEntry(p, base, C) {
         r.steps['홈'] = h.ok ? '○' : '✗'; if (!h.ok) { r.why.unshift('홈: ' + h.why); r.ok = false; }
         if (W.errs.length) { r.steps['오류'] = '✗'; r.why.push(...[...new Set(W.errs)].slice(0, 3)); r.ok = false; } else r.steps['오류'] = '○';
         all.push(r);
-        console.log(`${r.ok ? '통과' : '실패'} ${C.cat} · ${R.n} · ${r.view}${r.note ? ' (' + r.note + ')' : ''}${r.pick ? ' · ' + r.pick.slice(0, 40) : ''}${r.matched ? ' · 원자료 일치 ' + r.matched : ''}${r.ok ? '' : '\n    ' + r.why.join('\n    ')}`);
+        console.log(`${r.ok ? '통과' : '실패'} ${C.cat} · ${R.n} · ${r.view}${r.note ? ' (' + r.note + ')' : ''}${r.pick ? ' · ' + r.pick.slice(0, 40) : ''}${r.matched ? ' · 원자료 일치 ' + r.matched : ''}${r.oracle ? ' · 정답 ' + r.oracle : ''}${r.ok ? '' : '\n    ' + r.why.join('\n    ')}`);
       }
       await p.close();
     }
