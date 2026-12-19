@@ -256,6 +256,26 @@
     return { sp: pick.sp, fut: pick.fut ? 1 : 0, rest: ageFix(rest) };
   }
 
+  /* ---------- 금액 역할(공용 조건표 asst-deal-scope) ---------- */
+  const DSC_ = () => root.JDJ_DSCOPE || (typeof require === 'function' ? (() => { try { return require('./asst-deal-scope.js'); } catch (e) { return null; } })() : null);
+  const GC_ = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
+  /* 상담 카드가 매매가로 보는 금액 자리 모양(예전과 같음): 'N억 + 이면·에·짜리·집·건물·상가·정도·매입…' 과 'N억 + 쉼표·월세·끝' */
+  const PRICE_SHAPES = [/(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만?)?)\s*(?:원\s*)?(?:짜리\s*)?(?:이면|에|인|짜리|집|건물|상가|아파트|빌딩|꼬마\s*빌딩|통\s*건물|오피스텔|토지|땅|으로|정도|매입|매수|매매)/g, /(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만)?)(?=\s*(?:원\s*)?(?:[,·]|월세|임대료|$))/g];
+  /** 문장의 매매가 → { v(만 원)|null, occ(공용 표로 금액 자리를 읽었으면 true) }
+      ① 이름 붙은 매매가(매매가·매입가·가격·집값 …) ② 매매가 모양 자리 중 공용 표 역할이 매매가이거나 역할이 없는 첫 자리 — 소득·현금·예산·대출·원리금·보증금 자리는 건너뜀(문장 끝까지 모든 자리) */
+  function priceAt(t) {
+    const D = DSC_(), G = GC_(); if (!D || !D.amountsOf || !G || !G.moneys) return { v: null, occ: false };
+    try {
+      const raw = String(t || '').replace(/\s+/g, ' ').trim(), am = D.amountsOf(raw, G);
+      const named = am.filter(a => a.role === 'price' && !a.unclear && /^(매매가|매매|가격|집값|매수가|매입가|분양가|시세|호가)$/.test(a.lab || ''));
+      if (named.length) return { v: named[named.length - 1].v, occ: true };
+      for (const re of PRICE_SHAPES) { re.lastIndex = 0; let m;
+        while ((m = re.exec(raw))) { const a = am.find(x => x.i != null && x.i >= m.index && x.i < m.index + m[1].length + 1);
+          if (a && (a.unclear || (a.role && a.role !== 'price'))) continue;   // 이 자리 금액은 다른 역할(소득 '연봉은 약 1억 정도' 등)
+          return { v: a ? a.v : man(m[1]), occ: true }; } }
+      return { v: null, occ: true };
+    } catch (e) { return { v: null, occ: false }; }
+  }
   /* ---------- 조건 읽기(앞 조건과 합침) ---------- */
   function slotsOf(t, s0) {
     const s = Object.assign({}, s0 || {}), f = flat(t);
@@ -271,12 +291,14 @@
     if (/(?:월세|임대료)\s*(?:는|은|를|을|가|이|도)?\s*(?:0\s*(?:원|만\s*원)?(?=\s|$|으로|이야|이에요|입니다)|없(?:어|음|이|는|습니다|어요)|안\s*(?:받|나와|나오))/.test(t)) { delete s.rent; s.rent0 = 1; } else if (s.rent > 0) delete s.rent0;
     /* 필요한 생활비: '월 500만 필요'·'생활비 월 400' — '연금 월 150만 원으로 생활비가 부족'의 150은 받는 돈이라 아님 */
     { const nd = /월\s*(\d[\d,]*)\s*만?\s*원?\s*(?:이|은|정도|쯤)?\s*(?:필요|있어야|들어|써|쓰)/.exec(t) || /생활비\s*(?:는|가|로|를)?\s*(?:월\s*)?(\d[\d,]*)\s*만/.exec(t); if (nd) v('need', man(nd[1] + '만')); }
-    const pv = /(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만?)?)\s*\s*(?:원\s*)?(?:짜리\s*)?(?:이면|에|인|짜리|집|건물|상가|아파트|빌딩|으로|정도|매입|매수|매매)/.exec(t);
-    /* calc #385: '연소득 1억 원,'·'연봉 1억이고'의 1억은 소득 — 매매가로 읽어 '1억 원 건물, 비싼지는…'이 나오던 것(12/20 실제 AI 재시험 50510823527 C385-N1#1) */
-    const NOT_PRICE = '(대출|빚|현금|월세|보증금|전세|연봉|연\\s*소득|소득|월급|수입|예산)\\s*(?:은|는|이|가|도)?\\s*';
-    if (pv && !new RegExp(NOT_PRICE + pv[1].replace(/\./g, '\\.')).test(t)) v('price', man(pv[1]));
-    /* '상가 8억 월세 300'·'50억, 월세 1500' — 억 뒤에 바로 월세·쉼표가 와도 매매가(보증금·전세·대출 금액은 아님, engine #239 47 문서 7장 ③) · '8억 원, 월세'처럼 '원' 뒤 쉼표도(실제 AI 시험 12/10 J10) */
-    if (s.price == null) { const pw = /(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만)?)(?=\s*(?:원\s*)?(?:[,·]|월세|임대료|$))/.exec(t); if (pw && !new RegExp(NOT_PRICE + pw[1].replace(/\./g, '\\.')).test(t)) v('price', man(pw[1])); }
+    /* 매매가 — 금액이 나온 자리마다 역할을 정하는 공용 조건표(asst-deal-scope amountsOf: AI 도구 인자·조건표·규칙 안내와 같은 표)로(calc #385, ChatGPT 독립 검증 12/20 02:33):
+       '연봉은 약 1억 정도'(어림 말)·문장 안 여러 금액(첫 금액만 보던 것)·같은 금액이 다른 역할로 또 나오는 말('구로구 5억에 상가 매입, 현금 5억')을 금액 자리마다 따로.
+       이름 붙은 매매가('매매가 10억')가 먼저, 소득·현금·예산·대출·원리금·보증금 자리의 금액은 매매가가 아님 */
+    { const PR = priceAt(t); if (PR.v != null) v('price', PR.v);
+      else if (!PR.occ) {   /* 공용 표가 없을 때(모듈을 못 불러옴)만 예전 낱말 규칙 — 금액 자리 앞 낱말로만 막음 */
+        const NOT_PRICE = /(대출|빚|현금|월세|보증금|전세|연봉|연\s*소득|소득|월급|수입|예산|원리금|상환액|납입액)\s*(?:은|는|이|가|도)?\s*(?:약\s*|대략\s*)?$/;
+        const RX = [/(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만?)?)\s*\s*(?:원\s*)?(?:짜리\s*)?(?:이면|에|인|짜리|집|건물|상가|아파트|빌딩|으로|정도|매입|매수|매매)/g, /(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만)?)(?=\s*(?:원\s*)?(?:[,·]|월세|임대료|$))/g];
+        for (const re of RX) { let m, hit = null; while ((m = re.exec(t))) { if (!NOT_PRICE.test(t.slice(Math.max(0, m.index - 14), m.index))) { hit = m; break; } } if (hit) { v('price', man(hit[1])); break; } } } }
     const sg = /(?<!공)시가\s*(\d+(?:\.\d+)?\s*억)/.exec(t); if (sg) v('price', man(sg[1]));
     /* 공시가격(주택연금 12억 기준) — 비서가 되물은 '공시가격 8억이야'를 매매가가 아닌 공시가격으로(engine #248 PR #351 확인 중: 계산 메뉴로 빠지던 것) */
     { const pb = /공시\s*가격?\S{0,3}\s*(?:은|는|이|가)?\s*(?:약\s*|대략\s*)?(\d+(?:\.\d+)?\s*억(?:\s*\d+\s*천?\s*만)?)/.exec(t); if (pb) v('pub', man(pb[1])); }

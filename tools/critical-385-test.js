@@ -4,6 +4,8 @@
    ② MX032(전남 아파트 월세 보증금 2천·월 80만 → 보증금 500만 정정 → 신혼부부) 다턴 재현: afford·loan_limit·calc_card(특례대출)
    ③ 새 표현(정정·전환·오타·지역·부동산 종류) 거래 범위 읽기
    ④ 주택 정상 경로 보존(아파트 매매 대출 한도·afford·지역 구분 바로잡기·가정 금액 '7억이면?')
+   ⑤ 금액 역할 공용 조건표(ChatGPT 독립 검증 12/20 02:33 — 어림 말·여러 금액·같은 금액 다른 역할) · H1(12/20 03:33 — 먼저 보인 계산 카드와 본문 금리 같게,
+     기존 대출 1년 원리금·매달 납입액·잔액·기존 금리를 새 원금·새 금리로 읽지 않게)
    바깥 호출 없음(가짜 AI), 비용 0원. 실행: node tools/critical-385-test.js */
 'use strict';
 const R = require('./assistant-eval/run.js'), TL = require('../assets/assistant-tools.js'), LLM = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js'), L = require('../assets/loan-core.js'), DS = require('../assets/asst-deal-scope.js');
@@ -19,6 +21,7 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
   /* 가짜 AI: 턴마다 정해 둔 도구 호출(실제 AI 시험 50219944682 의 잘못된 호출 그대로) → 받은 도구 결과를 기록하고 결과 head 를 답으로 */
   async function talk(script) {
     const users = [], turns = [], log = [];
+    const pres = [];
     for (const step of script) {
       const sent = [];
       const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => {
@@ -33,16 +36,18 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
       gw.state.srvLive = true;
       const HY = HYB.create({ gw, E });
       const lc0 = limitCalls;
-      const out = await HY.handle(step.u, null, { first: 1, live: true, turns: turns.slice(-12), users: users.slice() });
+      const preNow = [];
+      const out = await HY.handle(step.u, null, { first: 1, live: true, turns: turns.slice(-12), users: users.slice(), onPre: c => preNow.push(c) });
       users.push(step.u); turns.push({ r: 'u', t: step.u });
       const msg = out && out.msgs && out.msgs[0], hy = msg && msg.hy || {};
       turns.push({ r: 'b', t: String(hy.t || '') });
       const outsAll = sent.flatMap(b => (b.items || []).filter(i => i && i.type === 'function_call_output').map(i => { try { return JSON.parse(i.output); } catch (e) { return {}; } }));
-      log.push({ u: step.u, out, hy, outs: outsAll, ctab: (sent[0] && sent[0].start && sent[0].start.ctab) || '', cand: (sent[0] && sent[0].start && sent[0].start.cand) || '', limitCalled: limitCalls - lc0, res: (out && out.trace && out.trace.res) || [] });
+      log.push({ u: step.u, out, hy, outs: outsAll, ctab: (sent[0] && sent[0].start && sent[0].start.ctab) || '', cand: (sent[0] && sent[0].start && sent[0].start.cand) || '', limitCalled: limitCalls - lc0, res: (out && out.trace && out.trace.res) || [], preCard: preNow[0] || null, pre: (sent[0] && sent[0].start && sent[0].start.pre) || [] });
     }
     return log;
   }
   const J = x => JSON.stringify(x || {});
+  const won0 = v => DS.won(v);
   const noLimitNums = (o2, nums) => !nums.some(n => J(o2).indexOf(n) >= 0);
 
   /* ---------- ① MX029 ---------- */
@@ -242,6 +247,91 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
   check('전환 H6 상가 → 아파트: 첫 턴은 안내, 두 번째 턴은 주택 대출 계산(금천구 규제지역)', h6[0].outs[0].value.scopeBlock === 'nonhouse' && h6[1].outs[0].value.group === 'reg' && h6[1].outs[0].value.max != null && !h6[1].outs[0].value.scopeBlock, h6.map(t => t.outs));
   const h7 = await talk([{ u: '전세 살다가 마포구 아파트 8억짜리 사려는데 대출 얼마나 나와요?', calls: [['loan_limit', { price: 80000 }]] }]);
   check('주택 H7 전세 살다가 매수 → 주택 대출 계산 유지', h7[0].outs[0].value.max != null && h7[0].outs[0].value.group === 'reg' && !h7[0].outs[0].value.scopeBlock, h7[0].outs);
+
+  const DEF = DS.defRate ? DS.defRate(E.L) : 4;   // (고치기 전 코드에도 같은 시험을 돌릴 수 있게 — 없는 함수는 실패로 셈)
+  /* ---------- ⑥ 금액 역할 공용 조건표(calc #385 ChatGPT 독립 검증 12/20 02:33 — 운영 asst-topics L274~279 7건 중 4건 실패) ---------- */
+  { const AT = require('../assets/asst-topics.js'), GC = require('../assets/guide-core.js');
+    const C7 = [['연봉은 약 1억 정도예요. 상가 매입 고민 중입니다', null, [[10000, 'income']]], ['연봉은 약 1억 정도고 상가 15억에 매입하려고 해요', 150000, [[10000, 'income'], [150000, 'price']]],
+      ['연봉 1억 정도고 구로구 꼬마빌딩 15억에 매입해요', 150000, [[10000, 'income'], [150000, 'price']]], ['구로구 5억에 상가 매입, 현금 5억 있어요', 50000, [[50000, 'price'], [50000, 'cash']]],
+      ['연봉 1억, 상가 매입 고민', null, [[10000, 'income']]], ['구로구 꼬마빌딩 15억에 매입하면 대출 몇 프로까지 나와요? 아 연봉은 1억이고', 150000, [[150000, 'price'], [10000, 'income']]], ['상가 8억 월세 300', 80000, [[80000, 'price'], [300, 'rent']]],
+      /* 추가 변형·음성 */
+      ['대략 2억쯤 연봉인데 상가 12억에 사려고요', 120000, null], ['현금 5억 있고 매매가 5억 상가 보러 가요', 50000, [[50000, 'cash'], [50000, 'price']]], ['예산 10억으로 상가 10억짜리 봐요', 100000, [[100000, 'budget'], [100000, 'price']]],
+      ['연봉 약 1억, 15억 꼬마빌딩', 150000, null], ['상가 15억짜리, 연소득 대략 1억 5천', 150000, null], ['보증금 1억에 월세 500 상가 매입가 20억', 200000, null], ['매매가는 12억, 시세 얘기 말고 대출 5억 받으려고요', 120000, null],
+      ['기존 대출 1년 원리금 600만인데 상가 8억 매입', 80000, [[600, 'debtPay'], [80000, 'price']]], ['연봉은 1억 정도, 현금은 3억 정도 있어요', null, [[10000, 'income'], [30000, 'cash']]], ['월급 약 500만 원이고 상가 매입 생각 중', null, null], ['공시가격 8억이야', null, [[80000, '']]], ['신용대출 남은 게 3천만 원이고 상가 6억 매입', 60000, [[3000, 'debt'], [60000, 'price']]]];
+    for (const [q, want, roles] of C7) {
+      const s = AT.slotsOf(q, {}), r = AT.answer(q, null, {}), pa = r && r.pend && r.pend.s ? r.pend.s.price : undefined;
+      check(`금액 역할 7건+: "${q}" → 상담 카드 매매가 ${want == null ? '없음' : want}`, (s.price == null ? null : s.price) === want && (pa == null || pa === want), { slots: s.price, pend: pa });
+      const am = DS.amountsOf(q, GC).map(a => [a.v, a.role]);
+      if (roles) check(`금액 역할 7건+: "${q}" → 금액 자리마다 역할 ${JSON.stringify(roles)}`, JSON.stringify(am) === JSON.stringify(roles), am);
+      const p = DS.priceOf ? DS.priceOf(q, GC) : { v: -1 };
+      check(`공용 표 일치: "${q}" → 상담 카드 매매가 = 조건표(read) 매매가`, (s.price == null ? null : s.price) === (DS.read([q], { G: GC }).amounts.price ? DS.read([q], { G: GC }).amounts.price.v : null) && ((p ? p.v : null) === (s.price == null ? null : s.price) || want == null && !p), { s: s.price, read: DS.read([q], { G: GC }).amounts, p });
+    }
+    /* 기존 대출 원리금·납입액·잔액·금리 역할(공용 표 · guide-core extract 같은 답) */
+    const PAY = [['기존 대출 1년 원리금이 600만 원이에요', 'debtPay', 600, 600], ['연간 기존 원리금 600만', 'debtPay', 600, 600], ['기존 대출 월 납입액 50만 원이에요', 'debtMon', 50, 600], ['기존 대출 매달 50만 원씩 갚고 있어요', 'debtMon', 50, 600],
+      ['다른 대출 원리금이 매달 80만 원 나가요', 'debtMon', 80, 960], ['기존 대출 연간 상환액 1,200만 원', 'debtPay', 1200, 1200], ['기존 대출 잔액 1억이에요', 'debt', 10000, null], ['신용대출 남은 게 3천만 원이에요', null, 3000, null]];
+    for (const [q, role, v, debtY] of PAY) {
+      const am = DS.amountsOf(q, GC), a = am.find(x => x.v === v), ex = GC.extract(q, {});
+      if (role) check(`기존 대출 역할: "${q}" → ${role} ${v}`, a && a.role === role, am);
+      check(`기존 대출 역할: "${q}" → 매매가·새 원금 아님(guide-core 1년 원리금 ${debtY == null ? '없음' : debtY})`, !am.some(x => x.role === 'price') && ex.money.price == null && (debtY == null ? ex.money.debt == null : ex.money.debt === debtY), { am, money: ex.money });
+    }
+    const cap = DS.amountsOf('월 상환액 150만 원이면 얼마 빌릴 수 있어요?', GC);
+    check("감당할 상환액 질문 '월 상환액 150만 원이면 얼마 빌릴 수 있어요?' → 기존 대출 부담·매매가 아님", cap.length === 1 && cap[0].role === '' && GC.extract('월 상환액 150만 원이면 얼마 빌릴 수 있어요?', {}).money.debt == null, cap);
+    check("월세 '월세 80만 원씩 내고 있어요' → 월세(기존 대출 납입 아님)", DS.amountsOf('월세 80만 원씩 내고 있어요', GC).every(a => a.role === 'rent'));
+    for (const [q, nw, old] of [['금리 4.5%로 계산해 주세요', 4.5, null], ['기존 대출 금리 5%예요', null, 5], ['지금 대출 금리가 연 3.8%인데 새로 받으면 4.2% 정도래요', 4.2, 3.8], ['LTV 70%면 얼마 빌려요?', null, null], ['수익률 5% 나와요?', null, null], ['연 4% 30년이면 매달 얼마', 4, null]]) {
+      const r = DS.ratesOf ? DS.ratesOf(q) : {}; check(`금리 역할: "${q}" → 새 대출 ${nw} · 기존 ${old}`, r.nw === nw && r.old === old, r); }
+    /* 규칙 안내(rule_info 이자 계산 loan_pay) — 1년 원리금·납입액·잔액·금리 말만 하면 새 대출 이자 카드 안 만듦 */
+    for (const q of ['기존 대출 1년 원리금이 600만 원이에요', '연간 기존 원리금 600만', '기존 대출 월 납입액 50만 원이에요', '기존 대출 매달 50만 원씩 갚고 있어요', '기존 대출 잔액 1억이에요', '기존 대출 금리 5%예요', '다른 대출 원리금이 매달 80만 원 나가요']) {
+      const ia = GC.infoAnswer(q, { tool: true }), rr = await TL.run({ tool: 'rule_info', args: { q } }, E);
+      check(`규칙 안내 H1: "${q}" → '…원을 연 4%로 빌리면' 이자 카드 없음(새 원금으로 읽지 않음)`, !(ia && ia.id === 'loan_pay') && !/빌리면 이자만/.test(J(rr)), { ia: ia && ia.id, rr: rr && rr.value && rr.value.head }); }
+    for (const [q, P, r, y] of [['대출 4억 받으면 한 달 이자 얼마', 40000, DEF, 30], ['대출 2억 연 5% 10년 원리금 얼마', 20000, 5, 10], ['대출 잔액 1억 남았는데 한 달 이자 얼마예요?', 10000, DEF, 30], ['기존 대출 금리 5%, 잔액 1억인데 한 달 이자 얼마예요?', 10000, 5, 30], ['기존 대출 1년 원리금 600만이고 대출 3억 더 받으면 한 달 이자 얼마?', 30000, DEF, 30]]) {
+      const ia = GC.infoAnswer(q, { tool: true }), i = r / 100 / 12, pmt = Math.round(P * i / (1 - Math.pow(1 + i, -y * 12)));
+      check(`규칙 안내 정상: "${q}" → 원금 ${P}·연 ${r}%·${y}년(원리금 균등 월 ${pmt}만)`, ia && ia.id === 'loan_pay' && ia.head.indexOf(DS.won(P).replace(' 원', '')) === 0 && ia.head.indexOf(`연 ${r}%`) > 0 && ia.nums[1].k === `원리금 균등 ${y}년` && ia.nums[1].v === `한 달 약 ${DS.won(pmt)}`, ia && { head: ia.head, nums: ia.nums }); }
+    check('기본 가정 금리 하나: 대출 계산기 엔진(loan-core) 기본값 = 길잡이 질문 기본값(scenarios lrate def)', DEF === E.L.ctx({ g: 'reg' }).rate && DEF === R.D.q.lrate.def, [DEF, R.D.q.lrate.def]);
+  }
+
+  /* ---------- ⑦ H1(ChatGPT 12/20 03:33, 실제 AI 50523625247): 먼저 보인 계산 카드와 본문(loan_limit) 금리·월 상환액 같게 + 기존 대출 원리금 변형 ---------- */
+  { const payOf = c => { const n = (c && c.nums || []).find(x => /매달 갚을 돈/.test(x.k)); return n ? n.v : ''; };
+    /* 실제 AI 가 한 그대로: 사용자는 금리를 말하지 않았는데 rate 4.5 + assume '연 4.5%' */
+    const H = await talk([
+      { u: '금천구 아파트 6억 사려는데 대출 한도 얼마나 돼요? 연봉 7천이에요', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', own: 'none', debt: 0, rate: 4.5, assume: '무주택·기존 대출 없음·연 4.5%' }]] },
+      { u: '기존 대출 1년 원리금이 600만 원이에요', calls: [['loan_limit', { price: 60000, income: 7000, own: 'none', code: '11545', debt: 600, rate: 4.5, assume: '기존 대출 연 원리금 600만 원·연 4.5% 금리' }]] },
+      { u: '그럼 7억이면?', calls: [['loan_limit', { price: 70000, income: 7000, own: 'none', code: '11545', debt: 600, rate: 4.5 }]] }]);
+    const v0 = (H[0].outs[0] || {}).value || {}, card0 = H[0].preCard;
+    check('H1#0 먼저 보인 계산 카드가 있음(대출 한도)', !!card0 && /빌릴 수 있어요/.test(card0.head), card0);
+    check(`H1#0 본문 도구(loan_limit) 금리 = 카드 금리 = 엔진 기본 가정 연 ${DEF}%(AI 가 넣은 4.5% 아님)`, v0.rate === DEF && /금리 연 4%\(가정\)/.test(J(card0)) && !/4\.5/.test(J(H[0].outs)), { rate: v0.rate, card: card0 && card0.nums });
+    check('H1#0 본문 월 상환액 = 카드 월 상환액(같은 금리·기간·원리금 균등)', won0(v0.pay) === payOf(card0) && /30년 원리금 균등/.test(J(card0)) && v0.term === 30, { tool: v0.pay, card: payOf(card0) });
+    check('H1#0 도구 결과 가정 줄에 바로잡은 금리(4.5% 없음) + 카드와 같은 가정이라는 설명', /기본 가정 금리/.test(J(H[0].outs[0].assume)) && !/4\.5/.test(String(H[0].outs[0].assumed || '')), { assume: H[0].outs[0].assume, assumed: H[0].outs[0].assumed });
+    check("H1#1 '기존 대출 1년 원리금이 600만 원이에요' → 먼저 보인 카드에 '600만 원을 연 4%로 빌리면' 없음", !(H[1].preCard && /600만 원을 연/.test(H[1].preCard.head)) && !/600만 원을 연|빌리면 이자만/.test(J(H[1].pre)), { pre: H[1].preCard, preAll: J(H[1].pre).slice(0, 300) });
+    const v1 = (H[1].outs[0] || {}).value || {}, exp1 = limit0({ price: 60000, code: '11545', own: 'none', income: 7000, debt: 600, rate: DEF });
+    check('H1#1 기존 1년 원리금 600만 = DSR 입력(debt 600) — 한도·DSR 값이 엔진 손 계산과 같음', v1.dsr === Math.floor(exp1.d) && v1.max === Math.floor(exp1.L) && v1.rate === DEF, { v1, exp: [Math.floor(exp1.d), Math.floor(exp1.L)] });
+    check('H1#1 조건표: 기존 대출 1년 원리금 600만 원 · 새 원금 아님', /기존 대출 1년 원리금 600만 원/.test(H[1].ctab) && /새로 빌릴 원금이 아님/.test(H[1].ctab), H[1].ctab);
+    const v2 = (H[2].outs[0] || {}).value || {}, exp2 = limit0({ price: 70000, code: '11545', own: 'none', income: 7000, debt: 600, rate: DEF });
+    check('H1#2 7억 → 같은 가정(기본 금리·1년 원리금 600만)으로 계산', v2.max === Math.floor(exp2.L) && v2.rate === DEF, { v2, exp: Math.floor(exp2.L) });
+    /* 변형: 매달 납입액 · 잔액 · 기존 대출 금리 · 사용자가 말한 새 금리 */
+    const M = await talk([
+      { u: '금천구 아파트 6억 사려는데 대출 한도 얼마나 돼요? 연봉 7천이에요', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545' }]] },
+      { u: '기존 대출 월 납입액 50만 원이에요', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', debt: 50 }]] }]);
+    const vm = (M[1].outs[0] || {}).value || {}, expm = limit0({ price: 60000, code: '11545', own: 'none', income: 7000, debt: 600, rate: DEF });
+    check("H1 변형 '월 납입액 50만' + AI debt 50 → 1년 원리금 600만(50만 × 12)으로 바로잡아 계산", vm.dsr === Math.floor(expm.d) && /1년 원리금 600만 원으로 넣었어요\(매달 50만 원 × 12\)/.test(J(M[1].outs[0].assume)), { vm, assume: M[1].outs[0].assume });
+    check("H1 변형 '월 납입액 50만' → 먼저 보인 카드에 '50만 원을 연 …로 빌리면'·'50만 원 집' 없음", !/50만 원을 연|50만 원 집/.test(J(M[1].pre)), J(M[1].pre).slice(0, 300));
+    const B = await talk([
+      { u: '금천구 아파트 6억 사려는데 대출 한도 얼마나 돼요? 연봉 7천이에요', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545' }]] },
+      { u: '기존 대출 잔액 1억이에요', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', debt: 10000 }]] }]);
+    const vb = (B[1].outs[0] || {}).value || {}, expb = limit0({ price: 60000, code: '11545', own: 'none', income: 7000, debt: 0, rate: DEF });
+    check("H1 변형 '대출 잔액 1억' + AI debt 10000 → 1년 원리금으로 넣지 않고(1억을 1년에 갚는다고 보지 않음) 원리금을 알려 달라는 가정", vb.dsr === Math.floor(expb.d) && /남은 원금\(잔액\)이라 1년 원리금이 아니어서/.test(J(B[1].outs[0].assume)), { vb, assume: B[1].outs[0].assume });
+    check("H1 변형 '대출 잔액 1억' → 먼저 보인 카드에 '1억 원을 연 …로 빌리면' 없음", !/1억 원을 연/.test(J(B[1].pre)), J(B[1].pre).slice(0, 300));
+    const O = await talk([
+      { u: '금천구 아파트 6억 사려는데 대출 한도 얼마나 돼요? 연봉 7천이에요', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545' }]] },
+      { u: '기존 대출 금리 5%예요', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', rate: 5, assume: '연 5% 금리' }]] }]);
+    const vo = (O[1].outs[0] || {}).value || {};
+    check("H1 변형 '기존 대출 금리 5%' + AI rate 5 → 새 대출 계산은 기본 가정 금리 그대로(기존 금리 안 씀)", vo.rate === DEF && /기존 대출 금리라 새 대출 계산에 넣지 않고/.test(J(O[1].outs[0].assume)) && /기존 대출 금리 연 5%\(새 대출 계산에 쓰지 않기\)/.test(O[1].ctab), { vo, assume: O[1].outs[0].assume, ctab: O[1].ctab });
+    const N = await talk([{ u: '금천구 아파트 6억 사려는데 금리 4.5%로 대출 한도 얼마나 돼요? 연봉 7천이에요', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', rate: 4.5 }]] }]);
+    const vn = (N[0].outs[0] || {}).value || {};
+    check('H1 변형 사용자가 금리 4.5% 말함 → 카드·본문 모두 연 4.5%, 월 상환액 같음', vn.rate === 4.5 && /금리 연 4\.5%/.test(J(N[0].preCard)) && !/4%\(가정\)/.test(J(N[0].preCard)) && won0(vn.pay) === payOf(N[0].preCard), { tool: [vn.rate, vn.pay], card: N[0].preCard && N[0].preCard.nums });
+    const F = await talk([{ u: '금천구 아파트 6억에 연봉 7천, 기존 대출 1년 원리금 600만인데 대출 한도 얼마나 돼요?', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', debt: 600 }]] }]);
+    const vf = (F[0].outs[0] || {}).value || {}, cf = await TL.run({ tool: 'calc_card', args: { q: F[0].u } }, E);
+    check('H1 변형 첫 말에 1년 원리금 600만 → 카드도 600만을 집값이 아니라 기존 원리금으로(카드 최대 대출·월 상환액 = 본문)', F[0].preCard && /6억 원 집이면/.test(F[0].preCard.head) && J(F[0].preCard).indexOf(won0(vf.max)) >= 0 && won0(vf.pay) === payOf(F[0].preCard) && /1년 원리금 600만 원 반영/.test(J(cf.value && cf.value.lines)), { card: F[0].preCard, max: vf.max, lines: cf.value && cf.value.lines });
+  }
 
   E.L.limit = limit0;
   console.log(`\n${ok}/${ok + bad} 통과`);
