@@ -302,6 +302,13 @@
      공개 자료 data/site-stats.json(매일 여러 번 자동 집계 — tools/site-stats.js)의 글·숫자만 그대로 보여 줘요. 손으로 적은 숫자 없음.
      갱신 시각은 자료마다 실제로 받은 시각('오늘 05:12 갱신') — '실시간'이라고 쓰지 않아요. 파일이 없거나 모양이 다르면 이 칸 전체를 숨겨요.
      고객 고민 해결 건수는 solved_show(1,000건 이상)일 때만. 미래가치 점수는 쓰지 않아요(2차). */
+  /* 갱신 시각 글은 보는 시점 기준으로 다시 만들어요(자료 파일의 '오늘'이 다음 날 남아 있지 않게) — updated(한국 시각 ISO) → '오늘 05:12 갱신' */
+  function agoK(x) {
+    var t = x && x.updated ? Date.parse(x.updated) : NaN; if (!isFinite(t)) return '';
+    var K = 9 * 3600e3, a = new Date(t + K), n = new Date(Date.now() + K), day = function (d) { return d.getUTCFullYear() * 400 + d.getUTCMonth() * 32 + d.getUTCDate(); };
+    var hm = String(a.getUTCHours()).padStart(2, '0') + ':' + String(a.getUTCMinutes()).padStart(2, '0'), diff = Math.round((Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()) - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate())) / 864e5);
+    return diff <= 0 ? '오늘 ' + hm + ' 갱신' : diff === 1 ? '어제 ' + hm + ' 갱신' : (a.getUTCMonth() + 1) + '월 ' + a.getUTCDate() + '일 갱신';
+  }
   function drawDash(d) {
     var el = $('h2Dash'); if (!el) return;
     var ok = function (x) { return x && typeof x.text === 'string' && x.text && !/실시간|NaN|undefined/.test(x.text); };
@@ -309,11 +316,11 @@
     var cells = [d.trades, d.complexes, d.stat_kinds].filter(ok);
     if (d.solved_show === true && typeof d.solved_text === 'string' && d.solved_text && typeof d.solved === 'number' && d.solved >= 1000) cells.push({ text: d.solved_text, updated_text: '' });
     var cell = function (x) { var m = /^(.*?)\s*([\d,]+\s*\S*)$/.exec(x.text), k = m ? m[1] : '', v = m ? m[2] : x.text;
-      return '<div><b>' + esc(v) + '</b><small>' + esc(k) + '</small>' + (x.updated_text ? '<i>' + esc(x.updated_text) + '</i>' : '') + '</div>'; };
+      return '<div><b>' + esc(v) + '</b><small>' + esc(k) + '</small>' + (agoK(x) ? '<i>' + esc(agoK(x)) + '</i>' : '') + '</div>'; };
     var ts = d.today_stat, tsOk = ts && typeof ts.text === 'string' && ts.text && !/실시간|NaN|undefined/.test(ts.text);
     el.innerHTML = '<div class="h2-hd"><h2 id="h2DT">집예보가 모은 자료</h2>' + (d.period && d.period.text ? '<small>' + esc(d.period.text) + '</small>' : '') + '</div>'
       + '<div class="h2-dg">' + cells.map(cell).join('') + '</div>'
-      + (tsOk ? '<div class="h2-ts"><div class="h2-lab">오늘의 통계' + (ts.title ? ' · ' + esc(ts.title) : '') + '<small>' + esc(ts.updated_text || '') + '</small></div><p>' + esc(ts.text) + '</p>'
+      + (tsOk ? '<div class="h2-ts"><div class="h2-lab">오늘의 통계' + (ts.title ? ' · ' + esc(ts.title) : '') + '<small>' + esc(agoK(ts)) + '</small></div><p>' + esc(ts.text) + '</p>'
         + (ts.basis && ts.basis.source ? '<p class="b">근거: ' + esc(ts.basis.source) + (ts.basis.period ? ' · ' + esc(ts.basis.period) : '') + '</p>' : '') + '</div>' : '')
       + (d.note ? '<p class="h2-dn">' + esc(d.note) + '</p>' : '');
     el.hidden = false;
