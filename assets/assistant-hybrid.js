@@ -13,6 +13,14 @@
   const TL = () => root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
   const AFU = () => root.JDJ_AFUT || (typeof require === 'function' ? require('./assistant-future.js') : null);   // 미래 계획 상담(engine #42)
   const SR = () => root.JDJ_SWITCH_RECOMMEND || (typeof require === 'function' ? require('./asst-switch-recommend.js') : null);
+  const DSC = () => root.JDJ_DSCOPE || (typeof require === 'function' ? (() => { try { return require('./asst-deal-scope.js'); } catch (e) { return null; } })() : null);   // calc #385 대화 거래 범위(종류·매수/임차·지역·금액 역할)
+  /** 대화 전체 사용자 말(오래된 것 → 지금 말)로 거래 범위 읽기 — 없으면 null */
+  function scopeOf(t, info, E) {
+    const DS = DSC(); if (!DS) return null;
+    const us = (info && Array.isArray(info.users) && info.users.length ? info.users.map(String) : ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')));
+    const cur = String(t || '').trim(), all = us.length && String(us[us.length - 1]).trim() === cur ? us : us.concat([cur]);
+    try { return DS.read(all, { G: (E && E.G) || GC(), ex: { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }, R: E && E.L && E.L.R, REG: E && E.REG, today: E && E.today }); } catch (e) { return null; }
+  }
   const ACX = () => root.JDJ_ASK_CORE || (typeof require === 'function' ? require('./ask-core.js') : null);
   /** 문장 속 단지 이름·평형(ask-core nameText) — 브라우저·node 모두 */
   const nameOf = t => { const a = ACX(); return a && a.nameText ? a.nameText(t) : { name: '', hint: null }; };
@@ -593,8 +601,9 @@
     for (const x of results) if (x.tool === 'danji_find' && x.r && x.r.ok) put(`${x.r.value.apt} 단지 정보 보기(시세·실거래·점수)`, T.danjiHref ? T.danjiHref(x.r.value) : await aptPageHref(x.r.value));
     for (const x of results) if (x.tool === 'future_plans' && x.r && x.r.ok) (x.r.value.alts || []).forEach(a => put(`${a.top.apt}(${a.station}) 단지 정보`, a.href));
     for (const x of results) if (x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.links)) x.r.value.links.forEach(l => { if (l && l.href && !/^javascript:/i.test(l.href)) put(l.t, l.href); });   // 규칙 상담 도구 카드의 화면 링크(같은 단지·지역 상세)
-    for (const x of results) if (x.r && x.r.ok && TOOL_LINK[x.tool]) put(TOOL_LINK[x.tool][0], TOOL_LINK[x.tool][1]);
-    if (!L.length && results.some(x => x && x.r && x.r.ok && x.tool !== 'rule_info' && x.tool !== 'consult_topic')) put('지도에서 찾아보기', 'map/');   // 12/15 홈 확인: 용어 설명(전세가율이 뭐예요?)에도 '지도에서 찾아보기'가 붙던 것 — 자료 도구를 쓴 답에만
+    const blk = x => !!(x && x.r && x.r.value && x.r.value.scopeBlock);   // calc #385: 주택 매매 도구를 막고 안내로 바꾼 결과에는 주택 대출 계산기·지도 링크를 붙이지 않음
+    for (const x of results) if (x.r && x.r.ok && TOOL_LINK[x.tool] && !blk(x)) put(TOOL_LINK[x.tool][0], TOOL_LINK[x.tool][1]);
+    if (!L.length && results.some(x => x && x.r && x.r.ok && x.tool !== 'rule_info' && x.tool !== 'consult_topic' && !blk(x))) put('지도에서 찾아보기', 'map/');   // 12/15 홈 확인: 용어 설명(전세가율이 뭐예요?)에도 '지도에서 찾아보기'가 붙던 것 — 자료 도구를 쓴 답에만
     return L;
   }
   /* ---------- '조건 직접 입력해서 찾기'(대표 12/16 21:29 — 혹시 답을 잘못 찾아 줄 경우를 대비해 모든 답에 조건을 직접 넣어 찾는 화면 단추) ----------
@@ -787,9 +796,13 @@
     const T = TL(); if (!T || !T.run || !T.RULE_KINDS) return [];
     const qs = preQs(t, info).filter(([tool]) => T.RULE_KINDS[tool]);
     const rs = await Promise.all(qs.map(([tool, q]) => (tool === 'calc_card' || tool === 'consult_topic' ? [tool, addKnown(q, t, info)] : [tool, q])).map(([tool, q]) => Promise.resolve(T.run({ id: 'p', tool, args: { q } }, E)).then(r => ({ tool, args: { q }, r }), () => null)));
-    const out = [], heads = new Set();
+    const out = [], heads = new Set(), DS = DSC(), sc = DS ? scopeOf(t, info, E) : null, blocked = DS && sc ? DS.blockOf(sc) : '';
     for (const x of rs) {
       if (!x || !x.r || !x.r.ok || !x.r.value) continue;
+      /* calc #385: 상가·건물·토지·오피스텔 매수나 전세·월세 보증금 대화에 주택 매매 대출 계산 카드(먼저 보여 주기)를 붙이지 않음 */
+      if (blocked && DS.HOUSE_LOAN_SC[x.r.value.calc]) continue;
+      /* 보증금 대출 질문('월세 보증금 2천에 월 80만인데 대출?')을 식 계산기가 '2,000만 ÷ 80만 = 25개월'로 읽은 카드도 붙이지 않음(식·나누기 말이 없을 때) */
+      if (blocked === 'lease' && x.tool === 'calc_card' && x.r.value.calc === 'math' && !/[÷×*/+=]|나누|곱하|더하|빼면|몇\s*(개월|달|년|배)/.test(t)) continue;
       const h = String(x.r.value.head || '').trim(); if (!h || heads.has(h)) continue;
       heads.add(h); out.push(x); if (out.length >= 2) break;
     }
@@ -913,8 +926,9 @@
     return out;
   }
   const BOT_FULL_MIN = 14;
-  function ctabOf(t, info) {
+  function ctabOf(t, info, E) {
     const K = knownFull(t, info), P = o => Object.keys(o).map(k => `${k} ${o[k]}`);
+    const DS = DSC(), sc = DS ? scopeOf(t, info, E) : null, scl = DS && sc ? DS.line(sc) : '';   // calc #385 대화 조건(종류·거래·지역 구분·금액 역할·확인 필요)
     const facts = P(K.got).concat(P(K.more)).join(' · ');
     const ch = K.corr.slice(-4).map(c => `${c.k} ${c.from}→${c.to}(지금은 ${c.to})`).join(' · ');
     const bots = (info && Array.isArray(info.bots) && info.bots.length ? info.bots : ((info && info.turns) || []).filter(x => x && x.r === 'b' && x.k !== 'card').map(x => ({ t: x.t }))).slice(-8);
@@ -923,7 +937,8 @@
     const head = ['<조건표 — 사용자가 말한 사실·정정·비서가 앞 답에서 이미 말한 숫자>'];
     if (facts) head.push('말한 사실: ' + facts);
     if (ch) head.push('바뀐 값: ' + ch);
-    if (!facts && !ch && !lines.length) return '';
+    if (scl) head.push(scl);
+    if (!facts && !ch && !scl && !lines.length) return '';
     let txt = head.join('\n'); const keep = [];
     for (let i = lines.length - 1; i >= 0; i--) { if ((txt + '\n앞 답 숫자:\n' + keep.concat(lines[i]).join('\n')).length > 1200) break; keep.unshift(lines[i]); }   // 넘치면 오래된 것부터 버림
     if (keep.length) txt += '\n앞 답 숫자:\n' + keep.join('\n');
@@ -949,12 +964,22 @@
     const used = [];   // 이번 답에 부른 도구와 사용자가 말한 인자(조건 직접 입력해서 찾기)
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
     const p0 = Date.now(), pre = info.noPre ? [] : (await preTools(t, info, E).catch(() => [])).filter(p => !shopOnly || p.tool !== 'budget_search'), preMs = Date.now() - p0;   // v18 미리 계산(0원)
+    /* calc #385 배포차단(12/19 실제 AI 시험 MX029·MX032): 대화 전체로 확정한 거래 범위 — 상가·건물·토지·오피스텔 매수나 전세·월세 보증금(임차)이면
+       주택 매매 전용 도구(loan_limit·afford·계산기 카드의 주택 대출 시나리오)를 부르지 않고 확인 방법·조건부 안내로. 주택 매수면 지역 구분·금액 역할을 대화 기준으로 바로잡음 */
+    const DS = DSC(), scope = DS ? scopeOf(t, info, E) : null, blk = DS && scope ? DS.blockOf(scope) : '';
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
-    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), ctab: ctabOf(t, info), pre, preMs }, async (name, args) => {
+    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), ctab: ctabOf(t, info, E), pre, preMs }, async (name, args) => {
       if (shopOnly && name === 'budget_search') return { ok: false, why: 'non_housing_search', need: ['상업용 조건을 유지하세요. 주택 검색 결과로 대체하지 말고 상업용 자료의 확인 범위와 추가 확인 방법을 안내하세요.'] };
+      if (blk && DS.HOUSE_BUY_TOOLS[name]) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }   // calc #385: 한도 숫자 없이 안내
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
+      /* calc #385: 주택 매수 대출(loan_limit·afford) — 지역 구분은 대화의 실제 지역에서만(같은 지역이면 그대로), 매매가는 금액 역할대로(예산·보증금·불분명한 금액으로 바꾸지 않음) */
+      let fixA = [];
+      if (DS && scope && DS.HOUSE_BUY_TOOLS[name]) {
+        const fx = DS.fixArgs(name, g.args, scope, prior); g.args = fx.args; fixA = fx.assume || [];
+        if (fx.ask) { const o = { ok: false, why: 'ask_user', need: ['amount_role'], value: { ask: { t: fx.ask.t, why: fx.ask.why } }, ask: { key: 'amount_role', t: fx.ask.t, why: fx.ask.why } }; prior.push({ tool: name, r: o }); return o; }
+      }
       /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 — 되묻기 36건): AI 가 assume(가정 한 줄)을 밝히고 넣은 계산 값(금액·숫자·날짜·선택지·짧은 질문)은 통과 — 단지·지역·이름은 가정 금지.
          결과에 assumed 를 붙여 답과 숫자 검사(numGuard)가 가정 숫자를 근거로 알게 함 */
       const asm = args && typeof args.assume === 'string' ? args.assume.trim().slice(0, 160) : '';
@@ -967,6 +992,9 @@
         if (g.miss.every(k => sp[k] && (AS[sp[k].type] || opt(k)))) { asmK = g.miss.slice(); g.args = Object.assign({}, g.args); g.miss.forEach(k => { if (AS[sp[k].type]) g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
       else if (asm) assumed = assumed ? assumed + ' · ' + asm : asm;
       { const ua = Object.assign({}, g.args); asmK.forEach(k => { delete ua[k]; }); used.push({ tool: name, args: saidArgs(name, ua, texts) }); }   // '조건 직접 입력해서 찾기' — 가정값 빼고 사용자 값만
+      /* calc #385: 막힌 대화(상가 매수·임차 보증금)에서 계산기·상담 카드의 대출 질문이 근거 확인에 걸리면 되묻기 대신 같은 안내 */
+      const loanQ = q => /(대출|한도|LTV|DSR|빌릴|융자)/i.test(String(q || '')) && !/(월\s*상환|원리금|상환액|이자\s*(얼마|차이))/.test(String(q || ''));
+      if (blk && g.miss.length && (name === 'calc_card' || name === 'consult_topic') && loanQ(args && args.q)) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } }; prior.push({ tool: name, r: o }); return o; }
       /* 취득세 면적: 사용자가 면적을 말하지 않았는데 AI 가 85㎡ 초과(농어촌특별세 0.2%)로 넣으면 빼고 85㎡ 이하로(20~30턴 시험 12/10 CV08·CV29 — 같은 질문에 계산기 카드와 금액이 달랐던 것) */
       if (name === 'acq_tax' && g.args && g.args.over85 === 'y' && !/(8[6-9]|9\d|1\d\d|2\d\d)\s*(㎡|m2|제곱|평형)|([3-9]\d)\s*평|대형|85\s*(㎡)?\s*(초과|넘)/.test(texts.join(' '))) { const a2 = Object.assign({}, g.args); delete a2.over85; g.args = a2; }
@@ -978,6 +1006,9 @@
       /* 순위 기간(상식 시험 12/18 — '올해·최근 3개월·작년'을 물어도 늘 최근 1년으로 찾던 것): 이번 말에 기간이 있으면 그 기간, '그다음은?'처럼 종류·기간 없이 이어 물으면 앞에서 말한 기간 */
       if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
+      if (fixA.length && res && res.ok) res = Object.assign({}, res, { assume: (res.assume || []).concat(fixA) });
+      /* calc #385: 계산기 카드가 주택 매매 대출 시나리오(대출 한도·예산·특례대출 등)로 계산했거나, 막힌 대화에서 대출 계산을 못 찾았으면 → 안내 */
+      if (blk && (name === 'calc_card' || name === 'consult_topic') && res && ((res.ok && res.value && DS.HOUSE_LOAN_SC[res.value.calc]) || (!res.ok && loanQ(g.args && g.args.q)))) res = Object.assign({ tool: name }, DS.guide(scope, name));
       const ACD = root.JDJ_ACARD || (typeof require === 'function' ? require('./asst-card.js') : null);
       if (name === 'danji_find' && CF && res && !res.ok && res.why === 'many' && res.value && ACD) {
         const d = ACD.resolveMany(CF, res.value.cands);
@@ -1085,6 +1116,9 @@
         return { fallback: why, trace: S };
       };
       if (!S || S.goal === 'none') return chatOr('none');
+      /* calc #385: 대출 계획(주택 매매 대출 한도 계산)인데 대화가 상가·건물·토지·오피스텔 매수나 전세·월세 보증금이면 주택 계산 대신 실제 AI 상담(도구 경계 검사)으로 */
+      { const gNow = (S.goal === 'fill' || S.goal === 'correct') && live ? hst.goal : S.goal, DS = DSC();
+        if (gNow === 'loan' && DS) { const sc = scopeOf(t, Object.assign({}, info, { users: (info.users && info.users.length ? info.users : (live ? (hst.texts || []) : [])) }), E); if (sc && DS.blockOf(sc)) return chatOr('scope'); } }
       /* 종부세 상담 중에 새 단지 이름 없이 조건만 말하면('지금 살고 있어요') 계획이 hold 로 와도 이어서 채우기(찾은 단지·공시가격 유지) */
       if (S.goal === 'hold' && live && hst.goal === 'hold' && !nameOf(t).name) S.goal = S.slots.pub != null && hst.slots && hst.slots.pub != null ? 'correct' : 'fill';
       if (S.goal === 'fill' || S.goal === 'correct') {
