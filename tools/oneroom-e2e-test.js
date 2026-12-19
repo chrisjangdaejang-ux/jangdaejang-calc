@@ -162,6 +162,21 @@ async function runFlow(browser, base, R, v) {
     const shown = await checkNums('원룸 숫자', {});
     shown.srows = [];
     
+    /* 단독·다가구: 화면 줄(동마다 최근 값)이 rent/d 원자료의 '30㎡ 미만' 행 마지막 값과 같은지(다른 면적대 값과는 달라야) */
+    const dfile = k.d ? await getJSON(base, `rent/d/${g.v}.json`) : null;
+    const hrows = await p.$$eval('#house tbody tr', ts => ts.slice(0, 6).map(t => ({ dong: t.dataset.dong, wr: t.dataset.wr, wd: t.dataset.wd, j: t.dataset.j, txt: t.innerText })));
+    if (dfile) {
+      const lastv = a => { if (!Array.isArray(a)) return ''; for (let i = a.length - 1; i >= 1; i--) if (a[i] > 0) return String(a[i]); return ''; };
+      const rowOf = (dong, band) => dfile.units.find(u => u[0] === dong && u[1] === band);
+      const wantN = dfile.units.filter(u => u[1] === '30㎡ 미만').length;
+      if (Math.min(wantN, 15) !== (await p.$$eval('#house tbody tr', t => t.length))) fail('다가구', `줄 수 ${wantN}개여야`);
+      let bad = 0;
+      for (const h of hrows) { const u = rowOf(h.dong, '30㎡ 미만'); if (!u || lastv(u[6]) !== h.wr || lastv(u[5]) !== h.wd || lastv(u[4]) !== h.j) bad++;
+        if (h.wr && !h.txt.includes('월 ' + (+h.wr).toLocaleString('ko-KR') + '만 원')) bad++;
+        const u2 = rowOf(h.dong, '30~50㎡'); if (u2 && lastv(u2[6]) !== lastv(u[6]) && lastv(u2[6]) === h.wr && lastv(u2[4]) === h.j) bad++; }
+      bad ? fail('다가구', `원자료와 다른 줄 ${bad}개`) : pass('다가구');
+      r.nums['다가구 원룸 첫 줄'] = hrows[0] ? `${hrows[0].dong} 월세 ${hrows[0].wr}·전세 ${hrows[0].j || '—'}(원자료 대조)` : '없음';
+    } else if (hrows.length) fail('다가구', '원자료가 없는데 줄이 있음'); else pass('다가구');
     /* 매매 */
     const vh = k.v ? await getJSON(base, `villa/h/${g.v}.json`) : null, of = k.o ? await getJSON(base, `offi/${g.v}.json`) : null;
     const so = saleOracle(vh, of, files.to), sbad = saleOracle(vh, of, files.to, { direct: 1 });
