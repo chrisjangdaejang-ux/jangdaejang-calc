@@ -344,7 +344,7 @@ async function pickSido(id, keepSgg, keepKey){
   if (keepSgg && list.includes(keepSgg)) $('sgg').value = keepSgg;
   if (S.kind === 'a'){
     $('loadMsg').textContent = '단지 목록을 불러오는 중이에요…';
-    try { await aptList(id); $('loadMsg').textContent = ''; } catch (e) { $('loadMsg').textContent = '단지 목록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
+    try { await aptList(id); if (S.sd === id) $('loadMsg').textContent = ''; } catch (e) { if (S.sd === id) $('loadMsg').textContent = '단지 목록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
     if (S.sd !== id) return;
     fillDanji(keepKey);
     if ($('q').value.trim()) runSearch();
@@ -911,8 +911,7 @@ async function init(){
   const sd = (qsd && IX.sido.some(s => s.id === qsd)) ? qsd : sdG || sdN || (IX.sido.find(s => s.short === '서울') || IX.sido[0]).id;
   S.sd = sd; S.code = /^\d{5}$/.test(qg) ? qg : '';
   if (S.kind === 'a' && qd) S.code = qd.split('|')[0];
-  await setKind(S.kind, true, qd);
-  if (S.kind === 'a' && qd && GA[sd] && GA[sd].has(qd)) showUnit(qd, S.band);
+  /* 고르기 칸은 처음 목록을 받기 전부터 바로 쓸 수 있게 먼저 연결(예전엔 다 받은 뒤 연결 — 그 사이 다른 시·도를 고르면 아무 일도 안 일어남, engine #381 카테고리 시험) */
   $('ktabs').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b && b.dataset.kind !== S.kind){ S.band = ''; setKind(b.dataset.kind, true); } });
   $('sido').onchange = () => { $('sres').innerHTML = ''; S.code = ''; pickSido($('sido').value); };
   $('sgg').onchange = () => { $('sres').innerHTML = ''; pickSgg(); };
@@ -921,6 +920,8 @@ async function init(){
   $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(runSearch, 200); });
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); runSearch(); } });
   $('sres').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('sres').innerHTML = ''; $('q').value = ''; S.band = ''; showUnit(b.dataset.k, '', {scroll:true}); });
+  await setKind(S.kind, true, qd);
+  if (S.sd === sd && S.kind === 'a' && qd && GA[sd] && GA[sd].has(qd)) showUnit(qd, S.band);
   let rz = null, lw = innerWidth;
   addEventListener('resize', () => { if (Math.abs(innerWidth - lw) < 8) return; lw = innerWidth; clearTimeout(rz); rz = setTimeout(() => { drawCharts(); if (CUR && $('cG')) areaPanel(CUR.code, $('areaBox')); }, 200); });
 }
