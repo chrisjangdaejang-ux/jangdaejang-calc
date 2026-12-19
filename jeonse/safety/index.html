@@ -148,7 +148,7 @@ body.rtop .wrap>.tag,body.rtop .wrap>h1,body.rtop .wrap>.lead,body.rtop .wrap>.p
   <section class="panel gd" id="regSec" aria-labelledby="regT" style="padding:22px 20px">
     <h2 id="regT">3. 등기부로 선순위 채권 채우기<small>근저당·압류·경매·신탁을 쉬운 말로 풀고, 선순위 채권 칸을 자동으로 채워요.</small></h2>
     <div class="gd-pc" style="margin:0 0 4px">
-      <div><span class="k">등기 바로 확인</span><b data-gd-read></b><small>고유번호만 넣으면 지금 등기부를 바로 열어 쉽게 읽는 등기부로 풀어 드려요(근저당·압류·신탁을 쉬운 말로, 선순위 채권 칸 자동 채우기). 결과는 이 화면에 한 번만 보여 드리고 저장하지 않아요.</small>
+      <div><span class="k">등기 바로 확인 · 열람(참고용)</span><b data-gd-read></b><small>고유번호만 넣으면 지금 등기부를 열람해 쉽게 읽는 등기부로 풀어 드려요(근저당·압류·신탁을 쉬운 말로, 선순위 채권 칸 자동 채우기). 열람본은 내용을 확인하는 참고용이에요 — 계약·대출·관공서에 내는 정식 발급본(제출용 증명서)이 필요하면 인터넷등기소에서 따로 발급해요. 결과는 저장하지 않아요. 열람에 실패하거나 내용을 분석할 수 없으면 결과를 보여 드리지 않고 결제 취소를 진행해요.</small>
         <label for="gUniq" style="margin-top:8px">등기 고유번호</label><input id="gUniq" inputmode="numeric" placeholder="1234-5678-901234" maxlength="16">
         <div data-jdj-paid="read"></div>
         <button type="button" class="gd-pay" id="gReadBtn" disabled>결제가 열리면 바로 확인할 수 있어요</button><p class="gd-msg" id="gMsg" role="alert"></p></div>
@@ -452,17 +452,32 @@ function regInit(){
       if (!o.ok) throw new Error(o.err || '주문을 만들지 못했어요.');
       await new Promise((ok, no) => { if (window.JDJ_PAY) return ok(); const s = document.createElement('script'); s.src = JB.SITE + 'assets/pay.js?v=13'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
       const back = location.origin + location.pathname + '?' + placeQs() + '&from=guide&gread=1';
-      await JDJ_PAY.open(o, { back: back, fail: back + '&gfail=1' });   // 결제대행사 NHN KCP 한 곳(assets/pay.js)
+      await JDJ_PAY.open(o, { kind: 'guard', back: back, fail: back + '&gfail=1' });   // 결제대행사 NHN KCP 한 곳(assets/pay.js) — 서버 kcpConfig 가 guard 를 열어야 결제창이 열림
     } catch (x) { $('gMsg').textContent = x && x.code === 'user_cancel' ? '결제를 취소했어요.' : (x && x.message) || '결제를 시작하지 못했어요.'; }
   };
-  if (q.get('gfail')) $('gMsg').textContent = '결제가 끝나지 않았어요. 다시 시도해 주세요.';
-  if (q.get('gread') && q.get('paymentKey')) (async () => {
-    $('gMsg').textContent = '결제를 확인하고 등기부를 여는 중이에요(30초쯤 걸려요)…'; $('regSec').scrollIntoView({ block: 'start' });
-    const r = await post('readRegistry', { paymentKey: q.get('paymentKey'), orderId: q.get('orderId'), amount: Number(q.get('amount')) });
+  if (q.get('gfail')) $('gMsg').textContent = '결제가 끝나지 않았어요. 돈은 나가지 않았어요. 다시 시도해 주세요.';
+  /* 결제 뒤 열람: 서버가 '조회 중'(pending)이면 retryMs 마다 다시 물음(최대 6분 — 업체 처리는 보통 1~2분, 예시 84초). 같은 주문은 서버가 업체에 한 번만 요청해요.
+     새로 고침해도 이어서 확인하도록 이 탭에만 주문 번호를 30분 둠(jdj_gread — 개인정보 없음, 끝나면 지움). */
+  const GK = 'jdj_gread';
+  let pend = null;
+  if (q.get('gread') && q.get('paymentKey')) pend = { paymentKey: q.get('paymentKey'), orderId: q.get('orderId'), amount: Number(q.get('amount')), at: Date.now() };
+  else { try { const s = JSON.parse(sessionStorage.getItem(GK) || 'null'); if (s && Date.now() - s.at < 30 * 60000) pend = s; } catch (e) {} }
+  if (pend) (async () => {
+    try { sessionStorage.setItem(GK, JSON.stringify(pend)); } catch (e) {}
     const url = new URL(location.href); ['paymentKey', 'orderId', 'amount', 'gread', 'paymentType'].forEach(k => url.searchParams.delete(k)); history.replaceState(null, '', url);
-    if (!r.ok) { $('gMsg').textContent = r.err || '등기부를 열지 못했어요. 결제는 자동으로 취소돼요.'; return; }
+    $('gMsg').textContent = '결제를 확인하고 등기부를 열람하는 중이에요. 보통 1~2분, 길면 몇 분 걸려요…'; $('regSec').scrollIntoView({ block: 'start' });
+    const until = Date.now() + 6 * 60000;
+    let r = await post('readRegistry', { paymentKey: pend.paymentKey, orderId: pend.orderId, amount: pend.amount });
+    while (r && r.ok && r.pending && Date.now() < until) {
+      $('gMsg').textContent = r.msg || '등기소에서 등기부를 여는 중이에요…';
+      await new Promise(ok => setTimeout(ok, Math.max(2000, Math.min(15000, Number(r.retryMs) || 4000))));
+      r = await post('readRegistry', { paymentKey: pend.paymentKey, orderId: pend.orderId, amount: pend.amount });
+    }
+    if (r && r.ok && r.pending) { $('gMsg').textContent = '아직 등기소에서 처리 중이에요. 추가 결제 없이 이 화면을 새로 고치면 이어서 확인해요. 오래 끝나지 않으면 결제는 취소돼요.'; return; }
+    try { sessionStorage.removeItem(GK); } catch (e) {}
+    if (!r || !r.ok) { $('gMsg').textContent = (r && r.err) || '등기부를 열지 못했어요. 결제 상태는 고객문의로 확인해 드려요.'; return; }
     $('gMsg').textContent = '';
-    const box = document.createElement('div'); $('gRead').innerHTML = '<p class="hint">이 결과는 이 화면에만 한 번 보여 드려요(저장하지 않아요). 필요하면 PDF로 저장 · 인쇄를 눌러 두세요.</p>'; $('gRead').appendChild(box);
+    const box = document.createElement('div'); $('gRead').innerHTML = '<p class="hint">열람(참고용) 결과예요. 정식 발급본(제출용)이 아니고, 이 화면에서만 보여 드려요(저장하지 않아요). 필요하면 PDF로 저장 · 인쇄를 눌러 두세요.</p>'; $('gRead').appendChild(box);
     regFill(JDJ_REGUP.render(box, r.reg, Object.assign({}, regOpt, { print: true })));
     if (window.JDJ_PRODUCTS) $('gRead').insertAdjacentHTML('beforeend', JDJ_PRODUCTS.briefCard('read', { g: S.code, dn: S.dong || '' }));   // 결제 뒤: 모닝 브리핑 잇기
   })();

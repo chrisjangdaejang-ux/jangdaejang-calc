@@ -255,7 +255,7 @@ function payFlow(E, s, use, id, text) {
   const cfg = E4.S.kcpPublicConfig();
   check('카드사 심사 모드: 결제창 종류는 리포트만', cfg.mode === 'review' && JSON.stringify(cfg.kinds) === '["report"]', cfg);
   const E5 = boot();
-  check('정식 판매(live): 리포트·단건', JSON.stringify(E5.S.kcpPublicConfig().kinds) === '["report","single"]');
+  check('정식 판매(live): 리포트·단건(+ v180 등기 바로 확인 guard)', JSON.stringify(E5.S.kcpPublicConfig().kinds) === '["report","single","guard"]');
   const noag = E5.post({ action: 'spOrder', s: seed(E5).sP, use: 'offer', id: 'Q00000000A1', text: '안내 동의 없이 결제 시도 메시지', agree: false });
   check('안내 확인(agree) 없으면 주문 거절', !noag.ok, noag);
 })();
@@ -281,7 +281,7 @@ function payFlow(E, s, use, id, text) {
   const t1 = tbl({ CHARGE_SALE_OPEN: true, COUNSEL_ENABLED: true, MOVE_ENABLED: true });
   check('스위치를 켜면 다시 보임(충전형·단건)', ['heart', 'move_points', 'cs_offer', 'cs_accept', 'move_open'].every(id => t1.indexOf(id) >= 0), t1);
   check('서비스 워커: 단건 결제 완료 주소(거래번호)는 기기 캐시에 안 남김', /pay\/single\/'\) && u\.search\) return;/.test(read('sw.js')));
-  check('모바일 결과 주소: 단건은 pay/single/', /single \? 'pay\/single\/' : 'premium\/success\/'/.test(GS));
+  check('모바일 결과 주소: 단건은 pay/single/', /single \? 'pay\/single\/\?' : guard \? 'jeonse\/safety\/\?from=guide&gread=1&' : 'premium\/success\/\?'/.test(GS));
 })();
 
 console.log(`단건 결제 시험: ${pass}개 통과, ${fail}개 실패`);

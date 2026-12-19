@@ -143,7 +143,7 @@ vendorFail = true;
 const o3 = E.post({ action: 'guardOrder', product: 'watch', items: [{ no: '9999-8888-777777' }], months: 1, email: 'me@example.com', agree: true });
 calls.length = 0;
 const r3 = E.post({ action: 'guardRegister', paymentKey: 'pk_3', orderId: o3.orderId, amount: o3.amount });
-check('⑥ 업체 등록 실패 → 결제 자동 취소(전액) · 안내', !r3.ok && /자동으로 취소/.test(r3.err) && calls.some(c => c.k === 'cancel' && c.p.cancelAmount === 900), [r3, calls.map(c => c.k)]);
+check('⑥ 업체 등록 실패 → 실제 취소를 확인하지 못하면(KCP 승인 기록 없음) "취소했어요" 대신 취소 대기 안내 · 가짜 취소 호출 없음(v180 #279 P0)', !r3.ok && r3.code === 'refund_wait' && /취소 대기/.test(r3.err) && !/취소했어요/.test(r3.err) && !calls.some(c => c.k === 'cancel') && E.sheets['지킴이'].rows.find(r => r[1] === o3.orderId)[10] === '취소 대기', [r3, calls.map(c => c.k)]);
 vendorFail = false;
 /* 매일 확인 */
 const vid = String(E.sheets['지킴이'].rows.find(r => r[1] === o2.orderId)[16]);
@@ -257,7 +257,7 @@ check('⑥ 돈이 걸린 요청은 판매 잠금 목록에', /guardOrder: 1, gua
   R.props.DEUNGGIGO_API_KEY = 'dgg_test_fake'; R.props.TOSS_SECRET_KEY = 'test_sk_fake';
   const dfetch = (url, opt) => { const pth = url.replace('https://deunggigo.kr/api/v1', ''); const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
     if (opt.method === 'post' && pth === '/inquiries') return send(200, { inquiry: { id: 'Q1', status: 'processing' } });
-    if (pth === '/inquiries/Q1') return send(200, { inquiry: { id: 'Q1', status: 'completed', completedAt: '2026-11-27', parsedData: { gapgu: [{ rank: '1', purpose: '소유권이전', receiptDate: '2020년 1월 2일', holder: '김가상' }], eulgu: [{ rank: '1', purpose: '근저당권설정', receiptDate: '2020-01-02', etc: '채권최고액 금120,000,000원', holder: '주식회사가상은행' }] } } });
+    if (pth === '/inquiries/Q1') return send(200, { inquiry: { id: 'Q1', status: 'completed', completedAt: '2026-11-27T02:00:00.000Z', parsedData: { section_a: [{ rank_no: '1', purpose: '소유권이전', received_date: '2020년1월2일\n제1호', cause: '2019년12월1일\n매매', cancelled: false, rights_notes: '소유자 김가상 800101-1******' }], section_b: [{ rank_no: '1', purpose: '근저당권설정', cancelled: false, rights_notes: '채권최고액 금120,000,000원\n근저당권자 주식회사가상은행' }] } } });   // 업체 공식 구조(v180)
     if (pth === '/property-search') return send(200, { items: [{ uniqueNo: '11112222333333', address: '서울 가상구 가상로 1', propertyType: '집합건물', dong: '101동', ho: '1001호' }] });
     return send(404, { error: 'x' }); };
   const UF = R.ctx.UrlFetchApp.fetch; R.ctx.UrlFetchApp.fetch = (u, o) => /deunggigo\.kr/.test(u) ? dfetch(u, o) : UF(u, o);
