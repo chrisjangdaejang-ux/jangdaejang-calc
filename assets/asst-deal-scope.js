@@ -227,7 +227,7 @@
   function principalOf(text, G) {
     const am = amountsOf(text, G);
     if (am.some(a => a.role === 'debtPay' || a.role === 'debtMon') && !am.some(a => a.role === 'debt' && !NOT_PRINCIPAL[a.role])) return null;
-    const p = am.find(a => !a.unclear && !NOT_PRINCIPAL[a.role] && a.role !== '' ) || am.find(a => !a.unclear && a.role === '' && !/(원리금|상환|납입)/.test(flat(String(text || '').slice(Math.max(0, a.i - 10), a.i))));
+    const p = am.find(a => !a.unclear && !NOT_PRINCIPAL[a.role] && a.role !== '' ) || am.find(a => !a.unclear && a.role === '' && !(LAB_OF[a.lab] === 'debtPay' || LAB_OF[a.lab] === 'debtMon') && !/(원리금|상환|납입|매달|매월|한달|달마다|월)$/.test(flat(String(text || '').slice(Math.max(0, a.i - 10), a.i))) && !/^(?:원)?(?:정도|쯤)?(?:씩)?(?:을|를)?(?:갚|상환|납입|내)/.test(flat(String(text || '').slice(a.i + a.said.length, a.i + a.said.length + 12))));   // 감당할 상환액('매달 150만 원씩 갚을 수 있으면')은 원금 아님
     return p ? p : null;
   }
   /** users: 사용자 말(오래된 것 → 지금 말). o = { G, ex:{sgg,sido}, R(loan-rules), REG, today } */
