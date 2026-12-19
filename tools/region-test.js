@@ -20,7 +20,11 @@ check('그래프 점: 3개월', R.slice(s, 3).map(p => p.ym), ['202510', '202511
 
 /* 거래 */
 const c36 = Array(24).fill(5).concat(Array(12).fill(10));
-check('거래량: 최근 1년 120건, 그 전 60건 → +100%', R.vol(c36), { y1: 120, y0: 60, pct: 100 }, '');
+/* 마지막 칸 = 신고 중인 달(잠정) — 비교에서 뺌(통계 화면과 같은 완결월 정의). c36 의 끝 12칸 중 신고 끝난 11칸 + 그 앞 1칸(5) */
+check('거래량: 신고 끝난 최근 12개월 115건, 그 전 12개월 60건 → +91.7%', R.vol(c36), { y1: 115, y0: 60, pct: (115 / 60 - 1) * 100 }, '');
+const c37 = Array(24).fill(5).concat(Array(12).fill(10), [999]);
+check('거래량: 끝 달(신고 중) 999건은 세지 않음', R.vol(c37), { y1: 120, y0: 60, pct: 100 }, '');
+check('거래량: 13칸 미만이면 비교 안 함', R.vol(Array(12).fill(10)), null, '');
 check('최근 3개월 30건 → 거래 적음 아님 / 18건 → 거래 적음', [R.few(c36), R.few([6, 6, 6])], [false, true], `기준 ${R.FEW}건`);
 
 /* 지표 값 */
@@ -34,7 +38,7 @@ check('부동산원 월간 지수가 있으면 지수로', R.stat('price', Objec
 check('주간: 지수 없으면 자료 없음', R.stat('price', g, x, { period: '1y', freq: 'w' }).tone, 'na', '');
 const wk = { ix: { ws: [Array.from({ length: 53 }, (_, i) => 'w' + i), Array.from({ length: 53 }, (_, i) => 100 + i / 10)] } };
 check('주간 1년(52주) 증감', R.stat('price', Object.assign({}, g, wk), x, { period: '1y', freq: 'w' }).main, R.sgn((105.2 / 100 - 1) * 100), '');
-check('거래량 값', R.stat('vol', g, x, {}).main, '+100.0%', '');
+check('거래량 값', R.stat('vol', g, x, {}).main, '+91.7%', '');
 check('입주 예정: 3년 합 150세대', [R.stat('sup', g, x).main, R.stat('sup', g, x).sub], ['150세대', '1년 안 100'], '');
 check('입주 예정 자료 없는 구 = 0세대(공고 없음)', R.stat('sup', {}, x).v, 0, '');
 check('정비사업 개수·유형', [R.stat('dev', g, x).main, R.stat('dev', g, x).sub], ['5곳', '재개발 3·재건축 2'], '');

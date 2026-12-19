@@ -47,6 +47,7 @@
   /* 바로가기 8개 + 전체 기능 — 지금 홈의 '상황별로 시작하기'·시안(Main.dc.html) 12개 중 자주 쓰는 것. 나머지는 전체 기능에 그대로 */
   var ICON = {
     value: '<path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/>',
+    stats: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
     buy: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 12.5v4M10 14.5h4"/>',
     jsafe: '<path d="M12 3.5 4.5 6.5v5.5c0 4.4 3.2 7.6 7.5 8.5 4.3-.9 7.5-4.1 7.5-8.5V6.5z"/><path d="m9 12 2 2 4-4"/>',
@@ -56,8 +57,11 @@
     check: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="17.5" cy="16.5" r="3"/><path d="m20 19 2 2"/>',
     all: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'
   };
+  /* 미래가치는 2차 출시(대표 12/04·12/18) — assets/config.js FUTURE_ENABLED 가 true(또는 이 기기 미리 보기 ?preview=fv · jdj_fv_preview=1)일 때만 첫 칸이 미래가치,
+     아니면 첫 칸은 부동산 통계(stats/ — 종류별 거래량·월별 흐름, engine #109·calc #380). 지도(map/)와 같은 켜기 값. 미래가치 코드는 지우지 않음 */
+  function fvOn() { try { return (window.JDJ_SITE && window.JDJ_SITE.FUTURE_ENABLED === true) || /[?&]preview=fv(&|$)/.test(location.search) || localStorage.getItem('jdj_fv_preview') === '1'; } catch (e) { return false; } }
   var GO = [
-    ['value/', 'value', '미래가치'], ['map/', 'map', '지도·시세'], ['buy/', 'buy', '내 집 마련'],
+    fvOn() ? ['value/', 'value', '미래가치'] : ['stats/', 'stats', '부동산 통계'], ['map/', 'map', '지도·시세'], ['buy/', 'buy', '내 집 마련'],
     ['jeonse/safety/', 'jsafe', '전세 안전'], ['chungyak/', 'cy', '청약·분양'], ['loan/', 'loan', '대출 한도'],
     ['tax/', 'tax', '세금 계산'], ['check/', 'check', '매물 평가'], ['all/', 'all', '전체 기능']
   ];
@@ -65,7 +69,7 @@
      tools/category-e2e-test.js 가 단추마다 지역 4곳 × 휴대폰·PC 로 끝까지 확인해요. 미래가치 점수는 여기서 보여 주지 않아요(2차). */
   var KINDS = [
     ['mine/', 'apt', '아파트'], ['mine/?t=v', 'villa', '빌라', '연립·다세대'], ['mine/?t=o', 'offi', '오피스텔'], ['jeonse/?k=d', 'house', '단독·다가구'],
-    ['mine/?t=c', 'shop', '상가'], ['map/?k=bld', 'bld', '건물(통건물)'], ['land/', 'land', '토지'], ['bunyang/', 'presale', '분양·분양권'],
+    ['mine/?t=c', 'shop', '상가'], ['mine/?t=c&ck=g', 'bld', '건물(통건물)'], ['land/', 'land', '토지'], ['bunyang/', 'presale', '분양·분양권'],
     ['villa/zone/', 'redev', '재개발·재건축'], ['jeonse/', 'rent', '전월세'], ['oneroom/', 'oneroom', '원룸·투룸']
   ];
   var KIC = {
@@ -310,6 +314,13 @@
     var hm = String(a.getUTCHours()).padStart(2, '0') + ':' + String(a.getUTCMinutes()).padStart(2, '0'), diff = Math.round((Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()) - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate())) / 864e5);
     return diff <= 0 ? '오늘 ' + hm + ' 갱신' : diff === 1 ? '어제 ' + hm + ' 갱신' : (a.getUTCMonth() + 1) + '월 ' + a.getUTCDate() + '일 갱신';
   }
+  /* '가장 많이 늘어난/줄어든 곳'은 어느 무리(모집단) 안에서 1등인지 함께 — engine #381 ChatGPT 12/19: '구리시 −71.5%'에 비교 모집단 137개(두 달 모두 100건 이상) 표기 없음.
+     전국 합계(kr_total)는 모든 시·군·구를 더한 값이라 모집단 문구를 붙이지 않아요(n_sgg 는 순위용 숫자라 전국 합계와 무관) */
+  function popN(ts) {
+    var b = ts && ts.basis, n = b && b.n_sgg;
+    if (!/^sgg_/.test(String(ts && ts.k || '')) || typeof n !== 'number' || !(n > 0) || n !== Math.floor(n)) return '';
+    return ' · 비교 대상: 두 달 모두 거래 100건 이상인 ' + n.toLocaleString('ko-KR') + '개 시·군·구 중';
+  }
   function drawDash(d) {
     var el = $('h2Dash'); if (!el) return;
     var ok = function (x) { return x && typeof x.text === 'string' && x.text && !/실시간|NaN|undefined/.test(x.text); };
@@ -322,7 +333,7 @@
     el.innerHTML = '<div class="h2-hd"><h2 id="h2DT">집예보가 모은 자료</h2>' + (d.period && d.period.text ? '<small>' + esc(d.period.text) + '</small>' : '') + '</div>'
       + '<div class="h2-dg">' + cells.map(cell).join('') + '</div>'
       + (tsOk ? '<div class="h2-ts"><div class="h2-lab">오늘의 통계' + (ts.title ? ' · ' + esc(ts.title) : '') + '<small>' + esc(agoK(ts)) + '</small></div><p>' + esc(ts.text) + '</p>'
-        + (ts.basis && ts.basis.source ? '<p class="b">근거: ' + esc(ts.basis.source) + (ts.basis.period ? ' · ' + esc(ts.basis.period) : '') + '</p>' : '') + '</div>' : '')
+        + (ts.basis && ts.basis.source ? '<p class="b">근거: ' + esc(ts.basis.source) + (ts.basis.period ? ' · ' + esc(ts.basis.period) : '') + popN(ts) + '</p>' : '') + '</div>' : '')
       + (d.note ? '<p class="h2-dn">' + esc(d.note) + '</p>' : '');
     el.hidden = false;
   }

@@ -70,7 +70,8 @@ const thr = log => JSON.stringify({ v: 1, st: null, log, meta: {} });
   if (/class="avalue" href="\.\.\/value\/"/.test(firstA) && allMain.indexOf('class="avalue"') < allMain.indexOf('class="afind"') && allMain.indexOf('class="avalue"') < allMain.indexOf('id="agrid"')) ways.push('전체 맨 위 큰 칸');
   const sit = (idx.match(/<nav class="sit" id="sit"[\s\S]*?<\/nav>/) || [''])[0];
   const sitFirst = (sit.match(/<a [^>]*>/) || [''])[0];
-  const h2 = read('assets/home2.js'), go = (h2.match(/var GO = \[\s*\['([^']+)'/) || [])[1];
+  /* 미래가치는 2차 출시(대표 12/04·12/18) — 홈 첫 칸은 FUTURE_ENABLED 일 때만 미래가치(fvOn() ? value/ : stats/). 공개되는 날 바로 쓰이는 길로 셈(tools/fv-gate-test.js 가 숨김 확인) */
+  const h2 = read('assets/home2.js'), go = (h2.match(/var GO = \[\s*(?:fvOn\(\) \? )?\['([^']+)'/) || [])[1];
   if (/href="value\/"/.test(sitFirst) && go === 'value/') ways.push('홈 바로가기 첫 줄(지금 홈·새 홈)');
   const mine = read('mine/index.html'), ask = read('ask/index.html');
   if (/미래가치 점수와 근거/.test(mine) && /미래가치 상세 리포트/.test(mine)) ways.push('단지 상세(내 집 시세)');

@@ -102,6 +102,10 @@
    PUSH_PUBLIC_KEY: 웹 푸시 공개 열쇠(VAPID public key — 공개해도 되는 값). 비어 있으면 서버(action=pushKey, 스크립트 속성 VAPID_PUBLIC_KEY)에서 읽고, 그것도 없으면 '알림 받기'는 준비 중·시험 알림만.
      비밀 열쇠(VAPID_PRIVATE_KEY)는 GitHub Secrets 에만 — 이 파일·화면에는 절대 넣지 않아요.
      일반 공개는 대표 승인 뒤(엔진 37 문서 4장). 2단계(웹 푸시·메일 선택)는 서버 설정과 개인정보처리방침 항목이 함께 필요해요.
+   FUTURE_ENABLED(이 목록에 없으면 꺼짐): 미래가치(단지 앞날 점수·순위·예측 적중 기록·미래가치 상세 리포트) 공개. 대표 결정(2026-12-04·12/18): 미래예측은 2차 출시 —
+     꺼져 있는 동안 지도 점수 보기(map/), 홈 바로가기(assets/home2.js — 첫 칸은 '부동산 통계' stats/), 전체 기능(all/ 의 [data-fv] 칸), 순위의 '미래가치 순위' 탭(rank/)을 숨김.
+     코드·화면 파일은 지우지 않음. 켜는 날은 대표 승인(보호 영역). 이 기기만 미리 보기: 주소 끝 ?preview=fv 또는 localStorage jdj_fv_preview = '1'.
+     all/·rank/ 은 이 파일을 싣지 않아 같은 값(FV_LIVE = false)을 화면 안에 따로 둠 — tools/fv-gate-test.js 가 대조.
    SITE_VERIFY_DAUM: 다음 웹마스터도구 PIN 코드 줄 전체('#DaumWebMasterTool:…'). 넣으면 robots.txt 맨 아래에 붙어요. */
 window.JDJ_SITE = {
   SITE_URL: 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc',

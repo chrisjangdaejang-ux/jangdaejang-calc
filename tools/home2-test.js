@@ -61,7 +61,10 @@ check('지금 홈의 모든 기능 링크가 새 홈·전체 기능·하단 메�
 /* 지금 홈 스크립트 속 단지·요인 링크(템플릿)도 펼친 카드(더 보기)로 그대로 */
 check('오늘의 집값 소식·우리 지역 지금 카드는 [더 보기] 안으로 옮김(같은 요소)', /\['t3', 'pulse'\]\.forEach\(function \(id\) \{ var el = \$\(id\); if \(el\) \$\('h2Pan'\)\.appendChild\(el\); \}\)/.test(js));
 const GO = (/var GO = \[([\s\S]*?)\];/.exec(js) || [])[1] || '';
-const goList = (GO.match(/\['[^']+', '[^']+', '[^']+'\]/g) || []);
+/* 첫 칸은 미래가치 공개 여부(config FUTURE_ENABLED, 2차 출시)에 따라 미래가치 ↔ 부동산 통계 — 화면에는 둘 중 하나만 */
+const fvAlt = /fvOn\(\) \? (\['value\/', 'value', '미래가치'\]) : (\['stats\/', 'stats', '부동산 통계'\])/.exec(GO);
+check('바로가기 첫 칸: 미래가치(2차)는 FUTURE_ENABLED 일 때만, 아니면 부동산 통계', !!fvAlt && /FUTURE_ENABLED === true/.test(js) && !/\n\s*FUTURE_ENABLED:\s*true/.test(read('assets/config.js')));
+const goList = (GO.replace(/fvOn\(\) \? \[[^\]]*\] : /, '').match(/\['[^']+', '[^']+', '[^']+'\]/g) || []);
 check('바로가기 = 자주 쓰는 8개 + 전체 기능', goList.length === 9 && /\['all\/', 'all', '전체 기능'\]/.test(GO), goList.length);
 check('바로가기 주소가 모두 실제 화면', goList.every(g => { const u = g.split("'")[1]; return fs.existsSync(path.join(ROOT, u, 'index.html')); }));
 check('바로가기 글자는 아이콘 이름만(6자 이하)', goList.every(g => g.split("'")[5].length <= 6));
