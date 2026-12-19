@@ -37,7 +37,7 @@
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/share.js?v=15"></script>
 <script src="../assets/agents.js"></script>
-<script src="../assets/lead.js?v=4"></script>
+<script src="../assets/lead.js?v=5"></script>
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/voice.js?v=8"></script>
 <script src="../assets/auth.js?v=14"></script>
@@ -1005,8 +1005,8 @@ function pickArea(d, ar){
 async function fillAgents(d){
   const A = window.JDJ_AGENTS, box = $('agentSec'); if (!A || !A.ready || !box) return;
   const g = d.code, k = d.code + '|' + d.dong + '|' + d.apt;
-  const res = await A.list(); if (S.dkey !== d.key) return;
-  const cand = ((res && res.agents) || []).filter(a => Array.isArray(a.r) && a.r.includes(g));
+  const res = await A.list(); if (A.zones) await A.zones(); if (S.dkey !== d.key) return;
+  const cand = A.near ? A.near((res && res.agents) || [], g, d.dong) : ((res && res.agents) || []).filter(a => Array.isArray(a.r) && a.r.includes(g));   // engine #416 단지 권역
   if (!cand.length){ box.innerHTML = ''; return; }
   const rank = a => (a.dj || []).includes(k) ? 0 : (a.og === g && a.dong === d.dong ? 1 : (a.og === g ? 2 : 3));
   const all = cand.map(a => [Math.random(), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]).sort((x, y) => rank(x) - rank(y));

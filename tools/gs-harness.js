@@ -23,7 +23,7 @@ module.exports = function makeEnv(o) {
   const book = { getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = makeSheet()), getUrl: () => 'https://docs.google.com/spreadsheets/d/TEST', getSheets: () => Object.values(sheets), deleteSheet() {} };
   sheets['중개사'] = makeSheet(); sheets['로그'] = makeSheet();
   const props = {}, mails = [], cache = {};
-  const E = { sheets, mails, props, data: Object.assign({}, o.data || {}), now: Date.parse(o.now || '2026-11-30T07:10:00+09:00'), quota: 100 };
+  const E = { sheets, mails, props, data: Object.assign({}, o.data || {}), site: Object.assign({}, o.site || {}), now: Date.parse(o.now || '2026-11-30T07:10:00+09:00'), quota: 100 };
   const RealDate = Date;
   class FakeDate extends RealDate { constructor(...a) { if (!a.length) super(E.now); else super(...a); } static now() { return E.now; } }
   E.kday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new RealDate(E.now));
@@ -59,6 +59,9 @@ module.exports = function makeEnv(o) {
       const send = (code, j) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(j) });
       const u = url.replace(/[?&]v=\d+$/, ''), m = u.match(/jangdaejang-data\/data\/(.+)$/);
       if (m && E.data[m[1]] !== undefined) { const v = typeof E.data[m[1]] === 'function' ? E.data[m[1]]() : E.data[m[1]]; return v ? send(200, v) : send(404, {}); }
+      /* 사이트 자체 자료(WEB_ROOT data/agent-zone-map.json 등): 시험 자료(E.site)가 있으면 그것, 없으면 저장소 파일 */
+      const w = u.match(/jangdaejang-calc\/(data\/agent-zone-map\.json)$/);
+      if (w) { if (E.site && E.site[w[1]] !== undefined) return E.site[w[1]] ? send(200, E.site[w[1]]) : send(404, {}); try { return send(200, JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', w[1]), 'utf8'))); } catch (e) { return send(404, {}); } }
       return send(404, {});
     } }
   };

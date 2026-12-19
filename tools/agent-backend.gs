@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v177 변경 요약 한 줄(대표 12/19 engine #416 전국 노출 권역 적용 · ChatGPT #417 미충족 8건): 중개사 노출 지역을 시군구 대신 공식 집계로 만든 권역(data/agent-zone-map.json — 사무소 권역 1곳은 사무소 시군구+동으로 고정, 추가 2곳 같은 시·도·세종 생활권 예외)으로 — 없는 코드·잘못된 값·나뉜 시군구 통째 선택(우회) 거절, 변경은 줄 한 번에 저장(실패 시 예전 값 유지), 예전 회원 시군구 추가 지역은 그 시군구에서 사무소가 가장 많은 권역으로 읽고 관리 화면에 안내(이용 기간 그대로), 승인됐어도 만료일 없으면 노출 안 함. 가격·결제 변경 없음. 되돌리기: v176.
  * v176 변경 요약 한 줄(대표 12/19 engine #416 '전국 모든 지역의 실제 중개사무소 수를 확인해서 세부 노출 권역 확정'): GitHub Actions 전용(PUSH_TOKEN) brkCensus — 공공데이터포털 중개사무소 표준데이터(기존 DATA_GO_KR_KEY)를 쪽마다 받아 시도·시군구·읍면동별 사무소 수·좌표 합계·등록번호 짧은 지문·기준일만 돌려줌(이름·대표자·전화·지번 안 돌려줌·저장 안 함) · brkCensusVw — 브이월드 영업 상태 대조(되면). 새 유료 API·키·트리거·시트 없음. 되돌리기: v175.
  * v175 변경 요약 한 줄(대표 12/18 '실패한 시험은 고쳐서 다시 시험해 통과할 때까지' · engine #367 12/17·18 전국 조합 실패): 규칙 57 — 비율만 말하지 말고 사용자 금액으로 계산·예산과 집값 구분·전망 질문 회피 금지(조건별 시나리오)·자격 질문 직접 답·분양권 보유세 없음·고액 전세 대출 비율 한도 단정 금지. 지시문만 바뀜(새 트리거·유료 API·권한 없음). 되돌리기: v174.
  * v174 변경 요약 한 줄(대표 12/18 15:21 '고객 오류·개선 요청 자동 해결 시스템' engine #410 1단계 · 14:47 '지인 의견을 바로 받기'): 고객 제보 접수 rptAdd(시트 '고객제보' — 이름·연락처 없음, 기기 가명·글 가림·캡처는 Drive 비공개 폴더, 기기 하루 5·전체 300·1분 30, 같은 글 24시간 묶음, 90일 보관) · 회신 확인 rptGet(이 기기 열쇠·교차 검증 통과 회신만) · 토큰 전용 rptList·rptSet(회신은 cv=1 일 때만)·rptReplyTargets·rptReplyDone(Cloudflare 알림 회신) · opsStat.rpt 하루 요약. 새 트리거·유료 API·새 권한 없음(Drive 는 기존 주간 보고서와 같은 권한). 되돌리기: v171.
@@ -895,12 +896,24 @@ function agents() {
   }
   return list;
 }
+/* v177(engine #416 · #417 지적 8): 승인됐어도 만료일이 비어 있거나 날짜가 아니면 노출하지 않음(유료 이용 기간이 정해진 사무소만) — 운영자 화면 상태 '만료일 미입력' */
+function isDateV(x) { return Object.prototype.toString.call(x) === '[object Date]' && !isNaN(x.getTime()); }
 function isActive(a) {
   if (!a.approved) return false;
-  if (a.expires instanceof Date && a.expires < today()) return false;
+  if (!isDateV(a.expires)) return false;
+  if (a.expires < today()) return false;
   return true;
 }
-function regionsOf(a) { return [a.og].concat(a.extras || []); }
+/** 이 중개사가 (시군구 g, 동 dong) 단지 문의·노출 대상인가 — 단지 권역을 고른 중개사(동을 모르면 같은 시군구 권역) */
+function agzServes(a, g, dong, M) {
+  const r = regionsOf(a).map(String);
+  if (!M) return r.indexOf(g) >= 0;
+  const z = agzZoneOf(g, dong, M);
+  if (z) return r.indexOf(z) >= 0;
+  return r.some(x => x === g || x.slice(0, 6) === g + '-');
+}
+/** 노출 권역 [사무소 권역, 추가 권역…] — 권역 표를 못 읽으면 예전 값(시군구 코드) 그대로 */
+function regionsOf(a) { const M = agzMap(); return M ? agzRegions(a, M).list : [a.og].concat(a.extras || []); }
 function freshDanji(a) {
   const lim = today().getTime() - CONFIRM_DAYS * 86400000;
   return (a.danji || []).filter(d => d.at && new Date(d.at).getTime() >= lim);
@@ -910,7 +923,8 @@ function slotCount(gu, exceptId, list) {
 }
 function statusOf(a) {
   if (!a.approved) return '승인 대기';
-  if (a.expires instanceof Date && a.expires < today()) return '기간 만료';
+  if (!isDateV(a.expires)) return '만료일 미입력(노출 안 됨)';
+  if (a.expires < today()) return '기간 만료';
   return '노출 중';
 }
 
@@ -1036,13 +1050,76 @@ function regionNames(codes, names) {
   return codes.map(c => str(names[c], 20) || c).join(', ');
 }
 
-function validRegions(og, extras) {
-  if (!/^\d{5}$/.test(og)) throw new Error('사무소 구를 선택해 주세요.');
-  extras = (extras || []).map(String).filter(x => /^\d{5}$/.test(x));
-  extras = extras.filter((x, i) => extras.indexOf(x) === i && x !== og);
-  if (extras.length > MAX_EXTRA) throw new Error(`추가 지역은 ${MAX_EXTRA}개 구까지 고를 수 있습니다.`);
-  if (extras.some(x => x.slice(0, 2) !== og.slice(0, 2))) throw new Error('추가 지역은 사무소와 같은 시·도 안에서 고를 수 있습니다.');
-  return extras;
+/* ---------- v177 노출 권역(engine #416 — 대표 12/19 승인, 설계 engine #44) ----------
+   권역 표: 사이트의 data/agent-zone-map.json(tools/agent-zones-build.js 가 공식 집계로 만듦). { v, at, z: {권역ID: [시군구, 이름, 사무소 수]}, d: {나뉜 시군구: {읍면동 이름: 권역 번호 2자리}} }
+   권역 ID: 시군구 전체 = 시군구 코드 5자리(예 44150), 나뉜 곳 = 시군구-번호(예 41570-03). 나뉜 시군구의 5자리 코드는 고를 수 없음(상위 지역 우회 막기).
+   사무소 권역 1곳 = 사무소 시군구 + 사무소 동으로 자동(바꿀 수 없음), 추가 2곳 = 같은 시·도(세종↔대전·청주·공주 생활권 예외) 권역에서 언제든 바꿈. */
+const AGZ_URL = 'data/agent-zone-map.json';
+const AGZ_NEAR = { '36110': ['30', '43111', '43112', '43113', '43114', '44150'] };   // 세종 생활권 예외(대전 전체·청주 4개 구·공주)
+let AGZ_MEMO = null;
+function agzMap(force) {
+  if (AGZ_MEMO && !force) return AGZ_MEMO;
+  const C = CacheService.getScriptCache();
+  if (!force) {
+    try { const n = Number(C.get('agz_n') || 0); if (n) { let t = ''; for (let i = 0; i < n; i++) { const x = C.get('agz_' + i); if (x == null) { t = ''; break; } t += x; } if (t) return (AGZ_MEMO = JSON.parse(t)); } } catch (e) {}
+  }
+  const j = bFetchJson(WEB_ROOT + AGZ_URL);
+  if (!j || !j.z || !j.d) return null;
+  try { const t = JSON.stringify(j), k = Math.ceil(t.length / 90000); for (let i = 0; i < k; i++) C.put('agz_' + i, t.slice(i * 90000, (i + 1) * 90000), 21600); C.put('agz_n', String(k), 21600); } catch (e) {}
+  return (AGZ_MEMO = j);
+}
+function agzMust() { const M = agzMap(); if (!M) throw new Error('노출 권역 정보를 잠시 불러오지 못했어요. 바뀐 내용은 저장하지 않았어요 — 잠시 뒤 다시 시도해 주세요.'); return M; }
+function agzName(id, M) { const z = M && M.z[id]; return z ? z[1] : String(id); }
+/** 시군구 안에서 사무소가 가장 많은 권역 */
+function agzBiggest(g, M) { let best = '', n = -1; Object.keys(M.z).forEach(id => { if (id.slice(0, 5) === g && M.z[id][2] > n) { n = M.z[id][2]; best = id; } }); return best; }
+/** (시군구, 동 이름) → 권역 ID. 동을 못 찾으면 '' */
+function agzZoneOf(g, dong, M) {
+  g = String(g || ''); if (!M) return '';
+  const d = M.d[g];
+  if (!d) return M.z[g] ? g : '';
+  const e = String(dong || '').trim().split(/\s+/)[0], k = d[e] || d[e.replace(/\d+(동)$/, '$1')];
+  return k ? g + '-' + k : '';
+}
+/** 사무소 권역(1곳 고정): 사무소 동으로, 동을 모르면 그 시군구에서 사무소가 가장 많은 권역 */
+function agzOffice(og, dong, M) { return agzZoneOf(og, dong, M) || (M.d[og] ? agzBiggest(og, M) : ''); }
+function agzNearOk(og, id) {
+  const g = id.slice(0, 5);
+  if (g.slice(0, 2) === og.slice(0, 2)) return true;
+  const ok = (a, b) => (AGZ_NEAR[a] || []).some(p => b.indexOf(p) === 0);
+  return ok(og, g) || ok(g, og);
+}
+/** 예전 추가 지역(시군구 5자리) → 권역: 그대로 있으면 그대로, 나뉜 시군구면 사무소가 가장 많은 권역 */
+function agzMigrate(x, M) { x = String(x || ''); if (M.z[x]) return x; if (/^\d{5}$/.test(x) && M.d[x]) return agzBiggest(x, M); return ''; }
+/** 회원 줄 → { office, extras, list, moved: [{from,to}] } (읽을 때만 바꿈 — 저장은 회원이 [저장]할 때) */
+function agzRegions(a, M) {
+  const office = agzOffice(a.og, a.dong, M) || a.og, ex = [], moved = [];
+  (a.extras || []).forEach(x => {
+    const to = agzMigrate(x, M);
+    if (to && to !== String(x)) moved.push({ from: String(x), to: to });
+    if (to && to !== office && ex.indexOf(to) < 0 && ex.length < MAX_EXTRA) ex.push(to);
+  });
+  return { office: office, extras: ex, list: [office].concat(ex), moved: moved };
+}
+/** 가입·변경 검사 — 하나라도 틀리면 오류(아무것도 저장 안 함). 같은 권역 두 번·사무소 권역은 빼고 돌려줌 */
+function validRegions(og, extras, dong, M) {
+  M = M || agzMust();
+  og = String(og || '');
+  if (!/^\d{5}$/.test(og) || !(M.z[og] || M.d[og])) throw new Error('사무소 지역(시·군·구)을 목록에서 다시 골라 주세요.');
+  const office = agzOffice(og, dong, M);
+  if (!office) throw new Error('사무소 지역(시·군·구)을 목록에서 다시 골라 주세요.');
+  if (extras == null) extras = [];
+  if (!Array.isArray(extras)) throw new Error('추가 노출 권역 형식이 올바르지 않아요.');
+  if (extras.length > MAX_EXTRA + 3) throw new Error(`추가 노출 권역은 ${MAX_EXTRA}곳까지 고를 수 있어요.`);
+  const out = [];
+  extras.forEach(x => {
+    const id = String(x == null ? '' : x).trim();
+    if (!/^\d{5}(-\d{2})?$/.test(id)) throw new Error('추가 노출 권역 중 알 수 없는 값이 있어요. 목록에서 다시 골라 주세요.');
+    if (!M.z[id]) throw new Error(M.d[id] ? '이 시·군·구는 여러 권역으로 나뉘어 있어요. 시·군·구 전체가 아니라 권역을 골라 주세요.' : '없는 권역이에요. 목록에서 다시 골라 주세요.');
+    if (!agzNearOk(og, id)) throw new Error('추가 노출 권역은 사무소와 같은 시·도(세종은 가까운 대전·청주·공주 포함) 안에서 고를 수 있어요.');
+    if (id !== office && out.indexOf(id) < 0) out.push(id);
+  });
+  if (out.length > MAX_EXTRA) throw new Error(`추가 노출 권역은 ${MAX_EXTRA}곳까지 고를 수 있어요.`);
+  return out;
 }
 function validDanji(list, regions, prev) {
   list = (list || []).slice(0, MAX_DANJI + 5).map(d => ({ k: str(d.k, 120), n: str(d.n, 60) }))
@@ -1050,7 +1127,9 @@ function validDanji(list, regions, prev) {
   const seen = {};
   list = list.filter(d => (seen[d.k] ? false : (seen[d.k] = true)));
   if (list.length > MAX_DANJI) throw new Error(`매물 보유 단지는 ${MAX_DANJI}개까지 등록할 수 있습니다.`);
-  if (list.some(d => regions.indexOf(d.k.split('|')[0]) < 0)) throw new Error('매물 보유 단지는 선택한 3개 구 안의 단지만 등록할 수 있습니다.');
+  const M = agzMap();
+  const inZone = k => { const p = k.split('|'), z = M ? agzZoneOf(p[0], p[1], M) : ''; return z ? regions.indexOf(z) >= 0 : regions.some(r => String(r).slice(0, 5) === p[0]); };
+  if (list.some(d => !inZone(d.k))) throw new Error('매물 보유 단지는 노출 권역(사무소 권역 + 추가 권역) 안의 단지만 등록할 수 있어요.');
   const old = {}; (prev || []).forEach(d => old[d.k] = d.at);
   return list.map(d => ({ k: d.k, n: d.n, at: old[d.k] || ymd(new Date()) }));
 }
@@ -1066,8 +1145,8 @@ function apply(b) {
   const list = agents(), R = x => x.replace(/\s/g, '');
   if (type === TYPE.owner && list.some(a => a.type !== TYPE.member && R(a.reg) === R(reg))) throw new Error('이미 신청된 등록번호입니다. [내 관리]에서 로그인해 수정해 주세요.');
   if (type === TYPE.member && list.some(a => a.type === TYPE.member && R(a.reg) === R(reg) && R(a.name) === R(name))) throw new Error('이 사무소에서 같은 이름으로 이미 신청되었습니다. [내 관리]에서 로그인해 수정해 주세요.');
-  const og = str(b.og, 5), extras = validRegions(og, b.extras);
-  const regions = [og].concat(extras);
+  const M = agzMust(), og = str(b.og, 5), dong = str(b.dong, 30), extras = validRegions(og, b.extras, dong, M);
+  const ozone = agzOffice(og, dong, M), regions = [ozone].concat(extras);
   const plan = type === TYPE.member ? PLAN.member : (b.plan === 'premium' ? PLAN.premium : PLAN.basic);
   /* #86: 이용 기간 30·90일만(없으면 30일 — 예전 화면). 창립 제휴는 처음 90일에만, 다른 할인과 겹치지 않음 */
   const term = b.term == null || b.term === '' ? 30 : Number(b.term);
@@ -1084,11 +1163,11 @@ function apply(b) {
   row[COL['id']] = id; row[COL['등록번호']] = reg; row[COL['사무소명']] = office; row[COL['대표자']] = ceo;
   row[COL['전화']] = phone; row[COL['카카오']] = kakaoUrl(b.kakao); row[COL['소개']] = str(b.intro, 120);
   row[COL['시도']] = str(b.sido, 20); row[COL['사무소구코드']] = og; row[COL['사무소구']] = str(b.ogName, 30);
-  row[COL['사무소동']] = str(b.dong, 30); row[COL['추가구']] = JSON.stringify(extras); row[COL['단지']] = JSON.stringify(danji);
+  row[COL['사무소동']] = dong; row[COL['추가구']] = JSON.stringify(extras); row[COL['단지']] = JSON.stringify(danji);
   row[COL['관리코드']] = code; row[COL['신청일']] = new Date(); row[COL['승인']] = false; row[COL['만료일']] = '';
   row[COL['메모']] = (full.length ? '대기(자리 마감): ' + full.join(',') + ' · ' : '') + `이용 기간 ${term}일 · ${amt.toLocaleString()}원(부가세 별도${founding ? ', 창립 제휴' : ''})`; row[COL['수정일']] = new Date();
   row[COL['상품']] = plan; row[COL['사업자번호']] = str(b.biz, 20); row[COL['계산서메일']] = str(b.mail, 80);
-  const rname = regionNames(regions, b.names);
+  const rname = regions.map(z => agzName(z, M)).join(', ');
   row[COL['노출지역']] = rname;
   row[COL['유형']] = type; row[COL['중개사명']] = type === TYPE.member ? name : ''; row[COL['자격증번호']] = lic;
   const sh = book().getSheetByName(SH_A);
@@ -1102,7 +1181,8 @@ function apply(b) {
         + `사업자번호 ${str(b.biz, 20)} / 계산서 ${str(b.mail, 80)}\n지역 ${rname} (사무소 ${str(b.ogName, 30)} ${str(b.dong, 30)})\n시트에서 확인 후 승인 체크와 만료일(승인일부터 최대 ${term}일, 90일을 넘기지 마세요)을 입력하세요.\n${book().getUrl()}`);
     } catch (e) {}
   }
-  return { ok: true, id: id, code: code, waitlist: full, term: term, amount: amt };
+  CacheService.getScriptCache().remove('list');
+  return { ok: true, id: id, code: code, waitlist: full, term: term, amount: amt, zone: ozone, zones: regions, zoneVer: M.v };
 }
 
 function findMe(b, list) {
@@ -1119,12 +1199,13 @@ function slotsFor(prefix, me, list) {
   return gus;
 }
 function meOut(me, list) {
-  const fresh = freshDanji(me).map(d => d.k);
+  const fresh = freshDanji(me).map(d => d.k), M = agzMap(), Z = M ? agzRegions(me, M) : null;
   return {
     ok: true, slot: SLOT, maxExtra: MAX_EXTRA, maxDanji: MAX_DANJI, confirmDays: CONFIRM_DAYS,
     me: {
       id: me.id, reg: me.reg, office: me.office, ceo: me.ceo, type: me.type, name: me.name, phone: me.phone, kakao: me.kakao, intro: me.intro,
-      sido: me.sido, og: me.og, ogName: me.ogName, dong: me.dong, extras: me.extras,
+      sido: me.sido, og: me.og, ogName: me.ogName, dong: me.dong, extras: Z ? Z.extras : me.extras,
+      zone: Z ? Z.office : '', zoneName: Z ? agzName(Z.office, M) : '', moved: Z ? Z.moved.map(x => ({ from: x.from, to: x.to, toName: agzName(x.to, M) })) : [], zoneVer: M ? M.v : '',
       danji: (me.danji || []).map(d => ({ k: d.k, n: d.n, at: d.at, fresh: fresh.indexOf(d.k) >= 0 })),
       reviews: reviews().filter(r => r.a === me.id).reverse().slice(0, 50).map(r => ({ id: r.id, at: ymd(r.at), s: r.s, tags: r.tags, text: r.text, show: r.show, reply: r.reply })),
       rv: reviewStats()[me.id] || null,
@@ -1132,6 +1213,7 @@ function meOut(me, list) {
       plan: me.plan, biz: me.biz, mail: me.mail
     },
     used: slotsFor(me.og.slice(0, 2), me, list),
+    nearSgg: AGZ_NEAR[me.og] || Object.keys(AGZ_NEAR).filter(k => AGZ_NEAR[k].some(p => me.og.indexOf(p) === 0)),
     stats: statsFor(me.id)
   };
 }
@@ -1140,26 +1222,31 @@ function login(b) { const list = agents(); return meOut(findMe(b, list), list); 
 function update(b) {
   const list = agents();
   const me = findMe(b, list);
-  const extras = validRegions(me.og, b.extras);
-  const regions = [me.og].concat(extras);
+  const M = agzMust();
+  const extras = validRegions(me.og, b.extras, me.dong, M);   // 사무소 권역은 사무소 주소로 고정(b.og 는 받지 않음)
+  const office = agzOffice(me.og, me.dong, M), regions = [office].concat(extras);
   if (isActive(me)) {
-    const added = extras.filter(g => (me.extras || []).indexOf(g) < 0);
+    const prev = agzRegions(me, M).extras;
+    const added = extras.filter(g => prev.indexOf(g) < 0);
     const full = added.filter(g => slotCount(g, me.id, list) >= SLOT);
-    if (full.length) throw new Error('선택한 구 중 자리가 마감된 곳이 있습니다: ' + full.join(', '));
+    if (full.length) throw new Error('선택한 권역 중 자리가 마감된 곳이 있어요: ' + full.map(z => agzName(z, M)).join(', '));
   }
   let danji = me.plan === PLAN.premium ? validDanji(b.danji, regions, me.danji) : [];
   if (b.reconfirm) danji = danji.map(d => ({ k: d.k, n: d.n, at: ymd(new Date()) }));
+  /* v177 한 번에 저장(#417 지적 7 — 중간에 실패하면 예전 값이 그대로 남게): 줄 전체를 새 값으로 만든 뒤 한 번만 씀 */
   const sh = book().getSheetByName(SH_A);
-  const set = (h, v) => sh.getRange(me.row, COL[h] + 1).setValue(v);
+  const rg = sh.getRange(me.row, 1, 1, H.length), row = rg.getValues()[0].slice();
+  const set = (h, v) => { row[COL[h]] = v; };
   set('추가구', JSON.stringify(extras));
   set('단지', JSON.stringify(danji));
   if (b.phone) set('전화', str(b.phone, 20));
   set('카카오', kakaoUrl(b.kakao));
   set('소개', str(b.intro, 120));
-  if (b.names) set('노출지역', regionNames(regions, b.names));
+  set('노출지역', regions.map(z => agzName(z, M)).join(', '));
   if (b.biz != null) set('사업자번호', str(b.biz, 20));
   if (b.mail != null) set('계산서메일', str(b.mail, 80));
   set('수정일', new Date());
+  rg.setValues([row]);
   CacheService.getScriptCache().remove('list');
   const list2 = agents();
   return meOut(list2.find(a => a.id === me.id), list2);
@@ -5556,7 +5643,7 @@ function agentLogout(b) {
 }
 function agentPublic(a) {
   return { id: a.id, office: a.office, name: a.type === TYPE.member ? a.name : a.ceo, type: a.type, plan: a.plan, og: a.og, ogName: a.ogName, dong: a.dong,
-    regions: regionsOf(a), status: statusOf(a), expires: a.expires instanceof Date ? ymd(a.expires) : '', phone: a.phone };
+    regions: regionsOf(a), regionNames: (M => regionsOf(a).map(z => M ? agzName(z, M) : z))(agzMap()), status: statusOf(a), expires: a.expires instanceof Date ? ymd(a.expires) : '', phone: a.phone };
 }
 function agentPrefRow(id) {
   const sh = uSheet(SH_AP, APH), v = sh.getDataRange().getValues();
@@ -5601,7 +5688,7 @@ function leadCreate(b) {
   const key = str(b.k, 160), apt = uText(b.apt, 60), band = uText(b.band, 20);
   if (key && (!/^\d{5}\|[^|]{1,30}\|[^|]{1,60}$/.test(key) || key.slice(0, 5) !== g)) throw new Error('단지 정보를 다시 골라 주세요.');
   const memo = uText(b.memo, 100), when = uText(b.when, 20);
-  const list = agents().filter(isActive), cands = list.filter(a => regionsOf(a).indexOf(g) >= 0);
+  const ZM = agzMap(), list = agents().filter(isActive), cands = list.filter(a => agzServes(a, g, key ? key.split('|')[1] : str(b.dong, 30), ZM));   // v177 단지 권역
   if (!cands.length) throw new Error('이 지역에는 아직 제휴 중개사가 없어요.');
   const mode = b.mode === 'turn' ? 'turn' : 'pick';
   const { sh, v } = leadRows(), now = new Date(), day = ymd(now), ph = hashOf('lead|' + phone);
@@ -15455,7 +15542,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v176';
+const SERVER_VERSION = 'v177';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
