@@ -33,7 +33,7 @@ const ctx = {
       if (/api\.data\.go\.kr/.test(url)) return resp(pd(url));
       const p = url.replace('https://deunggigo.kr/api/v1', '');
       if (p === '/property-search') return resp({ items: [{ uniqueNo: '11461996005038', address: '가짜 주소', propertyType: '집합건물', dong: '', ho: '' }], total: 1 });
-      if (p === '/inquiries' && opt.method === 'post') return resp({ message: 'ok', inquiry: { id: 'Q1', status: 'completed', completedAt: '2026-12-19T05:00:00Z', parsedData: parsed } });
+      if (p === '/inquiries' && opt.method === 'post') return resp({ message: 'ok', inquiry: { id: 'Q1', status: 'completed', cost: 0 } });   // 업체 시험 키 실제 모양(12/19): 요청 응답엔 결과 없음
       if (p === '/inquiries/Q1') return resp({ inquiry: { id: 'Q1', status: 'completed', completedAt: '2026-12-19T05:00:00Z', cost: 0, parsedData: parsed } });
       if (/\/cancel$/.test(p)) return resp({ error: 'already completed' }, 409);
       return resp({ error: 'not found' }, 404);
@@ -42,7 +42,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const src = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-vm.runInContext(src + '\n;globalThis.__t={opsChkDispatch,OPSCHK_ACTIONS,dpVerify,SERVER_VERSION};', ctx, { filename: 'agent-backend.gs' });
+vm.runInContext(src + '\n;globalThis.__t={opsChkDispatch,OPSCHK_ACTIONS,dpVerify,SERVER_VERSION,JG_VA_DG};', ctx, { filename: 'agent-backend.gs' });
 const T = ctx.__t, tok = props.PUSH_TOKEN;
 
 check('버전 v181 이상', Number(T.SERVER_VERSION.slice(1)) >= 181, T.SERVER_VERSION);
@@ -56,6 +56,9 @@ props.DEUNGGIGO_API_KEY = 'dgg_test_xxxxxxxx';
 const g = T.opsChkDispatch({ action: 'guardSandboxCheck', tok });
 check('시험 키 E2E 통과', g.ok && g.pass && g.key === 'sandbox', g);
 const r0 = g.reads && g.reads[0];
+const st0 = T.JG_VA_DG.readStart('11461996005038', false);
+check('v182: 요청 응답이 completed 인데 결과 없음 → 실패 아님(처리 중, GET 으로 다시 물음)', st0.ok && st0.now.st === 'pending' && T.JG_VA_DG.readPoll(st0.id).st === 'done', st0);
+check('v182: 점검도 첫 응답 결과 없음 기록', r0 && r0.startRaw && r0.startRaw.hasPd === false && r0.start.st === 'pending' && r0.polls === 1, r0);
 check('찾기 1건 · 고유번호 14자리', g.search.n === 1 && g.search.uniq14 === 1 && g.find.n === 1, g.search);
 check('열람 done · 분석 ok · 다시 묻기 done', r0 && r0.final === 'done' && r0.parse === 'ok' && r0.repoll === 'done', r0);
 check('갑구 2 · 을구 3 · 말소 반영 · 살아 있는 근저당 1 금액 읽음', r0.reg.gap === 2 && r0.reg.eul === 3 && r0.reg.eulCancelled === 1 && r0.reg.liveMortgage === 1 && r0.reg.mortgageAmountParsed === 1, r0.reg);
