@@ -33,7 +33,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 let src = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
-vm.runInContext(src + '\n;globalThis.__t={brkDispatch,brkAddrKey,brkCensus,brkCensusVw,BRK_ACTIONS,doPost,SERVER_VERSION};', ctx, { filename: 'agent-backend.gs' });
+vm.runInContext(src + '\n;globalThis.__t={brkHash,brkDispatch,brkAddrKey,brkCensus,brkCensusVw,BRK_ACTIONS,doPost,SERVER_VERSION};', ctx, { filename: 'agent-backend.gs' });
 const T = ctx.__t;
 
 check('버전 v176 이상', Number(T.SERVER_VERSION.slice(1)) >= 176, T.SERVER_VERSION);
@@ -63,6 +63,10 @@ check('쪽 수 상한 6', T.brkCensus({ p0: 1, n: 50 }).n === 6);
 const v = T.brkDispatch({ action: 'brkCensusVw', tok: props.PUSH_TOKEN, q: [{ ld: '41570', p: 1 }, { ld: 'bad' }] });
 check('브이월드 상태별', v.ok && v.res.length === 1 && v.res[0].st['영업중'].n === 2 && v.res[0].st['휴업'].n === 1, v);
 check('브이월드 이름 안 나감', !/"X"|"Y"|41570-2020/.test(JSON.stringify(v)));
+const NC = require('./agent-census.js');
+const pairs = [['경기도 김포시 고촌읍 신곡리 123', '경기도 김포시 고촌읍 장차로 5'], ['', '경기도 김포시 풍무로 12, 101호 (풍무동, 가나아파트)'], ['서울특별시 중구 을지로1가 1', ''], ['경기도 김포시 김포한강4로 123', ''], ['세종특별자치시 나성동 1', ''], ['경기도 수원시 영통구 매탄동 1', '']];
+check('GitHub 직접 집계(direct)와 서버 집계의 주소 앞부분 같음', pairs.every(p => NC.brkAddrKey(p[0], p[1]) === T.brkAddrKey(p[0], p[1])));
+check('GitHub 직접 집계와 서버의 등록번호 지문 같음', ['41570-2020-00001', '11680 2019 123'].every(x => NC.brkHash(x) === T.brkHash(x)));
 props.DATA_GO_KR_KEY = '';
 check('키 없으면 no_key', T.brkDispatch({ action: 'brkCensus', tok: props.PUSH_TOKEN }).err === 'no_key');
 console.log(`agent-census(v176 전국 중개사무소 수 집계): ${pass} 통과 · ${fail} 실패`);

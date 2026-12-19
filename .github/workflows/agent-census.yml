@@ -1,7 +1,7 @@
 name: 전국 중개사무소 수 집계
 # engine #416(대표 2026-12-19 승인 '전국 모든 지역의 실제 중개사무소 수를 확인해서 세부 노출 권역 확정'):
-# 서버 brkCensus(PUSH_TOKEN — 기존 비밀값)로 공공데이터포털 중개사무소 표준데이터를 받아 시도·시군구·읍면동별 **숫자만** 집계해
-# 실행 결과 파일(artifact agent-census, 30일)로 남겨요. 저장소에 직접 쓰지 않음(권역 표 반영은 PR 로). 이름·전화·대표자·지번 없음.
+# 공공데이터포털 중개사무소 표준데이터를 받아(direct: 저장소 비밀값 DATA_GO_KR_KEY 로 GitHub 실행기에서 바로 · gas: 서버 brkCensus 경유 — 서버에 키가 있을 때) 시도·시군구·읍면동별 **숫자만** 집계해
+# 결과(숫자만)는 별도 브랜치 agent-census-out 과 artifact 로. main 에는 쓰지 않음(권역 표 반영은 PR). 이름·전화·대표자·지번 없음.
 # 매월 2일 04:17(KST 13:17) 다시 집계 — 권역 6개월 검토 자료. 수동 실행 가능.
 on:
   schedule:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       vw: { description: '브이월드 영업 상태 대조(1=함, 0=안 함)', required: false, default: '1' }
-      mode: { description: 'gas(서버 경유) · file(공개 파일) · probe(내려받기 주소 찾기)', required: false, default: 'file' }
+      mode: { description: 'direct(저장소 비밀값 DATA_GO_KR_KEY 로 바로) · gas(서버 경유) · probe', required: false, default: 'direct' }
 permissions:
   contents: write
 concurrency:
@@ -31,7 +31,8 @@ jobs:
       - name: 집계(숫자만)
         if: github.event.inputs.mode != 'probe'
         env:
-          MODE: ${{ github.event.inputs.mode || 'file' }}
+          MODE: ${{ github.event.inputs.mode || 'direct' }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
           VW: ${{ github.event.inputs.vw || '1' }}
         run: node tools/agent-census.js --mode "$MODE" $([ "$VW" = "0" ] && echo --no-vw)
