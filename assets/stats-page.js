@@ -111,9 +111,9 @@ function show(r,v){
  v.points.forEach(p=>{const row=el('div',null,'bar-row'+(p.partial?' pre':''));row.dataset.month=p.ym;row.dataset.value=p.n===null?'':String(p.n);row.append(el('span',ym(p.ym)+(p.partial?'*':'')));const track=el('div',null,'track');if(p.n!==null){const bar=el('div',null,'fill');bar.style.width=(p.n/max*100)+'%';track.append(bar);}row.append(track,el('span',fmt(p.n)));chart.append(row);});
  result.append(chart,el('p','그래프는 공개 자료의 최근 12개 월별 수치예요. * 잠정 달은 비교 합계에서 제외되므로 12개월 합계의 최초 1개월은 그래프에 없을 수 있어요.','note'));
  const links=el('div',null,'morelinks'),h=mapHref(v.kind,v.code,geo), detail=detailHref(v.kind,v.code,aptCodes), related=relatedHref(v.kind,v.code,regions);
- if(detail){const d=el('a',v.kind==='house_rent'?'같은 지역 전월세 상세·지도 보기':['villa','off'].includes(v.kind)?'같은 지역 건물 검색·상세 지도 보기':'같은 지역 실거래 상세 보기');d.href=detail;d.id='detailLink';links.append(d);result.append(links);}
+ if(detail){const d=el('a',v.kind==='house_rent'?'같은 지역 전월세 상세·동 위치 보기':['villa','off'].includes(v.kind)?'같은 지역 건물 검색·상세 지도 보기':'같은 지역 실거래 상세 보기');d.href=detail;d.id='detailLink';links.append(d);result.append(links);}
  if(h){const a=el('a',v.kind==='apt'?'선택 지역 거래량 지도 보기':'선택 지역 중심 거래 지도 보기');a.href=h;a.id='mapLink';links.append(a);result.append(links,el('p','지도는 별도의 거래 자료·기간·필터를 사용하고 화면 범위에 인접 지역이 함께 보일 수 있어요. 위 거래량 합계와 동일하다고 단정하지 않아요.','note'));}
- else {result.append(el('p','이 부동산 종류의 지역 전체 거래 지도는 아직 연결되지 않았어요.','note'));if(related){const a=el('a',related.label);a.href=related.href;links.append(a);result.append(links);}}
+ else {result.append(el('p',v.kind==='house_rent'?'전월세 상세의 지도는 동 가운데 위치와 주변 아파트를 보여 줘요. 단독·다가구 전월세 거래 지도는 아니에요.':'이 부동산 종류의 지역 전체 거래 지도는 아직 연결되지 않았어요.','note'));if(related){const a=el('a',related.label);a.href=related.href;links.append(a);result.append(links);}}
  const ul=el('ul',null,'note');v.notes.forEach(t=>ul.append(el('li',t)));result.append(ul);
  const src=el('a','국토교통부 실거래가 공개시스템');src.href='https://rt.molit.go.kr/';src.target='_blank';src.rel='noopener noreferrer';result.append(src);
 }
