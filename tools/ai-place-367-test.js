@@ -1,0 +1,11 @@
+'use strict';
+const assert = require('node:assert/strict');
+const M = require('./ai-live/matrix');
+const region = {sido:'충남',sgg:'천안시',names:['천안'],allowed:['천안','충남','천안시']};
+const wrong = t => M.check({region,type:'빌라',deal:'전세'},t).some(f => f.includes('다른 지역'));
+assert.equal(wrong('빌라 전세, 이사하는 날 확인하세요'),false);
+assert.equal(wrong('빌라 전세 계약 전에 조사하세요'),false);
+assert.equal(wrong('사하구 빌라 전세'),true);
+assert.equal(wrong('사하 빌라 전세'),true);
+assert.equal(wrong('부산사하구 빌라 전세'),true);
+console.log('사하 지명 오인 및 실제 타 지역 검출 통과');
