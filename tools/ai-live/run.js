@@ -12,13 +12,14 @@
    비밀값: 환경 변수 AI_TEST_TOKEN 만. 화면에 넣을 때 외에는 어디에도 쓰지 않음(로그·결과 파일에 없음). */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
+const Retry = require('./matrix-retry.js');
 const RB = require('./rubric.js');
 const G = require('./grade.js'), SIM = require('./sim.js'), MX = require('./matrix.js'), ST = require('./style.js'), RG = require('./regress.js'), RP = require('./report.js'), EV = require(path.join(__dirname, '..', '..', 'assets', 'asst-llm-eval.js'));
 
 function args(argv) { const o = {}; argv.forEach(a => { const m = /^--([a-z]+)=(.*)$/.exec(a); if (m) o[m[1]] = m[2]; });
   /* 워크플로(.github/workflows — 보호됨)가 새 입력을 못 넘기므로 'only' 칸에 ';' 로 이어 적은 토큰도 받음: only="regress;seed=2026-12-15#17" · regress-only · regress=사례id,… */
   const keep = []; String(o.only || '').split(';').map(x => x.trim()).filter(Boolean).forEach(t => { let m;
-    if (t === 'home-check') o.homecheck = '1'; else if (t === 'base') o.base = '1'; else if (t === 'baseweb') { o.base = '1'; o.baseweb = '1'; } else if (t === 'luna') o.luna = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^matrix=(\d+)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t))) { o.matrix = String(Math.min(400, +m[1])); if (m[2]) o.mxseed = m[2]; } else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
+    if (t === 'mxjudge') o.mxjudge = '1'; else if (t === 'home-check') o.homecheck = '1'; else if (t === 'base') o.base = '1'; else if (t === 'baseweb') { o.base = '1'; o.baseweb = '1'; } else if (t === 'luna') o.luna = '1'; else if (t === 'regress') o.regress = o.regress || '1'; else if (t === 'regress-only') { o.regress = '1'; o.regressonly = '1'; } else if ((m = /^seed=(.+)$/.exec(t))) o.seed = m[1]; else if ((m = /^matrix=(\d+)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t))) { o.matrix = String(Math.min(400, +m[1])); if (m[2]) o.mxseed = m[2]; } else if ((m = /^regress=(.+)$/.exec(t))) o.regress = m[1]; else keep.push(t); });
   if (o.only !== undefined) o.only = keep.join(';'); if (!o.regress && /^(1|true)$/.test(String(process.env.AI_LIVE_REGRESS || ''))) o.regress = '1'; if (!o.seed && process.env.AI_LIVE_SEED) o.seed = process.env.AI_LIVE_SEED; return o; }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
 /** 사이트 폴더를 그대로 보여 주는 작은 서버(바깥에 열지 않음 — 127.0.0.1) */
@@ -86,7 +87,9 @@ function speedOf(rows) {
 }
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
 /** 도구 결과를 결과 파일에 넣을 만큼만(1,500자) */
-function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: JSON.stringify(x.r || null).slice(0, 1500) })); }
+const SLIM = require('./slim.js');
+/** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
+function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: SLIM.slim(x.r || null, 1500) })); }
 
 async function main() {
   const o = args(process.argv.slice(2)), TOKEN = String(process.env.AI_TEST_TOKEN || '').trim();
@@ -152,9 +155,11 @@ async function main() {
   const st0 = SEEDP ? SEEDP.index : o.start === 'day' ? (Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 864e5) * 40) : Math.max(0, +o.start || 0);   // 이어서 돌릴 때 페르소나·턴 수가 겹치지 않게(--start)
   const FC = o.start === 'day' && SIM.focusCombos ? SIM.focusCombos() : [];   // 대표가 찾은 오답 분야(sim.js FOCUS, 7일)는 매일 밤 맨 앞에 한 대화씩
   for (let i = 0; i < SIMN; i++) { const n = st0 + i, C = i < FC.length ? FC[i] : SIM.COMBOS[n % SIM.COMBOS.length], P = SIM.withCombo(SIM.PERSONAS[(n * 5) % SIM.PERSONAS.length], C), sid = `S${String(n + 1).padStart(3, '0')}-${P.id}`, style = ST.styleFor({ date: seedDate, index: n }); convs.push({ sim: 1, P, T: 20 + ((n * 7) % 11), sid, combo: C.key, style }); dom[sid] = P.name; }   // 조합은 차례로(모든 조합을 빠짐없이), 페르소나는 5칸씩 건너 섞음
-  let mxL = null;
+  let mxL = null, mxPlan = null, mxQueue = null;
   if (MXN) { const ld = await MX.loadLedger({ file: o.ledger }); mxL = ld.ledger; meta.mxSeed = o.mxseed || today; meta.mxSrc = ld.src;
-    MX.makeConvs(MXN, meta.mxSeed, mxL).forEach(c => { convs.push(c); dom[c[0].sid] = '조합 ' + c[0].mxc.ax.intent; });
+    mxPlan = Retry.plan(MXN, meta.mxSeed, mxL);
+    console.log('동일 대화 재시험 ' + mxPlan.selected.length + '건 · 조합 의미 채점 ' + (o.mxjudge ? '요청' : '꺼짐(판정 보류)'));
+    mxPlan.tests.forEach(c => { convs.push(c); dom[c[0].sid] = '조합 ' + c[0].mxc.ax.intent; });
     const tt = MX.totals(); console.log(`경우의 수 조합 시험: 대화 ${MXN}개(시드 ${meta.mxSeed}, 기록부 ${ld.src} 누적 ${mxL.total}개) · 축 값 ${tt.values.join('×')} · 가능한 조합 ${tt.bySido.toLocaleString()}(시·군·구까지 ${tt.bySgg.toLocaleString()}) · 덮을 쌍 ${tt.pairs}`); }
   const NT = SIMN ? convs.reduce((a, c) => a + c.T, 0) : convs.reduce((a, c) => a + (c.sim ? c.T : c.length), 0);
   const PAR = Math.max(1, Math.min(10, +o.par || (SIMN || MXN ? 8 : turns.length >= 120 ? Math.min(8, Math.ceil(turns.length / 80)) : 1), convs.length || 1));
@@ -210,20 +215,25 @@ async function main() {
         const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today });
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영
         let jd = null;
-        if (simP) {   // 채점 AI(기준표) — 의도·문맥·자연스러움·전문성·틀린 사실·권유
-          jd = await SIM.judgeTurn(KEY, simP.P, simHist, x.t, Object.assign({}, ans, { res: resBrief(ans.res) }), x.expect, undefined, { flagged: g.fails.filter(f => /^숫자 근거 없음/.test(f)), links: +ans.links || 0, clean: x.clean !== x.t ? x.clean : '' }); localWon += jd.won; simStat.won += jd.won; simStat.judgeWon += jd.won;
+        if (simP || (x.mx && o.mxjudge && KEY.length >= 20 && ans.text && localWon < budget)) {   // 채점 AI(기준표) — 의도·문맥·자연스러움·전문성·틀린 사실·권유
+          jd = await SIM.judgeTurn(KEY, simP ? simP.P : {name:'전국 조합', facts:'이전 사용자 발화에 나온 조건만 적용'}, simP ? simHist : hist, x.t, Object.assign({}, ans, { res: resBrief(ans.res) }), x.expect, undefined, { flagged: g.fails.filter(f => /^숫자 근거 없음/.test(f)), links: +ans.links || 0, clean: x.clean !== x.t ? x.clean : '' }); localWon += jd.won; simStat.won += jd.won; simStat.judgeWon += jd.won;
           if (jd.ok === null) simStat.judgeErr++;
           G.applyJudge(g.fails, jd);
           g.cats = Array.from(new Set(g.fails.map(G.catOf)));
           simHist.push({ r: 'u', t: x.t }); simHist.push({ r: 'b', t: String(ans.text || '(답 없음: ' + (ans.why || '') + ')').slice(0, 900) });
         }
         let vb = null;
-        if (o.base && KEY.length >= 20 && ans.text) {   // 일반 AI 답과 비교(대표 12/16 11:54)
+        if (o.base && KEY.length >= 20 && ans.text && localWon < budget) {   // 일반 AI 답과 비교(대표 12/16 11:54)
           const bh = simP ? simHist.slice(0, -2) : hist;
           try { vb = await SIM.vsBase(KEY, bh, x.t, String(ans.text), undefined, !!o.baseweb); } catch (e) { vb = { won: 0, win: null, why: 'err' }; }
           localWon += +vb.won || 0; simStat.won += +vb.won || 0; simStat.judgeWon += +vb.won || 0; simStat.baseN = (simStat.baseN || 0) + 1;
           if (vb.win) { simStat['base' + vb.win] = (simStat['base' + vb.win] || 0) + 1; }
           if (vb.win === 'B') { g.fails.push('채점: 일반 AI보다 못함' + (vb.miss && vb.miss.length ? ' — 빠진 것: ' + vb.miss.join(' / ') : '')); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }
+        }
+        if (x.mx && ((o.mxjudge && (!jd || jd.ok == null)) || (o.base && !(vb && vb.win)))) {
+          if (o.mxjudge && (!jd || jd.ok == null) && !g.fails.includes('채점: 의미 채점 누락')) g.fails.push('채점: 의미 채점 누락');
+          if (o.base && !(vb && vb.win)) g.fails.push('채점: 일반 비교 누락');
+          g.cats = Array.from(new Set(g.fails.map(G.catOf)));
         }
         rows.push({ ci, mxc: x.mxc, fu: x.fu, base: vb && vb.win ? { w: vb.win, miss: vb.miss, plus: vb.plus, why: vb.why, text: String(vb.base || '').slice(0, 900) } : undefined, sid: x.sid, combo: simP ? simP.combo : undefined, seed: simP ? simP.style.seed : x.mxc ? x.mxc.seed : undefined, styleName: simP ? simP.style.register + (simP.style.mods.length ? '+' + simP.style.mods.join('+') : '') : x.mxc ? '말투 ' + x.mxc.ax.tone : undefined, region: simP ? simP.style.region.label : x.mxc ? x.mxc.label : undefined, qc: simP && x.clean !== x.t ? x.clean : undefined, noise: simP && x.noise && x.noise.length ? x.noise : undefined, links: +ans.links || 0, act: x.act || undefined, expect: x.expect || undefined, judge: jd && jd.ok !== null ? { s: jd.score, i: jd.intent, c: jd.context, n: jd.natural, e: jd.expert, w: jd.wrong ? 1 : 0, p: jd.push ? 1 : 0, m: jd.fakemem ? 1 : 0, rb: jd.rb || undefined, why: jd.why } : undefined, i: x.i, domain: dom[x.sid] || '', q: x.t, ok: !g.fails.length, fails: g.fails, warns: g.warns, cats: g.cats, live: !!ans.live, kind: ans.kind || '', text: String(ans.text || '').slice(0, 2500), why: ans.why || '',
           tools: ans.tools || [], res: resBrief(ans.res), ms: ans.ms, won: Math.round((+ans.won || 0) * 100) / 100, model: ans.model || '', fixed: +ans.fixed || 0, dropped: +ans.dropped || 0, dropped0: +ans.dropped0 || 0,
@@ -279,6 +289,7 @@ async function main() {
     console.log('새 AI 상담 서버 전환 상태: ' + JSON.stringify(meta.wkState));
   } catch (e) { if (!stop) stop = 'error:' + String(e && e.message || e).slice(0, 60); }
   rows.sort((a, b) => a.ci - b.ci || a.i - b.i); rows.forEach(r => { delete r.ci; });
+  if (mxPlan) mxQueue = Retry.settle(mxPlan, rows, meta.run, !!o.baseweb);
   const sum = G.summary(rows, { stop: stop.replace(/[^a-zA-Z]/g, '').slice(0, 12) });
   meta.speed = speedOf(rows);
   meta.dialog = G.dialogEvidence(rows, convs.map(c => c.sim ? { sid:c.sid, n:c.T } : { sid:c[0].sid, n:c.length }));
@@ -327,11 +338,13 @@ async function main() {
     const S = MX.summarize(rows), L2 = MX.updateLedger(mxL, S.convs.map(c => ({ ax: c.ax, sgg: c.sgg, ok: c.ok })), { at: meta.at, run: meta.run }), cov = MX.coverage(L2);
     let days = null; try { days = MX.coverDays(MXN, { ledger: L2, max: 120 }); } catch (e) {}
     mxMd = MX.markdown(S, { cov, src: meta.mxSrc, seed: meta.mxSeed, n: MXN, days: days == null ? null : days < 0 ? '120+' : days });
+    L2.recheck = mxQueue;
+    mxMd = Retry.note(mxQueue) + '\n' + mxMd.replace('중 통과 ', '중 자동 검사 통과 ');
     meta.matrix = { seed: meta.mxSeed, src: meta.mxSrc, n: S.n, ok: S.ok, rate: S.rate, turns: S.turns, turnOk: S.turnOk, mxFailConvs: S.mxFailConvs, axis: S.axis, weak: S.weak, cov, daysLeft: days, ledger: L2 };
     fs.writeFileSync(path.join(out, 'matrix-ledger.json'), JSON.stringify(L2, null, 1));
     fs.writeFileSync(path.join(out, 'matrix.md'), mxMd + '\n\n## 실패 대화 원문(앞 20)\n\n' + MX.failText(rows, 20) + '\n');
     meta.reportMd = (meta.reportMd ? meta.reportMd + '\n\n' : '') + mxMd;
-  } catch (e) { console.log('조합 시험 요약 실패: ' + String(e && e.message || e).slice(0, 160)); } }
+  } catch (e) { process.exitCode = 1; console.log('조합 시험 요약 실패: ' + String(e && e.message || e).slice(0, 160)); } }
   fin(sum, rows, { usage });
   if (reportOut) console.log('\n' + (mxMd ? meta.reportMd.replace(mxMd, '') : meta.reportMd));
   if (mxMd) { console.log('\n===== 경우의 수 조합 시험 — 실패 대화 원문(앞 20) =====\n' + MX.failText(rows, 20)); console.log('\n' + mxMd); }
