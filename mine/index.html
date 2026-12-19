@@ -525,8 +525,8 @@ async function pickSido(id, keepSgg, keepDanji){
   fillSgg(keepSgg);
   $('danji').disabled = true; $('danji').innerHTML = '<option value="">단지 선택</option>';
   $('loadMsg').textContent = '단지 자료를 불러오는 중이에요…';
-  try { await loadSido(id); $('loadMsg').textContent = ''; }
-  catch (e) { $('loadMsg').textContent = '단지 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
+  try { await loadSido(id); if (S.sd === id) $('loadMsg').textContent = ''; }
+  catch (e) { if (S.sd === id) $('loadMsg').textContent = '단지 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
   if (S.sd !== id) return;
   fillDanji(keepDanji);
   if ($('q').value.trim()) runSearch();
@@ -1154,8 +1154,17 @@ async function init(){
   const homes = loadHomes();
   const code = qd.split('|')[0];
   let sd = (qsd && IX.sido.some(s => s.id === qsd)) ? qsd : ((/^\d{5}$/.test(code) && sdOfCode(code)) || (homes[0] ? homes[0].sd : (IX.sido.find(s => s.short === '서울') || IX.sido[0]).id));
+  /* 고르기 칸은 처음 시·도 목록(서울 3.7MB 등)을 받기 전부터 바로 쓸 수 있게 먼저 연결 — 예전엔 다 받은 뒤에 연결돼서,
+     그 사이 휴대폰에서 다른 시·도(경기 등)를 고르면 아무 일도 안 일어났음(engine #381 카테고리 시험에서 발견). 늦게 끝난 처음 목록은 pickSido 안에서 버림 */
+  $('sido').onchange = () => { $('sres').innerHTML = ''; pickSido($('sido').value); };
+  $('sgg').onchange = () => fillDanji();
+  $('danji').onchange = () => { if ($('danji').value) showDanji($('danji').value, '', {scroll:true}); };
+  $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(runSearch, 200); });
+  $('q').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); runSearch(); } });
+  $('sres').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('sres').innerHTML = ''; $('q').value = ''; showDanji(b.dataset.k, '', {scroll:true}); });
   await pickSido(sd, /^\d{5}$/.test(code) ? code : '', qd);
-  if (qd && GROUPS[sd] && GROUPS[sd].has(qd)) showDanji(qd, q.get('b'), {ar: +q.get('a') || 0});
+  if (S.sd !== sd) { /* 처음 목록을 받는 사이 사람이 다른 시·도를 골랐으면 처음 단지 열기는 건너뜀 */ }
+  else if (qd && GROUPS[sd] && GROUPS[sd].has(qd)) showDanji(qd, q.get('b'), {ar: +q.get('a') || 0});
   else if (qd && GROUPS[sd]) {                                     // 예전 주소(단지 이름이 바뀌었거나 여러 지번이 한 단지로 묶인 경우): 같은 동에서 그 이름을 별칭으로 가진 단지
     const [c0, d0, , n0] = qd.split('|'), b0 = String(n0 || '').replace(/\s*\([^()]*\d+\s*동[^()]*\)\s*$/, '');
     const hit = [...GROUPS[sd].values()].find(d => d.code === c0 && d.dong === d0 && (d.apt === b0 || (d.al || []).includes(n0)));
@@ -1163,12 +1172,6 @@ async function init(){
   }
 
   navSetup();
-  $('sido').onchange = () => { $('sres').innerHTML = ''; pickSido($('sido').value); };
-  $('sgg').onchange = () => fillDanji();
-  $('danji').onchange = () => { if ($('danji').value) showDanji($('danji').value, '', {scroll:true}); };
-  $('q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(runSearch, 200); });
-  $('q').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); runSearch(); } });
-  $('sres').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('sres').innerHTML = ''; $('q').value = ''; showDanji(b.dataset.k, '', {scroll:true}); });
   let rz = null, lw = innerWidth;
   addEventListener('resize', () => { if (Math.abs(innerWidth - lw) < 8) return; lw = innerWidth; clearTimeout(rz); rz = setTimeout(() => { const d = CUR && CUR.d.key === S.dkey ? CUR.d : null; if (d && !$('res').hidden){ const u = d.bands.find(x => x[3] === S.band); if (u) drawCharts(u, IX.sgg[d.code]); } }, 200); });
 }
