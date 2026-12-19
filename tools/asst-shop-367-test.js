@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const src=fs.readFileSync(require.resolve('../assets/assistant-hybrid'),'utf8');
 const mod={exports:{}},ctx={module:mod,JDJ_ATOOLS:{NAMES:[],TOOLS:{},run:async()=>({ok:true})},JDJ_GUIDE_CORE:require('../assets/guide-core')};
-vm.runInNewContext(src.replace('const API = { webWant','const API = { chatAnswer, webWant'),ctx);
+vm.runInNewContext(src.replace(/const API = \{ /,'const API = { chatAnswer, '),ctx);
 const ask='강원특별자치도 양양군 상가 점포 월세 보증금 500만원에 월 30만 매물 추천';
 async function test(t,prev,blocked){
  let called=false;
