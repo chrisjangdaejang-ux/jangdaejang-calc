@@ -146,7 +146,7 @@ check('서버 문의 대상: 단지 권역(agzServes)', /agzServes\(a, g, key \?
 const serves = run('agzServes'), M = run('agzMap()');
 check('문의 대상: 역삼동 단지 → 역삼 권역 회원만', serves({ og: '11650', dong: '반포동', extras: ['11680-01'] }, '11680', '역삼동', M) && !serves({ og: '11650', dong: '반포동', extras: ['11680-02'] }, '11680', '역삼동', M));
 check('문의 대상: 동을 모르면 같은 시군구 권역', serves({ og: '11650', dong: '반포동', extras: ['11680-02'] }, '11680', '', M));
-check('서버 버전 v177 이상 · 변경 요약', Number(run('SERVER_VERSION').slice(1)) >= 177 && /v177 변경 요약 한 줄/.test(E.gs));
+check('서버 버전 v179 이상 · 변경 요약', Number(run('SERVER_VERSION').slice(1)) >= 179 && /v179 변경 요약 한 줄/.test(E.gs));
 check('가격·결제 상수 그대로', /기본: \{ d30: 29000, d90: 78300, found90: 60900 \}/.test(E.gs) && /const MAX_EXTRA = 2;/.test(E.gs));
 
 /* ---------- ② 실제 권역 표 ---------- */

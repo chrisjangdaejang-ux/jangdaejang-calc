@@ -354,7 +354,8 @@
     if (!basis) return '';
     const f = n => GC().won(n);
     return '분양가 ' + f(price) + '의 납부 예시예요. 실제 비율과 일정은 모집공고에서 확인하세요.\n' +
-      [1,2].map(k => '계약금 ' + (10*k) + '%라면 ' + f(price*k/10) + ', 중도금 60%는 ' + f(price*6/10) + ', 나머지 잔금은 ' + f(price*(4-k)/10) + '이에요.').join('\n');
+      [1,2].map(k => '계약금 ' + (10*k) + '%라면 ' + f(price*k/10) + ', 중도금 60%는 ' + f(price*6/10) + '(계약금과 합쳐 입주 전 ' + f(price*(k+6)/10) + '), 나머지 잔금은 ' + f(price*(4-k)/10) + '이에요.').join('\n') +
+      '\n중도금은 보통 집단대출로 내지만, 대출이 안 되거나 일부만 나오면 그만큼 현금이 더 필요해요.';
   }
 
   function create(cfg) {
@@ -486,8 +487,12 @@
           if (priceConflict && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
           if (example && !/계약금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text)) G.text = example + (G.text ? '\n\n' + G.text : '');
+          /* 코드가 계산·정리한 근거(사용자 금액 구분·납부 예시)도 결과에 남김 — 화면 근거·시험 채점이 '도구에 없는 숫자'로 보지 않게(engine #367 12/19 재시험: 잔금 9,000만·'칠천'→7,000만이 근거 없음으로 잡힘) */
+          const derived = [];
+          if (amounts && amounts.fact) derived.push({ tool: 'calc_card', args: { q: '사용자 금액 구분' }, r: { ok: true, value: { fact: amounts.fact }, basis: [amounts.fact] }, derived: 1 });
+          if (example && G.text.indexOf(example) === 0) derived.push({ tool: 'calc_card', args: { q: '분양가 납부 예시' }, r: { ok: true, value: { text: example }, basis: [example] }, derived: 1 });
           if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0, lat });
-          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results: results.concat(candUsed(G.text).map(c => ({ tool: c.tool, args: c.args, r: c.r, pre: 1 }))), cands: cands.map(c => ({ tool: c.tool, args: c.args, r: c.r })), won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
+          return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results: results.concat(candUsed(G.text).map(c => ({ tool: c.tool, args: c.args, r: c.r, pre: 1 })), derived), cands: cands.map(c => ({ tool: c.tool, args: c.args, r: c.r })), won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
         }
         items = (Array.isArray(r.items) ? r.items : []).slice();
         /* ② 여러 도구를 동시에(각 결과는 부른 순서대로 붙임) */
