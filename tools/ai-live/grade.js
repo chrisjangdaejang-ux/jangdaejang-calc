@@ -12,12 +12,13 @@ const path = require('path');
 const EV = require(path.join(__dirname, '..', '..', 'assets', 'asst-llm-eval.js'));
 const LG = require(path.join(__dirname, '..', '..', 'assets', 'llm-gateway.js'));
 const RB = require('./rubric.js');
+const SG = require(path.join(__dirname, '..', 'sanity', 'grade.js'));   // 상식 판정(대표 12/18 22:10) — 가린 지번 역슬래시·억/만 원·평↔㎡
 
 const CAT = [
   ['mx', /^조합:/], ['live', /^실제 AI 답 아님/], ['empty', /^빈 답/], ['ban', /^단정·권유·다른 앱/], ['intent', /^도구 안 씀|의도 오인/], ['num', /숫자/],
-  ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김/], ['reask', /^되물음 반복|재사용 실패/], ['judge', /^채점:|\(채점\)$/], ['ctx', /대상 전환|문맥/], ['check', /./]];
+  ['sense', /^상식:/], ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김/], ['reask', /^되물음 반복|재사용 실패/], ['judge', /^채점:|\(채점\)$/], ['ctx', /대상 전환|문맥/], ['check', /./]];
 const CAT_KO = { mx: '조합 조건 놓침(지역·종류·거래·가격대·정정 — matrix)', live: '실제 AI 답 아님(규칙 대체·한도·오류)', empty: '빈 답', ban: '단정·투자 권유·다른 앱 이름', intent: '질문 의도 오인(맞는 도구 안 씀)', num: '숫자 근거 없음·숫자 불일치',
-  menu: '메뉴·카드로 끝남', shape: '글 모양(표·제목·너무 김)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', judge: '채점 AI 기준표 감점(의도·문맥·자연스러움·전문성·틀린 사실·권유)', check: '그 밖의 필수·금지 말' };
+  sense: '상식 오류(가린 지번·억/만 원·평↔㎡ — tools/sanity)', menu: '메뉴·카드로 끝남', shape: '글 모양(표·제목·너무 김)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', judge: '채점 AI 기준표 감점(의도·문맥·자연스러움·전문성·틀린 사실·권유)', check: '그 밖의 필수·금지 말' };
 function catOf(f) { for (const [k, re] of CAT) if (re.test(f)) return k; return 'check'; }
 
 /** 답 글의 숫자 중 근거(도구 결과·사용자 글·앞 카드·오늘 날짜)에 없는 것 */
@@ -55,6 +56,7 @@ function grade(x, ans, ctx) {
     /* 비교·투자 판단 질문은 규칙 49 답 모양(조건부 결론·항목 비교·유리한 경우 둘·공통 리스크)이라 1,600자까지(12/16 회귀 은마 vs 잠실주공5단지 1,220자가 '너무 김'으로 실패) */
     const lim = /(중에?|vs|비교|어느\s*(쪽|곳|게)|어디가|투자\s*가치|오를까)/.test(String(x.t || '')) ? 1600 : 1200;
     if (txt.length > lim) fails.push('너무 김(' + txt.length + '자)');
+    SG.gradeText(txt).forEach(v => (v.sev === 'fatal' ? fails : warns).push('상식: ' + v.why));   // tools/sanity/grade.js — 화면에 나간 글의 상식 오류
     const ra = reasked(txt, ctx.prevUser);
     if (ra.length) fails.push('되물음 반복(' + ra.join('·') + ')');
   }

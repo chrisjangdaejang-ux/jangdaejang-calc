@@ -237,7 +237,7 @@ const chatBody = (code, extra) => Object.assign({ action: 'llm', kind: 'chat', t
     check('일반 공개: 코드 없음 → 바로 실제 AI 답(구글 서버에 묻지 않음)', p1.done && p1.done.ok && p1.done.step === 'final' && NET.gas.length === 0, { done: p1.done, gas: NET.gas });
     check('일반 공개: 일반 방문자는 Luna 만(sol 요청도)', p1.done.tier === 'luna' && NET.oai.length === 1 && /luna/.test(NET.oai[0].body.model), NET.oai[0] && NET.oai[0].body.model);
     const ps = await (await cp.call('/chat', { action: 'llmStatus', code: '', dev })).json();
-    check('일반 공개: 상태 확인 live·pub 표시', ps.ok && ps.live && ps.pub === 1 && ps.srv === 'wk' && ps.v === 'wk6', ps);
+    check('일반 공개: 상태 확인 live·pub 표시', ps.ok && ps.live && ps.pub === 1 && ps.srv === 'wk' && ps.v === 'wk8', ps);
     let s0 = await cp.led().stat();
     check('일반 공개: 사용액이 하나의 예산 pub 칸에', s0.who.pub && s0.who.pub.n === 1 && s0.who.pub.won > 0 && s0.self.main > 0, s0.who);
     cp.led().props.LLM_PUB_DEV_DAY = '1';

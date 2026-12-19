@@ -64,6 +64,10 @@ async function main() {
   const force = process.argv.indexOf('--force') >= 0 || again, src = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' ? 'dispatch' : process.env.GITHUB_EVENT_NAME === 'schedule' ? 'schedule' : 'manual';
   const today = todayKST(), api = apiUrl(); if (!api) { console.log('서버 주소 없음 — 끝'); return; }
   const fin = (o) => post(api, Object.assign({ action: 'pushDone', tok, fin: 1, mode, src, ok: [], gone: [] }, o)).catch(() => null);
+  /* 12/19 대표 '아침에 비서톡이 3번(08:00 원고 + 08:38 다른 내용 2건)': 아침(m·m2) 깨우기 신호는 기기가 공개 자료로 알림을 직접 만들어
+     원고와 다른 '대체 소식'이 가고(대표 12/14 금지), 08:00 Cloudflare 원고 직접 발송과 겹쳐 두 번 감. 아침 알림은 원고 직접 발송(worker morning.js)으로 일원화 —
+     여기서는 보내지 않고 '오늘 보냄'만 남겨 구글 감시(pushWatch)가 다시 실행하지 않게 함. 중요 알림(u)은 그대로. */
+  if (mode === 'm') { await fin({ total: 0, why: 'morning_wake_off' }); console.log(`아침 깨우기 신호는 보내지 않아요 — 아침 비서톡은 원고 직접 발송(08:00)으로만 가요(${today})`); return; }
   if (!force) { const L0 = await post(api, { action: 'pushList', tok, mode, g: [], off: 0, n: 1 }).catch(() => null); if (L0 && L0.sent === today) { console.log(`오늘(${today}) ${mode === 'm' ? '아침' : '중요'} 알림은 이미 보냈어요 — 건너뜀`); return; } }
   const W = await waitGate(() => J(DATA_BASE + 'qa.json'), today, { log: s => console.log(s), gapMs: +process.env.PUSH_GAP_MS || 150000, tries: +process.env.PUSH_TRIES || 7 }), g = W.g, qa = W.qa;
   console.log(`모드 ${mode === 'm' ? '아침' : '중요'} · ${today} · 품질검사: ${g.why} · 확인 ${W.tries}번`);

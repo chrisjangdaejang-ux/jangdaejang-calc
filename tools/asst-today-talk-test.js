@@ -19,5 +19,6 @@ assert.ok(h.indexOf('숫자 출처·저장 안내')<h.indexOf('</aside>'));
 assert.ok(!h.includes('<footer class="foot">'));
 assert.ok(h.includes('html,body{background-color:#F4F6FA'));
 assert.ok(h.includes('PUSH.test(p.title, p.body, url)')&&h.includes('var id=items.count?items.rows[0].id'));
-assert.ok(h.includes('if (hid || pushEntry()) { bottom(); return; }'));
+/* 대표 12/19 08:14: 알림으로 열어도 오늘 날짜부터 위에 — 오늘 기준점이 없을 때만 오늘 톡 → 맨 아래 */
+assert.ok(h.includes('if (hid || pushEntry()) { if (showTodayTalk()) return; bottom(); return; }') && h.indexOf('var a = anchorEl(); if (a) { jump(a); return; }') < h.indexOf('if (hid || pushEntry()) { if (showTodayTalk())'));
 console.log('asst-today-talk: 10 checks passed (mock DOM/source)');

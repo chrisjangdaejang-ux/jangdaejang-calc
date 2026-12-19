@@ -1,0 +1,30 @@
+name: 고객 제보 작업 만들기
+# engine #410 1단계(대표 12/18 15:21): 앱 '알려주세요' 제보 → engine 이슈(user-report). 30분마다.
+# 필요한 비밀값: PUSH_TOKEN(기존) · ENGINE_ISSUE_TOKEN(새로 — jangdaejang-engine 저장소만, Issues 읽기·쓰기 + Contents 읽기·쓰기 세밀한 토큰).
+# ENGINE_ISSUE_TOKEN 이 없으면 아무것도 하지 않고 끝나요(제보는 서버 시트에 그대로 쌓임).
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: jdj-report-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 새 제보 → engine 이슈
+        run: node tools/report-sync.js
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          ENGINE_ISSUE_TOKEN: ${{ secrets.ENGINE_ISSUE_TOKEN }}
