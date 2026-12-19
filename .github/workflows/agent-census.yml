@@ -32,7 +32,7 @@ jobs:
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
           VW: ${{ github.event.inputs.vw || '1' }}
         run: |
-          if [ "$MODE" = reg ]; then node tools/agent-reg-fetch.js; elif [ "$MODE" = ebo ]; then node tools/agent-ebo-probe.js; else node tools/agent-census.js --mode "$MODE" $([ "$VW" = "0" ] && echo --no-vw); fi
+          if [ "$MODE" = reg ]; then node tools/agent-reg-fetch.js; else node tools/agent-census.js --mode "$MODE" $([ "$VW" = "0" ] && echo --no-vw); fi
       - name: 권역 표와 비교(있으면)
         if: always()
         run: test -f out/agent-census.json && node tools/agent-zones-build.js --check-census out/agent-census.json || true
