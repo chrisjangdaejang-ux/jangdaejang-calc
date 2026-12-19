@@ -174,7 +174,8 @@
     var t = String(text || '').replace(/\r/g, '\n');
     var m, label = /(?:단지\s*명?|아파트\s*명|건물\s*명|매물\s*명)\s*[:：]\s*([^\n,/|]+)/.exec(t);
     var dong = '', sgg = '', sido = '', sggLv = 0, places = [];
-    var all = t.replace(/https?:\/\/\S+/g, ' ').replace(new RegExp(MONEY, 'g'), ' ').replace(/[\[\]{}()<>"'“”‘’!?~·•★☆※#@*=+_|\\]/g, ' ').replace(/[,:：/／]/g, ' ');
+    /* 이름에 붙은 한두 자리 숫자('대송현대2'·'푸른마을4'·'유성1')는 금액이 아니라 단지 번호 — 지우면 '대송현대'로 찾아 1·2단지를 못 가렸음(화면 실사용 시험 12/19) */
+    var all = t.replace(/https?:\/\/\S+/g, ' ').replace(new RegExp(MONEY, 'g'), function (m0, off, str) { return /^\d{1,2}$/.test(m0) && /[가-힣A-Za-z]/.test(str.charAt(off - 1)) ? m0 : ' '; }).replace(/[\[\]{}()<>"'“”‘’!?~·•★☆※#@*=+_|\\]/g, ' ').replace(/[,:：/／]/g, ' ');
     var toks = all.split(/\s+/).filter(Boolean);
     var keep = [];
     for (var i = 0; i < toks.length; i++) {

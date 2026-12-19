@@ -144,6 +144,8 @@ async function runOne(ctx, base, x, W) {
     else if (num(fm.price) !== x.price) rec.fails.push(`③ 가격 칸 ${fm.price || '빈칸'} ← 글 ${x.price}`);
     if (CK.nameScore(x.apt, fm.head, x.dong) < 0.4 && cleanNm(fm.head) !== x.nm) rec.fails.push(`④ 다른 건물·단지(${fm.head} ← ${x.nm})`);
     if (wantT === 'apt' && fm.where && fm.where.indexOf(x.dong.split(' ').pop()) < 0) rec.fails.push(`④ 다른 동(${fm.where} ← ${x.dong})`);
+    /* 평형을 짐작만 했을 때 화면이 받는 '선택한 평형이 맞아요' 확인 → 사람처럼 눌러 주고 주의로 셈(12/19) */
+    if (await p.evaluate(() => { const c = document.getElementById('fBandConfirm'); if (c && !c.checked) { c.click(); return true; } return false; })) rec.warns.push('평형 확인 눌러야 함');
     await p.click('#evalBtn'); await sleep(1500);
     await p.waitForFunction(() => document.querySelector('#res .big') || /없어|못/.test((document.getElementById('fmsg') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
     const res = await p.evaluate(() => { const W = document.documentElement.clientWidth, o = []; document.querySelectorAll('body *').forEach(e => { const r = e.getBoundingClientRect(); if (r.width && r.right > W + 1 && !o.length && getComputedStyle(e).position !== 'fixed') o.push((e.id ? '#' + e.id : e.tagName.toLowerCase()) + '.' + String(e.className).slice(0, 30) + ' ' + Math.round(r.right) + 'px "' + (e.textContent || '').trim().slice(0, 30) + '"'); });
