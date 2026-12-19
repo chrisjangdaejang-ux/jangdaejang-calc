@@ -48,19 +48,19 @@ const CATS = [
   { cat: '오피스텔', home: { text: /오피스텔/, href: /mine\/\?t=o/ }, page: 'mine/?t=o', pageRe: /\/mine\/\?.*t=o/,
     steps: [['#ofSd', 'sd'], ['#ofG', 'g'], ['#ofD', 'try'], ['#ofB', 'try']], res: '#ofRes', amt: /거래금액|최근 거래가|마지막 거래/ },
   { cat: '단독·다가구', home: { text: /단독|다가구/, href: /jeonse\/\?k=d|stats\/\?kind=house/ }, page: 'jeonse/?k=d', pageRe: /\/jeonse\/\?.*k=d|\/stats\/\?.*kind=house/,
-    steps: [['#sido', 'sd'], ['#sgg', 'g'], ['#dong', 'try']], res: '#res', amt: /최근 전세/ },
+    steps: [['#sido', 'sd'], ['#sgg', 'g'], ['#dong', 'try']], res: '#res', row: '#res .tbl tbody tr.on', amt: null, tries: 12 },
   { cat: '상가(구분상가)', home: { text: /상가/, href: /mine\/\?t=c/ }, page: 'mine/?t=c', pageRe: /\/mine\/\?.*t=c/,
     steps: [['#cmSd', 'sd'], ['#cmG', 'g'], ['#cmD', 'try'], ['#cmB', 'try']], res: '#cmRes', amt: /거래금액/ },
-  { cat: '건물(통건물)', home: { text: /건물|빌딩/, href: /map\/\?k=bld|mine\/\?t=c/ }, page: 'map/?k=bld', pageRe: /\/map\/\?.*k=bld|\/mine\/\?.*t=c/,
-    steps: null, res: null, mapOnly: true },
+  { cat: '건물(통건물)', home: { text: /건물|빌딩/, href: /map\/\?k=bld|mine\/\?t=c/ }, page: 'mine/?t=c', pageRe: /\/map\/\?.*k=bld|\/mine\/\?.*t=c/,
+    steps: [['#cmSd', 'sd'], ['#cmG', 'g'], ['#cmSeg [data-k="g"]', 'click']], res: '#cmRes', row: '#cmRes .cm-tr', amt: null },
   { cat: '토지', home: { text: /토지|땅/, href: /land\/|map\/\?k=land/ }, page: 'land/', pageRe: /\/land\/|\/map\/\?.*k=land/,
-    steps: [['#sd', 'sd'], ['#sg', 'g'], ['#em', 'try']], fill: [['#price', '100,000,000'], ['#area', '330']], go: '#go', res: '#res', amt: /거래금액|금액|원/, tries: 12 },
+    steps: [['#sd', 'sd'], ['#sg', 'g'], ['#em', 'try']], fill: [['#price', '100,000,000'], ['#area', '330']], go: '#go', res: '#res', row: '#sigPrice table.jt tbody tr', rowId: true, rowCount: true, amt: null, tries: 12 },
   { cat: '분양·분양권', home: { text: /분양/, href: /bunyang\// }, page: 'bunyang/', pageRe: /\/bunyang\//,
     steps: [['#fSido', 'sd'], ['#fSgg', 'g']], res: '#list', names: '#list .card .nm', noChart: '분양 단지 목록(그래프 대신 단지별 분양가·일정 표)', mapClick: '#vMap' },
   { cat: '정비(재개발·재건축)', home: { text: /재개발|재건축|정비/, href: /villa\// }, page: 'villa/zone/', pageRe: /\/villa\//,
     steps: [['#fSd', 'sd'], ['#fGu', 'g']], res: 'main', names: '.zc .nm', inlineMap: true, countRe: /(\d[\d,]*)곳/, sidoFallback: true },
   { cat: '전월세', home: { text: /전세|월세/, href: /jeonse\/$/ }, page: 'jeonse/', pageRe: /\/jeonse\/(\?|$)/,
-    steps: [['#sido', 'sd'], ['#sgg', 'g'], ['#danji', 'try']], res: '#res', amt: /보증금|전세/ }
+    steps: [['#sido', 'sd'], ['#sgg', 'g'], ['#danji', 'try']], res: '#res', row: '#deals tbody tr', amt: null }
 ].filter(c => !ONLY.length || ONLY.some(x => c.cat.includes(x)));
 
 /* ---------- 도우미 ---------- */
@@ -71,13 +71,51 @@ function manOf(s) {
   const m = /(?:(\d[\d,]*)\s*억)?\s*(?:(\d[\d,]*)\s*만)?\s*원?/.exec(s); if (!m || (!m[1] && !m[2])) return null;
   return (m[1] ? +m[1].replace(/,/g, '') * 10000 : 0) + (m[2] ? +m[2].replace(/,/g, '') : 0);
 }
-const AMT_RE = /(\d[\d,]*\s*억(?:\s*\d[\d,]*\s*만)?\s*원?|\d{1,3}(?:,\d{3})+\s*만\s*원?|\d{3,}\s*만\s*원)/g;
+const AMT_RE = /(\d[\d,]*\s*억(?:\s*\d[\d,]*\s*만)?\s*원?|\d{1,3}(?:,\d{3})+\s*만\s*원?|\d{1,3}\s*만\s*원)/g;
 /** 원자료 JSON 안의 모든 정수(문자열 속 숫자 포함) */
 function numsOf(txt, set) { const re = /\d{3,}/g; let m; while ((m = re.exec(txt))) set.add(+m[0]); return set; }
 
+/** 고른 칸 글자 → 원자료 기록을 가려낼 이름(건물 이름·지번·동). 지역 이름(구·시)은 파일 전체에 흔해서 뺌 */
+function identsOf(picked, R) {
+  const out = [];
+  picked.slice(2).filter(Boolean).reverse().forEach(t => String(t).split(/\s*·\s*|\s*\(|\)\s*|\s+/).forEach(x => { x = x.replace(/[()]/g, '').trim(); if (x.length >= 2 && !/^\d+곳$|^(서울|경기|부산|전남)|구$|군$|시$|년$|건$|곳$|^\d{1,2}$|근린생활|업무|판매|통건물/.test(x) && !out.includes(x)) out.push(x); }));
+  return out;
+}
+/** 원자료 JSON 을 구조대로 훑어, 값 n(만 원 — 또는 원 단위를 1만으로 나눠 반올림한 값)이 '고른 곳' 기록 안에 있는지 → '파일 n·이름' | ''
+    같은 기록 = 그 값을 감싼 칸들(바로 위 네 겹 배열·객체)의 글자나, 위쪽 열쇠(동 이름 등)에 고른 건물·지번·동 이름이 있음.
+    문자열 안에 묶인 숫자(예: '20241015:91000;…')도 숫자로 봄. */
+function findRec(raws, n, idents, exact) {
+  if (n == null || !idents.length) return '';
+  const eq = v => v === n || (!exact && v >= 10000 && Math.round(v / 10000) === n);
+  const numsIn = x => typeof x === 'number' ? [x] : typeof x === 'string' ? (x.match(/\d+/g) || []).map(Number) : [];
+  const strIn = c => (Array.isArray(c) ? c : Object.values(c)).filter(v => typeof v === 'string').join(' ');
+  const idIn = (str) => idents.find(id => str.includes(id));
+  for (let fi = 0; fi < raws.length; fi++) {
+    let J; try { J = JSON.parse(raws[fi]); } catch (e) { continue; }
+    let found = '';
+    const walk = (node, keys, parents) => {
+      if (found) return;
+      if (node && typeof node === 'object') {
+        const ps = parents.concat([node]).slice(-4);
+        for (const [k, v] of Object.entries(node)) { walk(v, Array.isArray(node) ? keys : keys.concat([k]), ps); if (found) return; }
+        return;
+      }
+      if (!numsIn(node).some(eq)) return;
+      /* 이름이 둘 이상이면 둘 다 같은 기록에 있어야(같은 읍의 다른 리·같은 동의 다른 건물로 우연히 맞는 것 막기) */
+      const ctx = keys.join(' ') + ' ' + parents.map(strIn).join(' ') + ' ' + (typeof node === 'string' ? node : '');
+      const got = idents.filter(id => ctx.split(/[\s·()|,]+/).includes(id) || (id.length >= 3 && ctx.includes(id)));
+      if (got.length >= Math.min(2, idents.length)) found = `파일${fi + 1}·${got.join('·')}`;
+    };
+    walk(J, [], []);
+    if (found) return found;
+  }
+  return '';
+}
+
 async function newCtx(browser, v, mock) {
   const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: v.m, hasTouch: v.m, locale: 'ko-KR', timezoneId: 'Asia/Seoul', deviceScaleFactor: v.m ? 2 : 1 });
-  await L.blockOutside(ctx); await mock.install(ctx);
+  /* 운영 주소(CAT_BASE)로 돌릴 때는 가짜 서버·지도 타일 대체를 쓰지 않음(실제 카카오맵·서버 그대로). 이 저장소로 돌릴 때만 바깥 서버를 대신함 */
+  if (!process.env.CAT_BASE) { await L.blockOutside(ctx); await mock.install(ctx); }
   return ctx;
 }
 /** 화면 하나에 감시 붙이기: 오류·원자료 */
@@ -106,7 +144,7 @@ async function waitOpts(p, sel, ms) {
 }
 /** 숫자(건수)가 큰 칸 먼저 */
 const byCount = opts => opts.map((o, i) => { const ns = (o.t.match(/\d[\d,]*/g) || []).map(x => +x.replace(/,/g, '')); return Object.assign({ n: ns.length ? Math.max(...ns) : 0, i }, o); })
-  .sort((a, b) => (b.n - a.n) || (a.i - b.i));
+  .sort((a, b) => (b.n - a.n) || ((/읍(\s|$)/.test(b.t) ? 1 : 0) - (/읍(\s|$)/.test(a.t) ? 1 : 0)) || (a.i - b.i));   // 건수가 같으면 군의 읍(거래가 몰리는 곳) 먼저
 
 /** 결과 칸 살펴보기 */
 async function readResult(p, resSel) {
@@ -117,7 +155,7 @@ async function readResult(p, resSel) {
     if (R.hidden || !vis(R)) return { ok: false, why: '결과 칸이 안 보임' };
     const txt = R.innerText;
     const charts = [...R.querySelectorAll('svg, canvas')].filter(vis).filter(s => !s.closest('.leaflet-container, #map, [class*=map]')).filter(s => { const b = s.getBoundingClientRect(); return b.width >= 150 && b.height >= 80; })
-      .map(s => { const b = s.getBoundingClientRect(); return { tag: s.tagName, w: Math.round(b.width), h: Math.round(b.height), marks: s.tagName === 'canvas' ? 99 : s.querySelectorAll('path,polyline,circle,rect,line').length }; });
+      .map(s => { const b = s.getBoundingClientRect(); return { tag: s.tagName, w: Math.round(b.width), h: Math.round(b.height), marks: s.tagName === 'CANVAS' ? (() => { try { const c = s.getContext('2d'), d = c.getImageData(0, 0, s.width, s.height).data; let n = 0; for (let i = 3; i < d.length; i += 40) if (d[i] > 0) n++; return n > d.length / 40 * 0.01 ? 3 : 0; } catch (e) { return 0; } })() : s.querySelectorAll('path,polyline,circle,rect,line').length }; });
     /* 막대를 div 로 그린 그래프(.chart 안 .fill 3개 이상)도 그래프로 셈 */
     [...R.querySelectorAll('.chart')].filter(vis).forEach(c => { const n = c.querySelectorAll('.fill, .bar, [class*=bar] > div').length; const b = c.getBoundingClientRect(); if (n >= 3 && b.width >= 150 && b.height >= 80 && !c.querySelector('svg,canvas')) charts.push({ tag: 'DIV', w: Math.round(b.width), h: Math.round(b.height), marks: n }); });
     const maps = [...R.querySelectorAll('a[href*="map/"]')].filter(vis).map(a => ({ href: a.href, t: a.textContent.trim().slice(0, 30) }));
@@ -141,18 +179,23 @@ async function chartVisible(p, resSel) {
   }, resSel);
 }
 /** 지도 확인: 열린 지도 칸 크기와 표시(핀·묶음·구역) 수 */
-async function readMap(p) {
+async function readMap(p, expect) {
   await p.waitForFunction(() => document.querySelector('.leaflet-container, #map'), null, { timeout: 20000 }).catch(() => {});
   await sleep(2500);
-  return p.evaluate(() => {
+  return p.evaluate((expect) => {
     const m = document.querySelector('.leaflet-container') || document.querySelector('#map');
     if (!m) return { ok: false, why: '지도 칸 없음' };
     const b = m.getBoundingClientRect();
     const inView = e => { const r = e.getBoundingClientRect(); return r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom; };
-    const marks = [...document.querySelectorAll('.leaflet-marker-pane > *, .leaflet-overlay-pane path, .leaflet-overlay-pane canvas')].filter(inView).length;
+    let marks = [...document.querySelectorAll('.leaflet-marker-pane > *, .leaflet-overlay-pane path, .leaflet-overlay-pane canvas')].filter(inView).length;
+    /* 카카오맵(운영): 지도 칸 안 글자 있는 표시(말풍선·묶음) 수 — 확대 단추·저작권 글은 뺌 */
+    if (!marks && !document.querySelector('.leaflet-container')) marks = [...m.querySelectorAll('div,span,button')].filter(e => !e.children.length && e.textContent.trim() && inView(e) && !/카카오|Kakao|©|\+|−|-/.test(e.textContent.trim())).length;
     const bad = /\bNaN\b|undefined|\[object/.exec(document.body.innerText);
-    return { ok: b.width >= 250 && b.height >= 200 && marks > 0 && !bad, w: Math.round(b.width), h: Math.round(b.height), marks, why: b.width < 250 || b.height < 200 ? `지도 칸이 너무 작음(${Math.round(b.width)}×${Math.round(b.height)})` : !marks ? '지도에 표시(핀·묶음)가 없음' : bad ? `지도 화면에 '${bad[0]}'` : '' };
-  });
+    /* 고른 곳이 지도에 맞게 열렸는지: 화면 글(표시 카드·목록·말풍선)에 고른 건물·동·시군구 이름 중 하나 */
+    const txt = document.body.innerText, hit = (expect || []).find(x => txt.includes(x));
+    const where = !expect || !expect.length || hit;
+    return { ok: b.width >= 250 && b.height >= 200 && marks > 0 && !bad && !!where, w: Math.round(b.width), h: Math.round(b.height), marks, hit, why: b.width < 250 || b.height < 200 ? `지도 칸이 너무 작음(${Math.round(b.width)}×${Math.round(b.height)})` : !marks ? '지도에 표시(핀·묶음)가 없음' : bad ? `지도 화면에 '${bad[0]}'` : !where ? `지도에 고른 곳(${expect.slice(0, 3).join('·')}) 이름이 안 보임` : '' };
+  }, expect);
 }
 
 /* ---------- 종류 하나 × 지역 하나 ---------- */
@@ -180,18 +223,23 @@ async function runFlow(p, W, base, C, R, v) {
       await sleep(1800);
       const res = await readResult(p, C.res);
       if (!res.ok) return null;
-      const amts = (res.txt.match(AMT_RE) || []);
-      return (amts.length || C.names) && (res.charts.length || C.noChart || C.inlineMap) ? res : (!C.steps.some(s => s[1] === 'try') ? res : null);
+      /* '결과가 나왔다' = 대조할 기준 금액(또는 목록 이름)이 실제로 있고 그래프도 있음 — 다른 칸의 숫자로 대신하지 않음 */
+      let tgt = null;
+      if (C.row) { const row = await p.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, C.row); tgt = (row.match(C.rowCount ? /\d[\d,]*\s*건/ : AMT_RE) || [])[0] || null; }
+      else if (C.amt) { const idx = res.txt.search(C.amt); if (idx >= 0) tgt = (res.txt.slice(idx).match(AMT_RE) || [])[0] || null; }
+      const have = C.names ? true : !!tgt && (!C.rowCount || +tgt.replace(/[^\d]/g, '') >= 20);   // 건수 대조는 20건 이상만(작은 수는 우연히 겹침)
+      return have && (res.charts.length || C.noChart || C.inlineMap) ? res : (!C.steps.some(s => s[1] === 'try') ? res : null);
     }
     const [sel, how] = C.steps[i];
+    if (how === 'click') { await p.click(sel, { timeout: 8000 }).catch(() => { r.why.push(`검색: '${sel}' 단추를 못 누름`); }); await sleep(1500); picked[i] = sel.replace(/.*data-k="(\w)".*/, '$1') === 'g' ? '통건물' : sel; return choose(i + 1); }
     await revealSelect(p, sel);
-    if (!(await waitOpts(p, sel, how === 'sd' ? 25000 : 8000))) { if (how === 'g' && C.sidoFallback) { r.note = `${R.n}에는 이 종류 자료가 없어 시·도 전체로 확인`; picked[i] = '(시·도 전체)'; return choose(i + 1); } r.why.push(`검색: '${sel}' 칸에 고를 것이 없음`); return null; }
+    if (!(await waitOpts(p, sel, how === 'sd' ? 25000 : 8000))) { if (how === 'g' && C.sidoFallback) { r.na = true; r.note = `${R.n}에는 이 종류 자료가 없어 시·도 전체로 확인(합격 수에서 뺌)`; picked[i] = '(시·도 전체)'; return choose(i + 1); } r.why.push(`검색: '${sel}' 칸에 고를 것이 없음`); return null; }
     /* 시·도를 바꾼 직후에는 예전 시·도의 시·군·구 칸이 잠깐 남아 있어 — 찾는 지역 이름이 칸에 나타날 때까지 기다림 */
     if (how === 'g') await p.waitForFunction(([s, src]) => { const e = document.querySelector(s), re = new RegExp(src); return e && [...e.options].some(o => re.test(o.textContent.trim())); }, [sel, R.g.source], { timeout: 10000 }).catch(() => {});
     let opts = await optionsOf(p, sel);
     let cand;
     if (how === 'sd' || how === 'g') { const re = how === 'sd' ? R.sd : R.g; cand = opts.filter(o => re.test(o.t));
-      if (!cand.length && how === 'g' && C.sidoFallback) { r.note = `${R.n}에는 이 종류 자료가 없어 시·도 전체로 확인`; picked[i] = '(시·도 전체)'; return choose(i + 1); }
+      if (!cand.length && how === 'g' && C.sidoFallback) { r.na = true; r.note = `${R.n}에는 이 종류 자료가 없어 시·도 전체로 확인(합격 수에서 뺌)`; picked[i] = '(시·도 전체)'; return choose(i + 1); }
       if (!cand.length) { r.why.push(`검색: ${R.n} — '${sel}' 칸에 지역이 없음`); return null; } cand = cand.slice(0, how === 'g' ? 2 : 1); }
     else cand = byCount(opts).slice(0, i === C.steps.length - 1 ? (C.tries || 5) : 3);
     for (const o of cand) {
@@ -208,33 +256,46 @@ async function runFlow(p, W, base, C, R, v) {
   const res = await choose(0);
   if (!res) { fail('검색', r.why.length ? r.why.pop() : '결과가 나오지 않음(금액·그래프 있는 결과를 못 찾음)'); await p.screenshot({ path: path.join(OUT, `x_${safe(C.cat)}_${safe(R.n)}_${v.w}.png`) }).catch(() => {}); return r; }
   pass('검색'); r.pick = picked.filter(Boolean).join(' > ');
-  /* 숫자 */
+  /* 숫자 — 화면의 '기준 금액'(라벨 바로 뒤 첫 금액) 하나만 원자료와 대조(다른 금액이 우연히 맞아도 합격시키지 않음).
+     ① 그 값이 원자료 JSON 에 독립된 숫자로 있고 ② 같은 기록 근처(앞뒤 600자)에 고른 건물·동 이름이 함께 있어야 함.
+     ③ 음성 대조: 일부러 1만 원 틀린 값은 같은 방법으로 찾아지면 안 됨(찾아지면 대조가 무의미 → 실패). */
   {
     const bad = /\bNaN\b|undefined|\[object|Infinity/.exec(res.txt);
     const amts = res.txt.match(AMT_RE) || [];
-    /* 반올림해서 보여 주는 값(원 → 만 원, ㎡당 가격 등): 원자료 값 ÷ 1만을 반올림한 값과도 맞춰 봄 */
-    const round = new Set(); W.data.forEach(n => { if (n >= 10000) round.add(Math.round(n / 10000)); });
     let target = null;
     if (C.amt) { const idx = res.txt.search(C.amt); if (idx >= 0) { const m = res.txt.slice(idx).match(AMT_RE); if (m) target = m[0]; } }
-    const cands = [target].concat(amts).filter(Boolean);
-    const hit = cands.find(a => { const n = manOf(a); return n != null && W.data.has(n); }) || cands.find(a => { const n = manOf(a); return n != null && round.has(n); });
-    r.amount = target || amts[0] || '';
-    r.matched = hit || '';
+    let idents = identsOf(picked, R);
+    if (C.row) {   // 목록 첫 줄(가장 최근 거래)의 금액·동 이름으로 대조
+      const row = await p.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ') : ''; }, C.row);
+      const m = C.rowCount ? row.match(/\d[\d,]*\s*건/) : row.match(AMT_RE); target = m ? m[0] : null;
+      idents = (row.match(/[가-힣0-9]+(?:동|가|리|읍|면)(?=\s|$)/g) || []).filter(x => !/^\d/.test(x)).concat(idents);
+      if (C.rowId) { const c0 = await p.evaluate(s => { const e = document.querySelector(s + ' td'); return e ? e.textContent.trim() : ''; }, C.row); if (c0) idents.unshift(c0); }   // 표 첫 칸(땅 지목 등)도 같은 기록 이름으로
+    }
+    r.amount = target || '';
     if (bad) fail('숫자', `화면에 '${bad[0]}'`);
     else if (C.names) {
-      /* 목록형(정비구역): 맨 위 이름이 원자료에 그대로 있는지 + 개수 글자 */
+      /* 목록형(정비구역·분양): 맨 위 이름이 원자료에 그대로 있는지 + 개수 글자 */
       const nm = await p.evaluate(s => [...document.querySelectorAll(s)].slice(0, 3).map(e => { const t = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(); return t || e.textContent.trim(); }), C.names);
       const raw = W.raw.join('\n'), cnt = C.countRe ? C.countRe.exec(res.txt) : null;
       const okN = nm.filter(n => n && raw.includes(JSON.stringify(n).slice(1, -1)));
+      const fake = (nm[0] || '') + '가짜이름';
       r.matched = okN[0] || '';
       if (!nm.length) fail('숫자', '결과 목록이 비어 있음');
-      else if (!okN.length) fail('숫자', `목록 이름(${nm.join(', ')})을 원자료에서 찾지 못함`);
+      else if (okN.length < nm.length) fail('숫자', `목록 이름(${nm.filter(n => !okN.includes(n)).join(', ')})을 원자료에서 찾지 못함`);
+      else if (raw.includes(fake)) fail('숫자', '음성 대조 실패(없는 이름도 찾아짐)');
       else if (C.countRe && !cnt) fail('숫자', '결과 개수 글자가 없음');
       else pass('숫자');
     }
-    else if (!amts.length) fail('숫자', '금액이 하나도 없음');
-    else if (!hit) fail('숫자', `금액(${cands.slice(0, 3).join(', ')})을 원자료(${W.files.slice(-3).join(', ')})에서 찾지 못함`);
-    else pass('숫자');
+    else if (!target) fail('숫자', `기준 금액(${C.row || C.amt}) 이 없음`);
+    else {
+      const n = C.rowCount ? +target.replace(/[^\d]/g, '') : manOf(target);
+      const where = findRec(W.raw, n, idents, C.rowCount);
+      const neg = findRec(W.raw, n + 1, idents, C.rowCount);
+      r.matched = where ? `${target} (${where})` : '';
+      if (!where) fail('숫자', `기준 금액 ${target} 을 고른 곳(${idents.slice(0, 3).join('·')})의 원자료 기록에서 찾지 못함(${W.files.slice(-3).join(', ')})`);
+      else if (neg) fail('숫자', `음성 대조 실패: 틀린 값 ${n + 1}만도 찾아짐 — 대조가 무의미`);
+      else pass('숫자');
+    }
   }
   /* 그래프 */
   if (C.noChart) r.steps['그래프'] = '–';
@@ -243,17 +304,18 @@ async function runFlow(p, W, base, C, R, v) {
   else { const cv = await chartVisible(p, C.res); cv.ok ? pass('그래프') : fail('그래프', cv.why); }
   await p.screenshot({ path: path.join(OUT, `${safe(C.cat)}_${safe(R.n)}_${v.w}.png`) }).catch(() => {});
   /* 지도 */
-  if (C.inlineMap) { const m = await readMap(p); m.ok ? pass('지도') : fail('지도', m.why); }
+  const expect = (r.na ? [String(picked[0] || '').split(/\s/)[0]] : identsOf(picked, R).concat([R.g.source.replace(/[\^$]/g, '')])).filter(x => x && x.length >= 2);
+  if (C.inlineMap) { const m = await readMap(p, expect); m.ok ? pass('지도') : fail('지도', m.why); }
   else if (C.mapClick) {
     await revealSelect(p, C.mapClick); await p.click(C.mapClick, { timeout: 5000 }).catch(() => {});
-    const m = await readMap(p); m.ok ? pass('지도') : fail('지도', m.why);
+    const m = await readMap(p, expect); m.ok ? pass('지도') : fail('지도', m.why);
     if (v.w === 390 || !v.m) await p.screenshot({ path: path.join(OUT, `${safe(C.cat)}_${safe(R.n)}_${v.w}_map.png`) }).catch(() => {});
   }
   else if (!res.maps.length) fail('지도', '결과에 지도 링크가 없음');
   else {
     const href = res.maps[0].href;
     await p.goto(href, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
-    const m = await readMap(p);
+    const m = await readMap(p, expect);
     if (m.ok) pass('지도'); else fail('지도', m.why);
     if (v.w === 390 || !v.m) await p.screenshot({ path: path.join(OUT, `${safe(C.cat)}_${safe(R.n)}_${v.w}_map.png`) }).catch(() => {});
   }
@@ -311,10 +373,11 @@ async function homeEntry(p, base, C) {
   /* 표: 종류 × 화면 크기 (지역 4곳 모두 통과해야 ○) */
   const cats = [...new Set(all.map(r => r.cat))], views = [...new Set(all.map(r => r.view))];
   const lines = ['| 종류 | ' + views.join(' | ') + ' |', '|---|' + views.map(() => '---').join('|') + '|'];
-  for (const c of cats) lines.push(`| ${c} | ` + views.map(vw => { const rs = all.filter(r => r.cat === c && r.view === vw); const n = rs.filter(r => r.ok).length; return n === rs.length ? `○ ${n}/${rs.length}` : `✗ ${n}/${rs.length}`; }).join(' | ') + ' |');
+  /* 해당 없음(그 지역에 이 종류 자료 자체가 없어 시·도 전체로만 확인한 것)은 합격 수에서 따로 셈 */
+  for (const c of cats) lines.push(`| ${c} | ` + views.map(vw => { const rs = all.filter(r => r.cat === c && r.view === vw), na = rs.filter(r => r.na && r.ok).length, ev = rs.filter(r => !(r.na && r.ok)); const n = ev.filter(r => r.ok).length; return (n === ev.length ? '○' : '✗') + ` ${n}/${ev.length}` + (na ? ` (+${na} 해당 없음)` : ''); }).join(' | ') + ' |');
   const table = lines.join('\n');
-  const nOk = all.filter(r => r.ok).length;
-  console.log('\n' + table + `\n\n통과 ${nOk}/${all.length}`);
-  fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify({ at: new Date().toISOString(), base, table, pass: nOk, total: all.length, rows: all }, null, 1));
-  process.exit(nOk === all.length ? 0 : 1);
+  const nOk = all.filter(r => r.ok && !r.na).length, nNa = all.filter(r => r.ok && r.na).length;
+  console.log('\n' + table + `\n\n통과 ${nOk}/${all.length - nNa}` + (nNa ? ` · 해당 없음 ${nNa}(합격 수에서 뺌)` : '') + (process.env.CAT_BASE ? '' : ' · 이 저장소 파일 + 공개 데이터(바깥 서버·지도 타일은 대신함)'));
+  fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify({ at: new Date().toISOString(), base, table, pass: nOk, total: all.length - nNa, na: nNa, rows: all }, null, 1));
+  process.exit(nOk === all.length - nNa ? 0 : 1);
 })();
