@@ -739,46 +739,6 @@
       }
     }
   }
-  /* ---------- 기능 바로가기(대표 12/19 '등기부등본 분석해줄 수 있어?'에 [조건 직접 입력해서 찾기]만 나오던 것 — 항상 바로가기 단추) ----------
-     질문(또는 답)이 집예보 화면에 있는 기능을 말하면 그 화면으로 바로 가는 단추를 붙여요. 질문 낱말이 먼저, 답 글은 분명한 말만(우연히 낱말이 나온 답에는 안 붙임). 한 답에 2개까지.
-     같은 화면으로 가는 [조건 직접 입력해서 찾기]가 조건(?·#)을 싣고 있으면 그 단추가 이미 같은 일을 하므로 바로가기는 빼고, 조건 없는 같은 화면이면 바로가기만 남겨요(condLinks). */
-  const FEAT = [
-    { id: 'reg', t: '등기부 확인하러 가기', href: 'jeonse/safety/#regup', q: /(등기부|등기\s*사항|등기\s*열람|등기\s*(?:떼|확인|분석)|근저당|가압류|압류|선순위\s*채권|신탁\s*(?:등기|원부))/, a: /등기부[^.。\n]{0,24}(올려|올리|골라|분석|확인해\s*드|읽어\s*드|짚어\s*드)/ },
-    { id: 'jsafe', t: '전세 안전 점검하러 가기', href: 'jeonse/safety/', q: /(전세\s*사기|깡통\s*전세|전세\s*(?:안전|위험)|보증\s*보험|반환\s*보증|보증금\s*(?:떼|못\s*받|돌려\s*받|안전))/, a: /(전세\s*안전\s*점검|깡통\s*전세\s*(?:인지|여부)|보증보험\s*가입\s*(?:가능|여부))/ },
-    { id: 'acq', t: '취득세 계산하러 가기', href: 'tax/#acq', q: /취득세/, a: /취득세\s*계산(기|해)/ },
-    { id: 'cgt', t: '양도세 계산하러 가기', href: 'tax/#cgt', q: /(양도세|양도\s*소득세)/, a: /양도세\s*계산(기|해)/ },
-    { id: 'cpt', t: '보유세 계산하러 가기', href: 'tax/#cpt', q: /(종부세|종합\s*부동산세|보유세|재산세)/, a: /(종부세|보유세|재산세)\s*계산(기|해)/ },
-    { id: 'tax', t: '세금 계산하러 가기', href: 'tax/', q: /(증여세|상속세|세금\s*(?:계산|얼마))/, a: /(증여세|상속세)\s*계산(기|해)/ },
-    { id: 'loan', t: '대출 한도 계산하러 가기', href: 'loan/', q: /(대출\s*(?:한도|얼마|가능|나와|나오)|DSR|LTV|DTI|주담대|디딤돌|보금자리)/i, a: /대출\s*(한도\s*)?계산(기|해)/ },
-    { id: 'cy', t: '청약 가점 계산하러 가기', href: 'chungyak/', q: /(청약\s*가점|가점\s*(?:계산|몇|얼마)|청약\s*점수)/, a: /가점\s*계산(기|해)/ },
-    { id: 'fee', t: '중개보수 계산하러 가기', href: 'solve/?s=broker_fee', q: /(중개\s*보수|복비|중개\s*수수료|부동산\s*수수료)/, a: /중개보수\s*계산(기|해)/ }
-  ];
-  /** 질문 q·답 글 a → [{ t, href, sc:1 }] (최대 2개 — 질문으로 찾은 것 먼저, 같은 화면 중복 없음) */
-  function featLinks(q, a) {
-    q = String(q || ''); a = String(a || '');
-    const hit = FEAT.filter(f => f.q.test(q)).concat(FEAT.filter(f => !f.q.test(q) && f.a.test(a)));
-    const out = [];
-    for (const f of hit) {
-      if (out.length >= 2) break;
-      if (out.some(x => x.id === f.id)) continue;
-      if (f.id === 'jsafe' && f.q.test(q) && /사기/.test(q) && !out.some(x => x.id === 'reg')) out.push({ id: 'reg', t: FEAT[0].t, href: FEAT[0].href });   // '전세 사기 확인' — 가장 먼저 할 일은 등기부 확인(같은 화면의 등기부 칸) + 전세 안전 점검
-      if (f.id === 'tax' && out.some(x => /^tax\//.test(x.href))) continue;
-      out.push({ id: f.id, t: f.t, href: f.href, sc: 1 });
-    }
-    return out.slice(0, 2).map(x => ({ t: x.t, href: x.href, sc: 1 }));
-  }
-  /** 같은 화면·같은 칸인지 보는 열쇠: 경로 + # 칸 이름(; 뒤 조건 값은 뺌) — 'tax/#cpt;std=…' 와 'tax/#cpt' 는 같은 칸, 'jeonse/safety/' 와 'jeonse/safety/#regup' 은 다른 칸 */
-  const featKey = h => { const x = String(h || '').replace(/^(?:https?:\/\/[^/]+)?\/?(?:jangdaejang-calc\/)?(?:\.\/)?/, ''), i = x.indexOf('#'), sec = i >= 0 ? x.slice(i + 1).split(';')[0] : '', sc = /[?&]s=([a-z_]+)/.exec(x.split('#')[0]);
-    return x.split(/[?#]/)[0] + (sc ? '?s=' + sc[1] : '') + '#' + (/[=&]/.test(sec) ? '' : sec); };   // 길잡이 고민(?s=)은 다른 칸, '#i=소득' 같은 값은 칸이 아님
-  /** 마지막 답 칸에 바로가기(이미 같은 화면·같은 칸 단추가 있으면 그대로) */
-  function addFeat(msgs, t) {
-    const m = msgs.slice().reverse().find(x => x && x.hy && /^(ai|next|card|cmp|vars)$/.test(x.hy.kind));
-    if (!m) return;
-    const hy = m.hy, a = [hy.t, hy.head, hy.ex].filter(Boolean).join(' ');
-    const have = new Set(msgs.reduce((acc, x) => acc.concat(x && x.hy && Array.isArray(x.hy.links) ? x.hy.links : []), []).map(l => featKey(l && l.href)));
-    const add = featLinks(t, a).filter(l => !have.has(featKey(l.href)));
-    if (add.length) hy.links = add.concat(Array.isArray(hy.links) ? hy.links : []);
-  }
   /** 마지막 답 칸(ai·next·card·cmp·vars)에 cond — 규칙 경로(대출·종부세·갈아타기)는 그 상담에서 사용자가 말한 값(hst.slots, 사용자 글로 다시 확인)으로 */
   function addCond(msgs, t, H, E) {
     if (msgs.some(m => m && m.hy && m.hy.cond)) return;
@@ -794,10 +754,7 @@
   /** 답 링크 + cond → 같은 화면 링크는 cond 하나로 합쳐 맨 끝(중복 단추 없음). cond 없으면 예전처럼 formLinks */
   function condLinks(links, cond) {
     if (!cond || !cond.href) return formLinks(links);
-    const p = pathOf(cond.href), ch = String(cond.href), bare = !/\?./.test(ch) && !/#[^;=]*[;=]/.test(ch);   // bare: 조건(?…·#칸;값) 없이 그 화면(칸)만 여는 단추
-    const all = Array.isArray(links) ? links : [], scSame = all.some(l => l && l.sc && pathOf(l.href) === p);
-    if (bare && scSame) return all.filter(l => l && l.href).map(l => Object.assign({}, l));   // 같은 화면 바로가기(예: 등기부 확인하러 가기)가 더 정확 — 조건 없는 [조건 직접 입력해서 찾기]는 빼요
-    const L = all.filter(l => l && l.href && (pathOf(l.href) !== p || (l.sc && p === 'solve/')));   // 길잡이(solve/) 단추는 질문으로 여는 곳이라 같은 길잡이의 기능 바로가기(중개보수 등)와 겹치지 않아요
+    const p = pathOf(cond.href), L = (Array.isArray(links) ? links : []).filter(l => l && l.href && pathOf(l.href) !== p);
     return L.map(l => Object.assign({}, l)).concat([{ t: cond.t || COND_T, href: cond.href, cond: true }]);
   }
   /* 자기 말 부정(대표 12/8 07:54 '제가 앞서 …고 알려드렸다면, 그 표현은 정정할게요') — 대화 기록에 비서가 보낸 카드가 있으면 이런 문장은 빼요 */
@@ -1083,7 +1040,6 @@
       /* 대표 12/17 14:20: 답은 계림4·학동4인데 단추는 '서동·도산7통 구역 정보'(지역 목록 앞 두 곳) → 답 글에 없는 구역·단지 이름의 '… 정보' 단추는 뺌 */
       try { if (o && Array.isArray(o.msgs)) o.msgs.forEach(m => { const h = m && m.hy; if (!h || h.kind !== 'ai' || !Array.isArray(h.links) || !h.t) return; const T0 = String(h.t).replace(/\s/g, '');
         h.links = h.links.filter(l => { const mm = /^(.+?)\s*구역 정보/.exec(String(l && l.t || '')); return !mm || T0.indexOf(mm[1].replace(/\s/g, '')) >= 0; }); }); } catch (e) {}
-      try { if (o && Array.isArray(o.msgs)) addFeat(o.msgs, String(text || '').trim()); } catch (e) { /* 바로가기를 못 붙여도 답은 그대로 */ }
       try { if (o && Array.isArray(o.msgs)) addCond(o.msgs, String(text || '').trim(), o.hst, E); } catch (e) { /* 단추를 못 붙여도 답은 그대로 */ }
       return o;
     }
@@ -1312,11 +1268,9 @@
     const L = condLinks(hy.links || [], hy.cond), c = hy.cond, sum = c && Array.isArray(c.sum) ? c.sum.filter(Boolean) : [];
     if (!L.length && !extra && !always) return '';
     const a = L.map((l, i) => l.cond ? `<a class="hy-cond${L.length === 1 ? ' p' : ''}" href="${e(href(l.href))}" data-track="asst_cond">${e(l.t)} ›</a>`
-      : `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}${l.sc ? ' hy-sc' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : l.sc ? ' data-track="asst_shortcut"' : ''}>${e(l.t)} ›</a>`).join('');
+      : `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : ''}>${e(l.t)} ›</a>`).join('');
     return (sum.length ? `<p class="hy-und2"><b>이렇게 이해했어요:</b> ${sum.map(e).join(' · ')}</p>` : '') + `<div class="ac">${a}${extra || ''}</div>`;
   }
-  /** 카드·비교·변수 칸: 바로가기(sc) + cond 만(카드 본문 링크는 카드가 따로 그림) */
-  const scRow = (hy, e, href) => { const sc = (Array.isArray(hy.links) ? hy.links : []).filter(l => l && l.sc); return hy.cond || sc.length ? linkRow({ cond: hy.cond, links: sc }, e, href) : ''; };
   /** m.hy → HTML. h: { esc, href } */
   function html(hy, h) {
     const e = h.esc, href = h.href || (x => x);
@@ -1343,10 +1297,10 @@
     if (hy.kind === 'ask') return `<div class="gb bot hy">${W}${e(hy.t)}${hy.why ? `<p class="hy-m hy-why">${e(hy.why)}</p>` : ''}${qk(hy.quick)}</div>`;
     if (hy.kind === 'card') return `<div class="gb bot am hy"><span class="k tr">${e(hy.tag || '계산')}</span><h3>${e(hy.head)}</h3>`
       + (hy.changed ? `<p class="hy-ch"><b>바뀐 조건</b> ${hy.changed.map(e).join(' · ')}<br><b>달라진 결과</b> ${hy.diff.map(e).join(' · ')}</p>` : '')
-      + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}${scRow(hy, e, href)}</div>`;
+      + `<dl class="hy-n">${hy.nums.map(n => `<div><dt>${e(n.k)}</dt><dd>${e(n.v)}${n.s ? `<small>${e(n.s)}</small>` : ''}</dd></div>`).join('')}</dl>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
     if (hy.kind === 'web') return webH(hy, e, href);
-    if (hy.kind === 'cmp') return `<div class="gb bot am hy"><span class="k of">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><div class="hy-tw"><table class="hy-t"><tbody>${hy.rows.map((r, i) => `<tr${i === 0 ? ' class="h"' : ''}><th scope="${i === 0 ? 'col' : 'row'}">${e(r[0])}</th><td>${e(r[1])}</td><td>${e(r[2])}</td></tr>`).join('')}</tbody></table></div>${meta(hy)}${scRow(hy, e, href)}</div>`;
-    if (hy.kind === 'vars') return `<div class="gb bot am hy"><span class="k hi">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><ol class="hy-v">${hy.items.map(v => `<li><b>${e(v.t)}</b>${e(v.d)}${v.src ? `<small>근거: ${e(v.src)}</small>` : ''}</li>`).join('')}</ol>${meta(hy)}${scRow(hy, e, href)}</div>`;
+    if (hy.kind === 'cmp') return `<div class="gb bot am hy"><span class="k of">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><div class="hy-tw"><table class="hy-t"><tbody>${hy.rows.map((r, i) => `<tr${i === 0 ? ' class="h"' : ''}><th scope="${i === 0 ? 'col' : 'row'}">${e(r[0])}</th><td>${e(r[1])}</td><td>${e(r[2])}</td></tr>`).join('')}</tbody></table></div>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
+    if (hy.kind === 'vars') return `<div class="gb bot am hy"><span class="k hi">${e(hy.tag)}</span><h3>${e(hy.head)}</h3><ol class="hy-v">${hy.items.map(v => `<li><b>${e(v.t)}</b>${e(v.d)}${v.src ? `<small>근거: ${e(v.src)}</small>` : ''}</li>`).join('')}</ol>${meta(hy)}${hy.cond ? linkRow({ cond: hy.cond }, e, href) : ''}</div>`;
     if (hy.kind === 'next') return `<div class="gb bot am hy"><h3>${e(hy.head)}</h3>${linkRow(hy, e, href, (hy.quick || []).map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join(''), 1)}</div>`;
     return '';
   }
@@ -1369,7 +1323,7 @@
     + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, FEAT, featLinks, addFeat, featKey, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
+  const API = { rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
