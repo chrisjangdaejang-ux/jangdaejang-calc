@@ -12,7 +12,7 @@ const urls = ['https://apis.data.go.kr/1611000/nsdi/EstateBrkpgService/attr/getE
       const box = j && (j.EDOffices || j.EBOffices || (j.response && j.response.body) || j);
       const f = box && (box.field || (box.items && box.items.item) || box.items) || [], list = Array.isArray(f) ? f : [f], st = {};
       list.forEach(x => { if (x) { const s = String(x.sttusSeCodeNm || x.sttusSeCode || '?'); st[s] = (st[s] || 0) + 1; } });
-      console.log(ld, u.slice(0, 5), 'http', r.status, 'total', box && (box.totalCount || box.total_count), '칸', list[0] ? Object.keys(list[0]).join(',') : '', '상태', JSON.stringify(st), j ? '' : 'raw:' + t.replace(K, '***').replace(kp, '***').replace(/[가-힣]{2,}(공인중개사|부동산)[^"<]*/g, '…').slice(0, 160));
+      console.log(ld, u.slice(0, 5), 'http', r.status, 'total', box && (box.totalCount || box.total_count), '칸', list[0] ? Object.keys(list[0]).join(',') : '', '상태', JSON.stringify(st), 'raw:' + t.replace(K, '***').replace(kp, '***').replace(/[가-힣]{2,}(공인중개사|부동산)[^"<]*/g, '…').slice(0, 160));
     } catch (e) { console.log(ld, 'ERR', (e.cause && e.cause.code) || e.name); }
   }
 })();
