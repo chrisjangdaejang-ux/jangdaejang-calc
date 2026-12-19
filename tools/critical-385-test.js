@@ -108,6 +108,9 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
     check(`MX032 원문#${i} 조건표: 월세 임차(보증금)·전남`, /거래 월세 임차\(보증금\)/.test(t.ctab) && /지역 전남/.test(t.ctab), t.ctab);
   });
   check('MX032 원문#0 대출 한도 질문 → 보증금 대출 안내(2,000만·월 80만·처음 2,080만)', r32[0].outs.some(x => x.value && x.value.scopeBlock === 'lease' && /2,080만 원/.test(J(x.value))), r32[0].outs);
+  check('MX032 원문#1 고친 금액 줄: 보증금 2,000만 원 → 500만 원(사용자가 고친 값 — 비서 실수로 말하지 않게, 앞 금액도 근거)', r32[1].outs.every(x => /보증금 2,000만 원 → 500만 원/.test(J(x.value))) && /고친 금액: 보증금 2,000만 원 → 500만 원/.test(r32[1].ctab), r32[1].outs);
+  { const GC = require('../assets/guide-core.js'), ia = GC.infoAnswer('전남 담양군 아파트 월세 보증금 이천만 원에 월 팔십만인데 대출 한도? 아 보증금은 오백만원이야 신혼부부면 더 되나', { tool: true });
+    check('규칙 안내 카드(rule_info): 줄이 많아도 고친 금액 줄은 남김', ia && ia.id === 'scope_loan' && /보증금 2,000만 원 → 500만 원/.test(JSON.stringify(ia.nums)), ia && ia.nums); }
   check('MX032 원문#1 보증금 오백만 정정 → 500만 원·처음 580만 원으로 안내', r32[1].outs.length === 2 && r32[1].outs.every(x => x.value && x.value.scopeBlock === 'lease' && /"v":"500만 원"/.test(J(x.value)) && /580만 원/.test(J(x.value))), r32[1].outs);
   check('MX032 원문#2 신혼부부 → 월세 상황 유지·신혼부부 전세자금 자격 안내(보증금 500만)', r32[2].outs.some(x => x.value && x.value.scopeBlock === 'lease' && /신혼부부 전용 전세자금/.test(J(x.value)) && /500만 원/.test(J(x.value))), r32[2].outs);
 
