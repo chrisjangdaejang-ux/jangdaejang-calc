@@ -513,12 +513,26 @@ async function chartVisible(p, resSel) {
   }, resSel);
 }
 /** 지도 확인: 열린 지도 칸 크기와 표시(핀·묶음·구역) 수 */
+/* 지도는 큰 자료(시·도 단지 3.7MB 등)를 받은 뒤 그려져요 — 한 번만 보고 판정하지 않고, 사람이 기다리듯 최대 60초 동안 1.5초마다 다시 봄.
+   (2026-12-20 3회차: 5개 동시 실행 + 새 공개 데이터 판을 처음 받는 중에 지도가 30초 넘게 걸려 한 번 보고 '표시 없음'으로 떨어진 2건 — 화면 사진에는 다 그려져 있었음.
+   걸린 시간을 결과에 남기고, 60초가 넘으면 실패) */
 async function readMap(p, expect) {
+  const t0 = Date.now();
+  let m = null;
+  while (Date.now() - t0 < 60000) {
+    m = await readMapOnce(p, expect).catch(e => ({ ok: false, why: '지도 읽기 오류 ' + String(e.message).slice(0, 60) }));
+    if (m.ok) break;
+    await sleep(1500);
+  }
+  m.ms = Date.now() - t0;
+  if (!m.ok) m.why += ` (60초 기다림)`;
+  return m;
+}
+async function readMapOnce(p, expect) {
   await p.waitForFunction(() => document.querySelector('.leaflet-container, #map'), null, { timeout: 20000 }).catch(() => {});
-  await sleep(1500);
-  /* 큰 자료(서울 단지 3.7MB 등)를 받는 동안 '불러오는 중' — 다 받은 뒤 확인(최대 30초) */
+  /* 큰 자료를 받는 동안 '불러오는 중' — 다 받은 뒤 확인 */
   await p.waitForFunction(() => !/불러오는 중/.test((document.querySelector('.leaflet-container, #map') || document.body).parentElement.innerText), null, { timeout: 30000 }).catch(() => {});
-  await sleep(1000);
+  await sleep(800);
   return p.evaluate((expect) => {
     const m = document.querySelector('.leaflet-container') || document.querySelector('#map');
     if (!m) return { ok: false, why: '지도 칸 없음' };
@@ -733,17 +747,17 @@ async function runFlow(p, W, base, C, R, v, start) {
   /* 지도 */
   const expect = (r.na ? [String(picked[0] || '').split(/\s/)[0]] : identsOf(picked, R).concat([R.g.source.replace(/[\^$]/g, '')])).filter(x => x && x.length >= 2);
   const where = async () => { const c = centerCheck(await mapCenter(p), R, r.na); c.ok ? (pass('지도위치'), r.center = c.d != null ? `${c.d}km/${c.tol}km` : c.note) : fail('지도위치', c.why); };
-  if (C.inlineMap) { const m = await readMap(p, expect); m.ok ? pass('지도') : fail('지도', m.why); await where(); }
+  if (C.inlineMap) { const m = await readMap(p, expect); r.mapMs = m.ms; m.ok ? pass('지도') : fail('지도', m.why); await where(); }
   else if (C.mapClick) {
     await revealSelect(p, C.mapClick); await p.click(C.mapClick, { timeout: 5000 }).catch(() => {});
-    const m = await readMap(p, expect); m.ok ? pass('지도') : fail('지도', m.why); await where();
+    const m = await readMap(p, expect); r.mapMs = m.ms; m.ok ? pass('지도') : fail('지도', m.why); await where();
     if (v.w === 390 || !v.m) await p.screenshot({ path: path.join(OUT, `${safe(C.cat)}_${safe(R.n)}_${v.w}_map.png`) }).catch(() => {});
   }
   else if (!res.maps.length) fail('지도', '결과에 지도 링크가 없음');
   else {
     const href = res.maps[0].href;
     await p.goto(href, { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
-    const m = await readMap(p, expect);
+    const m = await readMap(p, expect); r.mapMs = m.ms;
     if (m.ok) pass('지도'); else fail('지도', m.why);
     await where();
     /* 지도 종류: 상가·통건물은 상가·건물 거래 지도에서 그 종류만 골라졌는지(통건물을 눌렀는데 구분상가까지 함께 보이면 실패) */
@@ -856,7 +870,7 @@ async function homeEntry(p, base, C) {
         r.steps['홈'] = h.ok ? '○' : '✗'; if (!h.ok) { r.why.unshift('홈: ' + h.why); r.ok = false; }
         if (W.errs.length) { r.steps['오류'] = '✗'; r.why.push(...[...new Set(W.errs)].slice(0, 3)); r.ok = false; } else r.steps['오류'] = '○';
         all.push(r);
-        console.log(`${r.ok ? '통과' : '실패'} ${C.cat} · ${R.n} · ${r.view}${r.note ? ' (' + r.note + ')' : ''}${r.pick ? ' · ' + r.pick.slice(0, 40) : ''}${r.matched ? ' · 원자료 일치 ' + r.matched : ''}${r.oracle ? ' · 정답 ' + r.oracle : ''}${r.count ? ' · 개수 ' + r.count : ''}${r.series ? ' · 그래프 ' + r.series : ''}${r.center ? ' · 지도 가운데 ' + r.center : ''}${r.mapKind ? ' · 지도 ' + r.mapKind : ''}${r.ok ? '' : '\n    ' + r.why.join('\n    ')}`);
+        console.log(`${r.ok ? '통과' : '실패'} ${C.cat} · ${R.n} · ${r.view}${r.note ? ' (' + r.note + ')' : ''}${r.pick ? ' · ' + r.pick.slice(0, 40) : ''}${r.matched ? ' · 원자료 일치 ' + r.matched : ''}${r.oracle ? ' · 정답 ' + r.oracle : ''}${r.count ? ' · 개수 ' + r.count : ''}${r.series ? ' · 그래프 ' + r.series : ''}${r.center ? ' · 지도 가운데 ' + r.center : ''}${r.mapKind ? ' · 지도 ' + r.mapKind : ''}${r.mapMs != null ? ` · 지도 표시까지 ${(r.mapMs / 1000).toFixed(1)}초${r.mapMs > 20000 ? '(느림)' : ''}` : ''}${r.ok ? '' : '\n    ' + r.why.join('\n    ')}`);
       }
       await p.close();
     }
@@ -872,6 +886,8 @@ async function homeEntry(p, base, C) {
   const table = lines.join('\n');
   const nOk = all.filter(r => r.ok && !r.na).length, nNa = all.filter(r => r.ok && r.na).length;
   console.log('\n' + table + `\n\n통과 ${nOk}/${all.length - nNa}` + (nNa ? ` · 해당 없음 ${nNa}(합격 수에서 뺌)` : '') + (process.env.CAT_BASE ? '' : ' · 이 저장소 파일 + 공개 데이터(바깥 서버·지도 타일은 대신함)'));
+  const slow = all.filter(r => r.mapMs > 20000);
+  if (slow.length) console.log(`지도 표시 20초 넘은 곳 ${slow.length}건(합격이지만 느림): ` + slow.map(r => `${r.cat} ${r.region} ${r.view} ${(r.mapMs / 1000).toFixed(0)}초`).join(' · '));
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify({ at: new Date().toISOString(), base, table, pass: nOk, total: all.length - nNa, na: nNa, rows: all }, null, 1));
   process.exit(nOk === all.length - nNa ? 0 : 1);
 })();
