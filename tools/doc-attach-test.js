@@ -71,7 +71,7 @@ check('⑤ 라이선스 Apache-2.0 표기', /Apache-2\.0/.test(read(V + 'README.
 const A = read('assistant/index.html'), SW = read('sw.js'), CF = read('assets/config.js');
 check('⑥ 내 비서가 두 파일을 순서대로 불러옴(doc-read → doc-attach data-auto)', /<script src="\.\.\/assets\/doc-read\.js\?v=\d+" defer><\/script>\s*<script src="\.\.\/assets\/doc-attach\.js\?v=\d+" defer data-auto><\/script>/.test(A), '');
 check('⑥ 켜짐 = config ATTACH_ENABLED 또는 ?preview=attach', /S\.ATTACH_ENABLED === true/.test(DA) && /preview=attach-off/.test(DA) && /preview=attach\(&\|\$\)/.test(DA), '');
-check('⑥ 정식 공개 값은 아직 없음(대표 승인 전)', !/ATTACH_ENABLED\s*:\s*true/.test(CF), '');
+check('⑥ 정식 공개(1차 출시 필수 — 12/19): config ATTACH_ENABLED: true · 공개 뒤에는 \'미리 보기\' 표시 없음', /ATTACH_ENABLED\s*:\s*true/.test(CF) && /const pvOnly = \(\) =>/.test(DA), '');
 check('⑥ 서비스 워커 목록', /'\.\/assets\/doc-read\.js\?v=\d+'/.test(SW) && /'\.\/assets\/doc-attach\.js\?v=\d+'/.test(SW), '');
 check('⑥ 등기부 분석은 기존 파일 재사용(guard-core·reg-upload render)', /JDJ_GUARD\.parseText\(all\)/.test(DA) && /JDJ_REGUP\.render\(/.test(DA) && /guard-core\.js\?v=5/.test(DA), '');
 check('⑥ 촬영은 휴대폰에서만(capture=environment)', /touch\(\) \? `<label data-track="attach_cam">/.test(DA) && /capture="environment"/.test(DA), '');

@@ -13,7 +13,7 @@
 .ru ol{margin:4px 0 12px;padding-left:22px;font-size:14.5px;line-height:1.65}.ru ol li{margin:2px 0;word-break:keep-all}
 .ru .ru-pick{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:14px;background:var(--blue,#4338CA);color:#fff;font:inherit;font-size:16.5px;font-weight:800;cursor:pointer;border:0;box-sizing:border-box}
 .ru .ru-pick input{position:absolute;width:1px;height:1px;opacity:0}.ru .ru-msg{font-size:14.5px;margin:8px 0 0;min-height:1em}.ru .ru-msg.err{color:#B42318}.ru .ru-msg.ok{color:#0E7A4F}
-.ru .ru-res{margin-top:12px}.ru .ru-src{font-size:13px;color:#6B7684}
+.ru .ru-res{margin-top:12px}.ru .ru-drop{border:2px dashed #C7D2FE;border-radius:16px;padding:12px;background:#F8FAFF}.ru .ru-drop p{margin:0 0 10px;font-size:14px}.ru.drag .ru-drop{outline:3px solid #4338CA;background:#EEF2FF}@media(pointer:coarse){.ru .ru-pc{display:none}}.ru .ru-review{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16em;overflow:auto;font-size:14px;line-height:1.6;padding:0 0 10px}.ru .ru-pick input:disabled+span{opacity:.5}.ru .ru-src{font-size:13px;color:#6B7684}
 .ez{border:1px solid var(--line,#E5E8EB);border-radius:16px;padding:14px;margin:14px 0;background:#fff}.ez h3{margin:0 0 8px;font-size:18px}.ez h3 small,.ez h4 small{font-weight:600;color:#6B7684;font-size:13px;margin-left:4px}
 .ez h4{margin:12px 0 6px;font-size:16px}.ez-part p{margin:4px 0;font-size:14.5px;line-height:1.6}.ez-rows{list-style:none;margin:0;padding:0}.ez-rows li{display:flex;gap:10px;padding:10px 0;border-top:1px solid #F0F1F3}
 .ez-rows li.ez-off{opacity:.62}.ez-rows li.ez-off b{text-decoration:line-through}.ez-no{flex:none;min-width:34px;height:26px;border-radius:8px;background:#F2F4F6;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
@@ -40,7 +40,7 @@
     '인터넷등기소 앱에서 열람만 하고 PDF로 저장할 수 없으면, 휴대폰 브라우저(Chrome·삼성 인터넷)로 www.iros.go.kr 에 들어가 같은 순서로 열람해요.',
     '열람 화면에서 [저장]을 누르거나, 브라우저 메뉴(⋮) → [공유] 또는 [인쇄] → [PDF로 저장]을 골라요.',
     '저장한 파일은 보통 [내 파일] → [다운로드] 폴더에 있어요. [등기부 PDF 고르기]에서 그 폴더를 열어 골라요.',
-    '화면 캡처(사진)는 글자 PDF가 아니라서 여기서는 읽지 못해요. 캡처만 있으면 [내 비서]의 사진 올리기로 읽어 보세요.',
+    'PDF로 저장이 안 되면 등기부 화면을 캡처하거나 종이 등기부를 한 쪽씩 찍은 사진도 고를 수 있어요. 사진은 글자 인식이라 금액·날짜를 원본과 꼭 맞춰 봐야 해요.',
     '열 때 비밀번호를 묻는 PDF는 읽지 못해요. 비밀번호 없이 저장해 주세요.'
   ];
 
@@ -87,18 +87,68 @@
     finally { try { doc.destroy(); } catch (e) {} }
     return lines.join('\n');
   }
-  /** 실패 안내(쉬운 말) — 사진처럼 저장된 PDF(image)·등기부가 아님(notreg)도 여기서 */
+  /** 실패 안내(쉬운 말) — 종류별 코드는 익명 집계(regup_err_<코드>)에도 그대로 */
   const ERR = {
-    notpdf: '고른 파일이 PDF가 아니에요. 인터넷등기소에서 저장한 등기부 PDF를 골라 주세요. (사진·캡처는 [내 비서]의 사진 올리기로 읽을 수 있어요.)',
+    notpdf: '고른 파일이 PDF나 사진이 아니에요. 인터넷등기소에서 저장한 등기부 PDF나 등기부 사진을 골라 주세요.',
     lib: '이 휴대폰 브라우저에서 PDF 읽기 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 화면을 새로고침한 뒤 다시 골라 주세요.',
     password: '열 때 비밀번호를 묻는 PDF예요. 비밀번호 없이 저장한 등기부 PDF를 골라 주세요.',
     broken: 'PDF 파일이 손상됐거나 끝까지 저장되지 않았어요. 인터넷등기소에서 다시 저장한 뒤 골라 주세요.',
     text: '이 휴대폰 브라우저에서 PDF 글자를 읽지 못했어요. 브라우저(Chrome·삼성 인터넷)를 최신으로 업데이트한 뒤 다시 해 주세요.',
-    image: '글자를 읽을 수 없는 PDF예요(사진처럼 저장된 파일). 인터넷등기소 열람 화면에서 [저장]으로 받은 PDF를 골라 주세요.',
-    notreg: '등기부 모양을 찾지 못했어요. 인터넷등기소에서 받은 등기사항증명서 PDF가 맞는지 확인해 주세요.'
+    notreg: '등기부 모양을 찾지 못했어요. 인터넷등기소에서 받은 등기사항증명서 PDF나 등기부 사진이 맞는지 확인해 주세요.',
+    file: '휴대폰에서 파일을 가져오지 못했어요. 파일을 [내 파일]·[다운로드] 폴더에 저장한 뒤 다시 골라 주세요.',
+    type: '읽을 수 없는 파일이 섞여 있어요. PDF나 JPG·PNG·HEIC 사진만 골라 주세요.',
+    mix: 'PDF는 한 번에 한 개만, 사진과 따로 골라 주세요.',
+    many: '사진은 한 번에 12장까지 골라 주세요(등기부 한 건씩).',
+    empty: '빈 파일이 섞여 있어요. 다시 저장한 뒤 골라 주세요.',
+    big: '파일이 너무 커요. 파일 하나 15MB, 모두 합쳐 60MB까지 골라 주세요.',
+    ocrlib: '이 휴대폰 브라우저에서 사진 글자 읽기 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침한 뒤 다시 골라 주세요.',
+    heic: '이 브라우저에서 열 수 없는 사진 형식(HEIC)이에요. 카메라 설정에서 \'높은 호환성\'(JPG)으로 찍거나 화면 캡처로 다시 골라 주세요.',
+    imgbad: '사진을 열지 못했어요. 손상됐거나 지원하지 않는 형식일 수 있어요. JPG·PNG로 다시 골라 주세요.',
+    weak: '사진 글자가 흐려서 등기부를 읽지 못했어요. 밝은 곳에서 한 쪽씩 화면에 꽉 차게 다시 찍거나, 인터넷등기소 PDF를 골라 주세요.',
+    multi: '여러 등기부가 섞여 있는 것 같아요. 한 집의 등기부 한 건씩 골라 주세요.'
   };
   /** 실패 종류만 익명으로 세요(파일 내용·이름·크기는 보내지 않음) */
   const errStat = code => { if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'regup_err_' + code }); } catch (e) {} };
+
+  /* ---------- 사진·스캔 판독(engine #279 · calc #215 를 공용 doc-read.js 로 합침) ----------
+     PDF 글자가 없으면(스캔) 쪽마다 그림으로 바꿔, JPG·PNG·HEIC 사진은 그대로 — 이 기기 안 OCR(doc-read.js · tesseract, 외부로 안 보냄)로 읽어요 */
+  function loadDoc(base) {
+    if (root.JDJ_DOCREAD) return Promise.resolve(root.JDJ_DOCREAD);
+    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'assets/doc-read.js?v=2'; s.onload = () => root.JDJ_DOCREAD ? ok(root.JDJ_DOCREAD) : no(fail('ocrlib')); s.onerror = () => no(fail('ocrlib')); document.head.appendChild(s); });
+  }
+  /** 파일 종류를 내용 앞부분으로(휴대폰은 종류·확장자가 비어 오기도 해요): pdf · jpg · png · heic · '' */
+  async function sniff(f) {
+    let h;
+    try { h = new Uint8Array(await f.slice(0, 1024).arrayBuffer()); } catch (e) { throw fail('file', e); }
+    if (isPdf(h)) return 'pdf';
+    if (h[0] === 0xFF && h[1] === 0xD8 && h[2] === 0xFF) return 'jpg';
+    if (h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4E && h[3] === 0x47) return 'png';
+    const ft = String.fromCharCode.apply(null, Array.from(h.slice(4, 12)));
+    if (/^ftyp(heic|heix|hevc|heim|heis|mif1|msf1|avif)/.test(ft)) return 'heic';
+    if (/\.hei[cf]$/i.test(f.name || '') || /hei[cf]/i.test(f.type || '')) return 'heic';
+    return '';
+  }
+  const OCR_PAGES = 12;
+  /** 사진·스캔 쪽 그림들 → 가린 글자 + 흐린 쪽 번호. pages: [() => Promise<canvas>] */
+  async function ocrPages(D, pages, base, say) {
+    const out = [], weak = [];
+    try {
+      for (let i = 0; i < pages.length; i++) {
+        const label = `${i + 1}/${pages.length}쪽`;
+        say(`${label} 그림을 준비하는 중이에요…`);
+        const c = await pages[i]();
+        try {
+          let r;
+          try { r = await D.ocr(c, base, (v, st) => say(st === 'load' ? '처음 한 번만 글자 읽기 도구를 준비해요(약 5MB)…' : `${label} 글자 읽는 중 ${Math.round((v || 0) * 100)}%`)); }
+          catch (e) { throw fail('ocrlib', e); }
+          const t = D.mask(r.text || '');
+          out.push(t);
+          if (!D.hasText(t) || r.conf < 55) weak.push(i + 1);
+        } finally { c.width = c.height = 0; }
+      }
+    } finally { try { await D.ocrStop(); } catch (e) {} }
+    return { text: out.join('\n').replace(/[【[(〈]\s*([갑을])\s*구\s*[】\])〉]/g, '【 $1 구 】'), weak };
+  }
 
   function mount(el, opt) {
     if (!el || !G) return;
@@ -106,37 +156,95 @@
     const base = opt.base || '';
     el.innerHTML = `<section class="ru" aria-labelledby="ruT">
       <h3 id="ruT">내가 뗀 등기부 올리기<span class="ru-free">무료</span></h3>
-      <p>인터넷등기소에서 직접 뗀 등기부(PDF)를 고르면 집주인·근저당·압류·경매·신탁 같은 위험 신호를 쉬운 말로 정리하고, <b>선순위 채권</b> 칸도 채워 드려요.</p>
+      <p>인터넷등기소에서 직접 뗀 등기부 PDF나 등기부를 찍은 사진을 고르면 집주인·근저당·압류·경매·신탁 같은 위험 신호를 쉬운 말로 정리하고, <b>선순위 채권</b> 칸도 채워 드려요.</p>
       <p class="ru-priv"><span aria-hidden="true">🔒</span> <b>파일은 이 기기 안에서만 읽어요.</b> 파일·이름·주민번호는 집예보 서버를 포함해 어디에도 보내지 않고 저장하지도 않아요. 화면을 닫으면 사라져요.</p>
       <details><summary>등기부 PDF 받는 방법(열람 수수료 1,100원)</summary><ol>${GET_STEPS.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         <p><b>휴대폰에서 받을 때</b></p><ol>${PHONE_STEPS.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         <p class="ru-src">메뉴 이름은 2026년 11월 27일 공개 안내글로 정리했어요. 인터넷등기소 화면이 바뀌면 이름이 조금 다를 수 있어요. <a href="https://www.iros.go.kr/" target="_blank" rel="noopener">인터넷등기소 열기 ↗</a></p></details>
-      <label class="ru-pick" data-track="regup_pick"><input type="file" accept="application/pdf,.pdf,application/octet-stream" data-ru-file><span aria-hidden="true">📄</span> 등기부 PDF 고르기</label>
+      <div class="ru-drop">
+        <p><b>PDF 1개</b> 또는 <b>등기부 사진(JPG·PNG·HEIC) 최대 ${OCR_PAGES}장</b>을 골라 주세요. 사진은 파일 이름 순서(1쪽부터)로 읽어요.<span class="ru-pc"> 컴퓨터에서는 여기에 끌어다 놓아도 돼요.</span></p>
+        <label class="ru-pick" data-track="regup_pick"><input type="file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif,application/octet-stream" data-ru-file><span aria-hidden="true">📄</span> 등기부 PDF·사진 고르기</label>
+      </div>
       <p class="ru-msg" data-ru-msg aria-live="polite"></p>
       <div class="ru-res" data-ru-res></div>
     </section>`;
     const msg = (t, c) => { const m = el.querySelector('[data-ru-msg]'); m.className = 'ru-msg' + (c ? ' ' + c : ''); m.textContent = t || ''; };
-    const inp = el.querySelector('[data-ru-file]');
-    inp.addEventListener('change', async () => {
-      const f = inp.files && inp.files[0]; inp.value = '';
-      if (!f) return;
-      if (f.size > 15 * 1024 * 1024) return msg('파일이 너무 커요(15MB까지). 등기부 PDF가 맞는지 확인해 주세요.', 'err');
+    const section = el.querySelector('.ru'), inp = el.querySelector('[data-ru-file]'), res = el.querySelector('[data-ru-res]');
+    const bad = c => { c = ERR[c] ? c : 'broken'; errStat(c); msg(ERR[c], 'err'); };
+    let busy = false;
+    const isFile = e => e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0;
+    section.addEventListener('dragover', e => { if (!isFile(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = busy ? 'none' : 'copy'; section.classList.add('drag'); });
+    section.addEventListener('dragleave', e => { if (!section.contains(e.relatedTarget)) section.classList.remove('drag'); });
+    section.addEventListener('drop', e => { section.classList.remove('drag'); if (!isFile(e)) return; e.preventDefault(); e.stopPropagation(); read(Array.from(e.dataTransfer.files || [])); });
+    inp.addEventListener('change', () => { const fs = Array.from(inp.files || []); inp.value = ''; if (fs.length) read(fs); });
+    async function read(files) {
+      if (busy) return;
+      busy = inp.disabled = true; res.innerHTML = '';
+      try { await read0(files); }
+      catch (e) { bad(e && e.code); }
+      finally { busy = inp.disabled = false; }
+    }
+    async function read0(files) {
+      if (files.length > OCR_PAGES) return bad('many');
+      if (files.some(f => !(f.size > 0))) return bad('empty');
+      if (files.some(f => f.size > 15 * 1048576) || files.reduce((v, f) => v + f.size, 0) > 60 * 1048576) return bad('big');
       msg('이 기기에서 등기부를 읽는 중이에요…');
-      let text = '';
-      let buf;
-      try { buf = new Uint8Array(await f.arrayBuffer()); } catch (e) { errStat('file'); return msg('휴대폰에서 파일을 가져오지 못했어요. 파일을 [내 파일]·[다운로드] 폴더에 저장한 뒤 다시 골라 주세요.', 'err'); }
-      try { text = await pdfText(buf, base); }
-      catch (e) { const c = ERR[e && e.code] ? e.code : 'broken'; errStat(c); return msg(ERR[c], 'err'); }
-      buf = null;
+      const kinds = [];
+      for (const f of files) kinds.push(await sniff(f));
+      if (kinds.some(k => !k)) return bad(files.length === 1 ? 'notpdf' : 'type');
+      if (kinds.indexOf('pdf') >= 0 && files.length !== 1) return bad('mix');
+      let text = '', ocr = null;
+      if (kinds[0] === 'pdf') {
+        let buf;
+        try { buf = new Uint8Array(await files[0].arrayBuffer()); } catch (e) { throw fail('file', e); }
+        text = await pdfText(buf.slice(), base);                    // pdf.js 가 넘겨받은 버퍼를 비워서(작업자로 옮김) 스캔 판독용 사본을 남겨 둠
+        if (text.replace(/\s/g, '').length < 30) {                 // 글자 없는 스캔 PDF → 쪽 그림을 기기 안에서 판독
+          const D = await loadDoc(base);
+          let doc;
+          try { doc = await D.pdfOpen(buf, base); } catch (e) { throw fail(e && e.code === 'password' ? 'password' : e && e.code === 'lib' ? 'lib' : 'broken', e); }
+          try {
+            const n = Math.min(doc.numPages, OCR_PAGES), pages = [];
+            for (let p = 1; p <= n; p++) pages.push(() => D.pdfRender(doc, p, D.LIM.side));
+            ocr = await ocrPages(D, pages, base, msg);
+          } finally { try { doc.destroy(); } catch (e) {} }
+          text = ocr.text;
+        }
+        buf = null;
+      } else {
+        const D = await loadDoc(base);
+        const order = files.map((f, i) => ({ f, k: kinds[i], s: String(f.name || '').replace(/\.[^.]*$/, '') }))
+          .sort((a, b) => a.s.localeCompare(b.s, 'ko', { numeric: true }));
+        const pages = order.map(o => async () => { try { return await D.imageCanvas(o.f, D.LIM.side); } catch (e) { throw fail(o.k === 'heic' ? 'heic' : 'imgbad', e); } });
+        ocr = await ocrPages(D, pages, base, msg);
+        text = ocr.text;
+      }
       const reg = G.parseText(text);
-      if (!reg.ok) { const c = text.replace(/\s/g, '').length < 30 ? 'image' : 'notreg'; errStat(c); return msg(ERR[c], 'err'); }
-      text = '';                                                   // 원문 글자는 바로 버림(나눈 줄은 이 화면을 그리는 동안만 기기 메모리에)
-      const sum = render(el.querySelector('[data-ru-res]'), reg, opt);
+      if (!ocr) {
+        if (!reg.ok) return bad('notreg');
+        text = '';                                                 // 원문 글자는 바로 버림(나눈 줄은 이 화면을 그리는 동안만 기기 메모리에)
+        return show(reg);
+      }
+      text = '';
+      if ((ocr.text.match(/등기사항(?:전부|일부)증명서/g) || []).length > 1) return bad('multi');
+      if (!reg.ok) return bad(ocr.weak.length ? 'weak' : 'notreg');
+      /* 사진에서 읽은 값은 틀릴 수 있어서: 읽은 권리 줄만(이름·주소·주민번호 없이) 먼저 보여 주고, 원본과 맞춘 뒤 반영 */
+      const row = (k, x) => [k, (x.no || '') + '번', x.purpose || '', x.at || '', x.amount ? x.amount + '원' : '', x.cancelled ? '(지워진 기록)' : ''].filter(Boolean).join(' ');
+      const lines = (reg.gap || []).map(x => row('갑구', x)).concat((reg.eul || []).map(x => row('을구', x)));
+      res.innerHTML = `<details class="ru-rv" open><summary>사진에서 읽은 등기 내역(${lines.length}줄)</summary><div class="ru-review"></div></details>
+        ${ocr.weak.length ? `<p class="ru-msg err">${esc(ocr.weak.join(', '))}쪽은 글자가 흐려요. 그 쪽 금액·날짜를 특히 원본과 맞춰 보세요.</p>` : ''}
+        <button type="button" class="ru-pick" data-ru-apply>원본과 맞춰 봤어요 — 분석 결과 보기</button>`;
+      res.querySelector('.ru-review').textContent = lines.join('\n') || '읽은 권리 줄이 없어요.';
+      msg('사진에서 읽은 금액·순위·지워진 기록 여부는 틀릴 수 있어요. 아래 줄을 등기부 원본과 맞춰 본 뒤 눌러 주세요.', 'ok');
+      if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'regup_ocr' }); } catch (e) {}
+      res.querySelector('[data-ru-apply]').addEventListener('click', () => show(reg), { once: true });
+    }
+    function show(reg) {
+      const sum = render(res, reg, opt);
       msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.`, 'ok');
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'regup' }); } catch (e) {}   // 집계에는 '썼다'만(내용 없음)
       if (opt.onReg) opt.onReg(reg);                               // 중개사 확인·설명서 칸 보조(같은 기기 안)
       if (opt.onResult) opt.onResult(sum);
-    });
+    }
   }
   /** 결과 한 벌: 진단(diag.js) + 쉽게 읽는 등기부 + 내 보증금 순서(참고 계산) + 특약 문구 예시. 업체 열람 결과(같은 모양)도 이 함수로 그려요 */
   function render(box, reg, opt) {
@@ -162,5 +270,5 @@
     ['simP', 'simR', 'simD'].forEach(id => box.querySelector('#' + id).addEventListener('input', sim)); sim();
     return sum;
   }
-  root.JDJ_REGUP = { mount, render, pdfText, isPdf, polyRS, ERR, GET_STEPS, PHONE_STEPS };
+  root.JDJ_REGUP = { mount, render, pdfText, isPdf, polyRS, ERR, GET_STEPS, PHONE_STEPS, sniff };
 })(typeof window !== 'undefined' ? window : this);
