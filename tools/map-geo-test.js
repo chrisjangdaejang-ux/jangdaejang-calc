@@ -4,7 +4,7 @@
       지역 안내 region-notes · 규제 이력 reg-zones)가 지도 좌표로 풀리는지 — 지금 코드는 시·군·구 점, 예전 코드는 지금 코드(alias) 또는 시·도 가운데
    ② 모든 시·군·구 점이 한국 안 · 그 시·도 상자 안(지도 파일 상자 + 통계청 SGIS 행정동 상자) · 그 시·군·구 행정동 점 상자 안
    ③ 모르는 코드도 서울로 말없이 가지 않음(rank-core mapUrl → 시·도 가운데)
-   ④ 화면: 해남·신안·울릉·군위·곡성 '지도에서 보기' 주소를 390·1280 화면에서 열어 지도 가운데가 그 군 가까이인지(주소에 남는 lat·lng)
+   ④ 화면: 해남·함평·신안·울릉·군위·곡성·옹진(영흥면) '지도에서 보기' 주소를 390·1280 화면에서 열어 지도 가운데가 그 군 가까이인지(주소에 남는 lat·lng)
       + 예전 코드(46910 신안) · 나뉜 코드(28110 인천 중구 → 인천 가운데) · 없는 코드(99999 → 안내 카드)
    ④는 tools/e2e/server.js(이 저장소 + 공개 데이터 gh-pages 한 판)로 띄워요. */
 'use strict';
@@ -83,7 +83,10 @@ function staticChecks(ixSgg) {
   }
   check(`시·군·구 점 ${Object.keys(GEO.sgg).length}곳 모두 한국 안 · 시·도 상자 안 · 그 시·군·구 행정동 상자 안`, !out.length, out.join(' / '));
   const fills = Object.entries(GEO.fill || {});
-  check(`채운 점 ${fills.length}곳은 공개 자료 출처(xy=공동주택 좌표 · sgis=행정동 점)만`, fills.every(([c, w]) => w === 'xy' || (w === 'sgis' && REF.sgg[c] && JSON.stringify(REF.sgg[c].m) === JSON.stringify(GEO.sgg[c]))), JSON.stringify(fills));
+  check(`채운 점 ${fills.length}곳은 공개 자료 출처(xy=공동주택 좌표 · trade=거래가 가장 많은 읍·면의 행정동 점 · sgis=행정동 점)만`, fills.every(([c, w]) => w === 'xy'
+    || (w === 'trade' && GEO.town && REF.emd[c] && JSON.stringify(REF.emd[c][GEO.town[c]]) === JSON.stringify(GEO.sgg[c]))
+    || (w === 'sgis' && REF.sgg[c] && JSON.stringify(REF.sgg[c].m) === JSON.stringify(GEO.sgg[c]))), JSON.stringify(fills));
+  check('옹진군 = 거래가 가장 많은 읍·면 영흥면(육지와 다리로 이어짐) 행정동 점 — 연평면 아님', GEO.fill['28720'] === 'trade' && GEO.town['28720'] === '영흥면' && JSON.stringify(GEO.sgg['28720']) === JSON.stringify(REF.emd['28720']['영흥면']) && GEO.sgg['28720'][0] > 126.3, JSON.stringify([GEO.fill['28720'], GEO.town && GEO.town['28720'], GEO.sgg['28720']]));
   for (const c of ['12790', '12820', '12870', '47940', '27720', '12720', '28720']) check(`${nm(c)}(${c}) 점 있음`, !!GEO.sgg[c], '');
   check('울릉군은 경북 상자 안(울릉도 130.9°E)', inBox(GEO.sgg['47940'], GEO.sido.s13.b, 0) && GEO.sgg['47940'][0] > 130.7, JSON.stringify(GEO.sgg['47940']));
   check('군위군은 대구(27) 코드 · 대구 상자 안', inBox(GEO.sgg['27720'], GEO.sido.s02.b, 0), '');
@@ -111,7 +114,7 @@ async function e2e() {
   const MJ = require('../assets/mapjump.js');
   const browser = await chromium.launch();
   const CASES = [
-    { g: '12790', n: '해남군' }, { g: '12820', n: '함평군' }, { g: '12870', n: '신안군' }, { g: '47940', n: '울릉군' }, { g: '27720', n: '군위군' }, { g: '12720', n: '곡성군' },
+    { g: '12790', n: '해남군' }, { g: '12820', n: '함평군' }, { g: '12870', n: '신안군' }, { g: '47940', n: '울릉군' }, { g: '27720', n: '군위군' }, { g: '12720', n: '곡성군' }, { g: '28720', n: '옹진군' },
     { g: '46910', n: '신안군', want: '12870', old: 1 },                       // 예전 전라남도 코드
     { g: '28110', n: '인천광역시', sido: 's03' },                             // 나뉜 코드 → 인천 가운데
     { g: '99999', n: '', lost: 1 }                                             // 없는 코드 → 안내 카드
