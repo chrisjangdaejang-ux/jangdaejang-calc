@@ -6,7 +6,7 @@
 .cyp-bh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:15px;font-variant-numeric:tabular-nums}
 .cyp-s{font-size:13.5px;color:var(--sub2,#4E5968);line-height:1.6;margin-top:3px;word-break:keep-all}
 .cyp-k{color:var(--text,#191F28)}
-.cyp-t{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap}
+.cyp-t{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 9px;white-space:nowrap;max-width:100%}@media(max-width:599px){.cyp-t{white-space:normal}}
 .cyp-t0{background:var(--pos-l,#E6F5EE);color:var(--pos,#0E7A4F)}
 .cyp-t1{background:var(--gray,#F2F4F6);color:var(--sub,#3E4754)}
 .cyp-t2{background:var(--neg-l,#FDECE4);color:var(--neg,#C2410C)}

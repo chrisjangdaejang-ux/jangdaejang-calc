@@ -1798,6 +1798,19 @@ function ensurePrice(ids){
 }
 const ALX = {};                                                     // alias/sNN.json(최근 3년 목록에 없는 K-apt 단지) — 결과가 없을 때만 읽음
 function aliasX(id){ if (!ALX[id]) ALX[id] = J(DATA + 'alias/' + id + '.json').then(j => (j && j.x) || []); return ALX[id]; }
+/* 지역 이름으로 찾기(화면 실사용 시험 12/19: '삼척시'·'효행구'처럼 시·군·구만 넣으면 '단지를 찾지 못했어요'만 나왔음) — 시·도·시·군·구 이름이 맞으면 맨 위에 '지도에서 이 지역 보기' 줄 */
+function regionRows(q){
+  const t = q.replace(/\s+/g, ''); if (t.length < 2 || !IX || !GEO) return [];
+  const out = [];
+  for (const s of IX.sido) { const g = GEO.sido && GEO.sido[s.id]; if (g && g.c && (t === s.short || t === s.name || t === s.short + '도')) out.push({ n: s.name, sub: '시·도', lat: g.c[1], lng: g.c[0], z: C.LV.sido + 1 }); }
+  for (const code in (IX.sgg || {})) {
+    const nm = sggName(code), c = GEO.sgg && GEO.sgg[code]; if (!nm || !c) continue;
+    const full = nm.replace(/\s+/g, ''), last = nm.split(' ').pop(), first = nm.split(' ')[0];
+    if (t === full || t === last || (t === first && nm.indexOf(' ') > 0)) out.push({ n: nm, sub: (sggOf(code).sido || '').replace(/특별자치도|특별자치시|특별시|광역시|통합특별시/g, ''), lat: c[1], lng: c[0], z: C.LV.sgg + 1 });
+  }
+  return out.slice(0, 4);
+}
+const regionRow = r => `<li><button type="button" data-rlat="${r.lat}" data-rlng="${r.lng}" data-rz="${r.z}"><b>${esc(r.n)}</b><small>${esc(r.sub)} · 지도에서 이 지역 보기</small></button></li>`;
 async function runSearch(){
   const request = ++runSearchId, q = $('q').value.trim(), out = $('sres');
   const active = () => request === runSearchId && $('q').value.trim() === q;
@@ -1828,7 +1841,8 @@ async function runSearch(){
     const url = C.mineUrl({ sd: x.id, key: d.key }, (d.bands.find(u => u[3] === '84㎡대') || d.bands.slice().sort((a, b) => b[5] - a[5])[0] || [])[3]);
     return `<li><button type="button" data-href="${esc(url)}"><b>${esc(d.apt)}</b><small>${where} · 시세 보기(점수 자료 없음, 최근 3년 거래 ${d.n.toLocaleString()}건)</small>${via}</button></li>`;
   };
-  if (res.length) { showSearchResults(out, q, res.slice(0, 12).map(row).join('')); return; }
+  const regs = regionRows(q);
+  if (res.length || regs.length) { showSearchResults(out, q, regs.map(regionRow).join('') + res.slice(0, 12 - regs.length).map(row).join('')); return; }
   if (!sq && text.replace(/\s/g, '').length >= 2) {
     out.innerHTML = '<li class="msg">전국 단지에서 찾는 중이에요…</li>';
     const match = await nationwideAsk(q);
@@ -1872,6 +1886,7 @@ $('q').addEventListener('keydown', e => {
 });
 $('qClr').onclick = () => { clearTimeout(qt); openSearchQuery = ''; $('q').value = ''; runSearch(); $('q').focus(); };
 $('sres').addEventListener('click', e => {
+  const rg = e.target.closest('button[data-rlat]'); if (rg) { $('sres').innerHTML = ''; $('q').blur(); MAP.setView(+rg.dataset.rlat, +rg.dataset.rlng, +rg.dataset.rz); if (window.jdjStat) jdjStat('feature_use', {feature:'map_search_region'}); return; }
   const h = e.target.closest('button[data-href]'); if (h) { if (window.jdjStat) jdjStat('feature_use', {feature:'map_search_price'}); location.href = h.dataset.href; return; }
   const b = e.target.closest('button[data-k]'); if (!b) return;
   const s = SD[b.dataset.sd], d = s && s.byKey.get(b.dataset.k); if (!d) return;

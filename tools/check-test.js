@@ -165,6 +165,12 @@ for (const f of files) {
 check('사이트 안 check/ 링크에 금액 칸 없음', bad, []);
 check('check/ 로 가는 곳: 첫 화면·내 집 시세·지도·상가·건물·땅 체크·중개사 도구', ['index.html', 'mine/index.html', 'map/index.html', 'assets/comm-view.js', 'land/index.html', 'agent/pro/index.html'].filter(f => !/check\//.test(read(f))), []);
 
+/* 화면 실사용 시험 12/19: 이름에 붙은 한두 자리 번호는 단지 번호(금액 아님) — '대송현대2'를 '대송현대'로 읽어 1·2를 못 가렸음 */
+for (const [t, nm] of [['[화정동] 대송현대2 22평 13/23층 급매 1억 1,900 융자없음', '대송현대2'], ['신정동 푸른마을4 전용 85㎡ 14층 8억 3,500', '푸른마을4'], ['강화읍 갑곳리 유성1 23평 7,400만', '유성1'], ['급매2억 현대아파트 34평', '현대아파트'], ['잠실엘스 34평 25억', '잠실엘스']])
+  check('이름에 붙은 단지 번호 유지: ' + t, C.parseListing(t).name, nm);
+check('이름 번호를 남겨도 금액은 그대로', C.parseListing('[화정동] 대송현대2 22평 13/23층 급매 1억 1,900 융자없음').price.price, 11900);
+check('check/: 비슷한 이름이 여럿이어도 글과 똑같은 이름이 하나면 바로 고름', /const exact = inReg\.length > 1 && locationHint\.name \?/.test(page) && /exact\.length === 1 \? exact\[0\] : null;/.test(page), true);
+
 const man = JSON.parse(read('manifest.webmanifest'));
 check('manifest: 공유 받기(share_target) GET → check/', man.share_target && [man.share_target.action, man.share_target.method, man.share_target.params], ['./check/', 'GET', { title: 'title', text: 'text', url: 'url' }]);
 const sw = read('sw.js');
