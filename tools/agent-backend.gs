@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v174 변경 요약 한 줄(대표 12/18 15:21 '고객 오류·개선 요청 자동 해결 시스템' engine #410 1단계 · 14:47 '지인 의견을 바로 받기'): 고객 제보 접수 rptAdd(시트 '고객제보' — 이름·연락처 없음, 기기 가명·글 가림·캡처는 Drive 비공개 폴더, 기기 하루 5·전체 300·1분 30, 같은 글 24시간 묶음, 90일 보관) · 회신 확인 rptGet(이 기기 열쇠·교차 검증 통과 회신만) · 토큰 전용 rptList·rptSet(회신은 cv=1 일 때만)·rptReplyTargets·rptReplyDone(Cloudflare 알림 회신) · opsStat.rpt 하루 요약. 새 트리거·유료 API·새 권한 없음(Drive 는 기존 주간 보고서와 같은 권한). 되돌리기: v171.
  * v173 변경 요약 한 줄(대표 12/18 20:51 시험 알림 '보낼 대표 기기 0대'): 알림 신청(pushSub)에서 대표 운영자 계정 기기는 미리 보기 여부·신청 상한과 상관없이 받고 대표=1로 표시 — 대표 휴대폰이 미리 보기 기기가 아니라 대표 표시가 붙지 않던 문제.
  * v172 변경 요약 한 줄(대표 12/18 16:35 '내일 비서톡은 더 이상 오류 없이 보내야 해'): ① 대표 휴대폰 시험 알림(omTestReq·omTestStatus 운영자 세션, omTestTake·omTestDone Cloudflare) — 08:00 과 같은 길로 미리 시험, 발송 기록 안 건드림, 하루 5번 ② Cloudflare 발송이 보내기 전 '보내는 중' 칸(pushOmLedger claim·request) — 겹침 방지, 10분 지난 칸은 막지 않음 ③ Cloudflare 가 살아 있으면 08:30 전 예전 GitHub 길 원고 발송 안 받음(cf_first — 예전 길 실패·보류 기록이 새 길을 막던 문제). 새 트리거·유료 API 없음. 되돌리기: v171.
  * v171 변경 요약 한 줄(대표 12/18 14:41 '지인들에게 사용해 보라고'): 지인 베타 링크(betaLink)를 대표 카카오 운영자 계정 세션(s)으로도 받기 — 시험 코드 없이 내 비서 ⚙ 알림 설정 [지인 초대 링크 복사], 링크 읽기만(지인 베타 켜기/끄기는 그대로 시험 코드 화면). 비용 변화 없음. 되돌리기: v170.
@@ -983,6 +984,7 @@ function doPost(e) {
   if (b.action === 'bpPut') { try { return out(bpPut(b)); } catch (x) { return out({ ok: false, err: String(x.message || x) }); } }
   if (b.action === 'dwPut') { try { return out(dwPut(b)); } catch (x) { dwAlert('서버 오류', ['주간 현장 보고서를 처리하다 멈췄어요: ' + String(x.message || x).slice(0, 200)]); return out({ ok: false, err: 'server' }); } }   // v34
   if (DV_ACTIONS[b.action]) return out(dvDispatch(b));
+  if (RPT_ACTIONS[b.action]) return out(rptDispatch(b));          // v172 고객 제보 '알려주세요' 접수·회신(engine #410)
   if (PUSH_ACTIONS[b.action]) return out(pushDispatch(b));       // v85 내 비서 알림(웹 푸시) 신청
   if (LLM_ACTIONS[b.action]) return out(llmDispatch(b));         // v86 내 비서 실제 AI(OpenAI) — 시험 코드 기기만(v98 LLM_PUBLIC=1 이면 일반 방문자도 한도 안에서)
   if (b.action === 'asstFb') { try { return out(asstFb(b)); } catch (x) { return out({ ok: false, err: 'server' }); } }
@@ -15449,7 +15451,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v173';
+const SERVER_VERSION = 'v174';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -15780,6 +15782,7 @@ function opsStat() {
     push: { sent: pushSentMap(P), log: parseJ(P.getProperty('PUSH_LOG'), null) || [], watch: parseJ(P.getProperty('PUSH_WATCH'), null) || {} },
     runWatch: parseJ(P.getProperty('RUN_WATCH'), null) || {},
     asstFb: (function () { try { return asstFbStat(new Date()); } catch (e) { return null; } })(),
+    rpt: (function () { try { return rptStat(new Date()); } catch (e) { return null; } })(),   // v172 고객 제보 하루 요약
     use: (function () { try { return useWeek(new Date()); } catch (e) { return null; } })(),   // 주간 이용 지표(DAU·방문·질문·AI/규칙 답·기능·가입 권유 자리별 전환·회원 수, 7일 추세)   // v98 내 비서 답 피드백(어제·오늘, 일일 보고 한 줄 line)
     llmEval: parseJ(P.getProperty('LLM_EVAL'), null) || [],   // v100 실제 AI 표본 시험 결과(숫자만, 최근 5번)
     llm: { open: LLM_OPEN, pub: llmPublic(P), pubShare: LLM_PUB_SHARE, key: !!A.key, code: A.code.length >= 6, won: Math.round(u.won), budget: A.budget, n: u.n, fail: u.fail, stop: u.stop, tier: { luna: { n: u.tier.luna.n, won: Math.round(u.tier.luna.won) }, sol: { n: u.tier.sol.n, won: Math.round(u.tier.sol.won) } },
@@ -15918,4 +15921,190 @@ function asstFbStat(now) {
     : `내 비서 답 피드백(어제 ${yd}): 0건`;
   const bl = Y.beta.up + Y.beta.down ? ` · 그중 지인 베타 👍${Y.beta.up} 👎${Y.beta.down}` : '';
   return { yday: Y, today: D, line: line + bl, text: ASST_FB_TEXT };
+}
+
+/* ===================== v172 고객 제보 '알려주세요' 접수·회신 — engine #410 1단계(대표 12/18 15:21 '고객 오류·개선 요청 자동 해결') =====================
+   화면 assets/report.js → POST action=rptAdd { dev: 기기 가명(32자 16진수, 이 기기에서 만든 무작위 값), cat: wrong|broken|ux|feature, t: 글(1,000자까지),
+     ctx: { p: 화면 경로, q: 마지막 질문(피드백 질문 글 동의 기기만), v: 앱 버전, src: [자료 id], w: 화면 폭 }, img?: 캡처(JPEG base64, 400KB까지), pid?: 알림 기기 번호 }
+     → { ok, id, rk } — rk 는 이 기기만 아는 회신 열쇠(서버에는 해시만). 이름·연락처는 받지 않고, 글은 전화·메일·주민번호·긴 숫자를 가려 '자료'로만 저장.
+   POST action=rptGet { items:[{id, rk}] } → 확인을 마친 회신만(교차 검증 통과 cv=1 로 넣은 것) { id, st, re, at }.
+   토큰(PUSH_TOKEN) 전용: rptList(새 제보 → GitHub 작업 만들기용, 캡처는 shot=1 일 때 그 1건만) · rptSet(상태·이슈 번호·회신 넣기) · rptReplyTargets / rptReplyDone(Cloudflare 알림 발송).
+   캡처: Drive 비공개 폴더(공유 없음 — 스크립트 소유자만). 90일 지나면 지움. 한도: 기기 하루 5건, 전체 하루 300건, 1분 30건. 같은 기기·같은 글 24시간 안 다시 보내면 같은 접수번호. */
+const SH_RPT = '고객제보', RPTH = ['접수번호', '시각', '기기', '유형', '내용', '화면', '질문', '버전', '자료', '캡처', '상태', '이슈', '처리', '회신', '회신상태', '회신시각', '열쇠', '알림기기', '중복키', '폭'];
+const RPT_CAT = { wrong: '잘못된 정보', broken: '작동 안 함', ux: '사용 불편', feature: '기능 제안' };
+const RPT_ST = { new: 1, issued: 1, working: 1, fixed: 1, correct: 1, hold: 1, dup: 1 };   // 수정함·정보 맞음(설명 회신)·판단 보류·같은 제보
+const RPT_DEV_DAY = 5, RPT_DAY = 300, RPT_MIN = 30, RPT_IMG_MAX = 400000, RPT_KEEP_DAYS = 90;
+const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1 };
+function rptSheet() { return uSheet(SH_RPT, RPTH); }
+function rptRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, RPTH.length).getValues(); }
+function rptHash(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
+/** 제보 글 가리기(자료로만 저장): 메일·주민번호·전화·7자리 넘는 숫자 — 단지 이름·동·금액은 남김(오류 확인에 필요) */
+function rptMask(t) {
+  return String(t == null ? '' : t).replace(/\r/g, '').slice(0, 1000)
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[메일]')
+    .replace(/\d{6}\s*-\s*\d{7}/g, '[번호]')
+    .replace(/(01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '[전화]')
+    .replace(/\d{9,}/g, '[번호]')
+    .trim();
+}
+/** 화면이 보낸 맥락 다듬기 — 정해진 모양만 */
+function rptCtx(c, maskQ) {
+  c = c && typeof c === 'object' ? c : {};
+  const p = /^[\w\-\/.%~]{0,120}$/.test(String(c.p || '')) ? String(c.p || '') : '';
+  const q = c.q ? (maskQ ? maskQ(String(c.q)) : '').slice(0, 200) : '';
+  const v = /^[\w.\-]{0,24}$/.test(String(c.v || '')) ? String(c.v || '') : '';
+  const src = (Array.isArray(c.src) ? c.src : []).map(String).filter(x => /^[\w\-.:]{1,40}$/.test(x)).slice(0, 5).join(',');
+  const w = Math.max(0, Math.min(5000, Math.floor(Number(c.w) || 0)));
+  return { p, q, v, src, w };
+}
+/** 순수 판정(시험용): 들어온 제보 → 저장할 값 또는 거절 사유 */
+function rptPlan(b, rows, now, counts) {
+  if (!b || typeof b !== 'object') return { err: 'bad' };
+  const dev = String(b.dev || ''); if (!/^[a-f0-9]{32}$/.test(dev)) return { err: 'dev' };
+  const cat = RPT_CAT[b.cat] ? String(b.cat) : ''; if (!cat) return { err: 'cat' };
+  const t = rptMask(b.t); if (t.replace(/\s/g, '').length < 2 && !b.img) return { err: 'empty' };
+  const img = b.img ? String(b.img) : '';
+  if (img && (img.length > RPT_IMG_MAX || !/^[A-Za-z0-9+/=]+$/.test(img))) return { err: 'img' };
+  const pid = /^[a-f0-9]{32}$/.test(String(b.pid || '')) ? String(b.pid) : '';
+  const dk = rptHash(dev + '|' + cat + '|' + t).slice(0, 24);
+  const day0 = now - 864e5;
+  const dup = (rows || []).find(r => String(r[18]) === dk && r[1] instanceof Date && r[1].getTime() > day0);
+  if (dup) return { dup: String(dup[0]) };
+  if ((counts.dev || 0) >= RPT_DEV_DAY) return { err: 'dev_day' };
+  if ((counts.all || 0) >= RPT_DAY) return { err: 'day' };
+  const ctx = rptCtx(b.ctx, Number(b.ctx && b.ctx.qc) === 1 ? rptMask : null);
+  return { dev, cat, t, img, pid, dk, ctx };
+}
+function rptNewId() { return 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); }
+function rptAdd(b) {
+  const now = new Date(), C = CacheService.getScriptCache(), mk = 'rptm' + Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMddHHmm'), mn = Number(C.get(mk) || 0);
+  if (mn >= RPT_MIN) return { ok: false, err: '잠시 뒤 다시 보내 주세요.' };
+  C.put(mk, String(mn + 1), 120);
+  return withLock(() => {
+    const P = PropertiesService.getScriptProperties(), day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd');
+    const dc = parseJ(P.getProperty('RPT_DAY'), null) || {}; const cnt = dc.d === day ? dc : { d: day, n: 0, dev: {} };
+    const sh = rptSheet(), rows = rptRows(sh);
+    const p = rptPlan(b, rows, now.getTime(), { all: cnt.n, dev: (cnt.dev || {})[String(b.dev || '').slice(0, 12)] || 0 });
+    if (p.dup) return { ok: true, id: p.dup, dup: 1 };
+    if (p.err) return { ok: false, err: p.err === 'dev_day' || p.err === 'day' ? '오늘은 더 보낼 수 없어요. 내일 다시 보내 주세요.' : p.err === 'img' ? '캡처가 너무 커요. 다른 사진으로 골라 주세요.' : '내용을 조금 더 적어 주세요.', code: p.err };
+    const id = rptNewId(), rk = Utilities.getUuid().replace(/-/g, '');
+    let shot = '';
+    if (p.img) { try { shot = rptSaveShot(P, id, p.img); } catch (e) { shot = 'fail'; } }
+    const c = p.ctx;
+    sh.appendRow([id, now, p.dev.slice(0, 12), p.cat, cellSafe(p.t), cellSafe(c.p), c.q ? cellSafe(c.q) : '', c.v, c.src, shot, 'new', '', '', '', '', '', rptHash(rk).slice(0, 32), p.pid, p.dk, c.w || '']);
+    cnt.n = (cnt.n || 0) + 1; cnt.dev = cnt.dev || {}; const dk12 = p.dev.slice(0, 12); cnt.dev[dk12] = (cnt.dev[dk12] || 0) + 1;
+    if (Object.keys(cnt.dev).length > 400) cnt.dev = {};   // 속성 크기 보호(하루 기기 수가 아주 많으면 기기별 한도만 초기화)
+    P.setProperty('RPT_DAY', JSON.stringify(cnt));
+    try { rptPrune(P, sh, now); } catch (e) {}
+    return { ok: true, id, rk };
+  });
+}
+/** 캡처: 비공개 폴더(공유 설정 안 함) */
+function rptSaveShot(P, id, b64) {
+  const fid = P.getProperty('RPT_FOLDER'); let folder = null;
+  try { folder = fid ? DriveApp.getFolderById(fid) : null; } catch (e) { folder = null; }
+  if (!folder) { folder = DriveApp.createFolder(SITE_NAME + ' 고객 제보 캡처(비공개)'); P.setProperty('RPT_FOLDER', folder.getId()); }
+  const f = folder.createFile(Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', id + '.jpg'));
+  return f.getId();
+}
+function rptPrune(P, sh, now) {
+  const day = Utilities.formatDate(now, 'Asia/Seoul', 'yyyyMMdd'); if (P.getProperty('RPT_PRUNE') === day) return 0;
+  P.setProperty('RPT_PRUNE', day);
+  const rows = rptRows(sh), from = now.getTime() - RPT_KEEP_DAYS * 864e5; let n = 0;
+  while (n < rows.length && rows[n][1] instanceof Date && rows[n][1].getTime() < from) { const s = String(rows[n][9] || ''); if (s && s !== 'fail') { try { DriveApp.getFileById(s).setTrashed(true); } catch (e) {} } n++; }
+  if (n) sh.deleteRows(2, n);
+  return n;
+}
+/** 기기가 자기 제보 회신 확인: 열쇠가 맞고 회신이 '확인 완료(검증 통과)'로 들어간 것만 */
+function rptGetPlan(rows, items) {
+  const want = {}; (Array.isArray(items) ? items : []).slice(0, 20).forEach(x => { if (x && /^r[a-f0-9]{14}$/.test(String(x.id || '')) && /^[a-f0-9]{32}$/.test(String(x.rk || ''))) (want[String(x.id)] = want[String(x.id)] || []).push(rptHash(String(x.rk)).slice(0, 32)); });
+  const out = [];
+  (rows || []).forEach(r => {
+    const id = String(r[0]); if (!want[id] || want[id].indexOf(String(r[16])) < 0) return;
+    const ok = /^(queued|sent|shown)$/.test(String(r[14] || '')) && String(r[13] || '');
+    out.push({ id, st: String(r[10] || 'new'), re: ok ? String(r[13]) : '', at: ok && r[15] instanceof Date ? r[15].getTime() : 0 });
+  });
+  return out;
+}
+function rptGet(b) { const sh = rptSheet(); return { ok: true, items: rptGetPlan(rptRows(sh), b.items) }; }
+/** 토큰: 새 제보 목록(작업 만들기용) — 기기 가명·열쇠·알림 기기 번호는 빼고 */
+function rptListPlan(rows, st) {
+  return (rows || []).filter(r => String(r[10] || 'new') === (st || 'new')).slice(0, 30).map(r => ({
+    id: String(r[0]), at: r[1] instanceof Date ? r[1].getTime() : 0, cat: String(r[3]), catKo: RPT_CAT[String(r[3])] || '', t: String(r[4] || ''), p: String(r[5] || ''), q: String(r[6] || ''),
+    v: String(r[7] || ''), src: String(r[8] || ''), shot: !!String(r[9] || '') && String(r[9]) !== 'fail', w: Number(r[19]) || 0, push: !!String(r[17] || '')
+  }));
+}
+function rptList(b) {
+  const sh = rptSheet(), rows = rptRows(sh), items = rptListPlan(rows, /^[a-z]{2,10}$/.test(String(b.st || '')) ? String(b.st) : 'new');
+  if (b.shot && /^r[a-f0-9]{14}$/.test(String(b.shot))) {   // 캡처 1건(작업에 붙이기)
+    const r = rows.find(x => String(x[0]) === String(b.shot)), fid = r ? String(r[9] || '') : '';
+    if (fid && fid !== 'fail') { try { return { ok: true, items, img: Utilities.base64Encode(DriveApp.getFileById(fid).getBlob().getBytes()) }; } catch (e) {} }
+  }
+  return { ok: true, items };
+}
+/** 토큰: 상태·이슈 번호·처리 요약·회신 넣기. 회신은 두 AI 교차 검증 통과(cv=1)일 때만 'queued' — 그 전엔 고객에게 안 감 */
+function rptSetPlan(row, b, now) {
+  const o = {};
+  if (b.st) { if (!RPT_ST[b.st]) return { err: 'st' }; o.st = String(b.st); }
+  if (b.issue != null) { const n = Math.floor(Number(b.issue)); if (!(n > 0)) return { err: 'issue' }; o.issue = n; }
+  if (b.note != null) o.note = cellSafe(String(b.note).slice(0, 300));
+  if (b.re != null) {
+    const re = String(b.re).replace(/\r/g, '').trim().slice(0, 600); if (re.length < 5) return { err: 're' };
+    if (Number(b.cv) !== 1) return { err: 'not_verified' };
+    if (!/^(fixed|correct)$/.test(o.st || String(row[10] || ''))) return { err: 're_state' };
+    if (/^(sent|shown)$/.test(String(row[14] || ''))) return { err: 're_sent' };
+    o.re = cellSafe(re); o.rs = 'queued'; o.ra = now;
+  }
+  return o;
+}
+function rptSet(b) {
+  return withLock(() => {
+    const sh = rptSheet(), rows = rptRows(sh), i = rows.findIndex(r => String(r[0]) === String(b.id || ''));
+    if (i < 0) return { ok: false, err: 'id' };
+    const o = rptSetPlan(rows[i], b, new Date()); if (o.err) return { ok: false, err: o.err };
+    const R = i + 2;
+    if (o.st) sh.getRange(R, 11).setValue(o.st);
+    if (o.issue) sh.getRange(R, 12).setValue(o.issue);
+    if (o.note != null) sh.getRange(R, 13).setValue(o.note);
+    if (o.re) sh.getRange(R, 14, 1, 3).setValues([[o.re, o.rs, o.ra]]);
+    return { ok: true };
+  });
+}
+/** 토큰: 회신을 알림으로 보낼 기기(알림 기기 번호가 있고 그 기기가 아직 알림 신청·공개 키가 있을 때) */
+function rptReplyTargets() {
+  const sh = rptSheet(), rows = rptRows(sh), ps = book().getSheetByName(SH_PUSH), prs = ps ? pushRows(ps) : [], by = {};
+  prs.forEach(r => { let ky = null; try { ky = JSON.parse(String(r[7] || '') || 'null'); } catch (e) { ky = null; } if (ky && ky.p && ky.a) by[String(r[0]).slice(1)] = { e: String(r[1] || '').replace(/^'/, ''), p: ky.p, a: ky.a }; });
+  const items = [];
+  rows.forEach(r => { if (String(r[14]) !== 'queued') return; const pid = String(r[17] || ''), t = by[pid]; if (t) items.push({ rid: String(r[0]), id: pid, e: t.e, p: t.p, a: t.a, re: String(r[13] || '').replace(/^'/, '') }); });
+  return { ok: true, items: items.slice(0, 50) };
+}
+function rptReplyDone(b) {
+  return withLock(() => {
+    const sh = rptSheet(), rows = rptRows(sh), done = (Array.isArray(b.done) ? b.done : []).map(String), now = new Date(); let n = 0;
+    rows.forEach((r, i) => { if (done.indexOf(String(r[0])) >= 0 && String(r[14]) === 'queued') { sh.getRange(i + 2, 15).setValue('sent'); n++; } });
+    return { ok: true, n, at: now.getTime() };
+  });
+}
+function rptDispatch(b) {
+  try {
+    if (b.action === 'rptAdd') return rptAdd(b);
+    if (b.action === 'rptGet') return rptGet(b);
+    if (!pushTok(b)) return { ok: false, err: 'auth' };
+    if (b.action === 'rptList') return rptList(b);
+    if (b.action === 'rptSet') return rptSet(b);
+    if (b.action === 'rptReplyTargets') return rptReplyTargets();
+    if (b.action === 'rptReplyDone') return rptReplyDone(b);
+    return { ok: false, err: 'unknown' };
+  } catch (x) { return { ok: false, err: 'server' }; }
+}
+/** 일일 보고용 한 줄: 어제 접수·유형·처리 상태 */
+function rptStat(now) {
+  const sh = book().getSheetByName(SH_RPT); if (!sh) return { line: '고객 제보(어제): 0건', n: 0 };
+  const rows = rptRows(sh), yd = Utilities.formatDate(new Date(now.getTime() - 864e5), 'Asia/Seoul', 'yyyy-MM-dd');
+  const Y = rows.filter(r => r[1] instanceof Date && Utilities.formatDate(r[1], 'Asia/Seoul', 'yyyy-MM-dd') === yd), cat = {}, st = {};
+  Y.forEach(r => { cat[String(r[3])] = (cat[String(r[3])] || 0) + 1; });
+  rows.forEach(r => { st[String(r[10] || 'new')] = (st[String(r[10] || 'new')] || 0) + 1; });
+  const open = (st.new || 0) + (st.issued || 0) + (st.working || 0) + (st.hold || 0);
+  const line = `고객 제보(어제 ${yd}): ${Y.length}건` + (Y.length ? ' — ' + Object.keys(cat).map(k => (RPT_CAT[k] || k) + ' ' + cat[k]).join(', ') : '') + ` · 누적 수정함 ${st.fixed || 0} · 정보 맞음 ${st.correct || 0} · 미해결 ${open}`;
+  return { line, n: Y.length, cat, st };
 }

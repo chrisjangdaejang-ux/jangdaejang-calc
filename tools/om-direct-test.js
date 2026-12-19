@@ -120,7 +120,7 @@ const unb = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'b
   const omP = new Function(sw.slice(sw.indexOf('function omPayload'), sw.indexOf('async function omShow')) + '\nreturn omPayload;')();
   const ev = j => ({ data: { json: () => j } });
   check('⑦ 실려 온 원고: 모양 맞으면 바로 띄움 · 틀리면 예전 길', !!omP(ev(pl)) && omP(ev(pl)).bd === pl.bd && omP(ev(Object.assign({}, pl, { mid: 'owner-20261218-v1' }))) === null && omP(ev({ t: 'x' })) === null && omP({}) === null);
-  check('⑦ 실려 온 원고는 서버에 다시 묻지 않음(omShow 는 기기 저장만)', /const om = omPayload\(e\);/.test(sw) && /\(om \? omShow\(om\) : asstText\(\)\)/.test(sw) && !/fetch|J\(/.test(sw.slice(sw.indexOf('async function omShow'), sw.indexOf("self.addEventListener('push'"))));
+  check('⑦ 실려 온 원고는 서버에 다시 묻지 않음(omShow 는 기기 저장만)', /const om = omPayload\(e\)(, rp = om \? null : rpPayload\(e\))?;/.test(sw) && /\(om \? omShow\(om\) : (rp \? rpShow\(rp\) : )?asstText\(\)\)/.test(sw) && !/fetch|J\(/.test(sw.slice(sw.indexOf('async function omShow'), sw.indexOf("self.addEventListener('push'"))));
 
   /* 배포 */
   const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'worker-deploy.yml'), 'utf8'), idx = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8');
