@@ -170,7 +170,10 @@
     </section>`;
     const msg = (t, c) => { const m = el.querySelector('[data-ru-msg]'); m.className = 'ru-msg' + (c ? ' ' + c : ''); m.textContent = t || ''; };
     const section = el.querySelector('.ru'), inp = el.querySelector('[data-ru-file]'), res = el.querySelector('[data-ru-res]');
-    const bad = c => { c = ERR[c] ? c : 'broken'; errStat(c); msg(ERR[c], 'err'); };
+    /* 12/19 대표 휴대폰에서만 실패 — 원인을 바로 알 수 있게 '확인 코드'(개인정보 없음: 판·읽은 방식·글자 수·갑구/을구 찾음) */
+    const diag = (t, o) => { t = String(t || '').replace(/\s+/g, ' '); return [/fsec/.test(String(G.parseText)) ? 'g6' : 'g5', o ? 'ocr' + (o.weak || []).length : 'txt', t.length + '자',
+      (/갑\s*구/.test(t) ? 'G' : 'g') + (/소\s*유\s*권\s*에\s*관\s*한/.test(t) ? '1' : '0'), (/을\s*구/.test(t) ? 'E' : 'e') + (/소\s*유\s*권\s*이\s*외/.test(t) ? '1' : '0'), /등\s*기\s*사\s*항/.test(t) ? 'R' : 'r'].join('-'); };
+    const bad = (c, d) => { c = ERR[c] ? c : 'broken'; errStat(c); msg(ERR[c] + (d ? ` (확인 코드 ${d})` : ''), 'err'); };
     let busy = false;
     const isFile = e => e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0;
     section.addEventListener('dragover', e => { if (!isFile(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = busy ? 'none' : 'copy'; section.classList.add('drag'); });
@@ -220,13 +223,13 @@
       }
       const reg = G.parseText(text);
       if (!ocr) {
-        if (!reg.ok) return bad('notreg');
+        if (!reg.ok) return bad('notreg', diag(text, null));
         text = '';                                                 // 원문 글자는 바로 버림(나눈 줄은 이 화면을 그리는 동안만 기기 메모리에)
         return show(reg);
       }
       text = '';
       if ((ocr.text.match(/등기사항(?:전부|일부)증명서/g) || []).length > 1) return bad('multi');
-      if (!reg.ok) return bad(ocr.weak.length ? 'weak' : 'notreg');
+      if (!reg.ok) return bad(ocr.weak.length ? 'weak' : 'notreg', diag(ocr.text, ocr));
       /* 사진에서 읽은 값은 틀릴 수 있어서: 읽은 권리 줄만(이름·주소·주민번호 없이) 먼저 보여 주고, 원본과 맞춘 뒤 반영 */
       const row = (k, x) => [k, (x.no || '') + '번', x.purpose || '', x.at || '', x.amount ? x.amount + '원' : '', x.cancelled ? '(지워진 기록)' : ''].filter(Boolean).join(' ');
       const lines = (reg.gap || []).map(x => row('갑구', x)).concat((reg.eul || []).map(x => row('을구', x)));

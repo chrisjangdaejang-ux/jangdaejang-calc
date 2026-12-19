@@ -15,3 +15,4 @@ const EUL = (b1, b2) => `${b1} 을 구 ${b2} ( 소유권 이외의 권리에 관
 }));
 ok('등기부 아닌 글은 여전히 거절', !G.parseText('아무 문서 소유권에 관한 사항 없음').ok);
 console.log(`reg-ocr-sections: ${pass} 통과 · ${fail} 실패`); if (fail) process.exitCode = 1;
+{ const r = G.parseText(P1 + ' 순위번호 등기목적 1 소유권보존 2011년3월3일 제13279호 소유자 홍길동 ' + EUL('「', '】')); ok('갑구 제목을 통째로 못 읽어도 첫 소유권 줄부터', r.ok && r.gap.length === 1 && r.eul.length === 1); console.log(`reg-ocr-sections(+제목 없음): ${pass} 통과 · ${fail} 실패`); if (fail) process.exitCode = 1; }
