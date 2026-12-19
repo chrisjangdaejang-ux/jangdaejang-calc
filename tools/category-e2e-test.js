@@ -16,6 +16,8 @@
    ⑤ 지도: 결과에서 '지도' 링크를 눌러 지도가 열리고 표시(핀·동네 묶음·구역)가 1개 이상
    ⑥ 화면 오류(콘솔 오류·스크립트 오류·같은 사이트 404)가 없음 */
 'use strict';
+/* 합치기 전 전체 시험(pr-test.yml: tools/*-test.js 를 5분 안에 하나씩)에서는 건너뜀 — 브라우저 160번·바깥 자료를 받는 긴 시험이라 직접 실행(또는 CAT_E2E=1)으로만 */
+if (process.env.CI && process.env.CAT_E2E !== '1') { console.log('카테고리 끝까지 시험: CI 에서는 건너뜀(직접 실행: node tools/category-e2e-test.js)'); process.exit(0); }
 const fs = require('fs'), path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
@@ -184,6 +186,8 @@ async function runFlow(p, W, base, C, R, v) {
     const [sel, how] = C.steps[i];
     await revealSelect(p, sel);
     if (!(await waitOpts(p, sel, how === 'sd' ? 25000 : 8000))) { if (how === 'g' && C.sidoFallback) { r.note = `${R.n}에는 이 종류 자료가 없어 시·도 전체로 확인`; picked[i] = '(시·도 전체)'; return choose(i + 1); } r.why.push(`검색: '${sel}' 칸에 고를 것이 없음`); return null; }
+    /* 시·도를 바꾼 직후에는 예전 시·도의 시·군·구 칸이 잠깐 남아 있어 — 찾는 지역 이름이 칸에 나타날 때까지 기다림 */
+    if (how === 'g') await p.waitForFunction(([s, src]) => { const e = document.querySelector(s), re = new RegExp(src); return e && [...e.options].some(o => re.test(o.textContent.trim())); }, [sel, R.g.source], { timeout: 10000 }).catch(() => {});
     let opts = await optionsOf(p, sel);
     let cand;
     if (how === 'sd' || how === 'g') { const re = how === 'sd' ? R.sd : R.g; cand = opts.filter(o => re.test(o.t));
