@@ -652,7 +652,7 @@ async function showD(g, dong){
   const cur = rows.find(r => r[1] === S.band), x = one(cur);
   const sm = { j: x.j, wd: x.wd, wr: x.wr, cv: null, jr: null };
   $('res').innerHTML = djBar() + `<div class="panel">
-    <div class="dhead"><h2>${esc(dong)} 단독·다가구</h2><div class="loc">${esc(sidoName(g))} ${esc(sggName(g))} ${esc(dong)} · 동·계약면적대 단위 시세(건물 정보 없음)</div>${mapRow({ g, dong, name: dong + ' 단독·다가구' })}</div>
+    <div class="dhead"><h2>${esc(dong)} 단독·다가구</h2><div class="loc">${esc(sidoName(g))} ${esc(sggName(g))} ${esc(dong)} · 동·계약면적대 단위 시세(건물 정보 없음)</div>${mapRow({ kind: 'd', g, dong, name: dong + ' 단독·다가구' })}</div>
     <div class="tbl"><table><thead><tr><th>계약면적</th><th class="num">최근 전세</th><th class="num">최근 월세</th><th class="num">3년 계약</th></tr></thead><tbody>${rows.map(r => { const y = one(r);
       return `<tr class="${r[1] === S.band ? 'on' : ''}"><td><button type="button" data-b="${esc(r[1])}" style="font:inherit;font-weight:700;border:0;background:none;color:#4338CA;cursor:pointer;min-height:44px;padding:0">${esc(r[1])}</button></td><td class="num">${y.j ? won(y.j.v) + `<br><small>${ym(y.j.at)}</small>` : '-'}</td><td class="num">${y.wr ? `${won(y.wd ? y.wd.v : 0)} / ${y.wr.v.toLocaleString()}만<br><small>${ym(y.wr.at)}</small>` : '-'}</td><td class="num">전세 ${r[2]}<br><small>월세 ${r[3]}</small></td></tr>`; }).join('')}</tbody></table></div>
     <p class="basis">각 값 = 그 달까지 3개월 계약의 중간값(월세는 보증금·월세 각각). 단독·다가구는 원자료에 지번·건물 정보가 없어(개인정보 보호) 같은 동 같은 계약면적대끼리 묶었어요. 같은 묶음 안에서도 집마다 차이가 커요.</p>

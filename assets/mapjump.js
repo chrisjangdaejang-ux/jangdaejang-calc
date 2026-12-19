@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
-  var KIND = { a: '아파트', o: '오피스텔', v: '빌라', c: '상가·사무실 건물', g: '통건물' };
+  var KIND = { a: '아파트', o: '오피스텔', v: '빌라', c: '상가·사무실 건물', g: '통건물', d: '단독·다가구', r: '원룸·투룸' };
   var r3 = function (v) { return Math.round(v * 1000) / 1000; };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
@@ -87,15 +87,34 @@
       + '.mapj-b{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:16px 0;padding:14px 16px;border:1px solid #DCE5F7;border-radius:16px;background:#F5F8FF}'
       + '.mapj-b p{margin:0;font-size:15px;font-weight:700;color:#191F28;line-height:1.5;word-break:keep-all}'
       + '.mapj-b .mapj{justify-content:center;min-height:50px;border-radius:14px;background:#4338CA;color:#fff;border-color:#4338CA;font-size:16px}'
-      + '.mapj-b .mapj:hover{background:#3730A3}';
+      + '.mapj-b .mapj:hover{background:#3730A3}'
+      + '.mapj-w{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:100%}'
+      + '.mapj-n{display:block;font-size:12.5px;font-weight:600;color:#4E5968;line-height:1.4;word-break:keep-all}.mapj-b .mapj-n{text-align:center}';
     document.head.appendChild(st);
+  }
+  /** 이 단추가 여는 지도가 무엇인지 — 단추 글자와 설명(engine #381 ChatGPT 12/19: 빌라·오피스텔·단독 전월세·원룸 등의 '지도에서 보기'가
+      실제로는 그 동·건물 위치 + 주변 '아파트' 핀만 보여 줘 그 종류 거래 지도로 오해할 수 있음 → 있는 그대로 이름 붙임)
+      · 아파트(단지·비교) → '지도에서 보기'(아파트 지도 그 자체)
+      · 상가·통건물 동/시·군·구 → '거래 지도에서 보기'(지도가 상가·건물 거래 지도로 열림 — bldmap-core.routeQuery)
+      · 건물 지번·좌표가 있는 오피스텔·빌라·상가 건물 → '건물 위치 지도에서 보기'
+      · 그 밖(단독·다가구, 원룸·투룸, 동·시·군·구 묶음) → '동 위치 지도에서 보기' / 시·군·구만이면 '지역 위치 지도에서 보기'
+      note = 그 종류 거래를 모아 보여 주는 지도가 아니면 '주변 아파트 표시 · ○○ 거래 지도 아님' (title·작은 글) */
+  function what(o) {
+    o = o || {};
+    var k = o.kind || '', apt = (o.items && o.items.length) || k === 'a';
+    if (apt) return { label: '지도에서 보기', note: '' };
+    if ((k === 'c' || k === 'g') && o.g && !o.jibun && !o.ll) return { label: '거래 지도에서 보기', note: '' };
+    var nm = KIND[k] || '', bld = !!(o.jibun || o.ll);
+    var label = bld ? (o.est ? '추정 위치 지도에서 보기' : '건물 위치 지도에서 보기') : o.dong ? '동 위치 지도에서 보기' : '지역 위치 지도에서 보기';
+    return { label: label, note: '주변 아파트 단지가 함께 보여요' + (nm ? ' · ' + nm + ' 거래 지도는 아니에요' : ' · 이 종류 거래 지도는 아니에요') };
   }
   /** 버튼 HTML. where = 'top'(결과 위쪽, 작은 버튼) | 'bottom'(맨 아래, 화면 폭 버튼 + 한 줄) · line = 아래 버튼 위 한 줄 */
   function btn(o, where, line, track) {
     css();
-    var a = '<a class="mapj" href="' + esc(url(o)) + '" data-track="' + esc(track || 'to_map') + '" data-mapj="' + esc(where || 'top') + '">' + PIN + '지도에서 보기</a>';
-    if (where !== 'bottom') return a;
-    return '<div class="mapj-b"><p>' + esc(line || '이 단지 주변을 지도에서 확인해 보세요') + '</p>' + a + '</div>';
+    var w = what(o);
+    var a = '<a class="mapj" href="' + esc(url(o)) + '" data-track="' + esc(track || 'to_map') + '" data-mapj="' + esc(where || 'top') + '"' + (w.note ? ' title="' + esc(w.note) + '"' : '') + '>' + PIN + esc(w.label) + '</a>';
+    if (where !== 'bottom') return w.note ? '<span class="mapj-w">' + a + '<small class="mapj-n">' + esc(w.note) + '</small></span>' : a;
+    return '<div class="mapj-b"><p>' + esc(line || '이 단지 주변을 지도에서 확인해 보세요') + '</p>' + a + (w.note ? '<small class="mapj-n">' + esc(w.note) + '</small>' : '') + '</div>';
   }
 
   /* 돌아왔을 때 같은 자리: 버튼을 누를 때 이 화면 주소·스크롤 위치를 이 탭(sessionStorage)에 적어 두고,
@@ -114,7 +133,7 @@
     return true;
   }
 
-  var API = { url: url, parse: parse, back: back, here: here, backHref: backHref, btn: btn, css: css, fitZoom: fitZoom, railText: railText, restore: restore, KIND: KIND };
+  var API = { url: url, parse: parse, back: back, here: here, backHref: backHref, btn: btn, what: what, css: css, fitZoom: fitZoom, railText: railText, restore: restore, KIND: KIND };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPJ = API;
 })(typeof window !== 'undefined' ? window : globalThis);

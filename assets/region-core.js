@@ -61,10 +61,12 @@
   const sum = a => (a || []).reduce((s, x) => s + (x > 0 ? x : 0), 0);
   /** 최근 3개월 거래가 FEW 건 미만이면 '거래 적음' */
   const few = c => Array.isArray(c) && c.length >= 3 ? sum(c.slice(-3)) < FEW : true;
-  /** 최근 12개월 vs 그 전 12개월 → {y1, y0, pct|null} */
+  /** 신고가 끝난 최근 12개월 vs 그 전 12개월 → {y1, y0, pct|null}
+      월별 배열의 마지막 칸(자료 끝 달)은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 뺀다 — 통계 화면(stats/·assets/volume-core.js
+      '비교 기준 달 ok = to 의 전달')과 같은 정의(engine #381 ChatGPT 12/19: 지도 2404(잠정 포함) ≠ 통계 2511(완결) 불일치) */
   function vol(c) {
-    if (!Array.isArray(c) || c.length < 12) return null;
-    const y1 = sum(c.slice(-12)), y0 = c.length >= 24 ? sum(c.slice(-24, -12)) : null;
+    if (!Array.isArray(c) || c.length < 13) return null;
+    const y1 = sum(c.slice(-13, -1)), y0 = c.length >= 25 ? sum(c.slice(-25, -13)) : null;
     return { y1, y0, pct: y0 > 0 ? (y1 / y0 - 1) * 100 : null };
   }
 
@@ -96,7 +98,7 @@
     }
     if (ind === 'vol') {
       const r = vol(x.c); if (!r) return NA;
-      return { v: r.pct, main: r.pct == null ? n0(r.y1) + '건' : sgn(r.pct), sub: `1년 ${n0(r.y1)}건`, tone: r.pct == null ? 'seq' : tone(r.pct), y1: r.y1, y0: r.y0 };
+      return { v: r.pct, main: r.pct == null ? n0(r.y1) + '건' : sgn(r.pct), sub: `신고 끝난 12개월 ${n0(r.y1)}건`, tone: r.pct == null ? 'seq' : tone(r.pct), y1: r.y1, y0: r.y0 };
     }
     if (ind === 'sup') {
       if (!g.sup) return { v: 0, main: '0세대', sub: '3년 안 예정 없음', tone: 'seq0' };
