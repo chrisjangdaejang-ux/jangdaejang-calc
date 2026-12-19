@@ -17,7 +17,9 @@
 
   /* ---------- 순수 함수 (테스트용) ---------- */
   function phoneOk(v) { const d = String(v == null ? '' : v).replace(/[^0-9]/g, ''); return /^01[016789]\d{7,8}$/.test(d) ? d : ''; }
-  function candidates(list, g) { return (list || []).filter(a => Array.isArray(a.r) && a.r.indexOf(g) >= 0); }
+  /* engine #416: 단지 권역(시군구+법정동)으로 — agents.js 의 near 가 있으면 그것, 없으면 예전처럼 시군구 */
+  function candidates(list, g, dong) { const a = A(); if (a && a.near) return a.near(list, g, dong); return (list || []).filter(x => Array.isArray(x.r) && x.r.indexOf(g) >= 0); }
+  function dongOf(ctx) { return ctx.dong || String(ctx.k || '').split('|')[1] || ''; }
   /** 보낼 내용 만들기 → {ok, body} 또는 {ok:false, err} */
   function payload(ctx, f, lead) {
     lead = lead || { pick: 3, turn: 2 };
@@ -69,12 +71,12 @@
   function saveMine(x) { try { const j = JSON.parse(localStorage.getItem(MINE_KEY) || '[]'); j.unshift(x); localStorage.setItem(MINE_KEY, JSON.stringify(j.slice(0, 20))); } catch (e) {} }
   function cancelUrl(r) { return A().api + '?action=leadCancel&id=' + encodeURIComponent(r.id) + '&t=' + encodeURIComponent(r.cancel); }
 
-  function on() { const a = A(); if (!a || !a.ready) return Promise.resolve(null); return a.list().then(j => (j && j.lead && j.lead.v === CONSENT_V) ? j : null).catch(() => null); }
+  function on() { const a = A(); if (!a || !a.ready) return Promise.resolve(null); return Promise.all([a.list(), a.zones ? a.zones() : null]).then(x => x[0]).then(j => (j && j.lead && j.lead.v === CONSENT_V) ? j : null).catch(() => null); }
 
   async function mount(el, ctx) {
     if (!el) return;
     const j = await on(); if (!j) { el.innerHTML = ''; return; }
-    const cand = candidates(j.agents, ctx.g); if (!cand.length) { el.innerHTML = ''; return; }
+    const cand = candidates(j.agents, ctx.g, dongOf(ctx)); if (!cand.length) { el.innerHTML = ''; return; }
     style();
     const what = ctx.kind === 'sell' ? '팔 계획' : ctx.kind === 'both' ? '팔고 살 계획' : '살 계획';
     el.innerHTML = `<div class="ldcta"><div><b>${esc(ctx.gn || '이 동네')} 제휴 중개사에게 연락 받기</b><span>${esc(what)}이 있으면 고른 중개사에게만 번호를 전해 드려요 · 제휴·광고</span></div><button type="button">연락 받기</button></div>`;
@@ -84,7 +86,7 @@
   async function open(ctx) {
     const j = await on(); if (!j) return;
     style();
-    const lead = j.lead, cand = shuffle(candidates(j.agents, ctx.g));
+    const lead = j.lead, cand = shuffle(candidates(j.agents, ctx.g, dongOf(ctx)));
     const f = { kind: ctx.kind || 'buy', mode: 'pick', ids: [], when: WHEN[0] };
     let bg = document.getElementById('ldbg');
     if (!bg) { bg = document.createElement('div'); bg.id = 'ldbg'; bg.className = 'ldbg'; document.body.appendChild(bg); }

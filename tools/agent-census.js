@@ -12,6 +12,8 @@ const root = path.join(__dirname, '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const PER = Math.min(6, Math.max(1, Number(arg('--pages-per-call', 5)) || 5));
 const NO_VW = process.argv.includes('--no-vw');
+const MODE = arg('--mode', process.env.DATA_GO_KR_KEY ? 'direct' : 'gas');
+const DKEY = (process.env.DATA_GO_KR_KEY || '').trim();
 const api = (/const API = '([^']+)'/.exec(fs.readFileSync(path.join(root, 'assets/agents.js'), 'utf8')) || [])[1];
 const tok = process.env.PUSH_TOKEN || '';
 /* 2026 행정구역 개편 전 시군구 코드(브이월드가 아직 예전 코드를 쓸 수 있어 함께 조회) */
@@ -54,6 +56,66 @@ async function pdAll() {
   return { keys, seen, cat, days, fields: [...fields].sort(), bad, total, got, dup };
 }
 
+
+/* ---------- direct: GitHub 실행기에서 공공데이터포털 API 를 바로(키 = 저장소 비밀값 DATA_GO_KR_KEY) — 서버 brkCensus 와 같은 집계 ---------- */
+const BRK_EMD_RE = /^(.+(동|가|읍|면|로)|[가-힣]+\d+가)$/;
+function brkPart(addr, road) {
+  const raw = String(addr || '').replace(/\s+/g, ' ').trim(), t = raw.split(' ').filter(Boolean);
+  if (!t.length) return '';
+  let i = 1; const sg = [];
+  while (i < t.length && sg.length < 2 && /(시|군|구)$/.test(t[i]) && !/\d/.test(t[i])) { sg.push(t[i]); i++; }
+  let e = t[i] || '';
+  if (road) {
+    if (!/(읍|면)$/.test(e)) { const m = /\(([^,()]+?(동|가|로))\s*[,)]/.exec(raw); e = m ? m[1].trim() : '?'; }
+  } else if (!BRK_EMD_RE.test(e) || /(번길|대로|\d+길)$/.test(e) || /\d.*로$/.test(e)) e = '?';
+  return [t[0], sg.join(' '), e].join('|');
+}
+function brkAddrKey(lot, road) { return brkPart(lot, false) + '~' + brkPart(road, true); }
+function brkHash(s) { return crypto.createHash('sha256').update('jdj-brk|' + String(s || '').replace(/[^0-9A-Za-z가-힣]/g, ''), 'utf8').digest('hex').slice(0, 10); }
+const keyParam = k => /%[0-9A-Fa-f]{2}/.test(k) ? k : encodeURIComponent(k);
+async function pdPage(p) {
+  const url = 'https://api.data.go.kr/openapi/tn_pubr_public_med_office_api?serviceKey=' + keyParam(DKEY) + '&pageNo=' + p + '&numOfRows=1000&type=json';
+  for (let t = 1; t <= 4; t++) {
+    try {
+      const r = await fetch(url), txt = await r.text();
+      let j = null; try { j = JSON.parse(txt); } catch (e) {}
+      const h = j && j.response && j.response.header, b = j && j.response && j.response.body, it = b && b.items;
+      if (h && (String(h.resultCode) === '00' || String(h.resultCode) === '03')) return { ok: true, total: Number(b.totalCount) || 0, items: Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [] };
+      console.log(`쪽 ${p} 응답 http ${r.status} · ${h ? h.resultCode + ' ' + String(h.resultMsg || '').slice(0, 60) : txt.replace(DKEY, '***').slice(0, 120)}`);
+      if (h && /SERVICE_KEY|등록되지|30|31|32|20/.test(String(h.resultCode) + h.resultMsg)) return { ok: false, fatal: true };
+    } catch (e) { console.log(`쪽 ${p} 연결 오류 ${String(e.message || e).slice(0, 80)}`); }
+    await new Promise(r => setTimeout(r, 2000 * t));
+  }
+  return { ok: false };
+}
+async function pdDirect() {
+  const keys = {}, seen = new Map(), cat = {}, days = {}, fields = new Set(), bad = [];
+  let total = 0, got = 0, dup = 0;
+  const first = await pdPage(1);
+  if (!first.ok) return { keys, seen, cat, days, fields: [], bad: [{ p0: 1, why: first.fatal ? 'key' : 'down' }], total: 0, got: 0, dup: 0 };
+  total = first.total; const pages = Math.ceil(total / 1000);
+  const eat = (x) => x.items.forEach(it => {
+    got++; Object.keys(it).forEach(f => fields.add(f));
+    const k = brkAddrKey(it.lctnLotnoAddr, it.lctnRoadNmAddr), h = brkHash(it.estblRegNo);
+    const d = String(it.crtrYmd || it.referenceDate || '').slice(0, 10); if (d) days[d] = (days[d] || 0) + 1;
+    const ty = String(it.opbizLreaClscSe || '').slice(0, 20); const c = cat.opbizLreaClscSe || (cat.opbizLreaClscSe = {}); c[ty] = (c[ty] || 0) + 1;
+    if (seen.has(h)) { dup++; return; }
+    seen.set(h, k);
+    const K = keys[k] || (keys[k] = { n: 0, la: 0, lo: 0, c: 0, h: [] });
+    K.n++; K.h.push(h);
+    const la = Number(it.latitude), lo = Number(it.longitude);
+    if (la > 32 && la < 39.5 && lo > 124 && lo < 132) { K.la += la; K.lo += lo; K.c++; }
+  });
+  eat(first);
+  for (let p = 2; p <= pages; p += 5) {
+    const batch = []; for (let q = p; q < p + 5 && q <= pages; q++) batch.push(q);
+    const res = await Promise.all(batch.map(pdPage));
+    res.forEach((x, i) => { if (x.ok) eat(x); else bad.push({ p0: batch[i], why: 'down' }); });
+    console.log(`표준데이터 ${batch[0]}~${batch[batch.length - 1]}/${pages}쪽 · 누적 ${got}/${total}`);
+  }
+  return { keys, seen, cat, days, fields: [...fields].sort(), bad, total, got, dup };
+}
+
 async function vwAll(sggs) {
   const probe = await gas({ action: 'brkCensusVw', q: [{ ld: '11680', p: 1 }] }, 2);
   const r0 = probe && probe.res && probe.res[0];
@@ -80,10 +142,12 @@ async function vwAll(sggs) {
 }
 
 async function main() {
-  if (!api || !tok) { console.log('서버 주소·PUSH_TOKEN 없음 — 건너뜀'); process.exitCode = 1; return; }
+  if (MODE === 'direct' && !DKEY) { console.log('저장소 비밀값 DATA_GO_KR_KEY 가 없어요 — 대표가 공공데이터포털 일반 인증키를 calc 저장소 Secrets 에 넣어야 해요'); process.exitCode = 1; return; }
+  if (MODE !== 'direct' && (!api || !tok)) { console.log('서버 주소·PUSH_TOKEN 없음 — 건너뜀'); process.exitCode = 1; return; }
   const emd = JSON.parse(fs.readFileSync(path.join(root, 'data/agent-emd.json'), 'utf8'));
-  const pd = await pdAll();
-  const vw = NO_VW ? { ok: false, why: '--no-vw' } : await vwAll(Object.keys(emd.sgg));
+  const pd = MODE === 'direct' ? await pdDirect() : await pdAll();
+  if (pd.bad.some(b => b.why === 'key')) { console.log('인증키가 이 자료(전국공인중개사사무소표준데이터)에 활용 신청되지 않았거나 틀려요 — 공공데이터포털에서 활용 신청 필요'); process.exitCode = 1; return; }
+  const vw = NO_VW || !api || !tok ? { ok: false, why: NO_VW ? '--no-vw' : '서버 토큰 없음' } : await vwAll(Object.keys(emd.sgg));
   /* 영업 상태 대조: 브이월드에 있고 '영업' 이 아닌 사무소는 뺌. 브이월드에 없는 사무소는 남기되 수를 기록 */
   let closed = 0, vwMissing = 0, vwOpen = 0;
   const keys = {};
@@ -118,4 +182,4 @@ async function main() {
   if (pd.got < pd.total * 0.98) { console.log('받은 수가 전체의 98% 미만 — 실패로 처리'); process.exitCode = 1; }
 }
 if (require.main === module) main();
-module.exports = { gas };
+module.exports = { gas, brkAddrKey, brkHash };

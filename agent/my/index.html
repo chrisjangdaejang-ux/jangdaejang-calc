@@ -122,7 +122,7 @@ label.f{display:block;font-size:13.5px;font-weight:700;color:#4E5968;margin:10px
     <section id="t_inbox">
       <div class="box">
         <div class="kpis" id="kpis"></div>
-        <p class="rule">집예보 이용자가 <b>'중개사 연락 받기'에 따로 동의하고 직접 고른</b> 문의, 또는 공개 순번 규칙(그 구를 고른 제휴 중개사 중 순번 문의를 가장 오래전에 받은 곳부터 2곳)으로 온 문의예요. 연락처는 받은 날부터 90일 동안만 보이고, 이용자가 취소하면 바로 사라져요. 집예보는 중개하지 않고 건별 수수료를 받지 않아요.</p>
+        <p class="rule">집예보 이용자가 <b>'중개사 연락 받기'에 따로 동의하고 직접 고른</b> 문의, 또는 공개 순번 규칙(그 권역을 고른 제휴 중개사 중 순번 문의를 가장 오래전에 받은 곳부터 2곳)으로 온 문의예요. 연락처는 받은 날부터 90일 동안만 보이고, 이용자가 취소하면 바로 사라져요. 집예보는 중개하지 않고 건별 수수료를 받지 않아요.</p>
       </div>
       <div id="leads"></div>
     </section>
@@ -224,7 +224,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 function drawInbox(){
   const L = INBOX.leads || [], c = INBOX.count || {};
   $('office').textContent = INBOX.me.office + (INBOX.me.type === '소속' ? ` · ${INBOX.me.name} 공인중개사` : '');
-  $('sub').textContent = `${INBOX.me.ogName} ${INBOX.me.dong} · 문의 받는 지역 ${INBOX.me.regions.map(sggName).join(', ')} · ${INBOX.me.status}${INBOX.me.expires ? ' ~' + INBOX.me.expires : ''}`;
+  $('sub').textContent = `${INBOX.me.ogName} ${INBOX.me.dong} · 문의 받는 권역 ${(INBOX.me.regionNames || INBOX.me.regions.map(sggName)).join(', ')} · ${INBOX.me.status}${INBOX.me.expires ? ' ~' + INBOX.me.expires : ''}`;
   $('kpis').innerHTML = [['new','새 문의',1],['contacted','연락함'],['meeting','상담 중'],['done','마무리']].map(([k, t, m]) => `<div class="kpi ${m ? 'main' : ''}"><div class="k">${t}</div><div class="v">${c[k] || 0}</div></div>`).join('');
   $('nNew').hidden = !c.new; $('nNew').textContent = c.new || '';
   if (!L.length){ $('leads').innerHTML = '<div class="empty">아직 받은 문의가 없어요.<br>이용자가 리포트·내 집 시세·관심 단지 알림에서 [중개사 연락 받기]로 고르면 여기에 와요.</div>'; return; }

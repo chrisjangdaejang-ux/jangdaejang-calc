@@ -76,6 +76,10 @@ h3 small{font-weight:500;color:var(--muted);font-size:13.5px;margin-left:6px}
 .chip.office{background:var(--gold);border-color:var(--gold);color:var(--ink);cursor:default}
 .chip:disabled{opacity:.45;cursor:not-allowed}
 .chip .full{font-size:13.5px;margin-left:4px;color:var(--red)}
+.zlist{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:8px 0}
+.zg{border-bottom:1px solid var(--line);padding:6px 0}.zg:last-child{border-bottom:0}
+.zg summary{cursor:pointer;font-weight:800;padding:6px 0;min-height:32px}.zg summary small{font-weight:600;color:var(--muted);margin-left:4px}
+.zpick{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.zpick li{background:var(--cream);border:1px solid var(--line);border-radius:10px;padding:8px 10px;line-height:1.5}.zpick li b{margin-right:6px}.zpick li small{display:block;color:var(--muted)}
 .search{display:flex;gap:8px}
 .search input{flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:15px;background:#fff}
 .results{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
@@ -202,7 +206,7 @@ p.foot{background:none;border-top:1px solid var(--line);padding:16px 0 0}
   </div>
 
   <div class="steps">
-    <div class="step"><b><span class="n">1</span>지역 노출</b><p>사무소 구 + 원하는 구 2곳, 총 3개 구의 단지가 추천되거나 고객이 비교할 때, 그 단지 카드마다 사무소가 연락처와 함께 노출돼요.</p></div>
+    <div class="step"><b><span class="n">1</span>지역 노출</b><p>사무소 권역 + 원하는 권역 2곳, 총 3개 권역의 단지가 추천되거나 고객이 비교할 때, 그 단지 카드마다 사무소가 연락처와 함께 노출돼요. 권역은 전국 중개사무소 수로 나눠 사무소가 많은 곳은 동 몇 개씩, 적은 곳은 시·군·구 전체예요.</p></div>
     <div class="step"><b><span class="n">2</span>매물 단지 상위 노출 <small style="color:var(--gold)">프리미엄</small></b><p>매물을 가진 단지(최대 10개)를 등록하면, 그 단지 카드에서 ‘매물 보유’ 표시와 함께 맨 앞에 노출돼요.</p></div>
     <div class="step"><b><span class="n">3</span>성과 확인</b><p>추천 노출·목록 펼침·정보 열람·전화·카카오톡 채팅 클릭 수를 구별·단지별로 [내 관리]에서 확인해요.</p></div>
   </div>
@@ -210,11 +214,11 @@ p.foot{background:none;border-top:1px solid var(--line);padding:16px 0 0}
   <div class="box">
     <h2>노출 규칙</h2>
     <ul class="rules">
-      <li><b>지역</b> — 사무소가 있는 구는 고정, 추가 2개 구는 같은 시·도 안에서 매물 상황에 맞게 [내 관리]에서 언제든 바꿀 수 있어요.</li>
-      <li><b>노출 위치</b> — 리포트 추천 단지 1~10위 카드와 단지 비교 화면의 단지별 카드마다 [공인중개사 연결하기] 버튼이 붙고, 고객이 누르면 그 단지가 있는 구를 선택한 제휴 중개사가 <b>모두</b> 연락처와 함께 펼쳐져요. 성과표에서 ‘추천 노출’은 내 지역 단지가 추천돼 카드에 표시된 횟수, ‘목록 펼침’은 고객이 버튼을 눌러 중개사 목록을 본 횟수예요.</li>
-      <li><b>갈아타기 계산기</b> — 집을 팔고 갈아타려는 고객이 ‘지금 집이 있는 구’를 고르면, 그 구를 선택한 제휴 중개사가 매도 상담용으로 노출돼요.</li>
-      <li><b>노출 순서</b> — ① 그 단지 매물 보유 ② 추천 단지와 같은 동 사무소 ③ 같은 구 사무소 ④ 추가 지역. 같은 순위끼리는 번갈아 노출해 기회를 고르게 나눕니다.</li>
-      <li><b>매물 단지</b> — 최대 10개, 3개 구 안의 단지만 등록돼요. 30일마다 [매물 보유 재확인]을 눌러야 상위 노출이 유지되고, 확인이 없으면 지역 노출로 자동 전환돼요.</li>
+      <li><b>권역</b> — 사무소가 있는 권역(사무소 동으로 자동)은 고정, 추가 권역 2곳은 같은 시·도 안에서(세종은 가까운 대전·청주·공주 포함) 매물 상황에 맞게 [내 관리]에서 언제든 바꿀 수 있어요. 권역으로 나뉜 시·군·구는 전체를 한 번에 고를 수 없어요.</li>
+      <li><b>노출 위치</b> — 리포트 추천 단지 1~10위 카드와 단지 비교 화면의 단지별 카드마다 [공인중개사 연결하기] 버튼이 붙고, 고객이 누르면 그 단지가 있는 권역을 선택한 제휴 중개사가 <b>모두</b> 연락처와 함께 펼쳐져요. 성과표에서 ‘추천 노출’은 내 지역 단지가 추천돼 카드에 표시된 횟수, ‘목록 펼침’은 고객이 버튼을 눌러 중개사 목록을 본 횟수예요.</li>
+      <li><b>갈아타기 계산기</b> — 집을 팔고 갈아타려는 고객이 ‘지금 집이 있는 지역’을 고르면, 그 지역 권역을 선택한 제휴 중개사가 매도 상담용으로 노출돼요.</li>
+      <li><b>노출 순서</b> — ① 그 단지 매물 보유 ② 추천 단지와 같은 동 사무소 ③ 같은 시·군·구 사무소 ④ 추가 권역. 같은 순위끼리는 번갈아 노출해 기회를 고르게 나눕니다.</li>
+      <li><b>매물 단지</b> — 최대 10개, 노출 권역 3곳 안의 단지만 등록돼요. 30일마다 [매물 보유 재확인]을 눌러야 상위 노출이 유지되고, 확인이 없으면 지역 노출로 자동 전환돼요.</li>
       <li><b>승인</b> — 신청 후 중개사무소 등록번호를 확인하고 승인해요. 리포트에는 ‘제휴·광고’로 표시돼요.</li>
     </ul>
     <div id="notReady" class="notice" style="display:none">제휴 신청 접수를 준비하고 있어요. 곧 열립니다.</div>
@@ -239,9 +243,9 @@ p.foot{background:none;border-top:1px solid var(--line);padding:16px 0 0}
     <table class="price">
       <thead><tr><th>상품</th><th>내용</th><th>30일 이용권</th><th>90일 이용권(10% 할인)</th></tr></thead>
       <tbody>
-        <tr><td><b>기본</b></td><td>사무소 구 + 원하는 구 2곳<br>추천·비교 단지 카드 노출 · 성과표</td><td class="big">29,000원<small>/30일</small></td><td><b>78,300원</b><br><span class="disc">창립 제휴 처음 90일 60,900원</span></td></tr>
+        <tr><td><b>기본</b></td><td>사무소 권역 + 원하는 권역 2곳<br>추천·비교 단지 카드 노출 · 성과표</td><td class="big">29,000원<small>/30일</small></td><td><b>78,300원</b><br><span class="disc">창립 제휴 처음 90일 60,900원</span></td></tr>
         <tr class="pre"><td><b>프리미엄</b><span class="tag2">추천</span></td><td>기본 전부 +<br>매물 보유 단지 10곳 <b>[매물 보유] 배지·맨 앞 노출</b></td><td class="big">49,000원<small>/30일</small></td><td><b>132,300원</b><br><span class="disc">창립 제휴 처음 90일 102,900원</span></td></tr>
-        <tr><td><b>소속 공인중개사</b></td><td>소속 사무소 구 + 원하는 구 2곳<br>추천·비교 단지 카드에 <b>상담 가능 공인중개사</b>로 노출 · 성과표 (매물 배지 없음)</td><td class="big">19,000원<small>/30일</small></td><td><b>51,300원</b><br><span class="disc">창립 제휴 처음 90일 39,900원</span></td></tr>
+        <tr><td><b>소속 공인중개사</b></td><td>소속 사무소 권역 + 원하는 권역 2곳<br>추천·비교 단지 카드에 <b>상담 가능 공인중개사</b>로 노출 · 성과표 (매물 배지 없음)</td><td class="big">19,000원<small>/30일</small></td><td><b>51,300원</b><br><span class="disc">창립 제휴 처음 90일 39,900원</span></td></tr>
       </tbody>
     </table>
     <p class="small">소속 공인중개사는 우리 사이트에서 <b>상담만</b> 하고, 실제 중개는 소속 사무소를 통해 진행해요.</p>
@@ -274,7 +278,7 @@ p.foot{background:none;border-top:1px solid var(--line);padding:16px 0 0}
       <label class="plan"><input type="radio" name="atype" value="member"> <b>소속 공인중개사</b><p>중개사무소에 소속(고용신고)된 공인중개사 · 상담 전용</p></label>
     </div>
     <div class="plans" id="planBox">
-      <label class="plan"><input type="radio" name="plan" value="basic"> <b>기본</b><div class="p">30일 29,000원 <small>· 90일 78,300원</small></div><p>3개 구 추천·비교 단지 카드 노출 · 성과표</p></label>
+      <label class="plan"><input type="radio" name="plan" value="basic"> <b>기본</b><div class="p">30일 29,000원 <small>· 90일 78,300원</small></div><p>3개 권역 추천·비교 단지 카드 노출 · 성과표</p></label>
       <label class="plan"><input type="radio" name="plan" value="premium" checked> <b>프리미엄</b><div class="p">30일 49,000원 <small>· 90일 132,300원</small></div><p>기본 + 매물 보유 단지 10곳 [매물 보유] 맨 앞 노출</p></label>
     </div>
     <h3>이용 기간 <small style="font-weight:600;color:var(--muted)">한 번에 최대 90일 · 자동 결제 없음</small></h3>
@@ -293,8 +297,8 @@ p.foot{background:none;border-top:1px solid var(--line);padding:16px 0 0}
       <div class="field"><label>전화번호 *</label><input id="a_phone" inputmode="tel" placeholder="010-0000-0000"></div>
       <div class="field"><label for="a_kakao">카카오톡 채팅 링크(오픈채팅 또는 채널)</label><input id="a_kakao" inputmode="url" autocomplete="off" placeholder="https://open.kakao.com/o/..."><small class="kkerr" id="a_kakao_err" role="alert" style="color:#A23B2A;font-weight:700"></small><small>선택 — 넣으면 고객 화면에 노란 ‘카카오톡 채팅’ 버튼이 생기고, PC 고객에게는 QR코드로 보여 줘요.<br>만드는 법: 카카오톡 → 오픈채팅 → 1:1 채팅방 만들기 → 링크 복사<br>또는 카카오톡 채널 관리자센터 → 채널 → 채팅 URL 복사 (https://pf.kakao.com/_…/chat)</small></div>
       <div class="field"><label>사무소 시·도 *</label><select id="a_sido"></select></div>
-      <div class="field"><label>사무소 구(시·군) *</label><select id="a_og"></select></div>
-      <div class="field"><label>사무소 동</label><input id="a_dong" placeholder="예: 대치동"><small>추천 단지와 같은 동이면 우선 노출돼요.</small></div>
+      <div class="field"><label>사무소 시·군·구 *</label><select id="a_og"></select></div>
+      <div class="field"><label for="a_dong">사무소 동(읍·면) *</label><select id="a_dong"><option value="">먼저 시·군·구를 고르세요</option></select><small>사무소 권역이 이 동으로 정해져요. 추천 단지와 같은 동이면 우선 노출돼요.</small></div>
     </div>
     <div class="grid" style="margin-top:12px">
       <div class="field"><label>사업자등록번호 (세금계산서용)</label><input id="a_biz" inputmode="numeric" placeholder="000-00-00000"></div>
@@ -379,59 +383,96 @@ const sggsOf = sidoName => Object.keys(IX.sgg).filter(c=>IX.sgg[c].sido===sidoNa
 const sidoByName = n => IX.sido.find(s=>s.name===n);
 const nice = m => String(m).replace(/\b\d{5}\b/g, c=>IX&&IX.sgg[c]?IX.sgg[c].name:c);
 
-/* 지역(추가 2개 구) + 매물 단지 편집기 */
+/* ---------- 노출 권역(engine #416 — 전국 공인중개사사무소 수로 나눈 권역) ----------
+   사무소 권역 1곳 = 사무소 시·군·구 + 사무소 동으로 자동(바꿀 수 없음), 추가 권역 2곳 = 같은 시·도(세종은 대전·청주·공주 포함)에서 언제든 변경 */
+let ZF = null, ZD = {}, ZBY = {};
+const ZNEAR = {'36110':['30','43111','43112','43113','43114','44150']};
+async function loadZones(){
+  const r = await fetch(JB.SITE ? JB.SITE + 'data/agent-zones.json' : '../data/agent-zones.json', {cache:'no-cache'}); ZF = await r.json();
+  ZF.zones.forEach(z=>{ ZBY[z.id]=z; const d = ZD[z.sgg] || (ZD[z.sgg]={}); z.members.forEach(m=>{ d[m[1]] = z.id; }); });
+}
+const zName = id => ZBY[id] ? ZBY[id].name : String(id||'');
+const zDongs = id => ZBY[id] ? ZBY[id].members.map(m=>m[1]) : [];
+function zoneOf(g, dong){ const d = ZD[g]; if (!d) return ''; const e = String(dong||'').trim().split(/\s+/)[0]; return d[e] || d[e.replace(/\d+(동)$/,'$1')] || ''; }
+function officeZone(g, dong){
+  const z = zoneOf(g, dong); if (z) return z;
+  const zs = ZF && ZF.sgg[g] ? ZF.sgg[g].zones : []; if (zs.length===1) return zs[0];
+  return zs.slice().sort((a,b)=>(ZBY[b]||{n:0}).n-(ZBY[a]||{n:0}).n)[0] || '';
+}
+const nearOk = (og, id) => { const g = id.slice(0,5); if (g.slice(0,2)===og.slice(0,2)) return true; const ok=(a,b)=>(ZNEAR[a]||[]).some(p=>b.indexOf(p)===0); return ok(og,g)||ok(g,og); };
+const sggList = sidoName => ZF ? Object.keys(ZF.sgg).filter(c=>ZF.sgg[c].sido===sidoName).sort((a,b)=>ZF.sgg[a].name.localeCompare(ZF.sgg[b].name,'ko')) : [];
+const zSggName = g => ZF && ZF.sgg[g] ? ZF.sgg[g].name : sggName(g);
+const nice2 = m => nice(String(m)).replace(/\b\d{5}-\d{2}\b/g, zName);
+
+/* 추가 권역 2곳 + 매물 단지 편집기 */
 function makeEditor(el, o){
-  const st = {premium:o.premium!==false, sido:o.sido, og:o.og, extras:[...(o.extras||[])], danji:(o.danji||[]).map(d=>({...d})), used:o.used||{}, mine:new Set(o.extras||[])};
-  function regions(){ return [st.og, ...st.extras].filter(Boolean); }
+  const st = {premium:o.premium!==false, sido:o.sido, og:o.og, dong:o.dong||'', extras:[...(o.extras||[])], danji:(o.danji||[]).map(d=>({...d})), used:o.used||{}, mine:new Set(o.extras||[]), q:''};
+  function office(){ return st.og ? officeZone(st.og, st.dong) : ''; }
+  function regions(){ return [office(), ...st.extras].filter(Boolean); }
+  function inRegions(code, dong){ const rg = regions(), z = zoneOf(code, dong); return z ? rg.includes(z) : rg.some(r=>r.slice(0,5)===code); }
+  function chip(id){
+    const z = ZBY[id]; if (!z) return '';
+    if (id===office()) return `<button class="chip office" disabled title="${esc(zDongs(id).join(', '))}">${esc(z.name)} · 사무소 권역</button>`;
+    const on = st.extras.includes(id), full = !on && !st.mine.has(id) && (st.used[id]||0) >= RULE.slot;
+    return `<button class="chip ${on?'on':''}" data-z="${id}" ${full?'disabled':''} title="${esc(zDongs(id).join(', '))}">${esc(z.name)}${full?'<span class="full">마감</span>':''}</button>`;
+  }
   function draw(){
-    const list = st.sido ? sggsOf(st.sido.name) : [];
-    const chips = list.map(c=>{
-      if (c===st.og) return `<button class="chip office" disabled>${esc(sggName(c))} · 사무소</button>`;
-      const on = st.extras.includes(c);
-      const full = !on && !st.mine.has(c) && (st.used[c]||0) >= RULE.slot;
-      return `<button class="chip ${on?'on':''}" data-g="${c}" ${full?'disabled':''}>${esc(sggName(c))}${full?'<span class="full">마감</span>':''}</button>`;
+    const off = office(), now = Date.now();
+    const sggs = st.og ? Object.keys(ZF.sgg).filter(g=>nearOk(st.og, g)).sort((a,b)=>(a.slice(0,2)===st.og.slice(0,2)?0:1)-(b.slice(0,2)===st.og.slice(0,2)?0:1) || zSggName(a).localeCompare(zSggName(b),'ko')) : [];
+    const q = st.q.replace(/\s/g,'');
+    const groups = sggs.map(g=>{
+      const zs = ZF.sgg[g].zones.filter(id=>!q || zName(id).replace(/\s/g,'').includes(q) || zDongs(id).some(d=>d.includes(q)) || zSggName(g).replace(/\s/g,'').includes(q));
+      if (!zs.length) return '';
+      const open = q || g===st.og || zs.some(id=>st.extras.includes(id));
+      return `<details class="zg" ${open?'open':''}><summary>${esc(zSggName(g))} <small>${ZF.sgg[g].zones.length>1?`권역 ${ZF.sgg[g].zones.length}곳`:'권역 1곳(시·군·구 전체)'}</small></summary><div class="chips">${zs.map(chip).join('')}</div></details>`;
     }).join('');
-    const now = Date.now();
+    const picked = regions().map((id,i)=>`<li><b>${i===0?'사무소 권역':'추가 권역 '+i}</b> ${esc(zName(id))}<small>${esc(zDongs(id).join(' · '))}</small></li>`).join('');
     el.innerHTML = `
-      <h3>추가 노출 지역 <small>사무소 구 외 최대 ${RULE.maxExtra}개 구 · 같은 시·도 · 언제든 변경 가능</small></h3>
-      ${st.og ? `<div class="chips">${chips}</div>` : `<p class="field"><small>먼저 사무소 시·도와 구를 선택하세요.</small></p>`}
-      ${st.premium ? `<h3>매물 보유 단지 <small>최대 ${RULE.maxDanji}개 · 위 3개 구 안의 단지 · ${RULE.confirmDays}일마다 재확인</small></h3>
+      <h3>노출 권역 <small>사무소 권역 1곳(자동) + 추가 권역 최대 ${RULE.maxExtra}곳 · 같은 시·도 · 언제든 변경 가능</small></h3>
+      <p class="field"><small>권역은 전국 공인중개사사무소 수(공공데이터포털 표준데이터${ZF&&ZF.asOf?' '+esc(ZF.asOf)+' 기준':''})로 나눴어요. 사무소가 많은 곳은 동 몇 개씩, 적은 곳은 시·군·구 전체가 한 권역이에요. 권역 이름을 누르면 고르고, 다시 누르면 빠져요.</small></p>
+      ${st.og ? `${off?'':`<p class="field"><small style="color:var(--red)">사무소 동을 고르면 사무소 권역이 정해져요.</small></p>`}
+        <ul class="zpick">${picked}</ul>
+        <div class="search"><input id="${el.id}_zq" placeholder="동·읍·면 이름으로 권역 찾기 (예: 풍무동)" value="${esc(st.q)}"></div>
+        <div class="zlist">${groups || '<small>찾는 권역이 없어요.</small>'}</div>` : `<p class="field"><small>먼저 사무소 시·도, 시·군·구, 동을 선택하세요.</small></p>`}
+      ${st.premium ? `<h3>매물 보유 단지 <small>최대 ${RULE.maxDanji}개 · 위 노출 권역 안의 단지 · ${RULE.confirmDays}일마다 재확인</small></h3>
       <div class="search"><input id="${el.id}_q" placeholder="단지명 또는 동 이름으로 검색"></div>
       <div class="results" id="${el.id}_r"></div>
       <p class="field"><small>리포트가 추천할 수 있는 단지(최근 3년 실거래가 충분한 단지)만 검색돼요.</small></p>
       <div class="sel">${st.danji.map((d,i)=>{
         const age = d.at ? Math.floor((now-new Date(d.at).getTime())/86400000) : 0;
         const tag = d.at ? (age>RULE.confirmDays ? `<i class="old">재확인 필요</i>` : `<i>확인 ${age}일 전</i>`) : '';
-        return `<span>${esc(d.n)} <small>${esc(sggName(d.k.split('|')[0]))}</small>${tag}<button data-rm="${i}" aria-label="삭제">×</button></span>`;
-      }).join('') || '<small style="color:var(--muted)">등록한 단지가 없어요. 지역 노출만 돼요.</small>'}</div>` : `<h3>매물 보유 단지</h3><div class="lock">매물 보유 단지 [매물 보유] 맨 앞 노출은 <b>프리미엄</b> 상품 전용이에요.</div>`}`;
-    el.querySelectorAll('.chip[data-g]').forEach(b=>b.onclick=()=>{
-      const g=b.dataset.g;
-      if (st.extras.includes(g)) st.extras = st.extras.filter(x=>x!==g);
-      else { if (st.extras.length>=RULE.maxExtra){ alert(`추가 지역은 ${RULE.maxExtra}개 구까지예요. 하나를 먼저 해제하세요.`); return; } st.extras.push(g); }
-      const rg = regions(); st.danji = st.danji.filter(d=>rg.includes(d.k.split('|')[0]));
+        return `<span>${esc(d.n)} <small>${esc(zSggName(d.k.split('|')[0]))} ${esc(d.k.split('|')[1]||'')}</small>${tag}<button data-rm="${i}" aria-label="삭제">×</button></span>`;
+      }).join('') || '<small style="color:var(--muted)">등록한 단지가 없어요. 권역 노출만 돼요.</small>'}</div>` : `<h3>매물 보유 단지</h3><div class="lock">매물 보유 단지 [매물 보유] 맨 앞 노출은 <b>프리미엄</b> 상품 전용이에요.</div>`}`;
+    el.querySelectorAll('.chip[data-z]').forEach(b=>b.onclick=()=>{
+      const id=b.dataset.z;
+      if (st.extras.includes(id)) st.extras = st.extras.filter(x=>x!==id);
+      else { if (st.extras.length>=RULE.maxExtra){ alert(`추가 권역은 ${RULE.maxExtra}곳까지예요. 고른 권역 하나를 먼저 눌러 빼 주세요.`); return; } st.extras.push(id); }
+      st.danji = st.danji.filter(d=>{ const p=d.k.split('|'); return inRegions(p[0], p[1]); });
       draw();
     });
+    const zq = $(el.id+'_zq'); if (zq){ zq.oninput = ()=>{ st.q = zq.value; const pos = zq.selectionStart; draw(); const n=$(el.id+'_zq'); if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} } }; }
     el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ st.danji.splice(+b.dataset.rm,1); draw(); });
-    const q = $(el.id+'_q'), r = $(el.id+'_r');
-    if (!q) return;
+    const qi = $(el.id+'_q'), r = $(el.id+'_r');
+    if (!qi) return;
     const aptMatch=(hay,q,gu)=>{ const n=x=>String(x||'').replace(/\s|아파트/g,'').toLowerCase(); hay=n(hay); q=n(q); if(!q||hay.includes(q)) return true;
-      const st=n(gu).replace(/(구|시|군)$/,''); const q2=st?q.split(st).join(''):q; if(q2&&hay.includes(q2)) return true;
+      const sg=n(gu).replace(/(구|시|군)$/,''); const q2=sg?q.split(sg).join(''):q; if(q2&&hay.includes(q2)) return true;
       if(q2.length<3) return false; let i=0; for(const ch of hay){ if(ch===q2[i]) i++; if(i===q2.length) return true; } return false; };
-    q.oninput = async ()=>{
-      const t = q.value.trim().replace(/\s/g,''); if (!t || !st.sido || !st.og){ r.innerHTML=''; return; }
-      const units = await loadUnits(st.sido.id); const rg = regions();
-      const hits = units.filter(u=>rg.includes(u.code) && aptMatch(u.apt+u.dong, t, sggName(u.code))).slice(0,30);
+    qi.oninput = async ()=>{
+      const t = qi.value.trim().replace(/\s/g,''); if (!t || !st.sido || !st.og){ r.innerHTML=''; return; }
+      const sds = [...new Set(regions().map(id=>id.slice(0,2)))].map(p=>IX.sido.find(x=>Object.keys(IX.sgg).some(c=>c.slice(0,2)===p && IX.sgg[c].sido===x.name))).filter(Boolean);
+      const units = [].concat(...await Promise.all(sds.map(x=>loadUnits(x.id))));
+      const hits = units.filter(u=>inRegions(u.code, u.dong) && aptMatch(u.apt+u.dong, t, sggName(u.code))).slice(0,30);
       r.innerHTML = hits.map(u=>`<div class="res" data-k="${esc(u.k)}" data-n="${esc(u.apt)}"><span><b>${esc(u.apt)}</b> <small>${esc(sggName(u.code))} ${esc(u.dong)}</small></span><small>3년 거래 ${u.n}건</small></div>`).join('')
-        || `<div class="res"><small>선택한 3개 구에서 찾지 못했어요.</small></div>`;
+        || `<div class="res"><small>고른 노출 권역에서 찾지 못했어요.</small></div>`;
       r.querySelectorAll('.res[data-k]').forEach(x=>x.onclick=()=>{
         if (st.danji.some(d=>d.k===x.dataset.k)) return;
         if (st.danji.length>=RULE.maxDanji){ alert(`매물 단지는 ${RULE.maxDanji}개까지예요.`); return; }
-        st.danji.push({k:x.dataset.k, n:x.dataset.n, at:''}); q.value=''; r.innerHTML=''; draw();
+        st.danji.push({k:x.dataset.k, n:x.dataset.n, at:''}); qi.value=''; r.innerHTML=''; draw();
       });
     };
   }
   draw();
-  return { get:()=>({extras:[...st.extras], danji:st.premium ? st.danji.map(d=>({k:d.k,n:d.n})) : []}), set(o2){ Object.assign(st,o2); draw(); } };
+  return { get:()=>({extras:[...st.extras], danji:st.premium ? st.danji.map(d=>({k:d.k,n:d.n})) : [], office:office()}), set(o2){ Object.assign(st,o2); draw(); } };
 }
 
 /* ---------- 신청 ---------- */
@@ -439,19 +480,25 @@ let applyEd = null;
 function setupApply(){
   const sel = $('a_sido');
   sel.innerHTML = `<option value="">선택</option>` + JDJ_KO.sortSido(IX.sido, s => s.name).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
-  const ogSel = $('a_og');
+  const ogSel = $('a_og'), dSel = $('a_dong');
+  const dongs = g => [...new Set([].concat(...((ZF.sgg[g]||{}).zones||[]).map(zDongs)))].sort((a,b)=>a.localeCompare(b,'ko'));
   const refresh = ()=>{
     const s = IX.sido.find(x=>x.id===sel.value);
-    ogSel.innerHTML = `<option value="">선택</option>` + (s ? sggsOf(s.name).map(c=>`<option value="${c}">${esc(sggName(c))}</option>`).join('') : '');
-    applyEd.set({sido:s||null, og:'', extras:[], danji:[]});
+    ogSel.innerHTML = `<option value="">선택</option>` + (s ? sggList(s.name).map(c=>`<option value="${c}">${esc(zSggName(c))}</option>`).join('') : '');
+    dSel.innerHTML = `<option value="">먼저 시·군·구를 고르세요</option>`;
+    applyEd.set({sido:s||null, og:'', dong:'', extras:[], danji:[]});
   };
   applyEd = makeEditor($('a_editor'), {sido:null, og:'', used:{}, premium:true});
   document.querySelectorAll('input[name=plan]').forEach(r=>r.onchange=()=>applyEd.set({premium: planVal()==='premium'}));
   document.querySelectorAll('input[name=atype]').forEach(r=>r.onchange=applyType); applyType();
   sel.onchange = refresh;
-  ogSel.onchange = ()=>{ applyEd.set({og:ogSel.value, extras:[], danji:[]}); };
+  ogSel.onchange = ()=>{
+    dSel.innerHTML = `<option value="">선택</option>` + (ogSel.value ? dongs(ogSel.value).map(d=>`<option>${esc(d)}</option>`).join('') : '');
+    applyEd.set({og:ogSel.value, dong:'', extras:[], danji:[]});
+  };
+  dSel.onchange = ()=>{ applyEd.set({dong:dSel.value, extras:[], danji:[]}); };
   if (A.ready) A.list().then(j=>{
-    const used = {}; (j.agents||[]).forEach(a=>a.r.forEach(g=>used[g]=(used[g]||0)+1));
+    const used = {}; (j.agents||[]).forEach(a=>(a.r||[]).forEach(g=>used[g]=(used[g]||0)+1));
     if (j.slot) RULE.slot = j.slot;
     applyEd.set({used});
   });
@@ -463,24 +510,24 @@ function setupApply(){
     const s = IX.sido.find(x=>x.id===$('a_sido').value);
     const ed = applyEd.get();
     const body = {action:'apply', reg:$('a_reg').value, office:$('a_office').value, ceo:$('a_ceo').value, phone:$('a_phone').value,
-      kakao:$('a_kakao').value, intro:$('a_intro').value, sido:s?s.name:'', og:$('a_og').value, ogName:$('a_og').value?sggName($('a_og').value):'',
+      kakao:$('a_kakao').value, intro:$('a_intro').value, sido:s?s.name:'', og:$('a_og').value, ogName:$('a_og').value?zSggName($('a_og').value):'',
       dong:$('a_dong').value, extras:ed.extras, danji:ed.danji, agree:true,
       plan:planVal(), term:termVal(), biz:$('a_biz').value, mail:$('a_mail').value,
-      type:typeVal(), name:$('a_name').value, lic:$('a_lic').value,
-      names:Object.fromEntries([$('a_og').value, ...ed.extras].filter(Boolean).map(c=>[c, sggName(c)]))};
+      type:typeVal(), name:$('a_name').value, lic:$('a_lic').value};
     if (body.type==='member' && (!body.name.trim()||!body.lic.trim()))return bad('소속 공인중개사는 본인 이름과 자격증 번호를 입력해 주세요.');
     if (!body.reg.trim()||!body.office.trim()||!body.ceo.trim()||!body.phone.trim()||!body.og)return bad('* 표시 항목을 모두 입력해 주세요.');
+    if (!body.dong)return bad('사무소 동(읍·면)을 골라 주세요. 사무소 권역이 여기서 정해져요.');
     const btn = $('a_submit'); SF.busy(btn, '접수 중…');
     try{
       const j = await A.post(body);
-      JDJ.track('agent_apply', {plan:body.plan, sgg:body.og, extras:body.extras.length, danji:body.danji.length});
-      $('a_done').innerHTML = `<div class="done"><b>신청이 접수됐어요.</b> 등록번호 확인 후 승인되면 리포트에 노출돼요.${j.waitlist&&j.waitlist.length?`<br><span style="color:var(--red)">일부 지역(${j.waitlist.map(sggName).join(', ')})은 자리가 마감되어 대기로 접수됐어요.</span>`:''}
+      JDJ.track('agent_apply', {plan:body.plan, sgg:body.og, zone:ed.office, extras:body.extras.length, danji:body.danji.length});
+      $('a_done').innerHTML = `<div class="done"><b>신청이 접수됐어요.</b> 등록번호 확인 후 승인되면 리포트에 노출돼요.<br><small>노출 권역: ${(j.zones||[ed.office,...ed.extras]).filter(Boolean).map(zName).map(esc).join(', ')}</small>${j.waitlist&&j.waitlist.length?`<br><span style="color:var(--red)">일부 권역(${j.waitlist.map(zName).join(', ')})은 자리가 마감되어 대기로 접수됐어요.</span>`:''}
         <p style="margin:10px 0 4px">관리코드 — 지역 변경·매물 재확인·성과 확인에 필요해요. 꼭 저장해 두세요.</p>
         <div class="code">${esc(j.code)}</div>
         ${payNote(body.plan, body.term)}</div>`;
       btn.style.display='none';
       SF.reveal($('a_done')); SF.toast('✓ 신청이 접수되었어요.');
-    }catch(e){ bad(nice(e.message)); }
+    }catch(e){ bad(nice2(e.message)); }
   };
 }
 
@@ -509,6 +556,8 @@ function drawManage(j){
       <div><span class="status ${m.status==='노출 중'?'live':''}">${esc(m.status)}</span> ${m.expires?`<small>~ ${esc(m.expires)}</small>`:''}</div>
     </div>
     ${m.waitMemo?`<div class="notice">${esc(m.waitMemo)}</div>`:''}
+    ${(m.moved||[]).length?`<div class="notice">노출 지역이 <b>권역</b>으로 바뀌었어요. 예전에 고른 ${m.moved.map(x=>`‘${esc(zSggName(x.from))} 전체’ → <b>${esc(x.toName||zName(x.to))}</b>`).join(', ')}(그 시·군·구에서 사무소가 가장 많은 권역)으로 옮겨 노출하고 있어요. 원하는 권역으로 바꿔 [저장]하세요. 이용 기간은 그대로예요.</div>`:''}
+    ${m.zone?`<p class="small">사무소 권역(자동·고정): <b>${esc(m.zoneName||zName(m.zone))}</b> — ${esc(zDongs(m.zone).join(' · '))}</p>`:''}
     <h3>이번 달 성과 <small>${months[0]||''}</small></h3>
     <div class="kpis">
       <div class="kpi main"><div class="k">추천 노출</div><div class="v">${T.rec||0}</div><small>추천 단지 카드에 표시</small></div>
@@ -552,17 +601,17 @@ function drawManage(j){
     if(!text) return; window.JDJ_SAVEFB.busy(b);
     try{ const r=await A.post({action:'reply', ...cred, id, text}); JDJ.track('agent_reply'); drawManage(r); const nb=document.querySelector(`[data-rps="${id}"]`); if(nb) window.JDJ_SAVEFB.ok(nb, '답글을 저장했어요.'); }catch(e){ window.JDJ_SAVEFB.err(b, nice(e.message)); }
   });
-  manageEd = makeEditor($('m_editor'), {sido, og:m.og, extras:m.extras, danji:m.danji, used:j.used, premium:(m.plan||'프리미엄')==='프리미엄'});
+  manageEd = makeEditor($('m_editor'), {sido, og:m.og, dong:m.dong, extras:m.extras, danji:m.danji, used:j.used, premium:(m.plan||'프리미엄')==='프리미엄'});
   $('m_save').onclick = async ()=>{
     const msg=$('m_msg2'), SF=window.JDJ_SAVEFB; msg.className='msg'; msg.textContent='';
     const ed = manageEd.get(), cred = JSON.parse(sessionStorage.getItem('jdj_agent')||'{}');
     if (!kakaoOk('m_kakao')){ SF.err('m_save', '카카오톡 채팅 링크 형식을 확인해 주세요.', { msg }); $('m_kakao').focus({preventScroll:true}); return; }
     const btn=$('m_save'); SF.busy(btn);
     try{
-      const r = await A.post({action:'update', ...cred, extras:ed.extras, danji:ed.danji, phone:$('m_phone').value, kakao:$('m_kakao').value, intro:$('m_intro').value, biz:$('m_biz').value, mail:$('m_mail').value, names:Object.fromEntries([ME.me.og, ...ed.extras].map(c=>[c, sggName(c)])), reconfirm:$('m_re').checked});
+      const r = await A.post({action:'update', ...cred, extras:ed.extras, danji:ed.danji, phone:$('m_phone').value, kakao:$('m_kakao').value, intro:$('m_intro').value, biz:$('m_biz').value, mail:$('m_mail').value, reconfirm:$('m_re').checked});
       JDJ.track('agent_update', {extras:ed.extras.length, danji:ed.danji.length, reconfirm:$('m_re').checked?1:0});
       drawManage(r); SF.ok('m_save', '저장됐어요. 리포트에는 5분 안에 반영돼요.', { msg: 'm_msg2' });   // 다시 그린 [저장] 바로 아래 + '✓ 저장했어요'
-    }catch(e){ SF.err('m_save', nice(e.message), { msg }); }
+    }catch(e){ SF.err('m_save', nice2(e.message) + ' (바뀐 내용은 저장되지 않았고, 예전 권역이 그대로 유지돼요.)', { msg }); }
   };
   $('m_out').onclick = ()=>{ sessionStorage.removeItem('jdj_agent'); $('m_area').style.display='none'; $('m_login').style.display=''; };
   $('m_login').style.display='none'; $('m_area').style.display='';
@@ -590,7 +639,7 @@ if (location.hash==='#manage') document.querySelector('.tab[data-p="manage"]').c
 (async function(){
   if (!TRIAL) $('trialNote').style.display='none';
   if (!A.ready){ $('notReady').style.display='block'; $('a_submit').disabled=true; $('m_go').disabled=true; }
-  try{ IX = await loadIndex(); setupApply(); setupManage(); }
+  try{ IX = await loadIndex(); await loadZones(); setupApply(); setupManage(); }
   catch(e){ $('a_msg').className='msg err'; $('a_msg').textContent='데이터를 불러오지 못했어요. 새로고침해 주세요.'; console.error(e); }
 })();
 </script>
