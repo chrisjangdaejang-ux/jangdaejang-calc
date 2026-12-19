@@ -74,13 +74,30 @@
 
   /* ---------- PDF ---------- */
   const abs = (base, p) => { try { return new URL(base + p, root.location.href).href; } catch (e) { return base + p; } };
+  /* 오래된 휴대폰 브라우저(크로미움 123 이하)는 ReadableStream 을 for await 로 못 돌려 pdf.js getTextContent 가 실패해요 — reg-upload.js polyRS 와 같은 보충 */
+  function polyRS() {
+    const RS = root.ReadableStream;
+    if (!RS || !RS.prototype || RS.prototype[Symbol.asyncIterator]) return;
+    const it = function (o) {
+      const rd = this.getReader(), keep = !!(o && o.preventCancel);
+      return {
+        next() { return rd.read().then(r => { if (r.done) try { rd.releaseLock(); } catch (e) {} return r; }); },
+        return(v) { if (!keep) try { rd.cancel(v).catch(() => {}); } catch (e) {} try { rd.releaseLock(); } catch (e) {} return Promise.resolve({ done: true, value: v }); },
+        [Symbol.asyncIterator]() { return this; }
+      };
+    };
+    try { Object.defineProperty(RS.prototype, Symbol.asyncIterator, { value: it, configurable: true, writable: true }); if (!RS.prototype.values) Object.defineProperty(RS.prototype, 'values', { value: it, configurable: true, writable: true }); } catch (e) {}
+  }
   let LIB = null;
   function pdfjs(base) {
+    polyRS();
     return LIB || (LIB = import(base + 'assets/vendor/pdfjs/pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = base + 'assets/vendor/pdfjs/pdf.worker.min.mjs'; return m; }).catch(e => { LIB = null; throw e; }));
   }
   /** PDF 열기 → pdf.js 문서. 실패는 code 로: 'password'(비밀번호 필요) · 'badpass'(비밀번호 틀림) · 'broken'(손상·PDF 아님) · 'lib'(라이브러리 못 불러옴) */
   async function pdfOpen(buf, base, password) {
-    let m;
+    let m, head = false;
+    for (let i = 0, n = Math.min(buf.length, 1024); i + 4 < n && !head; i++) head = buf[i] === 37 && buf[i + 1] === 80 && buf[i + 2] === 68 && buf[i + 3] === 70 && buf[i + 4] === 45;   // '%PDF-'
+    if (!head) throw Object.assign(new Error('broken'), { code: 'broken' });
     try { m = await pdfjs(base); } catch (e) { throw Object.assign(new Error('lib'), { code: 'lib' }); }
     try {
       return await m.getDocument({ data: buf, password: password || undefined, cMapUrl: base + 'assets/vendor/pdfjs/cmaps/', cMapPacked: true, isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise;
