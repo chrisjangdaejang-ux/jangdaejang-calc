@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       vw: { description: '브이월드 영업 상태 대조(1=함, 0=안 함)', required: false, default: '1' }
-      mode: { description: 'direct(저장소 비밀값 DATA_GO_KR_KEY 로 바로) · gas(서버 경유 — 서버 속성에 키가 있을 때)', required: false, default: 'direct' }
+      mode: { description: 'direct(저장소 비밀값 DATA_GO_KR_KEY 로 바로) · reg(국토부 등록현황 시군구 집계) · gas(서버 경유 — 서버 속성에 키가 있을 때)', required: false, default: 'direct' }
 permissions:
   contents: write
 concurrency:
@@ -31,20 +31,20 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
           VW: ${{ github.event.inputs.vw || '1' }}
-        run: node tools/agent-census.js --mode "$MODE" $([ "$VW" = "0" ] && echo --no-vw)
+        run: |
+          if [ "$MODE" = reg ]; then node tools/agent-reg-fetch.js; else node tools/agent-census.js --mode "$MODE" $([ "$VW" = "0" ] && echo --no-vw); fi
       - name: 권역 표와 비교(있으면)
         if: always()
         run: test -f out/agent-census.json && node tools/agent-zones-build.js --check-census out/agent-census.json || true
       - name: 결과(숫자만)를 별도 브랜치에 올림 — 저장소 main 에는 쓰지 않음(권역 표 반영은 PR)
-        if: always() && hashFiles('out/agent-census.json') != ''
+        if: always() && (hashFiles('out/agent-census.json') != '' || hashFiles('out/agent-reg.json') != '')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git fetch --depth 1 origin agent-census-out 2>/dev/null && git checkout -B agent-census-out FETCH_HEAD || git checkout --orphan agent-census-out
-          git rm -rq --cached . 2>/dev/null || true
-          mkdir -p census && cp out/agent-census.json census/agent-census.json
-          git add census/agent-census.json && git commit -qm "전국 중개사무소 수 집계 ${{ github.run_id }} (숫자만)" && git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:agent-census-out
+          if git fetch --depth 1 origin agent-census-out 2>/dev/null; then git checkout -f -B agent-census-out FETCH_HEAD; else git checkout --orphan agent-census-out && git rm -rq --cached . ; fi
+          mkdir -p census; for f in agent-census agent-reg; do test -f out/$f.json && cp out/$f.json census/$f.json && git add census/$f.json; done
+          git commit -qm "전국 중개사무소 수 집계 ${{ github.run_id }} (숫자만)" && git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:agent-census-out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
