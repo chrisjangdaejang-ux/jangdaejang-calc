@@ -499,6 +499,9 @@
         if (/(청약|분양|당첨)/.test(q) && /(계약금|중도금|잔금|전매|일정|공고|발표)/.test(q) && !/(가점|점수|몇\s*점)/.test(q)) return nomatch();
         const st = G.chatStart(q, D, ctx, { m: {}, from: {} }); if (!st.id) return nomatch();
         const sc = D.sc.find(x => x.id === st.id); if (!sc) return nomatch();
+        /* calc #385: 주택 매매 대출 시나리오(대출 한도·예산·특례대출 등)는 상가·건물·토지·오피스텔 매수나 전세·월세 보증금(임차) 문장에 쓰지 않음
+           ('금천구 상가 3억 대출'이 '3억 원 집이면 1억 2,000만 원'으로 나오던 것) — 대화 전체 경계는 assistant-hybrid 가 같은 모듈로 한 번 더 */
+        { const DS = M(P, 'DSCOPE', 'JDJ_DSCOPE', './asst-deal-scope.js'); if (DS && DS.HOUSE_LOAN_SC[sc.id] && DS.blockOf(DS.read([q], { G }))) return nomatch(); }
         let Q = null; try { const E = await P.calcEnv(sc, st.a); Q = G.quick(sc, Object.assign({}, st.a), E); } catch (e) { Q = null; }
         const nx = G.chatNext(st, D, Q);
         const sr = ((Q && Q.card && Q.card.src) || []).map(k => D.src && D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' }));

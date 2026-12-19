@@ -1,0 +1,299 @@
+/* 대화 거래 범위(calc #385 배포차단 — 2026-12-19 실제 AI 시험 MX029·MX032):
+   주택 매매 전용 도구(loan_limit·afford, 계산기 카드의 주택 대출 시나리오)를 상가·건물·토지·오피스텔 매수나 전세·월세 보증금(임차) 질문에 부르거나 답하지 않게,
+   대화 전체 사용자 말(정정 포함)로 '무슨 부동산을(종류) · 사는지 빌리는지(거래) · 어디(지역) · 어떤 금액이 무엇인지(금액 역할)'를 확정해 도구 호출 전에 검사해요.
+   ① 종류: 마지막으로 분명히 말한 종류('상가 말고 아파트'의 상가는 뺌, '상가 근처 아파트'는 아파트) — 대화가 이어지는 동안 그대로 유지
+   ② 거래: 전세·월세 보증금으로 들어가는 말 = 임차(lease), 사는 말 = 매수(buy). '보증금 500만으로 정정'·'신혼부부면?'처럼 거래 말이 없으면 앞 거래 유지
+   ③ 지역: 시·군·구(시·도) 이름에서만 — 지역이 그대로면 대출 지역 구분(규제지역·수도권·지방)도 그대로(같은 금천구가 지방으로 바뀌던 것)
+   ④ 금액 역할: 가격·예산·현금·보증금·월세·기존 대출·소득 + 정정 이력. '아 예사는 10억이야'(예산 오타)처럼 역할이 불분명하면 매매가를 바꾸지 않고 짧게 확인
+   전용 도구·공식 기준이 없는 상가 담보대출·임차 보증금 대출은 확인 방법과 조건부 안내만(한도 숫자를 지어내지 않음).
+   브라우저 window.JDJ_DSCOPE, node require. 시험: node tools/critical-385-test.js */
+(function (root) {
+  'use strict';
+  const flat = s => String(s || '').replace(/\s/g, '');
+  const jong = w => { const c = String(w || '').slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 > 0; };   // 받침 있음
+  const won = v => { v = Math.round(+v || 0); const e = Math.floor(v / 10000), m = v % 10000; return (e ? e + '억' + (m ? ' ' : '') : '') + (m ? m.toLocaleString('ko-KR') + '만' : e ? '' : '0만') + ' 원'; };
+
+  /* ---------- 종류 ---------- */
+  const KIND_KO = { house: '주택', shop: '상가', building: '건물', land: '토지', offi: '오피스텔', mixed: '상가주택' };
+  const NONHOUSE = { shop: 1, building: 1, land: 1, offi: 1 };
+  const K_RX = [
+    ['mixed', /(상가주택|점포겸용|근린주택|상가겸용)/g],
+    ['building', /(상가건물|꼬마빌딩|통건물|빌딩|건물)/g],
+    ['shop', /(상가|점포|가게|근린생활시설|근린생활|근생|사무실|지식산업센터|지산|공장|창고)/g],
+    ['land', /(토지|땅|임야|농지|나대지|전답|대지(?!지분))/g],
+    ['offi', /(오피스텔)/g],
+    ['house', /(아파트|빌라|다세대|연립|단독주택|다가구|원룸|투룸|쓰리룸|주택|분양권|입주권)/g]];
+  /** 한 문장에서 '대상' 종류 — 부정·위치 수식·집 수 낱말은 빼고 봄. 둘 이상이면 사는·대출 말에 가까운 쪽, 그래도 모르면 '' */
+  function kindOf(text) {
+    let s = String(text || '');
+    s = s.replace(/(무주택\S*|유주택\S*|\d\s*주택\S*|[일이삼]\s*주택자?|다주택\S*|주택\s*수|주택담보대출|주담대|주택\s*임대차|주택도시\S*|주택금융\S*)/g, ' ');
+    s = s.replace(/(상가|점포|가게|건물|빌딩|토지|땅|오피스텔|아파트|빌라|주택|사무실|원룸)\s*(?:은|는|이|가|을|를)?\s*(?:말고|아니고|아니라|아닌|제외하고|제외|빼고|대신)/g, ' ');
+    s = s.replace(/(상가|점포|가게|건물|빌딩|사무실|공장|역|학교|공원)\s*(?:근처|옆|주변|인근|앞|뒤|가까운|있는|많은|밀집|딸린)/g, ' ');
+    s = s.replace(/(아파트|빌라|주택)\s*(?:단지\s*)?(?:내|안)?\s*(?=상가)/g, ' ');   // '아파트 단지 내 상가' = 상가
+    const hits = [];
+    K_RX.forEach(([k, re]) => { re.lastIndex = 0; let m; while ((m = re.exec(s))) { if (k === 'shop' && hits.some(h => h.k === 'building' && h.i <= m.index && m.index < h.i + h.len)) continue; if (k === 'shop' && /상가$/.test(m[0]) && hits.some(h => h.k === 'mixed' && h.i === m.index)) continue; if (k === 'house' && hits.some(h => h.k === 'mixed' && m.index >= h.i && m.index < h.i + h.len)) continue; hits.push({ k, i: m.index, len: m[0].length }); } });
+    const ks = Array.from(new Set(hits.map(h => h.k)));
+    if (!ks.length) return '';
+    if (ks.length === 1) return ks[0];
+    if (ks.indexOf('mixed') >= 0) return 'mixed';
+    /* 둘 이상: '아파트 팔고 상가 사려는데' — 사는·대출 말 바로 앞 종류 */
+    const vm = /(사려|사고\s*싶|사면|살까|매수|매입|구입|구매|대출|담보|한도|들어가|임차|빌리)/.exec(s);
+    if (vm) { const before = hits.filter(h => h.i < vm.index).sort((a, b) => b.i - a.i)[0]; if (before) return before.k; }
+    return '';
+  }
+
+  /* ---------- 거래(매수 / 임차) ---------- */
+  const RENT_W = /(전세|월세|반전세|보증금|전월세|임차)/;
+  const BUY_W = /(매매|매수|매입|구입|구매|사려|살려고|사고싶|사면|살까|사도될|산다면|사는게|사는거|분양받|낙찰|내집마련|갭투자|전세끼|세끼고|살집)/;
+  const LANDLORD_W = /(월세받|월세를받|세놓|세를놓|임대놓|세입자(를)?(받|들이|구하)|임대수익|월세수익|수익률|임대료받)/;
+  const LOAN_W = /(대출|한도|빌릴|빌려|융자|자금마련|대출받)/;
+  /** 한 문장의 거래: 'buy' | 'lease' | '' (말 없음 — 앞 거래 유지) */
+  function dealOf(text, G, roles) {
+    const f = flat(text).replace(/무주택\S*/g, '').replace(/[일이삼사오육칠팔구십백천]+(억|천만|백만|만|천)원?/g, 'N$1');   // '월 팔십만'의 '팔'은 판다는 말이 아님
+    if (LANDLORD_W.test(f)) return 'buy';
+    const ri = G && G.rentIntent ? G.rentIntent(f) : '';
+    if (ri === 'buy') return 'buy';
+    if (ri === 'lease') return 'lease';
+    if (RENT_W.test(f)) {
+      if (BUY_W.test(f)) return 'buy';
+      if (LOAN_W.test(f) || /(들어가|들어갈|이사|구하|구해|얻으|얻을|계약)/.test(f)) return 'lease';
+      if ((roles || []).some(r => r === 'deposit' || r === 'rent')) return 'lease';
+      return '';
+    }
+    if (BUY_W.test(f)) return 'buy';
+    return '';
+  }
+
+  /* ---------- 지역 ---------- */
+  const SIDO = [
+    [/(서울특별시|서울시|서울)/, '서울', ['11']], [/(부산광역시|부산)/, '부산', ['26']], [/(대구광역시|대구)/, '대구', ['27']], [/(인천광역시|인천)/, '인천', ['28']],
+    [/(광주광역시|(?<!경기\s*)광주(?!시))/, '광주', ['29', '12']], [/(대전광역시|대전)/, '대전', ['30']], [/(울산광역시|울산)/, '울산', ['31']], [/(세종특별자치시|세종)/, '세종', ['36']],
+    [/(경기도|경기)/, '경기', ['41']], [/(강원특별자치도|강원도|강원)/, '강원', ['42', '51']], [/(충청북도|충북)/, '충북', ['43']], [/(충청남도|충남)/, '충남', ['44']],
+    [/(전북특별자치도|전라북도|전북)/, '전북', ['45', '52']], [/(전라남도|전남)/, '전남', ['46', '12']], [/(경상북도|경북)/, '경북', ['47']], [/(경상남도|경남)/, '경남', ['48']], [/(제주특별자치도|제주도|제주)/, '제주', ['50']]];
+  const METRO = { 서울: 1, 인천: 1, 경기: 1 };
+  /** 한 문장의 지역: { code(5자리), name, short } 또는 시·도만 { short, codes } 또는 null */
+  function regionOf(text, G, ex) {
+    const t = String(text || '');
+    if (G && G.extract) { try { const x = G.extract(t, ex || {}); if (x && x.region && /^\d{5}$/.test(String(x.region.code || ''))) return { code: x.region.code, name: x.region.name, short: x.region.short || '' }; } catch (e) { /* 지역 못 읽음 */ } }
+    /* 시·군·구 이름(목록이 있으면) — '금천구'·'순천시'·'해남군' */
+    const list = (ex && ex.sgg) || [];
+    let best = null;
+    for (const g of list) { const nm = String(g.name || ''); const last = nm.split(/\s+/).pop(); if (!last || last.length < 2) continue;
+      const i = t.indexOf(last); if (i < 0) continue;
+      if (/^(중구|동구|서구|남구|북구|강서구)$/.test(last) && t.indexOf(g.short || '@@') < 0 && !(g.sido && t.indexOf(g.sido) >= 0)) continue;   // 같은 이름 구는 시·도를 함께 말했을 때만
+      if (!best || last.length > best.len) best = { code: g.code, name: nm, short: g.short || '', len: last.length }; }
+    if (best) return { code: best.code, name: best.name, short: best.short };
+    for (const [re, short, codes] of SIDO) if (re.test(t)) return { short, codes, name: short };
+    return null;
+  }
+  /** 지역 → 대출 지역 구분(reg 규제지역 · capfree 수도권 비규제 · local 지방). 시·도만 알고 안에서 갈리면(경기) '' */
+  function groupOf(rg, R, REG, today) {
+    if (!rg || !R || !R.groupOf) return '';
+    if (rg.code) return R.groupOf(rg.code);
+    const list = REG && REG.regList ? REG.regList(today || (REG.today ? REG.today() : undefined)) : [];
+    const regIn = list.filter(c => (rg.codes || []).some(p => String(c).indexOf(p) === 0));
+    if (rg.short === '서울') return R.REGION && R.REGION.reg && R.REGION.reg.v && R.REGION.reg.v.seoulAll ? 'reg' : '';
+    if (regIn.length) return '';
+    return METRO[rg.short] ? 'capfree' : 'local';
+  }
+
+  /* ---------- 금액 역할 ---------- */
+  const LABELS = {
+    price: ['매매가', '매매', '가격', '집값', '시세', '매수가', '매입가', '분양가', '값', '상가', '건물', '빌딩', '아파트', '빌라', '토지', '땅', '오피스텔', '주택', '집', '물건', '매물', '호가'],
+    budget: ['예산', '총예산', '자금', '자기자금', '가용자금', '여윳돈', '종잣돈', '종자돈'],
+    cash: ['현금', '가진돈', '모은돈', '모아둔돈', '저축', '예금', '내돈'],
+    deposit: ['보증금', '전세금', '전세', '반전세', '월세보증금'],
+    rent: ['월세', '월', '임대료', '차임', '렌트비'],
+    debt: ['대출', '기존대출', '빚', '대출잔액', '잔액', '신용대출', '마통', '마이너스통장', '남은대출', '다른대출', '주담대'],
+    income: ['연봉', '소득', '월급', '수입', '연소득']
+  };
+  const ROLE_KO = { price: '매매가', budget: '예산', cash: '현금', deposit: '보증금', rent: '월세', debt: '기존 대출', income: '연 소득' };
+  const HN = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 };
+  function hanNum(w) { let tot = 0, cur = 0; for (const ch of String(w)) { if (HN[ch]) cur = HN[ch]; else if (ch === '십') { tot += (cur || 1) * 10; cur = 0; } else if (ch === '백') { tot += (cur || 1) * 100; cur = 0; } else return NaN; } return tot + cur; }
+  const LAB_OF = {}; Object.keys(LABELS).forEach(r => LABELS[r].forEach(w => { LAB_OF[w] = r; }));
+  const EX_ROLE = { price: 'price', cash: 'cash', income: 'income', dep: 'deposit', wdep: 'deposit', wrent: 'rent', dbal: 'debt', jloan: 'debt', debt: '', excl: '', salep: '', acqp: '', pub: '', keep: '', wrentNew: '' };
+  /* 글자 하나 다름·바뀜('예사'→예산 · '봉연'→연봉) */
+  function lev1(a, b) { if (a.length === b.length && a.length >= 2) { const d = []; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d.push(i); if (d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]) return true; } return lev1s(a, b); }
+  function lev1s(a, b) { if (a === b || Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 2) return a === b; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; }
+  /** 금액 바로 앞 낱말(조사 뗌) */
+  function labelBefore(raw, i) {
+    const b = raw.slice(Math.max(0, i - 14), i).replace(/\s+$/, '');
+    const toks = b.split(/\s+/).filter(Boolean); if (!toks.length) return '';
+    const strip = w => String(w || '').replace(/[^가-힣]/g, '').replace(/(이요|으로|은|는|이|가|도|을|를|로|만|에|의)$/, '');
+    const KEYS = Object.keys(LAB_OF).sort((x, y) => y.length - x.length);
+    const suf = w => { for (const k of KEYS) if (w.length >= k.length && w.slice(-k.length) === k) return k; return ''; };
+    const last = toks[toks.length - 1].replace(/[^가-힣]/g, ''), two = toks.slice(-2).join('').replace(/[^가-힣]/g, '');
+    /* '기존 대출이'·'매매가'·'월세 보증금은' — 두 낱말 이어 붙인 것부터 */
+    const k2 = suf(strip(two)); if (k2 && k2.length > 1 && strip(two).length - k2.length <= 2) return k2;
+    const k1 = suf(last) || suf(strip(last)); if (k1) return k1;
+    return strip(last).slice(-4);
+  }
+  /** 한 문장의 금액들 → [{ v, role, said, unclear?, guess? }] */
+  function amountsOf(text, G, prevRoles) {
+    if (!G || !G.moneys) return [];
+    const raw = String(text || '').replace(/\s+/g, ' ').trim(), f = flat(raw);
+    const ms = G.moneys(raw), ex = G.extract ? G.extract(raw, {}) : { moneys: [] }, out = [];
+    ms.forEach((m, k) => {
+      const exr = (ex.moneys[k] || {}).role || '';
+      const lab = labelBefore(raw, m.i), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 10).replace(/\s/g, '');
+      let role = '', unclear = false, guess = '';
+      if (/^월\s*$/.test(raw.slice(Math.max(0, m.i - 3), m.i).replace(/\s/g, '').slice(-1)) && m.v < 1000) role = 'rent';   // '월 80만'
+      else if (lab && LAB_OF[lab]) { role = LAB_OF[lab]; if (role === 'rent' && m.v >= 10000) role = 'deposit'; if (role === 'debt' && /(원리금|상환액|이자)/.test(raw.slice(Math.max(0, m.i - 10), m.i))) role = ''; }
+      else if (/^짜리/.test(after) || /^(?:원)?(?:짜리)?(?:의)?(아파트|집|빌라|주택|상가|건물|빌딩|오피스텔|토지|땅|매물|분양권|입주권)/.test(after)) role = 'price';   // '9억 아파트 사면'의 9억은 가격(앞의 '연봉'에 끌려가지 않게)
+      else if (lab && lab.length >= 2) {
+        /* 아는 말과 한 글자 다른 낱말('예사'→예산): 오타일 수 있어 확인 */
+        const near = Object.keys(LAB_OF).filter(w => w.length === lab.length && lev1(w, lab));
+        /* 소득·기존 대출·월세 오타('봉연 4천')는 그 역할로 — 매매가와 헷갈릴 수 있는 예산·현금·보증금·가격 오타만 확인 */
+        if (near.length && /^(income|debt|rent)$/.test(LAB_OF[near[0]])) role = LAB_OF[near[0]];
+        else if (near.length) { unclear = true; guess = LAB_OF[near[0]]; }
+        else role = EX_ROLE[exr] != null ? EX_ROLE[exr] : '';
+      } else role = EX_ROLE[exr] != null ? EX_ROLE[exr] : '';
+      /* 낱말 없이 금액만 단정('10억이야')은 앞에 다른 역할 금액이 있으면 확인(가정 '10억이면?'은 그 금액 그대로) */
+      /* 낱말 없이 '500만으로 정정할게요'·'7억으로 바꿔 주세요': 앞에서 말한 주 금액(가격·보증금·예산·현금)이 하나뿐이면 그 금액을 고친 것 */
+      if (!unclear && !lab && /^(으로|로)?(정정|바꿔|바꿀|바꾸|변경|수정|고쳐|고칠)/.test(after)) { const mains = (prevRoles || []).filter(r => /^(price|deposit|budget|cash)$/.test(r)); if (mains.length === 1) role = mains[0]; else { unclear = true; guess = ''; } }
+      if (!unclear && !lab && role === 'price' && (prevRoles || []).length && !/^(이면|면|라면|이라면|짜리|정도면|쯤이면|에사|에살|에매수|으로사|로사)/.test(after) && !/(사려|살까|사면|매수|매매|매물)/.test(f)) { unclear = true; guess = ''; }
+      if (unclear) role = '';
+      out.push({ v: m.v, role, said: m.s.trim(), lab, unclear, guess });
+    });
+    /* 단위 없는 월세('월 50'·'월세 80') = 만 원 · 한글 숫자('월 팔십만') */
+    if (!out.some(a => a.role === 'rent')) { const hm = /(?<![가-힣])(?:월세|월)\s*(?:은|는|이|가)?\s*([일이삼사오육칠팔구십백]+)\s*만/.exec(raw); if (hm) { const v = hanNum(hm[1]); if (v > 0 && v < 1000) { const k = out.findIndex(a => a.v === v); if (k >= 0) out.splice(k, 1); out.push({ v, role: 'rent', said: hm[0], lab: '월세', unclear: false, guess: '' }); } } }
+    if (!out.some(a => a.role === 'rent')) { const wm = /(?<![\d가-힣])(?:월세|월)\s*(\d{2,4})(?!\s*(?:억|천|만|%|일|년|개월|평|㎡|\d|,\d))/.exec(raw) || /월세\s*(\d{2,4})(?!\s*(?:억|천|만|%|일|년|개월|평|㎡|\d))/.exec(raw); if (wm && +wm[1] > 0 && +wm[1] < 1000) out.push({ v: +wm[1], role: 'rent', said: wm[0], lab: '월세', unclear: false, guess: '' }); }
+    return out;
+  }
+
+  /** users: 사용자 말(오래된 것 → 지금 말). o = { G, ex:{sgg,sido}, R(loan-rules), REG, today } */
+  function read(users, o) {
+    o = o || {};
+    const G = o.G, us = (users || []).map(String).filter(x => x.trim());
+    const st = { kind: '', kindAt: -1, deal: '', dealAt: -1, lease: '', region: null, regionAt: -1, amounts: {}, hist: [], unclear: [], newly: false, said: [] };
+    us.forEach((u, at) => {
+      const k = kindOf(u); if (k) { if (st.kind && st.kind !== k) st.hist.push({ role: 'kind', from: st.kind, to: k, at }); st.kind = k; st.kindAt = at; }
+      const am = amountsOf(u, G, Object.keys(st.amounts));
+      const d = dealOf(u, G, am.map(a => a.role)); if (d) { if (st.deal && st.deal !== d) st.hist.push({ role: 'deal', from: st.deal, to: d, at }); st.deal = d; st.dealAt = at; }
+      const fu = flat(u).replace(/(전세|월세|반전세)(은|는|이|가)?(말고|아니고|아니라|대신|제외)/g, '');
+      if (/(월세|반전세)/.test(fu)) st.lease = 'wolse'; else if (/전세/.test(fu) && !/(전세끼|세끼고|전세대출잔)/.test(fu)) st.lease = 'jeonse';
+      if (/(신혼|결혼|혼인|예비부부)/.test(fu)) st.newly = true;
+      const rg = regionOf(u, G, o.ex);
+      if (rg) { const same = st.region && ((rg.code && rg.code === st.region.code) || (!rg.code && st.region.short === rg.short && st.region.code)); if (!same) { if (st.region) st.hist.push({ role: 'region', from: st.region.name, to: rg.name, at }); st.region = rg; st.regionAt = at; } }
+      am.forEach(a => {
+        if (a.unclear) { st.unclear.push({ v: a.v, said: a.said, lab: a.lab, guess: a.guess, at, text: u.slice(0, 60) }); return; }
+        if (!a.role) return;
+        const p = st.amounts[a.role];
+        if (p && p.v !== a.v) st.hist.push({ role: a.role, from: p.v, to: a.v, at });
+        st.amounts[a.role] = { v: a.v, at, said: a.said };
+      });
+      st.said.push(at);
+    });
+    /* 해결된 확인: 불분명했던 금액을 뒤에서 역할과 함께 다시 말했으면(예산 10억이에요) 확인 목록에서 뺌 */
+    st.unclear = st.unclear.filter(x => !Object.keys(st.amounts).some(r => st.amounts[r].v === x.v && st.amounts[r].at > x.at));
+    st.group = groupOf(st.region, o.R, o.REG, o.today);
+    st.texts = us;
+    st.last = us.length - 1;
+    return st;
+  }
+
+  /* ---------- 도구 경계 ---------- */
+  const HOUSE_BUY_TOOLS = { loan_limit: 1, afford: 1 };
+  /** 주택 매매 대출 계산 시나리오(guide/scenarios.json id) — 계산기 카드(calc_card)가 이걸로 계산하면 주택 매매 전용 */
+  const HOUSE_LOAN_SC = { loan_limit: 1, special_loan: 1, budget: 1, budget_apts: 1, first_home: 1, rebuild_live: 1, buy_cost: 1 };
+  /** 이 대화에서 주택 매매 전용 대출 계산을 막아야 하나 → '' | 'nonhouse' | 'lease' */
+  function blockOf(st) {
+    if (!st) return '';
+    if (st.deal === 'lease') return 'lease';
+    if (NONHOUSE[st.kind]) return 'nonhouse';
+    return '';
+  }
+  const SRC = {
+    rti: { t: '금융위원회 개인사업자대출 여신심사 가이드라인(2018.6.4) — 임대업 이자상환비율(RTI)', url: 'https://www.fsc.go.kr/po010102/73190' },
+    fsc: { t: '금융위원회 가계부채 관리방안(차주단위 DSR)', url: 'https://www.fsc.go.kr/' },
+    nhuf: { t: '주택도시기금 전월세 자금(버팀목 등) 안내', url: 'https://nhuf.molit.go.kr/' },
+    hug: { t: '주택도시보증공사 전세자금 보증 안내', url: 'https://www.khug.or.kr/' },
+    hf: { t: '한국주택금융공사 전세자금 보증 안내', url: 'https://www.hf.go.kr/' }
+  };
+  function knownRows(st) {
+    const rows = [];
+    ['price', 'budget', 'cash', 'deposit', 'rent', 'debt', 'income'].forEach(r => { const a = st.amounts[r]; if (a) rows.push({ k: ROLE_KO[r] + '(말씀하신 값)', v: r === 'rent' ? '월 ' + won(a.v) : won(a.v) }); });
+    return rows;
+  }
+  function askOf(st) {
+    const u = st.unclear[st.unclear.length - 1]; if (!u) return null;
+    const g = u.guess ? ROLE_KO[u.guess] : '';
+    const keep = st.amounts.price ? `${ROLE_KO.price} ${won(st.amounts.price.v)}` : '';
+    const opts = [g, keep ? `${ROLE_KO.price}를 ${won(u.v)}으로 바꾼 것` : ROLE_KO.price].filter(Boolean);
+    return { t: `${u.lab ? `'${u.lab}'라고 하신 ` : ''}${won(u.v)}은 ${opts.join('인가요, ')}인가요?${keep ? ` (지금은 ${keep} 그대로예요)` : ''}`,
+      why: '이걸 여쭤보는 이유: 매매가·예산·보증금은 계산에 들어가는 자리가 달라서, 잘못 넣으면 대출·필요한 돈이 크게 틀려져요', v: u.v, guess: u.guess || '' };
+  }
+  /** 막힌 도구 대신 줄 안내 결과(도구 결과 모양) — 한도 숫자 없음, 확인 방법·조건부 안내·사용자가 말한 금액만 */
+  function guide(st, tool) {
+    const b = blockOf(st), kw = KIND_KO[st.kind] || '', rg = st.region ? st.region.name + (st.region.code && st.region.short && st.region.name.indexOf(st.region.short) < 0 ? `(${st.region.short})` : '') : '';
+    const TN = { loan_limit: '주택 대출 한도 계산', afford: '살 수 있는 집값 계산', calc_card: '계산기의 주택 대출 계산', consult_topic: '상담 카드의 주택 대출 계산' };
+    const nums = [], basis = [`${TN[tool] || '주택 매매 대출 계산'}은 주택을 사는 경우 전용이라 ${b === 'lease' ? '전세·월세 보증금(임차)' : kw + ' 매수'}에 쓰지 않았어요 — 이 대화 조건(${[rg, kw && b !== 'lease' ? kw : '', b === 'lease' ? (st.lease === 'wolse' ? '월세 임차' : '전세 임차') : '매수'].filter(Boolean).join(' · ')})에 맞는 공식 한도 계산 도구가 없어 한도 숫자를 만들지 않아요`];
+    let head, say, src;
+    if (b === 'nonhouse') {
+      const land = st.kind === 'land', offi = st.kind === 'offi';
+      head = `${kw} 매수 대출은 주택담보대출 계산으로 한도를 낼 수 없어요 — 은행이 ${land ? '땅 감정가·용도' : '감정가·임대수익'}과 소득으로 따로 심사해요`;
+      nums.push({ k: '한도를 정하는 방식', v: offi ? '오피스텔은 주거용으로 써도 대출 심사에서는 주택이 아닌 비주택 담보대출이에요 — 은행 감정가 × 은행별 담보인정비율' : land ? '은행 감정가 × 은행별 담보인정비율 — 용도지역·개발 가능성·도로 접함에 따라 크게 달라요' : '은행 감정가 × 은행별 담보인정비율 — 주택 대출 규제표(규제지역·수도권·지방 LTV)와 기준이 달라요' });
+      if (!land) nums.push({ k: '임대수익 심사(RTI)', v: '임대 목적이면 연 임대소득 ÷ 연 이자 — 상가·건물 등 비주택은 1.5배 이상', s: '금융위 여신심사 가이드라인(2018)' });
+      nums.push({ k: '소득 심사', v: '개인 명의 대출이면 다른 대출까지 합친 소득 대비 원리금(DSR)도 함께 봐요' + (st.amounts.debt ? ` — 말씀하신 기존 대출 ${won(st.amounts.debt.v)}도 들어가요` : '') });
+      nums.push({ k: '확인 방법', v: land ? '토지이음(eum.go.kr)에서 용도지역·토지거래허가 여부 확인 → 등기부 → 거래 은행에 감정·대출 상담' : '등기부·건축물대장(용도)·임대차 현황(보증금·월세)을 준비해 거래 은행 대출 창구(개인사업자·임대업 대출)에서 감정 의뢰' });
+      say = `${kw} 대출 한도 숫자를 만들지 말고(주택 LTV·가격대 한도 적용 금지), 위 확인 방법과 조건을 안내하세요. 사용자 금액(매매가·기존 대출 등)은 그대로 쓰되 한도·필요 현금 금액은 계산하지 않습니다.`;
+      src = land ? [SRC.fsc] : [SRC.rti, SRC.fsc];
+    } else {
+      const wolse = st.lease === 'wolse', dep = st.amounts.deposit, rent = st.amounts.rent, comm = NONHOUSE[st.kind] && st.kind !== 'offi';
+      head = comm ? `${kw} 임차 보증금은 주택 전세자금대출 대상이 아니에요 — 은행 개인사업자 대출로 따로 상담해요`
+        : `${wolse ? '월세' : '전세'} 보증금 대출은 집을 사는 주택담보대출과 다른 상품(전세자금대출)이라, 매매 대출 한도로 계산하지 않아요`;
+      if (dep) nums.push({ k: '보증금(말씀하신 최신 값)', v: won(dep.v) });
+      if (wolse && rent) nums.push({ k: '매달 월세', v: won(rent.v) });
+      if (wolse && dep && rent) nums.push({ k: '처음 필요한 돈(보증금 + 첫 달 월세)', v: won(dep.v + rent.v), s: '중개보수·이사비는 따로' });
+      if (!comm) {
+        nums.push({ k: '보증금 대출 확인 방법', v: `은행 전세자금대출과 주택도시기금(버팀목 등) 상품 중 ${wolse ? '월세 보증금(보증부 월세)도 받아 주는지, ' : ''}대상 주택·보증금 상한·소득·자산 기준을 확인 — 보증기관(주택도시보증공사·한국주택금융공사·서울보증) 보증 조건으로 한도가 정해져요` });
+        if (st.newly) nums.push({ k: '신혼부부', v: '주택도시기금 신혼부부 전용 전세자금처럼 혼인 기간·소득·자산·보증금 상한 자격이 있는 상품이 따로 있어요 — 자격이 되면 일반 상품보다 조건이 나을 수 있어요(주택 구입 대출 기준과는 달라요)' });
+        if (wolse && dep && dep.v < 5000) nums.push({ k: '참고', v: '보증금이 작으면 대출보다 처음 필요한 돈과 매달 월세 부담(소득 대비)을 먼저 따져 보세요' });
+      } else nums.push({ k: '확인 방법', v: '거래 은행 개인사업자 대출 창구 — 사업자등록·매출·신용으로 심사해요' });
+      say = '주택 매매 대출(LTV·DSR 매매 한도) 숫자를 말하지 말고, 보증금 대출 확인 방법과 조건을 안내하세요. 사용자 보증금·월세 정정 값(최신)을 그대로 쓰고, 금리·한도를 지어내지 않습니다.';
+      src = comm ? [SRC.fsc] : [SRC.nhuf, SRC.hug, SRC.hf];
+    }
+    knownRows(st).filter(r => !nums.some(n => n.v === r.v) && !(b === 'lease' && /^(보증금|월세)/.test(r.k))).slice(0, 3).forEach(r => nums.push(r));
+    const ask = st.unclear.length && st.unclear[st.unclear.length - 1].at === st.last ? askOf(st) : null;   // 이번 말에서 생긴 확인만 묻기
+    const value = { scopeBlock: b, kind: kw, deal: b === 'lease' ? 'lease' : 'buy', region: rg, noLimit: true, head, nums, say };
+    if (ask) { value.ask = { t: ask.t, why: ask.why }; basis.push(`'${ask.v ? won(ask.v) : ''}'의 역할이 분명하지 않아 매매가를 바꾸지 않았어요`); }
+    return { ok: true, scope: b, value, basis, asOf: '', assume: [b === 'lease' ? '보증금 대출 한도는 소득·신용·보증기관·상품마다 달라 은행 심사 뒤 정해져요' : '실제 한도는 은행 감정·심사 뒤 정해져요 — 위 내용은 확인 방법과 조건이에요'], src };
+  }
+  /** 주택 매매 대출 도구 인자 바로잡기(지역 구분·금액 역할) → { args, assume:[], ask? } */
+  function fixArgs(tool, args, st, prior) {
+    const a = Object.assign({}, args || {}), assume = [];
+    const pj = JSON.stringify((prior || []).map(p => p && p.r && p.r.value) || []);
+    if (st.region && st.region.code) { if (a.code !== st.region.code) { a.code = st.region.code; } delete a.group; if (tool === 'afford') delete a.region; }
+    else if (st.region && st.group) { delete a.code; a.group = st.group; if (tool === 'afford') delete a.region; }
+    else {
+      if (a.code && pj.indexOf(String(a.code)) < 0) delete a.code;   // 사용자·앞 도구 결과에 없는 지역 코드는 지어낸 값
+      if (a.group && !a.code) { const u = (st.texts || []).join(' '); const want = /(비수도권|지방)/.test(u) ? 'local' : /(규제지역|조정대상|투기과열)/.test(u) ? 'reg' : /수도권\s*비규제/.test(u) ? 'capfree' : ''; if (want) a.group = want; else { delete a.group; assume.push('지역을 아직 몰라 수도권 비규제지역 기준으로 계산했어요 — 지역을 알려 주시면 다시 계산해요'); } }
+    }
+    let ask = null;
+    if (tool === 'loan_limit' && a.price != null) {
+      const P = st.amounts.price, un = st.unclear.find(x => x.v === +a.price);
+      const other = Object.keys(st.amounts).find(r => r !== 'price' && st.amounts[r].v === +a.price && (!P || P.v !== +a.price));
+      if (un && (!P || P.v !== +a.price)) { if (P) { a.price = P.v; assume.push(`매매가는 말씀하신 ${won(P.v)} 그대로 계산했어요 — ${won(un.v)}이 무엇인지 확인이 필요해요`); } ask = askOf(st); }
+      else if (other && P) { a.price = P.v; assume.push(`${won(+args.price)}은 ${ROLE_KO[other]}${jong(ROLE_KO[other]) ? '이라서' : '라서'} 매매가(${won(P.v)})로 쓰지 않았어요`); }
+      else if (other && !P) ask = { t: `${won(+a.price)}은 ${ROLE_KO[other]}${jong(ROLE_KO[other]) ? '으로' : '로'} 말씀하셨어요 — 사려는 집값은 얼마인가요?`, why: '이걸 여쭤보는 이유: 대출 한도는 집값 기준이라 예산·보증금을 집값으로 넣으면 한도가 틀려져요', v: +a.price };
+    }
+    if (a.debt != null && st.amounts.debt && tool === 'loan_limit') { /* 기존 대출 잔액(만 원)은 그대로 */ }
+    return { args: a, assume, ask };
+  }
+  /** 조건표(ctab)에 붙일 한 줄 — 종류·거래·지역(대출 지역 구분)·금액 역할·확인 필요 */
+  function line(st) {
+    if (!st) return '';
+    const p = [];
+    if (st.kind) p.push('부동산 종류 ' + (KIND_KO[st.kind] || st.kind));
+    if (st.deal) p.push('거래 ' + (st.deal === 'lease' ? (st.lease === 'wolse' ? '월세 임차(보증금)' : '전세 임차(보증금)') : '매수'));
+    if (st.region) p.push('지역 ' + st.region.name + (st.group ? `(대출 지역 구분 ${({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' })[st.group]} — 지역이 같으면 바꾸지 않기)` : ''));
+    const am = Object.keys(st.amounts).map(r => `${ROLE_KO[r]} ${r === 'rent' ? '월 ' : ''}${won(st.amounts[r].v)}`); if (am.length) p.push('금액 역할: ' + am.join(', '));
+    const b = blockOf(st); if (b) p.push(b === 'lease' ? '주택 매매 대출 도구(loan_limit·afford) 쓰지 않기 — 보증금 대출은 확인 방법·조건으로' : `주택 매매 대출 도구(loan_limit·afford) 쓰지 않기 — ${KIND_KO[st.kind]} 대출은 은행 감정·심사(한도 숫자 만들지 않기)`);
+    if (st.unclear.length) { const u = st.unclear[st.unclear.length - 1]; p.push(`확인 필요: '${u.text}'의 ${won(u.v)} — 역할 불분명${u.guess ? `(${ROLE_KO[u.guess]} 오타일 수 있음)` : ''}, 매매가를 바꾸지 말고 짧게 물어보기`); }
+    return p.length ? '대화 조건: ' + p.join(' · ') : '';
+  }
+
+  const API = { read, kindOf, dealOf, regionOf, groupOf, amountsOf, blockOf, guide, fixArgs, askOf, line, HOUSE_BUY_TOOLS, HOUSE_LOAN_SC, KIND_KO, ROLE_KO, won };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_DSCOPE = API;
+})(typeof window !== 'undefined' ? window : globalThis);
