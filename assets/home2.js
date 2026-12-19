@@ -61,12 +61,12 @@
     ['jeonse/safety/', 'jsafe', '전세 안전'], ['chungyak/', 'cy', '청약·분양'], ['loan/', 'loan', '대출 한도'],
     ['tax/', 'tax', '세금 계산'], ['check/', 'check', '매물 평가'], ['all/', 'all', '전체 기능']
   ];
-  /* 어떤 부동산인가요(대표 12/16·12/17 '모든 종류의 부동산 카테고리가 보이게', engine #381) — 누르면 그 종류의 지역 통계 검색 → 그래프 → 지도로 이어지는 화면.
+  /* 어떤 부동산인가요(대표 12/16·12/17·12/19 원룸·투룸 추가 — 11칸, 줄 맞춤은 home2.css) '모든 종류의 부동산 카테고리가 보이게', engine #381) — 누르면 그 종류의 지역 통계 검색 → 그래프 → 지도로 이어지는 화면.
      tools/category-e2e-test.js 가 단추마다 지역 4곳 × 휴대폰·PC 로 끝까지 확인해요. 미래가치 점수는 여기서 보여 주지 않아요(2차). */
   var KINDS = [
     ['mine/', 'apt', '아파트'], ['mine/?t=v', 'villa', '빌라', '연립·다세대'], ['mine/?t=o', 'offi', '오피스텔'], ['jeonse/?k=d', 'house', '단독·다가구'],
     ['mine/?t=c', 'shop', '상가'], ['map/?k=bld', 'bld', '건물(통건물)'], ['land/', 'land', '토지'], ['bunyang/', 'presale', '분양·분양권'],
-    ['villa/zone/', 'redev', '재개발·재건축'], ['jeonse/', 'rent', '전월세']
+    ['villa/zone/', 'redev', '재개발·재건축'], ['jeonse/', 'rent', '전월세'], ['oneroom/', 'oneroom', '원룸·투룸']
   ];
   var KIC = {
     apt: '<path d="M5 20V5.5L12 3l7 2.5V20"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h2M13 16h2M3 20h18"/>',
@@ -78,7 +78,8 @@
     land: '<path d="M2.5 19.5 9 9.5l4 5.5 3-3.5 5.5 8z"/><path d="M15 4.5v5M15 4.5h4l-1 1.5 1 1.5h-4"/>',
     presale: '<path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/>',
     redev: '<path d="M4 20h16M6 20V11l4-3 4 3v9"/><path d="M14 20v-6h4v6M17 4v5M15 6.5h4"/>',
-    rent: '<circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2.5"/>'
+    rent: '<circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2.5"/>',
+    oneroom: '<path d="M3 19.5V9.5M3 15h18v4.5M21 15v-2.5a2.5 2.5 0 0 0-2.5-2.5H11v5"/><circle cx="7" cy="12" r="1.8"/>'
   };
   var EX = ['헬리오시티 시세', '현금 3억이면 어디까지?', '전세 만기 준비'];
   var KAKAO = 'https://pf.kakao.com/_UxnzuV';
