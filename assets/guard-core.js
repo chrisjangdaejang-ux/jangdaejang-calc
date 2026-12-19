@@ -105,7 +105,7 @@ function jgParseReg(reg) {
   return { asof: jgOkDate(reg.asof) ? String(reg.asof) : '', senior: liens.reduce((s, l) => s + l.amt, 0), liens: liens, flags: flags, owner: owner, ownerAt: ownerAt };
 }
 /* 지킴이 상태(서버 시트 '상태' 칸 글자 = 화면 표시) */
-const JG_ST = { free: '무료 시작', wait: '결제대기', paid: '결제완료', on: '지켜보는 중', rereg: '다시 등록 중', done: '기간 끝', fail: '등록 실패·환불', stop: '중지', read: '열람 완료', bad: '금액불일치' };
+const JG_ST = { free: '무료 시작', wait: '결제대기', paid: '결제완료', on: '지켜보는 중', rereg: '다시 등록 중', done: '기간 끝', fail: '등록 실패·환불', stop: '중지', read: '열람 완료', bad: '금액불일치', reading: '열람 중', cancelWait: '취소 대기' };   // v180: 열람 중(업체 처리 중 — 화면이 다시 물음) · 취소 대기(결제 취소가 아직 확인되지 않음 → 재시도·운영 알림)
 /** 화면 단계: 결제가 열렸는지 + 서버 준비(업체 키·GUARD_ENABLED) → 'open'(신청) | 'wait'(알림 신청만) */
 function jgCta(site, server) { return !!(site && site.PAID_OPEN) && !!(server && server.ok && server.open) ? 'open' : 'wait'; }
 /** 회원 무료 지킴이 단계: 결제가 없어서 PAID_OPEN 과 상관없이 서버 준비(GUARD_ENABLED·업체 키)만 봐요 → 'open' | 'wait' */

@@ -6,6 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v180 변경 요약 한 줄(engine #279·#86 ChatGPT 독립 QA 12/19 — 유료 '등기 바로 확인(열람 1,500원)' 출시 차단 결함 5건): ① 업체 공식 응답 구조(parsedData.section_a·section_b·rank_no·received_date·rights_notes·cancelled) 읽기(jgDgParse — 순위·접수일·원인·금액·말소·권리자 가림), 구조 모름·갑구 없음·근저당 금액 못 읽음 = '분석할 수 없음'(빈 배열을 안전으로 돌려주지 않음) ② 결제 취소를 실제 NHN KCP 취소(kcpCancelCore)로 보내고 결과 확인 — 실패·개인키 없음·부분 취소는 '취소 대기' + 운영 알림(메일·OPS_ALERT_Q) + 재시도(guardDaily·손님 재방문 10분), 화면 문구는 실제 상태 ③ 주문당 업체 열람 요청 1번(업체 조회 번호를 '업체번호' 칸에 저장, 이후 조회만) ④ 비동기 조회('열람 중' pending·retryMs, 15분 넘으면 업체 취소 + 결제 취소) ⑤ 열람(참고용)·정식 발급 구분 문구, 법인등기 판매 보류. NHN KCP 결제창 kind 'guard'(정식 판매 live 에서만, 손님 1곳 1,500원). GUARD_ENABLED·PAID_OPEN=false·가격 그대로, 시트 칸·트리거 변화 없음. 따로 실행할 함수 없음 — 배포 관리 → 새 버전만. 되돌리기: v178(또는 바로 앞 버전). 시험: node tools/guard-p0-test.js · node tools/guard-test.js
+ * v179 변경 요약 한 줄(engine #410 회신 단계 — 대표 12/19 11:37 '알려주세요 → 확인 → 비서톡 회신까지 끝까지 시험'): 토큰(PUSH_TOKEN) 전용 rptState {ids} — 접수번호별 처리 상태·이슈 번호·회신 상태(queued/sent)·회신 시각만 돌려줌(글·기기·열쇠·알림 기기 번호 없음). GitHub 작업 기록에 '회신 보냄'을 적는 데 씀. 새 트리거·유료 API·권한 없음. 되돌리기: v178.
  * v178 변경 요약 한 줄(engine #367 12/19 2차 재시험 — 무주택 7년 16점은 맞혔지만 일반 AI 비교에서 예치금·기간 기산점 안내가 빠짐): 규칙 57 ⑦ 에 무주택기간 시작 시점·통장 예치금·공급 유형 함께 짚기. 지시문만. 되돌리기: v177.
  * v177 변경 요약 한 줄(engine #367 12/19 1차 재시험 6/10 통과 — 남은 청약 가점·전망): 규칙 57 ⑦ 청약 가점 항목을 말하면 chungyak 으로 항목 점수부터 ⑧ 전망에서 시세 없으면 거래량·공급으로 조건부 판단·예산 수준. 지시문만. 되돌리기: v176.
  * v176 변경 요약 한 줄(대표 12/19 engine #416 '전국 모든 지역의 실제 중개사무소 수를 확인해서 세부 노출 권역 확정'): GitHub Actions 전용(PUSH_TOKEN) brkCensus — 공공데이터포털 중개사무소 표준데이터(기존 DATA_GO_KR_KEY)를 쪽마다 받아 시도·시군구·읍면동별 사무소 수·좌표 합계·등록번호 짧은 지문·기준일만 돌려줌(이름·대표자·전화·지번 안 돌려줌·저장 안 함) · brkCensusVw — 브이월드 영업 상태 대조(되면). 새 유료 API·키·트리거·시트 없음. 되돌리기: v175.
@@ -1722,7 +1724,7 @@ const KCP_SITE_CD_EXPECT = 'AM5HY';   // 운영 사이트 코드(비밀값 아�
 const KCP_HOST = { test: 'https://stg-spl.kcp.co.kr', prod: 'https://spl.kcp.co.kr' };   // 승인 /gw/enc/v1/payment · 모바일 거래등록 /std/tradeReg/register (공식 문서·FAQ)
 const KCP_JS = { test: 'https://testspay.kcp.co.kr/plugin/kcp_spay_hub.js', prod: 'https://spay.kcp.co.kr/plugin/kcp_spay_hub.js' };
 const KCP_CANCEL_PATH = '/gw/mod/v1/cancel';   // 취소 — 공식 '거래취소' 쪽을 이 작업 환경에서 열지 못해 운영 전 상점관리자·담당자 확인 필요(engine docs/collab/46-kcp-card-review.md)
-const KCP_KINDS = { report: 1, single: 1 };    // 카드 결제를 붙인 상품: 프리미엄 리포트(단지 리포트·비교 패키지·청약 당첨 플랜) · v94 단건 결제(상담 제안·상담 요청 수락·이사 연락처 열람 1건 — 정식 판매(live)에서만). 다른 상품은 '준비 중'
+const KCP_KINDS = { report: 1, single: 1, guard: 1 };   // v180 guard = 등기 바로 확인(열람 1건 1,500원 — 정식 판매(live)에서만, 손님 1곳 주문만)    // 카드 결제를 붙인 상품: 프리미엄 리포트(단지 리포트·비교 패키지·청약 당첨 플랜) · v94 단건 결제(상담 제안·상담 요청 수락·이사 연락처 열람 1건 — 정식 판매(live)에서만). 다른 상품은 '준비 중'
 const KCP_ACTIONS = { kcpConfig: 1, kcpRegister: 1, kcpApprove: 1, kcpCancel: 1 };
 const KCP_REVIEW_ACTIONS = { createOrder: 1, confirmPayment: 1, kcpRegister: 1, kcpApprove: 1 };   // 심사 모드에서 PAID_OPEN 잠금을 비켜 가는 요청(리포트 결제만)
 const SH_KCP = 'KCP결제';
@@ -1771,6 +1773,7 @@ function kcpExpect(kind, orderId) {
     return { kind: kind, orderId: String(o.r[OC['주문번호']]), amount: P.amount, name: (SITE_NAME + ' ' + P.name).slice(0, 100), status: String(o.r[OC['상태']]), row: o.row };
   }
   if (kind === 'single') return kcpMode() === 'live' ? spExpect(orderId) : null;   // v94 단건 결제 — 1회 제공(이용 기간 없음), 심사 모드에서는 열지 않음
+  if (kind === 'guard') return kcpMode() === 'live' ? jgExpect(orderId) : null;      // v180 등기 바로 확인(열람) — 1회 제공, 심사 모드에서는 열지 않음
   return null;
 }
 function kcpSheet() {
@@ -1870,7 +1873,7 @@ function kcpConfirmOf(p) {
 function kcpReturn(p) {
   p = p || {};
   const kind = str(p.k, 10), id = str(p.o, 40) || kcpOrderIdOf(p.ordr_idxx);
-  const single = kind === 'single', fail = single ? WEB_ROOT + 'pay/single/?code=' : WEB_ROOT + 'premium/fail/?code=';   // v94 단건 결제는 pay/single/ 완료 화면
+  const single = kind === 'single', guard = kind === 'guard', fail = single ? WEB_ROOT + 'pay/single/?code=' : guard ? WEB_ROOT + 'jeonse/safety/?from=guide&gfail=1&code=' : WEB_ROOT + 'premium/fail/?code=';   // v180 등기 바로 확인은 전세 안전 점검 화면으로   // v94 단건 결제는 pay/single/ 완료 화면
   let go = '', title = '', body = '';
   if (String(p.res_cd || '') !== '0000') {
     go = fail + encodeURIComponent(String(p.res_cd || 'cancel').slice(0, 10)) + '&orderId=' + encodeURIComponent(id);
@@ -1879,7 +1882,7 @@ function kcpReturn(p) {
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     let r;
     try { r = kcpApproveCore(kind, id, { enc_data: p.enc_data, enc_info: p.enc_info, tran_cd: p.tran_cd }); } catch (x) { r = { ok: false, err: String(x.message || x) }; } finally { lock.releaseLock(); }
-    if (r.ok) { go = WEB_ROOT + (single ? 'pay/single/' : 'premium/success/') + '?paymentKey=' + encodeURIComponent(r.tno) + '&orderId=' + encodeURIComponent(r.orderId) + '&amount=' + r.amount; title = '결제가 승인됐어요'; body = single ? '아래 단추를 누르면 결제한 건이 바로 전달돼요.' : '아래 단추를 누르면 리포트로 이어져요.'; }
+    if (r.ok) { go = WEB_ROOT + (single ? 'pay/single/?' : guard ? 'jeonse/safety/?from=guide&gread=1&' : 'premium/success/?') + 'paymentKey=' + encodeURIComponent(r.tno) + '&orderId=' + encodeURIComponent(r.orderId) + '&amount=' + r.amount; title = '결제가 승인됐어요'; body = single ? '아래 단추를 누르면 결제한 건이 바로 전달돼요.' : guard ? '아래 단추를 누르면 등기부 열람으로 이어져요.' : '아래 단추를 누르면 리포트로 이어져요.'; }
     else { go = fail + encodeURIComponent(r.code || 'approve') + '&orderId=' + encodeURIComponent(id); title = '결제가 완료되지 않았어요'; body = str(r.err, 150); }
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13103,7 +13106,7 @@ function jgParseReg(reg) {
   return { asof: jgOkDate(reg.asof) ? String(reg.asof) : '', senior: liens.reduce((s, l) => s + l.amt, 0), liens: liens, flags: flags, owner: owner, ownerAt: ownerAt };
 }
 /* 지킴이 상태(서버 시트 '상태' 칸 글자 = 화면 표시) */
-const JG_ST = { free: '무료 시작', wait: '결제대기', paid: '결제완료', on: '지켜보는 중', rereg: '다시 등록 중', done: '기간 끝', fail: '등록 실패·환불', stop: '중지', read: '열람 완료', bad: '금액불일치' };
+const JG_ST = { free: '무료 시작', wait: '결제대기', paid: '결제완료', on: '지켜보는 중', rereg: '다시 등록 중', done: '기간 끝', fail: '등록 실패·환불', stop: '중지', read: '열람 완료', bad: '금액불일치', reading: '열람 중', cancelWait: '취소 대기' };   // v180: 열람 중(업체 처리 중 — 화면이 다시 물음) · 취소 대기(결제 취소가 아직 확인되지 않음 → 재시도·운영 알림)
 /** 화면 단계: 결제가 열렸는지 + 서버 준비(업체 키·GUARD_ENABLED) → 'open'(신청) | 'wait'(알림 신청만) */
 function jgCta(site, server) { return !!(site && site.PAID_OPEN) && !!(server && server.ok && server.open) ? 'open' : 'wait'; }
 /** 회원 무료 지킴이 단계: 결제가 없어서 PAID_OPEN 과 상관없이 서버 준비(GUARD_ENABLED·업체 키)만 봐요 → 'open' | 'wait' */
@@ -13134,11 +13137,11 @@ const JG_ACTIONS = { guardWait: 1, guardFind: 1, guardOrder: 1, guardRegister: 1
 function jgVendorName() { const v = String(PropertiesService.getScriptProperties().getProperty('GUARD_VENDOR') || '').trim().toLowerCase(); return v === 'apick' ? 'apick' : 'deunggigo'; }
 function jgKey() { const P = PropertiesService.getScriptProperties(); return (jgVendorName() === 'apick' ? P.getProperty('APICK_API_KEY') : P.getProperty('DEUNGGIGO_API_KEY')) || ''; }
 function jgVc() { return JG_VCOST[jgVendorName()]; }
-/** 업체 한 곳(같은 모양): register(고유번호, 일수) → { ok, id } · changed() → [{ id, uniq, delivery, changes:[{ purpose, at }] }] | null · terminate(id) · read(no, corp) · find(addr) · hook(body) · persist */
+/** 업체 한 곳(같은 모양): register(고유번호, 일수) → { ok, id } · changed() → [{ id, uniq, delivery, changes:[{ purpose, at }] }] | null · terminate(id) · readStart(no, corp) → { ok, id, now } · readPoll(id) → { st:'pending'|'done'|'fail'|'gone', reg } · readCancel(id) · find(addr) · hook(body) · persist */
 function jgV() { return jgVendorName() === 'apick' ? JG_VA_APICK : JG_VA_DG; }
 const JG_V_API = {
   register(no, days) { return jgV().register(no, days); }, changed() { return jgV().changed(); }, terminate(id) { return jgV().terminate(id); },
-  read(no, corp) { return jgV().read(no, corp); }, find(addr) { return jgV().find(addr); }, hook(body) { return jgV().hook(body); }, persist() { return !!jgV().persist; }
+  readStart(no, corp) { return jgV().readStart(no, corp); }, readPoll(id) { return jgV().readPoll(id); }, readCancel(id) { return jgV().readCancel(id); }, find(addr) { return jgV().find(addr); }, hook(body) { return jgV().hook(body); }, persist() { return !!jgV().persist; }
 };
 /* ---------- 등등기고 어댑터(1순위) — https://deunggigo.kr/api-guide (2026-11-27 확인) ----------
    주소 https://deunggigo.kr/api/v1 · 인증 Authorization: Bearer dgg_… · 몸통 JSON · 오류 { error }(400·401·402 크레딧 부족·404·409 중복·500).
@@ -13164,30 +13167,49 @@ function jgDg(method, path, body) {
   return { code: code, j: j, ok: code >= 200 && code < 300, why: code >= 200 && code < 300 ? '' : String(j.error || code).slice(0, 80) };
 }
 function jgDgRecipients() { const v = parseJ(PropertiesService.getScriptProperties().getProperty('GUARD_DG_RECIPIENT'), []); return Array.isArray(v) ? v.slice(0, 3) : []; }
-/** parsedData 의 갑구·을구 줄 → GUARD-CORE reg 줄 모양(이름은 바로 가림). TODO: 실제 칸 이름 확인 뒤 남는 이름만 두기 */
-function jgDgRows(a) {
-  const pick = (x, ks) => { for (let i = 0; i < ks.length; i++) if (x[ks[i]] != null && x[ks[i]] !== '') return x[ks[i]]; return ''; };
-  const day = v => { const m = /(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})/.exec(String(v || '')); return m ? `${m[1]}-${('0' + m[2]).slice(-2)}-${('0' + m[3]).slice(-2)}` : ''; };
-  return (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object').map((x, i) => {
-    const etc = String(pick(x, ['etc', 'rightHolderEtc', 'detail', '권리자및기타사항']) || '');
-    const amt = String(pick(x, ['amount', 'maxClaimAmount', 'deposit', '채권최고액']) || ((/(?:채권최고액|전세금|임차보증금|청구금액)\s*금?\s*([\d,]+)\s*원/.exec(etc) || [])[1] || ''));
-    return { no: String(pick(x, ['rank', 'rankNo', 'no', '순위번호']) || i + 1).slice(0, 8), purpose: String(pick(x, ['purpose', 'registrationPurpose', '등기목적'])).slice(0, 60),
-      at: day(pick(x, ['receiptDate', 'receipt_date', 'acceptDate', '접수'])), cause: String(pick(x, ['cause', 'registrationCause', '등기원인'])).slice(0, 30),
-      amount: amt.replace(/[^0-9,]/g, ''), holder: jgMaskName(pick(x, ['holder', 'rightHolder', 'owner', '권리자'])), cancelled: x.cancelled === true || x.isCancelled === true || x.cancelled === 'Y' };
-  });
+/* 열람 결과(parsedData) → GUARD-CORE reg 모양 — 업체 공식 API 가이드 https://deunggigo.kr/api-guide 의 응답 구조(2026-12-19 다시 확인, engine #279 ChatGPT QA):
+   inquiry.parsedData = { title_section:[…], section_a:[갑구 줄], section_b:[을구 줄], summary_ownership:[…] }
+   갑구 줄 { rank_no, purpose, received_date '2015년3월12일\n제4521호', cause '2020년6월3일\n매매', cancelled(bool), rights_notes '소유자 이름 생년-*******\n…' }
+   을구 줄 { rank_no, purpose, cancelled, rights_notes '채권최고액 금480,000,000원\n근저당권자 ○○은행' } · 말소 등기는 purpose 'N번…말소'(원래 줄은 cancelled:true)
+   안전 원칙: 구조를 모르거나(section_a·section_b 배열이 아님)·갑구가 비었거나·줄에 등기 목적이 없거나·살아 있는 근저당·전세권·임차권의 금액을 못 읽으면
+   { ok:false, why:'noparse…' } — 빈 배열을 '권리 없음(안전)'으로 돌려주지 않아요. 생년·주민번호·주소는 돌려주지 않고 이름은 바로 가려요. */
+const JG_DG_ROLE = /(소유자|공유자|근저당권자|전세권자|임차권자|지상권자|채권자|가등기권자|수탁자|권리자|가처분권자|질권자)\s+([^\n]+)/;
+function jgDgDay(v) { const m = /(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(String(v || '')) || /(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/.exec(String(v || '')); return m ? `${m[1]}-${('0' + m[2]).slice(-2)}-${('0' + m[3]).slice(-2)}` : ''; }
+function jgDgHolder(notes) {
+  const m = JG_DG_ROLE.exec(String(notes || '')); if (!m) return '';
+  const nm = m[2].replace(/\d{6}\s*-\s*[\d*]{1,7}.*$/, '').replace(/\s+\d.*$/, '').replace(/[*]+/g, '').trim();   // 생년·주민번호 뒤는 버림
+  return jgMaskName(nm.slice(0, 30));
 }
-function jgDgInquiry(r0) {
-  if (!r0.ok) return { ok: false, why: r0.why };
-  const id = String(((r0.j.inquiry || {}).id) || r0.j.inquiryId || ''); if (!id) return { ok: false, why: 'noid' };
-  let q = r0.j.inquiry || {};
-  for (let t = 0; t < 10 && !/complete|done|success/i.test(String(q.status || '')); t++) {
-    if (/fail|error|cancel/i.test(String(q.status || ''))) return { ok: false, why: String(q.status).slice(0, 40) };
-    Utilities.sleep(2500); const g = jgDg('get', JG_DG_F.inquiries + '/' + encodeURIComponent(id)); if (g.ok) q = g.j.inquiry || g.j;
-  }
-  if (!/complete|done|success/i.test(String(q.status || ''))) return { ok: false, why: 'timeout' };
-  const pd = typeof q.parsedData === 'string' ? parseJ(q.parsedData, {}) : (q.parsedData || {});
-  const gap = pd.gapgu || pd.gap || pd['갑구'] || (pd.sections && pd.sections.gap) || [], eul = pd.eulgu || pd.eul || pd['을구'] || (pd.sections && pd.sections.eul) || [];
-  return { ok: true, reg: { asof: String(q.completedAt || ymd(new Date())).slice(0, 10), gap: jgDgRows(gap), eul: jgDgRows(eul), ok: true } };
+function jgDgAmount(notes) { const m = /(채권최고액|전세금|임차보증금|보증금|청구금액)\s*금?\s*([\d,]+)\s*원/.exec(String(notes || '')); return m ? m[2] : ''; }
+function jgDgRows(a, eul) {
+  const rows = a.map((x, i) => {
+    const notes = String(x.rights_notes == null ? '' : x.rights_notes), cause = String(x.cause == null ? '' : x.cause);
+    return { no: String(x.rank_no == null || x.rank_no === '' ? i + 1 : x.rank_no).slice(0, 8), purpose: String(x.purpose == null ? '' : x.purpose).replace(/\s+/g, '').slice(0, 60),
+      at: jgDgDay(x.received_date), cause: cause.replace(/^[^\n]*\d{4}\s*년[^\n]*\n?/, '').replace(/\s+/g, ' ').trim().slice(0, 30),
+      amount: eul ? jgDgAmount(notes) : '', holder: jgDgHolder(notes), cancelled: x.cancelled === true || x.cancelled === 'true' || x.cancelled === 'Y' };
+  });
+  rows.forEach(x => { const m = /^(\d+)(?:-\d+)?번.*말소$/.exec(x.purpose); if (m) rows.forEach(y => { if (y.no === m[1]) y.cancelled = true; }); });   // 'N번…말소' 줄이 가리키는 원래 줄은 말소(업체 표시가 빠져도)
+  return rows;
+}
+function jgDgParse(pd, asof) {
+  pd = typeof pd === 'string' ? parseJ(pd, null) : pd;
+  if (!pd || typeof pd !== 'object') return { ok: false, why: 'noparse:none' };
+  const A = pd.section_a, B = pd.section_b;
+  if (!Array.isArray(A) || !Array.isArray(B)) return { ok: false, why: 'noparse:schema' };
+  if (!A.length) return { ok: false, why: 'noparse:gap0' };
+  if (A.concat(B).some(x => !x || typeof x !== 'object' || !String(x.purpose == null ? '' : x.purpose).trim())) return { ok: false, why: 'noparse:purpose' };
+  const gap = jgDgRows(A, false), eul = jgDgRows(B, true);
+  if (eul.some(x => !x.cancelled && /근저당|전세권|임차권/.test(x.purpose) && !/말소|변경|이전/.test(x.purpose) && !Number(String(x.amount).replace(/[^0-9]/g, '')))) return { ok: false, why: 'noparse:amount' };
+  return { ok: true, reg: { asof: asof, gap: gap, eul: eul, ok: true } };
+}
+/** 업체 조회 하나의 상태 → { st:'pending'|'done'|'fail', reg?, why? } */
+function jgDgState(q) {
+  q = q && typeof q === 'object' ? q : {};
+  const s = String(q.status || '').toLowerCase();
+  if (s === 'completed') { const t = Date.parse(q.completedAt || ''); const r = jgDgParse(q.parsedData, ymd(isFinite(t) ? new Date(t) : new Date())); return r.ok ? { st: 'done', reg: r.reg } : { st: 'fail', why: r.why }; }
+  if (s === 'failed' || s === 'cancelled' || s === 'cancel_requested') return { st: 'fail', why: 'vendor:' + s };
+  if (s === 'pending' || s === 'processing' || s === '') return { st: 'pending' };
+  return { st: 'fail', why: 'vendor:' + s.slice(0, 20) };
 }
 function jgDgEvents(list) {
   return (Array.isArray(list) ? list : []).filter(p => p && p.event === 'alert.detected' && p.data && p.data.uniqueNumber)
@@ -13210,10 +13232,18 @@ const JG_VA_DG = {
     return jgDgEvents((Array.isArray(L) ? L : []).map(x => { const p = x && (x.payload || x.requestBody || x.body); return typeof p === 'string' ? parseJ(p, null) : p; }));
   },
   terminate(id) { return jgDg('delete', JG_DG_F.alerts + '/' + encodeURIComponent(id)).ok; },
-  read(no, corp) {
-    if (corp) return jgDgInquiry((r => ({ ok: r.ok, why: r.why, j: { inquiryId: r.j.inquiryId, inquiry: r.j.inquiry } }))(jgDg('post', JG_DG_F.corp, { row: { drokno: String(no) }, execute: true, issueType: '1' })));
-    return jgDgInquiry(jgDg('post', JG_DG_F.inquiries, { issueType: '1', searchDiv: '1', uniqueNo: String(no).replace(/[^0-9]/g, ''), display: '1' }));
+  /** 열람 요청(업체 과금 — 주문당 1번만 부름, jgReadStep). issueType '1' = 열람(참고용) · '0' 정식 발급은 아직 안 씀. → { ok, id, now:{ st, reg } } */
+  readStart(no, corp) {
+    if (corp) return { ok: false, why: 'corp_soon' };   // 법인등기 결과 구조는 아직 확인 전 — 판매 안 함(jgOrder)
+    const r = jgDg('post', JG_DG_F.inquiries, { issueType: '1', searchDiv: '1', uniqueNo: String(no).replace(/[^0-9]/g, ''), display: '1' });
+    const q = (r.j && r.j.inquiry) || {}, id = String(q.id || r.j.inquiryId || '');
+    if (!r.ok || !id) return { ok: false, why: r.why || 'noid' };
+    return { ok: true, id: id, now: jgDgState(q) };
   },
+  /** 같은 조회를 다시 물음(GET — 업체 과금 없음) */
+  readPoll(id) { const g = jgDg('get', JG_DG_F.inquiries + '/' + encodeURIComponent(id)); if (!g.ok) return g.code === 404 ? { st: 'fail', why: 'vendor:404' } : { st: 'pending', why: g.why }; return jgDgState(g.j.inquiry || g.j); },
+  /** 너무 오래 걸릴 때 업체 취소 요청(업체 규칙: 취소·실패는 업체가 크레딧 환불, 이미 법원 결제 단계면 그대로 완료될 수 있음) */
+  readCancel(id) { return jgDg('post', JG_DG_F.inquiries + '/' + encodeURIComponent(id) + '/cancel', {}).ok; },
   find(addr) {
     const r = jgDg('post', JG_DG_F.search, { address: addr, pageSize: 20 }); if (!r.ok) return null;
     return (r.j.items || []).slice(0, 20).map(x => ({ no: jgUniq(x.uniqueNo), label: [x.address, x.dong, x.ho].filter(Boolean).join(' ').slice(0, 80), kind: String(x.propertyType || '').slice(0, 20) })).filter(x => x.no);
@@ -13248,10 +13278,17 @@ const JG_VA_APICK = {
     return L.map(x => ({ id: String(x[F.r.id] || ''), uniq: '', delivery: '', changes: (Array.isArray(x[F.r.changes]) ? x[F.r.changes] : [x]).map(c => ({ purpose: String(c[F.r.purpose] || ''), at: String(c[F.r.at] || '').slice(0, 10) })) })).filter(x => x.id); },
   terminate(id) { const F = JG_APICK_F, f = {}; f[F.q.id] = id; return jgVendor(F.terminate, f).ok; },
   /** 열람 → reg 모양(GUARD-CORE jgParseReg 가 읽는 모양) — 이름은 여기서 바로 가림, 주민번호·주소는 받지 않음 */
-  read(no, corp) { const F = JG_APICK_F, f = {}; if (corp) f[F.q.corp] = no; else f[F.q.uniq] = no.replace(/-/g, ''); const r = jgVendor(corp ? F.corp : F.read, f); if (!r.ok) return { ok: false, why: r.why || String(r.j[F.r.msg] || r.code).slice(0, 80) };
-    const rows = a => (Array.isArray(a) ? a : []).map((x, i) => ({ no: String(x.no || x.rank || i + 1).slice(0, 8), purpose: String(x[F.r.purpose] || '').slice(0, 60), at: String(x[F.r.at] || '').slice(0, 10), cause: String(x.cause || '').slice(0, 30),
+  /** 열람(한 번에 결과까지 오는 방식) → { ok, id:'sync', now:{ st, reg } }. 칸 이름이 아직 추측이라 갑구가 없거나 목적이 빈 줄이면 '분석할 수 없음'(빈 배열 = 안전 금지) */
+  readStart(no, corp) { const F = JG_APICK_F, f = {}; if (corp) f[F.q.corp] = no; else f[F.q.uniq] = no.replace(/-/g, ''); const r = jgVendor(corp ? F.corp : F.read, f); if (!r.ok) return { ok: false, why: r.why || String(r.j[F.r.msg] || r.code).slice(0, 80) };
+    const A = r.j[F.r.gap], B = r.j[F.r.eul];
+    if (!Array.isArray(A) || !A.length || !Array.isArray(B) || A.concat(B).some(x => !x || !String(x[F.r.purpose] || '').trim())) return { ok: true, id: 'sync', now: { st: 'fail', why: 'noparse:schema' } };
+    const rows = a => a.map((x, i) => ({ no: String(x.no || x.rank || i + 1).slice(0, 8), purpose: String(x[F.r.purpose] || '').slice(0, 60), at: String(x[F.r.at] || '').slice(0, 10), cause: String(x.cause || '').slice(0, 30),
       amount: String(x[F.r.amount] || '').replace(/[^0-9,]/g, ''), holder: jgMaskName(x[F.r.holder]), cancelled: x[F.r.cancelled] === true || x[F.r.cancelled] === 'Y' }));
-    return { ok: true, reg: { asof: String(r.j[F.r.asof] || ymd(new Date())).slice(0, 10), gap: rows(r.j[F.r.gap]), eul: rows(r.j[F.r.eul]), ok: true } }; },
+    const eul = rows(B);
+    if (eul.some(x => !x.cancelled && /근저당|전세권|임차권/.test(x.purpose) && !/말소|변경|이전/.test(x.purpose) && !Number(String(x.amount).replace(/[^0-9]/g, '')))) return { ok: true, id: 'sync', now: { st: 'fail', why: 'noparse:amount' } };
+    return { ok: true, id: 'sync', now: { st: 'done', reg: { asof: String(r.j[F.r.asof] || ymd(new Date())).slice(0, 10), gap: rows(A), eul: eul, ok: true } } }; },
+  readPoll() { return { st: 'gone' }; },          // 결과를 다시 받을 길이 없음(다시 받으면 또 과금) → 처음 한 번만 보여 줌
+  readCancel() { return false; },
   find(addr) { const F = JG_APICK_F, f = {}; f[F.q.addr] = addr; const r = jgVendor(F.find, f); if (!r.ok) return null; const L = Array.isArray(r.j[F.r.list]) ? r.j[F.r.list] : [];
     return L.slice(0, 20).map(x => ({ no: jgUniq(x[F.r.uniqOut]), label: String(x[F.r.label] || '').slice(0, 80), kind: String(x[F.r.kind] || '').slice(0, 20) })).filter(x => x.no); },
   hook(body) { const p = typeof body === 'string' ? parseJ(body, null) : body; const F = JG_APICK_F; if (!p || !p[F.r.id]) return []; return [{ id: String(p[F.r.id]), uniq: '', delivery: '', changes: (Array.isArray(p[F.r.changes]) ? p[F.r.changes] : [p]).map(c => ({ purpose: String(c[F.r.purpose] || ''), at: String(c[F.r.at] || '').slice(0, 10) })) }]; }
@@ -13332,6 +13369,14 @@ function jgAmount(product, n, months, pro) {
   if (pro) { const pk = P.pro.packs.filter(x => x.n === n)[0]; if (pk) return pk.won; }
   return unit * n;
 }
+/** v180 NHN KCP 결제창(kind 'guard')용 주문 확인 — 손님 '등기 바로 확인' 1곳(1,500원)만. 금액 = 주문 때 서버가 정한 값 = 서버 가격표(JG_PRICE.read) */
+function jgExpect(orderId) {
+  const rows = jgOrderRows(str(orderId, 40)); if (rows.length !== 1) return null;
+  const r = rows[0].r, won = Number(r[JGC['금액']]);
+  if (String(r[JGC['상품']]) !== 'read' || won !== JG_PRICE.read) return null;
+  const st = String(r[JGC['상태']]);
+  return { kind: 'guard', orderId: String(r[JGC['주문번호']]), amount: won, name: (SITE_NAME + ' 등기 바로 확인(열람)').slice(0, 100), status: st === JG_ST.wait ? ST.wait : st, row: rows[0].row };
+}
 function jgDispatch(b) {
   try {
     if (b.action === 'guardWait') return withLock(() => jgWait(b));
@@ -13387,6 +13432,7 @@ function jgOrder(b) {
   if (!PAID_OPEN) throw jgErr(PAID_CLOSED_MSG, 'paid_closed');
   const product = ['watch', 'read', 'corp'].indexOf(String(b.product)) >= 0 ? String(b.product) : '';
   if (!product) throw jgErr('상품을 다시 골라 주세요.');
+  if (product === 'corp') throw jgErr('법인등기 확인은 준비 중이에요.', 'soon');   // v180: 업체 법인등기 결과 구조를 확인하기 전이라 판매하지 않음(빈 결과를 '문제 없음'으로 보이지 않게)
   if (b.agree !== true) throw jgErr('안내에 동의해 주세요.');
   const pro = jgPro(b), max = pro ? JG_PRICE.pro.maxItems : 1, seen = {};
   let mem = '', memK = ''; if (!pro && b.s) try { memK = sessionUser(b.s).k; mem = jgMemId(memK); } catch (e) {}   // 로그인한 회원이면 내 지킴이 목록에 묶음(무료 자리부터)
@@ -13414,7 +13460,7 @@ function jgOrder(b) {
     r[JGC['등록횟수']] = 0; r[JGC['열람횟수']] = 0; r[JGC['변동기록']] = '[]'; r[JGC['회원']] = pro || mem;
     jgSheet().appendRow(JGH.map((h, k) => r[k] === undefined ? '' : r[k]));
   });
-  const nm = { watch: '내 전셋집 지킴이 추가 집', read: '등기 바로 확인', corp: '법인등기 확인' }[product];
+  const nm = { watch: '내 전셋집 지킴이 추가 집', read: '등기 바로 확인(열람)', corp: '법인등기 확인(열람)' }[product];   // v180 열람(참고용) — 정식 발급(제출용)과 구분
   return { ok: true, orderId: id, amount: amount, orderName: `${SITE_NAME} ${nm}${items.length > 1 ? ' ' + items.length + '건' : ''}${product === 'watch' ? ' ' + months + '개월' : ''}` };
 }
 /** 결제 승인 — 요청 금액 = 주문 금액(서버 가격표) = 결제대행사 응답 금액이어야 통과. 같은 주문·같은 결제키면 다시 승인하지 않음 */
@@ -13436,50 +13482,144 @@ function jgConfirm(b, kinds) {
   withLock(() => rows.forEach(o => { jgSet(o.row, '결제키', paymentKey); jgSet(o.row, '승인시각', at); jgSet(o.row, '상태', JG_ST.paid); }));
   return { rows: withLock(() => jgRows().filter(o => String(o.r[JGC['주문번호']]) === orderId)), again: false, paymentKey: paymentKey };
 }
-/** 결제 일부·전부 취소(업체 실패 몫). 같은 사유·금액이면 멱등 키로 한 번만 */
-function jgCancel(paymentKey, won, why, key) {
-  if (!(won > 0)) return true;
-  const r = pgCall(encodeURIComponent(paymentKey) + '/cancel', { cancelReason: why, cancelAmount: won }, 'jgcancel-' + key);
-  if (r.code !== 200) ownerMail('[지킴이] 자동 취소 실패 — 직접 취소 필요', ['결제키 끝 4자리 ' + String(paymentKey).slice(-4), '금액 ' + won, '사유 ' + why, String((r.j || {}).message || r.code)]);
-  return r.code === 200;
+/* ---------- 결제 취소(환불) — v180 engine #279·#86 P0(ChatGPT QA 12/19): 예전 jgCancel 은 pgCall 취소(늘 503 PG_NOT_READY)를 부르고 결과를 안 보고
+   화면에 '자동으로 취소했어요'라고 했어요 → 실제 NHN KCP 취소 API(kcpCancelCore — 단건 결제·운영자 취소와 같은 길)로 보내고 결과를 확인한 뒤에만 '취소했어요'.
+   순서: 실패한 줄을 먼저 '취소 대기'(잠금 안 — 같은 줄은 한 번만) → KCP 전액 취소(STSC) → 성공 확인(res_cd 0000 · KCP결제 시트 '취소')이면 '등록 실패·환불',
+   아니면 '취소 대기' 그대로 + 운영 알림(메일 + 대표 휴대폰 OPS_ALERT_Q, 주문번호·금액·이유 코드만). 재시도: guardDaily(매일 확인 트리거) · 손님이 다시 열 때(10분에 한 번).
+   여기서 못 하는 경우(그대로 '취소 대기' + 알림 → NHN KCP 상점관리자에서 직접): KCP 승인 기록 없음 · 개인키(KCP_PRIVATE_KEY) 없음 · 여러 곳 중 일부만 취소(부분 취소). */
+const JG_REFUND_RETRY_MS = 10 * 60000;
+function jgKcpCancelled(orderId) { return kcpRows().some(x => String(x.r[KC['주문번호']]) === String(orderId) && String(x.r[KC['상태']]) === '취소'); }
+function jgOrderRows(orderId) { return jgRows().filter(o => String(o.r[JGC['주문번호']]) === String(orderId)); }
+/** '취소 대기' 줄들을 실제로 취소해 봄 → { ok, code } */
+function jgRefundTry(orderId) {
+  const all = jgOrderRows(orderId), wait = all.filter(o => String(o.r[JGC['상태']]) === JG_ST.cancelWait);
+  if (!wait.length) return { ok: !all.some(o => String(o.r[JGC['상태']]) === JG_ST.cancelWait), none: true };
+  const won = wait.reduce((t, o) => t + Number(o.r[JGC['금액']]), 0);
+  let r;
+  if (jgKcpCancelled(orderId)) r = { ok: true, already: true };                           // 운영자가 상점관리자·kcpCancel 로 이미 취소
+  else {
+    const rec = kcpRec(orderId);
+    if (!rec) r = { ok: false, code: 'no_record' };
+    else if (Number(rec.amount) !== won) r = { ok: false, code: 'partial' };
+    else { try { r = kcpCancelCore(rec, '등기 확인 실패 자동 환불'); } catch (e) { r = { ok: false, code: 'error', err: String(e.message || e) }; } }
+  }
+  withLock(() => wait.forEach(o => {
+    const memo = String(o.r[JGC['메모']] || '').replace(/ · 취소 [^·]*$/, '');
+    if (r.ok) { jgSet(o.row, '상태', JG_ST.fail); jgSet(o.row, '메모', (memo + ' · 취소 완료').slice(0, 120)); }
+    else jgSet(o.row, '메모', (memo + ' · 취소 대기(' + (r.code || 'fail') + ')').slice(0, 120));
+  }));
+  try { CacheService.getScriptCache().put('jgrf:' + orderId, String(Date.now()), 3600); } catch (e) {}
+  return r;
+}
+function jgRefundAlert(orderId, won, code) {
+  const why = { no_record: 'KCP 승인 기록 없음', partial: '부분 취소(여러 곳 중 일부)', no_key: 'KCP 개인키 없음', pg_not_ready: 'KCP 설정 없음' }[code] || ('KCP 취소 실패 ' + String(code || ''));
+  ownerMail('[등기 확인] 결제 취소 대기 — 확인 필요 ' + orderId, ['주문 ' + orderId + ' · ' + Number(won).toLocaleString('ko-KR') + '원', '이유: ' + why, '매일 확인 트리거가 다시 시도해요. 계속 안 되면 NHN KCP 상점관리자에서 이 주문을 취소해 주세요(취소하면 다음 시도 때 환불 완료로 바뀌어요).']);
+  try { opsAlertQueue('등기 확인 결제 취소 대기 ' + orderId + ' · ' + Number(won).toLocaleString('ko-KR') + '원 · ' + why); } catch (e) {}
+}
+/** 실패한 줄 → 취소 대기 → 실제 취소 시도. 이 호출이 바꾼 줄이 있을 때만 취소·알림(같은 줄 두 번 환불 안 함) */
+function jgFailAndRefund(orderId, rowIds, why) {
+  const moved = withLock(() => jgOrderRows(orderId).filter(o => rowIds.indexOf(String(o.r[JGC['id']])) >= 0 && [JG_ST.paid, JG_ST.reading].indexOf(String(o.r[JGC['상태']])) >= 0)
+    .map(o => { jgSet(o.row, '상태', JG_ST.cancelWait); jgSet(o.row, '메모', str(why, 80)); return Number(o.r[JGC['금액']]) || 0; }));
+  if (!moved.length) return null;
+  const r = jgRefundTry(orderId);
+  if (!r.ok) jgRefundAlert(orderId, moved.reduce((t, w) => t + w, 0), r.code);
+  return r;
+}
+/** 매일 확인 트리거·손님 재방문: 취소 대기 주문을 다시 취소해 봄(GUARD_ENABLED 와 상관없이 — 돈 돌려주는 일은 멈추지 않음) */
+function jgRefundRetryAll() {
+  const ids = {}; jgRows().forEach(o => { if (String(o.r[JGC['상태']]) === JG_ST.cancelWait) ids[String(o.r[JGC['주문번호']])] = 1; });
+  return Object.keys(ids).slice(0, 30).map(id => { const r = jgRefundTry(id); return { id: id, ok: r.ok }; });
+}
+function jgRefundState(rows) { return rows.some(o => String(o.r[JGC['상태']]) === JG_ST.cancelWait) ? 'wait' : 'done'; }
+function jgRefundMsg(state, won, orderId) {
+  const w = Number(won || 0).toLocaleString('ko-KR') + '원';
+  return state === 'done' ? `결제한 ${w}은 카드 결제를 취소했어요(NHN KCP 취소 완료). 카드사에 따라 환불이 보이기까지 며칠 걸릴 수 있어요.`
+    : `결제 ${w} 취소를 요청했지만 아직 끝나지 않았어요(취소 대기). 운영자에게 바로 알렸고 확인해서 취소해 드려요. 고객문의에 주문번호 ${orderId}를 알려 주시면 더 빨라요.`;
 }
 /* ---------- 결제 확인 → 업체 등록 ---------- */
 function jgRegister(b) {
   const C = jgConfirm(b, ['watch']), orderId = String(C.rows[0].r[JGC['주문번호']]);
-  let failWon = 0, ok = 0;
+  let ok = 0; const failed = [];
   C.rows.forEach(o => {
     const st = String(o.r[JGC['상태']]);
-    if (st === JG_ST.on || st === JG_ST.rereg || st === JG_ST.fail) { if (st !== JG_ST.fail) ok++; return; }      // 이미 처리(새로 고침·두 번 누름)
+    if (st === JG_ST.on || st === JG_ST.rereg || st === JG_ST.fail || st === JG_ST.cancelWait) { if (st === JG_ST.on || st === JG_ST.rereg) ok++; return; }      // 이미 처리(새로 고침·두 번 누름)
     const start = ymd(new Date()), end = ymd(addDays(new Date(), Number(o.r[JGC['개월']]) * 30)), days = Number(o.r[JGC['개월']]) * 30;   // '종료일' = 감시가 멈추는 날(그날 아침 정리 — end <= today) → 지키는 날은 시작일부터 N×30일(3개월 = 90일)
     const v = jgRegisterVendor(jgNo(o), days, o.row);
     withLock(() => {
       if (v.ok) { jgSet(o.row, '업체번호', v.id); jgSet(o.row, '상태', JG_ST.on); jgSet(o.row, '시작일', start); jgSet(o.row, '종료일', end); jgSet(o.row, '등록횟수', 1); ok++; }
-      else { jgSet(o.row, '상태', JG_ST.fail); jgSet(o.row, '메모', '업체 등록 실패: ' + v.why); failWon += Number(o.r[JGC['금액']]); }
+      else { jgSet(o.row, '메모', '업체 등록 실패: ' + v.why); failed.push({ id: String(o.r[JGC['id']]), won: Number(o.r[JGC['금액']]) }); }
     });
   });
-  if (failWon > 0) jgCancel(C.paymentKey, failWon, '등기 감시 등록 실패 자동 환불', orderId + '-reg');
-  jgLog('register', ok > 0, C.rows.length, failWon ? 'fail ' + (C.rows.length - ok) : '');
-  if (!ok) throw jgErr('등기 감시를 등록하지 못했어요. 결제는 자동으로 취소했어요. 고유번호를 확인해 다시 신청해 주세요.');
-  if (!C.again) try { jgMail(C.rows[0], `[${SITE_NAME}] 내 전셋집 지킴이를 시작했어요`, `${ok}곳의 등기를 오늘부터 매일 확인해요. 변동이 생기면 바로 알려 드릴게요.${failWon ? `<br>등록하지 못한 ${C.rows.length - ok}곳은 결제를 자동으로 취소했어요.` : ''}`, orderId); } catch (e) {}
-  return { ok: true, orderId: orderId, token: jgTok(orderId), n: ok, fail: C.rows.length - ok };
+  if (failed.length) jgFailAndRefund(orderId, failed.map(x => x.id), '업체 등록 실패');
+  const rows = jgOrderRows(orderId), failRows = rows.filter(o => [JG_ST.fail, JG_ST.cancelWait].indexOf(String(o.r[JGC['상태']])) >= 0);
+  const failWon = failRows.reduce((t, o) => t + Number(o.r[JGC['금액']]), 0), rs = jgRefundState(failRows);
+  jgLog('register', ok > 0, C.rows.length, failRows.length ? 'fail ' + failRows.length : '');
+  if (!ok) throw jgErr('등기 감시를 등록하지 못했어요. ' + jgRefundMsg(rs, failWon, orderId) + ' 고유번호를 확인해 다시 신청해 주세요.', rs === 'done' ? 'refunded' : 'refund_wait');
+  if (!C.again) try { jgMail(C.rows[0], `[${SITE_NAME}] 내 전셋집 지킴이를 시작했어요`, `${ok}곳의 등기를 오늘부터 매일 확인해요. 변동이 생기면 바로 알려 드릴게요.${failRows.length ? `<br>등록하지 못한 ${failRows.length}곳: ${bEsc(jgRefundMsg(rs, failWon, orderId))}` : ''}`, orderId); } catch (e) {}
+  return { ok: true, orderId: orderId, token: jgTok(orderId), n: ok, fail: failRows.length, refund: failRows.length ? rs : '' };
 }
-/* ---------- 결제 확인 → 등기 열람(한 번만 돌려줌, 저장 안 함) ---------- */
-function jgRead(b) {
-  const C = jgConfirm(b, ['read', 'corp']), o = C.rows[0], orderId = String(o.r[JGC['주문번호']]);
-  const used = Number(o.r[JGC['열람횟수']]) || 0, st = String(o.r[JGC['상태']]);
-  if (st === JG_ST.fail) throw jgErr('이 주문은 열람에 실패해 결제를 취소했어요.');
-  if (st === JG_ST.read && used >= 2) throw jgErr('이 열람 결과는 이미 보여 드렸어요(저장하지 않아 다시 열 수 없어요). 다시 보려면 새로 확인해 주세요.');
-  const out = [];
-  C.rows.forEach(x => {
-    const v = JG_V_API.read(String(x.r[JGC['고유번호']]).replace(/^'/, ''), String(x.r[JGC['상품']]) === 'corp');
-    out.push(v);
-    withLock(() => { jgSet(x.row, '열람횟수', used + 1); jgSet(x.row, '상태', v.ok ? JG_ST.read : JG_ST.fail); if (!v.ok) jgSet(x.row, '메모', '업체 열람 실패: ' + v.why); });
-    jgLog('read', v.ok, v.ok ? (v.reg.gap.length + v.reg.eul.length) : 0, '');          // 줄 수만(이름·금액 없음)
+/* ---------- 결제 확인 → 등기 열람(비동기 · 주문당 업체 요청 1번 · 저장 안 함) — v180 engine #279·#86 P0 ----------
+   예전: 한 요청 안에서 최대 25초 기다림(업체 예시는 84초) · 같은 주문을 다시 부르면 업체 열람을 또 요청(두 번 과금).
+   지금: ① 첫 호출이 잠금 안에서 줄을 '열람 중' + 업체번호 'REQ'로 잡고(다른 호출은 요청 못 함) → 업체 열람 요청 1번 → 업체 조회 번호를 '업체번호' 칸에 저장
+         ② 업체가 처리 중이면 { pending:true, retryMs } 로 바로 돌려주고 화면이 몇 초마다 다시 물음 → 서버는 그 조회 번호로 다시 조회만(GET — 업체 과금 없음)
+         ③ 끝나면 공식 구조를 읽어(jgDgParse) 이름 가린 줄만 돌려줌(시트에 결과 저장 안 함 · 다시 열면 다시 조회, 최대 JG_READ_VIEWS 번)
+         ④ 실패·분석 불가·너무 오래(JG_READ_MAX_MS) = 결제 취소(jgFailAndRefund) — 화면에는 실제 취소 상태(완료/취소 대기)
+         ⑤ 'REQ' 표시만 남고 조회 번호가 없으면(요청 중 끊김) 다시 요청하지 않고 JG_READ_LOST_MS 뒤 실패·취소(두 번 과금보다 안전). */
+const JG_READ_CLAIM = 'REQ', JG_READ_MAX_MS = 15 * 60000, JG_READ_LOST_MS = 3 * 60000, JG_READ_VIEWS = 3, JG_READ_RETRY_MS = 4000;
+function jgReadStep(o0) {
+  const id = String(o0.r[JGC['id']]), orderId = String(o0.r[JGC['주문번호']]);
+  let claim = false, x = null;
+  withLock(() => {
+    x = jgOrderRows(orderId).filter(y => String(y.r[JGC['id']]) === id)[0];
+    if (x && String(x.r[JGC['상태']]) === JG_ST.paid && !String(x.r[JGC['업체번호']] || '')) { jgSet(x.row, '업체번호', JG_READ_CLAIM); jgSet(x.row, '상태', JG_ST.reading); jgSet(x.row, '마지막확인', new Date()); claim = true; }
   });
-  if (used === 0) { const won = C.rows.filter((x, i) => !out[i].ok).reduce((s, x) => s + Number(x.r[JGC['금액']]), 0); if (won) jgCancel(C.paymentKey, won, '등기 열람 실패 자동 환불', orderId + '-read'); }
-  const goods = out.filter(v => v.ok);
-  if (!goods.length) throw jgErr('등기부를 열지 못했어요. 결제는 자동으로 취소했어요. 고유번호를 확인해 다시 시도해 주세요.');
-  return { ok: true, reg: goods[0].reg, regs: goods.map(v => v.reg), n: goods.length };
+  if (!x) return { st: 'fail', why: 'norow' };
+  const st0 = String(x.r[JGC['상태']]), used = Number(x.r[JGC['열람횟수']]) || 0, memo = String(x.r[JGC['메모']] || '');
+  if (st0 === JG_ST.fail) return { st: 'refunded', why: memo };
+  if (st0 === JG_ST.cancelWait) return { st: 'refundWait', why: memo };
+  const t0 = claim ? Date.now() : (x.r[JGC['마지막확인']] instanceof Date ? x.r[JGC['마지막확인']].getTime() : Date.parse(x.r[JGC['마지막확인']]) || 0);
+  const failNow = why => { const r = jgFailAndRefund(orderId, [id], why); return { st: r && !r.ok ? 'refundWait' : 'refunded', why: why }; };
+  let vid = String(x.r[JGC['업체번호']] || ''), v;
+  if (claim) {
+    const s = JG_V_API.readStart(String(x.r[JGC['고유번호']]).replace(/^'/, ''), String(x.r[JGC['상품']]) === 'corp');
+    if (!s.ok) { jgLog('read', false, 0, 'start ' + str(s.why, 40)); return failNow('업체 열람 요청 실패: ' + str(s.why, 40)); }
+    vid = s.id; withLock(() => jgSet(x.row, '업체번호', vid));
+    v = s.now || { st: 'pending' };
+    for (let t = 0; t < 2 && v.st === 'pending'; t++) { Utilities.sleep(2000); v = JG_V_API.readPoll(vid); }
+  } else {
+    if (st0 === JG_ST.read && used >= JG_READ_VIEWS) return { st: 'used' };
+    if (vid === JG_READ_CLAIM) return Date.now() - t0 > JG_READ_LOST_MS ? failNow('업체 요청 중 끊김(다시 요청 안 함)') : { st: 'pending' };
+    if (st0 !== JG_ST.reading && st0 !== JG_ST.read) return { st: 'fail', why: 'state' };
+    v = JG_V_API.readPoll(vid);
+  }
+  if (st0 === JG_ST.read && v.st !== 'done') return { st: 'used' };                      // 이미 보여 드린 주문은 나중에 조회가 안 돼도 취소하지 않음
+  if (v.st === 'pending') {
+    if (Date.now() - t0 > JG_READ_MAX_MS) { try { JG_V_API.readCancel(vid); } catch (e) {} return failNow('업체 처리 시간 초과'); }
+    return { st: 'pending' };
+  }
+  if (v.st === 'gone') return { st: 'used' };
+  if (v.st !== 'done') { jgLog('read', false, 0, str(v.why, 40)); return failNow((/^noparse/.test(String(v.why)) ? '분석 불가 ' : '업체 열람 실패 ') + str(v.why, 40)); }
+  withLock(() => { jgSet(x.row, '상태', JG_ST.read); jgSet(x.row, '열람횟수', used + 1); });
+  if (st0 !== JG_ST.read) jgLog('read', true, v.reg.gap.length + v.reg.eul.length, '');            // 줄 수만(이름·금액 없음)
+  return { st: 'done', reg: v.reg };
+}
+function jgRead(b) {
+  const C = jgConfirm(b, ['read', 'corp']), orderId = String(C.rows[0].r[JGC['주문번호']]);
+  if (C.rows.some(o => String(o.r[JGC['상태']]) === JG_ST.cancelWait)) {                  // 손님이 다시 열면 취소를 다시 시도(10분에 한 번)
+    const last = Number(CacheService.getScriptCache().get('jgrf:' + orderId) || 0);
+    if (!last || Date.now() - last > JG_REFUND_RETRY_MS) jgRefundTry(orderId);
+  }
+  const res = C.rows.map(jgReadStep), goods = res.filter(x => x.st === 'done');
+  if (res.some(x => x.st === 'pending')) return { ok: true, pending: true, state: JG_ST.reading, retryMs: JG_READ_RETRY_MS, orderId: orderId, n: goods.length,
+    msg: '등기소에서 등기부를 여는 중이에요. 보통 1~2분, 길면 몇 분 걸려요. 이 화면을 열어 두면 끝나는 대로 보여 드려요(추가 결제 없음).' };
+  if (goods.length) return { ok: true, reg: goods[0].reg, regs: goods.map(x => x.reg), n: goods.length, kind: '열람', fail: res.length - goods.length };
+  if (res.some(x => x.st === 'used')) throw jgErr('이 열람 결과는 이미 보여 드렸어요(저장하지 않아 다시 열 수 없어요). 다시 보려면 새로 확인해 주세요.', 'used');
+  const rows = jgOrderRows(orderId), rs = jgRefundState(rows), won = rows.reduce((t, o) => t + Number(o.r[JGC['금액']]), 0);
+  const noparse = res.some(x => /분석 불가|noparse/.test(String(x.why || '')));
+  const timeout = res.some(x => /시간 초과/.test(String(x.why || '')));
+  const head = noparse ? '등기부는 열었지만 내용을 정확히 분석할 수 없어 결과를 보여 드리지 않았어요(빠진 권리를 "안전"으로 잘못 알려 드리지 않으려고요).'
+    : timeout ? '등기소 처리가 너무 오래 걸려 이번 확인을 멈췄어요.' : '등기부를 열지 못했어요. 고유번호를 확인해 주세요.';
+  return { ok: false, code: noparse ? 'noparse' : timeout ? 'timeout' : 'vendor_fail', refund: rs, state: rs === 'done' ? JG_ST.fail : JG_ST.cancelWait, orderId: orderId, err: head + ' ' + jgRefundMsg(rs, won, orderId) };
 }
 /* ---------- 상태(보기 열쇠) · 목록(중개사) · 그만두기 ---------- */
 function jgPub(o) {
@@ -13580,6 +13720,7 @@ function guardWebhookOrPoll(e) {
     const n = jgEvents(ev, ymd(new Date())); jgLog('hook', true, n, ev.length ? '' : 'empty');
     return { ok: true, changed: n };
   }
+  try { jgRefundRetryAll(); } catch (e) {}                       // v180 결제 취소 대기 재시도(지킴이가 닫혀 있어도)
   if (!jgReady()) return { ok: true, skip: 'closed' };
   const today = ymd(new Date()), C = JG_V_API.changed();
   if (C === null) jgLog('poll', false, 0, 'changed 실패');
@@ -15457,7 +15598,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v178';
+const SERVER_VERSION = 'v180';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -15940,7 +16081,7 @@ const SH_RPT = '고객제보', RPTH = ['접수번호', '시각', '기기', '유�
 const RPT_CAT = { wrong: '잘못된 정보', broken: '작동 안 함', ux: '사용 불편', feature: '기능 제안' };
 const RPT_ST = { new: 1, issued: 1, working: 1, fixed: 1, correct: 1, hold: 1, dup: 1 };   // 수정함·정보 맞음(설명 회신)·판단 보류·같은 제보
 const RPT_DEV_DAY = 5, RPT_DAY = 300, RPT_MIN = 30, RPT_IMG_MAX = 400000, RPT_KEEP_DAYS = 90;
-const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1 };
+const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1, rptState: 1 };
 function rptSheet() { return uSheet(SH_RPT, RPTH); }
 function rptRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, RPTH.length).getValues(); }
 function rptHash(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
@@ -16091,6 +16232,11 @@ function rptReplyDone(b) {
     return { ok: true, n, at: now.getTime() };
   });
 }
+/** v179 토큰: 접수번호별 상태만(GitHub 작업 기록용) — 글·기기·열쇠 없음 */
+function rptStatePlan(rows, ids) {
+  const want = {}; (Array.isArray(ids) ? ids : []).slice(0, 30).forEach(x => { if (/^r[a-f0-9]{14}$/.test(String(x || ''))) want[String(x)] = 1; });
+  return (rows || []).filter(r => want[String(r[0])]).map(r => ({ id: String(r[0]), st: String(r[10] || 'new'), issue: Number(r[11]) || 0, rs: String(r[14] || ''), ra: r[15] instanceof Date ? r[15].getTime() : 0, push: !!String(r[17] || '') }));
+}
 function rptDispatch(b) {
   try {
     if (b.action === 'rptAdd') return rptAdd(b);
@@ -16100,6 +16246,7 @@ function rptDispatch(b) {
     if (b.action === 'rptSet') return rptSet(b);
     if (b.action === 'rptReplyTargets') return rptReplyTargets();
     if (b.action === 'rptReplyDone') return rptReplyDone(b);
+    if (b.action === 'rptState') return { ok: true, items: rptStatePlan(rptRows(rptSheet()), b.ids) };
     return { ok: false, err: 'unknown' };
   } catch (x) { return { ok: false, err: 'server' }; }
 }

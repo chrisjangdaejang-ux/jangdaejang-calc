@@ -107,7 +107,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('④ 시험 가져가기: 대기 요청 한 번만(가져간 뒤·끝난 뒤·15분 지난 뒤는 안 됨)', tk(s1, T0 + 6e4) === true && tk(Object.assign({}, s1, { taken: T0 }), T0 + 6e4) === false && tk(Object.assign({}, s1, { done: T0 }), T0) === false && tk(s1, T0 + 16 * 6e4) === false);
   const disp = cut('function pushDispatch', '/* v169 원고를 알림에 직접 싣기');
   check('④ 시험 가져가기·결과는 PUSH_TOKEN, 요청·결과 보기는 운영자 카카오 세션(sessionUser + bIsAdmin)', /omTestTake'\) return pushTok\(b\) \?/.test(disp) && /omTestDone'\) return pushTok\(b\) \?/.test(disp) && /omTestReq'\) return omTestReq\(b\)/.test(disp) && /omTestStatus'\) return omTestStatus\(b\)/.test(disp) && /function omTestIsOps\(b\) \{[^\n]*sessionUser\(b\.s\)[^\n]*bIsAdmin\(u\.k\)/.test(gs) && /function omTestReq\(b\) \{\n  if \(!omTestIsOps\(b\)\)/.test(gs) && /function omTestStatus\(b\) \{\n  if \(!omTestIsOps\(b\)\)/.test(gs));
-  check('④ 서버 판 v172 이상 · 변경 요약 순서', /const SERVER_VERSION = 'v17[2-9]';/.test(gs) && gs.indexOf('v172 변경 요약') > 0 && gs.indexOf('v172 변경 요약') < gs.indexOf('v171 변경 요약'));
+  check('④ 서버 판 v172 이상 · 변경 요약 순서', Number((/const SERVER_VERSION = 'v(\d+)';/.exec(gs) || [])[1]) >= 172 && gs.indexOf('v172 변경 요약') > 0 && gs.indexOf('v172 변경 요약') < gs.indexOf('v171 변경 요약'));
 
   /* ⑤ 서비스 워커·화면·Cloudflare 연결 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
