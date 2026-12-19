@@ -6,7 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v176 변경 요약 한 줄(engine #367 12/19 1차 재시험 6/10 통과 — 남은 청약 가점·전망): 규칙 57 ⑦ 청약 가점 항목을 말하면 chungyak 으로 항목 점수부터 ⑧ 전망에서 시세 없으면 거래량·공급으로 조건부 판단·예산 수준. 지시문만. 되돌리기: v175.
+ * v177 변경 요약 한 줄(engine #367 12/19 1차 재시험 6/10 통과 — 남은 청약 가점·전망): 규칙 57 ⑦ 청약 가점 항목을 말하면 chungyak 으로 항목 점수부터 ⑧ 전망에서 시세 없으면 거래량·공급으로 조건부 판단·예산 수준. 지시문만. 되돌리기: v176.
+ * v176 변경 요약 한 줄(대표 12/19 engine #416 '전국 모든 지역의 실제 중개사무소 수를 확인해서 세부 노출 권역 확정'): GitHub Actions 전용(PUSH_TOKEN) brkCensus — 공공데이터포털 중개사무소 표준데이터(기존 DATA_GO_KR_KEY)를 쪽마다 받아 시도·시군구·읍면동별 사무소 수·좌표 합계·등록번호 짧은 지문·기준일만 돌려줌(이름·대표자·전화·지번 안 돌려줌·저장 안 함) · brkCensusVw — 브이월드 영업 상태 대조(되면). 새 유료 API·키·트리거·시트 없음. 되돌리기: v175.
  * v175 변경 요약 한 줄(대표 12/18 '실패한 시험은 고쳐서 다시 시험해 통과할 때까지' · engine #367 12/17·18 전국 조합 실패): 규칙 57 — 비율만 말하지 말고 사용자 금액으로 계산·예산과 집값 구분·전망 질문 회피 금지(조건별 시나리오)·자격 질문 직접 답·분양권 보유세 없음·고액 전세 대출 비율 한도 단정 금지. 지시문만 바뀜(새 트리거·유료 API·권한 없음). 되돌리기: v174.
  * v174 변경 요약 한 줄(대표 12/18 15:21 '고객 오류·개선 요청 자동 해결 시스템' engine #410 1단계 · 14:47 '지인 의견을 바로 받기'): 고객 제보 접수 rptAdd(시트 '고객제보' — 이름·연락처 없음, 기기 가명·글 가림·캡처는 Drive 비공개 폴더, 기기 하루 5·전체 300·1분 30, 같은 글 24시간 묶음, 90일 보관) · 회신 확인 rptGet(이 기기 열쇠·교차 검증 통과 회신만) · 토큰 전용 rptList·rptSet(회신은 cv=1 일 때만)·rptReplyTargets·rptReplyDone(Cloudflare 알림 회신) · opsStat.rpt 하루 요약. 새 트리거·유료 API·새 권한 없음(Drive 는 기존 주간 보고서와 같은 권한). 되돌리기: v171.
  * v173 변경 요약 한 줄(대표 12/18 20:51 시험 알림 '보낼 대표 기기 0대'): 알림 신청(pushSub)에서 대표 운영자 계정 기기는 미리 보기 여부·신청 상한과 상관없이 받고 대표=1로 표시 — 대표 휴대폰이 미리 보기 기기가 아니라 대표 표시가 붙지 않던 문제.
@@ -986,7 +987,8 @@ function doPost(e) {
   if (b.action === 'bpPut') { try { return out(bpPut(b)); } catch (x) { return out({ ok: false, err: String(x.message || x) }); } }
   if (b.action === 'dwPut') { try { return out(dwPut(b)); } catch (x) { dwAlert('서버 오류', ['주간 현장 보고서를 처리하다 멈췄어요: ' + String(x.message || x).slice(0, 200)]); return out({ ok: false, err: 'server' }); } }   // v34
   if (DV_ACTIONS[b.action]) return out(dvDispatch(b));
-  if (RPT_ACTIONS[b.action]) return out(rptDispatch(b));          // v172 고객 제보 '알려주세요' 접수·회신(engine #410)
+  if (RPT_ACTIONS[b.action]) return out(rptDispatch(b));
+  if (BRK_ACTIONS[b.action]) return out(brkDispatch(b));       // v176 전국 중개사무소 수 집계(engine #416, PUSH_TOKEN — 숫자만)          // v172 고객 제보 '알려주세요' 접수·회신(engine #410)
   if (PUSH_ACTIONS[b.action]) return out(pushDispatch(b));       // v85 내 비서 알림(웹 푸시) 신청
   if (LLM_ACTIONS[b.action]) return out(llmDispatch(b));         // v86 내 비서 실제 AI(OpenAI) — 시험 코드 기기만(v98 LLM_PUBLIC=1 이면 일반 방문자도 한도 안에서)
   if (b.action === 'asstFb') { try { return out(asstFb(b)); } catch (x) { return out({ ok: false, err: 'server' }); } }
@@ -15454,7 +15456,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v176';
+const SERVER_VERSION = 'v177';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -16110,4 +16112,100 @@ function rptStat(now) {
   const open = (st.new || 0) + (st.issued || 0) + (st.working || 0) + (st.hold || 0);
   const line = `고객 제보(어제 ${yd}): ${Y.length}건` + (Y.length ? ' — ' + Object.keys(cat).map(k => (RPT_CAT[k] || k) + ' ' + cat[k]).join(', ') : '') + ` · 누적 수정함 ${st.fixed || 0} · 정보 맞음 ${st.correct || 0} · 미해결 ${open}`;
   return { line, n: Y.length, cat, st };
+}
+
+/* ---------- v176 전국 중개사무소 수 집계(engine #416 — 대표 12/19 승인 '전국 실제 중개사무소 수로 노출 권역 확정') ----------
+   GitHub Actions(agent-census.yml)만 PUSH_TOKEN 으로 불러요. 공공데이터포털 '전국공인중개사사무소표준데이터'(기존 DATA_GO_KR_KEY)를
+   쪽(1,000건)씩 받아 **숫자만** 돌려줘요: 주소 앞부분(시도·시군구·읍면동 이름)별 사무소 수·좌표 합계·등록번호 짧은 지문(중복 제거용, 원래 번호로 되돌릴 수 없음)·
+   자료 기준일·구분값 분포. 사무소 이름·대표자·전화·지번·원래 등록번호는 돌려주지도 저장하지도 않아요. 브이월드(getEBOfficeInfo, 기존 VWORLD_KEY)는 영업 상태 대조용(되면).
+   새 유료 API·새 키·새 트리거·시트 없음. */
+const BRK_ACTIONS = { brkCensus: 1, brkCensusVw: 1 };
+const BRK_EMD_RE = /^(.+(동|가|읍|면|로)|[가-힣]+\d+가)$/;
+function brkHash(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'jdj-brk|' + String(s || '').replace(/[^0-9A-Za-z가-힣]/g, ''), Utilities.Charset.UTF_8)
+    .slice(0, 5).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+}
+/** 주소 → '지번주소 앞부분~도로명주소 앞부분'. 앞부분 = '시도|시군구(일반구 포함, 없으면 빈칸)|읍면동'(번지·건물·이름 버림, 못 읽으면 ?).
+    어느 쪽을 쓸지는 집계 프로그램이 법정동 코드표와 맞춰 골라요(여기서는 고르지 않음) */
+function brkPart(addr, road) {
+  const raw = String(addr || '').replace(/\s+/g, ' ').trim(), t = raw.split(' ').filter(Boolean);
+  if (!t.length) return '';
+  let i = 1; const sg = [];
+  while (i < t.length && sg.length < 2 && /(시|군|구)$/.test(t[i]) && !/\d/.test(t[i])) { sg.push(t[i]); i++; }
+  let e = t[i] || '';
+  if (road) {
+    if (!/(읍|면)$/.test(e)) { const m = /\(([^,()]+?(동|가|로))\s*[,)]/.exec(raw); e = m ? m[1].trim() : '?'; }
+  } else if (!BRK_EMD_RE.test(e) || /(번길|대로|\d+길)$/.test(e) || /\d.*로$/.test(e)) e = '?';
+  return [t[0], sg.join(' '), e].join('|');
+}
+function brkAddrKey(lot, road) { return brkPart(lot, false) + '~' + brkPart(road, true); }
+function brkItems(j) {
+  const body = j && j.response && j.response.body, it = body && body.items;
+  return { head: j && j.response && j.response.header, total: Number(body && body.totalCount) || 0, items: Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [] };
+}
+const BRK_CAT_KEY = /(sttus|stts|Stts|Sttus|SeCd|Se$|Clsc|clsc)/;
+const BRK_NO_KEY = /(Nm|Addr|addr|Telno|telno|phone|Phone|No$|no$|rprsv|brkr|Hmpg|hmpg)/;
+/** 표준데이터 p0 쪽부터 n쪽(최대 6) — 숫자만 */
+function brkCensus(b) {
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY');
+  if (!key) return { ok: false, err: 'no_key' };
+  const p0 = Math.max(1, Math.floor(Number(b.p0) || 1)), n = Math.min(6, Math.max(1, Math.floor(Number(b.n) || 1))), rows = Math.min(1000, Math.max(10, Math.floor(Number(b.rows) || 1000)));
+  const urls = []; for (let p = p0; p < p0 + n; p++) urls.push({ url: 'https://api.data.go.kr/openapi/tn_pubr_public_med_office_api?serviceKey=' + dpKeyParam(key) + '&pageNo=' + p + '&numOfRows=' + rows + '&type=json', muteHttpExceptions: true });
+  const res = UrlFetchApp.fetchAll(urls), keys = {}, cat = {}, fields = {}, days = {}, pages = [];
+  let total = 0, got = 0;
+  res.forEach((r, i) => {
+    const page = p0 + i, code = r.getResponseCode();
+    let j = null; try { j = JSON.parse(r.getContentText()); } catch (e) { j = null; }
+    const x = brkItems(j), rc = x.head ? String(x.head.resultCode) : '';
+    pages.push({ p: page, http: code, rc: rc, n: x.items.length });
+    if (x.total) total = x.total;
+    x.items.forEach(it => {
+      got++;
+      Object.keys(it).forEach(k => { fields[k] = 1; });
+      const k = brkAddrKey(it.lctnLotnoAddr, it.lctnRoadNmAddr), o = keys[k] || (keys[k] = { n: 0, h: [], la: 0, lo: 0, c: 0 });
+      o.n++; o.h.push(brkHash(it.estblRegNo));
+      const la = Number(it.latitude || it.lat || it.la), lo = Number(it.longitude || it.lot || it.lo || it.lng);
+      if (la > 32 && la < 39.5 && lo > 124 && lo < 132) { o.la += la; o.lo += lo; o.c++; }
+      const d = String(it.crtrYmd || it.referenceDate || '').slice(0, 10); if (d) days[d] = (days[d] || 0) + 1;
+      Object.keys(it).forEach(f => {
+        if (!BRK_CAT_KEY.test(f) || BRK_NO_KEY.test(f)) return;
+        const v = String(it[f] == null ? '' : it[f]).slice(0, 20); const c = cat[f] || (cat[f] = {});
+        if (Object.keys(c).length < 30 || c[v]) c[v] = (c[v] || 0) + 1;
+      });
+    });
+  });
+  Object.keys(keys).forEach(k => { const o = keys[k]; o.la = Math.round(o.la * 1e5) / 1e5; o.lo = Math.round(o.lo * 1e5) / 1e5; });
+  return { ok: true, src: 'tn_pubr_public_med_office_api', p0: p0, n: n, rows: rows, total: total, got: got, pages: pages, fields: Object.keys(fields).sort(), cat: cat, days: days, keys: keys };
+}
+/** 브이월드 부동산중개업(getEBOfficeInfo) — (시군구 코드 ldCode, 쪽) 최대 8개를 한 번에: 상태별 수·등록번호 지문만(되는지 확인 겸) */
+function brkCensusVw(b) {
+  const P = PropertiesService.getScriptProperties(), vw = P.getProperty('VWORLD_KEY');
+  if (!vw) return { ok: false, err: 'no_key' };
+  const host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim();
+  const q = (Array.isArray(b.q) ? b.q : [{ ld: b.ld, p: b.p }]).slice(0, 8).map(x => ({ ld: String(x && x.ld || '').replace(/[^0-9]/g, '').slice(0, 10), p: Math.max(1, Math.floor(Number(x && x.p) || 1)) }))
+    .filter(x => /^\d{5}(\d{5})?$/.test(x.ld));
+  if (!q.length) return { ok: false, err: 'ld' };
+  const res = UrlFetchApp.fetchAll(q.map(x => ({ url: 'https://api.vworld.kr/ned/data/getEBOfficeInfo?key=' + encodeURIComponent(vw) + '&domain=' + encodeURIComponent(host) + '&format=json&numOfRows=1000&pageNo=' + x.p + '&ldCode=' + x.ld, muteHttpExceptions: true })));
+  const out = res.map((r, i) => {
+    const code = r.getResponseCode(); let j = null;
+    try { j = JSON.parse(r.getContentText()); } catch (e) { return { ld: q[i].ld, p: q[i].p, ok: false, http: code, err: 'format', head: String(r.getContentText()).replace(/key=[^&\s"]+/g, 'key=*').replace(/[\r\n]+/g, ' ').slice(0, 120) }; }
+    const box = j && (j.EDOffices || j.EBOffices) || {}, f = box.field || [], list = (Array.isArray(f) ? f : [f]).filter(Boolean), st = {}, fields = {}, ldc = {};
+    list.forEach(y => {
+      Object.keys(y).forEach(k => { fields[k] = 1; });
+      const s = String(y.sttusSeCodeNm || y.sttusSeCode || '?').slice(0, 12), o = st[s] || (st[s] = { n: 0, h: [] });
+      o.n++; o.h.push(brkHash(y.jurirno));
+      const l = String(y.ldCode || '').slice(0, 10); if (l) ldc[l] = (ldc[l] || 0) + 1;
+    });
+    return { ld: q[i].ld, p: q[i].p, ok: true, http: code, total: Number(box.totalCount) || 0, got: list.length, fields: Object.keys(fields).sort(), st: st, ldc: ldc,
+      msg: String(box.resultMsg || box.resultCode || (j && j.response && j.response.status) || '').slice(0, 60) };
+  });
+  return { ok: true, src: 'vworld getEBOfficeInfo', res: out };
+}
+function brkDispatch(b) {
+  try {
+    if (!pushTok(b)) return { ok: false, err: 'auth' };
+    if (b.action === 'brkCensus') return brkCensus(b);
+    if (b.action === 'brkCensusVw') return brkCensusVw(b);
+    return { ok: false, err: 'unknown' };
+  } catch (x) { return { ok: false, err: 'server', why: String(x && x.message || x).replace(/serviceKey=[^&\s]+|key=[^&\s]+/g, 'key=*').slice(0, 160) }; }
 }
