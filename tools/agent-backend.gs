@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v182 변경 요약 한 줄(v181 운영 점검 실제 결과 — 업체 시험 키가 열람 요청 응답에 'completed' 만 주고 결과는 GET 에서만 줌): 열람 요청 응답이 completed 인데 결과(parsedData)가 없으면 '분석 불가·결제 취소'로 끝내지 않고 처리 중으로 보고 GET 으로 다시 물음(유료 열람 오취소 막기) · 점검에 주소 찾기 응답 칸 이름 추가. 되돌리기: v181.
  * v181 변경 요약 한 줄(대표 12/19 13:49 등등기고 시험 키·DATA_GO_KR_KEY 넣음 — '등기 1차 출시 필수 + 시험'): GitHub Actions 전용(PUSH_TOKEN) 운영 점검 guardSandboxCheck(시험 키 dgg_test_ 일 때만 유료 열람과 같은 업체 길 찾기→열람→다시 묻기→분석→이름 가림을 돌려 숫자·상태만, 주문·결제·시트 없음, 실제 키면 거절) · dpVerifyCheck(중개사 등록번호 자동 확인 match/mismatch/notfound 상태만) · 공공데이터 응답 {header,body} 모양도 읽기(PR #370 수정만 먼저). 새 유료 API·키·트리거 없음. 되돌리기: v180.
  * v180 변경 요약 한 줄(engine #279·#86 ChatGPT 독립 QA 12/19 — 유료 '등기 바로 확인(열람 1,500원)' 출시 차단 결함 5건): ① 업체 공식 응답 구조(parsedData.section_a·section_b·rank_no·received_date·rights_notes·cancelled) 읽기(jgDgParse — 순위·접수일·원인·금액·말소·권리자 가림), 구조 모름·갑구 없음·근저당 금액 못 읽음 = '분석할 수 없음'(빈 배열을 안전으로 돌려주지 않음) ② 결제 취소를 실제 NHN KCP 취소(kcpCancelCore)로 보내고 결과 확인 — 실패·개인키 없음·부분 취소는 '취소 대기' + 운영 알림(메일·OPS_ALERT_Q) + 재시도(guardDaily·손님 재방문 10분), 화면 문구는 실제 상태 ③ 주문당 업체 열람 요청 1번(업체 조회 번호를 '업체번호' 칸에 저장, 이후 조회만) ④ 비동기 조회('열람 중' pending·retryMs, 15분 넘으면 업체 취소 + 결제 취소) ⑤ 열람(참고용)·정식 발급 구분 문구, 법인등기 판매 보류. NHN KCP 결제창 kind 'guard'(정식 판매 live 에서만, 손님 1곳 1,500원). GUARD_ENABLED·PAID_OPEN=false·가격 그대로, 시트 칸·트리거 변화 없음. 따로 실행할 함수 없음 — 배포 관리 → 새 버전만. 되돌리기: v178(또는 바로 앞 버전). 시험: node tools/guard-p0-test.js · node tools/guard-test.js
  * v179 변경 요약 한 줄(engine #410 회신 단계 — 대표 12/19 11:37 '알려주세요 → 확인 → 비서톡 회신까지 끝까지 시험'): 토큰(PUSH_TOKEN) 전용 rptState {ids} — 접수번호별 처리 상태·이슈 번호·회신 상태(queued/sent)·회신 시각만 돌려줌(글·기기·열쇠·알림 기기 번호 없음). GitHub 작업 기록에 '회신 보냄'을 적는 데 씀. 새 트리거·유료 API·권한 없음. 되돌리기: v178.
@@ -13240,7 +13241,8 @@ const JG_VA_DG = {
     const r = jgDg('post', JG_DG_F.inquiries, { issueType: '1', searchDiv: '1', uniqueNo: String(no).replace(/[^0-9]/g, ''), display: '1' });
     const q = (r.j && r.j.inquiry) || {}, id = String(q.id || r.j.inquiryId || '');
     if (!r.ok || !id) return { ok: false, why: r.why || 'noid' };
-    return { ok: true, id: id, now: jgDgState(q) };
+    // v182: 업체가 요청 응답에 바로 'completed' 를 주면서 결과(parsedData)는 안 실을 수 있어요(12/19 시험 키 실제 확인) → 실패·취소하지 말고 GET 으로 다시 물음
+    return { ok: true, id: id, now: String(q.status || '').toLowerCase() === 'completed' && q.parsedData == null ? { st: 'pending' } : jgDgState(q) };
   },
   /** 같은 조회를 다시 물음(GET — 업체 과금 없음) */
   readPoll(id) { const g = jgDg('get', JG_DG_F.inquiries + '/' + encodeURIComponent(id)); if (!g.ok) return g.code === 404 ? { st: 'fail', why: 'vendor:404' } : { st: 'pending', why: g.why }; return jgDgState(g.j.inquiry || g.j); },
@@ -15600,7 +15602,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v181';
+const SERVER_VERSION = 'v182';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -16376,15 +16378,18 @@ function guardSandboxCheck(b) {
   // ① 주소 → 고유번호(같은 어댑터 find)
   let t = Date.now(); const sr = jgDg('post', JG_DG_F.search, { address: addr, pageSize: 5 });
   const it0 = (sr.j && sr.j.items) || [];
-  out.search = { http: sr.code, why: sr.why, n: Array.isArray(it0) ? it0.length : -1, total: sr.j && sr.j.total, fields: opsKeys(it0[0]), uniq14: (Array.isArray(it0) ? it0 : []).filter(x => String(x.uniqueNo || '').replace(/[^0-9]/g, '').length === 14).length, ms: Date.now() - t };
-  const found = JG_VA_DG.find(addr) || [];
-  out.find = { n: found.length };
+  out.search = { http: sr.code, why: sr.why, topKeys: opsKeys(sr.j), n: Array.isArray(it0) ? it0.length : -1, total: sr.j && sr.j.total, fields: opsKeys(it0[0]), uniq14: (Array.isArray(it0) ? it0 : []).filter(x => String(x.uniqueNo || '').replace(/[^0-9]/g, '').length === 14).length, ms: Date.now() - t };
+  let found = JG_VA_DG.find(addr) || [];
+  out.find = { n: found.length, alt: [] };
+  ['서울특별시 강남구 테헤란로 152', '강남구 역삼동 737', '서울 송파구 잠실동 아파트'].forEach(a => { if (found.length) return; const f = JG_VA_DG.find(a) || [], r = jgDg('post', JG_DG_F.search, { address: a, pageSize: 5 });
+    out.find.alt.push({ n: f.length, http: r.code, raw: Array.isArray(r.j && r.j.items) ? r.j.items.length : -1, total: r.j && r.j.total, topKeys: opsKeys(r.j) }); if (f.length) found = f; });
   let nos = found.map(x => x.no).filter(Boolean).slice(0, Math.min(3, Math.max(1, Number(b.n) || 3)));
   if (!nos.length) nos = ['1146-1996-005038'];                 // 시험 응답이 비면 가짜 번호 하나(시험 키 — 과금 없음)
   out.reads = nos.map((no, k) => {
     const R = { k: k };
     let t1 = Date.now(); const s = JG_V_API.readStart(no, false);
     R.start = { ok: s.ok, why: s.why || '', st: s.now && s.now.st, nowWhy: s.now && s.now.why || '', ms: Date.now() - t1 };
+    { const r1 = jgDg('post', JG_DG_F.inquiries, { issueType: '1', searchDiv: '1', uniqueNo: String(no).replace(/[^0-9]/g, ''), display: '1' }), q1 = (r1.j && r1.j.inquiry) || {}; R.startRaw = { http: r1.code, status: String(q1.status || ''), keys: opsKeys(q1), hasPd: q1.parsedData != null }; }
     if (!s.ok) return R;
     let v = s.now || { st: 'pending' }, polls = 0;
     while (v.st === 'pending' && polls < 8) { Utilities.sleep(2000); v = JG_V_API.readPoll(s.id); polls++; }
