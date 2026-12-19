@@ -77,13 +77,13 @@ async function pdPage(p) {
   const url = 'https://api.data.go.kr/openapi/tn_pubr_public_med_office_api?serviceKey=' + keyParam(DKEY) + '&pageNo=' + p + '&numOfRows=1000&type=json';
   for (let t = 1; t <= 4; t++) {
     try {
-      const r = await fetch(url), txt = await r.text();
+      const r = await fetch(url, { signal: AbortSignal.timeout(60000) }), txt = await r.text();
       let j = null; try { j = JSON.parse(txt); } catch (e) {}
       const h = j && j.response && j.response.header, b = j && j.response && j.response.body, it = b && b.items;
       if (h && (String(h.resultCode) === '00' || String(h.resultCode) === '03')) return { ok: true, total: Number(b.totalCount) || 0, items: Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [] };
       console.log(`쪽 ${p} 응답 http ${r.status} · ${h ? h.resultCode + ' ' + String(h.resultMsg || '').slice(0, 60) : txt.replace(DKEY, '***').slice(0, 120)}`);
       if (h && /SERVICE_KEY|등록되지|30|31|32|20/.test(String(h.resultCode) + h.resultMsg)) return { ok: false, fatal: true };
-    } catch (e) { console.log(`쪽 ${p} 연결 오류 ${String(e.message || e).slice(0, 80)}`); }
+    } catch (e) { console.log(`쪽 ${p} 연결 오류 ${String(e.message || e).slice(0, 80)} 원인 ${String(e.cause && (e.cause.code || e.cause.message) || '').slice(0, 100)}`); }
     await new Promise(r => setTimeout(r, 2000 * t));
   }
   return { ok: false };
