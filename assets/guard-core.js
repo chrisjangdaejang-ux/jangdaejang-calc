@@ -178,7 +178,10 @@ function parseText(text) {
   const cut = s.search(/주\s*요\s*등\s*기\s*사\s*항\s*요\s*약/); if (cut > 0) s = s.slice(0, cut);
   s = s.replace(/\s+/g, ' ');
   const asofM = /(?:열람|발급)\s*일시\s*:?\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(s);
-  const gi = s.search(/【\s*갑\s*구\s*】/), ei = s.search(/【\s*을\s*구\s*】/);
+  /* 12/19 대표 휴대폰 '등기부 모양을 찾지 못했어요': 한글 PDF로 인쇄한 등기부(글자 없는 그림)·사진은 기기 안 OCR 이 【 】 괄호를 「·[·( 등으로 읽어요.
+     → 괄호를 못 찾으면 바로 뒤 '( 소유권에 관한 사항 )'·'( 소유권 이외의 권리에 관한 사항 )' 문구로 갑구·을구를 찾음(을구를 못 찾아 근저당이 갑구로 섞이는 것도 막음) */
+  const fsec = (br, tail) => { const i = s.search(br); if (i >= 0) return i; const m = tail.exec(s); return m ? Math.max(0, m.index - 12) : -1; };
+  const gi = fsec(/【\s*갑\s*구\s*】/, /\(\s*소\s*유\s*권\s*에\s*관\s*한\s*사\s*항/), ei = fsec(/【\s*을\s*구\s*】/, /\(\s*소\s*유\s*권\s*이\s*외\s*의\s*권\s*리/);
   const sec = (a, b) => a < 0 ? '' : s.slice(a, b > a ? b : undefined);
   const rows = part => {
     const out = [], ms = [];
