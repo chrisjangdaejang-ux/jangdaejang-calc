@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v179 변경 요약 한 줄(engine #410 회신 단계 — 대표 12/19 11:37 '알려주세요 → 확인 → 비서톡 회신까지 끝까지 시험'): 토큰(PUSH_TOKEN) 전용 rptState {ids} — 접수번호별 처리 상태·이슈 번호·회신 상태(queued/sent)·회신 시각만 돌려줌(글·기기·열쇠·알림 기기 번호 없음). GitHub 작업 기록에 '회신 보냄'을 적는 데 씀. 새 트리거·유료 API·권한 없음. 되돌리기: v178.
  * v178 변경 요약 한 줄(engine #367 12/19 2차 재시험 — 무주택 7년 16점은 맞혔지만 일반 AI 비교에서 예치금·기간 기산점 안내가 빠짐): 규칙 57 ⑦ 에 무주택기간 시작 시점·통장 예치금·공급 유형 함께 짚기. 지시문만. 되돌리기: v177.
  * v177 변경 요약 한 줄(engine #367 12/19 1차 재시험 6/10 통과 — 남은 청약 가점·전망): 규칙 57 ⑦ 청약 가점 항목을 말하면 chungyak 으로 항목 점수부터 ⑧ 전망에서 시세 없으면 거래량·공급으로 조건부 판단·예산 수준. 지시문만. 되돌리기: v176.
  * v176 변경 요약 한 줄(대표 12/19 engine #416 '전국 모든 지역의 실제 중개사무소 수를 확인해서 세부 노출 권역 확정'): GitHub Actions 전용(PUSH_TOKEN) brkCensus — 공공데이터포털 중개사무소 표준데이터(기존 DATA_GO_KR_KEY)를 쪽마다 받아 시도·시군구·읍면동별 사무소 수·좌표 합계·등록번호 짧은 지문·기준일만 돌려줌(이름·대표자·전화·지번 안 돌려줌·저장 안 함) · brkCensusVw — 브이월드 영업 상태 대조(되면). 새 유료 API·키·트리거·시트 없음. 되돌리기: v175.
@@ -15457,7 +15458,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v178';
+const SERVER_VERSION = 'v179';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -15940,7 +15941,7 @@ const SH_RPT = '고객제보', RPTH = ['접수번호', '시각', '기기', '유�
 const RPT_CAT = { wrong: '잘못된 정보', broken: '작동 안 함', ux: '사용 불편', feature: '기능 제안' };
 const RPT_ST = { new: 1, issued: 1, working: 1, fixed: 1, correct: 1, hold: 1, dup: 1 };   // 수정함·정보 맞음(설명 회신)·판단 보류·같은 제보
 const RPT_DEV_DAY = 5, RPT_DAY = 300, RPT_MIN = 30, RPT_IMG_MAX = 400000, RPT_KEEP_DAYS = 90;
-const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1 };
+const RPT_ACTIONS = { rptAdd: 1, rptGet: 1, rptList: 1, rptSet: 1, rptReplyTargets: 1, rptReplyDone: 1, rptState: 1 };
 function rptSheet() { return uSheet(SH_RPT, RPTH); }
 function rptRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, RPTH.length).getValues(); }
 function rptHash(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join(''); }
@@ -16091,6 +16092,11 @@ function rptReplyDone(b) {
     return { ok: true, n, at: now.getTime() };
   });
 }
+/** v179 토큰: 접수번호별 상태만(GitHub 작업 기록용) — 글·기기·열쇠 없음 */
+function rptStatePlan(rows, ids) {
+  const want = {}; (Array.isArray(ids) ? ids : []).slice(0, 30).forEach(x => { if (/^r[a-f0-9]{14}$/.test(String(x || ''))) want[String(x)] = 1; });
+  return (rows || []).filter(r => want[String(r[0])]).map(r => ({ id: String(r[0]), st: String(r[10] || 'new'), issue: Number(r[11]) || 0, rs: String(r[14] || ''), ra: r[15] instanceof Date ? r[15].getTime() : 0, push: !!String(r[17] || '') }));
+}
 function rptDispatch(b) {
   try {
     if (b.action === 'rptAdd') return rptAdd(b);
@@ -16100,6 +16106,7 @@ function rptDispatch(b) {
     if (b.action === 'rptSet') return rptSet(b);
     if (b.action === 'rptReplyTargets') return rptReplyTargets();
     if (b.action === 'rptReplyDone') return rptReplyDone(b);
+    if (b.action === 'rptState') return { ok: true, items: rptStatePlan(rptRows(rptSheet()), b.ids) };
     return { ok: false, err: 'unknown' };
   } catch (x) { return { ok: false, err: 'server' }; }
 }

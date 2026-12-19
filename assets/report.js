@@ -1,5 +1,5 @@
 /* '알려주세요' — 고객 제보(오류·개선 의견) + 닉네임(호칭) 공용 스크립트 (engine #410 1단계, 대표 12/18 14:47·14:57·15:21)
-   - 모든 화면: 하단 탭(assets/tabbar.js)이 이 파일을 불러와 오른쪽 가장자리에 작은 '알려주세요' 손잡이를 붙여요(360px 에서도 본문을 가리지 않게 폭 26px).
+   - 모든 화면: 하단 탭(assets/tabbar.js)이 이 파일을 불러와 오른쪽 가장자리에 작은 '알려주세요' 손잡이를 붙여요(폭 20px · 글자가 없는 높이를 찾아 자리 잡고, 스크롤 중엔 가는 띠로 접힘 — 12/19).
    - 보내는 것: 고른 유형 · 적은 글 · (선택) 캡처 사진(이 기기에서 줄여서 400KB 아래) · 화면 경로 · 앱 버전 · 화면 폭 ·
      (피드백 질문 글 동의 기기만) 마지막 질문 글 · 기기 가명(이 기기에서 만든 무작위 값). 이름·연락처는 받지 않아요.
    - 서버가 돌려준 접수번호·회신 열쇠는 이 기기에만(jdj_rp_mine). 두 AI 교차 검증을 통과한 회신만 비서톡(내 비서 대화)으로 와요.
@@ -109,7 +109,8 @@
   }
 
   /* ---------- 화면 ---------- */
-  var CSS = '#jrp-tab{position:fixed;right:0;top:58%;z-index:9990;width:26px;padding:10px 0;border:0;border-radius:10px 0 0 10px;background:#2F6BFF;color:#fff;font:600 12px/1.2 system-ui,sans-serif;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer;opacity:.92}' +
+  var CSS = '#jrp-tab{position:fixed;right:0;top:58%;z-index:9990;width:20px;padding:8px 0;border:0;border-radius:9px 0 0 9px;background:#2F6BFF;color:#fff;font:700 11px/1.1 system-ui,sans-serif;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:0 2px 6px rgba(0,0,0,.16);cursor:pointer;opacity:.92;overflow:hidden;white-space:nowrap;transition:width .16s,opacity .16s,color .1s}' +
+    '#jrp-tab.jrp-min{width:6px;padding:0;height:52px;color:transparent;opacity:.7;box-shadow:none;border-radius:6px 0 0 6px}' +
     '#jrp-tab:focus-visible{outline:3px solid #ffb000}@media print{#jrp-tab,#jrp-bg{display:none!important}}' +
     '#jrp-bg{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}' +
     '#jrp{background:#fff;color:#1b1d22;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;font:15px/1.5 system-ui,sans-serif}' +
@@ -207,9 +208,11 @@
     var body = String(x.re || '').replace(/\{name\}(,\s*|\s+)?/g, function (m, sep) { return nk ? nk + '님' + (sep || '') : ''; });
     return { id: 'rp:' + x.id, t: x.at || Date.now(), kind: 'reply', head: x.st === 'fixed' ? (nk ? nk + '님, 덕분에 고쳤어요' : '보내 주신 의견 덕분에 고쳤어요') : (nk ? nk + '님, 확인해 보니 이렇습니다' : '확인해 보니 이렇습니다'), body: body, why: '접수번호 ' + x.id };
   }
+  /** 아직 회신을 못 받은 내 제보가 있으면 10분마다, 다 받았으면 3시간마다 확인(12/19 — 앱을 열었는데 회신이 늦게 뜨던 문제) */
+  function waiting(m) { var seen = {}; try { seen = JSON.parse(lget('jdj_rp_seen') || '{}') || {}; } catch (e) {} return m.some(function (x) { return !seen[x.id] && Date.now() - (+x.t || 0) < 30 * 864e5; }); }
   function poll(force) {
     var m = mine(); if (!m.length) return Promise.resolve(0);
-    var last = +lget(POLL) || 0; if (!force && Date.now() - last < 3 * 3600e3) return Promise.resolve(0);
+    var last = +lget(POLL) || 0; if (!force && Date.now() - last < (waiting(m) ? 600e3 : 3 * 3600e3)) return Promise.resolve(0);
     lset(POLL, String(Date.now()));
     return post({ action: 'rptGet', items: m.map(function (x) { return { id: x.id, rk: x.rk }; }) }).then(function (r) {
       var got = (r && r.ok && Array.isArray(r.items) ? r.items : []).filter(function (x) { return x && x.re; });
@@ -217,25 +220,73 @@
       var nk = getNick(), add = got.filter(function (x) { return !seen[x.id]; }).map(function (x) { return replyItem(x, nk); });
       if (!add.length) return 0;
       got.forEach(function (x) { seen[x.id] = 1; }); lset('jdj_rp_seen', JSON.stringify(seen));
-      return inboxAdd(add).then(function () { return add.length; });
+      return inboxAdd(add).then(function () { try { root.dispatchEvent(new root.CustomEvent('jdj-rp-reply', { detail: { n: add.length } })); } catch (e) {} return add.length; });   // 내 비서 화면이 열려 있으면 바로 대화에 넣음
     });
   }
 
   /* ---------- 오른쪽 가장자리 손잡이 ---------- */
+  /* 12/19 대표 캡처(412px — 손잡이가 카드 글 '같은 단지·평형 직…'을 가림): 손잡이를 폭 20px 로 줄이고, 스크롤하는 동안엔 6px 가는 띠로 접었다가
+     멈추면 글자가 없는 높이를 찾아 다시 펼침(화면 22%~82% 사이, 처음 자리 58%에서 가까운 곳부터). 글자를 피할 자리가 없으면 가는 띠로 둠(눌러도 열림). */
+  var TAB_H = 0;
+  /** (x, y) 에 보이는 글자(글자 줄·입력칸)가 있나 — 손잡이·제보 창은 빼고 겹친 요소 모두 */
+  function textAt(x, y, me) {
+    var els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i]; if (e === me || (me && me.contains(e))) continue;
+      if (e === document.body || e === document.documentElement) break;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)) return true;
+      var ns = e.childNodes;
+      for (var j = 0; j < ns.length; j++) {
+        var n = ns[j]; if (n.nodeType !== 3 || !/\S/.test(n.nodeValue)) continue;
+        var rg = document.createRange(); rg.selectNodeContents(n); var rs = rg.getClientRects();
+        for (var k = 0; k < rs.length; k++) { var r = rs[k]; if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1) return true; }
+      }
+    }
+    return false;
+  }
+  /** 순수 계산(시험용): 막힌 줄(6px 간격) 표 → 손잡이 위쪽 위치(px) 또는 -1. 처음 자리(want)에서 가까운 곳부터 */
+  function freeTop(blocked, y0, step, h, want) {
+    var n = Math.ceil(h / step) + 1, best = -1, bd = 1e9;
+    for (var i = 0; i + n <= blocked.length; i++) {
+      var ok = true; for (var j = i; j < i + n; j++) if (blocked[j]) { ok = false; break; }
+      if (!ok) continue; var t = y0 + i * step, d = Math.abs(t - want); if (d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
+  function place() {
+    var b = document.getElementById('jrp-tab'); if (!b || b.hidden || document.getElementById('jrp-bg')) return;
+    var vw = document.documentElement.clientWidth || root.innerWidth, vh = root.innerHeight, step = 6;
+    if (!TAB_H) { var was = b.className; b.className = ''; TAB_H = b.offsetHeight || 80; b.className = was; }
+    var y0 = Math.round(vh * 0.22), y1 = Math.round(vh * 0.82);
+    function scan(xs) { var bl = []; for (var y = y0; y <= y1; y += step) { var hit = false; for (var q = 0; q < xs.length && !hit; q++) hit = textAt(xs[q], y, b); bl.push(hit); } return bl; }
+    var t = freeTop(scan([vw - 2, vw - 8, vw - 14, vw - 19]), y0, step, TAB_H, Math.round(vh * 0.58));
+    if (t >= 0) { b.style.top = t + 'px'; b.style.visibility = ''; b.classList.remove('jrp-min'); return; }
+    var t2 = freeTop(scan([vw - 2, vw - 5]), y0, step, 52, Math.round(vh * 0.58));
+    b.classList.add('jrp-min');
+    if (t2 >= 0) { b.style.top = t2 + 'px'; b.style.visibility = ''; } else b.style.visibility = 'hidden';   // 가장자리까지 글자가 꽉 찬 화면: 잠깐 숨김(스크롤하면 다시 찾음 · 내 비서 ⚙ 에도 '알려주세요')
+  }
   function tab() {
     if (document.getElementById('jrp-tab') || root.JDJ_REPORT_NOTAB) return;
     style();
     var b = document.createElement('button'); b.id = 'jrp-tab'; b.type = 'button'; b.textContent = '알려주세요'; b.setAttribute('aria-label', '알려주세요 — 잘못된 정보나 불편한 점 보내기');
     b.addEventListener('click', function () { open(); });
     document.body.appendChild(b);
+    var st = 0;
+    function later(ms) { clearTimeout(st); st = setTimeout(function () { try { place(); } catch (e) {} }, ms); }
+    root.addEventListener('scroll', function () { b.classList.add('jrp-min'); later(220); }, { passive: true });   // 접힌 띠(숨김이었으면 숨김 그대로)
+    root.addEventListener('resize', function () { TAB_H = 0; later(220); });
+    later(400); setTimeout(function () { later(0); }, 1800);   // 처음 그려진 뒤·늦게 그려지는 카드 뒤 한 번 더
     /* 글자 입력 중(휴대폰 자판)에는 숨김 */
     document.addEventListener('focusin', function (e) { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.closest('#jrp')) b.hidden = true; });
     document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) b.hidden = false; }, 120); });
   }
-  function start() { try { tab(); } catch (e) {} try { poll(false); } catch (e) {} }
+  function start() {
+    try { tab(); } catch (e) {} try { poll(false); } catch (e) {}
+    try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') poll(false); }); } catch (e) {}   // 앱을 다시 앞으로 가져올 때도
+  }
 
   var API = { open: open, close: close, nickSheet: nickSheet, nick: { get: getNick, set: setNick, clear: clearNick, check: check, suggest: suggest }, poll: poll, CAT: CAT,
-    _t: { clean: clean, check: check, suggest: suggest, ctx: ctx, replyItem: replyItem, mine: mine, keep: keep, dev: dev, API0: API0, CONSENT_VER: CONSENT_VER } };
+    _t: { freeTop: freeTop, place: place, waiting: waiting, clean: clean, check: check, suggest: suggest, ctx: ctx, replyItem: replyItem, mine: mine, keep: keep, dev: dev, API0: API0, CONSENT_VER: CONSENT_VER } };
   root.JDJ_REPORT = API;
   if (typeof document !== 'undefined' && document.addEventListener) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
