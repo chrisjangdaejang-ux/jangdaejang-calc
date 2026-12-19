@@ -59,7 +59,7 @@ check('원고(omApply)·첫 화면(firstView) 그대로', /function omApply\(/.t
 check('화면 판 표시 10 이상(오래 둔 탭 새 판)', +(/name="jdj-asst-v" content="(\d+)"/.exec(H) || [0, 0])[1] >= 10);
 check('서비스 워커 판 올림(jdj-v583 이상)', +(/jdj-v(\d+)/.exec(SW) || [0, 0])[1] >= 583);
 check('투자 권유 말(사세요·기회) 없음', !/사세요|매수 기회|투자 기회|좋은 기회/.test(JS));
-check('파일 크기 작음(30KB 이하 — 첫 화면 속도)', Buffer.byteLength(JS) < 30000, Buffer.byteLength(JS));
+check('파일 크기 작음(31KB 이하(12/19 대화 속 얼굴 깜빡 +0.5KB) — 첫 화면 속도)', Buffer.byteLength(JS) < 31000, Buffer.byteLength(JS));
 console.log(`내 비서 캐릭터 코드: ${pass}개 통과, ${fail}개 실패`);
 
 /* ---------- ② 화면 ---------- */

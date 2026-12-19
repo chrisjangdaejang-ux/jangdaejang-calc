@@ -107,7 +107,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('④ 시험 가져가기: 대기 요청 한 번만(가져간 뒤·끝난 뒤·15분 지난 뒤는 안 됨)', tk(s1, T0 + 6e4) === true && tk(Object.assign({}, s1, { taken: T0 }), T0 + 6e4) === false && tk(Object.assign({}, s1, { done: T0 }), T0) === false && tk(s1, T0 + 16 * 6e4) === false);
   const disp = cut('function pushDispatch', '/* v169 원고를 알림에 직접 싣기');
   check('④ 시험 가져가기·결과는 PUSH_TOKEN, 요청·결과 보기는 운영자 카카오 세션(sessionUser + bIsAdmin)', /omTestTake'\) return pushTok\(b\) \?/.test(disp) && /omTestDone'\) return pushTok\(b\) \?/.test(disp) && /omTestReq'\) return omTestReq\(b\)/.test(disp) && /omTestStatus'\) return omTestStatus\(b\)/.test(disp) && /function omTestIsOps\(b\) \{[^\n]*sessionUser\(b\.s\)[^\n]*bIsAdmin\(u\.k\)/.test(gs) && /function omTestReq\(b\) \{\n  if \(!omTestIsOps\(b\)\)/.test(gs) && /function omTestStatus\(b\) \{\n  if \(!omTestIsOps\(b\)\)/.test(gs));
-  check('④ 서버 판 v172 · 변경 요약이 맨 위', /const SERVER_VERSION = 'v172';/.test(gs) && gs.indexOf('v172 변경 요약') > 0 && gs.indexOf('v172 변경 요약') < gs.indexOf('v171 변경 요약'));
+  check('④ 서버 판 v172 이상 · 변경 요약 순서', /const SERVER_VERSION = 'v17[2-9]';/.test(gs) && gs.indexOf('v172 변경 요약') > 0 && gs.indexOf('v172 변경 요약') < gs.indexOf('v171 변경 요약'));
 
   /* ⑤ 서비스 워커·화면·Cloudflare 연결 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -119,14 +119,14 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('⑤ 서비스 워커: 시험 알림(omt)을 같은 표시 길로 띄우고 원고 표시 기록(omsend)은 건드리지 않음', op && op.t === 'omt' && shown.title === '집예보 비서 시험 알림' && /내일 아침 8시/.test(shown.body) && puts.length === 0, [op, shown, puts]);
   const op2 = SWF.omPayload(ev({ t: 'om', mid: om.id, msha: sha, day, ti: 'x', bd: 'y' })); await SWF.omShow(op2);
   check('⑤ 진짜 원고(om)는 예전처럼 omsend 에 남김', puts.join() === 'omsend');
-  check('⑤ sw 판 올림', /const V = 'jdj-v72\d';/.test(sw));
+  check('⑤ sw 판 올림', /const V = 'jdj-v7[2-9]\d';/.test(sw));
   const page = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
   const blk = page.slice(page.indexOf('<div id="omtBox" hidden>'), page.indexOf('</div>', page.indexOf('<div id="omtBox" hidden>')));
   check('⑤ 화면: 알림 설정에 [대표 휴대폰 시험 알림 보내기] — 처음엔 숨김, 운영자 세션 확인(omTestStatus) 뒤에만 보임', blk.indexOf('id="omtSend">대표 휴대폰 시험 알림 보내기</button>') > 0 && /fbPost\(\{ action: 'omTestStatus', s: tok \}\)\.then\(function \(r\) \{\n      if \(!r \|\| !r\.ok\) return;\n      \$\('omtBox'\)\.hidden = false;/.test(page));
   check('⑤ 화면: 요청은 기존 서버 창구(fbPost)로만 — 새 POST 줄 없음', /fbPost\(\{ action: 'omTestReq', s: tok \}\)/.test(page) && !/omTest[A-Za-z]*'[^\n]*method\s*:\s*'POST/.test(page));
   check('⑤ 화면 결과 문구: 보낸 대수 · 보낼 기기 없음 · 받지 못함 안내', /대표 기기 ' \+ r\.n \+ '대 중 ' \+ r\.okN \+ '대에 보냈어요/.test(page) && /보낼 대표 기기가 없어요/.test(page) && /받지 못했어요/.test(page));
   const idx = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8');
-  check('⑤ Cloudflare 10분 실행이 시험 요청도 확인(omTest) · 판 wk7', /ctx\.waitUntil\(omTest\(env,/.test(idx) && /const WK_VERSION = 'wk7';/.test(idx));
+  check('⑤ Cloudflare 10분 실행이 시험 요청도 확인(omTest) · 판 wk7', /ctx\.waitUntil\(omTest\(env,/.test(idx) && /const WK_VERSION = 'wk[7-9]';/.test(idx));
 
   console.log(`대표 비서톡 오류 막기(07:30 점검·보내는 중 칸·시험 알림): ${pass}개 통과, ${fail}개 실패`);
   process.exitCode = fail ? 1 : 0;

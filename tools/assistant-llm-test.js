@@ -244,8 +244,8 @@ const mk = (now, data) => {
   global.__sent = '';
   await PW.main();
   console.log = realLog; global.fetch = realFetch;
-  check('push-wake: 서버가 오늘 보냄이라고 하면 건너뜀', logs.some(l => /이미 보냈어요 — 건너뜀/.test(l)), logs);
-  check('push-wake: 자료가 끝내 없으면 \'오늘 보냄\'을 남기지 않음(감시가 다시 깨움)', !sentPosts.some(b => b.action === 'pushDone') && logs.some(l => /구글 감시/.test(l)), sentPosts);
+  check('push-wake 아침(m): 12/19부터 깨우기 신호를 보내지 않음(원고와 다른 대체 소식·08:00 원고 중복 방지) — 목록도 안 읽음', logs.filter(l => /아침 깨우기 신호는 보내지 않아요/.test(l)).length === 2 && !sentPosts.some(b => b.action === 'pushList'), logs);
+  check('push-wake 아침(m): \'오늘 보냄\'만 남겨 구글 감시가 다시 실행하지 않게', sentPosts.filter(b => b.action === 'pushDone' && b.fin === 1 && b.mode === 'm' && b.why === 'morning_wake_off').length === 2, sentPosts);
 
   /* 서버: pushList sent · pushDone fin · pushWatch */
   const qaData = { 'brief/qa.json': () => QA };

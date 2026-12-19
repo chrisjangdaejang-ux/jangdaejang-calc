@@ -1,0 +1,25 @@
+{
+ "about": "상식 시험 고정 자료 기준선(2026-12-18 main) — 오류 묶음별 판정 수. 시험은 이 수보다 늘면 실패(새 오류·재발). 고쳐서 줄면 이 파일 숫자를 낮춰 주세요(SANITY_UPDATE=1 node tools/sanity-sweep-test.js).",
+ "date": "2026-12-18",
+ "runs": {
+  "seoulDaegu": {
+   "seed": 20261218,
+   "n": 300,
+   "sidos": [
+    "서울",
+    "대구"
+   ],
+   "families": {
+    "tiny_building": 6,
+    "dense_building": 1
+   }
+  },
+  "nation": {
+   "seed": 20261219,
+   "n": 400,
+   "families": {
+    "tiny_building": 3
+   }
+  }
+ }
+}
