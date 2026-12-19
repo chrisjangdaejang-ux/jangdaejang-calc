@@ -95,9 +95,11 @@
 
   /* 구 → 지도 화면 주소(그 구 가운데, 동 묶음이 보이는 줌). GEO = assets/map-geo.json, m = 'price'|'fv' */
   function mapUrl(GEO, code, m) {
-    const c = GEO && GEO.sgg && GEO.sgg[code];
+    code = (GEO && GEO.alias && GEO.alias[code]) || code;   // 예전 코드(전라남도 46 등) → 지금 코드
+    let c = GEO && GEO.sgg && GEO.sgg[code], z = 13;
+    if (!c) { const id = GEO && GEO.sd && GEO.sd[String(code || '').slice(0, 2)], s = id && GEO.sido && GEO.sido[id]; if (s && s.c) { c = s.c; z = 10; } }   // 구 좌표가 없으면 시·도 가운데(서울로 열리지 않게)
     if (!c) return BASE + 'map/' + (m && m !== 'price' ? '?m=' + m : '');
-    return BASE + 'map/?lat=' + c[1].toFixed(5) + '&lng=' + c[0].toFixed(5) + '&z=13' + (m && m !== 'price' ? '&m=' + m : '');
+    return BASE + 'map/?lat=' + c[1].toFixed(5) + '&lng=' + c[0].toFixed(5) + '&z=' + z + (m && m !== 'price' ? '&m=' + m : '');
   }
 
   /* 시·도 단지 자료(sNN.json units: [sgg, …, fpack(9번째 칸)]) → {구: gs} (같은 구 단지는 모두 같은 gs) */
