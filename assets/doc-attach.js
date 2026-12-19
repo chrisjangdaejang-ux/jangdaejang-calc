@@ -100,9 +100,9 @@ body.dat-lock{overflow:hidden}`;
   /* 등기부 분석은 기존 파일 그대로(전세 안전 점검·지킴이와 같은 판정) — 처음 필요할 때만 불러옴 */
   async function regLibs(base) {
     loadCss(base + 'assets/diag.css?v=1');
-    await loadJs(base + 'assets/guard-core.js?v=6', () => !!root.JDJ_GUARD);
+    await loadJs(base + 'assets/guard-core.js?v=7', () => !!root.JDJ_GUARD);
     await loadJs(base + 'assets/diag.js?v=1', () => !!root.JDJ_DIAG);
-    await loadJs(base + 'assets/reg-upload.js?v=3', () => !!root.JDJ_REGUP);
+    await loadJs(base + 'assets/reg-upload.js?v=4', () => !!root.JDJ_REGUP);
   }
 
   /* 계약 전 서류 점검(assets/doc-check.js — 대표 12/12 09:45): 신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·중개대상물 확인·설명서 등 */

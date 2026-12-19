@@ -181,7 +181,9 @@ function parseText(text) {
   /* 12/19 대표 휴대폰 '등기부 모양을 찾지 못했어요': 한글 PDF로 인쇄한 등기부(글자 없는 그림)·사진은 기기 안 OCR 이 【 】 괄호를 「·[·( 등으로 읽어요.
      → 괄호를 못 찾으면 바로 뒤 '( 소유권에 관한 사항 )'·'( 소유권 이외의 권리에 관한 사항 )' 문구로 갑구·을구를 찾음(을구를 못 찾아 근저당이 갑구로 섞이는 것도 막음) */
   const fsec = (br, tail) => { const i = s.search(br); if (i >= 0) return i; const m = tail.exec(s); return m ? Math.max(0, m.index - 12) : -1; };
-  const gi = fsec(/【\s*갑\s*구\s*】/, /\(\s*소\s*유\s*권\s*에\s*관\s*한\s*사\s*항/), ei = fsec(/【\s*을\s*구\s*】/, /\(\s*소\s*유\s*권\s*이\s*외\s*의\s*권\s*리/);
+  let gi = fsec(/【\s*갑\s*구\s*】/, /소\s*유\s*권\s*에\s*관\s*한/);
+  const ei = fsec(/【\s*을\s*구\s*】/, /소\s*유\s*권\s*이\s*외/);
+  if (gi < 0) { const m = /(?:^|\s)\d{1,3}\s+소\s*유\s*권\s*(?:보\s*존|이\s*전)/.exec(ei > 0 ? s.slice(0, ei) : s); if (m) gi = Math.max(0, m.index - 1); }   // 갑구 제목을 통째로 못 읽어도 첫 소유권 줄부터
   const sec = (a, b) => a < 0 ? '' : s.slice(a, b > a ? b : undefined);
   const rows = part => {
     const out = [], ms = [];
