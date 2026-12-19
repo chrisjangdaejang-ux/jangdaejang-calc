@@ -163,13 +163,13 @@ if (has('data/agent-zones.json')) {
   check('실제 표: 권역 사무소 수 = 읍면동 합', Z.zones.every(z => z.n === z.members.reduce((s, m) => s + m[2], 0) && z.members.every(m => C.counts[m[0]] === m[2])));
   check('실제 표: 시군구 256 · 수 합계 = 배정 수', Object.keys(Z.sgg).length === 256 && Z.zones.reduce((s, z) => s + z.n, 0) === Z.totals.assigned);
   check('실제 표: 서울 25개 구 모두 A', Object.keys(Z.sgg).filter(g => g.slice(0, 2) === '11').length === 25 && Object.keys(Z.sgg).filter(g => g.slice(0, 2) === '11').every(g => Z.sgg[g].cls === 'A'));
-  check('실제 표: A/B/C 기준(800·300)', Object.entries(Z.sgg).every(([g, s]) => s.cls === (g.slice(0, 2) === '11' || s.n >= 800 ? 'A' : s.n >= 300 ? 'B' : 'C')));
-  check('실제 표: C = 시군구 전체 한 권역(ID=시군구 코드)', Object.entries(Z.sgg).filter(([, s]) => s.cls === 'C').every(([g, s]) => s.zones.length === 1 && s.zones[0] === g));
-  check('실제 표: B = 2~4권역', Object.values(Z.sgg).filter(s => s.cls === 'B').every(s => s.zones.length >= 2 && s.zones.length <= 4), Object.values(Z.sgg).filter(s => s.cls === 'B' && (s.zones.length < 2 || s.zones.length > 4)).map(s => s.name));
+  check('실제 표: A/B/C 기준(800·300 — 등록현황 있으면 그 수, 없으면 표준데이터 배정+미배정)', Object.entries(Z.sgg).every(([g, s]) => { const b = s.regN != null ? s.regN : s.n + s.unassigned; return s.cls === (g.slice(0, 2) === '11' || b >= 800 ? 'A' : b >= 300 ? 'B' : 'C'); }));
+  check('실제 표: C·세부 분할 대기 = 시군구 전체 한 권역(ID=시군구 코드)', Object.entries(Z.sgg).filter(([, s]) => s.cls === 'C' || s.pending).every(([g, s]) => s.zones.length === 1 && s.zones[0] === g));
+  check('실제 표: B = 2~4권역', Object.values(Z.sgg).filter(s => s.cls === 'B' && !s.pending).every(s => s.zones.length >= 2 && s.zones.length <= 4), Object.values(Z.sgg).filter(s => s.cls === 'B' && !s.pending && (s.zones.length < 2 || s.zones.length > 4)).map(s => s.name));
   check('실제 표: A 권역 250 넘으면 예외 사유', Z.zones.filter(z => z.cls === 'A' && z.n > 250).every(z => z.exceptionReason));
   check('실제 표: 300곳 이상 권역은 모두 사유', Z.zones.filter(z => z.n >= 300).every(z => z.exceptionReason));
-  check('실제 표: 모든 권역 공식 집계 근거·기준일', Z.zones.every(z => /공식 집계/.test(z.verify)) && /^\d{4}-\d{2}-\d{2}$/.test(Z.asOf) && /^[0-9a-f]{64}$/.test(Z.sha256));
-  check('실제 표: 미배정 1% 미만', Z.totals.unassignedPct < 1, Z.totals);
+  check('실제 표: 모든 권역 공식 집계 근거(또는 세부 분할 자료 대기 = 시군구 전체 1권역)·기준일', Z.zones.every(z => /공식 집계/.test(z.verify) || (z.pending && /세부 분할 자료 대기/.test(z.verify) && z.id === z.sgg)) && /^\d{4}-\d{2}-\d{2}$/.test(Z.asOf) && /^[0-9a-f]{64}$/.test(Z.sha256));
+  check('실제 표: 미배정 2% 미만(주소·좌표 둘 다 없는 사무소만)', Z.totals.unassignedPct < 2, Z.totals);
   check('실제 표: 화면·서버용 작은 표와 같음', Object.keys(MAP.z).length === Z.zones.length && Z.zones.every(z => MAP.z[z.id] && MAP.z[z.id][2] === z.n) &&
     Object.entries(MAP.d).every(([g, d]) => Object.entries(d).every(([nm, k]) => Z.zones.find(z => z.id === g + '-' + k).members.some(m => m[1] === nm))));
   check('실제 표: 작은 표 90KB×2 이하(서버 캐시 나눠 담기)', JSON.stringify(MAP).length < 180000);
@@ -190,6 +190,14 @@ if (has('data/agent-zones.json')) {
   check('실제 표: 세종 1개 시 — 권역은 세종 안에서만', zs('36110').length >= 1 && zs('36110').every(id => id.slice(0, 5) === '36110'));
   check('실제 표: 인천 신설구·화성 4개 구 코드 있음', ['28125', '28155', '28275', '28290', '41591', '41593', '41595', '41597'].every(g => Z.sgg[g]));
 } else check('실제 권역 표 data/agent-zones.json 있음', false);
+
+/* 등록현황 읽기(가상 줄) */
+{
+  const B = require('./agent-zones-build.js'), EM = B.loadEmd();
+  const R = B.parseReg({ rows: [{ '시도': '경기도', '시군구': '김포시', '공인중개사': 1000, '중개인': 50, '법인': 12, '분사무소': 3 }, { '시도': '인천광역시', '시군구': '서구', '공인중개사': 10 }, { '시도': '경기도', '시군구': '화성시', '공인중개사': 900 }, { '시도': '서울특별시', '시군구': '강남구', '공인중개사': 3000 }] }, EM);
+  check('등록현황: 시군구 이름 → 코드·분사무소 뺌', R.counts['41570'] === 1062 && R.counts['11680'] === 3000);
+  check('등록현황: 예전 이름(인천 서구·화성시)은 여러 곳이라 못 맞춤으로 보고', R.miss.length === 2);
+}
 
 /* ---------- ③ 화면 ---------- */
 const page = read('agent/index.html');

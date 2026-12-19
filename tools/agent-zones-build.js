@@ -10,7 +10,7 @@
    나누는 법: 읍면동 가운데 점(그 동 사무소 좌표 평균 → 없으면 아파트 위치 가운데 점)으로 가장 길게 퍼진 방향을 찾아 사무소 수 절반에서 자르기를 되풀이(가까운 동끼리 묶임).
              가운데 점이 없는 동(사무소 0곳·아파트 없음)은 같은 시군구에서 코드가 가장 가까운 동의 권역에 붙이고 '좌표 없음' 표시.
    예전 주소(인천 중구·동구·서구, 화성시, 광주광역시·전라남도, 부천시·군위군 등)는 동 이름으로 새 코드 하나에만 맞을 때만 배정 — 여러 곳이면 미배정(자동 합산 안 함).
-   사용: node tools/agent-zones-build.js out/agent-census.json   |   node tools/agent-zones-build.js --check-census out/agent-census.json */
+   사용: node tools/agent-zones-build.js out/agent-census.json [--reg out/agent-reg.json]   |   node tools/agent-zones-build.js --check-census out/agent-census.json */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..');
@@ -65,13 +65,22 @@ function makeResolver(E) {
   };
 }
 
-function normalize(census, E) {
-  const resolve = makeResolver(E), counts = {}, xy = {}, unassigned = {}, why = {};
+function sggCands(E, sd, sg) {
+  const sido = SIDO_ALIAS[sd] || '', all = Object.keys(E.sgg).filter(c => c.slice(0, 2) === sido);
+  if (sido === '36') return all;
+  let c = all.filter(g => E.sgg[g] === sg); if (c.length) return c;
+  c = all.filter(g => E.sgg[g].startsWith(sg + ' ')); if (c.length) return c;
+  if (OLD_SGG[sido + '|' + sg]) return OLD_SGG[sido + '|' + sg];
+  return Object.keys(E.sgg).filter(g => E.sgg[g] === sg || E.sgg[g].startsWith(sg + ' '));
+}
+function normalize(census, E, apt) {
+  const resolve = makeResolver(E), counts = {}, xy = {}, unassigned = {}, why = {}, grid = [];
   Object.keys(E.emd).forEach(c => { counts[c] = 0; });
-  let assigned = 0, un = 0, closed = 0;
+  let assigned = 0, un = 0, closed = 0, byXy = 0;
   Object.entries(census.keys).forEach(([k, o]) => {
     closed += o.closed || 0;
     if (!o.n) return;
+    if (/\|@[\d.]+,[\d.]+~?$/.test(k.split('~')[0])) { grid.push([k, o]); return; }
     const r = resolve(k);
     if (r.code) {
       counts[r.code] += o.n; assigned += o.n;
@@ -81,7 +90,17 @@ function normalize(census, E) {
     }
   });
   const cxy = {}; Object.entries(xy).forEach(([c, p]) => { cxy[c] = [+(p[0] / p[2]).toFixed(5), +(p[1] / p[2]).toFixed(5)]; });
-  return { counts, cxy, unassigned, why, assigned, un, closed };
+  /* 2차: 주소로 못 정한 사무소(약 500m 격자) → 같은 시군구 안 가장 가까운 읍면동 가운데 점(1차 사무소 좌표 평균 → 없으면 아파트 위치) — 동 경계 근사 */
+  const bySggC = {}; Object.keys(E.emd).forEach(c => { const p = cxy[c] || (apt && apt[c]); if (p) (bySggC[c.slice(0, 5)] = bySggC[c.slice(0, 5)] || []).push([c, p]); });
+  grid.forEach(([k, o]) => {
+    const [sd, sg, cell] = k.split('~')[0].split('|'), [la, lo] = cell.slice(1).split(',').map(Number);
+    const gs = sggCands(E, sd, sg || ''), kx = Math.cos(la * Math.PI / 180);
+    let best = '', d = Infinity;
+    gs.forEach(g => (bySggC[g] || []).forEach(([c, p]) => { const dd = ((p[0] - lo) * kx) ** 2 + (p[1] - la) ** 2; if (dd < d) { d = dd; best = c; } }));
+    if (best) { counts[best] += o.n; assigned += o.n; byXy += o.n; }
+    else { un += o.n; const g = gs.length === 1 ? gs[0] : '?'; unassigned[g] = (unassigned[g] || 0) + o.n; why.noxy = (why.noxy || 0) + o.n; }
+  });
+  return { counts, cxy, unassigned, why, assigned, un, closed, byXy };
 }
 
 function aptCenters(E) {
@@ -125,9 +144,28 @@ function shortSgg(sd, name) {
   return /시$/.test(name) && name.length > 2 ? name.replace(/시$/, '') : name;
 }
 
+let REG = null;
+/** 국토부 중개사무소 등록현황(odcloud 줄) → { 시군구코드: 사무소 수 }. 칸 이름을 모르므로 시도·시군구 이름 칸과 수 칸을 찾아 읽음(분사무소는 뺌) */
+function parseReg(j, E) {
+  const rows = (j && j.rows) || [], out = {}, miss = [];
+  if (!rows.length) return null;
+  const keys = Object.keys(rows[0]);
+  const kSd = keys.find(k => /시도|광역/.test(k)), kSg = keys.find(k => /시군구|시·군·구|자치구/.test(k));
+  const kTot = keys.find(k => /^(합계|계|총계|전체)/.test(k) || /사무소\s*수|합계/.test(k));
+  const kParts = keys.filter(k => /공인중개사|중개인|법인/.test(k) && !/분사무소|소속|보조/.test(k));
+  rows.forEach(r => {
+    const sd = String(r[kSd] || '').trim(), sg = String(r[kSg] || '').trim();
+    if (!sg || /^(계|합계|소계)$/.test(sg)) return;
+    const n = kTot ? Number(String(r[kTot]).replace(/[^\d]/g, '')) : kParts.reduce((t, k) => t + (Number(String(r[k]).replace(/[^\d]/g, '')) || 0), 0);
+    const gs = sggCands(E, sd, sg);
+    if (gs.length === 1) out[gs[0]] = (out[gs[0]] || 0) + n; else miss.push(sd + ' ' + sg + '(' + gs.length + ')');
+  });
+  return { counts: out, fields: { sido: kSd, sgg: kSg, total: kTot || kParts.join('+') }, miss };
+}
 function build(census, opt) {
   opt = opt || {};
-  const E = loadEmd(), N = normalize(census, E), apt = aptCenters(E);
+  REG = opt.reg ? opt.reg.counts : null;
+  const E = loadEmd(), apt = aptCenters(E), N = normalize(census, E, apt);
   const crtr = (census.crtrYmd && census.crtrYmd.max) || '';
   const bySgg = {};
   Object.keys(E.emd).forEach(c => { (bySgg[c.slice(0, 5)] = bySgg[c.slice(0, 5)] || []).push(c); });
@@ -135,10 +173,13 @@ function build(census, opt) {
   Object.keys(bySgg).sort().forEach(g => {
     const sd = g.slice(0, 2), codes = bySgg[g].sort(), name = E.sgg[g] || (sd === '36' ? '세종시' : g);
     const n = codes.reduce((s, c) => s + N.counts[c], 0), un = N.unassigned[g] || 0;
-    const cls = sd === '11' || n >= RULE.A_MIN ? 'A' : n >= RULE.B_MIN ? 'B' : 'C';
-    const S = sgg[g] = { name, sido: E.sido[sd], cls, n, unassigned: un, zones: [] };
+    /* 분류 기준 수: 국토부 등록현황(시군구 공식 수)이 있으면 그것, 없으면 표준데이터 수. 표준데이터에 이 시군구 사무소가 하나도 없으면 '세부 분할 자료 대기' — 시군구 전체 1권역(지금과 같은 노출) */
+    const regN = REG && REG[g] != null ? REG[g] : null, basis = regN != null ? regN : n + un, pending = n + un === 0;
+    const cls = sd === '11' || basis >= RULE.A_MIN ? 'A' : basis >= RULE.B_MIN ? 'B' : 'C';
+    const S = sgg[g] = { name, sido: E.sido[sd], cls, n, unassigned: un, regN, basis: regN != null ? '등록현황' : '표준데이터', pending, zones: [] };
+    const scale = regN != null && n > 0 ? Math.max(1, regN / n) : 1;   // 표준데이터가 일부만 담으면 그만큼 권역 크기 기준을 줄임
     let groups;
-    if (cls === 'C') groups = [codes];
+    if (cls === 'C' || pending) groups = [codes];
     else {
       const pos = c => N.cxy[c] || apt[c] || null;
       let nodes = codes.filter(c => pos(c)).map(c => ({ code: c, n: N.counts[c], p: pos(c) }));
@@ -146,7 +187,7 @@ function build(census, opt) {
       if (nodes.length < 2 || wPos < n * 0.9) {   // 좌표가 모자라면 코드 순서(읍·면·동 번호는 대체로 이웃끼리 이어짐)로 자르기
         nodes = codes.map((c, i) => ({ code: c, n: N.counts[c], p: [127 + i * 1e-3, 36] })); S.byCode = true;
       }
-      const max = cls === 'A' ? RULE.MAX : Math.max(RULE.MAX, Math.ceil(n / 3));
+      const max = (cls === 'A' ? RULE.MAX : Math.max(RULE.MAX, Math.ceil(n * scale / 3))) / scale;
       groups = bisect(nodes, max, cls === 'B' ? RULE.B_MAX_ZONES : 0).map(p => p.map(x => x.code));
       if (!groups.length || !groups[0].length) groups = [codes.slice()];
       const zoneOf = {}; groups.forEach((gr, i) => gr.forEach(c => { zoneOf[c] = i; }));
@@ -174,8 +215,10 @@ function build(census, opt) {
           : cls === 'B' ? `생활권 분할 최대 ${RULE.B_MAX_ZONES}개 규칙 — 6개월 검토 때 재분할 검토` : `좌표 없는 동을 붙인 뒤 ${RULE.MAX}곳을 넘음 — 6개월 검토`;
       }
       if (cls === 'C' && zn >= RULE.REVIEW) exceptionReason = '시군구 전체';
+      if (pending && (regN || 0) >= RULE.B_MIN) exceptionReason = `세부 분할 자료 대기 — 등록현황 ${regN}곳(읍면동 분포 자료가 들어오면 나눔)`;
       zones.push({ id, name: label, sido: E.sido[sd], sgg: g, sggName: name, cls, n: zn, members: gr.map(c => [c, E.emd[c], N.counts[c]]),
-        verify: '공식 집계(표준데이터)' + (census.vworld && census.vworld.ok ? '·브이월드 영업 상태 대조' : ''), note: notes.join(' · '), exceptionReason });
+        verify: pending ? '세부 분할 자료 대기(표준데이터에 이 시군구 사무소 없음' + (regN != null ? ` · 등록현황 ${regN}곳` : '') + ') — 시군구 전체 1권역' : '공식 집계(표준데이터' + (regN != null ? '·등록현황 시군구 수' : '') + ')' + (census.vworld && census.vworld.ok ? '·브이월드 영업 상태 대조' : ''),
+        pending, regN: groups.length === 1 ? regN : null, note: notes.join(' · '), exceptionReason });
       S.zones.push(id);
     });
   });
@@ -189,7 +232,7 @@ function build(census, opt) {
   const total = N.assigned + N.un;
   const zonesOut = {
     version, rule: RULE, ...meta,
-    totals: { offices: total, assigned: N.assigned, unassigned: N.un, unassignedPct: total ? +(N.un * 100 / total).toFixed(2) : 0, unassignedWhy: N.why, sgg: Object.keys(sgg).length, cls: clsCount, zones: zones.length, emd: Object.keys(E.emd).length },
+    totals: { offices: total, assigned: N.assigned, unassigned: N.un, unassignedPct: total ? +(N.un * 100 / total).toFixed(2) : 0, unassignedWhy: N.why, byXy: N.byXy, sgg: Object.keys(sgg).length, cls: clsCount, zones: zones.length, emd: Object.keys(E.emd).length },
     sgg, zones
   };
   const counts = {
@@ -218,12 +261,16 @@ function main() {
   }
   if (!a[0]) { console.error('사용: node tools/agent-zones-build.js out/agent-census.json'); process.exitCode = 2; return; }
   const census = JSON.parse(fs.readFileSync(a[0], 'utf8'));
-  const r = build(census);
+  const ri = a.indexOf('--reg'); let reg = null;
+  if (ri > 0) { reg = parseReg(JSON.parse(fs.readFileSync(a[ri + 1], 'utf8')), loadEmd()); console.log('등록현황:', reg ? `시군구 ${Object.keys(reg.counts).length}곳 · 칸 ${JSON.stringify(reg.fields)} · 못 맞춘 ${reg.miss.length}: ${reg.miss.slice(0, 10).join(', ')}` : '줄 없음'); }
+  const r = build(census, { reg });
   fs.writeFileSync(path.join(root, 'data/agent-zones.json'), JSON.stringify(r.zones));
   fs.writeFileSync(path.join(root, 'data/agent-census.json'), JSON.stringify(r.counts));
   fs.writeFileSync(path.join(root, 'data/agent-zone-map.json'), JSON.stringify(r.map));
   const t = r.zones.totals;
+  const pend = Object.values(r.zones.sgg).filter(x => x.pending).length;
+  console.log(`좌표로 붙인 사무소 ${t.byXy} · 세부 분할 자료 대기 시군구 ${pend}곳`);
   console.log(`권역 ${t.zones}개 · 시군구 ${t.sgg}(A ${t.cls.A} · B ${t.cls.B} · C ${t.cls.C}) · 사무소 ${t.offices}(배정 ${t.assigned} · 미배정 ${t.unassigned} = ${t.unassignedPct}%) · 기준일 ${r.zones.asOf}`);
 }
 if (require.main === module) main();
-module.exports = { build, makeResolver, bisect, RULE, SIDO_ALIAS, loadEmd };
+module.exports = { parseReg, build, makeResolver, bisect, RULE, SIDO_ALIAS, loadEmd };

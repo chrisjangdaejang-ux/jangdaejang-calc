@@ -14,6 +14,8 @@ const PER = Math.min(6, Math.max(1, Number(arg('--pages-per-call', 5)) || 5));
 const NO_VW = process.argv.includes('--no-vw');
 const MODE = arg('--mode', process.env.DATA_GO_KR_KEY ? 'direct' : 'gas');
 const DKEY = (process.env.DATA_GO_KR_KEY || '').trim();
+let RESOLVE = () => ({ code: 'x' });
+try { const B = require('./agent-zones-build.js'); RESOLVE = B.makeResolver(B.loadEmd()); } catch (e) { console.log('주소 맞추기 표를 못 읽음 — 격자 묶음 없이 집계'); }
 const api = (/const API = '([^']+)'/.exec(fs.readFileSync(path.join(root, 'assets/agents.js'), 'utf8')) || [])[1];
 const tok = process.env.PUSH_TOKEN || '';
 /* 2026 행정구역 개편 전 시군구 코드(브이월드가 아직 예전 코드를 쓸 수 있어 함께 조회) */
@@ -96,15 +98,17 @@ async function pdDirect() {
   total = first.total; const pages = Math.ceil(total / 1000);
   const eat = (x) => x.items.forEach(it => {
     got++; Object.keys(it).forEach(f => fields.add(f));
-    const k = brkAddrKey(it.lctnLotnoAddr, it.lctnRoadNmAddr), h = brkHash(it.estblRegNo);
+    const la0 = Number(it.latitude), lo0 = Number(it.longitude), okXy = la0 > 32 && la0 < 39.5 && lo0 > 124 && lo0 < 132;
+    let k = brkAddrKey(it.lctnLotnoAddr, it.lctnRoadNmAddr); const h = brkHash(it.estblRegNo);
+    /* 주소로 읍면동을 못 정하면(괄호 동 없는 도로명 등) 시도·시군구 + 약 500m 격자 좌표로 묶음 — 권역 만들기가 같은 시군구의 가장 가까운 동에 붙임(개별 좌표·주소는 남기지 않음) */
+    if (okXy && !RESOLVE(k).code) { const p = (k.split('~').find(x => x) || '').split('|'); k = [p[0] || '', p[1] || '', '@' + (Math.round(la0 * 200) / 200).toFixed(3) + ',' + (Math.round(lo0 * 200) / 200).toFixed(3)].join('|') + '~'; }
     const d = String(it.crtrYmd || it.referenceDate || '').slice(0, 10); if (d) days[d] = (days[d] || 0) + 1;
     const ty = String(it.opbizLreaClscSe || '').slice(0, 20); const c = cat.opbizLreaClscSe || (cat.opbizLreaClscSe = {}); c[ty] = (c[ty] || 0) + 1;
     if (seen.has(h)) { dup++; return; }
     seen.set(h, k);
     const K = keys[k] || (keys[k] = { n: 0, la: 0, lo: 0, c: 0, h: [] });
     K.n++; K.h.push(h);
-    const la = Number(it.latitude), lo = Number(it.longitude);
-    if (la > 32 && la < 39.5 && lo > 124 && lo < 132) { K.la += la; K.lo += lo; K.c++; }
+    if (okXy) { K.la += la0; K.lo += lo0; K.c++; }
   });
   eat(first);
   for (let p = 2; p <= pages; p += 5) {
