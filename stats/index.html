@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>부동산 통계 | 집예보</title>
+<style>
+:root{font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;color:#202938;background:#f6f7fb;--brand:#4338ca;--muted:#526171;--border:#dfe3ed}*{box-sizing:border-box}body{margin:0}a{color:var(--brand);text-decoration:none}a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #8177f0;outline-offset:2px}header{background:white;border-bottom:1px solid var(--border)}header div,main{max-width:1040px;margin:auto;padding:16px clamp(14px,3vw,28px)}header div{display:flex;align-items:center;gap:16px;justify-content:space-between}header a{font-weight:800;min-height:44px;display:grid;align-items:center}h1{font-size:clamp(25px,4vw,34px);margin:8px 0}h2{font-size:20px;margin:0 0 12px}h3{font-size:17px;margin:0 0 8px}.intro{color:var(--muted);margin:0 0 20px;line-height:1.6}.panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px;margin:0 0 16px}.types,.links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.types button,.links a,.action{font:inherit;font-weight:700;min-height:48px;line-height:1.35;padding:10px;border:1px solid var(--border);border-radius:12px;background:#fff;color:#272d43;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;text-align:center}.types button{cursor:pointer}.types button[aria-pressed=true]{background:#eeecff;color:#3427b8;border:2px solid #5144cf}.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;margin:16px 0;align-items:end}.filters label{font-size:14px;font-weight:700;display:grid;gap:6px;min-width:0}select{width:100%;min-width:0;min-height:48px;border:1px solid #bfc7d6;background:#fff;border-radius:10px;padding:8px;font:inherit;color:#202938}button.action{background:var(--brand);color:#fff;border:none;cursor:pointer;padding-inline:20px}button:disabled,select:disabled{opacity:.65;cursor:not-allowed}.note{font-size:14px;color:var(--muted);line-height:1.65}.status{line-height:1.6;color:#273b64;margin:8px 0}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.metric{background:#f2f1fe;border-radius:12px;padding:12px;min-width:0;font-size:14px}.metric strong{display:block;font-size:clamp(18px,3vw,25px);margin:7px 0;overflow-wrap:anywhere}.chart{display:grid;gap:7px;margin:12px 0}.bar-row{display:grid;grid-template-columns:74px minmax(0,1fr) 72px;gap:8px;align-items:center;min-height:24px;font-size:13px}.track{background:#f0f1f7;border-radius:5px;height:16px;overflow:hidden}.fill{background:#6658dc;height:100%;border-radius:4px}.pre .fill{background:#9da4b9}.bar-row span:last-child{text-align:right}.morelinks{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.morelinks a{border:1px solid #c9c5f6;padding:12px;border-radius:10px;font-weight:700;min-height:44px}.links a{justify-content:flex-start;text-align:left;color:var(--brand);background:#fafaff}.topics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.topics section{border:1px solid var(--border);border-radius:12px;padding:12px}.topics .links{grid-template-columns:1fr 1fr}.topics a{font-size:14px}.error{color:#a12c25}footer{max-width:1040px;margin:0 auto;padding:16px 20px;color:var(--muted);font-size:13px;line-height:1.6}[hidden]{display:none!important}@media(max-width:650px){.types{grid-template-columns:repeat(2,minmax(0,1fr))}.filters{grid-template-columns:1fr 1fr}.filters label:nth-child(3){grid-column:1}.topics{grid-template-columns:1fr}.panel{padding:14px}.metrics{gap:5px}.metric{padding:9px}.bar-row{grid-template-columns:64px minmax(0,1fr) 64px}.bar-row span:first-child{font-size:12px}}
+</style>
+<script defer src="../assets/volume-core.js"></script>
+<script defer src="../assets/stats-page.js"></script>
+</head>
+<body>
+<header><div><a href="../">집예보</a><a href="../all/">전체 기능</a></div></header>
+<main>
+<h1>부동산 통계</h1>
+<p class="intro">부동산 종류와 지역을 고르면 실제 거래량과 월별 흐름을 확인할 수 있어요.</p>
+<section class="panel" aria-labelledby="tradeTitle">
+<h2 id="tradeTitle">종류별 거래량</h2>
+<div id="types" class="types" role="group" aria-label="부동산 종류"></div>
+<form id="filters" class="filters">
+<label>시·도<select id="sido" required disabled><option value="">지역 불러오는 중</option></select></label>
+<label>시·군·구<select id="district" required disabled><option value="">선택해 주세요</option></select></label>
+<label>비교 기간<select id="months"><option value="1">최근 1개월</option><option value="3" selected>최근 3개월</option><option value="6">최근 6개월</option><option value="12">최근 12개월</option></select></label>
+<button class="action" id="run" type="submit" disabled>통계 검색</button>
+</form>
+<p class="note" id="typeNote"></p>
+<p class="status" id="status" role="status" aria-live="polite">지역을 불러오고 있어요.</p>
+<div id="result" hidden></div>
+</section>
+<section class="panel" aria-labelledby="topicTitle"><h2 id="topicTitle">주제별 통계·자료</h2>
+<div id="topics" class="topics"></div>
+<p class="note">통계가 제공되지 않는 지역·항목은 연결된 화면에서 자료 범위를 확인해 주세요. 미래가치 예측과 검증되지 않은 순위는 포함하지 않았어요.</p>
+</section>
+</main>
+<footer>출처: 국토교통부 실거래가 공개시스템 등 공개 자료 · 각 통계의 기준일과 집계 범위는 결과에 표시합니다.</footer>
+<noscript>통계 조회에 자바스크립트가 필요합니다.</noscript>
+</body></html>
