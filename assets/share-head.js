@@ -79,6 +79,12 @@
     + '@media(max-width:359px){header.top:has(>.logo){gap:8px;padding-left:12px;padding-right:12px}header.top>.logo{font-size:16px;gap:6px}header.top>.logo~nav{gap:8px}}'   /* 자동으로 만든 단지·지역 화면(assets/seo.css: 로고+메뉴) 320px 에서도 한 줄 */
     + '@media(max-width:339px){header.top:has(>.logo~nav)>.logo{font-size:0;gap:0}}'   /* 340px 미만: 글꼴이 늦게 오거나 넓은 기본 글꼴이면 메뉴 3개+공유가 두 줄로 밀려(사이트 자동 점검 12/8) 로고는 그림만 — 글자는 화면 읽기 이름으로 남음(지도 머리줄과 같은 방식) */
     + 'header.top.jsh-t1{gap:8px;padding-left:12px;padding-right:12px}header.top.jsh-t1>.logo{font-size:16px;gap:6px}header.top.jsh-t1>.logo~nav{gap:8px;font-size:13px}header.top.jsh-t2>.logo{font-size:0;gap:0}header.top.jsh-t3>.logo~nav{gap:6px;font-size:12px}'   /* 실제 글꼴로 재서 두 줄이면 한 단계씩 좁힘(fitHead) */
+    /* 모든 화면 머리줄 넘침 막기(fitAny — 대표 12/18 '화면 오른쪽 글씨 잘림'): 알림 종·로그인 칸이 늦게 붙거나 휴대폰 글자를 크게 키워 머리줄이 화면보다 넓어지면
+       ① 간격·여백 줄임 ② 로고는 그림만(이름은 화면 읽기용으로 남음) ③ '카카오 간편 로그인' → '로그인' ④ 그래도 넘치면 두 줄로(화면 밖으로 잘리지 않게) */
+    + 'header.top.jsh-f1{gap:6px;padding-left:10px;padding-right:10px}header.top.jsh-f1 .jdj-right,header.top.jsh-f1 .jsh-grp{gap:4px}header.top.jsh-f1 .jdj-acct{padding:0 8px}'
+    + 'header.top.jsh-f2>.brand,header.top.jsh-f2>.logo{font-size:0!important;gap:0!important}header.top.jsh-f2>.brand>svg,header.top.jsh-f2>.logo>svg{width:24px;height:24px;flex:none}'
+    + 'header.top.jsh-f3 .badge{display:none!important}header.top.jsh-f3 .jdj-acct.out{font-size:0!important;gap:0}header.top.jsh-f3 .jdj-acct.out::after{content:"로그인";font-size:13px}'
+    + 'header.top.jsh-f4{flex-wrap:wrap;row-gap:4px}header.top.jsh-f4>*{min-width:0;max-width:100%}'
     + '.jsh-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1001;width:max-content;max-width:min(92vw,480px);background:#191F28;color:#fff;border-radius:14px;padding:12px 48px 12px 14px;font-size:15px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.22);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}'
     + 'body.jtab-pad .jsh-toast{bottom:calc(72px + env(safe-area-inset-bottom))}'
     + '@media(min-width:1024px){body.jtab-pad .jsh-toast{bottom:24px}}'
@@ -115,6 +121,29 @@
     return b;
   }
 
+
+  /* 모든 머리줄(자동 생성 화면 제외 — fitHead 가 맡음): 실제로 재서 넘치면 한 단계씩 좁힘. 알림 종(watch.js)·로그인 칸(auth.js)이 나중에 붙어도 다시 잼 */
+  function fitAny(h) {
+    if (!h || h.__jshFit) return; h.__jshFit = 1;
+    var T = ['jsh-f1', 'jsh-f2', 'jsh-f3', 'jsh-f4'], busy = false;
+    function over() {
+      var hr = h.getBoundingClientRect(), W = root.document.documentElement.clientWidth || root.innerWidth;
+      if (h.scrollWidth > h.clientWidth + 1 || hr.right > W + 1) return true;
+      var k = [].slice.call(h.querySelectorAll('a,button,nav,.jsh-grp,.jdj-right'));
+      for (var i = 0; i < k.length; i++) { var r = k[i].getBoundingClientRect(); if (r.width > 2 && (r.right > Math.min(hr.right, W) + 1)) return true; }
+      return false;
+    }
+    function run() {
+      if (busy) return; busy = true;
+      try { T.forEach(function (c) { h.classList.remove(c); }); for (var i = 0; i < T.length && over(); i++) h.classList.add(T[i]); } catch (e) {}
+      busy = false;
+    }
+    var t = null; function later() { clearTimeout(t); t = setTimeout(run, 120); }
+    run();
+    root.addEventListener('resize', later);
+    if (root.document.fonts && root.document.fonts.ready) root.document.fonts.ready.then(run).catch(function () {});
+    try { new root.MutationObserver(function () { if (!busy) later(); }).observe(h, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+  }
   /* 단지·지역 화면(로고+메뉴 3개+공유) 머리줄을 실제 글꼴로 재서 한 줄에 맞춤 — 화면 폭 규칙(359·339px)만으로는 글꼴이 늦게 오거나
      넓은 기본 글꼴(안드로이드 일부·자동 점검 크롬)일 때 360px 에서도 두 줄로 밀렸어요(사이트 자동 점검 12/8). 넘치면 ① 간격·글자 조금 줄임 ② 로고 그림만(이름은 화면 읽기용으로 남음) ③ 메뉴 글자 12px */
   function fitHead(h) {
@@ -255,10 +284,16 @@
     return sharePage('header');
   }
 
+  /* 휴대폰 공통: 긴 낱말(띄어쓰기 없는 단지 이름·'조정대상지역이었나요?' 등)이 칸을 밀어 화면 오른쪽 밖으로 나가지 않게 — 넘칠 때만 낱말 안에서 줄을 바꿈(대표 12/18 큰 글씨 잘림) */
+  function wrapCss() {
+    var d = root.document; if (!d || d.getElementById('jshWrap')) return;
+    var s = d.createElement('style'); s.id = 'jshWrap'; s.textContent = '@media(max-width:599px){body{overflow-wrap:anywhere}}'; (d.head || d.documentElement).appendChild(s);
+  }
+  function fitTop() { var h = root.document.querySelector('header.top'); if (h && !(h.querySelector(':scope > .logo') && h.querySelector(':scope > nav'))) { css(); fitAny(h); } }   // 공유 단추가 없는 화면(내 정보 등)도 맞춤 규칙은 넣음
   function start() {
-    mount();
+    wrapCss(); mount(); fitTop();
     /* 로그인 칸·자동 생성 머리줄이 나중에 바뀌어도 단추가 남게 한 번 더 */
-    setTimeout(mount, 800);
+    setTimeout(function () { mount(); fitTop(); }, 800);
   }
   if (typeof document !== 'undefined') {
     root.document.addEventListener('click', function (e) {
@@ -269,7 +304,7 @@
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', start); else start();
   }
 
-  var api = { v: 1, pageLink: pageLink, pageInfo: pageInfo, isPrivate: isPrivate, isHome: isHome, rel: rel, sharePage: sharePage, mount: mount, HOME_CARD: HOME_CARD, PUBLIC_KEYS: PUBLIC_KEYS };
+  var api = { v: 1, pageLink: pageLink, pageInfo: pageInfo, isPrivate: isPrivate, isHome: isHome, rel: rel, sharePage: sharePage, mount: mount, fitAny: fitAny, HOME_CARD: HOME_CARD, PUBLIC_KEYS: PUBLIC_KEYS };
   root.JDJ_SHEAD = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -89,9 +89,11 @@ srv.listen(0, '127.0.0.1', async () => {
       const manual = await p.evaluate(() => { const f = document.getElementById('formBox'); if (f && !f.hidden) return 0; const c = document.querySelectorAll('#dres button[data-i]'); if (c.length) { c[0].click(); return c.length; } return -1; });
       if (manual > 0) { rec.warns.push('직접 골라야 함(후보 ' + manual + '개)'); await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 15000 }).catch(() => {}); }
       const pick = await p.evaluate(() => { const f = document.getElementById('formBox'), hd = f && f.querySelector('b'), sm = f && f.querySelector('b + small'), bd = document.getElementById('fBand');
-        return { apt: hd ? hd.textContent.trim() : '', where: sm ? sm.textContent.trim() : '', band: bd ? bd.value : '', got: (document.getElementById('got') || {}).innerText || '', msg: (document.getElementById('msg') || document.querySelector('.msg') || {}).innerText || '' }; });
+        return { apt: hd ? hd.textContent.trim() : '', where: sm ? sm.textContent.trim() : '', band: bd ? bd.value : '', got: (document.getElementById('got') || {}).innerText || '', hint: ((f && f.querySelector('.hint')) || {}).textContent || '', msg: (document.getElementById('msg') || document.querySelector('.msg') || {}).innerText || '' }; });
       Object.assign(rec, { pApt: pick.apt, pWhere: pick.where, pBand: pick.band, got: pick.got.replace(/\s+/g, ' ').slice(0, 300) });
       if (pick.apt) {
+        /* 평형을 짐작만 했을 때 화면이 '선택한 평형이 맞아요' 확인을 받음 → 사람처럼 눌러 주고 주의로 셈(12/19 — 안 누르면 결과가 안 나와 '비교 결과 없음'으로 잘못 셌음) */
+        if (await p.evaluate(() => { const c = document.getElementById('fBandConfirm'); if (c && !c.checked) { c.click(); return true; } return false; })) rec.warns.push('평형 확인 눌러야 함');
         await p.click('#evalBtn'); await sleep(2500);
         await p.waitForFunction(() => document.querySelector('#res .big'), null, { timeout: 15000 }).catch(() => {});
         const res = await p.evaluate(() => ({ big: ((document.querySelector('#res .big') || {}).innerText || '').trim(), basis: ((document.querySelector('#res .hd') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 400), peer: ((document.getElementById('peerBox') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 300), all: (document.getElementById('res') || {}).innerText || '', sw: document.documentElement.scrollWidth, W: document.documentElement.clientWidth, over: (() => { const W = document.documentElement.clientWidth, o = []; document.querySelectorAll('body *').forEach(e => { const r = e.getBoundingClientRect(); if (r.width && r.right > W + 1 && !o.length) o.push((e.id ? '#' + e.id : e.tagName.toLowerCase()) + '.' + String(e.className).slice(0, 30) + ' ' + Math.round(r.right) + 'px "' + (e.textContent || '').trim().slice(0, 30) + '"'); }); return o[0] || ''; })() }));
@@ -107,7 +109,9 @@ srv.listen(0, '127.0.0.1', async () => {
         if (wrote.length && !wrote.every(w => (' ' + pick.where + ' ').indexOf(' ' + w + ' ') >= 0)) rec.fails.push(`① 글의 동(${wrote.join(' ')})과 다른 곳 단지(${pick.where} ${pick.apt})`);
         else if (!wrote.length && x.text.indexOf(x.gu) >= 0 && pick.where.indexOf(x.gu) < 0) rec.fails.push(`① 글의 시·군·구(${x.gu})와 다른 곳 단지(${pick.where} ${pick.apt})`);
         if (CK.nameScore(x.apt, pick.apt, x.dong) < 0.4 && pick.apt !== x.apt) rec.fails.push(`② 이름이 다른 단지(${pick.apt} ← ${x.apt})`);
-        if (pick.apt === x.apt && pick.band && pick.band !== x.band) rec.fails.push(`③ 평형 다름(${pick.band} ← ${x.band}, 글: ${/평/.test(x.text) ? x.py + '평' : x.area + '㎡'})`);
+        /* 'N평'(공급 평형)만 쓴 글은 자료에 공급면적이 없어 전용 비율(약 0.72~0.86)에 따라 두 평형이 다 맞을 수 있어요 → 화면이 '실제 전용면적을 확인해 주세요'를 띄웠으면 주의로만(12/19 — 30평 74㎡/84㎡) */
+        if (pick.apt === x.apt && pick.band && pick.band !== x.band) { const m3 = `③ 평형 다름(${pick.band} ← ${x.band}, 글: ${/평/.test(x.text) ? x.py + '평' : x.area + '㎡'})`;
+          if (/평/.test(x.text) && !/전용/.test(x.text) && /확인해 주세요/.test(pick.hint || '')) rec.warns.push(m3 + ' — 화면이 전용면적 확인 요청'); else rec.fails.push(m3); }
       }
     } catch (e) { rec.fails.push('시험 오류: ' + e.message.slice(0, 120)); }
     if (errs.length) rec.fails.push('⑧ 페이지 오류: ' + errs[0].slice(0, 120));
