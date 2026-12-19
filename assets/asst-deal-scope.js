@@ -105,20 +105,34 @@
     deposit: ['보증금', '전세금', '전세', '반전세', '월세보증금'],
     rent: ['월세', '월', '임대료', '차임', '렌트비'],
     debt: ['대출', '기존대출', '빚', '대출잔액', '잔액', '신용대출', '마통', '마이너스통장', '남은대출', '다른대출', '주담대'],
+    debtPay: ['원리금', '연원리금', '연간원리금', '상환액', '연상환액', '연간상환액', '상환금'],
+    debtMon: ['납입액', '월납입액', '월상환액', '월원리금', '납입금', '납부액', '월부금'],
     income: ['연봉', '소득', '월급', '수입', '연소득']
   };
-  const ROLE_KO = { price: '매매가', budget: '예산', cash: '현금', deposit: '보증금', rent: '월세', debt: '기존 대출', income: '연 소득' };
+  /* 금액 역할 공용 조건표(calc #385 — ChatGPT 독립 검증 12/20 02:33·03:33): 상담 카드(asst-topics)·규칙 안내(guide-core rule_info 이자 계산)·AI 도구 인자(fixArgs)가
+     모두 이 표 하나로 금액 하나하나(등장 위치마다)의 역할을 정해요. debt = 기존 대출(남은 원금 — 잔액), debtPay = 기존 대출 1년 원리금(DSR 입력), debtMon = 기존 대출 매달 납입액.
+     1년 원리금·매달 납입액은 새로 빌릴 원금이 아니에요('연간 기존 원리금 600만'을 '600만 원을 연 4%로 빌리면…'으로 읽던 것) */
+  const ROLE_KO = { price: '매매가', budget: '예산', cash: '현금', deposit: '보증금', rent: '월세', debt: '기존 대출', debtPay: '기존 대출 1년 원리금', debtMon: '기존 대출 매달 납입액', income: '연 소득' };
+  const ROLES = ['price', 'budget', 'cash', 'deposit', 'rent', 'debt', 'debtPay', 'debtMon', 'income'];
+  /* 금액 앞뒤의 어림 말('약 1억 정도'·'대략 5억쯤')은 역할 낱말이 아니에요 — 건너뛰고 그 앞 낱말로 역할을 봐요 */
+  const APPROX_TOK = /^(약|대략|대략적으로|거의|얼추|대충|대강|한|총|무려|어림잡아|줄잡아|최소|최대|많아야|적어도)$/;
+  /* 새 대출을 묻는 말이 아니라 '이미 있는' 대출을 말하는 낱말 — 원리금·납입액이 기존 대출 부담(DSR)인지, 감당할 수 있는 상환액(질문)인지 가름 */
+  const EXIST_W = /(기존|다른\s*대출|지금\s*(?:대출|갚|내|나가)|현재|이미|남은|남아|받은\s*대출|쓰고\s*있|갚고\s*있|갚는\s*중|내고\s*있|나가고\s*있|나가요|나가는|상환\s*중|납입\s*중|원리금(?:이|은|은요)|납입액(?:이|은)|상환액(?:이|은))/;
+  const CAP_W = /(빌릴\s*수|빌려|받을\s*수|얼마까지|감당|이하로|이내로|이면\s*얼마|면\s*얼마|정도면|갚을\s*수|낼\s*수)/;
   const HN = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 };
   function hanNum(w) { let tot = 0, cur = 0; for (const ch of String(w)) { if (HN[ch]) cur = HN[ch]; else if (ch === '십') { tot += (cur || 1) * 10; cur = 0; } else if (ch === '백') { tot += (cur || 1) * 100; cur = 0; } else return NaN; } return tot + cur; }
   const LAB_OF = {}; Object.keys(LABELS).forEach(r => LABELS[r].forEach(w => { LAB_OF[w] = r; }));
-  const EX_ROLE = { price: 'price', cash: 'cash', income: 'income', dep: 'deposit', wdep: 'deposit', wrent: 'rent', dbal: 'debt', jloan: 'debt', debt: '', excl: '', salep: '', acqp: '', pub: '', keep: '', wrentNew: '' };
+  const EX_ROLE = { price: 'price', cash: 'cash', income: 'income', dep: 'deposit', wdep: 'deposit', wrent: 'rent', dbal: 'debt', jloan: 'debt', debt: 'debtPay', debtMon: 'debtMon', payCap: '', excl: '', salep: '', acqp: '', pub: '', keep: '', wrentNew: '' };
   /* 글자 하나 다름·바뀜('예사'→예산 · '봉연'→연봉) */
   function lev1(a, b) { if (a.length === b.length && a.length >= 2) { const d = []; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d.push(i); if (d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]]) return true; } return lev1s(a, b); }
   function lev1s(a, b) { if (a === b || Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 2) return a === b; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; }
   /** 금액 바로 앞 낱말(조사 뗌) */
   function labelBefore(raw, i) {
-    const b = raw.slice(Math.max(0, i - 14), i).replace(/\s+$/, '');
-    const toks = b.split(/\s+/).filter(Boolean); if (!toks.length) return '';
+    const b = raw.slice(Math.max(0, i - 20), i).replace(/\s+$/, '');
+    const toks = b.split(/\s+/).filter(Boolean);
+    while (toks.length && APPROX_TOK.test(toks[toks.length - 1].replace(/[^가-힣]/g, ''))) toks.pop();   // '연봉은 약 1억'의 '약'
+    if (toks.length) toks[toks.length - 1] = toks[toks.length - 1].replace(/(약|대략)$/, '') || toks[toks.length - 1];
+    if (!toks.length) return '';
     const strip = w => String(w || '').replace(/[^가-힣]/g, '').replace(/(이요|으로|은|는|이|가|도|을|를|로|만|에|의)$/, '');
     const KEYS = Object.keys(LAB_OF).sort((x, y) => y.length - x.length);
     const suf = w => { for (const k of KEYS) if (w.length >= k.length && w.slice(-k.length) === k) return k; return ''; };
@@ -128,7 +142,21 @@
     const k1 = suf(last) || suf(strip(last)); if (k1) return k1;
     return strip(last).slice(-4);
   }
-  /** 한 문장의 금액들 → [{ v, role, said, unclear?, guess? }] */
+  /** 기존 대출 원리금·납입액인지: null(아님) | 'debtPay'(1년 원리금) | 'debtMon'(매달 납입액) | ''(감당할 상환액을 묻는 말 — 역할 없음).
+      guide-core moneyRole(debt·debtMon)·라벨(원리금·납입액)·금액 뒤 '씩 갚고 있어요' 셋 중 하나. 월세·관리비 바로 뒤 금액은 아님 */
+  function payRole(raw, preF, aftF, lab, exr) {
+    const L = lab && LAB_OF[lab];
+    const aft = /^(?:원)?(?:정도|쯤|가량)?(?:씩)?(?:을|를)?(?:매달|매월|한달에?|1년에?|일년에?|연간|매년)?(?:갚|상환|납입)/.test(aftF)
+      || (/(대출|빚|주담대|신용|마통|원리금)/.test(preF) && /^(?:원)?(?:정도|쯤)?씩?(?:이|가)?(?:매달|매월)?(?:나가|빠져)/.test(aftF));
+    if (!(L === 'debtPay' || L === 'debtMon' || exr === 'debt' || exr === 'debtMon' || aft)) return null;
+    if (/(월세|관리비|차임|임대료|렌트비)(?:은|는|이|가|로|으로)?$/.test(preF)) return null;
+    if (CAP_W.test(raw) && !EXIST_W.test(raw)) return '';
+    const p = preF.slice(-12);
+    if (/(매월|매달|한달|달마다|월$|월(?:원리금|상환|납입|납부|부금|갚))/.test(p.replace(/월세|월급/g, '')) || /^(?:원)?(?:정도|쯤)?씩?(?:을|를)?(?:매달|매월|한달)/.test(aftF)) return 'debtMon';
+    if (/(연간|1년|일년|매년|한해|연(?:원리금|상환))/.test(p) || /^(?:원)?(?:정도|쯤)?씩?(?:을|를)?(?:1년에?|일년에?|연간|매년)/.test(aftF)) return 'debtPay';
+    return L === 'debtMon' || exr === 'debtMon' ? 'debtMon' : 'debtPay';
+  }
+  /** 한 문장의 금액들 → [{ v, role, said, i, unclear?, guess? }] — 금액이 나온 자리마다 역할 하나(같은 금액이 다른 역할로 또 나와도 따로) */
   function amountsOf(text, G, prevRoles) {
     if (!G || !G.moneys) return [];
     const raw = String(text || '').replace(/\s+/g, ' ').trim(), f = flat(raw);
@@ -136,10 +164,18 @@
     ms.forEach((m, k) => {
       const exr = (ex.moneys[k] || {}).role || '';
       const lab = labelBefore(raw, m.i), after = raw.slice(m.i + m.s.length, m.i + m.s.length + 10).replace(/\s/g, '');
+      const preF = flat(raw.slice(Math.max(0, m.i - 18), m.i)), aftF = flat(raw.slice(m.i + m.s.length, m.i + m.s.length + 24));
       let role = '', unclear = false, guess = '';
-      if (/^월\s*$/.test(raw.slice(Math.max(0, m.i - 3), m.i).replace(/\s/g, '').slice(-1)) && m.v < 1000) role = 'rent';   // '월 80만'
+      const payR = payRole(raw, preF, aftF, lab, exr);
+      if (/(공시\s*가격?|공시지가|기준시가|공시가)(?:은|는|이|가|도)?(?:약|대략)?$/.test(preF)) role = '';   // 공시가격은 매매가가 아님(세금·주택연금 기준 — '가격' 낱말에 끌려가지 않게)
+      else if (payR != null) role = payR;   // 기존 대출 1년 원리금·매달 납입액(새 원금 아님) — 감당할 상환액을 묻는 말이면 ''(역할 없음, 매매가·원금 아님)
+      else if (/^(?:원)?(?:정도|쯤|가량|내외|안팎)?(?:의|인|이)?(?:연봉|연소득|소득|월급)/.test(aftF)) role = 'income';   // '대략 2억쯤 연봉인데' — 금액 뒤 소득 말
+      else if (/(대출|빚|마통|마이너스통장)(?:이|은|는|도)?(?:아직)?(?:남은게|남은거|남은돈|남은금액|남은건|잔액이|잔액은|잔액)$/.test(preF)) role = 'debt';   // '신용대출 남은 게 3천만 원'
+      else if (/^월\s*$/.test(raw.slice(Math.max(0, m.i - 3), m.i).replace(/\s/g, '').slice(-1)) && m.v < 1000) role = 'rent';   // '월 80만'
       else if (lab && LAB_OF[lab]) { role = LAB_OF[lab]; if (role === 'rent' && m.v >= 10000) role = 'deposit'; if (role === 'debt' && /(원리금|상환액|이자)/.test(raw.slice(Math.max(0, m.i - 10), m.i))) role = ''; }
-      else if (/^짜리/.test(after) || /^(?:원)?(?:짜리)?(?:의)?(아파트|집|빌라|주택|상가|건물|빌딩|오피스텔|토지|땅|매물|분양권|입주권)/.test(after)) role = 'price';   // '9억 아파트 사면'의 9억은 가격(앞의 '연봉'에 끌려가지 않게)
+      else if (/^짜리/.test(after) || /^(?:원)?(?:짜리)?(?:의)?(아파트|집|빌라|주택|상가|건물|빌딩|꼬마빌딩|통건물|근생|오피스텔|토지|땅|매물|분양권|입주권)/.test(after)) role = 'price';   // '9억 아파트 사면'의 9억은 가격(앞의 '연봉'에 끌려가지 않게)
+      /* '구로구 5억에 상가 매입'·'8억에 사려고' — 금액 뒤 '에 (종류) 사다·매입' = 매매가(팔 값 '에 팔'은 아님) */
+      else if (/^(?:원)?(?:정도|쯤)?에(?:[가-힣]{1,6}?(?:을|를)?)?(?:사|살|산다|매입|매수|구입|구매|낙찰|분양받)/.test(aftF) && !/^(?:원)?(?:정도|쯤)?에(?:팔|매도|내놓)/.test(aftF)) role = 'price';
       else if (lab && lab.length >= 2) {
         /* 아는 말과 한 글자 다른 낱말('예사'→예산): 오타일 수 있어 확인 */
         const near = Object.keys(LAB_OF).filter(w => w.length === lab.length && lev1(w, lab));
@@ -153,7 +189,7 @@
       if (!unclear && !lab && /^(으로|로)?(정정|바꿔|바꿀|바꾸|변경|수정|고쳐|고칠)/.test(after)) { const mains = (prevRoles || []).filter(r => /^(price|deposit|budget|cash)$/.test(r)); if (mains.length === 1) role = mains[0]; else { unclear = true; guess = ''; } }
       if (!unclear && !lab && role === 'price' && (prevRoles || []).length && !/^(이면|면|라면|이라면|짜리|정도면|쯤이면|에사|에살|에매수|으로사|로사)/.test(after) && !/(사려|살까|사면|매수|매매|매물)/.test(f)) { unclear = true; guess = ''; }
       if (unclear) role = '';
-      out.push({ v: m.v, role, said: m.s.trim(), lab, unclear, guess });
+      out.push({ v: m.v, role, said: m.s.trim(), i: m.i, lab, unclear, guess });
     });
     /* 단위 없는 월세('월 50'·'월세 80') = 만 원 · 한글 숫자('월 팔십만') */
     if (!out.some(a => a.role === 'rent')) { const hm = /(?<![가-힣])(?:월세|월)\s*(?:은|는|이|가)?\s*([일이삼사오육칠팔구십백]+)\s*만/.exec(raw); if (hm) { const v = hanNum(hm[1]); if (v > 0 && v < 1000) { const k = out.findIndex(a => a.v === v); if (k >= 0) out.splice(k, 1); out.push({ v, role: 'rent', said: hm[0], lab: '월세', unclear: false, guess: '' }); } } }
@@ -161,6 +197,39 @@
     return out;
   }
 
+  /** 한 문장의 금리(연 %): { nw: 새 대출 금리, old: 기존 대출 금리 } — '기존 대출 금리 5%'는 새 대출 계산(한도·월 상환액)에 넣지 않아요(calc #385 H1).
+      금리·이자·이율·연 말이 붙은 %만(LTV 70%·수익률 5%·몇 프로 아님) */
+  function ratesOf(text) {
+    const t = String(text || ''), out = { nw: null, old: null }, re = /(\d{1,2}(?:\.\d{1,2})?)\s*(?:%|퍼센트|프로)/g; let m, last = 0;
+    while ((m = re.exec(t))) {
+      const v = +m[1], from = last; last = m.index + m[0].length; if (!(v > 0 && v < 20)) continue;
+      const preF = flat(t.slice(Math.max(from, m.index - 18), m.index)), aft = flat(t.slice(m.index + m[0].length, m.index + m[0].length + 8));   // 앞 % 뒤부터만(앞 절 말이 번지지 않게)
+      if (!/(금리|이자율?|이율|연리|연$|연이자|고정|변동|새로받으면|새로|신규|새대출|받으면)\S{0,6}$/.test(preF) && !/^(?:의)?(?:금리|이자|고정|변동|로빌|로대출|에빌|에대출)/.test(aft)) continue;
+      if (/(LTV|DSR|DTI|수익률|담보비율|인상|오른|올라|내린|떨어|상승|하락|중개|세율|가산|스트레스|비율)/i.test(preF.slice(-8))) continue;
+      if (/(새로|신규|새대출)/.test(preF)) out.nw = v;
+      else if (/(기존|지금받|지금대출|현재대출|현재받|원래|다른대출|쓰고있|받은대출|받고있|내고있|갚고있|주담대|신용대출|마통)\S{0,8}$/.test(preF) || /(기존|현재|지금)(대출)?(금리|이자)/.test(preF)) out.old = v; else out.nw = v;
+    }
+    return out;
+  }
+  /** 대출 계산 기본 가정 금리 — 대출 계산기 엔진(loan-core ctx)의 기본값 하나만 씀(계산 카드·AI 도구·규칙 안내가 같은 값) */
+  function defRate(L) { try { if (L && L.ctx) { const r = L.ctx({ g: 'local' }).rate; if (r > 0) return r; } } catch (e) { /* 엔진 없음 */ } return 4; }
+  /** 한 문장의 매매가 — 금액 자리마다 역할을 정하고 '매매가·매입가·가격·집값'처럼 이름 붙은 금액이 먼저, 없으면 역할이 매매가인 첫 금액(소득·현금·예산·대출·원리금은 아님) */
+  const EXPLICIT_PRICE = { 매매가: 1, 매매: 1, 가격: 1, 집값: 1, 매수가: 1, 매입가: 1, 분양가: 1, 시세: 1, 호가: 1 };
+  function priceOf(text, G) {
+    const am = amountsOf(text, G).filter(a => a.role === 'price' && !a.unclear);
+    if (!am.length) return null;
+    const ex = am.filter(a => EXPLICIT_PRICE[a.lab]);
+    return (ex.length ? ex[ex.length - 1] : am[0]);
+  }
+  /* 대출 원금으로 볼 수 없는 역할 — 이자·원리금 계산(규칙 안내 loan_pay)의 원금 후보에서 뺌 */
+  const NOT_PRINCIPAL = { debtPay: 1, debtMon: 1, income: 1, rent: 1, deposit: 1, cash: 1, budget: 1 };
+  /** 이자·원리금 계산의 원금(새로 빌릴 돈 또는 기존 대출 잔액) — 1년 원리금·매달 납입액·소득 등은 원금이 아님. 없으면 null */
+  function principalOf(text, G) {
+    const am = amountsOf(text, G);
+    if (am.some(a => a.role === 'debtPay' || a.role === 'debtMon') && !am.some(a => a.role === 'debt' && !NOT_PRINCIPAL[a.role])) return null;
+    const p = am.find(a => !a.unclear && !NOT_PRINCIPAL[a.role] && a.role !== '' ) || am.find(a => !a.unclear && a.role === '' && !/(원리금|상환|납입)/.test(flat(String(text || '').slice(Math.max(0, a.i - 10), a.i))));
+    return p ? p : null;
+  }
   /** users: 사용자 말(오래된 것 → 지금 말). o = { G, ex:{sgg,sido}, R(loan-rules), REG, today } */
   function read(users, o) {
     o = o || {};
@@ -182,6 +251,8 @@
         if (p && p.v !== a.v) st.hist.push({ role: a.role, from: p.v, to: a.v, at });
         st.amounts[a.role] = { v: a.v, at, said: a.said };
       });
+      { const rt = ratesOf(u); if (rt.nw != null) st.rateNew = { v: rt.nw, at }; if (rt.old != null) st.rateOld = { v: rt.old, at }; }
+      if (/(기간|만기|상환\s*기간)\s*(?:은|는|을|를)?\s*(\d{1,2})\s*년|(\d{1,2})\s*년\s*(?:만기|동안|상환|짜리\s*대출|으로\s*(?:빌|대출|갚))/.test(u) && !/(기존|다른\s*대출|지금\s*대출|현재\s*대출)/.test(u)) { const tm = /(?:기간|만기|상환\s*기간)\s*(?:은|는|을|를)?\s*(\d{1,2})\s*년|(\d{1,2})\s*년\s*(?:만기|동안|상환|짜리\s*대출|으로\s*(?:빌|대출|갚))/.exec(u); st.termNew = { v: +(tm[1] || tm[2]), at }; }
       st.said.push(at);
     });
     /* 해결된 확인: 불분명했던 금액을 뒤에서 역할과 함께 다시 말했으면(예산 10억이에요) 확인 목록에서 뺌 */
@@ -212,7 +283,7 @@
   };
   function knownRows(st) {
     const rows = [];
-    ['price', 'budget', 'cash', 'deposit', 'rent', 'debt', 'income'].forEach(r => { const a = st.amounts[r]; if (a) rows.push({ k: ROLE_KO[r] + '(말씀하신 값)', v: r === 'rent' ? '월 ' + won(a.v) : won(a.v) }); });
+    ROLES.forEach(r => { const a = st.amounts[r]; if (a) rows.push({ k: ROLE_KO[r] + '(말씀하신 값)', v: r === 'rent' ? '월 ' + won(a.v) : won(a.v) }); });
     return rows;
   }
   function corrOf(st) { return (st.hist || []).filter(h => ROLE_KO[h.role] && h.from !== h.to).map(h => `${ROLE_KO[h.role]} ${h.role === 'rent' ? '월 ' : ''}${won(h.from)} → ${won(h.to)}(사용자가 고친 최신 값으로 계산)`); }
@@ -235,7 +306,7 @@
       head = `${kw} 매수 대출은 주택담보대출 계산으로 한도를 낼 수 없어요 — 은행이 ${land ? '땅 감정가·용도' : '감정가·임대수익'}과 소득으로 따로 심사해요`;
       nums.push({ k: '한도를 정하는 방식', v: offi ? '오피스텔은 주거용으로 써도 대출 심사에서는 주택이 아닌 비주택 담보대출이에요 — 은행 감정가 × 은행별 담보인정비율' : land ? '은행 감정가 × 은행별 담보인정비율 — 용도지역·개발 가능성·도로 접함에 따라 크게 달라요' : '은행 감정가 × 은행별 담보인정비율 — 주택 대출 규제표(규제지역·수도권·지방 LTV)와 기준이 달라요' });
       if (!land) nums.push({ k: '임대수익 심사(RTI)', v: '임대 목적이면 연 임대소득 ÷ 연 이자 — 상가·건물 등 비주택은 1.5배 이상', s: '금융위 여신심사 가이드라인(2018)' });
-      nums.push({ k: '소득 심사', v: '개인 명의 대출이면 다른 대출까지 합친 소득 대비 원리금(DSR)도 함께 봐요' + (st.amounts.debt ? ` — 말씀하신 기존 대출 ${won(st.amounts.debt.v)}도 들어가요` : '') });
+      nums.push({ k: '소득 심사', v: '개인 명의 대출이면 다른 대출까지 합친 소득 대비 원리금(DSR)도 함께 봐요' + (st.amounts.debtPay || st.amounts.debtMon ? ` — 말씀하신 ${st.amounts.debtMon && (!st.amounts.debtPay || st.amounts.debtMon.at > st.amounts.debtPay.at) ? `기존 대출 매달 납입액 ${won(st.amounts.debtMon.v)}(1년 ${won(st.amounts.debtMon.v * 12)})` : `기존 대출 1년 원리금 ${won(st.amounts.debtPay.v)}`}도 들어가요` : '') + (st.amounts.debt ? ` — 말씀하신 기존 대출 ${won(st.amounts.debt.v)}도 들어가요` : '') });
       nums.push({ k: '확인 방법', v: land ? '토지이음(eum.go.kr)에서 용도지역·토지거래허가 여부 확인 → 등기부 → 거래 은행에 감정·대출 상담' : '등기부·건축물대장(용도)·임대차 현황(보증금·월세)을 준비해 거래 은행 대출 창구(개인사업자·임대업 대출)에서 감정 의뢰' });
       say = `${kw} 대출 한도 숫자를 만들지 말고(주택 LTV·가격대 한도 적용 금지), 위 확인 방법과 조건을 안내하세요. 사용자 금액(매매가·기존 대출 등)은 그대로 쓰되 한도·필요 현금 금액은 계산하지 않습니다.`;
       src = land ? [SRC.fsc] : [SRC.rti, SRC.fsc];
@@ -280,8 +351,26 @@
       else if (other && P) { a.price = P.v; assume.push(`${won(+args.price)}은 ${ROLE_KO[other]}${jong(ROLE_KO[other]) ? '이라서' : '라서'} 매매가(${won(P.v)})로 쓰지 않았어요`); }
       else if (other && !P) ask = { t: `${won(+a.price)}은 ${ROLE_KO[other]}${jong(ROLE_KO[other]) ? '으로' : '로'} 말씀하셨어요 — 사려는 집값은 얼마인가요?`, why: '이걸 여쭤보는 이유: 대출 한도는 집값 기준이라 예산·보증금을 집값으로 넣으면 한도가 틀려져요', v: +a.price };
     }
-    if (a.debt != null && st.amounts.debt && tool === 'loan_limit') { /* 기존 대출 잔액(만 원)은 그대로 */ }
-    return { args: a, assume, ask };
+    /* 금리·기간 — 먼저 보여 준 계산 카드(guide-core, 대출 계산기 엔진 기본 가정)와 본문이 같은 가정이게(calc #385 H1: 카드 연 4%·월 115만 vs 본문 연 4.5%·월 122만).
+       사용자가 말한 새 대출 금리만 넣고, 사용자가 말하지 않은 금리(AI 가 고른 4.5% 등)·기존 대출 금리는 빼서 엔진 기본 가정으로 */
+    let rateFix = null;
+    if (tool === 'loan_limit' || tool === 'afford') {
+      if (st.rateNew) { if (+a.rate !== st.rateNew.v) { if (a.rate != null) rateFix = { from: +a.rate, to: st.rateNew.v }; a.rate = st.rateNew.v; } }
+      else if (a.rate != null) { rateFix = { from: +a.rate, to: null, old: st.rateOld ? st.rateOld.v : null }; delete a.rate;
+        assume.push(st.rateOld && +args.rate === st.rateOld.v ? `연 ${st.rateOld.v}%는 기존 대출 금리라 새 대출 계산에 넣지 않고, 대출 계산기 기본 가정 금리로 계산했어요` : '금리를 말씀하지 않으셔서 대출 계산기 기본 가정 금리로 계산했어요 — 먼저 보여 드린 계산 카드와 같은 가정이에요'); }
+      if (tool === 'afford' && a.term != null && !(st.termNew && st.termNew.v === +a.term)) { if (st.termNew) a.term = st.termNew.v; else delete a.term; }
+    }
+    /* 기존 대출 — loan_limit debt = 1년 원리금, afford debt_pay = 매달 납입액. 사용자가 말한 역할대로 바꿔 넣고, 대출 잔액(남은 원금)은 원리금으로 넣지 않음 */
+    if (tool === 'loan_limit' || tool === 'afford') {
+      const P1 = st.amounts.debtPay, PM = st.amounts.debtMon, B = st.amounts.debt;
+      const yr = P1 && (!PM || P1.at >= PM.at) ? P1.v : PM ? PM.v * 12 : null;
+      const key = tool === 'loan_limit' ? 'debt' : 'debt_pay', want = yr == null ? null : (tool === 'loan_limit' ? yr : Math.round(yr / 12));
+      if (want != null) { if (+a[key] !== want) { if (a[key] != null) assume.push(tool === 'loan_limit' ? `기존 대출은 1년 원리금 ${won(yr)}으로 넣었어요${PM && yr === PM.v * 12 ? `(매달 ${won(PM.v)} × 12)` : ''}` : `기존 대출은 매달 납입액 ${won(want)}으로 넣었어요`); a[key] = want; } }
+      else if (a[key] != null && +a[key] > 0) {
+        if (B && (+a[key] === B.v || +a[key] * 12 === B.v)) { delete a[key]; assume.push(`기존 대출 ${won(B.v)}은 남은 원금(잔액)이라 1년 원리금이 아니어서 소득 기준(DSR)에 넣지 않았어요 — 1년 원리금이나 매달 납입액을 알려 주시면 반영해요(지금 한도는 그만큼 실제보다 클 수 있어요)`); }
+      }
+    }
+    return { args: a, assume, ask, rateFix };
   }
   /** 조건표(ctab)에 붙일 한 줄 — 종류·거래·지역(대출 지역 구분)·금액 역할·확인 필요 */
   function line(st) {
@@ -291,13 +380,15 @@
     if (st.deal) p.push('거래 ' + (st.deal === 'lease' ? (st.lease === 'wolse' ? '월세 임차(보증금)' : '전세 임차(보증금)') : '매수'));
     if (st.region) p.push('지역 ' + st.region.name + (st.group ? `(대출 지역 구분 ${({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' })[st.group]} — 지역이 같으면 바꾸지 않기)` : ''));
     const cr = corrOf(st).slice(-2); if (cr.length) p.push('고친 금액: ' + cr.join(', '));
-    const am = Object.keys(st.amounts).map(r => `${ROLE_KO[r]} ${r === 'rent' ? '월 ' : ''}${won(st.amounts[r].v)}`); if (am.length) p.push('금액 역할: ' + am.join(', '));
+    const am = Object.keys(st.amounts).map(r => `${ROLE_KO[r]} ${r === 'rent' ? '월 ' : ''}${won(st.amounts[r].v)}${r === 'debtMon' ? `(1년 원리금 ${won(st.amounts[r].v * 12)})` : ''}`); if (am.length) p.push('금액 역할: ' + am.join(', '));
+    if (st.amounts.debtPay || st.amounts.debtMon) p.push('기존 대출 원리금·납입액은 새로 빌릴 원금이 아님 — 소득 기준(DSR)의 기존 부담으로만');
+    if (st.rateNew || st.rateOld) p.push([st.rateNew ? `새 대출 금리 연 ${st.rateNew.v}%(사용자)` : '', st.rateOld ? `기존 대출 금리 연 ${st.rateOld.v}%(새 대출 계산에 쓰지 않기)` : ''].filter(Boolean).join(' · '));
     const b = blockOf(st); if (b) p.push(b === 'lease' ? '주택 매매 대출 도구(loan_limit·afford) 쓰지 않기 — 보증금 대출은 확인 방법·조건으로' : `주택 매매 대출 도구(loan_limit·afford) 쓰지 않기 — ${KIND_KO[st.kind]} 대출은 은행 감정·심사(한도 숫자 만들지 않기)`);
     if (st.unclear.length) { const u = st.unclear[st.unclear.length - 1]; p.push(`확인 필요: '${u.text}'의 ${won(u.v)} — 역할 불분명${u.guess ? `(${ROLE_KO[u.guess]} 오타일 수 있음)` : ''}, 매매가를 바꾸지 말고 짧게 물어보기`); }
     return p.length ? '대화 조건: ' + p.join(' · ') : '';
   }
 
-  const API = { read, kindOf, dealOf, regionOf, groupOf, amountsOf, blockOf, guide, fixArgs, askOf, line, HOUSE_BUY_TOOLS, HOUSE_LOAN_SC, KIND_KO, ROLE_KO, won };
+  const API = { read, kindOf, dealOf, regionOf, groupOf, amountsOf, payRole, ratesOf, defRate, priceOf, principalOf, blockOf, guide, fixArgs, askOf, line, HOUSE_BUY_TOOLS, HOUSE_LOAN_SC, KIND_KO, ROLE_KO, ROLES, won };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_DSCOPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

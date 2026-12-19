@@ -262,7 +262,7 @@
   /* 대출 한도·매달 갚을 돈: loan-core limit 그대로. 소득을 모르면 소득 심사 전 최대(담보 비율·가격대 한도)만 */
   TOOLS.loan_limit = { t: '대출 한도·이자', d: '주택(아파트·빌라·단독·다가구)을 사는 경우 전용. 상가·건물·토지·오피스텔 매수나 전세·월세 보증금(세입자) 대출에는 부르지 않음(calc #385 — 부르면 한도 없이 확인 방법 안내만 돌아옴). 지역 구분(group)은 넣지 말고 사용자가 말한 지역의 code.', args: { price: { type: 'money', req: 1 }, income: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, debt: { type: 'int', min: 0, max: 9999999 }, rate: { type: 'int', min: 1, max: 15, dec: 1 } },
     run(a, E) {
-      const L = E.L, own = a.own || 'none', rate = a.rate || 4;
+      const L = E.L, own = a.own || 'none', rate = a.rate || L.ctx({ g: 'local' }).rate;   // 말하지 않은 금리 = 대출 계산기 엔진 기본 가정(계산 카드와 같은 값, calc #385 H1)
       const r = L.limit({ price: a.price, code: a.code, g: a.code ? undefined : (a.group || L.ANY_GROUP), own, income: a.income || 0, debt: a.debt || 0, rate });
       const ab = Math.floor(Math.min(r.a, r.b)), noInc = !a.income;
       const max = noInc ? ab : Math.floor(r.L);
@@ -288,7 +288,7 @@
       let code = a.code || '';
       if (!code && a.region) { const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null; code = ex && ex.region && ex.region.code ? ex.region.code : ''; }
       const unknownRegion = !code && !a.group;
-      const g = a.group || (code ? R.groupOf(code) : L.ANY_GROUP), own = a.own || 'none', rate = a.rate || 4, rateGiven = !!a.rate;
+      const g = a.group || (code ? R.groupOf(code) : L.ANY_GROUP), own = a.own || 'none', rate = a.rate || L.ctx({ g: 'local' }).rate, rateGiven = !!a.rate;
       const GN = { reg: '규제지역(조정대상·투기과열)', capfree: '수도권 비규제지역', local: '지방(비수도권)' }, OWN = { none: '무주택', first: '생애 첫 집', one: '1주택(기존 집 처분 조건)' };
       const c0 = L.ctx({ g, own, rtype: 'var', income: a.income || 0, cash: a.cash || 0, debt: (a.debt_pay || 0) * 12, rate, term: a.term });
       const term = c0.term, assume = [`${OWN[own]} 기준`, `금리 연 ${rate}%${rateGiven ? '' : '(대출 계산기 기본 가정 — 실제 금리 아님)'} · ${term}년 원리금 균등${a.term && a.term > term ? ` (말씀하신 ${a.term}년은 이 지역 규제 최대 ${term}년으로 줄였어요)` : ''}`,

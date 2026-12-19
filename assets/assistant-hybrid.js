@@ -977,7 +977,13 @@
       /* calc #385: 주택 매수 대출(loan_limit·afford) — 지역 구분은 대화의 실제 지역에서만(같은 지역이면 그대로), 매매가는 금액 역할대로(예산·보증금·불분명한 금액으로 바꾸지 않음) */
       let fixA = [];
       if (DS && scope && DS.HOUSE_BUY_TOOLS[name]) {
-        const fx = DS.fixArgs(name, g.args, scope, prior); g.args = fx.args; fixA = fx.assume || [];
+        /* 근거 확인이 사용자 말에 없는 금리·기존 대출 값을 빼 두었어도(miss), 가정(assume) 경로가 AI 값을 되살리기 전에 공용 금액 역할로 먼저 바로잡음(calc #385 H1 — AI 가 고른 4.5%가 그대로 쓰이던 것) */
+        const ga = Object.assign({}, g.args), gm = g.miss || [];
+        ['rate', 'debt', 'debt_pay', 'term'].forEach(k => { if (args && args[k] != null && ga[k] == null && gm.indexOf(k) >= 0) ga[k] = args[k]; });
+        const fx = DS.fixArgs(name, ga, scope, prior); g.args = fx.args; fixA = fx.assume || [];
+        g.miss = gm.filter(k => !(['rate', 'debt', 'debt_pay', 'term'].indexOf(k) >= 0 && (k in ga)));   // 바로잡은 칸(넣었거나 뺀 것)은 더 묻지도, AI 값으로 되살리지도 않음
+        /* AI 가 가정 한 줄(assume)에 적은 금리도 바로잡은 금리로 — 결과의 '가정:' 줄이 계산과 다른 금리를 말하지 않게(calc #385 H1) */
+        if (fx.rateFix && args && typeof args.assume === 'string') { const fr = String(fx.rateFix.from).replace('.', '\\.'); args = Object.assign({}, args, { assume: args.assume.replace(new RegExp('(?:연\\s*)?' + fr + '\\s*%', 'g'), fx.rateFix.to != null ? `연 ${fx.rateFix.to}%` : `연 ${DS.defRate(E.L)}%(대출 계산기 기본 가정)`) }); }
         if (fx.ask) { const o = { ok: false, why: 'ask_user', need: ['amount_role'], value: { ask: { t: fx.ask.t, why: fx.ask.why } }, ask: { key: 'amount_role', t: fx.ask.t, why: fx.ask.why } }; prior.push({ tool: name, r: o }); return o; }
       }
       /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 — 되묻기 36건): AI 가 assume(가정 한 줄)을 밝히고 넣은 계산 값(금액·숫자·날짜·선택지·짧은 질문)은 통과 — 단지·지역·이름은 가정 금지.

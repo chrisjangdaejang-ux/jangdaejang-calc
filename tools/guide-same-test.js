@@ -259,7 +259,7 @@ check('길잡이 좁히는 질문의 가격대 칸 = 지도 가격대 칸', JSON
 /* ---------- ③ 다른 시나리오: 대응 화면과 같은 계산 함수·같은 기본값(정적 점검) ---------- */
 const GC = read('assets/guide-core.js'), GX = read('assets/guide-redev.js'), TAXUI = read('tax/tax-ui.js'), LOAN = read('loan/index.html'), BUY = read('buy/index.html'), CY = read('chungyak/index.html'), JS = read('jeonse/index.html'), TSW = read('assets/tswitch-core.js'), ZONE = read('villa/zone/index.html'), SWC = read('switch/switch-core.js');
 const SAME = [
-  ['budget 예산', /L\.ctx\(\{ g, own, income: \+a\.income \|\| 0, cash, debt: \+a\.debt \|\| 0, rate: a\.lrate > 0 \? \+a\.lrate : 4 \}\)/.test(GC) && /let own='none', rtype='cyc'/.test(BUY) && /id="rate" inputmode="decimal" value="4\.0"/.test(BUY) && /id="costs" checked/.test(BUY) && /JDJ_LOAN\.maxPrice\(c, dsr\)/.test(BUY)],
+  ['budget 예산', /L\.ctx\(\{ g, own, income: \+a\.income \|\| 0, cash, debt: \+a\.debt \|\| 0, rate: a\.lrate > 0 \? \+a\.lrate : (?:4|DEF_RATE\(\)) \}\)/.test(GC) && require('../assets/loan-core.js').ctx({ g: 'local' }).rate === 4 && /let own='none', rtype='cyc'/.test(BUY) && /id="rate" inputmode="decimal" value="4\.0"/.test(BUY) && /id="costs" checked/.test(BUY) && /JDJ_LOAN\.maxPrice\(c, dsr\)/.test(BUY)],
   ['loan_limit 대출 한도', /E\.L\.limit\(\{ price: \+a\.price/.test(GC) && /L\.limit\(\{ price: o\.price, g: S\.g, own: S\.own/.test(LOAN) && /const S = \{ own: 'none', rtype: 'var'/.test(LOAN) && /rtype: o\.rtype \|\| 'var'/.test(read('assets/loan-core.js'))],
   ['special_loan 정책 대출', /E\.L\.policyLoans\(/.test(GC) && /L\.policyLoans\(/.test(LOAN)],
   ['acq_tax 취득세', /E\.T\.acqTax\(\{ price:/.test(GC) && /T\.acqTax\(\{ price: p, houses: aN/.test(TAXUI)],
