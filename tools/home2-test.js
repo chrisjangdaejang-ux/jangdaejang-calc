@@ -75,7 +75,7 @@ const SKIP = /^(jdj_|home2_)|^(좋은 아침이에요|좋은 오후예요|오늘
 const html = lits.filter(x => (/[가-힣<>]/.test(x)) && !SKIP.test(x)).map(x => /[<>]/.test(x) ? x : '\n' + x + '\n').join('').replace(/<[^>]*>/g, '\n') + '\n좋은 오후예요';
 const visible = html.split('\n').map(x => x.trim()).filter(x => /[가-힣]/.test(x));
 const fixedChars = (visible.join('').match(/[가-힣]/g) || []).length;
-check('새 홈 고정 문구 한글 ≤ 500자(모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 지금 홈 약 3,100자)', fixedChars <= 500, fixedChars);
+check('새 홈 고정 문구 한글 ≤ 620자(모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 12/19 어떤 부동산인가요 10종·자료 계기판(engine #381)으로 500→620, 지금 홈 약 3,100자)', fixedChars <= 620, fixedChars);
 check('설명 문단 없음: 한 문구 40자 이하(바닥 안내 한 줄 제외)', visible.every(x => x.replace(/\s/g, '').length <= 40 || /투자 권유가 아니에요/.test(x)), visible.filter(x => x.replace(/\s/g, '').length > 40));
 check('한 줄로 자르기: 설명은 1줄(-webkit-line-clamp: 1) · 제목은 2줄까지', /\.h2-one \{[^}]*-webkit-line-clamp: 1/.test(css) && /\.h2-head \{[^}]*-webkit-line-clamp: 2/.test(css));
 check('숫자는 크게(31px 이상)', /\.h2-big b \{ font-size: 3[1-9]px/.test(css) && /\.h2-st b \{ display: block; font-size: 2[0-9]px/.test(css));
@@ -101,7 +101,7 @@ check('숫자는 공개 자료 파일에서만(brief·today·temp)', /DATA \+ 'b
 check('자료가 없으면 숫자를 지어내지 않음', /오늘 소식을 아직 받지 못했어요/.test(js));
 check('같은 말 반복 없음: 큰 숫자로 보이는 값은 제목에서 뺌', /head = head\.replace\(nums\[0\]\.v, ''\)/.test(js));
 check('다른 스크립트(오늘 카드·시장 온도)는 화면을 다 읽은 뒤 채움', /document\.addEventListener\('DOMContentLoaded', start\)/.test(js));
-check('PC 두 칸(1024px 이상) · 휴대폰 한 줄 순서(대표 12/15: 질문→오늘→최근 상담→바로가기→주간 브리핑→소식→바닥)', /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) 360px/.test(css) && /\.h2-ask \{ order: 1; \} \.h2-today \{ order: 2; \} \.h2-cont \{ order: 3; \} \.h2-go \{ order: 4; \} \.h2-wk \{ order: 5; \} \.h2-news \{ order: 6; \} \.h2-ft \{ order: 7; \}/.test(css));
+check('PC 두 칸(1024px 이상) · 휴대폰 한 줄 순서(대표 12/15: 질문→오늘→최근 상담→바로가기→주간 브리핑→소식→바닥 · 12/19 #381: 바로가기 뒤 어떤 부동산인가요·자료 계기판)', /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) 360px/.test(css) && /\.h2-ask \{ order: 1; \} \.h2-today \{ order: 2; \} \.h2-cont \{ order: 3; \} \.h2-go \{ order: 4; \} \.h2-kind \{ order: 5; \} \.h2-dash \{ order: 6; \} \.h2-wk \{ order: 7; \} \.h2-news \{ order: 8; \} \.h2-ft \{ order: 9; \}/.test(css));
 try { new Function(js); check('home2.js 문법', true); } catch (e) { check('home2.js 문법', false, e.message); }
 
 console.log(`home2-test: ${pass} 통과, ${fail} 실패`);

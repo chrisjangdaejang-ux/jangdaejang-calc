@@ -61,6 +61,25 @@
     ['jeonse/safety/', 'jsafe', '전세 안전'], ['chungyak/', 'cy', '청약·분양'], ['loan/', 'loan', '대출 한도'],
     ['tax/', 'tax', '세금 계산'], ['check/', 'check', '매물 평가'], ['all/', 'all', '전체 기능']
   ];
+  /* 어떤 부동산인가요(대표 12/16·12/17 '모든 종류의 부동산 카테고리가 보이게', engine #381) — 누르면 그 종류의 지역 통계 검색 → 그래프 → 지도로 이어지는 화면.
+     tools/category-e2e-test.js 가 단추마다 지역 4곳 × 휴대폰·PC 로 끝까지 확인해요. 미래가치 점수는 여기서 보여 주지 않아요(2차). */
+  var KINDS = [
+    ['mine/', 'apt', '아파트'], ['mine/?t=v', 'villa', '빌라', '연립·다세대'], ['mine/?t=o', 'offi', '오피스텔'], ['jeonse/?k=d', 'house', '단독·다가구'],
+    ['mine/?t=c', 'shop', '상가'], ['map/?k=bld', 'bld', '건물(통건물)'], ['land/', 'land', '토지'], ['bunyang/', 'presale', '분양·분양권'],
+    ['villa/zone/', 'redev', '재개발·재건축'], ['jeonse/', 'rent', '전월세']
+  ];
+  var KIC = {
+    apt: '<path d="M5 20V5.5L12 3l7 2.5V20"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h2M13 16h2M3 20h18"/>',
+    villa: '<path d="M4 20V10l5-4 5 4v10"/><path d="M14 20v-7h6v7M2.5 20h19"/>',
+    offi: '<rect x="6" y="3" width="12" height="17" rx="1.5"/><path d="M9.5 7h5M9.5 10.5h5M9.5 14h5M10.5 20v-2.5h3V20"/>',
+    house: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+    shop: '<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M5 9.5V20h14V9.5M4 9.5h16"/><path d="M10 20v-5h4v5"/>',
+    bld: '<rect x="4" y="3" width="10" height="17" rx="1"/><path d="M14 9h6v11h-6M7 7h4M7 11h4M7 15h4M3 20h18"/>',
+    land: '<path d="M2.5 19.5 9 9.5l4 5.5 3-3.5 5.5 8z"/><path d="M15 4.5v5M15 4.5h4l-1 1.5 1 1.5h-4"/>',
+    presale: '<path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/>',
+    redev: '<path d="M4 20h16M6 20V11l4-3 4 3v9"/><path d="M14 20v-6h4v6M17 4v5M15 6.5h4"/>',
+    rent: '<circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2.5"/>'
+  };
   var EX = ['헬리오시티 시세', '현금 3억이면 어디까지?', '전세 만기 준비'];
   var KAKAO = 'https://pf.kakao.com/_UxnzuV';
 
@@ -83,9 +102,14 @@
       + '<section class="h2-card h2-today" id="h2Today" aria-live="polite" aria-label="오늘 나에게 중요한 것">' + skel() + '</section>'
       + '<section class="h2-card h2-cont" id="h2Cont" hidden aria-label="최근 상담 이어서 보기"></section>'
       + '</div>'
-      + '<section class="h2-card h2-go" aria-label="바로가기"><nav>'
+      + '<section class="h2-card h2-go" aria-labelledby="h2GoT"><div class="h2-hd"><h2 id="h2GoT">무엇을 도와드릴까요</h2></div><nav>'
       + GO.map(function (g) { return '<a href="' + esc(SITE + g[0]) + '"' + (g[1] === 'all' ? ' class="all"' : '') + ' data-track="home2_go_' + g[1] + '"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICON[g[1]] + '</svg></span>' + esc(g[2]) + '</a>'; }).join('')
       + '</nav></section>'
+      + '<section class="h2-card h2-kind" aria-labelledby="h2KT" data-cats><div class="h2-hd"><h2 id="h2KT">어떤 부동산인가요</h2></div>'
+      + '<p class="h2-ksub">종류를 고르면 지역별 실거래 시세·그래프·지도로 이어져요</p><nav>'
+      + KINDS.map(function (k) { return '<a href="' + esc(SITE + k[0]) + '" data-track="home2_kind_' + k[1] + '"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + KIC[k[1]] + '</svg></span><span class="t">' + esc(k[2]) + (k[3] ? '<small>' + esc(k[3]) + '</small>' : '') + '</span></a>'; }).join('')
+      + '</nav></section>'
+      + '<section class="h2-card h2-dash" id="h2Dash" hidden aria-labelledby="h2DT"></section>'
       + '<section class="h2-card h2-wk" id="h2Wk" aria-labelledby="h2WT">'
       + '<div class="h2-hd"><h2 id="h2WT">주간 브리핑</h2><small id="h2WAt"></small></div>'
       + '<p class="h2-one h2-wl" id="h2WL">불러오는 중…</p>'
@@ -274,9 +298,38 @@
     nb.innerHTML = '<div class="h2-st"><div><b>' + nf(n) + '</b><small>새 거래</small></div><div><b class="up">' + nf(hi) + '</b><small>신고가</small></div><div><b class="dn">' + nf(dr) + '</b><small>큰 하락</small></div></div>' + row;
   }
 
+  /* ---------- 자료 계기판 · 오늘의 통계(engine #381 대표 12/18 15:58·15:59) ----------
+     공개 자료 data/site-stats.json(매일 여러 번 자동 집계 — tools/site-stats.js)의 글·숫자만 그대로 보여 줘요. 손으로 적은 숫자 없음.
+     갱신 시각은 자료마다 실제로 받은 시각('오늘 05:12 갱신') — '실시간'이라고 쓰지 않아요. 파일이 없거나 모양이 다르면 이 칸 전체를 숨겨요.
+     고객 고민 해결 건수는 solved_show(1,000건 이상)일 때만. 미래가치 점수는 쓰지 않아요(2차). */
+  /* 갱신 시각 글은 보는 시점 기준으로 다시 만들어요(자료 파일의 '오늘'이 다음 날 남아 있지 않게) — updated(한국 시각 ISO) → '오늘 05:12 갱신' */
+  function agoK(x) {
+    var t = x && x.updated ? Date.parse(x.updated) : NaN; if (!isFinite(t)) return '';
+    var K = 9 * 3600e3, a = new Date(t + K), n = new Date(Date.now() + K), day = function (d) { return d.getUTCFullYear() * 400 + d.getUTCMonth() * 32 + d.getUTCDate(); };
+    var hm = String(a.getUTCHours()).padStart(2, '0') + ':' + String(a.getUTCMinutes()).padStart(2, '0'), diff = Math.round((Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()) - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate())) / 864e5);
+    return diff <= 0 ? '오늘 ' + hm + ' 갱신' : diff === 1 ? '어제 ' + hm + ' 갱신' : (a.getUTCMonth() + 1) + '월 ' + a.getUTCDate() + '일 갱신';
+  }
+  function drawDash(d) {
+    var el = $('h2Dash'); if (!el) return;
+    var ok = function (x) { return x && typeof x.text === 'string' && x.text && !/실시간|NaN|undefined/.test(x.text); };
+    if (!d || d.v !== 1 || !ok(d.trades)) { el.hidden = true; return; }
+    var cells = [d.trades, d.complexes, d.stat_kinds].filter(ok);
+    if (d.solved_show === true && typeof d.solved_text === 'string' && d.solved_text && typeof d.solved === 'number' && d.solved >= 1000) cells.push({ text: d.solved_text, updated_text: '' });
+    var cell = function (x) { var m = /^(.*?)\s*([\d,]+\s*\S*)$/.exec(x.text), k = m ? m[1] : '', v = m ? m[2] : x.text;
+      return '<div><b>' + esc(v) + '</b><small>' + esc(k) + '</small>' + (agoK(x) ? '<i>' + esc(agoK(x)) + '</i>' : '') + '</div>'; };
+    var ts = d.today_stat, tsOk = ts && typeof ts.text === 'string' && ts.text && !/실시간|NaN|undefined/.test(ts.text);
+    el.innerHTML = '<div class="h2-hd"><h2 id="h2DT">집예보가 모은 자료</h2>' + (d.period && d.period.text ? '<small>' + esc(d.period.text) + '</small>' : '') + '</div>'
+      + '<div class="h2-dg">' + cells.map(cell).join('') + '</div>'
+      + (tsOk ? '<div class="h2-ts"><div class="h2-lab">오늘의 통계' + (ts.title ? ' · ' + esc(ts.title) : '') + '<small>' + esc(agoK(ts)) + '</small></div><p>' + esc(ts.text) + '</p>'
+        + (ts.basis && ts.basis.source ? '<p class="b">근거: ' + esc(ts.basis.source) + (ts.basis.period ? ' · ' + esc(ts.basis.period) : '') + '</p>' : '') + '</div>' : '')
+      + (d.note ? '<p class="h2-dn">' + esc(d.note) + '</p>' : '');
+    el.hidden = false;
+  }
+
   function start() {
     var hi = $('h2Hi'); if (hi) hi.textContent = greet();
     moveBiz(); drawCont(); drawWeekly();
+    J(DATA + 'site-stats.json').then(drawDash).catch(function () { var el = $('h2Dash'); if (el) el.hidden = true; });
     J(DATA + 'brief/market.json').then(function (M) {
       today(M);
       return Promise.all([J(DATA + 'today/index.json'), J(DATA + 'today/quiz.json')]).then(function (r) { news(M, r[0], r[1]); });
