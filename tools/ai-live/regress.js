@@ -1,7 +1,7 @@
 /* 영구 회귀 등록부(대표 12/15 '하나 고치면 다른 게 깨진다'): 실제 AI 시험에서 실패한 턴을 영구 재생 사례로 모아 두고, 매 실행 맨 앞에서 다시 물어 봄.
    사례 파일: tools/ai-live/regress/*.json (사례 하나 또는 배열)
    { id, category, date, source(실행 번호), status:'fixed'|'open', fixedAt, note, prior:[앞 사용자 말…], user:'실패한 턴의 사용자 말',
-     must:[{re,why}], mustNot:[{re,why}], stable:[{re(첫 묶음=금액),why}], judgeWhy }
+     must:[{re,why}], mustNot:[{re,why}], stable:[{re(첫 묶음=금액),why}], judgeWhy, base(true=일반 AI보다 못함으로 떨어진 사례 — only 에 base/baseweb 가 있으면 같은 대화로 일반 AI 와 비교해 '일반 AI가 나음'이면 실패) }
    - status 'fixed'(이미 고친 것) 인데 다시 실패하면 → '기존 기능 오류 발생'(회귀) · 'open' 은 아직 못 고친 것(계속 실패 표시, 회귀 아님)
    - 재생 비용: (앞 말 수 + 1) 턴의 실제 AI 답. 채점 AI 는 안 부름(검사는 정규식·grade.js 자동 검사) → 같은 질문 수 기준 사용자 역할·채점 비용 없음
    - 재생 순수 함수(replayCase)는 질문 함수(ask)를 받아서 시험 코드가 가짜 ask 로도 돌릴 수 있음 */
@@ -49,6 +49,7 @@ async function replayCase(c, askFn, gradeFn, opt) {
   opt = opt || {}; const prior = (c.prior || []).slice(-(opt.maxPrior || 12)), hist = [], prevUser = [], answers = []; let won = 0, turns = 0;
   const push = (q, ans) => { hist.push({ r: 'u', t: q }); prevUser.push(q); if (ans && ans.text) { const s0 = String(ans.text).replace(/\*\*/g, ''); hist.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0 }); answers.push(String(ans.text)); } };
   for (const q of prior) { const a = await askFn(q, hist.slice(-6), prevUser.slice(-40)); won += +(a && a.won) || 0; turns++; if (!a || !a.live) return { id: c.id, status: c.status, category: c.category, inconclusive: true, why: 'prior:' + String(a && a.why || 'notlive'), q: c.user, text: '', fails: [], ok: false, won, turns }; push(q, a); }
+  const histBefore = hist.slice(-6);   // 마지막 질문 직전 대화(일반 AI 비교 base 사례에서 같은 대화를 그대로 넘김)
   const ans = await askFn(c.user, hist.slice(-6), prevUser.slice(-40)); won += +(ans && ans.won) || 0; turns++;
   const row = { id: c.id, status: c.status, category: c.category, q: c.user, text: String(ans && ans.text || '').slice(0, 2500), kind: ans && ans.kind || '', live: !!(ans && ans.live), tools: (ans && ans.tools) || [], won, turns, ms: ans && ans.ms || 0,
     res: ((ans && ans.res) || []).slice(0, 8).map(x => ({ tool: x && x.tool, ok: !!(x && x.r && x.r.ok), why: x && x.r && x.r.why || '', args: JSON.stringify(x && x.args || {}).slice(0, 160) })), fixed: ans && ans.fixed || 0, dropped: ans && ans.dropped || 0, rounds: ans && ans.rounds || 0 };   // 12/15: 실패 원인을 로그에서 바로 보게(산출물은 내려받기 막힘)
@@ -56,6 +57,7 @@ async function replayCase(c, askFn, gradeFn, opt) {
   const g = gradeFn ? gradeFn({ t: c.user, checks: [], tools: [], first: false }, ans, { prevUser, card: [] }) : { fails: [] };
   row.fails = Array.from(new Set((g.fails || []).concat(check(c, ans.text, answers)))); row.ok = !row.fails.length;
   row.regression = !row.ok && c.status === 'fixed';
+  if (c.base) row.histBefore = histBefore;
   return row;
 }
 /** 재생 결과 요약 { n, pass, fail, inconclusive, regressed:[id], stillOpen:[id], fixedNow:[id] } */

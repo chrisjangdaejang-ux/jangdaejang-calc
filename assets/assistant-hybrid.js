@@ -929,15 +929,30 @@
     if (keep.length) txt += '\n앞 답 숫자:\n' + keep.join('\n');
     return txt.slice(0, 1200);
   }
+  // #367 MX038 사용자 발화만 추적. 보증금 정정 때에도 주택 전용 검색으로 상가를 대체하지 않는다.
+  function shopRequest(t, info) {
+    const turns = (info.turns || []).filter(x => x && x.r === 'u').slice(-4).map(x => x.t).concat(t);
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const v = String(turns[i] || '').replace(/무주택|주택수/g, '');
+      if (/다른 질문|새 질문|초기화/.test(v)) return false;
+      const target = v.replace(/(?:아파트|오피스텔|다가구|다세대|빌라|연립|원룸|주택|상가|점포|근린생활시설|근생|사무실)\s*(?:근처|옆|주변|인근|말고|제외|가까|없는|아닌)/g, '');
+      if (/아파트|오피스텔|다가구|다세대|빌라|연립|원룸|주택/.test(target)) return false;
+      if (/상가|점포|근린생활시설|근생|사무실/.test(target)) return true;
+      if (/상가\s*(?:말고|제외|아닌)/.test(v)) return false;
+    }
+    return false;
+  }
   async function chatAnswer(gw, E, t, info, hst) {
+    const shopOnly = shopRequest(t, info);
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
     const used = [];   // 이번 답에 부른 도구와 사용자가 말한 인자(조건 직접 입력해서 찾기)
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
-    const p0 = Date.now(), pre = info.noPre ? [] : await preTools(t, info, E).catch(() => []), preMs = Date.now() - p0;   // v18 미리 계산(0원)
+    const p0 = Date.now(), pre = info.noPre ? [] : (await preTools(t, info, E).catch(() => [])).filter(p => !shopOnly || p.tool !== 'budget_search'), preMs = Date.now() - p0;   // v18 미리 계산(0원)
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), ctab: ctabOf(t, info), pre, preMs }, async (name, args) => {
+      if (shopOnly && name === 'budget_search') return { ok: false, why: 'non_housing_search', need: ['상업용 조건을 유지하세요. 주택 검색 결과로 대체하지 말고 상업용 자료의 확인 범위와 추가 확인 방법을 안내하세요.'] };
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
       /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 — 되묻기 36건): AI 가 assume(가정 한 줄)을 밝히고 넣은 계산 값(금액·숫자·날짜·선택지·짧은 질문)은 통과 — 단지·지역·이름은 가정 금지.

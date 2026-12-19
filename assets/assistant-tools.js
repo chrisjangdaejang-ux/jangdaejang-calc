@@ -260,7 +260,7 @@
     } };
 
   /* 대출 한도·매달 갚을 돈: loan-core limit 그대로. 소득을 모르면 소득 심사 전 최대(담보 비율·가격대 한도)만 */
-  TOOLS.loan_limit = { t: '대출 한도·이자', args: { price: { type: 'money', req: 1 }, income: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, debt: { type: 'money' }, rate: { type: 'int', min: 1, max: 15, dec: 1 } },
+  TOOLS.loan_limit = { t: '대출 한도·이자', args: { price: { type: 'money', req: 1 }, income: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, debt: { type: 'int', min: 0, max: 9999999 }, rate: { type: 'int', min: 1, max: 15, dec: 1 } },
     run(a, E) {
       const L = E.L, own = a.own || 'none', rate = a.rate || 4;
       const r = L.limit({ price: a.price, code: a.code, g: a.code ? undefined : (a.group || L.ANY_GROUP), own, income: a.income || 0, debt: a.debt || 0, rate });
@@ -279,7 +279,7 @@
   /* 살 수 있는 집값(afford) — 집값을 아직 모를 때 '연소득·현금·기존 대출'로 살 수 있는 가격 범위를 거꾸로 계산하고(대출 한도 계산기와 같은 loan-core ctx·dsrMax·maxPrice),
      '월 상환액 → 빌릴 수 있는 원금'도 같은 연금 공식(loan-core annuity)으로. 금리는 말한 값이 없으면 대출 계산기 기본 가정(연 4%)이고 스트레스 가산·LTV·가격대 한도는 loan-rules 의 기준일 표 그대로 */
   TOOLS.afford = { t: '살 수 있는 집값·월 상환액으로 빌릴 원금', d: '집값을 모를 때 연소득·현금으로 살 수 있는 집값 범위와 소득(DSR) 기준 대출 원금 한도(income·cash). pay 만 주면 월 상환액으로 빌릴 수 있는 원금. 기존 대출은 월 상환액(debt_pay). 지역은 region(구 이름)이나 code.',
-    args: { income: { type: 'money' }, cash: { type: 'money' }, debt_pay: { type: 'money' }, pay: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, region: { type: 'str' }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, rate: { type: 'int', min: 1, max: 15, dec: 1 }, term: { type: 'int', min: 5, max: 40 } },
+    args: { income: { type: 'money' }, cash: { type: 'money' }, debt_pay: { type: 'int', min: 0, max: 9999999 }, pay: { type: 'money' }, own: { type: 'enum', opts: ['none', 'first', 'one'] }, region: { type: 'str' }, code: { type: 'code' }, group: { type: 'enum', opts: ['reg', 'capfree', 'local'] }, rate: { type: 'int', min: 1, max: 15, dec: 1 }, term: { type: 'int', min: 5, max: 40 } },
     run(a, E) {
       const L = E.L, R = L.R;
       /* 연봉만 말한 '대출 얼마 나와요?'(12/16 일반 AI 비교 — 현금을 되물어 미룸): 소득 기준(DSR) 대출 원금 한도는 현금 없이도 나오므로 현금 0으로 계산하고 그 사실을 가정에 밝힘 */
