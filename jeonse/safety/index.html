@@ -38,7 +38,7 @@
 <script src="../../assets/config.js?v=30"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/guard-core.js?v=5"></script>
-<script src="../../assets/reg-upload.js?v=1"></script>
+<script src="../../assets/reg-upload.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
@@ -82,7 +82,7 @@ h1{font-size:clamp(26px,6vw,38px);margin:6px 0 8px}
 .run:disabled{background:#C9CCE8;cursor:default}
 .note{font-size:13.5px;color:var(--sub2);line-height:1.6}
 .loading,.empty{padding:22px 16px;text-align:center;color:var(--sub2);border:1px dashed var(--line);border-radius:14px;background:#fff;font-size:15px}
-#res{scroll-margin-top:72px;margin-top:18px}
+#res{scroll-margin-top:72px;margin-top:18px}#regup{scroll-margin-top:132px}
 .disc{font-size:13.5px;color:var(--sub2);line-height:1.7;margin-top:22px;border-top:1px solid var(--line2);padding-top:14px}
 .gsn{font-size:13px}
 [hidden]{display:none!important}
@@ -437,6 +437,8 @@ const regOpt = { base: JB.SITE, dep: () => num($('dep').value), price: () => LAS
 function regInit(){
   const G = window.JDJ_GUARD; if (!G || !window.JDJ_REGUP) return;
   JDJ_REGUP.mount($('regup'), regOpt);
+  /* 내 비서 [등기부 확인하러 가기](#regup): 등기부 올리기 칸으로 바로 — [등기부 PDF 고르기] 단추가 첫 화면에 보이게(화면 위쪽이 늦게 그려져도 한 번 더 맞춤) */
+  if (location.hash === '#regup') [80, 600].forEach(ms => setTimeout(() => { try { $('regup').scrollIntoView({ block: 'start' }); } catch (e) {} }, ms));
   document.querySelectorAll('[data-gd-read]').forEach(e => e.textContent = G.won(G.cfg().read) + ' · 1건');
   const API = (window.JDJ_AGENTS && JDJ_AGENTS.api) || '';
   const post = (action, body) => fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action }, body || {})) }).then(r => r.json()).catch(() => ({ ok: false, err: '서버에 연결하지 못했어요.' }));

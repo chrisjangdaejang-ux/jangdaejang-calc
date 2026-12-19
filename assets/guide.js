@@ -1099,7 +1099,18 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       const JN = root.JDJ_JOIN; if (!JN || !extra || !extra.card || extra.card.none) return;
       try { if (JN.answered() === 3 && JN.want('chat_save') && !LOG.some(m => m && m.join)) LOG.push({ who: 'bot', join: 'chat_save', id: uid(), at: Date.now() }); } catch (e) {}
     };
-    const bot = (t, extra) => { const n = LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, withTip(extra) || {})); joinAfter(extra); return n; };
+    /* 기능 바로가기(대표 12/19 — 내 비서 답이 집예보 화면에 있는 기능(등기부 확인·세금·대출 한도·청약 가점·중개보수·전세 안전 점검)을 말하면 그 화면 단추를 맨 앞에).
+       실제 AI 답은 assets/assistant-hybrid.js addFeat 가 붙이고, 여기서는 규칙 답 카드에 같은 표(featLinks)로 — 이미 같은 주소 단추가 있으면 그대로 */
+    const withFeat = extra => {
+      const HY = root.JDJ_HYBRID; if (!extra || !extra.card || !HY || !HY.featLinks || !HY.featKey) return extra;
+      try {
+        const q = (LOG.slice().reverse().find(m => m && m.who === 'me') || {}).t || '', c = extra.card;
+        const key = h => HY.featKey(String(h || '').indexOf(BASE) === 0 ? String(h).slice(BASE.length) : h), have = (extra.links || []).map(l => key(l && l.href));
+        const add = HY.featLinks(q, [c.head, c.ex].filter(Boolean).join(' ')).filter(l => have.indexOf(key(l.href)) < 0).map(l => ({ t: l.t, href: BASE + l.href }));
+        return add.length ? Object.assign({}, extra, { links: add.concat(extra.links || []).slice(0, 4) }) : extra;
+      } catch (e) { return extra; }
+    };
+    const bot = (t, extra) => { const n = LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, withTip(withFeat(extra)) || {})); joinAfter(extra); return n; };
     /* 답 끝 다음 행동(assets/asst-ctx.js nextActs — 대표 12/9 15:38 '능동적인 해결책'): 화면 링크는 바로 앞 카드 링크 줄에 더하고, 바로 물어볼 것은 단추로. 관심(이 기기 대화 줄)도 한 개 */
     const nextBot = (cx, fb) => {
       const AX = root.JDJ_ACTX; let N = null;
