@@ -972,6 +972,10 @@
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), ctab: ctabOf(t, info, E), pre, preMs }, async (name, args) => {
       if (shopOnly && name === 'budget_search') return { ok: false, why: 'non_housing_search', need: ['상업용 조건을 유지하세요. 주택 검색 결과로 대체하지 말고 상업용 자료의 확인 범위와 추가 확인 방법을 안내하세요.'] };
       if (blk && DS.HOUSE_BUY_TOOLS[name]) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }   // calc #385: 한도 숫자 없이 안내
+      /* calc #385(ChatGPT 12/20 06:33 MX029#2): 막힌 대화(상가·임차)라도 '금리가 오르면 이자가 얼마나 늘어요'는 부동산 종류와 무관한 단순 이자 계산 — 한도 안내로 바꾸지 않고 규칙 안내(rule_info rate_rise)로 */
+      if (blk && (name === 'calc_card' || name === 'consult_topic' || name === 'rule_info')) { const G0 = GC(), q0 = String((args && args.q) || t);
+        if (G0 && G0.rateRiseQ && (G0.rateRiseQ(q0) || G0.rateRiseQ(t))) { const ctxU = ((scope && scope.texts) || []).slice(-3).join(' '); const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: (G0.moneys(q0).length ? q0 : (ctxU + ' ' + q0)).slice(-300) } }, E);
+          if (rr && rr.ok && rr.value && /이자가 한 달/.test(String(rr.value.head || ''))) { prior.push({ tool: 'rule_info', r: rr }); return rr; } } }
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
       /* calc #385: 주택 매수 대출(loan_limit·afford) — 지역 구분은 대화의 실제 지역에서만(같은 지역이면 그대로), 매매가는 금액 역할대로(예산·보증금·불분명한 금액으로 바꾸지 않음) */
@@ -1012,7 +1016,11 @@
       /* 순위 기간(상식 시험 12/18 — '올해·최근 3개월·작년'을 물어도 늘 최근 1년으로 찾던 것): 이번 말에 기간이 있으면 그 기간, '그다음은?'처럼 종류·기간 없이 이어 물으면 앞에서 말한 기간 */
       if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
-      if (fixA.length && res && res.ok) res = Object.assign({}, res, { assume: (res.assume || []).concat(fixA) });
+      let dsrPend = false;
+      if (DS && scope && DS.HOUSE_BUY_TOOLS[name] && DS.debtUnknown && DS.debtUnknown(scope) && !(+(g.args || {}).debt > 0) && !(+(g.args || {}).debt_pay > 0)) dsrPend = true;
+      if (fixA.length && res && res.ok) res = Object.assign({}, res, { assume: (res.assume || []).filter(x => !(dsrPend && /다른 대출은 없다고 봤어요/.test(x))).concat(fixA) });
+      /* calc #385(ChatGPT 12/20 06:33): 기존 대출 1년 원리금을 모르면 도구 결과에도 '최대 = 담보(LTV)·가격대 상한, 소득 기준(DSR) 확정 전'을 칸으로 표시 — 본문이 '빌릴 수 있어요'로 단정하지 않게 */
+      if (dsrPend && res && res.ok && res.value && res.value.max != null) res = Object.assign({}, res, { value: Object.assign({}, res.value, { dsrPending: true, maxIs: '담보(LTV)·가격대 상한 — 기존 대출 1년 원리금을 몰라 소득 기준(DSR) 한도는 확정 전(기존 부담 0원으로 본 값)' }), basis: (res.basis || []).map(b => /^소득 기준\(DSR\)/.test(b) ? b + ' — 기존 대출 원리금 0원으로 본 값(확정 전)' : b) });
       /* calc #385: 계산기 카드가 주택 매매 대출 시나리오(대출 한도·예산·특례대출 등)로 계산했거나, 막힌 대화에서 대출 계산을 못 찾았으면 → 안내 */
       if (blk && (name === 'calc_card' || name === 'consult_topic') && res && ((res.ok && res.value && DS.HOUSE_LOAN_SC[res.value.calc]) || (!res.ok && loanQ(g.args && g.args.q)))) res = Object.assign({ tool: name }, DS.guide(scope, name));
       const ACD = root.JDJ_ACARD || (typeof require === 'function' ? require('./asst-card.js') : null);
