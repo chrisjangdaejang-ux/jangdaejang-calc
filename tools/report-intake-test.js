@@ -45,7 +45,10 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const rjs = rd('assets/report.js');
   check('① 화면 문구(최종안 #132): 제목·파란 상자·버튼·유형별 안내·시간 약속 없음', /님, 알려주세요/.test(rjs) && /확인이 끝나면 바로잡은 정보와 해결 방법을 비서톡으로 먼저 보내 드려요\./.test(rjs) && /의견 보내고 도움받기/.test(rjs)
     && /어떤 정보가 틀렸나요\? 맞는 내용을 아시면 함께 적어 주세요\./.test(rjs) && /어떤 화면에서 무엇을 눌렀을 때 그랬나요\?/.test(rjs) && !/신속하게|바로 해결|즉시/.test(rjs));
-  check('① 이름·연락처 칸 없음 · 캡처 400KB 아래로 줄임 · 손잡이 폭 26px · 입력 중 숨김', !/type="(tel|email)"/.test(rjs) && /390000/.test(rjs) && /#jrp-tab\{[^}]*width:26px/.test(rjs) && /focusin/.test(rjs));
+  check('① 이름·연락처 칸 없음 · 캡처 400KB 아래로 줄임 · 손잡이 폭 20px(12/19 — 글자 피해 자리 잡기는 report-tab-layout-test) · 입력 중 숨김', !/type="(tel|email)"/.test(rjs) && /390000/.test(rjs) && /#jrp-tab\{[^}]*width:20px/.test(rjs) && /focusin/.test(rjs));
+  store.jdj_rp_seen = '{}';
+  check('① 회신 못 받은 제보가 있으면 10분마다 확인(다 받았으면 3시간)', T.waiting([{ id: 'r0123456789abcd', t: Date.now() }]) && (store.jdj_rp_seen = JSON.stringify({ r0123456789abcd: 1 }), !T.waiting([{ id: 'r0123456789abcd', t: Date.now() }])) && /waiting\(m\) \? 600e3 : 3 \* 3600e3/.test(rjs));
+  check('① 회신을 대화 줄에 넣으면 알림(jdj-rp-reply) → 내 비서가 바로 비서톡에(첫 준비 뒤)', /dispatchEvent\(new root\.CustomEvent\('jdj-rp-reply'/.test(rjs) && /addEventListener\('jdj-rp-reply', function \(\) \{ if \(!RP_BOOT\)/.test(rd('assistant/index.html')) && /RP_BOOT = true; if \(RP_WANT\)/.test(rd('assistant/index.html')) && /visibilitychange/.test(rjs));
   check('① 다른 부동산 서비스 이름 없음', !/(직방|다방|호갱노노|네이버\s*부동산|아실|리치고|밸류맵|디스코)/.test(rjs));
 
   /* ---------- ② 서버(GAS) — 가짜 시트로 처음부터 끝까지 ---------- */
@@ -111,6 +114,9 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   let tg = G.rptDispatch({ action: 'rptReplyTargets', tok });
   check('② 알림 대상: 회신 준비 + 그 기기가 알림 신청·공개 키 있음', tg.ok && tg.items.length === 1 && tg.items[0].rid === r.id && tg.items[0].id === P1 && tg.items[0].re === RE, tg);
   check('② 보낸 뒤 완료 → 다시 안 보냄 · 같은 회신 다시 넣기 거절', G.rptDispatch({ action: 'rptReplyDone', tok, done: [r.id] }).n === 1 && G.rptDispatch({ action: 'rptReplyTargets', tok }).items.length === 0 && G.rptDispatch({ action: 'rptSet', tok, id: r.id, re: RE, cv: 1 }).err === 're_sent');
+  const stt = G.rptDispatch({ action: 'rptState', tok, ids: [r.id, 'bad', 'r' + 'f'.repeat(14)] });
+  check('② v179 상태 읽기(rptState): 토큰 전용 · 접수번호 형식만 · 상태·회신 상태만(글·기기·열쇠 없음)', G.rptDispatch({ action: 'rptState', tok: 'nope', ids: [r.id] }).err === 'auth' && stt.ok && stt.items.length === 1 && stt.items[0].rs === 'sent' && stt.items[0].st === 'fixed' && stt.items[0].issue === 412 && stt.items[0].push === true && stt.items[0].ra > 0
+    && !JSON.stringify(stt).includes(RE.slice(5, 20)) && !JSON.stringify(stt).includes(D.slice(0, 12)) && !JSON.stringify(stt).includes(P1), stt);
   check('② 일일 보고 한 줄(유형·수정함·미해결)', /고객 제보\(어제/.test(G.rptStat(new Date(Date.now() + 864e5)).line) && /수정함 1/.test(G.rptStat(new Date()).line) && /미해결 4/.test(G.rptStat(new Date()).line), G.rptStat(new Date()).line);
 
   /* ---------- ③ Cloudflare 회신 알림 ---------- */
@@ -144,7 +150,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('④ 회신 알림 형식만 읽음(접수번호 형식)', SWF.rpPayload(ev({ t: 'rp', rid: r.id, bd: 'a', re: 'b' })) && !SWF.rpPayload(ev({ t: 'rp', rid: 'x' })) && !SWF.rpPayload(ev({ t: 'om', rid: r.id })));
   const shown = await SWF.rpShow({ rid: r.id, bd: '바로잡았어요', re: '바로잡았어요 전체' });
   check('④ 알림 제목·대화 줄: 닉네임님 · 내 비서 대화에 남김', /^청약 꿈나무님, 보내 주신 의견을 확인했어요/.test(shown.body) && kept.length === 1 && kept[0].id === 'rp:' + r.id && kept[0].kind === 'reply' && kept[0].body === '바로잡았어요 전체', [shown, kept]);
-  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v7[2-9][0-9]';/.test(sw) && /'\.\/assets\/report\.js\?v=1'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
+  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v7[2-9][0-9]';/.test(sw) && /'\.\/assets\/report\.js\?v=2'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
 
   /* ---------- ⑤ 작업(이슈) 만들기 ---------- */
   const SY = require(path.join(ROOT, 'tools/report-sync.js'));
@@ -156,9 +162,36 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const wf = rd('.github/workflows/report-sync.yml');
   check('⑤ 워크플로: 30분마다 · 읽기 권한만 · 새 비밀값 ENGINE_ISSUE_TOKEN(없으면 아무것도 안 함)', /cron: '13,43 \* \* \* \*'/.test(wf) && /contents: read/.test(wf) && /ENGINE_ISSUE_TOKEN: \$\{\{ secrets\.ENGINE_ISSUE_TOKEN \}\}/.test(wf) && /if \(!etok\)/.test(rd('tools/report-sync.js')));
 
+  /* ---------- ⑤-2 회신 단계(이슈 명령 → 서버 회신 준비 → 보냄 기록) ---------- */
+  const RID0 = r.id, ISS = (n, labels, extra) => Object.assign({ number: n, comments: 1, labels: labels.map(x => ({ name: x })), body: '...\n<!-- user-report:' + RID0 + ' -->' }, extra || {});
+  const cm = (body, who, id) => ({ id: id || 1, body, author_association: who || 'OWNER', created_at: '2026-12-19T03:00:00Z' });
+  const TXT = '시험 회신이에요. 알려주세요 → 확인 → 비서톡 회신까지 잘 도착하는지 확인하는 중이에요.';
+  check('⑤-2 명령 읽기: 정확한 모양만 · 주인·협업자만 · 서명 한 줄 허용', SY.parseCmd(cm('/reply correct ' + TXT)).text === TXT && SY.parseCmd(cm('/reply fixed\n' + TXT + '\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_')).text === TXT
+    && !SY.parseCmd(cm('/reply correct ' + TXT, 'NONE')) && !SY.parseCmd(cm('/reply correct ' + TXT, 'CONTRIBUTOR')) && !SY.parseCmd(cm('좋아요 /reply correct ' + TXT)) && !SY.parseCmd(cm('/reply done ' + TXT)) && !SY.parseCmd(cm('/replycorrect ' + TXT)) && SY.parseCmd(cm('/reply hold')).st === 'hold');
+  check('⑤-2 숨은 표식(<!-- -->)은 회신 글에서 지움', SY.parseCmd(cm('/reply correct 안녕하세요 <!-- rpt-sent:' + RID0 + ' --> 확인했어요')).text === '안녕하세요  확인했어요'.replace('  ', ' ') || /^안녕하세요\s+확인했어요$/.test(SY.parseCmd(cm('/reply correct 안녕하세요 <!-- x --> 확인했어요')).text));
+  check('⑤-2 판정: ChatGPT 검증 라벨 없으면 안 보냄 · 거절 라벨이면 안 보냄 · 있으면 회신 준비', SY.replyPlan(ISS(421, ['user-report']), [cm('/reply correct ' + TXT)]).why === 'not_verified'
+    && SY.replyPlan(ISS(421, ['user-report', 'chatgpt-verified', 'chatgpt-rejected']), [cm('/reply correct ' + TXT)]).why === 'rejected'
+    && SY.replyPlan(ISS(421, ['user-report', 'chatgpt-verified']), [cm('/reply correct ' + TXT)]).act === 'queue');
+  check('⑤-2 판정: 한 번만(회신 준비 표식 → 상태 확인만, 보냄 표식 → 끝) · 너무 짧은 글 · 보류', SY.replyPlan(ISS(421, ['chatgpt-verified']), [cm('/reply correct ' + TXT), cm('📨 ' + SY.MK('queued', RID0))]).act === 'check'
+    && SY.replyPlan(ISS(421, ['chatgpt-verified']), [cm('/reply correct ' + TXT), cm(SY.MK('queued', RID0)), cm(SY.MK('sent', RID0))]).why === 'sent'
+    && SY.replyPlan(ISS(421, ['chatgpt-verified']), [cm('/reply correct 네')]).act === 'bad' && SY.replyPlan(ISS(421, ['user-report']), [cm('/reply hold 정책 판단 필요')]).act === 'hold'
+    && SY.replyPlan(ISS(421, ['user-report']), [cm('/reply hold 정책 판단 필요'), cm(SY.MK('hold', RID0))]).why === 'held' && SY.replyPlan({ number: 1, body: 'x', labels: [] }, []).why === 'no_id');
+  /* 가짜 GitHub·가짜 서버로 처음부터 끝까지: 명령 → queued 기록 → (Cloudflare 보냄) → sent 기록 → 다음 실행엔 아무것도 안 함 */
+  const ghLog = [], gasLog = [], comments = [cm('/reply correct ' + TXT, 'OWNER', 9)];
+  let srvRs = '';
+  const fgh = async (t, m, u, b) => { ghLog.push([m, u]); if (m === 'GET' && /\/issues\?/.test(u)) return { status: 200, j: [ISS(421, ['user-report', 'chatgpt-verified'], { comments: comments.length })] }; if (m === 'GET') return { status: 200, j: comments.slice() }; if (m === 'POST') { comments.push(cm(b.body, 'OWNER', 100 + comments.length)); return { status: 201, j: {} }; } return { status: 404 }; };
+  const fgas = async (api, tk, b) => { gasLog.push(b); if (b.action === 'rptSet') { if (b.cv !== 1 || b.re !== TXT || b.st !== 'correct') return { ok: false, err: 'x' }; srvRs = 'queued'; return { ok: true }; } if (b.action === 'rptState') return { ok: true, items: [{ id: RID0, st: 'correct', rs: srvRs, ra: 1, push: true }] }; return null; };
+  let o = await SY.replies('https://x', 't', 'e', { gh: fgh, gas: fgas });
+  check('⑤-2 1회차: 서버 rptSet(correct·회신 글·cv=1) → 이슈에 회신 준비 기록', o.queued === 1 && gasLog[0].action === 'rptSet' && gasLog[0].id === RID0 && comments.some(c => c.body.includes(SY.MK('queued', RID0))), [o, gasLog]);
+  srvRs = 'sent';   // Cloudflare 가 보냄(rptReplyDone)
+  o = await SY.replies('https://x', 't', 'e', { gh: fgh, gas: fgas });
+  check('⑤-2 2회차: 서버 sent 확인 → 이슈에 회신 보냄 기록 · 다시 rptSet 안 함', o.sent === 1 && gasLog.filter(b => b.action === 'rptSet').length === 1 && comments.some(c => c.body.includes(SY.MK('sent', RID0))), o);
+  const n0 = comments.length; o = await SY.replies('https://x', 't', 'e', { gh: fgh, gas: fgas });
+  check('⑤-2 3회차: 끝난 작업은 아무것도 안 함', comments.length === n0 && gasLog.filter(b => b.action === 'rptSet').length === 1 && o.sent === 0 && o.queued === 0);
+
   /* ---------- ⑥ 모든 화면 연결 · 내 비서 ⚙ ---------- */
   const tb = rd('assets/tabbar.js');
-  check('⑥ 하단 탭이 공용 스크립트를 한 번만 불러옴(상담 창 iframe 안에서는 안 부름)', /rs\.src = JB\.SITE \+ 'assets\/report\.js\?v=1'/.test(tb) && tb.indexOf("rs.src") > tb.indexOf('embed=1'));
+  check('⑥ 하단 탭이 공용 스크립트를 한 번만 불러옴(상담 창 iframe 안에서는 안 부름)', /rs\.src = JB\.SITE \+ 'assets\/report\.js\?v=2'/.test(tb) && tb.indexOf("rs.src") > tb.indexOf('embed=1'));
   const pages = [];
   (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) { if (!/^(\.|node_modules|apt|cy|villa|tools|design|docs)/.test(e.name)) walk(p); } else if (e.name === 'index.html') pages.push(p); }); })(ROOT);
   const withTab = pages.filter(p => /assets\/tabbar\.js\?v=\d+/.test(fs.readFileSync(p, 'utf8')));
