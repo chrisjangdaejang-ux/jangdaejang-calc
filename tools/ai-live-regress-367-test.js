@@ -5,7 +5,7 @@ const RG = require('./ai-live/regress.js');
 let fail = 0; const check = (name, ok) => { console.log((ok ? '통과 ' : '실패 ') + name); if (!ok) fail++; };
 const all = RG.loadRegistry(), by = id => all.find(c => c.id === id);
 const ids = ['MX012-1218-pay3', 'MX012-1218-gajeom', 'MX007-1218-budget', 'MX008-1218-outlook', 'MX008-1218-hug', 'MX001-1217-deposit3', 'MX023-1217-hold', 'MX023-1217-budget', 'MX022-1217-loan', 'S14041-1219-debt0'];
-ids.forEach(id => check(`등록됨 ${id}(open)`, by(id) && by(id).status === 'open'));
+ids.forEach(id => check(`등록됨 ${id}`, by(id) && /^(open|fixed)$/.test(by(id).status)));
 all.forEach(c => [].concat(c.must || [], c.mustNot || []).forEach(m => { try { new RegExp(m.re); } catch (e) { check(`정규식 오류 ${c.id} ${m.re}`, false); } }));
 const T = {   // [나쁜 답(실제 실패 모양), 좋은 답]
   'MX012-1218-pay3': ['계약금은 보통 분양가의 10~20%, 중도금은 60% 안팎이에요. 정확한 비율은 모집공고를 확인하세요.', '분양가 3억이면 계약금 10%는 3,000만 원(20%면 6,000만 원), 중도금 60%는 1억 8,000만 원이에요.'],
