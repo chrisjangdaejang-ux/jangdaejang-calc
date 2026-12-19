@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v181 변경 요약 한 줄(대표 12/19 13:49 등등기고 시험 키·DATA_GO_KR_KEY 넣음 — '등기 1차 출시 필수 + 시험'): GitHub Actions 전용(PUSH_TOKEN) 운영 점검 guardSandboxCheck(시험 키 dgg_test_ 일 때만 유료 열람과 같은 업체 길 찾기→열람→다시 묻기→분석→이름 가림을 돌려 숫자·상태만, 주문·결제·시트 없음, 실제 키면 거절) · dpVerifyCheck(중개사 등록번호 자동 확인 match/mismatch/notfound 상태만) · 공공데이터 응답 {header,body} 모양도 읽기(PR #370 수정만 먼저). 새 유료 API·키·트리거 없음. 되돌리기: v180.
  * v180 변경 요약 한 줄(engine #279·#86 ChatGPT 독립 QA 12/19 — 유료 '등기 바로 확인(열람 1,500원)' 출시 차단 결함 5건): ① 업체 공식 응답 구조(parsedData.section_a·section_b·rank_no·received_date·rights_notes·cancelled) 읽기(jgDgParse — 순위·접수일·원인·금액·말소·권리자 가림), 구조 모름·갑구 없음·근저당 금액 못 읽음 = '분석할 수 없음'(빈 배열을 안전으로 돌려주지 않음) ② 결제 취소를 실제 NHN KCP 취소(kcpCancelCore)로 보내고 결과 확인 — 실패·개인키 없음·부분 취소는 '취소 대기' + 운영 알림(메일·OPS_ALERT_Q) + 재시도(guardDaily·손님 재방문 10분), 화면 문구는 실제 상태 ③ 주문당 업체 열람 요청 1번(업체 조회 번호를 '업체번호' 칸에 저장, 이후 조회만) ④ 비동기 조회('열람 중' pending·retryMs, 15분 넘으면 업체 취소 + 결제 취소) ⑤ 열람(참고용)·정식 발급 구분 문구, 법인등기 판매 보류. NHN KCP 결제창 kind 'guard'(정식 판매 live 에서만, 손님 1곳 1,500원). GUARD_ENABLED·PAID_OPEN=false·가격 그대로, 시트 칸·트리거 변화 없음. 따로 실행할 함수 없음 — 배포 관리 → 새 버전만. 되돌리기: v178(또는 바로 앞 버전). 시험: node tools/guard-p0-test.js · node tools/guard-test.js
  * v179 변경 요약 한 줄(engine #410 회신 단계 — 대표 12/19 11:37 '알려주세요 → 확인 → 비서톡 회신까지 끝까지 시험'): 토큰(PUSH_TOKEN) 전용 rptState {ids} — 접수번호별 처리 상태·이슈 번호·회신 상태(queued/sent)·회신 시각만 돌려줌(글·기기·열쇠·알림 기기 번호 없음). GitHub 작업 기록에 '회신 보냄'을 적는 데 씀. 새 트리거·유료 API·권한 없음. 되돌리기: v178.
  * v178 변경 요약 한 줄(engine #367 12/19 2차 재시험 — 무주택 7년 16점은 맞혔지만 일반 AI 비교에서 예치금·기간 기산점 안내가 빠짐): 규칙 57 ⑦ 에 무주택기간 시작 시점·통장 예치금·공급 유형 함께 짚기. 지시문만. 되돌리기: v177.
@@ -991,6 +992,7 @@ function doPost(e) {
   if (b.action === 'dwPut') { try { return out(dwPut(b)); } catch (x) { dwAlert('서버 오류', ['주간 현장 보고서를 처리하다 멈췄어요: ' + String(x.message || x).slice(0, 200)]); return out({ ok: false, err: 'server' }); } }   // v34
   if (DV_ACTIONS[b.action]) return out(dvDispatch(b));
   if (RPT_ACTIONS[b.action]) return out(rptDispatch(b));
+  if (OPSCHK_ACTIONS[b.action]) return out(opsChkDispatch(b));   // v181 운영 점검(PUSH_TOKEN — 등기 시험 키 E2E·중개사 등록번호 자동 확인, 숫자·상태만)
   if (BRK_ACTIONS[b.action]) return out(brkDispatch(b));       // v176 전국 중개사무소 수 집계(engine #416, PUSH_TOKEN — 숫자만)          // v172 고객 제보 '알려주세요' 접수·회신(engine #410)
   if (PUSH_ACTIONS[b.action]) return out(pushDispatch(b));       // v85 내 비서 알림(웹 푸시) 신청
   if (LLM_ACTIONS[b.action]) return out(llmDispatch(b));         // v86 내 비서 실제 AI(OpenAI) — 시험 코드 기기만(v98 LLM_PUBLIC=1 이면 일반 방문자도 한도 안에서)
@@ -8156,7 +8158,7 @@ function dpVerify(a) {
   let items = [];
   try {
     const j = dpGetJson('https://api.data.go.kr/openapi/tn_pubr_public_med_office_api?serviceKey=' + dpKeyParam(key) + '&pageNo=1&numOfRows=20&type=json&estblRegNo=' + encodeURIComponent(a.reg));
-    const h = j && j.response && j.response.header, body = j && j.response && j.response.body;
+    const R0 = j && (j.response || j), h = R0 && R0.header, body = R0 && R0.body;   // v181: 응답이 {response:{header,body}} 또는 {header,body} 두 모양(engine #416 12/19 실제 확인 — PR #370 수정만 먼저 옮김)
     if (!h) return { st: 'unknown', why: '공공 자료 응답을 읽지 못했어요(' + (j && j.http ? 'http ' + j.http : '형식') + ')', src: 'std' };
     if (String(h.resultCode) !== '00' && String(h.resultCode) !== '03') return { st: 'unknown', why: '공공 자료 오류 ' + String(h.resultCode) + ' ' + String(h.resultMsg || '').slice(0, 40), src: 'std' };
     const it = body && body.items; items = Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [];
@@ -15598,7 +15600,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v180';
+const SERVER_VERSION = 'v181';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
@@ -16288,8 +16290,8 @@ function brkPart(addr, road) {
 }
 function brkAddrKey(lot, road) { return brkPart(lot, false) + '~' + brkPart(road, true); }
 function brkItems(j) {
-  const body = j && j.response && j.response.body, it = body && body.items;
-  return { head: j && j.response && j.response.header, total: Number(body && body.totalCount) || 0, items: Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [] };
+  const R0 = j && (j.response || j), body = R0 && R0.body, it = body && body.items;   // v181: {header,body} 모양도
+  return { head: R0 && R0.header, total: Number(body && body.totalCount) || 0, items: Array.isArray(it) ? it : it && Array.isArray(it.item) ? it.item : it && it.item ? [it.item] : [] };
 }
 const BRK_CAT_KEY = /(sttus|stts|Stts|Sttus|SeCd|Se$|Clsc|clsc)/;
 const BRK_NO_KEY = /(Nm|Addr|addr|Telno|telno|phone|Phone|No$|no$|rprsv|brkr|Hmpg|hmpg)/;
@@ -16348,6 +16350,102 @@ function brkCensusVw(b) {
       msg: String(box.resultMsg || box.resultCode || (j && j.response && j.response.status) || '').slice(0, 60) };
   });
   return { ok: true, src: 'vworld getEBOfficeInfo', res: out };
+}
+/* ---------- v181 운영 점검(GitHub Actions ops-check.yml 만 PUSH_TOKEN 으로 부름 — 대표 12/19 '등기 1차 출시 필수 + 시험') ----------
+   guardSandboxCheck: 등등기고 **시험 키(dgg_test_…)일 때만** 유료 열람과 같은 업체 길(주소 찾기 → 열람 issueType 1 → 다시 묻기 → jgDgParse → 이름 가림 → jgParseReg)을
+     돌려 보고 숫자·상태만 돌려줌. 주문·결제·시트 쓰기 없음. 실제 키면 거절(돈이 듦). 이름·금액·고유번호·주소는 돌려주지 않음.
+   dpVerifyCheck: 공공데이터포털 중개사무소 표준데이터에서 등록번호 하나를 골라 dpVerify 가 match / 다른 이름이면 mismatch / 없는 번호면 notfound 를 내는지 — 상태만. */
+const OPSCHK_ACTIONS = { guardSandboxCheck: 1, dpVerifyCheck: 1 };
+function opsChkDispatch(b) {
+  try {
+    if (!pushTok(b)) return { ok: false, err: 'auth' };
+    if (b.action === 'guardSandboxCheck') return guardSandboxCheck(b);
+    if (b.action === 'dpVerifyCheck') return dpVerifyCheck(b);
+    return { ok: false, err: 'unknown' };
+  } catch (x) { return { ok: false, err: 'server', why: String(x && x.message || x).replace(/serviceKey=[^&\s]+|key=[^&\s]+|dgg_[A-Za-z0-9_]+/g, '*').slice(0, 160) }; }
+}
+function opsKeys(o) { return o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o).sort().slice(0, 30) : []; }
+const OPS_PII = /\d{6}\s*-\s*[\d*]{1,7}|01[016789]-?\d{3,4}-?\d{4}/;
+function guardSandboxCheck(b) {
+  if (jgVendorName() !== 'deunggigo') return { ok: false, err: 'vendor' };
+  const key = jgKey();
+  if (!key) return { ok: false, err: 'nokey' };
+  if (!/^dgg_test_/.test(key)) return { ok: false, err: 'not_sandbox', why: '시험 키(dgg_test_)가 아니라서 돈이 들 수 있어 멈췄어요' };
+  const T0 = Date.now(), out = { ok: true, key: 'sandbox', guardEnabled: GUARD_ENABLED, steps: [] };
+  const addr = str(b.addr, 60) || '서울특별시 강남구 역삼동';
+  // ① 주소 → 고유번호(같은 어댑터 find)
+  let t = Date.now(); const sr = jgDg('post', JG_DG_F.search, { address: addr, pageSize: 5 });
+  const it0 = (sr.j && sr.j.items) || [];
+  out.search = { http: sr.code, why: sr.why, n: Array.isArray(it0) ? it0.length : -1, total: sr.j && sr.j.total, fields: opsKeys(it0[0]), uniq14: (Array.isArray(it0) ? it0 : []).filter(x => String(x.uniqueNo || '').replace(/[^0-9]/g, '').length === 14).length, ms: Date.now() - t };
+  const found = JG_VA_DG.find(addr) || [];
+  out.find = { n: found.length };
+  let nos = found.map(x => x.no).filter(Boolean).slice(0, Math.min(3, Math.max(1, Number(b.n) || 3)));
+  if (!nos.length) nos = ['1146-1996-005038'];                 // 시험 응답이 비면 가짜 번호 하나(시험 키 — 과금 없음)
+  out.reads = nos.map((no, k) => {
+    const R = { k: k };
+    let t1 = Date.now(); const s = JG_V_API.readStart(no, false);
+    R.start = { ok: s.ok, why: s.why || '', st: s.now && s.now.st, nowWhy: s.now && s.now.why || '', ms: Date.now() - t1 };
+    if (!s.ok) return R;
+    let v = s.now || { st: 'pending' }, polls = 0;
+    while (v.st === 'pending' && polls < 8) { Utilities.sleep(2000); v = JG_V_API.readPoll(s.id); polls++; }
+    R.polls = polls; R.final = v.st; R.why = v.why || '';
+    // 같은 조회를 다시 물음(GET — 과금 없음) → 같은 결과인지
+    const v2 = JG_V_API.readPoll(s.id); R.repoll = v2.st;
+    // 응답 모양(칸 이름·줄 수만)
+    const g = jgDg('get', JG_DG_F.inquiries + '/' + encodeURIComponent(s.id)), q = (g.j && (g.j.inquiry || g.j)) || {};
+    let pd = q.parsedData; if (typeof pd === 'string') pd = parseJ(pd, null);
+    R.raw = { http: g.code, status: String(q.status || ''), cost: q.cost, topKeys: opsKeys(q), pdType: typeof q.parsedData, pdKeys: opsKeys(pd),
+      a: pd && Array.isArray(pd.section_a) ? pd.section_a.length : -1, b: pd && Array.isArray(pd.section_b) ? pd.section_b.length : -1,
+      aFields: opsKeys(pd && Array.isArray(pd.section_a) && pd.section_a[0]), bFields: opsKeys(pd && Array.isArray(pd.section_b) && pd.section_b[0]),
+      cancelledType: pd && Array.isArray(pd.section_a) && pd.section_a[0] ? typeof pd.section_a[0].cancelled : '' };
+    const P2 = jgDgParse(pd, ymd(new Date())); R.parse = P2.ok ? 'ok' : 'noparse'; R.parseWhy = P2.why || '';
+    const reg = v.reg || (P2.ok && P2.reg);
+    if (reg) {
+      const all = reg.gap.concat(reg.eul), liveEul = reg.eul.filter(x => !x.cancelled), mort = liveEul.filter(x => /근저당|전세권|임차권/.test(x.purpose) && !/말소|변경|이전/.test(x.purpose));
+      const S = jgParseReg(reg);
+      R.reg = { gap: reg.gap.length, eul: reg.eul.length, gapCancelled: reg.gap.filter(x => x.cancelled).length, eulCancelled: reg.eul.filter(x => x.cancelled).length,
+        dates: all.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.at)).length, holders: all.filter(x => x.holder).length,
+        masked: all.filter(x => x.holder).every(x => /\*/.test(x.holder) || jgMaskName(x.holder) === x.holder),
+        liveMortgage: mort.length, mortgageAmountParsed: mort.filter(x => Number(String(x.amount).replace(/[^0-9]/g, '')) > 0).length,
+        purposes: Array.from(new Set(all.map(x => x.purpose.replace(/^\d+(-\d+)?번/, 'N번').slice(0, 20)))).slice(0, 20),
+        pii: OPS_PII.test(JSON.stringify(reg)), asof: !!reg.asof,
+        summary: { liens: S.liens.length, seniorPositive: S.senior > 0, owner: !!S.owner, ownerMasked: !S.owner || /\*/.test(S.owner), flags: S.flags } };
+    }
+    return R;
+  });
+  // ② 같은 번호를 바로 다시 요청(업체 409 중복 막기 확인 — 시험 키라 과금 없음)
+  t = Date.now();
+  const d1 = jgDg('post', JG_DG_F.inquiries, { issueType: '1', searchDiv: '1', uniqueNo: String(nos[0]).replace(/[^0-9]/g, ''), display: '1' });
+  const d2 = jgDg('post', JG_DG_F.inquiries, { issueType: '1', searchDiv: '1', uniqueNo: String(nos[0]).replace(/[^0-9]/g, ''), display: '1' });
+  const i1 = String(d1.j && d1.j.inquiry && d1.j.inquiry.id || ''), i2 = String(d2.j && d2.j.inquiry && d2.j.inquiry.id || '');
+  out.dup = { http: [d1.code, d2.code], status: [d1.j && d1.j.inquiry && d1.j.inquiry.status || d1.why, d2.j && d2.j.inquiry && d2.j.inquiry.status || d2.why], sameId: !!i1 && i1 === i2, ms: Date.now() - t };
+  // ③ 처리 중 길(업체 상태 pending/processing → 화면이 다시 물음) · 없는 조회 번호 · 취소 요청 응답
+  out.pending = { pending: jgDgState({ status: 'pending' }).st, processing: jgDgState({ status: 'processing' }).st, failed: jgDgState({ status: 'failed' }).st, sandboxImmediate: out.reads.every(r => !r.polls) };
+  const nf = JG_V_API.readPoll('00000000-0000-0000-0000-000000000000'); out.unknownId = nf.st + (nf.why ? ':' + nf.why : '');
+  if (i1) { const c = jgDg('post', JG_DG_F.inquiries + '/' + encodeURIComponent(i1) + '/cancel', {}); out.cancel = { http: c.code, why: c.why, status: c.j && c.j.inquiry && c.j.inquiry.status || c.j && c.j.status || '' }; }
+  out.ms = Date.now() - T0;
+  out.pass = out.reads.length > 0 && out.reads.every(r => r.final === 'done' && r.parse === 'ok' && r.reg && !r.reg.pii && r.reg.masked && r.reg.mortgageAmountParsed === r.reg.liveMortgage);
+  return out;
+}
+function dpVerifyCheck(b) {
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY');
+  if (!key) return { ok: true, key: false, noKey: dpVerify({ reg: '0', office: '', ceo: '', kind: 'member' }).st, pass: false };
+  const p = Math.max(1, Math.floor(Number(b.p) || 57)); let t = Date.now();
+  const j = dpGetJson('https://api.data.go.kr/openapi/tn_pubr_public_med_office_api?serviceKey=' + dpKeyParam(key) + '&pageNo=' + p + '&numOfRows=10&type=json');
+  const shape = j && j.response ? 'response' : j && j.header ? 'header' : j && j.http ? 'http ' + j.http : 'other';
+  const x = brkItems(j), cand = x.items.filter(y => y && y.estblRegNo && y.medOfficeNm && y.rprsvNm);
+  const out = { ok: true, key: true, shape: shape, rc: x.head ? String(x.head.resultCode) : '', total: x.total, page: p, cand: cand.length, ms0: Date.now() - t };
+  if (!cand.length) { out.pass = false; return out; }
+  const y = cand[0], road = String(y.lctnRoadNmAddr || y.lctnLotnoAddr || '').split(' ');
+  const base = { kind: 'member', reg: String(y.estblRegNo), office: String(y.medOfficeNm), ceo: String(y.rprsvNm), gn: road[1] || '' };
+  const st = r => ({ st: r.st, src: r.src, why: r.st === 'unknown' ? r.why : '' });   // 이름·번호는 돌려주지 않음
+  t = Date.now();
+  out.match = st(dpVerify(base));
+  out.mismatch = st(dpVerify(Object.assign({}, base, { office: '없는시험사무소가나다', ceo: '가나다라' })));
+  out.notfound = st(dpVerify(Object.assign({}, base, { reg: '99999-2099-99999' })));
+  out.ms = Date.now() - t;
+  out.pass = (out.match.st === 'match' || out.match.st === 'closed') && out.mismatch.st === 'mismatch' && out.notfound.st === 'notfound';
+  return out;
 }
 function brkDispatch(b) {
   try {
