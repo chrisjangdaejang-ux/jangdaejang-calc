@@ -234,10 +234,8 @@ async function runFlow(browser, base, R, v) {
       await p.selectOption('#dong', ''); await sleep(300); }
     await p.click('#band [data-b="1"]'); await sleep(500);
     /* ⑤ 지도 */
-    const mj = await p.$('#res a.mapj'), noMap = await p.$('#noMap');
-    const geo = await fetch(new URL('assets/map-geo.json', base).href).then(x => x.json()).catch(() => null), geoHas = !geo || !!geo.sgg[g.v];
-    if (!geoHas) { (!mj && noMap) ? pass('지도') : fail('지도', '지도 위치 자료가 없는 지역인데 지도 단추를 보여 줌(서울로 열림)'); r.note = (r.note ? r.note + ' · ' : '') + '지도 위치 자료 없는 지역 — 안내 문구 확인'; }
-    else if (!mj) fail('지도', "결과에 '지도에서 보기'가 없음");
+    const mj = await p.$('#res a.mapj');   // 지도 위치는 모든 시·군·구에 있음(tools/map-geo-test.js) — 군도 단추가 있어야 함
+    if (!mj) fail('지도', "결과에 '지도에서 보기'가 없음");
     else {
       await mj.scrollIntoViewIfNeeded();
       await Promise.all([p.waitForNavigation({ timeout: 30000 }).catch(() => {}), mj.click()]);
