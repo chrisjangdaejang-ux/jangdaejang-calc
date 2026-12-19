@@ -152,6 +152,13 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
     check(`계산기 카드: "${q}" → ${want === 'no' ? '주택 대출 시나리오 아님' : '주택 대출 한도(그대로)'}`, want === 'no' ? !(r.ok && DS.HOUSE_LOAN_SC[r.value.calc]) : r.ok && r.value.calc === want, r.value && { calc: r.value.calc, head: r.value.head });
   }
 
+  /* 상담 카드(asst-topics)의 금액 역할 — 실제 AI 재시험 50510823527 C385-N1#1: '연소득 1억 원'을 건물값으로 읽어 '1억 원 건물, 비싼지는…' */
+  { const AT = require('../assets/asst-topics.js');
+    for (const [q, want] of [['구로구 꼬마빌딩 15억 원 매입 대출 한도는? 연소득 1억 원, 기존 대출 없음', 150000], ['구로구 꼬마빌딩 15억에 매입하면 대출 몇 프로까지 나와요? 아 연봉은 1억이고 기존 대출은 없어', 150000], ['연봉 1억, 상가 매입 고민', null], ['상가 8억 월세 300', 80000], ['50억, 월세 1500 건물 수익률', 500000]]) {
+      const r = AT.answer(q, null, {}), p = r && r.pend && r.pend.s ? r.pend.s.price : undefined;
+      check(`상담 카드 금액 역할: "${q}" → 매매가 ${want == null ? '없음(소득은 매매가 아님)' : want}`, (p == null ? null : p) === want, r && r.pend && r.pend.s);
+    } }
+
   /* ---------- ④ 주택 정상 경로 ---------- */
   const h1 = await talk([
     { u: '금천구 아파트 6억 사려는데 대출 한도 얼마나 돼요? 연봉 7천이에요', calls: [['loan_limit', { price: 60000, income: 7000, group: 'local' }]] },
