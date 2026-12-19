@@ -74,7 +74,8 @@ async function getJSON(base, rel) {
 async function readMap(p, expect) {
   await p.waitForFunction(() => document.querySelector('.leaflet-container, #map'), null, { timeout: 20000 }).catch(() => {});
   await sleep(1500);
-  await p.waitForFunction(() => !/불러오는 중/.test((document.querySelector('.leaflet-container, #map') || document.body).parentElement.innerText), null, { timeout: 30000 }).catch(() => {});
+  /* 운영(실제 카카오맵)은 SDK 를 받아 오는 동안 '지도를 준비하고 있어요…' — 그 글이 사라지고 표시(핀·묶음)가 뜰 때까지 기다림(최대 40초) */
+  await p.waitForFunction(() => !/불러오는 중|준비하고 있어요/.test((document.querySelector('.leaflet-container, #map') || document.body).parentElement.innerText) && (document.documentElement.dataset.mapEngine || !document.getElementById('map')), null, { timeout: 40000 }).catch(() => {});
   await sleep(1000);
   return p.evaluate(expect => {
     const m = document.querySelector('.leaflet-container') || document.querySelector('#map'); if (!m) return { ok: false, why: '지도 칸 없음' };
@@ -92,7 +93,7 @@ async function runFlow(browser, base, R, v) {
   const r = { region: R.n, view: `${v.w}×${v.h}`, ok: true, steps: {}, why: [], nums: {} };
   const pass = k => { if (!(k in r.steps)) r.steps[k] = '○'; }, fail = (k, why) => { r.steps[k] = '✗'; r.ok = false; r.why.push(`${k}: ${why}`); };
   const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: v.m, hasTouch: v.m, locale: 'ko-KR', timezoneId: 'Asia/Seoul', deviceScaleFactor: v.m ? 2 : 1 });
-  if (!process.env.OR_BASE) { await L.blockOutside(ctx); await L.makeMock().install(ctx); }
+  if (!process.env.OR_BASE) { await L.blockOutside(ctx); await L.makeMock().install(ctx); } else await L.prodGuard(ctx);   // 운영: 읽기만 진짜, 쓰기·유료 AI·방문 집계는 막음
   const p = await ctx.newPage(), errs = [], host = new URL(base).host;
   p.on('pageerror', e => errs.push('스크립트 오류: ' + String(e.message).slice(0, 160)));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) errs.push('콘솔 오류: ' + m.text().slice(0, 160)); });

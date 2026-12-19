@@ -451,7 +451,7 @@ async function newCtx(browser, v, mock) {
   const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: v.m, hasTouch: v.m, locale: 'ko-KR', timezoneId: 'Asia/Seoul', deviceScaleFactor: v.m ? 2 : 1 });
   await ctx.addInitScript(MAP_HOOK);   // 지도 가운데 좌표를 읽으려고 지도 엔진(카카오·Leaflet 공용 층, Leaflet)에 갈고리만 검(화면 동작은 그대로)
   /* 운영 주소(CAT_BASE)로 돌릴 때는 가짜 서버·지도 타일 대체를 쓰지 않음(실제 카카오맵·서버 그대로). 이 저장소로 돌릴 때만 바깥 서버를 대신함 */
-  if (!process.env.CAT_BASE) { await L.blockOutside(ctx); await mock.install(ctx); }
+  if (!process.env.CAT_BASE) { await L.blockOutside(ctx); await mock.install(ctx); } else await L.prodGuard(ctx, mock);   // 운영: 읽기만 진짜, 쓰기·유료 AI·방문 집계는 막음
   return ctx;
 }
 /** 화면 하나에 감시 붙이기: 오류·원자료 */

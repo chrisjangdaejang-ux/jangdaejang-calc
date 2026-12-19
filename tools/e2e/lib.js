@@ -155,4 +155,41 @@ function watch(page) {
   return errs;
 }
 
-module.exports = { ROOT, SITE, makeMock, blockOutside, inspect, brokenLinks, watch, RIVALS };
+
+/* 운영 주소 시험용 안전장치(engine #381, 2026-12-20 첫 운영 점검): 실제 서버에서 '읽기'만 그대로 받고,
+   기록·신청·결제·유료 AI(llm) 같은 '쓰기' 동작은 가짜 응답으로 막음 → 시험이 운영 기록·통계·AI 비용을 건드리지 않음.
+   분석 도구(방문 집계)도 막음(시험 방문이 방문자 수에 섞이지 않게). 지도·카카오 SDK·공개 자료는 진짜 그대로. */
+const PROD_READ = new Set(['landAddr', 'list', 'adList', 'briefPublic', 'quizBoard', 'quizHall', 'webList', 'llmStatus']);
+const KJS = new Map();
+async function prodGuard(ctx, mock) {
+  await ctx.route(/(googletagmanager|google-analytics|analytics\.google|doubleclick|clarity\.ms|wcs\.naver|pagead2)/, r => r.abort());
+  const m = mock || makeMock();
+  /* 카카오맵 본체(kakao.js)는 카카오가 t1.kakaocdn.net 과 t1.daumcdn.net 두 곳에서 똑같은 파일로 공식 제공 —
+     시험 환경에서 앞 주소가 막혀 있으면 같은 파일을 뒤 주소에서 받아 그대로 넣음(실제 카카오 지도 엔진으로 시험) */
+  await ctx.route(/t1\.kakaocdn\.net\/mapjsapi\//, async route => {
+    const u = route.request().url().replace('t1.kakaocdn.net', 't1.daumcdn.net');
+    /* 프록시 환경이면 NODE_USE_ENV_PROXY=1 로 실행 */
+    try {
+      if (!KJS.has(u)) KJS.set(u, fetch(u, { signal: AbortSignal.timeout(30000) }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(b => Buffer.from(b)));
+      return route.fulfill({ status: 200, contentType: /\.png$/.test(u) ? 'image/png' : /\.gif$/.test(u) ? 'image/gif' : /\.ico$/.test(u) ? 'image/x-icon' : 'text/javascript; charset=utf-8', body: await KJS.get(u) });
+    }
+    catch (e) { console.log('카카오맵 본체 대체 받기 실패: ' + String(e.message).slice(0, 120)); return route.abort(); }
+  });
+  await ctx.route(/script\.google(usercontent)?\.com\/macros\//, async route => {
+    const req = route.request();
+    let body = {};
+    try { body = req.method() === 'POST' ? JSON.parse(req.postData() || '{}') : Object.fromEntries(new URL(req.url()).searchParams); } catch (e) {}
+    const action = body.action || '';
+    if (req.method() === 'GET' && PROD_READ.has(action)) {
+      /* 실제 서버 읽기(Apps Script 는 script.googleusercontent.com 으로 넘겨 줌 — 그 주소가 막힌 시험 환경이면 기본 응답으로 대신하고 기록) */
+      try { const res = await route.fetch({ timeout: 20000 }); m.calls.push({ action, body, real: true, status: res.status() }); return route.fulfill({ response: res }); }
+      catch (e) { m.calls.push({ action, body, real: false, err: String(e.message).slice(0, 80) }); }
+    }
+    m.calls.push({ action, body, mocked: true });
+    const r = defaultReplies()[action] || { ok: true };
+    return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(r) });
+  });
+  return m;
+}
+
+module.exports = { ROOT, SITE, makeMock, blockOutside, prodGuard, inspect, brokenLinks, watch, RIVALS };
