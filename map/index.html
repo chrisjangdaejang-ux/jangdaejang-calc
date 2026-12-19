@@ -1806,7 +1806,7 @@ function regionRows(q){
   for (const code in (IX.sgg || {})) {
     const nm = sggName(code), c = GEO.sgg && GEO.sgg[code]; if (!nm || !c) continue;
     const full = nm.replace(/\s+/g, ''), last = nm.split(' ').pop(), first = nm.split(' ')[0];
-    if (t === full || t === last || (t === first && nm.indexOf(' ') > 0)) out.push({ n: nm, sub: (sggOf(code).sido || '').replace(/특별자치도|특별자치시|특별시|광역시|통합특별시/g, ''), lat: c[1], lng: c[0], z: C.LV.sgg + 1 });
+    if (t === full || t === last || (t === first && nm.indexOf(' ') > 0)) out.push({ n: nm, sub: (IX.sido.find(x => x.name === sggOf(code).sido) || {}).short || sggOf(code).sido || '', lat: c[1], lng: c[0], z: C.LV.sgg + 1 });
   }
   return out.slice(0, 4);
 }
