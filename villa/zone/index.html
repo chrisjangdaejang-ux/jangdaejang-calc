@@ -209,7 +209,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   'use strict';
   const R = window.JDJ_REDEV, RC = window.JDJ_RCALC, esc = R.esc, $ = id => document.getElementById(id);
   const S = { type: '', stage: '', sido: '', gu: '', q: '', mv: false, ok: false, sort: 'soon', shown: 20, sel: null };
-  let D = null, MAP = null, SH = [], PINS = [], types = R.TYPES, zoneSlugs = {}, nationalReady = false, centers = {};
+  let D = null, MAP = null, SH = [], PINS = [], types = R.TYPES, zoneSlugs = {}, nationalReady = false, centers = {}, guCenters = {};
   const SEOUL = '서울특별시';
   const titleOf = z => types[z.t] || R.typeName(z);
 
@@ -298,6 +298,12 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
   function regionMarkers(matches) {
+    /* 시·군·구를 골랐는데 그 구역들에 위치 자료가 하나도 없으면: 시·도 가운데가 아니라 고른 시·군·구 가운데에 개수를 띄움
+       (engine #381 카테고리 시험 — 수원 권선구 5곳이 모두 위치 미확인이라 지도가 경기도 북쪽에 열리던 것) */
+    if (S.gu && guCenters[S.gu] && matches.length && !matches.some(z => z.pt)) {
+      const o = $('fGu').selectedOptions[0], name = (o && o.value === S.gu ? o.textContent : '') || matches[0].gn || '';
+      return [{ name, count: matches.length, point: guCenters[S.gu], gu: true }];
+    }
     const counts = new Map();
     for (const z of matches) if (centers[z.sido]) counts.set(z.sido, (counts.get(z.sido) || 0) + 1);
     return [...counts].map(([name, count]) => ({ name, count, point: centers[name] }));
@@ -411,7 +417,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
         button.setAttribute('aria-label', button.textContent + ' 목록 보기');
         button.onclick = ev => {
           ev.stopPropagation();
-          if (S.sido === region.name) { $('sum').scrollIntoView({ block: 'start' }); return; }
+          if (region.gu || S.sido === region.name) { $('sum').scrollIntoView({ block: 'start' }); return; }
           $('fSd').value = region.name;
           $('fSd').onchange();
         };
@@ -419,7 +425,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
         PINS.push(MAP.add(region.point[1], region.point[0], node, 30));
       }
       if (fit) {
-        if (regions.length === 1) MAP.setView(regions[0].point[1], regions[0].point[0], 10);
+        if (regions.length === 1) MAP.setView(regions[0].point[1], regions[0].point[0], regions[0].gu ? 12 : 10);
         else MAP.setView(36.1, 127.8, 7);
       }
       return;
@@ -489,6 +495,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
       const p = geo && geo.sido && geo.sido[area.id] && geo.sido[area.id].c;
       if (Array.isArray(p) && p.length === 2) centers[area.name] = p;
     }
+    for (const [code, p] of Object.entries((geo && geo.sgg) || {})) if (Array.isArray(p) && p.length === 2) guCenters[code] = p;
     /* 구역 자료는 예전 시·도 이름(전라남도·광주광역시)을 써요 — 공개 지역 자료가 '전남광주통합특별시'로 바뀐 뒤 이 두 곳 구역이 지도에서 빠지던 것(engine #381 카테고리 끝까지 시험에서 발견) */
     const unified = (market && market.sido || []).find(a => /전남광주/.test(a.name || ''));
     if (unified && centers[unified.name]) ['전라남도', '광주광역시'].forEach(n => { if (!centers[n]) centers[n] = centers[unified.name]; });

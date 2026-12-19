@@ -488,11 +488,10 @@ async function loadSido(id){
   return p;
 }
 /** 점수용 자료 → Map(단지·평형 키 → 점수 묶음) */
-async function scoreMap(id){
-  if (SMAP[id]) return SMAP[id];
-  const us = await P.scoreUnits(id), m = new Map();
-  for (const u of us) if (u[9]) m.set(M.unitKey(u), M.cleanFx(u[9]));
-  return (SMAP[id] = m);
+const SMAPP = {};                                                  // 받는 중인 점수 자료(같은 시·도를 두 번 만들지 않게)
+function scoreMap(id){
+  if (SMAP[id]) return Promise.resolve(SMAP[id]);
+  return SMAPP[id] || (SMAPP[id] = P.scoreUnits(id).then(us => { const m = new Map(); for (const u of us) if (u[9]) m.set(M.unitKey(u), M.cleanFx(u[9])); return (SMAP[id] = m); }).finally(() => { delete SMAPP[id]; }));
 }
 const sggName = c => (IX.sgg[c] || {}).name || c;
 const sidoName = c => (IX.sgg[c] || {}).sido || '';
@@ -572,18 +571,26 @@ async function showDanji(key, band, opt){
   setUrl();
   const sd = S.sd;
   if (!CUR || CUR.d.key !== key){ $('res').hidden = false; $('res').innerHTML = '<div class="loading">시세를 불러오는 중이에요…</div>'; }
-  let su, map = null, sg = null, hf = null;
+  let su, map = null, sg = null, hf = null, scoreP = null;
   try {
     sg = await P.loadSgg(d0.code, sd); su = sg.units;
-    [map, hf] = await Promise.all([d0.bands.some(M.hasScore) ? scoreMap(sd).catch(() => null) : null, P.loadHist(sg)]);
+    /* 점수용 시·도 자료(sNN.json — 경기 s08 은 6.6MB)는 시세 화면을 막지 않음(engine #381 카테고리 시험: 경기 첫 화면이 이 파일을 기다리다 늦어짐).
+       이미 받아 둔 시·도면 바로 쓰고, 처음이면 시세·추이·실거래를 먼저 그린 뒤 점수가 오면 같은 자리에 점수만 채워 다시 그림(숫자는 그대로) */
+    hf = await P.loadHist(sg);
+    if (d0.bands.some(M.hasScore)) { if (SMAP[sd]) map = SMAP[sd]; else scoreP = scoreMap(sd).catch(() => null); }
   } catch (e) { if (S.dkey === key) $('res').innerHTML = '<div class="empty">시세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
   if (S.dkey !== key || S.sd !== sd || S.band !== band) return;
   const byKey = new Map(su.map(x => [M.unitKey(x), x]));
   const d = Object.assign({}, d0, { bands: d0.bands.map(b => byKey.get(M.unitKey(b))).filter(Boolean) });
   if (!d.bands.length){ $('res').innerHTML = '<div class="empty">이 단지의 시세 자료를 찾지 못했어요.</div>'; return; }
   if (!d.bands.some(x => x[3] === S.band)) S.band = d.bands[0][3];
-  CUR = { d, map, units: su, g: sg, hf };
+  CUR = { d, map, units: su, g: sg, hf, scoreWait: !!scoreP };
   render(d, map, su);
+  if (scoreP) scoreP.then(m => {
+    if (!CUR || CUR.d !== d) return;          // 그 사이 다른 단지·평형으로 바뀜
+    CUR.map = m; CUR.scoreWait = false;
+    const y = scrollY; render(CUR.d, CUR.map, CUR.units); scrollTo(0, y);
+  });
   hqNote(d).catch(() => {});
   if (window.JDJ_AMEM) { try { JDJ_AMEM.add('search', {code:d.code, dong:d.dong, apt:d.apt, band:S.band}); } catch (e) {} }   // 내 비서 기억: 동의한 사람만·이 기기 안에만(지번·금액 없이)
   if (opt && opt.scroll) window.scrollTo({top: 0, behavior: 'smooth'});
@@ -761,6 +768,7 @@ function render(d, map, units){
     ${f.fv != null ? (NARON ? JDJ_NAR.html(JDJ_NAR.build(f, {apt:d.apt, dong:d.dong, code:d.code, band:S.band, area:u0[4], IX, EV:EVD, MH, SP:SUP, PL, year:new Date().getFullYear(), s:u0[6], regionUsed:MREG, jibun:d.jibun, pol:POL, dev: DEVP ? {data:DEVP, u:{code:d.code, dong:d.dong, jibun:d.jibun}, o:{apt:d.apt, sggName}} : null}), {id:'narM', premKey: pk, premTrack:'mine_to_premium'})
       + `<details class="msum"><summary>자세한 자료 보기</summary><ul class="why">${rs.map(rli).join('')}</ul></details>` : `<ul class="why">${rs.map(rli).join('')}</ul>`) + `
       <p class="basis">미래가치 점수는 과거 여러 때에 그때까지의 자료만으로 예측한 뒤 실제 시세와 맞춰 본 방법으로 매긴 점수예요. 같은 지역 평균 대비 순위라, 시장 전체가 내리면 점수가 높은 단지도 내릴 수 있어요.</p>`
+      : has && CUR && CUR.d.key === d.key && CUR.scoreWait ? `<p class="note" style="font-size:15px" id="scoreWait">미래가치 점수를 불러오는 중이에요… 시세·추이·실거래는 위에서 먼저 확인할 수 있어요.</p>`
       : !has ? `<p class="note" style="font-size:15px">거래가 적어 미래가치 점수는 아직 매기지 않아요(최근 3년 ${u0[5]}건). 시세·추이·거래량과 실거래 목록은 위에서 확인할 수 있어요.</p>`
       : `<p class="note" style="font-size:15px">이 단지·평형은 아직 미래가치 점수가 없어요. 점수를 매길 거래 자료가 충분히 쌓이면 자동으로 보여 드려요.</p>${rs.length ? `<ul class="why">${rs.map(rli).join('')}</ul>` : ''}`}
   </div>
