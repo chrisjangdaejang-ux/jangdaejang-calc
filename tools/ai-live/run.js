@@ -87,7 +87,9 @@ function speedOf(rows) {
 }
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString();
 /** 도구 결과를 결과 파일에 넣을 만큼만(1,500자) */
-function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: JSON.stringify(x.r || null).slice(0, 1500) })); }
+const SLIM = require('./slim.js');
+/** 결과 파일·채점에 넘기는 도구 결과 — 글자 자르기 대신 JSON 모양을 지키며 줄임(engine #367 12/19: 1500자 자르기로 JSON 이 깨져 채점이 맞는 숫자를 틀렸다고 봄) */
+function resBrief(res) { return (res || []).map(x => ({ tool: x.tool, args: x.args, r: SLIM.slim(x.r || null, 1500) })); }
 
 async function main() {
   const o = args(process.argv.slice(2)), TOKEN = String(process.env.AI_TEST_TOKEN || '').trim();
