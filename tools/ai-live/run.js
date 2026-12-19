@@ -271,8 +271,16 @@ async function main() {
       await Promise.all(pages.map(async pg => { const ask = askOn(pg);
         while (!stop) { const c = sel[rn++]; if (!c) break; if (regWon >= regBudget) { stop = stop || ''; break; }
           const r = await RG.replayCase(c, ask, (x, ans, ctx) => G.grade(x, ans, Object.assign({ today }, ctx)));
+          /* 일반 AI 비교로 떨어졌던 사례(c.base — 대표 12/18 '고쳐서 다시 시험해 통과할 때까지'): 정규식만으로는 '일반 AI보다 못함'을 못 가리므로 같은 대화를 그대로 넘겨 비교(only 에 base·baseweb 가 있을 때만, 회귀 예산 안에서) */
+          if (c.base && o.base && KEY.length >= 20 && !r.inconclusive && r.text && regWon + r.won < regBudget) {
+            let vb; try { vb = await SIM.vsBase(KEY, r.histBefore || [], c.user, r.text, undefined, !!o.baseweb); } catch (e) { vb = { won: 0, win: null, why: 'err' }; }
+            r.won += +vb.won || 0; r.base = vb.win ? { w: vb.win, miss: vb.miss, plus: vb.plus, why: vb.why, text: String(vb.base || '').slice(0, 900) } : { w: null, why: String(vb.why || 'none').slice(0, 40) };
+            if (vb.win === 'B') { r.fails.push('채점: 일반 AI보다 못함' + (vb.miss && vb.miss.length ? ' — 빠진 것: ' + vb.miss.join(' / ') : '')); r.ok = false; r.regression = c.status === 'fixed'; }
+            else if (!vb.win) { r.fails.push('채점: 일반 비교 누락(판정 보류)'); r.ok = false; r.inconclusive = true; }
+          } else if (c.base && o.base) { r.fails.push('채점: 일반 비교 못 함(키·예산·답 없음 — 판정 보류)'); r.ok = false; r.inconclusive = true; }
+          delete r.histBefore;
           regWon += r.won; localWon += r.won; r.regressId = c.id; regRowsOut.push(r);
-          console.log(`회귀 ${r.id}(${r.status}): ${r.inconclusive ? '판정 불가(' + r.why + ')' : r.ok ? '통과' : r.regression ? '기존 기능 오류 발생 — ' + r.fails.join(' | ').slice(0, 200) : '실패(아직 못 고친 사례)'}`);
+          console.log(`회귀 ${r.id}(${r.status}): ${r.inconclusive ? '판정 불가(' + (r.why || r.fails.join(' | ').slice(0, 80)) + ')' : r.ok ? '통과' + (r.base ? ' · 일반 AI 비교 ' + ({ A: '집예보가 나음', tie: '비슷함' }[r.base.w] || r.base.w) : '') : r.regression ? '기존 기능 오류 발생 — ' + r.fails.join(' | ').slice(0, 200) : '실패(아직 못 고친 사례)'}`);
           if (/^(testday|budget|day)$/.test(String(r.why || '').replace(/^(prior:)?(chat:)?/, ''))) { stop = stop || 'server:' + r.why; break; } } }));
       const rsum = RG.summarize(regRowsOut); if (rsum.regressed.length) console.log(`::error title=기존 기능 오류 발생::이미 고친 사례가 다시 실패: ${rsum.regressed.join(', ')}`);
     }
