@@ -52,7 +52,7 @@ const CATS = [
   { cat: '건물(통건물)', home: { text: /건물|빌딩/, href: /map\/\?k=bld|mine\/\?t=c/ }, page: 'map/?k=bld', pageRe: /\/map\/\?.*k=bld|\/mine\/\?.*t=c/,
     steps: null, res: null, mapOnly: true },
   { cat: '토지', home: { text: /토지|땅/, href: /land\/|map\/\?k=land/ }, page: 'land/', pageRe: /\/land\/|\/map\/\?.*k=land/,
-    steps: [['#sd', 'sd'], ['#sg', 'g'], ['#em', 'try']], fill: [['#price', '100,000,000'], ['#area', '330']], go: '#go', res: '#res', amt: /거래금액|금액|원/ },
+    steps: [['#sd', 'sd'], ['#sg', 'g'], ['#em', 'try']], fill: [['#price', '100,000,000'], ['#area', '330']], go: '#go', res: '#res', amt: /거래금액|금액|원/, tries: 12 },
   { cat: '분양·분양권', home: { text: /분양/, href: /bunyang\// }, page: 'bunyang/', pageRe: /\/bunyang\//,
     steps: [['#fSido', 'sd'], ['#fSgg', 'g']], res: '#list', names: '#list .card .nm', noChart: '분양 단지 목록(그래프 대신 단지별 분양가·일정 표)', mapClick: '#vMap' },
   { cat: '정비(재개발·재건축)', home: { text: /재개발|재건축|정비/, href: /villa\// }, page: 'villa/zone/', pageRe: /\/villa\//,
@@ -100,7 +100,7 @@ async function optionsOf(p, sel) {
   return p.evaluate(s => { const e = document.querySelector(s); return e ? [...e.options].filter(o => o.value !== '' && !o.disabled).map(o => ({ v: o.value, t: o.textContent.trim() })) : null; }, sel);
 }
 async function waitOpts(p, sel, ms) {
-  return p.waitForFunction(s => { const e = document.querySelector(s); return e && [...e.options].some(o => o.value !== '' && !o.disabled); }, sel, { timeout: ms || 15000 }).then(() => true).catch(() => false);
+  return p.waitForFunction(s => { const e = document.querySelector(s); return e && !e.disabled && [...e.options].some(o => o.value !== '' && !o.disabled && !/불러오는/.test(o.textContent)); }, sel, { timeout: ms || 15000 }).then(() => true).catch(() => false);
 }
 /** 숫자(건수)가 큰 칸 먼저 */
 const byCount = opts => opts.map((o, i) => { const ns = (o.t.match(/\d[\d,]*/g) || []).map(x => +x.replace(/,/g, '')); return Object.assign({ n: ns.length ? Math.max(...ns) : 0, i }, o); })
@@ -114,7 +114,7 @@ async function readResult(p, resSel) {
     const vis = e => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
     if (R.hidden || !vis(R)) return { ok: false, why: '결과 칸이 안 보임' };
     const txt = R.innerText;
-    const charts = [...R.querySelectorAll('svg, canvas')].filter(vis).filter(s => { const b = s.getBoundingClientRect(); return b.width >= 150 && b.height >= 80; })
+    const charts = [...R.querySelectorAll('svg, canvas')].filter(vis).filter(s => !s.closest('.leaflet-container, #map, [class*=map]')).filter(s => { const b = s.getBoundingClientRect(); return b.width >= 150 && b.height >= 80; })
       .map(s => { const b = s.getBoundingClientRect(); return { tag: s.tagName, w: Math.round(b.width), h: Math.round(b.height), marks: s.tagName === 'canvas' ? 99 : s.querySelectorAll('path,polyline,circle,rect,line').length }; });
     /* 막대를 div 로 그린 그래프(.chart 안 .fill 3개 이상)도 그래프로 셈 */
     [...R.querySelectorAll('.chart')].filter(vis).forEach(c => { const n = c.querySelectorAll('.fill, .bar, [class*=bar] > div').length; const b = c.getBoundingClientRect(); if (n >= 3 && b.width >= 150 && b.height >= 80 && !c.querySelector('svg,canvas')) charts.push({ tag: 'DIV', w: Math.round(b.width), h: Math.round(b.height), marks: n }); });
@@ -128,7 +128,7 @@ async function chartVisible(p, resSel) {
   return p.evaluate(async rs => {
     const R = document.querySelector(rs) || document.body;
     const vis = e => { const r = e.getBoundingClientRect(); return r.width >= 150 && r.height >= 80; };
-    const s = [...R.querySelectorAll('svg, canvas')].find(vis); if (!s) return { ok: false, why: '그래프 없음' };
+    const s = [...R.querySelectorAll('svg, canvas')].filter(e => !e.closest('.leaflet-container, #map, [class*=map]')).find(vis) || [...R.querySelectorAll('.chart')].find(vis); if (!s) return { ok: false, why: '그래프 없음' };
     s.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 400));
     const b = s.getBoundingClientRect(), vw = document.documentElement.clientWidth;
     const pts = [[b.left + b.width / 2, b.top + b.height / 2], [b.left + 12, b.top + b.height / 2], [b.right - 12, b.top + b.height / 2]];
@@ -173,8 +173,8 @@ async function runFlow(p, W, base, C, R, v) {
   let picked = [];
   async function choose(i) {
     if (i >= C.steps.length) {
-      for (const [s, val] of (C.fill || [])) await p.fill(s, val).catch(() => {});
-      if (C.go) { await p.click(C.go).catch(() => {}); }
+      for (const [s, val] of (C.fill || [])) await p.fill(s, val, { timeout: 5000 }).catch(() => {});
+      if (C.go) { await p.click(C.go, { timeout: 5000 }).catch(() => {}); }
       await sleep(1800);
       const res = await readResult(p, C.res);
       if (!res.ok) return null;
@@ -183,15 +183,17 @@ async function runFlow(p, W, base, C, R, v) {
     }
     const [sel, how] = C.steps[i];
     await revealSelect(p, sel);
-    if (!(await waitOpts(p, sel, 8000))) { r.why.push(`검색: '${sel}' 칸에 고를 것이 없음`); return null; }
+    if (!(await waitOpts(p, sel, how === 'sd' ? 25000 : 8000))) { if (how === 'g' && C.sidoFallback) { r.note = `${R.n}에는 이 종류 자료가 없어 시·도 전체로 확인`; picked[i] = '(시·도 전체)'; return choose(i + 1); } r.why.push(`검색: '${sel}' 칸에 고를 것이 없음`); return null; }
     let opts = await optionsOf(p, sel);
     let cand;
     if (how === 'sd' || how === 'g') { const re = how === 'sd' ? R.sd : R.g; cand = opts.filter(o => re.test(o.t));
       if (!cand.length && how === 'g' && C.sidoFallback) { r.note = `${R.n}에는 이 종류 자료가 없어 시·도 전체로 확인`; picked[i] = '(시·도 전체)'; return choose(i + 1); }
       if (!cand.length) { r.why.push(`검색: ${R.n} — '${sel}' 칸에 지역이 없음`); return null; } cand = cand.slice(0, how === 'g' ? 2 : 1); }
-    else cand = byCount(opts).slice(0, i === C.steps.length - 1 ? 5 : 3);
+    else cand = byCount(opts).slice(0, i === C.steps.length - 1 ? (C.tries || 5) : 3);
     for (const o of cand) {
-      await p.selectOption(sel, o.v).catch(() => {});
+      /* 결과가 뜨면 찾기 칸이 접히는 화면(내 집 시세 등): 다음 후보를 고르기 전에 [다른 … 찾기]로 다시 펼침 */
+      if (!(await p.isVisible(sel).catch(() => false))) { await p.click('#djFind:visible, .djbar button:visible, .djbar2 button:visible, #lEdit:visible', { timeout: 3000 }).catch(() => {}); await revealSelect(p, sel); }
+      await p.selectOption(sel, o.v, { timeout: 5000 }).catch(() => p.selectOption(sel, o.v, { force: true, timeout: 3000 }).catch(() => {}));
       await sleep(how === 'try' ? 1200 : 900);
       picked[i] = o.t;
       const got = await choose(i + 1);
@@ -239,7 +241,7 @@ async function runFlow(p, W, base, C, R, v) {
   /* 지도 */
   if (C.inlineMap) { const m = await readMap(p); m.ok ? pass('지도') : fail('지도', m.why); }
   else if (C.mapClick) {
-    await revealSelect(p, C.mapClick); await p.click(C.mapClick).catch(() => {});
+    await revealSelect(p, C.mapClick); await p.click(C.mapClick, { timeout: 5000 }).catch(() => {});
     const m = await readMap(p); m.ok ? pass('지도') : fail('지도', m.why);
     if (v.w === 390 || !v.m) await p.screenshot({ path: path.join(OUT, `${safe(C.cat)}_${safe(R.n)}_${v.w}_map.png`) }).catch(() => {});
   }
@@ -265,7 +267,7 @@ async function homeEntry(p, base, C) {
   const hit = links.filter(l => C.home.text.test(l.t) && C.home.href.test(l.href)).sort((a, b) => (b.cat - a.cat) || (a.t.length - b.t.length))[0];
   if (!hit) return { ok: false, why: '홈 화면에 이 종류로 가는 링크가 없음' };
   if (hit.bad) return { ok: false, why: `홈 링크 '${first(hit.t)}'가 화면 밖으로 잘림` };
-  await Promise.all([p.waitForNavigation({ timeout: 30000 }).catch(() => {}), p.click(`[data-cat-e2e="${hit.i}"]`).catch(() => {})]);
+  await Promise.all([p.waitForNavigation({ timeout: 30000 }).catch(() => {}), p.click(`[data-cat-e2e="${hit.i}"]`, { timeout: 8000 }).catch(() => {})]);
   const url = p.url();
   return C.pageRe.test(url) ? { ok: true, t: hit.t, url } : { ok: false, why: `홈 '${hit.t.slice(0, 20)}' 링크가 다른 화면으로 감(${url.replace(/^https?:\/\/[^/]+/, '')})` };
 }

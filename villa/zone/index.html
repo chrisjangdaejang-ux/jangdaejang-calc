@@ -489,6 +489,9 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
       const p = geo && geo.sido && geo.sido[area.id] && geo.sido[area.id].c;
       if (Array.isArray(p) && p.length === 2) centers[area.name] = p;
     }
+    /* 구역 자료는 예전 시·도 이름(전라남도·광주광역시)을 써요 — 공개 지역 자료가 '전남광주통합특별시'로 바뀐 뒤 이 두 곳 구역이 지도에서 빠지던 것(engine #381 카테고리 끝까지 시험에서 발견) */
+    const unified = (market && market.sido || []).find(a => /전남광주/.test(a.name || ''));
+    if (unified && centers[unified.name]) ['전라남도', '광주광역시'].forEach(n => { if (!centers[n]) centers[n] = centers[unified.name]; });
     if (!map && (!national || !Array.isArray(national.z))) {
       $('list').innerHTML = '<div class="empty">구역 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>';
       $('map').hidden = true; return;
