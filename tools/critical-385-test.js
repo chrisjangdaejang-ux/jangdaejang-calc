@@ -337,6 +337,50 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
     check('H1 변형 첫 말에 1년 원리금 600만 → 카드도 600만을 집값이 아니라 기존 원리금으로(카드 최대 대출·월 상환액 = 본문)', F[0].preCard && /6억 원 집이면/.test(F[0].preCard.head) && J(F[0].preCard).indexOf(won0(vf.max)) >= 0 && won0(vf.pay) === payOf(F[0].preCard) && /1년 원리금 600만 원 반영/.test(J(cf.value && cf.value.lines)), { card: F[0].preCard, max: vf.max, lines: cf.value && cf.value.lines });
   }
 
+  /* ---------- ⑧ ChatGPT 독립 판정 12/20 06:33(#385 21:35:50Z) — 기존 납입액 + 감당할 상환액 동시 · 원리금 모를 때 DSR 확정 전 표시 · 상가 기존 대출 금리 인상 이자 ---------- */
+  { const GC = require('../assets/guide-core.js'), Pv = (A, r, k) => { const i = r / 100 / 12; return A * (1 - Math.pow(1 + i, -k)) / i; };
+    /* ① 정상 역산은 막지 않음 */
+    const q1 = '기존 월 50만 갚고 있고 새 대출은 월 150만까지 감당, 얼마 빌려?', a1 = GC.infoAnswer(q1, { tool: true });
+    check(`① "${q1}" → 금액 역할 기존 매달 납입액 50만 · 감당할 상환액 150만`, JSON.stringify(DS.amountsOf(q1, GC).map(a => [a.v, a.role])) === JSON.stringify([[50, 'debtMon'], [150, 'payCap']]), DS.amountsOf(q1, GC));
+    check(`① "${q1}" → 역산 카드(150만 기준 원금 ${DS.won(Math.round(Pv(150, DEF, 360)))}) + 기존 1년 원리금 600만은 DSR에서 따로`, a1 && a1.id === 'kb_loan_inv' && a1.head.indexOf(DS.won(Math.round(Pv(150, DEF, 360)))) >= 0 && /월 150만 원씩/.test(a1.head) && /1년 원리금 600만 원\(매달 50만 원 × 12\)/.test(J(a1.nums)), a1 && { head: a1.head, nums: a1.nums });
+    const q1b = '기존 대출 매달 50만 내고 있고 새 대출은 월 150만까지 갚을 수 있어요. 연 4.5% 30년이면 얼마 빌릴 수 있어요?', a1b = GC.infoAnswer(q1b, { tool: true });
+    check(`① "${q1b}" → 연 4.5%·30년 역산 ${DS.won(Math.round(Pv(150, 4.5, 360)))}`, a1b && a1b.id === 'kb_loan_inv' && a1b.head.indexOf(DS.won(Math.round(Pv(150, 4.5, 360)))) >= 0, a1b && a1b.head);
+    const a1c = GC.infoAnswer('매달 150만까지는 갚을 수 있는데 대출 얼마까지 받을 수 있어요?', { tool: true });
+    check('① 감당할 상환액만 → 역산 카드(기존 부담 줄 없음)', a1c && a1c.id === 'kb_loan_inv' && !/기존 대출 부담/.test(J(a1c.nums)), a1c && a1c.head);
+    const a1d = GC.infoAnswer('금천구 아파트 6억 사려는데 대출 한도 얼마나 돼요? 연봉 7천이에요 기존 대출 월 납입액이 50만 원이에요', { tool: true });
+    check('① 기존 납입액만(감당할 상환액 없음) → 역산 공식 카드 아님(그대로)', !(a1d && a1d.id === 'kb_loan_inv'), a1d && a1d.id);
+    /* ② 1년 원리금을 모를 때: 카드·도구·조건표 모두 '담보(LTV) 상한 · 소득 기준(DSR) 확정 전' */
+    for (const q of ['금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출 잔액이 1억 남았어요. 대출 한도 얼마나 돼요?', '금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출 금리는 5%예요. 대출 한도 얼마나 돼요?', '금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출이 좀 있어요. 대출 한도 얼마나 돼요?']) {
+      const c = await TL.run({ tool: 'calc_card', args: { q } }, E);
+      check(`② 카드 "${q}" → 제목이 '빌릴 수 있어요'가 아니라 담보(LTV) 상한·DSR 확정 전`, c.ok && /담보 기준\(LTV\) 상한은 2억 4,000만 원/.test(c.value.head) && /확정 전/.test(c.value.head) && !/빌릴 수 있어요/.test(c.value.head) && !/다른 대출은 없다고/.test(J(c.value)), c.value && { head: c.value.head, lines: c.value.lines }); }
+    for (const q of ['금천구 아파트 6억 사려는데 연봉 7천이에요 대출 한도', '금천구 아파트 6억 연봉 7천 기존 대출은 없어요 대출 한도', '금천구 아파트 6억에 연봉 7천, 기존 대출 1년 원리금 600만인데 대출 한도 얼마나 돼요?']) {
+      const c = await TL.run({ tool: 'calc_card', args: { q } }, E);
+      check(`② 카드 정상 "${q}" → '빌릴 수 있어요' 그대로(확정 전 표시 없음)`, c.ok && /빌릴 수 있어요/.test(c.value.head) && !/확정 전/.test(c.value.head), c.value && c.value.head); }
+    const BL = await talk([{ u: '금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출 잔액이 1억 남았어요. 대출 한도 얼마나 돼요?', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', own: 'none', debt: 10000, assume: '무주택 가정, 기존 대출 잔액 1억 원 반영' }]] }]);
+    const ob = BL[0].outs[0] || {};
+    check('② 도구(잔액 1억): dsrPending·최대=담보 상한 표시, 다른 대출 없음 가정 없음, 확정 전 설명', ob.value && ob.value.dsrPending === true && /담보\(LTV\)·가격대 상한/.test(ob.value.maxIs) && !/다른 대출은 없다고 봤어요/.test(J(ob.assume)) && /소득 기준 한도는 확정 전/.test(J(ob.assume)) && /원리금 0원으로 본 값\(확정 전\)/.test(J(ob.basis)), ob);
+    check('② 조건표(잔액 1억): 기존 대출 1년 원리금 모름 — DSR 확정 전', /기존 대출 1년 원리금 모름/.test(BL[0].ctab), BL[0].ctab);
+    check('② 먼저 보인 카드(잔액 1억): 담보 상한·확정 전', BL[0].preCard && /확정 전/.test(BL[0].preCard.head) && !/빌릴 수 있어요/.test(BL[0].preCard.head), BL[0].preCard);
+    const RT = await talk([{ u: '금천구 아파트 6억 사려는데 연봉 7천이고 기존 대출 금리는 5%예요. 대출 한도 얼마나 돼요?', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', own: 'none', rate: 4, assume: '새 주담대 연 4% 가정' }]] }]);
+    const orr = RT[0].outs[0] || {};
+    check('② 도구(기존 금리 5%만): 새 대출은 기본 금리, 기존 금리라 안 썼다고 밝힘 · dsrPending', orr.value && orr.value.rate === DEF && orr.value.dsrPending === true && /연 5%는 기존 대출 금리라/.test(J(orr.assume)) && !/금리를 말씀하지 않으셔서/.test(J(orr.assume)), orr);
+    const OKH = await talk([{ u: '금천구 아파트 6억에 연봉 7천, 기존 대출 1년 원리금 600만인데 대출 한도 얼마나 돼요?', calls: [['loan_limit', { price: 60000, income: 7000, code: '11545', debt: 600 }]] }]);
+    check('② 1년 원리금을 알면 dsrPending 없음', OKH[0].outs[0].value && !OKH[0].outs[0].value.dsrPending && !/원리금 모름/.test(OKH[0].ctab), OKH[0].outs[0].value);
+    /* ③ 상가 대화의 기존 대출 금리 인상 — 한도 차단과 별개로 단순 이자 계산 */
+    const MX = await talk([
+      { u: '봉연 4천 맞이벌 아니고요, 금천구 상가 매매 3억 대출 가능할까요?', calls: [['loan_limit', { price: 30000 }]] },
+      { u: '기존 대출이 3천 어있여', calls: [['loan_limit', { price: 30000, debt: 3000 }]] },
+      { u: '금리가 오르면 얼마나 늘어요?', calls: [['calc_card', { q: '기존 대출 3,000만 원 금리가 1%포인트 오르면 월 이자 증가액은 얼마인가요?' }], ['calc_card', { q: '금리가 오르면 얼마나 늘어요?' }]] },
+      { u: '금리 오르면 상가 대출 한도는 얼마나 줄어요?', calls: [['loan_limit', { price: 30000, debt: 3000 }]] }]);
+    const m2 = MX[2];
+    check('③ MX029#2 상가 기존 대출 3천 금리 1%p 인상 → 월 약 2만 5,000원(1년 30만 원) · 이자만·변동금리 가정 · 주택 한도 계산 없음', m2.outs.length === 2 && m2.outs.every(x => x.value && /한 달 약 2만 5,000원/.test(x.value.head) && /변동금리이고 이자만/.test(x.value.ex)) && m2.limitCalled === 0 && !/scopeBlock/.test(J(m2.outs)), m2.outs.map(x => x.value && x.value.head));
+    check('③ MX029#2 먼저 보인 카드도 금리 인상 이자(2만 5,000원)', m2.preCard && /2만 5,000원/.test(m2.preCard.head), m2.preCard);
+    check('③ 한도를 묻는 말(금리 오르면 상가 대출 한도)은 그대로 상가 안내(한도 숫자 없음)', MX[3].outs[0].value && MX[3].outs[0].value.scopeBlock === 'nonhouse' && MX[3].limitCalled === 0, MX[3].outs);
+    for (const [q, h] of [['대출 2억인데 금리 0.5% 오르면 이자 얼마나 늘어요?', '한 달 약 8만 3,333원'], ['전세대출 1억 금리 2%p 오르면 한 달에 얼마 더 내요?', '한 달 약 16만 6,667원'], ['기존 대출 3,000만 원 금리가 1%포인트 오르면 월 이자 증가액은 얼마인가요?', '한 달 약 2만 5,000원(1년 약 30만 원)']]) {
+      const a = GC.infoAnswer(q, { tool: true }); check(`③ 금리 인상 이자 "${q}" → ${h}`, a && a.id === 'rate_rise' && a.head.indexOf(h) >= 0, a && a.head); }
+    for (const q of ['금리가 오르면 얼마나 늘어요?', '금리 오르면 대출 한도 얼마나 줄어요?']) { const a = GC.infoAnswer(q, { tool: true }); check(`③ 금액 없거나 한도 질문 "${q}" → 금리 인상 이자 카드 아님`, !(a && a.id === 'rate_rise'), a && a.id); }
+  }
+
   E.L.limit = limit0;
   console.log(`\n${ok}/${ok + bad} 통과`);
   if (bad) { console.log(`실패 ${bad}건`); process.exitCode = 1; }
