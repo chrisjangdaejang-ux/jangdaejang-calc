@@ -1,4 +1,4 @@
-/* 내 비서 사진·PDF 첨부(engine #279 — 대표 12/10 '1차 출시 필수', 12/28 목표). 지금은 미리 보기 기기에서만 보여요.
+/* 내 비서 사진·PDF 첨부(engine #279 — 대표 12/10 '1차 출시 필수', 12/28 목표). 12/19 정식 공개(config ATTACH_ENABLED: true).
    - 켜기: 주소 끝에 ?preview=attach (이 기기에 기억) · 끄기: ?preview=attach-off · 정식 공개: assets/config.js JDJ_SITE.ATTACH_ENABLED = true(대표 승인 후)
    - 내 비서 입력창 왼쪽 클립 단추 → 사진 찍기(휴대폰)·사진 고르기·파일(PDF·사진) 고르기 → 여러 장 미리 보기·순서 바꾸기·빼기·다시 찍기·모두 취소
      → [이 기기에서 읽기] → 등기부면 기존 '내가 뗀 등기부' 분석(assets/guard-core.js·reg-upload.js render 그대로)·계약서/기타는 가린 글자(다음 단계에서 항목 정리)
@@ -47,6 +47,8 @@
       const S = root.JDJ_SITE; return (S && S.ATTACH_ENABLED === true) || root.localStorage.getItem(LS) === '1';
     } catch (e) { return false; }
   }
+  /** 정식 공개 전 미리 보기로만 켜졌을 때만 '미리 보기' 표시 */
+  const pvOnly = () => { const S = root.JDJ_SITE; return !(S && S.ATTACH_ENABLED === true); };
   const CSS = `#chat .gch-in .dat-btn,.dat-btn{flex:none;width:44px;height:44px;min-height:44px;border-radius:50%;border:1.5px solid var(--a-in-bd,#CFCAF5);background:var(--a-in,#fff);color:var(--a-nm,#4338CA);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;align-self:center;box-shadow:none}
 #chat .gch-in .dat-btn svg,.dat-btn svg{width:22px;height:22px}.dat-btn:focus-visible{outline:3px solid #A5B4FC;outline-offset:2px}
 .dat-ov{position:fixed;inset:0;z-index:1000;background:rgba(17,24,39,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -100,7 +102,7 @@ body.dat-lock{overflow:hidden}`;
     loadCss(base + 'assets/diag.css?v=1');
     await loadJs(base + 'assets/guard-core.js?v=5', () => !!root.JDJ_GUARD);
     await loadJs(base + 'assets/diag.js?v=1', () => !!root.JDJ_DIAG);
-    await loadJs(base + 'assets/reg-upload.js?v=2', () => !!root.JDJ_REGUP);
+    await loadJs(base + 'assets/reg-upload.js?v=3', () => !!root.JDJ_REGUP);
   }
 
   /* 계약 전 서류 점검(assets/doc-check.js — 대표 12/12 09:45): 신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·중개대상물 확인·설명서 등 */
@@ -197,12 +199,12 @@ body.dat-lock{overflow:hidden}`;
     if (STAGE === 'result') { box.innerHTML = hd + '<div class="dat-res" data-res></div>'; return; }
     const pw = PW ? `<form class="dat-pw" data-pw><p>${PW.bad ? TXT.pwBad : TXT.pwNeed} <small>(${esc(PW.name)})</small></p><input type="password" autocomplete="off" aria-label="PDF 비밀번호" data-pwv><button type="submit">${TXT.pwOpen}</button><button type="button" data-act="pwskip">${TXT.pwSkip}</button></form>` : '';
     if (!n && !PW) {
-      box.innerHTML = hd + `<span class="dat-pv">${TXT.pv}</span><p>${TXT.lead}</p>${pickInputs(!touch())}${msg}<p class="dat-priv">🔒 ${TXT.priv}</p><ul class="dat-tips">${TXT.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+      box.innerHTML = hd + `${pvOnly() ? `<span class="dat-pv">${TXT.pv}</span>` : ''}<p>${TXT.lead}</p>${pickInputs(!touch())}${msg}<p class="dat-priv">🔒 ${TXT.priv}</p><ul class="dat-tips">${TXT.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
     } else {
       const li = ITEMS.map((it, i) => `<li class="dat-it${it.th ? '' : ' wait'}" data-i="${i}"><img src="${it.th || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" alt="${i + 1}쪽 미리 보기"><div class="m"><b>${i + 1}쪽</b><small>${esc(it.label)}</small></div>
         <div class="a"><button type="button" data-act="up" data-i="${i}" aria-label="${i + 1}쪽 ${TXT.up}" ${i ? '' : 'disabled'}>↑</button><button type="button" data-act="down" data-i="${i}" aria-label="${i + 1}쪽 ${TXT.down}" ${i < n - 1 ? '' : 'disabled'}>↓</button>
         ${it.kind === 'image' ? `<button type="button" data-act="retake" data-i="${i}">${it.cam ? TXT.retake : TXT.swap}</button>` : ''}<button type="button" class="del" data-act="del" data-i="${i}" aria-label="${i + 1}쪽 ${TXT.del}">${TXT.del}</button></div></li>`).join('');
-      box.innerHTML = hd + `<span class="dat-pv">${TXT.pv}</span>${msg}${pw}<ul class="dat-list" aria-label="올린 쪽 ${n}개">${li}</ul>
+      box.innerHTML = hd + `${pvOnly() ? `<span class="dat-pv">${TXT.pv}</span>` : ''}${msg}${pw}<ul class="dat-list" aria-label="올린 쪽 ${n}개">${li}</ul>
         <details class="dat-raw"><summary>+ ${TXT.more}</summary>${pickInputs(!touch())}</details>
         <div class="dat-row"><button type="button" class="q" data-act="clear">${TXT.clear}</button><button type="button" class="p" data-act="read" ${n && !ITEMS.some(i => !i.th) ? '' : 'disabled'}>${TXT.read(n)}</button></div>
         <p class="dat-priv">🔒 ${TXT.priv}</p>`;

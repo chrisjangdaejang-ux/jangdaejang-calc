@@ -120,6 +120,7 @@ window.JDJ_SITE = {
   PROACTIVE_ENABLED: false,
   PRO_TOOLS_ENABLED: false,
   GUIDE_ENABLED: true,
+  ATTACH_ENABLED: true,   // 내 비서 사진·PDF 첨부 + 전세 안전 점검 서류 올리기 안내(engine #279, 1차 출시 필수 — 12/19 공개)
   GUIDE_LOG: false,
   AI_ENABLED: false,
   VOICE_ENABLED: true,
