@@ -36,6 +36,7 @@
 <script src="../assets/result.js?v=1"></script>
 <script src="../assets/hug-core.js?v=1"></script>
 <script src="../assets/kk-core.js?v=1"></script>
+<script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/gongsi.js?v=5"></script>
 <script src="../assets/policy-view.js?v=3"></script>
 <script src="../assets/plain-words.js?v=23"></script>
@@ -414,6 +415,8 @@ function runSearch(){
 
 /* 결과를 첫 화면 맨 위에(engine #49): 집을 고르면 body.dj — 소개·찾기 칸 접고 [다른 집 찾기] */
 const djBar = () => `<div class="djbar"><button type="button" id="djFind">다른 집 찾기</button></div>`;
+/* 지도에서 보기(assets/mapjump.js) — 대표 12/19 '카테고리 → 통계 → 그래프 → 지도' 연결(engine #381): 아파트는 단지, 빌라·오피스텔은 건물(좌표 없으면 동 가운데), 단독·다가구는 동 가운데 */
+function mapRow(o){ return window.JDJ_MAPJ ? `<div class="mapj-row">${JDJ_MAPJ.btn(o, 'top', '', 'jeonse_to_map')}</div>` : ''; }
 function djOn(){
   const fresh = !document.body.classList.contains('dj');
   document.body.classList.add('dj');
@@ -472,7 +475,7 @@ function render(){
   const RF = window.JDJ_RF || null, RK0 = sm.jr ? R.risk(sm.jr.r) : null, RK = RK0 && kind === 'v' ? Object.assign({}, RK0, { pct: Math.round(sm.jr.r * 100) }) : RK0;
   $('res').innerHTML = djBar() + `
   <div class="panel">
-    <div class="dhead"><h2>${esc(c.d.name)}</h2><div class="loc">${esc(k.full || k.label)} · ${esc(sidoName(c.code))} ${esc(sggName(c.code))} ${esc(c.d.dong)} ${esc(c.d.jibun)}${meta ? ' · ' + esc(meta) : ''}</div></div>
+    <div class="dhead"><h2>${esc(c.d.name)}</h2><div class="loc">${esc(k.full || k.label)} · ${esc(sidoName(c.code))} ${esc(sggName(c.code))} ${esc(c.d.dong)} ${esc(c.d.jibun)}${meta ? ' · ' + esc(meta) : ''}</div>${mapRow(kind === 'a' ? { items: [{ sd: S.sd, d: c.key, b: S.band }], name: c.d.name } : { kind, g: c.code, dong: c.d.dong, jibun: c.d.jibun, name: c.d.name })}</div>
     <div class="bands" role="group" aria-label="평형 선택">${c.units.map(x => `<button type="button" data-b="${esc(x[2])}" class="${x[2] === S.band ? 'on' : ''}" aria-pressed="${x[2] === S.band}">${esc(x[2])}</button>`).join('')}</div>
     ${RF ? `<section class="rf-v" aria-label="결론">
       <div class="rf-k">최근 전세 시세 (${esc(S.band)}) · ${sm.j ? ym(sm.j.at) + ' 기준' + (sm.j.stale ? ' · 이후 계약 없음' : '') : '최근 3개월 순수 전세 계약 없음'}</div>
@@ -649,7 +652,7 @@ async function showD(g, dong){
   const cur = rows.find(r => r[1] === S.band), x = one(cur);
   const sm = { j: x.j, wd: x.wd, wr: x.wr, cv: null, jr: null };
   $('res').innerHTML = djBar() + `<div class="panel">
-    <div class="dhead"><h2>${esc(dong)} 단독·다가구</h2><div class="loc">${esc(sidoName(g))} ${esc(sggName(g))} ${esc(dong)} · 동·계약면적대 단위 시세(건물 정보 없음)</div></div>
+    <div class="dhead"><h2>${esc(dong)} 단독·다가구</h2><div class="loc">${esc(sidoName(g))} ${esc(sggName(g))} ${esc(dong)} · 동·계약면적대 단위 시세(건물 정보 없음)</div>${mapRow({ g, dong, name: dong + ' 단독·다가구' })}</div>
     <div class="tbl"><table><thead><tr><th>계약면적</th><th class="num">최근 전세</th><th class="num">최근 월세</th><th class="num">3년 계약</th></tr></thead><tbody>${rows.map(r => { const y = one(r);
       return `<tr class="${r[1] === S.band ? 'on' : ''}"><td><button type="button" data-b="${esc(r[1])}" style="font:inherit;font-weight:700;border:0;background:none;color:#4338CA;cursor:pointer;min-height:44px;padding:0">${esc(r[1])}</button></td><td class="num">${y.j ? won(y.j.v) + `<br><small>${ym(y.j.at)}</small>` : '-'}</td><td class="num">${y.wr ? `${won(y.wd ? y.wd.v : 0)} / ${y.wr.v.toLocaleString()}만<br><small>${ym(y.wr.at)}</small>` : '-'}</td><td class="num">전세 ${r[2]}<br><small>월세 ${r[3]}</small></td></tr>`; }).join('')}</tbody></table></div>
     <p class="basis">각 값 = 그 달까지 3개월 계약의 중간값(월세는 보증금·월세 각각). 단독·다가구는 원자료에 지번·건물 정보가 없어(개인정보 보호) 같은 동 같은 계약면적대끼리 묶었어요. 같은 묶음 안에서도 집마다 차이가 커요.</p>
