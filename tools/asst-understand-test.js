@@ -32,6 +32,8 @@ Object.entries(FX.sgg).forEach(([code, g]) => {
 });
 const PRICES = [['10억', 100000], ['5억', 50000], ['1.5억', 15000], ['15000만원', 15000], ['3억5천', 35000], ['8억 5천만 원', 85000], ['25억', 250000], ['7억원', 70000], ['2억 3천', 23000]];
 const TYPES = ['아파트', '빌라', '단독주택', '오피스텔', '상가', '꼬마빌딩', '토지'];
+/* calc #385: 상가·건물·토지·오피스텔 매수 대출은 주택 대출 시나리오(loan_limit 등)로 시작하지 않고 확인 방법 안내 카드(infoAnswer scope_loan) */
+const NONHOUSE_T = /^(오피스텔|상가|꼬마빌딩|토지)$/;
 /* 고민: [이름, 기대 갈래(scenario id 중 하나), 문장 틀들({R} 지역 {T} 종류 {P} 금액)] */
 const TOPIC = [
   ['acq_tax', ['acq_tax', 'buy_cost'], ['{R} {T} {P}에 사면 취득세 얼마예요', '{P} {T} 취득세 얼마야 {R}', '{R}에서 {T} {P} 매수하면 취득세랑 부대비용', '취득세 {P} {T} {R}']],
@@ -59,13 +61,13 @@ for (const rg of REG) for (const [k, want, tpls] of TOPIC) {
   for (let i = 0; i < n; i++) {
     const T = k === 'chungyak' || k === 'redev' ? '아파트' : pick(TYPES), P = pick(PRICES), tp = pick(tpls), pol = pick(POL);
     const q = pol(tp.replace('{R}', rg.w).replace('{T}', T).replace('{P}', P[0]));
-    add({ g: 'topic', k, q, want, rg, money: tp.indexOf('{P}') >= 0 && pol !== POL[6] ? P[1] : null });
+    add({ g: 'topic', k, q, want: k === 'loan' && NONHOUSE_T.test(T) ? [''] : want, scope: k === 'loan' && NONHOUSE_T.test(T), rg, money: tp.indexOf('{P}') >= 0 && pol !== POL[6] ? P[1] : null });
   }
 }
 /* ② 순위 × 지역 × 말 바꿈 */
 for (const rg of REG) for (const [w, m] of RANK) for (let v = 0; v < 2; v++) { const pol = pick(POL.slice(0, 6)); add({ g: 'rank', q: pol(`${rg.w}${pick(['', '에서', '에서는'])} ${w} ${pick(RTAIL)}`), m, rg }); }
 /* ③ 다른 고민에 '가장·제일'이 섞여도 순위 아님 */
-for (const rg of REG.filter((x, i) => i % 3 === 0)) for (const [k, want, tpls] of TOPIC) add({ g: 'notrank', k, q: `${rg.w} ${pick(TYPES)} ${pick(['가장 중요한 게 뭐예요', '제일 먼저 뭘 봐야 해요', '가장 큰 걱정은'])} ${tpls[0].replace(/\{R\}\s*/, '').replace('{T}', '').replace('{P}', pick(PRICES)[0]).trim()}`, want, rg });
+for (const rg of REG.filter((x, i) => i % 3 === 0)) for (const [k, want0, tpls] of TOPIC) { const T3 = pick(TYPES), want = k === 'loan' && NONHOUSE_T.test(T3) ? [''] : want0; add({ g: 'notrank', k, q: `${rg.w} ${T3} ${pick(['가장 중요한 게 뭐예요', '제일 먼저 뭘 봐야 해요', '가장 큰 걱정은'])} ${tpls[0].replace(/\{R\}\s*/, '').replace('{T}', '').replace('{P}', pick(PRICES)[0]).trim()}`, want, rg }); }
 /* ⑤ 규칙 가로채기 0건(대표 12/12 13:13 '서울에서 제일 비싼 건물은?'): 아파트가 아닌 순위 질문은 아파트 순위 카드로 가로채지 않음(실제 AI 가 자료 범위를 말하고 대안 제시) */
 const NONAPT = ['건물', '빌딩', '꼬마빌딩', '상가', '상가건물', '오피스텔', '땅', '토지', '빌라', '단독주택', '다가구', '공장', '창고', '지식산업센터', '분양권'];
 for (const rg of REG.filter((x, i) => i % 2 === 0)) for (const ty of NONAPT) { const [w] = pick(RANK); add({ g: 'hijack', q: pick(POL.slice(0, 6))(`${rg.w}${pick(['', '에서'])} ${w} ${ty}${pick(['은?', ' 어디야', ' 알려줘', '는 어디예요', ' 순위'])}`) }); }
@@ -86,6 +88,7 @@ for (const c of cases) {
     let s = null; try { s = G.chatStart(c.q, D, ctx, {}); } catch (e) { s = null; }
     const id = s && s.id || '';
     if (c.want.indexOf(id) < 0) bad(c.g === 'topic' ? 'topic' : 'notrank_topic', c, id || '(고민 못 고름)');
+    if (c.scope) { const ia = G.infoAnswer(c.q); if (!(ia && ia.id === 'scope_loan')) bad('topic', c, '안내 카드 아님: ' + (ia && ia.id)); }   // calc #385
     if (R.intent(c.q)) bad(c.g === 'topic' ? 'topic_rank' : 'notrank', c, R.intent(c.q));
     if (c.g === 'topic') {
       const rg = R.regionOf(c.q, IX); if (!regOk(c, rg)) bad('topic_region', c, rg);

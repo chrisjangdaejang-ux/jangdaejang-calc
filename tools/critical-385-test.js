@@ -159,6 +159,54 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
       check(`상담 카드 금액 역할: "${q}" → 매매가 ${want == null ? '없음(소득은 매매가 아님)' : want}`, (p == null ? null : p) === want, r && r.pend && r.pend.s);
     } }
 
+  /* ---------- ⑤ AI 없는 규칙 길잡이(guide-core chatStart·infoAnswer — solve/·첫 화면·AI 꺼진 내 비서) ---------- */
+  { const GC = require('../assets/guide-core.js'), D0 = R.D, cx = { sgg: E.sggList, sido: E.sidoList, today: E.today };
+    const cases = [['금천구 상가 3억 대출 얼마나 나와요?', 'nonhouse'], ['봉연 4천 맞이벌 아니고요, 금천구 상가 매매 3억 대출 가능할까요?', 'nonhouse'], ['구로구 꼬마빌딩 15억 매입 대출 몇 프로?', 'nonhouse'], ['평택 토지 2억 담보대출 얼마나 돼요', 'nonhouse'],
+      ['오피스텔 2억 매매 대출 한도', 'nonhouse'], ['지식산업센터 5억 분양 받으면 대출 얼마', 'nonhouse'], ['월세 보증금 2천 대출 한도', 'lease'], ['전남 담양군에서 아파트 월세 보증금 이천만 원에 월 팔십만으로 하려면 대출 한도가 어떻게 돼?', 'lease'],
+      ['반전세 보증금 1억에 월 50 대출 돼요?', 'lease'], ['상가 임차 보증금 5천 대출 가능해요?', 'lease']];
+    for (const [q, sc] of cases) {
+      const ia = GC.infoAnswer(q), st = GC.chatStart(q, D0, cx, { m: {}, from: {} });
+      check(`길잡이: "${q}" → 확인 방법 안내 카드(scope_loan·${sc}) · 주택 대출 시나리오로 시작 안 함`, ia && ia.id === 'scope_loan' && ia.scope === sc && !DS.HOUSE_LOAN_SC[st.id] && !/집이면|빌릴 수 있어요/.test(ia.head) && !/1억 2,000만|2억 1,000만/.test(JSON.stringify(ia)), { ia: ia && { id: ia.id, head: ia.head, scope: ia.scope }, st: st.id });
+    }
+    const norm = [['5억 아파트 대출 한도', 'loan_limit'], ['금천구 아파트 6억 대출 한도 연봉 7천', 'loan_limit'], ['신혼부부 특례대출 받을 수 있나요?', 'special_loan'], ['전세 살다가 집 사려는데 대출 얼마나 돼요? 집값 8억', 'rent_to_buy'], ['상가 8억 취득세', 'acq_tax']];
+    for (const [q, id] of norm) { const ia = GC.infoAnswer(q), st = GC.chatStart(q, D0, cx, { m: {}, from: {} });
+      check(`길잡이 정상: "${q}" → ${id} 그대로(안내 카드로 가로채지 않음)`, st.id === id && !(ia && ia.id === 'scope_loan'), { ia: ia && ia.id, st: st.id }); }
+    const jin = GC.infoAnswer('아파트 전세 3억 들어가려는데 전세대출 얼마나 나와?');
+    check('길잡이 정상: 전세로 들어가기 계산은 기존 rent_in(보통 80% 가정) 그대로', jin && jin.id === 'rent_in', jin && jin.id);
+    for (const q of ['아 전세대출은 4억이야', '정정할게. 전세대출 잔액은 4억이야', '기존 대출이 3천 있어요']) { const ia = GC.infoAnswer(q); check(`길잡이: 대출 금액을 고치거나 알려 주는 말 "${q}"은 안내 카드로 가로채지 않음`, !(ia && ia.id === 'scope_loan'), ia && ia.id); }
+    const mth = GC.infoAnswer('상가 대출 1억 연 5% 원리금균등 10년 월 상환액');
+    check('길잡이: 상가 대출 월 상환액 계산 질문은 안내 카드로 가로채지 않음', !(mth && mth.id === 'scope_loan'), mth && mth.id);
+  }
+  /* 화면: AI 꺼진 내 비서(규칙 길잡이 답) — Playwright 가 있을 때만 */
+  await (async () => {
+    let pw = null; try { pw = require('playwright'); } catch (e) { console.log('playwright 없음 — 길잡이 화면 시험 건너뜀'); return; }
+    const fs = require('fs'), path = require('path'), http = require('http'), ROOT = path.join(__dirname, '..'), FX = path.join(__dirname, 'fixtures', 'owner-seq');
+    const TY = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.json': 'application/json', '.css': 'text/css' };
+    const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); let f = path.join(ROOT, p); if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TY[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+    await new Promise(res => srv.listen(0, res));
+    const br = await pw.chromium.launch();
+    try {
+      const ctx = await br.newContext({ viewport: { width: 390, height: 860 } });
+      await ctx.route(/script\.google\.com|workers\.dev/, async route => { let b = {}; try { b = JSON.parse(route.request().postData() || '{}'); } catch (e) {} const act = b.action || ''; await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(act === 'llmStatus' ? { ok: true, live: false, why: 'nokey' } : act === 'llm' ? { ok: false, why: 'nokey' } : { ok: true }) }); });
+      await ctx.route(/chrisjangdaejang-ux\.github\.io\/jangdaejang-data\//, async r => { const rel = r.request().url().split('?')[0].split('/jangdaejang-data/data/')[1] || '', f = path.join(FX, rel); if (rel && !rel.includes('/') && fs.existsSync(f)) return r.fulfill({ status: 200, contentType: 'application/json', body: fs.readFileSync(f) }); return r.fulfill({ status: 404, body: '' }); });
+      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)(?!script\.google)(?![^/]*workers\.dev)(?!chrisjangdaejang-ux\.github\.io\/jangdaejang-data)/, r => r.abort());
+      await ctx.addInitScript(() => { try { localStorage.setItem('jdj_assistant_preview', '1'); } catch (e) {} });
+      const pg = await ctx.newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e.message).slice(0, 160)));
+      await pg.goto(`http://127.0.0.1:${srv.address().port}/assistant/`, { waitUntil: 'load' });
+      await pg.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 });
+      const ask = async q => { const n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length); const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q); await inp.press('Enter');
+        const rd = () => pg.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText.replace(/\s+/g, ' ')).join(' / '), n0);
+        let tx = ''; for (let i = 0; i < 80; i++) { await pg.waitForTimeout(250); tx = await rd(); if (/(은행|빌릴 수 있어요|보증)/.test(tx)) { await pg.waitForTimeout(700); return rd(); } } return tx; };
+      const a1 = await ask('금천구 상가 3억 대출 얼마나 나와요?');
+      check('화면(AI 꺼짐): 상가 3억 대출 → 확인 방법 안내 · 주택 한도(1억 2,000만·빌릴 수 있어요) 없음', /주택담보대출 계산으로 한도를 낼 수 없어요/.test(a1) && /감정/.test(a1) && !/1억 2,000만|빌릴 수 있어요/.test(a1), a1.slice(0, 400));
+      const a2 = await ask('월세 보증금 2천 대출 한도');
+      check('화면(AI 꺼짐): 월세 보증금 대출 → 보증금 대출 안내 · 매매 한도 없음', /월세 보증금 대출은/.test(a2) && /2,000만 원/.test(a2) && !/빌릴 수 있어요/.test(a2), a2.slice(0, 400));
+      const a3 = await ask('5억 아파트 대출 한도');
+      check('화면(AI 꺼짐): 5억 아파트 대출 한도 → 주택 계산 그대로(3억 5,000만 원)', /3억 5,000만 원/.test(a3) && /빌릴 수 있어요/.test(a3), a3.slice(0, 400));
+      check('화면: 페이지 오류 없음', !errs.length, errs);
+    } finally { await br.close(); srv.close(); }
+  })();
+
   /* ---------- ④ 주택 정상 경로 ---------- */
   const h1 = await talk([
     { u: '금천구 아파트 6억 사려는데 대출 한도 얼마나 돼요? 연봉 7천이에요', calls: [['loan_limit', { price: 60000, income: 7000, group: 'local' }]] },

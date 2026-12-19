@@ -580,8 +580,16 @@
     st.done = false;
     return true;
   }
+  /* calc #385: 대화 거래 범위(assets/asst-deal-scope.js — AI 비서와 같은 규칙). 상가·건물·토지·오피스텔 매수나 전세·월세 보증금(임차) 문장이면
+     주택 매매 대출 시나리오(대출 한도·예산·특례대출 등)로 계산하지 않음 — 길잡이(solve/·첫 화면)도 확인 방법·조건부 안내 카드(INFO scope_loan)로 */
+  const DSC = () => root.JDJ_DSCOPE || (typeof require === 'function' ? (() => { try { return require('./asst-deal-scope.js'); } catch (e) { return null; } })() : null);
+  /* 대출을 '묻는' 말만('대출 얼마·가능·한도·몇 프로') — '아 전세대출은 4억이야'처럼 가진 대출 금액을 고치는 말은 아님(전세→매매 상담 정정 그대로) */
+  const LOAN_Q = f => (/(한도|LTV|DSR|빌릴|빌려|몇프로|몇퍼센트)/i.test(f) || /(대출|융자|담보)\S{0,6}(얼마|가능|되나|될까|되요|돼요|돼\?|되\?|나와|나올|나오|받을|받으|받아|몇|어떻게|\?)/.test(f))
+    && !/(월상환|원리금|상환액|이자(가|는)?얼마|이자차이|금리(가|는)?(얼마|오르|내리))/.test(f) && !/(정정|잔액|잔금)/.test(f);
+  function scopeOfText(t) { const DS = DSC(); if (!DS) return null; try { const st = DS.read([String(t || '')], { G: API }); return DS.blockOf(st) ? st : null; } catch (e) { return null; } }
   function chatStart(text, D, ctx, mem) {
     const r = classify(text, D, ctx);
+    if (r.top && DSC() && DSC().HOUSE_LOAN_SC[r.top.id] && LOAN_Q(String(text || '').replace(/\s/g, '')) && scopeOfText(text)) { r.blocked = r.top.id; r.top = null; }   // calc #385 — 대출을 묻는 말만(상가 취득세·부대비용 질문은 그대로)
     if (!r.top) return { id: '', a: {}, from: {}, r, skip: [], tries: 0 };
     const sc = D.sc.find(x => x.id === r.top.id);
     const st = { id: sc.id, a: {}, from: {}, skip: [], tries: 0, alts: r.alts.map(x => x.id) };
@@ -2673,6 +2681,11 @@
         ex: '농지는 거래 뒤 실제로 농사를 지어야 해요. 지역·면적에 따라 조건이 달라 시·군청 농지 담당과 확인하세요.', src: ['farm'] }) },
     /* 전세·월세로 '들어가기'(세입자 입장 돈 계산) — 매매 대출 한도로 읽어 집값을 되묻던 것(#89 남은 문제: '전세 보증금 2억이면 대출 포함해서 들어갈 수 있어요?').
        전세대출은 보증기관 보증 조건으로 보통 보증금의 80% 안 — 소득·신용·집 수·보증기관별 최대 금액으로 줄어들 수 있어 단정하지 않고 '보통 80% 가정'으로만 */
+    /* calc #385: 상가·건물·토지·오피스텔 매수 / 월세 보증금·상가 임차 대출 질문 — 주택 매매 대출 한도로 계산하지 않고 확인 방법·조건부 안내(asst-deal-scope guide 와 같은 내용).
+       전세 보증금으로 들어가는 계산('전세 3억 들어가려는데 전세대출 얼마')은 아래 rent_in(보통 80% 가정 계산) 그대로 */
+    { id: 'scope_loan', sc: '', when: (f, t) => LOAN_Q(f) && !!scopeOfText(t) && !(RENT_IN(f) && !/(월세|반전세)/.test(f) && !/(상가|점포|가게|사무실|건물|빌딩)/.test(f)),
+      make: (f, t) => { const DS = DSC(), st = scopeOfText(t); if (!DS || !st) return null; const g = DS.guide(st, 'loan_limit'), v = g.value;
+        return { head: v.head, nums: v.nums.slice(0, 6).map(n => Object.assign({ k: n.k, v: n.v }, n.s ? { s: n.s } : {})), ex: (g.assume || []).concat(['한도 숫자는 은행 심사 전에는 정할 수 없어 지어내지 않아요.']).join(' '), src: g.scope === 'nonhouse' && st.kind !== 'land' ? ['fsc_rti'] : g.scope === 'lease' ? ['hug'] : [], scope: g.scope }; } },
     { id: 'rent_in', sc: 'wolse_conv', when: (f, t) => RENT_IN(f) && (/전세(자금)?대출(한도|얼마|받으면|받을|가능)/.test(f) || (extract(t, { sgg: [], sido: [] }).moneys || []).some(m => m.role === 'dep')),
       make: (f, t) => { const M = extract(t, { sgg: [], sido: [] }).moneys || [];
         const dep = (M.find(m => m.role === 'dep') || {}).v || 0, cm = M.find(m => m.role === 'cash'), cash = cm ? cm.v : null;
