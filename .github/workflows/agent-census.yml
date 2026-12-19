@@ -9,31 +9,45 @@ on:
   workflow_dispatch:
     inputs:
       vw: { description: '브이월드 영업 상태 대조(1=함, 0=안 함)', required: false, default: '1' }
+      mode: { description: 'gas(서버 경유) · file(공개 파일) · probe(내려받기 주소 찾기)', required: false, default: 'file' }
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: jdj-agent-census
   cancel-in-progress: false
 jobs:
   census:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: 내려받기 주소 찾기
+        if: github.event.inputs.mode == 'probe'
+        run: node tools/agent-census-probe.js
       - name: 집계(숫자만)
+        if: github.event.inputs.mode != 'probe'
         env:
+          MODE: ${{ github.event.inputs.mode || 'file' }}
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
           VW: ${{ github.event.inputs.vw || '1' }}
-        run: node tools/agent-census.js $([ "$VW" = "0" ] && echo --no-vw)
+        run: node tools/agent-census.js --mode "$MODE" $([ "$VW" = "0" ] && echo --no-vw)
       - name: 권역 표와 비교(있으면)
         if: always()
         run: test -f out/agent-census.json && node tools/agent-zones-build.js --check-census out/agent-census.json || true
+      - name: 결과(숫자만)를 별도 브랜치에 올림 — 저장소 main 에는 쓰지 않음(권역 표 반영은 PR)
+        if: always() && hashFiles('out/agent-census.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git fetch --depth 1 origin agent-census-out 2>/dev/null && git checkout -B agent-census-out FETCH_HEAD || git checkout --orphan agent-census-out
+          git rm -rq --cached . 2>/dev/null || true
+          mkdir -p census && cp out/agent-census.json census/agent-census.json
+          git add census/agent-census.json && git commit -qm "전국 중개사무소 수 집계 ${{ github.run_id }} (숫자만)" && git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD:agent-census-out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
