@@ -152,6 +152,15 @@ window.JDJ_SITE = {
   LEADS_ENABLED: false,
   GUARD: { freeHomes: 1, freeHomesSubscriber: 3, extra: 900, read: 1500, maxMonths: 3, freeMaxMonths: 24 }
 };
+/* 미래가치 2차 출시(대표 12/04·12/18) — 창 제목·검색 설명(meta·ld+json)은 1차 화면에 맞춘 글이 기본이고, 미래가치를 켜면(FUTURE_ENABLED · ?preview=fv · jdj_fv_preview=1)
+   원래 글([data-fv-text] 글자 · [data-fv-content] meta 내용)로 되돌려요. 설정 파일을 싣지 않는 순위(rank/)는 같은 처리를 화면 안에 둠(tools/fv-gate-test.js 가 대조). */
+window.JDJ_FV_ON = function () { try { var S = window.JDJ_SITE || {}; return S.FUTURE_ENABLED === true || /[?&]preview=fv(&|$)/.test(location.search) || localStorage.getItem('jdj_fv_preview') === '1'; } catch (e) { return false; } };
+window.JDJ_FV_RESTORE = function () {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('[data-fv-text]').forEach(function (e) { e.textContent = e.getAttribute('data-fv-text'); e.removeAttribute('data-fv-text'); });
+  document.querySelectorAll('[data-fv-content]').forEach(function (e) { e.setAttribute('content', e.getAttribute('data-fv-content')); e.removeAttribute('data-fv-content'); });
+};
+(function () { if (typeof document === 'undefined' || !window.JDJ_FV_ON()) return; window.JDJ_FV_RESTORE(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.JDJ_FV_RESTORE); })();
 /* 서비스 이름 채우기: 화면의 [data-site-name] 칸은 SITE_NAME, [data-brief-name] 칸은 '{SITE_NAME} 모닝 브리핑'(값이 있으면 뒤에 붙임) */
 (function () {
   function fill() {

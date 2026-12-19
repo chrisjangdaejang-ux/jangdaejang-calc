@@ -9,6 +9,9 @@
    화면(시장 온도 assets/temp-view.js·첫 화면 오늘의 집값 소식)·내 비서 도구(assets/assistant-tools.js trade_volume)·tools/volume-test.js 가 함께 씀. window.JDJ_VOL / node require */
 (function (root) {
   'use strict';
+  /* 신고 끝난 달(완결월) 공용 규칙 — assets/period-core.js(지도·통계·원룸이 같은 함수). 화면에서는 이 파일보다 먼저 실음 */
+  const PC = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require('./period-core.js') : root.JDJ_PERIOD;
+  const closedOf = to => PC ? PC.closedMonth(to) : ymAdd(to, -1);   // period-core 를 못 실은 화면(비서 등)도 같은 규칙 — tools/period-core-test.js 가 두 값을 대조
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const DATA = JB.DATA + 'data/';
   /* 종류: f 파일 폴더 · k 월별 칸(여럿이면 더함) · nm 화면 이름 */
@@ -213,7 +216,7 @@
     if (!codes.length) return { ok: false, why: 'noregion', value: { code } };
     const got = await Promise.all(codes.map(c => load('land', c))), Fs = got.filter(Boolean);
     if (!Fs.length) return { ok: false, why: 'nodata' };
-    const to = I.to || Fs[0].to, ok = ymAdd(to, -1);
+    const to = I.to || Fs[0].to, ok = closedOf(to);
     /* 여러 시군구를 더할 때 한 곳이라도 못 받았거나 자료 끝 달이 다르면 합계·증감률을 내지 않음
        (engine #239 ChatGPT 재현: 서울 25곳 중 2곳만 받아도 '서울특별시 497건'으로 답하던 것) */
     const miss = codes.filter((c, i) => !got[i] || String(got[i].to || to) !== String(to));
@@ -423,7 +426,7 @@
     if (got.length < have.length) return have.length > 1 ? { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: got.length } } : { ok: false, why: 'nodata' };
     const to = got.map(s => s.to).sort().pop(), same = got.filter(s => s.to === to);
     if (same.length < got.length) return { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: same.length } };   // 끝 달이 다른 파일이 섞이면 더하지 않음
-    const arr = addTail(got.map(s => s.arr)), ok = ymAdd(to, -1), c = arr && cmpX(arr, to, ok, n);
+    const arr = addTail(got.map(s => s.arr)), ok = closedOf(to), c = arr && cmpX(arr, to, ok, n);
     if (!c) return { ok: false, why: 'nodata' };
     const area = R.area || '전국', F1 = have.length === 1;
     const monthly = [];
@@ -499,7 +502,7 @@
       src: [SRC] };
   }
 
-  const API = { DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, newKindOf, loadX, setToday, jimokOf, JIMOK_KO, LANDW, query };
+  const API = { closedOf, DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, newKindOf, loadX, setToday, jimokOf, JIMOK_KO, LANDW, query };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

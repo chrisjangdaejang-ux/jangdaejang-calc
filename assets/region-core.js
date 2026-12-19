@@ -24,6 +24,8 @@
   const COL = { up: '#E5484D', dn: '#4338CA', flat: '#6B7684', few: '#B0B8C1', seq: '#6D4AFF', na: '#B0B8C1', sale: '#6D4AFF', jeon: '#0E8A7A' };
 
   /* ---------- 연월 ---------- */
+  /* 신고 끝난 달(완결월) 공용 규칙 — assets/period-core.js(지도·통계·원룸이 같은 함수). 화면에서는 이 파일보다 먼저 실음 */
+  const PC = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require('./period-core.js') : root.JDJ_PERIOD;
   function ymAdd(ym, n) { let y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6) + n; while (m > 12) { y++; m -= 12; } while (m < 1) { y--; m += 12; } return y + String(m).padStart(2, '0'); }
   function ymDiff(a, b) { return (+String(b).slice(0, 4) - +String(a).slice(0, 4)) * 12 + (+String(b).slice(4, 6) - +String(a).slice(4, 6)); }
   const ymDot = ym => ym ? String(ym).slice(0, 4) + '.' + (+String(ym).slice(4, 6)) : '';
@@ -65,8 +67,9 @@
       월별 배열의 마지막 칸(자료 끝 달)은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 뺀다 — 통계 화면(stats/·assets/volume-core.js
       '비교 기준 달 ok = to 의 전달')과 같은 정의(engine #381 ChatGPT 12/19: 지도 2404(잠정 포함) ≠ 통계 2511(완결) 불일치) */
   function vol(c) {
-    if (!Array.isArray(c) || c.length < 13) return null;
-    const y1 = sum(c.slice(-13, -1)), y0 = c.length >= 25 ? sum(c.slice(-25, -13)) : null;
+    const k = PC ? PC.LAG : 1;   // 끝에서 k 칸 = 신고 중인 달
+    if (!Array.isArray(c) || c.length < 12 + k) return null;
+    const y1 = sum(c.slice(-(12 + k), -k)), y0 = c.length >= 24 + k ? sum(c.slice(-(24 + k), -(12 + k))) : null;
     return { y1, y0, pct: y0 > 0 ? (y1 / y0 - 1) * 100 : null };
   }
 

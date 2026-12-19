@@ -205,12 +205,13 @@ const ORACLE = {
     const jm = cells[0], pj = J.e && J.e[emd] && J.e[emd].pj && J.e[emd].pj[jm]; if (!pj) return { why: `동·지목 기록 없음(${emd} ${jm})` };
     const where = String(hd.where || '').trim().split(/\s+/).pop();
     return { want: { jm, n: pj[0], med: wonShown(pj[2]), share: pj[5], emd }, got: { jm: cells[0], n: numOf(cells[1]), med: wonOf(cells[2]), share: numOf(cells[3]), emd: where }, key: `${emd} ${jm}`, shown: cells.join(' | ') }; },
-  /* 원룸·투룸: 화면 '월세 (보통)'·'전세 (보통)' 칸 = 원자료에서 따로 계산한 중간값(월세는 소수 첫째 자리, 전세는 만 원 반올림) + 머리의 지역 */
+  /* 원룸·투룸: 화면 '월세 (보통)'·'전세 (보통)' 칸 = 원자료에서 따로 계산한 중간값(월세는 소수 첫째 자리, 전세는 만 원 반올림) + 머리의 지역
+     기간 = 신고 끝난 최근 12개월(자료 끝 달은 신고 중이라 뺌 — 지도·통계와 같은 완결월, 2026-12-20). 시험은 완결월을 따로 셈(끝 달의 전달) */
   '원룸·투룸': (W, q, txt, row, hd) => { const F = oneroomFiles(W, q), M = F.v || F.o || F.d; if (!M) return { why: 'rent/v·rent/o 파일 없음' };
-    const to = String(M.to), lo = +(ymAdd(to, -11) + '01'), D = oneroomDeals(F, lo), w = D.filter(t => t[4] > 0).map(t => t[4]), j = D.filter(t => !(t[4] > 0) && t[3] > 0).map(t => t[3]);
+    const to = ymAdd(String(M.to), -1), lo = +(ymAdd(to, -11) + '01'), hi = +(ymAdd(to, 1) + '01'), D = oneroomDeals(F, lo).filter(t => t[0] < hi), w = D.filter(t => t[4] > 0).map(t => t[4]), j = D.filter(t => !(t[4] > 0) && t[3] > 0).map(t => t[3]);
     const r1 = v => v == null ? null : Math.round(v * 10) / 10, rn = v => v == null ? null : Math.round(v);
     const wr = /월\s*([\d,.]+)\s*만/.exec(hd.wr || ''), jd = valOf(hd.jd || '');
-    return { want: { rent: r1(median(w)), jeon: rn(median(j)), sgg: true, empty: !w.length && !j.length }, got: { rent: wr ? +wr[1].replace(/,/g, '') : (hd.wr === '—' ? null : undefined), jeon: hd.jd === '—' ? null : jd == null ? undefined : jd, sgg: hd.R.g.test(String(hd.h || '').split(/\s+/).find(x => hd.R.g.test(x)) || ''), empty: !!hd.empty }, key: `${q.get('g')} 원룸 최근 12개월(${ymAdd(to, -11)}~${to})` }; }
+    return { want: { rent: r1(median(w)), jeon: rn(median(j)), sgg: true, empty: !w.length && !j.length, per: `${ymAdd(to, -11)}-${to}` }, got: { per: hd.per, rent: wr ? +wr[1].replace(/,/g, '') : (hd.wr === '—' ? null : undefined), jeon: hd.jd === '—' ? null : jd == null ? undefined : jd, sgg: hd.R.g.test(String(hd.h || '').split(/\s+/).find(x => hd.R.g.test(x)) || ''), empty: !!hd.empty }, key: `${q.get('g')} 원룸 최근 12개월(${ymAdd(to, -11)}~${to})` }; }
 };
 /** 정답 ↔ 화면: 정답의 모든 칸이 화면에도 있고(빠진 칸 = 화면에 안 보인 값 → 불일치) 값이 같아야 — 동·이름 같은 열쇠도 예외 없이 */
 const same = (a, b) => !!a && !!b && Object.keys(a).every(k => Object.prototype.hasOwnProperty.call(b, k) && b[k] !== undefined && a[k] === b[k]);
@@ -437,7 +438,8 @@ function judgeOneroomTable(F, rows) {
     const gwn = gw == null ? null : +String(gw).replace(/,/g, '');
     if (numOf(r.nr) !== w.length || numOf(r.nj) !== j.length) why.push(`${ym} 건수 화면 ${numOf(r.nr)}/${numOf(r.nj)} ≠ 원자료 ${w.length}/${j.length}`);
     else if (gwn !== wm || gj !== jm) why.push(`${ym} 화면 월세 ${r.rent}·전세 ${r.jeon} ≠ 원자료 ${wm}·${jm}`);
-    else if (wm != null || jm != null) nv++; });
+    else if (wm != null || jm != null) nv++;
+    if (/신고 중/.test(r.ym) !== (ym === to)) why.push(`${ym} '신고 중' 표시가 ${ym === to ? '없음(자료 끝 달)' : '신고 끝난 달에 붙음'}`); });
   const dup = [...seen].filter(([, c]) => c > 1).map(([k]) => k), miss = months.filter(m => !seen.has(m));
   if ((rows || []).length !== months.length) why.unshift(`표 ${(rows || []).length}줄 ≠ 원자료 달 ${months.length}개`);
   if (dup.length) why.push(`겹친 달 ${dup.join(',')}`); if (miss.length) why.push(`빠진 달 ${miss.slice(0, 3).join(',')}`);
@@ -676,7 +678,7 @@ async function runFlow(p, W, base, C, R, v, start) {
     const hd = Object.assign({ R }, await p.evaluate(([rs, rw]) => { const Rr = document.querySelector(rs) || document, tx = e => e ? e.innerText.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim() : '';
       const tr = rw ? document.querySelector(rw) : null;
       return { h: tx(Rr.querySelector('.dhead h2')), loc: tx(Rr.querySelector('.dhead .loc')), cells: tr ? [...tr.querySelectorAll('td')].map(tx) : [], where: tx(document.getElementById('where')),
-        wr: tx(document.querySelector('[data-n="wr"]')), jd: tx(document.querySelector('[data-n="jd"]')), empty: !!document.getElementById('noDeals') }; }, [C.res, C.row || '']));
+        wr: tx(document.querySelector('[data-n="wr"]')), per: (document.querySelector('[data-n="period"]') || {}).textContent || undefined, jd: tx(document.querySelector('[data-n="jd"]')), empty: !!document.getElementById('noDeals') }; }, [C.res, C.row || '']));
     let o; try { o = ORACLE[C.cat](W, q, res.txt, row, hd); } catch (e) { o = { why: '계산 오류 ' + e.message.slice(0, 60) }; }
     const bump = x => x && Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? v + 1 : v]));
     if (o.why) { r.steps['정답'] = '✗'; r.why.push('정답 계산: ' + o.why); }

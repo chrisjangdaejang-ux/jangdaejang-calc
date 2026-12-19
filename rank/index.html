@@ -15,14 +15,14 @@
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=5" defer></script>
 <script src="../assets/biz.js?v=4" defer></script>
-<title>집예보 주간 순위 — 구별 아파트 시세 변동·미래가치 순위</title>
+<title data-fv-text="집예보 주간 순위 — 구별 아파트 시세 변동·미래가치 순위">집예보 주간 순위 — 구별 아파트 시세 변동 순위</title>
 <meta name="application-name" content="집예보">
 <link rel="canonical" href="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/rank/">
-<meta name="description" content="시·도별로 시·군·구 아파트 평당가가 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지, 앞으로 2년 지역 흐름 점수로 본 구별 미래가치 순위를 한눈에 보세요.">
+<meta name="description" content="시·도별로 시·군·구 아파트 평당가가 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지 순위로 한눈에 보세요." data-fv-content="시·도별로 시·군·구 아파트 평당가가 1개월·3개월·6개월·1년 동안 얼마나 올랐고 내렸는지, 앞으로 2년 지역 흐름 점수로 본 구별 미래가치 순위를 한눈에 보세요.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="집예보">
-<meta property="og:title" content="집예보 주간 순위 — 구별 시세 변동·미래가치 순위">
-<meta property="og:description" content="우리 구 아파트 평당가는 몇 위일까? 상승·하락 순위와 구별 미래가치 순위를 한눈에.">
+<meta property="og:title" content="집예보 주간 순위 — 구별 시세 변동 순위" data-fv-content="집예보 주간 순위 — 구별 시세 변동·미래가치 순위">
+<meta property="og:description" content="우리 구 아파트 평당가는 몇 위일까? 많이 오른 순서·내린 순서를 한눈에." data-fv-content="우리 구 아파트 평당가는 몇 위일까? 상승·하락 순위와 구별 미래가치 순위를 한눈에.">
 <meta property="og:url" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/rank/">
 <meta property="og:image" content="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assets/og/default.png">
 <meta property="og:locale" content="ko_KR">
@@ -137,6 +137,8 @@ const Q = new URLSearchParams(location.search);
    이 화면은 설정 파일을 싣지 않아 같은 값 FV_LIVE 를 둠(tools/fv-gate-test.js 가 대조). 미리 보기: ?preview=fv · jdj_fv_preview=1. 코드는 그대로 */
 const FV_LIVE = false;
 const FV = (() => { try { return (window.JDJ_SITE ? window.JDJ_SITE.FUTURE_ENABLED === true : FV_LIVE) || /[?&]preview=fv(&|$)/.test(location.search) || localStorage.getItem('jdj_fv_preview') === '1'; } catch (e) { return FV_LIVE; } })();
+/* 창 제목·검색 설명: 미래가치를 켜면 원래 글로(assets/config.js JDJ_FV_RESTORE 와 같은 처리 — 이 화면은 설정 파일을 싣지 않음) */
+if (FV) { document.querySelectorAll('[data-fv-text]').forEach(e => { e.textContent = e.getAttribute('data-fv-text'); e.removeAttribute('data-fv-text'); }); document.querySelectorAll('[data-fv-content]').forEach(e => { e.setAttribute('content', e.getAttribute('data-fv-content')); e.removeAttribute('data-fv-content'); }); }
 if (!FV) { const b = document.getElementById('tb-fv'); if (b) b.hidden = true; document.querySelectorAll('[data-fv]').forEach(e => { e.hidden = true; }); }
 const S = { t: (FV ? ['price','fv','move'] : ['price']).includes(Q.get('t')) ? Q.get('t') : 'price', sd: Q.get('sd') || 's00',
   k: R.PERIODS.includes(+Q.get('k')) ? +Q.get('k') : 1, dir: Q.get('dir') === 'down' ? 'down' : 'up', all: false,

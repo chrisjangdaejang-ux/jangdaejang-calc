@@ -37,6 +37,12 @@
   }
   /** 기간 시작 연월일(숫자): 기준 달 to 에서 months 개월(그 달 포함) */
   const fromYmd = (to, months) => Number(ymAdd(to, -(months - 1)) + '01');
+  /** to 달 마지막 날 다음(그 달까지만 셈) — 신고 중인 달을 빼려면 to 에 완결월을 넘김 */
+  const toYmdEnd = to => Number(ymAdd(to, 1) + '01');
+  /* 신고 끝난 달(완결월): assets/period-core.js 공용 규칙(지도·통계와 같은 정의) — 화면은 이 파일보다 먼저 실음 */
+  const PC = (typeof module !== 'undefined' && module.exports && typeof require === 'function') ? require('./period-core.js') : root.JDJ_PERIOD;
+  /** 자료 끝 달 → 시세 계산에 쓰는 마지막 달(신고 끝난 달) */
+  const closedTo = to => PC ? PC.closedMonth(to) : ymAdd(to, -1);
 
   /** 전월세 계약 모으기 — files {v, o}(rent/v·rent/o 파일, 없으면 null), o {band, dong, to, months(기본 36 = 자료 창 전체)}
       → 최신순 [{k, dong, name, jibun, ymd, area, floor, dep, rent, ct(0 신규·1 갱신·2 미기재)}] */
@@ -58,9 +64,9 @@
   const isNew = d => d.ct !== 1;
   /** 최근 months 개월 신규·미기재 계약 → {wolse:{n, dep, rent}, jeonse:{n, dep}, renew(뺀 갱신 수), from, to} */
   function rentStats(deals, to, months) {
-    months = months || 12; const lo = fromYmd(to, months), w = [], j = []; let renew = 0;
+    months = months || 12; const lo = fromYmd(to, months), hi = toYmdEnd(to), w = [], j = []; let renew = 0;
     for (const d of deals) {
-      if (d.ymd < lo) continue;
+      if (d.ymd < lo || d.ymd >= hi) continue;
       if (!isNew(d)) { renew++; continue; }
       if (d.rent > 0) w.push(d); else if (d.dep > 0) j.push(d);
     }
@@ -104,7 +110,7 @@
   }
   /** 최근 months 개월 매매(직거래 제외 — 가족 간 거래 등이 섞일 수 있어서) → {n, amt, direct} */
   function saleStats(deals, to, months) {
-    months = months || 12; const lo = fromYmd(to, months), s = deals.filter(d => d.ymd >= lo);
+    months = months || 12; const lo = fromYmd(to, months), hi = toYmdEnd(to), s = deals.filter(d => d.ymd >= lo && d.ymd < hi);
     return { n: s.filter(d => !d.direct).length, amt: dist(s.filter(d => !d.direct).map(d => d.amt)), direct: s.filter(d => d.direct).length, from: ymAdd(to, -(months - 1)), to: String(to) };
   }
   /** 단독·다가구(rent/d 파일) — 크기에 가까운 계약면적대 행: 동마다 최근 값 [{dong, area, nj, nw, j:{v, at}, wd:{v, at}, wr:{v, at}}]
@@ -135,7 +141,7 @@
   const ymKo = ym => ym ? `${String(ym).slice(0, 4)}년 ${parseInt(String(ym).slice(4, 6), 10)}월` : '';
   const ymdDot = ymd => { const s = String(ymd); return `${s.slice(2, 4)}.${s.slice(4, 6)}` + (s.length >= 8 && s.slice(6, 8) !== '00' ? '.' + s.slice(6, 8) : ''); };
 
-  const API = { BANDS, D_BAND, KL, bandOf, bandOfArea, ymAdd, monthsFrom, q, dist, rentDeals, isNew, rentStats, monthly, convRate, saleDeals, saleStats, houseRows, dongs, won, ymKo, ymdDot };
+  const API = { closedTo, BANDS, D_BAND, KL, bandOf, bandOfArea, ymAdd, monthsFrom, q, dist, rentDeals, isNew, rentStats, monthly, convRate, saleDeals, saleStats, houseRows, dongs, won, ymKo, ymdDot };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ONEROOM = API;
 })(typeof window !== 'undefined' ? window : this);
