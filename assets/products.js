@@ -113,11 +113,12 @@
       href: 'jeonse/guard/', cta: '더 지킬 집 신청하기',
       sample: { title: '예시 · 예시빌라 302호', rows: [['지켜보는 기간', '2026. 12. 1. ~ 2027. 2. 28.(3개월 · 90일)'], ['마지막 확인', '오늘 아침 — 변동 없음'], ['알림 예시', '근저당 새로 설정 — 주의 · 집주인에게 사유를 묻고 보증보험 가입 여부를 확인해요']] } },
     { id: 'read', group: 'jeonse', name: '등기 바로 확인 + 쉽게 읽는 등기부', sub: '등기부 1건', amount: 1500, unit: '1회',
-      includes: ['등기 고유번호만 넣으면 지금 등기부를 바로 열어 확인(법원 수수료 포함)', '쉽게 읽는 등기부: 소유자·근저당·압류·경매·신탁을 쉬운 말로 풀어 드림', '전세 안전 점검의 선순위 채권 칸을 자동으로 채움'],
+      includes: ['등기 고유번호로 최신 등기부 1건 열람(법원 열람 수수료 포함)', '소유자·근저당·압류·가압류·경매·신탁 등 권리관계와 확인해야 할 점을 쉽게 정리', '등기부에서 읽은 채권최고액 등 선순위 채권 내역과 합계 확인', '시세·보증금 등 계약 조건을 넣어 경매 매각가에 따른 보증금 회수액 참고 계산'],
+      related: { title: '전세 안전 점검에서 추가로 비교할 내용(별도 무료)', text: '선택한 집의 실거래 자료가 있으면 매매 시세·전세가율을 비교하고, 보증금·주택가격 등 조건을 넣어 HUG 보증 기준을 점검할 수 있어요. 실제 가입·대출 가능 여부와 건축물대장·계약서·세금·다른 세입자 보증금은 별도 확인이 필요해요.' },
       excludes: ['결과는 이 화면에 한 번만 보여 드리고 저장하지 않아요. 공식 발급본이 필요하면 인터넷등기소에서 따로 발급해요.', '직접 뗀 등기부를 올리면 쉽게 읽는 등기부는 무료예요.', '법률 판단이 아니며 보증금 반환을 보장하지 않아요.'],
       delivery: '결제 즉시 이 화면에서', validity: '한 번 열람', refund: '열람 결과를 받기 전에는 전액 환불돼요. 받은 뒤에는 디지털 콘텐츠라 청약철회가 제한되지만, 오류로 못 받았으면 전액 환불해 드려요.', refundHref: 'refund/',
       href: 'jeonse/safety/', cta: '전세 안전 점검에서 확인',
-      sample: { title: '예시 · 예시빌라 302호', rows: [['소유자', '김○○(2019년부터)'], ['근저당', '1건 · 채권최고액 1억 2,000만 원 — 주의'], ['압류·경매·신탁', '없음']] } },
+      sample: { title: '예시 · 가상 전세 계약', rows: [['소유권', '소유자 김○○ · 등기 접수일 2019.06.10'], ['근저당', '1건 · 채권최고액 1억 2,000만 원(실제 대출 잔액과 다를 수 있어요)'], ['압류·가압류·경매·신탁', '가상 등기부에서 발견되지 않음'], ['내 계약 조건', '가정한 시세 4억 원 · 보증금 2억 5,000만 원'], ['경매 회수액 참고', '시세의 80%인 3억 2,000만 원에 매각되고 위 채권 1억 2,000만 원을 먼저 받는다고 가정하면 2억 원이 남아요(보증금 대비 5,000만 원 부족)'], ['계약 전 확인', '실제 선순위·세금·다른 세입자 보증금·배당 순서·경매비용을 별도 확인해요']] } },
     /* 분양 상담 연결(광고주용, 대표 승인 2026-11-27) — LEADS_ENABLED 가 true 가 아니면 표·예시 목록에 나오지 않음(gate). 금액은 assets/leads-core.js LD_PRICE 와 같게(tools/leads-test.js 대조) */
     { id: 'lead_credit', group: 'ad', gate: 'LEADS_ENABLED', name: '분양 상담 연결 크레딧', sub: '시행사·분양대행사 · 상담 신청 1건부터', amount: 20000, from: true, unit: '건',
       includes: ['휴대폰 확인을 마치고 이 회사에 연락처를 주는 데 따로 동의한 손님의 상담 신청만 받아요', '상담 준비 정도 등급(A·B·C)과 손님이 고른 항목(희망 시간·예산 구간 등)을 함께 받아요',
@@ -164,6 +165,7 @@
     + '.jpt-sm{display:inline-flex;align-items:center;min-height:44px;font-size:13.5px;font-weight:700;color:#4338CA!important;text-decoration:underline;text-underline-offset:3px}'
     + '.jpt-go:focus-visible,.jpt-sm:focus-visible{outline:3px solid #191F28;outline-offset:2px}'
     + '.jpt-soon{display:block;margin-top:6px;font-size:12.5px;color:#6B7684}'
+    + '.jpt-rp{margin:10px 0;padding:10px 12px;border:1px solid #DADFFB;border-radius:10px;background:#fff;font-size:13px;line-height:1.55;word-break:keep-all}.jpt-rp summary{cursor:pointer;font-size:13.5px;font-weight:800;color:#4338CA;min-height:36px;display:list-item;padding:5px 0}.jpt-rp .jpt-m{grid-template-columns:minmax(0,1fr);gap:2px}.jpt-rp .jpt-m dd{margin:0 0 7px}.jpt-rp summary:focus-visible{outline:3px solid #191F28;outline-offset:2px}'
     + '.jpt.jpt-info{background:#F7F8FF;border-color:#DADFFB}'
     + '.jpc{width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.5;word-break:keep-all}.jpc th,.jpc td{border-top:1px solid #E5E8EB;padding:10px 8px;text-align:left;vertical-align:top}'
     + '.jpc thead th{background:#F2F4F6;font-size:12.5px;color:#4E5968}.jpc ul{margin:0;padding-left:16px}.jpc .nm{font-weight:800;color:#191F28}.jpc .pr{font-weight:800;white-space:nowrap}.jpc small{color:#6B7684}'
@@ -189,6 +191,7 @@
       + (p.sub ? '<div class="jpt-sub">' + esc(p.sub) + '</div>' : '')
       + '<ul class="jpt-inc" aria-label="담긴 내용">' + p.includes.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'
       + pvs.map(function (x) { return '<p class="jpt-p"><span class="jpt-k">미리 보기' + (x.k ? ' · ' + esc(x.k) : '') + '</span>' + esc(x.t) + '</p>'; }).join('')
+      + (p.id === 'read' ? '<details class="jpt-rp"><summary>결제 전 분석 결과 예시 보기(가상 사례)</summary><p class="jpt-d">실제 조회 결과가 아닌 가상의 숫자예요. 경매 계산은 법률 판단이나 보증이 아니며, 확인하지 못한 권리와 금액은 원본·추가 서류로 확인해야 해요.</p><dl class="jpt-m">' + p.sample.rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl></details>' + '<div class="jpt-rp"><b>' + esc(p.related.title) + '</b><p class="jpt-d">' + esc(p.related.text) + '</p></div>' : '')
       + (o.desc ? '<p class="jpt-d">' + esc(o.desc) + '</p>' : '')
       + (ex.length ? '<p class="jpt-ex"><b>들어 있지 않아요</b> ' + ex.map(esc).join(' ') + '</p>' : '')
       + '<dl class="jpt-m"><dt>받는 방식</dt><dd>' + esc(p.delivery) + '</dd><dt>기간</dt><dd>' + esc(p.validity) + '</dd>'
