@@ -31,7 +31,18 @@ function plan(om, st, today, now, kstMin, omAt) {
   if (now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 화면 표시 기록 없음 — ' + (last ? '대표 기기 알림이 원고 확인을 가져감(마지막 ' + hm(last) + ' KST) · 화면 표시 기록은 없음' : '대표 기기 알림이 원고 확인을 가져간 기록 없음(알림을 못 받았거나 아직 열지 않음)'), peekAt: last };
   return { ok: true, why: '오늘 원고 ' + om.id + ' 접수됨, 표시 대기(30분 안) · ' + detail, peekAt: last };
 }
-module.exports = { plan };
+/* 12/20 진단(대표 09:00 '앱엔 왔는데 비서톡 알림이 안 왔다'): 오늘 발송 기록·발송 로그·대표 기기 목록을 숫자·상태만 출력(주소·키·본문 없음, 기기 번호는 앞 6자만) */
+function diag(st, tg, today) {
+  const hm = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16);
+  const dayOf = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
+  const out = [];
+  ((st && st.ledger) || []).filter(x => x && x.day === today).forEach(x => out.push('기록 ' + hm(x.at) + ' ' + x.mid + ' ' + x.status + (x.shown ? ' 표시 ' + hm(x.shown) : '') + (x.peek ? ' 조회 ' + hm(x.peek) : '')));
+  ((st && st.log) || []).filter(e => e && dayOf(e.at) === today).forEach(e => out.push('로그 ' + hm(e.at) + ' ' + String(e.mid || '').slice(0, 40) + ' ' + String(e.result || '').replace(/https?:\/\/\S+/g, '[주소]').slice(0, 160)));
+  if (tg && tg.ok) out.push('대표 기기 ' + (tg.items || []).length + '대(대표 표시 줄 ' + (tg.own || 0) + ' · 공개 키 없음 ' + (tg.noKey || 0) + ') ' + (tg.items || []).map(t => String(t.id || '').slice(0, 6) + '@' + (/^https:\/\/([^/]+)/.exec(String(t.e || '')) || [])[1]).join(', '));
+  else out.push('대표 기기 목록 확인 실패');
+  return out;
+}
+module.exports = { plan, diag };
 if (require.main === module) (async () => {
   const tok = process.env.PUSH_TOKEN;
   if (!tok) { console.log('PUSH_TOKEN 없음'); process.exit(1); }
@@ -44,6 +55,7 @@ if (require.main === module) (async () => {
   const k = new Date(Date.now() + 9 * 3600000), today = k.toISOString().slice(0, 10), kstMin = k.getUTCHours() * 60 + k.getUTCMinutes();
   const p = plan(om, st, today, Date.now(), kstMin, omAt);
   console.log('대표 비서톡 표시 확인: ' + p.why);
+  try { const tg = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushOmTargets', tok }), redirect: 'follow' }).then(x => x.json()).catch(() => null); diag(st, tg, today).forEach(l => console.log('  ' + l)); } catch (e) { console.log('  진단 실패'); }
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '대표 비서톡 표시 확인: ' + p.why + '\n');
   process.exit(p.ok ? 0 : 1);
 })();
