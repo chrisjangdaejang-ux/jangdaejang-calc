@@ -25,5 +25,14 @@ function check(name,fn){fn();n++;console.log('통과: '+name)}
   const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
   check('답변 화면 HTML: 표 3건과 실제 전체보기 링크/단가/기준 표기',()=>{const html=HY.html({kind:'ai',t:'테스트 답변',tbl:r.tbl,tradeTables:r.tradeTables},{esc,href:u=>'../'+u});assert(html.includes('최근 공개 거래 전체 보기 (6건)'));assert(html.includes('전용 3.3㎡당'));assert(html.includes('대지권 3.3㎡당'));assert(html.includes('asst_trade_all'));assert(html.includes('../villa/trades/?g=30140'));assert(html.includes('구역 내부 거래로 확인된 것은 아님'));assert(!html.includes('이력전용'))});
   check('전체 조회 화면 존재·같은 데이터 함수·추가 펼치기',()=>{const f=fs.readFileSync(require('node:path').join(__dirname,'../villa/trades/index.html'),'utf8');assert(f.includes('P.tradeRows(b,h,d,range)'));assert(f.includes("get('h/'+g)"));assert(f.includes("show(t.rows.length)"));assert(f.includes('전체 거래 펼치기'))});
+  // 브라우저 없이 DOM과 공개 JSON 응답만 모의해 페이지의 실제 이벤트 코드를 실행한다.
+  const html = fs.readFileSync(require('node:path').join(__dirname,'../villa/trades/index.html'),'utf8');
+  const script = html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+  const els = {};
+  function node(tag) { return {tag,children:[],hidden:false,textContent:'',appendChild(x){if(x.tag==='fragment')this.children.push(...x.children);else this.children.push(x);return x},addEventListener(k,f){this[k]=f}}; }
+  const many = {...h,ta:{'문화동|1|테스트빌라':Array.from({length:123},()=>[20261219,82.644625,2,30000,0])}};
+  const doc = {getElementById:id=>els[id]||(els[id]=node(id)),createElement:tag=>node(tag),createDocumentFragment:()=>node('fragment')};
+  await require('node:vm').runInNewContext(script,{window:{JDJ_REDEVPICK:P},location:{search:'?g=30140&d='+encodeURIComponent('문화동')+'&from=20241201&to=20261220',pathname:'/jangdaejang-calc/villa/trades/'},URLSearchParams,document:doc,fetch:async url=>({ok:true,json:async()=>url.includes('/h/')?many:b})});
+  check('전체 조회 이벤트: 50건 최초 → 100건 → 123건 모두 펼치기',()=>{assert.equal(els.rows.children.length,50);assert.equal(els.more.hidden,false);els.more.click();assert.equal(els.rows.children.length,100);els.all.click();assert.equal(els.rows.children.length,123);assert.equal(els.more.hidden,true);assert.equal(els.all.hidden,true);assert(els.count.textContent.includes('123 / 123'))});
   console.log(n+'개 검증 묶음 통과');
 })().catch(e=>{console.error(e);process.exitCode=1});
