@@ -71,6 +71,8 @@ function boot(opt) {
   let src = read('tools/agent-backend.gs');
   if (opt.viewDays) src = src.replace(/const VIEW_DAYS = \d+;/, 'const VIEW_DAYS = ' + opt.viewDays + ';');
   if (opt.paidOpen) src = src.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;');
+  /* 리포트 결제 흐름(심사·판매)은 단지 리포트·비교 패키지가 열린 2차 출시 상태(v184 FUTURE_SALE_OPEN)로 검증 — 닫힘(1차)은 tools/fv-sale-gate-test.js */
+  if (opt.fvClosed !== true) src = src.replace('const FUTURE_SALE_OPEN = false;', 'const FUTURE_SALE_OPEN = true;');
   vm.runInContext(src + '\n;globalThis.__T = { OC, KC, ST, kcpTermCheck, pgCall, kcpMode, kcpOrderIdOf, VIEW_DAYS, kcpGoodExpr };', ctx);
   ctx.bIsAdmin = k => k === 'ADMIN'; ctx.sessionUser = s => (s === 'adm' ? { k: 'ADMIN' } : s === 'usr' ? { k: 'U1' } : null);
   const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);

@@ -31,3 +31,9 @@ for (const peek of [0, T - M]) for (const shown of [0, T]) {
   assert.ok(!plan(om, state, d, T, 600, T - 10*M).why.includes('미리 보기'));
 }
 console.log('owner-shown-check ' + n + '/' + n);
+{ // 12/20 진단 출력: 주소·키는 나오지 않고 오늘 것만
+  const { diag } = require('./owner-shown-check.js'); const T0 = Date.parse('2026-12-19T23:30:00Z');
+  const L = diag({ ok: true, ledger: [{ day: '2026-12-20', at: T0, mid: 'owner-20261220-v1', status: 'accepted' }, { day: '2026-12-19', at: T0 - 864e5, mid: 'x', status: 'accepted' }], log: [{ at: T0, mid: 'owner-20261220-v1', result: 'sent:cf 1/2' }] },
+    { ok: true, own: 2, noKey: 0, items: [{ id: 'abcdef0123456789abcdef0123456789', e: 'https://fcm.googleapis.com/fcm/send/SECRET', p: 'PKEY', a: 'AKEY' }] }, '2026-12-20');
+  assert.strictEqual(L.length, 3); assert.ok(/08:30 owner-20261220-v1 accepted/.test(L[0]) && /sent:cf 1\/2/.test(L[1]) && /abcdef@fcm\.googleapis\.com/.test(L[2]), L.join('|'));
+  assert.ok(!/SECRET|PKEY|AKEY|0123456789/.test(L.join('|'))); n++; }

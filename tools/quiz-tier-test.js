@@ -38,7 +38,7 @@ check('다음 등급 안내: 달인은 참여자 100명 이상일 때 뽑는다�
 check('다음 등급 안내', JSON.stringify(P.next(TB[2]).need) === JSON.stringify(['예측 18번 더', '정확도 55% 이상']));
 
 /* ---------- ② 서버 ---------- */
-const mk = paid => require('./gs-harness')({ now: '2027-01-04T10:00:00+09:00', patch: paid ? g => g.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;') : null,
+const mk = paid => require('./gs-harness')({ now: '2027-01-04T10:00:00+09:00', patch: paid ? g => g.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;').replace('const FUTURE_SALE_OPEN = false;', 'const FUTURE_SALE_OPEN = true;') : null,   /* 단지 리포트 이용권은 2차 출시(v184) 상태로 — 닫힘은 tools/fv-sale-gate-test.js */
   data: { 'quiz/week.json': { v: 1, open: [], wait: [], done: qs.map(q => Object.assign({ t: '문제', opts: [{ k: 'up', t: '오른다' }, { k: 'dn', t: '내린다' }], why: '근거' }, q)) } } });
 function seed(E) {
   const ss = [1, 2, 3].map(i => E.member(i, {}));

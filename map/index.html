@@ -47,7 +47,7 @@
 <script src="../assets/watch-core.js?v=2"></script>
 <script src="../assets/amem.js?v=5"></script>
 <script src="../assets/watch.js?v=10"></script>
-<script src="../assets/period-core.js?v=1"></script>
+<script src="../assets/period-core.js?v=2"></script>
 <script src="../assets/region-core.js?v=4"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/temp-core.js?v=1"></script>
@@ -478,7 +478,9 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
 var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
 (function(){
 'use strict';
-const C = window.JDJ_MAPC, M = window.JDJ_MINE, E = window.JDJ_MAPE, PL = window.JDJ_PLAIN, NAR = window.JDJ_NAR, RC = window.JDJ_REGC;
+const C = window.JDJ_MAPC, M = window.JDJ_MINE, E = window.JDJ_MAPE, PL = window.JDJ_PLAIN, NAR = window.JDJ_NAR, RC = window.JDJ_REGC, PDC = window.JDJ_PERIOD;
+/* 구별 거래량 비교 기간(실제 날짜): 자료 끝 달(index.json months 마지막)의 전달까지 12개월 · 자료를 받은 날(index.json updated) — assets/period-core.js volLabel */
+function volL(){ const vt = IX && IX.months ? String(IX.months[IX.months.length - 1]) : ''; return PDC && vt ? PDC.volLabel(RC.ymAdd(vt, -1), 12, IX.updated) : null; }
 const DATA = JB.DATA + 'data/';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1231,9 +1233,10 @@ function regGu(r, sd, R, ind){
   } else if (ind.id === 'vol') {
     const v = RC.vol(x.c);
     h = `${nm} ${v && v.pct != null ? sgnB(v.pct) : ''}`;
-    const vt = IX && IX.months ? String(IX.months[IX.months.length - 1]) : '', vok = vt ? RC.ymAdd(vt, -1) : '';
-    kv = v ? `<span>${vok ? esc(RC.ymDot(RC.ymAdd(vok, -11))) + '~' + esc(RC.ymDot(vok)) : '최근 12개월'} <b>${RC.n0(v.y1)}건</b></span>${v.y0 != null ? `<span>그 전 12개월 <b>${RC.n0(v.y0)}건</b></span>` : ''}` : '';
-    if (v && vt) more = `<p class="rp-gpast">${esc(ymKo(vt))}은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요 — 통계 화면과 같은 기준이에요.</p>`;
+    /* 기간은 실제 날짜로(대표 2026-12-20 08:02 '통계가 있는 날짜로 표기') — 건수 비교라 신고 끝난 달까지(assets/period-core.js volLabel) */
+    const VL = volL();
+    kv = v ? `<span>${VL ? esc(VL.span) : '최근 12개월'} <b>${RC.n0(v.y1)}건</b></span>${v.y0 != null ? `<span>그 전 12개월${VL ? '(' + esc(PDC.dayKo(VL.yago.from)) + ' ~ ' + esc(PDC.dayKo(VL.yago.to)) + ')' : ''} <b>${RC.n0(v.y0)}건</b></span>` : ''}` : '';
+    if (v && VL) more = `<p class="rp-gpast" data-n="volPeriod">${esc(VL.text)} — 통계 화면과 같은 기준이에요.</p>`;
   } else if (ind.id === 'sup') {
     const s = g.sup || [0, 0, 0, 0];
     h = `${nm} <em>${RC.n0(s[0] + s[1] + s[2])}세대</em> <small>3년 안 입주 예정</small>`;
@@ -1255,7 +1258,8 @@ function regGu(r, sd, R, ind){
 }
 function regRank(rows, ind){
   const L = RC.rank(rows), max = Math.max(0, ...L.map(r => Math.abs(r.st.v || 0))), dv = !!DIV[ind.id];
-  const head = { price: '구별 가격 변화', vol: '구별 거래량 증감(신고 끝난 최근 12개월)', sup: '구별 입주 예정(3년 안)', uns: '구별 미분양', jr: '구별 전세가율', out: '구별 외지인 매입 비율', dev: '구별 정비구역 수' }[ind.id];
+  const VLh = ind.id === 'vol' ? volL() : null;
+  const head = { price: '구별 가격 변화', vol: VLh ? `구별 거래량 증감(${VLh.span} 계약)` : '구별 거래량 증감(신고 끝난 최근 12개월)', sup: '구별 입주 예정(3년 안)', uns: '구별 미분양', jr: '구별 전세가율', out: '구별 외지인 매입 비율', dev: '구별 정비구역 수' }[ind.id];
   return `<div class="rp-rank"><h4>${head}</h4>` + L.map(r => {
     const v = r.st.v, w = v == null || !max ? 0 : Math.abs(v) / max * (dv ? 50 : 100);
     const col = r.st.tone === 'few' ? '#B0B8C1' : dv ? (v >= 0 ? RC.COL.up : RC.COL.dn) : RC.COL.seq;
@@ -1268,7 +1272,8 @@ function regSrc(ind, R, cur){
   const ixn = cur && cur.st && cur.st.src === 'idx' ? ((src.ix || {})[REG.freq === 'w' ? 'ws' : 'ms'] || {}) : null;
   if (ind.id === 'price') return ixn ? `출처: 한국부동산원 ${REG.freq === 'w' ? '주간' : '월간'} 아파트 매매가격지수${ixn.desc ? '(' + esc(ixn.desc) + ' 기준)' : ''}. 평당가는 국토교통부 실거래가(${esc(ymKo(to))}까지).`
     : `출처: 국토교통부 아파트 매매·전월세 실거래가(${esc(ymKo(to))}까지, 직거래·해제 제외). 평당가 = 전용 3.3㎡당 값, 구 안 모든 거래의 3개월 중간값이에요. 증감은 고른 기간 처음 달과 마지막 달 평당가를 비교했어요.`;
-  if (ind.id === 'vol') return `출처: 국토교통부 아파트 매매 실거래가(${esc(ymKo(to))}까지 신고분, 직거래 제외). 신고가 끝난 최근 12개월(${esc(ymKo(RC.ymAdd(to, -12)))}~${esc(ymKo(RC.ymAdd(to, -1)))}) 거래 건수를 그 전 12개월과 비교했어요. 가장 최근 달(${esc(ymKo(to))})은 신고가 아직 들어오는 중이라 비교에서 뺐어요(통계 화면과 같은 기준).`;
+  if (ind.id === 'vol') { const VL = volL(); if (VL) return `출처: 국토교통부 아파트 매매 실거래가(직거래 제외). ${esc(VL.text)}. 이 기간 거래 건수를 그 전 12개월(${esc(PDC.dayKo(VL.yago.from))} ~ ${esc(PDC.dayKo(VL.yago.to))} 계약)과 비교했어요(통계 화면과 같은 기준).`;
+    return `출처: 국토교통부 아파트 매매 실거래가(${esc(ymKo(to))}까지 신고분, 직거래 제외). 신고가 끝난 최근 12개월(${esc(ymKo(RC.ymAdd(to, -12)))}~${esc(ymKo(RC.ymAdd(to, -1)))}) 거래 건수를 그 전 12개월과 비교했어요. 가장 최근 달(${esc(ymKo(to))})은 신고가 아직 들어오는 중이라 비교에서 뺐어요(통계 화면과 같은 기준).`; }
   if (ind.id === 'jr') return `출처: 국토교통부 아파트 매매·전월세 실거래가(${esc(ymKo(to))}까지). 전세가율 = 구 전체 전셋값 ÷ 집값이에요.`;
   if (ind.id === 'sup') return `출처: ${esc((src.sup || {}).nm || '청약홈 분양 모집공고')}${(src.sup || {}).at ? '(' + esc(src.sup.at) + ' 확인)' : ''}. 공고의 입주예정월·공급 세대를 더했어요. 재건축·재개발 조합원 몫은 공고에 없어 빠져요.`;
   if (ind.id === 'uns') return `출처: ${esc((src.uns || {}).nm || '')}${(src.uns || {}).ym ? '(' + esc(ymKo(src.uns.ym)) + ' 기준)' : ''}.`;
