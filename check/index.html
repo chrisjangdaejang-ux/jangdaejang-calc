@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=7"></script>
+<script src="../assets/check-core.js?v=9"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -25,14 +25,14 @@
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/pwa.js?v=5" defer></script>
-<script src="../assets/reg-zones.js?v=2"></script>
+<script src="../assets/reg-zones.js?v=3"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
-<script src="../assets/mine-core.js?v=27"></script>
+<script src="../assets/mine-core.js?v=28"></script>
 <script src="../assets/ask-core.js?v=17"></script>
-<script src="../assets/ask.js?v=24"></script>
-<script src="../assets/price-sheet.js?v=31"></script>
+<script src="../assets/ask.js?v=25"></script>
+<script src="../assets/price-sheet.js?v=36"></script>
 <script src="../assets/plain-words.js?v=23"></script>
-<script src="../assets/products.js?v=8"></script>
+<script src="../assets/products.js?v=9"></script>
 <script src="../assets/land-core.js?v=2"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -545,7 +545,8 @@ async function readText(text, auto) {
   S.parsed = p; S.item = null;
   stat('feature_use', { feature: 'check_paste' });
   /* 이름에 '빌라'가 든 아파트(실거래 아파트 자료의 '대우빌라' 등 — 실사용 시험 12/17 통영): 그 지역 아파트 자료에 이름이 맞는 단지가 있으면 아파트로 */
-  if (p.type === 'villa' && S.t === 'apt' && p.name && (p.dong || p.sgg) && !/다세대|연립|도시형/.test(text)) {
+  /* 단, '드림하우스 빌라 전세'처럼 '빌라'를 따로 띄어 쓴 글은 사용자가 종류를 밝힌 것이라 빌라 그대로(12/20 화면 실사용 시험 — 용산 효창동) */
+  if (p.type === 'villa' && S.t === 'apt' && p.name && (p.dong || p.sgg) && !/다세대|연립|도시형/.test(text) && !/(?:^|[\s,·/(\[])빌라(?=[\s,·/)\]]|$)/.test(text)) {
     try { const res0 = await findApt(aptQuery(p), p); if (res0 && res0.list.length && CK.inRegion(res0.list.slice(0, 3), { dong: p.dong, sgg: p.sgg }, p.name, sggName).length) p.type = 'apt'; } catch (e) {}
   }
   if (p.type !== S.t && (auto || S.t === 'apt')) setType(p.type, true);

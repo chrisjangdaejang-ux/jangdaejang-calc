@@ -68,5 +68,66 @@ for (const f of ['index.html', 'mine/index.html', 'map/index.html', 'rank/index.
 check('⑤ 켜면 되돌리는 처리: config(JDJ_FV_RESTORE)·순위 화면 안', /window\.JDJ_FV_RESTORE = function/.test(cfg) && /if \(!window\.JDJ_FV_ON\(\)\) return; window\.JDJ_FV_RESTORE\(\)/.test(cfg.replace(/typeof document === 'undefined' \|\| /, '')) && /if \(FV\) \{ document\.querySelectorAll\('\[data-fv-text\]'\)/.test(rank));
 check('⑤ 제목을 바꾸는 화면(내 집 시세·지도·홈)은 config.js 를 실음', ['index.html', 'mine/index.html', 'map/index.html'].every(f => /assets\/config\.js/.test(read(f))));
 
-console.log(`\nfv-gate-test: ${ok} 통과, ${bad} 실패`);
-process.exit(bad ? 1 : 0);
+/* ⑥ 1차 출시 미래가치 노출 없음(대표 2026-12-20 08:02) — 미래가치 전용 화면·소개·요인·비서 답 */
+const FVP = ['value/index.html', 'track/index.html', 'track/detail/index.html', 'guide/method/index.html'];
+for (const f of FVP) {
+  const h = read(f), head = h.slice(0, h.indexOf('</head>'));
+  check(`⑥ ${f}: <head> 안에서 assets/fv-page.js 를 동기로 실음(본문 전에 가림)`, /<script src="[./]*assets\/fv-page\.js\?v=\d+" data-base="[./]+"><\/script>/.test(head));
+  check(`⑥ ${f}: 검색 제외(noindex) — 엔진 seo_pages 가 sitemap 에서도 뺌`, /<meta name="robots" content="noindex" data-fv-noindex>/.test(head));
+}
+const pgs = read('sitemaps/pages.xml');
+check('⑥ sitemap(pages.xml)에 value/·track/·track/detail/·guide/method/ 없음', !/jangdaejang-calc\/(value|track|track\/detail|guide\/method)\/</.test(pgs));
+check('⑥ llms.txt 에 적중 기록 화면·미래가치 점수 안내 없음', !/track\//.test(read('llms.txt')) && !/미래가치 점수는/.test(read('llms.txt')));
+/* fv-page.js 를 가짜 문서로 돌려 봄: 꺼짐 → 안내 칸 + 본문 숨김 CSS / 켜짐 → 아무것도 안 함 */
+function runPage(site, search) {
+  const added = [], cls = new Set(), main = { kids: [], querySelector: () => null, insertBefore(n) { this.kids.unshift(n); }, firstChild: null };
+  const badge = { textContent: '미래가치' };
+  const doc = { readyState: 'complete', currentScript: { getAttribute: () => '../' }, documentElement: { classList: { add: c => cls.add(c) }, appendChild: n => added.push(n) },
+    head: { appendChild: n => added.push(n) }, title: 'x', createElement: () => ({ setAttribute() {}, style: {} }), addEventListener() {},
+    querySelector: q => q === 'main' ? main : q === 'header.top .badge' ? badge : null };
+  const win = { JDJ_SITE: site };
+  new Function('window', 'document', 'location', 'localStorage', read('assets/fv-page.js'))(win, doc, { search: search || '' }, { getItem: () => null });
+  return { cls, added, main, badge, doc, win };
+}
+const off = runPage({ FUTURE_ENABLED: false }), onR = runPage({ FUTURE_ENABLED: true }), pv = runPage({}, '?preview=fv');
+check('⑥ fv-page: 꺼짐 → html.fv-off + 본문 숨김 CSS + 안내 칸', off.cls.has('fv-off') && off.added.some(n => /html\.fv-off main>\*:not\(\.fvp\)\{display:none!important\}/.test(n.textContent || '')) && off.main.kids.length === 1);
+const note = off.main.kids[0] && off.main.kids[0].innerHTML || '';
+check('⑥ fv-page 안내: \'미래가치는 2차 출시 때 열려요\' + 지금 쓸 수 있는 화면(내 집 시세·지도·통계·전월세) · 점수·적중 숫자 없음', /미래가치는 2차 출시 때 열려요/.test(note) && ['mine/', 'map/', 'stats/', 'jeonse/'].every(x => note.includes('href="../' + x + '"')) && !/\d+점|적중/.test(note), note);
+check('⑥ fv-page: 돌아가기 줄 화면 이름 가림 + \'← 미래가치로\' 단추 글 → \'← 이전으로\'', /html\.fv-off \.jbk-bc\{display:none!important\}/.test(read('assets/fv-page.js')) && /미래가치\|적중\|점수\/\.test\(bs\[i\]\.textContent\)\) bs\[i\]\.textContent = '← 이전으로'/.test(read('assets/fv-page.js')));
+check('⑥ about/ 항목 수 굵은 글(\'지금 점수에 써요\')도 켰을 때만', /JDJ_FV_ON && JDJ_FV_ON\(\) \? JDJ_STRENGTH\.count/.test(read('about/index.html')));
+check('⑥ 통계(stats/) 화면 글에 미래가치 없음', !/미래가치/.test(read('stats/index.html').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '')));
+check('⑥ 길잡이 고민 목록(scenarios.json) 설명에 \'보유 단지 점수\' 없음(1차 출시 점수 노출 없음)', !/보유 단지 점수/.test(read('assets/guide/scenarios.json')));
+check('⑥ fv-page: 켜짐(FUTURE_ENABLED)·미리 보기(?preview=fv) → 손대지 않음', !onR.cls.size && !onR.main.kids.length && !pv.cls.size && !pv.main.kids.length);
+/* about/ — 가린 상태 글에 점수·미래가치·적중 없음 */
+const ab = read('about/index.html'), abBody = ab.slice(ab.indexOf('<body'), ab.indexOf('<script', ab.indexOf('<main')));
+const abShown = stripFv(abBody).replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const abHit = (abShown.match(/.{0,25}(미래가치|적중|성적표|예측하고).{0,25}/g) || []);
+check('⑥ about/ 가린 상태 글에 미래가치 점수·적중·성적 없음(\'2차 출시 때 열려요\' 안내 한 줄만)', abHit.every(x => /2차 출시/.test(x)), abHit);
+check('⑥ about/ 가린 상태에 track/·guide/method/ 링크 없음', !/href="\.\.\/(track|guide\/method)\//.test(stripFv(abBody)), (stripFv(abBody).match(/href="\.\.\/(track|guide\/method)[^"]*"/g) || []));
+check('⑥ about/ 검색 설명(보이는 값)에 미래가치 없음 · 원래 글은 data-fv-content', !/<meta (name|property)="[^"]*description" content="[^"]*미래가치/.test(ab) && (ab.match(/data-fv-content="[^"]*미래가치/g) || []).length === 3);
+check('⑥ about/ 항목 수 안내·지역 전망 \'점수 미반영\' 표시도 켰을 때만', /JDJ_FV_ON && JDJ_FV_ON\(\) \? '지금 점수에 쓰는 항목/.test(ab) && /if \(window\.JDJ_FV_ON && JDJ_FV_ON\(\)\) \$\('gRegion'\)/.test(ab));
+const fa = read('factors/index.html');
+check('⑥ factors/ 미래가치 점수 성적·점수 읽는 법·점수 성적표 단추는 [data-fv] 안', /<div data-fv hidden>[^]*?‘미래가치 점수’의 성적[^]*?<\/div>\n  <\/div>/.test(fa) && /factors_to_method" data-fv hidden/.test(fa) && /factors_to_track" data-fv hidden/.test(fa));
+/* fc-soon: 꺼진 화면에선 적중 기록(track/) 단계 없음 */
+{ const F = require('../assets/fc-soon.js'); const g = globalThis; const keep = g.JDJ_FV_ON;
+  g.JDJ_FV_ON = () => false; const h0 = F.html('short', '../'); g.JDJ_FV_ON = () => true; const h1 = F.html('short', '../'); if (keep) g.JDJ_FV_ON = keep; else delete g.JDJ_FV_ON;
+  check('⑥ fc-soon: 꺼짐 → 적중 기록(track/) 단계 빠짐 · 켜짐 → 그대로', !h0.includes('track/') && /단계별로 보기 \(4\)/.test(h0) && h1.includes('href="../track/"')); }
+/* 비서 답: 꺼짐이면 미래가치 질문에 '2차 출시 때 열려요' + 지금 시세 안내, 점수·적중 기록 없음 */
+{ const g = globalThis; g.JDJ_SITE = { FUTURE_ENABLED: false };
+  for (const k of Object.keys(require.cache)) if (/asst-(generic|data-tools)\.js$/.test(k)) delete require.cache[k];
+  const GN = require('../assets/asst-generic.js'), ADT = require('../assets/asst-data-tools.js');
+  const fnG = GN.answer || GN.reply || GN.match || Object.values(GN).find(f => typeof f === 'function');
+  let r = null; try { r = fnG && fnG('강남구 미래가치'); } catch (e) { r = null; }
+  const txt = JSON.stringify(r || {});
+  check('⑥ 비서(일반 답) \'강남구 미래가치\' → 2차 출시 때 열려요 + 지도·통계 · value/ 링크·점수 없음', /2차 출시 때 열려요/.test(txt) && !/value\//.test(txt) && !/점수와 근거/.test(txt), txt.slice(0, 200));
+  ADT.futureValue({ danji: { apt: '은마', code: '11680', dong: '대치동' } }, {}).then(v => {
+    const t2 = JSON.stringify(v);
+    check('⑥ 비서 도구 future_value(꺼짐) → 2차 출시 안내 · 점수·적중 기록·track/ 없음', v.ok && /2차 출시 때 열려요/.test(t2) && !/track\//.test(t2) && v.value.forecast.fv === null, t2.slice(0, 200));
+    check('⑥ 비서 단지 카드 \'미래가치 보기\' 링크는 켰을 때만', /\(fvOn\(\) \? \{ t: '미래가치 보기', href: 'value\/' \} : \{ t: '지도에서 보기', href: 'map\/' \}\)/.test(read('assets/assistant-core.js')));
+    delete g.JDJ_SITE;
+    console.log(`\nfv-gate-test: ${ok} 통과, ${bad} 실패`);
+    process.exit(bad ? 1 : 0);
+  });
+}
+/* 끝(비동기 시험 뒤 결과) */
+if (false) console.log(`\nfv-gate-test: ${ok} 통과, ${bad} 실패`);

@@ -49,6 +49,8 @@ check('글: 종류 짐작 아파트', L1.type, 'apt');
 check('글: 오피스텔', C.guessType('역삼 센트럴 오피스텔 전세 2억'), 'offi');
 check('글: 빌라', C.guessType('신축 빌라 투룸 매매 3억'), 'villa');
 check('글: 상가', C.guessType('1층 상가 전용 45㎡ 매매 9억'), 'comm');
+check('글: 이름에 빌딩이 든 다세대는 빌라(12/20)', C.guessType('세종시 반곡동 더스테이빌딩 다세대 44㎡ 보증금 1,500 월 45'), 'villa');
+check('글: 빌딩만 있으면 상가·건물', C.guessType('역삼동 빌딩 매매 80억'), 'comm');
 check('글: 토지', C.guessType('임야 330㎡ 1억 2천'), 'land');
 check('글: 단지명 칸이 있으면 그것', C.nameHint('단지명: 헬리오시티\n매매 20억').name, '헬리오시티');
 check('매물 글처럼 보임', C.looksLikeListing('은마 34평 매매 22억'), true);
@@ -68,6 +70,11 @@ for (const [input, expected] of [['25평',59.9], ['25 평형',59.9], ['공급 25
 check('전용 25평은 공급 25평형과 다른 명시 전용면적', C.parseArea('전용 25평').basis, 'py-excl');
 check('34평 해당 주택형이 없는 단지에서 다른 평형을 확정하지 않음', C.pickAptBand(apartmentBands.filter(u => u[4] !== 84.91), C.parseArea('34평형')).pick, null);
 check('34평 후보가 실제로 두 전용 타입이면 확인', C.pickAptBand(apartmentBands.concat([['','','','85',85,2]]), C.parseArea('34평형')).confirm, true);
+{ /* 12/20 화면 실사용 시험: 옛 단지 33평형 = 전용 81㎡ — 84~85㎡ 범위에 없으면 흔한 전용률 안 하나만 미리 고르고 확인 받기 */
+  const r = C.pickAptBand([['','','','59㎡대',60.2,9],['','','','84㎡대',81.2,13]], C.parseArea('부영6차 33평 구암동 매매가 2억 1,800'));
+  check('33평형 범위에 없을 때 전용률 맞는 하나(81.2㎡)를 미리 고르고 확인 받음', [r.pick && r.pick.exclusive, r.confirm], [81.2, true]);
+  const r2 = C.pickAptBand([['','','','59㎡대',60.2,9],['','','','84㎡대',81.2,13],['','','','84㎡대',90.5,4]], C.parseArea('33평'));
+  check('33평형 범위 밖 후보가 둘 이상(81.2·90.5)이면 고르지 않음', r2.pick, null); }
 check('같은 평형 묶음에서 전용 84㎡대 타입 선택', C.pickAptBand([['','','','84㎡대',82.2,7]], C.parseArea('34평형'), () => [{a:82.2},{a:84.91}]).pick.exclusive, 84.91);
 
 /* ② 비교 계산 */

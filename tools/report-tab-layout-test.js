@@ -1,7 +1,7 @@
-/* '알려주세요' 손잡이가 본문 글자를 가리지 않는지 화면 시험 (대표 12/19 캡처 — 412px 홈에서 손잡이가 카드 글 '같은 단지·평형 직…'을 가림)
-   고친 것(assets/report.js): 손잡이 폭 20px · 스크롤 중엔 6px 띠로 접힘 · 멈추면 글자가 없는 높이를 찾아 펼침 · 자리가 없으면 띠로 둠.
-   ① 코드(자리 찾기 계산) ② 화면(Playwright): 홈·매물 확인 × 360·390·412·1280px × 글자 100%·130% × 맨 위·중간·아래 스크롤 —
-      손잡이 사각형과 겹치는 글자 줄이 0개인지(보이는 글자만), 손잡이가 화면 안에 있는지. playwright 가 없으면 화면 확인은 건너뜀.
+/* '의견 보내기' 단추 화면 시험 (대표 12/20 09:26 — 오른쪽 세로 '알려주세요' 손잡이는 뜻이 안 읽혀서 오른쪽 아래 둥근 단추로 바꿈)
+   ① 코드: 자리 계산(fabBottom) · 문구('의견 보내기', 좁으면 '의견') · 처음 방문 한 번 안내 · 두 가지 고르기 · 👎 연결 · 보던 답은 미리 보여 주고 고르게
+   ② 화면(Playwright): 홈·매물 확인·지도·내 비서 × 360·390·412·1280px — 단추가 화면 오른쪽 아래·화면 안, 하단 탭·입력줄·'맨 아래로' 등 고정된 것과 안 겹침,
+      누르면 '틀린 정보 알리기'·'원하는 기능 요청' 두 가지, 처음 한 번만 안내 말풍선. 내 비서: 👎 → 그 답이 붙은 '틀린 정보 알리기'.
    실행: node tools/report-tab-layout-test.js  (화면 사진: RPT_TAB_SHOTS=폴더) */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -11,19 +11,26 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
 
 (async () => {
   /* ---------- ① 코드 ---------- */
-  const win = { localStorage: null, location: { pathname: '/' } };
+  const store = {};
+  const win = { localStorage: { getItem: k => store[k] == null ? null : store[k], setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } }, location: { pathname: '/assistant/' } };
   new Function('window', rd('assets/report.js').replace(/\(typeof window !== 'undefined' \? window : this\)\);\s*$/, '(window));'))(win);
   const T = win.JDJ_REPORT._t;
-  const bl = new Array(50).fill(false); for (let i = 20; i < 30; i++) bl[i] = true;   // 6px 간격 50줄 중 20~29 줄에 글자
-  check('① 처음 자리가 비어 있으면 그대로', T.freeTop(bl, 100, 6, 60, 10) === 100 + 0);
-  check('① 처음 자리에 글자 → 가까운 빈 곳(위·아래 중)', (() => { const t = T.freeTop(bl, 0, 6, 60, 150); return t >= 0 && (t + 60 <= 20 * 6 || t >= 30 * 6); })());
-  check('① 빈 곳이 없으면 -1(띠로 접힘)', T.freeTop(new Array(30).fill(true), 0, 6, 60, 50) === -1);
+  check('① 고정된 것이 없으면 아래 16px', T.fabBottom(new Array(40).fill(false), 6, 52, 16) === 16);
+  const b1 = new Array(60).fill(false); for (let i = 0; i < 20; i++) b1[i] = true;   // 아래 120px 하단 탭·입력줄
+  check('① 하단 탭·입력줄 위 8px', T.fabBottom(b1, 6, 52, 16) === 20 * 6 + 8);
+  const b2 = b1.slice(); for (let i = 22; i < 28; i++) b2[i] = true;                  // 작은 틈 위 '맨 아래로' 단추
+  check('① 틈이 단추 높이보다 작으면 그 위 고정 단추까지 건너뜀', T.fabBottom(b2, 6, 52, 16) === 28 * 6 + 8);
+  store.jdj_asst_thread = JSON.stringify({ log: [{ who: 'me', t: '대전 재개발' }, { who: 'bot', hy: { kind: 'ai', t: '대전은 **구역마다** 단계가 달라요. 실거주 목적이신가요?' } }, { who: 'bot', om: 1, t: '아침 원고는 빼요' }] });
+  check('① 보던 답: 내 비서 마지막 비서 답(아침 원고 제외)', /^대전은 \*\*구역마다/.test(T.lastAns()) && T.ansCut('a **b**  c') === 'a b c', T.lastAns());
   const rjs = rd('assets/report.js');
-  check('① 손잡이 폭 20px · 접힌 띠 6px · 스크롤 중 접힘 · 멈추면 자리 찾기', /#jrp-tab\{[^}]*width:20px/.test(rjs) && /#jrp-tab\.jrp-min\{width:6px/.test(rjs) && /addEventListener\('scroll', function \(\) \{ b\.classList\.add\('jrp-min'\); later\(220\); \}/.test(rjs));
+  check('① 문구: 의견 보내기(좁으면 의견) · 두 가지 · 처음 한 번 안내 · 받는 쪽 문구 쉬운 말', /<span>의견 보내기<\/span>/.test(rjs) && /vw < 400 \? '의견' : '의견 보내기'/.test(rjs) && /틀린 정보 알리기/.test(rjs) && /원하는 기능 요청/.test(rjs) && /틀린 내용이나 원하는 기능을 알려 주시면 고쳐서 답장 드려요/.test(rjs) && /jdj_fb_hint/.test(rjs));
+  check('① 보던 답은 미리 보이고 체크로 고름(자동으로 몰래 보내지 않음) · 서버가 한 번 더 가림', /class="atc" checked/.test(rjs) && /이 답도 함께 보내기/.test(rjs) && /if \(withAns\) t = t \+ '\\n\\n\[보던 답\] ' \+ ans;/.test(rjs));
+  check('① 세로 손잡이 흔적 없음(writing-mode)', !/writing-mode/.test(rjs));
+  check('① 내 비서 👎 → 그 답 붙여 틀린 정보 알리기', /fbWrong\(key\); \} return; \}/.test(rd('assistant/index.html')) && /R\.open\(\{ cat: 'wrong', ans: txt \}\)/.test(rd('assistant/index.html')));
 
   /* ---------- ② 화면 ---------- */
   let pw = null; try { pw = require('playwright'); } catch (e) {}
-  if (!pw) { console.log('playwright 없음 — 화면 확인 건너뜀'); console.log(`알려주세요 손잡이 배치: ${pass}개 통과, ${fail}개 실패`); process.exitCode = fail ? 1 : 0; return; }
+  if (!pw) { console.log('playwright 없음 — 화면 확인 건너뜀'); console.log(`의견 보내기 단추: ${pass}개 통과, ${fail}개 실패`); process.exitCode = fail ? 1 : 0; return; }
   const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
   const srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]);
@@ -35,67 +42,61 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
   const base = `http://127.0.0.1:${srv.address().port}/jangdaejang-calc/`;
   let br;
-  try { br = await pw.chromium.launch(); } catch (e) { console.log('브라우저 실행 불가 — 화면 확인 건너뜀', String(e.message).slice(0, 80)); srv.close(); console.log(`알려주세요 손잡이 배치: ${pass}개 통과, ${fail}개 실패`); process.exitCode = fail ? 1 : 0; return; }
+  try { br = await pw.chromium.launch(); } catch (e) { console.log('브라우저 실행 불가 — 화면 확인 건너뜀'); srv.close(); console.log(`의견 보내기 단추: ${pass}개 통과, ${fail}개 실패`); process.exitCode = fail ? 1 : 0; return; }
   const SHOTS = process.env.RPT_TAB_SHOTS || '';
-  /* 대표 캡처 재현: 관심 지역이 있는 기기 홈의 비서 카드처럼 오른쪽 끝 가까이까지 글자가 차는 카드(여백 8px) + 오른쪽 끝까지 꽉 찬 글(여백 3px) */
-  const SYN = `(() => { const d = document.createElement('section'); d.id = 'syn'; d.style.cssText = 'margin:12px 8px;padding:0;background:#fff';
-    for (let i = 0; i < 6; i++) { const p = document.createElement('p'); p.style.cssText = 'margin:0 0 14px;padding:0;font-size:15px;line-height:1.5;text-align:justify';
-      p.textContent = '최근 30일 거래 12건 중 7건이 같은 단지·평형 직전 3개월 중간값보다 비싸게, 5건은 같거나 싸게 거래됐어요. '.repeat(1 + i % 3); d.appendChild(p); }
-    const f = document.createElement('p'); f.style.cssText = 'margin:0 3px 20px;font-size:15px;line-height:1.5;text-align:justify'; f.textContent = '가장자리까지 꽉 찬 글 '.repeat(120); d.appendChild(f);
-    const m = document.querySelector('main') || document.body; m.insertBefore(d, m.children[2] || null); })()`;
-  const pages = ['', 'check/', '#syn'];
-  let cases = 0, hidden = 0;
-  for (const pg0 of pages) for (const w of [360, 390, 412, 1280]) for (const fsz of [1, 1.3]) {
-    const syn = pg0 === '#syn', pg = syn ? '' : pg0;
-    const ctx = await br.newContext({ viewport: { width: w, height: w > 700 ? 900 : 860 }, deviceScaleFactor: 1, isMobile: w < 700, hasTouch: w < 700 });
-    const p = await ctx.newPage();
+  for (const pg of ['', 'check/', 'map/', 'assistant/', 'jeonse/']) for (const w of [360, 390, 412, 1280]) {
+    const ctx = await br.newContext({ viewport: { width: w, height: w > 700 ? 900 : 820 }, deviceScaleFactor: 1, isMobile: w < 700, hasTouch: w < 700, serviceWorkers: 'block' });
+    const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-    await p.addInitScript(() => { try { localStorage.setItem('jdj_nick_ask', '1'); } catch (e) {} });
+    await p.addInitScript(asst => { try { localStorage.setItem('jdj_nick_ask', '1'); if (asst && !sessionStorage.getItem('s')) { sessionStorage.setItem('s', 1); const now = Date.now(); localStorage.setItem('jdj_asst_thread', JSON.stringify({ v: 1, st: null, meta: {}, log: Array.from({ length: 6 }, (_, i) => [{ who: 'me', t: '질문 ' + i, id: 'q' + i, at: now - 9e5 + i * 6e4 }, { who: 'bot', t: '답 ' + i + ' — 전세가와 매매가 차이가 줄어드는 단지는 보증금 안전을 먼저 살펴보는 게 좋아요. '.repeat(3), id: 'a' + i, at: now - 9e5 + i * 6e4 + 3e4 }]).flat() })); } } catch (e) {} }, pg === 'assistant/');
     await p.goto(base + pg, { waitUntil: 'domcontentloaded' });
-    await p.waitForTimeout(1500);
-    if (syn) await p.evaluate(SYN);
-    if (fsz !== 1) await p.evaluate(k => {   // 휴대폰 '글자 크기 130%' 흉내: 모든 글자 크기를 1.3배로
-      const els = [...document.querySelectorAll('body *')].filter(e => e.id !== 'jrp-tab'), sz = els.map(e => parseFloat(getComputedStyle(e).fontSize) || 0);
-      els.forEach((e, i) => { if (sz[i]) e.style.fontSize = (sz[i] * k) + 'px'; });
-    }, fsz);
-    const H = await p.evaluate(() => Math.max(document.documentElement.scrollHeight - innerHeight, 0));
-    for (const frac of [0, 0.35, 0.7, 1]) {
-      await p.evaluate(y => window.scrollTo(0, y), Math.round(H * frac));
-      await p.waitForTimeout(700);
+    await p.waitForTimeout(3200);
+    const tag = `${pg || '홈'} ${w}px`;
+    for (const sc of [0, 0.5]) {
+      await p.evaluate(f => window.scrollTo(0, Math.round(Math.max(document.documentElement.scrollHeight - innerHeight, 0) * f)), sc); await p.waitForTimeout(600);
       const m = await p.evaluate(() => {
-        const b = document.getElementById('jrp-tab'); if (!b) return { none: 1 };
-        const R = b.getBoundingClientRect(), hits = [];
-        const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-          if (!/\S/.test(n.nodeValue) || b.contains(n)) continue;
-          const pe = n.parentElement; if (!pe) continue; const cs = getComputedStyle(pe); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
-          const rg = document.createRange(); rg.selectNodeContents(n);
-          /* 잘려서 안 보이는 부분(… 줄임·overflow 숨김)은 빼기: 넘침을 자르는 조상 상자와 겹친 곳만 */
-          let cl = { l: -1e9, r: 1e9, t: -1e9, b: 1e9 };
-          for (let a = pe; a && a !== document.body; a = a.parentElement) { const c = getComputedStyle(a); if (c.overflowX !== 'visible' || c.overflowY !== 'visible') { const q = a.getBoundingClientRect(); cl = { l: Math.max(cl.l, q.left), r: Math.min(cl.r, q.right), t: Math.max(cl.t, q.top), b: Math.min(cl.b, q.bottom) }; } }
-          for (const r of rg.getClientRects()) {
-            const x0 = Math.max(r.left, R.left, cl.l), x1 = Math.min(r.right, R.right, cl.r), y0 = Math.max(r.top, R.top, cl.t), y1 = Math.min(r.bottom, R.bottom, cl.b);
-            if (x1 - x0 < 1 || y1 - y0 < 1) continue;
-            /* 실제로 보이는 글자인지: 겹친 곳 가운데에서 손잡이 밑 맨 위 요소가 이 글자 요소(또는 그 안)일 때만 */
-            const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, st = document.elementsFromPoint(cx, cy).filter(e => e !== b && !b.contains(e));
-            if (st[0] && (st[0] === pe || pe.contains(st[0]) || st[0].contains(pe))) hits.push(n.nodeValue.trim().slice(0, 20));
-          }
-        }
-        return { hidden: getComputedStyle(b).visibility === 'hidden', hits, r: [Math.round(R.left), Math.round(R.top), Math.round(R.width), Math.round(R.height)], min: b.classList.contains('jrp-min'), vw: document.documentElement.clientWidth, vh: innerHeight };
+        const b = document.getElementById('jrp-tab'); if (!b || b.hidden) return { none: 1 };
+        const R = b.getBoundingClientRect(), hit = [];
+        document.querySelectorAll('body *').forEach(e => {
+          if (e === b || b.contains(e) || e.id === 'jrp-hint' || e.closest('#jrp-hint')) return;
+          const cs = getComputedStyle(e); if (cs.position !== 'fixed' && cs.position !== 'sticky') return; if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) return;
+          const q = e.getBoundingClientRect(); if (q.width < 2 || q.height < 2) return;
+          if (q.height >= innerHeight * 0.5) return;   // 화면 전체 덮개·PC 옆 칸(아래 막대가 아님 — 떠 있는 단추가 위에 놓여도 됨)
+          if (q.right > R.left + 1 && q.left < R.right - 1 && q.bottom > R.top + 1 && q.top < R.bottom - 1) hit.push((e.id || e.className || e.tagName).toString().slice(0, 30));
+        });
+        return { r: [Math.round(R.left), Math.round(R.top), Math.round(R.right), Math.round(R.bottom)], vw: document.documentElement.clientWidth, vh: innerHeight, hit, lab: b.textContent };
       });
-      cases++;
-      const tag = `${syn ? '홈+꽉 찬 카드' : pg || '홈'} ${w}px 글자${Math.round(fsz * 100)}% 스크롤${Math.round(frac * 100)}%`;
-      if (m.none) { check(tag + ': 손잡이 있음', false); continue; }
-      check(tag + ': 손잡이가 글자를 가리지 않음', m.hidden || m.hits.length === 0, m);
-      if (m.hidden) hidden++;
-      check(tag + ': 손잡이가 화면 오른쪽 끝·화면 안', m.r[0] + m.r[2] >= m.vw - 1 && m.r[1] >= 0 && m.r[1] + m.r[3] <= m.vh, m);
-      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${syn ? 'syn' : (pg || 'home').replace(/\W/g, '')}-${w}-${Math.round(fsz * 100)}-${Math.round(frac * 100)}.png`) }); }
+      if (m.none) { check(tag + ': 의견 보내기 단추 있음', false, m); continue; }
+      check(`${tag} 스크롤${sc * 100}%: 오른쪽 아래·화면 안`, m.r[2] <= m.vw && m.r[2] >= m.vw - 30 && m.r[1] >= m.vh * 0.4 && m.r[3] <= m.vh, m);
+      check(`${tag} 스크롤${sc * 100}%: 하단 탭·입력줄·맨 아래로 등 고정된 것과 안 겹침`, !m.hit.length, m);
+      check(`${tag}: 문구(${w < 400 ? '의견' : '의견 보내기'})`, m.lab === (w < 400 ? '의견' : '의견 보내기'), m.lab);
     }
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `fab-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) }); }
+    if (w === 412 || (w === 1280 && pg === '')) {
+      const hint1 = await p.evaluate(() => !!document.getElementById('jrp-hint') || localStorage.getItem('jdj_fb_hint') === '1');
+      check(`${tag}: 처음 방문 안내 한 번(표시·기록)`, hint1);
+      await p.click('#jrp-tab'); await p.waitForTimeout(300);
+      const c = await p.evaluate(() => [...document.querySelectorAll('#jrp .pick2 button b')].map(x => x.textContent));
+      check(`${tag}: 누르면 두 가지(틀린 정보 알리기·원하는 기능 요청)`, JSON.stringify(c) === '["틀린 정보 알리기","원하는 기능 요청"]', c);
+      if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `fab-pick-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) });
+      await p.click('#jrp .pick2 button[data-cat="wrong"]'); await p.waitForTimeout(200);
+      const f = await p.evaluate(() => ({ cat: (document.querySelector('#jrp input[name=jrp-cat]:checked') || {}).value, att: (document.querySelector('#jrp .att') || {}).textContent || '', ans: !!document.querySelector('#jrp .atc') }));
+      check(`${tag}: 틀린 정보 알리기 → 유형 선택됨·지금 보던 화면 표시${pg === 'assistant/' ? '·보던 답 미리 보기(체크)' : ''}`, f.cat === 'wrong' && /지금 보던 화면/.test(f.att) && f.ans === (pg === 'assistant/'), f);
+      if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `fab-form-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) });
+      await p.evaluate(() => { const x = document.querySelector('#jrp .x'); if (x) x.click(); });
+      await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForTimeout(3200);
+      check(`${tag}: 다시 열면 안내 말풍선 안 나옴`, !(await p.evaluate(() => !!document.getElementById('jrp-hint'))));
+      if (pg === 'assistant/') {
+        await p.evaluate(() => { const b = [...document.querySelectorAll('#chat .afb [data-fbv="-1"]')].pop(); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } }); await p.waitForTimeout(400);
+        const g = await p.evaluate(() => ({ h: (document.querySelector('#jrp-h') || {}).textContent || '', q: (document.querySelector('#jrp .att q') || {}).textContent || '', cat: (document.querySelector('#jrp input[name=jrp-cat]:checked') || {}).value }));
+        check(`${tag}: 👎 → 그 답이 붙은 틀린 정보 알리기`, g.cat === 'wrong' && /^답 5 — 전세가와/.test(g.q), g);
+        if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `fab-down-${w}.png`) });
+      }
+    }
+    check(`${tag}: 페이지 오류 없음`, !errs.length, errs.slice(0, 2));
     await ctx.close();
   }
   await br.close(); srv.close();
-  console.log(`화면 경우 ${cases}개 확인(손잡이를 잠깐 숨긴 경우 ${hidden}개 — 가장자리까지 글자가 꽉 찬 곳)`);
-  check('대부분 화면에서 손잡이가 보임(숨김은 꽉 찬 글 시험에서만)', hidden <= 16, hidden);
-  console.log(`알려주세요 손잡이 배치: ${pass}개 통과, ${fail}개 실패`);
+  console.log(`의견 보내기 단추: ${pass}개 통과, ${fail}개 실패`);
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.log('오류', e && e.stack || e); process.exitCode = 1; });

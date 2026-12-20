@@ -132,6 +132,12 @@
     if (range) {
       var same = candidates.filter(function (c) { var a = Math.round(c.exclusive); return a >= range[0] && a <= range[1]; });
       same.sort(function (a, b) { return a.exclusive - b.exclusive || b.band[5] - a.band[5]; });
+      if (!same.length && supply) {
+        /* 그 범위에 평형이 없을 때: 흔한 전용률(0.72~0.86) 안에 맞는 평형이 딱 하나면 미리 골라 두고 확인만 받음
+           (12/20 시험: 대구 부영6차 '33평' — 전용 60.2·81.2㎡ 단지에서 빈 칸이라 결과 없음. 둘 이상이면 그대로 고르게 둠) */
+        var one = candidates.filter(function (c) { var r = c.exclusive / supply; return r >= 0.72 && r <= 0.86; });
+        if (one.length === 1) return { pick: one[0], confirm: true, range: null };
+      }
       return { pick: same[0] || null, confirm: same.length !== 1, range: range };
     }
     if (!supply) return { pick: null, confirm: false, range: null };
@@ -155,8 +161,10 @@
     var t = String(text || '');
     if (/오피스텔/.test(t)) return 'offi';
     if (/토지|임야|지목|농지|대지\s*\d|(?:^|\s)(?:전|답)\s*\d/.test(t) && !/아파트/.test(t)) return 'land';
-    if (/상가|점포|사무실|근린|꼬마\s*빌딩|통\s*건물|빌딩|구분\s*상가/.test(t)) return 'comm';
+    if (/상가|점포|사무실|근린|꼬마\s*빌딩|통\s*건물|구분\s*상가/.test(t)) return 'comm';
+    /* '더스테이빌딩 다세대'처럼 건물 이름에 '빌딩'이 든 빌라 글은 빌라(12/20 화면 실사용 시험) — '빌딩'만 있으면 상가·건물 */
     if (/빌라|다세대|연립|도시형/.test(t)) return 'villa';
+    if (/빌딩/.test(t)) return 'comm';
     return 'apt';
   }
 

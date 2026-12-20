@@ -89,7 +89,7 @@
   function start() {
     if (/[?&]embed=1(&|$)/.test(location.search) && window.top !== window) return;   // 다른 화면 위 상담 창(iframe) 안에서는 탭·머리줄을 만들지 않음
     /* 12/18 engine #410: 모든 화면에 '알려주세요'(고객 제보)·닉네임 공용 스크립트 — 한 번만, 늦게 불러 첫 화면을 막지 않음 */
-    try { if (!window.JDJ_REPORT && !document.getElementById('jrp-js')) { var rs = document.createElement('script'); rs.id = 'jrp-js'; rs.src = JB.SITE + 'assets/report.js?v=2'; rs.defer = true; document.head.appendChild(rs); } } catch (e) {}
+    try { if (!window.JDJ_REPORT && !document.getElementById('jrp-js')) { var rs = document.createElement('script'); rs.id = 'jrp-js'; rs.src = JB.SITE + 'assets/report.js?v=4'; rs.defer = true; document.head.appendChild(rs); } } catch (e) {}
     var ASST = aon();
     if (ASST) T[2] = MID_ASST;
     var p = location.pathname.replace(/index\.html$/, ''), cur = '';

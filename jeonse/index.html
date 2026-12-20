@@ -30,8 +30,8 @@
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/auth.js?v=14"></script>
 <script src="../assets/kchat.js?v=4"></script>
-<script src="../assets/mine-core.js?v=27"></script>
-<script src="../assets/price-sheet.js?v=31"></script>
+<script src="../assets/mine-core.js?v=28"></script>
+<script src="../assets/price-sheet.js?v=36"></script>
 <script src="../assets/rent-core.js?v=7"></script>
 <script src="../assets/result.js?v=1"></script>
 <script src="../assets/hug-core.js?v=1"></script>
@@ -681,7 +681,7 @@ async function showD(g, dong){
    rows = 말풍선 줄 [{k, a, c, fmt}], o.sub = 아래 전세가율 띠, o.gap = [매매, 전세] (갭 줄) */
 function chartInto(el, lines, months, fmtY, H, rows, o){
   if (!el) return; o = o || {};
-  P.mount(el, { months, lines, fmtY, h: H || 200, L: 58, fs: 13.5, pad: 0.12, min: 1, empty: '차트로 보여 드릴 계약이 없어요.',
+  P.mount(el, { months, lines, fmtY, h: H || 200, L: 58, fs: 13.5, pad: 0.12, min: 1, empty: o.empty || '차트로 보여 드릴 계약이 없어요.',
     pre: M.isSparse(lines[0].a) ? P.SPARSE.replace('단지라', '곳이라') : '', aria: o.aria || '추이 그래프', sub: o.sub,
     tip: rows ? P.tipFn({ months, rows, gap: o.gap, fmt: won }) : null });
 }
@@ -699,10 +699,10 @@ function drawCharts(){
   const jrp = w.a[1].map(v => v * 100);
   chartInto(elJ, [{ a: w.a[0], c: '#14A06B', w: 2.4 }], w.months, eok, 210,
     [{ k: '전세', a: w.a[0], c: '#14A06B' }].concat(jrp.some(v => v > 0) ? [{ k: '전세가율', a: jrp, c: '#0E7A4F', fmt: v => Math.round(v) + '%' }] : []),
-    { aria: '전세 추이', sub: jrp.some(v => v > 0) ? { a: jrp, c: '#0E7A4F', label: '전세가율' } : null });
+    { aria: '전세 추이', empty: '이 기간엔 전세 계약이 없어요.', sub: jrp.some(v => v > 0) ? { a: jrp, c: '#0E7A4F', label: '전세가율' } : null });
   const ww = cut(t.months, [t.wr, t.wd], S.span === 12 ? 12 : 0);
   if ($('cW')) chartInto($('cW'), [{ a: ww.a[0], c: '#B8942A', w: 2.2 }], ww.months, v => Math.round(v).toLocaleString() + '만', 150,
-    [{ k: '보증금', a: ww.a[1], c: '#D9BF7A' }, { k: '월세', a: ww.a[0], c: '#B8942A', fmt: v => Math.round(v).toLocaleString() + '만' }], { aria: '월세 추이' });
+    [{ k: '보증금', a: ww.a[1], c: '#D9BF7A' }, { k: '월세', a: ww.a[0], c: '#B8942A', fmt: v => Math.round(v).toLocaleString() + '만' }], { aria: '월세 추이', empty: '이 기간엔 월세 계약이 없어 월세 그래프는 비어 있어요. 위 그래프는 전세 계약이에요.' });   // 12/20 운영 점검: 전세 그래프 바로 아래 '차트로 보여 드릴 계약이 없어요'가 함께 떠 헷갈림
   const vd = $('vdBox'); if (vd && vd.open){ const t = R.vjDong(c.meta.dj, c.d.dong, c.meta.rm, c.meta.to); if (t){ const a = t.a.map(v => v * 100); chartInto($('cVd'), [{ a, c: '#0E7A4F', w: 2.2 }], t.months, v => Math.round(v) + '%', 150, [{ k: '동 전세가율', a, c: '#0E7A4F', fmt: v => Math.round(v) + '%' }], { aria: c.d.dong + ' 빌라 전세가율 추이' }); } }
   const jb = $('jrBox'); if (jb && jb.open){ const k = w.a[1].findIndex(v => v > 0); const ja = w.a[1].slice(Math.max(0, k)).map(v => v * 100); chartInto($('cJr'), [{ a: ja, c: '#0E7A4F', w: 2.2 }], w.months.slice(Math.max(0, k)), v => Math.round(v) + '%', 150, [{ k: '전세가율', a: ja, c: '#0E7A4F', fmt: v => Math.round(v) + '%' }], { aria: '전세가율 추이' }); }
 }

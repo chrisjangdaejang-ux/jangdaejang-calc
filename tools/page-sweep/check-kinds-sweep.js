@@ -88,6 +88,8 @@ while (cases.length < N && guard++ < N * 60) {
   if (cases.some(c => c.apt === x.apt && c.code === x.code)) continue;
   Object.assign(x, { sido: sd, gu: IX.sgg[code].name, gw: guWord(code) });
   const st = pickOne(STY[kind]); x.text = st(x);
+  /* '1.3억'처럼 소수 한 자리로 쓴 글은 그 숫자가 정답(12/20 — 13,400 을 1.3억으로 써 놓고 화면 13,000 을 틀렸다고 셌음) */
+  if (x.price && x.text.indexOf(eokDot(x.price)) >= 0 && x.text.indexOf(eok(x.price)) < 0) x.price = Math.round(x.price / 1000) * 1000;
   cases.push(x);
 }
 if (process.env.ONLY) { const keep = process.env.ONLY.split('|'); for (let i = cases.length - 1; i >= 0; i--) if (!keep.some(k => cases[i].text.indexOf(k) >= 0)) cases.splice(i, 1); }

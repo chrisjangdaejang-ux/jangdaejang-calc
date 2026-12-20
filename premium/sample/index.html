@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
 <script src="../../assets/config.js?v=32"></script>
-<script src="../../assets/products.js?v=8"></script>
+<script src="../../assets/products.js?v=9"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 <style>.smp-badge{display:inline-block;background:#191F28;color:#fff;font-weight:900;font-size:13px;border-radius:8px;padding:3px 10px;letter-spacing:.04em}
 .smp{position:relative;border:2px dashed #C9CED6;border-radius:14px;padding:16px;margin:14px 0;background:repeating-linear-gradient(-45deg,#fff,#fff 18px,#FAFBFC 18px,#FAFBFC 36px)}
@@ -56,6 +56,27 @@
     + '<p class="links">공공 자료를 정리한 정보 제공 서비스이며, 특정 부동산의 매수·매도를 권하지 않아요.</p>'
     + '<div class="smp-nav" aria-label="다른 상품 예시">' + C.LIST.map(function (x) { return '<a href="?p=' + E(x.id) + '"' + (x.id === p.id ? ' aria-current="page"' : '') + '>' + E(x.name) + '</a>'; }).join('') + '</div>'
     + '<div class="btnrow"><a class="btn2 blue" href="' + E((window.JDJ_BASE || {}).SITE + p.href) + '">' + E(p.cta) + '</a> <a class="btn2" href="../">유료 상품 전체 보기</a></div>';
+  /* 단지 리포트(검증 자료): 결제 전 미리 보기 — 실제 공개 자료로 예시 단지 1곳의 앞 3개 장(표지·요약·전세월세·흐름)을 PDF로(이 기기에서 만듦, 결제 없음) */
+  if (p.id === 'danji') {
+    var bx = document.createElement('section'); bx.className = 'card2'; bx.id = 'pvBox';
+    bx.innerHTML = '<h2 style="margin:0 0 6px">실제 PDF 미리 보기(무료)</h2><p style="margin:0 0 8px;font-size:14.5px">공개 실거래 자료로 <b id="pvName">예시 단지</b>의 PDF 앞부분(표지·한눈에 요약·전세·월세·가격 흐름)을 바로 만들어 드려요. 모든 쪽에 \'미리 보기\'가 표시돼요. 결제하면 고르신 단지로 전체 9개 장과 부록을 받아요.</p>'
+      + '<button type="button" class="btn2 blue" id="pvBtn" style="width:100%">미리 보기 PDF 내려받기</button><p class="links" id="pvMsg" role="status" style="margin:6px 0 0"></p>';
+    main.appendChild(bx);
+    var S = window.JDJ_BASE.SITE, D = window.JDJ_BASE.DATA;   /* products.js 가 먼저 정해 둠 */
+    var need = ['period-core.js?v=2', 'station-near.js?v=2', 'life-view.js?v=5', 'trade-list.js?v=4', 'danji-report-core.js?v=3', 'danji-report-pdf.js?v=1'];
+    var load = function () { return need.reduce(function (pr, f) { return pr.then(function () { return new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = S + 'assets/' + f; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }); }, Promise.resolve()); };
+    var ex = null;
+    fetch(D + 'data/index.json').then(function (r) { return r.json(); }).then(function (ix) { var e = ix.examples && ix.examples[0] && ix.examples[0][0]; if (e) { ex = { sd: e.sido, code: e.key[0], dong: e.key[1], apt: e.key[2], band: e.key[3] }; document.getElementById('pvName').textContent = e.label + ' ' + e.key[3]; } }).catch(function () {});
+    document.getElementById('pvBtn').onclick = function () {
+      var b = this, m = document.getElementById('pvMsg'); if (!ex) { m.textContent = '예시 단지 자료를 아직 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'; return; }
+      b.disabled = true; m.textContent = '공개 자료를 불러와 PDF를 만들고 있어요(처음 한 번 글꼴 약 4MB)…';
+      load().then(function () { return window.JDJ_DRPT.load(ex); }).then(function (R) {
+        if (!R || R.err) throw new Error((R && R.msg) || '자료를 불러오지 못했어요.');
+        return window.JDJ_DRPDF.download(R, { preview: true, fileName: '집예보_단지리포트_미리보기_' + R.danji.apt.replace(/[\\/:*?"<>|\s]+/g, '') + '_' + R.issued.ymd + '.pdf' });
+      }).then(function (r) { m.innerHTML = '내려받았어요: <b>' + E(r.fileName) + '</b> (' + r.pages + '쪽). 보이지 않으면 <a href="' + r.url + '" target="_blank" rel="noopener">여기를 눌러 열기</a>.'; })
+        .catch(function (e) { m.textContent = (e && e.message) || 'PDF를 만들지 못했어요. 다시 눌러 주세요.'; }).then(function () { b.disabled = false; });
+    };
+  }
 })();
 </script>
 </body>

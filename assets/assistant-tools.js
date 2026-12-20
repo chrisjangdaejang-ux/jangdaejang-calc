@@ -112,6 +112,7 @@
     args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) {
       const units = await E.loadUnits(a.danji.code);
+      { const TLp = root.JDJ_TLIST || req('./trade-list.js'); if (TLp && TLp.preSupply && E.loadAux) await TLp.preSupply(a.danji.code, p => Promise.resolve(E.loadAux(p))); }   // 평형(공급면적) — 대표 12/20 13:12
       const DR = danjiRows(units, a.danji), rows = DR.rows;
       if (!rows.length) return { ok: false, why: 'nodata' };
       const dj = DR.fixed ? Object.assign({}, a.danji, { dong: rows[0][1], jibun: String(rows[0][8] || '') }) : a.danji;
@@ -127,7 +128,8 @@
         if (ld && ld.price > 0) { sm = Object.assign({}, sm, { price: ld.price, at: String(ld.at), stale: true }); lastOnly = true; }
       }
       if (!sm || !sm.price) return { ok: false, why: 'nodata' };
-      const all = E.M.trades(u) || [], tr = all.slice(0, 3);
+      const TLr = root.JDJ_TLIST || req('./trade-list.js'), ur = TLr && TLr.tradesWithRecent ? Object.assign(u.slice(), { 11: TLr.tradesWithRecent(u) }) : u;   // 이번 달(신고 중) 계약까지(대표 12/20, price_recent)
+      const all = E.M.trades(ur) || [], tr = all.slice(0, 3);
       /* 신고가 질문(실제 AI 대량 시험 12/10 M0157 '최근에 신고가 나왔어?'에 답하지 못함): 자료에 있는 이 평형 거래 중 가장 높은 값과 날짜 · 가장 최근 거래가 그 값인지 */
       const hi = all.reduce((m, x) => (x && +x.amt > (m ? +m.amt : 0) ? x : m), null), first = all.length ? all[all.length - 1] : null;
       const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E).catch(() => null);
@@ -140,7 +142,10 @@
         JS && JS.jeonse ? `${u[3]} 최근 전세 중간값 ${won(JS.jeonse)}(${ymKo(JS.at)})` : '',
         JS && JS.ratio ? `${u[3]} 전세가율 ${JS.ratio.pct}% — 전세 ${won(JS.ratio.jeonse)} ÷ 매매 ${won(JS.ratio.sale)}(${ymKo(JS.ratio.at)}, ${JS.ratio.how})` : JS && JS.jeonse ? `${u[3]} 전세가율: 같은 기간 매매 중간값이 없어 계산하지 않았어요` : ''].filter(Boolean);
       const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }];
-      return { ok: true, value, basis,
+      /* calc #411(대표 12/20): 중간값 하나만이 아니라 이 평형 최근 계약 5건·기간별 거래 수·전용 3.3㎡당 + [최근 거래 더 보기](같은 단지·평형 전체 목록) */
+      const TLX = root.JDJ_TLIST || req('./trade-list.js'), trows = TLX ? TLX.rowsOf('apt', { units: [u] }) : [];
+      const tradeTables = trows.length ? TLX.groups('apt', trows, { g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
+      return { ok: true, value, basis, tradeTables,
         asOf: `${ymKo(sm.at)} 실거래까지(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
         src };
     } };
@@ -429,7 +434,7 @@
         if (a.acc_years != null) { const y = +a.acc_years, p = y < 0.5 ? 1 : y < 1 ? 2 : Math.min(17, Math.floor(y) + 2); rows.push(`청약통장 가입 ${y}년 → ${p}점(최대 17점)`); sum += p; max += 17; basis.push('청약통장 가입 기간: 6개월 미만 1점, 6개월~1년 2점, 이후 1년마다 1점, 15년 이상 17점'); }
         const left = a.acc_years == null ? ' — 청약통장 가입 기간 점수(1~17점)를 더하면 총점이에요' : '';
         return { ok: true, value: { head: `${rows.join(' · ')}${rows.length > 1 ? ` — 이 항목들 합계 ${sum}점(${max === 84 ? '' : `최대 ${max}점, `}총점 만점 84점)` : ' (총점 만점 84점)'}${left}`, say: rows[0] ? `답 첫 문장에 '${rows[0].replace(/\(최대 \d+점\)/, '')}'처럼 항목 점수를 숫자로 말하세요` : '', rows, partial: a.acc_years == null || a.nohome_years == null || a.deps == null, total: sum },
-          basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요'],
+          basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요', '무주택 기간은 본인과 세대원(배우자 포함) 모두 집이 없어야 인정돼요 — 가점은 당첨 가능성에만 쓰이고 계약금·중도금 같은 납부액은 바꾸지 않아요'],
           src: [{ t: '청약홈 청약 가점 계산', url: 'https://www.applyhome.co.kr/' }] };
       }
       const b = Object.assign({}, a), m = String(a.married || '').trim();

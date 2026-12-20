@@ -254,8 +254,8 @@
   const solveUrl = (id, extra) => BASE + 'solve/?s=' + encodeURIComponent(id) + (extra || '');
 
   /* ---------- 미리 불러오기(첫 카드를 1초 안에) ---------- */
-  const ENGINES = ['assets/reg-zones.js?v=2', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=7', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
-  const ENG_OK = { 'assets/reg-zones.js?v=2': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=7': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
+  const ENGINES = ['assets/reg-zones.js?v=3', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=7', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
+  const ENG_OK = { 'assets/reg-zones.js?v=3': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=7': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
   /* 같은 파일은 한 번만 붙임(미리 받기와 실제 질문이 겹쳐도 두 번 받지 않음 — 2026-12-09 속도) */
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
@@ -522,7 +522,7 @@
   }
   const PLAN_GATE = /(어디|얼마|살\s*수|대출|변동|고정|주기|혼합|보금자리|디딤돌|신생아|경계|문턱|월세|전세|시장|흐름|분위기|소문|던데|맞아|억|이면|면\?|맞벌이|신혼|생애)/;
   async function planLoad() {
-    const need = [['JDJ_REG', 'assets/reg-zones.js?v=2'], ['JDJ_LOAN_RULES', 'assets/loan-rules.js?v=4'], ['JDJ_TAX', 'tax/tax-engine.js?v=5'], ['JDJ_LOAN', 'assets/loan-core.js?v=7'], ['JDJ_TAX_CHANGES', 'tax/changes-data.js?v=1'],
+    const need = [['JDJ_REG', 'assets/reg-zones.js?v=3'], ['JDJ_LOAN_RULES', 'assets/loan-rules.js?v=4'], ['JDJ_TAX', 'tax/tax-engine.js?v=5'], ['JDJ_LOAN', 'assets/loan-core.js?v=7'], ['JDJ_TAX_CHANGES', 'tax/changes-data.js?v=1'],
       ['JDJ_PKB', 'assets/policy-kb.js?v=2'], ['JDJ_PLAN', 'assets/plan-core.js?v=2'], ['JDJ_AMKT', 'assets/asst-market.js?v=10'], ['JDJ_APLAN', 'assets/asst-plan.js?v=2']];
     for (const x of need) if (!root[x[0]]) await script(x[1]);   // 순서대로(규칙 → 계산 → 상담)
     return root.JDJ_APLAN || null;
@@ -584,6 +584,7 @@
       const W = C().won, ym = x => x ? `${String(x).slice(0, 4)}년 ${+String(x).slice(4, 6)}월` : '';
       c0.ex2 = F.others.map(o => [o.band, o.price ? `${W(o.price)} (${ym(o.at)}까지 3개월)` : `${W(o.last.price)} (${ym(o.last.at)} 마지막 거래)`]);   // 다른 면적대 — 왼쪽 칸은 짧게(390px 한 줄)
     }
+    if (F && Array.isArray(F.trades)) c0.trades = F.trades;
     if (F && F.want && F.band) c0.ex = `전용 ${F.want}㎡ 안팎 평형은 이 단지에 거래가 없어 가장 가까운 ${F.band}로 보여 드려요.` + (c0.ex ? ' ' + c0.ex : '');
     return c0;
   }
@@ -650,12 +651,14 @@
       if (M.hasScore(u)) { if (u[9] && typeof u[9] === 'object') f = u[9]; else if (opt && opt.fast) f = null; else { const us = await P.scoreUnits(d.sd).catch(() => []); const v = us.find(x => M.unitKey(x) === M.unitKey(u)); f = v && v[9] && typeof v[9] === 'object' ? M.cleanFx(v[9]) : null; } }
       /* 다른 면적대 최근 시세(대표 12/10 '면적별 숫자로 답') — 같은 단지 다른 평형의 3개월 중간값, 없으면 마지막 실거래 */
       const seen = {}, others = bands.filter(x => x[3] !== band && !seen[x[3]] && (seen[x[3]] = 1)).map(x => { const s1 = x[6] ? M.bandSummary(x, IX.months) : null, l1 = M.lastDeal ? M.lastDeal(x, IX.months) : null; return { band: x[3], price: (s1 && s1.price) || null, at: s1 && s1.at, last: l1 && l1.price ? { price: l1.price, at: String(l1.at) } : null }; }).filter(o => o.price || o.last).sort((a, b) => (parseFloat(a.band) || 0) - (parseFloat(b.band) || 0)).slice(0, 3);
+      if (root.JDJ_TLIST && root.JDJ_TLIST.preSupply && /^\d{5}$/.test(String(d.code || ''))) await root.JDJ_TLIST.preSupply(d.code, p => getJ('sp' + p, DATA + p + '.json'));   // 평형(공급면적) — 대표 12/20 13:12
       const sdo = (IX.sido || []).find(s => s.id === d.sd) || {};
       const MH = opt && opt.fast ? null : await getJ('mh', DATA + 'model_h.json').catch(() => null), tr = R && MH ? R.vcheck(MH, sdo.name) : null;
       const ok = !!(tr && tr.ok);
       const want = opt && opt.want > 0 ? +opt.want : 0, near = !want || !u || !(u[4] > 0) || Math.abs(u[4] - want) <= 8;   // 물은 면적(34평·84㎡)이 이 단지에 없어 가장 가까운 평형으로 본 경우
       return { apt: d.apt, band, others, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: rng ? rng : (sm && sm.range && sm.range.hi && !TR.length ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null),
         fv: ok && f && f.fv != null ? Math.min(99, f.fv) : null, fvBase: `${sdo.short || ''} 아파트`, track: ok ? { n: tr.n, hit: tr.hit } : null,
+        trades: (() => { const L = root.JDJ_TLIST, tr = L && u ? L.rowsOf('apt', { units: [u] }) : []; return tr.length ? L.groups('apt', tr, { g: d.code, dong: d.dong, name: d.apt, amin: Math.min(...tr.map(x => x.area || 999)), amax: Math.max(...tr.map(x => x.area || 0)) }) : null; })(),   // calc #411 최근 5건·기간별 거래 수·3.3㎡당
         n: u ? u[5] : null, hasScore: M.hasScore(u), mine: R ? R.mineUrl(d.sd, [d.code, d.dong, d.jibun || '', d.apt].join('|'), band) : BASE + 'mine/?sd=' + d.sd + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|')) };
     } catch (e) { return null; }
   }
@@ -1018,7 +1021,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const ex = (c.ex2 || []).slice(0, c.stack ? 5 : 4).map(r => c.stack ? `<li class="st"><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>` : `<li>${esc(r[0])}<span>${esc(r[1])}</span></li>`).join('');
     /* 답 끝 '알아 두면 좋은 개념' 한 줄(아이디어 ⑦ — assets/asst-concept.js 가 고른 것만) */
     const tip = c.tip && c.tip.n && c.tip.t ? `<p class="mtip"><b>알아 두면 좋은 개념</b>${esc(c.tip.n)} — ${esc(c.tip.t)}</p>` : '';
-    return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${tip}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
+    /* calc #411(대표 12/20): 최근 계약 5건·기간별 거래 수·3.3㎡당 표 + [최근 거래 더 보기](공용 trades/ — assets/trade-list.js 가 있는 화면에서만) */
+    const TLm = root.JDJ_TLIST, trH = TLm && Array.isArray(c.trades) ? c.trades.map(g => `<div class="hy-trades hy-tw"><table class="hy-t hy-t2"><caption>${esc(g.cap)}</caption><thead><tr>${g.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${g.rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<th scope="row">${esc(x)}</th>`).join('')}</tr>`).join('')}</tbody></table>${g.note ? `<p class="msr">${esc(g.note)}</p>` : ''}${g.href && TLm.HREF_RE.test(g.href) ? `<div class="ac"><a class="p" href="${esc(BASE + g.href)}" data-track="asst_trade_all">${esc(g.label)} ›</a></div>` : ''}</div>`).join('') : '';
+    return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${trH}${tip}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
   }
   /** 대화창. o(선택 — 내 비서 화면이 씀): {ck 기기 저장 키, keep()=false 면 대화 기록을 저장하지 않음, noAI 외부 AI 끔, noMiss 못 알아들은 문장 서버 기록 안 함,
       title 머리 글, head 머리 오른쪽 추가 HTML, pre() 대화 맨 위에 먼저 그릴 HTML(비서가 먼저 건 말), greet {t, quick} 첫인사, noScrollFirst,
@@ -1328,8 +1333,11 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (qv !== undefined && /^\^ai:/.test(String(qv))) { text = String(qv).slice(4); qv = undefined; stat('guide_ai_retry', {}); }   // [다시 시도](AI 장애 안내) — 같은 질문을 실제 AI 먼저 경로로 다시
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
       /* 보낸 말·접수 표시를 자료 읽기(warm — 첫 질문은 길잡이 자료·지역 목록을 받느라 1~3초)보다 먼저 그림(58 문서 접수 0.3초) */
-      const prev = LOG.slice(), meM = { who: 'me', t: qlabel || t }; LOG.push(meM); paint();
+      const prev = LOG.slice(), meM = { who: 'me', t: qlabel || t, id: uid(), at: Date.now() }; LOG.push(meM); paint();   // 12/20 대표 09:42: 보낸 질문에 시각이 없어(저장 때 붙음) 그사이 늦게 온 아침 원고가 시간순 정렬을 하면 질문이 맨 위(시각 0)로 올라가고 원고가 질문과 답 사이에 끼었음
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
+      /* 길잡이 계산 파일(guide-core)을 아직 못 받았으면(느린 연결·캐시 꼬임) 한 번 더 받아 보고, 그래도 없으면 오류 대신 안내 — 운영 점검 12/20 'Cannot read properties of undefined (reading askStale)' */
+      if (!root.JDJ_GUIDE_CORE) { try { await script('assets/guide-core.js?v=77'); } catch (e) { /* 아래 안내 */ } }
+      if (!root.JDJ_GUIDE_CORE) { LOG.push({ who: 'bot', t: '연결이 잠시 불안정해 답을 준비하지 못했어요. 화면을 새로고침한 뒤 같은 질문을 다시 보내 주세요.', id: uid(), at: Date.now() }); save(); paint(true); return; }
       if (t && /(재개발|재건축|정비구역|구역|번지일원|입주권)/.test(t)) { const RZ = await getJ('rxz', DATA + 'redev/zones.json').catch(() => null); if (RZ && RZ.z) ctx.zones = RZ.z; }   // 아는 구역이면 단계를 되묻지 않게(engine #176)
       if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); if (root.JDJ_AMEM.learn) root.JDJ_AMEM.learn(root.localStorage, t); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
       /* 이번 방문 질문 수(광고 영업용 익명 통계 — 1·3·5·10번째에 숫자만, 문장은 보내지 않음) */
@@ -1586,7 +1594,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 흔한 짧은 질문 바로 답하기(engine #286 — '빌라 시세'·'세금 계산해줘'·'래미안 시세'·'부동산 전망'·'금리 오르면'·'공시가격 조회' 등이 '아직 제가 바로 계산하지 못해요'·엉뚱한 단지로 답하던 것, assets/asst-generic.js, 비용 0원) */
       if (t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && t.length <= 40) {
-        if (!root.JDJ_AGEN) await script('assets/asst-generic.js?v=1');
+        if (!root.JDJ_AGEN) await script('assets/asst-generic.js?v=2');
         const GA = root.JDJ_AGEN ? root.JDJ_AGEN.answer(t) : null;
         if (GA && GA.card) {
           stat('guide_topic', { k: GA.kind });
@@ -2065,8 +2073,11 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (n) { save(); paint(true); }
         return n;
       },
-      sortByTime() { LOG.sort((a, b) => (+(a && a.at) || 0) - (+(b && b.at) || 0)); save(); } };
+      /* 12/20: 시각이 없는 줄(막 보낸 질문·쓰는 중 표시)은 바로 앞 줄 시각을 이어받고, 쓰는 중 표시는 늘 맨 아래 — 정렬해도 질문 바로 아래 그 답(같은 시각이면 원래 순서) */
+      sortByTime() { let last = 0; const k = LOG.map((m, i) => { const a = +(m && m.at) || 0, e = m && m.typing ? Infinity : a > 0 ? Math.max(a, 0) : last; if (e !== Infinity) last = e; return { m, i, e }; });
+        k.sort((x, y) => (x.e - y.e) || (x.i - y.i)); LOG.splice(0, LOG.length, ...k.map(x => x.m)); save(); } };
   }
 
   root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm, toolEnv, newsEnv };
+  root.JDJ_GUIDE._miniCard = miniCard;   // calc #411 시험(tools/trade-list-test.js)용
 })(typeof window !== 'undefined' ? window : this);
