@@ -803,6 +803,8 @@
       if (blocked && DS.HOUSE_LOAN_SC[x.r.value.calc]) continue;
       /* 보증금 대출 질문('월세 보증금 2천에 월 80만인데 대출?')을 식 계산기가 '2,000만 ÷ 80만 = 25개월'로 읽은 카드도 붙이지 않음(식·나누기 말이 없을 때) */
       if (blocked === 'lease' && x.tool === 'calc_card' && x.r.value.calc === 'math' && !/[÷×*/+=]|나누|곱하|더하|빼면|몇\s*(개월|달|년|배)/.test(t)) continue;
+      /* 앞 말까지 붙여 읽은 규칙 안내(ctxQ)가 앞 턴 질문(금리 인상 이자 등)에만 맞으면 이번 말 카드로 먼저 보이지 않음(실제 AI 50556751317 MX029R#3 — '예사는 10억'에 금리 인상 이자 카드) */
+      { const G0 = GC(); if (x.tool === 'rule_info' && x.args && x.args.q !== t && G0 && G0.rateRiseQ && G0.rateRiseQ(x.args.q) && !G0.rateRiseQ(t)) continue; }
       const h = String(x.r.value.head || '').trim(); if (!h || heads.has(h)) continue;
       heads.add(h); out.push(x); if (out.length >= 2) break;
     }
