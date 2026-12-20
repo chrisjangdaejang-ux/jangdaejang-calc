@@ -300,6 +300,17 @@ html,body{overflow-x:clip}
 .bsck{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:700;cursor:pointer}.bsck input{width:20px;height:20px}
 .arow.cont .av{visibility:hidden;height:1px;box-shadow:none}
 .arow .col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+/* 12/20 대표(삼성 휴대폰) '오른쪽은 여백이 거의 없는데 왼쪽은 많아 비대칭': 휴대폰(599px 이하)에서는 얼굴·이름을 한 줄 머리로 올리고
+   말풍선·단추·제안 카드·'소식 더 보기'·'도움이 됐나요' 줄이 대화 폭 전체를 써서 좌우 여백이 같게. PC 는 예전처럼 얼굴 칸 */
+@media(max-width:599px){
+  #chat .arow:not(.hero){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:5px;align-items:center}
+  #chat .arow:not(.hero)>.col{display:contents}
+  #chat .arow:not(.hero)>.col>*{grid-column:1 / -1;justify-self:start;max-width:100%;min-width:0}
+  #chat .arow:not(.hero)>.col>.nm{grid-column:2;margin:0}
+  #chat .arow.cont:not(.hero) .av{display:none}
+  #chat .arow:not(.hero)>.col>.gb.bot.om,#chat .arow:not(.hero)>.col>.fu,#chat .arow:not(.hero)>.col>.gb.nb{justify-self:stretch}
+  #chat .afb{margin-left:0}   /* '이 답, 도움이 됐나요?' 줄도 말풍선과 같은 왼쪽 선 */
+}
 .arow .nm{font-size:12.5px;font-weight:800;color:var(--a-nm);margin:6px 0 0;letter-spacing:-.2px}
 #chat .arow .gb.bot{background:var(--a-bub);color:var(--a-tx);border:1.5px solid var(--a-bd);border-radius:6px 18px 18px 18px;max-width:100%;box-sizing:border-box;box-shadow:0 1px 2px rgba(17,24,39,.05)}
 #chat .arow .gb.bot.hi{font-size:16px;line-height:1.55;font-weight:600;padding:10px 14px;white-space:normal}
@@ -334,7 +345,45 @@ html,body{overflow-x:clip}
 .k-cy{--kc:var(--k-cy);--kb:var(--k-cy-b)}.k-plan{--kc:var(--k-plan);--kb:var(--k-plan-b)}.k-my{--kc:var(--k-my);--kb:var(--k-my-b)}.k-etc{--kc:var(--k-etc);--kb:var(--k-etc-b)}
 /* 마지막 말: 질문 + 질문 단추 2~3개 */
 #chat .arow .gb.bot.ask2{font-size:15.5px;font-weight:600;padding:9px 14px;white-space:normal}
-.arow .fu{margin-top:10px}.arow .fu p{margin:0 0 6px;font-size:14px;font-weight:800;color:var(--a-sub,#555)}
+.arow .fu{margin-top:12px;align-self:stretch;padding:12px;border-radius:16px;background:#F5F3FF;border:1px solid #E0DBFF}
+.arow .fu-hd p{margin:0;font-size:15px;font-weight:800;color:#312E81;letter-spacing:-.2px}.arow .fu-hd small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:#5B5F75}
+.arow .fu-list{display:grid;gap:8px;margin-top:10px}
+.arow .fu-card{display:flex;flex-direction:column;align-items:stretch;width:100%;box-sizing:border-box;font:inherit;text-align:left;cursor:pointer;padding:0;border-radius:16px;background:#fff;border:1px solid #DDD8FB;box-shadow:0 1px 3px rgba(49,46,129,.07);color:var(--a-tx,#191F28);overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s}
+.arow .fu-card:hover{border-color:#A79BFF;box-shadow:0 3px 10px rgba(67,56,202,.13)}.arow .fu-card:active{background:#FAF9FF}.arow .fu-card:focus-visible{outline:2px solid #4338CA;outline-offset:2px}
+.arow .fu-in{display:flex;flex-direction:column;gap:5px;padding:10px 12px 8px;min-width:0}
+.arow .fu-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}.arow .fu-apt{font-size:16px;font-weight:800;letter-spacing:-.3px;overflow-wrap:anywhere}
+.arow .fu-lab{font-size:12px;font-weight:700;color:#4B5065;background:#F1F2F6;border:1px solid #E3E5EC;border-radius:7px;padding:1px 7px;white-space:nowrap}
+.arow .fu-d{margin-left:auto;font-style:normal;font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px;white-space:nowrap}.arow .fu-d.up{color:#B4231A;background:#FDECEA;border:1px solid #F7C9C4}.arow .fu-d.dn{color:#1D4ED8;background:#E8EFFE;border:1px solid #C8D7FB}
+.arow .fu-num{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;padding:5px 10px;border-radius:10px;background:#F6F7FA}
+.arow .fu-num>b{font-size:20px;font-weight:900;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.2}.arow .fu-num>b small{font-size:13px;font-weight:700;color:#5B5F75;letter-spacing:0}
+.arow .fu-num.up>b{color:#B4231A}.arow .fu-num.dn>b{color:#1D4ED8}
+.arow .fu-sub .nw{white-space:nowrap}.arow .fu-sub{font-size:13px;font-weight:700;color:#4B5065;font-variant-numeric:tabular-nums}.arow .fu-sub i{font-style:normal;color:#8B8FA3}.arow .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.arow .fu-note{font-size:14.5px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.arow .fu-m{font-size:12px;line-height:1.4;letter-spacing:-.2px;color:#6B7083;overflow-wrap:anywhere}
+.arow .fu-act{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-top:1px solid #EEECFB;background:#FAF9FF;font-size:13.5px;font-weight:800;color:#3730A3}.arow .fu-act i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid #C7D2FE;background:#fff;font-size:12px}
+/* 12/20 11:09 대표 결정 — 제미나이 시안 2(AI 답변 비교 표) 모양만 적용: 표 테두리·머리줄 바탕·첫 칸 굵게·변동 칸 색(▲ 빨강·▼ 파랑).
+   표 내용(계약일·층·신규/갱신·3.3㎡ 등)은 답을 만드는 도구의 실제 자료 그대로 — 여기서는 숫자를 바꾸지 않음. 휴대폰은 표 안에서 가로로 밀어 봄 */
+#chat .hy-tw{margin-top:8px;border:1px solid #E3E6EE;border-radius:12px;background:#fff;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#chat .hy-tw .hy-t{margin:0;border-collapse:separate;border-spacing:0}
+#chat .hy-tw .hy-t caption{caption-side:top;text-align:left;padding:9px 12px 7px;font-size:13px;font-weight:800;color:#312E81;background:#F8F7FF;border-bottom:1px solid #ECEAFB}
+#chat .hy-tw .hy-t thead th{background:#F6F7FA;color:#4B5065;font-size:12.5px;font-weight:800;padding:7px 10px;white-space:nowrap;border-bottom:1px solid #E3E6EE}
+#chat .hy-tw .hy-t td{padding:8px 10px;font-variant-numeric:tabular-nums;border-bottom:1px solid #F0F1F5;vertical-align:top}
+#chat .hy-tw .hy-t tbody tr:last-child td{border-bottom:0}
+#chat .hy-tw .hy-t tbody td:first-child{font-weight:800;color:var(--a-tx,#191F28)}
+#chat .hy-tw .hy-t td.tv-up{color:#B4231A;font-weight:800}#chat .hy-tw .hy-t td.tv-dn{color:#1D4ED8;font-weight:800}
+#chat .hy-tw .hy-t td.tv-up:not(.tv-ar)::before{content:'▲ ';font-size:.8em}#chat .hy-tw .hy-t td.tv-dn:not(.tv-ar)::before{content:'▼ ';font-size:.8em}
+#chat .hy-tw .hy-t td{white-space:nowrap}#chat .hy-tw .hy-t tbody td:first-child{white-space:normal;word-break:keep-all;min-width:6.5em}
+@media(max-width:599px){
+  #chat .hy-tw .hy-t.tv-stack thead{display:none}
+  #chat .hy-tw .hy-t.tv-stack caption{display:block;width:auto}
+  #chat .hy-tw .hy-t.tv-stack,#chat .hy-tw .hy-t.tv-stack tbody{display:block;width:100%}
+  #chat .hy-tw .hy-t.tv-stack tbody tr{display:block;padding:9px 12px;border-bottom:1px solid #F0F1F5}#chat .hy-tw .hy-t.tv-stack tbody tr:last-child{border-bottom:0}
+  #chat .hy-tw .hy-t.tv-stack td{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 0;border:0;white-space:normal;text-align:right;min-width:0}
+  #chat .hy-tw .hy-t.tv-stack td::after{content:none}
+  #chat .hy-tw .hy-t.tv-stack td[data-th]:not(:first-child)::before{content:attr(data-th);flex:none;text-align:left;font-size:12.5px;font-weight:700;color:#6B7083}
+  #chat .hy-tw .hy-t.tv-stack td.tv-up:not(.tv-ar)::before,#chat .hy-tw .hy-t.tv-stack td.tv-dn:not(.tv-ar)::before{content:attr(data-th);color:#6B7083;font-size:12.5px}
+  #chat .hy-tw .hy-t.tv-stack tbody td:first-child{display:block;text-align:left;font-size:15px;padding:0 0 3px;border:0}
+}
 .arow .qs2{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 /* 12/20 답 끝 되묻는 질문 선택 단추·굵은 글자 속 선택 */
 .arow .aq{margin-top:6px}.arow .aq-q{margin:0 0 6px;font-size:15px;font-weight:800;color:var(--a-tx,#191F28)}.arow:has(details[open]) .aq-q{display:none}.arow .aq button.on{background:#4338CA;color:#fff;border-color:#4338CA}
@@ -1041,11 +1090,36 @@ html body.gchat-on .jtab{display:flex!important}
     var blk = '<div class="omdj"><b>내 단지 이번 주</b><ul>' + MYDJ.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><small>' + esc(MYDJ.at || '') + ' · 이 기기에서 계산(서버로 보내지 않음)</small></div>';
     return H(first) + blk + (rest ? H(rest) : '');
   }
+  /* 12/20 맞춤 제안 카드(대표 09:00 '눈에 좀더 띄게' · ChatGPT 시안): 단지명(굵게) · 작은 라벨 · 숫자(전→후 + 증감 배지 — 증감은 여기서 계산) · 다음 행동 링크.
+     숫자는 제안(morningAsks)이 공개 실거래에서 가져온 값 그대로. 모양은 fu-* 클래스로만(디자인 시안이 오면 CSS 만 바꾸면 되게) */
+  function fuWon(v) { return typeof v === 'number' && A && A.won ? String(A.won(v)).replace(/ 원$/, '') : String(v).replace(/ 원$/, ''); }
+  /* 12/20 11:09 대표 결정 — 제미나이 시안 1(비서톡 제안 카드) 적용, ChatGPT 평가 조건: 높이 140~180px 목표(긴 이름·큰 글자는 늘어남 허용),
+     갱신 전후(같은 집)와 별개 거래 구분은 근거 줄(c.m)로, 1건 사례를 시장 흐름처럼 쓰지 않음, 배지는 카드 안에서 줄바꿈.
+     [단지명][유형 배지] ··· [▲ 올랐어요/▼ 내렸어요] / 큰 숫자(변동액·값) + 작은 비교(직전 → 최근·기준) / 근거 한 줄 / 다음 행동 줄 */
+  function fuCard(x, k) {
+    var c = x.c, act = c && c.act ? c.act : x.pan ? '관심 단지 등록하기' : '물어보기', big = '', sub = '', dir = 0;
+    if (c && isFinite(c.from) && isFinite(c.to) && c.from > 0 && c.to > 0) {
+      var dv = c.to - c.from; dir = dv > 0 ? 1 : dv < 0 ? -1 : 0;
+      big = dv ? (dv > 0 ? '+' : '−') + fuWon(Math.abs(dv)) + ' <small>(' + (dv > 0 ? '+' : '−') + Math.abs(dv / c.from * 100).toFixed(1).replace(/\.0$/, '') + '%)</small>' : '변동 없음';
+      sub = '<span class="nw">직전 ' + esc(fuWon(c.from)) + '</span> <i aria-hidden="true">→</i><span class="sr"> 에서 </span> <span class="nw">최근 ' + esc(fuWon(c.to)) + '</span>';
+    } else if (c && c.val) {
+      big = esc(fuWon(c.val)); if (isFinite(c.pct) && c.pct) { dir = c.pct > 0 ? 1 : -1; big += ' <small>(' + (c.pct > 0 ? '+' : '−') + esc(Math.abs(c.pct).toFixed(1).replace(/\.0$/, '')) + '%)</small>'; }
+      sub = c.pl ? esc(c.pl) : '';
+    }
+    var badge = dir ? '<em class="fu-d ' + (dir > 0 ? 'up' : 'dn') + '">' + (dir > 0 ? '▲ 올랐어요' : '▼ 내렸어요') + '</em>' : '';
+    var head = c && c.apt ? '<span class="fu-top"><span class="fu-apt">' + esc(c.apt) + '</span>' + (c.lab ? '<span class="fu-lab">' + esc(c.lab) + '</span>' : '') + badge + '</span>' : '';
+    var num = big ? '<span class="fu-num' + (dir > 0 ? ' up' : dir < 0 ? ' dn' : '') + '"><b>' + big + '</b>' + (sub ? '<span class="fu-sub">' + sub + '</span>' : '') + '</span>' : '';
+    var note = c && c.note ? '<span class="fu-note">' + esc(c.note) + '</span>' : !c || !big ? '<span class="fu-note">' + esc(c && c.m && c.apt ? c.m : x.t) + '</span>' : '';
+    var meta = c && c.m && (big || c.note) ? '<span class="fu-m">' + esc(c.m) + '</span>' : '';
+    return '<button type="button" class="fu-card fu-' + esc(x.k || 'etc') + '" data-fu="' + k + '" aria-label="' + esc(x.t) + '"><span class="fu-in">' + head + num + note + meta + '</span><span class="fu-act">' + esc(act) + ' <i aria-hidden="true">→</i></span></button>';
+  }
   function fuHtml(m) {
     if (!FU.length || !m || !m.at || dk(m.at) !== TODAY) return '';
     var nk = String(st.get('jdj_nick') || '').replace(/[<>&"'{}]/g, '').trim().slice(0, 12);
-    return '<div class="fu"><p>' + (nk ? esc(nk) + '님, ' : '') + '오늘 이것도 챙겨 볼까요?</p><div class="qs2" role="group" aria-label="맞춤 확인 제안">' +
-      FU.map(function (x, k) { return '<button type="button" data-fu="' + k + '">' + esc(x.t) + '</button>'; }).join('') + '</div></div>';
+    var dj = FU.some(function (x) { return x.c && x.k !== 'plan'; }), pl = FU.some(function (x) { return x.k === 'plan'; });
+    var sub = dj && pl ? '관심 단지·내 일정에서 확인된 새 소식이에요' : dj ? '관심 단지에서 확인된 새 소식이에요' : pl ? '내 일정에서 챙길 일이에요' : '';
+    return '<div class="fu"><div class="fu-hd"><p>' + (nk ? esc(nk) + '님, ' : '') + '오늘 이것도 챙겨 볼까요?</p>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div><div class="fu-list" role="group" aria-label="맞춤 확인 제안">' +
+      FU.map(fuCard).join('') + '</div></div>';
   }
   function omRow() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.om && !r.gone && r.at && dk(r.at) === TODAY) return r; } return null; }
   function omMore() { if (!CHAT) return null; var L = CHAT.log(); for (var i = 0; i < L.length; i++) { var r = L[i]; if (r && r.omm && r.at && dk(r.at) === TODAY) return r; } return null; }
@@ -2371,6 +2445,17 @@ html body.gchat-on .jtab{display:flex!important}
     fbDecorate();
     if (res.ok) FB.flush(LSO, fbPost).then(function () { fbDecorate(); });
   }
+  /* 시안 2: 표의 변동 칸(+·−·▲·▼ 로 시작하는 금액·비율)에 색 — 글자는 그대로 */
+  function tvDecorate() {
+    try { Array.prototype.forEach.call(document.querySelectorAll('#chat .hy-tw td:not([data-tv])'), function (td) {
+      td.setAttribute('data-tv', '1'); var t = (td.textContent || '').trim();
+      var tb = td.closest('table'), ths = tb ? tb.querySelectorAll('thead th') : [], ix = td.cellIndex;
+      if (ths.length >= 3 && ths[ix]) { td.setAttribute('data-th', (ths[ix].textContent || '').trim()); tb.classList.add('tv-stack'); }   // 휴대폰: 줄마다 카드로(칸 이름 + 값)
+      if (/^(▲|\+\s?\d)/.test(t)) td.className += ' tv-up' + (/^▲/.test(t) ? ' tv-ar' : '');
+      else if (/^(▼|[−-]\s?\d)/.test(t)) td.className += ' tv-dn' + (/^▼/.test(t) ? ' tv-ar' : '');
+    }); } catch (e) {}
+  }
+  (function () { var lg = document.querySelector('#chat .gch-log'); if (lg && window.MutationObserver) new MutationObserver(tvDecorate).observe(lg, { childList: true }); tvDecorate(); })();
   /* 12/20 대표 09:42 '굵은 글씨로 적힌 「실거주 목적이신가요, 투자 목적이신가요?」를 바로 누를 수 있게, 누르면 다음 설명으로 자연스럽게':
      비서 답 끝의 되묻는 질문에서 고를 것(2~4개)을 뽑아 그 답 바로 아래 선택 단추로 — AI 답·규칙 길잡이 답 모두(그려진 글에서 뽑음).
      굵은 글자 속 같은 말도 눌리게(같은 동작). 누르면 '○○이에요'를 내 말로 보내 앞 대화(지역·재개발 등 조건)를 이어서 답함. 고른 것은 이 기기에 표시(✓) */
