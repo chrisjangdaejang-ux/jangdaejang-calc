@@ -117,6 +117,9 @@ const ymBack = (ym, n) => { const t = +ym.slice(0, 4) * 12 + +ym.slice(4, 6) - 1
     if (v.w === 390) { shown.mapVol = kv; await p.screenshot({ path: path.join(OUT, 'map_vol_390.png') }); }
     /* 건수도 원자료(index.json sgg[11680].c — 끝 칸 = 신고 중인 달)에서 따로: 최근 신고 끝난 12칸 · 그 전 12칸 */
     const c = (ix.sgg['11680'] || {}).c || [], sum = a => a.reduce((x, y) => x + (y > 0 ? y : 0), 0), y1 = sum(c.slice(-13, -1)), y0 = sum(c.slice(-25, -13)), bad1 = sum(c.slice(-12));
+    /* 휴대폰은 지역 칸이 접혀 있어 [펼치기]를 눌러야 건수 줄이 보여요(사람이 누르는 순서대로) */
+    await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.offsetParent !== null && x.textContent.trim() === '펼치기'); if (b) b.click(); });
+    await sleep(600);
     const kvt = await p.evaluate(() => { const e = document.querySelector('[data-n="volPeriod"]'); const box = e && (e.closest('section,div.rp,aside') || e.parentElement.parentElement); return box ? box.innerText.replace(/\s+/g, ' ') : ''; });
     check(`② ${v.w} 지도 강남구 건수 = 원자료(${y1.toLocaleString('ko-KR')}건 · 그 전 ${y0.toLocaleString('ko-KR')}건)이고 신고 중인 달 넣은 값(${bad1.toLocaleString('ko-KR')})이 아님`, kvt.includes(`${KO(ymBack(ok_, 11) + '01')} ~ ${KO(mEnd(ok_))} ${y1.toLocaleString('ko-KR')}건`) && kvt.includes(`${y0.toLocaleString('ko-KR')}건`) && (bad1 === y1 || !kvt.includes(`${bad1.toLocaleString('ko-KR')}건 그 전`)), kvt.slice(0, 300));
     if (v.w === 1280) shown.mapVolCounts = (kvt.match(/\d{4}년 \d+월 1일 ~ [^건]*건 그 전 12개월\([^)]*\) [\d,]+건/) || [''])[0];
