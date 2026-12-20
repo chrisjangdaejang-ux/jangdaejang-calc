@@ -141,13 +141,17 @@
      금액 단위 만 원. 숫자는 파일 값 그대로(새 계산은 ㎡당·3.3㎡당 나누기와 가운데 값뿐). 기간 표기는 실제 계약일(달 단위 금지). */
   const PY = 3.3058;
   const KQ = /(거래|실거래|팔렸|팔린|매매|시세|얼마|가격|평당|㎡당|최근|요즘|땅값|웃돈|프리미엄|피\s|피가|매물|동향)/;
-  const KIND_FILE = { room: 'rent/d', off: 'offi', villa: 'villa', house: 'house', fac: 'comm', land: 'land', presale: 'presale' };
-  const KLINK = { room: ['원룸·투룸 전월세', 'rent/?k=d'], off: ['오피스텔 시세', 'mine/?t=o'], villa: ['빌라 시세', 'mine/?t=v'], house: ['단독·다가구 주택', 'villa/'], fac: ['공장·창고 거래', 'mine/?t=c'], land: ['토지 분석', 'land/'], presale: ['분양권 시세', 'presale/'] };
-  const KSRC = { room: '국토교통부 단독·다가구·오피스텔 전월세 실거래', off: '국토교통부 오피스텔 매매 실거래', villa: '국토교통부 연립·다세대 매매 실거래', house: '국토교통부 단독·다가구 매매 실거래', fac: '국토교통부 공장·창고 등 매매 실거래',
+  const KIND_FILE = { aptr: 'price', redev: 'redev/zone', room: 'rent/d', off: 'offi', villa: 'villa', house: 'house', fac: 'comm', land: 'land', presale: 'presale' };
+  const KLINK = { aptr: ['아파트 실거래', 'mine/'], redev: ['재개발·재건축 구역 지도', 'redev/'], room: ['원룸·투룸 전월세', 'rent/?k=d'], off: ['오피스텔 시세', 'mine/?t=o'], villa: ['빌라 시세', 'mine/?t=v'], house: ['단독·다가구 주택', 'villa/'], fac: ['공장·창고 거래', 'mine/?t=c'], land: ['토지 분석', 'land/'], presale: ['분양권 시세', 'presale/'] };
+  const KSRC = { aptr: '국토교통부 아파트 매매 실거래', redev: '서울시 정비사업 추진현황·국토교통부 도시정비사업 통합·지자체 공개 정비사업 자료', room: '국토교통부 단독·다가구·오피스텔 전월세 실거래', off: '국토교통부 오피스텔 매매 실거래', villa: '국토교통부 연립·다세대 매매 실거래', house: '국토교통부 단독·다가구 매매 실거래', fac: '국토교통부 공장·창고 등 매매 실거래',
     land: '국토교통부 토지 매매 실거래', presale: '국토교통부 아파트 분양권·입주권 전매 실거래' };
   /** 이 답(kindAnswer)이 맡는 종류 — 'off'|'villa'|'house'|'fac'|'land'|'presale' 또는 null */
   const ROOM = /(원룸|투룸|쓰리룸|[12]\s*룸|자취방|하숙)/;
+  const REDEV = /(재개발|재건축|정비\s*구역|정비\s*사업|모아타운|가로주택|재정비촉진)/, REDEV_LIST = /(어디|구역들?\s*(알려|목록|보여|있)|목록|현황|진행\s*(상황|중)|몇\s*곳|어떤\s*곳|곳\s*있|있어|있나|알려|리스트)/;
   function kindKey(t) {
+    const s0 = String(t || '');
+    if (REDEV.test(s0) && REDEV_LIST.test(s0) && !/\d+\s*(구역|지구|차)|분담금|입주권|조합원|감정|이주|비례율/.test(s0)) return 'redev';
+    if (/아파트/.test(s0) && !/(분양권|입주권|오피스텔|빌라|상가|토지|땅|전세|월세)/.test(s0) && /(실거래|최근\s*거래|거래\s*(내역|목록|사례)|거래된|팔린|최근에\s*거래)/.test(s0)) return 'aptr';
     if (ROOM.test(String(t || '')) && !/(아파트|오피스텔\s*말고)/.test(String(t || ''))) return 'room';
     const K = kindOf(t); if (!K || K.multi) return null;
     if (K.k === 'apt') return K.sub === 'presale' ? 'presale' : null;
@@ -157,6 +161,7 @@
   function kindQ(t) {
     const k = kindKey(t); if (!k) return false;
     const s = String(t || '');
+    if (k === 'redev' || k === 'aptr') return true;
     if (k === 'room') return /(월세|전세|보증금|시세|얼마|가격|평균|최근|구하|방값)/.test(s) && !CALCQ.test(s.replace(/월세\s*받/g, ''));
     return KQ.test(s) && !CALCQ.test(s.replace(/웃돈|프리미엄/g, ''));
   }
@@ -181,22 +186,47 @@
   /** E: { bjd(), regionFind(t,B), loadDoc(f, code) }. 반환 { kind, card?, ask?, links, next } 또는 null(파일을 못 받음 — 지어낸 숫자 없음) */
   async function kindAnswer(t, E, today) {
     const k = kindKey(t); if (!k) return null;
-    const K = kindOf(t), lab = k === 'presale' ? '분양권·입주권' : k === 'room' ? '원룸·투룸' : K.label;
+    const K = kindOf(t), lab = k === 'presale' ? '분양권·입주권' : k === 'room' ? '원룸·투룸' : k === 'redev' ? '재개발·재건축 구역' : k === 'aptr' ? '아파트' : K.label;
     const B = E && E.bjd ? await E.bjd().catch(() => null) : null;
     const R = B && E.regionFind ? E.regionFind(t, B) : null;
+    if (k === 'aptr' && (!R || !R.codes || R.codes.length !== 1 || (R.amb && R.amb.length))) return null;   // 지역 없는 아파트 질문은 기존 단지·시세 경로
     if (R && R.amb && R.amb.length) return { kind: 'kind_amb', ask: { t: `같은 이름 동이 여러 곳이에요. 어느 곳 ${lab} 거래인가요?`, why: '동마다 거래 목록이 달라서 지역을 맞춰야 정확해요', quick: R.amb.slice(0, 4).map(x => x.name) } };
     if (!R || !R.codes || R.codes.length !== 1) return { kind: 'kind_region', ask: { t: `어느 지역 ${lab} 거래를 볼까요? 시·군·구나 동 이름을 알려 주세요.`, why: `${lab} 실거래는 국토교통부가 시·군·구 단위로 공개해서, 지역을 알아야 실제 거래로 답할 수 있어요`,
       quick: R && R.codes && R.codes.length > 1 ? R.codes.slice(0, 4).map(c => (B.g && B.g[c]) || c) : [] } };
     const code = R.codes[0], dong = R.dong || shortDong(t, code, B, R.used);
-    const D = E.loadDoc ? await E.loadDoc(KIND_FILE[k], code).catch(() => null) : null;
-    const gu = String((B && B.g && B.g[code]) || R.name || '').trim();
+    if (k === 'aptr' && leftWords(String(t).replace(/아파트|실거래가?|최근에?|거래(?:된|내역|목록|사례)?|팔린|건|만|더|몇/g, ' '), (R.used || []).concat([dong])).filter(w => !/^(알려|보여|궁금|어때|얼마|주세요|줘|요|동안|\d)/.test(w) && !/(어|요|야|니|나|까|죠|지|래)\??$/.test(w)).length) return null;   // 단지 이름이 남으면 기존 단지 경로
+    const D = E.loadDoc ? await E.loadDoc(KIND_FILE[k], k === 'redev' ? 'index' : code).catch(() => null) : null;
+    let gu = String((B && B.g && B.g[code]) || R.name || '').trim();
+    if (!/\s/.test(gu) && /^(중|동|서|남|북|강서|강동)구$/.test(gu) && B && B.sd && B.sd[code.slice(0, 2)]) gu = `${B.sd[code.slice(0, 2)].slice(1).filter(a => a.length >= 2 && String(t).indexOf(a) >= 0).sort((a, b) => b.length - a.length)[0] || B.sd[code.slice(0, 2)][1] || ''} ${gu}`.trim();   // '울산 남구'·'부산 중구'(구 이름만으로는 어느 도시인지 모름)
     const place = `${gu}${dong ? ' ' + dong : ''}`;
     const link = { t: `${place} ${KLINK[k][0]} 더 보기`, href: KLINK[k][1] + (KLINK[k][1].indexOf('?') >= 0 ? '&' : '?') + 'cg=' + code };
     if (!D) return { kind: 'kind_nofile', card: { head: `${place} ${lab} 공개 거래 자료가 아직 없어요`, ex: `국토교통부 공개 실거래에서 이 지역 ${lab} 거래를 아직 받지 못했거나 신고된 거래가 없어요. 숫자를 짐작해서 드리지 않을게요.`, asOf: `출처: ${KSRC[k]}` }, links: [link], next: '다른 지역이나 다른 종류로 볼까요?' };
-    const to = String(D.to || '').replace(/\D/g, '').slice(0, 6) || String(today || '').replace(/\D/g, '').slice(0, 6);
+    const to = String(D.to || (D.hist && D.hist.to) || '').replace(/\D/g, '').slice(0, 6) || String(today || '').replace(/\D/g, '').slice(0, 6);
     const P = periodOf(t);
     const from0 = P.year ? `${to.slice(0, 4)}01` : ymAdd(to, -(P.mo - 1));
     const asOf = `출처: ${KSRC[k]}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`;
+    if (k === 'redev') {
+      /* 정비구역 목록(redev/zone/index.json — 엔진 redev_detail.py, 전국 3천여 곳: 공식 공개 자료의 단계·기준 달 그대로) — '{지역} 재개발 구역 어디 있어?'가
+         지하철역 찾기('단지를 찾지 못했어요')·재개발 단계 되묻기로 가던 것. 구역 이름을 말했으면(목록에 그 이름) 기존 재개발 상담으로 넘김(null) */
+      const asofT = a => { const s = String(a || '').replace(/\D/g, ''); return s.length >= 8 ? dot(s) : s.length === 6 ? ymT(s) : s; };   // 구역 자료 기준일(날짜가 있으면 날짜, 서울 파일은 달까지만 공개)
+      const TY = { rd: '재개발', rb: '재건축', ct: '도시정비형 재개발', dd: '단독주택 재건축', re: '주거환경개선', moa: '모아타운', garo: '가로주택정비', sr: '소규모 재건축', sd: '소규모 재개발', ja: '자율주택정비', rm: '리모델링', jh: '지역주택조합' };
+      /* 구역 목록의 시군구 코드가 빈 곳(대구 183·부산 41·광주 32·전남 7·인천 5·세종 1곳 — 원자료에 코드 없이 '시·도 + 구 이름'만)은 이름으로 맞춤.
+         2026 개편으로 광주·전남은 '전남광주' 코드(12…)라, 시·도 이름은 bjd.json 별칭(광주광역시·전라남도)으로 견줌 */
+      const sdA = (B && B.sd && B.sd[code.slice(0, 2)]) || [], gn0 = String((B && B.g && B.g[code]) || '').replace(/\s/g, '');
+      const guEq = gn => { const a = String(gn || '').replace(/\s/g, '').replace(/시(?=[가-힣]+구$)/, ''), b = gn0.replace(/시(?=[가-힣]+구$)/, ''); return !!a && (a === b || a === gn0 || (b.length > a.length && b.endsWith(a) && /구$/.test(a) && b.length - a.length <= 3) || (a === '세종특별자치시' && /^세종/.test(b))); };
+      const zs = ((D && D.z) || []).filter(z => z && z.n && !/테스트/.test(z.n) && (z.g ? z.g === code : sdA.indexOf(z.sido) >= 0 && guEq(z.gn)));
+      const nm = x => String(x || '').replace(/\s|재개발|재건축|정비구역|구역|아파트/g, '');
+      if (zs.some(z => nm(z.n).length >= 2 && nm(t).indexOf(nm(z.n)) >= 0)) return null;
+      const want = /재건축/.test(t) && !/재개발/.test(t) ? z => /rb|dd|sr|rm/.test(z.t) : /재개발/.test(t) && !/재건축/.test(t) ? z => /rd|ct|sd|re/.test(z.t) : () => true;
+      const L = zs.filter(want).sort((a, b) => (b.lv || 0) - (a.lv || 0) || String(a.n).localeCompare(String(b.n), 'ko'));
+      if (!L.length) return { kind: 'kind_none', card: { head: `${gu} ${zs.length ? (/재건축/.test(t) ? '재건축' : '재개발') + ' ' : ''}정비구역은 공개 자료에서 찾지 못했어요`, ex: `집예보가 모은 공식 공개 정비사업 자료(전국 ${f(((D && D.z) || []).length)}곳)에 ${gu} 구역이 ${zs.length ? '있지만 물어보신 종류는 없어요' : '없어요'}. 새로 지정·고시된 구역은 반영이 늦을 수 있어요.`, asOf: `출처: ${KSRC[k]}` }, links: [link], next: '다른 지역이나 재건축·재개발 다른 종류로 볼까요?' };
+      const byT = {}; for (const z of L) byT[TY[z.t] || '기타'] = (byT[TY[z.t] || '기타'] || 0) + 1;
+      const asof = L.map(z => String(z.asof || '')).filter(Boolean).sort().pop() || '';
+      return { kind: 'kind_redev', card: { head: `${gu} ${/재건축/.test(t) && !/재개발/.test(t) ? '재건축' : /재개발/.test(t) && !/재건축/.test(t) ? '재개발' : '재개발·재건축'} 등 정비구역 ${f(L.length)}곳`,
+        ex: `${Object.keys(byT).map(x => `${x} ${byT[x]}곳`).join(' · ')}. 사업이 많이 진행된 곳부터 보여 드려요(단계는 공식 공개 자료 기준이라 최근 변경이 늦게 반영될 수 있어요). 구역 이름을 말씀하시면 단계·일정·분담금 어림까지 이어서 볼게요.`,
+        ex2: L.slice(0, 8).map(z => [`${z.n} · ${TY[z.t] || '정비사업'}${z.asof ? ` · ${asofT(z.asof)} 기준` : ''}`, z.sn || '단계 확인 중']), asOf: `출처: ${KSRC[k]}${asof ? ` · 가장 최근 자료 ${asofT(asof)}` : ''}` },
+        links: [link], next: '궁금한 구역 이름을 알려 주시면 단계·남은 절차·분담금 어림을 이어서 볼게요.', quick: L.slice(0, 3).map(z => z.n) };
+    }
     if (k === 'room') {
       /* 원룸·투룸: 다가구·단독 전월세(rent/d — 동×면적대, 30㎡ 미만 = 원룸형, 30~50㎡ = 투룸형) + 소형 오피스텔(rent/o — 전용 40㎡ 이하 개별 계약).
          rent/d 단위 [동, 면적대, 3년 전세 수, 3년 월세 수, 전세 시계열, 월세 보증금 시계열, 월세 시계열, 대표 면적] — 시계열은 [시작 칸, 월별 값…](m0 부터, 0 = 그달 없음) */
@@ -238,6 +268,8 @@
         ex2: top.map(line), asOf: `${asOf} · 지목별 가운데 값(지분 거래 제외)` }, links: [link], next: '전·답·임야·대지 중 어떤 땅인지, 또는 용도지역을 알려 주시면 그 기준으로 다시 볼게요.', quick: ['전(밭)', '답(논)', '임야', '대지'] };
     }
     let all = [];
+    if (k === 'aptr') for (const u of D.units || []) { if (!Array.isArray(u) || !inDong(u[1], dong)) continue; const L = Array.isArray(u[11]) ? u[11] : []; for (const r of L) if (Array.isArray(r)) all.push({ d: +r[0], a: r[1], fl: r[2], p: r[3], dir: r[4] === 1, nm: u[2], dg: u[1] }); }
+
     if (k === 'off') for (const u of D.units || []) { if (!inDong(u.d, dong)) continue; for (const r of u.t || []) all.push({ d: r[0], a: r[1], fl: r[2], p: r[3], fx: r[4], nm: u.n, dg: u.d }); }
     else if (k === 'villa') for (const b of D.b || []) { if (!inDong(b.d, dong)) continue; for (const r of b.tr || []) all.push({ d: +r[0], p: r[1], a: r[2], l: r[3], fl: r[4], nm: b.n, dg: b.d }); }
     else if (k === 'house') for (const r of D.rt || []) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], l: r[5], p: r[7], dir: /직거래/.test(r[8] || '') }); }

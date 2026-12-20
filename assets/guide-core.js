@@ -191,7 +191,7 @@
   }
   const RENT_IN = f => rentIntent(f) === 'lease';
   /** 시·군·구 이름에서 '군·시·구'를 떼면 흔한 낱말과 같아지는 것(engine #168 실제 AI 시험 12/10) */
-  const BARE_WORD = /^(예산|무주|고령|음성|장수|영동|고성|보성|광양|진도|완도|정선|영양|청양|화순|단양|양구|인제|함평|부여|서천|성주|의성|태안)$/;
+  const BARE_WORD = /^(동안|예산|무주|고령|음성|장수|영동|고성|보성|광양|진도|완도|정선|영양|청양|화순|단양|양구|인제|함평|부여|서천|성주|의성|태안)$/;
   function wordAt(raw, c, sidos) {
     const re = new RegExp(c.split('').map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'g'); let m;
     while ((m = re.exec(raw))) {

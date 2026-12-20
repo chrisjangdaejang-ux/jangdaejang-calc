@@ -61,6 +61,22 @@ const txt = a => JSON.stringify(a || {});
   A = await K.kindAnswer('전주 원룸 월세 전주시 완산구', E, '20261221');
   t('원룸: 완산구 다가구·소형 오피스텔 월세', A && A.kind === 'kind_room' && /보증금 .* 월 /.test(A.card.ex) && !/원림/.test(txt(A)), A && A.card);
   t('원룸: 기준일은 실제 계약일', A && A.card.asOf.includes(dot(FX['rent/d/52111'].last)), A && A.card.asOf);
+  /* ⑨ 재개발 구역 목록 — '노원구 재개발 구역 어디 있어?'가 지하철역 찾기('단지를 찾지 못했어요')로, 광주 북구는 구역 코드가 빈 원자료라 '없음'으로 가던 것 */
+  t('재개발 목록 판별(구역 이름·분담금 질문은 기존 상담)', K.kindKey('노원구 재개발 구역 어디 있어?') === 'redev' && K.kindKey('한남3구역 재개발 진행 상황') !== 'redev' && K.kindKey('노원구 재개발 분담금 어디') !== 'redev');
+  A = await K.kindAnswer('노원구 재개발 구역 어디 있어?', E, '20261221');
+  const nz = FX['redev/zone/index'].z.filter(z => z.g === '11350' && /rd|ct|sd|re/.test(z.t));   // '재개발'이라고 물으면 재개발 계열만
+  t('재개발: 노원구 구역 수·진행 많이 된 곳부터', A && A.kind === 'kind_redev' && A.card.head.includes(`${nz.length}곳`) && A.card.ex2[0][0].indexOf(nz.slice().sort((a, b) => b.lv - a.lv)[0].n) === 0, A && A.card);
+  A = await K.kindAnswer('광주 북구 재개발 진행 상황', E, '20261221');
+  t('재개발: 코드 빈 광주 북구 구역도 이름으로 찾음', A && A.kind === 'kind_redev' && /광주 북구/.test(A.card.head) && A.card.ex2.length === FX['redev/zone/index'].z.filter(z => !z.g).length, A && A.card);
+  /* ⑩ 지역 아파트 최근 실거래 — '남양주 아파트 최근 실거래가 알려줘'가 '남양' 단지로, '김해'가 '임해' 단지로 가던 것 */
+  A = await K.kindAnswer('남양주 아파트 최근 실거래가 알려줘', E, '20261221');
+  const ar = FX['price/41360'].units.flatMap(u => u[11].map(r => ({ d: r[0], p: r[3], nm: u[2] }))).sort((a, b) => b.d - a.d);
+  t('아파트 지역 실거래: 남양주시 최근 거래(단지 하나로 바꾸지 않음)', A && /남양주시 아파트 최근 거래/.test(A.card.head) && A.card.ex.includes(dot(ar[0].d)) && A.card.ex.includes(won(ar[0].p)), A && A.card);
+  t('아파트: 지역 없이 단지 이름이면 기존 단지 경로(null)', (await K.kindAnswer('잠실엘스 아파트 최근 실거래가 알려줘', E, '20261221')) === null);
+  /* ⑪ '1년 동안'의 '동안'을 안양시 동안구로 읽던 것 */
+  t("'1년 동안 몇 건' → 지역 아님", MK.regionFind('1년 동안 몇 건 거래됐어?', B) === null && JSON.stringify((MK.regionFind('안양 동안구 아파트', B) || {}).codes) === '["41173"]');
+  { const HQ = require('../assets/home-query.js'), HD = HQ.dict(B);
+    t("'1년 동안' → 화면 지역 사전(home-query)도 지역 아님", !HQ.region('1년 동안 몇 건 거래됐어?', HD).gus.length && HQ.region('안양 동안구 아파트', HD).gus.some(g => g.code === '41173')); }
   /* ⑧ 자료 없음은 지어내지 않음 */
   A = await K.kindAnswer('김제 오피스텔 시세', Object.assign({}, E, { loadDoc: async () => null }), '20261221');
   t('파일 없음 → 숫자 없이 밝힘', A && A.kind === 'kind_nofile' && !/\d+만 원/.test(txt(A.card)), A);

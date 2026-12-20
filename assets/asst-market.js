@@ -84,6 +84,8 @@
       if (w.length < 2 || GENERIC.test(w)) continue;
       /* 일상어와 같은 구 이름 줄임말 — '월세 0원으로 수정'이 성남시 수정구로, '사상 최고'가 부산 사상구로 가던 것(engine #278) */
       if ((w === '수정' && /(으로|로)\s*수정|수정\s*(해|할|하|했|돼|된|요|부탁|좀|$)/.test(String(text))) || (w === '사상' && /사상\s*(최|첫|처음|유례)/.test(String(text)))) continue;
+      /* '1년 동안 몇 건'의 '동안'이 안양시 동안구로 가던 것(calc #463 운영 점검) — 기간 말 '○년·○개월·그·한 동안', '동안에·동안만'은 구 이름 아님 */
+      if (w === '동안' && /(\d+\s*(년|개월|달|주|일|시간)|그|한|오랫|이|저)\s*동안|동안\s*(에|만|은|몇|얼마|거래|쭉)/.test(String(text))) continue;
       const hit = [];
       for (const g in G) {
         const nm = G[g], parts = nm.split(' '), last = parts[parts.length - 1], city = parts.length > 1 ? parts[0] : '';
