@@ -585,7 +585,7 @@ html body.gchat-on .jtab{display:flex!important}
         <div id="nickBox">
           <p class="hint"><b>호칭</b> · <span id="nickNow">아직 정하지 않았어요</span></p>
           <button type="button" class="btn ghost" id="nickEdit">어떻게 불러 드릴까요</button>
-          <button type="button" class="btn ghost" id="rpOpen">알려주세요</button>
+          <button type="button" class="btn ghost" id="rpOpen">의견 보내기</button>
         </div>
         <!-- 12/18 16:35 대표 휴대폰 시험 알림(대표 카카오 운영자 계정 기기만 — 서버 omTestStatus 가 세션으로 확인) — 아침 8시 발송과 같은 길(Cloudflare 10분 실행 → 원고를 알림에 실어 → 서비스 워커) -->
         <div id="omtBox" hidden>
@@ -2435,6 +2435,15 @@ html body.gchat-on .jtab{display:flex!important}
     } catch (e) {}
     fbBusy = false;
   }
+  /* 12/20 대표 09:26: 👎 → 바로 '틀린 정보 알리기'를 그 답을 붙여 열기(보낼지·무엇을 보낼지는 창에서 직접 확인) — 아쉬운 점 고르기(익명 통계)는 그대로 */
+  function fbWrong(key) {
+    try {
+      var R = window.JDJ_REPORT; if (!R || !R.open) return;
+      var log = document.querySelector('#chat .gch-log'), t = FB.turns(log ? log.children : []).filter(function (x) { return x.key === key; })[0];
+      var txt = t ? t.rows.map(function (el) { return Array.prototype.map.call(el.querySelectorAll('.gb.bot p,.gb.bot li,.gb.bot h3'), function (x) { return x.textContent; }).join(' ') || (el.querySelector('.gb.bot') || el).textContent; }).join(' ') : '';
+      R.open({ cat: 'wrong', ans: txt });
+    } catch (e) {}
+  }
   function fbSend(key, v, r) {
     var log = document.querySelector('#chat .gch-log'), t = FB.turns(log ? log.children : []).filter(function (x) { return x.key === key; })[0];
     var bar = log && log.querySelector('.afb[data-fbk="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
@@ -2529,7 +2538,7 @@ html body.gchat-on .jtab{display:flex!important}
     $('chat').addEventListener('click', function (e) {
       var b = e.target.closest('.afb [data-fbv],.afb [data-fbr]'); if (!b) return;
       var key = b.closest('.afb').getAttribute('data-fbk');
-      if (b.hasAttribute('data-fbv')) { if (b.getAttribute('data-fbv') === '1') fbSend(key, 1, ''); else { FBOPEN[key] = 1; fbDecorate(); } return; }
+      if (b.hasAttribute('data-fbv')) { if (b.getAttribute('data-fbv') === '1') fbSend(key, 1, ''); else { FBOPEN[key] = 1; fbDecorate(); fbWrong(key); } return; }
       fbSend(key, -1, b.getAttribute('data-fbr') || '');
     });
     fbDecorate();
