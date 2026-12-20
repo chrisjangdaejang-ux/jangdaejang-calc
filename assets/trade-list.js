@@ -11,7 +11,7 @@
   const KINDS = {
     apt: { t: '아파트', basis: '전용면적', sup: 1, file: g => 'price/' + g },
     offi: { t: '오피스텔', basis: '전용면적', file: g => 'offi/' + g },
-    villa: { t: '빌라(연립·다세대)', basis: '전용면적', land: '대지권', file: g => 'villa/h/' + g, file2: g => 'villa/' + g },
+    villa: { t: '빌라(연립·다세대)', basis: '전용면적', land: '대지권', file: g => 'villa/h/' + g, file2: g => 'villa/' + g, tx: 'villa' },   // villa/h 는 최근 3년 거래 건물만 → 원자료 전체 tx/villa(calc #454)
     house: { t: '단독·다가구', basis: '연면적', land: '대지면적', landFirst: 1, file: g => 'house/' + g, cap: 30, tx: 'house' },
     comm: { t: '상가·사무실(구분)', basis: '전용면적', file: g => 'comm/' + g, cap: 300, tx: 'comm' },
     bldg: { t: '건물(통건물)', basis: '연면적', land: '대지면적', landFirst: 1, file: g => 'comm/' + g, cap: 300, tx: 'bldg' },
@@ -209,6 +209,7 @@
     if (kind === 'house') return { date: String(t[0]), dong: t[1], sub: t[2], jibun: String(t[3] || ''), name: '', area: pos(t[4]), land: pos(t[5]), amt: pos(t[7]), direct: t[8] === 1 ? 1 : t[8] === 0 ? 0 : null, by: t[6] || '' };
     if (kind === 'hrent') return { date: String(t[0]), dong: t[1], sub: t[2], name: '', area: pos(t[3]), dep: Number.isFinite(+t[4]) ? +t[4] : null, mon: Number.isFinite(+t[5]) ? +t[5] : null, renew: t[6] === 1 ? '갱신' : t[6] === 0 ? '신규' : '', direct: null, amt: null };
     if (kind === 'comm' || kind === 'bldg' || kind === 'indu') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), sub: t[3] || '', zone: t[4] || '', name: '', area: pos(t[5]), land: pos(t[6]), floor: fl(t[7]), amt: pos(t[8]), direct: (+t[9] & 1) ? 1 : 0, share: (+t[9] & 2) ? 1 : 0, by: t[10] || '' };
+    if (kind === 'villa') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), name: t[3] || '', area: pos(t[4]), land: pos(t[5]), floor: fl(t[6]), amt: pos(t[7]), direct: t[8] === 1 ? 1 : t[8] === 0 ? 0 : null, sub: '' };
     if (kind === 'land') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), sub: t[3] || '', zone: t[4] || '', name: '', area: pos(t[5]), amt: pos(t[6]), direct: (+t[7] & 1) ? 1 : 0, share: (+t[7] & 2) ? 1 : 0 };
     return null;
   }
