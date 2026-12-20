@@ -1,7 +1,7 @@
 /* '알려주세요' — 고객 제보(오류·개선 의견) + 닉네임(호칭) 공용 스크립트 (engine #410 1단계, 대표 12/18 14:47·14:57·15:21)
    - 모든 화면: 하단 탭(assets/tabbar.js)이 이 파일을 불러와 오른쪽 아래에 작은 둥근 '의견 보내기' 단추를 붙여요(12/20 대표 09:26 — 세로 '알려주세요' 손잡이는
      무슨 뜻인지 안 읽혀서 바꿈). 하단 탭·입력줄·'맨 아래로' 단추 위 빈자리를 찾아 앉고, 누르면 바로 두 가지: '틀린 정보 알리기'(지금 보던 화면·답을 함께 — 보낼지 직접 고름) / '원하는 기능 요청'.
-     처음 방문 한 번만 짧은 안내 말풍선. 내 비서 답 아래 👎 도 같은 '틀린 정보 알리기'를 그 답을 붙여 열어요(assistant/index.html).
+     처음 방문 한 번만 짧은 안내 말풍선. 내 비서 답 아래 👎 도 같은 '틀린 정보 알리기'를 그 답을 붙여 열어요(내 비서 화면).
    - 보내는 것: 고른 유형 · 적은 글 · (선택) 캡처 사진(이 기기에서 줄여서 400KB 아래) · 화면 경로 · 앱 버전 · 화면 폭 ·
      (피드백 질문 글 동의 기기만) 마지막 질문 글 · 기기 가명(이 기기에서 만든 무작위 값). 이름·연락처는 받지 않아요.
    - 서버가 돌려준 접수번호·회신 열쇠는 이 기기에만(jdj_rp_mine). 두 AI 교차 검증을 통과한 회신만 비서톡(내 비서 대화)으로 와요.
@@ -166,7 +166,7 @@
   function form(opt) {
     opt = opt || {};
     var nk = getNick(), cat0 = opt.cat && CAT.some(function (c) { return c[0] === opt.cat; }) ? opt.cat : 'wrong';
-    var ans = cat0 === 'wrong' ? ansCut(typeof opt.ans === 'string' ? opt.ans : /\/assistant\//.test(String(root.location && root.location.pathname || '')) ? lastAns() : '') : '';
+    var ans = cat0 === 'wrong' ? ansCut(typeof opt.ans === 'string' ? opt.ans : (root.JDJ_ATHREAD && document.getElementById('chat')) ? lastAns() : '') : '';
     var el = sheet('<h2 id="jrp-h">' + esc(nk ? nk + '님, 알려주세요' : '알려주세요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
       '<p class="lead">잘못된 정보나 불편한 점을 알려주시면 확인해서 고객님의 부동산 고민을 해결해 드릴게요.</p>' +
       '<p class="blue">확인이 끝나면 바로잡은 정보와 해결 방법을 비서톡으로 먼저 보내 드려요.</p>' +
