@@ -1,5 +1,7 @@
 /* '알려주세요' — 고객 제보(오류·개선 의견) + 닉네임(호칭) 공용 스크립트 (engine #410 1단계, 대표 12/18 14:47·14:57·15:21)
-   - 모든 화면: 하단 탭(assets/tabbar.js)이 이 파일을 불러와 오른쪽 가장자리에 작은 '알려주세요' 손잡이를 붙여요(폭 20px · 글자가 없는 높이를 찾아 자리 잡고, 스크롤 중엔 가는 띠로 접힘 — 12/19).
+   - 모든 화면: 하단 탭(assets/tabbar.js)이 이 파일을 불러와 오른쪽 아래에 작은 둥근 '의견 보내기' 단추를 붙여요(12/20 대표 09:26 — 세로 '알려주세요' 손잡이는
+     무슨 뜻인지 안 읽혀서 바꿈). 하단 탭·입력줄·'맨 아래로' 단추 위 빈자리를 찾아 앉고, 누르면 바로 두 가지: '틀린 정보 알리기'(지금 보던 화면·답을 함께 — 보낼지 직접 고름) / '원하는 기능 요청'.
+     처음 방문 한 번만 짧은 안내 말풍선. 내 비서 답 아래 👎 도 같은 '틀린 정보 알리기'를 그 답을 붙여 열어요(내 비서 화면).
    - 보내는 것: 고른 유형 · 적은 글 · (선택) 캡처 사진(이 기기에서 줄여서 400KB 아래) · 화면 경로 · 앱 버전 · 화면 폭 ·
      (피드백 질문 글 동의 기기만) 마지막 질문 글 · 기기 가명(이 기기에서 만든 무작위 값). 이름·연락처는 받지 않아요.
    - 서버가 돌려준 접수번호·회신 열쇠는 이 기기에만(jdj_rp_mine). 두 AI 교차 검증을 통과한 회신만 비서톡(내 비서 대화)으로 와요.
@@ -109,9 +111,14 @@
   }
 
   /* ---------- 화면 ---------- */
-  var CSS = '#jrp-tab{position:fixed;right:0;top:58%;z-index:9990;width:20px;padding:8px 0;border:0;border-radius:9px 0 0 9px;background:#2F6BFF;color:#fff;font:700 11px/1.1 system-ui,sans-serif;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:0 2px 6px rgba(0,0,0,.16);cursor:pointer;opacity:.92;overflow:hidden;white-space:nowrap;transition:width .16s,opacity .16s,color .1s}' +
-    '#jrp-tab.jrp-min{width:6px;padding:0;height:52px;color:transparent;opacity:.7;box-shadow:none;border-radius:6px 0 0 6px}' +
-    '#jrp-tab:focus-visible{outline:3px solid #ffb000}@media print{#jrp-tab,#jrp-bg{display:none!important}}' +
+  var CSS = '#jrp-tab{position:fixed;right:12px;bottom:16px;z-index:9990;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 11px;border:1px solid #C7D2FE;border-radius:999px;background:#fff;color:#3730A3;font:800 13.5px/1 system-ui,sans-serif;letter-spacing:-.2px;box-shadow:0 4px 14px rgba(25,31,40,.16);cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .16s,transform .16s}' +
+    '#jrp-tab svg{width:18px;height:18px;flex:none}#jrp-tab:hover{border-color:#8E80FF}#jrp-tab:active{transform:scale(.97)}#jrp-tab.jrp-min{opacity:.35}' +
+    '#jrp-tab:focus-visible{outline:3px solid #ffb000}@media print{#jrp-tab,#jrp-bg,#jrp-hint{display:none!important}}' +
+    '#jrp-hint{position:fixed;right:12px;z-index:9991;max-width:250px;box-sizing:border-box;padding:10px 32px 10px 12px;border-radius:12px;background:#312E81;color:#fff;font:600 13.5px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(25,31,40,.22)}' +
+    '#jrp-hint:after{content:"";position:absolute;right:26px;bottom:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#312E81}#jrp-hint button{position:absolute;right:4px;top:4px;border:0;background:none;color:#fff;font-size:18px;line-height:1;padding:4px 7px;cursor:pointer;opacity:.85}' +
+    '#jrp .pick2{display:grid;gap:10px;margin:12px 0 6px}#jrp .pick2 button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;width:100%;box-sizing:border-box;padding:14px 14px;border:1px solid #DDD8FB;border-radius:14px;background:#F8F7FF;color:#1b1d22;font:inherit;cursor:pointer}' +
+    '#jrp .pick2 button b{font-size:16px;color:#312E81}#jrp .pick2 button span{font-size:13.5px;color:#555}#jrp .pick2 button:hover{border-color:#8E80FF;background:#F1EFFF}#jrp .other{border:0;background:none;color:#555;font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer;padding:6px 0}' +
+    '#jrp .att{margin:10px 0 2px;padding:10px 12px;border-radius:10px;background:#F4F6FA;font-size:13.5px;color:#333}#jrp .att label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}#jrp .att q{display:block;margin-top:4px;color:#555;quotes:none;overflow-wrap:anywhere}#jrp .att small{display:block;color:#777;margin-top:2px}' +
     '#jrp-bg{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}' +
     '#jrp{background:#fff;color:#1b1d22;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;font:15px/1.5 system-ui,sans-serif}' +
     '@media(min-width:700px){#jrp-bg{align-items:center}#jrp{border-radius:18px}}' +
@@ -135,14 +142,37 @@
     var f = bg.querySelector('input,textarea,button.go'); try { if (f) f.focus({ preventScroll: true }); } catch (e) {}
     return bg.querySelector('#jrp');
   }
+  /* 12/20 '의견 보내기' 첫 단계: 두 가지 중 고르기(+ 작은 글씨로 불편·작동 안 함) */
+  var PICK = [['wrong', '틀린 정보 알리기', '숫자나 내용이 이상해요 — 지금 보던 화면·답을 함께 보내요'], ['feature', '원하는 기능 요청', '이런 기능이 있었으면 좋겠어요']];
   function open(opt) {
     opt = opt || {};
+    if (!opt.cat) {
+      var el0 = sheet('<h2 id="jrp-h">의견 보내기<button type="button" class="x" aria-label="닫기">×</button></h2>' +
+        '<p class="lead">틀린 내용이나 원하는 기능을 알려 주시면 확인해서 비서톡으로 답장 드려요.</p>' +
+        '<div class="pick2">' + PICK.map(function (c) { return '<button type="button" data-cat="' + c[0] + '"><b>' + esc(c[1]) + '</b><span>' + esc(c[2]) + '</span></button>'; }).join('') + '</div>' +
+        '<button type="button" class="other" data-cat="broken">사용이 불편하거나 작동하지 않아요</button>');
+      el0.addEventListener('click', function (e) { var b = e.target.closest('[data-cat]'); if (b) form(Object.assign({}, opt, { cat: b.getAttribute('data-cat') })); });
+      return el0;
+    }
+    return form(opt);
+  }
+  /** 지금 보던 답(내 비서 대화의 마지막 비서 답 글 — 이 기기 안). 화면에 미리 보여 주고 보낼지 직접 고름 */
+  function lastAns() {
+    try { var j = JSON.parse(lget('jdj_asst_thread') || 'null'), lg = j && Array.isArray(j.log) ? j.log : []; for (var i = lg.length - 1; i >= 0; i--) { var m = lg[i]; if (!m || m.who !== 'bot' || m.om) continue; var t = typeof m.t === 'string' && m.t ? m.t : m.hy && typeof m.hy.t === 'string' ? m.hy.t : ''; if (t.replace(/\s/g, '').length >= 10) return t; } } catch (e) {}
+    return '';
+  }
+  function ansCut(t) { return String(t || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 300); }
+  function where() { var t = ''; try { t = String(document.title || '').split(/\s[|·-]\s/)[0].trim().slice(0, 40); } catch (e) {} return t; }
+  function form(opt) {
+    opt = opt || {};
     var nk = getNick(), cat0 = opt.cat && CAT.some(function (c) { return c[0] === opt.cat; }) ? opt.cat : 'wrong';
+    var ans = cat0 === 'wrong' ? ansCut(typeof opt.ans === 'string' ? opt.ans : (root.JDJ_ATHREAD && document.getElementById('chat')) ? lastAns() : '') : '';
     var el = sheet('<h2 id="jrp-h">' + esc(nk ? nk + '님, 알려주세요' : '알려주세요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
       '<p class="lead">잘못된 정보나 불편한 점을 알려주시면 확인해서 고객님의 부동산 고민을 해결해 드릴게요.</p>' +
       '<p class="blue">확인이 끝나면 바로잡은 정보와 해결 방법을 비서톡으로 먼저 보내 드려요.</p>' +
       '<div role="radiogroup" aria-label="어떤 내용인가요">' + CAT.map(function (c) { return '<label class="c"><input type="radio" name="jrp-cat" value="' + c[0] + '"' + (c[0] === cat0 ? ' checked' : '') + '> ' + esc(c[1]) + '</label>'; }).join('') + '</div>' +
-      '<textarea id="jrp-t" maxlength="1000" aria-label="자세한 내용"></textarea>' +
+      '<textarea id="jrp-t" maxlength="680" aria-label="자세한 내용"></textarea>' +
+      (cat0 === 'wrong' ? '<div class="att">' + (where() ? '<small>지금 보던 화면: ' + esc(where()) + '</small>' : '') + (ans ? '<label><input type="checkbox" class="atc" checked> <span>이 답도 함께 보내기<q>' + esc(ans.length > 160 ? ans.slice(0, 160) + '…' : ans) + '</q></span></label>' : '') + '</div>' : '') +
       '<div class="shot"><label class="pick">📷 화면 캡처 첨부 (선택)<input type="file" accept="image/*" hidden></label><span class="pv"></span></div>' +
       '<button type="button" class="go">의견 보내고 도움받기</button><p class="msg" aria-live="polite"></p>' +
       '<p class="note">이름·연락처는 받지 않아요. 캡처는 보내기 전에 지금 보이는 사진으로 확인해 주세요(개인정보가 보이면 다른 사진으로).</p>');
@@ -160,8 +190,11 @@
     });
     go.addEventListener('click', function () {
       var cat = (el.querySelector('input[name=jrp-cat]:checked') || {}).value || 'wrong', t = ta.value.trim();
+      var atc0 = el.querySelector('.atc'), withAns = !!(ans && atc0 && atc0.checked && cat === 'wrong');
+      if (withAns && t.replace(/\s/g, '').length < 2) t = '이 답이 틀린 것 같아요';   // 👎 로 열고 글 없이 답만 보낼 때
       if (t.replace(/\s/g, '').length < 2 && !img) { msg.className = 'msg err'; msg.textContent = '내용을 조금 더 적어 주세요.'; ta.focus(); return; }
       go.disabled = true; msg.className = 'msg'; msg.textContent = '보내는 중이에요…';
+      if (withAns) t = t + '\n\n[보던 답] ' + ans;   // 보이는 미리 보기 그대로 · 서버가 한 번 더 가림(rptMask)
       var body = { action: 'rptAdd', dev: dev(), cat: cat, t: t, ctx: ctx() }, p = pid(); if (p) body.pid = p; if (img) body.img = img;
       post(body).then(function (r) {
         if (r && r.ok && r.id) {
@@ -224,26 +257,7 @@
     });
   }
 
-  /* ---------- 오른쪽 가장자리 손잡이 ---------- */
-  /* 12/19 대표 캡처(412px — 손잡이가 카드 글 '같은 단지·평형 직…'을 가림): 손잡이를 폭 20px 로 줄이고, 스크롤하는 동안엔 6px 가는 띠로 접었다가
-     멈추면 글자가 없는 높이를 찾아 다시 펼침(화면 22%~82% 사이, 처음 자리 58%에서 가까운 곳부터). 글자를 피할 자리가 없으면 가는 띠로 둠(눌러도 열림). */
-  var TAB_H = 0;
-  /** (x, y) 에 보이는 글자(글자 줄·입력칸)가 있나 — 손잡이·제보 창은 빼고 겹친 요소 모두 */
-  function textAt(x, y, me) {
-    var els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
-    for (var i = 0; i < els.length; i++) {
-      var e = els[i]; if (e === me || (me && me.contains(e))) continue;
-      if (e === document.body || e === document.documentElement) break;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName)) return true;
-      var ns = e.childNodes;
-      for (var j = 0; j < ns.length; j++) {
-        var n = ns[j]; if (n.nodeType !== 3 || !/\S/.test(n.nodeValue)) continue;
-        var rg = document.createRange(); rg.selectNodeContents(n); var rs = rg.getClientRects();
-        for (var k = 0; k < rs.length; k++) { var r = rs[k]; if (x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1) return true; }
-      }
-    }
-    return false;
-  }
+  /* ---------- 오른쪽 아래 '의견 보내기' 단추(12/20 — 예전 세로 '알려주세요' 손잡이 대신) ---------- */
   /** 순수 계산(시험용): 막힌 줄(6px 간격) 표 → 손잡이 위쪽 위치(px) 또는 -1. 처음 자리(want)에서 가까운 곳부터 */
   function freeTop(blocked, y0, step, h, want) {
     var n = Math.ceil(h / step) + 1, best = -1, bd = 1e9;
@@ -253,40 +267,69 @@
     }
     return best;
   }
+  /* 12/20 오른쪽 아래 '의견 보내기' 단추 자리: 화면 아래쪽에 붙어 있는 것(하단 탭·입력줄·'맨 아래로' 단추 등 고정된 것)을 오른쪽 두 줄(x)에서 아래부터 훑어
+     그 위 빈자리(단추 높이 + 여유)에 앉힘. 고정된 것이 없으면 아래에서 16px */
+  function fixedAt(x, y, me) {
+    var els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i]; if (e === me || (me && me.contains(e)) || e.id === 'jrp-hint') continue;
+      for (var k = 0, a = e; a && a !== document.body && k < 8; k++, a = a.parentElement) { var ps = root.getComputedStyle(a).position; if (ps === 'fixed' || ps === 'sticky') { var q = a.getBoundingClientRect(); if (q.height < root.innerHeight * 0.5 && q.top > root.innerHeight * 0.4) return true; } }   // 아래쪽에 붙은 것만(12/20 운영: PC 전월세 오른쪽 따라오는 칸을 아래 막대로 보고 단추가 위로 뜸)   // 화면 절반보다 큰 고정 칸(PC 옆 칸)은 아래 막대가 아님
+    }
+    return false;
+  }
+  /** 순수 계산(시험용): 아래에서부터 막힘 표(step 간격) → 아래 여백(px). 막힘이 끝나고 need(px) 이상 비어 있는 첫 자리 */
+  function fabBottom(blocked, step, need, base) {
+    var top = -1, free = 0;
+    for (var i = 0; i < blocked.length; i++) { if (blocked[i]) { top = i; free = 0; } else if (top >= 0) { free += step; if (free >= need) break; } }
+    return top < 0 ? base : (top + 1) * step + 8;
+  }
   function place() {
     var b = document.getElementById('jrp-tab'); if (!b || b.hidden || document.getElementById('jrp-bg')) return;
-    var vw = document.documentElement.clientWidth || root.innerWidth, vh = root.innerHeight, step = 6;
-    if (!TAB_H) { var was = b.className; b.className = ''; TAB_H = b.offsetHeight || 80; b.className = was; }
-    var y0 = Math.round(vh * 0.22), y1 = Math.round(vh * 0.82);
-    function scan(xs) { var bl = []; for (var y = y0; y <= y1; y += step) { var hit = false; for (var q = 0; q < xs.length && !hit; q++) hit = textAt(xs[q], y, b); bl.push(hit); } return bl; }
-    var t = freeTop(scan([vw - 2, vw - 8, vw - 14, vw - 19]), y0, step, TAB_H, Math.round(vh * 0.58));
-    if (t >= 0) { b.style.top = t + 'px'; b.style.visibility = ''; b.classList.remove('jrp-min'); return; }
-    var t2 = freeTop(scan([vw - 2, vw - 5]), y0, step, 52, Math.round(vh * 0.58));
-    b.classList.add('jrp-min');
-    if (t2 >= 0) { b.style.top = t2 + 'px'; b.style.visibility = ''; } else b.style.visibility = 'hidden';   // 가장자리까지 글자가 꽉 찬 화면: 잠깐 숨김(스크롤하면 다시 찾음 · 내 비서 ⚙ 에도 '알려주세요')
+    var vw = document.documentElement.clientWidth || root.innerWidth, vh = root.innerHeight, step = 6, bl = [], lim = Math.round(vh * 0.55);
+    b.style.visibility = 'hidden';
+    for (var d = 2; d <= lim; d += step) bl.push(fixedAt(vw - 24, vh - d, b) || fixedAt(vw - 110, vh - d, b));
+    b.style.visibility = '';
+    var bt = fabBottom(bl, step, 52, 16);
+    b.style.bottom = 'calc(' + bt + 'px + env(safe-area-inset-bottom, 0px))';
+    var lab = b.querySelector('span'); if (lab) lab.textContent = vw < 400 ? '의견' : '의견 보내기';
+    var h = document.getElementById('jrp-hint'); if (h) h.style.bottom = 'calc(' + (bt + 50) + 'px + env(safe-area-inset-bottom, 0px))';
+  }
+  var HINT = 'jdj_fb_hint';
+  function hint() {
+    if (lget(HINT) || document.getElementById('jrp-hint')) return;
+    lset(HINT, '1');
+    var h = document.createElement('div'); h.id = 'jrp-hint'; h.setAttribute('role', 'status');
+    h.innerHTML = '틀린 내용이나 원하는 기능을 알려 주시면 고쳐서 답장 드려요<button type="button" aria-label="안내 닫기">×</button>';
+    h.querySelector('button').addEventListener('click', function () { h.remove(); });
+    document.body.appendChild(h); try { place(); } catch (e) {}
+    setTimeout(function () { if (h.parentNode) h.remove(); }, 9000);
   }
   function tab() {
     if (document.getElementById('jrp-tab') || root.JDJ_REPORT_NOTAB) return;
     style();
-    var b = document.createElement('button'); b.id = 'jrp-tab'; b.type = 'button'; b.textContent = '알려주세요'; b.setAttribute('aria-label', '알려주세요 — 잘못된 정보나 불편한 점 보내기');
-    b.addEventListener('click', function () { open(); });
+    var b = document.createElement('button'); b.id = 'jrp-tab'; b.type = 'button';
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M12 8v4"/><path d="M12 15.5h.01"/></svg><span>의견 보내기</span>';
+    b.setAttribute('aria-label', '의견 보내기 — 틀린 정보 알리기·원하는 기능 요청');
+    b.addEventListener('click', function () { var h = document.getElementById('jrp-hint'); if (h) h.remove(); open(); });
     document.body.appendChild(b);
     var st = 0;
     function later(ms) { clearTimeout(st); st = setTimeout(function () { try { place(); } catch (e) {} }, ms); }
-    root.addEventListener('scroll', function () { b.classList.add('jrp-min'); later(220); }, { passive: true });   // 접힌 띠(숨김이었으면 숨김 그대로)
-    root.addEventListener('resize', function () { TAB_H = 0; later(220); });
-    later(400); setTimeout(function () { later(0); }, 1800);   // 처음 그려진 뒤·늦게 그려지는 카드 뒤 한 번 더
+    root.addEventListener('scroll', function () { later(160); }, { passive: true });
+    root.addEventListener('resize', function () { later(160); });
+    try { var te = document.getElementById('toEnd'); if (te && root.MutationObserver) new root.MutationObserver(function () { later(30); }).observe(te, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); } catch (e) {}   // 내 비서 '맨 아래로' 단추가 나타나고 사라질 때
+    later(300); setTimeout(function () { later(0); }, 1800);
+    setTimeout(function () { try { hint(); } catch (e) {} }, 2500);   // 처음 방문 한 번만
     /* 글자 입력 중(휴대폰 자판)에는 숨김 */
-    document.addEventListener('focusin', function (e) { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.closest('#jrp')) b.hidden = true; });
-    document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) b.hidden = false; }, 120); });
+    document.addEventListener('focusin', function (e) { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.closest('#jrp')) { b.hidden = true; var h = document.getElementById('jrp-hint'); if (h) h.remove(); } });
+    document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { b.hidden = false; later(0); } }, 120); });
   }
   function start() {
     try { tab(); } catch (e) {} try { poll(false); } catch (e) {}
     try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') poll(false); }); } catch (e) {}   // 앱을 다시 앞으로 가져올 때도
   }
 
-  var API = { open: open, close: close, nickSheet: nickSheet, nick: { get: getNick, set: setNick, clear: clearNick, check: check, suggest: suggest }, poll: poll, CAT: CAT,
-    _t: { freeTop: freeTop, place: place, waiting: waiting, clean: clean, check: check, suggest: suggest, ctx: ctx, replyItem: replyItem, mine: mine, keep: keep, dev: dev, API0: API0, CONSENT_VER: CONSENT_VER } };
+  var API = { open: open, form: form, close: close, nickSheet: nickSheet, nick: { get: getNick, set: setNick, clear: clearNick, check: check, suggest: suggest }, poll: poll, CAT: CAT,
+    _t: { freeTop: freeTop, fabBottom: fabBottom, place: place, lastAns: lastAns, ansCut: ansCut, waiting: waiting, clean: clean, check: check, suggest: suggest, ctx: ctx, replyItem: replyItem, mine: mine, keep: keep, dev: dev, API0: API0, CONSENT_VER: CONSENT_VER } };
   root.JDJ_REPORT = API;
   if (typeof document !== 'undefined' && document.addEventListener) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

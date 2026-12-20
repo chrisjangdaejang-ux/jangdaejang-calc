@@ -112,6 +112,7 @@
     args: { danji: { type: 'danji', req: 1 }, area: { type: 'int', min: 20, max: 300 } },
     async run(a, E) {
       const units = await E.loadUnits(a.danji.code);
+      { const TLp = root.JDJ_TLIST || req('./trade-list.js'); if (TLp && TLp.preSupply && E.loadAux) await TLp.preSupply(a.danji.code, p => Promise.resolve(E.loadAux(p))); }   // 평형(공급면적) — 대표 12/20 13:12
       const DR = danjiRows(units, a.danji), rows = DR.rows;
       if (!rows.length) return { ok: false, why: 'nodata' };
       const dj = DR.fixed ? Object.assign({}, a.danji, { dong: rows[0][1], jibun: String(rows[0][8] || '') }) : a.danji;

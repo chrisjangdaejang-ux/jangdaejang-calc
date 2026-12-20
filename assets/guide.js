@@ -651,6 +651,7 @@
       if (M.hasScore(u)) { if (u[9] && typeof u[9] === 'object') f = u[9]; else if (opt && opt.fast) f = null; else { const us = await P.scoreUnits(d.sd).catch(() => []); const v = us.find(x => M.unitKey(x) === M.unitKey(u)); f = v && v[9] && typeof v[9] === 'object' ? M.cleanFx(v[9]) : null; } }
       /* 다른 면적대 최근 시세(대표 12/10 '면적별 숫자로 답') — 같은 단지 다른 평형의 3개월 중간값, 없으면 마지막 실거래 */
       const seen = {}, others = bands.filter(x => x[3] !== band && !seen[x[3]] && (seen[x[3]] = 1)).map(x => { const s1 = x[6] ? M.bandSummary(x, IX.months) : null, l1 = M.lastDeal ? M.lastDeal(x, IX.months) : null; return { band: x[3], price: (s1 && s1.price) || null, at: s1 && s1.at, last: l1 && l1.price ? { price: l1.price, at: String(l1.at) } : null }; }).filter(o => o.price || o.last).sort((a, b) => (parseFloat(a.band) || 0) - (parseFloat(b.band) || 0)).slice(0, 3);
+      if (root.JDJ_TLIST && root.JDJ_TLIST.preSupply && /^\d{5}$/.test(String(d.code || ''))) await root.JDJ_TLIST.preSupply(d.code, p => getJ('sp' + p, DATA + p + '.json'));   // 평형(공급면적) — 대표 12/20 13:12
       const sdo = (IX.sido || []).find(s => s.id === d.sd) || {};
       const MH = opt && opt.fast ? null : await getJ('mh', DATA + 'model_h.json').catch(() => null), tr = R && MH ? R.vcheck(MH, sdo.name) : null;
       const ok = !!(tr && tr.ok);

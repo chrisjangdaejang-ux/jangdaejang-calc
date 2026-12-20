@@ -9,7 +9,7 @@
   const LATEST = 5;                  // 답에 바로 보이는 최근 계약 수(대표 12/20 10:0x 추가 지시 — 3건 → 5건)
   /* 종류: 이름 · 면적 기준(쉬운 말) · 공개 파일 · 목록 길이 안내 */
   const KINDS = {
-    apt: { t: '아파트', basis: '전용면적', file: g => 'price/' + g },
+    apt: { t: '아파트', basis: '전용면적', sup: 1, file: g => 'price/' + g },
     offi: { t: '오피스텔', basis: '전용면적', file: g => 'offi/' + g },
     villa: { t: '빌라(연립·다세대)', basis: '전용면적', land: '대지권', file: g => 'villa/h/' + g, file2: g => 'villa/' + g },
     house: { t: '단독·다가구', basis: '연면적', land: '대지면적', landFirst: 1, file: g => 'house/' + g, cap: 30 },
@@ -21,6 +21,38 @@
     orent: { t: '오피스텔 전월세', basis: '전용면적', rent: 1, file: g => 'rent/o/' + g },
     hrent: { t: '단독·다가구 전월세', basis: '연면적', rent: 1, file: g => 'house/' + g, cap: 30 }
   };
+  /* ---------- 평형(공급면적) — 대표 2026-12-20 13:12: "아파트·주택 평당가는 보통 평형(공급면적)으로 말하니 평형을 전용면적 앞에 쓰고,
+     평당가는 평형 기준·전용 기준 둘 다". 공급면적은 엔진이 건축물대장(전용 + 주거공용: 계단·복도·승강기·홀·벽체)에서 계산해 공개한
+     supply/{구}.json 값 그대로 — 거래 전용면적이 대장 타입과 이어진 것만. 없으면 '평형 확인 중'(일정 비율로 짐작하지 않음). */
+  const SUP = {};                      // 구 코드 → { u: {'동|지번|이름': [[거래 전용, 공급, 대장 전용, 호 수]]}, at, note }
+  const PYEONG_SAY = '평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요.';
+  const SUP_SRC = '평형 = 건축물대장 공급면적(전용 + 계단·복도·승강기·벽체 같은 주거공용) ÷ 3.3058 — 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.';
+  function setSupply(g, j) { if (/^\d{5}$/.test(String(g || ''))) SUP[g] = j && typeof j === 'object' && j.u && typeof j.u === 'object' ? j : { u: {} }; return SUP[g]; }
+  const SUPP = {};
+  /** 화면에서 구 평형 파일 받기(한 번만) — 실패·없음이면 빈 표(전부 '평형 확인 중') */
+  function loadSupply(g) {
+    g = String(g || ''); if (!/^\d{5}$/.test(g)) return Promise.resolve(null);
+    if (SUP[g]) return Promise.resolve(SUP[g]);
+    if (SUPP[g]) return SUPP[g];
+    const B = (typeof window !== 'undefined' && window.JDJ_BASE && window.JDJ_BASE.DATA) || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/';
+    if (typeof fetch !== 'function') return Promise.resolve(null);
+    return (SUPP[g] = fetch(B + 'data/supply/' + g + '.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (j && j.u) return setSupply(g, j); delete SUPP[g]; return null; }));
+  }
+  /** 비서·길잡이: 이미 쓰는 자료 받기 함수(E.loadAux 등 — 'supply/{구}' 경로)로 평형 파일 미리 받기. 못 받으면 캐시하지 않음(다음에 다시) */
+  async function preSupply(g, loader) {
+    g = String(g || ''); if (!/^\d{5}$/.test(g) || SUP[g]) return SUP[g] || null;
+    let j = null; try { j = loader ? await loader('supply/' + g) : await loadSupply(g); } catch (e) { j = null; }
+    return j && j.u ? setSupply(g, j) : null;
+  }
+  /** 거래 한 건의 공급면적(㎡) — 같은 구·동·지번·이름 + 전용면적이 0.005㎡ 안으로 같을 때만, 아니면 null */
+  function supOf(g, dong, jibun, name, area) {
+    const S = SUP[String(g || '')], L = S && S.u && S.u[`${dong}|${jibun}|${name}`];
+    if (!Array.isArray(L) || !pos(area)) return null;
+    const h = L.filter(x => Array.isArray(x) && Math.abs(+x[0] - +area) < 0.005 && pos(x[1]));
+    return h.length === 1 ? +h[0][1] : null;
+  }
+  /** 평형 글자(소수 첫째) — '33.7평형' */
+  const pyeong = sup => pos(sup) ? `${py(sup)}평형` : '';
   const BASIS_SAY = { '전용면적': '전용면적(집 안 실제 사용 면적)', '연면적': '연면적(건물 모든 층 바닥 면적 합)', '대지면적': '대지면적(건물이 선 땅 면적)', '대지권': '대지권(내 몫의 땅 면적)' };
 
   const pos = x => Number.isFinite(+x) && +x > 0 ? +x : null;
@@ -48,7 +80,8 @@
     if (kind === 'apt') {
       for (const u of Array.isArray(data.units) ? data.units : []) {
         if (!Array.isArray(u) || !Array.isArray(u[11])) continue;
-        for (const t of u[11]) if (Array.isArray(t)) push({ date: t[0], dong: u[1], name: u[2], jibun: String(u[8] || ''), floor: fl(t[2]), area: pos(t[1]), amt: pos(t[3]), direct: t[4] === 1 ? 1 : t[4] === 0 ? 0 : null, hi: t[5] === 1 ? 1 : 0 });
+        for (const t of u[11]) if (Array.isArray(t)) push({ date: t[0], dong: u[1], name: u[2], jibun: String(u[8] || ''), floor: fl(t[2]), area: pos(t[1]), amt: pos(t[3]), direct: t[4] === 1 ? 1 : t[4] === 0 ? 0 : null, hi: t[5] === 1 ? 1 : 0,
+          sup: supOf(u[0], u[1], String(u[8] == null ? '' : u[8]), u[2], t[1]) });
       }
     } else if (kind === 'offi') {
       for (const u of Array.isArray(data.units) ? data.units : []) {
@@ -107,7 +140,8 @@
       return { n: rows.length, jn: j.length, jmed: med(j.map(r => r.dep)), wn: w.length, wdep: med(w.map(r => r.dep)), wmon: med(w.map(r => r.mon)), from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };
     }
     const ok = rows.filter(r => r.amt && r.direct !== 1 && !r.share), u = ok.map(r => unit(r.amt, r.area)).filter(Boolean), lu = ok.map(r => unit(r.amt, r.land)).filter(Boolean);
-    return { n: rows.length, mn: ok.length, med: med(ok.map(r => r.amt)), umed: med(u), lumed: K.land ? med(lu) : null, nd: rows.filter(r => r.direct === 1).length,
+    const su = K.sup ? ok.map(r => unit(r.amt, r.sup)).filter(Boolean) : [];   // 평형(공급) 기준 — 공급면적이 확인된 거래만
+    return { n: rows.length, mn: ok.length, med: med(ok.map(r => r.amt)), umed: med(u), lumed: K.land ? med(lu) : null, smed: K.sup ? med(su) : null, sn: su.length, nd: rows.filter(r => r.direct === 1).length,
       from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };
   }
 
@@ -117,6 +151,7 @@
     if (K.rent) return ['계약일', kind === 'hrent' ? '동·유형' : '단지·건물·층', `${K.basis}㎡(평)`, '보증금', '월세', '신규·갱신'];
     if (kind === 'house' || kind === 'bldg') return ['계약일', '동·지번·유형', '대지면적㎡(평)', '연면적㎡(평)', '거래가', '대지 3.3㎡당', '연면적 3.3㎡당(참고)', '거래 구분'];   // 대표 12/20 10:34: 단독·다가구·건물은 땅(대지면적) 기준이 먼저, 연면적은 참고
     if (kind === 'villa') return ['계약일', '건물·동·층', '전용㎡(평)', '거래가', '전용 3.3㎡당', '대지권 3.3㎡당', '거래 구분'];
+    if (K.sup) return ['계약일', '단지·동·층', '평형 · 전용㎡(평)', '거래가', '평형(공급) 기준 평당', '전용 기준 3.3㎡당', '거래 구분'];   // 대표 12/20 13:12: 평형 먼저, 평당가 두 기준
     return ['계약일', kind === 'comm' ? '동·지번·용도·층' : '단지·건물·동·층', '전용㎡(평)', '거래가', '전용 3.3㎡당', '거래 구분'];
   }
   const gubun = r => [r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '', r.share ? '지분' : '', r.sub && /입주권|분양권/.test(r.sub) ? r.sub : ''].filter(Boolean).join(' · ') || '미확인';
@@ -126,6 +161,7 @@
     const u = unit(r.amt, r.area), lu = unit(r.amt, r.land);
     if (kind === 'house' || kind === 'bldg') return [dateKo(r.date), place, areaTxt(r.land), areaTxt(r.area), won(r.amt), lu ? won(lu) : '미확인', u ? won(u) : '미확인', gubun(r)];
     if (kind === 'villa') return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', lu ? won(lu) : '미확인', gubun(r)];
+    if (K.sup) { const su = unit(r.amt, r.sup); return [dateKo(r.date), place, r.sup ? `${pyeong(r.sup)} · 전용 ${areaTxt(r.area)}` : `전용 ${areaTxt(r.area)} · 평형 확인 중`, won(r.amt), su ? won(su) : '평형 확인 중', u ? won(u) : '미확인', gubun(r)]; }
     return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', gubun(r)];
   }
 
@@ -143,16 +179,18 @@
     const K = KINDS[kind] || {}, to = ymd(q && q.to) || (rows[0] && rows[0].date) || '', scope = [q && q.gu, q && q.dong, q && q.name].filter(Boolean).join(' ');
     const H = K.rent ? ['기간(계약일)', '계약 수', '전세 보증금 중간값', '월세 중간값(보증금·월세)']
       : K.landFirst ? ['기간(계약일)', '거래 수', '거래가 중간값', `${K.land} 3.3㎡당 중간값`, `${K.basis} 3.3㎡당 중간값(참고)`]
+      : K.sup ? ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 평당 중간값', '전용 기준 3.3㎡당 중간값']
       : ['기간(계약일)', '거래 수', '거래가 중간값', `${K.basis} 3.3㎡당 중간값`].concat(K.land ? [`${K.land} 3.3㎡당 중간값`] : []);
     const out = PERIODS.map(([mo, label]) => {
       const fr = periodFrom(to, mo), R = rows.filter(r => r.date >= fr && r.date <= to), s = summary(kind, R), cut = rows.capped && fr < rows.capped;
       const per = `${label} · ${dateKo(fr)}~${dateKo(to)}`;
-      if (cut) return [per, `${R.length.toLocaleString('ko-KR')}건 이상(공개 목록 한도)`, '-', '-'].concat(K.landFirst || (!K.rent && K.land) ? ['-'] : []);
+      if (cut) return [per, `${R.length.toLocaleString('ko-KR')}건 이상(공개 목록 한도)`, '-', '-'].concat(K.landFirst || K.sup || (!K.rent && K.land) ? ['-'] : []);
+      if (K.sup) return [per, `${R.length.toLocaleString('ko-KR')}건${s.nd ? `(직거래 ${s.nd})` : ''}`, s.mn ? `${won(s.med)}(${s.mn}건)` : '-', s.smed ? won(s.smed) + (s.sn < s.mn ? `(평형 확인 ${s.sn}건)` : '') : s.mn ? '평형 확인 중' : '-', s.umed ? won(s.umed) : '-'];
       if (K.rent) return [per, `${R.length.toLocaleString('ko-KR')}건`, s.jn ? `${won(s.jmed)}(${s.jn}건)` : '-', s.wn ? `${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원(${s.wn}건)` : '-'];
       return [per, `${R.length.toLocaleString('ko-KR')}건${s.nd ? `(직거래 ${s.nd})` : ''}`, s.mn ? `${won(s.med)}(${s.mn}건)` : '-', ].concat(K.landFirst ? [s.lumed ? won(s.lumed) : '-', s.umed ? won(s.umed) : '-'] : [s.umed ? won(s.umed) : '-'].concat(K.land ? [s.lumed ? won(s.lumed) : '-'] : []));
     });
     return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 기간별 거래 수·중간값`, head: H, rows: to ? out : [],
-      note: to ? `공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래·지분 거래를 뺀 값이고, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.' };
+      note: to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래·지분 거래를 뺀 값이고, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.' };
   }
   /** 답에 붙일 묶음: [기간별 표, 최근 5건 표] */
   function groups(kind, rows, q) { return rows.length ? [statsTable(kind, rows, q), table(kind, rows, q)] : [table(kind, rows, q)]; }
@@ -182,16 +220,18 @@
     const per = s.from && s.to ? `${dateKo(s.from)}~${dateKo(s.to)} 계약` : '';
     let medTxt;
     if (K.rent) medTxt = [s.jn ? `전세 보증금 중간값 ${won(s.jmed)}(${s.jn}건)` : '', s.wn ? `월세 중간값 보증금 ${won(s.wdep)} · 월 ${(s.wmon || 0).toLocaleString('ko-KR')}만 원(${s.wn}건)` : ''].filter(Boolean).join(' · ');
+    else if (K.sup) medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.nd ? `, 직거래 ${s.nd}건 제외` : ''})${s.smed ? ` · 평형(공급) 기준 평당 중간값 ${won(s.smed)}${s.sn < s.mn ? `(평형 확인된 ${s.sn}건)` : ''}` : ' · 평형 확인 중'}${s.umed ? ` · 전용 기준 3.3㎡당 중간값 ${won(s.umed)}` : ''}` : '';
     else medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.nd ? `, 직거래 ${s.nd}건 제외` : ''})${K.landFirst ? `${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}` : ` · ${K.land} 미확인`}${s.umed ? ` · ${K.basis} 3.3㎡당 중간값(참고) ${won(s.umed)}` : ''}` : `${s.umed ? ` · ${K.basis} 3.3㎡당 중간값 ${won(s.umed)}` : ''}${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}` : ''}`}` : '';
     const capN = K.cap && rows.length >= K.cap ? ` 공개 자료에 담긴 구 전체 최근 ${K.cap}건 안에서 찾은 값이에요.` : '';
-    const note = (rows.length ? `${per} 공개 실거래 ${rows.length}건 기준${medTxt ? ' — ' + medTxt : ''}.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.') + capN
-      + ` 면적은 ${BASIS_SAY[K.basis] || K.basis}${K.land ? ` · ${BASIS_SAY[K.land]}` : ''} 기준, 3.3㎡당 = 거래가 × 3.3058 ÷ 면적. 직거래는 목록에만 표시하고 중간값에서는 뺐어요. 자료: 국토교통부 실거래 신고(해제 거래 제외).`;
+    const note = (K.sup ? PYEONG_SAY + ' ' : '') + (rows.length ? `${per} 공개 실거래 ${rows.length}건 기준${medTxt ? ' — ' + medTxt : ''}.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.') + capN
+      + (K.sup ? ` 평형(공급) 기준 평당 = 거래가 × 3.3058 ÷ 공급면적, 전용 기준 3.3㎡당 = 거래가 × 3.3058 ÷ ${BASIS_SAY[K.basis]}. ${SUP_SRC}${rows.some(r => !r.sup) ? ' 평형 확인 중 = 건축물대장에서 이 면적의 공급면적을 아직 확인하지 못한 거래예요(짐작해서 채우지 않아요).' : ''}`
+        : ` 면적은 ${BASIS_SAY[K.basis] || K.basis}${K.land ? ` · ${BASIS_SAY[K.land]}` : ''} 기준, 3.3㎡당 = 거래가 × 3.3058 ÷ 면적.`) + ` 직거래는 목록에만 표시하고 중간값에서는 뺐어요. 자료: 국토교통부 실거래 신고(해제 거래 제외)${K.sup ? ' · 국토교통부 건축물대장(공급면적)' : ''}.`;
     const h = href(kind, q);
     return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 최근 계약 ${Math.min(LATEST, rows.length)}건`, head: head(kind), rows: rows.slice(0, LATEST).map(r => cells(kind, r)), note,
       href: rows.length > LATEST && h ? h : '', label: `최근 거래 더 보기 (${rows.length.toLocaleString('ko-KR')}건)`, sum: s };
   }
 
-  const API = { PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

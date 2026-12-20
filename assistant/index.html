@@ -32,7 +32,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=32"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=25"></script>
+<script src="../assets/assistant-core.js?v=26"></script>
 <script src="../assets/asst-ctx.js?v=5"></script>
 <script src="../assets/amem.js?v=5"></script>
 <script src="../assets/auth.js?v=14"></script>
@@ -65,12 +65,12 @@
 <script src="../assets/map-core.js?v=8"></script>
 <script src="../assets/ask-core.js?v=17"></script>
 <script src="../assets/ask.js?v=24"></script>
-<script src="../assets/price-sheet.js?v=32"></script>
+<script src="../assets/price-sheet.js?v=34"></script>
 <script src="../assets/rank-core.js?v=11"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=74"></script>
-<script src="../assets/guide.js?v=131"></script>
+<script src="../assets/guide.js?v=132"></script>
 <script src="../assets/llm-gateway.js?v=26"></script>
 <script src="../assets/asst-stream.js?v=4"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -87,15 +87,15 @@
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/trackrec-core.js?v=2"></script>
 <script src="../assets/redev-contrib-data.js?v=1"></script>
-<script src="../assets/asst-data-tools.js?v=17"></script>
+<script src="../assets/asst-data-tools.js?v=18"></script>
 <script src="../assets/asst-trend.js?v=2"></script>
 <script src="../assets/asst-cy-scores.js?v=1"></script>
 <script src="../assets/asst-redev-pick.js?v=2"></script>
-<script src="../assets/trade-list.js?v=1"></script>
-<script src="../assets/assistant-tools.js?v=50"></script>
+<script src="../assets/trade-list.js?v=2"></script>
+<script src="../assets/assistant-tools.js?v=51"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/asst-switch-recommend.js?v=1"></script>
-<script src="../assets/assistant-hybrid.js?v=68"></script>
+<script src="../assets/assistant-hybrid.js?v=69"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
 <script src="../assets/asst-card.js?v=8"></script>
@@ -585,7 +585,7 @@ html body.gchat-on .jtab{display:flex!important}
         <div id="nickBox">
           <p class="hint"><b>호칭</b> · <span id="nickNow">아직 정하지 않았어요</span></p>
           <button type="button" class="btn ghost" id="nickEdit">어떻게 불러 드릴까요</button>
-          <button type="button" class="btn ghost" id="rpOpen">알려주세요</button>
+          <button type="button" class="btn ghost" id="rpOpen">의견 보내기</button>
         </div>
         <!-- 12/18 16:35 대표 휴대폰 시험 알림(대표 카카오 운영자 계정 기기만 — 서버 omTestStatus 가 세션으로 확인) — 아침 8시 발송과 같은 길(Cloudflare 10분 실행 → 원고를 알림에 실어 → 서비스 워커) -->
         <div id="omtBox" hidden>
@@ -1129,7 +1129,7 @@ html body.gchat-on .jtab{display:flex!important}
     var om = omRow(); if (!om || !ams.length) return;
     var mr = omMore();
     if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); CHAT.repaint(true); bump(); }
-    else CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true);
+    else { CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }   // 12/20 운영 확인: '소식 n개 더 보기'가 원고 바로 아래가 아니라 오늘 질문·답 뒤 맨 아래에 붙던 것
   }
   /* v97(engine #132·#234 — 대표 12/9 08:48): v2 원고는 서버가 이 기기로 보낸 그 원고일 때만(sent = 서비스 워커가 남긴 [오늘, id, 해시], h = 이 화면이 다시 계산한 글 해시).
      날짜 지난 원고·다른 id·글자가 바뀐 원고는 보이지 않아요. 보인 뒤 서버에 '이 기기가 실제로 보여 준 원고 id·해시'를 한 번 남겨요(다음 날 아침 점검: 원고·발송·표시 일치) */
@@ -2435,6 +2435,15 @@ html body.gchat-on .jtab{display:flex!important}
     } catch (e) {}
     fbBusy = false;
   }
+  /* 12/20 대표 09:26: 👎 → 바로 '틀린 정보 알리기'를 그 답을 붙여 열기(보낼지·무엇을 보낼지는 창에서 직접 확인) — 아쉬운 점 고르기(익명 통계)는 그대로 */
+  function fbWrong(key) {
+    try {
+      var R = window.JDJ_REPORT; if (!R || !R.open) return;
+      var log = document.querySelector('#chat .gch-log'), t = FB.turns(log ? log.children : []).filter(function (x) { return x.key === key; })[0];
+      var txt = t ? t.rows.map(function (el) { return Array.prototype.map.call(el.querySelectorAll('.gb.bot p,.gb.bot li,.gb.bot h3'), function (x) { return x.textContent; }).join(' ') || (el.querySelector('.gb.bot') || el).textContent; }).join(' ') : '';
+      R.open({ cat: 'wrong', ans: txt });
+    } catch (e) {}
+  }
   function fbSend(key, v, r) {
     var log = document.querySelector('#chat .gch-log'), t = FB.turns(log ? log.children : []).filter(function (x) { return x.key === key; })[0];
     var bar = log && log.querySelector('.afb[data-fbk="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
@@ -2529,7 +2538,7 @@ html body.gchat-on .jtab{display:flex!important}
     $('chat').addEventListener('click', function (e) {
       var b = e.target.closest('.afb [data-fbv],.afb [data-fbr]'); if (!b) return;
       var key = b.closest('.afb').getAttribute('data-fbk');
-      if (b.hasAttribute('data-fbv')) { if (b.getAttribute('data-fbv') === '1') fbSend(key, 1, ''); else { FBOPEN[key] = 1; fbDecorate(); } return; }
+      if (b.hasAttribute('data-fbv')) { if (b.getAttribute('data-fbv') === '1') fbSend(key, 1, ''); else { FBOPEN[key] = 1; fbDecorate(); fbWrong(key); } return; }
       fbSend(key, -1, b.getAttribute('data-fbr') || '');
     });
     fbDecorate();

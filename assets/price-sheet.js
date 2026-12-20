@@ -34,9 +34,20 @@
   const index = () => get('ix', DATA + 'index.json', j => j);
   /** 점수용 시·도 자료 units (점수·근거는 여기에만 있음) */
   const scoreUnits = sd => get('s' + sd, DATA + sd + '.json', j => j.units || []);
+  /* 평형(공급면적) — 대표 2026-12-20 13:12 "평당가는 평형 기준으로 말하니 평형을 전용 앞에, 평당가는 평형·전용 두 기준".
+     엔진 supply/{구}.json(건축물대장 전용 + 주거공용) 값 그대로, 거래 전용면적과 0.005㎡ 안으로 하나만 맞을 때만(assets/trade-list.js supOf 와 같은 규칙). 없으면 '평형 확인 중' */
+  const SUPX = {};
+  const supLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? get('sp' + sgg, DATA + 'supply/' + sgg + '.json', j => (SUPX[sgg] = j && j.u ? j : { u: {} })).catch(() => null) : Promise.resolve(null);
+  function supAt(u, area) {
+    const TL = root.JDJ_TLIST; if (TL && TL.SUP && TL.SUP[u[0]]) return TL.supOf(u[0], u[1], String(u[8] == null ? '' : u[8]), u[2], area);
+    const S = SUPX[u[0]], L = S && S.u && S.u[`${u[1]}|${u[8] == null ? '' : u[8]}|${u[2]}`];
+    if (!Array.isArray(L) || !(+area > 0)) return null;
+    const h = L.filter(x => Array.isArray(x) && Math.abs(+x[0] - +area) < 0.005 && +x[1] > 0);
+    return h.length === 1 ? +h[0][1] : null;
+  }
   /** 구 시세 자료 units: price/{구}.json, 없으면 점수용 sNN 에서 그 구만 */
   function loadSgg(sgg, sd) {
-    return C['g' + sgg] || (C['g' + sgg] = get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => ({ units: j.units || [], price: true, hist: j.hist || null }))
+    return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => ({ units: j.units || [], price: true, hist: j.hist || null })), supLoad(sgg)]).then(a => a[0])
       .catch(() => {
         if (!sd) throw new Error('no data');
         return scoreUnits(sd).then(us => ({ units: us.filter(u => u[0] === sgg), price: false }));
@@ -84,11 +95,13 @@
     }
     /* 좁은 화면: 계약일 앞 '20' 을 숨겨(26.10.22) 네 칸이 가로 스크롤 없이 들어가게. 신고가·직거래 표시는 금액 아래 줄 */
     const dt = d => /^20\d\d\./.test(d) ? `<span class="jps-yy">20</span>${esc(d.slice(2))}` : esc(d);
-    const row = (t, i) => `<tr${i >= show ? ' class="jps-more" hidden' : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? '<span class="jps-new" title="그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래">신고가</span>' : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">3.3㎡당 ${t.ppy.toLocaleString()}만</small>` : ''}</td></tr>`;
-    return `<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">전용·층</th><th class="n">거래금액</th></tr></thead><tbody>${(lock ? list.slice(0, show) : list).map(row).join('')}</tbody></table></div>`
+    const PYc = 3.305785, sups = list.map(t => supAt(u, t.area)), anySup = sups.some(Boolean);
+    const pyl = a => Math.round(a / PYc * 10) / 10, unitOf = (amt, a) => amt > 0 && a > 0 ? Math.round(amt * PYc / a) : 0;
+    const row = (t, i) => { const sp = sups[i], su = sp ? unitOf(t.amt, sp) : 0; return `<tr${i >= show ? ' class="jps-more" hidden' : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${sp ? `<b class="jps-pyh">${pyl(sp)}평형</b><br><small>전용 ${t.area}㎡(${pyl(t.area)}평)</small>` : `전용 ${t.area}㎡<br><small>(${pyl(t.area)}평) · 평형 확인 중</small>`}${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? '<span class="jps-new" title="그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래">신고가</span>' : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${su ? `<br><small class="jps-pp">평형 기준 평당 ${su.toLocaleString()}만</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">전용 기준 3.3㎡당 ${t.ppy.toLocaleString()}만</small>` : ''}</td></tr>`; };
+    return `<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">평형·전용·층</th><th class="n">거래금액</th></tr></thead><tbody>${(lock ? list.slice(0, show) : list).map(row).join('')}</tbody></table></div>`
       + (lock ? auth().gate(`최근 거래 ${show}건을 보여 드렸어요. 나머지 <b>${list.length - show}건</b>과 3년보다 이전 시세는 <b>무료 로그인하면 전부 볼 수 있어요</b>. 결제는 필요 없어요.`, '카카오 간편 로그인(무료)하고 전부 보기', 'trades')
         : list.length > show ? `<button type="button" class="jps-morebtn" data-jps-more>더보기 (${list.length - show}건 더)</button>` : '')
-      + `<p class="jps-note">국토교통부 실거래 신고 기준, 해제(취소) 신고 거래는 뺐어요. 3.3㎡당 = 거래금액 × 3.3058 ÷ 전용면적. 직거래는 목록에만 표시하고 시세 계산에서는 빼요.${list.some(t => t.hi) ? ' <span class="jps-new">신고가</span> = 그 전날까지 같은 평형·같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).' : ''}</p>`;
+      + `<p class="jps-note">평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요. ${anySup ? '평형 기준 평당 = 거래금액 × 3.3058 ÷ 공급면적(건축물대장 전용 + 계단·복도·승강기·벽체 같은 주거공용, 분양 때 부르던 평형과 1평 안팎 다를 수 있어요). ' : ''}${sups.some(x => !x) ? '평형 확인 중 = 건축물대장에서 이 면적의 공급면적을 아직 확인하지 못한 거래예요(짐작해서 채우지 않아요). ' : ''}국토교통부 실거래 신고 기준, 해제(취소) 신고 거래는 뺐어요. 전용 기준 3.3㎡당 = 거래금액 × 3.3058 ÷ 전용면적. 직거래는 목록에만 표시하고 시세 계산에서는 빼요.${list.some(t => t.hi) ? ' <span class="jps-new">신고가</span> = 그 전날까지 같은 평형·같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).' : ''}</p>`;
   }
   // #109 공용 실거래: 기존 공개 전월세 개별 계약을 같은 목록에 연결.
   function rentIdentity(u) {
@@ -247,7 +260,12 @@
     const vals = [].concat(...sp.lines.map(l => l.a)).filter(v => v > 0);
     if (vals.length < (sp.min == null ? 2 : sp.min)) return { html: `<p class="jps-note">${sp.empty || '차트로 보여 드릴 거래가 없어요.'}</p>` };
     let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * (sp.pad || 0.1) || hi * 0.05; lo = Math.max(0, lo - pad); hi += pad;
-    const fmtY = !sp.fmtY || sp.fmtY === eok ? eokAxis : sp.fmtY, live = !!sp.tip, ticks = niceTicks(lo, hi);
+    /* 12/20 운영 점검(전월세 360px — 세로축 '1.5억' 두 번): 화면이 준 눈금 글자가 겹치면(반올림으로 같은 글자) 억·만 단위를 정확히 쓰는 eokAxis 로, 그래도 겹치면 같은 글자 눈금은 하나만 */
+    const fmt0 = !sp.fmtY || sp.fmtY === eok ? eokAxis : sp.fmtY, live = !!sp.tip, tk0 = niceTicks(lo, hi);
+    const dupOf = f => tk0.map(v => f(v)).some((t, i, a) => a.indexOf(t) !== i);
+    const exact = v => { v = Math.round(v); return v >= 10000 ? Math.floor(v / 10000) + '억' + (v % 10000 ? ' ' + (v % 10000).toLocaleString() + '만' : '') : v.toLocaleString() + '만'; };   // 1억 4,800만 · 1억 5,000만 · 2억
+    const fmtY = dupOf(fmt0) && tk0.every(v => v >= 1000) && !dupOf(exact) ? exact : fmt0;
+    const ticks = tk0.filter((v, i) => tk0.findIndex(w => fmtY(w) === fmtY(v)) === i);
     const L = Math.max(sp.L || 54, Math.ceil(Math.max(...ticks.map(v => textW(fmtY(v), fs))) + 9));
     const sv = sp.sub && sp.sub.a ? sp.sub.a.filter(v => v > 0) : [], sub = sv.length ? sp.sub : null;
     const SG = sub ? 14 : 0, SH = sub ? (sp.subH || 44) : 0, H = T + PH + SG + SH + B, s0 = T + PH + SG;
@@ -751,7 +769,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);
