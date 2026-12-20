@@ -82,7 +82,7 @@
       for (const t of x.tr) {
         if (!Array.isArray(t)) continue;
         const [date, p, a, l, f] = t, k = key + '|' + rowKey(date, p, a, f), s = positive(l);
-        if (s) land.set(k, land.has(k) && land.get(k) !== s ? null : s); else if (!land.has(k)) land.set(k, null);
+        if (!land.has(k)) land.set(k,s); else if (land.get(k)!==s) land.set(k,null);
         if (!ta) add(x.d, x.j, x.n, date, p, a, f, null, l);
       }
     }
@@ -105,8 +105,9 @@
     rows.sort((a, b) => b.date.localeCompare(a.date) || a.dong.localeCompare(b.dong, 'ko') || a.name.localeCompare(b.name, 'ko') || b.p - a.p);
     const sourceTo = h && /^\d{6}$/.test(String(h.to)) ? String(h.to) : '';
     const sourceFrom = h && /^\d{6}$/.test(String(h.hm)) ? String(h.hm) : '';
-    const full = !!ta && !!sourceTo && !!sourceFrom && sourceFrom <= range.from.slice(0,6) && sourceTo >= range.to.slice(0,6) && dongs.length === (candidates || []).length;
-    return { rows, dongs, full, hasSource: !!(ta || b), sourceTo, sourceFrom };
+    const recentFrom = h && /^\d{6}$/.test(String(h.recentFrom)) ? String(h.recentFrom) : '';
+    const full = !!ta && !!sourceTo && !!sourceFrom && sourceFrom <= range.from.slice(0,6) && (!recentFrom || recentFrom <= range.from.slice(0,6)) && sourceTo >= range.to.slice(0,6) && dongs.length === (candidates || []).length;
+    return { rows, dongs, full, hasSource: !!(ta || b), sourceTo, sourceFrom, recentFrom };
   }
   function formatTrade(r) {
     const unit = unitPrice(r.p, r.a), landUnit = unitPrice(r.p, r.land);
