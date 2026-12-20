@@ -433,7 +433,7 @@
         if (a.acc_years != null) { const y = +a.acc_years, p = y < 0.5 ? 1 : y < 1 ? 2 : Math.min(17, Math.floor(y) + 2); rows.push(`청약통장 가입 ${y}년 → ${p}점(최대 17점)`); sum += p; max += 17; basis.push('청약통장 가입 기간: 6개월 미만 1점, 6개월~1년 2점, 이후 1년마다 1점, 15년 이상 17점'); }
         const left = a.acc_years == null ? ' — 청약통장 가입 기간 점수(1~17점)를 더하면 총점이에요' : '';
         return { ok: true, value: { head: `${rows.join(' · ')}${rows.length > 1 ? ` — 이 항목들 합계 ${sum}점(${max === 84 ? '' : `최대 ${max}점, `}총점 만점 84점)` : ' (총점 만점 84점)'}${left}`, say: rows[0] ? `답 첫 문장에 '${rows[0].replace(/\(최대 \d+점\)/, '')}'처럼 항목 점수를 숫자로 말하세요` : '', rows, partial: a.acc_years == null || a.nohome_years == null || a.deps == null, total: sum },
-          basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요'],
+          basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요', '무주택 기간은 본인과 세대원(배우자 포함) 모두 집이 없어야 인정돼요 — 가점은 당첨 가능성에만 쓰이고 계약금·중도금 같은 납부액은 바꾸지 않아요'],
           src: [{ t: '청약홈 청약 가점 계산', url: 'https://www.applyhome.co.kr/' }] };
       }
       const b = Object.assign({}, a), m = String(a.married || '').trim();
