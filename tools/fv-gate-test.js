@@ -93,6 +93,8 @@ const off = runPage({ FUTURE_ENABLED: false }), onR = runPage({ FUTURE_ENABLED: 
 check('⑥ fv-page: 꺼짐 → html.fv-off + 본문 숨김 CSS + 안내 칸', off.cls.has('fv-off') && off.added.some(n => /html\.fv-off main>\*:not\(\.fvp\)\{display:none!important\}/.test(n.textContent || '')) && off.main.kids.length === 1);
 const note = off.main.kids[0] && off.main.kids[0].innerHTML || '';
 check('⑥ fv-page 안내: \'미래가치는 2차 출시 때 열려요\' + 지금 쓸 수 있는 화면(내 집 시세·지도·통계·전월세) · 점수·적중 숫자 없음', /미래가치는 2차 출시 때 열려요/.test(note) && ['mine/', 'map/', 'stats/', 'jeonse/'].every(x => note.includes('href="../' + x + '"')) && !/\d+점|적중/.test(note), note);
+check('⑥ fv-page: 돌아가기 줄 화면 이름 가림 + \'← 미래가치로\' 단추 글 → \'← 이전으로\'', /html\.fv-off \.jbk-bc\{display:none!important\}/.test(read('assets/fv-page.js')) && /미래가치\|적중\|점수\/\.test\(bs\[i\]\.textContent\)\) bs\[i\]\.textContent = '← 이전으로'/.test(read('assets/fv-page.js')));
+check('⑥ about/ 항목 수 굵은 글(\'지금 점수에 써요\')도 켰을 때만', /JDJ_FV_ON && JDJ_FV_ON\(\) \? JDJ_STRENGTH\.count/.test(read('about/index.html')));
 check('⑥ fv-page: 켜짐(FUTURE_ENABLED)·미리 보기(?preview=fv) → 손대지 않음', !onR.cls.size && !onR.main.kids.length && !pv.cls.size && !pv.main.kids.length);
 /* about/ — 가린 상태 글에 점수·미래가치·적중 없음 */
 const ab = read('about/index.html'), abBody = ab.slice(ab.indexOf('<body'), ab.indexOf('<script', ab.indexOf('<main')));
