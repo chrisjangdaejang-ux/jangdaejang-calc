@@ -2,7 +2,7 @@
    쓰는 화면: value/ · track/ · track/detail/ · guide/method/ (화면 코드는 그대로 두고, 미래가치가 꺼져 있으면 본문 대신 안내만 보여요)
    켜기 값: assets/config.js FUTURE_ENABLED(=== true) · 이 기기 미리 보기 ?preview=fv · localStorage jdj_fv_preview=1 — config.js JDJ_FV_ON 과 같은 규칙
    (config.js 를 싣지 않는 화면도 같은 값이 되도록 여기서 직접 셈). <head> 안에서 동기로 실어 본문이 잠깐이라도 보이지 않게 해요.
-   <script src="…/assets/fv-page.js?v=1" data-base="../"></script> — data-base = 사이트 첫 화면까지 상대 경로. 시험: node tools/fv-gate-test.js ⑥ */
+   <script src="…/assets/fv-page.js?v=2" data-base="../"></script> — data-base = 사이트 첫 화면까지 상대 경로. 시험: node tools/fv-gate-test.js ⑥ */
 (function () {
   'use strict';
   var D = typeof document === 'object' ? document : null; if (!D) return;
@@ -28,6 +28,7 @@
     + '.fvp .gl a{display:flex;flex-direction:column;justify-content:center;min-height:64px;padding:10px 14px;border:1px solid var(--line,#E5E8EB);border-radius:14px;color:var(--text,#191F28);text-decoration:none;background:var(--bg2,#F7F8FA)}'
     + '.fvp .gl a b{font-size:15.5px;line-height:1.35}.fvp .gl a small{font-size:13px;color:var(--sub2,#4E5968);line-height:1.4;margin-top:2px}'
     + '.fvp .gl a:focus-visible{outline:3px solid var(--blue,#4338CA);outline-offset:2px}'
+    + 'html.fv-off .jbk-bc{display:none!important}'   /* 돌아가기 줄의 화면 이름(예측 적중 기록 등)도 가림 */
     + '@media(max-width:340px){.fvp .gl{grid-template-columns:1fr}}';
   (D.head || D.documentElement).appendChild(st);
   /* 검색 제외는 각 화면 <head> 의 고정 noindex(data-fv-noindex) — 엔진 seo_pages 가 sitemap 에서도 뺌 */
@@ -47,6 +48,9 @@
     m.insertBefore(box, m.firstChild);
     var b = D.querySelector('header.top .badge'); if (b) b.textContent = '2차 출시 예정';
     D.title = '미래가치 2차 출시 예정 — 집예보';
+    /* 공용 돌아가기 단추(assets/back.js)가 '← 미래가치로'처럼 미래가치 화면 이름을 달면 '← 이전으로' */
+    var fixBack = function () { var bs = D.querySelectorAll ? D.querySelectorAll('.jbk-btn') : []; for (var i = 0; i < bs.length; i++) if (/미래가치|적중|점수/.test(bs[i].textContent)) bs[i].textContent = '← 이전으로'; };
+    fixBack(); setTimeout(fixBack, 300); setTimeout(fixBack, 1200);
   }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', put); else put();
 })();
