@@ -290,7 +290,9 @@
   // 앞 대화는 사용자 발화만 사용. 가격을 말한 뒤 예산을 추가해도 과세 대상 가격은 바꾸지 않는다.
   /* 대화 속 부동산 종류(engine #367 12/19 ④ — 분양권 대화에 아파트 후보, 토지→'분양권은?' 뒤 토지 가격으로 답함): 사용자 말에서 마지막으로 말한 종류 */
   const KINDS = [['분양권', /분양권|입주권/], ['오피스텔', /오피스텔/], ['토지', /토지|땅|임야|농지|나대지/], ['상가', /상가|점포/], ['건물', /꼬마빌딩|통건물|빌딩/], ['빌라', /빌라|다세대|연립/], ['단독·다가구', /단독|다가구/], ['아파트', /아파트/]];
-  const kindOf = t => { t = String(t || '').replace(/무주택\S*/g, ''); const k = KINDS.find(([, re]) => re.test(t)); return k ? k[0] : ''; };
+  /* '분양권 말고 아파트로'처럼 뺀 종류는 버리고, 남은 말에서 가장 뒤에 나온 종류(Codex #415 — 배열 첫 항목을 고르던 것) */
+  const kindOf = t => { t = String(t || '').replace(/무주택\S*/g, '').replace(/[가-힣]+\s*(?:은|는)?\s*(?:말고|아니고|빼고|제외하고|대신)/g, ' ');
+    let best = '', at = -1; KINDS.forEach(([k, re]) => { const g = new RegExp(re.source, 'g'); let m; while ((m = g.exec(t))) { if (m.index > at) { at = m.index; best = k; } } }); return best; };
   function kindContext(req) {
     const ms = (req && req.turns || []).filter(x => x && x.r === 'u').slice(-6).map(x => x.t).concat(req ? req.text : '');
     const ks = ms.map(kindOf).filter(Boolean); if (!ks.length) return null;
@@ -357,6 +359,12 @@
     return null;
   }
 
+  /** 답 글에 분양가로 계산한 계약금(10%·20%)과 중도금(60%) 금액이 실제로 있나 — '중도금은 분양가 6억의 60%'처럼 분양가만 있는 글을 금액으로 보지 않음(engine #367 12/20 재시험 MX012 #1) */
+  function hasPayAmounts(text, price) {
+    const core = GC(); if (!core || !core.moneys || !price) return false;
+    const vs = new Set(core.moneys(String(text || '').replace(/\*\*/g, '')).map(m => m.v));
+    return (vs.has(price / 10) || vs.has(price * 2 / 10)) && vs.has(price * 6 / 10);
+  }
   function installmentExample(price, results) {
     // 규칙 자료에 실제로 두 비율이 함께 있을 때만 예시를 보인다. 공고 수치로 단정하지 않는다.
     if (!price || price % 10 || results.some(x=>x.tool==='presale_notice' && x.r && x.r.ok)) return '';
@@ -365,7 +373,9 @@
       const t = JSON.stringify(x.r.value || {});
       return /계약금.{0,45}10\s*[~∼～]\s*20%/.test(t) && /중도금.{0,45}60%/.test(t);
     });
-    if (!basis) return '';
+    /* 이번 왕복에 규칙 안내를 부르지 않았어도(분양가만 고친 턴 — engine #367 12/20 재시험 MX012 #2) 집예보 규칙 자료(guide-core cy_pay)에 두 비율이 있으면 근거로 씀 */
+    const own = () => { try { const G = GC(), K = G && G.infoAnswer && G.infoAnswer('청약 당첨 계약금 중도금 비율', { tool: true }); const t = K && K.id === 'cy_pay' ? JSON.stringify(K.nums || []) : ''; return /계약금.{0,45}10\s*[~∼～]\s*20%/.test(t) && /중도금.{0,45}60%/.test(t); } catch (e) { return false; } };
+    if (!basis && !own()) return '';
     const f = n => GC().won(n);
     return '분양가 ' + f(price) + '의 납부 예시예요. 실제 비율과 일정은 모집공고에서 확인하세요.\n' +
       [1,2].map(k => '계약금 ' + (10*k) + '%라면 ' + f(price*k/10) + ', 중도금 60%는 ' + f(price*6/10) + '(계약금과 합쳐 입주 전 ' + f(price*(k+6)/10) + '), 나머지 잔금은 ' + f(price*(4-k)/10) + '이에요.').join('\n') +
@@ -502,7 +512,7 @@
           st.spent += won;
           if (priceConflict && !amounts.carry && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
-          if (example && !(/계약금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text) && /중도금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text))) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
+          if (example && !hasPayAmounts(G.text, amounts.presale)) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
           /* 코드가 계산·정리한 근거(사용자 금액 구분·납부 예시)도 결과에 남김 — 화면 근거·시험 채점이 '도구에 없는 숫자'로 보지 않게(engine #367 12/19 재시험: 잔금 9,000만·'칠천'→7,000만이 근거 없음으로 잡힘) */
           const derived = [];
           if (amounts && amounts.fact) derived.push({ tool: 'calc_card', args: { q: '사용자 금액 구분' }, r: { ok: true, value: { fact: amounts.fact }, basis: [amounts.fact] }, derived: 1 });
