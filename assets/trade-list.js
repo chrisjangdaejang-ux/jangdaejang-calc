@@ -223,11 +223,16 @@
     return JSON.parse(new TextDecoder('utf-8').decode(u));     // 서버가 이미 풀어 보낸 경우
   }
   const dataBase = () => (typeof window !== 'undefined' && window.JDJ_BASE && window.JDJ_BASE.DATA) || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/';
-  async function txYear(kind, g, y, getBin) {
+  /* 보관 저장소(Cloudflare R2, 대표 12/20 20:59 승인): 색인 at === 'r2' 면 연도 파일은 AI 상담 서버(Worker) GET /tx/… 에서 받음
+     (GitHub Pages 용량 한도 — Pages 엔 색인만). 그 밖(at 없음)은 예전처럼 공개 사이트 data/tx/… */
+  const WK_TX = 'https://jipyebo-ai.chrisjangdaejang.workers.dev';
+  const txBase = () => { const u = String((typeof window !== 'undefined' && window.JDJ_SITE && window.JDJ_SITE.AI_WORKER_URL) || WK_TX).replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(u) ? u : WK_TX; };
+  const txUrl = (p, at) => at === 'r2' ? txBase() + '/' + p : dataBase() + 'data/' + p;
+  async function txYear(kind, g, y, getBin, at) {
     const key = kind + '|' + g + '|' + y;
     if (TXC[key]) return TXC[key];
     const p = 'tx/' + kind + '/' + g + '/' + y + '.json.gz';
-    const buf = getBin ? await getBin(p) : await fetch(dataBase() + 'data/' + p).then(r => r.ok ? r.arrayBuffer() : null);
+    const buf = getBin ? await getBin(p, at) : await fetch(txUrl(p, at)).then(r => r.ok ? r.arrayBuffer() : null);
     if (!buf) return null;
     const j = await gunzipJson(buf), L = [];
     for (const t of (j && Array.isArray(j.r) ? j.r : [])) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
@@ -271,7 +276,7 @@
     if (!idx) { try { idx = o.getJ ? await o.getJ('tx/' + K.tx + '/' + g) : await fetch(dataBase() + 'data/tx/' + K.tx + '/' + g + '.json').then(r => r.ok ? r.json() : null); } catch (e) { idx = null; } }
     if (!idx || !idx.y || typeof idx.y !== 'object') return null;
     const f = ymd(o.from), t = ymd(o.to), ys = Object.keys(idx.y).filter(y => /^\d{4}$/.test(y) && idx.y[y] > 0 && (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
-    const parts = await Promise.all(ys.map(y => txYear(K.tx, g, y, o.getBin).catch(() => null)));
+    const parts = await Promise.all(ys.map(y => txYear(K.tx, g, y, o.getBin, idx.at).catch(() => null)));
     const out = [], fail = [];
     parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
@@ -384,7 +389,7 @@
       href: rows.length > LATEST && h ? h : '', label: `최근 거래 더 보기 (${rows.length.toLocaleString('ko-KR')}건)`, sum: s };
   }
 
-  const API = { loadTx, loadRows, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

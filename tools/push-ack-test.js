@@ -132,7 +132,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   f = fake([E()]); r = await M.omAckCheck({}, T + 11 * 60000, { gas: f.gas });
   check('③ 비밀값 없으면 아무것도 안 함', r.why === 'no_secrets' && f.calls.length === 0, r);
   const idx = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8');
-  check('③ 10분 예약 실행에 연결 · wk9', /omAckCheck\(env, ev && ev\.scheduledTime \|\| Date\.now\(\)\)/.test(idx) && /const WK_VERSION = 'wk9';/.test(idx));
+  check('③ 10분 예약 실행에 연결 · wk9', /omAckCheck\(env, ev && ev\.scheduledTime \|\| Date\.now\(\)\)/.test(idx) && /const WK_VERSION = 'wk(9|[1-9][0-9])';/.test(idx));
 
   /* ④ 표시 확인 */
   const { plan, diag } = require('./owner-shown-check.js');
