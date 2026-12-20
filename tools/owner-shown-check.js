@@ -26,7 +26,13 @@ function plan(om, st, today, now, kstMin, omAt) {
   // shown은 PC 등 미리 보기에서도 남는다. peek은 지정 기기 조회이며 OS 알림 표시 증명이 아니다.
   const shown = live.find(x => x.shown && x.shownSha === om.sha256);
   const preview = shown && Array.isArray(st.log) && st.log.some(e => e && e.mid === om.id && e.result === 'shown:pv' && e.at >= shown.shown);
-  const detail = (last ? '지정 기기 알림 원고 조회 ' + hm(last) + ' KST' : '지정 기기 알림 원고 조회 기록 없음') + ' · 휴대폰 알림 표시 여부는 별도 확인';
+  /* 12/20 서버 v185: recv = 휴대폰 서비스 워커가 원고 알림을 실제로 띄운 뒤 남긴 수신 확인. 대표 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네' —
+     화면 표시(shown)는 앱을 열면 남아서 알림 도착의 증거가 아님 → 접수 30분 넘게 수신 확인이 없으면 실패(알림 미도착일 수 있음) */
+  const recvs = live.map(x => Number(x.recv || 0)).filter(x => x > 0), recv = recvs.length ? Math.min(...recvs) : 0;
+  const by = [].concat(...live.map(x => Array.isArray(x.recvBy) ? x.recvBy : [])).filter(Boolean);
+  const okN = live.reduce((a, x) => Math.max(a, Number(x.okN || 0)), 0), nN = live.reduce((a, x) => Math.max(a, Number(x.n || 0)), 0);
+  const detail = (recv ? '휴대폰 알림 수신 확인 ' + hm(recv) + ' KST' + (by.length ? '(' + by.join(',') + ')' : '') : now - first >= 30 * MIN ? '휴대폰 알림 수신 확인 없음' + (nN ? '(푸시 서비스 접수 ' + okN + '/' + nN + ')' : '') : '휴대폰 알림 수신 확인 대기(30분 안)') + (last ? ' · 지정 기기 알림 원고 조회 ' + hm(last) + ' KST' : '');
+  if (shown && !recv && now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 ' + detail + ' — 화면 표시는 있음(앱을 열어 본 것, 알림 도착 증거 아님)', peekAt: last, recv };
   if (shown) return { ok: true, why: '오늘 원고 ' + om.id + ' 화면 표시 확인(' + (preview ? '미리 보기' : '기기 종류 미확인') + ') · ' + detail, peekAt: last };
   if (now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 화면 표시 기록 없음 — ' + (last ? '대표 기기 알림이 원고 확인을 가져감(마지막 ' + hm(last) + ' KST) · 화면 표시 기록은 없음' : '대표 기기 알림이 원고 확인을 가져간 기록 없음(알림을 못 받았거나 아직 열지 않음)'), peekAt: last };
   return { ok: true, why: '오늘 원고 ' + om.id + ' 접수됨, 표시 대기(30분 안) · ' + detail, peekAt: last };
@@ -35,8 +41,9 @@ function plan(om, st, today, now, kstMin, omAt) {
 function diag(st, tg, today, days, pl) {
   const hm = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16);
   const dayOf = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
+  const hm2 = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16);
   const out = [], back = Math.max(1, Math.min(4, Number(days) || 1)), keep = d => { for (let i = 0; i < back; i++) if (d === new Date(Date.parse(today + 'T00:00:00Z') - i * 864e5).toISOString().slice(0, 10)) return true; return false; };
-  ((st && st.ledger) || []).filter(x => x && keep(x.day)).forEach(x => out.push('기록 ' + (back > 1 ? String(x.day).slice(5) + ' ' : '') + hm(x.at) + ' ' + x.mid + ' ' + x.status + (x.shown ? ' 표시 ' + hm(x.shown) : '') + (x.peek ? ' 조회 ' + hm(x.peek) : '')));
+  ((st && st.ledger) || []).filter(x => x && keep(x.day)).forEach(x => out.push('기록 ' + (back > 1 ? String(x.day).slice(5) + ' ' : '') + hm(x.at) + ' ' + x.mid + ' ' + x.status + (x.shown ? ' 표시 ' + hm(x.shown) : '') + (x.peek ? ' 조회 ' + hm(x.peek) : '') + (x.n ? ' 접수 ' + (x.okN || 0) + '/' + x.n : '') + (x.recv ? ' 수신 ' + hm2(x.recv) + (Array.isArray(x.recvBy) && x.recvBy.length ? '(' + x.recvBy.join(',') + ')' : '') : '') + (x.noack ? ' 미수신 경보 ' + hm2(x.noack) : '')));
   ((st && st.log) || []).filter(e => e && keep(dayOf(e.at))).forEach(e => out.push('로그 ' + (back > 1 ? dayOf(e.at).slice(5) + ' ' : '') + hm(e.at) + ' ' + String(e.mid || '').slice(0, 40) + ' ' + String(e.result || '').replace(/https?:\/\/\S+/g, '[주소]').slice(0, 160)));
   if (tg && tg.ok) out.push('대표 기기 ' + (tg.items || []).length + '대(대표 표시 줄 ' + (tg.own || 0) + ' · 공개 키 없음 ' + (tg.noKey || 0) + ') ' + (tg.items || []).map(t => String(t.id || '').slice(0, 6) + '@' + (/^https:\/\/([^/]+)/.exec(String(t.e || '')) || [])[1]).join(', '));
   else out.push('대표 기기 목록 확인 실패');
