@@ -15,6 +15,8 @@
    브라우저 window.JDJ_ADATA, node require 둘 다. 시험: node tools/ai-data-tools-test.js */
 (function (root) {
   'use strict';
+  /* 미래가치 공개(2차 출시) 여부 — 브라우저는 assets/config.js JDJ_FV_ON(FUTURE_ENABLED·미리 보기), node 시험은 JDJ_SITE 를 줬을 때만 그 값(없으면 켠 것으로 셈) — 대표 12/20 08:02 '1차 출시는 미래가치 노출 없음' */
+  const fvOn = () => { try { if (typeof root.JDJ_FV_ON === 'function') return !!root.JDJ_FV_ON(); const S = root.JDJ_SITE; return S ? S.FUTURE_ENABLED === true : true; } catch (e) { return true; } };
   const req = p => { try { return typeof require === 'function' ? require(p) : null; } catch (e) { return null; } };
   const MC = () => root.JDJ_MINE || req('./mine-core.js');
   const PLW = () => root.JDJ_PLAIN || (req('./plain-words.js') || null) || root.JDJ_PLAIN;
@@ -96,7 +98,15 @@
   const trimWeak = t => String(t || '').split(/(?<=[.])\s+/).filter(x => !(/과거/.test(x) && /%p/.test(x) && /(뚜렷하지|넣지 않았|참고 정보)/.test(x)) && !/^점수에는 아직 넣지 않았어요/.test(x)).join(' ').replace(/\s*·\s*참고 정보\.?$/, '').trim();
   /* ---------- ① 미래가치 근거(future_value) ---------- */
   async function futureValue(a, E) {
-    const d = a.danji, IX = await ixOf(E);
+    const d = a.danji;
+    /* 1차 출시(미래가치 꺼짐): 점수·적중 기록 없이 '2차 출시 때 열려요' + 지금 시세 안내로 돌림 */
+    if (!fvOn()) {
+      const say = '단지별 미래가치(앞날 점수)는 2차 출시 때 열려요. 지금은 실거래 시세·최근 거래·3.3㎡당 가격으로 안내해 드려요.';
+      return { ok: true, value: { danji: d && d.apt, forecast: { fv: null, say }, next: 'recent_trades', links: [{ t: `${(d && d.apt) || '단지'} 시세·실거래`, href: d ? danjiLink(d) : '' }, { t: '지도에서 보기', href: 'map/' }].filter(l => l.href),
+        head: `${(d && d.apt) || '이 단지'} — 미래가치는 2차 출시 때 열려요` },
+        basis: [say], assume: ['미래가치 점수·예측 적중 기록은 2차 출시 전이라 말하지 않음 — 지금 시세(recent_trades)로 이어서 안내'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+    }
+    const IX = await ixOf(E);
     if (!IX || !E.loadSido) return { ok: false, why: 'nodata' };
     const sid = sidOf(IX, d.code, d); if (!sid) return { ok: false, why: 'nodata', value: { danji: d.apt, note: '이 단지의 시·도를 찾지 못했어요' } };
     let units = null; try { units = await E.loadSido(sid); } catch (e) { units = null; }
