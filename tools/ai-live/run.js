@@ -229,8 +229,8 @@ async function main() {
         let base;
         if (o.base) {
           let vb = null;
-          if (KEY.length >= 20 && ans.text && localWon < budget) {
-            try { vb = await SIM.vsBase(KEY, pair.other, x.t, String(ans.text), undefined, !!o.baseweb, pair.ours); }
+          if (KEY.length >= 20 && localWon < budget && !/^(?:chat:)?(?:budget|testday|day)$/.test(ans.why || '')) {
+            try { vb = await SIM.vsBase(KEY, pair.other, x.t, ans.live ? String(ans.text || '') : '', undefined, !!o.baseweb, pair.ours); }
             catch (e) { vb = { won:0, win:null, why:'err' }; }
             localWon += +vb.won || 0; simStat.won += +vb.won || 0; simStat.judgeWon += +vb.won || 0;
           }
@@ -304,7 +304,7 @@ async function main() {
   if (o.base && NT) {
     meta.base = Pair.totals(rows, NT);
     const v = meta.base;
-    console.log(`일반 AI 비교(각자 대화 이력) 계획 ${v.planned} · 미실행 ${v.notRun} · 답 누락 ${v.missing} · 판정 보류 ${v.review} · 유효 ${v.n}건 중 집예보 우세 ${v.ours} · 비슷함 ${v.tie} · 일반 AI 우세 ${v.base}`);
+    console.log(`일반 AI 비교(같은 모델 지정 ${o.luna ? '켜짐' : '꺼짐'} · 일반 AI 웹 검색 ${o.baseweb ? '켜짐' : '꺼짐'} · 각자 대화 이력) 계획 ${v.planned} · 미실행 ${v.notRun} · 답 누락 ${v.missing} · 판정 보류 ${v.review} · 유효 ${v.n}건 중 집예보 우세 ${v.ours} · 비슷함 ${v.tie} · 일반 AI 우세 ${v.base}`);
   }
   if (SIMN) {   // 사용자 역할 시험 요약: 채점 AI 평균(0~8)·대화별·페르소나별
     const J = rows.filter(r => r.judge), avg = xs => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : 0, by = {};

@@ -56,6 +56,11 @@ function orderIssue(q, history, text) {
     if (labels.some((v,i) => i !== j && compact(v).includes(compact(key)))) return;
     if (answer.includes(compact(key))) found.add(j+1);
   });
+  for (const m of String(text || '').matchAll(/(첫|두|세|네|다섯)\s*번째|(?<!\d)([1-9])\s*번(?:째)?/g)) {
+    const i = m[2] ? Number(m[2]) : ['첫','두','세','네','다섯'].indexOf(m[1])+1;
+    const tail = compact(text.slice(m.index+m[0].length)).replace(/^(은|는|이|가)?[(（:：]?/,'');
+    if (labels.some((s,j) => j+1!==i && tail.startsWith(compact(s)))) return '답변의 순번과 후보명이 다름';
+  }
   if ([...found].some(i => !ranks.has(i))) return '요청 외 후보 등장, 비교 대상 재검토';
   if ([...ranks].some(i => !found.has(i))) return '요청 순번의 후보명 확인 불가';
   return '';
@@ -69,7 +74,7 @@ function dialog() {
     record(x, ans, vote, fails) {
       const raw = vote || {}, text = String(ans.text || ''), base = String(raw.base || '');
       const live = !!ans.live && !!text.trim(), paired = live && !!base.trim();
-      const reason = !live ? '집예보 실제 답변 누락' : !base.trim() ? '일반 AI 답변 누락' :
+      const reason = raw.incomplete && base.trim() ? '일반 AI 답변 미완성' : !live ? '집예보 실제 답변 누락' : !base.trim() ? '일반 AI 답변 누락' :
         gap ? '앞 대화 답변 누락' : rentIssue(x, ans.res) ||
         orderIssue(x.t, ours, text) || orderIssue(x.t, other, base) ||
         (!['A','B','tie'].includes(raw.win) ? '비교 판정 누락' : '') ||

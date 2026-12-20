@@ -25,6 +25,7 @@ assert.match(bad.errors[0],/대상/);
 const good = record(dialog(),q,'연향동과 매곡동','초원빌라와 빛나빌라','A');
 assert.equal(good.base.w,'A');
 assert.equal(good.errors.length,0);
+assert.equal(record(dialog(),q,'첫 번째는 매곡동, 두 번째는 연향동','초원빌라와 빛나빌라','A').base.w,null);
 assert.equal(record(dialog(),'2번과 1번 비교','연향동과 매곡동','빛나빌라','B').base.w,null);
 assert.equal(record(P.dialog(),q,'연향동과 매곡동','모름','A').base.w,null);
 assert.equal(record(dialog(),'다시 알려줘','원문','다른 답','tie',['자료 오류']).base.w,null);
