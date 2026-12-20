@@ -36,5 +36,24 @@ const info={ok:true,value:{nums:[{k:'계약금',v:'보통 분양가의 10~20%'},
   assert.match((await replay(['부산 전세 일억 오천인데','집주인이 법인이래요','아 보증금은 삼억이야'])).cand,/3억/);
   assert.doesNotMatch((await replay(['월세 80만원','아 보증금은 3억'])).cand,/전세/);
   assert.doesNotMatch((await replay(['전세 3억','월세로 바꿀게','보증금은 1억'])).cand,/전세/);
+  /* engine #367 12/19 ② MX023: 예산 말한 뒤 '2주택이면 달라져?' — 예산을 가격으로 넣은 취득세는 매물 가격으로 바꿔 계산하고 되묻기만으로 끝내지 않음 */
+  { const seen=[]; let start;
+    const client=gateway.create({on:true,provider:'server',dev:'mock',pub:1,limits:{msLive:50},post:async body=>{ if(!start){start=body.start;return {ok:true,step:'tools',items:[],calls:[{name:'acq_tax',arguments:JSON.stringify({price:35000,houses:2,code:'48170'}),call_id:'c'}]};} return {ok:true,step:'final',text:'진주시는 비조정대상지역이라 2주택이어도 일반세율이에요. 5억 5,000만 원 기준 취득세 등은 605만 원으로 같아요.'}; }});
+    const t=await client.chat({text:'아 저 집이 한 채 더 있어. 2주택이면 달라져?',turns:['경상남도 진주시에 5억 5천만 원짜리 분양권 매매하려는데 보유세 계산해 줘','취득세는? ㅇㅇ','아 예산은 3억 5천이야 ㅠ'].map(x=>({r:'u',t:x}))},async(n,a)=>{seen.push(a);return {ok:true,value:{tax:605}};});
+    assert.equal(seen.length,1);assert.equal(seen[0].price,55000);
+    assert.match(t.text,/2주택이어도 일반세율/);assert.doesNotMatch(t.text,/보유 현금인가요/);
+    assert.doesNotMatch(start.cand,/보유 현금인가요/); }
+  /* engine #367 12/19 ① MX012 #1: AI 가 계약금 금액만 말하고 중도금 금액을 빠뜨리면 납부 예시(중도금 금액 포함)를 붙임 */
+  { const r=await replay(sub,'rule_info',{},info,'당첨되면 계약금으로 6,000만~1억 2,000만 원이 필요해요.');
+    assert.match(r.turn.text,/중도금 60%는 3억 6,000만/); }
+  { const r=await replay(sub,'rule_info',{},{ok:true,value:{nums:[{k:'계약금',v:'보통 분양가의 10~20%'},{k:'중도금',v:'보통 분양가의 60% 안팎'},{k:'예',v:'6,000만 원 · 3억 6,000만 원'}]}},'계약금 6,000만 원, 중도금 3억 6,000만 원이에요.');
+    assert.doesNotMatch(r.turn.text,/납부 예시/); }
+  /* engine #367 12/19 ④ 종류 유지: 토지 2억 → '분양권은?' → '예산 10억' 에 토지 가격과 예산을 비교하지 않고 분양권 기준으로 */
+  { const r=await replay(['울산 북구에 2억 원짜리 토지 매매 나왔는데 비싼 편이야?','분양권은?','아 예산은 10억이야 ㅇㅇ']);
+    assert.match(r.cand,/\[대화 종류\][^\n]*마지막에 말한 종류는 분양권[^\n]*토지에서 바뀜/); assert.doesNotMatch(r.cand,/매매가 2억/); }
+  { const r=await replay(['부평구 분양권 매매가 6억이면 시세에 맞는 거야? ㅎㅎ','아 예산은 10억이야 ㅇㅇ','초등학교 가까운 데로 ㅎㅎ'],'budget_search',{deal:'sale',max:100000,region:'부평구',kind:'apt'},{ok:true,value:{rows:[]}},'부평구 아파트 매매 실거래 기준 후보예요.');
+    assert.match(r.turn.text,/^분양권은 후보 목록 자료가 없어서/); }
+  { const r=await replay(['부평구 아파트 매매 10억 이하','초등학교 가까운 데로'],'budget_search',{deal:'sale',max:100000,region:'부평구',kind:'apt'},{ok:true,value:{rows:[]}},'부평구 아파트 매매 실거래 기준 후보예요.');
+    assert.doesNotMatch(r.turn.text,/분양권/); assert.doesNotMatch(r.cand||'',/대화 종류/); }
   console.log('예산·매매가·납부금·보증금 문맥 시험 통과');
 })().catch(e=>{console.error(e);process.exitCode=1});

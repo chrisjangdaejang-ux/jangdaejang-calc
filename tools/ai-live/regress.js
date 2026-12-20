@@ -9,6 +9,8 @@
 const fs = require('fs'), path = require('path');
 const DIR = path.join(__dirname, 'regress');
 const KINDS = ['아파트', '오피스텔', '빌라', '다세대', '연립', '단독', '다가구', '상가', '토지', '꼬마빌딩', '공장', '창고'];
+/* 끝내는 말 뒤 추가 제안 — '필요하실 때 이어서 도와드릴게요'·'언제든 말씀해 주세요' 같은 짧은 맺음말은 제안이 아님(12/15 정리, 12/19 S002 거짓 '다시 깨짐') */
+const CLOSE_OFFER = '(원하시면|드릴까요|할까요|추천|살펴볼까요|확인해\\s*볼까요|(?<!(필요하실\\s*때|필요하시면|언제든)\\s*(다시\\s*|이어서\\s*)?)(도와|알려)\\s*드릴게요)';
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function loadRegistry(dir) {
@@ -46,16 +48,19 @@ function check(c, text, prevAnswers) {
 }
 /** 사례 하나 재생. askFn(t, hist, prevUser) → 답({live,text,...}). gradeFn(x, ans, ctx) → {fails}. 앞 사용자 말은 순서대로 물어 앞 대화를 실제 AI 답으로 쌓음 */
 async function replayCase(c, askFn, gradeFn, opt) {
-  opt = opt || {}; const prior = (c.prior || []).slice(-(opt.maxPrior || 12)), hist = [], prevUser = [], answers = []; let won = 0, turns = 0;
+  opt = opt || {}; const prior = (c.prior || []).slice(-(opt.maxPrior || 12)), skip = (c.prior || []).length - prior.length, hist = [], prevUser = [], answers = [], prevRes = [], priorFails = []; let won = 0, turns = 0;
   const push = (q, ans) => { hist.push({ r: 'u', t: q }); prevUser.push(q); if (ans && ans.text) { const s0 = String(ans.text).replace(/\*\*/g, ''); hist.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0 }); answers.push(String(ans.text)); } };
-  for (const q of prior) { const a = await askFn(q, hist.slice(-6), prevUser.slice(-40)); won += +(a && a.won) || 0; turns++; if (!a || !a.live) return { id: c.id, status: c.status, category: c.category, inconclusive: true, why: 'prior:' + String(a && a.why || 'notlive'), q: c.user, text: '', fails: [], ok: false, won, turns }; push(q, a); }
+  for (const q of prior) { const a = await askFn(q, hist.slice(-6), prevUser.slice(-40)); won += +(a && a.won) || 0; turns++; if (!a || !a.live) return { id: c.id, status: c.status, category: c.category, inconclusive: true, why: 'prior:' + String(a && a.why || 'notlive'), q: c.user, text: '', fails: [], ok: false, won, turns };
+    /* 앞 턴도 채점(engine #367 12/19 ⑤ — 마지막 턴만 보면 앞 턴의 '중도금 금액 없음'을 놓침): priorChecks[k] = { at: 앞 말 번호(0부터), must, mustNot } */
+    const at = turns - 1 + skip; (c.priorChecks || []).filter(pc => +pc.at === at).forEach(pc => check({ must: pc.must, mustNot: pc.mustNot }, a.text, answers).forEach(f => priorFails.push(`앞 턴 #${at}: ${f}`)));
+    ((a && a.res) || []).forEach(z => { if (z && z.r && z.r.ok) prevRes.push(z); }); push(q, a); }
   const histBefore = hist.slice(-6);   // 마지막 질문 직전 대화(일반 AI 비교 base 사례에서 같은 대화를 그대로 넘김)
   const ans = await askFn(c.user, hist.slice(-6), prevUser.slice(-40)); won += +(ans && ans.won) || 0; turns++;
   const row = { id: c.id, status: c.status, category: c.category, q: c.user, text: String(ans && ans.text || '').slice(0, 2500), kind: ans && ans.kind || '', live: !!(ans && ans.live), tools: (ans && ans.tools) || [], won, turns, ms: ans && ans.ms || 0,
     res: ((ans && ans.res) || []).slice(0, 8).map(x => ({ tool: x && x.tool, ok: !!(x && x.r && x.r.ok), why: x && x.r && x.r.why || '', args: JSON.stringify(x && x.args || {}).slice(0, 160) })), fixed: ans && ans.fixed || 0, dropped: ans && ans.dropped || 0, rounds: ans && ans.rounds || 0 };   // 12/15: 실패 원인을 로그에서 바로 보게(산출물은 내려받기 막힘)
   if (!ans || !ans.live) return Object.assign(row, { inconclusive: true, why: String(ans && ans.why || 'notlive'), fails: [], ok: false });
-  const g = gradeFn ? gradeFn({ t: c.user, checks: [], tools: [], first: false }, ans, { prevUser, card: [] }) : { fails: [] };
-  row.fails = Array.from(new Set((g.fails || []).concat(check(c, ans.text, answers)))); row.ok = !row.fails.length;
+  const g = gradeFn ? gradeFn({ t: c.user, checks: [], tools: [], first: false }, ans, { prevUser, card: [], prevRes: prevRes.slice(-30) }) : { fails: [] };   // prevRes: 앞 턴 도구 결과도 숫자 근거(12/19 ⑤ MX007·MX023 거짓 '다시 깨짐')
+  row.fails = Array.from(new Set(priorFails.concat(g.fails || [], check(c, ans.text, answers)))); row.ok = !row.fails.length;
   row.regression = !row.ok && c.status === 'fixed';
   if (c.base) row.histBefore = histBefore;
   return row;
@@ -78,7 +83,7 @@ function deriveRules(row, rows) {
   /* ② 근거 없는 숫자: '숫자 근거 없음(2억 3천 ← …)' 의 숫자 */
   const nm = /숫자 근거 없음\(([^←)]+)←/.exec(why); if (nm) nm[1].split(',').map(s => s.trim()).filter(s => /\d/.test(s) && !said.includes(s)).slice(0, 2).forEach(s => mustNot.push({ re: esc(s), why: `근거 없는 숫자 ${s}` }));
   /* ③ 짧은 아니요·그만 뒤에 또 제안: 다음 제안 0점 */
-  if (/^(아니|ㄴㄴ|됐|괜찮|그만|없어)/.test(String(row.qc || row.q).trim()) && row.judge && row.judge.rb && row.judge.rb.next === 0) mustNot.push({ re: '(원하시면|드릴까요|할까요|도와\\s*드릴게요|알려\\s*드릴게요|말씀해\\s*주세요|추천)', why: '끝내는 말에 추가 제안' });
+  if (/^(아니|ㄴㄴ|됐|괜찮|그만|없어)/.test(String(row.qc || row.q).trim()) && row.judge && row.judge.rb && row.judge.rb.next === 0) mustNot.push({ re: CLOSE_OFFER, why: '끝내는 말에 추가 제안' });
   /* ④ 되묻기 반복·메뉴로 끝남·모양 같은 자동 검사는 재생 때 grade.js 가 다시 잡으므로 규칙 없음 */
   return { must, mustNot };
 }
@@ -102,4 +107,4 @@ function writeCases(cases, dir) {
   cases.forEach(c => { if (have.has(c.id)) return; fs.writeFileSync(path.join(dir, c.id.replace(/[^A-Za-z0-9가-힣_.-]/g, '_') + '.json'), JSON.stringify(c, null, 1) + '\n'); added.push(c.id); });
   return added;
 }
-module.exports = { DIR, loadRegistry, select, check, replayCase, summarize, deriveRules, fromRows, writeCases, catOfRow };
+module.exports = { CLOSE_OFFER, DIR, loadRegistry, select, check, replayCase, summarize, deriveRules, fromRows, writeCases, catOfRow };
