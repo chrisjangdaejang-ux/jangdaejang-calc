@@ -141,7 +141,10 @@
       const sub = {...E,ix,rentDialog:null,loadNR:async (f,g)=>{
         if (f==='rent' && g==='index') return ri;
         if (f!==K.f || !codes.includes(g)) return null;
-        const doc = E.loadRentSearch ? await E.loadRentSearch(f,g,ri?.v,ri?.sgg?.[g]?.k?.[K.k]) : await E.loadNR(f,g);
+        // 이 버전의 색인에 파일이 없으면 재요청하지 않는다. seen에 넣지 않아 일부 미확인으로 남는다.
+        const group = ri?.sgg?.[g]?.k;
+        if (group && group[K.k] == null) return null;
+        const doc = E.loadRentSearch ? await E.loadRentSearch(f,g,ri?.v,group?.[K.k]) : await E.loadNR(f,g);
         if (!Array.isArray(doc?.units) || !/^\d{6}$/.test(doc.to) || doc.kind!==K.k ||
             (ri && (doc.v!==ri.v || doc.to!==ri.to || ri.sgg?.[g]?.k?.[K.k]!==doc.units.length))) return null;
         seen.add(g);

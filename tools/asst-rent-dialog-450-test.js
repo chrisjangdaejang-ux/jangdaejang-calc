@@ -130,6 +130,26 @@ async function selectedBand(kind,band) {
   const partial=await mixed((f,c)=>f==='rent/v'&&c===area.광주[0]?null:env.loadNR(f,c));
   assert.ok(partial.ok&&!partial.value.rentScope.complete);
   assert.match(partial.tbl.cap,/일부/);
+  // 색인에 없는 구·유형은 파일을 요청하지 않고 일부 미확인으로 남긴다.
+  // 색인이 갱신돼 다시 등록되면 같은 예산에서 정상 조회해야 한다.
+  const gap=structuredClone(index), district=area.광주[0];
+  delete gap.sgg[district].k.o;
+  let absentLoads=0;
+  const counted=async(f,c)=>{
+    if(c==='index')return gap;
+    if(f==='rent/o'&&c===district)absentLoads++;
+    return env.loadNR(f,c);
+  };
+  for(let i=0;i<2;i++){
+    const r=await mixed(counted);
+    assert.equal(r.value.rentScope.missing.offi,1);
+    assert.equal(r.value.rentScope.complete,false);
+    assert.match(r.tbl.cap,/일부 자료 미확인/);
+  }
+  assert.equal(absentLoads,0,'자료 목록에 없는 파일을 반복 요청하면 안 됨');
+  gap.sgg[district].k.o=1;
+  assert.equal((await mixed(counted)).value.rentScope.complete,true);
+  assert.equal(absentLoads,1);
   const missing=await mixed(async()=>null);
   assert.equal(missing.why,'nodata');
   const none=await mixed(async(f,c)=>{
