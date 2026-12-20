@@ -4436,7 +4436,8 @@
      "budget",
      "special_loan",
      "first_home",
-     "miss"
+     "miss",
+     "info"
     ],
     "forbid": [
      "invest"
