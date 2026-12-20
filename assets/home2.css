@@ -55,7 +55,7 @@ html.home2 body { background: #F3F5F9; }
 .h2-go a.all .ic svg { stroke: #4E5968; }
 
 /* 오늘의 집값 소식 */
-.h2-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.h2-hd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }   /* 12/20: 글자 160%·360px에서 기준 시각이 화면 밖으로 밀리던 것 — 자리가 모자라면 다음 줄로 */
 .h2-hd h2 { font-size: 19px; font-weight: 900; letter-spacing: -.4px; }
 .h2-hd small { font-size: 13px; font-weight: 600; color: #6B7684; white-space: nowrap; }
 .h2-st { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; }
