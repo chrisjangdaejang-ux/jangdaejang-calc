@@ -38,11 +38,42 @@
     location.href = SITE + 'solve/?chat=1';
   }
 
-  function greet() {
-    var A = window.JDJ_ASSIST; if (A && A.greet) return A.greet();
-    var h = new Date(Date.now() + 9 * 3600e3).getUTCHours();
-    return h < 11 ? '좋은 아침이에요' : h < 17 ? '좋은 오후예요' : '오늘 하루도 수고 많으셨어요';
+  /* HOME_GREETING_START — 계정 닉네임과 KST 요일·시간, 기기 내 표시 전용 */
+  function homeGreeting(ms, user) {
+    var d = new Date((ms == null ? Date.now() : ms) + 9 * 3600e3);
+    var h = d.getUTCHours(), w = d.getUTCDay(), day = '일월화수목금토'.charAt(w) + '요일';
+    var weekend = w === 0 || w === 6;
+    var t = h < 5 ? day + '의 시작, 편안히 보내세요'
+      : h < 11 ? (weekend ? '여유로운 ' : '좋은 ') + day + ' 아침이에요'
+      : h < 17 ? '편안한 ' + day + ' 오후 보내세요'
+      : h < 22 ? day + ' 저녁, 오늘도 수고 많으셨어요'
+      : day + ' 밤, 편안히 쉬세요';
+    var n = user && typeof user.nick === 'string' ? user.nick.trim() : '';
+    // 계정 없는 기기·다른 계정의 로컬 별명은 쓰지 않아요. 빈 계정 별명 기본값도 제외.
+    if (!n || n === '카카오 회원' || /[<>&\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(n) || !/[\p{L}\p{N}]/u.test(n)) return t;
+    n = Array.from(n).slice(0, 12).join('').trim();
+    return n + (/님$/.test(n) ? '' : '님') + ', ' + t;
   }
+  function greet() {
+    var A = window.JDJ_AUTH, u = null;
+    try { if (A && typeof A.user === 'function') u = A.user(); } catch (e) {}
+    return homeGreeting(Date.now(), u);
+  }
+  function updateGreeting() {
+    var hi = $('h2Hi');
+    if (hi) { var next = greet(); if (hi.textContent !== next) hi.textContent = next; }
+  }
+  function watchGreeting() {
+    updateGreeting();
+    var A = window.JDJ_AUTH;
+    if (A && typeof A.onChange === 'function') A.onChange(updateGreeting);
+    window.addEventListener('focus', updateGreeting);
+    window.addEventListener('pageshow', updateGreeting);
+    window.addEventListener('storage', function (e) { if (!e.key || e.key === 'jdj_auth') updateGreeting(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) updateGreeting(); });
+    window.setInterval(function () { if (!document.hidden) updateGreeting(); }, 30000);
+  }
+  /* HOME_GREETING_END */
 
   /* 바로가기 8개 + 전체 기능 — 지금 홈의 '상황별로 시작하기'·시안(Main.dc.html) 12개 중 자주 쓰는 것. 나머지는 전체 기능에 그대로 */
   var ICON = {
@@ -339,7 +370,7 @@
   }
 
   function start() {
-    var hi = $('h2Hi'); if (hi) hi.textContent = greet();
+    watchGreeting();
     moveBiz(); drawCont(); drawWeekly();
     J(DATA + 'site-stats.json').then(drawDash).catch(function () { var el = $('h2Dash'); if (el) el.hidden = true; });
     J(DATA + 'brief/market.json').then(function (M) {
