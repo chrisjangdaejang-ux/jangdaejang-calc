@@ -1044,8 +1044,8 @@
       if (nr && String(msg.hy.t || '').indexOf(nr.r.value.noteHead) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nr.r.value.noteHead + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
-    const bsr = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores') && x.r && x.r.ok && x.r.tbl).pop();   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
-    if (bsr) { const v = bsr.r; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
+    const bsr = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick') && x.r && x.r.ok && x.r.tbl).pop();   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
+    if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
     /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
     if (!bsr) { const qx = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'nonres_rank') && x.r && Array.isArray(x.r.quick) && x.r.quick.length).pop(); if (qx) msg.hy.quick = qx.r.quick.slice(0, 5); }
     /* 단지 비교 표(대표 12/16 15:49 — 경쟁 AI 는 두 단지를 표로 한눈에): danji_compare 결과를 표로, 재건축 단지면 redev_zone 의 진행 단계·착공 예상 줄을 더함(경쟁 AI 표에 없는 줄) */
@@ -1295,6 +1295,15 @@
     const H = Array.isArray(T.hrefs) ? T.hrefs : [], go = (c, k) => { const u = String(H[k] || ''); return u && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}" data-track="asst_tbl_go">${e(c)} ›</a>` : e(c); };
     return `<div class="hy-tw"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note ? `<p class="hy-m">${e(T.note)}</p>` : ''}</div>`;
   }
+  function tradeTablesH(groups, e, href) {
+    if (!Array.isArray(groups)) return '';
+    return groups.map(g => {
+      const u = String(g.href || '');
+      const more = /^villa\/trades\/\?g=\d{5}&d=[^"<>&\s]+&from=\d{8}&to=\d{8}$/.test(u) ?
+        `<div class="ac"><a class="p" href="${e(href(u))}" data-track="asst_trade_all">${e(g.label)} ›</a></div>` : '';
+      return '<div class="hy-trades">' + (g.rows && g.rows.length ? tblH(g, e, href) : `<p><b>${e(g.cap)}</b></p><p class="hy-m">${e(g.note)}</p>`) + more + '</div>';
+    }).join('');
+  }
   /** 기준 줄 중복 빼기: 같은 줄 두 번, 답 글에 이미 그 날짜·기간이 그대로 있는 줄 */
   function dedupAsOf(a, text) {
     const t = String(text || '').replace(/\s/g, ''), seen = {};
@@ -1337,7 +1346,7 @@
       const asOf = dedupAsOf(hy.asOf, hy.t);
       const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (Array.isArray(hy.assume) && hy.assume.length ? `<p class="hy-m"><b>가정</b> ${hy.assume.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
       const rest0 = paras.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 빈 '더 보기' 숨김(대표 12/13)
-      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${missH}${tblH(hy.tbl, e, href)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
+      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${missH}${tblH(hy.tbl, e, href)}${tradeTablesH(hy.tradeTables, e, href)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
         + linkRow(hy, e, href) + qk(hy.quick) + '</div>';
     }
     if (hy.kind === 'lead') return `<div class="gb bot hy">${W}${e(hy.t)}</div>`;
