@@ -100,6 +100,20 @@ const getBin = p => { fetched.push(p); return Promise.resolve(F[p] ? gz(F[p]) : 
     assert.equal(r.length, 2); assert.deepEqual([r[0].name, r[0].dong, r[0].sub, r[0].prem, r[1].sub, r[1].direct], ['탕정자이', '탕정면', '분양권', 3000, '입주권', 1]);
     const a = await L.loadTx('presale', '44200', { getJ: gj, from: '' }); assert.equal(a.length, 3); assert.equal(a[2].date, '20070710'); assert.equal(a.tx.last, '20261210');
   });
+  await check('보관 저장소(R2): 색인 at=r2 면 연도 파일을 AI 상담 서버 /tx/… 에서, 아니면 공개 사이트 data/tx/…', async () => {
+    const orig = global.fetch, urls = [];
+    global.fetch = u => { urls.push(String(u)); return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(gz({ r: [[20061201, '대치동', '1**', '단독', 100, 200, '1980', 50000, 1]] })) }); };
+    try {
+      const idx = { k: 'house', g: '11111', at: 'r2', pub: '2006', y: { 2006: 1 }, all: { 2006: 1 }, from: '20061201', to: '20061201' };
+      const r = await L.loadTx('house', '11111', { idx, from: '' });
+      assert.deepEqual(urls, ['https://jipyebo-ai.chrisjangdaejang.workers.dev/tx/house/11111/2006.json.gz']);
+      assert.equal(r.length, 1); assert.equal(r.tx.older, 0);
+      urls.length = 0;
+      await L.loadTx('house', '11112', { idx: Object.assign({}, idx, { at: undefined, g: '11112' }), from: '' });
+      assert.ok(/jangdaejang-data\/data\/tx\/house\/11112\/2006\.json\.gz$/.test(urls[0]), urls[0]);
+      assert.equal(L.txUrl('tx/a/1/2.json.gz', 'r2'), 'https://jipyebo-ai.chrisjangdaejang.workers.dev/tx/a/1/2.json.gz');
+    } finally { global.fetch = orig; }
+  });
   console.log(`${n} 통과 / ${fails.length} 실패`);
   process.exit(fails.length ? 1 : 0);
 })();
