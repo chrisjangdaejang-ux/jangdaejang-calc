@@ -58,6 +58,13 @@ check('⑤ 통계 화면: 실제 날짜 글(volLabel) + 1년 전 같은 기간 �
 const map = rd('map/index.html'), st2 = rd('stats/index.html'), idx = rd('index.html');
 check('④ 지도: period-core 를 region-core 보다 먼저', map.indexOf('period-core.js') > 0 && map.indexOf('period-core.js') < map.indexOf('region-core.js'));
 check('④ 통계·홈: period-core 를 volume-core 보다 먼저', [st2, idx].every(h => h.indexOf('period-core.js') > 0 && h.indexOf('period-core.js') < h.indexOf('volume-core.js')));
-check('④ 서비스 워커에 period-core(날짜 표시판)', rd('sw.js').includes("'./assets/period-core.js?v=2'") && [rd('oneroom/index.html'), map, rd('stats/index.html'), idx].every(h => h.includes('period-core.js?v=2')));
+check('④ 서비스 워커에 period-core(날짜 표시판)', rd('sw.js').includes("'./assets/period-core.js?v=3'") && [rd('oneroom/index.html'), map, rd('stats/index.html'), idx].every(h => h.includes('period-core.js?v=3')));
+/* ⑥ 이번 달(신고 중) 계약까지 실은 전월세(엔진 rent_site.cur_end → meta.last, engine #381) */
+check('⑥ coverEnd: last(자료의 마지막 계약일)가 있으면 그날까지 — 12월 자료 last 12/15·받은 날 12/20 → 12/15', P.coverEnd('202612', '2026-12-20/202612', 20261215) === '20261215');
+check('⑥ coverEnd: 받은 날이 last 보다 이르면 받은 날 · last 가 다른 달이거나 틀린 값이면 무시', P.coverEnd('202612', '2026-12-10', 20261215) === '20261210' && P.coverEnd('202612', '2026-12-20', 20261130) === '20261220' && P.coverEnd('202612', '2026-12-20', 'x') === '20261220');
+{ const w = P.priceWin(P.coverEnd('202612', '2026-12-20/202612', 20261215), 12);
+  check('⑥ 기간 글 = \'2025년 12월 16일 ~ 2026년 12월 15일 계약 · 12월 20일까지 신고된 거래 기준\'', P.priceLabel(w, '2026-12-20/202612') === '2025년 12월 16일 ~ 2026년 12월 15일 계약 · 12월 20일까지 신고된 거래 기준', P.priceLabel(w, '2026-12-20/202612')); }
+check('⑥ 원룸 화면·계산이 last 를 넘김', /PC\.coverEnd\(f\.to, got, f\.last\)/.test(rd('assets/oneroom-core.js')) && /PD\.coverEnd\(RX\.to, RX\.v, RX\.last\)/.test(pg));
+
 console.log(`\nperiod-core-test: ${ok} 통과, ${bad} 실패`);
 process.exit(bad ? 1 : 0);

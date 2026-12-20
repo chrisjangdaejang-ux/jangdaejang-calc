@@ -76,7 +76,7 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   ['이스턴오피스텔 시세', '반포 래미안 시세', '9억 아파트 취득세', '청약 가점 계산', '은마 시세', '빌라 사서 재개발 기다리면 입주권 나와?'].forEach(q => check(`단지·계산 질문은 이 모듈 몫 아님: ${q}`, !AG.answer(q)));
   check('금리 1%포인트 예시: 3억 30년 4%→5% 월 약 18만 원 더', /약 18만 원 더/.test(AG.answer('금리 오르면 어떻게 돼요').card.head));
   const gj = fs.readFileSync(path.join(ROOT, 'assets/guide.js'), 'utf8'), rj = fs.readFileSync(path.join(ROOT, 'tools/assistant-eval/run.js'), 'utf8');
-  check('화면 guide.js·시험 run.js 둘 다 뉴스 다음에 흔한 질문 모듈', /asst-generic\.js\?v=1/.test(gj) && gj.indexOf('root.JDJ_AGEN.answer') > gj.indexOf("AN.topicOf(root.JDJ_ALEAD") && /AGEN\.answer\(t\)/.test(rj) && /asst-generic\.js\?v=1/.test(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')));
+  check('화면 guide.js·시험 run.js 둘 다 뉴스 다음에 흔한 질문 모듈', /asst-generic\.js\?v=\d+/.test(gj) && gj.indexOf('root.JDJ_AGEN.answer') > gj.indexOf("AN.topicOf(root.JDJ_ALEAD") && /AGEN\.answer\(t\)/.test(rj) && /asst-generic\.js\?v=\d+/.test(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')));
   /* 20~30턴 실제 AI 시험(Actions 48557220706) — 짧은 답 '네'·'아니요' 빈 답 38건 · 소득·현금 되물음 반복 42건 */
   const HY = require('../assets/assistant-hybrid.js');
   const tb = [{ r: 'u', t: '무주택이고 현금 3억, 연봉 5천만이에요.' }, { r: 'b', t: '소득을 넣어 다시 계산해 볼까요?' }];
