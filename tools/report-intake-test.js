@@ -138,7 +138,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   wr = await W.replies({}, T10, { gas: fg });
   check('③ 비밀값 없으면 건너뜀', wr.why === 'no_secrets');
   const idx = rd('worker/src/index.js'), mjs = rd('worker/src/morning.js');
-  check('③ 예약 실행에 연결 · wk8 · 대표 원고 기본 묶음(jdjom) 그대로', /import \{ replies \} from '\.\/reply\.js';/.test(idx) && /replies\(env, ev && ev\.scheduledTime \|\| Date\.now\(\)\)/.test(idx) && /const WK_VERSION = 'wk8';/.test(idx) && /Topic: topic \|\| 'jdjom'/.test(mjs));
+  check('③ 예약 실행에 연결 · wk8 이상 · 대표 원고 기본 묶음(jdjom) 그대로', /import \{ replies \} from '\.\/reply\.js';/.test(idx) && /replies\(env, ev && ev\.scheduledTime \|\| Date\.now\(\)\)/.test(idx) && /const WK_VERSION = 'wk(8|9)';/.test(idx) && /Topic: topic \|\| 'jdjom'/.test(mjs));
 
   /* ---------- ④ 서비스 워커 회신 표시 ---------- */
   const sw = rd('sw.js');

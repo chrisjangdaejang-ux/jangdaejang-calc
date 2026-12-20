@@ -11,7 +11,8 @@ t(plan(om, st([{ mid: om.id, msha: 'b', status: 'failed', at: T - 40 * M }]), d,
 t(plan(om, st([{ mid: 'owner-20261211-v1', msha: 'a', shownSha: 'a', status: 'accepted', shown: T, at: T - 90 * M },
               { mid: om.id, msha: 'b', status: 'accepted', at: T - 31 * M }]), d, T, 600, T - 40 * M), false); // ③ 예전 원고만 표시
 t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', at: T - 5 * M }]), d, T, 600, T - 10 * M), true);     // 접수 5분, 대기
-t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 'b', at: T - 60 * M }]), d, T, 600, T - 70 * M), true); // 표시 확인
+t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 'b', recv: T - 59 * M, at: T - 60 * M }]), d, T, 600, T - 70 * M), true); // 표시 확인 + 휴대폰 수신 확인(12/20 v185)
+t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 'b', at: T - 60 * M }]), d, T, 600, T - 70 * M), false); // 12/20: 화면 표시만 있고 휴대폰 수신 확인 없음 → 실패
 t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 'x', at: T - 60 * M }]), d, T, 600, T - 70 * M), false); // 다른 글이 표시됨
 { // 12/14 오표기 회귀: peek 는 시각(ms) — '가져간 횟수 1797204846569번'처럼 시각을 횟수로 쓰지 않음
   const P = 1797204846569, c = plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', peek: P, at: T - 40 * M }]), d, T, 600, T - 50 * M);
@@ -25,8 +26,8 @@ for (const peek of [0, T - M]) for (const shown of [0, T]) {
   t(c, true);
   assert.strictEqual(c.peekAt, peek);
   assert.strictEqual(c.why.includes('미리 보기'), !!shown);
-  assert.strictEqual(c.why.includes('조회 기록 없음'), !peek);
-  assert.ok(c.why.includes('휴대폰 알림 표시 여부는 별도 확인'));
+  assert.strictEqual(c.why.includes('지정 기기 알림 원고 조회'), !!peek);
+  assert.ok(c.why.includes('휴대폰 알림 수신 확인 대기'));   // 12/20 v185: 화면 표시와 휴대폰 수신은 따로
   state.log[0].mid = 'other';
   assert.ok(!plan(om, state, d, T, 600, T - 10*M).why.includes('미리 보기'));
 }

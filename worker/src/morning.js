@@ -231,3 +231,27 @@ export async function omTest(env, now, deps) {
   await call({ action: 'omTestDone', req: tk.req, n: items.length, okN, gone, own: tk.own || 0, noKey: tk.noKey || 0 });
   return { act: 'test', n: items.length, okN, gone };
 }
+
+/* ---------- wk9 기기 수신 확인 점검(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네') ----------
+   08:30 발송은 푸시 서비스가 받았다(1/1)는 기록뿐이었고 휴대폰이 실제로 띄웠는지는 아무도 몰랐어요.
+   서비스 워커가 원고 알림을 띄우면 서버에 수신 확인(pushAck → 기록 recv)을 남기고, 여기(10분 실행, 08:00~10:59)는
+   오늘 접수된 대표 원고 중 10분 넘게 수신 확인이 없는 것을 서버에 알려 원고마다 한 번 운영 메일(pushOmNoAck). 대체 글은 보내지 않음 */
+export function noAckDue(st, day, now) {
+  if (!st || !st.ok || !Array.isArray(st.ledger)) return [];
+  return st.ledger.filter(x => x && x.day === day && x.status === 'accepted' && /^owner-\d{8}-v\d{1,3}$/.test(String(x.mid || '')) && !x.recv && !x.noack
+    && now - (+x.done || +x.at || 0) >= 10 * 60000 && now - (+x.done || +x.at || 0) < 3 * 3600e3);
+}
+export async function omAckCheck(env, now, deps) {
+  deps = deps || {};
+  now = now || Date.now();
+  if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
+  const m = kstMin(now);
+  if (!deps.force && (m < 480 || m >= 660)) return { act: 'skip', why: 'not_time' };
+  const call = deps.gas || ((b, ms) => gas(env, b, ms));
+  const st = await call({ action: 'pushTestStatus' });
+  const due = noAckDue(st, kstDay(now), now);
+  if (!due.length) return { act: 'skip', why: st && st.ok ? 'none' : 'status' };
+  const out = [];
+  for (const x of due.slice(0, 3)) { const r = await call({ action: 'pushOmNoAck', mid: x.mid, msha: x.msha }); out.push(r && r.ok ? (r.alerted ? 'alerted' : r.skip || 'ok') : 'err'); }
+  return { act: 'noack', n: due.length, r: out };
+}
