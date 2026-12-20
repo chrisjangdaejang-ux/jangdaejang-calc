@@ -23,4 +23,5 @@ L = [{ id: 'a1', at: T }, { id: 'a2', at: T }, { id: 'a3', at: T }]; sortBy(L);
 check('같은 시각은 원래 순서', ids(L) === 'a1,a2,a3', ids(L));
 const P = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8');
 check('화면: 늦게 온 원고는 오늘 첫 질문보다 앞 시각(omApply · dyApply)', (P.match(/if \(me0 && me0 <= at\) at = me0 - 1;/g) || []).length >= 2);
+check('화면: 소식 더 보기 줄도 원고 바로 뒤 시각 → 시간순 정렬(오늘 질문·답 뒤로 밀리지 않게)', /at: \+om\.at \+ 1 \}\], true\); if \(CHAT\.sortByTime\) \{ CHAT\.sortByTime\(\); CHAT\.repaint\(true\); \}/.test(P));
 console.log(`asst-order(대화 순서): ${pass}개 통과, ${fail}개 실패`); process.exit(fail ? 1 : 0);
