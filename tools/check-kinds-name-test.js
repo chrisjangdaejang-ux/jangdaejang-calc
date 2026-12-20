@@ -28,6 +28,11 @@ ok(CK.parseListing('[대봉동] 더샵리비테르2차 30평 13/18층 급매 5�
 
 /* check/index.html 의 findBld·guessSgg 를 꺼내 작은 자료로 돌려 봄 */
 const html = fs.readFileSync(path.join(__dirname, '..', 'check', 'index.html'), 'utf8');
+/* 12/20 화면 실사용 시험: '더스테이빌딩 다세대'는 빌라(이름의 '빌딩' 때문에 상가로 가던 것) · '드림하우스 빌라'처럼 '빌라'를 띄어 쓰면 아파트 자료에 같은 이름이 있어도 빌라 그대로 */
+ok(CK.parseListing('세종시 반곡동 더스테이빌딩 다세대 44㎡ 보증금 1,500 월 45').type === 'villa', '이름에 빌딩 든 다세대 → 빌라');
+{ const m = /&& !\/(\(\?:\^[^\n]*?)\/\.test\(text\)\) \{/.exec(html.split('\n').find(l => l.indexOf("p.type === 'villa' && S.t === 'apt'") >= 0) || '');
+  ok(!!m, "check/index.html: 띄어 쓴 '빌라' 낱말이면 아파트로 바꾸지 않는 조건");
+  if (m) { const re = new RegExp(m[1]); ok(re.test('용산구 효창동 드림하우스 빌라 전세 1억 8,400') && !re.test('통영 대우빌라 84㎡ 2억'), "띄어 쓴 '빌라'만 잡음(대우빌라는 이름)"); } }
 const grab = (name) => { const i = html.indexOf('function ' + name + '('); let d = 0, j = html.indexOf('{', i); for (; j < html.length; j++) { if (html[j] === '{') d++; else if (html[j] === '}' && --d === 0) break; } return html.slice(i, j + 1); };
 const normLine = /const normN = [^\n]+/.exec(html)[0];
 const S = { t: 'offi', ix: { sido: [{ name: '세종특별자치시', short: '세종' }, { name: '서울특별시', short: '서울' }, { name: '울산광역시', short: '울산' }], sgg: { '36110': { sido: '세종특별자치시', name: '세종시' }, '11680': { sido: '서울특별시', name: '강남구' }, '31140': { sido: '울산광역시', name: '남구' }, '11140': { sido: '서울특별시', name: '중구' } } } };
