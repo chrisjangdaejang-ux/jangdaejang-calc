@@ -107,9 +107,12 @@ async function e2e() {
   let chromium;
   try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
   const L = require('./e2e/lib'), S = require('./e2e/server');
-  const port = +(process.env.MG_PORT || 8811), srv = await S.start(port), base = `http://127.0.0.1:${port}${L.SITE}`;
-  console.log('시험 대상: 이 저장소 파일 + 공개 데이터 ' + (S.snapshot().sha || '').slice(0, 12));
-  const ix = await fetch(`http://127.0.0.1:${port}/jangdaejang-data/data/index.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+  /* MG_BASE=운영 주소 → 실제 운영 사이트·실제 카카오맵으로 시험(가짜 서버·지도 대체 없음, 쓰기 동작만 막음 — engine #381 첫 운영 점검 2026-12-20) */
+  const PROD = process.env.MG_BASE || '';
+  const port = +(process.env.MG_PORT || 8811), srv = PROD ? null : await S.start(port), base = PROD || `http://127.0.0.1:${port}${L.SITE}`;
+  console.log('시험 대상: ' + (PROD ? '운영 사이트 ' + PROD : '이 저장소 파일 + 공개 데이터 ' + (S.snapshot().sha || '').slice(0, 12)));
+  const ixUrl = PROD ? new URL('/jangdaejang-data/data/index.json', PROD).href : `http://127.0.0.1:${port}/jangdaejang-data/data/index.json`;
+  const ix = await fetch(ixUrl).then(r => r.ok ? r.json() : null).catch(() => null);
   staticChecks(ix && ix.sgg);
   const MJ = require('../assets/mapjump.js');
   const browser = await chromium.launch();
@@ -122,7 +125,7 @@ async function e2e() {
   const VIEWS = [{ w: 390, h: 844, m: true }, { w: 1280, h: 800, m: false }];
   for (const v of VIEWS) {
     const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, isMobile: v.m, hasTouch: v.m, locale: 'ko-KR', timezoneId: 'Asia/Seoul', deviceScaleFactor: v.m ? 2 : 1 });
-    await L.blockOutside(ctx); await L.makeMock().install(ctx);
+    if (PROD) await L.prodGuard(ctx); else { await L.blockOutside(ctx); await L.makeMock().install(ctx); }
     for (const K of CASES) {
       const name = `${v.w} ${K.n || K.g} (${K.g})`;
       const p = await ctx.newPage(), errs = [];
@@ -143,6 +146,7 @@ async function e2e() {
       check(`${name}: 카드에 지역 이름`, K.n && st.sheet.includes(K.n), st.sheet.slice(0, 160));
       if (K.sido) check(`${name}: '${K.n} 가운데를 보여 드려요' 안내`, /가운데를 보여 드려요/.test(st.sheet), st.sheet.slice(0, 160));
       check(`${name}: 스크립트 오류 없음`, !errs.length, errs.join(' / '));
+      if (PROD) check(`${name}: 실제 카카오 지도로 그림(운영)`, /^kakao/.test(st.eng), '지도 엔진 ' + (st.eng || '없음'));
       await p.close();
     }
     /* 원룸·투룸 화면: 군도 '지도에서 보기' 단추(예전 '지도 연결은 준비 중' 안내 없음) */
@@ -156,7 +160,7 @@ async function e2e() {
     }
     await ctx.close();
   }
-  await browser.close(); srv.close();
+  await browser.close(); if (srv) srv.close();
 }
 
 (async () => {

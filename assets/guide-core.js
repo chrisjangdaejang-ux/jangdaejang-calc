@@ -118,6 +118,9 @@
     /* '기존 대출 1년 원리금은 600만 원'·'연간 상환액 600만'의 600만 원은 1년에 갚는 돈(debt) — 집값으로 읽어 '600만 원 집이면 대출 420만 원'을 보여 주던 것(engine #174, ChatGPT PR #245) */
     /* calc #385 H1(ChatGPT 12/20 03:33): '기존 대출 월 납입액 50만'·'매달 50만 원씩 갚고 있어요'는 기존 대출의 매달 납입액(debtMon — 1년 원리금 = ×12) — 집값으로 읽던 것.
        역할 판정은 asst-deal-scope.js payRole 과 같은 낱말(상담 카드·규칙 안내·AI 도구 인자가 같은 표) */
+    /* 새 대출에 감당할 월 상환액('새 대출은 월 150만까지 감당')은 기존 대출 부담도 집값도 아님(payCap — asst-deal-scope capRole 과 같은 말) */
+    { const af3 = raw.slice(m.i + m.s.length, m.i + m.s.length + 20).replace(/\s/g, '');
+      if (!/(월세|관리비|차임|임대료|보증금|연봉|월급|소득)(은|는|이|가)?$/.test(before) && (/^(원)?(정도|쯤|가량)?(까지|씩)?(는|은|도|이면|면)?(감당|갚을수|낼수|낼만|상환가능|부담가능|갚아도|낼게|갚을게|괜찮)/.test(af3) || /(새대출|신규대출|새로빌릴|새로받을|새로받는|추가대출)(은|는|이|가|도|로|으로)?(월|매달|매월|한달에?)?$/.test(before))) return 'payCap'; }
     if (!/(월세|관리비|차임|임대료)\S{0,1}$/.test(before)) {
       const PAYB = /(원리금|상환액|상환금|납입액|납입금|납부액|월부금|갚는돈|갚는금액|갚는게)(은|는|이|가|도|으로|로|이랑|합계|합쳐서?)?(연|1년에?|일년에?|한해에?|매년|연간|월|매월|매달|한달에?|달마다)?\S{0,1}$/.test(before);
       const af2 = raw.slice(m.i + m.s.length, m.i + m.s.length + 20).replace(/\s/g, '');
@@ -601,9 +604,13 @@
   const DSC = () => root.JDJ_DSCOPE || (typeof require === 'function' ? (() => { try { return require('./asst-deal-scope.js'); } catch (e) { return null; } })() : null);
   /* 대출 기본 가정 금리 하나(calc #385 H1 — 계산 카드 4% vs AI 본문 4.5%): 대출 계산기 엔진(loan-core ctx) 기본값을 계산 카드·이자 안내·AI 도구가 함께 씀 */
   const LOAN_DEF = () => root.JDJ_LOAN || (typeof require === 'function' ? (() => { try { return require('./loan-core.js'); } catch (e) { return null; } })() : null);
+  /* 금리가 오르면 이자가 얼마나 느는지 묻는 말 — 오른 폭·대출 금액만으로 하는 단순 이자 계산(부동산 종류와 무관) */
+  const RATE_RISE_Q = f => /(금리|이자율|이율)/.test(f) && /(오르|올라|오를|인상|상승|뛰|올리)/.test(f) && /(얼마|늘|증가|부담|더내|더나가|차이|몇)/.test(f) && !/(한도|LTV|DSR|빌릴|빌려|얼마까지)/i.test(f);
+  /** 금리 인상 이자 계산의 대출 금액 — 공용 금액 역할 표에서 기존 대출(잔액) 또는 대출 원금(원리금·납입액·소득·매매가 아님) */
+  const ratePrincipal = t => { const D = DSC(); if (!D || !D.amountsOf) return null; try { const am = D.amountsOf(t, { moneys, extract }); return am.filter(a => a.role === 'debt' && !a.unclear).pop() || D.principalOf(t, { moneys, extract }); } catch (e) { return null; } };
   const DEF_RATE = () => { const D = DSC(); return D && D.defRate ? D.defRate(LOAN_DEF()) : 4; };
   /** 문장에 기존 대출 매달 납입액·1년 원리금(공용 표 debtMon·debtPay)이 있나 */
-  const existingPay = t => { const D = DSC(); if (!D || !D.amountsOf) return false; try { return D.amountsOf(t, { moneys, extract }).some(a => a.role === 'debtMon' || a.role === 'debtPay'); } catch (e) { return false; } };
+  const existingPay = t => { const D = DSC(); if (!D || !D.amountsOf) return false; try { const am = D.amountsOf(t, { moneys, extract }); return am.some(a => a.role === 'debtMon' || a.role === 'debtPay') && !am.some(a => a.role === 'payCap'); } catch (e) { return false; } };   // 감당할 상환액을 함께 말하면 역산 그대로(ChatGPT 12/20 06:33)
   /** 이자·원리금 계산의 원금 — 금액 역할 공용 표(asst-deal-scope principalOf). 1년 원리금·매달 납입액·소득 등이면 null */
   const loanPrincipal = t => { const D = DSC(); if (!D || !D.principalOf) { const m0 = moneys(String(t || ''))[0]; return m0 || null; } try { return D.principalOf(t, { moneys, extract }); } catch (e) { return null; } };
   /* 대출을 '묻는' 말만('대출 얼마·가능·한도·몇 프로') — '아 전세대출은 4억이야'처럼 가진 대출 금액을 고치는 말은 아님(전세→매매 상담 정정 그대로) */
@@ -620,6 +627,8 @@
     const ap = apply(sc, r.slots, st.a); st.a = ap.a; Object.assign(st.from, ap.from);
     /* 말한 새 대출 금리('금리 4.5%로')는 계산 카드에도 — AI 본문(loan_limit rate)과 같은 금리. 기존 대출 금리는 넣지 않음(calc #385 H1) */
     if ((sc.ask || []).indexOf('lrate') >= 0 && st.a.lrate == null) { const D = DSC(), rt = D && D.ratesOf ? D.ratesOf(text).nw : null; if (rt != null) { st.a.lrate = rt; st.from.lrate = '대화'; } }
+    /* 기존 대출이 있다는데 1년 원리금을 모르면(잔액만·기존 금리만) 계산 카드 제목을 '빌릴 수 있어요'가 아니라 담보(LTV) 상한·소득 기준 확정 전으로(ChatGPT 12/20 06:33) */
+    { const D = DSC(); if (D && D.debtUnknown && D.HOUSE_LOAN_SC[sc.id]) { try { if (D.debtUnknown(D.read([String(text || '')], { G: API }))) st.a.debtUnk = 1; } catch (e) { /* 읽기 실패 — 표시만 생략 */ } } }
     setCityChoice(st, sc, r.slots);
     if (sc.id === 'find_home') st.nf = narrowInit(r.slots, D, '');
     else if (XB(sc)) st.nf = root.JDJ_GBUDGET.init(sc.id, r.slots, D);   // 보유 현금 + 대출로 살 수 있는 서울 아파트(assets/guide-budget.js)
@@ -1687,7 +1696,9 @@
       { k: '세 한도 비교', v: `LTV ${won(Math.floor(r.a))} · 가격대 ${isFinite(r.b) ? won(Math.floor(r.b)) : '제한 없음'} · 소득 ${r.dsrOff ? '1억 이하라 안 따짐' : won(Math.floor(r.d))}`, s: '가장 작은 금액까지만 빌릴 수 있어요' }
     ];
     if (r.incomeMore > 0) nums.push({ k: '담보 한도까지 받으려면', v: `연 소득 ${won(r.incomeMore)} 더`, s: `연 소득 ${won(r.incomeNeed)}이 필요해요` });
-    return { head: `${won(+a.price)} 집이면 최대 ${won(Math.floor(r.L))}까지 빌릴 수 있어요`, nums,
+    const unk = !!a.debtUnk && !(+a.debt > 0);
+    if (unk) nums[0] = { k: '담보·가격대 기준 상한(LTV)', v: won(Math.floor(Math.min(r.a, r.b))), s: '기존 대출 1년 원리금을 몰라 소득 기준(DSR) 확인 전' };
+    return { head: unk ? `${won(+a.price)} 집이면 담보 기준(LTV) 상한은 ${won(Math.floor(Math.min(r.a, r.b)))}이에요 — 기존 대출 1년 원리금을 몰라 소득 기준(DSR) 한도는 아직 확정 전이에요` : `${won(+a.price)} 집이면 최대 ${won(Math.floor(r.L))}까지 빌릴 수 있어요`, nums,
       warn: ['은행 자체 심사(신용·소득 증빙)에서 더 줄 수 있어요.', r.under1 ? '모든 대출이 1억 원 이하면 DSR을 따지지 않아 1억 원까지는 받을 수도 있어요(은행 심사).' : '변동금리는 금리가 오르면 매달 갚을 돈이 늘어요.'].filter(Boolean),
       note: `${ownName[own]} · ${GNAME[r.g]} · 연 소득 ${won(+a.income)}`, src: ['fsc_dsr', 'loan'] };
   };
@@ -2037,7 +2048,12 @@
     const P = priceOrExample(a, E); if (!P) return null;
     const own = a.own === 'first' ? 'first' : a.own || 'none', inc = a.income > 0 ? +a.income : 1e7;
     const r = E.L.limit({ price: P.price, code: a.region && a.region.code, g: a.region && a.region.code ? undefined : E.L.ANY_GROUP, own, income: inc, debt: +a.debt || 0, rate: a.lrate > 0 ? +a.lrate : DEF_RATE() });   // 금리: 말한 값 또는 엔진 기본 가정(AI 본문 loan_limit 과 같은 값, calc #385 H1)
-    const noInc = !(a.income > 0);
+    const noInc = !(a.income > 0), unk = !!a.debtUnk && !(+a.debt > 0);
+    if (unk) { const cap = Math.floor(Math.min(r.a, r.b)), pay = E.L.monthly ? Math.round(E.L.monthly(cap, r.c.rate, r.term)) : Math.round(r.pay);
+      return { ex: [P.ex, own === 'none' && !a.own ? '무주택으로 가정' : ''].filter(Boolean).join(' · '), need: [a.price > 0 ? '' : 'price'].filter(Boolean),
+        head: `${won(P.price)} 집이면 담보 기준(LTV) 상한은 ${won(cap)}이에요 — 기존 대출 1년 원리금을 몰라 소득 기준(DSR) 한도는 아직 확정 전이에요`,
+        nums: [{ k: '담보·가격대 기준 상한(LTV)', v: won(cap), s: `담보 비율 ${pct(r.ltv)} · ${GNAME[r.g]} — 소득 기준(DSR) 확인 전` }, { k: '필요한 내 돈(집값 − 상한)', v: won(Math.max(0, P.price - cap)), s: '취득세·중개보수는 따로예요' }, { k: '상한까지 빌리면 매달', v: won(pay), s: `${r.term}년 원리금 균등 · 금리 연 ${r.c.rate}%${a.lrate > 0 ? '' : '(가정)'}` }],
+        warn: ['기존 대출이 있다고 하셨는데 1년 원리금(또는 매달 납입액)을 몰라 소득 기준(DSR)에 넣지 못했어요 — 알려 주시면 실제 한도는 이보다 줄 수 있어요.'], src: ['fsc_dsr', 'loan'] }; }
     return { ex: [P.ex, noInc ? '소득 기준(DSR)은 연 소득을 넣어야 계산돼요 — 지금은 담보·가격대 기준 최대예요' : '', own === 'none' && !a.own ? '무주택으로 가정' : ''].filter(Boolean).join(' · '), need: [noInc ? 'income' : '', a.price > 0 ? '' : 'price'].filter(Boolean),
       head: `${won(P.price)} 집이면 ${noInc ? '담보 기준으로 ' : ''}최대 ${won(Math.floor(r.L))}까지 빌릴 수 있어요`,
       nums: [{ k: noInc ? '담보·가격대 기준 최대' : '최대 대출', v: won(Math.floor(r.L)), s: `담보 비율 ${pct(r.ltv)} · ${GNAME[r.g]}` }, { k: '필요한 내 돈(집값 − 대출)', v: won(Math.ceil(r.cashNeed)), s: '취득세·중개보수는 따로예요' }, { k: '매달 갚을 돈', v: won(Math.round(r.pay)), s: `${r.term}년 원리금 균등 · 금리 연 ${r.c.rate}%${a.lrate > 0 ? '' : '(가정)'}` }],
@@ -2571,8 +2587,12 @@
           asOf: '2026년 12월 16일 국가법령정보센터·HUG 상품개요 확인' }; } },
     { id: 'kb_loan_inv', sc: 'loan_limit', tool: true, when: (f, t) => /(월|매달|매월|한달|달마다)/.test(f) && /(상환|갚|납입|원리금|낼수|낼돈)/.test(f) && /(빌릴|빌려|대출받을|원금|얼마까지|한도|최대)/.test(f) && /(계산|공식|얼마|방법|역산|몇|구하|어떻게)/.test(f) && !existingPay(t),   // 기존 대출 매달 납입액·1년 원리금을 알려 주는 말은 '월 상환액 → 빌릴 원금' 공식이 아님(calc #385 H1 실제 AI 50538689636 MON#1)
       make: (f, t, M) => {
-        const pay = KB_LAB(M, t, /(월|매달|매월|한\s*달|달마다)\S{0,4}\s*$/) || (M.length === 1 ? M[0] : null);
-        const rm = /(\d+(?:\.\d+)?)\s*%/.exec(t), yr = /(\d{1,2})\s*년/.exec(t), rp = rm ? +rm[1] : null, n = yr ? +yr[1] * 12 : null;
+        /* 공용 금액 역할 표: 새 대출에 감당할 월 상환액(payCap)이 역산 금액, 기존 대출 매달 납입액·1년 원리금은 DSR 에서 따로 빼는 부담(ChatGPT 12/20 06:33) */
+        const D0 = DSC(), AM = D0 && D0.amountsOf ? (() => { try { return D0.amountsOf(t, { moneys, extract }); } catch (e) { return []; } })() : [];
+        const capA = AM.find(a => a.role === 'payCap'), exMon = AM.filter(a => a.role === 'debtMon').pop(), exYr = AM.filter(a => a.role === 'debtPay').pop();
+        const pay = capA ? { v: capA.v } : (KB_LAB(M.filter(x => !AM.some(a => a.i === x.i && (a.role === 'debtMon' || a.role === 'debtPay'))), t, /(월|매달|매월|한\s*달|달마다)\S{0,4}\s*$/) || (M.length === 1 && !exMon && !exYr ? M[0] : null));
+        const RT0 = D0 && D0.ratesOf ? D0.ratesOf(t) : { nw: null }, yr = Array.from(String(t).matchAll(/(\d{1,2})\s*년/g)).find(x => +x[1] >= 2);
+        const rGiven = RT0.nw != null, rp = rGiven ? RT0.nw : DEF_RATE(), n = yr ? +yr[1] * 12 : 360, tGiven = !!yr;
         const P = (A, r, k) => { const i = r / 100 / 12; return A * (1 - Math.pow(1 + i, -k)) / i; };
         const nums = [{ k: '공식(원리금균등)', v: '빌릴 수 있는 원금 = 월 상환액 × (1 − (1 + 월이율)^−개월 수) ÷ 월이율', s: '월 상환액 = 원금 × 월이율 ÷ (1 − (1 + 월이율)^−개월 수)를 거꾸로 푼 식' },
           { k: '월이율·개월 수', v: '월이율 = 연 금리 ÷ 12 · 개월 수 = 대출 기간(년) × 12', s: '예: 연 4% → 월 0.333…% · 30년 → 360개월' },
@@ -2580,7 +2600,11 @@
           { k: '실제 한도의 상한', v: 'DSR — 1년 원리금 합계(새 대출 + 다른 대출) ÷ 연 소득 ≤ 은행 40%', s: '연 소득 × 40% ÷ 12 − 다른 대출 월 원리금 = 새 대출에 쓸 수 있는 월 상환액' },
           { k: '그리고', v: 'LTV(집값 대비 비율)·지역별 최대 금액·스트레스 금리도 함께 적용돼 이 값보다 적게 나올 수 있어요', s: '집예보 대출 규칙표' }];
         let head = '월 상환액으로 빌릴 수 있는 원금은 \'월 상환액 × (1 − (1 + 월이율)^−개월 수) ÷ 월이율\'로 계산해요(원리금균등)';
-        if (pay && rp && rp > 0 && rp <= 20 && n && n >= 12 && n <= 600) { const v = Math.round(P(pay.v, rp, n)); nums.unshift({ k: '말씀하신 값 — 빌릴 수 있는 원금', v: `약 ${won(v)}`, s: `월 ${won(pay.v)} · 연 ${rp}% · ${n / 12}년(${n}개월) 원리금균등` }); head = `월 ${won(pay.v)}씩 연 ${rp}%로 ${n / 12}년 갚으면 빌릴 수 있는 원금은 약 ${won(v)}이에요(원리금균등)`; }
+        if (pay && rp > 0 && rp <= 20 && n >= 12 && n <= 600) { const v = Math.round(P(pay.v, rp, n)), asm = [rGiven ? '' : `금리 연 ${rp}%`, tGiven ? '' : `${n / 12}년`].filter(Boolean);
+          nums.unshift({ k: '말씀하신 값 — 빌릴 수 있는 원금', v: `약 ${won(v)}`, s: `월 ${won(pay.v)} · 연 ${rp}% · ${n / 12}년(${n}개월) 원리금균등${asm.length ? ` — ${asm.join('·')}: 대출 계산기 기본 가정` : ''}` });
+          head = `새 대출을 월 ${won(pay.v)}씩 연 ${rp}%${rGiven ? '' : '(가정)'}로 ${n / 12}년${tGiven ? '' : '(가정)'} 갚으면 빌릴 수 있는 원금은 약 ${won(v)}이에요(원리금균등)`; }
+        if (exMon || exYr) { const yv = exYr && (!exMon || exYr.i > exMon.i) ? exYr.v : exMon.v * 12;
+          nums.splice(1, 0, { k: '기존 대출 부담(따로 빠짐)', v: `1년 원리금 ${won(yv)}${exMon && yv === exMon.v * 12 ? `(매달 ${won(exMon.v)} × 12)` : ''}`, s: '기존 대출은 새 대출 원금에서 빼지 않고, 소득 기준(DSR) 한도에서 연 소득 × 40%와 함께 따져요 — 연 소득을 알려 주시면 함께 계산해요' }); }
         return { head, nums: nums.slice(0, 6),
           ex: '원금균등이나 거치 기간이 있으면 첫 달 부담이 달라 같은 식을 쓸 수 없어요. 연 소득·다른 대출·집값을 알려 주시면 DSR·LTV까지 넣은 실제 한도를 계산해 드려요.',
           src: ['fsc_dsr', 'loan', 'hf'], asOf: '2026년 12월 16일 확인 — 원리금균등 공식(금융권 공통 계산식)·DSR 은행 40%(금융위원회)' }; } },
@@ -2708,6 +2732,16 @@
        전세대출은 보증기관 보증 조건으로 보통 보증금의 80% 안 — 소득·신용·집 수·보증기관별 최대 금액으로 줄어들 수 있어 단정하지 않고 '보통 80% 가정'으로만 */
     /* calc #385: 상가·건물·토지·오피스텔 매수 / 월세 보증금·상가 임차 대출 질문 — 주택 매매 대출 한도로 계산하지 않고 확인 방법·조건부 안내(asst-deal-scope guide 와 같은 내용).
        전세 보증금으로 들어가는 계산('전세 3억 들어가려는데 전세대출 얼마')은 아래 rent_in(보통 80% 가정 계산) 그대로 */
+    /* 금리가 오르면 이자가 얼마나 늘어요 — 부동산 종류와 상관없는 단순 이자 계산(대출 금액 × 오른 금리 ÷ 12, 이자만·변동금리 가정).
+       상가·건물 대출 한도 차단(scope_loan)과 별개로 허용(ChatGPT 12/20 06:33 — MX029#2 '기존 대출 3천, 금리 오르면?'이 한도 차단에 같이 막혀 3천만 × 1% ÷ 12 = 월 2만 5천 원을 못 냄) */
+    { id: 'rate_rise', sc: '', tool: 1, when: (f, t) => RATE_RISE_Q(f) && !!ratePrincipal(t),
+      make: (f, t) => { const pr = ratePrincipal(t); if (!pr) return null;
+        const pm = /(\d+(?:\.\d+)?)\s*(?:%\s*p|%\s*포인트|퍼센트\s*포인트|%포|프로\s*포인트|%)\s*(?:만|정도|쯤)?\s*(?:더\s*)?(?:오르|올라|인상|상승|뛰|오를)/.exec(t), d = pm && +pm[1] > 0 && +pm[1] <= 10 ? +pm[1] : 1, P = pr.v;
+        const W = w => { w = Math.round(w); const m = Math.floor(w / 10000), r = w % 10000; return r ? (m ? won(m).replace(/ 원$/, '') + ' ' : '') + r.toLocaleString('ko-KR') + '원' : won(m); };
+        const mon = x => P * 10000 * x / 100 / 12;
+        return { head: `대출 ${won(P)}이면 금리가 ${d}%p 오를 때 이자가 한 달 약 ${W(mon(d))}(1년 약 ${W(mon(d) * 12)}) 늘어요`,
+          nums: [{ k: `${d}%p 오르면`, v: `한 달 약 ${W(mon(d))} · 1년 약 ${W(mon(d) * 12)}`, s: `${won(P)} × ${d}% ÷ 12 — 이자만 기준` }].concat([0.5, 1, 2].filter(x => x !== d).map(x => ({ k: `${x}%p 오르면`, v: `한 달 약 ${W(mon(x))}`, s: '같은 식' }))),
+          ex: `${pm ? '' : '오르는 폭을 말씀하지 않아 1%p로 계산했어요. '}변동금리이고 이자만 낸다고 가정한 값이에요 — 원리금을 함께 갚는 중이면 남은 기간에 따라 늘어나는 금액이 조금 달라지고, 고정금리라면 고정 기간 동안은 그대로예요. 실제 금리 변동 주기와 가산금리는 대출 약정서에서 확인하세요.`, src: [] }; } },
     { id: 'scope_loan', sc: '', when: (f, t) => LOAN_Q(f) && !!scopeOfText(t) && !(RENT_IN(f) && !/(월세|반전세)/.test(f) && !/(상가|점포|가게|사무실|건물|빌딩)/.test(f)),
       make: (f, t) => { const DS = DSC(), st = scopeOfText(t); if (!DS || !st) return null; const g = DS.guide(st, 'loan_limit'), v = g.value;
         return { head: v.head, nums: v.nums.filter(n => n.k !== '고친 금액').slice(0, 5).concat(v.nums.filter(n => n.k === '고친 금액').slice(-1)).map(n => Object.assign({ k: n.k, v: n.v }, n.s ? { s: n.s } : {})), ex: (g.assume || []).concat(['한도 숫자는 은행 심사 전에는 정할 수 없어 지어내지 않아요.']).join(' '), src: g.scope === 'nonhouse' && st.kind !== 'land' ? ['fsc_rti'] : g.scope === 'lease' ? ['hug'] : [], scope: g.scope }; } },
@@ -3098,7 +3132,7 @@
   function gsAsk(why) {
     return (GS_WHY[why] || '') + (why ? '부동산 공시가격 알리미에서 우리 집 공시가격을 확인해 적어 주셔도 돼요. 예: 공시가격 16억' : '종부세·재산세는 시세가 아니라 공시가격으로 계산해요. 단지 이름과 평형을 알려 주시면 국토교통부 공시가격을 찾아 바로 계산해요. 예: 은마 34평 · 공시가격을 아시면 ‘공시가격 16억’처럼 적어 주셔도 돼요');
   }
-  const API = { houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
+  const API = { rateRiseQ: f => RATE_RISE_Q(String(f || '').replace(/\s/g, '')), houseAsk, houseIn, houseLine, heard, gsLook, gsAsk, askStale, ownQ, chatTry, shortT, ASK_TTL, GS_WHY, whyAsk, whyBoundary, WHY, WHY_TXT, cgtTry, infoAnswer, rentIntent, missHelp, aiMask, aiNoNum, aiReq, aiSlot, aiPlan, AI_NUM_RX, AI_BAD_RX, linkFill, taxRegion, chatStart, setCityChoice, chatNext, chatAnswer, chatHint, narrowInit, narrowNext, narrowSet, findHomes, findOpt, findChips, findMapUrl, guPreview, BUCKETS, quick, regionExample, norm, extract, apply, findFeatures, moneys, classify, pending, solve, mask, won, wonW, pct, ko, addM, addY, addD, diffD, fill, nextFor, brokerFee, wolseAmt, SMALL, BAD, MIN, SOLVERS: Object.keys(S) };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_GUIDE_CORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
