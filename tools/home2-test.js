@@ -74,7 +74,7 @@ check('바닥: 카카오톡 상담·전화·친구에게 알리기·중개사 �
 const code = js.replace(/\/\* HOME_GREETING_START[\s\S]*?HOME_GREETING_END \*\//, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^\n]*/g, '');
 const lits = (code.match(/'(?:[^'\\\n]|\\.)*'/g) || []).map(x => x.slice(1, -1));
 /* 문자열 조각을 이어 붙여 태그를 지우면 화면에 나오는 글만 남아요 — 한글 글자 수로 셈(숫자·단지 이름 같은 자료 값은 제외) */
-const SKIP = /^(jdj_|home2_)|^(좋은 아침이에요|좋은 오후예요|오늘 하루도 수고 많으셨어요|대출 한도·이자 계산)$/;   // 인사는 셋 중 하나만 · 바꾸기 전 원래 단추 이름은 화면에 안 나옴
+const SKIP = /^(jdj_|home2_)|^(좋은 아침이에요|좋은 오후예요|오늘 하루도 수고 많으셨어요|대출 한도·이자 계산)$/;   // 인사 블록은 한 번만 집계 · 바꾸기 전 원래 단추 이름은 화면에 안 나옴
 const html = lits.filter(x => (/[가-힣<>]/.test(x)) && !SKIP.test(x)).map(x => /[<>]/.test(x) ? x : '\n' + x + '\n').join('').replace(/<[^>]*>/g, '\n') + '\n일요일 저녁, 오늘도 수고 많으셨어요';
 const visible = html.split('\n').map(x => x.trim()).filter(x => /[가-힣]/.test(x));
 const fixedChars = (visible.join('').match(/[가-힣]/g) || []).length;
@@ -107,6 +107,7 @@ check('다른 스크립트(오늘 카드·시장 온도)는 화면을 다 읽은
 check('PC 두 칸(1024px 이상) · 휴대폰 한 줄 순서(대표 12/15: 질문→오늘→최근 상담→바로가기→주간 브리핑→소식→바닥 · 12/19 #381: 바로가기 뒤 어떤 부동산인가요·자료 계기판)', /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) 360px/.test(css) && /\.h2-ask \{ order: 1; \} \.h2-today \{ order: 2; \} \.h2-cont \{ order: 3; \} \.h2-go \{ order: 4; \} \.h2-kind \{ order: 5; \} \.h2-dash \{ order: 6; \} \.h2-wk \{ order: 7; \} \.h2-news \{ order: 8; \} \.h2-ft \{ order: 9; \}/.test(css));
 try { new Function(js); check('home2.js 문법', true); } catch (e) { check('home2.js 문법', false, e.message); }
 
+try { require('./home-greeting-test.js'); check('요일·시간·계정 인사 회귀', true); } catch (e) { check('요일·시간·계정 인사 회귀', false, e.message); }
 console.log(`home2-test: ${pass} 통과, ${fail} 실패`);
 process.exit(fail ? 1 : 0);
 /* 대표 12/15 13:16: 질문창은 하나 — '집예보 비서에게 무엇이든 물어보세요' + 보조 문구, 옛 '부동산, 무엇이든 물어보세요'·내 비서 띠·길잡이 질문창 중복 없음 */
