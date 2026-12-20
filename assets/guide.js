@@ -584,6 +584,7 @@
       const W = C().won, ym = x => x ? `${String(x).slice(0, 4)}년 ${+String(x).slice(4, 6)}월` : '';
       c0.ex2 = F.others.map(o => [o.band, o.price ? `${W(o.price)} (${ym(o.at)}까지 3개월)` : `${W(o.last.price)} (${ym(o.last.at)} 마지막 거래)`]);   // 다른 면적대 — 왼쪽 칸은 짧게(390px 한 줄)
     }
+    if (F && Array.isArray(F.trades)) c0.trades = F.trades;
     if (F && F.want && F.band) c0.ex = `전용 ${F.want}㎡ 안팎 평형은 이 단지에 거래가 없어 가장 가까운 ${F.band}로 보여 드려요.` + (c0.ex ? ' ' + c0.ex : '');
     return c0;
   }
@@ -656,6 +657,7 @@
       const want = opt && opt.want > 0 ? +opt.want : 0, near = !want || !u || !(u[4] > 0) || Math.abs(u[4] - want) <= 8;   // 물은 면적(34평·84㎡)이 이 단지에 없어 가장 가까운 평형으로 본 경우
       return { apt: d.apt, band, others, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: rng ? rng : (sm && sm.range && sm.range.hi && !TR.length ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null),
         fv: ok && f && f.fv != null ? Math.min(99, f.fv) : null, fvBase: `${sdo.short || ''} 아파트`, track: ok ? { n: tr.n, hit: tr.hit } : null,
+        trades: (() => { const L = root.JDJ_TLIST, tr = L && u ? L.rowsOf('apt', { units: [u] }) : []; return tr.length ? L.groups('apt', tr, { g: d.code, dong: d.dong, name: d.apt, amin: Math.min(...tr.map(x => x.area || 999)), amax: Math.max(...tr.map(x => x.area || 0)) }) : null; })(),   // calc #411 최근 5건·기간별 거래 수·3.3㎡당
         n: u ? u[5] : null, hasScore: M.hasScore(u), mine: R ? R.mineUrl(d.sd, [d.code, d.dong, d.jibun || '', d.apt].join('|'), band) : BASE + 'mine/?sd=' + d.sd + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|')) };
     } catch (e) { return null; }
   }
@@ -1018,7 +1020,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const ex = (c.ex2 || []).slice(0, c.stack ? 5 : 4).map(r => c.stack ? `<li class="st"><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>` : `<li>${esc(r[0])}<span>${esc(r[1])}</span></li>`).join('');
     /* 답 끝 '알아 두면 좋은 개념' 한 줄(아이디어 ⑦ — assets/asst-concept.js 가 고른 것만) */
     const tip = c.tip && c.tip.n && c.tip.t ? `<p class="mtip"><b>알아 두면 좋은 개념</b>${esc(c.tip.n)} — ${esc(c.tip.t)}</p>` : '';
-    return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${tip}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
+    /* calc #411(대표 12/20): 최근 계약 5건·기간별 거래 수·3.3㎡당 표 + [최근 거래 더 보기](공용 trades/ — assets/trade-list.js 가 있는 화면에서만) */
+    const TLm = root.JDJ_TLIST, trH = TLm && Array.isArray(c.trades) ? c.trades.map(g => `<div class="hy-trades hy-tw"><table class="hy-t hy-t2"><caption>${esc(g.cap)}</caption><thead><tr>${g.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${g.rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<th scope="row">${esc(x)}</th>`).join('')}</tr>`).join('')}</tbody></table>${g.note ? `<p class="msr">${esc(g.note)}</p>` : ''}${g.href && TLm.HREF_RE.test(g.href) ? `<div class="ac"><a class="p" href="${esc(BASE + g.href)}" data-track="asst_trade_all">${esc(g.label)} ›</a></div>` : ''}</div>`).join('') : '';
+    return `<h3>${esc(c.head)}</h3>${c.ex ? `<p class="exn">${esc(c.ex)}</p>` : ''}${nums ? `<div class="mn">${nums}</div>` : ''}${rows || ex ? `<ul>${rows || ex}</ul>` : ''}${trH}${tip}${meta}<div class="ac">${(links || []).map((l, i) => `<a class="${i === 0 ? 'p' : ''}" href="${esc(l.href)}"${l.ext ? ' target="_blank" rel="noopener"' : ''}>${esc(l.t)} ›</a>`).join('')}</div>`;
   }
   /** 대화창. o(선택 — 내 비서 화면이 씀): {ck 기기 저장 키, keep()=false 면 대화 기록을 저장하지 않음, noAI 외부 AI 끔, noMiss 못 알아들은 문장 서버 기록 안 함,
       title 머리 글, head 머리 오른쪽 추가 HTML, pre() 대화 맨 위에 먼저 그릴 HTML(비서가 먼저 건 말), greet {t, quick} 첫인사, noScrollFirst,
@@ -2071,4 +2075,5 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
   }
 
   root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm, toolEnv, newsEnv };
+  root.JDJ_GUIDE._miniCard = miniCard;   // calc #411 시험(tools/trade-list-test.js)용
 })(typeof window !== 'undefined' ? window : this);
