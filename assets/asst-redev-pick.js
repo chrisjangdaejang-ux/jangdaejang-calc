@@ -36,6 +36,28 @@
   const dateKey = x => /^\d{8}$/.test(String(x)) ? String(x) : '';
   const positive = x => Number.isFinite(+x) && +x > 0 ? +x : null;
   const unitPrice = (p, a) => positive(p) && positive(a) ? Math.round(p * 3.305785 / a) : null;
+  // 기간은 기준일 포함, 달력상 N개월 전 같은 날(월말 보정) 다음 날부터.
+  const STAT_PERIODS = [[12,'최근 1년'],[6,'최근 6개월'],[3,'최근 3개월'],[1,'최근 1개월']];
+  function periodFrom(to, months) {
+    if (!/^\d{8}$/.test(String(to))) return '';
+    const s=String(to), y=+s.slice(0,4), m=+s.slice(4,6)-1, d=+s.slice(6);
+    const start = new Date(Date.UTC(y,m-months,1)), last = new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
+    start.setUTCDate(Math.min(d,last)+1);
+    return String(start.getUTCFullYear())+String(start.getUTCMonth()+1).padStart(2,'0')+String(start.getUTCDate()).padStart(2,'0');
+  }
+  // 일반 유형에서도 사용할 수 있는 동일 원칙: rows의 p(만원), date(YYYYMMDD), 면적 선택 함수.
+  function periodStats(rows, to, areaOf = r=>r.land) {
+    return STAT_PERIODS.map(([months,label])=>{
+      const from=periodFrom(to,months);
+      const contracts=(rows||[]).filter(r=>from && dateKey(r.date) && r.date>=from && r.date<=to && positive(r.p));
+      const vals=contracts.map(r=>positive(areaOf(r)) ? r.p*3.305785/areaOf(r) : null).filter(x=>x!=null);
+      return {months,label,from,to,n:contracts.length,unitN:vals.length,unitMedian:vals.length?Math.round(med(vals)):null,directN:contracts.filter(r=>r.direct===1).length};
+    });
+  }
+  const statHead=['기간 (계약일)','공개 거래 건수','대지지분 3.3㎡당 중간값','단가 계산 가능'];
+  function formatStat(st, partial) {
+    return [st.label+' · '+dateLabel(st.from)+'~'+dateLabel(st.to),(partial?'확인분 ':'')+st.n.toLocaleString('ko-KR')+'건',st.unitMedian==null?'미확인':won(st.unitMedian),st.unitN.toLocaleString('ko-KR')+'/'+st.n.toLocaleString('ko-KR')+'건'];
+  }
   const dateLabel = d => String(d).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1.$2.$3');
   const rowKey = (date, price, area, floor) => [String(date), +price, +area, floor == null || floor === '' ? '' : String(+floor)].join('|');
   function tradeRows(v, h, candidates, range) {
@@ -60,7 +82,7 @@
       for (const t of x.tr) {
         if (!Array.isArray(t)) continue;
         const [date, p, a, l, f] = t, k = key + '|' + rowKey(date, p, a, f), s = positive(l);
-        if (s) land.set(k, land.has(k) && land.get(k) !== s ? null : s);
+        if (s) land.set(k, land.has(k) && land.get(k) !== s ? null : s); else if (!land.has(k)) land.set(k, null);
         if (!ta) add(x.d, x.j, x.n, date, p, a, f, null, l);
       }
     }
@@ -68,10 +90,15 @@
       for (const [key, tr] of Object.entries(ta)) {
         const [dong, lot, ...ns] = key.split('|');
         if (!dongs.includes(dong) || !Array.isArray(tr)) continue;
+        const counts = new Map();
+        for(const x of tr) if(Array.isArray(x)){const k=rowKey(x[0],x[3],x[1],x[2]);counts.set(k,(counts.get(k)||0)+1)}
         for (const t of tr) {
           if (!Array.isArray(t)) continue;
-          const [date, a, f, p, direct] = t;
-          add(dong, lot, ns.join('|'), date, p, a, f, direct, land.get(key + '|' + rowKey(date, p, a, f)));
+          const [date, a, f, p, direct, contractLand] = t;
+          // 원계약에 대지지분이 포함된 형식은 그 값만 쓴다. 기존 형식은 정확히 일치하는 보조 이력만 사용.
+          const k=key+'|'+rowKey(date,p,a,f);
+          const matched=counts.get(rowKey(date,p,a,f))===1;
+          add(dong, lot, ns.join('|'), date, p, a, f, direct, t.length>=6 ? contractLand : matched ? land.get(k) : null);
         }
       }
     }
@@ -83,17 +110,24 @@
   }
   function formatTrade(r) {
     const unit = unitPrice(r.p, r.a), landUnit = unitPrice(r.p, r.land);
-    return [dateLabel(r.date), [r.name, r.dong, r.lot, r.floor == null ? '' : r.floor + '층'].filter(Boolean).join(' · '), r.a ? r.a + '㎡' : '미확인', won(r.p), unit == null ? '미확인' : won(unit), landUnit == null ? '미확인' : won(landUnit), r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '미확인'];
+    return [dateLabel(r.date), [r.name, r.dong, r.lot, r.floor == null ? '' : r.floor + '층'].filter(Boolean).join(' · '), r.land ? r.land + '㎡' : '미확인', won(r.p), landUnit == null ? '미확인' : won(landUnit), r.a ? r.a + '㎡' : '미확인', unit == null ? '미확인' : won(unit), r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '미확인'];
   }
-  const tradeHead = ['계약일', '건물·동·지번·층', '전용면적', '매매가', '전용 3.3㎡당', '대지권 3.3㎡당', '거래 구분'];
+  const tradeHead = ['계약일', '건물·동·지번·층', '대지지분', '매매가', '대지지분 3.3㎡당', '전용면적 (참고)', '전용 3.3㎡당 (참고)', '거래 구분'];
   const tradeHref = (code, candidates, range) => /^\d{5}$/.test(String(code)) && candidates.length ? 'villa/trades/?g=' + code + '&d=' + encodeURIComponent(candidates.join(',')) + '&from=' + range.from + '&to=' + range.to : '';
+  function tradeStatsTable(r,range) {
+    const t=r.trades;
+    const has=!!(t.hasSource && t.dongs.length);
+    return {cap:r.name+' · 기간별 거래량·대지지분 평당가',head:statHead,
+      rows:has?periodStats(t.rows,range.to).map(x=>formatStat(x,!t.full)):[],
+      note:has?'공개 자료 수록 계약 기준(직거래 포함). 단가는 개별 계약 금액 ÷ 실제 대지지분 × 3.305785의 중간값. 미확인 대지지분은 제외하므로 단가 표본 수와 거래 건수는 다를 수 있어요. 공개 자료가 추가·정정되면 건수도 달라져요.':'공개 거래 이력 또는 정확한 법정동을 확인하지 못했어요.'};
+  }
   function tradeTable(r, range) {
     const t = r.trades, scope = t.dongs.join('·');
     const label = t.full ? '최근 공개 거래 전체 보기 (' + t.rows.length + '건)' : '확인 가능한 거래 더 보기 (' + t.rows.length + '건)';
     const note = (scope ? scope + ' 동네 빌라 매매' : '동네 빌라 매매') + ' · ' + dateLabel(range.from) + '~' + dateLabel(range.to) + ' · 구역명에서 찾은 동 전체이며 구역 내부 거래로 확인된 것은 아님. ' +
       (!t.hasSource ? '거래 자료를 불러오지 못했어요.' : !scope ? '정확한 법정동과 자료 매칭을 확인하지 못했어요.' : !t.full ? '공개 이력의 일부만 확인되거나 동 매칭이 불완전해요.' : t.rows.length ? '공개 자료상 확인된 계약 ' + t.rows.length + '건.' : '공개 자료상 이 기간에 확인된 계약 없음.') +
-      ' 전용·대지권 기준 단가는 서로 다르며 대지권 미확인은 추정하지 않았어요.';
-    return { cap: r.name + ' · 최근 매매 사례 ' + Math.min(3,t.rows.length) + '건', head: tradeHead, rows: t.rows.slice(0,3).map(formatTrade), note, href: t.rows.length ? tradeHref(r.code, r.candidates, range) : '', label };
+      ' 재개발의 주 단가는 대지지분 기준이고, 전용면적 단가는 참고용이에요. 대지지분 미확인은 추정하지 않았어요.';
+    return { cap: r.name + ' · 최근 매매 사례 ' + Math.min(5,t.rows.length) + '건', head: tradeHead, rows: t.rows.slice(0,5).map(formatTrade), note, href: t.rows.length ? tradeHref(r.code, r.candidates, range) : '', label };
   }
 
   async function run(a, E) {
@@ -148,7 +182,7 @@
     const inB = budget ? rows.filter(r => r.fit === true).length : 0;
     const head = `${pl.label} 진행 중 재개발·재건축 ${zs.length}곳 중 ${pick.length}곳${budget ? ` — 예산 ${won(budget)}으로 공개 이력 확인 기준 동네 빌라 실거래 중간값이 들어오는 곳 ${inB}곳` : ''}`;
     return { ok: true, value: {
-        head, rows: pick.map((r, i) => `${i + 1}. ${r.gu} ${r.name}${r.type && String(r.name).indexOf(r.type.replace(/^.*\s/, '')) < 0 ? `(${r.type})` : ''} — ${why(r)}`), items: pick.map(r => ({ name: r.name, gu: r.gu, stage: r.stage, lv: r.lv, hh: r.hh, entry: r.entry, newApt: r.newApt, fit: r.fit })),
+        head, rows: pick.map((r, i) => `${i + 1}. ${r.gu} ${r.name}${r.type && String(r.name).indexOf(r.type.replace(/^.*\s/, '')) < 0 ? `(${r.type})` : ''} — ${why(r)}`), items: pick.map(r => ({ name: r.name, gu: r.gu, stage: r.stage, lv: r.lv, hh: r.hh, entry: r.entry, newApt: r.newApt, fit: r.fit, periodStats: r.trades.hasSource && r.trades.dongs.length ? periodStats(r.trades.rows,range.to).map(s=>({ ...s, unitBasis:'대지지분 3.3㎡당', partial:!r.trades.full })) : [] })),
         notes: ['순위는 예산 안(공개 이력 기간이 확인된 동의 빌라 매매 실거래 중간값 기준) → 사업 단계(관리처분~착공이 확실성 높음) → 세대수 순이에요. 미래 가격 예측이 아니에요.',
           '빌라 실거래는 구역이 있는 동 전체라 구역 안 물건과 다를 수 있어요. 실제 매수 금액은 권리가액·프리미엄·이주비 대출 승계에 따라 달라져요.',
           '관리처분 이후는 조합원 입주권 거래라 전매 제한·분담금·이주비를 꼭 확인하세요.'] },
@@ -159,12 +193,12 @@
       tbl: { cap: `${pl.label} 재개발·재건축 구역 ${pick.length}곳 · 전체 ${zs.length}곳`, head: ['구역', '단계', '계획 세대', '동네 빌라 실거래', '구 신축 84㎡'],
         rows: pick.map(r => [`${r.gu} ${r.name}`, r.stage || '-', r.hh ? r.hh.toLocaleString('ko-KR') : '-', r.entry ? `${won(r.entry.med)} (${r.entry.partial ? '일부 ' : ''}${r.entry.n}건)` : r.trades.full ? '확인 0건' : '미확인', r.newApt ? eok(r.newApt.med) : '-']),
         hrefs: pick.map(r => r.href) },
-      tradeTables: pick.map(r => tradeTable(r, range)),
+      tradeTables: pick.flatMap(r => [tradeStatsTable(r,range),tradeTable(r, range)]),
       quick: [[`~${pick[0].name} 총투자금(매수가+분담금)과 완공 뒤 가치 어림해 줘`, `${pick[0].name} 총투자금 어림`], pick[1] ? [`~${pick[0].name}이랑 ${pick[1].name} 비교해 줘`, '두 구역 비교'] : null,
         [`~${pl.label} 재개발 말고 신축 아파트도 추천해 줘`, '신축 아파트도 보기']].filter(Boolean) };
   }
 
-  const API = { run, placeOf, dongOf, dongCandidates, tradeRows, tradeWindow, formatTrade, tradeHead, unitPrice, dateLabel, tradeHref };
+  const API = { run, placeOf, dongOf, dongCandidates, tradeRows, tradeWindow, formatTrade, tradeHead, unitPrice, dateLabel, tradeHref, periodFrom, periodStats, formatStat, statHead };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_REDEVPICK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
