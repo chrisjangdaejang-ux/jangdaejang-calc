@@ -11,6 +11,8 @@
   'use strict';
   const GC = () => root.JDJ_GUIDE_CORE || (typeof require === 'function' ? require('./guide-core.js') : null);
   const TL = () => root.JDJ_ATOOLS || (typeof require === 'function' ? require('./assistant-tools.js') : null);
+  const TLS = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);   // calc #411 최근 거래 공용 목록
+  const ARK = () => root.JDJ_ARANK || (typeof require === 'function' ? (() => { try { return require('./asst-rank.js'); } catch (e) { return null; } })() : null);
   const AFU = () => root.JDJ_AFUT || (typeof require === 'function' ? require('./assistant-future.js') : null);   // 미래 계획 상담(engine #42)
   const SR = () => root.JDJ_SWITCH_RECOMMEND || (typeof require === 'function' ? require('./asst-switch-recommend.js') : null);
   const DSC = () => root.JDJ_DSCOPE || (typeof require === 'function' ? (() => { try { return require('./asst-deal-scope.js'); } catch (e) { return null; } })() : null);   // calc #385 대화 거래 범위(종류·매수/임차·지역·금액 역할)
@@ -1062,7 +1064,35 @@
     /* 재건축·재개발 투자 어림(redev_value — 대표 12/16 16:02): 항목 × 단지 표를 다른 표보다 먼저(현재 시세·분담금 어림·총투자금·비교 신축·완공 뒤 가치·예상 차익·완공 예상) */
     const rvr = (r.results || []).filter(x => x && x.tool === 'redev_value' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
     if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; msg.hy.assume = (rvr.r.assume || []).slice(0, 6); }
+    /* calc #411(대표 12/20 09:59): 거래 관련 답에는 중간값 하나가 아니라 최근 계약 5건·기간별 거래 수·3.3㎡당·[최근 거래 더 보기] — 도구가 준 표가 있으면 그대로, 없으면 종류·지역이 정해진 도구에서 공개 파일로 만들어 붙임(AI 호출 추가 없음) */
+    if (!msg.hy.tradeTables) { const own = (r.results || []).filter(x => x && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
+    if (!msg.hy.tradeTables) { const tt = await autoTrades(r.results, E).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
     return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
+  }
+
+  /* ---------- 최근 거래 자동 덧붙임(calc #411) ----------
+     도구 인자의 종류 → 공용 목록 종류(assets/trade-list.js KINDS). 토지·공장·상권 임대·청약은 개별 계약 공개 목록이 없거나(토지) 거래가 아니라(청약) 붙이지 않음 */
+  const TRADE_KIND = {
+    trade_volume: { apt: 'apt', villa: 'villa', off: 'offi', shop: 'comm', building: 'bldg', house: 'house', house_rent: 'hrent', presale: 'presale', bunyang: 'presale', ipju: 'presale' },
+    nonres_rank: { building: 'bldg', shop: 'comm', offi: 'offi', villa: 'villa', house: 'house' },
+    region_rank: { '': 'apt' }, price_trend: { '': 'apt' }, villa_gap: { '': 'villa' }
+  };
+  async function autoTrades(results, E) {
+    const L = TLS(), AR = ARK(); if (!L || !AR || !E || !E.loadAux) return null;
+    const R = (results || []).filter(x => x && x.tool);
+    if (R.some(x => x.tool === 'cy_scores' || x.tool === 'chungyak')) return null;   // 청약 답에는 매매 거래 표를 붙이지 않음(대표 12/20 정정)
+    const hit = R.filter(x => x.r && x.r.ok && TRADE_KIND[x.tool]).map(x => ({ x, k: TRADE_KIND[x.tool][String((x.args || {}).kind || '')] })).filter(o => o.k).pop();
+    if (!hit) return null;
+    const a = hit.x.args || {}, ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null); if (!ix) return null;
+    let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
+    if (!code) { const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix); if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = rg.codes[0]; }
+    if (!code) return null;   // 시·도 전체·여러 구는 목록이 너무 넓어 붙이지 않음(답의 순위 표가 대신)
+    const K = L.KINDS[hit.k], [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null]);
+    if (!d1) return null;
+    const dong = /^[가-힣0-9]{1,10}[동리가로읍면]$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
+    const rows = L.filter(L.rowsOf(hit.k, d1, d2), { dong });
+    if (!rows.length) return null;
+    return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong });
   }
 
   /* ---------- 전체 ---------- */
@@ -1301,7 +1331,7 @@
     if (!Array.isArray(groups)) return '';
     return groups.map(g => {
       const u = String(g.href || '');
-      const more = /^villa\/trades\/\?g=\d{5}&d=[^"<>&\s]+&from=\d{8}&to=\d{8}$/.test(u) ?
+      const more = /^villa\/trades\/\?g=\d{5}&d=[^"<>&\s]+&from=\d{8}&to=\d{8}$/.test(u) || /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,3}-\d{0,3})?(&from=\d{8})?(&to=\d{8})?$/.test(u) ?
         `<div class="ac"><a class="p" href="${e(href(u))}" data-track="asst_trade_all">${e(g.label)} ›</a></div>` : '';
       return '<div class="hy-trades">' + (g.rows && g.rows.length ? tblH(g, e, href) : `<p><b>${e(g.cap)}</b></p><p class="hy-m">${e(g.note)}</p>`) + more + '</div>';
     }).join('');
@@ -1382,7 +1412,7 @@
     + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG };
+  const API = { rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
