@@ -189,7 +189,10 @@
   function printSummary(htmlStr) {
     if (typeof window === 'undefined') return false;
     const w = window.open('', '_blank'); if (!w) return false;
-    w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>집예보 등기 점검 요약</title><style>${CSS}body{font-family:sans-serif;padding:16px;max-width:760px;margin:auto}details{display:block}details>*{display:block}</style></head><body>${htmlStr}</body></html>`);
+    /* 모든 쪽에 집예보 머리글·바닥글(발행 일시·출처)·쪽 번호·옅은 워터마크(assets/print-brand.js, 대표 12/20 10:12) — 못 불러왔으면 예전 모양 */
+    const PB = root.JDJ_PRINTBRAND, body = `${CSS}details{display:block}details>*{display:block}`;
+    w.document.write(PB ? PB.page(htmlStr, { title: '집예보 등기 점검 요약', doc: '등기부 분석 요약', source: '사용자가 올린 등기사항증명서(인터넷등기소)', note: NOTE, css: body + 'main.jpb-b{max-width:760px;margin:auto}' })
+      : `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>집예보 등기 점검 요약</title><style>${body}body{font-family:sans-serif;padding:16px;max-width:760px;margin:auto}</style></head><body><p style="font-weight:700">집예보 · 등기부 분석 요약</p>${htmlStr}</body></html>`);
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) {} }, 300); return true;
   }
   const CSS = '.ri h3{font-size:16px;margin:16px 0 6px}.ri h3 small{font-size:12px;color:#6B7684}.ri-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ri-v>div{border:1px solid #E5E8EB;border-radius:12px;padding:8px;font-size:13px;line-height:1.45;word-break:keep-all}.ri-v b{display:block;font-size:16px}.ri-v p{margin:2px 0;font-weight:700}'
