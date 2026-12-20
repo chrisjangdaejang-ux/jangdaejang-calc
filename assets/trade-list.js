@@ -26,7 +26,7 @@
      supply/{구}.json 값 그대로 — 거래 전용면적이 대장 타입과 이어진 것만. 없으면 '평형 확인 중'(일정 비율로 짐작하지 않음). */
   const SUP = {};                      // 구 코드 → { u: {'동|지번|이름': [[거래 전용, 공급, 대장 전용, 호 수]]}, at, note }
   const PYEONG_SAY = '평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요.';
-  const SUP_SRC = '평형 = 건축물대장 공급면적(전용 + 계단·복도·승강기·벽체 같은 주거공용) ÷ 3.3058 — 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.';
+  const SUP_SRC = '평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.';   // 대표 승인 문구(12/20)
   function setSupply(g, j) { if (/^\d{5}$/.test(String(g || ''))) SUP[g] = j && typeof j === 'object' && j.u && typeof j.u === 'object' ? j : { u: {} }; return SUP[g]; }
   const SUPP = {};
   /** 화면에서 구 평형 파일 받기(한 번만) — 실패·없음이면 빈 표(전부 '평형 확인 중') */
@@ -52,7 +52,10 @@
     return h.length === 1 ? +h[0][1] : null;
   }
   /** 평형 글자(소수 첫째) — '33.7평형' */
-  const pyeong = sup => pos(sup) ? `${py(sup)}평형` : '';
+  /** 평형 글자 — 공급㎡ ÷ 3.3058 정수 반올림 '34평형'(대표 12/20 결정). 평당가 계산은 공급㎡ 그대로(이 글자로 나누지 않음) */
+  const pyeong = sup => pos(sup) ? `${Math.round(+sup / PY)}평형` : '';
+  /** 공급㎡ 소수 첫째 */
+  const supTxt = sup => pos(sup) ? `공급 ${(Math.round(+sup * 10) / 10).toLocaleString('ko-KR')}㎡` : '';
   const BASIS_SAY = { '전용면적': '전용면적(집 안 실제 사용 면적)', '연면적': '연면적(건물 모든 층 바닥 면적 합)', '대지면적': '대지면적(건물이 선 땅 면적)', '대지권': '대지권(내 몫의 땅 면적)' };
 
   const pos = x => Number.isFinite(+x) && +x > 0 ? +x : null;
@@ -161,7 +164,7 @@
     const u = unit(r.amt, r.area), lu = unit(r.amt, r.land);
     if (kind === 'house' || kind === 'bldg') return [dateKo(r.date), place, areaTxt(r.land), areaTxt(r.area), won(r.amt), lu ? won(lu) : '미확인', u ? won(u) : '미확인', gubun(r)];
     if (kind === 'villa') return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', lu ? won(lu) : '미확인', gubun(r)];
-    if (K.sup) { const su = unit(r.amt, r.sup); return [dateKo(r.date), place, r.sup ? `${pyeong(r.sup)} · 전용 ${areaTxt(r.area)}` : `전용 ${areaTxt(r.area)} · 평형 확인 중`, won(r.amt), su ? won(su) : '평형 확인 중', u ? won(u) : '미확인', gubun(r)]; }
+    if (K.sup) { const su = unit(r.amt, r.sup); return [dateKo(r.date), place, r.sup ? `${pyeong(r.sup)} · ${supTxt(r.sup)} · 전용 ${areaTxt(r.area)}` : `전용 ${areaTxt(r.area)} · 평형 확인 중`, won(r.amt), su ? won(su) : '평형 확인 중', u ? won(u) : '미확인', gubun(r)]; }
     return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', gubun(r)];
   }
 
@@ -231,7 +234,7 @@
       href: rows.length > LATEST && h ? h : '', label: `최근 거래 더 보기 (${rows.length.toLocaleString('ko-KR')}건)`, sum: s };
   }
 
-  const API = { SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
