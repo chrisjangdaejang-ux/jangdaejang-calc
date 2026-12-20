@@ -17,6 +17,8 @@ const F = {
   'tx/house/11680/2025.json.gz': { r: [[20250510, '역삼동', '단독', '7**', 120, 200, '1980', 300000, 1]] },
   'tx/bldg/11680': { k: 'bldg', g: '11680', pub: '2011', y: { 2026: 1 }, all: { 2026: 1 }, from: '20261126', to: '20261126' },
   'tx/bldg/11680/2026.json.gz': { r: [[20261126, '역삼동', '6**', '제2종근린생활', '제2종일반주거', 488.02, 165.3, null, 625000, 2, 2026]] },
+  'tx/villa/11680': { k: 'villa', g: '11680', pub: '2010', y: { 2015: 1 }, all: { 2015: 1 }, from: '20150301', to: '20150301' },
+  'tx/villa/11680/2015.json.gz': { r: [[20150301, '역삼동', '12-3', '가빌라', 28.79, 16.5, 2, 30000, 0, '다세대']] },
   'tx/hrent/11680': { k: 'hrent', g: '11680', pub: '2023', y: { 2026: 1 }, all: { 2015: 10, 2026: 1 }, from: '20261130', to: '20261130' },
   'tx/hrent/11680/2026.json.gz': { r: [[20261130, '대치동', '다가구', 25.0, 300, 90, 0]] }
 };
@@ -59,6 +61,11 @@ const getBin = p => { fetched.push(p); return Promise.resolve(F[p] ? gz(F[p]) : 
   await check('단독 전월세: 신규·갱신, 공개 시작 전 건수 안내', async () => {
     const r = await L.loadTx('hrent', '11680', { getJ, getBin });
     assert.deepEqual([r[0].dep, r[0].mon, r[0].renew], [300, 90, '신규']); assert.equal(r.tx.older, 10);
+  });
+  await check('빌라: 최근 3년 거래 없는 건물의 옛 거래도(대지권 원자료 그대로)', async () => {
+    const r = await L.loadTx('villa', '11680', { getJ, getBin });
+    assert.deepEqual([r[0].name, r[0].jibun, r[0].land, r[0].floor, r[0].direct], ['가빌라', '12-3', 16.5, 2, 0]);
+    assert.equal(L.cells('villa', r[0])[5], L.won(Math.round(30000 * 3.305785 / 16.5)));
   });
   await check('받기 실패 연도는 알림(숨기지 않음)', async () => {
     const idx = Object.assign({}, F['tx/land/50110'], { y: { 2024: 3 } });
