@@ -204,13 +204,18 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
       await pg.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 });
       const ask = async q => { const n0 = await pg.evaluate(() => document.querySelectorAll('#chat .gb.bot').length); const inp = await pg.$('#chat textarea, #chat input[type="text"]'); await inp.fill(q); await inp.press('Enter');
         const rd = () => pg.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText.replace(/\s+/g, ' ')).join(' / '), n0);
-        let tx = ''; for (let i = 0; i < 80; i++) { await pg.waitForTimeout(250); tx = await rd(); if (/(은행|빌릴 수 있어요|보증)/.test(tx)) { await pg.waitForTimeout(700); return rd(); } } return tx; };
+        let tx = ''; for (let i = 0; i < 80; i++) { await pg.waitForTimeout(250); tx = await rd(); if (/(은행|빌릴 수 있어요|보증|원금은 약|이자가 한 달)/.test(tx)) { await pg.waitForTimeout(700); return rd(); } } return tx; };
       const a1 = await ask('금천구 상가 3억 대출 얼마나 나와요?');
       check('화면(AI 꺼짐): 상가 3억 대출 → 확인 방법 안내 · 주택 한도(1억 2,000만·빌릴 수 있어요) 없음', /주택담보대출 계산으로 한도를 낼 수 없어요/.test(a1) && /감정/.test(a1) && !/1억 2,000만|빌릴 수 있어요/.test(a1), a1.slice(0, 400));
       const a2 = await ask('월세 보증금 2천 대출 한도');
       check('화면(AI 꺼짐): 월세 보증금 대출 → 보증금 대출 안내 · 매매 한도 없음', /월세 보증금 대출은/.test(a2) && /2,000만 원/.test(a2) && !/빌릴 수 있어요/.test(a2), a2.slice(0, 400));
       const a3 = await ask('5억 아파트 대출 한도');
       check('화면(AI 꺼짐): 5억 아파트 대출 한도 → 주택 계산 그대로(3억 5,000만 원)', /3억 5,000만 원/.test(a3) && /빌릴 수 있어요/.test(a3), a3.slice(0, 400));
+      /* 운영 점검 12/20(engine #381): AI 꺼진 길잡이에서 역산·금리 인상 이자가 집값 질문·상가 시세 카드로 빠지던 것 */
+      const a4 = await ask('기존 월 50만 갚고 있고 새 대출은 월 150만까지 감당, 얼마 빌려?');
+      check('화면(AI 꺼짐): 기존 월 50만 + 새 대출 월 150만 감당 → 약 3억 1,4xx만 원 + 가정 · 집값 질문 아님', /3억 1,4\d\d만/.test(a4) && /가정/.test(a4) && !/집값(은|이) 얼마/.test(a4), a4.slice(0, 400));
+      const a5 = await ask('상가 기존 대출 3천만 원 금리 1%p 오르면?');
+      check('화면(AI 꺼짐): 상가 기존 대출 3천 금리 1%p → 월 약 2만 5,000원 · 한도 숫자 없음', /2만 5,000원/.test(a5) && !/빌릴 수 있어요/.test(a5), a5.slice(0, 400));
       check('화면: 페이지 오류 없음', !errs.length, errs);
     } finally { await br.close(); srv.close(); }
   })();
@@ -290,6 +295,9 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
       check("규칙 안내: 앞 말 + '기존 대출 월 납입액 50만' → '월 상환액 → 빌릴 원금' 공식 카드 아님(실제 AI 50538689636 MON#1) · 감당할 상환액 질문은 공식 카드 그대로", !(ia && ia.id === 'kb_loan_inv') && cp && cp.id === 'kb_loan_inv', { ia: ia && ia.id, cp: cp && cp.id }); }
     { const q = '매달 150만 원씩 갚을 수 있으면 이자 얼마예요 대출', ia = GC.infoAnswer(q, { tool: true });
       check(`규칙 안내: 감당할 상환액 "${q}" → 150만 원을 새 원금으로 한 이자 카드 아님`, !(ia && ia.id === 'loan_pay'), ia && ia.id); }
+    for (const [q, id] of [['기존 월 50만 갚고 있고 새 대출은 월 150만까지 감당, 얼마 빌려?', 'kb_loan_inv'], ['상가 기존 대출 3천만 원 금리 1%p 오르면?', 'rate_rise'], ['월 상환액 150만 원이면 얼마까지 빌릴 수 있어요?', 'kb_loan_inv']]) {
+      const ia = GC.infoAnswer(q); check(`AI 꺼진 길잡이(infoAnswer 도구 모드 아님): "${q}" → ${id}(운영 점검 12/20)`, ia && ia.id === id, ia && ia.id); }
+    check('guide.js: 길잡이 계산 파일(guide-core)을 못 받았을 때 다시 받고, 그래도 없으면 오류 대신 안내(askStale 오류 방지)', /if \(!root\.JDJ_GUIDE_CORE\) \{ try \{ await script\('assets\/guide-core\.js\?v=/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'guide.js'), 'utf8')));
     check('기본 가정 금리 하나: 대출 계산기 엔진(loan-core) 기본값 = 길잡이 질문 기본값(scenarios lrate def)', DEF === E.L.ctx({ g: 'reg' }).rate && DEF === R.D.q.lrate.def, [DEF, R.D.q.lrate.def]);
   }
 
