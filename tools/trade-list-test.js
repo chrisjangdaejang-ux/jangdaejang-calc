@@ -176,6 +176,14 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     els.fDeal.value = 'j'; els.fDeal.onchange(); const jn = 130 - Math.ceil(130 / 3); assert.equal(els.count.textContent, `50 / ${jn}건 표시`);
     assert(els.sum.innerHTML.includes('전세 보증금 중간값'));
   });
+  await check('길잡이(규칙) 단지 카드: 최근 5건 표·기간별 표·[최근 거래 더 보기] 같은 모양(AI 꺼짐에도)', () => {
+    const win = { JDJ_TLIST: L, JDJ_BASE: { SITE: '/jangdaejang-calc/', DATA: '/jangdaejang-data/' } };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/guide.js'), 'utf8'), { window: win, location: { pathname: '/jangdaejang-calc/assistant/' }, console, setTimeout, clearTimeout });
+    const tr = L.rowsOf('apt', apt).filter(x => x.name === '테스트아파트'), G = L.groups('apt', tr, { g: '11680', dong: '역삼동', name: '테스트아파트' });
+    const h = win.JDJ_GUIDE._miniCard({ head: '테스트아파트 시세', trades: G }, [], null);
+    assert(h.includes('기간별 거래 수')); assert(h.includes('최근 계약 5건')); assert(h.includes('/jangdaejang-calc/trades/?k=apt&amp;g=11680')); assert(h.includes('전용 3.3㎡당'));
+    assert(!win.JDJ_GUIDE._miniCard({ head: 'x' }, [], null).includes('hy-trades'));
+  });
   console.log(fails.length ? `trade-list 시험: ${n}개 통과, ${fails.length}개 실패` : `trade-list 시험: ${n}개 모두 통과`);
   if (fails.length) process.exit(1);
 })();
