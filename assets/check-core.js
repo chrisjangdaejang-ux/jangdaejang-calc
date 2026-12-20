@@ -161,8 +161,10 @@
     var t = String(text || '');
     if (/오피스텔/.test(t)) return 'offi';
     if (/토지|임야|지목|농지|대지\s*\d|(?:^|\s)(?:전|답)\s*\d/.test(t) && !/아파트/.test(t)) return 'land';
-    if (/상가|점포|사무실|근린|꼬마\s*빌딩|통\s*건물|빌딩|구분\s*상가/.test(t)) return 'comm';
+    if (/상가|점포|사무실|근린|꼬마\s*빌딩|통\s*건물|구분\s*상가/.test(t)) return 'comm';
+    /* '더스테이빌딩 다세대'처럼 건물 이름에 '빌딩'이 든 빌라 글은 빌라(12/20 화면 실사용 시험) — '빌딩'만 있으면 상가·건물 */
     if (/빌라|다세대|연립|도시형/.test(t)) return 'villa';
+    if (/빌딩/.test(t)) return 'comm';
     return 'apt';
   }
 

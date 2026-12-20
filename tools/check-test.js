@@ -49,6 +49,8 @@ check('글: 종류 짐작 아파트', L1.type, 'apt');
 check('글: 오피스텔', C.guessType('역삼 센트럴 오피스텔 전세 2억'), 'offi');
 check('글: 빌라', C.guessType('신축 빌라 투룸 매매 3억'), 'villa');
 check('글: 상가', C.guessType('1층 상가 전용 45㎡ 매매 9억'), 'comm');
+check('글: 이름에 빌딩이 든 다세대는 빌라(12/20)', C.guessType('세종시 반곡동 더스테이빌딩 다세대 44㎡ 보증금 1,500 월 45'), 'villa');
+check('글: 빌딩만 있으면 상가·건물', C.guessType('역삼동 빌딩 매매 80억'), 'comm');
 check('글: 토지', C.guessType('임야 330㎡ 1억 2천'), 'land');
 check('글: 단지명 칸이 있으면 그것', C.nameHint('단지명: 헬리오시티\n매매 20억').name, '헬리오시티');
 check('매물 글처럼 보임', C.looksLikeListing('은마 34평 매매 22억'), true);
