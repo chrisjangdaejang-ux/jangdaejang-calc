@@ -21,7 +21,6 @@ function watch(p) { const e = []; p.on('pageerror', x => e.push('스크립트 �
 const VIEWS = [{ w: 360, h: 800, m: true }, { w: 390, h: 844, m: true }, { w: 412, h: 915, m: true }, { w: 1280, h: 800, m: false }];
 const KINDS = ['아파트', '빌라', '오피스텔', '단독·다가구', '상가', '건물(통건물)', '토지', '분양·분양권', '재개발·재건축', '전월세', '원룸·투룸'];
 (async () => {
-  const ss = await fetch(DATA + 'site-stats.json').then(r => r.json());
   const b = await chromium.launch();
   for (const v of (process.env.SWONLY ? [] : VIEWS)) {
     const ctx = await b.newContext({ viewport: { width: v.w, height: v.h }, isMobile: v.m, hasTouch: v.m, locale: 'ko-KR', timezoneId: 'Asia/Seoul', deviceScaleFactor: v.m ? 2 : 1 });
@@ -31,6 +30,8 @@ const KINDS = ['아파트', '빌라', '오피스텔', '단독·다가구', '상�
       await p.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await p.waitForFunction(() => { const d = document.getElementById('h2Dash'); return d && !d.hidden && /오늘의 통계/.test(d.innerText); }, null, { timeout: 30000 }).catch(() => {});
       await p.waitForTimeout(1500);
+      /* 화면이 받은 그 파일과 비교(점검 도중 자료가 다시 집계될 수 있어 화면마다 새로 받음) */
+      const ss = await p.evaluate(u => fetch(u, { cache: 'no-store' }).then(r => r.json()), DATA + 'site-stats.json');
       const s = await p.evaluate(K => {
         const as = Array.from(document.querySelectorAll('a')); const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
         const kinds = K.map(k => { const a = as.find(x => vis(x) && x.innerText.replace(/\s+/g, '').startsWith(k.replace(/\s+/g, ''))); return a ? a.getAttribute('href') : null; });
@@ -64,21 +65,31 @@ const KINDS = ['아파트', '빌라', '오피스텔', '단독·다가구', '상�
       if (v.w === 390) await p.screenshot({ path: `${OUT}/stats_390.png` });
       await p.close(); }
     /* AI 비서(규칙 길잡이) */
-    if (v.w === 390 || v.w === 1280) { const p = await ctx.newPage(), errs = watch(p), A = `AI 비서 ${v.w}`;
-      await p.addInitScript(() => { try { localStorage.setItem('jdj_assistant_preview', '1'); } catch (e) {} });
-      await p.goto(BASE + 'assistant/', { waitUntil: 'load', timeout: 60000 });
-      const ok = await p.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 }).then(() => true).catch(() => false);
-      check(A, '화면 열림·입력 칸 있음', ok, 'no input');
-      if (ok) {
+    /* AI 비서(AI 꺼짐 → 규칙 길잡이 경로) — #385 대출 경계 수정이 운영에서 그대로 나오는지. 질문마다 새 화면(앞 대화 영향 없이) */
+    if (v.w === 390 || v.w === 1280) {
+      const QS = [
+        ['금천구 상가 3억 대출 얼마나 나와요?', t => /주택담보대출 계산으로 한도를 낼 수 없어요/.test(t) && /감정/.test(t) && !/1억 2,000만|빌릴 수 있어요/.test(t), '상가 → 확인 방법 안내 카드(주택 한도 숫자 없음)'],
+        ['월세 보증금 2천 대출 한도', t => /월세 보증금 대출은/.test(t) && /2,000만 원/.test(t) && !/빌릴 수 있어요/.test(t), '월세 보증금 → 보증금 대출 안내(매매 한도 없음)'],
+        ['기존 월 50만 갚고 있고 새 대출은 월 150만까지 감당, 얼마 빌려?', t => /3억 1,4\d\d만/.test(t) && /가정/.test(t), '월 150만 감당 → 약 3억 1,4xx만 원 + 가정 표시'],
+        ['상가 기존 대출 3천만 원 금리 1%p 오르면?', t => /2만 5,000원/.test(t) && !/빌릴 수 있어요/.test(t), '상가 대출 3천 금리 1%p → 월 약 2만 5,000원'],
+        ['5억 아파트 대출 한도', t => /3억 5,000만 원/.test(t) && /빌릴 수 있어요/.test(t), '5억 아파트 → 주택 계산 그대로(3억 5,000만 원)']];
+      for (const [q, ok, label] of QS) {
+        const p = await ctx.newPage(), errs = watch(p), A = `AI 비서 ${v.w}`;
+        await p.addInitScript(() => { try { localStorage.setItem('jdj_assistant_preview', '1'); } catch (e) {} });
+        await p.goto(BASE + 'assistant/', { waitUntil: 'load', timeout: 60000 });
+        const has = await p.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 }).then(() => true).catch(() => false);
+        if (!has) { check(A, `'${q}' 화면 열림·입력 칸 있음`, false, 'no input'); await p.close(); continue; }
+        const rd = n0 => p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText.replace(/\s+/g, ' ')).join(' / '), n0);
         const n0 = await p.evaluate(() => document.querySelectorAll('#chat .gb.bot').length); const inp = await p.$('#chat textarea, #chat input[type="text"]');
-        await inp.fill('금천구 상가 3억 대출 얼마나 나와요?'); await inp.press('Enter');
-        let tx = ''; for (let i = 0; i < 80; i++) { await p.waitForTimeout(250); tx = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText.replace(/\s+/g, ' ')).join(' / '), n0); if (/(은행|빌릴 수 있어요|보증|감정)/.test(tx)) { await p.waitForTimeout(800); break; } }
-        tx = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText.replace(/\s+/g, ' ')).join(' / '), n0);
-        check(A, "'금천구 상가 3억 대출 얼마나 나와요?' → 확인 방법 안내 카드(주택 한도 숫자 없음)", /주택담보대출 계산으로 한도를 낼 수 없어요/.test(tx) && /감정/.test(tx) && !/1억 2,000만|빌릴 수 있어요/.test(tx), tx.slice(0, 300));
-        if (v.w === 390) await p.screenshot({ path: `${OUT}/assistant_390.png` });
+        await inp.fill(q); await inp.press('Enter');
+        let tx = ''; for (let i = 0; i < 80; i++) { await p.waitForTimeout(250); tx = await rd(n0); if (ok(tx)) break; }
+        await p.waitForTimeout(800); tx = await rd(n0);
+        check(A, `'${q}' → ${label}`, ok(tx), tx.slice(0, 300));
+        check(A, `'${q}' 스크립트·콘솔 오류 없음`, !errs.length, errs);
+        if (v.w === 390 && /금천구/.test(q)) await p.screenshot({ path: `${OUT}/assistant_390.png` });
+        await p.close();
       }
-      check(A, '스크립트·콘솔 오류 없음', !errs.length, errs);
-      await p.close(); }
+    }
     await ctx.close();
   }
   /* 서비스 워커: ① 운영 sw.js 판 = main ② 옛 판 캐시를 가진 재방문 브라우저가 새 판으로 바뀌는지 */
