@@ -131,7 +131,7 @@ Object.keys(POST).forEach(f => { const s = read(f);
 check('지킴이 결제 뒤(내 지킴이) 브리핑 칸', read('jeonse/guard/my/index.html').includes("briefCard('watch'") && loadsCat('jeonse/guard/my/index.html'));
 check('등기 바로 확인 결제 뒤 브리핑 칸', read('jeonse/safety/index.html').includes("briefCard('read'"));
 const pv = read('premium/view/index.html');
-check('리포트 끝 브리핑 칸: 청약·미래가치 리포트·단지 리포트(검증 자료) 모두', (pv.match(/briefAfter\(j\);/g) || []).length === 3);
+check('리포트 끝 브리핑 칸: 청약·미래가치 리포트·단지 리포트(검증 자료)·단지 비교 패키지(검증 자료) 모두', (pv.match(/briefAfter\(j\);/g) || []).length === 4);
 ['report', 'jeonse'].forEach(g => C.LIST.filter(p => p.group === g).forEach(p => check(`유료 상품 ${p.id}: 결제 뒤 브리핑 이유가 있음`, !!BL.R[p.id])));
 const FREE = { 'jeonse/safety/index.html': 'free_jeonse', 'chungyak/price/index.html': 'free_cy', 'quiz/index.html': 'free_quiz', 'temp/index.html': 'free_temp' };
 Object.keys(FREE).forEach(f => check(`무료 결과 화면 가벼운 브리핑 칸: ${f}`, read(f).includes(`briefCard('${FREE[f]}'`) && loadsCat(f)));

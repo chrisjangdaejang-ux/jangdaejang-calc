@@ -94,7 +94,9 @@ function stripFv(h) {
 const body = pm.slice(pm.indexOf('<body'), pm.indexOf('<script>', pm.indexOf('<body')));
 const shown = stripFv(body).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 check('③ 상품 안내(가린 상태): 미래가치 상세 리포트·비교 패키지는 \'2차 출시 때 열려요\' 안내로만', (shown.match(/미래가치 상세 리포트/g) || []).length === 1 && /미래가치 상세 리포트·비교 패키지는 2차 출시 때 열려요/.test(shown), shown.match(/.{0,30}미래가치.{0,30}/g));
-check('③ 상품 안내(가린 상태): 9,900원·29,000원·단지 리포트 선택 단추 없음', !/29,000원/.test(shown) && !/단지 리포트 선택|비교 패키지 선택/.test(shown) && !/data-plan="(single|pack)"/.test(stripFv(body)));
+/* 12/20 17:23 대표 승인: 1차 상품 '단지 비교 패키지(검증 자료)' 29,000원 칸(id=danjiPackPlan)은 보임 — 그 칸을 뺀 나머지에 미래가치 29,000원이 없어야 */
+const shownNoDp = stripFv(body.replace(/<section[^>]*id="danjiPackPlan"[\s\S]*?<\/section>/, '').replace(/<li><b>단지 비교 패키지\(검증 자료\)<\/b>[^<]*<\/li>/, '')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+check('③ 상품 안내(가린 상태): 9,900원·29,000원(미래가치)·단지 리포트 선택 단추 없음', !/29,000원/.test(shownNoDp) && !/단지 리포트 선택|비교 패키지 선택/.test(shown) && !/data-plan="(single|pack)"/.test(stripFv(body)));
 check('③ 상품 안내(가린 상태): 미래가치 점수 문구 없음', !/미래가치 점수/.test(shown), shown.match(/.{0,30}미래가치 점수.{0,30}/g));
 check('③ 상품 안내: 주소 ?p=single 로 와도 단지 고르기·결제 대신 안내(sellable)', /if \(plan && !P\.sellable\(plan\)\) \{/.test(pm) && /plan = ''; keys = \[\];/.test(pm) && /if \(!P\.sellable\(b\.dataset\.plan\)\) return;/.test(pm) && /if \(\$\('goPay'\)\.disabled \|\| !P\.sellable\(plan\)\) return;/.test(pm));
 const D_OLD = '단지 리포트 9,900원, 비교 패키지 29,000원';
