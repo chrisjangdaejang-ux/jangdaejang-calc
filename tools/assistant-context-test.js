@@ -106,10 +106,10 @@ const NOGOOD = /(여러 곳|어느 (동의 )?(단지|삼익)|74㎡|알려\s*드�
   /* ---------- ④ 화면 ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const h1 = HYB.html(r1.msgs[0].hy, { esc, href: x => x, row: 1 });
-  check('④ 답 말풍선: 별표(**) 없음·굵게(<b>)·목록(<ul>)·작은 표·[더 보기]·질문 단추', !/\*\*/.test(h1) && /<b>\+14\.4%<\/b>/.test(h1) && /<ul><li>/.test(h1) && /<table class="hy-t hy-t2">/.test(h1) && /<details class="hy-more"><summary><span class="o">(설명 더 보기|기준·출처 보기)<\/span>/.test(h1) && /data-qv="~쌍문동 삼익세라믹 45㎡ 미만와 비슷한 값 다른 단지는\?"/.test(h1));
+  check('④ 답 말풍선: 별표(**) 없음·굵게(<b>)·목록(<ul>)·작은 표·전체 설명 기본 공개·질문 단추', !/\*\*/.test(h1) && /<b>\+14\.4%<\/b>/.test(h1) && /<ul><li>/.test(h1) && /<table class="hy-t hy-t2">/.test(h1) && /hy-explain/.test(h1) && !/<details/.test(h1) && /data-qv="~쌍문동 삼익세라믹 45㎡ 미만와 비슷한 값 다른 단지는\?"/.test(h1));
   check('④ 얼굴 말풍선 줄 안에서는 말풍선 머리글 "내 비서" 없음 · 예전 전체 폭 카드(am) 아님', !/class="who"/.test(h1) && !/\bam\b/.test((/class="([^"]+)"/.exec(h1) || [])[1]));
-  const first = h1.split('<details')[0];
-  check('④ 첫 화면엔 핵심 문단 + 표만(사실·가능성 목록은 [더 보기] 안)', !/자료로 확인한 사실/.test(first) && /자료로 확인한 사실/.test(h1));
+  const first = h1.split('<div class="hy-explain">')[0];
+  check('④ 첫 화면에 핵심·표·판단 근거 전체 공개', /자료로 확인한 사실/.test(h1) && !/<details/.test(h1) && first.includes('hy-lead'));
   const evil = HYB.html({ kind: 'ai', t: '**<img src=x onerror=alert(1)>** <script>alert(2)</script>\n- [링크](javascript:alert(3))\n## 제목 "따옴표"', tbl: { cap: '<b>표</b>', head: ['<i>'], rows: [['<svg onload=alert(4)>', 'a', 'b']] }, links: [{ t: 'x', href: 'javascript:alert(5)' }], quick: [['~"><img src=x>', '<b>단추</b>']] }, { esc, href: h => /^javascript:/i.test(h) ? '#' : h, row: 1 });
   check('④ XSS: 글·표·단추 모두 escape(태그·이벤트 속성이 살아나지 않음)', !/<img|<script|<svg|<i>|onerror=|onload=/i.test(evil.replace(/&lt;[^&]*&gt;/g, '')) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(evil) && /&lt;script&gt;/.test(evil), evil);
   check('④ 기준 줄 중복 빼기', HYB.dedupAsOf(['2026년 11월 실거래까지', '2026년 11월 실거래까지', '자료 2026-12-08'], '기준은 2026년 11월 실거래까지예요').join('|') === '자료 2026-12-08');
