@@ -39,17 +39,34 @@ assert.equal(manual.base.text.length,1250);
 assert.equal(manual.base.w,null);
 assert.deepEqual(P.totals([good,absent,bad,manual],5),{planned:5,paired:3,n:1,ours:1,tie:0,base:0,review:2,missing:1,notRun:1});
 const call = (max, region='서울', deal='jeonse')=>({tool:'budget_search',args:{region,deal,max},r:{ok:true}});
+const mix=(max,region='서울')=>[call(max,region),{...call(max,region),args:{...call(max,region).args, kind:'villa'}}];
 const sid='J450-01-1';
 for(const [i,max] of [10000,30000,50000,10000].entries()) {
-  assert.equal(P.rentIssue({sid,i},[call(max)]),'');
+  assert.equal(P.rentIssue({sid,i},mix(max)),'');
+  assert.match(P.rentIssue({sid,i},[call(max)]),/유형별/);
+  assert.match(P.rentIssue({sid,i},[call(max),call(max)]),/유형별/);
   assert.match(P.rentIssue({sid,i},[call(max+1)]),/상한/);
   assert.match(P.rentIssue({sid,i},[call(max),call(max,'부산')]),/지역/);
   assert.match(P.rentIssue({sid,i},[call(max,'서울','wolse')]),/전세/);
   assert.ok(P.rentIssue({sid,i},[]));
 }
-assert.equal(P.rentIssue({sid:'J450-05-5',i:0},[call(50000,'광주광역시')]),'');
+assert.equal(P.rentIssue({sid:'J450-05-5',i:0},mix(50000,'광주광역시')),'');
 assert.ok(P.rentIssue({sid:'J450-05-5',i:0},[call(50000,'경기')]));
 assert.ok(P.rentIssue({sid,i:0},[{...call(10000),r:{ok:false}}]));
+for (const [id,region,bad] of [['05','광주','경기 광주시'],['17','제주','제주 제주시'],['17','제주도','서귀포시']]) {
+  const x={sid:'J450-'+id+'-5',i:0};
+  const both=mix(50000,region);
+  assert.equal(P.rentIssue(x,both),'');
+  both[0].r=JSON.stringify({ok:true,value:{head:bad+' 아파트 전세 5억 원'}});
+  assert.match(P.rentIssue(x,both),/범위/);
+  both[0].r='broken'; assert.match(P.rentIssue(x,both),/자료/);
+  both[0].r=JSON.stringify({ok:false,why:'nomatch'});assert.equal(P.rentIssue(x,both),'');
+}
+for (const [id,region] of [['08','세종시'],['10','강원도'],['13','전라북도']])
+  assert.equal(P.rentIssue({sid:'J450-'+id+'-1',i:0},mix(10000,region)),'');
+const review=P.dialog().record({sid,i:0,t:'전세 집 추천'}, {live:true,text:'서울 아파트',res:[call(10000)]}, {base:'비교 답',win:'A'},[]);
+assert.deepEqual([review.raw,review.w,review.paired],['A',null,true]);
+assert.match(review.review,/유형별/);
 async function exercise(judge, status='completed') {
   const d = dialog(), requests = [];
   const fake = async (_url, init) => {

@@ -5,22 +5,35 @@ const compact = s => String(s || '').normalize('NFC').replace(/[\s*]/g, '');
 const regions = '서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split(' ');
 const full = '서울특별시 부산광역시 대구광역시 인천광역시 광주광역시 대전광역시 울산광역시 세종특별자치시 경기도 강원특별자치도 충청북도 충청남도 전북특별자치도 전라남도 경상북도 경상남도 제주특별자치도'.split(' ');
 
+// J450 has 17 province-wide searches for homes, never city-only or apartment-only.
+const aliases = { '세종':['세종시'], '강원':['강원도'], '전북':['전라북도'], '제주':['제주도'] };
+function unpack(r) {
+  if (typeof r !== 'string') return r;
+  try { return JSON.parse(r); } catch (_) { return null; }
+}
 function rentIssue(x, res) {
   if (!/^J450-/.test(x.sid)) return '';
   const [, district, start] = x.sid.split('-');
-  const j = Number(district) - 1;
+  const j = Number(district) - 1, region = regions[j];
   const cap = 10000 * (x.i ? [1,3,5,1][x.i] : Number(start));
   const calls = (res || []).filter(z => z.tool === 'budget_search');
   if (!calls.length) return '전세 후보 조회 근거 없음';
+  const types = new Set();
   for (const z of calls) {
-    const a = z.args || {};
-    if (!regions[j] || ![regions[j], full[j]].includes(a.region)) return '조회 지역 확인 필요';
+    const a = z.args || {}, r = unpack(z.r);
+    if (!region || ![region, full[j], ...(aliases[region] || [])].includes(a.region)) return '조회 지역 확인 필요';
+    const head = String(r && r.value && r.value.head || '').trim();
+    if ((region === '광주' && /^(경기(도)?\s*)?광주시(?:\s|$)/.test(head)) ||
+        (region === '제주' && /^(제주(도|특별자치도)?\s*)?(제주시|서귀포시)(?:\s|$)/.test(head))) return '지역 전체와 실제 조회 범위 불일치';
     if (a.deal !== 'jeonse' || +a.rent_max > 0) return '전세 조건 불일치';
     const caps = [a.max,a.deposit_max].filter(v => v != null && v !== '');
     if (!cap || !caps.length || caps.some(v => +v !== cap)) return '보증금 상한 불일치';
-    if (!z.r || z.r.ok !== true) return '전세 자료 확인 실패';
+    if (!r || (r.ok !== true && !(r.ok === false && r.why === 'nomatch'))) return '전세 자료 확인 실패';
+    if (['apt','villa','offi','house'].includes(a.kind || 'apt')) types.add(a.kind || 'apt');
   }
-  return '';
+  // A broad search confined to one housing class needs human review. This is
+  // neither a loss against the other answer nor proof that the price is wrong.
+  return types.size < 2 ? '주택 유형별 비교 확인 필요' : '';
 }
 
 // Only use a displayed list. Discard ambiguous labels and unparsed bullets
