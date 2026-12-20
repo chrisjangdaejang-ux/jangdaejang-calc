@@ -190,7 +190,7 @@ async function main() {
     while (!stop) {
       if (Date.now() > T_END) { stop = stop || 'time'; break; }
       const ci = nextConv++; if (ci >= convs.length) break;
-      let hist = [], prevUser = [], card = [], prevClean = [];
+      let hist = [], prevUser = [], card = [], prevClean = [], prevRes = [];
       const C = convs[ci], simP = C.sim ? C : null, simHist = [];
       for (let k = 0; simP ? k < simP.T : k < C.length; k++) {
         if (stop) break;
@@ -202,7 +202,7 @@ async function main() {
           const noisy = ST.applyNoise(u.say, simP.style.noise, ST.rngOf(simP.style.seed + ':' + k)), nz = ST.applyNoise.last || [];   // 오타·줄임말·음성 오류는 시드로 결정적으로 입힘(원래 뜻 u.say 는 채점·정답 계산에 씀)
           x = { sid: simP.sid, i: k, t: noisy, clean: u.say, noise: noisy === u.say ? [] : nz, checks: [SIM_BAN].concat(SIM.oracleChecks(u.say)), tools: [], first: k === 0, n: simP.T, expect: u.expect, act: u.act };
         } else x = C[k];
-        if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; prevClean = []; card = hist.map(h => h.t); }
+        if (x.first) { hist = (x.log || []).map(c => ({ r: 'b', k: 'card', t: String(c.head || c.t || '') })); prevUser = []; prevClean = []; prevRes = []; card = hist.map(h => h.t); }
         if (localWon >= budget) { stop = stop || 'budget'; break; }
         const t0 = Date.now();
         let ans;
@@ -212,7 +212,7 @@ async function main() {
         finally { clearTimeout(tmo); }
         ans.ms = Date.now() - t0; localWon += +ans.won || 0;
         const first = Math.min(ans.ms, ans.first != null && ans.preCard ? +ans.first || 0 : Infinity, ans.lat && ans.lat.first != null ? +ans.lat.first : Infinity);   // 새 AI 상담 서버면 실시간 답(lat.first — 근거 확인된 글이 처음 보인 때)도 첫 내용   // v20 첫 내용 표시 시간: 먼저 보여 주는 숫자 카드가 있으면 그때, 없으면 AI 답이 온 때
-        const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today });
+        const g = G.grade(x, ans, { prevUser: prevUser.concat(prevClean), clean: x.clean, card, today, prevRes });   // prevRes: 같은 대화 앞 턴 도구 결과(앞에서 계산한 취득세를 다시 말하면 근거 있음 — engine #367 12/19 ⑤)
         if (x.mx && ans.text) { MX.check(x.mx, ans.text).forEach(f => { if (!g.fails.includes(f)) g.fails.push(f); }); g.cats = Array.from(new Set(g.fails.map(G.catOf))); }   // 조합 전용: 지역·종류·거래·가격 유지·정정 반영
         let jd = null;
         if (simP || (x.mx && o.mxjudge && KEY.length >= 20 && ans.text && localWon < budget)) {   // 채점 AI(기준표) — 의도·문맥·자연스러움·전문성·틀린 사실·권유
@@ -240,7 +240,7 @@ async function main() {
           rounds: +ans.rounds || 0, pre: +ans.pre || 0, first, preCard: String(ans.preCard || '').slice(0, 120), lat: ans.lat && typeof ans.lat === 'object' ? { srv: (ans.lat.srv || []).slice(0, 6), tool: +ans.lat.tool || 0, pre: +ans.lat.pre || 0, preFail: String(ans.lat.preFail || '').slice(0, 12), first: ans.lat.first == null ? null : +ans.lat.first, firstAi: ans.lat.firstAi == null ? null : +ans.lat.firstAi, via: String(ans.lat.via || '').slice(0, 8), vias: (ans.lat.vias || []).slice(0, 6).map(v => String(v).slice(0, 8)), wkWhy: String(ans.lat.wkWhy || '').slice(0, 12) } : null });   // 느린 곳 숫자로(서버 왕복별 ms·도구 ms·미리 계산) — 12/10 속도 개선
         done++;
         console.log(`${done}/${NT} ${x.sid}#${x.i} ${g.fails.length ? '실패 ' + g.cats.join(',') : '발화 자동 검사 무오류'} 첫 내용 ${(first / 1000).toFixed(1)}초 · 완료 ${(ans.ms / 1000).toFixed(1)}초 · 서버 ${(ans.lat && ans.lat.srv || []).length || ans.rounds || '?'}번${ans.pre ? ' · 미리 계산 ' + ans.pre : ''}`);
-        hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); prevClean.push(x.clean || x.t); if (ans.text) { const s0 = String(ans.text).replace(/\*\*/g, ''); hist.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0 }); }   // 화면 asst-card turnsOf 와 같은 모양(앞 140 + 끝 57)
+        (ans.res || []).forEach(z => { if (z && z.r && z.r.ok) prevRes.push(z); }); prevRes = prevRes.slice(-30); hist.push({ r: 'u', t: x.t }); prevUser.push(x.t); prevClean.push(x.clean || x.t); if (ans.text) { const s0 = String(ans.text).replace(/\*\*/g, ''); hist.push({ r: 'b', t: s0.length > 200 ? s0.slice(0, 140) + ' … ' + s0.slice(-57) : s0 }); }   // 화면 asst-card turnsOf 와 같은 모양(앞 140 + 끝 57)
         if (/^(testday|budget|day)$/.test(String(ans.why || '').replace(/^chat:/, ''))) { stop = stop || 'server:' + ans.why; break; }
         /* 실제 AI 답이 30번 연달아 없으면(서버 시험 하루 한도 AI_TEST_DAY_KRW 도달은 화면에 'chat:fail' 로 보임 — 12/11 sim 2차 48696204923: 1,215턴 헛돌며 사용자·채점 AI 413원) 멈춤 */
         failRun = ans.live ? 0 : failRun + 1; if (failRun >= 30) { stop = stop || 'server:notlive30(' + String(ans.why || '').slice(0, 20) + ')'; break; }
