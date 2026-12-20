@@ -2072,5 +2072,6 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       sortByTime() { LOG.sort((a, b) => (+(a && a.at) || 0) - (+(b && b.at) || 0)); save(); } };
   }
 
-  root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm, toolEnv, newsEnv, _miniCard: miniCard };
+  root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm, toolEnv, newsEnv };
+  root.JDJ_GUIDE._miniCard = miniCard;   // calc #411 시험(tools/trade-list-test.js)용
 })(typeof window !== 'undefined' ? window : this);
