@@ -45,7 +45,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const rjs = rd('assets/report.js');
   check('① 화면 문구(최종안 #132): 제목·파란 상자·버튼·유형별 안내·시간 약속 없음', /님, 알려주세요/.test(rjs) && /확인이 끝나면 바로잡은 정보와 해결 방법을 비서톡으로 먼저 보내 드려요\./.test(rjs) && /의견 보내고 도움받기/.test(rjs)
     && /어떤 정보가 틀렸나요\? 맞는 내용을 아시면 함께 적어 주세요\./.test(rjs) && /어떤 화면에서 무엇을 눌렀을 때 그랬나요\?/.test(rjs) && !/신속하게|바로 해결|즉시/.test(rjs));
-  check('① 이름·연락처 칸 없음 · 캡처 400KB 아래로 줄임 · 손잡이 폭 20px(12/19 — 글자 피해 자리 잡기는 report-tab-layout-test) · 입력 중 숨김', !/type="(tel|email)"/.test(rjs) && /390000/.test(rjs) && /#jrp-tab\{[^}]*width:20px/.test(rjs) && /focusin/.test(rjs));
+  check('① 이름·연락처 칸 없음 · 캡처 400KB 아래로 줄임 · 오른쪽 아래 의견 보내기 단추(12/20 — 자리·겹침은 report-tab-layout-test) · 입력 중 숨김', !/type="(tel|email)"/.test(rjs) && /390000/.test(rjs) && /#jrp-tab\{position:fixed;right:12px/.test(rjs) && /focusin/.test(rjs));
   store.jdj_rp_seen = '{}';
   check('① 회신 못 받은 제보가 있으면 10분마다 확인(다 받았으면 3시간)', T.waiting([{ id: 'r0123456789abcd', t: Date.now() }]) && (store.jdj_rp_seen = JSON.stringify({ r0123456789abcd: 1 }), !T.waiting([{ id: 'r0123456789abcd', t: Date.now() }])) && /waiting\(m\) \? 600e3 : 3 \* 3600e3/.test(rjs));
   check('① 회신을 대화 줄에 넣으면 알림(jdj-rp-reply) → 내 비서가 바로 비서톡에(첫 준비 뒤)', /dispatchEvent\(new root\.CustomEvent\('jdj-rp-reply'/.test(rjs) && /addEventListener\('jdj-rp-reply', function \(\) \{ if \(!RP_BOOT\)/.test(rd('assistant/index.html')) && /RP_BOOT = true; if \(RP_WANT\)/.test(rd('assistant/index.html')) && /visibilitychange/.test(rjs));
@@ -150,7 +150,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('④ 회신 알림 형식만 읽음(접수번호 형식)', SWF.rpPayload(ev({ t: 'rp', rid: r.id, bd: 'a', re: 'b' })) && !SWF.rpPayload(ev({ t: 'rp', rid: 'x' })) && !SWF.rpPayload(ev({ t: 'om', rid: r.id })));
   const shown = await SWF.rpShow({ rid: r.id, bd: '바로잡았어요', re: '바로잡았어요 전체' });
   check('④ 알림 제목·대화 줄: 닉네임님 · 내 비서 대화에 남김', /^청약 꿈나무님, 보내 주신 의견을 확인했어요/.test(shown.body) && kept.length === 1 && kept[0].id === 'rp:' + r.id && kept[0].kind === 'reply' && kept[0].body === '바로잡았어요 전체', [shown, kept]);
-  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v7[2-9][0-9]';/.test(sw) && /'\.\/assets\/report\.js\?v=2'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
+  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v7[2-9][0-9]';/.test(sw) && /'\.\/assets\/report\.js\?v=3'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
 
   /* ---------- ⑤ 작업(이슈) 만들기 ---------- */
   const SY = require(path.join(ROOT, 'tools/report-sync.js'));
@@ -191,13 +191,13 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
 
   /* ---------- ⑥ 모든 화면 연결 · 내 비서 ⚙ ---------- */
   const tb = rd('assets/tabbar.js');
-  check('⑥ 하단 탭이 공용 스크립트를 한 번만 불러옴(상담 창 iframe 안에서는 안 부름)', /rs\.src = JB\.SITE \+ 'assets\/report\.js\?v=2'/.test(tb) && tb.indexOf("rs.src") > tb.indexOf('embed=1'));
+  check('⑥ 하단 탭이 공용 스크립트를 한 번만 불러옴(상담 창 iframe 안에서는 안 부름)', /rs\.src = JB\.SITE \+ 'assets\/report\.js\?v=3'/.test(tb) && tb.indexOf("rs.src") > tb.indexOf('embed=1'));
   const pages = [];
   (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) { if (!/^(\.|node_modules|apt|cy|villa|tools|design|docs)/.test(e.name)) walk(p); } else if (e.name === 'index.html') pages.push(p); }); })(ROOT);
   const withTab = pages.filter(p => /assets\/tabbar\.js\?v=\d+/.test(fs.readFileSync(p, 'utf8')));
   check('⑥ 하단 탭이 있는 화면이 충분(공용 스크립트가 이 탭을 통해 모든 화면에) · 판은 그대로(검색용 페이지와 같은 판 — 서비스 워커 판 올림으로 새 내용)', withTab.length > 50, withTab.length);
   const H = rd('assistant/index.html');
-  check('⑥ 내 비서 ⚙: 호칭 바꾸기·알려주세요 · 첫 방문 한 번만 묻기 · 인사에 닉네임', /id="nickEdit">어떻게 불러 드릴까요</.test(H) && /id="rpOpen">알려주세요</.test(H) && /st\.set\('jdj_nick_ask'/.test(H) && /LSO\.getItem\('jdj_nick'\)/.test(H));
+  check('⑥ 내 비서 ⚙: 호칭 바꾸기·알려주세요 · 첫 방문 한 번만 묻기 · 인사에 닉네임', /id="nickEdit">어떻게 불러 드릴까요</.test(H) && /id="rpOpen">의견 보내기</.test(H) && /st\.set\('jdj_nick_ask'/.test(H) && /LSO\.getItem\('jdj_nick'\)/.test(H));
 
   const bad = []; (H.match(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/g) || []).forEach((b, i) => { const js = b.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, ''); if (/type="(application\/ld\+json|module)"/.test(b)) return; try { new Function(js); } catch (e) { bad.push(i + ': ' + e.message); } });
   check('⑥ 내 비서 화면 안 스크립트 문법 오류 없음(한 줄 주석이 뒤 코드를 지우는 실수 막기)', !bad.length, bad);
