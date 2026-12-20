@@ -418,7 +418,7 @@
   }
   /* married: 혼인신고일(YYYY-MM-DD 등) 또는 'n'(미혼) — 길잡이 칸(married y/n + marDate)으로 바꿔 넘겨요. 만 30세 전 혼인이면 혼인신고일부터 무주택기간을 세요(주택공급에 관한 규칙 별표1).
      300문항 채점 12/5: 날짜를 그대로 넘겨 기혼도 미혼으로 계산되던 것 · 미혼을 넣을 방법이 없던 것 */
-  TOOLS.chungyak = { t: '청약', d: 'married 는 혼인신고일(예: 2018-05-20) 또는 미혼이면 n. 사용자가 기간으로만 말하면("무주택 5년"·"통장 10년") nohome_years·acc_years(년)로 — 생년월일·가입일을 되묻지 말고 항목별 점수부터.', args: { birth: { type: 'when' }, married: { type: 'str' }, homeown: { type: 'enum', opts: ['y', 'n'] }, deps: { type: 'int', min: 0, max: 9 }, accd: { type: 'when' }, csido: { type: 'str' }, nohome_years: { type: 'int', min: 0, max: 60 }, acc_years: { type: 'int', min: 0, max: 60 } },
+  TOOLS.chungyak = { t: '청약', d: 'married 는 혼인신고일(예: 2018-05-20) 또는 미혼이면 n. 사용자가 기간으로만 말하면("무주택 5년"·"통장 10년") nohome_years·acc_years(년)로 — 생년월일·가입일을 되묻지 말고 항목별 점수부터. 사용자가 말하지 않은 항목(부양가족 수·통장 기간)은 0으로 채우지 말고 비워 두고, 답 첫 문장에 head 의 항목 점수(예: 무주택 7년 → 16점)를 숫자로 말하세요.', args: { birth: { type: 'when' }, married: { type: 'str' }, homeown: { type: 'enum', opts: ['y', 'n'] }, deps: { type: 'int', min: 0, max: 9 }, accd: { type: 'when' }, csido: { type: 'str' }, nohome_years: { type: 'int', min: 0, max: 60 }, acc_years: { type: 'int', min: 0, max: 60 } },
     run(a, E) {
       /* 기간으로 말한 가점(12/16 일반 AI 비교 — '무주택 5년 부양가족 3명이면 몇 점?'에 생년월일·혼인일·통장 가입일을 되물어 미룸):
          생년월일·가입일 없이 무주택 기간(년)·부양가족 수·통장 가입 기간(년)만으로 항목별 점수를 바로 계산(주택공급에 관한 규칙 별표1 가점표) */
@@ -428,7 +428,7 @@
         if (a.deps != null) { const d = +a.deps, p = Math.min(35, 5 + 5 * d); rows.push(`부양가족 ${d}명 → ${p}점(최대 35점)`); sum += p; max += 35; basis.push('부양가족: 0명 5점, 1명마다 5점씩, 6명 이상 35점(본인 제외)'); }
         if (a.acc_years != null) { const y = +a.acc_years, p = y < 0.5 ? 1 : y < 1 ? 2 : Math.min(17, Math.floor(y) + 2); rows.push(`청약통장 가입 ${y}년 → ${p}점(최대 17점)`); sum += p; max += 17; basis.push('청약통장 가입 기간: 6개월 미만 1점, 6개월~1년 2점, 이후 1년마다 1점, 15년 이상 17점'); }
         const left = a.acc_years == null ? ' — 청약통장 가입 기간 점수(1~17점)를 더하면 총점이에요' : '';
-        return { ok: true, value: { head: `말씀하신 항목 합계 ${sum}점(이 항목들 최대 ${max}점, 총점 만점 84점)${left}`, rows, partial: a.acc_years == null || a.nohome_years == null || a.deps == null, total: sum },
+        return { ok: true, value: { head: `${rows.join(' · ')}${rows.length > 1 ? ` — 이 항목들 합계 ${sum}점(${max === 84 ? '' : `최대 ${max}점, `}총점 만점 84점)` : ' (총점 만점 84점)'}${left}`, say: rows[0] ? `답 첫 문장에 '${rows[0].replace(/\(최대 \d+점\)/, '')}'처럼 항목 점수를 숫자로 말하세요` : '', rows, partial: a.acc_years == null || a.nohome_years == null || a.deps == null, total: sum },
           basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요'],
           src: [{ t: '청약홈 청약 가점 계산', url: 'https://www.applyhome.co.kr/' }] };
       }
