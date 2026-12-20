@@ -39,7 +39,7 @@ const getBin = p => { fetched.push(p); return Promise.resolve(F[p] ? gz(F[p]) : 
     assert.deepEqual(fetched, ['tx/land/50110/2023.json.gz']);       // 2026 은 위에서 받아 둠
     assert.deepEqual(r.map(x => x.date), ['20261215', '20260301', '20230120', '20230109']);
     assert.equal(r.tx.older, 8);                                      // 2019·2022 = 공개 시작 전 → 숨기지 않고 안내
-    assert.match(L.txSay('land', r), /2023년 1월 9일부터 2026년 12월 15일 계약분까지.*2023년 이전\) 거래 8건/);
+    assert.match(L.txSay('land', r), /2023년 1월 9일부터 2026년 12월 15일까지 조회할 수 있습니다.*2023년 이전 거래 8건은 아직 목록에 반영되지 않았습니다/);
   });
   await check('토지 표: 3.3㎡당 = 거래가 × 3.3058 ÷ 토지면적, 지분 거래는 중간값에서 뺌', async () => {
     const r = await L.loadTx('land', '50110', { getJ, getBin, from: '20260101' });
@@ -70,7 +70,7 @@ const getBin = p => { fetched.push(p); return Promise.resolve(F[p] ? gz(F[p]) : 
   await check('받기 실패 연도는 알림(숨기지 않음)', async () => {
     const idx = Object.assign({}, F['tx/land/50110'], { y: { 2024: 3 } });
     const r = await L.loadTx('land', '50110', { idx, getBin: () => Promise.resolve(null) });
-    assert.deepEqual(r.tx.fail, ['2024']); assert.match(L.txSay('land', r), /2024년 자료를 받지 못했어요/);
+    assert.deepEqual(r.tx.fail, ['2024']); assert.match(L.txSay('land', r), /2024년 자료를 불러오지 못해 일부 거래가 빠졌습니다/);
   });
   await check('loadRows: 색인 없으면 지금 공개 파일(rowsOf) — 아파트 등', async () => {
     const r = await L.loadRows('house', '99999', { getJ: p => Promise.resolve(p === 'house/99999' ? { rt: [['20261101', '갑동', '단독', '1**', 100, 150, '1990', 50000, '중개거래']] } : null), getBin });
