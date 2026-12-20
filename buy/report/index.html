@@ -54,7 +54,7 @@
 <script src="../../assets/loan-core.js?v=7"></script>
 <script src="../../assets/kchat.js?v=4"></script>
 <script src="../../assets/plain-words.js?v=23"></script>
-<script src="../../assets/products.js?v=7"></script>
+<script src="../../assets/products.js?v=8"></script>
 <script src="../../assets/premium-teaser.js?v=2"></script>
 <script src="../../assets/narrative.js?v=33"></script>
 <script src="../../assets/strength.js?v=6"></script>
@@ -608,6 +608,8 @@ if (window.JDJ_SHARE && JDJ_SHARE.hasPersonal(location.search)) {
 }
 const Q = new URLSearchParams(location.search);
 const FV = (k,d)=> FIN && FIN[k]!=null && FIN[k]!=='' ? FIN[k] : d;
+/* 미래가치 상세 리포트(유료)는 2차 출시 — assets/config.js FUTURE_ENABLED(또는 ?preview=fv)일 때만 안내·단추(대표 12/20 08:02) */
+const FVP = !!(window.JDJ_FV_ON && window.JDJ_FV_ON());
 const S = {
   name: String(FV('n','')),
   income: num(FV('i',7000)), cash: num(FV('c',40000)), debt: num(FV('d',0)),
@@ -1352,10 +1354,10 @@ async function render(){
           ${NARON && x.fx && x.fx.fv!=null ? `<h4 class="narx">자세한 자료</h4><ul class="reasons">${rs.map(li).join('')}</ul>` : rs.length>3?`<ul class="reasons">${rs.slice(3).map(li).join('')}</ul>`:''}
           ${window.JDJ_SRC ? JDJ_SRC.html(JDJ_SRC.rows({IX, f:x.fx})) : ''}
           <div class="noprint" data-txb="${i}" hidden></div>
-          ${tz ? '' : window.JDJ_TEASER ? JDJ_TEASER.html({product:'single', key:k, track:'report_to_premium', cls:'noprint'}) : `<a class="premlink noprint" href="${JB.SITE}premium/?p=single&k=${encodeURIComponent(k)}" data-track="report_to_premium">미래가치 상세 리포트 · 자세히 보기 (유료) ›</a>`}
+          ${tz || !FVP ? '' : window.JDJ_TEASER ? JDJ_TEASER.html({product:'single', key:k, track:'report_to_premium', cls:'noprint'}) : `<a class="premlink noprint" href="${JB.SITE}premium/?p=single&k=${encodeURIComponent(k)}" data-track="report_to_premium">미래가치 상세 리포트 · 자세히 보기 (유료) ›</a>`}
         </div>
         <div class="vnote">${hasFv ? '<span class="vbadge" title="'+esc(vTxt)+'">✓ 검증된 점수</span>' : '미래가치 점수가 아직 없는 단지예요(거래 자료 부족). 예산·거래량을 보고 순서를 정했어요.'}</div>
-        <div class="cacts noprint"><button type="button" class="btn primary" data-more="pm${i}" aria-expanded="false" aria-controls="pm${i}">자세한 리포트</button><button type="button" class="btn cmpbtn-add ${cmpHas(k)?'on':''}" data-cp="${esc(k)}">${cmpHas(k)?'비교함에 담김':'비교에 담기'}</button><button type="button" class="btn" data-mine="${i}">내 집으로 저장</button>${tz ? '' : `<a class="btn" href="${JB.SITE}premium/?p=single&amp;k=${encodeURIComponent(k)}" data-track="report_to_premium_card">상세 리포트 (유료)</a>`}</div>
+        <div class="cacts noprint"><button type="button" class="btn primary" data-more="pm${i}" aria-expanded="false" aria-controls="pm${i}">자세한 리포트</button><button type="button" class="btn cmpbtn-add ${cmpHas(k)?'on':''}" data-cp="${esc(k)}">${cmpHas(k)?'비교함에 담김':'비교에 담기'}</button><button type="button" class="btn" data-mine="${i}">내 집으로 저장</button>${tz || !FVP ? '' : `<a class="btn" href="${JB.SITE}premium/?p=single&amp;k=${encodeURIComponent(k)}" data-track="report_to_premium_card">상세 리포트 (유료)</a>`}</div>
         <div class="agt" data-g="${x.code}" data-k="${esc(x.code+'|'+x.dong+'|'+x.apt)}"></div>
       </div>`;
     }).join('') + `</div>` +
@@ -1423,7 +1425,7 @@ async function render(){
     picked.length ? '추천 단지: '+picked.slice(0,3).map(x=>x.apt).join(', ') : ''] }));
   h += `<div class="cta noprint"><p>이 리포트를 바탕으로 1:1 전략을 받아보세요<small>1차 진단은 무료 · 심층 컨설팅은 유료로 별도 안내 · 누르면 내 조건 요약을 복사해 신청서에 붙여 넣을 수 있어요</small></p>
     <a class="btn primary" data-consult="report" data-track="report_consult" href="${esc(repUrl)}" target="_blank" rel="noopener">상담 신청</a></div>
-  <p class="premlink noprint" style="text-align:center"><a href="${JB.SITE}premium/#freepaid" data-track="report_to_premium">무료로 쓰는 기능 · 유료 기능(미래가치 상세 리포트) 안내 ›</a></p>
+  ${FVP ? `<p class="premlink noprint" style="text-align:center"><a href="${JB.SITE}premium/#freepaid" data-track="report_to_premium">무료로 쓰는 기능 · 유료 기능(미래가치 상세 리포트) 안내 ›</a></p>` : ''}
   </div>`;
 
   $('report').innerHTML = h;

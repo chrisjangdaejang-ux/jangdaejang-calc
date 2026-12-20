@@ -206,12 +206,18 @@ const ORACLE = {
     const where = String(hd.where || '').trim().split(/\s+/).pop();
     return { want: { jm, n: pj[0], med: wonShown(pj[2]), share: pj[5], emd }, got: { jm: cells[0], n: numOf(cells[1]), med: wonOf(cells[2]), share: numOf(cells[3]), emd: where }, key: `${emd} ${jm}`, shown: cells.join(' | ') }; },
   /* 원룸·투룸: 화면 '월세 (보통)'·'전세 (보통)' 칸 = 원자료에서 따로 계산한 중간값(월세는 소수 첫째 자리, 전세는 만 원 반올림) + 머리의 지역
-     기간 = 신고 끝난 최근 12개월(자료 끝 달은 신고 중이라 뺌 — 지도·통계와 같은 완결월, 2026-12-20). 시험은 완결월을 따로 셈(끝 달의 전달) */
+     기간 = 자료가 덮는 마지막 계약일(min(파일 끝 달 말일, 받은 날 — 판 표시 'YYYY-MM-DD/…'))까지 최근 12개월, 날짜 단위(대표 2026-12-20 08:02 '통계가 있는 날짜로').
+     시험은 날짜 창을 따로 셈(화면 코드 period-core 를 쓰지 않음) */
   '원룸·투룸': (W, q, txt, row, hd) => { const F = oneroomFiles(W, q), M = F.v || F.o || F.d; if (!M) return { why: 'rent/v·rent/o 파일 없음' };
-    const to = ymAdd(String(M.to), -1), lo = +(ymAdd(to, -11) + '01'), hi = +(ymAdd(to, 1) + '01'), D = oneroomDeals(F, lo).filter(t => t[0] < hi), w = D.filter(t => t[4] > 0).map(t => t[4]), j = D.filter(t => !(t[4] > 0) && t[3] > 0).map(t => t[3]);
+    const D8 = d => +(String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'));
+    const ends = [F.v, F.o, F.d].filter(f => f && /^\d{6}$/.test(String(f.to))).map(f => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(f.v || '')), g = m ? +(m[1] + m[2] + m[3]) : 0, me = D8(new Date(Date.UTC(+String(f.to).slice(0, 4), +String(f.to).slice(4, 6), 0))); return g && g < me ? g : me; });
+    const end = Math.min(...ends), es = String(end), e = new Date(Date.UTC(+es.slice(0, 4), +es.slice(4, 6) - 1, +es.slice(6, 8)));
+    const bk = new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth() - 12, 1)); bk.setUTCDate(Math.min(e.getUTCDate(), new Date(Date.UTC(bk.getUTCFullYear(), bk.getUTCMonth() + 1, 0)).getUTCDate()) + 1);
+    const e1 = new Date(e); e1.setUTCDate(e1.getUTCDate() + 1);
+    const lo = D8(bk), hi = D8(e1), D = oneroomDeals(F, lo).filter(t => t[0] < hi), w = D.filter(t => t[4] > 0).map(t => t[4]), j = D.filter(t => !(t[4] > 0) && t[3] > 0).map(t => t[3]);
     const r1 = v => v == null ? null : Math.round(v * 10) / 10, rn = v => v == null ? null : Math.round(v);
     const wr = /월\s*([\d,.]+)\s*만/.exec(hd.wr || ''), jd = valOf(hd.jd || '');
-    return { want: { rent: r1(median(w)), jeon: rn(median(j)), sgg: true, empty: !w.length && !j.length, per: `${ymAdd(to, -11)}-${to}` }, got: { per: hd.per, rent: wr ? +wr[1].replace(/,/g, '') : (hd.wr === '—' ? null : undefined), jeon: hd.jd === '—' ? null : jd == null ? undefined : jd, sgg: hd.R.g.test(String(hd.h || '').split(/\s+/).find(x => hd.R.g.test(x)) || ''), empty: !!hd.empty }, key: `${q.get('g')} 원룸 최근 12개월(${ymAdd(to, -11)}~${to})` }; }
+    return { want: { rent: r1(median(w)), jeon: rn(median(j)), sgg: true, empty: !w.length && !j.length, per: `${lo}-${end}` }, got: { per: hd.per, rent: wr ? +wr[1].replace(/,/g, '') : (hd.wr === '—' ? null : undefined), jeon: hd.jd === '—' ? null : jd == null ? undefined : jd, sgg: hd.R.g.test(String(hd.h || '').split(/\s+/).find(x => hd.R.g.test(x)) || ''), empty: !!hd.empty }, key: `${q.get("g")} 원룸 최근 12개월(${lo}~${end})` }; }
 };
 /** 정답 ↔ 화면: 정답의 모든 칸이 화면에도 있고(빠진 칸 = 화면에 안 보인 값 → 불일치) 값이 같아야 — 동·이름 같은 열쇠도 예외 없이 */
 const same = (a, b) => !!a && !!b && Object.keys(a).every(k => Object.prototype.hasOwnProperty.call(b, k) && b[k] !== undefined && a[k] === b[k]);

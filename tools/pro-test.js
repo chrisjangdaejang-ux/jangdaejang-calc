@@ -73,7 +73,7 @@ const ctx = {
   }
 };
 vm.createContext(ctx);
-const src = require('./pg-mock')(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')).replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;');   // 결제 흐름 검증은 판매를 연 상태로(잠금은 tools/paid-lock-test.js)
+const src = require('./pg-mock')(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')).replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;').replace('const FUTURE_SALE_OPEN = false;', 'const FUTURE_SALE_OPEN = true;');   // 결제 흐름 검증은 판매를 연 상태로(잠금은 tools/paid-lock-test.js) · 단지 리포트는 2차 출시(v184) 상태로(닫힘 검증은 tools/fv-sale-gate-test.js)
 vm.runInContext(src + '\n;globalThis.__T = { OC, PCX, PH, SH_P, hashOf, PRO_MAX_LINKS, PRO_FAKE };', ctx);
 const T = ctx.__T;
 const post = b => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(b) } }).s);

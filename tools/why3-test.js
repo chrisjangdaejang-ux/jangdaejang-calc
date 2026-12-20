@@ -82,12 +82,15 @@ not(four, '사례 36건', '구 흐름 과거 사례는 why3 에만');
 eq(N.build(f, Object.assign({}, C, { why3: false })).why3, undefined, 'why3:false 면 예전 설명 그대로');
 
 /* ⑤ 화면: 무료 = 제목 + 한 줄, 프리미엄 = 사실·과거 사례·그래서 + 시기별 표 */
+/* 미래가치 상세 리포트(유료) 안내는 미래가치 공개(2차 출시) 때만 — 대표 12/20 08:02. 꺼져 있으면 안내 줄 없음, 아래 내용 검증은 켠 상태(FUTURE_ENABLED)로 */
+not(N.html(R, { id: 't' }), '미래가치 상세 리포트(유료)', '꺼짐(1차 출시): 무료 화면에 유료 리포트 안내 줄 없음');
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true };
 const free = N.html(R, { id: 't' }), pro = N.html(R, { id: 't', premium: true });
 has(free, '<h3 class="w3-h">오를 이유 2 · 조심할 점 2 · 지켜볼 것</h3>', '칸 제목: 실제 개수');
 not(free, 'class="w3-d"', '무료: 근거 상세 없음');
 has(free, '미래가치 상세 리포트(유료)에서 볼 수 있어요', '무료: 유료 안내(미리 보기 칸이 없는 화면)');
 /* 유료 미리 보기(assets/premium-teaser.js): 실제 과거 사례 문장 한 줄 + 자세히 보기(유료), 자물쇠 없음 */
-globalThis.JDJ_SITE = { PAID_OPEN: false, PAY_REVIEW: true };
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: false, PAY_REVIEW: true };
 require('../assets/premium-teaser.js');
 const tz = N.html(R, { id: 't', premKey: 'a|b' });
 has(tz, 'class="jpt"', '미리 보기 칸');
@@ -98,7 +101,7 @@ eq(!!pv && R.why3.up.concat(R.why3.dn, R.why3.watch).some(x => pv.startsWith(x.t
 eq(R.why3.up.concat(R.why3.dn).some(x => pv.includes(x.o)), false, '미리 보기는 무료 한 줄과 겹치지 않음');
 not(tz, '🔒', '자물쇠 없음');
 not(tz, '곧 열려요', '심사용 결제 중에는 곧 열려요 없음');
-globalThis.JDJ_SITE = { PAID_OPEN: false, PAY_REVIEW: false };
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: false, PAY_REVIEW: false };
 has(N.html(R, { id: 't' }), '결제는 곧 열려요', '결제가 닫혀 있으면 곧 열려요');
 not(N.html(R, { id: 't', premium: true }), 'class="jpt"', '프리미엄 화면에는 미리 보기 칸 없음');
 delete globalThis.JDJ_TEASER; delete globalThis.JDJ_SITE;

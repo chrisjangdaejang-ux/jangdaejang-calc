@@ -12,7 +12,7 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 let ok = 0, bad = 0;
 const check = (m, c, x) => { if (c) ok++; else { bad++; console.log('실패:', m, x !== undefined ? JSON.stringify(x).slice(0, 400) : ''); } };
 
-globalThis.JDJ_SITE = { PAID_OPEN: false, PAY_REVIEW: true };
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: false, PAY_REVIEW: true };
 const C = require('../assets/products.js');
 
 /* ① 상품마다 설명이 빠짐없이 */
@@ -47,8 +47,8 @@ check('리포트가 실제로 세금 표·과거 사례·시나리오 칸을 그
 check('리포트 끝 준비 중 칸: 고정 문구가 아니라 실제로 빠진 것만(검증 결과 따라)', !/1~10년 가격 시나리오\(보수·기준·낙관\), 비슷한 조건이었던 과거 단지 사례 비교, 보유 기간별 세금/.test(PRR) && /soonText\(ctx\.AN\)/.test(PRR));
 check('info 칸: 단추 없이 내용만(결제 단추가 이미 있는 화면)', !C.box('single', { mode: 'info' }).includes('자세히 보기 (유료)'));
 check('결제 닫힘(심사용 결제 중)엔 곧 열려요 없음', !C.box('single').includes('곧 열려요'));
-globalThis.JDJ_SITE = { PAID_OPEN: false }; check('결제 닫힘 → 곧 열려요', C.box('single').includes('결제는 곧 열려요'));
-globalThis.JDJ_SITE = { PAID_OPEN: false, PAY_REVIEW: true };
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: false }; check('결제 닫힘 → 곧 열려요', C.box('single').includes('결제는 곧 열려요'));
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: false, PAY_REVIEW: true };
 check('없는 상품 → 빈 글자', C.box('nope') === '');
 check('표: 모든 상품 줄(listIf 설정이 꺼진 상품 — v94 충전형 판매 보류·아직 안 연 단건 결제 — 은 빼고)', C.LIST.every(p => !!p.listIf === !C.table().includes(`data-product="${p.id}"`)), C.LIST.filter(p => !!p.listIf === C.table().includes(`data-product="${p.id}"`)).map(p => p.id));
 
@@ -145,11 +145,11 @@ check('서버: 동의 전에는 "자동 결제돼요" 문구 안 보임', /!bbtP
 check('서버: 해지는 잠겨 있어도·로그인 없이(메일 링크 확인값)', /if \(b\.action === 'briefBuyerOff'\) return withLock\(\(\) => bbtOff\(b\)\);/.test(gs) && /safeEq\(bbtTok\(uh\), t\)/.test(gs));
 check('서버: 모든 안내 메일에 해지 링크', (gs.slice(gs.indexOf('function bbtDaily')).slice(0, 6000).match(/L\.off/g) || []).length >= 3);
 check('서버: 판매 잠금', /function bbtOn\(\) \{ return BUYER_TRIAL_ENABLED && billOn\(\); \}/.test(gs));
-globalThis.JDJ_SITE = { PAID_OPEN: true, BILLING_OPEN: true, BUYER_TRIAL_ENABLED: true };
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: true, BILLING_OPEN: true, BUYER_TRIAL_ENABLED: true };
 const on = C.briefCard('cy', { notice: '예시공고' });
 check('켜면: 구매 고객 칸이 30일 무료·따로 동의할 때만 유료', on.includes('구매 고객 30일 무료로 받기') && on.includes('bbt=1') && on.includes('따로 동의할 때만 유료'));
 check('켜도: 무료 결과 화면은 7일 무료 그대로', C.briefCard('free_cy', {}).includes('7일 무료로 받아 보기'));
-globalThis.JDJ_SITE = { PAID_OPEN: true, BILLING_OPEN: false, BUYER_TRIAL_ENABLED: true };
+globalThis.JDJ_SITE = { FUTURE_ENABLED: true, PAID_OPEN: true, BILLING_OPEN: false, BUYER_TRIAL_ENABLED: true };
 check('자동결제가 닫혀 있으면 켜도 안 보임', !C.briefCard('cy', {}).includes('30일 무료'));
 
 /* ⑥ 버전 */

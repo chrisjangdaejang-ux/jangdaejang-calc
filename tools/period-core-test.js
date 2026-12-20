@@ -35,10 +35,29 @@ check('③ 원룸 매매도 같은 기간(신고 중 달 뺌)', sd.n === 2 && sd
 /* ④ 화면 */
 const pg = rd('oneroom/index.html');
 check('④ 원룸 화면: period-core 를 계산 파일보다 먼저', pg.indexOf('period-core.js') > 0 && pg.indexOf('period-core.js') < pg.indexOf('oneroom-core.js'));
-check('④ 원룸 화면: 시세·매매를 완결월로 셈 + 기간·뺀 이유 표기', /O\.rentStats\(deals, cto, 12\)/.test(pg) && /O\.saleStats\(all, O\.closedTo\(to\), 12\)/.test(pg) && /data-n="period"/.test(pg) && /신고가 아직 들어오는 중이라 시세 계산에서 뺐어요/.test(pg) && /신고 중\(잠정\)/.test(pg));
+check('④ 원룸 화면: 시세·매매를 같은 날짜 창(priceWindow)으로 셈 + 실제 날짜 기간·최근 달 안내 표기', /win = O\.priceWindow\(\[f\.v, f\.o, f\.d\], got\)/.test(pg) && /O\.rentStats\(deals, win\)/.test(pg) && /O\.saleStats\(all, CUR\.win\)/.test(pg) && /data-n="period"/.test(pg) && /data-n="periodText"/.test(pg) && /PD\.priceLabel\(win, got\)/.test(pg) && /PD\.recentNote\(win, got\)/.test(pg) && /신고 중\(잠정\)/.test(pg));
+check('④ 원룸 화면: 달 이름만 쓰던 기간 글(ymKo ~ ymKo 계약)·\'신고 중이라 뺌\' 글 없음', !/신고가 아직 들어오는 중이라 시세 계산에서 뺐어요/.test(pg) && !/\(\$\{O\.ymKo\(to\)\}은 신고 중이라 뺌\)/.test(pg));
+
+/* ⑤ 실제 날짜 표시(대표 2026-12-20 08:02 '통계가 있는 날짜로 표기 — 12월 초 정도 아닌가?') */
+check('⑤ 날짜 읽기: 판 표시·ISO·점 표기 → YYYYMMDD · 틀린 날짜는 빈 값', P.ymdOf('2026-12-19/202611') === '20261219' && P.ymdOf('2026-12-20T07:08+09:00') === '20261220' && P.ymdOf('2026.12.19') === '20261219' && P.ymdOf('2026-02-30') === '' && P.ymdOf('') === '');
+check('⑤ 자료가 덮는 마지막 계약일 = min(끝 달 말일, 받은 날)', P.coverEnd('202611', '2026-12-19') === '20261130' && P.coverEnd('202612', '2026-12-19') === '20261219' && P.coverEnd('202602', '2026-03-05') === '20260228' && P.coverEnd('202402', '') === '20240229');
+check('⑤ 최근 12개월 날짜 창: 11/30 → 2025-12-01~2026-11-30 · 12/15 → 2025-12-16~ · 윤년 2/29 → 2023-03-01~', JSON.stringify(P.priceWin('20261130', 12)) === JSON.stringify({ from: '20251201', to: '20261130' }) && P.priceWin('20261215', 12).from === '20251216' && P.priceWin('20240229', 12).from === '20230301' && P.priceWin('20260331', 1).from === '20260301');
+check('⑤ 시세 기간 글 = \'2025년 12월 1일 ~ 2026년 11월 30일 계약 · 12월 19일까지 신고된 거래 기준\'', P.priceLabel(P.priceWin('20261130', 12), '2026-12-19/202611') === '2025년 12월 1일 ~ 2026년 11월 30일 계약 · 12월 19일까지 신고된 거래 기준', P.priceLabel(P.priceWin('20261130', 12), '2026-12-19/202611'));
+check('⑤ 최근 달 안내: 신고 기한이 남았으면 한 줄, 지났으면 없음', /가장 최근 달\(11월\) 계약은 신고 기한\(계약 뒤 30일\)이 남아 있어 앞으로 더 들어올 수 있어요/.test(P.recentNote(P.priceWin('20261130', 12), '20261219')) && P.recentNote(P.priceWin('20261130', 12), '20270105') === '');
+const vl = P.volLabel('202610', 12, '2026-12-19/202611');
+check('⑤ 거래량 비교 글 = 신고 끝난 달까지 실제 날짜 + 신고분 날짜 + 뺀 달 이유', vl.text === '2025년 11월 1일 ~ 2026년 10월 31일 계약 비교 · 12월 19일까지 신고분 · 11월 이후 계약은 신고 기한(계약 뒤 30일)이 남아 비교에서 뺐어요' && vl.yago.from === '20241101' && vl.yago.to === '20251031', vl);
+check('⑤ 거래량: 신고 기한이 이미 지난 뒤면 \'늦게 들어올 수 있어\'(사실과 다른 \'기한 전\' 안 씀)', /11월 이후 계약은 신고가 늦게 들어올 수 있어 비교에서 뺐어요/.test(P.volLabel('202610', 3, '2027-01-05').text) && P.volLabel('202610', 3, '2027-01-05').now.from === '20260801');
+check('⑤ 해 넘김: 받은 해가 다르면 연도까지', P.mdKo('20270102', '20261231') === '2027년 1월 2일' && P.mdKo('20261219', '20261130') === '12월 19일');
+const files2 = { v: { to: '202611', units: [['가동', '가빌라', '', '1', 0, 0, 0, 0, 0, 0, [[20261130, 25, 2, 1000, 70, 0], [20261115, 25, 2, 1000, 60, 0], [20261015, 25, 2, 1000, 50, 0], [20251201, 25, 2, 1000, 40, 0], [20251130, 25, 2, 1000, 1, 0]]]] }, o: { to: '202611', units: [] } };
+const win2 = O.priceWindow([files2.v, files2.o], "2026-12-19/202611"), sr2 = O.rentStats(O.rentDeals(files2, { band: '1', to: '202611' }), win2);
+check('⑤ 원룸 시세: 날짜 창 안(12/1~11/30, 신고 중인 11월 포함) 40·50·60·70 → 중간값 55 · 창 밖(전 해 11/30) 1 뺌', sr2.wolse.n === 4 && sr2.wolse.rent.med === 55 && sr2.from === '20251201' && sr2.to === '20261130', { n: sr2.wolse.n, med: sr2.wolse.rent.med, from: sr2.from, to: sr2.to });
+check('⑤ 원룸 창: 파일 끝이 다르면 가장 이른 끝(모든 파일이 같은 기간을 덮게)', O.priceWindow([{ to: '202612' }, { to: '202611' }], '2026-12-19').to === '20261130' && O.priceWindow([{ to: '202612' }], '2026-12-19').to === '20261219');
+const mapH = rd('map/index.html'), sp = rd('assets/stats-page.js');
+check('⑤ 지도 거래량: 실제 날짜 글(volLabel) — 출처·구 상세·순위 머리', /function volL\(\)\{[^\n]*PDC\.volLabel\(RC\.ymAdd\(vt, -1\), 12, IX\.updated\)/.test(mapH) && /data-n="volPeriod">\$\{esc\(VL\.text\)\}/.test(mapH) && /구별 거래량 증감\(\$\{VLh\.span\} 계약\)/.test(mapH) && /출처: 국토교통부 아파트 매매 실거래가\(직거래 제외\)\. \$\{esc\(VL\.text\)\}/.test(mapH));
+check('⑤ 통계 화면: 실제 날짜 글(volLabel) + 1년 전 같은 기간 날짜', /PDv\.volLabel\(v\.to,v\.months\|\|\+\$\('months'\)\.value,v\.asOf\)/.test(sp) && /pt\.id='periodText'/.test(sp) && /'1년 전 같은 기간: '\+PDv\.dayKo\(VL\.yago\.from\)/.test(sp));
 const map = rd('map/index.html'), st2 = rd('stats/index.html'), idx = rd('index.html');
 check('④ 지도: period-core 를 region-core 보다 먼저', map.indexOf('period-core.js') > 0 && map.indexOf('period-core.js') < map.indexOf('region-core.js'));
 check('④ 통계·홈: period-core 를 volume-core 보다 먼저', [st2, idx].every(h => h.indexOf('period-core.js') > 0 && h.indexOf('period-core.js') < h.indexOf('volume-core.js')));
-check('④ 서비스 워커에 period-core', rd('sw.js').includes("'./assets/period-core.js?v=1'"));
+check('④ 서비스 워커에 period-core(날짜 표시판)', rd('sw.js').includes("'./assets/period-core.js?v=2'") && [rd('oneroom/index.html'), map, rd('stats/index.html'), idx].every(h => h.includes('period-core.js?v=2')));
 console.log(`\nperiod-core-test: ${ok} 통과, ${bad} 실패`);
 process.exit(bad ? 1 : 0);

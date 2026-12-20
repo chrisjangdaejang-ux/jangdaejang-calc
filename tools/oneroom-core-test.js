@@ -49,9 +49,9 @@ const h2 = rd('assets/home2.js'), kinds = (h2.match(/var KINDS = \[([\s\S]*?)\n 
 check('홈 종류 11칸 · 원룸·투룸 → oneroom/', (kinds.match(/\['/g) || []).length === 11 && /\['oneroom\/', 'oneroom', '원룸·투룸'\]/.test(kinds), kinds.slice(-120));
 check('홈 줄 맞춤 규칙(휴대폰 마지막 칸 가로 전체 · 640~ 4·4·3)', /last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/.test(rd('assets/home2.css')) && /nth-child\(n\+9\) \{ grid-column: span 4; \}/.test(rd('assets/home2.css')), null);
 const sw = rd('sw.js');
-check('sw 캐시에 화면·계산 파일', sw.includes("'./oneroom/'") && sw.includes("'./assets/oneroom-core.js?v=2'"), null);
+check('sw 캐시에 화면·계산 파일', sw.includes("'./oneroom/'") && sw.includes("'./assets/oneroom-core.js?v=3'"), null);
 check('사이트맵·전체 기능·돌아가기 이름', /jangdaejang-calc\/oneroom\/</.test(rd('sitemaps/pages.xml')) && rd('all/index.html').includes('href="../oneroom/"') && rd('assets/back.js').includes("'oneroom/': ['원룸·투룸']"), null);
 const pg = rd('oneroom/index.html');
-check('화면이 같은 계산 파일을 씀', pg.includes('../assets/oneroom-core.js?v=2'), null);
+check('화면이 같은 계산 파일을 씀', pg.includes('../assets/oneroom-core.js?v=3'), null);
 check("화면 문구에 '실시간'·미래가치 점수 없음", !/실시간|미래가치 점수/.test(pg), null);
 console.log(bad ? `실패 ${bad}개` : '모두 통과'); process.exit(bad ? 1 : 0);

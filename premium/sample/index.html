@@ -15,8 +15,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
-<script src="../../assets/config.js?v=31"></script>
-<script src="../../assets/products.js?v=7"></script>
+<script src="../../assets/config.js?v=32"></script>
+<script src="../../assets/products.js?v=8"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 <style>.smp-badge{display:inline-block;background:#191F28;color:#fff;font-weight:900;font-size:13px;border-radius:8px;padding:3px 10px;letter-spacing:.04em}
 .smp{position:relative;border:2px dashed #C9CED6;border-radius:14px;padding:16px;margin:14px 0;background:repeating-linear-gradient(-45deg,#fff,#fff 18px,#FAFBFC 18px,#FAFBFC 36px)}
@@ -37,7 +37,16 @@
 (function(){
   var C = window.JDJ_PRODUCTS, main = document.getElementById('main'); if (!C) return;
   var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var id = new URLSearchParams(location.search).get('p') || 'single', p = C.get(id) || C.get('single');
+  /* 미래가치 상품(단지 리포트·비교 패키지)은 2차 출시 전 — 예시 대신 안내만(assets/products.js fv · config FUTURE_ENABLED) */
+  var id = new URLSearchParams(location.search).get('p') || '', p = C.get(id) || C.LIST[0];
+  if (id && !C.get(id) && (C.FV_IDS || []).indexOf(id) >= 0) {
+    document.title = '예시 보기 | 집예보';
+    main.innerHTML = '<div class="eyebrow">유료 상품 · 예시</div><h1>2차 출시 때 열려요</h1>'
+      + '<div class="msg info" role="status"><b>미래가치 상세 리포트·비교 패키지는 2차 출시 때 열려요.</b><br>단지의 앞날을 점수로 보여 드리는 기능이라, 과거 자료로 충분히 맞는지 확인을 마친 뒤 열어 드릴게요. 지금은 결제할 수 없어요.</div>'
+      + '<div class="btnrow"><a class="btn2 blue" href="../">유료 상품 전체 보기</a></div>';
+    return;
+  }
+  if (!p) return;
   document.title = '예시 보기 · ' + p.name + ' | 집예보';
   main.innerHTML = '<div class="eyebrow">유료 상품 · 예시</div><h1>' + E(p.name) + ' 예시</h1>'
     + '<p class="lead"><span class="smp-badge">예시</span> 아래 숫자와 이름은 모두 <b>가상으로 만든 예시</b>예요. 실제 단지·사람·공고가 아니고, 결제하면 고르신 대상의 실제 자료로 같은 모양을 받아요.</p>'

@@ -110,7 +110,11 @@ try {
 const t = r.today_stat;
 check('오늘의 통계 있음·문장·근거(출처·기간·방법)', t && t.text && t.title && t.basis && t.basis.source && t.basis.period && t.basis.method, t);
 check('신고 기한 지난 달 = 10월(12/19 기준)', S.closedMonth(S.parseKst(NOW)) === '202610' && S.closedMonth(S.parseKst('2027-01-02T09:00+09:00')) === '202611' && S.closedMonth(S.parseKst('2026-12-30T09:00+09:00')) === '202610');
-check('근거 기간 = 2026년 10월 vs 2025년 10월', t.basis.period === '2026년 10월 vs 2025년 10월');
+/* 대표 2026-12-20 08:02 '통계가 있는 날짜로 표기' — 달 이름만이 아니라 실제 계약 날짜와 신고분 날짜(아파트 매매 원천 마지막 성공 시각) */
+check('근거 기간 = 실제 날짜(2026년 10월 1일 ~ 31일 계약 vs 2025년 10월 1일 ~ 31일 계약 · ○월 ○일까지 신고분)', /^2026년 10월 1일 ~ 31일 계약 vs 2025년 10월 1일 ~ 31일 계약 · \d{1,2}월 \d{1,2}일까지 신고분$/.test(t.basis.period) && t.basis.from === '20261001' && t.basis.to === '20261031', t.basis);
+check('근거 기간: 달 이름만 쓰던 예전 글 없음', !/^2026년 10월 vs/.test(t.basis.period) && !/^2026년 10월 (전국|아파트)/.test(t.text), t.text);
+check('문장 맨 앞 = 실제 계약 날짜', /^2026년 10월 1일 ~ 31일 계약 기준, /.test(t.text), t.text);
+check('신고분 날짜 = 아파트 매매 원천 마지막 성공 날(2026-12-19 05:12 → 12월 19일)', / · 12월 19일까지 신고분$/.test(t.basis.period) && t.basis.got === '2026-12-19', t.basis);
 check('문장 숫자 = 원자료 숫자', (() => { const a = t.area.code; if (a === '00') return /건/.test(t.text); const m = JSON.parse(fs.readFileSync(path.join(raw, 'manifest.json'), 'utf8'))[a]; return t.text.indexOf(m['202610'].n.toLocaleString('en-US') + '건') > 0 && t.text.indexOf(m['202510'].n.toLocaleString('en-US') + '건') > 0; })(), t.text);
 const ks = new Set(); for (let d = 10; d < 16; d++) { const x = S.build({ raw, site, now: `2026-12-${d}T12:00+09:00` }).today_stat; if (x) ks.add(x.k); }
 check('날마다 돌아가며 다른 사실(3가지)', ks.size === 3, [...ks]);

@@ -39,7 +39,7 @@
 <script src="assets/track.js?v=3"></script>
 <script src="assets/stat.js?v=8"></script>
 <script src="assets/agents.js"></script>
-<script src="assets/config.js?v=31"></script>
+<script src="assets/config.js?v=32"></script>
 <script>/* 새 홈 미리 보기(engine #49·docs/collab/40-home-simplify.md): assets/config.js HOME2_ENABLED 가 true 이거나 이 기기 미리 보기(주소 끝 ?preview=home2, 끄기 ?preview=off)일 때만 새 홈(assets/home2.js)을 실어요. 아니면 지금 홈 그대로 */
 (function(){var S=window.JDJ_SITE||{},q=location.search,on=S.HOME2_ENABLED===true;try{if(/[?&]preview=home2(&|$)/.test(q))localStorage.setItem('jdj_home2_preview','1');if(/[?&]preview=off(&|$)/.test(q))localStorage.removeItem('jdj_home2_preview');on=on||localStorage.getItem('jdj_home2_preview')==='1';}catch(e){}
 if(!on)return;document.documentElement.classList.add('home2');document.write('<link rel="stylesheet" href="assets/home2.css?v=4"><script src="assets/assistant-core.js?v=24" defer><\/script><script src="assets/temp-core.js?v=1" defer><\/script><script src="assets/home2.js?v=6" defer><\/script>');})();</script>
@@ -63,7 +63,7 @@ if(!on)return;document.documentElement.classList.add('home2');document.write('<l
 <script src="assets/factors-core.js?v=1" defer></script>
 <script src="assets/brief-core.js?v=12" defer></script>
 <script src="assets/today-core.js?v=1" defer></script>
-<script src="assets/period-core.js?v=1" defer></script>
+<script src="assets/period-core.js?v=2" defer></script>
 <script src="assets/volume-core.js?v=5" defer></script>
 <script src="assets/quiz-core.js?v=1" defer></script>
 <script src="assets/quiz-pick.js?v=1" defer></script>
@@ -441,7 +441,7 @@ body.lay-home .sit>a:hover,body.lay-home .sit>a.swpick-on{background:var(--blue-
   </section>
   <div class="h-end">
   <p class="premlink pl-comm"><a href="mine/?t=v" data-track="home_to_villa_price">빌라(연립·다세대) 실거래 시세 보기 ›</a> · <a href="mine/?t=c" data-track="home_end_comm">상가·통건물 실거래 시세와 상권 흐름 보기 ›</a> · <a href="map/?k=bld" data-track="home_end_bmap">지도로 보기 ›</a></p>
-  <p class="premlink pl-prem"><a href="premium/#freepaid" data-track="home_to_premium">무료로 쓰는 기능 · 유료 기능(미래가치 상세 리포트) 안내 ›</a></p>
+  <p class="premlink pl-prem" data-fv hidden><a href="premium/#freepaid" data-track="home_to_premium">무료로 쓰는 기능 · 유료 기능(미래가치 상세 리포트) 안내 ›</a></p>
   <div class="jas-in" data-ad-slot="home_end" data-ad-cat="home" hidden></div>
   <section class="hshare" id="homeShare" aria-labelledby="hshareT">
     <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>

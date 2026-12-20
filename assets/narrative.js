@@ -1344,7 +1344,9 @@
   }
   function w3teaser(W, o) {
     const T = root.JDJ_TEASER;
-    if (!T) return `<p class="w3-pro">항목별 숫자와 과거 시기별 결과는 미래가치 상세 리포트(유료)에서 볼 수 있어요.</p>`;
+    /* 미래가치 상세 리포트는 2차 출시(assets/products.js fv · config FUTURE_ENABLED) — 꺼져 있으면 안내 줄도 없음 */
+    const fvSell = !!(root.JDJ_FV_ON ? root.JDJ_FV_ON() : (root.JDJ_SITE || {}).FUTURE_ENABLED === true);
+    if (!T) return fvSell ? `<p class="w3-pro">항목별 숫자와 과거 시기별 결과는 미래가치 상세 리포트(유료)에서 볼 수 있어요.</p>` : '';
     const x = [...W.up, ...W.dn, ...W.watch].find(v => v && v.d && (v.d[0] || v.d[1]));
     const pv = x ? w3pick(x, T) : '';
     return T.html({ product: 'single', preview: pv ? `${x.t} — ${pv}` : '', key: o.premKey, track: o.premTrack || 'nar_to_premium' });   // 담긴 내용·가격·환불은 assets/products.js
