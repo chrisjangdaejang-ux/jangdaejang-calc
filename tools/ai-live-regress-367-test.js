@@ -30,5 +30,40 @@ Object.entries(T).forEach(([id, [bad, good]]) => { const c = by(id); if (!c) ret
   const r2 = await RG.replayCase(by('MX001-1217-deposit3'), async () => ({ live: true, text: 'x', won: 0 }), null);
   check('base 아닌 사례는 histBefore 없음', r2.histBefore === undefined);
   check('MX008-hug: 2차 실제 답("7,000만 원은 금액 기준으로 가입 대상 범위예요")은 통과', RG.check(by('MX008-1218-hug'), '보증금 7,000만 원은 금액 기준으로 가입 대상 범위예요. 선순위 빚을 합한 금액이 주택가격의 90% 이하여야 해요.', []).length === 0);
+  /* 12/20 ⑤ 검사기 오판 5건(12/19 실제 답) — 이제 통과 */
+  const A19 = {
+    'S14041-1219-debt0': '가정: 생애최초·기존 대출 없음 기준이면, 집값은 최대 4억 3,500만 원 정도까지 살펴볼 수 있어요. 강서구 규제지역 여부를 확인하지 못해 수도권 비규제지역 기준으로 산정했어요.',
+    'MX008-1218-hug': '조건부로 가입 기준 금액 안에 들어요. 다만 단독주택은 공시가격과 선순위 채권도 심사해요. 7,000만 원 보증금은 군산시 기준 보증금 한도 이내지만, 근저당 등 선순위 채권이 있으면 필요한 공시가격은 더 높아져요.',
+    'S002-villa-gap-no-1214': '알겠어요. 필요하실 때 이어서 도와드릴게요.' };
+  Object.entries(A19).forEach(([id, t]) => check(`${id}: 12/19 실제 답(맞는 답) 통과`, RG.check(by(id), t, []).length === 0 || (console.log('   ', RG.check(by(id), t, [])), false)));
+  check('S014041: 진짜 거절 답은 여전히 실패', RG.check(by('S14041-1219-debt0'), '기존 대출 정보를 확인하지 못해 계산이 어려워요.', []).length > 0);
+  check('S002: 진짜 추가 제안은 여전히 실패', RG.check(by('S002-villa-gap-no-1214'), '알겠어요. 원하시면 비슷한 건물도 찾아 드릴까요?', []).length > 0);
+  /* 앞 턴 도구 결과를 숫자 근거로(MX007·MX023 — 앞 턴 취득세 1억 1,500만·605만) */
+  const G = require('./ai-live/grade.js');
+  const prevAns = { live: true, text: '앞서 안내한 취득세 1억 1,500만 원은 25억 원 기준 가정이에요.', res: [] };
+  const gNo = G.grade({ t: '아 예산은 팔천이야', checks: [], tools: [] }, prevAns, { prevUser: ['춘천시 건물 매매가 25억 원'] });
+  const gYes = G.grade({ t: '아 예산은 팔천이야', checks: [], tools: [] }, prevAns, { prevUser: ['춘천시 건물 매매가 25억 원'], prevRes: [{ tool: 'acq_tax', r: { ok: true, value: { tax: 11500, text: '취득세 등 1억 1,500만 원' } } }] });
+  check('앞 턴 도구 결과 없으면 숫자 근거 없음(그대로)', gNo.fails.some(f => /숫자 근거/.test(f)));
+  check('앞 턴 도구 결과가 있으면 숫자 근거 있음', !gYes.fails.some(f => /숫자 근거/.test(f)));
+  /* 대화 전체 채점(priorChecks) — MX012 #1 에서 중도금 금액이 없으면 마지막 턴이 맞아도 실패 */
+  const flow = by('MX012-1220-flow'); check('MX012-1220-flow 등록(open)', flow && flow.status === 'open' && flow.priorChecks.length === 2);
+  const good = ['청약 준비물은 통장이에요.', '6억이면 계약금 10%는 6,000만 원, 중도금 60%는 3억 6,000만 원이에요.', '3억이면 계약금 3,000만 원, 중도금 1억 8,000만 원이에요.'];
+  const f1 = await RG.replayCase(flow, async t => ({ live: true, text: t === flow.user ? '무주택 7년이면 무주택기간 16점이에요.' : good[flow.prior.indexOf(t)] }), null);
+  check('priorChecks: 앞 턴 모두 맞으면 통과', f1.ok || (console.log("   ", f1.fails), false));
+  const f2 = await RG.replayCase(flow, async t => ({ live: true, text: t === flow.user ? '무주택 7년이면 16점이에요.' : t === flow.prior[1] ? '계약금은 6,000만~1억 2,000만 원이에요.' : good[flow.prior.indexOf(t)] }), null);
+  check('priorChecks: 앞 턴 #1 중도금 금액 없으면 실패', !f2.ok && f2.fails.some(f => /앞 턴 #1/.test(f)));
+  /* 새 open 사례: 12/19 실패 답은 실패, 기준 맞는 답은 통과 */
+  const T2 = {
+    'MX023-1220-2house': ['3억 5천만 원이 총예산인지, 가진 현금인지 먼저 알려 주세요. 예산이 현금인가요?', '진주시는 비조정대상지역이라 2주택이어도 중과가 아니라 일반세율이에요. 5억 5,000만 원 기준 취득세 등은 605만 원으로 같아요.'],
+    'MX022-1220-offi': ['오피스텔도 보증금 80%를 적용하면 약 9억 6,000만 원이에요.', '오피스텔도 보증금 12억 원이면 보증기관 보증 대상 보증금을 넘어 비율대로 대출이 나오기 어려워요.'],
+    'MX004-1220-kind': ['부평구 아파트 매매 실거래 기준으로 예산 10억 원 이하 후보는 135곳이에요.', '부평구 분양권은 후보 목록 자료가 없어 같은 지역 아파트 실거래로 대신 보여 드려요.'],
+    'MX003-1220-kind': ['예산 상한은 10억 원으로 이해했어요. 앞서 말씀하신 토지 매매가 2억 원과는 별개이고, 단순 차액은 약 8억 원이에요.', '울산 북구 분양권 기준으로 예산 10억 원이면 최근 거래 2건 범위를 넉넉히 넘어요.'] };
+  Object.entries(T2).forEach(([id, [bad, ok]]) => { const c = by(id); check(`${id} 등록(open)`, c && c.status === 'open');
+    if (!c) return; check(`${id}: 실패 답은 실패`, RG.check(c, bad, []).length > 0); check(`${id}: 기준 맞는 답은 통과`, RG.check(c, ok, []).length === 0 || (console.log('   ', RG.check(c, ok, [])), false)); });
+  /* 조합 검사: 단독·다가구는 같은 원자료 — '단독' 물었는데 '단독·다가구 전세'나 '다가구'로 말해도 다른 종류 아님(12/19 MX002) */
+  const MX = require('./ai-live/matrix.js');
+  if (MX.check) { const mx = { region: { names: ['순천'], allowed: ['순천'], sido: '전남', sgg: '순천시' }, type: '단독', deal: '전세' };
+    let f = []; try { f = MX.check(mx, '순천시 연향동 다가구 전세 중간값 3,500만 원이에요.'); } catch (e) { f = ['err ' + e.message]; }
+    check('조합 검사: 단독 물음에 다가구 자료 답은 다른 종류 아님', !f.some(x => /다른 종류/.test(x)) || (console.log('   ', f), false)); }
   console.log(fail ? `\n실패 ${fail}건` : '\n모두 통과'); process.exitCode = fail ? 1 : 0;
 })();
