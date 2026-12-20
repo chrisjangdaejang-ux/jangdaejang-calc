@@ -392,8 +392,13 @@ function pickDong(keepKey){
   $('danji').innerHTML = `<option value="">건물 선택 (${list.length}곳)</option>` + list.map(d => `<option value="${esc(d.key)}">${esc(R.bldName(d))} · ${esc(d.jibun)}</option>`).join('');
   $('danji').disabled = !list.length;
   /* 다른 화면(내 집 시세 오피스텔 탭)에서 넘어온 키는 건물 이름 표기가 다를 수 있어 동·지번이 같은 건물로 대신 */
+  if (keepKey && S.band && !grp.has(keepKey)){
+    $('res').hidden = false;
+    $('res').textContent = '선택한 건물을 찾지 못했어요. 건물과 평형을 다시 선택해 주세요.';
+    return;
+  }
   if (keepKey && !grp.has(keepKey)){ const p = String(keepKey).split('|'), alt = p[1] ? [...grp.keys()].find(k => k.startsWith(p[0] + '|' + p[1] + '|')) : null; if (alt) keepKey = alt; }
-  if (keepKey && grp.has(keepKey)){ $('danji').value = keepKey; showUnit(keepKey); }
+  if (keepKey && grp.has(keepKey)){ $('danji').value = keepKey; showUnit(keepKey, S.band); }
 }
 let qt = null;
 function runSearch(){
@@ -445,7 +450,13 @@ async function showUnit(key, band, opt){
   }
   if (!units.length){ $('res').hidden = false; $('res').innerHTML = '<div class="empty">이 단지의 전월세 자료를 찾지 못했어요.</div>'; return; }
   units = units.slice().sort((a, b) => a[4] - b[4]);
-  if (!band || !units.some(u => u[2] === band)){ const b84 = units.find(u => u[2] === '84㎡대'); band = (b84 || units.slice().sort((a, b) => (b[5] + b[6]) - (a[5] + a[6]))[0])[2]; }
+  if (band && !units.some(u => u[2] === band)){
+    CUR = null;
+    $('res').hidden = false;
+    $('res').textContent = '선택한 평형의 전월세 자료를 찾지 못했어요. 다른 평형을 선택해 주세요.';
+    return;
+  }
+  if (!band){ const b84 = units.find(u => u[2] === '84㎡대'); band = (b84 || units.slice().sort((a, b) => (b[5] + b[6]) - (a[5] + a[6]))[0])[2]; }
   S.key = key; S.band = band;
   const url = new URL(location.href); url.search = ''; url.searchParams.set('k', kind); url.searchParams.set('sd', S.sd); url.searchParams.set('g', S.code); url.searchParams.set('d', key); url.searchParams.set('b', band); history.replaceState(null, '', url);
   CUR = { kind, key, units, meta, d: grpD, code: S.code, h: null };
