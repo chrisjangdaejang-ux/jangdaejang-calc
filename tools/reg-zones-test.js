@@ -36,11 +36,11 @@ check('조정대상지역 = 투기과열지구와 같은 40곳', JSON.stringify(
 check('규제지역 목록(regList) 40곳', R.regList(D0).length === 40);
 check('분양가상한제(민간택지): 강남·서초·송파·용산만', JSON.stringify(R.listAt('cap', D0)) === JSON.stringify(['11170', '11650', '11680', '11710']));
 check('토지거래허가(아파트): 서울 25개 구 + 경기 15곳', R.listAt('thp', D0, true).length === 40, R.listAt('thp', D0, true).length);
-check('토지거래허가 기간: 서울·경기 12곳 2026.12.31까지, 동탄구·기흥구·구리시 2027.12.31까지',
-  R.thpRows('11440', D0).apt.until === '2026-12-31' && R.thpRows('41465', D0).apt.until === '2026-12-31' && ['41597', '41463', '41310'].every(c => R.thpRows(c, D0).apt.until === '2027-12-31'));
+check('토지거래허가 기간: 서울·경기 12곳 2027.6.30까지(12.18 재지정), 동탄구·기흥구·구리시 2027.12.31까지',
+  R.thpRows('11440', D0).apt.until === '2027-06-30' && R.thpRows('41465', D0).apt.until === '2027-06-30' && ['41597', '41463', '41310'].every(c => R.thpRows(c, D0).apt.until === '2027-12-31'));
 check('토지거래허가: 압구정·여의도·목동·성수 동 단위 2027.4.26까지', ['11680:압구정동', '11560:여의도동', '11470:목동', '11200:성수동1가'].every(x => { const [c, d] = x.split(':'); const r = R.thpRows(c, D0, d).dong; return r && r.until === '2027-04-26'; }));
 check('인천·부산은 지금 규제지역 아님', R.regulated('28185', D0) === false && R.regulated('26350', D0) === false);
-check('기간 끝날(연장 확인 필요) 안내: 2026.12.31 토지거래허가', (R.nextUntil(D0) || {}).d === '2026-12-31');
+check('기간 끝날(연장 확인 필요) 안내: 2027.4.26 토지거래허가(압구정·여의도·목동·성수)', (R.nextUntil(D0) || {}).d === '2027-04-26');
 
 /* ③ 같은 구, 거래 날짜에 따라 다름 */
 const S = (c, d) => R.status(c, d, { kind: 'apt' });
