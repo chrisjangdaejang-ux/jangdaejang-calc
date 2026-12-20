@@ -107,7 +107,7 @@
     const show = lock ? FREE_TRADES : (opts && opts.show) || 10;
     if (!list.length) {
       const md = m.monthDeals(u, months).slice(0, 12);
-      if (!md.length) return '<p class="jps-note">최근 3년 거래가 없어요.</p>';
+      if (!md.length) return frozenPage() ? '<p class="jps-note">최근 3년 거래가 없어요.</p>' : '<p class="jps-note">최근 3년간 신고된 매매 내역을 확인할 수 없습니다.</p>';
       return `<div class="jps-tbl"><table><thead><tr><th>월</th><th class="n">거래</th><th class="n">평당가</th><th class="n">환산</th></tr></thead><tbody>${md.map(x =>
         `<tr><td>${m.ymLabel(x.at)}</td><td class="n">${x.n}건</td><td class="n">${x.ppy ? x.ppy.toLocaleString() + '만' : '-'}</td><td class="n">${x.price ? m.won(x.price) : '-'}</td></tr>`).join('')}</tbody></table></div>`;
     }
@@ -115,11 +115,21 @@
     const dt = d => /^20\d\d\./.test(d) ? `<span class="jps-yy">20</span>${esc(d.slice(2))}` : esc(d);
     const PYc = 3.305785, sups = list.map(t => supAt(u, t.area)), anySup = sups.some(Boolean);
     const pyl = a => Math.round(a / PYc * 10) / 10, unitOf = (amt, a) => amt > 0 && a > 0 ? Math.round(amt * PYc / a) : 0;
-    const row = (t, i) => { const sp = sups[i], su = sp ? unitOf(t.amt, sp) : 0; return `<tr${i >= show ? ' class="jps-more" hidden' : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${sp ? `<b class="jps-pyh">${Math.round(sp / PYc)}평형</b><br><small>공급 ${Math.round(sp * 10) / 10}㎡ · 전용 ${t.area}㎡(${pyl(t.area)}평)</small>` : `전용 ${t.area}㎡<br><small>(${pyl(t.area)}평) · 평형 확인 중</small>`}${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? '<span class="jps-new" title="그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래">신고가</span>' : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${su ? `<br><small class="jps-pp">평형 기준 평당 ${su.toLocaleString()}만</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">전용 기준 3.3㎡당 ${t.ppy.toLocaleString()}만</small>` : ''}</td></tr>`; };
+    const frozen = frozenPage();
+    const supplyLabel = frozen ? '평형 기준 평당' : '평당가(공급)';
+    const netLabel = frozen ? '전용 기준 3.3㎡당' : '평당가(전용)';
+    const row = (t, i) => { const sp = sups[i], su = sp ? unitOf(t.amt, sp) : 0; return `<tr${i >= show ? ' class="jps-more" hidden' : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${sp ? `<b class="jps-pyh">${Math.round(sp / PYc)}평형</b><br><small>공급 ${Math.round(sp * 10) / 10}㎡ · 전용 ${t.area}㎡(${pyl(t.area)}평)</small>` : `전용 ${t.area}㎡<br><small>(${pyl(t.area)}평) · 평형 확인 중</small>`}${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? `<span class="jps-new" title="${frozen ? '그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래' : '같은 평형과 전용면적의 종전 최고가를 넘어선 거래'}">신고가</span>` : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${su ? `<br><small class="jps-pp">${supplyLabel} ${su.toLocaleString()}만${frozen ? '' : ' 원'}</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">${netLabel} ${t.ppy.toLocaleString()}만${frozen ? '' : ' 원'}</small>` : ''}</td></tr>`; };
     return `<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">평형·전용·층</th><th class="n">거래금액</th></tr></thead><tbody>${(lock ? list.slice(0, show) : list).map(row).join('')}</tbody></table></div>`
       + (lock ? auth().gate(`최근 거래 ${show}건을 보여 드렸어요. 나머지 <b>${list.length - show}건</b>과 3년보다 이전 시세는 <b>무료 로그인하면 전부 볼 수 있어요</b>. 결제는 필요 없어요.`, '카카오 간편 로그인(무료)하고 전부 보기', 'trades')
-        : list.length > show ? `<button type="button" class="jps-morebtn" data-jps-more>더보기 (${list.length - show}건 더)</button>` : '')
-      + `<p class="jps-note">평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요. ${anySup ? '평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요. 평형 기준 평당 = 거래금액 × 3.3058 ÷ 공급면적. ' : ''}${sups.some(x => !x) ? '평형 확인 중 = 건축물대장에서 이 면적의 공급면적을 아직 확인하지 못한 거래예요(짐작해서 채우지 않아요). ' : ''}국토교통부 실거래 신고 기준, 해제(취소) 신고 거래는 뺐어요. 전용 기준 3.3㎡당 = 거래금액 × 3.3058 ÷ 전용면적. 직거래는 목록에만 표시하고 시세 계산에서는 빼요.${ur.pend ? ` ${+ur.pend.slice(4, 6)}월 계약은 아직 신고 기간(계약 뒤 30일)이라 앞으로 더 들어올 수 있어요(시세 계산에는 아직 넣지 않았어요).` : ''}${list.some(t => t.hi) ? ' <span class="jps-new">신고가</span> = 그 전날까지 같은 평형·같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).' : ''}</p>`;
+        : list.length > show ? `<button type="button" class="jps-morebtn" data-jps-more>${frozen ? `더보기 (${list.length - show}건 더)` : `${list.length - show}건 더 보기`}</button>` : '')
+      + (frozen ? `<p class="jps-note">평당가는 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요. ${anySup ? '평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요. 평형 기준 평당 = 거래금액 × 3.3058 ÷ 공급면적. ' : ''}${sups.some(x => !x) ? '평형 확인 중 = 건축물대장에서 이 면적의 공급면적을 아직 확인하지 못한 거래예요(짐작해서 채우지 않아요). ' : ''}국토교통부 실거래 신고 기준, 해제(취소) 신고 거래는 뺐어요. 전용 기준 3.3㎡당 = 거래금액 × 3.3058 ÷ 전용면적. 직거래는 목록에만 표시하고 시세 계산에서는 빼요.${ur.pend ? ` ${+ur.pend.slice(4, 6)}월 계약은 아직 신고 기간(계약 뒤 30일)이라 앞으로 더 들어올 수 있어요(시세 계산에는 아직 넣지 않았어요).` : ''}${list.some(t => t.hi) ? ' <span class="jps-new">신고가</span> = 그 전날까지 같은 평형·같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).' : ''}</p>`
+        : (ur.pend ? `<p class="jps-note">${+ur.pend.slice(4, 6)}월 계약은 아직 신고 기간이 남아 있어 거래 건수가 늘어날 수 있습니다. 해당 월 거래는 목록에서 볼 수 있으며 시세에는 아직 반영되지 않았습니다.</p>` : '')
+        + `<details class="jps-note"><summary>평당가와 거래 기준 보기</summary>
+          <p>아파트 평당가는 보통 공급면적을 기준으로 계산합니다. 같은 집이라도 전용면적은 공급면적보다 작아 평당가가 더 높게 나옵니다. 거래금액을 면적(㎡)으로 나눈 뒤 3.3058을 곱하면 평당가가 됩니다.</p>
+          ${anySup ? '<p>건축물대장의 공급면적을 평으로 환산해 표시하므로 분양 당시 평형과 1평 안팎 차이가 날 수 있습니다.</p>' : ''}
+          ${sups.some(x => !x) ? '<p>‘평형 확인 중’은 건축물대장에서 공급면적을 확인하지 못한 경우입니다.</p>' : ''}
+          <p>국토교통부에 신고된 거래 중 해제된 계약은 제외했습니다. 직거래는 목록에 표시하되 시세 계산에서는 제외합니다.</p>
+          ${list.some(t => t.hi) ? '<p>신고가는 같은 평형과 전용면적에서 계약 전날까지의 최고가를 넘어선 가격입니다. 집예보가 확인한 거래 중 직거래는 제외합니다.</p>' : ''}</details>`);
   }
   // #109 공용 실거래: 기존 공개 전월세 개별 계약을 같은 목록에 연결.
   function rentIdentity(u) {
@@ -147,16 +157,16 @@
   }
   function rentTableHtml(rows,id,kind,opts) {
     const label=kind==='jeonse'?'전세':'월세';
-    const note='<p class="jps-note">최근 3년 개별 계약 자료 기준이에요. 이전 개별 계약은 아직 이 목록에 연결되지 않았어요. <a href="'+esc(rentHref(id))+'">전월세 시세 자세히 보기</a></p>';
-    if(rows===null)return '<p class="jps-note">이 단지·평형의 '+label+' 개별 자료를 확인하지 못했어요. 거래가 없다는 뜻은 아니에요.</p>'+note;
-    if(!rows.length)return '<p class="jps-note">확보한 최근 3년 자료에서 '+label+' 계약이 확인되지 않았어요.</p>'+note;
+    const note='<p class="jps-note">최근 3년간의 계약 내역입니다. <a href="'+esc(rentHref(id))+'">전월세 시세 자세히 보기</a></p>';
+    if(rows===null)return '<p class="jps-note">이 단지의 해당 평형에 대한 '+label+' 자료를 확인하지 못했습니다. 거래 여부는 알 수 없습니다.</p>'+note;
+    if(!rows.length)return '<p class="jps-note">조회한 자료에서 이 평형의 '+label+' 계약이 확인되지 않았습니다.</p>'+note;
     const lock=locked()&&rows.length>FREE_TRADES,show=lock?FREE_TRADES:(opts&&opts.show)||10,m=M();
     const row=(t,i)=>{
       const d=String(t[0]),date=d.slice(0,4)+'.'+d.slice(4,6)+(d.slice(6,8)==='00'?'':'.'+d.slice(6,8)),type=['신규','갱신'][t[5]]||'',rn=frozenPage()?'':renewTxt(t,kind,m);
       return '<tr'+(i>=show?' class="jps-more" hidden':'')+'><td class="jps-dt">'+esc(date)+(type?'<br><small>'+type+'</small>':'')+(rn?'<br><small class="jps-rn">'+esc(rn)+'</small>':'')+'</td><td class="n">'+esc(t[1])+'㎡'+(t[2]!=null?'<br><small>'+esc(t[2])+'층</small>':'')+'</td><td class="n"><b>'+esc(t[3]===0?'0원':m.won(t[3]))+'</b>'+(kind==='monthly'?'<br><small>월 '+esc(t[4].toLocaleString())+'만원</small>':'')+'</td></tr>';
     };
     return '<div class="jps-tbl"><table><thead><tr><th>계약일</th><th class="n">전용·층</th><th class="n">'+(kind==='monthly'?'보증금 / 월세':'전세보증금')+'</th></tr></thead><tbody>'+(lock?rows.slice(0,show):rows).map(row).join('')+'</tbody></table></div>'
-      +(lock?auth().gate('최근 계약 '+show+'건을 보여 드렸어요. 나머지 <b>'+(rows.length-show)+'건</b>은 무료 로그인하면 볼 수 있어요. 결제는 필요 없어요.','카카오 간편 로그인(무료)하고 더 보기','trades'):rows.length>show?'<button type="button" class="jps-morebtn" data-jps-more>더보기 ('+(rows.length-show)+'건 더)</button>':'')+note;
+      +(lock?auth().gate('최근 계약 '+show+'건을 보여 드렸어요. 나머지 <b>'+(rows.length-show)+'건</b>은 무료 로그인하면 볼 수 있어요. 결제는 필요 없어요.','카카오 간편 로그인(무료)하고 더 보기','trades'):rows.length>show?'<button type="button" class="jps-morebtn" data-jps-more>'+(rows.length-show)+'건 더 보기</button>':'')+note;
   }
   /* 카드사 심사 중(engine #86·#258)에는 리포트 상품 화면(/premium/)의 표시 내용을 바꾸지 않음 — 등록 끝나면 이 줄 삭제 */
   const frozenPage = () => typeof location !== 'undefined' && /\/premium\//.test(location.pathname || '');
