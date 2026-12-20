@@ -33,8 +33,8 @@
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
 <script src="../../assets/config.js?v=32"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/pay.js?v=15"></script>
-<script src="../../assets/products.js?v=9"></script>
+<script src="../../assets/pay.js?v=16"></script>
+<script src="../../assets/products.js?v=10"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
 <body>
@@ -113,7 +113,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   const isCy = k => /^cy\d+$/.test((P.keyParse(k) || {}).band || '');   /* 청약 당첨 플랜: 평형 자리에 'cy'+공고번호 */
   if (plan === 'cy' ? !keys.every(isCy) : keys.some(isCy)) { location.replace(P.ROOT); return; }
   if (plan === 'cy') $('editLink').href = JB.SITE + 'chungyak/price/?no=' + P.keyParse(keys[0]).band.slice(2);
-  $('pList').innerHTML = keys.map(k => { const p = P.keyParse(k); return `<li><span><b>${esc(p.apt)}</b><small>${esc(p.dong)} · ${isCy(k) ? '청약 공고 분양가·입지 분석' : esc(p.band)}</small></span></li>`; }).join('');
+  $('pList').innerHTML = keys.map((k, i) => { const p = P.keyParse(k); return `<li><span><b>${plan === 'danji_pack' ? 'ABC'[i] + ' · ' : ''}${esc(p.apt)}</b><small>${esc(p.dong)} · ${isCy(k) ? '청약 공고 분양가·입지 분석' : esc(p.band)}</small></span></li>`; }).join('');
   try { sessionStorage.setItem('jdj_pay_back', location.pathname + location.search); } catch(e){}
   P.stat();
 

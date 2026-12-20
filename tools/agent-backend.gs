@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v188 변경 요약 한 줄(대표 2026-12-20 17:23 '1차에 팔자' — 비교 패키지를 검증 자료로 1차 판매, 가격 29,000원 그대로): 가격표 PRICE 에 danji_pack '단지 비교 패키지(검증 자료)' 29,000원(단지 2~3곳)을 새로 넣음 — 미래가치 비교 패키지(pack, 숨김 그대로)와 따로라 FUTURE_SALE_OPEN=false 여도 주문(createOrder)·결제창 대조(kcpExpect 'report')·열람(openReport)이 됨. 예측 맞히기 이용권은 1건 상품(단지 리포트·청약 당첨 플랜)만 그대로. 비교 숫자·PDF 는 화면(assets/danji-compare-core.js · danji-compare-pdf.js)이 공개 자료로 만들어 서버에는 새 자료·새 비밀값 없음. 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN)·다른 상품 그대로. 자동 배포. 되돌리기: v187. 시험: node tools/danji-compare-test.js
  * v187 변경 요약 한 줄(대표 2026-12-20 08:02 '1차 출시는 미래가치 노출 없음, 2차 출시 때'): FUTURE_OPEN=false(화면 config FUTURE_ENABLED 와 같은 값) 동안 모닝 브리핑 '미래가치 순위가 크게 오른 단지'·'지난 예측 성적'·관심 단지 '미래가치 등수'·단지 리포트 '미래가치 점수' 칸을 내보내지 않고, 비서 지시문 규칙 46 은 '단지별 미래가치는 2차 출시 때 열려요 + 지금 시세(recent_trades)로 안내, 점수·적중률 숫자 금지'. 시험: tools/fv-server-gate-test.js
  * v186 변경 요약 한 줄(대표 2026-12-20 10:12 '그래 지금 검증된 자료를 좀더 구체화 시켜서 상품을 만들자. pdf 다운받아 사용할수 있게' — 1차 유료 상품): 가격표 PRICE 에 danji '단지 리포트(검증 자료)' 9,900원(단지 1곳)을 새로 넣음 — 미래가치 상품(single·pack)과 따로라 FUTURE_SALE_OPEN=false 여도 주문(createOrder)·결제창 대조(kcpExpect 'report')·열람(openReport)이 됨. 미래가치 상품은 그대로 막힘. 예측 맞히기 리포트 이용권도 이 상품에 쓸 수 있게(quizVoucherUse). 리포트 숫자·PDF 는 화면(assets/danji-report-core.js · danji-report-pdf.js)이 공개 자료로 만들어 서버에는 새 자료·새 비밀값 없음. 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN)·다른 상품 그대로. 자동 배포. 되돌리기: v185. 시험: node tools/danji-report-test.js
  * v185 변경 요약 한 줄(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네' — 08:30 Cloudflare 발송은 푸시 서비스가 받았다(1/1)는 기록뿐, 휴대폰이 실제로 받았는지 알 길이 없었음): ① pushAck(인증 없음) — 서비스 워커가 원고 알림을 띄운 뒤 기기 번호·원고 id·해시를 알리면 발송 기록에 '기기 수신'(recv·recvBy 앞 6자)과 알림 신청 줄 마지막 도착일을 남김(시험 알림은 OM_TEST.ack) ② pushOmNoAck(PUSH_TOKEN) — Cloudflare 가 발송 뒤 10분 넘게 기기 수신이 없으면 원고마다 한 번 운영 메일 '대표 휴대폰 알림 수신 확인 없음'(대체물 없음) ③ pushDiag(PUSH_TOKEN) — 알림 신청 줄의 번호 앞 6자·호스트·만든날·마지막 도착·마지막 열림·대표·공개 키 여부만(주소·키 없음) ④ pushTestStatus 기록에 n·okN·via·recv·recvBy·noack. 새 트리거·유료 API 없음. 되돌리기: v184.
@@ -1570,6 +1571,7 @@ const PRICE = {
   single: { name: '단지 리포트', amount: 9900, min: 1, max: 1 },
   pack:   { name: '비교 패키지', amount: 29000, min: 2, max: 3 },
   danji:  { name: '단지 리포트(검증 자료)', amount: 9900, min: 1, max: 1 },   // v186 1차 유료 상품(대표 12/20 10:12) — 검증된 공공 자료 + PDF, 미래가치 점수 없음. FV_PRODUCTS 아님(FUTURE_SALE_OPEN 과 무관하게 주문됨)
+  danji_pack: { name: '단지 비교 패키지(검증 자료)', amount: 29000, min: 2, max: 3 },   // v188 1차 유료 상품 둘째(대표 12/20 17:23 '비교 패키지 1차에 팔자', 29,000원 그대로) — 검증된 공공 자료로 단지 2~3곳 나란히 + PDF, 미래가치 점수 없음. FV_PRODUCTS 아님(FUTURE_SALE_OPEN 과 무관하게 주문됨)
   cy:     { name: '청약 당첨 플랜', amount: 9900, min: 1, max: 1, cy: true, alias: ['청약 분양가 리포트'] }   // 청약 공고 1곳 — 키의 평형 자리가 'cy'+공고번호. 2026-11-27 이름만 바뀜(키 cy 그대로) — 예전 이름으로 저장된 주문도 alias 로 찾음
 };
 /* v184 미래가치 상품(단지 리포트·비교 패키지)은 2차 출시 — 대표 결정 2026-12-04·12/18, 2026-12-20 08:02 '지금 숨겨도 될 듯'(카드사 심사용으로도 열어 두지 않음).
@@ -15685,7 +15687,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v187';
+const SERVER_VERSION = 'v188';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

@@ -171,7 +171,9 @@
       const r12 = rows.filter(t => rwin && t.ymd >= rwin.from && t.ymd <= rwin.to), j12 = r12.filter(t => t.kind === '전세' && t.dep > 0), m12 = r12.filter(t => t.kind === '월세');
       R.rent = { recent: rows.slice(0, 5), win: rwin, label: P.priceLabel(rwin, rgot), n12: r12.length, nJ: j12.length, nM: m12.length,
         medJ: Math.round(median(j12.map(t => t.dep))), medMd: Math.round(median(m12.map(t => t.dep))), medMm: Math.round(median(m12.map(t => t.mon))),
-        newN: r12.filter(t => t.type === '신규').length, renewN: r12.filter(t => t.type === '갱신').length, all12: r12 };
+        newN: r12.filter(t => t.type === '신규').length, renewN: r12.filter(t => t.type === '갱신').length, all12: r12,
+        /* 전세 보증금 중간값을 신규·갱신 따로(단지 비교 패키지 — 갱신은 인상 상한이 있어 섞으면 시세가 낮게 보임) */
+        jNew: (a => ({ n: a.length, med: Math.round(median(a)) }))(j12.filter(t => t.type === '신규').map(t => t.dep)), jRenew: (a => ({ n: a.length, med: Math.round(median(a)) }))(j12.filter(t => t.type === '갱신').map(t => t.dep)) };
     } else R.rent = null;
     /* 월별 추이(최근 3년): 3개월 중간 평당가·그 달 거래수·표본 적은 달(3개월 거래 3건 미만)·구 전체 중간값 */
     const c = counts(u[7]), s = Array.isArray(u[6]) ? u[6].slice() : [];
