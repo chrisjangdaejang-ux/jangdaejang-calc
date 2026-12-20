@@ -605,7 +605,7 @@
   /* 대출 기본 가정 금리 하나(calc #385 H1 — 계산 카드 4% vs AI 본문 4.5%): 대출 계산기 엔진(loan-core ctx) 기본값을 계산 카드·이자 안내·AI 도구가 함께 씀 */
   const LOAN_DEF = () => root.JDJ_LOAN || (typeof require === 'function' ? (() => { try { return require('./loan-core.js'); } catch (e) { return null; } })() : null);
   /* 금리가 오르면 이자가 얼마나 느는지 묻는 말 — 오른 폭·대출 금액만으로 하는 단순 이자 계산(부동산 종류와 무관) */
-  const RATE_RISE_Q = f => /(금리|이자율|이율)/.test(f) && /(오르|올라|오를|인상|상승|뛰|올리)/.test(f) && /(얼마|늘|증가|부담|더내|더나가|차이|몇)/.test(f) && !/(한도|LTV|DSR|빌릴|빌려|얼마까지)/i.test(f);
+  const RATE_RISE_Q = f => /(금리|이자율|이율)/.test(f) && /(오르|올라|오를|인상|상승|뛰|올리)/.test(f) && (/(얼마|늘|증가|부담|더내|더나가|차이|몇)/.test(f) || /(오르면|올라가면|오른다면|인상되면|올리면)(요|\?|？)?$/.test(f.replace(/[.!]+$/, ''))) && !/(한도|LTV|DSR|빌릴|빌려|얼마까지)/i.test(f);   // '…금리 1%p 오르면?'처럼 묻는 말 없이 끝나도(운영 점검 12/20)
   /** 금리 인상 이자 계산의 대출 금액 — 공용 금액 역할 표에서 기존 대출(잔액) 또는 대출 원금(원리금·납입액·소득·매매가 아님) */
   const ratePrincipal = t => { const D = DSC(); if (!D || !D.amountsOf) return null; try { const am = D.amountsOf(t, { moneys, extract }); return am.filter(a => a.role === 'debt' && !a.unclear).pop() || D.principalOf(t, { moneys, extract }); } catch (e) { return null; } };
   const DEF_RATE = () => { const D = DSC(); return D && D.defRate ? D.defRate(LOAN_DEF()) : 4; };
@@ -2585,7 +2585,7 @@
           ex: '잔금 날 집주인이 새로 대출을 받으면 그 근저당이 내 전입신고(다음 날 효력)보다 앞설 수 있어요 — 계약서에 "잔금 다음 날까지 담보 설정 금지" 특약을 넣으세요. 매매 시세와 보증금을 알려 주시면 전세가율과 보증보험 가능 여부를 계산해 드려요.',
           src: ['lh3', { nm: '주택임대차보호법 제3조의7(임대인의 정보 제시 의무)', url: 'https://www.law.go.kr/법령/주택임대차보호법/제3조의7' }, { nm: '국세징수법 제109조(미납국세 등의 열람)', url: 'https://www.law.go.kr/법령/국세징수법/제109조' }, 'hug', { nm: '찾기쉬운 생활법령정보 — 부동산등기부 확인', url: 'https://www.easylaw.go.kr/CSA/template/hwp/csm/649/3-1-2-15/parsed/content.view.html' }],
           asOf: '2026년 12월 16일 국가법령정보센터·HUG 상품개요 확인' }; } },
-    { id: 'kb_loan_inv', sc: 'loan_limit', tool: true, when: (f, t) => /(월|매달|매월|한달|달마다)/.test(f) && /(상환|갚|납입|원리금|낼수|낼돈)/.test(f) && /(빌릴|빌려|대출받을|원금|얼마까지|한도|최대)/.test(f) && /(계산|공식|얼마|방법|역산|몇|구하|어떻게)/.test(f) && !existingPay(t),   // 기존 대출 매달 납입액·1년 원리금을 알려 주는 말은 '월 상환액 → 빌릴 원금' 공식이 아님(calc #385 H1 실제 AI 50538689636 MON#1)
+    { id: 'kb_loan_inv', sc: 'loan_limit', when: (f, t) => /(월|매달|매월|한달|달마다)/.test(f) && /(상환|갚|납입|원리금|낼수|낼돈)/.test(f) && /(빌릴|빌려|대출받을|원금|얼마까지|한도|최대)/.test(f) && /(계산|공식|얼마|방법|역산|몇|구하|어떻게)/.test(f) && !existingPay(t),   // 기존 대출 매달 납입액·1년 원리금을 알려 주는 말은 '월 상환액 → 빌릴 원금' 공식이 아님(calc #385 H1 실제 AI 50538689636 MON#1)
       make: (f, t, M) => {
         /* 공용 금액 역할 표: 새 대출에 감당할 월 상환액(payCap)이 역산 금액, 기존 대출 매달 납입액·1년 원리금은 DSR 에서 따로 빼는 부담(ChatGPT 12/20 06:33) */
         const D0 = DSC(), AM = D0 && D0.amountsOf ? (() => { try { return D0.amountsOf(t, { moneys, extract }); } catch (e) { return []; } })() : [];
@@ -2734,11 +2734,20 @@
        전세 보증금으로 들어가는 계산('전세 3억 들어가려는데 전세대출 얼마')은 아래 rent_in(보통 80% 가정 계산) 그대로 */
     /* 금리가 오르면 이자가 얼마나 늘어요 — 부동산 종류와 상관없는 단순 이자 계산(대출 금액 × 오른 금리 ÷ 12, 이자만·변동금리 가정).
        상가·건물 대출 한도 차단(scope_loan)과 별개로 허용(ChatGPT 12/20 06:33 — MX029#2 '기존 대출 3천, 금리 오르면?'이 한도 차단에 같이 막혀 3천만 × 1% ÷ 12 = 월 2만 5천 원을 못 냄) */
-    { id: 'rate_rise', sc: '', tool: 1, when: (f, t) => RATE_RISE_Q(f) && !!ratePrincipal(t),
+    { id: 'rate_rise', sc: '', when: (f, t) => RATE_RISE_Q(f) && !!ratePrincipal(t),
       make: (f, t) => { const pr = ratePrincipal(t); if (!pr) return null;
-        const pm = /(\d+(?:\.\d+)?)\s*(?:%\s*p|%\s*포인트|퍼센트\s*포인트|%포|프로\s*포인트|%)\s*(?:만|정도|쯤)?\s*(?:더\s*)?(?:오르|올라|인상|상승|뛰|오를)/.exec(t), d = pm && +pm[1] > 0 && +pm[1] <= 10 ? +pm[1] : 1, P = pr.v;
+        /* '4%에서 5%로'는 오른 폭 1%p(5%p 아님) — 운영 pr-test 12/20 loan-21 */
+        const ft = /(\d+(?:\.\d+)?)\s*%\s*(?:에서|→|->|~)\s*(\d+(?:\.\d+)?)\s*%/.exec(t), fr = ft ? +ft[1] : null, to = ft ? +ft[2] : null;
+        const pm = ft ? null : /(\d+(?:\.\d+)?)\s*(?:%\s*p|%\s*포인트|퍼센트\s*포인트|%포|프로\s*포인트|%)\s*(?:만|정도|쯤)?\s*(?:더\s*)?(?:오르|올라|인상|상승|뛰|오를)/.exec(t);
+        const d = ft && to > fr && to - fr <= 10 ? Math.round((to - fr) * 100) / 100 : pm && +pm[1] > 0 && +pm[1] <= 10 ? +pm[1] : 1, P = pr.v;
         const W = w => { w = Math.round(w); const m = Math.floor(w / 10000), r = w % 10000; return r ? (m ? won(m).replace(/ 원$/, '') + ' ' : '') + r.toLocaleString('ko-KR') + '원' : won(m); };
         const mon = x => P * 10000 * x / 100 / 12;
+        /* 시작 금리를 알고 월 상환액·원리금을 물으면 원리금 균등 월 상환액 차이도(기간은 말한 값 또는 30년 가정) */
+        if (ft && to > fr && /(원리금|월\s*상환|상환액|매달\s*갚|월\s*납입)/.test(t)) { const ym = Array.from(String(t).matchAll(/(\d{1,2})\s*년/g)).find(x => +x[1] >= 2), y = ym ? +ym[1] : 30, n = y * 12;
+          const pmt = r => { const i = r / 100 / 12; return P * 10000 * i / (1 - Math.pow(1 + i, -n)); }, A = pmt(fr), B = pmt(to);
+          return { head: `대출 ${won(P)}, 금리가 연 ${fr}%에서 ${to}%로 오르면 월 상환액(${y}년 원리금 균등${ym ? '' : ' 가정'})이 약 ${W(A)}에서 ${W(B)}으로 한 달 약 ${W(B - A)} 늘어요`,
+            nums: [{ k: `연 ${fr}% → ${to}%`, v: `월 ${W(A)} → ${W(B)}`, s: `${won(P)} · ${y}년 원리금 균등` }, { k: '늘어나는 돈', v: `한 달 약 ${W(B - A)} · 1년 약 ${W((B - A) * 12)}` }, { k: '이자만 낸다면', v: `한 달 약 ${W(mon(d))} 늘어요`, s: `${won(P)} × ${d}%p ÷ 12` }],
+            ex: `${ym ? '' : '대출 기간을 말씀하지 않아 30년으로 계산했어요. '}남은 기간·상환 방식(원금 균등·거치)에 따라 늘어나는 금액이 달라져요. 변동금리 적용 시점과 가산금리는 대출 약정서에서 확인하세요.`, src: [] }; }
         return { head: `대출 ${won(P)}이면 금리가 ${d}%p 오를 때 이자가 한 달 약 ${W(mon(d))}(1년 약 ${W(mon(d) * 12)}) 늘어요`,
           nums: [{ k: `${d}%p 오르면`, v: `한 달 약 ${W(mon(d))} · 1년 약 ${W(mon(d) * 12)}`, s: `${won(P)} × ${d}% ÷ 12 — 이자만 기준` }].concat([0.5, 1, 2].filter(x => x !== d).map(x => ({ k: `${x}%p 오르면`, v: `한 달 약 ${W(mon(x))}`, s: '같은 식' }))),
           ex: `${pm ? '' : '오르는 폭을 말씀하지 않아 1%p로 계산했어요. '}변동금리이고 이자만 낸다고 가정한 값이에요 — 원리금을 함께 갚는 중이면 남은 기간에 따라 늘어나는 금액이 조금 달라지고, 고정금리라면 고정 기간 동안은 그대로예요. 실제 금리 변동 주기와 가산금리는 대출 약정서에서 확인하세요.`, src: [] }; } },

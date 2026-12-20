@@ -60,7 +60,8 @@ const J = x => JSON.stringify(x || {});
     const id = (GC.infoAnswer(q, { tool: true }) || {}).id || '';
     check(`가로채지 않음 '${q}'(${id || '없음'})`, !/^kb_(gap|registry|presale_member|rebuild_remodel|down_pay|shop_yield|gongsi|offi_yield|hai|cgt_timing|fraud|loan_inv)$/.test(id), id);
   }
-  check('새 안내는 실제 AI 도구에서만(규칙 경로 그대로)', Q.every(([q]) => !/^kb_/.test((GC.infoAnswer(q) || {}).id || '')), Q.map(([q]) => (GC.infoAnswer(q) || {}).id));
+  /* kb_loan_inv(월 상환액 → 빌릴 원금)는 AI 꺼진 길잡이에서도 답함 — 운영 점검 12/20(engine #381): '새 대출은 월 150만까지 감당, 얼마 빌려?'가 집값 질문으로 빠지던 것(calc #385) */
+  check('새 안내는 실제 AI 도구에서만(규칙 경로 그대로 — kb_loan_inv 만 길잡이에서도)', Q.every(([q]) => !/^kb_/.test(((GC.infoAnswer(q) || {}).id || '').replace(/^kb_loan_inv$/, ''))), Q.map(([q]) => (GC.infoAnswer(q) || {}).id));
 
   console.log(`asst-rule-knowledge2-test: 통과 ${ok} · 실패 ${bad}`);
   process.exit(bad ? 1 : 0);
