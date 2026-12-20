@@ -155,7 +155,7 @@ window.JDJ_SITE = {
 /* 미래가치 2차 출시(대표 12/04·12/18) — 창 제목·검색 설명(meta·ld+json)은 1차 화면에 맞춘 글이 기본이고, 미래가치를 켜면(FUTURE_ENABLED · ?preview=fv · jdj_fv_preview=1)
    원래 글([data-fv-text] 글자 · [data-fv-content] meta 내용)로 되돌려요. 설정 파일을 싣지 않는 순위(rank/)는 같은 처리를 화면 안에 둠(tools/fv-gate-test.js 가 대조). */
 /* 처음부터 숨겨 둔 미래가치 칸([data-fv][hidden])은 칸 모양(display:flex·grid)보다 우선해 숨김 — 홈·미래가치·소개·상품 안내 공용 */
-(function () { if (typeof document === 'undefined' || document.getElementById('jdjFvCss')) return; var s = document.createElement('style'); s.id = 'jdjFvCss'; s.textContent = '[data-fv][hidden],[data-fv-off][hidden]{display:none!important}'; (document.head || document.documentElement).appendChild(s); })();
+(function () { var D = typeof document === 'object' ? document : null; if (!D || typeof D.getElementById !== 'function' || typeof D.createElement !== 'function' || D.getElementById('jdjFvCss')) return; var s = D.createElement('style'); s.id = 'jdjFvCss'; s.textContent = '[data-fv][hidden],[data-fv-off][hidden]{display:none!important}'; var P = D.head || D.documentElement; if (P && P.appendChild) P.appendChild(s); })();
 window.JDJ_FV_ON = function () { try { var S = window.JDJ_SITE || {}; return S.FUTURE_ENABLED === true || /[?&]preview=fv(&|$)/.test(location.search) || localStorage.getItem('jdj_fv_preview') === '1'; } catch (e) { return false; } };
 window.JDJ_FV_RESTORE = function () {
   if (typeof document === 'undefined') return;
