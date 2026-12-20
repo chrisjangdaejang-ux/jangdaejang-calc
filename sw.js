@@ -147,6 +147,20 @@ self.addEventListener('pushsubscriptionchange', e => {
 });
 /* 알림에 원고가 실려 온 경우(대표 12/18 11:37 '사슬을 줄여라' — 서버가 08:00 에 원고 제목·첫 줄·id·해시를 암호화해 직접 실어 보냄):
    서버에 다시 묻지 않고 바로 띄우고, 화면이 같은 원고를 보여 주도록 [오늘, id, 해시]만 남겨요(화면이 사이트 원고 파일의 해시를 다시 확인). 모양이 틀리면 예전 길 */
+/* 12/20 서버 v185 기기 수신 확인(대표 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네' — 푸시 서비스가 받았다는 기록만 있고 휴대폰이 받았는지 몰랐음):
+   대표 원고(om)·시험 알림(omt)을 띄운 뒤 이 기기 번호(알림 주소 SHA-256 앞 32자 — 서버 알림 신청 줄 번호와 같음)와 원고 id·해시만 서버에 알림. 본문·주소는 보내지 않음 */
+async function pushAckSend(o) {
+  try {
+    if (!o || (o.t !== 'om' && o.t !== 'omt')) return;
+    const sub = await self.registration.pushManager.getSubscription(); if (!sub || !sub.endpoint) return;
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(sub.endpoint))));
+    const id = Array.from(h).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
+    const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
+    if (!/^https:\/\/script\.google\.com\//.test(String(api || ''))) return;
+    const body = o.t === 'omt' ? { action: 'pushAck', t: 'omt', id } : { action: 'pushAck', t: 'om', id, mid: o.mid, msha: o.msha };
+    await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) }).catch(() => null);
+  } catch (err) {}
+}
 function omPayload(e) {
   try {
     const j = e && e.data ? e.data.json() : null;
@@ -159,7 +173,8 @@ function omPayload(e) {
 async function omShow(o) {
   if (o.t === 'omt') return { title: o.ti || '집예보 비서 시험 알림', body: o.bd || '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다', pv: true, id: 'omt' };   // 시험: omsend 를 덮어쓰지 않음(내일 원고 표시에 영향 없음)
   const dy = o.t === 'dy';   // dy = 모든 사용자 공용 아침 원고(daily-msg.json) — 화면이 kv/dysend 로 같은 원고(id·해시)를 보여 줌
-  try { await asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]); } catch (err) {}
+  /* 12/20: 기기 저장소(IndexedDB)가 늦거나 멈춰도 알림은 꼭 뜨게 — 저장은 1.5초까지만 기다림 */
+  try { await Promise.race([asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]), new Promise(r => setTimeout(r, 1500))]); } catch (err) {}
   return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid };
 }
 /* 12/18 engine #410 고객 제보 회신 {t:'rp', rid, ti, bd, re} — 내 비서 대화 줄(inbox)에 넣고, 닉네임(jdj_asst/kv/nick)이 있으면 '○○님' */
@@ -189,7 +204,8 @@ async function rpShow(o) {
 self.addEventListener('push', e => {
   const om = omPayload(e), rp = om ? null : rpPayload(e);
   e.waitUntil((om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
-    .then(t => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: true, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: asstUrl(t.pv, t.id) } })));
+    .then(t => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: true, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: asstUrl(t.pv, t.id) } }))
+    .then(() => pushAckSend(om)));   // 알림을 띄운 뒤에만 수신 확인(띄우기 실패면 확인을 보내지 않아 경보가 감)
 });
 /* 알림 누름 → 내 비서 열기. 이미 열린 창이 있어도 '진짜로 새로 불러오기'(주소에 n=시각을 붙여 같은 쪽 안 이동이 되지 않게).
    예전엔 주소 끝(#m=)만 다른 주소로 옮겨서 브라우저가 새로 불러오지 않고 열려 있던 예전 판 화면을 그대로 앞으로 가져왔어요
