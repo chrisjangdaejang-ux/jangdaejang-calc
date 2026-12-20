@@ -2,6 +2,9 @@
 // #450. Audit old and new files. Exclude unverified pairs from every verdict.
 'use strict';
 const fs = require('node:fs');
+// Standalone #453 must not silently score new mixed searches with an old grader.
+const pair = fs.existsSync(require('node:path').join(__dirname,'../ai-live/pair-check.js'))
+  ? require('../ai-live/pair-check.js') : null;
 const questions = require('../ai-live/sets/rent-450.json');
 const {turnsOf}=require('../../assets/asst-llm-eval.js');
 const regions='서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주'.split(' ');
@@ -33,6 +36,12 @@ function report(doc){
     if(!calls.length)reasons.add('전세 검색 기록 없음');
     for(const call of calls){
       const a=call.args||{}, data=parsed(call.r), head=String(data?.value?.head||'').trim();
+      if(data?.value?.rentScope){
+        const issue = pair?.mixedIssue ? pair.rentIssue(t,[call],r.text) : '유형 통합 검색 채점기 확인 필요';
+        if (issue) reasons.add(issue);
+        else for (const kind of Object.keys(data.value.rentScope.counts)) kinds.add(kind);
+        continue;
+      }
       if(!names.includes(a.region) ||
         (region==='광주' && /^(경기(도)?\s*)?광주시(?:\s|$)/.test(head)) ||
         (region==='제주' && /^(제주(도|특별자치도)?\s*)?(제주시|서귀포시)(?:\s|$)/.test(head))) reasons.add('조회 지역 불일치');

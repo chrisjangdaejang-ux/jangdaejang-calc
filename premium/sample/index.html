@@ -63,7 +63,7 @@
       + '<button type="button" class="btn2 blue" id="pvBtn" style="width:100%">미리 보기 PDF 내려받기</button><p class="links" id="pvMsg" role="status" style="margin:6px 0 0"></p>';
     main.appendChild(bx);
     var S = window.JDJ_BASE.SITE, D = window.JDJ_BASE.DATA;   /* products.js 가 먼저 정해 둠 */
-    var need = ['period-core.js?v=2', 'station-near.js?v=2', 'life-view.js?v=5', 'trade-list.js?v=4', 'danji-report-core.js?v=4', 'danji-report-pdf.js?v=1'];
+    var need = ['period-core.js?v=2', 'station-near.js?v=2', 'life-view.js?v=5', 'trade-list.js?v=7', 'danji-report-core.js?v=4', 'danji-report-pdf.js?v=1'];
     var load = function () { return need.reduce(function (pr, f) { return pr.then(function () { return new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = S + 'assets/' + f; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }); }, Promise.resolve()); };
     var ex = null;
     fetch(D + 'data/index.json').then(function (r) { return r.json(); }).then(function (ix) { var e = ix.examples && ix.examples[0] && ix.examples[0][0]; if (e) { ex = { sd: e.sido, code: e.key[0], dong: e.key[1], apt: e.key[2], band: e.key[3] }; document.getElementById('pvName').textContent = e.label + ' ' + e.key[3]; } }).catch(function () {});
@@ -84,7 +84,7 @@
       + '<button type="button" class="btn2 blue" id="pvBtn" style="width:100%">미리 보기 PDF 내려받기</button><p class="links" id="pvMsg" role="status" style="margin:6px 0 0"></p>';
     main.appendChild(bx2);
     var S2 = window.JDJ_BASE.SITE, D2 = window.JDJ_BASE.DATA;
-    var need2 = ['period-core.js?v=2', 'station-near.js?v=2', 'life-view.js?v=5', 'trade-list.js?v=4', 'danji-report-core.js?v=4', 'danji-report-pdf.js?v=1', 'danji-compare-core.js?v=2', 'danji-compare-pdf.js?v=1'];
+    var need2 = ['period-core.js?v=2', 'station-near.js?v=2', 'life-view.js?v=5', 'trade-list.js?v=7', 'danji-report-core.js?v=4', 'danji-report-pdf.js?v=1', 'danji-compare-core.js?v=2', 'danji-compare-pdf.js?v=1'];
     var load2 = function () { return need2.reduce(function (pr, f) { return pr.then(function () { return new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = S2 + 'assets/' + f; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }); }, Promise.resolve()); };
     var ex2 = null;
     fetch(D2 + 'data/index.json').then(function (r) { return r.json(); }).then(function (ix) {

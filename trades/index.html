@@ -47,7 +47,9 @@ button.more[hidden]{display:none}
     <label>동<select id="fDong"></select></label>
     <label>단지·건물 이름<input type="text" id="fName" placeholder="이름 일부" autocomplete="off"></label>
     <label id="lArea">면적<select id="fArea"><option value="">전체</option><option value="0-40">40㎡ 이하(약 12평 이하)</option><option value="40-60">40~60㎡(약 12~18평)</option><option value="60-85">60~85㎡(약 18~26평)</option><option value="85-135">85~135㎡(약 26~41평)</option><option value="135-">135㎡ 넘음(약 41평 넘음)</option></select></label>
-    <label>기간<select id="fPer"><option value="3">최근 3개월</option><option value="6">최근 6개월</option><option value="12">최근 1년</option><option value="24">최근 2년</option><option value="36">최근 3년</option><option value="all">자료 전체</option></select></label>
+    <label>기간<select id="fPer"><option value="3">최근 3개월</option><option value="6">최근 6개월</option><option value="12">최근 1년</option><option value="24">최근 2년</option><option value="36">최근 3년</option><option value="60">최근 5년</option><option value="120">최근 10년</option><option value="all">자료 전체</option><option value="c">직접 날짜 고르기</option></select></label>
+    <label id="lFrom" hidden>시작일<input type="date" id="fFrom"></label>
+    <label id="lTo" hidden>끝일<input type="date" id="fTo"></label>
     <label id="lDeal" hidden>계약 종류<select id="fDeal"><option value="">전세·월세 모두</option><option value="j">전세만</option><option value="w">월세만</option></select></label>
     <label>정렬<select id="fSort"><option value="new">최근 계약 먼저</option><option value="hi">금액 높은 순</option><option value="lo">금액 낮은 순</option><option value="u">3.3㎡당 높은 순</option></select></label>
     <label class="ck" id="lDir"><input type="checkbox" id="fDir"> 직거래 빼기</label>
@@ -63,7 +65,7 @@ button.more[hidden]{display:none}
 <p class="muted">3.3㎡당 가격 = 거래가 × 3.3058 ÷ 면적, 평 = ㎡ ÷ 3.3058(소수 첫째 자리). 직거래(중개사 없이 당사자끼리 한 거래)는 목록에는 보이고, 중간값에서는 빼요. 신고 지연·해제(취소)에 따라 건수가 바뀔 수 있어요.</p>
 <p class="muted">자료: <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">국토교통부 실거래가 공개시스템</a> 신고 자료(해제 거래 제외) · 집예보 집계</p>
 </main>
-<script src="../assets/trade-list.js?v=4"></script>
+<script src="../assets/trade-list.js?v=7"></script>
 <script>
 (async function () {
   'use strict';
@@ -78,26 +80,51 @@ button.more[hidden]{display:none}
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   var base = JB.DATA;
   function get(p) { return fetch(base + 'data/' + p + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
-  var D = await Promise.all([get(K.file(g)), K.file2 ? get(K.file2(g)) : null, K.sup && T.preSupply ? T.preSupply(g, get) : null]);   // 평형(공급면적, 대표 12/20 13:12)
-  if (!D[0]) { $('status').textContent = '공개 거래 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
-  var ALL = T.rowsOf(k, D[0], D[1]);
-  if (!ALL.length) { $('status').textContent = '이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.'; return; }
-  var latest = ALL[0].date;
+  /* 원자료 전체 연도별 파일(tx, calc #454) — 색인이 있으면 고른 기간의 연도만 받고(기본 최근 1년), 없으면 지금 공개 파일 */
+  var TXI = K.tx ? await get('tx/' + K.tx + '/' + g) : K.silv ? await get('silv/' + g + '/index') : null, ALL, latest, loadedFrom = null;
+  if (TXI && K.silv) { if (!Array.isArray(TXI.years)) TXI = null; else TXI.to = (TXI.c || []).map(function (c) { return String(c.last || ''); }).filter(function (x) { return /^\d{8}$/.test(x); }).sort().pop() || ''; }   // 분양권 2007-06~ 전체(calc #455 같은 파일)
+  if (TXI && TXI.to) {
+    latest = TXI.to;
+    loadedFrom = from0 && from0 < T.periodFrom(latest, 12) ? from0 : T.periodFrom(latest, 12);
+    ALL = await T.loadTx(k, g, { idx: TXI, from: loadedFrom });
+  } else if (K.txOnly) { $('status').textContent = '이 지역의 ' + K.t + ' 공개 거래 자료가 아직 없어요.'; return; }
+  else {
+    var D = await Promise.all([get(K.file(g)), K.file2 ? get(K.file2(g)) : null, K.sup && T.preSupply ? T.preSupply(g, get) : null]);   // 평형(공급면적, 대표 12/20 13:12)
+    if (!D[0]) { $('status').textContent = '공개 거래 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
+    ALL = T.rowsOf(k, D[0], D[1]);
+  }
+  if (!ALL || (!ALL.length && !TXI)) { $('status').textContent = '이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.'; return; }
+  latest = latest || (ALL[0] && ALL[0].date) || '';
+  /** 고른 기간이 받아 둔 연도보다 앞이면 그 연도 파일만 더 받음(한 번 받은 연도는 다시 안 받음) */
+  async function ensure(from) {
+    if (!TXI || loadedFrom === '' || (from && loadedFrom && from >= loadedFrom)) return;
+    $('status').hidden = false; $('status').textContent = '고른 기간의 거래를 불러오는 중이에요.';
+    var R = await T.loadTx(k, g, { idx: TXI, from: from || '' });
+    if (R) { ALL = R; loadedFrom = from || ''; fillDong(); }
+  }
   /* 동 목록 */
-  var dongs = {}; ALL.forEach(function (r) { if (r.dong) dongs[r.dong] = (dongs[r.dong] || 0) + 1; });
-  var sel = $('fDong'); sel.innerHTML = '<option value="">' + (gu || '구') + ' 전체</option>' + Object.keys(dongs).sort().map(function (x) { return '<option>' + x.replace(/[<>&"]/g, '') + '</option>'; }).join('');
+  var sel = $('fDong'), dongs = {}, MULTI = null;
+  function fillDong() {
+    var keep = sel.value; dongs = {}; ALL.forEach(function (r) { if (r.dong) dongs[r.dong] = (dongs[r.dong] || 0) + 1; });
+    var multi = MULTI;
+    sel.innerHTML = '<option value="">' + (gu || '구') + ' 전체</option>' + Object.keys(dongs).sort().map(function (x) { return '<option>' + x.replace(/[<>&"]/g, '') + '</option>'; }).join('');
+    if (multi) sel.insertBefore(multi, sel.children[1]);
+    if (keep && (dongs[keep] || (multi && multi.value === keep))) sel.value = keep;
+  }
+  fillDong();
   if (d0.length === 1 && dongs[d0[0]]) sel.value = d0[0];
-  else if (d0.length > 1) { var o = document.createElement('option'); o.value = d0.join(','); o.textContent = d0.join('·'); sel.insertBefore(o, sel.children[1]); sel.value = o.value; }
+  else if (d0.length > 1) { var o = document.createElement('option'); o.value = d0.join(','); MULTI = o; o.textContent = d0.join('·'); sel.insertBefore(o, sel.children[1]); sel.value = o.value; }
   $('fName').value = n0;
   if (am && (am[1] || am[2])) { var ao = document.createElement('option'); ao.value = am[1] + '-' + am[2]; ao.textContent = (am[1] || '0') + '~' + (am[2] || '') + '㎡(말씀하신 평형)'; $('fArea').insertBefore(ao, $('fArea').children[1]); $('fArea').value = ao.value; }
   if (K.rent) { $('lDeal').hidden = false; $('lDir').hidden = true; $('fSort').options[3].hidden = true; }
   /* 기간: 주소에 기간이 있으면 그 기간(선택 칸 맨 위 '말씀하신 기간'), 없으면 최근 1년 */
   if (from0) { var po = document.createElement('option'); po.value = 'q'; po.textContent = T.dateKo(from0) + '~' + T.dateKo(to0 || latest); $('fPer').insertBefore(po, $('fPer').firstChild); $('fPer').value = 'q'; } else $('fPer').value = '12';
-  $('basis').textContent = '면적 기준: ' + (K.landFirst ? T.BASIS_SAY[K.land] + ' 먼저, ' + T.BASIS_SAY[K.basis] + '은 참고' : T.BASIS_SAY[K.basis] + (K.land ? ' · ' + T.BASIS_SAY[K.land] : '')) + '.' + (K.cap ? ' 이 종류는 공개 자료에 구 전체 최근 ' + K.cap + '건만 담겨 있어 그 안에서 보여 드려요.' : '') + (k === 'villa' ? ' 대지권 단가는 건물 카드 자료와 계약이 정확히 맞을 때만 보여 드려요.' : '');
+  $('basis').textContent = '면적 기준: ' + (K.landFirst ? T.BASIS_SAY[K.land] + ' 먼저, ' + T.BASIS_SAY[K.basis] + '은 참고' : T.BASIS_SAY[K.basis] + (K.land ? ' · ' + T.BASIS_SAY[K.land] : '')) + '.' + (K.cap && !TXI ? ' 이 종류는 공개 자료에 구 전체 최근 ' + K.cap + '건만 담겨 있어 그 안에서 보여 드려요.' : '') + (k === 'villa' ? ' 대지권 단가는 건물 카드 자료와 계약이 정확히 맞을 때만 보여 드려요.' : '');
   var shown = 0, cur = [];
   function cond() {
     var p = $('fPer').value, a = $('fArea').value.split('-');
-    return { dong: $('fDong').value, name: $('fName').value.trim(), from: p === 'q' ? from0 : p === 'all' ? '' : T.periodFrom(latest, +p), to: p === 'q' ? to0 : '', amin: a[0] || '', amax: a[1] || '', direct: $('fDir').checked ? 'x' : '', deal: K.rent ? $('fDeal').value : '' };
+    var cf = ($('fFrom').value || '').replace(/-/g, ''), ct = ($('fTo').value || '').replace(/-/g, '');
+    return { dong: $('fDong').value, name: $('fName').value.trim(), from: p === 'q' ? from0 : p === 'c' ? cf : p === 'all' ? '' : T.periodFrom(latest, +p), to: p === 'q' ? to0 : p === 'c' ? ct : '', amin: a[0] || '', amax: a[1] || '', direct: $('fDir').checked ? 'x' : '', deal: K.rent ? $('fDeal').value : '' };
   }
   function cmp(s) {
     if (s === 'hi') return function (a, b) { return (b.amt || b.dep || 0) - (a.amt || a.dep || 0); };
@@ -113,7 +140,7 @@ button.more[hidden]{display:none}
     if (K.rent) { if (s.jn) S.push(['전세 보증금 중간값', T.won(s.jmed), s.jn.toLocaleString('ko-KR') + '건']); if (s.wn) S.push(['월세 중간값', '월 ' + (s.wmon || 0).toLocaleString('ko-KR') + '만 원', '보증금 ' + T.won(s.wdep) + ' · ' + s.wn.toLocaleString('ko-KR') + '건']); }
     else { if (s.mn) S.push(['거래가 중간값', T.won(s.med), s.mn.toLocaleString('ko-KR') + '건' + (s.nd ? ' · 직거래 ' + s.nd + '건 제외' : '')]); if (K.sup) { S.push(['평형(공급) 기준 평당 중간값', s.smed ? T.won(s.smed) : '평형 확인 중', s.smed ? (s.sn < s.mn ? '평형 확인된 ' + s.sn.toLocaleString('ko-KR') + '건' : '보통 말하는 평당가') : '건축물대장 확인 전']); if (s.umed) S.push(['전용 기준 3.3㎡당 중간값', T.won(s.umed), '전용면적으로 나눈 값']); } else if (K.landFirst) { S.push([K.land + ' 3.3㎡당 중간값', s.lumed ? T.won(s.lumed) : '미확인', '땅 면적 기준']); if (s.umed) S.push([K.basis + ' 3.3㎡당 중간값', T.won(s.umed), '참고']); } else { if (s.umed) S.push([K.basis + ' 3.3㎡당 중간값', T.won(s.umed), '']); if (s.lumed) S.push([K.land + ' 3.3㎡당 중간값', T.won(s.lumed), '']); } }
     $('sum').innerHTML = S.map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b><span>' + x[2] + '</span></div>'; }).join('');
-    $('sumNote').textContent = (K.sup ? T.PYEONG_SAY + ' ' + T.SUP_SRC + ' ' : '') + '공개 자료는 ' + T.dateLong(latest) + ' 계약분까지 들어와 있어요.' + (ALL.pend && T.pendSay ? ' ' + T.pendSay(ALL.pend) : '') + (ALL.capped ? ' 이 종류는 구 전체 최근 ' + K.cap + '건(' + T.dateKo(ALL.capped) + ' 이후)만 공개 목록에 있어, 건수는 그 안에서 센 값이에요.' : '');
+    $('sumNote').textContent = (K.sup ? T.PYEONG_SAY + ' ' + T.SUP_SRC + ' ' : '') + (TXI ? T.txSay(k, ALL) + ' ' : '') + '공개 자료는 ' + T.dateLong(latest) + ' 계약분까지 들어와 있어요.' + (ALL.pend && T.pendSay ? ' ' + T.pendSay(ALL.pend) : '') + (ALL.capped ? ' 이 종류는 구 전체 최근 ' + K.cap + '건(' + T.dateKo(ALL.capped) + ' 이후)만 공개 목록에 있어, 건수는 그 안에서 센 값이에요.' : '');
     $('scope').textContent = [c.dong ? c.dong.replace(/,/g, '·') : (gu || '') + ' 전체', c.name ? '"' + c.name + '" 포함' : '', c.from ? T.dateKo(c.from) + '~' + T.dateKo(c.to || latest) : '자료 전체 기간'].filter(Boolean).join(' · ');
     var all = T.filter(ALL, { dong: c.dong, name: c.name, amin: c.amin, amax: c.amax, direct: c.direct, deal: c.deal }), st = T.statsTable(k, all, { to: latest });
     $('sHd').innerHTML = st.head.map(function (h) { return '<th scope="col">' + h + '</th>'; }).join('');
@@ -137,7 +164,14 @@ button.more[hidden]{display:none}
     $('more').hidden = shown >= cur.length;
     $('more').textContent = Math.min(50, cur.length - shown) + '건 더 보기';
   }
-  ['fDong', 'fArea', 'fPer', 'fSort', 'fDir', 'fDeal'].forEach(function (id) { $(id).addEventListener('change', render); });
+  async function onPer() {
+    var c = $('fPer').value === 'c'; $('lFrom').hidden = !c; $('lTo').hidden = !c;
+    if (c && !$('fFrom').value && latest) { var f1 = T.periodFrom(latest, 12); $('fFrom').value = f1.slice(0, 4) + '-' + f1.slice(4, 6) + '-' + f1.slice(6); $('fTo').value = latest.slice(0, 4) + '-' + latest.slice(4, 6) + '-' + latest.slice(6); }
+    await ensure(cond().from);
+    render();
+  }
+  ['fPer', 'fFrom', 'fTo'].forEach(function (id) { $(id).addEventListener('change', onPer); });
+  ['fDong', 'fArea', 'fSort', 'fDir', 'fDeal'].forEach(function (id) { $(id).addEventListener('change', render); });
   var tm; $('fName').addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(render, 250); });
   $('more').addEventListener('click', function () { more(50); });
   render();

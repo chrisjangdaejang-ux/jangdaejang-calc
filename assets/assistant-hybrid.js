@@ -670,6 +670,10 @@
           return out('jeonse/?' + qs({ k: k === 'offi' ? 'o' : 'v', g: rg && rg.code, sdn: rg && !rg.code ? rg.short : '' }), sum);
         }
         const hq = { d: [], g: rg && rg.code ? [rg.code] : [], t: ['apt'], l: d ? [d] : [], b: a.max || a.min ? [a.min || 0, a.max || 0] : null, r: null, w: null, p: null, a: null, y: null, x: 0, f: { any: [], all: [] } };
+        if (d==='jeonse' && pick.rentDialog?.mixed) {
+          hq.t = ['apt','villa','offi'];
+          hq.g = pick.rentDialog.codes.slice();
+        }
         if (a.rent_max) hq.m = a.rent_max;
         return out('map/?hq=' + encodeURIComponent(JSON.stringify(hq)), sum);
       }
@@ -965,6 +969,7 @@
     const shopOnly = shopRequest(t, info);
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
+    const rentQueries = new Map();
     const used = [];   // 이번 답에 부른 도구와 사용자가 말한 인자(조건 직접 입력해서 찾기)
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
     const p0 = Date.now(), pre = info.noPre ? [] : (await preTools(t, info, E).catch(() => [])).filter(p => !shopOnly || p.tool !== 'budget_search'), preMs = Date.now() - p0;   // v18 미리 계산(0원)
@@ -981,6 +986,14 @@
         if (G0 && G0.rateRiseQ && (G0.rateRiseQ(q0) || G0.rateRiseQ(t))) { const ctxU = ((scope && scope.texts) || []).slice(-3).join(' '); const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: (G0.moneys(q0).length ? q0 : (ctxU + ' ' + q0)).slice(-300) } }, E);
           if (rr && rr.ok && rr.value && /이자가 한 달/.test(String(rr.value.head || ''))) { prior.push({ tool: 'rule_info', r: rr }); return rr; } } }
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
+      // #450: 도구가 덧붙인 시·주택 종류보다 사용자 원문이 우선. 원래 AI 인자는 추적용으로 보존.
+      const B = name==='budget_search' && (root.JDJ_BSEARCH || (typeof require==='function' ? require('./asst-budget-search.js') : null));
+      const rentDialog = B?.dialogScope?.(args,t,info,E.ix);
+      if (rentDialog) {
+        args = {...args,region:rentDialog.region};
+        delete args.assume;
+        if (rentDialog.mixed) delete args.kind;
+      }
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
       /* calc #385: 주택 매수 대출(loan_limit·afford) — 지역 구분은 대화의 실제 지역에서만(같은 지역이면 그대로), 매매가는 금액 역할대로(예산·보증금·불분명한 금액으로 바꾸지 않음) */
       let fixA = [];
@@ -1005,7 +1018,7 @@
         const opt = k => sp[k] && !sp[k].req && !AS[sp[k].type];
         if (g.miss.every(k => sp[k] && (AS[sp[k].type] || opt(k)))) { asmK = g.miss.slice(); g.args = Object.assign({}, g.args); g.miss.forEach(k => { if (AS[sp[k].type]) g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
       else if (asm) assumed = assumed ? assumed + ' · ' + asm : asm;
-      { const ua = Object.assign({}, g.args); asmK.forEach(k => { delete ua[k]; }); used.push({ tool: name, args: saidArgs(name, ua, texts) }); }   // '조건 직접 입력해서 찾기' — 가정값 빼고 사용자 값만
+      { const ua = Object.assign({}, g.args); asmK.forEach(k => { delete ua[k]; }); used.push({ tool: name, args: saidArgs(name, ua, texts), rentDialog }); }   // '조건 직접 입력해서 찾기' — 가정값 빼고 사용자 값만
       /* calc #385: 막힌 대화(상가 매수·임차 보증금)에서 계산기·상담 카드의 대출 질문이 근거 확인에 걸리면 되묻기 대신 같은 안내 */
       const loanQ = q => /(대출|한도|LTV|DSR|빌릴|융자)/i.test(String(q || '')) && !/(월\s*상환|원리금|상환액|이자\s*(얼마|차이))/.test(String(q || ''));
       if (blk && g.miss.length && (name === 'calc_card' || name === 'consult_topic') && loanQ(args && args.q)) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }
@@ -1019,7 +1032,12 @@
       if (name === 'acq_tax' && nonRes(t)) { const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: /취득세/.test(t) ? t : t + ' 취득세' } }, E); if (rr && rr.ok) { prior.push({ tool: 'rule_info', r: rr }); return rr; } }
       /* 순위 기간(상식 시험 12/18 — '올해·최근 3개월·작년'을 물어도 늘 최근 1년으로 찾던 것): 이번 말에 기간이 있으면 그 기간, '그다음은?'처럼 종류·기간 없이 이어 물으면 앞에서 말한 기간 */
       if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
-      let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
+      let res;
+      if (rentDialog?.mixed) {
+        const key = JSON.stringify(Object.entries(g.args).sort(([x],[y])=>x.localeCompare(y)));
+        if (!rentQueries.has(key)) rentQueries.set(key,T.run({id:'c',tool:name,args:g.args},{...E,rentDialog}));
+        res = await rentQueries.get(key);
+      } else res = await T.run({ id: 'c', tool: name, args: g.args }, E);
       let dsrPend = false;
       if (DS && scope && DS.HOUSE_BUY_TOOLS[name] && DS.debtUnknown && DS.debtUnknown(scope) && !(+(g.args || {}).debt > 0) && !(+(g.args || {}).debt_pay > 0)) dsrPend = true;
       if (fixA.length && res && res.ok) res = Object.assign({}, res, { assume: (res.assume || []).filter(x => !(dsrPend && /다른 대출은 없다고 봤어요/.test(x))).concat(fixA) });
@@ -1087,10 +1105,17 @@
     let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
     if (!code) { const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix); if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = rg.codes[0]; }
     if (!code) return null;   // 시·도 전체·여러 구는 목록이 너무 넓어 붙이지 않음(답의 순위 표가 대신)
-    const K = L.KINDS[hit.k], [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, K.sup && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
-    if (!d1) return null;
+    const K = L.KINDS[hit.k];
+    /* 원자료 전체 연도별 파일(tx, calc #454)이 있는 종류는 같은 공용 읽기(loadTx)로 최근 1년 — 검색 화면(trades/)과 같은 자료 */
+    let all = (K.tx || K.silv) && L.loadTx ? await L.loadTx(hit.k, code, { getJ: p => Promise.resolve(E.loadAux(p)).catch(() => null), from: '' + (new Date().getFullYear() - 1) + '0101' }).catch(() => null) : null;
+    if (!all || !all.length) {
+      if (K.txOnly) return null;
+      const [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, K.sup && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
+      if (!d1) return null;
+      all = L.rowsOf(hit.k, d1, d2);
+    }
     const dong = /^[가-힣0-9]{1,10}[동리가로읍면]$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
-    const rows = L.filter(L.rowsOf(hit.k, d1, d2), { dong });
+    const rows = L.filter(all, { dong });
     if (!rows.length) return null;
     return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong });
   }

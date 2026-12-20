@@ -126,7 +126,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('⑤ 화면: 요청은 기존 서버 창구(fbPost)로만 — 새 POST 줄 없음', /fbPost\(\{ action: 'omTestReq', s: tok \}\)/.test(page) && !/omTest[A-Za-z]*'[^\n]*method\s*:\s*'POST/.test(page));
   check('⑤ 화면 결과 문구: 보낸 대수 · 보낼 기기 없음 · 받지 못함 안내', /대표 기기 ' \+ r\.n \+ '대 중 ' \+ r\.okN \+ '대에 보냈어요/.test(page) && /보낼 대표 기기가 없어요/.test(page) && /받지 못했어요/.test(page));
   const idx = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8');
-  check('⑤ Cloudflare 10분 실행이 시험 요청도 확인(omTest) · 판 wk7', /ctx\.waitUntil\(omTest\(env,/.test(idx) && /const WK_VERSION = 'wk[7-9]';/.test(idx));
+  check('⑤ Cloudflare 10분 실행이 시험 요청도 확인(omTest) · 판 wk7', /ctx\.waitUntil\(omTest\(env,/.test(idx) && /const WK_VERSION = 'wk([7-9]|[1-9][0-9])';/.test(idx));
 
   console.log(`대표 비서톡 오류 막기(07:30 점검·보내는 중 칸·시험 알림): ${pass}개 통과, ${fail}개 실패`);
   process.exitCode = fail ? 1 : 0;
