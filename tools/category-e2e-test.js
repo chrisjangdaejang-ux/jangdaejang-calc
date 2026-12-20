@@ -512,6 +512,8 @@ async function chartVisible(p, resSel) {
     const vis = e => { const r = e.getBoundingClientRect(); return r.width >= 150 && r.height >= 80; };
     const s = [...R.querySelectorAll('svg, canvas')].filter(e => !e.closest('.leaflet-container, #map, [class*=map]')).find(vis) || [...R.querySelectorAll('.chart')].find(vis); if (!s) return { ok: false, why: '그래프 없음' };
     s.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 400));
+    /* 운영(느린 망)에서는 자료가 늦게 붙어 화면이 밀린 채로 잴 때가 있음 → 위치가 멈출 때까지 다시 가운데로(최대 3번) */
+    for (let i = 0, y0 = NaN; i < 3; i++) { const y = s.getBoundingClientRect().top; if (Math.abs(y - y0) < 1) break; y0 = y; await new Promise(r => setTimeout(r, 700)); s.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 400)); }
     const b = s.getBoundingClientRect(), vw = document.documentElement.clientWidth;
     const pts = [[b.left + b.width / 2, b.top + b.height / 2], [b.left + 12, b.top + b.height / 2], [b.right - 12, b.top + b.height / 2]];
     const cover = pts.map(([x, y]) => { const e = document.elementFromPoint(x, y); return !e || e === s || s.contains(e) || e.contains(s) || (e.closest && e.closest('.jhv-in, .chart, [class*=chart], [class*=jhv]') === s.closest('.jhv-in, .chart, [class*=chart], [class*=jhv]')) ? null : (e.className && e.className.baseVal !== undefined ? e.tagName : (e.tagName + '.' + String(e.className).slice(0, 30))); }).filter(Boolean);
