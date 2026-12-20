@@ -55,5 +55,13 @@ const info={ok:true,value:{nums:[{k:'계약금',v:'보통 분양가의 10~20%'},
     assert.match(r.turn.text,/^분양권은 후보 목록 자료가 없어서/); }
   { const r=await replay(['부평구 아파트 매매 10억 이하','초등학교 가까운 데로'],'budget_search',{deal:'sale',max:100000,region:'부평구',kind:'apt'},{ok:true,value:{rows:[]}},'부평구 아파트 매매 실거래 기준 후보예요.');
     assert.doesNotMatch(r.turn.text,/분양권/); assert.doesNotMatch(r.cand||'',/대화 종류/); }
+  /* engine #367 12/19 ③ MX022: '12억짜리 단독주택 전세'의 12억은 보증금 — 전세대출 안내는 정책·보증기관 상한을 넘는다고 말하고 80% 금액(9억 6천)을 만들지 않음 */
+  { const DS=require('../assets/asst-deal-scope.js'), G=require('../assets/guide-core.js');
+    const st=DS.read(['서울 노원구에 12억짜리 단독주택 전세하면 몇 년 뒤엔 어까떨?','서울 마포구는 어떼?','전세대출은 얼까마지 돼요?'],{G});
+    assert.equal(st.amounts.deposit.v,120000); assert.equal(DS.blockOf(st),'lease');
+    const g=JSON.stringify(DS.guide(st,'loan_limit').value); assert.match(g,/정책 전세대출 대상이 아니고/); assert.match(g,/수도권 7억 원/); assert.doesNotMatch(g,/9억 6,?000/);
+    assert.equal(DS.read(['9억짜리 아파트 전세 끼고 사면 대출 얼마?'],{G}).amounts.price.v,90000);
+    const ri=G.infoAnswer('서울 마포구 단독주택 전세 12억 원 전세대출은 얼마까지 되나요?',{tool:true}); assert.equal(ri.id,'rent_in'); assert.doesNotMatch(JSON.stringify(ri),/9억 6,?000/);
+    assert.match(G.infoAnswer('전세 3억 들어가려는데 전세대출 얼마',{tool:true}).head,/2억 4,000만/); }
   console.log('예산·매매가·납부금·보증금 문맥 시험 통과');
 })().catch(e=>{console.error(e);process.exitCode=1});
