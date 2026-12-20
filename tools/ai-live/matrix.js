@@ -39,6 +39,8 @@ const TYPE_WORD = { 아파트: ['아파트'], 빌라: ['빌라', '다세대', '�
 /* 답에서 종류를 알아보는 말(다른 종류 답 찾기) */
 const TYPE_RE = { 아파트: /아파트|단지/, 빌라: /빌라|다세대|연립/, 오피스텔: /오피스텔|오피/, 단독: /단독/, 다가구: /다가구/, 상가: /상가|점포|상업/, 건물: /건물|빌딩|근린/, 토지: /토지|땅|임야|농지|대지|전답|논|밭/, 분양권: /분양권|입주권|분양/ };
 const TYPE_ONLY = { 아파트: /아파트/, 빌라: /빌라|다세대|연립/, 오피스텔: /오피스텔/, 단독: /단독주택/, 다가구: /다가구/, 상가: /상가/, 건물: /꼬마빌딩|상가건물|통건물|근린생활/, 토지: /임야|농지|나대지|토지\s*(매매|거래|시세|가격|투자)/, 분양권: /분양권|입주권/ };
+/* 같은 원자료로 묶인 종류(국토교통부 단독·다가구 실거래는 한 묶음 — 12/19 MX002 '단독 물었는데 다가구' 거짓 실패) */
+const SAME_DATA = { 단독: ['다가구'], 다가구: ['단독'] };
 const DEALS = ['매매', '전세', '월세'];
 const PRICES = ['낮음', '중간', '높음'];
 const INTENTS = ['찾기', '시세', '흐름', '세금', '대출', '청약', '비교', '전망', '전세안전', '정비사업', '수익률', '일반지식'];
@@ -335,7 +337,7 @@ function check(mx, text) {
   if (mx.regionMust && !has) fails.push(`조합: 지역 빠짐(물은 곳 ${R.sido} ${R.sgg}${other.length ? ' · 답은 ' + other.slice(0, 3).join('·') : ''})`);
   else if (!has && other.length) fails.push(`조합: 다른 지역 답(물은 곳 ${R.sido} ${R.sgg} · 답은 ${other.slice(0, 3).join('·')})`);
   /* 종류: 물은 종류 말이 없고 다른 종류 말만 있으면 */
-  if (!TYPE_RE[mx.type].test(t)) { const ot = TYPES.filter(x => x !== mx.type && TYPE_ONLY[x].test(t)); if (ot.length) fails.push(`조합: 다른 종류 답(물은 것 ${mx.type} · 답은 ${ot.slice(0, 2).join('·')})`); }
+  if (!TYPE_RE[mx.type].test(t)) { const same = SAME_DATA[mx.type] || [], ot = TYPES.filter(x => x !== mx.type && !same.includes(x) && TYPE_ONLY[x].test(t)); if (ot.length) fails.push(`조합: 다른 종류 답(물은 것 ${mx.type} · 답은 ${ot.slice(0, 2).join('·')})`); }
   /* 거래 */
   if (mx.deal === '전세' && !/전세|보증금/.test(t) && /매매|월세/.test(t)) fails.push('조합: 다른 거래 답(물은 것 전세)');
   if (mx.deal === '월세' && !/월세|월\s*\d|임대료|월\s*[이삼사오육칠팔구십백]|보증금/.test(t) && /매매|전세/.test(t)) fails.push('조합: 다른 거래 답(물은 것 월세)');
