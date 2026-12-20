@@ -357,6 +357,12 @@
     return null;
   }
 
+  /** 답 글에 분양가로 계산한 계약금(10%·20%)과 중도금(60%) 금액이 실제로 있나 — '중도금은 분양가 6억의 60%'처럼 분양가만 있는 글을 금액으로 보지 않음(engine #367 12/20 재시험 MX012 #1) */
+  function hasPayAmounts(text, price) {
+    const core = GC(); if (!core || !core.moneys || !price) return false;
+    const vs = new Set(core.moneys(String(text || '').replace(/\*\*/g, '')).map(m => m.v));
+    return (vs.has(price / 10) || vs.has(price * 2 / 10)) && vs.has(price * 6 / 10);
+  }
   function installmentExample(price, results) {
     // 규칙 자료에 실제로 두 비율이 함께 있을 때만 예시를 보인다. 공고 수치로 단정하지 않는다.
     if (!price || price % 10 || results.some(x=>x.tool==='presale_notice' && x.r && x.r.ok)) return '';
@@ -502,7 +508,7 @@
           st.spent += won;
           if (priceConflict && !amounts.carry && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
-          if (example && !(/계약금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text) && /중도금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text))) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
+          if (example && !hasPayAmounts(G.text, amounts.presale)) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
           /* 코드가 계산·정리한 근거(사용자 금액 구분·납부 예시)도 결과에 남김 — 화면 근거·시험 채점이 '도구에 없는 숫자'로 보지 않게(engine #367 12/19 재시험: 잔금 9,000만·'칠천'→7,000만이 근거 없음으로 잡힘) */
           const derived = [];
           if (amounts && amounts.fact) derived.push({ tool: 'calc_card', args: { q: '사용자 금액 구분' }, r: { ok: true, value: { fact: amounts.fact }, basis: [amounts.fact] }, derived: 1 });

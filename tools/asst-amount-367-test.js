@@ -48,6 +48,8 @@ const info={ok:true,value:{nums:[{k:'계약금',v:'보통 분양가의 10~20%'},
     assert.match(r.turn.text,/중도금 60%는 3억 6,000만/); }
   { const r=await replay(sub,'rule_info',{},{ok:true,value:{nums:[{k:'계약금',v:'보통 분양가의 10~20%'},{k:'중도금',v:'보통 분양가의 60% 안팎'},{k:'예',v:'6,000만 원 · 3억 6,000만 원'}]}},'계약금 6,000만 원, 중도금 3억 6,000만 원이에요.');
     assert.doesNotMatch(r.turn.text,/납부 예시/); }
+  { const r=await replay(sub,'rule_info',{},info,'중도금은 보통 분양가 6억 원의 60%를 여러 번 나눠 내요.');
+    assert.match(r.turn.text,/중도금 60%는 3억 6,000만/); }   // 분양가만 있고 중도금 금액이 없는 글(12/20 재시험 MX012 #1)
   /* engine #367 12/19 ④ 종류 유지: 토지 2억 → '분양권은?' → '예산 10억' 에 토지 가격과 예산을 비교하지 않고 분양권 기준으로 */
   { const r=await replay(['울산 북구에 2억 원짜리 토지 매매 나왔는데 비싼 편이야?','분양권은?','아 예산은 10억이야 ㅇㅇ']);
     assert.match(r.cand,/\[대화 종류\][^\n]*마지막에 말한 종류는 분양권[^\n]*토지에서 바뀜/); assert.doesNotMatch(r.cand,/매매가 2억/); }
