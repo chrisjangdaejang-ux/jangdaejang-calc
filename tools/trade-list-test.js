@@ -81,6 +81,8 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     assert.equal(L.cells('house', r.find(x => x.date === '20261001'))[7], '직거래');
     const big = { rt: Array.from({ length: 30 }, () => house.rt[0]) }, t = L.table('house', L.rowsOf('house', big), { g: '11680' });
     assert(t.note.includes('최근 30건 안에서'));
+    const big2 = { rt: Array.from({ length: 30 }, (_, i) => ['202611' + String(30 - i).padStart(2, '0'), '역삼동', '다가구', '1', 100, 50, '2000', 100000, '중개거래']) }, st = L.statsTable('house', L.rowsOf('house', big2), {});
+    assert.equal(st.rows[0][1], '30건 이상(공개 목록 한도)'); assert.equal(st.rows[0][2], '-'); assert(st.note.includes('다 세지 못해요'));   // 반대: 한도에 걸린 기간을 실제 건수처럼 쓰지 않음
     assert.equal(L.head('house')[5], '대지 3.3㎡당'); assert.equal(L.head('house')[6], '연면적 3.3㎡당(참고)');
   });
   await check('상가(구분)·건물(통건물): 표시 비트(1 직거래·2 지분·4 신고가) · 중간값에서 직거래·지분 뺌', () => {
