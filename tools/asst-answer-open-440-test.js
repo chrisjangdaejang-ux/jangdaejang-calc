@@ -17,6 +17,22 @@ const brief=H.html({kind:'ai',t:'짧은 답'},opts);assert(!/hy-evidence|hy-expl
 const meta=H.html({kind:'ai',t:'요약',src:[{t:'공식 출처'}]},opts);assert(meta.includes('공식 출처')&&!meta.includes('<details'));count++;
 const table=H.html({kind:'ai',t:'거래 비교\n\n전체 설명',tbl:{head:['지역','금액'],rows:[['테스트','1']]},tradeTables:[{cap:'최근 거래',head:['날짜','가격'],rows:[['날짜','가격']],href:'trades/?k=apt&g=11110',label:'전체 거래 보기'}]},opts);assert(table.includes('<table')&&table.includes('전체 거래 보기')&&table.includes('전체 설명')&&!table.includes('<details')); count++;
 const safe=H.html({kind:'ai',t:'<script>bad</script>\n\n**<img src=x>**'},opts);assert(safe.includes('&lt;script&gt;')&&safe.includes('&lt;img src=x&gt;')&&!safe.includes('<script>'));count++;
+
+// #440 v2: all property types use structured calculation fields only, no invented amounts.
+for(const type of ['아파트','빌라','단독','다가구','오피스텔','상가','건물','토지','농지','임야','분양권','재개발','재건축']){
+ const payload={title:type+' 계산 시험',inputs:[{label:'입력',value:'12억 원'}],result:{label:'검증용 금액',value:0,note:'조건부 예시'},rows:[{label:'산출',value:'0원',note:'시험 설명'}]};
+ const views=H.calcViewsOf([{r:{ok:true,calcView:payload,assumed:'명시 가정',asOf:'시험 기준'}},{r:{ok:false,calcView:payload}}]);
+ assert.equal(views.length,1);assert.equal(views[0].result.value,'0');
+ const o=H.html({kind:'ai',t:'설명 문장\n\n추가 판단 안내',calcViews:views},opts);
+ for(const x of [type+' 계산 시험','hy-inputs','12억 원','hy-result','검증용 금액','조건부 예시','계산 과정','0원','시험 설명','명시 가정','시험 기준','추가 판단 안내']) assert(o.includes(x),type+' 누락 '+x);
+ assert(!o.includes('<details'));count++;
+}
+assert.equal(H.calcViewsOf([{r:{ok:false,value:{calcView:{title:'실패',result:{label:'세금',value:0}}}}}]).length,0);count++;
+assert.equal(H.calcViewsOf([{r:{ok:true,calcView:{title:'미입력',rows:[{label:'없음',value:null}],result:{label:'없음',value:null}}}}]).length,0);count++;
+const mt=H.html({kind:'ai',t:'결과\n\n| 항목 | 값 |\n| --- | ---: |\n| 금액 | **12억 원** |\n| 기준 | <script> |\n\n설명입니다.'},opts);
+assert(mt.includes('hy-mdtable')&&mt.includes('<th scope="row">금액</th>')&&mt.includes('<b>12억 원</b>')&&mt.includes('&lt;script&gt;')&&mt.includes('설명입니다.')&&!mt.includes('<script>'));count++;
+const plain=H.html({kind:'ai',t:'첫째 | 둘째\n\n- 목록 1\n- 목록 2\n\n끝'},opts);assert(!plain.includes('hy-mdtable')&&plain.includes('첫째 | 둘째')&&plain.includes('<ul><li>목록 1</li><li>목록 2</li>')&&plain.includes('끝'));count++;
+
 console.log('PASS '+count+'/'+count+' common renderer cases (not live AI or production deployment)');
 
 /* Optional independent Chromium component test. Not a full deployed page. */
@@ -27,10 +43,13 @@ if(process.argv.includes('--browser')) (async()=>{
  try{
  for(const width of [360,390,412,1280]){
  const page=await br.newPage({viewport:{width,height:800}});
- const sample={kind:'ai',t:'예상 결과는 **검증 예시**입니다.\n\n계산 과정\n1. 매도가 30억 원\n2. 취득가 12억 원\n3. 필요경비 차감 전 차익 18억 원\n\n놓치기 쉬운 점: 실제 세액은 공식 계산 도구로 확인해야 합니다.\n\n조건을 바꿔볼까요?',asOf:['시험 기준일'],assume:['화면 시험 예시'],src:[{t:'출처 표기 예시',url:'https://example.com'}],links:[{t:'계산 양식',href:'tax/'}]};
+ const sample={kind:'ai',t:'예상 결과는 **검증 예시**입니다.\n\n계산 과정\n1. 매도가 30억 원\n2. 취득가 12억 원\n3. 필요경비 차감 전 차익 18억 원\n\n놓치기 쉬운 점: 실제 세액은 공식 계산 도구로 확인해야 합니다.\n\n조건을 바꿔볼까요?',asOf:['시험 기준일'],assume:['화면 시험 예시'],src:[{t:'출처 표기 예시',url:'https://example.com'}],links:[{t:'계산 양식',href:'tax/'}],calcViews:H.calcViewsOf([{r:{ok:true,calcView:{title:'계산 확인 양식',inputs:[{label:'취득가',value:'12억 원'},{label:'매도가',value:'30억 원'}],result:{label:'필요경비 차감 전 차익',value:'18억 원'},rows:[{label:'필요경비',value:'입력 필요'},{label:'검증용 긴 조건명과 면적 정보',value:'가정 명시, 실제 계산 아님'}]}}}])};
  await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;font:16px system-ui;color:#191F28;background:#F5F6FA}main{max-width:760px;margin:auto;padding:12px}.gb{background:white;padding:14px;border:1px solid #D4D1EF;border-radius:16px}'+H.CSS+'</style><main>'+H.html(sample,opts)+'</main>');
- for(const t of ['검증 예시','계산 과정','매도가 30억 원','취득가 12억 원','차익 18억 원','조건을 바꿔볼까요?','시험 기준일','출처 표기 예시']) assert(await page.getByText(t,{exact:false}).first().isVisible(),width+'px '+t);
+ for(const t of ['검증 예시','계산 과정','매도가 30억 원','취득가 12억 원','차익 18억 원','조건을 바꿔볼까요?','시험 기준일','출처 표기 예시','계산 확인 양식','필요경비 차감 전 차익','입력 필요','검증용 긴 조건명과 면적 정보']) assert(await page.getByText(t,{exact:false}).first().isVisible(),width+'px '+t);
  assert.equal(await page.locator('details').count(),0);
+ assert(await page.locator('.hy-result strong').evaluate(x=>parseFloat(getComputedStyle(x).fontSize)>=23));
+ assert(await page.locator('.hy-lead p').evaluate(x=>parseFloat(getComputedStyle(x).fontSize)>=16));
+ assert(await page.locator('.hy-calc-t').isVisible());
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+'px horizontal overflow');
  await page.close();n++;
  }
