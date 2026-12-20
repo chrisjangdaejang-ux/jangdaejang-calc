@@ -27,8 +27,8 @@
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/rent-core.js?v=7"></script>
-<script src="../assets/period-core.js?v=2"></script>
-<script src="../assets/oneroom-core.js?v=3"></script>
+<script src="../assets/period-core.js?v=3"></script>
+<script src="../assets/oneroom-core.js?v=4"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -381,7 +381,7 @@ function drawHouse(){
 async function init(){
   try { [IX, RX] = await Promise.all([getJ('index.json'), getJ('rent/index.json')]); }
   catch (e) { $('loadMsg').textContent = '자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
-  { const ge = PD.ymdOf(RX.v), e = PD.coverEnd(RX.to, RX.v); $('src').insertAdjacentHTML('afterbegin', esc(`전월세 자료: ${e ? PD.dayKo(e) : O.ymKo(RX.to)} 계약까지${ge ? ` · ${PD.mdKo(ge, e)}까지 신고된 거래` : ''} · `)); }
+  { const ge = PD.ymdOf(RX.v), e = PD.coverEnd(RX.to, RX.v, RX.last); $('src').insertAdjacentHTML('afterbegin', esc(`전월세 자료: ${e ? PD.dayKo(e) : O.ymKo(RX.to)} 계약까지${ge ? ` · ${PD.mdKo(ge, e)}까지 신고된 거래` : ''} · `)); }
   fillSido();
   const q = new URLSearchParams(location.search), qg = q.get('g') || '';
   S.b = q.get('b') === '2' ? '2' : '1'; paintBand();
