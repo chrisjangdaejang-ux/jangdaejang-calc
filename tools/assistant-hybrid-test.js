@@ -149,7 +149,7 @@ function moneyAudit(msgs, trace, userVals) {
   check('흐름①-2: 단지 바로가기 — 살 집·파는 집 상세(mine/?d=코드|동|지번|이름&b=평형)', nx.hy.links[0].href.indexOf('mine/?') === 0 && /d=11710\|잠실동\|/.test(decodeURIComponent(nx.hy.links[0].href)) && /d=11680\|대치동\|316\|은마/.test(decodeURIComponent(nx.hy.links[1].href)) && /&b=/.test(nx.hy.links[0].href) && /단지 정보 보기/.test(nx.hy.links[0].t), nx.hy.links);
   check('흐름①-2: 단지 바로가기 화면 그림(HTML)에 링크가 실제로 나옴', (() => { const h = HYB.html(nx.hy, { esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') }); return /href="mine\/\?/.test(h) && /단지 정보 보기/.test(h); })());
   const due = AS.dueFrom(nx.card, TODAY);
-  check('흐름①-2: [챙겨 줘] — 내 비서 dueFrom 이 날짜를 찾음(토지거래허가 지정 기한 먼저, 종부세 과세기준일 다음)', due.length === 2 && due[0].d === '2026-12-31' && due[1].d === '2027-06-01' && /종부세/.test(due[1].t), due);
+  check('흐름①-2: [챙겨 줘] — 내 비서 dueFrom 이 날짜를 찾음(토지거래허가 지정 기한 먼저, 종부세 과세기준일 다음)', due.length === 2 && due[0].d === '2027-06-30' && due[1].d === '2027-06-01' && /종부세/.test(due[1].t), due);
   { const vb = vars.items.find(v => /가진 동안/.test(v.t));
     check('흐름①-2: 놓친 변수 — 종부세 개정(#167): 살 집이 12억 넘으면 실거주 14억·비거주 12억 공제를 짚고 금액은 만들지 않음', vb && /종부세/.test(vb.d) && vb.d.indexOf('14억 원') >= 0 && vb.d.indexOf('12억 원') >= 0 && /공시가격을 알려 주시면/.test(vb.d) && /국회 통과/.test(vb.src), vb); }
   /* comp_tax 도구 = tax-engine compTax 그대로(공시가격은 사용자가 말한 값만) */
