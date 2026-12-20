@@ -201,11 +201,11 @@
       const vx = sort === 'value' && deal === 'sale' ? `${r.chg != null ? ` · 1년 ${r.chg > 0 ? '+' : ''}${r.chg}%(같은 평형)` : ' · 1년 비교 거래 없음'}${r.hh ? ` · ${r.hh.toLocaleString('ko-KR')}세대` : ''}${r.by ? ` · ${r.by}년 준공` : ''}` : '';
       return `${base} — ${pr} (${basis}${r.thin ? ' · 거래 적어 참고용' : ''})${cm}${vx}`;
     };
-    top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = deal === 'sale' ? (AT && AT.danjiHref ? AT.danjiHref(d, r.band) : '') : (r.rentalOnly ? '' : `jeonse/?k=a&g=${encodeURIComponent(r.code)}&d=${encodeURIComponent([r.code,r.dong,r.jibun,r.apt].join('|'))}&b=${encodeURIComponent(r.band)}`); r.href = href; r.map = 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; if(href) links.push({ t: `${r.apt} ${deal === 'sale' ? '단지' : '해당 전월세 평형'} 상세`, href }); });
+    top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = deal === 'sale' ? (AT && AT.danjiHref ? AT.danjiHref(d, r.band) : '') : (r.rentalOnly ? '' : `jeonse/?k=a&g=${encodeURIComponent(r.code)}&d=${encodeURIComponent([r.code,r.dong,r.jibun,r.apt].join('|'))}&b=${encodeURIComponent(r.band)}`); r.href = href; r.map = r.rentalOnly ? '' : 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; if(href) links.push({ t: `${r.apt} ${deal === 'sale' ? '단지' : '해당 전월세 평형'} 상세`, href }); });
 
     const miss = [];
     if (F) { if (farCommute) miss.push(`통근 ${cmax}분을 넘는 단지 ${farCommute}곳 제외`); if (noStn) miss.push(`직선 1km 안에 지하철역이 없는 단지 ${noStn}곳은 통근 시간을 계산하지 못해 제외(버스 이용은 반영 안 함)`); if (noXy) miss.push(`위치 자료가 없는 단지 ${noXy}곳 제외`); }
-    if (skippedGu.length) miss.push(`전월세 파일은 후보가 많은 ${checkedGu}개 구만 확인했어요(확인 못 한 구: ${skippedGu.slice(0, 6).join('·')}${skippedGu.length > 6 ? ' 등' : ''}) — 구를 좁혀 말씀해 주시면 모두 확인해요`);
+    if (skippedGu.length) miss.push(`전월세 파일은 ${checkedGu}개 구를 확인했어요(확인 못 한 구: ${skippedGu.slice(0, 6).join('·')}${skippedGu.length > 6 ? ' 등' : ''}) — 구를 좁혀 말씀해 주시면 모두 확인해요`);
     if (thin) miss.push(`거래가 적은(최근 6개월 2건 미만) 평형 ${thin}곳은 '참고용'으로 뒤에 두었어요`);
     if (deal === 'sale') miss.push('실거래 기준이에요(지금 올라온 매물·호가가 아니에요). 가격은 같은 평형 최근 3개월 중간값이라 실제 계약은 위아래로 달라요');
     else { miss.unshift(`요청 지역 ${totalGu}개 구 중 전월세 자료 확인 ${checkedGu}개`); if(excludedUncertain)miss.push(`갱신·신규 미기재 계약 ${excludedUncertain}건을 대표가격 산정에서 제외했어요`); if(excludedSparse)miss.push(`신규 계약 1건뿐인 평형 ${excludedSparse}곳은 대표가격 후보에서 제외했어요`); miss.push('신규 명시 계약의 최근 6개월 전체 중간값이에요. 현재 매물·호가 및 공공임대 여부·일반인 계약 자격은 확인되지 않았어요. 개별 계약 조건과 보증금 안전을 확인하세요.'); if(top.some(r=>r.rentalOnly))miss.push('매매 단지 색인에 없는 전세 단지는 상세 링크가 아직 없어요.'); }
@@ -215,7 +215,7 @@
     if (!top.length) {
       nearMiss.sort((x, y) => y.price - x.price);
       const nm = nearMiss.slice(0, 3).map((r, i) => rowTxt(r, i));
-      const why = !cands.size ? '이 지역의 단지 자료가 없어요' : F && farCommute && !items.length && pass.length === 0 ? `통근 ${cmax}분 안에 들어오는 단지가 없어요(가장 가까운 후보도 ${cmax}분을 넘어요)` : '조건에 모두 맞는 단지를 찾지 못했어요';
+      const why = (deal === 'sale' ? !cands.size : !checkedGu) ? '이 지역의 단지 자료가 없어요' : F && farCommute && !items.length && pass.length === 0 ? `통근 ${cmax}분 안에 들어오는 단지가 없어요(가장 가까운 후보도 ${cmax}분을 넘어요)` : '조건에 모두 맞는 단지를 찾지 못했어요';
       return { ok: false, why: 'nomatch', value: { head: `${cond} — ${why}`, near: nm, notes: miss, next: '조건을 조금 풀어 다시 찾아 보세요: 예산 상한을 올리거나, 통근 시간 상한을 늘리거나, 평형 조건을 빼 보세요. 있는 자료로 거른 결과이고 매물이 없다는 뜻은 아니에요. 더 넓은 시·군·구로 다시 찾을 수도 있어요.' }, basis: [cond], asOf, assume, src };
     }
     return { ok: true, value: { head: `${cond} — 후보 ${list.length}곳 중 ${top.length}곳`, rows: top.map((r, i) => rowTxt(r, i)), items: top.map(r => ({ gu: r.gu, dong: r.dong, apt: r.apt, band: r.band, area: r.area, price: r.price, chg1y: r.chg == null ? undefined : r.chg, hh: r.hh || undefined, built: r.by || undefined, rent: r.rent || 0, at: r.at, trades6: r.n, qualifyingTrades: r.nWithin, lo: r.lo, hi: r.hi, thin: !!r.thin, station: r.cm ? r.cm.board : '', line: r.cm ? r.cm.line : '', walk: r.cm ? r.cm.walk : 0, commute: r.cm ? r.cm.min : 0, commuteRange: r.cm ? [r.cm.lo, r.cm.hi] : null, xfers: r.cm ? r.cm.xfers : 0, others: (r.others || []).slice(0, 3).map(o => `${o.area}㎡ ${won(o.price)}`), detail: r.href, map: r.map })), total: list.length, notes: miss, sort },
