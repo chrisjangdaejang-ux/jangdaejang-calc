@@ -11,7 +11,38 @@ function unpack(r) {
   if (typeof r !== 'string') return r;
   try { return JSON.parse(r); } catch (_) { return null; }
 }
-function rentIssue(x, res) {
+// Keep original model arguments for diagnosis. Accept a corrected scope only
+// with the executed query, complete per-type counts and district evidence.
+function mixedIssue(scope, r, names, cap, answer) {
+  const typeNames = {apt:/아파트/,villa:/빌라|연립|다세대/,offi:/오피스텔/,house:/단독|다가구/};
+  const expected = {광주:'12210,12240,12270,12300,12330',제주:'50110,50130'}[names[0]];
+  const head = String(r.value?.head||'').trim();
+  if (!names.includes(scope.region) || !head.startsWith(scope.region+' 전세 ') ||
+      !Number.isInteger(scope.districts) || scope.districts<=0 ||
+      (expected && (scope.checkedCodes!==expected || scope.districts!==expected.split(',').length)))
+    return '실제 조회 지역 범위 확인 필요';
+  if (scope.max!==cap) return '실제 전세 상한 불일치';
+  if (scope.complete!==true || !Object.keys(typeNames).every(k=>scope.missing?.[k]===0 &&
+      Number.isInteger(scope.counts?.[k]) && scope.counts[k]>=0)) return '주택 유형별 자료 누락 또는 일부 조회';
+  const {apt,villa,offi}=scope.counts;
+  if (r.value.total!==apt+villa+offi || r.ok!==(r.value.total>0)) return '개별 후보와 동별 통계 합계 확인 필요';
+  if ((names[0]==='광주' && /경기(?:도)?\s*광주/.test(answer)) ||
+      (names[0]==='제주' && /제주시\s*(?:안|내|만|기준)/.test(answer))) return '최종 답변의 지역 범위 확인 필요';
+  // A promise to look up villas later is not evidence of a comparison.
+  const supported = new Set();
+  const parts = String(answer||'').replace(/(\d),(?=\d{3})/g,'$1').split(/(?=아파트|빌라|연립|다세대|오피스텔|단독|다가구)|[\n。!?]/);
+  for (const part of parts) {
+    for (const k of ['apt','villa','offi']) {
+      if (!typeNames[k].test(part)) continue;
+      const count = /(?:^|[^\d])([\d]+)\s*(?:곳|개\s*(?:단지|건물))/.exec(part);
+      if (count && +count[1]!==scope.counts[k]) return '최종 답변의 유형별 후보 수 확인 필요';
+      if (count || (scope.counts[k]>0 && /\d\s*(?:억|만\s*원|㎡)/.test(part))) supported.add(k);
+    }
+  }
+  if (supported.size<2) return '최종 답변의 주택 유형 비교 확인 필요';
+  return '';
+}
+function rentIssue(x, res, answer) {
   if (!/^J450-/.test(x.sid)) return '';
   const [, district, start] = x.sid.split('-');
   const j = Number(district) - 1, region = regions[j];
@@ -21,7 +52,11 @@ function rentIssue(x, res) {
   const types = new Set();
   for (const z of calls) {
     const a = z.args || {}, r = unpack(z.r);
-    if (!region || ![region, full[j], ...(aliases[region] || [])].includes(a.region)) return '조회 지역 확인 필요';
+    const names = [region, full[j], ...(aliases[region] || [])], scope=r?.value?.rentScope;
+    if (!region || (!names.includes(a.region) && !(scope && (
+      (region==='광주' && /^(?:경기(?:도)?\s*)?광주시$/.test(a.region)) ||
+      (region==='제주' && /^(?:제주(?:도|특별자치도)?\s*)?제주시$/.test(a.region))
+    )))) return '조회 지역 확인 필요';
     const head = String(r && r.value && r.value.head || '').trim();
     if ((region === '광주' && /^(경기(도)?\s*)?광주시(?:\s|$)/.test(head)) ||
         (region === '제주' && /^(제주(도|특별자치도)?\s*)?(제주시|서귀포시)(?:\s|$)/.test(head))) return '지역 전체와 실제 조회 범위 불일치';
@@ -29,7 +64,11 @@ function rentIssue(x, res) {
     const caps = [a.max,a.deposit_max].filter(v => v != null && v !== '');
     if (!cap || !caps.length || caps.some(v => +v !== cap)) return '보증금 상한 불일치';
     if (!r || (r.ok !== true && !(r.ok === false && r.why === 'nomatch'))) return '전세 자료 확인 실패';
-    if (['apt','villa','offi','house'].includes(a.kind || 'apt')) types.add(a.kind || 'apt');
+    if (scope) {
+      const issue=mixedIssue(scope,r,names,cap,answer);
+      if (issue) return issue;
+      Object.keys(scope.counts).forEach(k=>types.add(k));
+    } else if (['apt','villa','offi','house'].includes(a.kind || 'apt')) types.add(a.kind || 'apt');
   }
   // A broad search confined to one housing class needs human review. This is
   // neither a loss against the other answer nor proof that the price is wrong.
@@ -88,7 +127,7 @@ function dialog() {
       const raw = vote || {}, text = String(ans.text || ''), base = String(raw.base || '');
       const live = !!ans.live && !!text.trim(), paired = live && !!base.trim();
       const reason = raw.incomplete && base.trim() ? '일반 AI 답변 미완성' : !live ? '집예보 실제 답변 누락' : !base.trim() ? '일반 AI 답변 누락' :
-        gap ? '앞 대화 답변 누락' : rentIssue(x, ans.res) ||
+        gap ? '앞 대화 답변 누락' : rentIssue(x, ans.res, text) ||
         orderIssue(x.t, ours, text) || orderIssue(x.t, other, base) ||
         (!['A','B','tie'].includes(raw.win) ? '비교 판정 누락' : '') ||
         (fails.length && raw.win !== 'B' ? '기본 검사 실패와 비교 판정 충돌' : '');
@@ -118,4 +157,4 @@ function totals(rows, planned) {
   return {planned, paired, n, ours:scores.A, base:scores.B, tie:scores.tie,
     review:paired-n, missing:rows.length-paired, notRun:Math.max(0,planned-rows.length)};
 }
-module.exports = { dialog, totals, orderIssue, rentIssue };
+module.exports = { dialog, totals, orderIssue, rentIssue, mixedIssue };

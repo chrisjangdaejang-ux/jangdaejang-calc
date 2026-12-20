@@ -20,6 +20,13 @@ const EXP = JSON.parse(fs.readFileSync(process.env.EXPECT, 'utf8'));
     if (u.origin + '/' !== new URL(PROD_DATA).origin + '/') { const r = await route.fetch({ url: PROD_DATA + 'data/' + rel }); return route.fulfill({ response: r, headers: Object.assign({}, r.headers(), { 'access-control-allow-origin': '*' }) }); }
     return route.fallback();
   });
+  /* 보관 저장소(R2) 연도 파일: 색인 at=r2 면 화면이 AI 상담 서버 GET /tx/… 로 받음 — 위의 workers.dev 막기보다 나중에 등록(먼저 적용됨).
+     TXDIR 가 있으면 로컬 파일, 없으면 운영 서버 그대로(읽기 전용 경로라 비용·쓰기 없음) */
+  await ctx.route(/workers\.dev\/(tx|silv)\//, async route => {
+    const rel = new URL(route.request().url()).pathname.replace(/^\//, '');
+    if (TX && rel.startsWith('tx/')) { const f = path.join(TX, rel.slice(3)); return fs.existsSync(f) ? route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/octet-stream' } }) : route.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }); }
+    const r = await route.fetch(); return route.fulfill({ response: r, headers: Object.assign({}, r.headers(), { 'access-control-allow-origin': '*' }) });
+  });
   const out = [];
   for (const e of EXP) {
     const p = await ctx.newPage(), errs = []; p.on('pageerror', x => errs.push(String(x.message).slice(0, 120)));

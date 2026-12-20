@@ -94,3 +94,27 @@ async function exercise(judge, status='completed') {
   assert.equal((await exercise('{"win":"tie"}','incomplete')).win,null);
   console.log('OK #458 순번·독립 이력·답 누락·판정 보류·전세 상한. 외부 호출 없음');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Original arguments remain visible even when a user-scoped search corrects them.
+for (const [id,region,codes] of [['05','광주','12210,12240,12270,12300,12330'],['17','제주','50110,50130']]) {
+  const x={sid:'J450-'+id+'-1',i:0};
+  const scope={region,checkedCodes:codes,districts:codes.split(',').length,max:10000,complete:true,
+    counts:{apt:2,villa:3,offi:0,house:4},missing:{apt:0,villa:0,offi:0,house:0}};
+  const check=(patch={},answer='아파트 2곳과 빌라 3곳',total=5,raw=region+'시')=>P.rentIssue(x,[{
+    ...call(10000,raw),r:JSON.stringify({ok:true,value:{head:region+' 전세 1억 원 이하',total,rentScope:{...scope,...patch}}})
+  }],answer);
+  assert.equal(check(),'');
+  assert.match(check({complete:false}),/누락/);
+  assert.match(check({missing:{...scope.missing,villa:1}}),/누락/);
+  assert.match(check({counts:{apt:2,villa:3,offi:0}}),/누락/);
+  assert.match(check({max:50000}),/상한/);
+  assert.match(check({checkedCodes:'50110'}),/범위/);
+  assert.match(check({districts:1}),/범위/);
+  assert.match(check({},'아파트 2곳'),/유형/);
+  assert.match(check({},'아파트 2곳. 빌라나 오피스텔은 다음에 찾아볼게요.'),/유형/);
+  assert.match(check({},'아파트 2곳, 빌라 30곳'),/후보 수/);
+  assert.equal(check({},'아파트 8,000만 원, 빌라 7,000만 원'),'');
+  assert.match(check({},undefined,9),/합계/);
+  assert.match(check({},undefined,5,'부산'),/지역/);
+  assert.match(check({},region==='광주'?'경기 광주시 아파트와 빌라':'제주시 기준 아파트·빌라'),/지역/);
+}
