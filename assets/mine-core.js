@@ -236,6 +236,7 @@
   /** 단지 하나(d)에 검색어가 맞는 정도: 작을수록 앞, null = 안 맞음
       -2 이름과 똑같음, -1 별칭과 똑같음, 0·1 이름, 0.5·1.5 별칭(K-apt 공식 이름·실거래 다른 이름·도로명 주소),
       2 동 이름·지번을 뺀 나머지 낱말이 이름에 맞음('청담동 4차 이편한', '청담동 28-20') */
+  const REGION_TOK = /^(?:(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)(?:특별시|광역시|특별자치시|특별자치도|도)?|충청[남북]도|전라[남북]도|경상[남북]도|[가-힣]{1,4}(?:시|군|구))$/;
   function matchDanji(d, q) {
     const qn = normName(q), ql = normLight(q);
     if (!ql) return null;
@@ -246,6 +247,12 @@
     if (r >= 0) return r;
     for (const a of al) { const x = matchName(a, q); if (x >= 0 && (r < 0 || x + 0.5 < r)) r = x + 0.5; }
     if (r >= 0) return r;
+    {                                              // 앞에 시·도·시·군·구 이름을 붙인 검색('송파구 헬리오시티', '서귀포시 더그라벨아파트')도 찾기 — 12/20 화면 실사용 시험(mine-sweep)
+      const tk = String(q || '').trim().split(/\s+/), al0 = normLight(d.apt);
+      let i = 0;
+      while (i < tk.length - 1 && REGION_TOK.test(tk[i]) && al0.indexOf(normLight(tk[i])) < 0) i++;
+      if (i > 0) { const x = matchDanji(d, tk.slice(i).join(' ')); if (x != null) return Math.max(x, 0) + 3; }
+    }
     {                                              // 동 이름을 붙여 쓴 검색('잠실주공5단지', '반포자이')도 찾기: 앞에 붙은 동 이름을 떼고 다시 비교
       const st0 = dongStem(d.dong), dn0 = String(d.dong || '').split(/\s+/).pop(), qt = String(q || '').trim();
       for (const pre of [dn0, st0]) {
