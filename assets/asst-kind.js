@@ -131,13 +131,153 @@
     const ex = `${widened}${scope}가장 최근은 ${dot(top.r[0])} ${top.r[1]} ${top.k === 'g' ? '통건물' : '구분상가·사무실'} ${won(top.r[8])}이에요. ${P.said ? '' : '기간을 따로 말씀하지 않아 최근 6개월 기준이에요. '}통건물은 대지 ㎡당, 구분상가·사무실은 전용 ㎡당 값이라 서로 바로 비교하면 안 돼요. ${cut}`.trim();
     return { kind: 'comm_trades', card: { head, ex, ex2: rows.slice(0, 8).map(line), asOf }, links: [link], next: '건물마다 땅 크기·용도가 달라 금액만으로 비교하기 어려워요. 대지 ㎡당 값이나 다른 동과 비교해 볼까요?', quick: [['~' + `${gu} ${lab} 최근 1년 거래`, `${gu} 전체 1년`]] };
   }
+  /* ---- 전국 시군구 × 종류 실제 자료 답(calc #463, 대표 12/21 05:05 '전국의 다양한 부동산을 물어보면 답해야 한다')
+     오피스텔·빌라·단독/다가구·공장/창고·토지·분양권 — 지역을 말했는데 '지역을 적어 주세요'로 끝나던 것. 공개 파일(엔진이 국토교통부 실거래로 만든 것)만 씀:
+       offi/{구}.json units[].t [계약일, 전용, 층, 금액, 표시…]   villa/{구}.json b[].tr ['계약일', 금액, 전용, 대지권, 층]
+       house/{구}.json rt 최근 30건 [계약일, 동, 유형, 지번, 연면적, 대지, 준공, 금액, 거래 유형] · t.n 월별 건수(from~to)
+       comm/{구}.json ind.tr.{c,g} 공장·창고 [계약일, 동, 지번, 용도, 용도지역, 건물면적, 대지면적, 층, 금액, 표시, 준공]
+       land/{구}.json pj[지목] / e[동].pj[지목] = [일반 거래 수, 25%, 가운데, 75%, 90%, 지분 거래 수, 지분 가운데] ㎡당 원(pfrom~to) — 필지별 거래는 공개 파일에 없음
+       presale/{구}.json rt 최근 30건 [계약일, 동, 단지, 지번, 전용, 층, 금액, 분/입, 거래 유형] · cx 단지별 최근 1년 건수
+     금액 단위 만 원. 숫자는 파일 값 그대로(새 계산은 ㎡당·3.3㎡당 나누기와 가운데 값뿐). 기간 표기는 실제 계약일(달 단위 금지). */
+  const PY = 3.3058;
+  const KQ = /(거래|실거래|팔렸|팔린|매매|시세|얼마|가격|평당|㎡당|최근|요즘|땅값|웃돈|프리미엄|피\s|피가|매물|동향)/;
+  const KIND_FILE = { room: 'rent/d', off: 'offi', villa: 'villa', house: 'house', fac: 'comm', land: 'land', presale: 'presale' };
+  const KLINK = { room: ['원룸·투룸 전월세', 'rent/?k=d'], off: ['오피스텔 시세', 'mine/?t=o'], villa: ['빌라 시세', 'mine/?t=v'], house: ['단독·다가구 주택', 'villa/'], fac: ['공장·창고 거래', 'mine/?t=c'], land: ['토지 분석', 'land/'], presale: ['분양권 시세', 'presale/'] };
+  const KSRC = { room: '국토교통부 단독·다가구·오피스텔 전월세 실거래', off: '국토교통부 오피스텔 매매 실거래', villa: '국토교통부 연립·다세대 매매 실거래', house: '국토교통부 단독·다가구 매매 실거래', fac: '국토교통부 공장·창고 등 매매 실거래',
+    land: '국토교통부 토지 매매 실거래', presale: '국토교통부 아파트 분양권·입주권 전매 실거래' };
+  /** 이 답(kindAnswer)이 맡는 종류 — 'off'|'villa'|'house'|'fac'|'land'|'presale' 또는 null */
+  const ROOM = /(원룸|투룸|쓰리룸|[12]\s*룸|자취방|하숙)/;
+  function kindKey(t) {
+    if (ROOM.test(String(t || '')) && !/(아파트|오피스텔\s*말고)/.test(String(t || ''))) return 'room';
+    const K = kindOf(t); if (!K || K.multi) return null;
+    if (K.k === 'apt') return K.sub === 'presale' ? 'presale' : null;
+    return KIND_FILE[K.k] && K.k !== 'g' && K.k !== 'c' ? K.k : null;
+  }
+  /** 종류 거래·시세 질문인지(세금·대출·수익률 계산 질문은 기존 상담 경로) */
+  function kindQ(t) {
+    const k = kindKey(t); if (!k) return false;
+    const s = String(t || '');
+    if (k === 'room') return /(월세|전세|보증금|시세|얼마|가격|평균|최근|구하|방값)/.test(s) && !CALCQ.test(s.replace(/월세\s*받/g, ''));
+    return KQ.test(s) && !CALCQ.test(s.replace(/웃돈|프리미엄/g, ''));
+  }
+  const med = a => { const x = a.filter(v => v > 0).sort((p, q) => p - q); return x.length ? x[Math.floor((x.length - 1) / 2)] : 0; };
+  const pyw = v => won(v * PY);   // ㎡당 만 원 → 3.3㎡당
+  const inDong = (d, dong) => !dong || d === dong || String(d || '').split(' ')[0] === dong || String(d || '').split(' ').pop() === dong;
+  /** 방금 답한 종류·지역에 이어 묻는 짧은 말인지('1년으로 보기'·'최근 3개월'·'그럼 전(밭)은 평당 얼마야?'·'최근 거래 더 보여줘') — 종류·지역을 새로 말하지 않은 것만 */
+  const FOLLOW = /(\d+\s*(개월|년)|올해|작년|이번\s*달|더\s*보여|더\s*알려|몇\s*건|건수|평당|㎡당|최근|전\(|밭|논|임야|대지|분양권만|입주권만|직거래)/;
+  function followQ(t) { const s = String(t || ''); return s.length <= 30 && !kindOf(s) && FOLLOW.test(s); }
+  /** '애월'·'탕정'처럼 읍·면·동 글자를 뺀 이름 — 그 시군구 안에서 하나로 맞으면 그 읍·면·동('제주 애월 토지'가 제주시 전체로 가던 것) */
+  function shortDong(t, code, B, used) {
+    const ds = (B && B.d && B.d[code]) || [];
+    const u = (used || []).join(' ');
+    for (const w0 of String(t || '').replace(/[?!？！.,~…'"“”‘’()]/g, ' ').split(/\s+/)) {
+      const w = w0.replace(/(에서|으로|로|은|는|이|가|을|를|의|에|도|만)$/, '');
+      if (w.length < 2 || u.indexOf(w) >= 0 || /(시|군|구)$/.test(w)) continue;
+      const hit = ds.filter(d => d === w + '읍' || d === w + '면' || d === w + '동');
+      if (hit.length === 1) return hit[0];
+    }
+    return '';
+  }
+  /** E: { bjd(), regionFind(t,B), loadDoc(f, code) }. 반환 { kind, card?, ask?, links, next } 또는 null(파일을 못 받음 — 지어낸 숫자 없음) */
+  async function kindAnswer(t, E, today) {
+    const k = kindKey(t); if (!k) return null;
+    const K = kindOf(t), lab = k === 'presale' ? '분양권·입주권' : k === 'room' ? '원룸·투룸' : K.label;
+    const B = E && E.bjd ? await E.bjd().catch(() => null) : null;
+    const R = B && E.regionFind ? E.regionFind(t, B) : null;
+    if (R && R.amb && R.amb.length) return { kind: 'kind_amb', ask: { t: `같은 이름 동이 여러 곳이에요. 어느 곳 ${lab} 거래인가요?`, why: '동마다 거래 목록이 달라서 지역을 맞춰야 정확해요', quick: R.amb.slice(0, 4).map(x => x.name) } };
+    if (!R || !R.codes || R.codes.length !== 1) return { kind: 'kind_region', ask: { t: `어느 지역 ${lab} 거래를 볼까요? 시·군·구나 동 이름을 알려 주세요.`, why: `${lab} 실거래는 국토교통부가 시·군·구 단위로 공개해서, 지역을 알아야 실제 거래로 답할 수 있어요`,
+      quick: R && R.codes && R.codes.length > 1 ? R.codes.slice(0, 4).map(c => (B.g && B.g[c]) || c) : [] } };
+    const code = R.codes[0], dong = R.dong || shortDong(t, code, B, R.used);
+    const D = E.loadDoc ? await E.loadDoc(KIND_FILE[k], code).catch(() => null) : null;
+    const gu = String((B && B.g && B.g[code]) || R.name || '').trim();
+    const place = `${gu}${dong ? ' ' + dong : ''}`;
+    const link = { t: `${place} ${KLINK[k][0]} 더 보기`, href: KLINK[k][1] + (KLINK[k][1].indexOf('?') >= 0 ? '&' : '?') + 'cg=' + code };
+    if (!D) return { kind: 'kind_nofile', card: { head: `${place} ${lab} 공개 거래 자료가 아직 없어요`, ex: `국토교통부 공개 실거래에서 이 지역 ${lab} 거래를 아직 받지 못했거나 신고된 거래가 없어요. 숫자를 짐작해서 드리지 않을게요.`, asOf: `출처: ${KSRC[k]}` }, links: [link], next: '다른 지역이나 다른 종류로 볼까요?' };
+    const to = String(D.to || '').replace(/\D/g, '').slice(0, 6) || String(today || '').replace(/\D/g, '').slice(0, 6);
+    const P = periodOf(t);
+    const from0 = P.year ? `${to.slice(0, 4)}01` : ymAdd(to, -(P.mo - 1));
+    const asOf = `출처: ${KSRC[k]}(해제 신고 제외) · 계약일 기준 · 지번은 공개 자료대로 일부 가림`;
+    if (k === 'room') {
+      /* 원룸·투룸: 다가구·단독 전월세(rent/d — 동×면적대, 30㎡ 미만 = 원룸형, 30~50㎡ = 투룸형) + 소형 오피스텔(rent/o — 전용 40㎡ 이하 개별 계약).
+         rent/d 단위 [동, 면적대, 3년 전세 수, 3년 월세 수, 전세 시계열, 월세 보증금 시계열, 월세 시계열, 대표 면적] — 시계열은 [시작 칸, 월별 값…](m0 부터, 0 = 그달 없음) */
+      const two = /(투룸|2\s*룸|쓰리룸)/.test(t), bands = two ? ['30~50㎡'] : ['30㎡ 미만'];
+      const lastV = sr => { if (!Array.isArray(sr)) return [0, -1]; for (let i = sr.length - 1; i >= 1; i--) if (sr[i] > 0) return [sr[i], sr[0] + i - 1]; return [0, -1]; };
+      const mAt = i => ymAdd(String(D.m0 || ''), i);
+      const ds = (D.units || []).filter(u => bands.indexOf(u[1]) >= 0 && inDong(u[0], dong)).map(u => { const wd = lastV(u[5]), wr = lastV(u[6]), j = lastV(u[4]); return { dg: u[0], b: u[1], nj: u[2], nw: u[3], wd: wd[0], wr: wr[0], wm: wr[1] >= 0 ? mAt(wr[1]) : '', j: j[0] }; })
+        .filter(x => x.nw > 0 || x.nj > 0).sort((a, b) => b.nw - a.nw);
+      const O = E.loadDoc ? await E.loadDoc('rent/o', code).catch(() => null) : null;
+      const oc = [];
+      for (const u of (O && O.units) || []) { if (!inDong(u[0], dong) || !(+u[4] > 0) || +u[4] > (two ? 60 : 40) || (!two && false)) continue; const L = Array.isArray(u[10]) ? u[10] : []; for (const r of L) if (Array.isArray(r) && r[4] > 0 && String(r[0]).slice(0, 6) >= ymAdd(String(O.to || to).slice(0, 6), -5)) oc.push({ d: r[0], a: r[1], dep: r[3], mr: r[4], nm: u[1], dg: u[0] }); }
+      oc.sort((a, b) => b.d - a.d);
+      if (!ds.length && !oc.length) return { kind: 'kind_none', card: { head: `${place} ${lab} 전월세 신고 자료가 없어요`, ex: '다가구·단독 원룸과 소형 오피스텔 전월세에서 이 지역 계약을 찾지 못했어요. 숫자를 짐작해서 드리지 않을게요.', asOf: `출처: ${KSRC[k]}` }, links: [link], next: '이웃 지역으로 볼까요?' };
+      const wdM = med(ds.filter(x => x.wr > 0).map(x => x.wd)), wrM = med(ds.filter(x => x.wr > 0).map(x => x.wr)), jM = med(ds.map(x => x.j));
+      const oDep = med(oc.map(x => x.dep)), oMr = med(oc.map(x => x.mr));
+      const lines = ds.slice(0, 4).map(x => [`${x.dg} · 다가구·단독 ${x.b} · 최근 3년 월세 ${f(x.nw)}건`, x.wr > 0 ? `보증금 ${won(x.wd)} · 월 ${won(x.wr)}` : x.j > 0 ? `전세 ${won(x.j)}` : '-'])
+        .concat(oc.slice(0, 3).map(x => [`${dot(x.d)} · ${x.dg} ${x.nm} · 오피스텔 전용 ${f(x.a)}㎡`, `보증금 ${won(x.dep)} · 월 ${won(x.mr)}`]));
+      const parts = [];
+      if (wrM) parts.push(`다가구·단독 ${two ? '투룸형(30~50㎡)' : '원룸형(30㎡ 미만)'} 월세는 동별 최근 값의 가운데가 보증금 ${won(wdM)}에 월 ${won(wrM)} 안팎이에요`);
+      if (jM && !wrM) parts.push(`다가구·단독 ${two ? '투룸형' : '원룸형'} 전세는 동별 최근 값의 가운데가 ${won(jM)}이에요`);
+      if (oMr) parts.push(`소형 오피스텔(전용 ${two ? '60' : '40'}㎡ 이하) 최근 6개월 월세 ${f(oc.length)}건의 가운데는 보증금 ${won(oDep)}에 월 ${won(oMr)}이에요(가장 최근 계약 ${dot(oc[0].d)})`);
+      return { kind: 'kind_room', card: { head: `${place} ${lab} 월세 — 다가구·단독${oc.length ? '·소형 오피스텔' : ''} 실제 신고 계약`,
+        ex: `${parts.join('. ')}. 보증금을 올리면 월세가 내려가요. 다가구 원룸은 건물마다 신고되지 않는 계약도 있어 실제 시장과 다를 수 있어요.`, ex2: lines, asOf: `출처: ${KSRC[k]} · 계약일 기준 · 다가구·단독 ${String(D.last || '').length >= 8 ? dot(D.last) : ymT(String(D.to || '').slice(0, 6))} 계약까지 · 동별 값은 그 동 최근 3개월 가운데 값` },
+        links: [link, { t: '오피스텔 전월세 보기', href: 'rent/?k=o&cg=' + code }], next: two ? '원룸(30㎡ 미만)으로도 볼까요? 동 이름을 알려 주시면 그 동만 볼게요.' : '투룸(30~50㎡)으로도 볼까요? 동 이름을 알려 주시면 그 동만 볼게요.', quick: [two ? '원룸으로 보기' : '투룸으로 보기'] };
+    }
+    if (k === 'land') {
+      const src = dong && D.e && D.e[dong] ? D.e[dong] : D;
+      const pj = (src && src.pj) || {};
+      const rows = Object.keys(pj).map(j => [j].concat(pj[j])).filter(r => r[1] > 0 && r[3] > 0).sort((a, b) => b[1] - a[1]);
+      const nAll = Object.keys(pj).reduce((s, j) => s + (pj[j][0] || 0) + (pj[j][5] || 0), 0);
+      const sp = `${ymT(D.pfrom || from0)}~${ymT(to)} 계약`;
+      if (!rows.length) return { kind: 'kind_none', card: { head: `${place} 토지 거래는 ${sp} 중 지목별 가격을 낼 만큼 신고된 것이 없어요`, ex: `지분 거래까지 ${f(nAll)}건이에요. 거래가 적어 가운데 값을 내지 않았어요(짐작 금지).`, asOf }, links: [link], next: '시·군 전체나 이웃 동으로 넓혀 볼까요?' };
+      const want = /(^|\s)전(\s|$|은|으로|\()|밭/.test(t) ? '전' : /(^|\s)(논|답)(\s|$|은|으로|\()/.test(t) ? '답' : /임야|(^|\s)산(\s|$)/.test(t) ? '임야' : /(대지|집\s*지을|건축)/.test(t) ? '대' : '';
+      const top = want && pj[want] && pj[want][2] ? [[want].concat(pj[want])] : rows.slice(0, 5);
+      const line = r => [`${r[0]} · ${f(r[1])}건 · 가운데 50% 범위 ${pyw(r[2] / 1e4)}~${pyw(r[4] / 1e4)}(3.3㎡당)`, `${pyw(r[3] / 1e4)}`];
+      const lead = top[0];
+      return { kind: 'kind_land', card: { head: `${place} 토지 3.3㎡당 가격 — ${sp} 지목별 가운데 값`,
+        ex: `${want ? '' : '거래가 가장 많은 '}${lead[0]}(지목) 3.3㎡당 가운데 값은 ${pyw(lead[3] / 1e4)}(㎡당 ${won(lead[3] / 1e4)}, 일반 거래 ${f(lead[1])}건)이에요. 지분 거래는 값이 달라서 따로 셌어요. 땅은 같은 동이라도 도로·모양·용도지역에 따라 값 차이가 커요. 필지별 거래 목록은 토지 화면에서 보세요.`,
+        ex2: top.map(line), asOf: `${asOf} · 지목별 가운데 값(지분 거래 제외)` }, links: [link], next: '전·답·임야·대지 중 어떤 땅인지, 또는 용도지역을 알려 주시면 그 기준으로 다시 볼게요.', quick: ['전(밭)', '답(논)', '임야', '대지'] };
+    }
+    let all = [];
+    if (k === 'off') for (const u of D.units || []) { if (!inDong(u.d, dong)) continue; for (const r of u.t || []) all.push({ d: r[0], a: r[1], fl: r[2], p: r[3], fx: r[4], nm: u.n, dg: u.d }); }
+    else if (k === 'villa') for (const b of D.b || []) { if (!inDong(b.d, dong)) continue; for (const r of b.tr || []) all.push({ d: +r[0], p: r[1], a: r[2], l: r[3], fl: r[4], nm: b.n, dg: b.d }); }
+    else if (k === 'house') for (const r of D.rt || []) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], l: r[5], p: r[7], dir: /직거래/.test(r[8] || '') }); }
+    else if (k === 'fac') for (const kk of ['c', 'g']) for (const r of (((D.ind || {}).tr || {})[kk] || [])) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[3], a: r[5], l: r[6], p: r[8], fx: r[9] }); }
+    else if (k === 'presale') for (const r of D.rt || []) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], fl: r[5], p: r[6], ty: r[7], dir: /직거래/.test(r[8] || '') }); }
+    all = all.filter(x => x.d && x.p > 0).sort((a, b) => b.d - a.d);
+    const recentOnly = k === 'house' || k === 'presale';   // 공개 파일에 최근 30건만 — 건수는 월별 집계로
+    const inP = from => all.filter(x => String(x.d).slice(0, 6) >= from);
+    let from = from0, rows = inP(from), widened = '';
+    if (!rows.length && !P.said) { from = ymAdd(to, -11); rows = inP(from); if (rows.length) widened = '최근 6개월에는 신고된 거래가 없어 1년으로 넓혔어요. '; }
+    if (!rows.length && !P.said && all.length) { rows = all.slice(0, 8); from = String(rows[rows.length - 1].d).slice(0, 6); widened = '최근 1년에는 신고된 거래가 없어 가장 최근 거래부터 보여 드려요. '; }
+    if (!rows.length) return { kind: 'kind_none', card: { head: `${place} ${lab} 거래는 ${P.said ? '말씀하신 기간에' : '최근 1년 동안'} 신고된 것이 없어요`, ex: `거래가 없다는 뜻이 아니라 신고·공개된 거래가 없다는 뜻이에요(계약 뒤 30일 안에 신고). 확인한 자료는 ${ymT(to)} 계약분까지예요.`, asOf }, links: [link], next: '기간을 넓히거나 이웃 지역으로 볼까요?' };
+    let span = `${dot(rows[rows.length - 1].d)}~${dot(rows[0].d)}`;
+    let cnt = rows.length, cntNote = '';
+    if (recentOnly) {
+      const n = (k === 'house' ? (D.t || {}).n : null) || null, f0 = String(D.from || '');
+      if (Array.isArray(n) && f0 && !dong) { const i0 = (+from.slice(0, 4) - +f0.slice(0, 4)) * 12 + (+from.slice(4, 6) - +f0.slice(4, 6)); const s = n.slice(Math.max(0, i0)).reduce((a, b) => a + (b || 0), 0); if (s >= cnt) { cnt = s; cntNote = `건수는 ${ymT(from)} 계약분부터 ${dot(rows[0].d)}까지 월별 신고 합계이고, 아래 목록은 그중 최근 ${Math.min(5, rows.length)}건이에요`; } }
+      else if (k === 'presale' && D.cx) { const cs = D.cx.filter(c => inDong(c.e, dong)); const s = cs.reduce((a, c) => a + (c.b12 || 0) + (c.i12 || 0), 0); if (s > cnt) { cnt = s; cntNote = `건수는 최근 1년 단지별 분양권·입주권 전매 합계이고, 아래 목록은 그중 최근 ${Math.min(5, rows.length)}건이에요`; } }
+      if (!cntNote) cntNote = `공개 목록에 있는 최근 ${rows.length}건만 셌어요`;
+    }
+    const unitOf = x => k === 'villa' ? (x.l > 0 ? x.p / x.l : 0) : k === 'house' || (k === 'fac' && x.l > 0 && !(x.a > 0)) ? (x.l > 0 ? x.p / x.l : 0) : (x.a > 0 ? x.p / x.a : 0);
+    const uLab = k === 'villa' ? '대지지분' : k === 'house' ? '대지' : k === 'fac' ? '건물' : '전용';
+    const nonDir = rows.filter(x => !x.dir && !(x.fx & 1));
+    const m3 = med((nonDir.length >= 3 ? nonDir : rows).map(unitOf));
+    const line = x => [`${dot(x.d)} · ${x.dg || ''}${x.nm ? ' ' + x.nm : ''}${x.a > 0 ? ` · ${k === 'house' ? '연면적' : k === 'fac' ? '건물' : '전용'} ${f(x.a)}㎡` : ''}${x.fl ? ` · ${x.fl}층` : ''}${x.ty ? ` · ${x.ty === '입' ? '입주권' : '분양권'}` : ''}${unitOf(x) > 0 ? ` · ${uLab} 3.3㎡당 ${pyw(unitOf(x))}` : ''}${x.dir || (x.fx & 1) ? ' · 직거래' : ''}`, won(x.p)];
+    const top = rows[0];
+    const pre = k === 'presale' && /(웃돈|프리미엄|피\s|피가)/.test(t) ? '웃돈(프리미엄)은 분양가를 알아야 계산할 수 있어서, 단지 이름을 알려 주시면 그 단지 분양가와 비교해 드릴게요. 먼저 실제 전매 거래예요. ' : '';
+    if (recentOnly && cnt > rows.length) span = /최근 1년/.test(cntNote) ? `최근 1년(~${dot(rows[0].d)})` : `${ymT(from)}~${dot(rows[0].d)}`;
+    const head = `${place} ${lab} 최근 거래 — ${span} ${f(cnt)}건`;
+    const ex = `${pre}${widened}${cntNote ? cntNote + '. ' : ''}가장 최근은 ${dot(top.d)} ${top.dg || ''}${top.nm ? ' ' + top.nm : ''} ${won(top.p)}이에요.${m3 ? ` 이 기간 ${uLab} 3.3㎡당 가운데 값은 ${pyw(m3)}이에요(직거래 제외).` : ''} ${P.said || /최근 1년/.test(cntNote) || widened ? '' : '기간을 따로 말씀하지 않아 최근 6개월 기준이에요.'}`.trim();
+    return { kind: 'kind_trades', card: { head, ex, ex2: rows.slice(0, 5).map(line), asOf }, links: [link],
+      next: `더 보기에서 ${lab} 거래 전체를 볼 수 있어요. 기간을 바꾸거나(예: 1년) 동 이름으로 좁혀 볼까요?`, quick: ['1년으로 보기', '최근 3개월'] };
+  }
   /** 아파트로 바꿔 답하지 않을 때 그 종류 화면 안내 */
   function elsewhere(t) {
     const K = kindOf(t); if (!K || K.k === 'apt') return null;
     const L = { g: ['상가·건물 거래', 'mine/?t=c&ck=g'], c: ['상가·건물 거래', 'mine/?t=c'], cg: ['상가·건물 거래', 'mine/?t=c'], off: ['오피스텔 시세', 'mine/?t=o'], villa: ['빌라 시세', 'mine/?t=v'], house: ['단독·다가구 주택', 'villa/'], land: ['토지 분석', 'land/'], fac: ['토지 분석', 'land/'] }[K.k];
-    return { say: `${K.label} 질문으로 알아들었어요. 아파트 단지 자료로 바꿔 답하지 않을게요. ${K.label}은 지역(구·동)이나 주소를 함께 적어 주시면 그 종류 자료로 찾아 드려요.`, links: L ? [{ t: L[0], href: L[1] }] : [] };
+    return { say: `${K.label} 질문으로 알아들었어요. 아파트 단지 자료로 바꿔 답하지 않을게요. ${K.label}${/[가-힣]$/.test(K.label) && (K.label.charCodeAt(K.label.length - 1) - 0xAC00) % 28 ? '은' : '는'} 지역(구·동)이나 주소를 함께 적어 주시면 그 종류 자료로 찾아 드려요.`, links: L ? [{ t: L[0], href: L[1] }] : [] };
   }
-  const API = { kindOf, mismatch, commQ, commAnswer, elsewhere, periodOf, leftWords };
+  const API = { kindOf, mismatch, commQ, commAnswer, elsewhere, periodOf, leftWords, kindKey, kindQ, kindAnswer, followQ, shortDong };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AKIND = API;
 })(typeof window !== 'undefined' ? window : this);

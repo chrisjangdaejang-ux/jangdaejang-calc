@@ -1629,12 +1629,27 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 부동산 종류 지키기(engine #239 P0 — 대표 12/11 19:38 '청담동 명품거리 건물 최근에 거래된건 알려줘'가 아파트 '디팰리스' 카드로 가던 것): 상가·건물 거래·시세 질문은
          공개 상업업무용 매매 실거래(comm/{구}.json)에서 지역·기간·종류를 맞춰 실제 거래 목록으로. 지역을 되물었으면 다음 짧은 답(구·동)과 합침. 비용 0원 */
       if (t && qv === undefined && !(ST && ST.id && !ST.done && ST.asked && !C().ownQ(t))) {
-        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=3');
+        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=4');
         if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=10');
         const AKd = root.JDJ_AKIND;
         let tk = t;
-        if (AKd && KPEND && Date.now() - KPEND.at < 2 * 3600e3 && t.length <= 20 && !AKd.kindOf(t)) tk = KPEND.t + ' ' + t;
+        if (AKd && KPEND && Date.now() - KPEND.at < 2 * 3600e3 && (KPEND.done ? AKd.followQ && AKd.followQ(t) : t.length <= 20 && !AKd.kindOf(t))) tk = KPEND.t + ' ' + t;   // done: 방금 답한 종류·지역에 이어 묻기(calc #463)
         KPEND = null;
+        /* 오피스텔·빌라·단독/다가구·공장/창고·토지·분양권(calc #463 — 대표 12/21 05:05 '전국의 다양한 부동산'): 지역을 말했는데 '지역을 적어 주세요'로 끝나던 것 → 공개 실거래로 답 */
+        if (AKd && AKd.kindQ && AKd.kindQ(tk)) {
+          LOG.push({ who: 'bot', t: '…', typing: 1, stage: 'kind' }); paint();
+          let KA = null; try { KA = await AKd.kindAnswer(tk, Object.assign({ regionFind: root.JDJ_AMKT ? root.JDJ_AMKT.regionFind : null, loadDoc: (f, g) => getJ('kd' + f + g, DATA + f + '/' + g + '.json') }, mktEnv(IX)), todayKst()); } catch (e) { KA = null; }
+          LOG.pop();
+          if (KA && (KA.card || KA.ask)) {
+            if (ST && ST.done) ST = null;
+            stat('guide_kind', { k: KA.kind });
+            const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
+            if (KA.card) bot('', { card: KA.card, links: (KA.links || []).map(abs), sid: 'kind_' + KA.kind });
+            if (KA.ask) { bot(KA.ask.t, { why: KA.ask.why, quick: KA.ask.quick && KA.ask.quick.length ? KA.ask.quick : null }); KPEND = { t: tk, at: Date.now() }; }
+            else { bot(KA.next || '더 궁금한 것을 편하게 적어 주세요.', { quick: KA.quick && KA.quick.length ? KA.quick : null }); KPEND = { t: tk, at: Date.now(), done: 1 }; }
+            TPEND = null; MPEND = null; save(); paint(); return;
+          }
+        }
         if (AKd && AKd.commQ(tk)) {
           LOG.push({ who: 'bot', t: '…', typing: 1, stage: 'comm' }); paint();
           let KA = null; try { KA = await AKd.commAnswer(tk, Object.assign({ regionFind: root.JDJ_AMKT ? root.JDJ_AMKT.regionFind : null }, mktEnv(IX)), todayKst()); } catch (e) { KA = null; }
@@ -1645,7 +1660,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             const abs = l => Object.assign({}, l, { href: /^(https?:|\/)/.test(l.href) ? l.href : BASE + l.href });
             if (KA.card) bot('', { card: KA.card, links: (KA.links || []).map(abs), sid: 'comm_' + KA.kind });
             if (KA.ask) { bot(KA.ask.t, { why: KA.ask.why, quick: KA.ask.quick }); KPEND = { t: tk, at: Date.now() }; }
-            else bot(KA.next || '더 궁금한 것을 편하게 적어 주세요.', { quick: KA.quick && KA.quick.length ? KA.quick : null });
+            else { bot(KA.next || '더 궁금한 것을 편하게 적어 주세요.', { quick: KA.quick && KA.quick.length ? KA.quick : null }); KPEND = { t: tk, at: Date.now(), done: 1 }; }
             TPEND = null; MPEND = null; save(); paint(); return;
           }
         }
@@ -1899,7 +1914,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const topicQ = !!(root.JDJ_ASK_CORE && root.JDJ_ASK_CORE.topicOnly && root.JDJ_ASK_CORE.topicOnly(t));
         /** 단지 시세 카드(최근 실거래·기준 월·면적) + 다음 행동 — 단지 경로와 마지막 수단(메뉴 카드 대신)이 함께 씀 */
         /* 말한 종류(건물·상가·토지·오피스텔…)가 아파트가 아닌데 아파트 단지로 바꿔 답하지 않기(assets/asst-kind.js — 단지 카드·비슷한 단지 단추·마지막 수단 모두) */
-        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=3');
+        if (!root.JDJ_AKIND) await script('assets/asst-kind.js?v=4');
         const kindMis = nm => !!(root.JDJ_AKIND && root.JDJ_AKIND.mismatch(t, nm));
         const kindMiss = () => { const el = root.JDJ_AKIND.elsewhere(t) || { say: '', links: [] }; stat('guide_kind_block', {}); bot(el.say, { links: el.links.map(l => Object.assign({}, l, { href: BASE + l.href })) }); ST = null; save(); paint(); };
         const djShow = async (picks, res, fzNote) => {
