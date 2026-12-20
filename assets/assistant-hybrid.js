@@ -1087,7 +1087,7 @@
     let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
     if (!code) { const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix); if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = rg.codes[0]; }
     if (!code) return null;   // 시·도 전체·여러 구는 목록이 너무 넓어 붙이지 않음(답의 순위 표가 대신)
-    const K = L.KINDS[hit.k], [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null]);
+    const K = L.KINDS[hit.k], [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, K.sup && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
     if (!d1) return null;
     const dong = /^[가-힣0-9]{1,10}[동리가로읍면]$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
     const rows = L.filter(L.rowsOf(hit.k, d1, d2), { dong });
