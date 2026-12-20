@@ -218,12 +218,14 @@
       const nm = x => String(x || '').replace(/\s|재개발|재건축|정비구역|구역|아파트/g, '');
       if (zs.some(z => nm(z.n).length >= 2 && nm(t).indexOf(nm(z.n)) >= 0)) return null;
       const want = /재건축/.test(t) && !/재개발/.test(t) ? z => /rb|dd|sr|rm/.test(z.t) : /재개발/.test(t) && !/재건축/.test(t) ? z => /rd|ct|sd|re/.test(z.t) : () => true;
-      const L = zs.filter(want).sort((a, b) => (b.lv || 0) - (a.lv || 0) || String(a.n).localeCompare(String(b.n), 'ko'));
+      let L0 = zs.filter(want), other = '';
+      if (!L0.length && zs.length) { L0 = zs; other = `물어보신 ${/재건축/.test(t) && !/재개발/.test(t) ? '재건축' : '재개발'} 구역은 공개 자료에 없고, 다른 정비사업 구역이 있어요. `; }
+      const L = L0.sort((a, b) => (b.lv || 0) - (a.lv || 0) || String(a.n).localeCompare(String(b.n), 'ko'));
       if (!L.length) return { kind: 'kind_none', card: { head: `${gu} ${zs.length ? (/재건축/.test(t) ? '재건축' : '재개발') + ' ' : ''}정비구역은 공개 자료에서 찾지 못했어요`, ex: `집예보가 모은 공식 공개 정비사업 자료(전국 ${f(((D && D.z) || []).length)}곳)에 ${gu} 구역이 ${zs.length ? '있지만 물어보신 종류는 없어요' : '없어요'}. 새로 지정·고시된 구역은 반영이 늦을 수 있어요.`, asOf: `출처: ${KSRC[k]}` }, links: [link], next: '다른 지역이나 재건축·재개발 다른 종류로 볼까요?' };
       const byT = {}; for (const z of L) byT[TY[z.t] || '기타'] = (byT[TY[z.t] || '기타'] || 0) + 1;
       const asof = L.map(z => String(z.asof || '')).filter(Boolean).sort().pop() || '';
-      return { kind: 'kind_redev', card: { head: `${gu} ${/재건축/.test(t) && !/재개발/.test(t) ? '재건축' : /재개발/.test(t) && !/재건축/.test(t) ? '재개발' : '재개발·재건축'} 등 정비구역 ${f(L.length)}곳`,
-        ex: `${Object.keys(byT).map(x => `${x} ${byT[x]}곳`).join(' · ')}. 사업이 많이 진행된 곳부터 보여 드려요(단계는 공식 공개 자료 기준이라 최근 변경이 늦게 반영될 수 있어요). 구역 이름을 말씀하시면 단계·일정·분담금 어림까지 이어서 볼게요.`,
+      return { kind: 'kind_redev', card: { head: `${gu} ${other ? '' : /재건축/.test(t) && !/재개발/.test(t) ? '재건축 등 ' : /재개발/.test(t) && !/재건축/.test(t) ? '재개발 등 ' : '재개발·재건축 등 '}정비구역 ${f(L.length)}곳`,
+        ex: `${other}${Object.keys(byT).map(x => `${x} ${byT[x]}곳`).join(' · ')}. 사업이 많이 진행된 곳부터 보여 드려요(단계는 공식 공개 자료 기준이라 최근 변경이 늦게 반영될 수 있어요). 구역 이름을 말씀하시면 단계·일정·분담금 어림까지 이어서 볼게요.`,
         ex2: L.slice(0, 8).map(z => [`${z.n} · ${TY[z.t] || '정비사업'}${z.asof ? ` · ${asofT(z.asof)} 기준` : ''}`, z.sn || '단계 확인 중']), asOf: `출처: ${KSRC[k]}${asof ? ` · 가장 최근 자료 ${asofT(asof)}` : ''}` },
         links: [link], next: '궁금한 구역 이름을 알려 주시면 단계·남은 절차·분담금 어림을 이어서 볼게요.', quick: L.slice(0, 3).map(z => z.n) };
     }
