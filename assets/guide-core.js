@@ -2697,9 +2697,8 @@
     { id: 'redev_member', sc: 'redev_stage', when: f => /조합원/.test(f) && /(지위|양도|자격|제한)/.test(f),
       make: () => ({ head: '투기과열지구에서는 일정 단계 뒤에 산 사람은 조합원이 못 돼요', nums: [{ k: '재건축', v: '조합설립인가 뒤에 사면 조합원 지위 없음' }, { k: '재개발', v: '관리처분계획인가 뒤에 사면 조합원 지위 없음' }, { k: '예외', v: '1세대 1주택 10년 보유·5년 거주 등(법 제39조)' }],
         ex: '조합원이 못 되면 새 아파트 대신 현금으로 정산받아요. 사기 전에 구역 단계와 예외를 구청·조합에 꼭 확인하세요.', src: ['redev39'] }) },
-    { id: 'land_permit', sc: '', when: f => /토지거래허가/.test(f),
-      make: () => ({ head: '토지거래허가구역에서는 시장·군수·구청장 허가를 받아야 사요', nums: [{ k: '주거용 집', v: '허가받은 대로 직접 살아야 함(보통 2년) — 세 낀 집은 사기 어려움' }, { k: '확인', v: '토지이음에서 주소로 지정 여부 확인' }],
-        ex: '허가 없이 계약하면 효력이 없고, 목적대로 쓰지 않으면 이행강제금이 있어요.', src: ['toh11', 'toh17', 'eum'] }) },
+    { id: 'land_permit', sc: '', when: f => /(토지거래허가|토허)/.test(f),
+      make: f => landPermitCard(f) },
     /* ── 부동산 종류별(상가·건물·토지·농지·오피스텔·법인) 세금·중개보수 — 대표 2026-12-10 22:27 '아파트·빌라·상가·단독·건물·토지 모든 경우'
        계산은 화면·내 비서 도구와 같은 공용 함수(tax/tax-engine.js acqTaxKind·cgtNonHouse, assets/loan-core.js brokerKind, assets/rent-core.js convCap).
        정답 대조 tools/accuracy-audit-test.js. 예전에는 상가 8억 취득세만 4.6% 고정 글이었고 농지도 4.6%(맞는 값 3.4%), 법인 아파트는 3%,
@@ -2918,6 +2917,38 @@
   /* 상가 임대차 질문인지(주거 말이 함께 있으면 아님 — '상가 근처 원룸 전세'는 주거) · 카드가 주택임대차보호법 근거인지 */
   function COMM_Q(f) { f = String(f || ''); return /(상가|점포|가게|매장|사무실|근생|근린생활|권리금|임차상인|상가건물)/.test(f) && !/(주택|아파트|빌라|다세대|원룸|투룸|주거용|오피스텔)/.test(f); }
   function HOUSE_LAW(c) { try { return /주택임대차보호법|주택\s*임대차/.test(JSON.stringify([c.head, c.nums, c.ex, c.src])); } catch (e) { return false; } }
+  /* 토지거래허가구역 안내 — 지역·기간은 날짜별 규제지역 표 assets/reg-zones.js(JDJ_REG) 한 곳에서(2026.12.18 재지정: 서울 25개 구·경기 12곳 아파트 2027.6.30까지).
+     예전엔 지역과 상관없이 '토지이음에서 확인'만 말해, 강남구 아파트(전부 허가 대상)도 '주소에 따라 다르다'로 답하던 것 */
+  function landPermitCard(f) {
+    const R = root.JDJ_REG || (typeof require === 'function' ? (() => { try { return require('./reg-zones.js'); } catch (e) { return null; } })() : null);
+    const base = { nums: [{ k: '주거용 집', v: '허가받은 대로 직접 살아야 함(보통 2년) — 세 낀 집은 사기 어려움' }], ex: '허가 없이 계약하면 효력이 없고, 목적대로 쓰지 않으면 이행강제금이 있어요.', src: ['toh11', 'toh17', 'eum'] };
+    if (!R || !R.thpRows) return Object.assign({ head: '토지거래허가구역에서는 시장·군수·구청장 허가를 받아야 사요' }, base, { nums: base.nums.concat([{ k: '확인', v: '토지이음에서 주소로 지정 여부 확인' }]) });
+    const today = R.today(), K = d => ko(d);
+    const aptNow = Object.keys(R.NAMES).map(c => ({ c, r: (R.thpRows(c, today) || {}).apt })).filter(x => x.r && x.r.until);
+    const byUntil = {}; aptNow.forEach(x => { (byUntil[x.r.until] = byUntil[x.r.until] || []).push(x.c); });
+    const ends = Object.keys(byUntil).sort(), main = ends.length ? ends.reduce((a, b) => byUntil[a].length >= byUntil[b].length ? a : b) : '';
+    const others = ends.filter(d => d !== main).map(d => byUntil[d].map(c => R.NAMES[c][1].replace(/^[^ ]+시 /, '')).join('·') + ' ' + K(d) + '까지').join(', ');
+    const seoulAll = aptNow.filter(x => x.c.slice(0, 2) === '11').length >= 25, ggMain = (byUntil[main] || []).filter(c => c.slice(0, 2) === '41').length;
+    const listNum = main ? { k: '지금 지정된 곳(아파트)', v: `${seoulAll ? '서울 25개 구 전체' : '서울 일부'}${ggMain ? '·경기 ' + ggMain + '곳' : ''} — ${K(main)}까지`, s: (others ? others + ' · ' : '') + '2026년 12월 18일 국토교통부 재지정 발표 기준' } : null;
+    /* 질문에 든 시·군·구(서울 중구·강서구는 다른 시에도 있어 '서울'이 같이 있을 때만) */
+    const AMB = /^(중구|강서구|동구|서구|남구|북구)$/;
+    let hit = null;
+    for (const c of Object.keys(R.NAMES)) {
+      const nm = R.NAMES[c][1]; if (/그 밖/.test(nm)) continue;
+      const last = nm.split(' ').pop(), full = nm.replace(/\s/g, '');
+      const stem = last.replace(/[시구군]$/, '');   // '분당'·'강남'·'과천'처럼 구·시 없이 말해도(두 글자 이상, 여러 곳에 있는 이름 빼고)
+      const ok = (f.indexOf(full) >= 0 && (full !== last || !AMB.test(last) || /서울/.test(f))) || (f.indexOf(last) >= 0 && (!AMB.test(last) || /서울/.test(f))) || (stem.length >= 2 && !AMB.test(last) && f.indexOf(stem) >= 0);
+      if (ok && (!hit || full.length > hit.full.length)) hit = { c, nm: (c.slice(0, 2) === '11' ? '서울 ' : '') + nm, full, last };
+    }
+    if (!hit) return Object.assign({ head: '토지거래허가구역에서는 시장·군수·구청장 허가를 받아야 사요' }, base, { nums: (listNum ? [listNum] : []).concat(base.nums, [{ k: '확인', v: '토지이음에서 주소로 지정 여부 확인' }]) });
+    const rr = R.thpRows(hit.c, today) || {}, ap = rr.apt, sx = ap && R.srcOf ? R.srcOf(Object.assign({}, ap, { s: ap.s2 || ap.s })) : null;
+    const gov = hit.c.slice(0, 2) === '11' ? '구청장' : '시장';   // 서울 자치구는 구청장, 경기 시·일반구는 시장
+    if (ap) return Object.assign({}, base, { head: `${hit.nm} 아파트는 지금 토지거래허가구역이라 ${gov} 허가를 받아야 사요`,
+      nums: [{ k: '지정 기간', v: `${K(ap.f)}부터 ${ap.until ? K(ap.until) + '까지' : '해제 발표 전까지'}`, s: sx && sx.nm ? sx.nm : '' }].concat(base.nums, [{ k: '빌라·단독·땅', v: rr.dong ? `${rr.dong.sub}은 종류와 상관없이 허가 대상` : '아파트만 일괄 지정 — 다른 종류는 토지이음에서 주소로 확인' }]),
+      ex: base.ex + (ap.until ? ` 지정 기간이 끝나기 전에 연장·해제 발표가 나올 수 있어, 계약 직전에 다시 확인하세요.` : '') });
+    return Object.assign({}, base, { head: `${hit.nm} 아파트는 지금 토지거래허가구역으로 한꺼번에 지정돼 있지 않아요`,
+      nums: (listNum ? [listNum] : []).concat([{ k: '확인', v: '개발 예정지 등 일부 땅은 따로 지정될 수 있어 토지이음에서 주소로 확인' }]), ex: '토지거래허가구역이 아니면 허가 없이 계약하고, 실거주 의무도 없어요.' });
+  }
   /** 문장 → 안내 카드 {id, sc, head, nums, ex, warn, src, asOf, ask} | null */
   function infoAnswer(text, opt) {
     const t = String(text || ''), f = t.replace(/\s/g, ''), M = moneys(t), tool = !!(opt && opt.tool);
