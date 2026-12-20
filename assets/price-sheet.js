@@ -197,14 +197,14 @@
         const kind=btn.dataset.jpsKind,n=++seq;
         w.querySelectorAll('[data-jps-kind]').forEach(t=>{const on=t===btn;t.classList.toggle('on',on);t.setAttribute('aria-pressed',String(on));});
         if(kind==='sale'){body.innerHTML=sale;wireMore(body);return;}
-        body.innerHTML='<p class="jps-note" role="status">전월세 계약을 불러오는 중이에요…</p>';
+        body.innerHTML='<p class="jps-note" role="status">전월세 계약 내역을 불러오고 있습니다.</p>';
         try{
           const data=await loadRentFor(id);
           if(n!==seq||!w.isConnected)return;
           body.innerHTML=rentTableHtml(rentRows(data,id,kind),id,kind,opts);wireMore(body);
         }catch(e){
           if(n!==seq||!w.isConnected)return;
-          body.innerHTML='<p class="jps-note" role="status">전월세 자료를 불러오지 못했어요. 거래가 없다는 뜻은 아니에요. <a href="'+esc(rentHref(id))+'">전월세 화면에서 다시 확인</a></p>';
+          body.innerHTML='<p class="jps-note" role="status">전월세 자료를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요. <a href="'+esc(rentHref(id))+'">전월세 화면에서 다시 확인</a></p>';
         }
       });
     });
