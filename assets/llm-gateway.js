@@ -288,11 +288,22 @@
   /** cfg: { on, provider('mock'|'a'|'b'), key, approved, limits, spent(기기 오늘 쓴 비용 — 부르는 쪽이 보관) }
       plan(req) → Promise<{ ok:true, plan, provider, tin, tout, won, sent(보낸 글) } | { ok:false, why:'off'|'nokey'|'limit'|'day'|'fail'|'timeout'|'bad' }> */
   // 앞 대화는 사용자 발화만 사용. 가격을 말한 뒤 예산을 추가해도 과세 대상 가격은 바꾸지 않는다.
+  /* 대화 속 부동산 종류(engine #367 12/19 ④ — 분양권 대화에 아파트 후보, 토지→'분양권은?' 뒤 토지 가격으로 답함): 사용자 말에서 마지막으로 말한 종류 */
+  const KINDS = [['분양권', /분양권|입주권/], ['오피스텔', /오피스텔/], ['토지', /토지|땅|임야|농지|나대지/], ['상가', /상가|점포/], ['건물', /꼬마빌딩|통건물|빌딩/], ['빌라', /빌라|다세대|연립/], ['단독·다가구', /단독|다가구/], ['아파트', /아파트/]];
+  const kindOf = t => { t = String(t || '').replace(/무주택\S*/g, ''); const k = KINDS.find(([, re]) => re.test(t)); return k ? k[0] : ''; };
+  function kindContext(req) {
+    const ms = (req && req.turns || []).filter(x => x && x.r === 'u').slice(-6).map(x => x.t).concat(req ? req.text : '');
+    const ks = ms.map(kindOf).filter(Boolean); if (!ks.length) return null;
+    const last = ks[ks.length - 1], prev = ks.slice(0, -1).reverse().find(k => k !== last) || '';
+    const fact = prev ? `사용자가 마지막에 말한 종류는 ${last}예요(앞서 말한 ${prev}에서 바뀜). 앞 ${prev}의 가격·조건을 ${last}에 그대로 쓰지 말고 ${last} 기준으로 답하세요. ${last} 자료가 없어 다른 종류 자료를 쓰면 첫 문장에 그 사실을 밝히세요.`
+      : last === '분양권' ? '이 대화의 종류는 분양권이에요. 분양권 자료가 없는 도구(집 찾기 등)로 아파트를 보여 주면 첫 문장에 "분양권은 후보 목록 자료가 없어 같은 지역 아파트로 보여 드려요"처럼 밝히세요.' : '';
+    return { last, prev, fact };
+  }
   function amountContext(req) {
     const core = GC();
     if (!core || !core.moneys || !core.won || !req) return null;
     const messages = (req.turns || []).filter(x => x && x.r === 'u').slice(-6).map(x => x.t).concat(req.text);
-    let price, budget, presale, deposit, last = '', lease = false, pay = false;
+    let price, budget, presale, deposit, last = '', lease = false, pay = false, priceKind = '';
     for (const raw of messages) {
       const t = String(raw || '').trim();
       if (/새 질문|다른 질문|처음부터|조건 초기화|다른 물건|다른 단지|다른 매물/.test(t)) {
@@ -304,6 +315,7 @@
       if (/매매가|매입가|분양가/.test(t) && /아니|말고|취소/.test(t)) { price = presale = budget = undefined; pay = false; }
       if (presale && /계약금|중도금|중도그|잔금/.test(t)) pay = true;
       let ms = core.moneys(t);
+      const kt = kindOf(t); if (kt && priceKind && kt !== priceKind && !ms.length) { price = presale = undefined; priceKind = ''; }   // 종류를 바꾸면(토지 2억 → '분양권은?') 앞 종류 가격은 새 종류 가격이 아님
       // '전세 ... 칠천 생각해요'처럼 금액 단서가 멀리 있는 경우. 단위 없는 숫자는 추측하지 않는다.
       const end = lease && !ms.length && t.match(/(?:^|\s)([일이삼사오육칠팔구]천)(?:만\s*원?)?\s*생각/);
       if (end) ms = core.moneys(end[1]);
@@ -316,7 +328,7 @@
                    (/분양/.test(t) || (presale && pay && !/계약금|중도금|대출|잔금/.test(t)))) {
           presale = v; price = budget = undefined; lease = false;
         } else if (/매매가|매입가|짜리.*(매매|매입|분양권)/.test(t) && !/예산|보증금|전세|대출/.test(t)) {
-          price = v; budget = presale = undefined; pay = lease = false;
+          price = v; budget = presale = undefined; pay = lease = false; priceKind = kindOf(t);
         } else if (lease && (/전세|보증금/.test(t) || end) && !/대출액|전세대출|월세/.test(t)) {
           deposit = v; price = presale = budget = undefined; pay = false;
         }
@@ -328,6 +340,8 @@
     const fmt = v => core.won(v);
     if (price && budget && price !== budget && (/예산|가용자금|보유현금|내 돈|취득세|보유세|주택|세금/.test(last))) {
       const gap = price - budget;
+      /* 예산을 말한 턴이 지난 뒤 새 질문(예: '2주택이면 달라져?' — engine #367 12/19 MX023)에는 되묻기 문장을 넣지 않음: 매물 가격으로 바로 답하게 */
+      if (!/예산|가용자금|보유현금|내 돈/.test(last)) return {fact:'매물 가격은 ' + fmt(price) + '이고 예산 ' + fmt(budget) + '은 별개예요. 세금·대출은 ' + fmt(price) + '으로 계산하고, 예산을 다시 묻지 말고 지금 질문에 바로 답하세요.',price,budget,carry:1};
       const fact = '앞서 말씀하신 매매가 ' + fmt(price) + '과 예산 ' + fmt(budget) + '은 별개예요. ' +
         (gap > 0 ? '예산이 총매입 한도라면 매매가만으로도 ' + fmt(gap) + '이 부족해요. ' : '') +
         '이 예산은 보유 현금인가요, 대출까지 포함한 총액인가요?';
@@ -448,6 +462,8 @@
       const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, 1400) }));
       if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
       cands.forEach(c => srcs.push(c.s));
+      const kinds = kindContext(req);
+      if (kinds && kinds.fact) start.cand = ('[대화 종류] ' + kinds.fact + '\n' + (start.cand || '')).slice(0, 4500);
       const amounts = amountContext(req);
       if (amounts) {
         start.cand = ('[사용자 금액 구분] ' + amounts.fact + '\n' + (start.cand || '')).slice(0,4500);
@@ -484,13 +500,15 @@
           }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
-          if (priceConflict && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
+          if (priceConflict && !amounts.carry && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
-          if (example && !/계약금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text)) G.text = example + (G.text ? '\n\n' + G.text : '');
+          if (example && !(/계약금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text) && /중도금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text))) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
           /* 코드가 계산·정리한 근거(사용자 금액 구분·납부 예시)도 결과에 남김 — 화면 근거·시험 채점이 '도구에 없는 숫자'로 보지 않게(engine #367 12/19 재시험: 잔금 9,000만·'칠천'→7,000만이 근거 없음으로 잡힘) */
           const derived = [];
           if (amounts && amounts.fact) derived.push({ tool: 'calc_card', args: { q: '사용자 금액 구분' }, r: { ok: true, value: { fact: amounts.fact }, basis: [amounts.fact] }, derived: 1 });
           if (example && G.text.indexOf(example) === 0) derived.push({ tool: 'calc_card', args: { q: '분양가 납부 예시' }, r: { ok: true, value: { text: example }, basis: [example] }, derived: 1 });
+          /* 분양권 대화인데 집 찾기(아파트) 결과로 답하고 분양권이라는 말이 없으면 바꿔 보여 준다는 사실을 먼저 밝힘(12/19 MX004) */
+          if (G.text && kinds && kinds.last === '분양권' && !/분양권|입주권/.test(G.text) && results.some(x => x.tool === 'budget_search' && x.r && x.r.ok)) G.text = '분양권은 후보 목록 자료가 없어서, 같은 지역 아파트 실거래 후보로 대신 보여 드려요.\n\n' + G.text;
           if (!G.text) return note({ ok: false, why: 'num', won, fixed, dropped0, lat });
           return note({ ok: true, text: G.text, dropped: G.dropped, dropped0, fixed, results: results.concat(candUsed(G.text).map(c => ({ tool: c.tool, args: c.args, r: c.r, pre: 1 })), derived), cands: cands.map(c => ({ tool: c.tool, args: c.args, r: c.r })), won, tier, model, rounds: lat.srv.length, pick: pick.why, live: true, lat });
         }
@@ -502,6 +520,12 @@
           if (amounts && amounts.budget && (
               (c.name === 'acq_tax' && +args.price === amounts.budget) ||
               (c.name === 'calc_card' && /취득세|보유세/.test(args.q || '') && GC().moneys(String(args.q)).some(m=>m.v===amounts.budget)))) {
+            /* engine #367 12/19 MX023: 막기만 하면 AI 가 원래 가격으로 다시 계산하지 않고 되묻기만 함 → 취득세는 앞서 확정된 매물 가격으로 바꿔 계산(예산이 아니라는 표시와 함께) */
+            if (c.name === 'acq_tax' && amounts.price && amounts.carry) {
+              const fixed = Object.assign({}, args, { price: amounts.price });
+              let out; try { out = await runTool(c.name, fixed); } catch (e) { out = { ok: false, why: 'error' }; }
+              if (out && out.ok) { out.note = '예산 ' + GC().won(amounts.budget) + '이 아니라 매물 가격 ' + GC().won(amounts.price) + '으로 계산했어요'; return { c, args: fixed, out }; }
+            }
             priceConflict = true;
             return {c,args,out:{ok:false,why:'budget_not_price',need:amounts.fact}};
           }
