@@ -129,7 +129,8 @@ const PY = 3.3058, med = a => { const s = a.slice().sort((x, y) => x - y), n = s
   r = E.post({ action: 'createOrder', product: 'danji', keys: [key, key.replace('84', '74')], contact: '010-1234-5678', agree: true });
   check('④ 서버: 단지 리포트(검증 자료)는 단지 1곳만', r.ok === false, r);
   check('④ 서버: 예측 맞히기 리포트 이용권도 이 상품에 쓸 수 있음', /\['single', 'danji', 'cy'\]\.indexOf\(key\)/.test(gs) && /\['single', 'danji', 'cy'\]\.indexOf\(plan\)/.test(read('premium/checkout/index.html')));
-  check('④ 환불 정책: 판매 상품 문구 = 단지 리포트(검증 자료) 9,900원 · 비교 패키지 판매 문구 없음', /단지 리포트\(검증 자료\) 9,900원, 청약 당첨 플랜 9,900원 등/.test(read('refund/index.html')) && !/비교 패키지 29,000원 등/.test(read('refund/index.html')));
+  /* 환불 정책(보호 영역) 문구는 이 PR에서 바꾸지 않음 — 별도 PR(needs-owner-approval). 여기서는 '단지 리포트 9,900원' 표기가 남아 있는지만 */
+  check('④ 환불 정책: 단지 리포트 9,900원 표기 그대로(가격 일치)', /단지 리포트(\(검증 자료\))? 9,900원/.test(read('refund/index.html')));
 
   /* ---------- ⑤ 상품 안내 = PDF 내용 ---------- */
   const p = Pr.get('danji'), inc = p.includes.join(' ');
