@@ -40,10 +40,47 @@
   }
   /** 비서·길잡이: 이미 쓰는 자료 받기 함수(E.loadAux 등 — 'supply/{구}' 경로)로 평형 파일 미리 받기. 못 받으면 캐시하지 않음(다음에 다시) */
   async function preSupply(g, loader) {
-    g = String(g || ''); if (!/^\d{5}$/.test(g) || SUP[g]) return SUP[g] || null;
+    g = String(g || ''); if (!/^\d{5}$/.test(g)) return null;
+    const rp = preRecent(g, loader);            // 이번 달(신고 중) 매매 계약도 같이(평형 자료를 받는 모든 화면이 그대로 받게)
+    if (SUP[g]) { await rp; return SUP[g]; }
     let j = null; try { j = loader ? await loader('supply/' + g) : await loadSupply(g); } catch (e) { j = null; }
+    await rp;
     return j && j.u ? setSupply(g, j) : null;
   }
+  /* ---------- 이번 달(신고 중) 아파트 매매 계약 — 대표 반복 지시(12/20): '거래 목록·통계는 지난달에서 끊지 말고 실제 마지막 계약일까지'.
+     시세 파일(price/{구}.json)은 점수·시세와 같은 기간이라 지난달까지 → 엔진 scripts/apt_recent.py 가 따로 낸 price_recent/{구}.json 을 목록에만 더한다.
+     u: {'동|지번|표시명': [[계약일, 전용, 층, 금액, 유형, 평형 구간, 해제 0|1]]}, to = 시세 파일 끝 달(이 달 말일 '다음 날'부터만 더함), last = 마지막 계약일.
+     시세 중간값·점수에는 쓰지 않음(목록·건수·기간 표시만). 해제 거래는 빼요. */
+  const REC = {};
+  function setRecent(g, j) { if (/^\d{5}$/.test(String(g || ''))) REC[g] = j && typeof j === 'object' && j.u && typeof j.u === 'object' ? j : { u: {} }; return REC[g]; }
+  async function preRecent(g, loader) {
+    g = String(g || ''); if (!/^\d{5}$/.test(g)) return null; if (REC[g]) return REC[g];
+    let j = null; try { j = loader ? await loader('price_recent/' + g) : null; } catch (e) { j = null; }
+    if (!j && !loader && typeof fetch === 'function') {
+      const B = (typeof window !== 'undefined' && window.JDJ_BASE && window.JDJ_BASE.DATA) || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/';
+      j = await fetch(B + 'data/price_recent/' + g + '.json').then(r => r.ok ? r.json() : null).catch(() => null);
+    }
+    return j && j.u ? setRecent(g, j) : null;
+  }
+  const mEnd = ym => { ym = String(ym || ''); if (!/^\d{6}$/.test(ym)) return ''; return ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4, 6), 0)).getUTCDate()).padStart(2, '0'); };
+  /** 이 단지(동·지번·표시명)·평형 구간(band, 없으면 전부)의 이번 달 계약 → 시세 파일 개별 거래와 같은 모양 [계약일, 전용, 층, 금액, 유형, 0].
+      cut = 시세 파일 끝 달과 이 파일 to 중 늦은 달의 말일 — 그 뒤 계약만(같은 거래가 두 번 들어가지 않게). 해제 거래는 뺌 */
+  function recentOf(rec, dong, jibun, name, band, toMonth) {
+    const L = rec && rec.u && rec.u[`${dong}|${jibun == null ? '' : jibun}|${name}`];
+    if (!Array.isArray(L)) return [];
+    const a = mEnd(toMonth), b = mEnd(rec.to), cut = a > b ? a : b;
+    return L.filter(t => Array.isArray(t) && t[6] !== 1 && (!band || t[5] === band) && /^\d{8}$/.test(String(t[0])) && String(t[0]) > cut && pos(t[3]) && pos(t[1]))
+      .map(t => [+t[0], +t[1], t[2] == null ? null : +t[2], +t[3], t[4] === 1 ? 1 : t[4] === 0 ? 0 : 2, 0]);
+  }
+  /** 시세 파일 단지 행 u 의 개별 거래(u[11]) + 이번 달 계약(같은 평형 구간) — 최신순 */
+  function tradesWithRecent(u, toMonth, rec) {
+    const base = Array.isArray(u && u[11]) ? u[11] : [];
+    rec = rec || (u && REC[String(u[0])]);
+    const add = u ? recentOf(rec, u[1], String(u[8] == null ? '' : u[8]), u[2], u[3], toMonth) : [];
+    return add.length ? add.concat(base).sort((x, y) => y[0] - x[0] || y[3] - x[3]) : base;
+  }
+  /** 신고 중인 달 안내 — rows.pend('YYYYMM')가 있으면 */
+  const pendSay = ym => /^\d{6}$/.test(String(ym || '')) ? `${+String(ym).slice(4, 6)}월 계약은 아직 신고 기간(계약 뒤 30일)이라 앞으로 더 들어올 수 있어요.` : '';
   /** 거래 한 건의 공급면적(㎡) — 같은 구·동·지번·이름 + 전용면적이 0.005㎡ 안으로 같을 때만, 아니면 null */
   function supOf(g, dong, jibun, name, area) {
     const S = SUP[String(g || '')], L = S && S.u && S.u[`${dong}|${jibun}|${name}`];
@@ -81,11 +118,23 @@
     if (!K || !data || typeof data !== 'object') return out;
     const push = r => { r.date = ymd(r.date); if (r.date && (pos(r.amt) || r.dep != null)) out.push(r); };
     if (kind === 'apt') {
+      /* 이번 달(신고 중) 계약을 같은 단지·평형 줄에 더함(REC, preSupply 가 받아 둠). 구 전체 파일(hist 있음)이면 시세 목록에 아직 없는 단지·평형 계약도 더함 */
+      const to = data.hist && data.hist.to, seen = new Set(); let pend = '';
+      const one = (g, dong, name, jibun, t, rc) => { push({ date: t[0], dong, name, jibun, floor: fl(t[2]), area: pos(t[1]), amt: pos(t[3]), direct: t[4] === 1 ? 1 : t[4] === 0 ? 0 : null, hi: t[5] === 1 ? 1 : 0,
+        sup: supOf(g, dong, jibun, name, t[1]), rc: rc ? 1 : 0 }); if (rc && (!pend || String(t[0]).slice(0, 6) < pend)) pend = String(t[0]).slice(0, 6); };
       for (const u of Array.isArray(data.units) ? data.units : []) {
-        if (!Array.isArray(u) || !Array.isArray(u[11])) continue;
-        for (const t of u[11]) if (Array.isArray(t)) push({ date: t[0], dong: u[1], name: u[2], jibun: String(u[8] || ''), floor: fl(t[2]), area: pos(t[1]), amt: pos(t[3]), direct: t[4] === 1 ? 1 : t[4] === 0 ? 0 : null, hi: t[5] === 1 ? 1 : 0,
-          sup: supOf(u[0], u[1], String(u[8] == null ? '' : u[8]), u[2], t[1]) });
+        if (!Array.isArray(u)) continue;
+        const j = String(u[8] == null ? '' : u[8]), rec = REC[String(u[0])];
+        for (const t of Array.isArray(u[11]) ? u[11] : []) if (Array.isArray(t)) one(u[0], u[1], u[2], j, t, 0);
+        if (rec) { seen.add(`${u[0]}|${u[1]}|${j}|${u[2]}|${u[3]}`); for (const t of recentOf(rec, u[1], j, u[2], u[3], to)) one(u[0], u[1], u[2], j, t, 1); }
       }
+      const g0 = data.hist && Array.isArray(data.units) && data.units[0] ? String(data.units[0][0]) : '', rec0 = g0 && REC[g0];
+      if (rec0) for (const key of Object.keys(rec0.u)) {
+        const [dong, jibun, ...ns] = key.split('|'), name = ns.join('|');
+        const L = (rec0.u[key] || []).filter(t => Array.isArray(t) && !seen.has(`${g0}|${dong}|${jibun}|${name}|${t[5]}`));
+        for (const t of recentOf({ to: rec0.to, u: { [key]: L } }, dong, jibun, name, '', to)) one(g0, dong, name, jibun, t, 1);
+      }
+      if (pend) out.pend = pend;
     } else if (kind === 'offi') {
       for (const u of Array.isArray(data.units) ? data.units : []) {
         if (!u || !Array.isArray(u.t)) continue;
@@ -132,6 +181,7 @@
       && (!f.amin || (r.area && r.area >= +f.amin)) && (!f.amax || (r.area && r.area <= +f.amax))
       && (f.direct !== 'x' || r.direct !== 1) && (f.deal !== 'j' || r.mon === 0) && (f.deal !== 'w' || r.mon > 0));
     if (rows.capped) o.capped = rows.capped;
+    if (rows.pend && o.some(r => r.rc)) o.pend = rows.pend;
     return o;
   }
 
@@ -193,7 +243,7 @@
       return [per, `${R.length.toLocaleString('ko-KR')}건${s.nd ? `(직거래 ${s.nd})` : ''}`, s.mn ? `${won(s.med)}(${s.mn}건)` : '-', ].concat(K.landFirst ? [s.lumed ? won(s.lumed) : '-', s.umed ? won(s.umed) : '-'] : [s.umed ? won(s.umed) : '-'].concat(K.land ? [s.lumed ? won(s.lumed) : '-'] : []));
     });
     return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 기간별 거래 수·중간값`, head: H, rows: to ? out : [],
-      note: to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래·지분 거래를 뺀 값이고, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.' };
+      note: to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.pend ? ' ' + pendSay(rows.pend) : ''}${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래·지분 거래를 뺀 값이고, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.' };
   }
   /** 답에 붙일 묶음: [기간별 표, 최근 5건 표] */
   function groups(kind, rows, q) { return rows.length ? [statsTable(kind, rows, q), table(kind, rows, q)] : [table(kind, rows, q)]; }
@@ -227,6 +277,7 @@
     else medTxt = s.mn ? `거래가 중간값 ${won(s.med)}(${s.mn}건${s.nd ? `, 직거래 ${s.nd}건 제외` : ''})${K.landFirst ? `${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}` : ` · ${K.land} 미확인`}${s.umed ? ` · ${K.basis} 3.3㎡당 중간값(참고) ${won(s.umed)}` : ''}` : `${s.umed ? ` · ${K.basis} 3.3㎡당 중간값 ${won(s.umed)}` : ''}${s.lumed ? ` · ${K.land} 3.3㎡당 중간값 ${won(s.lumed)}` : ''}`}` : '';
     const capN = K.cap && rows.length >= K.cap ? ` 공개 자료에 담긴 구 전체 최근 ${K.cap}건 안에서 찾은 값이에요.` : '';
     const note = (K.sup ? PYEONG_SAY + ' ' : '') + (rows.length ? `${per} 공개 실거래 ${rows.length}건 기준${medTxt ? ' — ' + medTxt : ''}.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.') + capN
+      + (rows.pend ? ' ' + pendSay(rows.pend) : '')
       + (K.sup ? ` 평형(공급) 기준 평당 = 거래가 × 3.3058 ÷ 공급면적, 전용 기준 3.3㎡당 = 거래가 × 3.3058 ÷ ${BASIS_SAY[K.basis]}. ${SUP_SRC}${rows.some(r => !r.sup) ? ' 평형 확인 중 = 건축물대장에서 이 면적의 공급면적을 아직 확인하지 못한 거래예요(짐작해서 채우지 않아요).' : ''}`
         : ` 면적은 ${BASIS_SAY[K.basis] || K.basis}${K.land ? ` · ${BASIS_SAY[K.land]}` : ''} 기준, 3.3㎡당 = 거래가 × 3.3058 ÷ 면적.`) + ` 직거래는 목록에만 표시하고 중간값에서는 뺐어요. 자료: 국토교통부 실거래 신고(해제 거래 제외)${K.sup ? ' · 국토교통부 건축물대장(공급면적)' : ''}.`;
     const h = href(kind, q);
@@ -234,7 +285,7 @@
       href: rows.length > LATEST && h ? h : '', label: `최근 거래 더 보기 (${rows.length.toLocaleString('ko-KR')}건)`, sum: s };
   }
 
-  const API = { supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, periodFrom, statsTable, groups, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

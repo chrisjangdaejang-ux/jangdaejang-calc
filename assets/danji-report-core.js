@@ -17,6 +17,7 @@
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   const req = n => (typeof require === 'function' ? require('./' + n) : null);
   const PER = () => root.JDJ_PERIOD || req('period-core.js');
+  const TLS = () => root.JDJ_TLIST || req('trade-list.js');      // 이번 달(신고 중) 매매 계약 더하기 규칙(recentOf) — 거래 목록·건수만, 시세 흐름 그래프·점수와 무관
   const STN = () => root.JDJ_STN || req('station-near.js');
   const LIFE = () => root.JDJ_LIFE || req('life-view.js');
   const PY = 3.3058;
@@ -99,7 +100,7 @@
       type: ['중개', '직거래', ''][x[4]] || '', direct: x[4] === 1, hi: x[5] === 1 };
   }
 
-  /** D = { ix, price, rent, rentIx, life, poi, xy, zones } · key = {sd, code, dong, apt, band} · opt = { now } → R(리포트 숫자 묶음) | { err } */
+  /** D = { ix, price, rent, rentIx, life, poi, xy, zones, supply, recent(price_recent/{구}.json — 이번 달 신고 중 계약) } · key = {sd, code, dong, apt, band} · opt = { now } → R(리포트 숫자 묶음) | { err } */
   function build(D, key, opt) {
     opt = opt || {}; D = D || {};
     const P = PER(), ix = D.ix || {}, I = kst(opt.now);
@@ -112,12 +113,18 @@
     const to = String((D.price && D.price.hist && D.price.hist.to) || ix.dataTo || months[months.length - 1] || '');
     /* 기간 끝 = 이 공개 자료에 실제로 들어 있는 마지막 계약일(같은 구 파일 전체의 개별 거래 날짜) — 달 단위로 끊지 않음(대표 12/20 '실제 자료가 있는 날짜까지').
        자료 끝 달·받은 날(coverEnd)을 넘지 않게. 개별 거래가 없으면 coverEnd */
-    const cap = P.coverEnd(to, got); let last = '';
-    units.forEach(x => (Array.isArray(x[11]) ? x[11] : []).forEach(t => { const d = String(t[0]); if (P.okYmd(d) && d <= cap && d > last) last = d; }));
+    /* 이번 달(신고 중) 계약(price_recent/{구}.json, 엔진 apt_recent.py) — 대표 반복 지시(12/20) '지난달에서 끊지 말고 실제 마지막 계약일까지'.
+       시세 파일 끝 달(to) 다음 날부터의 계약만 같은 평형 줄에 더함(해제 제외). 끝 달은 그 파일 마지막 계약일의 달 */
+    const REC = D.recent && D.recent.u ? D.recent : null, TL = REC ? TLS() : null;
+    const trOf = x => TL && TL.tradesWithRecent ? TL.tradesWithRecent(x, to, REC) : (Array.isArray(x[11]) ? x[11] : []);
+    const rl = REC && P.okYmd(String(REC.last)) && String(REC.last) > P.monthEnd(to) ? String(REC.last) : '';
+    const toR = rl ? rl.slice(0, 6) : to;
+    const cap = rl ? P.coverEnd(toR, got, rl) : P.coverEnd(to, got); let last = '';
+    units.forEach(x => trOf(x).forEach(t => { const d = String(t[0]); if (P.okYmd(d) && d <= cap && d > last) last = d; }));
     const end = last || cap;
     const win = P.priceWin(end, 12);
     const SUPD = D.supply && D.supply.u ? D.supply : null, supFor = a => supOf(SUPD, u[1], String(u[8] == null ? '' : u[8]), u[2], a);
-    const all = (Array.isArray(u[11]) ? u[11] : []).map(x => tradeRow(x, supFor(+x[1]))).sort((a, b) => b.ymd.localeCompare(a.ymd));
+    const all = trOf(u).map(x => tradeRow(x, supFor(+x[1]))).sort((a, b) => b.ymd.localeCompare(a.ymd));
     const in12 = all.filter(t => win && t.ymd >= win.from && t.ymd <= win.to);
     const st12 = in12.filter(t => !t.direct);   // 시세 계산은 직거래 제외(사이트 다른 화면과 같은 기준)
     const R = { v: 1, product: PRODUCT.id, notes: [] };
@@ -129,7 +136,7 @@
     { const cnt = new Map(); all.forEach(t => { if (t.sup) cnt.set(t.sup, (cnt.get(t.sup) || 0) + 1); }); const top = [...cnt.entries()].sort((x, y) => y[1] - x[1])[0];
       R.danji.sup = top ? top[0] : null; R.danji.pyeong = pyeongOf(R.danji.sup); R.danji.supKinds = cnt.size; R.danji.supSay = PYEONG_SAY; R.danji.supSrc = SUP_SRC; R.danji.supAt = D.supply && D.supply.at ? String(D.supply.at) : ''; }
     const lag = got && end && P.dayAdd(end, 1) <= got ? `이 공개 실거래 자료에 들어 있는 마지막 계약일은 ${P.dayKo(end)}이에요. ${P.mdKo(P.dayAdd(end, 1), got)} 이후 계약은 다음 자료 갱신 때 더해져요.` : '';
-    R.period = { got, end, to, from3: months[0] ? months[0] + '01' : '', win, label: P.priceLabel(win, got), note: [P.recentNote(win, got), lag].filter(Boolean).join(' '), lag,
+    R.period = { got, end, to: toR, from3: months[0] ? months[0] + '01' : '', win, label: P.priceLabel(win, got), note: [P.recentNote(win, got), lag].filter(Boolean).join(' '), lag,
       gotKo: P.dayKo(got), endKo: P.dayKo(end), span3: months.length ? `${P.dayKo(months[0] + '01')} ~ ${P.dayKo(end)} 계약` : '' };
     R.recent = all.slice(0, 10);   // 대표 12/20(#419): 유료 PDF 최신 실거래 10건(같은 평형·매매, 자료가 적으면 실제 건수)
     /* 기간별(마지막 계약일 기준 최근 1·3·6·12개월, 날짜 단위): 건수·중간값·3.3㎡당 중간값(직거래 제외) — 표본 수를 함께 */
@@ -349,8 +356,8 @@
     /* 전월세는 구 파일 전체(비교 단지 전세가율까지 같은 파일에서) — 못 받으면 이 단지 조각이라도 */
     let rent = await getJ(B + 'rent/' + k.code + '.json');
     if (!rent) rent = await getJ(B + rentQPath(k.code, k.dong, aptName));
-    const [rentIx, life, poi, xy, zones, supply] = await Promise.all([getJ(B + 'rent/index.json'), getJ(B + 'life/' + k.sd + '.json'), getJ(B + 'poi/' + k.sd + '.json'), getJ(B + k.sd + '_xy.json'), String(k.code).slice(0, 2) === '11' ? getJ(B + 'redev/zones.json') : null, getJ(B + 'supply/' + k.code + '.json')]);
-    return build({ ix, price, rent, rentIx, life, poi, xy, zones, supply }, k, opt);
+    const [rentIx, life, poi, xy, zones, supply, recent] = await Promise.all([getJ(B + 'rent/index.json'), getJ(B + 'life/' + k.sd + '.json'), getJ(B + 'poi/' + k.sd + '.json'), getJ(B + k.sd + '_xy.json'), String(k.code).slice(0, 2) === '11' ? getJ(B + 'redev/zones.json') : null, getJ(B + 'supply/' + k.code + '.json'), getJ(B + 'price_recent/' + k.code + '.json')]);
+    return build({ ix, price, rent, rentIx, life, poi, xy, zones, supply, recent }, k, opt);
   }
 
   const API = { supOf, pyeongOf, ppaSupOf, PYC, PYEONG_SAY, SUP_SRC, build, load, keyParse, fileName, findUnit, html, won, manTxt, ymDot, ymKo, kst, FIELDS, NO_FV, PY, PRODUCT, CHECK, LIMITS, ppaOf, pyOf, median, counts };

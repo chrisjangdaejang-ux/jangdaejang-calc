@@ -128,7 +128,8 @@
         if (ld && ld.price > 0) { sm = Object.assign({}, sm, { price: ld.price, at: String(ld.at), stale: true }); lastOnly = true; }
       }
       if (!sm || !sm.price) return { ok: false, why: 'nodata' };
-      const all = E.M.trades(u) || [], tr = all.slice(0, 3);
+      const TLr = root.JDJ_TLIST || req('./trade-list.js'), ur = TLr && TLr.tradesWithRecent ? Object.assign(u.slice(), { 11: TLr.tradesWithRecent(u) }) : u;   // 이번 달(신고 중) 계약까지(대표 12/20, price_recent)
+      const all = E.M.trades(ur) || [], tr = all.slice(0, 3);
       /* 신고가 질문(실제 AI 대량 시험 12/10 M0157 '최근에 신고가 나왔어?'에 답하지 못함): 자료에 있는 이 평형 거래 중 가장 높은 값과 날짜 · 가장 최근 거래가 그 값인지 */
       const hi = all.reduce((m, x) => (x && +x.amt > (m ? +m.amt : 0) ? x : m), null), first = all.length ? all[all.length - 1] : null;
       const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E).catch(() => null);
