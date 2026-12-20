@@ -71,14 +71,14 @@ check('바로가기 글자는 아이콘 이름만(6자 이하)', goList.every(g 
 check('바닥: 카카오톡 상담·전화·친구에게 알리기·중개사 제휴·소개·홈 화면에 추가·사업자 정보 접기', /카카오톡 상담/.test(js) && /tel:0234445008/.test(js) && /data-jsh="home_cta"/.test(js) && /'agent\/'/.test(js) && /'about\/'/.test(js) && /홈 화면에 추가/.test(js) && /<details id="h2Biz"><summary>사업자 정보<\/summary><\/details>/.test(js) && /d\.appendChild\(b\)/.test(js));
 
 /* ---------- ④ 글자 수 상한 ---------- */
-const code = js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^\n]*/g, '');
+const code = js.replace(/\/\* HOME_GREETING_START[\s\S]*?HOME_GREETING_END \*\//, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ [^\n]*/g, '');
 const lits = (code.match(/'(?:[^'\\\n]|\\.)*'/g) || []).map(x => x.slice(1, -1));
 /* 문자열 조각을 이어 붙여 태그를 지우면 화면에 나오는 글만 남아요 — 한글 글자 수로 셈(숫자·단지 이름 같은 자료 값은 제외) */
 const SKIP = /^(jdj_|home2_)|^(좋은 아침이에요|좋은 오후예요|오늘 하루도 수고 많으셨어요|대출 한도·이자 계산)$/;   // 인사는 셋 중 하나만 · 바꾸기 전 원래 단추 이름은 화면에 안 나옴
-const html = lits.filter(x => (/[가-힣<>]/.test(x)) && !SKIP.test(x)).map(x => /[<>]/.test(x) ? x : '\n' + x + '\n').join('').replace(/<[^>]*>/g, '\n') + '\n좋은 오후예요';
+const html = lits.filter(x => (/[가-힣<>]/.test(x)) && !SKIP.test(x)).map(x => /[<>]/.test(x) ? x : '\n' + x + '\n').join('').replace(/<[^>]*>/g, '\n') + '\n일요일 저녁, 오늘도 수고 많으셨어요';
 const visible = html.split('\n').map(x => x.trim()).filter(x => /[가-힣]/.test(x));
 const fixedChars = (visible.join('').match(/[가-힣]/g) || []).length;
-check('새 홈 고정 문구 한글 ≤ 620자(모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 12/19 어떤 부동산인가요 10종·자료 계기판(engine #381)으로 500→620, 지금 홈 약 3,100자)', fixedChars <= 620, fixedChars);
+check('새 홈 고정 문구 한글 ≤ 630자(12/20 닉네임·요일 인사 추가로 +10자, 모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 12/19 어떤 부동산인가요 10종·자료 계기판(engine #381)으로 500→620, 지금 홈 약 3,100자)', fixedChars <= 630, fixedChars);
 check('설명 문단 없음: 한 문구 40자 이하(바닥 안내 한 줄 제외)', visible.every(x => x.replace(/\s/g, '').length <= 40 || /투자 권유가 아니에요/.test(x)), visible.filter(x => x.replace(/\s/g, '').length > 40));
 check('한 줄로 자르기: 설명은 1줄(-webkit-line-clamp: 1) · 제목은 2줄까지', /\.h2-one \{[^}]*-webkit-line-clamp: 1/.test(css) && /\.h2-head \{[^}]*-webkit-line-clamp: 2/.test(css));
 check('숫자는 크게(31px 이상)', /\.h2-big b \{ font-size: 3[1-9]px/.test(css) && /\.h2-st b \{ display: block; font-size: 2[0-9]px/.test(css));
