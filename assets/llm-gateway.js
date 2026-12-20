@@ -290,7 +290,9 @@
   // 앞 대화는 사용자 발화만 사용. 가격을 말한 뒤 예산을 추가해도 과세 대상 가격은 바꾸지 않는다.
   /* 대화 속 부동산 종류(engine #367 12/19 ④ — 분양권 대화에 아파트 후보, 토지→'분양권은?' 뒤 토지 가격으로 답함): 사용자 말에서 마지막으로 말한 종류 */
   const KINDS = [['분양권', /분양권|입주권/], ['오피스텔', /오피스텔/], ['토지', /토지|땅|임야|농지|나대지/], ['상가', /상가|점포/], ['건물', /꼬마빌딩|통건물|빌딩/], ['빌라', /빌라|다세대|연립/], ['단독·다가구', /단독|다가구/], ['아파트', /아파트/]];
-  const kindOf = t => { t = String(t || '').replace(/무주택\S*/g, ''); const k = KINDS.find(([, re]) => re.test(t)); return k ? k[0] : ''; };
+  /* '분양권 말고 아파트로'처럼 뺀 종류는 버리고, 남은 말에서 가장 뒤에 나온 종류(Codex #415 — 배열 첫 항목을 고르던 것) */
+  const kindOf = t => { t = String(t || '').replace(/무주택\S*/g, '').replace(/[가-힣]+\s*(?:은|는)?\s*(?:말고|아니고|빼고|제외하고|대신)/g, ' ');
+    let best = '', at = -1; KINDS.forEach(([k, re]) => { const g = new RegExp(re.source, 'g'); let m; while ((m = g.exec(t))) { if (m.index > at) { at = m.index; best = k; } } }); return best; };
   function kindContext(req) {
     const ms = (req && req.turns || []).filter(x => x && x.r === 'u').slice(-6).map(x => x.t).concat(req ? req.text : '');
     const ks = ms.map(kindOf).filter(Boolean); if (!ks.length) return null;
@@ -371,7 +373,9 @@
       const t = JSON.stringify(x.r.value || {});
       return /계약금.{0,45}10\s*[~∼～]\s*20%/.test(t) && /중도금.{0,45}60%/.test(t);
     });
-    if (!basis) return '';
+    /* 이번 왕복에 규칙 안내를 부르지 않았어도(분양가만 고친 턴 — engine #367 12/20 재시험 MX012 #2) 집예보 규칙 자료(guide-core cy_pay)에 두 비율이 있으면 근거로 씀 */
+    const own = () => { try { const G = GC(), K = G && G.infoAnswer && G.infoAnswer('청약 당첨 계약금 중도금 비율', { tool: true }); const t = K && K.id === 'cy_pay' ? JSON.stringify(K.nums || []) : ''; return /계약금.{0,45}10\s*[~∼～]\s*20%/.test(t) && /중도금.{0,45}60%/.test(t); } catch (e) { return false; } };
+    if (!basis && !own()) return '';
     const f = n => GC().won(n);
     return '분양가 ' + f(price) + '의 납부 예시예요. 실제 비율과 일정은 모집공고에서 확인하세요.\n' +
       [1,2].map(k => '계약금 ' + (10*k) + '%라면 ' + f(price*k/10) + ', 중도금 60%는 ' + f(price*6/10) + '(계약금과 합쳐 입주 전 ' + f(price*(k+6)/10) + '), 나머지 잔금은 ' + f(price*(4-k)/10) + '이에요.').join('\n') +
