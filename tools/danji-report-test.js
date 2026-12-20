@@ -65,6 +65,19 @@ const PY = 3.3058, med = a => { const s = a.slice().sort((x, y) => x - y), n = s
     check(`② ${name}: 웹 화면 9개 장 + 표지`, (html.match(/<section class="drs/g) || []).length === 10 && /1\. 한눈에 요약/.test(html) && /9\. 자료 출처·기준일·한계/.test(html));
   }
   const G = out.gangnam.R, K = out.goesan.R;
+  /* 평형(공급면적) — calc #433·#436 규칙: 공급㎡ ÷ 3.305785 정수 반올림, 평당가 평형 기준 = 금액 × 3.305785 ÷ 공급㎡. (공급면적 공개 파일 supply/{구}.json 이 아직 없어 시험용 값 102.47㎡로 확인) */
+  {
+    const D = FX('gangnam'); D.supply = { at: '시험', u: { '대치동|316|은마': [[84.43, 102.47, 84.43, 1000], [84.43, 103.1, 84.43, 2]] } };
+    const R0 = C.build(D, D.key, { now: NOW });
+    check('① 평형: 같은 전용 타입이 둘이면 평형을 정하지 않음(확인 중)', R0.recent.every(t => t.pyeong === null && t.ppaSup === 0));
+    D.supply.u['대치동|316|은마'] = [[84.43, 102.47, 84.43, 1000]];
+    const R1 = C.build(D, D.key, { now: NOW }), t0 = R1.recent[0];
+    check('① 평형: 정수 반올림 31평형 · 공급 102.47㎡ · 평당가 평형 기준 = 금액 × 3.305785 ÷ 공급', R1.danji.pyeong === 31 && t0.pyeong === 31 && t0.sup === 102.47 && t0.ppaSup === Math.round(t0.amt * 3.305785 / 102.47) && t0.ppaSup < t0.ppa, t0);
+    const p12 = R1.periods[3], sx = R1.appendix.trades12.filter(t => !t.direct && t.ppaSup > 0);
+    check('① 평형: 기간별 평당가(평형 기준) 중간값 = 다시 계산', p12.nSup === sx.length && p12.medPpaSup === Math.round(med(sx.map(t => t.ppaSup))));
+    check('① 평형: 공급면적이 없으면 \'평형 확인 중\'(비율로 짐작 안 함)', out.gangnam.R.danji.pyeong === null && out.gangnam.R.recent.every(t => !t.pyeong) && /평형 확인 중/.test(C.html(out.gangnam.R)));
+    if (typeof X !== 'undefined') out.gangSup = R1;
+  }
   check('① 강남 은마: 재건축 단계(서울시 정비사업 추진현황) · 입주 예정', G.redev.found && G.redev.zone.stName === '사업시행인가' && G.supply.rows.length >= 1);
   check('① 강남 은마: 지하철역 직선 거리·걸어서 추정', G.life.st.length >= 1 && G.life.st[0].m < 1500 && G.life.st[0].w >= 1);
   check('① 괴산(거래 희소): 최근 1년 0건 · 정비 단계 미확인(서울 외) · 위치 미확인 표시', K.sum12.n === 0 && !K.redev.covered && K.life.miss.includes('지하철역') && K.notes.length >= 1);
@@ -99,6 +112,12 @@ const PY = 3.3058, med = a => { const s = a.slice().sort((x, y) => x - y), n = s
     const tr = X.trimTTF(fonts.reg, new Set([...used].map(ch => fk.create(fonts.reg).glyphForCodePoint(ch.codePointAt(0)).id))), f2 = fk.create(tr);
     const empty = [...used].filter(ch => { const g = f2.glyphForCodePoint(ch.codePointAt(0)); return !(g.path && g.path.commands && g.path.commands.length); });
     check(`③ ${name}: 줄인 글꼴에서 쓴 글자 ${used.size}개 모양이 모두 있음`, !empty.length, empty.slice(0, 20).join(''));
+  }
+  if (pdfjs && out.gangSup) {
+    const sp = await X.make(out.gangSup, { PDFLib: PL, fontkit: fk, fonts, biz, now: NOW }), SP = (await pagesText(sp.bytes)).map(p => p.t).join('\n');
+    check('③ 평형 있는 PDF: 31평형·공급·전용·평당가 평형 기준/전용 기준 표시', /31평형/.test(SP) && /공급 102\.5m²/.test(SP) && /평당가 평형 기준/.test(SP) && /전용 기준/.test(SP));
+    const GP = (await pagesText((await X.make(G, { PDFLib: PL, fontkit: fk, fonts, biz, now: NOW })).bytes)).map(p => p.t).join('\n');
+    check('③ 공급면적 없는 PDF: 평형 확인 중 + 전용 기준만', /평형 확인 중/.test(GP) && !/\d+평형 /.test(GP.replace(/평형 확인 중/g, '')));
   }
   if (pdfjs) {
     const pv = await X.make(G, { PDFLib: PL, fontkit: fk, fonts, biz, now: NOW, preview: true }), P = await pagesText(pv.bytes), all = P.map(p => p.t).join('\n');
