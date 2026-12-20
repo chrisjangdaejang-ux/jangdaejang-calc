@@ -1328,7 +1328,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (qv !== undefined && /^\^ai:/.test(String(qv))) { text = String(qv).slice(4); qv = undefined; stat('guide_ai_retry', {}); }   // [다시 시도](AI 장애 안내) — 같은 질문을 실제 AI 먼저 경로로 다시
       let t = String(text || '').trim(); if (!t && qv === undefined) return;
       /* 보낸 말·접수 표시를 자료 읽기(warm — 첫 질문은 길잡이 자료·지역 목록을 받느라 1~3초)보다 먼저 그림(58 문서 접수 0.3초) */
-      const prev = LOG.slice(), meM = { who: 'me', t: qlabel || t }; LOG.push(meM); paint();
+      const prev = LOG.slice(), meM = { who: 'me', t: qlabel || t, id: uid(), at: Date.now() }; LOG.push(meM); paint();   // 12/20 대표 09:42: 보낸 질문에 시각이 없어(저장 때 붙음) 그사이 늦게 온 아침 원고가 시간순 정렬을 하면 질문이 맨 위(시각 0)로 올라가고 원고가 질문과 답 사이에 끼었음
       const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() }); DD.D = D; DD.IX = IX; IXC = IX;
       if (t && /(재개발|재건축|정비구역|구역|번지일원|입주권)/.test(t)) { const RZ = await getJ('rxz', DATA + 'redev/zones.json').catch(() => null); if (RZ && RZ.z) ctx.zones = RZ.z; }   // 아는 구역이면 단계를 되묻지 않게(engine #176)
       if (t && typed && !btn && qv === undefined && root.JDJ_AMEM) { try { root.JDJ_AMEM.add('q', { t: C().mask(t), ty: 1 }); if (root.JDJ_AMEM.learn) root.JDJ_AMEM.learn(root.localStorage, t); } catch (e) {} }   // 내 비서 기억: 동의한 사람만, 가린 문장만, 이 기기 안에만(assets/amem.js)
@@ -2065,7 +2065,9 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (n) { save(); paint(true); }
         return n;
       },
-      sortByTime() { LOG.sort((a, b) => (+(a && a.at) || 0) - (+(b && b.at) || 0)); save(); } };
+      /* 12/20: 시각이 없는 줄(막 보낸 질문·쓰는 중 표시)은 바로 앞 줄 시각을 이어받고, 쓰는 중 표시는 늘 맨 아래 — 정렬해도 질문 바로 아래 그 답(같은 시각이면 원래 순서) */
+      sortByTime() { let last = 0; const k = LOG.map((m, i) => { const a = +(m && m.at) || 0, e = m && m.typing ? Infinity : a > 0 ? Math.max(a, 0) : last; if (e !== Infinity) last = e; return { m, i, e }; });
+        k.sort((x, y) => (x.e - y.e) || (x.i - y.i)); LOG.splice(0, LOG.length, ...k.map(x => x.m)); save(); } };
   }
 
   root.JDJ_GUIDE = { on, load, mountTop, mountFlow, mountChat, logMiss, memory, warm, toolEnv, newsEnv };
