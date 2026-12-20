@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v187 변경 요약 한 줄(대표 2026-12-20 08:02 '1차 출시는 미래가치 노출 없음, 2차 출시 때'): FUTURE_OPEN=false(화면 config FUTURE_ENABLED 와 같은 값) 동안 모닝 브리핑 '미래가치 순위가 크게 오른 단지'·'지난 예측 성적'·관심 단지 '미래가치 등수'·단지 리포트 '미래가치 점수' 칸을 내보내지 않고, 비서 지시문 규칙 46 은 '단지별 미래가치는 2차 출시 때 열려요 + 지금 시세(recent_trades)로 안내, 점수·적중률 숫자 금지'. 시험: tools/fv-server-gate-test.js
  * v186 변경 요약 한 줄(대표 2026-12-20 10:12 '그래 지금 검증된 자료를 좀더 구체화 시켜서 상품을 만들자. pdf 다운받아 사용할수 있게' — 1차 유료 상품): 가격표 PRICE 에 danji '단지 리포트(검증 자료)' 9,900원(단지 1곳)을 새로 넣음 — 미래가치 상품(single·pack)과 따로라 FUTURE_SALE_OPEN=false 여도 주문(createOrder)·결제창 대조(kcpExpect 'report')·열람(openReport)이 됨. 미래가치 상품은 그대로 막힘. 예측 맞히기 리포트 이용권도 이 상품에 쓸 수 있게(quizVoucherUse). 리포트 숫자·PDF 는 화면(assets/danji-report-core.js · danji-report-pdf.js)이 공개 자료로 만들어 서버에는 새 자료·새 비밀값 없음. 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN)·다른 상품 그대로. 자동 배포. 되돌리기: v185. 시험: node tools/danji-report-test.js
  * v185 변경 요약 한 줄(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네' — 08:30 Cloudflare 발송은 푸시 서비스가 받았다(1/1)는 기록뿐, 휴대폰이 실제로 받았는지 알 길이 없었음): ① pushAck(인증 없음) — 서비스 워커가 원고 알림을 띄운 뒤 기기 번호·원고 id·해시를 알리면 발송 기록에 '기기 수신'(recv·recvBy 앞 6자)과 알림 신청 줄 마지막 도착일을 남김(시험 알림은 OM_TEST.ack) ② pushOmNoAck(PUSH_TOKEN) — Cloudflare 가 발송 뒤 10분 넘게 기기 수신이 없으면 원고마다 한 번 운영 메일 '대표 휴대폰 알림 수신 확인 없음'(대체물 없음) ③ pushDiag(PUSH_TOKEN) — 알림 신청 줄의 번호 앞 6자·호스트·만든날·마지막 도착·마지막 열림·대표·공개 키 여부만(주소·키 없음) ④ pushTestStatus 기록에 n·okN·via·recv·recvBy·noack. 새 트리거·유료 API 없음. 되돌리기: v184.
  * v184 변경 요약 한 줄(대표 2026-12-20 08:02 '유료 미래가치 리포트 결제 화면 지금 숨겨도 될 듯' — 1차 출시에서 미래가치 상품 숨김): FUTURE_SALE_OPEN=false 동안 미래가치 상품(단지 리포트 9,900원·비교 패키지 29,000원) 새 주문(createOrder → code fv_closed)·결제창(kcpExpect — 거래등록·승인 안 함)·예측 맞히기 이용권 사용을 거절. 이미 결제 끝난 주문 열람·환불, 청약 당첨 플랜·등기 바로 확인 등 다른 상품, 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN) 그대로. 화면은 assets/config.js FUTURE_ENABLED 로 같이 숨김. 자동 배포. 되돌리기: v183. 시험: node tools/fv-sale-gate-test.js
@@ -1575,6 +1576,10 @@ const PRICE = {
    false 동안: 새 주문(createOrder)·결제창(kcpExpect → kcpRegister·kcpApprove)·예측 맞히기 이용권(quizVoucherUse)이 이 두 상품을 거절해요.
    이미 결제가 끝난 주문의 열람(openReport·findOrder)·환불(refundRequest)은 그대로. 켜는 날은 화면 assets/config.js FUTURE_ENABLED 와 함께 true(대표 승인 — 보호 영역). */
 const FUTURE_SALE_OPEN = false;
+/* v187 미래가치(단지 점수·순위·예측 성적) 노출 — 1차 출시는 없음(대표 2026-12-20 08:02). 화면 assets/config.js FUTURE_ENABLED 와 같은 값.
+   false 동안: 모닝 브리핑 '미래가치 순위가 크게 오른 단지'·'지난 예측 성적'·관심 단지 '미래가치 등수', 단지 리포트 '미래가치 점수' 칸을 내보내지 않고,
+   비서 지시문 규칙 46 은 '미래가치는 2차 출시 때 열려요 + 지금 시세로 안내'. 켜는 날은 화면 FUTURE_ENABLED 와 함께 true(대표 승인). 시험: tools/fv-server-gate-test.js */
+const FUTURE_OPEN = false;
 const FV_PRODUCTS = { single: 1, pack: 1 };
 const FV_CLOSED_MSG = '미래가치 상세 리포트·비교 패키지는 2차 출시 때 열려요. 지금은 결제할 수 없어요.';
 function fvSaleClosed(key) { return !FUTURE_SALE_OPEN && !!FV_PRODUCTS[key]; }
@@ -4938,9 +4943,9 @@ function briefMarketHtml(M, ub) {
     <b>전국 신고가 TOP</b>${tb}${li((kr.hi || []).slice(0, 3).map(bTop), 1)}<b>전국 큰 하락 TOP</b>${tb}${li((kr.drop || []).filter(x => !x.sus && !x.x).slice(0, 3).map(bTop), 1)}
     <b>서울 신고가 TOP</b>${tb}${li((se.hi || []).slice(0, 3).map(bTop), 1)}
     ${(M.rise || []).length ? `<b>상승 전환 신호 TOP</b>${li(M.rise.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${bRiseLine(r)}`))}` : ''}
-    ${M.rank && (M.rank.up || []).length ? `<b>미래가치 순위가 크게 오른 단지</b>${li(M.rank.up.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${r.b} ${r.r0}위 → ${r.r1}위`))}` : ''}
+    ${FUTURE_OPEN && M.rank && (M.rank.up || []).length ? `<b>미래가치 순위가 크게 오른 단지</b>${li(M.rank.up.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${r.b} ${r.r0}위 → ${r.r1}위`))}` : ''}
     ${cyo.length ? `<b>청약 기회(주변 시세 대비 분양가 하위 구간에 가까움)</b>${li(cyo)}` : ''}${my.length ? `<b>내 가점 ${ub.cy.score}점으로 넣어 볼 만한 단지</b>${li(my)}` : ''}
-    ${M.score ? `<p style="margin:4px 0 8px;font-size:13.5px">지난 예측 성적: ${bEsc(M.score.m)}에 공개한 ${M.score.h}년 예측을 실제 결과와 맞춰 보니 상위 20% 단지가 하위 20%보다 ${bScoreDiff(M.score)}.</p>` : ''}
+    ${FUTURE_OPEN && M.score ? `<p style="margin:4px 0 8px;font-size:13.5px">지난 예측 성적: ${bEsc(M.score.m)}에 공개한 ${M.score.h}년 예측을 실제 결과와 맞춰 보니 상위 20% 단지가 하위 20%보다 ${bScoreDiff(M.score)}.</p>` : ''}
     <b>금리·대출·세금</b>${li(rate.concat(pol))}<b>이번 주 청약 일정${cy.n ? ` · 전국 ${cy.n}곳` : ''}</b>${li(cys)}
     <a href="${BRIEF_WEB}" style="font-size:13.5px;color:#2F6BFF">오늘의 시장 전체 보기</a></div>`;
 }
@@ -6363,7 +6368,7 @@ function bpRowsOf(C, apt) {
   }
   if (x.chg) { const c = x.chg; out.push(c.b + ' 최근 3개월 가운데 값 ' + bWon(c.m1) + '(' + c.n1 + '건) · 그 전 3개월 ' + bWon(c.m0) + '(' + c.n0 + '건)보다 ' + (c.pct > 0 ? '+' : c.pct < 0 ? '−' : '') + Math.abs(c.pct).toFixed(1) + '%'); }
   (x.urg || []).slice(0, 1).forEach(u => out.push('급매로 보이는 거래: ' + u.b + ' ' + bWon(u.p) + ' — 최근 3개월 같은 평형 가운데 값 ' + bWon(u.med) + '보다 ' + Math.abs(u.disc).toFixed(0) + '% 낮아요'));
-  (x.rk || []).slice(0, 1).forEach(r => out.push('미래가치 등수(' + r.b + ') ' + r.r0.toLocaleString() + '위 → ' + r.r1.toLocaleString() + '위 ' + (r.mv > 0 ? '▲' : '▼') + Math.abs(r.mv).toLocaleString()));
+  (FUTURE_OPEN ? (x.rk || []) : []).slice(0, 1).forEach(r => out.push('미래가치 등수(' + r.b + ') ' + r.r0.toLocaleString() + '위 → ' + r.r1.toLocaleString() + '위 ' + (r.mv > 0 ? '▲' : '▼') + Math.abs(r.mv).toLocaleString()));
   return { name: name, lines: out };
 }
 /* 메일 칸: 중개사의 손님별 카드(이름표는 중개사 메일에만) + [손님에게 보내기](내 구독 관리 카드 화면) + 월요일이면 주간 리포트 받기 */
@@ -7095,6 +7100,8 @@ function axAreaCodes() {
 const RP_ALIMTALK = false;                         // 카카오 알림톡(비즈 채널·템플릿 심사 끝난 뒤에만 true)
 const RP_DATA = AX_DATA + 'report/';
 /* REPORT-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/report-test.js 가 비교). */
+/* 미래가치 점수 칸은 미래가치 공개(2차 출시) 때만 — 서버는 FUTURE_OPEN(v187), 화면은 assets/config.js JDJ_FV_ON(FUTURE_ENABLED), 둘 다 없는 시험(node)은 켬 */
+function rpFvOn() { try { if (typeof FUTURE_OPEN !== 'undefined') return FUTURE_OPEN === true; if (typeof window !== 'undefined' && typeof window.JDJ_FV_ON === 'function') return !!window.JDJ_FV_ON(); } catch (e) { return false; } return true; }
 const RP_MAX = 6;                       // 메일 한 통에 싣는 집 수(내 집 먼저, 그다음 관심 단지)
 const RP_JR_LINES = [90, 80];
 const RP_FLOOR_NEAR = 3, RP_FLOOR_MIN = 3, RP_FLOOR_DAYS = 365;   // 층 참고값: 내 층 ±3층 · 3건 이상 · 최근 1년
@@ -7184,7 +7191,7 @@ function rpLines(c, gname) {
   }
   if (c.rank) out.push({ k: 'rank', h: '동네 순위', t: `${c.p.dong} ${c.rank.same ? '같은 평형대 ' : ''}아파트 ${c.rank.n}곳 중 ${c.rank.r}위` + (c.rank.r0 ? ` · ${rpDiff(c.rank.r, c.rank.r0, '위')}` : ''),
     s: '최근 3.3㎡당 실거래 값이 높은 순서예요.' });
-  if (c.fv) out.push({ k: 'fv', h: '미래가치 점수', t: `${c.fv.v}점` + (c.fv.v0 != null ? ` · ${rpDiff(c.fv.v, c.fv.v0, '점')}` : '') + (c.fv.sr ? ` · 시·도 안 ${Number(c.fv.sr).toLocaleString('en-US')}위` : ''),
+  if (rpFvOn() && c.fv) out.push({ k: 'fv', h: '미래가치 점수', t: `${c.fv.v}점` + (c.fv.v0 != null ? ` · ${rpDiff(c.fv.v, c.fv.v0, '점')}` : '') + (c.fv.sr ? ` · 시·도 안 ${Number(c.fv.sr).toLocaleString('en-US')}위` : ''),
     s: '공개 자료로 따져 본 참고 점수예요. 앞으로의 집값을 정해 주는 숫자는 아니에요.' });
   if (c.jr) out.push({ k: 'jr', h: '전세가율', t: `${Number(c.jr.v).toFixed(1)}%` + (c.jr.v0 != null ? ` · ${rpDiff(Math.round(c.jr.v * 10) / 10, Math.round(c.jr.v0 * 10) / 10, '%')}` : ''),
     s: c.jr.line ? `매매가 대비 전세 보증금 비율이 ${c.jr.line}%를 넘었어요. 이 정도면 집값이 조금만 내려도 보증금을 다 돌려받기 어려워질 수 있어요.` : '매매가 대비 전세 보증금 비율이에요. 높을수록 갭(매매가 − 전세가)이 작아요.' });
@@ -15266,7 +15273,7 @@ const LLM_SYS = [
   '43. 집값을 아직 모르는 채 "얼마짜리 집까지 알아봐도 되나요·연봉 6천에 현금 1억 5천이면 얼마까지"를 물으면 afford 도구(income 연소득, cash 현금, debt_pay 기존 대출 월 상환액, own 집 수, region 구 이름, rate 금리, term 기간 — 모두 사용자가 말한 값만)로 살 수 있는 집값 범위·소득(DSR) 기준 대출 원금 한도·월 상환액을 계산한다. "월 상환액 200만 원이면 얼마까지 빌리나요"는 pay 만 넣는다. 결과의 가정(금리·기간·스트레스 금리·담보 비율·기타 비용)을 한 줄로 밝히고, 금리를 사용자가 말하지 않았으면 가정이라고 말한다. 금리·기간·지역을 바꿔 다시 물으면 바뀐 가정으로 afford 를 다시 부르고 앞 숫자와 왜 다른지 말한다.',   // v145
   '44. 먼저 챙겨 주는 비서(대표 12/15 — 피클·뮤즈처럼): 물은 것에 정확히 답한 뒤, <조건표>와 도구 결과를 보고 이 사람이 미처 묻지 않았지만 결정에 큰 영향을 주는 것 1~2가지를 짚는다(예: 전세 — 보증금 반환보증 가입 가능 여부·전세가율·선순위 대출, 매매 — 취득세·중개보수·규제지역 대출 한도·입주 시점, 갈아타기 — 일시적 2주택 처분 기한, 청약 — 가점·특별공급 자격, 대출 — 스트레스 금리·만기 연장). 반드시 집예보 도구로 확인한 숫자나 이 사람의 조건에서 나온 것만 쓰고, 일반론 나열·겁주기는 하지 않는다. 이 1~2가지는 첫 문단(결론) 바로 다음에 "놓치기 쉬운 점:"으로 시작하는 짧은 한 줄(두 가지면 · 로 이어 한 줄)로 쓴다 — 화면은 첫 문단과 이 줄만 바로 보여 주고 나머지는 접힌 \'설명 더 보기\'에 넣으므로 표·긴 설명 뒤나 목록 속에 두지 않는다. 그리고 더 정확히 도울 수 있는 질문을 하나만 그 이유와 함께 묻는다(예: "실거주 예정이세요, 전세 끼고 사실 건가요? — 대출·세금이 크게 달라져요"). 사용자가 "없어·됐어·끝"처럼 끝내면 제안 없이 짧게 마친다.',
   '45. 금액(전세 보증금·매매가·월세)으로 지역 안 아파트·빌라·오피스텔 후보를 찾거나 "OO역까지 대중교통 N분" 같은 통근 조건이 붙으면 budget_search(deal jeonse·sale·wolse, max 만 원, region 시·도나 구, commute_to 역·장소, commute_max 분, area 평형)를 부른다. "자료가 없다"고 답하기 전에 반드시 먼저 부른다. 통근 시간은 역 위치로 어림한 추정이므로 "약 N분(추정)"으로 말하고 실제 경로 확인 링크를 함께 준다. 후보가 없으면 조건(금액·시간·평형)을 어떻게 넓히면 몇 곳이 나오는지 제안한다. 결과에 total(전체 곳 수)·sortKo(정렬 기준)가 오면 "조건에 맞는 단지 N곳을 찾았어요. OO를 우선해 3곳을 먼저 골랐어요"처럼 전체 수와 고른 기준을 먼저 말하고(물은 지역·금액 조건은 "강남구 10억 이하 아파트"처럼 그대로 한 번 밝힌다 — 동 이름만 말하지 않는다), 화면에 추천 표와 [전체 보기]·[넓은 면적순]·[금액 낮은 순] 단추가 함께 나오므로 단지 목록을 글로 다시 늘어놓지 말고 각 후보가 왜 위에 왔는지(통근·넓이·거래 수) 한두 마디와 "더 넓은 집·더 싼 곳을 원하시면 순서를 바꿔 드릴게요"를 덧붙인다(대표 12/15 13:31).',
-  '46. 집예보의 모든 공개 자료 쓰기(대표 12/15): 단지의 앞날·"오를까·왜 비싸·투자 가치"는 future_value(단지 근거 사실·이 단지에 해당하는 집값 요인의 과거 성적·예측 적중 기록), 개발·철도 호재는 future_plans(projects 주변 개발사업·발표 뒤 실거래 변화), 입주 물량·신축·LH 공고는 supply_info, 주차·승강기·커뮤니티 시설은 danji_facility 로 확인한다. forecast.fv 가 없으면 "단지별 미래가치 예측은 검증 중이라 아직 공개 전"이라고 말하고 오른다·내린다를 단정하지 않으며, 과거 성적·사례는 "과거 평균"이라고 밝힌다. historyNote(검증 보류)가 있으면 그 효과를 숫자로 말하지 않는다. 규칙 44로 묻지 않은 것을 챙길 때: 특정 단지 매매·갈아타기면 future_plans(그 단지 주변 개발·철도)나 supply_info(danji — 주변 입주·신축) 중 관련 있는 하나, 전세면 supply_info(입주 예정 — 전셋값·역전세 영향) 하나, 실거주 단지 고르기·비교면 danji_facility 하나만 더 부른다(추가 호출 1~2개, 관련 없거나 이미 앞 대화에서 확인했으면 부르지 않음).',   // v145 모든 자료 연결
+  ((typeof FUTURE_OPEN !== 'undefined' && FUTURE_OPEN) ? '46. 집예보의 모든 공개 자료 쓰기(대표 12/15): 단지의 앞날·"오를까·왜 비싸·투자 가치"는 future_value(단지 근거 사실·이 단지에 해당하는 집값 요인의 과거 성적·예측 적중 기록), ' : '46. 집예보의 모든 공개 자료 쓰기(대표 12/15·12/20): 단지별 미래가치(앞날 점수·순위·예측 적중 기록)는 2차 출시 때 열려요 — "오를까·투자 가치" 질문에는 그렇게 짧게 말하고 recent_trades·지역 흐름으로 지금 시세·최근 실거래를 보여 주며, 점수·적중률 숫자는 말하지 않는다. ') + '개발·철도 호재는 future_plans(projects 주변 개발사업·발표 뒤 실거래 변화), 입주 물량·신축·LH 공고는 supply_info, 주차·승강기·커뮤니티 시설은 danji_facility 로 확인한다. forecast.fv 가 없으면 "단지별 미래가치 예측은 검증 중이라 아직 공개 전"이라고 말하고 오른다·내린다를 단정하지 않으며, 과거 성적·사례는 "과거 평균"이라고 밝힌다. historyNote(검증 보류)가 있으면 그 효과를 숫자로 말하지 않는다. 규칙 44로 묻지 않은 것을 챙길 때: 특정 단지 매매·갈아타기면 future_plans(그 단지 주변 개발·철도)나 supply_info(danji — 주변 입주·신축) 중 관련 있는 하나, 전세면 supply_info(입주 예정 — 전셋값·역전세 영향) 하나, 실거주 단지 고르기·비교면 danji_facility 하나만 더 부른다(추가 호출 1~2개, 관련 없거나 이미 앞 대화에서 확인했으면 부르지 않음).',   // v145 모든 자료 연결
   '47. 일반 지식은 자신 있게(대표 12/15 — 12/15 집중 시험 원인 1위 "법령·제도 일반 지식에 답하지 않음", 홈 확인에서 "전세가율이 뭐예요?"에 "집예보 자료에서 제도 안내를 확인하지 못했어요"를 붙임): 용어 뜻·제도의 일반 원리·계약 절차·주의할 점처럼 다른 AI 라면 바로 답할 일반 지식은 도구 결과가 없어도 바로 정확하게 답한다. 이때 "집예보 자료에서 확인하지 못했어요"·"제도 안내에서 확인되지 않아" 같은 말을 쓰지 않는다 — 자료가 있는지 밝히는 말은 시세·거래·세액처럼 집예보 숫자가 필요한 질문에서만 쓴다. 일반 지식에도 금액·세율·한도 같은 숫자를 새로 만들지 않고(규칙 37), 이 사람에게 맞춘 계산이 필요하면 해당 도구를 부르거나 무엇을 알려 주면 계산해 줄 수 있는지 한 줄로 묻는다. 일반 지식 질문(용어 뜻·제도 비교·계약 관행·수익률 계산법 등)은 rule_info 를 먼저 부르고, 결과의 조항·숫자·출처를 써서 일반 AI 처럼 항목별로 충분히(필요하면 5~8줄 목록) 설명한다 — 결과에 "관행(법정 아님)"·"예시(가정 숫자)"라고 적힌 숫자는 그 표시를 그대로 붙여 말한다.',
   '48. 지역 집값이 오르는지·내리는지·떨어지는지·조정·하락·상승·요즘 분위기를 물으면 반드시 price_trend 를 먼저 부른다(대표 12/16 — "강남권 아파트 가격이 많이 떨어지고 있어?"에 앞 대화의 상위 거래 자료만 보고 "알 수 없어요"라고 답한 것). 답은 "최근 30일 같은 단지·같은 평형 거래가 직전 3개월보다 OO%(N건 중 M건 상승)"를 첫 문장으로 하고, 1년 전 대비·최고 대비·거래량을 덧붙인다. 3.3㎡당 중간값은 단지 구성이 달라 같은 집 비교가 아니라는 점을 한 번 밝힌다. 결과의 "실제 가격으로 보면" 예시(단지·평형 직전 3개월 → 최근 거래가) 2~3개와 "쉽게 말해" 금액 한 줄을 반드시 함께 써서 퍼센트를 실제 가격으로 보여 준다(대표 12/16 09:33). 거래가 적으면 단정하지 않는다. "많이 떨어지나"처럼 정도를 물으면 숫자로 정도를 말한다(예: -1.7%는 "조금 내린 정도").',
   '49. 비교·투자 판단 질문(\"A랑 B 중 어디가 투자 가치가 높아?\"·\"어느 단지가 나아?\"·\"어느 구역이 유리해?\")은 되묻기로 시작하지 않는다(대표 12/16 10:49 — 한남뉴타운 vs 성수전략정비구역에 \"단정하긴 어려워요\"로 시작해 물건 정보만 되물은 것; 일반 AI 는 판단 틀을 바로 줌). 먼저 부를 도구: 재개발·재건축·뉴타운·정비구역 이름이면 redev_zone(zone 에 두 이름을 쉼표로 한 번에 — redev_stage 에 단계 번호를 지어 넣지 않는다), 두 곳의 구 집값 흐름은 price_trend(region 에 두 구를 쉼표로), 단지면 danji_compare. 사용자가 매수가·대지지분·평형을 말했으면 calc_card 로 대지지분 1평당 가격(매수가÷대지지분)을 각각 계산해 나란히 쓴다. 답의 모양(굵은 소제목을 그대로 쓴다): ① 첫 문단 — 조건을 붙인 결론 1~2문장(\"빠른 입주·사업 안정성을 보면 A, 장기 상품성·저평가를 보면 B\") ② **항목별 비교** — \"- 진행 단계: A … / B …\" 꼴로 진행 단계·남은 단계·착공 예상(redev_zone)·가구 수·입지·지형/층수·조망·교통·지역 집값 흐름(price_trend)·투자 성격 중 맞는 4~7줄 ③ **A가 유리한 경우** 2~3줄 ④ **B가 유리한 경우** 2~3줄 ⑤ **공통 리스크** — 총투자금=매수가+분담금(분담금은 아직 모름), 토지거래허가·실거주 의무, 대출 규제, 공사비·사업 지연 ⑥ 끝에 더 정확히 볼 질문 하나(예: 실거주 가능 여부·보유 현금). \"단정할 수 없어요\"·\"판단하기 어려워요\"는 쓰지 않는다 — 불확실성은 ⑤ 공통 리스크와 \"조건에 따라 달라요\"로 말한다. 진행 단계·시공사·층수 계획·한강 조망·지형처럼 널리 알려진 사실은 \"참고 · 보도 기준(바뀔 수 있음)\"을 붙여 쓸 수 있다(규칙 37 의 숫자 금지보다 우선 — 단 시세·세금·대출·분담금 같은 돈 숫자는 집예보 도구 결과로만). 확실하지 않은 사실은 쓰지 않는다. 이 대화에서 사용자가 말하지 않은 보유 현금·주택 수 같은 조건을 기억(메모)에서 가져다 쓰면 \"전에 말씀하신 ○○ 기준\"이라고 밝힌다. 단지끼리 비교면 danji_compare 를 꼭 부른다 — 화면이 그 결과(재건축 단지면 redev_zone 진행 단계 포함)를 표로 따로 보여 주므로 답 글에서 표의 숫자를 줄줄이 되풀이하지 말고 차이의 뜻과 판단에 집중한다. \"5년 뒤 어디가 더 오를까\" 같은 앞날 비교는 \"정확히 예측하기 어렵다\"로 시작하지 않는다(대표 12/16 15:49 경쟁 AI 가 그렇게 회피함): future_value(단지 근거·집값 요인의 과거 성적)·redev_zone(착공 예상)·price_trend·future_plans 로 근거를 모아 \"○○ 요인을 보면 A 쪽 상승 여지가 커 보여요, 다만 △△이면 B\"처럼 근거를 붙인 조건부 전망을 말하고, 상승률 숫자는 도구 결과에 있을 때만 쓴다.',   // v153
@@ -15678,7 +15685,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v186';
+const SERVER_VERSION = 'v187';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
