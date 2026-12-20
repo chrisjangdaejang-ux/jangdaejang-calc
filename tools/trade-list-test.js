@@ -1,6 +1,6 @@
 /* calc #411 최근 거래 공용 목록 시험: node tools/trade-list-test.js
    종류마다 공개 파일과 같은 모양의 작은 자료 → 최근 5건·3.3㎡당·평·중간값·기간별 거래 수·전체 목록 주소를 원자료에서 다시 계산해 맞춰 봄.
-   반대 시험: 순서 뒤집힘·평/㎡ 섞임·직거래가 중간값에 섞임·전세/월세 섞임·청약 답에 거래 표·토지(개별 목록 없음)·잘못된 주소. */
+   반대 시험: 순서 뒤집힘·평/㎡ 섞임·직거래가 중간값에 섞임·전세/월세 섞임·청약 답에 거래 표·토지 자동 표 없음·잘못된 주소. */
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path'), fs = require('node:fs'), vm = require('node:vm');
@@ -160,7 +160,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     assert.equal(L.filter(r, { direct: 'x' }).length, 7);
   });
   await check('전체 목록 주소: 허용 모양만(이상한 값·스크립트 주입 없음)', () => {
-    assert.equal(L.href('apt', { g: '1168' }), ''); assert.equal(L.href('land', { g: '11680' }), '');
+    assert.equal(L.href('apt', { g: '1168' }), ''); assert.equal(L.href('nope', { g: '11680' }), ''); assert.equal(L.href('land', { g: '11680' }), 'trades/?k=land&g=11680');   // 토지 개별 목록 공개(calc #454)
     const h = L.href('rent', { g: '11680', gu: '강남구', dong: '역삼동', amin: 84.5, amax: 84.97, from: '20251121' });
     assert.equal(h, 'trades/?k=rent&g=11680&gu=' + encodeURIComponent('강남구') + '&d=' + encodeURIComponent('역삼동') + '&a=84-85&from=20251121'); assert(L.HREF_RE.test(h));
     assert(!L.HREF_RE.test('trades/?k=apt&g=11680&d="><script>'));
