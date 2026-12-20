@@ -79,7 +79,7 @@ const KINDS = ['아파트', '빌라', '오피스텔', '단독·다가구', '상�
         await p.goto(BASE + 'assistant/', { waitUntil: 'load', timeout: 60000 });
         const has = await p.waitForSelector('#chat textarea, #chat input[type="text"]', { timeout: 30000 }).then(() => true).catch(() => false);
         if (!has) { check(A, `'${q}' 화면 열림·입력 칸 있음`, false, 'no input'); await p.close(); continue; }
-        const rd = n0 => p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText.replace(/\s+/g, ' ')).join(' / '), n0);
+        const rd = n0 => p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(b => b.innerText.replace(/\s+/g, ' ')).join(' / '), n0).catch(e => '(화면이 다른 주소로 넘어감: ' + p.url() + ')');   // 답 대신 다른 화면으로 넘어가면 그 주소를 남김
         const n0 = await p.evaluate(() => document.querySelectorAll('#chat .gb.bot').length); const inp = await p.$('#chat textarea, #chat input[type="text"]');
         await inp.fill(q); await inp.press('Enter');
         let tx = ''; for (let i = 0; i < 80; i++) { await p.waitForTimeout(250); tx = await rd(n0); if (ok(tx)) break; }
