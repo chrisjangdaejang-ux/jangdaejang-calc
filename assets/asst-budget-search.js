@@ -208,7 +208,7 @@
     if (skippedGu.length) miss.push(`전월세 파일은 ${checkedGu}개 구를 확인했어요(확인 못 한 구: ${skippedGu.slice(0, 6).join('·')}${skippedGu.length > 6 ? ' 등' : ''}) — 구를 좁혀 말씀해 주시면 모두 확인해요`);
     if (thin) miss.push(`거래가 적은(최근 6개월 2건 미만) 평형 ${thin}곳은 '참고용'으로 뒤에 두었어요`);
     if (deal === 'sale') miss.push('실거래 기준이에요(지금 올라온 매물·호가가 아니에요). 가격은 같은 평형 최근 3개월 중간값이라 실제 계약은 위아래로 달라요');
-    else { miss.unshift(`요청 지역 ${totalGu}개 구 중 전월세 자료 확인 ${checkedGu}개`); if(excludedUncertain)miss.push(`갱신·신규 미기재 계약 ${excludedUncertain}건을 대표가격 산정에서 제외했어요`); if(excludedSparse)miss.push(`신규 계약 1건뿐인 평형 ${excludedSparse}곳은 대표가격 후보에서 제외했어요`); miss.push('신규 명시 계약의 최근 6개월 전체 중간값이에요. 현재 매물·호가 및 공공임대 여부·일반인 계약 자격은 확인되지 않았어요. 개별 계약 조건과 보증금 안전을 확인하세요.'); if(top.some(r=>r.rentalOnly))miss.push('매매 단지 색인에 없는 전세 단지는 상세 링크가 아직 없어요.'); }
+    else { miss.unshift(`요청 지역 ${totalGu}개 구 중 전월세 자료 확인 ${checkedGu}개`); if(excludedUncertain)miss.push(`갱신·신규 미기재 계약 ${excludedUncertain}건을 대표가격 산정에서 제외했어요`); if(excludedSparse)miss.push(`신규 계약 1건뿐인 평형 ${excludedSparse}곳은 대표가격 후보에서 제외했어요`); miss.push('국토교통부 전월세 실거래 기준이에요. 최근 6개월 신규 명시 계약 전체 중간값이며, 현재 매물·호가 및 공공임대 여부·일반인 계약 자격은 확인되지 않았어요. 개별 계약 조건과 보증금 안전을 확인하세요.'); if(top.some(r=>r.rentalOnly))miss.push('매매 단지 색인에 없는 전세 단지는 상세 링크가 아직 없어요.'); }
     const asOf = deal === 'sale' ? `${ymKo(baseAt)}까지 국토교통부 매매 실거래(집예보 집계)` : `${latestRentDate ? latestRentDate.slice(0,4)+'-'+latestRentDate.slice(4,6)+'-'+latestRentDate.slice(6,8)+' 마지막 계약일' : '마지막 계약일 미확인'} · 공개 자료 갱신 ${rentVersion.split('/')[0]||'미확인'} · 국토교통부 전월세 실거래(집예보 집계)`;
     const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }].concat(F ? [{ t: '역 위치: 서울시 역사마스터 정보 · 전국도시철도역사정보 표준데이터(행정안전부)', url: 'https://www.data.go.kr/data/15013205/standard.do' }] : []);
 
