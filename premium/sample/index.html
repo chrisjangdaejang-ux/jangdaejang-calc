@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
 <script src="../../assets/config.js?v=32"></script>
-<script src="../../assets/products.js?v=10"></script>
+<script src="../../assets/products.js?v=11"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 <style>.smp-badge{display:inline-block;background:#191F28;color:#fff;font-weight:900;font-size:13px;border-radius:8px;padding:3px 10px;letter-spacing:.04em}
 .smp{position:relative;border:2px dashed #C9CED6;border-radius:14px;padding:16px;margin:14px 0;background:repeating-linear-gradient(-45deg,#fff,#fff 18px,#FAFBFC 18px,#FAFBFC 36px)}
@@ -84,7 +84,7 @@
       + '<button type="button" class="btn2 blue" id="pvBtn" style="width:100%">미리 보기 PDF 내려받기</button><p class="links" id="pvMsg" role="status" style="margin:6px 0 0"></p>';
     main.appendChild(bx2);
     var S2 = window.JDJ_BASE.SITE, D2 = window.JDJ_BASE.DATA;
-    var need2 = ['period-core.js?v=2', 'station-near.js?v=2', 'life-view.js?v=5', 'trade-list.js?v=4', 'danji-report-core.js?v=4', 'danji-report-pdf.js?v=1', 'danji-compare-core.js?v=1', 'danji-compare-pdf.js?v=1'];
+    var need2 = ['period-core.js?v=2', 'station-near.js?v=2', 'life-view.js?v=5', 'trade-list.js?v=4', 'danji-report-core.js?v=4', 'danji-report-pdf.js?v=1', 'danji-compare-core.js?v=2', 'danji-compare-pdf.js?v=1'];
     var load2 = function () { return need2.reduce(function (pr, f) { return pr.then(function () { return new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = S2 + 'assets/' + f; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }); }, Promise.resolve()); };
     var ex2 = null;
     fetch(D2 + 'data/index.json').then(function (r) { return r.json(); }).then(function (ix) {

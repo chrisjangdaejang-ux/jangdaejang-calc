@@ -33,8 +33,8 @@
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
 <script src="../../assets/config.js?v=32"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/pay.js?v=16"></script>
-<script src="../../assets/products.js?v=10"></script>
+<script src="../../assets/pay.js?v=17"></script>
+<script src="../../assets/products.js?v=11"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
 <body>
@@ -107,7 +107,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   $('editLink').href = P.ROOT + '?p=' + plan + '&k=' + keys.map(encodeURIComponent).join('!');
   $('pName').textContent = ((window.JDJ_SITE && window.JDJ_SITE.SITE_NAME) || '집예보') + ' ' + pr.name;
   $('pDesc').textContent = pr.desc;
-  $('pPrice').textContent = P.won(pr.amount);
+  $('pPrice').textContent = P.won(P.amountFor(plan, keys.length));
   /* 결제 단추 위: 담긴 내용·들어 있지 않은 것·받는 방식·기간·환불 — 상품 안내 한 곳(assets/products.js)과 같은 내용 */
   if (window.JDJ_PRODUCTS) { $('pInc').innerHTML = JDJ_PRODUCTS.box(plan, { mode: 'info' }); const cp = JDJ_PRODUCTS.get(plan); if (cp) $('pDesc').textContent = cp.name + ' · ' + cp.sub; }
   const isCy = k => /^cy\d+$/.test((P.keyParse(k) || {}).band || '');   /* 청약 당첨 플랜: 평형 자리에 'cy'+공고번호 */
@@ -133,7 +133,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   }).catch(() => {});
   function sync(){
     $('payBtn').disabled = !CARD || busy || !$('refundOk').checked || !parseContact($('contact').value);
-    $('payBtn').textContent = !CARD ? '카드 결제 준비 중' : busy ? '결제창을 여는 중…' : `${P.won(pr.amount)} 결제하기`;
+    $('payBtn').textContent = !CARD ? '카드 결제 준비 중' : busy ? '결제창을 여는 중…' : `${P.won(P.amountFor(plan, keys.length))} 결제하기`;
   }
   $('refundOk').onchange = sync; $('contact').oninput = sync; sync();
 

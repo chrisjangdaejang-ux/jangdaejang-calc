@@ -104,7 +104,7 @@
       /* 1차 유료 상품(대표 2026-12-20 10:12): 검증된 공공 자료만으로 만든 단지 리포트 + PDF 내려받기 — 미래가치 점수 없음(미래가치 상품 single 과 따로). 서버 PRICE.danji 와 같게 */
       danji: { name: '단지 리포트(검증 자료)', amount: 9900, min: 1, max: 1, desc: '관심 단지 1곳 · 평형 1개' },
       /* 1차 유료 상품 둘째(대표 2026-12-20 17:23 '비교 패키지 1차에 팔자', 가격 29,000원 그대로): 검증된 공공 자료로 단지 2~3곳을 나란히 놓은 PDF — 미래가치 점수 없음(미래가치 상품 pack 과 따로). 서버 PRICE.danji_pack 과 같게 */
-      danji_pack: { name: '단지 비교 패키지(검증 자료)', amount: 29000, min: 2, max: 3, desc: '후보 단지 2~3곳 · 단지마다 평형 1개' },
+      danji_pack: { name: '단지 비교 패키지(검증 자료)', amount: 14900, tiers: { 2: 14900, 3: 19900 }, min: 2, max: 3, desc: '후보 단지 2곳 14,900원 · 3곳 19,900원 · 단지마다 평형 1개' },   // 대표 12/20 18:16 '바꿔' — 서버 PRICE.danji_pack.tiers(v189)와 같게
       cy: { name: '청약 당첨 플랜', amount: 9900, min: 1, max: 1, desc: '청약 공고 1곳 · 당첨되면 내 돈 계획표·청약 전략표·입주 때 영향을 준 요인' }   // 키 평형 자리 'cy'+공고번호(assets/cy-price.js)
     },
     /* 미래가치 상품(단지 리포트·비교 패키지)은 2차 출시 — 대표 12/04·12/18 · 12/20 08:02 '지금 숨겨도 될 듯'(카드사 심사용으로 열어 두지 않음).
@@ -120,6 +120,9 @@
       } catch (e) { return false; }
     },
     /** 지금 팔 수 있는 상품인지(미래가치 상품은 2차 출시 전에는 아님) */
+    /* 단지 수에 따라 값이 다른 상품(tiers): 고른 단지 수의 값, 없으면 기본값 — 서버 priceFor 와 같게 */
+    amountFor(p, n) { const pr = P.PRODUCTS[p]; if (!pr) return 0; return pr.tiers ? (pr.tiers[n] || pr.amount) : pr.amount; },
+    priceLabel(p) { const pr = P.PRODUCTS[p]; if (!pr) return ''; return pr.tiers ? Object.keys(pr.tiers).map(n => n + '곳 ' + P.won(pr.tiers[n])).join(' · ') : P.won(pr.amount); },
     sellable(p) { return !!P.PRODUCTS[p] && (!P.isFvPlan(p) || P.fvOpen()); },
     /** 미래가치 상품 '2차 출시 때 열려요' 안내(결제 단추 없음) */
     fvClosedHtml() {

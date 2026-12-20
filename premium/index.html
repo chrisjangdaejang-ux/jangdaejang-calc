@@ -40,8 +40,8 @@
 <link rel="stylesheet" href="../assets/pay.css?v=6">
 <script src="../assets/config.js?v=32"></script>
 <script src="../assets/agents.js"></script>
-<script src="../assets/pay.js?v=16"></script>
-<script src="../assets/products.js?v=10"></script>
+<script src="../assets/pay.js?v=17"></script>
+<script src="../assets/products.js?v=11"></script>
 <style>
 .doc{max-width:880px}
 .doc .lead{font-size:16px;color:var(--sub);margin:0 0 6px}
@@ -125,12 +125,12 @@
       <a class="btn2" href="sample/?p=danji" style="align-self:flex-start">예시 보기(가상 숫자)</a>
     </div>
   </section>
-  <!-- 1차 유료 상품 둘째(대표 2026-12-20 17:23 '1차에 팔자'): 단지 비교 패키지(검증 자료) 29,000원 — 미래가치 점수 없이 확인된 공공 자료만, 단지 2~3곳을 나란히 PDF로 -->
+  <!-- 1차 유료 상품 둘째(대표 2026-12-20 17:23 '1차에 팔자'): 단지 비교 패키지(검증 자료) 2곳 14,900원·3곳 19,900원(대표 12/20 18:16) — 미래가치 점수 없이 확인된 공공 자료만, 단지 2~3곳을 나란히 PDF로 -->
   <section class="plans plans1" aria-label="단지 비교 패키지(검증 자료)" id="danjiPackPlan">
     <article class="plan">
       <div class="pt">후보 단지 2~3곳 · 단지마다 평형 1개</div>
       <h2>단지 비교 패키지(검증 자료)</h2>
-      <div class="price">29,000원<small>1회 · 부가세 포함</small></div>
+      <div class="price">2곳 14,900원 · 3곳 19,900원<small>1회 · 부가세 포함</small></div>
       <p style="margin:0;font-size:14.5px;color:var(--sub)">고른 단지 2~3곳의 공공 자료 숫자를 같은 기간·같은 계산 규칙으로 <b>나란히 놓은 PDF 파일</b>로 드려요. 어느 단지를 사라고 권하지 않고, 차이를 숫자로만 보여 드려요.</p>
       <ul data-jdj-inc="danji_pack"></ul>
       <div class="meta" data-jdj-meta="danji_pack"></div>
@@ -234,7 +234,7 @@
         <h3>유료 기능</h3>
         <ul>
           <li><b>단지 리포트(검증 자료)</b>(단지 1곳 9,900원) — 최신 실거래 10건·기간별 건수·3.3㎡당·전세가율·전월세·3년 흐름·비교 단지·지역 인구·생활환경·정비 단계를 PDF로</li>
-          <li><b>단지 비교 패키지(검증 자료)</b>(단지 2~3곳 29,000원) — 고른 단지의 실거래 중간값·평당가·전세가율·3년 흐름·생활환경·정비 단계를 나란히 놓은 PDF</li>
+          <li><b>단지 비교 패키지(검증 자료)</b>(단지 2곳 14,900원 · 3곳 19,900원) — 고른 단지의 실거래 중간값·평당가·전세가율·3년 흐름·생활환경·정비 단계를 나란히 놓은 PDF</li>
           <li data-fv hidden><b>미래가치 상세 리포트</b> — 보유 기간별 근거, 오를 이유·조심할 점 상세, 적중 기록 상세</li>
           <li><b>중개사 플러스</b> — 중개사·전문가용 내 이름 리포트·블로그 글·손님 브리핑</li>
           <li><b>모닝 브리핑·카톡 예보 구독</b></li>
@@ -302,14 +302,14 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     const box = $('pick'); box.hidden = !plan; if (!plan) return;
     const pr = P.PRODUCTS[plan];
     if (keys.length > pr.max) keys = keys.slice(0, pr.max);
-    $('pickNote').innerHTML = `<b>${esc(pr.name)}</b> ${P.won(pr.amount)} · 단지 ${pr.min === pr.max ? pr.min + '곳' : pr.min + '~' + pr.max + '곳'}을 골라 주세요. (지금 ${keys.length}곳)`;
+    $('pickNote').innerHTML = `<b>${esc(pr.name)}</b> ${P.priceLabel(plan)} · 단지 ${pr.min === pr.max ? pr.min + '곳' : pr.min + '~' + pr.max + '곳'}을 골라 주세요. (지금 ${keys.length}곳)`;
     $('picked').innerHTML = keys.length ? keys.map((k,i) => `<li><span>${label(k)}</span><button type="button" data-rm="${i}" aria-label="빼기">빼기</button></li>`).join('')
       : '<li><span style="color:var(--sub2)">아직 고른 단지가 없어요. 아래에서 찾아 담아 주세요.</span></li>';
     let cmp = []; try { cmp = JSON.parse(localStorage.getItem('jdj_cmp') || '[]'); } catch(e){}
     cmp = (Array.isArray(cmp) ? cmp : []).map(P.keyOf).filter(k => P.keyParse(k) && !keys.includes(k));
     $('fromCmp').innerHTML = cmp.length ? `<p class="links" style="margin:10px 0 4px">리포트 비교함에 담아 둔 단지</p><div class="sres"><div class="bands" style="display:flex;flex-wrap:wrap;gap:6px">${cmp.map(k => { const p = P.keyParse(k); return `<button type="button" class="btn2" style="min-height:38px;font-size:13.5px" data-add="${esc(k)}">+ ${esc(p.apt)} · ${esc(p.band)}</button>`; }).join('')}</div></div>` : '';
     $('goPay').disabled = !(keys.length >= pr.min && keys.length <= pr.max);
-    $('goPay').textContent = $('goPay').disabled ? '단지를 골라 주세요' : `${P.won(pr.amount)} 결제하기`;
+    $('goPay').textContent = $('goPay').disabled ? '단지를 골라 주세요' : `${P.won(P.amountFor(plan, keys.length))} 결제하기`;
     const u = new URL(location.href); u.searchParams.set('p', plan); if (keys.length) u.searchParams.set('k', keys.join('!')); else u.searchParams.delete('k'); history.replaceState(null, '', u);
   }
   function add(k){

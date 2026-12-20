@@ -104,18 +104,19 @@ const SETS = { gangnam: ['은마', '래미안대치팰리스', '한보미도맨�
 
   /* ---------- ④ 상품·결제 ---------- */
   const gs = read('tools/agent-backend.gs'), Pr = require('../assets/products.js'), pay = read('assets/pay.js');
-  check('④ 서버 v188 · 요약 줄 · PRICE.danji_pack 29,000원 2~3곳 · 미래가치 상품 목록에 없음', /const SERVER_VERSION = 'v1(8[8-9]|9\d)';/.test(gs) && gs.indexOf('v188 변경 요약') > 0 && gs.indexOf('v188 변경 요약') < gs.indexOf('v187 변경 요약') && /danji_pack: \{ name: '단지 비교 패키지\(검증 자료\)', amount: 29000, min: 2, max: 3 \}/.test(gs) && /const FV_PRODUCTS = \{ single: 1, pack: 1 \};/.test(gs));
-  check('④ 화면 가격 = 서버(29,000원 · 이름 · 2~3곳 같음)', /danji_pack: \{ name: '단지 비교 패키지\(검증 자료\)', amount: 29000, min: 2, max: 3/.test(pay) && Pr.get('danji_pack').amount === 29000 && Pr.get('danji_pack').name === '단지 비교 패키지(검증 자료)' && Pr.idOfServerName('단지 비교 패키지(검증 자료)') === 'danji_pack');
+  check('④ 서버 v189 · 요약 줄 · PRICE.danji_pack 29,000원 2~3곳 · 미래가치 상품 목록에 없음', /const SERVER_VERSION = 'v1(8[8-9]|9\d)';/.test(gs) && gs.indexOf('v189 변경 요약') > 0 && gs.indexOf('v189 변경 요약') < gs.indexOf('v188 변경 요약') && /danji_pack: \{ name: '단지 비교 패키지\(검증 자료\)', amount: 14900, min: 2, max: 3, tiers: \{ 2: 14900, 3: 19900 \} \}/.test(gs) && /const FV_PRODUCTS = \{ single: 1, pack: 1 \};/.test(gs));
+  check('④ 화면 가격 = 서버(29,000원 · 이름 · 2~3곳 같음)', /danji_pack: \{ name: '단지 비교 패키지\(검증 자료\)', amount: 14900, tiers: \{ 2: 14900, 3: 19900 \}, min: 2, max: 3/.test(pay) && Pr.get('danji_pack').amount === 14900 && Pr.get('danji_pack').name === '단지 비교 패키지(검증 자료)' && Pr.idOfServerName('단지 비교 패키지(검증 자료)') === 'danji_pack');
   check('④ 미래가치 상품 가격 그대로(single 9,900·pack 29,000) · pay.js FV_PLANS 에 danji_pack 없음', /single: \{ name: '단지 리포트', amount: 9900/.test(gs) && /pack: +\{ name: '비교 패키지', amount: 29000/.test(gs) && /FV_PLANS: \['single', 'pack'\]/.test(pay));
   const E = require('./gs-harness')({ now: '2026-12-20T17:40:00+09:00', patch: g => g.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;') });
   const kk = (n, a) => ['s00', '11680', '대치동', a, '84㎡대'].map(v => encodeURIComponent(v)).join('~');
   const ks = [kk(0, '은마'), kk(1, '래미안대치팰리스'), kk(2, '한보미도맨션1')];
   let r = E.post({ action: 'createOrder', product: 'danji_pack', keys: ks, contact: '010-1234-5678', agree: true });
-  check('④ 서버: 미래가치가 닫혀 있어도 단지 비교 패키지(검증 자료) 3곳 주문됨 · 금액 29,000', r.ok === true && r.amount === 29000, r);
+  check('④ 서버: 미래가치가 닫혀 있어도 단지 비교 패키지(검증 자료) 3곳 주문됨 · 금액 29,000', r.ok === true && r.amount === 19900, r);
   const ex = vm.runInContext(`kcpExpect('report', ${JSON.stringify(r.orderId)})`, E.ctx);
-  check('④ 서버: 결제창 금액 대조(kcpExpect) 통과 29,000', ex && ex.amount === 29000 && /단지 비교 패키지\(검증 자료\)/.test(ex.name), ex);
+  check('④ 서버: 결제창 금액 대조(kcpExpect) 통과 29,000', ex && ex.amount === 19900 && /단지 비교 패키지\(검증 자료\)/.test(ex.name), ex);
   r = E.post({ action: 'createOrder', product: 'danji_pack', keys: ks.slice(0, 2), contact: 'a@b.co', agree: true });
-  check('④ 서버: 2곳도 주문됨', r.ok === true && r.amount === 29000, r);
+  check('④ 서버: 2곳도 주문됨 · 금액 14,900(대표 12/20 18:16)', r.ok === true && r.amount === 14900, r);
+  { const ex2 = vm.runInContext(`kcpExpect('report', ${JSON.stringify(r.orderId)})`, E.ctx); check('④ 서버: 2곳 주문 결제창 대조 14,900', ex2 && ex2.amount === 14900, ex2); }
   let thrown = null; try { r = E.post({ action: 'createOrder', product: 'danji_pack', keys: ks.slice(0, 1), contact: 'a@b.co', agree: true }); } catch (e) { thrown = e; }
   check('④ 서버: 1곳은 거절', thrown || r.ok === false, r);
   r = E.post({ action: 'createOrder', product: 'pack', keys: ks, contact: '010-1234-5678', agree: true });
@@ -127,14 +128,14 @@ const SETS = { gangnam: ['은마', '래미안대치팰리스', '한보미도맨�
   check('⑤ 상품 안내: 한눈에 비교표·평당가 두 기준·전세 신규/갱신·3년 겹친 그래프·1·3·6·12개월·차이 요약·실거래 5건·생활환경·확인할 점·출처', /한눈에 비교표/.test(inc) && /평당가\(평형 기준\)/.test(inc) && /전용 기준/.test(inc) && /신규·갱신/.test(inc) && /겹쳐/.test(inc) && /1·3·6·12개월/.test(inc) && /차이 요약/.test(inc) && /실거래 5건/.test(inc) && /생활환경/.test(inc) && /확인할 점/.test(inc) && /출처/.test(inc));
   check('⑤ 상품 안내에 미래가치·점수 약속 없음 · PDF 내려받기·모든 쪽 집예보 표시 · 90일', !/미래가치|점수 /.test(inc) && /PDF 파일 내려받기/.test(p.delivery) && /집예보 표시/.test(p.delivery) && /90일/.test(p.validity));
   const pm = read('premium/index.html'), sec = (pm.split('id="danjiPackPlan"')[1] || '').split('</section>')[0];
-  check('⑤ 상품 안내 화면: 29,000원 · 숨기지 않음(data-fv 아님) · PDF 순서 표지 + 9개 장 · 선택 단추 data-plan="danji_pack"', /29,000원/.test(sec) && !/id="danjiPackPlan"[^>]*data-fv/.test(pm) && (sec.split('</ol>')[0].match(/<li>/g) || []).length === 10 && /data-plan="danji_pack"/.test(sec));
+  check('⑤ 상품 안내 화면: 29,000원 · 숨기지 않음(data-fv 아님) · PDF 순서 표지 + 9개 장 · 선택 단추 data-plan="danji_pack"', /2곳 14,900원 · 3곳 19,900원/.test(sec) && !/id="danjiPackPlan"[^>]*data-fv/.test(pm) && (sec.split('</ol>')[0].match(/<li>/g) || []).length === 10 && /data-plan="danji_pack"/.test(sec));
   const pdfTitles = read('assets/danji-compare-pdf.js');
   check('⑤ 상품 안내 화면 순서 = PDF 장 순서', ['한눈에 비교', '가격·거래량 흐름', '차이 요약', '최근 매매 실거래', '전세·월세 비교', '생활환경 비교', '재건축·정비 단계와 입주 예정', '계약 전 확인할 점', '자료 출처·기준일·한계'].every((t, i, a) => sec.indexOf(t.split('(')[0]) >= 0 && pdfTitles.indexOf(`w.h2(${i + 1}, '${t}`) > 0));
   const pv = read('premium/view/index.html');
   check('⑤ 열람 화면: 비교 패키지면 웹 화면 + [PDF 파일 내려받기](이 기기에서 만듦)', /pid === 'danji_pack' && window\.JDJ_DCMP/.test(pv) && /JDJ_DCPDF\.download\(Cm\)/.test(pv) && /danji-compare-core\.js/.test(pv) && /danji-compare-pdf\.js/.test(pv));
   const sm = read('premium/sample/index.html');
   check('⑤ 예시 화면: 결제 전 실제 공개 자료 미리 보기 PDF(예시 단지 2곳)', /p\.id === 'danji_pack'/.test(sm) && /JDJ_DCPDF\.download\(Cm, \{ preview: true/.test(sm));
-  check('⑤ 결제 화면은 상품표(pay.js)로 이름·가격을 그림(따로 적은 가격 없음)', /\$\('pPrice'\)\.textContent = P\.won\(pr\.amount\)/.test(read('premium/checkout/index.html')));
+  check('⑤ 결제 화면은 상품표(pay.js)로 이름·가격을 그림(따로 적은 가격 없음)', /\$\('pPrice'\)\.textContent = P\.won\(P\.amountFor\(plan, keys\.length\)\)/.test(read('premium/checkout/index.html')));
 
   console.log(`\n단지 비교 패키지(검증 자료) 시험: ${ok} 통과, ${bad} 실패`);
   process.exit(bad ? 1 : 0);
