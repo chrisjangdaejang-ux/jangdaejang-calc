@@ -792,31 +792,32 @@
       const jeon = rt.filter(r => !(+r[3]));
       /* 위험 먼저: 전세 갱신 금액 오름 · 전세가율 높음 · 오늘 원고의 토지거래허가 소식 */
       const up = jeon.find(r => +r[4] > 0 && okWon(+r[4]) && +r[2] > +r[4] && +r[2] / +r[4] <= 2);
-      if (up) out.push({ k: 'risk', d: nm, t: `${nm} 전세 갱신 계약이 ${won(+up[4])}에서 ${won(+up[2])}으로 올랐어요. 계약 만기 전에 전세 시세를 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
-      if (tr.length && jeon.length) { const r = +jeon[0][2] / +tr[0][2]; if (r >= 0.7 && r <= 1.2) out.push({ k: 'risk', d: nm, t: `${nm} 전세가가 최근 매매가의 약 ${Math.round(r * 100)}%예요. 전세 보증금이 안전한지 점검해 볼까요?`, q: `${nm} 전세가율 높으면 위험한가요? 보증금 안전 점검해줘` }); }
-      if (toh && /^(11|41)/.test(String(d.code))) { toh = false; out.push({ k: 'risk', d: nm, t: `오늘 소식의 토지거래허가구역 연장이 ${nm}에 해당하는지 확인해 드릴까요?`, q: `${nm} 토지거래허가구역에 해당돼? 사고팔 때 조건은?` }); }
+      /* 12/20 카드 모양(대표·ChatGPT): 단지명·작은 라벨·숫자(전→후, 증감은 화면 코드가 계산)·다음 행동 — 숫자는 이 공개 실거래 값 그대로 */
+      if (up) out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '전세 갱신 사례', from: +up[4], to: +up[2], act: '최근 전세 시세 확인하기' }, t: `${nm} 전세 갱신 계약이 ${won(+up[4])}에서 ${won(+up[2])}으로 올랐어요. 계약 만기 전에 전세 시세를 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
+      if (tr.length && jeon.length) { const r = +jeon[0][2] / +tr[0][2]; if (r >= 0.7 && r <= 1.2) out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '전세가율(최근 매매가 대비)', val: Math.round(r * 100) + '%', act: '보증금 안전 점검하기' }, t: `${nm} 전세가가 최근 매매가의 약 ${Math.round(r * 100)}%예요. 전세 보증금이 안전한지 점검해 볼까요?`, q: `${nm} 전세가율 높으면 위험한가요? 보증금 안전 점검해줘` }); }
+      if (toh && /^(11|41)/.test(String(d.code))) { toh = false; out.push({ k: 'risk', d: nm, c: { apt: nm, lab: '토지거래허가구역', val: '오늘 소식 관련', act: '해당 여부 확인하기' }, t: `오늘 소식의 토지거래허가구역 연장이 ${nm}에 해당하는지 확인해 드릴까요?`, q: `${nm} 토지거래허가구역에 해당돼? 사고팔 때 조건은?` }); }
       /* 세법·제도 변경(대표 12/19 08:26 '일반 AI보다 부동산 수준이 높아야 — 장특공 한도 같은 정보'): 고가 1주택(최근 실거래 12억 초과) 내 집만,
          제도 문구·질문은 세법 모듈(ctx.taxAlert = JDJ_TAXALERT.forHolding)이 정함 — 없으면 조용히 건너뜀. 취득가·거주기간은 추측하지 않고 단추를 누른 뒤 물음 */
       if (d.own && tr.length && +tr[0][2] > 120000 && typeof ctx.taxAlert === 'function') {
         try { const ta = ctx.taxAlert({ apt: nm, code: String(d.code), band: d.band || '', price: +tr[0][2], today });
           const a1 = Array.isArray(ta) ? ta[0] : ta;
-          if (a1 && typeof a1.t === 'string' && a1.t.trim() && a1.t.length <= 140) out.push({ k: 'tax', d: nm, t: a1.t.trim(), q: typeof a1.q === 'string' && a1.q.trim() ? a1.q.trim() : `${nm} 팔 때 바뀌는 세금 계산해줘` });
+          if (a1 && typeof a1.t === 'string' && a1.t.trim() && a1.t.length <= 140) out.push({ k: 'tax', d: nm, c: { apt: nm, lab: '세금 제도 변경', note: a1.t.trim(), act: '바뀌는 세금 계산하기' }, t: a1.t.trim(), q: typeof a1.q === 'string' && a1.q.trim() ? a1.q.trim() : `${nm} 팔 때 바뀌는 세금 계산해줘` });
         } catch (e) {}
       }
       /* 변화·기회 */
       const dr = tr.length ? +tr[0][4] : NaN;
-      if (tr.length && Number.isFinite(dr) && dr <= -5 && dr >= -60) out.push({ k: 'move', d: nm, t: `${nm} 최근 거래가 최근 2년 최고보다 ${Math.abs(dr).toFixed(1).replace(/\.0$/, '')}% 낮아요. 비슷한 값의 다른 단지와 비교해 볼까요?`, q: `${nm}${jw(nm)} 비슷한 값 다른 단지는?` });
-      if (tr.length && d.own) out.push({ k: 'move', d: nm, t: `${nm} 이번 주 매매가 ${tr.length}건 신고됐어요. 파실 계획이 있으시면 양도세를 미리 계산해 드릴까요?`, q: `${nm} 팔면 양도세 얼마예요?` });
-      else if (tr.length) out.push({ k: 'move', d: nm, t: `${nm} 이번 주 실거래 ${tr.length}건, 최근 ${won(+tr[0][2])}이에요. 실거래가를 자세히 확인해 보실래요?`, q: `${nm} 실거래가 보여줘` });
-      if (!tr.length && jeon.length) out.push({ k: 'move', d: nm, t: `${nm} 이번 주 전월세 ${rt.length}건, 최근 전세 ${won(+jeon[0][2])}이에요. 전세 시세를 자세히 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
-      if (!tr.length && !rt.length) out.push({ k: 'look', d: nm, t: `${nm} 최근 시세 흐름을 한번 확인해 보실래요?`, q: `${nm} 시세 변동 알려줘` });
+      if (tr.length && Number.isFinite(dr) && dr <= -5 && dr >= -60) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '최근 거래 · 2년 최고 대비', val: won(+tr[0][2]), pct: dr, act: '비슷한 값 단지 비교하기' }, t: `${nm} 최근 거래가 최근 2년 최고보다 ${Math.abs(dr).toFixed(1).replace(/\.0$/, '')}% 낮아요. 비슷한 값의 다른 단지와 비교해 볼까요?`, q: `${nm}${jw(nm)} 비슷한 값 다른 단지는?` });
+      if (tr.length && d.own) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '이번 주 매매 신고', val: tr.length + '건', act: '양도세 미리 계산하기' }, t: `${nm} 이번 주 매매가 ${tr.length}건 신고됐어요. 파실 계획이 있으시면 양도세를 미리 계산해 드릴까요?`, q: `${nm} 팔면 양도세 얼마예요?` });
+      else if (tr.length) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '이번 주 실거래 ' + tr.length + '건 · 최근', val: won(+tr[0][2]), act: '실거래가 자세히 보기' }, t: `${nm} 이번 주 실거래 ${tr.length}건, 최근 ${won(+tr[0][2])}이에요. 실거래가를 자세히 확인해 보실래요?`, q: `${nm} 실거래가 보여줘` });
+      if (!tr.length && jeon.length) out.push({ k: 'move', d: nm, c: { apt: nm, lab: '이번 주 전월세 ' + rt.length + '건 · 최근 전세', val: won(+jeon[0][2]), act: '전세 시세 확인하기' }, t: `${nm} 이번 주 전월세 ${rt.length}건, 최근 전세 ${won(+jeon[0][2])}이에요. 전세 시세를 자세히 확인해 보실래요?`, q: `${nm} 전세 시세 알려줘` });
+      if (!tr.length && !rt.length) out.push({ k: 'look', d: nm, c: { apt: nm, lab: '시세 흐름', act: '최근 시세 흐름 보기' }, t: `${nm} 최근 시세 흐름을 한번 확인해 보실래요?`, q: `${nm} 시세 변동 알려줘` });
     });
-    plans.forEach(x => { const n = dday(x.d, today), k = KINDS[x.k]; out.push({ k: 'plan', d: 'plan:' + x.id, t: `${x.n ? x.n + ' ' : ''}${k.t} 일정이 ${n === 0 ? '오늘이에요' : n + '일 남았어요'}. 준비할 것을 정리해 드릴까요?`, q: `${x.n ? x.n + ' ' : ''}${k.t} 준비할 것 정리해줘` }); });
+    plans.forEach(x => { const n = dday(x.d, today), k = KINDS[x.k]; out.push({ k: 'plan', d: 'plan:' + x.id, c: { apt: (x.n ? x.n + ' ' : '') + k.t, lab: '내 일정', val: n === 0 ? '오늘' : 'D-' + n, act: '준비할 것 정리하기' }, t: `${x.n ? x.n + ' ' : ''}${k.t} 일정이 ${n === 0 ? '오늘이에요' : n + '일 남았어요'}. 준비할 것을 정리해 드릴까요?`, q: `${x.n ? x.n + ' ' : ''}${k.t} 준비할 것 정리해줘` }); });
     if (!ds.length && !plans.length) return [{ k: 'start', t: '관심 단지를 알려 주시면 매일 챙겨 드릴게요', q: '', pan: 'setup' }];
     const pri = { risk: 0, tax: 1, plan: 2, move: 3, look: 4 }, got = {}, pick = [];
     out.sort((a, b) => pri[a.k] - pri[b.k] || seed(today + a.t) - seed(today + b.t));
-    out.forEach(x => { if (pick.length < 3 && !got[x.d]) { got[x.d] = 1; pick.push({ k: x.k, t: x.t, q: x.q, pan: '' }); } });
-    out.forEach(x => { if (pick.length < 3 && pick.every(y => y.t !== x.t) && (got[x.d] || 0) < 2) { got[x.d] = 2; pick.push({ k: x.k, t: x.t, q: x.q, pan: '' }); } });
+    out.forEach(x => { if (pick.length < 3 && !got[x.d]) { got[x.d] = 1; pick.push({ k: x.k, t: x.t, q: x.q, pan: '', c: x.c || null }); } });
+    out.forEach(x => { if (pick.length < 3 && pick.every(y => y.t !== x.t) && (got[x.d] || 0) < 2) { got[x.d] = 2; pick.push({ k: x.k, t: x.t, q: x.q, pan: '', c: x.c || null }); } });
     return pick;
   }
   function proactive(ctx) {
