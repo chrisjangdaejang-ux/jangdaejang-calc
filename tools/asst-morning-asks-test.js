@@ -92,9 +92,11 @@ check('화면: 계산 자리에서 서버 호출 없음', !/fetch\(|J\(|sendBeac
 { const AC = require(require('path').join(__dirname, '..', 'assets', 'assistant-core.js')), d0 = AC.todayKST();
   const r0 = AC.morningAsks({ list: [{ code: '11710', dong: '잠실동', apt: '리센츠', band: '84' }], hist: { '11710|잠실동|리센츠|84': { tr: [], rt: [[d0, '2026-12-10', 131000, 0, 125000]] } }, plans: [], today: d0 });
   const c0 = r0[0] && r0[0].c;
-  check('카드: 전세 갱신 → 단지명·라벨·전/후 숫자(원래 자료 그대로)·다음 행동', c0 && c0.apt === '리센츠' && c0.lab === '전세 갱신 사례' && c0.from === 125000 && c0.to === 131000 && c0.act === '최근 전세 시세 확인하기', r0);
+  check('카드: 전세 갱신 → 단지명·라벨·전/후 숫자(원래 자료 그대로)·다음 행동', c0 && c0.apt === '리센츠' && c0.lab === '전세 갱신' && /같은 집 갱신 전후 · 12월 10일 계약 · 사례 1건/.test(c0.m) && c0.from === 125000 && c0.to === 131000 && c0.act === '최근 전세 시세 확인하기', r0);
   check('카드: 모든 제안에 단추 글(t)·질문(q) 그대로 유지(누르면 같은 질문)', r0.every(x => x.t && x.q));
   check('화면: 카드 그리기 fuCard — 증감은 c.to - c.from 계산 · fu-* 클래스만', /function fuCard\(x, k\)/.test(pg) && /var dv = c\.to - c\.from;/.test(pg) && /class="fu-card fu-/.test(pg) && /관심 단지에서 확인된 새 소식이에요/.test(pg));
+  check('시안 1(12/20 대표 결정): 단지명·유형 배지·▲ 올랐어요/▼ 내렸어요·직전→최근·근거 줄·다음 행동 줄, 배지 줄바꿈 허용', /'▲ 올랐어요' : '▼ 내렸어요'/.test(pg) && /class="fu-m"/.test(pg) && /\.arow \.fu-top\{display:flex;align-items:center;gap:6px;flex-wrap:wrap/.test(pg) && /직전 ' \+ esc\(fuWon\(c\.from\)\)/.test(pg));
+  check('시안 2: AI 답 표 — 실제 자료 글자 그대로 두고 모양만(변동 칸 색·휴대폰 줄 카드)', /function tvDecorate\(\)/.test(pg) && /tv-stack/.test(pg) && /td\.className \+= ' tv-up'/.test(pg));
   check('화면: 휴대폰은 좌우 여백 같게(얼굴·이름 머리줄, 말풍선 전체 폭)', /@media\(max-width:599px\)\{\n  #chat \.arow:not\(\.hero\)\{display:grid/.test(pg)); }
 console.log(`asst-morning-asks: ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);
