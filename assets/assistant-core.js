@@ -15,6 +15,8 @@
    window.JDJ_ASSIST */
 (function (root) {
   'use strict';
+  /* 미래가치 공개(2차 출시) 여부 — 브라우저는 assets/config.js JDJ_FV_ON(FUTURE_ENABLED·미리 보기), node 시험은 JDJ_SITE 를 줬을 때만 그 값(없으면 켠 것으로 셈) — 대표 12/20 08:02 '1차 출시는 미래가치 노출 없음' */
+  const fvOn = () => { try { if (typeof root.JDJ_FV_ON === 'function') return !!root.JDJ_FV_ON(); const S = root.JDJ_SITE; return S ? S.FUTURE_ENABLED === true : true; } catch (e) { return true; } };
   const KEYS = { prefs: 'jdj_asst', plans: 'jdj_asst_plan', pv: 'jdj_assistant_preview' };
   const MAX_AREAS = 3, MAX_APTS = 10, MAX_PLANS = 20;
   const TOPICS = [['buy', '매매'], ['jeonse', '전세'], ['cy', '청약'], ['tax', '세금'], ['loan', '대출'], ['redev', '재개발'], ['land', '토지']];
@@ -600,7 +602,7 @@
         : `최근 2년 최고 ${won(x.m2)}보다 낮은 거래예요(${ymd8(x.dt)} 계약${x.f != null ? `, ${x.f}층` : ''}).`;
       return { id: 'deal-' + sigId(dealKey(x)), kind: 'deal', ty: x.ty, apt: x.a, g: String(x.g), gn: x.gn || '', p: x.p, near: x.r.near ? x.r.near.apt : '', pri: 120 + (3 - j) + (x.r.hit ? 0.5 : 0),
         head, body, nums: [], at: `국토교통부 실거래 공개 자료 · ${md(x.at)} 브리핑`, why: x.r.why, tip: '주의할 점 · ' + dealNote(x, today),
-        links: (dh ? [{ t: '단지 정보 보기', href: dh }] : []).concat([{ t: x.r.near ? `${x.r.near.apt}와 단지 비교` : '단지 비교', href: 'ask/' }, { t: '미래가치 보기', href: 'value/' }]), ask: [] };
+        links: (dh ? [{ t: '단지 정보 보기', href: dh }] : []).concat([{ t: x.r.near ? `${x.r.near.apt}와 단지 비교` : '단지 비교', href: 'ask/' }, (fvOn() ? { t: '미래가치 보기', href: 'value/' } : { t: '지도에서 보기', href: 'map/' })]), ask: [] };
     });
     if (!out.length && N && N.wk && (N.wk.up || N.wk.down) && N.at && dday(todayKST(Date.parse(N.at)), today) >= -3) {
       const W = N.wk, f = a => (a || []).map(x => `${x.sd && x.nm && x.nm.indexOf(x.sd) < 0 ? x.sd + ' ' : ''}${x.nm} ${pct(+x.chg)}`).join(' · ');
