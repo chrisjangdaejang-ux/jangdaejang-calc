@@ -50,15 +50,15 @@ srv.listen(0, '127.0.0.1', async () => {
       const before = await p.evaluate(() => window.scrollX);
       await p.mouse.wheel(200, 0); await sleep(200);
       check(`${W}px 가로로 밀어도 화면이 옆으로 움직이지 않음`, (await p.evaluate(() => window.scrollX)) === before && before === 0);
-      /* ① 가운데 답 하나의 '설명 더 보기'를 펼치고 읽는 중 → 늦게 붙는 칸처럼 다시 그림 → 펼침·위치 그대로 */
-      const st = await p.evaluate(() => { const ds = document.querySelectorAll('#chat details.hy-more'), d = ds[Math.floor(ds.length / 2)]; if (!d) return null; d.open = true; const h = d.closest('[data-mid]'); h.scrollIntoView({ block: 'start' }); window.scrollBy(0, 300); return { mid: h.getAttribute('data-mid'), n: ds.length }; });
-      check(`${W}px 시험 준비: 접힌 설명 칸이 있는 답(${st && st.n}개)`, !!st, st);
+      /* ① #440 기본 공개된 설명을 읽는 중 다시 그려도 설명·위치 유지 */
+      const st = await p.evaluate(() => { const ds = document.querySelectorAll('#chat .hy-explain'), d = ds[Math.floor(ds.length / 2)]; if (!d) return null; const h = d.closest('[data-mid]'); h.scrollIntoView({ block: 'start' }); window.scrollBy(0, 300); return { mid: h.getAttribute('data-mid'), n: ds.length }; });
+      check(`${W}px 시험 준비: 기본 공개 설명 칸이 있는 답(${st && st.n}개)`, !!st, st);
       if (st) {
         await sleep(300);
         const y0 = await p.evaluate(m => { const h = document.querySelector('[data-mid="' + m + '"]'); return { top: Math.round(h.getBoundingClientRect().top), sy: Math.round(scrollY) }; }, st.mid);
         await p.evaluate(() => window.JDJ_ASST_REPAINT()); await sleep(400);
-        const y1 = await p.evaluate(m => { const h = document.querySelector('[data-mid="' + m + '"]'), d = h && h.querySelector('details.hy-more'); return { top: Math.round(h.getBoundingClientRect().top), sy: Math.round(scrollY), open: !!(d && d.open) }; }, st.mid);
-        check(`${W}px 다시 그려도 '설명 더 보기' 펼친 그대로`, y1.open, y1);
+        const y1 = await p.evaluate(m => { const h = document.querySelector('[data-mid="' + m + '"]'), d = h && h.querySelector('.hy-explain'); return { top: Math.round(h.getBoundingClientRect().top), sy: Math.round(scrollY), open: !!(d && d.getClientRects().length && d.innerText.includes('설명 6')) }; }, st.mid);
+        check(`${W}px 다시 그려도 전체 설명 보임`, y1.open, y1);
         check(`${W}px 다시 그려도 읽던 줄이 그 자리(위치 차이 ${Math.abs(y1.top - y0.top)}px)`, Math.abs(y1.top - y0.top) <= 2, [y0, y1]);
       }
       /* ② 위로 올라가 있으면 '맨 아래로' 단추 → 누르면 마지막 답 끝 */
