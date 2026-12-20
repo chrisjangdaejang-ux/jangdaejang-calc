@@ -289,36 +289,37 @@
     if (rows && !f.jibun) { const u0 = rows.find(r => r && r[1] === f.dong && r[2] === f.apt && (!f.band || r[3] === f.band)); if (u0) f.jibun = String(u0[8] || ''); }
     const C = f.w && rows ? composition(f, rows, E.today) : null;
     const dh = E.danjiHref ? E.danjiHref({ code: f.g, dong: f.dong, jibun: f.jibun || '', apt: f.apt, sd: f.sdId || '' }, f.band) : '';
-    if (dh) links.push({ t: `${f.apt} 단지 정보 보기(시세·실거래·점수)`, href: dh });
+    if (dh) links.push({ t: `${f.apt} 시세와 실거래 보기`, href: dh });
 
     if (it === 'similar') {
       if (!f.w) return null;
       const S = rows ? similar(f, rows, E.today) : [];
       const b = f.w[f.w.length - 1];
-      say.push(`**${name}** ${b[0]} 실거래 중간값 **${won(b[1])}**과 비슷한 값(±10%)으로 거래된 ${gu || '같은 구'} 다른 단지예요.`);
+      say.push(`**${name}**의 ${b[0]} 실거래가 중간값은 **${won(b[1])}**입니다. ${S.length ? `${gu || '같은 지역'}에서 가격 차이가 10% 이내인 단지 ${S.length}곳을 추렸습니다.` : '비슷한 가격대의 다른 단지를 확인하지 못했습니다.'}`);
       if (S.length) S.forEach(s => det.push(`- **${s.dong} ${s.apt} ${bandName(s.band)}** ${won(s.m)}(${b[0]} ${s.n}건, ${s.m >= b[1] ? '+' : '−'}${p1(Math.abs(s.m / b[1] - 1) * 100)})`));
-      else det.push(`- ${b[0]}에 거래가 2건 이상이면서 값이 비슷한 다른 단지는 ${gu || '이 구'} 안에 없었어요.`);
-      det.push('', '**함께 보면 좋은 것**', '- 지은 해·세대수·역까지 거리가 달라서 값만으로 비교하긴 일러요. 단지 정보에서 나란히 비교해 보세요.');
+      else det.push(rows && rows.length ? `- ${b[0]}에 두 건 이상 거래된 단지 중 해당 가격대에 맞는 곳을 찾지 못했습니다.` : '- 주변 단지 거래 자료를 확인할 수 없어 가격을 비교하지 못했습니다.');
+      if (S.length) det.push('', '**비교할 때 확인할 점**', '- 단지마다 면적과 준공 연도, 세대수, 역까지의 거리가 다릅니다. 같은 가격에 어느 정도의 면적을 선택할 수 있는지도 비교해 보세요.');
       S.forEach(s => { const h = E.danjiHref ? E.danjiHref({ code: s.code, dong: s.dong, jibun: s.jibun, apt: s.apt }, s.band) : ''; if (h && links.length < 4) links.push({ t: `${s.apt} 단지 정보`, href: h }); });
-      q(`${nm} ${bandName(f.band)} 왜 올랐어요?`, '왜 올랐어요?');
-      asOf.push(`국토교통부 실거래 — ${isoKo(E.today)} 자료, 1~2층·튀는 값 뺀 중간값`);
+      const move = f.chg < 0 ? '왜 내렸나요?' : f.chg > 0 ? '왜 올랐나요?' : '시세는 어떤가요?';
+      q(`${nm} ${bandName(f.band)} ${move}`, move);
+      asOf.push(`국토교통부 실거래가 · ${isoKo(E.today)} 기준 · 1~2층과 이상치 제외`);
       return done();
     }
     if (it === 'buy') {
       if (!f.w) return null;
       const b = f.w[f.w.length - 1];
-      say.push(`지금 사도 될지는 제가 단정할 수 없어요. 다만 **${name}**${J(name, '이라면', '라면').slice(name.length)} 먼저 확인할 것을 정리했어요.`);
-      det.push('**먼저 확인할 것**');
-      if (C && C.rep && C.area) det.push(`- 같은 면적끼리 값: 전용 ${C.area.main}㎡ 최근 중간값 **${won(C.area.m2)}**(${b[0]} ${C.area.n2}건) — 매물 값이 이보다 높은지 '매물 가격 확인'으로 비교해 보세요.`);
-      else det.push(`- 최근 값: ${b[0]} 실거래 중간값 **${won(b[1])}**(${b[2]}건) — 매물 값이 이보다 높은지 '매물 가격 확인'으로 비교해 보세요.`);
+      say.push(`**${name}**의 매수를 검토하신다면 먼저 같은 면적의 실거래가와 매도 호가를 비교해 보세요. 최근 거래만으로 매수 적기를 단정할 수는 없습니다.`);
+      det.push('**매수 전 확인할 항목**');
+      if (C && C.rep && C.area) det.push(`- 전용 ${C.area.main}㎡의 ${b[0]} 실거래가 중간값은 **${won(C.area.m2)}**입니다(${C.area.n2}건). ‘매물 가격 확인’에서 호가와 비교할 수 있습니다.`);
+      else det.push(`- ${b[0]} 실거래가 중간값은 **${won(b[1])}**입니다(${b[2]}건). ‘매물 가격 확인’에서 호가와 비교할 수 있습니다.`);
       let JS = null; if (f.g && E.loadRent) { try { JS = jeonse(f, await (E.loadRentDj ? E.loadRentDj(f.g, f.dong, f.apt) : E.loadRent(f.g))); } catch (e) { JS = null; } }
-      if (JS && JS.jr) det.push(`- 전세를 끼고 산다면: 전세가율 ${p1(JS.jr.r * 100)}(${ymKo(JS.jr.at)}) — 매매 ${won(JS.jr.s)}, 전세 ${J(won(JS.jr.j), '이라', '라')} 차이 **${won(JS.jr.s - JS.jr.j)}**${J(won(JS.jr.s - JS.jr.j), '은', '는').slice(-1)} 내 돈·대출로 채워야 해요.`);
-      det.push('- 내 대출 한도·달마다 갚을 돈: 소득·집 수에 따라 크게 달라져요. 대출 계산으로 먼저 확인해 보세요.');
-      if (JS && JS.by) det.push(`- ${JS.by}년에 지은 단지예요. 수리비·재건축 가능성은 단지 정보에서 함께 보세요.`);
-      if (f.few) det.push(`- ${f.few}: 최근 값은 거래 몇 건으로 정해져서 한두 건으로도 크게 바뀔 수 있어요.`);
+      if (JS && JS.jr) det.push(`- ${ymKo(JS.jr.at)} 전세가율은 ${p1(JS.jr.r * 100)}입니다. 매매가 ${won(JS.jr.s)}과 전세가 ${won(JS.jr.j)}의 차이는 **${won(JS.jr.s - JS.jr.j)}**입니다. 실제 필요 자금은 계약 조건과 부대비용에 따라 달라집니다.`);
+      det.push('- 대출 한도와 월 상환액은 소득과 보유 주택 수 등 조건에 따라 달라집니다. ‘대출 한도 계산’에서 확인해 보세요.');
+      if (JS && JS.by) det.push(`- ${JS.by}년 준공 단지입니다. 수리 이력과 예상 수리비, 정비사업 진행 여부도 확인해 보세요.`);
+      if (f.few) det.push(`- ${b[0]} 거래가 ${b[2]}건에 그쳐 한두 건의 가격 차이에도 중간값이 크게 달라질 수 있습니다.`);
       links.push({ t: '매물 가격 확인', href: 'check/' }, { t: '대출 한도 계산', href: 'loan/' });
       q('지금 사도 될까요, 기다릴까요?', '내 조건으로 따져 보기');
-      q(`${nm} ${bandName(f.band)}와 비슷한 값 다른 단지는?`, '비슷한 값 다른 단지는?');
+      q(`${nm} ${bandName(f.band)}, 비슷한 가격대의 다른 단지는 어디인가요?`, '비슷한 가격대의 다른 단지는?');
       if (JS) asOf.push(`전월세 실거래 ${ymKo(JS.at)}까지`);
       asOf.push(`국토교통부 실거래 — ${isoKo(E.today)} 자료`);
       return done();
@@ -326,50 +327,50 @@
 
     /* why · recall · price — 카드 기준(평형·기간)부터 이어서 */
     if (!f.w) {
-      say.push(`네, ${it === 'recall' ? '앞서 소식으로 알려 드린 ' : ''}**${f.apt}** 거래 얘기예요.${f.line ? ` (${f.line})` : ''} 거래 한두 건으로는 오른 이유를 말하기 어려워요 — 단지 정보에서 같은 평형 최근 거래와 나란히 보세요.`);
+      say.push(`${it === 'recall' ? '아침 소식에서 다룬 ' : ''}**${f.apt}**의 거래 내역입니다.${f.line ? ` (${f.line})` : ''} 한두 건만으로 가격 변동의 원인을 판단하기는 어렵습니다. 같은 평형의 다른 거래와 함께 살펴보세요.`);
       q(`${f.apt} 시세 어때요?`, `${f.apt} 시세 보기`);
       return done();
     }
     const a = f.w[f.w.length - 2], b = f.w[f.w.length - 1], up = f.chg > 0;
-    const lead = it === 'recall' ? `네, 맞아요. 오늘 아침 소식에서 제가 알려 드린 **${name}** 얘기예요. ` : it === 'price' ? `**${name}** 최근 실거래 흐름이에요. ` : `아침 소식에서 알려 드린 **${name}**${J(name, '은', '는').slice(name.length)} `;
-    say.push(`${lead}${a[0]} 실거래 중간값 ${won(a[1])}(${a[2]}건) → ${b[0]} ${won(b[1])}(${b[2]}건)으로 **${pct(f.chg)}**예요.${f.few ? ` 거래가 ${b[2]}건이라 표본이 적은 편이에요.` : ''}`);
+    const lead = it === 'recall' ? `아침 소식에서 말씀드린 **${name}**의 거래를 다시 살펴보겠습니다. ` : `**${name}**의 `;
+    say.push(`${lead}실거래가 중간값은 ${a[0]} ${won(a[1])}(${a[2]}건)에서 ${b[0]} ${won(b[1])}(${b[2]}건)으로 ${f.chg > 0 ? '올랐습니다' : f.chg < 0 ? '내렸습니다' : '같았습니다'}(**${pct(f.chg)}**).`);
     /* 가장 큰 요인 한 줄 */
     let key = '';
-    if (C && C.rep && C.area && Math.abs(C.area.chg) < Math.abs(f.chg) * 0.75) key = `다만 같은 면적(전용 ${C.area.main}㎡)끼리만 보면 **${pct(C.area.chg)}**라, ${up ? '오른 폭' : '내린 폭'}의 상당 부분은 어떤 크기의 집이 거래됐는지(구성) 차이예요.`;
-    else if (f.prev != null && f.prev * f.chg < 0 && f.w.length >= 3) key = `${f.w[0][0]}보다 ${f.prev < 0 ? '내렸다가' : '올랐다가'} 되돌아온 면이 커요(${f.w[0][0]} ${won(f.w[0][1])}과 비교하면 ${pct((b[1] / f.w[0][1] - 1) * 100)}).`;
-    else if (f.few) key = `거래가 ${a[2]}건·${b[2]}건뿐이라 몇 건만 달라도 크게 움직이는 숫자예요.`;
+    if (C && C.rep && C.area && Math.abs(C.area.chg) < Math.abs(f.chg) * 0.75) key = `전용 ${C.area.main}㎡만 비교하면 변동률은 **${pct(C.area.chg)}**입니다. 이 면적이 차지한 비중은 ${a[0]} ${a[2]}건 중 ${C.area.n1}건, ${b[0]} ${b[2]}건 중 ${C.area.n2}건입니다.`;
+    else if (f.prev != null && f.prev * f.chg < 0 && f.w.length >= 3) key = `직전 기간과 반대 방향으로 움직였습니다. ${f.w[0][0]} 중간값(${won(f.w[0][1])})과 비교한 변동률은 ${pct((b[1] / f.w[0][1] - 1) * 100)}입니다.`;
+    if (f.few) key += (key ? ' ' : '') + '최근 거래가 적어 한두 건의 영향이 클 수 있습니다.';
     if (key) say.push(key);
 
     det.push('**자료로 확인한 사실**');
     const maybe = [];
-    if (C && C.rep && C.area && Math.abs(C.area.chg) < Math.abs(f.chg) * 0.75) maybe.push(`- ${C.area.other[0] < C.area.main ? '작은' : '큰'} 면적 거래 비중이 바뀌어 중간값이 실제보다 크게 ${up ? '올라' : '내려'} 보였을 가능성이 커요(같은 면적 기준 ${pct(C.area.chg)}).`);
-    if (f.w.length >= 3 && f.prev != null && f.prev * f.chg < 0) maybe.push(`- 앞서 ${f.prev < 0 ? '내렸던' : '올랐던'} 값을 되돌리는 흐름일 수 있어요.`);
+    if (C && C.rep && C.area && Math.abs(C.area.chg) < Math.abs(f.chg) * 0.75) maybe.push('- 거래가 특정 면적에 집중되면 단지 전체 중간값도 영향을 받습니다. 같은 면적끼리 비교한 수치를 함께 보세요.');
+    if (f.w.length >= 3 && f.prev != null && f.prev * f.chg < 0) maybe.push(`- 앞선 ${f.prev < 0 ? '하락분을 일부 회복하는' : '상승분을 일부 반납하는'} 과정일 수 있습니다.`);
     const ws = v => won(v).replace(/ 원$/, '');
-    tbl = { cap: `${name} 실거래 중간값(원, 1~2층·튀는 값 뺌)`, head: ['기간', '중간값', '거래'], rows: f.w.slice(-3).map(w => [w[0], ws(w[1]), `${w[2]}건`]).concat(C && C.rep && C.area ? [[`${C.area.main}㎡만 ${a[0]}`, ws(C.area.m1), `${C.area.n1}건`], [`${C.area.main}㎡만 ${b[0]}`, ws(C.area.m2), `${C.area.n2}건 · ${pct(C.area.chg)}`]] : []) };
+    tbl = { cap: `${name} 실거래가 중간값(원, 1~2층과 이상치 제외)`, head: ['기간', '중간값', '거래'], rows: f.w.slice(-3).map(w => [w[0], ws(w[1]), `${w[2]}건`]).concat(C && C.rep && C.area ? [[`${C.area.main}㎡만 ${a[0]}`, ws(C.area.m1), `${C.area.n1}건`], [`${C.area.main}㎡만 ${b[0]}`, ws(C.area.m2), `${C.area.n2}건 · ${pct(C.area.chg)}`]] : []) };
     /* 1 거래 구성(면적) */
-    if (C && C.rep && C.area) det.push(`- 거래된 집의 크기: ${a[0]}엔 ${a[2]}건 중 ${C.area.o1}건이 더 ${C.area.other[0] < C.area.main ? '작은' : '큰'} 전용 ${C.area.other.join('·')}㎡였는데, ${b[0]}엔 ${b[2]}건 중 ${C.area.o2}건이에요. 같은 ${C.area.main}㎡끼리는 ${won(C.area.m1)}(${C.area.n1}건) → ${won(C.area.m2)}(${C.area.n2}건), **${pct(C.area.chg)}**예요.`);
+    if (C && C.rep && C.area) det.push(`- 전용 ${C.area.other.join('·')}㎡ 거래는 ${a[0]} 전체 ${a[2]}건 중 ${C.area.o1}건, ${b[0]} 전체 ${b[2]}건 중 ${C.area.o2}건입니다. 전용 ${C.area.main}㎡의 중간값은 ${won(C.area.m1)}(${C.area.n1}건)에서 ${won(C.area.m2)}(${C.area.n2}건)으로 변했습니다. 변동률은 **${pct(C.area.chg)}**입니다.`);
     /* 2 앞선 하락·상승 되돌리기 */
-    if (f.w.length >= 3 && f.prev != null) det.push(`- 앞선 흐름: ${f.w[0][0]} ${won(f.w[0][1])}(${f.w[0][2]}건) → ${a[0]} ${won(a[1])}로 ${pct(f.prev)} ${f.prev < 0 ? '내렸다가' : '올랐다가'} 다시 ${up ? '올랐어요' : '내렸어요'}. ${f.w[0][0]}과 비교하면 ${pct((b[1] / f.w[0][1] - 1) * 100)}예요.`);
+    if (f.w.length >= 3 && f.prev != null) det.push(`- ${f.w[0][0]} 중간값은 ${won(f.w[0][1])}(${f.w[0][2]}건)입니다. 이때와 비교하면 ${a[0]} 변동률은 ${pct(f.prev)}, ${b[0]} 변동률은 ${pct((b[1] / f.w[0][1] - 1) * 100)}입니다.`);
     /* 3 층 구성 */
-    if (C && C.rep && C.floor.f1 != null && C.floor.f2 != null) det.push(`- 층: 1~2층 거래${C.low ? ` ${C.low}건` : ''}은 값이 낮게 나오기 쉬워 계산에서 뺐어요. 남은 거래의 가운데 층은 ${C.floor.f1}층 → ${C.floor.f2}층${Math.abs(C.floor.f1 - C.floor.f2) <= 2 ? '으로 층 구성 차이는 크지 않아요' : '이라 층 구성 차이도 일부 있어요'}.`);
+    if (C && C.rep && C.floor.f1 != null && C.floor.f2 != null) det.push(`- 1~2층에서 거래된 주택${C.low ? ` ${C.low}건` : ''}을 제외했습니다. 거래 층수의 중간값은 ${C.floor.f1 === C.floor.f2 ? `두 기간 모두 ${C.floor.f1}층` : `${a[0]} ${C.floor.f1}층, ${b[0]} ${C.floor.f2}층`}입니다.`);
     /* 4 같은 동·구 흐름 */
     let B = null; if (f.g && E.loadBrief) { try { B = await E.loadBrief(f.g); } catch (e) { B = null; } }
     const md = B && B.m30_dong && f.dong ? B.m30_dong[f.dong] : null, mg = B && B.m30;
-    if (md && md.n >= 5 && Math.abs(f.chg) > Math.abs(md.chg) * 3) maybe.push(`- 동네 전체(${pct(md.chg)})보다 훨씬 커서, 동네 분위기보다 이 단지 거래 구성의 영향이 더 클 수 있어요.`);
-    if (md && md.n >= 5) det.push(`- 동네 흐름: ${f.dong} 최근 30일 아파트 거래 ${md.n}건 중 ${md.up}건이 같은 단지·평형 직전 3개월 중간값보다 비싸게 거래됐어요(가운데 ${pct(md.chg)}).${mg && mg.n ? ` ${gu || '구'} 전체는 ${mg.n}건 중 ${mg.up}건(${pct(mg.chg)})이에요.` : ''} 이 단지 ${pct(f.chg)}는 동네 흐름보다 훨씬 커요.`);
-    else if (mg && mg.n >= 10) det.push(`- 동네 흐름: ${gu || '이 구'} 최근 30일 아파트 거래 ${mg.n}건 중 ${mg.up}건이 직전 3개월보다 비싸게 거래됐어요(가운데 ${pct(mg.chg)}).`);
+    if (md && md.n >= 5 && Math.abs(f.chg) > Math.abs(md.chg) * 3) maybe.push(`- 이 단지의 변동 폭이 ${f.dong} 전체보다 커서, 어떤 면적과 층에서 거래가 많았는지 살펴볼 필요가 있습니다.`);
+    if (md && md.n >= 5) det.push(`- ${f.dong} 최근 30일 아파트 거래 ${md.n}건 중 ${md.up}건이 같은 단지·평형의 직전 3개월 중간값보다 높았습니다. 변동률 중간값은 ${pct(md.chg)}입니다.${mg && mg.n ? ` ${gu || '지역'} 전체에서는 ${mg.n}건 중 ${mg.up}건이 높았고 변동률 중간값은 ${pct(mg.chg)}입니다.` : ''}`);
+    else if (mg && mg.n >= 10) det.push(`- ${gu || '이 지역'} 최근 30일 아파트 거래 ${mg.n}건 중 ${mg.up}건이 직전 3개월 중간값보다 높았습니다. 변동률 중간값은 ${pct(mg.chg)}입니다.`);
     if (md || mg) asOf.push(`동네 흐름 ${((md || mg).from || '')}~${((md || mg).to || '')} 계약`);
     /* 5 같은 평형 다른 단지 */
     const SB = rows ? sameBand(f, rows, E.today) : null;
-    if (SB) det.push(`- 같은 평형 다른 단지: ${gu || '같은 구'} ${bandName(f.band)} 다른 단지 ${SB.n}곳(두 기간 모두 2건 이상)의 같은 기간 변화는 가운데 ${pct(SB.chg)}예요.${SB.dongChg != null ? ` ${f.dong}만 보면 ${SB.dongN}곳 ${pct(SB.dongChg)}.` : ''}`);
+    if (SB) det.push(`- 같은 평형 다른 단지도 비교했습니다. ${gu || '같은 지역'}에서 두 기간 모두 2건 이상 거래된 ${bandName(f.band)} 단지 ${SB.n}곳의 변동률 중간값은 ${pct(SB.chg)}입니다.${SB.dongChg != null ? ` ${f.dong}의 ${SB.dongN}곳은 ${pct(SB.dongChg)}입니다.` : ''}`);
     /* 6 작은 집 수요 — 1·2인 세대 */
     if (f.g && E.RSTAT && /(40㎡ 이하|59㎡대|60㎡대)/.test(f.band)) {
-      try { const r = await E.RSTAT.query({ topic: 'hh', code: f.g, name: gu }); if (r && r.ok) { const v = r.value; det.push(`- 작은 집 수요: ${gu || '이 구'}는 1·2인 세대가 ${v.main.v}예요(${v.nums[0].s}). 작은 평형을 찾는 세대가 많은 동네라는 통계 사실이에요 — 이것만으로 값이 오른다는 뜻은 아니에요.`); asOf.push(`1·2인 세대 ${r.asOf}`); (r.src || []).forEach(s => s && s.t && src.push(s)); } } catch (e) {}
+      try { const r = await E.RSTAT.query({ topic: 'hh', code: f.g, name: gu }); if (r && r.ok) { const v = r.value; det.push(`- ${gu || '이 지역'}의 1·2인 세대 비중은 ${v.main.v}입니다(${v.nums[0].s}). 이 수치만으로 소형 주택 수요나 가격 변동을 설명하기는 어렵습니다.`); asOf.push(`1·2인 세대 ${r.asOf}`); (r.src || []).forEach(s => s && s.t && src.push(s)); } } catch (e) {}
     }
     /* 7 전세 흐름·전세가율 */
     let JS = null; if (f.g && E.loadRent) { try { JS = jeonse(f, await (E.loadRentDj ? E.loadRentDj(f.g, f.dong, f.apt) : E.loadRent(f.g))); } catch (e) { JS = null; } }
-    if (JS && JS.before && JS.now > JS.before && up) maybe.push('- 전세가 오른 것이 매매 값을 받쳐 줬을 수 있어요.');
-    if (JS) { det.push(`- 전세: 같은 평형 전세 3개월 중간값 ${JS.before ? `${won(JS.before)}(${ymKo(JS.bAt)}) → ` : ''}${won(JS.now)}(${ymKo(JS.at)})${JS.jr ? `, 전세가율 ${p1(JS.jr.r * 100)}` : ''}이에요.`); asOf.push(`전월세 실거래 ${ymKo(JS.at)}까지`); }
+    if (JS && JS.before && JS.now > JS.before && up) maybe.push('- 전셋값도 올랐습니다. 매매가 상승과 어떤 관련이 있는지는 추가 확인이 필요합니다.');
+    if (JS) { det.push(`- 같은 평형의 3개월 전세가 중간값은 ${JS.before ? `${ymKo(JS.bAt)} ${won(JS.before)}, ` : ''}${ymKo(JS.at)} ${won(JS.now)}입니다.${JS.jr ? ` ${ymKo(JS.jr.at)} 전세가율은 ${p1(JS.jr.r * 100)}입니다.` : ''}`); asOf.push(`전월세 실거래 ${ymKo(JS.at)}까지`); }
     /* 8 주변 개발·교통 계획 */
     const FC = E.FC, FU = E.future;
     if (FC && FU && FU.D && FU.xyOf && f.g) {
@@ -379,30 +380,31 @@
           const n = FC.near(FU.D, xy), items = [];
           n.lines.slice(0, 2).forEach(x => items.push(`${x.L.name}${x.st ? `(${x.st.n}역 약 ${(x.dm / 1000).toFixed(1)}km)` : ''} ${FC.stageKo(FU.D, x.L)} · 확실성 ${FC.certainty(x.L)}`));
           n.areas.slice(0, 2).forEach(x => items.push(`${x.A.name} ${FC.stageKo(FU.D, x.A)}(약 ${x.dm >= 1000 ? (x.dm / 1000).toFixed(1) + 'km' : Math.round(x.dm / 10) * 10 + 'm'}) · 확실성 ${FC.certainty(x.A)}`));
-          if (items.length) { det.push(`- 주변 계획: ${items.join(' / ')}. 공식 발표로 확인한 단계예요 — 이미 값에 들어갔는지, 일정이 늦어질지는 알 수 없어요.`); asOf.push(`미래 계획 확인일 ${FU.D.checked}`); }
-          else det.push('- 주변 계획: 반경 안(철도 2km·개발 3km·정비구역 1km)에 공식 발표로 확인된 새 계획은 없어요.');
+          if (items.length) { det.push(`- 주변 계획 · ${items.join(' / ')}. 공식 발표를 기준으로 정리했습니다. 추진 일정은 바뀔 수 있으며 시세에 얼마나 반영됐는지는 알 수 없습니다.`); asOf.push(`미래 계획 확인일 ${FU.D.checked}`); }
+          else det.push('- 주변 계획을 확인한 결과 철도 2km, 개발사업 3km, 정비구역 1km 이내에서 새로 발표된 사업을 찾지 못했습니다.');
         }
       } catch (e) {}
     }
     /* 9 금리 */
     const RT = E.rate;
-    if (RT && RT.base && RT.base.v != null) det.push(`- 금리: 기준금리 ${RT.base.v}%(${ymKo(RT.base.ym)}${RT.base.chg ? `, ${pctp(RT.base.chg)}` : ''})${RT.mort && RT.mort.v != null ? `, 주택담보대출 평균 ${RT.mort.v}%(${ymKo(RT.mort.ym)})` : ''}. ${(RT.base.chg || 0) > 0 || (RT.mort && RT.mort.chg > 0) ? '금리는 오히려 오른 쪽이라 값을 끌어올린 요인으로 보긴 어려워요.' : (RT.base.chg || 0) < 0 ? '금리가 내려 대출 부담이 조금 줄었어요.' : '금리 변화는 크지 않았어요.'}`);
+    if (RT && RT.base && RT.base.v != null) det.push(`- ${ymKo(RT.base.ym)} 기준금리는 ${RT.base.v}%입니다${RT.base.chg ? `(변동 폭 ${pctp(RT.base.chg)})` : ''}.${RT.mort && RT.mort.v != null ? ` ${ymKo(RT.mort.ym)} 주택담보대출 평균금리는 ${RT.mort.v}%입니다.` : ''}`);
     if (RT && RT.base) src.push({ t: '한국은행 기준금리·예금은행 대출금리', url: 'https://ecos.bok.or.kr/' });
 
-    if (maybe.length) det.push('', '**가능한 해석 — 단정은 아니에요**', ...maybe);
-    det.push('', '**이걸로 단정할 수 없는 이유**');
-    det.push(`- 거래가 ${a[2]}건·${b[2]}건뿐이라 한두 건만 달라도 중간값이 크게 움직여요.`);
-    det.push(`- ${b[0]}은 아직 진행 중이고, 실거래 신고는 계약 뒤 30일 안에 하면 돼서 거래가 더 늘 수 있어요.`);
-    det.push('- 실제 거래된 값이에요. 지금 나와 있는 매물 값(호가)과 다를 수 있어요.');
-    det.push(`- 그래서 '앞으로도 ${up ? '오른다' : '내린다'}'는 뜻은 아니에요.`);
-    q(`${nm} ${bandName(f.band)}와 비슷한 값 다른 단지는?`, '비슷한 값 다른 단지는?');
+    if (maybe.length) det.push('', '**가격 변동의 가능한 원인**', ...maybe);
+    det.push('', '**해석할 때 주의할 점**');
+    if (f.few) det.push(`- ${a[0]}에는 ${a[2]}건, ${b[0]}에는 ${b[2]}건이 거래됐습니다. 거래가 드문 면적은 같은 층과 면적의 개별 계약을 함께 살펴보세요.`);
+    det.push(`- ${b[0]} 계약 중 뒤늦게 신고되거나 해제된 거래가 있으면 건수와 중간값이 달라질 수 있습니다.`);
+    det.push('- 실거래가는 계약이 체결된 가격입니다. 현재 매도인이 제시한 가격(호가)과 다를 수 있습니다.');
+    det.push('- 두 기간의 가격 차이만으로 앞으로의 시세를 예측하기는 어렵습니다.');
+    q(`${nm} ${bandName(f.band)}, 비슷한 가격대의 다른 단지는 어디인가요?`, '비슷한 가격대의 다른 단지는?');
     q(`${nm} ${bandName(f.band)} 지금 사도 될까요?`, '지금 사도 될까요?');
-    asOf.unshift(`국토교통부 실거래 — ${isoKo(E.today)} 자료, 1~2층·튀는 값 뺀 중간값`);
+    asOf.unshift(`국토교통부 실거래가 · ${isoKo(E.today)} 기준 · 1~2층과 이상치 제외`);
     return done();
 
     function done() {
       const head = say.join(' ');
-      const t = head + (det.length ? '\n\n' + det.join('\n') : '') + '\n\n' + (it === 'similar' ? '이 중 한 곳을 나란히 비교해 볼까요?' : it === 'buy' ? '내 조건(현금·소득·집 수)으로 따져 볼까요?' : '비슷한 값의 다른 단지나, 지금 사도 될지도 함께 볼까요?');
+      const last = it === 'similar' ? (links.some(l => /단지 정보$/.test(l.t)) ? '관심 있는 단지를 골라 면적과 가격을 비교해 볼까요?' : '같은 단지의 최근 거래도 확인해 볼까요?') : it === 'buy' ? '보유 현금과 소득을 기준으로 매수 자금을 계산해 볼까요?' : '비슷한 가격대의 다른 단지도 비교해 볼까요?';
+      const t = head + (det.length ? '\n\n' + det.join('\n') : '') + '\n\n' + last;
       const cx = { kind: 'rise', apt: f.apt, dong: f.dong, sd: f.sd || '', g: f.g || '', band: f.band || '', w: f.w || null, chg: f.chg, prev: f.prev == null ? null : f.prev, jibun: f.jibun || '' };
       const seen = {}; const src2 = src.filter(s => s && s.t && !seen[s.t] && (seen[s.t] = 1));
       return { intent: it, by: P.by, f, comp: C, msgs: [{ who: 'bot', hy: Object.assign({ kind: 'ai', t, head: head.replace(/\*\*/g, ''), links: links.slice(0, 4), asOf: asOf.slice(0, 4), src: src2.slice(0, 4), quick, cx, ctx: it }, tbl ? { tbl } : {}) }] };
