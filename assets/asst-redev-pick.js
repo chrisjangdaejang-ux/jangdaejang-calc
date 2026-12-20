@@ -109,25 +109,27 @@
     const full = !!ta && !!sourceTo && !!sourceFrom && sourceFrom <= range.from.slice(0,6) && (!recentFrom || recentFrom <= range.from.slice(0,6)) && sourceTo >= range.to.slice(0,6) && dongs.length === (candidates || []).length;
     return { rows, dongs, full, hasSource: !!(ta || b), sourceTo, sourceFrom, recentFrom };
   }
+  // 실제 대지지분을 기준으로 계산하고 평 표시는 이해를 돕는 환산값(계산은 원래 ㎡를 사용).
+  const landLabel = a => positive(a) ? a+'㎡ (약 '+(a/3.305785).toLocaleString('ko-KR',{maximumFractionDigits:2,minimumFractionDigits:1})+'평)' : '미확인';
   function formatTrade(r) {
     const unit = unitPrice(r.p, r.a), landUnit = unitPrice(r.p, r.land);
-    return [dateLabel(r.date), [r.name, r.dong, r.lot, r.floor == null ? '' : r.floor + '층'].filter(Boolean).join(' · '), r.land ? r.land + '㎡' : '미확인', won(r.p), landUnit == null ? '미확인' : won(landUnit), r.a ? r.a + '㎡' : '미확인', unit == null ? '미확인' : won(unit), r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '미확인'];
+    return [dateLabel(r.date), [r.name, r.dong, r.lot, r.floor == null ? '' : r.floor + '층'].filter(Boolean).join(' · '), landLabel(r.land), won(r.p), landUnit == null ? '미확인' : won(landUnit), r.a ? r.a + '㎡' : '미확인', unit == null ? '미확인' : won(unit), r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '미확인'];
   }
-  const tradeHead = ['계약일', '건물·동·지번·층', '대지지분', '매매가', '대지지분 3.3㎡당', '전용면적 (참고)', '전용 3.3㎡당 (참고)', '거래 구분'];
+  const tradeHead = ['계약일', '건물·동·지번·층', '대지지분 (㎡·평)', '총 매매가', '대지지분 3.3㎡당 거래가', '전용면적 (참고)', '전용 3.3㎡당 (참고)', '거래 구분'];
   const tradeHref = (code, candidates, range) => /^\d{5}$/.test(String(code)) && candidates.length ? 'villa/trades/?g=' + code + '&d=' + encodeURIComponent(candidates.join(',')) + '&from=' + range.from + '&to=' + range.to : '';
   function tradeStatsTable(r,range) {
     const t=r.trades;
     const has=!!(t.hasSource && t.dongs.length);
     return {cap:r.name+' · 기간별 거래량·대지지분 평당가',head:statHead,
       rows:has?periodStats(t.rows,range.to).map(x=>formatStat(x,!t.full)):[],
-      note:has?'공개 자료 수록 계약 기준(직거래 포함). 단가는 개별 계약 금액 ÷ 실제 대지지분 × 3.305785의 중간값. 미확인 대지지분은 제외하므로 단가 표본 수와 거래 건수는 다를 수 있어요. 공개 자료가 추가·정정되면 건수도 달라져요.':'공개 거래 이력 또는 정확한 법정동을 확인하지 못했어요.'};
+      note:has?'공개 자료 수록 계약 기준(직거래 포함). 단가는 건물 등이 포함된 실제 총 매매가 ÷ 계약별 대지지분 × 3.305785의 중간값(토지만의 독립 거래가·감정가는 아님). 미확인 대지지분은 제외하므로 단가 표본 수와 거래 건수는 다를 수 있어요. 공개 자료가 추가·정정되면 건수도 달라져요.':'공개 거래 이력 또는 정확한 법정동을 확인하지 못했어요.'};
   }
   function tradeTable(r, range) {
     const t = r.trades, scope = t.dongs.join('·');
     const label = t.full ? '최근 공개 거래 전체 보기 (' + t.rows.length + '건)' : '확인 가능한 거래 더 보기 (' + t.rows.length + '건)';
     const note = (scope ? scope + ' 동네 빌라 매매' : '동네 빌라 매매') + ' · ' + dateLabel(range.from) + '~' + dateLabel(range.to) + ' · 구역명에서 찾은 동 전체이며 구역 내부 거래로 확인된 것은 아님. ' +
       (!t.hasSource ? '거래 자료를 불러오지 못했어요.' : !scope ? '정확한 법정동과 자료 매칭을 확인하지 못했어요.' : !t.full ? '공개 이력의 일부만 확인되거나 동 매칭이 불완전해요.' : t.rows.length ? '공개 자료상 확인된 계약 ' + t.rows.length + '건.' : '공개 자료상 이 기간에 확인된 계약 없음.') +
-      ' 재개발의 주 단가는 대지지분 기준이고, 전용면적 단가는 참고용이에요. 대지지분 미확인은 추정하지 않았어요.';
+      ' 재개발은 확보하는 실제 대지지분과 총 매매가를 먼저 비교해요. 대지지분 3.3㎡당 거래가는 건물 등을 포함한 총 매매가를 대지지분으로 나눈 값이며 토지만의 독립 거래가·감정가는 아니에요. 전용면적 단가는 참고용이고 대지지분 미확인은 추정하지 않았어요.';
     return { cap: r.name + ' · 최근 매매 사례 ' + Math.min(5,t.rows.length) + '건', head: tradeHead, rows: t.rows.slice(0,5).map(formatTrade), note, href: t.rows.length ? tradeHref(r.code, r.candidates, range) : '', label };
   }
 
@@ -199,7 +201,7 @@
         [`~${pl.label} 재개발 말고 신축 아파트도 추천해 줘`, '신축 아파트도 보기']].filter(Boolean) };
   }
 
-  const API = { run, placeOf, dongOf, dongCandidates, tradeRows, tradeWindow, formatTrade, tradeHead, unitPrice, dateLabel, tradeHref, periodFrom, periodStats, formatStat, statHead };
+  const API = { run, placeOf, dongOf, dongCandidates, tradeRows, tradeWindow, formatTrade, tradeHead, unitPrice, dateLabel, tradeHref, periodFrom, periodStats, formatStat, statHead, landLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_REDEVPICK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
