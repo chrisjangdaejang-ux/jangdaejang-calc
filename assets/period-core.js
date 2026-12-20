@@ -36,8 +36,13 @@
   function dayKo(d) { const s = String(d); return okYmd(s) ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월 ${+s.slice(6, 8)}일` : ''; }
   /** '12월 19일'(해가 다르면 '2026년 12월 19일') — ref 와 같은 해면 연도 뺌 */
   function mdKo(d, ref) { const s = String(d); if (!okYmd(s)) return ''; return ref && String(ref).slice(0, 4) === s.slice(0, 4) ? `${+s.slice(4, 6)}월 ${+s.slice(6, 8)}일` : dayKo(s); }
-  /** 자료가 덮는 마지막 계약일 = min(자료 끝 달 마지막 날, 자료를 받은 날) */
-  function coverEnd(to, got) { const e = monthEnd(to); if (!e) return ''; const g = ymdOf(got); return g && g < e ? g : e; }
+  /** 자료가 덮는 마지막 계약일 = min(자료 끝 달 마지막 날, 자료를 받은 날, 자료에 실제로 있는 마지막 계약일 last)
+      last: 공개 전월세 파일 meta.last(엔진 rent_site.cur_end — 이번 달(신고 중) 계약까지 실은 날, YYYYMMDD). 없으면 예전처럼 앞의 둘 */
+  function coverEnd(to, got, last) {
+    let e = monthEnd(to); if (!e) return '';
+    const l = last != null && okYmd(last) ? String(last) : ''; if (l && l < e && l.slice(0, 6) === String(to)) e = l;
+    const g = ymdOf(got); return g && g < e ? g : e;
+  }
   /** 마지막 계약일 end 까지 최근 n개월(날짜 단위) → { from, to } — 예: 20261130 → 20251201~20261130 */
   function priceWin(end, n) {
     const s = String(end); if (!okYmd(s)) return null; n = Math.max(1, n || 12);

@@ -57,7 +57,7 @@
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
-<script src="../assets/fc-soon.js?v=4" defer></script>
+<script src="../assets/fc-soon.js?v=5" defer></script>
 </head>
 <body>
 <header class="top">
@@ -77,8 +77,10 @@
   <div class="hz" role="group" aria-label="보유 기간" id="hz"><button type="button" data-h="1" aria-pressed="false">1년 뒤</button><button type="button" data-h="2" aria-pressed="true">2년 뒤</button><button type="button" data-h="3" aria-pressed="false">3년 뒤</button></div>
   <div id="box"><p class="pend">성적표를 불러오는 중이에요.</p></div>
 
+  <div data-fv hidden><!-- 미래가치 점수 성적(2차 출시 — FUTURE_ENABLED 일 때만) -->
   <h2>여러 요인을 합친 ‘미래가치 점수’의 성적</h2>
   <div class="sc2" id="score"><span class="pend">불러오는 중이에요.</span></div>
+  </div>
 
   <h2>아직 재지 못한 요인</h2>
   <ul class="ut" id="untested"></ul>
@@ -86,8 +88,10 @@
   <p class="nt"><b>읽을 때 주의할 점</b> · 재건축 단계는 지금 남아 있는 서울 정비구역 자료로 정해서, 중간에 해제된 구역은 빠져 있어요(효과가 실제보다 크게 보일 수 있어요). 토지거래허가구역·투기과열지구는 강남권처럼 원래 수요가 많은 곳에 지정돼, 지정 자체의 효과와 지역 효과를 가르기 어려워요. 과거 평균이라 앞으로도 같다는 보장은 없어요.</p>
   <p class="fine">과거 데이터 기반 분석 정보이며, 투자 판단의 책임은 이용자에게 있어요. 요인을 합칠 때의 비중과 세부 기준은 공개하지 않아요.</p>
   <div class="cta" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:20px">
-    <a class="btn blue big" href="../guide/method/" data-track="factors_to_method">점수 읽는 법</a>
-    <a class="btn ghost big" href="../track/" data-track="factors_to_track">점수 성적표</a>
+    <a class="btn blue big" href="../guide/method/" data-track="factors_to_method" data-fv hidden>점수 읽는 법</a>
+    <a class="btn ghost big" href="../track/" data-track="factors_to_track" data-fv hidden>점수 성적표</a>
+    <a class="btn blue big" href="../mine/" data-track="factors_to_mine" data-fv-off>내 집 시세 보기</a>
+    <a class="btn ghost big" href="../stats/" data-track="factors_to_stats" data-fv-off>부동산 통계</a>
   </div>
 </main>
 <footer class="foot">★ 집예보 · <a href="../">홈</a> · <a href="../guide/terms/">용어 모아 보기</a></footer>

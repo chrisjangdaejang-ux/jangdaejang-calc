@@ -5,6 +5,8 @@
    window.JDJ_AGEN · node require(시험 tools/recur-guard-test.js · tools/ai-live-mass-test.js). 비용 0원. */
 (function (root) {
   'use strict';
+  /* 미래가치 공개(2차 출시) 여부 — 브라우저는 assets/config.js JDJ_FV_ON(FUTURE_ENABLED·미리 보기), node 시험은 JDJ_SITE 를 줬을 때만 그 값(없으면 켠 것으로 셈) — 대표 12/20 08:02 '1차 출시는 미래가치 노출 없음' */
+  const fvOn = () => { try { if (typeof root.JDJ_FV_ON === 'function') return !!root.JDJ_FV_ON(); const S = root.JDJ_SITE; return S ? S.FUTURE_ENABLED === true : true; } catch (e) { return true; } };
   const END = '\\s*(?:알려\\s*줘|알려\\s*주세요|좀|요|요\\?|\\?|궁금해요|궁금해|어때요|어때|보고\\s*싶어요|보고\\s*싶어|봐\\s*줘|얼마예요|얼마야|얼마)?\\s*[?？!.]*\\s*$';
   const AREA = '(?:([가-힣]{1,6}(?:특별시|광역시|시|구|군|동))\\s*)?';
   const TYPE_RE = new RegExp('^' + AREA + '(빌라|다세대|연립|단독\\s*주택|단독|다가구|오피스텔|토지|땅)\\s*(시세|전세\\s*시세|전세|월세|매매|가격|값|실거래가?|보고\\s*싶어요|보고\\s*싶어)?' + END);
@@ -78,6 +80,9 @@
     }
     /* ⑦ 지역 미래가치 */
     m = /^([가-힣]{1,6}(?:구|시|군|동))\s*(미래\s*가치|전망|앞으로|발전\s*가능성)/.exec(t);
+    if (m && !fvOn()) return { kind: 'gen_value', card: { head: `단지별 미래가치는 2차 출시 때 열려요 — 지금은 ${m[1]} 실거래 시세로 안내해 드려요`,
+      nums: [{ k: '지금 바로 볼 수 있는 것', v: '최근 실거래·3.3㎡당 시세·거래량 흐름' }, { k: '교통·개발', v: '착공·개통 확정 교통, 고시된 정비구역(계획 단계는 따로 표시)' }],
+      ex: '앞날 점수는 과거 자료로 검증을 마친 뒤 2차 출시 때 보여 드려요. 그 전까지는 실제 거래 숫자로 판단을 도와 드릴게요.' }, ask: `${m[1]}의 관심 단지 이름을 알려 주시면 지금 시세와 최근 실거래를 보여 드려요.`, links: [{ t: '지도에서 시세 보기', href: 'map/' }, { t: '부동산 통계', href: 'stats/' }] };
     if (m) return { kind: 'gen_value', card: { head: `${m[1]} 미래가치는 단지마다 따로 봐요 — 교통·개발 계획·재건축 단계·거래 흐름`,
       nums: [{ k: '확정된 것부터', v: '착공·개통 확정 교통, 고시된 정비구역' }, { k: '계획 단계', v: '발표만 된 계획은 지연·취소될 수 있어 따로 표시' }],
       ex: '같은 지역이라도 역과의 거리·재건축 가능성에 따라 단지별 미래가치가 크게 달라요.' }, ask: `${m[1]}의 관심 단지 이름을 알려 주시면 그 단지 미래가치 점수와 근거를 보여 드려요.`, links: [{ t: '미래가치 보기', href: 'value/' }] };
