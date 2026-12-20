@@ -254,8 +254,8 @@
   const solveUrl = (id, extra) => BASE + 'solve/?s=' + encodeURIComponent(id) + (extra || '');
 
   /* ---------- 미리 불러오기(첫 카드를 1초 안에) ---------- */
-  const ENGINES = ['assets/reg-zones.js?v=2', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=7', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
-  const ENG_OK = { 'assets/reg-zones.js?v=2': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=7': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
+  const ENGINES = ['assets/reg-zones.js?v=3', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=7', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
+  const ENG_OK = { 'assets/reg-zones.js?v=3': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=7': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
   /* 같은 파일은 한 번만 붙임(미리 받기와 실제 질문이 겹쳐도 두 번 받지 않음 — 2026-12-09 속도) */
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
@@ -522,7 +522,7 @@
   }
   const PLAN_GATE = /(어디|얼마|살\s*수|대출|변동|고정|주기|혼합|보금자리|디딤돌|신생아|경계|문턱|월세|전세|시장|흐름|분위기|소문|던데|맞아|억|이면|면\?|맞벌이|신혼|생애)/;
   async function planLoad() {
-    const need = [['JDJ_REG', 'assets/reg-zones.js?v=2'], ['JDJ_LOAN_RULES', 'assets/loan-rules.js?v=4'], ['JDJ_TAX', 'tax/tax-engine.js?v=5'], ['JDJ_LOAN', 'assets/loan-core.js?v=7'], ['JDJ_TAX_CHANGES', 'tax/changes-data.js?v=1'],
+    const need = [['JDJ_REG', 'assets/reg-zones.js?v=3'], ['JDJ_LOAN_RULES', 'assets/loan-rules.js?v=4'], ['JDJ_TAX', 'tax/tax-engine.js?v=5'], ['JDJ_LOAN', 'assets/loan-core.js?v=7'], ['JDJ_TAX_CHANGES', 'tax/changes-data.js?v=1'],
       ['JDJ_PKB', 'assets/policy-kb.js?v=2'], ['JDJ_PLAN', 'assets/plan-core.js?v=2'], ['JDJ_AMKT', 'assets/asst-market.js?v=10'], ['JDJ_APLAN', 'assets/asst-plan.js?v=2']];
     for (const x of need) if (!root[x[0]]) await script(x[1]);   // 순서대로(규칙 → 계산 → 상담)
     return root.JDJ_APLAN || null;
