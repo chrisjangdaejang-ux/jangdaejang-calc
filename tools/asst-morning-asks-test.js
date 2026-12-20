@@ -98,5 +98,8 @@ check('화면: 계산 자리에서 서버 호출 없음', !/fetch\(|J\(|sendBeac
   check('시안 1(12/20 대표 결정): 단지명·유형 배지·▲ 올랐어요/▼ 내렸어요·직전→최근·근거 줄·다음 행동 줄, 배지 줄바꿈 허용', /'▲ 올랐어요' : '▼ 내렸어요'/.test(pg) && /class="fu-m"/.test(pg) && /\.arow \.fu-top\{display:flex;align-items:center;gap:6px;flex-wrap:wrap/.test(pg) && /직전 ' \+ esc\(fuWon\(c\.from\)\)/.test(pg));
   check('시안 2: AI 답 표 — 실제 자료 글자 그대로 두고 모양만(변동 칸 색·휴대폰 줄 카드)', /function tvDecorate\(\)/.test(pg) && /tv-stack/.test(pg) && /td\.className \+= ' tv-up'/.test(pg));
   check('화면: 휴대폰은 좌우 여백 같게(얼굴·이름 머리줄, 말풍선 전체 폭)', /@media\(max-width:599px\)\{\n  #chat \.arow:not\(\.hero\)\{display:grid/.test(pg)); }
+{ const AC = require(require('path').join(__dirname, '..', 'assets', 'assistant-core.js')), d0 = AC.todayKST();
+  const r1 = AC.morningAsks({ list: [{ code: '11710', dong: '가락동', apt: '헬리오시티', band: '84' }, { code: '11710', dong: '잠실동', apt: '리센츠', band: '84' }], hist: { '11710|가락동|헬리오시티|84': { tr: [], rt: [[d0, '2026-12-11', 130000, 0, 100000]] }, '11710|잠실동|리센츠|84': { tr: [], rt: [[d0, '2026-12-10', 131000, 0, 125000]] } }, plans: [], today: d0 });
+  check('12/20 운영 확인: 갱신 카드와 같은 계약을 전세 카드로 또 내지 않음', r1.filter(x => x.c && x.c.apt === '헬리오시티').length === 1, r1.map(x => x.c && x.c.apt + ':' + x.c.lab)); }
 console.log(`asst-morning-asks: ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);

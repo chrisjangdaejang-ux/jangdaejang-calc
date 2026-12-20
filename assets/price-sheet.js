@@ -247,7 +247,12 @@
     const vals = [].concat(...sp.lines.map(l => l.a)).filter(v => v > 0);
     if (vals.length < (sp.min == null ? 2 : sp.min)) return { html: `<p class="jps-note">${sp.empty || '차트로 보여 드릴 거래가 없어요.'}</p>` };
     let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * (sp.pad || 0.1) || hi * 0.05; lo = Math.max(0, lo - pad); hi += pad;
-    const fmtY = !sp.fmtY || sp.fmtY === eok ? eokAxis : sp.fmtY, live = !!sp.tip, ticks = niceTicks(lo, hi);
+    /* 12/20 운영 점검(전월세 360px — 세로축 '1.5억' 두 번): 화면이 준 눈금 글자가 겹치면(반올림으로 같은 글자) 억·만 단위를 정확히 쓰는 eokAxis 로, 그래도 겹치면 같은 글자 눈금은 하나만 */
+    const fmt0 = !sp.fmtY || sp.fmtY === eok ? eokAxis : sp.fmtY, live = !!sp.tip, tk0 = niceTicks(lo, hi);
+    const dupOf = f => tk0.map(v => f(v)).some((t, i, a) => a.indexOf(t) !== i);
+    const exact = v => { v = Math.round(v); return v >= 10000 ? Math.floor(v / 10000) + '억' + (v % 10000 ? ' ' + (v % 10000).toLocaleString() + '만' : '') : v.toLocaleString() + '만'; };   // 1억 4,800만 · 1억 5,000만 · 2억
+    const fmtY = dupOf(fmt0) && tk0.every(v => v >= 1000) && !dupOf(exact) ? exact : fmt0;
+    const ticks = tk0.filter((v, i) => tk0.findIndex(w => fmtY(w) === fmtY(v)) === i);
     const L = Math.max(sp.L || 54, Math.ceil(Math.max(...ticks.map(v => textW(fmtY(v), fs))) + 9));
     const sv = sp.sub && sp.sub.a ? sp.sub.a.filter(v => v > 0) : [], sub = sv.length ? sp.sub : null;
     const SG = sub ? 14 : 0, SH = sub ? (sp.subH || 44) : 0, H = T + PH + SG + SH + B, s0 = T + PH + SG;
