@@ -47,12 +47,14 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
       const r = L.rowsOf('apt', apt), t = r.find(x => x.date === '20261120'), c = L.cells('apt', t);
       assert.deepEqual(L.head('apt').slice(2, 6), ['평형 · 전용㎡(평)', '거래가', '평형(공급) 기준 평당', '전용 기준 3.3㎡당']);
       assert.equal(t.sup, 112.4);
-      assert.equal(c[2], `${P(112.4)}평형 · 전용 84.97㎡(${P(84.97)}평)`); assert.equal(c[2], '34평형 · 전용 84.97㎡(25.7평)');
+      assert.equal(c[2], `${Math.round(112.4 / PY)}평형 · 공급 112.4㎡ · 전용 84.97㎡(${P(84.97)}평)`); assert.equal(c[2], '34평형 · 공급 112.4㎡ · 전용 84.97㎡(25.7평)');
+      assert.equal(L.pyeong(109.47), '33평형'); assert.equal(L.pyeong(111.52), '34평형'); assert.equal(L.supTxt(109.47), '공급 109.5㎡');   // 정수 반올림(33.11→33, 33.73→34)
       assert.equal(c[4], L.won(U(250000, 112.4))); assert.equal(U(250000, 112.4), 7353);      // 평형(공급) 기준 = 금액 × 3.305785 ÷ 공급㎡
       assert.equal(c[5], L.won(U(250000, 84.97))); assert.equal(U(250000, 84.97), 9726);      // 전용 기준
       /* 반대 시험: 두 기준이 바뀌면 안 됨(공급이 더 크니 평형 기준이 더 낮음) · 평형에 전용평(25.7)을 쓰면 안 됨 · 평으로 나누면 안 됨 */
       assert(U(250000, 112.4) < U(250000, 84.97)); assert.notEqual(c[4], c[5]);
-      assert(!c[2].includes('25.7평형')); assert(!c[2].startsWith('전용'));
+      assert(!c[2].includes('25.7평형') && !c[2].includes('26평형')); assert(!c[2].startsWith('전용'));
+      assert.notEqual(L.unit(250000, 33 * PY), U(250000, 109.47));   // 평형 글자(33평형 = 109.47㎡ 반올림)로 나누지 않고 공급㎡ 그대로
       assert.notEqual(L.unit(250000, 34), U(250000, 112.4));
       /* 면적이 다른 타입(84.5)은 평형 확인 중 — 가까운 타입으로 잇지 않음 */
       const c2 = L.cells('apt', r.find(x => x.date === '20261105'));
@@ -77,7 +79,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     PS.SUPX['11680'] = { u: { '역삼동|700|테스트아파트': [[84.97, 112.4, 84.97, 100]] } };
     try {
       const h = PS.tradesHtml(u, ['202611'], { show: 10 }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-      assert(h.includes('34평형 전용 84.97㎡(25.7평)')); assert(h.includes(`평형 기준 평당 ${U(250000, 112.4).toLocaleString()}만`)); assert(h.includes(`전용 기준 3.3㎡당 ${U(250000, 84.97).toLocaleString()}만`));
+      assert(h.includes('34평형 공급 112.4㎡ · 전용 84.97㎡(25.7평)')); assert(h.includes('평형은 건축물대장 공급면적 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.')); assert(h.includes(`평형 기준 평당 ${U(250000, 112.4).toLocaleString()}만`)); assert(h.includes(`전용 기준 3.3㎡당 ${U(250000, 84.97).toLocaleString()}만`));
       assert(h.includes('전용 84.5㎡ (25.6평) · 평형 확인 중'));          // 다른 면적은 짐작하지 않음
       assert(h.includes('평당가는 보통 평형(공급면적)으로 말해요.'));
       assert.equal(PS.supAt(u, 84.97), 112.4); assert.equal(PS.supAt(u, 84.9), null);
