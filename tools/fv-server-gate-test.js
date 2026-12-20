@@ -20,8 +20,8 @@ check('① 서버 v187 이상 · v187 요약 줄이 v185 위', /const SERVER_VER
 check('② 모닝 브리핑: 미래가치 순위가 크게 오른 단지는 FUTURE_OPEN 일 때만', /\$\{FUTURE_OPEN && M\.rank && \(M\.rank\.up \|\| \[\]\)\.length \? `<b>미래가치 순위가 크게 오른 단지<\/b>/.test(gs));
 check('② 모닝 브리핑: 지난 예측 성적은 FUTURE_OPEN 일 때만', /\$\{FUTURE_OPEN && M\.score \? `<p[^`]*지난 예측 성적:/.test(gs));
 check('② 관심 단지 줄: 미래가치 등수는 FUTURE_OPEN 일 때만', /\(FUTURE_OPEN \? \(x\.rk \|\| \[\]\) : \[\]\)\.slice\(0, 1\)\.forEach\(r => out\.push\('미래가치 등수\('/.test(gs));
-check('② 단지 리포트: 미래가치 점수 칸은 FUTURE_OPEN 일 때만', /if \(FUTURE_OPEN && c\.fv\) out\.push\(\{ k: 'fv', h: '미래가치 점수'/.test(gs));
-const rawUse = (gs.match(/[^\n]*(미래가치 순위가 크게 오른 단지|'미래가치 등수\('|h: '미래가치 점수')[^\n]*/g) || []).filter(l => /out\.push|`<b>/.test(l) && !/FUTURE_OPEN/.test(l));
+check('② 단지 리포트(REPORT-CORE, 화면 report-core.js 와 같은 글): 미래가치 점수 칸은 rpFvOn() — 서버 FUTURE_OPEN·화면 JDJ_FV_ON', /if \(rpFvOn\(\) && c\.fv\) out\.push\(\{ k: 'fv', h: '미래가치 점수'/.test(gs) && /function rpFvOn\(\) \{ try \{ if \(typeof FUTURE_OPEN !== 'undefined'\) return FUTURE_OPEN === true;/.test(gs));
+const rawUse = (gs.match(/[^\n]*(미래가치 순위가 크게 오른 단지|'미래가치 등수\('|h: '미래가치 점수')[^\n]*/g) || []).filter(l => /out\.push|`<b>/.test(l) && !/FUTURE_OPEN|rpFvOn/.test(l));
 check('② 가리지 않은 미래가치 출력 줄 없음', rawUse.length === 0, rawUse.map(l => l.trim().slice(0, 80)));
 
 /* ③ 실제 지시문: LLM_SYS 배열을 꺼짐/켜짐 두 값으로 만들어 규칙 46 비교 */
