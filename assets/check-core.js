@@ -132,6 +132,12 @@
     if (range) {
       var same = candidates.filter(function (c) { var a = Math.round(c.exclusive); return a >= range[0] && a <= range[1]; });
       same.sort(function (a, b) { return a.exclusive - b.exclusive || b.band[5] - a.band[5]; });
+      if (!same.length && supply) {
+        /* 그 범위에 평형이 없을 때: 흔한 전용률(0.72~0.86) 안에 맞는 평형이 딱 하나면 미리 골라 두고 확인만 받음
+           (12/20 시험: 대구 부영6차 '33평' — 전용 60.2·81.2㎡ 단지에서 빈 칸이라 결과 없음. 둘 이상이면 그대로 고르게 둠) */
+        var one = candidates.filter(function (c) { var r = c.exclusive / supply; return r >= 0.72 && r <= 0.86; });
+        if (one.length === 1) return { pick: one[0], confirm: true, range: null };
+      }
       return { pick: same[0] || null, confirm: same.length !== 1, range: range };
     }
     if (!supply) return { pick: null, confirm: false, range: null };
