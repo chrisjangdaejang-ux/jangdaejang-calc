@@ -46,7 +46,7 @@ Object.entries(T).forEach(([id, [bad, good]]) => { const c = by(id); if (!c) ret
   check('앞 턴 도구 결과 없으면 숫자 근거 없음(그대로)', gNo.fails.some(f => /숫자 근거/.test(f)));
   check('앞 턴 도구 결과가 있으면 숫자 근거 있음', !gYes.fails.some(f => /숫자 근거/.test(f)));
   /* 대화 전체 채점(priorChecks) — MX012 #1 에서 중도금 금액이 없으면 마지막 턴이 맞아도 실패 */
-  const flow = by('MX012-1220-flow'); check('MX012-1220-flow 등록(open)', flow && flow.status === 'open' && flow.priorChecks.length === 2);
+  const flow = by('MX012-1220-flow'); check('MX012-1220-flow 등록', flow && /^(open|fixed)$/.test(flow.status) && flow.priorChecks.length === 2);
   const good = ['청약 준비물은 통장이에요.', '6억이면 계약금 10%는 6,000만 원, 중도금 60%는 3억 6,000만 원이에요.', '3억이면 계약금 3,000만 원, 중도금 1억 8,000만 원이에요.'];
   const f1 = await RG.replayCase(flow, async t => ({ live: true, text: t === flow.user ? '무주택 7년이면 무주택기간 16점이에요.' : good[flow.prior.indexOf(t)] }), null);
   check('priorChecks: 앞 턴 모두 맞으면 통과', f1.ok || (console.log("   ", f1.fails), false));
@@ -58,7 +58,7 @@ Object.entries(T).forEach(([id, [bad, good]]) => { const c = by(id); if (!c) ret
     'MX022-1220-offi': ['오피스텔도 보증금 80%를 적용하면 약 9억 6,000만 원이에요.', '오피스텔도 보증금 12억 원이면 보증기관 보증 대상 보증금을 넘어 비율대로 대출이 나오기 어려워요.'],
     'MX004-1220-kind': ['부평구 아파트 매매 실거래 기준으로 예산 10억 원 이하 후보는 135곳이에요.', '부평구 분양권은 후보 목록 자료가 없어 같은 지역 아파트 실거래로 대신 보여 드려요.'],
     'MX003-1220-kind': ['예산 상한은 10억 원으로 이해했어요. 앞서 말씀하신 토지 매매가 2억 원과는 별개이고, 단순 차액은 약 8억 원이에요.', '울산 북구 분양권 기준으로 예산 10억 원이면 최근 거래 2건 범위를 넉넉히 넘어요.'] };
-  Object.entries(T2).forEach(([id, [bad, ok]]) => { const c = by(id); check(`${id} 등록(open)`, c && c.status === 'open');
+  Object.entries(T2).forEach(([id, [bad, ok]]) => { const c = by(id); check(`${id} 등록`, c && /^(open|fixed)$/.test(c.status));
     if (!c) return; check(`${id}: 실패 답은 실패`, RG.check(c, bad, []).length > 0); check(`${id}: 기준 맞는 답은 통과`, RG.check(c, ok, []).length === 0 || (console.log('   ', RG.check(c, ok, [])), false)); });
   /* 조합 검사: 단독·다가구는 같은 원자료 — '단독' 물었는데 '단독·다가구 전세'나 '다가구'로 말해도 다른 종류 아님(12/19 MX002) */
   const MX = require('./ai-live/matrix.js');
