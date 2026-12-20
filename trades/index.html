@@ -109,8 +109,8 @@ button.more[hidden]{display:none}
     cur = f ? rows.slice().sort(f) : rows;
     var s = T.summary(k, rows), S = [];
     S.push(['거래', rows.length.toLocaleString('ko-KR') + '건', s.from ? T.dateKo(s.from) + '~' + T.dateKo(s.to) + ' 계약' : '']);
-    if (K.rent) { if (s.jn) S.push(['전세 보증금 중간값', T.won(s.jmed), s.jn + '건']); if (s.wn) S.push(['월세 중간값', '월 ' + (s.wmon || 0).toLocaleString('ko-KR') + '만 원', '보증금 ' + T.won(s.wdep) + ' · ' + s.wn + '건']); }
-    else { if (s.mn) S.push(['거래가 중간값', T.won(s.med), s.mn + '건' + (s.nd ? ' · 직거래 ' + s.nd + '건 제외' : '')]); if (K.landFirst) { S.push([K.land + ' 3.3㎡당 중간값', s.lumed ? T.won(s.lumed) : '미확인', '땅 면적 기준']); if (s.umed) S.push([K.basis + ' 3.3㎡당 중간값', T.won(s.umed), '참고']); } else { if (s.umed) S.push([K.basis + ' 3.3㎡당 중간값', T.won(s.umed), '']); if (s.lumed) S.push([K.land + ' 3.3㎡당 중간값', T.won(s.lumed), '']); } }
+    if (K.rent) { if (s.jn) S.push(['전세 보증금 중간값', T.won(s.jmed), s.jn.toLocaleString('ko-KR') + '건']); if (s.wn) S.push(['월세 중간값', '월 ' + (s.wmon || 0).toLocaleString('ko-KR') + '만 원', '보증금 ' + T.won(s.wdep) + ' · ' + s.wn.toLocaleString('ko-KR') + '건']); }
+    else { if (s.mn) S.push(['거래가 중간값', T.won(s.med), s.mn.toLocaleString('ko-KR') + '건' + (s.nd ? ' · 직거래 ' + s.nd + '건 제외' : '')]); if (K.landFirst) { S.push([K.land + ' 3.3㎡당 중간값', s.lumed ? T.won(s.lumed) : '미확인', '땅 면적 기준']); if (s.umed) S.push([K.basis + ' 3.3㎡당 중간값', T.won(s.umed), '참고']); } else { if (s.umed) S.push([K.basis + ' 3.3㎡당 중간값', T.won(s.umed), '']); if (s.lumed) S.push([K.land + ' 3.3㎡당 중간값', T.won(s.lumed), '']); } }
     $('sum').innerHTML = S.map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b><span>' + x[2] + '</span></div>'; }).join('');
     $('sumNote').textContent = '공개 자료는 ' + T.dateLong(latest) + ' 계약분까지 들어와 있어요.' + (ALL.capped ? ' 이 종류는 구 전체 최근 ' + K.cap + '건(' + T.dateKo(ALL.capped) + ' 이후)만 공개 목록에 있어, 건수는 그 안에서 센 값이에요.' : '');
     $('scope').textContent = [c.dong ? c.dong.replace(/,/g, '·') : (gu || '') + ' 전체', c.name ? '"' + c.name + '" 포함' : '', c.from ? T.dateKo(c.from) + '~' + T.dateKo(c.to || latest) : '자료 전체 기간'].filter(Boolean).join(' · ');
