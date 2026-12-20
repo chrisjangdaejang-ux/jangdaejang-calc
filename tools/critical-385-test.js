@@ -375,6 +375,9 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
     const m2 = MX[2];
     check('③ MX029#2 상가 기존 대출 3천 금리 1%p 인상 → 월 약 2만 5,000원(1년 30만 원) · 이자만·변동금리 가정 · 주택 한도 계산 없음', m2.outs.length === 2 && m2.outs.every(x => x.value && /한 달 약 2만 5,000원/.test(x.value.head) && /변동금리이고 이자만/.test(x.value.ex)) && m2.limitCalled === 0 && !/scopeBlock/.test(J(m2.outs)), m2.outs.map(x => x.value && x.value.head));
     check('③ MX029#2 먼저 보인 카드도 금리 인상 이자(2만 5,000원)', m2.preCard && /2만 5,000원/.test(m2.preCard.head), m2.preCard);
+    { const ST = await talk([
+        { u: '봉연 4천 맞이벌 아니고요, 금천구 상가 매매 3억 대출 가능할까요?', calls: [] }, { u: '기존 대출이 3천 어있여', calls: [] }, { u: '금리가 오르면 얼마나 늘어요?', calls: [] }, { u: '아 예사는 10억이야', calls: [] }]);
+      check("③ 다음 말 '아 예사는 10억이야'에는 앞 턴의 금리 인상 이자 카드를 먼저 보이지 않음(실제 AI 50556751317 MX029R#3)", ST[2].preCard && /2만 5,000원/.test(ST[2].preCard.head) && !(ST[3].preCard && /이자가 한 달/.test(ST[3].preCard.head)), [ST[2].preCard && ST[2].preCard.head, ST[3].preCard && ST[3].preCard.head]); }
     check('③ 한도를 묻는 말(금리 오르면 상가 대출 한도)은 그대로 상가 안내(한도 숫자 없음)', MX[3].outs[0].value && MX[3].outs[0].value.scopeBlock === 'nonhouse' && MX[3].limitCalled === 0, MX[3].outs);
     for (const [q, h] of [['대출 2억인데 금리 0.5% 오르면 이자 얼마나 늘어요?', '한 달 약 8만 3,333원'], ['전세대출 1억 금리 2%p 오르면 한 달에 얼마 더 내요?', '한 달 약 16만 6,667원'], ['기존 대출 3,000만 원 금리가 1%포인트 오르면 월 이자 증가액은 얼마인가요?', '한 달 약 2만 5,000원(1년 약 30만 원)']]) {
       const a = GC.infoAnswer(q, { tool: true }); check(`③ 금리 인상 이자 "${q}" → ${h}`, a && a.id === 'rate_rise' && a.head.indexOf(h) >= 0, a && a.head); }
