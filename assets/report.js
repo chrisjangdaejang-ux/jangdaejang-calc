@@ -273,7 +273,7 @@
     var els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
     for (var i = 0; i < els.length; i++) {
       var e = els[i]; if (e === me || (me && me.contains(e)) || e.id === 'jrp-hint') continue;
-      for (var k = 0, a = e; a && a !== document.body && k < 8; k++, a = a.parentElement) { var ps = root.getComputedStyle(a).position; if ((ps === 'fixed' || ps === 'sticky') && a.getBoundingClientRect().height < root.innerHeight * 0.5) return true; }   // 화면 절반보다 큰 고정 칸(PC 옆 칸)은 아래 막대가 아님
+      for (var k = 0, a = e; a && a !== document.body && k < 8; k++, a = a.parentElement) { var ps = root.getComputedStyle(a).position; if (ps === 'fixed' || ps === 'sticky') { var q = a.getBoundingClientRect(); if (q.height < root.innerHeight * 0.5 && q.top > root.innerHeight * 0.4) return true; } }   // 아래쪽에 붙은 것만(12/20 운영: PC 전월세 오른쪽 따라오는 칸을 아래 막대로 보고 단추가 위로 뜸)   // 화면 절반보다 큰 고정 칸(PC 옆 칸)은 아래 막대가 아님
     }
     return false;
   }

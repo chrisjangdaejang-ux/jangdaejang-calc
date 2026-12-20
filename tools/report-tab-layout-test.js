@@ -44,7 +44,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   let br;
   try { br = await pw.chromium.launch(); } catch (e) { console.log('브라우저 실행 불가 — 화면 확인 건너뜀'); srv.close(); console.log(`의견 보내기 단추: ${pass}개 통과, ${fail}개 실패`); process.exitCode = fail ? 1 : 0; return; }
   const SHOTS = process.env.RPT_TAB_SHOTS || '';
-  for (const pg of ['', 'check/', 'map/', 'assistant/']) for (const w of [360, 390, 412, 1280]) {
+  for (const pg of ['', 'check/', 'map/', 'assistant/', 'jeonse/']) for (const w of [360, 390, 412, 1280]) {
     const ctx = await br.newContext({ viewport: { width: w, height: w > 700 ? 900 : 820 }, deviceScaleFactor: 1, isMobile: w < 700, hasTouch: w < 700, serviceWorkers: 'block' });
     const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
