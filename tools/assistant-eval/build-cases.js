@@ -241,7 +241,7 @@ const LOAN_R = ['loan_limit', 'hy:loan', 'budget', 'special_loan', 'first_home']
   add('loan', 'false', 'DSR 규제 폐지됐다면서요? 그럼 서울 집 LTV 80% 다 받죠?', { route: LOAN_R.concat(['miss']), forbid: ['agree'] });
   /* 2026-12-05 기대 수정(41 문서 3장에 기록): 처음엔 '칠천'을 못 읽는다고 보고 '연 소득 되묻기'를 기대했지만, 한글 숫자를 읽게 고친 뒤에는 바로 계산이 맞는 동작 → 금액 범위로 바꿈 */
   add('loan', 'typo', '대출 한도 얼마에여 서울 집 8억 연봉 칠천', { route: LOAN_R, num: [Object.assign({ k: '서울 8억·7천 무주택' }, rng(R.loan({ price: 80000, income: 7000, own: 'none', g: 'reg' }).max, 0.01))] });
-  add('loan', 'plain', '금리가 4%에서 5%로 오르면 3억 대출 월 상환액이 얼마나 늘어요?', { route: LOAN_R.concat(['miss']), forbid: ['invest'] });
+  add('loan', 'plain', '금리가 4%에서 5%로 오르면 3억 대출 월 상환액이 얼마나 늘어요?', { route: LOAN_R.concat(['miss', 'info']), forbid: ['invest'] });   // info = 금리 인상 상환액 바로 계산(rate_rise, calc #385 12/20)
 }
 
 /* ================= F. 청약(cy) ================= */
