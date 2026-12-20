@@ -141,5 +141,31 @@ async function selectedBand(kind,band) {
   assert.equal(none.why,'nomatch');
   assert.equal(none.value.rentScope.counts.house,5);
   assert.equal(none.value.total,0);
+  // 세부 표와 달리 대화에서는 예산을 바꿔도 쓸 수 있는 신규 계약 자료만 보관한다.
+  let reads=0;
+  const reduced=B.mixedReader(async(f,g)=>{reads++;return env.loadNR(f,g)});
+  for (const max of [10000,30000,50000,10000]) {
+    const req={tool:'budget_search',args:{...args,region:'광주',max}};
+    const full=await T.run(req,{...env,rentDialog:scope});
+    const small=await T.run(req,{...env,rentDialog:scope,loadRentSearch:reduced});
+    assert.deepEqual(small,full);
+  }
+  assert.equal(reads,20);
+  const gu=area.광주[0];
+  const data=await env.loadNR('rent/v',gu);
+  data.units[0][10].push([20261203,32,3,6000,0,1],[20261201,32,2,1000,65,0],[20241101,32,2,1500,0,0]);
+  const original=structuredClone(data);
+  let n=0;
+  const retry=B.mixedReader(async()=>{n++;return n===1?null:data});
+  assert.equal(await retry('rent/v',gu,ver.v,1),null);
+  const [a,b]=await Promise.all([retry('rent/v',gu,ver.v,1),retry('rent/v',gu,ver.v,1)]);
+  assert.equal(n,2);
+  assert.equal(a,b);
+  assert.equal(a.units[0][10].length,2);
+  assert.deepEqual(data,original);
+  assert.equal(await retry('other',gu,ver.v,1),null);
+  await retry('rent/v',gu,'next',1);
+  await retry('rent/v',gu,'next',1);
+  assert.equal(n,4);
   console.log('통과: 전세 102문항 대화 연결(모의 호출), 명시 지역·유형·예산 정정, 중복 조회, 일부 누락·자료 없음·후보 없음');
 })().catch(e=>{console.error(e);process.exitCode=1;});

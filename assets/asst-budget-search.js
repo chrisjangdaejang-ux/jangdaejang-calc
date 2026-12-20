@@ -90,6 +90,41 @@
     return {region,mixed: mixed && codes.length>0,codes};
   }
 
+  // 광역 전세 대화 전용. 다른 화면의 원자료 캐시와 분리하고, 예산과 무관한 자료만 줄인다.
+  // 구별 행 수 대조를 위해 제외한 행은 null로 둔다. 최종 가격·면적·기간 판정은 기존 검색에서 한다.
+  function mixedReader(read) {
+    const cache = new Map();
+    function compact(doc) {
+      if (!Array.isArray(doc?.units) || !/^\d{6}$/.test(doc.to) || !doc.v) return null;
+      const {kind,v,to,m0,last} = doc;
+      const start = +(ymAdd(to,kind==='a'?-5:-11)+'01');
+      const units = doc.units.map(u=>{
+        if (!Array.isArray(u)) return null;
+        if (kind==='d') return [u[0],u[1],u[2],0,u[4],null,null,u[7]];
+        if (!Array.isArray(u[10])) return null;
+        const fresh = u[10].filter(x=>Array.isArray(x) && x[5]===0 && x[4]===0 && +x[0]>=start);
+        if (fresh.length<2) return null;
+        const ex = u[11];
+        return [...u.slice(0,5),0,0,null,null,null,fresh,ex?{by:ex.by,xy:ex.xy}:null];
+      });
+      return {kind,v,to,m0,last,units};
+    }
+    return async function(f,code,version,count) {
+      const kind = {rent:'a','rent/v':'v','rent/o':'o','rent/d':'d'}[f];
+      if (typeof kind!=='string' || !/^\d{5}$/.test(code)) return null;
+      const key = [f,code,version,count].join('|');
+      if (cache.has(key)) return cache.get(key);
+      const pending = Promise.resolve().then(()=>read(f,code)).then(compact).catch(()=>null);
+      if (cache.size>=192) cache.delete(cache.keys().next().value);
+      cache.set(key,pending);
+      const doc = await pending;
+      if (!doc || doc.kind!==kind || doc.v!==version || doc.units.length!==count) {
+        if (cache.get(key)===pending) cache.delete(key);
+      }
+      return doc;
+    };
+  }
+
   // 명시한 한 종류와 같은 원계약 판정기를 사용한다. 단독·다가구는 동별 통계만 있어 별도 표시.
   async function mixedRent(a, E, ix, AR) {
     const region = a.region, rg = rentalRegion(AR.regionOf(region,ix),region,ix);
@@ -106,7 +141,7 @@
       const sub = {...E,ix,rentDialog:null,loadNR:async (f,g)=>{
         if (f==='rent' && g==='index') return ri;
         if (f!==K.f || !codes.includes(g)) return null;
-        const doc = await E.loadNR(f,g);
+        const doc = E.loadRentSearch ? await E.loadRentSearch(f,g,ri?.v,ri?.sgg?.[g]?.k?.[K.k]) : await E.loadNR(f,g);
         if (!Array.isArray(doc?.units) || !/^\d{6}$/.test(doc.to) || doc.kind!==K.k ||
             (ri && (doc.v!==ri.v || doc.to!==ri.to || ri.sgg?.[g]?.k?.[K.k]!==doc.units.length))) return null;
         seen.add(g);
@@ -640,7 +675,7 @@
       total: list.length, sortKo: SORT_KO[sort] || SORT_KO.best };
   }
 
-  const API = { run, dialogScope, DEAL, METRO, lastIn, normArgs, stationWord, KIND, KIND_NOTE, SIB };
+  const API = { run, dialogScope, mixedReader, DEAL, METRO, lastIn, normArgs, stationWord, KIND, KIND_NOTE, SIB };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_BSEARCH = API;
 })(typeof window !== 'undefined' ? window : globalThis);
