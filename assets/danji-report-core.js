@@ -77,12 +77,6 @@
     return ins;
   }
 
-  /** 마지막 계약일 end 까지 최근 n개월(날짜). end 가 그 달 마지막 날이면 n개월 전 달 1일부터(11.30 → 1개월 11.1~11.30), 아니면 JDJ_PERIOD.priceWin */
-  function winN(end, n) {
-    const P = PER(), e = String(end || ''); if (!P.okYmd(e)) return null;
-    if (P.monthEnd(e.slice(0, 6)) === e) return { from: P.ymAdd(e.slice(0, 6), -(n - 1)) + '01', to: e };
-    return P.priceWin(e, n);
-  }
   /* ---------- 평형(공급면적) — 대표 12/20 13:12·평형 정수 결정(calc #433·#436, assets/trade-list.js 와 같은 규칙) ----------
      공급면적 = 엔진이 건축물대장(전용 + 주거공용)에서 계산해 공개한 supply/{구}.json 값 그대로, 거래 전용면적이 대장 타입과 0.005㎡ 안으로 하나만 맞을 때만.
      평형 = 공급㎡ ÷ 3.305785 정수 반올림('34평형'), 평당가(평형 기준) = 금액 × 3.305785 ÷ 공급㎡. 없으면 '평형 확인 중'(비율로 짐작하지 않음) */
@@ -116,7 +110,11 @@
     const sg = (ix.sgg || {})[u[0]] || {}, sido = sg.sido || '';
     const got = P.ymdOf((D.price && D.price.hist && D.price.hist.v) || ix.updated || '');
     const to = String((D.price && D.price.hist && D.price.hist.to) || ix.dataTo || months[months.length - 1] || '');
-    const end = P.coverEnd(to, got);
+    /* 기간 끝 = 이 공개 자료에 실제로 들어 있는 마지막 계약일(같은 구 파일 전체의 개별 거래 날짜) — 달 단위로 끊지 않음(대표 12/20 '실제 자료가 있는 날짜까지').
+       자료 끝 달·받은 날(coverEnd)을 넘지 않게. 개별 거래가 없으면 coverEnd */
+    const cap = P.coverEnd(to, got); let last = '';
+    units.forEach(x => (Array.isArray(x[11]) ? x[11] : []).forEach(t => { const d = String(t[0]); if (P.okYmd(d) && d <= cap && d > last) last = d; }));
+    const end = last || cap;
     const win = P.priceWin(end, 12);
     const SUPD = D.supply && D.supply.u ? D.supply : null, supFor = a => supOf(SUPD, u[1], String(u[8] == null ? '' : u[8]), u[2], a);
     const all = (Array.isArray(u[11]) ? u[11] : []).map(x => tradeRow(x, supFor(+x[1]))).sort((a, b) => b.ymd.localeCompare(a.ymd));
@@ -130,12 +128,13 @@
       file: fileName(u[2], I.ymd) };
     { const cnt = new Map(); all.forEach(t => { if (t.sup) cnt.set(t.sup, (cnt.get(t.sup) || 0) + 1); }); const top = [...cnt.entries()].sort((x, y) => y[1] - x[1])[0];
       R.danji.sup = top ? top[0] : null; R.danji.pyeong = pyeongOf(R.danji.sup); R.danji.supKinds = cnt.size; R.danji.supSay = PYEONG_SAY; R.danji.supSrc = SUP_SRC; R.danji.supAt = D.supply && D.supply.at ? String(D.supply.at) : ''; }
-    R.period = { got, end, to, from3: months[0] ? months[0] + '01' : '', win, label: P.priceLabel(win, got), note: P.recentNote(win, got),
+    const lag = got && end && P.dayAdd(end, 1) <= got ? `이 공개 실거래 자료에 들어 있는 마지막 계약일은 ${P.dayKo(end)}이에요. ${P.mdKo(P.dayAdd(end, 1), got)} 이후 계약은 다음 자료 갱신 때 더해져요.` : '';
+    R.period = { got, end, to, from3: months[0] ? months[0] + '01' : '', win, label: P.priceLabel(win, got), note: [P.recentNote(win, got), lag].filter(Boolean).join(' '), lag,
       gotKo: P.dayKo(got), endKo: P.dayKo(end), span3: months.length ? `${P.dayKo(months[0] + '01')} ~ ${P.dayKo(end)} 계약` : '' };
     R.recent = all.slice(0, 10);   // 대표 12/20(#419): 유료 PDF 최신 실거래 10건(같은 평형·매매, 자료가 적으면 실제 건수)
     /* 기간별(마지막 계약일 기준 최근 1·3·6·12개월, 날짜 단위): 건수·중간값·3.3㎡당 중간값(직거래 제외) — 표본 수를 함께 */
     R.periods = [1, 3, 6, 12].map(m => {
-      const w = winN(end, m), tt = all.filter(t => w && t.ymd >= w.from && t.ymd <= w.to), st = tt.filter(t => !t.direct);
+      const w = P.priceWin(end, m), tt = all.filter(t => w && t.ymd >= w.from && t.ymd <= w.to), st = tt.filter(t => !t.direct);
       const ss = st.filter(t => t.ppaSup > 0);
       return { m, from: w ? w.from : '', to: w ? w.to : '', span: w ? `${P.dayKo(w.from)} ~ ${P.dayKo(w.to)}` : '', n: st.length, nDirect: tt.length - st.length,
         med: Math.round(median(st.map(t => t.amt))), medPpa: Math.round(median(st.map(t => t.ppa))), nSup: ss.length, medPpaSup: ss.length ? Math.round(median(ss.map(t => t.ppaSup))) : 0 };
@@ -154,7 +153,10 @@
     R.jr = J && J.r > 0 && J.s > 0 && J.j > 0 ? { r: +J.r, pct: r1(J.r * 100), at: String(J.at || ''), atKo: ymKo(J.at), s: +J.s, j: +J.j } : null;
     /* 최근 전월세 */
     if (rr && Array.isArray(rr[10])) {
-      const rgot = P.ymdOf((D.rent && D.rent.v) || '') || got, rend = P.coverEnd(String((D.rent && D.rent.to) || to), rgot), rwin = P.priceWin(rend, 12);
+      const rgot = P.ymdOf((D.rent && D.rent.v) || '') || got, rcap = P.coverEnd(String((D.rent && D.rent.to) || to), rgot);
+      let rlast = P.okYmd(String((D.rent && D.rent.last) || '')) && String(D.rent.last) <= rcap ? String(D.rent.last) : '';   // 엔진 #433 'last'(있으면)
+      if (!rlast) (D.rent.units || []).forEach(x => (Array.isArray(x[10]) ? x[10] : []).forEach(t => { const d = String(t && t[0]); if (P.okYmd(d) && d <= rcap && d > rlast) rlast = d; }));
+      const rend = rlast || rcap, rwin = P.priceWin(rend, 12);
       const rows = rr[10].filter(t => Array.isArray(t) && /^\d{8}$/.test(String(t[0])) && t[3] >= 0 && t[4] >= 0)
         .map(t => ({ ymd: String(t[0]), date: ymdDot(t[0]), area: +t[1], py: pyOf(+t[1]), floor: t[2] == null ? null : +t[2], dep: +t[3], mon: +t[4], kind: t[4] > 0 ? '월세' : '전세',
           type: ['신규', '갱신'][t[5]] || '', term: t[6] || '', prevDep: t[7] > 0 ? +t[7] : null, prevMon: t[8] > 0 ? +t[8] : null }))

@@ -34,10 +34,11 @@ const PY = 3.3058, med = a => { const s = a.slice().sort((x, y) => x - y), n = s
     const r10 = tr.slice(0, 10);
     check(`① ${name}: 최신 실거래 ${Math.min(10, tr.length)}건 = 원자료 최신순 그대로(계약일·층·금액·3.3㎡당)`, R.recent.length === r10.length && R.recent.every((t, i) => t.ymd === r10[i].ymd && t.amt === r10[i].amt && t.floor === r10[i].floor && t.ppa === Math.round(r10[i].amt / r10[i].area * PY)), R.recent.slice(0, 2));
     /* 기간: 자료 받은 날·자료 끝 달 → 마지막 계약일 */
-    const got = PER.ymdOf(D.price.hist.v), end = PER.coverEnd(D.price.hist.to, got);
-    check(`① ${name}: 기간 = 실제 날짜(${end}) · '신고된 거래 기준' 문구`, R.period.end === end && /\d{4}년 \d{1,2}월 \d{1,2}일 ~ \d{4}년 \d{1,2}월 \d{1,2}일 계약 · \d{1,2}월 \d{1,2}일까지 신고된 거래 기준/.test(R.sum12.label), R.sum12.label);
+    const got = PER.ymdOf(D.price.hist.v), cap = PER.coverEnd(D.price.hist.to, got);
+    const end = D.price.units.reduce((m, x) => x[11].reduce((mm, q) => String(q[0]) <= cap && String(q[0]) > mm ? String(q[0]) : mm, m), '') || cap;   // 자료에 실제로 있는 마지막 계약일
+    check(`① ${name}: 기간 끝 = 자료에 있는 마지막 계약일(${end}, 달 단위로 끊지 않음) · '신고된 거래 기준' 문구 · 그 뒤 계약 안내`, R.period.end === end && (end >= got || /이후 계약은 다음 자료 갱신 때 더해져요/.test(R.period.note)) && /\d{4}년 \d{1,2}월 \d{1,2}일 ~ \d{4}년 \d{1,2}월 \d{1,2}일 계약 · \d{1,2}월 \d{1,2}일까지 신고된 거래 기준/.test(R.sum12.label), R.sum12.label);
     for (const p of R.periods) {
-      const from = p.m === 12 ? PER.priceWin(end, 12).from : (PER.monthEnd(end.slice(0, 6)) === end ? PER.ymAdd(end.slice(0, 6), -(p.m - 1)) + '01' : PER.priceWin(end, p.m).from);
+      const from = PER.priceWin(end, p.m).from;
       const s = tr.filter(t => t.ymd >= from && t.ymd <= end && !t.direct);
       check(`① ${name}: 최근 ${p.m}개월(${from}~${end}) 건수 ${s.length} · 중간값 · 3.3㎡당 중간값(직거래 제외)`, p.from === from && p.n === s.length && p.med === Math.round(med(s.map(t => t.amt))) && p.medPpa === Math.round(med(s.map(t => Math.round(t.amt / t.area * PY)))), [p, s.length]);
     }
