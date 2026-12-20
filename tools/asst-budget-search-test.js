@@ -98,7 +98,7 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   const n3 = await call(A2, mkE({ loadAux: async () => null }));
   check('없음: 역·위치 자료를 못 받으면 nodata + 통근 없이 다시 찾기 안내', !n3.ok && n3.why === 'nodata' && /통근 조건 없이/.test((n3.value || {}).next || ''), n3);
   const n4 = await call(A2, mkE({ loadNR: async () => null }));
-  check('없음: 전월세 파일을 못 받으면 후보 없음 + 확인 못 한 구를 알림(지어내지 않음)', !n4.ok && n4.why === 'nomatch' && n4.value.notes.some(t => /확인 못 한 구/.test(t)), n4.value);
+  check('없음: 전월세 파일을 못 받으면 자료 미확인으로 안내, 조건 미충족과 구분', !n4.ok && n4.why === 'nodata' && /자료를 확인하지 못/.test(n4.value.head) && !n4.value.items && n4.value.notes.some(t => /확인 못 한 구/.test(t)), n4.value);
   const n5 = await call({ deal: 'jeonse', max: 50000, region: '가나다라', commute_to: '삼성역', commute_max: 30 });
   check('없음: 지역을 못 찾으면 되묻기', !n5.ok && n5.why === 'need' && n5.need[0] === 'region', n5);
   const n6 = await call({ deal: 'jeonse', max: 50000, region: '서울', kind: 'villa' });

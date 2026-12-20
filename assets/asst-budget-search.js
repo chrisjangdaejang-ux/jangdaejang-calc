@@ -2,7 +2,7 @@
    '집예보 자료에서 후보를 찾지 못했어요'로 끝난 것(AI 가 쓸 도구가 없었음 — 규칙 상담 home_search 는 구·동 하나를 말해야 하고 통근 시간 조건이 없음).
    지역(시·도·시·군·구 여럿) 안에서 거래 종류(전세·매매·월세)·금액 상한·하한·평형·통근 조건으로 실거래 단지를 추려 줘요. 새 숫자를 지어내지 않고 공개 자료 값 정렬·거르기만:
      · 매매  — 시·도 단지 파일(data/sNN.json) 평형별 3개월 중간값(최근 거래 있는 달)·거래 건수(assets/asst-rank.js 와 같은 자료)
-     · 전세·월세 — 구 전월세 파일(data/rent/{구}.json) 평형별 3개월 중간값 + 최근 6개월 계약 건수·범위(국토교통부 전월세 실거래). 시·도 전체를 찾을 땐 매매가×전세가율(단지 파일)로 먼저 거르고(어림) 실제 전월세 파일은 후보가 많은 구부터 최대 MAXGU 곳만 확인 — 확인 못 한 구는 말해요
+     · 전세 — 일반 아파트는 최근 6개월 신규 계약, 다른 건물은 12개월 원계약, 단독·다가구는 동별 3개월 집계. 역·통근 없는 전세는 지역 전체 요청
      · 통근 — assets/asst-transit.js(역 위치 자료로 어림한 지하철+도보 시간, '추정'). 실제 길찾기 시간 자료는 없어요. 단지 위치는 공개 sNN_xy.json.
    자료 창구 E: ix(index.json) · M(mine-core) · loadSido(sd) · loadNR('rent', 구) · loadAux('poi/s00' | 's00_xy') — 화면은 비서 페이지(assistant 폴더 index.html) HYE, 시험은 tools/asst-budget-search-test.js
    돌려주는 모양: assistant-tools 와 같음 { ok, value:{head, rows[], items[], total, notes[]}, basis, asOf, assume, src, links }
@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   const req = p => (typeof require === 'function' ? require(p) : null);
-  const METRO = ['s00', 's03', 's08'], MAXGU = 8, TOPN = 6;
+  const METRO = ['s00', 's03', 's08'];
   const PLACE = { '코엑스': '삼성', '무역센터': '삼성', '테헤란로': '선릉', '여의도': '여의도', '광화문': '광화문', '시청': '시청', '판교테크노밸리': '판교', '판교': '판교', '강남': '강남', '종로': '종로3가', '을지로': '을지로입구', '성수': '성수', '마곡': '마곡', '가산디지털단지': '가산디지털단지', '구로디지털단지': '구로디지털단지', '서울숲': '서울숲', '용산': '용산', '잠실': '잠실', '서면': '서면', '해운대': '해운대', '센텀시티': '센텀시티', '동대구': '동대구', '반월당': '반월당' };
   const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
   const ymKo = ym => { const s = String(ym || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
@@ -29,16 +29,38 @@
   }
   const sidoOfCode = (ix, c) => { const g = (ix.sgg || {})[c]; const s = g && (ix.sido || []).find(x => x.name === g.sido); return s ? s.id : ''; };
 
+  // 매매 색인에 빠진 군도 전월세 자료에는 있다. 누락된 군을 광역 전체로 넓히지 않는다.
+  function rentalIndex(ix) {
+    const sgg = { ...ix.sgg };
+    for (const [code, id, name] of [['28720','s03','옹진군'], ['47760','s13','영양군']]) {
+      const sd = (ix.sido || []).find(s => s.id === id);
+      if (sd && !sgg[code] && !Object.values(sgg).some(g => g.name === name)) sgg[code] = {sido:sd.name, name};
+    }
+    return {...ix, sgg};
+  }
+  function rentalRegion(rg, raw, ix) {
+    if (!rg || rg.kind !== 'sido' || rg.id !== 's04' || !/전남광주/.test(rg.name)) return rg;
+    const text = String(raw).replace(/\s/g, '');
+    const city = /광주/.test(text), province = /전남|전라남도/.test(text);
+    if (city === province) return rg;
+    const name = city ? '광주' : '전남';
+    const codes = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === rg.name && /구$/.test(ix.sgg[c].name) === city);
+    return {kind:'sgg', id:rg.id, name, short:name, codes};
+  }
+  const checkTerms = name => /임대|행복주택|장기전세/.test(String(name || '').replace(/\s/g,''));
+
   async function run(a, E) {
     const AR = root.JDJ_ARANK || req('./asst-rank.js'), TR = root.JDJ_TRANSIT || req('./asst-transit.js'), AT = root.JDJ_ATOOLS || req('./assistant-tools.js');
-    const ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
+    let ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
     if (!AR || !TR || !ix || !E.loadSido) return { ok: false, why: 'nodata' };
     a = normArgs(a);
+    if (!a.deal || a.deal === 'jeonse') ix = rentalIndex(ix);
     /* 월세(모든 종류)·오피스텔·빌라·단독 전월세·역 이름 기준은 건물별 실제 계약(전월세 실거래 계약 목록)으로(대표 12/16 21:22 경쟁 AI 비교) */
     if (a.deal !== 'sale' && (a.deal === 'wolse' || (a.kind && a.kind !== 'apt') || stationWord(a, AR, ix))) return rentRun(a, E, ix, AR, TR);
     const deal = a.deal || 'jeonse', max = +a.max || 0, min = +a.min || 0;
     if (a.kind && a.kind !== 'apt') return { ok: false, why: 'nomatch', value: { head: '매매는 아파트만 찾아요(빌라·오피스텔·단독은 전세·월세만)', next: '빌라·오피스텔·상가 매매는 nonres_rank(kind villa·offi·shop, 같은 price_min·price_max)로 지역별 실거래 예를 찾으세요.' } };
     let rg = AR.regionOf(String(a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
+    if (deal === 'jeonse') rg = rentalRegion(rg, a.region, ix);
     if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 찾을까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 단지와 가격이 달라서 후보가 달라져요' } };
     if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
     const codes = rg.kind === 'sgg' ? rg.codes.slice() : Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c].sido === rg.name));
@@ -100,7 +122,7 @@
     const sgn = c => ((ix.sgg || {})[c] || {}).name || '';
     const mk = (d, o) => Object.assign({ code: d.code, gu: sgn(d.code), dong: d.dong, apt: d.apt, jibun: d.jibun, sd: sid, hh: d.hh, by: d.by }, o, d.cm ? { cm: d.cm } : {});
     let items = [], thin = 0, checkedGu = 0, totalGu = 0, skippedGu = [];
-    const baseAt = to; let latestRentDate = '', rentVersion = '', excludedUncertain = 0, excludedSparse = 0;
+    const baseAt = to; let latestRentDate = '', rentVersion = '', excludedUncertain = 0, excludedSparse = 0, terms = 0, singleFit = 0;
 
     if (deal === 'sale') {
       const M = E.M || root.JDJ_MINE || req('./mine-core.js'), last = months.length - 1;
@@ -149,7 +171,9 @@
           const deps=fresh.map(x=>x[3]).sort((x,y)=>x-y);
           const price=med(deps), at=String(Math.max(...fresh.map(x=>+x[0])));
           const nWithin=fresh.filter(x=>(!max||x[3]<=max)&&(!min||x[3]>=min)).length;
-          const row=mk(d,{band:r[2],area:r[4],price,at,n:fresh.length,nWithin,lo:deps[0],hi:deps[deps.length-1],rent:0,thin:false,rentalOnly:!!d.rentalOnly});
+          if (checkTerms(r[1])) { terms++; continue; }
+          if ((!max || price<=max) && (!min || price>=min) && nWithin<2) { singleFit++; continue; }
+          const row=mk(d,{band:r[2],area:r[4],price,at,n:fresh.length,nWithin,lo:deps[0],hi:deps[deps.length-1],rent:0,thin:false,rentalOnly:!!d.rentalOnly, rentKey:doc.kind==='a' && !!r[2] && !!r[1]});
           if ((max&&price>max)||(min&&price<min)) { if(max&&price<=max*1.1) nearMiss.push(row); continue; }
           items.push(row);
         }
@@ -201,18 +225,21 @@
       const vx = sort === 'value' && deal === 'sale' ? `${r.chg != null ? ` · 1년 ${r.chg > 0 ? '+' : ''}${r.chg}%(같은 평형)` : ' · 1년 비교 거래 없음'}${r.hh ? ` · ${r.hh.toLocaleString('ko-KR')}세대` : ''}${r.by ? ` · ${r.by}년 준공` : ''}` : '';
       return `${base} — ${pr} (${basis}${r.thin ? ' · 거래 적어 참고용' : ''})${cm}${vx}`;
     };
-    top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = deal === 'sale' ? (AT && AT.danjiHref ? AT.danjiHref(d, r.band) : '') : (r.rentalOnly ? '' : `jeonse/?k=a&g=${encodeURIComponent(r.code)}&d=${encodeURIComponent([r.code,r.dong,r.jibun,r.apt].join('|'))}&b=${encodeURIComponent(r.band)}`); r.href = href; r.map = r.rentalOnly ? '' : 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; if(href) links.push({ t: `${r.apt} ${deal === 'sale' ? '단지' : '해당 전월세 평형'} 상세`, href }); });
+    top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = deal === 'sale' ? (AT && AT.danjiHref ? AT.danjiHref(d, r.band) : '') : (r.rentalOnly && !r.rentKey ? '' : `jeonse/?k=a&g=${encodeURIComponent(r.code)}&d=${encodeURIComponent([r.code,r.dong,r.jibun,r.apt].join('|'))}&b=${encodeURIComponent(r.band)}`); r.href = href; r.map = r.rentalOnly ? '' : 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; if(href) links.push({ t: `${r.apt} ${deal === 'sale' ? '단지' : '해당 전월세 평형'} 상세`, href }); });
 
     const miss = [];
     if (F) { if (farCommute) miss.push(`통근 ${cmax}분을 넘는 단지 ${farCommute}곳 제외`); if (noStn) miss.push(`직선 1km 안에 지하철역이 없는 단지 ${noStn}곳은 통근 시간을 계산하지 못해 제외(버스 이용은 반영 안 함)`); if (noXy) miss.push(`위치 자료가 없는 단지 ${noXy}곳 제외`); }
     if (skippedGu.length) miss.push(`전월세 파일은 ${checkedGu}개 구를 확인했어요(확인 못 한 구: ${skippedGu.slice(0, 6).join('·')}${skippedGu.length > 6 ? ' 등' : ''}) — 구를 좁혀 말씀해 주시면 모두 확인해요`);
     if (thin) miss.push(`거래가 적은(최근 6개월 2건 미만) 평형 ${thin}곳은 '참고용'으로 뒤에 두었어요`);
     if (deal === 'sale') miss.push('실거래 기준이에요(지금 올라온 매물·호가가 아니에요). 가격은 같은 평형 최근 3개월 중간값이라 실제 계약은 위아래로 달라요');
-    else { miss.unshift(`요청 지역 ${totalGu}개 구 중 전월세 자료 확인 ${checkedGu}개`); if(excludedUncertain)miss.push(`갱신·신규 미기재 계약 ${excludedUncertain}건을 대표가격 산정에서 제외했어요`); if(excludedSparse)miss.push(`신규 계약 1건뿐인 평형 ${excludedSparse}곳은 대표가격 후보에서 제외했어요`); miss.push('국토교통부 전월세 실거래 기준이에요. 최근 6개월 신규 명시 계약 전체 중간값이며, 현재 매물·호가 및 공공임대 여부·일반인 계약 자격은 확인되지 않았어요. 개별 계약 조건과 보증금 안전을 확인하세요.'); if(top.some(r=>r.rentalOnly))miss.push('매매 단지 색인에 없는 전세 단지는 상세 링크가 아직 없어요.'); }
+    else { miss.unshift(`요청 지역 ${totalGu}개 구 중 전월세 자료 확인 ${checkedGu}개`); if(excludedUncertain)miss.push(`갱신·신규 미기재 계약 ${excludedUncertain}건을 대표가격 산정에서 제외했어요`); if(excludedSparse)miss.push(`신규 계약 1건뿐인 평형 ${excludedSparse}곳은 대표가격 후보에서 제외했어요`); miss.push('국토교통부 전월세 실거래 기준이에요. 최근 6개월 신규 명시 계약 전체 중간값이며, 현재 매물·호가 및 공공임대 여부·일반인 계약 자격은 확인되지 않았어요. 개별 계약 조건과 보증금 안전을 확인하세요.'); if (top.some(r=>r.rentalOnly && !r.rentKey)) miss.push('식별 정보가 부족한 단지는 상세 링크가 없어요.');
+      if (terms) miss.push('단지명에 임대·행복주택·장기전세 표시가 있어 계약 조건 확인이 필요한 평형은 따로 뺐어요. 이름만으로 공공임대 여부를 확정할 수 없어요.');
+      if (singleFit) miss.push(`예산 안에서 신규 계약이 2건 미만인 평형 ${singleFit}곳도 후보에서 제외했어요.`); }
     const asOf = deal === 'sale' ? `${ymKo(baseAt)}까지 국토교통부 매매 실거래(집예보 집계)` : `${latestRentDate ? latestRentDate.slice(0,4)+'-'+latestRentDate.slice(4,6)+'-'+latestRentDate.slice(6,8)+' 마지막 계약일' : '마지막 계약일 미확인'} · 공개 자료 갱신 ${rentVersion.split('/')[0]||'미확인'} · 국토교통부 전월세 실거래(집예보 집계)`;
     const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }].concat(F ? [{ t: '역 위치: 서울시 역사마스터 정보 · 전국도시철도역사정보 표준데이터(행정안전부)', url: 'https://www.data.go.kr/data/15013205/standard.do' }] : []);
 
     if (!top.length) {
+      if (deal === 'jeonse' && !checkedGu) return { ok:false, why:'nodata', value:{ head:cond + ' — 전월세 자료를 확인하지 못했어요', notes:miss, next:'자료를 확인하지 못해 후보 유무를 판단할 수 없어요.' }, basis:[cond], asOf, assume, src };
       nearMiss.sort((x, y) => y.price - x.price);
       const nm = nearMiss.slice(0, 3).map((r, i) => rowTxt(r, i));
       const why = (deal === 'sale' ? !cands.size : !checkedGu) ? '이 지역의 단지 자료가 없어요' : F && farCommute && !items.length && pass.length === 0 ? `통근 ${cmax}분 안에 들어오는 단지가 없어요(가장 가까운 후보도 ${cmax}분을 넘어요)` : '조건에 모두 맞는 단지를 찾지 못했어요';
@@ -298,6 +325,7 @@
     const stw = stationWord(a, AR, ix);
     const rtxt = String(a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산');
     let rg = rtxt && !(stw && !a.station && stNm(rtxt) === stw) ? AR.regionOf(rtxt, ix) : null;
+    if (deal === 'jeonse') rg = rentalRegion(rg, rtxt, ix);
     if (rg && rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
     const rgSid = rg ? (rg.id || sidoOfCode(ix, rg.codes[0])) : '';
     let stn = null;
@@ -335,14 +363,17 @@
       if (!codes.length) codes = rg && rg.kind === 'sgg' ? rg.codes.slice() : [];
     } else codes = rg.kind === 'sgg' ? rg.codes.slice() : Object.keys(ix.sgg || {}).filter(c => ix.sgg[c].sido === rg.name);
     let skipped = [];
-    if (codes.length > MAXGU_R) {
+    if (codes.length > MAXGU_R && (deal !== 'jeonse' || stn || F)) {
       let score = c => kOf(c);
       if (F) { const ok = {}; for (const dk of Object.keys(D)) { const c = dk.split('|')[0], cm = TR.commuteAt(net, F, D[dk].c, { range: APPROX_R }); if (cm && cm.min <= cmax + 5) ok[c] = (ok[c] || 0) + 1; } score = c => (ok[c] || 0) * 1e6 + kOf(c); codes = codes.filter(c => ok[c]); }
       codes = codes.sort((x, y) => score(y) - score(x)); skipped = codes.slice(MAXGU_R).map(sgn); codes = codes.slice(0, MAXGU_R);
       if (!F && !stn) miss.push(`${rg.short || rg.name} 전체 대신 ${K.t} 전월세 계약이 많은 ${codes.length}개 구(${codes.map(sgn).join('·')})에서 찾았어요 — 구나 역 이름을 말씀해 주시면 그 안에서 찾아요`);
     }
     if (!codes.length) return { ok: false, why: 'nomatch', value: { head: `${stn ? stn.n + ' 근처' : rg.name}에서 찾을 구를 정하지 못했어요`, next: '구 이름이나 다른 역 이름으로 다시 찾아 보세요.' } };
-    const docs = await Promise.all(codes.map(c => nr(K.f, c).then(doc => ({ g: c, doc }))));
+    const docs = [];
+    for (let i = 0; i < codes.length; i += 4) {
+      docs.push(...await Promise.all(codes.slice(i,i+4).map(c => nr(K.f, c).then(doc => ({ g: c, doc })))));
+    }
     const bad = docs.filter(x => !x.doc || !Array.isArray(x.doc.units)).map(x => sgn(x.g));
     if (bad.length === docs.length) return { ok: false, why: 'nodata', value: { head: `${bad.join('·')} ${K.t} 전월세 실거래 자료를 받지 못했어요`, next: '잠시 뒤 다시 찾거나 다른 종류(아파트·빌라·오피스텔)로 찾아 보세요.' } };
     if (bad.length) skipped = skipped.concat(bad);
@@ -373,19 +404,21 @@
           r = { g, gu: sgn(g), dong: u[0], name: `${u[0]} 단독·다가구`, band: u[1], jibun: '', area: Math.round(ar * 10) / 10, dep, rent, n, nAll: n, at: (WR || J || {}).ym || dTo, by: 0, dongLvl: 1 };
           const okC = (deal === 'wolse' ? (!rmax || rent <= rmax) && rent > 0 : true) && (!dmax || dep <= dmax) && (!dmin || dep >= dmin);
           if (!okC) { if (deal === 'wolse' && rmax && rent <= rmax * 1.2) nearMiss.push(r); continue; }
-          if (!place(r, D[g + '|' + u[0]] ? D[g + '|' + u[0]].c : null, true)) continue;
+          if ((deal !== 'jeonse' || stn || F) && !place(r, D[g + '|' + u[0]] ? D[g + '|' + u[0]].c : null, true)) continue;
           rows.push(r); continue;
         }
-        const cs = (Array.isArray(u[10]) ? u[10] : []).filter(c => Array.isArray(c) && +c[0] >= from12 && +c[3] >= 0 && c[5] !== 1 && (deal === 'wolse' ? +c[4] > 0 : !(+c[4] > 0)) && (!aMin || (+c[1] >= aMin && +c[1] <= aMax)));
+        if (deal === 'jeonse' && checkTerms(u[1])) continue;
+        const cs = (Array.isArray(u[10]) ? u[10] : []).filter(c => Array.isArray(c) && +c[0] >= from12 && +c[3] >= 0 && (deal === 'wolse' ? c[5] !== 1 && +c[4] > 0 : c[5] === 0 && c[4] === 0 && Number.isFinite(c[3]) && c[3] > 0 && +c[0] <= +(dTo + '31')) && (!aMin || (+c[1] >= aMin && +c[1] <= aMax)));
         if (!cs.length) continue;
         const m = cs.filter(c => (!rmax || +c[4] <= rmax) && (!dmax || +c[3] <= dmax) && (!dmin || +c[3] >= dmin) && (deal !== 'wolse' || dmax || +c[3] <= +c[4] * 240));   // 보증금을 말하지 않은 월세는 반전세(준전세: 보증금이 월세의 240배 초과) 빼고
         const ex = u[11] && typeof u[11] === 'object' ? u[11] : {};
-        const use = m.length ? m : cs, deps = use.map(c => +c[3]).sort((x, y) => x - y), rents = use.map(c => +c[4]).sort((x, y) => x - y);
+        const use = deal === 'jeonse' ? cs : (m.length ? m : cs), deps = use.map(c => +c[3]).sort((x, y) => x - y), rents = use.map(c => +c[4]).sort((x, y) => x - y);
         r = { g, gu: sgn(g), dong: u[0], name: u[1] || u[3] || '', band: u[2], jibun: u[3] || '', area: Math.round(med0(use.map(c => +c[1] * 10)) ) / 10, dep: med0(deps), rent: med0(rents), dlo: deps[0], dhi: deps[deps.length - 1], rlo: rents[0], rhi: rents[rents.length - 1], n: m.length, nAll: cs.length, at: String(Math.max(...use.map(c => +c[0]))), by: +ex.by || 0 };
+        if (deal === 'jeonse' && (m.length < 2 || (dmax && r.dep > dmax) || (dmin && r.dep < dmin))) continue;
         if (!m.length) { if ((deal === 'wolse' && rmax && r.rent <= rmax * 1.2) || (dmax && r.dep <= dmax * 1.15)) nearMiss.push(r); continue; }
         const key = g + '|' + u[0] + '|' + (u[3] || '');
         const xy = kind === 'apt' && XY[key] ? XY[key] : Array.isArray(ex.xy) ? ex.xy : null;
-        if (!place(r, xy || proxyXY(D, g, u[0], u[3]), !xy)) continue;
+        if (!place(r, xy || proxyXY(D, g, u[0], u[3]), !xy) && (deal !== 'jeonse' || stn || F)) continue;
         rows.push(r);
       }
     }
@@ -426,14 +459,14 @@
     const SORT_KO = { best: `추천 순(${loc ? '역 거리·' : ''}실제 계약 수·㎡당 ${deal === 'wolse' ? '월세' : '보증금'} 함께)`, area: '넓은 면적 순', cheap: `${dealKo === '월세' ? '월세' : '전세금'} 낮은 순`, near: stn ? '역 가까운 순' : '통근 짧은 순', trades: '실제 계약 많은 순', price: '금액 높은 순' };
     const price = r => deal === 'wolse' ? `보증금 ${won(r.dep)} · 월세 ${num(r.rent)}만 원` : `전세 ${won(r.dep)}`;
     const locTxt = r => r.cm ? ` · ${r.cm.board}(${r.cm.line}) 도보 ${r.cm.walk}분${r.approx ? '(어림)' : ''} → ${tgtName} 약 ${r.cm.min}분(추정 ${r.cm.lo}~${r.cm.hi}분${r.cm.xfers ? `, 환승 ${r.cm.xfers}번` : ', 환승 없음'})` : r.stn ? ` · ${r.stn} 도보 약 ${r.walk}분${r.approx ? '(어림)' : ''}` : '';
-    const basisTxt = r => r.dongLvl ? `${ymKo(r.at)}까지 동 3개월 중간값, 3년 ${dealKo} ${r.n}건` : `최근 12개월 조건에 맞는 실제 계약 ${r.n}건 중간값${r.n >= 2 && (r.dlo !== r.dhi || r.rlo !== r.rhi) ? (deal === 'wolse' ? ` · 보증금 ${won(r.dlo)}~${won(r.dhi)} · 월세 ${num(r.rlo)}~${num(r.rhi)}만 원` : ` · ${won(r.dlo)}~${won(r.dhi)}`) : ''}`;
+    const basisTxt = r => !r.dongLvl && deal === 'jeonse' ? `최근 12개월 신규 명시 전세 ${r.nAll}건 전체 중간값 · 예산 충족 ${r.n}건 · 마지막 ${r.at.slice(0,4)}-${r.at.slice(4,6)}-${r.at.slice(6,8)}` : r.dongLvl ? `${ymKo(r.at)}까지 동 3개월 중간값, 3년 ${dealKo} ${r.n}건` : `최근 12개월 조건에 맞는 실제 계약 ${r.n}건 중간값${r.n >= 2 && (r.dlo !== r.dhi || r.rlo !== r.rhi) ? (deal === 'wolse' ? ` · 보증금 ${won(r.dlo)}~${won(r.dhi)} · 월세 ${num(r.rlo)}~${num(r.rhi)}만 원` : ` · ${won(r.dlo)}~${won(r.dhi)}`) : ''}`;
     const rowTxt = (r, i) => `${i + 1}. ${r.gu} ${r.dong}${r.dongLvl ? '' : ' ' + r.name}${r.by ? `(${r.by}년 준공)` : ''} · 전용 ${r.area}㎡ — ${price(r)} (${basisTxt(r)}${r.thin ? ' · 계약 적어 참고용' : ''})${locTxt(r)}`;
     /* '이런 경우에 적합' — 후보끼리 비교해 서로 다른 장점 하나씩 */
     const FITS = [
       ['rent', r => deal === 'wolse' ? r.rent : r.dep, 'min', () => deal === 'wolse' ? '월세(고정비)를 가장 아끼고 싶을 때' : '전세금을 가장 아끼고 싶을 때'],
       ['near', r => r.cm ? r.cm.min : r.stn ? r.dist : NaN, 'min', () => F ? '출퇴근 시간을 가장 줄이고 싶을 때' : '역에서 가까운 곳이 우선일 때(출퇴근·늦은 귀가가 잦을 때)'],
       ['area', r => r.area, 'max', () => '조금이라도 넓은 집이 필요할 때(짐이 많거나 재택근무를 할 때)'],
-      ['n', r => r.n, 'max', () => '실제 계약이 가장 활발해 빈 호실을 찾기 쉬울 때(빨리 구해야 할 때)'],
+      ['n', r => r.n, 'max', () => '실제 계약 사례가 많은 곳을 선호할 때'],
       ['dep', r => r.dep, 'min', () => '목돈(보증금)이 적을 때'],
       ['by', r => r.by || NaN, 'max', r => `새 건물을 원할 때(${r.by}년 준공)`]];
     const used = new Set(), fit = [];
@@ -462,7 +495,10 @@
     if (noXy && (stn || F)) miss.push(`위치를 알 수 없는 ${noXy}곳은 뺐어요`);
     if (skipped.length) miss.push(`확인하지 못한 구: ${skipped.slice(0, 6).join('·')}${skipped.length > 6 ? ' 등' : ''}`);
     if (kind !== 'apt') miss.push(kind === 'house' ? '단독·다가구는 건물별이 아니라 동·면적대별 3개월 중간값이에요(건물 이름이 공개되지 않아요)' : '역 거리·통근은 같은 동 가까운 지번 아파트 위치(없으면 동 가운데)로 어림했어요(오피스텔·빌라 건물 좌표는 아직 공개 전) — 실제 도보 시간은 지도에서 확인하세요');
-    miss.push('광고 매물이 아니라 실제 계약(국토교통부 전월세 실거래) 기준이에요. 갱신 계약은 5% 상한이 있어 뺐어요');
+    if (deal === 'jeonse') {
+      miss.unshift(`전월세 자료를 읽은 시·군·구 ${docs.length-bad.length}곳 / 요청한 ${docs.length}곳`);
+      miss.push(kind === 'house' ? '동별 과거 집계 참고용이에요. 신규·갱신을 구분할 수 없어 개별 매물 추천이나 현재 계약 가능 금액으로 볼 수 없어요.' : '월세가 없는 신규 명시 전세 전체의 중간값을 썼어요. 예산에 맞는 계약이 2건 미만이거나 이름에 임대·행복주택·장기전세 표시가 있으면 뺐어요. 현재 매물과 계약 자격은 별도 확인이 필요해요.');
+    } else miss.push('광고 매물이 아니라 실제 계약(국토교통부 전월세 실거래) 기준이에요. 갱신 계약은 5% 상한이 있어 뺐어요');
     const asOf = `${ymKo(to)}까지 국토교통부 ${K.t.replace(/\(.*\)/, '')} 전월세 실거래(집예보 집계)`;
     const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }].concat(stn || F || top.some(r => r.stn) ? [{ t: '역 위치: 서울시 역사마스터 정보 · 전국도시철도역사정보 표준데이터(행정안전부)', url: 'https://www.data.go.kr/data/15013205/standard.do' }] : []);
 
@@ -476,8 +512,8 @@
     }
     const tblHead = ['건물', '전용', deal === 'wolse' ? '보증금 / 월세' : '전세', '12개월 계약'].concat(F ? ['통근(추정)'] : top.some(r => r.stn) ? ['가까운 역'] : []);
     return { ok: true,
-      value: { head: `${cond} — 실제 계약된 곳 ${list.length}곳 중 ${top.length}곳`, rows: top.map(rowTxt), fit, tips, ask, kindNote, also: sibs.map(s => KIND[s].b),
-        items: top.map(r => ({ gu: r.gu, dong: r.dong, name: r.name, kind: K.t, area: r.area, dep: r.dep, price: r.dep, rent: r.rent, n12: r.n, trades6: r.n, by: r.by, station: r.cm ? r.cm.board : r.stn || '', walk: r.cm ? r.cm.walk : r.walk || 0, approx: !!r.approx, commute: r.cm ? r.cm.min : 0, thin: !!r.thin })),
+      value: { head: `${cond} — ${kind === 'house' && deal === 'jeonse' ? '동별 과거 집계(개별 매물 미확인)' : '실제 계약된 곳'} ${list.length}곳 중 ${top.length}곳`, rows: top.map(rowTxt), fit, tips, ask, kindNote, also: sibs.map(s => KIND[s].b),
+        items: top.map(r => ({ gu: r.gu, dong: r.dong, name: r.name, kind: K.t, area: r.area, dep: r.dep, price: r.dep, rent: r.rent, n12: r.n, ...(deal === 'jeonse' && !r.dongLvl ? {totalNew12:r.nAll,qualifyingTrades:r.n,at:r.at,lo:r.dlo,hi:r.dhi} : {trades6:r.n}), by: r.by, station: r.cm ? r.cm.board : r.stn || '', walk: r.cm ? r.cm.walk : r.walk || 0, approx: !!r.approx, commute: r.cm ? r.cm.min : 0, thin: !!r.thin })),
         total: list.length, notes: miss, sort },
       basis: [cond + ` · ${SORT_KO[sort] || SORT_KO.best}`], asOf, assume, src, links: [],
       tbl: { cap: `${SORT_KO[sort] || SORT_KO.best} ${top.length}곳 · 전체 ${list.length}곳 · 실제 계약 기준(광고 아님)`, head: tblHead,
