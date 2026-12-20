@@ -33,8 +33,8 @@
 <link rel="stylesheet" href="../../assets/pay.css?v=6">
 <script src="../../assets/config.js?v=32"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/pay.js?v=14"></script>
-<script src="../../assets/products.js?v=8"></script>
+<script src="../../assets/pay.js?v=15"></script>
+<script src="../../assets/products.js?v=9"></script>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
 <body>
@@ -140,7 +140,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
   /* v55 예측 맞히기 시즌 보상 '리포트 이용권'(단지 리포트·청약 당첨 플랜 1건) — 카카오 간편 로그인 회원만, 유료가 열린 뒤에만 */
   (function voucher(){
     const api = (window.JDJ_AGENTS && JDJ_AGENTS.api) || ''; let s = ''; try { s = (JSON.parse(localStorage.getItem('jdj_auth') || 'null') || {}).s || ''; } catch (e) {}
-    if (!PAID || !api || !s || ['single', 'cy'].indexOf(plan) < 0) return;
+    if (!PAID || !api || !s || ['single', 'danji', 'cy'].indexOf(plan) < 0) return;
     const call = (action, body) => fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, s }, body || {})) }).then(r => r.json());
     call('quizMine').then(j => {
       if (!j || !j.ok || !(j.vouchers > 0)) return;

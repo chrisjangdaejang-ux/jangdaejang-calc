@@ -123,7 +123,7 @@ body.dat-lock{overflow:hidden}`;
       ${R.ok ? `<ul class="dck-f"><li class="lv-${R.lv}"><b>${C.LVT[R.lv]}</b> ${esc(R.head)}<small>${esc(R.s)}</small></li></ul>${R.miss.length ? `<p class="dck-l">아직 안 올린 서류: ${esc(R.miss.join(', '))}</p>` : ''}` : '<p class="dck-l">내 보증금과 시세를 넣으면 계산해요(이 기기에서만).</p>'}<p class="dck-x">${esc(C.EXPERT)}</p></section>`;
   }
   /* 등기부 읽은 뒤 한눈에 판정·경매 후 남는 돈·최우선변제·가상 심사·꼭 할 일·요약·이력(assets/reg-insight.js — 대표 12/12 11:22·11:23) — 조건은 이 창 메모리(CHK.o)에만 */
-  async function insLib(base) { await loadJs(base + 'assets/reg-insight.js?v=1', () => !!root.JDJ_REGIN); const R = root.JDJ_REGIN; if (R && !document.getElementById('riCss')) { const x = document.createElement('style'); x.id = 'riCss'; x.textContent = R.CSS; document.head.appendChild(x); } return R; }
+  async function insLib(base) { await loadJs(base + 'assets/print-brand.js?v=1', () => !!root.JDJ_PRINTBRAND).catch(() => {}); await loadJs(base + 'assets/reg-insight.js?v=2', () => !!root.JDJ_REGIN); const R = root.JDJ_REGIN; if (R && !document.getElementById('riCss')) { const x = document.createElement('style'); x.id = 'riCss'; x.textContent = R.CSS; document.head.appendChild(x); } return R; }
   const SEL = (k, label, opts, v) => `<label>${label} <select data-ri="${k}">${opts.map(([a, b]) => `<option value="${a}"${String(v == null ? '' : v) === a ? ' selected' : ''}>${b}</option>`).join('')}</select></label>`;
   const NUM = (k, label, v) => `<label>${label} <input type="number" inputmode="numeric" data-ri="${k}" value="${v || ''}"></label>`;
   function insFormHtml(o) {

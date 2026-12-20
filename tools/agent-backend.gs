@@ -6,7 +6,8 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v187 변경 요약 한 줄(대표 2026-12-20 08:02 '1차 출시는 미래가치 노출 없음, 2차 출시 때'): FUTURE_OPEN=false(화면 config FUTURE_ENABLED 와 같은 값) 동안 모닝 브리핑 '미래가치 순위가 크게 오른 단지'·'지난 예측 성적'·관심 단지 '미래가치 등수'·단지 리포트 '미래가치 점수' 칸을 내보내지 않고, 비서 지시문 규칙 46 은 '단지별 미래가치는 2차 출시 때 열려요 + 지금 시세(recent_trades)로 안내, 점수·적중률 숫자 금지'. 시험: tools/fv-server-gate-test.js (v186 은 PR #426 단지 리포트 PDF 몫)
+ * v187 변경 요약 한 줄(대표 2026-12-20 08:02 '1차 출시는 미래가치 노출 없음, 2차 출시 때'): FUTURE_OPEN=false(화면 config FUTURE_ENABLED 와 같은 값) 동안 모닝 브리핑 '미래가치 순위가 크게 오른 단지'·'지난 예측 성적'·관심 단지 '미래가치 등수'·단지 리포트 '미래가치 점수' 칸을 내보내지 않고, 비서 지시문 규칙 46 은 '단지별 미래가치는 2차 출시 때 열려요 + 지금 시세(recent_trades)로 안내, 점수·적중률 숫자 금지'. 시험: tools/fv-server-gate-test.js
+ * v186 변경 요약 한 줄(대표 2026-12-20 10:12 '그래 지금 검증된 자료를 좀더 구체화 시켜서 상품을 만들자. pdf 다운받아 사용할수 있게' — 1차 유료 상품): 가격표 PRICE 에 danji '단지 리포트(검증 자료)' 9,900원(단지 1곳)을 새로 넣음 — 미래가치 상품(single·pack)과 따로라 FUTURE_SALE_OPEN=false 여도 주문(createOrder)·결제창 대조(kcpExpect 'report')·열람(openReport)이 됨. 미래가치 상품은 그대로 막힘. 예측 맞히기 리포트 이용권도 이 상품에 쓸 수 있게(quizVoucherUse). 리포트 숫자·PDF 는 화면(assets/danji-report-core.js · danji-report-pdf.js)이 공개 자료로 만들어 서버에는 새 자료·새 비밀값 없음. 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN)·다른 상품 그대로. 자동 배포. 되돌리기: v185. 시험: node tools/danji-report-test.js
  * v185 변경 요약 한 줄(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네' — 08:30 Cloudflare 발송은 푸시 서비스가 받았다(1/1)는 기록뿐, 휴대폰이 실제로 받았는지 알 길이 없었음): ① pushAck(인증 없음) — 서비스 워커가 원고 알림을 띄운 뒤 기기 번호·원고 id·해시를 알리면 발송 기록에 '기기 수신'(recv·recvBy 앞 6자)과 알림 신청 줄 마지막 도착일을 남김(시험 알림은 OM_TEST.ack) ② pushOmNoAck(PUSH_TOKEN) — Cloudflare 가 발송 뒤 10분 넘게 기기 수신이 없으면 원고마다 한 번 운영 메일 '대표 휴대폰 알림 수신 확인 없음'(대체물 없음) ③ pushDiag(PUSH_TOKEN) — 알림 신청 줄의 번호 앞 6자·호스트·만든날·마지막 도착·마지막 열림·대표·공개 키 여부만(주소·키 없음) ④ pushTestStatus 기록에 n·okN·via·recv·recvBy·noack. 새 트리거·유료 API 없음. 되돌리기: v184.
  * v184 변경 요약 한 줄(대표 2026-12-20 08:02 '유료 미래가치 리포트 결제 화면 지금 숨겨도 될 듯' — 1차 출시에서 미래가치 상품 숨김): FUTURE_SALE_OPEN=false 동안 미래가치 상품(단지 리포트 9,900원·비교 패키지 29,000원) 새 주문(createOrder → code fv_closed)·결제창(kcpExpect — 거래등록·승인 안 함)·예측 맞히기 이용권 사용을 거절. 이미 결제 끝난 주문 열람·환불, 청약 당첨 플랜·등기 바로 확인 등 다른 상품, 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN) 그대로. 화면은 assets/config.js FUTURE_ENABLED 로 같이 숨김. 자동 배포. 되돌리기: v183. 시험: node tools/fv-sale-gate-test.js
  * v183 변경 요약 한 줄(v182 운영 점검 — 업체 주소 찾기 실제 응답이 { success, results, totalCount, page } 라 items 만 읽던 '주소로 고유번호 찾기'가 늘 0건): results·items 둘 다 읽고 고유번호·주소 칸 이름 여러 개 받기 · 점검에 결과 칸 이름 추가. 되돌리기: v182.
@@ -1568,6 +1569,7 @@ const OC = Object.fromEntries(OH.map((h, i) => [h, i]));
 const PRICE = {
   single: { name: '단지 리포트', amount: 9900, min: 1, max: 1 },
   pack:   { name: '비교 패키지', amount: 29000, min: 2, max: 3 },
+  danji:  { name: '단지 리포트(검증 자료)', amount: 9900, min: 1, max: 1 },   // v186 1차 유료 상품(대표 12/20 10:12) — 검증된 공공 자료 + PDF, 미래가치 점수 없음. FV_PRODUCTS 아님(FUTURE_SALE_OPEN 과 무관하게 주문됨)
   cy:     { name: '청약 당첨 플랜', amount: 9900, min: 1, max: 1, cy: true, alias: ['청약 분양가 리포트'] }   // 청약 공고 1곳 — 키의 평형 자리가 'cy'+공고번호. 2026-11-27 이름만 바뀜(키 cy 그대로) — 예전 이름으로 저장된 주문도 alias 로 찾음
 };
 /* v184 미래가치 상품(단지 리포트·비교 패키지)은 2차 출시 — 대표 결정 2026-12-04·12/18, 2026-12-20 08:02 '지금 숨겨도 될 듯'(카드사 심사용으로도 열어 두지 않음).
@@ -11150,7 +11152,7 @@ function quizVoucherUse(b) {
   const u = sessionUser(b.s), uid = qzUid(u.k), o = findRow(b.orderId);
   if (!o) throw new Error('주문을 찾지 못했어요.');
   const key = productKeyOf(o.r[OC['상품']]);
-  if (['single', 'cy'].indexOf(key) < 0) throw new Error('이용권은 단지 리포트·청약 당첨 플랜 한 건에 쓸 수 있어요.');
+  if (['single', 'danji', 'cy'].indexOf(key) < 0) throw new Error('이용권은 단지 리포트·청약 당첨 플랜 한 건에 쓸 수 있어요.');   // v186 단지 리포트(검증 자료) 포함
   if (fvSaleClosed(key)) throw new Error(FV_CLOSED_MSG);   // v184 미래가치 상품 2차 출시 전
   if (String(o.r[OC['상태']]) !== ST.wait) throw new Error('이미 처리된 주문이에요.');
   const g = qzGrantsOf(uid).find(x => x.k === 'report' && x.st === QR_ST.can && x.left > 0);
