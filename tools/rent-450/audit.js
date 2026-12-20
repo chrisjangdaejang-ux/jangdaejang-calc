@@ -44,7 +44,10 @@ function independent(codes,max) {
       if(!matches.has(shown)) matches.set(shown,[]);
       const within=p.filter(v=>v<=max).length;
       const flag=/임대|행복주택|장기전세/.test(String(u[1]).replace(/\s/g,'')) || within<2;
-      matches.get(shown).push({key,price:med(p),lo:p[0],hi:p.at(-1),n:p.length,within,flag,at:Math.max(...contracts.map(c=>+c[0]))});
+      const areas=contracts.map(t=>t[1]);
+      const lo=Math.min(...areas), hi=Math.max(...areas);
+      const areaLabel=areas.every(v=>Number.isFinite(v)&&v>0) ? (lo===hi ? lo : lo+'~'+hi)+'㎡' : '확인 필요';
+      matches.get(shown).push({key,areaLabel,price:med(p),lo:p[0],hi:p.at(-1),n:p.length,within,flag,at:Math.max(...contracts.map(c=>+c[0]))});
       if(!flag) buildings.add(key);
     }
   }
@@ -59,6 +62,9 @@ function checkApt(a,codes,max,errors) {
     const set=o.matches.get([r.gu,r.dong,r.apt,r.band,r.area].join('|'))||[];
     const correct=set.filter(m=>m.price===r.price && m.n===r.trades6 && m.within===r.qualifyingTrades && m.lo===r.lo && m.hi===r.hi && m.at===+r.at);
     if(!correct.length)errors.add('evidence');
+    const i=items.indexOf(r);
+    if(!correct.some(m=>m.areaLabel===r.contractArea && a.tbl.rows[i][1]===m.areaLabel &&
+      a.value.rows[i].includes('전용 '+m.areaLabel+' —')))errors.add('contractArea');
     if(correct.length && correct.every(m=>m.flag))errors.add('specialOrSingle');
     if (r.detail) {
       const u=new URL(r.detail,'https://example.invalid/'), q=u.searchParams;

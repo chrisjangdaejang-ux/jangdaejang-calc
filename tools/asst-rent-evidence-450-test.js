@@ -17,7 +17,7 @@ async function main(B) {
     unit('unknown','40㎡ 이하',35,[tx(8000,2),tx(9000,2,1)]),
     unit('single','40㎡ 이하',35,[tx(10000),tx(32000,1,1)]),
     unit('outlier','59㎡대',59,[tx(10000),tx(32000,0,1),tx(39000,0,2)]),
-    unit('valid','40㎡ 이하',35,[tx(5000),tx(8500,0,1)]),
+    unit('valid','40㎡ 이하',35,[[20261201,32.23,2,5000,0,0],[20261101,36.54,2,8500,0,0],[20261101,39,2,8000,0,1]]),
     unit('nullRent','40㎡ 이하',35,[[20261201,35,2,5000,null,0],[20261101,35,2,5000,null,0]]),
     unit('rentOnly','40㎡ 이하',35,[tx(6000),tx(7000,0,1)])
   ];
@@ -35,6 +35,11 @@ async function main(B) {
     check(a.every(x=>!['renew','unknown','single','nullRent','single3','above5','예시임대BL'].includes(x.apt)),'renew/unknown/missing/single');
     check(a.every(x=>x.apt!=='outlier'||max>=32000),'whole sample median');
     check(a.filter(x=>x.apt==='valid').every(x=>x.price===6750&&x.area===35&&x.detail.includes('jeonse/?')&&decodeURIComponent(x.detail).includes('b=40㎡ 이하')),'small area and exact band');
+    const j=a.findIndex(x=>x.apt==='valid');
+    if(j>=0) {
+      check(a[j].contractArea==='32.23~36.54㎡'&&r.tbl.rows[j][1]===a[j].contractArea,'contract range excludes renewal');
+      check(r.value.rows[j].includes('전용 32.23~36.54㎡')&&!r.value.rows[j].includes('전용 35㎡'),'never claim band area');
+    }
     check(a.filter(x=>x.apt==='rentOnly').every(x=>!x.detail&&!x.map),'no false link');
     check(r.asOf.includes('2026-12-18'),'last contract date');
     check(r.value.notes.some(x=>x.includes('10개 구')),'coverage');
