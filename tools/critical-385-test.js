@@ -297,6 +297,8 @@ const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + 
       check(`규칙 안내: 감당할 상환액 "${q}" → 150만 원을 새 원금으로 한 이자 카드 아님`, !(ia && ia.id === 'loan_pay'), ia && ia.id); }
     for (const [q, id] of [['기존 월 50만 갚고 있고 새 대출은 월 150만까지 감당, 얼마 빌려?', 'kb_loan_inv'], ['상가 기존 대출 3천만 원 금리 1%p 오르면?', 'rate_rise'], ['월 상환액 150만 원이면 얼마까지 빌릴 수 있어요?', 'kb_loan_inv']]) {
       const ia = GC.infoAnswer(q); check(`AI 꺼진 길잡이(infoAnswer 도구 모드 아님): "${q}" → ${id}(운영 점검 12/20)`, ia && ia.id === id, ia && ia.id); }
+    { const ia = GC.infoAnswer('금리가 4%에서 5%로 오르면 3억 대출 월 상환액이 얼마나 늘어요?'), ib = GC.infoAnswer('대출 2억 금리 4%에서 5%로 오르면 이자 얼마나 늘어요?');
+      check("금리 '4%에서 5%로' = 1%p(5%p 아님): 3억 30년 원리금 균등 월 143만 2,246원 → 161만 465원, 약 17만 8,219원 증가 · 2억 이자만 월 16만 6,667원", ia && ia.id === 'rate_rise' && /143만 2,246원에서 161만 465원으로 한 달 약 17만 8,219원/.test(ia.head) && /30년 원리금 균등 가정/.test(ia.head) && ib && /1%p 오를 때 이자가 한 달 약 16만 6,667원/.test(ib.head), [ia && ia.head, ib && ib.head]); }
     check('guide.js: 길잡이 계산 파일(guide-core)을 못 받았을 때 다시 받고, 그래도 없으면 오류 대신 안내(askStale 오류 방지)', /if \(!root\.JDJ_GUIDE_CORE\) \{ try \{ await script\('assets\/guide-core\.js\?v=/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'guide.js'), 'utf8')));
     check('기본 가정 금리 하나: 대출 계산기 엔진(loan-core) 기본값 = 길잡이 질문 기본값(scenarios lrate def)', DEF === E.L.ctx({ g: 'reg' }).rate && DEF === R.D.q.lrate.def, [DEF, R.D.q.lrate.def]);
   }
