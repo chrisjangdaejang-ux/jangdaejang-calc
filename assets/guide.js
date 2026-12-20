@@ -1586,7 +1586,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       }
       /* 흔한 짧은 질문 바로 답하기(engine #286 — '빌라 시세'·'세금 계산해줘'·'래미안 시세'·'부동산 전망'·'금리 오르면'·'공시가격 조회' 등이 '아직 제가 바로 계산하지 못해요'·엉뚱한 단지로 답하던 것, assets/asst-generic.js, 비용 0원) */
       if (t && qv === undefined && !btn && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS)) && t.length <= 40) {
-        if (!root.JDJ_AGEN) await script('assets/asst-generic.js?v=1');
+        if (!root.JDJ_AGEN) await script('assets/asst-generic.js?v=2');
         const GA = root.JDJ_AGEN ? root.JDJ_AGEN.answer(t) : null;
         if (GA && GA.card) {
           stat('guide_topic', { k: GA.kind });

@@ -44,11 +44,11 @@
   /** 자료 끝 달 → 신고 끝난 마지막 달(거래량 비교용 — 시세는 아래 날짜 창) */
   const closedTo = to => PC ? PC.closedMonth(to) : ymAdd(to, -1);
   /** 시세 기간(대표 2026-12-20 08:02 '통계가 있는 날짜로'): 자료가 덮는 마지막 계약일(= min(자료 끝 달 말일, 자료를 받은 날))까지 최근 12개월, 날짜 단위.
-      files = 이 시세에 쓰는 파일들(to 'YYYYMM'), got = 자료를 받은 날('2026-12-19…'). 파일마다 끝이 다르면 가장 이른 끝(모든 파일이 같은 기간을 덮도록)
+      files = 이 시세에 쓰는 파일들(to 'YYYYMM', last 'YYYYMMDD' 있으면 그날까지 — 엔진이 이번 달 계약까지 실을 때), got = 자료를 받은 날('2026-12-19…'). 파일마다 끝이 다르면 가장 이른 끝(모든 파일이 같은 기간을 덮도록)
       → { from:'YYYYMMDD', to:'YYYYMMDD', got:'YYYYMMDD' } | null */
   function priceWindow(files, got, months) {
     if (!PC) return null;
-    const ends = (files || []).filter(f => f && /^\d{6}$/.test(String(f.to))).map(f => PC.coverEnd(f.to, got)).filter(Boolean).sort();
+    const ends = (files || []).filter(f => f && /^\d{6}$/.test(String(f.to))).map(f => PC.coverEnd(f.to, got, f.last)).filter(Boolean).sort();
     if (!ends.length) return null;
     const w = PC.priceWin(ends[0], months || 12); if (!w) return null;
     w.got = PC.ymdOf(got); return w;
