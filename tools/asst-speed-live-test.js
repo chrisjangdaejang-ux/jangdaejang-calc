@@ -67,6 +67,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pq = async (t, turns) => (await HYB.preTools(t, { turns: turns || [] }, E)).map(p => p.tool + ':' + p.r.value.head).join(' | ');
   check('미리 계산: 뉴스·금리·청약 일정·지역/단지 전월세 시세(해당 질문일 때만)', /news_rates:.*3\.25%/.test(await pq('기준금리 지금 얼마야?')) && /market_lookup:.*13억 5,000만/.test(await pq('잠실엘스 84 전세 시세 얼마야?'))
     && /presale_notice:/.test(await pq('서초 롯데캐슬 아트팰리스 청약 언제야?')) && !/market_lookup/.test(await pq('송파구 아파트 요즘 거래 많이 돼?')) && !/news_rates|market_lookup|presale_notice/.test(await pq('두 채 중 뭐부터 팔아?')));
+  /* 대표 12/21 22:53 (나)단계: 시세 미리 계산(market_lookup)은 낱말 규칙 결과로 남되, AI 켜짐 상담(chatAnswer)에는 붙이지 않음 — AI 가 직접 도구를 부름 */
+  check('AI 켜짐: 시세 규칙 카드(market_lookup)는 미리 붙이지 않고 AI 가 직접 부름', HYB.AI_SELF && HYB.AI_SELF.market_lookup === 1 && /!AI_SELF\[p\.tool\]/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')));
   const kn = HYB.knownOf('한 채는 임대 중', { turns: [U('두 채 중 뭐부터 팔아?')] });
   check("기억한 조건: '두 채 중' → 집 수 2채('한 채는 임대 중'이 집 수를 1채로 덮지 않음)", /집 수 2채/.test(kn) && /임대/.test(kn), kn);
   check('기억한 조건: 현금·월세(단위 없이)·공실', /현금 20억/.test(HYB.knownOf('무주택이고 현금 20억 있어', {})) && /월세 1억에 150/.test(HYB.knownOf('전세 5억 월세 1억에 150 비교', {})) && /공실 두 달/.test(HYB.knownOf('공실 두 달 가정', {})));
