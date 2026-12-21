@@ -806,13 +806,39 @@
     const finish = t => ({ msgs: [{who:'bot',hy:{kind:'ai',t,links:[]}}], hst:{}, trace:{provider:'local',parcelPrice:true,live:false,won:0} });
     const ix = E.ix || {}, ar = ARK();
     const rg = ar && ar.regionOf(q.addr,ix);
-    const code = rg && rg.kind === 'sgg' && rg.codes.length === 1 ? rg.codes[0] : '';
+    let code = rg && rg.kind === 'sgg' && rg.codes.length === 1 ? rg.codes[0] : '';
+    if (!code && E.loadNR) {
+      try {
+        const idx = await E.loadNR('land','index');
+        const options = (idx.sido || []).flatMap(sd => sd.g).filter(g =>
+          /^\d{5}$/.test(g.c) && q.addr.split(/\s+/).includes(g.n) && Array.isArray(g.e) && g.e.includes(q.loc));
+        if (options.length === 1 && q.addr.startsWith(options[0].n + ' ')) code = options[0].c;
+      } catch (_) { /* ambiguous district remains unresolved */ }
+    }
     if (!code) return finish('지번은 입력됐어요. 같은 이름의 지역을 구분할 수 있도록 시·도와 시·군·구를 확인해 주세요.');
     const safe = async fn => { try { return await fn(); } catch (_) { return null; } };
-    const [doc,p] = await Promise.all([
+    const [doc,p,reg] = await Promise.all([
       safe(() => E.loadNR('land',code)),
-      typeof E.landAddr === 'function' ? safe(() => TL().run({tool:'parcel_info',args:{addr:q.addr}},E)) : null
+      typeof E.landAddr === 'function' ? safe(() => TL().run({tool:'parcel_info',args:{addr:q.addr}},E)) : null,
+      typeof E.parcelRecord === 'function' ? safe(() => E.parcelRecord(q.addr)) : null
     ]);
+    if ((p && p.value && p.value.many) || (reg && reg.match !== 'unique')) {
+      return finish('주소 후보가 여러 개이거나 한 곳으로 확인되지 않았어요. 도로명 주소로 건물을 구분해 주세요.');
+    }
+    if (reg && Array.isArray(reg.holds) && reg.holds.length) {
+      const facts = [];
+      if (reg.holds.includes('collective')) facts.push('집합건물이라 매매할 호실과 대지권을 먼저 확인해야 해요.');
+      if (reg.holds.includes('area')) {
+        const a=Number(reg.title_land), b=Number(reg.lot_sum);
+        facts.push(a>0 && b>0 && Number.isFinite(a+b) && a!==b
+          ? '대장 대지면적은 '+a+'㎡, 비교한 필지 합계는 '+b+'㎡로 '+Number(Math.abs(a-b).toFixed(2))+'㎡ 차이가 있어요.'
+          : '대장 대지면적과 필지별 면적을 대조해야 해요.');
+      }
+      if (reg.holds.includes('scope')) facts.push('부속 필지'+(Number.isInteger(reg.ancillary_count) && reg.ancillary_count>0 ? ' '+reg.ancillary_count+'개가' : '가')+' 매매에 포함되는지 확인이 필요해요.');
+      if (reg.holds.includes('floors')) facts.push('층별 면적과 건축물대장 연면적이 일치하는지 확인이 필요해요.');
+      if (Number.isFinite(reg.total) && reg.total>0) facts.push('대장 연면적은 '+reg.total+'㎡예요.');
+      return finish(facts.join(' ')+' 지금은 건물 전체의 가격을 산정하기 어려워요.');
+    }
     const verified = p && p.ok && p.value && !p.value.many ? p.value : null;
     const attr = verified && verified.nums.find(n=>n.k==='지목·용도지역');
     const land = attr && attr.v.split(' · ')[0];
@@ -1135,8 +1161,8 @@
   /* ---------- 최근 거래 자동 덧붙임(calc #411) ----------
      도구 인자의 종류 → 공용 목록 종류(assets/trade-list.js KINDS). 토지·공장·상권 임대·청약은 개별 계약 공개 목록이 없거나(토지) 거래가 아니라(청약) 붙이지 않음 */
   const TRADE_KIND = {
-    trade_volume: { apt: 'apt', villa: 'villa', off: 'offi', shop: 'comm', building: 'bldg', house: 'house', house_rent: 'hrent', presale: 'presale', bunyang: 'presale', ipju: 'presale' },
-    nonres_rank: { building: 'bldg', shop: 'comm', offi: 'offi', villa: 'villa', house: 'house' },
+    trade_volume: { land: 'land', factory: 'indu', apt: 'apt', villa: 'villa', off: 'offi', shop: 'comm', building: 'bldg', house: 'house', house_rent: 'hrent', presale: 'presale', bunyang: 'presale', ipju: 'presale' },
+    nonres_rank: { land: 'land', factory: 'indu', building: 'bldg', shop: 'comm', offi: 'offi', villa: 'villa', house: 'house' },
     region_rank: { '': 'apt' }, price_trend: { '': 'apt' }, villa_gap: { '': 'villa' }
   };
   async function autoTrades(results, E) {
@@ -1158,10 +1184,29 @@
       if (!d1) return null;
       all = L.rowsOf(hit.k, d1, d2);
     }
-    const dong = /^[가-힣0-9]{1,10}[동리가로읍면]$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
-    const rows = L.filter(all, { dong });
+    // A missing or ambiguous village is not a request for the whole district.
+    const raw = String(a.dong || '').trim(), flat = raw.replace(/\s+/g,'');
+    if (raw && !/^[가-힣0-9]{1,24}[동리가로읍면]$/.test(flat)) return null;
+    let dong = '';
+    if (raw) {
+      const names = [...new Set(all.map(r=>String(r.dong || '').trim()).filter(Boolean))];
+      const matches = names.filter(s => s.replace(/\s+/g,'') === flat);
+      if (matches.length !== 1) return null;
+      dong = matches[0];
+    }
+    if (all.tx && all.tx.fail && all.tx.fail.length) return null;
+    let rows = L.filter(all, { dong });
+    if (hit.k === 'land' && a.jimok) {
+      const allowed = a.jimok === 'farm' ? ['답','전','과수원'] : [a.jimok];
+      rows = rows.filter(x=>allowed.includes(x.sub));
+    }
     if (!rows.length) return null;
-    return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong });
+    const groups = L.groups(hit.k, rows, {g:code, gu:((ix.sgg || {})[code] || {}).name || '', dong});
+    if (hit.k === 'land' && a.jimok) for (const g of groups) {
+      g.href = ''; // the full-list route cannot preserve the land type yet
+      g.cap += ' · ' + (a.jimok === 'farm' ? '농지' : a.jimok);
+    }
+    return groups;
   }
 
   /* ---------- 전체 ---------- */
