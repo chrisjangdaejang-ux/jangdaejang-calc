@@ -15,6 +15,7 @@
   const ARK = () => root.JDJ_ARANK || (typeof require === 'function' ? (() => { try { return require('./asst-rank.js'); } catch (e) { return null; } })() : null);
   const AFU = () => root.JDJ_AFUT || (typeof require === 'function' ? require('./assistant-future.js') : null);   // 미래 계획 상담(engine #42)
   const SR = () => root.JDJ_SWITCH_RECOMMEND || (typeof require === 'function' ? require('./asst-switch-recommend.js') : null);
+  const APC = () => root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null);   // 지번·도로명 주소 시세(대표 12/21 20:37)
   const DSC = () => root.JDJ_DSCOPE || (typeof require === 'function' ? (() => { try { return require('./asst-deal-scope.js'); } catch (e) { return null; } })() : null);   // calc #385 대화 거래 범위(종류·매수/임차·지역·금액 역할)
   /** 대화 전체 사용자 말(오래된 것 → 지금 말)로 거래 범위 읽기 — 없으면 null */
   function scopeOf(t, info, E) {
@@ -1137,10 +1138,40 @@
       try { if (o && Array.isArray(o.msgs)) addCond(o.msgs, String(text || '').trim(), o.hst, E); } catch (e) { /* 단추를 못 붙여도 답은 그대로 */ }
       return o;
     }
+    /* 지번·도로명 주소 시세(대표 2026-12-21 20:37 '심각하다' — '회진리 ○○번지 시세'에 앞 대화 세금 카드가 끼고 '번지가 가려져' 답을 못 하던 것):
+       다른 경로보다 먼저 assets/asst-parcel.js 로 공적 자료·같은 동네 실거래·추정 표를 만들고(AI 꺼져도 같은 표),
+       실제 AI 가 켜져 있으면 그 표를 근거 후보로 AI 가 문장만 씀 — 앞 대화(매입가·매도가 등)는 보내지 않음(새 주소 = 새 질문) */
+    async function parcelAnswer(t, info) {
+      const AP = APC(); if (!AP) return null;
+      const B = await AP.build(t, E).catch(() => null);
+      if (!B) return null;
+      if (B.rewrite) return { rewrite: B.rewrite, trace: { parcel: 'apt' } };
+      const msg = B.msgs[0], tr = { parcel: 1, live: false, tools: ['parcel_info'], won: 0, fail: B.fail || '' };
+      if (info.live && gw && gw.chat && B.pre && !B.fail) {
+        const T = TL();
+        try {
+          const r = await Promise.race([gw.chat({ text: t, turns: [], pending: null, tools: T.NAMES, today: E.today, hq: '', known: '', ctab: '', pre: [B.pre], preMs: 0 },
+            async name => name === 'parcel_info' ? B.pre.r : { ok: false, why: 'skip', need: ['이미 받은 parcel_info 후보 결과(표 4개)로만 답하세요'] }), new Promise(res => setTimeout(() => res(null), +(o.parcelWait || 25000)))]);
+          if (r && r.ok && String(r.text || '').length >= 60) {
+            let at = noSelfDeny(r.text); const q = String(msg.hy.t).split('\n\n').pop();
+            if (!/[?？]\s*$/.test(at.trim())) at = at.replace(/\s+$/, '') + '\n\n' + q;   // 정확도를 높일 질문 하나는 늘 끝에
+            msg.hy = Object.assign({}, msg.hy, { t: at });
+            Object.assign(tr, { live: true, won: r.won, model: r.model, rounds: r.rounds });
+          }
+        } catch (e) { /* AI 가 실패해도 표와 정해진 문장으로 답 */ }
+      }
+      return { msgs: B.msgs, hst: B.st, trace: tr };
+    }
     async function handle0(text, hst, info) {
       info = Object.assign({}, info || {});
       if (info.live == null) info.live = liveOn();
       const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
+      { const AP = APC();
+        if (AP && !info.noParcel) {
+          const fo = hst && hst.goal === 'parcel' ? AP.follow(t, hst) : null;   // 바로 앞 주소 시세 답에 이어 '월세 200만이에요'
+          if (fo) return { msgs: fo.msgs, hst: fo.st, trace: { parcel: 'follow', live: false, tools: [] } };
+          if (AP.want(t)) { const R = await parcelAnswer(t, info); if (R) return R; }
+        } }
       const sw = SR();
       if (sw) {
         const result = await sw.answer(t, info, hst, E, TL());

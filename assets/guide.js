@@ -1356,6 +1356,16 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         const RW = root.JDJ_ATOPIC ? root.JDJ_ATOPIC.rewrite(t, prev) : null;
         if (RW) { if (RW.sw) { LOG[LOG.length - 1].subj = RW.subj; bot(RW.say); TPEND = null; } t = RW.t; }
       }
+      /* 지번·도로명 주소 시세(대표 2026-12-21 20:37 '심각하다' — assets/asst-parcel.js): '○○군 ○○리 ○○번지 시세'는 다른 경로(세금 카드·단지 이름 찾기)보다 먼저
+         공적 자료(건축물대장·공시지가)·같은 동네 실거래·추정 표로. 실제 AI 가 켜져 있으면 같은 표로 AI 가 문장을 씀. 아파트면 '동 + 단지 이름 시세'로 바꿔 아래 경로로 */
+      if (t && qv === undefined && !btn && o.hybrid && root.JDJ_APARCEL && root.JDJ_APARCEL.want(t) && !(ST && ST.id && !ST.done && ST.asked)) {
+        const ty = { who: 'bot', t: '…', typing: 1, stage: 'ai' }; LOG.push(ty); paint();
+        let H = null; try { H = await o.hybrid(t, { first: 1, btn: false, hq: '', users: usersOf(prev), bots: botsOf(prev), turns: [] }); } catch (e) { H = null; }
+        { const k = LOG.indexOf(ty); if (k >= 0) LOG.splice(k, 1); }
+        stat('guide_parcel', { v: H && H.msgs ? 'ok' : H && H.rewrite ? 'apt' : 'fb' });
+        if (H && H.msgs && H.msgs.length) { H.msgs.forEach(m => LOG.push(Object.assign({ id: uid(), at: Date.now() }, m))); ST = null; TPEND = null; save(); paint(); return; }
+        if (H && H.rewrite) t = String(H.rewrite);
+      }
       /* 이어 묻는 짧은 말(engine #239 — 대표 12/9 15:38 '자연스러운 연속 상담', assets/asst-ctx.js, 비용 0원): 방금 답한 단지·지역·면적·시세를 이어 받아
          '그럼 전세는?'→'잠실엘스 84㎡ 전세 시세', '59는?'→'래미안대치팰리스 59㎡ 시세', '강남구는?'(지역 시세 뒤)→'강남구 아파트 전세 시세', '대출 얼마나 나와?'→'32억 원 아파트 대출…',
          '옆 단지랑 비교해줘'→ 같은 동·같은 면적대 단지 시세 나란히(nearAnswer). 길잡이·조건 찾기·지역 되묻기·주제 상담이 묻는 중이면 그쪽이 먼저 */
