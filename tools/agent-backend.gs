@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v194 변경 요약 한 줄(대표 12/21 지번 시세 운영 확인 후속): 필지 전체 조회(landAddr full=1) — 건물이 없는 땅도 주소·시군구·읍면을 돌려줌(공시지가 창구가 막혀 있으면 예전엔 source_down 으로 답을 못 함 — 모현읍·홍천 임야), 단지 안 가장 큰 동이 상가여도 아파트 동이 있으면 apt(단지 이름·동 수·세대) 칸(대치동 316). 새 유료 API·새 비밀값 없음. 자동 배포. 되돌리기: v193. 시험: node tools/asst-parcel-test.js
  * v193 변경 요약 한 줄(대표 2026-12-21 21:35 'AI 의 분석·표현은 자유롭게, 사실과 숫자의 근거는 집예보가 통제' · ChatGPT 진단 engine #464 7911858291): 내 비서 실제 AI 지시문 LLM_SYS 규칙 58(근거 묶음 — 특정 물건·단지·지역의 실제 값이 도구 결과·참고 후보에 있으면 확정 근거로, 비교·해석·판단·위험·한계를 900~1,500자로 자유롭게, 숫자는 근거 값과 그 계산만, 인근 거래·희망가·앞 대화 숫자를 시세와 섞지 않기, 미래 예측 금지 유지)·규칙 27 의 600자는 단순 질문만. 필지 전체 조회(bldFull)는 한 번에 받기가 막히면 하나씩, 그래도 표제부가 없으면 예전 표제부 한 동으로(12/21 운영 첫 조회 source_down) + 원인 칸 bxErr(값 없음). 새 유료 API·새 비밀값 없음. 자동 배포. 되돌리기: v192. 시험: node tools/asst-parcel-test.js
  * v192 변경 요약 한 줄(대표 2026-12-21 20:37 '심각하다' — 지번 시세 질문에 집예보 자료를 못 씀): 필지 조회 landAddr 에 full=1(내 비서 지번·도로명 시세 답 — assets/asst-parcel.js)을 더함 — 같은 건축HUB 건축물대장 서비스(이미 승인)로 표제부 전체 칸(대지면적·건축면적·건폐율·용적률·사용승인일·주차·건물 이름·동 수 합계), 부속 지번(getBrAtchJibunInfo), 지역·지구(getBrJijiguInfo — 용도지역), 층별 개요(getBrFlrOulnInfo)를 한 번에(fetchAll) 받고, 법정동 코드 앞 10자리·읍면동·리 이름을 함께 돌려줌. 브이월드가 막히면(구글 서버 해외 차단) 10분 동안 다시 부르지 않고, 개별공시지가·토지특성·토지이용계획은 공공데이터포털 국가공간정보(국토교통부, 무료 — apiProbe 의 land_price·land_feat·land_use 상태로 활용신청 확인) 주소로 한 번 더 시도. full 에서는 건물 에너지 조회를 건너뜀(속도). 주소·지번·PNU 저장·기록 없음(캐시 키 PNU 6시간 그대로). 새 유료 API·새 비밀값 없음. 자동 배포. 되돌리기: v191. 시험: node tools/asst-parcel-test.js
  * v191 변경 요약 한 줄(대표 2026-12-21 10:45 '직거래라고 표기하고 그다음 거래들도 언급해주자'): 모닝 브리핑 메일 동네 대표 거래 줄의 신고가를 금액 순(특수 거래 의심은 뒤)으로, 1위 신고가가 직거래면 '(신고가·직거래)'로 밝히고 그다음 중개 거래 신고가를 바로 이어 보여 줌. 오늘의 한 줄·전국 줄은 엔진 #454 문장 그대로(가장 비싼 신고가 직거래 포함 + 중개 거래 1~2건). 새 자료·새 비밀값 없음. 자동 배포. 되돌리기: v190. 시험: node tools/brief-test.js
@@ -14529,7 +14530,8 @@ function landAddr(p) {
     t.ri = ws.filter(w => /[가-힣]리$/.test(w)).pop() || '';
     if (t.bld && t.bx && t.bx.main) { const lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null; if (!t.stdval) { const sv = bldStdVal(t.bx.main, lw || 1000000, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy')); if (sv) { sv.locAssumed = !lw; t.stdval = sv; } } }
   }
-  if (!t.price && !t.house && !t.feat && !t.rules && !t.bld) return { ok: false, err: 'source_down', label: g.label };   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
+  if (!t.price && !t.house && !t.feat && !t.rules && !t.bld && !(full && t.sgg)) return { ok: false, err: 'source_down', label: g.label };   // v194 full: 건물 없는 땅은 주소·시군구만으로도 돌려줌(화면이 같은 동네 토지 거래로 답 — 모현읍·홍천 임야 운영 확인)
+  if (full && !t.bld) t.noBld = 1;   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
   return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
     src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + (t.nsdi ? '국토교통부 국가공간정보(공공데이터포털) 토지특성·개별공시지가·토지이용계획' : '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획') + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
 }
@@ -14558,6 +14560,7 @@ function bldFull(pnu) {
     .filter(x => x.area > 0).sort((a, c) => c.area - a.area);
   const o = { n: b.length, main: b[0] || null, tot: Math.round(b.reduce((s, x) => s + x.area, 0) * 100) / 100, plat: b.length ? Math.max.apply(null, b.map(x => x.plat || 0)) || null : null,
     park: b.reduce((s, x) => s + x.park, 0), hh: b.reduce((s, x) => s + x.hh, 0), dongs: b.slice(0, 6).map(x => [x.dong || x.name || '', x.use, x.area, x.floors]) };
+  { const ap = b.filter(x => /공동주택|아파트/.test(x.use + ' ' + x.useEtc) && !/다세대|연립/.test(x.use + ' ' + x.useEtc)); if (ap.length) o.apt = { name: (ap.find(x => x.name) || ap[0]).name, n: ap.length, hh: ap.reduce((s, x) => s + x.hh, 0) }; }   // v194 단지 안 가장 큰 동이 상가여도 아파트 단지로(대치동 316 운영 확인)
   if (at && at.length) o.atch = at.slice(0, 8).map(x => ({ san: String(x.atchPlatGbCd) === '1' ? 1 : 0, bun: +x.atchBun || 0, ji: +x.atchJi || 0, same: String(x.atchBjdongCd || '') === pnu.slice(5, 10),
     pnu: String(x.atchSigunguCd || pnu.slice(0, 5)) + String(x.atchBjdongCd || pnu.slice(5, 10)) + (String(x.atchPlatGbCd) === '1' ? '2' : '1') + ('0000' + (+x.atchBun || 0)).slice(-4) + ('0000' + (+x.atchJi || 0)).slice(-4) })).filter(x => x.bun > 0);
   if (jj && jj.length) { const m = {}; jj.forEach(x => { const k = String(x.jijiguCdNm || x.etcJijigu || '').trim(); if (k && !m[k]) m[k] = String(x.jijiguGbCdNm || ''); }); o.zones = Object.keys(m).slice(0, 8).map(k => [k, m[k]]); }
@@ -15783,7 +15786,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v193';
+const SERVER_VERSION = 'v194';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
