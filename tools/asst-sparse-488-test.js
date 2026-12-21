@@ -60,6 +60,15 @@ const kDate = d => `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6)}일`
   /* ⑤ 다른 종류(단독·토지·빌라) — 군 지역도 실제 자료로 */
   A = await ask('울릉군 단독주택 가격');
   t('울릉군 단독주택: 실제 거래 목록', A && A.kind === 'kind_trades' && A.card.ex2.length >= 3 && /\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2}/.test(A.card.head), A && A.card);
+  /* 대표 12/21 09:05 — 직거래도 빼지 않고 모든 거래 그대로(직거래 표기) */
+  A = await ask('울릉군 단독주택 가격');
+  { const H = FX['house/47940'].rt.filter(r => r[7] > 0).sort((a, b) => b[0] - a[0]), from = A.card.head.match(/(\d{4})\.(\d{2})\.\d{2}~/), fr = from ? from[1] + from[2] : '', R = H.filter(r => String(r[0]).slice(0, 6) >= fr), nd = R.filter(r => /직거래/.test(r[8] || '')).length;
+    const u = R.map(r => r[5] > 0 ? r[7] / r[5] : 0).filter(v => v > 0).sort((a, b) => a - b), m = u[Math.floor((u.length - 1) / 2)];
+    const wonK = v => { v = Math.round(v); const e = Math.floor(v / 10000), mm = v % 10000; return e ? `${e.toLocaleString('ko-KR')}억${mm ? ` ${mm.toLocaleString('ko-KR')}만` : ''} 원` : `${mm.toLocaleString('ko-KR')}만 원`; };
+    t('울릉군 단독: 직거래 빼지 않음 — 3.3㎡당 가운데 값 = 직거래 포함 전체', !/직거래 제외/.test(A.card.ex) && A.card.ex.includes(`대지 3.3㎡당 가운데 값은 ${wonK(m * 3.3058)}`) && A.card.ex.includes(`직거래 ${nd}건 포함`), [A.card.ex, wonK(m * 3.3058), nd]);
+    t('울릉군 단독: 목록에 직거래 표기', A.card.ex2.some(r => /직거래/.test(r[0])), A.card.ex2); }
+  A = await ask('울릉군 빌라 매매 가격');
+  t('울릉군 빌라: 직거래 포함 표기(직거래 제외 문구 없음)', A && !/직거래 제외/.test(JSON.stringify(A.card)) && /직거래 \d+건 포함/.test(A.card.ex), A && A.card.ex);
   A = await ask('청송군 토지 평당가');
   t('청송군 토지: 지목별 3.3㎡당 값 · 기간 실제 날짜', A && A.kind === 'kind_land' && /\d{4}년 \d+월 1일~\d{4}년 \d+월 \d+일 계약/.test(A.card.head), A && A.card.head);
   t('청송군 토지: 만 원 미만 값이 "0만 원"으로 뭉개지지 않음', A && !/(^|[^\d,])0만 원/.test(JSON.stringify(A.card)) && A.card.ex2.some(r => /천 원/.test(r[1])), A && A.card.ex2);
