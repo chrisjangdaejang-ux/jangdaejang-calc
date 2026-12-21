@@ -526,7 +526,11 @@
         const moneyOk = qm.every(x => userMoney.has(+x.v) || priorMoney.has(+x.v) || (+x.v < 10000 && bare.has(+x.v)));
         /* 맨 숫자로 옮긴 금액('1억 5천' → 15000(만 원)·150000000(원))도 사용자·앞 결과 금액이면 통과(같은 시험 calc_card ask_user 85건) */
         const asMoney = d => userMoney.has(+d) || priorMoney.has(+d) || (+d >= 10000 && +d % 1 === 0 && (userMoney.has(+d / 10000) || priorMoney.has(+d / 10000)));
-        ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d) || asMoney(d));
+        /* 계산기 식의 단위 바꾸기 상수와 사용자 수에서 바로 나오는 수(#367 12/21 CG05·CG04 — '4억 ÷ 5억 × 100'(%로 바꾸기)·'× 10개월 ÷ 12개월'(공실 2개월 → 12 − 2)이
+           지어낸 값으로 막혀 ask_user → '계산 결과를 확인할 수 없어 비율 숫자는 빼고'로 끝남): 100·12 와, 사용자·앞 결과 수 두 개의 합·차(12개월 − 공실 2개월)는 통과 */
+        const KC = name === 'calc_card' ? [100, 12] : [], baseN = name === 'calc_card' ? [...new Set((allN.match(/\d+(?:\.\d+)?/g) || []).map(Number).filter(x => x > 0 && x <= 1200).concat(KC))].slice(0, 40) : [];
+        const derived = d => baseN.some(a => baseN.some(b => a !== b && (Math.abs(a - b) === +d || (a + b === +d && +d <= 1200))));
+        ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d) || asMoney(d) || KC.indexOf(+d) >= 0 || (name === 'calc_card' && derived(d)));
       }
       /* 단지: 앞 danji_find 결과이거나, 같은 이름 후보가 여럿(many)일 때 그 후보 중 하나(12/16 일반 AI 비교 — '은마 전세가율'에서 AI 가 후보 중 대치동 은마를 골랐는데 막혀 되물음) */
       else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && ((p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt) || (p.r.why === 'many' && p.r.value && Array.isArray(p.r.value.cands) && p.r.value.cands.some(c => c.code === v.code && c.apt === v.apt && (!v.dong || c.dong === v.dong)))));
@@ -814,7 +818,7 @@
   }
   const AMT = '\\d[\\d,.]*\\s*(?:억(?:\\s*\\d[\\d,]*\\s*(?:천\\s*만?|만))?|천\\s*만|천|만)\\s*원?';
   const KNOWN = [
-    [/(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '현금'],
+    [/(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)\s*(?:은|는|이|가|을|를|도|만)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '현금'],
     [/(연봉|연\s*소득|소득|월급)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '소득'],
     [/(남은\s*대출|대출\s*잔액|대출)\s*(?:은|는|이|가|을|를|도)?\s*(?:약\s*)?(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '대출'],
     [/(전세)\s*(?:은|는|이|가|을|를|도)?\s*(\d[\d,.]*\s*(?:억(?:\s*\d[\d,]*\s*(?:천\s*만?|만))?|천\s*만|천|만)\s*원?)/, '전세'],
@@ -830,6 +834,8 @@
     users.forEach(u0 => {
       /* 정정 '현금 9억 아니고 7억이에요'·'연봉 5천 말고 6천' → 뒤 금액(12/10 실제 AI 시험: 앞 금액 9억을 기억해 정정 전 값으로 다시 계산) */
       const fromAmts = [];
+      /* 한글 숫자 금액('현금일억오천'·'현금만 일억으로')을 숫자로 — 앞에서 말한 1억 5천이 정정 뒤에도 남아 계산 도구 질문에 '현금 1억5천'이 붙던 것(#367 12/21 S14123-P06 i14) */
+      u0 = String(u0).replace(/(?<![기추수천백조])([일이삼사오육칠팔구])\s*억(?!울)(?:\s*([일이삼사오육칠팔구])\s*천(\s*만)?)?/g, (m, a, b, c) => { const D = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 }; return `${D[a]}억${b ? ` ${D[b]}천${c ? '만' : ''}` : ''}`; });
       const u = String(u0).replace(new RegExp(AMT + '\\s*(?:이|가)?\\s*(?:아니(?:고|라|구|구요|에요)|말고|가\\s*아니라)\\s*,?\\s*', 'g'), m0 => { const a0 = new RegExp('^' + AMT).exec(m0); if (a0) fromAmts.push(a0[0].replace(/\s+/g, ' ').trim()); return ''; });
       KNOWN.forEach(([re, k]) => {
         const m = re.exec(u); if (!m) return;
