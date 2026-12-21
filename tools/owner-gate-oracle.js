@@ -106,6 +106,9 @@ function expectLine(d, S, hist, today) {
 /** 화면 한 줄 글자 → 칸별로 쪼개기(독립 해석). 못 읽으면 {bad:true} */
 function parseLine(txt, label) {
   const out = { raw: txt, label: null };
+  /* 12/22: 단지 이름 끝 따옴표(예: 루원시티SKLeaders') 가 화면에서 엔티티·다른 따옴표로 바뀌면 같은 줄인데도 실패로 보던 것 — 따옴표 종류를 맞춰 비교 */
+  const nq = x => String(x).replace(/&#39;|&apos;|&#x27;/g, "'").replace(/[\u2018\u2019\u02BC`´]/g, "'");
+  txt = nq(txt); label = nq(label);
   const pre = label + ' · ';
   if (!String(txt).startsWith(pre)) { out.bad = '줄이 단지 이름으로 시작하지 않음'; return out; }
   out.label = label; const rest = txt.slice(pre.length);
