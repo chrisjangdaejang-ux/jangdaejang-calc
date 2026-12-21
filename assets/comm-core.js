@@ -174,7 +174,7 @@
   /** 원 → '1,438억 원' */
   function eokWon(v) {
     if (v == null || !isFinite(v)) return '-';
-    const e = v / 1e8; return e >= 1 ? `${Math.round(e).toLocaleString()}억 원` : `${Math.round(v / 1e4).toLocaleString()}만 원`;
+    const e = v / 1e8; return Math.round(v / 1e4) >= 1e4 ? `${Math.round(e).toLocaleString()}억 원` : `${Math.round(v / 1e4).toLocaleString()}만 원`;
   }
   function skSummary(rows) {
     const r = skRows(rows).filter(x => x.c != null);

@@ -283,8 +283,15 @@
     for (var i = 0; i < blocked.length; i++) { if (blocked[i]) { top = i; free = 0; } else if (top >= 0) { free += step; if (free >= need) break; } }
     return top < 0 ? base : (top + 1) * step + 8;
   }
+  /* 다른 상세 창(aria-modal — 분양 상세 등)이 떠 있으면 '의견' 단추·안내 말풍선을 숨김: 창 아래쪽 글자를 가리지 않게(제미나이 T-1 B03·B07, calc #481) */
+  function modalOpen() {
+    var ms = document.querySelectorAll('[aria-modal="true"]');
+    for (var i = 0; i < ms.length; i++) { var m = ms[i]; if (m.id === 'jrp-bg' || (m.closest && m.closest('#jrp-bg'))) continue; if (!m.hidden && m.getClientRects().length && root.getComputedStyle(m).visibility !== 'hidden') return true; }
+    return false;
+  }
   function place() {
     var b = document.getElementById('jrp-tab'); if (!b || b.hidden || document.getElementById('jrp-bg')) return;
+    var mo = modalOpen(); b.style.display = mo ? 'none' : ''; var h0 = document.getElementById('jrp-hint'); if (h0) h0.style.display = mo ? 'none' : ''; if (mo) return;
     var vw = document.documentElement.clientWidth || root.innerWidth, vh = root.innerHeight, step = 6, bl = [], lim = Math.round(vh * 0.55);
     b.style.visibility = 'hidden';
     for (var d = 2; d <= lim; d += step) bl.push(fixedAt(vw - 24, vh - d, b) || fixedAt(vw - 110, vh - d, b));
@@ -316,6 +323,7 @@
     function later(ms) { clearTimeout(st); st = setTimeout(function () { try { place(); } catch (e) {} }, ms); }
     root.addEventListener('scroll', function () { later(160); }, { passive: true });
     root.addEventListener('resize', function () { later(160); });
+    try { if (root.MutationObserver) var mf = function () { later(40); }; new root.MutationObserver(mf).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-modal'] }); new root.MutationObserver(mf).observe(document.body, { childList: true }); } catch (e) {}   // 상세 창이 열리고 닫힐 때(B03)
     try { var te = document.getElementById('toEnd'); if (te && root.MutationObserver) new root.MutationObserver(function () { later(30); }).observe(te, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); } catch (e) {}   // 내 비서 '맨 아래로' 단추가 나타나고 사라질 때
     later(300); setTimeout(function () { later(0); }, 1800);
     setTimeout(function () { try { hint(); } catch (e) {} }, 2500);   // 처음 방문 한 번만

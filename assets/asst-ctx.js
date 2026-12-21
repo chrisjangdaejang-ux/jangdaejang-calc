@@ -32,7 +32,7 @@
   const kstDay = ms => new Date((+ms || 0) + 9 * 3600e3).toISOString().slice(0, 10);
   const bandNum = b => { const m = /(\d{2,3})/.exec(String(b || '')); return m ? +m[1] : 0; };
   const bandTxt = b => { const n = bandNum(b); return n ? n + '㎡' : ''; };
-  const eok = v => { v = Math.round(+v || 0); if (!(v > 0)) return ''; const e = Math.floor(v / 10000), r = Math.round((v % 10000) / 100) * 100; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만` : e ? `${e}억` : `${r.toLocaleString('ko-KR')}만`; };
+  const eok = v => { v = Math.round(+v || 0); if (!(v > 0)) return ''; v = Math.round(v / 100) * 100; const e = Math.floor(v / 10000), r = v % 10000;   /* 100만 단위 반올림 먼저 — '1억 10,000만' 자리올림 방지(calc #481) */ return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만` : e ? `${e}억` : `${r.toLocaleString('ko-KR')}만`; };
 
   /* ---------- ① 대상 ---------- */
   /** 비서 답 한 줄 → 문맥(cx) 또는 null. cx 모양: { kind:'danji'|'region', dj?:{code,dong,apt,band,sd}, rg?:{n}, deal:'sale'|'jeonse'|'wolse', px?(만 원), ym?('2026년 11월') } */

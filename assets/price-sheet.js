@@ -37,7 +37,9 @@
   /* 평형(공급면적) — 대표 2026-12-20 13:12 "평당가는 평형 기준으로 말하니 평형을 전용 앞에, 평당가는 평형·전용 두 기준".
      엔진 supply/{구}.json(건축물대장 전용 + 주거공용) 값 그대로, 거래 전용면적과 0.005㎡ 안으로 하나만 맞을 때만(assets/trade-list.js supOf 와 같은 규칙). 없으면 '평형 확인 중' */
   const SUPX = {};
-  const supLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? get('sp' + sgg, DATA + 'supply/' + sgg + '.json', j => (SUPX[sgg] = j && j.u ? j : { u: {} })).catch(() => null) : Promise.resolve(null);
+  /* 전국 수집 중이라 아직 파일이 없는 구(supply/index.json 의 files:false)는 받지 않고 바로 '평형 확인 중' — 콘솔 404 없이(제미나이 T-1 B01, calc #481) */
+  const supHave = sgg => get('spi', DATA + 'supply/index.json', j => j).then(j => { const e = j && j.sgg && j.sgg[sgg]; return !(e && e.files === false); }).catch(() => true);
+  const supLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? supHave(sgg).then(h => h ? get('sp' + sgg, DATA + 'supply/' + sgg + '.json', j => (SUPX[sgg] = j && j.u ? j : { u: {} })) : null).catch(() => null) : Promise.resolve(null);
   /* 이번 달(신고 중) 아파트 매매 계약 — 대표 반복 지시(12/20) '거래 목록은 실제 마지막 계약일까지'. 엔진 scripts/apt_recent.py 의 price_recent/{구}.json.
      시세(중간값)·점수에는 쓰지 않고 개별 거래 목록에만 더함. 규칙은 assets/trade-list.js recentOf 와 같음(시세 파일 끝 달 다음 날부터, 같은 평형 구간, 해제 제외) */
   const RECX = {}, PTO = {};
