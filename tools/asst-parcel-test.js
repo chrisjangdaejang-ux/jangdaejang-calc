@@ -27,7 +27,7 @@ ok(W('공시가격 1,800,000,000원짜리 1주택 종부세 계산해 주세요'
 /* 가짜 공적 자료(서버 v192 모양) — 숫자·지번은 가짜 */
 const J0 = { ok: true, v: 192, label: '전남광주통합특별시 장흥군 회진면 회진리 123-4', road: '전남광주통합특별시 장흥군 회진면 회진로 400-1', many: false, asOf: '2026-12-21', stored: [],
   bld: { n: 1, use: '제1종근린생활시설', struct: '철근콘크리트구조', area: 470.5, year: 1991, floors: 2, under: null },
-  bx: { n: 1, tot: 470.5, plat: 520, park: 2, main: { use: '제1종근린생활시설', struct: '철근콘크리트구조', area: 470.5, year: 1991, day: '1991-05-02', floors: 2, under: null, name: '', bc: 45.2, vl: 90.4 },
+  bx: { scopeConfirmed: true, n: 1, tot: 470.5, plat: 520, park: 2, main: { regstrGbCdNm: '일반', use: '제1종근린생활시설', struct: '철근콘크리트구조', area: 470.5, year: 1991, day: '1991-05-02', floors: 2, under: null, name: '', bc: 45.2, vl: 90.4 },
     atch: [{ san: 0, bun: 125, ji: 2, same: true, pnu: '1277038025101250002', area: 50, jimok: '대' }], zones: [['계획관리지역', '지역']], floors: [['지상', 1, '소매점', 260.1], ['지상', 2, '사무소', 210.4]] },
   feat: { year: '2026', area: 470, jimok: '대', zone: '계획관리지역' }, price: [['2026', 120000]],
   stdval: { per: 300000, total: 141150000, f: { base: 860000, struct: 1, use: 1.12, loc: 0.84, rest: 0.235, age: 35 }, year: 2026 },
@@ -62,7 +62,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(!/(헤이집|밸류맵|디스코|부동산플래닛|네이버|직방|다방|실시간)/.test(all), '다른 서비스 이름·실시간 말 없음');
   ok(hy.links && /^trades\/\?k=bldg&g=12770&d=%ED%9A%8C%EC%A7%84%EB%A9%B4&from=20231221$/.test(hy.links[0].href), '거래 더 보기 링크');
   const preS = JSON.stringify(B.pre), stS = JSON.stringify(B.st);
-  ok(!/123-4|125-2|400-1|회진로/.test(preS) && /번지 가림/.test(preS) && preS.length < 1500, 'AI 근거에 지번·도로명 번호 없음(1,400자 안)');
+  ok(!/123-4|125-2|400-1|회진로/.test(preS) && !/번지 가림/.test(preS) && preS.length < 1500, 'AI 근거에 지번·도로명 번호 없음(1,400자 안)');
   ok(!/123|회진리|회진로/.test(stS) && B.st.mid === B.est.mid, '대화 상태에는 숫자·읍면만');
 
   /* ③ 혼합 비서: AI 켜짐 — 앞 대화 세금 숫자를 보내지 않고 표를 근거로 */

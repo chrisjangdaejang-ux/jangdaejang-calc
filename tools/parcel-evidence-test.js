@@ -1,0 +1,82 @@
+// #470. Full handler → gateway → captured request. Offline response transport.
+// Only the existing published district trades are real. All subjects are synthetic.
+'use strict';
+const assert = require('node:assert/strict');
+const H = require('../assets/assistant-hybrid.js');
+const AP = require('../assets/asst-parcel.js');
+const GW = require('../assets/llm-gateway.js');
+const G = require('../assets/guide-core.js');
+const R = require('../assets/asst-rule-tools.js');
+const L = require('../assets/trade-list.js');
+const FX = require('./parcel-1221-fixture.json');
+const address = '가상군 예시면 예시리 ' + [416, 6].join('-');
+const query = address + '번지 시세 알려줘';
+const today = '2026-12-21';
+const info = {first:1, live:true, turns:[{r:'u',t:'토지 7억에 팔면 양도세는?'},{r:'b',k:'card',t:'분양가 17억'}]};
+const checked = '집합건물이라 호실별 전유면적과 대지권을 확인하기 전에는 시세를 추정하기 어렵습니다.';
+let runs = 0;
+function subject(type, floor=120) {
+  return {ok:true, asOf:today, label:address, sgg:'12770', emd:'회진면',
+    feat:{area:200,jimok:'대'}, bx:{n:1,plat:200,tot:floor,atch:[],
+      main:{area:floor,regstrGbCdNm:type,use:'제1종근린생활시설',year:2000,floors:1}}};
+}
+global.fetch = () => {throw Error('unexpected network request');};
+async function run(j, answer=checked, broken=false, t=query) {
+  const E = {today, G, rules:R.make({G}), landAddrFull:async a=>{assert.equal(a,address);return j;},
+    parcelTx:async (k,c)=>{
+      assert.equal(c,'12770');
+      const a=(FX[k]||[]).map(x=>L.txRow(k,x)).sort((a,b)=>+b.date- +a.date);
+      if(broken==='error')throw Error('temporary failure');
+      if(broken===k)a.tx={fail:['missing']};
+      return a;
+    }};
+  const delivered=[], screen=[];
+  global.JDJ_ASTREAM_VIEW = v=>screen.push(v);
+  const gw=GW.create({on:true, provider:'server', pub:true, dev:'offline', limits:{msLive:300}, post:async(o,h)=>{
+    if(o.start)delivered.push(o.start);
+    if(h?.onDelta)h.onDelta('가려진 번지입니다. 분양가 17억입니다.');
+    return {ok:true,step:'final',text:answer};
+  }});
+  gw.state.srvLive=true;
+  const r=await H.create({gw,E,parcelWait:500}).handle(t,null,info);
+  assert.deepEqual(screen,[]);
+  assert.doesNotMatch(JSON.stringify(delivered), /416-6|예시리|양도세|분양가|17억|7억에/);
+  assert.equal(r.msgs.length,1);
+  const card=r.msgs[0].hy;
+  if(r.trace.priceHold){
+    assert.equal(AP.follow('보증금 5천에 월세 250',r.hst),null);
+    assert.doesNotMatch(JSON.stringify(card),/가려|양도세|분양가|희망가|추정 금액|수익률|억|만원|만 원|88%|9900/);
+    assert.match(delivered[0].cand,/총액 산정 보류/);
+  }
+  ++runs;
+  return {r,card,packet:delivered[0]};
+}
+(async()=>{
+  const a=await run(subject('집합')), b=await run(subject('집합',990));
+  assert(a.r.trace.live && a.r.trace.priceHold && b.r.trace.priceHold);
+  assert.match(a.card.t,/집합건물이라/);
+  assert.notDeepEqual(a.packet,b.packet);
+  assert.match(a.packet.cand,/120㎡/);assert.match(b.packet.cand,/990㎡/);
+  assert.match(a.packet.cand,/6건 중 직거래 5건/);
+  const missing=await run(subject(''),'일반·집합 구분을 확인해야 해요.');
+  assert.match(missing.packet.cand,/일반·집합 미확인/);
+  const general=await run(subject('일반'),'비교 거래에 근거한 추정치이며 실제 매매가와 다를 수 있습니다.');
+  assert(!general.r.trace.priceHold && general.r.trace.live);
+  assert.match(JSON.stringify(general.card.tradeTables),/추정 금액/);
+  for(const k of ['land','bldg','error'])assert.match((await run(subject('일반'),'일부 자료가 누락되어 확인이 필요합니다.',k)).packet.cand,/일부 거래 자료/);
+  for(const [patch,reason] of [[{n:2},/여러 동/],[{plat:300},/합계가 달라/],[{atch:[{}]},/부속 필지/],[{atch:[{area:15}],plat:215},/매매 포함/]]){
+    const j=subject('일반');Object.assign(j.bx,patch);
+    assert.match((await run(j,'매매 범위 확인이 필요합니다.')).packet.cand,reason);
+  }
+  const asked=await run(subject('집합'),checked+' 대상은 어느 호실인가요? 매매 범위를 확인해 주세요.');
+  assert.equal(asked.card.t.split('?').length,2);
+  const many=await run({...subject('일반'),many:true});
+  assert(!many.packet && many.r.trace.fail==='many');
+  for(const text of ['집합건물 시세는 9억 원으로 확인됩니다.','집합건물은 삼억 원으로 확인됩니다.',
+    '집합건물의 대지면적은 120㎡, 연면적은 200㎡로 확인됩니다.', '번지가 가려져 확인이 어렵습니다.',
+    '집합건물도 분양가를 확인하세요.', '집합건물의 수익률은 88%로 확인됩니다.']){
+    const f=await run(subject('집합'),text);
+    assert(!f.r.trace.live && f.r.trace.priceHold && !f.card.t.includes(text),text);
+  }
+  console.log('PASS #470 evidence, '+runs+' offline turns. Real handler and gateway, fixture transport.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -51,7 +51,7 @@
     if (!/\d/.test(addr) || addr.length < 5) return null;
     return { addr, kind };
   }
-  const PRICE_W = /(시세|얼마|가격|가치|값|매매|팔면|팔리|살\s*수|사도|감정|평가|정보|알려|조회|확인|어때|어떤|분석|궁금|봐\s*줘|봐줘|보여|살펴|검토|투자|수익|임대료|월세)/;
+  const PRICE_W = /(시세|실거래|얼마|가격|가치|값|매매|팔면|팔리|살\s*수|사도|감정|평가|정보|알려|조회|확인|어때|어떤|분석|궁금|봐\s*줘|봐줘|보여|살펴|검토|투자|수익|임대료|월세)/;
   const TAX_ONLY = /(양도세|양도소득세|취득세|증여세|상속세|재산세|종부세|종합부동산세|보유세|대출|등기|명의|소유자|주인)/;
   /** 이 말이 주소 시세·정보 질문인가 — 주소만 적어도 맞음(세금·대출만 묻는 말은 기존 경로) */
   function want(t) {
@@ -85,10 +85,10 @@
   const zoneKey = z => String(z || '').replace(/\s/g, '').replace(/지역$/, '');
   /** 같은 읍면동 → 모자라면(2건 미만) 같은 시군구의 같은 용도지역 → 그래도 모자라면 시군구 전체. 지분 거래는 뺌 */
   function scope(rows, j, kind, emd, zone, jimok) {
-    const ok = rows.filter(r => r && +r.amt > 0 && !r.share);
+    const ok = rows.filter(r => r && +r.amt > 0 && !r.share && !r.cancelled && !r.canceled && !r.cancel);
     const zk = zoneKey(zone), jm = String(jimok || '');
     const sameD = r => emd && (r.dong === emd || String(r.dong || '').split(' ').indexOf(emd) >= 0);
-    const zoneOk = r => !zk || zoneKey(r.zone).indexOf(zk) >= 0 || zk.indexOf(zoneKey(r.zone)) >= 0;
+    const zoneOk = r => !zk || zoneKey(r.zone) === zk;
     const jmOk = r => kind !== 'land' || !jm || r.sub === jm;
     const tries = [
       { f: r => sameD(r) && zoneOk(r) && jmOk(r), s: `같은 ${emd}${zk ? `·같은 용도지역(${zk})` : ''}` },
@@ -99,7 +99,7 @@
     return { rows: ok.filter(tries[3].f), scope: '같은 시·군·구' };
   }
   async function loadKind(kind, code, from, E) {
-    if (E && typeof E.parcelTx === 'function') return E.parcelTx(kind, code, from);
+    if (E && typeof E.parcelTx === 'function') { try { return await E.parcelTx(kind, code, from); } catch (e) { return null; } }
     const L = TLS(); if (!L || !L.loadTx) return null;
     return L.loadTx(kind, code, { from }).catch(() => null);
   }
@@ -182,10 +182,63 @@
   const J2 = (w, a, b) => { const c = String(w || '').charCodeAt(String(w || '').length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };
 
   /** 조회·비교·추정 → 화면 답 한 칸(hy) + AI 근거(pre, 지번 없음) + 대화 상태(st, 숫자만) */
+  // Registration and comparison scope are independent of physical building use.
+  // The public app can still have an older cached response lacking register type.
+  function parcelReview(j, kind, S, incomplete) {
+    const bx = j.bx || {}, b = bx.main || j.bld || {}, lots = bx.atch || [];
+    const labels = [b.regstrGbCdNm,b.regstrKindCdNm,bx.regstrGbCdNm,bx.regstrKindCdNm,
+      b.category,b.register,b.regGb,b.regKind,bx.category,bx.register].filter(Boolean).join(' ');
+    const collective = /집합|전유/.test(labels) || [b.regstrGbCd,bx.regstrGbCd].some(x=>String(x)==='2') || kind==='villa';
+    const general = !collective && (/일반/.test(labels) || [b.regstrGbCd,bx.regstrGbCd].some(x=>String(x)==='1'));
+    const area = Number(bx.plat || b.plat), sum=Number(j.feat?.area)+lots.reduce((s,x)=>s+Number(x.area),0);
+    const fullLots = Number(j.feat?.area)>0 && lots.every(x=>Number(x.area)>0);
+    const missing = kind==='land' && !(bx.n===0 && !j.bld);
+    const reasons = [];
+    if (collective) reasons.push('집합건물이라 호실별 전유면적과 대지권을 확인해야 해요.');
+    else if (missing) reasons.push('건축물대장이 확인되지 않아 건물 유무를 판단하기 어려워요.');
+    else if (kind!=='land' && !general) reasons.push('건축물대장의 일반·집합 구분을 아직 확인하지 못했어요.');
+    if (bx.n>1 || j.bld?.n>1) reasons.push('같은 주소에 건물이 여러 동이라 매매 대상을 먼저 구분해야 해요.');
+    if (lots.length && (!fullLots || bx.scopeConfirmed!==true))
+      reasons.push('부속 필지 '+lots.length+'개의 면적과 매매 포함 여부를 확인해야 해요.');
+    if (area>0 && fullLots && Math.abs(area-sum)>0.005)
+      reasons.push('건축물대장 대지면적과 필지별 면적 합계가 달라요.');
+    if (incomplete) reasons.push('일부 거래 자료를 불러오지 못해 전체 거래를 비교하기 어려워요.');
+    if (!incomplete && S.rows.length<2) reasons.push('비교할 수 있는 거래가 부족해요.');
+    if (!reasons.length) return null;
+    const title = collective?'집합건물':missing?'건물 유무 미확인':general?'일반건물':kind==='land'?'토지':'일반·집합 미확인';
+    const floor = Number(bx.tot || b.area);
+    const date = /^20\d\d-\d\d-\d\d$/.test(j.asOf)?j.asOf:'미확인';
+    const checked = [['대장 구분',title]];
+    if (b.use && /^[가-힣0-9 ·()]{1,40}$/.test(b.use)) checked.push(['주용도',b.use]);
+    if (Number.isFinite(area) && area>0) checked.push(['건축물대장 대지면적',area+'㎡']);
+    if (Number.isFinite(floor) && floor>0) checked.push(['건축물대장 연면적',floor+'㎡']);
+    if (lots.length) checked.push(['부속 필지',lots.length+'개']);
+    if (j.feat?.jimok && /^[가-힣]{1,15}$/.test(j.feat.jimok)) checked.push(['지목',j.feat.jimok]);
+    if (!j.price?.length) checked.push(['개별공시지가','확인 못 함 — 부동산 공시가격 알리미에서 확인']);
+    else {
+      const last=j.price[j.price.length-1];
+      if (/^20\d{2}$/.test(last[0]) && Number(last[1])>0) checked.push(['개별공시지가('+last[0]+'년)',nk(last[1])+'원/㎡ · 공시 기준']);
+    }
+    const comparison = incomplete?'자료 일부 누락':S.rows.length?
+      KIND_T[kind]+' '+S.rows.length+'건 중 직거래 '+S.rows.filter(x=>x.direct===1).length+'건. 대상 가격 산정에서 제외':'조건에 맞는 비교 사례 부족';
+    const ask = collective?'매매 대상이 특정 호실인가요, 전 호실을 함께 매매하는 건가요?':
+      lots.length?'부속 필지도 함께 매매하시나요?':kind==='land'?'지목·면적과 건물 포함 여부를 알려 주시겠어요?':'매매하려는 건물의 범위를 알려 주시겠어요?';
+    const text = [reasons.join(' '), '현재 자료로는 매매가를 산정하지 않았어요.',ask].join('\n\n');
+    const hy = {kind:'ai',t:text,parcel:1,asOf:['공적 자료 조회 '+date],
+      src:[{t:'국토교통부 건축물대장·실거래 신고 자료'}],
+      tradeTables:[{cap:'확인한 자료와 비교 한계',head:['항목','내용'],rows:checked.concat([['추정에서 제외한 자료',comparison]])}]};
+    const pre = {tool:'parcel_info',args:{},r:{ok:true,asOf:date,basis:['국토교통부 건축물대장·실거래 신고 자료'],
+      value:{대상:Object.fromEntries(checked),비교:comparison,보류사유:reasons,판정:'총액 산정 보류. 가격과 수익률은 제시하지 말 것'}}};
+    return {msgs:[{who:'bot',hy}],pre,st:null,kind,est:null,hold:true,collective,ask};
+  }
+
   async function build(t, E, o) {
     o = o || {};
     const P = want(t) || parse(t); if (!P) return null;
+    const unresolved = () => ({msgs:[{who:'bot',hy:{kind:'ai',t:'대상 주소가 여러 곳이라 한 곳의 가격을 적용할 수 없어요. 한 곳씩 구분해 주세요.'}}],st:null,pre:null,fail:'many'});
+    if (parse(String(t).replace(P.addr,''))) return unresolved();
     let j = null; try { j = await lookup(P.addr, E); } catch (e) { j = null; }
+    if (j && j.many) return unresolved();
     const today = String((E && E.today) || new Date().toISOString().slice(0, 10)).replace(/\D/g, '');
     /* 창구가 응답하지 않을 때, 주소 말고도 단지 이름 같은 말이 있으면('대치동 316번지 은마 공시가격') 기존 경로가 이어 받게 */
     const restW = String(t || '').replace(P.addr, ' ').replace(/번지|시세|얼마|가격|매매가|알려\s*주?(세요|줘)?|주세요|좀|정보|조회|확인|이에요|인가요|[?？.!~]/g, ' ').replace(/\s+/g, '').trim();
@@ -218,11 +271,25 @@
     let rows = null, code = '', landRows = null;
     const tk = kind === 'land' ? 'land' : kind === 'villa' ? 'villa' : kind;
     for (const c of codes) { rows = await loadKind(tk, c, from, E); if (rows && rows.length) { code = c; break; } }
-    if (kind !== 'land' && code) landRows = await loadKind('land', code, from, E);
-    rows = (rows || []).filter(r => String(r.date || '') >= from);
+    if (kind !== 'land' && (code || codes[0])) landRows = await loadKind('land', code || codes[0], from, E);
+    const incomplete = !Array.isArray(rows) || !!rows.tx?.fail?.length ||
+      (kind!=='land' && (!Array.isArray(landRows) || !!landRows.tx?.fail?.length));
+    if (!Array.isArray(landRows)) landRows=null;
+    rows = (Array.isArray(rows)?rows:[]).filter(r => String(r.date || '') >= from && String(r.date || '') <= today);
     const emd = j.emd || '';
     const S = scope(rows, j, kind, emd, zone, kind === 'land' ? f.jimok : '');
-    const landS = landRows ? scope(landRows.filter(r => String(r.date || '') >= from), j, 'land', emd, zone, '대') : null;
+    const hold = parcelReview(j,kind,S,incomplete);
+    if (hold) {
+      // Unknown building status must not be represented as a confirmed empty lot.
+      if (kind==='land' && !incomplete && S.rows.length && !f.jimok) {
+        const g = {};
+        S.rows.forEach(r=>{const u=perPy(r.amt,r.area);if(u)(g[r.sub||'기타']=g[r.sub||'기타']||[]).push(u);});
+        const stats=Object.keys(g).filter(k=>g[k].length>=2).map(k=>[k,g[k].length+'건',won(Math.round(quant(g[k],0.5)))]);
+        if(stats.length)hold.msgs[0].hy.tradeTables.push({cap:S.scope+' 지목별 토지 3.3㎡당 중간값 (지역 참고용)',head:['지목','거래 수','3.3㎡당 중간값'],rows:stats});
+      }
+      return hold;
+    }
+    const landS = landRows ? scope(landRows.filter(r => String(r.date || '') >= from && String(r.date || '')<=today), j, 'land', emd, zone, '대') : null;
     const est = estimate(subj, S.rows, kind === 'land' ? S.rows : landS && landS.rows, kind === 'land' ? null : j.stdval);
     /* 표 */
     const T = [];
@@ -251,11 +318,13 @@
     const hy = { kind: 'ai', t: text, tradeTables: T, asOf: [`공적 자료 ${String(j.asOf || '').replace(/-/g, '.')} 조회`, last ? `실거래 ${dKo(first)}~${dKo(last)} 계약` : ''].filter(Boolean), src, parcel: 1 };
     if (code && shown.length) hy.links = [{ t: `${S.scope.replace(/^같은 /, '')} ${KIND_T[tk]} 거래 더 보기`, href: `trades/?k=${tk}&g=${code}${emd ? `&d=${encodeURIComponent(emd)}` : ''}&from=${from}` }];
     /* AI 근거(지번·도로명 번호 없음 — 읍면동과 숫자만, 1,400자 안) */
-    const region = String(nm).replace(/\s*(산\s*)?\d.*$/, '');
-    const pre = { tool: 'parcel_info', args: { addr: `${region} (번지 가림)` }, r: { ok: true, value: {
-      head: `${region} 필지 시세 조회 — 화면에 표 4개(필지·건물 정보, 비교 거래, 추정, ${shop ? '수익률' : '없음'})가 이미 보임. 이 숫자로만 4~6문장 요약하고 마지막에 월세·보증금 등 정확도를 높일 질문 1개`,
+
+    const pre = { tool: 'parcel_info', args: {}, r: { ok: true, asOf: j.asOf, basis: ['국토교통부 건축물대장·실거래 신고 자료'], value: {
+      head: '대상 자료와 주변 비교 사례를 구분. 추정과 실거래를 구별해 근거와 한계를 설명',
+      비교범위: {대상:KIND_T[tk], 기간:[dKo(first),dKo(last)], 거래수:S.rows.length, 직거래:S.rows.filter(r=>r.direct===1).length,
+        범위:S.scope.startsWith('같은 시')?'시군구':'읍면동', 지분:'제외'},
       subj: { 대지: areaTxt(land), 건물: what, 용도지역: zone || '확인 못 함' },
-      comps: shown.slice(0, 4).map(r => `${dKo(r.date)} ${r.sub || ''} 대지 ${nk1(r.land || 0)}㎡ 연면적 ${nk1(r.area || 0)}㎡ ${won(r.amt)}${r.direct === 1 ? ' 직거래' : ''}`),
+      comps: shown.slice(0, 4).map(r => `${dKo(r.date)} ${r.sub || ''} ${tk==='land'?'토지 '+nk1(r.area)+'㎡':'대지 '+nk1(r.land)+'㎡ 연면적 '+nk1(r.area)+'㎡'} ${won(r.amt)}${r.direct === 1 ? ' 직거래' : ''}`),
       est: est ? est.M.map(m => `${m.t} ${eok(roundMan(m.lo))}~${eok(roundMan(m.hi))} 원`).concat([`종합 약 ${won(est.mid)} 전후`]) : ['추정 못 함'],
       note: '추정이며 미래 예측 아님. 경쟁 사이트 이름 금지' } } };
     const st = { goal: 'parcel', at: Date.now(), kind, emd, land: Math.round(land), floor: Math.round(floor), mid: est ? est.mid : null, lo: est ? est.lo : null, hi: est ? est.hi : null, shop: !!shop };
