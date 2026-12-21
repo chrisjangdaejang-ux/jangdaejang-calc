@@ -972,13 +972,16 @@
     }
     return false;
   }
+  /* 대표 12/21 22:53 '외부 AI 가 직접 이해하고 집예보 수치만 넣는다' (나)단계: 시세 조회(단지·지역 매매·전월세)는 낱말 규칙이 미리 계산해 카드로 먼저 붙이지 않고
+     AI 가 질문을 이해한 뒤 market_lookup·danji_find·recent_trades 도구를 직접 부름(필지 parcel_info 는 (가)단계에서 이미). AI 장애 때 길잡이 경로는 그대로 */
+  const AI_SELF = { market_lookup: 1 };
   async function chatAnswer(gw, E, t, info, hst) {
     const shopOnly = shopRequest(t, info);
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
     const used = [];   // 이번 답에 부른 도구와 사용자가 말한 인자(조건 직접 입력해서 찾기)
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
-    const p0 = Date.now(), pre = info.noPre ? [] : (await preTools(t, info, E).catch(() => [])).filter(p => !shopOnly || p.tool !== 'budget_search'), preMs = Date.now() - p0;   // v18 미리 계산(0원)
+    const p0 = Date.now(), pre = info.noPre ? [] : (await preTools(t, info, E).catch(() => [])).filter(p => (!shopOnly || p.tool !== 'budget_search') && !AI_SELF[p.tool]), preMs = Date.now() - p0;   // v18 미리 계산(0원) · AI_SELF: AI 가 직접 부르는 조회(규칙 카드 먼저 붙이지 않음)
     /* calc #385 배포차단(12/19 실제 AI 시험 MX029·MX032): 대화 전체로 확정한 거래 범위 — 상가·건물·토지·오피스텔 매수나 전세·월세 보증금(임차)이면
        주택 매매 전용 도구(loan_limit·afford·계산기 카드의 주택 대출 시나리오)를 부르지 않고 확인 방법·조건부 안내로. 주택 매수면 지역 구분·금액 역할을 대화 기준으로 바로잡음 */
     const DS = DSC(), scope = DS ? scopeOf(t, info, E) : null, blk = DS && scope ? DS.blockOf(scope) : '';
@@ -1470,7 +1473,7 @@
     + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
 
-  const API = { rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, _autoTrades: autoTrades };
+  const API = { AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
