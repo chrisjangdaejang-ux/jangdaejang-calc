@@ -387,11 +387,13 @@
         : [per36, `${R36.length.toLocaleString('ko-KR')}건`, s36.jn ? `${won(s36.jmed)}(${s36.jn}건)` : '-', s36.wn ? `${won(s36.wdep)} · 월 ${(s36.wmon || 0).toLocaleString('ko-KR')}만 원(${s36.wn}건)` : '-'];
       if (st && Array.isArray(st.rows) && st.rows.length) { st.rows = [row36].concat(st.rows).reverse(); if (scope) st.cap = st.cap.replace(/ 기간별/, ` ${scope.trim()} 기간별`); trades.push(st); }
     }
+    /* 실제 최근 거래 5건 표(공용 table — 다른 답과 같은 칸: 계약일·단지·평형/전용·층·금액·직거래). 화면 목록(ex2)은 4줄까지라 5건은 이 표로 */
+    if (TL.table) { const tb = TL.table(kind, base, { g: codes[0], gu: many ? '' : where, dong: dong || '', from: base[Math.min(base.length, 5) - 1].date, to }); if (tb && tb.rows && tb.rows.length) { tb.href = ''; if (scope) tb.cap = tb.cap.replace(/ 최근 계약/, ` ${scope.trim()} 최근 계약`); trades.push(tb); } }
     const more = !many && TL.href ? TL.href(kind, { g: codes[0], gu: where, dong: dong || '', from: pick.fr, to }) : '';
     const links = (more ? [{ t: `최근 거래 더 보기 (${n.toLocaleString('ko-KR')}건)`, href: more }] : []).concat(deal === 'sale' ? [LK.map] : [LK.jeonse, LK.map]);
     const lines = trades.length ? trades[0].rows.map(r => r.filter(x => x && x !== '-' && x !== '평형 확인 중').join(' · ')) : [];   // AI 켜진 경로(market_lookup)용 기간별 건수 — 화면 카드에는 표로
     return { kind: 'region_' + deal, sparse: { mo: pick.mo, n, nd, from: pick.fr, to, n3: n3x },
-      card: { head, nums, ex2: latest.map(lineOf), ex, lines, trades, asOf: `${SRC} · ${TL.dateLong(to)} 계약까지` },
+      card: { head, nums, ex2: trades.length > 1 ? undefined : latest.map(lineOf), rows: latest.map(lineOf), ex, lines, trades, asOf: `${SRC} · ${TL.dateLong(to)} 계약까지` },
       links, next: few ? '단지 이름을 알려 주시면 그 단지 거래만 따로 볼게요.' : '면적이나 단지를 알려 주시면 더 좁혀 볼게요.',
       quick: deal === 'sale' ? [q(`${where} 아파트 전세 시세`, `${where} 전세`)] : [q(`${where} 아파트 매매 시세`, '매매 시세')] };
   }

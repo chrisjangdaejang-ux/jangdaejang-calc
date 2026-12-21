@@ -33,7 +33,9 @@ const kDate = d => `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6)}일`
   const nd = pick.R.filter(r => r.dir).length;
   t('영양군: 건수·직거래 건수 표기', A.card.ex.includes(`${pick.R.length}건${nd ? `(직거래 ${nd}건 포함)` : ''}`), A.card.ex);
   t('영양군: 전용 3.3㎡당 중간값 칸', A.card.nums.some(n => /3\.3㎡당/.test(n.k) && /만 원/.test(n.v)));
-  t('영양군: 실제 최근 거래 5건(날짜·단지·면적·층·금액, 직거래 표시)', A.card.ex2.length === 5 && A.card.ex2[0][0].startsWith(TL.dateKo(rows[0].d)) && A.card.ex2[0][1] === won(rows[0].p) && A.card.ex2.every(r => /전용 [\d.]+㎡/.test(r[0]) && /층/.test(r[0])) && A.card.ex2.some(r => /직거래/.test(r[0])), A.card.ex2);
+  t('영양군: 실제 최근 거래 5건 줄(날짜·단지·면적·층·금액, 직거래 표시 — AI 경로에도 넘김)', A.card.rows.length === 5 && A.card.rows[0][0].startsWith(TL.dateKo(rows[0].d)) && A.card.rows[0][1] === won(rows[0].p) && A.card.rows.every(r => /전용 [\d.]+㎡/.test(r[0]) && /층/.test(r[0])) && A.card.rows.some(r => /직거래/.test(r[0])), A.card.rows);
+  const tb = A.card.trades && A.card.trades[1];
+  t('영양군: 화면 최근 계약 5건 표(공용 표 — 다른 답과 같은 칸)', tb && tb.rows.length === 5 && /최근 계약 5건/.test(tb.cap) && JSON.stringify(tb.rows[0]).includes(TL.dateKo(rows[0].d)) && !A.card.ex2, tb);
   t('영양군: 거래가 적다고 정직하게 안내', /거래가 적어/.test(A.card.ex) && /실제 최근 거래를 함께 보세요/.test(A.card.ex), A.card.ex);
   const st = A.card.trades && A.card.trades[0];
   t('영양군: 기간별 건수 표(1개월·3개월·6개월·1년·3년)', st && st.rows.length === 5 && /^최근 1개월/.test(st.rows[0][0]) && /^최근 3년/.test(st.rows[4][0]), st && st.rows.map(r => r[0]));
@@ -54,7 +56,7 @@ const kDate = d => `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6)}일`
   A = await ask('영양군 아파트 전세 시세');
   t('영양군 전세(1건): 중간값 대신 실제 계약', A && A.kind === 'region_jeonse' && /건이에요 — 가장 최근 \d{4}년 \d+월 \d+일 전세/.test(A.card.head) && !/중간값/.test(A.card.head) && !NO.test(JSON.stringify(A.card)), A && A.card);
   A = await ask('영양군 아파트 월세 얼마야');
-  t('영양군 월세: 넓힌 기간 보증금·월세 중간값 + 최근 계약', A && A.kind === 'region_wolse' && /보증금 .+에 월 \d+만 원이에요/.test(A.card.head) && A.card.ex2.length >= 3 && /년 \d+월 \d+일 ~ /.test(A.card.ex), A && A.card);
+  t('영양군 월세: 넓힌 기간 보증금·월세 중간값 + 최근 계약', A && A.kind === 'region_wolse' && /보증금 .+에 월 \d+만 원이에요/.test(A.card.head) && A.card.rows.length >= 3 && A.card.trades.length === 2 && /년 \d+월 \d+일 ~ /.test(A.card.ex), A && A.card);
   /* ⑤ 다른 종류(단독·토지·빌라) — 군 지역도 실제 자료로 */
   A = await ask('울릉군 단독주택 가격');
   t('울릉군 단독주택: 실제 거래 목록', A && A.kind === 'kind_trades' && A.card.ex2.length >= 3 && /\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2}/.test(A.card.head), A && A.card);
