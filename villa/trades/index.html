@@ -5,7 +5,6 @@
 </style><script src="../../assets/back.js?v=8" defer></script>
 </head>
 <body><main><h1>빌라 최근 매매 실거래</h1><p id="scope" class="muted"></p><div id="ps"></div><div class="card"><p id="status" role="status">거래 자료를 불러오는 중이에요.</p><p id="note" class="notice">동네 전체의 공개 빌라 거래입니다. 재개발 구역 내부 거래 또는 현재 매물로 확인된 것은 아닙니다.</p><div class="table" id="statsTable" hidden tabindex="0" aria-label="기간별 거래량 및 대지지분 단가"><table><caption>기간별 거래량·대지지분 3.3㎡당 중간값</caption><thead><tr id="statsHead"></tr></thead><tbody id="statsRows"></tbody></table><p class="muted">공개 계약(직거래 포함) 기준. 단가 산출 가능 건수는 면적 확인분이며 거래 건수와 다를 수 있습니다.</p></div><div class="table" id="table" hidden tabindex="0" aria-label="매매 거래 목록, 가로로 스크롤 가능"><table><caption id="caption"></caption><thead><tr id="headers"></tr></thead><tbody id="rows"></tbody></table></div><div id="controls"><button id="more" type="button" hidden>50건 더 보기</button><button id="all" type="button" hidden>전체 거래 펼치기</button></div><p id="count" class="muted" aria-live="polite"></p></div><p class="muted">3.3㎡당 가격은 거래 금액 × 3.305785 ÷ 해당 면적입니다. 전용면적과 대지지분 기준 단가는 다릅니다. 재개발에서는 실제 대지지분 기준 단가가 우선이고, 전용면적은 참고용입니다. 대지지분이 확실하게 확인된 계약에서만 단가를 계산합니다. 신고 지연·취소·갱신에 따라 공개 건수가 변할 수 있습니다.</p><p class="muted">자료: <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">국토교통부 실거래가 공개시스템</a> · 집예보 집계</p></main>
-<script src="../../assets/parcel-search.js?v=1"></script><script>/* #493 번지를 알면 바로 필지 상세로(주소는 탭 안에만) */ try { window.JDJ_PSEARCH.mount(document.getElementById('ps'), {}); } catch (e) {}</script>
 <script src="../../assets/asst-redev-pick.js?v=2"></script>
 <script>
 (async function () {
@@ -40,4 +39,5 @@
   }
   $('more').addEventListener('click',()=>show(50)); $('all').addEventListener('click',()=>show(t.rows.length)); show(50);
 })();
-</script></body></html>
+</script><script src="../../assets/parcel-search.js?v=1"></script><script>/* #493 번지를 알면 바로 필지 상세로(주소는 탭 안에만) */ try { window.JDJ_PSEARCH.mount(document.getElementById('ps'), {}); } catch (e) {}</script>
+</body></html>
