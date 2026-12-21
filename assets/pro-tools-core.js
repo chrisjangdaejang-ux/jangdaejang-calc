@@ -330,7 +330,9 @@
     const ups = hc.filter(t => t.pm && !t.thin).map(t => Object.assign({ up: upOf(t) }, t)).sort((a, b) => b.up - a.up);
     const cnt = {}; R.filter(t => !t.x).forEach(t => { cnt[t.a] = (cnt[t.a] || 0) + 1; });
     const apts = Object.keys(cnt).map(a => [a, cnt[a]]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'));
-    return { n: R.length, nx: R.filter(t => t.x).length, nhi: his.length, hiClean: hc.slice().sort((a, b) => b.p - a.p), ups,
+    const hr = his.filter(t => !t.sus).sort((a, b) => b.p - a.p);   // '가장 비싼 신고가' 후보: 직거래 포함(대표 12/21 10:45), 특수 거래 의심만 뺌
+    const nxt = (a, h) => h && h.x ? a.filter(t => t !== h && !t.x).slice(0, 2) : [];   // 1위가 직거래면 그다음 중개 거래 2건
+    return { n: R.length, nx: R.filter(t => t.x).length, nhi: his.length, hiClean: hc.slice().sort((a, b) => b.p - a.p), hiRep: hr, hiNext: nxt(hr, hr[0]), topNext: nxt(top, top[0]), ups,
       nsus: R.filter(t => t.sus).length, nthin: his.filter(t => t.thin && !t.sus).length,
       ndrop: R.filter(t => t.dr != null && t.dr <= -10).length, drops: R.filter(t => t.dr != null && t.dr <= -10 && !t.sus).sort((a, b) => a.dr - b.dr),
       urg: U.slice().sort((a, b) => a.disc - b.disc), nurg: U.length, top, apts };
@@ -346,17 +348,23 @@
   }
   const SKIP = {};
   const num = s => Number(String(s).replace(/,/g, ''));
+  /** 금액 1위가 직거래뿐인데 문장에 '직거래'가 없으면 틀림(엔진 claim_check._xmark 와 같은 규칙) */
+  const xmark = (rows, want, s, what) => { const t = rows.filter(r => r.p === want); return t.length && t.every(r => r.x) && String(s).indexOf('직거래') < 0 ? `${what} 1위가 직거래인데 '직거래' 표기가 없음` : null; };
   const CC = [
-    ['hi_max', new RegExp('가장 비싼 신고가(?:는|:) .*?' + WON), (m, c) => {
-      const rows = c.rows.filter(t => t.hi && clean(t)); if (!rows.length) return '신고가가 없는데 가장 비싼 신고가를 말함';
-      const got = parseWon(m[1]), want = Math.max(...rows.map(t => t.p)); return got === want ? null : `가장 비싼 신고가 ${m[1]} — 실제 ${want}만 원`; }],
+    ['hi_max', new RegExp('가장 비싼 신고가(?:는|:) .*?' + WON), (m, c, s) => {
+      const rows = c.rows.filter(t => t.hi && !t.sus); if (!rows.length) return '신고가가 없는데 가장 비싼 신고가를 말함';   // 직거래도 후보(대표 12/21 10:45)
+      const got = parseWon(m[1]), want = Math.max(...rows.map(t => t.p)); return got === want ? xmark(rows, want, s, '가장 비싼 신고가') : `가장 비싼 신고가 ${m[1]} — 실제 ${want}만 원`; }],
     ['hi_up', /가장 많이 오른 곳은 .*?\(\+([\d.]+)%/, (m, c, s) => {
       const lim = s.indexOf('1억 원 이상') >= 0 ? 10000 : 0;
       const rows = c.rows.filter(t => t.hi && t.pm && clean(t) && !t.thin && t.p >= lim); if (!rows.length) return '해당 신고가가 없는데 가장 많이 오른 곳을 말함';
       const got = Number(m[1]), want = Math.max(...rows.map(upOf)); return Math.abs(got - want) < 0.05 ? null : `가장 많이 오른 신고가 +${got}% — 실제 +${want}%`; }],
-    ['top_any', new RegExp('가장 비싼 거래는 .*?' + WON), (m, c) => {
+    ['top_any', new RegExp('가장 비싼 거래는 .*?' + WON), (m, c, s) => {
       if (!c.rows.length) return '거래가 없는데 가장 비싼 거래를 말함';
-      const got = parseWon(m[1]), want = Math.max(...c.rows.map(t => t.p)); return got === want ? null : `가장 비싼 거래 ${m[1]} — 실제 ${want}만 원`; }],
+      const got = parseWon(m[1]), want = Math.max(...c.rows.map(t => t.p)); return got === want ? xmark(c.rows, want, s, '가장 비싼 거래') : `가장 비싼 거래 ${m[1]} — 실제 ${want}만 원`; }],
+    ['rep_next', /중개 거래(?: (신고가))?로는 (.+?)(?:이에요|이다)/, (m, c) => {   // 엔진 claim_check rep_next 와 같은 규칙
+      const hi = m[1] === '신고가', rows = c.rows.filter(t => !t.x && (!hi || (t.hi && !t.sus)));
+      const got = (m[2].match(new RegExp(WON, 'g')) || []).map(parseWon), want = rows.map(t => t.p).sort((a, b) => b - a).slice(0, got.length);
+      return JSON.stringify(got) === JSON.stringify(want) ? null : `중개 거래 ${m[1] || ''} ${got} — 실제 상위 ${want}`; }],
     ['drop_n', /최고가보다 10% (?:넘게|이상) 낮은 (?:1억 원 이상 )?거래가 ([\d,]+)건/, (m, c, s) => {
       const lim = s.indexOf('1억 원 이상') >= 0 ? 10000 : 0, want = c.rows.filter(t => t.dr != null && t.dr <= -10 && t.p >= lim).length;
       return num(m[1]) === want ? null : `큰 하락 ${m[1]}건 — 실제 ${want}건`; }],
@@ -427,6 +435,12 @@
 
   /** 글 재료 → { title, blog:{text, md, body, len}, caption:{text, tags}, cards:[카드 설계], probs, st, empty }
       o = { src(source 결과), bundle, areaName, card(확인된 중개사 표시|null), seed } */
+  /** 대표 거래가 직거래일 때 그다음 중개 거래 한 문장(엔진 brief.rep_next_text 와 같은 내용, 글은 ~다체) */
+  function nextLine(h, nx, kind) {
+    const lab = kind === '거래' ? '중개 거래' : `중개 거래 ${kind}`;
+    if (!nx.length) return `${lab}는 이번에 없다.`;
+    return `${lab}로는 ` + nx.map(t => (t.a === h.a && t.b === h.b ? '' : `${t.a} ${t.b} `) + `${won(t.p)}(${ymd(t.dt)})`).join(', ') + '이다.';
+  }
   function compose(o) {
     const src = o.src, B = bundle(o.bundle), R = pick(src.rows || [], B), U = pick(src.urg || [], B);
     const st = stats(R, U), P = src.period, pk = BT().picker(((o.seed != null ? o.seed : src.seed) >>> 0)), N = o.areaName || src.name || '';
@@ -444,19 +458,21 @@
     if (!st.n) {
       L.push(`${P.long}에서 ${N} 아파트 매매는 아직 보이지 않는다.` + (P.lag ? ' ' + P.lag : ' 공개 자료가 늦게 올라오는 날도 있어 다음에 함께 정리한다.'));
     } else {
-      L.push(`${P.long}를 모아 보니 ${N} 아파트 매매는 ${st.n}건이다. 그중 신고가가 ${st.nhi}건이다.` + (st.nx ? ` 이 가운데 직거래(중개 없이 당사자끼리 한 거래) ${st.nx}건은 신고가·급매 판단에서 뺐다.` : '') + (P.lag ? ' ' + P.lag : ''));
+      L.push(`${P.long}를 모아 보니 ${N} 아파트 매매는 ${st.n}건이다. 그중 신고가가 ${st.nhi}건이다.` + (st.nx ? ` 이 가운데 직거래(중개 없이 당사자끼리 한 거래)가 ${st.nx}건 있다. 빼지 않고 함께 셌고, 직거래는 따로 밝혔다.` : '') + (P.lag ? ' ' + P.lag : ''));
       if (st.apts.length >= 2 && st.apts[0][1] >= 2) {
         const mx = st.apts[0][1], ties = st.apts.filter(a => a[1] === mx).slice(0, 3).map(a => a[0]);
         L.push(`거래가 가장 많은 단지는 ${ties.join('·')}(${mx}건)이다.`);
       }
       /* 새 거래 TOP(금액 순) */
       const t0 = st.top[0];
-      L.push(`가장 비싼 거래는 ${tName(t0)} ${won(t0.p)}이다.` + (st.top.length > 1 ? ` 이어서 ${st.top.slice(1, 3).map(t => `${tName(t)} ${won(t.p)}`).join(', ')} 순이다.` : ''));
+      const xd = t => t.x ? '(직거래)' : '';
+      L.push(`가장 비싼 거래는 ${tName(t0)} ${won(t0.p)}${xd(t0)}이다.` + (t0.x ? ' ' + nextLine(t0, st.topNext, '거래')   // 1위가 직거래면 그다음 중개 거래(대표 12/21 10:45)
+        : st.top.length > 1 ? ` 이어서 ${st.top.slice(1, 3).map(t => `${tName(t)} ${won(t.p)}${xd(t)}`).join(', ')} 순이다.` : ''));
       /* 신고가 */
-      if (st.hiClean.length) {
-        const h0 = st.hiClean[0];
+      if (st.hiRep.length) {
+        const h0 = st.hiRep[0];
         L.push(pk('h', [`신고가는 같은 단지·같은 크기에서 그전까지 가장 높았던 가격을 넘은 거래를 말한다.`, `그전 최고 가격을 넘어선 거래를 신고가라고 한다(같은 단지·같은 크기 기준).`])
-          + ` 가장 비싼 신고가는 ${tName(h0)} ${won(h0.p)}이다.` + (h0.pm ? ` 이전 최고가(${ymd(h0.pmd)}) ${J(won(h0.pm), '을', '를')} 넘었다.` : ''));
+          + ` 가장 비싼 신고가는 ${tName(h0)} ${won(h0.p)}${xd(h0)}이다.` + (h0.pm ? ` 이전 최고가(${ymd(h0.pmd)}) ${J(won(h0.pm), '을', '를')} 넘었다.` : '') + (h0.x ? ' ' + nextLine(h0, st.hiNext, '신고가') : ''));
         if (st.ups.length) { const u0 = st.ups[0]; L.push(`이전 최고가 대비 가장 많이 오른 곳은 ${tName(u0)}(+${u0.up}%)이다.`); }
       } else if (st.nhi) L.push(`신고가 ${st.nhi}건은 모두 특수 거래 의심으로 표시돼 금액 비교에서 뺐다.`);
       else L.push(pk('h0', [`이번에 신고가 거래는 없었다.`, `같은 단지·같은 크기의 이전 최고 가격을 넘은 거래(신고가)는 이번에 나오지 않았다.`]));

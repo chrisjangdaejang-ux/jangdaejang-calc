@@ -27,7 +27,7 @@
 <script src="../../tax/tax-engine.js?v=5"></script>
 <script src="../../tax/adjusted-areas.js?v=4"></script>
 <script src="../../assets/pro-report.js?v=7"></script>
-<script src="../../assets/broker-tools.js?v=8"></script>
+<script src="../../assets/broker-tools.js?v=9"></script>
 <script src="../../assets/taskboard-core.js?v=1"></script>
 <script src="../../assets/taskboard.js?v=1"></script>
 <script src="../../assets/conf.js?v=4"></script>
@@ -337,7 +337,7 @@ function sheetHtml(S, prof){
   /* 1 같은 평형 실거래 */
   const t1 = S.trades.rows.length ? `<table><thead><tr><th>계약일</th><th class="n">층</th><th class="n">거래가</th></tr></thead><tbody>${S.trades.rows.map(t => `<tr><td>${esc(t.date)}${t.hi ? '<span class="hi">신고가</span>' : ''}${t.type === '직거래' ? '<span class="hi" style="background:#F2F4F6;color:#4E5968">직거래</span>' : ''}</td><td class="n">${t.floor || '-'}</td><td class="n"><b>${T.won(t.amt).replace(' 원','')}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.trades.miss)}</p>`;
   /* 2 주변 단지 */
-  const t2 = S.near.rows.length ? `<table><thead><tr><th>단지 (직선 거리)</th><th>계약일</th><th class="n">거래가</th></tr></thead><tbody>${S.near.rows.map(r => `<tr><td>${esc(r.apt)} <span style="color:#5F6B7A">${T.mText(r.m)}</span></td><td>${esc(r.date)}</td><td class="n"><b>${T.won(r.amt).replace(' 원','')}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.near.miss)}</p>`;
+  const t2 = S.near.rows.length ? `<table><thead><tr><th>단지 (직선 거리)</th><th>계약일</th><th class="n">거래가</th></tr></thead><tbody>${S.near.rows.map(r => `<tr><td>${esc(r.apt)} <span style="color:#5F6B7A">${T.mText(r.m)}</span></td><td>${esc(r.date)}${r.x ? ' · 직거래' : ''}</td><td class="n"><b>${T.won(r.amt).replace(' 원','')}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.near.miss)}</p>`;
   /* 3 가격 흐름 */
   const t3 = tr.miss ? `<p class="miss">${esc(tr.miss)}</p>` : `${chart(tr)}<p class="sm">평당가(1평 = 3.3㎡당 가격, 만원) · 1년 <b class="${cls(tr.ch1)}">${pc(tr.ch1)}</b> · 3년 <b class="${cls(tr.ch3)}">${pc(tr.ch3)}</b> · 최근 1년 거래 ${tr.cnt12}건</p>`;
   /* 4 학교·역 */

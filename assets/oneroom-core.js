@@ -124,10 +124,10 @@
     }
     return out.sort((a, b) => b.ymd - a.ymd || b.amt - a.amt);
   }
-  /** 기간 안 매매(직거래 제외 — 가족 간 거래 등이 섞일 수 있어서) → {n, amt, direct} — to 는 rentStats 와 같음(날짜 창 또는 'YYYYMM') */
+  /** 기간 안 매매(직거래 포함 — 대표 12/21 '모든 거래 그대로', 수는 direct 로 따로) → {n, amt, direct} — to 는 rentStats 와 같음(날짜 창 또는 'YYYYMM') */
   function saleStats(deals, to, months) {
     const R0 = range(to, months), s = deals.filter(d => d.ymd >= R0.lo && d.ymd < R0.hi);
-    return { n: s.filter(d => !d.direct).length, amt: dist(s.filter(d => !d.direct).map(d => d.amt)), direct: s.filter(d => d.direct).length, from: R0.from, to: R0.to };
+    return { n: s.length, amt: dist(s.map(d => d.amt)), direct: s.filter(d => d.direct).length, from: R0.from, to: R0.to };
   }
   /** 단독·다가구(rent/d 파일) — 크기에 가까운 계약면적대 행: 동마다 최근 값 [{dong, area, nj, nw, j:{v, at}, wd:{v, at}, wr:{v, at}}]
       값은 엔진이 만든 '그 달까지 3개월 계약 중간값'을 그대로 읽기만(여러 동을 다시 평균 내지 않음) */

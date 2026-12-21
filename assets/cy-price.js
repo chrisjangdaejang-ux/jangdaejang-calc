@@ -251,7 +251,7 @@
   }
   function planNote(head) {
     var r = head && head.r || {}, age = r.age || 10;
-    return '<p class="cyp-s">준공 ' + age + '년 이내 아파트의 최근 12개월 매매(직거래·전용 30㎡ 미만 제외)를 전용 3.3㎡당으로 바꾼 중간값이에요. 기준: 실거래 ' + esc(ym(head && head.dataTo)) + '까지.</p>'
+    return '<p class="cyp-s">준공 ' + age + '년 이내 아파트의 최근 12개월 매매(직거래 포함, 전용 30㎡ 미만 제외)를 전용 3.3㎡당으로 바꾼 중간값이에요. 기준: 실거래 ' + esc(ym(head && head.dataTo)) + '까지.</p>'
       + '<p class="cyp-s"><b>분양가를 추정한 값이 아니에요.</b> 분양가가 공고되면 분양가 비교 분석으로 바뀌어요.</p>';
   }
   /* opt.short: 목록 안에서 쓸 때 — 설명 문단은 목록 아래 planNote 로 한 번만 */

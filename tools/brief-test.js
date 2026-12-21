@@ -763,5 +763,13 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   ctx.UrlFetchApp.fetch = RF; NOW = N0; mails.length = m0;
   ['RUN_WATCH', 'GH_WATCH_TOKEN', 'BRIEF_OPS'].forEach(k => delete props[k]);
 }
+/* v191 대표 12/21 10:45 '직거래라고 표기하고 그다음 거래들도 언급' — 동네 대표 거래 줄: 신고가 금액 순, 1위가 직거래면 다음 줄은 중개 거래 */
+{
+  const tr = [{ d: '가동', a: '나', b: '84㎡대', p: 342000, hi: 1 }, { d: '가동', a: '직', b: '84㎡대', p: 350000, hi: 1, x: 1 }, { d: '가동', a: '직2', b: '59㎡대', p: 345000, hi: 1, x: 1 }, { d: '가동', a: '다', b: '84㎡대', p: 338000, hi: 1 }];
+  const p = T.briefPiece({ g: '11680', name: '강남구', trades: tr, lines: {} }, { g: '11680' }, false, [], 10);
+  check('v191 대표 거래 줄: 1위 직거래 표기 + 다음은 중개 거래 신고가', p.items, ['직 84㎡대 35억 원 (신고가·직거래)', '나 84㎡대 34억 2,000만 원 (신고가)', '다 84㎡대 33억 8,000만 원 (신고가)'], p.items);
+  const q = T.briefPiece({ g: '11680', name: '강남구', trades: [{ a: '보통', b: '59㎡대', p: 90000, x: 1 }], lines: {} }, { g: '11680' }, false, [], 10);
+  check('v191 신고가 아닌 직거래는 (직거래) 그대로', q.items, ['보통 59㎡대 9억 원 (직거래)'], q.items);
+}
 console.log(`모닝 브리핑 서버 로직 검증: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);
