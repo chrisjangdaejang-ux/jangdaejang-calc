@@ -135,3 +135,17 @@ test('마지막 조회 실패 뒤 이전 거래표를 붙이지 않는다', asyn
   const x = { tool: 'nonres_rank', args: rankArgs, r: { ok: true, asOf: '2026년 12월' } };
   A.equal(await autoTrades([x, { ...x, r: { ok: false } }], env(doc)), null);
 });
+
+test('같은 해 마지막 계약이 정정되면 이전 연도 파일 캐시로 답하지 않음', async () => {
+  const key = 'bldg|' + code + '|2026', old = L.loadTx;
+  const idx = { k: 'bldg', g: code, y: { 2026: all.length }, to: all[0].date };
+  const E = { ix, loadAux: async p => p === 'tx/bldg/' + code ? idx : null };
+  try {
+    L.TXC[key] = all.map((r, i) => i === 0 ? { ...r, date: '20261229' } : r);
+    L.loadTx = async () => L.TXC[key] || all;
+    checkList(await volumeTables('building', E), 'bldg', all, nov);
+    A.equal(L.TXC[key], undefined);
+    L.loadTx = async () => all.slice(1);
+    A.equal(await volumeTables('building', E), null, '재조회도 색인과 다르면 거래표 보류');
+  } finally { L.loadTx = old; delete L.TXC[key]; }
+});

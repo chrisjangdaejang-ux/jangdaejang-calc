@@ -1141,9 +1141,20 @@
         if (!/^\d{8}$/.test(latest || '')) return null;
         const yearStart = L.periodFrom(latest, 12);
         const from = range.from && range.from < yearStart ? range.from : yearStart;
-        all = await L.loadTx(kind, code, { getJ, idx, from });
-        if (!all || all.tx?.fail?.length) return null;
         if ((idx.k && idx.k !== K.tx) || (idx.g && String(idx.g) !== code)) return null;
+        // 같은 연도 파일이 정정되면 지역·연도만으로 저장한 이전 목록과 색인이 달라질 수 있다.
+        // 최신 계약일 또는 연도별 신고 건수가 달라진 캐시만 다시 읽는다.
+        if (L.TXC && K.tx && idx.y) {
+          for (const [year, n] of Object.entries(idx.y)) {
+            if (!/^\d{4}$/.test(year) || year < from.slice(0, 4) || !(+n > 0)) continue;
+            const key = K.tx + '|' + code + '|' + year, saved = L.TXC[key];
+            if (!Array.isArray(saved)) continue;
+            if (saved.length !== +n || (year === latest.slice(0, 4) &&
+                (!saved.some(r => r.date === latest) || saved.some(r => r.date > latest)))) delete L.TXC[key];
+          }
+        }
+        all = await L.loadTx(kind, code, { getJ, idx, from });
+        if (!all || all.tx?.fail?.length || (K.tx && all[0]?.date !== latest)) return null;
         const end = (range.to && range.to > latest ? range.to : latest).slice(0, 6);
         if ((idx.miss || []).some(m => String(m) >= from.slice(0, 6) && String(m) <= end)) return null;
       }
