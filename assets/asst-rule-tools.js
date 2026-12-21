@@ -219,6 +219,19 @@
   }
 
   /* ⑤ 대출액별 매입가 상한 역산: (현금 − 따로 남길 돈 + 대출) ÷ (1 + 취득비율) */
+  /* 비상금 남긴 부족액(#367 12/21 CG03 — '8억 집 · 현금 4억 · 그중 5천은 비상금'에 '7억 − 4억 = 3억'처럼 비상금을 빼지 않던 것): 집값 − (현금 − 비상금) */
+  function efGapCard(q, G) {
+    if (!/(비상금|예비\s*자금)/.test(q) || !/(현금|가진\s*돈|자기\s*자금|모은\s*돈)/.test(q)) return null;
+    const ms = G && G.moneys ? G.moneys(q) : [], pre = x => q.slice(Math.max(0, (x.i || 0) - 12), x.i || 0), post = x => q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 12);
+    const ef = ms.find(x => /(비상금|예비\s*자금)\s*(?:은|는|으로|로)?\s*$/.test(pre(x)) || /^\s*원?\s*(?:은|는|을|를)?\s*(?:비상금|예비)/.test(post(x)));
+    const cash = ms.find(x => x !== ef && /(현금|가진\s*돈|자기\s*자금|모은\s*돈)\s*(?:은|는|이|가|을|를)?\s*(?:약\s*)?$/.test(pre(x)));
+    const price = ms.filter(x => x !== ef && x !== cash && (/(집값|매매가|매입가|분양가|가격|시세|아파트|집)\S{0,3}\s*(?:을|를|은|는|이|가)?\s*(?:약\s*)?$/.test(pre(x)) || /^\s*원?\s*(?:짜리|아파트|집|매매가|매입가|분양가|에서|에|으로|로)/.test(post(x)))).sort((a, b) => b.v - a.v)[0];
+    if (!ef || !cash || !price || !(ef.v < cash.v) || !(price.v > cash.v - ef.v)) return null;
+    const use = cash.v - ef.v, gap = price.v - use;
+    return res(`비상금 ${wonX(ef.v)}을 남기면 쓸 현금은 ${wonX(use)}, 집값 ${wonX(price.v)}까지 ${wonX(gap)}이 모자라요`,
+      [{ k: '모자라는 돈', v: wonX(gap), s: `집값 ${wonX(price.v)} − 쓸 현금 ${wonX(use)}` }, { k: '쓸 현금', v: wonX(use), s: `현금 ${wonX(cash.v)} − 비상금 ${wonX(ef.v)}` }, { k: '비상금 없이 다 쓰면', v: wonX(price.v - cash.v), s: `집값 − 현금 ${wonX(cash.v)}` }],
+      [`쓸 현금 = ${wonX(cash.v)} − ${wonX(ef.v)} = ${wonX(use)}`, `모자라는 돈 = ${wonX(price.v)} − ${wonX(use)} = ${wonX(gap)}`], '취득세·중개보수 같은 부대비용은 넣지 않았어요. 모자라는 돈을 대출로 채울 수 있는지는 소득·기존 대출·지역에 따라 달라요.');
+  }
   function backBudgetCard(q, G) {
     if (!/((?:매입|매수|살\s*수\s*있는|최대)\s*(?:가|가격|집값)?\s*(?:상한|한도|최대|얼마)|매입가?\s*상한|최대\s*매입가|집값\s*상한|역산)/.test(q)) return null;
     if (!/(현금|가진\s*돈|자기\s*자금|모은\s*돈)/.test(q) || !/대출/.test(q)) return null;
@@ -385,7 +398,7 @@
   }
   function mathCard(q, G) {
     G = G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
-    for (const f of [heirCard, progTaxCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
+    for (const f of [heirCard, progTaxCard, efGapCard, backBudgetCard, ratioBudgetCard, breakEvenCard, loanPayCard, rentConvCard, yieldCard, durationCard, areaCard, exprCard]) { let r = null; try { r = f(q, G); } catch (e) { r = null; } if (r) return r; }
     return null;
   }
 
