@@ -180,7 +180,7 @@
     });
   }
   const COMP_HEAD = { land: ['계약일', '위치(지번 일부 가림)', '지목·용도지역', '면적', '거래 금액', '3.3㎡당'], other: ['계약일', '위치(지번 일부 가림)', '용도·용도지역', '대지', '연면적', '거래 금액', '대지 3.3㎡당', '연면적 3.3㎡당'] };
-  const J2 = (w, a, b) => { const c = String(w || '').charCodeAt(String(w || '').length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };
+  const J2 = (w, a, b) => { const z = String(w || ''), d = z.slice(-1); if (/\d/.test(d)) return z + ('013678'.indexOf(d) >= 0 ? a : b); const c = z.charCodeAt(z.length - 1) - 0xac00; return z + (c >= 0 && c <= 11171 && c % 28 ? a : b); };   // 숫자로 끝나면 읽는 소리로(1901-11은)
 
   /** 조회·비교·추정 → 화면 답 한 칸(hy) + AI 근거(pre, 지번 없음) + 대화 상태(st, 숫자만) */
   async function build(t, E, o) {
