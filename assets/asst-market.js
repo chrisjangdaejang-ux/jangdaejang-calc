@@ -321,7 +321,7 @@
      기간의 중간값·전용 3.3㎡당 중간값을 보이고, 기간은 실제 계약일로 밝힘. 실제 최근 거래 5건(단지·면적·층·금액·계약일·직거래)과 기간별 건수 표,
      [최근 거래 더 보기](공용 trades/)를 함께. 거래 줄·중간값·표는 공용 assets/trade-list.js(직거래 포함 — 대표 12/21 '모든 거래 그대로') 함수 그대로. ---------- */
   const SPARSE_MIN = 10;
-  const WINS = [[3, '최근 3개월'], [6, '최근 6개월'], [12, '최근 1년'], [36, '최근 3년']];
+  const WINS = [[3, '최근 3개월'], [6, '최근 6개월'], [12, '최근 1년']];
   const TLOF = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   const ro = lab => /월$/.test(lab) ? lab + '로' : lab + '으로';
   async function sparseAnswer(o) {
@@ -342,10 +342,10 @@
     const cut = files.map(F => F && (/^\d{8}$/.test(String(F.last || '')) ? String(F.last) : F.hist ? mEnd(F.hist.to) : '')).filter(Boolean).sort().pop() || '';
     const to = cut && cut > all[0].date ? cut : all[0].date;
     const n3r = base0 => base0.filter(r => r.date >= TL.periodFrom(to, 3) && r.date <= to).length;
+    /* 대표 12/21 21:30: 시세(중간값)는 최근 1년 안 거래로만. 1년 안 5건 이상 → 중간값, 1~4건 → 실제 거래 N건(사례), 0건 → 최근 2년 실제 거래(사례), 그것도 없으면 가장 최근 거래(사례). 3년 넓힘 없음 */
     let pick = null;
-    for (const [mo, lab] of WINS) { const fr = TL.periodFrom(to, mo), R = base.filter(r => r.date >= fr && r.date <= to); if (R.length >= SPARSE_MIN) { pick = { mo, lab, fr, R }; break; } }
-    if (!pick) { const fr = TL.periodFrom(to, 36), R = base.filter(r => r.date >= fr && r.date <= to); pick = R.length >= 3 || R.length === base.length ? { mo: 36, lab: '최근 3년', fr, R: R.length ? R : base } : { mo: 0, lab: '공개 자료 전체', fr: base[base.length - 1].date, R: base }; }
-    if (!pick.R.length) pick = { mo: 0, lab: '공개 자료 전체', fr: base[base.length - 1].date, R: base };
+    for (const [mo, lab] of WINS) { if (mo > 12) continue; const fr = TL.periodFrom(to, mo), R = base.filter(r => r.date >= fr && r.date <= to); if (R.length >= SPARSE_MIN || (mo === 12 && R.length)) { pick = { mo, lab, fr, R, mode: R.length >= 5 ? 'med' : 'few' }; break; } }
+    if (!pick) { const fr = TL.periodFrom(to, 24), R = base.filter(r => r.date >= fr && r.date <= to); pick = R.length ? { mo: 24, lab: '최근 2년', fr, R, mode: 'case' } : { mo: 0, lab: '가장 최근', fr: base[Math.min(base.length, 5) - 1].date, R: base.slice(0, 5), mode: 'case' }; }
     const n3x = n3r(base);
     const s = TL.summary(kind, pick.R), n = pick.R.length, nd = pick.R.filter(r => r.direct === 1).length;
     const per = `${TL.dateLong(pick.fr)} ~ ${TL.dateLong(to)} 계약`, cntS = `${n.toLocaleString('ko-KR')}건${nd ? `(직거래 ${nd}건 포함)` : ''}`;
@@ -369,23 +369,24 @@
       head = `${where} 아파트 ${scope}월세는 ${pick.lab} 계약 중간값 보증금 ${wonR(s.wdep)}에 월 ${Math.round(s.wmon || 0)}만 원이에요`;
       nums = [{ k: '보증금 중간값', v: wonR(s.wdep), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }, { k: '월세 중간값', v: `${Math.round(s.wmon || 0)}만 원`, s: pick.lab }];
     }
-    if (n < 3) {   // 1~2건이면 '중간값'이라 하지 않고 실제 거래 그대로
-      const t0 = pick.R[0], v0 = lineOf(t0)[1];
-      head = `${where} 아파트 ${scope}${w} ${deal === 'sale' ? '거래는' : '계약은'} ${pick.lab} ${n}건이에요 — 가장 최근 ${TL.dateLong(t0.date)} ${v0}`;
-      nums = [{ k: `가장 최근 ${deal === 'sale' ? '거래' : '계약'}`, v: v0, s: lineOf(t0)[0] }];
+    if (pick.mode !== 'med') {   // 사례 중심: '시세·중간값'이라 하지 않고 실제 거래 그대로
+      const t0 = pick.R[0], v0 = lineOf(t0)[1], dw = deal === 'sale' ? '거래' : '계약';
+      head = pick.mode === 'few' ? `${where} 아파트 ${scope}${w} ${dw}는 최근 1년 실제 ${n}건이에요 — 가장 최근 ${TL.dateLong(t0.date)} ${v0}`
+        : `${where} 아파트 ${scope}${w}는 최근 1년 ${dw}가 없어 실제 ${dw} 사례로 보여 드려요 — 가장 최근 ${TL.dateLong(t0.date)} ${v0}`;
+      head = head.replace('계약는', '계약은').replace('계약가', '계약이');
+      nums = [{ k: `가장 최근 ${dw}`, v: v0, s: lineOf(t0)[0] }, { k: `${pick.mode === 'few' ? '최근 1년' : pick.lab} ${dw}`, v: cntS, s: per }];
     }
     nums.push({ k: '최근 3개월 거래', v: `${(n3x || 0).toLocaleString('ko-KR')}건`, s: deal === 'sale' ? '해제 신고 제외' : '신규·갱신 포함' });
-    const wid = pick.mo === 3 ? '' : `최근 3개월 ${deal === 'sale' ? '거래가' : '계약이'} ${n3x ? n3x + '건뿐이라' : '없어서'} 기간을 ${ro(pick.lab)} 넓혀 셌어요. `;
-    const ex = `${wid}${per} · ${cntS} 기준${n < 3 ? '이에요. 건수가 너무 적어 중간값 대신 실제 계약을 그대로 보여 드려요' : ' 중간값이에요'}${gMiss ? `(${G.t} 거래가 없어 전체 면적으로 셌어요)` : ''}. ${n < 3 ? '' : few ? `거래가 적어 단지·면적·층에 따라 값이 크게 달라질 수 있으니 아래 실제 최근 ${deal === 'sale' ? '거래를' : '계약을'} 함께 보세요.` : '단지마다 차이가 커서 가운데 순서 값(중간값)으로 보여 드려요.'}${deal === 'sale' ? ' 직거래도 빼지 않고 넣었어요.' : ''}${budget && deal === 'jeonse' ? ' 전세대출을 쓰면 직접 준비할 돈은 이보다 적어요.' : ''}`;
+    const dw2 = deal === 'sale' ? '거래' : '계약';
+    const wid = pick.mode === 'case' ? (pick.mo === 24 ? `최근 1년 ${dw2}가 없어 최근 2년 실제 ${dw2}를 그대로 보여 드려요(시세가 아니라 사례예요). ` : `최근 2년에도 ${dw2}가 없어 가장 최근 실제 ${dw2}를 날짜와 함께 보여 드려요(시세가 아니라 사례예요). `).replace(/계약가/g, '계약이').replace(/계약를/g, '계약을').replace(/거래를/g, '거래를')
+      : pick.mode === 'few' ? `최근 1년 실제 ${dw2}가 ${n}건뿐이라 중간값 대신 실제 ${dw2}를 그대로 보여 드려요. `.replace('계약가', '계약이').replace('계약를', '계약을')
+      : pick.mo === 3 ? '' : `최근 3개월 ${deal === 'sale' ? '거래가' : '계약이'} ${n3x ? n3x + '건뿐이라' : '없어서'} 기간을 ${ro(pick.lab)} 넓혀 셌어요. `;
+    const ex = `${wid}${per} · ${cntS}${pick.mode === 'med' ? ' 기준 중간값이에요' : '이에요'}${gMiss ? `(${G.t} 거래가 없어 전체 면적으로 셌어요)` : ''}.${pick.mode !== 'med' ? ' ' : ' '}${pick.mode !== 'med' ? '' : few ? `거래가 적어 단지·면적·층에 따라 값이 크게 달라질 수 있으니 아래 실제 최근 ${deal === 'sale' ? '거래를' : '계약을'} 함께 보세요.` : '단지마다 차이가 커서 가운데 순서 값(중간값)으로 보여 드려요.'}${deal === 'sale' ? (pick.mode === 'med' ? ' ' : '') + '직거래도 빼지 않고 넣었어요.' : ''}${budget && deal === 'jeonse' && pick.mode === 'med' ? ' 전세대출을 쓰면 직접 준비할 돈은 이보다 적어요.' : ''}`;
     /* 기간별 건수 표(공용 statsTable: 1년·6개월·3개월·1개월) + 3년 줄 */
     let trades = [];
     if (TL.statsTable) {
       const st = TL.statsTable(kind, base, { g: codes[0], gu: many ? '' : where, dong: dong || '', to });
-      const fr36 = TL.periodFrom(to, 36), R36 = base.filter(r => r.date >= fr36 && r.date <= to), s36 = TL.summary(kind, R36), nd36 = R36.filter(r => r.direct === 1).length;
-      const per36 = `최근 3년 · ${TL.dateKo(fr36)}~${TL.dateKo(to)}`;
-      const row36 = kind === 'apt' ? [per36, `${R36.length.toLocaleString('ko-KR')}건${nd36 ? `(직거래 ${nd36}건 포함)` : ''}`, s36.mn ? `${won(s36.med)}(${s36.mn}건)` : '-', s36.smed ? won(s36.smed) : s36.mn ? '평형 확인 중' : '-', s36.umed ? won(s36.umed) : '-']
-        : [per36, `${R36.length.toLocaleString('ko-KR')}건`, s36.jn ? `${won(s36.jmed)}(${s36.jn}건)` : '-', s36.wn ? `${won(s36.wdep)} · 월 ${(s36.wmon || 0).toLocaleString('ko-KR')}만 원(${s36.wn}건)` : '-'];
-      if (st && Array.isArray(st.rows) && st.rows.length) { st.rows = [row36].concat(st.rows).reverse(); if (scope) st.cap = st.cap.replace(/ 기간별/, ` ${scope.trim()} 기간별`); trades.push(st); }
+      if (st && Array.isArray(st.rows) && st.rows.length) { st.rows = st.rows.slice().reverse(); /* 1개월·3개월·6개월·1년(3년 줄 없음 — 대표 12/21 21:30) */ if (scope) st.cap = st.cap.replace(/ 기간별/, ` ${scope.trim()} 기간별`); trades.push(st); }
     }
     /* 실제 최근 거래 5건 표(공용 table — 다른 답과 같은 칸: 계약일·단지·평형/전용·층·금액·직거래). 화면 목록(ex2)은 4줄까지라 5건은 이 표로 */
     if (TL.table) { const tb = TL.table(kind, base, { g: codes[0], gu: many ? '' : where, dong: dong || '', from: base[Math.min(base.length, 5) - 1].date, to }); if (tb && tb.rows && tb.rows.length) { tb.href = ''; if (scope) tb.cap = tb.cap.replace(/ 최근 계약/, ` ${scope.trim()} 최근 계약`); trades.push(tb); } }
