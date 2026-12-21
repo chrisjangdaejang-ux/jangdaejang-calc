@@ -248,6 +248,26 @@
       return o.amt > 0 && o.area > 0 && /^\d{6}/.test(o.d) ? o : null;
     }).filter(Boolean);
   }
+  /** 오피스텔·빌라 한 건물에 면적이 여럿인데 매물 글에 면적이 없을 때: 매매는 매매 거래, 전세는 전세 계약에서 면적별 가격 중간값이
+      매물 가격과 가장 가까운 면적(로그 비율). 면적이 하나뿐(±15% 안)이거나 비교할 가격이 없으면 null(건물 대표 면적 그대로).
+      u = 건물 행(오피스텔 t / 빌라 tr 매매, jl 전세 [연월일, 전용, 층, 보증금]), fmt 'offi'|'villa', o = {kind, price, deposit} → {area, all:[면적…]} */
+  function bldAreaGuess(u, fmt, o) {
+    if (!u || !o) return null;
+    var want = o.kind === 'sale' ? +o.price : o.kind === 'jeonse' ? +(o.price || o.deposit) : 0;
+    if (!(want > 0)) return null;
+    var rows = o.kind === 'sale' ? normTrades(fmt === 'offi' ? u.t : u.tr, fmt).map(function (t) { return { a: t.area, p: t.amt }; })
+      : (u.jl || []).map(function (t) { return { a: +t[1], p: +t[3] }; }).filter(function (t) { return t.a > 0 && t.p > 0; });
+    if (!rows.length) return null;
+    var groups = [];
+    rows.slice().sort(function (x, y) { return x.a - y.a; }).forEach(function (t) {
+      var g = groups[groups.length - 1];
+      if (g && t.a <= g.a0 * 1.15) g.ps.push(t.p), g.as.push(t.a); else groups.push({ a0: t.a, ps: [t.p], as: [t.a] });
+    });
+    if (groups.length < 2) return null;
+    var best = null;
+    groups.forEach(function (g) { var d = Math.abs(Math.log(median(g.ps) / want)); if (!best || d < best.d) best = { d: d, area: Math.round(median(g.as) * 100) / 100 }; });
+    return { area: best.area, all: groups.map(function (g) { return Math.round(median(g.as) * 10) / 10; }) };
+  }
   function within(ts, from, to) { return ts.filter(function (t) { return t.ym >= from && t.ym <= to; }); }   // 직거래도 포함(대표 지시 12/21 '모든 거래 그대로')
 
   /** 층 보정 — 우리 공개 실거래로만 구해요(따로 정한 % 없음).
@@ -544,7 +564,7 @@
     return (x.kind === 'jeonse' ? '전세 ' : '매매 ') + won(x.price);
   }
 
-  var API = { PY: PY, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
+  var API = { PY: PY, bldAreaGuess: bldAreaGuess, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
     toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
