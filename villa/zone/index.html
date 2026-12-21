@@ -449,7 +449,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     });
     vis.slice(0, 260).forEach(z => {
       const c = R.COLOR[z.t] || '#4E5968';
-      const node = document.createElement('div');
+      const node = document.createElement('div'); node.className = 'jm-pin';   // 카카오 지도 위 점·이름표에도 같은 모양(.jm-pin .zp/.zl) — 예전엔 Leaflet 감싸개에만 붙어 카카오에서 이름표 흰 바탕·가운데 맞춤이 빠졌음(calc #481 B05)
       const showLabel = LBL.has(z.id);
       node.innerHTML = `<button class="zp" aria-label="${esc(z.n)} ${esc(z.sn || '')}"><i style="background:${c}"></i></button>${showLabel ? `<span class="zl">${esc(z.n)} · ${esc(R.SHORT[z.st] || z.sn || '')}</span>` : ''}`;
       node.querySelector('button').onclick = ev => { ev.stopPropagation(); pick(z); };
