@@ -783,18 +783,70 @@
        ok 결과만 붙임(nomatch·need 는 안 붙이고 지금처럼 실제 AI 가 도구를 고름). 짧은 이어지는 말('공실 두 달 가정'·'현금 4억 있어')은 같은 대화의 앞 사용자 말 2개를 앞에 붙여
        계산(규칙 경로의 이어받기와 같은 방식 — 앞 조건을 잊지 않게). 분양·청약 소식 카드 뒤 현금 이야기는 카드 제목(분양가)과 함께 모자라는 돈을 계산.
      knownOf: 같은 대화에서 사용자가 이미 말한 조건(현금·소득·대출·월세·전세·보증금·집 수·무주택·임대 중·공실) 한 줄 → <기억한 조건>(되묻기 줄이기, J05 '집 수' 되물음) */
+  // Explicit address + price is a new intent even when short. Keep the raw
+  // number local. Only an explicitly configured parcel resolver may receive it.
+  function priceTurn(t) {
+    const s = String(t).replace(/(?:양도소득세|양도세|세금)\s*(?:말고|빼고|아니고)/g, '');
+    return /시세|실거래|매매가|평당가|땅값|얼마에\s*(?:팔|거래)/.test(s) &&
+      !/양도|취득세|세금|증여|상속|보유세|종부세|대출|세율|세액|재산세/.test(s);
+  }
+  function lotQuery(t) {
+    if (!priceTurn(t) || /아파트|빌라|다가구|주택|오피스텔|상가|건물|월세|전세|매물|경매|비교|공장|창고|분양/.test(t)) return null;
+    const s = t.normalize('NFKC').replace(/[‐‑–−]/g, '-');
+    // Parse a single administrative address, never arbitrary surrounding text.
+    const re = /(?:^|\s)((?:[가-힣]{1,10}(?:시|도)\s+)?(?:[가-힣]{1,8}시\s+)?[가-힣]{1,8}[군구시]\s+((?:[가-힣]{1,8}[읍면]\s+)?[가-힣0-9]{1,12}[동리]|[가-힣]{1,8}[읍면])\s*(산\s*)?([1-9]\d{0,3})(?:\s*-\s*(\d{1,4}))?)(?:\s*번지)?(?=\s|$|의|시세|번지|[?？])/g;
+    const hits = [...s.matchAll(re)];
+    if (hits.length !== 1 || (s.match(/\d\s*-\s*\d/g)||[]).length > 1) return null;
+    const m = hits[0], addr = m[1].replace(/\s*-\s*/g, '-').replace(/\s+/g,' ');
+    if (/\d/.test(s.slice(0,m.index)+s.slice(m.index+m[0].length))) return null;
+    return { addr, loc: m[2].split(/\s+/)[0] };
+  }
+  async function lotAnswer(q, E) {
+    const rows = [], notices = [];
+    const finish = t => ({ msgs: [{who:'bot',hy:{kind:'ai',t,links:[]}}], hst:{}, trace:{provider:'local',parcelPrice:true,live:false,won:0} });
+    const ix = E.ix || {}, ar = ARK();
+    const rg = ar && ar.regionOf(q.addr,ix);
+    const code = rg && rg.kind === 'sgg' && rg.codes.length === 1 ? rg.codes[0] : '';
+    if (!code) return finish('지번은 입력됐어요. 같은 이름의 지역을 구분할 수 있도록 시·도와 시·군·구를 확인해 주세요.');
+    const safe = async fn => { try { return await fn(); } catch (_) { return null; } };
+    const [doc,p] = await Promise.all([
+      safe(() => E.loadNR('land',code)),
+      typeof E.landAddr === 'function' ? safe(() => TL().run({tool:'parcel_info',args:{addr:q.addr}},E)) : null
+    ]);
+    const verified = p && p.ok && p.value && !p.value.many ? p.value : null;
+    const attr = verified && verified.nums.find(n=>n.k==='지목·용도지역');
+    const land = attr && attr.v.split(' · ')[0];
+    const by = doc && String(doc.c)===String(code) && doc.e && doc.e[q.loc] && doc.e[q.loc].pj;
+    const keys = by ? Object.keys(by).filter(k=>by[k][0]>=3 && by[k][2]>0).sort((a,b)=>by[b][0]-by[a][0]) : [];
+    const show = land ? keys.filter(k=>k===land) : keys.slice(0,3);
+    const ym = x => String(x).replace(/^(\d{4})(\d{2})$/, '$1.$2');
+    const names = {대:'대지',답:'논',전:'밭'};
+    for(const k of show) {
+      const v=by[k];
+      rows.push((names[k] || k)+' '+v[0]+'건 · ㎡당 '+v[2].toLocaleString('ko-KR')+'원');
+    }
+    if (verified) {
+      const pub = verified.nums.find(n=>n.k.startsWith('개별공시지가'));
+      if (attr) notices.push('공부상 '+attr.v);
+      if (pub) notices.push(pub.k+' '+pub.v+' (시세와 구분)');
+    }
+    const head = '입력하신 지번의 현재 시세는 아직 확인되지 않았어요.';
+    const zone = rows.length ? '\n'+q.loc+' 전체 토지 실거래 중간값 ('+ym(doc.pfrom)+'~'+ym(doc.to)+', 지분 제외)\n'+rows.join('\n')+'\n해당 필지의 거래가나 감정가는 아니에요.' : '\n'+(by?'비교할 동일 조건 거래가 부족해요.':'이 지역의 비교 자료를 확인하지 못했어요.');
+    return finish(head+zone+(notices.length?'\n'+notices.join(' · '):'')+(!land?'\n토지만 보실까요, 건물까지 포함한 가격이 궁금하신가요?':''));
+  }
   const PRE_SHORT = 34;
   function preQs(t, info) {
     const turns = (info && info.turns) || [], users = turns.filter(x => x && x.r === 'u').map(x => String(x.t || '').trim()).filter(Boolean);
     const card = turns.filter(x => x && x.k === 'card').map(x => String(x.t || '')).pop() || '';
     const tail = s => (s.length > 160 ? s.slice(s.length - 160) : s);
-    const follow = t.length <= PRE_SHORT && users.length > 0;
+    const fresh = priceTurn(t) && /번지|[동리면읍가]\s*(?:산\s*)?\d+|[가-힣]+(?:동|단지|아파트)\s/.test(t);
+    const follow = !fresh && t.length <= PRE_SHORT && users.length > 0;
     const switchPick = SR() && SR().requested(t, SR().usersOf(info || {}));
     const ctxQ = follow && !switchPick ? tail(users.slice(-2).concat([t]).join(' ')) : t;
     const qs = [['consult_topic', ctxQ], ['rule_info', t], ['news_rates', t], ['presale_notice', ctxQ], ['market_lookup', ctxQ]];   // 뉴스·금리·청약 일정·시세는 해당 질문이 아니면 nomatch(붙지 않음)
     if (!follow) qs.splice(1, 0, ['calc_card', t]);
     if (/거래\s*(량|건수|많|적|늘|줄|없|안\s*되)/.test(t)) for (let i = qs.length - 1; i >= 0; i--) if (qs[i][0] === 'market_lookup') qs.splice(i, 1);   // 거래가 많은지·줄었는지는 거래량 도구(trade_volume) 몫 — 시세 카드를 미리 붙이지 않음   // 계산기는 새 질문만(짧은 이어지는 말 '현금 4억 있어'·'대출 4억이면?'을 계산기 혼자 읽으면 집 예산·담보 대출 같은 엉뚱한 계산이 나와서)
-    if (ctxQ !== t) qs.push(['rule_info', ctxQ]);
+    if (ctxQ !== t && !priceTurn(t)) qs.push(['rule_info', ctxQ]);
     if (card && /(분양|청약)/.test(card) && /(현금|가진\s*돈|모은\s*돈|자기\s*자금|여윳돈)/.test(t)) qs.unshift(['consult_topic', tail(card + ' ' + t)]);
     return qs;
   }
@@ -1131,6 +1183,7 @@
         모든 답(실제 AI·규칙 경로·미래 계획)의 마지막 답 칸에 '조건 직접 입력해서 찾기'(cond)가 없으면 붙여요 — 맞는 화면이 없으면 길잡이(solve/) */
     async function handle(text, hst, info) {
       const o = await handle0(text, hst, info);
+      if (o && o.trace && o.trace.parcelPrice) return o; // no raw address in fallback URL
       /* 대표 12/17 14:20: 답은 계림4·학동4인데 단추는 '서동·도산7통 구역 정보'(지역 목록 앞 두 곳) → 답 글에 없는 구역·단지 이름의 '… 정보' 단추는 뺌 */
       try { if (o && Array.isArray(o.msgs)) o.msgs.forEach(m => { const h = m && m.hy; if (!h || h.kind !== 'ai' || !Array.isArray(h.links) || !h.t) return; const T0 = String(h.t).replace(/\s/g, '');
         h.links = h.links.filter(l => { const mm = /^(.+?)\s*구역 정보/.exec(String(l && l.t || '')); return !mm || T0.indexOf(mm[1].replace(/\s/g, '')) >= 0; }); }); } catch (e) {}
@@ -1141,6 +1194,8 @@
       info = Object.assign({}, info || {});
       if (info.live == null) info.live = liveOn();
       const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
+      const lot = lotQuery(t);
+      if (lot) return lotAnswer(lot,E || {});
       const sw = SR();
       if (sw) {
         const result = await sw.answer(t, info, hst, E, TL());
