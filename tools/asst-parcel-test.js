@@ -48,11 +48,12 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(/부속 필지:125-2번지 50㎡/.test(info) && /지목·용도지역:대 · 계획관리지역/.test(info) && /사용승인:1991\.05\.02 \(35년 지남\)/.test(info), '부속 필지·용도지역·사용승인일·경과연수');
   ok(/주차:2대/.test(info) && /층별 용도:1층 소매점 260\.1㎡ · 2층 사무소 210\.4㎡/.test(info) && /개별공시지가\(2026년\):㎡당 120,000원 → 대지 합계 약 6,240만 원/.test(info), '주차·층별 용도·공시지가 합계');
   const cp = T[1];
-  ok(/^같은 회진면·같은 용도지역\(계획관리\) 상업·업무용 건물\(통건물\) 실거래 6건\(2024\.05\.09~2026\.07\.22 계약\)/.test(cp.cap), '비교 거래: 같은 읍면·같은 용도지역, 실제 첫·마지막 계약일');
+  ok(/^같은 회진면·같은 용도지역\(계획관리\) 상업·업무용 건물\(통건물\) 최근 2년 실거래 4건\(2025\.03\.12~2026\.07\.22 계약\) — 최근 1년 거래가 모자라 2년으로 넓힌 사례/.test(cp.cap), '비교 거래: 최근 1년 2건뿐 → 2년으로 넓힘(사례 표시), 실제 첫·마지막 계약일');
+  ok(/최근 2년 실거래 4건\(최근 1년 거래가 모자라 넓힌 사례\)/.test(hy.t) && !/최근 3년/.test(hy.t), '3년 중간값을 시세라 하지 않음');
   const r0226 = cp.rows.find(r => r[0] === '2026.02.26');
   ok(r0226 && r0226[5] === '1억 2,000만 원 (직거래)' && r0226[3] === '175㎡(52.9평)' && r0226[4] === '179.3㎡(54.2평)' && r0226[6] === '227만 원', '공개 원자료 그대로: 2026.02.26 1억 2,000만 원(직거래 표시)·대지 3.3㎡당 227만 원');
   ok(cp.rows.some(r => r[0] === '2025.03.12' && r[5] === '1억 1,500만 원 (직거래)' && r[6] === '235만 원'), '2025.03.12 1억 1,500만 원·3.3㎡당 235만 원');
-  ok(!cp.rows.some(r => r[0] === '2023.02.28'), '3년보다 오래된 거래는 뺌');
+  ok(!cp.rows.some(r => r[0] === '2023.02.28' || r[0] === '2024.05.29'), '넓힌 기간 밖 거래는 뺌');
   const es = T[2].rows.map(r => r.join(':')).join(' | ');
   ok(T[2].rows.length === 4 && /주변 건물 대지 3\.3㎡당 가격 적용/.test(es) && /주변 건물 연면적 3\.3㎡당 가격 적용/.test(es) && /땅값과 건물값 나눠 더하기/.test(es) && /종합 판단:세 방법 가운데 값 기준:약 .+ 전후/.test(es), '세 방법 + 종합 판단');
   ok(B.est.mid > 10000 && B.est.mid < 100000 && B.est.lo <= B.est.mid && B.est.mid <= B.est.hi, '종합 판단이 범위 안');
@@ -62,7 +63,10 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(!/(헤이집|밸류맵|디스코|부동산플래닛|네이버|직방|다방|실시간)/.test(all), '다른 서비스 이름·실시간 말 없음');
   ok(hy.links && /^trades\/\?k=bldg&g=12770&d=%ED%9A%8C%EC%A7%84%EB%A9%B4&from=20231221$/.test(hy.links[0].href), '거래 더 보기 링크');
   const preS = JSON.stringify(B.pre), stS = JSON.stringify(B.st);
-  ok(!/123-4|125-2|400-1|회진로/.test(preS) && /번지 가림/.test(preS) && preS.length < 1500, 'AI 근거에 지번·도로명 번호 없음(1,400자 안)');
+  ok(!/123-4|125-2|400-1|회진로/.test(preS) && /번지 가림/.test(preS) && preS.length < 3600, 'AI 근거 묶음에 지번·도로명 번호 없음(3,600자 안)');
+  const bd = B.pre.r.value;
+  ok(B.pre.bundle === 1 && bd.대상.대지_m2 === 520 && bd.대상.건물.경과_년 === 35 && bd.인근_유사_거래.가장_최근.length === 4 && bd.인근_유사_거래.가장_최근.some(x => x.계약일 === '2026.02.26' && x.금액 === 12000 && x.구분 === '직거래') && /이 필지 거래 아님/.test(bd.인근_유사_거래.구분), '근거 묶음: 대상·인근 거래(구분·단위·출처)·실제 값');
+  ok(bd.누락_한계.some(x => /같은 지번의 과거 거래/.test(x)) && /미래 예측 아님/.test(bd.집예보_추정.성격) && /공시지가/.test(JSON.stringify(bd.공시지가)), '근거 묶음: 누락·한계·예측 아님·공시지가(시세 아님)');
   ok(!/123|회진리|회진로/.test(stS) && B.st.mid === B.est.mid, '대화 상태에는 숫자·읍면만');
 
   /* ③ 혼합 비서: AI 켜짐 — 앞 대화 세금 숫자를 보내지 않고 표를 근거로 */
@@ -113,6 +117,18 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(LB.kind === 'land' && lt.some(x => /지목별 토지 3\.3㎡당 중간값/.test(x.cap) && x.rows.some(r => r[0] === '임야')), '임야: 지목별 3.3㎡당 중간값 표');
   ok(/지목·면적/.test(LB.msgs[0].hy.t) && /확인 못 함 — 부동산 공시가격 알리미/.test(JSON.stringify(lt[0])), '공시지가·면적이 없으면 확인 못 함 + 지목·면적 묻기');
 
+  /* ⑦-2 ChatGPT 대조 시험(engine #464 7911858291): 같은 질문에 근거만 바꾸면 AI 가 받는 근거·결론이 실제로 달라져야 함 */
+  const mkE = (fx, j) => ({ today: '2026-12-21', landAddrFull: async () => JSON.parse(JSON.stringify(j)), parcelTx: async (k, c) => c === '12770' ? fx(k) : null });
+  const few = k => k === 'bldg' ? [3, 2, 1].map(i => ({ date: '2026' + String(i + 3).padStart(2, '0') + '01', dong: '회진면', jibun: '1**', sub: '제1종근린생활', zone: '계획관리', area: 100, land: 330, amt: 900 + i * 10, direct: 0, share: 0 })) : [];
+  const many = k => k === 'bldg' ? [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ date: '2026' + String(i + 1).padStart(2, '0') + '10', dong: '회진면', jibun: '2**', sub: '제2종근린생활', zone: '계획관리', area: 300, land: 330, amt: 48000 + i * 100, direct: 1, share: 0 })) : [];
+  const J2 = Object.assign(JSON.parse(JSON.stringify(J0)), { bx: Object.assign({}, J0.bx, { tot: 990, main: Object.assign({}, J0.bx.main, { area: 990 }) }) });
+  const gws = [], gwC = Object.assign({}, gw, { chat: async req => { gws.push(JSON.stringify(req.pre)); return { ok: true, text: '근거를 보고 비교해 보면 거래 사례 차이가 커서 결론이 달라져요. 대지와 연면적 기준을 함께 보셔야 해요. 한계도 함께 확인하세요.', won: 1, results: [] }; } });
+  const qx = '장흥군 회진면 회진리 123-4 시세';
+  const XA = await HY.create({ gw: gwC, E: Object.assign({}, E2, mkE(few, J0)) }).handle(qx, null, { first: 1, live: true, turns: [] });
+  const XB = await HY.create({ gw: gwC, E: Object.assign({}, E2, mkE(many, J2)) }).handle(qx, null, { first: 1, live: true, turns: [] });
+  ok(gws.length === 2 && gws[0] !== gws[1] && /"금액":900|"금액":910/.test(gws[0]) && /"금액":48/.test(gws[1]) && /"연면적_m2":470.5/.test(gws[0]) && /"연면적_m2":990/.test(gws[1]), '대조: 거래 3건·소액 vs 8건·고액, 연면적 470.5 vs 990 → AI 가 받는 근거가 다름');
+  const tA = XA.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2], tB = XB.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2];
+  ok(tA !== tB && /최근 1년 실거래 3건/.test(XA.msgs[0].hy.tradeTables[1].cap) && /최근 1년 실거래 8건/.test(XB.msgs[0].hy.tradeTables[1].cap), `대조: 종합 판단이 달라짐(${tA} vs ${tB})`);
   /* ⑧ 서버 v192 */
   const GH = require('./gs-harness');
   const calls = [];
