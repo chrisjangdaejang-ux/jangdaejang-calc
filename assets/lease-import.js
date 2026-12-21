@@ -23,6 +23,8 @@
   const num = '(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)';
   const digits = s => Number(s.replace(/,/g, ''));
   function money(input) {
+    // Adjacent table cells must not turn into one larger amount.
+    if (/\d\s+\d/.test(norm(input))) return null;
     let s = norm(input).replace(/^금\s*/, '').replace(/\s+/g, '').replace(/원정$/, '원');
     const patterns = [
       { re: new RegExp('^(' + num + ')억(?:(' + num + ')만)?원?$'), value: m => digits(m[1]) * 1e8 + (m[2] ? digits(m[2]) * 1e4 : 0), valid: m => !m[2] || digits(m[2]) < 10000 },
@@ -57,6 +59,16 @@
     list.forEach((p, i) => {
       const sheet = i + 1;
       for (const line of norm(p.text).split(/\r?\n/)) {
+        // Require two explicit dates. Never infer the end date from a duration.
+        const range = type !== 'sale' && line.trim().match(/^(?:임대차|임대|계약)\s*기간\s*:?\s*(.*)$/);
+        if (range) {
+          const pair = range[1].match(/^(.+?)\s*(?:~|∼|–|부터)\s*(.+?)(?:\s*까지)?$/);
+          const from = pair && date(pair[1]), to = pair && date(pair[2]);
+          const ok = from && to && from <= to;
+          hits.start.push({ value: ok ? from : null, page: sheet, weak: !!p.weak });
+          hits.end.push({ value: ok ? to : null, page: sheet, weak: !!p.weak });
+          continue;
+        }
         // Match exactly one labelled value on one line; don't use incidental numbers.
         for (const [k, label] of ordered) {
           const m = line.trim().match(new RegExp('^(?:' + label + ')\\s*[:：]?\\s*(.*)$'));
@@ -85,3 +97,4 @@
   root.JDJ_LEASE_IMPORT = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
