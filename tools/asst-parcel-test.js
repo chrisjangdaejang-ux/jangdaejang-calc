@@ -48,8 +48,8 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(/부속 필지:125-2번지 50㎡/.test(info) && /지목·용도지역:대 · 계획관리지역/.test(info) && /사용승인:1991\.05\.02 \(35년 지남\)/.test(info), '부속 필지·용도지역·사용승인일·경과연수');
   ok(/주차:2대/.test(info) && /층별 용도:1층 소매점 260\.1㎡ · 2층 사무소 210\.4㎡/.test(info) && /개별공시지가\(2026년\):㎡당 120,000원 → 대지 합계 약 6,240만 원/.test(info), '주차·층별 용도·공시지가 합계');
   const cp = T[1];
-  ok(/^같은 회진면·같은 용도지역\(계획관리\) 상업·업무용 건물\(통건물\) 최근 2년 실거래 4건\(2025\.03\.12~2026\.07\.22 계약\) — 최근 1년 거래가 모자라 2년으로 넓힌 사례/.test(cp.cap), '비교 거래: 최근 1년 2건뿐 → 2년으로 넓힘(사례 표시), 실제 첫·마지막 계약일');
-  ok(/최근 2년 실거래 4건\(최근 1년 거래가 모자라 넓힌 사례\)/.test(hy.t) && !/최근 3년/.test(hy.t), '3년 중간값을 시세라 하지 않음');
+  ok(/^같은 회진면·같은 용도지역\(계획관리\) 상업·업무용 건물\(통건물\) 최근 2년 실거래 4건\(2025\.03\.12~2026\.07\.22 계약\) — 최근 1년 거래가 모자라 2년 안 실제 거래 사례\(시세 중간값 아님/.test(cp.cap), '비교 거래: 최근 1년 2건뿐 → 2년으로 넓힘(사례 표시), 실제 첫·마지막 계약일');
+  ok(/최근 1년 거래가 모자라 2년 안 실제 거래 사례 4건/.test(hy.t) && /사례로 계산한 참고 범위는/.test(hy.t) && !/3년/.test(JSON.stringify(B.msgs)) && /참고 범위/.test(T[2].cap) && /중간값 없음/.test(JSON.stringify(B.pre)), '대표 12/21 21:30: 2년은 사례·참고 범위로만(시세·중간값이라 하지 않음), 3년 넓힘 없음');
   const r0226 = cp.rows.find(r => r[0] === '2026.02.26');
   ok(r0226 && r0226[5] === '1억 2,000만 원 (직거래)' && r0226[3] === '175㎡(52.9평)' && r0226[4] === '179.3㎡(54.2평)' && r0226[6] === '227만 원', '공개 원자료 그대로: 2026.02.26 1억 2,000만 원(직거래 표시)·대지 3.3㎡당 227만 원');
   ok(cp.rows.some(r => r[0] === '2025.03.12' && r[5] === '1억 1,500만 원 (직거래)' && r[6] === '235만 원'), '2025.03.12 1억 1,500만 원·3.3㎡당 235만 원');
@@ -61,7 +61,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(/약 .+ 전후/.test(hy.t) && /[?]$/.test(hy.t.trim()) && hy.t.split('\n\n').pop().length <= 80, '정해진 문장: 종합 판단 + 끝에 질문 하나(80자 안)');
   ok(!/12억|30억|양도세/.test(all), '앞 대화 숫자·세금 말 없음');
   ok(!/(헤이집|밸류맵|디스코|부동산플래닛|네이버|직방|다방|실시간)/.test(all), '다른 서비스 이름·실시간 말 없음');
-  ok(hy.links && /^trades\/\?k=bldg&g=12770&d=%ED%9A%8C%EC%A7%84%EB%A9%B4&from=20231221$/.test(hy.links[0].href), '거래 더 보기 링크');
+  ok(hy.links && /^trades\/\?k=bldg&g=12770&d=%ED%9A%8C%EC%A7%84%EB%A9%B4&from=20241221$/.test(hy.links[0].href), '거래 더 보기 링크');
   const preS = JSON.stringify(B.pre), stS = JSON.stringify(B.st);
   ok(!/123-4|125-2|400-1|회진로/.test(preS) && /번지 가림/.test(preS) && preS.length < 3600, 'AI 근거 묶음에 지번·도로명 번호 없음(3,600자 안)');
   const bd = B.pre.r.value;
@@ -131,6 +131,12 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(gws.length === 2 && gws[0] !== gws[1] && /"금액":900|"금액":910/.test(gws[0]) && /"금액":48/.test(gws[1]) && /"연면적_m2":470.5/.test(gws[0]) && /"연면적_m2":990/.test(gws[1]), '대조: 거래 3건·소액 vs 8건·고액, 연면적 470.5 vs 990 → AI 가 받는 근거가 다름');
   const tA = XA.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2], tB = XB.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2];
   ok(tA !== tB && /최근 1년 실거래 3건/.test(XA.msgs[0].hy.tradeTables[1].cap) && /최근 1년 실거래 8건/.test(XB.msgs[0].hy.tradeTables[1].cap), `대조: 종합 판단이 달라짐(${tA} vs ${tB})`);
+  /* ⑦-4 공시 자료가 비면 새 서버(wk11 /vw/land)로 한 번 더 — 토지특성·공시지가 추이·토지이용계획 */
+  { const Jv = Object.assign(JSON.parse(JSON.stringify(J0)), { pnu: '1277038025101230004' }); delete Jv.feat; delete Jv.price; const asks = [];
+    const Bv = await AP.build('장흥군 회진면 회진리 123-4 시세', Object.assign({}, E, { landAddrFull: async () => JSON.parse(JSON.stringify(Jv)), vwLand: async p => { asks.push(p); return { ok: true, colo: 'ICN', feat: { area: 470, jimok: '대', zone: '계획관리지역', road: '소로한면', shape: '부정형' }, price: [['2024', 110000], ['2025', 115000], ['2026', 120000]], rules: [['계획관리지역', '포함']] }; } }));
+    const iv = Bv.msgs[0].hy.tradeTables[0].rows.map(r => r.join(':')).join(' | ');
+    ok(asks[0] === '1277038025101230004' && /도로 접면·모양:도로 소로한면 · 모양 부정형/.test(iv) && /공시지가 추이\(㎡당\):2024년 110,000원 → 2025년 115,000원 → 2026년 120,000원 \(9\.1%\)/.test(iv) && /토지이용계획:계획관리지역\(포함\)/.test(iv), '구글 서버에서 공시 자료가 비면 새 서버로 받아 도로 접면·공시지가 추이·토지이용계획까지');
+    ok(/"공시지가":\{"단위":"원\/㎡","값":\["2024년 110000"/.test(JSON.stringify(Bv.pre)), '근거 묶음에도 공시지가 추이'); }
   /* ⑦-3 공용 지번 입력칸(parcel-search): 주소는 탭 안 sessionStorage 로만, 주소창(URL)에는 안 남김 */
   { const store = {}; globalThis.sessionStorage = { setItem: (k, v) => { store[k] = v; }, getItem: k => store[k] || null, removeItem: k => { delete store[k]; } };
     globalThis.location = { pathname: '/jangdaejang-calc/trades/', href: '' };
@@ -139,6 +145,8 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
     const html = require('fs').readFileSync(__dirname + '/../parcel/index.html', 'utf8'), tr = require('fs').readFileSync(__dirname + '/../trades/index.html', 'utf8'), gd = require('fs').readFileSync(__dirname + '/../assets/guide.js', 'utf8');
     ok(/PS\.take\(\)/.test(html) && /AP\.build\(addr/.test(html) && !/location\.search/.test(html) && /jdj_asst_ask/.test(html), '필지 상세: 탭 안 주소로 같은 조회·추정, AI 분석은 탭 안 질문으로');
     ok(/parcel-search\.js/.test(tr) && /JDJ_PSEARCH\.mount/.test(tr) && /JDJ_PSEARCH\.go\(pw\.addr\)/.test(gd), '최근 실거래 화면·홈 검색창(길잡이)에 지번 찾기');
+    const fs2 = require('fs'), pg = ['mine', 'oneroom', 'jeonse', 'bunyang', 'land', 'comm', 'villa', 'apt', 'stats'].filter(d => !/JDJ_PSEARCH\.auto\(\)/.test(fs2.readFileSync(__dirname + '/../' + d + '/index.html', 'utf8')));
+    ok(pg.length === 0 && /JDJ_PSEARCH\.hook\(document\.getElementById\('q'\)\)/.test(fs2.readFileSync(__dirname + '/../map/index.html', 'utf8')), '모든 검색 화면(내 집·원룸·전월세·분양·토지·상가·건물·빌라·아파트·통계)에 칸, 지도는 검색칸이 주소를 알아봄 ' + pg.join(','));
     delete globalThis.location; delete globalThis.sessionStorage; }
   /* ⑧ 서버 v192 */
   const GH = require('./gs-harness');
