@@ -70,8 +70,14 @@ const ask=(t,i,e=E)=>H.create({gw:{chat:fail,plan:fail},E:e}).handle(t,{goal:'ho
  const good=await call(districtNote);
  assert(good.ok && good.calls===1 && good.t.includes('대지 10건 · ㎡당 30,000원') && good.t.includes(districtNote));
  assert.equal(good.t.replace(districtNote+'\n',''),local.t);
- const unit=await call(unitNote,{...E,parcelRecord:async()=>({match:'unique',holds:['collective','area'],total:206.78,title_land:'420',lot_sum:'435'})});
+ const unit=await call(unitNote,{...E,parcelRecord:async()=>({match:'unique',holds:['collective','area'],total:206.78,title_land:'420',lot_sum:'435',lot_evidence:{source:'토지대장',same_scope:true,complete:true,as_of:'2026-11',sum:435}})});
  assert(unit.ok && unit.t.includes('206.78㎡') && unit.t.includes('15㎡') && !unit.t.includes('30,000원'));
+ for(const bad of [null,{source:'참고사이트'},{same_scope:false},{complete:false},{sum:436},{as_of:''}]){
+   const lot_evidence=bad && {source:'토지대장',same_scope:true,complete:true,as_of:'2026-11',sum:435,...bad};
+   const r=await call(unitNote,{...E,parcelRecord:async()=>({match:'unique',holds:['collective','area'],
+     total:206.78,title_land:'420',lot_sum:'435',lot_evidence})});
+   assert(r.t.includes('420㎡') && !r.t.includes('435㎡') && !r.t.includes('15㎡') && r.t.includes('토지대장 면적과 대조'));
+ }
  for (const bad of ['도로에 따라 차이가 나지만 매도 희망가가 8억입니다.', '도로에 따라 가격은 삼억원 차이가 나요.',
    '도로에 따라 차이가 나지만 평당 삼천만 원이에요.', '번지가 가려져 도로에 따른 차이를 확인할 수 없어요.',
    '도로가 달라 양도세 차이가 나요.', '도로에 따라 삼 천 만 원 차이가 나요.', '이 건물은 도로에 접해 있어 가격 차이가 나요.', unitNote,

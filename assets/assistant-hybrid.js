@@ -862,15 +862,23 @@
     if (reg && Array.isArray(reg.holds) && reg.holds.length) {
       const facts = [];
       if (reg.holds.includes('collective')) facts.push('집합건물이라 매매할 호실과 대지권을 먼저 확인해야 해요.');
-      if (reg.holds.includes('area')) {
-        const a=Number(reg.title_land), b=Number(reg.lot_sum);
-        facts.push(a>0 && b>0 && Number.isFinite(a+b) && a!==b
-          ? '대장 대지면적은 '+a+'㎡, 별도 비교 자료의 필지 합계는 '+b+'㎡로 '+Number(Math.abs(a-b).toFixed(2))+'㎡ 차이가 있어요. 토지대장 원본과 대조가 필요해요.'
-          : '대장 대지면적과 필지별 면적을 대조해야 해요.');
+      const validArea=x=>/^[0-9]{1,10}(?:[.][0-9]{1,6})?$/.test(String(x)) && Number(x)>0;
+      // External reference numbers can trigger investigation, never populate the answer.
+      const titleArea=validArea(reg.title_land)?Number(reg.title_land):null;
+      const lots=reg.lot_evidence;
+      const trusted=lots && lots.source==='토지대장' && lots.same_scope===true &&
+        lots.complete===true && /^20\d{2}-(?:0[1-9]|1[0-2])$/.test(lots.as_of) &&
+        validArea(lots.sum) && Number(lots.sum)===Number(reg.lot_sum);
+      if(titleArea && trusted && titleArea!==Number(lots.sum)){
+        const diff=Number(Math.abs(titleArea-Number(lots.sum)).toFixed(6));
+        facts.push('건축물대장 대지면적은 '+titleArea+'㎡, 토지대장 필지 합계는 '+Number(lots.sum)+'㎡('+lots.as_of+')로 '+diff+'㎡ 차이가 있어요.');
+      } else {
+        if(titleArea)facts.push('건축물대장 대지면적은 '+titleArea+'㎡예요.');
+        if(reg.holds.includes('area'))facts.push(titleArea?'매매 대상 필지의 토지대장 면적과 대조가 필요해요.':'건축물대장 대지면적과 토지대장 면적을 대조해야 해요.');
       }
       if (reg.holds.includes('scope')) facts.push('부속 필지'+(Number.isInteger(reg.ancillary_count) && reg.ancillary_count>0 ? ' '+reg.ancillary_count+'개가' : '가')+' 매매에 포함되는지 확인이 필요해요.');
       if (reg.holds.includes('floors')) facts.push('층별 면적과 건축물대장 연면적이 일치하는지 확인이 필요해요.');
-      if (Number.isFinite(reg.total) && reg.total>0) facts.push('대장 연면적은 '+reg.total+'㎡예요.');
+      if (Number.isFinite(reg.total) && reg.total>0) facts.splice(1,0,'대장 연면적은 '+reg.total+'㎡예요.');
       const kind=reg.holds.includes('collective')?'unit':reg.holds.includes('scope')?'boundary':reg.holds.includes('area')?'size':'';
       const question=kind==='unit'?'매매 대상이 특정 호실인가요, 전 호실과 부속 토지를 모두 포함하나요?':
         kind==='boundary'?'매매 대상에 부속 필지가 포함되나요?':'';
