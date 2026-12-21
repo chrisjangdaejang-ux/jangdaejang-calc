@@ -2366,12 +2366,16 @@ html body.gchat-on .jtab{display:flex!important}
     var bar = form.querySelector('.tb-qb');
     if (!bar) { bar = document.createElement('div'); bar.className = 'tb-qb'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '한 번 누름 질문'); form.insertBefore(bar, form.firstChild); bar.addEventListener('click', qbClick); }
     var h = new Date(Date.now() + 9 * 3600e3).getUTCHours(), S = TBC.summary(boardItems());
-    var show = function (d) { return !stops().some(function (x) { return MI.same(x, d); }); };
+    var excluded = stops(), show = function (d) { return !excluded.some(function (x) { return MI.same(x, d); }); };
     QB = TBC.quick({ hour: h, danji: myDanji().filter(show), homes: homes().filter(show), topics: prefs.topics, cy: !!TS.meta.cy, plans: plans, nTasks: S.n });
     /* 관심 이어 보기(engine #239 — 대표 12/9 15:38 '사용자별 관심사'): 이 기기 대화 줄(원래 기기 안 30일)에서 최근 본 단지·지역 — 새로 저장·서버 전송 없음(assets/asst-ctx.js interest·starters) */
-    if (window.JDJ_ACTX) { try { var AX = window.JDJ_ACTX, recent = AX.interest(CHAT.log());
-      recent.danji = recent.danji.filter(function (d) { return !stops().some(function (x) { return MI.same(x, d); }); });
-      var st = AX.starters(recent), at = QB.length && QB[0].id === 'brief' ? 1 : 0;
+    if (window.JDJ_ACTX) { try { var AX = window.JDJ_ACTX, st, at = QB.length && QB[0].id === 'brief' ? 1 : 0;
+      if (!excluded.length) st = AX.starters(AX.interest(CHAT.log()));
+      else {
+        var recent = AX.interest(CHAT.log());
+        recent.danji = recent.danji.filter(show);
+        st = AX.starters(recent);
+      }
       st.forEach(function (x, k) { var v = x[0].replace(/^~/, ''); if (!QB.some(function (q) { return q.v === v; })) QB.splice(at + k, 0, { id: 'int' + k, t: x[1], a: 'send', v: v }); }); QB = QB.slice(0, 6); } catch (e) {} }
     bar.innerHTML = TBU.quickHtml(QB);
   }
