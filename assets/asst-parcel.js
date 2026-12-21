@@ -220,7 +220,7 @@
       if (/^20\d{2}$/.test(last[0]) && Number(last[1])>0) checked.push(['개별공시지가('+last[0]+'년)',nk(last[1])+'원/㎡ · 공시 기준']);
     }
     const comparison = incomplete?'자료 일부 누락':S.rows.length?
-      KIND_T[kind]+' '+S.rows.length+'건 중 직거래 '+S.rows.filter(x=>x.direct===1).length+'건. 대상 가격 산정에서 제외':'조건에 맞는 비교 사례 부족';
+      KIND_T[kind]+' 최근 3년 '+S.rows.length+'건 중 직거래 '+S.rows.filter(x=>x.direct===1).length+'건. 대상 가격 산정에서 제외':'조건에 맞는 비교 사례 부족';
     const ask = collective?'매매 대상이 특정 호실인가요, 전 호실을 함께 매매하는 건가요?':
       lots.length?'부속 필지도 함께 매매하시나요?':kind==='land'?'지목·면적과 건물 포함 여부를 알려 주시겠어요?':'매매하려는 건물의 범위를 알려 주시겠어요?';
     const text = [reasons.join(' '), '현재 자료로는 매매가를 산정하지 않았어요.',ask].join('\n\n');
@@ -230,6 +230,34 @@
     const pre = {tool:'parcel_info',args:{},r:{ok:true,asOf:date,basis:['국토교통부 건축물대장·실거래 신고 자료'],
       value:{대상:Object.fromEntries(checked),비교:comparison,보류사유:reasons,판정:'총액 산정 보류. 가격과 수익률은 제시하지 말 것'}}};
     return {msgs:[{who:'bot',hy}],pre,st:null,kind,est:null,hold:true,collective,ask};
+  }
+
+  // Count only rows independently loaded from the unit-sale series. Missing files
+  // and incomplete months cannot support a zero count. Never infer a unit price.
+  async function unitScope(hold, emd, code, from, today, E) {
+    const units = code ? await loadKind('comm',code,from,E) : null;
+    const ix = units?.tx?.idx;
+    let detail = '구분 거래 자료를 다 확인하지 못해 거래 건수를 판단하기 어려워요.';
+    const gaps = (ix?.miss || []).some(m => String(m)>=from.slice(0,6) && String(m)<=today.slice(0,6));
+    if (Array.isArray(units) && !units.tx?.fail?.length && !gaps &&
+        (units.length || ix?.y) && (!ix?.k || ix.k==='comm') && (!ix?.g || String(ix.g)===code)) {
+      const all = units.filter(r=>r && String(r.date)>=from && String(r.date)<=today &&
+        +r.amt>0 && +r.area>0 && !r.share && !r.cancel && !r.cancelled && !r.canceled);
+      const groups = new Map();
+      for (const r of all) {
+        const district = (String(r.dong||'').trim().split(/\s+/).find(x=>/^[가-힣0-9]{1,18}[읍면동가]$/.test(x))) || '지역 미상';
+        groups.set(district,(groups.get(district)||0)+1);
+      }
+      const names = [...groups].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,n])=>k+' '+n+'건');
+      const same = emd && /^[가-힣0-9]{1,18}[읍면동가]$/.test(emd) && !groups.has('지역 미상')
+        ? emd+' '+(groups.get(emd)||0)+'건, ' : '';
+      detail = '집예보 최근 3년 공개 자료에서 '+same+'시·군·구 전체 '+all.length+'건'+
+        (names.length?' ('+names.join(', ')+(groups.size>4?' 등':'')+')':'')+'. 동일 호실 실거래로 볼 수 없어요.';
+    }
+    const label='구분상가·사무실 거래(지분 제외)';
+    hold.pre.r.value.대상[label]=detail;
+    hold.msgs[0].hy.tradeTables[0].rows.push([label,detail]);
+    hold.msgs[0].hy.t=hold.msgs[0].hy.t.replace('현재 자료로는',detail+'\n\n현재 자료로는');
   }
 
   async function build(t, E, o) {
@@ -280,6 +308,7 @@
     const S = scope(rows, j, kind, emd, zone, kind === 'land' ? f.jimok : '');
     const hold = parcelReview(j,kind,S,incomplete);
     if (hold) {
+      if (hold.collective && kind==='bldg') await unitScope(hold,emd,j.sgg || code,from,today,E);
       // Unknown building status must not be represented as a confirmed empty lot.
       if (kind==='land' && !incomplete && S.rows.length && !f.jimok) {
         const g = {};

@@ -25,6 +25,10 @@ async function run(j, answer=checked, broken=false, t=query) {
   const E = {today, G, rules:R.make({G}), landAddrFull:async a=>{assert.equal(a,address);return j;},
     parcelTx:async (k,c)=>{
       assert.equal(c,'12770');
+      if(k==='comm' && broken==='units')return [
+        {date:'20260201',dong:'가상읍 가상리',area:69,amt:9000},
+        {date:'20260202',dong:'회진면 가상리',area:55,amt:8900,share:1},
+        {date:'20260203',dong:'회진면 가상리',area:55,amt:8900,cancelled:true}];
       const a=(FX[k]||[]).map(x=>L.txRow(k,x)).sort((a,b)=>+b.date- +a.date);
       if(broken==='error')throw Error('temporary failure');
       if(broken===k)a.tx={fail:['missing']};
@@ -58,6 +62,10 @@ async function run(j, answer=checked, broken=false, t=query) {
   assert.notDeepEqual(a.packet,b.packet);
   assert.match(a.packet.cand,/120㎡/);assert.match(b.packet.cand,/990㎡/);
   assert.match(a.packet.cand,/6건 중 직거래 5건/);
+  assert.match(a.packet.cand,/구분 거래 자료를 다 확인하지 못해/);
+  const local=await run(subject('집합'),checked,'units');
+  assert.match(local.packet.cand,/회진면 0건, 시·군·구 전체 1건 .*가상읍 1건/);
+  assert.doesNotMatch(local.packet.cand,/9000|가상리/);
   const missing=await run(subject(''),'일반·집합 구분을 확인해야 해요.');
   assert.match(missing.packet.cand,/일반·집합 미확인/);
   const general=await run(subject('일반'),'비교 거래에 근거한 추정치이며 실제 매매가와 다를 수 있습니다.');
