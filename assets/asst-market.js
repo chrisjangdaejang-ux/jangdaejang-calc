@@ -270,7 +270,11 @@
       if (!files.some(Boolean)) return noFile(files, '매매');
       const S = saleSummary(files.filter(Boolean), R.dong);
       const G1 = grpOfBand(band), h1 = S && G1 ? S.by.find(x => x.g === G1 && x.med) : null;
-      if (!S || S.n < 3) return { kind: 'region_none', card: { head: `${where} 아파트 매매 거래가 최근 3개월에 ${S ? S.n + '건뿐이에요' : '없어요'}`, ex: '거래가 너무 적으면 중간값이 실제 시세를 대표하지 못해서 숫자를 만들지 않았어요. 지도에서 단지별 최근 거래를 직접 보거나 가까운 구로 물어봐 주세요.', asOf: SRC_S }, links: [LK.map], next: '단지 이름을 알려 주시면 그 단지 시세를 볼게요.' };
+      if (!S || S.n < SPARSE_MIN) {   // 거래가 적은 지역(calc #488) — 숫자를 안 만들고 끝내지 않고 기간을 넓혀 실제 거래로 답함
+        const SP = await sparseAnswer({ where, codes, files, deal, band, dong: R.dong, budget, E, n3: S ? S.n : 0, many });
+        if (SP) return SP;
+        if (!S || S.n < 3) return { kind: 'region_none', card: { head: `${where} 아파트 매매 거래가 공개 자료에 없어요`, ex: '국토교통부 공개 실거래에서 이 지역 아파트 매매 신고를 찾지 못했어요. 거래가 없다는 뜻이 아니라 신고·공개된 거래가 없다는 뜻이에요. 숫자를 짐작해서 드리지 않을게요.', asOf: SRC_S }, links: [LK.map], next: '단지 이름을 알려 주시면 그 단지 시세를 볼게요.' };
+      }
       const G0 = grpOfBand(band), hi = G0 ? S.by.find(x => x.g === G0) : null;
       const nums = [{ k: hi && hi.med ? `${G0.t} 중간값` : '최근 3개월 중간값', v: wonR(hi && hi.med ? hi.med : S.med), s: `${ymK(S.from)}~${S.last % 12 + 1}월 계약 ${(hi && hi.med ? hi.n : S.n).toLocaleString('ko-KR')}건` }];
       if (S.chg != null) nums.push({ k: '직전 3개월보다', v: flowS(S.chg), s: `같은 단지·평형 ${S.nCmp}곳 비교` });
@@ -282,7 +286,11 @@
     const files = await Promise.all(codes.map(g => (E.loadRent ? E.loadRent(g) : Promise.resolve(null)).catch(() => null)));
     if (!files.some(Boolean)) return noFile(files, w);
     const S = rentSummary(files.filter(Boolean), deal, R.dong);
-    if (!S || S.n < 3) return { kind: 'region_none', card: { head: `${where} 아파트 ${w} 계약이 최근 3개월에 ${S ? S.n + '건뿐이에요' : '없어요'}`, ex: '계약이 너무 적으면 중간값이 실제 수준을 대표하지 못해서 숫자를 만들지 않았어요.', asOf: SRC_R }, links: [LK.map], next: '가까운 구나 단지 이름으로 다시 물어봐 주세요.' };
+    if (!S || S.n < SPARSE_MIN) {   // 거래가 적은 지역(calc #488)
+      const SP = await sparseAnswer({ where, codes, files, deal, band, dong: R.dong, budget, E, n3: S ? S.n : 0, many });
+      if (SP) return SP;
+      if (!S || S.n < 3) return { kind: 'region_none', card: { head: `${where} 아파트 ${w} 계약이 공개 자료에 없어요`, ex: `국토교통부 공개 전월세 실거래에서 이 지역 아파트 ${w} 신고를 찾지 못했어요. 계약이 없다는 뜻이 아니라 신고·공개된 계약이 없다는 뜻이에요. 숫자를 짐작해서 드리지 않을게요.`, asOf: SRC_R }, links: [LK.map], next: '가까운 구나 단지 이름으로 다시 물어봐 주세요.' };
+    }
     const G0 = grpOfBand(band), hi = G0 ? S.by.find(x => x.g === G0) : null;
     const RI = !R.dong && !many && E.rentIndex ? await E.rentIndex().catch(() => null) : null, gj = RI && RI.sgg && RI.sgg[codes[0]] && RI.sgg[codes[0]].jr;
     const jr = gj && gj[0] > 0 ? gj[0] : S.jr;
@@ -308,6 +316,86 @@
       links: budget ? [LK.loan, LK.jeonse, LK.safe] : [LK.jeonse, LK.safe], next: deal === 'jeonse' ? '면적이나 단지를 알려 주시면 더 좁혀 볼게요.' : '전세와 월세 중 어느 쪽이 나을지도 계산해 볼까요?',
       quick: deal === 'jeonse' ? [q(`${where} 84㎡ 전세 시세`, '84㎡ 전세'), q(`${where} 아파트 매매 시세`, '매매 시세')] : [q('전세 5억 월세 1억에 150 비교', '전세·월세 비교'), q(`${where} 아파트 전세 시세`, '전세 시세')] };
   }
+  /* ---------- ④-2 거래가 적은 지역(calc #488, 운영 12/21 17:40 '영양군 아파트 시세'가 "최근 3개월 2건뿐 — 숫자를 만들지 않았어요"로 끝나던 것)
+     대표 지시: 전국 어디든 실제 자료로 답한다. 최근 3개월 거래가 SPARSE_MIN 건 미만이면 3개월 → 6개월 → 1년 → 3년으로 넓혀 처음으로 SPARSE_MIN 건이 되는
+     기간의 중간값·전용 3.3㎡당 중간값을 보이고, 기간은 실제 계약일로 밝힘. 실제 최근 거래 5건(단지·면적·층·금액·계약일·직거래)과 기간별 건수 표,
+     [최근 거래 더 보기](공용 trades/)를 함께. 거래 줄·중간값·표는 공용 assets/trade-list.js(직거래 포함 — 대표 12/21 '모든 거래 그대로') 함수 그대로. ---------- */
+  const SPARSE_MIN = 10;
+  const WINS = [[3, '최근 3개월'], [6, '최근 6개월'], [12, '최근 1년'], [36, '최근 3년']];
+  const TLOF = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
+  const ro = lab => /월$/.test(lab) ? lab + '로' : lab + '으로';
+  async function sparseAnswer(o) {
+    const { where, codes, files, deal, band, dong, budget, E, n3, many } = o;
+    const TL = (E.tlist ? await Promise.resolve(E.tlist()).catch(() => null) : null) || TLOF();
+    if (!TL || !TL.rowsOf) return null;
+    const kind = deal === 'sale' ? 'apt' : 'rent', w = DEAL_KO[deal], SRC = deal === 'sale' ? SRC_S : SRC_R;
+    if (deal === 'sale' && E.preSupply) await Promise.all(codes.map(g => Promise.resolve(E.preSupply(g)).catch(() => null)));   // 평형(공급면적) — 없으면 '평형 확인 중'
+    let all = [];
+    files.forEach(F => { if (F) all = all.concat(TL.rowsOf(kind, F)); });
+    all = all.filter(r => (!dong || r.dong === dong) && (deal === 'sale' ? r.amt > 0 && !r.share : deal === 'jeonse' ? r.mon === 0 && r.dep > 0 : r.mon > 0 && r.dep != null));
+    if (!all.length) return null;
+    all.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
+    const G = grpOfBand(band), gRows = G ? all.filter(r => r.area > G.lo && r.area <= G.hi) : all;
+    const base = gRows.length ? gRows : all, gMiss = !!G && !gRows.length;
+    /* 기준일 = 공개 자료가 담은 마지막 날(전월세 파일 last, 매매 파일 hist.to 달의 말일) — 이 지역 마지막 거래일이 아님(몇 달 전 거래를 '최근 3개월'로 세지 않게) */
+    const mEnd = ym => { ym = String(ym || ''); if (!/^\d{6}$/.test(ym)) return ''; return ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4, 6), 0)).getUTCDate()).padStart(2, '0'); };
+    const cut = files.map(F => F && (/^\d{8}$/.test(String(F.last || '')) ? String(F.last) : F.hist ? mEnd(F.hist.to) : '')).filter(Boolean).sort().pop() || '';
+    const to = cut && cut > all[0].date ? cut : all[0].date;
+    const n3r = base0 => base0.filter(r => r.date >= TL.periodFrom(to, 3) && r.date <= to).length;
+    let pick = null;
+    for (const [mo, lab] of WINS) { const fr = TL.periodFrom(to, mo), R = base.filter(r => r.date >= fr && r.date <= to); if (R.length >= SPARSE_MIN) { pick = { mo, lab, fr, R }; break; } }
+    if (!pick) { const fr = TL.periodFrom(to, 36), R = base.filter(r => r.date >= fr && r.date <= to); pick = R.length >= 3 || R.length === base.length ? { mo: 36, lab: '최근 3년', fr, R: R.length ? R : base } : { mo: 0, lab: '공개 자료 전체', fr: base[base.length - 1].date, R: base }; }
+    if (!pick.R.length) pick = { mo: 0, lab: '공개 자료 전체', fr: base[base.length - 1].date, R: base };
+    const n3x = n3r(base);
+    const s = TL.summary(kind, pick.R), n = pick.R.length, nd = pick.R.filter(r => r.direct === 1).length;
+    const per = `${TL.dateLong(pick.fr)} ~ ${TL.dateLong(to)} 계약`, cntS = `${n.toLocaleString('ko-KR')}건${nd ? `(직거래 ${nd}건 포함)` : ''}`;
+    const scope = G && !gMiss ? G.t + ' ' : '';
+    const few = n < 30 || pick.mo >= 12;
+    const dg = r => String(r.dong || '').split(' ').pop();
+    const lineOf = r => [`${TL.dateKo(r.date)} · ${dg(r)} ${r.name || ''} · 전용 ${r.area}㎡${r.floor != null && r.floor !== '' ? ` · ${r.floor}층` : ''}${r.direct === 1 ? ' · 직거래' : ''}${r.renew ? ' · 갱신' : ''}`.replace(/\s+/g, ' '),
+      deal === 'sale' ? won(r.amt) : deal === 'jeonse' ? `전세 ${won(r.dep)}` : `보증금 ${won(r.dep)} · 월 ${(+r.mon || 0).toLocaleString('ko-KR')}만 원`];
+    const latest = base.slice(0, 5);
+    let head, nums;
+    if (deal === 'sale') {
+      head = `${where} 아파트 ${scope}매매는 ${pick.lab} 거래 중간값 ${won(s.med)}이에요`;
+      nums = [{ k: `${pick.lab} 중간값`, v: won(s.med), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }];
+      if (s.umed) nums.push({ k: '전용 3.3㎡당 중간값', v: won(s.umed), s: '거래가 × 3.3058 ÷ 전용면적' });
+      if (s.smed) nums.push({ k: '평형(공급) 기준 평당', v: won(s.smed), s: `공급면적 확인 ${s.sn}건` });
+    } else if (deal === 'jeonse') {
+      head = budget ? `${where}에서 아파트 ${scope}전세로 들어가려면 ${pick.lab} 계약 중간값 ${wonR(s.jmed)} 정도예요` : `${where} 아파트 ${scope}전세는 ${pick.lab} 계약 중간값 ${wonR(s.jmed)}이에요`;
+      nums = [{ k: `${pick.lab} 전세 중간값`, v: wonR(s.jmed), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }];
+      const u = med2(pick.R.map(r => r.area > 0 ? r.dep * 3.305785 / r.area : 0)); if (u) nums.push({ k: '전용 3.3㎡당 전세 중간값', v: won(u), s: '보증금 × 3.3058 ÷ 전용면적' });
+    } else {
+      head = `${where} 아파트 ${scope}월세는 ${pick.lab} 계약 중간값 보증금 ${wonR(s.wdep)}에 월 ${Math.round(s.wmon || 0)}만 원이에요`;
+      nums = [{ k: '보증금 중간값', v: wonR(s.wdep), s: `${TL.dateKo(pick.fr)}~${TL.dateKo(to)} 계약 ${cntS}` }, { k: '월세 중간값', v: `${Math.round(s.wmon || 0)}만 원`, s: pick.lab }];
+    }
+    if (n < 3) {   // 1~2건이면 '중간값'이라 하지 않고 실제 거래 그대로
+      const t0 = pick.R[0], v0 = lineOf(t0)[1];
+      head = `${where} 아파트 ${scope}${w} ${deal === 'sale' ? '거래는' : '계약은'} ${pick.lab} ${n}건이에요 — 가장 최근 ${TL.dateLong(t0.date)} ${v0}`;
+      nums = [{ k: `가장 최근 ${deal === 'sale' ? '거래' : '계약'}`, v: v0, s: lineOf(t0)[0] }];
+    }
+    nums.push({ k: '최근 3개월 거래', v: `${(n3x || 0).toLocaleString('ko-KR')}건`, s: deal === 'sale' ? '해제 신고 제외' : '신규·갱신 포함' });
+    const wid = pick.mo === 3 ? '' : `최근 3개월 ${deal === 'sale' ? '거래가' : '계약이'} ${n3x ? n3x + '건뿐이라' : '없어서'} 기간을 ${ro(pick.lab)} 넓혀 셌어요. `;
+    const ex = `${wid}${per} · ${cntS} 기준${n < 3 ? '이에요. 건수가 너무 적어 중간값 대신 실제 계약을 그대로 보여 드려요' : ' 중간값이에요'}${gMiss ? `(${G.t} 거래가 없어 전체 면적으로 셌어요)` : ''}. ${n < 3 ? '' : few ? `거래가 적어 단지·면적·층에 따라 값이 크게 달라질 수 있으니 아래 실제 최근 ${deal === 'sale' ? '거래를' : '계약을'} 함께 보세요.` : '단지마다 차이가 커서 가운데 순서 값(중간값)으로 보여 드려요.'}${deal === 'sale' ? ' 직거래도 빼지 않고 넣었어요.' : ''}${budget && deal === 'jeonse' ? ' 전세대출을 쓰면 직접 준비할 돈은 이보다 적어요.' : ''}`;
+    /* 기간별 건수 표(공용 statsTable: 1년·6개월·3개월·1개월) + 3년 줄 */
+    let trades = [];
+    if (TL.statsTable) {
+      const st = TL.statsTable(kind, base, { g: codes[0], gu: many ? '' : where, dong: dong || '', to });
+      const fr36 = TL.periodFrom(to, 36), R36 = base.filter(r => r.date >= fr36 && r.date <= to), s36 = TL.summary(kind, R36), nd36 = R36.filter(r => r.direct === 1).length;
+      const per36 = `최근 3년 · ${TL.dateKo(fr36)}~${TL.dateKo(to)}`;
+      const row36 = kind === 'apt' ? [per36, `${R36.length.toLocaleString('ko-KR')}건${nd36 ? `(직거래 ${nd36}건 포함)` : ''}`, s36.mn ? `${won(s36.med)}(${s36.mn}건)` : '-', s36.smed ? won(s36.smed) : s36.mn ? '평형 확인 중' : '-', s36.umed ? won(s36.umed) : '-']
+        : [per36, `${R36.length.toLocaleString('ko-KR')}건`, s36.jn ? `${won(s36.jmed)}(${s36.jn}건)` : '-', s36.wn ? `${won(s36.wdep)} · 월 ${(s36.wmon || 0).toLocaleString('ko-KR')}만 원(${s36.wn}건)` : '-'];
+      if (st && Array.isArray(st.rows) && st.rows.length) { st.rows = [row36].concat(st.rows).reverse(); if (scope) st.cap = st.cap.replace(/ 기간별/, ` ${scope.trim()} 기간별`); trades.push(st); }
+    }
+    const more = !many && TL.href ? TL.href(kind, { g: codes[0], gu: where, dong: dong || '', from: pick.fr, to }) : '';
+    const links = (more ? [{ t: `최근 거래 더 보기 (${n.toLocaleString('ko-KR')}건)`, href: more }] : []).concat(deal === 'sale' ? [LK.map] : [LK.jeonse, LK.map]);
+    const lines = trades.length ? trades[0].rows.map(r => r.filter(x => x && x !== '-' && x !== '평형 확인 중').join(' · ')) : [];   // AI 켜진 경로(market_lookup)용 기간별 건수 — 화면 카드에는 표로
+    return { kind: 'region_' + deal, sparse: { mo: pick.mo, n, nd, from: pick.fr, to, n3: n3x },
+      card: { head, nums, ex2: latest.map(lineOf), ex, lines, trades, asOf: `${SRC} · ${TL.dateLong(to)} 계약까지` },
+      links, next: few ? '단지 이름을 알려 주시면 그 단지 거래만 따로 볼게요.' : '면적이나 단지를 알려 주시면 더 좁혀 볼게요.',
+      quick: deal === 'sale' ? [q(`${where} 아파트 전세 시세`, `${where} 전세`)] : [q(`${where} 아파트 매매 시세`, '매매 시세')] };
+  }
+  const med2 = a => { const x = a.filter(v => v > 0).sort((p, r) => p - r), k = x.length; return k ? (k % 2 ? x[(k - 1) / 2] : (x[k / 2 - 1] + x[k / 2]) / 2) : 0; };
   /** 단지 전월세 — 면적대별 최근 시세·최근 계약 3건·전세가율 */
   async function danjiRent(d, deal, band, E) {
     const F = E.loadRentDj ? await E.loadRentDj(d.code, d.dong, d.apt).catch(() => null) : E.loadRent ? await E.loadRent(d.code).catch(() => null) : null;   // 단지 조각(작은 파일) 먼저
@@ -397,7 +485,7 @@
     return {card,links:d.sd?[{t:'단지 실거래 자세히 보기',href:url}]:[LK.map],dj:d,period:p,deal};
   }
 
-  const API = { intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC, periodOf, periodRows, periodAnswer };
+  const API = { intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC, periodOf, periodRows, periodAnswer, sparseAnswer, SPARSE_MIN };
   if (typeof module === 'object' && module.exports) module.exports = API;
   root.JDJ_AMKT = API;
 })(typeof window !== 'undefined' ? window : globalThis);
