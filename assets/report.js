@@ -113,6 +113,8 @@
   /* ---------- 화면 ---------- */
   var CSS = '#jrp-tab{position:fixed;right:12px;bottom:16px;z-index:9990;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 11px;border:1px solid #C7D2FE;border-radius:999px;background:#fff;color:#3730A3;font:800 13.5px/1 system-ui,sans-serif;letter-spacing:-.2px;box-shadow:0 4px 14px rgba(25,31,40,.16);cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .16s,transform .16s}' +
     '#jrp-tab svg{width:18px;height:18px;flex:none}#jrp-tab:hover{border-color:#8E80FF}#jrp-tab:active{transform:scale(.97)}#jrp-tab.jrp-min{opacity:.35}' +
+    '#jrp-tab.jrp-ico{width:44px;height:44px;padding:0;justify-content:center;gap:0}#jrp-tab.jrp-ico span{display:none}#jrp-tab.jrp-ico svg{width:20px;height:20px}' +   /* 휴대폰 스크롤 중: 글자 없이 아이콘만(대표 12/21 16:39, calc #481) */
+    '@media(prefers-reduced-motion:reduce){#jrp-tab{transition:none}}' +
     '#jrp-tab:focus-visible{outline:3px solid #ffb000}@media print{#jrp-tab,#jrp-bg,#jrp-hint{display:none!important}}' +
     '#jrp-hint{position:fixed;right:12px;z-index:9991;max-width:250px;box-sizing:border-box;padding:10px 32px 10px 12px;border-radius:12px;background:#312E81;color:#fff;font:600 13.5px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(25,31,40,.22)}' +
     '#jrp-hint:after{content:"";position:absolute;right:26px;bottom:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#312E81}#jrp-hint button{position:absolute;right:4px;top:4px;border:0;background:none;color:#fff;font-size:18px;line-height:1;padding:4px 7px;cursor:pointer;opacity:.85}' +
@@ -321,7 +323,13 @@
     document.body.appendChild(b);
     var st = 0;
     function later(ms) { clearTimeout(st); st = setTimeout(function () { try { place(); } catch (e) {} }, ms); }
-    root.addEventListener('scroll', function () { later(160); }, { passive: true });
+    /* 대표 12/21 16:39: 휴대폰(600px 이하)에서 화면을 내리는 동안에는 글자 없이 작은 아이콘(44px)만, 멈추고 약 0.8초 뒤 '의견' 글자 다시. PC는 그대로 */
+    var it = 0;
+    function shrink() {
+      if ((document.documentElement.clientWidth || root.innerWidth) > 600) { b.classList.remove('jrp-ico'); return; }
+      b.classList.add('jrp-ico'); clearTimeout(it); it = setTimeout(function () { b.classList.remove('jrp-ico'); }, 800);
+    }
+    root.addEventListener('scroll', function () { shrink(); later(160); }, { passive: true });
     root.addEventListener('resize', function () { later(160); });
     try { if (root.MutationObserver) var mf = function () { later(40); }; new root.MutationObserver(mf).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-modal'] }); new root.MutationObserver(mf).observe(document.body, { childList: true }); } catch (e) {}   // 상세 창이 열리고 닫힐 때(B03)
     try { var te = document.getElementById('toEnd'); if (te && root.MutationObserver) new root.MutationObserver(function () { later(30); }).observe(te, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] }); } catch (e) {}   // 내 비서 '맨 아래로' 단추가 나타나고 사라질 때
