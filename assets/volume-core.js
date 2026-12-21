@@ -26,7 +26,7 @@
     land: { f: 'land', k: ['n'], fk: ['s', 'n'], nm: '토지 매매' },
     /* 아파트·빌라·오피스텔·상가·건물·공장(대표 12/14 — '세종시 아파트 거래량' 등 종류가 없어 답을 못 하던 것): 시군구 파일에서 월별 매매 계약 건수를 세는 종류 — queryX.
        x = 종류 이름 · f 'x' 는 위 load 가 받지 않는 칸(동 찾기용 파일 없음) · short 되묻는 말에 쓰는 이름 */
-    apt: { f: 'x', k: [], fk: [], x: 'apt', short: '아파트', nm: '아파트 매매(직거래 제외)' },
+    apt: { f: 'x', k: [], fk: [], x: 'apt', short: '아파트', nm: '아파트 매매' },   // 직거래 포함(대표 12/21 21:30) — 자료가 직거래를 못 나누는 넓은 지역만 이름 뒤에 '(직거래 제외)'
     villa: { f: 'x', k: [], fk: [], x: 'villa', short: '빌라', nm: '빌라(연립·다세대) 매매' },
     off: { f: 'x', k: [], fk: [], x: 'off', short: '오피스텔', nm: '오피스텔 매매' },
     shop: { f: 'x', k: [], fk: [], x: 'shop', short: '상가·사무실', nm: '구분상가·사무실 매매(직거래·지분 제외)' },
@@ -285,7 +285,7 @@
   }
   /* ---------- 아파트·빌라·오피스텔·상가·건물·공장 거래량(queryX) ----------
      전부 '월별 매매 계약 건수'를 공개 파일에서 그대로 읽어 더함(새로 모으거나 추정하지 않음). 종류별 자료(엔진 scripts/ 의 만드는 쪽 설명 그대로):
-       apt      data/index.json sgg[시군구].c = 최근 36달 월별 건수(끝 칸 = dataTo). 해제·직거래 뺀 건수(build_site scnt — 시세용 중개 거래만)
+       apt      data/index.json sgg[시군구].ca(직거래 포함, 엔진 화면용 칸 — 있을 때) · 없으면 price/{시군구}.json 개별 거래를 셈(8곳 이하) · 넓은 지역은 c(해제·직거래 뺀 시세용 건수)로 하고 밝힘
        off      data/offi/{시군구}.json units[].tc = 건물별 월별 매매 건수 [시작 칸(hm 기준), 값…](offi.month_counts — 해제만 뺌, 직거래 포함). 최근 36달 안 거래가 있는 건물만 실려 있어 최근 36달은 빠짐없음
        shop     data/comm/{시군구}.json n.c = 구분상가·사무실 월별 건수 [시작 칸(hm 기준), 값…] — 해제·직거래·지분 거래 뺀 건수(commercial.series 가 시세 못 쓰는 거래를 뺌)
        building data/comm/{시군구}.json n.g = 통건물 월별 건수 — 위와 같고 대지면적 없는 거래도 뺌
@@ -293,7 +293,7 @@
        factory  data/comm/{시군구}.json ind.tr.c·g = 공장·창고 최근 거래 줄(해제 제외, 직거래·지분 포함) — 구·종류마다 줄 수 상한. 36달 건수(ind.n[k][1])보다 줄이 적으면 잘린 것 → 줄 가장 오래된 달 이전은 모름
      모르는 달(null)이 비교 기간에 있으면: 1년 전만 모르면 now 만 주고 yago null(지어내지 않음) · 지금 기간이 모르면 자료 없음.
      시·도·구 있는 시는 시군구 파일을 모두 받아 더하고, 하나라도 못 받았거나 끝 달이 다르면 partial(일부만 더한 숫자를 보여 주지 않음). 지역→시군구 목록은 data/land/index.json(256곳, 이름 포함) */
-  const XPATH = /^(index|land\/index|offi\/(index|\d{5})|comm\/(index|\d{5})|villa\/index|villa\/h\/\d{5})$/;
+  const XPATH = /^(index|land\/index|offi\/(index|\d{5})|comm\/(index|\d{5})|villa\/index|villa\/h\/\d{5}|price\/\d{5})$/;
   /** x 종류용 파일 받기(한 번만) — name 'index'(= data/index.json) · 'land/index' · 'offi/11680' · 'comm/index' · 'villa/h/11680' */
   function loadX(name) {
     if (!XPATH.test(String(name))) return Promise.resolve(null);
@@ -412,12 +412,27 @@
     const R = regionX(o, kd, LI, all); if (R.err) return R.err;
     const I = await loadX(kd === 'apt' ? 'index' : kd === 'villa' ? 'villa/index' : (kd === 'off' ? 'offi' : 'comm') + '/index');
     if (!I) return { ok: false, why: 'nodata' };
-    const H = haveX(kd, I), have = R.codes.filter(c => H[c]), absent = R.codes.filter(c => !H[c]);
+    /* 아파트 직거래 포함(calc #488 대표 12/21 21:30 '고객에게 보이는 거래량은 직거래 포함'): ① index.json sgg.ca(엔진 화면용 칸 — 직거래 포함, cd = 그중 직거래)
+       ② 그 칸이 아직 없으면 지역이 작을 때(시군구 8곳 이하) 단지 시세 파일 price/{시군구}.json 의 개별 거래(직거래 포함, 해제 제외)를 달마다 셈 — 'c'(직거래 제외)와 '전체 − 직거래 = c' 로 맞는 것을 확인함
+       ③ 넓은 지역에서 ①이 없으면 예전 c(직거래 제외)로 하고 그렇다고 밝힘 */
+    let aptMode = '', aptDir = null;
+    const M0 = I.months || [], dto0 = String(I.dataTo || M0[M0.length - 1] || '');
+    if (kd === 'apt') aptMode = R.codes.every(c => I.sgg[c] && Array.isArray(I.sgg[c].ca)) && R.codes.some(c => I.sgg[c]) ? 'ca' : R.codes.length <= 8 ? 'price' : 'c';
+    let PF = null;
+    if (aptMode === 'price') { PF = await Promise.all(R.codes.map(c => loadX('price/' + c))); if (PF.some(F => !F || !Array.isArray(F.units))) { aptMode = 'c'; PF = null; } }   // 단지 파일을 못 받으면 예전 건수(직거래 제외, 밝힘)
+    const H = haveX(kd, I), have = kd === 'apt' && aptMode === 'price' ? R.codes.slice() : R.codes.filter(c => H[c]), absent = R.codes.filter(c => have.indexOf(c) < 0);
     if (!have.length) return { ok: false, why: 'nodata' };
     let sers;
-    if (kd === 'apt') {
-      const M = I.months || [], dto = String(I.dataTo || M[M.length - 1] || '');
-      sers = have.map(c => { const a = I.sgg[c] && I.sgg[c].c; return Array.isArray(a) && a.length === M.length && M[M.length - 1] === dto ? { to: dto, arr: a.slice(), v: I.updated } : null; });
+    if (kd === 'apt' && aptMode === 'price') {
+      const Fs = PF;
+      aptDir = new Array(M0.length).fill(0);
+      sers = Fs.map(F => { if (!F || !Array.isArray(F.units)) return null; const ix = {}; M0.forEach((m, i) => { ix[m] = i; }); const a = new Array(M0.length).fill(0);
+        F.units.forEach(u => (Array.isArray(u && u[11]) ? u[11] : []).forEach(r => { const i = ix[String(r[0]).slice(0, 6)]; if (i != null && r[3] > 0) { a[i]++; if (r[4] === 1) aptDir[i]++; } }));
+        return { to: dto0, arr: a, v: I.updated }; });
+    } else if (kd === 'apt') {
+      const M = M0, dto = dto0, col = aptMode === 'ca' ? 'ca' : 'c';
+      if (aptMode === 'ca') { aptDir = new Array(M.length).fill(0); have.forEach(c => (I.sgg[c].cd || []).forEach((v, i) => { aptDir[i] += +v || 0; })); }
+      sers = have.map(c => { const a = I.sgg[c] && I.sgg[c][col]; return Array.isArray(a) && a.length === M.length && M[M.length - 1] === dto ? { to: dto, arr: a.slice(), v: I.updated } : null; });
     } else {
       const Fs = await Promise.all(have.map(c => loadX(kd === 'villa' ? `villa/h/${c}` : `${kd === 'off' ? 'offi' : 'comm'}/${c}`)));
       sers = Fs.map(F => serX(kd, F, I));
@@ -432,13 +447,17 @@
     const monthly = [];
     for (let k = Math.min(12, arr.length) - 1; k >= 0; k--) monthly.push([ymAdd(to, -k), arr[arr.length - 1 - k]]);
     const say = c.yago == null ? '1년 전 같은 때 건수는 공개 자료에 다 들어 있지 않아 비교하지 않았어요' : dirKo(c);
-    const value = { kind: kd, kindKo: K.nm, area, code: R.code, dong: '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
+    /* 아파트: 비교 기간 안 직거래 건수(직거래 포함으로 센 경우) */
+    let nDir = null;
+    if (kd === 'apt' && aptDir) { const i1 = M0.indexOf(c.from), i2 = M0.indexOf(c.to); if (i1 >= 0 && i2 >= i1) nDir = aptDir.slice(i1, i2 + 1).reduce((x, y) => x + y, 0); }
+    const kindKo = kd === 'apt' && aptMode === 'c' ? '아파트 매매(직거래 제외)' : K.nm;
+    const value = { kind: kd, kindKo, area, code: R.code, dong: '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few, nDir, direct: kd === 'apt' ? aptMode !== 'c' : undefined,
       say, monthly, med: null, recent: [], top: [], dongSum: null, nFiles: have.length, sgg: F1 ? have[0] : '' };
     const names = absent.map(x => (all.find(a => a.c === x) || {}).n).filter(Boolean);
-    const basis = [`${area} ${K.nm} ${span(c.from, c.to)} 계약 ${n0(c.now)}건` + (c.yago == null ? '' : ` — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`)];
+    const basis = [`${area} ${kindKo} ${span(c.from, c.to)} 계약 ${n0(c.now)}건${nDir ? `(직거래 ${n0(nDir)}건 포함)` : ''}` + (c.yago == null ? '' : ` — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`)];
     const ver = String(got[0].v || I.v || I.updated || '').replace(/-/g, '.').split('/')[0];
     return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${ver})`,
-      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요'].concat(XNOTE[kd],
+      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요'].concat(kd === 'apt' ? [aptMode === 'c' ? '이 합계는 아직 직거래를 따로 나눠 세지 못해 중개 거래만 셌어요(직거래 포함 건수는 자료 갱신 뒤 함께 보여 드려요). 분양권·입주권 전매는 아파트 매매에 넣지 않았어요' : `직거래도 빼지 않고 모든 매매 신고를 셌어요${nDir ? `(이 기간 직거래 ${n0(nDir)}건 포함)` : ''}. 분양권·입주권 전매는 아파트 매매에 넣지 않았어요`] : XNOTE[kd],
         c.yago == null ? ['1년 전 같은 때와 견줄 수 있는 건수가 공개 자료에 다 들어 있지 않아, 이 지역은 최근 건수만 보여 드려요'] : [],
         names.length ? [`${names.slice(0, 3).join('·')}${names.length > 3 ? ' 등' : ''}은(는) 이 종류 자료에 없어 합계에 넣지 못했어요`] : [],
         [c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean)),
