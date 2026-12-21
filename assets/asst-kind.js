@@ -276,10 +276,10 @@
     let all = [];
     if (k === 'aptr') for (const u of D.units || []) { if (!Array.isArray(u) || !inDong(u[1], dong)) continue; const L = Array.isArray(u[11]) ? u[11] : []; for (const r of L) if (Array.isArray(r)) all.push({ d: +r[0], a: r[1], fl: r[2], p: r[3], dir: r[4] === 1, nm: u[2], dg: u[1] }); }
 
-    if (k === 'off') for (const u of D.units || []) { if (!inDong(u.d, dong)) continue; for (const r of u.t || []) all.push({ d: r[0], a: r[1], fl: r[2], p: r[3], fx: r[4], nm: u.n, dg: u.d }); }
-    else if (k === 'villa') for (const b of D.b || []) { if (!inDong(b.d, dong)) continue; for (const r of b.tr || []) all.push({ d: +r[0], p: r[1], a: r[2], l: r[3], fl: r[4], nm: b.n, dg: b.d }); }
+    if (k === 'off') for (const u of D.units || []) { if (!inDong(u.d, dong)) continue; for (const r of u.t || []) all.push({ d: r[0], a: r[1], fl: r[2], p: r[3], dir: r[5] === 1, nm: u.n, dg: u.d }); }   // 오피스텔 t: [계약일, 전용, 층, 금액, 신고가 1/0, 직거래 1/0](trade-list 와 같은 칸 — 넷째 칸은 직거래가 아님)
+    else if (k === 'villa') for (const b of D.b || []) { if (!inDong(b.d, dong)) continue; for (const r of b.tr || []) all.push({ d: +r[0], p: r[1], a: r[2], l: r[3], fl: r[4], dir: r.length > 5 && r[5] === 1, nm: b.n, dg: b.d }); }   // 빌라 카드 tr 여섯째 칸 = 직거래(엔진 #453)
     else if (k === 'house') for (const r of D.rt || []) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], l: r[5], p: r[7], dir: /직거래/.test(r[8] || '') }); }
-    else if (k === 'fac') for (const kk of ['c', 'g']) for (const r of (((D.ind || {}).tr || {})[kk] || [])) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[3], a: r[5], l: r[6], p: r[8], fx: r[9] }); }
+    else if (k === 'fac') for (const kk of ['c', 'g']) for (const r of (((D.ind || {}).tr || {})[kk] || [])) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[3], a: r[5], l: r[6], p: r[8], dir: !!(+r[9] & 1), share: !!(+r[9] & 2) }); }
     else if (k === 'presale') for (const r of D.rt || []) { if (!inDong(r[1], dong)) continue; all.push({ d: +r[0], dg: r[1], nm: r[2], a: r[4], fl: r[5], p: r[6], ty: r[7], dir: /직거래/.test(r[8] || '') }); }
     all = all.filter(x => x.d && x.p > 0).sort((a, b) => b.d - a.d);
     const recentOnly = k === 'house' || k === 'presale';   // 공개 파일에 최근 30건만 — 건수는 월별 집계로
@@ -298,14 +298,15 @@
     }
     const unitOf = x => k === 'villa' ? (x.l > 0 ? x.p / x.l : 0) : k === 'house' || (k === 'fac' && x.l > 0 && !(x.a > 0)) ? (x.l > 0 ? x.p / x.l : 0) : (x.a > 0 ? x.p / x.a : 0);
     const uLab = k === 'villa' ? '대지지분' : k === 'house' ? '대지' : k === 'fac' ? '건물' : '전용';
-    const nonDir = rows.filter(x => !x.dir && !(x.fx & 1));
-    const m3 = med((nonDir.length >= 3 ? nonDir : rows).map(unitOf));
-    const line = x => [`${dot(x.d)} · ${x.dg || ''}${x.nm ? ' ' + x.nm : ''}${x.a > 0 ? ` · ${k === 'house' ? '연면적' : k === 'fac' ? '건물' : '전용'} ${f(x.a)}㎡` : ''}${x.fl ? ` · ${x.fl}층` : ''}${x.ty ? ` · ${x.ty === '입' ? '입주권' : '분양권'}` : ''}${unitOf(x) > 0 ? ` · ${uLab} 3.3㎡당 ${pyw(unitOf(x))}` : ''}${x.dir || (x.fx & 1) ? ' · 직거래' : ''}`, won(x.p)];
+    /* 대표 12/21 09:05 '직거래도 빼지 말고 모든 거래 그대로, 직거래라고 표기' — 가운데 값은 직거래 포함, 지분 거래만 뺌(일부 지분 값이라 전체 시세가 아님) */
+    const noShare = rows.filter(x => !x.share), nDir = rows.filter(x => x.dir).length;
+    const m3 = med((noShare.length ? noShare : rows).map(unitOf));
+    const line = x => [`${dot(x.d)} · ${x.dg || ''}${x.nm ? ' ' + x.nm : ''}${x.a > 0 ? ` · ${k === 'house' ? '연면적' : k === 'fac' ? '건물' : '전용'} ${f(x.a)}㎡` : ''}${x.fl ? ` · ${x.fl}층` : ''}${x.ty ? ` · ${x.ty === '입' ? '입주권' : '분양권'}` : ''}${unitOf(x) > 0 ? ` · ${uLab} 3.3㎡당 ${pyw(unitOf(x))}` : ''}${x.dir ? ' · 직거래' : ''}${x.share ? ' · 지분' : ''}`, won(x.p)];
     const top = rows[0];
     const pre = k === 'presale' && /(웃돈|프리미엄|피\s|피가)/.test(t) ? '웃돈(프리미엄)은 분양가를 알아야 계산할 수 있어서, 단지 이름을 알려 주시면 그 단지 분양가와 비교해 드릴게요. 먼저 실제 전매 거래예요. ' : '';
     if (recentOnly && cnt > rows.length) span = /최근 1년/.test(cntNote) ? `최근 1년(~${dot(rows[0].d)})` : `${ymT(from)}~${dot(rows[0].d)}`;
-    const head = `${place} ${lab} 최근 거래 — ${span} ${f(cnt)}건`;
-    const ex = `${pre}${widened}${cntNote ? cntNote + '. ' : ''}가장 최근은 ${dot(top.d)} ${top.dg || ''}${top.nm ? ' ' + top.nm : ''} ${won(top.p)}이에요.${m3 ? ` 이 기간 ${uLab} 3.3㎡당 가운데 값은 ${pyw(m3)}이에요(직거래 제외).` : ''} ${P.said || /최근 1년/.test(cntNote) || widened ? '' : '기간을 따로 말씀하지 않아 최근 6개월 기준이에요.'}`.trim();
+    const head = `${place} ${lab} 최근 거래 — ${span} ${f(cnt)}건${nDir && cnt === rows.length ? `(직거래 ${f(nDir)}건 포함)` : ''}`;
+    const ex = `${pre}${widened}${cntNote ? cntNote + '. ' : ''}가장 최근은 ${dot(top.d)} ${top.dg || ''}${top.nm ? ' ' + top.nm : ''} ${won(top.p)}이에요.${m3 ? ` 이 기간 ${uLab} 3.3㎡당 가운데 값은 ${pyw(m3)}이에요(${f(noShare.length || rows.length)}건${nDir ? `, 직거래 ${f(nDir)}건 포함` : ''}${noShare.length < rows.length ? ` · 지분 거래 ${f(rows.length - noShare.length)}건 제외` : ''}).` : ''} ${P.said || /최근 1년/.test(cntNote) || widened ? '' : '기간을 따로 말씀하지 않아 최근 6개월 기준이에요.'}`.trim();
     return { kind: 'kind_trades', card: { head, ex, ex2: rows.slice(0, 5).map(line), asOf }, links: [link],
       next: `더 보기에서 ${lab} 거래 전체를 볼 수 있어요. 기간을 바꾸거나(예: 1년) 동 이름으로 좁혀 볼까요?`, quick: ['1년으로 보기', '최근 3개월'] };
   }
