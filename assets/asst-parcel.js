@@ -1,7 +1,7 @@
 /* 지번·도로명 주소 시세(내 비서 — 대표 2026-12-21 20:37 '심각하다' · '집예보만의 자료를 왜 사용 못 하지?')
    고객이 '장흥군 회진면 회진리 ○○번지 시세 알려줘'처럼 주소를 말하면:
    ① 구글 서버 landAddr(full=1) — 주소 검색으로 필지 고유번호 → 건축HUB 건축물대장(표제부·부속 지번·용도지역·층별)·공시지가·토지특성(공적 자료)
-   ② 같은 읍·면·동 실거래(공개 원자료 tx — 통건물·단독·토지·공장, 최근 3년) 비교 거래
+   ② 같은 읍·면·동 실거래(공개 원자료 tx — 통건물·단독·토지·공장, 최근 1년 — 모자라면 2년 사례) 비교 거래
    ③ 세 가지 방법(대지 3.3㎡당 · 연면적 3.3㎡당 · 땅값 + 건물값 나눠 보기)으로 지금 시세 '추정' 범위와 종합 판단(미래 예측 아님 — 1차 출시 규칙)
    ④ 상가·근린생활 건물이면 월 임대료별 수익률 역산표, 끝에 정확도를 높일 질문 하나
    실제 AI 가 켜져 있으면 같은 표를 근거(후보)로 AI 가 문장을 쓰고, 꺼져 있으면 아래 정해진 문장으로 — 표는 두 경로가 똑같음.
@@ -215,8 +215,8 @@
     const zoneB = (bx.zones || []).map(z => z[0]).find(z => /지역$/.test(z) && !/지구|구역/.test(z)) || '';
     const zone = String(f.zone || '').split(',')[0].trim() || zoneB;
     const subj = { kind, land, landNote, floor, age, zone };
-    /* 비교 거래(최근 3년) */
-    const from = String(yr - 3) + today.slice(4, 8);
+    /* 비교 거래(최근 1년, 모자라면 2년 사례 — 3년으로는 넓히지 않음) */
+    const from = String(yr - 2) + today.slice(4, 8);
     const codes = await codesOf(j, E);
     let rows = null, code = '', landRows = null;
     const tk = kind === 'land' ? 'land' : kind === 'villa' ? 'villa' : kind;
@@ -225,8 +225,8 @@
     rows = (rows || []).filter(r => String(r.date || '') >= from);
     const emd = j.emd || '';
     /* 기간(대표 12/21 '3년 중간값을 시세라 하면 안 됨 — 최근 1년 중간값 + 가장 최근 5건, 없으면 2년으로 넓히고 최근 사례 그대로'):
-       최근 1년에 같은 범위 거래가 3건 이상이면 1년, 아니면 2년(2건 이상), 그래도 모자라면 3년(사례로만) */
-    const pick = (L, jm, need) => { for (const w of [1, 2, 3]) { const fw = String(yr - w) + today.slice(4, 8), Sx = scope(L.filter(r => String(r.date || '') >= fw), j, L === rows ? kind : 'land', emd, zone, jm); if (Sx.rows.length >= (w === 1 ? need : 2) || w === 3) return Object.assign(Sx, { w, from: fw }); } };
+       최근 1년에 같은 범위 거래가 3건 이상이면 1년(중간값·추정), 아니면 2년 안 실제 사례(중간값 아님, '참고 범위'로만) — 3년 넓힘 없음(대표 12/21 21:30) */
+    const pick = (L, jm, need) => { let last = null; for (const w of [1, 2]) { const fw = String(yr - w) + today.slice(4, 8), Sx = scope(L.filter(r => String(r.date || '') >= fw), j, L === rows ? kind : 'land', emd, zone, jm); last = Object.assign(Sx, { w, from: fw }); if (Sx.rows.length >= (w === 1 ? need : 1)) return last; } return last; };   // 대표 12/21 21:30: 시세(중간값)는 최근 1년만, 모자라면 2년은 '사례'로만, 3년 넓힘 없음
     const S = pick(rows, kind === 'land' ? f.jimok : '', 3);
     const landS = landRows && landRows.length ? pick(landRows.filter(r => String(r.date || '') >= from), '대', 3) : null;
     const est = estimate(subj, S.rows, kind === 'land' ? S.rows : landS && landS.rows, kind === 'land' ? null : j.stdval);
@@ -234,18 +234,18 @@
     const T = [];
     T.push({ cap: `필지·건물 정보 — 국토교통부 건축물대장·공시 자료(${String(j.asOf || '').replace(/-/g, '.')} 조회)`, head: ['항목', '내용'], rows: infoRows(j, subj) });
     const shown = S.rows.slice(0, 5), first = S.rows.length ? S.rows[S.rows.length - 1].date : '', last = S.rows.length ? S.rows[0].date : '';
-    if (shown.length) T.push({ cap: `${S.scope} ${KIND_T[tk]} 최근 ${S.w}년 실거래 ${S.rows.length}건(${dKo(first)}~${dKo(last)} 계약)${S.rows.length > shown.length ? ` 중 가장 최근 ${shown.length}건` : ''}${S.w > 1 ? ` — 최근 1년 거래가 모자라 ${S.w}년으로 넓힌 사례(그사이 값이 달라졌을 수 있어요)` : ''}`, head: COMP_HEAD[tk === 'land' ? 'land' : 'other'], rows: compRows(tk, shown), note: '국토교통부 실거래가 신고 자료 · 지번은 공개 자료대로 일부 가림 · 지분 거래는 뺌 · 직거래도 그대로 넣고 표시' });
+    if (shown.length) T.push({ cap: `${S.scope} ${KIND_T[tk]} 최근 ${S.w}년 실거래 ${S.rows.length}건(${dKo(first)}~${dKo(last)} 계약)${S.rows.length > shown.length ? ` 중 가장 최근 ${shown.length}건` : ''}${S.w > 1 ? ' — 최근 1년 거래가 모자라 2년 안 실제 거래 사례(시세 중간값 아님, 그사이 값이 달라졌을 수 있어요)' : ''}`, head: COMP_HEAD[tk === 'land' ? 'land' : 'other'], rows: compRows(tk, shown), note: '국토교통부 실거래가 신고 자료 · 지번은 공개 자료대로 일부 가림 · 지분 거래는 뺌 · 직거래도 그대로 넣고 표시' });
     if (kind === 'land' && S.rows.length) { const g = {}; S.rows.forEach(r => { const u = perPy(r.amt, r.area); if (u) (g[r.sub || '기타'] = g[r.sub || '기타'] || []).push(u); });
-      const gr = Object.keys(g).sort((x, y) => g[y].length - g[x].length).slice(0, 6).map(k => [k, `${g[k].length}건`, won(Math.round(quant(g[k], 0.5)))]);
-      if (gr.length) T.push({ cap: `${S.scope} 지목별 토지 3.3㎡당 중간값(최근 ${S.w}년, ${dKo(first)}~${dKo(last)} 계약)`, head: ['지목', '거래 수', '3.3㎡당 중간값'], rows: gr, note: '같은 지목이라도 도로·모양·면적에 따라 값 차이가 커요' }); }
-    if (est) T.push({ cap: '지금 시세 추정 — 비교 거래로 계산한 범위(예측 아님)', head: ['방법', '계산', '추정 금액'], rows: est.M.map(m => [m.t, m.calc + ` (거래 ${m.n}건)`, `${eok(roundMan(m.lo))}~${eok(roundMan(m.hi))} 원`]).concat([['종합 판단', '세 방법 가운데 값 기준', `약 ${won(est.mid)} 전후`]]) });
+      const gr = Object.keys(g).sort((x, y) => g[y].length - g[x].length).slice(0, 6).map(k => [k, `${g[k].length}건`, S.w === 1 ? won(Math.round(quant(g[k], 0.5))) : `${won(Math.round(Math.min.apply(null, g[k])))}~${won(Math.round(Math.max.apply(null, g[k])))}`]);
+      if (gr.length) T.push({ cap: S.w === 1 ? `${S.scope} 지목별 토지 3.3㎡당 중간값(최근 1년, ${dKo(first)}~${dKo(last)} 계약)` : `${S.scope} 지목별 토지 거래 사례(최근 1년 거래가 모자라 2년 안, ${dKo(first)}~${dKo(last)} 계약 — 중간값 아님)`, head: ['지목', '거래 수', S.w === 1 ? '3.3㎡당 중간값' : '3.3㎡당 사례 범위'], rows: gr, note: '같은 지목이라도 도로·모양·면적에 따라 값 차이가 커요' }); }
+    if (est) T.push({ cap: S.w > 1 ? '참고 범위 — 최근 1년 거래가 모자라 2년 안 실제 거래 사례로 계산(시세 중간값 아님, 예측 아님)' : '지금 시세 추정 — 최근 1년 비교 거래로 계산한 범위(예측 아님)', head: ['방법', '계산', '추정 금액'], rows: est.M.map(m => [m.t, m.calc + ` (거래 ${m.n}건)`, `${eok(roundMan(m.lo))}~${eok(roundMan(m.hi))} 원`]).concat([['종합 판단', '세 방법 가운데 값 기준', `약 ${won(est.mid)} 전후`]]) });
     const shop = kind === 'bldg' && b && /근린생활|판매|업무|숙박|위락|소매|음식/.test(String(b.use) + String(b.useEtc || ''));
     if (est && shop) T.push({ cap: '월 임대료로 본 값(연 임대료 ÷ 수익률) — 보증금·공실·관리비·수선비는 뺀 단순 계산', head: ['월 임대료', '수익률 5%', '수익률 6%', '수익률 7%'], rows: yieldRows(est) });
     /* 문장(실제 AI 가 없을 때 그대로, 있으면 AI 문장이 대신) */
     const nm = String(j.label || P.addr).replace(/^(전남광주통합특별시|[가-힣]+특별시|[가-힣]+광역시|[가-힣]+특별자치시|[가-힣]+특별자치도|[가-힣]+도)\s+/, '');
     const what = b ? `${b.use || '건물'}${floor ? ` 연면적 ${areaTxt(floor)}` : ''}${b.floors ? ` 지상 ${b.floors}층` : ''}${age != null ? `(사용승인 ${b.year}년, ${age}년 지남)` : ''}` : '건물 없는 땅';
-    const p1 = est ? `${J2(nm, '은', '는')} 대지 ${areaTxt(land)}에 ${what}이에요. ${S.scope} 최근 ${S.w}년 실거래 ${S.rows.length}건${S.w > 1 ? '(최근 1년 거래가 모자라 넓힌 사례)' : ''}과 비교하면 지금 시세는 **약 ${won(est.mid)} 전후**(방법별 범위 ${eok(est.lo)}~${eok(est.hi)} 원)로 추정돼요.`
-      : `${J2(nm, '은', '는')} ${land ? `대지 ${areaTxt(land)}에 ` : ''}${what}이에요. ${S.rows.length ? `${S.scope} 최근 ${S.w}년 ${KIND_T[tk]} 실거래 ${S.rows.length}건은 찾았지만 면적 자료가 모자라 금액 범위를 계산하지 못했어요.` : `같은 지역 최근 3년 ${KIND_T[tk]} 실거래를 찾지 못해 금액 범위를 계산하지 못했어요.`}`;
+    const p1 = est ? `${J2(nm, '은', '는')} 대지 ${areaTxt(land)}에 ${what}이에요. ${S.scope} ${S.w > 1 ? `최근 1년 거래가 모자라 2년 안 실제 거래 사례 ${S.rows.length}건` : `최근 1년 실거래 ${S.rows.length}건`}과 비교하면 ${S.w > 1 ? '사례로 계산한 참고 범위는' : '지금 시세는'} **약 ${won(est.mid)} 전후**(방법별 범위 ${eok(est.lo)}~${eok(est.hi)} 원)${S.w > 1 ? '예요. 2년 사이 값이 달라졌을 수 있어 실제 사례를 함께 보셔야 해요.' : '로 추정돼요.'}`
+      : `${J2(nm, '은', '는')} ${land ? `대지 ${areaTxt(land)}에 ` : ''}${what}이에요. ${S.rows.length ? `${S.scope} 최근 ${S.w}년 ${KIND_T[tk]} 실거래 ${S.rows.length}건은 찾았지만 면적 자료가 모자라 금액 범위를 계산하지 못했어요.` : `같은 지역 최근 2년 ${KIND_T[tk]} 실거래를 찾지 못해 금액 범위를 계산하지 못했어요.`}`;
     const big = est && shown.length && land > 0 ? (() => { const ls = S.rows.map(r => +r.land).filter(x => x > 0); const m = ls.length ? quant(ls, 0.5) : 0; return m && land >= m * 2 ? `비교 건물보다 대지가 ${nk1(land / m)}배 넓어서 대지 기준 값이 높게, 연면적 기준 값이 낮게 나올 수 있어요. ` : ''; })() : '';
     /* 땅값 + 건물값 방법이 다른 두 방법보다 크게 낮으면 이유 한 줄(동네 빈 땅 거래가 싸고, 건물값은 세금 기준 단가라 보수적) */
     const sp = est && est.M.find(m => m.k === 'split' && subj.kind !== 'land'), oth = est ? est.M.filter(m => m.k !== 'split') : [];
@@ -270,9 +270,9 @@
       공시지가: pr.length ? { 단위: '원/㎡', 값: pr.map(x => `${x[0]}년 ${x[1]}`), 출처: '국토교통부 개별공시지가', 주의: '세금 기준값 — 시세 아님' } : null,
       인근_유사_거래: { 범위: `${S.scope}, 최근 ${S.w}년(${dKo(first)}~${dKo(last)} 계약), ${S.rows.length}건`, 구분: '인근 다른 물건의 실거래(이 필지 거래 아님)', 단위: '금액 만원·면적 ㎡·3.3㎡당 만원', 출처: '국토교통부 실거래가 신고 자료(지분 거래 제외, 직거래 포함·표시)',
         가장_최근: shown.map(r => ({ 계약일: dKo(r.date), 구분: r.direct === 1 ? '직거래' : '중개', 용도: r.sub || '', 용도지역: r.zone || '', 대지: r.land || (kind === 'land' ? r.area : null), 연면적: kind === 'land' ? null : r.area, 금액: r.amt, 대지_3_3당: Math.round(perPy(r.amt, r.land || (kind === 'land' ? r.area : null)) || 0) || null, 연면적_3_3당: kind === 'land' ? null : Math.round(perPy(r.amt, r.area) || 0) || null })),
-        중간값_대지_3_3당: (() => { const v = S.rows.map(r => perPy(r.amt, r.land || (kind === 'land' ? r.area : null))).filter(Boolean); return v.length ? Math.round(quant(v, 0.5)) : null; })() },
+        중간값_대지_3_3당: S.w !== 1 ? '최근 1년 거래가 모자라 중간값 없음(2년 안 사례만)' : (() => { const v = S.rows.map(r => perPy(r.amt, r.land || (kind === 'land' ? r.area : null))).filter(Boolean); return v.length ? Math.round(quant(v, 0.5)) : null; })() },
       같은_동네_대지_거래: luAll.length ? { 범위: `${landS.scope} 지목 대, 최근 ${landS.w}년 ${luAll.length}건`, '3_3당_만원_25_50_75퍼센트': [quant(luAll, 0.25), quant(luAll, 0.5), quant(luAll, 0.75)].map(x => Math.round(x)) } : null,
-      집예보_추정: est ? { 성격: '현재 비교 추정(미래 예측 아님)', 방법: est.M.map(m => `${m.t}: ${m.calc} → ${won(roundMan(m.lo))}~${won(roundMan(m.hi))}`), 종합: `약 ${won(est.mid)} 전후`, 건물값_근거: est.M.some(m => m.k === 'split') ? '행정안전부 건물 시가표준액 산정 기준(신축가격기준액 × 구조·용도 × 잔가율) — 보수적' : null } : '면적 자료가 모자라 추정 못 함',
+      집예보_추정: est ? { 성격: S.w > 1 ? '최근 1년 거래가 모자라 2년 안 실제 사례로 계산한 참고 범위(시세 중간값 아님, 미래 예측 아님)' : '최근 1년 비교 거래로 계산한 현재 추정(미래 예측 아님)', 방법: est.M.map(m => `${m.t}: ${m.calc} → ${won(roundMan(m.lo))}~${won(roundMan(m.hi))}`), 종합: `약 ${won(est.mid)} 전후`, 건물값_근거: est.M.some(m => m.k === 'split') ? '행정안전부 건물 시가표준액 산정 기준(신축가격기준액 × 구조·용도 × 잔가율) — 보수적' : null } : '면적 자료가 모자라 추정 못 함',
       수익률_역산: shop && est ? '월 임대료 × 12 ÷ 수익률(5·6·7%) — 표에 있음, 보증금·공실·비용 제외' : null,
       누락_한계: miss,
       답_방식: '화면에 같은 표가 이미 보임. 표를 되풀이하지 말고 일반 상담처럼 비교·해석(대지 크기·경과 연수·용도 차이)·판단(어느 방법이 더 맞는지)·위험·한계를 충분히 쓰고, 마지막에 정확도를 높일 질문 1개. 인근 거래를 이 필지 거래처럼 말하지 않기. 미래 가격 예측 금지'
