@@ -469,7 +469,7 @@
          이제 start.cand(서버 v144 가 <참고 후보> 블록으로 — 질문과 맞을 때만 근거, 아니면 무시하고 도구를 직접 호출)로 보내요. 맞는 후보면 AI 가 첫 왕복에서 바로 답해 속도 이득은 그대로.
          숫자 확인 허용 글에는 후보 숫자를 넣되, 실제로 답에 쓰인 후보(답에 후보 고유 숫자가 있음)만 결과·근거 목록에 남겨요 */
       const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object' && p.r.ok !== false).slice(0, 3);
-      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, 1400) }));
+      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
       if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
       cands.forEach(c => srcs.push(c.s));
       const kinds = kindContext(req);
