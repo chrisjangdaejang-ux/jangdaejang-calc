@@ -61,7 +61,7 @@ async function run(j, answer=checked, broken=false, t=query) {
   assert.match(a.card.t,/집합건물이라/);
   assert.notDeepEqual(a.packet,b.packet);
   assert.match(a.packet.cand,/120㎡/);assert.match(b.packet.cand,/990㎡/);
-  assert.match(a.packet.cand,/6건 중 직거래 5건/);
+  assert.match(a.packet.cand,/최근 2년 4건 중 직거래 4건/);
   assert.match(a.packet.cand,/구분 거래 자료를 다 확인하지 못해/);
   const local=await run(subject('집합'),checked,'units');
   assert.match(local.packet.cand,/회진면 0건, 시·군·구 전체 1건 .*가상읍 1건/);
