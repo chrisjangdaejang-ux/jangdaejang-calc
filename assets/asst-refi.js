@@ -47,7 +47,7 @@
   const TYPE = t => /고정/.test(t) ? '고정' : /혼합/.test(t) ? '혼합' : /변동/.test(t) ? '변동' : '';
   /* 원리금균등 한 달 상환액(원) */
   function payOf(P, ratePct, months) { const r = ratePct / 100 / 12; if (!(P > 0) || !(months > 0)) return 0; return r === 0 ? P / months : P * r / (1 - Math.pow(1 + r, -months)); }
-  const won = v => { v = Math.round(v); const a = Math.abs(v); return a >= 1e8 ? `${(Math.round(a / 1e6) / 100).toLocaleString('ko-KR')}억 원` : a >= 1e4 ? `${Math.round(a / 1e4).toLocaleString('ko-KR')}만 원` : `${a.toLocaleString('ko-KR')}원`; };
+  const won = v => { v = Math.round(v); const a = Math.abs(v); return Math.round(a / 1e4) >= 1e4 ? `${(Math.round(a / 1e6) / 100).toLocaleString('ko-KR')}억 원` : a >= 1e4 ? `${Math.round(a / 1e4).toLocaleString('ko-KR')}만 원` : `${a.toLocaleString('ko-KR')}원`; };
   const man = v => v >= 10000 ? `${Math.floor(v / 10000)}억${v % 10000 ? ` ${(v % 10000).toLocaleString('ko-KR')}만` : ''} 원` : `${v.toLocaleString('ko-KR')}만 원`;
   const ymKo = s => { s = String(s || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
   /* 공시 요약(asst-news.js fssPart 와 같은 규칙) — 은행 이름은 쓰지 않음 */

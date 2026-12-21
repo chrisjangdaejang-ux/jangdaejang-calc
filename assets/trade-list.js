@@ -38,14 +38,23 @@
     if (SUPP[g]) return SUPP[g];
     const B = (typeof window !== 'undefined' && window.JDJ_BASE && window.JDJ_BASE.DATA) || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/';
     if (typeof fetch !== 'function') return Promise.resolve(null);
-    return (SUPP[g] = fetch(B + 'data/supply/' + g + '.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { if (j && j.u) return setSupply(g, j); delete SUPP[g]; return null; }));
+    return (SUPP[g] = supHave(g).then(h => h ? fetch(B + 'data/supply/' + g + '.json').then(r => r.ok ? r.json() : null).catch(() => null) : null).then(j => { if (j && j.u) return setSupply(g, j); delete SUPP[g]; return null; }));
+  }
+  /** 평형 자료 목록(supply/index.json 의 sgg.{구}.files) — 전국 수집 중이라 아직 파일이 없는 구(files:false)는 받지 않음.
+     없는 파일을 받으려다 브라우저 콘솔에 404가 남지 않게(제미나이 T-1 B01, calc #481). 목록을 못 받거나 표시가 없으면 예전처럼 받아 봄 */
+  let SUPI = null;
+  function supHave(g) {
+    if (typeof fetch !== 'function') return Promise.resolve(true);
+    const B = (typeof window !== 'undefined' && window.JDJ_BASE && window.JDJ_BASE.DATA) || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/';
+    if (!SUPI) SUPI = fetch(B + 'data/supply/index.json').then(r => r.ok ? r.json() : null).catch(() => null);
+    return SUPI.then(j => { const e = j && j.sgg && j.sgg[g]; return !(e && e.files === false); });
   }
   /** 비서·길잡이: 이미 쓰는 자료 받기 함수(E.loadAux 등 — 'supply/{구}' 경로)로 평형 파일 미리 받기. 못 받으면 캐시하지 않음(다음에 다시) */
   async function preSupply(g, loader) {
     g = String(g || ''); if (!/^\d{5}$/.test(g)) return null;
     const rp = preRecent(g, loader);            // 이번 달(신고 중) 매매 계약도 같이(평형 자료를 받는 모든 화면이 그대로 받게)
     if (SUP[g]) { await rp; return SUP[g]; }
-    let j = null; try { j = loader ? await loader('supply/' + g) : await loadSupply(g); } catch (e) { j = null; }
+    let j = null; try { j = loader ? ((await supHave(g)) ? await loader('supply/' + g) : null) : await loadSupply(g); } catch (e) { j = null; }
     await rp;
     return j && j.u ? setSupply(g, j) : null;
   }

@@ -532,7 +532,7 @@
   async function toolEnv() {
     if (TOOLR) return TOOLR;
     const W = await warm(); const D = W.D, IX = W.IX, ctx = Object.assign(ctxOf(IX), { today: todayKst() });
-    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=19'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=1'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
+    const need = [['JDJ_RTOOLS', 'assets/asst-rule-tools.js?v=19'], ['JDJ_ANEWS', 'assets/asst-news.js?v=2'], ['JDJ_AREFI', 'assets/asst-refi.js?v=2'], ['JDJ_ANOTICE', 'assets/asst-notice.js?v=2'], ['JDJ_ALIFE', 'assets/asst-life.js?v=6']].concat(CHAT_PRE.map(f => [CHAT_PRE_OK[f], f]));
     await Promise.all(need.filter(x => !root[x[0]]).map(x => script(x[1]).catch(() => null)));
     if (!root.JDJ_RTOOLS) return null;
     const AK = root.JDJ_ASK, sdOf = id => (IX.sido || []).find(x => x.id === id) || null;
@@ -1355,7 +1355,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 이어 묻는 짧은 말(engine #239 — 대표 12/9 15:38 '자연스러운 연속 상담', assets/asst-ctx.js, 비용 0원): 방금 답한 단지·지역·면적·시세를 이어 받아
          '그럼 전세는?'→'잠실엘스 84㎡ 전세 시세', '59는?'→'래미안대치팰리스 59㎡ 시세', '강남구는?'(지역 시세 뒤)→'강남구 아파트 전세 시세', '대출 얼마나 나와?'→'32억 원 아파트 대출…',
          '옆 단지랑 비교해줘'→ 같은 동·같은 면적대 단지 시세 나란히(nearAnswer). 길잡이·조건 찾기·지역 되묻기·주제 상담이 묻는 중이면 그쪽이 먼저 */
-      if (t && !root.JDJ_ACTX) await script('assets/asst-ctx.js?v=5');
+      if (t && !root.JDJ_ACTX) await script('assets/asst-ctx.js?v=6');
       /* 후보 되묻기 뒤 이어 묻기(47 문서 10장 남은 것): 바로 앞이 단지 후보 단추면 '그럼 전세는?'·'59는?'을 그 후보들의 같은 거래·면적 단추로 다시(대상을 지어내지 않음) */
       if (t && qv === undefined && root.JDJ_ACTX && root.JDJ_ACTX.pickFollow) {
         const PF = root.JDJ_ACTX.pickFollow(t, prev);
@@ -1561,7 +1561,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       if (t && qv === undefined && !MPEND && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {
         const rq = REFIP && Date.now() - REFIP < 600e3 && /\d\s*(%|퍼센트|프로)/.test(t) && t.length <= 60 ? '대출 갈아타기 ' + t : t;
         if (/(대환|갈아\s*타|갈아\s*탈|갈아\s*탄|옮겨\s*(타|갈)|바꿔\s*(타|탈)|리파이낸싱)/.test(rq)) {
-          if (!root.JDJ_AREFI) await script('assets/asst-refi.js?v=1');
+          if (!root.JDJ_AREFI) await script('assets/asst-refi.js?v=2');
           const AR = root.JDJ_AREFI;
           if (AR && AR.isRefi(rq)) {
             LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
