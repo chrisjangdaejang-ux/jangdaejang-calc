@@ -37,9 +37,10 @@ check('일부 거래(tr): 대지권 붙음·직거래 모름', [part.full, part.
 check('일부 거래에는 신고가 표시 안 함', V.markHighs(part).list.some(t => t.hi), false);
 const h = { hm: '202401', to: '202610', ta: { '망원동|1|A': [[20260905, 30, 3, 33000, 0], [20260601, 30, 2, 40000, 1], [20250105, 30, 2, 30000, 0], [20240310, 30, 4, 31000, 0]] } };
 const full = V.markHighs(V.tradesOf(b, h));
-check('전체 거래(ta): 신고가 = 같은 전용 이전 최고가보다 비쌈(직거래 제외)', full.list.map(t => !!t.hi), [true, false, false, false]);
-check('최고가는 직거래 제외', V.highs(full, '202610').hi.amt, 33000);
-check('최근 1년 최고가', V.highs(full, '202610').hi1.amt, 33000);
+check('전체 거래(ta): 신고가 = 같은 전용 이전 최고가보다 비쌈(직거래 포함 — 대표 12/21)', full.list.map(t => !!t.hi), [false, true, false, false]);
+check('최고가도 직거래 포함·직거래 표시', [V.highs(full, '202610').hi.amt, V.highs(full, '202610').hi.direct], [40000, true]);
+check('최근 1년 매매 중 직거래 수', [V.n12(full, '202610'), V.nx12(full, '202610')], [2, 1]);
+check('최근 1년 최고가', V.highs(full, '202610').hi1.amt, 40000);
 check('최근 1년 매매 수(직거래 포함)', V.n12(full, '202610'), 2);
 check('대표 전용 = 최근 3년 거래 전용 중간값', V.repArea({ a: 99 }, { list: [{ ymd: '20260101', area: 30 }, { ymd: '20250101', area: 50 }, { ymd: '20240101', area: 40 }] }, '202610'), 40);
 const months = ['202608', '202609', '202610'];
@@ -50,7 +51,7 @@ check('최근 시세: 3개월 안', V.latest(ps.s, months), { v: 33000, at: '202
 
 /* 동 */
 const doc = { dm: { 망원동: { m: 5000, c: 12 } }, djl: { 망원동: { r: 0.72, at: '202609', nj: 20, ns: 15 } } };
-check('동 요약(지금: 대지지분 평당가·동 전세가율만)', V.dongSum(doc, null, '망원동'), { n: null, ppm: null, price: null, nb: null, landPy: { m: 5000, c: 12 }, jr: { r: 0.72, at: '202609', nj: 20, ns: 15 } });
+check('동 요약(지금: 대지지분 평당가·동 전세가율만)', V.dongSum(doc, null, '망원동'), { n: null, ppm: null, price: null, nb: null, nx: null, landPy: { m: 5000, c: 12 }, jr: { r: 0.72, at: '202609', nj: 20, ns: 15 } });
 check('동 요약(다음 갱신: ds)', V.dongSum(doc, { ds: { 망원동: [30, 1500.5, 45000, 21] } }, '망원동').n, 30);
 const dl = V.dongLine({ hm: '202608', to: '202610', dss: { 망원동: [1, 1000] } }, '망원동', 30);
 check('동 비교선: ㎡당 → 평당(차트가 전용으로 환산)', [dl.s, dl.name, dl.me], [[0, 3305.8, 0], '망원동 빌라', '이 건물']);

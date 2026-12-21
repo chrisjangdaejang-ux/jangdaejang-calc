@@ -72,14 +72,14 @@
       return { ymd: s, date: `${s.slice(0, 4)}.${s.slice(4, 6)}${s.slice(6, 8) && s.slice(6, 8) !== '00' ? '.' + s.slice(6, 8) : ''}`, area: +area, floor: fl(floor), amt: +amt, direct, land: land.get(`${s.slice(0, 8)}|${amt}`) || null };
     };
     if (Array.isArray(ta) && ta.length) return { full: true, list: ta.map(t => one(t[0], t[3], t[1], t[2], t[4] === 1)) };
-    return { full: false, list: (b.tr || []).map(t => one(t[0], t[1], t[2], t[4], null)) };
+    return { full: false, list: (b.tr || []).map(t => one(t[0], t[1], t[2], t[4], t.length > 5 ? t[5] === 1 : null)) };   // 카드 tr 여섯째 칸 = 직거래 1/0(엔진 #453)
   }
-  /** 신고가 표시: 그 전까지 같은 전용면적(소수 첫째 자리)에서 가장 높았던 값보다 비싼 거래(직거래 제외). 전체 기간 자료일 때만 — 일부 거래만으로는 표시하지 않음 */
+  /** 신고가 표시: 그 전까지 같은 전용면적(소수 첫째 자리)에서 가장 높았던 값보다 비싼 거래(직거래 포함 — 대표 12/21 '모든 거래 그대로', 줄에 직거래 표시).
+      전체 기간 자료일 때만 — 일부 거래만으로는 표시하지 않음 */
   function markHighs(tr) {
     if (!tr || !tr.full) return tr;
     const best = {};
     [...tr.list].sort((a, b) => a.ymd.localeCompare(b.ymd)).forEach(t => {
-      if (t.direct) return;
       const a = Math.round(t.area * 10) / 10;
       if (a in best && t.amt > best[a]) t.hi = true;
       best[a] = Math.max(best[a] || 0, t.amt);
@@ -93,10 +93,10 @@
     const a = med(r.length ? r : (tr ? tr.list.map(t => t.area) : []));
     return a ? Math.round(a * 100) / 100 : b.a;
   }
-  /** 매매 시세 추이: 달마다 그 달까지 3개월 매매(직거래 제외)의 ㎡당 가격 중간값 × 대표 전용(100만 원 단위) → {months, s, cnt: Map} */
+  /** 매매 시세 추이: 달마다 그 달까지 3개월 매매(직거래 포함)의 ㎡당 가격 중간값 × 대표 전용(100만 원 단위) → {months, s, cnt: Map} */
   function priceSeries(tr, months, area) {
     const by = {}, c = {};
-    (tr ? tr.list : []).forEach(t => { const ym = ymOf(t.ymd); c[ym] = (c[ym] || 0) + 1; if (!t.direct && t.area > 0) (by[ym] = by[ym] || []).push(t.amt / t.area); });
+    (tr ? tr.list : []).forEach(t => { const ym = ymOf(t.ymd); c[ym] = (c[ym] || 0) + 1; if (t.area > 0) (by[ym] = by[ym] || []).push(t.amt / t.area); });
     const s = months.map((ym, i) => { const pool = [].concat(...months.slice(Math.max(0, i - 2), i + 1).map(m => by[m] || [])); return pool.length ? Math.round(med(pool) * area / 100) * 100 : 0; });
     const cnt = new Map(); months.forEach(ym => cnt.set(ym, c[ym] || 0));
     return { months, s, cnt };
@@ -104,15 +104,17 @@
   /** 마지막 값(최근 3개월 안) / 기간 제한 없는 마지막 값 */
   function latest(a, months) { for (let i = a.length - 1; i >= Math.max(0, a.length - 3); i--) if (a[i] > 0) return { v: a[i], at: months[i] }; return null; }
   function lastAny(a, months) { for (let i = a.length - 1; i >= 0; i--) if (a[i] > 0) return { v: a[i], at: months[i] }; return null; }
-  /** 최고가(직거래 제외): 전체 hi·최근 1년 hi1 → {amt, ymd, area} */
+  /** 최고가(직거래 포함 — 거래 줄 direct 로 표시): 전체 hi·최근 1년 hi1 → {amt, ymd, area, direct} */
   function highs(tr, to) {
-    const ok = (tr ? tr.list : []).filter(t => t.direct !== true);
+    const ok = tr ? tr.list : [];
     const top = a => a.length ? a.reduce((x, y) => (y.amt > x.amt ? y : x)) : null;
     const y1 = M().ymAdd(to, -11) + '01';
     return { hi: top(ok), hi1: top(ok.filter(t => t.ymd >= y1)) };
   }
   /** 최근 1년 매매 수(직거래 포함, 신고 건수 그대로) */
   const n12 = (tr, to) => { const y1 = M().ymAdd(to, -11) + '01'; return (tr ? tr.list : []).filter(t => t.ymd >= y1).length; };
+  /** 최근 1년 매매 중 직거래 수 — 화면 'N건(직거래 M건 포함)' */
+  const nx12 = (tr, to) => { const y1 = M().ymAdd(to, -11) + '01'; return (tr ? tr.list : []).filter(t => t.ymd >= y1 && t.direct === true).length; };
 
   /* ---------- 동 ---------- */
   /** 동 요약: 다음 자료 갱신부터 h.ds(1년 매매 수·㎡당 중간값·금액 중간값·건물 수), 지금은 카드 파일의 대지지분 평당가(dm)·동 전세가율(djl)만
@@ -120,7 +122,7 @@
   function dongSum(doc, h, d) {
     const s = h && h.ds && h.ds[d], dm = doc && doc.dm && doc.dm[d], jl = doc && doc.djl && doc.djl[d];
     if (!s && !dm && !jl) return null;
-    return { n: s ? s[0] : null, ppm: s ? s[1] : null, price: s ? s[2] : null, nb: s ? s[3] : null,
+    return { n: s ? s[0] : null, ppm: s ? s[1] : null, price: s ? s[2] : null, nb: s ? s[3] : null, nx: s && s.length > 4 ? s[4] : null,
       landPy: dm ? { m: dm.m, c: dm.c } : null, jr: jl ? { r: jl.r, at: jl.at, nj: jl.nj, ns: jl.ns } : null };
   }
   /** 동 시세 비교선(공용 차트 opts.gu 모양: 평당가 → 차트가 이 건물 전용으로 환산) — h.dss(㎡당, 기준 h.hm) */
@@ -169,7 +171,7 @@
   const fillNote = ix => !!(ix && ix.fill && (ix.fill.trade || ix.fill.rent));
 
   const API = { keyOf, nameOf, monthsFrom, jibunOf, parseQ, isRoad, dongEq, search, dongs, inDong, tradesOf, markHighs, repArea, priceSeries, latest, lastAny,
-    highs, n12, dongSum, dongLine, rentRows, contracts, jeonseLine, passed, scoreHead, fillNote };
+    highs, n12, nx12, dongSum, dongLine, rentRows, contracts, jeonseLine, passed, scoreHead, fillNote };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VILLA = API;
 })(typeof self !== 'undefined' ? self : this);

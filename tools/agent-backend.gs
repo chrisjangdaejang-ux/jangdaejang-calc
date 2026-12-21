@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v190 변경 요약 한 줄(대표 2026-12-21 09:05 '직거래도 표기해주고 넣어야지, 빼면 안 되지. 모든 거래 그대로'): 내 집 성적표 층 참고값(REPORT-CORE rpFloorRef — 웹 assets/report-core.js 와 같은 글자)을 직거래 포함 중간값으로, 직거래 수 nx 를 함께 돌려줌. 모닝 브리핑 메일: 동네 대표 거래 줄에 직거래면 '(직거래)' 표시, 전국 큰 하락 TOP 에서 직거래를 빼지 않고 '· 직거래'로 표시(엔진 #453 이 신고가·하락·급매 판단에 직거래를 넣고 x=1 로 표시). 해제 신고는 계속 제외. 새 자료·새 비밀값 없음. 자동 배포. 되돌리기: v189. 시험: node tools/report-test.js
  * v189 변경 요약 한 줄(대표 2026-12-20 18:16 '바꿔' — 단지 비교 패키지(검증 자료) 값을 단지 수별로: 2곳 14,900원 · 3곳 19,900원, 단건 9,900원 2개보다 싸게): PRICE.danji_pack 에 tiers 를 두고 priceFor(상품, 단지 수)·orderPrice(상품, 주문 행)로 주문 금액(createOrder)·결제창 대조(kcpExpect)·승인 대조(confirm)를 그 주문의 단지 수로 다시 계산 — 금액 위변조 방지 그대로. 다른 상품 값·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN·FUTURE_SALE_OPEN) 그대로. 자동 배포. 되돌리기: v188. 시험: node tools/danji-compare-test.js
  * v188 변경 요약 한 줄(대표 2026-12-20 17:23 '1차에 팔자' — 비교 패키지를 검증 자료로 1차 판매, 가격 29,000원 그대로): 가격표 PRICE 에 danji_pack '단지 비교 패키지(검증 자료)' 29,000원(단지 2~3곳)을 새로 넣음 — 미래가치 비교 패키지(pack, 숨김 그대로)와 따로라 FUTURE_SALE_OPEN=false 여도 주문(createOrder)·결제창 대조(kcpExpect 'report')·열람(openReport)이 됨. 예측 맞히기 이용권은 1건 상품(단지 리포트·청약 당첨 플랜)만 그대로. 비교 숫자·PDF 는 화면(assets/danji-compare-core.js · danji-compare-pdf.js)이 공개 자료로 만들어 서버에는 새 자료·새 비밀값 없음. 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN)·다른 상품 그대로. 자동 배포. 되돌리기: v187. 시험: node tools/danji-compare-test.js
  * v187 변경 요약 한 줄(대표 2026-12-20 08:02 '1차 출시는 미래가치 노출 없음, 2차 출시 때'): FUTURE_OPEN=false(화면 config FUTURE_ENABLED 와 같은 값) 동안 모닝 브리핑 '미래가치 순위가 크게 오른 단지'·'지난 예측 성적'·관심 단지 '미래가치 등수'·단지 리포트 '미래가치 점수' 칸을 내보내지 않고, 비서 지시문 규칙 46 은 '단지별 미래가치는 2차 출시 때 열려요 + 지금 시세(recent_trades)로 안내, 점수·적중률 숫자 금지'. 시험: tools/fv-server-gate-test.js
@@ -4845,7 +4846,7 @@ function briefPiece(S, a, pro, apts, thr) {
   const pick = mine.concat(tr.filter(t => t.hi && mine.indexOf(t) < 0)).concat(tr.filter(t => !t.hi && mine.indexOf(t) < 0)).slice(0, 3);
   const wt = (S.win || {}).t || {};
   return { nm: nm, n: tr.length, hi: tr.filter(t => t.hi).length, none: !!wt.none, st: wt.st || '', last: wt.to || '', fact: lines.fact || '', cmp: lines.cmp || '', so: lines.so || '',
-    mine: mine.length, items: pick.map(t => `${apts.indexOf(t.a) >= 0 ? '[관심 단지] ' : ''}${t.a} ${t.b} ${bWon(t.p)}${t.hi ? ' (신고가)' : t.dr != null && t.dr <= -10 ? ` (최근 2년 최고가보다 ${Math.abs(t.dr).toFixed(0)}% 낮음)` : ''}`),
+    mine: mine.length, items: pick.map(t => `${apts.indexOf(t.a) >= 0 ? '[관심 단지] ' : ''}${t.a} ${t.b} ${bWon(t.p)}${t.hi ? ' (신고가)' : t.dr != null && t.dr <= -10 ? ` (최근 2년 최고가보다 ${Math.abs(t.dr).toFixed(0)}% 낮음)` : ''}${t.x ? ' (직거래)' : ''}`),
     urgent: bUrgent(S, thr).filter(u => (!dn || u.d === dn) && !u.sus).slice(0, 2).map(u => `${apts.indexOf(u.a) >= 0 ? '[관심 단지] ' : ''}${u.a} ${u.b} ${bWon(u.p)} — 최근 3개월 같은 평형 중간값 ${bWon(u.med)}보다 ${Math.abs(u.disc).toFixed(0)}% 낮음${u.x ? ' (직거래)' : ''}`),
     gap: (S.gap || []).filter(g => (!dn || g.d === dn) && (apts.indexOf(g.a) >= 0 || (S.gap || []).indexOf(g) < 2)).slice(0, 2).map(g => `${g.a} ${g.b} 전세가율 ${Math.round(g.jr0)}% → ${Math.round(g.jr)}% (${g.dlt > 0 ? '갭 기회·전세 위험 함께 확인' : '보증금은 더 안전, 갭 부담 커짐'})`),
     rise: (S.rise || []).filter(r => !dn || r.d === dn).slice(0, 2).map(r => `${r.a} ${bRiseLine(r)} (거래량 증가 상위 20%, 실제 거래 중간값이 내리다 반등)`),   // v52
@@ -4950,7 +4951,7 @@ function briefMarketHtml(M, ub) {
     <div style="font-size:17px;font-weight:900;margin:0 0 6px">① 오늘의 부동산 시장 <span style="font-size:12.5px;color:#4E5968;font-weight:500">전국 공통</span></div>
     ${(M.lines || []).map(x => `<p style="margin:0 0 6px;line-height:1.6">${bEsc(x)}</p>`).join('')}
     ${M.pnews && (M.pnews.items || []).length ? `<div style="margin:6px 0 10px"><b>새로 발표된 정책·교통·공급 소식</b> <span style="font-size:12.5px;color:#4E5968">정부·지자체 공식 보도자료 ${M.pnews.n}건 · 제목은 원문 그대로</span>${briefPnHtml(M.pnews, 6)}</div>` : ''}
-    <b>전국 신고가 TOP</b>${tb}${li((kr.hi || []).slice(0, 3).map(bTop), 1)}<b>전국 큰 하락 TOP</b>${tb}${li((kr.drop || []).filter(x => !x.sus && !x.x).slice(0, 3).map(bTop), 1)}
+    <b>전국 신고가 TOP</b>${tb}${li((kr.hi || []).slice(0, 3).map(bTop), 1)}<b>전국 큰 하락 TOP</b>${tb}${li((kr.drop || []).filter(x => !x.sus).slice(0, 3).map(bTop), 1)}
     <b>서울 신고가 TOP</b>${tb}${li((se.hi || []).slice(0, 3).map(bTop), 1)}
     ${(M.rise || []).length ? `<b>상승 전환 신호 TOP</b>${li(M.rise.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${bRiseLine(r)}`))}` : ''}
     ${FUTURE_OPEN && M.rank && (M.rank.up || []).length ? `<b>미래가치 순위가 크게 오른 단지</b>${li(M.rank.up.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${r.b} ${r.r0}위 → ${r.r1}위`))}` : ''}
@@ -7220,14 +7221,16 @@ function rpNet(price, loan) {
   if (!(price > 0) || !(loan >= 0) || !isFinite(loan)) return null;
   return { net: price - loan, ratio: Math.round(loan / price * 1000) / 10 };
 }
-/** 층 참고값: 같은 단지·같은 평형 실거래(price/{구}.json units[11]) 가운데 내 층 ±3층 · 최근 1년 · 직거래 뺀 거래의 중간값. 3건 미만이면 null */
+/** 층 참고값: 같은 단지·같은 평형 실거래(price/{구}.json units[11]) 가운데 내 층 ±3층 · 최근 1년 거래(직거래 포함 — 대표 12/21 '모든 거래 그대로')의 중간값.
+    nx = 그중 직거래 수(화면이 'N건(직거래 M건 포함)'으로 밝힘). 3건 미만이면 med null */
 function rpFloorRef(trades, fl, today) {
   fl = Math.round(Number(fl)); if (!isFinite(fl) || fl < -5 || fl > 120 || !Array.isArray(trades)) return null;
   const t = String(today || '').replace(/-/g, ''), lo = (+t.slice(0, 4) - 1) * 10000 + +t.slice(4, 8);
-  const v = trades.filter(x => Array.isArray(x) && x[0] >= lo && x[4] !== 1 && x[2] != null && Math.abs(x[2] - fl) <= RP_FLOOR_NEAR && x[3] > 0).map(x => x[3]).sort((a, b) => a - b);
-  if (v.length < RP_FLOOR_MIN) return { n: v.length, med: null };
+  const use = trades.filter(x => Array.isArray(x) && x[0] >= lo && x[2] != null && Math.abs(x[2] - fl) <= RP_FLOOR_NEAR && x[3] > 0);
+  const v = use.map(x => x[3]).sort((a, b) => a - b), nx = use.filter(x => x[4] === 1).length;
+  if (v.length < RP_FLOOR_MIN) return { n: v.length, nx: nx, med: null };
   const n = v.length, med = n % 2 ? v[(n - 1) / 2] : Math.round((v[n / 2 - 1] + v[n / 2]) / 2);
-  return { n: n, med: med, lo: v[0], hi: v[n - 1] };
+  return { n: n, nx: nx, med: med, lo: v[0], hi: v[n - 1] };
 }
 /** 메일에 실을 집: 내 집(homes) 먼저, 관심 단지(favs) 다음, 같은 집은 한 번, RP_MAX 곳까지 */
 function rpPlaces(homes, favs) {
@@ -15695,7 +15698,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v189';
+const SERVER_VERSION = 'v190';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

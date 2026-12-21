@@ -39,7 +39,7 @@ check('말풍선 값: 총액 · ㎡당 · 평당', [B.label(L[0], 't'), B.label(
 check('말풍선 이름표·날짜', B.useTag(L[0]) === '근린' && B.useTag(L[1]) === '업무' && B.useTag({ k: 'c', use: '의료' }) === '상가' && B.useTag({ k: 'g', use: '' }) === '기타' && B.ymShort(20260602) === '26.06');
 const G = B.byDong(L, 't', 'l');
 check('동 묶음: 거래 많은 순 · 종류별 건수', eq(G.map(o => [o.dong, o.n, o.nk.c, o.nk.g]), [['역삼동', 4, 4, 0], ['신사동', 3, 0, 3], ['없는동', 1, 0, 1]]));
-check('가운데값: 직거래·지분 뺀 3건부터(역삼동 2건 → 없음 · 신사동 3건 → 가운데)', G[0].med === null && G[1].med === 500000);
+check('가운데값: 지분만 뺀 3건부터, 직거래 포함(대표 12/21 — 역삼동 3건 → 5억 · 신사동 3건 → 가운데)', G[0].med === 50000 && G[1].med === 500000, [G[0].med, G[1].med]);
 check('목록 최신 순', G[1].list.map(d => d.id).join() === 'g0,g1,g2');
 const c0 = { lat: 37.5, lng: 127 }, p1 = B.ring(c0, 'k', 3, 20), p2 = B.ring(c0, 'k', 3, 20);
 const dist = p => Math.hypot((p.lat - c0.lat) * 111320, (p.lng - c0.lng) * 111320 * Math.cos(c0.lat * Math.PI / 180));
@@ -57,7 +57,7 @@ const S0 = { k: 'bld', types: { c: true, g: false }, lb: 'p', bs: 'b', yr: 5, pr
 const q = B.toQuery(S0, { lat: 37.5, lng: 127.03, zoom: 15 }), back = B.fromQuery(q);
 check('주소 왕복', eq([back.k, back.types, back.lb, back.bs, back.yr, back.pr, back.us, back.sel], ['bld', { c: true, g: false }, 'p', 'b', 5, 'p3', 'o', '11680|역삼동']) && /lat=37\.5000/.test(q), q);
 check('주소: 이상한 값은 버림', eq([B.fromQuery('k=x&yr=7&pr=zz&sel=<b>').k, B.fromQuery('yr=7').yr, B.fromQuery('pr=zz').pr, B.fromQuery('sel=<b>').sel], ['bld', 3, '', '']));
-check('단가 분포: 점 3개부터 · 거래 수만큼 점', B.scatter(L.slice(0, 2), 'm', 'l') === '' && (B.scatter(L, 'm', 'l').match(/<circle/g) || []).length === 5);
+check('단가 분포: 점 3개부터 · 거래 수만큼 점', B.scatter(L.slice(0, 2), 'm', 'l') === '' && (B.scatter(L, 'm', 'l').match(/<circle/g) || []).length === 6);
 
 /* ---------- ② 화면 규칙 ---------- */
 const ui = read('assets/bldmap.js'), core = read('assets/bldmap-core.js'), code = (ui + core).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -96,7 +96,7 @@ check('공장·창고 묶음: 표시 비트 4면 용도와 관계없이 공장·
 check('공장·창고 이름표: 공장·창고·공장 등', eq(IND.map(B.useTag), ['공장', '근린', '창고', '공장 등']), IND.map(B.useTag));
 check('용도 고르기에 공장·창고', B.USES.some(u => u.id === 'f' && u.t === '공장·창고'));
 check('공장·창고로 거르기', eq(B.filter(IND, { to: '202610', years: 1, use: 'f', types: { c: true, g: true } }).map(d => d.id), ['c0', 'g0', 'g1']));
-check('공장·창고 표시는 직거래·지분 판정과 따로(시세 거래 판정 그대로)', eq(IND.map(B.plain), [true, true, false, true]));
+check('공장·창고 표시는 지분 판정과 따로(직거래 포함 — 시세 거래 판정 그대로)', eq(IND.map(B.plain), [true, true, true, true]));
 check('공장·창고 비트가 있어도 직거래 글자만', B.flagText(5), '직거래');
 console.log(`상가·건물·땅 지도 확인: ${pass}개 통과, ${fail}개 실패`);
 
