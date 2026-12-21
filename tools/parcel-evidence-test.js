@@ -70,6 +70,12 @@ async function run(j, answer=checked, broken=false, t=query) {
   assert.match(missing.packet.cand,/일반·집합 미확인/);
   const general=await run(subject('일반'),'비교 거래에 근거한 추정치이며 실제 매매가와 다를 수 있습니다.');
   assert(!general.r.trace.priceHold && general.r.trace.live);
+  const comparison = '대상 대지는 38㎡ 더 넓고 연면적은 69.6㎡ 더 작아요. 대지 기준 추정 상한은 1억 4,000만 원입니다.';
+  const evidence = general.packet.cand;
+  assert.match(evidence,/비교계산/);
+  assert.deepEqual(GW.numGuard(comparison,[evidence]).dropped,[]);
+  assert(GW.numGuard('면적 차이는 73.85㎡이며 추정 상한은 1억 4,359만 원입니다.',[evidence]).dropped.length);
+  assert.deepEqual(GW.numGuard(comparison,[evidence.split('비교계산')[0]]).dropped.length>0,true);
   assert.match(JSON.stringify(general.card.tradeTables),/추정 금액/);
   for(const k of ['land','bldg','error'])assert.match((await run(subject('일반'),'일부 자료가 누락되어 확인이 필요합니다.',k)).packet.cand,/일부 거래 자료/);
   for(const [patch,reason] of [[{n:2},/여러 동/],[{plat:300},/합계가 달라/],[{atch:[{}]},/부속 필지/],[{atch:[{area:15}],plat:215},/매매 포함/]]){

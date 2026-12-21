@@ -348,6 +348,13 @@
     if (code && shown.length) hy.links = [{ t: `${S.scope.replace(/^같은 /, '')} ${KIND_T[tk]} 거래 더 보기`, href: `trades/?k=${tk}&g=${code}${emd ? `&d=${encodeURIComponent(emd)}` : ''}&from=${from}` }];
     /* AI 근거(지번·도로명 번호 없음 — 읍면동과 숫자만, 1,400자 안) */
 
+    // Use the same rounded amounts and displayed areas as the comparison table.
+    // Preserve the relation to each comparable, not an unlabelled set of allowed numbers.
+    const delta = (a,b) => +a>0 && +b>0 ? (Math.round(+a*10)-Math.round(+b*10))/10 : null;
+    const math = {
+      방법순_하한상한_만원: est ? est.M.map(m=>[roundMan(m.lo),roundMan(m.hi)]) : [],
+      대상빼기사례_대지연면적차이_m2: kind==='land'?[]:shown.slice(0,4).map(r=>[delta(land,r.land),delta(floor,r.area)])
+    };
     const pre = { tool: 'parcel_info', args: {}, r: { ok: true, asOf: j.asOf, basis: ['국토교통부 건축물대장·실거래 신고 자료'], value: {
       head: '대상 자료와 주변 비교 사례를 구분. 추정과 실거래를 구별해 근거와 한계를 설명',
       비교범위: {대상:KIND_T[tk], 기간:[dKo(first),dKo(last)], 거래수:S.rows.length, 직거래:S.rows.filter(r=>r.direct===1).length,
@@ -355,6 +362,7 @@
       subj: { 대지: areaTxt(land), 건물: what, 용도지역: zone || '확인 못 함' },
       comps: shown.slice(0, 4).map(r => `${dKo(r.date)} ${r.sub || ''} ${tk==='land'?'토지 '+nk1(r.area)+'㎡':'대지 '+nk1(r.land)+'㎡ 연면적 '+nk1(r.area)+'㎡'} ${won(r.amt)}${r.direct === 1 ? ' 직거래' : ''}`),
       est: est ? est.M.map(m => `${m.t} ${eok(roundMan(m.lo))}~${eok(roundMan(m.hi))} 원`).concat([`종합 약 ${won(est.mid)} 전후`]) : ['추정 못 함'],
+      비교계산:math,
       note: '추정이며 미래 예측 아님. 경쟁 사이트 이름 금지' } } };
     const st = { goal: 'parcel', at: Date.now(), kind, emd, land: Math.round(land), floor: Math.round(floor), mid: est ? est.mid : null, lo: est ? est.lo : null, hi: est ? est.hi : null, shop: !!shop };
     return { msgs: [{ who: 'bot', hy }], pre, st, j, kind, est };
