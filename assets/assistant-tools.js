@@ -802,6 +802,13 @@
     TOOLS[n] = { get t() { return K()[0]; }, get d() { return `${K()[1]} q 에는 사용자가 말한 값(금액·면적·이름·지역)만 담은 짧은 한국어 한 문장을 넣어요 — 값을 지어 넣지 않아요.`; }, rule: k,
       args: { q: { type: 'q', req: 1 } },
       async run(a, E) {
+        // 토지 취득세는 rule_info에서만 계산한다. 이전 무주택·청약 조건을
+        // 지운 뒤 calc_card까지 같은 세금 카드를 만드는 것을 막는다.
+        if (n === 'calc_card' && /취득\s*세/.test(a.q) &&
+            /토지|땅|임야|농지|나대지|대지(?!권|지분)/.test(a.q) &&
+            !/아파트|빌라|다세대|연립|단독|다가구|주택|분양권|입주권|증여|상속/.test(a.q.replace(/무주택/g, ''))) {
+          return { ok: false, why: 'nomatch' };
+        }
         let R = E && E.rules; if (typeof R === 'function') R = await R();
         if (!R || typeof R.run !== 'function') return { ok: false, why: 'nodata' };
         return R.run(k, a.q);
