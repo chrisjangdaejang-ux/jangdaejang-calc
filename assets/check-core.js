@@ -193,6 +193,8 @@
         || (!sido && /^(서울|부산|대구|인천|광주|대전|울산|세종)시$/.exec(w));
       if (region) { sido = sido || region[1]; continue; }
       /* 시·군·구는 가장 좁은 것(구 > 군 > 시) · 동·가·읍·면·리는 모아서 끝에 정함(대표 12/17 21:18 화면 실사용 시험: '양구군 서희스타힐스'·'영월읍 하송리 드림채'·'송천동1가 한양'이 서울 같은 이름 단지로 감) */
+      /* 주소는 시·군·구가 동·읍·면·리보다 앞 — 동·읍·면·리 뒤에 이름이 아직 없는데 나온 '○구'는 단지 이름('청평면 청평리 청구', 화면 실사용 시험 12/21) */
+      if (/^[가-힣]{1,5}(시|군|구)$/.test(w) && !/아파트|단지/.test(w) && places.length && !keep.length && w.length <= 3 && !/^[중동서남북]구$/.test(w)) { keep.push(w); continue; }
       if (/^[가-힣]{1,5}(시|군|구)$/.test(w) && !/아파트|단지/.test(w)) { var lv = /구$/.test(w) ? 3 : /군$/.test(w) ? 2 : 1; if (lv >= sggLv) { sgg = w; sggLv = lv; } continue; }
       /* 리는 보통 2~3글자(하송리·관촌리) — '세림아름누리'·'웰니스고수리'는 단지 이름. '가'는 '송천동1가'처럼 숫자 뒤만('롯데인벤스가'는 이름) */
       if (STOP.indexOf(w) < 0 && /^[가-힣]{1,5}\d?(동|가|읍|면|리)$/.test(w) && w.length <= (/리$/.test(w) ? 4 : 6) && !/단지|타운|마을|빌$/.test(w) && (!/가$/.test(w) || /\d가$/.test(w))) { places.push(w); continue; }
@@ -202,7 +204,11 @@
       keep.push(w);
     }
     /* 이름이 하나도 안 남았으면 장소처럼 생긴 낱말 하나('대동' 아파트)를 이름으로 */
-    if (!keep.length && !label) { var ni = -1; for (var q = 0; q < places.length; q++) if (/(동|리)$/.test(places[q])) { ni = q; break; } if (ni >= 0) keep.push(places.splice(ni, 1)[0]); }
+    /* 주소 차례(읍·면 → 리)를 이룬 리 뒤에 또 나온 '○동'은 주소가 아니라 이름('[전의면 동교리] 재동', 화면 실사용 시험 12/21) → 그 낱말을 먼저 */
+    if (!keep.length && !label) { var ni = -1;
+      for (var q0 = places.length - 1; q0 >= 2; q0--) if (/동$/.test(places[q0]) && /리$/.test(places[q0 - 1]) && /(읍|면)$/.test(places[q0 - 2])) { ni = q0; break; }
+      if (ni < 0) for (var q = 0; q < places.length; q++) if (/(동|리)$/.test(places[q])) { ni = q; break; }
+      if (ni >= 0) keep.push(places.splice(ni, 1)[0]); }
     for (var pi = 0; pi < places.length; pi++) { var pw0 = places[pi];
       if (/리$/.test(pw0) && pi > 0 && /(읍|면)$/.test(places[pi - 1])) { dong = places[pi - 1] + ' ' + pw0; break; }
       if (!dong && /(동|가|리)$/.test(pw0)) dong = pw0; }
