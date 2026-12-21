@@ -298,14 +298,14 @@
     /* 1. 요약 — 기간별 건수·중간값, 최신 실거래 10건 */
     w.h2(1, '한눈에 요약', { newPage: true });
     w.stats([
-      { k: '최근 1년 거래 중간값', v: s.n ? won(s.med) : '거래 없음', d: s.n ? `${s.n}건 · 평당가 ${s.nSup ? `평형 기준 ${man(s.medPpaSup)} · ` : ''}전용 기준 ${man(s.medPpa)}` : '최근 1년(아래 기간) 이 평형 매매가 없어요', key: true },
+      { k: '최근 1년 거래 중간값', v: s.n ? won(s.med) : '거래 없음', d: s.n ? `${s.n}건${s.nDirect ? `(직거래 ${s.nDirect}건 포함)` : ''} · 평당가 ${s.nSup ? `평형 기준 ${man(s.medPpaSup)} · ` : ''}전용 기준 ${man(s.medPpa)}` : '최근 1년(아래 기간) 이 평형 매매가 없어요', key: true },
       { k: '전세가율(매매 대비 전세)', v: R.jr ? R.jr.pct + '%' : '자료 없음', d: R.jr ? `${R.jr.atKo} 기준 3개월 중간값 · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}` : '같은 달 매매·전세 계약이 함께 있어야 계산돼요' },
-      { k: '최근 1년 최고가', v: s.hi ? won(s.hi.amt) : '-', d: s.hi ? `${s.hi.date} 계약 · ${fl(s.hi.floor)}${s.hi.pyeong ? ` · ${s.hi.pyeong}평형` : ''} · 평당가 ${s.hi.ppaSup ? `평형 ${man(s.hi.ppaSup)} · ` : ''}전용 ${man(s.hi.ppa)}` : '' },
-      { k: '최근 1년 최저가', v: s.lo ? won(s.lo.amt) : '-', d: s.lo ? `${s.lo.date} 계약 · ${fl(s.lo.floor)}${s.lo.pyeong ? ` · ${s.lo.pyeong}평형` : ''} · 평당가 ${s.lo.ppaSup ? `평형 ${man(s.lo.ppaSup)} · ` : ''}전용 ${man(s.lo.ppa)}` : '' }
+      { k: '최근 1년 최고가', v: s.hi ? won(s.hi.amt) : '-', d: s.hi ? `${s.hi.date} 계약${s.hi.direct ? '(직거래)' : ''} · ${fl(s.hi.floor)}${s.hi.pyeong ? ` · ${s.hi.pyeong}평형` : ''} · 평당가 ${s.hi.ppaSup ? `평형 ${man(s.hi.ppaSup)} · ` : ''}전용 ${man(s.hi.ppa)}` : '' },
+      { k: '최근 1년 최저가', v: s.lo ? won(s.lo.amt) : '-', d: s.lo ? `${s.lo.date} 계약${s.lo.direct ? '(직거래)' : ''} · ${fl(s.lo.floor)}${s.lo.pyeong ? ` · ${s.lo.pyeong}평형` : ''} · 평당가 ${s.lo.ppaSup ? `평형 ${man(s.lo.ppaSup)} · ` : ''}전용 ${man(s.lo.ppa)}` : '' }
     ]);
-    w.h3(`기간별 매매 거래(${d.band}, 직거래 제외)`, 110);
+    w.h3(`기간별 매매 거래(${d.band}, 직거래 포함)`, 110);
     w.table([{ h: '기간', w: 0.75 }, { h: '계약일 범위', w: 2.1 }, { h: '건수', w: 0.55, al: 'r' }, { h: '거래 금액 중간값', w: 1.35, al: 'r' }, { h: '평당가 평형 기준', w: 1.15, al: 'r' }, { h: '평당가 전용 기준', w: 1.15, al: 'r' }],
-      R.periods.map(p => [`최근 ${p.m}개월`, p.span, p.n + '건' + (p.nDirect ? `(+직거래 ${p.nDirect})` : ''), p.n ? { t: won(p.med), bold: true } : '거래 없음', p.nSup ? man(p.medPpaSup) : (p.n ? '평형 확인 중' : '-'), p.n ? man(p.medPpa) : '-']), { cont: '기간별 매매 거래' });
+      R.periods.map(p => [`최근 ${p.m}개월`, p.span, p.n + '건' + (p.nDirect ? `(직거래 ${p.nDirect}건 포함)` : ''), p.n ? { t: won(p.med), bold: true } : '거래 없음', p.nSup ? man(p.medPpaSup) : (p.n ? '평형 확인 중' : '-'), p.n ? man(p.medPpa) : '-']), { cont: '기간별 매매 거래' });
     w.para(`${R.period.gotKo}까지 신고된 거래 기준 · 중간값은 건수(표본)가 적으면 크게 흔들려요` + (R.period.note ? ` · ${R.period.note}` : ''), { size: 8.6, color: C.muted });
     if (R.allTime) w.para(`자료에 있는 가장 높은 거래(${R.allTime.fromKo}부터 집계): ${won(R.allTime.amt)} · ${R.allTime.date} 계약 · 전용 ${m2(R.allTime.area)} · 전용 3.3m²당 ${man(R.allTime.ppa)}` + (s.n && R.allTime.amt > 0 ? ` · 최근 1년 중간값은 이 값의 ${Math.round(s.med / R.allTime.amt * 1000) / 10}%` : ''), { size: 8.6, color: C.muted });
     w.y += 2; w.h3(`최신 매매 실거래 ${R.recent.length}건${R.recent.length < 10 ? '(최근 3년 자료에 있는 전부)' : ''}`, 90);
@@ -327,7 +327,7 @@
     /* 3. 흐름 */
     const T = R.trend;
     w.h2(3, '가격·거래량 흐름(최근 3년)', { newPage: true });
-    w.para(`${R.period.span3} · 그래프의 값은 그 달까지 3개월 실거래 3.3m²당(전용 기준) 값의 중간값이에요(직거래 제외). 거래 없는 달은 점을 찍지 않아요.`, { size: 8.8, color: C.muted });
+    w.para(`${R.period.span3} · 그래프의 값은 그 달까지 3개월 실거래 3.3m²당(전용 기준) 값의 중간값이에요(직거래 포함, 해제 거래 제외). 거래 없는 달은 점을 찍지 않아요.`, { size: 8.8, color: C.muted });
     w.priceChart(R);
     w.h3(`월별 매매 거래 건수 · 3년 ${T.total}건 · 최근 12개월 ${T.n12}건${T.prev12 != null ? ` (그 전 12개월 ${T.prev12}건)` : ''}`, 120);
     w.volChart(R);
@@ -350,7 +350,7 @@
       w.table([{ h: '단지', w: 2.2 }, { h: '전용 3.3m²당(최근 3개월)', w: 1.35, al: 'r' }, { h: '이 단지와 차이', w: 1.15, al: 'r' }, { h: '전세가율', w: 0.75, al: 'r' }, { h: '1년 거래', w: 0.7, al: 'r' }, { h: '준공', w: 0.6, al: 'r' }],
         cr.map(x => { const r = [{ t: x.apt + (x.self ? ' (이 단지)' : ''), bold: !!x.self, sub: `${x.dong} · 전용 ${m2(x.area)}` + (x.dist != null && !x.self ? ` · 직선 ${dk(x.dist)}` : '') + (x.st ? ` · ${x.st.n} ${dk(x.st.m)}` : '') },
           x.ppa ? man(x.ppa) : '최근 3개월 거래 없음', x.self ? '기준' : x.diff ? `${x.diff.man > 0 ? '+' : ''}${x.diff.man.toLocaleString('ko-KR')}만 (${x.diff.pct > 0 ? '+' : ''}${x.diff.pct}%)` : '-', x.jr != null ? x.jr + '%' : '-', x.n12 + '건', x.built ? x.built + '년' : '-']; r.hl = !!x.self; return r; }), { cont: '같은 동네 비교 단지' });
-      w.para(`${R.comps.note}. 3.3m²당은 최근 3개월 실거래 중간값(직거래 제외, 전용면적 기준), 전세가율은 같은 달 매매·전세 3개월 중간값 비율, 역 거리는 직선이에요. 광고·제휴 여부는 고르는 데 쓰지 않았어요.${R.comps.sggPpa ? ` 참고: ${T.sggName} 전체 아파트 3.3m²당 ${man(R.comps.sggPpa)}.` : ''} 지금 실거래 비교이지 앞으로의 가격을 뜻하지 않아요.`, { size: 8.6, color: C.muted });
+      w.para(`${R.comps.note}. 3.3m²당은 최근 3개월 실거래 중간값(직거래 포함, 전용면적 기준), 전세가율은 같은 달 매매·전세 3개월 중간값 비율, 역 거리는 직선이에요. 광고·제휴 여부는 고르는 데 쓰지 않았어요.${R.comps.sggPpa ? ` 참고: ${T.sggName} 전체 아파트 3.3m²당 ${man(R.comps.sggPpa)}.` : ''} 지금 실거래 비교이지 앞으로의 가격을 뜻하지 않아요.`, { size: 8.6, color: C.muted });
     } else w.para('같은 동네에서 최근 1년 같은 평형 거래가 있는 다른 단지를 찾지 못했어요.', { size: 9.5, color: C.muted });
 
     /* 5. 지역 인구·수요 */

@@ -67,7 +67,7 @@
     T.push(row('위치', R => ({ t: `${R.danji.sgg} ${R.danji.dong}`, sub: R.danji.sido })));
     T.push(row('평형(공급·전용)', R => ({ t: bandText(R.danji), sub: bandSub(R.danji) })));
     T.push(row('준공 연도', R => R.danji.built ? { t: `${R.danji.built}년`, sub: `발행 연도 기준 약 ${+I.ymd.slice(0, 4) - R.danji.built}년 지남` } : { t: MISS, sub: '전월세 자료에 준공 연도가 없어요' }));
-    T.push(row('최근 1년 거래 중간값', R => { const s = R.sum12; return s.n ? { t: won(s.med), bold: true, sub: `${s.n}건${s.few ? ' · 표본 적음' : ''}${s.nDirect ? ` · 직거래 ${s.nDirect}건 제외` : ''}` } : { t: '거래 없음', sub: '최근 1년 이 평형 매매 없음' }; }));
+    T.push(row('최근 1년 거래 중간값', R => { const s = R.sum12; return s.n ? { t: won(s.med), bold: true, sub: `${s.n}건${s.few ? ' · 표본 적음' : ''}${s.nDirect ? ` · 직거래 ${s.nDirect}건 포함` : ''}` } : { t: '거래 없음', sub: '최근 1년 이 평형 매매 없음' }; }));
     T.push(row('평당가(평형 기준)', R => { const s = R.sum12; return s.nSup ? { t: man(s.medPpaSup), sub: `공급면적 기준 · ${s.nSup}건 중간값` } : { t: s.n ? '평형 확인 중' : '-', sub: s.n ? '공급면적 자료 확인 중' : '' }; }, '평당가는 보통 평형(공급면적)으로 말해요.'));
     T.push(row('3.3㎡당(전용 기준)', R => { const s = R.sum12; return s.n ? { t: man(s.medPpa), sub: '전용면적 기준 중간값' } : { t: '-' }; }));
     T.push(row('최근 1년 최고가', R => R.sum12.hi ? { t: won(R.sum12.hi.amt), sub: `${R.sum12.hi.date} · ${R.sum12.hi.floor == null ? '-' : R.sum12.hi.floor + '층'}` } : { t: '-' }));
@@ -145,7 +145,7 @@
     }
     if (items.length - withN.length > 0) out.push({ k: '거래 없음', t: `${J(items.filter(x => !x.R.sum12.n).map(nm).join(' · '), '은')} 최근 1년 이 평형 매매가 없어 금액 비교에서 뺐어요.` });
     /* 거래 건수 */
-    out.push({ k: '거래 건수', t: `최근 1년 거래(직거래 제외)는 ${list(items, x => `${nm(x)} ${x.R.sum12.n}건`, '이에요')}.${few.length ? ` ${J(few.map(nm).join(' · '), '은')} 3건 미만이라 중간값이 한두 건 거래로 크게 흔들려요.` : ''}` });
+    out.push({ k: '거래 건수', t: `최근 1년 거래(직거래 포함)는 ${list(items, x => `${nm(x)} ${x.R.sum12.n}건`, '이에요')}.${few.length ? ` ${J(few.map(nm).join(' · '), '은')} 3건 미만이라 중간값이 한두 건 거래로 크게 흔들려요.` : ''}` });
     /* 3년 동안의 변화(지나간 실거래) */
     const T = items.map(x => { const t = x.R.trend, f = t.ppa.findIndex(v => v > 0); let l = -1; for (let i = t.ppa.length - 1; i >= 0; i--) if (t.ppa[i] > 0) { l = i; break; } return f >= 0 && f <= 2 && l >= t.ppa.length - 3 && l > f ? { x, a: t.ppa[f], b: t.ppa[l], fm: t.months[f], lm: t.months[l] } : null; }).filter(Boolean);
     if (T.length >= 2) out.push({ k: '지난 3년 변화', t: `그래프 처음과 마지막의 3.3㎡당 값(전용 기준, 3개월 중간값)을 견주면 ${list(T, o => `${nm(o.x)} ${sgn(pct1((o.b - o.a) / o.a * 100))}%(${k.ymKo(o.fm)} ${man(o.a)} → ${k.ymKo(o.lm)} ${man(o.b)})`, '이에요')}. 지나간 실거래의 변화이고 앞으로의 가격을 뜻하지 않아요.` });

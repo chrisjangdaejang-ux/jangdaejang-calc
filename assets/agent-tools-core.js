@@ -16,7 +16,7 @@
   /* 최근 1년 개별 거래를 층으로 나눠 평당가 중간값 (각 묶음 2건 이상일 때만) */
   function floorBands(list, sinceYmd) {
     const m = M(), B = [{ k: 'lo', t: '저층(1~5층)', a: 1, b: 5 }, { k: 'mid', t: '중층(6~15층)', a: 6, b: 15 }, { k: 'hi', t: '고층(16층 이상)', a: 16, b: 999 }];
-    const use = list.filter(t => t.ymd >= sinceYmd && t.type !== '직거래' && t.floor > 0 && t.ppy > 0);
+    const use = list.filter(t => t.ymd >= sinceYmd && t.floor > 0 && t.ppy > 0);   // 직거래 포함(대표 지시 12/21 '모든 거래 그대로')
     return B.map(x => {
       const g = use.filter(t => t.floor >= x.a && t.floor <= x.b);
       return { k: x.k, t: x.t, n: g.length, ppy: g.length >= 2 ? Math.round(m.median(g.map(t => t.ppy))) : 0 };
