@@ -71,9 +71,27 @@
         if(Array.isArray(f) && /^(지상|지하)$/.test(f[0]) && f[2])put(f[0]+' '+f[1]+'층',f[2]+(positive(f[3])?' · '+area(f[3]):''));
       }
     }
+    // The primary lot and any attached lots can have different plans and values.
+    const f=j.feat||{}, failed=k=>Array.isArray(j.miss) && j.miss.includes(k);
+    const year=y=>/^20\d{2}$/.test(String(y))?' ('+y+'년)':'';
+    const latest=series=>(Array.isArray(series)?series:[]).filter(x=>Array.isArray(x) &&
+      /^20\d{2}$/.test(String(x[0])) && positive(x[1])).sort((a,b)=>+b[0]-a[0])[0];
+    const amount=v=>Number(v).toLocaleString('ko-KR')+'원';
+    const price=latest(j.price), house=latest(j.house);
+    const rules=(Array.isArray(j.rules)?j.rules:[]).filter(x=>Array.isArray(x)&&x[0])
+      .map(x=>[x[0],x[1]].filter(Boolean).join(' · '));
+    put('지목',f.jimok);put('용도지역'+year(f.year),f.zone);
+    put('이용상황',f.use);put('도로 접면',f.road);
+    put('토지이용계획',rules.length?[...new Set(rules)].join(' / '):
+      failed('use')?'조회 실패 · 규제 여부 미확인':'확인 자료 없음 · 규제 여부 미확인');
+    put('개별공시지가',price?amount(price[1])+'/㎡'+year(price[0]):
+      (positive(f.lp) && year(f.year))?amount(f.lp)+'/㎡'+year(f.year)+' · 토지특성 자료':
+      failed('price')?'조회 실패':'미확인');
+    put('개별주택가격',house?amount(house[1])+year(house[0]):failed('house')?'조회 실패':'미확인');
     const notes=[];
     if(!b)notes.push('주소는 찾았지만 건축물대장은 확인하지 못했어요.');
     else if(!multi && b.use && !/단독주택|다가구/.test(b.use))notes.push('대장 주용도가 단독·다가구와 달라요. 주거 부분은 층별 용도를 확인하세요.');
+    if(bx.atch?.length)notes.push('토지이용계획과 공시지가는 본 필지 기준이에요. 부속 필지는 따로 확인하세요.');
     notes.push('이 주소의 전월세 계약은 공개 자료만으로 특정할 수 없어요.');
     return {fields,notes};
   }
@@ -96,7 +114,14 @@
       for(const [label,value] of result.fields){line('dt',label,list);line('dd',value,list);}
       box.appendChild(list);
       for(const note of result.notes)line('p',note);
-      line('small','집예보 주소 조회 · 국토교통부 건축물대장·토지 자료'+(j.asOf?' · '+j.asOf+' 조회':''));
+      line('small','국토교통부 건축물대장·토지 자료'+(j.asOf?' · '+j.asOf+' 조회':'')+' · 공개자료 요약이며 공시가격은 거래가격과 다릅니다.');
+      const links=line('div','');links.className='lot-links';
+      for(const [title,href] of [
+        ['건축물대장 열람·발급','https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098'],
+        ['토지이용계획확인서 신청','https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000013'],
+        ['공시가격 조회','https://www.realtyprice.kr/']]){
+        const a=line('a',title+' ↗',links);a.href=href;a.target='_blank';a.rel='noopener noreferrer';
+      }
     }
     input.addEventListener('input',reset);
     el('lotForm').addEventListener('submit',async e=>{

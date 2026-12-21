@@ -41,6 +41,15 @@ async function test(){
     assert(!api.matches(q,local,{...sample,...patch}));
   assert.match(api.describe({label:address}).notes.join(' '),/확인하지 못/);
   assert(!api.describe({...sample,bx:{...sample.bx,n:2}}).fields.some(x=>x[0]==='주용도'));
+  const land=Object.fromEntries(api.describe({...sample,feat:{jimok:'대',zone:'일반상업지역',road:'소로',year:2025},
+      rules:[['가상지구','일부포함'],['가상지구','일부포함']],price:[['2026',123000],['2024',71000]],
+      house:[['2025',250000000]]}).fields);
+  assert.equal(land['토지이용계획'],'가상지구 · 일부포함');
+  assert.equal(land['개별공시지가'],'123,000원/㎡ (2026년)');
+  assert.equal(land['개별주택가격'],'250,000,000원 (2025년)');
+  const failed=Object.fromEntries(api.describe({...sample,rules:[],price:[],miss:['use','price']}).fields);
+  assert.match(failed['토지이용계획'],/조회 실패/);assert.equal(failed['개별공시지가'],'조회 실패');
+  assert.match(Object.fromEntries(api.describe({...sample,rules:[]}).fields)['토지이용계획'],/규제 여부 미확인/);
   const doc=documentStub(),$=id=>doc.getElementById(id);
   const html=file('jeonse/index.html');
   const source=html.match(/<script>\s*(var JB =[\s\S]+?)<\/script>/)[1];
