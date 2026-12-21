@@ -45,12 +45,12 @@ td{font-variant-numeric:tabular-nums}.note{color:#555c6b;font-size:13px;margin:6
 <script src="../assets/trade-list.js?v=9"></script>
 <script src="../assets/asst-rank.js?v=8"></script>
 <script src="../assets/asst-parcel.js?v=4"></script>
-<script src="../assets/parcel-search.js?v=1"></script>
+<script src="../assets/parcel-search.js?v=2"></script>
 <script>
 (async function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); }, AP = window.JDJ_APARCEL, PS = window.JDJ_PSEARCH;
-  var JB = window.JDJ_BASE || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0; return { SITE: g ? '/jangdaejang-calc/' : '/', DATA: 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; })(location.pathname);
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   PS.mount($('ps'), { title: '지번·도로명 주소로 찾기' });
   var addr = PS.take();
   if (!addr) { $('status').textContent = '위 칸에 지번이나 도로명 주소를 적어 주세요.'; return; }

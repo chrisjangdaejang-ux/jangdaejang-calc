@@ -5,7 +5,8 @@
 (function (root) {
   'use strict';
   const KEY = 'jdj_parcel_q';
-  const site = () => { const p = (root.location && root.location.pathname) || '/'; return p.indexOf('/jangdaejang-calc/') === 0 ? '/jangdaejang-calc/' : '/'; };
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+  const site = () => JB.SITE;
   const AP = () => root.JDJ_APARCEL;
   function loadAP() {
     if (AP()) return Promise.resolve(AP());
