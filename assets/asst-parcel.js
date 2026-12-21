@@ -51,6 +51,7 @@
     if (!/\d/.test(addr) || addr.length < 5) return null;
     return { addr, kind };
   }
+  const RECORDS = /건축물?\s*대장|토지\s*이용\s*계획|개별\s*주택\s*가격|공시\s*지가|층별\s*용도/;
   const PRICE_W = /(시세|실거래|얼마|가격|가치|값|매매|팔면|팔리|살\s*수|사도|감정|평가|정보|알려|조회|확인|어때|어떤|분석|궁금|봐\s*줘|봐줘|보여|살펴|검토|투자|수익|임대료|월세)/;
   const TAX_ONLY = /(양도세|양도소득세|취득세|증여세|상속세|재산세|종부세|종합부동산세|보유세|대출|등기|명의|소유자|주인)/;
   /** 이 말이 주소 시세·정보 질문인가 — 주소만 적어도 맞음(세금·대출만 묻는 말은 기존 경로) */
@@ -58,7 +59,7 @@
     const p = parse(t); if (!p) return null;
     const rest = String(t || '').replace(p.addr, ' ').replace(/번지/g, ' ').trim();
     if (TAX_ONLY.test(rest) && !/(시세|얼마에\s*팔|가격|가치|정보)/.test(rest)) return null;
-    if (rest.replace(/[\s?？.!~요은는이가을를의에서로좀]/g, '').length > 2 && !PRICE_W.test(rest)) return null;
+    if (rest.replace(/[\s?？.!~요은는이가을를의에서로좀]/g, '').length > 2 && !PRICE_W.test(rest) && !RECORDS.test(rest)) return null;
     return p;
   }
 
@@ -146,6 +147,17 @@
   }
 
   /* ---------- 5. 표·문장 ---------- */
+  function publicFields(j) {
+    const f=j.feat||{}, fields=[];
+    const v=(Array.isArray(j.rules)?j.rules:[]).filter(x=>Array.isArray(x)&&x[0]).map(x=>[x[0],x[1]].filter(Boolean).join(' · '));
+    fields.push(['토지이용계획',v.length?[...new Set(v)].join(' / '):
+      (j.miss||[]).includes('use')?'조회 실패 · 규제 여부 미확인':'확인 자료 없음 · 규제 여부 미확인']);
+    if(f.road)fields.push(['도로 접면',f.road]);
+    if(f.use)fields.push(['이용상황',f.use]);
+    const house=(j.house||[]).filter(x=>x && /^20\d{2}$/.test(x[0]) && +x[1]>0).slice(-1)[0];
+    fields.push(['개별주택가격',house?nk(house[1])+'원 ('+house[0]+'년 공시)':'미확인']);
+    return fields;
+  }
   function infoRows(j, subj) {
     const b = (j.bx && j.bx.main) || j.bld || null, bx = j.bx || {}, f = j.feat || {}, rows = [];
     rows.push(['지번 주소', String(j.label || '').replace(/^(전남광주통합특별시|[가-힣]+특별시|[가-힣]+광역시|[가-힣]+특별자치시|[가-힣]+특별자치도|[가-힣]+도)\s+/, '')]);
@@ -164,9 +176,11 @@
       const fl = (bx.floors || []).filter(x => x[0] === '지상' || x[0] === '지하').slice(0, 4);
       if (fl.length) rows.push(['층별 용도', fl.map(x => `${x[0] === '지하' ? 'B' : ''}${x[1]}층 ${x[2]} ${nk1(x[3])}㎡`).join(' · ')]);
     }
-    const pr = (j.price || []).slice(-1)[0];
-    if (pr) rows.push([`개별공시지가(${pr[0]}년)`, `㎡당 ${nk(pr[1])}원${subj.land > 0 ? ` → 대지 합계 약 ${won(Math.round(pr[1] * subj.land / 10000))}` : ''} (세금 기준값 — 시세 아님)`]);
-    else rows.push(['개별공시지가', '지금 공적 자료 창구가 응답하지 않아 확인 못 함 — 부동산 공시가격 알리미에서 바로 확인할 수 있어요']);
+    rows.push(...publicFields(j));
+    const pr = (j.price || []).filter(x=>x && /^20\d{2}$/.test(x[0]) && +x[1]>0).slice(-1)[0];
+    if (pr) rows.push([`개별공시지가(${pr[0]}년)`, `㎡당 ${nk(pr[1])}원${+f.area>0?` → 본 필지 합계 약 ${won(Math.round(+pr[1]*+f.area/10000))}`: ''} (공시 기준, 매매 시세와 다름)`]);
+    else if (+f.lp>0 && /^20\d{2}$/.test(f.year)) rows.push(['개별공시지가('+f.year+'년)','㎡당 '+nk(f.lp)+'원 · 토지특성 자료']);
+    else rows.push(['개별공시지가', (j.miss||[]).includes('price')?'조회 실패':'확인 자료 없음']);
     return rows;
   }
   function compRows(kind, L) {
@@ -183,6 +197,32 @@
   const J2 = (w, a, b) => { const z = String(w || ''), d = z.slice(-1); if (/\d/.test(d)) return z + ('013678'.indexOf(d) >= 0 ? a : b); const c = z.charCodeAt(z.length - 1) - 0xac00; return z + (c >= 0 && c <= 11171 && c % 28 ? a : b); };   // 숫자로 끝나면 읽는 소리로(1901-11은)
 
   /** 조회·비교·추정 → 화면 답 한 칸(hy) + AI 근거(pre, 지번 없음) + 대화 상태(st, 숫자만) */
+  // A request for the public records themselves must not lead to a purchase estimate.
+  function recordReply(j) {
+    const bx=j.bx||{}, b=bx.main||j.bld, f=j.feat||{}, multiple=+bx.n>1||+b?.n>1;
+    const rows=infoRows(j,{land:0,zone:f.zone});
+    const links=[
+      {t:'건축물대장 열람·발급',url:'https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098'},
+      {t:'토지이용계획확인서 신청',url:'https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000013'},
+      {t:'공시가격 조회',url:'https://www.realtyprice.kr/'}];
+    if(+f.area>0)rows.push(['본 필지 면적',f.area+'㎡']);
+    if(+bx.plat>0)rows.push(['건축물대장 대지면적',bx.plat+'㎡']);
+    if(!multiple && +(bx.tot||b?.area)>0)rows.push(['연면적',(bx.tot||b.area)+'㎡']);
+    if(b && !multiple)rows.push(['대장 구분',b.regstrGbCdNm||bx.regstrGbCdNm||({1:'일반',2:'집합'})[b.regstrGbCd||bx.regstrGbCd]||'미확인']);
+    if(multiple){
+      for(let i=rows.length-1;i>=0;i--)if(['건물','사용승인','건폐율·용적률','주차','층별 용도'].includes(rows[i][0]))rows.splice(i,1);
+    }else if(b && Array.isArray(bx.floors) && bx.floors.length){
+      const i=rows.findIndex(x=>x[0]==='층별 용도');if(i>=0)rows.splice(i,1);
+      bx.floors.forEach(x=>{if(x && x[2])rows.push([x[0]+' '+x[1]+'층',x[2]+(+x[3]>0?' · '+x[3]+'㎡':'')]);});
+    }
+    const summary=multiple?'한 필지에 여러 동이 있어 건물별 정보는 구분이 필요해요.':
+      b?'이 주소에서 확인한 건축물대장 주용도는 '+(b.use||'미확인')+'입니다.':'주소는 찾았지만 건축물대장 정보는 확인하지 못했어요.';
+    const hy={kind:'ai',parcel:1,t:summary+' 토지이용계획과 공시지가는 본 필지 기준이에요. 공식 서류는 아래 정부24에서 신청하세요.',
+      asOf:j.asOf?['공적 자료 조회 '+j.asOf]:[],src:links,
+      tradeTables:[{cap:'주소별 건축물대장·토지 공개자료 요약',head:['항목','내용'],rows}]};
+    return {msgs:[{who:'bot',hy}],st:null,pre:null};
+  }
+
   // Registration and comparison scope are independent of physical building use.
   // The public app can still have an older cached response lacking register type.
   function parcelReview(j, kind, S, incomplete) {
@@ -264,6 +304,7 @@
   async function build(t, E, o) {
     o = o || {};
     const P = want(t) || parse(t); if (!P) return null;
+    const recordsOnly=RECORDS.test(t) && !/시세|실거래|매매|매수|매도|투자|임대료|수익|매각|분석|월세|전세|비교|건축\s*가능/.test(t);
     const unresolved = () => ({msgs:[{who:'bot',hy:{kind:'ai',t:'대상 주소가 여러 곳이라 한 곳의 가격을 적용할 수 없어요. 한 곳씩 구분해 주세요.'}}],st:null,pre:null,fail:'many'});
     if (parse(String(t).replace(P.addr,''))) return unresolved();
     let j = null; try { j = await lookup(P.addr, E); } catch (e) { j = null; }
@@ -271,13 +312,14 @@
     const today = String((E && E.today) || new Date().toISOString().slice(0, 10)).replace(/\D/g, '');
     /* 창구가 응답하지 않을 때, 주소 말고도 단지 이름 같은 말이 있으면('대치동 316번지 은마 공시가격') 기존 경로가 이어 받게 */
     const restW = String(t || '').replace(P.addr, ' ').replace(/번지|시세|얼마|가격|매매가|알려\s*주?(세요|줘)?|주세요|좀|정보|조회|확인|이에요|인가요|[?？.!~]/g, ' ').replace(/\s+/g, '').trim();
-    if ((!j || (!j.ok && j.err !== 'notfound' && j.err !== 'addr')) && restW.length >= 2) return null;
+    if ((!j || (!j.ok && j.err !== 'notfound' && j.err !== 'addr')) && restW.length >= 2 && !recordsOnly) return null;
     if (!j || !j.ok) {
       const nf = j && (j.err === 'notfound' || j.err === 'addr');
       return { msgs: [{ who: 'bot', hy: { kind: 'ai', t: nf ? `말씀하신 주소(${P.addr})를 주소 검색에서 찾지 못했어요. 시·군·구와 읍·면·동(리), 번지를 함께 적어 주시면 바로 다시 찾아볼게요. 도로명 주소(예: ○○로 12)로 적으셔도 돼요.`
         : '건축물대장·공시지가를 대신 받아 오는 공적 자료 창구가 지금 응답하지 않아요. 잠시 뒤 같은 주소로 다시 물어봐 주세요. 그동안 아래 공식 조회에서 바로 확인할 수도 있어요.',
         src: nf ? [] : [{ t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }, { t: '세움터(건축물대장)', url: 'https://www.eais.go.kr/' }] } }], st: null, pre: null, fail: nf ? 'notfound' : 'down' };
     }
+    if(recordsOnly)return recordReply(j);
     const kind = kindOf(j), bx = j.bx || {}, f = j.feat || {};
     let b = bx.main || j.bld || null;
     /* 아파트(공동주택)는 단지 시세 경로가 정확(같은 단지·같은 평형 실거래) — 건물 이름으로 바꿔 물음 */

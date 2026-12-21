@@ -92,5 +92,21 @@ async function run(j, answer=checked, broken=false, t=query) {
     const f=await run(subject('집합'),text);
     assert(!f.r.trace.live && f.r.trace.priceHold && !f.card.t.includes(text),text);
   }
+  // Records-only queries do not share a prior sale price or use nearby buildings.
+  const parcel=subject('집합');
+  Object.assign(parcel,{rules:[['가상지구','일부포함']],house:[['2025',50000000]],price:[['2026',105000]]});
+  parcel.bx.floors=[['지상',1,'단독주택',56.78]];
+  const realAddress=async()=>parcel;
+  const recordsE={today,landAddrFull:realAddress};
+  for(const term of ['건축물대장','토지이용계획확인서','공시지가','건축물대장과 층별 용도만 보여줘']){
+    const q=address+'번지 '+term;
+    assert(AP.want(q));
+    const r=await H.create({E:recordsE}).handle(q,null,info);
+    const shown=JSON.stringify(r.msgs);
+    assert.match(shown,/가상지구 · 일부포함/);assert.match(shown,/56.78㎡/);assert.match(shown,/105,000원/);
+    assert.doesNotMatch(shown,/종합 추정|시세 추정|대지 합계|양도세|분양가/);assert(!r.hst);
+  }
+  const missingRules=await AP.build(address+' 토지이용계획',{landAddrFull:async()=>({...parcel,rules:[],miss:['use']})});
+  assert.match(JSON.stringify(missingRules.msgs),/조회 실패 · 규제 여부 미확인/);
   console.log('PASS #470 evidence, '+runs+' offline turns. Real handler and gateway, fixture transport.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
