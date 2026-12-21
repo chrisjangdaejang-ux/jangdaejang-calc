@@ -27,7 +27,7 @@ ok(W('공시가격 1,800,000,000원짜리 1주택 종부세 계산해 주세요'
 /* 가짜 공적 자료(서버 v192 모양) — 숫자·지번은 가짜 */
 const J0 = { ok: true, v: 192, label: '전남광주통합특별시 장흥군 회진면 회진리 123-4', road: '전남광주통합특별시 장흥군 회진면 회진로 400-1', many: false, asOf: '2026-12-21', stored: [],
   bld: { n: 1, use: '제1종근린생활시설', struct: '철근콘크리트구조', area: 470.5, year: 1991, floors: 2, under: null },
-  bx: { n: 1, tot: 470.5, plat: 520, park: 2, main: { use: '제1종근린생활시설', struct: '철근콘크리트구조', area: 470.5, year: 1991, day: '1991-05-02', floors: 2, under: null, name: '', bc: 45.2, vl: 90.4 },
+  bx: { scopeConfirmed: true, n: 1, tot: 470.5, plat: 520, park: 2, main: { regstrGbCdNm: '일반', use: '제1종근린생활시설', struct: '철근콘크리트구조', area: 470.5, year: 1991, day: '1991-05-02', floors: 2, under: null, name: '', bc: 45.2, vl: 90.4 },
     atch: [{ san: 0, bun: 125, ji: 2, same: true, pnu: '1277038025101250002', area: 50, jimok: '대' }], zones: [['계획관리지역', '지역']], floors: [['지상', 1, '소매점', 260.1], ['지상', 2, '사무소', 210.4]] },
   feat: { year: '2026', area: 470, jimok: '대', zone: '계획관리지역' }, price: [['2026', 120000]],
   stdval: { per: 300000, total: 141150000, f: { base: 860000, struct: 1, use: 1.12, loc: 0.84, rest: 0.235, age: 35 }, year: 2026 },
@@ -46,7 +46,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   const info = T[0].rows.map(r => r.join(':')).join(' | ');
   ok(/도로명 주소:장흥군 회진면 회진로 400-1/.test(info) && /대지면적:520㎡\(157\.3평\) — 본 필지 470㎡ \+ 부속 필지 50㎡/.test(info), '도로명 주소·대지면적(본 필지 + 부속 필지)');
   ok(/부속 필지:125-2번지 50㎡/.test(info) && /지목·용도지역:대 · 계획관리지역/.test(info) && /사용승인:1991\.05\.02 \(35년 지남\)/.test(info), '부속 필지·용도지역·사용승인일·경과연수');
-  ok(/주차:2대/.test(info) && /층별 용도:1층 소매점 260\.1㎡ · 2층 사무소 210\.4㎡/.test(info) && /개별공시지가\(2026년\):㎡당 120,000원 → 대지 합계 약 6,240만 원/.test(info), '주차·층별 용도·공시지가 합계');
+  ok(/주차:2대/.test(info) && /층별 용도:1층 소매점 260\.1㎡ · 2층 사무소 210\.4㎡/.test(info) && /개별공시지가\(2026년\):㎡당 120,000원 → 본 필지 합계 약 5,640만 원/.test(info) && !/6,240만 원/.test(info), '공시지가는 본 필지 470㎡에만 적용, 별도 지번 50㎡ 제외');
   const cp = T[1];
   ok(/^같은 회진면·같은 용도지역\(계획관리\) 상업·업무용 건물\(통건물\) 최근 2년 실거래 4건\(2025\.03\.12~2026\.07\.22 계약\) — 최근 1년 거래가 모자라 2년으로 넓힌 사례/.test(cp.cap), '비교 거래: 최근 1년 2건뿐 → 2년으로 넓힘(사례 표시), 실제 첫·마지막 계약일');
   ok(/최근 2년 실거래 4건\(최근 1년 거래가 모자라 넓힌 사례\)/.test(hy.t) && !/최근 3년/.test(hy.t), '3년 중간값을 시세라 하지 않음');
@@ -63,7 +63,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(!/(헤이집|밸류맵|디스코|부동산플래닛|네이버|직방|다방|실시간)/.test(all), '다른 서비스 이름·실시간 말 없음');
   ok(hy.links && /^trades\/\?k=bldg&g=12770&d=%ED%9A%8C%EC%A7%84%EB%A9%B4&from=20231221$/.test(hy.links[0].href), '거래 더 보기 링크');
   const preS = JSON.stringify(B.pre), stS = JSON.stringify(B.st);
-  ok(!/123-4|125-2|400-1|회진로/.test(preS) && /번지 가림/.test(preS) && preS.length < 3600, 'AI 근거 묶음에 지번·도로명 번호 없음(3,600자 안)');
+  ok(!/123-4|125-2|400-1|회진로/.test(preS) && !/번지 가림/.test(preS) && preS.length < 3600, 'AI 근거 묶음에 지번·도로명 번호 없음(3,600자 안)');
   const bd = B.pre.r.value;
   ok(B.pre.bundle === 1 && bd.대상.대지_m2 === 520 && bd.대상.건물.경과_년 === 35 && bd.인근_유사_거래.가장_최근.length === 4 && bd.인근_유사_거래.가장_최근.some(x => x.계약일 === '2026.02.26' && x.금액 === 12000 && x.구분 === '직거래') && /이 필지 거래 아님/.test(bd.인근_유사_거래.구분), '근거 묶음: 대상·인근 거래(구분·단위·출처)·실제 값');
   ok(bd.누락_한계.some(x => /같은 지번의 과거 거래/.test(x)) && /미래 예측 아님/.test(bd.집예보_추정.성격) && /공시지가/.test(JSON.stringify(bd.공시지가)), '근거 묶음: 누락·한계·예측 아님·공시지가(시세 아님)');
@@ -79,7 +79,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   const turns = [{ r: 'u', t: '땅 매입가 12억 매도가 30억이면 양도세 얼마야' }, { r: 'b', t: '양도세는 약 5억 원이에요' }];
   const R = await H.handle('장흥군 회진면 회진리 123-4번지 시세 알려줘', null, { first: 1, live: true, turns, users: turns.filter(x => x.r === 'u').map(x => x.t) });
   ok(reqs.length === 1 && reqs[0].turns.length === 0 && reqs[0].known === '' && reqs[0].ctab === '', 'AI 요청: 앞 대화·기억한 조건·조건표를 보내지 않음');
-  ok(reqs[0].pre.length === 1 && reqs[0].pre[0].tool === 'parcel_info' && !/123-4/.test(JSON.stringify(reqs[0].pre)), 'AI 요청: 근거 후보는 지번 없는 필지 표 하나(세금 카드 없음)');
+  ok(reqs[0].pre.length === 0 && reqs[0].tools.join() === 'parcel_info' && !/123-4/.test(JSON.stringify(reqs[0])), 'AI 요청: 직접 조회 전에는 지번과 후보를 보내지 않음');
   const m0 = R.msgs[0].hy;
   ok(R.msgs.length === 1 && m0.tradeTables.length === 4 && /전후로 추정돼요/.test(m0.t) && /[?]$/.test(m0.t.trim()) && R.trace.live === true, 'AI 문장 + 같은 표 + 끝 질문');
   ok(!R.msgs.some(m => m.hy && m.hy.kind === 'card'), '세금 카드가 먼저 끼지 않음');
@@ -124,7 +124,7 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   const few = k => k === 'bldg' ? [3, 2, 1].map(i => ({ date: '2026' + String(i + 3).padStart(2, '0') + '01', dong: '회진면', jibun: '1**', sub: '제1종근린생활', zone: '계획관리', area: 100, land: 330, amt: 900 + i * 10, direct: 0, share: 0 })) : [];
   const many = k => k === 'bldg' ? [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ date: '2026' + String(i + 1).padStart(2, '0') + '10', dong: '회진면', jibun: '2**', sub: '제2종근린생활', zone: '계획관리', area: 300, land: 330, amt: 48000 + i * 100, direct: 1, share: 0 })) : [];
   const J2 = Object.assign(JSON.parse(JSON.stringify(J0)), { bx: Object.assign({}, J0.bx, { tot: 990, main: Object.assign({}, J0.bx.main, { area: 990 }) }) });
-  const gws = [], gwC = Object.assign({}, gw, { chat: async req => { gws.push(JSON.stringify(req.pre)); return { ok: true, text: '근거를 보고 비교해 보면 거래 사례 차이가 커서 결론이 달라져요. 대지와 연면적 기준을 함께 보셔야 해요. 한계도 함께 확인하세요.', won: 1, results: [] }; } });
+  const gws = [], gwC = Object.assign({}, gw, { chat: async (req,run) => { gws.push(JSON.stringify(await run('parcel_info',{addr:'조회 대상 주소'}))); return { ok: true, text: '근거를 보고 비교해 보면 거래 사례 차이가 커서 결론이 달라져요. 대지와 연면적 기준을 함께 보셔야 해요. 한계도 함께 확인하세요.', won: 1, results: [] }; } });
   const qx = '장흥군 회진면 회진리 123-4 시세';
   const XA = await HY.create({ gw: gwC, E: Object.assign({}, E2, mkE(few, J0)) }).handle(qx, null, { first: 1, live: true, turns: [] });
   const XB = await HY.create({ gw: gwC, E: Object.assign({}, E2, mkE(many, J2)) }).handle(qx, null, { first: 1, live: true, turns: [] });
