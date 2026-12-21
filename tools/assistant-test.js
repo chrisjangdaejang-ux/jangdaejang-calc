@@ -52,6 +52,8 @@ const hits = [];
     if (rel === 'index.html' && (s.match(/assistant\//g) || []).length === 2 && /<a class="asst-go" id="asstGo" hidden href="assistant\/"/.test(s) && /location\.replace\(on\?'assistant\/\?src=pwa-sc':'solve\/\?chat=1&src=pwa-sc'\)/.test(s) && /on=S\.ASSISTANT_ENABLED===true;try\{on=on\|\|localStorage\.getItem\('jdj_assistant_preview'\)==='1';\}/.test(s) && !/preview=assistant/.test(s)) continue;
     /* 12/15 대표 10:30: 길잡이 대화(solve ?chat=1)는 내 비서가 켜졌을 때만 assistant/?q= 로(머리줄 질문 칸은 tabbar MID_ASST 재사용) */
     if (rel === 'solve/index.html' && /if \(chat && S0\.ASSISTANT_ENABLED === true\)/.test(s) && (s.match(/assistant\//g) || []).length === 1) continue;
+    /* #493 필지 상세(parcel/)의 [AI 분석 받기]: 내 비서가 켜졌거나 미리 보기일 때만 비서, 아니면 상담 대화(solve/) */
+    if (rel === 'parcel/index.html' && /var ASK_TO = aon \? JB\.SITE \+ 'assistant\/' : JB\.SITE \+ 'solve\/\?chat=1';/.test(s) && /aon = S0\.ASSISTANT_ENABLED === true; try \{ aon = aon \|\| localStorage\.getItem\('jdj_assistant_preview'\) === '1'; \}/.test(s) && (s.match(/assistant\//g) || []).length === 1) continue;
     if (/assistant\//.test(s) || /preview=assistant/.test(s)) hits.push(rel);
   }
 })('');
