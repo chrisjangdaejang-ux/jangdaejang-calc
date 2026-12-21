@@ -22,6 +22,10 @@ const API = (/const API = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 const kst = (day, hm) => Date.parse(`${day}T${hm}+09:00`);
 const norm = s => String(s || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+/* 12/22: 공용 아침 원고(daily-msg.json → 화면 말풍선 data-mid 'dy:daily-…', 같은 .gb.bot.om 모양)가 main 에 올라온 날부터
+   '.gb.bot.om' 만 보던 이 검사가 공용 원고를 대표 원고로 착각((e) 접수 전인데 원고가 보임 · (g2) 원고 id 다름 dy:…).
+   대표 원고는 data-mid 'om:owner-…' 인 말풍선만 기다리고, 말풍선 개수(n)는 공용 원고까지 모두 세어 '대표 원고가 오면 공용 원고는 접힘'도 함께 확인 */
+const OWN = '#chat [data-mid^="om:owner-"] .gb.bot.om, #chat .gb.bot.om[data-mid^="om:owner-"]';
 const SUBST = /핫이슈|부동산 이슈 \d가지|오늘 전국 소식|알림이 (꺼져|막혀) 있어|원고를 받을 수 없어요/;
 
 /** 어제 원고(같은 모양, 날짜만 어제) — (h) 서비스 워커 저장소에 남은 예전 파일 */
@@ -154,31 +158,31 @@ async function pathsCheck(c, site, outDir, o) {
         /* 접수 전: 첫 확인(빈 답)을 본 뒤 다른 앱으로 → 그사이 08:00 접수 → 20초 뒤 돌아옴 */
         const t1 = Date.now(); while (!sim.calls.some(x => x.action === 'ownerToday') && Date.now() - t1 < 20000) await pg.waitForTimeout(250);
         await pg.waitForTimeout(800);
-        const early = await pg.$('#chat .gb.bot.om');
-        if (early) throw Error('접수 전인데 원고가 보임(시험 준비 오류)');
+        const early = await pg.$(OWN);
+        if (early) throw Error('접수 전인데 대표 원고가 보임(시험 준비 오류)');
         await pg.evaluate(() => window.__jdjHide(true));
         at(ACC); accept();
         await pg.waitForTimeout(20000);
         await pg.evaluate(() => window.__jdjHide(false)); tBack = Date.now();
       }
       const limit = P.limit || o.limit || 30000, since = tBack || t0;
-      const seen = await pg.waitForSelector('#chat .gb.bot.om', { timeout: Math.max(1000, limit - (Date.now() - since)) }).then(() => true).catch(() => false);
+      const seen = await pg.waitForSelector(OWN, { timeout: Math.max(1000, limit - (Date.now() - since)) }).then(() => true).catch(() => false);
       const ms = Date.now() - since;
       await pg.waitForTimeout(3000);   // 표시 기록(ACK) 요청·다시 그리기까지
       const v = await pg.evaluate(s => {
         const L = document.querySelector('#chat .gch-log') || document.body, oms = Array.from(document.querySelectorAll('#chat .gb.bot.om'));
-        const e = oms[0], box = e && e.closest('[data-mid]');
+        const e = document.querySelector(s.OWN) || oms[0], box = e && e.closest('[data-mid]');
         if (e) e.scrollIntoView({ block: 'start' });
         return { n: oms.length, mid: box ? box.getAttribute('data-mid') : '', t: e ? e.innerText.replace(/\s+/g, ' ') : '', closed: !!(e && e.closest('details:not([open])')), h: e ? e.getBoundingClientRect().height : 0,
           diag: document.querySelectorAll('#chat [data-mid^="omdiag:"]').length, subst: (L.innerText.match(new RegExp(s.SUBST)) || [''])[0], old: L.innerText.replace(/\s+/g, ' ').indexOf(s.oldFirst) >= 0 };
-      }, { SUBST: SUBST.source, oldFirst });
+      }, { SUBST: SUBST.source, oldFirst, OWN });
       await pg.screenshot({ path: path.join(outDir, 'shots', `paths-${P.k}.png`) }).catch(() => {});
       const ctl = await pg.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller)).catch(() => false);
       const acks = sim.calls.slice(call0).filter(x => x.action === 'pushTestShown' && x.mid === c.id && x.msha === c.sha256), L = sim.ledger() || [], ent = L.filter(x => x.mid === c.id).pop() || {};
       const f = [];
       if (!seen) f.push(`${Math.round(limit / 1000)}초 안에 오늘 원고가 안 보임`);
       else {
-        if (v.n !== 1) f.push(`원고 말풍선 ${v.n}개`);
+        if (v.n !== 1) f.push(`원고 말풍선 ${v.n}개(공용 원고가 접히지 않았는지)`);
         if (v.mid !== 'om:' + c.id) f.push('원고 id 다름: ' + v.mid);
         if (norm(v.t).indexOf(first) < 0) f.push('원고 첫 30자 불일치');
         if (v.closed) f.push('접힌 채');
