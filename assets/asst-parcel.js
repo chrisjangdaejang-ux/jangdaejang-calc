@@ -74,6 +74,7 @@
   /** 건물 주용도 → 비교할 실거래 종류 */
   function kindOf(j) {
     const b = (j && j.bx && j.bx.main) || (j && j.bld) || null, use = String((b && (b.use + ' ' + (b.useEtc || ''))) || '');
+    if (j && j.bx && j.bx.apt && j.bx.apt.name) return 'apt';   // 단지 안 가장 큰 동이 상가여도 아파트 단지
     if (!b) return 'land';
     if (/아파트|공동주택/.test(use) && !/다세대|연립/.test(use)) return 'apt';
     if (/다세대|연립/.test(use)) return 'villa';
@@ -196,8 +197,10 @@
         : '건축물대장·공시지가를 대신 받아 오는 공적 자료 창구가 지금 응답하지 않아요. 잠시 뒤 같은 주소로 다시 물어봐 주세요. 그동안 아래 공식 조회에서 바로 확인할 수도 있어요.',
         src: nf ? [] : [{ t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }, { t: '세움터(건축물대장)', url: 'https://www.eais.go.kr/' }] } }], st: null, pre: null, fail: nf ? 'notfound' : 'down' };
     }
-    const kind = kindOf(j), bx = j.bx || {}, b = bx.main || j.bld || null, f = j.feat || {};
+    const kind = kindOf(j), bx = j.bx || {}, f = j.feat || {};
+    let b = bx.main || j.bld || null;
     /* 아파트(공동주택)는 단지 시세 경로가 정확(같은 단지·같은 평형 실거래) — 건물 이름으로 바꿔 물음 */
+    if (kind === 'apt' && bx.apt && bx.apt.name) b = Object.assign({}, b || {}, { name: bx.apt.name });
     if (kind === 'apt' && b && b.name) {   // 묻는 말(시세·공시가격·전세…)은 그대로 두고 주소만 '동 + 단지 이름'으로
       const said = String(t || '').replace(P.addr, ' ').split(/\s+/).some(w => w.length >= 2 && String(b.name).indexOf(w.replace(/(아파트|은|는|이|가)$/, '')) === 0 && w.replace(/(아파트|은|는|이|가)$/, '').length >= 2);   // '316번지 은마 공시가격' — 단지 이름을 이미 말함
       const nm2 = said && j.emd ? j.emd : `${j.emd ? j.emd + ' ' : ''}${b.name}`, rw = String(t || '').replace(new RegExp(P.addr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '\\s*-\\s*').replace(/ /g, '\\s*') + '(\\s*번지)?'), nm2).replace(/\s+/g, ' ').trim();

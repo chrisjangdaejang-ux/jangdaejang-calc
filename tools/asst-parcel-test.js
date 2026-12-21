@@ -109,6 +109,8 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok((await AP.build('대치동 316번지 은마 공시가격 알려 주세요', { today: '2026-12-21', landAddrFull: async () => null })) === null, '창구 응답 없음 + 단지 이름 있음 → 기존 경로가 이어 받음');
   const RA = await HY.create({ gw, E: Object.assign({}, E2, Eapt) }).handle('서울 강남구 대치동 316 시세', null, { first: 1, live: false, turns: [] });
   ok(RA && RA.rewrite === '대치동 은마아파트 시세', '혼합 비서도 바꾼 말을 돌려줌(길잡이가 이어서)');
+  const Eapt2 = Object.assign({}, E, { landAddrFull: async () => ({ ok: true, label: '서울 강남구 대치동 316', emd: '대치동', sgg: '11680', bx: { n: 31, tot: 500000, main: { use: '판매시설', name: '은마상가', area: 28000, year: 1979 }, apt: { name: '은마아파트', n: 28, hh: 4424 } } }) });
+  ok((await AP.build('서울 강남구 대치동 316 시세', Eapt2)).rewrite === '대치동 은마아파트 시세', '가장 큰 동이 상가여도 아파트 동이 있으면 단지 시세로(운영 v192 대치동 316)');
   /* ⑦ 건물 없는 임야(면적·지목 자료 없음) */
   const Eland = Object.assign({}, E, { landAddrFull: async () => ({ ok: true, label: '전남광주통합특별시 장흥군 회진면 덕산리 산 1', emd: '회진면', sgg: '12770', asOf: '2026-12-21', miss: ['feat', 'price'] }),
     parcelTx: async (k, c) => c === '12770' && k === 'land' ? rowsOf('land').concat([{ date: '20260301', dong: '회진면', jibun: '산1**', sub: '임야', zone: '계획관리지역', area: 5000, amt: 2000, direct: 1, share: 0 }, { date: '20250301', dong: '회진면', jibun: '산2**', sub: '임야', zone: '계획관리지역', area: 8000, amt: 2400, direct: 1, share: 0 }]) : null });
@@ -132,14 +134,15 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   /* ⑧ 서버 v192 */
   const GH = require('./gs-harness');
   const calls = [];
-  let vwFail = 0;
+  let vwFail = 0, noB = false;
   const S = GH({ cache: true, fetch(url) {
     calls.push(url);
     const send = (c, j) => ({ getResponseCode: () => c, getContentText: () => typeof j === 'string' ? j : JSON.stringify(j) });
-    if (/dapi\.kakao\.com/.test(url)) return send(200, { documents: [{ address: { b_code: '1277038025', mountain_yn: 'N', main_address_no: '123', sub_address_no: '4', address_name: '전남광주통합특별시 장흥군 회진면 회진리 123-4' }, road_address: { address_name: '전남광주통합특별시 장흥군 회진면 회진로 400-1' } }] });
+    if (/dapi\.kakao\.com/.test(url)) return send(200, { documents: [{ address: { b_code: '1277038025', mountain_yn: 'N', main_address_no: noB ? '1' : '123', sub_address_no: noB ? '1' : '4', address_name: '전남광주통합특별시 장흥군 회진면 회진리 123-4' }, road_address: { address_name: '전남광주통합특별시 장흥군 회진면 회진로 400-1' } }] });
     if (/api\.vworld\.kr/.test(url)) { vwFail++; throw new Error('Address unavailable: ' + url); }
     if (/jangdaejang-timing/.test(url)) return send(404, '');
     const it = a => send(200, { response: { header: { resultCode: '00' }, body: { items: { item: a } } } });
+    if (noB && /BldRgstHubService|1611000/.test(url)) return it([]);
     if (/getBrTitleInfo/.test(url)) return it([{ mainPurpsCdNm: '제1종근린생활시설', strctCdNm: '철근콘크리트구조', totArea: '470.5', useAprDay: '19910502', grndFlrCnt: '2', ugrndFlrCnt: '0', platArea: '520', archArea: '235', bcRat: '45.2', vlRat: '90.4', indrAutoUtcnt: '0', oudrAutoUtcnt: '2', bldNm: '', dongNm: '', mainAtchGbCdNm: '주건축물', ownrNm: '비밀' }]);
     if (/getBrAtchJibunInfo/.test(url)) return it([{ atchSigunguCd: '12770', atchBjdongCd: '38025', atchPlatGbCd: '0', atchBun: '0125', atchJi: '0002' }]);
     if (/getBrJijiguInfo/.test(url)) return it([{ jijiguGbCdNm: '지역', jijiguCdNm: '계획관리지역' }]);
@@ -159,6 +162,10 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(vwFail <= 2, '서버: 브이월드 막힘을 기억해 다시 부르지 않음(' + vwFail + '번)');
   ok(calls.filter(u => /BldRgstHubService/.test(u)).length === 4, '서버: 건축물대장 4가지를 한 번에');
   ok(vm.runInContext("JSON.stringify(Object.keys(API_CANDS))", S.ctx).indexOf('land_price') > 0, 'apiProbe 에 국가공간정보 활용신청 확인 칸');
+  noB = true;
+  const gN = JSON.parse(S.get({ action: 'landAddr', addr: '장흥군 회진면 회진리 1-1', full: '1' }).s);
+  ok(gN.ok !== false && gN.noBld === 1 && gN.sgg === '12770' && gN.emd === '회진면', '서버 v194: 건물·토지 자료가 없어도 full 은 주소·시군구·읍면을 돌려줌(source_down 아님)');
+  noB = false;
   const g0 = JSON.parse(S.get({ action: 'landAddr', addr: '장흥군 회진면 회진리 123-4' }).s);
   ok(g0.v === 113 && !g0.bx, '서버: full 없으면 예전 모양 그대로(parcel_info 도구)');
   console.log(`asst-parcel: ${n}개 통과`);
