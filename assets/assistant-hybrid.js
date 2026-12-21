@@ -984,13 +984,14 @@
     const DS = DSC(), scope = DS ? scopeOf(t, info, E) : null, blk = DS && scope ? DS.blockOf(scope) : '';
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
-    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: knownOf(t, info), ctab: ctabOf(t, info, E), pre, preMs }, async (name, args) => {
+    const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: info.parcelQ ? '' : knownOf(t, info), ctab: info.parcelQ ? '' : ctabOf(t, info, E), pre, preMs }, async (name, args) => {   // parcelQ: 새 주소 질문 — 앞 대화의 금액 조건표는 보내지 않음(대화는 보냄)
       if (shopOnly && name === 'budget_search') return { ok: false, why: 'non_housing_search', need: ['상업용 조건을 유지하세요. 주택 검색 결과로 대체하지 말고 상업용 자료의 확인 범위와 추가 확인 방법을 안내하세요.'] };
       if (blk && DS.HOUSE_BUY_TOOLS[name]) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }   // calc #385: 한도 숫자 없이 안내
       /* calc #385(ChatGPT 12/20 06:33 MX029#2): 막힌 대화(상가·임차)라도 '금리가 오르면 이자가 얼마나 늘어요'는 부동산 종류와 무관한 단순 이자 계산 — 한도 안내로 바꾸지 않고 규칙 안내(rule_info rate_rise)로 */
       if (blk && (name === 'calc_card' || name === 'consult_topic' || name === 'rule_info')) { const G0 = GC(), q0 = String((args && args.q) || t);
         if (G0 && G0.rateRiseQ && (G0.rateRiseQ(q0) || G0.rateRiseQ(t))) { const ctxU = ((scope && scope.texts) || []).slice(-3).join(' '); const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: (G0.moneys(q0).length ? q0 : (ctxU + ' ' + q0)).slice(-300) } }, E);
           if (rr && rr.ok && rr.value && /이자가 한 달/.test(String(rr.value.head || ''))) { prior.push({ tool: 'rule_info', r: rr }); return rr; } } }
+      if (name === 'parcel_info') { const APc = APC(), pp = APc && (APc.want(t) || APc.parse(t)); if (pp) args = Object.assign({}, args, { addr: pp.addr }); }   // AI 에는 가린 주소 — 조회는 이 기기에서 사용자가 쓴 원래 주소로
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
       /* calc #385: 주택 매수 대출(loan_limit·afford) — 지역 구분은 대화의 실제 지역에서만(같은 지역이면 그대로), 매매가는 금액 역할대로(예산·보증금·불분명한 금액으로 바꾸지 않음) */
@@ -1078,7 +1079,9 @@
     /* calc #411(대표 12/20 09:59): 거래 관련 답에는 중간값 하나가 아니라 최근 계약 5건·기간별 거래 수·3.3㎡당·[최근 거래 더 보기] — 도구가 준 표가 있으면 그대로, 없으면 종류·지역이 정해진 도구에서 공개 파일로 만들어 붙임(AI 호출 추가 없음) */
     if (!msg.hy.tradeTables) { const own = (r.results || []).filter(x => x && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
     if (!msg.hy.tradeTables) { const tt = await autoTrades(r.results, E).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
-    return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
+    const pr0 = (r.results || []).filter(x => x && x.tool === 'parcel_info' && x.r && x.r.parcelSt).pop(), pst = pr0 ? pr0.r.parcelSt : null;
+    if (pr0 && pr0.r.parcelAsk && !/[?？]\s*$/.test(String(msg.hy.t || '').trim())) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + pr0.r.parcelAsk;   // 정확도를 높일 질문 하나는 끝에
+    return { msgs: [msg], hst: pst || hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 
   /* ---------- 최근 거래 자동 덧붙임(calc #411) ----------
@@ -1169,8 +1172,15 @@
       { const AP = APC();
         if (AP && !info.noParcel) {
           const fo = hst && hst.goal === 'parcel' ? AP.follow(t, hst) : null;   // 바로 앞 주소 시세 답에 이어 '월세 200만이에요'
-          if (fo) return { msgs: fo.msgs, hst: fo.st, trace: { parcel: 'follow', live: false, tools: [] } };
-          if (AP.want(t)) { const R = await parcelAnswer(t, info); if (R) return R; }
+          if (fo && !(info.live && gw && gw.chat)) return { msgs: fo.msgs, hst: fo.st, trace: { parcel: 'follow', live: false, tools: [] } };   // AI 켜짐이면 이어 묻기도 AI 가(앞 대화 + 계산 도구)
+          if (AP.want(t)) {
+            /* 대표 12/21 22:53: AI 가 켜져 있으면 AI 가 질문을 직접 이해하고 parcel_info 도구를 스스로 불러 집예보 수치로 답(규칙 미리 계산 카드 없음). 실패·장애일 때만 정해진 답 */
+            if (info.live && gw && gw.chat && !o.parcelPre) {
+              const C = await chatAnswer(gw, E, t, Object.assign({}, info, { noPre: true, parcelQ: 1 }), hst).catch(() => null);
+              if (C && C.msgs && C.trace && (C.trace.tools || []).indexOf('parcel_info') >= 0) return C;
+            }
+            const R = await parcelAnswer(t, info); if (R) return R;
+          }
         } }
       const sw = SR();
       if (sw) {
