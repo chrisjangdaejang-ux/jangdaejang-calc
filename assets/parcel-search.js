@@ -20,7 +20,7 @@
     + '.psq button{font:inherit;font-weight:800;font-size:15px;border:0;border-radius:10px;background:#4433bb;color:#fff;padding:0 16px;min-height:46px;cursor:pointer}.psq p{margin:6px 0 0;font-size:13px;color:#555c6b;word-break:keep-all}.psq .er{color:#b42318}';
   function mount(el, o) {
     o = o || {};
-    if (!el || el.querySelector('.psq')) return;
+    if (!el || el.querySelector('.psq') || document.querySelector('.psq')) return;
     if (!document.getElementById('psqCss')) { const st = document.createElement('style'); st.id = 'psqCss'; st.textContent = CSS; document.head.appendChild(st); }
     const pre = String(o.prefix || '').trim();
     const box = document.createElement('div'); box.className = 'psq';
@@ -35,10 +35,16 @@
       if (!p) { msg.className = 'er'; msg.textContent = '주소로 읽지 못했어요. 시·군·구와 동·리 이름, 번지를 함께 적어 주세요(예: 장흥군 회진면 회진리 123-4).'; inp.focus(); return; }
       go(p.addr);
     });
-    if (o.before && el.firstChild) el.insertBefore(box, el.firstChild); else el.appendChild(box);
+    if (o.afterEl) o.afterEl.insertAdjacentElement('afterend', box); else if (o.before && el.firstChild) el.insertBefore(box, el.firstChild); else el.appendChild(box);
     return box;
   }
-  const API = { mount, go, take, KEY };
+  /** 검색 화면 공용(지도·내 집·원룸·전월세·분양·토지·상가·건물·아파트·통계): 첫 제목(h1) 바로 아래에 칸 하나 */
+  function auto() { const h = document.querySelector('main h1, h1'); if (!h) return; mount(h.parentNode, { afterEl: h, title: '번지를 아시면 입력해 주세요 — 지번·도로명 주소로 그 필지·건물 상세를 바로 보여 드려요' }); }
+  /** 다른 검색칸(지도 등)에 적은 말이 지번·도로명 주소면 필지 상세로 — 아니면 false(그 칸 원래 검색 그대로) */
+  async function tryGo(v) { v = String(v || ''); if (!/[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(v)) return false; const A = await loadAP(), p = A && A.want(v); if (!p) return false; go(p.addr); return true; }
+  /** 검색칸 하나에 붙이기: Enter 를 누른 말이 주소면 필지 상세로 */
+  function hook(inp) { if (!inp || inp._psq) return; inp._psq = 1; inp.addEventListener('keydown', ev => { if (ev.key !== 'Enter' || ev.isComposing) return; const v = inp.value; if (!/[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(v)) return; ev.preventDefault(); ev.stopImmediatePropagation(); tryGo(v); }, true); }
+  const API = { mount, go, take, auto, tryGo, hook, KEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PSEARCH = API;
 })(typeof window !== 'undefined' ? window : globalThis);
