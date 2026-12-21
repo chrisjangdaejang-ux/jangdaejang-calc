@@ -11,6 +11,7 @@ const html = fs.readFileSync(path.join(ROOT, 'check/index.html'), 'utf8');
 check('동만 쓴 글(시·군·구·시·도 없음)도 전국 목록에서 같은 동·이름 단지를 더 찾음', /if \(\(dong \|\| sgg\) && \(!byKey\.size \|\| \(dong && !sgg && !sido\)\)\) \{/.test(html));
 check('이미 찾은 단지가 있으면 다른 시·군·구의 이름이 똑같은 단지만 더함(같은 동네 비슷한 이름은 안 더함)', /\.filter\(d => !wideOnly \|\| \(!haveCodes\.has\(d\.code\) && normN\(d\.apt\) === normN\(locationHint\.name\)\)\)/.test(html));
 check('그 동 안 이름 맞는 단지가 하나 또는 글과 똑같은 이름이 하나일 때만 바로 고름', /const selected = selectionIsClear \? list\[0\] : inReg\.length === 1 \? inReg\[0\] : exact\.length === 1 \? exact\[0\] : null;/.test(html));
+check('오피스텔·빌라 글: 시·군·구 없이 동만 쓰면 그 동이 있는 시·군·구를 찾음(12/21)', /if \(!g && p\.dong\) \{ fd = await sggFromDong\(p\.dong, text\); g = fd\.g; \}/.test(html));
 console.log(`동만 쓴 글 지역 찾기 코드 확인: ${pass}개 통과, ${fail}개 실패`);
 let pw = null; try { pw = require('playwright'); } catch (e) {}
 if (!JD || !pw) { console.log(JD ? 'playwright 없음' : 'JD_GIT 없음 — 실제 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
@@ -42,6 +43,14 @@ srv.listen(0, '127.0.0.1', async () => {
     await p.waitForTimeout(1200);
     const g = await p.evaluate(() => ({ form: !document.getElementById('formBox').hidden, head: ((document.querySelector('#formBox b') || {}).textContent || '').trim() }));
     check(`글과 똑같은 이름(${want})을 바로 고름(비슷한 이름 단지가 같은 동에 있어도)`, g.form && g.head === want, g);
+  }
+  /* 화면 실사용 시험 12/20·12/21: 동만 쓴 오피스텔 글 — 한 곳이면 그 시·군·구, 두 곳(반곡동 = 세종·원주)이면 어디인지 알려 주고 물음 */
+  for (const [t, re, nm] of [['삼도이동 오피스텔 진아타워 7층 8,700만원', /제주시/, '한 곳(제주시)'], ['반곡동 오피스텔 골든스퀘어2차 5층 10,700만원', null, '두 곳(세종·원주)']]) {
+    await p.goto(`http://127.0.0.1:${srv.address().port}/jangdaejang-calc/check/`, { waitUntil: 'load' }); await p.waitForTimeout(500);
+    await p.fill('textarea', t); await p.click('#pread'); await p.waitForTimeout(3500);
+    const g = await p.evaluate(() => { const s = document.getElementById('rSgg'); return { sgg: s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].text : '', msg: ((document.getElementById('msg') || {}).innerText || '') }; });
+    if (re) check(`동만 쓴 오피스텔 글 ${nm}: 시·군·구를 골라 둠`, re.test(g.sgg), g);
+    else check(`동만 쓴 오피스텔 글 ${nm}: 두 시·군·구 이름을 알려 줌`, /원주시/.test(g.msg) && /세종/.test(g.msg), g);
   }
   await br.close(); srv.close();
   console.log(`동만 쓴 글 지역 찾기(코드+화면): ${pass}개 통과, ${fail}개 실패`);
