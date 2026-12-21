@@ -131,6 +131,15 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(gws.length === 2 && gws[0] !== gws[1] && /"금액":900|"금액":910/.test(gws[0]) && /"금액":48/.test(gws[1]) && /"연면적_m2":470.5/.test(gws[0]) && /"연면적_m2":990/.test(gws[1]), '대조: 거래 3건·소액 vs 8건·고액, 연면적 470.5 vs 990 → AI 가 받는 근거가 다름');
   const tA = XA.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2], tB = XB.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2];
   ok(tA !== tB && /최근 1년 실거래 3건/.test(XA.msgs[0].hy.tradeTables[1].cap) && /최근 1년 실거래 8건/.test(XB.msgs[0].hy.tradeTables[1].cap), `대조: 종합 판단이 달라짐(${tA} vs ${tB})`);
+  /* ⑦-3 공용 지번 입력칸(parcel-search): 주소는 탭 안 sessionStorage 로만, 주소창(URL)에는 안 남김 */
+  { const store = {}; globalThis.sessionStorage = { setItem: (k, v) => { store[k] = v; }, getItem: k => store[k] || null, removeItem: k => { delete store[k]; } };
+    globalThis.location = { pathname: '/jangdaejang-calc/trades/', href: '' };
+    const PS = require('../assets/parcel-search.js'); PS.go('장흥군 회진면 회진리 123-4');
+    ok(store.jdj_parcel_q === '장흥군 회진면 회진리 123-4' && globalThis.location.href === '/jangdaejang-calc/parcel/' && !/123/.test(globalThis.location.href) && PS.take() === '장흥군 회진면 회진리 123-4', '공용 입력칸: 필지 상세로, 주소창에 지번 없음');
+    const html = require('fs').readFileSync(__dirname + '/../parcel/index.html', 'utf8'), tr = require('fs').readFileSync(__dirname + '/../trades/index.html', 'utf8'), gd = require('fs').readFileSync(__dirname + '/../assets/guide.js', 'utf8');
+    ok(/PS\.take\(\)/.test(html) && /AP\.build\(addr/.test(html) && !/location\.search/.test(html) && /jdj_asst_ask/.test(html), '필지 상세: 탭 안 주소로 같은 조회·추정, AI 분석은 탭 안 질문으로');
+    ok(/parcel-search\.js/.test(tr) && /JDJ_PSEARCH\.mount/.test(tr) && /JDJ_PSEARCH\.go\(pw\.addr\)/.test(gd), '최근 실거래 화면·홈 검색창(길잡이)에 지번 찾기');
+    delete globalThis.location; delete globalThis.sessionStorage; }
   /* ⑧ 서버 v192 */
   const GH = require('./gs-harness');
   const calls = [];

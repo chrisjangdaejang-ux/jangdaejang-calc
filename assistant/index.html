@@ -70,7 +70,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=79"></script>
-<script src="../assets/guide.js?v=142"></script>
+<script src="../assets/guide.js?v=143"></script>
 <script src="../assets/llm-gateway.js?v=28"></script>
 <script src="../assets/asst-stream.js?v=4"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -95,7 +95,7 @@
 <script src="../assets/assistant-tools.js?v=53"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/asst-switch-recommend.js?v=1"></script>
-<script src="../assets/asst-parcel.js?v=3"></script>
+<script src="../assets/asst-parcel.js?v=4"></script>
 <script src="../assets/assistant-hybrid.js?v=73"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
@@ -1466,6 +1466,12 @@ html body.gchat-on .jtab{display:flex!important}
     if (!/[?&]q=/.test(location.search)) return;
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])q=[^&]*(&|$)/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) {}
     if (CHAT && q0) { T('asst_open', { v: 'home_ask' }); (CHAT.ask || CHAT.send)(q0); }
+  })();
+
+  /* 필지 상세 화면(parcel/)의 [AI 분석 받기]에서 왔으면: 탭 안에만 둔 질문(지번 포함 — 주소창에 남기지 않음)을 바로 보내고 지움(#493) */
+  (function () {
+    var q1 = ''; try { q1 = (sessionStorage.getItem('jdj_asst_ask') || '').trim().slice(0, 200); sessionStorage.removeItem('jdj_asst_ask'); } catch (e) {}
+    if (CHAT && q1) { T('asst_open', { v: 'parcel_ask' }); (CHAT.ask || CHAT.send)(q1); }
   })();
 
   /* ---------- 맞춤 소식(찾아본 단지·지역 챙기기 + 휴대폰 알림) — 버튼 하나 ---------- */

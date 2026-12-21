@@ -41,6 +41,7 @@ button.more[hidden]{display:none}
 <body><main>
 <h1 id="ttl">최근 실거래 전체 보기</h1>
 <p class="sub" id="scope"></p>
+<div id="ps"></div>
 <section class="card" aria-label="요약"><div class="sum" id="sum"></div><p class="muted" id="sumNote"></p><p class="muted" style="margin:12px 0 4px;font-weight:700">기간별 거래 수(같은 동·이름·면적 조건)</p><div class="tw st"><table><thead><tr id="sHd"></tr></thead><tbody id="sRows"></tbody></table></div></section>
 <section class="card" aria-label="거르기">
   <div class="flt">
@@ -66,6 +67,7 @@ button.more[hidden]{display:none}
 <p class="muted">자료: <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">국토교통부 실거래가 공개시스템</a> 신고 자료(해제 거래 제외) · 집예보 집계</p>
 </main>
 <script src="../assets/trade-list.js?v=9"></script>
+<script src="../assets/parcel-search.js?v=1"></script>
 <script>
 (async function () {
   'use strict';
@@ -77,6 +79,9 @@ button.more[hidden]{display:none}
   if (!K || !/^\d{5}$/.test(g) || d0.some(function (x) { return !/^[가-힣0-9·]{1,12}$/.test(x); })) { $('status').textContent = '조회 조건을 확인할 수 없어요. 이전 화면에서 다시 열어 주세요.'; return; }
   document.title = (gu ? gu + ' ' : '') + K.t + ' 최근 실거래 | 집예보';
   $('ttl').textContent = [gu, d0.join('·'), n0].filter(Boolean).join(' ') + ' ' + K.t + ' 최근 실거래';
+  /* #493 대표 12/21 22:40: 동을 눌러 동 전체가 보일 때도 번지를 알면 바로 필지 상세로(주소는 탭 안에만) */
+  try { if (window.JDJ_PSEARCH) window.JDJ_PSEARCH.mount($('ps'), { prefix: [gu, d0.length === 1 ? d0[0] : ''].filter(Boolean).join(' ') }); } catch (e) {}
+  $('fDong').addEventListener('change', function () { var i = document.querySelector('#ps input'); if (i && !/\d/.test(i.value)) i.value = [gu, this.value].filter(Boolean).join(' ') + ' '; });
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
   var base = JB.DATA;
   function get(p) { return fetch(base + 'data/' + p + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
