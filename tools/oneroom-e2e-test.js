@@ -12,7 +12,7 @@
      원룸 = 전용 33㎡ 이하 · 기간 = 자료가 덮는 마지막 계약일(= min(자료 끝 달 말일, 자료를 받은 날 — 파일 판 표시 'YYYY-MM-DD/…'))까지 최근 12개월, 날짜 단위
        (대표 2026-12-20 08:02 '통계가 있는 날짜로 표기' — 신고가 아직 들어오는 마지막 달도 넣고, 화면에 실제 날짜 '…년 …월 …일 ~ …년 …월 …일 계약 · …월 …일까지 신고된 거래 기준'과 최근 달 안내)
        · 갱신(구분 1) 뺌 · 월세 = 월세 > 0 계약의 월세 중간값 · 전세 = 월세 0 계약 보증금 중간값
-     매매 = 빌라(villa/h)·오피스텔(offi) 같은 크기·같은 날짜 기간 직거래 뺀 금액 중간값
+     매매 = 빌라(villa/h)·오피스텔(offi) 같은 크기·같은 날짜 기간 직거래 포함 금액 중간값(대표 12/21)
    틀린 계산(갱신 포함·투룸 크기·전체 기간·예전 '신고 끝난 달까지(달 단위)')으로 나온 값과 화면 값이 같으면 실패(그 값들이 정답과 다를 때만). */
 'use strict';
 /* 합치기 전 전체 시험(CI)에서는 건너뜀 — 브라우저 16번·바깥 자료를 받는 긴 시험이라 직접 실행(또는 OR_E2E=1)으로만 */
@@ -70,8 +70,8 @@ function oracle(files, o) {
 function saleOracle(vh, of, to, o, W) {
   o = o || {}; const end = closedOf(to), dn = n => { const d = dOf(n); d.setUTCDate(d.getUTCDate() + 1); return D8(d); };
   const lo = o.oldMonth ? Number(ymShift(end, -11) + '01') : W.lo, hi = o.oldMonth ? Number(ymShift(end, 1) + '01') : dn(W.end), A = [];
-  if (vh && vh.ta) for (const k of Object.keys(vh.ta)) for (const t of vh.ta[k]) if (t[0] >= lo && t[0] < hi && t[1] > 0 && t[1] <= 33 && (o.direct || t[4] !== 1)) A.push(t[3]);
-  if (of && of.units) for (const u of of.units) for (const t of u.t || []) if (t[0] >= lo && t[0] < hi && t[1] > 0 && t[1] <= 33 && (o.direct || t[5] !== 1)) A.push(t[3]);
+  if (vh && vh.ta) for (const k of Object.keys(vh.ta)) for (const t of vh.ta[k]) if (t[0] >= lo && t[0] < hi && t[1] > 0 && t[1] <= 33 && (!o.noDirect || t[4] !== 1)) A.push(t[3]);
+  if (of && of.units) for (const u of of.units) for (const t of u.t || []) if (t[0] >= lo && t[0] < hi && t[1] > 0 && t[1] <= 33 && (!o.noDirect || t[5] !== 1)) A.push(t[3]);
   return { med: median(A), n: A.length };
 }
 /** 화면 글 → 숫자(만 원): '월 55만 원' → 55 · '1억 8,630만 원' → 18630 · '2억 원' → 20000 · '57.5만 원' → 57.5 */
@@ -215,12 +215,12 @@ async function runFlow(browser, base, R, v) {
     } else if (hrows.length) fail('다가구', '원자료가 없는데 줄이 있음'); else pass('다가구');
     /* 매매 */
     const vh = k.v ? await getJSON(base, `villa/h/${g.v}.json`) : null, of = k.o ? await getJSON(base, `offi/${g.v}.json`) : null;
-    const so = saleOracle(vh, of, files.to, {}, files.win), sbad = saleOracle(vh, of, files.to, { direct: 1 }, files.win), spend = saleOracle(vh, of, files.to, { oldMonth: 1 }, files.win);
+    const so = saleOracle(vh, of, files.to, {}, files.win), sbad = saleOracle(vh, of, files.to, { noDirect: 1 }, files.win), spend = saleOracle(vh, of, files.to, { oldMonth: 1 }, files.win);
     r.nums['원룸 매매'] = `${shown.sa || '—'}(정답 ${so.med ?? '—'})`;
     if (so.n) {
       const sv = manOf(shown.sa);
       if (!sameMan(sv, so.med)) fail('매매', `화면 ${shown.sa} ≠ 정답 ${so.med}`);
-      else if (Math.round(sbad.med) !== Math.round(so.med) && sameMan(sv, sbad.med)) fail('매매', '직거래를 넣은 계산과 같음');
+      else if (Math.round(sbad.med) !== Math.round(so.med) && sameMan(sv, sbad.med)) fail('매매', '직거래를 뺀 예전 계산과 같음');
       else if (spend.med != null && Math.round(spend.med) !== Math.round(so.med) && sameMan(sv, spend.med)) fail('매매', "예전 '신고 끝난 달까지(달 단위)' 계산과 같음");
       else pass('매매');
 
