@@ -54,6 +54,11 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     const tag = `${pg || '홈'} ${w}px`;
     for (const sc of [0, 0.5]) {
       await p.evaluate(f => window.scrollTo(0, Math.round(Math.max(document.documentElement.scrollHeight - innerHeight, 0) * f)), sc); await p.waitForTimeout(600);
+      if (pg === 'assistant/') {   /* 12/22 대표 '아래가 5겹이라 난잡': 내 비서는 떠 있는 단추 없이 머리줄 작은 아이콘(#hdFb) */
+        const a = await p.evaluate(() => { const b = document.getElementById('hdFb'), hd = document.querySelector('header.top'), f = document.getElementById('jrp-tab'); if (!b) return { none: 1 }; const R = b.getBoundingClientRect(), H = hd.getBoundingClientRect(); return { inHd: hd.contains(b) && R.top >= H.top && R.bottom <= H.bottom && R.width > 30, inView: R.right <= document.documentElement.clientWidth && R.left >= 0, float: !!(f && !f.hidden && f.getClientRects().length) }; });
+        check(`${tag} 스크롤${sc * 100}%: 의견 아이콘이 머리줄 안·화면 안, 떠 있는 단추 없음`, !a.none && a.inHd && a.inView && !a.float, a);
+        continue;
+      }
       const m = await p.evaluate(() => {
         const b = document.getElementById('jrp-tab'); if (!b || b.hidden) return { none: 1 };
         const R = b.getBoundingClientRect(), hit = [];
@@ -74,8 +79,8 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `fab-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) }); }
     if (w === 412 || (w === 1280 && pg === '')) {
       const hint1 = await p.evaluate(() => !!document.getElementById('jrp-hint') || localStorage.getItem('jdj_fb_hint') === '1');
-      check(`${tag}: 처음 방문 안내 한 번(표시·기록)`, hint1);
-      await p.click('#jrp-tab'); await p.waitForTimeout(300);
+      if (pg !== 'assistant/') check(`${tag}: 처음 방문 안내 한 번(표시·기록)`, hint1);   // 내 비서는 떠 있는 단추가 없어 안내 말풍선도 없음
+      await p.click(pg === 'assistant/' ? '#hdFb' : '#jrp-tab'); await p.waitForTimeout(300);
       const c = await p.evaluate(() => [...document.querySelectorAll('#jrp .pick2 button b')].map(x => x.textContent));
       check(`${tag}: 누르면 두 가지(틀린 정보 알리기·원하는 기능 요청)`, JSON.stringify(c) === '["틀린 정보 알리기","원하는 기능 요청"]', c);
       if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `fab-pick-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) });

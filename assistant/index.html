@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <!-- 다크 모드(삼성 인터넷 등): 브라우저가 강제로 어둡게 바꾸면 남색 버튼·회색 칸이 묻혀요(대표 12/7 09:10) → 이 화면이 직접 다크 색을 그려요 -->
 <meta name="color-scheme" content="only light">
-<meta name="jdj-asst-v" content="15">
+<meta name="jdj-asst-v" content="16">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../assets/icons/zy-apple-180.png">
 <title data-site-prefix>비서 — 물어보면 답하고, 먼저 챙겨 주는 부동산 비서</title>
@@ -103,6 +103,7 @@
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/doc-read.js?v=2" defer></script>
 <script src="../assets/doc-attach.js?v=5" defer data-auto></script>
+<script>window.JDJ_REPORT_NOTAB = true;   /* 12/22 대표(삼성 휴대폰) '아래가 5겹이라 난잡': 이 화면은 떠 있는 '의견' 단추 대신 머리줄 작은 아이콘(#hdFb) — assets/report.js 는 그대로 불러 씀 */</script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -277,7 +278,17 @@ html,body{overflow-x:clip}
 .side .btn,.side .mbtn{max-width:100%;white-space:normal;text-align:center;height:auto}
 .memlist li{white-space:normal;overflow:visible}
 .side input,.side select,.side textarea{max-width:100%;box-sizing:border-box}
-#toEnd{position:fixed;right:14px;z-index:60;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #D6CFFF;background:#fff;color:#3730A3;font:inherit;font-size:13.5px;font-weight:800;box-shadow:0 4px 14px rgba(25,31,40,.16);cursor:pointer;touch-action:manipulation}
+/* 12/22 대표 '아래가 5겹(의견·맨 아래로·버튼 줄·입력줄·하단 탭)이라 난잡': '맨 아래로'는 작은 둥근 ↓ 아이콘만 — 버튼 줄이 보이면 그 줄 오른쪽 끝(줄이 그만큼 비켜 줌), 없으면 입력줄 바로 위 오른쪽. 말풍선 글을 가리지 않게 */
+#toEnd{position:fixed;right:14px;z-index:60;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:1px solid #C7C0FA;background:#fff;color:#3730A3;font:inherit;font-size:18px;font-weight:800;line-height:1;box-shadow:0 2px 8px rgba(25,31,40,.14);cursor:pointer;touch-action:manipulation}
+#chat .gch-in .tb-qb{box-sizing:border-box}#chat .gch-in.te-on .tb-qb{border-right:42px solid transparent}   /* 줄 폭(100%)은 그대로 두고 오른쪽 42px 만 비움 — 폭을 줄이면 입력줄의 비서 얼굴이 윗줄로 올라감 */
+/* 머리줄 '의견' 아이콘(떠 있던 단추 대신) */
+#hdFb{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;font:inherit;font-size:13px;font-weight:800;min-height:44px;padding:0 12px;white-space:nowrap;cursor:pointer;background:#fff;color:#3730A3;border:1px solid #D6CFFF;border-radius:999px}
+#hdFb svg{width:18px;height:18px;flex:none}#hdFb:focus-visible{outline:2px solid #4338CA;outline-offset:2px}
+@media(max-width:999px){#hdFb{margin-left:0}}
+@media(max-width:430px){#hdFb{width:40px;min-height:40px;padding:0}#hdFb .hft{display:none}}
+/* 버튼 줄이 오른쪽에서 잘려 보일 때 끝을 부드럽게 흐리게(넘겨 보는 줄임을 알게) — 끝까지 넘기면 흐림 없음 */
+#chat .gch-in .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+#chat .gch-in.te-on .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 78px),transparent calc(100% - 42px));mask-image:linear-gradient(90deg,#000 calc(100% - 78px),transparent calc(100% - 42px))}
 #toEnd[hidden]{display:none}#toEnd:focus-visible{outline:2px solid #4338CA;outline-offset:2px}
 #chat .gchat{background:transparent;border:0;box-shadow:none}
 #chat .gch-log{gap:6px}
@@ -440,6 +451,7 @@ html body.gchat-on .jtab{display:flex!important}
   <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span><small class="aicap" id="aiCap" hidden>지금은 기본 답으로 안내해요</small>
   <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 받은 소식 첫 소식부터 보기"></button>
   <button type="button" id="setJump" aria-controls="sbody" aria-label="설정 열기(알림·관심 지역·맡긴 일)"><span aria-hidden="true">⚙</span><span class="sjt"> 설정</span></button>
+  <button type="button" id="hdFb" aria-label="의견 보내기 — 틀린 정보 알리기·원하는 기능 요청" title="의견 보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M12 8v4"/><path d="M12 15.5h.01"/></svg><span class="hft">의견</span></button>
 </header>
 
 <main class="wrap" id="app">
@@ -1393,7 +1405,7 @@ html body.gchat-on .jtab{display:flex!important}
     liveReady: function () { return LIVE_P ? Promise.race([LIVE_P.catch(function () {}), new Promise(function (r) { setTimeout(r, 6000); })]) : Promise.resolve(); },
     llmFirst: HY ? function () { return !!(HY.live && HY.live()) && (HYLIVE || HYPUB) && (HYPUB || !(CONS && !CONS.aiAllowed(LSO, CFG.CONSENT_UI === true, HYLIVE))); } : null,
     ctxAnswer: ACARD ? ctxAnswer : null, turnsOf: ACARD ? function (L, t) { return ACARD.turnsOf(L, t, 6); } : null, ctxCard: ACARD ? function (L, t) { var P = ACARD.pick(L, t); return P ? P.f : null; } : null,
-    force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: BOTNM0 + '에게 무엇이든 물어보세요', scroll: scrollHook,
+    force: true, noAI: true, noMiss: true, title: '내 비서', who: BOTNM, noTools: true, days: true, store: store, render: render, ph: '비서에게 물어보세요', scroll: scrollHook,
     keepPre: keepPre,   // v20 먼저 보여 준 카드 아래에 AI 문장이 붙을 때: 카드 윗부분은 화면에 남긴 채 AI 문장 시작이 보이게(맨 아래로 휙 내려가지 않게)
     greet: GREET,
     onTurn: function (fresh, S0) {
@@ -1766,6 +1778,7 @@ html body.gchat-on .jtab{display:flex!important}
     function R0() { return window.JDJ_REPORT || null; }
     $('nickEdit').addEventListener('click', function () { R(function (J) { J.nickSheet({ onDone: function () { show(); try { refresh(); } catch (e) {} } }); }); });
     $('rpOpen').addEventListener('click', function () { R(function (J) { J.open(); }); });
+    $('hdFb').addEventListener('click', function () { R(function (J) { J.open(); }); });   // 12/22 머리줄 '의견' 아이콘(떠 있던 단추 대신)
     R(function (J) {
       show();
       if (J.nick.get() || st.get('jdj_nick_ask') || preview()) return;
@@ -2689,20 +2702,35 @@ html body.gchat-on .jtab{display:flex!important}
     return { sent: sent, fit: fit, on: on, end: function () { return END; }, bottom: bottom };
   })();
   window.JDJ_PIN = PIN;
-  /* '맨 아래로' 단추(대표 12/17 17:32 '제일 마지막으로 내리는 스크롤이 있어야 돼'): 대화 끝에서 한 화면 가까이 위로 올라가 있으면 입력줄 바로 위 오른쪽에 ↓ 단추 — 누르면 마지막 답 끝으로 */
+  /* '맨 아래로' 단추(대표 12/17 17:32 '제일 마지막으로 내리는 스크롤이 있어야 돼'): 대화 끝에서 한 화면 가까이 위로 올라가 있으면 작은 둥근 ↓ 아이콘 — 누르면 마지막 답 끝으로.
+     12/22 대표 '맨 아래로 단추가 대화 글을 가림': 버튼 줄(오늘 브리핑…)이 보이면 그 줄 오른쪽 끝 자리에(줄이 te-on 으로 비켜 줌 — 대화 위에 안 뜸), 버튼 줄이 없거나 접혔으면 입력줄 바로 위 오른쪽. 글 입력 중엔 숨김 */
   (function () {
-    var b = document.createElement('button'); b.type = 'button'; b.id = 'toEnd'; b.hidden = true; b.setAttribute('aria-label', '대화 맨 아래로 가기'); b.innerHTML = '<span aria-hidden="true">↓</span> 맨 아래로';
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'toEnd'; b.hidden = true; b.setAttribute('aria-label', '대화 맨 아래로 가기'); b.title = '맨 아래로'; b.innerHTML = '<span aria-hidden="true">↓</span>';
     b.setAttribute('data-track', 'asst_to_end'); document.body.appendChild(b);
     var q = 0;
     function place() {
       q = 0; var se = document.scrollingElement || document.documentElement, far = se.scrollHeight - (window.scrollY + innerHeight);
-      var on = far > innerHeight * 0.8 && !!document.querySelector('#chat .gch-log .gb'); if (b.hidden === on) b.hidden = !on; if (!on) return;
-      var bar = document.querySelector('#chat .gch-in'), top = bar && bar.offsetHeight ? bar.getBoundingClientRect().top : innerHeight - 90;
-      b.style.top = Math.max(80, Math.min(top, innerHeight) - 54) + 'px';
+      var bar = document.querySelector('#chat .gch-in'), ae = document.activeElement, typing = !!(ae && ae.id === 'gcIn');
+      var on = far > innerHeight * 0.8 && !typing && !!document.querySelector('#chat .gch-log .gb'); if (b.hidden === on) b.hidden = !on;
+      if (bar && bar.classList.contains('te-on') !== on) bar.classList.toggle('te-on', on);
+      if (!on) return;
+      var qb = bar && bar.querySelector('.tb-qb'), qr = qb && qb.offsetHeight > 20 && getComputedStyle(qb).display !== 'none' ? qb.getBoundingClientRect() : null;
+      var br = bar && bar.offsetHeight ? bar.getBoundingClientRect() : null;
+      var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;   // PC 는 화면 전체 1.125배(aplus.css html zoom) — 잰 값(화면 px)을 CSS px 로
+      var rt = br ? Math.max(8, Math.round((innerWidth - br.right) / z + 8)) : 14;
+      if (qr && br && qr.bottom > 0 && qr.top < innerHeight) b.style.top = Math.round((qr.top + (qr.height - 6 * z - 36 * z) / 2) / z) + 'px';   // 버튼 줄 안 오른쪽 끝(아래 여백 6px 빼고 가운데)
+      else { var top = br ? br.top : innerHeight - 90; b.style.top = Math.round(Math.max(80, Math.min(top, innerHeight) - 44 * z) / z) + 'px'; }
+      b.style.right = rt + 'px';
     }
     function soon2() { if (!q) q = requestAnimationFrame(place); }
     addEventListener('scroll', soon2, { passive: true }); addEventListener('resize', soon2); if (window.visualViewport) visualViewport.addEventListener('resize', soon2); setTimeout(place, 1500);
-    b.addEventListener('click', function () { PIN.bottom(); b.hidden = true; });
+    if (window.ResizeObserver) { var rz = new ResizeObserver(soon2); rz.observe(document.body); var wl = function () { var l = document.querySelector('#chat .gch-log'), f = document.querySelector('#chat .gch-in'); if (l && !l.__ter) { l.__ter = 1; rz.observe(l); } if (f && !f.__ter) { f.__ter = 1; rz.observe(f); } }; wl(); addEventListener('load', wl); setTimeout(wl, 1500); }   // 답이 늦게 그려져 길이·입력줄 자리가 바뀌어도 다시 맞춤
+    document.addEventListener('focusin', soon2); document.addEventListener('focusout', function () { setTimeout(soon2, 150); });
+    b.addEventListener('click', function () { PIN.bottom(); b.hidden = true; var bar = document.querySelector('#chat .gch-in'); if (bar) bar.classList.remove('te-on'); });
+    /* 버튼 줄 끝까지 넘기면 오른쪽 흐림 없앰 */
+    function qbEnd() { var qb = document.querySelector('#chat .gch-in .tb-qb'); if (!qb) return; if (!qb.__te) { qb.__te = 1; qb.addEventListener('scroll', qbEnd, { passive: true }); } var e = qb.scrollLeft + qb.clientWidth >= qb.scrollWidth - 2; if (qb.classList.contains('qb-end') !== e) qb.classList.toggle('qb-end', e); }
+    addEventListener('resize', qbEnd); setTimeout(qbEnd, 800); setTimeout(qbEnd, 2500);
+    if (window.MutationObserver) { var mo = new MutationObserver(function () { qbEnd(); soon2(); }); var w8 = function () { var f = document.querySelector('#chat .gch-in'); if (f && !f.__teo) { f.__teo = 1; mo.observe(f, { childList: true, subtree: true }); qbEnd(); } }; w8(); addEventListener('load', w8); setTimeout(w8, 1500); }
   })();
   var q = 0; function soon() { if (q) return; q = requestAnimationFrame(function () { q = 0; fit(); }); }
   addEventListener('resize', soon); addEventListener('orientationchange', soon); addEventListener('pageshow', soon); addEventListener('load', soon);
