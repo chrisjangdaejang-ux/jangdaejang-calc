@@ -198,6 +198,8 @@
       const B0 = E.bjd ? await E.bjd() : null, R0 = regionFind(t, B0);
       if (R0 && (R0.codes.length || R0.amb)) { it = Object.assign(intent(t), { deal: it.deal || pend.deal, price: true, budget: pend.budget, t }); if (!bandOf(t) && pend.band) it.band = pend.band; }
     }
+    /* 아파트 거래량 질문('영양군 아파트 거래량 알려줘')은 시세 카드가 아니라 거래량 전용 답(calc #488 — 기간별 건수·1년 전 같은 때 대비·직거래 포함·실제 날짜, assets/asst-volume.js) */
+    if (VOLQ.test(t) && !/(시세|가격|얼마|값|평당|중간값|전세|월세)/.test(t)) { const VA = await volAnswer(t, E).catch(() => null); if (VA) return VA; }
     if (it.other) return null;
     if (!it.deal && !it.price && !it.budget) return null;
     const band = it.band || bandOf(t);
@@ -258,6 +260,29 @@
       return A;
     }
     return null;
+  }
+  const VOLQ = /(거래량|거래\s*건수|몇\s*건|거래\s*(가|는|이)?\s*(많|적|늘|줄|활발|뜸|없|있))/;
+  async function volAnswer(t, E) {
+    const AV = root.JDJ_AVOL || (typeof require === 'function' ? (() => { try { return require('./asst-volume.js'); } catch (e) { return null; } })() : null);
+    if (!AV || AV.detect(t) !== 'apt') return null;
+    const B = E.bjd ? await E.bjd().catch(() => null) : null, R = regionFind(t, B);
+    if (!R || !R.codes || !R.codes.length) return null;   // 지역 없는 거래량 질문은 기존 경로(전국·되묻기)
+    const code = R.codes.length === 1 ? R.codes[0] : R.codes[0].slice(0, 4) + '0';   // 구가 여럿인 시(수원시 등)는 시 코드 — volume-core 가 구들을 더함
+    const G = { extract: () => ({ region: { code } }) };
+    const A = await AV.answer(t, { G, ctx: {} });
+    if (!A || (!A.card && !A.ask) || (A.card && !(A.r && A.r.ok))) return null;   // 거래량 자료를 못 받으면 시세 카드(월별 거래 수 포함)로
+    /* 실제 날짜(대표 12/20 — 달 단위 금지)·직거래 건수 표기(대표 12/21) — 거래량 답의 기간 글을 첫날~말일로 바꾸고 이번 기간 건수에 직거래 건수를 붙임 */
+    const v = A.r && A.r.value, VC = root.JDJ_VOL || (typeof require === 'function' ? (() => { try { return require('./volume-core.js'); } catch (e) { return null; } })() : null);
+    if (A.card && v && VC && VC.span) {
+      const dd = (ym, end) => { ym = String(ym || ''); const y = +ym.slice(0, 4), m = +ym.slice(4, 6); return `${y}년 ${m}월 ${end ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 1}일`; };
+      const rep = (x, f, to) => { const sp = VC.span(f, to); return sp && f && to ? String(x || '').split(sp).join(`${dd(f)} ~ ${dd(to, 1)}`) : x; };
+      const ya = v.from ? VC.ymAdd(v.from, -12) : '', yb = v.to ? VC.ymAdd(v.to, -12) : '';
+      const fix = x => rep(rep(x, v.from, v.to), ya, yb);
+      A.card.head = fix(A.card.head); A.card.ex = fix(A.card.ex); if (A.card.asOf) A.card.asOf = fix(A.card.asOf).split(`${VC.ymKo(v.to)} 계약까지`).join(`${dd(v.to, 1)} 계약까지`);
+      (A.card.nums || []).forEach((n, i) => { n.k = fix(n.k); n.s = fix(n.s); if (i === 0 && v.nDir && /건$/.test(String(n.v))) n.v = `${n.v}(직거래 ${VC.n0(v.nDir)}건 포함)`; if (/^1년 전 같은 때$/.test(n.k) && !n.s && ya) n.s = `${dd(ya)} ~ ${dd(yb, 1)}`; });
+      if (v.nDir && A.card.ex) A.card.ex = A.card.ex.replace(/계약 ([\d,]+)건으로/, `계약 $1건(직거래 ${VC.n0(v.nDir)}건 포함)으로`);
+    }
+    return Object.assign({ kind: 'region_volume' }, A, { kind: 'region_volume', rg: R.name || '', deal: 'sale' });
   }
   async function regionAnswer(R, deal, band, budget, E) {
     const codes = R.codes.slice(0, 6), w = DEAL_KO[deal], where = R.name || (E.sggName ? E.sggName(codes[0]) : '');
