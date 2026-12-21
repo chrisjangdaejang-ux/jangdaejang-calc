@@ -70,6 +70,15 @@
     return r && r.ok ? r.json().catch(() => null) : null;
   }
 
+  async function vwLand(pnu, E) {
+    if (E && typeof E.vwLand === 'function') return E.vwLand(pnu);
+    if (typeof fetch !== 'function' || typeof window === 'undefined') return null;
+    const u = String((root.JDJ_SITE && root.JDJ_SITE.AI_WORKER_URL) || 'https://jipyebo-ai.chrisjangdaejang.workers.dev').replace(/\/+$/, '');
+    if (!/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(u)) return null;
+    const ac = typeof AbortController === 'function' ? new AbortController() : null; const tm = ac ? setTimeout(() => ac.abort(), 6000) : 0;
+    try { const r = await fetch(u + '/vw/land?pnu=' + pnu, ac ? { signal: ac.signal } : {}); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { if (tm) clearTimeout(tm); }
+  }
+
   /* ---------- 3. 비교 거래 ---------- */
   /** 건물 주용도 → 비교할 실거래 종류 */
   function kindOf(j) {
@@ -154,6 +163,8 @@
     (bx.atch || []).slice(0, 4).forEach(a => rows.push(['부속 필지', `${a.san ? '산' : ''}${a.bun}${a.ji ? '-' + a.ji : ''}번지${a.area ? ` ${areaTxt(a.area)}` : ' (면적 확인 못 함)'}${a.jimok ? ` · ${a.jimok}` : ''}`]));
     const zone = subj.zone || f.zone || '';
     if (f.jimok || zone) rows.push(['지목·용도지역', [f.jimok, zone].filter(Boolean).join(' · ')]);
+    if (f.road || f.shape || f.height || f.use) rows.push(['도로 접면·모양', [f.road && `도로 ${f.road}`, f.shape && `모양 ${f.shape}`, f.height && `지형 ${f.height}`, f.use && `이용 ${f.use}`].filter(Boolean).join(' · ')]);
+    if ((j.rules || []).length) rows.push(['토지이용계획', j.rules.slice(0, 6).map(x => `${x[0]}${x[1] ? `(${x[1]})` : ''}`).join(' · ')]);
     if (b) {
       rows.push(['건물', [b.use, b.struct, b.floors ? `지상 ${b.floors}층${b.under ? `·지하 ${b.under}층` : ''}` : ''].filter(Boolean).join(' · ') + (bx.n > 1 ? ` (이 필지 건물 ${bx.n}동)` : '')]);
       if (subj.floor > 0) rows.push(['연면적', areaTxt(subj.floor)]);
@@ -167,6 +178,7 @@
     const pr = (j.price || []).slice(-1)[0];
     if (pr) rows.push([`개별공시지가(${pr[0]}년)`, `㎡당 ${nk(pr[1])}원${subj.land > 0 ? ` → 대지 합계 약 ${won(Math.round(pr[1] * subj.land / 10000))}` : ''} (세금 기준값 — 시세 아님)`]);
     else rows.push(['개별공시지가', '지금 공적 자료 창구가 응답하지 않아 확인 못 함 — 부동산 공시가격 알리미에서 바로 확인할 수 있어요']);
+    const ps = (j.price || []).slice(-5); if (ps.length > 1) rows.push(['공시지가 추이(㎡당)', ps.map(x => `${x[0]}년 ${nk(x[1])}원`).join(' → ') + ` (${Math.round((ps[ps.length - 1][1] / ps[0][1] - 1) * 1000) / 10}%)`]);
     return rows;
   }
   function compRows(kind, L) {
@@ -196,6 +208,11 @@
       return { msgs: [{ who: 'bot', hy: { kind: 'ai', t: nf ? `말씀하신 주소(${P.addr})를 주소 검색에서 찾지 못했어요. 시·군·구와 읍·면·동(리), 번지를 함께 적어 주시면 바로 다시 찾아볼게요. 도로명 주소(예: ○○로 12)로 적으셔도 돼요.`
         : '건축물대장·공시지가를 대신 받아 오는 공적 자료 창구가 지금 응답하지 않아요. 잠시 뒤 같은 주소로 다시 물어봐 주세요. 그동안 아래 공식 조회에서 바로 확인할 수도 있어요.',
         src: nf ? [] : [{ t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }, { t: '세움터(건축물대장)', url: 'https://www.eais.go.kr/' }] } }], st: null, pre: null, fail: nf ? 'notfound' : 'down' };
+    }
+    /* 공시지가·토지특성·토지이용계획이 비면(구글 서버에서 브이월드 막힘) 새 서버(Cloudflare, 한국 데이터센터)로 한 번 더(wk11 /vw/land, 6초) */
+    if ((!j.feat || !j.price) && /^\d{19}$/.test(String(j.pnu || ''))) {
+      const v = await vwLand(j.pnu, E).catch(() => null);
+      if (v && v.ok) { if (!j.feat && v.feat) j.feat = v.feat; if (!j.price && v.price && v.price.length) j.price = v.price; if (!j.rules && v.rules) j.rules = v.rules; j.vwVia = v.colo || 'wk'; }
     }
     const kind = kindOf(j), bx = j.bx || {}, f = j.feat || {};
     let b = bx.main || j.bld || null;
@@ -267,7 +284,7 @@
       대상: { 지역: region + '(번지 가림)', 물건: KIND_T[kind] || kind, 대지_m2: land ? Math.round(land * 10) / 10 : null, 대지_출처: landNote || '건축물대장', 지목: f.jimok || null, 용도지역: zone || null,
         건물: b ? { 주용도: b.use, 구조: b.struct, 지상층: b.floors || null, 연면적_m2: floor || null, 사용승인: b.day || b.year || null, 경과_년: age, 주차_대: bx.park || null, 층별: (bx.floors || []).slice(0, 4).map(x => `${x[1]}층 ${x[2]} ${x[3]}㎡`) } : null,
         출처: '국토교통부 건축물대장(건축HUB)·토지특성', 조회일: j.asOf || '' },
-      공시지가: pr.length ? { 단위: '원/㎡', 값: pr.map(x => `${x[0]}년 ${x[1]}`), 출처: '국토교통부 개별공시지가', 주의: '세금 기준값 — 시세 아님' } : null,
+      공시지가: pr.length ? { 단위: '원/㎡', 값: pr.map(x => `${x[0]}년 ${x[1]}`), 출처: '국토교통부 개별공시지가(국가공간정보센터)', 주의: '세금 기준값 — 시세 아님' } : null,
       인근_유사_거래: { 범위: `${S.scope}, 최근 ${S.w}년(${dKo(first)}~${dKo(last)} 계약), ${S.rows.length}건`, 구분: '인근 다른 물건의 실거래(이 필지 거래 아님)', 단위: '금액 만원·면적 ㎡·3.3㎡당 만원', 출처: '국토교통부 실거래가 신고 자료(지분 거래 제외, 직거래 포함·표시)',
         가장_최근: shown.map(r => ({ 계약일: dKo(r.date), 구분: r.direct === 1 ? '직거래' : '중개', 용도: r.sub || '', 용도지역: r.zone || '', 대지: r.land || (kind === 'land' ? r.area : null), 연면적: kind === 'land' ? null : r.area, 금액: r.amt, 대지_3_3당: Math.round(perPy(r.amt, r.land || (kind === 'land' ? r.area : null)) || 0) || null, 연면적_3_3당: kind === 'land' ? null : Math.round(perPy(r.amt, r.area) || 0) || null })),
         중간값_대지_3_3당: S.w !== 1 ? '최근 1년 거래가 모자라 중간값 없음(2년 안 사례만)' : (() => { const v = S.rows.map(r => perPy(r.amt, r.land || (kind === 'land' ? r.area : null))).filter(Boolean); return v.length ? Math.round(quant(v, 0.5)) : null; })() },

@@ -6,7 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v195 변경 요약 한 줄(대표 12/21 21:30 '시세(중간값)는 최근 1년만, 없으면 2년은 사례로만, 3년 넓힘 없음'): 내 비서 지시문 규칙 58 에 '2년 안 사례·참고 범위는 시세·중간값이라 하지 않기' 한 줄. 화면(assets/asst-parcel.js)도 3년 단계를 없앰. 새 비밀값·유료 API 없음. 자동 배포. 되돌리기: v194. 시험: node tools/asst-parcel-test.js
+ * v195 변경 요약 한 줄(대표 12/21 21:30 '시세(중간값)는 최근 1년만, 없으면 2년은 사례로만, 3년 넓힘 없음'): 내 비서 지시문 규칙 58 에 '2년 안 사례·참고 범위는 시세·중간값이라 하지 않기' 한 줄. landAddr full=1 이 필지 고유번호(pnu)도 돌려줌 — 브이월드가 막힌 공시지가·토지특성·토지이용계획을 화면이 새 서버 GET /vw/land(wk11, 한국 데이터센터)로 한 번 더 묻도록. 화면(assets/asst-parcel.js)도 3년 단계를 없앰. 새 비밀값·유료 API 없음. 자동 배포. 되돌리기: v194. 시험: node tools/asst-parcel-test.js
  * v194 변경 요약 한 줄(대표 12/21 지번 시세 운영 확인 후속): 필지 전체 조회(landAddr full=1) — 건물이 없는 땅도 주소·시군구·읍면을 돌려줌(공시지가 창구가 막혀 있으면 예전엔 source_down 으로 답을 못 함 — 모현읍·홍천 임야), 단지 안 가장 큰 동이 상가여도 아파트 동이 있으면 apt(단지 이름·동 수·세대) 칸(대치동 316). 새 유료 API·새 비밀값 없음. 자동 배포. 되돌리기: v193. 시험: node tools/asst-parcel-test.js
  * v193 변경 요약 한 줄(대표 2026-12-21 21:35 'AI 의 분석·표현은 자유롭게, 사실과 숫자의 근거는 집예보가 통제' · ChatGPT 진단 engine #464 7911858291): 내 비서 실제 AI 지시문 LLM_SYS 규칙 58(근거 묶음 — 특정 물건·단지·지역의 실제 값이 도구 결과·참고 후보에 있으면 확정 근거로, 비교·해석·판단·위험·한계를 900~1,500자로 자유롭게, 숫자는 근거 값과 그 계산만, 인근 거래·희망가·앞 대화 숫자를 시세와 섞지 않기, 미래 예측 금지 유지)·규칙 27 의 600자는 단순 질문만. 필지 전체 조회(bldFull)는 한 번에 받기가 막히면 하나씩, 그래도 표제부가 없으면 예전 표제부 한 동으로(12/21 운영 첫 조회 source_down) + 원인 칸 bxErr(값 없음). 새 유료 API·새 비밀값 없음. 자동 배포. 되돌리기: v192. 시험: node tools/asst-parcel-test.js
  * v192 변경 요약 한 줄(대표 2026-12-21 20:37 '심각하다' — 지번 시세 질문에 집예보 자료를 못 씀): 필지 조회 landAddr 에 full=1(내 비서 지번·도로명 시세 답 — assets/asst-parcel.js)을 더함 — 같은 건축HUB 건축물대장 서비스(이미 승인)로 표제부 전체 칸(대지면적·건축면적·건폐율·용적률·사용승인일·주차·건물 이름·동 수 합계), 부속 지번(getBrAtchJibunInfo), 지역·지구(getBrJijiguInfo — 용도지역), 층별 개요(getBrFlrOulnInfo)를 한 번에(fetchAll) 받고, 법정동 코드 앞 10자리·읍면동·리 이름을 함께 돌려줌. 브이월드가 막히면(구글 서버 해외 차단) 10분 동안 다시 부르지 않고, 개별공시지가·토지특성·토지이용계획은 공공데이터포털 국가공간정보(국토교통부, 무료 — apiProbe 의 land_price·land_feat·land_use 상태로 활용신청 확인) 주소로 한 번 더 시도. full 에서는 건물 에너지 조회를 건너뜀(속도). 주소·지번·PNU 저장·기록 없음(캐시 키 PNU 6시간 그대로). 새 유료 API·새 비밀값 없음. 자동 배포. 되돌리기: v191. 시험: node tools/asst-parcel-test.js
@@ -14525,7 +14525,7 @@ function landAddr(p) {
     try { landNsdiFill(t, g.pnu); } catch (e) {}                       // v192 브이월드가 막혔을 때 공공데이터포털 국가공간정보로 한 번 더
     try { const bx = bldFull(g.pnu); if (bx && bx.main) t.bx = bx; else { t.bxErr = (bx && bx.err) || 'none'; const b1 = bldTitleOf(g.pnu); if (b1 && b1.main) t.bx = { n: b1.n, main: b1.main, tot: b1.main.area }; } } catch (e) { t.bxErr = 'ex'; }  // v192 표제부 전체 칸·부속 지번·용도지역·층별 · v193 실패하면 예전 표제부 한 동으로
     if (t.bx && t.bx.main && !t.bld) { const m = t.bx.main; t.bld = { n: t.bx.n, use: m.use, struct: m.struct, area: m.area, year: m.year, floors: m.floors, under: m.under }; }
-    t.bjd = g.pnu.slice(0, 10); t.sgg = g.pnu.slice(0, 5); t.san = g.pnu[10] === '2' ? 1 : 0;
+    t.bjd = g.pnu.slice(0, 10); t.sgg = g.pnu.slice(0, 5); t.san = g.pnu[10] === '2' ? 1 : 0; t.pnu = g.pnu;   // v195 pnu: 화면이 공시 자료를 새 서버(한국 데이터센터)로 한 번 더 물을 때만 — 저장·기록 없음
     const ws = String(g.label || '').split(/\s+/);
     t.emd = ws.filter(w => /[가-힣0-9](읍|면|동|가|로)$/.test(w) && !/(특별시|광역시|특별자치시|도)$/.test(w)).pop() || '';
     t.ri = ws.filter(w => /[가-힣]리$/.test(w)).pop() || '';

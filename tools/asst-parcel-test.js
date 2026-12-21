@@ -131,6 +131,12 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(gws.length === 2 && gws[0] !== gws[1] && /"금액":900|"금액":910/.test(gws[0]) && /"금액":48/.test(gws[1]) && /"연면적_m2":470.5/.test(gws[0]) && /"연면적_m2":990/.test(gws[1]), '대조: 거래 3건·소액 vs 8건·고액, 연면적 470.5 vs 990 → AI 가 받는 근거가 다름');
   const tA = XA.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2], tB = XB.msgs[0].hy.tradeTables[2].rows.slice(-1)[0][2];
   ok(tA !== tB && /최근 1년 실거래 3건/.test(XA.msgs[0].hy.tradeTables[1].cap) && /최근 1년 실거래 8건/.test(XB.msgs[0].hy.tradeTables[1].cap), `대조: 종합 판단이 달라짐(${tA} vs ${tB})`);
+  /* ⑦-4 공시 자료가 비면 새 서버(wk11 /vw/land)로 한 번 더 — 토지특성·공시지가 추이·토지이용계획 */
+  { const Jv = Object.assign(JSON.parse(JSON.stringify(J0)), { pnu: '1277038025101230004' }); delete Jv.feat; delete Jv.price; const asks = [];
+    const Bv = await AP.build('장흥군 회진면 회진리 123-4 시세', Object.assign({}, E, { landAddrFull: async () => JSON.parse(JSON.stringify(Jv)), vwLand: async p => { asks.push(p); return { ok: true, colo: 'ICN', feat: { area: 470, jimok: '대', zone: '계획관리지역', road: '소로한면', shape: '부정형' }, price: [['2024', 110000], ['2025', 115000], ['2026', 120000]], rules: [['계획관리지역', '포함']] }; } }));
+    const iv = Bv.msgs[0].hy.tradeTables[0].rows.map(r => r.join(':')).join(' | ');
+    ok(asks[0] === '1277038025101230004' && /도로 접면·모양:도로 소로한면 · 모양 부정형/.test(iv) && /공시지가 추이\(㎡당\):2024년 110,000원 → 2025년 115,000원 → 2026년 120,000원 \(9\.1%\)/.test(iv) && /토지이용계획:계획관리지역\(포함\)/.test(iv), '구글 서버에서 공시 자료가 비면 새 서버로 받아 도로 접면·공시지가 추이·토지이용계획까지');
+    ok(/"공시지가":\{"단위":"원\/㎡","값":\["2024년 110000"/.test(JSON.stringify(Bv.pre)), '근거 묶음에도 공시지가 추이'); }
   /* ⑦-3 공용 지번 입력칸(parcel-search): 주소는 탭 안 sessionStorage 로만, 주소창(URL)에는 안 남김 */
   { const store = {}; globalThis.sessionStorage = { setItem: (k, v) => { store[k] = v; }, getItem: k => store[k] || null, removeItem: k => { delete store[k]; } };
     globalThis.location = { pathname: '/jangdaejang-calc/trades/', href: '' };
