@@ -801,7 +801,39 @@
     if (/\d/.test(s.slice(0,m.index)+s.slice(m.index+m[0].length))) return null;
     return { addr, loc: m[2].split(/\s+/)[0] };
   }
-  async function lotAnswer(q, E) {
+  // The market note is explanatory prose only. Field names, amounts, units,
+  // scope and attribution are one local block. Never show an unvalidated delta.
+  async function lotNote(gw,info,subject,block,next) {
+    const out = {msgs:[{who:'bot',hy:{kind:'ai',t:[block,next].filter(Boolean).join('\n'),links:[]}}],
+      hst:{},trace:{provider:'local',parcelPrice:true,live:false,won:0}};
+    if (!subject || !info.live || !info.first || !gwLive(gw) || typeof gw.chat!=='function') return out;
+    const contexts = {
+      unit:['집합건물에서 호실과 대지권을 먼저 구분해야 하는 이유',/대지권|전유면적|전용면적|호실/],
+      boundary:['부속 필지와 매매 범위를 확인해야 하는 이유',/필지|매매 범위|매각 범위/],
+      size:['공부상 면적이 서로 달라 매매 범위 확인이 필요한 이유',/면적|측량|필지/],
+      district:['지역 토지 거래의 중간값이 개별 필지 가격과 달라질 수 있는 이유',/도로|접면|형상|경사|용도|입지|지목/],
+      assessed:['개별공시지가와 실제 거래 가격이 달라질 수 있는 이유',/공시지가|공시가격|기준일/]
+    };
+    const ctx=contexts[subject];
+    if(!ctx) return out;
+    // Construct a fresh request from the allowlist, never from caller text or prior turns.
+    const req={text:'부동산 시세를 묻는 분에게 '+ctx[0]+'를 쉬운 한국어 한 문장으로 설명해 주세요. 일반 원리만 쓰고 가격, 숫자, 주소, 개별 물건에 대한 판단, 추가 질문이나 도구 사용은 제외하세요.',
+      turns:[],tools:[],pending:null,onDelta:()=>{}};
+    try {
+      const r=await gw.chat(req,async()=>({ok:false,why:'unavailable'}));
+      out.trace.won=Number(r && r.won)||0;
+      if(!r || !r.ok || r.fixed || r.dropped?.length || r.dropped0?.length || r.results?.length) return out;
+      const note=String(r.text||'').normalize('NFKC').trim();
+      if(!/^[가-힣 ,·]{12,145}[요다][.]?$/.test(note) || !ctx[1].test(note) ||
+          /[영공일이삼사오육칠팔구십백천만억조한두세네몇]+(?:천만|백만|만원|억원|조원|억|원|평|제곱|프로|배|건의|필지의)/.test(note.replace(/[^가-힣]/g,'')) ||
+          /주소|번지|가려|가린|숨겨|비공개|마스킹|세금|취득세|양도|매입가|희망가|매도가|지난|이전|말씀|확정|보장|추천|예측|상승|하락|조회|해당|이곳|이 건물|이 땅|이 필지|이 물건|원당|퍼센트|금액은|시세는/.test(note) ||
+          !/달라|다르|차이|다를|달리|영향|구분|다른|좌우/.test(note)) return out;
+      out.msgs[0].hy.t=[block,note,next].filter(Boolean).join('\n');
+      Object.assign(out.trace,{provider:'server',live:true,parcelNote:true});
+    } catch (_) { /* verified local text survives a failed explanation */ }
+    return out;
+  }
+  async function lotAnswer(q, E, gw, info) {
     const rows = [], notices = [];
     const finish = t => ({ msgs: [{who:'bot',hy:{kind:'ai',t,links:[]}}], hst:{}, trace:{provider:'local',parcelPrice:true,live:false,won:0} });
     const ix = E.ix || {}, ar = ARK();
@@ -833,19 +865,27 @@
       if (reg.holds.includes('area')) {
         const a=Number(reg.title_land), b=Number(reg.lot_sum);
         facts.push(a>0 && b>0 && Number.isFinite(a+b) && a!==b
-          ? '대장 대지면적은 '+a+'㎡, 비교한 필지 합계는 '+b+'㎡로 '+Number(Math.abs(a-b).toFixed(2))+'㎡ 차이가 있어요.'
+          ? '대장 대지면적은 '+a+'㎡, 별도 비교 자료의 필지 합계는 '+b+'㎡로 '+Number(Math.abs(a-b).toFixed(2))+'㎡ 차이가 있어요. 토지대장 원본과 대조가 필요해요.'
           : '대장 대지면적과 필지별 면적을 대조해야 해요.');
       }
       if (reg.holds.includes('scope')) facts.push('부속 필지'+(Number.isInteger(reg.ancillary_count) && reg.ancillary_count>0 ? ' '+reg.ancillary_count+'개가' : '가')+' 매매에 포함되는지 확인이 필요해요.');
       if (reg.holds.includes('floors')) facts.push('층별 면적과 건축물대장 연면적이 일치하는지 확인이 필요해요.');
       if (Number.isFinite(reg.total) && reg.total>0) facts.push('대장 연면적은 '+reg.total+'㎡예요.');
-      return finish(facts.join(' ')+' 지금은 건물 전체의 가격을 산정하기 어려워요.');
+      const kind=reg.holds.includes('collective')?'unit':reg.holds.includes('scope')?'boundary':reg.holds.includes('area')?'size':'';
+      const question=kind==='unit'?'매매 대상이 특정 호실인가요, 전 호실과 부속 토지를 모두 포함하나요?':
+        kind==='boundary'?'매매 대상에 부속 필지가 포함되나요?':'';
+      const source=typeof reg.as_of==='string' && /^20\d{2}-(?:0[1-9]|1[0-2])$/.test(reg.as_of) ? ' · '+reg.as_of : '';
+      return lotNote(gw,info,kind,'건물 전체 가격은 아직 산정하기 어려워요. '+facts.join(' ')+'\n근거 · 건축물대장'+source,question);
     }
-    const verified = p && p.ok && p.value && !p.value.many ? p.value : null;
-    const attr = verified && verified.nums.find(n=>n.k==='지목·용도지역');
+    const verified = p && p.ok && p.value && !p.value.many && Array.isArray(p.value.nums) ? p.value : null;
+    const attr = verified && verified.nums.find(n=>n && n.k==='지목·용도지역' && /^[가-힣0-9 ·()]{1,64}$/.test(n.v));
     const land = attr && attr.v.split(' · ')[0];
     const by = doc && String(doc.c)===String(code) && doc.e && doc.e[q.loc] && doc.e[q.loc].pj;
-    const keys = by ? Object.keys(by).filter(k=>by[k][0]>=3 && by[k][2]>0).sort((a,b)=>by[b][0]-by[a][0]) : [];
+    const month=v=>/^20\d{2}(?:0[1-9]|1[0-2])$/.test(String(v));
+    const dated=by && month(doc.pfrom) && month(doc.to) && Number(doc.pfrom)<=Number(doc.to);
+    const keys = dated ? Object.keys(by).filter(k=>/^[가-힣]{1,12}$/.test(k) && Array.isArray(by[k]) &&
+      Number.isSafeInteger(by[k][0]) && by[k][0]>=3 && Number.isSafeInteger(by[k][2]) && by[k][2]>0)
+      .sort((a,b)=>by[b][0]-by[a][0]) : [];
     const show = land ? keys.filter(k=>k===land) : keys.slice(0,3);
     const ym = x => String(x).replace(/^(\d{4})(\d{2})$/, '$1.$2');
     const names = {대:'대지',답:'논',전:'밭'};
@@ -854,13 +894,16 @@
       rows.push((names[k] || k)+' '+v[0]+'건 · ㎡당 '+v[2].toLocaleString('ko-KR')+'원');
     }
     if (verified) {
-      const pub = verified.nums.find(n=>n.k.startsWith('개별공시지가'));
+      const pub = verified.nums.find(n=>n && typeof n.k==='string' && n.k.startsWith('개별공시지가'));
       if (attr) notices.push('공부상 '+attr.v);
-      if (pub) notices.push(pub.k+' '+pub.v+' (시세와 구분)');
+      if (pub && /^개별공시지가\(20\d{2}년\)$/.test(pub.k) && /^㎡당 [1-9][0-9,]*원$/.test(pub.v))
+        notices.push(pub.k+' '+pub.v+' (공시가격 기준)');
     }
     const head = '입력하신 지번의 현재 시세는 아직 확인되지 않았어요.';
     const zone = rows.length ? '\n'+q.loc+' 전체 토지 실거래 중간값 ('+ym(doc.pfrom)+'~'+ym(doc.to)+', 지분 제외)\n'+rows.join('\n')+'\n해당 필지의 거래가나 감정가는 아니에요.' : '\n'+(by?'비교할 동일 조건 거래가 부족해요.':'이 지역의 비교 자료를 확인하지 못했어요.');
-    return finish(head+zone+(notices.length?'\n'+notices.join(' · '):'')+(!land?'\n토지만 보실까요, 건물까지 포함한 가격이 궁금하신가요?':''));
+    const kind=rows.length?'district':notices.some(x=>x.startsWith('개별공시지가'))?'assessed':'';
+    const block=head+zone+(rows.length?'\n근거 · 집예보 집계 · 국토교통부 토지 실거래':'')+(notices.length?'\n'+notices.join(' · '):'');
+    return lotNote(gw,info,kind,block,!land?'토지만 보실까요, 건물까지 포함한 가격이 궁금하신가요?':'');
   }
   const PRE_SHORT = 34;
   function preQs(t, info) {
@@ -1242,7 +1285,7 @@
       if (info.live == null) info.live = liveOn();
       const t = String(text || '').trim(); hst = hst && typeof hst === 'object' ? JSON.parse(JSON.stringify(hst)) : null;
       const lot = lotQuery(t);
-      if (lot) return lotAnswer(lot,E || {});
+      if (lot) return lotAnswer(lot,E || {},gw,info);
       const sw = SR();
       if (sw) {
         const result = await sw.answer(t, info, hst, E, TL());
