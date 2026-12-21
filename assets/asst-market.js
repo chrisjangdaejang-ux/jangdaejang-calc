@@ -130,7 +130,7 @@
     for (const F of files) for (const u of (F && F.units) || []) {
       if (dong && u[1] !== dong) continue;
       const rows = Array.isArray(u[11]) ? u[11] : [];
-      rows.forEach(r => { if (r && r[3] > 0 && r[1] > 0) tr.push({ d: r[0], a: r[1], p: r[3], u }); });
+      rows.forEach(r => { if (r && r[3] > 0 && r[1] > 0) tr.push({ d: r[0], a: r[1], p: r[3], dir: r[4] === 1, u }); });
     }
     if (!tr.length) return null;
     const last = Math.max(...tr.map(x => mIdx(x.d)));
@@ -141,7 +141,7 @@
     const ratios = Object.keys(A).filter(k => P[k]).map(k => median(A[k]) / median(P[k]) - 1);
     const by = GROUPS.map(g => { const xs = rec.filter(x => grpOf(x.a) === g); return { g, n: xs.length, med: median(xs.map(x => x.p)) }; });
     const mon = []; for (let i = last - 5; i <= last; i++) mon.push({ i, n: tr.filter(x => mIdx(x.d) === i).length });
-    return { n: rec.length, med: median(rec.map(x => x.p)), by, chg: ratios.length >= 5 ? median(ratios) : null, nCmp: ratios.length, mon, last, from: last - 2 };
+    return { n: rec.length, nd: rec.filter(x => x.dir).length, med: median(rec.map(x => x.p)), by, chg: ratios.length >= 5 ? median(ratios) : null, nCmp: ratios.length, mon, last, from: last - 2 };
   }
   /** 전월세(rent/{구}.json units): [동, 단지, 면적대, …, [7] 월별 전세 중간값, …, [10] 계약 [날짜, 전용, 층, 보증금, 월세, 신규/갱신, 기간], [11] {jr} ] */
   function rentSummary(files, deal, dong, apt) {
@@ -278,7 +278,7 @@
       const G0 = grpOfBand(band), hi = G0 ? S.by.find(x => x.g === G0) : null;
       const nums = [{ k: hi && hi.med ? `${G0.t} 중간값` : '최근 3개월 중간값', v: wonR(hi && hi.med ? hi.med : S.med), s: `${ymK(S.from)}~${S.last % 12 + 1}월 계약 ${(hi && hi.med ? hi.n : S.n).toLocaleString('ko-KR')}건` }];
       if (S.chg != null) nums.push({ k: '직전 3개월보다', v: flowS(S.chg), s: `같은 단지·평형 ${S.nCmp}곳 비교` });
-      nums.push({ k: '최근 3개월 거래', v: `${S.n.toLocaleString('ko-KR')}건`, s: '해제 신고 제외' });
+      nums.push({ k: '최근 3개월 거래', v: `${S.n.toLocaleString('ko-KR')}건`, s: `해제 신고 제외${S.nd ? ` · 직거래 ${S.nd.toLocaleString('ko-KR')}건 포함` : ' · 직거래 포함'}` });   // 직거래도 빼지 않음(대표 12/21)
       const ex2 = S.by.filter(x => x.n).map(x => [`${x.g.t}(${x.g.s})`, `${wonR(x.med)} · ${x.n}건${x.n < 5 ? '(표본 적음)' : ''}`]);
       return { kind: 'region_sale', card: { head: `${where} 아파트 ${h1 ? G1.t + ' ' : ''}매매는 최근 3개월 중간 ${wonR(h1 ? h1.med : S.med)}이에요`, nums, ex2, ex: `월별 거래 수: ${monS(S.mon)}${many ? ` · ${codes.length}개 구 합계` : ''}. 단지마다 차이가 커서 '중간값'(가운데 순서 거래)으로 보여 드려요.${S.mon[S.mon.length - 1].n < S.mon[S.mon.length - 2].n / 2 ? ' 마지막 달은 신고 기한(30일)이 남아 건수가 더 늘 수 있어요.' : ''}`, asOf: SRC_S + ` · ${S.last % 12 + 1}월 계약까지` },
         links: [LK.map, LK.weekly], next: `${where} 전세 시세나 특정 단지도 볼까요?`, quick: [q(`${where} 아파트 전세 시세`, `${where} 전세`), q(`${where} 아파트 월세 시세`, '월세')] };
