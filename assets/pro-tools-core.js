@@ -121,7 +121,7 @@
     const recent = J1.filter(t => t.ymd >= since);
     const S = { apt: L.apt, band: L.band, area: L.area, dong: L.dong, gu: L.gu, sido: L.sido, date: L.date, client: String(c.client || '').slice(0, 20),
       trend: L.trend, near: L.near, poi: L.poi, asOf: L.trades.asOf,
-      rows: (function () { const f = recent.filter(t => t.hi || t.urg || t.sus).slice(0, 6), rest = recent.filter(t => f.indexOf(t) < 0).slice(0, 10 - f.length); return f.concat(rest).sort((a, b) => b.ymd - a.ymd); })(), y1: { n: recent.filter(t => !t.x).length, hi: recent.filter(t => t.hi).length, urg: recent.filter(t => t.urg).length, sus: recent.filter(t => t.sus).length, x: recent.filter(t => t.x).length },
+      rows: (function () { const f = recent.filter(t => t.hi || t.urg || t.sus).slice(0, 6), rest = recent.filter(t => f.indexOf(t) < 0).slice(0, 10 - f.length); return f.concat(rest).sort((a, b) => b.ymd - a.ymd); })(), y1: { n: recent.length, hi: recent.filter(t => t.hi).length, urg: recent.filter(t => t.urg).length, sus: recent.filter(t => t.sus).length, x: recent.filter(t => t.x).length },
       lastHi: J1.find(t => t.hi && !t.sus) || null,
       jr: jeonse(c.hist), sup: supply(c.region, c.g),
       hist: c.hist && c.hist.s ? { months: c.hist.months, s: c.hist.s, from: c.hist.from || c.hist.months[0] } : null };
@@ -229,12 +229,12 @@
       <div class="pv"><div class="k">시세(실거래)</div><div class="v">${tr.price ? wonS(tr.price) : '거래 없음'}</div><small>${tr.kind === 'last' ? `${ymK(tr.priceAt)} 마지막 거래` : `최근 3개월 실거래 중간값`}</small></div>
       <div><div class="k">1년 변동</div><div class="v ${cls(tr.ch1)}">${pc(tr.ch1)}</div><small>평당가 기준</small></div>
       <div><div class="k">전세가율</div><div class="v">${S.jr.pct != null ? S.jr.pct + '%' : '–'}</div><small>${S.jr.at ? `${ymK(S.jr.at)} 기준` : '자료 없음'}</small></div>
-      <div><div class="k">최근 1년 거래</div><div class="v">${S.y1.n}건</div><small>직거래 제외 · 신고가 ${S.y1.hi}건</small></div></div>`;
+      <div><div class="k">최근 1년 거래</div><div class="v">${S.y1.n}건</div><small>${S.y1.x ? `직거래 ${S.y1.x}건 포함 · ` : ''}신고가 ${S.y1.hi}건</small></div></div>`;
     const tagH = t => tags(t).map(x => `<span class="tg ${x[0]}">${esc(x[1])}</span>`).join('');
     const t1 = S.rows.length ? `<table><thead><tr><th>계약일</th><th class="n">층</th><th class="n">거래가</th><th>판정</th></tr></thead><tbody>${S.rows.map(t => `<tr><td>${esc(t.date)}</td><td class="n">${t.floor || '-'}</td><td class="n"><b>${wonS(t.amt)}</b></td><td>${tagH(t) || '<span class="tg n0">보통 거래</span>'}${t.urg && t.disc != null ? `<small class="why">3개월 중간값보다 ${Math.abs(t.disc)}% 쌈</small>` : ''}</td></tr>`).join('')}</tbody></table>`
       : `<p class="miss">최근 1년 동안 이 평형의 거래가 없어요.</p>`;
     const hiLine = S.lastHi ? `<p class="sm">가장 최근 신고가: ${esc(S.lastHi.date)} ${wonS(S.lastHi.amt)}${S.lastHi.thin ? ' (비교 거래 적음)' : ''}</p>` : '';
-    const sum = `<p class="sm">최근 1년 거래 ${S.y1.n}건 중 신고가 ${S.y1.hi}건, 급매로 볼 만한 거래 ${S.y1.urg}건${S.y1.sus ? `, 특수 거래 의심 ${S.y1.sus}건` : ''}${S.y1.x ? ` · 직거래 ${S.y1.x}건은 판단에서 뺐어요` : ''}.</p>`;
+    const sum = `<p class="sm">최근 1년 거래 ${S.y1.n}건 중 신고가 ${S.y1.hi}건, 급매로 볼 만한 거래 ${S.y1.urg}건${S.y1.sus ? `, 특수 거래 의심 ${S.y1.sus}건` : ''}${S.y1.x ? ` · 직거래 ${S.y1.x}건은 건수에 넣고 신고가·급매 판단에서만 뺐어요` : ''}.</p>`;
     const t2 = S.near.rows.length ? `<table><thead><tr><th>단지 (직선 거리)</th><th>계약일</th><th class="n">거래가</th></tr></thead><tbody>${S.near.rows.map(r => `<tr><td>${esc(r.apt)} <span class="mut">${BT().mText(r.m)}</span></td><td>${esc(r.date)}</td><td class="n"><b>${wonS(r.amt)}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.near.miss)}</p>`;
     const sp = S.sup;
     const t3 = sp.miss ? `<p class="miss">${esc(sp.miss)}</p>` : `${sp.none ? '' : `<div class="pt-sup"><div><b>${sp.y1.toLocaleString('ko-KR')}</b><span>1년 안</span></div><div><b>${sp.y2.toLocaleString('ko-KR')}</b><span>1~2년</span></div><div><b>${sp.y3.toLocaleString('ko-KR')}</b><span>2~3년</span></div></div>`}

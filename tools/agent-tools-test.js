@@ -244,7 +244,7 @@ check('알림톡: 중개사 템플릿·받는 번호', (() => { const m = fetche
   check('근거표: 같은 구 평균 대비(10,000 vs 8,000)', sh.vsGu, 25);
   check('근거표: 최고가·최근 1년 최고가', [sh.hi.amt, sh.hi1.amt], [260000, 260000]);
   check('근거표: 층 정보 있음 + 최근 거래 6건', [sh.hasFloor, sh.trades.length, sh.trades[0].floor], [true, 6, 15]);
-  check('근거표: 층별 평당가(직거래 빼고 2건 이상만 값)', sh.floors.map(f => [f.k, f.n, f.ppy > 0]), [['lo', 2, true], ['mid', 2, true], ['hi', 1, false]]);
+  check('근거표: 층별 평당가(직거래 포함 — 대표 지시 12/21, 2건 이상만 값)', sh.floors.map(f => [f.k, f.n, f.ppy > 0]), [['lo', 2, true], ['mid', 3, true], ['hi', 1, false]]);
   check('근거표: 중개사 입력 호가 → 시세·최고가 대비', [sh.ask.amt, sh.ask.vsHi], [255000, -1.9]);
   check('근거표: 호가를 안 넣으면 비움(지어내지 않음)', AG.sheet({ u, IX, fx: null, vc: null }).ask, null);
   check('근거표: 점수 자료 없으면 점수 비움', AG.sheet({ u, IX, fx: null, vc: null }).fv, null);

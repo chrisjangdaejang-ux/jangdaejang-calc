@@ -457,10 +457,10 @@
     }
     return rows;
   }
-  /** 한 타입의 최근 실거래(직거래 빼고, 기준 달에서 12개월 안) */
+  /** 한 타입의 최근 실거래(직거래 포함, 기준 달에서 12개월 안) */
   function recentOf(ty, toYm) {
     const lim = toYm ? +(String(+String(toYm).slice(0, 4) - 1) + String(toYm).slice(4, 6) + '00') : 0;
-    const tr = (ty.tr || []).filter(x => !x.direct && x.p > 0).sort((a, b) => ymdNum(b.d) - ymdNum(a.d));
+    const tr = (ty.tr || []).filter(x => x.p > 0).sort((a, b) => ymdNum(b.d) - ymdNum(a.d));
     const last = tr[0] || null;
     return { last, inYear: last && ymdNum(last.d) >= lim ? last : null };
   }
@@ -665,9 +665,9 @@
     const L = (R.ok.length ? R.ok : R.unk).slice(0, 6);
     if (!L.length) { const t = '조건에 맞는 후보가 없어 보여 드릴 실거래가 없어요. 조건을 조금 넓혀 볼까요?'; return [{ hy: { kind: 'ai', t }, t }]; }
     const rows = [];
-    L.forEach(x => { const ty = x.c.best || (x.r.types || [])[0]; const tr = ty ? (ty.tr || []).filter(y => !y.direct && y.p > 0).sort((a, b) => ymdNum(b.d) - ymdNum(a.d)).slice(0, 2) : []; tr.forEach((y, i) => rows.push([i ? '' : `${x.r.name} (${x.r.dong})`, `${ymdKo(y.d)} · 전용 ${Math.round(y.a)}㎡`, won(y.p)])); if (!tr.length) rows.push([`${x.r.name} (${x.r.dong})`, '최근 거래 없음', '-']); });
+    L.forEach(x => { const ty = x.c.best || (x.r.types || [])[0]; const tr = ty ? (ty.tr || []).filter(y => y.p > 0).sort((a, b) => ymdNum(b.d) - ymdNum(a.d)).slice(0, 2) : []; tr.forEach((y, i) => rows.push([i ? '' : `${x.r.name} (${x.r.dong})`, `${ymdKo(y.d)} · 전용 ${Math.round(y.a)}㎡`, won(y.p) + (y.direct ? ' (직거래)' : '')])); if (!tr.length) rows.push([`${x.r.name} (${x.r.dong})`, '최근 거래 없음', '-']); });
     const t = `${R.ok.length ? '조건에 맞는' : '조건(방 개수 등 미확인 포함)에 맞는'} 후보의 최근 실거래예요. 가격 변화 그래프는 단지 화면에서 기간별로 볼 수 있어요.\n\n※ 지나간 신고 거래예요. 지금 매물 가격(호가)과는 달라요.`;
-    return [{ hy: { kind: 'ai', t, tbl: { cap: '최근 실거래(직거래 제외, 최신순)', head: ['단지·건물', '계약일·면적', '금액'], rows: rows.slice(0, 12) }, links: L.slice(0, 3).map(x => ({ t: `${x.r.name} 가격 그래프`, href: x.r.href + '&hq=' + hqParam(S.Q) })), src: [{ t: '국토교통부 실거래가 공개시스템' }] }, t }];
+    return [{ hy: { kind: 'ai', t, tbl: { cap: '최근 실거래(직거래 포함, 최신순)', head: ['단지·건물', '계약일·면적', '금액'], rows: rows.slice(0, 12) }, links: L.slice(0, 3).map(x => ({ t: `${x.r.name} 가격 그래프`, href: x.r.href + '&hq=' + hqParam(S.Q) })), src: [{ t: '국토교통부 실거래가 공개시스템' }] }, t }];
   }
   /** 지도 주소: map/?hq=<조건> — 지도 화면이 같은 함수(parseUrl → search)로 걸러요 */
   function mapUrl(Q) { return 'map/?hq=' + hqParam(Q); }

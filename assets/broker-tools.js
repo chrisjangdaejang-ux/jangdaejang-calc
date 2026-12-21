@@ -200,7 +200,7 @@
       : { rows: [], miss: '단지 위치 자료를 불러오지 못해 주변 단지 거래를 고르지 못했어요.', src: '', asOf: asOfT };
     /* 3) 가격 흐름 */
     const ser = (u[6] || []).map((v, i) => ({ ym: months[i], v: v > 0 ? v : 0 }));
-    S.trend = { src: '국토교통부 아파트 매매 실거래가 공개 자료(직거래 제외) · 월별 최근 3개월 평당가 중간값', asOf: asOfT, ser,
+    S.trend = { src: '국토교통부 아파트 매매 실거래가 공개 자료(직거래 포함, 해제 거래 제외) · 월별 최근 3개월 평당가 중간값', asOf: asOfT, ser,
       price, priceAt: alt ? last.at : sm.at, kind: alt ? 'last' : 'median', ppy: alt ? last.ppy : sm.ppy,
       ch1: sm.ch1 ? Math.round(sm.ch1.pct * 1000) / 10 : null, ch3: sm.ch3 ? Math.round(sm.ch3.pct * 1000) / 10 : null, ch3From: sm.ch3 ? sm.ch3.fromAt : '',
       cnt12: sm.cnt12, miss: ser.filter(x => x.v > 0).length >= 2 ? '' : '가격 흐름을 그릴 만큼 거래가 없어요.' };

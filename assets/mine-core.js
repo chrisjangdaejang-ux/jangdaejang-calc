@@ -8,8 +8,8 @@
      price/{구코드}.json units: u 와 같은 앞 9칸 + [9] 점수 자료 1/0, [10] 거래 있는 달의 그 달 중앙 평당가(오래된 달부터),
                      [11] 개별 거래 [계약 연월일(YYYYMMDD), 전용㎡, 층, 금액(만원), 유형 0 중개·1 직거래·2 미기재, 신고가 1/0] 최신순,
                      [12] 전체 기간 요약 {f 첫 거래 달, hi 역대 최고가, hi1 최근 1년 최고가} — 파일 hist 와 price/h/{구}.json 은 아래 '전체 기간 시세'
-       · 거래수·평당가는 직거래 제외(점수용과 같은 기준), 개별 거래 목록에는 직거래도 유형 표시와 함께 있음
-     · 월별 평당가: 그 달까지 3개월 실거래 평당가(만원/3.3㎡)의 중간값 — 해제(취소) 신고 거래·직거래는 원자료 단계에서 제외
+       · 거래수·평당가는 직거래 포함 모든 거래(엔진 #451, 대표 지시 12/21 '모든 거래 그대로'), 개별 거래 목록에 직거래는 유형 1 로 표시
+     · 월별 평당가: 그 달까지 3개월 실거래 평당가(만원/3.3㎡)의 중간값 — 해제(취소) 신고 거래만 원자료 단계에서 제외(직거래 포함)
      · 월별 거래수 문자열: 한 글자 = 한 달 거래 건수 (글자 코드 − 48)
    여기서 하는 계산은 단순 집계(중간값·최저·최고·합계·변동률)와 단위 환산뿐이며, 화면에는 계산 근거를 함께 보여 준다.
    미래가치 점수(fx.fv)는 공개 자료에 있는 값을 그대로 쓰고, 계산식·가중치는 다루지 않는다. */
@@ -427,14 +427,14 @@
     return null;
   }
   /** 거래 있는 달 목록(최신순): {at, n, ppy(그 달 중앙 평당가, 없으면 3개월 중간값), price, real}
-      price: 그 달 거래(직거래 제외)가 모두 이 평형 대표 전용㎡(칸 4, ±0.5㎡) 거래이고 개별 거래(칸 11)로 건수가 맞으면 실제 거래 금액의 중앙값(real = true),
+      price: 그 달 거래(직거래 포함)가 모두 이 평형 대표 전용㎡(칸 4, ±0.5㎡) 거래이고 개별 거래(칸 11)로 건수가 맞으면 실제 거래 금액의 중앙값(real = true),
       아니면 평당가 × 칸 4 ÷ 3.3058 환산(100만 원 반올림) — 1건뿐인 달이 '30억 5,000만' 대신 '30억 4,800만'처럼 환산 오차로 보이지 않게 */
   function monthDeals(u, months) {
     const c = counts(u[7]), mm = Array.isArray(u[10]) ? u[10] : null, out = [], tr = Array.isArray(u[11]) ? u[11] : [];
     let k = 0;
     for (let i = 0; i < c.length; i++) if (c[i] > 0) {
       const p = mm ? (mm[k] || 0) : (u[6] ? u[6][i] || 0 : 0); k++;
-      const ym = String(months[i]), mt = tr.filter(x => x[4] !== 1 && String(Math.floor(x[0] / 100)) === ym);
+      const ym = String(months[i]), mt = tr.filter(x => String(Math.floor(x[0] / 100)) === ym);
       const real = mt.length === c[i] && mt.every(x => Math.abs(x[1] - u[4]) <= 0.5);
       out.push({ at: months[i], n: c[i], ppy: p, price: real ? Math.round(median(mt.map(x => x[3]))) : toPrice(p, u[4]), own: !!mm, real });
     }
@@ -558,7 +558,7 @@
     return types.find(x => i >= x.lo && i <= x.hi) || types.slice().sort((x, y) => Math.abs(x.a - ar) - Math.abs(y.a - ar))[0];
   }
   /** 고른 전용면적 기준으로 본 평형 행(u 모양 그대로라 bandSummary·lastDeal 등을 그대로 씀).
-      대표 타입이거나 고를 타입이 없으면 u 그대로. 아니면 칸 4 = 그 타입 전용㎡, 칸 5·7 = 그 타입 거래 수(직거래 제외), 칸 6 = 그 타입 월별 시세,
+      대표 타입이거나 고를 타입이 없으면 u 그대로. 아니면 칸 4 = 그 타입 전용㎡, 칸 5·7 = 그 타입 거래 수(직거래 포함), 칸 6 = 그 타입 월별 시세,
       칸 10 = 없음(거래 달 값은 3개월 시세로 보여 줌), 칸 11 = 그 타입 개별 거래. u.base = 원래 행, u.ar = 고른 전용㎡ */
   function areaUnit(u, ar, months) {
     const types = areaTypes(u), t = areaPick(types, ar);
@@ -566,7 +566,7 @@
     const inT = x => { const i = areaInt(x[1]); return i >= t.lo && i <= t.hi; };
     const tr = (Array.isArray(u[11]) ? u[11] : []).filter(inT);
     const ms = months || [], ix = new Map(ms.map((m, i) => [String(m), i])), c = ms.map(() => 0);
-    tr.forEach(x => { if (x[4] === 1) return; const i = ix.get(String(Math.floor(x[0] / 100))); if (i != null) c[i]++; });
+    tr.forEach(x => { const i = ix.get(String(Math.floor(x[0] / 100))); if (i != null) c[i]++; });
     const v = u.slice(0, 13);
     v[4] = t.a; v[5] = t.n; v[6] = t.s; v[7] = c.map(n => String.fromCharCode(48 + Math.min(n, 74))).join(''); v[10] = null; v[11] = tr;
     v.base = u; v.ar = t.a;

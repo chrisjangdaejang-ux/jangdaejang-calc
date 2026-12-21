@@ -147,7 +147,8 @@ const lowU = ['11680', '청담동', '청담4차이-편한세상', '135㎡대', 1
   [[Number(months[33] + '15'), 136.4, 9, 345000, 0], [Number(months[33] + '02'), 136.4, 4, 343000, 1], [Number(months[20] + '07'), 136.4, 12, 316000, 0]]];
 check('저거래 판정: 3건 → 범위 표시(3건 미만만 목록 요약)', [M.isFew(lowU), M.isFew(Object.assign(lowU.slice(), { 5: 2 }))], [false, true], 'FEW = 3');
 check('거래 있는 달(최신순, 그 달 중앙 평당가)', M.monthDeals(lowU, months).map(x => [x.at, x.n, x.ppy]), [[months[33], 2, 8361], [months[20], 1, 7658]], 'u[10] 은 오래된 달부터');
-check('마지막 거래 환산', M.lastDeal(lowU, months).price, M.toPrice(8361, 136.4), '그 달 개별 거래(직거래 제외 1건)와 건수(2)가 안 맞으면 환산 그대로');
+check('마지막 거래: 그 달 거래(직거래 포함 2건)와 건수(2)가 맞으면 실제 금액 중앙값', M.lastDeal(lowU, months).price, 344000, '대표 지시 12/21 모든 거래 그대로 — (345,000 + 343,000) ÷ 2');
+check('마지막 거래 환산: 개별 거래 수와 건수가 안 맞으면 환산 그대로', M.lastDeal(Object.assign(lowU.slice(), { 7: cstr(cz.map((v, i) => i === 33 ? 3 : v)) }), months).price, M.toPrice(8361, 136.4), '건수 3 · 개별 2건');
 { // 목동신시가지7 84㎡대(전용 89.05㎡, 1층 전용 타입) — 국토교통부 원자료: 2026.05.20 1층 27억 5,000만, 2026.10.02 1층 30억 5,000만
   const cm = months.map(() => 0); cm[30] = 1; cm[35] = 1;
   const p7 = a => Math.round(a / 89.05 * 3.3058);
@@ -308,7 +309,7 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
     check('[실자료] 청담4차 84㎡대 있음, 점수 자료 없음', !!c4 && c4[9], 0, '');
     check('[실자료] 월별 건수 합 = 거래 수', M.counts(c4[7]).reduce((a, x) => a + x, 0), c4[5], '');
     check('[실자료] 그 달 중앙 평당가 수 = 거래 있는 달 수', c4[10].length, M.counts(c4[7]).filter(x => x > 0).length, '');
-    check('[실자료] 개별 거래(직거래 제외) 수 = 거래 수', c4[11].filter(t => t[4] !== 1).length, c4[5], '');
+    check('[실자료] 개별 거래 수 = 거래 수(엔진 #451 뒤 직거래 포함 · 그 전 자료는 직거래 제외)', [c4[11].length, c4[11].filter(t => t[4] !== 1).length].includes(c4[5]), true, '');
 
     const GJ = JSON.parse(fs.readFileSync(path.join(PDIR, '11680.json'), 'utf8'));
     if (GJ.hist && fs.existsSync(path.join(DIR, GJ.hist.file))) {
@@ -319,9 +320,9 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
       check('[실자료] 은마 84㎡대 전체 기간 마지막 매매 평당가 = 최근 3년 자료 마지막 값', M.toPrice(em[6][em[6].length - 1], em[4]), ht.s[ht.s.length - 1], '같은 3개월 중간값');
       check('[실자료] 은마 84㎡대 전체 기간이 최근 3년보다 김', ht.months.length > 36, true, ht.months[0]);
       const hx = M.highs(em, GJ.hist, 0);
-      check('[실자료] 역대 최고가 ≥ 최근 3년 개별 거래(직거래 제외) 최고가', hx.hi.amt >= Math.max(...em[11].filter(t => t[4] !== 1).map(t => t[3])), true, M.won(hx.hi.amt));
+      check('[실자료] 역대 최고가 ≥ 최근 3년 개별 거래(직거래 제외) 최고가(직거래 포함 기준이어도 성립)', hx.hi.amt >= Math.max(...em[11].filter(t => t[4] !== 1).map(t => t[3])), true, M.won(hx.hi.amt));
       const nh = G.flatMap(u => u[11]).filter(t => t[5] === 1);
-      check('[실자료] 강남구 신고가 거래 있음 · 직거래는 신고가 아님', [nh.length > 0, nh.every(t => t[4] !== 1)], [true, true], nh.length + '건');
+      check('[실자료] 강남구 신고가 거래 있음(엔진 #451 뒤에는 직거래도 신고가가 될 수 있음)', nh.length > 0, true, nh.length + '건');
     }
     const hu = G.find(u => u[9] === 1), su = S.find(x => M.unitKey(x) === M.unitKey(hu));
     check('[실자료] 점수 자료 있는 행의 시세 = 점수용 자료와 같음', [hu[5], hu[6], hu[7]], su && [su[5], su[6], su[7]], '같은 계산');
