@@ -75,4 +75,25 @@ check('date label not mistaken for money label',()=>{
   const r=read('잔금 1억원\n잔금지급일 2027-01-01');
   assert.equal(r.fields.balance.value,100000000); assert.equal(r.fields.closing.value,'2027-01-01');
 });
+for (const x of ['100 200만원','1 2억원','100\t500원','１０　２０만원']) {
+  check('reject merged cells '+x,()=>assert.equal(R.money(x),null));
+}
+for (const x of ['임대차 기간: 2027-01-01 ~ 2028-12-31','계약기간 2027년 1월 1일부터 2028년 12월 31일까지','임대기간 2027.1.1∼2028.12.31']) {
+  check(x,()=>{
+    const r=read(x).fields;
+    assert.equal(r.start.value,'2027-01-01'); assert.equal(r.end.value,'2028-12-31');
+  });
+}
+for(const x of ['2년','2027-02-29~2028-12-31','2028-12-31~2027-01-01','2027-01-01~2028-12-31 연장 가능']){
+  check('ambiguous '+x,()=>{
+    const r=read('임대차기간 '+x).fields;
+    for (const k of ['start','end']) assert.equal(r[k].status,'uncertain');
+  });
+}
+const period='계약기간 2027-01-01~2028-12-31';
+check('weak range',()=>assert.equal(read(period,true).fields.end.status,'uncertain'));
+check('conflicting end',()=>assert.equal(read(period+'\n계약종료일 2029-01-01').fields.end.status,'uncertain'));
+check('no lease on sale',()=>assert.equal(R.read([{text:'매매계약서\n'+period}]).fields.start,undefined));
+check('shop range',()=>assert.equal(R.read([{text:'상가임대차계약서\n'+period}]).fields.end.value,'2028-12-31'));
 console.log(n+' contract import unit checks passed');
+
