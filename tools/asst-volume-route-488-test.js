@@ -19,6 +19,7 @@ const E = { bjd: async () => B, sggName: g => B.g[g], loadPrice: async g => FX['
   t('영양군 거래량: 실제 날짜(첫날~말일)·달 단위 없음', A && /2026년 8월 1일 ~ 2026년 10월 31일/.test(A.card.ex) && !/2026년 8~10월/.test(JSON.stringify(A.card)), A && A.card.ex);
   t('영양군 거래량: 건수 = 표본(직거래 포함) + 직거래 건수 표기', A && A.card.nums[0].v === `${R.length}건(직거래 ${R.filter(r => r[4] === 1).length}건 포함)`, [A && A.card.nums[0], R.length]);
   t('영양군 거래량: 1년 전 같은 때 비교 칸·날짜', A && A.card.nums.some(n => /1년 전 같은 때/.test(n.k) && /2025년 8월 1일 ~ 2025년 10월 31일/.test(n.s)), A && A.card.nums);
+  t('영양군 거래량: 말풍선 글도 실제 날짜·직거래 표기', A && (!A.say || (/2026년 8월 1일 ~ 2026년 10월 31일/.test(A.say) && /직거래 \d+건 포함/.test(A.say))), A && A.say);
   A = await MK.answer('종로구 아파트 거래 많이 줄었어?', E);
   t('종로구 "거래 많이 줄었어?" → 거래량 답', A && A.kind === 'region_volume', A && A.kind);
   A = await MK.answer('종로구 아파트 시세 알려줘', E);
