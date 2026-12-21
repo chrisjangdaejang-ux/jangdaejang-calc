@@ -14359,7 +14359,7 @@ function landVwCall(kind, pnu, rows, page, year, withPnu) {
   if (!key) return { ok: false, why: 'no_key' };
   const host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim(), d = LAND_VW[kind];
   const C0 = CacheService.getScriptCache();
-  if (!withPnu && C0.get('vwdown')) return { ok: false, why: 'connect', msg: 'skip' };   // v192 막힌 뒤 10분은 다시 부르지 않음(한 번 조회에 5번 기다리던 것)
+  if (rows == null && C0.get('vwdown')) return { ok: false, why: 'connect', msg: 'skip' };   // v192 막힌 뒤 10분은 다시 부르지 않음(한 번 조회에 5번 기다리던 것)
   let j;
   try { j = dpGetJson('https://api.vworld.kr/ned/data/' + d.path + '?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host) + '&pnu=' + encodeURIComponent(pnu) + '&format=json&numOfRows=' + (rows || 100) + '&pageNo=' + (page || 1) + (year ? '&stdrYear=' + encodeURIComponent(year) : '')); }
   catch (e) { try { C0.put('vwdown', '1', 600); } catch (e2) {} return { ok: false, why: 'connect', msg: vwSafeMsg(e, key) }; }

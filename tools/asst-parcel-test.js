@@ -22,6 +22,7 @@ ok(AP.want('장흥군 회진면 회진로 400-1 얼마야').kind === 'road', '�
 ok(W('강남구 대치동 101동 1203호 시세') === null, '동·호수는 주소 아님');
 ok(W('대치동 3억이면?') === null && W('평가 3점') === null && W('금리 4% 이동 3번') === null && W('은마 34평 얼마') === null, '금액·평형·흔한 말은 주소 아님');
 ok(W('장흥군 회진리 123-4 양도세') === null, '세금만 묻는 말은 기존 세금 경로');
+ok(W('공시가격 1,800,000,000원짜리 1주택 종부세 계산해 주세요') === null && W('10억짜리 2채') === null && W('회진리 100 시세') === null, "'원짜리 1주택'·읍면 없는 리 한 단어는 주소 아님");
 
 /* 가짜 공적 자료(서버 v192 모양) — 숫자·지번은 가짜 */
 const J0 = { ok: true, v: 192, label: '전남광주통합특별시 장흥군 회진면 회진리 123-4', road: '전남광주통합특별시 장흥군 회진면 회진로 400-1', many: false, asOf: '2026-12-21', stored: [],
@@ -100,6 +101,8 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   const Eapt = Object.assign({}, E, { landAddrFull: async () => ({ ok: true, label: '서울 강남구 대치동 316', emd: '대치동', sgg: '11680', bx: { n: 28, tot: 200000, main: { use: '공동주택', name: '은마아파트', area: 9000, year: 1979 } } }) });
   const AA = await AP.build('서울 강남구 대치동 316 시세', Eapt);
   ok(AA.rewrite === '대치동 은마아파트 시세', '아파트 지번 → 단지 이름 시세 경로');
+  ok((await AP.build('대치동 316번지 은마 공시가격 알려 주세요', Eapt)).rewrite === '대치동 은마 공시가격 알려 주세요' && (await AP.build('대치동 316 전세 시세', Eapt)).rewrite === '대치동 은마아파트 전세 시세', '바꿔 물을 때 묻는 말(공시가격·전세)은 그대로');
+  ok((await AP.build('대치동 316번지 은마 공시가격 알려 주세요', { today: '2026-12-21', landAddrFull: async () => null })) === null, '창구 응답 없음 + 단지 이름 있음 → 기존 경로가 이어 받음');
   const RA = await HY.create({ gw, E: Object.assign({}, E2, Eapt) }).handle('서울 강남구 대치동 316 시세', null, { first: 1, live: false, turns: [] });
   ok(RA && RA.rewrite === '대치동 은마아파트 시세', '혼합 비서도 바꾼 말을 돌려줌(길잡이가 이어서)');
   /* ⑦ 건물 없는 임야(면적·지목 자료 없음) */

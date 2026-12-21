@@ -29,7 +29,7 @@
   function quant(a, q) { const s = a.slice().sort((x, y) => x - y); if (!s.length) return null; const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); }
 
   /* ---------- 1. 주소 알아보기 ---------- */
-  const NOT_NUM = '(?![\\d,.]*\\s*(?:억|만|천|백|평|㎡|m2|제곱|층|호|년|개월|달|세|살|%|프로|퍼|개|채|단지|번째|차|위|등|명|일|시간|분|km|키로|미터|동|호|m\\b))';
+  const NOT_NUM = '(?![\\d,.]*\\s*(?:억|만|천|백|평|㎡|m2|제곱|층|호|년|개월|달|세|살|%|프로|퍼|개|채|단지|번째|차|위|등|명|일|시간|분|km|키로|미터|동|호|주택|세대|가구|필지|건|인|m\\b))';
   const RX_JIBUN = new RegExp('((?:(?:[가-힣]+(?:특별시|광역시|특별자치시|특별자치도|통합특별시|도)|전남광주|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)\\s+)?(?:[가-힣]+(?:시|군|구)\\s*){0,2}(?:[가-힣][가-힣0-9]*(?:읍|면)\\s*)?[가-힣][가-힣0-9]*(?:동|리|가)\\s*(?:산\\s*)?\\d{1,4}(?:\\s*-\\s*\\d{1,4})?)(?:\\s*번지)?' + NOT_NUM);
   const RX_ROAD = new RegExp('((?:(?:[가-힣]+(?:특별시|광역시|특별자치시|특별자치도|통합특별시|도)|전남광주|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)\\s+)?(?:[가-힣]+(?:시|군|구)\\s*){1,2}(?:[가-힣][가-힣0-9]*(?:읍|면)\\s*)?[가-힣0-9]+(?:로|길)\\s*\\d{1,4}(?:\\s*-\\s*\\d{1,3})?)' + NOT_NUM);
   const SGG_RX = /[가-힣](시|군|구)(\s|$)/;
@@ -43,7 +43,7 @@
       const head = m[1].replace(/\s*(산\s*)?\d[\d\s-]*$/, '').trim(), words = head.split(' '), last = words[words.length - 1] || '';
       if (BAD_LAST.test(last) || (/가$/.test(last) && !/\d가$/.test(last))) m = null;   // '평가 3'·'시가 10' — 진짜 '가' 동은 '종로1가'처럼 숫자 뒤
       /* 시·군·구나 읍·면이 함께 있거나, 동·리 이름이 3글자 이상('대치동 316')일 때만 주소 */
-      else if (!SGG_RX.test(head + ' ') && !/[가-힣](읍|면)(\s|$)/.test(head) && last.length < 3) m = null;
+      else if (!SGG_RX.test(head + ' ') && !/[가-힣](읍|면)(\s|$)/.test(head) && (last.length < 3 || !/(동|\d가)$/.test(last) || /짜리$/.test(last))) m = null;
     }
     if (!m) { m = RX_ROAD.exec(s); kind = 'road'; if (m && /(으로|에로|까지)$/.test(m[1].replace(/\s*\d.*$/, ''))) m = null; }
     if (!m) return null;
@@ -65,7 +65,7 @@
   /* ---------- 2. 공적 자료 조회(구글 서버) ---------- */
   async function lookup(addr, E) {
     if (E && typeof E.landAddrFull === 'function') return E.landAddrFull(addr);
-    if (typeof fetch !== 'function') return null;
+    if (typeof fetch !== 'function' || typeof window === 'undefined') return null;   // 시험(node)에서는 바깥 서버를 부르지 않음 — E.landAddrFull 로만
     const r = await fetch(API0() + '?action=landAddr&full=1&addr=' + encodeURIComponent(addr)).catch(() => null);
     return r && r.ok ? r.json().catch(() => null) : null;
   }
@@ -187,6 +187,9 @@
     const P = want(t) || parse(t); if (!P) return null;
     let j = null; try { j = await lookup(P.addr, E); } catch (e) { j = null; }
     const today = String((E && E.today) || new Date().toISOString().slice(0, 10)).replace(/\D/g, '');
+    /* 창구가 응답하지 않을 때, 주소 말고도 단지 이름 같은 말이 있으면('대치동 316번지 은마 공시가격') 기존 경로가 이어 받게 */
+    const restW = String(t || '').replace(P.addr, ' ').replace(/번지|시세|얼마|가격|매매가|알려\s*주?(세요|줘)?|주세요|좀|정보|조회|확인|이에요|인가요|[?？.!~]/g, ' ').replace(/\s+/g, '').trim();
+    if ((!j || (!j.ok && j.err !== 'notfound' && j.err !== 'addr')) && restW.length >= 2) return null;
     if (!j || !j.ok) {
       const nf = j && (j.err === 'notfound' || j.err === 'addr');
       return { msgs: [{ who: 'bot', hy: { kind: 'ai', t: nf ? `말씀하신 주소(${P.addr})를 주소 검색에서 찾지 못했어요. 시·군·구와 읍·면·동(리), 번지를 함께 적어 주시면 바로 다시 찾아볼게요. 도로명 주소(예: ○○로 12)로 적으셔도 돼요.`
@@ -195,7 +198,11 @@
     }
     const kind = kindOf(j), bx = j.bx || {}, b = bx.main || j.bld || null, f = j.feat || {};
     /* 아파트(공동주택)는 단지 시세 경로가 정확(같은 단지·같은 평형 실거래) — 건물 이름으로 바꿔 물음 */
-    if (kind === 'apt' && b && b.name) return { rewrite: `${j.emd ? j.emd + ' ' : ''}${b.name} 시세`, j };
+    if (kind === 'apt' && b && b.name) {   // 묻는 말(시세·공시가격·전세…)은 그대로 두고 주소만 '동 + 단지 이름'으로
+      const said = String(t || '').replace(P.addr, ' ').split(/\s+/).some(w => w.length >= 2 && String(b.name).indexOf(w.replace(/(아파트|은|는|이|가)$/, '')) === 0 && w.replace(/(아파트|은|는|이|가)$/, '').length >= 2);   // '316번지 은마 공시가격' — 단지 이름을 이미 말함
+      const nm2 = said && j.emd ? j.emd : `${j.emd ? j.emd + ' ' : ''}${b.name}`, rw = String(t || '').replace(new RegExp(P.addr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '\\s*-\\s*').replace(/ /g, '\\s*') + '(\\s*번지)?'), nm2).replace(/\s+/g, ' ').trim();
+      return { rewrite: rw === nm2 ? `${j.emd ? j.emd + ' ' : ''}${b.name} 시세` : rw, j };
+    }
     const atchArea = (bx.atch || []).reduce((s, a) => s + (+a.area || 0), 0), atchMiss = (bx.atch || []).some(a => !(+a.area > 0));
     let land = 0, landNote = '';
     if (+f.area > 0) { land = +f.area + atchArea; if (atchArea) landNote = `본 필지 ${nk1(f.area)}㎡ + 부속 필지 ${nk1(atchArea)}㎡`; }
