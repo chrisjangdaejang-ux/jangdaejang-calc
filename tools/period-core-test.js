@@ -53,7 +53,7 @@ const win2 = O.priceWindow([files2.v, files2.o], "2026-12-19/202611"), sr2 = O.r
 check('⑤ 원룸 시세: 날짜 창 안(12/1~11/30, 신고 중인 11월 포함) 40·50·60·70 → 중간값 55 · 창 밖(전 해 11/30) 1 뺌', sr2.wolse.n === 4 && sr2.wolse.rent.med === 55 && sr2.from === '20251201' && sr2.to === '20261130', { n: sr2.wolse.n, med: sr2.wolse.rent.med, from: sr2.from, to: sr2.to });
 check('⑤ 원룸 창: 파일 끝이 다르면 가장 이른 끝(모든 파일이 같은 기간을 덮게)', O.priceWindow([{ to: '202612' }, { to: '202611' }], '2026-12-19').to === '20261130' && O.priceWindow([{ to: '202612' }], '2026-12-19').to === '20261219');
 const mapH = rd('map/index.html'), sp = rd('assets/stats-page.js');
-check('⑤ 지도 거래량: 실제 날짜 글(volLabel) — 출처·구 상세·순위 머리', /function volL\(\)\{[^\n]*PDC\.volLabel\(RC\.ymAdd\(vt, -1\), 12, IX\.updated\)/.test(mapH) && /data-n="volPeriod">\$\{esc\(VL\.text\)\}/.test(mapH) && /구별 거래량 증감\(\$\{VLh\.span\} 계약\)/.test(mapH) && /출처: 국토교통부 아파트 매매 실거래가\(직거래 제외\)\. \$\{esc\(VL\.text\)\}/.test(mapH));
+check('⑤ 지도 거래량: 실제 날짜 글(volLabel) — 출처·구 상세·순위 머리', /function volL\(\)\{[^\n]*PDC\.volLabel\(RC\.ymAdd\(vt, -1\), 12, IX\.updated\)/.test(mapH) && /data-n="volPeriod">\$\{esc\(VL\.text\)\}/.test(mapH) && /구별 거래량 증감\(\$\{VLh\.span\} 계약\)/.test(mapH) && /출처: 국토교통부 아파트 매매 실거래가\(\$\{DIR\}\)\. \$\{esc\(VL\.text\)\}/.test(mapH));
 check('⑤ 통계 화면: 실제 날짜 글(volLabel) + 1년 전 같은 기간 날짜', /PDv\.volLabel\(v\.to,v\.months\|\|\+\$\('months'\)\.value,v\.asOf\)/.test(sp) && /pt\.id='periodText'/.test(sp) && /'1년 전 같은 기간: '\+PDv\.dayKo\(VL\.yago\.from\)/.test(sp));
 const map = rd('map/index.html'), st2 = rd('stats/index.html'), idx = rd('index.html');
 check('④ 지도: period-core 를 region-core 보다 먼저', map.indexOf('period-core.js') > 0 && map.indexOf('period-core.js') < map.indexOf('region-core.js'));
