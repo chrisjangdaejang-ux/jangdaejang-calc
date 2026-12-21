@@ -74,6 +74,7 @@
   /** 건물 주용도 → 비교할 실거래 종류 */
   function kindOf(j) {
     const b = (j && j.bx && j.bx.main) || (j && j.bld) || null, use = String((b && (b.use + ' ' + (b.useEtc || ''))) || '');
+    if (j && j.bx && j.bx.apt && j.bx.apt.name) return 'apt';   // 단지 안 가장 큰 동이 상가여도 아파트 단지
     if (!b) return 'land';
     if (/아파트|공동주택/.test(use) && !/다세대|연립/.test(use)) return 'apt';
     if (/다세대|연립/.test(use)) return 'villa';
@@ -179,7 +180,7 @@
     });
   }
   const COMP_HEAD = { land: ['계약일', '위치(지번 일부 가림)', '지목·용도지역', '면적', '거래 금액', '3.3㎡당'], other: ['계약일', '위치(지번 일부 가림)', '용도·용도지역', '대지', '연면적', '거래 금액', '대지 3.3㎡당', '연면적 3.3㎡당'] };
-  const J2 = (w, a, b) => { const c = String(w || '').charCodeAt(String(w || '').length - 1) - 0xac00; return w + (c >= 0 && c <= 11171 && c % 28 ? a : b); };
+  const J2 = (w, a, b) => { const z = String(w || ''), d = z.slice(-1); if (/\d/.test(d)) return z + ('013678'.indexOf(d) >= 0 ? a : b); const c = z.charCodeAt(z.length - 1) - 0xac00; return z + (c >= 0 && c <= 11171 && c % 28 ? a : b); };   // 숫자로 끝나면 읽는 소리로(1901-11은)
 
   /** 조회·비교·추정 → 화면 답 한 칸(hy) + AI 근거(pre, 지번 없음) + 대화 상태(st, 숫자만) */
   // Registration and comparison scope are independent of physical building use.
@@ -277,8 +278,10 @@
         : '건축물대장·공시지가를 대신 받아 오는 공적 자료 창구가 지금 응답하지 않아요. 잠시 뒤 같은 주소로 다시 물어봐 주세요. 그동안 아래 공식 조회에서 바로 확인할 수도 있어요.',
         src: nf ? [] : [{ t: '부동산 공시가격 알리미', url: 'https://www.realtyprice.kr/' }, { t: '세움터(건축물대장)', url: 'https://www.eais.go.kr/' }] } }], st: null, pre: null, fail: nf ? 'notfound' : 'down' };
     }
-    const kind = kindOf(j), bx = j.bx || {}, b = bx.main || j.bld || null, f = j.feat || {};
+    const kind = kindOf(j), bx = j.bx || {}, f = j.feat || {};
+    let b = bx.main || j.bld || null;
     /* 아파트(공동주택)는 단지 시세 경로가 정확(같은 단지·같은 평형 실거래) — 건물 이름으로 바꿔 물음 */
+    if (kind === 'apt' && bx.apt && bx.apt.name) b = Object.assign({}, b || {}, { name: bx.apt.name });
     if (kind === 'apt' && b && b.name) {   // 묻는 말(시세·공시가격·전세…)은 그대로 두고 주소만 '동 + 단지 이름'으로
       const said = String(t || '').replace(P.addr, ' ').split(/\s+/).some(w => w.length >= 2 && String(b.name).indexOf(w.replace(/(아파트|은|는|이|가)$/, '')) === 0 && w.replace(/(아파트|은|는|이|가)$/, '').length >= 2);   // '316번지 은마 공시가격' — 단지 이름을 이미 말함
       const nm2 = said && j.emd ? j.emd : `${j.emd ? j.emd + ' ' : ''}${b.name}`, rw = String(t || '').replace(new RegExp(P.addr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '\\s*-\\s*').replace(/ /g, '\\s*') + '(\\s*번지)?'), nm2).replace(/\s+/g, ' ').trim();
@@ -356,7 +359,7 @@
     const luAll = (landS ? landS.rows : []).map(r => perPy(r.amt, r.area)).filter(Boolean);
     const miss = [].concat(pr.length ? [] : ['개별공시지가(공적 창구 응답 없음)'], f.jimok ? [] : ['지목·도로 접면·토지 모양(토지특성 응답 없음)'], ['같은 지번의 과거 거래(공개 실거래는 지번 일부를 가려 이 필지 거래인지 구분 못 함)'], shop ? ['실제 월세·보증금·공실(사용자에게 물어야 함)'] : [], ['상권·유동 인구·개발 계획(이 답에는 조회하지 않음)']);
     const bundle = {
-      종류: '근거 묶음 — 이 질문의 대상 물건 자료(집예보 조회). 이 값과 이 값으로 한 계산만 숫자로 쓰기',
+      종류: '근거 묶음 — 이 질문의 대상 물건 자료(집예보 조회). 이 값과 이 값으로 한 계산만 숫자로 쓰고, 금액은 여기 적힌 글자 그대로 옮기기',
       대상: { 지역: region, 물건: KIND_T[kind] || kind, 대지_m2: land ? Math.round(land * 10) / 10 : null, 대지_출처: landNote || '건축물대장', 지목: f.jimok || null, 용도지역: zone || null,
         건물: b ? { 주용도: b.use, 구조: b.struct, 지상층: b.floors || null, 연면적_m2: floor || null, 사용승인: b.day || b.year || null, 경과_년: age, 주차_대: bx.park || null, 층별: (bx.floors || []).slice(0, 4).map(x => `${x[1]}층 ${x[2]} ${x[3]}㎡`) } : null,
         출처: '국토교통부 건축물대장(건축HUB)·토지특성', 조회일: j.asOf || '' },
@@ -365,7 +368,7 @@
         가장_최근: shown.map(r => ({ 계약일: dKo(r.date), 구분: r.direct === 1 ? '직거래' : '중개', 용도: r.sub || '', 용도지역: r.zone || '', 대지: r.land || (kind === 'land' ? r.area : null), 연면적: kind === 'land' ? null : r.area, 금액: r.amt, 대지_3_3당: Math.round(perPy(r.amt, r.land || (kind === 'land' ? r.area : null)) || 0) || null, 연면적_3_3당: kind === 'land' ? null : Math.round(perPy(r.amt, r.area) || 0) || null })),
         중간값_대지_3_3당: (() => { const v = S.rows.map(r => perPy(r.amt, r.land || (kind === 'land' ? r.area : null))).filter(Boolean); return v.length ? Math.round(quant(v, 0.5)) : null; })() },
       같은_동네_대지_거래: luAll.length ? { 범위: `${landS.scope} 지목 대, 최근 ${landS.w}년 ${luAll.length}건`, '3_3당_만원_25_50_75퍼센트': [quant(luAll, 0.25), quant(luAll, 0.5), quant(luAll, 0.75)].map(x => Math.round(x)) } : null,
-      집예보_추정: est ? { 성격: '현재 비교 추정(미래 예측 아님)', 방법: est.M.map(m => `${m.t}: ${m.calc} → ${eok(roundMan(m.lo))}~${eok(roundMan(m.hi))} 원`), 종합: `약 ${won(est.mid)} 전후`, 건물값_근거: est.M.some(m => m.k === 'split') ? '행정안전부 건물 시가표준액 산정 기준(신축가격기준액 × 구조·용도 × 잔가율) — 보수적' : null } : '면적 자료가 모자라 추정 못 함',
+      집예보_추정: est ? { 성격: '현재 비교 추정(미래 예측 아님)', 방법: est.M.map(m => `${m.t}: ${m.calc} → ${won(roundMan(m.lo))}~${won(roundMan(m.hi))}`), 종합: `약 ${won(est.mid)} 전후`, 건물값_근거: est.M.some(m => m.k === 'split') ? '행정안전부 건물 시가표준액 산정 기준(신축가격기준액 × 구조·용도 × 잔가율) — 보수적' : null } : '면적 자료가 모자라 추정 못 함',
       수익률_역산: shop && est ? '월 임대료 × 12 ÷ 수익률(5·6·7%) — 표에 있음, 보증금·공실·비용 제외' : null,
       누락_한계: miss,
       답_방식: '화면에 같은 표가 이미 보임. 표를 되풀이하지 말고 일반 상담처럼 비교·해석(대지 크기·경과 연수·용도 차이)·판단(어느 방법이 더 맞는지)·위험·한계를 충분히 쓰고, 마지막에 정확도를 높일 질문 1개. 인근 거래를 이 필지 거래처럼 말하지 않기. 미래 가격 예측 금지'
