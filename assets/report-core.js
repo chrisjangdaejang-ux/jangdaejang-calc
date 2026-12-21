@@ -118,14 +118,16 @@ function rpNet(price, loan) {
   if (!(price > 0) || !(loan >= 0) || !isFinite(loan)) return null;
   return { net: price - loan, ratio: Math.round(loan / price * 1000) / 10 };
 }
-/** 층 참고값: 같은 단지·같은 평형 실거래(price/{구}.json units[11]) 가운데 내 층 ±3층 · 최근 1년 · 직거래 뺀 거래의 중간값. 3건 미만이면 null */
+/** 층 참고값: 같은 단지·같은 평형 실거래(price/{구}.json units[11]) 가운데 내 층 ±3층 · 최근 1년 거래(직거래 포함 — 대표 12/21 '모든 거래 그대로')의 중간값.
+    nx = 그중 직거래 수(화면이 'N건(직거래 M건 포함)'으로 밝힘). 3건 미만이면 med null */
 function rpFloorRef(trades, fl, today) {
   fl = Math.round(Number(fl)); if (!isFinite(fl) || fl < -5 || fl > 120 || !Array.isArray(trades)) return null;
   const t = String(today || '').replace(/-/g, ''), lo = (+t.slice(0, 4) - 1) * 10000 + +t.slice(4, 8);
-  const v = trades.filter(x => Array.isArray(x) && x[0] >= lo && x[4] !== 1 && x[2] != null && Math.abs(x[2] - fl) <= RP_FLOOR_NEAR && x[3] > 0).map(x => x[3]).sort((a, b) => a - b);
-  if (v.length < RP_FLOOR_MIN) return { n: v.length, med: null };
+  const use = trades.filter(x => Array.isArray(x) && x[0] >= lo && x[2] != null && Math.abs(x[2] - fl) <= RP_FLOOR_NEAR && x[3] > 0);
+  const v = use.map(x => x[3]).sort((a, b) => a - b), nx = use.filter(x => x[4] === 1).length;
+  if (v.length < RP_FLOOR_MIN) return { n: v.length, nx: nx, med: null };
   const n = v.length, med = n % 2 ? v[(n - 1) / 2] : Math.round((v[n / 2 - 1] + v[n / 2]) / 2);
-  return { n: n, med: med, lo: v[0], hi: v[n - 1] };
+  return { n: n, nx: nx, med: med, lo: v[0], hi: v[n - 1] };
 }
 /** 메일에 실을 집: 내 집(homes) 먼저, 관심 단지(favs) 다음, 같은 집은 한 번, RP_MAX 곳까지 */
 function rpPlaces(homes, favs) {

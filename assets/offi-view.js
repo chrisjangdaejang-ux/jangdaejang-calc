@@ -108,7 +108,7 @@
       ${n && n.bld ? `<p class="note" style="margin-top:8px">건물 ${n.bld.toLocaleString()}곳 · 매매 ${n.trades.toLocaleString()}건 · 전월세 ${n.rents.toLocaleString()}건 (${ymL(OX.from && OX.from.trade || OX.hm)}~${ymL(OX.to)})</p>` : ''}
     </section>
     <section id="ofRes" hidden aria-live="polite"></section>
-    <p class="disc">자료: ${esc(((OX && OX.src) || {}).trade || '국토교통부 오피스텔 매매 실거래가')} · ${esc(((OX && OX.src) || {}).rent || '국토교통부 오피스텔 전월세 실거래가')}. 해제(취소) 신고된 거래는 빼고, 직거래는 목록에만 보여 주고 시세 계산에서는 빼요. 원자료에는 주거용·업무용 구분이 없어요. 임대수익률은 세금·관리비·공실·중개보수를 빼기 전 '표면 수익률'이에요.</p>`;
+    <p class="disc">자료: ${esc(((OX && OX.src) || {}).trade || '국토교통부 오피스텔 매매 실거래가')} · ${esc(((OX && OX.src) || {}).rent || '국토교통부 오피스텔 전월세 실거래가')}. 해제(취소) 신고된 거래는 빼고, 직거래는 시세·최고가 계산에 넣고 목록에 '직거래'로 표시해요. 원자료에는 주거용·업무용 구분이 없어요. 임대수익률은 세금·관리비·공실·중개보수를 빼기 전 '표면 수익률'이에요.</p>`;
     const first = ['서울', '경기', '인천'];
     const list = [...IX.sido].sort((a, b) => { const ia = first.indexOf(a.short), ib = first.indexOf(b.short); return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib) || a.name.localeCompare(b.name, 'ko'); });
     $('ofSd').innerHTML = list.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
@@ -297,7 +297,8 @@
     const y = u.y, ex = O.example(u), s = OX.sgg[S.g] || {}, pass = O.passed(OX);
     const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
     const tr = O.trades(u), rn = O.rents(u), hasJ = O.histOf(u, j).j.some(v => v > 0);
-    const hiBox = (k, h) => h ? `<div><div class="k">${k}</div><div class="v">${won(h[0])}</div><div class="d">${ymL(String(h[1]).slice(0, 6))} · 전용 ${h[2]}㎡</div></div>` : '';
+    const hiBox = (k, h) => h ? `<div><div class="k">${k}</div><div class="v">${won(h[0])}</div><div class="d">${ymL(String(h[1]).slice(0, 6))} · 전용 ${h[2]}㎡${h[3] === 1 ? ' · 직거래' : ''}</div></div>` : '';
+    const nTr = tr.length, nDir = tr.filter(t => t.direct).length;   // 최근 3년 매매 수·그중 직거래(대표 12/21 '모든 거래 그대로')
     const sdId = sdOf(S.g);
     const jeonse = `../jeonse/?k=o&sd=${encodeURIComponent(sdId)}&g=${encodeURIComponent(S.g)}&d=${encodeURIComponent([u.d, u.j, u.n].join('|'))}`;
     const sc = u.sc && pass.filter(h => u.sc[h] != null);
@@ -315,7 +316,7 @@
       </div>
       ${u.hi ? (u.hi1 && u.hi1[0] === u.hi[0] && String(u.hi1[1]) === String(u.hi[1]) ? `<div class="hib">${hiBox(`최고가 (${ymK((OX.from && OX.from.trade) || j.hm)} 이후) · 최근 1년 안`, u.hi)}</div>` : `<div class="hib">${hiBox(`최고가 (${ymK((OX.from && OX.from.trade) || j.hm)} 이후)`, u.hi)}${hiBox('최근 1년 최고가', u.hi1)}</div>`) : ''}
       ${/* 숫자 먼저, 설명은 그 아래(대표 12/6 화면 배열 원칙) */ ''}${narO(S.g, u, 'narOu')}
-      <p class="basis"><b>계산 근거</b> · 시세 = 이 건물 최근 3개월 매매 실거래의 전용 ㎡당 가격 중간값 × 대표 전용 ${u.a}㎡ (100만 원 단위 반올림, 직거래 제외) · 1년·3년 변동 = 같은 방식으로 12·36개월 전 달과 비교 · 최고가 = 수집한 실거래 중 직거래를 뺀 가장 높은 거래.</p>
+      <p class="basis"><b>계산 근거</b> · 시세 = 이 건물 최근 3개월 매매 실거래의 전용 ㎡당 가격 중간값 × 대표 전용 ${u.a}㎡ (100만 원 단위 반올림, 직거래 포함) · 1년·3년 변동 = 같은 방식으로 12·36개월 전 달과 비교 · 최고가 = 수집한 실거래(직거래 포함) 중 가장 높은 거래.</p>
     </div>
 
     <div class="panel">
@@ -355,9 +356,9 @@ ${rentPanel(u, j)}
       <ul class="why" style="font-size:14px">${['1', '2', '3'].map(h => `<li>${esc(O.btText(OX.bt && OX.bt[h], h))}</li>`).join('')}</ul>
     </div>
 
-    <div class="panel"><h2>최근 매매 실거래<small>국토교통부 실거래 신고 그대로예요(최근 3년, 최신순).</small></h2>
+    <div class="panel"><h2>최근 매매 실거래<small>국토교통부 실거래 신고 그대로예요(최근 3년 ${nTr.toLocaleString('ko-KR')}건${nDir ? `(직거래 ${nDir.toLocaleString('ko-KR')}건 포함)` : ''}, 최신순).</small></h2>
       ${tr.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용</th><th class="num">층</th><th class="num">거래금액</th></tr></thead><tbody>${tradeRows(tr, 30, t => `<tr><td>${esc(t.date)}</td><td class="num">${t.area}㎡</td><td class="num">${t.floor != null ? t.floor + '층' : '-'}</td><td class="num">${t.hi ? '<span class="jps-new">신고가</span> ' : ''}<b>${won(t.amt)}</b>${t.direct ? '<br><small class="jps-dir">직거래</small>' : ''}</td></tr>`)}</tbody></table></div>${tradeMore(tr, 30)}
-      <p class="basis"><span class="jps-new">신고가</span> = 그 전까지 같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 제외).${tr.length > 30 ? ` 공개된 매매 거래 ${tr.length}건을 더보기로 확인할 수 있어요.` : ''}</p>` : '<p class="note">최근 3년 매매 거래가 없어요.</p>'}
+      <p class="basis"><span class="jps-new">신고가</span> = 그 전까지 같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 포함 — 직거래는 금액 아래에 표시).${tr.length > 30 ? ` 공개된 매매 거래 ${tr.length}건을 더보기로 확인할 수 있어요.` : ''}</p>` : '<p class="note">최근 3년 매매 거래가 없어요.</p>'}
     </div>
 
     <div class="panel"><h2>최근 월세 계약<small>수익률 계산에 쓴 실제 계약이에요(최근 3년, 최신순). 동·호수 같은 개인정보는 원자료에도 없어요.</small></h2>

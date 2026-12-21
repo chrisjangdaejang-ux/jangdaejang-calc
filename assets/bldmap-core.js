@@ -79,8 +79,8 @@
       return true;
     });
   }
-  /** 시세에 쓰는 거래 = 직거래·지분 거래가 아닌 것(상가·건물 탭과 같은 기준) */
-  const plain = d => !(d.flag & 3);
+  /** 시세에 쓰는 거래 = 지분 거래가 아닌 것(직거래 포함 — 대표 12/21 '모든 거래 그대로', 상가·건물 탭과 같은 기준) */
+  const plain = d => !(d.flag & 2);
 
   /* ---------- 글자 ---------- */
   /** 만원 → 지도 말풍선용 짧은 금액: 125000 → '12.5억', 9500 → '9,500만' */
@@ -105,7 +105,7 @@
   function fmtArea(a) { return a == null ? '-' : (Math.round(a * 10) / 10).toLocaleString('ko-KR') + '㎡'; }
 
   /* ---------- 묶기 ---------- */
-  /** 동별 묶음: [{dong, n, nk:{c,g}, med(단가 가운데 — 직거래·지분 제외), tmed(총액 가운데), last, list}] — 거래 많은 순 */
+  /** 동별 묶음: [{dong, n, nk:{c,g}, med(단가 가운데 — 직거래 포함·지분 제외), tmed(총액 가운데), last, list}] — 거래 많은 순 */
   function byDong(list, mode, basis) {
     const M = new Map();
     list.forEach(d => { let o = M.get(d.dong); if (!o) M.set(d.dong, o = { dong: d.dong, n: 0, nk: { c: 0, g: 0 }, list: [], last: 0 }); o.n++; o.nk[d.k]++; o.list.push(d); if (d.date > o.last) o.last = d.date; });
@@ -113,7 +113,7 @@
     out.forEach(o => { o.list.sort((a, b) => b.date - a.date || b.amt - a.amt); o.med = stat(o.list, mode, basis); });
     return out.sort((a, b) => b.n - a.n || (a.dong < b.dong ? -1 : 1));
   }
-  /** 가운데값(말풍선·카드): 총액이면 총액 가운데, 단가면 단가 가운데 — 직거래·지분 거래는 뺌. 3건 미만이면 null(한두 건 값이 그대로 드러나 대표값으로 쓰기 어려움) */
+  /** 가운데값(말풍선·카드): 총액이면 총액 가운데, 단가면 단가 가운데 — 직거래 포함, 지분 거래는 뺌. 3건 미만이면 null(한두 건 값이 그대로 드러나 대표값으로 쓰기 어려움) */
   function stat(list, mode, basis) {
     const v = list.filter(plain).map(d => mode === 't' ? d.amt : unitPrice(d, mode, basis));
     const ok = v.filter(x => x != null);
@@ -135,7 +135,7 @@
     return null;
   }
 
-  /** 단가 분포 점 그림(SVG 글자): 가로 = 계약일, 세로 = 단가 — 거래 한 점씩, 색 = 종류. 직거래·지분 거래는 뺌. 점이 3개보다 적으면 '' */
+  /** 단가 분포 점 그림(SVG 글자): 가로 = 계약일, 세로 = 단가 — 거래 한 점씩, 색 = 종류. 직거래 포함, 지분 거래는 뺌. 점이 3개보다 적으면 '' */
   function scatter(list, mode, basis, W, H) {
     W = W || 340; H = H || 170;
     const pts = list.filter(plain).map(d => ({ d, v: unitPrice(d, mode === 't' ? 'm' : mode, basis) })).filter(o => o.v != null);

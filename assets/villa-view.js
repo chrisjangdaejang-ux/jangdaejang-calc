@@ -269,7 +269,7 @@
   function dongPanel(b, few) {
     const s = V.dongSum(DOC, H, b.d), nm = `${b.d} 빌라`;
     const rows = [];
-    if (s && s.n != null) rows.push(`<div class="st"><div class="k">${esc(nm)} 최근 1년 매매</div><div class="v">${fmt(s.n)}건</div><div class="d">거래된 건물 ${fmt(s.nb)}곳 · 직거래 제외</div></div>`,
+    if (s && s.n != null) rows.push(`<div class="st"><div class="k">${esc(nm)} 최근 1년 매매</div><div class="v">${fmt(s.n)}건${s.nx ? `<small>(직거래 ${fmt(s.nx)}건 포함)</small>` : ''}</div><div class="d">거래된 건물 ${fmt(s.nb)}곳${s.nx == null ? '' : ' · 직거래 포함'}</div></div>`,
       `<div class="st"><div class="k">${esc(nm)} 거래가 중간값</div><div class="v">${won(s.price)}</div><div class="d">최근 1년</div></div>`,
       `<div class="st"><div class="k">${esc(nm)} 전용 ㎡당 가격</div><div class="v">${M.manS(s.ppm)} 원</div><div class="d">이 건물 전용 ${CUR.area}㎡로 환산하면 약 ${won(Math.round(s.ppm * CUR.area / 100) * 100)}</div></div>`);
     if (s && s.landPy) rows.push(`<div class="st"><div class="k">${esc(nm)} 대지지분 평당가</div><div class="v">${M.manS(s.landPy.m)} 원</div><div class="d">최근 1년 중간값 · ${fmt(s.landPy.c)}건</div></div>`);
@@ -290,9 +290,9 @@
     const h = hist(), last = V.latest(h.s, h.months), any = V.lastAny(h.s, h.months);
     const c1 = M.changeBack(h.s, h.months, 12), c3 = M.changeBack(h.s, h.months, 36);
     const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '-';
-    const hi = V.highs(tr, to), n1 = V.n12(tr, to), few = M.isFew({ 5: n1 }) ? { n: n1 } : null;
+    const hi = V.highs(tr, to), n1 = V.n12(tr, to), nx1 = V.nx12(tr, to), few = M.isFew({ 5: n1 }) ? { n: n1 } : null;
     const sg = sgOf(S.g), lt = tr.list[0];
-    const hiBox = (k, x) => x ? `<div><div class="k">${k}</div><div class="v">${won(x.amt)}</div><div class="d">${ymL(x.ymd.slice(0, 6))} · 전용 ${x.area}㎡</div></div>` : '';
+    const hiBox = (k, x) => x ? `<div><div class="k">${k}</div><div class="v">${won(x.amt)}</div><div class="d">${ymL(x.ymd.slice(0, 6))} · 전용 ${x.area}㎡${x.direct ? ' · 직거래' : ''}</div></div>` : '';
     const hiFrom = tr.full ? ((H && H.hm) || VX.hm) : VX.from;
     const MJ = window.JDJ_MAPJ, mjo = { kind: 'v', g: S.g, dong: b.d, jibun: b.j, name: V.nameOf(b), price: b.p, ll: Array.isArray(b.xy) ? [b.xy[1], b.xy[0]] : null };
     const sc = V.scoreHead(VX, b), fill = V.fillNote(VX);
@@ -304,10 +304,10 @@
         <div class="st key"><div class="k">최근 거래가</div><div class="v">${lt ? won(lt.amt) : '-'}</div><div class="d">${lt ? `${esc(lt.date)} · 전용 ${lt.area}㎡${lt.floor != null ? ` · ${lt.floor}층` : ''}${lt.direct ? ' · 직거래' : ''}` : '최근 매매가 없어요'}</div></div>
         <div class="st"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${area}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '확인 불가'}</div><div class="d">${last ? ymL(last.at) + ' 기준 · 3개월 거래 중간값' : any ? ymL(any.at) + ' · 최근 3개월 거래 없음' : '거래가 적어요'}</div></div>
         <div class="st"><div class="k">대지권(대지지분)</div><div class="v">${b.l ? `${b.l}㎡` : '확인 불가'}</div><div class="d">${b.l ? `약 ${py(b.l)}평${b.pp ? ` · 대지지분 평당가 ${M.manS(b.pp)} 원` : ''}` : '최근 거래 신고에 대지권 면적이 없어요'}</div></div>
-        <div class="st"><div class="k">최근 1년 매매</div><div class="v">${n1}건</div><div class="d">1년 변동 ${chTxt(c1)} · 3년 ${chTxt(c3)}</div></div>
+        <div class="st"><div class="k">최근 1년 매매</div><div class="v">${n1}건${nx1 ? `<small>(직거래 ${nx1}건 포함)</small>` : ''}</div><div class="d">1년 변동 ${chTxt(c1)} · 3년 ${chTxt(c3)}</div></div>
       </div>
       ${hi.hi ? (V_SAME(hi.hi, hi.hi1) ? `<div class="hib">${hiBox(`최고가 (${ymK(hiFrom)} 이후) · 최근 1년 안`, hi.hi)}</div>` : `<div class="hib">${hiBox(`최고가 (${ymK(hiFrom)} 이후)`, hi.hi)}${hiBox('최근 1년 최고가', hi.hi1)}</div>`) : ''}
-      <p class="basis"><b>계산 근거</b> · 시세 = 이 건물의 그 달까지 3개월 매매 실거래 전용 ㎡당 가격 중간값 × 대표 전용 ${area}㎡ (100만 원 단위 반올림${tr.full ? ', 직거래 제외' : ''}) · 1년·3년 변동 = 같은 방식으로 12·36개월 전 달과 비교 · 최고가 = ${tr.full ? '수집한 실거래 중 직거래를 뺀 가장 높은 거래' : '최근 3년 실거래 중 가장 높은 거래'} · 대지권 = 이 건물 최근 거래 신고에 적힌 땅 지분 면적.</p>
+      <p class="basis"><b>계산 근거</b> · 시세 = 이 건물의 그 달까지 3개월 매매 실거래 전용 ㎡당 가격 중간값 × 대표 전용 ${area}㎡ (100만 원 단위 반올림, 직거래 포함) · 1년·3년 변동 = 같은 방식으로 12·36개월 전 달과 비교 · 최고가 = ${tr.full ? '수집한 실거래(직거래 포함) 중 가장 높은 거래' : '최근 3년 실거래 중 가장 높은 거래'} · 대지권 = 이 건물 최근 거래 신고에 적힌 땅 지분 면적.</p>
     </div>
     ${few ? dongPanel(b, few) : ''}
     <div class="panel">
@@ -328,7 +328,7 @@
     </div>
     <div class="panel"><h2>최근 매매 실거래<small>국토교통부 실거래 신고 그대로예요(최신순).</small></h2>
       ${tr.list.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·대지권</th><th class="num">층</th><th class="num">거래금액</th></tr></thead><tbody>${tradeRows(tr.list, 30, t => `<tr><td>${esc(t.date)}</td><td class="num">${t.area}㎡${t.land ? `<br><small>대지 ${t.land}㎡</small>` : ''}</td><td class="num">${t.floor != null ? t.floor + '층' : '-'}</td><td class="num">${t.hi ? '<span class="jps-new">신고가</span> ' : ''}<b>${won(t.amt)}</b>${t.direct ? '<br><small class="jps-dir">직거래</small>' : ''}</td></tr>`)}</tbody></table></div>${tradeMore(tr.list, 30)}
-      <p class="basis">${tr.full ? `<span class="jps-new">신고가</span> = 그 전까지 같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우예요(수집 자료 기준, 직거래 제외).${tr.list.length > 30 ? ` 공개된 매매 거래 ${tr.list.length}건을 더보기로 확인할 수 있어요.` : ''}` : `지금은 최근 3년 거래를 ${tr.list.length}건까지 보여 드려요. 신고가 표시는 다음 자료 갱신부터 수집한 모든 기간의 거래와 비교해 붙여요.`}</p>` : '<p class="note">최근 3년 매매 거래가 없어요.</p>'}
+      <p class="basis">${tr.full ? `<span class="jps-new">신고가</span> = 그 전까지 같은 전용면적에서 가장 높았던 값보다 비싸게 거래된 경우예요(수집 자료 기준, 직거래 포함 — 직거래는 금액 아래에 표시).${tr.list.length > 30 ? ` 공개된 매매 거래 ${tr.list.length}건을 더보기로 확인할 수 있어요.` : ''}` : `지금은 최근 3년 거래를 ${tr.list.length}건까지 보여 드려요. 신고가 표시는 다음 자료 갱신부터 수집한 모든 기간의 거래와 비교해 붙여요.`}</p>` : '<p class="note">최근 3년 매매 거래가 없어요.</p>'}
     </div>
     ${window.JDJ_CM ? JDJ_CM.slot({ t: 'v', g: S.g, d: b.d, k: key, n: V.nameOf(b) }) : ''}
     ${window.JDJ_CS ? JDJ_CS.slot({ gu: (((VX.sido[S.si] || { g: [] }).g.find(x => x.c === S.g)) || {}).n || '' }) : ''}

@@ -430,10 +430,10 @@ body.bm .mwrap{background:#EEF1F4}
       const d = (dealsOf(o.g) || []).filter(x => x.dong === o.dong).sort((a, b) => b.date - a.date || b.amt - a.amt);
       const um = unitMode();
       const box = k => { const l = d.filter(x => x.k === k); if (!S.types[k]) return ''; const m = BC.stat(l, um, S.bs);
-        return `<div><div class="k"><span class="bm-dots" aria-hidden="true"><i style="background:${T[k].color}"></i></span>${T[k].name}</div><div class="v">${l.length.toLocaleString()}건</div><div class="d">${m != null ? `${esc(BC.modeName(um, S.bs, k))} 가운데 ${esc(BC.won(Math.round(m)))}` : l.length ? '거래가 적어 가운데값은 보여 드리지 않아요(직거래·지분 거래 뺌, 3건부터)' : '이 기간 거래 없음'}</div></div>`; };
+        return `<div><div class="k"><span class="bm-dots" aria-hidden="true"><i style="background:${T[k].color}"></i></span>${T[k].name}</div><div class="v">${l.length.toLocaleString()}건${(() => { const x = l.filter(t => t.flag & 1).length; return x ? `<small>(직거래 ${x.toLocaleString()}건 포함)</small>` : ''; })()}</div><div class="d">${m != null ? `${esc(BC.modeName(um, S.bs, k))} 가운데 ${esc(BC.won(Math.round(m)))}` : l.length ? '거래가 적어 가운데값은 보여 드리지 않아요(지분 거래 뺌, 3건부터)' : '이 기간 거래 없음'}</div></div>`; };
       html += `<div class="bm-stats">${box('c')}${box('g')}</div>`;
       const sc = BC.scatter(d, um, S.bs);
-      if (sc) html += `<details class="bm-sc"><summary>단가 분포 보기 <small>${um === 'p' ? '3.3㎡당' : '㎡당'}${S.types.g ? ` · 통건물은 ${S.bs === 'b' ? '연면적' : '대지'} 기준` : ''} · 한 점 = 거래 한 건</small></summary>${sc}<p class="bm-src">직거래·지분 거래는 뺐어요. 위쪽 끝(상위 3%)을 넘는 값은 맨 위 테두리 점으로 모았어요. 색: 보라 = 구분상가·사무실, 남색 = 통건물.</p></details>`;
+      if (sc) html += `<details class="bm-sc"><summary>단가 분포 보기 <small>${um === 'p' ? '3.3㎡당' : '㎡당'}${S.types.g ? ` · 통건물은 ${S.bs === 'b' ? '연면적' : '대지'} 기준` : ''} · 한 점 = 거래 한 건</small></summary>${sc}<p class="bm-src">직거래는 넣고, 일부 지분만 사고판 지분 거래는 뺐어요. 위쪽 끝(상위 3%)을 넘는 값은 맨 위 테두리 점으로 모았어요. 색: 보라 = 구분상가·사무실, 남색 = 통건물.</p></details>`;
       const n0 = CARD.more ? d.length : 30, fi = o.focus ? d.findIndex(x => x.id === o.focus) : -1, show = d.slice(0, Math.max(n0, fi + 1));
       html += d.length ? `<ol class="bm-trs" aria-label="거래 목록">${show.map(x => { const up = BC.unitPrice(x, um, S.bs), fl = BC.flagText(x.flag);
           return `<li${x.id === o.focus ? ' class="foc" id="bmFoc"' : ''}><div class="a"><i style="background:${T[x.k].color}" aria-hidden="true"></i>${esc(BC.fmtDate(x.date))} · ${esc(T[x.k].short)} · ${esc(x.use || '용도 정보 없음')}${x.est ? '<span class="bm-tag est">추정 위치</span>' : ''}${fl ? `<span class="bm-tag">${esc(fl)}</span>` : ''}
@@ -443,7 +443,7 @@ body.bm .mwrap{background:#EEF1F4}
       const ck = d.filter(x => x.k === 'g').length > d.filter(x => x.k === 'c').length ? 'g' : 'c';
       html += `<div class="bm-acts"><a href="${esc(SITE + 'mine/?t=c&cg=' + encodeURIComponent(o.g) + '&ck=' + ck)}" data-track="bmap_to_comm">${esc(sggName(o.g))} 상가·건물 시세 흐름 보기 ›</a>
         ${landOn() ? `<a class="ghost" href="${esc(SITE + 'map/?k=land&g=' + encodeURIComponent(o.g))}" data-track="bmap_to_landmap">이 동네 땅 거래 보기 ›</a>` : ''}${share}</div>
-        <p class="bm-src">자료: ${esc(IDX.src.trade)} · ${esc(ymL(f.doc.to))} 계약분까지 · 해제 신고 거래는 뺐어요. 가운데값은 직거래·지분 거래를 빼고 계산했어요. 단가 = 거래 금액 ÷ 면적(통건물 대지 기준은 건물값이 섞여 있어요).${x0est(d)}</p></div>`;
+        <p class="bm-src">자료: ${esc(IDX.src.trade)} · ${esc(ymL(f.doc.to))} 계약분까지 · 해제 신고 거래는 뺐어요. 가운데값은 직거래까지 넣고 일부 지분만 사고판 지분 거래만 빼고 계산했어요. 단가 = 거래 금액 ÷ 면적(통건물 대지 기준은 건물값이 섞여 있어요).${x0est(d)}</p></div>`;
     }
     body.innerHTML = html; body.scrollTop = 0;
     if (innerWidth < 900 && SHEET === 'peek') setSheet('half');
