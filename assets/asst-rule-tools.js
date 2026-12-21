@@ -119,9 +119,11 @@
 
   /* ① 식: '4억 2,400만 원 ÷ 0.9956' · '4억 2,400만 원을 0.9956으로 나누면' · 'A에 B를 곱하면' · 'A에서 B를 빼면' */
   function exprCard(q, G) {
+    /* #367 12/21 CG03·CG04(50684142389): 비서가 가정 한 줄을 '(가정: …)'으로 덧붙이면 식이 아니게 돼 null → 부대비용 카드로 빠짐 · '8억 − (현금 4억 − 비상금 5천만)'처럼 이름표가 붙은 식 · '× 공실 10개월 ÷ 12개월'의 개월 단위도 식으로 */
+    q = String(q || '').replace(/\s*\((?:가정|전제)\s*[:：][^()]*\)\s*$/, '');
     /* 식만 있는 질문(12/12 2회차 S001 — 실제 AI 가 '50000만 원 + 350만 원 + … − 30061만 원'·'5억 + 350만 − 3억 61만'처럼 식만 넣으면 계산 말이 없어 null → '부족액을 확인하지 못했어요' 7턴 반복)도 계산 */
     const pureExpr = /[-+×*÷/−–]/.test(q) && q.replace(/[\d,.\s%()+\-×*÷/−–=?xX]|억|천|백|만|원|㎡|평당|㎡당|월/g, '').length <= 2;
-    if (!pureExpr && !/(계산|얼마|값|결과|나누|나눈|나눠|곱하|곱한|더하|더한|빼|뺀|=|맞나|맞죠|맞는지|답|몇|합계|합치|총액|모두\s*합|부족액|차액)/.test(q)) return null;
+    if (!pureExpr && !/[−–×÷]/.test(q) && !/(계산|얼마|값|결과|나누|나눈|나눠|곱하|곱한|더하|더한|빼|뺀|=|맞나|맞죠|맞는지|답|몇|합계|합치|총액|모두\s*합|부족액|차액)/.test(q)) return null;
     /* 면적 단위가 섞이면('30평 × ㎡당 1만 2,600원') 단위를 지우면 틀린 값 — 계산하지 않음(Codex calc #285 P2) */
     if (/㎡|m²|m2/.test(q) && /평/.test(q)) return null;
     const { T, P } = operands(q, G); if (T.length < 2) return null;
@@ -135,11 +137,13 @@
       .replace(/(#\d+#)\s*(?:만\s*)?원?\s*(?:에서)\s*(#\d+#)\s*(?:을|를)?\s*빼/g, '$1 - $2 ')
       .replace(/(#\d+#)\s*(?:만\s*)?원?\s*(?:에|에다)\s*(#\d+#)\s*(?:을|를)?\s*더/g, '$1 + $2 ');
     S = S.replace(/(#\d+#)\s*(?:만\s*)?원/g, '$1');
+    /* 이름표·개월 단위(위 #367 12/21): 연산자·괄호 바로 뒤의 짧은 이름표('현금'·'비상금'·'공실'·'월세')와 수 뒤 '개월·달'은 식에서 뺌 */
+    S = S.replace(/(^|[-+*/(]\s*)[가-힣]{1,6}\s*(?=#\d+#)/g, '$1').replace(/(#\d+#)\s*(?:개월|달)(?![가-힣])/g, '$1');
     /* '-'(붙임표)는 날짜·범위일 수 있어 양옆이 수이고 문장에 계산 말이 있을 때만(위 조건) — 가장 긴 식 하나 */
     const cand = S.match(/[(\s]*#\d+#[)\s]*(?:[-+*/][(\s]*#\d+#[)\s]*)+/g); if (!cand) return null;
     const ex = cand.map(s => s.trim()).sort((a, b) => b.length - a.length)[0];
     const toks = ex.match(/#\d+#|[-+*/()]/g) || [];
-    if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q) && !(pureExpr && /^\s*[\d,.]+\s*(?:억|천|백|만|원|\s)*?\s+-\s+[\d,.]+/.test(q))) return null;   // 식만 넣고 띄어 쓴 'A - B'(12/16 시험 '7억 - 7억'·'18000 - 15000' nomatch)는 빼기 · 붙여 쓴 '2억-3억'은 범위일 수 있어 그대로   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
+    if (!toks.some(t => /[*/+]/.test(t)) && !/[−–]|빼|뺀/.test(q) && !/=/.test(q) && !(pureExpr && /^\s*[\d,.]+\s*(?:억|천|백|만|원|\s)*?\s+-\s+\(?[\d,.]+/.test(q))) return null;   // 식만 넣고 띄어 쓴 'A - B'(12/16 시험 '7억 - 7억'·'18000 - 15000' nomatch)는 빼기 · 붙여 쓴 '2억-3억'은 범위일 수 있어 그대로   // 붙임표 하나뿐이면 범위('2억-3억')일 수 있음
     let r; try { r = evalExpr(toks, T); } catch (e) { return null; }
     if (!isFinite(r.v)) return null;
     const shown = toks.map(t => /^#\d+#$/.test(t) ? (o => o.money ? wonP(o.v) : o.pct ? `${fmtN(o.v * 100)}%` : fmtN(o.v))(T[+t.slice(1, -1)]) : t === '*' ? '×' : t === '/' ? '÷' : t === '-' ? '−' : t).join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
@@ -289,8 +293,17 @@
     const dep = ms.find(x => /보증금\s*(?:은|는|이|가)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 8)));
     const price = ms.filter(x => x !== rentM && x !== rentY && x !== dep && (/(매매|매도|매입|가격|희망가|시세|호가|매가|집값|낙찰)\S{0,4}\s*(?:가|는|은|이)?\s*(?:약\s*)?$/.test(ctxOf(q, x, 12)) || /^\s*(?:원)?\s*(?:에|짜리|이면|면|인|에\s*사|에\s*산)/.test(q.slice((x.i || 0) + x.s.length, (x.i || 0) + x.s.length + 6)))).sort((a, b) => b.v - a.v)[0];
     if (!price || !(rentM || rentY)) return null;
-    const yr = rentY ? rentY.v : rentM.v * 12; if (!(yr > 0) || yr >= price.v) return null;
+    /* 뒤에서 고친 월세('월세 400으로 수정할게' — 앞 대화를 이어 붙인 질문에서 처음 월세 300을 쓰던 것, #367 12/21 CG04 consult_topic) */
+    const cm = [...q.matchAll(/월세\s*(?:를|는|은)?\s*(\d{2,4})\s*(?:만\s*원?)?\s*(?:으로|로)\s*(?:수정|바꿔|바꾸|변경|정정|고칠|고쳐|할게|올려|내려)/g)].pop();
+    const rentFix = cm && !rentY && rentM && +cm[1] > 0 && +cm[1] !== rentM.v ? +cm[1] : 0;
+    const yr = rentY ? rentY.v : (rentFix || rentM.v) * 12; if (!(yr > 0) || yr >= price.v) return null;
+    if (rentFix) rentM.v = rentFix;
     const pct = v => `${fmtN(v * 100, 2)}%`;
+    /* 공실(#367 12/21 CG04: '공실 2개월이면?'에 공실을 빼지 않은 6%를 그대로 냄): 공실 N개월이면 연 임대료 = 월세 × (12 − N) */
+    const KV = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6 }, vm = /공실\s*(?:기간\s*)?(?:이|을|를)?\s*(\d{1,2}|한|두|세|네|다섯|여섯)\s*(?:개월|달)/.exec(q), vac = vm ? (KV[vm[1]] || +vm[1]) : 0;
+    if (vac > 0 && vac < 12) { const eff = yr * (12 - vac) / 12;
+      const nums = [{ k: `공실 ${vac}개월 반영 수익률`, v: pct(eff / price.v), s: `연 임대료 ${wonX(eff)} ÷ 매매가 ${wonX(price.v)}` }, { k: `공실 ${vac}개월 반영 연 임대료`, v: wonX(eff), s: rentM && !rentY ? `월 ${wonX(rentM.v)} × ${12 - vac}개월` : `${wonX(yr)} × ${12 - vac}/12` }, { k: '공실 없을 때 단순 수익률', v: pct(yr / price.v), s: `연 임대료 ${wonX(yr)} ÷ 매매가 ${wonX(price.v)}` }];
+      return res(`공실 ${vac}개월이면 연 임대료 ${wonX(eff)} ÷ ${wonX(price.v)} = 수익률 ${pct(eff / price.v)}`, nums, [`공실 반영 연 임대료 = ${rentM && !rentY ? `월 ${wonX(rentM.v)} × ${12 - vac}개월` : `${wonX(yr)} × ${12 - vac}/12`} = ${wonX(eff)}`, `수익률 = ${wonX(eff)} ÷ ${wonX(price.v)} = ${pct(eff / price.v)}`, `공실 없을 때 = ${pct(yr / price.v)}`], '세금·관리비·대출이자를 빼기 전이에요. 공실 동안 관리비를 집주인이 내면 실제 수익은 더 낮아요.'); }
     const nums = [{ k: '단순 수익률', v: pct(yr / price.v), s: `연 임대료 ${wonX(yr)} ÷ 매매가 ${wonX(price.v)}` }], basis = [`단순 수익률 = 연 임대료 ${wonX(yr)}${rentM && !rentY ? `(월 ${wonX(rentM.v)} × 12)` : ''} ÷ ${wonX(price.v)} = ${pct(yr / price.v)}`];
     if (dep && dep.v < price.v) { nums.push({ k: '보증금 뺀 실투자금 기준', v: pct(yr / (price.v - dep.v)), s: `연 임대료 ÷ (매매가 − 보증금 ${wonX(dep.v)})` }); basis.push(`실투자금 기준 = ${wonX(yr)} ÷ ${wonX(price.v - dep.v)} = ${pct(yr / (price.v - dep.v))}`); }
     return res(`연 임대료 ${wonX(yr)} ÷ ${wonX(price.v)} = 단순 수익률 ${pct(yr / price.v)}`, nums, basis, '세금·관리비·공실·대출이자를 빼기 전의 단순 수익률이에요. 취득세·중개보수를 매매가에 더하면 조금 낮아져요.');
