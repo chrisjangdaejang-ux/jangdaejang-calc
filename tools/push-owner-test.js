@@ -55,7 +55,10 @@ function gatePlan(o){
   if(o.phase==='check')return {act:'skip',why:'1차 검증 통과 — 08:00 발송 대기'};
   if(min>=21*60)return {act:'skip',why:'21시 이후 — 보내지 않음(다음 날 08:00 비서톡에)'};
   if(min<8*60){
-    if(o.phase==='final'&&8*60-min<=30)return {act:'wait',ms:(8*60-min)*60e3-k.getUTCSeconds()*1e3,why:'08:00까지 기다렸다 발송'};
+    /* 12/21 #132: GitHub 예약 4개(06:35·07:45·08:03·08:19)가 모두 안 돈 날, 서버 대신 깨우기(workflow_dispatch 07:08·07:38)가
+       '08:00 전 = 건너뜀'으로 끝나 그날 발송이 없었음(12/20·12/21 2일 연속). 07:30 이후 대신 실행·손 실행도 최종 검증처럼 08:00까지 기다렸다 발송.
+       중복은 아래 서버 기록(이미 보낸 원고 건너뜀)·서버 접수 거절(message_already_sent)이 그대로 막음. push(원고 머지)는 그대로 건너뜀. */
+    if((o.phase==='final'||o.phase==='workflow_dispatch')&&8*60-min<=30)return {act:'wait',ms:(8*60-min)*60e3-k.getUTCSeconds()*1e3,why:'08:00까지 기다렸다 발송'};
     return {act:'skip',why:'08:00 발송 대기(07:45 최종 검증이 보냄)'};
   }
   return {act:'go',why:''};
