@@ -657,9 +657,21 @@
   function zoneLim(zone) { const z = String(zone || '').replace(/\s/g, ''); for (const k of Object.keys(ZONE_LIM)) if (z.indexOf(k) >= 0) return { zone: k, bcr: ZONE_LIM[k][0], far: ZONE_LIM[k][1] }; return null; }
   /** 법정 상한으로 본 지을 수 있는 규모(면적 ㎡) — 상한일 뿐 실제 허용치는 조례·계획에 따름 */
   function buildable(zone, area) { const L = zoneLim(zone); if (!L) return null; const a = +area > 0 ? +area : 0; return Object.assign(L, a ? { land: a, foot: Math.floor(a * L.bcr / 100), floor: Math.floor(a * L.far / 100) } : {}); }
-  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함)로 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
+  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함 — 사용자 글에서 번지가 ○로 가려져 보여도 보이는 그대로 넣으면 집예보가 원래 주소로 조회)로 그 필지·건물의 근거 묶음(대상 물건·인근 유사 실거래·추정·누락)과 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
     args: { addr: { type: 'addr', req: 1 } },
     async run(a, E) {
+      // Address-price requests bind a single local resolver to this call. Only
+      // the de-identified field bundle crosses the gateway, never the screen or address.
+      if (typeof E?.parcelBundle === 'function') {
+        const B = await E.parcelBundle(a.addr);
+        if (B?.rewrite) return {ok:false, why:'apt', need:['danji']};
+        if (!B?.pre?.r?.ok || B.fail) return {ok:false, why:B?.fail || 'nodata'};
+        const h=B.msgs[0].hy;
+        return {ok:true, value:B.pre.r.value, asOf:B.pre.r.asOf || B.pre.r.value.대상?.조회일,
+          basis:B.pre.r.basis || ['국토교통부 건축물대장·실거래 신고 자료'],
+          tradeTables:h.tradeTables, links:h.links || [], src:h.src || [], parcelSt:B.st,
+          parcelAsk:B.ask || String(h.t || '').split('\n\n').pop()};
+      }
       const F = (E && E.landAddr) || (async addr => { const r = await fetch(API0() + '?action=landAddr&addr=' + encodeURIComponent(addr)); return r.ok ? r.json() : null; });
       let j = null; try { j = await F(a.addr); } catch (e) { j = null; }
       if (!j) return { ok: false, why: 'fail' };

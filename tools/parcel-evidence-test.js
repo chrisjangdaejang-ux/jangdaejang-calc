@@ -37,7 +37,12 @@ async function run(j, answer=checked, broken=false, t=query) {
   const delivered=[], screen=[];
   global.JDJ_ASTREAM_VIEW = v=>screen.push(v);
   const gw=GW.create({on:true, provider:'server', pub:true, dev:'offline', limits:{msLive:300}, post:async(o,h)=>{
-    if(o.start)delivered.push(o.start);
+    if(o.start){
+      assert.equal(o.start.cand,'');
+      delivered.push({start:o.start});
+      return {ok:true,step:'tools',items:[],calls:[{name:'parcel_info',arguments:'{"addr":"조회 대상 주소"}',call_id:'p'}]};
+    }
+    delivered[0].evidence=o.items[0].output;
     if(h?.onDelta)h.onDelta('가려진 번지입니다. 분양가 17억입니다.');
     return {ok:true,step:'final',text:answer};
   }});
@@ -50,7 +55,7 @@ async function run(j, answer=checked, broken=false, t=query) {
   if(r.trace.priceHold){
     assert.equal(AP.follow('보증금 5천에 월세 250',r.hst),null);
     assert.doesNotMatch(JSON.stringify(card),/가려|양도세|분양가|희망가|추정 금액|수익률|억|만원|만 원|88%|9900/);
-    assert.match(delivered[0].cand,/총액 산정 보류/);
+    assert.match(delivered[0].evidence,/총액 산정 보류/);
   }
   ++runs;
   return {r,card,packet:delivered[0]};
@@ -60,32 +65,32 @@ async function run(j, answer=checked, broken=false, t=query) {
   assert(a.r.trace.live && a.r.trace.priceHold && b.r.trace.priceHold);
   assert.match(a.card.t,/집합건물이라/);
   assert.notDeepEqual(a.packet,b.packet);
-  assert.match(a.packet.cand,/120㎡/);assert.match(b.packet.cand,/990㎡/);
-  assert.match(a.packet.cand,/최근 2년 4건 중 직거래 4건/);
-  assert.match(a.packet.cand,/구분 거래 자료를 다 확인하지 못해/);
+  assert.match(a.packet.evidence,/120㎡/);assert.match(b.packet.evidence,/990㎡/);
+  assert.match(a.packet.evidence,/최근 2년 4건 중 직거래 4건/);
+  assert.match(a.packet.evidence,/구분 거래 자료를 다 확인하지 못해/);
   const local=await run(subject('집합'),checked,'units');
-  assert.match(local.packet.cand,/회진면 0건, 시·군·구 전체 1건 .*가상읍 1건/);
-  assert.doesNotMatch(local.packet.cand,/9000|가상리/);
+  assert.match(local.packet.evidence,/회진면 0건, 시·군·구 전체 1건 .*가상읍 1건/);
+  assert.doesNotMatch(local.packet.evidence,/9000|가상리/);
   const missing=await run(subject(''),'일반·집합 구분을 확인해야 해요.');
-  assert.match(missing.packet.cand,/일반·집합 미확인/);
+  assert.match(missing.packet.evidence,/일반·집합 미확인/);
   const general=await run(subject('일반'),'비교 거래에 근거한 추정치이며 실제 매매가와 다를 수 있습니다.');
   assert(!general.r.trace.priceHold && general.r.trace.live);
   const comparison = '대상 대지는 38㎡ 더 넓고 연면적은 69.6㎡ 더 작아요. 대지 기준 추정 상한은 1억 4,000만 원입니다.';
-  const evidence = general.packet.cand;
+  const evidence = general.packet.evidence;
   assert.match(evidence,/비교계산/);
   assert.deepEqual(GW.numGuard(comparison,[evidence]).dropped,[]);
   assert(GW.numGuard('면적 차이는 73.85㎡이며 추정 상한은 1억 4,359만 원입니다.',[evidence]).dropped.length);
   assert.deepEqual(GW.numGuard(comparison,[evidence.split('비교계산')[0]]).dropped.length>0,true);
   assert.match(JSON.stringify(general.card.tradeTables),/추정 금액/);
-  for(const k of ['land','bldg','error'])assert.match((await run(subject('일반'),'일부 자료가 누락되어 확인이 필요합니다.',k)).packet.cand,/일부 거래 자료/);
+  for(const k of ['land','bldg','error'])assert.match((await run(subject('일반'),'일부 자료가 누락되어 확인이 필요합니다.',k)).packet.evidence,/일부 거래 자료/);
   for(const [patch,reason] of [[{n:2},/여러 동/],[{plat:300},/합계가 달라/],[{atch:[{}]},/부속 필지/],[{atch:[{area:15}],plat:215},/매매 포함/]]){
     const j=subject('일반');Object.assign(j.bx,patch);
-    assert.match((await run(j,'매매 범위 확인이 필요합니다.')).packet.cand,reason);
+    assert.match((await run(j,'매매 범위 확인이 필요합니다.')).packet.evidence,reason);
   }
   const asked=await run(subject('집합'),checked+' 대상은 어느 호실인가요? 매매 범위를 확인해 주세요.');
   assert.equal(asked.card.t.split('?').length,2);
   const many=await run({...subject('일반'),many:true});
-  assert(!many.packet && many.r.trace.fail==='many');
+  assert(!JSON.parse(many.packet.evidence).ok && many.r.trace.fail==='many' && !many.r.trace.live);
   for(const text of ['집합건물 시세는 9억 원으로 확인됩니다.','집합건물은 삼억 원으로 확인됩니다.',
     '집합건물의 대지면적은 120㎡, 연면적은 200㎡로 확인됩니다.', '번지가 가려져 확인이 어렵습니다.',
     '집합건물도 분양가를 확인하세요.', '집합건물의 수익률은 88%로 확인됩니다.']){

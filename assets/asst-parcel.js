@@ -279,9 +279,23 @@
     const units = code ? await loadKind('comm',code,from,E) : null;
     const ix = units?.tx?.idx;
     let detail = '구분 거래 자료를 다 확인하지 못해 거래 건수를 판단하기 어려워요.';
-    const gaps = (ix?.miss || []).some(m => String(m)>=from.slice(0,6) && String(m)<=today.slice(0,6));
-    if (Array.isArray(units) && !units.tx?.fail?.length && !gaps &&
-        (units.length || ix?.y) && (!ix?.k || ix.k==='comm') && (!ix?.g || String(ix.g)===code)) {
+    // m0/m1 are the months searched. from/to and y only describe trades found.
+    // A missing year of trades is not necessarily a missing year of coverage.
+    const start=from.slice(0,6), end=today.slice(0,6);
+    const month = x => /^\d{4}(0[1-9]|1[0-2])$/.test(String(x));
+    const complete = ix && month(ix.m0) && month(ix.m1) && String(ix.m0)<=start &&
+      String(ix.m1)>=end && (!ix.pub || String(ix.pub).slice(0,4)<=start.slice(0,4)) &&
+      Array.isArray(ix.miss) && !ix.miss.some(m=>!month(m) || (String(m)>=start && String(m)<=end)) &&
+      (!ix.k || ix.k==='comm') && (!ix.g || String(ix.g)===code) &&
+      ix.y && Object.entries(ix.y).every(([year,n]) => !(+n>0) || year<start.slice(0,4) ||
+        year>end.slice(0,4) || (Array.isArray(units.tx.years)
+          ? units.tx.years.map(String).includes(year)
+          : Array.isArray(units) && (year===start.slice(0,4) && String(ix.yd?.[year]?.[4])<from ||
+              units.filter(r=>String(r?.date).startsWith(year)).length===+n)));
+    // Injected per-period readers may return plain rows, unlike loadTx's indexed files.
+    const direct = !units?.tx && typeof E?.parcelTx==='function' &&
+      units?.some?.(r=>r && String(r.date)>=from && String(r.date)<=today && +r.amt>0 && +r.area>0 && !r.share && !r.cancel && !r.cancelled && !r.canceled);
+    if (Array.isArray(units) && !units.tx?.fail?.length && (complete || direct)) {
       const all = units.filter(r=>r && String(r.date)>=from && String(r.date)<=today &&
         +r.amt>0 && +r.area>0 && !r.share && !r.cancel && !r.cancelled && !r.canceled);
       const groups = new Map();
@@ -301,10 +315,11 @@
     hold.msgs[0].hy.t=hold.msgs[0].hy.t.replace('현재 자료로는',detail+'\n\n현재 자료로는');
   }
 
+  function isRecordsOnly(t) { return RECORDS.test(t) && !/시세|실거래|매매|매수|매도|투자|임대료|수익|매각|분석|월세|전세|비교|건축\s*가능/.test(t); }
   async function build(t, E, o) {
     o = o || {};
     const P = want(t) || parse(t); if (!P) return null;
-    const recordsOnly=RECORDS.test(t) && !/시세|실거래|매매|매수|매도|투자|임대료|수익|매각|분석|월세|전세|비교|건축\s*가능/.test(t);
+    const recordsOnly=isRecordsOnly(t);
     const unresolved = () => ({msgs:[{who:'bot',hy:{kind:'ai',t:'대상 주소가 여러 곳이라 한 곳의 가격을 적용할 수 없어요. 한 곳씩 구분해 주세요.'}}],st:null,pre:null,fail:'many'});
     if (parse(String(t).replace(P.addr,''))) return unresolved();
     let j = null; try { j = await lookup(P.addr, E); } catch (e) { j = null; }
@@ -444,7 +459,7 @@
     return { msgs: [{ who: 'bot', hy: { kind: 'ai', t: t1, tbl: { cap: `월세 ${nk(rent)}만 원${dep ? `·보증금 ${won(dep)}` : ''} 기준 값(연 임대료 ÷ 수익률${dep ? ' + 보증금' : ''})`, head: ['기준', '값', '앞 추정과 비교'], rows } } }], st: Object.assign({}, st, { at: Date.now(), rent, dep }) };
   }
 
-  const API = { parse, want, lookup, kindOf, scope, estimate, yieldRows, build, follow, won, eok, roundMan, areaTxt };
+  const API = { parse, want, isRecordsOnly, lookup, kindOf, scope, estimate, yieldRows, build, follow, won, eok, roundMan, areaTxt };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_APARCEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

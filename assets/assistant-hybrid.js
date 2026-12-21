@@ -1183,32 +1183,100 @@
   }
   /** 서버가 future_plans 도구를 받는지(llmStatus 의 tools — v87~) */
   function futureLive(gw) { const st = (gw && gw.state) || {}; return Array.isArray(st.srvTools) && st.srvTools.indexOf('future_plans') >= 0; }
-  function priceQuestion(t, B) {
-    // The address stays with the public-data resolver; send only the current task.
-    const ask = /실거래|비교/.test(t) ? '주변 실거래를 비교해 가격 판단 근거를 설명해 주세요.' :
-      /수익|월세|임대료/.test(t) ? '임대수익으로도 검토할 수 있는지 설명해 주세요.' :
-      '이 부동산의 현재 매매 시세를 분석해 주세요.';
-    return ask+' 방금 조회한 parcel_info 자료만 사용하세요. 사용자가 바로 이해할 결론과 이유를 먼저 쓰고 비교 사례가 맞는지와 빠진 근거를 설명하세요. '+
-      (B.hold?'총액은 보류된 상태입니다. 확인한 대장 정보에 근거해 가격을 적용할 수 없는 이유와 확인 순서를 구체적으로 설명하세요. 거래가·호가·금액 또는 수익률을 제시하지 마세요.':
-       '대상과 주변 거래, 공시가격과 추정치를 구별하세요. 표의 숫자에 근거하고 추정은 추정이라고 밝히세요.')+
-      ' 확인하지 못한 정보를 지어내거나 주소가 가려졌다고 말하지 마세요. 추가 질문은 가장 필요한 것만 하세요.';
+  function priceQuestion(t, address) {
+    // Preserve the user's actual request. The address itself is resolved locally.
+    const question=t.includes(address)?t.replace(address,'조회 대상 주소').replace('조회 대상 주소번지','조회 대상 주소'):'조회 대상 주소 시세를 알려주세요.';
+    return question+'\n조회 대상 주소로 parcel_info를 직접 호출하세요. 이번 조회만 근거로 질문에 답하고 비교 대상의 차이와 한계를 설명하세요. '+
+      '가격은 집예보 추정치로 구분하고 산정 보류 시 금액이나 수익률을 쓰지 마세요. 확인되지 않은 거래 건수는 미확인으로 두세요.';
+  }
+
+  // A number in an address answer needs a field and a unit. Digits in a date,
+  // an area, a different district or the gateway's rounded variants are not interchangeable.
+  function parcelNumbers(answer,B) {
+    const v=B.pre.r.value, target=v.대상, building=target.건물;
+    const unitInfo=target['구분상가·사무실 거래(지분 제외)'] || '';
+    const comps=v.인근_유사_거래, scope=v.비교 || comps?.범위 || '';
+    const dates=[B.pre.r.asOf,target.조회일].filter(Boolean);
+    const sq=[target.대지_m2,building?.연면적_m2];
+    if(B.hold) ['대지면적','연면적'].forEach((field,i)=>{sq[i]=parseFloat(target['건축물대장 '+field]);});
+    const quantities=new Map();
+    for(const m of unitInfo.matchAll(/([가-힣0-9]+[읍면동가]|시·군·구 전체) (\d+)건/g)) quantities.set(m[1].replace(' ',''),+m[2]);
+    const total=+(scope.match(/(\d+)건/)?.[1]??NaN), direct=+(scope.match(/직거래 (\d+)건/)?.[1]??NaN);
+    const period=+(scope.match(/최근 (\d+)년/)?.[1]??NaN);
+    const normalized=answer.normalize('NFKC').replace(/^\s*\d{1,2}[.)]\s+/gm,'')
+      .replace(/[\s*]/g,'').replace(/(\d),(?=\d{3}(?!\d))/g,'$1').replace(/m2|제곱미터/g,'㎡');
+    // Reject unparsed numeric words too. A missing file is not evidence of no sales.
+    if (/[영일이삼사오육칠팔구십백천만억조]+(?:억원|만원|억|조원|퍼센트|제곱미터|㎡)|(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|영|공)건/.test(normalized))return false;
+    if (/거래(?:사례|내역|기록)?(?:는|가|도|이)?(?:단한건도|한건도|전혀)?없/.test(normalized))return false;
+    for (const m of normalized.matchAll(/([가-힣0-9]+[읍면동가])에(?:는|서|서는)?(?:거래(?:가|는)?)?없/g)) {
+      if (unitInfo && ![...quantities].some(([name,n])=>m[1].endsWith(name) && n===0))return false;
+    }
+    let range=null, diffs=null;
+    for (const m of normalized.matchAll(/\d{4}(?:년|[.-])\d{1,2}(?:월|[.-])\d{1,2}일?|\d+(?:\.\d+)?(?:억(?:\d+만)?원?|만원?|원|㎡|평|건|년|개|층|종|배|%)?/g)) {
+      const w=m[0], n=parseFloat(w), a=normalized.slice(0,m.index).split(/[。!?,]|\.(?!\d)/).pop().slice(-50), b=normalized.slice(m.index+w.length,m.index+w.length+24);
+      if (/^\d{4}(?:년|[.-])\d/.test(w)) {
+        const key=x=>String(x).split(/\D+/).filter(Boolean).map(Number).join('-');
+        if(!dates.some(d=>key(d)===key(w)) || !/^(?:조회|기준|현재|확인)/.test(b))return false;
+      } else if (w.endsWith('종')) {
+        if (!a.endsWith('제') || !String(target.주용도 || building?.주용도 || '').includes('제'+w))return false;
+      } else if(w.endsWith('층')) {
+        if(!a.endsWith('지상') || n!==+building?.지상층)return false;
+      } else if(w.endsWith('개')) {
+        if(!/부속필지(?:는|가)?$/.test(a) || w!==target['부속 필지'])return false;
+      } else if(w.endsWith('년')) {
+        if(a.endsWith('최근')) {
+          if(n!==period && !(n===3 && unitInfo.includes('최근 3년') && /^.{0,18}구분/.test(b)))return false;
+        } else if(!(n>0 && (n===building?.경과_년 && /^(?:이?지|경과)/.test(b) ||
+            n===parseInt(building?.사용승인,10) && /사용승인|준공/.test(a.slice(-8)+b.slice(0,8)))))return false;
+      } else if(w.endsWith('건')) {
+        const district=[...quantities.keys()].find(name=>a.endsWith(name) || a.endsWith(name+'은') || a.endsWith(name+'는'));
+        let expected;
+        if(district)expected=quantities.get(district);
+        else if(/(?:군|구|시)전체$/.test(a))expected=quantities.get('시·군·구전체');
+        else if(/직거래(?:는|가)?$/.test(a) || /^(?:은|이|는|가)?직거래/.test(b))expected=direct;
+        else if(/통건물|상업·업무용|비교사례|인근유사거래/.test(a) && !/구분상가|해당호실|이호실/.test(a))expected=total;
+        else if(!B.hold && /(?:주변|인근|비교|최근\d+년).{0,14}(?:거래|사례)(?:는|가)?$/.test(a))expected=total;
+        if(expected!==n)return false;
+      } else if(/[㎡평]$/.test(w)) {
+        const role=/(대지(?:면적)?|토지면적|연면적)(?:은|는|가|이|:|약)*(?:\d+(?:\.\d+)?㎡\()?$/.exec(a);
+        if(!role || /(?:전유|지분|호실|비교사례)의?$/.test(a.slice(0,role.index)))return false;
+        const k=role[1]==='연면적'?1:0;
+        const change=/^(?:만큼)?더(넓|크|작|좁)/.exec(b);
+        if(change){
+          const delta=n*(/[넓크]/.test(change[1])?1:-1);
+          diffs=(diffs || v.비교계산?.대상빼기사례_대지연면적차이_m2 || []).filter(row=>row[k]===delta);
+          if(!diffs.length || !w.endsWith('㎡'))return false;
+        } else if(!(sq[k]>0) || n!==(w.endsWith('평')?Math.round(sq[k]/3.305785*10)/10:sq[k]))return false;
+      } else if (/[억만원]$/.test(w) && B.est && !B.hold) {
+        const amount=w.includes('억')?Math.round(n*1e4)+Number(w.match(/억(\d+)만/)?.[1]||0):w.includes('만')?n:n/1e4;
+        if (/공시|실거래가|호가|보증금|임대료|월세|수익률|계약금|매매가확정/.test(a) || /^(?:에|으로)?(?:거래|계약|매매됐)/.test(b))return false;
+        if(range!==null && /[~∼～]$/.test(a)){
+          if(amount!==range)return false;
+          range=null;continue;
+        }
+        const method=/(대지|연면적|토지와건물|땅값과건물값)(?:면적)?기준[^억만]{0,15}$/.exec(a);
+        if(method){
+          const key=method[1]==='대지'?'land':method[1]==='연면적'?'floor':'split';
+          const pair=v.비교계산?.방법순_하한상한_만원?.[B.est.M.findIndex(x=>x.k===key)];
+          if(!pair)return false;
+          if(/^[~∼～]/.test(b)){if(amount!==pair[0])return false;range=pair[1];}
+          else if(amount!==pair[/상한|최대/.test(a)?1:/하한|최소/.test(a)?0:-1])return false;
+        } else if (amount!==B.est.mid || !/시세|추정|종합|어림|예상|참고/.test(a+b))return false;
+      } else return false;
+    }
+    return range===null;
   }
 
   function checkedPriceText(r, B) {
     if(!r?.ok || !r.text || r.dropped?.length || r.dropped0?.length) return '';
     const answer=String(r.text).trim(), s=answer.normalize('NFKC').replace(/[ *,]/g,'');
     if(!answer || /가려|가린|마스킹|양도세|양도소득세|매입가|희망가|앞서말|앞서언급|분양가|번지.*없|\d+-\d+번지/.test(s)) return '';
+    if(!parcelNumbers(answer,B))return '';
     if(B.hold) {
       if (/(?:\d|[영일이삼사오육칠팔구십백천만억조])(?:[십백천만억조]*원|억|만원|%|퍼센트)|가격은확정|수익률은|일괄매각가능|통건물로평가할수있/.test(s)) return '';
       if(B.collective && (!/집합|호실|대지권/.test(s) || /일반건물입니다|일반건물이에요/.test(s)))return '';
-      if(!/어렵|보류|확인|필요|곤란|안되|안돼|없|무리/.test(s))return '';
-      // Area claims cannot exchange floor and land roles simply by reusing a valid number.
-      const fields=B.pre.r.value.대상;
-      for(const m of s.matchAll(/(대지면적|연면적)(?:은|는|이|가|약|:)*(\d+(?:\.\d+)?)m2/g)) {
-        const value=fields['건축물대장 '+m[1]];
-        if(!value || Number.parseFloat(value)!==Number(m[2]))return '';
-      }
-    } else if (B.est && !/추정|어림|참고|예상/.test(answer))return '';
+      if(!/어렵|보류|확인|필요|곤란|안되|안돼|없|무리|따져|판단하기힘들|부족/.test(s))return '';
+    } else if (B.est && /\d(?:억|만|원)/.test(s) && !/추정|어림|참고|예상/.test(answer))return '';
     return answer;
   }
 
@@ -1225,34 +1293,58 @@
       try { if (o && !o.trace?.parcel && Array.isArray(o.msgs)) addCond(o.msgs, String(text || '').trim(), o.hst, E); } catch (e) { /* 단추를 못 붙여도 답은 그대로 */ }
       return o;
     }
-    /* 지번·도로명 주소 시세(대표 2026-12-21 20:37 '심각하다' — '회진리 ○○번지 시세'에 앞 대화 세금 카드가 끼고 '번지가 가려져' 답을 못 하던 것):
-       다른 경로보다 먼저 assets/asst-parcel.js 로 공적 자료·같은 동네 실거래·추정 표를 만들고(AI 꺼져도 같은 표),
-       실제 AI 가 켜져 있으면 그 표를 근거 후보로 AI 가 문장만 씀 — 앞 대화(매입가·매도가 등)는 보내지 않음(새 주소 = 새 질문) */
+    // One isolated conversation per address. The model initiates the lookup.
+    // Duplicate calls, timeout, rejected text and the local card share one promise.
     async function parcelAnswer(t, info) {
-      const AP = APC(); if (!AP) return null;
-      const B = await AP.build(t, E).catch(() => null);
-      if (!B) return null;
-      if (B.rewrite) return { rewrite: B.rewrite, trace: { parcel: 'apt' } };
-      const msg = B.msgs[0], tr = { parcel: 1, live: false, tools: ['parcel_info'], won: 0, fail: B.fail || '' };
-      if (info.live && gw && gw.chat && B.pre && !B.fail) {
-        let timer;
+      const AP=APC(), subject=AP?.want(t);
+      if (!subject) return null;
+      const clean=t.replace(/\s+/g,' ').replace(/\s*-\s*/g,'-');
+      let pending, tool, reply, timer, closed=false;
+      const load=()=>pending || (pending=AP.build(clean,E).catch(()=>null));
+      const tr={parcel:1,live:false,tools:[],won:0,fail:''};
+      const localOnly=AP.isRecordsOnly?.(t) || AP.parse(clean.replace(subject.addr,''));
+      if (info.live && gw?.chat && !localOnly) {
+        const req={text:priceQuestion(clean,subject.addr),turns:[],pending:null,tools:['parcel_info'],
+          today:E.today,hq:'',known:'',ctab:'',pre:[],preMs:0,onDelta:()=>{}};
+        const run=async name=>{
+          if (closed || name!=='parcel_info') return {ok:false,why:'skip'};
+          // Do not let a generated argument change the parcel or enter the local query.
+          const context=Object.assign({},E,{parcelBundle:load});
+          if (!tool) {
+            tr.tools.push(name);
+            tool=TL().run({tool:name,args:{addr:subject.addr}},context);
+          }
+          const result=await tool;
+          // Keep screen-only content (including street numbers) local even for custom transports.
+          const {ok,why,value,basis,asOf}=result;
+          return {ok,why,value,basis,asOf};
+        };
         try {
-          const req = { text:priceQuestion(t,B),turns:[],pending:null,tools:['parcel_info'],today:E.today,
-            hq:'',known:'',ctab:'',pre:[B.pre],preMs:0,onDelta:()=>{} };
-          const r = await Promise.race([gw.chat(req, async name=>name==='parcel_info'?B.pre.r:
-            {ok:false,why:'skip',need:['조회한 자료로만 답변']}),new Promise(res=>{timer=setTimeout(()=>res(null),+(o.parcelWait||25000));})]);
-          tr.won = +r?.won || 0;
-          const prose=checkedPriceText(r,B);
-          if (prose) {
-            const at = noSelfDeny(prose), q = B.ask || String(msg.hy.t).split('\n\n').pop();
-            msg.hy = Object.assign({},msg.hy,{t:/[?？]/.test(at.trim())?at:at.trim()+'\n\n'+q});
-            Object.assign(tr,{live:true,model:r.model,rounds:r.rounds});
-          } else tr.fail = !r?'timeout':r.ok?'evidence_check':'model';
-        } catch (e) { tr.fail='model'; }
-        finally { clearTimeout(timer); }
+          reply=await Promise.race([gw.chat(req,run),new Promise(resolve=>{
+            timer=setTimeout(()=>resolve(null),+(o.parcelWait||25000));
+          })]);
+          tr.won=+reply?.won || 0;
+          tr.fail=!reply?'timeout':!reply.ok?'model':!tool?'missing_tool':'';
+        } catch (e) {tr.fail='model';}
+        finally {closed=true;clearTimeout(timer);}
       }
-      tr.priceHold = !!B.hold;
-      return { msgs: B.msgs, hst: B.st, trace: tr };
+      const B=await load();
+      if (!B) {
+        tr.fail='lookup';
+        return {msgs:[{who:'bot',hy:{kind:'ai',parcel:1,t:'주소의 공적 자료를 확인하지 못해 시세 산정을 보류했어요.'}}],hst:null,trace:tr};
+      }
+      if (B.rewrite) return {rewrite:B.rewrite,trace:Object.assign(tr,{parcel:'apt'})};
+      tr.priceHold=!!B.hold;
+      if (B.fail) tr.fail=B.fail;
+      if (B.pre && !tr.fail && tool && (await tool).ok) {
+        const prose=checkedPriceText(reply,B);
+        if (prose) {
+          const msg=B.msgs[0], at=noSelfDeny(prose), q=B.ask || String(msg.hy.t).split('\n\n').pop();
+          msg.hy=Object.assign({},msg.hy,{t:/[?？]/.test(at.trim())?at:at.trim()+'\n\n'+q});
+          Object.assign(tr,{live:true,model:reply.model,rounds:reply.rounds});
+        } else tr.fail='evidence_check';
+      }
+      return {msgs:B.msgs,hst:B.st,trace:tr};
     }
     async function handle0(text, hst, info) {
       info = Object.assign({}, info || {});
