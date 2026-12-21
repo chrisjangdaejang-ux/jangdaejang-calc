@@ -1081,36 +1081,113 @@
     return { msgs: [msg], hst: hst || null, trace: { chat: 1, provider: 'server', live: true, won: r.won, tier: r.tier, model: r.model, rounds: r.rounds, dropped: r.dropped, fixed: r.fixed || 0, dropped0: r.dropped0 || [], tools: r.results.map(x => x.tool), pick: r.pick, res: r.results.map(x => ({ tool: x.tool, args: x.args, r: x.r })).concat((r.cands || []).filter(c => !r.results.some(x => x.pre && x.tool === c.tool && JSON.stringify(x.args) === JSON.stringify(c.args))).map(c => ({ tool: c.tool, args: c.args, r: c.r, cand: 1 }))), lat: r.lat || null, pre: r.results.filter(x => x.pre).length, cand: (r.cands || []).length } };   // v18 lat(서버 왕복별 ms·도구 ms·미리 계산 ms)·pre(미리 계산으로 붙인 도구 수)   // v101 res: 도구 결과(두 AI 실제 AI 시험 채점 — 숫자 근거 대조용, 화면에는 안 보임)
   }
 
-  /* ---------- 최근 거래 자동 덧붙임(calc #411) ----------
-     도구 인자의 종류 → 공용 목록 종류(assets/trade-list.js KINDS). 토지·공장·상권 임대·청약은 개별 계약 공개 목록이 없거나(토지) 거래가 아니라(청약) 붙이지 않음 */
+  /* 같은 시군구 안에서만, 거래량·순위를 계산한 기간과 동을 거래 목록으로 전달한다.
+     토지 가격 순위는 지목별 동 단위 36개월 통계로 개별 매매 목록과 다르다. */
   const TRADE_KIND = {
-    trade_volume: { apt: 'apt', villa: 'villa', off: 'offi', shop: 'comm', building: 'bldg', house: 'house', house_rent: 'hrent', presale: 'presale', bunyang: 'presale', ipju: 'presale' },
-    nonres_rank: { building: 'bldg', shop: 'comm', offi: 'offi', villa: 'villa', house: 'house' },
+    trade_volume: { apt: 'apt', villa: 'villa', off: 'offi', shop: 'comm', building: 'bldg', factory: 'indu', land: 'land', house: 'house', house_rent: 'hrent', presale: 'presale', bunyang: 'presale', ipju: 'presale' },
+    nonres_rank: { building: 'bldg', factory: 'indu', shop: 'comm', offi: 'offi', villa: 'villa', house: 'house' },
     region_rank: { '': 'apt' }, price_trend: { '': 'apt' }, villa_gap: { '': 'villa' }
   };
+  function tradeMonths(x) {
+    const a = x.args || {}, v = x.r.value || {};
+    let period = x.r.tradeScope;
+    if (x.tool === 'trade_volume') {
+      if (v.kind && v.kind !== a.kind) return null;
+      if (a.jimok || v.jimok || v.dongMiss || v.direct === false) return null;
+      period = a.dong || v.dong ? v.dongSum : v;
+      if (!period || (a.months && +period.months !== +a.months)) return null;
+      if (!period.from && !period.to && !a.months && !x.r.value) return {};
+    } else if (x.tool === 'nonres_rank' && !period && a.period) {
+      // 이전 버전의 결과에도 같은 순위 도구의 기간 계산을 사용한다.
+      const NR = root.JDJ_NONRES || (typeof require === 'function' ? require('./asst-nonres.js') : null);
+      const m = /^(\d{4})년\s*(\d{1,2})월$/.exec(x.r.asOf || '');
+      if (!NR || !m) return null;
+      period = NR.periodRange(a.period, m[1] + m[2].padStart(2, '0'));
+      if (!period || period.empty) return null;
+    } else if (!period) return {};
+    const from = String(period.from || ''), to = String(period.till || period.to || '');
+    if (![from, to].every(s => /^\d{4}(0[1-9]|1[0-2])$/.test(s)) || from > to) return null;
+    const end = new Date(Date.UTC(+to.slice(0, 4), +to.slice(4), 0)).getUTCDate();
+    return { from: from + '01', to: to + end, count: period.now };
+  }
   async function autoTrades(results, E) {
     const L = TLS(), AR = ARK(); if (!L || !AR || !E || !E.loadAux) return null;
     const R = (results || []).filter(x => x && x.tool);
-    if (R.some(x => x.tool === 'cy_scores' || x.tool === 'chungyak')) return null;   // 청약 답에는 매매 거래 표를 붙이지 않음(대표 12/20 정정)
-    const hit = R.filter(x => x.r && x.r.ok && TRADE_KIND[x.tool]).map(x => ({ x, k: TRADE_KIND[x.tool][String((x.args || {}).kind || '')] })).filter(o => o.k).pop();
-    if (!hit) return null;
-    const a = hit.x.args || {}, ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null); if (!ix) return null;
-    let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
-    if (!code) { const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix); if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = rg.codes[0]; }
-    if (!code) return null;   // 시·도 전체·여러 구는 목록이 너무 넓어 붙이지 않음(답의 순위 표가 대신)
-    const K = L.KINDS[hit.k];
-    /* 원자료 전체 연도별 파일(tx, calc #454)이 있는 종류는 같은 공용 읽기(loadTx)로 최근 1년 — 검색 화면(trades/)과 같은 자료 */
-    let all = (K.tx || K.silv) && L.loadTx ? await L.loadTx(hit.k, code, { getJ: p => Promise.resolve(E.loadAux(p)).catch(() => null), from: '' + (new Date().getFullYear() - 1) + '0101' }).catch(() => null) : null;
-    if (!all || !all.length) {
-      if (K.txOnly) return null;
-      const [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, K.sup && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
-      if (!d1) return null;
-      all = L.rowsOf(hit.k, d1, d2);
+    if (R.some(x => x.tool === 'cy_scores' || x.tool === 'chungyak')) return null;
+    // 마지막 조회 실패·다른 종류를 그 전 성공한 조회로 대체하지 않는다.
+    const x = R.filter(r => Object.prototype.hasOwnProperty.call(TRADE_KIND, r.tool)).pop();
+    if (!x || !x.r || !x.r.ok) return null;
+    const a = x.args || {}, kind = TRADE_KIND[x.tool][String(a.kind || '')], K = L.KINDS[kind];
+    // 공용 목록에서 유지할 수 없는 조건은 다른 사례를 덧붙이지 않는다.
+    if (!K || a.price_min || a.price_max || a.small === 'y' || a.area) return null;
+    const range = tradeMonths(x); if (!range) return null;
+    const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null);
+    if (!ix) return null;
+    const v = x.r.value || {}, scope = x.r.tradeScope || {};
+    const resolved = String(scope.code || (x.tool === 'trade_volume' && (v.code || v.sgg)) || '');
+    if (resolved && (!/^\d{5}$/.test(resolved) || (a.code && resolved !== String(a.code)))) return null;
+    let code = resolved || String(a.code || '');
+    if (!code) {
+      const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix);
+      if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = String(rg.codes[0]);
     }
-    const dong = /^[가-힣0-9]{1,10}[동리가로읍면]$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
-    const rows = L.filter(all, { dong });
+    if (!/^\d{5}$/.test(code)) return null;
+    const getJ = async p => { try { return await E.loadAux(p); } catch (_) { return null; } };
+    let all = null, latest = '';
+    if ((K.tx || K.silv) && L.loadTx) {
+      const idx = await getJ(K.silv ? 'silv/' + code + '/index' : 'tx/' + K.tx + '/' + code);
+      if (idx) {
+        latest = K.silv ? (idx.c || []).map(c => String(c.last || '')).sort().pop() : String(idx.to || '');
+        if (!/^\d{8}$/.test(latest || '')) return null;
+        const yearStart = L.periodFrom(latest, 12);
+        const from = range.from && range.from < yearStart ? range.from : yearStart;
+        all = await L.loadTx(kind, code, { getJ, idx, from });
+        if (!all || all.tx?.fail?.length) return null;
+        if ((idx.k && idx.k !== K.tx) || (idx.g && String(idx.g) !== code)) return null;
+        const end = (range.to && range.to > latest ? range.to : latest).slice(0, 6);
+        if ((idx.miss || []).some(m => String(m) >= from.slice(0, 6) && String(m) <= end)) return null;
+      }
+    }
+    if (!all) {
+      if (K.txOnly) return null;
+      const [d1, d2] = await Promise.all([getJ(K.file(code)), K.file2 ? getJ(K.file2(code)) : null, K.sup && L.preSupply ? L.preSupply(code, getJ) : null]);
+      if (!d1) return null;
+      all = L.rowsOf(kind, d1, d2);
+    }
+    if (!all.length) return null;
+    latest = latest || all[0].date;
+    // 원자료에 실제로 있는 동 이름만 사용한다. 읍·면과 리 사이의 공백을 허용한다.
+    const flat = s => String(s || '').replace(/\s/g, '');
+    const requested = flat(scope.dong || v.dong || a.dong);
+    if (a.dong && flat(a.dong) !== requested) return null;
+    let dong = '';
+    if (requested) {
+      const names = [...new Set(all.map(r => r.dong).filter(s => s && flat(s) === requested))];
+      if (names.length !== 1) return null;
+      dong = names[0];
+    }
+    const subset = a.kind === 'ipju' ? '입주권' : a.kind === 'bunyang' ? '분양권' : '';
+    const local = L.filter(all, { dong });
+    const rows = subset ? local.filter(r => r.sub === subset) : local;
     if (!rows.length) return null;
-    return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong });
+    if (subset && local.capped) rows.capped = local.capped;
+    const q = { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong };
+    const from = range.from || L.periodFrom(latest, 12), to = range.to || latest;
+    if (rows.capped && from < rows.capped) return null;
+    const list = L.table(kind, rows, { ...q, from, to });
+    // 누락·집계 기준 차이로 건수가 달라지면 다른 모집단을 뒷받침 자료로 내보내지 않는다.
+    if (!list.sum.n || (range.count != null && list.sum.n !== +range.count)) return null;
+    const stats = L.statsTable(kind, rows, { ...q, to: latest });
+    if (subset) {
+      // 전체 목록 URL에는 권리 구분이 없다. 합산 화면으로 범위를 넓히지 않는다.
+      for (const t of [list, stats]) t.cap = t.cap.replace(K.t, subset);
+      list.href = '';
+    }
+    if (range.from) {
+      list.cap = L.dateKo(from) + '~' + L.dateKo(to) + ' · ' + list.cap;
+      stats.cap = '최근 추이 · ' + stats.cap;
+    }
+    return [stats, list];
   }
 
   /* ---------- 전체 ---------- */

@@ -60,11 +60,16 @@
   const n0 = v => Math.round(+v || 0).toLocaleString('ko-KR');
   const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
 
+  // 건수에 음수·소수·문자나 결측이 있으면 월 합계도 미확인으로 유지.
+  const isCount = n => Number.isSafeInteger(n) && n >= 0;
+  const plusCount = (a, b) => isCount(a) && isCount(b) && isCount(a + b) ? a + b : null;
+  const countSum = values => values.reduce(plusCount, 0);
+
   /** 월별 배열 합(같은 길이, 칸 이름 여럿). null(모름 — 엔진 #74: 못 읽은 달·일부 시군구만 받은 달)은 0으로 바꾸지 않고 그 칸을 null 로 */
   function addArr(o, ks) {
     const a = ks.map(k => o && o[k]).filter(Array.isArray); if (!a.length) return null;
     const L = Math.max(...a.map(x => x.length)), out = new Array(L).fill(0);
-    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] = out[off + i] == null || v == null ? null : out[off + i] + (+v || 0); }); });
+    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] = plusCount(out[off + i], v); }); });
     return out;
   }
   /** index.json 안의 지역 칸: 'kr' · 'sNN' · 시군구 5자리 */
@@ -82,7 +87,7 @@
     const back = Math.max(0, (+String(to).slice(0, 4) * 12 + +String(to).slice(4)) - (+String(ok || to).slice(0, 4) * 12 + +String(ok || to).slice(4)));
     const j = arr.length - 1 - back, i = j - n + 1;
     if (i < 0) return null;
-    const sum = (a, b) => { if (a < 0) return null; const w = arr.slice(a, b + 1); return w.some(v => v == null) ? null : w.reduce((s, v) => s + (+v || 0), 0); };
+    const sum = (a, b) => { if (a < 0) return null; const w = arr.slice(a, b + 1); return countSum(w); };
     const now = sum(i, j), yago = sum(i - 12, j - 12), prev = sum(i - n, j - n);
     if (now == null || yago == null) return null;   // 비교 기간에 모르는 달(null)이 있으면 비교하지 않음 — 부분합·0건으로 보여 주지 않기(엔진 #74)
     const pct = yago ? Math.round((now - yago) / yago * 100) : null;
@@ -183,7 +188,7 @@
   function addTail(list) {
     const a = list.filter(Array.isArray); if (!a.length) return null;
     const L = Math.max(...a.map(x => x.length)), out = new Array(L).fill(0);
-    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] = out[off + i] == null || v == null ? null : out[off + i] + (+v || 0); }); });
+    a.forEach(x => { const off = L - x.length; x.forEach((v, i) => { out[off + i] = plusCount(out[off + i], v); }); });
     return out;
   }
   /** 토지 거래량 — o {code(시군구 5자리 | 'sNN' | 'kr'), dong, months, jimok} · 다른 종류와 같은 결과 모양 + share(지분 거래)·rural(임야·논밭 등)·years(지목별 연도 건수)·prices(지목별 ㎡당 가운데값) */
@@ -305,7 +310,7 @@
   function setToday(v) { todayYm = typeof v === 'function' ? v : () => String(v); }
   const mIdx = ym => +String(ym).slice(0, 4) * 12 + +String(ym).slice(4, 6);
   /** [시작 칸, 값…] → 길이 L 월 칸(칸 0 = 자료 첫 달) 합 배열 */
-  function unpackTo(a, p, L) { if (Array.isArray(p)) for (let i = 1; i < p.length; i++) { const k = (+p[0] || 0) + i - 1; if (k >= 0 && k < L) a[k] += +p[i] || 0; } return a; }
+  function unpackTo(a, p, L) { if (Array.isArray(p)) for (let i = 1; i < p.length; i++) { const k = (+p[0] || 0) + i - 1; if (k >= 0 && k < L) a[k] = plusCount(a[k], p[i]); } return a; }
   /** 월 칸 배열(끝 칸 = to) 의 끝 36달(자료가 모자라면 앞은 null = 모름) */
   function tail36(a) { return a.length >= 36 ? a.slice(a.length - 36) : new Array(36 - a.length).fill(null).concat(a); }
   /** 거래 줄(첫 칸 = 계약일 YYYYMMDD) → 끝 달(to) 기준 36달 월별 건수. 모르는 달(floor 이하)은 null */
@@ -353,10 +358,10 @@
     n = Math.max(1, Math.min(12, n || 3));
     const back = Math.max(0, mIdx(to) - mIdx(ok || to)), j = arr.length - 1 - back, i = j - n + 1;
     if (i < 0) return null;
-    const w = arr.slice(i, j + 1); if (w.some(v => v == null)) return null;
-    const now = w.reduce((s, v) => s + (+v || 0), 0), okm = ymAdd(to, -back);
+    const now = countSum(arr.slice(i, j + 1)), okm = ymAdd(to, -back);
+    if (now == null) return null;
     const pv = i - n >= 0 ? arr.slice(i - n, j - n + 1) : null;
-    return { now, yago: null, prev: pv && !pv.some(v => v == null) ? pv.reduce((s, v) => s + (+v || 0), 0) : null, pct: null, n, from: ymAdd(okm, -(n - 1)), to: okm, yfrom: ymAdd(okm, -(n - 1) - 12), yto: ymAdd(okm, -12), few: now < 10 };
+    return { now, yago: null, prev: pv ? countSum(pv) : null, pct: null, n, from: ymAdd(okm, -(n - 1)), to: okm, yfrom: ymAdd(okm, -(n - 1) - 12), yto: ymAdd(okm, -12), few: now < 10 };
   }
   /** 지역 → 시군구 코드 목록 { codes, area, code } | { err } — LI = land/index.json, all = [{c, n, sd}] */
   function regionX(o, kd, LI, all) {
@@ -431,7 +436,7 @@
         return { to: dto0, arr: a, v: I.updated }; });
     } else if (kd === 'apt') {
       const M = M0, dto = dto0, col = aptMode === 'ca' ? 'ca' : 'c';
-      if (aptMode === 'ca') { aptDir = new Array(M.length).fill(0); have.forEach(c => (I.sgg[c].cd || []).forEach((v, i) => { aptDir[i] += +v || 0; })); }
+      if (aptMode === 'ca') { const dirs = have.map(c => I.sgg[c].cd); if (dirs.every(a => Array.isArray(a) && a.length === M.length)) aptDir = addTail(dirs); }
       sers = have.map(c => { const a = I.sgg[c] && I.sgg[c][col]; return Array.isArray(a) && a.length === M.length && M[M.length - 1] === dto ? { to: dto, arr: a.slice(), v: I.updated } : null; });
     } else {
       const Fs = await Promise.all(have.map(c => loadX(kd === 'villa' ? `villa/h/${c}` : `${kd === 'off' ? 'offi' : 'comm'}/${c}`)));
@@ -449,7 +454,8 @@
     const say = c.yago == null ? '1년 전 같은 때 건수는 공개 자료에 다 들어 있지 않아 비교하지 않았어요' : dirKo(c);
     /* 아파트: 비교 기간 안 직거래 건수(직거래 포함으로 센 경우) */
     let nDir = null;
-    if (kd === 'apt' && aptDir) { const i1 = M0.indexOf(c.from), i2 = M0.indexOf(c.to); if (i1 >= 0 && i2 >= i1) nDir = aptDir.slice(i1, i2 + 1).reduce((x, y) => x + y, 0); }
+    if (kd === 'apt' && aptDir) { const i1 = M0.indexOf(c.from), i2 = M0.indexOf(c.to); if (i1 >= 0 && i2 >= i1) nDir = countSum(aptDir.slice(i1, i2 + 1)); }
+    if (nDir > c.now) return { ok: false, why: 'partial' };
     const kindKo = kd === 'apt' && aptMode === 'c' ? '아파트 매매(직거래 제외)' : K.nm;
     const value = { kind: kd, kindKo, area, code: R.code, dong: '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few, nDir, direct: kd === 'apt' ? aptMode !== 'c' : undefined,
       say, monthly, med: null, recent: [], top: [], dongSum: null, nFiles: have.length, sgg: F1 ? have[0] : '' };
@@ -494,9 +500,9 @@
     if (dong && F && F.e[dong]) {
       const e = F.e[dong];
       const ks = K.f === 'house' ? (o.kind === 'house_rent' ? ['r12', 'r12b'] : ['t12', 't12b']) : o.kind === 'bunyang' ? [['b12'], ['b12b']] : o.kind === 'ipju' ? [['i12'], ['i12b']] : [['b12', 'i12'], ['b12b', 'i12b']];
-      const g = k => (Array.isArray(k) ? k : [k]).reduce((s, x) => s == null || e[x] == null ? null : s + (+e[x] || 0), 0);   // null(모름)이 섞이면 null
+      const g = k => (Array.isArray(k) ? k : [k]).reduce((s, x) => plusCount(s, e[x]), 0);   // null(모름)이 섞이면 null
       const now = g(ks[0]), yago = g(ks[1]);
-      if (now != null && yago != null) dsum = { dong, now, yago, pct: yago ? Math.round((now - yago) / yago * 100) : null, from: ymAdd(ok, -11), to: ok, p36: e.p36 != null ? e.p36 : null, pp36: e.pp36 != null ? e.pp36 : null };
+      if (now != null && yago != null) dsum = { dong, months: 12, now, yago, pct: yago ? Math.round((now - yago) / yago * 100) : null, from: ymAdd(ok, -11), to: ok, p36: e.p36 != null ? e.p36 : null, pp36: e.pp36 != null ? e.pp36 : null };
     }
     const monthly = [];
     for (let k = Math.min(12, arr.length) - 1; k >= 0; k--) { const idx = arr.length - 1 - k; monthly.push([ymAdd(to, -k), arr[idx]]); }
