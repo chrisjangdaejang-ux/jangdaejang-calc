@@ -280,7 +280,9 @@
       const fix = x => rep(rep(x, v.from, v.to), ya, yb);
       A.card.head = fix(A.card.head); A.card.ex = fix(A.card.ex); if (A.card.asOf) A.card.asOf = fix(A.card.asOf).split(`${VC.ymKo(v.to)} 계약까지`).join(`${dd(v.to, 1)} 계약까지`);
       (A.card.nums || []).forEach((n, i) => { n.k = fix(n.k); n.s = fix(n.s); if (i === 0 && v.nDir && /건$/.test(String(n.v))) n.v = `${n.v}(직거래 ${VC.n0(v.nDir)}건 포함)`; if (/^1년 전 같은 때$/.test(n.k) && !n.s && ya) n.s = `${dd(ya)} ~ ${dd(yb, 1)}`; });
-      if (v.nDir && A.card.ex) A.card.ex = A.card.ex.replace(/계약 ([\d,]+)건으로/, `계약 $1건(직거래 ${VC.n0(v.nDir)}건 포함)으로`);
+      const dir = x => v.nDir && x ? String(x).replace(/계약 ([\d,]+)건으로/, `계약 $1건(직거래 ${VC.n0(v.nDir)}건 포함)으로`) : x;
+      A.card.ex = dir(A.card.ex);
+      if (typeof A.say === 'string') A.say = dir(fix(A.say));   // 카드 위 말풍선 글도 같은 기간·표기
     }
     return Object.assign({ kind: 'region_volume' }, A, { kind: 'region_volume', rg: R.name || '', deal: 'sale' });
   }
