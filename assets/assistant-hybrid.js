@@ -810,9 +810,11 @@
     if (!code && E.loadNR) {
       try {
         const idx = await E.loadNR('land','index');
-        const options = (idx.sido || []).flatMap(sd => sd.g).filter(g =>
-          /^\d{5}$/.test(g.c) && q.addr.split(/\s+/).includes(g.n) && Array.isArray(g.e) && g.e.includes(q.loc));
-        if (options.length === 1 && q.addr.startsWith(options[0].n + ' ')) code = options[0].c;
+        const prefix = q.addr.split(q.loc)[0].trim();
+        const options = (idx.sido || []).flatMap(sd => sd.g.filter(g =>
+          /^\d{5}$/.test(g.c) && [g.n,sd.n+' '+g.n].includes(prefix) &&
+          Array.isArray(g.e) && g.e.includes(q.loc)));
+        if (options.length === 1) code = options[0].c;
       } catch (_) { /* ambiguous district remains unresolved */ }
     }
     if (!code) return finish('지번은 입력됐어요. 같은 이름의 지역을 구분할 수 있도록 시·도와 시·군·구를 확인해 주세요.');
