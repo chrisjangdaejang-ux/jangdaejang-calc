@@ -263,7 +263,7 @@
     const luAll = (landS ? landS.rows : []).map(r => perPy(r.amt, r.area)).filter(Boolean);
     const miss = [].concat(pr.length ? [] : ['개별공시지가(공적 창구 응답 없음)'], f.jimok ? [] : ['지목·도로 접면·토지 모양(토지특성 응답 없음)'], ['같은 지번의 과거 거래(공개 실거래는 지번 일부를 가려 이 필지 거래인지 구분 못 함)'], shop ? ['실제 월세·보증금·공실(사용자에게 물어야 함)'] : [], ['상권·유동 인구·개발 계획(이 답에는 조회하지 않음)']);
     const bundle = {
-      종류: '근거 묶음 — 이 질문의 대상 물건 자료(집예보 조회). 이 값과 이 값으로 한 계산만 숫자로 쓰기',
+      종류: '근거 묶음 — 이 질문의 대상 물건 자료(집예보 조회). 이 값과 이 값으로 한 계산만 숫자로 쓰고, 금액은 여기 적힌 글자 그대로(예: 3억 6,000만 원) 옮기기',
       대상: { 지역: region + '(번지 가림)', 물건: KIND_T[kind] || kind, 대지_m2: land ? Math.round(land * 10) / 10 : null, 대지_출처: landNote || '건축물대장', 지목: f.jimok || null, 용도지역: zone || null,
         건물: b ? { 주용도: b.use, 구조: b.struct, 지상층: b.floors || null, 연면적_m2: floor || null, 사용승인: b.day || b.year || null, 경과_년: age, 주차_대: bx.park || null, 층별: (bx.floors || []).slice(0, 4).map(x => `${x[1]}층 ${x[2]} ${x[3]}㎡`) } : null,
         출처: '국토교통부 건축물대장(건축HUB)·토지특성', 조회일: j.asOf || '' },
@@ -272,7 +272,7 @@
         가장_최근: shown.map(r => ({ 계약일: dKo(r.date), 구분: r.direct === 1 ? '직거래' : '중개', 용도: r.sub || '', 용도지역: r.zone || '', 대지: r.land || (kind === 'land' ? r.area : null), 연면적: kind === 'land' ? null : r.area, 금액: r.amt, 대지_3_3당: Math.round(perPy(r.amt, r.land || (kind === 'land' ? r.area : null)) || 0) || null, 연면적_3_3당: kind === 'land' ? null : Math.round(perPy(r.amt, r.area) || 0) || null })),
         중간값_대지_3_3당: (() => { const v = S.rows.map(r => perPy(r.amt, r.land || (kind === 'land' ? r.area : null))).filter(Boolean); return v.length ? Math.round(quant(v, 0.5)) : null; })() },
       같은_동네_대지_거래: luAll.length ? { 범위: `${landS.scope} 지목 대, 최근 ${landS.w}년 ${luAll.length}건`, '3_3당_만원_25_50_75퍼센트': [quant(luAll, 0.25), quant(luAll, 0.5), quant(luAll, 0.75)].map(x => Math.round(x)) } : null,
-      집예보_추정: est ? { 성격: '현재 비교 추정(미래 예측 아님)', 방법: est.M.map(m => `${m.t}: ${m.calc} → ${eok(roundMan(m.lo))}~${eok(roundMan(m.hi))} 원`), 종합: `약 ${won(est.mid)} 전후`, 건물값_근거: est.M.some(m => m.k === 'split') ? '행정안전부 건물 시가표준액 산정 기준(신축가격기준액 × 구조·용도 × 잔가율) — 보수적' : null } : '면적 자료가 모자라 추정 못 함',
+      집예보_추정: est ? { 성격: '현재 비교 추정(미래 예측 아님)', 방법: est.M.map(m => `${m.t}: ${m.calc} → ${won(roundMan(m.lo))}~${won(roundMan(m.hi))}`), 종합: `약 ${won(est.mid)} 전후`, 건물값_근거: est.M.some(m => m.k === 'split') ? '행정안전부 건물 시가표준액 산정 기준(신축가격기준액 × 구조·용도 × 잔가율) — 보수적' : null } : '면적 자료가 모자라 추정 못 함',
       수익률_역산: shop && est ? '월 임대료 × 12 ÷ 수익률(5·6·7%) — 표에 있음, 보증금·공실·비용 제외' : null,
       누락_한계: miss,
       답_방식: '화면에 같은 표가 이미 보임. 표를 되풀이하지 말고 일반 상담처럼 비교·해석(대지 크기·경과 연수·용도 차이)·판단(어느 방법이 더 맞는지)·위험·한계를 충분히 쓰고, 마지막에 정확도를 높일 질문 1개. 인근 거래를 이 필지 거래처럼 말하지 않기. 미래 가격 예측 금지'
