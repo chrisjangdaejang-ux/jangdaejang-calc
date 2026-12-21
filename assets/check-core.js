@@ -242,10 +242,10 @@
       return o.amt > 0 && o.area > 0 && /^\d{6}/.test(o.d) ? o : null;
     }).filter(Boolean);
   }
-  function within(ts, from, to) { return ts.filter(function (t) { return !t.direct && t.ym >= from && t.ym <= to; }); }
+  function within(ts, from, to) { return ts.filter(function (t) { return t.ym >= from && t.ym <= to; }); }   // 직거래도 포함(대표 지시 12/21 '모든 거래 그대로')
 
   /** 층 보정 — 우리 공개 실거래로만 구해요(따로 정한 % 없음).
-      방법: ① 같은 단지·같은 평형의 최근 3년 거래(직거래 제외)마다 ㎡당 가격을 그 거래 앞뒤 2개월(5개월 창) 같은 평형 거래의 ㎡당 중간값으로 나눠
+      방법: ① 같은 단지·같은 평형의 최근 3년 거래(직거래 포함)마다 ㎡당 가격을 그 거래 앞뒤 2개월(5개월 창) 같은 평형 거래의 ㎡당 중간값으로 나눠
               '그 시기 보통 값 대비 몇 배'(rel)를 구해요(창 안 거래가 3건 미만이면 그 거래는 빼요 — 시기 차이를 지우기 위해).
             ② 층을 세 무리로 나눠요: 저층 = 1~3층, 고층 = 이 평형에서 거래된 가장 높은 층의 3분의 2 이상(가장 높은 층이 9층 이상일 때만), 그 밖 = 중층.
             ③ 보정 배수 = (그 층 무리 rel 의 중간값) ÷ (전체 rel 의 중간값).
@@ -262,7 +262,7 @@
   var GROUP_KO = { low: '저층(1~3층)', mid: '중층', high: '고층' };
   function floorFactor(trades, fl) {
     fl = fl || {};
-    var ts = (trades || []).filter(function (t) { return !t.direct && t.floor >= 1; });
+    var ts = (trades || []).filter(function (t) { return t.floor >= 1; });
     var maxFloor = ts.reduce(function (m, t) { return Math.max(m, t.floor); }, 0);
     var group = floorGroup(fl.floor, fl.word, maxFloor);
     var base = { ok: false, factor: 1, group: group, groupKo: GROUP_KO[group] || '', n: 0, nAll: 0, maxFloor: maxFloor };
@@ -424,7 +424,7 @@
     (rows || []).forEach(function (t) {
       if (!Array.isArray(t) || (dong && t[1] !== dong)) return;
       var ym = String(t[0]).slice(0, 6); if (ym < from || ym > to) return;
-      if (t[9] & 1 || t[9] & 2) return;                  // 직거래·지분 거래 빼기
+      if (t[9] & 2) return;                              // 지분 거래만 빼기(직거래는 포함 — 대표 지시 12/21)
       var a = kind === 'g' ? +t[6] : +t[5]; if (!(a > 0) || !(t[8] > 0)) return;
       ps.push(t[8] / a);
     });

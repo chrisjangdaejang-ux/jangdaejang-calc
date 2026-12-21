@@ -32,7 +32,7 @@ const v = M.areaUnit(u, 37.5, months);
 check('고른 면적 행: 전용·3년 거래 수·월별 시세는 엔진 칸 13 값 그대로', v !== u && v[4] === 37.5 && v[5] === 11 && v[6] === s37 && v.base === u && v.ar === 37.5, [v[4], v[5]]);
 check('고른 면적 행: 개별 거래는 그 타입만(직거래 포함, 목록용)', v[11].length === 4 && v[11].every(t => Math.round(t[1]) >= 37 && Math.round(t[1]) <= 38));
 const vc = M.counts(v[7]);
-check('고른 면적 행: 월별 건수는 그 타입·직거래 뺀 거래', vc.length === 36 && vc[35] === 1 && vc[33] === 1 && vc[14] === 1 && vc.reduce((a, b) => a + b, 0) === 3, vc);
+check('고른 면적 행: 월별 건수는 그 타입 모든 거래(직거래 포함 — 대표 지시 12/21)', vc.length === 36 && vc.reduce((a, b) => a + b, 0) === v[11].filter(t => months.includes(String(Math.floor(t[0] / 100)))).length, vc);
 const sm = M.bandSummary(v, months);
 check('최근 시세 = 그 면적 월별 시세 마지막 값 × 그 면적 ÷ 3.3058', sm.price === M.toPrice(4731, 37.5) && sm.price === 53700 && sm.area === 37.5, sm.price);
 check('대표 면적과 다른 값(32.4㎡ 기준 3억 9,500만 → 37.5㎡ 5억 3,700만)', M.bandSummary(u, months).price !== sm.price);

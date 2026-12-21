@@ -37,11 +37,11 @@
 <script src="../assets/station-near.js?v=2"></script>
 <script src="../assets/near-core.js?v=3"></script>
 <script src="../assets/fac-view.js?v=1"></script>
-<script src="../assets/mine-core.js?v=28"></script>
+<script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/map-core.js?v=8"></script>
 <script src="../assets/asst-deal-scope.js?v=7"></script>
 <script src="../assets/guide-core.js?v=79"></script>
-<script src="../assets/home-query.js?v=6"></script>
+<script src="../assets/home-query.js?v=7"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
@@ -1784,7 +1784,7 @@ function nationwideAsk(q) {
       const tag = document.createElement('script');
       tag.src = JB.SITE + src; tag.onload = resolve; tag.onerror = reject; document.head.appendChild(tag);
     });
-    nationwideSearch = load('assets/ask-core.js?v=17').then(() => load('assets/ask.js?v=23'))
+    nationwideSearch = load('assets/ask-core.js?v=18').then(() => load('assets/ask.js?v=23'))
       .then(() => window.JDJ_ASK).catch(() => { nationwideSearch = null; return null; });
   }
   return nationwideSearch.then(a => a ? a.ask(q) : null).catch(() => null);
