@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v192 변경 요약 한 줄(대표 2026-12-21 20:37 '심각하다' — 지번 시세 질문에 집예보 자료를 못 씀): 필지 조회 landAddr 에 full=1(내 비서 지번·도로명 시세 답 — assets/asst-parcel.js)을 더함 — 같은 건축HUB 건축물대장 서비스(이미 승인)로 표제부 전체 칸(대지면적·건축면적·건폐율·용적률·사용승인일·주차·건물 이름·동 수 합계), 부속 지번(getBrAtchJibunInfo), 지역·지구(getBrJijiguInfo — 용도지역), 층별 개요(getBrFlrOulnInfo)를 한 번에(fetchAll) 받고, 법정동 코드 앞 10자리·읍면동·리 이름을 함께 돌려줌. 브이월드가 막히면(구글 서버 해외 차단) 10분 동안 다시 부르지 않고, 개별공시지가·토지특성·토지이용계획은 공공데이터포털 국가공간정보(국토교통부, 무료 — apiProbe 의 land_price·land_feat·land_use 상태로 활용신청 확인) 주소로 한 번 더 시도. full 에서는 건물 에너지 조회를 건너뜀(속도). 주소·지번·PNU 저장·기록 없음(캐시 키 PNU 6시간 그대로). 새 유료 API·새 비밀값 없음. 자동 배포. 되돌리기: v191. 시험: node tools/asst-parcel-test.js
  * v191 변경 요약 한 줄(대표 2026-12-21 10:45 '직거래라고 표기하고 그다음 거래들도 언급해주자'): 모닝 브리핑 메일 동네 대표 거래 줄의 신고가를 금액 순(특수 거래 의심은 뒤)으로, 1위 신고가가 직거래면 '(신고가·직거래)'로 밝히고 그다음 중개 거래 신고가를 바로 이어 보여 줌. 오늘의 한 줄·전국 줄은 엔진 #454 문장 그대로(가장 비싼 신고가 직거래 포함 + 중개 거래 1~2건). 새 자료·새 비밀값 없음. 자동 배포. 되돌리기: v190. 시험: node tools/brief-test.js
  * v190 변경 요약 한 줄(대표 2026-12-21 09:05 '직거래도 표기해주고 넣어야지, 빼면 안 되지. 모든 거래 그대로'): 내 집 성적표 층 참고값(REPORT-CORE rpFloorRef — 웹 assets/report-core.js 와 같은 글자)을 직거래 포함 중간값으로, 직거래 수 nx 를 함께 돌려줌. 모닝 브리핑 메일: 동네 대표 거래 줄에 직거래면 '(직거래)' 표시, 전국 큰 하락 TOP 에서 직거래를 빼지 않고 '· 직거래'로 표시(엔진 #453 이 신고가·하락·급매 판단에 직거래를 넣고 x=1 로 표시). 해제 신고는 계속 제외. 새 자료·새 비밀값 없음. 자동 배포. 되돌리기: v189. 시험: node tools/report-test.js
  * v189 변경 요약 한 줄(대표 2026-12-20 18:16 '바꿔' — 단지 비교 패키지(검증 자료) 값을 단지 수별로: 2곳 14,900원 · 3곳 19,900원, 단건 9,900원 2개보다 싸게): PRICE.danji_pack 에 tiers 를 두고 priceFor(상품, 단지 수)·orderPrice(상품, 주문 행)로 주문 금액(createOrder)·결제창 대조(kcpExpect)·승인 대조(confirm)를 그 주문의 단지 수로 다시 계산 — 금액 위변조 방지 그대로. 다른 상품 값·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN·FUTURE_SALE_OPEN) 그대로. 자동 배포. 되돌리기: v188. 시험: node tools/danji-compare-test.js
@@ -14357,9 +14358,12 @@ function landVwCall(kind, pnu, rows, page, year, withPnu) {
   const P = PropertiesService.getScriptProperties(), key = P.getProperty('VWORLD_KEY');
   if (!key) return { ok: false, why: 'no_key' };
   const host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim(), d = LAND_VW[kind];
+  const C0 = CacheService.getScriptCache();
+  if (rows == null && C0.get('vwdown')) return { ok: false, why: 'connect', msg: 'skip' };   // v192 막힌 뒤 10분은 다시 부르지 않음(한 번 조회에 5번 기다리던 것)
   let j;
   try { j = dpGetJson('https://api.vworld.kr/ned/data/' + d.path + '?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host) + '&pnu=' + encodeURIComponent(pnu) + '&format=json&numOfRows=' + (rows || 100) + '&pageNo=' + (page || 1) + (year ? '&stdrYear=' + encodeURIComponent(year) : '')); }
-  catch (e) { return { ok: false, why: 'connect', msg: vwSafeMsg(e, key) }; }
+  catch (e) { try { C0.put('vwdown', '1', 600); } catch (e2) {} return { ok: false, why: 'connect', msg: vwSafeMsg(e, key) }; }
+  if (j && j.http >= 500) { try { C0.put('vwdown', '1', 600); } catch (e2) {} }
   if (!j || j.http) return { ok: false, why: 'http ' + (j && j.http) };
   if (j.bad) return { ok: false, why: 'format' };
   let arr = null, err = null, total = null;
@@ -14505,17 +14509,85 @@ function landAddr(p) {
   const lp = landParcel({ pnu: g.pnu }), t = landTidy(lp);
   if (!t || !t.ok) return { ok: false, err: (t && t.err) || 'fail' };
   const stored = ['price', 'house', 'feat'].filter(k => lp[k] && lp[k].stored && (lp[k].rows || []).length);
-  const bt = bldTitleOf(g.pnu);   // v113 건축물대장 표제부(큰 건물 한 동) + 건물 시가표준액 추정
+  const full = String((p || {}).full || '') === '1';
+  const bt = full ? null : bldTitleOf(g.pnu);   // v113 건축물대장 표제부(큰 건물 한 동) + 건물 시가표준액 추정 · v192 full 은 아래 bldFull 이 같은 표제부를 함께 받음
   if (bt && bt.main) {
     const m = bt.main, lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null;
     t.bld = { n: bt.n, use: m.use, struct: m.struct, area: m.area, year: m.year, floors: m.floors, under: m.under };
     const sv = bldStdVal(m, lw, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy'));
     if (sv) t.stdval = sv;
   }
-  try { const en = bldEnergyOf(g.pnu); if (en) t.energy = en; } catch (e) {}   // v117 건물 에너지(건축HUB) — 실패해도 나머지 그대로
+  if (!full) { try { const en = bldEnergyOf(g.pnu); if (en) t.energy = en; } catch (e) {} }   // v117 건물 에너지(건축HUB) — 실패해도 나머지 그대로 · v192 full(시세 답)은 건너뜀
+  if (full) {
+    try { landNsdiFill(t, g.pnu); } catch (e) {}                       // v192 브이월드가 막혔을 때 공공데이터포털 국가공간정보로 한 번 더
+    try { const bx = bldFull(g.pnu); if (bx) t.bx = bx; } catch (e) {}  // v192 표제부 전체 칸·부속 지번·용도지역·층별
+    if (t.bx && t.bx.main && !t.bld) { const m = t.bx.main; t.bld = { n: t.bx.n, use: m.use, struct: m.struct, area: m.area, year: m.year, floors: m.floors, under: m.under }; }
+    t.bjd = g.pnu.slice(0, 10); t.sgg = g.pnu.slice(0, 5); t.san = g.pnu[10] === '2' ? 1 : 0;
+    const ws = String(g.label || '').split(/\s+/);
+    t.emd = ws.filter(w => /[가-힣0-9](읍|면|동|가|로)$/.test(w) && !/(특별시|광역시|특별자치시|도)$/.test(w)).pop() || '';
+    t.ri = ws.filter(w => /[가-힣]리$/.test(w)).pop() || '';
+    if (t.bld && t.bx && t.bx.main) { const lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null; if (!t.stdval) { const sv = bldStdVal(t.bx.main, lw || 1000000, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy')); if (sv) { sv.locAssumed = !lw; t.stdval = sv; } } }
+  }
   if (!t.price && !t.house && !t.feat && !t.rules && !t.bld) return { ok: false, err: 'source_down', label: g.label };   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
-  return Object.assign({ v: 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
-    src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획' + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
+  return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
+    src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + (t.nsdi ? '국토교통부 국가공간정보(공공데이터포털) 토지특성·개별공시지가·토지이용계획' : '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획') + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
+}
+/* v192 건축물대장 전체(대표 12/21 20:37 '집예보만의 자료를 왜 사용 못 하지' — 지번 시세 답): 같은 건축HUB 서비스(BldRgstHubService, DATA_GO_KR_KEY 승인됨)의
+   표제부(모든 동)·부속 지번·지역지구·층별 개요를 fetchAll 로 한 번에. 소유자·개인 칸은 처음부터 고르지 않음. 캐시 키 PNU 만 6시간. */
+function bldFull(pnu) {
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY');
+  if (!key || !/^\d{19}$/.test(pnu)) return null;
+  const C = CacheService.getScriptCache(), ck = 'bf1_' + pnu, hit = C.get(ck);
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const q = '?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu[10] === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=60&pageNo=1&_type=json';
+  const B = 'https://apis.data.go.kr/1613000/BldRgstHubService/', ops = ['getBrTitleInfo', 'getBrAtchJibunInfo', 'getBrJijiguInfo', 'getBrFlrOulnInfo'];
+  let rs = [];
+  try { rs = UrlFetchApp.fetchAll(ops.map(o => ({ url: B + o + q, muteHttpExceptions: true, followRedirects: true }))); } catch (e) { return null; }
+  const items = r => { try { if (!r || r.getResponseCode() !== 200) return null; const j = JSON.parse(r.getContentText()); const x = (((j || {}).response || {}).body || {}).items; return x && x.item ? [].concat(x.item) : []; } catch (e) { return null; } };
+  const [ti, at, jj, fl] = rs.map(items);
+  if (!ti) return null;
+  const num = v => { const n = +v; return isFinite(n) && n > 0 ? n : null; };
+  const day = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 8 ? d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6) : ''; };
+  const b = ti.map(x => ({ use: String(x.mainPurpsCdNm || ''), useEtc: String(x.etcPurps || '').slice(0, 40), struct: String(x.strctCdNm || x.etcStrct || ''), area: +x.totArea || 0,
+    year: +(String(x.useAprDay || '').replace(/\D/g, '').slice(0, 4)) || null, day: day(x.useAprDay), floors: +x.grndFlrCnt || null, under: +x.ugrndFlrCnt || null, name: String(x.bldNm || '').slice(0, 30),
+    dong: String(x.dongNm || '').slice(0, 20), main: String(x.mainAtchGbCdNm || ''), plat: num(x.platArea), arch: num(x.archArea), bc: num(x.bcRat), vl: num(x.vlRat),
+    park: (+x.indrAutoUtcnt || 0) + (+x.oudrAutoUtcnt || 0) + (+x.indrMechUtcnt || 0) + (+x.oudrMechUtcnt || 0), hh: (+x.hhldCnt || 0) + (+x.fmlyCnt || 0), ho: +x.hoCnt || 0, elev: (+x.rideUseElvtCnt || 0) }))
+    .filter(x => x.area > 0).sort((a, c) => c.area - a.area);
+  const o = { n: b.length, main: b[0] || null, tot: Math.round(b.reduce((s, x) => s + x.area, 0) * 100) / 100, plat: b.length ? Math.max.apply(null, b.map(x => x.plat || 0)) || null : null,
+    park: b.reduce((s, x) => s + x.park, 0), hh: b.reduce((s, x) => s + x.hh, 0), dongs: b.slice(0, 6).map(x => [x.dong || x.name || '', x.use, x.area, x.floors]) };
+  if (at && at.length) o.atch = at.slice(0, 8).map(x => ({ san: String(x.atchPlatGbCd) === '1' ? 1 : 0, bun: +x.atchBun || 0, ji: +x.atchJi || 0, same: String(x.atchBjdongCd || '') === pnu.slice(5, 10),
+    pnu: String(x.atchSigunguCd || pnu.slice(0, 5)) + String(x.atchBjdongCd || pnu.slice(5, 10)) + (String(x.atchPlatGbCd) === '1' ? '2' : '1') + ('0000' + (+x.atchBun || 0)).slice(-4) + ('0000' + (+x.atchJi || 0)).slice(-4) })).filter(x => x.bun > 0);
+  if (jj && jj.length) { const m = {}; jj.forEach(x => { const k = String(x.jijiguCdNm || x.etcJijigu || '').trim(); if (k && !m[k]) m[k] = String(x.jijiguGbCdNm || ''); }); o.zones = Object.keys(m).slice(0, 8).map(k => [k, m[k]]); }
+  if (fl && fl.length) o.floors = fl.slice(0, 30).map(x => [String(x.flrGbCdNm || ''), +x.flrNo || 0, String(x.etcPurps || x.mainPurpsCdNm || '').slice(0, 30), +x.area || 0]).filter(x => x[3] > 0).slice(0, 20);
+  /* 부속 필지 면적: 저장 자료 → 브이월드 → 국가공간정보 순(모두 막히면 면적 없이 번지만) */
+  (o.atch || []).slice(0, 4).forEach(a => { try { const f = landStored('feat', a.pnu) || landVwCall('feat', a.pnu); let r = f && f.ok && f.rows && f.rows.length ? f.rows[f.rows.length - 1] : null;
+    if (!r) { const n = landNsdiCall('feat', a.pnu); r = n && n.ok && n.rows.length ? n.rows[n.rows.length - 1] : null; }
+    if (r) { a.area = +r.lndpclAr || null; a.jimok = r.lndcgrCodeNm || ''; a.lp = +r.pblntfPclnd || null; } } catch (e) {} });
+  try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
+  return o;
+}
+/* v192 공공데이터포털 국가공간정보(국토교통부 — 브이월드와 같은 자료, 키는 DATA_GO_KR_KEY, 무료). 활용신청 상태는 apiProbe land_* 로 확인 */
+function landNsdiCall(kind, pnu) {
+  const map = { feat: 'land_feat', price: 'land_price', use: 'land_use' }, k = map[kind];
+  if (!k || !/^\d{19}$/.test(String(pnu || ''))) return null;
+  const r = apiTry(k, 'pnu=' + pnu + '&format=json&numOfRows=100&pageNo=1');
+  if (!r || r.st !== 'ok') return { ok: false, why: r ? r.st : 'down' };
+  let j = null; try { j = JSON.parse(r.t); } catch (e) { return { ok: false, why: 'format' }; }
+  let arr = null;
+  (function find(o, depth) { if (!o || typeof o !== 'object' || depth > 4 || arr) return; if (Array.isArray(o.field)) { arr = o.field; return; } Object.keys(o).forEach(x => find(o[x], depth + 1)); })(j, 0);
+  const keep = LAND_VW[kind].keep;
+  return { ok: true, nsdi: true, rows: (arr || []).map(x => { const y = {}; keep.forEach(f => { if (x[f] !== undefined && x[f] !== '') y[f] = x[f]; }); return y; }) };
+}
+function landNsdiFill(t, pnu) {
+  if (t.feat && t.price && t.rules) return;
+  const r = { ok: true };
+  ['feat', 'price', 'use'].forEach(k => { const x = landNsdiCall(k, pnu); r[k] = x && x.ok ? x : { ok: false }; });
+  const n = landTidy(r);
+  let got = false;
+  if (!t.feat && n.feat) { t.feat = n.feat; got = true; }
+  if (!t.price && n.price && n.price.length) { t.price = n.price; got = true; }
+  if (!t.rules && n.rules && n.rules.length) { t.rules = n.rules; got = true; }
+  if (got) { t.nsdi = 1; t.miss = (t.miss || []).filter(k => !(k === 'feat' && t.feat) && !(k === 'price' && t.price) && !(k === 'use' && t.rules)); }
 }
 /* v109 대량 수집 중계(대표 2026-12-12 07:08 '자동으로 — 전국 공시지가·개별주택가격·토지특성 12/22 목표'): 브이월드는 GitHub 서버에서 막혀(timing devmap 11/21 HTTP 502)
    GitHub Actions 가 이 서버에 한 쪽(법정동 코드 앞자리 + 연도 + 쪽 번호)씩 부탁하면 서버가 브이월드에서 받아 공적 값만 돌려줌(PNU 포함 — 공시 값).
@@ -14566,7 +14638,11 @@ const API_CANDS = {
   food_cafe: ['https://apis.data.go.kr/1741000/rest_cafes/info'],
   bld_elec: ['https://apis.data.go.kr/1613000/BldEngyHubService/getBeElctyUsgInfo', 'https://apis.data.go.kr/1613000/BldEngyService_v2/getBeElctyUsgInfo'],
   bld_gas: ['https://apis.data.go.kr/1613000/BldEngyHubService/getBeGasUsgInfo', 'https://apis.data.go.kr/1613000/BldEngyService_v2/getBeGasUsgInfo'],
-  apt_energy: ['https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearchV2', 'https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearch']
+  apt_energy: ['https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearchV2', 'https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearch'],
+  /* v192 브이월드 대신 공공데이터포털 국가공간정보(국토교통부) — 개별공시지가·토지특성·토지이용계획 */
+  land_price: ['https://apis.data.go.kr/1611000/nsdi/IndvdLandPriceService/attr/getIndvdLandPriceAttr'],
+  land_feat: ['https://apis.data.go.kr/1611000/nsdi/LandCharacteristicsService/attr/getLandCharacteristics'],
+  land_use: ['https://apis.data.go.kr/1611000/nsdi/LandUseService/attr/getLandUseAttr']
 };
 function apiState(http, t) {
   t = String(t || '');
@@ -14599,7 +14675,8 @@ function apiProbe() {
   const Q = { food_rest: 'pageNo=1&numOfRows=1&returnType=json&type=json', food_cafe: 'pageNo=1&numOfRows=1&returnType=json&type=json',
     bld_elec: 'sigunguCd=11140&bjdongCd=10300&platGbCd=0&bun=0031&ji=0000&useYm=' + ym + '&numOfRows=3&pageNo=1&_type=json',   // 서울시청(공공 건물)
     bld_gas: 'sigunguCd=11140&bjdongCd=10300&platGbCd=0&bun=0031&ji=0000&useYm=' + ym + '&numOfRows=3&pageNo=1&_type=json',
-    apt_energy: 'kaptCode=A10027875&reqDate=' + ym + '&_type=json' };
+    apt_energy: 'kaptCode=A10027875&reqDate=' + ym + '&_type=json',
+    land_price: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_feat: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_use: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1' };   // v192 서울시청 부지(공공 건물)
   const o = { ok: true, v: 117, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
   Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; });
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
@@ -15702,7 +15779,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v191';
+const SERVER_VERSION = 'v192';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';
