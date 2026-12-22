@@ -402,6 +402,30 @@
     return null;
   }
 
+  /* 지역 조례 건폐율·용적률(assets/zone-ord.js — 대표 12/22 제주 계획관리 조례 80%): 용도지역·건폐율·용적률 말이 있을 때만 표(약 40KB)를 처음 한 번 받음 */
+  const ZORD_Q = /(건폐율|용적률|관리\s*지역|녹지|주거\s*지역|상업\s*지역|공업\s*지역|농림|계획\s*관리|생산\s*관리|보전\s*관리|자연\s*환경\s*보전|[123]종\s*(?:일반|전용)?\s*주거|준\s*주거|준\s*공업)/;
+  let zordP = null;
+  function zordLoad(P) {
+    const Z = M(P || {}, 'ZORD', 'JDJ_ZORD', './zone-ord.js');
+    if (Z && (root.JDJ_ZORD_DATA || req('./zone-ord-data.js') || (P && P.mods && P.mods.ZORD))) return Promise.resolve(Z);
+    if (typeof document === 'undefined') return Promise.resolve(null);
+    if (zordP) return zordP;
+    const el = document.querySelector('script[src*="asst-rule-tools"]'), base = (el && el.src) || (location.origin + '/assets/');
+    const add = f => new Promise(res => { const s = document.createElement('script'); s.src = new URL(f, base).href; s.onload = () => res(1); s.onerror = () => res(0); document.head.appendChild(s); });
+    zordP = Promise.all([root.JDJ_ZORD_DATA ? 1 : add('zone-ord-data.js?v=1'), root.JDJ_ZORD ? 1 : add('zone-ord.js?v=1')]).then(() => root.JDJ_ZORD || null, () => null);
+    zordP.then(z => { if (!z) zordP = null; });
+    return zordP;
+  }
+  async function zordCard(q, P) {
+    if (!ZORD_Q.test(String(q || ''))) return null;
+    const Z = await zordLoad(P).catch(() => null); if (!Z || !Z.card) return null;
+    let c = null; try { c = Z.card(q); } catch (e) { c = null; }
+    if (!c) return null;
+    const o = ok({ head: c.value.head, nums: c.value.nums, rows: c.value.rows, lines: c.value.lines, asOf: c.asOf }, {}, c.src);
+    o.basis = (c.basis || []).concat(o.basis).slice(0, 10); o.zord = 1; o.value.zord = 1;
+    return o;
+  }
+
   function make(P) {
     P = P || {};
     const G = P.G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
@@ -409,6 +433,7 @@
       q = clip(q, 160);
       if (!q) return { ok: false, why: 'args' };
       const ctx = P.ctx || {}, D = P.D;
+      if (kind === 'info') { const zc = await zordCard(q, P); if (zc) return zc; }   // 용도지역 건폐율·용적률은 지역 조례 값(계산·주제 카드보다 먼저)
       if (kind === 'calc' || kind === 'topic') {   // 증여 취득세 + 증여세(매매 세율로 계산하던 것 — 12/16)
         let gc = null; try { gc = giftAcqCard(q, G, root.JDJ_TAX || req('../tax/tax-engine.js')); } catch (e) { gc = null; } if (gc) return gc;
       }
@@ -558,7 +583,7 @@
     }
     return { run, KINDS };
   }
-  const API = { make, KINDS, cardVal, won, mathCard, giftAcqCard };
+  const API = { make, KINDS, cardVal, won, mathCard, giftAcqCard, zordCard };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_RTOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 /* 내 비서 상담형 질문 — 운영(또는 BASE) 화면에서 사용자처럼 실제 AI 로 묻고 답·시간·비용을 모음(대표 12/22 10:19 '챗지피티 답변을 수치 빼고 그대로')
    실제 AI 호출(action=llm·llmStatus·새 AI 상담 서버)만 통과, 나머지 쓰기·결제·웹 매물 검색은 prodGuard 가 가짜 응답으로 막음. CI 에서는 돌리지 않음(-test.js 아님).
    실행: NODE_USE_ENV_PROXY=1 node tools/asst-free-live.js 질문.json 결과.json [--shot=제주질문id:경로.png] [--cap=3000]
-   질문.json: [{ id, qs: ['첫 질문', '이어 묻기', …] }]  · 환경 BASE(기본 운영 주소)·CONC(동시 화면, 기본 3)·W(화면 폭, 기본 412) */
+   질문.json: [{ id, qs: ['첫 질문', '이어 묻기', …] }]  · 환경 BASE(기본 운영 주소)·CONC(동시 화면, 기본 3)·W(화면 폭, 기본 412)·LOCAL(저장소 경로 — 화면 파일만 이 판으로) */
 'use strict';
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const L = require('./e2e/lib');
@@ -45,6 +45,14 @@ const INIT = () => {
       const S = SETS[idx++];
       const ctx = await b.newContext({ viewport: { width: W, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
       await guard(ctx);
+      /* LOCAL=저장소 경로: 운영 화면(같은 주소 — 실제 AI 연결 그대로)에서 assets/·assistant/ 파일만 이 저장소 판으로 바꿔 끼워 병합 전 확인 */
+      if (process.env.LOCAL) await ctx.route(u => u.href.startsWith(BASE) && /\/(assets|assistant)\//.test(u.pathname), async route => {
+        const rel = decodeURIComponent(new URL(route.request().url()).pathname.slice(new URL(BASE).pathname.length)).replace(/\/$/, '/index.html');
+        const f = require('path').join(process.env.LOCAL, rel);
+        if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fallback();
+        const ct = /\.js$/.test(f) ? 'application/javascript' : /\.css$/.test(f) ? 'text/css' : /\.json$/.test(f) ? 'application/json' : /\.html$/.test(f) ? 'text/html' : 'application/octet-stream';
+        return route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': ct + '; charset=utf-8', 'cache-control': 'no-store' } });
+      });
       const p = await ctx.newPage(); const errs = [];
       p.on('pageerror', x => errs.push(String(x.message).slice(0, 160)));
       await p.addInitScript(INIT);
