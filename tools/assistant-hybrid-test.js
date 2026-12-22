@@ -322,7 +322,10 @@ function moneyAudit(msgs, trace, userVals) {
     const gwL = mkGw(() => ({ goal: 'hold', say: '종부세를 계산해 볼게요.', slots: { area: 34 }, calls: [], ask: ['pub'], conf: 0.9 }));
     const HL = HYB.create({ gw: gwL, E });
     check('연결됨 판단: 서버 창구 + 시험 코드 + 서버 live', HL.live() === true && HYB.gwLive(gwL) && !HYB.gwLive(LLM.create({ on: true, provider: 'mock' })));
-    const L1 = await HL.handle(Q, null, { ruleTop: 'prop_tax', guideBusy: false, turns: [] });
+    const U1 = await HL.handle(Q, null, { ruleTop: 'prop_tax', guideBusy: false, turns: [] });
+    check('오타·임의 차수: 사용자 확인 전 종부세 계산 금지', !!findHy(U1.msgs, 'ask') && !findHy(U1.msgs,'card','종부세'));
+    posts.length = 0;
+    const L1 = await HL.handle('청담대림이-편한세상 34평 가지고 있는데 올해 종부세 얼마 나오지?', null, { ruleTop: 'prop_tax', guideBusy: false, turns: [] });
     const cL = L1 && L1.msgs && findHy(L1.msgs, 'card', '종부세'), txtL = L1 && L1.msgs ? allText(L1.msgs) : '';
     check('연결됨①: 혼합 경로(실제 AI 계획)로 답함', !!cL && L1.trace.live === true && L1.trace.provider === 'server' && posts.length === 1 && posts[0].kind === 'plan', L1 && (L1.trace || L1));
     check('연결됨①: 공시가격을 묻지 않음', !/공시가격은 얼마|공시가격을 알려 주시면/.test(txtL) && (L1.hst.need || []).indexOf('pub') < 0, txtL.slice(0, 400));
@@ -331,8 +334,8 @@ function moneyAudit(msgs, trace, userVals) {
     check('연결됨①: 2027년분 실거주·비거주 나란히(#167 14억·12억)', numOf(cL, '2027년분 · 실제로 살면') === vtx(cmp(PUB, { year: 2027, resident: true })) && numOf(cL, '2027년분 · 세를 주면') === vtx(cmp(PUB, { year: 2027, resident: false })), cL && cL.nums);
     check('연결됨①: "공시가격은 ○○(평형 중간값, 층에 따라 ○~○)로 계산했어요 — 다르면 알려 주세요"', /공시가격은 16억 100만 원\(84㎡대 150호 중간값, 층에 따라 15억 4,000만 원~16억 2,300만 원\)으로 계산했어요/.test(txtL) && /2026년 1월 1일 기준 국토교통부 공동주택 공시가격/.test(txtL) && /다르면/.test(txtL), txtL.slice(0, 600));
     check('연결됨①: 기준일·출처(부동산공시가격알리미) 표시', cL.asOf.some(a => /공시가격 2026년 1월 1일 기준/.test(a)) && cL.src.some(x => /공시가격/.test(x.t)), [cL.asOf, cL.src]);
-    check('연결됨①: 이렇게 이해했어요 — 찾은 단지(말씀하신 이름 함께)·공시가격', /단지: 강남구 청담동 청담대림이-편한세상\(말씀하신 ‘청담대리이편한세상1차’/.test(txtL) && /집예보 공시가격 자료에서 찾았어요/.test(txtL), txtL.slice(0, 500));
-    check('연결됨①: 가장 비슷한 단지로 골랐다고 알림', /가장 비슷한/.test(txtL));
+    check('연결됨①: 이렇게 이해했어요 — 찾은 단지(말씀하신 이름 함께)·공시가격', /단지: 강남구 청담동 청담대림이-편한세상/.test(txtL) && /집예보 공시가격 자료에서 찾았어요/.test(txtL), txtL.slice(0, 500));
+    check('연결됨①: 확정된 이름으로 계산, 다른 단지 대체 없음', !/가장 비슷한/.test(txtL));
     check('연결됨①: 필요한 것만 되묻기(실거주·나이·보유 기간)', /살고 계신가요/.test(txtL) && /나이와 가진 기간/.test(txtL) && (L1.hst.need || []).indexOf('resident') >= 0);
     const nx = findHy(L1.msgs, 'next');
     check('연결됨①: 단지 상세 화면(#176)·종부세 계산기(공시가격 미리 넣기) 링크', nx && nx.links[0].href === TL.danjiHref({ sd: 's00', code: '11680', dong: '청담동', jibun: '30-33', apt: '청담대림이-편한세상' }, '84㎡대') && nx.links.some(l => l.href === `tax/#cpt;std=${PUB};gs=2026-01-01`), nx && nx.links);
@@ -360,7 +363,7 @@ function moneyAudit(msgs, trace, userVals) {
     check('평형 모름: 호 수가 가장 많은 평형(은마 74㎡대 23억 5,800만 원) + 가정 표시', c3 && L3.hst.slots.pub === 235800 && /가장 흔한 74㎡대 기준/.test(allText(L3.msgs)), [L3 && L3.hst && L3.hst.slots, c3 && c3.assume]);
     check('2027년분: 올해 공시가격 그대로라고 본 가정 표시', /2027년분도 2026년 공시가격 그대로/.test(allText(L3.msgs)));
     /* 연결 안 됨(모의 응답): 종부세+내년이면 지금처럼 혼합 경로 — 공시가격 자동 조회는 같이 */
-    const L4 = await HY.handle('청담대림 34평 살고 있는데 내년 종부세 얼마예요', null, { ruleTop: 'prop_tax' });
+    const L4 = await HY.handle('청담대림이-편한세상 34평 살고 있는데 내년 종부세 얼마예요', null, { ruleTop: 'prop_tax' });
     const c4 = L4 && L4.msgs && findHy(L4.msgs, 'card', '종부세');
     check('모의 응답(연결 안 됨)도 공시가격 자동 조회', c4 && L4.hst.slots.pub === PUB && numOf(c4, '2027년분 · 실제로 살면') === vtx(cmp(PUB, { year: 2027, resident: true })), c4 && c4.nums);
     /* 계획이 실패하면 null 이 아니라 fallback(길잡이 대체) */
@@ -373,12 +376,12 @@ function moneyAudit(msgs, trace, userVals) {
       seen.push(b);
       if (b.kind === 'plan') return { ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.2, plan: { goal: 'none', say: '', slots: {}, calls: [], ask: [], conf: 0.9 } };
       stp++;
-      if (stp === 1) return { ok: true, step: 'tool', tier: 'luna', model: 'gpt-6-luna', won: 0.3, calls: [{ call_id: 'c1', name: 'danji_find', arguments: '{"name":"청담대리이편한세상1차"}' }], items: [{ role: 'user', content: 'x' }] };
+      if (stp === 1) return { ok: true, step: 'tool', tier: 'luna', model: 'gpt-6-luna', won: 0.3, calls: [{ call_id: 'c1', name: 'danji_find', arguments: '{"name":"청담대림이-편한세상"}' }], items: [{ role: 'user', content: 'x' }] };
       if (stp === 2) { const v = JSON.parse(b.items.filter(x => x.type === 'function_call_output')[0].output).value; return { ok: true, step: 'tool', tier: 'luna', model: 'gpt-6-luna', won: 0.3, calls: [{ call_id: 'c2', name: 'comp_tax', arguments: JSON.stringify({ danji: { code: v.code, dong: v.dong, apt: v.apt, jibun: v.jibun }, area: 84, year: 2026 }) }], items: b.items }; }
       const o = JSON.parse(b.items.filter(x => x.type === 'function_call_output').pop().output);
       return { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.4, text: `공시가격 ${won(o.value.price)} 기준으로 2026년분 종부세는 ${won(o.value.total)}이에요.` };
     } }); gwC.state.srvLive = true;
-    const C1 = await HYB.create({ gw: gwC, E }).handle('청담대리이편한세상1차 34평 종부세가 궁금해요 어떻게 되나요', null, { ruleTop: 'prop_tax', turns: [] });
+    const C1 = await HYB.create({ gw: gwC, E }).handle('청담대림이-편한세상 34평 종부세가 궁금해요 어떻게 되나요', null, { ruleTop: 'prop_tax', turns: [] });
     const aiC = C1 && C1.msgs && findHy(C1.msgs, 'ai');
     const ctOut = seen.length >= 3 ? JSON.parse(seen[seen.length - 1].items.filter(x => x.type === 'function_call_output').pop().output) : {};
     check('AI 상담: comp_tax 가 단지·34평(84㎡)만으로 공시가격 자동 조회(사용자에게 묻지 않음)', ctOut.ok && ctOut.value.price === PUB && ctOut.value.pub && ctOut.value.pub.auto, ctOut);
