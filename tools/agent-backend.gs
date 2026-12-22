@@ -5054,7 +5054,16 @@ function bPieceLabel(p) {
   if (p.st === 'ok' && !p.n) return '새 매매 0건(정상 확인)';
   return `새 매매 ${p.n}건 · 신고가 ${p.hi}건`;
 }
+// #71 구형 일일 메일만 제외. 대표 수신처는 비공개 스크립트 속성으로 관리.
+let bLegacyOwnerMail_;
+function bSkipDailyMail_(to) {
+  const addr = v => String(v || '').trim().replace(/^'/, '').trim().toLowerCase();
+  if (bLegacyOwnerMail_ === undefined)
+    bLegacyOwnerMail_ = addr(PropertiesService.getScriptProperties().getProperty('BRIEF_OWNER_EXCLUDE_DAILY_EMAIL'));
+  return !!bLegacyOwnerMail_ && addr(to) === bLegacyOwnerMail_;
+}
 function briefMail(to, date, pieces, s, pro, M, ub, extra, ad, tail, done, kind) {
+  if (bSkipDailyMail_(to)) throw new Error('구형 일일 이메일 제외 대상');
   const tag = kind === 'extra' ? '[추가] ' : bSup(M) ? '[보완] ' : '';   // v79 보완(자료 지연)·추가(복구 뒤) 브리핑, v84 일부 지역 실패도 보완
   const title = ((ad || tail ? '(광고) ' : '') + tag + `[${SITE_NAME}] ${date.slice(5).replace('-', '/')} ${BRIEF_NAME} — ${pieces.map(p => p.nm).join(', ')}`).slice(0, 120);
   const body = pieces.map(p => `<div style="border:1px solid #E5E8EB;border-radius:12px;padding:14px 16px;margin:0 0 12px">
@@ -5135,6 +5144,10 @@ function briefDaily() {
     if (admStop) return;
     const s = briefState(o, now);
     if (!s.active || String(o.r[BC['최근발송일']]).slice(0, 10) === date) return;
+    if (s.channel === 'email' && bSkipDailyMail_(o.r[BC['연락처']])) {
+      bLog([date, s.id, 'email', '보내지 않음(일일 메일 제외)', 0]);
+      return;
+    }
     if (s.channel === 'kakao' && bmOn() && bmEligibleRow(o.r)) return;   // v76 브랜드 메시지 동의자는 08:05 bmDaily 가 보냄(광고 포함 가능 — 08:00 전에는 절대 안 보냄)
     if (s.adm && s.channel === 'email') {        // v48 운영자: 메일 한 통에 20곳씩 나눠 보내고, 시간·메일 한도가 모자라면 멈췄다가 다음 실행(9시)에서 이어서
       const r1 = bAdminSend(o, s, um, date, t0, brief, M, AD, ix, AXM, cxOf, dpTail);
@@ -5211,6 +5224,7 @@ function bHoldAlert(QA, date) {
 /* v48 운영자 계정 발송: 지역 자료를 한꺼번에 받아(fetchAll) 메일 한 통에 BRIEF_ADM_CHUNK 곳씩. 어디까지 보냈는지 스크립트 속성 BRIEF_ADM_PROG 에 적어 두고 이어 보냄.
    돌려줌: true(다 보냄) · false(보낼 지역 자료 없음) · 'stop'(시간·메일 한도 — 다음 실행에서 이어서) */
 function bAdminSend(o, s, um, date, t0, brief, M, AD, ix, AXM, cxOf, dpTail) {
+  if (bSkipDailyMail_(o.r[BC['연락처']])) return false;
   const P = PropertiesService.getScriptProperties(), k = String(o.r[BC['카카오id']]);
   const ub = um[k] || { areas: [], apts: [] }, myApts = (ub.apts || []).slice(0, s.apts), urg = s.urgPick && ub.urg ? ub.urg : BRIEF_URG.def;
   const areas = (ub.areas || []).slice(0, s.areas);
@@ -5286,6 +5300,7 @@ function briefRecover() {
       if (stop) return;
       const s = briefState(o, now);
       if (!s.active || s.channel !== 'email' || String(o.r[BC['최근발송일']]).slice(0, 10) !== date || done.indexOf(s.id) >= 0) return;
+      if (bSkipDailyMail_(o.r[BC['연락처']])) return;
       if (Date.now() - t0 > BRIEF_ADM_TIME || mailLeftNow() < BRIEF_ADM_MAIL_MIN) { stop = true; return; }
       const ub = um[String(o.r[BC['카카오id']])] || { areas: [], apts: [] }, myApts = (ub.apts || []).slice(0, s.apts), urg = s.urgPick && ub.urg ? ub.urg : BRIEF_URG.def;
       const pieces = (ub.areas || []).slice(0, Math.min(s.areas, BRIEF_ADM_CHUNK)).map(a => { const S = brief(a.g); return S ? briefPiece(S, a, s.pro, myApts, urg) : null; }).filter(Boolean);
@@ -6826,7 +6841,7 @@ function axMine(k) { const o = axRows().filter(x => String(x.r[AXC['카카오id'
 function axPublic(s) { return s ? { id: s.id, state: s.state, mask: s.mask, at: s.consentAt, v: s.v, prefs: s.prefs, since: s.since, last: s.last } : null; }
 /** 이용 중인 모닝 브리핑(이메일) 행 — 있으면 알림은 브리핑 메일에 함께 들어감 */
 function axBriefMail(k, now) {
-  return myBriefs(k).filter(o => { const s = briefState(o, now || new Date()); return s.active && s.channel === 'email' && String(o.r[BC['연락처']] || ''); }).pop() || null;
+  return myBriefs(k).filter(o => { const s = briefState(o, now || new Date()); return s.active && s.channel === 'email' && String(o.r[BC['연락처']] || '') && !bSkipDailyMail_(o.r[BC['연락처']]); }).pop() || null;
 }
 /** 회원 저장 자료의 관심 단지(favs). m 을 주면 한 번 읽은 표에서(하루 발송 때) */
 function axFavsMap() {
@@ -10244,6 +10259,7 @@ function dpPlusBriefs(date, um, brief, M, ix) {
   let n = 0;
   Object.keys(um).forEach(k => {
     const pl = dpPlusFor(k); if (!pl || !pl.mail || done.indexOf(pl.pid) >= 0) return;
+    if (bSkipDailyMail_(pl.mail)) return;
     if (myBriefs(k).some(o => briefState(o, now).active)) return;    // 이용권이 있으면 그쪽 메일에 이미 플러스 한도로 감
     const ub = um[k] || { areas: [], apts: [] }, apts = (ub.apts || []).slice(0, X.apts), urg = ub.urg || BRIEF_URG.def;
     const areas = (ub.areas || []).length ? ub.areas.slice(0, X.areas) : pl.keys.map(key => ({ g: key.slice(0, 5), gn: '', dn: dpSplit(key).dn }));
