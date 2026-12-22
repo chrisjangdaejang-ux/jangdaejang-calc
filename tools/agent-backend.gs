@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v196 변경 요약 한 줄(대표 12/22 09:45 '제안한 데이터 작업 시작해' — 이 자리 상권): landAddr full=1 이 필지 좌표 xy(주소 검색 결과, 저장·기록 없음)도 돌려줌 · 새 도구 shop_area(주변 업종 구성·같은 업종 가게 수·개업·폐업·서울/경기 상권 추정매출 — 화면 assets/shop-here.js 가 공개 자료로 계산) LLM_TOOL_NAMES 허용. 새 키·유료 API 없음. 되돌리기: v195.
  * v195 변경 요약 한 줄(대표 12/21 21:30): 규칙 58 — 2년 안 사례·참고 범위는 시세·중간값이라 하지 않기. landAddr full=1 이 pnu 도 돌려줌(화면이 새 서버 /vw/land 로 공시 자료 재조회). 되돌리기: v194.
  * v194 변경 요약 한 줄(지번 시세 운영 확인 후속): landAddr full=1 — 건물 없는 땅도 주소·시군구·읍면 반환, 단지 안 상가가 커도 아파트 동이 있으면 apt 칸. 되돌리기: v193.
  * v193 변경 요약 한 줄(대표 12/21 21:35·engine #464): LLM_SYS 규칙 58(근거 묶음 — 확정 근거로 900~1,500자 자유 분석, 근거 숫자만, 근거 종류 혼동 금지, 예측 금지), 규칙 27 600자는 단순 질문만, bldFull 실패 대체. 되돌리기: v192.
@@ -14413,7 +14414,7 @@ function landPnuOf(addr) {
         const d = (JSON.parse(r.getContentText()).documents || []).filter(x => x && x.address && /^\d{10}$/.test(String(x.address.b_code || '')));
         if (d.length) {
           const a = d[0].address, pnu = a.b_code + (a.mountain_yn === 'Y' ? '2' : '1') + ('0000' + (a.main_address_no || '0')).slice(-4) + ('0000' + (a.sub_address_no || '0')).slice(-4);
-          if (/^\d{19}$/.test(pnu) && +a.main_address_no > 0) return { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((d[0].road_address || {}).address_name || '').slice(0, 80), many: d.length > 1, by: 'kakao' };
+          if (/^\d{19}$/.test(pnu) && +a.main_address_no > 0) return { pnu: pnu, label: String(a.address_name || '').slice(0, 80), road: String((d[0].road_address || {}).address_name || '').slice(0, 80), many: d.length > 1, by: 'kakao', x: +d[0].x, y: +d[0].y };   // v196 x·y(경도·위도) — 화면 '이 자리 상권' 반경 계산용
         }
       }
     } catch (e) {}
@@ -14425,7 +14426,7 @@ function landPnuOf(addr) {
       const j = dpGetJson('https://api.vworld.kr/req/search?service=search&request=search&version=2.0&size=3&page=1&type=address&category=parcel&format=json&key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host) + '&query=' + encodeURIComponent(addr));
       const it = (((j || {}).response || {}).result || {}).items || [];
       const x = it.find(i => /^\d{19}$/.test(String(i.id || '')));
-      if (x) return { pnu: String(x.id), label: String(((x.address || {}).parcel) || x.title || '').slice(0, 80), road: '', many: it.length > 1, by: 'vworld' };
+      if (x) return { pnu: String(x.id), label: String(((x.address || {}).parcel) || x.title || '').slice(0, 80), road: '', many: it.length > 1, by: 'vworld', x: +((x.point || {}).x), y: +((x.point || {}).y) };
     } catch (e) {}
   }
   return null;
@@ -14525,6 +14526,7 @@ function landAddr(p) {
     try { landNsdiFill(t, g.pnu); } catch (e) {}                       // v192 브이월드가 막혔을 때 공공데이터포털 국가공간정보로 한 번 더
     try { const bx = bldFull(g.pnu); if (bx && bx.main) t.bx = bx; else { t.bxErr = (bx && bx.err) || 'none'; const b1 = bldTitleOf(g.pnu); if (b1 && b1.main) t.bx = { n: b1.n, main: b1.main, tot: b1.main.area }; } } catch (e) { t.bxErr = 'ex'; }  // v192 표제부 전체 칸·부속 지번·용도지역·층별 · v193 실패하면 예전 표제부 한 동으로
     if (t.bx && t.bx.main && !t.bld) { const m = t.bx.main; t.bld = { n: t.bx.n, use: m.use, struct: m.struct, area: m.area, year: m.year, floors: m.floors, under: m.under }; }
+    if (isFinite(g.x) && isFinite(g.y) && g.x > 124 && g.x < 132 && g.y > 33 && g.y < 39.5) t.xy = [Math.round(g.x * 1e5) / 1e5, Math.round(g.y * 1e5) / 1e5];   // v196 필지 위치(주소 검색 결과 좌표) — 화면 '이 자리 상권'(반경 300m 같은 업종 수)만 씀, 저장·기록 없음
     t.bjd = g.pnu.slice(0, 10); t.sgg = g.pnu.slice(0, 5); t.san = g.pnu[10] === '2' ? 1 : 0; t.pnu = g.pnu;   // v195 pnu: 화면이 공시 자료를 새 서버(한국 데이터센터)로 한 번 더 물을 때만 — 저장·기록 없음
     const ws = String(g.label || '').split(/\s+/);
     t.emd = ws.filter(w => /[가-힣0-9](읍|면|동|가|로)$/.test(w) && !/(특별시|광역시|특별자치시|도)$/.test(w)).pop() || '';
@@ -15311,7 +15313,7 @@ const LLM_FX0 = 1450, LLM_BUDGET0 = 500000, LLM_DAY0 = 500000,   // v104 대표 
 const LLM_MAX_OUT = { luna: 900, sol: 1400 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
 const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'cy_scores', 'redev_pick', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'redev_zone', 'redev_value', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
-  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search'];   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
+  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'shop_area'];   // v196 shop_area(이 자리 상권 — 화면 assets/shop-here.js 가 공개 자료로 계산)   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
 const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
