@@ -55,7 +55,9 @@ function listOf(store) {
   return out.filter(d => d.band || !banded[d.code + '|' + d.apt]).slice(0, 5);
 }
 
-const match = (t, d) => t && t.a === d.apt && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
+/* 단지 이름: 따옴표만 다른 이름은 같은 단지(화면 규칙과 같음 — 12/22, 예전 기기에 홑따옴표가 지워진 채 남은 이름) */
+const aptQ = s => String(s == null ? '' : s).replace(/['"`\u2018\u2019\u02BC\u00B4]/g, '');
+const match = (t, d) => t && (t.a === d.apt || (!!t.a && !!d.apt && aptQ(t.a) === aptQ(d.apt))) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
 /** 한 단지의 이번 주 거래 모으기 → {tr: [{dt,p,f,dr,m2}], rt: [{dt,dep,mo,pre}]} (기록 + 그날 공개 자료) */
 function gather(d, S, hist, today) {
   const tr = [], rt = [];

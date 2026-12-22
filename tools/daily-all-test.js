@@ -99,8 +99,10 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   /* ⑤ 화면 */
   const html = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
   const da = fs.readFileSync(path.join(ROOT, 'assistant', 'daily-msg.json'), 'utf8');
-  /* 12/22 #509 부터 그날 공용 원고를 main 에 올려 08:00 에 보냄 — 자리 파일은 비어 있거나(보이지도 가지도 않음) 그날 원고 한 개(날짜·id 일치)여야 함 */
-  { const D0 = JSON.parse(da); check('⑤ 공용 원고 파일은 비어 있거나 그날 원고 한 개(날짜·id 일치)', (D0.day === '' && D0.text === '') || (/^\d{4}-\d\d-\d\d$/.test(D0.day) && String(D0.id || '').indexOf('daily-' + D0.day.replace(/-/g, '')) === 0 && !!D0.text)); }
+  /* 12/22: 공용 원고는 날마다 실제 원고로 올라옴(#509 daily-20261222-v1) — 비어 있는 자리 파일만 맞다고 보던 검사가 그날부터 늘 실패.
+     자리 파일(비어 있음)이거나, 그 원고 날짜 기준 발송 검사(checkDaily — 날짜·id·해시·대표 호칭·길이)를 통과하는 원고여야 함 */
+  { const D = JSON.parse(da), empty = D.day === '' && D.text === '';
+    check('⑤ 공용 원고 파일: 비어 있는 자리 파일이거나 그날 발송 검사를 통과하는 원고', empty || (await M.checkDaily(D, D.day)) === '', empty ? '' : await M.checkDaily(D, D.day)); }
   const fn = html.slice(html.indexOf('function nameFill'), html.indexOf('function omApply'));
   check('⑤ 화면: 오늘·daily id·해시 맞을 때만 · 대표 원고가 오늘 있으면 안 보임 · 고를 질문 3개까지', /cfg\.day !== TODAY/.test(fn) && /h !== cfg\.sha256/.test(fn) && /\^om:owner-/.test(fn) && /slice\(0, 3\)/.test(fn) && /om: 1, dy: 1/.test(fn) && /dyApply\(r\[8\], r\[9\]\)/.test(html));
   const log = []; let pushed = null;
