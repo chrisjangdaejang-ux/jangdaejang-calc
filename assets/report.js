@@ -119,7 +119,7 @@
     '#jrp-hint{position:fixed;right:12px;z-index:9991;max-width:250px;box-sizing:border-box;padding:10px 32px 10px 12px;border-radius:12px;background:#312E81;color:#fff;font:600 13.5px/1.45 system-ui,sans-serif;box-shadow:0 6px 18px rgba(25,31,40,.22)}' +
     '#jrp-hint:after{content:"";position:absolute;right:26px;bottom:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#312E81}#jrp-hint button{position:absolute;right:4px;top:4px;border:0;background:none;color:#fff;font-size:18px;line-height:1;padding:4px 7px;cursor:pointer;opacity:.85}' +
     '#jrp .pick2{display:grid;gap:10px;margin:12px 0 6px}#jrp .pick2 button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;width:100%;box-sizing:border-box;padding:14px 14px;border:1px solid #DDD8FB;border-radius:14px;background:#F8F7FF;color:#1b1d22;font:inherit;cursor:pointer}' +
-    '#jrp .pick2 button b{font-size:16px;color:#312E81}#jrp .pick2 button span{font-size:13.5px;color:#555}#jrp .pick2 button:hover{border-color:#8E80FF;background:#F1EFFF}#jrp .other{border:0;background:none;color:#555;font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer;padding:6px 0}' +
+    '#jrp .pick2.rsn{grid-template-columns:1fr 1fr}#jrp .pick2.rsn button{min-height:56px;justify-content:center;padding:10px 12px}#jrp .pick2.rsn button b{font-size:15px}#jrp .pick2 button b{font-size:16px;color:#312E81}#jrp .pick2 button span{font-size:13.5px;color:#555}#jrp .pick2 button:hover{border-color:#8E80FF;background:#F1EFFF}#jrp .other{border:0;background:none;color:#555;font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer;padding:6px 0}' +
     '#jrp .att{margin:10px 0 2px;padding:10px 12px;border-radius:10px;background:#F4F6FA;font-size:13.5px;color:#333}#jrp .att label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}#jrp .att q{display:block;margin-top:4px;color:#555;quotes:none;overflow-wrap:anywhere}#jrp .att small{display:block;color:#777;margin-top:2px}' +
     '#jrp-bg{position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}' +
     '#jrp{background:#fff;color:#1b1d22;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;font:15px/1.5 system-ui,sans-serif}' +
@@ -158,6 +158,19 @@
     }
     return form(opt);
   }
+  /* 12/22 대표 09:05: 내 비서 답마다 아래 '틀린 내용이 있나요? [오류·의견 ›]' 줄 → 그 답 하나에 1:1로 묶어 먼저 이유 고르기 → (선택) 글 → 보내기.
+     이유는 cat(기존 4가지 안)으로 맞추고, 이유 코드(rs)·답 번호(mid)는 기존 칸 ctx.src('자료' 칸)에 'rs:…'·'mid:…' 로 + 글 앞에 [이유] 로 — 서버(rptAdd) 바꾸지 않음 */
+  var REASON = [['num', '숫자·가격이 틀려요', 'wrong'], ['place', '단지·지역이 달라요', 'wrong'], ['unclear', '설명이 헷갈려요', 'ux'], ['etc', '기타 의견', 'ux']];
+  function safeId(x) { return String(x == null ? '' : x).replace(/[^\w\-.:]/g, '').slice(0, 36); }
+  /** 답 하나에 대한 오류·의견: opt = { mid: 답 번호, q: 질문 번호, ans: 그 답 글 } */
+  function answer(opt) {
+    opt = opt || {};
+    var el0 = sheet('<h2 id="jrp-h">이 답에서 무엇이 틀렸나요?<button type="button" class="x" aria-label="닫기">×</button></h2>' +
+      '<p class="lead">고르시면 이 답과 함께 확인해서 바로잡은 내용을 비서톡으로 알려 드려요.</p>' +
+      '<div class="pick2 rsn" role="group" aria-label="어떤 점이 틀렸나요">' + REASON.map(function (r) { return '<button type="button" data-rs="' + r[0] + '"><b>' + esc(r[1]) + '</b></button>'; }).join('') + '</div>');
+    el0.addEventListener('click', function (e) { var b = e.target.closest('[data-rs]'); if (!b) return; var rs = b.getAttribute('data-rs'), R0 = REASON.filter(function (r) { return r[0] === rs; })[0]; form(Object.assign({}, opt, { cat: R0[2], rs: rs, rsl: R0[1] })); });
+    return el0;
+  }
   /** 지금 보던 답(내 비서 대화의 마지막 비서 답 글 — 이 기기 안). 화면에 미리 보여 주고 보낼지 직접 고름 */
   function lastAns() {
     try { var j = JSON.parse(lget('jdj_asst_thread') || 'null'), lg = j && Array.isArray(j.log) ? j.log : []; for (var i = lg.length - 1; i >= 0; i--) { var m = lg[i]; if (!m || m.who !== 'bot' || m.om) continue; var t = typeof m.t === 'string' && m.t ? m.t : m.hy && typeof m.hy.t === 'string' ? m.hy.t : ''; if (t.replace(/\s/g, '').length >= 10) return t; } } catch (e) {}
@@ -168,6 +181,8 @@
   function form(opt) {
     opt = opt || {};
     var nk = getNick(), cat0 = opt.cat && CAT.some(function (c) { return c[0] === opt.cat; }) ? opt.cat : 'wrong';
+    var RS = opt.rs ? REASON.filter(function (r) { return r[0] === opt.rs; })[0] || null : null, mid = safeId(opt.mid);
+    if (RS) { var ans1 = ansCut(opt.ans || ''); return formRs(opt, RS, mid, ans1, nk); }
     var ans = cat0 === 'wrong' ? ansCut(typeof opt.ans === 'string' ? opt.ans : (root.JDJ_ATHREAD && document.getElementById('chat')) ? lastAns() : '') : '';
     var el = sheet('<h2 id="jrp-h">' + esc(nk ? nk + '님, 알려주세요' : '알려주세요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
       '<p class="lead">잘못된 정보나 불편한 점을 알려주시면 확인해서 고객님의 부동산 고민을 해결해 드릴게요.</p>' +
@@ -209,6 +224,40 @@
     });
     return el;
   }
+  function formRs(opt, RS, mid, ans, nk) {
+    var el = sheet('<h2 id="jrp-h">' + esc(RS[1]) + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
+      '<p class="lead">' + esc(RS[0] === 'etc' ? '어떤 의견인지 적어 주세요.' : '어디가 틀렸는지 적어 주시면 더 빨리 고칠 수 있어요(적지 않아도 보낼 수 있어요).') + '</p>' +
+      '<textarea id="jrp-t" maxlength="680" aria-label="자세한 내용(선택)" placeholder="' + esc(RS[0] === 'num' ? '예: 실제 거래가는 12억이에요' : RS[0] === 'place' ? '예: 물어본 곳은 ○○동이에요' : RS[0] === 'unclear' ? '예: 이 부분이 무슨 뜻인지 모르겠어요' : '자유롭게 적어 주세요') + '"></textarea>' +
+      (ans ? '<div class="att"><label><input type="checkbox" class="atc" checked> <span>이 답을 함께 보내기<q>' + esc(ans.length > 160 ? ans.slice(0, 160) + '…' : ans) + '</q></span></label></div>' : '') +
+      '<div class="shot"><label class="pick">📷 화면 캡처 첨부 (선택)<input type="file" accept="image/*" hidden></label><span class="pv"></span></div>' +
+      '<button type="button" class="go">보내기</button><p class="msg" aria-live="polite"></p>' +
+      '<p class="note">이름·연락처는 받지 않아요. 캡처에 개인정보가 보이면 다른 사진으로 골라 주세요.</p>');
+    var ta = el.querySelector('#jrp-t'), img = '', fin = el.querySelector('input[type=file]'), pv = el.querySelector('.pv'), msg = el.querySelector('.msg'), go = el.querySelector('.go');
+    fin.addEventListener('change', function () {
+      var f = fin.files && fin.files[0]; msg.className = 'msg'; msg.textContent = f ? '사진을 줄이는 중이에요…' : '';
+      shrink(f).then(function (b) { img = b; msg.textContent = f && !b ? '이 사진은 첨부할 수 없어요. 다른 사진으로 골라 주세요.' : ''; pv.innerHTML = b ? '<img alt="첨부할 캡처 미리보기" src="data:image/jpeg;base64,' + b + '"> <button type="button" class="rm">빼기</button>' : ''; var rm = pv.querySelector('.rm'); if (rm) rm.addEventListener('click', function () { img = ''; pv.innerHTML = ''; fin.value = ''; }); });
+    });
+    go.addEventListener('click', function () {
+      var u = ta.value.trim(), atc = el.querySelector('.atc'), withAns = !!(ans && atc && atc.checked);
+      if (RS[0] === 'etc' && u.replace(/\s/g, '').length < 2 && !img) { msg.className = 'msg err'; msg.textContent = '의견을 조금 적어 주세요.'; ta.focus(); return; }
+      var t = '[이유] ' + RS[1] + (u ? '\n' + u : '') + (withAns ? '\n\n[보던 답] ' + ans : '');
+      go.disabled = true; msg.className = 'msg'; msg.textContent = '보내는 중이에요…';
+      var c = ctx(); c.src = ['rs:' + RS[0]].concat(mid ? ['mid:' + mid] : [], opt.q ? ['q:' + safeId(opt.q)] : [], c.src || []).slice(0, 5);
+      var body = { action: 'rptAdd', dev: dev(), cat: RS[2], rs: RS[0], mid: mid, t: t, ctx: c }, p = pid(); if (p) body.pid = p; if (img) body.img = img;
+      LASTBODY = body;
+      post(body).then(function (r) {
+        if (r && r.ok && r.id) {
+          if (r.rk) keep(r.id, r.rk);
+          el.innerHTML = '<h2 id="jrp-h">' + esc(nk ? nk + '님, 고마워요' : '고마워요') + '<button type="button" class="x" aria-label="닫기">×</button></h2>' +
+            '<p class="lead">' + (r.dup ? '같은 내용을 이미 받았어요. ' : '잘 받았어요. ') + '이 답을 확인해서 바로잡은 내용을 비서톡으로 알려 드릴게요.</p><p class="note">접수번호 ' + esc(r.id) + '</p>' +
+            '<button type="button" class="go x">확인</button>';
+          try { root.dispatchEvent(new root.CustomEvent('jdj-rp-sent', { detail: { id: r.id, mid: mid, rs: RS[0] } })); } catch (e) {}
+        } else { go.disabled = false; msg.className = 'msg err'; msg.textContent = r && /[가-힣]/.test(r.err || '') ? r.err : '지금은 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+      });
+    });
+    return el;
+  }
+  var LASTBODY = null;   // 시험용: 마지막으로 보낸 몸통(화면 확인 — 답 번호가 붙었는지)
   /** 닉네임 정하기 창(내 비서 첫 방문·⚙) — 직접 입력 또는 추천 3개 중 하나, 건너뛰기 가능 */
   function nickSheet(opt) {
     opt = opt || {}; var cur = getNick(), sug = suggest();
@@ -344,7 +393,7 @@
     try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') poll(false); }); } catch (e) {}   // 앱을 다시 앞으로 가져올 때도
   }
 
-  var API = { open: open, form: form, close: close, nickSheet: nickSheet, nick: { get: getNick, set: setNick, clear: clearNick, check: check, suggest: suggest }, poll: poll, CAT: CAT,
+  var API = { open: open, answer: answer, REASON: REASON, last: function () { return LASTBODY; }, form: form, close: close, nickSheet: nickSheet, nick: { get: getNick, set: setNick, clear: clearNick, check: check, suggest: suggest }, poll: poll, CAT: CAT,
     _t: { freeTop: freeTop, fabBottom: fabBottom, place: place, lastAns: lastAns, ansCut: ansCut, waiting: waiting, clean: clean, check: check, suggest: suggest, ctx: ctx, replyItem: replyItem, mine: mine, keep: keep, dev: dev, API0: API0, CONSENT_VER: CONSENT_VER } };
   root.JDJ_REPORT = API;
   if (typeof document !== 'undefined' && document.addEventListener) {
