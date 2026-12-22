@@ -219,6 +219,6 @@ if (require.main === module) {
   run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), noUsers: process.argv.includes('--no-users'), noPaths: process.argv.includes('--no-paths'), users: +arg('users') || undefined, manuscript: arg('manuscript') || undefined, dataDir: arg('data-dir') || undefined, today: arg('today') || undefined }).then(r => {
     console.log(r.md);
     if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, r.md + '\n'); } catch (e) {}
-    if (!r.ok) { console.log('검증 실패: ' + r.fails.join(' · ')); process.exitCode = 1; }
+    if (!r.ok) { console.log('검증 실패: ' + r.fails.join(' · ')); r.fails.slice(0, 8).forEach(f => console.log('::error title=검증 관문 실패::' + String(f).replace(/[\r\n%]/g, ' ').slice(0, 300))); process.exitCode = 1; }   // 12/22 실행 화면 맨 위에 실패 검사 이름·이유(경보 이슈 주소로 바로 보임)
   }).catch(e => { console.log('검증 오류: ' + (e && e.message)); process.exitCode = 1; });
 }
