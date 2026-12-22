@@ -32,8 +32,9 @@ const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
   check('모든 규칙에 공식 출처·적용 시작일', bad, []);
   check('스트레스 금리 방식별 비율에 출처·적용일', R.STRESS.typeSrc.every(id => R.SRC[id]) && isDate(R.STRESS.typeEff.from), true);
   check('곧 바뀌는 규칙: 날짜·출처', R.UPCOMING.every(u => isDate(u.d) && u.src.every(id => R.SRC[id])), true);
-  check('기준일', R.ASOF, '2026-11-21');
-  check('지방 2단계 유예 끝 2026-12-31', R.STRESS.periods[1].eff.to, '2026-12-31', '금융위 행정지도 변경시행 예고(2026.6.18)');
+  check('기준일', R.ASOF, '2026-12-22');
+  check('지방 2단계 유예 끝 2027-06-30(2026.12.10 발표로 연장)', [R.STRESS.periods[1].eff.to, R.STRESS.periods[1].eff.ext.from, R.STRESS.periods[1].src.includes('fsc261210')], ['2027-06-30', '2027-01-01', true], '금융위 2026.12.10 가계부채 점검회의');
+  check('연장 출처: 금융위 보도자료 주소·발표일', [R.SRC.fsc261210.url, R.SRC.fsc261210.pub], ['https://www.fsc.go.kr/no010101/88341', '2026-12-10']);
   check('넣지 못한 규칙 목록 있음', R.EXCLUDED.length >= 1, true);
   const official = /(fsc\.go\.kr|korea\.kr|hf\.go\.kr|molit\.go\.kr)/;
   check('출처는 모두 공식 기관 주소', Object.values(R.SRC).every(s => official.test(s.url)), true);
@@ -63,8 +64,10 @@ const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
   check('지방 변동 0.75%p', s('local', 'var'), 0.75, '1.5% × 기본 50%');
   check('지방 혼합 0.45 · 주기형 0.225(2단계 비율 60%·30%)', [s('local', 'mix', '5-9'), s('local', 'cyc', '5-9')], [0.45, 0.225], '2단계 표');
   check('전 기간 고정금리 0', [s('reg', 'fixed'), s('local', 'fixed')], [0, 0]);
-  check('지방 유예 기간 안(2026-12-31)', R.stressPeriod('local', '2026-12-31').base, 0.5);
-  check('지방 유예가 끝난 뒤(2027-01-01): 3단계 원칙·확정 아님 표시', [R.stressPeriod('local', '2027-01-01').base, R.stressPeriod('local', '2027-01-01').confirmed], [1, false]);
+  check('지방 유예 기간 안(2026-12-31·2027-01-01·2027-06-30)', ['2026-12-31', '2027-01-01', '2027-06-30'].map(d => [R.stressPeriod('local', d).base, R.stressPeriod('local', d).confirmed]), [[0.5, true], [0.5, true], [0.5, true]]);
+  check('지방 2027-01-01 변동 0.75%p 그대로', s('local', 'var', null, '2027-01-01'), 0.75, '1.5% × 기본 50%(연장)');
+  check('지방 유예가 끝난 뒤(2027-07-01): 3단계 원칙·확정 아님 표시', [R.stressPeriod('local', '2027-07-01').base, R.stressPeriod('local', '2027-07-01').confirmed, R.stressPeriod('local', '2027-07-01').eff.from], [1, false, '2027-07-01']);
+  check('곧 바뀌는 규칙: 날짜순', R.UPCOMING.map(u => u.d).join() === R.UPCOMING.map(u => u.d).sort().join(), true);
   check('내 집 마련 계산기 공용 비율(수도권 3단계·지방 2단계)', [L.TYPE_RATIO, L.TYPE_RATIO_LOCAL], [{ var: 1, mix: 0.8, cyc: 0.4 }, { var: 1, mix: 0.6, cyc: 0.3 }]);
 }
 

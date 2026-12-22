@@ -56,7 +56,7 @@
         src: ['fsc251015', 'fsc250627', 'fscfaq251017'], eff: '2025-10-16' },
       { id: 'stress', topic: 'loan', status: 'official', title: '스트레스 DSR(한도 계산 때만 더하는 금리)',
         re: /스트레스\s*(dsr|금리)?|가산\s*금리.*(한도|dsr)/i,
-        say: `대출 한도를 정할 때만 실제 금리에 '스트레스 금리'를 더해 한도를 줄여요(실제로 내는 이자는 그대로). 수도권·규제지역은 ${sp.rate}%p에 금리 유형 비율을 곱해요 — 변동 ${pc(ratio('var'))}, 혼합형(고정 5~9년) ${pc(ratio('mix', '5-9'))}, 주기형(5~9년마다 바뀜) ${pc(ratio('cyc', '5-9'))}, 전 기간 고정 0%. 지방은 ${spl.rate}%p × ${pc(spl.base)}(2026년 12월 31일까지)예요.`,
+        say: `대출 한도를 정할 때만 실제 금리에 '스트레스 금리'를 더해 한도를 줄여요(실제로 내는 이자는 그대로). 수도권·규제지역은 ${sp.rate}%p에 금리 유형 비율을 곱해요 — 변동 ${pc(ratio('var'))}, 혼합형(고정 5~9년) ${pc(ratio('mix', '5-9'))}, 주기형(5~9년마다 바뀜) ${pc(ratio('cyc', '5-9'))}, 전 기간 고정 0%. 지방은 ${spl.rate}%p × ${pc(spl.base)}(${spl.eff.to.slice(0, 4)}년 ${+spl.eff.to.slice(5, 7)}월 ${+spl.eff.to.slice(8)}일까지)예요.`,
         nums: [{ k: '수도권·규제 변동', v: `+${L.stressAdd('reg', 'var')}%p` }, { k: '혼합형(5~9년)', v: `+${L.stressAdd('reg', 'mix', '5-9')}%p` }, { k: '주기형(5~9년)', v: `+${L.stressAdd('reg', 'cyc', '5-9')}%p` }, { k: '전 기간 고정', v: '+0%p' }],
         note: st.typeNote, src: sp.src.concat(st.typeSrc).filter((v, i, a) => a.indexOf(v) === i), eff: sp.eff.from },
       { id: 'dsr', topic: 'loan', status: 'official', title: 'DSR 40%(소득 대비 1년 원리금)',
