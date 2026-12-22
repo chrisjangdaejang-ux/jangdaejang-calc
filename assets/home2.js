@@ -32,6 +32,9 @@
   function ask(q) {
     q = String(q || '').trim(); if (!q) { $('h2Q').focus(); return; }
     T('home2_ask', { v: asstOn() || PV ? 'asst' : 'guide' });
+    /* 지번·도로명 주소 질문(#493 — 대표 12/21 22:40)은 주소창에 남기지 않게 탭 안(sessionStorage)으로만 넘김 */
+    var addrQ = /\d/.test(q) && /[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(q);
+    if (addrQ && asstUrl('')) { try { sessionStorage.setItem('jdj_asst_ask', q.slice(0, 200)); } catch (e) {} location.href = asstUrl(''); return; }
     var u = asstUrl(q);
     if (u) { location.href = u; return; }
     try { sessionStorage.setItem('jdj_guide_chat_in', q); } catch (e) {}

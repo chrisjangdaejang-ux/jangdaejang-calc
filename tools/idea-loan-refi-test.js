@@ -67,7 +67,7 @@ const txt = r => JSON.stringify(r);
 
   /* ⑤ 연결 — 내 비서 규칙 경로·실제 AI 도구(news_rates)·갈아타기 화면 */
   const GJ = rd('assets/guide.js');
-  check('guide.js: 갈아타기 점검 경로(뉴스·금리 경로 앞) · 되물은 뒤 10분 안 금리 답 이어 가기', GJ.indexOf("script('assets/asst-refi.js?v=1')") > 0 && GJ.indexOf("script('assets/asst-refi.js?v=1')") < GJ.indexOf('/* 오늘 부동산 뉴스·금리·오늘 거래') && /REFIP && Date\.now\(\) - REFIP < 600e3/.test(GJ));
+  check('guide.js: 갈아타기 점검 경로(뉴스·금리 경로 앞) · 되물은 뒤 10분 안 금리 답 이어 가기', GJ.indexOf("script('assets/asst-refi.js?v=2')") > 0 && GJ.indexOf("script('assets/asst-refi.js?v=2')") < GJ.indexOf('/* 오늘 부동산 뉴스·금리·오늘 거래') && /REFIP && Date\.now\(\) - REFIP < 600e3/.test(GJ));
   check('guide.js: 자료 창구에 COFIX 묶음(region/wide.json)', /wide: \(\) => getJ\('rwide', DATA \+ 'region\/wide\.json'\)/.test(GJ));
   const RT = rd('assets/asst-rule-tools.js');
   check('실제 AI 도구 news_rates 가 갈아타기 질문은 asst-refi 로', /M\(P, 'AREFI', 'JDJ_AREFI', '\.\/asst-refi\.js'\)/.test(RT) && RT.indexOf("'AREFI'") < RT.indexOf("const AN = M(P, 'ANEWS'"));

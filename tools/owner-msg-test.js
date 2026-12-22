@@ -56,7 +56,7 @@ ok('원고는 접지 않고 전체(더 보기 없음)', /if \(m\.om\) return row
 ok('선택 단추는 누를 때만 질문', P.includes("closest('[data-omq]')") && P.includes('CHAT.send(String(oc[1]))'));
 ok('아침 묶음은 원고 아래 접힌 한 줄로만', P.includes('omFold(oa, oi); rows = [];') && P.includes("omm: 1, more:"));
 ok('첫 화면은 원고 시작 위치', P.includes("var h = (om && morningTarget(om.id)) || log.querySelector("));   // tools/asst-first-screen-test.js 가 규칙(다시 열어도 원고부터)을 자세히
-ok('입력칸 문구(대표 12/15 통일 — 집예보 비서에게 무엇이든 물어보세요)', P.includes("ph: BOTNM0 + '에게 무엇이든 물어보세요'"));
+ok('입력칸 문구(12/22 휴대폰에서 잘리지 않게 짧게 — 비서에게 물어보세요)', P.includes("ph: '비서에게 물어보세요'"));
 const SW = R('sw.js');
 ok('알림 문장: 미리 보기 기기면 원고 첫 줄', SW.includes("ASST_URL + 'owner-msg.json'") && SW.includes("id: 'om:' + om.id"));
 /* ⑦ v2 원고(engine #132·#234 — 대표 12/9 08:48 'ChatGPT 직접 등록·발송 요청, 서버 자동 검증, 이전 원고 반복·검증 안 된 내용 자동 발송 금지') */

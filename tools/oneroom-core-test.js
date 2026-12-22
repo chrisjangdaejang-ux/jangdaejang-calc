@@ -32,11 +32,11 @@ const m = O.monthly(one, '202311', '202611', 1);
 check('월별 흐름: 3개월 묶음(202611 = 9~11월 신규 월세 50 하나)', m.rent[m.months.indexOf('202611')] === 50, m.rent.slice(-3));
 check('월별 흐름: 3건 미만이면 비움(기본)', O.monthly(one, '202311', '202611').rent.every(v => v == null), null);
 check('전환율 = 월세×12 ÷ (전세 − 월세 보증금)', O.convRate(16000, 1000, 50) === 4 && O.convRate(1000, 1000, 50) === null, O.convRate(16000, 1000, 50));
-/* 매매: 직거래 뺌 */
+/* 매매: 직거래 포함(대표 12/21 '모든 거래 그대로') */
 const vh = { ta: { '가동|1-1|A빌라': [[20261001, 20, 3, 10000, 0], [20260901, 20, 3, 5000, 1], [20260801, 50, 3, 30000, 0]] } };
 const of = { units: [{ d: '나동', j: '2', n: 'B', t: [[20260501, 25, 4, 12000, 0, 0]] }] };
 const sd = O.saleDeals(vh, of, { band: '1', to: '202611' }), ss = O.saleStats(sd, '202611', 12);
-check('매매: 원룸 크기·직거래 빼고 중간값(10000·12000 → 11000)', ss.n === 2 && ss.amt.med === 11000 && ss.direct === 1, ss);
+check('매매: 원룸 크기·직거래 포함 중간값(5000·10000·12000 → 10000), 직거래 수 1', ss.n === 3 && ss.amt.med === 10000 && ss.direct === 1, ss);
 /* 단독·다가구: 계약면적대 그대로 읽기 */
 const df = { rm: '201101', m0: '202311', units: [['가동', '30㎡ 미만', 3, 9, [0, 9000, 9500], [0, 500], [0, 40, 45], 19], ['가동', '50~85㎡', 1, 1, [0, 1], [0, 1], [0, 1], 60]] };
 const hr = O.houseRows(df, '1');
@@ -49,9 +49,9 @@ const h2 = rd('assets/home2.js'), kinds = (h2.match(/var KINDS = \[([\s\S]*?)\n 
 check('홈 종류 11칸 · 원룸·투룸 → oneroom/', (kinds.match(/\['/g) || []).length === 11 && /\['oneroom\/', 'oneroom', '원룸·투룸'\]/.test(kinds), kinds.slice(-120));
 check('홈 줄 맞춤 규칙(휴대폰 마지막 칸 가로 전체 · 640~ 4·4·3)', /last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/.test(rd('assets/home2.css')) && /nth-child\(n\+9\) \{ grid-column: span 4; \}/.test(rd('assets/home2.css')), null);
 const sw = rd('sw.js');
-check('sw 캐시에 화면·계산 파일', sw.includes("'./oneroom/'") && sw.includes("'./assets/oneroom-core.js?v=4'"), null);
+check('sw 캐시에 화면·계산 파일', sw.includes("'./oneroom/'") && sw.includes("'./assets/oneroom-core.js?v=5'"), null);
 check('사이트맵·전체 기능·돌아가기 이름', /jangdaejang-calc\/oneroom\/</.test(rd('sitemaps/pages.xml')) && rd('all/index.html').includes('href="../oneroom/"') && rd('assets/back.js').includes("'oneroom/': ['원룸·투룸']"), null);
 const pg = rd('oneroom/index.html');
-check('화면이 같은 계산 파일을 씀', pg.includes('../assets/oneroom-core.js?v=4'), null);
+check('화면이 같은 계산 파일을 씀', pg.includes('../assets/oneroom-core.js?v=5'), null);
 check("화면 문구에 '실시간'·미래가치 점수 없음", !/실시간|미래가치 점수/.test(pg), null);
 console.log(bad ? `실패 ${bad}개` : '모두 통과'); process.exit(bad ? 1 : 0);

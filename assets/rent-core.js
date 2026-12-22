@@ -126,10 +126,32 @@
   /** 이름 검색(빌라·오피스텔, 한 구 안): JDJ_MINE.matchName 규칙 */
   function searchBld(groups, q, limit) {
     const m = M(); if (!m.normName(q)) return [];
-    const out = [];
-    for (const d of groups.values()) { const r = m.matchName(d.name || d.jibun, q); if (r >= 0) out.push([r, -d.n, d]); }
-    out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    return out.slice(0, limit || 20).map(x => x[2]);
+    const run = (qq, dong) => { const out = [];
+      for (const d of groups.values()) { if (dong && !dong.has(d.dong)) continue; const r = m.matchName(d.name || d.jibun, qq); if (r >= 0) out.push([r, -d.n, d]); }
+      out.sort((a, b) => a[0] - b[0] || a[1] - b[1]); return out.slice(0, limit || 20).map(x => x[2]); };
+    let hit = run(q);
+    if (hit.length) return hit;
+    /* 사람들이 흔히 쓰는 '송죽동 효승빌'·'탑팰리스 오피스텔'(화면 실사용 시험 12/21) — 이름만으로는 못 찾을 때만
+       앞뒤의 동 이름(이 시·군·구 안의 동)과 종류 낱말을 떼고 다시 찾는다. 동을 적었으면 그 동 건물만 */
+    const dn = new Map(); for (const d of groups.values()) { const t = String(d.dong || ''); dn.set(t, t); dn.set(t.split(' ').pop(), t); }
+    const KW = /^(오피스텔|빌라|다세대|연립|다세대주택|연립주택|주택|건물|원룸|투룸)$/;
+    const dong = new Set(), keep = [];
+    for (const w of String(q).trim().split(/\s+/)) { if (dn.has(w)) dong.add(dn.get(w)); else if (!KW.test(w)) keep.push(w); }
+    let q2 = keep.join(' ').replace(/(오피스텔|다세대|연립)$/, '').trim();
+    if (!q2 || !m.normName(q2) || (q2 === String(q).trim() && !dong.size)) return [];
+    hit = run(q2, dong.size ? dong : null);
+    return hit.length || !dong.size ? hit : run(q2);
+  }
+  /** 사람이 넣은 금액 글 → 만 원 숫자: '50,000'·'3억'·'3억 5,000'·'2억5천'·'2.5억'·'8천만'·'500만원' (못 읽으면 0) */
+  function parseMan(s) {
+    const t = String(s == null ? '' : s).replace(/[,\s원]/g, '');
+    if (!/[억천만백]/.test(t)) { const v = parseFloat(t.replace(/[^\d.]/g, '')); return isFinite(v) ? v : 0; }
+    let v = 0, rest = t;
+    const e = /^([\d.]+)억/.exec(rest); if (e) { v += +e[1] * 10000; rest = rest.slice(e[0].length); }
+    const c = /^([\d.]+)천/.exec(rest); if (c) { v += +c[1] * 1000; rest = rest.slice(c[0].length); }
+    const b = /^([\d.]+)백/.exec(rest); if (b) { v += +b[1] * 100; rest = rest.slice(b[0].length); }
+    const n = /^([\d.]+)/.exec(rest); if (n) v += +n[1];
+    return isFinite(v) ? Math.round(v * 100) / 100 : 0;
   }
   /** 이름 없는 건물(빌라 원자료에 이름이 비거나 '(지번)' 꼴) 표시 */
   const bldName = d => (d.name && !/^\(?[\d\-]+\)?$/.test(d.name)) ? d.name : `${d.dong} ${d.jibun} 건물`;
@@ -219,7 +241,7 @@
     return i0 < 0 ? null : { months: months.slice(i0, i1 + 1), a: a.slice(i0, i1 + 1) };
   }
 
-  const API = { KINDS, kindOf, HUG, arr, monthsFrom, series, seriesFull, histRow, latest, change, risk, hugCap, convCap, convRate, compare, deals, summary, guSeries,
+  const API = { KINDS, kindOf, parseMan, HUG, arr, monthsFrom, series, seriesFull, histRow, latest, change, risk, hugCap, convCap, convRate, compare, deals, summary, guSeries,
     groupBld, searchBld, bldName, ymKo, NEAR, VJ_WHY, vjWin, vjBasis, vjMiss, vjLevel, vjNote, vjPick, vjDong, bandChip, bandTop, bandTag };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_RENT = API;

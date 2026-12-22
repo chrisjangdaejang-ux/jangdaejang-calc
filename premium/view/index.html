@@ -35,9 +35,9 @@
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/config.js?v=32"></script>
 <script src="../../assets/auth.js?v=14"></script>
-<script src="../../assets/pay.js?v=15"></script>
-<script src="../../assets/mine-core.js?v=28"></script>
-<script src="../../assets/price-sheet.js?v=36"></script>
+<script src="../../assets/pay.js?v=17"></script>
+<script src="../../assets/mine-core.js?v=29"></script>
+<script src="../../assets/price-sheet.js?v=37"></script>
 <script src="../../assets/plain-words.js?v=23"></script>
 <script src="../../assets/devproj-view.js?v=4"></script>
 <script src="../../assets/narrative.js?v=33"></script>
@@ -55,19 +55,22 @@
 <script src="../../chungyak/cy-engine.js?v=8"></script>
 <script src="../../assets/sale-status.js?v=1"></script>
 <script src="../../assets/cy-plan.js?v=4"></script>
-<script src="../../assets/products.js?v=9"></script>
+<script src="../../assets/products.js?v=11"></script>
 <script src="../../assets/period-core.js?v=2"></script>
 <script src="../../assets/station-near.js?v=2"></script>
 <script src="../../assets/life-view.js?v=5"></script>
-<script src="../../assets/trade-list.js?v=4"></script>
-<script src="../../assets/danji-report-core.js?v=3"></script>
-<script src="../../assets/danji-report-pdf.js?v=1"></script>
+<script src="../../assets/trade-list.js?v=9"></script>
+<script src="../../assets/danji-report-core.js?v=6"></script>
+<script src="../../assets/danji-report-pdf.js?v=2"></script>
+<script src="../../assets/danji-compare-core.js?v=3"></script>
+<script src="../../assets/danji-compare-pdf.js?v=2"></script>
 <style>
 .drpt{margin:8px 0 18px}.drs{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 12px}
 .drs h3{margin:0 0 10px;font-size:18px}.drs h4{margin:14px 0 6px;font-size:15px;color:#4338CA}
 .drs-cover{background:#4338CA;color:#fff;border:0}.drs-cover h2{margin:4px 0;font-size:26px;color:#fff;word-break:keep-all}.drs-cover p{margin:4px 0;color:#E0E3FF;font-size:14.5px}.dr-ey{font-size:13px;font-weight:800;color:#C7CCF5}.dr-sub{font-size:13px!important}
 .drk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.drk>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}.drk dt{font-size:12.5px;color:var(--sub2);font-weight:700}.drk dd{margin:2px 0 0;font-size:18px;font-weight:900;word-break:keep-all}.drk dd small{display:block;font-size:12.5px;font-weight:500;color:var(--sub2)}
 @media(max-width:420px){.drk{grid-template-columns:1fr}}
+.dcd{margin:0;padding-left:18px;line-height:1.65;font-size:14.5px;word-break:keep-all}.dcd li{margin:0 0 6px}.dct th{white-space:normal;word-break:keep-all}.dct td:first-child{font-weight:700;white-space:normal;min-width:84px}.dct td small{display:block}
 .drw{overflow-x:auto;-webkit-overflow-scrolling:touch}.drt{width:100%;border-collapse:collapse;font-size:13.5px;min-width:0}.drt th{background:#F2F4F6;font-size:12.5px;color:#4E5968;text-align:left;padding:7px 6px;white-space:nowrap}.drt td{border-top:1px solid var(--line);padding:7px 6px;vertical-align:top;font-variant-numeric:tabular-nums}.drt td.n,.drt th+th{text-align:right}.drt td small{display:block;font-size:11.5px;color:var(--sub2)}
 @media(max-width:420px){.drt{font-size:12.5px}.drt th,.drt td{padding:6px 4px}}
 .dr-note{font-size:12.5px;color:var(--sub2);line-height:1.6;margin:8px 0 0;word-break:keep-all}.dr-chart{width:100%;height:auto;display:block;margin:6px 0}
@@ -166,6 +169,29 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
           const r = await JDJ_DRPDF.download(R);
           msg.innerHTML = `내려받았어요: <b>${esc(r.fileName)}</b> (A4 ${r.pages}쪽). 내려받기가 보이지 않으면 <a href="${r.url}" target="_blank" rel="noopener">여기를 눌러 PDF 열기</a>.`;
           try { if (window.JDJ && JDJ.track) JDJ.track('danji_pdf', { pages: r.pages }); } catch (e) {}
+        } catch (e) { msg.textContent = (e && e.message) || 'PDF를 만들지 못했어요. 다시 눌러 주세요.'; }
+        btn.disabled = false; btn.textContent = 'PDF 파일 내려받기';
+      };
+      return;
+    }
+    if (pid === 'danji_pack' && window.JDJ_DCMP && ks.length >= 2 && ks.length <= 3) {   /* 단지 비교 패키지(검증 자료) — 대표 12/20 17:23 · 웹 화면 + PDF 파일 내려받기(이 기기에서 만듦) */
+      box.innerHTML = `<div class="drpdf noprint"><button type="button" class="btn2 blue" id="pdfBtn" disabled>PDF 파일 내려받기</button><div class="links" id="pdfMsg" role="status" style="margin:6px 0 0">비교 리포트를 준비하고 있어요…</div></div>
+        <div class="links noprint" style="margin:0 0 8px">최초 열람 ${esc(j.order.firstViewAt)} · PDF는 이 기기에서 바로 만들어요(처음 한 번 글꼴 파일 약 4MB를 받아요). 모든 쪽에 집예보 표시·쪽 번호·발행 일시·출처가 들어가요.</div><div id="rep"><div class="msg info"><span class="spin"></span>공공 실거래 자료를 단지마다 불러오고 있어요…</div></div>`;
+      document.title = '집예보 단지 비교 패키지(검증 자료) · ' + j.order.names;
+      P.stat(); briefAfter(j);
+      const rep = document.getElementById('rep'), btn = document.getElementById('pdfBtn'), msg = document.getElementById('pdfMsg');
+      let Cm = null;
+      try { Cm = await JDJ_DCMP.load(ks); } catch (e) { Cm = { err: 'load', msg: '' }; }
+      if (!Cm || Cm.err) { rep.innerHTML = `<div class="msg err">${esc((Cm && Cm.msg) || '실거래 자료를 불러오지 못했어요.')} 잠시 뒤 새로고침해 주세요. 계속 열리지 않으면 환불 정책에 따라 전액 환불해 드려요.</div>`; msg.textContent = 'PDF를 만들 자료가 없어요.'; return; }
+      rep.innerHTML = JDJ_DCMP.html(Cm);
+      btn.disabled = false; msg.textContent = `파일 이름: ${Cm.file}`;
+      btn.onclick = async () => {
+        btn.disabled = true; btn.textContent = 'PDF 만드는 중…'; msg.textContent = '글꼴과 표·그래프를 넣고 있어요. 10~20초 걸려요.';
+        try {
+          const I = JDJ_DRPT.kst(); Cm.issued = { text: I.text, ymd: I.ymd, ko: I.ko }; Cm.file = JDJ_DCMP.fileName(Cm.items.map(x => x.name), I.ymd);
+          const r = await JDJ_DCPDF.download(Cm);
+          msg.innerHTML = `내려받았어요: <b>${esc(r.fileName)}</b> (A4 ${r.pages}쪽). 내려받기가 보이지 않으면 <a href="${r.url}" target="_blank" rel="noopener">여기를 눌러 PDF 열기</a>.`;
+          try { if (window.JDJ && JDJ.track) JDJ.track('danji_pack_pdf', { pages: r.pages }); } catch (e) {}
         } catch (e) { msg.textContent = (e && e.message) || 'PDF를 만들지 못했어요. 다시 눌러 주세요.'; }
         btn.disabled = false; btn.textContent = 'PDF 파일 내려받기';
       };

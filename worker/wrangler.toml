@@ -25,6 +25,12 @@ class_name = "Ledger"
 name = "CHATS"
 class_name = "ChatStore"
 
+# 거래 원자료 전 연도 보관(대표 12/20 20:59 R2 승인, calc #454): engine scripts/r2_upload.py 가 올린 tx/<종류>/<구>/<연도>.json.gz 를
+#   GET /tx/… 로 읽기만(worker/src/txfile.js). 버킷은 공개 접근 꺼짐 — 이 서버만 읽음. 배포 토큰('Edit Cloudflare Workers' 템플릿)에 Workers R2 Storage 쓰기 권한 포함.
+[[r2_buckets]]
+binding = "TXB"
+bucket_name = "jipyebo-data"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Ledger"]

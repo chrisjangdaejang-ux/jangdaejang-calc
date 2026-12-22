@@ -291,9 +291,9 @@
       </div>
       ${u.hi ? `<div class="hib">${hiBox(`㎡당 최고가 (${ymK(DOC.hm)} 이후)`, u.hi)}${hiBox('최근 1년 ㎡당 최고가', u.hi1)}</div>` : ''}
       <div class="chead" style="margin-top:12px"><h3>이 건물 전용 ㎡당 가격 추이</h3></div><div class="cm-chart" id="cmCU"></div>
-      <p class="basis">각 달 값 = 이 건물의 그 달까지 3개월 매매 실거래 전용 ㎡당 가격 중간값(직거래·지분 거래 제외). 그래프 위에서 손가락이나 마우스를 움직이면 그 달의 값과 거래 건수가 위 칸에 나와요. 흐린 점선은 거래가 없던 기간이고, 점선 위의 달에는 값이 없어요. 같은 건물이라도 층·위치(1층 길가인지)에 따라 값 차이가 커요.</p>
+      <p class="basis">각 달 값 = 이 건물의 그 달까지 3개월 매매 실거래 전용 ㎡당 가격 중간값(직거래 포함, 일부 지분만 사고판 지분 거래는 제외). 그래프 위에서 손가락이나 마우스를 움직이면 그 달의 값과 거래 건수가 위 칸에 나와요. 흐린 점선은 거래가 없던 기간이고, 점선 위의 달에는 값이 없어요. 같은 건물이라도 층·위치(1층 길가인지)에 따라 값 차이가 커요.</p>
       ${tr.length ? `<div class="tbl cm-tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">거래금액</th></tr></thead><tbody>${moreBox(trg.map(t => `<tr><td>${esc(t.date)}${t.same > 1 ? `<small class="cm-same">${K.sameTxt(t.same)}</small>` : ''}</td><td class="num">${t.area}㎡<small>${t.floor != null ? t.floor + '층' : '층 정보 없음'}</small></td><td class="num">${t.hi ? '<span class="jps-new">신고가</span> ' : ''}<b>${won(t.amt)}</b><small>㎡당 ${K.perM2(t.amt / t.area)}${t.direct ? ' · 직거래' : ''}${t.share ? ' · 지분' : ''}</small></td></tr>`), 5)}</tbody></table></div>${moreBtn(5, trg.length, '거래')}
-      <p class="basis"><span class="jps-new">신고가</span> = 같은 건물 같은 전용면적에서 그 전까지 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래·지분 거래 제외).</p>` : ''}
+      <p class="basis"><span class="jps-new">신고가</span> = 같은 건물 같은 전용면적에서 그 전까지 가장 높았던 값보다 비싸게 거래된 경우(수집 자료 기준, 직거래 포함·지분 거래 제외 — 직거래는 금액 아래에 표시).</p>` : ''}
     </div>`;
   }
   /* 접는 칸: 제목 · 한 줄 요약 · '자세히 보기' (리포트 분석 설명과 같은 순서: 결론 → 요약 → 자세히) */
@@ -338,7 +338,7 @@
       ${sum ? `<div class="cm-stats">
         <div class="st key"><div class="k">${esc(K.TYPES[k].unit)}</div><div class="v">${last ? K.perM2(last.v) : '확인 불가'}</div><div class="d">${last ? `3.3㎡당 약 ${K.perPy(last.v)}` : '최근 3개월 거래가 적어요'}</div></div>
         <div class="st"><div class="k">1년 변화</div><div class="v">${y && y.c != null ? `<span class="${updown(y.c)}">${pct(y.c)}</span>` : '-'}</div><div class="d">1년 중간값 비교</div></div>
-        <div class="st"><div class="k">최근 1년 거래</div><div class="v">${sum.n1.toLocaleString()}건</div><div class="d">${last ? ymL(last.at) + ' 기준' : ''}</div></div>
+        <div class="st"><div class="k">최근 1년 거래</div><div class="v">${sum.n1.toLocaleString()}건${sum.nx1 ? `<small>(직거래 ${sum.nx1.toLocaleString()}건 포함)</small>` : ''}</div><div class="d">${last ? ymL(last.at) + ' 기준' : ''}</div></div>
         ${k === 'g' ? `<div class="st"><div class="k">연면적 ㎡당</div><div class="v">${yb && yb.now ? K.perM2(yb.now) : '확인 불가'}</div><div class="d">최근 1년 중간값</div></div>`
           : `<div class="st"><div class="k">신고가</div><div class="v">${(sum.nh1 || 0).toLocaleString()}건</div><div class="d">최근 1년</div></div>`}
       </div>` : ''}
@@ -346,7 +346,7 @@
         <div class="cm-lg">${lg.map(x => `<span><i style="background:${COL[x]}"></i>${esc(K.LU[x])}</span>`).join('')}<span><i class="gap"></i>거래가 적던 기간</span></div>
         <p class="basis">각 선은 땅의 용도(용도지역)별로 나눠 계산했어요. 상업지역은 큰길가 상가·빌딩이 많은 곳, 주거지역은 주택가 안 근린상가가 많은 곳이에요. 거래가 적던 달은 값을 비우고 흐린 점선으로 앞뒤만 이어요(점선 위의 달에는 값이 없어요). 그래프 위에서 손가락이나 마우스를 움직이면 그 달의 값과 거래 건수가 위 칸에 나와요.${CX && CX.hm ? ` 이 화면의 실거래는 ${ymK(CX.hm)}부터 모았어요.` : ''}</p>`) : ''}
       ${sum ? det('최고가와 계산 근거', `최근 1년 ${K.TYPES[k].unit} 최고 ${sum.hip ? K.perM2(K.tradePpm(K.trades([sum.hip])[0], k)) : '-'}`, `<div class="hib">${hiBox('최근 1년 최고 거래금액', sum.hi1)}${hiBox(`최근 1년 ${K.TYPES[k].unit} 최고`, sum.hip)}</div>
-        <p class="basis"><b>계산 근거</b> · ${k === 'c' ? '구분상가·사무실은 전용면적(혼자 쓰는 넓이) 1㎡당 가격으로 비교해요.' : '통건물은 값의 대부분이 땅값이라 대지면적(땅 넓이) 1㎡당 가격으로 비교해요.'} 시세 = 그 달까지 3개월 매매 실거래 ㎡당 가격의 중간값(가운데 값)이에요. 3개월 동안 거래가 3건보다 적으면 값을 비워 둬요. 해제(취소)·직거래·지분 거래는 빼요.${k === 'c' ? ' 신고가 = 같은 건물·같은 면적의 이전 최고가보다 비싸게 거래된 경우예요.' : ''}</p>`) : ''}
+        <p class="basis"><b>계산 근거</b> · ${k === 'c' ? '구분상가·사무실은 전용면적(혼자 쓰는 넓이) 1㎡당 가격으로 비교해요.' : '통건물은 값의 대부분이 땅값이라 대지면적(땅 넓이) 1㎡당 가격으로 비교해요.'} 시세 = 그 달까지 3개월 매매 실거래 ㎡당 가격의 중간값(가운데 값)이에요. 3개월 동안 거래가 3건보다 적으면 값을 비워 둬요. 해제(취소) 신고와 일부 지분만 사고판 지분 거래는 빼고, 직거래는 넣어요.${k === 'c' ? ' 신고가 = 같은 건물·같은 면적의 이전 최고가보다 비싸게 거래된 경우예요.' : ''}</p>`) : ''}
 
       ${det('상권 흐름', sumSk, (skr.length ? `<div class="tbl cm-tbl"><table><thead><tr><th>상권</th><th class="num">분기 매출(추정)</th><th class="num">1년 변화</th></tr></thead><tbody>
         ${skr.slice(0, 10).map(x => `<tr><td>${esc(x.name)}<small>${esc(x.kind || '')}${x.stores != null ? ` · 가게 ${x.stores.toLocaleString()}곳` : ''}</small></td><td class="num">${K.eokWon(x.sales)}<small>${esc(K.qLabel(x.q))}</small></td><td class="num">${x.c != null ? `<span class="${updown(x.c)}">${pct(x.c)}</span>` : '-'}</td></tr>`).join('')}</tbody></table></div>

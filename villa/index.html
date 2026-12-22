@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script src="../assets/reg-zones.js?v=2"></script>
+<script src="../assets/reg-zones.js?v=3"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=5" defer></script>
 <script src="../assets/biz.js?v=4" defer></script>
@@ -215,9 +215,9 @@ td.dt{white-space:nowrap}td small{color:var(--muted);font-size:12.5px}
 <div class="foot">과거 데이터 기반 분석 정보예요. 자세한 분석 방법은 <a href="../about/">서비스 소개</a>에서 볼 수 있어요.<br>★ 집예보 · <a href="../">홈</a></div>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
-<script src="../assets/mine-core.js?v=28"></script>
-<script src="../assets/price-sheet.js?v=36"></script>
-<script src="../assets/rent-core.js?v=7"></script>
+<script src="../assets/mine-core.js?v=29"></script>
+<script src="../assets/price-sheet.js?v=37"></script>
+<script src="../assets/rent-core.js?v=8"></script>
 
 <script>
 var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
@@ -487,5 +487,6 @@ init();
 <script>document.addEventListener("DOMContentLoaded",()=>{ if(window.JDJ_PLAIN) JDJ_PLAIN.autoGloss(document.querySelector(".wrap")); });</script>
 <script src="../assets/ad-slot.js?v=8" defer></script>
 <script src="../assets/guide-next.js?v=12" defer></script>
+<script src="../assets/parcel-search.js?v=5" defer></script><script>/* #493 지번·도로명 주소로 찾기(주소는 탭 안에만) */ window.addEventListener('load', function () { try { window.JDJ_PSEARCH && window.JDJ_PSEARCH.auto(); } catch (e) {} });</script>
 </body>
 </html>

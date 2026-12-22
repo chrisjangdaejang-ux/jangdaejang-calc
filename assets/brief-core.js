@@ -211,14 +211,23 @@
       return { name: `${x.a} ${x.b}`, where, price: B.won(x.p), when: `${B.md(x.dt)} 계약`, sub };
     },
     /** ① 오늘의 부동산 시장 카드에 쓰는 두 거래 — 최상급 이름표는 반드시 그 기준으로 고른 값에서만:
-        pricey = '가장 비싼 신고가'(금액 1위, 특수 거래 의심·직거래 제외 — 엔진 himax, 예전 자료는 목록에서 금액 1위)
+        pricey = '가장 비싼 신고가'(금액 1위, 직거래도 후보 — 대표 12/21 10:45 '직거래라고 표기하고 그다음 거래들도 언급', 특수 거래 의심만 제외 — 엔진 himax, 예전 자료는 목록에서 금액 1위)
+        next = pricey 가 직거래면 그다음 비싼 중개 거래 신고가 2건(엔진 himax_next, 예전 자료는 목록에서) — 화면이 '(직거래)' 표기와 함께 보여 줌
         drop = '가장 큰 하락'(하락률 1위, 특수 거래 의심·직거래 제외). 신고가 TOP 목록(K.hi)은 상승률 순이라 첫 줄이 가장 비싼 거래가 아님 */
     marketPicks(K) {
       K = K || {};
       const clean = x => x && !x.sus && !x.x;
-      const pricey = K.himax || (K.hi || []).filter(clean).slice().sort((a, b) => b.p - a.p)[0] || null;
+      const byP = a => a.slice().sort((a, b) => b.p - a.p);
+      const pricey = K.himax || byP((K.hi || []).filter(x => x && !x.sus))[0] || null;
+      const next = pricey && pricey.x ? (K.himax_next || byP((K.hi || []).filter(clean)).slice(0, 2)) : [];
       const drop = (K.drop || []).filter(x => clean(x) && x.dr != null).slice().sort((a, b) => a.dr - b.dr)[0] || null;
-      return { pricey, drop };
+      return { pricey, next, drop };
+    },
+    /** 대표 거래가 직거래일 때 덧붙이는 한 줄(엔진 brief.rep_next_text 와 같은 말): '중개 거래 신고가로는 34억 2,000만 원(12/3), 서울 강남구 나 84㎡대 33억 원(12/1)이에요.' */
+    nextText(h, nx) {
+      if (!h || !h.x) return '';
+      if (!(nx || []).length) return '중개 거래 신고가는 이번에 없어요.';
+      return '중개 거래 신고가로는 ' + nx.map(t => (t.a === h.a && t.b === h.b && t.d === h.d ? '' : [t.sd, t.gn, t.a, t.b].filter(Boolean).join(' ') + ' ') + `${B.won(t.p)}(${Math.floor(t.dt / 100) % 100}/${t.dt % 100})`).join(', ') + '이에요.';
     },
     /** 지난 예측 성적 한 줄: diff = 상위 20% − 하위 20%(%p). 틀린 해(음수)에 '−1.2%p 덜 올랐어요'처럼 두 번 부정하지 않게 크기만 씀 */
     scoreText(sc) {

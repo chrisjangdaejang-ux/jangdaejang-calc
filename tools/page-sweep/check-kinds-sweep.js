@@ -85,9 +85,13 @@ const cases = []; let guard = 0;
 while (cases.length < N && guard++ < N * 60) {
   const kind = KINDS[cases.length % KINDS.length], sd = sidos[Math.floor(rnd() * sidos.length)], code = pickOne(bySido[sd]);
   const x = kind.startsWith('apt') ? makeApt(code, kind) : makeBld(code, kind); if (!x) continue;
+  /* 원자료 이름이 '101동'처럼 동 번호뿐인 건물은 사람이 매물 글에 이름으로 쓰지 않음(12/21 '대전 서구 101동 오피스텔' 오판) */
+  if (/^\s*[\dA-Za-z]+\s*동\s*$/.test(x.nm || '')) continue;
   if (cases.some(c => c.apt === x.apt && c.code === x.code)) continue;
   Object.assign(x, { sido: sd, gu: IX.sgg[code].name, gw: guWord(code) });
   const st = pickOne(STY[kind]); x.text = st(x);
+  /* '1.3억'처럼 소수 한 자리로 쓴 글은 그 숫자가 정답(12/20 — 13,400 을 1.3억으로 써 놓고 화면 13,000 을 틀렸다고 셌음) */
+  if (x.price && x.text.indexOf(eokDot(x.price)) >= 0 && x.text.indexOf(eok(x.price)) < 0) x.price = Math.round(x.price / 1000) * 1000;
   cases.push(x);
 }
 if (process.env.ONLY) { const keep = process.env.ONLY.split('|'); for (let i = cases.length - 1; i >= 0; i--) if (!keep.some(k => cases[i].text.indexOf(k) >= 0)) cases.splice(i, 1); }
@@ -123,6 +127,8 @@ async function runOne(ctx, base, x, W) {
     if (st.t !== wantT) rec.fails.push(`① 종류가 '${wantT}'이어야 하는데 '${st.t}' 칸으로 감`);
     if (wantT !== 'apt' && !st.sgg) rec.warns.push('지역 직접 골라야 함');
     if (!st.form) {
+      /* 같은 이름 동이 여러 시·군·구에 있어 화면이 어디인지 되묻는 것('반곡동은 세종시, 강원 원주시에 있어요')은 맞는 행동 → 주의 */
+      if (!st.cands.length && /에 있어요\. 시·군·구를 고른/.test(st.msg)) { rec.warns.push('동이 여러 곳이라 시·군·구 물음'); throw 0; }
       if (!st.cands.length) { rec.fails.push('⑤ 후보 없음: ' + st.msg.slice(0, 80)); throw 0; }
       /* 사람처럼 이름이 맞는 후보를 누름(없으면 실패) */
       const norm = s => String(s || '').replace(/\s|아파트|오피스텔|빌라|\(.*?\)/g, '').toLowerCase();
@@ -155,6 +161,8 @@ async function runOne(ctx, base, x, W) {
     const m = /약 (\d+)% (낮은|높은)/.exec(res.big); rec.pct = m ? (m[2] === '높은' ? +m[1] : -m[1]) : (/비슷한/.test(res.big) ? 0 : null);
     if (wantK === 'wolse') { if (res.big && !(res.big.indexOf(eok(x.dep).replace(/만$/, '')) >= 0 || /보증금/.test(res.big))) rec.fails.push('③ 결과 머리 금액이 글과 다름: ' + res.big.slice(0, 60)); }
     else if (res.big && rec.pct == null) rec.warns.push('비교 안 함: ' + res.big.slice(0, 50) + ' ' + (res.kv.match(/[^.]*않았어요/) || [''])[0].slice(-60));
+    /* 그 건물 거래가 1~2건뿐이라 화면이 '거래가 적어 ○○동 비슷한 면적 거래로 계산했어요'라고 밝히고 동네 값과 비교하면 ±40% 차이는 화면 오류가 아님(12/21 HB엘림캐슬·호산나빌라) → 주의 */
+    else if (rec.pct != null && Math.abs(rec.pct) > 40 && /거래가 적어 .{0,20}비슷한 면적/.test(rec.basis || '')) rec.warns.push(`동네 비교로 ${rec.pct}%(그 건물 거래 ${x.nRows}건)`);
     else if (rec.pct != null && Math.abs(rec.pct) > 40) rec.fails.push(`⑥ ${wantK === 'jeonse' ? '전세' : '매매'} 실거래 근처(${eok(x.ref)} ±8%)로 만든 가격인데 ${rec.pct}%`);
     if (res.sw > res.W + 1) rec.fails.push(`⑦ ${W}px 화면 가로 넘침 ${res.sw}px — ${res.over}`);
     const bad = /(매매|전세|월세|원|억|평형|전용|보증금)\s+\1(?=\s|$|[^가-힣])/.exec(res.all) || /NaN|undefined|null|Infinity|\[object/.exec(res.all);

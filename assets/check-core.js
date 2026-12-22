@@ -161,8 +161,10 @@
     var t = String(text || '');
     if (/오피스텔/.test(t)) return 'offi';
     if (/토지|임야|지목|농지|대지\s*\d|(?:^|\s)(?:전|답)\s*\d/.test(t) && !/아파트/.test(t)) return 'land';
-    if (/상가|점포|사무실|근린|꼬마\s*빌딩|통\s*건물|빌딩|구분\s*상가/.test(t)) return 'comm';
+    if (/상가|점포|사무실|근린|꼬마\s*빌딩|통\s*건물|구분\s*상가/.test(t)) return 'comm';
+    /* '더스테이빌딩 다세대'처럼 건물 이름에 '빌딩'이 든 빌라 글은 빌라(12/20 화면 실사용 시험) — '빌딩'만 있으면 상가·건물 */
     if (/빌라|다세대|연립|도시형/.test(t)) return 'villa';
+    if (/빌딩/.test(t)) return 'comm';
     return 'apt';
   }
 
@@ -191,6 +193,8 @@
         || (!sido && /^(서울|부산|대구|인천|광주|대전|울산|세종)시$/.exec(w));
       if (region) { sido = sido || region[1]; continue; }
       /* 시·군·구는 가장 좁은 것(구 > 군 > 시) · 동·가·읍·면·리는 모아서 끝에 정함(대표 12/17 21:18 화면 실사용 시험: '양구군 서희스타힐스'·'영월읍 하송리 드림채'·'송천동1가 한양'이 서울 같은 이름 단지로 감) */
+      /* 주소는 시·군·구가 동·읍·면·리보다 앞 — 동·읍·면·리 뒤에 이름이 아직 없는데 나온 '○구'는 단지 이름('청평면 청평리 청구', 화면 실사용 시험 12/21) */
+      if (/^[가-힣]{1,5}(시|군|구)$/.test(w) && !/아파트|단지/.test(w) && places.length && !keep.length && w.length <= 3 && !/^[중동서남북]구$/.test(w)) { keep.push(w); continue; }
       if (/^[가-힣]{1,5}(시|군|구)$/.test(w) && !/아파트|단지/.test(w)) { var lv = /구$/.test(w) ? 3 : /군$/.test(w) ? 2 : 1; if (lv >= sggLv) { sgg = w; sggLv = lv; } continue; }
       /* 리는 보통 2~3글자(하송리·관촌리) — '세림아름누리'·'웰니스고수리'는 단지 이름. '가'는 '송천동1가'처럼 숫자 뒤만('롯데인벤스가'는 이름) */
       if (STOP.indexOf(w) < 0 && /^[가-힣]{1,5}\d?(동|가|읍|면|리)$/.test(w) && w.length <= (/리$/.test(w) ? 4 : 6) && !/단지|타운|마을|빌$/.test(w) && (!/가$/.test(w) || /\d가$/.test(w))) { places.push(w); continue; }
@@ -200,7 +204,11 @@
       keep.push(w);
     }
     /* 이름이 하나도 안 남았으면 장소처럼 생긴 낱말 하나('대동' 아파트)를 이름으로 */
-    if (!keep.length && !label) { var ni = -1; for (var q = 0; q < places.length; q++) if (/(동|리)$/.test(places[q])) { ni = q; break; } if (ni >= 0) keep.push(places.splice(ni, 1)[0]); }
+    /* 주소 차례(읍·면 → 리)를 이룬 리 뒤에 또 나온 '○동'은 주소가 아니라 이름('[전의면 동교리] 재동', 화면 실사용 시험 12/21) → 그 낱말을 먼저 */
+    if (!keep.length && !label) { var ni = -1;
+      for (var q0 = places.length - 1; q0 >= 2; q0--) if (/동$/.test(places[q0]) && /리$/.test(places[q0 - 1]) && /(읍|면)$/.test(places[q0 - 2])) { ni = q0; break; }
+      if (ni < 0) for (var q = 0; q < places.length; q++) if (/(동|리)$/.test(places[q])) { ni = q; break; }
+      if (ni >= 0) keep.push(places.splice(ni, 1)[0]); }
     for (var pi = 0; pi < places.length; pi++) { var pw0 = places[pi];
       if (/리$/.test(pw0) && pi > 0 && /(읍|면)$/.test(places[pi - 1])) { dong = places[pi - 1] + ' ' + pw0; break; }
       if (!dong && /(동|가|리)$/.test(pw0)) dong = pw0; }
@@ -240,10 +248,30 @@
       return o.amt > 0 && o.area > 0 && /^\d{6}/.test(o.d) ? o : null;
     }).filter(Boolean);
   }
-  function within(ts, from, to) { return ts.filter(function (t) { return !t.direct && t.ym >= from && t.ym <= to; }); }
+  /** 오피스텔·빌라 한 건물에 면적이 여럿인데 매물 글에 면적이 없을 때: 매매는 매매 거래, 전세는 전세 계약에서 면적별 가격 중간값이
+      매물 가격과 가장 가까운 면적(로그 비율). 면적이 하나뿐(±15% 안)이거나 비교할 가격이 없으면 null(건물 대표 면적 그대로).
+      u = 건물 행(오피스텔 t / 빌라 tr 매매, jl 전세 [연월일, 전용, 층, 보증금]), fmt 'offi'|'villa', o = {kind, price, deposit} → {area, all:[면적…]} */
+  function bldAreaGuess(u, fmt, o) {
+    if (!u || !o) return null;
+    var want = o.kind === 'sale' ? +o.price : o.kind === 'jeonse' ? +(o.price || o.deposit) : 0;
+    if (!(want > 0)) return null;
+    var rows = o.kind === 'sale' ? normTrades(fmt === 'offi' ? u.t : u.tr, fmt).map(function (t) { return { a: t.area, p: t.amt }; })
+      : (u.jl || []).map(function (t) { return { a: +t[1], p: +t[3] }; }).filter(function (t) { return t.a > 0 && t.p > 0; });
+    if (!rows.length) return null;
+    var groups = [];
+    rows.slice().sort(function (x, y) { return x.a - y.a; }).forEach(function (t) {
+      var g = groups[groups.length - 1];
+      if (g && t.a <= g.a0 * 1.15) g.ps.push(t.p), g.as.push(t.a); else groups.push({ a0: t.a, ps: [t.p], as: [t.a] });
+    });
+    if (groups.length < 2) return null;
+    var best = null;
+    groups.forEach(function (g) { var d = Math.abs(Math.log(median(g.ps) / want)); if (!best || d < best.d) best = { d: d, area: Math.round(median(g.as) * 100) / 100 }; });
+    return { area: best.area, all: groups.map(function (g) { return Math.round(median(g.as) * 10) / 10; }) };
+  }
+  function within(ts, from, to) { return ts.filter(function (t) { return t.ym >= from && t.ym <= to; }); }   // 직거래도 포함(대표 지시 12/21 '모든 거래 그대로')
 
   /** 층 보정 — 우리 공개 실거래로만 구해요(따로 정한 % 없음).
-      방법: ① 같은 단지·같은 평형의 최근 3년 거래(직거래 제외)마다 ㎡당 가격을 그 거래 앞뒤 2개월(5개월 창) 같은 평형 거래의 ㎡당 중간값으로 나눠
+      방법: ① 같은 단지·같은 평형의 최근 3년 거래(직거래 포함)마다 ㎡당 가격을 그 거래 앞뒤 2개월(5개월 창) 같은 평형 거래의 ㎡당 중간값으로 나눠
               '그 시기 보통 값 대비 몇 배'(rel)를 구해요(창 안 거래가 3건 미만이면 그 거래는 빼요 — 시기 차이를 지우기 위해).
             ② 층을 세 무리로 나눠요: 저층 = 1~3층, 고층 = 이 평형에서 거래된 가장 높은 층의 3분의 2 이상(가장 높은 층이 9층 이상일 때만), 그 밖 = 중층.
             ③ 보정 배수 = (그 층 무리 rel 의 중간값) ÷ (전체 rel 의 중간값).
@@ -260,7 +288,7 @@
   var GROUP_KO = { low: '저층(1~3층)', mid: '중층', high: '고층' };
   function floorFactor(trades, fl) {
     fl = fl || {};
-    var ts = (trades || []).filter(function (t) { return !t.direct && t.floor >= 1; });
+    var ts = (trades || []).filter(function (t) { return t.floor >= 1; });
     var maxFloor = ts.reduce(function (m, t) { return Math.max(m, t.floor); }, 0);
     var group = floorGroup(fl.floor, fl.word, maxFloor);
     var base = { ok: false, factor: 1, group: group, groupKo: GROUP_KO[group] || '', n: 0, nAll: 0, maxFloor: maxFloor };
@@ -422,7 +450,7 @@
     (rows || []).forEach(function (t) {
       if (!Array.isArray(t) || (dong && t[1] !== dong)) return;
       var ym = String(t[0]).slice(0, 6); if (ym < from || ym > to) return;
-      if (t[9] & 1 || t[9] & 2) return;                  // 직거래·지분 거래 빼기
+      if (t[9] & 2) return;                              // 지분 거래만 빼기(직거래는 포함 — 대표 지시 12/21)
       var a = kind === 'g' ? +t[6] : +t[5]; if (!(a > 0) || !(t[8] > 0)) return;
       ps.push(t[8] / a);
     });
@@ -536,7 +564,7 @@
     return (x.kind === 'jeonse' ? '전세 ' : '매매 ') + won(x.price);
   }
 
-  var API = { PY: PY, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
+  var API = { PY: PY, bldAreaGuess: bldAreaGuess, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
     toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,

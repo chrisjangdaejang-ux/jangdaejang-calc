@@ -33,6 +33,16 @@ const mt=H.html({kind:'ai',t:'결과\n\n| 항목 | 값 |\n| --- | ---: |\n| 금�
 assert(mt.includes('hy-mdtable')&&mt.includes('<th scope="row">금액</th>')&&mt.includes('<b>12억 원</b>')&&mt.includes('&lt;script&gt;')&&mt.includes('설명입니다.')&&!mt.includes('<script>'));count++;
 const plain=H.html({kind:'ai',t:'첫째 | 둘째\n\n- 목록 1\n- 목록 2\n\n끝'},opts);assert(!plain.includes('hy-mdtable')&&plain.includes('첫째 | 둘째')&&plain.includes('<ul><li>목록 1</li><li>목록 2</li>')&&plain.includes('끝'));count++;
 
+// Land-use advice without a parcel number. Synthetic content, not a model answer.
+const uses = ['체험농장', '시설재배', '가공·보관', '야외 레저', '소규모 숙박', '정원 카페', '장기임대'];
+const ideas = ['세부 허용 여부는 필지별로 확인해야 해요.', '입지 조건에 따라 대안을 나눠 볼게요.', ...uses.map(u => '- ' + u + ' 운영 조건 검토'), '어느 쪽에서 차량이 진입하나요?'];
+const proposal = H.html({kind:'ai', t:ideas.join('\n\n')},opts);
+assert(!/<details\b|설명 더 보기/.test(proposal));
+for (const label of uses) assert(proposal.includes(label), '개발 대안이 사라짐 ' + label);
+assert(proposal.includes('어느 쪽에서 차량이 진입하나요?'));
+assert(proposal.indexOf(uses[0]) < proposal.indexOf(uses.at(-1))); count++;
+assert(H.AI_SELF && typeof H.calcViewsOf === 'function', '기존 AI 도구 사용 및 계산 표시 기능 모두 유지'); count++;
+
 console.log('PASS '+count+'/'+count+' common renderer cases (not live AI or production deployment)');
 
 /* Optional independent Chromium component test. Not a full deployed page. */

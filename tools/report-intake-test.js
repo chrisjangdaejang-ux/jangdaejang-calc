@@ -138,7 +138,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   wr = await W.replies({}, T10, { gas: fg });
   check('③ 비밀값 없으면 건너뜀', wr.why === 'no_secrets');
   const idx = rd('worker/src/index.js'), mjs = rd('worker/src/morning.js');
-  check('③ 예약 실행에 연결 · wk8 이상 · 대표 원고 기본 묶음(jdjom) 그대로', /import \{ replies \} from '\.\/reply\.js';/.test(idx) && /replies\(env, ev && ev\.scheduledTime \|\| Date\.now\(\)\)/.test(idx) && /const WK_VERSION = 'wk(8|9)';/.test(idx) && /Topic: topic \|\| 'jdjom'/.test(mjs));
+  check('③ 예약 실행에 연결 · wk8 이상 · 대표 원고 기본 묶음(jdjom) 그대로', /import \{ replies \} from '\.\/reply\.js';/.test(idx) && /replies\(env, ev && ev\.scheduledTime \|\| Date\.now\(\)\)/.test(idx) && /const WK_VERSION = 'wk(8|9|[1-9][0-9])';/.test(idx) && /Topic: topic \|\| 'jdjom'/.test(mjs));
 
   /* ---------- ④ 서비스 워커 회신 표시 ---------- */
   const sw = rd('sw.js');
@@ -150,7 +150,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('④ 회신 알림 형식만 읽음(접수번호 형식)', SWF.rpPayload(ev({ t: 'rp', rid: r.id, bd: 'a', re: 'b' })) && !SWF.rpPayload(ev({ t: 'rp', rid: 'x' })) && !SWF.rpPayload(ev({ t: 'om', rid: r.id })));
   const shown = await SWF.rpShow({ rid: r.id, bd: '바로잡았어요', re: '바로잡았어요 전체' });
   check('④ 알림 제목·대화 줄: 닉네임님 · 내 비서 대화에 남김', /^청약 꿈나무님, 보내 주신 의견을 확인했어요/.test(shown.body) && kept.length === 1 && kept[0].id === 'rp:' + r.id && kept[0].kind === 'reply' && kept[0].body === '바로잡았어요 전체', [shown, kept]);
-  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', /const V = 'jdj-v7[2-9][0-9]';/.test(sw) && /'\.\/assets\/report\.js\?v=4'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
+  check('④ 서비스 워커 판 올림(sw V)·회신 스크립트 미리 받기', +((/const V = 'jdj-v(\d+)';/.exec(sw) || [])[1] || 0) >= 720 && /'\.\/assets\/report\.js\?v=([4-9]|[1-9][0-9])'/.test(sw) && /'\.\/assets\/tabbar\.js\?v=11'/.test(sw));
 
   /* ---------- ⑤ 작업(이슈) 만들기 ---------- */
   const SY = require(path.join(ROOT, 'tools/report-sync.js'));
@@ -191,7 +191,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
 
   /* ---------- ⑥ 모든 화면 연결 · 내 비서 ⚙ ---------- */
   const tb = rd('assets/tabbar.js');
-  check('⑥ 하단 탭이 공용 스크립트를 한 번만 불러옴(상담 창 iframe 안에서는 안 부름)', /rs\.src = JB\.SITE \+ 'assets\/report\.js\?v=4'/.test(tb) && tb.indexOf("rs.src") > tb.indexOf('embed=1'));
+  check('⑥ 하단 탭이 공용 스크립트를 한 번만 불러옴(상담 창 iframe 안에서는 안 부름)', /rs\.src = JB\.SITE \+ 'assets\/report\.js\?v=([4-9]|[1-9][0-9])'/.test(tb) && tb.indexOf("rs.src") > tb.indexOf('embed=1'));
   const pages = [];
   (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) { if (!/^(\.|node_modules|apt|cy|villa|tools|design|docs)/.test(e.name)) walk(p); } else if (e.name === 'index.html') pages.push(p); }); })(ROOT);
   const withTab = pages.filter(p => /assets\/tabbar\.js\?v=\d+/.test(fs.readFileSync(p, 'utf8')));

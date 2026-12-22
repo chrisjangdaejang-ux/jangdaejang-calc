@@ -1,6 +1,6 @@
 /* calc #411 최근 거래 공용 목록 시험: node tools/trade-list-test.js
    종류마다 공개 파일과 같은 모양의 작은 자료 → 최근 5건·3.3㎡당·평·중간값·기간별 거래 수·전체 목록 주소를 원자료에서 다시 계산해 맞춰 봄.
-   반대 시험: 순서 뒤집힘·평/㎡ 섞임·직거래가 중간값에 섞임·전세/월세 섞임·청약 답에 거래 표·토지(개별 목록 없음)·잘못된 주소. */
+   반대 시험: 순서 뒤집힘·평/㎡ 섞임·직거래가 중간값에 섞임·전세/월세 섞임·청약 답에 거래 표·토지 자동 표 없음·잘못된 주소. */
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path'), fs = require('node:fs'), vm = require('node:vm');
@@ -59,10 +59,10 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
       /* 면적이 다른 타입(84.5)은 평형 확인 중 — 가까운 타입으로 잇지 않음 */
       const c2 = L.cells('apt', r.find(x => x.date === '20261105'));
       assert.equal(c2[2], '전용 84.5㎡(25.6평) · 평형 확인 중'); assert.equal(c2[4], '평형 확인 중');
-      /* 기간별 표: 평형 기준 중간값은 공급면적 확인 + 직거래 뺀 거래로 */
+      /* 기간별 표: 평형 기준 중간값은 공급면적 확인된 거래로(직거래 포함 — 대표 지시 12/21) */
       const rr = L.filter(r, { name: '테스트' }), st = L.statsTable('apt', rr, { g: '11680' });
       assert.deepEqual(st.head, ['기간(계약일)', '거래 수', '거래가 중간값', '평형(공급) 기준 평당 중간값', '전용 기준 3.3㎡당 중간값']);
-      const y1 = rr.filter(x => x.date >= L.periodFrom('20261120', 12) && x.amt && x.direct !== 1);
+      const y1 = rr.filter(x => x.date >= L.periodFrom('20261120', 12) && x.amt);
       const sw = y1.filter(x => x.sup).map(x => U(x.amt, x.sup)), ew = y1.map(x => U(x.amt, x.area));
       assert.equal(st.rows[0][3], L.won(L.med(sw)) + (sw.length < y1.length ? `(평형 확인 ${sw.length}건)` : ''));
       assert.equal(st.rows[0][4], L.won(L.med(ew)));
@@ -85,16 +85,16 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
       assert.equal(PS.supAt(u, 84.97), 112.4); assert.equal(PS.supAt(u, 84.9), null);
     } finally { delete PS.SUPX['11680']; }
   });
-  await check('아파트: 중간값은 직거래 빼고 · 건수·실제 첫/마지막 계약일 · 최근 5건', () => {
+  await check('아파트: 중간값은 직거래 포함(대표 지시 12/21 모든 거래 그대로) · 건수·실제 첫/마지막 계약일 · 최근 5건', () => {
     const r = L.filter(L.rowsOf('apt', apt), { name: '테스트' }), t = L.table('apt', r, { g: '11680', gu: '강남구', dong: '역삼동', name: '테스트아파트' });
     /* 기본 기간 = 가장 최근 계약(2026.11.20)부터 1년 → 2025.10.01 거래는 빠짐 */
     const inYr = r.filter(x => x.date >= L.periodFrom('20261120', 12));
     assert.equal(L.periodFrom('20261120', 12), '20251121');
     assert.equal(t.rows.length, 5); assert.equal(t.rows[0][0], '2026.11.20');
-    const ok = inYr.filter(x => x.direct !== 1).map(x => x.amt).sort((a, b) => a - b);
+    const ok = inYr.map(x => x.amt).sort((a, b) => a - b);
     assert.equal(t.sum.med, ok.length % 2 ? ok[(ok.length - 1) / 2] : Math.round((ok[ok.length / 2 - 1] + ok[ok.length / 2]) / 2));
-    assert.equal(t.sum.mn, 5); assert.equal(t.sum.nd, 1); assert.equal(t.sum.n, 6);
-    assert(t.note.includes('2026.07.01~2026.11.20 계약')); assert(t.note.includes('직거래 1건 제외')); assert(!/실시간/.test(t.note));
+    assert.equal(t.sum.mn, 6); assert.equal(t.sum.nd, 1); assert.equal(t.sum.n, 6);
+    assert(t.note.includes('2026.07.01~2026.11.20 계약')); assert(t.note.includes('6건, 직거래 1건 포함')); assert(!t.note.includes('직거래 1건 제외')); assert(!/실시간/.test(t.note));
     assert(t.note.includes('전용면적(집 안 실제 사용 면적)'));
     assert(t.href.startsWith('trades/?k=apt&g=11680&gu=')); assert(L.HREF_RE.test(t.href)); assert(t.href.includes('&from=20251121'));
     assert.equal(t.label, '최근 거래 더 보기 (6건)');
@@ -102,7 +102,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
   await check('기간별 거래 수: 1년·6개월·3개월·1개월(기준일 포함, 달력 N개월 전 다음 날부터)', () => {
     const r = L.filter(L.rowsOf('apt', apt), { name: '테스트' }), s = L.statsTable('apt', r, {});
     assert.deepEqual(s.rows.map(x => x[0]), ['최근 1년 · 2025.11.21~2026.11.20', '최근 6개월 · 2026.05.21~2026.11.20', '최근 3개월 · 2026.08.21~2026.11.20', '최근 1개월 · 2026.10.21~2026.11.20']);
-    assert.deepEqual(s.rows.map(x => x[1]), ['6건(직거래 1)', '6건(직거래 1)', '4건(직거래 1)', '2건(직거래 1)']);
+    assert.deepEqual(s.rows.map(x => x[1]), ['6건(직거래 1건 포함)', '6건(직거래 1건 포함)', '4건(직거래 1건 포함)', '2건(직거래 1건 포함)']);
     assert(s.note.includes('2026년 11월 20일'));
     assert.equal(L.periodFrom('20260331', 1), '20260301');   // 월말 보정(2월 28일 다음 날)
   });
@@ -130,12 +130,12 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     assert.equal(st.rows[0][1], '30건 이상(공개 목록 한도)'); assert.equal(st.rows[0][2], '-'); assert(st.note.includes('다 세지 못해요'));   // 반대: 한도에 걸린 기간을 실제 건수처럼 쓰지 않음
     assert.equal(L.head('house')[5], '대지 3.3㎡당'); assert.equal(L.head('house')[6], '연면적 3.3㎡당(참고)');
   });
-  await check('상가(구분)·건물(통건물): 표시 비트(1 직거래·2 지분·4 신고가) · 중간값에서 직거래·지분 뺌', () => {
+  await check('상가(구분)·건물(통건물): 표시 비트(1 직거래·2 지분·4 신고가) · 중간값에서 지분만 뺌(직거래 포함 — 대표 지시 12/21)', () => {
     const c = L.rowsOf('comm', comm), g = L.rowsOf('bldg', comm);
     assert.equal(c.length, 3); assert.equal(g.length, 2);
     const x = c.find(r => r.date === '20261119'); assert.equal(x.direct, 1); assert.equal(x.share, 1);
     assert.equal(L.cells('comm', x)[5], '직거래 · 지분');
-    const s = L.summary('comm', c); assert.equal(s.mn, 1); assert.equal(s.med, 330000);
+    const s = L.summary('comm', c); assert.equal(s.mn, 2); assert.equal(s.nd, 2); assert.equal(s.med, Math.round((330000 + 25150) / 2));
     assert.equal(L.cells('bldg', g[0])[5], L.won(U(750000, 306.5))); assert.equal(L.cells('bldg', g[0])[6], L.won(U(750000, 650.52)));
     assert.equal(L.statsTable('bldg', g, {}).head[3], '대지면적 3.3㎡당 중간값');
     assert.equal(L.KINDS.bldg.basis, '연면적'); assert.equal(L.KINDS.comm.basis, '전용면적');
@@ -160,7 +160,7 @@ const vrent = { units: [['일원동', '청솔빌리지', '59㎡대', '739', 59.8
     assert.equal(L.filter(r, { direct: 'x' }).length, 7);
   });
   await check('전체 목록 주소: 허용 모양만(이상한 값·스크립트 주입 없음)', () => {
-    assert.equal(L.href('apt', { g: '1168' }), ''); assert.equal(L.href('land', { g: '11680' }), '');
+    assert.equal(L.href('apt', { g: '1168' }), ''); assert.equal(L.href('nope', { g: '11680' }), ''); assert.equal(L.href('land', { g: '11680' }), 'trades/?k=land&g=11680');   // 토지 개별 목록 공개(calc #454)
     const h = L.href('rent', { g: '11680', gu: '강남구', dong: '역삼동', amin: 84.5, amax: 84.97, from: '20251121' });
     assert.equal(h, 'trades/?k=rent&g=11680&gu=' + encodeURIComponent('강남구') + '&d=' + encodeURIComponent('역삼동') + '&a=84-85&from=20251121'); assert(L.HREF_RE.test(h));
     assert(!L.HREF_RE.test('trades/?k=apt&g=11680&d="><script>'));
