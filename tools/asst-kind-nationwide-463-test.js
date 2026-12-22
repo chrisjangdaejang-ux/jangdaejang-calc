@@ -47,8 +47,8 @@ const txt = a => JSON.stringify(a || {});
   t('분양권: 웃돈은 분양가가 있어야 한다고 밝힘(지어낸 웃돈 없음)', A && /웃돈\(프리미엄\)은 분양가를 알아야/.test(A.card.ex));
   /* ⑤ 단독·다가구 — 건수는 월별 신고 합계, 목록은 최근 */
   A = await K.kindAnswer('강릉 단독주택 가격', E, '20261221');
-  const hn = FX['house/51150'].t.n; const s6 = hn.slice(-6).reduce((a, b) => a + (b || 0), 0);
-  t('단독: 최근 6개월 월별 신고 합계 건수', A && A.card.head.includes(`${s6.toLocaleString('ko-KR')}건`), [s6, A && A.card.head]);
+  const hn = FX['house/51150'].t.n; const s6 = hn.slice(-12).reduce((a, b) => a + (b || 0), 0);
+  t('단독: 최근 1년(대표 12/21 21:30 기본 기간) 월별 신고 합계 건수', A && A.card.head.includes(`${s6.toLocaleString('ko-KR')}건`), [s6, A && A.card.head]);
   t('단독: 가장 최근 계약일', A && A.card.ex.includes(dot(FX['house/51150'].rt[0][0])));
   /* ⑥ 공장·창고 · 빌라 */
   A = await K.kindAnswer('원주 공장 매매 시세', E, '20261221');

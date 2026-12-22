@@ -181,7 +181,10 @@
   }
 
   /* ---------- ② 내 관심 단지 새 거래·신고가·전세 ---------- */
-  const sameApt = (t, p) => t && t.a === p.apt && t.b === p.band && (!p.dong || !t.d || t.d === p.dong);
+  /* 단지 이름 비교: 따옴표만 다른 이름은 같은 단지(12/22 — 기억 저장·계정 동기화가 예전에 홑따옴표를 지워 '루원시티SKLeaders'' 가 '루원시티SKLeaders' 로 남은 기기도 자기 거래와 맞게) */
+  const aptQ = s => String(s == null ? '' : s).replace(/['"`\u2018\u2019\u02BC\u00B4]/g, '');
+  const aptEq = (a, b) => a === b || (!!a && !!b && aptQ(a) === aptQ(b));
+  const sameApt = (t, p) => t && aptEq(t.a, p.apt) && t.b === p.band && (!p.dong || !t.d || t.d === p.dong);
   /** list = 관심 단지(watch-core 모양 {code, dong, apt, band}), briefs = {g: S | null(받기 실패)}
       → [{p, state:'hold'|'fail'|'new'|'zero', trades:[…], rents:[…], note}] */
   function watchNews(list, briefs, ctx) {
@@ -388,7 +391,7 @@
     if (!d || !/^\d{5}$/.test(String(d.code || '')) || !d.apt) return '';
     return 'mine/?d=' + encodeURIComponent([String(d.code), d.dong || '', d.jibun || '', d.apt].join('|')) + (band ? '&b=' + encodeURIComponent(band) : '') + '&from=asst';
   };
-  const sameDj = (t, d) => t && t.a === d.apt && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
+  const sameDj = (t, d) => t && aptEq(t.a, d.apt) && (!d.band || t.b === d.band) && (!d.dong || !t.d || t.d === d.dong);
   const REL = { own: '내 집', watch: '관심 단지', search: '찾아본 단지', cmp: '비교한 단지' };
   const won0 = m => won(Math.abs(m));
   /** 전국 한 줄(market.json kr·seoul) — 오늘 날짜 자료·정상일 때만. 숫자는 자료 그대로 */
@@ -754,6 +757,8 @@
     Object.keys(hist || {}).forEach(k => { const x = hist[k]; if (x && Array.isArray(x.tr) && Array.isArray(x.rt)) H[k] = { tr: x.tr.filter(r => keep(r[0])), rt: x.rt.filter(r => keep(r[0])) }; });
     const ds = (list || []).filter(d => d && d.code && d.apt).slice(0, 5);
     if (!ds.length) return { card: null, hist: H };
+    /* 12/22 대표 화면 '내 단지 이번 주 32억 8,000만 원': 여러 단지 카드의 큰 숫자 자리에 한 단지(헬리오시티) 거래값이 올라가 내 단지 전체 값처럼 보였음 →
+       큰 숫자(nums)를 만들지 않고, 값은 단지마다 자기 줄(list)에만 */
     const lines = [], nums = [];
     ds.forEach(d => {
       const id = djId(d), h = H[id] || (H[id] = { tr: [], rt: [] }), S = briefs ? briefs[d.code] : null, lab = `${d.apt}${d.band ? ' ' + d.band : ''}`;
@@ -765,7 +770,7 @@
       const tr = h.tr.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1]))), rt = h.rt.slice().sort((a, b) => String(b[1]).localeCompare(String(a[1])));
       if (!tr.length && !rt.length) { lines.push(`${lab} · ${S ? '이번 주 새 거래 없음' : '오늘 자료 확인 중'}`); return; }
       const parts = [];
-      if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); if (nums.length < 2) nums.push({ k: d.apt.slice(0, 8) + ' 매매', v: won(t[2]) }); }
+      if (tr.length) { const t = tr[0]; parts.push(`매매 ${tr.length}건 · 최근 ${won(t[2])}(${ymd8(t[1])}${t[3] !== '' ? ` ${t[3]}층` : ''})${t[4] !== '' && t[5] > 0 ? ` · 최근 2년 최고 ${won(t[5])}보다 ${pct(t[4])}` : ''}`); }
       if (rt.length) { const r = rt[0]; parts.push(`전월세 ${rt.length}건 · 최근 ${r[3] ? `보증금 ${won(r[2])}·월 ${won(r[3])}` : `전세 ${won(r[2])}`}${!r[3] && r[4] > 0 ? `(갱신 전 ${won(r[4])})` : ''}`); }
       lines.push(`${lab} · ${parts.join(' / ')}`);
     });

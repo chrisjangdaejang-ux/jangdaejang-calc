@@ -3,7 +3,7 @@
    자료: tools/fixtures/presale/ — 2026-12-20 공개 자료(엔진 presale.py 출력·price/rent/xy 44200)에서 자른 실제 값(지번은 해시로 바꿈)
    ① 연도 파일 고르기(기본 최근 연도·기간 선택) ② 거래 줄 → 웃돈을 주택형 최고 분양가로 따로 다시 계산해 같은지
    ③ 납부 나누기: 공고문 비율 있으면 그 값, 없으면 10/60/30 가정 표시 · 지금 줄 돈 + 입주 때 돈 = 총 취득가
-   ④ 인근 신축: 같은 구·준공 5년 이내·같은 전용대·최근 12개월·직거래 제외 중간값을 따로 계산해 같은지 ⑤ 미래가치·예측 글자 없음 */
+   ④ 인근 신축: 같은 구·준공 5년 이내·같은 전용대·최근 12개월·직거래 포함(대표 12/21) 중간값을 따로 계산해 같은지 ⑤ 미래가치·예측 글자 없음 */
 'use strict';
 const fs = require('fs'), path = require('path');
 const P = require('../assets/presale-core.js');
@@ -52,8 +52,9 @@ const N = P.nearNew(D, { code: '44200', area: 84.99, end: '20261130' });
 // 따로 계산
 const byOf = u => { const r = D.rent.units.find(x => x[0] === u[1] && x[1] === u[2] && x[2] === u[3] && x[3] === u[8]); return r && r[11] && r[11].by > 1900 ? r[11].by : null; };
 const tr = []; let cnt = 0;
-for (const u of D.price.units) { if (!(u[4] > 60 && u[4] <= 85)) continue; const by = byOf(u); if (!by || by < 2021) continue; const t = u[11].filter(t => t[0] >= 20251201 && t[0] <= 20261130 && t[4] !== 1); if (t.length) cnt++; t.forEach(x => tr.push(x)); }
-check(`④ 인근 신축(같은 구·2021년 이후 준공·60~85㎡·2025-12-01~2026-11-30·직거래 제외): ${N.n}건·${N.list.length}단지 — 따로 계산과 같음`, N.n === tr.length && N.list.length === cnt && N.med === Math.round(med(tr.map(t => t[3]))) && N.n > 0, [N.n, tr.length, N.med, med(tr.map(t => t[3]))]);
+for (const u of D.price.units) { if (!(u[4] > 60 && u[4] <= 85)) continue; const by = byOf(u); if (!by || by < 2021) continue; const t = u[11].filter(t => t[0] >= 20251201 && t[0] <= 20261130);   /* 직거래 포함(대표 12/21) */ if (t.length) cnt++; t.forEach(x => tr.push(x)); }
+check(`④ 인근 신축(같은 구·2021년 이후 준공·60~85㎡·2025-12-01~2026-11-30·직거래 포함): ${N.n}건·${N.list.length}단지 — 따로 계산과 같음`, N.n === tr.length && N.list.length === cnt && N.med === Math.round(med(tr.map(t => t[3]))) && N.n > 0, [N.n, tr.length, N.med, med(tr.map(t => t[3]))]);
+check('④ 직거래 수 nx = 직접 센 수, 근거 문구 "직거래 포함"', N.nx === tr.filter(t => t[4] === 1).length && /직거래 포함/.test(N.basis) && !/직거래 제외/.test(N.basis), [N.nx, N.basis]);
 check('④ 3.3㎡당은 전용 기준 중간값', N.ppa === Math.round(med(tr.map(t => t[3] / t[1] * 3.3058))) && /전용 기준/.test(N.basis), N.ppa);
 check('④ 기간은 실제 날짜', N.win.from === '20251201' && N.win.to === '20261130', N.win);
 const anyXy = Object.values(D.xy.xy)[0];

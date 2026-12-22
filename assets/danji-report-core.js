@@ -126,7 +126,7 @@
     const SUPD = D.supply && D.supply.u ? D.supply : null, supFor = a => supOf(SUPD, u[1], String(u[8] == null ? '' : u[8]), u[2], a);
     const all = trOf(u).map(x => tradeRow(x, supFor(+x[1]))).sort((a, b) => b.ymd.localeCompare(a.ymd));
     const in12 = all.filter(t => win && t.ymd >= win.from && t.ymd <= win.to);
-    const st12 = in12.filter(t => !t.direct);   // 시세 계산은 직거래 제외(사이트 다른 화면과 같은 기준)
+    const st12 = in12;   // 시세 계산은 직거래까지 모든 거래(대표 지시 12/21 '모든 거래 그대로') — 직거래는 목록·최고·최저에 '직거래' 표시
     const R = { v: 1, product: PRODUCT.id, notes: [] };
     R.issued = { text: I.text, ymd: I.ymd, ko: I.ko };
     const rr = rentRowOf(D.rent, u), ext = rr && rr[11] && typeof rr[11] === 'object' ? rr[11] : {};
@@ -139,18 +139,18 @@
     R.period = { got, end, to: toR, from3: months[0] ? months[0] + '01' : '', win, label: P.priceLabel(win, got), note: [P.recentNote(win, got), lag].filter(Boolean).join(' '), lag,
       gotKo: P.dayKo(got), endKo: P.dayKo(end), span3: months.length ? `${P.dayKo(months[0] + '01')} ~ ${P.dayKo(end)} 계약` : '' };
     R.recent = all.slice(0, 10);   // 대표 12/20(#419): 유료 PDF 최신 실거래 10건(같은 평형·매매, 자료가 적으면 실제 건수)
-    /* 기간별(마지막 계약일 기준 최근 1·3·6·12개월, 날짜 단위): 건수·중간값·3.3㎡당 중간값(직거래 제외) — 표본 수를 함께 */
+    /* 기간별(마지막 계약일 기준 최근 1·3·6·12개월, 날짜 단위): 건수·중간값·3.3㎡당 중간값(직거래 포함, nDirect = 그중 직거래 수) — 표본 수를 함께 */
     R.periods = [1, 3, 6, 12].map(m => {
-      const w = P.priceWin(end, m), tt = all.filter(t => w && t.ymd >= w.from && t.ymd <= w.to), st = tt.filter(t => !t.direct);
+      const w = P.priceWin(end, m), tt = all.filter(t => w && t.ymd >= w.from && t.ymd <= w.to), st = tt;
       const ss = st.filter(t => t.ppaSup > 0);
-      return { m, from: w ? w.from : '', to: w ? w.to : '', span: w ? `${P.dayKo(w.from)} ~ ${P.dayKo(w.to)}` : '', n: st.length, nDirect: tt.length - st.length,
+      return { m, from: w ? w.from : '', to: w ? w.to : '', span: w ? `${P.dayKo(w.from)} ~ ${P.dayKo(w.to)}` : '', n: st.length, nDirect: tt.filter(t => t.direct).length,
         med: Math.round(median(st.map(t => t.amt))), medPpa: Math.round(median(st.map(t => t.ppa))), nSup: ss.length, medPpaSup: ss.length ? Math.round(median(ss.map(t => t.ppaSup))) : 0 };
     });
-    /* 최근 1년 요약: 건수·중간값·3.3㎡당 중간값·최고·최저(직거래 제외) */
+    /* 최근 1년 요약: 건수·중간값·3.3㎡당 중간값·최고·최저(직거래 포함) */
     const hiT = st12.slice().sort((a, b) => b.amt - a.amt || b.ymd.localeCompare(a.ymd))[0] || null;
     const loT = st12.slice().sort((a, b) => a.amt - b.amt || b.ymd.localeCompare(a.ymd))[0] || null;
     const ss12 = st12.filter(t => t.ppaSup > 0);
-    R.sum12 = { n: st12.length, nDirect: in12.length - st12.length, med: Math.round(median(st12.map(t => t.amt))), medPpa: Math.round(median(st12.map(t => t.ppa))),
+    R.sum12 = { n: st12.length, nDirect: in12.filter(t => t.direct).length, med: Math.round(median(st12.map(t => t.amt))), medPpa: Math.round(median(st12.map(t => t.ppa))),
       nSup: ss12.length, medPpaSup: ss12.length ? Math.round(median(ss12.map(t => t.ppaSup))) : 0,
       hi: hiT, lo: loT, label: R.period.label, few: st12.length < 3 };
     const H = u[12] && typeof u[12] === 'object' ? u[12] : null;
@@ -272,7 +272,7 @@
   ];
   const LIMITS = [
     '국토교통부 실거래는 계약 뒤 30일 안에 신고돼요. 가장 최근 달은 신고가 더 들어올 수 있어 건수·중간값이 바뀔 수 있어요.',
-    '해제(취소) 신고된 거래는 뺐어요. 직거래는 목록에는 표시하지만 중간값·최고·최저·월별 시세 계산에서는 뺐어요.',
+    '해제(취소) 신고된 거래는 뺐어요. 직거래는 빼지 않고 목록·중간값·최고·최저·월별 시세 계산에 모두 넣었고, 목록과 최고·최저에 직거래라고 표시했어요.',
     '평당가는 두 가지로 적었어요: 평형 기준 = 금액 × 3.305785 ÷ 공급면적(건축물대장), 전용 기준 = 금액 × 3.305785 ÷ 전용면적. 같은 집이라도 전용 기준이 더 높게 나와요. 공급면적을 확인하지 못한 거래는 \'평형 확인 중\'으로 두고 전용 기준만 적었어요.',
     '평형은 건축물대장 공급면적 ÷ 3.305785를 반올림한 정수예요. 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.',
     '월별 시세는 그 달까지 3개월 실거래 3.3㎡당 값의 중간값이에요. 3개월 거래가 3건 미만인 달은 표본이 적다고 표시했어요.',
@@ -294,12 +294,12 @@
     out.push(`<section class="drs drs-cover"><div class="dr-ey">단지 리포트(검증 자료)</div><h2>${esc(d.apt)}</h2><p>${esc(d.addr)} · ${d.pyeong ? `${d.pyeong}평형(공급 ${Math.round(d.sup * 10) / 10}㎡ · 전용 ${d.area}㎡)` : `${esc(d.band)} · 전용 ${d.area}㎡(${d.py}평) · 평형 확인 중`}${d.built ? ` · ${d.built}년 준공` : ''}</p><p class="dr-sub">발행 ${esc(R.issued.ko)}(한국 시간) · ${esc(R.period.gotKo)}까지 신고된 실거래 기준</p></section>`);
     out.push(`<section class="drs"><h3>1. 한눈에 요약</h3><dl class="drk">
       <div><dt>최근 1년 거래 중간값</dt><dd>${s.n ? esc(won(s.med)) : '거래 없음'}<small>${s.n}건 · 평당가 ${s.nSup ? '평형 ' + esc(manTxt(s.medPpaSup)) + ' · ' : ''}전용 ${s.n ? esc(manTxt(s.medPpa)) : '-'}</small></dd></div>
-      <div><dt>최근 1년 최고가</dt><dd>${s.hi ? esc(won(s.hi.amt)) : '-'}<small>${s.hi ? esc(s.hi.date + ' · ' + fl(s.hi.floor)) : ''}</small></dd></div>
-      <div><dt>최근 1년 최저가</dt><dd>${s.lo ? esc(won(s.lo.amt)) : '-'}<small>${s.lo ? esc(s.lo.date + ' · ' + fl(s.lo.floor)) : ''}</small></dd></div>
+      <div><dt>최근 1년 최고가</dt><dd>${s.hi ? esc(won(s.hi.amt)) : '-'}<small>${s.hi ? esc(s.hi.date + ' · ' + fl(s.hi.floor) + (s.hi.direct ? ' · 직거래' : '')) : ''}</small></dd></div>
+      <div><dt>최근 1년 최저가</dt><dd>${s.lo ? esc(won(s.lo.amt)) : '-'}<small>${s.lo ? esc(s.lo.date + ' · ' + fl(s.lo.floor) + (s.lo.direct ? ' · 직거래' : '')) : ''}</small></dd></div>
       <div><dt>전세가율</dt><dd>${R.jr ? R.jr.pct + '%' : '자료 없음'}<small>${R.jr ? esc(`${R.jr.atKo} 기준 · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}`) : ''}</small></dd></div></dl>
-      <p class="dr-note">기간: ${esc(s.label)}${s.nDirect ? ` · 직거래 ${s.nDirect}건은 계산에서 뺐어요` : ''}${R.period.note ? ' · ' + esc(R.period.note) : ''}</p>
+      <p class="dr-note">기간: ${esc(s.label)}${s.nDirect ? ` · 직거래 ${s.nDirect}건 포함` : ''}${R.period.note ? ' · ' + esc(R.period.note) : ''}</p>
       ${R.allTime ? `<p class="dr-note">자료에 있는 가장 높은 거래(${esc(R.allTime.fromKo)}부터): ${esc(won(R.allTime.amt))} · ${esc(R.allTime.date)} · 전용 ${R.allTime.area}㎡</p>` : ''}
-      <h4>기간별 매매 거래(같은 평형, 직거래 제외)</h4>${tbl(['기간', '건수', '중간값', '평당가(평형/전용)'], R.periods.map(p => tr([`최근 ${p.m}개월<small>${esc(p.span)}</small>`, p.n + '건', p.n ? `<b>${esc(won(p.med))}</b>` : '거래 없음', p.n ? `${p.nSup ? esc(manTxt(p.medPpaSup)) : '평형 확인 중'}<small>전용 기준 ${esc(manTxt(p.medPpa))}</small>` : '-'])))}
+      <h4>기간별 매매 거래(같은 평형, 직거래 포함)</h4>${tbl(['기간', '건수', '중간값', '평당가(평형/전용)'], R.periods.map(p => tr([`최근 ${p.m}개월<small>${esc(p.span)}</small>`, p.n + '건' + (p.nDirect ? `<small>직거래 ${p.nDirect}건 포함</small>` : ''), p.n ? `<b>${esc(won(p.med))}</b>` : '거래 없음', p.n ? `${p.nSup ? esc(manTxt(p.medPpaSup)) : '평형 확인 중'}<small>전용 기준 ${esc(manTxt(p.medPpa))}</small>` : '-'])))}
       <h4>최신 매매 실거래 ${R.recent.length}건</h4>${R.recent.length ? tbl(['계약일', '층', '평형(공급·전용)', '거래 금액', '평당가(평형/전용)'], tradeRows(R.recent)) + `<p class="dr-note">${esc(PYEONG_SAY)} ${esc(SUP_SRC)}</p>` : '<p class="dr-note">최근 3년 개별 거래가 없어요.</p>'}</section>
       <section class="drs"><h3>2. 전세·월세</h3>${R.jr ? `<p>전세가율 <b>${R.jr.pct}%</b> — ${esc(R.jr.atKo)} 기준 3개월 중간값: 매매 ${esc(won(R.jr.s))} · 전세 ${esc(won(R.jr.j))} · 차이 ${esc(won(R.jr.s - R.jr.j))}</p>` : ''}${R.rent && R.rent.recent.length ? tbl(['계약일', '층', '전용', '보증금·월세', '갱신 전'], rentRows(R.rent.recent.slice(0, 5))) + `<p class="dr-note">${esc(R.rent.label)} · 전세 ${R.rent.nJ}건(중간값 ${R.rent.nJ ? esc(won(R.rent.medJ)) : '-'}) · 월세 ${R.rent.nM}건 · 신규 ${R.rent.newN}건 · 갱신 ${R.rent.renewN}건</p>` : '<p class="dr-note">확보한 자료에서 이 평형의 전월세 계약을 찾지 못했어요(계약이 없다는 뜻은 아니에요).</p>'}</section>`);
     out.push(`<section class="drs"><h3>3. 가격·거래량 흐름(최근 3년)</h3>${svgTrend(R)}${svgVol(R)}<p class="dr-note">${esc(R.period.span3)} · 선 = 그 달까지 3개월 실거래 3.3㎡당 중간값, 빈 동그라미 = 3개월 거래 3건 미만(표본 적음) · 점선 = ${esc(R.trend.sggName)} 전체 아파트${R.trend.pending ? ` · ${esc(ymKo(R.trend.pending))}은 아직 신고 중` : ''}</p></section>`);
@@ -358,7 +358,7 @@
     /* 전월세는 구 파일 전체(비교 단지 전세가율까지 같은 파일에서) — 못 받으면 이 단지 조각이라도 */
     let rent = await getJ(B + 'rent/' + k.code + '.json');
     if (!rent) rent = await getJ(B + rentQPath(k.code, k.dong, aptName));
-    const [rentIx, life, poi, xy, zones, supply, recent] = await Promise.all([getJ(B + 'rent/index.json'), getJ(B + 'life/' + k.sd + '.json'), getJ(B + 'poi/' + k.sd + '.json'), getJ(B + k.sd + '_xy.json'), String(k.code).slice(0, 2) === '11' ? getJ(B + 'redev/zones.json') : null, getJ(B + 'supply/' + k.code + '.json'), getJ(B + 'price_recent/' + k.code + '.json')]);
+    const [rentIx, life, poi, xy, zones, supply, recent] = await Promise.all([getJ(B + 'rent/index.json'), getJ(B + 'life/' + k.sd + '.json'), getJ(B + 'poi/' + k.sd + '.json'), getJ(B + k.sd + '_xy.json'), String(k.code).slice(0, 2) === '11' ? getJ(B + 'redev/zones.json') : null, getJ(B + 'supply/index.json').then(j => { const e = j && j.sgg && j.sgg[k.code]; return e && e.files === false ? null : getJ(B + 'supply/' + k.code + '.json'); }), getJ(B + 'price_recent/' + k.code + '.json')]);
     return build({ ix, price, rent, rentIx, life, poi, xy, zones, supply, recent }, k, opt);
   }
 

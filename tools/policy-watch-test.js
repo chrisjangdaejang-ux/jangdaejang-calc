@@ -30,7 +30,8 @@ const check = (m, c, x) => { if (c) ok++; else { bad++; console.log('  ✗ ' + m
   check('감시 주소 20개 이상(목록 1·상품 안내 4·출처 주소)', K.watch().length >= 20 && K.watch().filter(w => w.kind === 'list').length === 1);
   check('오늘(12/10) 점검할 것 없음', K.audit('2026-12-10').length === 0, JSON.stringify(K.audit('2026-12-10')));
   const a2 = K.audit('2027-01-05');
-  check('2027-01-05: 지방 스트레스 DSR 유예 끝·예정일 지남 알림', a2.some(a => a.kind === 'due' && /2026-12-31/.test(a.t)) && a2.some(a => /2027-01-01/.test(a.t)));
+  check('2027-01-05: 예정일(2027-01-01) 지남 알림·지방 스트레스 DSR 연장(2027-06-30까지)이라 기간 끝 알림 없음', !a2.some(a => a.kind === 'due' && /stress:/.test(a.id)) && a2.some(a => /2027-01-01/.test(a.t)));
+  check('2027-07-05: 지방 스트레스 DSR 유예 끝 알림', K.audit('2027-07-05').some(a => a.kind === 'due' && /2027-06-30/.test(a.t)));
   check('2027-02-15: 확인일 30일 넘은 항목 알림', K.audit('2027-02-15').some(a => a.kind === 'stale'));
 
   console.log('② 매주 점검');

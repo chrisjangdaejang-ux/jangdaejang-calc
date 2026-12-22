@@ -12,7 +12,7 @@
 
   const IND = [
     { id: 'price', t: '가격 변화', d: '구 전체 아파트 평당가(실거래 중간값)가 고른 기간에 얼마나 변했는지' },
-    { id: 'vol', t: '거래량', d: '최근 1년 아파트 매매 건수와 그 전 1년 대비 증감' },
+    { id: 'vol', t: '거래량', d: '최근 1년 아파트 매매 건수(직거래 포함)와 그 전 1년 대비 증감' },
     { id: 'sup', t: '입주 예정', d: '앞으로 3년 안에 입주할 예정인 아파트 세대(분양 공고 기준)' },
     { id: 'uns', t: '미분양', d: '분양하고 아직 안 팔린 집' },
     { id: 'jr', t: '전세가율', d: '집값 대비 전셋값 비율' },
@@ -100,8 +100,10 @@
       return { v: ch.pct, main: sgn(ch.pct), sub: '평당 ' + ppy(last), tone: isFew ? 'few' : tone(ch.pct), few: isFew, src: ix ? 'idx' : 'deal', from: ch.from, to: ch.to };
     }
     if (ind === 'vol') {
-      const r = vol(x.c); if (!r) return NA;
-      return { v: r.pct, main: r.pct == null ? n0(r.y1) + '건' : sgn(r.pct), sub: `신고 끝난 12개월 ${n0(r.y1)}건`, tone: r.pct == null ? 'seq' : tone(r.pct), y1: r.y1, y0: r.y0 };
+      /* 직거래 포함(calc #488 대표 12/21 21:30): 엔진 화면용 칸 ca(직거래 포함)·cd(그중 직거래)가 있으면 그것, 없으면 예전 c(직거래 제외) */
+      const ca = Array.isArray(x.ca) && x.ca.length === (x.c || []).length, r = vol(ca ? x.ca : x.c); if (!r) return NA;
+      const d = ca && Array.isArray(x.cd) ? vol(x.cd) : null;
+      return { v: r.pct, main: r.pct == null ? n0(r.y1) + '건' : sgn(r.pct), sub: `신고 끝난 12개월 ${n0(r.y1)}건${d && d.y1 ? `(직거래 ${n0(d.y1)}건 포함)` : ''}`, tone: r.pct == null ? 'seq' : tone(r.pct), y1: r.y1, y0: r.y0, nd: d ? d.y1 : null, direct: ca };
     }
     if (ind === 'sup') {
       if (!g.sup) return { v: 0, main: '0세대', sub: '3년 안 예정 없음', tone: 'seq0' };

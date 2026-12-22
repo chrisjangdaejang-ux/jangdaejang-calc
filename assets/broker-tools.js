@@ -134,7 +134,7 @@
     ['전용면적', '현관 안쪽, 우리 집만 쓰는 넓이예요. 계단·복도 같은 공용 부분은 빠져요. 84㎡는 흔히 말하는 34평형이에요.'],
     ['평당가', '전용면적 3.3㎡(1평)당 가격이에요. 크기가 다른 집을 같은 기준으로 비교할 때 써요.'],
     ['신고가', '같은 단지·같은 크기에서 그전까지 가장 높았던 거래 가격을 넘은 거래예요.'],
-    ['직거래', '중개사 없이 당사자끼리 한 거래예요. 가족 간 거래 등이 섞일 수 있어 시세 계산에서 뺐어요.'],
+    ['직거래', '중개사 없이 당사자끼리 한 거래예요. 가족 간 거래 등이 섞일 수 있어, 빼지 않고 함께 세되 \'직거래\'라고 따로 밝혀요.'],
     ['직선 거리', '지도에서 두 점을 곧게 이은 거리예요. 실제로 걷는 길은 이보다 길어요.'],
     ['호가', '집주인이 팔겠다고 부르는 가격이에요. 실제 거래 가격과 다를 수 있어요.'],
     ['취득세', '집을 살 때 한 번 내는 지방세예요. 집값·보유 주택 수·지역에 따라 세율이 달라요. 지방교육세·농어촌특별세가 함께 붙어요.'],
@@ -169,8 +169,8 @@
       if (r === u || r[3] !== u[3] || (r[2] === u[2] && r[1] === u[1])) continue;
       const p = xy[key(r)]; if (!p) continue;
       const m = distM(me, p); if (m > max) continue;
-      const t = M.trades(r).filter(x => x.type !== '직거래')[0]; if (!t) continue;
-      rows.push({ apt: r[2], dong: r[1], band: r[3], m: Math.round(m / 10) * 10, date: t.date, ymd: t.ymd, amt: t.amt, floor: t.floor, area: t.area });
+      const t = M.trades(r)[0]; if (!t) continue;   // 가장 최근 거래 — 직거래도 그대로, 표에 '직거래' 표시(대표 12/21 '모든 거래 그대로')
+      rows.push(Object.assign({ apt: r[2], dong: r[1], band: r[3], m: Math.round(m / 10) * 10, date: t.date, ymd: t.ymd, amt: t.amt, floor: t.floor, area: t.area }, t.type === '직거래' ? { x: 1 } : {}));
     }
     rows.sort((a, b) => b.ymd - a.ymd || a.m - b.m);
     return { miss: rows.length ? '' : `직선 ${mText(max)} 안에 같은 평형 다른 단지 거래가 없어요.`, rows: rows.slice(0, n) };
@@ -200,7 +200,7 @@
       : { rows: [], miss: '단지 위치 자료를 불러오지 못해 주변 단지 거래를 고르지 못했어요.', src: '', asOf: asOfT };
     /* 3) 가격 흐름 */
     const ser = (u[6] || []).map((v, i) => ({ ym: months[i], v: v > 0 ? v : 0 }));
-    S.trend = { src: '국토교통부 아파트 매매 실거래가 공개 자료(직거래 제외) · 월별 최근 3개월 평당가 중간값', asOf: asOfT, ser,
+    S.trend = { src: '국토교통부 아파트 매매 실거래가 공개 자료(직거래 포함, 해제 거래 제외) · 월별 최근 3개월 평당가 중간값', asOf: asOfT, ser,
       price, priceAt: alt ? last.at : sm.at, kind: alt ? 'last' : 'median', ppy: alt ? last.ppy : sm.ppy,
       ch1: sm.ch1 ? Math.round(sm.ch1.pct * 1000) / 10 : null, ch3: sm.ch3 ? Math.round(sm.ch3.pct * 1000) / 10 : null, ch3From: sm.ch3 ? sm.ch3.fromAt : '',
       cnt12: sm.cnt12, miss: ser.filter(x => x.v > 0).length >= 2 ? '' : '가격 흐름을 그릴 만큼 거래가 없어요.' };
@@ -254,6 +254,11 @@
   const uniq = a => { const seen = {}; return (a || []).filter(t => { const k = t.a + '|' + t.b; return seen[k] ? false : (seen[k] = 1); }); };
   const isWeek = K => (K.wk || {}).basis === 'new';
   const tName = t => `${t.d} ${t.a} ${t.b}`;
+  /** 가장 비싼 신고가가 직거래일 때 한 줄(대표 12/21 10:45 '직거래라고 표기하고 그다음 거래들도 언급'): 그 기간 모든 거래(rows, 없으면 hi 목록)에서 직거래·특수 거래 의심이 아닌 신고가 금액 순 2건 */
+  const hiNextLine = (K, h) => {
+    const nx = (K.rows && K.rows.length ? K.rows : (K.hi || [])).filter(t => t.hi && !t.x && !t.sus && t !== h).slice().sort((a, b) => b.p - a.p).slice(0, 2);
+    return '가장 비싼 신고가는 직거래였다. ' + (nx.length ? '중개 거래 신고가로는 ' + nx.map(t => `${tName(t)} ${won(t.p)}(${ymd(t.dt)})`).join(', ') + '이다.' : '중개 거래 신고가는 이번에 없다.');
+  };
   /** 기간 문구 */
   function period(K) {
     const w = K.wk || {};
@@ -279,7 +284,7 @@
       `호가보다 먼저 확인해야 할 것은 실제로 계약된 가격이다. ${N} 아파트 실거래를 기간·단지별로 정리했다.`]));
     /* 거래 수 */
     if (K.n > 0) {
-      out.push(`${P.long}를 모아 보니 ${N} 아파트 매매는 ${K.n}건이다.` + (K.nx ? ` 이 가운데 ${K.nx}건은 직거래(중개 없이 당사자끼리 한 거래)라 신고가·하락 판단에서 뺐다.` : '') + (P.lag ? ' ' + P.lag : ''));
+      out.push(`${P.long}를 모아 보니 ${N} 아파트 매매는 ${K.n}건이다.` + (K.nx ? ` 이 가운데 ${K.nx}건은 직거래(중개 없이 당사자끼리 한 거래)다. 빼지 않고 함께 셌고, 직거래는 따로 밝혔다.` : '') + (P.lag ? ' ' + P.lag : ''));
       const ds = (K.dongs || []).slice(0, 3).filter(x => x[1] > 0);
       if (ds.length >= 2) out.push(pick('dong', [
         `동별로는 ${ds.map(x => `${x[0]} ${x[1]}건`).join(', ')} 순으로 거래가 많았다.`,
@@ -298,13 +303,14 @@
       out.push(pick('hiHead', [`신고가는 ${K.nhi}건이다. 신고가는 같은 단지·같은 크기에서 그전까지 가장 높았던 가격을 넘은 거래를 말한다.`,
         `그전 최고 가격을 넘어선 신고가 거래가 ${K.nhi}건 나왔다(같은 단지·같은 크기 기준).`,
         `눈여겨볼 것은 신고가 ${K.nhi}건이다. 같은 단지·같은 크기에서 이전 최고 가격보다 높게 계약된 거래다.`])
-        + ' ' + ex.map(t => `${J(tName(t), '은', '는')} ${tAt(t)}에 ${t.f ? t.f + '층이 ' : ''}${won(t.p)}에 계약돼 이전 최고가(${ymd(t.pmd)}) ${J(won(t.pm), '을', '를')} 넘었다.`).join(' '));
+        + ' ' + ex.map(t => `${J(tName(t), '은', '는')} ${tAt(t)}에 ${t.f ? t.f + '층이 ' : ''}${won(t.p)}에 ${t.x ? '직거래로 ' : ''}계약돼 이전 최고가(${ymd(t.pmd)}) ${J(won(t.pm), '을', '를')} 넘었다.`).join(' ')
+        + (ex[0] && ex[0].x ? ' ' + hiNextLine(K, ex[0]) : ''));   // 가장 비싼 예시가 직거래면 그다음 중개 거래 신고가(대표 12/21 10:45)
     } else out.push(pick('hi0', [`이번 기간에 신고가 거래는 없었다.`, `같은 단지·같은 크기의 이전 최고 가격을 넘은 거래(신고가)는 이번에 나오지 않았다.`]));
     /* 하락 */
     if (K.ndrop > 0) {
       const ex = uniq(K.drop).slice(0, 2);
       out.push(pick('drHead', [`반대로 최근 2년 최고가보다 10% 넘게 낮게 계약된 거래는 ${K.ndrop}건이다.`, `최근 2년 최고가와 비교해 10% 넘게 낮은 거래도 ${K.ndrop}건 있었다.`])
-        + ' ' + ex.map(t => `${J(tName(t), '은', '는')} ${t.f ? t.f + '층이 ' : ''}${J(won(t.p), '으로', '로')} 계약돼 최근 2년 최고가(${ymd(t.m2d)}) ${won(t.m2)}보다 ${Math.abs(t.dr).toFixed(1)}% 낮았다.`).join(' ')
+        + ' ' + ex.map(t => `${J(tName(t), '은', '는')} ${t.f ? t.f + '층이 ' : ''}${J(won(t.p), '으로', '로')} ${t.x ? '직거래로 ' : ''}계약돼 최근 2년 최고가(${ymd(t.m2d)}) ${won(t.m2)}보다 ${Math.abs(t.dr).toFixed(1)}% 낮았다.`).join(' ')
         + ' ' + pick('drNote', ['층·향·수리 상태에 따라 가격 차이가 크기 때문에 한두 건만으로 시세가 내렸다고 보기는 어렵다.', '다만 같은 단지라도 층과 향, 수리 상태가 다르면 가격이 크게 달라진다.']));
     } else out.push(`최근 2년 최고가보다 10% 넘게 낮은 거래는 없었다.`);
     /* 급매 */
@@ -337,15 +343,15 @@
     /* 길이 맞추기(공백 포함 1,200~1,800자): 짧으면 '숫자 읽는 법'을 더하고, 길면 예시 문장을 줄임 */
     const len = () => out.join('\n\n').length;
     if (len() < 1200) out.splice(out.length - 1, 0, pick('howto', [
-      '이 글의 숫자를 읽는 법도 덧붙인다. 실거래가는 실제로 계약한 가격을 신고한 값이고, 계약 뒤 30일 안에 신고하기 때문에 최근 거래는 늦게 보일 수 있다. 신고가는 같은 단지·같은 크기의 이전 최고 가격을 넘은 거래이고, 직거래는 중개 없이 당사자끼리 한 거래라 가족 간 거래 등이 섞일 수 있어 판단에서 뺐다.',
-      '숫자를 볼 때 알아 두면 좋은 점이 있다. 실거래 신고는 계약 뒤 30일 안에 하면 되기 때문에 가장 최근 거래는 아직 다 보이지 않는다. 또 직거래는 가족 간 거래처럼 시세와 다른 가격이 섞일 수 있어 신고가·하락을 셀 때 뺐다. 중간값은 가격을 크기순으로 늘어놓았을 때 가운데 값이라 아주 비싸거나 싼 몇 건에 덜 흔들린다.']));
+      '이 글의 숫자를 읽는 법도 덧붙인다. 실거래가는 실제로 계약한 가격을 신고한 값이고, 계약 뒤 30일 안에 신고하기 때문에 최근 거래는 늦게 보일 수 있다. 신고가는 같은 단지·같은 크기의 이전 최고 가격을 넘은 거래이고, 직거래는 중개 없이 당사자끼리 한 거래라 가족 간 거래 등이 섞일 수 있어 빼지 않고 함께 세되 따로 밝혔다.',
+      '숫자를 볼 때 알아 두면 좋은 점이 있다. 실거래 신고는 계약 뒤 30일 안에 하면 되기 때문에 가장 최근 거래는 아직 다 보이지 않는다. 또 직거래는 가족 간 거래처럼 시세와 다른 가격이 섞일 수 있어, 신고가·하락에 함께 세되 직거래라고 따로 밝혔다. 중간값은 가격을 크기순으로 늘어놓았을 때 가운데 값이라 아주 비싸거나 싼 몇 건에 덜 흔들린다.']));
     for (let k = 0; len() > 1800 && k < out.length; k++) {
       const i = out.findIndex(x => / 예를 들어 /.test(x) || /이전 최고가\(/.test(x) && (x.match(/넘었다\./g) || []).length > 1 || /최근 2년 최고가\(/.test(x) && (x.match(/낮았다\./g) || []).length > 1);
       if (i < 0) break;
       out[i] = out[i].replace(/( [^.]*?넘었다\.)(?=[^.]*넘었다\.)/, '').replace(/( [^.]*?낮았다\.)(?=[^.]*낮았다\.)/, '').replace(/ 예를 들어 .*?낮았다(\(직거래\))?\./, '');
     }
     const asof = K.asof || {};
-    const src = `자료: 국토교통부 아파트 매매 실거래가 공개 자료(${P.short}${asof.t ? `, ${mdS(asof.t)} 수집분` : ''})` + (cy.length ? `, 청약홈 분양 공고(${mdS(asof.cy)} 확인)` : '') + (pol.length || pn.length ? ', 정부·지자체 공식 발표' : '') + '. 신고가·하락 판단에서 직거래는 뺐다.';
+    const src = `자료: 국토교통부 아파트 매매 실거래가 공개 자료(${P.short}${asof.t ? `, ${mdS(asof.t)} 수집분` : ''})` + (cy.length ? `, 청약홈 분양 공고(${mdS(asof.cy)} 확인)` : '') + (pol.length || pn.length ? ', 정부·지자체 공식 발표' : '') + '. 직거래도 신고가·하락에 함께 세고 따로 밝혔다.';
     const body = out.join('\n\n');
     const ad = o.profile ? adBlock(o.profile) : null;
     const tail = [src, ad && !ad.err ? ad.text : ''].filter(Boolean).join('\n\n');
@@ -380,9 +386,9 @@
     const foot = `자료: 국토교통부 실거래가 공개 자료 · ${P.short}`;
     const C = [{ k: 'cover', kicker: `${N} 아파트`, title: isWeek(K) ? '이번 주 실거래 정리' : '최근 30일 실거래 정리', sub: P.short,
       stats: [['매매', `${K.n}건`], ['신고가', `${K.nhi}건`], ['2년 최고가보다 10% 넘게 낮은 거래', `${K.ndrop}건`]],
-      lines: [`급매로 볼 만한 거래 ${K.nurg}건 (같은 단지 최근 3개월 중간값보다 10% 넘게 쌈)`].concat(K.nx ? [`직거래 ${K.nx}건은 신고가·하락 판단에서 뺐어요`] : []).concat(P.lag ? ['신고 기한(30일)이 남아 숫자가 늘 수 있어요'] : []), foot }];
+      lines: [`급매로 볼 만한 거래 ${K.nurg}건 (같은 단지 최근 3개월 중간값보다 10% 넘게 쌈)`].concat(K.nx ? [`직거래 ${K.nx}건 포함(빼지 않고 따로 표시)`] : []).concat(P.lag ? ['신고 기한(30일)이 남아 숫자가 늘 수 있어요'] : []), foot }];
     if ((K.hi || []).length) C.push({ k: 'list', kicker: '신고가', title: `신고가 ${K.nhi}건`, sub: '같은 단지·같은 크기 이전 최고가를 넘은 거래',
-      rows: uniq(K.hi.filter(t => !t.sus).slice().sort((a, b) => b.p - a.p)).slice(0, 4).map(t => [`${t.a} ${t.b}`, won(t.p).replace(' 원', ''), `${t.d} · ${tAt(t)}${t.f ? ` · ${t.f}층` : ''} · 이전 최고 ${won(t.pm).replace(' 원', '')}`]), foot });
+      rows: uniq(K.hi.filter(t => !t.sus).slice().sort((a, b) => b.p - a.p)).slice(0, 4).map(t => [`${t.a} ${t.b}`, won(t.p).replace(' 원', ''), `${t.d} · ${tAt(t)}${t.f ? ` · ${t.f}층` : ''}${t.x ? ' · 직거래' : ''} · 이전 최고 ${won(t.pm).replace(' 원', '')}`]), foot });
     if ((K.drop || []).length) C.push({ k: 'list', kicker: '하락', title: `최근 2년 최고가보다 10% 넘게 낮은 거래 ${K.ndrop}건`, sub: '층·향·수리 상태에 따라 가격 차이가 있어요',
       rows: uniq(K.drop).slice(0, 4).map(t => [`${t.a} ${t.b}`, won(t.p).replace(' 원', ''), `${t.d} · ${tAt(t)}${t.f ? ` · ${t.f}층` : ''} · 2년 최고 대비 ${pct(t.dr)}`]), foot });
     if ((K.dongs || []).length >= 2) C.push({ k: 'bars', kicker: '동별 거래', title: '어느 동에서 많이 거래됐을까', sub: P.short,
@@ -393,7 +399,7 @@
         rows: K.bands.slice(0, 4).map(b => [`전용 ${b[0]}`, won(b[2]).replace(' 원', ''), `${b[1]}건`]), foot });
     C.push({ k: 'end', kicker: ad && !ad.err ? (ad.broker ? '중개사무소 정보' : '작성자 정보') : SITE, title: ad && !ad.err ? ad.p.office : '숫자로 보는 우리 동네',
       lines: ad && !ad.err ? ad.lines.map(x => `${x[0]} ${x[1]}`) : ['공개 자료로 정리했어요'], sub: '단지별 자세한 거래는 문의해 주세요', foot });
-    while (C.length < 4) C.splice(C.length - 1, 0, { k: 'note', kicker: '읽는 법', title: '숫자 읽는 법', lines: ['신고가: 이전 최고 가격을 넘은 거래', '직거래: 중개 없이 한 거래(판단에서 뺌)', '중간값: 크기순으로 늘어놓았을 때 가운데 값'], foot });
+    while (C.length < 4) C.splice(C.length - 1, 0, { k: 'note', kicker: '읽는 법', title: '숫자 읽는 법', lines: ['신고가: 이전 최고 가격을 넘은 거래', '직거래: 중개 없이 한 거래(함께 세고 따로 표시)', '중간값: 크기순으로 늘어놓았을 때 가운데 값'], foot });
     return C.slice(0, 6).map(c => Object.assign(c, { ad: ad && !ad.err ? ad.one : '' }));
   }
 

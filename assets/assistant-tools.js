@@ -657,9 +657,18 @@
   function zoneLim(zone) { const z = String(zone || '').replace(/\s/g, ''); for (const k of Object.keys(ZONE_LIM)) if (z.indexOf(k) >= 0) return { zone: k, bcr: ZONE_LIM[k][0], far: ZONE_LIM[k][1] }; return null; }
   /** 법정 상한으로 본 지을 수 있는 규모(면적 ㎡) — 상한일 뿐 실제 허용치는 조례·계획에 따름 */
   function buildable(zone, area) { const L = zoneLim(zone); if (!L) return null; const a = +area > 0 ? +area : 0; return Object.assign(L, a ? { land: a, foot: Math.floor(a * L.bcr / 100), floor: Math.floor(a * L.far / 100) } : {}); }
-  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함)로 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
+  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함 — 사용자 글에서 번지가 ○로 가려져 보여도 보이는 그대로 넣으면 집예보가 원래 주소로 조회)로 그 필지·건물의 근거 묶음(대상 물건·인근 유사 실거래·추정·누락)과 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
     args: { addr: { type: 'addr', req: 1 } },
     async run(a, E) {
+      /* 근거 묶음(대표 12/21 22:53 '외부 AI 가 직접 이해하고 집예보 수치만 넣으면 된다' — engine #464): 같은 조회·같은 동네 실거래·추정을 assets/asst-parcel.js 로.
+         AI 에는 지번 없는 근거 묶음(value)만, 화면 표(tradeTables)는 답 칸에 붙음. E.parcelLegacy 면 예전 공시 정보 카드 */
+      const APX = !(E && E.parcelLegacy) && (root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null));
+      if (APX && E && (E.landAddrFull || typeof window !== 'undefined')) {
+        const B = await APX.build(String(a.addr) + ' 시세', E).catch(() => null);
+        if (B && B.rewrite) return { ok: false, why: 'apt', need: ['danji'], value: { msg: `이 주소는 아파트 단지예요. danji_find·recent_trades 로 "${B.rewrite.replace(/\s*시세$/, '')}" 단지 시세를 확인하세요.` } };
+        if (B && B.fail === 'notfound') return { ok: false, why: 'need', need: ['addr'], value: { msg: '주소를 찾지 못했어요 — 시·군·구와 동·리, 번지(또는 도로명·건물 번호)를 함께 알려 주세요' } };
+        if (B && B.pre) { const h = B.msgs[0].hy; return { ok: true, value: Object.assign({}, B.pre.r.value, { links: h.links || [] }), tradeTables: h.tradeTables, links: h.links || [], asOf: (h.asOf || []).join(' · '), src: h.src || [], basis: ['국토교통부 건축물대장·실거래가 신고 자료 — 집예보 조회(지번 가림)'], parcelSt: B.st, parcelAsk: String(h.t || '').split('\n\n').pop() }; }
+      }
       const F = (E && E.landAddr) || (async addr => { const r = await fetch(API0() + '?action=landAddr&addr=' + encodeURIComponent(addr)); return r.ok ? r.json() : null; });
       let j = null; try { j = await F(a.addr); } catch (e) { j = null; }
       if (!j) return { ok: false, why: 'fail' };

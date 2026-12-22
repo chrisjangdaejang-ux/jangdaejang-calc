@@ -436,10 +436,21 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
       if (z.poly) SH.push(MAP.shape('area', z.poly.map(r => r.map(p => [p[1], p[0]])), { color: c, weight: on ? 4 : 2, dash: !!z.sh, fill: c, fillOpacity: on ? 0.35 : 0.2 }, () => pick(z)));
     });
     const vis = zs.filter(inB);
+    /* 이름표 겹침 막기(제미나이 T-1 B05, calc #481): 고른 구역 먼저, 화면 좌표로 이미 놓인 이름표와 겹치거나 지도 밖으로 나가면 이름표는 빼고 점만(누르면 이름 표시) */
+    const LBL = new Set(), placed = [], mw = (MAP.size && MAP.size().w) || $('map').clientWidth || 9999;
+    const cv = document.createElement('canvas').getContext('2d'); if (cv) cv.font = '900 12.5px system-ui,sans-serif';
+    vis.slice(0, 260).slice().sort((a, b) => (b.id === S.sel) - (a.id === S.sel)).forEach(z => {
+      if (!(z0 >= 14 || S.sel === z.id)) return;
+      const t = `${z.n} · ${R.SHORT[z.st] || z.sn || ''}`, w = (cv ? cv.measureText(t).width : t.length * 12.5) + 12, p = MAP.project ? MAP.project(z.pt[1], z.pt[0]) : null;
+      if (!p) { LBL.add(z.id); return; }
+      const r = { l: p.x - w / 2 - 2, r: p.x + w / 2 + 2, t: p.y + 6, b: p.y + 30 };
+      if (S.sel !== z.id && (r.l < 0 || r.r > mw || placed.some(q => r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t))) return;
+      placed.push(r); LBL.add(z.id);
+    });
     vis.slice(0, 260).forEach(z => {
       const c = R.COLOR[z.t] || '#4E5968';
-      const node = document.createElement('div');
-      const showLabel = z0 >= 14 || S.sel === z.id;
+      const node = document.createElement('div'); node.className = 'jm-pin';   // 카카오 지도 위 점·이름표에도 같은 모양(.jm-pin .zp/.zl) — 예전엔 Leaflet 감싸개에만 붙어 카카오에서 이름표 흰 바탕·가운데 맞춤이 빠졌음(calc #481 B05)
+      const showLabel = LBL.has(z.id);
       node.innerHTML = `<button class="zp" aria-label="${esc(z.n)} ${esc(z.sn || '')}"><i style="background:${c}"></i></button>${showLabel ? `<span class="zl">${esc(z.n)} · ${esc(R.SHORT[z.st] || z.sn || '')}</span>` : ''}`;
       node.querySelector('button').onclick = ev => { ev.stopPropagation(); pick(z); };
       PINS.push(MAP.add(z.pt[1], z.pt[0], node, S.sel === z.id ? 50 : 0));
@@ -513,10 +524,13 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
       D.z = D.z.map(z => Object.assign({ sido: z.t === 'nt' ? '경기도' : SEOUL }, z));
     }
     S.searchTypes = types;
+    /* 시·도 이름을 사이트 다른 화면과 같은 기준으로(광주광역시·전라남도 → 전남광주통합특별시 등 — 제미나이 T-1 B05, calc #481) */
+    const SIDO_NEW = { '광주광역시': '전남광주통합특별시', '전라남도': '전남광주통합특별시', '강원도': '강원특별자치도', '전라북도': '전북특별자치도', '제주도': '제주특별자치도' };
+    D.z = D.z.map(z => SIDO_NEW[z.sido] ? Object.assign({}, z, { sido: SIDO_NEW[z.sido] }) : z);
     const regions = [...new Set(D.z.map(z => z.sido).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
     $('fSd').innerHTML = '<option value="">' + (nationalReady ? '전국' : '표시 가능한 지역') + '</option>' + regions.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
     const query = new URLSearchParams(location.search);
-    S.sido = regions.includes(query.get('sido')) ? query.get('sido') : '';
+    const qSd = SIDO_NEW[query.get('sido')] || query.get('sido'); S.sido = regions.includes(qSd) ? qSd : '';
     $('fSd').value = S.sido;
     S.gu = query.get('gu') || '';
     fillAreas();

@@ -6,6 +6,12 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v195 변경 요약 한 줄(대표 12/21 21:30): 규칙 58 — 2년 안 사례·참고 범위는 시세·중간값이라 하지 않기. landAddr full=1 이 pnu 도 돌려줌(화면이 새 서버 /vw/land 로 공시 자료 재조회). 되돌리기: v194.
+ * v194 변경 요약 한 줄(지번 시세 운영 확인 후속): landAddr full=1 — 건물 없는 땅도 주소·시군구·읍면 반환, 단지 안 상가가 커도 아파트 동이 있으면 apt 칸. 되돌리기: v193.
+ * v193 변경 요약 한 줄(대표 12/21 21:35·engine #464): LLM_SYS 규칙 58(근거 묶음 — 확정 근거로 900~1,500자 자유 분석, 근거 숫자만, 근거 종류 혼동 금지, 예측 금지), 규칙 27 600자는 단순 질문만, bldFull 실패 대체. 되돌리기: v192.
+ * v192 변경 요약 한 줄(대표 12/21 20:37): landAddr full=1 — 건축HUB 표제부·부속 지번·지역지구·층별(fetchAll), 브이월드 막힘 10분 기억, 국가공간정보 대체 시도. 주소·PNU 저장·기록 없음. 되돌리기: v191.
+ * v191 변경 요약 한 줄(대표 2026-12-21 10:45 '직거래라고 표기하고 그다음 거래들도 언급해주자'): 모닝 브리핑 메일 동네 대표 거래 줄의 신고가를 금액 순(특수 거래 의심은 뒤)으로, 1위 신고가가 직거래면 '(신고가·직거래)'로 밝히고 그다음 중개 거래 신고가를 바로 이어 보여 줌. 오늘의 한 줄·전국 줄은 엔진 #454 문장 그대로(가장 비싼 신고가 직거래 포함 + 중개 거래 1~2건). 새 자료·새 비밀값 없음. 자동 배포. 되돌리기: v190. 시험: node tools/brief-test.js
+ * v190 변경 요약 한 줄(대표 2026-12-21 09:05 '직거래도 표기해주고 넣어야지, 빼면 안 되지. 모든 거래 그대로'): 내 집 성적표 층 참고값(REPORT-CORE rpFloorRef — 웹 assets/report-core.js 와 같은 글자)을 직거래 포함 중간값으로, 직거래 수 nx 를 함께 돌려줌. 모닝 브리핑 메일: 동네 대표 거래 줄에 직거래면 '(직거래)' 표시, 전국 큰 하락 TOP 에서 직거래를 빼지 않고 '· 직거래'로 표시(엔진 #453 이 신고가·하락·급매 판단에 직거래를 넣고 x=1 로 표시). 해제 신고는 계속 제외. 새 자료·새 비밀값 없음. 자동 배포. 되돌리기: v189. 시험: node tools/report-test.js
  * v189 변경 요약 한 줄(대표 2026-12-20 18:16 '바꿔' — 단지 비교 패키지(검증 자료) 값을 단지 수별로: 2곳 14,900원 · 3곳 19,900원, 단건 9,900원 2개보다 싸게): PRICE.danji_pack 에 tiers 를 두고 priceFor(상품, 단지 수)·orderPrice(상품, 주문 행)로 주문 금액(createOrder)·결제창 대조(kcpExpect)·승인 대조(confirm)를 그 주문의 단지 수로 다시 계산 — 금액 위변조 방지 그대로. 다른 상품 값·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN·FUTURE_SALE_OPEN) 그대로. 자동 배포. 되돌리기: v188. 시험: node tools/danji-compare-test.js
  * v188 변경 요약 한 줄(대표 2026-12-20 17:23 '1차에 팔자' — 비교 패키지를 검증 자료로 1차 판매, 가격 29,000원 그대로): 가격표 PRICE 에 danji_pack '단지 비교 패키지(검증 자료)' 29,000원(단지 2~3곳)을 새로 넣음 — 미래가치 비교 패키지(pack, 숨김 그대로)와 따로라 FUTURE_SALE_OPEN=false 여도 주문(createOrder)·결제창 대조(kcpExpect 'report')·열람(openReport)이 됨. 예측 맞히기 이용권은 1건 상품(단지 리포트·청약 당첨 플랜)만 그대로. 비교 숫자·PDF 는 화면(assets/danji-compare-core.js · danji-compare-pdf.js)이 공개 자료로 만들어 서버에는 새 자료·새 비밀값 없음. 가격·잠금(PAID_OPEN·KCP_REVIEW_OPEN·KCP_LIVE_OPEN)·다른 상품 그대로. 자동 배포. 되돌리기: v187. 시험: node tools/danji-compare-test.js
  * v187 변경 요약 한 줄(대표 2026-12-20 08:02 '1차 출시는 미래가치 노출 없음, 2차 출시 때'): FUTURE_OPEN=false(화면 config FUTURE_ENABLED 와 같은 값) 동안 모닝 브리핑 '미래가치 순위가 크게 오른 단지'·'지난 예측 성적'·관심 단지 '미래가치 등수'·단지 리포트 '미래가치 점수' 칸을 내보내지 않고, 비서 지시문 규칙 46 은 '단지별 미래가치는 2차 출시 때 열려요 + 지금 시세(recent_trades)로 안내, 점수·적중률 숫자 금지'. 시험: tools/fv-server-gate-test.js
@@ -4842,10 +4848,13 @@ function bUrgent(S, thr) {
 function briefPiece(S, a, pro, apts, thr) {
   const dn = a.dn || '', tr = (S.trades || []).filter(t => !dn || t.d === dn), lines = (S.lines || {})[dn] || (S.lines || {})[''] || {};
   const nm = S.name + (dn ? ' ' + dn : ''), mine = tr.filter(t => apts.indexOf(t.a) >= 0);
-  const pick = mine.concat(tr.filter(t => t.hi && mine.indexOf(t) < 0)).concat(tr.filter(t => !t.hi && mine.indexOf(t) < 0)).slice(0, 3);
+  /* v191 신고가는 금액 순(특수 거래 의심은 뒤) — 1위가 직거래면 그다음 줄은 중개 거래 신고가부터(대표 12/21 10:45 '직거래라고 표기하고 그다음 거래들도 언급') */
+  let his = tr.filter(t => t.hi && mine.indexOf(t) < 0).sort((x, y) => (x.sus ? 1 : 0) - (y.sus ? 1 : 0) || y.p - x.p);
+  if (his[0] && his[0].x && !his[0].sus) his = [his[0]].concat(his.slice(1).filter(t => !t.x), his.slice(1).filter(t => t.x));
+  const pick = mine.concat(his).concat(tr.filter(t => !t.hi && mine.indexOf(t) < 0)).slice(0, 3);
   const wt = (S.win || {}).t || {};
   return { nm: nm, n: tr.length, hi: tr.filter(t => t.hi).length, none: !!wt.none, st: wt.st || '', last: wt.to || '', fact: lines.fact || '', cmp: lines.cmp || '', so: lines.so || '',
-    mine: mine.length, items: pick.map(t => `${apts.indexOf(t.a) >= 0 ? '[관심 단지] ' : ''}${t.a} ${t.b} ${bWon(t.p)}${t.hi ? ' (신고가)' : t.dr != null && t.dr <= -10 ? ` (최근 2년 최고가보다 ${Math.abs(t.dr).toFixed(0)}% 낮음)` : ''}`),
+    mine: mine.length, items: pick.map(t => `${apts.indexOf(t.a) >= 0 ? '[관심 단지] ' : ''}${t.a} ${t.b} ${bWon(t.p)}${t.hi ? (t.x ? ' (신고가·직거래)' : ' (신고가)') : (t.dr != null && t.dr <= -10 ? ` (최근 2년 최고가보다 ${Math.abs(t.dr).toFixed(0)}% 낮음)` : '') + (t.x ? ' (직거래)' : '')}`),
     urgent: bUrgent(S, thr).filter(u => (!dn || u.d === dn) && !u.sus).slice(0, 2).map(u => `${apts.indexOf(u.a) >= 0 ? '[관심 단지] ' : ''}${u.a} ${u.b} ${bWon(u.p)} — 최근 3개월 같은 평형 중간값 ${bWon(u.med)}보다 ${Math.abs(u.disc).toFixed(0)}% 낮음${u.x ? ' (직거래)' : ''}`),
     gap: (S.gap || []).filter(g => (!dn || g.d === dn) && (apts.indexOf(g.a) >= 0 || (S.gap || []).indexOf(g) < 2)).slice(0, 2).map(g => `${g.a} ${g.b} 전세가율 ${Math.round(g.jr0)}% → ${Math.round(g.jr)}% (${g.dlt > 0 ? '갭 기회·전세 위험 함께 확인' : '보증금은 더 안전, 갭 부담 커짐'})`),
     rise: (S.rise || []).filter(r => !dn || r.d === dn).slice(0, 2).map(r => `${r.a} ${bRiseLine(r)} (거래량 증가 상위 20%, 실제 거래 중간값이 내리다 반등)`),   // v52
@@ -4950,7 +4959,7 @@ function briefMarketHtml(M, ub) {
     <div style="font-size:17px;font-weight:900;margin:0 0 6px">① 오늘의 부동산 시장 <span style="font-size:12.5px;color:#4E5968;font-weight:500">전국 공통</span></div>
     ${(M.lines || []).map(x => `<p style="margin:0 0 6px;line-height:1.6">${bEsc(x)}</p>`).join('')}
     ${M.pnews && (M.pnews.items || []).length ? `<div style="margin:6px 0 10px"><b>새로 발표된 정책·교통·공급 소식</b> <span style="font-size:12.5px;color:#4E5968">정부·지자체 공식 보도자료 ${M.pnews.n}건 · 제목은 원문 그대로</span>${briefPnHtml(M.pnews, 6)}</div>` : ''}
-    <b>전국 신고가 TOP</b>${tb}${li((kr.hi || []).slice(0, 3).map(bTop), 1)}<b>전국 큰 하락 TOP</b>${tb}${li((kr.drop || []).filter(x => !x.sus && !x.x).slice(0, 3).map(bTop), 1)}
+    <b>전국 신고가 TOP</b>${tb}${li((kr.hi || []).slice(0, 3).map(bTop), 1)}<b>전국 큰 하락 TOP</b>${tb}${li((kr.drop || []).filter(x => !x.sus).slice(0, 3).map(bTop), 1)}
     <b>서울 신고가 TOP</b>${tb}${li((se.hi || []).slice(0, 3).map(bTop), 1)}
     ${(M.rise || []).length ? `<b>상승 전환 신호 TOP</b>${li(M.rise.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${bRiseLine(r)}`))}` : ''}
     ${FUTURE_OPEN && M.rank && (M.rank.up || []).length ? `<b>미래가치 순위가 크게 오른 단지</b>${li(M.rank.up.slice(0, 3).map(r => `${r.sd} ${r.d} ${r.a} ${r.b} ${r.r0}위 → ${r.r1}위`))}` : ''}
@@ -7220,14 +7229,16 @@ function rpNet(price, loan) {
   if (!(price > 0) || !(loan >= 0) || !isFinite(loan)) return null;
   return { net: price - loan, ratio: Math.round(loan / price * 1000) / 10 };
 }
-/** 층 참고값: 같은 단지·같은 평형 실거래(price/{구}.json units[11]) 가운데 내 층 ±3층 · 최근 1년 · 직거래 뺀 거래의 중간값. 3건 미만이면 null */
+/** 층 참고값: 같은 단지·같은 평형 실거래(price/{구}.json units[11]) 가운데 내 층 ±3층 · 최근 1년 거래(직거래 포함 — 대표 12/21 '모든 거래 그대로')의 중간값.
+    nx = 그중 직거래 수(화면이 'N건(직거래 M건 포함)'으로 밝힘). 3건 미만이면 med null */
 function rpFloorRef(trades, fl, today) {
   fl = Math.round(Number(fl)); if (!isFinite(fl) || fl < -5 || fl > 120 || !Array.isArray(trades)) return null;
   const t = String(today || '').replace(/-/g, ''), lo = (+t.slice(0, 4) - 1) * 10000 + +t.slice(4, 8);
-  const v = trades.filter(x => Array.isArray(x) && x[0] >= lo && x[4] !== 1 && x[2] != null && Math.abs(x[2] - fl) <= RP_FLOOR_NEAR && x[3] > 0).map(x => x[3]).sort((a, b) => a - b);
-  if (v.length < RP_FLOOR_MIN) return { n: v.length, med: null };
+  const use = trades.filter(x => Array.isArray(x) && x[0] >= lo && x[2] != null && Math.abs(x[2] - fl) <= RP_FLOOR_NEAR && x[3] > 0);
+  const v = use.map(x => x[3]).sort((a, b) => a - b), nx = use.filter(x => x[4] === 1).length;
+  if (v.length < RP_FLOOR_MIN) return { n: v.length, nx: nx, med: null };
   const n = v.length, med = n % 2 ? v[(n - 1) / 2] : Math.round((v[n / 2 - 1] + v[n / 2]) / 2);
-  return { n: n, med: med, lo: v[0], hi: v[n - 1] };
+  return { n: n, nx: nx, med: med, lo: v[0], hi: v[n - 1] };
 }
 /** 메일에 실을 집: 내 집(homes) 먼저, 관심 단지(favs) 다음, 같은 집은 한 번, RP_MAX 곳까지 */
 function rpPlaces(homes, favs) {
@@ -14350,9 +14361,12 @@ function landVwCall(kind, pnu, rows, page, year, withPnu) {
   const P = PropertiesService.getScriptProperties(), key = P.getProperty('VWORLD_KEY');
   if (!key) return { ok: false, why: 'no_key' };
   const host = String(P.getProperty('VWORLD_DOMAIN') || VWORLD_DOMAIN).trim(), d = LAND_VW[kind];
+  const C0 = CacheService.getScriptCache();
+  if (rows == null && C0.get('vwdown')) return { ok: false, why: 'connect', msg: 'skip' };   // v192 막힌 뒤 10분은 다시 부르지 않음(한 번 조회에 5번 기다리던 것)
   let j;
   try { j = dpGetJson('https://api.vworld.kr/ned/data/' + d.path + '?key=' + encodeURIComponent(key) + '&domain=' + encodeURIComponent(host) + '&pnu=' + encodeURIComponent(pnu) + '&format=json&numOfRows=' + (rows || 100) + '&pageNo=' + (page || 1) + (year ? '&stdrYear=' + encodeURIComponent(year) : '')); }
-  catch (e) { return { ok: false, why: 'connect', msg: vwSafeMsg(e, key) }; }
+  catch (e) { try { C0.put('vwdown', '1', 600); } catch (e2) {} return { ok: false, why: 'connect', msg: vwSafeMsg(e, key) }; }
+  if (j && j.http >= 500) { try { C0.put('vwdown', '1', 600); } catch (e2) {} }
   if (!j || j.http) return { ok: false, why: 'http ' + (j && j.http) };
   if (j.bad) return { ok: false, why: 'format' };
   let arr = null, err = null, total = null;
@@ -14498,17 +14512,89 @@ function landAddr(p) {
   const lp = landParcel({ pnu: g.pnu }), t = landTidy(lp);
   if (!t || !t.ok) return { ok: false, err: (t && t.err) || 'fail' };
   const stored = ['price', 'house', 'feat'].filter(k => lp[k] && lp[k].stored && (lp[k].rows || []).length);
-  const bt = bldTitleOf(g.pnu);   // v113 건축물대장 표제부(큰 건물 한 동) + 건물 시가표준액 추정
+  const full = String((p || {}).full || '') === '1';
+  const bt = full ? null : bldTitleOf(g.pnu);   // v113 건축물대장 표제부(큰 건물 한 동) + 건물 시가표준액 추정 · v192 full 은 아래 bldFull 이 같은 표제부를 함께 받음
   if (bt && bt.main) {
     const m = bt.main, lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null;
     t.bld = { n: bt.n, use: m.use, struct: m.struct, area: m.area, year: m.year, floors: m.floors, under: m.under };
     const sv = bldStdVal(m, lw, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy'));
     if (sv) t.stdval = sv;
   }
-  try { const en = bldEnergyOf(g.pnu); if (en) t.energy = en; } catch (e) {}   // v117 건물 에너지(건축HUB) — 실패해도 나머지 그대로
-  if (!t.price && !t.house && !t.feat && !t.rules && !t.bld) return { ok: false, err: 'source_down', label: g.label };   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
-  return Object.assign({ v: 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
-    src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획' + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
+  if (!full) { try { const en = bldEnergyOf(g.pnu); if (en) t.energy = en; } catch (e) {} }   // v117 건물 에너지(건축HUB) — 실패해도 나머지 그대로 · v192 full(시세 답)은 건너뜀
+  if (full) {
+    try { landNsdiFill(t, g.pnu); } catch (e) {}                       // v192 브이월드가 막혔을 때 공공데이터포털 국가공간정보로 한 번 더
+    try { const bx = bldFull(g.pnu); if (bx && bx.main) t.bx = bx; else { t.bxErr = (bx && bx.err) || 'none'; const b1 = bldTitleOf(g.pnu); if (b1 && b1.main) t.bx = { n: b1.n, main: b1.main, tot: b1.main.area }; } } catch (e) { t.bxErr = 'ex'; }  // v192 표제부 전체 칸·부속 지번·용도지역·층별 · v193 실패하면 예전 표제부 한 동으로
+    if (t.bx && t.bx.main && !t.bld) { const m = t.bx.main; t.bld = { n: t.bx.n, use: m.use, struct: m.struct, area: m.area, year: m.year, floors: m.floors, under: m.under }; }
+    t.bjd = g.pnu.slice(0, 10); t.sgg = g.pnu.slice(0, 5); t.san = g.pnu[10] === '2' ? 1 : 0; t.pnu = g.pnu;   // v195 pnu: 화면이 공시 자료를 새 서버(한국 데이터센터)로 한 번 더 물을 때만 — 저장·기록 없음
+    const ws = String(g.label || '').split(/\s+/);
+    t.emd = ws.filter(w => /[가-힣0-9](읍|면|동|가|로)$/.test(w) && !/(특별시|광역시|특별자치시|도)$/.test(w)).pop() || '';
+    t.ri = ws.filter(w => /[가-힣]리$/.test(w)).pop() || '';
+    if (t.bld && t.bx && t.bx.main) { const lw = (t.price && t.price.length) ? t.price[t.price.length - 1][1] : (t.feat && t.feat.lp) || null; if (!t.stdval) { const sv = bldStdVal(t.bx.main, lw || 1000000, +Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy')); if (sv) { sv.locAssumed = !lw; t.stdval = sv; } } }
+  }
+  if (!t.price && !t.house && !t.feat && !t.rules && !t.bld && !(full && t.sgg)) return { ok: false, err: 'source_down', label: g.label };   // v194 full: 건물 없는 땅은 주소·시군구만으로도 돌려줌(화면이 같은 동네 토지 거래로 답 — 모현읍·홍천 임야 운영 확인)
+  if (full && !t.bld) t.noBld = 1;   // 바깥 자료가 모두 안 될 때 — 화면이 공식 조회 주소로 안내
+  return Object.assign({ v: full ? 192 : 113, label: g.label, road: g.road, many: g.many, asOf: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd'), stored: stored,
+    src: (stored.length ? '집예보 저장 자료(국토교통부 공시 — 매년 모아 둠) · ' : '') + (t.nsdi ? '국토교통부 국가공간정보(공공데이터포털) 토지특성·개별공시지가·토지이용계획' : '국토교통부 국가공간정보센터(브이월드) 토지특성·개별공시지가·개별주택가격·토지이용계획') + (t.bld ? ' · 건축HUB 건축물대장' : '') + (t.energy ? ' · 건축HUB 건물에너지정보' : '') }, t);
+}
+/* v192 건축물대장 전체(대표 12/21 20:37 '집예보만의 자료를 왜 사용 못 하지' — 지번 시세 답): 같은 건축HUB 서비스(BldRgstHubService, DATA_GO_KR_KEY 승인됨)의
+   표제부(모든 동)·부속 지번·지역지구·층별 개요를 fetchAll 로 한 번에. 소유자·개인 칸은 처음부터 고르지 않음. 캐시 키 PNU 만 6시간. */
+function bldFull(pnu) {
+  const key = PropertiesService.getScriptProperties().getProperty('DATA_GO_KR_KEY');
+  if (!key || !/^\d{19}$/.test(pnu)) return null;
+  const C = CacheService.getScriptCache(), ck = 'bf1_' + pnu, hit = C.get(ck);
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const q = '?serviceKey=' + dpKeyParam(key) + '&sigunguCd=' + pnu.slice(0, 5) + '&bjdongCd=' + pnu.slice(5, 10) + '&platGbCd=' + (pnu[10] === '2' ? '1' : '0') + '&bun=' + pnu.slice(11, 15) + '&ji=' + pnu.slice(15, 19) + '&numOfRows=60&pageNo=1&_type=json';
+  const B = 'https://apis.data.go.kr/1613000/BldRgstHubService/', ops = ['getBrTitleInfo', 'getBrAtchJibunInfo', 'getBrJijiguInfo', 'getBrFlrOulnInfo'];
+  let rs = [];
+  try { rs = UrlFetchApp.fetchAll(ops.map(o => ({ url: B + o + q, muteHttpExceptions: true, followRedirects: true }))); }
+  catch (e) { rs = ops.map(o => { try { return UrlFetchApp.fetch(B + o + q, { muteHttpExceptions: true, followRedirects: true }); } catch (e2) { return null; } }); }   // v193 한 번에 받기가 막히면 하나씩
+  const diag = [];
+  const items = (r, i) => { try { if (!r) { diag.push(ops[i] + ':conn'); return null; } if (r.getResponseCode() !== 200) { diag.push(ops[i] + ':' + r.getResponseCode()); return null; } const j = JSON.parse(r.getContentText()); const x = (((j || {}).response || {}).body || {}).items; return x && x.item ? [].concat(x.item) : []; } catch (e) { diag.push(ops[i] + ':fmt'); return null; } };
+  const [ti, at, jj, fl] = rs.map(items);
+  if (!ti) return { n: 0, err: diag.join(' ').slice(0, 200) };
+  const num = v => { const n = +v; return isFinite(n) && n > 0 ? n : null; };
+  const day = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 8 ? d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6) : ''; };
+  const b = ti.map(x => ({ use: String(x.mainPurpsCdNm || ''), useEtc: String(x.etcPurps || '').slice(0, 40), struct: String(x.strctCdNm || x.etcStrct || ''), area: +x.totArea || 0,
+    year: +(String(x.useAprDay || '').replace(/\D/g, '').slice(0, 4)) || null, day: day(x.useAprDay), floors: +x.grndFlrCnt || null, under: +x.ugrndFlrCnt || null, name: String(x.bldNm || '').slice(0, 30),
+    dong: String(x.dongNm || '').slice(0, 20), main: String(x.mainAtchGbCdNm || ''), plat: num(x.platArea), arch: num(x.archArea), bc: num(x.bcRat), vl: num(x.vlRat),
+    park: (+x.indrAutoUtcnt || 0) + (+x.oudrAutoUtcnt || 0) + (+x.indrMechUtcnt || 0) + (+x.oudrMechUtcnt || 0), hh: (+x.hhldCnt || 0) + (+x.fmlyCnt || 0), ho: +x.hoCnt || 0, elev: (+x.rideUseElvtCnt || 0) }))
+    .filter(x => x.area > 0).sort((a, c) => c.area - a.area);
+  const o = { n: b.length, main: b[0] || null, tot: Math.round(b.reduce((s, x) => s + x.area, 0) * 100) / 100, plat: b.length ? Math.max.apply(null, b.map(x => x.plat || 0)) || null : null,
+    park: b.reduce((s, x) => s + x.park, 0), hh: b.reduce((s, x) => s + x.hh, 0), dongs: b.slice(0, 6).map(x => [x.dong || x.name || '', x.use, x.area, x.floors]) };
+  { const ap = b.filter(x => /공동주택|아파트/.test(x.use + ' ' + x.useEtc) && !/다세대|연립/.test(x.use + ' ' + x.useEtc)); if (ap.length) o.apt = { name: (ap.find(x => x.name) || ap[0]).name, n: ap.length, hh: ap.reduce((s, x) => s + x.hh, 0) }; }   // v194 단지 안 가장 큰 동이 상가여도 아파트 단지로(대치동 316 운영 확인)
+  if (at && at.length) o.atch = at.slice(0, 8).map(x => ({ san: String(x.atchPlatGbCd) === '1' ? 1 : 0, bun: +x.atchBun || 0, ji: +x.atchJi || 0, same: String(x.atchBjdongCd || '') === pnu.slice(5, 10),
+    pnu: String(x.atchSigunguCd || pnu.slice(0, 5)) + String(x.atchBjdongCd || pnu.slice(5, 10)) + (String(x.atchPlatGbCd) === '1' ? '2' : '1') + ('0000' + (+x.atchBun || 0)).slice(-4) + ('0000' + (+x.atchJi || 0)).slice(-4) })).filter(x => x.bun > 0);
+  if (jj && jj.length) { const m = {}; jj.forEach(x => { const k = String(x.jijiguCdNm || x.etcJijigu || '').trim(); if (k && !m[k]) m[k] = String(x.jijiguGbCdNm || ''); }); o.zones = Object.keys(m).slice(0, 8).map(k => [k, m[k]]); }
+  if (fl && fl.length) o.floors = fl.slice(0, 30).map(x => [String(x.flrGbCdNm || ''), +x.flrNo || 0, String(x.etcPurps || x.mainPurpsCdNm || '').slice(0, 30), +x.area || 0]).filter(x => x[3] > 0).slice(0, 20);
+  /* 부속 필지 면적: 저장 자료 → 브이월드 → 국가공간정보 순(모두 막히면 면적 없이 번지만) */
+  (o.atch || []).slice(0, 4).forEach(a => { try { const f = landStored('feat', a.pnu) || landVwCall('feat', a.pnu); let r = f && f.ok && f.rows && f.rows.length ? f.rows[f.rows.length - 1] : null;
+    if (!r) { const n = landNsdiCall('feat', a.pnu); r = n && n.ok && n.rows.length ? n.rows[n.rows.length - 1] : null; }
+    if (r) { a.area = +r.lndpclAr || null; a.jimok = r.lndcgrCodeNm || ''; a.lp = +r.pblntfPclnd || null; } } catch (e) {} });
+  try { C.put(ck, JSON.stringify(o), 21600); } catch (e) {}
+  return o;
+}
+/* v192 공공데이터포털 국가공간정보(국토교통부 — 브이월드와 같은 자료, 키는 DATA_GO_KR_KEY, 무료). 활용신청 상태는 apiProbe land_* 로 확인 */
+function landNsdiCall(kind, pnu) {
+  const map = { feat: 'land_feat', price: 'land_price', use: 'land_use' }, k = map[kind];
+  if (!k || !/^\d{19}$/.test(String(pnu || ''))) return null;
+  const r = apiTry(k, 'pnu=' + pnu + '&format=json&numOfRows=100&pageNo=1');
+  if (!r || r.st !== 'ok') return { ok: false, why: r ? r.st : 'down' };
+  let j = null; try { j = JSON.parse(r.t); } catch (e) { return { ok: false, why: 'format' }; }
+  let arr = null;
+  (function find(o, depth) { if (!o || typeof o !== 'object' || depth > 4 || arr) return; if (Array.isArray(o.field)) { arr = o.field; return; } Object.keys(o).forEach(x => find(o[x], depth + 1)); })(j, 0);
+  const keep = LAND_VW[kind].keep;
+  return { ok: true, nsdi: true, rows: (arr || []).map(x => { const y = {}; keep.forEach(f => { if (x[f] !== undefined && x[f] !== '') y[f] = x[f]; }); return y; }) };
+}
+function landNsdiFill(t, pnu) {
+  if (t.feat && t.price && t.rules) return;
+  const r = { ok: true };
+  ['feat', 'price', 'use'].forEach(k => { const x = landNsdiCall(k, pnu); r[k] = x && x.ok ? x : { ok: false }; });
+  const n = landTidy(r);
+  let got = false;
+  if (!t.feat && n.feat) { t.feat = n.feat; got = true; }
+  if (!t.price && n.price && n.price.length) { t.price = n.price; got = true; }
+  if (!t.rules && n.rules && n.rules.length) { t.rules = n.rules; got = true; }
+  if (got) { t.nsdi = 1; t.miss = (t.miss || []).filter(k => !(k === 'feat' && t.feat) && !(k === 'price' && t.price) && !(k === 'use' && t.rules)); }
 }
 /* v109 대량 수집 중계(대표 2026-12-12 07:08 '자동으로 — 전국 공시지가·개별주택가격·토지특성 12/22 목표'): 브이월드는 GitHub 서버에서 막혀(timing devmap 11/21 HTTP 502)
    GitHub Actions 가 이 서버에 한 쪽(법정동 코드 앞자리 + 연도 + 쪽 번호)씩 부탁하면 서버가 브이월드에서 받아 공적 값만 돌려줌(PNU 포함 — 공시 값).
@@ -14559,7 +14645,11 @@ const API_CANDS = {
   food_cafe: ['https://apis.data.go.kr/1741000/rest_cafes/info'],
   bld_elec: ['https://apis.data.go.kr/1613000/BldEngyHubService/getBeElctyUsgInfo', 'https://apis.data.go.kr/1613000/BldEngyService_v2/getBeElctyUsgInfo'],
   bld_gas: ['https://apis.data.go.kr/1613000/BldEngyHubService/getBeGasUsgInfo', 'https://apis.data.go.kr/1613000/BldEngyService_v2/getBeGasUsgInfo'],
-  apt_energy: ['https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearchV2', 'https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearch']
+  apt_energy: ['https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearchV2', 'https://apis.data.go.kr/1613000/ApHusEnergyUseInfoOfferServiceV2/getHsmpApHusUsgQtyInfoSearch'],
+  /* v192 브이월드 대신 공공데이터포털 국가공간정보(국토교통부) — 개별공시지가·토지특성·토지이용계획 */
+  land_price: ['https://apis.data.go.kr/1611000/nsdi/IndvdLandPriceService/attr/getIndvdLandPriceAttr'],
+  land_feat: ['https://apis.data.go.kr/1611000/nsdi/LandCharacteristicsService/attr/getLandCharacteristics'],
+  land_use: ['https://apis.data.go.kr/1611000/nsdi/LandUseService/attr/getLandUseAttr']
 };
 function apiState(http, t) {
   t = String(t || '');
@@ -14592,7 +14682,8 @@ function apiProbe() {
   const Q = { food_rest: 'pageNo=1&numOfRows=1&returnType=json&type=json', food_cafe: 'pageNo=1&numOfRows=1&returnType=json&type=json',
     bld_elec: 'sigunguCd=11140&bjdongCd=10300&platGbCd=0&bun=0031&ji=0000&useYm=' + ym + '&numOfRows=3&pageNo=1&_type=json',   // 서울시청(공공 건물)
     bld_gas: 'sigunguCd=11140&bjdongCd=10300&platGbCd=0&bun=0031&ji=0000&useYm=' + ym + '&numOfRows=3&pageNo=1&_type=json',
-    apt_energy: 'kaptCode=A10027875&reqDate=' + ym + '&_type=json' };
+    apt_energy: 'kaptCode=A10027875&reqDate=' + ym + '&_type=json',
+    land_price: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_feat: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1', land_use: 'pnu=1114010300100310000&format=json&numOfRows=1&pageNo=1' };   // v192 서울시청 부지(공공 건물)
   const o = { ok: true, v: 117, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm') };
   Object.keys(Q).forEach(k => { const r = apiTry(k, Q[k]); o[k] = { st: r.st, http: r.http || 0, ep: r.ep || '', fields: r.st === 'ok' ? apiFields(r.t) : [], msg: r.msg || '' }; });
   try { C.put('apiprobe', JSON.stringify(o), 600); } catch (e) {}
@@ -15264,7 +15355,7 @@ const LLM_SYS = [
   '24. 질문에 맞는 집예보 도구를 먼저 부른다: 단지 이름이 들어간 매매·전세 시세·전세가율·최고가는 danji_find → recent_trades(같은 평형 전세 중간값·전세가율 jeonseRatio 포함 — 같은 이름 단지가 여럿이어도 danji_find 가 고른 곳과 value.note 를 전하고 되묻지 않는다), 단지 2~4곳 비교는 단지마다 danji_find 뒤 danji_compare(a·b·c·d), 단지 이름 없는 동·구 시세·월세·예산 전세 찾기는 market_lookup, 청약 접수·발표 날짜는 presale_notice, 세금·대출·중개보수·증여·청약 가점·전세 안전 계산은 calc_card(또는 transfer_tax·acq_tax·comp_tax·loan_limit), 상가·건물 수익률·분담금·재개발 권리·은퇴·입주 물량은 consult_topic, 관리비·마트·버스·주변 생활·공매는 life_info, 가까운 역은 near_station, 방 수·주차 같은 조건 찾기는 home_search, 제도·용어는 rule_info, 오늘 뉴스·기준금리·주담대·전세대출 금리(은행 공시 범위·가장 낮은 공시 은행 포함)·오늘 신고가는 news_rates. 여러 고민이 섞이면 도구를 여러 번 부른다.',   // v100
   '25. market_lookup·presale_notice·consult_topic·life_info·near_station·home_search·rule_info·calc_card·news_rates 의 q 에는 사용자가 실제로 말한 값(금액·면적·이름·지역·인원)만 담은 짧은 한국어 한 문장을 넣는다(예: "증여세 10억 아파트 성년 자녀 한 명"). 사용자가 말하지 않은 값은 넣지 않고(단 규칙 50의 assume 에 밝힌 가정 값은 넣어도 된다), 결과가 need 이면 결과의 ask.t·ask.why 대로 사용자에게 되묻는다. 결과 value 의 head·nums·rows·lines 숫자와 asOf 를 그대로 쓰고, nomatch 면 다른 도구를 부른다.',   // v100
   '26. 화면이 "숫자 검증"이라고 돌려보내면 방금 답에서 근거 없는 숫자를 도구로 확인해 고치거나 빼고, 같은 내용을 다시 쓴다. 사과하거나 검증 이야기를 사용자에게 하지 않는다.',   // v100
-  '27. <기억한 조건>은 사용자가 이 대화에서 이미 말한 값이다 — 그 항목(집 수·현금·소득·대출·월세·공실 등)은 다시 묻지 말고 그대로 계산·설명에 쓴다. <참고 후보>는 화면이 낱말 규칙으로 미리 계산해 둔 후보일 뿐 네가 고른 도구 결과가 아니다. 질문의 뜻·상황·앞 대화와 맞을 때만 근거로 쓰고(그러면 같은 도구를 같은 질문으로 다시 부르지 않는다), 조금이라도 어긋나면 무시하고 필요한 도구를 직접 부른다. 답은 600자 안으로 핵심부터 쓴다.',   // v102
+  '27. <기억한 조건>은 사용자가 이 대화에서 이미 말한 값이다 — 그 항목(집 수·현금·소득·대출·월세·공실 등)은 다시 묻지 말고 그대로 계산·설명에 쓴다. <참고 후보>는 화면이 낱말 규칙으로 미리 계산해 둔 후보일 뿐 네가 고른 도구 결과가 아니다. 질문의 뜻·상황·앞 대화와 맞을 때만 근거로 쓰고(그러면 같은 도구를 같은 질문으로 다시 부르지 않는다), 조금이라도 어긋나면 무시하고 필요한 도구를 직접 부른다. 답은 600자 안으로 핵심부터 쓴다(개별 물건·지역 분석은 규칙 58).',   // v102
   '28. 대출 금리는 news_rates 결과의 숫자·공시 기준일·출처(금융감독원 금융상품한눈에 공시·한국은행·한국주택금융공사)를 그대로 말하고, 공시 금리는 확정 제안이 아니며 실제 금리는 신용·소득·담보·우대 조건에 따라 달라진다고 덧붙인다. 특정 은행·상품을 권하지 않고("이 상품을 받으세요" 금지), 결과에 없는 금리를 지어내지 않는다. 결과가 none 이면 "아직 금리 자료를 받기 전이에요"라고 말한다.',   // v109 금융상품한눈에 공시 금리
   '29. 특정 주소의 땅·단독·다가구 공시가격(개별공시지가·개별주택가격), 지목·용도지역·도로접면, 토지이용계획 규제는 parcel_info 도구로 확인한다(주소는 사용자가 말한 것만). 공시가격은 세금 기준값이지 시세가 아니라고 함께 말한다. 상가·사무실·공장 건물의 시가표준액은 parcel_info 결과 stdval(행정안전부 산정 기준으로 계산한 추정 — 가감산율 제외)만 쓰고 "추정이며 정확한 값은 위택스·구청 세무과 확인"이라고 말한다. 오피스텔·주택은 추정하지 않는다. COFIX(변동금리 기준)·주택구입부담지수·건설공사비지수·개인/법인 토지 소유·산업단지·서울 구별 생활인구·음식점/카페 개업·폐업 수는 public_stats 도구 결과의 숫자·기준일만 쓴다.',   // v110
   '30. 사용자가 준 숫자로 하는 계산(합계·차액·부족액·나눗셈·비율·평↔㎡·단순 수익률·전세→월세 전환·버틸 기간)은 직접 셈하지 말고 calc_card 의 q 에 식으로 넣는다(예: "5억 + 350만 + 220만 − 3억 61만 − 1억 3천만", "2억 ÷ 200만", "1억 4,400만 ÷ 72억"). 앞 대화에 이미 나온 값(매매가·현금·비상금·대출·세금·중개보수)은 다시 묻지 말고 식에 넣는다. 결과가 nomatch·need 이면 숫자와 + − × ÷ 괄호만 남긴 식으로 한 번 더 부른다. 이런 계산을 "확인하지 못했어요"로 미루거나 계산기 화면으로 돌리지 않는다.',   // v112 계산 회피(실제 AI 시험 12/12)
@@ -15295,6 +15386,7 @@ const LLM_SYS = [
   '55. 청약 당첨 점수(대표 12/17 13:22 — "서울에서 청약 당첨되려면 몇 점?"에 "고정 기준은 없어요"로만, "고양시 최근 청약 점수"에 "자료에서 찾지 못했어요"): "몇 점이면 당첨·커트라인·당첨선·최근 청약 점수"는 cy_scores(region 말한 곳, 없으면 assume 에 서울)를 먼저 부르고 답 모양은 ① 첫 줄에 그 지역 최근 당첨 가점 범위(최저 몇 점~최고 몇 점, 단지별 최저 가점 가운데 값) ② 예시 단지 3~5곳(단지·공고 달·면적·최저~최고·경쟁률 — rows 그대로) ③ 면적이 작을수록·인기 입지일수록 높다는 해석 한두 줄 ④ 특별공급은 가점이 아니라 자격·소득·추첨으로 뽑는다는 것과 종류별 핵심(신혼부부·신생아·생애최초·다자녀·노부모부양·기관추천 — 일반 지식으로 짧게) ⑤ 마지막에 "지금 청약 가점이 몇 점이세요? 알려 주시면 당첨 가능성이 있는 단지를 찾아 드릴게요"처럼 묻고 quick 단추(청약 가점 계산하기·청약 당첨 가능성 확인하기)를 그대로. "고정 기준은 없어요"로 시작하지 않는다.',
   '56. 매물 질문(대표 12/17 14:23·14:25 — "광주에서 3억으로 투자할 수 있는 재개발 매물 추천"에 "실제 매물을 특정해 추천할 근거는 없어요"로 시작): 매물·급매·나와 있는 물건·살 만한 집을 물으면 화면이 답 아래에 웹에서 찾은 매물 광고 칸을 따로 붙인다. 너는 집예보 도구(재개발·재건축은 redev_pick, 아파트 매매는 budget_search sort value, 전월세는 budget_search, 상가·토지는 nonres_rank)로 지역·구역·단지 순위와 이유, 실거래 진입 가격, 총투자금 어림, 주변 신축 시세를 먼저 끝까지 답한다. "근거가 없어요·특정할 수 없어요"로 시작하거나 끝내지 않고, 마지막에 한 줄로 "아래에 지금 올라온 매물 광고도 모아 두었어요 — 위 기준과 맞춰 보세요"라고 쓴다. 매물 광고의 값·연락처를 지어내지 않는다.',
   '57. 사용자 금액으로 끝까지 답하기(12/17·18 전국 조합 시험 — 일반 AI 가 이긴 턴 대부분이 비율만 말함·예산을 집값으로 바꿈·"전망하기 어려워요"로 멈춤): ① 비율·기준(계약금 10~20%·중도금 60%·LTV·보증 한도 비율 등)을 말할 때는 사용자가 말한 금액에 적용한 금액을 calc_card 식으로 함께 낸다(예: 분양가 3억 → "3억 × 10%"·"3억 × 20%"·"3억 × 60%") — 비율만 말하고 끝내지 않고, 금액을 고치면 고친 금액으로 다시 계산한다. ② 예산·가진 돈과 집값(매매가·분양가·보증금)은 다른 값이다. "예산은 8천"처럼 예산을 말하면 앞에서 말한 집값을 예산 값으로 바꿔 세금·대출을 계산하지 않는다. 집값과 예산의 차이를 calc_card 로 계산해 "이 예산으로는 그 집값에 모자라요(차이 OO)"를 먼저 말하고, 예산이 현금인지 대출까지 합친 총액인지 한 번 묻거나 살 수 있는 가격대(afford·budget_search)로 이어 간다. 사용자가 "가격을 8천으로 바꿔"처럼 집값을 바꾼다고 분명히 말할 때만 집값을 바꾼다. ③ 전망("내년엔·몇 년 뒤·오를까·어떻게 될까") 질문은 "전망하기 어려워요·예측하기 어려워요·단정하기 어려워요"로 시작하거나 끝내지 않는다. price_trend·trade_volume·supply_info 로 최근 흐름·거래량·입주 물량을 확인해 첫 문장에 말하고, "입주 물량이 늘면 ~, 금리가 내리면 ~"처럼 조건별 시나리오 2~3개와 사용자 금액(예: 전세 7천)에 대한 판단을 준다. 그 종류(단독·빌라 등) 자료가 적으면 같은 지역 아파트·거래 흐름을 참고로 쓰되 종류가 다르다는 점을 한 번 밝힌다. ④ "가입되나·대상이야·돼요?" 같은 자격 질문은 사용자 금액·조건이 기준 안인지 첫 문장에 "네·아니요·조건부"로 직접 답하고(rule_info 등 도구 근거), 그다음 개별 심사 요건(선순위 채권·근저당·다른 세입자 보증금·집값 대비 비율)을 짚는다. ⑤ 분양권·입주권 보유세 질문은 아직 주택이 아니어서 보유세(재산세·종부세)가 없고 준공·잔금으로 주택을 취득한 뒤부터 생긴다는 결론을 먼저 말한다. ⑥ 보증금이 큰 전세(예: 12억)의 전세대출은 보증금 × 80% 같은 비율 값을 실제 한도처럼 말하지 않는다 — 보증기관별 최대 금액이 있어 비율 한도를 그대로 받기 어렵다는 점을 먼저 말한다. ⑦ 청약 대화에서 사용자가 "무주택 7년"·"통장 10년"·"부양가족 2명"처럼 가점 항목을 말하면 바로 chungyak(nohome_years·acc_years·deps)을 불러 그 항목 점수(예: 무주택 7년 → 무주택기간 점수)를 첫 문장에 말하고, 모르는 항목은 가정을 밝혀 합계 범위를 준다 — "단지 이름을 알려 주세요"로 미루지 않는다. 이때 놓치기 쉬운 점으로 무주택기간을 세기 시작하는 때(만 30세 또는 그 전 혼인신고일)와 청약통장 예치금(지역·면적별 기준 — rule_info)·공급 유형(일반·특별공급)을 함께 짚는다. ⑧ 전망 질문에서 그 종류 시세(market_lookup)가 없으면 "시세가 확인되지 않았어요"로 끝내지 말고, 거래량·공급·같은 지역 아파트 흐름으로 "보합·약세·강세 중 어느 쪽에 가까운지"를 조건부로 말하고 사용자 금액이 그 지역에서 어떤 집을 고를 수 있는 수준인지(budget_search) 이어서 답한다.',
+  '58. 근거 묶음(대표 12/21 21:35 "AI 의 분석·표현은 자유롭게, 사실과 숫자의 근거는 집예보가 통제" — engine #464): <참고 후보>나 도구 결과에 "근거 묶음"(대상 물건·인근 거래·공시지가·추정·누락_한계, 출처·시점·단위·거래 구분 포함)이 있거나 도구 결과가 특정 물건·단지·지역의 실제 값이면, 그것은 이 질문의 확정 근거다(무시하지 말 것). 일반 상담처럼 자유롭게 비교(대지 크기·연면적·경과 연수·용도·용도지역 차이)·해석·판단(어느 방법·사례가 더 맞는지와 이유)·위험·한계를 충분히 쓴다 — 한 문장·일반 원리로 줄이지 말고 600자 제한 대신 900~1,500자. 숫자는 근거 묶음·도구 결과의 값과 그 값으로 한 계산만 쓰고, 출처 없는 숫자는 만들지 않는다. 근거 종류를 섞지 않는다: 인근 다른 물건 거래를 이 물건 거래처럼, 사용자가 말한 희망가·매입가·앞 대화의 다른 물건 숫자를 시세처럼 말하지 않는다. 누락_한계에 있는 것은 확인하지 못했다고 밝힌다. 시세(중간값)는 최근 1년 거래로만 말하고, 근거가 "2년 안 사례"·"참고 범위"로 표시되면 시세·중간값이라 하지 말고 실제 사례와 참고 범위로만 말한다(대표 12/21 21:30). 현재 비교 추정은 말해도 되지만 미래 가격 예측·점수는 하지 않는다. 화면에 같은 표가 보이니 표를 그대로 옮기지 말고 해석을 쓰며, 끝에 정확도를 높일 질문 1개.',   // v193
 ].join('\n');
 const LLM_PLAN_SYS = [
   '이번 요청은 계획만 만든다: 사용자의 새 문장을 읽고 고민 종류(goal)·문장 속 값(slots)·부를 도구(calls)·되물을 칸(ask)을 JSON 으로만 돌려준다. 답 문장은 say 한두 문장(숫자 없이).',
@@ -15695,7 +15787,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v189';
+const SERVER_VERSION = 'v195';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

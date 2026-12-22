@@ -63,8 +63,11 @@ srv.listen(0, '127.0.0.1', async () => {
       }
       /* ② 위로 올라가 있으면 '맨 아래로' 단추 → 누르면 마지막 답 끝 */
       await p.evaluate(() => window.scrollTo(0, 400)); await sleep(400);
-      const tb = await p.evaluate(() => { const b = document.getElementById('toEnd'), r = b.getBoundingClientRect(), bar = document.querySelector('#chat .gch-in').getBoundingClientRect(); return { hidden: b.hidden, bot: Math.round(r.bottom), right: Math.round(r.right), barTop: Math.round(bar.top), W: innerWidth }; });
-      check(`${W}px 위로 올려 읽는 중: '맨 아래로' 단추가 입력줄 바로 위에 보임`, !tb.hidden && tb.bot <= tb.barTop && tb.barTop - tb.bot < 30 && tb.right <= tb.W, tb);
+      const tb = await p.evaluate(() => { const b = document.getElementById('toEnd'), r = b.getBoundingClientRect(), bar = document.querySelector('#chat .gch-in').getBoundingClientRect(), qb = document.querySelector('#chat .gch-in .tb-qb'), inp = document.getElementById('gcIn').getBoundingClientRect();
+        const qv = qb && qb.offsetHeight > 20, qr = qv ? qb.getBoundingClientRect().left + qb.clientLeft + qb.clientWidth : 0;
+        return { hidden: b.hidden, top: Math.round(r.top), bot: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width), barTop: Math.round(bar.top), inpTop: Math.round(inp.top), qv, qr: Math.round(qr), W: innerWidth }; });
+      /* 12/22 대표 '맨 아래로 단추가 대화 글을 가림': 작은 둥근 ↓(40px 이하) — 버튼 줄이 있으면 그 줄 오른쪽 끝(버튼 줄이 비켜 줌, 입력칸과 안 겹침), 없으면 입력줄 바로 위 */
+      check(`${W}px 위로 올려 읽는 중: '맨 아래로'(작은 ↓)가 대화 글을 안 가리는 자리에 보임`, !tb.hidden && tb.w <= 40 && tb.right <= tb.W && (tb.qv ? tb.top >= tb.barTop && tb.bot <= tb.inpTop && tb.left >= tb.qr : tb.bot <= tb.barTop && tb.barTop - tb.bot < 30), tb);
       await p.tap('#toEnd'); await sleep(500);
       const end = await p.evaluate(() => { const se = document.scrollingElement; return { far: Math.round(se.scrollHeight - (scrollY + innerHeight)), hidden: document.getElementById('toEnd').hidden }; });
       check(`${W}px '맨 아래로' 누르면 대화 끝(남은 거리 ${end.far}px) · 단추 숨김`, end.far < 20 && end.hidden, end);

@@ -94,13 +94,13 @@
 
     /* 2. 흐름 */
     w.h2(2, '가격·거래량 흐름(최근 3년)', { newPage: true });
-    w.para('선은 그 달까지 3개월 실거래 3.3m²당(전용 기준) 값의 중간값이에요(직거래 제외). 거래 없는 달은 점을 찍지 않고, 빈 동그라미는 3개월 거래가 3건 미만인 달이에요.', { size: 8.8, color: Cc.muted });
+    w.para('선은 그 달까지 3개월 실거래 3.3m²당(전용 기준) 값의 중간값이에요(직거래 포함, 해제 거래 제외). 거래 없는 달은 점을 찍지 않고, 빈 동그라미는 3개월 거래가 3건 미만인 달이에요.', { size: 8.8, color: Cc.muted });
     priceChart(w, C);
     w.h3(`월별 매매 거래 건수 · 최근 12개월 ${C.trend.series.map(s => `${s.id} ${s.n12}건`).join(' · ')}`, 130);
     volChart(w, C);
     if (C.trend.pending) w.para(`${k.ymKo(C.trend.pending)} 계약은 아직 신고 기한(계약 뒤 30일) 안이라 연한 막대로 표시했어요.`, { size: 8.4, color: Cc.muted });
-    w.h3('기간별 매매 거래(직거래 제외)', 110);
-    w.table(colsFor('기간', 1.0), C.periods.map(p => [{ t: `최근 ${p.m}개월`, bold: true }].concat(p.cells.map(c => c.n ? { t: `${c.n}건 · ${won(c.med)}`, sub: `${c.nSup ? `평형 ${man(c.medPpaSup)} · ` : ''}전용 ${man(c.medPpa)}${c.nDirect ? ` · 직거래 ${c.nDirect}건 제외` : ''}` } : { t: '거래 없음', color: Cc.muted }))), { cont: '기간별 매매 거래', size: 8.6 });
+    w.h3('기간별 매매 거래(직거래 포함)', 110);
+    w.table(colsFor('기간', 1.0), C.periods.map(p => [{ t: `최근 ${p.m}개월`, bold: true }].concat(p.cells.map(c => c.n ? { t: `${c.n}건 · ${won(c.med)}`, sub: `${c.nSup ? `평형 ${man(c.medPpaSup)} · ` : ''}전용 ${man(c.medPpa)}${c.nDirect ? ` · 직거래 ${c.nDirect}건 포함` : ''}` } : { t: '거래 없음', color: Cc.muted }))), { cont: '기간별 매매 거래', size: 8.6 });
     w.para(`기간은 단지마다 자료에 있는 마지막 계약일부터 거꾸로 셌어요: ${it.map((x, i) => `${x.id} ${C.periods[3].cells[i].span}`).join(' / ')}(최근 12개월).`, { size: 8.2, color: Cc.muted });
     if (o.preview) return finish();
 

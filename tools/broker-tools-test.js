@@ -128,6 +128,16 @@ for (let sd = 0; sd < 12; sd++) {
   check(`지어낸 숫자 없음(문장 틀 ${sd})`, stray, []);
   check(`단정·보장 표현 없음(문장 틀 ${sd})`, T.banHit(bb.text + cc.text), '');
 }
+/* 대표 12/21 10:45 '직거래라고 표기하고 그다음 거래들도 언급' — 가장 비싼 신고가 예시가 직거래일 때 */
+{
+  const xh = [{ d: '잠실동', a: '직단지', b: '84㎡대', ar: 84, p: 400000, dt: 20261110, f: 5, hi: 1, pm: 350000, pmd: 20250101, x: 1 },
+              { d: '잠실동', a: '중개단지', b: '84㎡대', ar: 84, p: 380000, dt: 20261111, f: 9, hi: 1, pm: 360000, pmd: 20250201 }];
+  const KX = Object.assign({}, K, { nhi: 2, nx: 1, hi: xh, rows: xh });
+  const bx = T.blog(KX, { seed: 3 });
+  yes('직거래 신고가 예시: "직거래로 계약돼" + 그다음 중개 거래 신고가', /직단지 84㎡대는 .*직거래로 계약돼/.test(bx.body) && bx.body.includes('가장 비싼 신고가는 직거래였다. 중개 거래 신고가로는 잠실동 중개단지 84㎡대 38억 원(2026.11.11)이다.'), bx.body);
+  yes('직거래 수 문장: 빼지 않고 함께 셈', /빼지 않고 함께 셌고, 직거래는 따로 밝혔다/.test(bx.body) && !/판단에서 뺐다/.test(bx.text));
+  yes('카드: 직거래 신고가 표시', JSON.stringify(T.cards(KX, {})).includes(' · 직거래 · 이전 최고'));
+}
 /* 자료가 없는 주 */
 const K0 = Object.assign({}, K, { n: 0, nx: 0, nhi: 0, ndrop: 0, nurg: 0, top: [], hi: [], drop: [], urg: [], dongs: [], bands: [], m30: null, cy: [] });
 const b0 = T.blog(K0, {});
@@ -200,8 +210,8 @@ const CP = fs.readFileSync(path.join(ROOT, 'agent/content/index.html'), 'utf8');
 yes('주간 글 화면: 복사·내려받기', ['cpBlog', 'dlTxt', 'dlMd', 'dlZip', 'cpCap'].every(id => CP.includes(`id="${id}"`)));
 yes('화면 문구에 회사명 없음', !/장대장부동산그룹/.test(CP + LP));
 const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-yes('sw: 새 파일 저장 목록', SW.includes('/assets/broker-tools.js?v=7') && SW.includes('/agent/listing/') && SW.includes('/agent/content/'));
-yes('페이지가 같은 판 번호를 씀', LP.includes('broker-tools.js?v=7') && CP.includes('broker-tools.js?v=7') && CP.includes('brief-core.js?v=12'));
+yes('sw: 새 파일 저장 목록', SW.includes('/assets/broker-tools.js?v=9') && SW.includes('/agent/listing/') && SW.includes('/agent/content/'));
+yes('페이지가 같은 판 번호를 씀', LP.includes('broker-tools.js?v=9') && CP.includes('broker-tools.js?v=9') && CP.includes('brief-core.js?v=13'));
 
 console.log(`중개사 도구 검사: ${ok}개 맞음, ${bad}개 틀림`);
 process.exit(bad ? 1 : 0);

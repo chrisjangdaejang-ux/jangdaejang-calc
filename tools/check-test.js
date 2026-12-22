@@ -53,6 +53,20 @@ check('글: 이름에 빌딩이 든 다세대는 빌라(12/20)', C.guessType('�
 check('글: 빌딩만 있으면 상가·건물', C.guessType('역삼동 빌딩 매매 80억'), 'comm');
 check('글: 토지', C.guessType('임야 330㎡ 1억 2천'), 'land');
 check('글: 단지명 칸이 있으면 그것', C.nameHint('단지명: 헬리오시티\n매매 20억').name, '헬리오시티');
+/* 화면 실사용 시험 12/21: 주소(읍·면·리) 뒤 이름이 '○구'·'○동'으로 끝나면 주소로 읽어 리 이름을 단지로 골랐음 */
+const nh2 = t => { const r = C.nameHint(t); return [r.name, r.dong, r.sgg]; };
+check('글: 청평면 청평리 청구 → 이름 청구', nh2('청평면 청평리 청구 전용 85㎡ 2층 1억 6,000'), ['청구', '청평면 청평리', '']);
+check('글: [전의면 동교리] 재동 → 이름 재동', nh2('[전의면 동교리] 재동 18평 12/19층 급매 5,500만 융자없음'), ['재동', '전의면 동교리', '']);
+check('글: 진짜 구는 그대로(중구 신당동)', nh2('서울 중구 신당동 남산타운 25평 9억'), ['남산타운', '신당동', '중구']);
+check('글: 진짜 구는 그대로(부산 동구 초량동)', nh2('부산 동구 초량동 대진 25평 2억'), ['대진', '초량동', '동구']);
+check('글: 이름이 동 하나뿐(대동)', nh2('대동 24평 1억')[0], '대동');
+check('글: 영월읍 하송리 드림채', nh2('영월읍 하송리 드림채 30평 2억'), ['드림채', '영월읍 하송리', '']);
+/* 화면 실사용 시험 12/21: 면적 없는 빌라 글 — 한 건물에 15.9·47.3㎡가 있으면 가격이 가까운 면적으로('내당동 한샘하이빌 전세 9,400만' → 15.9㎡로 보고 211% 높음) */
+const HS = { a: 15.93, tr: [], jl: [[20260901, 15.93, 2, 3000], [20260801, 15.93, 3, 3100], [20260701, 47.33, 4, 9000], [20260301, 47.33, 2, 8800]] };
+check('면적 짐작: 전세 9,400만 → 47.33㎡', C.bldAreaGuess(HS, 'villa', { kind: 'jeonse', price: 9400 }), { area: 47.33, all: [15.9, 47.3] });
+check('면적 짐작: 전세 3,200만 → 15.93㎡', C.bldAreaGuess(HS, 'villa', { kind: 'jeonse', price: 3200 }).area, 15.93);
+check('면적 짐작: 면적이 하나뿐이면 짐작 안 함', C.bldAreaGuess({ jl: [[1, 30, 1, 5000], [2, 31, 1, 5200]] }, 'villa', { kind: 'jeonse', price: 9000 }), null);
+check('면적 짐작: 월세는 짐작 안 함', C.bldAreaGuess(HS, 'villa', { kind: 'wolse', deposit: 1000, rent: 50 }), null);
 check('매물 글처럼 보임', C.looksLikeListing('은마 34평 매매 22억'), true);
 check('단지 이름만은 매물 글 아님', C.looksLikeListing('헬리오시티'), false);
 check('가격 없는 글은 매물 글 아님', C.looksLikeListing('헬리오시티 84㎡ 12층'), false);
@@ -83,17 +97,17 @@ const raw = [T(20261010, 84, 10, 100000), T(20260920, 84, 5, 98000), T(20260815,
 const ts = C.normTrades(raw, 'apt');
 check('거래 정리: 직거래 표시', ts.filter(t => t.direct).length, 1);
 const r = C.evaluate({ trades: ts, to: '202610', area: 84, price: 105000 });
-check('기간: 최근 6개월(2026.05~10), 직거래 빼고 5건', [r.from, r.to, r.n, r.months], ['202605', '202610', 5, 6]);
-check('기준 = ㎡당 중간값 × 전용(층 정보 없으면 보정 없음)', r.base, Math.round(99000 / 84 * 84));
-check('차이 = 매물 ÷ 기준 − 1', Math.round(r.diff * 10000), Math.round((105000 / 99000 - 1) * 10000));
-check('문장: 약 6% 높은 편', C.diffWord(r.diff).text, '최근 거래보다 약 6% 높은 편이에요');
+check('기간: 최근 6개월(2026.05~10), 직거래 포함 6건(대표 지시 12/21 모든 거래 그대로)', [r.from, r.to, r.n, r.months], ['202605', '202610', 6, 6]);
+check('기준 = ㎡당 중간값 × 전용(층 정보 없으면 보정 없음)', r.base, Math.round(98500 / 84 * 84));
+check('차이 = 매물 ÷ 기준 − 1', Math.round(r.diff * 10000), Math.round((105000 / 98500 - 1) * 10000));
+check('문장: 약 7% 높은 편', C.diffWord(r.diff).text, '최근 거래보다 약 7% 높은 편이에요');
 check('문장: 2% 안은 비슷한 편', C.diffWord(-0.015).text, '최근 거래와 비슷한 편이에요');
 check('문장: 비교 대상 이름 바꾸기(받침에 맞는 조사)', [C.diffWord(-0.1, '전세 시세').text, C.diffWord(0, '전세 시세').text], ['전세 시세보다 약 10% 낮은 편이에요', '전세 시세와 비슷한 편이에요']);
-check('점 그림: 싼 것부터', r.pts.map(p => p.amt), [95000, 98000, 99000, 100000, 102000]);
-check('위치 문장: 모두보다 높음', C.rankText(r, 105000), '5건 거래보다 모두 높아요');
+check('점 그림: 싼 것부터(직거래 5억 포함)', r.pts.map(p => p.amt), [50000, 95000, 98000, 99000, 100000, 102000]);
+check('위치 문장: 모두보다 높음', C.rankText(r, 105000), '6건 거래보다 모두 높아요');
 const r2 = C.evaluate({ trades: ts, to: '202610', area: 84, price: 99500 });
-check('위치 문장: 싼 쪽에서 4번째', C.rankText(r2, 99500), '5건 중 싼 쪽에서 4번째 자리예요');
-check('면적 환산: 다른 면적 매물은 ㎡당 × 매물 면적', C.evaluate({ trades: ts, to: '202610', area: 42, price: 0 }).base, Math.round(99000 / 84 * 42));
+check('위치 문장: 싼 쪽에서 5번째', C.rankText(r2, 99500), '6건 중 싼 쪽에서 5번째 자리예요');
+check('면적 환산: 다른 면적 매물은 ㎡당 × 매물 면적', C.evaluate({ trades: ts, to: '202610', area: 42, price: 0 }).base, Math.round(98500 / 84 * 42));
 const few = C.normTrades([T(20261001, 84, 3, 100000), T(20260210, 84, 3, 90000), T(20260110, 84, 3, 92000)], 'apt');
 const rf = C.evaluate({ trades: few, to: '202610', area: 84, price: 100000 });
 check('6개월 거래가 3건 미만이면 12개월로 넓힘(넓혔다고 표시)', [rf.months, rf.n, rf.widened], [12, 3, true]);
@@ -121,9 +135,9 @@ const testUnits = ['기준','가까운 동','같은 동 먼 곳','거리 미상'
 const readDeals = u => C.normTrades([T(20261015,84,2,385000,u===testUnits[4]), T(20261113,84,8,400000)], 'apt');
 const coords = u => [[127,37],[127.005,37],[127.04,37],null,[127.002,37]][testUnits.indexOf(u)];
 const neighbors = (xy, radius) => C.peers(testUnits,testUnits[0],'202611',readDeals,xy,radius).map(x=>x.apt);
-check('1km 비교에서 같은 동 3.53km·거리 미상·중개 1건 제외', neighbors(coords,1), ['기준','가까운 동']);
-check('5km 확대 시 같은 동 3.53km 포함', neighbors(coords,5), ['기준','가까운 동','같은 동 먼 곳']);
-check('기준 좌표 없을 때 같은 동만 비교', neighbors(null,0), ['기준','같은 동 먼 곳','거리 미상']);
+check('1km 비교에서 같은 동 3.53km·거리 미상 제외, 직거래 포함 2건 단지는 들어감(대표 지시 12/21)', neighbors(coords,1), ['기준','가까운 동','직거래만']);
+check('5km 확대 시 같은 동 3.53km 포함', neighbors(coords,5), ['기준','가까운 동','같은 동 먼 곳','직거래만']);
+check('기준 좌표 없을 때 같은 동만 비교', neighbors(null,0), ['기준','같은 동 먼 곳','거리 미상','직거래만']);
 check('공급 34평형 명시도 해당 단지 타입이 없으면 자동 선택 금지', C.pickAptBand(apartmentBands.filter(u=>u[4]!==84.91),C.parseArea('공급 34평형')).pick,null);
 
 /* ② 그 밖 계산 */
@@ -135,8 +149,8 @@ check('대출 한도 어림: 25억 넘는 집은 가격대별 최대 금액', C.
 check('월세 수익률 = 월세×12 ÷ (가격 − 보증금)', Math.round(C.yieldOf(60000, 5000, 250) * 10000), Math.round(250 * 12 / 55000 * 10000));
 const cr = [[20261001, '역삼동', '1-1', '근생', '일반상업', 50, 100, 1, 50000, 0], [20260901, '역삼동', '1-2', '근생', '일반상업', 40, 80, 1, 48000, 0], [20260801, '역삼동', '8**', '근생', '일반상업', 30, 60, 1, 99000, 1], [20251001, '역삼동', '1-3', '근생', '일반상업', 50, 100, 1, 10, 0]];
 const cs = C.commStat(cr, '역삼동', 'c', '202610');
-check('상가: 같은 동 최근 12개월, 직거래 빼고 ㎡당 중간값', [cs.n, cs.ppm], [2, (1000 + 1200) / 2]);
-check('상가: 건물 한 채는 대지면적 기준', C.commStat(cr, '역삼동', 'g', '202610').ppm, (500 + 600) / 2);
+check('상가: 같은 동 최근 12개월, 직거래 포함 ㎡당 중간값(지분만 뺌)', [cs.n, cs.ppm], [3, 1200]);
+check('상가: 건물 한 채는 대지면적 기준', C.commStat(cr, '역삼동', 'g', '202610').ppm, 600);
 
 /* ③ 주소에 금액 없음 */
 const u1 = C.prefillUrl('/s/', { sd: 's00', d: '11680|대치동|316|은마', b: '84㎡대', t: 'apt', price: 125000, text: '매매 12억' });

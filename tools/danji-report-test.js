@@ -39,10 +39,10 @@ const PY = 3.3058, med = a => { const s = a.slice().sort((x, y) => x - y), n = s
     check(`① ${name}: 기간 끝 = 자료에 있는 마지막 계약일(${end}, 달 단위로 끊지 않음) · '신고된 거래 기준' 문구 · 그 뒤 계약 안내`, R.period.end === end && (end >= got || /이후 계약은 다음 자료 갱신 때 더해져요/.test(R.period.note)) && /\d{4}년 \d{1,2}월 \d{1,2}일 ~ \d{4}년 \d{1,2}월 \d{1,2}일 계약 · \d{1,2}월 \d{1,2}일까지 신고된 거래 기준/.test(R.sum12.label), R.sum12.label);
     for (const p of R.periods) {
       const from = PER.priceWin(end, p.m).from;
-      const s = tr.filter(t => t.ymd >= from && t.ymd <= end && !t.direct);
-      check(`① ${name}: 최근 ${p.m}개월(${from}~${end}) 건수 ${s.length} · 중간값 · 3.3㎡당 중간값(직거래 제외)`, p.from === from && p.n === s.length && p.med === Math.round(med(s.map(t => t.amt))) && p.medPpa === Math.round(med(s.map(t => Math.round(t.amt / t.area * PY)))), [p, s.length]);
+      const s = tr.filter(t => t.ymd >= from && t.ymd <= end);   // 직거래 포함(대표 지시 12/21)
+      check(`① ${name}: 최근 ${p.m}개월(${from}~${end}) 건수 ${s.length} · 중간값 · 3.3㎡당 중간값(직거래 포함)`, p.from === from && p.n === s.length && p.med === Math.round(med(s.map(t => t.amt))) && p.medPpa === Math.round(med(s.map(t => Math.round(t.amt / t.area * PY)))), [p, s.length]);
     }
-    const s12 = tr.filter(t => t.ymd >= R.period.win.from && t.ymd <= end && !t.direct);
+    const s12 = tr.filter(t => t.ymd >= R.period.win.from && t.ymd <= end);
     const hi = s12.length ? Math.max(...s12.map(t => t.amt)) : null, lo = s12.length ? Math.min(...s12.map(t => t.amt)) : null;
     check(`① ${name}: 최근 1년 최고가·최저가(날짜 있음)`, (hi === null ? R.sum12.hi === null : R.sum12.hi.amt === hi && /^\d{4}\.\d\d\.\d\d$/.test(R.sum12.hi.date)) && (lo === null ? R.sum12.lo === null : R.sum12.lo.amt === lo), [hi, lo]);
     check(`① ${name}: 1년 요약 = 12개월 칸과 같음`, R.sum12.n === R.periods[3].n && R.sum12.med === R.periods[3].med);

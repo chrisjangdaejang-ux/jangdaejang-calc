@@ -98,7 +98,7 @@
   const nextDay = s => { const t = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8) + 1)); return t.toISOString().slice(0, 10).replace(/-/g, ''); };
   /** 같은 구(또는 중심 좌표가 있으면 직선 radius m) 준공 maxAge년 이내 아파트의 같은 전용대 최근 months개월 매매 실거래 중간값·건수.
       D: { price, rent, xy } (단지 리포트와 같은 공개 파일) · q: { code, area, center [경도, 위도], radius(기본 2000), maxAge(기본 5), months(기본 12), end YYYYMMDD(없으면 파일 마지막 계약일) }
-      직거래는 빼요(사이트 다른 시세 화면과 같은 기준). 준공 연도를 모르는 단지는 넣지 않고 noBuilt 로 셉니다. */
+      직거래도 그대로 넣고 수(nx)를 함께 돌려줘요(대표 12/21 '모든 거래 그대로' — 화면이 'N건(직거래 M건 포함)'으로 밝힘). 해제 신고는 원자료에서 이미 빠짐. 준공 연도를 모르는 단지는 넣지 않고 noBuilt 로 셉니다. */
   function nearNew(D, q) {
     D = D || {}; q = q || {};
     const units = (D.price && D.price.units) || [], band = bandOf(+q.area);
@@ -119,18 +119,18 @@
       const xy = xyMap[`${u[0]}|${u[1]}|${u[8]}`] || null;
       let dist = null;
       if (useXy) { if (!xy) continue; dist = hav(q.center, xy); if (dist > radius) continue; }
-      const tr = (Array.isArray(u[11]) ? u[11] : []).filter(t => { const d = String(t[0]); return d >= from && d <= end && t[4] !== 1 && t[3] > 0 && t[1] > 0; });
+      const tr = (Array.isArray(u[11]) ? u[11] : []).filter(t => { const d = String(t[0]); return d >= from && d <= end && t[3] > 0 && t[1] > 0; });   // 직거래 포함(t[4] === 1 이면 직거래)
       if (!tr.length) continue;
       const by = byOf(u);
       if (!by) { noBuilt++; continue; }
       if (by < minYear) continue;
-      list.push({ apt: u[2], dong: u[1], band: u[3], area: +u[4], built: by, dist, n: tr.length, med: rnd(median(tr.map(t => t[3]))), ppa: rnd(median(tr.map(t => t[3] / t[1] * PY))) });
+      list.push({ apt: u[2], dong: u[1], band: u[3], area: +u[4], built: by, dist, n: tr.length, nx: tr.filter(t => t[4] === 1).length, med: rnd(median(tr.map(t => t[3]))), ppa: rnd(median(tr.map(t => t[3] / t[1] * PY))) });
       tr.forEach(t => all.push(t));
     }
     list.sort((a, b) => b.n - a.n || a.apt.localeCompare(b.apt));
     return { scope: useXy ? `직선 ${radius >= 1000 ? radius / 1000 + 'km' : radius + 'm'} 안` : '같은 구', band: BAND_NAME[band], win: { from, to: end }, minYear, maxAge,
-      n: all.length, med: rnd(median(all.map(t => t[3]))), ppa: rnd(median(all.map(t => t[3] / t[1] * PY))), list, noBuilt,
-      basis: `준공 ${minYear}년 이후 아파트 · 전용 ${BAND_NAME[band]} · 직거래 제외 · 3.3㎡당은 전용 기준` };
+      n: all.length, nx: all.filter(t => t[4] === 1).length, med: rnd(median(all.map(t => t[3]))), ppa: rnd(median(all.map(t => t[3] / t[1] * PY))), list, noBuilt,
+      basis: `준공 ${minYear}년 이후 아파트 · 전용 ${BAND_NAME[band]} · 직거래 포함${all.some(t => t[4] === 1) ? `(${all.filter(t => t[4] === 1).length}건)` : ''} · 3.3㎡당은 전용 기준` };
   }
 
   /* ---------- 브라우저에서 받기(기간에 필요한 연도 파일만) ---------- */

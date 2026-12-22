@@ -101,6 +101,13 @@ async function runOnce(sim, cfg, env, extra) {
     r = await runOnce(sim, cfg, env('final')); const a1 = r.sends.length; NOW = Math.max(NOW, kst(day, '08:03:40'));
     r = await runOnce(sim, cfg, env('final'));
     check('07:45 기다림 뒤 바로 이어진 08:03: 한 번만', a1 === 1 && r.sends.length === 0, [a1, r.log]);
+    /* 7) 12/20·12/21 실제 사례: GitHub 예약 4개가 모두 빠지고 서버 대신 깨우기(workflow_dispatch)만 07:08·07:38·08:08 → 07:38 이 08:00 에 한 번 */
+    NOW = kst(day, '07:08:40'); sim = SIM.make({ now: () => NOW });
+    const envD = () => Object.assign(env('workflow_dispatch'), { GITHUB_EVENT_NAME: 'workflow_dispatch' });
+    r = await runOnce(sim, cfg, envD()); const d0 = r.sends.length;
+    NOW = kst(day, '07:40:57'); r = await runOnce(sim, cfg, envD()); const d1 = r.sends;
+    NOW = Math.max(NOW, kst(day, '08:08:10')); r = await runOnce(sim, cfg, envD()); const d2 = r.sends.length;
+    check('예약 전부 빠진 날: 07:08 대신 실행은 대기·07:38 대신 실행이 08:00 에 한 번·08:08 은 안 보냄', d0 === 0 && d1.length === 1 && new RealDate(d1[0].at + 9 * 3600e3).toISOString().slice(11, 16) === '08:00' && d2 === 0 && sim.ledger().length === 1, [d0, d1, d2, sim.ledger()]);
     /* 6) 어제 원고가 그대로면(오늘 새 원고 없음) 아무 단계도 보내지 않음 */
     NOW = kst(day, '07:45:30'); sim = SIM.make({ now: () => NOW });
     const yc = await G.loadMsg(path.join(__dirname, 'fixtures', 'owner-msg-clean.json'), '2026-12-14');

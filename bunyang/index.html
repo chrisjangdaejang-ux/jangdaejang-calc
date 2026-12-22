@@ -98,7 +98,7 @@ h2.sec small{display:block;font-size:14px;font-weight:500;color:var(--sub2);lett
 .pop b{display:block;font-size:15px}.pop small{display:block;font-size:13.5px;color:var(--sub2)}
 .pop button{margin-top:6px;font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:var(--blue);color:#fff;cursor:pointer}
 /* 상세 */
-.dlg{position:fixed;inset:0;z-index:60;background:rgba(25,31,40,.45);display:flex;justify-content:center;align-items:flex-end}
+.dlg{position:fixed;inset:0;z-index:1000;background:rgba(25,31,40,.45);display:flex;justify-content:center;align-items:flex-end}
 .dlg[hidden]{display:none}
 .sheet{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:0 20px 28px;overscroll-behavior:contain}
 @media(min-width:760px){.dlg{align-items:center}.sheet{border-radius:20px;max-height:88vh}}
@@ -214,10 +214,10 @@ body.lock{overflow:hidden}
 <script src="../assets/auth.js?v=14"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/cy-price.js?v=11"></script>
-<script src="../assets/mine-core.js?v=28"></script>
+<script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/area-watch.js?v=9"></script>
-<script src="../assets/price-sheet.js?v=36"></script>
+<script src="../assets/price-sheet.js?v=37"></script>
 <script>
 var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
 const $ = id => document.getElementById(id);
@@ -512,5 +512,6 @@ init();
 </script>
 <script src="../assets/ads-proto.js?v=3" data-page="bunyang" defer></script>
 <script src="../assets/ad-slot.js?v=8" defer></script>
+<script src="../assets/parcel-search.js?v=5" defer></script><script>/* #493 지번·도로명 주소로 찾기(주소는 탭 안에만) */ window.addEventListener('load', function () { try { window.JDJ_PSEARCH && window.JDJ_PSEARCH.auto(); } catch (e) {} });</script>
 </body>
 </html>
