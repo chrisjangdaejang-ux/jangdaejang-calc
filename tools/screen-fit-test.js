@@ -128,7 +128,12 @@ const MEASURE = W => {
   for (const e of document.querySelectorAll('button,a.btn,.btn,[role=button]')) {
     if (skipTree(e) || !vis(e) || tiny(e)) continue;
     const cs = getComputedStyle(e); if (cs.overflowY !== 'visible' || !(e.innerText || '').trim()) continue;
-    if (e.scrollHeight > e.clientHeight + 3 && e.clientHeight > 0) add(/^[+\-−×✕☆★⋯…]$/.test((e.innerText || '').trim()) ? warns : fails, '③ 단추 글자 넘침', e, { sh: e.scrollHeight, ch: e.clientHeight });
+    if (!(e.scrollHeight > e.clientHeight + 3 && e.clientHeight > 0)) continue;
+    /* scrollHeight 는 눈에 안 보이는 누름 영역 넓히기(::before 절대 위치)까지 더해 오판함 → 실제 글자 자리가 단추 테두리 밖인지로 다시 봄 */
+    const br = e.getBoundingClientRect(), rg3 = document.createRange(); rg3.selectNodeContents(e);
+    const tr = [...rg3.getClientRects()].filter(r => r.width > 0 && r.height > 0);
+    if (tr.length && Math.max(...tr.map(r => r.bottom)) <= br.bottom + 3 && Math.min(...tr.map(r => r.top)) >= br.top - 3) continue;
+    add(/^[+\-−×✕☆★⋯…]$/.test((e.innerText || '').trim()) ? warns : fails, '③ 단추 글자 넘침', e, { sh: e.scrollHeight, ch: e.clientHeight });
   }
   const docW = Math.max(document.documentElement.scrollWidth, window.innerWidth);
   if (docW > W + 1 && !fails.length) fails.push({ t: '① 화면이 옆으로 넓어짐(원인 못 찾음)', el: 'html', txt: '', right: docW, W });

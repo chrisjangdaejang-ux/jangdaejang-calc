@@ -16,7 +16,7 @@
   function go(addr) { try { root.sessionStorage.setItem(KEY, String(addr).slice(0, 100)); } catch (e) {} root.location.href = site() + 'parcel/'; }
   function take() { try { return root.sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   const CSS = '.psq{background:#f6f5fd;border:1px solid #e1def7;border-radius:14px;padding:12px 14px;margin:12px 0}.psq b{display:block;font-size:15px;margin-bottom:6px;word-break:keep-all}'
-    + '.psq form{display:flex;gap:8px;flex-wrap:wrap}.psq input{flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #cfd3de;border-radius:10px;min-height:46px;background:#fff}'
+    + '.psq form{display:flex;gap:8px;flex-wrap:wrap}.psq input{flex:1 1 220px;min-width:0;max-width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #cfd3de;border-radius:10px;min-height:46px;background:#fff}'
     + '.psq button{font:inherit;font-weight:800;font-size:15px;border:0;border-radius:10px;background:#4433bb;color:#fff;padding:0 16px;min-height:46px;cursor:pointer}.psq p{margin:6px 0 0;font-size:13px;color:#555c6b;word-break:keep-all}.psq .er{color:#b42318}';
   function mount(el, o) {
     o = o || {};
