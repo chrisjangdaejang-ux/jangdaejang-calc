@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=12"></script>
+<script src="../assets/check-core.js?v=13"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -340,6 +340,9 @@ async function findApt(query, locationHint) {
   /* 글에 쓴 지역(동·읍·면·리 / 시·군·구) 안에서 이름·차수가 맞는 단지가 딱 하나면 바로 고름(화면 실사용 시험 12/17: '[당산동] 강변래미안'도 매번 직접 골라야 했음) */
   const inReg = (dong || sgg) ? CK.inRegion(list, { dong, sgg }, locationHint.name, sggName) : [];
   if (inReg.length === 1 && list[0] !== inReg[0]) { list.splice(list.indexOf(inReg[0]), 1); list.unshift(inReg[0]); }
+  /* 이름이 맞는 단지가 여럿이면(다른 도시 같은 동·같은 이름 — 대전 중구 '용두'·서울 '용두아파트') 그 단지들을 이름이 전혀 다른 같은 동 단지보다 먼저 보여 줘요
+     (화면 실사용 시험 12/22: '용두동 용두' → 맨 위가 광주 '이안광주첨단아파트'이고 '용두'는 8개 중 7번째였음) */
+  if (inReg.length > 1) { const ord = CK.nameFirst(list, inReg); list.length = 0; list.push(...ord); }
   /* 그 지역에 비슷한 이름이 여럿이어도(화원태왕타운·화원삼주타운, 대송현대1·2, 푸른마을2·3·4) 글에 쓴 이름과 똑같은 단지가 딱 하나면 그것을 바로 골라요
      (화면 실사용 시험 12/19: 맨 위 후보가 다른 단지라 사람이 잘못 누르기 쉬웠음) */
   const exact = inReg.length > 1 && locationHint.name ? inReg.filter(d => [d.apt].concat(d.al || []).some(n => normN(n) === normN(locationHint.name))) : [];

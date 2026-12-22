@@ -389,6 +389,11 @@
     });
     return out.sort(function (a, b) { return b.sc - a.sc || (b.d.n || 0) - (a.d.n || 0); }).map(function (x) { return x.d; });
   }
+  /** 후보 목록에서 이름이 맞는 단지(inReg, 점수 순)를 앞으로 — 같은 동 이름 다른 단지보다 먼저(화면 실사용 시험 12/22 '용두동 용두' → '용두'가 7번째였음) */
+  function nameFirst(list, inReg) {
+    var hit = (inReg || []).filter(function (d) { return list.indexOf(d) >= 0; });
+    return hit.concat(list.filter(function (d) { return hit.indexOf(d) < 0; }));
+  }
   function inDong(groups, dong, name) { return dong ? inRegion(groups, { dong: dong }, name) : []; }
   function kmOf(a, b) { if (!a || !b) return null; var dx = (a[0] - b[0]) * 88.2, dy = (a[1] - b[1]) * 111; return Math.sqrt(dx * dx + dy * dy); }
   /** 근처 같은 평형대 단지 ㎡당 비교. xyOf(u) → [경도, 위도] 를 주면 같은 동만이 아니라 반경 R km 안 단지까지(다른 구 단지도 units 에 있으면 함께).
@@ -570,7 +575,7 @@
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
     prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
-    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
+    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameFirst: nameFirst, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_CHECK = API;
 })(typeof self !== 'undefined' ? self : this);
