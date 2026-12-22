@@ -585,7 +585,8 @@
         quick = sib.filter((x, i) => has[i]).map(([k, f, b]) => [`~${rg.short || rg.name}${dong ? ' ' + dong : ''} ${b}도 같은 기준으로 보여 줘`, `${b}도 보기`]);
         kindNote = BS && BS.KIND_NOTE ? [BS.KIND_NOTE[a.kind]].filter(Boolean) : undefined;
       }
-      return { ok: true, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
+      const tradeScope = codes.length === 1 && R.tradeWindow ? { code: codes[0], dong, ...R.tradeWindow } : null;
+      return { ok: true, tradeScope, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
   const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';
@@ -638,7 +639,9 @@
         const G = E && E.G, ex = G && G.extract ? G.extract(a.region, { sgg: (E && E.sggList) || [], sido: (E && E.sidoList) || [] }) : null;
         if (ex && ex.region && /^\d{5}$/.test(ex.region.code || '')) { code = ex.region.code; name = ex.region.name || ''; }
       }
-      const sidoShort = a.region ? RS.sidoOf(a.region) : '';
+      // 지역 코드를 받으면 등록된 지역명만 사용한다. 시·도 값도 같은 코드에서 찾는다.
+      if (!name && code && E && E.ix && E.ix.sgg) name = E.ix.sgg[code]?.name || '';
+      const sidoShort = !code && a.region ? RS.sidoOf(a.region) : '';
       if (!code && !((a.topic === 'bp' || a.topic === 'jacc') && sidoShort)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region || '' } };
       if (!code && a.topic === 'jacc') return jaccSido(RS, sidoShort);
       return RS.query({ topic: a.topic, code, name, sidoShort });
@@ -746,15 +749,39 @@
         return { ok: true, value: { head: '건설공사비지수(공사비 흐름 — 기준 시점 = 100)', nums, rows: [] }, basis: ['한국건설기술연구원 건설공사비지수(KOSIS)', '재건축·신축 분담금은 공사비 외 사업비·분양가·비례율에 따라 달라짐'], asOf, src: S };
       }
       if (a.topic === 'land') {
-        const L = D.land || {}, d = L.d || {}, key = sd && d[sd] ? sd : (d['전국'] ? '전국' : Object.keys(d)[0]); const o = d[key]; if (!o) return { ok: false, why: 'nodata' };
-        Object.entries(o).slice(0, 12).forEach(([k, v]) => rows.push([k, numKo(v)]));
-        return { ok: true, value: { head: `${key} 소유 구분별 토지(${L.per || ''})`, nums, rows }, basis: ['국토교통부 토지소유현황(KOSIS)'], asOf, src: S };
+        const L = D.land || {}, d = L.d || {};
+        // 청년 인구 조사표를 지역별 토지소유현황으로 오인하지 않는다.
+        const key = sd || '전국', o = d[key];
+        const region = String(a.region || '').trim();
+        const province = region.replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, '')
+          .replace(/^(경|충|전)[상청라]([남북])$/, '$1$2');
+        if (!o || code || (region && region !== '전국' && (!sd || sd !== province)) ||
+            /청년/.test(src.nm || '') || Object.keys(o).some(k => /청년/.test(k))) return { ok: false, why: 'nodata' };
+        Object.entries(o).slice(0, 12).forEach(([k, v]) => { if (Number.isFinite(v)) rows.push([k, numKo(v)]); });
+        if (!rows.length) return { ok: false, why: 'nodata' };
+        return { ok: true, value: { head: `${key} 소유 구분별 토지(${L.per || ''})`, nums, rows }, basis: [src.nm || '토지소유현황'], asOf, src: S };
       }
       if (a.topic === 'kicox') {
-        const K = D.kicox || {}, cols = K.cols || [], all = K.rows || []; if (!all.length) return { ok: false, why: 'nodata' };
-        const hit = sd || a.region ? all.filter(r => r.some(c => String(c).indexOf(sd || a.region) >= 0)) : all;
+        const K = D.kicox || {}, cols = K.cols || [], all = K.rows || [];
+        if (!all.length) return { ok: false, why: 'nodata' };
+        if (cols[0] === '단지유형' && cols[1] === '산업단지수') {
+          // 전국 파일 뒤쪽의 주석과 입주업체 표는 단지 수가 아니다.
+          if (code || (a.region && a.region !== '전국')) return { ok: false, why: 'nodata' };
+          for (const r of all) {
+            if (!/^(국가|일반|도시첨단|농공|총합)$/.test(r[0]) || !/^\d+$/.test(String(r[1]))) break;
+            rows.push([r[0], numKo(+r[1]) + '개']);
+            if (r[0] === '총합') break;
+          }
+          if (rows.length !== 5 || rows[4][0] !== '총합' || new Set(rows.map(r => r[0])).size !== 5 ||
+              all.slice(0, 4).reduce((n, r) => n + Number(r[1]), 0) !== +all[4][1]) return { ok: false, why: 'partial' };
+          return { ok: true, value: { head: '전국 유형별 산업단지 수', nums, rows },
+            basis: ['한국산업단지공단 전국산업단지현황통계'], asOf: (String(src.file || '').match(/\d{4}년\s*\d분기/) || [asOf])[0], src: S };
+        }
+        if (code) return { ok: false, why: 'nodata' };
+        const hit = a.region && a.region !== '전국' ? all.filter(r => r.some(c => String(c) === a.region)) : all;
+        if (!hit.length) return { ok: false, why: 'nodata' };
         hit.slice(0, 8).forEach(r => rows.push([String(r[0] || ''), cols.slice(1, 8).map((c, i) => `${c}: ${r[i + 1]}`).join(' · ').slice(0, 140)]));
-        return { ok: true, value: { head: `산업단지 현황${sd ? ` — ${sd}` : ''} (${hit.length}줄 중 일부)`, nums, rows }, basis: ['한국산업단지공단 전국산업단지현황통계'], asOf, src: S };
+        return { ok: true, value: { head: `산업단지 현황${sd ? ' — ' + sd : ''} (${hit.length}줄 중 일부)`, nums, rows }, basis: ['한국산업단지공단 전국산업단지현황통계'], asOf, src: S };
       }
       if (a.topic === 'live') {
         const W = (D.live || {}).weekday || {}, H = (D.live || {}).weekend || {}; if (!W.gu) return { ok: false, why: 'nodata' };
