@@ -19,6 +19,15 @@ assert.strictEqual(CK.tailNumOk('가락타운2', ['가락타운(2차)']), true);
 assert.strictEqual(CK.tailNumOk('무원마을8', ['무원마을8단지(대우)']), true);
 assert.strictEqual(CK.tailNumOk('잠실엘스', ['잠실엘스']), true, '끝 번호 없으면 늘 참');
 assert.strictEqual(CK.tailNumOk('빛가람엘에이치 1단지', ['빛가람엘에이치1단지']), true);
+/* ChatGPT 교차 검증(12/22 calc #526): 전국 보완 조회가 실패해 '가락타운3'(별명 가락타운2) 하나만 남으면 별명 덕에 바로 골랐음 → 본 이름 번호가 다르면 바로 고르지 않음 */
+assert.strictEqual(CK.tailNumClash('가락타운2', '가락타운3'), true);
+assert.strictEqual(CK.tailNumClash('가락타운2', '가락타운2'), false);
+assert.strictEqual(CK.tailNumClash('가락타운2', '가락타운(2차)'), false);
+assert.strictEqual(CK.tailNumClash('가락타운2', '가락타운'), false, '본 이름에 번호가 없으면 별명 대조에 맡김');
+assert.strictEqual(CK.tailNumClash('무원마을8', '무원마을8단지(대우)'), false);
+assert.strictEqual(CK.tailNumClash('잠실엘스', '잠실엘스2'), false, '글에 번호가 없으면 충돌 아님');
+assert.strictEqual(CK.tailNumClash('빛가람엘에이치 1단지', '빛가람엘에이치2단지'), true);
+assert(/CK\.tailNumClash\(locationHint\.name, selected\.apt\)/.test(html), '선택 분기에서 본 이름 번호 충돌을 막아야 함');
 assert(/const exactIn = \[\.\.\.byKey\.values\(\)\]\.some\(d => normN\(d\.apt\) === normN\(locationHint\.name\)\)/.test(html), '별명으로만 맞은 단지는 이름이 똑같은 단지로 셈하지 않아야 함');
 assert(/exactApt\.length \? exactApt/.test(html), '본 이름이 똑같은 단지를 먼저');
 assert(/CK\.tailNumOk\(locationHint\.name/.test(html), '끝 번호 다르면 바로 고르지 않음');
