@@ -274,6 +274,8 @@
     if (LAWNUM.test(body) && /(이하|초과|미만|이상)/.test(body) && !/(시세|호가|땅값|지가|매매가|거래가)/.test(body)) return false;   // '9억 원 이하 주택 …' 같은 법정 기준
     return SIDO_RX.test(body) || DEIX.test(body) || (toks || []).some(t => body.indexOf(t) >= 0);
   }
+  /* engine #440 P0: 판 값을 말하지 않았는데 '매도가가 취득가와 같다고 가정하면 양도세 0원'처럼 지어낸 판 값으로 세액을 말하는 문장 — 숫자 확인과 별개로 뺌 */
+  const SALE_ASSUME = /(매도가|양도가|파는\s*값|판\s*값|팔고|팔면|판다고|양도한다고)[^.!?\n]{0,60}(가정|임시로|라고\s*보면|이라면|라면|같다고|같은\s*금액)[^.!?\n]{0,80}(0원|발생하지\s*않|없어요|없습니다|없으므로|안\s*나와)|(가정|임시로)[^.!?\n]{0,40}(취득가와\s*(?:양도가|매도가)가?\s*같|차익이?\s*없)|(취득가|산\s*가격|산\s*값|매수가|매입가)[^.!?\n]{0,6}(와|과)\s*(같은|동일한)[^.!?\n]{0,30}(매도|팔|판다|양도)|(?:매매|양도)?차익[은이]?\s*없(?:으므로|어서|으니)[^.!?\n]{0,40}(0원|과세할|발생하지\s*않)/;
   function numGuard(text, sources, users) {
     const A = allowSet(sources), dropped = [], toks = placeTokens(users || (sources && sources.users) || []);
     A.add('3.3');   // 3.3㎡(평) 단위 숫자
@@ -281,6 +283,7 @@
       const parts = line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001');   // '1. ' 같은 목록 번호에서는 자르지 않음
       return parts.filter(p => {
         const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, '');       // 목록 번호는 숫자로 보지 않음
+        if (SALE_ASSUME.test(body) && !(users || []).some(u => /(같은\s*값|그대로|본전|산\s*값에\s*팔)/.test(String(u || '')))) { dropped.push({ s: p.slice(0, 80), n: ['판 값 가정'] }); return false; }
         if (!OURS.test(body) && !OURS_CALC.test(body) && !OURS_FUT.test(body) && !placePrice(body, toks)) return true;                                  // 집예보 출처 문장이 아니면 일반 답 그대로
         const bad = numsOf(body).filter(t => !A.has(nrm(t)));
         if (bad.length) { dropped.push({ s: p.slice(0, 80), n: bad.slice(0, 3) }); return false; }
@@ -304,7 +307,7 @@
     /* '가정: …'으로 시작하면 결론 문장을 앞으로(12/22 운영 재시험 TX1 — '가정: 전용 85㎡ 이하이고 …'가 첫 줄) */
     /* '가정: …'·'세법 기준일은 …'처럼 조건·기준 문장으로 시작하면 결론 문장을 앞으로(12/22 운영 재시험 TX1) */
     { const nl = t.indexOf('\n'), l0 = nl < 0 ? t : t.slice(0, nl), ss0 = l0.replace(/([.!?])\s+/g, '$1\u0001').split('\u0001'), META = /^\s*(?:\*\*)?(?:가정\s*[:：]|(?:세법\s*|계산\s*)?기준일[은는])/;
-      let k = 0; while (k < ss0.length - 1 && k < 3 && META.test(ss0[k])) k++;
+      let k = 0; while (k < ss0.length - 1 && k < 3 && META.test(ss0[k]) && !/\d[\d,]*\s*(?:억|만)?\s*원(?:이에요|입니다|이에요\.|으로\s*계산|예요)/.test(ss0[k])) k++;   // '가정: … 7,560만 원이에요'처럼 결론이 든 가정 문장은 그대로
       if (k > 0 && k < ss0.length) t = [ss0[k]].concat(ss0.slice(0, k).map(x => x.trim()), ss0.slice(k + 1)).join(' ') + (nl < 0 ? '' : t.slice(nl)); }
     if (t.length < 700) return t;
     const paras = t.split(/\n\s*\n/);
@@ -576,7 +579,7 @@
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
           const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);
-          const heavy = leadLost || G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
+          const heavy = leadLost || G.dropped.some(d => (d.n || [])[0] === '판 값 가정') || G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
           if (G.dropped.length && heavy && !fixed && round <= ROUNDS) {
             fixed = 1; if (sv) sv.reset(); dropped0 = G.dropped.slice(0, 6);
             const bad = []; G.dropped.forEach(d => (d.n || []).forEach(x => { if (bad.indexOf(x) < 0 && bad.length < 8) bad.push(String(x).replace(/[^\d.]/g, '').slice(0, 12)); }));
