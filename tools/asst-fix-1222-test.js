@@ -68,6 +68,11 @@ check('③ 구·시가 여럿인 경기도는 기존처럼 되묻기', (MK.regio
   const GCm = require('../assets/guide-core.js');
   check('⑨ 3천평·1만평·2천 평·1천 세대 → 금액 아님', ['강원도 홍천 임야 3천평에 전원주택 단지 개발 가능할까?', '제주 땅 1만평', '부지 2천 평', '1천 세대 단지'].every(q => !GCm.moneys(q).length));
   check('⑨ 돈은 그대로(5천만원·3천 있어·월세 50만 보증금 1천)', GCm.moneys('5천만원 대출')[0].v === 5000 && GCm.moneys('3천 있어')[0].v === 3000 && GCm.moneys('월세 50만 보증금 1천').map(x => x.v).join() === '50,1000');
+  check('⑧ "6억 매수, 지금 팔면"의 6억은 산 값(판 값 아님)', H.groundArgs('transfer_tax', { acq: '2012', acqp: 60000, salep: 60000, hh: 1 }, ['경기 성남 아파트 2012년 6억 매수, 지금 팔면 세금 얼마야?'], [], {}).miss.indexOf('salep') >= 0);
+  check('⑧ 사용자가 말하지 않은 판 값(앞 답의 예시 8억)은 쓰지 않음 · 시세 도구 금액은 씀', H.groundArgs('transfer_tax', { acq: '2018', acqp: 50000, salep: 80000, hh: 1 }, ['부산 해운대 아파트 2018년에 5억에 샀어. 1주택이야', '양도세 얼마야?'], [], {}).miss.indexOf('salep') >= 0
+    && H.groundArgs('transfer_tax', { acq: '2018', acqp: 50000, salep: 82000, hh: 1 }, ['해운대 ○○아파트 2018년에 5억에 샀어 지금 시세로 팔면?'], [{ tool: 'recent_trades', r: { ok: true, value: { price: 82000 } } }], {}).miss.indexOf('salep') < 0);
+  const g8 = L.numGuard('양도가를 알아야 계산할 수 있어요. 우선 12억 원에 팔고 사업용 토지라고 가정하면 취득가와 양도가가 같아 양도차익은 없으므로 양도세도 발생하지 않아요.\n매도가가 취득가인 12억 원과 같다고 임시 가정하면 계산상 양도세는 0원입니다.\n13억 원에 팔면 양도세는 2억 325만 원이에요.', ['2억 325만 13억 12억'], ['제주 임야를 2010년에 12억에 취득했는데 팔 예정이야']);
+  check('⑧ "매도가=취득가 가정 → 0원" 문장은 뺌, 사용자가 말한 판 값 계산은 그대로', g8.dropped.length === 2 && /13억 원에 팔면 양도세는 2억 325만 원/.test(g8.text), g8);
   /* ⑦ #440 계산표(calcView): 취득세·양도세가 계산 과정 전체를 표로(공제·과세표준·누진·지방세·합계) — 엔진 값 그대로 */
   const AT2 = require('../assets/assistant-tools.js'), TX = require('../tax/tax-engine.js'), EX = { T: TX, ADJ: { isAdjusted: () => false, info: () => null }, today: '2026-12-22' };
   const ra = AT2.TOOLS.acq_tax.run({ price: 60000, houses: 1, first: 'y' }, EX), cva = ra.value.calcView;

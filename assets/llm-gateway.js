@@ -274,6 +274,8 @@
     if (LAWNUM.test(body) && /(이하|초과|미만|이상)/.test(body) && !/(시세|호가|땅값|지가|매매가|거래가)/.test(body)) return false;   // '9억 원 이하 주택 …' 같은 법정 기준
     return SIDO_RX.test(body) || DEIX.test(body) || (toks || []).some(t => body.indexOf(t) >= 0);
   }
+  /* engine #440 P0: 판 값을 말하지 않았는데 '매도가가 취득가와 같다고 가정하면 양도세 0원'처럼 지어낸 판 값으로 세액을 말하는 문장 — 숫자 확인과 별개로 뺌 */
+  const SALE_ASSUME = /(매도가|양도가|파는\s*값|판\s*값|팔고|팔면|판다고|양도한다고)[^.!?\n]{0,60}(가정|임시로|라고\s*보면|같다고|같은\s*금액)[^.!?\n]{0,80}(0원|발생하지\s*않|없어요|없습니다|없으므로|안\s*나와)|(가정|임시로)[^.!?\n]{0,40}(취득가와\s*(?:양도가|매도가)가?\s*같|차익이?\s*없)/;
   function numGuard(text, sources, users) {
     const A = allowSet(sources), dropped = [], toks = placeTokens(users || (sources && sources.users) || []);
     A.add('3.3');   // 3.3㎡(평) 단위 숫자
@@ -281,6 +283,7 @@
       const parts = line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001');   // '1. ' 같은 목록 번호에서는 자르지 않음
       return parts.filter(p => {
         const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, '');       // 목록 번호는 숫자로 보지 않음
+        if (SALE_ASSUME.test(body) && !(users || []).some(u => /(같은\s*값|그대로|본전|산\s*값에\s*팔)/.test(String(u || '')))) { dropped.push({ s: p.slice(0, 80), n: ['판 값 가정'] }); return false; }
         if (!OURS.test(body) && !OURS_CALC.test(body) && !OURS_FUT.test(body) && !placePrice(body, toks)) return true;                                  // 집예보 출처 문장이 아니면 일반 답 그대로
         const bad = numsOf(body).filter(t => !A.has(nrm(t)));
         if (bad.length) { dropped.push({ s: p.slice(0, 80), n: bad.slice(0, 3) }); return false; }
