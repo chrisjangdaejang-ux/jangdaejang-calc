@@ -190,7 +190,7 @@ check('check/ 로 가는 곳: 첫 화면·내 집 시세·지도·상가·건물
 for (const [t, nm] of [['[화정동] 대송현대2 22평 13/23층 급매 1억 1,900 융자없음', '대송현대2'], ['신정동 푸른마을4 전용 85㎡ 14층 8억 3,500', '푸른마을4'], ['강화읍 갑곳리 유성1 23평 7,400만', '유성1'], ['급매2억 현대아파트 34평', '현대아파트'], ['잠실엘스 34평 25억', '잠실엘스']])
   check('이름에 붙은 단지 번호 유지: ' + t, C.parseListing(t).name, nm);
 check('이름 번호를 남겨도 금액은 그대로', C.parseListing('[화정동] 대송현대2 22평 13/23층 급매 1억 1,900 융자없음').price.price, 11900);
-check('check/: 비슷한 이름이 여럿이어도 글과 똑같은 이름이 하나면 바로 고름', /const exact = inReg\.length > 1 && locationHint\.name \?/.test(page) && /exact\.length === 1 \? exact\[0\] : null;/.test(page), true);
+check('check/: 비슷한 이름이 여럿이어도 글과 똑같은 이름이 하나면 바로 고름', /const exact = exactApt\.length \? exactApt : inReg\.length > 1 && locationHint\.name \?/.test(page) && /exact\.length === 1 \? exact\[0\] : null;/.test(page), true);
 
 const man = JSON.parse(read('manifest.webmanifest'));
 check('manifest: 공유 받기(share_target) GET → check/', man.share_target && [man.share_target.action, man.share_target.method, man.share_target.params], ['./check/', 'GET', { title: 'title', text: 'text', url: 'url' }]);

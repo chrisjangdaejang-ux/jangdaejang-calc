@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=12"></script>
+<script src="../assets/check-core.js?v=13"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -324,10 +324,12 @@ async function findApt(query, locationHint) {
      (화면 실사용 시험 12/19: 대전 목동 평화 1억 2,400 → 서울 목동 평화로 '약 92% 낮은 편'). 이때도 전국 목록에서 같은 동·이름 단지를 더 찾아 후보로 보여 줘요 */
   /* 이미 찾은 단지가 있을 때는 '다른 시·군·구'의 '이름이 똑같은' 단지만 더해요(같은 동네 비슷한 이름 단지까지 더하면 바로 고르던 것도 묻게 됨 — 화원삼주타운·대송현대2) */
   const wideOnly = byKey.size > 0, haveCodes = new Set([...byKey.values()].map(d => d.code));
-  if ((dong || sgg) && (!byKey.size || (dong && !sgg && !sido))) {
+  /* 이름이 똑같은 단지를 못 받았으면(글 '가락타운2' → 이름 찾기가 '가락타운3'만 줌 — 화면 실사용 시험 12/22) 같은 시·군·구 안의 이름이 똑같은 단지도 찾아 더해요 */
+  const exactIn = [...byKey.values()].some(d => normN(d.apt) === normN(locationHint.name));   // 별명으로만 맞은 단지('가락타운3' 별명 '가락타운2')는 셈하지 않음
+  if ((dong || sgg) && (!byKey.size || (dong && !sgg && !sido) || (locationHint.name && !exactIn))) {
     const A = window.JDJ_ASK, nameGroups = await A.nameGroups().catch(() => null);
     const light = nameGroups ? CK.inRegion([...nameGroups.values()], { dong, sgg }, locationHint.name, sggName).filter(d => matchesPlace(d) && matchesNumber(d))
-      .filter(d => !wideOnly || (!haveCodes.has(d.code) && normN(d.apt) === normN(locationHint.name))).slice(0, 6) : [];
+      .filter(d => !wideOnly || ((!haveCodes.has(d.code) || !exactIn) && normN(d.apt) === normN(locationHint.name))).slice(0, 6) : [];
     const sds = [...new Set(light.map(d => d.sd).filter(Boolean))];
     if (sds.length && A.loadSido) await Promise.all(sds.map(sd => A.loadSido(sd).catch(() => null)));
     const G = (A.groups && A.groups()) || new Map();
@@ -340,11 +342,17 @@ async function findApt(query, locationHint) {
   /* 글에 쓴 지역(동·읍·면·리 / 시·군·구) 안에서 이름·차수가 맞는 단지가 딱 하나면 바로 고름(화면 실사용 시험 12/17: '[당산동] 강변래미안'도 매번 직접 골라야 했음) */
   const inReg = (dong || sgg) ? CK.inRegion(list, { dong, sgg }, locationHint.name, sggName) : [];
   if (inReg.length === 1 && list[0] !== inReg[0]) { list.splice(list.indexOf(inReg[0]), 1); list.unshift(inReg[0]); }
+  /* 이름이 맞는 단지가 여럿이면(다른 도시 같은 동·같은 이름 — 대전 중구 '용두'·서울 '용두아파트') 그 단지들을 이름이 전혀 다른 같은 동 단지보다 먼저 보여 줘요
+     (화면 실사용 시험 12/22: '용두동 용두' → 맨 위가 광주 '이안광주첨단아파트'이고 '용두'는 8개 중 7번째였음) */
+  if (inReg.length > 1) { const ord = CK.nameFirst(list, inReg); list.length = 0; list.push(...ord); }
   /* 그 지역에 비슷한 이름이 여럿이어도(화원태왕타운·화원삼주타운, 대송현대1·2, 푸른마을2·3·4) 글에 쓴 이름과 똑같은 단지가 딱 하나면 그것을 바로 골라요
      (화면 실사용 시험 12/19: 맨 위 후보가 다른 단지라 사람이 잘못 누르기 쉬웠음) */
-  const exact = inReg.length > 1 && locationHint.name ? inReg.filter(d => [d.apt].concat(d.al || []).some(n => normN(n) === normN(locationHint.name))) : [];
+  const exactApt = inReg.length > 1 && locationHint.name ? inReg.filter(d => normN(d.apt) === normN(locationHint.name)) : [];   // 본 이름이 똑같은 단지를 별명이 같은 단지보다 먼저(12/22 가락타운2)
+  const exact = exactApt.length ? exactApt : inReg.length > 1 && locationHint.name ? inReg.filter(d => [d.apt].concat(d.al || []).some(n => normN(n) === normN(locationHint.name))) : [];
   if (exact.length === 1 && list[0] !== exact[0]) { list.splice(list.indexOf(exact[0]), 1); list.unshift(exact[0]); }
-  const selected = selectionIsClear ? list[0] : inReg.length === 1 ? inReg[0] : exact.length === 1 ? exact[0] : null;
+  let selected = selectionIsClear ? list[0] : inReg.length === 1 ? inReg[0] : exact.length === 1 ? exact[0] : null;
+  /* 글 이름 끝 번호('가락타운2')와 고른 단지 번호('가락타운3')가 다르면 바로 고르지 않고 물어요(화면 실사용 시험 12/22) */
+  if (selected && !CK.tailNumOk(locationHint.name, [selected.apt].concat(selected.al || []))) selected = null;
   S.hint = (r && r.hint) || null;
   return { list: list.slice(0, 8), selected };
 }
