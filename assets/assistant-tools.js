@@ -48,31 +48,27 @@
   function danjiText(t, AC) { AC = AC || req('./ask-core.js'); return AC && AC.nameText ? AC.nameText(t) : { name: '', hint: null }; }
   const sdOf = code => /^11/.test(code) ? '서울' : /^41/.test(code) ? '경기' : /^28/.test(code) ? '인천' : '그 밖의 지역';
 
-  /* 단지 찾기: 이름 → 한 곳(시·군·구·동 함께) 또는 후보 여럿(되묻기)
-     같은 이름 단지가 여럿이어도 한 곳의 거래가 다음 곳의 2배 이상(10건 이상)이면 그 단지로 먼저 보고 value.note 로 알림
-     (12/16 실제 AI 시험 coverage-v1 C057 '은마 전세가율 얼마예요' — 강남구 대치동 은마 202건·대구 태전동 은마 1건인데 되묻고 미룸) */
-  TOOLS.danji_find = { t: '단지 찾기', d: '단지 이름이 들어간 질문(시세·매매·전세·전세가율·최고가·비교)이면 지역 시세 도구(market_lookup)보다 먼저 이 도구로 단지를 찾고, 그 결과(value)를 recent_trades·danji_compare 의 danji·a·b·c 인자에 그대로 넣어요. value.note 가 있으면(같은 이름 단지가 여럿이라 거래가 가장 많은 곳으로 고름) 답에 그 사실을 한 줄로 전하고 되묻지 말고 바로 답해요. name 에는 사용자가 말한 단지 이름만.',
+  /* 단지 찾기: 정확한 이름 또는 공용 정규화 별칭만 확정. 거래량 우세·오타 후보는 사용자 확인. */
+  TOOLS.danji_find = { t: '단지 찾기', d: '단지 이름이 들어간 질문(시세·매매·전세·전세가율·최고가·비교)이면 지역 시세 도구(market_lookup)보다 먼저 이 도구로 단지를 찾고, 그 결과(value)를 recent_trades·danji_compare 의 danji·a·b·c 인자에 그대로 넣어요. 후보가 여러 곳이거나 이름이 다르면 정확한 단지를 사용자에게 확인하세요. 후보를 임의 선택하지 마세요. name 에는 사용자가 말한 단지 이름만.',
     args: { name: { type: 'str', req: 1 } },
     async run(a, E) {
       const r = await E.findDanji(a.name);
       const sg = c => (E.sggName && E.sggName(c)) || '';
       if (!r || (!r.pick && !(r.cands || []).length)) return { ok: false, why: 'notfound', value: { name: a.name } };
-      let pick = r.pick, note = '';
-      if (!pick) {
-        const cs = (r.cands || []).slice().sort((x, y) => (+y.n || 0) - (+x.n || 0)), top = cs[0], nx = cs[1];
-        const nm = x => String((x && x.apt) || '').replace(/[\s\-·()]/g, '').toLowerCase(), same = top && cs.every(x => nm(x) === nm(top));   // 이름이 똑같은 단지들일 때만(비슷한 다른 이름 후보는 그대로 되묻기)
-        if (same && +top.n >= 10 && (!nx || +top.n >= (+nx.n || 0) * 2)) {
-          pick = top;
-          note = `'${a.name}' 이름의 단지가 ${cs.length}곳이라 최근 거래가 가장 많은 ${sg(top.code)} ${top.dong} ${J0(top.apt)} 먼저 봤어요(다른 곳: ${cs.slice(1, 3).map(d => `${sg(d.code) || sdOf(d.code)} ${d.dong}`.trim()).join('·')}) — 다른 단지면 알려 주세요`;
-        }
-        else return { ok: false, why: 'many', value: { name: a.name, cands: r.cands.slice(0, 4).map(d => ({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), n: d.n })) } };
+      // Unconfirmed alternatives are suggestions, never a successful identity.
+      const candidates = [r.pick, ...(r.cands || [])].filter(Boolean);
+      const M = E.M || root.JDJ_MINE || req('./mine-core.js');
+      const norm = x => M && M.normName ? M.normName(x) : String(x || '').replace(/[\s\-·()]/g, '').replace(/아파트/g, '').toLowerCase();
+      const sameName = d => [d.apt, [d.dong, d.apt].join(' '), [String(d.dong || '').replace(/동$/, ''), d.apt].join(' '), [sg(d.code), d.dong, d.apt].join(' ')].some(n => norm(n) === norm(a.name));
+      const pick = r.pick;
+      if (!pick || r.dominant || !sameName(pick)) {
+        return { ok: false, why: 'many', value: { name: a.name, cands: candidates.slice(0, 6).map(d => ({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), n: d.n })) },
+          ask: { key: 'pick', t: '정확한 단지를 확인해 주세요. 지역과 단지 이름(차수 포함)이 맞나요?' } };
       }
       const d = pick;
-      if (!note && r.dominant) note = `'${a.name}' 이름의 단지가 여러 곳이라 최근 거래가 가장 많은 ${sg(d.code)} ${d.dong} ${J0(d.apt)} 먼저 봤어요 — 다른 단지면 알려 주세요`;
-      const value = { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), said: a.name, n: d.n, loose: !!r.loose };
-      if (note) value.note = note;
+      const value = { code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, sd: d.sd, gu: sg(d.code), said: a.name, n: d.n };
       return { ok: true, value,
-        basis: [`'${a.name}' → ${sg(d.code)} ${d.dong} ${d.apt}(국토교통부 실거래 신고 이름)`], asOf: E.dataAt || '', assume: note ? ['같은 이름 단지 중 거래가 가장 많은 곳으로 골랐어요'] : r.loose ? [`이름이 똑같은 단지가 없어 가장 비슷한 ${sg(d.code)} ${d.dong} ${J0(d.apt)} 골랐어요 — 다른 단지면 알려 주세요`] : [], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+        basis: [`'${a.name}' → ${sg(d.code)} ${d.dong} ${d.apt}(국토교통부 실거래 신고 이름)`], asOf: E.dataAt || '', assume: [], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
 
   /* 같은 평형 전세(공개 전월세 자료 rent/{구}.json — 화면 asst-card.js jeonse 와 같은 칸): 최근 전세 중간값·전세가율.
@@ -93,17 +89,14 @@
     if (!now && !out.ratio) return null;
     return out;
   }
-  /** 같은 단지 행 찾기: 구 코드·동·이름·지번이 모두 맞는 행, 없으면 구 코드·이름만 맞는 행(지번·동을 AI 가 다르게 옮겼을 때 — 지번 묶음이 여럿이면 거래가 가장 많은 묶음) */
+  /** Match exact complex identity. Do not substitute another dong or parcel. */
   function danjiRows(units, d) {
-    const all = (units || []).filter(u => u && u[0] === d.code);
-    let rows = all.filter(u => u[1] === d.dong && u[2] === d.apt && (!d.jibun || String(u[8]) === String(d.jibun)));
-    if (rows.length) return { rows, fixed: false };
-    const nm = all.filter(u => u[2] === d.apt);
-    if (!nm.length) return { rows: [], fixed: false };
-    const g = new Map(); nm.forEach(u => { const k = u[1] + '|' + u[8]; if (!g.has(k)) g.set(k, []); g.get(k).push(u); });
-    rows = [...g.values()].sort((x, y) => y.reduce((s, u) => s + (+u[5] || 0), 0) - x.reduce((s, u) => s + (+u[5] || 0), 0))[0];
-    return { rows, fixed: true };
+    if (!d || !d.dong || !d.apt) return { rows: [], fixed: false };
+    const rows = (units || []).filter(u => u && u[0] === d.code && u[1] === d.dong && u[2] === d.apt && (!d.jibun || String(u[8]) === String(d.jibun)));
+    if (!d.jibun && new Set(rows.map(u => String(u[8] || ''))).size > 1) return { rows: [], fixed: false };
+    return { rows, fixed: false };
   }
+
 
   /* 최근 실거래: 단지 → 평형 하나(말한 평형, 없으면 84㎡대) 최근 3개월 중간값·최근 거래 3건·1년 범위 + 같은 평형 전세 중간값·전세가율(jeonseRatio)
      12/16 coverage-v1 C013 '래미안대치팰리스 최고가' nodata: 84㎡대가 최근 3개월 거래가 없어(대치동 토지거래허가) 3개월 중간값 0 → 실패로 끝남.

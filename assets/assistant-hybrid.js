@@ -477,6 +477,40 @@
     }
     return pk;
   }
+  // Preserve the explicit subject before model arguments reach the shared calculator.
+  function taxSubject(t) {
+    let q = String(t || '').split(/아니(?:고|라|구)|말고/).pop();
+    q = q.replace(/(?:무|다|\d+\s*|[한두세]\s*)주택자?/g, '');
+    const kinds = [];
+    const add = (k, re) => { if (re.test(q)) kinds.push(k); };
+    add('comm', /상가|근린생활|근생|사무실/);
+    add('building', /통건물|빌딩|꼬마빌딩|건물/);
+    add('land', /토지|임야|나대지|땅/);
+    add('farmland', /농지|논밭/);
+    add('offi', /오피스텔/);
+    add('apt', /아파트/);
+    add('villa', /빌라|다세대|연립/);
+    add('dandok', /단독/);
+    add('dagagu', /다가구/);
+    if (/주택/.test(q) && !kinds.some(k => ['apt','villa','dandok','dagagu'].includes(k))) kinds.push('apt');
+    // '상가 건물' and '단독주택' are common single-subject phrases.
+    if (/상가\s*건물/.test(q) && kinds.includes('comm')) kinds.splice(kinds.indexOf('building'), 1);
+    return kinds.length === 1 ? kinds[0] : kinds.length > 1 ? 'ambiguous' : '';
+  }
+  function bindTaxSubject(name, args, subject) {
+    if (!['acq_tax','transfer_tax'].includes(name) || !subject) return { args };
+    if (subject === 'ambiguous' || (name === 'transfer_tax' && subject === 'offi')) return { ask: '어떤 부동산의 세금을 계산할까요? 종류와 실제 용도를 확인해 주세요.' };
+    const a = Object.assign({}, args);
+    const nonhouse = ['comm','building','land','farmland','offi'].includes(subject);
+    if (nonhouse) {
+      a.kind = subject;
+      // Legacy required count is not a factual house count and is ignored by non-house engines.
+      if (name === 'acq_tax') { a.houses = 1; delete a.temp; delete a.first; }
+      else { a.hh = 1; delete a.rs_months; delete a.live; }
+    } else if (name === 'acq_tax') a.kind = subject;
+    else delete a.kind;
+    return { args: a };
+  }
   function groundArgs(name, args, texts, prior, ctx) {
     const y0 = +String((ctx && ctx.today) || '').slice(0, 4) || 0;
     const T = TL(), spec = (T.TOOLS[name] || {}).args || {}, out = {}, miss = [];
@@ -534,7 +568,7 @@
         ok = moneyOk && (rest.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(?:\.\d+)?/g) || []).every(d => allN.indexOf(d) >= 0 || priorNums.has(+d) || +d === y0 || said.has(+d) || asMoney(d) || KC.indexOf(+d) >= 0 || (name === 'calc_card' && derived(d)));
       }
       /* 단지: 앞 danji_find 결과이거나, 같은 이름 후보가 여럿(many)일 때 그 후보 중 하나(12/16 일반 AI 비교 — '은마 전세가율'에서 AI 가 후보 중 대치동 은마를 골랐는데 막혀 되물음) */
-      else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && ((p.r.ok && p.r.value.code === v.code && p.r.value.apt === v.apt) || (p.r.why === 'many' && p.r.value && Array.isArray(p.r.value.cands) && p.r.value.cands.some(c => c.code === v.code && c.apt === v.apt && (!v.dong || c.dong === v.dong)))));
+      else if (sp.type === 'danji') ok = !!v && prior.some(p => p.tool === 'danji_find' && p.r && p.r.ok && ['code','dong','apt','jibun'].every(k => String(p.r.value[k] || '') === String(v[k] || '')));
       /* 면적: '30평대'(흔히 전용 84㎡)·'20평대'(59㎡)·'40평대'(114㎡) — 12/16 일반 AI 비교 '송파구 30평대 전세 8억'이 area 84 로 막힘 */
       else if (sp.type === 'int' && (k === 'area' || k === 'new_area') && (() => { const PD = { 1: [39, 49], 2: [59], 3: [84], 4: [114, 135], 5: [135, 165] }, all = texts.join(' '); let hit = false; (all.match(/([1-5])0\s*평\s*대/g) || []).forEach(m => { (PD[+/([1-5])/.exec(m)[1]] || []).forEach(a => { if (Math.abs(+v - a) / a <= 0.1) hit = true; }); }); return hit; })()) ok = true;
       else if (sp.type === 'int') ok = (texts.join(' ').match(/\d+(?:\.\d+)?/g) || []).some(d => +d === +v) || priorNums.has(+v) || grounded('hh', v, texts) || ((k === 'area' || k === 'new_area') && grounded('area', v, texts)) || (k === 'year' && (+v === y0 || grounded('year', v, texts, ctx)));   // '34평' → 84㎡ · 올해(과세 연도)
@@ -574,6 +608,12 @@
           const uw = texts.join(' ').split(/[\s,.?!]+/).map(flatOf).filter(w => w.length >= 3).map(w => w.replace(/(시세|실거래|전세|매매|아파트|은|는|이|가|을|를|의)$/, '')); if (uw.some(w => lev1(w, flatOf(String(v))))) ok = true; }
         if (!ok && (k === 'place' || k === 'name' || k === 'station')) { const ws = String(v).split(/\s+/).filter(Boolean); if (ws.length && ws.every(w => { const c = flatOf(w).replace(/(역|선|노선|지구|단지|아파트|신도시)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; })) ok = true; }
       }
+      if (name === 'danji_find' && k === 'name') {
+        const phases = (String(texts[0] || '').match(/\d+\s*(?:차|단지)/g) || []).map(flatOf);
+        const proposed = (String(v || '').match(/\d+\s*(?:차|단지)/g) || []).map(flatOf);
+        if (phases.length === 1 && !proposed.includes(phases[0])) ok = false;
+        if (phases.length && proposed.some(p => !phases.includes(p))) ok = false;
+      }
       if (ok) out[k] = v; else miss.push(k);
     }
     /* 거래량 종류는 사용자가 이번에 말한 부동산 종류와 같아야 함(대표 12/14 09:57 '세종시 토지거래는 요즘 많이 거래되?' → AI 가 kind house 로 불러 단독·다가구 숫자로 답한 오답).
@@ -609,7 +649,7 @@
     for (const x of results) if (x.tool === 'future_plans' && x.r && x.r.ok) (x.r.value.alts || []).forEach(a => put(`${a.top.apt}(${a.station}) 단지 정보`, a.href));
     for (const x of results) if (x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.links)) x.r.value.links.forEach(l => { if (l && l.href && !/^javascript:/i.test(l.href)) put(l.t, l.href); });   // 규칙 상담 도구 카드의 화면 링크(같은 단지·지역 상세)
     const blk = x => !!(x && x.r && x.r.value && x.r.value.scopeBlock);   // calc #385: 주택 매매 도구를 막고 안내로 바꾼 결과에는 주택 대출 계산기·지도 링크를 붙이지 않음
-    for (const x of results) if (x.r && x.r.ok && TOOL_LINK[x.tool] && !blk(x)) put(TOOL_LINK[x.tool][0], TOOL_LINK[x.tool][1]);
+    for (const x of results) if (x.r && x.r.ok && TOOL_LINK[x.tool] && !blk(x)) put(TOOL_LINK[x.tool][0], ['acq_tax','transfer_tax'].includes(x.tool) && x.r.value && ['comm','building','land','farmland','offi'].includes(x.r.value.kind) ? 'tax/#kind' : TOOL_LINK[x.tool][1]);
     if (!L.length && results.some(x => x && x.r && x.r.ok && x.tool !== 'rule_info' && x.tool !== 'consult_topic' && !blk(x))) put('지도에서 찾아보기', 'map/');   // 12/15 홈 확인: 용어 설명(전세가율이 뭐예요?)에도 '지도에서 찾아보기'가 붙던 것 — 자료 도구를 쓴 답에만
     return L;
   }
@@ -690,11 +730,13 @@
         return out('loan/' + (q ? '?' + q : '') + (a.income ? '#i=' + a.income : ''), sum);
       }
       case 'transfer_tax': {
+        if (a.kind) return out('tax/#kind', [a.acqp ? `산 가격 ${won(a.acqp)}` : '', a.salep ? `팔 가격 ${won(a.salep)}` : '']);
         const sd = rg && rg.code ? T.sdOf(rg.code) : '', gu = rg && rg.code ? (rg.name || '').split(' ').pop() : '';
         sum.push(a.acq ? `산 때 ${whenKo(a.acq)}` : '', a.acqp ? `산 가격 ${won(a.acqp)}` : '', a.salep ? `팔 가격 ${won(a.salep)}` : '', a.hh ? `우리 세대 ${a.hh}주택` : '', a.rs_months != null ? `실제로 산 기간 ${a.rs_months}개월` : a.live === 'acq' ? '산 날부터 쭉 거주' : '', rgName);
         return out('tax/#' + hs('cgt', { ad: isoD(a.acq), ap: a.acqp, sp: a.salep, hs: a.hh, rm: a.rs_months, sd: sd && sd !== '그 밖의 지역' ? sd : '', gu: sd && sd !== '그 밖의 지역' ? gu : '' }), sum);
       }
       case 'acq_tax': {
+        if (['comm','building','land','farmland','offi'].includes(a.kind)) return out('tax/#kind', [a.price ? `매입 가격 ${won(a.price)}` : '']);
         sum.push(a.price ? `집값 ${won(a.price)}` : '', a.houses ? `사고 나면 ${a.houses}주택` : '', a.over85 === 'y' ? '전용 85㎡ 초과' : '', a.first === 'y' ? '생애최초' : '', rgName);
         return out('tax/#' + hs('acq', { pr: a.price, n: a.houses, o85: a.over85 === 'y' ? 1 : '', fh: a.first === 'y' ? 1 : '' }), sum);
       }
@@ -977,17 +1019,25 @@
   const AI_SELF = { market_lookup: 1 };
   async function chatAnswer(gw, E, t, info, hst) {
     const shopOnly = shopRequest(t, info);
+    const directTax = /취득세|양도세|양도소득세/.test(t);
+    const userTurns = ((info && info.users) || (info.turns || []).filter(x => x && x.r === 'u').map(x => x.t)).filter(x => String(x).trim() !== String(t).trim());
+    const lastTax = [...userTurns].reverse().find(x => /취득세|양도세|양도소득세/.test(x));
+    const taxTarget = taxSubject(t) || (directTax && lastTax ? taxSubject(lastTax) : '');
+    const strictTax = directTax && ['comm','building','land','farmland','offi','ambiguous'].includes(taxTarget);
     const T = TL(), card = (info.turns || []).filter(x => x && x.k === 'card').map(x => String(x.t || ''));
     const texts = [t].concat((info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).concat(Array.isArray(info.users) ? info.users.map(String).slice(-40) : []).concat(card), prior = [];   // 대화 전체 사용자 말도 근거(최근 6줄 밖 연봉·현금 — 도구 인자에서 빠지지 않게)
     const used = [];   // 이번 답에 부른 도구와 사용자가 말한 인자(조건 직접 입력해서 찾기)
     const CF = info.ctxCard || null;   // 이번 말이 가리키는 소식 카드 사실(asst-card pick) — 같은 이름 단지 여럿이면 그 카드 단지로
-    const p0 = Date.now(), pre = info.noPre ? [] : (await preTools(t, info, E).catch(() => [])).filter(p => (!shopOnly || p.tool !== 'budget_search') && !AI_SELF[p.tool]), preMs = Date.now() - p0;   // v18 미리 계산(0원) · AI_SELF: AI 가 직접 부르는 조회(규칙 카드 먼저 붙이지 않음)
+    const p0 = Date.now(), pre = info.noPre || strictTax ? [] : (await preTools(t, info, E).catch(() => [])).filter(p => (!shopOnly || p.tool !== 'budget_search') && !AI_SELF[p.tool]), preMs = Date.now() - p0;   // v18 미리 계산(0원) · AI_SELF: AI 가 직접 부르는 조회(규칙 카드 먼저 붙이지 않음)
     /* calc #385 배포차단(12/19 실제 AI 시험 MX029·MX032): 대화 전체로 확정한 거래 범위 — 상가·건물·토지·오피스텔 매수나 전세·월세 보증금(임차)이면
        주택 매매 전용 도구(loan_limit·afford·계산기 카드의 주택 대출 시나리오)를 부르지 않고 확인 방법·조건부 안내로. 주택 매수면 지역 구분·금액 역할을 대화 기준으로 바로잡음 */
     const DS = DSC(), scope = DS ? scopeOf(t, info, E) : null, blk = DS && scope ? DS.blockOf(scope) : '';
     pre.forEach(p => prior.push({ tool: p.tool, r: p.r }));
     if (typeof info.onPre === 'function') { const pc = preCard(pre); if (pc) try { info.onPre(pc); } catch (e) { /* 화면 쪽 실패는 답에 영향 없음 */ } }   // v20 먼저 보여 주기
     const r = await gw.chat({ text: t, turns: info.turns || [], pending: null, tools: T.NAMES, today: E.today, hq: info.hq || '', known: info.parcelQ ? '' : knownOf(t, info), ctab: info.parcelQ ? '' : ctabOf(t, info, E), pre, preMs }, async (name, args) => {   // parcelQ: 새 주소 질문 — 앞 대화의 금액 조건표는 보내지 않음(대화는 보냄)
+      if (strictTax && ['calc_card','consult_topic','rule_info'].includes(name) && /취득세|양도세|양도소득세/.test(String(args && args.q || ''))) {
+        const rr = { ok: false, why: 'typed_tax_required', need: ['kind'], ask: { t: '부동산 종류가 확인된 취득세·양도세 계산 도구를 사용해 주세요.' } }; prior.push({ tool: name, r: rr }); return rr;
+      }
       if (shopOnly && name === 'budget_search') return { ok: false, why: 'non_housing_search', need: ['상업용 조건을 유지하세요. 주택 검색 결과로 대체하지 말고 상업용 자료의 확인 범위와 추가 확인 방법을 안내하세요.'] };
       if (blk && DS.HOUSE_BUY_TOOLS[name]) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }   // calc #385: 한도 숫자 없이 안내
       /* calc #385(ChatGPT 12/20 06:33 MX029#2): 막힌 대화(상가·임차)라도 '금리가 오르면 이자가 얼마나 늘어요'는 부동산 종류와 무관한 단순 이자 계산 — 한도 안내로 바꾸지 않고 규칙 안내(rule_info rate_rise)로 */
@@ -1020,6 +1070,12 @@
         const opt = k => sp[k] && !sp[k].req && !AS[sp[k].type];
         if (g.miss.every(k => sp[k] && (AS[sp[k].type] || opt(k)))) { asmK = g.miss.slice(); g.args = Object.assign({}, g.args); g.miss.forEach(k => { if (AS[sp[k].type]) g.args[k] = args[k]; }); g.miss = []; assumed = asm; } }
       else if (asm) assumed = assumed ? assumed + ' · ' + asm : asm;
+      if (name === 'acq_tax' || name === 'transfer_tax') {
+        const bind = bindTaxSubject(name, g.args, taxTarget);
+        if (bind.ask) { const rr = { ok: false, why: 'ask_user', need: ['kind'], ask: { key: 'kind', t: bind.ask } }; prior.push({ tool: name, r: rr }); return rr; }
+        g.args = bind.args;
+        if (['comm','building','land','farmland','offi'].includes(taxTarget)) g.miss = g.miss.filter(k => !['kind','hh','houses','live','rs_months','temp','first'].includes(k));
+      }
       { const ua = Object.assign({}, g.args); asmK.forEach(k => { delete ua[k]; }); used.push({ tool: name, args: saidArgs(name, ua, texts) }); }   // '조건 직접 입력해서 찾기' — 가정값 빼고 사용자 값만
       /* calc #385: 막힌 대화(상가 매수·임차 보증금)에서 계산기·상담 카드의 대출 질문이 근거 확인에 걸리면 되묻기 대신 같은 안내 */
       const loanQ = q => /(대출|한도|LTV|DSR|빌릴|융자)/i.test(String(q || '')) && !/(월\s*상환|원리금|상환액|이자\s*(얼마|차이))/.test(String(q || ''));
@@ -1031,7 +1087,6 @@
       /* 계산기 문장(q)은 assume 의 가정 값을 함께 읽게 덧붙임(12/16 재시험 — 가정은 assume 에만 적고 q 에는 없어 calc_card need) */
       if (assumed && g.args && typeof g.args.q === 'string' && g.args.q.indexOf(assumed) < 0) g.args = Object.assign({}, g.args, { q: (g.args.q + ' (' + assumed + ')').slice(0, 300) });
       /* 상가·건물·오피스텔·토지 취득세를 주택 세율 도구(acq_tax)로 부르면 1~3%로 틀림 → 주택 아님 4.6% 안내(rule_info)로(부동산 종류×세금 조합 점검 12/11 — '상가 5억 취득세'가 550만 원으로 나옴) */
-      if (name === 'acq_tax' && nonRes(t)) { const rr = await T.run({ id: 'c', tool: 'rule_info', args: { q: /취득세/.test(t) ? t : t + ' 취득세' } }, E); if (rr && rr.ok) { prior.push({ tool: 'rule_info', r: rr }); return rr; } }
       /* 순위 기간(상식 시험 12/18 — '올해·최근 3개월·작년'을 물어도 늘 최근 1년으로 찾던 것): 이번 말에 기간이 있으면 그 기간, '그다음은?'처럼 종류·기간 없이 이어 물으면 앞에서 말한 기간 */
       if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
@@ -1054,6 +1109,24 @@
       prior.push({ tool: name, r: res }); return res;
     });
     if (!r || !r.ok) return { fallback: (r && r.why) || 'chat', lat: r && r.lat };
+    if (strictTax) {
+      const tool = /취득세/.test(t) && !/양도세|양도소득세/.test(t) ? 'acq_tax' : 'transfer_tax';
+      const match = (r.results || []).filter(x => x.tool === tool && x.r && x.r.ok && x.r.value && x.r.value.kind === taxTarget).pop();
+      if (match) {
+        const x = match.r, labels = { comm:'상가', building:'건물', land:'토지', farmland:'농지', offi:'오피스텔' };
+        r.text = `${labels[taxTarget]} ${tool === 'acq_tax' ? '취득세' : '양도세'} 계산 결과: **${Number(x.value.total_won).toLocaleString('ko-KR')}원**\n\n${(x.basis || []).join('\n')}\n\n${(x.assume || []).join('\n')}`;
+        r.results = [match];
+      } else {
+        r.text = '부동산의 종류와 계산 조건을 확인한 뒤 정확한 세금을 계산해 드릴게요. ' + (taxTarget === 'ambiguous' || taxTarget === 'offi' ? '계산할 부동산의 종류와 실제 용도를 알려 주세요.' : '매입·매도 금액과 필요한 날짜를 알려 주세요.');
+        r.results = [];
+      }
+    }
+    const unresolved = (r.results || []).find(x => x.tool === 'danji_find' && x.r && !x.r.ok && x.r.why === 'many');
+    if (unresolved && !(r.results || []).some(x => x.tool === 'danji_find' && x.r && x.r.ok)) {
+      const cs = unresolved.r.value && unresolved.r.value.cands || [];
+      r.text = '말씀하신 단지를 정확히 확인하지 못했어요. 다른 단지의 시세를 대신 보여 드리지 않을게요.\n\n' + cs.map(d => '- ' + [d.gu, d.dong, d.apt].filter(Boolean).join(' ')).join('\n') + '\n\n어느 지역의 어떤 단지인지 확인해 주세요.';
+      r.results = [unresolved];
+    }
     const rs = r.results.map(x => x.r);
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
@@ -1519,7 +1592,7 @@
     + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}'
     + '.hy{font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#191F28;font-variant-numeric:tabular-nums;letter-spacing:-.012em}.hy h3{font-size:17px;line-height:1.45;font-weight:700;letter-spacing:-.025em;margin:0 0 10px;overflow-wrap:anywhere}.hy-ai p,.hy-ai ul,.hy-ai ol{font-size:16px;line-height:1.75;font-weight:400;color:#191F28}.hy-ai p{margin:0 0 12px}.hy-ai li{margin-bottom:6px}.hy-ai .hy-lead{padding:12px 14px;background:#F4F3FF;color:#191F28;border-left:3px solid #4338CA}.hy-ai .hy-lead p{font-size:17px;font-weight:500;line-height:1.65;margin:0}.hy-ai .hy-lead b{font-size:1.06em;color:#332B92;font-weight:750}.hy-ai .hy-section-title{margin:16px 0 8px;color:#191F28;font-size:17px;line-height:1.5;font-weight:750}.hy-ai .hy-miss{background:#FFF7E6;color:#493000;border-left:3px solid #B45309;font-size:15px;line-height:1.6}.hy-ai .hy-evidence .hy-m,.hy-ai .hy-m,.hy-m{font-size:13px;color:#4E5968;line-height:1.55}.hy-ai .hy-m a{color:#3730A3}.hy-n{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:8px}.hy-n div{padding:12px;background:#F7F8FA;border:1px solid #E9EBF0;min-width:0}.hy-n dt{font-size:13px;font-weight:500;color:#4E5968}.hy-n dd{font-size:19px;font-weight:750;color:#191F28;line-height:1.4;letter-spacing:-.025em}.hy-n small{font-size:13px;color:#4E5968}.hy-tw{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}.hy-tw:focus-visible{outline:2px solid #4338CA;outline-offset:2px}.hy-t2,.hy-calc-t{font-size:14px;line-height:1.55}.hy-t2 caption,.hy-calc-t caption{font-size:15px;color:#191F28;font-weight:700;text-align:left;padding:0 0 8px}.hy-t2 thead th,.hy-mdtable thead th{background:#F4F3FF;color:#3730A3;font-size:13px;white-space:normal}.hy-t2 th,.hy-t2 td,.hy-calc-t th,.hy-calc-t td{padding:10px 8px;overflow-wrap:anywhere;white-space:normal;word-break:keep-all}.hy-t2 td{font-weight:650;color:#191F28}.hy-t2 tbody tr:nth-child(even),.hy-calc-t tbody tr:nth-child(even){background:#F7F8FA}.hy-calc{margin:16px 0 18px;padding:14px;border:1px solid #DDE0EA;border-radius:14px;min-width:0;box-sizing:border-box;background:#fff}.hy-calc h3{font-size:18px;font-weight:750;color:#191F28;margin:0 0 10px}.hy-calc .hy-inputs{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));margin:8px 0 12px}.hy-result{background:#EEEDFB;border:1px solid #D8D3F7;border-radius:12px;padding:14px;margin:12px 0;color:#332B92;overflow-wrap:anywhere}.hy-result span,.hy-result small{display:block;font-size:13px;font-weight:600}.hy-result strong{display:block;font-size:26px;line-height:1.35;letter-spacing:-.035em;font-weight:800;margin:4px 0}.hy-calc-t th{font-weight:500;width:54%;color:#4E5968}.hy-calc-t td{text-align:right;font-weight:700;color:#191F28}.hy-calc-t small{display:block;font-size:12px;color:#4E5968;font-weight:400}.hy-calc .hy-m{margin:8px 0 0}.hy-a .ac a,.hy-a .ac button{font-size:14px;font-weight:650;min-height:44px}.hy-und2{font-size:13px;line-height:1.6}@media(max-width:420px){.hy-calc{padding:10px}.hy-calc .hy-inputs{grid-template-columns:1fr}.hy-result strong{font-size:23px}.hy-t2 th,.hy-t2 td,.hy-calc-t th,.hy-calc-t td{padding:8px 6px}.hy-ai p,.hy-ai ul,.hy-ai ol{font-size:16px}}';
 
-  const API = { AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { chatAnswer, taxSubject, bindTaxSubject, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
