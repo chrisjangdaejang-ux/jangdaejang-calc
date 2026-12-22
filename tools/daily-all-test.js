@@ -99,7 +99,8 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   /* ⑤ 화면 */
   const html = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
   const da = fs.readFileSync(path.join(ROOT, 'assistant', 'daily-msg.json'), 'utf8');
-  check('⑤ 공용 원고 자리 파일은 비어 있음(오늘 날짜가 아니라 보이지도 가지도 않음)', JSON.parse(da).day === '' && JSON.parse(da).text === '');
+  /* 12/22 #509 부터 그날 공용 원고를 main 에 올려 08:00 에 보냄 — 자리 파일은 비어 있거나(보이지도 가지도 않음) 그날 원고 한 개(날짜·id 일치)여야 함 */
+  { const D0 = JSON.parse(da); check('⑤ 공용 원고 파일은 비어 있거나 그날 원고 한 개(날짜·id 일치)', (D0.day === '' && D0.text === '') || (/^\d{4}-\d\d-\d\d$/.test(D0.day) && String(D0.id || '').indexOf('daily-' + D0.day.replace(/-/g, '')) === 0 && !!D0.text)); }
   const fn = html.slice(html.indexOf('function nameFill'), html.indexOf('function omApply'));
   check('⑤ 화면: 오늘·daily id·해시 맞을 때만 · 대표 원고가 오늘 있으면 안 보임 · 고를 질문 3개까지', /cfg\.day !== TODAY/.test(fn) && /h !== cfg\.sha256/.test(fn) && /\^om:owner-/.test(fn) && /slice\(0, 3\)/.test(fn) && /om: 1, dy: 1/.test(fn) && /dyApply\(r\[8\], r\[9\]\)/.test(html));
   const log = []; let pushed = null;
