@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v196 변경 요약 한 줄(대표 12/22 10:08 '비서톡이 조용히 안 가는 날을 막기'): ① action=ownerDeviceCheck(PUSH_TOKEN, Cloudflare 22:00·07:00) — 아침 켠 대표 기기(대표=1 줄·고정 대표 번호 줄, 공개 키 있음)가 정확히 1대인지 점검, 0대·2대 이상이면 운영 메일 + 대표에게 '휴대폰 알림 켜기' 안내 메일(점검마다 한 번). 자동 재지정 없음(v168 그대로) ② pushTestNote ok:true = 검증 관문 통과 기록(gate:ok — 메일 없음, 06:35 실패 뒤 07:45 통과한 원고를 Cloudflare 08:00 이 보낼 수 있게). 되돌리기: v195.
  * v195 변경 요약 한 줄(대표 12/21 21:30): 규칙 58 — 2년 안 사례·참고 범위는 시세·중간값이라 하지 않기. landAddr full=1 이 pnu 도 돌려줌(화면이 새 서버 /vw/land 로 공시 자료 재조회). 되돌리기: v194.
  * v194 변경 요약 한 줄(지번 시세 운영 확인 후속): landAddr full=1 — 건물 없는 땅도 주소·시군구·읍면 반환, 단지 안 상가가 커도 아파트 동이 있으면 apt 칸. 되돌리기: v193.
  * v193 변경 요약 한 줄(대표 12/21 21:35·engine #464): LLM_SYS 규칙 58(근거 묶음 — 확정 근거로 900~1,500자 자유 분석, 근거 숫자만, 근거 종류 혼동 금지, 예측 금지), 규칙 27 600자는 단순 질문만, bldFull 실패 대체. 되돌리기: v192.
@@ -14764,7 +14765,8 @@ function pushDispatch(b) {
       if (b.action === 'pushTestPeek') return pushTestPeek(b);   // 인증 없음: 기기 번호만 받고 '방금 이 기기로 시험을 보냈나' 참/거짓만(주소·기록 내용은 안 줌)
       if (b.action === 'ownerToday') return ownerToday();   // v135 인증 없음: 오늘 접수된 대표 원고의 id·해시만(원고 자체가 사이트에 공개된 파일) — 알림 구독 없는 미리 보기 화면(브라우저 탭)도 원고 표시
       if (b.action === 'pushAck') return pushAck(b);   // v185 인증 없음: 알림 신청 줄에 있는 기기 번호 + 오늘 보낸 원고 id·해시가 같을 때만 '기기 수신' 한 번
-      if (b.action === 'pushOmNoAck') return pushTok(b) ? pushOmNoAck(b) : { ok: false, err: 'auth' };   // v185 Cloudflare: 발송 뒤 10분 넘게 기기 수신 없음 → 원고마다 한 번 운영 메일
+      if (b.action === 'pushOmNoAck') return pushTok(b) ? pushOmNoAck(b) : { ok: false, err: 'auth' };
+      if (b.action === 'ownerDeviceCheck') return pushTok(b) ? ownerDeviceCheck(b) : { ok: false, err: 'auth' };   // v196 Cloudflare 22:00·07:00 대표 기기 사전 점검   // v185 Cloudflare: 발송 뒤 10분 넘게 기기 수신 없음 → 원고마다 한 번 운영 메일
       if (b.action === 'pushTestShown') return pushTestShown(b);  // v97 인증 없음: 시험 기기 번호 + 보낸 원고 id·해시가 기록과 같을 때만 '표시함' 한 번
       if (b.action === 'pushTestClaim' || b.action === 'pushTestDone') return pushTok(b) ? (b.action === 'pushTestClaim' ? pushTestClaim(b) : pushTestDone(b)) : { ok: false, err: 'auth' };
       if (b.action === 'pushTestNote' || b.action === 'pushTestStatus') return pushTok(b) ? (b.action === 'pushTestNote' ? pushTestNote(b) : pushTestStatus()) : { ok: false, err: 'auth' };
@@ -15130,7 +15132,10 @@ function ownerSendNote(P, o) {
     const L = parseJ(P.getProperty('OWNER_SEND_LOG'), null), a = Array.isArray(L) ? L : [];
     const e = { at: Date.now(), mid: String(o.mid || '').slice(0, 40), result: String(o.result || '').slice(0, 160) };
     P.setProperty('OWNER_SEND_LOG', JSON.stringify(a.concat([e]).slice(-30)));
-    if (/^(hold|server):/.test(e.result) && !/already_sent/.test(e.result)) bOps('owner-send-' + e.mid + '-' + e.result.slice(0, 40), ymd(new Date()), `대표 비서톡 발송 보류 — ${e.mid || '원고 없음'}`, ['자동 검사에서 문제를 찾아 보내지 않았어요: ' + e.result, 'ChatGPT 가 원고를 고쳐 새 번호(v2, v3…)로 다시 올리면 자동으로 다시 검사해요. 사유표: 엔진 docs/collab/50-owner-send.md']);
+    const gateF = /^hold:gate_(failed|missing)/.test(e.result);   // v196 검증 관문 실패는 원고가 아니라 실패한 검사를 고쳐야 함(06:35 1차 → 07:45 최종 전)
+    if (/^(hold|server):/.test(e.result) && !/already_sent/.test(e.result)) bOps('owner-send-' + e.mid + '-' + e.result.slice(0, 40), ymd(new Date()), (gateF ? '대표 비서톡 검증 관문 실패' : '대표 비서톡 발송 보류') + ` — ${e.mid || '원고 없음'}`, gateF
+      ? ['보내기 전 검증 관문에서 실패한 검사: ' + e.result.replace(/^hold:/, ''), '06:35 1차 실패면 07:45 최종 검증 전까지 고치면 자동으로 다시 검사해 08:00 에 보내요. 실패 검사 이름·이유: calc 이슈 \'배포 실패 경보\'의 실행 기록 맨 위 빨간 주석(Annotations).', '고친 뒤 07:45 전이면 기다리면 되고, 07:45 이 지났으면 대표 전용 시험 톡을 main 에서 다시 실행(21시 전, 중복 발송은 서버 기록이 막음).']
+      : ['자동 검사에서 문제를 찾아 보내지 않았어요: ' + e.result, 'ChatGPT 가 원고를 고쳐 새 번호(v2, v3…)로 다시 올리면 자동으로 다시 검사해요. 사유표: 엔진 docs/collab/50-owner-send.md']);
   } catch (x) {}
 }
 /* v185 기기 수신 확인(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네'): 푸시 서비스가 받았다(201)는 것만으로는 휴대폰에 알림이 떴는지 모름.
@@ -15188,7 +15193,61 @@ function pushDiag() {
   const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [], d = v => v instanceof Date ? ymd(v) : String(v || '').slice(0, 10);
   return { ok: true, n: rows.length, rows: rows.slice(0, 40).map(r => ({ id6: String(r[0] || '').slice(1, 7), host: (/^'?https:\/\/([^/]+)/.exec(String(r[1] || '')) || [])[1] || '', m: Number(r[2]) === 1 ? 1 : 0, made: d(r[4]), arrive: d(r[5]), open: d(r[6]), own: Number(r[8]) === 1 ? 1 : 0, key: String(r[7] || '') ? 1 : 0 })) };
 }
-function pushTestNote(b) { ownerSendNote(PropertiesService.getScriptProperties(), { mid: b && b.mid, result: 'hold:' + String(b && b.reason || '').slice(0, 150) }); return { ok: true }; }
+function pushTestNote(b) {
+  /* v196 검증 관문 통과 기록(gate:ok — 메일 없음): Cloudflare 08:00 은 이 원고의 마지막 관문 기록이 보류일 때만 막음(06:35 실패 → 07:45 통과면 보냄) */
+  if (b && b.ok === true) { ownerSendNote(PropertiesService.getScriptProperties(), { mid: b.mid, result: 'gate:ok' + (b.phase ? ':' + String(b.phase).replace(/[^a-z_]/g, '').slice(0, 20) : '') }); return { ok: true }; }
+  ownerSendNote(PropertiesService.getScriptProperties(), { mid: b && b.mid, result: 'hold:' + String(b && b.reason || '').slice(0, 150) }); return { ok: true };
+}
+/* ===================== v196 대표 기기 사전 점검(대표 12/22 10:08 — 12/22 아침 대표 기기 0대로 비서톡이 조용히 안 감) =====================
+   Cloudflare 10분 실행이 22:00(내일 아침 대비)·07:00 에 부름. 아침 켠 대표 기기 = 알림 신청 줄 중 아침=1 이고 (대표=1 또는 고정 대표 번호 PUSH_TEST_DEVICE_ID) 인 줄.
+   정확히 1대이고 공개 키가 있으면 정상. 0대·2대 이상·키 없음이면 운영 메일(bOps) + 대표 안내 메일(점검 칸마다 하루 한 번). 기기를 대표로 바꾸지 않음(v168 — 대표 지정은 대표 카카오 로그인으로만).
+   고정 대표 번호가 그 1대와 다르면(예비 GitHub 길만 못 씀) 운영 메일만. 주소·키·번호 전체는 메일·응답에 넣지 않음(번호 앞 6자만). */
+function ownerDevicePlan(rows, fixedId) {
+  const act = [], seen = {};
+  (Array.isArray(rows) ? rows : []).forEach(r => {
+    const k = String(r[0] || ''); if (Number(r[2]) !== 1 || seen[k] || !/^k[a-f0-9]{32}$/.test(k)) return;
+    const fx = !!fixedId && k === 'k' + fixedId; if (!(Number(r[8]) === 1 || fx)) return;
+    let ky = null; try { ky = JSON.parse(String(r[7] || '') || 'null'); } catch (e) { ky = null; }
+    seen[k] = 1; act.push({ id6: k.slice(1, 7), key: !!(ky && ky.p && ky.a), fixed: fx, own: Number(r[8]) === 1 });
+  });
+  const n = act.length, one = n === 1 && act[0].key;
+  const why = n === 0 ? 'none' : n > 1 ? 'many' : !act[0].key ? 'no_key' : '';
+  return { n: n, ok: one, why: why, fixedOk: one && act[0].fixed, ids: act.map(x => x.id6 + (x.own ? '·대표' : '') + (x.fixed ? '·고정' : '') + (x.key ? '' : '·키없음')) };
+}
+function ownerDeviceCheck(b) {
+  const slot = b && b.slot === 'night' ? 'night' : 'morning', P = PropertiesService.getScriptProperties();
+  const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [];
+  const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
+  const p = ownerDevicePlan(rows, /^[a-f0-9]{32}$/.test(fixed) ? fixed : ''), day = ymd(new Date()), when = slot === 'night' ? '22:00(내일 아침 대비)' : '07:00';
+  ownerSendNote(P, { mid: 'device', result: 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n });   // 기록만(check: 는 메일 없음)
+  let ops = false, own = false;
+  if (!p.ok) {
+    const what = p.why === 'none' ? '아침 알림이 켜진 대표 휴대폰이 0대' : p.why === 'many' ? '아침 알림이 켜진 대표 기기가 ' + p.n + '대(1대여야 함)' : '대표 기기에 원고를 실을 공개 키가 없음';
+    ops = bOps('owner-device-' + slot, day, '대표 기기 사전 점검 실패(' + when + ') — ' + what, [
+      when + ' 점검: ' + what + '. 이대로면 다음 08:00 대표 비서톡이 휴대폰에 가지 않아요.',
+      '기기(번호 앞 6자): ' + (p.ids.join(', ') || '없음') + ' · 자동으로 대표 기기를 바꾸지 않아요(v168).',
+      '대표에게 휴대폰에서 다시 켜 달라는 안내 메일을 보냈어요. 다시 켜면 다음 점검·발송이 자동으로 이어져요.']);
+    const K = 'OWNER_DEV_MAIL', last = String(P.getProperty(K) || '');
+    if (last !== day + '|' + slot) {
+      try {
+        MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME}] 대표님 휴대폰 비서톡 알림을 다시 켜 주세요`, [
+          '대표님, ' + (slot === 'night' ? '내일 아침 8시' : '오늘 아침 8시') + ' 비서톡을 받을 휴대폰이 확인되지 않았어요(' + what + ').',
+          '휴대폰에서 아래 순서대로 한 번만 눌러 주세요(대표 카카오 계정으로 로그인한 상태여야 해요).',
+          '1. 휴대폰에서 이 주소를 엽니다: https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/',
+          '2. 화면 위의 ⚙ (설정)을 누릅니다.',
+          '3. [알림 설정]을 누릅니다.',
+          '4. [휴대폰 알림 켜기]를 누르고, 휴대폰이 알림을 허용할지 물으면 [허용]을 누릅니다.',
+          '켜신 뒤에는 따로 하실 일이 없어요. 다음 점검에서 정상으로 확인되면 비서톡이 그대로 갑니다.'].join('\n'));
+        P.setProperty(K, day + '|' + slot); own = true;
+      } catch (e) {}
+    }
+  } else if (!p.fixedOk) {
+    ops = bOps('owner-device-fixed-' + slot, day, '대표 기기 사전 점검(' + when + ') — 예비 발송 길 고정 번호가 대표 기기와 다름', [
+      '아침 켠 대표 기기는 1대(' + p.ids.join(', ') + ')라 08:00 Cloudflare 발송은 정상이에요.',
+      '다만 예비 GitHub 발송 길(08:30 뒤)이 쓰는 고정 대표 번호(PUSH_TEST_DEVICE_ID)가 이 기기와 달라, 08:00 발송이 실패하면 예비 길도 못 보내요. 대표 승인된 절차로만 바꿔요(v168).']);
+  }
+  return { ok: true, check: p.ok, why: p.why, n: p.n, fixedOk: p.fixedOk, ids: p.ids, mailed: { ops: ops, owner: own } };
+}
 /* v97 점검용 상태(인증): 기록(주소 없음)·발송 로그·설정 여부만 */
 function pushTestStatus() {
   const P = PropertiesService.getScriptProperties(), L = ownerTestLedger(P) || [];
@@ -15787,7 +15846,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v195';
+const SERVER_VERSION = 'v196';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

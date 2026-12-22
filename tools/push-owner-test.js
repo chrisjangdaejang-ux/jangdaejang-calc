@@ -92,11 +92,15 @@ async function main(){
   const post=(action,b)=>json(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...b,action,tok})});
   const today=todayKST(), cfg=(()=>{try{return JSON.parse(fs.readFileSync(path.join(__dirname,'../assistant/owner-msg.json'),'utf8'));}catch(e){return null;}})();
   const pf=await preflight(cfg,today); let msg=null;
-  const hold=async why=>{const mid=cfg&&cfg.id||'';await post('pushTestNote',{mid,reason:why}).catch(()=>null);summary('보류(보내지 않음) · 원고 '+mid+' · 사유 '+why);console.log('대표 비서톡: 보내지 않음 — '+why);process.exitCode=1;};
+  const ph0=process.env.OWNER_PHASE||'push';
+  /* 12/22: 보류 사유를 실행 화면 맨 위(주석 ::error)에도 — 경보 이슈('배포 실패 경보')의 실행 기록 주소로 들어가면 어떤 검사가 실패했는지 바로 보이게. 06:35 1차면 07:45 최종 전 고칠 시간 표시 */
+  const hold=async why=>{const mid=cfg&&cfg.id||'';await post('pushTestNote',{mid,reason:why}).catch(()=>null);summary('보류(보내지 않음) · 원고 '+mid+' · 사유 '+why);console.log('대표 비서톡: 보내지 않음 — '+why);console.log('::error title=대표 비서톡 보류('+(ph0==='check'?'06:35 1차 — 07:45 최종 검증 전까지 고치면 자동 발송':ph0)+')::'+String(mid+' '+why).replace(/[\r\n%]/g,' ').slice(0,400));process.exitCode=1;};
   if(nightWait(process.env.GITHUB_EVENT_NAME,pf,cfg,today,Date.now())){summary('정상 대기 — 06:30 원고 준비 전, 남은 원고는 '+(cfg.date||'')+'(오늘 '+today+') · 보내지 않음·경보 없음');console.log('대표 비서톡: 06:30 원고 준비 전이라 정상 대기(보내지 않음)');return;}
   if(pf.mode==='hold')return hold(pf.reasons.join(','));
   if(automaticHold(process.env.GITHUB_EVENT_NAME,pf))return hold('automatic_requires_today_v2');
-  const gp=gatePlan({phase:process.env.OWNER_PHASE||'push',gate:process.env.OWNER_GATE,mode:pf.mode,now:Date.now()});
+  const gp=gatePlan({phase:ph0,gate:process.env.OWNER_GATE,mode:pf.mode,now:Date.now()});
+  /* 12/22: 관문 통과 기록(서버 v196 gate:ok — 메일 없음). Cloudflare 08:00 은 이 원고의 마지막 관문 기록이 보류일 때만 막음 → 06:35 실패 뒤 07:45 통과면 보냄 */
+  if(pf.mode==='message'&&process.env.OWNER_GATE==='success'&&cfg&&cfg.id)await post('pushTestNote',{mid:cfg.id,ok:true,phase:ph0==='check'?'check':ph0==='final'?'final':'other'}).catch(()=>null);
   if(gp.act==='hold'&&pf.mode==='message'){const st0=await post('pushTestStatus',{});if(st0&&Array.isArray(st0.ledger)&&st0.ledger.some(x=>x.mid===cfg.id&&x.msha===cfg.sha256&&x.status!=='failed')){summary('검증 관문 실패 — 이미 보낸 원고 '+cfg.id+'라 다시 보내지 않음(경보 메일 없음, 결과는 산출물)');console.log('대표 비서톡: 검증 실패 · 이미 보낸 원고');return;}}   // 오후 재점검(머지·수동 실행)에서 이미 보낸 원고로 보류 메일이 가지 않게
   if(gp.act==='hold'){let f='';try{f=JSON.parse(fs.readFileSync(process.env.OWNER_GATE_JSON||'gate-out/gate.json','utf8')).rows.filter(x=>!x.ok).map(x=>x.id).join('/').slice(0,120);}catch(e){}return hold(gp.why+(f?':'+f:''));}
   if(gp.act==='skip'){summary(gp.why+' · 원고 '+(cfg&&cfg.id||''));console.log('대표 비서톡: '+gp.why);return;}

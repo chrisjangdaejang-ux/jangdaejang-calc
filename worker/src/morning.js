@@ -5,6 +5,7 @@
           ③ 알림에 원고 제목·첫 줄·id·해시를 직접 실어(웹 푸시 암호화 aes128gcm + VAPID) — 기기가 서버에 다시 묻지 않음
           ④ 대표 기기 전부(서버 pushOmTargets: 대표 카카오 운영자 계정으로 켠 기기 + 예전 고정 대표 번호) → 결과를 서버 발송 기록에(pushOmLedger)
    07:00 점검: 대표 기기(공개 키 있는)가 0대면 그 자리에서 운영 메일(서버 pushTestNote → 보류 메일).
+   12/22 22:00·07:00 대표 기기 사전 점검: 서버 ownerDeviceCheck(v196) — 아침 켠 대표 기기가 정확히 1대가 아니면 운영 메일 + 대표 안내 메일.
    비밀값: VAPID_PUBLIC_KEY·VAPID_PRIVATE_KEY·PUSH_TOKEN(배포 워크플로가 넣음) — 하나라도 없으면 아무것도 하지 않음(예전 GitHub 길이 그대로 보냄). */
 
 const RAW = 'https://raw.githubusercontent.com/chrisjangdaejang-ux/' + 'jangdaejang-calc' + '/main/' + ['assistant', 'owner-msg.json'].join('/');   // (사이트 링크 검사가 이 파일을 화면 링크로 오해하지 않게 나눠 씀)
@@ -104,7 +105,7 @@ async function gas(env, body, ms) {
 }
 export function ready(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY); }
 /** 이번 예약 실행에서 할 일: 'send'(08:00~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · '' */
-export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 450 && m < 460 ? 'pre' : ''; }   // v172 pre = 07:30 원고 점검
+export function phaseOf(now) { const m = kstMin(now); return m >= 480 && m < 540 ? 'send' : m >= 420 && m < 430 ? 'check' : m >= 450 && m < 460 ? 'pre' : m >= 1320 && m < 1330 ? 'night' : ''; }   // v172 pre = 07:30 원고 점검 · 12/22 night = 22:00 대표 기기 사전 점검(내일 아침 대비)
 
 async function fetchJson(url, now) { try { const r = await fetch(url + '?t=' + now, { cf: { cacheTtl: 0 }, signal: AbortSignal.timeout(15000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 /** v172 이 원고를 이번 실행에서 보내지 않을 이유: 이미 받음(accepted) · 10분 안에 다른 실행이 보내는 중(claimed) · 원고 내용 검사(owner-gate)의 보류.
@@ -113,7 +114,9 @@ export function sendSkip(st, om, now) {
   const same = x => x && x.mid === om.id && x.msha === om.sha256;
   if (st.ledger.some(x => same(x) && x.status === 'accepted')) return 'already_sent';
   if (st.ledger.some(x => same(x) && x.status === 'claimed' && now - (+x.at || 0) < 600000)) return 'busy';
-  if (Array.isArray(st.log) && st.log.some(e => e && e.mid === om.id && /^hold:/.test(String(e.result || '')) && !/^hold:server_|automatic_requires|not_deployed|status_unverified/.test(String(e.result)))) return 'gate_hold';   // 원고 내용 검사(owner-gate)가 보류한 원고만
+  /* 원고 내용 검사(owner-gate)가 보류한 원고만. 12/22: 이 원고의 '마지막' 관문 기록이 보류일 때만 막음 — 06:35 1차 실패 뒤 고쳐서 07:45 최종 통과(서버 v196 gate:ok)면 08:00 에 보냄 */
+  const gateRec = (Array.isArray(st.log) ? st.log : []).filter(e => e && e.mid === om.id && (/^gate:ok/.test(String(e.result || '')) || (/^hold:/.test(String(e.result || '')) && !/^hold:server_|automatic_requires|not_deployed|status_unverified/.test(String(e.result)))));
+  if (gateRec.length && /^hold:/.test(String(gateRec[gateRec.length - 1].result))) return 'gate_hold';
   return '';
 }
 async function ownerMorning(env, now, deps) {
@@ -122,6 +125,14 @@ async function ownerMorning(env, now, deps) {
   if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
   const ph = deps.phase || phaseOf(now), day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
   if (!ph) return { act: 'skip', why: 'not_time' };
+  /* 12/22 대표 기기 사전 점검(대표 10:08 '비서톡이 조용히 안 가는 날을 막기' — 12/22 아침 대표 기기 0대로 안 감): 22:00(내일 아침 대비)·07:00.
+     서버 v196 ownerDeviceCheck 가 아침 켠 대표 기기가 정확히 1대인지 보고, 아니면 운영 메일 + 대표 안내 메일(점검마다 한 번, 자동 재지정 없음 — v168).
+     예전 서버(v195 이하 — unknown)면 07:00 은 예전 점검(pushOmTargets) 그대로 */
+  if (ph === 'night' || ph === 'check') {
+    const dc = await call({ action: 'ownerDeviceCheck', slot: ph === 'night' ? 'night' : 'morning' });
+    if (dc && dc.ok) return { act: ph, why: dc.check ? 'ok' : dc.why || 'bad', n: dc.n, fixedOk: !!dc.fixedOk, mailed: dc.mailed || null };
+    if (ph === 'night') return { act: 'night', why: 'server' };
+  }
   if (ph === 'check') {
     const t = await call({ action: 'pushOmTargets' });
     if (!t || !t.ok) return { act: 'check', why: 'server' };
