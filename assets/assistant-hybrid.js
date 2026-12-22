@@ -1058,6 +1058,9 @@
     /* 다음 턴 문맥용 근거 한 줄(대표 7문 12/12 — 앞 턴 도구 결과의 숫자(상권 월 임대료 예시·전세 9억)가 다음 턴에 안 넘어가 '확인하지 못했어요'): 성공한 도구의 제목 + 첫 줄. 화면에는 안 보임 */
     const facts = r.results.filter(x => x && x.r && x.r.ok && x.r.value && typeof x.r.value === 'object' && x.r.value.head).map(x => { const v = x.r.value; return String(v.head) + (Array.isArray(v.rows) && v.rows[0] ? ': ' + String(v.rows[0]).replace(/^1\.\s*/, '') : ''); }).join(' / ').slice(0, 400);
     const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
+    /* #440: 계산 도구가 명시적으로 제공한 구조만 표시(임의 수치 생성 금지). 성공 결과별 가정·기준 보존. */
+    const calcViews = calcViewsOf(r.results);
+    if (calcViews.length) msg.hy.calcViews = calcViews;
     /* 순위 '참고' 칸(대표 12/19 06:58 — 이상 거래는 빼지 말고 일반 거래 뒤에 이유와 함께): AI 답에 빠졌으면 그대로 덧붙임 */
     { const nr = (r.results || []).filter(x => x && x.tool === 'nonres_rank' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.notes) && x.r.value.notes.length).pop();
       if (nr && String(msg.hy.t || '').indexOf(nr.r.value.noteHead) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nr.r.value.noteHead + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
@@ -1349,17 +1352,29 @@
     };
     const inl = s => e(String(s).replace(/\\\*/g, '＊').split('\n').map(maskFix).join('\n'))   /* 12/18 21:57 AI가 가린 지번 별표를 '\\*'로 적어 굵은 글씨가 깨짐 → 전각 별표 */ .replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/(^|\s)#{1,6}\s+/g, '$1');
     const flush = () => { if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${x}</li>`).join('')}</${list.t}>`); list = null; } };
-    lines.forEach(l => {
+    const cells = l => { const t = String(l || '').trim(); return /^\|.*\|$/.test(t) ? t.slice(1,-1).split('|').map(c=>c.trim()) : []; };
+    for (let i=0;i<lines.length;i++) {
+      const l=lines[i], head=cells(l), sep=cells(lines[i+1]);
+      if (head.length >= 2 && head.length <= 12 && head.every(Boolean) && sep.length === head.length && sep.every(x=>/^:?-{3,}:?$/.test(x))) {
+        let j=i+2, rows=[];
+        for (;j<lines.length;j++) {const row=cells(lines[j]); if(row.length !== head.length) break; rows.push(row);}
+        // 참고 문구의 기존 숫자 검증 흐름을 우회하지 않음. 표 구문 정확할 때만 변환.
+        if(rows.length && ![head,...rows].flat().some(x=>/참고\s*[·・:]\s*(일반 정보|언론 보도)/.test(x))) {
+          flush();
+          out.push(`<div class="hy-tw" tabindex="0" role="region" aria-label="답변 표"><table class="hy-t hy-t2 hy-mdtable"><thead><tr>${head.map(c=>`<th scope="col">${inl(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map((c,k)=>k===0?`<th scope="row">${inl(c)}</th>`:`<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+          i=j-1; continue;
+        }
+      }
       /* 참고 꼬리표(대표 12/13 08:34): '참고 · 일반 정보:'·'참고 · 언론 보도:' 줄은 꼬리표를 붙여 구분. 숫자가 섞인 참고 줄은 보여 주지 않음(숫자는 집예보 자료로만) */
       const rf = /^[-•*]?\s*참고\s*[·・:]\s*(일반 정보|언론 보도)\s*[:：]?\s*(.+)$/.exec(l.trim().replace(/\*\*/g, ''));
-      if (rf) { flush(); if (!/\d/.test(rf[2])) out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span> ${inl(rf[2])}</p>`); return; }
+      if (rf) { flush(); out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span> ${inl(rf[2])}</p>`); continue; }   // 대표 12/22: 일반 지식 숫자도 그대로
       const t = l.trim(), m1 = /^[-•*]\s+(.+)$/.exec(t), m2 = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
-      if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [] }; } list.items.push(inl((m1 || m2)[1])); return; }
+      if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [] }; } list.items.push(inl((m1 || m2)[1])); continue; }
       flush();
-      if (!t) return;
+      if (!t) continue;
       const hd = /^#{1,6}\s+(.+)$/.exec(t);
-      out.push(hd ? `<p><b>${inl(hd[1])}</b></p>` : `<p>${inl(t)}</p>`);
-    });
+      out.push(hd ? `<h3 class="hy-section-title">${inl(hd[1])}</h3>` : /^\*\*[^*\n]+\*\*$/.test(t) ? `<h3 class="hy-section-title"><b>${inl(t.replace(/^\*\*|\*\*$/g,''))}</b></h3>` : `<p>${inl(t)}</p>`);
+    }
     flush();
     return out.join('');
   }
@@ -1386,7 +1401,7 @@
     if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
     /* 첫 칸(단지·건물 이름)에 상세 화면 주소가 있으면 누르면 바로 그 개요로(대표 12/17 13:07) — 사이트 안 상대 주소만 */
     const H = Array.isArray(T.hrefs) ? T.hrefs : [], go = (c, k) => { const u = String(H[k] || ''); return u && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}" data-track="asst_tbl_go">${e(c)} ›</a>` : e(c); };
-    return `<div class="hy-tw"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note ? `<p class="hy-m">${e(T.note)}</p>` : ''}</div>`;
+    return `<div class="hy-tw" tabindex="0" role="region" aria-label="${e(T.cap || '비교 표')}"><table class="hy-t hy-t2">${T.cap ? `<caption>${e(T.cap)}</caption>` : ''}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${e(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note ? `<p class="hy-m">${e(T.note)}</p>` : ''}</div>`;
   }
   function tradeTablesH(groups, e, href) {
     if (!Array.isArray(groups)) return '';
@@ -1421,6 +1436,33 @@
       : `<a class="${i === 0 ? 'p' : ''}${l.form ? ' hy-form' : ''}" href="${e(href(l.href))}"${l.form ? ` data-track="asst_form" title="${e(l.t0)}"` : ''}>${e(l.t)} ›</a>`).join('');
     return (sum.length ? `<p class="hy-und2"><b>이렇게 이해했어요:</b> ${sum.map(e).join(' · ')}</p>` : '') + `<div class="ac">${a}${extra || ''}</div>`;
   }
+  /** #440 계산 화면 공용 계약. 도구가 calcView={title,inputs:[{label,value}],result:{label,value},rows:[{label,value,note}]} 생성.
+      성공한 도구 결과에만 연결하며, 문자열 그대로 보여 주고 유추/계산/단위 변경하지 않는다. 누락값은 임의로 0을 채우지 않음. */
+  function calcViewsOf(results) {
+    const out = [];
+    for (const x of results || []) {
+      if (!x || !x.r || !x.r.ok) continue;
+      const v = x.r.calcView || (x.r.value && x.r.value.calcView);
+      if (!v || typeof v !== 'object' || typeof v.title !== 'string' || !v.title.trim()) continue;
+      const kv = z => z && typeof z.label === 'string' && z.label.trim() && (typeof z.value === 'string' && z.value.trim() || typeof z.value === 'number' && Number.isFinite(z.value)) ? { label: z.label, value: String(z.value), note: typeof z.note === 'string' ? z.note : '' } : null;
+      const rows = z => (Array.isArray(z) ? z : []).map(kv).filter(Boolean);
+      const inputs = rows(v.inputs), detail = rows(v.rows), result = kv(v.result);
+      if (!result && !detail.length && !inputs.length) continue;
+      const assume = [].concat(Array.isArray(x.r.assume) ? x.r.assume : [], typeof x.r.assumed === 'string' ? [x.r.assumed] : [], Array.isArray(v.assume) ? v.assume : []).filter(z => typeof z === 'string' && z.trim());
+      const item = {title:v.title, inputs, result, rows:detail, assume:[...new Set(assume)], asOf:typeof x.r.asOf === 'string' ? x.r.asOf : ''};
+      if (!out.some(o => JSON.stringify(o) === JSON.stringify(item))) out.push(item);
+    }
+    return out;
+  }
+  function calcViewsH(views,e) {
+    if (!Array.isArray(views)) return '';
+    const valid = x => x && typeof x.label === 'string' && (typeof x.value === 'string' || typeof x.value === 'number');
+    const grid = a => (Array.isArray(a) ? a : []).filter(valid).map(x => `<div><dt>${e(x.label)}</dt><dd>${e(x.value)}</dd>${x.note ? `<small>${e(x.note)}</small>` : ''}</div>`).join('');
+    return views.filter(v => v && v.title).map(v => {
+      const inputs = grid(v.inputs), rows = (Array.isArray(v.rows) ? v.rows : []).filter(valid), result = valid(v.result) ? v.result : null;
+      return `<section class="hy-calc"><h3>${e(v.title)}</h3>${inputs ? `<dl class="hy-n hy-inputs">${inputs}</dl>` : ''}${result ? `<div class="hy-result"><span>${e(result.label)}</span><strong>${e(result.value)}</strong>${result.note ? `<small>${e(result.note)}</small>` : ''}</div>` : ''}${rows.length ? `<div class="hy-tw" tabindex="0" role="region" aria-label="계산 과정"><table class="hy-t hy-calc-t"><caption>계산 과정</caption><tbody>${rows.map(x=>`<tr><th scope="row">${e(x.label)}${x.note ? `<small>${e(x.note)}</small>` : ''}</th><td>${e(x.value)}</td></tr>`).join('')}</tbody></table></div>` : ''}${Array.isArray(v.assume) && v.assume.length ? `<p class="hy-m"><b>계산 가정</b> ${v.assume.map(e).join(' · ')}</p>` : ''}${v.asOf ? `<p class="hy-m"><b>계산 기준</b> ${e(v.asOf)}</p>` : ''}</section>`;
+    }).join('');
+  }
   /** m.hy → HTML. h: { esc, href } */
   function html(hy, h) {
     const e = h.esc, href = h.href || (x => x);
@@ -1428,7 +1470,7 @@
     const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
     const W = h.row ? '' : '<span class="who">내 비서</span>';   // 내 비서 화면은 줄(얼굴·이름)이 이름을 보여 줌 — 말풍선 안 '내 비서' 머리글 없음(대표 12/8)
     if (hy.kind === 'ai') {
-      /* 긴 답: 첫 문단(핵심 2~4문장) + 카드 기준 작은 표 + [더 보기] 안 나머지(사실·가능성·단정 못 하는 이유) — 대표 12/8 '핵심 2~3줄 + 더 보기' */
+      /* 대표 12/20 #440: 모든 AI 답의 핵심·과정·가정·출처를 기본 공개(접기 없음). 별도 거래 전체 보기 링크는 유지. */
       const paras = String(hy.t || '').replace(/\r/g, '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
       const first = paras.shift() || '', last = paras.length && /[?？]$/.test(paras[paras.length - 1]) && paras[paras.length - 1].length <= 80 ? paras.pop() : '';
       /* '놓치기 쉬운 점:'(서버 규칙 44 — 묻지 않았지만 결정에 큰 영향) 줄은 접힌 '설명 더 보기' 안에 두지 않고 첫 문단 바로 아래에 보이게(12/15 13:10 실화면: HUG 한도 지적이 접힌 칸에 들어가 안 보이던 것) */
@@ -1438,8 +1480,8 @@
       const missH = miss.length ? `<p class="hy-miss">${miss.map(x => md(x, e).replace(/^<p>|<\/p>$/g, '')).join('<br>')}</p>` : '';
       const asOf = dedupAsOf(hy.asOf, hy.t);
       const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (Array.isArray(hy.assume) && hy.assume.length ? `<p class="hy-m"><b>가정</b> ${hy.assume.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
-      const rest0 = paras.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 빈 '더 보기' 숨김(대표 12/13)
-      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${missH}${tblH(hy.tbl, e, href)}${tradeTablesH(hy.tradeTables, e, href)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
+      const rest0 = paras.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 비어 있는 설명 칸은 만들지 않음
+      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${first ? `<div class="hy-lead">${md(first, e)}</div>` : ''}${missH}${calcViewsH(hy.calcViews, e)}${tblH(hy.tbl, e, href)}${tradeTablesH(hy.tradeTables, e, href)}${rest ? `<div class="hy-explain">${rest}</div>` : ''}${metaH ? `<div class="hy-evidence">${metaH}</div>` : ''}${last ? md(last, e) : ''}</div>`
         + linkRow(hy, e, href) + qk(hy.quick) + '</div>';
     }
     if (hy.kind === 'lead') return `<div class="gb bot hy">${W}${e(hy.t)}</div>`;
@@ -1468,12 +1510,14 @@
     + '.hy-a{white-space:normal;width:100%;box-sizing:border-box}.hy-a .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.hy-a .ac a,.hy-a .ac button{font:inherit;font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;background:#fff;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}.hy-a .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}'
     + '.hy-miss{margin:6px 0;padding:8px 10px;border-radius:10px;background:#FFF7E6;font-size:14.5px;line-height:1.55;color:#191F28}'
     + '.hy-more{margin:2px 0 6px}.hy-more>summary{list-style:none;display:inline-flex;align-items:center;min-height:36px;font-size:13.5px;font-weight:800;color:#3730A3;cursor:pointer}.hy-more>summary::-webkit-details-marker{display:none}.hy-more>summary .c,.hy-more[open]>summary .o{display:none}.hy-more[open]>summary .c{display:inline}.hy-more[open]>summary{color:#4E5968}'
+    + '.hy-ai .hy-lead{background:#F4F3FF;border-left:3px solid #4338CA;border-radius:8px;padding:12px 14px;margin:0 0 12px;overflow-wrap:anywhere}.hy-ai .hy-lead p{font-size:16px;line-height:1.65}.hy-ai .hy-lead b{font-weight:800;color:#3730A3}.hy-ai .hy-explain{margin:14px 0;line-height:1.65}.hy-ai .hy-explain p,.hy-ai .hy-explain ul,.hy-ai .hy-explain ol{margin-bottom:10px}.hy-ai .hy-evidence{margin:14px 0 10px;padding:10px 12px;background:#F7F8FA;border-radius:8px}.hy-ai .hy-evidence .hy-m{font-size:13px;line-height:1.55;margin:0 0 6px}.hy-ai .hy-evidence .hy-m:last-child{margin:0}.hy-ai .hy-evidence a{overflow-wrap:anywhere}'
     + '.hy-t2{margin:4px 0 6px;font-size:14px}.hy-t2 caption{caption-side:top;text-align:left;font-size:12.5px;color:#4E5968;padding:0 0 4px}.hy-t2 thead th{font-size:12.5px;color:#4E5968;font-weight:700;border-bottom:1.5px solid #E5E8EB}.hy-t2 td{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.hy-t2 th[scope=row]{width:auto;color:#191F28;font-weight:700}'
     + '.hy-und2{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:#4E5968;overflow-wrap:anywhere}.hy-und2 b{color:#191F28;font-weight:700;margin-right:2px}'
     + '.hy .ac a.hy-cond{white-space:nowrap;background:#F4F3FF}.hy .ac a.hy-cond.p{background:#4338CA}'
-    + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}';
+    + '@media(max-width:420px){.hy-n{grid-template-columns:1fr}}'
+    + '.hy{font-family:Pretendard,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:#191F28;font-variant-numeric:tabular-nums;letter-spacing:-.012em}.hy h3{font-size:17px;line-height:1.45;font-weight:700;letter-spacing:-.025em;margin:0 0 10px;overflow-wrap:anywhere}.hy-ai p,.hy-ai ul,.hy-ai ol{font-size:16px;line-height:1.75;font-weight:400;color:#191F28}.hy-ai p{margin:0 0 12px}.hy-ai li{margin-bottom:6px}.hy-ai .hy-lead{padding:12px 14px;background:#F4F3FF;color:#191F28;border-left:3px solid #4338CA}.hy-ai .hy-lead p{font-size:17px;font-weight:500;line-height:1.65;margin:0}.hy-ai .hy-lead b{font-size:1.06em;color:#332B92;font-weight:750}.hy-ai .hy-section-title{margin:16px 0 8px;color:#191F28;font-size:17px;line-height:1.5;font-weight:750}.hy-ai .hy-miss{background:#FFF7E6;color:#493000;border-left:3px solid #B45309;font-size:15px;line-height:1.6}.hy-ai .hy-evidence .hy-m,.hy-ai .hy-m,.hy-m{font-size:13px;color:#4E5968;line-height:1.55}.hy-ai .hy-m a{color:#3730A3}.hy-n{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:8px}.hy-n div{padding:12px;background:#F7F8FA;border:1px solid #E9EBF0;min-width:0}.hy-n dt{font-size:13px;font-weight:500;color:#4E5968}.hy-n dd{font-size:19px;font-weight:750;color:#191F28;line-height:1.4;letter-spacing:-.025em}.hy-n small{font-size:13px;color:#4E5968}.hy-tw{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}.hy-tw:focus-visible{outline:2px solid #4338CA;outline-offset:2px}.hy-t2,.hy-calc-t{font-size:14px;line-height:1.55}.hy-t2 caption,.hy-calc-t caption{font-size:15px;color:#191F28;font-weight:700;text-align:left;padding:0 0 8px}.hy-t2 thead th,.hy-mdtable thead th{background:#F4F3FF;color:#3730A3;font-size:13px;white-space:normal}.hy-t2 th,.hy-t2 td,.hy-calc-t th,.hy-calc-t td{padding:10px 8px;overflow-wrap:anywhere;white-space:normal;word-break:keep-all}.hy-t2 td{font-weight:650;color:#191F28}.hy-t2 tbody tr:nth-child(even),.hy-calc-t tbody tr:nth-child(even){background:#F7F8FA}.hy-calc{margin:16px 0 18px;padding:14px;border:1px solid #DDE0EA;border-radius:14px;min-width:0;box-sizing:border-box;background:#fff}.hy-calc h3{font-size:18px;font-weight:750;color:#191F28;margin:0 0 10px}.hy-calc .hy-inputs{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));margin:8px 0 12px}.hy-result{background:#EEEDFB;border:1px solid #D8D3F7;border-radius:12px;padding:14px;margin:12px 0;color:#332B92;overflow-wrap:anywhere}.hy-result span,.hy-result small{display:block;font-size:13px;font-weight:600}.hy-result strong{display:block;font-size:26px;line-height:1.35;letter-spacing:-.035em;font-weight:800;margin:4px 0}.hy-calc-t th{font-weight:500;width:54%;color:#4E5968}.hy-calc-t td{text-align:right;font-weight:700;color:#191F28}.hy-calc-t small{display:block;font-size:12px;color:#4E5968;font-weight:400}.hy-calc .hy-m{margin:8px 0 0}.hy-a .ac a,.hy-a .ac button{font-size:14px;font-weight:650;min-height:44px}.hy-und2{font-size:13px;line-height:1.6}@media(max-width:420px){.hy-calc{padding:10px}.hy-calc .hy-inputs{grid-template-columns:1fr}.hy-result strong{font-size:23px}.hy-t2 th,.hy-t2 td,.hy-calc-t th,.hy-calc-t td{padding:8px 6px}.hy-ai p,.hy-ai ul,.hy-ai ol{font-size:16px}}';
 
-  const API = { AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, _autoTrades: autoTrades };
+  const API = { AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, CSS, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

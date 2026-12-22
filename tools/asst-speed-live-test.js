@@ -104,11 +104,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   /* 숫자 검증 재시도: 한 문장만 빠지면 재시도 없이 그 문장만 뺌 · 크게 깨지면 지금처럼 한 번 더 */
   posts.length = 0;
-  gw = mk(() => ({ ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: '전세로 가면 대출 1억 원이 필요해요. 전세 보증금은 돌려받지 못할 위험도 함께 봐야 하고, 보증보험 가입 여부를 계약 전에 확인하는 것이 좋아요. 월세는 연말정산 월세 세액공제를 받을 수 있는지도 확인해 보세요. 요즘 평균 금리는 4.2%예요. 다른 금리로도 볼까요?' }));
+  gw = mk(() => ({ ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: '전세로 가면 대출 1억 원이 필요해요. 전세 보증금은 돌려받지 못할 위험도 함께 봐야 하고, 보증보험 가입 여부를 계약 전에 확인하는 것이 좋아요. 월세는 연말정산 월세 세액공제를 받을 수 있는지도 확인해 보세요. 집예보 자료로 요즘 평균 금리는 4.2%예요. 다른 금리로도 볼까요?' }));
   r = await gw.chat({ text: '현금 4억 있어', turns: [U('전세 5억 월세 1억에 150 비교')], today: '2026-12-10' }, async () => ({ ok: false }));
   check('근거 없는 문장 1개(4.2%) → 재시도 없이 그 문장만 빼고 바로 답(서버 1번)', r.ok && posts.length === 1 && !r.fixed && !/4\.2%/.test(r.text) && /대출 1억 원/.test(r.text) && r.dropped.length === 1, { n: posts.length, text: r.text });
   posts.length = 0;
-  gw = mk((b, k) => ({ ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: k === 1 ? '분담금은 2억 원이에요. 공사비가 7% 오르면 3억 원이 돼요. 확인해 볼까요?' : '분담금은 공사비·일반분양가로 정해져요. 확인해 볼까요?' }));
+  gw = mk((b, k) => ({ ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: k === 1 ? '분담금은 2억 원이에요. 공사비가 7% 오르면 분담금은 3억 원이 돼요. 확인해 볼까요?' : '분담금은 공사비·일반분양가로 정해져요. 확인해 볼까요?' }));
   r = await gw.chat({ text: '분담금 얼마나 나올까', turns: [], today: '2026-12-10' }, async () => ({ ok: false }));
   check('근거 없는 문장 2개 이상 → 지금처럼 숫자 검증 재시도 1번', r.ok && posts.length === 2 && posts[1].fix && r.fixed === 1, posts.length);
 

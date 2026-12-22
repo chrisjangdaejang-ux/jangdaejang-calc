@@ -240,12 +240,20 @@
     }));
     return A;
   }
+  /* 대표 12/22 10:27 '일반 ChatGPT 답 그대로 + 집예보 수치만': 숫자 확인은 집예보 출처로 말한 문장(집예보·국토교통부 실거래·공시지가·건축물대장·한국부동산원·거래량·중간값 등)만.
+     법정 건폐율·용적률·세율 같은 일반 지식 숫자·일반 범위는 지우지 않음(OURS 에 걸리지 않는 문장은 그대로) */
+  const OURS = /(집예보|최고가|신고가|최저가|국토교통부|국토부|실거래|신고된|공시지가|공시가격|개별주택가격|개별공시|건축물대장|한국부동산원|부동산원|청약홈|거래량|거래\s*건수|\d\s*건\s*(?:거래|신고|계약)|\(\d+\s*건\)|중간값|최근\s*(?:거래|계약)|기준일|asOf)/;
+  /* 이 사람에게 맞춘 세액·대출 한도 금액('취득세는 3,300만 원이에요') — 집예보 계산 도구 숫자로만(규칙 1). '6억 이하면 1%' 같은 법정 기준은 아님 */
+  const OURS_CALC = /(분담금|취득세|양도세|양도소득세|종부세|종합부동산세|재산세|증여세|상속세|중개보수|복비|대출\s*한도|대출)\s*(?:등\s*)?(?:는|은|가|이)?\s*(?:약\s*|총\s*)?\d[\d,.]*\s*(?:억|천만|만|원)(?![^\s]*\s*(?:이하|이상|초과|미만|까지|넘))/;
+  /* 미래 가격 숫자 예측('내년엔 30억')은 집예보가 내지 않음(대표 12/22 남는 금지 ⓒ) · 단지 세대수('5,000세대')는 집예보 단지 자료 항목 — 근거 숫자가 아니면 뺌 */
+  const OURS_FUT = /(내년|후년|\d+\s*년\s*(?:뒤|후|안에)|앞으로|향후|장래)[^.!?\n]{0,30}\d[\d,.]*\s*(?:억|천만|만\s*원|원|%)|\d{2,}[\d,]*\s*세대/;
   function numGuard(text, sources) {
     const A = allowSet(sources), dropped = [];
     const lines = String(text || '').replace(/\r/g, '').split(/\n/).map(line => {
       const parts = line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001');   // '1. ' 같은 목록 번호에서는 자르지 않음
       return parts.filter(p => {
         const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, '');       // 목록 번호는 숫자로 보지 않음
+        if (!OURS.test(body) && !OURS_CALC.test(body) && !OURS_FUT.test(body)) return true;                                  // 집예보 출처 문장이 아니면 일반 답 그대로
         const bad = numsOf(body).filter(t => !A.has(nrm(t)));
         if (bad.length) { dropped.push({ s: p.slice(0, 80), n: bad.slice(0, 3) }); return false; }
         return true;
@@ -384,7 +392,7 @@
 
   function create(cfg) {
     cfg = Object.assign({ on: false, provider: 'mock' }, cfg || {});
-    const lim = Object.assign({ msLive: 25000 }, LIMITS, cfg.limits || {});
+    const lim = Object.assign({ msLive: 100000 }, LIMITS, cfg.limits || {});   // 12/22 답 전체(출력 최대 4,000 토큰 — 새 서버 TOTAL_MS 와 같게)
     const st = { spent: +cfg.spent || 0, log: [], live: false, why: '' };   // live: 마지막 요청이 실제 AI 였는지(운영자 표시용)
     const note = (r) => { st.log.push({ at: Date.now(), ok: r.ok, why: r.why || '', won: r.won || 0 }); if (st.log.length > 50) st.log.shift(); return r; };
     function build(req) {
@@ -567,7 +575,7 @@
     }
     return items;
   }
-  const API = { fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
+  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

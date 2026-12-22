@@ -93,13 +93,13 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('알림 → 대표 휴대폰 대기열 + 운영 알림 워크플로 깨움(10분에 한 번)', Q.length >= 2 && GH.calls.filter(u => /owner-alert\.yml/.test(u)).length === 0, Q.length);   // GH_WATCH_TOKEN 없으면 깨우지 않음
   check('알림 글: 사용액·남은 금액·소진 예상·추가 금액·올리는 방법', B.mails.some(m => /남은 금액/.test(m) && /BETA_HARD_CAP_KRW/.test(m) && /배포는 다시 안 해도/.test(m)));
   /* 비상 상한 + 대화 유예 */
-  const C = mk('2026-12-10T10:00:00+09:00');
-  Object.assign(C.props, { OPENAI_API_KEY: 'k', BETA_OPEN: '1', BETA_LINK_TOKEN: BT, LLM_BUDGET_KRW: '3', GH_WATCH_TOKEN: 'gh-not-real', LLM_PUBLIC: '0' });   // v118 하나의 월 예산
+  const C = mk('2026-12-10T10:00:00+09:00');   // v197 출력 상한 4,000 토큰 — 한 번 어림 비용이 3원을 넘어 시험 예산을 30원으로
+  Object.assign(C.props, { OPENAI_API_KEY: 'k', BETA_OPEN: '1', BETA_LINK_TOKEN: BT, LLM_BUDGET_KRW: '30', GH_WATCH_TOKEN: 'gh-not-real', LLM_PUBLIC: '0' });   // v118 하나의 월 예산
   check('비상 상한 전 대화(기기 1)', chat(C, BT, dev).ok === true);
-  C.props.LLM_USE = (() => { const u = JSON.parse(C.props.LLM_USE); u.mon.who.beta.won = 3; u.mon.won = 3; u.won = 3; return JSON.stringify(u); })();
+  C.props.LLM_USE = (() => { const u = JSON.parse(C.props.LLM_USE); u.mon.who.beta.won = 30; u.mon.won = 30; u.won = 30; return JSON.stringify(u); })();
   r = chat(C, BT, dev); check('비상 상한 뒤에도 진행 중 대화(20분 안)는 실제 AI 로 마무리', r.ok === true, r);
   r = chat(C, BT, dev2); check('비상 상한 뒤 새 기기(새 대화)는 betacap → 화면 기본 답', r.ok === false && r.why === 'betacap', r);
-  check('비상 상한 알림 메일 1통(같은 날)', C.mails.filter(m => /AI 월 예산\(3원\)에 닿았어요/.test(m)).length === 1);
+  check('비상 상한 알림 메일 1통(같은 날)', C.mails.filter(m => /AI 월 예산\(30원\)에 닿았어요/.test(m)).length === 1);
   check('비상 상한 알림 → 운영 알림 워크플로 깨움', GH.calls.some(u => /owner-alert\.yml\/dispatches/.test(u)));
   const u0 = JSON.parse(C.props.LLM_USE); u0.blast[Object.keys(u0.blast)[0]].g = 30; C.props.LLM_USE = JSON.stringify(u0);
   r = chat(C, BT, dev); check('유예는 기기당 30번까지', r.ok === false && r.why === 'betacap', r);

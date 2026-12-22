@@ -53,14 +53,13 @@ srv.listen(0, '127.0.0.1', async () => {
         const row = document.querySelector('#chat [data-mid="a1"]'); if (!row) return { none: 1 };
         const g = row.querySelector('.aq'), qq = g && g.querySelector('.aq-q'), bs = g ? [...g.querySelectorAll('button')] : [], ins = [...row.querySelectorAll('.aq-in')];
         const R = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right)]; };
-        return { q: qq ? qq.textContent : '', btns: bs.map(x => x.textContent), ins: ins.map(x => x.textContent), out: bs.some(x => R(x)[1] < 0 || R(x)[0] < 0), after: g ? g.previousElementSibling && g.previousElementSibling.classList.contains('gb') : false, a0: (document.querySelector('#chat [data-mid="a0"] .aq') || {}).textContent || '' };
+        return { q: qq ? qq.textContent : '', body: row.innerText, btns: bs.map(x => x.textContent), ins: ins.map(x => x.textContent), out: bs.some(x => R(x)[1] < 0 || R(x)[0] < 0), after: g ? g.previousElementSibling && g.previousElementSibling.classList.contains('gb') : false, a0: (document.querySelector('#chat [data-mid="a0"] .aq') || {}).textContent || '' };
       });
       check(`② ${W}px 답 바로 아래 선택 단추 [실거주 목적] [투자 목적]`, !v.none && JSON.stringify(v.btns) === '["실거주 목적","투자 목적"]' && v.after, v);
-      check(`② ${W}px AI 답: 질문이 접힌 '설명 더 보기' 안이면 질문 글도 단추 위에 보임`, /실거주 목적이신가요, 투자 목적이신가요\?/.test(v.q), v);
+      check(`② ${W}px AI 답: 질문은 처음부터 보이고 반복 문구 없음`, /실거주 목적이신가요, 투자 목적이신가요\?/.test(v.body) && !v.q, v);
       check(`② ${W}px 규칙 답(글 그대로)도 같은 단추`, /실거주 목적/.test(v.a0) && /투자 목적/.test(v.a0), v);
-      await p.evaluate(() => { const d = document.querySelector('#chat [data-mid="a1"] details'); if (d) d.open = true; });
       const ins = await p.evaluate(() => [...document.querySelectorAll('#chat [data-mid="a1"] .aq-in')].map(x => x.textContent));
-      check(`② ${W}px 굵은 글자 속 같은 말도 눌림(펼쳤을 때)`, JSON.stringify(ins) === '["실거주 목적","투자 목적"]', ins);
+      check(`② ${W}px 굵은 글자 속 같은 말도 처음부터 눌림`, JSON.stringify(ins) === '["실거주 목적","투자 목적"]', ins);
       check(`② ${W}px 단추가 화면 밖으로 안 넘침`, !v.out, v);
       if (OUT) { await p.evaluate(() => { const r = document.querySelector('#chat [data-mid="a1"]'); if (r) { r.scrollIntoView({ block: 'center' }); } }); await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, `aq-${W}.png`) }); }
       if (W === 412 || W === 1280) {
