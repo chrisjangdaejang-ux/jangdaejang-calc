@@ -52,11 +52,14 @@
   const omSubj = t => { for (const para of String(t || '').replace(/\*\*/g, '').split(/\n\s*\n/)) { if (!/(분양|청약)/.test(para)) continue; const s = subjOf(para.split('\n').slice(0, 3).join(' ')); if (s) return s; } return null; };
   /** 대화 줄(최근 것부터)에서 지금 이야기하는 대상 — 사용자가 바꿔 말한 대상(subj)·단지 카드(dj)·소식 카드(am·아침 소식 묶음 more)·아침 인사(om).
       hint(지금 문장)에 청약·분양·당첨이 있으면 같은 묶음 안 분양 카드를 먼저 */
+  const USER_PLACE = /((?:서울|부산|대구|인천|광주|대전|울산|세종|제주|경기|강원|충북|충남|전북|전남|경북|경남)|[가-힣]{2,}(?:시|군|구|읍|면|리)(?![가-힣])|땅|토지|부지|필지|임야|농지|관리\s*지역|녹지|\d\s*평)/;
   function subjectOf(log, hint) {
     const L = Array.isArray(log) ? log : [], bunQ = /(청약|분양|당첨|공고|언제|일정|현금|자금)/.test(String(hint || ''));
     for (let i = L.length - 1; i >= 0; i--) {
       const m = L[i]; if (!m || m.typing || m.gone) continue;
       if (m.subj) return typeof m.subj === 'string' ? { name: m.subj, kind: 'danji' } : m.subj;
+      /* 사용자가 소식 카드보다 뒤에 직접 장소·땅을 말했으면 '거기'는 그 장소(12/22 '양평 계획관리지역 3천평' → '거기에 카페' 가 지난 소식 카드 '양천구 성림'으로 바뀌던 것) — 카드 대상으로 바꾸지 않음 */
+      if (m.who === 'me' && USER_PLACE.test(String(m.t || ''))) return null;
       if (m.dj && m.dj.apt) return { name: m.dj.apt, kind: 'danji', dj: m.dj };
       if (m.am) { const s = amSubj(m.am); if (s) return s; }
       if (Array.isArray(m.more) && m.more.length) { const ss = m.more.map(amSubj).filter(Boolean); if (ss.length) return (bunQ && ss.find(x => x.kind === 'bun')) || ss[0]; }

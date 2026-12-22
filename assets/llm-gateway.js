@@ -293,6 +293,40 @@
     return { text: out, dropped };
   }
 
+  /* ---------- 실질 답 먼저(대표 12/22 — 첫 문단이 '계획관리지역이라고 모두 개발되는 건 아니다…' 같은 주의로 흐르던 것, 서버 v199 0-7 을 화면에서도 지킴) ----------
+     긴 상담 답(700자 이상)의 첫 문단에서 둘째 문장 뒤의 주의·한계 문장('다만 …아니에요/달라요/확인해야', '이는 이론값…')을 '주의할 점' 소제목 아래로 옮김(없으면 만듦).
+     첫 문장(결론)과 숫자가 든 문장은 그대로 — 문장을 지우지 않고 자리만 바꿈. 프롬프트 예시 말('이렇게 쓰는 게 가장 유력해요.')을 그대로 베낀 첫 문장은 뗌 */
+  const CAUT_HEAD = /^(다만|하지만|그러나|단,|단\s|물론|이는|이 수치는|이 값은|이 계산은|실제로는|실제 허용)/;
+  const CAUT_BODY = /(아니|않|다르|다를|달라|보장|확인해야|확인이 필요|확인하세요|제한될|제한이|줄어|허가|규제|이론|상한|검토해야|주의|불가)/;
+  function leadFirst(text) {
+    let t = String(text || '');
+    t = t.replace(/^(\s*)(?:\*\*)?이렇게 (?:쓰는|하는) (?:게|것이) 가장 유력해요\.?(?:\*\*)?\s*/, '$1').replace(/^(\s*)(?:\*\*)?(?:핵심\s*)?결론\s*[:：]\s*(?:\*\*)?\s*/, '$1');   // 지시문 말('핵심 결론:')을 꼬리표로 베낀 것
+    if (t.length < 700) return t;
+    const paras = t.split(/\n\s*\n/);
+    /* 첫 덩어리가 '결론 줄\n다음 줄'이면 첫 줄만 첫 문단으로 */
+    { const ls = paras[0].trim().split('\n'); if (ls.length > 1) paras.splice(0, 1, ls[0], ls.slice(1).join('\n')); }
+    const p0 = paras[0].trim().replace(/^\*\*([^*]+)\*\*$/, '$1');
+    if (!p0 || /^\s*([-*•]|\d+\.|\|)/.test(p0) || p0.length < 40) return t;
+    const ss = p0.replace(/([.!?])\s+/g, '$1\u0001').split('\u0001').map(x => x.trim()).filter(Boolean);
+    if (ss.length < 2) return t;
+    const keep = [ss[0]], move = [];
+    ss.slice(1).forEach(x => { if (CAUT_HEAD.test(x) && CAUT_BODY.test(x) && !/\?$/.test(x) && !/\d/.test(x)) move.push(x); else keep.push(x); });   // 숫자가 있는 문장('다만 12억 초과분은 과세')은 핵심 답이라 그대로
+    if (!move.length) return t;
+    const fix = x => x.replace(/^(다만|하지만|그러나|단,|단|물론)\s*,?\s*/, '').replace(/^./, c => c);
+    const items = move.map(x => '- ' + fix(x)).join('\n');
+    paras[0] = keep.join(' ');
+    const hi = paras.findIndex((x, i) => i > 0 && /^\s*(\*\*)?\s*주의할\s*점/.test(x));
+    if (hi > 0) {
+      const lines = paras[hi].split('\n');
+      if (lines.length > 1) { lines.splice(1, 0, items); paras[hi] = lines.join('\n'); }
+      else paras.splice(hi + 1, 0, items);
+    } else {
+      const last = paras.length - 1, ask = last > 0 && /\?\s*$/.test(paras[last].trim());
+      paras.splice(ask ? last : paras.length, 0, '**주의할 점**\n' + items);
+    }
+    return paras.join('\n\n');
+  }
+
   /* ---------- v14 흘려보내기 화면 글(숫자 검증 유지) ----------
      raw(지금까지 받은 글) → 보여 줄 글: 끝난 문장은 numGuard 통과한 것만, 쓰는 중인 마지막 문장은 숫자가 없을 때만 */
   function liveText(raw, sources) {
@@ -546,6 +580,7 @@
           }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
+          G.text = leadFirst(G.text);   // 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
           if (priceConflict && !amounts.carry && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
           if (example && !hasPayAmounts(G.text, amounts.presale)) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
@@ -603,7 +638,7 @@
     }
     return items;
   }
-  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
+  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

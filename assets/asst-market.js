@@ -116,6 +116,8 @@
       break;
     }
     for (const w of ws) for (const k in SD) if (SD[k].some(n => n === w || w === n + '시')) used.push(w);
+    /* 구·시가 하나뿐인 시·도(세종)는 시·도 이름만으로 그 지역 — '어느 구(시)를 볼까요?'로 되묻던 것(12/22 '세종시 아파트 전세 시세') */
+    if (!codes.length && !amb && sd) { const one = Object.keys(G).filter(g => inSd(g)); if (one.length === 1) return { codes: one, name: G[one[0]], dong: '', sd, amb: null, used }; }
     if (!codes.length && !amb) return sd ? { codes: [], sd, name: (SD[sd] || [])[1] || (SD[sd] || [])[0] || '', sdOnly: 1, used } : null;
     return { codes, name, dong, sd, amb, used };
   }

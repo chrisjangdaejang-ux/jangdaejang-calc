@@ -512,7 +512,13 @@
         code = ex && ex.region && ex.region.code ? ex.region.code : V.sidOf(a.region);
         if (!code && a.kind !== 'land' && !VOLX.test(a.kind) && !/전국|우리나라|대한민국/.test(a.region)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region } };   // 토지·새 종류는 아래 query 가 시군구 목록 이름으로 한 번 더 찾고 못 찾으면 되물음
       }
-      return V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months, jimok: a.kind === 'land' ? a.jimok : '', region: a.kind === 'land' ? a.region : (VOLX.test(a.kind) && !code ? a.region : '') });
+      const r = await V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months, jimok: a.kind === 'land' ? a.jimok : '', region: a.kind === 'land' ? a.region : (VOLX.test(a.kind) && !code ? a.region : '') });
+      /* 토지 지목별 ㎡당 가운데 거래가는 시·군·구 전체 값 — 읍·면을 물었을 때 '애월읍 대지 평당 217만 원'처럼 읍 값으로 말하던 것(12/22 운영 재시험): 근거 줄에 지역을 붙임 */
+      if (r && r.ok && r.value && r.value.kind === 'land' && (r.value.prices || []).length && Array.isArray(r.basis)) {
+        const ar = `${r.value.area || ''} 전체${r.value.dong ? `(${r.value.dong}만의 값 아님)` : ''}`;
+        r.basis = r.basis.map(x => /^\S+ ㎡당 가운데 거래가/.test(x) ? `${ar} ${x}` : x); r.value.pricesArea = ar;
+      }
+      return r;
     } };
 
   /* 동네 구성 통계(engine #193·#194): 1·2인 세대 비중·노후 주택·무주택/다주택·빈집·통근·시도 평균 분양가 — assets/region-stats-core.js query 그대로 */
@@ -660,6 +666,8 @@
   TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함 — 사용자 글에서 번지가 ○로 가려져 보여도 보이는 그대로 넣으면 집예보가 원래 주소로 조회)로 그 필지·건물의 근거 묶음(대상 물건·인근 유사 실거래·추정·누락)과 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
     args: { addr: { type: 'addr', req: 1 } },
     async run(a, E) {
+      /* 번지·건물 번호 없는 주소('제주도 한림읍')는 필지를 고르지 않음 — 검색 첫 필지(귀덕리 1,355㎡ 자연녹지)를 사용자 땅처럼 말하던 것(12/22 운영 재시험 J3) */
+      if (!/[\d○●*]/.test(String(a.addr || ''))) return { ok: false, why: 'need', need: ['addr'], value: { said: a.addr, msg: '번지(또는 도로명·건물 번호)가 없어 필지를 고르지 않았어요 — 지역 전체 답은 그대로 하고, 정확한 지번을 알려 주시면 그 필지의 공시지가·용도지역·규제를 확인해요' } };
       /* 근거 묶음(대표 12/21 22:53 '외부 AI 가 직접 이해하고 집예보 수치만 넣으면 된다' — engine #464): 같은 조회·같은 동네 실거래·추정을 assets/asst-parcel.js 로.
          AI 에는 지번 없는 근거 묶음(value)만, 화면 표(tradeTables)는 답 칸에 붙음. E.parcelLegacy 면 예전 공시 정보 카드 */
       const APX = !(E && E.parcelLegacy) && (root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null));

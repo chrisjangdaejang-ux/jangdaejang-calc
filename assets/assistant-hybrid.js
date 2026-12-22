@@ -490,6 +490,8 @@
       if ((k === 'limit' || k === 'n') && sp.type === 'int') { out[k] = v; continue; }
       /* 조회 기간(months)도 사용자 사실이 아니라 거래량을 셀 기간 — 도구 범위(1~12) 안이면 그대로(12/16 03:08 시험: '최근 1년'·'1년 33건'에 AI 가 months 12 를 넣었는데 글에 '12'가 없어 9번 ask_user → '기간 입력이 필요해요'로 끝남) */
       if (k === 'months' && sp.type === 'int' && +v >= (sp.min || 1) && +v <= (sp.max || 12) && +v % 1 === 0) { out[k] = +v; continue; }
+      /* 조회 기간 글(period '최근 1년')을 사용자가 말하지 않았으면 빼고 기본 기간으로 실행 — ask_user 로 막혀 '애월읍 토지 평당 가격을 확인하지 못했어요'로 끝나던 것(12/22 운영 재시험 P1c) */
+      if (k === 'period' && sp.type === 'str' && flatOf(texts.join(' ')).indexOf(flatOf(String(v))) < 0) continue;
       let ok = true;
       if (sp.type === 'money') ok = grounded('salep', v, texts) || priorNums.has(+v);
       /* 월세 상한·보증금 상한: '월세 70'·'보증금 1천'처럼 단위 없이 말한 값도 사용자 값(12/16 경쟁 AI 비교 R003 — rent_max 70 이 막혀 ask_user) */

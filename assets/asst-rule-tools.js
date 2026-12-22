@@ -445,6 +445,14 @@
         }
       }   // 사용자가 준 숫자로 하는 계산(식·월 상환액·산출세액·법정상속분·매입가 상한·본전 매도가)
       if (kind === 'market') {
+        /* 아파트 시세 도구라 땅·오피스텔·빌라·상가 시세는 몫이 아님 — '양평 서종면 토지 평당 시세'·'세종시 오피스텔 월세'가 이 도구로 와서 '확인하지 못했어요'로 끝나던 것(12/22 운영 재시험 L1·S2) */
+        const qa = q.replace(/아파트(?:형)?\s*공장/g, '');
+        if (!/아파트/.test(qa)) {
+          if (/(토지|땅|임야|농지|대지|전답|논|밭|과수원|잡종지)(?!\s*지분)/.test(qa)) return { ok: false, why: 'nomatch', hint: '땅 시세는 nonres_rank(kind land, region 시·군·구, dong 읍·면·동, jimok)로' };
+          if (/오피스텔/.test(qa)) return { ok: false, why: 'nomatch', hint: /(전세|월세)/.test(qa) ? '오피스텔 전월세는 budget_search(kind offi, deal jeonse·wolse, region)로' : '오피스텔 매매는 nonres_rank(kind offi, region)로' };
+          if (/(빌라|다세대|연립)/.test(qa)) return { ok: false, why: 'nomatch', hint: /(전세|월세)/.test(qa) ? '빌라 전월세는 budget_search(kind villa, deal, region)로' : '빌라 매매는 nonres_rank(kind villa, region)로' };
+          if (/(상가|꼬마\s*빌딩|빌딩|통건물|사무실|공장|창고)/.test(qa)) return { ok: false, why: 'nomatch', hint: '상가·건물·공장 시세는 nonres_rank(kind shop·building·factory, region), 상가 임대료는 nonres_rank(kind rent)로' };
+        }
         const AM = M(P, 'AMKT', 'JDJ_AMKT', './asst-market.js'); if (!AM || !P.mkt) return { ok: false, why: 'nodata' };
         const it = AM.intent(q); if (it.other || !(it.deal || it.price || it.budget)) {
           /* 단지 매매 시세('잠실엘스 시세') — 규칙 경로와 같은 단지 시세(danji_find → recent_trades) 도구를 쓰라고 안내 */
