@@ -15,6 +15,7 @@
      tables: [{ cap, head[], rows[][], hrefs?, note?, sort_basis, from: 'tool' }],   // 비교표 — 도구 결과 그대로(숫자는 도구 값만)
      tradeTables: [ … ],                                                // 최근 거래 표(도구·공개 파일 그대로)
      charts: [{ type: 'bar'|'line', cap, unit, x[], series[{ name, values[] }], from: 'tool', asOf }],   // 그래프용 데이터 — 도구 값만
+     kpis: [{ k, v, s, from: 'tool' }],                                 // 핵심 수치 타일(최대 4) — 도구 숫자만, 지금 화면은 안 그림(디자인 담당이 그릴 수 있음)
      sources: [{ t, url }], asOf: ['기준 줄'], assume: ['가정 줄'],
      ask: '끝 질문 한 줄'
    }
@@ -64,6 +65,7 @@
     return { v: 1, type: typeOf(hy), conclusion: first, miss, body: paras, sections, cautions,
       calc: Array.isArray(hy.calcViews) ? hy.calcViews : [], tables, tradeTables: Array.isArray(hy.tradeTables) ? hy.tradeTables : [],
       charts: (Array.isArray(hy.charts) ? hy.charts : []).filter(validChart),
+      kpis: (Array.isArray(hy.nums) ? hy.nums : []).filter(n => n && n.what && n.value).slice(0, 4).map(n => ({ k: String(n.what), v: String(n.value), s: String(n.basis || ''), from: 'tool' })),   // 핵심 수치 타일용(도구 결과에서 뽑은 숫자만 — assistant-hybrid givenFrom). 화면이 그리면 numbers 에도 포함
       sources: Array.isArray(hy.src) ? hy.src.filter(x => x && x.t) : [], asOf: dedupAsOf(hy.asOf, hy.t), assume: Array.isArray(hy.assume) ? hy.assume : [], ask: last };
   }
   /** 그래프 자료 검사 — x 와 각 series.values 길이가 같고 값은 숫자(또는 null=그달 없음)만 */
