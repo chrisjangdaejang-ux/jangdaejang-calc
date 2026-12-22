@@ -25,6 +25,7 @@
 | `tables[]` | 비교표 `{cap, head[], rows[][], hrefs?, note?, sort_basis, from:'tool'}` | 도구 그대로 |
 | `tradeTables[]` | 최근 거래 표 | 공개 실거래 파일 그대로 |
 | `charts[]` | 그래프용 자료 `{type:'bar'\|'line', cap, unit, x[], series[{name, values[]}], from:'tool', asOf}` | 도구 값만(지금은 거래량 월별 건수) |
+| `kpis[{k, v, s, from:'tool'}]` | 핵심 수치 타일(최대 4) — 지금 화면은 안 그림, 그리면 `numbers()` 에 넣기 | 도구 결과 숫자(hy.nums) |
 | `sources[{t, url}]` · `asOf[]` · `assume[]` | 근거 · 기준(실제 날짜) · 가정 | 도구 |
 | `ask` | 끝 질문 한 줄 | AI 글 |
 

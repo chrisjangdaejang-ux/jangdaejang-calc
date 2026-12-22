@@ -29,6 +29,7 @@ check('① 소제목 나눔(규모 계산·활용 방안 순위·주의할 점)'
 check('① 주의할 점 항목 2개', S1.cautions.length === 2 && /필지마다/.test(S1.cautions[0]), S1.cautions);
 check('① 놓치기 쉬운 점은 따로', S1.miss.length === 1 && /농지전용/.test(S1.miss[0]));
 check('① 끝 질문', S1.ask === '어떤 방향을 생각하세요?');
+check('① 핵심 수치 타일 자료(kpis)는 도구 숫자(hy.nums)만', AS.build({ t: '답', nums: [{ what: '대출 한도', value: '4억 2,000만 원', basis: '집값 6억 · LTV 70%' }] }).kpis[0].v === '4억 2,000만 원' && AS.build({ t: '대출 한도는 5억이에요' }).kpis.length === 0);
 check('① 질문 성격: 제도(rule)', S1.type === 'rule', S1.type);
 const S2 = AS.build(BY['calc-acq']);
 check('① 계산 질문 → type calc · 계산표 1개', S2.type === 'calc' && S2.calc.length === 1);
