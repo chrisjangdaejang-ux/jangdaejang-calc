@@ -54,9 +54,13 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     const tag = `${pg || '홈'} ${w}px`;
     for (const sc of [0, 0.5]) {
       await p.evaluate(f => window.scrollTo(0, Math.round(Math.max(document.documentElement.scrollHeight - innerHeight, 0) * f)), sc); await p.waitForTimeout(600);
-      if (pg === 'assistant/') {   /* 12/22 대표 '아래가 5겹이라 난잡': 내 비서는 떠 있는 단추 없이 머리줄 작은 아이콘(#hdFb) */
-        const a = await p.evaluate(() => { const b = document.getElementById('hdFb'), hd = document.querySelector('header.top'), f = document.getElementById('jrp-tab'); if (!b) return { none: 1 }; const R = b.getBoundingClientRect(), H = hd.getBoundingClientRect(); return { inHd: hd.contains(b) && R.top >= H.top && R.bottom <= H.bottom && R.width > 30, inView: R.right <= document.documentElement.clientWidth && R.left >= 0, float: !!(f && !f.hidden && f.getClientRects().length) }; });
-        check(`${tag} 스크롤${sc * 100}%: 의견 아이콘이 머리줄 안·화면 안, 떠 있는 단추 없음`, !a.none && a.inHd && a.inView && !a.float, a);
+      if (pg === 'assistant/') {   /* 12/22 대표 09:05: 내 비서는 떠 있는 단추 없이 비서 답마다 아래 '틀린 내용이 있나요? [오류·의견 ›]' 줄 */
+        const a = await p.evaluate(() => { const f = document.getElementById('jrp-tab'), log = document.querySelector('#chat .gch-log');
+          const bots = [...log.children].filter(e => e.classList.contains('arow') && !/^more:/.test(e.getAttribute('data-mid') || '') && !e.querySelector('.atyp') && !/저는 AI 비서예요/.test(e.textContent));   // 첫인사 빼고
+          const ls = [...log.querySelectorAll('.erl')].map(e => { const b = e.parentElement.getBoundingClientRect(), r = e.getBoundingClientRect(), t = e.querySelector('.erb').getBoundingClientRect(); return { inBub: r.left >= b.left && r.right <= b.right + 1 && r.bottom <= b.bottom + 1, h: Math.round(r.height), bh: Math.round(t.height), mid: e.getAttribute('data-erm'), txt: e.textContent }; });
+          return { float: !!(f && !f.hidden && f.getClientRects().length), nBot: bots.length, ls }; });
+        check(`${tag} 스크롤${sc * 100}%: 떠 있는 '의견' 단추 없음`, !a.float, a.float);
+        check(`${tag} 스크롤${sc * 100}%: 비서 답마다 아래 '틀린 내용이 있나요? 오류·의견 ›' 줄(말풍선 안·높이 36~48px·답 번호)`, a.ls.length === a.nBot && a.nBot >= 6 && a.ls.filter(l => /^a\d$/.test(l.mid)).length === 6 && a.ls.every(l => l.inBub && l.h >= 36 && l.h <= 48 && l.bh >= 28 && l.mid && l.txt === '틀린 내용이 있나요?오류·의견 ›'), a);
         continue;
       }
       const m = await p.evaluate(() => {
@@ -80,7 +84,17 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     if (w === 412 || (w === 1280 && pg === '')) {
       const hint1 = await p.evaluate(() => !!document.getElementById('jrp-hint') || localStorage.getItem('jdj_fb_hint') === '1');
       if (pg !== 'assistant/') check(`${tag}: 처음 방문 안내 한 번(표시·기록)`, hint1);   // 내 비서는 떠 있는 단추가 없어 안내 말풍선도 없음
-      await p.click(pg === 'assistant/' ? '#hdFb' : '#jrp-tab'); await p.waitForTimeout(300);
+      if (pg === 'assistant/') {   /* 답의 '오류·의견 ›' → 이유 4가지 → 고르면 그 답이 붙은 글 칸 */
+        await p.evaluate(() => { const b = [...document.querySelectorAll('#chat .erl .erb')].pop(); b.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(200);
+        await p.evaluate(() => [...document.querySelectorAll('#chat .erl .erb')].pop().click()); await p.waitForTimeout(400);
+        const rs = await p.evaluate(() => [...document.querySelectorAll('#jrp [data-rs] b')].map(x => x.textContent));
+        check(`${tag}: 오류·의견 → 이유 4가지 먼저`, JSON.stringify(rs) === '["숫자·가격이 틀려요","단지·지역이 달라요","설명이 헷갈려요","기타 의견"]', rs);
+        await p.click('#jrp [data-rs="num"]'); await p.waitForTimeout(200);
+        const f2 = await p.evaluate(() => ({ h: (document.querySelector('#jrp-h') || {}).textContent || '', q: (document.querySelector('#jrp .att q') || {}).textContent || '', ta: !!document.getElementById('jrp-t') }));
+        check(`${tag}: 이유 고르면 (선택) 글 칸 + 그 답 미리 보기`, /^숫자·가격이 틀려요/.test(f2.h) && f2.ta && /^답 5 — 전세가와/.test(f2.q), f2);
+        await p.evaluate(() => { const x = document.querySelector('#jrp .x'); if (x) x.click(); }); await p.waitForTimeout(200);
+        await p.evaluate(() => { const b = document.getElementById('rpOpen'); if (b) b.click(); }); await p.waitForTimeout(300);   // ⚙ 설정 안 '의견 보내기'(일반 의견)
+      } else { await p.click('#jrp-tab'); await p.waitForTimeout(300); }
       const c = await p.evaluate(() => [...document.querySelectorAll('#jrp .pick2 button b')].map(x => x.textContent));
       check(`${tag}: 누르면 두 가지(틀린 정보 알리기·원하는 기능 요청)`, JSON.stringify(c) === '["틀린 정보 알리기","원하는 기능 요청"]', c);
       if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `fab-pick-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) });

@@ -103,7 +103,8 @@
 <script src="../assets/assistant-cy.js?v=2"></script>
 <script src="../assets/doc-read.js?v=2" defer></script>
 <script src="../assets/doc-attach.js?v=5" defer data-auto></script>
-<script>window.JDJ_REPORT_NOTAB = true;   /* 12/22 대표(삼성 휴대폰) '아래가 5겹이라 난잡': 이 화면은 떠 있는 '의견' 단추 대신 머리줄 작은 아이콘(#hdFb) — assets/report.js 는 그대로 불러 씀 */</script>
+<script>window.JDJ_REPORT_NOTAB = true;   /* 12/22 대표(삼성 휴대폰) '아래가 5겹이라 난잡' → 09:05 '의견은 답마다': 이 화면은 떠 있는 '의견' 단추 대신 비서 답마다 아래 '틀린 내용이 있나요? [오류·의견 ›]' 줄(.erl) */</script>
+<script id="jrp-js" src="../assets/report.js?v=7" defer></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -281,11 +282,14 @@ html,body{overflow-x:clip}
 /* 12/22 대표 '아래가 5겹(의견·맨 아래로·버튼 줄·입력줄·하단 탭)이라 난잡': '맨 아래로'는 작은 둥근 ↓ 아이콘만 — 버튼 줄이 보이면 그 줄 오른쪽 끝(줄이 그만큼 비켜 줌), 없으면 입력줄 바로 위 오른쪽. 말풍선 글을 가리지 않게 */
 #toEnd{position:fixed;right:14px;z-index:60;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:1px solid #C7C0FA;background:#fff;color:#3730A3;font:inherit;font-size:18px;font-weight:800;line-height:1;box-shadow:0 2px 8px rgba(25,31,40,.14);cursor:pointer;touch-action:manipulation}
 #chat .gch-in .tb-qb{box-sizing:border-box}#chat .gch-in.te-on .tb-qb{border-right:42px solid transparent}   /* 줄 폭(100%)은 그대로 두고 오른쪽 42px 만 비움 — 폭을 줄이면 입력줄의 비서 얼굴이 윗줄로 올라감 */
-/* 머리줄 '의견' 아이콘(떠 있던 단추 대신) */
-#hdFb{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;font:inherit;font-size:13px;font-weight:800;min-height:44px;padding:0 12px;white-space:nowrap;cursor:pointer;background:#fff;color:#3730A3;border:1px solid #D6CFFF;border-radius:999px}
-#hdFb svg{width:18px;height:18px;flex:none}#hdFb:focus-visible{outline:2px solid #4338CA;outline-offset:2px}
-@media(max-width:999px){#hdFb{margin-left:0}}
-@media(max-width:430px){#hdFb{width:40px;min-height:40px;padding:0}#hdFb .hft{display:none}}
+/* 12/22 대표 09:05 '의견은 답 오류를 받아 자동으로 고치는 통로 — 고객이 놓치면 안 됨': 떠 있는 단추 대신 비서 답 말풍선마다 맨 아래 따로 한 줄(얇은 구분선 아래)
+   왼쪽 '틀린 내용이 있나요?' · 오른쪽 작은 테두리 단추 '오류·의견 ›' — 다른 단추와 합치지 않음. 줄 높이 약 40px, 누르는 자리 44px. 강조 테두리는 이 단추에만 */
+#chat .gb.bot .erl{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;margin:10px 0 -4px;padding-top:4px;border-top:1px solid var(--a-line);font-size:13px;font-weight:500;color:var(--a-sub);white-space:normal}
+#chat .gb.bot .erl span{min-width:0}
+#chat .gb.bot .erl .erb{position:relative;flex:none;font:inherit;font-size:13px;font-weight:800;height:32px;min-height:32px;padding:0 12px;border-radius:999px;border:1.5px solid #8E80FF;background:transparent;color:#4338CA;cursor:pointer;white-space:nowrap;touch-action:manipulation;box-shadow:none}
+#chat .gb.bot .erl .erb::before{content:"";position:absolute;left:-4px;right:-4px;top:-6px;bottom:-6px}
+#chat .gb.bot .erl .erb:hover{background:#F5F3FF}#chat .gb.bot .erl .erb:focus-visible{outline:2px solid #4338CA;outline-offset:2px}
+@media print{#chat .gb.bot .erl{display:none}}
 /* 버튼 줄이 오른쪽에서 잘려 보일 때 끝을 부드럽게 흐리게(넘겨 보는 줄임을 알게) — 끝까지 넘기면 흐림 없음 */
 #chat .gch-in .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
 #chat .gch-in.te-on .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 78px),transparent calc(100% - 42px));mask-image:linear-gradient(90deg,#000 calc(100% - 78px),transparent calc(100% - 42px))}
@@ -451,7 +455,6 @@ html body.gchat-on .jtab{display:flex!important}
   <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span><small class="aicap" id="aiCap" hidden>지금은 기본 답으로 안내해요</small>
   <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 받은 소식 첫 소식부터 보기"></button>
   <button type="button" id="setJump" aria-controls="sbody" aria-label="설정 열기(알림·관심 지역·맡긴 일)"><span aria-hidden="true">⚙</span><span class="sjt"> 설정</span></button>
-  <button type="button" id="hdFb" aria-label="의견 보내기 — 틀린 정보 알리기·원하는 기능 요청" title="의견 보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M12 8v4"/><path d="M12 15.5h.01"/></svg><span class="hft">의견</span></button>
 </header>
 
 <main class="wrap" id="app">
@@ -1778,7 +1781,6 @@ html body.gchat-on .jtab{display:flex!important}
     function R0() { return window.JDJ_REPORT || null; }
     $('nickEdit').addEventListener('click', function () { R(function (J) { J.nickSheet({ onDone: function () { show(); try { refresh(); } catch (e) {} } }); }); });
     $('rpOpen').addEventListener('click', function () { R(function (J) { J.open(); }); });
-    $('hdFb').addEventListener('click', function () { R(function (J) { J.open(); }); });   // 12/22 머리줄 '의견' 아이콘(떠 있던 단추 대신)
     R(function (J) {
       show();
       if (J.nick.get() || st.get('jdj_nick_ask') || preview()) return;
@@ -2564,6 +2566,66 @@ html body.gchat-on .jtab{display:flex!important}
     fbDecorate();
     setTimeout(function () { FB.flush(LSO, fbPost).then(function () { fbDecorate(); }); }, 4000);   // 지난번 쌓인 것(서버 v98 배포 전 전송 대기분)
   }
+  /* ---------- 답마다 '틀린 내용이 있나요? [오류·의견 ›]' 줄(대표 12/22 09:05) ----------
+     붙이는 곳: ① 내 질문 뒤 비서 답 말풍선 하나하나(질문을 빨리 두 번 하면 답 두 개가 이어 붙어도 각각) ② 아침 원고(om) 말풍선. 첫인사·답 준비 중(.atyp)·'소식 더 보기' 묶음은 빼요.
+     누르면 assets/report.js answer() — 그 답 번호(data-mid)·질문 번호·답 글을 1:1로 붙여 이유 고르기부터 */
+  var erBusy = false;
+  function erTarget(row) {   // 줄을 넣을 말풍선(줄 바로 아래 .gb.bot — 안쪽 소식 묶음 말풍선이 아니라)
+    var col = row.querySelector('.col') || row, bs = col.querySelectorAll('.gb.bot'), b = null;
+    for (var i = 0; i < bs.length; i++) { if (!bs[i].parentElement.closest('.gb.bot')) b = bs[i]; }
+    return b;
+  }
+  function erRows(log) {
+    var out = [], grp = null;
+    function close() { if (grp && !grp.busy) out.push.apply(out, grp.rows); grp = null; }
+    Array.prototype.forEach.call(log.children, function (el) {
+      var c = el.classList; if (!c) return;
+      if (c.contains('gday')) { close(); return; }
+      if (c.contains('gb') && c.contains('me')) { close(); grp = { q: el.getAttribute('data-mid') || '', rows: [], busy: false }; return; }
+      if (!c.contains('arow')) return;
+      var mid = el.getAttribute('data-mid') || '';
+      if (el.querySelector('.atyp')) { if (grp) grp.busy = true; return; }
+      if (/^more:/.test(mid)) return;
+      var b = erTarget(el); if (!b) return;
+      if (b.classList.contains('om')) { out.push({ q: '', last: el, b: b, mid: mid }); return; }
+      if (grp) grp.rows.push({ q: grp.q, last: el, b: b, mid: mid });
+    });
+    close();
+    return out.filter(function (g) { return g.b && g.mid; });
+  }
+  function erText(b) {
+    var t = Array.prototype.map.call(b.querySelectorAll('p,li,h3,td'), function (x) { return x.closest('.erl') ? '' : x.textContent; }).join(' ');
+    if (t.replace(/\s/g, '').length < 10) { var c = b.cloneNode(true), e = c.querySelector('.erl'); if (e) e.remove(); t = c.textContent; }
+    return t.replace(/\s+/g, ' ').trim().slice(0, 600);
+  }
+  function erDecorate() {
+    var log = document.querySelector('#chat .gch-log'); if (!log || erBusy) return;
+    erBusy = true;
+    try {
+      var want = erRows(log), keep = [];
+      want.forEach(function (g) {
+        var ex = g.b.querySelector(':scope > .erl');
+        if (!ex) { g.b.insertAdjacentHTML('beforeend', '<div class="erl" data-erm="' + esc(g.mid) + '" data-erq="' + esc(g.q) + '"><span>틀린 내용이 있나요?</span><button type="button" class="erb" data-track="asst_err_open" aria-label="이 답의 오류·의견 보내기">오류·의견 ›</button></div>'); ex = g.b.lastElementChild; }
+        else if (ex !== g.b.lastElementChild) g.b.appendChild(ex);   // 말풍선 안에 뒤늦게 붙은 단추 줄보다 늘 아래
+        keep.push(ex);
+      });
+      Array.prototype.forEach.call(log.querySelectorAll('.erl'), function (e) { if (keep.indexOf(e) < 0) e.remove(); });   // 묶음 마지막이 바뀌면 예전 자리 줄은 지움
+    } catch (e) {}
+    erBusy = false;
+  }
+  (function () {
+    var log = document.querySelector('#chat .gch-log'), q = 0;
+    function soon() { if (erBusy || q) return; q = requestAnimationFrame(function () { q = 0; erDecorate(); }); }
+    if (log && window.MutationObserver) new MutationObserver(soon).observe(log, { childList: true, subtree: true });
+    $('chat').addEventListener('click', function (e) {
+      var b = e.target.closest('.erl .erb'); if (!b) return; e.preventDefault();
+      var l = b.closest('.erl'), bub = l.parentElement, mid = l.getAttribute('data-erm') || '', qid = l.getAttribute('data-erq') || '';
+      T('asst_err_open', { om: bub.classList.contains('om') ? 1 : 0 });
+      var go = function (n) { var R = window.JDJ_REPORT; if (R && R.answer) R.answer({ mid: mid, q: qid, ans: erText(bub) }); else if ((n || 0) < 40) setTimeout(function () { go((n || 0) + 1); }, 150); };
+      go(0);
+    });
+    erDecorate(); setTimeout(erDecorate, 1500);
+  })();
   try { PUSH.touch(); } catch (e) {}
   try { if (PUSH.heal) PUSH.heal(); } catch (e) {}   // 알림 주소가 바뀌거나 서버에서 지워져도 앱을 열면 조용히 다시 연결(대표 12/18)
   try { ownerTestSync(); } catch (e) {}

@@ -89,7 +89,7 @@
   function start() {
     if (/[?&]embed=1(&|$)/.test(location.search) && window.top !== window) return;   // 다른 화면 위 상담 창(iframe) 안에서는 탭·머리줄을 만들지 않음
     /* 12/18 engine #410: 모든 화면에 '알려주세요'(고객 제보)·닉네임 공용 스크립트 — 한 번만, 늦게 불러 첫 화면을 막지 않음 */
-    try { if (!window.JDJ_REPORT && !document.getElementById('jrp-js')) { var rs = document.createElement('script'); rs.id = 'jrp-js'; rs.src = JB.SITE + 'assets/report.js?v=6'; rs.defer = true; document.head.appendChild(rs); } } catch (e) {}
+    try { if (!window.JDJ_REPORT && !document.getElementById('jrp-js')) { var rs = document.createElement('script'); rs.id = 'jrp-js'; rs.src = JB.SITE + 'assets/report.js?v=7'; rs.defer = true; document.head.appendChild(rs); } } catch (e) {}
     try { if (!window.JDJ_TFIT && !document.getElementById('jtf-js')) { var tf = document.createElement('script'); tf.id = 'jtf-js'; tf.src = JB.SITE + 'assets/table-fit.js?v=1'; tf.defer = true; document.head.appendChild(tf); } } catch (e) {}   // 휴대폰 표: 숫자 중간 끊김 막기·옆으로 밀기 안내(calc #481 B04)
     var ASST = aon();
     if (ASST) T[2] = MID_ASST;
