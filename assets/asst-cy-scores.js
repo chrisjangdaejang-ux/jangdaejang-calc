@@ -2,7 +2,7 @@
    대표 12/17 13:22: "서울에서 청약 당첨되려면 몇 점?"에 '고정 기준은 없어요'로만 답함 · "고양시 최근 청약 완료 아파트 청약 점수"에 '자료에서 찾지 못했어요'
    → 집예보가 이미 모아 둔 청약홈 공식 결과(data/chungyak/scores/sN.json — 주택형별 해당지역 당첨 가점 최저·평균·최고·경쟁률)로
      지역 안 최근 단지를 예로 들어 최저 몇 점~최고 몇 점인지 보여 주고, 내 가점 계산·당첨 가능성 확인으로 이어 가요.
-   행: [0 시·군·구, 1 단지, 2 공고 월 YYYYMM, 3 전용㎡, 4 면적대(0 60㎡ 이하·1 60~85·2 85 초과), 5 h 해당지역·e 기타, 6 최저, 7 평균, 8 최고, 9 경쟁률, 10 공고번호]
+   행: [0 시·군·구, 1 단지, 2 공고 월 YYYYMM, 3 전용㎡, 4 면적대(0 60㎡ 이하·1 60~85·2 85 초과), 5 h 해당지역·e 기타, 6 최저, 7 평균, 8 최고, 9 경쟁률, 10 공고번호, 11 모집공고일 YYYYMMDD, 12 당첨발표일 YYYYMMDD, 13 원본 주택형, 14 1순위 접수 기간 시작일(확인 시)]
    예측 아님: 지난 결과예요. 특별공급은 가점이 아니라 자격·추첨 — 숫자로 섞지 않아요. */
 (function (root) {
   'use strict';
@@ -13,6 +13,10 @@
   const ymKo = s => { s = String(s || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
   const med = a => { const v = a.slice().sort((x, y) => x - y), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : null; };
   const r1 = v => Math.round(v * 10) / 10;
+  const day = x => /^\d{8}$/.test(String(x || '')) ? String(x).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3') : '';
+  const typeName = r => { const m = /^(\d+(?:\.\d+)?)(.*)$/.exec(String(r[13] || '')); return m ? `전용 ${+m[1]}㎡${m[2] ? ' ' + m[2] + '형' : ''}` : `전용 ${r[3]}㎡(세부형 미확인)`; };
+  const scoreType = r => ({ type: typeName(r), area: r[3], lo: +r[6], hi: +r[8] || +r[6], avg: +r[7] || null, rate: +r[9] > 0 ? +r[9] : null });
+  const typeText = t => `${t.type}${t.rate != null ? ' · ' + t.rate + ':1' : ' · 경쟁률 미확인'}`;
 
   /** 지역 글 → { sido, local(시·군·구 일부 — 행 0번과 비교), label } */
   function placeOf(region, ix) {
@@ -52,30 +56,35 @@
     for (const m of [months, 24, 36]) { if (m < months) continue; rows = base.filter(r => last - ymNum(r[2]) < m); months = m; if (new Set(rows.map(r => r[10])).size >= 3 || a.months) break; }
     /* 단지(공고번호)별로 묶기 */
     const G = new Map();
-    rows.forEach(r => { const k = r[10] || r[1]; let g = G.get(k); if (!g) G.set(k, g = { gu: r[0], name: r[1], ym: String(r[2]), no: r[10] || '', lo: 99, hi: 0, av: [], ar: new Set(), rt: [], rows: 0 });
-      g.lo = Math.min(g.lo, +r[6]); g.hi = Math.max(g.hi, +r[8] || +r[6]); if (+r[7] > 0) g.av.push(+r[7]); g.ar.add(Math.round(+r[3])); if (+r[9] > 0) g.rt.push(+r[9]); g.rows++; });
-    const cx = [...G.values()].map(g => ({ gu: g.gu, name: g.name, ym: g.ym, no: g.no, lo: g.lo, hi: g.hi, avg: g.av.length ? r1(g.av.reduce((x, y) => x + y, 0) / g.av.length) : null, areas: [...g.ar].sort((x, y) => x - y), rate: g.rt.length ? r1(Math.max(...g.rt)) : null, types: g.rows }));
+    rows.forEach(r => { const k = r[10] || r[1]; let g = G.get(k); if (!g) G.set(k, g = { gu: r[0], name: r[1], ym: String(r[2]), no: r[10] || '', lo: 99, hi: 0, av: [], ar: new Set(), rt: [], rows: 0, pb: '', pw: '', r1: '', scores: [] });
+      g.lo = Math.min(g.lo, +r[6]); g.hi = Math.max(g.hi, +r[8] || +r[6]); if (+r[7] > 0) g.av.push(+r[7]); g.ar.add(Math.round(+r[3])); if (+r[9] > 0) g.rt.push(+r[9]); g.rows++; g.pb = g.pb || day(r[11]); g.pw = g.pw || day(r[12]); g.r1 = g.r1 || day(r[14]); g.scores.push(scoreType(r)); });
+    const cx = [...G.values()].map(g => ({ gu: g.gu, name: g.name, ym: g.ym, no: g.no, lo: g.lo, hi: g.hi, avg: g.av.length ? r1(g.av.reduce((x, y) => x + y, 0) / g.av.length) : null, areas: [...g.ar].sort((x, y) => x - y), rate: g.rt.length ? r1(Math.max(...g.rt)) : null, types: g.rows, pb: g.pb, pw: g.pw, r1: g.r1, lowTypes: g.scores.filter(t => t.lo === g.lo), highTypes: g.scores.filter(t => t.hi === g.hi) }));
     const los = cx.map(c => c.lo), lowC = cx.slice().sort((x, y) => x.lo - y.lo)[0], highC = cx.slice().sort((x, y) => y.hi - x.hi)[0];
     const mLo = med(los);
-    /* 예시: 최근 단지 순 + 가장 낮은·가장 높은 단지가 꼭 들어가게(최대 6곳) */
-    const recent = cx.slice().sort((x, y) => y.ym.localeCompare(x.ym) || y.hi - x.hi);
-    const pick = []; [lowC, highC].concat(recent).forEach(c => { if (c && pick.indexOf(c) < 0 && pick.length < 6) pick.push(c); });
-    pick.sort((x, y) => y.ym.localeCompare(x.ym) || y.hi - x.hi);
+    // 일반 커트라인 질문은 최저가점 낮은 순. 최근/최고점은 명시적으로 선택할 때만.
+    const sort = ['recent','high','low'].includes(a.sort) ? a.sort : 'low';
+    const byRecent = (x,y) => (y.pb || y.ym).localeCompare(x.pb || x.ym) || x.no.localeCompare(y.no);
+    const ranked = cx.slice().sort(sort === 'recent' ? byRecent : sort === 'high' ? (x,y) => y.hi-x.hi || byRecent(x,y) : (x,y) => x.lo-y.lo || byRecent(x,y));
+    const pick = ranked.slice(0, 6);
+    const sortLabel = sort === 'recent' ? '최근 모집공고일 순' : sort === 'high' ? '최고 당첨 가점 높은 순' : '최저 당첨 가점 낮은 순';
+    const highRank = sort === 'high', point = c => highRank ? c.hi : c.lo, matched = c => highRank ? c.highTypes : c.lowTypes;
+    const scoreLabel = highRank ? '최고 당첨 가점' : '최저 당첨 가점';
+    const detail = c => ({ name: c.name, gu: c.gu, ym: c.ym, pb: c.pb || null, pw: c.pw || null, r1: c.r1 || null, lo: c.lo, hi: c.hi, types: c.lowTypes, highestTypes: c.highTypes });
     const from = ymKo(String(Math.floor((last - months + 1) / 12)) + String((last - months + 1) % 12 + 1).padStart(2, '0')), to = ymKo(String(Math.floor(last / 12)) + String(last % 12 + 1).padStart(2, '0'));
     const where = `${pl.label}${band != null ? ' ' + BAND[band] : ''}`;
     const sd2 = pl.sido.replace(/(특별시|광역시|특별자치시|특별자치도|통합특별시|도)$/, '').slice(0, 2);
     return { ok: true, value: {
-        head: `${where} 최근 ${months}개월(${from}~${to}) 청약 ${cx.length}개 단지 — 해당지역 당첨 가점 최저 ${lowC.lo}점(${lowC.name}) ~ 최고 ${highC.hi}점(${highC.name}), 단지별 최저 가점의 가운데 값 ${mLo}점`,
-        rows: pick.map(c => `${c.gu} ${c.name} (${ymKo(c.ym)} 공고) — 당첨 가점 ${c.lo}~${c.hi}점${c.avg != null ? `, 평균 ${c.avg}점` : ''} · 전용 ${c.areas.join('·')}㎡${c.rate != null ? ` · 최고 경쟁률 ${c.rate}대 1` : ''}`),
-        items: pick, n: cx.length, low: { name: lowC.name, lo: lowC.lo }, high: { name: highC.name, hi: highC.hi }, median_low: mLo, months,
+        head: `${where} 최근 ${months}개월(${from}~${to}) 청약 ${cx.length}개 단지 — 해당지역 당첨 가점 최저 ${lowC.lo}점(${lowC.name}) ~ 최고 ${highC.hi}점(${highC.name}), 단지별 최저 가점의 가운데 값 ${mLo}점. ${scoreLabel} 사례: ${sort === 'high' ? highC.name : lowC.name}, 공고 ${(sort === 'high' ? highC : lowC).pb || ymKo((sort === 'high' ? highC : lowC).ym)}, 당첨자 발표 ${(sort === 'high' ? highC : lowC).pw || '일자 미확인'}, ${matched(sort === 'high' ? highC : lowC).map(typeText).join(' / ')}`,
+        rows: pick.map((c,i) => `${i+1}. ${c.gu} ${c.name} (${c.pb || ymKo(c.ym)} 공고, 발표 ${c.pw || '일자 미확인'}) — ${scoreLabel} ${point(c)}점 · 해당 주택형 ${matched(c).map(typeText).join(' / ')}`),
+        items: pick, n: cx.length, low: detail(lowC), high: detail(highC), median_low: mLo, months, sort, sortLabel,
         notes: ['해당지역 1순위 일반공급(가점제) 당첨자의 공식 결과예요. 추첨제·특별공급 당첨자는 가점과 관계없어 이 범위에 들어가지 않아요.',
           '지난 결과라 앞으로의 당첨선을 보장하지 않아요 — 같은 지역도 단지 위치·분양가·면적·경쟁률에 따라 크게 달라져요.'] },
       basis: [`${where} 해당지역 당첨 가점(청약홈 공식 결과) ${from}~${to}`],
       asOf: [`${to}까지 청약홈 공개 당첨 결과(집예보 집계)`],
       src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }],
       links: [{ t: '내 청약 가점 계산·당첨 가능성 보기', href: 'chungyak/?sido=' + encodeURIComponent(sd2) }],
-      tbl: { cap: `${where} 최근 청약 당첨 가점(해당지역·가점제) ${pick.length}곳 · 전체 ${cx.length}곳`, head: ['단지', '공고', '전용', '당첨 가점', '경쟁률'],
-        rows: pick.map(c => [`${c.gu} ${c.name}`, ymKo(c.ym).replace('년 ', '.').replace('월', ''), `${c.areas.join('·')}㎡`, `${c.lo}~${c.hi}점`, c.rate != null ? `${c.rate}:1` : '-']),
+      tbl: { cap: `${where} ${sortLabel}(${pick.length}곳 · 전체 ${cx.length}곳, 해당지역 일반공급 가점제)`, head: ['단지', '모집공고', '당첨자 발표', scoreLabel, '해당 주택형·경쟁률'],
+        rows: pick.map((c,i) => [`${i+1}. ${c.gu} ${c.name}`, c.pb || ymKo(c.ym), c.pw || '일자 미확인', `${point(c)}점`, matched(c).map(typeText).join(' / ')]),
         hrefs: pick.map(() => 'chungyak/?sido=' + encodeURIComponent(sd2)) },
       quick: [['~내 청약 가점을 계산해 줘', '청약 가점 계산하기'], ['~내 가점으로 당첨 가능성이 있는 단지를 찾아 줘', '청약 당첨 가능성 확인하기'], [`~지금 접수 중이거나 곧 접수하는 ${pl.label} 청약 알려 줘`, '지금 넣을 수 있는 청약'], ['~특별공급 자격(신혼부부·생애최초·다자녀) 알려 줘', '특별공급 자격 알아보기']] };
   }
