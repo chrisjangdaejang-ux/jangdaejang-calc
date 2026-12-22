@@ -1326,7 +1326,7 @@
   /* ---------- 화면(대화 줄 한 칸) ---------- */
   /** 안전한 최소 마크다운(대표 12/8 '**' 그대로 보임): 먼저 글자를 모두 escape 한 뒤 **굵게** · 줄바꿈 · '- '/'• '/'1. ' 목록만 태그로. 제목(#)·표·링크 문법은 글자로 두되 기호만 정리 */
   function md(text, e) {
-    const lines = String(text || '').replace(/\r/g, '').split('\n'), out = []; let list = null;
+    const lines = String(text || '').replace(/\r/g, '').split('\n'), out = []; let list = null, tb = null;
     /* 12/18 밤: AI 가 가린 지번을 역슬래시 없이 '7**' 로 적으면 굵은 글씨 표시로 먹혀 '7'만 보였음.
        숫자 바로 뒤 별표 묶음은 가린 지번으로 보고 전각 '＊'로 — 굵은 글씨가 열려 있으면 마지막 두 개는 닫는 표시로 남김.
        ('**구로동 7** 1.4억'처럼 숫자 뒤 '**'가 굵은 글씨를 닫는 경우: 줄 나머지 '**' 수가 짝수면 닫는 표시로 봄) */
@@ -1352,7 +1352,11 @@
     lines.forEach(l => {
       /* 참고 꼬리표(대표 12/13 08:34): '참고 · 일반 정보:'·'참고 · 언론 보도:' 줄은 꼬리표를 붙여 구분. 숫자가 섞인 참고 줄은 보여 주지 않음(숫자는 집예보 자료로만) */
       const rf = /^[-•*]?\s*참고\s*[·・:]\s*(일반 정보|언론 보도)\s*[:：]?\s*(.+)$/.exec(l.trim().replace(/\*\*/g, ''));
-      if (rf) { flush(); if (!/\d/.test(rf[2])) out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span> ${inl(rf[2])}</p>`); return; }
+      if (rf) { flush(); out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span> ${inl(rf[2])}</p>`); return; }
+      /* 대표 12/22 '일반 ChatGPT 답 그대로': 간단한 표(| 칸 | 칸 |) — 머리 줄 아래 |---| 줄은 건너뜀, 화면 폭이 좁으면 표만 옆으로 밀어 봄 */
+      if (/^\|.*\|$/.test(l.trim())) { flush(); const cells = l.trim().slice(1, -1).split('|').map(c => c.trim()); if (cells.every(c => /^:?-{2,}:?$/.test(c))) return;
+        if (!tb) { tb = { head: cells, rows: [] }; out.push(tb); } else tb.rows.push(cells); return; }
+      if (tb) tb = null;
       const t = l.trim(), m1 = /^[-•*]\s+(.+)$/.exec(t), m2 = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
       if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [] }; } list.items.push(inl((m1 || m2)[1])); return; }
       flush();
@@ -1361,7 +1365,7 @@
       out.push(hd ? `<p><b>${inl(hd[1])}</b></p>` : `<p>${inl(t)}</p>`);
     });
     flush();
-    return out.join('');
+    return out.map(x => typeof x === 'string' ? x : `<div class="hy-mdt"><table><thead><tr>${x.head.map(c => `<th>${inl(c)}</th>`).join('')}</tr></thead><tbody>${x.rows.map(r => `<tr>${r.map(c => `<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
   }
   /** 작은 표(카드 기준 기간별 값·건수) — 모든 칸 escape */
   /* v162 웹 매물 칸(대표 12/17 14:23·14:25 — 위에 집예보 분석, 아래에 웹에서 찾은 매물 광고 · 재개발만이 아니라 모든 매물 질문)
@@ -1428,18 +1432,11 @@
     const qk = q => q && q.length ? `<div class="ac">${q.map(x => `<button type="button" data-qv="${e(x[0])}">${e(x[1])}</button>`).join('')}</div>` : '';
     const W = h.row ? '' : '<span class="who">내 비서</span>';   // 내 비서 화면은 줄(얼굴·이름)이 이름을 보여 줌 — 말풍선 안 '내 비서' 머리글 없음(대표 12/8)
     if (hy.kind === 'ai') {
-      /* 긴 답: 첫 문단(핵심 2~4문장) + 카드 기준 작은 표 + [더 보기] 안 나머지(사실·가능성·단정 못 하는 이유) — 대표 12/8 '핵심 2~3줄 + 더 보기' */
-      const paras = String(hy.t || '').replace(/\r/g, '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
-      const first = paras.shift() || '', last = paras.length && /[?？]$/.test(paras[paras.length - 1]) && paras[paras.length - 1].length <= 80 ? paras.pop() : '';
-      /* '놓치기 쉬운 점:'(서버 규칙 44 — 묻지 않았지만 결정에 큰 영향) 줄은 접힌 '설명 더 보기' 안에 두지 않고 첫 문단 바로 아래에 보이게(12/15 13:10 실화면: HUG 한도 지적이 접힌 칸에 들어가 안 보이던 것) */
-      const MISS = /^\s*(?:[-*·•]\s*)?(?:\*\*)?놓치기 쉬운 점\s*(?:\*\*)?\s*[:：]/;
-      const miss = [];
-      for (let i = paras.length - 1; i >= 0; i--) { const ls = paras[i].split('\n'), keep = ls.filter(l => !MISS.test(l)); ls.filter(l => MISS.test(l)).reverse().forEach(l => miss.unshift(l.trim().replace(/^[-*·•]\s*/, ''))); if (keep.join('').trim()) paras[i] = keep.join('\n'); else paras.splice(i, 1); }
-      const missH = miss.length ? `<p class="hy-miss">${miss.map(x => md(x, e).replace(/^<p>|<\/p>$/g, '')).join('<br>')}</p>` : '';
+      /* 대표 12/22 10:27 '설명 더 보기로 자르지 말고 답 전체': 일반 ChatGPT 답처럼 글 전체를 펼쳐 보여 줌. 집예보 표(단지 비교·최근 거래)는 글 아래, 기준·출처만 작은 접힌 칸 */
+      const body = String(hy.t || '').replace(/\r/g, '').trim();
       const asOf = dedupAsOf(hy.asOf, hy.t);
       const metaH = (asOf.length ? `<p class="hy-m"><b>기준</b> ${asOf.map(e).join(' · ')}</p>` : '') + (Array.isArray(hy.assume) && hy.assume.length ? `<p class="hy-m"><b>가정</b> ${hy.assume.map(e).join(' · ')}</p>` : '') + (hy.src && hy.src.length ? `<p class="hy-m"><b>근거</b> ${hy.src.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
-      const rest0 = paras.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 빈 '더 보기' 숨김(대표 12/13)
-      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(first, e)}${missH}${tblH(hy.tbl, e, href)}${tradeTablesH(hy.tradeTables, e, href)}${rest || metaH ? `<details class="hy-more"><summary><span class="o">${rest ? '설명 더 보기' : '기준·출처 보기'}</span><span class="c">접기</span></summary>${rest}${metaH}</details>` : ''}${last ? md(last, e) : ''}</div>`
+      return `<div class="gb bot hy hy-a${h.row ? '' : ' am'}">${W}<div class="hy-ai">${md(body, e)}${tblH(hy.tbl, e, href)}${tradeTablesH(hy.tradeTables, e, href)}${metaH ? `<details class="hy-more"><summary><span class="o">기준·출처 보기</span><span class="c">접기</span></summary>${metaH}</details>` : ''}</div>`
         + linkRow(hy, e, href) + qk(hy.quick) + '</div>';
     }
     if (hy.kind === 'lead') return `<div class="gb bot hy">${W}${e(hy.t)}</div>`;
@@ -1463,6 +1460,7 @@
     + '.hy-tgo{color:#3730A3;font-weight:800;text-decoration:none;display:inline-block;min-height:32px;padding:4px 0}.hy-tgo:hover{text-decoration:underline}'
     + '.hy-tw{overflow-x:auto;margin-top:8px}.hy-t{width:100%;border-collapse:collapse;font-size:13.5px}.hy-t th,.hy-t td{padding:6px 6px;border-bottom:1px solid #EEF0F3;text-align:left;vertical-align:top;overflow-wrap:anywhere}.hy-t th{color:#4E5968;font-weight:600;width:34%}.hy-t tr.h td{font-weight:800}'
     + '.hy-v{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.55}.hy-v li{margin-bottom:8px}.hy-v b{display:block}.hy-v small{display:block;font-size:12px;color:#6B7684}'
+    + '.hy-mdt{margin:4px 0 10px;overflow-x:auto;-webkit-overflow-scrolling:touch}.hy-mdt table{border-collapse:collapse;font-size:13.5px;line-height:1.45;min-width:100%}.hy-mdt th,.hy-mdt td{border:1px solid #E5E8EB;padding:6px 8px;text-align:left;vertical-align:top;white-space:normal;min-width:72px}.hy-mdt th{background:#F4F5F7;font-weight:800}'
     + '.hy-ai p{margin:0 0 8px;font-size:15px;line-height:1.65;overflow-wrap:anywhere}.hy-ai p:last-child{margin-bottom:0}'
     + '.hy-ai ul,.hy-ai ol{margin:2px 0 8px;padding-left:18px;font-size:14.5px;line-height:1.6}.hy-ai li{margin:0 0 4px;overflow-wrap:anywhere}.hy-ai b{font-weight:800}'
     + '.hy-a{white-space:normal;width:100%;box-sizing:border-box}.hy-a .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.hy-a .ac a,.hy-a .ac button{font:inherit;font-size:13.5px;font-weight:800;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid #D4D1F5;color:#3730A3;background:#fff;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}.hy-a .ac a.p{background:#4338CA;color:#fff;border-color:#4338CA}'

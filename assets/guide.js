@@ -1496,21 +1496,17 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         /* v20 먼저 보여 주기(대표 12/10 18:55 — 서버 왕복 약 4.7초를 기다리는 동안 빈 화면이던 것, 화면 쪽만·비용 0원):
            ① 보내자마자 '확인하고 있어요' 진행 표시(단계: 자료 찾는 중 → 계산 중 → 정리 중) ② 규칙 상담 모듈이 미리 계산한 확실한 숫자 카드가 있으면(assistant-hybrid preCard) 진행 표시 위에 바로
            ③ 실제 AI 문장이 오면 그 카드 아래에 이어 붙임(카드는 한 번만) ④ AI 가 실패하거나 AI_WAIT(카드 있으면 12초·없으면 20초) 안에 안 오면: 카드를 보여 줬으면 카드 + 화면 링크로 마무리, 아니면 아래 규칙 경로 그대로(실패를 알리는 말 없이) */
-        let H = null, preM = null, open1 = true;
+        let H = null, preM = null, preHold = null, open1 = true;
         const ty = { who: 'bot', t: '…', typing: 1, stage: 'ai' };
         LOG.push(ty); paint();
-        const onPre = c => {
-          if (!open1 || preM || !c) return false;
-          const k = LOG.indexOf(ty); if (k < 0) return false;
-          preM = { who: 'bot', hy: c, id: uid(), at: Date.now(), pre: 1 };
-          LOG.splice(k, 0, preM); paint(); stat('guide_ai1', { v: 'pre' }); return true;
-        };
+        /* 대표 12/22 10:27 '규칙 카드는 AI 가 실패·시간 초과일 때만': 미리 계산한 카드는 먼저 보여 주지 않고 들고 있다가, AI 답을 못 받았을 때만 꺼냄 */
+        const onPre = c => { if (!open1 || preHold || !c) return false; preHold = c; return false; };
         try {
           const r0 = C().classify(t, D, ctx);
           const hp = o.hybrid(t, { first: 1, guideBusy: false, ruleTop: r0.top ? r0.top.id : null, btn: false, hq: '', onPre, users: usersOf(prev), bots: botsOf(prev), turns: o.turnsOf ? o.turnsOf(prev, t) : prev.filter(m => m && !m.typing).slice(-6).map(m => ({ r: m.who === 'me' ? 'u' : 'b', t: String(m.t || (m.card && m.card.head) || '') })) });
           let tmo = 0; const tw0 = Date.now();
           /* 새 AI 상담 서버 실시간 답(engine 47 문서 24장): 기다리는 시간이 지나도 답 글이 흘러 들어오는 중이면(4초 안에 새 글 — llm-gateway JDJ_ASTREAM_AT) 끝까지 기다림(최대 45초) — 쓰던 답을 지우고 카드로 끝내지 않게 */
-          const chk = res => { const lv = +(root.JDJ_ASTREAM_AT || 0); if (lv > tw0 && Date.now() - lv < 4000 && Date.now() - tw0 < 45000) { tmo = setTimeout(() => chk(res), 1000); return; } res({ fallback: 'wait' }); };
+          const chk = res => { const lv = +(root.JDJ_ASTREAM_AT || 0); if (lv > tw0 && Date.now() - lv < 6000 && Date.now() - tw0 < 110000) { tmo = setTimeout(() => chk(res), 1000); return; } res({ fallback: 'wait' }); };
           /* 기다리는 시간(두 AI 판단 12/10 — Cloudflare 스트리밍 이전 뒤 다시 조정): 숫자 카드를 먼저 보여 준 간단한 질문은 AI_WAIT(12초),
              카드 없이 AI 답이 핵심인 복잡한 상담은 AI_WAIT_LONG(20초)까지 — 12초가 지나면 진행 문구를 '자세히 계산하고 있어요(조금만 기다려 주세요)'로 바꿔 알림 */
           const w1 = +o.aiWait || AI_WAIT, w2 = +o.aiWaitLong || AI_WAIT_LONG;
@@ -1536,6 +1532,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           return;
         }
         stat('guide_ai1', { v: H && H.fallback === 'wait' ? 'wait' : 'fb' });
+        if (preHold && !preM) { preM = { who: 'bot', hy: preHold, id: uid(), at: Date.now(), pre: 1 }; LOG.push(preM); stat('guide_ai1', { v: 'pre_fb' }); }   // AI 실패·시간 초과 때만 규칙 카드
         if (H && H.fallback === 'wait') aiSlow = true;
         /* AI 장애 안내(대표 12/12 08:11 '규칙 답으로 몰래 바꾸지 말 것 — AI 장애 때만, 안내 문구와 함께'): 실제 AI 가 답하지 못했고(429·서버 문제·시간 초과) 먼저 보여 준 카드도 없으면 이 화면에서 한 번만 짧게 알림 */
         /* engine docs/collab/58 2순위(대표 12/12 14:24): 장애·시간 초과면 규칙 답으로 몰래 바꾸지 않고 상태 안내 + [다시 시도](같은 질문을 실제 AI 로 다시).
