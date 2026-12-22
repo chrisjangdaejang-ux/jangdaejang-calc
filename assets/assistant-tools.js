@@ -526,6 +526,7 @@
       if (r && r.ok && r.value && r.value.kind === 'land' && (r.value.prices || []).length && Array.isArray(r.basis)) {
         const ar = `${r.value.area || ''} 전체${r.value.dong ? `(${r.value.dong}만의 값 아님)` : ''}`;
         r.basis = r.basis.map(x => /^\S+ ㎡당 가운데 거래가/.test(x) ? `${ar} ${x}` : x); r.value.pricesArea = ar;
+        if (r.value.dong) r.value.hint = `${r.value.dong}만의 지목별 평당 가운데 값은 nonres_rank(kind land, region ${r.value.area || ''}, dong ${r.value.dong}, jimok)로 확인하세요`;
       }
       return r;
     } };

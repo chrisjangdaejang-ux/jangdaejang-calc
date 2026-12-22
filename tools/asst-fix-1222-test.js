@@ -59,6 +59,15 @@ check('③ 구·시가 여럿인 경기도는 기존처럼 되묻기', (MK.regio
   check('⑥ 빌라 전세 → 빌라 카드', kv && kv.ok && /빌라/.test(kv.value.head));
   const kl = await TT.run('market', '양평 서종면 토지 평당 시세');
   check('⑥ 땅 시세는 아파트 시세 도구가 아님(nonres_rank 안내)', kl && kl.why === 'nomatch' && /nonres_rank/.test(kl.hint));
+  /* ⑧ engine #440 P0: 판 값을 말하지 않았는데 AI 가 산 값과 같은 판 값으로 양도세 0원(12/22 운영 재시험 M2TAX#1 · #440 제주 임야 12억) */
+  const T8 = ['1주택자인데 이사 가면서 일시적 2주택 되면 양도세 어떻게 돼?', '기존 집은 서울 마포구 아파트고 2019년에 7억에 샀어'];
+  check('⑧ 판 값 = 산 값(사용자가 판다고 말한 적 없음) → 판 값을 물음', H.groundArgs('transfer_tax', { acq: '2019', acqp: 70000, salep: 70000, hh: 2 }, T8, [], { today: '2026-12-22' }).miss.indexOf('salep') >= 0);
+  check('⑧ 같은 유형: 제주 임야 2010년 12억 취득·매도 예정(판 값 없음)', H.groundArgs('transfer_tax', { acq: '2010', acqp: 120000, salep: 120000, hh: 1, kind: 'land' }, ['제주 임야를 2010년에 12억에 취득했는데 팔 예정이야 양도세 얼마야?'], [], { today: '2026-12-22' }).miss.indexOf('salep') >= 0);
+  check('⑧ 판다고 말한 금액은 그대로(13억 받을 것 같아 · 7억에 팔면)', !H.groundArgs('transfer_tax', { acq: '2019', acqp: 70000, salep: 130000, hh: 2 }, T8.concat(['지금 팔면 13억 정도 받을 것 같아']), [], { today: '2026-12-22' }).miss.length && H.groundArgs('transfer_tax', { acq: '2019', acqp: 70000, salep: 70000 }, ['2019년에 7억에 산 집을 7억에 팔면 양도세는?'], [], {}).miss.indexOf('salep') < 0);
+  /* ⑨ '임야 3천평'의 3천을 3,000만 원으로 읽던 것(12/22 운영 재시험 S01 '3,000만 원이라는 가격') — 넓이·세대 수는 금액 아님, 돈은 그대로 */
+  const GCm = require('../assets/guide-core.js');
+  check('⑨ 3천평·1만평·2천 평·1천 세대 → 금액 아님', ['강원도 홍천 임야 3천평에 전원주택 단지 개발 가능할까?', '제주 땅 1만평', '부지 2천 평', '1천 세대 단지'].every(q => !GCm.moneys(q).length));
+  check('⑨ 돈은 그대로(5천만원·3천 있어·월세 50만 보증금 1천)', GCm.moneys('5천만원 대출')[0].v === 5000 && GCm.moneys('3천 있어')[0].v === 3000 && GCm.moneys('월세 50만 보증금 1천').map(x => x.v).join() === '50,1000');
   /* ⑦ #440 계산표(calcView): 취득세·양도세가 계산 과정 전체를 표로(공제·과세표준·누진·지방세·합계) — 엔진 값 그대로 */
   const AT2 = require('../assets/assistant-tools.js'), TX = require('../tax/tax-engine.js'), EX = { T: TX, ADJ: { isAdjusted: () => false, info: () => null }, today: '2026-12-22' };
   const ra = AT2.TOOLS.acq_tax.run({ price: 60000, houses: 1, first: 'y' }, EX), cva = ra.value.calcView;

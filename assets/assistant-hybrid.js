@@ -106,6 +106,15 @@
   /* ---------- ③ 확인: 지어낸 값 막기 ---------- */
   const HH_W = [[/(하나|한채|1채|1주택|이거하나|이집만|이것만)/, 1], [/(두채|2채|2주택)/, 2], [/(세채|3채|3주택|네채|4채)/, 3]];
   /** 칸 값 v 가 사용자가 적은 문장들(texts)에 실제로 있는지 */
+  /** 금액 v(만 원)를 '팔·매도·양도·판 값' 말과 함께 썼는지(금액 뒤 12자 안 '팔·매도·양도·받', 앞 12자 안 '판 값·매도가·양도가') */
+  function saleSaid(v, texts) {
+    const G = GC(); if (!G || !G.moneys) return false;
+    const near = (t, at, len) => { const af = t.slice(at + len, at + len + 12), iS = af.search(/(팔|매도|양도|받을|받으|받고)/), iB = af.search(/(샀|사서|사고|산\s|취득|매입|구입|분양)/);   // '12억에 취득했는데 팔 예정'의 12억은 산 값
+      return (iS >= 0 && (iB < 0 || iS < iB)) || /(판\s*값|파는\s*값|매도\s*가|양도\s*가|팔\s*때|팔면)\S{0,4}\s*$/.test(t.slice(Math.max(0, at - 12), at)); };
+    return (texts || []).some(t => { t = String(t || ''); return G.moneys(t).some(m => { if (Math.round(m.v) !== Math.round(v) || !m.s) return false;
+      for (let at = t.indexOf(m.s); at >= 0; at = t.indexOf(m.s, at + 1)) if (near(t, at, m.s.length)) return true; return false; }); });
+  }
+
   function grounded(k, v, texts, ctx) {
     const G = GC(), kind = SLOT[k], all = (texts || []).join(' \n '), f = flatOf(all);
     if (!kind || v == null || v === '') return false;
@@ -578,6 +587,8 @@
           const uw = texts.join(' ').split(/[\s,.?!]+/).map(flatOf).filter(w => w.length >= 3).map(w => w.replace(/(시세|실거래|전세|매매|아파트|은|는|이|가|을|를|의)$/, '')); if (uw.some(w => lev1(w, flatOf(String(v))))) ok = true; }
         if (!ok && (k === 'place' || k === 'name' || k === 'station')) { const ws = String(v).split(/\s+/).filter(Boolean); if (ws.length && ws.every(w => { const c = flatOf(w).replace(/(역|선|노선|지구|단지|아파트|신도시)$/, ''); return c.length >= 2 && f.indexOf(c) >= 0; })) ok = true; }
       }
+      /* engine #440 P0(12/22 운영 재시험 M2TAX#1 '매도가도 7억 원이라고 가정할 경우 양도세 0원'): 양도세 판 값이 산 값과 같은데 사용자가 그 금액을 '팔·매도·양도' 말과 함께 쓴 적이 없으면 AI 가 지어낸 판 값 → 묻기 */
+      if (ok && name === 'transfer_tax' && k === 'salep' && +v === +((args || {}).acqp) && !saleSaid(+v, texts)) ok = false;
       if (ok) out[k] = v; else miss.push(k);
     }
     /* 거래량 종류는 사용자가 이번에 말한 부동산 종류와 같아야 함(대표 12/14 09:57 '세종시 토지거래는 요즘 많이 거래되?' → AI 가 kind house 로 불러 단독·다가구 숫자로 답한 오답).
@@ -1423,7 +1434,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, preQs, preTools, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

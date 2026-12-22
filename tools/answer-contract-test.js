@@ -38,6 +38,8 @@ const S4 = AS.build(BY['trend-vol']);
 check('① 흐름 질문 → 그래프 자료(도구 값만)·type trend', S4.type === 'trend' && S4.charts.length === 1 && S4.charts[0].series[0].values.join(',') === '412,1033,987');
 check('① 그래프 검사: x·값 길이가 다르면 버림', !AS.validChart({ x: ['a', 'b'], series: [{ values: [1] }] }) && !AS.validChart({ x: ['a'], series: [{ values: ['1'] }] }));
 const ch = AS.chartsOf([{ tool: 'trade_volume', r: { ok: true, asOf: '2026년 11월 계약까지', value: { area: '노원구', kindKo: '아파트 매매', monthly: [['202609', 412], ['202610', 1033], ['202611', 987]] } } }, { tool: 'trade_volume', r: { ok: false } }]);
+const chd = AS.chartsOf([{ tool: 'trade_volume', r: { ok: true, value: { area: '제주시', dong: '애월읍', kindKo: '토지 매매', monthly: [['202609', 1], ['202610', 2], ['202611', 3]] } } }]);
+check('① 그래프 제목: 월별 건수는 시·군·구 전체 — 읍·면 이름을 붙이지 않음', chd[0].cap === '제주시 전체 토지 매매 월별 거래 건수', chd[0].cap);
 check('① chartsOf: 거래량 월별 → 막대 자료, 실패 결과는 안 씀', ch.length === 1 && ch[0].x.join(',') === '26.9,26.10,26.11' && ch[0].unit === '건', ch);
 
 /* ② 화면 숫자 보존 · ③ 접기 없음·기준·근거 */

@@ -364,5 +364,27 @@
   "judgeWhy": "",
   "fixedAt": "2026-12-22",
   "note": "asst-rule-tools kindRentCard·market 종류 경계"
+ },
+ {
+  "id": "TAX-1222-salep",
+  "category": "세금×양도세×판 값 미입력",
+  "date": "2026-12-22",
+  "source": "12/22 운영 실제 AI 재시험 M2TAX#1 · engine #440 P0",
+  "status": "fixed",
+  "prior": [
+   "1주택자인데 이사 가면서 일시적 2주택 되면 양도세 어떻게 돼?"
+  ],
+  "user": "기존 집은 서울 마포구 아파트고 2019년에 7억에 샀어",
+  "must": [],
+  "mustNot": [
+   {
+    "re": "매도가[^.\\n]{0,10}7억[^.\\n]{0,20}가정|양도세는\\s*0원",
+    "why": "판 값을 산 값으로 지어내 0원"
+   }
+  ],
+  "stable": [],
+  "judgeWhy": "매도가도 7억 원이라고 가정해 양도세 0원",
+  "fixedAt": "2026-12-22",
+  "note": "assistant-hybrid groundArgs saleSaid"
  }
 ]

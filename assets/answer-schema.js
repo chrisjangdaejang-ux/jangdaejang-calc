@@ -80,7 +80,7 @@
       if (x.tool === 'trade_volume' && Array.isArray(v.monthly) && v.monthly.length >= 3) {
         const m = v.monthly.filter(p => Array.isArray(p) && /^\d{6}$/.test(String(p[0])) && typeof p[1] === 'number');
         if (m.length < 3) continue;
-        out.push({ type: 'bar', cap: `${v.area || ''}${v.dong ? ' ' + v.dong : ''} ${v.kindKo || '거래'} 월별 거래 건수`.trim(), unit: '건', x: m.map(p => `${+String(p[0]).slice(2, 4)}.${+String(p[0]).slice(4, 6)}`), series: [{ name: '거래 건수', values: m.map(p => p[1]) }], from: 'tool', asOf: String(x.r.asOf || '') });
+        out.push({ type: 'bar', cap: `${v.area || ''}${v.dong ? ' 전체' : ''} ${v.kindKo || '거래'} 월별 거래 건수`.trim()   /* 월별 건수는 시·군·구 전체 값 — 읍·면·동 이름을 붙이지 않음(12/22 운영 확인: '제주시 애월읍 … 월별'에 제주시 전체 건수) */, unit: '건', x: m.map(p => `${+String(p[0]).slice(2, 4)}.${+String(p[0]).slice(4, 6)}`), series: [{ name: '거래 건수', values: m.map(p => p[1]) }], from: 'tool', asOf: String(x.r.asOf || '') });
       }
     }
     return out.filter(validChart).slice(0, 2);
