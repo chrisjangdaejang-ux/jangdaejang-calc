@@ -32,7 +32,7 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=32"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=26"></script>
+<script src="../assets/assistant-core.js?v=27"></script>
 <script src="../assets/asst-ctx.js?v=6"></script>
 <script src="../assets/amem.js?v=6"></script>
 <script src="../assets/auth.js?v=14"></script>
@@ -723,9 +723,8 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.ty === 'sim') k = ['k-deal', '비슷한 값']; else if (m.ty === 'wk') k = ['k-deal', '지난주'];
     if (m.kind === 'today' && /^today-kr/.test(String(m.id || ''))) k = ['k-my', '전국'];
     var short = m.short || m.head || '';
-    /* 단지별 매매액은 이름·계약일이 붙은 목록 안에서만. 저장본의 대표 숫자도 제거. */
-    if (m.kind === 'mydj') m = Object.assign({}, m, { num: '', nums: [] });
-    else if (!m.num && m.nums && m.nums[0] && m.nums[0].v != null && m.kind !== 'hot') m = Object.assign({}, m, { num: String(m.nums[0].v).slice(0, 14) });   // 숫자 없는 '한 줄' 말풍선 방지(대표 12/7 14:03)
+    if (m.kind === 'mydj') m = Object.assign({}, m, { num: '', nums: [] });   // 12/22: 여러 단지 카드에 한 단지 값(헬리오시티 32억 8,000만 원)이 큰 숫자로 — 예전에 저장된 카드도 값은 단지별 줄에만
+    if (!m.num && m.nums && m.nums[0] && m.nums[0].v != null && m.kind !== 'hot') m = Object.assign({}, m, { num: String(m.nums[0].v).slice(0, 14) });   // 숫자 없는 '한 줄' 말풍선 방지(대표 12/7 14:03)
     var inner = (m.head && m.head !== short ? '<h3 style="font-size:15px;margin:2px 0 4px">' + esc(m.head) + '</h3>' : '')
       + (m.body && !(m.tag === '자체 분석') ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')   // 자체 분석 본문은 겉(talk-summary)에 이미 — 더 보기 안에 같은 글 반복 안 함
       + (m.list && m.list.length && m.kind !== 'mydj' ? '<ul class="tbl">' + m.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '')
@@ -771,7 +770,7 @@ html body.gchat-on .jtab{display:flex!important}
       if (m.hello || (m.qrow && /^q@/.test(m.id || ''))) {
         var count = todayEntries(L, TODAY).count;
         if (!count) return '';
-        if (m.hello && m.n !== count) m = Object.assign({}, m, { n: count, t: m.t.replace(/소식 \d+가지 골라 왔어요( · 더 보기 \d+)?/, '소식 ' + count + '가지 골라 왔어요') });
+        if (m.hello && m.n !== count) m = Object.assign({}, m, { n: count, t: String(m.t || '').replace(/소식 \d+가지 골라 왔어요( · 더 보기 \d+)?/, '소식 ' + count + '가지 골라 왔어요') });
       }
     }
     /* 예전 판이 남긴 '오늘은 따로 챙길 새 소식이 없어요' 인사는 그리지 않아요(#132 대표 12/7 — 비서 취지와 맞지 않음) */
@@ -1364,21 +1363,8 @@ html body.gchat-on .jtab{display:flex!important}
   var morningGate = { ready: false, week: null };
   function marketReady(ix, qa, m, day) {
     return !!(ix && ix.date === day && qa && qa.date === day && /^(normal|supplement)$/.test(qa.mode) &&
-      qa.level !== 'hold' && m && m.date === day && m.status === 'ok');
-  }
-  /* 원고와 별개인 단지표. 전국 보류 중에는 원자료 대조에서 빠진 곳이 없고
-     불일치 지역을 전부 특정할 수 있을 때만 해당 지역을 제외해 표시. 그 외에는 본문만. */
-  function ownerExceptions(ix, qa, m, day) {
-    if (!ix || ix.date !== day || !m || m.date !== day || m.status !== 'ok' ||
-        !qa || qa.date !== day || qa.mode !== 'hold' || !qa.raw || !Array.isArray(qa.checks)) return null;
-    var holds = qa.checks.filter(function (x) { return !x || x.level === 'hold'; }), raw = holds[0];
-    if (holds.length !== 1 || !raw || raw.id !== 'raw' || raw.ok !== false || !Array.isArray(raw.problems) ||
-        !ix.n || ix.n !== qa.raw.n || ix.n !== raw.n || !qa.raw.bad || raw.problems.length !== qa.raw.bad) return null;
-    var codes = raw.problems.map(function (x) { return (/^(\d{5})\s/.exec(x) || [])[1]; });
-    if (new Set(codes).size !== qa.raw.bad || !codes.every(function (g) {
-      return g && (ix.areas || []).some(function (a) { return a.g === g; });
-    })) return null;
-    return codes;
+      qa.level !== 'hold' && !(qa.raw && qa.raw.bad > 0) &&
+      !(Array.isArray(qa.checks) && qa.checks.some(function (x) { return x && x.level === 'hold'; })) && m && m.date === day && m.status === 'ok');
   }
   function morningItem(x, id) {
     if (!x || /^(hold|fail)$/.test(x.kind) || /^p:(hold|fail)-/.test(id)) return null;
@@ -1387,7 +1373,7 @@ html body.gchat-on .jtab{display:flex!important}
       return card && id === 'p:' + card.id ? card : null;
     }
     if (!morningGate.ready && x.kind === 'plan') return Object.assign({}, x, { body: '', at: '', nums: [], num: '' });
-    if (!morningGate.ready && /^(trade|rent|gap|hi|today|insight|deal|tax|rone|rate|hot)$/.test(x.kind)) return null;
+    if (!morningGate.ready && /^p:/.test(id)) return null;
     return x;
   }
   function morningView(r) {
@@ -1946,11 +1932,11 @@ html body.gchat-on .jtab{display:flex!important}
     day.forEach(function (r) { if (r.gone || !r.am || r.am.kind !== 'hot' || r === hl || +r.at < +hl.at) return; var n0 = r.am.short || !A.brief ? r.am.num : A.brief(Object.assign({}, r.am)).num, k = /곳 보도/.test(n0 || '') ? '' : nv(n0); if (!k) return; k += '|' + (A.sdTag ? A.sdTag(r.am.head) : ''); if (seenN[k]) { r.gone = 1; ch = 1; } else seenN[k] = 1; });
     var all = CHAT.log(), talked = all.some(function (r) { return r && r.who === 'me' && r.at && dk(r.at) === TODAY && +r.at >= +hl.at; });
     if (!talked) {
-      var src = all.filter(function (r) { return r && morningView(r) && !r.gone && r !== hl && r.at && dk(r.at) === TODAY && ((r.am && /^p:/.test(String(r.id))) || r.more); });
+      var src = all.filter(function (r) { return r && !r.gone && r !== hl && r.at && dk(r.at) === TODAY && ((r.am && /^p:/.test(String(r.id))) || r.more); });
       var ent = [], seenI = {};
       src.forEach(function (r) {
-        if (r.am) { if (!seenI[r.id]) { seenI[r.id] = 1; ent.push({ am: r.am, id: r.id, row: r, t: +r.at }); } return; }
-        var view = morningView(r);
+        var view = morningView(r); if (!view) return;
+        if (view.am) { if (!seenI[r.id]) { seenI[r.id] = 1; ent.push({ am: view.am, id: r.id, row: r, t: +r.at }); } return; }
         (view.more || []).forEach(function (x, k) { var id = (view.ids || [])[k] || ''; if (x && id && !seenI[id]) { seenI[id] = 1; ent.push({ am: x, id: id, t: +r.at + k / 1000 }); } });
       });
       if (ent.length) {
@@ -2187,7 +2173,7 @@ html body.gchat-on .jtab{display:flex!important}
   function refresh() {
     drawMem();
     var my = ++busy;
-    if (!IX) { morningGate.ready = false; morningGate.week = MYDJ = null; FU = []; MSGS = []; return Promise.resolve(); }
+    if (!IX) { morningGate.ready = false; morningGate.week = MYDJ = null; FU = []; MSGS = []; if (CHAT) CHAT.repaint(true); return Promise.resolve(); }
     var on = consent() === 'on', sum = on ? MEM.summary(LSO) : { danji: [], areas: [], cmps: [], qs: [] };
     var wl = watchOn(prefs), hm = on ? homes() : [], have = {}, codes = [];
     (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
@@ -2218,31 +2204,29 @@ html body.gchat-on .jtab{display:flex!important}
       morningGate.week = MYDJ = null; FU = [];
       MSGS = MSGS.filter(function (m) { return morningGate.ready ? !/^(hold|fail)$/.test(m.kind) : m.kind === 'plan'; })
         .map(function (m) { return morningItem(m, 'p:' + m.id); }).filter(Boolean);
-      var owner = omRow(), ownerOnly = owner && !owner.dy && /^om:owner-/.test(owner.id);
-      var excluded = morningGate.ready ? [] : (ownerOnly ? ownerExceptions(IX, QA, M, TODAY) : null);
-      var targets = excluded ? MYL.filter(function (d) { return excluded.indexOf(d.code) < 0; }) : [];
-      var usable = {}, checked = morningGate.ready;
-      targets.forEach(function (d) {
+      /* 보류된 집계로 단지표를 채우지 않는다. 정상 수집 0건과 수집 실패는 구분한다. */
+      var owner = omRow(), usable = {}, checked = morningGate.ready, fuH = {};
+      if (morningGate.ready) MYL.forEach(function (d) {
         var S = briefs[d.code], w = S && S.win;
-        if (S && S.date === TODAY && A.areaState(S, QA, M).st === 'ok' && w && w.t && w.r &&
-            Array.isArray(S.trades) && Array.isArray(S.rents) && w.t.st === 'ok' &&
+        if (S && S.g === String(d.code) && S.date === TODAY && A.areaState(S, QA, M).st === 'ok' &&
+            w && w.t && w.r && Array.isArray(S.trades) && Array.isArray(S.rents) &&
+            (w.t.st === 'ok' || (w.t.st === 'none' && !S.trades.length)) &&
             (w.r.st === 'ok' || (w.r.st === 'none' && !S.rents.length))) usable[d.code] = S;
         else checked = false;
       });
-      if (A.myWeek && targets.length && (checked || ownerOnly)) { try {
+      if (A.myWeek && MYL.length && morningGate.ready && (checked || owner)) { try {
         var MWK = 'jdj_mydj_wk', mh = {};
         try { mh = JSON.parse(LSO.getItem(MWK) || '{}') || {}; } catch (e0) { mh = {}; }
-        /* 이전 버전이 보류 중에 저장한 당일 값은 다시 더하지 않는다. */
+        /* 보류 중 예전 버전이 저장한 당일 값은 버리고 현재 정상 자료로 다시 만든다. */
         Object.keys(mh).forEach(function (key) {
           if (!checked && !usable[key.split('|')[0]]) { delete mh[key]; return; }
           ['tr', 'rt'].forEach(function (kind) {
             if (mh[key] && Array.isArray(mh[key][kind])) mh[key][kind] = mh[key][kind].filter(function (r) { return r && r[0] !== TODAY; });
           });
         });
-        var mw = A.myWeek(targets, usable, mh, TODAY);
-        if (checked) { try { LSO.setItem(MWK, JSON.stringify(mw.hist)); } catch (e1) {} }
+        var mw = A.myWeek(MYL, usable, mh, TODAY);
+        if (checked) { fuH = mw.hist; try { LSO.setItem(MWK, JSON.stringify(mw.hist)); } catch (e1) {} }
         MYDJ = mw.card || null;
-        if (MYDJ && !checked) MYDJ = Object.assign({}, MYDJ, { at: '확인한 공개분 기준 · 검증 중인 거래 제외' });
         if (checked && !owner && mw.card) {
           var changes = mw.card.list.filter(function (s) { return / · (매매|전월세) [0-9]+건/.test(s); });
           if (changes.length) {
@@ -2250,12 +2234,12 @@ html body.gchat-on .jtab{display:flex!important}
             MSGS.unshift(morningGate.week);
           }
         }
-      } catch (e2) {} }
-      if (CHAT) CHAT.repaint(true);
-      if (checked && A.morningAsks) { try { var fuH = {}; try { fuH = JSON.parse(LSO.getItem('jdj_mydj_wk') || '{}') || {}; } catch (e3) {}
+      } catch (e2) { checked = false; } }
+      if (checked && A.morningAsks) { try {
         FU = A.morningAsks({ list: MYL, hist: fuH, plans: plans, areas: prefs.areas, omText: (omRow() || {}).t || '', today: TODAY,
           taxAlert: window.JDJ_TAXALERT && typeof window.JDJ_TAXALERT.forHolding === 'function' ? function (x) { return window.JDJ_TAXALERT.forHolding(x); } : null });
-        if (omRow() && CHAT) CHAT.repaint(true); } catch (e4) { FU = []; } }
+        } catch (e4) { FU = []; } }
+      if (CHAT) CHAT.repaint(true);
       /* 같은 소식은 날짜·목록 순서·다시 접속·[대화 지우기]와 상관없이 한 번만(engine #168): 대화 줄 + 보낸 기록(TS.meta.seen) */
       /* 오늘 첫인사 자리를 예전 빈 인사가 차지하고 있으면 비워서 오늘 소식 인사가 새로 나오게 */
       var oh = CHAT.find ? CHAT.find('hello@' + TODAY) : null; if (oh && /따로 챙길 새 소식이 없어요/.test(oh.t || '')) { oh.id = 'hello-old@' + TODAY; oh.gone = 1; }

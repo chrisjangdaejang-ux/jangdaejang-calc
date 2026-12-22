@@ -51,24 +51,26 @@ check(!pending.MYDJ && !pending.MSGS.length && !writes.length && !pending.FU.len
 const raw = {id:'raw', level:'hold', ok:false, n:2, problems:['99120 매매 불일치']};
 const narrow = {...qa, mode:'hold', level:'hold', raw:{n:2,bad:1}, checks:[raw]};
 const inline = app.run(ix,narrow,market,brief,owner);
-check(inline.MYDJ && app.omBody(owner).includes('가상숲') && !inline.FU.length && !inline.MSGS.length && !writes.length, '분리할 수 있는 원고 단지표만 기기 내 표시');
+check(!inline.MYDJ && app.omBody(owner) === owner.t && !inline.FU.length && !inline.MSGS.length && !writes.length, '타 지역 불일치도 전체 보류 시 가격표를 원고에 붙이지 않음');
 check(!app.run(ix,narrow,market,brief).MYDJ && !app.run(ix,narrow,market,brief,{...owner,dy:1}).MYDJ, '자동·공용은 보류');
-check(!app.run(ix,narrow,{...market,date:'2026-12-21'},brief,owner).MYDJ, '시장 기준일이 다르면 원고 본문만');
-for (const bad of [
-  {...narrow, checks:[{...raw, problems:['99110 매매 불일치']}]},
-  {...narrow, checks:[{...raw, problems:['미상']}]},
-  {...narrow, checks:[{...raw, problems:['99999 알 수 없는 지역']}]},
-  {...narrow, checks:[raw, {id:'numbers', level:'hold'}]},
-  {...narrow, raw:{n:2,bad:2}},
-  {...narrow, raw:{n:1,bad:1}},
-  {...narrow, raw:{n:2,bad:2},checks:[{...raw,problems:raw.problems.concat(raw.problems)}]}
-]) {
-  check(!app.run(ix,bad,market,brief,owner).MYDJ && app.omBody(owner) === owner.t && !writes.length, '불일치·구분 불가 시 원고 본문 유지');
+for (const bad of [{...qa, level:'hold'}, {...qa, checks:[raw]}, {...qa, raw:{bad:1}}]) {
+  check(!app.run(ix,bad,market,brief,owner).MYDJ && !writes.length, '검사 결과 충돌 시 차단');
 }
+for (const b of [{...brief,date:'2026-12-21'}, {...brief,g:'99120'}, {...brief,win:{t:{st:'ok'}}}, {...brief,win:{t:{st:'ok'}, r:{st:'fail'}}}]) {
+  check(!app.run(ix,qa,market,b).MYDJ && !writes.length, '지역 자료 식별·날짜·수집 상태가 맞지 않으면 미표시');
+}
+check(!app.morningView({id:'p:mydj-old',am:cached.am}), '지난 금액 재사용 금지');
+const miss = app.run(ix,qa,market,null,owner);
+check(miss.MYDJ && miss.MYDJ.list.every(s=>s.includes('자료 확인 중')) && !writes.length, '원고에 지역 누락을 거래 없음으로 표시하지 않음');
+const plan = {id:'p:plan-1',am:{kind:'plan',head:'내 일정',body:'지역 거래 금액'}};
+app.run(ix,narrow,market,brief);
+check(app.morningView(plan).am.head === '내 일정' && !app.morningView(plan).am.body, '일정은 유지하되 거래 설명 숨김');
+check(!app.morningView({id:'p:x',am:{kind:'other',num:'예전 금액'}}), '모르는 자동 카드도 검증 전 숨김');
+st.set('jdj_mydj_wk',JSON.stringify({'99110||가상숲|':{tr:[[day,'20261210',900000,1,'',0]],rt:[]}}));
 check(!app.run(ix,qa,market,null).MYDJ && !writes.length, '지역 자료 누락');
 const good = app.run(ix, qa, market, brief), weekly = good.MSGS[0];
-check(writes.length === 1 && weekly.kind === 'mydj' && weekly.list.length === 1 && weekly.list[0].includes('가상숲'), '정상 전환 후 확인된 계약만');
-const html = app.nbBubble({...weekly, num:weekly.nums[0].v});
+check(writes.length === 1 && weekly.kind === 'mydj' && weekly.list.length === 1 && weekly.list[0].includes('가상숲') && weekly.list[0].includes('매매 1건'), '정상 전환 후 확인된 계약만');
+const html = app.nbBubble({...weekly, num:'예전 가격', nums:[{v:'예전 가격'}]});
 check(!html.includes('class="nv') && html.includes('가상숲') && html.includes('12억') && html.includes('5층'), '계약 한 건을 대표금액으로 표시하지 않음');
 check(app.nbBubble({kind:'deal', short:'시세', nums:[{v:'1억'}]}).includes('class="nv'), '일반 카드 그대로');
 const shown = {id:'p:' + weekly.id, at, am:weekly};

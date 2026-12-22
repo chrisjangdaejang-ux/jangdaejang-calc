@@ -25,16 +25,13 @@
     s = s.slice(0, 60).trim();
     return s.replace(/\[(주소|메일|번호|전화)\]|[\s○]/g, '').length < 2 ? '' : s;
   }
-  /* 실거래 단지명 안의 작은따옴표는 식별자의 일부. 따옴표를 뺀 다른 이름과 합치지 않는다.
-     단지명에서 글자 사이의 것만 보존하고 화면에서는 기존 esc로 처리한다. */
-  function aptName(value) {
-    const s = String(value == null ? '' : value).replace(/[<>"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    return s.replace(/([0-9a-zA-Z가-힣])'(?=[0-9a-zA-Z가-힣])|'/g, (m, before) => before ? m : '');
-  }
+  /* 단지 이름: 실제 공개 실거래 단지 이름에 홑따옴표가 들어 있음(예: 루원시티SKLeaders') — 지우면 기억한 단지가 자기 거래와 안 맞아
+     '이번 주 새 거래 없음'으로 보이던 것(12/22 가상 사용자 U36). 관심 단지 저장(watch-core)처럼 홑따옴표는 남기고 나머지 기호만 지움(화면은 늘 esc 로 그림) */
+  const aptTxt = (s, n) => String(s == null ? '' : s).replace(/[<>"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
   /* 단지 한 곳: {code, dong, apt, band} 만(지번 없음) */
   function danji(d) {
     if (!d || typeof d !== 'object') return null;
-    const o = { code: String(d.code || ''), dong: txt(d.dong, 20), apt: aptName(d.apt), band: txt(d.band, 12) };
+    const o = { code: String(d.code || ''), dong: txt(d.dong, 20), apt: aptTxt(d.apt, 60), band: txt(d.band, 12) };
     return CODE.test(o.code) && o.apt ? o : null;
   }
   const did = d => [d.code, d.dong, d.apt, d.band].join('|');
