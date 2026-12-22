@@ -22,6 +22,18 @@ check('7일 지나면 기록에서 빠짐 + 오늘 자료 없으면 확인 중',
 check('단지가 없으면 블록 없음', A.myWeek([], {}, {}, '2026-12-13').card === null);
 check('5곳까지만', A.myWeek([1, 2, 3, 4, 5, 6, 7].map(i => ({ code: '11650', apt: '단지' + i })), { 11650: S2 }, {}, '2026-12-13').card.list.length === 5);
 check('설명: 기기 안 계산·서버로 보내지 않음·매물 아님', /이 기기에서 모아 계산/.test(r.card.body) && /서버로 보내지 않아요/.test(r.card.body) && /매물 값은 아니에요/.test(r.card.body));
+/* 12/22: 여러 단지 카드에 한 단지 값이 큰 숫자로(헬리오시티 32억 8,000만 원) — 큰 숫자 없이 단지별 줄에만 */
+check('여러 단지 카드: 큰 숫자(nums) 없음 — 값은 단지마다 자기 줄에만', A.myWeek([D1, D2], { 11650: S1, 11680: S2 }, {}, '2026-12-13').card.nums.length === 0);
+/* 12/22 U36: 단지 이름에 홑따옴표(루원시티SKLeaders') — 기억 저장(amem)이 따옴표를 지우면 자기 거래와 안 맞던 것 */
+{ const SQ = { g: '28260', date: '2026-12-22', trades: [{ a: "루원시티SKLeaders'", b: '84㎡대', d: '가정동', dt: '20261218', p: 60000, f: 10 }], rents: [] };
+  const line = apt => A.myWeek([{ code: '28260', dong: '가정동', apt, band: '84㎡대' }], { 28260: SQ }, {}, '2026-12-22').card.list[0];
+  check('따옴표 든 단지 이름: 자기 거래와 맞음', line("루원시티SKLeaders'") === "루원시티SKLeaders' 84㎡대 · 매매 1건 · 최근 6억 원(12/18 10층)", line("루원시티SKLeaders'"));
+  check('예전에 따옴표가 지워진 채 저장된 이름도 자기 거래와 맞음', /^루원시티SKLeaders 84㎡대 · 매매 1건/.test(line('루원시티SKLeaders')), line('루원시티SKLeaders'));
+  check('다른 이름은 여전히 안 맞음', / · 이번 주 새 거래 없음$/.test(line('루원시티SK')), line('루원시티SK'));
+  const M = require('../assets/amem.js'), mem = {}, ls = { getItem: k => mem[k] == null ? null : mem[k], setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+  try { M.allow(ls); M.note(ls, 'search', { code: '28260', dong: '가정동', apt: "루원시티SKLeaders'<b>", band: '84㎡대' }); } catch (e) {}
+  const dj = (M.summary(ls).danji || [])[0] || {};
+  check('기억 저장(amem): 단지 이름의 홑따옴표는 남기고 꺾쇠 등은 지움', dj.apt === "루원시티SKLeaders'b", dj); }
 const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8');
 const blk = page.slice(page.indexOf('/* 내 단지 블록(대표 12/13'), page.indexOf('/* 내 단지 블록(대표 12/13') + 900);
 check('화면: 내 단지 블록 연결·기기 안 키 하나·서버 요청 없음', /A\.myWeek\(/.test(blk) && /jdj_mydj_wk/.test(blk) && !/fetch\(|sendBeacon|XMLHttpRequest/.test(blk), blk.slice(0, 200));

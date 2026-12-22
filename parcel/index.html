@@ -44,8 +44,8 @@ td{font-variant-numeric:tabular-nums}.note{color:#555c6b;font-size:13px;margin:6
 <script src="../assets/config.js?v=32"></script>
 <script src="../assets/trade-list.js?v=9"></script>
 <script src="../assets/asst-rank.js?v=8"></script>
-<script src="../assets/asst-parcel.js?v=5"></script>
-<script src="../assets/parcel-search.js?v=4"></script>
+<script src="../assets/asst-parcel.js?v=6"></script>
+<script src="../assets/parcel-search.js?v=5"></script>
 <script>
 (async function () {
   'use strict';
@@ -82,7 +82,9 @@ td{font-variant-numeric:tabular-nums}.note{color:#555c6b;font-size:13px;margin:6
     $('tbls').insertAdjacentHTML('beforeend', h);
   });
   $('ai').onclick = function () { try { sessionStorage.setItem('jdj_asst_ask', addr + ' 시세 분석해줘'); } catch (e) {} location.href = ASK_TO; };
-  if (hy.links && hy.links[0]) { $('more').hidden = false; $('more').textContent = hy.links[0].t + ' ›'; $('more').href = JB.SITE + hy.links[0].href; }
+  /* 공식 열람 바로가기(토지이음은 이 필지로 바로 — 주소는 이 화면에서만 만들고 저장하지 않음) */
+  AP.officialLinks(B.pnu).forEach(function (l) { var a = document.createElement('a'); a.href = l.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = l.t + ' ›'; a.setAttribute('data-track', 'parcel_official'); $('acts').appendChild(a); });
+  if (hy.links && hy.links[0] && !/^https?:/.test(hy.links[0].href)) { $('more').hidden = false; $('more').textContent = hy.links[0].t + ' ›'; $('more').href = JB.SITE + hy.links[0].href; }
   $('srcs').textContent = '근거: ' + (hy.src || []).map(function (s) { return s.t; }).join(' · ') + (hy.asOf && hy.asOf.length ? ' · 기준 ' + hy.asOf.join(' · ') : '');
 })();
 </script>

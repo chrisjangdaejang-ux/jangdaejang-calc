@@ -32,9 +32,9 @@
 <script src="../assets/agents.js"></script>
 <script src="../assets/config.js?v=32"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/assistant-core.js?v=26"></script>
+<script src="../assets/assistant-core.js?v=27"></script>
 <script src="../assets/asst-ctx.js?v=6"></script>
-<script src="../assets/amem.js?v=5"></script>
+<script src="../assets/amem.js?v=6"></script>
 <script src="../assets/auth.js?v=14"></script>
 <script src="../assets/acct-sync.js?v=4"></script>
 <script src="../assets/hist-sync.js?v=2"></script>
@@ -70,7 +70,7 @@
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
 <script src="../assets/guide-core.js?v=79"></script>
-<script src="../assets/guide.js?v=146"></script>
+<script src="../assets/guide.js?v=147"></script>
 <script src="../assets/llm-gateway.js?v=28"></script>
 <script src="../assets/asst-stream.js?v=4"></script>
 <script src="../assets/future-core.js?v=2"></script>
@@ -92,10 +92,10 @@
 <script src="../assets/asst-cy-scores.js?v=1"></script>
 <script src="../assets/asst-redev-pick.js?v=2"></script>
 <script src="../assets/trade-list.js?v=9"></script>
-<script src="../assets/assistant-tools.js?v=54"></script>
+<script src="../assets/assistant-tools.js?v=55"></script>
 <script src="../assets/assistant-future.js?v=6"></script>
 <script src="../assets/asst-switch-recommend.js?v=1"></script>
-<script src="../assets/asst-parcel.js?v=5"></script>
+<script src="../assets/asst-parcel.js?v=6"></script>
 <script src="../assets/assistant-hybrid.js?v=76"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
@@ -738,6 +738,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (m.ty === 'sim') k = ['k-deal', '비슷한 값']; else if (m.ty === 'wk') k = ['k-deal', '지난주'];
     if (m.kind === 'today' && /^today-kr/.test(String(m.id || ''))) k = ['k-my', '전국'];
     var short = m.short || m.head || '';
+    if (m.kind === 'mydj') m = Object.assign({}, m, { num: '', nums: [] });   // 12/22: 여러 단지 카드에 한 단지 값(헬리오시티 32억 8,000만 원)이 큰 숫자로 — 예전에 저장된 카드도 값은 단지별 줄에만
     if (!m.num && m.nums && m.nums[0] && m.nums[0].v != null && m.kind !== 'hot') m = Object.assign({}, m, { num: String(m.nums[0].v).slice(0, 14) });   // 숫자 없는 '한 줄' 말풍선 방지(대표 12/7 14:03)
     var inner = (m.head && m.head !== short ? '<h3 style="font-size:15px;margin:2px 0 4px">' + esc(m.head) + '</h3>' : '')
       + (m.body && !(m.tag === '자체 분석') ? '<p class="bd" style="font-size:14.5px">' + esc(m.body) + '</p>' : '')   // 자체 분석 본문은 겉(talk-summary)에 이미 — 더 보기 안에 같은 글 반복 안 함
