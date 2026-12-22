@@ -60,7 +60,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   let now = Date.parse('2026-12-19T23:30:00Z');   // 12/20 08:30 KST
   const s = SIM.make({ now: () => now });
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
-  check('② 서버 v185 이상 · 요약 줄이 v184 위', /const SERVER_VERSION = 'v1(8[5-9]|9\d)';/.test(gs) && gs.indexOf('v185 변경 요약') > 0 && gs.indexOf('v185 변경 요약') < gs.indexOf('v184 변경 요약'));
+  check('② 서버 v185 이상 · 요약 줄이 v184 위', /const SERVER_VERSION = 'v(?:1(?:8[5-9]|9\d)|[2-9]\d\d)';/.test(gs) && gs.indexOf('v185 변경 요약') > 0 && gs.indexOf('v185 변경 요약') < gs.indexOf('v184 변경 요약'));
   const msha = sha('원고'), mid = 'owner-20261220-v1';
   s.setLedger([{ request: 'cf-1', sha: 'cf', at: now, done: now + 3000, day: '2026-12-20', mid, msha, status: 'accepted', via: 'cf', n: 1, okN: 1 }]);
   let a = s.post({ action: 'pushAck', t: 'om', id: 'f'.repeat(32), mid, msha });

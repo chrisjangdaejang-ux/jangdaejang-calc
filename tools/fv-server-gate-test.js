@@ -14,7 +14,7 @@ function check(name, cond, got) { if (cond) { ok++; console.log('ok   ' + name);
 /* ① */
 check('① 서버 FUTURE_OPEN = false', /\nconst FUTURE_OPEN = false;\n/.test(gs));
 check('① 화면 config FUTURE_ENABLED 도 꺼짐(같은 값)', !/\n\s*FUTURE_ENABLED:\s*true/.test(cfg));
-check('① 서버 v187 이상 · v187 요약 줄이 v185 위', /const SERVER_VERSION = 'v1(8[7-9]|9\d)';/.test(gs) && gs.indexOf('v187 변경 요약') > 0 && gs.indexOf('v187 변경 요약') < gs.indexOf('v185 변경 요약'));
+check('① 서버 v187 이상 · v187 요약 줄이 v185 위', /const SERVER_VERSION = 'v(?:1(?:8[7-9]|9\d)|[2-9]\d\d)';/.test(gs) && gs.indexOf('v187 변경 요약') > 0 && gs.indexOf('v187 변경 요약') < gs.indexOf('v185 변경 요약'));
 
 /* ② */
 check('② 모닝 브리핑: 미래가치 순위가 크게 오른 단지는 FUTURE_OPEN 일 때만', /\$\{FUTURE_OPEN && M\.rank && \(M\.rank\.up \|\| \[\]\)\.length \? `<b>미래가치 순위가 크게 오른 단지<\/b>/.test(gs));

@@ -104,7 +104,7 @@ const SETS = { gangnam: ['은마', '래미안대치팰리스', '한보미도맨�
 
   /* ---------- ④ 상품·결제 ---------- */
   const gs = read('tools/agent-backend.gs'), Pr = require('../assets/products.js'), pay = read('assets/pay.js');
-  check('④ 서버 v189 · 요약 줄 · PRICE.danji_pack 29,000원 2~3곳 · 미래가치 상품 목록에 없음', /const SERVER_VERSION = 'v1(8[8-9]|9\d)';/.test(gs) && gs.indexOf('v189 변경 요약') > 0 && gs.indexOf('v189 변경 요약') < gs.indexOf('v188 변경 요약') && /danji_pack: \{ name: '단지 비교 패키지\(검증 자료\)', amount: 14900, min: 2, max: 3, tiers: \{ 2: 14900, 3: 19900 \} \}/.test(gs) && /const FV_PRODUCTS = \{ single: 1, pack: 1 \};/.test(gs));
+  check('④ 서버 v189 · 요약 줄 · PRICE.danji_pack 29,000원 2~3곳 · 미래가치 상품 목록에 없음', /const SERVER_VERSION = 'v(?:1(?:8[8-9]|9\d)|[2-9]\d\d)';/.test(gs) && gs.indexOf('v189 변경 요약') > 0 && gs.indexOf('v189 변경 요약') < gs.indexOf('v188 변경 요약') && /danji_pack: \{ name: '단지 비교 패키지\(검증 자료\)', amount: 14900, min: 2, max: 3, tiers: \{ 2: 14900, 3: 19900 \} \}/.test(gs) && /const FV_PRODUCTS = \{ single: 1, pack: 1 \};/.test(gs));
   check('④ 화면 가격 = 서버(29,000원 · 이름 · 2~3곳 같음)', /danji_pack: \{ name: '단지 비교 패키지\(검증 자료\)', amount: 14900, tiers: \{ 2: 14900, 3: 19900 \}, min: 2, max: 3/.test(pay) && Pr.get('danji_pack').amount === 14900 && Pr.get('danji_pack').name === '단지 비교 패키지(검증 자료)' && Pr.idOfServerName('단지 비교 패키지(검증 자료)') === 'danji_pack');
   check('④ 미래가치 상품 가격 그대로(single 9,900·pack 29,000) · pay.js FV_PLANS 에 danji_pack 없음', /single: \{ name: '단지 리포트', amount: 9900/.test(gs) && /pack: +\{ name: '비교 패키지', amount: 29000/.test(gs) && /FV_PLANS: \['single', 'pack'\]/.test(pay));
   const E = require('./gs-harness')({ now: '2026-12-20T17:40:00+09:00', patch: g => g.replace('const PAID_OPEN = false;', 'const PAID_OPEN = true;') });

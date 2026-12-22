@@ -30,7 +30,7 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   const m = /const LLM_TOOL_NAMES = (\[[^\]]+\])/.exec(gs);
   check('등록: 서버 허용 목록 = 화면 목록(redev_value 포함)', m && eval(m[1]).indexOf('redev_value') >= 0 && JSON.stringify(eval(m[1]).sort()) === JSON.stringify(TL.NAMES.slice().sort()));
   check('서버 규칙 52: redev_value·어림 범위·가정·확정 수익처럼 말하지 않기', /'52\. 재건축·재개발 단지 비교·투자 가치·총투자금·분담금 질문은 redev_value 를 부르고[^\n]*어림 범위[^\n]*가정[^\n]*확정 수익처럼 말하지 않는다/.test(gs));
-  check('서버 버전 형식 그대로(이 변경에서 올리지 않음 — PR 본문 "서버 규칙 변경 있음")', /const SERVER_VERSION = 'v1\d\d';/.test(gs));
+  check('서버 버전 형식 그대로(이 변경에서 올리지 않음 — PR 본문 "서버 규칙 변경 있음")', /const SERVER_VERSION = 'v[1-9]\d\d';/.test(gs));
   check('화면: 표(redev_value 우선·cap)·진행 표시·링크', /x\.tool === 'redev_value'/.test(hy) && /cap: v\.cap \|\| '재건축·재개발 투자 어림 — 추정, 가정은 아래'/.test(hy) && /redev_value: '재건축 투자 어림 계산 중'/.test(hy) && /redev_value: \['재개발 분담금 계산기', 'villa\/calc\/'\]/.test(hy));
 
   /* ② 두 단지 비교(실거래로 시세) */
