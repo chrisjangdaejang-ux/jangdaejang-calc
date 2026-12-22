@@ -325,7 +325,7 @@
         sig: ['rate', b.ym, b.v, m ? m.ym : '', m ? m.v : ''].join('|') });
     }
     const pn = M.pnews && Array.isArray(M.pnews.items) ? M.pnews.items : [];
-    pn.filter(x => !x.rg || x.rg === '전국' || sds.includes(shortSd(x.rg))).slice(0, 3).forEach(x => { const pk = policyKind(x); out.push({ kind: 'policy', pk, stage: policyStage(x.t), rg: x.rg || '', t: x.t, body: x.org ? `${x.org} 발표${x.c ? ` · ${x.c}` : ''}` : '', at: `${md(x.d)} 발표`, url: /^https:\/\//.test(String(x.u || '')) ? x.u : '', src: x.org || '공식 보도자료', sig: ['policy', x.u || x.t, x.d || ''].join('|') }); });
+    pn.filter(x => (ctx.morning && x.morningWhy) || !x.rg || x.rg === '전국' || sds.includes(shortSd(x.rg))).slice(0, 3).forEach(x => { const pk = policyKind(x); out.push({ kind: 'policy', pk, morningWhy: ctx.morning && x.morningWhy, stage: policyStage(x.t), rg: x.rg || '', t: x.t, body: x.org ? `${x.org} 발표${x.c ? ` · ${x.c}` : ''}` : '', at: `${md(x.d)} 발표`, url: /^https:\/\//.test(String(x.u || '')) ? x.u : '', src: x.org || '공식 보도자료', sig: ['policy', x.u || x.t, x.d || ''].join('|') }); });
     return out;
   }
 
@@ -831,8 +831,84 @@
     out.forEach(x => { if (pick.length < 3 && pick.every(y => y.t !== x.t) && (got[x.d] || 0) < 2) { got[x.d] = 2; pick.push({ k: x.k, t: x.t, q: x.q, pan: '', c: x.c || null }); } });
     return pick;
   }
+  /* 아침 화면과 기기 알림 공통. 전체 자료를 건드리지 않고, 후보 수를 자르기 전에 선별한다.
+     직접 검색 답변은 그대로. 자동 기사 카드(hot)는 기존 비노출 원칙을 따른다. */
+  function morningScope(ctx) {
+    const array = x => Array.isArray(x) ? x : [];
+    const scope = ctx.f.morning, areas = new Map(), today = ctx.today || todayKST(), topics = array((ctx.prefs || {}).topics);
+    const compact = s => String(s || '').replace(/\s+/g, '');
+    const stopped = array(scope.stopped);
+    const muted = (g, a, dong) => stopped.some(d => d && String(d.code) === String(g) &&
+      compact(d.apt) === compact(a) && (!d.dong || !dong || compact(d.dong) === compact(dong)));
+    const active = d => d && !muted(d.code, d.apt, d.dong);
+    const homes = array(ctx.homes).filter(active), watch = array(ctx.watch).filter(active);
+    const include = (g, a, own) => {
+      g = String(g || '');
+      if (!CODE.test(g) || areas.has(g)) return;
+      const S = (ctx.briefs || {})[g] || {};
+      areas.set(g, { name: S.name || a.n || '', sd: S.sido || S.sd || a.sd || '', own });
+    };
+    homes.forEach(d => include(d.code, d, true));
+    watch.forEach(d => include(d.code, d, false));
+    array((ctx.prefs || {}).areas).forEach(a => include(a.g, a, false));
+    const local = x => x && areas.has(String(x.g)) && !muted(x.g, x.a, x.d);
+    const M = Object.assign({}, ctx.M || {}), N = ctx.news || {};
+    const news = { at: N.at, items: [], deals: array(N.deals).filter(local) };
+    const base = ctx.base && active(ctx.base) && areas.has(String(ctx.base.code)) ?
+      Object.assign({}, ctx.base, { sim: array(ctx.base.sim).filter(local) }) : null;
+    if (M.kr) M.kr = Object.assign({}, M.kr, { hi: array(M.kr.hi).filter(local), drop: array(M.kr.drop).filter(local),
+      himax: local(M.kr.himax) ? M.kr.himax : null });
+    M.rise = array(M.rise).filter(local);
+    if (M.cy) M.cy = Object.assign({}, M.cy, { rows: array(M.cy.rows).filter(r => r && areas.has(String(r.g)) &&
+      !stopped.some(d => d && String(d.code) === String(r.g) && compact(r.n).includes(compact(d.apt)))) });
+    const personal = [], broad = [];
+    for (const x of array(M.pnews && M.pnews.items)) {
+      if (!x || !x.t || !isDate(x.d) || x.d > today || dday(x.d, today) < -6) continue;
+      const title = compact(x.t), rg = compact(x.rg), g = String(x.g || '');
+      if (stopped.some(d => d && compact(d.apt) && title.includes(compact(d.apt)))) continue;
+      const area = g ? areas.get(g) : [...areas.values()].find(a => {
+        const n = compact(a.name), sd = shortSd(a.sd);
+        if (!n || !/(시|군|구)$/.test(n)) return false;
+        const exact = rg === n || (sd && rg === sd + n);
+        const inTitle = title.includes(n) && (!rg || rg === '전국' || rg === sd || rg === compact(a.sd));
+        // 중구·서구 등 여러 곳에 있는 이름은 시·도 근거도 필요하다.
+        return (exact || inTitle) && (!/^(중구|동구|서구|남구|북구|강서구|고성군)$/.test(n) ||
+          (sd && (rg === sd || rg === sd + n || title.includes(sd + n))));
+      });
+      const reason = /대출|금리|DSR|LTV/i.test(title) ? '대출 한도와 적용 날짜를 확인해 보세요.' :
+        /세금|취득세|양도세|보유세|재산세|종부세/.test(title) ? '대상 주택과 적용 시점을 확인해 보세요.' :
+        /전세|월세|임대차|보증금/.test(title) ? '계약 기간과 보증금에 적용되는지 확인해 보세요.' :
+        /분양|공급|입주|정비|재건축|재개발|착공/.test(title) ? '실제 입주 시기와 주변 공급 변화를 살펴보세요.' :
+        /철도|교통|개통|노선/.test(title) ? '확정 노선과 이용 가능한 시점을 확인해 보세요.' :
+        /규제|허가구역|청약/.test(title) ? '대상 지역과 적용 조건을 확인해 보세요.' : '';
+      if (!reason) continue;
+      if (area) {
+        const why = (area.own ? '내 집이 있는 ' : '관심 지역 ') + area.name + ' 소식이에요. ' + reason;
+        const theme = { tax: 'tax', cy: 'cy', loan: 'loan', supply: 'redev' }[policyKind(x)];
+        const picked = topics.includes(theme) || (topics.includes('jeonse') && /전세|임대차|보증금/.test(title));
+        personal.push({ x, why, own: area.own, picked });
+      } else if (!g && (!rg || rg === '전국') &&
+        /기준금리|DSR|LTV|주택담보대출|전세대출|임대차보호법|전세보증|종부세|종합부동산세|양도소득세|취득세|재산세/i.test(title) &&
+        /시행|적용|개정|확정|인상|인하|변경|동결|의결/.test(title) &&
+        !/분양|착공|특별공급|모집|예상|전망|검토|추진|단지|[가-힣]역세권/.test(title) &&
+        (rg === '전국' || /전국|한국은행.*기준금리/.test(title))) {
+        broad.push({ x, why: '전국에 적용되는 제도·금리 소식이에요. ' + reason });
+      }
+    }
+    const newest = (a, b) => b.x.d.localeCompare(a.x.d);
+    personal.sort((a, b) => Number(b.own) - Number(a.own) || Number(b.picked) - Number(a.picked) || newest(a, b));
+    const unique = (v, i, rows) => rows.findIndex(y => compact(y.x.t) === compact(v.x.t)) === i;
+    const items = personal.filter(unique).slice(0, 2).concat(broad.sort(newest).slice(0, 1));
+    M.pnews = { items: items.map(({ x, why }) => Object.assign({}, x, { morningWhy: why })) };
+    if (!topics.includes('loan') && !topics.includes('buy') && !(M.rate && M.rate.base && +M.rate.base.chg)) M.rate = null;
+    const briefs = {};
+    const plans = new Set(array(ctx.plans).map(p => String(p.g)));
+    Object.keys(ctx.briefs || {}).forEach(g => { if (areas.has(g) || plans.has(g)) briefs[g] = ctx.briefs[g]; });
+    return Object.assign({}, ctx, { homes, watch, briefs, news, base, M, mem: { qs: array((ctx.mem || {}).qs) } });
+  }
   function proactive(ctx) {
     ctx = ctx || {};
+    if (ctx.f && ctx.f.morning) ctx = morningScope(ctx);
     const today = ctx.today || todayKST(), out = [], briefs = ctx.briefs || {}, mem = ctx.mem || {}, prefs = cleanPrefs(ctx.prefs);
     const nameOf = g => { const a = prefs.areas.find(x => x.g === g); const S = briefs[g]; return (a && a.n) || (S && S.name) || ''; };
     /* ② 내 일정 */
@@ -935,7 +1011,7 @@
     /* ⑥ 공식 발표 — 고른 지역 + 기억한 지역 */
     const areas = prefs.areas.slice();
     ((mem.areas || []).concat(Object.keys(dj).map(id => dj[id].code))).forEach(g => { if (areas.length < 6 && !areas.some(a => a.g === g)) { const S = briefs[g]; if (S) areas.push({ g, n: S.name, sd: S.sido || S.sd || '' }); } });
-    officials(areas, briefs, ctx.wks || {}, ctx.M, prefs.topics, { qa: ctx.qa, date: today }).forEach((o, i) => {
+    officials(areas, briefs, ctx.wks || {}, ctx.M, prefs.topics, { qa: ctx.qa, date: today, morning: ctx.f && ctx.f.morning }).forEach((o, i) => {
       if (o.kind === 'weekly') return;
       const P = { cy: 55, rone: 30, policy: 25, rate: 20 }[o.kind] || 20;
       let tip = { cy: '청약 가점과 당첨 가능성을 먼저 계산해 보고, 공고문 자격 조건을 확인하세요.', rone: '주간 지수는 흐름을 보는 참고 자료예요. 내 단지 실거래와 함께 보세요.', rate: '금리가 바뀌면 달마다 갚는 돈이 달라져요. 대출 계산으로 확인해 보세요.' }[o.kind] || '';
@@ -953,8 +1029,9 @@
       let why = rel ? rel.why : '', pAdj = rel ? rel.hit * 3 : 0;
       if (rel && rel.next) tip = rel.next;
       if (!rel && o.kind === 'policy' && (!o.rg || o.rg === '전국')) { why = '전국 공통 발표예요 — 관심 지역·단지와 직접 연결은 확인되지 않았어요.'; pAdj = -10; }
+      if (o.morningWhy) { why = o.morningWhy; tip = ''; pAdj = /^전국/.test(why) ? 0 : 75; }
       /* 열쇠: 같은 발표·같은 공고·같은 금리 달이면 목록 순서·날짜가 바뀌어도 같은 열쇠 → 다시 보내지 않음(engine #168) */
-      out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: o.nums || [], at: `${o.at} · ${o.src}`, tip,
+      out.push({ id: 'off-' + o.kind + '-' + sigId(o.sig || [o.t, o.at, o.url].join('|')), kind: o.kind, pk: o.pk, why, imp: o.morningWhy || '', pri: P + pAdj - i * 0.01, head: o.kind === 'cy' ? '관심 지역에 ' + o.t : o.kind === 'rate' ? '대출 금리 소식' : o.t, body, nums: o.nums || [], at: `${o.at} · ${o.src}`, tip,
         links: links.concat(o.url ? [{ t: '원문 보기', href: o.url, ext: 1 }] : []), ask });
     });
     /* 오늘의 한 줄 — 매일 새 자료(engine #132 대표 12/6: 어제 대화만 남고 오늘 새 내용이 없던 문제).
