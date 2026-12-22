@@ -40,7 +40,7 @@
     ['', '홈', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>', 'tab_home'],
     ['map/', '지도', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>', 'tab_map'],
     MID_VALUE,   // 가운데 칸 — start() 에서 내 비서가 켜져 있으면 MID_ASST 로 바꿔요
-    ['mine/', '내 집', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 17.5s-3-1.8-3-3.7a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 1.9-3 3.7-3 3.7z"/>', 'tab_mine'],
+    ['mine/', '내 집', '<path d="M6 4.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V21l-6-3.6L6 21V4.5z"/><path d="M12 13.2s-2.6-1.6-2.6-3.3a1.5 1.5 0 0 1 2.6-.9 1.5 1.5 0 0 1 2.6.9c0 1.7-2.6 3.3-2.6 3.3z"/>', 'tab_mine'],
     ['all/', '전체', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'tab_all']
   ];
   /* '내 비서' 새 소식 배지 — 오늘(한국 시각) 비서 톡 중 아직 안 본 것의 수. 이 기기 안 기록만 봐요(서버 전송 없음):
@@ -102,32 +102,32 @@
     var st = document.createElement('style');
     st.textContent = '.jtab{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;background:rgba(255,255,255,.97);border-top:1px solid #E5E8EB;padding:0 0 env(safe-area-inset-bottom);backdrop-filter:saturate(1.4) blur(8px)}' +
       '.jtab nav{display:flex;width:100%;max-width:560px}' +
-      '.jtab a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:#4E5968;text-decoration:none;font-size:12.5px;font-weight:700;white-space:nowrap}.jtab a:focus-visible{outline:3px solid #4338CA;outline-offset:-3px;border-radius:10px}' +
+      '.jtab a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:#4E5968;text-decoration:none;font-size:12.5px;font-weight:700;white-space:nowrap}.jtab a:focus-visible{outline:3px solid #0F9D7A;outline-offset:-3px;border-radius:10px}' +
       '.jtab a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
-      '.jtab a.on{color:#4338CA}.jtab a.on svg{stroke-width:2.3}' +
-      /* 가운데 '내 비서': 보라 동그라미가 탭 줄 위로 살짝 올라온 모양 + 안 읽은 톡 수 빨간 배지. 글자 줄은 다른 칸과 같은 높이(아래 맞춤) */
-      '.jtab a.jt-c{justify-content:flex-end;padding-bottom:8px}.jtab .jt-o{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin-top:-22px;border-radius:50%;background:#4338CA;box-shadow:0 0 0 4px #fff,0 6px 14px rgba(67,56,202,.32)}' +
-      '.jtab .jt-o svg{width:25px;height:25px;stroke:#fff;stroke-width:2}.jtab a.jt-c.on .jt-o{background:#3730A3;box-shadow:0 0 0 4px #fff,0 0 0 6px #C9C6F2,0 6px 14px rgba(67,56,202,.32)}.jtab a.jt-c:active .jt-o{transform:scale(.95)}' +
+      '.jtab a.on{color:#0B7F62}.jtab a.on svg{stroke-width:2.3}' +
+      /* 가운데 '내 비서': 메인 민트 포인트 동그라미가 탭 줄 위로 살짝 올라온 모양 + 안 읽은 톡 수 빨간 배지. 글자 줄은 다른 칸과 같은 높이(아래 맞춤) */
+      '.jtab a.jt-c{justify-content:flex-end;padding-bottom:8px}.jtab .jt-o{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin-top:-22px;border-radius:50%;background:#4338CA;background:var(--jtab-acc,#0F9D7A);box-shadow:0 0 0 4px #fff,0 6px 14px rgba(15,157,122,.28)}' +
+      '.jtab .jt-o svg{width:25px;height:25px;stroke:#fff;stroke-width:2}.jtab a.jt-c.on .jt-o{background:#0B7F62;box-shadow:0 0 0 4px #fff,0 0 0 6px #BFECE0,0 6px 14px rgba(15,157,122,.32)}.jtab a.jt-c:active .jt-o{transform:scale(.95)}' +
       /* 내 비서 화면 안(jt-here): 이미 와 있으니 동그라미를 줄 안에 납작하게 — 바로 위 입력 칸을 가리지 않게 */
-      '@media(max-width:1023px){.jtab.jt-here .jt-o{width:31px;height:31px;margin-top:0;box-shadow:none}.jtab.jt-here a.jt-c.on .jt-o{box-shadow:0 0 0 3px #DCD9FA}.jtab.jt-here .jt-o svg{width:19px;height:19px}}' +
+      '@media(max-width:1023px){.jtab.jt-here .jt-o{width:31px;height:31px;margin-top:0;box-shadow:none}.jtab.jt-here a.jt-c.on .jt-o{box-shadow:0 0 0 3px #D1F2E8}.jtab.jt-here .jt-o svg{width:19px;height:19px}}' +
       '.jtab .jt-b{position:absolute;top:-5px;right:-9px;box-sizing:border-box;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:11px;background:#E5484D;color:#fff;font-size:11.5px;font-style:normal;font-weight:800;line-height:17px;text-align:center;letter-spacing:-.2px}.jtab .jt-b[hidden]{display:none}' +
       'body.jtab-pad{padding-bottom:calc(58px + env(safe-area-inset-bottom))}' +
       '.jdjpwa{bottom:calc(70px + env(safe-area-inset-bottom))!important}' +
       '.jside-t{display:none}@media print{.jtab{display:none}}' +
       /* 머리줄 '찾기'(통합 검색 입구): 누르는 칸 44px, 휴대폰은 돋보기만, PC는 글자 함께 */
       '.jtop-s>.brand{margin-right:auto}.jtop-s>.badge{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jsrch{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;margin:-4px -6px -4px 0;padding:0 10px;border-radius:12px;color:#333D4B;text-decoration:none;font-size:15px;font-weight:700}' +
-      '.jsrch svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}.jsrch span{position:absolute;left:-9999px}.jsrch:hover{background:#F2F4F6}.jsrch:focus-visible{outline:3px solid #4338CA;outline-offset:-3px}' +
+      '.jsrch svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}.jsrch span{position:absolute;left:-9999px}.jsrch:hover{background:#F2F4F6}.jsrch:focus-visible{outline:3px solid #0F9D7A;outline-offset:-3px}' +
       '@media(max-width:400px){.jtop-s{gap:8px}.jtop-s .jdj-right{gap:4px}}@media(min-width:1024px){.jsrch{margin-right:0;padding:0 14px;background:#F2F4F6}.jsrch span{position:static}.jsrch svg{width:18px;height:18px}}@media print{.jsrch{display:none}}' +
       /* PC(1024px 이상): 아래 탭 대신 왼쪽 세로 메뉴. --jsw = 메뉴 폭(본문 왼쪽 여백과 같음) */
       '@media(min-width:1024px){:root{--jsw:76px}.jtab{top:0;bottom:0;right:auto;width:var(--jsw);flex-direction:column;justify-content:flex-start;padding:12px 8px;background:#fff;border-top:0;border-right:1px solid #E5E8EB;backdrop-filter:none;z-index:45;overflow-y:auto;overscroll-behavior:contain}' +
       '.jtab nav{flex-direction:column;max-width:none;gap:4px}.jtab a{flex:none;min-height:60px;padding:6px 2px;border-radius:12px;font-size:12.5px;gap:4px}' +
-      '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:#F2F4F6}.jtab a.on{background:#EEEDFB}' +
+      '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:#F2F4F6}.jtab a.on{background:#E8F8F2}' +
       '.jtab a.jt-c{justify-content:center;padding-bottom:6px}.jtab .jt-o{width:34px;height:34px;margin:0;box-shadow:none}.jtab a.jt-c.on .jt-o{box-shadow:none}.jtab .jt-o svg{width:20px;height:20px}.jtab .jt-b{top:-6px;right:-10px}' +
             'body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:var(--jsw)}.jdjpwa{bottom:16px!important}' +
       '.jsrch{min-width:240px;justify-content:flex-start;gap:8px;padding:0 16px;border:1px solid #E5E8EB;border-radius:999px;background:#F2F4F6;color:#4E5968;font-weight:500}.jsrch:hover{background:#E9ECEF}}' +
       '@media(min-width:1280px){:root{--jsw:200px}.jtab{padding:12px}.jtab a{flex-direction:row;justify-content:flex-start;min-height:48px;padding:0 14px;gap:12px;font-size:15.5px}' +
       '.jside-t{display:flex;align-items:center;gap:10px;margin-top:auto;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:#4E5968;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left}' +
-      '.jside-t:hover{background:#F2F4F6}.jside-t:focus-visible{outline:3px solid #4338CA;outline-offset:-3px}.jside-t svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}' +
+      '.jside-t:hover{background:#F2F4F6}.jside-t:focus-visible{outline:3px solid #0F9D7A;outline-offset:-3px}.jside-t svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}' +
       '.jtab a.jt-c{justify-content:flex-start;padding:0 8px}.jtab .jt-o{width:32px;height:32px}' +
       'html.jside-c .jtab a.jt-c{justify-content:center;padding:6px 2px}html.jside-c{--jsw:76px}html.jside-c .jtab{padding:12px 8px}html.jside-c .jtab a{flex-direction:column;justify-content:center;min-height:60px;padding:6px 2px;gap:4px;font-size:12.5px}' +
       'html.jside-c .jside-t{justify-content:center;padding:0}html.jside-c .jside-t span{position:absolute;left:-9999px}html.jside-c .jside-t svg{transform:scaleX(-1)}}' +

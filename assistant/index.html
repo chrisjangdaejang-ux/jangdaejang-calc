@@ -439,23 +439,167 @@ html,body{overflow-x:clip}
 .afb .aft{margin-top:8px;display:grid;gap:6px}.afb .aft input[type=text]{font:inherit;font-size:15px;min-height:40px;border:1px solid var(--a-line);border-radius:10px;padding:0 10px}.afb .aft label{font-size:12.5px;display:flex;gap:6px;align-items:center}
 /* 첫인사 아래 작은 글씨(공공 자료·투자 권유 아님·기기 안 저장) */
 .gb .anote{display:block;margin-top:8px;padding-top:7px;border-top:1px solid var(--a-line);font-size:12.5px;line-height:1.55;font-weight:500;color:var(--a-sub)}.gb .anote b{font-weight:700;color:#3E4754}
-/* 아래 메뉴 가운데 '내 비서'(대표 결정 2026-12-07 18:35): 이 화면에서도 아래 메뉴를 보이고(선택 상태) 입력 칸은 메뉴 바로 위에 — 대화 중 메뉴 숨김(guide.js gchat-on)보다 우선 */
-html body.gchat-on .jtab{display:flex!important}
+/* 아래 메뉴: Case A — 휴대폰(1023px 이하) '내 비서' 채팅 진입 시 하단 탭 숨김(상단 ←로 복귀), PC(1024px 이상)는 좌측 세로 메뉴 유지 */
+@media(min-width:1024px){html body.gchat-on .jtab{display:flex!important}}
+@media(max-width:1023px){html body .jtab,html body.gchat-on .jtab{display:none!important}}
 /* 입력줄 위치(대표 12/9 15:01 실기기 '아래 두 줄이 바닥에서 떠 본문을 가림', engine #162): 고정 58px 대신 '지금 실제로 보이는 아래 메뉴 높이'(--gch-b)를 스크립트가 재서 넣음
    — 메뉴가 보이면 메뉴 바로 위, 안 보이면(메뉴 숨김·상담 창 안·예전 판) 화면 바닥, 휴대폰 키보드가 열리면 키보드 바로 위. 본문 아래 여백도 입력줄 실제 높이(--gch-h)만큼 */
-@media(max-width:1023px){html.vvk header.top{transform:translateY(var(--vv-top,0px))}#chat .gch-in{bottom:var(--gch-b,calc(58px + env(safe-area-inset-bottom)))!important;padding-bottom:6px!important}.wrap{padding-bottom:calc(var(--gch-h,104px) + var(--gch-b,calc(58px + env(safe-area-inset-bottom))) + 8px)!important}#chat .gch-log>*{scroll-margin-bottom:calc(var(--gch-h,104px) + var(--gch-b,58px) + 6px)}}
+@media(max-width:1023px){html.vvk header.top{transform:translateY(var(--vv-top,0px))}#chat .gch-in{bottom:var(--gch-b,0px)!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}.wrap{padding-bottom:calc(var(--gch-h,72px) + var(--gch-b,0px) + 12px)!important}#chat .gch-log>*{scroll-margin-bottom:calc(var(--gch-h,72px) + var(--gch-b,0px) + 10px)}}
 .ainote{margin:6px 4px 0;font-size:12px;line-height:1.5;color:#6B7684;word-break:keep-all}.ainote a{color:#4E5968;text-decoration:underline}
+/* ===== 12/22 '내 비서' UI/UX 통합 개편 — 민트 1종 포인트 · 이중 테두리 축소 · 5겹 하단 정리 ===== */
+:root{
+  --blue:#0F9D7A;--blue-d:#0B7F62;--blue-l:#E8F8F2;
+  --a-bg:#F4F6FA;--a-bub:#FFFFFF;--a-bd:rgba(15,23,42,.08);--a-tx:#191F28;--a-sub:#526071;--a-num:#111827;
+  --a-nm:#0B7F62;--a-me:#0F9D7A;--a-chip:#F2F4F7;--a-chip-bd:transparent;--a-chip-tx:#334155;
+  --a-bar:rgba(255,255,255,.97);--a-in:#F2F4F7;--a-in-bd:transparent;--a-line:#E6ECF0;--a-btn:#0F9D7A;
+  --k-my:#0B7F62;--k-my-b:#E8F8F2;--k-deal:#0B7F62;--k-deal-b:#E8F8F2;--k-rate:#0B7F62;--k-rate-b:#E8F8F2;--k-cy:#0B7F62;--k-cy-b:#E8F8F2
+}
+html[data-theme="dark"],html.theme-dark{
+  --a-bg:#0F1419;--a-bub:#182028;--a-bd:rgba(255,255,255,.09);--a-tx:#F1F5F9;--a-sub:#94A3B8;--a-num:#F8FAFC;
+  --a-nm:#34D399;--a-me:#0F9D7A;--a-chip:#222D38;--a-chip-bd:rgba(255,255,255,.08);--a-chip-tx:#E2E8F0;
+  --a-bar:rgba(20,27,34,.96);--a-in:#222D38;--a-in-bd:rgba(255,255,255,.08);--a-line:rgba(255,255,255,.1);--a-btn:#10B981
+}
+/* 1. 상단바 정리: 중복 집 로고 제거 · '내 비서' 제목 + '새 소식 N' + 검색·⋮(더보기) 중심 */
+body .top{position:sticky;top:0;z-index:45;background:rgba(255,255,255,.96);border-bottom:1px solid var(--a-line);padding:6px 12px;min-height:52px;gap:6px;justify-content:flex-start}
+body .top .brand{display:none!important}
+body .top .jbk-btn.jbk-inline{order:1;min-width:40px;min-height:40px;padding:0;margin:0 -2px 0 -4px;border:0!important;background:transparent!important;color:var(--a-tx)!important;box-shadow:none!important;font-size:20px;border-radius:10px}
+body .top .jbk-btn.jbk-inline:hover{background:#F2F4F7!important}
+body .top .hd-title{order:2;margin:0;font-size:18px;font-weight:800;letter-spacing:-.4px;color:var(--a-tx);white-space:nowrap;line-height:1.2}
+body .top .aidot{order:3;margin:0 2px;width:8px;height:8px;box-shadow:none}
+body .top .aicap{order:4;margin-right:0}
+body .top #todayTalk{order:5;min-height:28px;height:28px;padding:0 10px;border:0;border-radius:999px;background:#E8F8F2;color:#0B7F62;font-size:12.5px;font-weight:800;margin-left:4px;box-shadow:none}
+body .top #todayTalk[data-short]:not([data-short=""]){font-size:0}
+body .top #todayTalk[data-short]:not([data-short=""])::after{content:attr(data-short);font-size:12.5px}
+body .top .jsh-grp{order:6;display:contents}
+body .top #setJump,body .top .jsh-btn{display:none!important}
+body .top .jsrch{order:8;margin:0 0 0 auto!important;min-width:40px;min-height:40px;padding:0 8px;border:0;background:transparent;color:var(--a-tx);border-radius:10px}
+@media(min-width:1024px){body .top .jsrch{min-width:220px;padding:0 14px;background:#F2F4F7;border:0;color:var(--a-sub)}}
+body .top .hd-more{order:9;flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--a-tx);font-size:20px;line-height:1;cursor:pointer;touch-action:manipulation}
+body .top .hd-more:hover{background:#F2F4F7}
+body .top .hd-more:focus-visible{outline:2px solid var(--a-btn);outline-offset:1px}
+.hd-menu{position:fixed;top:56px;right:12px;z-index:80;min-width:184px;padding:6px;border-radius:14px;background:#fff;border:1px solid var(--a-line);box-shadow:0 10px 28px rgba(15,23,42,.14);display:grid;gap:2px}
+.hd-menu[hidden]{display:none!important}
+.hd-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--a-tx);font:inherit;font-size:14.5px;font-weight:700;text-align:left;cursor:pointer}
+.hd-menu button:hover{background:#F2F4F7}
+.hd-menu button.danger{color:#C92A2A}
+@media(max-width:999px){.setbar{display:none!important}.side.open .setbar{display:flex!important}}
+/* 2. 이중 테두리 축소 · 민트 1종 포인트 통일 */
+.mem,.pan,.tools button{border:1px solid var(--a-bd);box-shadow:0 1px 3px rgba(15,23,42,.04)}
+.mbtn{border:1px solid var(--a-line);color:var(--a-nm);background:#fff}
+.mbtn.p,.am .ac a.p,.am .ac button.p,.am.ask .ac button.p,.arow .aq button.on{background:var(--a-btn);border-color:var(--a-btn);color:#fff}
+.mbtn.warn,.tools button.clrb{border-color:#F5C2C7;color:#C92A2A;background:#FFF5F5}
+.tools button.tk{background:#F2FBF7;border-color:#C6EFE0;color:#0B7F62}
+.tools button[aria-expanded="true"]{background:#E8F8F2;border-color:#9EE3CD;color:#0B7F62}
+.am .ac a,.am .ac button,.arow .qs2 button,.am.qrow .qs button{border:1px solid var(--a-line);background:#fff;color:var(--a-nm)}
+.am .rwhy,.aq-in,.arow .fu-act{color:#0B7F62}
+.aq-in{text-decoration-color:#6EE7B7}.aq-in:hover{background:#E8F8F2}
+.arow .fu{background:#F2FBF7;border:1px solid #D5F3E8}
+.arow .fu-hd p{color:#0B5C47}
+.arow .fu-card{border:1px solid var(--a-bd);box-shadow:0 1px 4px rgba(15,23,42,.05)}
+.arow .fu-card:hover{border-color:#6EE7B7;box-shadow:0 3px 10px rgba(15,157,122,.12)}
+.arow .fu-act{border-top:1px solid var(--a-line);background:#F8FCFA}.arow .fu-act i{border-color:#A7E8D5}
+.arow .av{background:linear-gradient(135deg,#0F9D7A,#34D399);box-shadow:0 0 0 2px var(--a-bg)}
+.arow .av:has(.bot-face),.arow .av:has(.jbot){background:#fff;box-shadow:0 0 0 1px var(--a-line)}
+.arow .nm{color:var(--a-sub);font-weight:700}
+#chat .arow .gb.bot{background:var(--a-bub);color:var(--a-tx);border:1px solid var(--a-bd);border-radius:18px;box-shadow:0 1px 4px rgba(15,23,42,.05);padding:14px 16px}
+#chat .arow .gb.bot.am,#chat .arow .gb.bot.nb{border:1px solid var(--a-bd);box-shadow:0 1px 4px rgba(15,23,42,.05)}
+#chat .arow .gb.bot.hy-a{padding:14px 16px}
+#chat .arow .gb.bot.hy-a .hy-lead{background:#F2FBF7;border-left:3px solid var(--a-btn);border-radius:10px;padding:10px 12px;margin:0 0 10px}
+#chat .arow .gb.bot.hy-a b,#chat .arow .gb.bot.hy-a strong{color:#0B5C47}
+#chat .arow .gb.bot.hy-a ul{padding-left:18px;margin:8px 0}
+#chat .arow .gb.bot.hy-a li::marker{color:var(--a-btn)}
+#chat .hy-tw{border:1px solid var(--a-line);border-radius:12px}#chat .hy-tw .hy-t caption{color:#0B5C47;background:#F2FBF7;border-bottom-color:#D5F3E8}
+#chat .gb.me{background:var(--a-me);color:#fff;border:0;border-radius:18px 6px 18px 18px;box-shadow:0 1px 3px rgba(15,157,122,.18)}
+.bars .bt i{background:var(--a-btn)}
+.nb details.dm>summary{border:1px solid #B7EAD9;background:#F2FBF7;color:#0B7F62}
+/* 2-2. 아침 브리핑 카드 포맷 (큰 제목 → 핵심 숫자 카드 2~3칸 → 짧은 불릿 2~3줄 → 자세히 보기 ▾) */
+#chat .arow .gb.bot.om.om-card{white-space:normal!important;padding:16px 16px 0;overflow:hidden}
+.om-card .om-tag{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:#E8F8F2;color:#0B7F62;font-size:12px;font-weight:800;margin:0 0 8px}
+.om-card .om-kicker{margin:0 0 4px;font-size:12.5px;color:var(--a-sub);font-weight:600}
+.om-card .om-h{margin:0 0 12px;font-size:18px;font-weight:900;line-height:1.38;letter-spacing:-.4px;color:var(--a-num);word-break:keep-all}
+.om-card .om-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:8px;margin:0 0 14px}
+.om-card .om-kpi{background:#F3F5F7;border-radius:12px;padding:10px 10px 9px;min-width:0}
+.om-card .om-kpi.dn{background:#FEF2F2}.om-card .om-kpi.dn .om-kl{color:#B91C1C}.om-card .om-kpi.dn .om-kv{color:#DC2626}
+.om-card .om-kpi.ac{background:#E8F8F2}.om-card .om-kpi.ac .om-kl{color:#0B7F62}.om-card .om-kpi.ac .om-kv{color:#0B5C47}
+.om-card .om-kl{display:block;font-size:11.5px;font-weight:700;color:var(--a-sub);margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.om-card .om-kv{display:block;font-size:clamp(14.5px,4.1vw,17px);font-weight:900;line-height:1.25;letter-spacing:-.5px;color:var(--a-num);font-variant-numeric:tabular-nums;word-break:keep-all}
+.om-card .om-ks{display:block;font-size:11.5px;font-weight:600;color:var(--a-sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:390px){.om-card .om-kpis{gap:6px}.om-card .om-kpi{padding:9px 8px}}
+#chat .gch-hd{display:none}
+.om-card .om-ul{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:7px}
+.om-card .om-ul li{position:relative;padding-left:14px;font-size:14.5px;line-height:1.58;color:var(--a-tx);word-break:keep-all}
+.om-card .om-ul li::before{content:"";position:absolute;left:0;top:9px;width:6px;height:6px;border-radius:50%;background:var(--a-btn)}
+.om-card details.om-more{border-top:1px solid var(--a-line);margin:4px 0 6px}
+.om-card details.om-more>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:42px;font-size:14px;font-weight:800;color:#0B7F62;cursor:pointer;user-select:none}
+.om-card details.om-more>summary::-webkit-details-marker{display:none}
+.om-card details.om-more>summary i{font-style:normal;font-size:13px;transition:transform .18s}
+.om-card details.om-more[open]>summary i{transform:rotate(180deg)}
+.om-card .om-rest{padding:2px 0 10px;display:grid;gap:10px}
+.om-card .om-sec{margin:0;font-size:14px;line-height:1.62;color:var(--a-tx);word-break:keep-all;padding-top:8px;border-top:1px dashed var(--a-line)}
+.om-card .om-sec:first-child{padding-top:0;border-top:0}
+.om-card .om-src{margin:2px 0 0;font-size:12px;line-height:1.5;color:var(--a-sub)}
+/* 3. '오류·의견' 전용 줄(확정안): 말풍선 맨 아래 얇은 구분선 아래 독립 1줄 (높이 ~40px, 민트 톤) */
+#chat .gb.bot .erl{margin:10px -16px -14px;padding:6px 14px;min-height:40px;border-top:1px solid var(--a-line);background:#F8FAFB;border-radius:0 0 17px 17px;font-size:13px;font-weight:600;color:var(--a-sub)}
+#chat .gb.bot.om.om-card .erl{margin:6px -16px 0}
+#chat .gb.bot .erl .erb{height:30px;min-height:30px;padding:0 12px;border-radius:999px;border:1.5px solid var(--a-btn);background:#ECFDF5;color:#0B7F62;font-size:12.5px;font-weight:800}
+#chat .gb.bot .erl .erb:hover{background:#D1FAE5}
+#chat .gb.bot .erl .erb:focus-visible{outline:2px solid var(--a-btn);outline-offset:2px}
+#jrp .pick2 button{border-color:#CBEAE0!important;background:#F7FCFA!important;color:#0B5C47!important}
+#jrp .pick2 button b{color:#0B5C47!important}
+#jrp .pick2 button:hover{border-color:var(--a-btn)!important;background:#E8F8F2!important}
+#jrp .go{background:var(--a-btn)!important;border-color:var(--a-btn)!important}
+#jrp .blue{background:#E8F8F2!important;color:#0B5C47!important}
+/* 4. '↓ 맨 아래로' 원형 아이콘(36px, 반투명 + 얇은 테두리 + 스크롤 진행 링) & 얇은 우측 읽기 막대 */
+#toEnd{width:36px;height:36px;border-radius:50%;border:1px solid rgba(15,157,122,.28);background:rgba(255,255,255,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#0B7F62;box-shadow:0 3px 12px rgba(15,23,42,.12);font-size:16px}
+#toEnd .te-ring{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);transform:rotate(-90deg);pointer-events:none}
+#toEnd .te-ring circle{fill:none;stroke:var(--a-btn);stroke-width:2;stroke-linecap:round;stroke-dasharray:106.8;stroke-dashoffset:calc(106.8 - (106.8 * var(--sp, 0)) / 100)}
+#toEnd:focus-visible{outline:2px solid var(--a-btn);outline-offset:2px}
+#readBar{position:fixed;top:56px;right:2px;bottom:74px;width:3px;border-radius:3px;background:rgba(15,23,42,.06);z-index:55;pointer-events:none;opacity:0;transition:opacity .2s}
+#readBar.on{opacity:1}
+#readBar i{display:block;width:100%;height:var(--rp,0%);background:rgba(15,157,122,.55);border-radius:3px;transition:height .1s linear}
+@media(min-width:1024px){#readBar{display:none}}
+/* 5. 퀵 버튼 줄(스크롤 중 숨김 · '+' 수납 · 우측 페이드 · 주황 테두리 제거) & 입력창(중복 캐릭터 제거 · 원형 ↑ 전송) */
+#chat .gch-in{background:var(--a-bar);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--a-line);box-shadow:0 -1px 8px rgba(15,23,42,.04);padding:8px 12px calc(8px + env(safe-area-inset-bottom));gap:6px;align-items:center}
+#chat .gch-in .jbot-dock{display:none!important}
+#chat .gch-in.qb-hide .tb-qb{display:none!important}
+#chat .gch-in .tb-qb{padding:0 2px 6px;gap:6px;border-right:0!important}
+#chat .gch-in .tb-qb button,#chat .gch-in .tb-qb a{min-height:34px;font-size:13.5px;font-weight:700;padding:0 12px;border-radius:999px;border:0;background:#F2F4F7;color:#334155}
+#chat .gch-in .tb-qb button:hover,#chat .gch-in .tb-qb a:hover{background:#E8F8F2;color:#0B7F62}
+#chat .gch-in .tb-qb .tk{background:#E8F8F2;color:#0B7F62;border:0}
+#chat .gch-in .tb-qb:not(.qb-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+#chat .gch-in .qb-tgl{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:#475569;font-size:22px;font-weight:400;line-height:1;cursor:pointer;touch-action:manipulation}
+#chat .gch-in .qb-tgl:hover,#chat .gch-in .qb-tgl[aria-expanded="true"]{background:#E8F8F2;color:#0B7F62}
+#chat .gch-in .qb-tgl[aria-expanded="true"] svg{transform:rotate(45deg)}
+#chat .gch-in .qb-tgl svg{width:20px;height:20px;transition:transform .18s}
+#chat .gch-in .dat-btn{width:34px;height:34px;min-height:34px;border:0!important;background:transparent!important;color:#526071!important}
+#chat .gch-in .dat-btn:hover{background:#F2F4F7!important;color:#0B7F62!important}
+#chat .gch-in .dat-btn svg{width:19px;height:19px}
+#chat .gch-in input#gcIn{flex:1;min-width:0;min-height:42px;height:42px;padding:0 14px;border-radius:999px;border:1.5px solid transparent;background:var(--a-in);color:var(--a-tx);font-size:15px}
+#chat .gch-in input#gcIn:focus{outline:0;background:#fff;border-color:var(--a-btn);box-shadow:0 0 0 3px rgba(15,157,122,.14)}
+#chat .gch-in button[type=submit]{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;min-height:40px;padding:0!important;border:0;border-radius:50%!important;background:var(--a-btn);color:#fff;box-shadow:0 2px 6px rgba(15,157,122,.26)}
+#chat .gch-in button[type=submit]:hover{background:var(--blue-d)}
+#chat .gch-in button[type=submit] svg{width:20px;height:20px}
+#chat .gch-in button[type=submit] .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:420px){#chat .gch-in{gap:4px;padding-left:8px;padding-right:8px}}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
 </head>
 <body data-noback>
 <!-- data-noback: 아래 메뉴('내 비서' 선택 표시)와 머리줄 집예보 표시(누르면 홈)가 있어 '← 홈으로'·'← 내 비서로' 줄은 겹쳐요 → 이 화면에선 안 붙임(대표 12/8 첫 화면 정리) -->
 <header class="top" data-noacct>
-  <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#4338CA"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#4338CA"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#4338CA"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
+  <a class="brand" href="../" aria-label="홈"><svg class="bi" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#0F9D7A"/><path d="M29 47 V78 H71 V47 Z" fill="#FFFFFF"/><path d="M20 51 L50 26 L80 51" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="59" r="6" fill="#0F9D7A"/><path d="M46.5 62 L44 74 H56 L53.5 62 Z" fill="#0F9D7A"/><circle cx="76" cy="24" r="5" fill="#5EEAD4"/></svg><span data-site-name></span></a>
+  <h1 class="hd-title">내 비서</h1>
   <span class="aidot" id="aiDot" role="img" aria-label="AI 연결 상태: 규칙 답(실제 AI 연결 안 됨)" title="규칙 답(실제 AI 연결 안 됨)"></span><small class="aicap" id="aiCap" hidden>지금은 기본 답으로 안내해요</small>
-  <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 받은 소식 첫 소식부터 보기"></button>
-  <button type="button" id="setJump" aria-controls="sbody" aria-label="설정 열기(알림·관심 지역·맡긴 일)"><span aria-hidden="true">⚙</span><span class="sjt"> 설정</span></button>
+  <button type="button" class="badge plain" id="todayTalk" disabled hidden aria-label="오늘 새 소식 첫 소식부터 보기"></button>
+  <button type="button" id="setJump" aria-controls="sbody" aria-label="설정 열기(알림·관심 지역·알림·관심)"><span aria-hidden="true">⚙</span><span class="sjt"> 설정</span></button>
+  <button type="button" id="hdMore" class="hd-more" aria-label="더보기 메뉴" aria-expanded="false" aria-haspopup="menu" title="더보기"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
 </header>
+<div id="hdMenu" class="hd-menu" role="menu" hidden>
+  <button type="button" role="menuitem" data-hm="set">⚙ 알림·관심 설정</button>
+  <button type="button" role="menuitem" data-hm="share">↗ 이 화면 공유하기</button>
+  <button type="button" role="menuitem" data-hm="fb">💬 일반 의견 보내기</button>
+  <button type="button" role="menuitem" data-hm="clr" class="danger">🗑 대화 지우기</button>
+</div>
 
 <main class="wrap" id="app">
   <p class="warnbox" id="stwarn" hidden>이 휴대폰에 저장할 수 없어요(사생활 보호 모드 등). 대화와 고른 내용은 이 화면을 닫으면 사라져요.</p>
@@ -1368,8 +1512,8 @@ html body.gchat-on .jtab{display:flex!important}
     var b=$('todayTalk');if(!b||!CHAT)return;
     var n=todayEntries(CHAT.log(),TODAY).count;
     /* 아래 메뉴 가운데 '내 비서'가 이 화면을 이미 알려 주니(대표 12/7 18:35), 머리줄에는 오늘 톡이 있을 때만 '오늘 톡 n개'(누르면 첫 소식으로) — 같은 이름표 두 번 없음 */
-    b.textContent=n?'오늘 톡 '+n+'개':'';b.disabled=!n;b.hidden=!n;b.setAttribute('data-short',n?'톡 '+n+'개':'');
-    b.setAttribute('aria-label',n?'오늘 받은 톡 '+n+'개 첫 소식부터 보기':'');
+    b.textContent=n?'오늘 톡 '+n+'개':'';b.disabled=!n;b.hidden=!n;b.setAttribute('data-short',n?'새 소식 '+n:'');
+    b.setAttribute('aria-label',n?'오늘 새 소식 '+n+'개 첫 소식부터 보기':'');
   }
   function showTodayTalk(){
     if(!CHAT)return false;
@@ -2268,7 +2412,7 @@ html body.gchat-on .jtab{display:flex!important}
     if (!TBC || !TBU) return;
     var it = boardItems(), S = TBC.summary(it);
     $('tkN').textContent = S.n ? S.n + '개' : '';
-    $('tkBtn').textContent = S.n ? '맡긴 일 ' + S.n : '맡긴 일'; $('tkBtn').classList.toggle('tk', S.chk > 0);
+    $('tkBtn').textContent = S.n ? '알림·관심 ' + S.n : '알림·관심'; $('tkBtn').classList.toggle('tk', S.chk > 0);
     $('tkList').innerHTML = (it.length ? TBU.boardHtml(it) : '') + (S.n ? '' : TBU.examplesHtml(TBC.examples({ danji: myDanji() })));
   }
   /* 한 번 누름 버튼 줄 — 입력창 바로 위, 가로로 넘겨요(상황에 맞는 것 먼저, 최대 6개) */
@@ -2283,7 +2427,7 @@ html body.gchat-on .jtab{display:flex!important}
     /* 관심 이어 보기(engine #239 — 대표 12/9 15:38 '사용자별 관심사'): 이 기기 대화 줄(원래 기기 안 30일)에서 최근 본 단지·지역 — 새로 저장·서버 전송 없음(assets/asst-ctx.js interest·starters) */
     if (window.JDJ_ACTX) { try { var AX = window.JDJ_ACTX, st = AX.starters(AX.interest(CHAT.log())), at = QB.length && QB[0].id === 'brief' ? 1 : 0;
       st.forEach(function (x, k) { var v = x[0].replace(/^~/, ''); if (!QB.some(function (q) { return q.v === v; })) QB.splice(at + k, 0, { id: 'int' + k, t: x[1], a: 'send', v: v }); }); QB = QB.slice(0, 6); } catch (e) {} }
-    bar.innerHTML = TBU.quickHtml(QB);
+    bar.innerHTML = TBU.quickHtml(QB.map(function (q) { return q && q.id === 'tasks' ? Object.assign({}, q, { t: String(q.t || '').replace(/^맡긴 일/, '알림·관심') }) : q; }));
   }
   function qbClick(e) {
     var b = e.target.closest('[data-qb]'); if (!b) return; e.preventDefault();
@@ -2767,35 +2911,205 @@ html body.gchat-on .jtab{display:flex!important}
     return { sent: sent, fit: fit, on: on, end: function () { return END; }, bottom: bottom };
   })();
   window.JDJ_PIN = PIN;
-  /* '맨 아래로' 단추(대표 12/17 17:32 '제일 마지막으로 내리는 스크롤이 있어야 돼'): 대화 끝에서 한 화면 가까이 위로 올라가 있으면 작은 둥근 ↓ 아이콘 — 누르면 마지막 답 끝으로.
-     12/22 대표 '맨 아래로 단추가 대화 글을 가림': 버튼 줄(오늘 브리핑…)이 보이면 그 줄 오른쪽 끝 자리에(줄이 te-on 으로 비켜 줌 — 대화 위에 안 뜸), 버튼 줄이 없거나 접혔으면 입력줄 바로 위 오른쪽. 글 입력 중엔 숨김 */
+  /* '맨 아래로' 단추(36px 원형 ↓ + 스크롤 진행 링): 위로 140px 이상 스크롤 시 입력창 바로 위 우측 여백에 단독 노출 · 스크롤 중 퀵 버튼 숨김('+' 버튼으로 수동 열기/닫기) */
   (function () {
-    var b = document.createElement('button'); b.type = 'button'; b.id = 'toEnd'; b.hidden = true; b.setAttribute('aria-label', '대화 맨 아래로 가기'); b.title = '맨 아래로'; b.innerHTML = '<span aria-hidden="true">↓</span>';
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'toEnd'; b.hidden = true; b.setAttribute('aria-label', '대화 맨 아래로 가기'); b.title = '맨 아래로';
+    b.innerHTML = '<svg class="te-ring" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="17"/></svg><span aria-hidden="true">↓</span>';
     b.setAttribute('data-track', 'asst_to_end'); document.body.appendChild(b);
+    var rb = document.createElement('div'); rb.id = 'readBar'; rb.setAttribute('aria-hidden', 'true'); rb.innerHTML = '<i></i>'; document.body.appendChild(rb);
+    var qbPinned = null;   // null = 스크롤 위치 자동(맨 아래 노출, 위로 140px+ 스크롤 시 숨김), true/false = '+' 버튼 수동 선택
     var q = 0;
+    function syncQb(bar, far, typing) {
+      if (!bar) return;
+      var hide = typing ? true : (qbPinned === null ? far > 140 : !qbPinned);
+      if (bar.classList.contains('qb-hide') !== hide) bar.classList.toggle('qb-hide', hide);
+      var tg = bar.querySelector('.qb-tgl');
+      if (tg) tg.setAttribute('aria-expanded', hide ? 'false' : 'true');
+    }
     function place() {
-      q = 0; var se = document.scrollingElement || document.documentElement, far = se.scrollHeight - (window.scrollY + innerHeight);
+      q = 0; var se = document.scrollingElement || document.documentElement, maxS = Math.max(0, se.scrollHeight - innerHeight), far = Math.max(0, maxS - window.scrollY);
       var bar = document.querySelector('#chat .gch-in'), ae = document.activeElement, typing = !!(ae && ae.id === 'gcIn');
-      var on = far > innerHeight * 0.8 && !typing && !!document.querySelector('#chat .gch-log .gb'); if (b.hidden === on) b.hidden = !on;
+      if (far <= 40 && qbPinned === false) qbPinned = null;
+      syncQb(bar, far, typing);
+      var pct = maxS > 40 ? Math.min(100, Math.max(0, Math.round((window.scrollY / maxS) * 100))) : 100;
+      b.style.setProperty('--sp', String(pct));
+      rb.style.setProperty('--rp', pct + '%');
+      rb.classList.toggle('on', maxS > 260 && far > 40 && !typing);
+      var on = far > 140 && !typing && !!document.querySelector('#chat .gch-log .gb'); if (b.hidden === on) b.hidden = !on;
       if (bar && bar.classList.contains('te-on') !== on) bar.classList.toggle('te-on', on);
       if (!on) return;
-      var qb = bar && bar.querySelector('.tb-qb'), qr = qb && qb.offsetHeight > 20 && getComputedStyle(qb).display !== 'none' ? qb.getBoundingClientRect() : null;
       var br = bar && bar.offsetHeight ? bar.getBoundingClientRect() : null;
-      var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;   // PC 는 화면 전체 1.125배(aplus.css html zoom) — 잰 값(화면 px)을 CSS px 로
-      var rt = br ? Math.max(8, Math.round((innerWidth - br.right) / z + 8)) : 14;
-      if (qr && br && qr.bottom > 0 && qr.top < innerHeight) b.style.top = Math.round((qr.top + (qr.height - 6 * z - 36 * z) / 2) / z) + 'px';   // 버튼 줄 안 오른쪽 끝(아래 여백 6px 빼고 가운데)
-      else { var top = br ? br.top : innerHeight - 90; b.style.top = Math.round(Math.max(80, Math.min(top, innerHeight) - 44 * z) / z) + 'px'; }
+      var z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      var rt = br ? Math.max(10, Math.round((innerWidth - br.right) / z + 10)) : 14;
+      var top = br ? br.top : innerHeight - 64;
+      b.style.top = Math.round(Math.max(72, Math.min(top, innerHeight) - 46 * z) / z) + 'px';
       b.style.right = rt + 'px';
     }
     function soon2() { if (!q) q = requestAnimationFrame(place); }
-    addEventListener('scroll', soon2, { passive: true }); addEventListener('resize', soon2); if (window.visualViewport) visualViewport.addEventListener('resize', soon2); setTimeout(place, 1500);
-    if (window.ResizeObserver) { var rz = new ResizeObserver(soon2); rz.observe(document.body); var wl = function () { var l = document.querySelector('#chat .gch-log'), f = document.querySelector('#chat .gch-in'); if (l && !l.__ter) { l.__ter = 1; rz.observe(l); } if (f && !f.__ter) { f.__ter = 1; rz.observe(f); } }; wl(); addEventListener('load', wl); setTimeout(wl, 1500); }   // 답이 늦게 그려져 길이·입력줄 자리가 바뀌어도 다시 맞춤
+    addEventListener('scroll', soon2, { passive: true }); addEventListener('resize', soon2); if (window.visualViewport) visualViewport.addEventListener('resize', soon2); setTimeout(place, 1200);
+    if (window.ResizeObserver) { var rz = new ResizeObserver(soon2); rz.observe(document.body); var wl = function () { var l = document.querySelector('#chat .gch-log'), f = document.querySelector('#chat .gch-in'); if (l && !l.__ter) { l.__ter = 1; rz.observe(l); } if (f && !f.__ter) { f.__ter = 1; rz.observe(f); } }; wl(); addEventListener('load', wl); setTimeout(wl, 1500); }
     document.addEventListener('focusin', soon2); document.addEventListener('focusout', function () { setTimeout(soon2, 150); });
-    b.addEventListener('click', function () { PIN.bottom(); b.hidden = true; var bar = document.querySelector('#chat .gch-in'); if (bar) bar.classList.remove('te-on'); });
+    b.addEventListener('click', function () {
+      qbPinned = null;
+      PIN.bottom();
+      setTimeout(function () { PIN.bottom(); place(); }, 80);
+      b.hidden = true;
+      var bar = document.querySelector('#chat .gch-in');
+      if (bar) bar.classList.remove('te-on');
+    });
     /* 버튼 줄 끝까지 넘기면 오른쪽 흐림 없앰 */
     function qbEnd() { var qb = document.querySelector('#chat .gch-in .tb-qb'); if (!qb) return; if (!qb.__te) { qb.__te = 1; qb.addEventListener('scroll', qbEnd, { passive: true }); } var e = qb.scrollLeft + qb.clientWidth >= qb.scrollWidth - 2; if (qb.classList.contains('qb-end') !== e) qb.classList.toggle('qb-end', e); }
-    addEventListener('resize', qbEnd); setTimeout(qbEnd, 800); setTimeout(qbEnd, 2500);
-    if (window.MutationObserver) { var mo = new MutationObserver(function () { qbEnd(); soon2(); }); var w8 = function () { var f = document.querySelector('#chat .gch-in'); if (f && !f.__teo) { f.__teo = 1; mo.observe(f, { childList: true, subtree: true }); qbEnd(); } }; w8(); addEventListener('load', w8); setTimeout(w8, 1500); }
+    /* 입력창 정리: '+' 퀵 버튼 토글 추가 · 전송 단추 원형 ↑ 아이콘화 · 안내 문구 폭 맞춤 */
+    function polishInput() {
+      var bar = document.querySelector('#chat .gch-in'); if (!bar) return;
+      var inp = document.getElementById('gcIn');
+      if (!bar.querySelector('.qb-tgl')) {
+        var tg = document.createElement('button'); tg.type = 'button'; tg.id = 'qbToggle'; tg.className = 'qb-tgl';
+        tg.setAttribute('aria-label', '빠른 질문 메뉴 열기·닫기'); tg.setAttribute('aria-expanded', 'true'); tg.title = '빠른 질문';
+        tg.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+        var ref = bar.querySelector('.dat-btn') || inp;
+        if (ref) bar.insertBefore(tg, ref);
+        tg.addEventListener('click', function () {
+          var hidden = bar.classList.contains('qb-hide');
+          qbPinned = hidden;
+          soon2();
+        });
+      }
+      var sub = bar.querySelector('button[type=submit]');
+      if (sub && !sub.querySelector('svg')) {
+        sub.setAttribute('aria-label', '보내기'); sub.title = '보내기';
+        sub.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg><span class="sr">보내기</span>';
+      }
+      if (inp) {
+        var bn = (window.JDJ_BRAND && window.JDJ_BRAND.CHAR_NAME) || '비서';
+        var wantPh = innerWidth >= 400 ? bn + '에게 무엇이든 물어보세요' : bn + '에게 물어보세요';
+        if (inp.placeholder !== wantPh) inp.placeholder = wantPh;
+      }
+    }
+    addEventListener('resize', function () { qbEnd(); polishInput(); });
+    polishInput(); setTimeout(polishInput, 400); setTimeout(polishInput, 1600);
+    setTimeout(qbEnd, 800); setTimeout(qbEnd, 2500);
+    if (window.MutationObserver) { var mo = new MutationObserver(function () { polishInput(); qbEnd(); soon2(); }); var w8 = function () { var f = document.querySelector('#chat .gch-in'); if (f && !f.__teo) { f.__teo = 1; mo.observe(f, { childList: true, subtree: true }); polishInput(); qbEnd(); } }; w8(); addEventListener('load', w8); setTimeout(w8, 1500); }
+    /* 1. 상단 ⋮ 더보기 메뉴 (설정·공유·의견·대화 지우기 수납) */
+    var mb = document.getElementById('hdMore'), mm = document.getElementById('hdMenu');
+    if (mb && mm) {
+      function closeMenu() { mm.hidden = true; mb.setAttribute('aria-expanded', 'false'); }
+      mb.addEventListener('click', function (e) { e.stopPropagation(); var open = mm.hidden; mm.hidden = !open; mb.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+      document.addEventListener('click', function (e) { if (!mm.hidden && !mm.contains(e.target) && e.target !== mb) closeMenu(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mm.hidden) { closeMenu(); mb.focus(); } });
+      mm.addEventListener('click', function (e) {
+        var item = e.target.closest('[data-hm]'); if (!item) return;
+        var act = item.getAttribute('data-hm'); closeMenu();
+        if (act === 'set') { var sj = document.getElementById('setJump'); if (sj) sj.click(); }
+        else if (act === 'share') {
+          var sb = document.querySelector('header.top .jsh-btn');
+          if (sb) sb.click();
+          else if (window.JDJ_SHARE && window.JDJ_SHARE.sharePage) window.JDJ_SHARE.sharePage('header');
+        } else if (act === 'fb') { var rp = document.getElementById('rpOpen'); if (rp) rp.click(); }
+        else if (act === 'clr') { var cb = document.querySelector('.tools button[data-clr="1"]'); if (cb) cb.click(); }
+      });
+    }
+    /* 2. 아침 브리핑 카드 가독성 포맷(줄글 벽 → 큰 제목 · 핵심 숫자 카드 2~3칸 · 짧은 불릿 2~3줄 · 자세히 보기 ▾). 원본 숫자는 그대로 유지 */
+    function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+    function extractKpis(text) {
+      var out = [], seen = {};
+      function push(label, val, sub, cls) {
+        var key = val.replace(/\s+/g, '');
+        if (!val || seen[key] || out.length >= 3) return;
+        seen[key] = 1; out.push({ label: label, val: val, sub: sub || '', cls: cls || '' });
+      }
+      var mPct = /([0-9]+(?:\.[0-9]+)?%)\s*(감소|하락|증가|상승)/.exec(text);
+      if (mPct) {
+        var dn = /감소|하락/.test(mPct[2]);
+        push(/전년\s*동월/.test(text) ? '전년 동월 대비' : (dn ? '변동(감소)' : '변동(증가)'), (dn ? '-' : '+') + mPct[1], '', dn ? 'dn' : 'ac');
+      }
+      var mNat = /전국\s*([0-9,]+만\s*[0-9,]+|[0-9,]+)(가구|세대|호|건)/.exec(text);
+      if (mNat) push('전국 입주 예정', mNat[1] + mNat[2], '', '');
+      var mCap = /수도권(?:은|이)?\s*([0-9,]+(?:만\s*[0-9,]+)?)(가구|세대|건)(?:[^.\n]{0,20}?경기(?:는|가)?\s*([0-9,]+)(가구|세대|건))?/.exec(text);
+      if (mCap) push('수도권', mCap[1] + mCap[2], mCap[3] ? '경기 ' + mCap[3] + mCap[4] : '', '');
+      if (out.length < 3) {
+        var mRec = /(서울\s*장기전세[^.\n]{0,10}|미리내집|공공분양)[^.\n]{0,22}?([0-9,]+)(가구|세대)/.exec(text);
+        if (mRec) push(mRec[1].replace(/\s*제\d+차.*$/, '').trim(), mRec[2] + mRec[3], '', 'ac');
+      }
+      if (out.length < 2) {
+        var re = /([가-힣]{2,8})(?:은|는|이|가|의|\s)\s*([0-9]+(?:\.[0-9]+)?(?:억\s*[0-9,]+만\s*원|억\s*원|만\s*[0-9,]+(?:가구|세대|건)|만\s*원|가구|세대|건|%))/g, mm;
+        while ((mm = re.exec(text)) && out.length < 3) push(mm[1], mm[2], '', '');
+      }
+      return out.length >= 2 ? out : [];
+    }
+    function isGreetingPara(s) {
+      var t = s.replace(/<[^>]+>/g, '').trim();
+      return t.length < 85 && (/좋은\s*(?:아침|오전|오후|저녁)/.test(t) || /^\d{1,2}월\s*\d{1,2}일\s*(?:[월화수목금토일]요일)?\s*부동산\s*소식/.test(t));
+    }
+    function omCardDecorate() {
+      var log = document.querySelector('#chat .gch-log'); if (!log) return;
+      Array.prototype.forEach.call(log.querySelectorAll('.gb.bot.om:not([data-omc])'), function (bub) {
+        var rawLen = (bub.textContent || '').replace(/\s+/g, ' ').trim().length;
+        if (rawLen < 120) return;
+        bub.setAttribute('data-omc', '1');
+        var omdj = bub.querySelector(':scope > .omdj'); if (omdj) omdj.remove();
+        var erl = bub.querySelector(':scope > .erl'); if (erl) erl.remove();
+        var rawHtml = bub.innerHTML.trim();
+        var paras = rawHtml.split(/\n{2,}/).map(function (p) { return p.trim(); }).filter(Boolean);
+        if (paras.length < 2) {
+          if (omdj) bub.appendChild(omdj);
+          if (erl) bub.appendChild(erl);
+          return;
+        }
+        var kicker = '';
+        paras = paras.filter(function (p) {
+          if (!isGreetingPara(p)) return true;
+          if (omdj && !kicker) kicker = '좋은 아침이에요';
+          return false;
+        });
+        if (!paras.length) {
+          if (omdj) bub.appendChild(omdj);
+          if (erl) bub.appendChild(erl);
+          return;
+        }
+        var firstLines = paras[0].split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+        var headline = firstLines[0] || '';
+        var bullets = [];
+        if (firstLines.length > 1) bullets.push(firstLines.slice(1).join(' '));
+        var restIdx = 1;
+        if (paras[1]) {
+          var sents = paras[1].replace(/\n+/g, ' ').split(/(?<=[요다]\.)\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
+          sents.forEach(function (s) { if (bullets.length < 3) bullets.push(s); });
+          restIdx = 2;
+        }
+        var plainAll = bub.textContent || '';
+        var kpis = extractKpis(plainAll);
+        var restParas = paras.slice(restIdx);
+        var html = '<span class="om-tag">오늘의 부동산 브리핑</span>';
+        if (kicker) html += '<p class="om-kicker">' + escH(kicker) + '</p>';
+        html += '<h3 class="om-h">' + headline + '</h3>';
+        if (kpis.length) {
+          html += '<div class="om-kpis">' + kpis.map(function (k) {
+            return '<div class="om-kpi' + (k.cls ? ' ' + k.cls : '') + '"><span class="om-kl">' + escH(k.label) + '</span><b class="om-kv">' + escH(k.val) + '</b>' + (k.sub ? '<span class="om-ks">' + escH(k.sub) + '</span>' : '') + '</div>';
+          }).join('') + '</div>';
+        }
+        if (bullets.length) {
+          html += '<ul class="om-ul">' + bullets.slice(0, 3).map(function (b0) { return '<li>' + b0 + '</li>'; }).join('') + '</ul>';
+        }
+        bub.classList.add('om-card');
+        bub.innerHTML = html;
+        if (omdj) bub.appendChild(omdj);
+        if (restParas.length) {
+          var det = document.createElement('details'); det.className = 'om-more';
+          det.innerHTML = '<summary><span>자세히 보기</span><i aria-hidden="true">▾</i></summary><div class="om-rest">' + restParas.map(function (rp) {
+            var isSrc = /^출처\s*:/.test(rp.replace(/<[^>]+>/g, '').trim());
+            return '<p class="' + (isSrc ? 'om-src' : 'om-sec') + '">' + rp.replace(/\n+/g, '<br>') + '</p>';
+          }).join('') + '</div>';
+          bub.appendChild(det);
+        }
+        if (erl) bub.appendChild(erl);
+      });
+    }
+    var omTimer = 0;
+    function omSoon() { if (!omTimer) omTimer = requestAnimationFrame(function () { omTimer = 0; omCardDecorate(); }); }
+    var chatLog = document.querySelector('#chat .gch-log');
+    if (chatLog && window.MutationObserver) new MutationObserver(omSoon).observe(chatLog, { childList: true, subtree: true });
+    omCardDecorate(); setTimeout(omCardDecorate, 600); setTimeout(omCardDecorate, 1800);
   })();
   var q = 0; function soon() { if (q) return; q = requestAnimationFrame(function () { q = 0; fit(); }); }
   addEventListener('resize', soon); addEventListener('orientationchange', soon); addEventListener('pageshow', soon); addEventListener('load', soon);
