@@ -6,7 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
- * v196 변경 요약 한 줄(대표 12/22 10:08 '비서톡이 조용히 안 가는 날을 막기'): ① action=ownerDeviceCheck(PUSH_TOKEN, Cloudflare 22:00·07:00) — 아침 켠 대표 기기(대표=1 줄·고정 대표 번호 줄, 공개 키 있음)가 정확히 1대인지 점검, 0대·2대 이상이면 운영 메일 + 대표에게 '휴대폰 알림 켜기' 안내 메일(점검마다 한 번). 자동 재지정 없음(v168 그대로) ② pushTestNote ok:true = 검증 관문 통과 기록(gate:ok — 메일 없음, 06:35 실패 뒤 07:45 통과한 원고를 Cloudflare 08:00 이 보낼 수 있게). 되돌리기: v195.
+ * v196 변경 요약 한 줄(대표 12/22 10:08 '비서톡이 조용히 안 가는 날을 막기'): ① action=ownerDeviceCheck(PUSH_TOKEN, Cloudflare 22:00·07:00) — 아침 켠 대표 기기(대표=1 줄·고정 대표 번호 줄, 공개 키 있음)가 정확히 1대인지 점검, 0대·2대 이상이면 운영 메일 + 대표에게 '휴대폰 알림 켜기' 안내 메일(점검마다 한 번). 자동 재지정 없음(v168 그대로) ② pushTestNote ok:true = 검증 관문 통과 기록(gate:ok — 메일 없음, 06:35 실패 뒤 07:45 통과한 원고를 Cloudflare 08:00 이 보낼 수 있게) ③ opsStat.owner.line = 일일 보고용 '대표 원고 오늘' 한 줄(접수·휴대폰 수신 ACK·표시 / 보내지 않음 — 사유) ④(대표 12/22 11:02 승인) 예비 GitHub 길 pushTestClaim — 고정 번호 줄이 없거나 꺼졌으면 대표 카카오 로그인으로 대표=1 인 아침 켬·키 있는 기기가 정확히 1대일 때만 그 기기로(고정 번호를 옮김, 기록 device:owner1 — 08:00 길과 같은 기준), 0대·2대 이상은 거절. 되돌리기: v195.
  * v195 변경 요약 한 줄(대표 12/21 21:30): 규칙 58 — 2년 안 사례·참고 범위는 시세·중간값이라 하지 않기. landAddr full=1 이 pnu 도 돌려줌(화면이 새 서버 /vw/land 로 공시 자료 재조회). 되돌리기: v194.
  * v194 변경 요약 한 줄(지번 시세 운영 확인 후속): landAddr full=1 — 건물 없는 땅도 주소·시군구·읍면 반환, 단지 안 상가가 커도 아파트 동이 있으면 apt 칸. 되돌리기: v193.
  * v193 변경 요약 한 줄(대표 12/21 21:35·engine #464): LLM_SYS 규칙 58(근거 묶음 — 확정 근거로 900~1,500자 자유 분석, 근거 숫자만, 근거 종류 혼동 금지, 예측 금지), 규칙 27 600자는 단순 질문만, bldFull 실패 대체. 되돌리기: v192.
@@ -14765,8 +14765,8 @@ function pushDispatch(b) {
       if (b.action === 'pushTestPeek') return pushTestPeek(b);   // 인증 없음: 기기 번호만 받고 '방금 이 기기로 시험을 보냈나' 참/거짓만(주소·기록 내용은 안 줌)
       if (b.action === 'ownerToday') return ownerToday();   // v135 인증 없음: 오늘 접수된 대표 원고의 id·해시만(원고 자체가 사이트에 공개된 파일) — 알림 구독 없는 미리 보기 화면(브라우저 탭)도 원고 표시
       if (b.action === 'pushAck') return pushAck(b);   // v185 인증 없음: 알림 신청 줄에 있는 기기 번호 + 오늘 보낸 원고 id·해시가 같을 때만 '기기 수신' 한 번
-      if (b.action === 'pushOmNoAck') return pushTok(b) ? pushOmNoAck(b) : { ok: false, err: 'auth' };
-      if (b.action === 'ownerDeviceCheck') return pushTok(b) ? ownerDeviceCheck(b) : { ok: false, err: 'auth' };   // v196 Cloudflare 22:00·07:00 대표 기기 사전 점검   // v185 Cloudflare: 발송 뒤 10분 넘게 기기 수신 없음 → 원고마다 한 번 운영 메일
+      if (b.action === 'pushOmNoAck') return pushTok(b) ? pushOmNoAck(b) : { ok: false, err: 'auth' };   // v185 Cloudflare: 발송 뒤 10분 넘게 기기 수신 없음 → 원고마다 한 번 운영 메일
+      if (b.action === 'ownerDeviceCheck') return pushTok(b) ? ownerDeviceCheck(b) : { ok: false, err: 'auth' };   // v196 Cloudflare 22:00·07:00 대표 기기 사전 점검
       if (b.action === 'pushTestShown') return pushTestShown(b);  // v97 인증 없음: 시험 기기 번호 + 보낸 원고 id·해시가 기록과 같을 때만 '표시함' 한 번
       if (b.action === 'pushTestClaim' || b.action === 'pushTestDone') return pushTok(b) ? (b.action === 'pushTestClaim' ? pushTestClaim(b) : pushTestDone(b)) : { ok: false, err: 'auth' };
       if (b.action === 'pushTestNote' || b.action === 'pushTestStatus') return pushTok(b) ? (b.action === 'pushTestNote' ? pushTestNote(b) : pushTestStatus()) : { ok: false, err: 'auth' };
@@ -14837,7 +14837,7 @@ function pushOmLedger(b) {
   ownerSendNote(P, { mid: e.mid, result: 'sent:cf ' + e.okN + '/' + e.n });
   const gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 20);
   if (gone.length) { try { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; for (let i = rows.length - 1; i >= 0; i--) if (gone.indexOf(String(rows[i][0]).slice(1)) >= 0) { try { ownerGoneAlert(rows[i][0], 'cf-410'); } catch (x) {} sh.deleteRow(i + 2); } } catch (x) {} }
-  if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '대표 휴대폰 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기(대표 카카오 로그인 상태)로 다시 켜 주세요.']);
+  if (!e.okN) bOps('owner-cf-fail-' + e.mid, ymd(new Date()), '대표 비서톡 08:00 발송 실패', ['원고 ' + e.mid + ' 를 대표 기기 ' + e.n + '대에 보냈지만 한 대도 받지 못했어요.', '집예보에 로그인한 휴대폰에서 내 비서 → ⚙ → 알림 설정 → 휴대폰 알림 켜기를 눌러 주세요.']);
   return { ok: true, status: e.status };
 }
 /* v170 모든 사용자 아침 공용 원고(assistant 폴더 daily-msg.json — 대표 12/18 13:02 '모든 사용자에 맞게') — 대표 기기는 대표 원고만, 나머지 아침 켬·공개 키 있는 기기에 공용 원고 */
@@ -14962,9 +14962,12 @@ function ownerTestPlan(b, cfg, rows, ledger, now, day) {
   if (today.length>=5 || today.some(x=>now-x.at<60000)) return err('test_limit');
   let found=rows.filter(r=>String(r[0])==='k'+cfg.id && Number(r[2])===1), rebind='';
   if (found.length!==1) {
-    /* v168(ChatGPT 보안 교차 검토 #320 comment 7825902525): '아침 켠 기기 1대'는 대표 본인 증명이 아님 → 자동 재지정 끔. 진단만 돌려줌.
-       재지정은 대표 승인된 절차로만(ownerFollowPick 은 시험·검토용으로 남겨 두되 부르지 않음). */
-    const o=err('device_not_unique_or_inactive'); o.d=ownerDeviceDiag(rows, cfg, ledger); return o;
+    /* v168(ChatGPT 보안 교차 검토 #320 comment 7825902525): '아침 켠 기기 1대'는 대표 본인 증명이 아님 → 자동 재지정 끔.
+       v196(대표 12/22 11:02 승인 '원고 다시 보내' — 안 A): 고정 번호 줄이 없거나 꺼졌으면, 대표 본인 카카오 로그인으로 대표=1 이 된 줄 중
+       아침 켬·공개 키 있는 줄이 정확히 1개일 때만 그 기기로(Cloudflare 08:00 길 pushOmTargetsPlan 과 같은 기준). 0개·2개 이상이면 지금처럼 거절. 다른 기기는 절대 자동 지정 안 함. */
+    const o1=ownerOnePick(rows);
+    if (!o1) { const o=err('device_not_unique_or_inactive'); o.d=ownerDeviceDiag(rows, cfg, ledger); return o; }
+    found=[o1.row]; rebind=o1.id;
   }
   const endpoint=String(found[0][1]||'').replace(/^'/,'');
   if (!PUSH_HOSTS.test(endpoint)) return err('invalid_device');
@@ -14981,6 +14984,15 @@ function ownerDeviceDiag(rows, cfg, ledger) {
   const made=v=>v instanceof Date ? new Date(v.getTime()+9*3600000).toISOString().slice(0,10) : String(v||'').slice(0,10);
   const last=(Array.isArray(ledger)?ledger:[]).filter(x=>x&&x.status==='accepted').map(x=>String(x.day||'')).sort().pop()||'';
   return {own:own.length, ownOn:own.filter(r=>Number(r[2])===1).length, ownMorning:own.map(r=>String(r[2])).join(','), act:act.length, made:act.map(r=>made(r[4])).sort(), all:R.length, last:last, open:!!cfg.open};
+}
+/** v196: 대표=1(대표 본인 카카오 로그인으로만 표시) · 아침 켬 · 공개 키 있음 인 줄이 정확히 1개면 {row, id}, 아니면 null */
+function ownerOnePick(rows) {
+  const seen={}, R=(Array.isArray(rows)?rows:[]).filter(r=>{
+    const k=String(r&&r[0]||''); if (!/^k[a-f0-9]{32}$/.test(k) || seen[k] || Number(r[8])!==1 || Number(r[2])!==1) return false;
+    let ky=null; try { ky=JSON.parse(String(r[7]||'')||'null'); } catch(e){ ky=null; }
+    if (!ky || !ky.p || !ky.a) return false; seen[k]=1; return true;
+  });
+  return R.length===1 ? {row:R[0], id:String(R[0][0]).slice(1)} : null;
 }
 function ownerFollowPick(rows, cfg, ledger) {
   if (cfg.open || !Array.isArray(rows)) return null;
@@ -15054,7 +15066,7 @@ function pushTestClaim(b) {
   if(p.rebind){   // #196 대표 기기 자동 재연결 — 번호만 옮기고 기록(주소·개인정보 없음)
     if(pushId(p.item.e)!==p.rebind)return {ok:false,err:'device_identity_mismatch'};
     P.setProperty('PUSH_TEST_DEVICE_ID',p.rebind); cfg.id=p.rebind;
-    if (b && b.mid) ownerSendNote(P, { mid: b.mid, result: 'device:follow' });
+    if (b && b.mid) ownerSendNote(P, { mid: b.mid, result: 'device:owner1' });   // v196 대표=1 기기 1대로 고정 번호 옮김(표시·수신 확인이 그 기기 번호로 맞게)
   }
   if(pushId(p.item.e)!==cfg.id)return {ok:false,err:'device_identity_mismatch'};
   // 예약 기록이 먼저 성공해야 주소를 반환. 전송 결과 불명확할 때 자동 재발송하지 않는다.
@@ -15232,8 +15244,8 @@ function ownerDeviceCheck(b) {
       try {
         MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME}] 대표님 휴대폰 비서톡 알림을 다시 켜 주세요`, [
           '대표님, ' + (slot === 'night' ? '내일 아침 8시' : '오늘 아침 8시') + ' 비서톡을 받을 휴대폰이 확인되지 않았어요(' + what + ').',
-          '휴대폰에서 아래 순서대로 한 번만 눌러 주세요(대표 카카오 계정으로 로그인한 상태여야 해요).',
-          '1. 휴대폰에서 이 주소를 엽니다: https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/',
+          '집예보에 로그인한 휴대폰에서 아래 순서대로 한 번만 눌러 주세요.',
+          '1. 휴대폰에서 이 주소를 엽니다: ' + WEB_ROOT + 'assistant/',
           '2. 화면 위의 ⚙ (설정)을 누릅니다.',
           '3. [알림 설정]을 누릅니다.',
           '4. [휴대폰 알림 켜기]를 누르고, 휴대폰이 알림을 허용할지 물으면 [허용]을 누릅니다.',
@@ -15244,9 +15256,24 @@ function ownerDeviceCheck(b) {
   } else if (!p.fixedOk) {
     ops = bOps('owner-device-fixed-' + slot, day, '대표 기기 사전 점검(' + when + ') — 예비 발송 길 고정 번호가 대표 기기와 다름', [
       '아침 켠 대표 기기는 1대(' + p.ids.join(', ') + ')라 08:00 Cloudflare 발송은 정상이에요.',
-      '다만 예비 GitHub 발송 길(08:30 뒤)이 쓰는 고정 대표 번호(PUSH_TEST_DEVICE_ID)가 이 기기와 달라, 08:00 발송이 실패하면 예비 길도 못 보내요. 대표 승인된 절차로만 바꿔요(v168).']);
+      '예비 GitHub 발송 길(08:30 뒤)이 쓰는 고정 대표 번호(PUSH_TEST_DEVICE_ID)는 이 기기와 달라요. 고정 번호 줄이 없거나 꺼져 있으면 예비 길도 이 대표=1 기기(1대일 때만)로 보내요(v196). 고정 번호 줄이 다른 기기에서 아직 켜져 있으면 예비 길은 그 줄로 가요.']);
   }
   return { ok: true, check: p.ok, why: p.why, n: p.n, fixedOk: p.fixedOk, ids: p.ids, mailed: { ops: ops, owner: own } };
+}
+/* v196 대표 아침 보고 한 줄(대표 12/22 10:08 승인): 오늘 대표 원고(id owner-YYYYMMDD-…)가 접수됐는지·휴대폰 수신(ACK)·화면 표시, 안 갔으면 사유.
+   GET opsStat.owner.line 으로 일일 보고가 그대로 옮김(원고 id·시각·사유 코드만 — 주소·기기 번호 없음). */
+function ownerDayPlan(ledger, log, day) {
+  const hm = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16), dayOf = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
+  const pre = 'owner-' + String(day).replace(/-/g, '') + '-', L = (Array.isArray(log) ? log : []).filter(e => e && dayOf(e.at) === day);
+  const mine = (Array.isArray(ledger) ? ledger : []).filter(x => x && String(x.mid || '').indexOf(pre) === 0), ok = mine.filter(x => x.status === 'accepted');
+  if (ok.length) {
+    const a = ok[ok.length - 1], recv = ok.map(x => +x.recv || 0).filter(Boolean).sort((p, q) => p - q)[0], shown = ok.map(x => +x.shown || 0).filter(Boolean).sort((p, q) => p - q)[0];
+    return { st: recv ? 'ack' : 'accepted', mid: a.mid, line: '대표 원고 오늘: ' + a.mid + ' 접수 ' + hm(+a.done || +a.at) + (+a.n ? '(기기 ' + (+a.okN || 0) + '/' + (+a.n) + ')' : '') + ' · 휴대폰 수신(ACK) ' + (recv ? hm(recv) : '없음') + ' · 화면 표시 ' + (shown ? hm(shown) : '없음') };
+  }
+  const mids = L.filter(e => String(e.mid || '').indexOf(pre) === 0).map(e => e.mid), mid = mids.length ? mids[mids.length - 1] : (mine.length ? mine[mine.length - 1].mid : '');
+  const why = L.filter(e => String(e.mid || '').indexOf(pre) === 0 && /^(hold|server|info):/.test(String(e.result || ''))).pop() || L.filter(e => e.mid === 'device' && /^check:.*:(none|many|no_key):/.test(String(e.result || ''))).pop();
+  const live = mine.some(x => x.status === 'claimed') ? ' (보내는 중 기록 있음)' : '';
+  return { st: 'not_sent', mid: mid, line: '대표 원고 오늘: ' + (mid || '원고 기록 없음') + ' 보내지 않음' + live + ' — 사유: ' + (why ? String(why.result).replace(/https?:\/\/\S+/g, '[주소]').slice(0, 160) + ' (' + hm(why.at) + ')' : (mid ? '발송 기록 없음' : '오늘 원고 접수·검사 기록 없음')) };
 }
 /* v97 점검용 상태(인증): 기록(주소 없음)·발송 로그·설정 여부만 */
 function pushTestStatus() {
@@ -16184,6 +16211,7 @@ function opsStat() {
       today: u.d === ymd(new Date()) ? { n: u.day.n, won: Math.round(u.day.won), sol: u.day.sol, fail: u.day.fail, stop: u.day.stop } : { n: 0, won: 0 }, days: u.days.slice(-14),
       who: aiWhoRound(u.who), todayWho: u.d === ymd(new Date()) ? aiWhoRound(u.day.who) : {}, mon: { m: u.mon.m, won: Math.round(u.mon.won || 0), who: aiWhoRound(u.mon.who) }, mainWon: Math.round(u.won - aiWhoWon(u.who, 'beta')), testDay: A.testDay, testToken: A.tt.length >= 24 },   // v101
     beta: betaStat(A, u),                                                                // v101 지인 베타(기기 수·오늘·이번 달·비상 상한)
+    owner: (function () { try { return ownerDayPlan(ownerTestLedger(P) || [], parseJ(P.getProperty('OWNER_SEND_LOG'), null) || [], ymd(new Date())); } catch (e) { return null; } })(),   // v196 대표 원고 오늘 한 줄(접수·ACK·표시 / 보내지 않음 — 사유)
     alerts: (parseJ(P.getProperty('OPS_ALERT_Q'), null) || []).slice(-10).map(x => ({ at: x.at, st: x.st, t: x.t })) };
 }
 
