@@ -478,7 +478,8 @@
         const mc = mathCard(q, G);
         if (mc) {   // 제도 안내(rule_info)도 함께 물었으면('세율과 일괄공제 기준') 그 카드 제목을 덧붙임
           if (kind === 'info' && G && G.infoAnswer) { let I = null; try { I = G.infoAnswer(q, { tool: true }); } catch (e) { I = null; } if (I && I.head) { mc.value.lines = (mc.value.lines || []).concat([clip(I.head, 200)]).concat((I.nums || []).slice(0, 3).map(n => clip(`${n.k}: ${n.v}${n.s ? ` (${n.s})` : ''}`, 200))).slice(0, 6); mc.basis = mc.basis.concat([clip(I.head, 200)]).slice(0, 10); } }
-          if (kind === 'calc' && mc.ok && mc.value && !mc.value.calcView) { const cv = cvOf(mc.value.head, mc.value); if (cv) mc.value.calcView = cv; }   // 수익률·월세 전환·월 상환액 등 식 계산 → 계산표(#440)
+          /* 맨 식('3억 ÷ 3억 5천 = 0.8571')은 계산표로 만들지 않음 — 답의 85.7%와 다르게 보임(12/23) */
+          if (kind === 'calc' && mc.ok && mc.value && !mc.value.calcView && !/^계산 결과$/.test(((mc.value.nums || [])[0] || {}).k || '')) { const cv = cvOf(mc.value.head, mc.value); if (cv) mc.value.calcView = cv; }   // 수익률·월세 전환·월 상환액 등 식 계산 → 계산표(#440)
           return mc;
         }
       }   // 사용자가 준 숫자로 하는 계산(식·월 상환액·산출세액·법정상속분·매입가 상한·본전 매도가)

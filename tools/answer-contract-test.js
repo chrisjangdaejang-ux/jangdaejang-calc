@@ -68,6 +68,8 @@ const HS = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js')
 check('⑤ 혼합 답은 구조→화면으로만 그림(AI 답 본문 직접 조립 없음)', /V.body\(A.build\(hy\)/.test(HS) && !/<div class="hy-lead">/.test(HS));
 const IX = fs.readFileSync(path.join(__dirname, '../assistant/index.html'), 'utf8');
 check('⑤ 내 비서 화면이 구조·화면 파일을 혼합 답보다 먼저 읽음', IX.indexOf('answer-schema.js?v=') > 0 && IX.indexOf('answer-render.js?v=') > IX.indexOf('answer-schema.js?v=') && IX.indexOf('assistant-hybrid.js?v=') > IX.indexOf('answer-render.js?v='));
+const GS = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+check('⑤ 서버 v201 이상 · 0-8 답 구조 규칙(결론·소제목·정렬 표·주의할 점·출처·기준일) · 다시 쓰기에 정정 말 금지', Number((/const SERVER_VERSION = 'v(\d+)';/.exec(GS) || [])[1]) >= 201 && /'0-8\. 답 구조/.test(GS) && /정렬: ○○ 순/.test(GS) && /출처·기준일: ○○/.test(GS) && /고쳤다는 말 없이 처음 답처럼/.test(GS) && GS.indexOf('v201 변경 요약') < GS.indexOf('v200 변경 요약'));
 check('⑤ 계약 문서', fs.existsSync(path.join(__dirname, '../docs/answer-contract.md')));
 console.log(`\n${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);
