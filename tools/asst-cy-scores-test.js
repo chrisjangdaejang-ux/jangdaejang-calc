@@ -46,6 +46,22 @@ const E = { ix: { sgg: { 41281: { name: '고양시 덕양구', sido: '경기도'
     ['대출 얼마나 받을 수 있어?', 'loan/'], ['전세 사기 안 당하려면?', 'jeonse/safety/'], ['재건축 분담금이 뭐야', 'villa/zone/'], ['월세 시세 알려줘', 'jeonse/'], ['재계약할까 이사할까', 'switch/timing/']];
   CASES.forEach(([t, h]) => check(`조건 입력(도구 없이): '${t}' → ${h}`, cd([], t) === h, cd([], t)));
   check('조건 입력: 분야를 모르면 길잡이', /^solve\/\?q=/.test(cd([], '오늘 날씨 어때')));
+  /* 대표 12/22 21:45 회귀: '가장 낮았던' 질문 — 날짜까지(모집공고일·당첨자 발표일), 표 순서 기준을 제목에, 3년 전체에서 최저 찾기 */
+  { const CY = require('../assets/asst-cy-scores.js');
+    const rw = [['강동구', '센텀A', '202312', 27, 0, 'h', 27, 40, 68, 4.6, 'A1', '20231204', '20231220'], ['서초구', '서초B', '202603', 59, 0, 'h', 69, 75, 84, 1136, 'A2', '20260305', '20260320'],
+      ['영등포구', '문래C', '202611', 84, 1, 'h', 48, 55, 69, 13.9, 'A3', '20261103', '20261119'], ['종로구', '종로D', '202611', 59, 0, 'h', 49, 60, 69, 90.2, 'A4', '20261110', '20261126']];
+    const EE = (rr) => ({ loadAux: p => p === 'chungyak/index' ? { scores: { from: '202312', to: '202611', sido: [{ n: '서울특별시', f: 's0' }] } } : { rows: rr } });
+    for (const q of ['서울 청약중 가점이 제일 낮았던 아파트는?', '서울에서 당첨 가점 최저였던 곳', '청약 커트라인 가장 낮은 서울 단지']) {
+      const x = await CY.run({ region: '서울', q }, EE(rw));
+      check(`최저 질문 '${q}': 3년 전체에서 27점 단지`, x.ok && x.value.low.lo === 27 && x.value.low.name === '센텀A', x.value && x.value.head);
+      check(`최저 질문 '${q}': 날짜까지(모집공고일·발표일)`, /2023년 12월 4일 모집공고·2023년 12월 20일 당첨자 발표/.test(x.value.head) && /2023년 12월 4일~2026년 11월 10일 모집공고/.test(x.value.head), x.value.head);
+      check(`최저 질문 '${q}': 표 기준이 제목에·낮은 순`, /최저 당첨 가점이 낮은 순/.test(x.tbl.cap) && x.tbl.rows.map(r => r[3]).join() === '27~68점,48~69점,49~69점,69~84점' && x.tbl.rows[0][1] === '2023.12.4', x.tbl.cap); }
+    const h = await CY.run({ region: '서울', order: 'high' }, EE(rw));
+    check('최고 질문: 높은 순', /최고 당첨 가점이 높은 순/.test(h.tbl.cap) && h.tbl.rows[0][0] === '서초구 서초B', h.tbl.cap);
+    const r0 = await CY.run({ region: '서울', months: 36 }, EE(rw));
+    check('일반 질문: 최근 모집공고 순·기준 표기', /최근 모집공고 순/.test(r0.tbl.cap) && r0.tbl.rows[0][0] === '종로구 종로D', r0.tbl.cap);
+    const o = await CY.run({ region: '서울', order: 'low' }, EE(rw.map(r => r.slice(0, 11))));
+    check('예전 자료(날짜 칸 없음)도 동작: 달까지 표시', o.ok && /2023년 12월 공고/.test(o.value.head) && o.tbl.rows[0][1] === '2023.12', o.value.head); }
   console.log(`asst-cy-scores(지역 청약 당첨 가점·조건 입력 분야 화면): ${ok} 통과 · ${bad} 실패`);
   if (bad) process.exitCode = 1;
 })();
