@@ -19,6 +19,9 @@ const k3 = '1주택이면 양도세 비과세가 돼요. 다만 12억 원 초과
 check('① 숫자가 든 "다만" 문장(핵심 답)은 그대로', L.leadFirst(k3) === k3);
 const k4 = '가장 유력한 방향은 단계적 개발이에요. 다만 리조트보다 농업·체험을 결합하는 편이 운영 부담을 나누기 쉬워요.' + pad;
 check('① 주의가 아닌 "다만"(추천)은 그대로', L.leadFirst(k4) === k4);
+const k5 = '한림읍 계획관리지역 1만 평이라면 복합형 활용이 우선이에요. 다만 이는 1만 평이 한 필지로 이용 가능하다고 가정한 상한이지, 실제 허가 가능한 규모는 아니에요.' + pad;
+check('① 숫자가 있어도 "상한이지 실제 허가 규모는 아니에요" 한계 문장은 옮김', L.leadFirst(k5).split('\n\n')[0] === '한림읍 계획관리지역 1만 평이라면 복합형 활용이 우선이에요.' && /\*\*주의할 점\*\*\n- 이는 1만 평이/.test(L.leadFirst(k5)));
+check('① "가정:"으로 시작하면 결론 문장을 먼저', L.leadFirst('가정: 전용 85㎡ 이하이고 생애최초예요. 6억 원 아파트의 취득세는 460만 원이에요.\n\n과정') === '6억 원 아파트의 취득세는 460만 원이에요. 가정: 전용 85㎡ 이하이고 생애최초예요.\n\n과정');
 check('① 짧은 답은 그대로', L.leadFirst('세율은 1%예요. 다만 지역마다 다를 수 있어요.') === '세율은 1%예요. 다만 지역마다 다를 수 있어요.');
 
 /* ② '거기'는 사용자가 마지막에 말한 장소 */
@@ -44,6 +47,26 @@ check('③ 구·시가 여럿인 경기도는 기존처럼 되묻기', (MK.regio
   const H = require('../assets/assistant-hybrid.js');
   check('⑤ 말하지 않은 period 는 빼고 실행', JSON.stringify(H.groundArgs('nonres_rank', { kind: 'land', region: '제주시', dong: '애월읍', metric: 'pp', period: '최근 1년' }, ['제주 애월읍 토지 평당 얼마 정도 해?'], [], {}).args) === '{"kind":"land","region":"제주시","dong":"애월읍","metric":"pp"}');
   check('⑤ 사용자가 말한 기간은 그대로', H.groundArgs('nonres_rank', { kind: 'land', region: '제주시', period: '최근 1년' }, ['제주 토지 최근 1년 평당 얼마?'], [], {}).args.period === '최근 1년');
+  /* ⑥ 오피스텔·빌라 지역 전월세(S2·S3·V1 — '확인하지 못했어요'로 끝나던 것) */
+  const RT = require('../assets/asst-rule-tools.js'), B0 = require('../assets/bjd.json');
+  const mk = (kind, n) => ({ last: 20261218, units: [['마곡동', '가', '', '1', 22, 0, 0, [], [], [], Array.from({ length: n }, (_, i) => [20261201 - i * 100, 22 + (i % 3) * 20, 5, i % 2 ? 1000 + i * 10 : 20000 + i * 100, i % 2 ? 60 + i : 0, i === 4 ? 1 : 0])]] });
+  const TT = RT.make({ G: require('../assets/guide-core.js'), mkt: { bjd: async () => B0, loadDoc: async (f, g) => g === '11500' ? mk(f, 12) : null } });
+  const kr = await TT.run('market', '강서구 오피스텔 월세 시세');
+  check('⑥ 오피스텔 월세 → 실제 계약 가운데 값 카드(갱신 뺌·기간 실제 날짜)', kr && kr.ok && /오피스텔 전월세/.test(kr.value.head) && kr.value.nums.length === 2 && /2026년 \d+월 \d+일~2026년 12월 18일/.test(kr.asOf), kr && (kr.value || kr));
+  const kv = await TT.run('market', '강서구 빌라 전세 시세 어때?');
+  check('⑥ 빌라 전세 → 빌라 카드', kv && kv.ok && /빌라/.test(kv.value.head));
+  const kl = await TT.run('market', '양평 서종면 토지 평당 시세');
+  check('⑥ 땅 시세는 아파트 시세 도구가 아님(nonres_rank 안내)', kl && kl.why === 'nomatch' && /nonres_rank/.test(kl.hint));
+  /* ⑦ #440 계산표(calcView): 취득세·양도세가 계산 과정 전체를 표로(공제·과세표준·누진·지방세·합계) — 엔진 값 그대로 */
+  const AT2 = require('../assets/assistant-tools.js'), TX = require('../tax/tax-engine.js'), EX = { T: TX, ADJ: { isAdjusted: () => false, info: () => null }, today: '2026-12-22' };
+  const ra = AT2.TOOLS.acq_tax.run({ price: 60000, houses: 1, first: 'y' }, EX), cva = ra.value.calcView;
+  check('⑦ 취득세 계산표: 600만 − 감면 200만 + 교육세 60만 = 460만', cva && cva.result.value === '460만 원' && cva.rows.map(x => x.value).join('|') === '600만 원|-200만 원|60만 원|460만 원', cva);
+  const rt = AT2.TOOLS.transfer_tax.run({ salep: 300000, acqp: 120000, acq: '2010-03-01', hh: 2, live: 'none' }, EX), cvt = rt.value.calcView;
+  check('⑦ 양도세 계산표: 차익→장특공제→소득금액→기본공제→과세표준→산출세액→지방세→합계', cvt && ['양도차익', '과세 대상 차익', '장기보유특별공제(30%)', '양도소득금액', '기본공제', '과세표준', '산출세액(45% 구간, 누진공제 뺌)', '지방소득세(10%)', '합계'].join('|') === cvt.rows.map(x => x.label).join('|') && cvt.result.value === '5억 4,993만 원', cvt && cvt.rows.map(x => x.label));
+  const r0 = AT2.TOOLS.transfer_tax.run({ salep: 90000, acqp: 50000, acq: '2015-03-01', hh: 1, live: 'acq' }, EX);
+  check('⑦ 비과세면 "0원"·비과세 줄', r0.value.calcView.result.value === '0원' && /비과세/.test(r0.value.calcView.rows[1].label));
+  const GV = fs.readFileSync(path.join(__dirname, '../assets/guide.js'), 'utf8'), mk0 = GV.indexOf('function mktEnv('), mk1 = GV.indexOf('\n  }\n', mk0);
+  check('⑥ 실제 화면 자료 창구(guide.js mktEnv)에 loadDoc 있음(오피스텔·빌라 전월세가 화면에서도 돌게)', mk0 > 0 && GV.slice(mk0, mk1).indexOf('loadDoc:') > 0);
   done();
 })();
 /* ④ 회귀 등록부 */

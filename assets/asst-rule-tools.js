@@ -426,6 +426,37 @@
     return o;
   }
 
+  /* 오피스텔·빌라 지역 전월세 시세(12/22 운영 재시험 S2·S3·V1 — '세종시 오피스텔 월세 시세'·'강서구 빌라 전세 시세'가 '확인하지 못했어요'로 끝나던 것):
+     공개 전월세 실거래 rent/o(오피스텔)·rent/v(빌라) 계약 목록에서 최근 6개월 신규 계약(갱신 뺌)만 — 전세(월세 0)·월세 따로 가운데 값, 전용 면적대별. 기간은 실제 계약 날짜로.
+     행 u = [동, 이름, 평형, 지번, 전용, 3년 전세 수, 3년 월세 수, J, WD, WR, 계약[[계약일, 전용, 층, 보증금, 월세, 0 신규·1 갱신·2 미기재, …]]] (asst-budget-search 와 같은 자료) */
+  const medN = a => { const v = a.filter(x => x >= 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : Math.round((v[v.length / 2 - 1] + v[v.length / 2]) / 2)) : 0; };
+  const ymdK = d => { d = String(d || ''); return `${+d.slice(0, 4)}년 ${+d.slice(4, 6)}월 ${+d.slice(6, 8)}일`; };
+  async function kindRentCard(q, P, AM) {
+    const kd = /오피스텔/.test(q) ? 'o' : /(빌라|다세대|연립)/.test(q) ? 'v' : '';
+    if (!kd || /(아파트|매매|살\s*때|매입)/.test(q) || !/(전세|월세|전월세|임대료|보증금)/.test(q)) return null;
+    const E = P.mkt || {}, B = E.bjd ? await E.bjd().catch(() => null) : null, R = AM && AM.regionFind ? AM.regionFind(q, B) : null;
+    if (!R || !R.codes || !R.codes.length) return null;
+    const load = E.loadDoc || P.loadDoc; if (!load) return null;
+    const docs = (await Promise.all(R.codes.slice(0, 4).map(g => Promise.resolve(load(kd === 'o' ? 'rent/o' : 'rent/v', g)).catch(() => null)))).filter(d => d && Array.isArray(d.units));
+    if (!docs.length) return null;
+    const last = Math.max.apply(null, docs.map(d => +d.last || 0)); if (!(last > 0)) return null;
+    const ls = String(last), from = (() => { const y = +ls.slice(0, 4), m = +ls.slice(4, 6) - 6; const yy = m <= 0 ? y - 1 : y, mm = m <= 0 ? m + 12 : m; return yy * 10000 + mm * 100 + (+ls.slice(6, 8)); })();
+    const dong = R.dong || '';
+    const J = [], W = [];
+    docs.forEach(d => d.units.forEach(u => { if (dong && u[0] !== dong) return; (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (!Array.isArray(r) || +r[0] <= from || +r[0] > last || r[5] === 1) return; const a = +r[1] || +u[4] || 0; if (+r[4] > 0) W.push({ a, dep: +r[3], mr: +r[4] }); else if (+r[3] > 0) J.push({ a, dep: +r[3] }); }); }));
+    if (J.length + W.length < 5) return null;
+    const lab = kd === 'o' ? '오피스텔' : '빌라(다세대·연립)', place = (R.name || '') + (dong && R.name.indexOf(dong) < 0 ? ' ' + dong : '');
+    const bands = [['전용 40㎡ 이하', x => x.a <= 40], ['40~60㎡', x => x.a > 40 && x.a <= 60], ['60㎡ 넘음', x => x.a > 60]];
+    const nums = [], rows = [];
+    if (J.length) nums.push({ k: `${lab} 전세 가운데 값`, v: won(medN(J.map(x => x.dep))), s: `신규 전세 ${J.length.toLocaleString('ko-KR')}건` });
+    if (W.length) nums.push({ k: `${lab} 월세 가운데 값`, v: `보증금 ${won(medN(W.map(x => x.dep)))} · 월 ${won(medN(W.map(x => x.mr)))}`, s: `신규 월세 ${W.length.toLocaleString('ko-KR')}건` });
+    bands.forEach(([b, f]) => { const j = J.filter(f), w = W.filter(f); if (j.length + w.length < 3) return;
+      rows.push([b, [j.length >= 3 ? `전세 ${won(medN(j.map(x => x.dep)))}(${j.length}건)` : '', w.length >= 3 ? `월세 보증금 ${won(medN(w.map(x => x.dep)))} · 월 ${won(medN(w.map(x => x.mr)))}(${w.length}건)` : ''].filter(Boolean).join(' / ')]); });
+    const asOf = `${ymdK(String(from + 1))}~${ymdK(ls)} 계약(신규, 갱신 뺌)`;
+    return { ok: true, value: { head: `${place} ${lab} 전월세 — 최근 6개월 실제 신고 계약 가운데 값`, nums, rows, ex: '가운데 값은 계약을 금액 순으로 줄 세웠을 때 가운데 값이에요. 같은 지역도 건물·층·면적·준공 연도에 따라 차이가 커요.', lines: [`기간: ${asOf}`] },
+      basis: [`${place} ${lab} 전월세 실거래 ${asOf}`].concat(nums.map(n => `${n.k}: ${n.v} (${n.s})`)), asOf, src: [{ t: `국토교통부 ${lab} 전월세 실거래가`, url: 'https://rt.molit.go.kr/' }] };
+  }
+
   function make(P) {
     P = P || {};
     const G = P.G || root.JDJ_GUIDE_CORE || req('./guide-core.js');
@@ -449,6 +480,7 @@
         const qa = q.replace(/아파트(?:형)?\s*공장/g, '');
         if (!/아파트/.test(qa)) {
           if (/(토지|땅|임야|농지|대지|전답|논|밭|과수원|잡종지)(?!\s*지분)/.test(qa)) return { ok: false, why: 'nomatch', hint: '땅 시세는 nonres_rank(kind land, region 시·군·구, dong 읍·면·동, jimok)로' };
+          if (/(오피스텔|빌라|다세대|연립)/.test(qa) && /(전세|월세|전월세|임대료|보증금)/.test(qa)) { const kr = await kindRentCard(qa, P, M(P, 'AMKT', 'JDJ_AMKT', './asst-market.js')).catch(() => null); if (kr) return kr; }
           if (/오피스텔/.test(qa)) return { ok: false, why: 'nomatch', hint: /(전세|월세)/.test(qa) ? '오피스텔 전월세는 budget_search(kind offi, deal jeonse·wolse, region)로' : '오피스텔 매매는 nonres_rank(kind offi, region)로' };
           if (/(빌라|다세대|연립)/.test(qa)) return { ok: false, why: 'nomatch', hint: /(전세|월세)/.test(qa) ? '빌라 전월세는 budget_search(kind villa, deal, region)로' : '빌라 매매는 nonres_rank(kind villa, region)로' };
           if (/(상가|꼬마\s*빌딩|빌딩|통건물|사무실|공장|창고)/.test(qa)) return { ok: false, why: 'nomatch', hint: '상가·건물·공장 시세는 nonres_rank(kind shop·building·factory, region), 상가 임대료는 nonres_rank(kind rent)로' };
@@ -591,7 +623,7 @@
     }
     return { run, KINDS };
   }
-  const API = { make, KINDS, cardVal, won, mathCard, giftAcqCard, zordCard };
+  const API = { make, KINDS, cardVal, won, mathCard, giftAcqCard, zordCard, kindRentCard };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_RTOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

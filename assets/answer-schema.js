@@ -1,0 +1,111 @@
+/* 집예보 AI 답 공통 구조(데이터 계약) — 대표 12/22 22:08 '답을 질문 성격에 맞게 구조화 · 디자인을 바꿔도 수치·통계·계산 결과는 변하지 않게'
+   문서: docs/answer-contract.md · 화면: assets/answer-render.js(디자인 담당이 고치는 파일) · 시험: tools/answer-contract-test.js
+   이 파일은 '무엇을 보여 줄지(데이터)'만 정해요. 글자 모양·배치·색은 answer-render.js 몫이고, 그 파일은 여기서 받은 숫자를 바꾸거나 새로 만들지 않아요.
+
+   build(hy) → S (구조화된 답). hy = 내 비서 AI 답 말풍선 자료(assistant-hybrid 가 만듦):
+     { t: AI 본문(마크다운), calcViews[], tbl{cap,head,rows,hrefs,note}, tradeTables[], charts[], asOf[], assume[], src[{t,url}], links, quick, cond }
+   S = {
+     v: 1, type: 'calc'|'compare'|'trend'|'parcel'|'rule'|'consult',     // 질문 성격(도구로 판단) — 화면 순서·강조를 고를 때 씀
+     conclusion: '핵심 결론(마크다운 한 문단)',
+     miss: ['놓치기 쉬운 점 줄'],
+     body: ['설명 문단(마크다운)', …],                                  // 화면이 그대로 그리는 본문(아래 sections 는 같은 내용을 소제목별로 나눈 읽기용)
+     sections: [{ title, body }],                                       // **소제목** 단위
+     cautions: ['주의할 점 항목'],                                       // '주의할 점' 소제목 아래 목록
+     calc: [calcView],                                                  // #440 계산표 {title, inputs[{label,value,note}], result{label,value,note}, rows[], assume[], asOf}
+     tables: [{ cap, head[], rows[][], hrefs?, note?, sort_basis, from: 'tool' }],   // 비교표 — 도구 결과 그대로(숫자는 도구 값만)
+     tradeTables: [ … ],                                                // 최근 거래 표(도구·공개 파일 그대로)
+     charts: [{ type: 'bar'|'line', cap, unit, x[], series[{ name, values[] }], from: 'tool', asOf }],   // 그래프용 데이터 — 도구 값만
+     sources: [{ t, url }], asOf: ['기준 줄'], assume: ['가정 줄'],
+     ask: '끝 질문 한 줄'
+   }
+   toPlain(S) → 글자만 있는 대체 답(구조 화면을 못 그릴 때). numbers(S) → 화면에 반드시 그대로 나와야 하는 도구 숫자 목록(시험용).
+   비용 0원 · 바깥 전송 없음. window.JDJ_ANSWER / node require */
+(function (root) {
+  'use strict';
+  const MISS = /^\s*(?:[-*·•]\s*)?(?:\*\*)?놓치기 쉬운 점\s*(?:\*\*)?\s*[:：]/;
+  const CALC_TOOLS = /^(acq_tax|transfer_tax|comp_tax|loan_limit|afford|switch_funds|chungyak|calc_card|redev_value)$/;
+  /** 기준 줄 중복 빼기: 같은 줄 두 번, 답 글에 이미 그 날짜·기간이 그대로 있는 줄 */
+  function dedupAsOf(a, text) {
+    const t = String(text || '').replace(/\s/g, ''), seen = {};
+    return (Array.isArray(a) ? a : []).filter(x => { const k = String(x || '').replace(/\s/g, ''); if (!k || seen[k]) return false; seen[k] = 1; return t.indexOf(k) < 0; });
+  }
+  /** 질문 성격 — 쓴 도구로 판단(hy.tools: 도구 이름 목록) */
+  function typeOf(hy) {
+    const tl = Array.isArray(hy.tools) ? hy.tools : [];
+    if ((hy.calcViews || []).length || tl.some(x => CALC_TOOLS.test(x))) return 'calc';
+    if (hy.tbl || tl.some(x => /^(danji_compare|budget_search|cy_scores|redev_pick|region_rank|nonres_rank)$/.test(x))) return 'compare';
+    if ((hy.charts || []).length || tl.some(x => /^(trade_volume|price_trend)$/.test(x))) return 'trend';
+    if (tl.indexOf('parcel_info') >= 0) return 'parcel';
+    if (tl.indexOf('rule_info') >= 0 && tl.length === 1) return 'rule';
+    return 'consult';
+  }
+  /** 표 정렬 기준 — 표 제목(cap)에 적힌 '…순'·'기준' 말(없으면 '') */
+  const sortBasis = cap => { const m = /([가-힣0-9·\s]{1,20}(?:낮은|높은|최근|많은|적은|가까운|비싼|싼)\s*순)/.exec(String(cap || '')); return m ? m[1].trim() : ''; };
+  function sectionsOf(body) {
+    const out = []; let cur = null;
+    body.forEach(p => p.split('\n').forEach(l => {
+      const t = l.trim(), h = /^\*\*([^*\n]+)\*\*$/.exec(t) || /^#{1,6}\s+(.+)$/.exec(t);
+      if (h) { cur = { title: h[1].trim(), body: '' }; out.push(cur); return; }
+      if (!cur) { cur = { title: '', body: '' }; out.push(cur); }
+      cur.body += (cur.body ? '\n' : '') + l;
+    }));
+    return out.map(s => ({ title: s.title, body: s.body.trim() })).filter(s => s.title || s.body);
+  }
+  function build(hy) {
+    hy = hy || {};
+    const paras = String(hy.t || '').replace(/\r/g, '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
+    const first = paras.shift() || '', last = paras.length && /[?？]$/.test(paras[paras.length - 1]) && paras[paras.length - 1].length <= 80 ? paras.pop() : '';
+    const miss = [];
+    for (let i = paras.length - 1; i >= 0; i--) { const ls = paras[i].split('\n'), keep = ls.filter(l => !MISS.test(l)); ls.filter(l => MISS.test(l)).reverse().forEach(l => miss.unshift(l.trim().replace(/^[-*·•]\s*/, ''))); if (keep.join('').trim()) paras[i] = keep.join('\n'); else paras.splice(i, 1); }
+    const sections = sectionsOf(paras);
+    const cs = sections.find(s => /주의할\s*점|주의\s*사항|유의\s*사항/.test(s.title));
+    const cautions = cs ? cs.body.split('\n').map(l => l.trim()).filter(l => /^[-*•]\s+/.test(l)).map(l => l.replace(/^[-*•]\s+/, '')) : [];
+    const tables = hy.tbl && Array.isArray(hy.tbl.rows) && hy.tbl.rows.length ? [Object.assign({}, hy.tbl, { sort_basis: hy.tbl.sort_basis || sortBasis(hy.tbl.cap), from: 'tool' })] : [];
+    return { v: 1, type: typeOf(hy), conclusion: first, miss, body: paras, sections, cautions,
+      calc: Array.isArray(hy.calcViews) ? hy.calcViews : [], tables, tradeTables: Array.isArray(hy.tradeTables) ? hy.tradeTables : [],
+      charts: (Array.isArray(hy.charts) ? hy.charts : []).filter(validChart),
+      sources: Array.isArray(hy.src) ? hy.src.filter(x => x && x.t) : [], asOf: dedupAsOf(hy.asOf, hy.t), assume: Array.isArray(hy.assume) ? hy.assume : [], ask: last };
+  }
+  /** 그래프 자료 검사 — x 와 각 series.values 길이가 같고 값은 숫자(또는 null=그달 없음)만 */
+  function validChart(c) {
+    return !!(c && Array.isArray(c.x) && c.x.length && Array.isArray(c.series) && c.series.length
+      && c.series.every(s => s && Array.isArray(s.values) && s.values.length === c.x.length && s.values.every(v => v === null || (typeof v === 'number' && Number.isFinite(v)))));
+  }
+  /** 도구 결과 → 그래프 자료(숫자는 도구 값 그대로). 지금은 거래량(trade_volume 월별 건수) */
+  function chartsOf(results) {
+    const out = [];
+    for (const x of results || []) {
+      if (!x || !x.r || !x.r.ok || !x.r.value) continue;
+      const v = x.r.value;
+      if (x.tool === 'trade_volume' && Array.isArray(v.monthly) && v.monthly.length >= 3) {
+        const m = v.monthly.filter(p => Array.isArray(p) && /^\d{6}$/.test(String(p[0])) && typeof p[1] === 'number');
+        if (m.length < 3) continue;
+        out.push({ type: 'bar', cap: `${v.area || ''}${v.dong ? ' ' + v.dong : ''} ${v.kindKo || '거래'} 월별 거래 건수`.trim(), unit: '건', x: m.map(p => `${+String(p[0]).slice(2, 4)}.${+String(p[0]).slice(4, 6)}`), series: [{ name: '거래 건수', values: m.map(p => p[1]) }], from: 'tool', asOf: String(x.r.asOf || '') });
+      }
+    }
+    return out.filter(validChart).slice(0, 2);
+  }
+  /** 글자만 있는 대체 답 */
+  function toPlain(S) {
+    const strip = s => String(s || '').replace(/\*\*/g, '');
+    const parts = [strip(S.conclusion)].concat(S.miss.map(strip), S.body.map(strip));
+    S.calc.forEach(c => parts.push([c.title].concat(c.result ? [`${c.result.label}: ${c.result.value}`] : [], (c.rows || []).map(r => `${r.label}: ${r.value}`)).join('\n')));
+    S.tables.forEach(t => parts.push([t.cap].concat(t.head ? [t.head.join(' | ')] : [], t.rows.map(r => r.join(' | '))).filter(Boolean).join('\n')));
+    S.charts.forEach(c => parts.push(`${c.cap}: ` + c.x.map((x, i) => `${x} ${c.series[0].values[i] == null ? '-' : c.series[0].values[i].toLocaleString('ko-KR')}${c.unit || ''}`).join(', ')));
+    if (S.asOf.length) parts.push('기준 ' + S.asOf.join(' · '));
+    if (S.sources.length) parts.push('근거 ' + S.sources.map(x => x.t).join(' · '));
+    if (S.ask) parts.push(strip(S.ask));
+    return parts.filter(x => String(x).trim()).join('\n\n');
+  }
+  /** 화면에 그대로 나와야 하는 도구 숫자(계산표·비교표·그래프) — 디자인을 바꿔도 이 숫자는 모두 화면에 있어야 함 */
+  function numbers(S) {
+    const out = [], add = s => (String(s == null ? '' : s).match(/\d[\d,.]*/g) || []).forEach(n => out.push(n));
+    S.calc.forEach(c => { (c.inputs || []).forEach(z => add(z.value)); if (c.result) add(c.result.value); (c.rows || []).forEach(z => add(z.value)); });
+    S.tables.forEach(t => t.rows.forEach(r => r.forEach(add)));
+    S.charts.forEach(c => c.series.forEach(s => s.values.forEach(v => { if (v != null) add(v.toLocaleString('ko-KR')); })));
+    return out;
+  }
+  const API = { build, chartsOf, toPlain, numbers, dedupAsOf, typeOf, validChart, sortBasis };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.JDJ_ANSWER = API;
+})(typeof window !== 'undefined' ? window : globalThis);

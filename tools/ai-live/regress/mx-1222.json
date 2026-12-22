@@ -285,5 +285,84 @@
   "judgeWhy": "",
   "fixedAt": "2026-12-22",
   "note": ""
+ },
+ {
+  "id": "PRICE-1222-offi-rent",
+  "category": "오피스텔×세종×월세",
+  "date": "2026-12-22",
+  "source": "12/22 운영 실제 AI 재시험(대표 17:55 — calc #529·#530)",
+  "status": "fixed",
+  "prior": [],
+  "user": "세종시 오피스텔 월세 시세",
+  "must": [
+   {
+    "re": "월\\s*\\d",
+    "why": "월세 금액"
+   },
+   {
+    "re": "\\d{4}년\\s*\\d+월\\s*\\d+일",
+    "why": "실제 계약 날짜"
+   }
+  ],
+  "mustNot": [
+   {
+    "re": "확인(?:되지|하지)\\s*(?:않|못)",
+    "why": "자료 없다고 끝냄"
+   }
+  ],
+  "stable": [],
+  "judgeWhy": "\"집예보 자료에서 확인되지 않았어요\"",
+  "fixedAt": "2026-12-22",
+  "note": "asst-rule-tools kindRentCard·market 종류 경계"
+ },
+ {
+  "id": "PRICE-1222-villa-jeonse",
+  "category": "빌라×서울×전세",
+  "date": "2026-12-22",
+  "source": "12/22 운영 실제 AI 재시험(대표 17:55 — calc #529·#530)",
+  "status": "fixed",
+  "prior": [],
+  "user": "강서구 빌라 전세 시세 어때?",
+  "must": [
+   {
+    "re": "전세[^.\\n]{0,30}\\d+억|\\d+억[^.\\n]{0,20}전세",
+    "why": "전세 금액"
+   }
+  ],
+  "mustNot": [
+   {
+    "re": "확인(?:되지|하지)\\s*(?:않|못)",
+    "why": "자료 없다고 끝냄"
+   }
+  ],
+  "stable": [],
+  "judgeWhy": "",
+  "fixedAt": "2026-12-22",
+  "note": "asst-rule-tools kindRentCard·market 종류 경계"
+ },
+ {
+  "id": "PRICE-1222-land-dong",
+  "category": "토지×경기 면×평당",
+  "date": "2026-12-22",
+  "source": "12/22 운영 실제 AI 재시험(대표 17:55 — calc #529·#530)",
+  "status": "fixed",
+  "prior": [],
+  "user": "양평 서종면 토지 평당 시세",
+  "must": [
+   {
+    "re": "평당[^.\\n]{0,15}\\d",
+    "why": "평당 금액"
+   }
+  ],
+  "mustNot": [
+   {
+    "re": "확인(?:되지|하지)\\s*(?:않|못)했",
+    "why": "자료 없다고 끝냄"
+   }
+  ],
+  "stable": [],
+  "judgeWhy": "",
+  "fixedAt": "2026-12-22",
+  "note": "asst-rule-tools kindRentCard·market 종류 경계"
  }
 ]

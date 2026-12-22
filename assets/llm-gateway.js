@@ -301,6 +301,8 @@
   function leadFirst(text) {
     let t = String(text || '');
     t = t.replace(/^(\s*)(?:\*\*)?이렇게 (?:쓰는|하는) (?:게|것이) 가장 유력해요\.?(?:\*\*)?\s*/, '$1').replace(/^(\s*)(?:\*\*)?(?:핵심\s*)?결론\s*[:：]\s*(?:\*\*)?\s*/, '$1');   // 지시문 말('핵심 결론:')을 꼬리표로 베낀 것
+    /* '가정: …'으로 시작하면 결론 문장을 앞으로(12/22 운영 재시험 TX1 — '가정: 전용 85㎡ 이하이고 …'가 첫 줄) */
+    { const m = /^(\s*(?:\*\*)?가정\s*[:：][^\n]*?[.!?])\s+([^\n]+?[.!?])(?=\s|$)/.exec(t); if (m && !/^\s*(?:\*\*)?가정/.test(m[2])) t = t.replace(m[0], `${m[2]} ${m[1].trim()}`); }
     if (t.length < 700) return t;
     const paras = t.split(/\n\s*\n/);
     /* 첫 덩어리가 '결론 줄\n다음 줄'이면 첫 줄만 첫 문단으로 */
@@ -310,7 +312,7 @@
     const ss = p0.replace(/([.!?])\s+/g, '$1\u0001').split('\u0001').map(x => x.trim()).filter(Boolean);
     if (ss.length < 2) return t;
     const keep = [ss[0]], move = [];
-    ss.slice(1).forEach(x => { if (CAUT_HEAD.test(x) && CAUT_BODY.test(x) && !/\?$/.test(x) && !/\d/.test(x)) move.push(x); else keep.push(x); });   // 숫자가 있는 문장('다만 12억 초과분은 과세')은 핵심 답이라 그대로
+    ss.slice(1).forEach(x => { if (CAUT_HEAD.test(x) && CAUT_BODY.test(x) && !/\?$/.test(x) && (!/\d/.test(x) || /(아니에요|아니며|아니고|아니라|아닙니다|보장되지|보장하지|허가\s*가능|허가받을|실제\s*(?:허가|사업|건축|규모))/.test(x))) move.push(x); else keep.push(x); });   // 숫자가 있는 문장('다만 12억 초과분은 과세')은 핵심 답이라 그대로 — 숫자가 있어도 '상한이지 실제 허가 규모는 아니에요' 같은 한계 문장은 옮김
     if (!move.length) return t;
     const fix = x => x.replace(/^(다만|하지만|그러나|단,|단|물론)\s*,?\s*/, '').replace(/^./, c => c);
     const items = move.map(x => '- ' + fix(x)).join('\n');

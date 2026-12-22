@@ -55,7 +55,7 @@ const INIT = () => {
       });
       const p = await ctx.newPage(); const errs = [];
       /* DUMP=폴더: 실제 AI 에 보낸 요청 본문(도구 결과·미리 계산 포함)을 파일로 — 틀린 답의 원인 찾기 */
-      if (process.env.DUMP) { let k = 0; p.on('request', rq => { try { if (rq.method() === 'POST' && /workers\.dev|script\.google/.test(rq.url())) fs.writeFileSync(require('path').join(process.env.DUMP, `${S.id}-${++k}.json`), rq.postData() || ''); } catch (e) {} }); }
+      if (process.env.DUMP) { let k = 0; p.on('request', rq => { try { if (rq.method() === 'POST' && /workers\.dev|script\.google/.test(rq.url())) { const f = require('path').join(process.env.DUMP, `${S.id}-${++k}.json`); fs.writeFileSync(f, rq.postData() || ''); rq.response().then(rs => rs && rs.text()).then(tx => { if (tx) fs.writeFileSync(f.replace(/\.json$/, '.res.txt'), tx); }).catch(() => {}); } } catch (e) {} }); }
       p.on('pageerror', x => errs.push(String(x.message).slice(0, 160)));
       await p.addInitScript(INIT);
       const rec = { id: S.id, turns: [], errs };
@@ -80,7 +80,11 @@ const INIT = () => {
           const won = tr.reduce((a, x) => a + (+x.won || 0), 0); spent += won;
           const btns = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(x => Array.from(x.querySelectorAll('.ac a, .ac button')).map(a => a.innerText.trim())).flat(), n0);
           const more = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).some(x => /설명 더 보기/.test(x.innerText)), n0);
-          rec.turns.push({ q, a: tx.slice(0, 6000), ms, firstAt, won: Math.round(won * 100) / 100, tr, btns, more });
+          /* 화면 점검(대표 12/22 22:08 ⑦): 가로 넘침(412px)·표·그래프·접힌 칸 수 · 구조화 답(answer-schema) 숫자가 화면에 다 있는지 */
+          const ui = await p.evaluate(n => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n), de = document.documentElement;
+            const wide = b.filter(x => x.scrollWidth > x.clientWidth + 2 && !x.querySelector('.hy-tw')).length;
+            return { ovf: de.scrollWidth > de.clientWidth + 1, wide, tables: b.reduce((a, x) => a + x.querySelectorAll('table').length, 0), charts: b.reduce((a, x) => a + x.querySelectorAll('.hy-chart').length, 0), details: b.reduce((a, x) => a + x.querySelectorAll('details:not([open])').length, 0), cards: b.reduce((a, x) => a + x.querySelectorAll('.hy:not(.hy-a)').length, 0) }; }, n0).catch(() => null);
+          rec.turns.push({ q, a: tx.slice(0, 6000), ms, firstAt, won: Math.round(won * 100) / 100, tr, btns, more, ui });
           process.stderr.write(`  ${S.id} ${(ms / 1000).toFixed(1)}s ${won.toFixed(1)}원 ${tx.length}자 — ${q.slice(0, 30)}\n`);
         }
         if (shot && shot.id === S.id) {

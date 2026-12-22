@@ -549,6 +549,7 @@
   function mktEnv(IX) {
     const sg = (IX && IX.sgg) || {};
     return { bjd: () => getJ('bjd', BASE + 'assets/bjd.json?v=1'),
+      loadDoc: (f, g) => getJ('kd' + f + g, DATA + f + '/' + g + '.json'),   /* 오피스텔·빌라 지역 전월세 요약(asst-rule-tools kindRentCard — 12/22) — 종류 답(asst-kind)과 같은 열쇠 */
       /* 거래가 적은 지역 답(calc #488 asst-market sparseAnswer): 공용 최근 거래 함수(trade-list.js — 내 비서 화면에는 이미 있음, 다른 화면은 그때 받음)·평형(공급면적) */
       tlist: async () => root.JDJ_TLIST || (await script('assets/trade-list.js?v=9'), root.JDJ_TLIST || null),
       preSupply: g => root.JDJ_TLIST && root.JDJ_TLIST.preSupply && /^\d{5}$/.test(String(g || '')) ? root.JDJ_TLIST.preSupply(g, p => getJ('sp' + p, DATA + p + '.json')) : null,
