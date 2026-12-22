@@ -15,6 +15,7 @@
      tables: [{ cap, head[], rows[][], hrefs?, note?, sort_basis, from: 'tool' }],   // 비교표 — 도구 결과 그대로(숫자는 도구 값만)
      tradeTables: [ … ],                                                // 최근 거래 표(도구·공개 파일 그대로)
      charts: [{ type: 'bar'|'line', cap, unit, x[], series[{ name, values[] }], from: 'tool', asOf }],   // 그래프용 데이터 — 도구 값만
+     mdTables: [{ cap, head[], rows[][], sort_basis, from: 'ai' }], srcLine: '출처·기준일 줄',   // 서버 v201 0-8 구조로 AI 가 쓴 표·출처(읽기용)
      kpis: [{ k, v, s, from: 'tool' }],                                 // 핵심 수치 타일(최대 4) — 도구 숫자만, 지금 화면은 안 그림(디자인 담당이 그릴 수 있음)
      sources: [{ t, url }], asOf: ['기준 줄'], assume: ['가정 줄'],
      ask: '끝 질문 한 줄'
@@ -52,6 +53,24 @@
     }));
     return out.map(s => ({ title: s.title, body: s.body.trim() })).filter(s => s.title || s.body);
   }
+  /** AI 본문의 마크다운 표(서버 v201 0-8 — 표 바로 위 '정렬: ○○ 순' 줄) → [{cap, head, rows, sort_basis, from:'ai'}] — 읽기용(화면은 본문 그대로 그림) */
+  function mdTablesOf(text) {
+    const L = String(text || '').replace(/\r/g, '').split('\n'), out = [];
+    const cells = l => { const t = String(l || '').trim(); return /^\|.*\|$/.test(t) ? t.slice(1, -1).split('|').map(c => c.trim()) : []; };
+    for (let i = 0; i < L.length; i++) {
+      const head = cells(L[i]), sep = cells(L[i + 1]);
+      if (head.length < 2 || sep.length !== head.length || !sep.every(x => /^:?-{3,}:?$/.test(x))) continue;
+      const rows = []; let j = i + 2; for (; j < L.length; j++) { const r = cells(L[j]); if (r.length !== head.length) break; rows.push(r); }
+      let k = i - 1; while (k >= 0 && !L[k].trim()) k--;
+      const above = k >= 0 ? L[k].replace(/\*\*/g, '').trim() : '';
+      const sb = /^정렬\s*[:：]\s*(.+?)\s*$/.exec(above);
+      out.push({ cap: sb ? '' : (/^[^|]{2,60}$/.test(above) ? above : ''), head, rows, sort_basis: sb ? sb[1] : sortBasis(above), from: 'ai' });
+      i = j - 1;
+    }
+    return out;
+  }
+  /** 본문 끝 '출처·기준일: …' 줄(서버 v201 0-8) */
+  const srcLineOf = text => { const m = /(?:^|\n)\s*(?:\*\*)?출처\s*[·ㆍ]?\s*기준일?\s*(?:\*\*)?\s*[:：]\s*([^\n]+)/.exec(String(text || '')); return m ? m[1].trim() : ''; };
   function build(hy) {
     hy = hy || {};
     const paras = String(hy.t || '').replace(/\r/g, '').split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
@@ -65,6 +84,7 @@
     return { v: 1, type: typeOf(hy), conclusion: first, miss, body: paras, sections, cautions,
       calc: Array.isArray(hy.calcViews) ? hy.calcViews : [], tables, tradeTables: Array.isArray(hy.tradeTables) ? hy.tradeTables : [],
       charts: (Array.isArray(hy.charts) ? hy.charts : []).filter(validChart),
+      mdTables: mdTablesOf(hy.t), srcLine: srcLineOf(hy.t),   // AI 가 본문에 쓴 표(정렬 기준 포함)·출처 줄 — 읽기·시험용, 화면은 본문(body)으로 그림
       kpis: (Array.isArray(hy.nums) ? hy.nums : []).filter(n => n && n.what && n.value).slice(0, 4).map(n => ({ k: String(n.what), v: String(n.value), s: String(n.basis || ''), from: 'tool' })),   // 핵심 수치 타일용(도구 결과에서 뽑은 숫자만 — assistant-hybrid givenFrom). 화면이 그리면 numbers 에도 포함
       sources: Array.isArray(hy.src) ? hy.src.filter(x => x && x.t) : [], asOf: dedupAsOf(hy.asOf, hy.t), assume: Array.isArray(hy.assume) ? hy.assume : [], ask: last };
   }
@@ -107,7 +127,7 @@
     S.charts.forEach(c => c.series.forEach(s => s.values.forEach(v => { if (v != null) add(v.toLocaleString('ko-KR')); })));
     return out;
   }
-  const API = { build, chartsOf, toPlain, numbers, dedupAsOf, typeOf, validChart, sortBasis };
+  const API = { build, mdTablesOf, srcLineOf, chartsOf, toPlain, numbers, dedupAsOf, typeOf, validChart, sortBasis };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ANSWER = API;
 })(typeof window !== 'undefined' ? window : globalThis);

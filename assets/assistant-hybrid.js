@@ -594,6 +594,11 @@
       if (name === 'transfer_tax' && k === 'salep') ok = saleSaid(+v, texts) || prior.some(p => p && /^(recent_trades|danji_find|danji_compare|market_lookup|parcel_info|nonres_rank)$/.test(p.tool) && p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(Math.round(+v))) >= 0);
       if (ok) out[k] = v; else miss.push(k);
     }
+    /* 땅 값 순위 도구에 사용자가 말한 읍·면(동)을 넣음 — '애월읍 토지 평당'에 AI 가 dong 을 빼고 불러 제주시 상위 동만 받고 '애월읍 값은 없어요'로 끝나던 것(12/23 운영 반복 시험 5번 중 1번). 순위·어디 질문은 그대로 */
+    if (name === 'nonres_rank' && out.kind === 'land' && !out.dong) {
+      const t0 = String(texts[0] || ''), m = /([가-힣]{1,5}(?:읍|면))(?=\s|$|[^가-힣]|에|의|은|는|쪽|토지|땅|임야|농지)/.exec(t0) || /([가-힣]{2,5}동)(?=\s|$|[^가-힣]|에|의|은|는|쪽|토지|땅)/.exec(t0);
+      if (m && !/(순위|어디|어느|높은|비싼|싼\s*곳|낮은)/.test(t0) && !/^(활동|이동|자동|운동|행동|변동|면적|지면|정면|측면|이면|방면|표면|전면)$/.test(m[1])) out.dong = m[1];
+    }
     /* 거래량 종류는 사용자가 이번에 말한 부동산 종류와 같아야 함(대표 12/14 09:57 '세종시 토지거래는 요즘 많이 거래되?' → AI 가 kind house 로 불러 단독·다가구 숫자로 답한 오답).
        말한 종류(토지 / 단독·다가구 / 분양권·입주권)와 AI 가 고른 종류의 갈래가 다르면 말한 종류로 바로잡음. 말한 종류가 없으면 AI 선택 그대로 */
     if (name === 'trade_volume' && out.kind) {
