@@ -1329,7 +1329,7 @@
   /* ---------- 화면(대화 줄 한 칸) ---------- */
   /** 안전한 최소 마크다운(대표 12/8 '**' 그대로 보임): 먼저 글자를 모두 escape 한 뒤 **굵게** · 줄바꿈 · '- '/'• '/'1. ' 목록만 태그로. 제목(#)·표·링크 문법은 글자로 두되 기호만 정리 */
   function md(text, e) {
-    const lines = String(text || '').replace(/\r/g, '').split('\n'), out = []; let list = null;
+    const lines = String(text || '').replace(/\r/g, '').split('\n'), out = []; let list = null, olN = 0;
     /* 12/18 밤: AI 가 가린 지번을 역슬래시 없이 '7**' 로 적으면 굵은 글씨 표시로 먹혀 '7'만 보였음.
        숫자 바로 뒤 별표 묶음은 가린 지번으로 보고 전각 '＊'로 — 굵은 글씨가 열려 있으면 마지막 두 개는 닫는 표시로 남김.
        ('**구로동 7** 1.4억'처럼 숫자 뒤 '**'가 굵은 글씨를 닫는 경우: 줄 나머지 '**' 수가 짝수면 닫는 표시로 봄) */
@@ -1351,7 +1351,7 @@
       return out;
     };
     const inl = s => e(String(s).replace(/\\\*/g, '＊').split('\n').map(maskFix).join('\n'))   /* 12/18 21:57 AI가 가린 지번 별표를 '\\*'로 적어 굵은 글씨가 깨짐 → 전각 별표 */ .replace(/\*\*([^*\n]{1,200}?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '').replace(/(^|\s)#{1,6}\s+/g, '$1');
-    const flush = () => { if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${x}</li>`).join('')}</${list.t}>`); list = null; } };
+    const flush = () => { if (list) { out.push(`<${list.t}${list.t === 'ol' && list.start > 1 ? ` start="${list.start}"` : ''}>${list.items.map(x => `<li>${x}</li>`).join('')}</${list.t}>`); list = null; } };
     const cells = l => { const t = String(l || '').trim(); return /^\|.*\|$/.test(t) ? t.slice(1,-1).split('|').map(c=>c.trim()) : []; };
     for (let i=0;i<lines.length;i++) {
       const l=lines[i], head=cells(l), sep=cells(lines[i+1]);
@@ -1368,11 +1368,13 @@
       /* 참고 꼬리표(대표 12/13 08:34): '참고 · 일반 정보:'·'참고 · 언론 보도:' 줄은 꼬리표를 붙여 구분. 숫자가 섞인 참고 줄은 보여 주지 않음(숫자는 집예보 자료로만) */
       const rf = /^[-•*]?\s*참고\s*[·・:]\s*(일반 정보|언론 보도)\s*[:：]?\s*(.+)$/.exec(l.trim().replace(/\*\*/g, ''));
       if (rf) { flush(); out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span> ${inl(rf[2])}</p>`); continue; }   // 대표 12/22: 일반 지식 숫자도 그대로
-      const t = l.trim(), m1 = /^[-•*]\s+(.+)$/.exec(t), m2 = /^\d{1,2}[.)]\s+(.+)$/.exec(t);
-      if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [] }; } list.items.push(inl((m1 || m2)[1])); continue; }
+      const t = l.trim(), m1 = /^[-•*]\s+(.+)$/.exec(t), m2 = /^(\d{1,2})[.)]\s+(.+)$/.exec(t);
+      /* 12/22 운영 화면: 번호 목록 사이에 설명 문단이 끼면 항목마다 '1.'로 보이던 것 → 글에 적힌 번호부터(start) */
+      if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [], start: m2 ? (+m2[1] === 1 && olN > 0 ? olN + 1 : +m2[1]) : 1 }; } if (m2) olN = list.start + list.items.length; list.items.push(inl(m1 ? m1[1] : m2[2])); continue; }   // olN: 같은 소제목 안에서 '1.'만 반복해 써도 이어지는 번호
       flush();
       if (!t) continue;
       const hd = /^#{1,6}\s+(.+)$/.exec(t);
+      if (hd || /^\*\*[^*\n]+\*\*$/.test(t)) olN = 0;   // 새 소제목이면 번호 다시
       out.push(hd ? `<h3 class="hy-section-title">${inl(hd[1])}</h3>` : /^\*\*[^*\n]+\*\*$/.test(t) ? `<h3 class="hy-section-title"><b>${inl(t.replace(/^\*\*|\*\*$/g,''))}</b></h3>` : `<p>${inl(t)}</p>`);
     }
     flush();
