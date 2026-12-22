@@ -501,6 +501,8 @@
       if ((k === 'limit' || k === 'n') && sp.type === 'int') { out[k] = v; continue; }
       /* 조회 기간(months)도 사용자 사실이 아니라 거래량을 셀 기간 — 도구 범위(1~12) 안이면 그대로(12/16 03:08 시험: '최근 1년'·'1년 33건'에 AI 가 months 12 를 넣었는데 글에 '12'가 없어 9번 ask_user → '기간 입력이 필요해요'로 끝남) */
       if (k === 'months' && sp.type === 'int' && +v >= (sp.min || 1) && +v <= (sp.max || 12) && +v % 1 === 0) { out[k] = +v; continue; }
+      /* 양도세 판 날(sale_date)을 오늘로 넣은 것은 기본값과 같음 — 빼고 실행(12/22 TX7 '날짜 정보가 필요해 세액을 산출하지 못했어요') */
+      if (k === 'sale_date' && ctx && ctx.today && String(v).slice(0, 10) === String(ctx.today).slice(0, 10)) continue;
       /* 조회 기간 글(period '최근 1년')을 사용자가 말하지 않았으면 빼고 기본 기간으로 실행 — ask_user 로 막혀 '애월읍 토지 평당 가격을 확인하지 못했어요'로 끝나던 것(12/22 운영 재시험 P1c) */
       if (k === 'period' && sp.type === 'str' && flatOf(texts.join(' ')).indexOf(flatOf(String(v))) < 0) continue;
       let ok = true;

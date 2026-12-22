@@ -275,7 +275,7 @@
     return SIDO_RX.test(body) || DEIX.test(body) || (toks || []).some(t => body.indexOf(t) >= 0);
   }
   /* engine #440 P0: 판 값을 말하지 않았는데 '매도가가 취득가와 같다고 가정하면 양도세 0원'처럼 지어낸 판 값으로 세액을 말하는 문장 — 숫자 확인과 별개로 뺌 */
-  const SALE_ASSUME = /(매도가|양도가|파는\s*값|판\s*값|팔고|팔면|판다고|양도한다고)[^.!?\n]{0,60}(가정|임시로|라고\s*보면|같다고|같은\s*금액)[^.!?\n]{0,80}(0원|발생하지\s*않|없어요|없습니다|없으므로|안\s*나와)|(가정|임시로)[^.!?\n]{0,40}(취득가와\s*(?:양도가|매도가)가?\s*같|차익이?\s*없)/;
+  const SALE_ASSUME = /(매도가|양도가|파는\s*값|판\s*값|팔고|팔면|판다고|양도한다고)[^.!?\n]{0,60}(가정|임시로|라고\s*보면|같다고|같은\s*금액)[^.!?\n]{0,80}(0원|발생하지\s*않|없어요|없습니다|없으므로|안\s*나와)|(가정|임시로)[^.!?\n]{0,40}(취득가와\s*(?:양도가|매도가)가?\s*같|차익이?\s*없)|(취득가|산\s*가격|산\s*값|매수가|매입가)[^.!?\n]{0,6}(와|과)\s*(같은|동일한)[^.!?\n]{0,30}(매도|팔|판다|양도)|(?:매매|양도)?차익이\s*없으므로[^.!?\n]{0,40}(0원|과세할)/;
   function numGuard(text, sources, users) {
     const A = allowSet(sources), dropped = [], toks = placeTokens(users || (sources && sources.users) || []);
     A.add('3.3');   // 3.3㎡(평) 단위 숫자
@@ -579,7 +579,7 @@
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
           const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);
-          const heavy = leadLost || G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
+          const heavy = leadLost || G.dropped.some(d => (d.n || [])[0] === '판 값 가정') || G.dropped.length >= 2 || G.text.length < Math.min(80, raw.length) || G.text.length < raw.length * 0.6;
           if (G.dropped.length && heavy && !fixed && round <= ROUNDS) {
             fixed = 1; if (sv) sv.reset(); dropped0 = G.dropped.slice(0, 6);
             const bad = []; G.dropped.forEach(d => (d.n || []).forEach(x => { if (bad.indexOf(x) < 0 && bad.length < 8) bad.push(String(x).replace(/[^\d.]/g, '').slice(0, 12)); }));
