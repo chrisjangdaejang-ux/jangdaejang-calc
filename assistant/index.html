@@ -2568,7 +2568,7 @@ html body.gchat-on .jtab{display:flex!important}
     setTimeout(function () { FB.flush(LSO, fbPost).then(function () { fbDecorate(); }); }, 4000);   // 지난번 쌓인 것(서버 v98 배포 전 전송 대기분)
   }
   /* ---------- 답마다 '틀린 내용이 있나요? [오류·의견 ›]' 줄(대표 12/22 09:05) ----------
-     붙이는 곳: ① 내 질문 뒤 비서 답 말풍선 하나하나(질문을 빨리 두 번 하면 답 두 개가 이어 붙어도 각각) ② 아침 원고(om) 말풍선. 첫인사·답 준비 중(.atyp)·'소식 더 보기' 묶음은 빼요.
+     붙이는 곳: ① 내 질문 뒤 비서 답 말풍선 하나하나(질문을 빨리 두 번 하면 답 두 개가 이어 붙어도 각각) ② 아침 원고(om) 말풍선. 제안·권유 말풍선(맞춤 소식 제안 offer·챙겨 줘 care·이어서 하기 pzOnly, 아침 원고 끝 '오늘 이것도 챙겨 볼까요?')에는 안 붙여요. 첫인사·답 준비 중(.atyp)·'소식 더 보기' 묶음은 빼요.
      누르면 assets/report.js answer() — 그 답 번호(data-mid)·질문 번호·답 글을 1:1로 붙여 이유 고르기부터 */
   var erBusy = false;
   function erTarget(row) {   // 줄을 넣을 말풍선(줄 바로 아래 .gb.bot — 안쪽 소식 묶음 말풍선이 아니라)
@@ -2586,8 +2586,10 @@ html body.gchat-on .jtab{display:flex!important}
       if (!c.contains('arow')) return;
       var mid = el.getAttribute('data-mid') || '';
       if (el.querySelector('.atyp')) { if (grp) grp.busy = true; return; }
-      if (/^more:/.test(mid)) return;
+      if (/^(more|offer|care):/.test(mid)) return;
+      var m0 = CHAT && CHAT.find ? CHAT.find(mid) : null; if (m0 && (m0.offer || m0.care || m0.pzOnly)) return;   // 12/22 제안·권유 말풍선('맞춤 소식 받을까요?'·'챙겨 줘'·'이어서 하기')에는 안 붙임 — 실제 답·아침 원고만
       var b = erTarget(el); if (!b) return;
+      if (b.classList.contains('offer') || b.classList.contains('care')) return;
       if (b.classList.contains('om')) { out.push({ q: '', last: el, b: b, mid: mid }); return; }
       if (grp) grp.rows.push({ q: grp.q, last: el, b: b, mid: mid });
     });
