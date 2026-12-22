@@ -1,0 +1,78 @@
+/* 12/22 운영 실제 AI 재시험에서 찾아 고친 오류(대표 17:55·18:17 '고친 질문과 비슷한 유형을 회귀 시험에'):
+   ① 첫 문단 주의 문장 → '주의할 점'으로(llm-gateway leadFirst) ② '거기에 카페…'가 지난 소식 카드 대상(양천구 성림)으로 바뀌던 것(asst-topics)
+   ③ '세종시 아파트 전세 시세'가 '어느 구(시)를 볼까요?'로 되묻던 것(asst-market regionFind) ④ 회귀 등록부 mx-1222 모양
+   실행: node tools/asst-fix-1222-test.js */
+'use strict';
+const fs = require('fs'), path = require('path');
+let fail = 0, n = 0;
+const check = (name, ok, extra) => { n++; if (!ok) { fail++; console.log('✗ ' + name, extra !== undefined ? JSON.stringify(extra).slice(0, 400) : ''); } else console.log('✓ ' + name); };
+const L = require('../assets/llm-gateway.js'), T = require('../assets/asst-topics.js'), MK = require('../assets/asst-market.js'), B = require('../assets/bjd.json');
+const pad = '\n\n**활용 방안 순위**\n1. 농업 체험\n2. 소규모 숙박\n\n' + '본문 '.repeat(250);
+
+/* ① 실질 답 먼저 */
+const a1 = L.leadFirst('이렇게 쓰는 게 가장 유력해요. 1만 평 규모라면 농업·체험에 숙박을 일부 결합하는 방식이 현실적이에요. 다만 계획관리지역이라는 사실만으로 모든 용도가 허용되는 것은 아니어서, 개발행위허가 가능성을 함께 봐야 해요.' + pad + '\n\n**주의할 점**\n- 농지전용 허가가 필요할 수 있어요.\n\n어떤 방향을 생각하세요?');
+check('① 예시 틀 문장 뗌 · 첫 문단은 결론만', /^1만 평 규모라면/.test(a1) && a1.split('\n\n')[0].indexOf('다만') < 0, a1.slice(0, 200));
+check('① 주의 문장은 기존 주의할 점 첫 줄로', /\*\*주의할 점\*\*\n- 계획관리지역이라는 사실만으로 모든 용도가 허용되는 것은 아니어서/.test(a1), a1.slice(-300));
+const a2 = L.leadFirst('핵심 결론: 강원 고성 계획관리지역이라면 1,500평에 펜션을 검토할 수 있어요. 다만 이 숫자는 펜션 허가가 난다는 뜻은 아니에요.' + pad + '\n\n어떤 규모를 생각하세요?');
+check('① "핵심 결론:" 꼬리표 뗌 · 주의할 점이 없으면 마지막 질문 앞에 새로', /^강원 고성/.test(a2) && /\*\*주의할 점\*\*\n- 이 숫자는 펜션 허가가 난다는 뜻은 아니에요\.\n\n어떤 규모를 생각하세요\?$/.test(a2), a2.slice(-200));
+const k3 = '1주택이면 양도세 비과세가 돼요. 다만 12억 원 초과분은 과세돼요.' + pad;
+check('① 숫자가 든 "다만" 문장(핵심 답)은 그대로', L.leadFirst(k3) === k3);
+const k4 = '가장 유력한 방향은 단계적 개발이에요. 다만 리조트보다 농업·체험을 결합하는 편이 운영 부담을 나누기 쉬워요.' + pad;
+check('① 주의가 아닌 "다만"(추천)은 그대로', L.leadFirst(k4) === k4);
+const k5 = '한림읍 계획관리지역 1만 평이라면 복합형 활용이 우선이에요. 다만 이는 1만 평이 한 필지로 이용 가능하다고 가정한 상한이지, 실제 허가 가능한 규모는 아니에요.' + pad;
+check('① 숫자가 있어도 "상한이지 실제 허가 규모는 아니에요" 한계 문장은 옮김', L.leadFirst(k5).split('\n\n')[0] === '한림읍 계획관리지역 1만 평이라면 복합형 활용이 우선이에요.' && /\*\*주의할 점\*\*\n- 이는 1만 평이/.test(L.leadFirst(k5)));
+check('① "가정:"으로 시작하면 결론 문장을 먼저', L.leadFirst('가정: 전용 85㎡ 이하이고 생애최초예요. 6억 원 아파트의 취득세는 460만 원이에요.\n\n과정') === '6억 원 아파트의 취득세는 460만 원이에요. 가정: 전용 85㎡ 이하이고 생애최초예요.\n\n과정');
+check('① "세법 기준일은 …" + "가정: …"으로 시작해도 결론이 먼저', /^6억 원 아파트의 취득세는 460만 원이에요\./.test(L.leadFirst('세법 기준일은 2026년 11월 21일이에요. 가정: 생애최초예요. 6억 원 아파트의 취득세는 460만 원이에요.\n\n과정')), L.leadFirst('세법 기준일은 2026년 11월 21일이에요. 가정: 생애최초예요. 6억 원 아파트의 취득세는 460만 원이에요.\n\n과정'));
+check('① "이렇게 쓰는 게 유력해요:" 틀 말 뗌', /^한림읍/.test(L.leadFirst('이렇게 쓰는 게 유력해요: 한림읍 1만 평은 복합 개발이 좋아요.')));
+check('① 짧은 답은 그대로', L.leadFirst('세율은 1%예요. 다만 지역마다 다를 수 있어요.') === '세율은 1%예요. 다만 지역마다 다를 수 있어요.');
+
+/* ② '거기'는 사용자가 마지막에 말한 장소 */
+const logA = [{ who: 'bot', t: '아침 소식', am: { head: '양천구 성림 아파트 84㎡ 신고가 12억', short: '', body: '' } }, { who: 'me', t: '양평 계획관리지역 3천평 땅 뭐 지으면 좋을까?' }, { who: 'bot', t: '답' }];
+check('② 사용자가 땅·지역을 말한 뒤 "거기에 카페…" → 소식 카드 대상으로 바꾸지 않음', T.rewrite('거기에 카페랑 주차장 같이 하면 건물은 몇 평까지 가능해?', logA) === null);
+for (const [q, why] of [['그 땅에 창고 지으면 몇 평까지 돼?', '땅'], ['거기 펜션 몇 동까지 가능해?', '펜션']]) check(`② 같은 유형(${why}) — 바꾸지 않음`, T.rewrite(q, [{ who: 'bot', t: '소식', am: { head: '잠실엘스 84㎡ 신고가 30억' } }, { who: 'me', t: '경기 가평군 자연녹지 2천평 활용' }, { who: 'bot', t: '답' }]) === null);
+const logB = [{ who: 'me', t: '요즘 소식 알려줘' }, { who: 'bot', t: '아침 소식', am: { head: '잠실엘스 84㎡ 신고가 30억', short: '', body: '' } }];
+check('② 소식 카드를 보고 "그 집 전세는?" → 카드 단지(기존 동작 유지)', ((T.rewrite('그 집 전세는 얼마야?', logB) || {}).t || '') === '잠실엘스 전세는 얼마야?');
+
+/* ③ 구·시가 하나뿐인 세종 */
+const rs = MK.regionFind('세종시 아파트 전세 시세 얼마야?', B);
+check('③ 세종시 → 세종특별자치시(36110) 바로', rs && JSON.stringify(rs.codes) === '["36110"]' && !rs.sdOnly, rs);
+check('③ 같은 유형: "세종 아파트 매매 시세"도', JSON.stringify((MK.regionFind('세종 아파트 매매 시세', B) || {}).codes) === '["36110"]');
+check('③ 구·시가 여럿인 경기도는 기존처럼 되묻기', (MK.regionFind('경기도 아파트 전세 시세', B) || {}).sdOnly === 1);
+
+/* ⑤ 지역명만 준 주소로 필지를 고르지 않음(J3 '한림읍' → 귀덕리 1,355㎡ 필지) · 사용자가 말하지 않은 조회 기간 글은 빼고 실행(P1c) */
+(async () => {
+  const AT = require('../assets/assistant-tools.js');
+  let called = 0; const E = { landAddr: async () => { called++; return { ok: true, feat: { zone: '자연녹지지역', area: 1355 } }; }, parcelLegacy: 1 };
+  for (const ad of ['제주도 한림읍', '제주 애월읍', '양평군 서종면']) { const r = await AT.TOOLS.parcel_info.run({ addr: ad }, E); check(`⑤ '${ad}' → 필지 조회 안 함(되물음)`, r && r.why === 'need' && /번지/.test(r.value.msg)); }
+  const r2 = await AT.TOOLS.parcel_info.run({ addr: '제주시 한림읍 귀덕리 ○○번지' }, E);
+  check('⑤ 번지(가림 포함)가 있으면 조회', called === 1 && r2 && r2.ok);
+  const H = require('../assets/assistant-hybrid.js');
+  check('⑤ 말하지 않은 period 는 빼고 실행', JSON.stringify(H.groundArgs('nonres_rank', { kind: 'land', region: '제주시', dong: '애월읍', metric: 'pp', period: '최근 1년' }, ['제주 애월읍 토지 평당 얼마 정도 해?'], [], {}).args) === '{"kind":"land","region":"제주시","dong":"애월읍","metric":"pp"}');
+  check('⑤ 사용자가 말한 기간은 그대로', H.groundArgs('nonres_rank', { kind: 'land', region: '제주시', period: '최근 1년' }, ['제주 토지 최근 1년 평당 얼마?'], [], {}).args.period === '최근 1년');
+  /* ⑥ 오피스텔·빌라 지역 전월세(S2·S3·V1 — '확인하지 못했어요'로 끝나던 것) */
+  const RT = require('../assets/asst-rule-tools.js'), B0 = require('../assets/bjd.json');
+  const mk = (kind, n) => ({ last: 20261218, units: [['마곡동', '가', '', '1', 22, 0, 0, [], [], [], Array.from({ length: n }, (_, i) => [20261201 - i * 100, 22 + (i % 3) * 20, 5, i % 2 ? 1000 + i * 10 : 20000 + i * 100, i % 2 ? 60 + i : 0, i === 4 ? 1 : 0])]] });
+  const TT = RT.make({ G: require('../assets/guide-core.js'), mkt: { bjd: async () => B0, loadDoc: async (f, g) => g === '11500' ? mk(f, 12) : null } });
+  const kr = await TT.run('market', '강서구 오피스텔 월세 시세');
+  check('⑥ 오피스텔 월세 → 실제 계약 가운데 값 카드(갱신 뺌·기간 실제 날짜)', kr && kr.ok && /오피스텔 전월세/.test(kr.value.head) && kr.value.nums.length === 2 && /2026년 \d+월 \d+일~2026년 12월 18일/.test(kr.asOf), kr && (kr.value || kr));
+  const kv = await TT.run('market', '강서구 빌라 전세 시세 어때?');
+  check('⑥ 빌라 전세 → 빌라 카드', kv && kv.ok && /빌라/.test(kv.value.head));
+  const kl = await TT.run('market', '양평 서종면 토지 평당 시세');
+  check('⑥ 땅 시세는 아파트 시세 도구가 아님(nonres_rank 안내)', kl && kl.why === 'nomatch' && /nonres_rank/.test(kl.hint));
+  /* ⑦ #440 계산표(calcView): 취득세·양도세가 계산 과정 전체를 표로(공제·과세표준·누진·지방세·합계) — 엔진 값 그대로 */
+  const AT2 = require('../assets/assistant-tools.js'), TX = require('../tax/tax-engine.js'), EX = { T: TX, ADJ: { isAdjusted: () => false, info: () => null }, today: '2026-12-22' };
+  const ra = AT2.TOOLS.acq_tax.run({ price: 60000, houses: 1, first: 'y' }, EX), cva = ra.value.calcView;
+  check('⑦ 취득세 계산표: 600만 − 감면 200만 + 교육세 60만 = 460만', cva && cva.result.value === '460만 원' && cva.rows.map(x => x.value).join('|') === '600만 원|-200만 원|60만 원|460만 원', cva);
+  const rt = AT2.TOOLS.transfer_tax.run({ salep: 300000, acqp: 120000, acq: '2010-03-01', hh: 2, live: 'none' }, EX), cvt = rt.value.calcView;
+  check('⑦ 양도세 계산표: 차익→장특공제→소득금액→기본공제→과세표준→산출세액→지방세→합계', cvt && ['양도차익', '과세 대상 차익', '장기보유특별공제(30%)', '양도소득금액', '기본공제', '과세표준', '산출세액(45% 구간, 누진공제 뺌)', '지방소득세(10%)', '합계'].join('|') === cvt.rows.map(x => x.label).join('|') && cvt.result.value === '5억 4,993만 원', cvt && cvt.rows.map(x => x.label));
+  const r0 = AT2.TOOLS.transfer_tax.run({ salep: 90000, acqp: 50000, acq: '2015-03-01', hh: 1, live: 'acq' }, EX);
+  check('⑦ 비과세면 "0원"·비과세 줄', r0.value.calcView.result.value === '0원' && /비과세/.test(r0.value.calcView.rows[1].label));
+  const GV = fs.readFileSync(path.join(__dirname, '../assets/guide.js'), 'utf8'), mk0 = GV.indexOf('function mktEnv('), mk1 = GV.indexOf('\n  }\n', mk0);
+  check('⑥ 실제 화면 자료 창구(guide.js mktEnv)에 loadDoc 있음(오피스텔·빌라 전월세가 화면에서도 돌게)', mk0 > 0 && GV.slice(mk0, mk1).indexOf('loadDoc:') > 0);
+  done();
+})();
+/* ④ 회귀 등록부 */
+const R = JSON.parse(fs.readFileSync(path.join(__dirname, 'ai-live/regress/mx-1222.json'), 'utf8'));
+check('④ mx-1222: 제주 조례·실질 답·지역 시세·거기·세종 사례 모두 fixed, must 정규식 있음', R.length >= 10 && R.every(c => c.status === 'fixed' && c.user && (c.must || []).length + (c.mustNot || []).length > 0) && ['JEJU', 'ZONE', 'DEIX', 'SEJONG', 'PRICE'].every(k => R.some(c => c.id.indexOf(k) >= 0)), R.map(c => c.id));
+R.forEach(c => (c.must || []).concat(c.mustNot || []).forEach(m => { try { new RegExp(m.re); } catch (e) { check('④ 정규식 ' + c.id, false, m.re); } }));
+function done() { console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0); }
