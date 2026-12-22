@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v200 변경 요약 한 줄(대표 12/22 22:08 '모닝브리핑 중단 지시에도 발송' · engine #71 · calc #530 통합): 구형 일일 모닝 브리핑 중단 스위치 하나(bDailyStopped_, 기본 BRIEF_DAILY_STOP='owner' — 스크립트 속성 없이도 대표·운영자 계정 차단)를 7·9시 정기·보완·카카오, 보류·대기 뒤 재개, [추가], 운영자 분할, 브랜드 메시지, 동네 파트너, briefMail 최종 관문이 모두 봄. 0통이면 '재개' 운영 메일 없음. 비서톡·주간 브리핑·별도 동의 알림·만료/결제/정리 그대로. 새 트리거·비밀값·비용 없음. 되돌리기: v199. 시험: node tools/brief-stop-test.js
  * v199 변경 요약 한 줄(대표 12/22): LLM_SYS 0-6 지역 조례 카드(zone-ord.js) 값·조례 이름 우선 · 0-7 실질 답 먼저, 주의는 '주의할 점'에만. 되돌리기: v198.
  * v198 변경 요약 한 줄(대표 12/22 운영 확인 후속): LLM_SYS 0-6 — 일반 ChatGPT 만큼 구체적으로(규모·법정 건폐율/용적률 계산·순위 5~7개·상위 상세·예시 배분 표·주의점·지번이 더 주는 것), '단정할 수 없어요'로 시작 금지. 되돌리기: v197.
  * v197 변경 요약 한 줄(대표 12/22 10:27): LLM_SYS 최우선 원칙 0~0-5(일반 ChatGPT 답 그대로 + 집예보 수치 항목만 도구 숫자, 600자·놓치기 쉬운 점·참고 꼬리표 폐지) · 규칙 1·16·27·34·37·44·47·58 맞춤 · LLM_MAX_OUT 4000/3000 · llmRead 14,000자. 되돌리기: v196.
@@ -4412,7 +4413,7 @@ function bmDaily() {
   const lk = LockService.getScriptLock();
   if (typeof lk.tryLock === 'function' ? !lk.tryLock(5000) : (lk.waitLock(5000), false)) return 'busy';
   try {
-    const todo = bRows().filter(o => { const s = briefState(o, now); return s.active && bmEligibleRow(o.r) && String(o.r[BC['최근발송일']]).slice(0, 10) !== date; });
+    const todo = bRows().filter(o => { const s = briefState(o, now); return s.active && bmEligibleRow(o.r) && String(o.r[BC['최근발송일']]).slice(0, 10) !== date && !bDailyStopped_(o.r[BC['연락처']], o.r[BC['카카오id']]); });   // v200 중단 스위치
     if (m >= BM_GIVEUP) {
       todo.forEach(o => bLog([date, String(o.r[BC['id']]), 'kakao-bm', '못 보냄: 12:00까지 브랜드 메시지·알림톡 모두 실패 — 오늘은 건너뜀', 0]));
       if (todo.length && NOTIFY) try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME}] 카카오톡 아침 브리핑 ${todo.length}명 못 보냄(${date})`,
@@ -5055,16 +5056,42 @@ function bPieceLabel(p) {
   if (p.st === 'ok' && !p.n) return '새 매매 0건(정상 확인)';
   return `새 매매 ${p.n}건 · 신고가 ${p.hi}건`;
 }
-// #71 구형 일일 메일만 제외. 대표 수신처는 비공개 스크립트 속성으로 관리.
-let bLegacyOwnerMail_;
-function bSkipDailyMail_(to) {
-  const addr = v => String(v || '').trim().replace(/^'/, '').trim().toLowerCase();
-  if (bLegacyOwnerMail_ === undefined)
-    bLegacyOwnerMail_ = addr(PropertiesService.getScriptProperties().getProperty('BRIEF_OWNER_EXCLUDE_DAILY_EMAIL'));
-  return !!bLegacyOwnerMail_ && addr(to) === bLegacyOwnerMail_;
+/* v200 구형 일일 모닝 브리핑 중단 스위치 하나(대표 12/13 '모닝브리핑을 없애고 주간 브리핑으로' · 12/15 · 12/21 '대표 구형 이메일 0통' · 12/22 22:08 '중단 지시에도 발송').
+   원인(12/17·12/21·12/22 재발송): 예전 차단안은 스크립트 속성 BRIEF_OWNER_EXCLUDE_DAILY_EMAIL 이 있어야만 막혔는데, 속성이 비어 있어 계속 나감.
+   그래서 속성이 없어도 코드 기본값(BRIEF_DAILY_STOP='owner')만으로 대표·운영자 계정이 멈춤. 구형 일일 발송 길은 모두 이 함수 하나만 봄:
+   briefDaily(7·9시 정기·보완·카카오 알림톡) · bAdminSend(운영자 분할) · briefRecover(보류·대기 뒤 재개·[추가]) · bmDaily(카카오 브랜드 메시지) · dpPlusBriefs(동네 파트너) · briefMail(최종 관문).
+   범위: 'owner' = 운영자(BRIEF_ADMIN_IDS) 카카오 계정의 모든 구독 행 + 그 행들의 수신 주소 + 스크립트 계정 주소 + BRIEF_OWNER_EXCLUDE_DAILY_EMAIL(쉼표로 여러 개) + 대표 수신처 지문(주소 원문은 저장소에 없음).
+         'all' = 구형 일일 브리핑 모두 중단(스크립트 속성 BRIEF_DAILY_STOP=all 로도 켬 — 속성은 넓히기만, 좁히기 불가). 'off' = 예전대로(코드 수정으로만).
+   영향 없음: 비서톡(Cloudflare 웹 푸시 morning.js) · 주간 일반·전문가 브리핑 · 월요일 성적표·관심 단지 알림(별도 동의 — 브리핑에 섞여 가던 분은 따로 감) · 만료·결제·정리 후처리 · 자료 수집·품질 검사. */
+const BRIEF_DAILY_STOP = 'owner';
+const BRIEF_OWNER_MAIL_FP = ['ac0aa1055f21994410b76e4e7e86474e03c14a9571dd5eb244d91aa58c3d210b', '51445ce843faa5d32e462b308b8ffe7b1c68980b758deee491d6b2b9510a8e0d'];   // sha256('jdj-brief-stop|'+주소) — 대표 기존 수신처 2곳
+let bStopCfg_ = null;
+function bStopNorm_(v) { return String(v == null ? '' : v).trim().replace(/^'/, '').trim().toLowerCase(); }
+function bDailyStopCfg_() {
+  if (bStopCfg_) return bStopCfg_;
+  const P = PropertiesService.getScriptProperties(), prop = bStopNorm_(P.getProperty('BRIEF_DAILY_STOP'));
+  const scope = BRIEF_DAILY_STOP === 'all' || prop === 'all' ? 'all' : BRIEF_DAILY_STOP === 'owner' || prop === 'owner' ? 'owner' : 'off';
+  const mails = {}, ids = [];
+  String(P.getProperty('BRIEF_OWNER_EXCLUDE_DAILY_EMAIL') || '').split(/[\s,;]+/).map(bStopNorm_).filter(Boolean).forEach(m => { mails[m] = 1; });
+  try { const me = bStopNorm_(Session.getEffectiveUser().getEmail()); if (me) mails[me] = 1; } catch (e) {}
+  try { bAdminIds().forEach(k => ids.push(String(k))); } catch (e) {}
+  if (ids.length) try { bRows().forEach(o => { if (ids.indexOf(String(o.r[BC['카카오id']])) >= 0) { const m = bStopNorm_(o.r[BC['연락처']]); if (m.indexOf('@') > 0) mails[m] = 1; } }); } catch (e) {}
+  return (bStopCfg_ = { scope: scope, mails: mails, ids: ids });
 }
+/** 구형 일일 모닝 브리핑을 이 수신처(주소·전화)·카카오 계정에 보내면 안 되면 true */
+function bDailyStopped_(to, kakaoId) {
+  const c = bDailyStopCfg_();
+  if (c.scope === 'all') return true;
+  if (c.scope !== 'owner') return false;
+  if (kakaoId != null && String(kakaoId) && c.ids.indexOf(String(kakaoId)) >= 0) return true;
+  const m = bStopNorm_(to); if (!m) return false;
+  if (c.mails[m]) return true;
+  if (m.indexOf('@') < 0) return false;
+  try { return BRIEF_OWNER_MAIL_FP.indexOf(hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'jdj-brief-stop|' + m, Utilities.Charset.UTF_8))) >= 0; } catch (e) { return false; }
+}
+function bSkipDailyMail_(to) { return bDailyStopped_(to); }   // #530 이름 그대로(이메일 주소만)
 function briefMail(to, date, pieces, s, pro, M, ub, extra, ad, tail, done, kind) {
-  if (bSkipDailyMail_(to)) throw new Error('구형 일일 이메일 제외 대상');
+  if (bDailyStopped_(to)) throw new Error('구형 일일 모닝 브리핑 중단 대상');   // 최종 관문 — 새 호출부가 생겨도 보내지 않고, 성공으로 적지도 않음
   const tag = kind === 'extra' ? '[추가] ' : bSup(M) ? '[보완] ' : '';   // v79 보완(자료 지연)·추가(복구 뒤) 브리핑, v84 일부 지역 실패도 보완
   const title = ((ad || tail ? '(광고) ' : '') + tag + `[${SITE_NAME}] ${date.slice(5).replace('-', '/')} ${BRIEF_NAME} — ${pieces.map(p => p.nm).join(', ')}`).slice(0, 120);
   const body = pieces.map(p => `<div style="border:1px solid #E5E8EB;border-radius:12px;padding:14px 16px;margin:0 0 12px">
@@ -5145,8 +5172,8 @@ function briefDaily() {
     if (admStop) return;
     const s = briefState(o, now);
     if (!s.active || String(o.r[BC['최근발송일']]).slice(0, 10) === date) return;
-    if (s.channel === 'email' && bSkipDailyMail_(o.r[BC['연락처']])) {
-      bLog([date, s.id, 'email', '보내지 않음(일일 메일 제외)', 0]);
+    if (bDailyStopped_(o.r[BC['연락처']], o.r[BC['카카오id']])) {   // v200 구형 일일 브리핑 중단(이메일·카카오 모두) — 최근발송일을 적지 않음
+      bLog([date, s.id, s.channel, '보내지 않음(구형 일일 모닝 브리핑 중단)', 0]);
       return;
     }
     if (s.channel === 'kakao' && bmOn() && bmEligibleRow(o.r)) return;   // v76 브랜드 메시지 동의자는 08:05 bmDaily 가 보냄(광고 포함 가능 — 08:00 전에는 절대 안 보냄)
@@ -5201,7 +5228,7 @@ function briefDaily() {
   briefCleanup(now);
   P.setProperty('BRIEF_SENT', date);
   if (ix && ix.date) P.setProperty('BRIEF_SENT_IX', ix.date);     // v84 마지막으로 보낸 자료 날짜(같은 자료 두 번 금지)
-  if (P.getProperty('BRIEF_HOLD') === date || P.getProperty('BRIEF_WAIT') === date)
+  if (sent && (P.getProperty('BRIEF_HOLD') === date || P.getProperty('BRIEF_WAIT') === date))   // v200 0통이면 '재개' 메일도 없음
     bOps('resume', date, `모닝 브리핑 발송 재개 (${date})`, [`보류·대기했던 오늘 브리핑을 ${Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm')}에 ${sent}통 보냈어요(품질 검사 통과 자료).`, '발송기록 시트 오늘 줄과 운영자 메일함 수신을 확인해 주세요.']);
   return sent;
 }
@@ -5225,7 +5252,7 @@ function bHoldAlert(QA, date) {
 /* v48 운영자 계정 발송: 지역 자료를 한꺼번에 받아(fetchAll) 메일 한 통에 BRIEF_ADM_CHUNK 곳씩. 어디까지 보냈는지 스크립트 속성 BRIEF_ADM_PROG 에 적어 두고 이어 보냄.
    돌려줌: true(다 보냄) · false(보낼 지역 자료 없음) · 'stop'(시간·메일 한도 — 다음 실행에서 이어서) */
 function bAdminSend(o, s, um, date, t0, brief, M, AD, ix, AXM, cxOf, dpTail) {
-  if (bSkipDailyMail_(o.r[BC['연락처']])) return false;
+  if (bDailyStopped_(o.r[BC['연락처']], o.r[BC['카카오id']])) return false;   // v200 중단 스위치
   const P = PropertiesService.getScriptProperties(), k = String(o.r[BC['카카오id']]);
   const ub = um[k] || { areas: [], apts: [] }, myApts = (ub.apts || []).slice(0, s.apts), urg = s.urgPick && ub.urg ? ub.urg : BRIEF_URG.def;
   const areas = (ub.areas || []).slice(0, s.areas);
@@ -5301,7 +5328,7 @@ function briefRecover() {
       if (stop) return;
       const s = briefState(o, now);
       if (!s.active || s.channel !== 'email' || String(o.r[BC['최근발송일']]).slice(0, 10) !== date || done.indexOf(s.id) >= 0) return;
-      if (bSkipDailyMail_(o.r[BC['연락처']])) return;
+      if (bDailyStopped_(o.r[BC['연락처']], o.r[BC['카카오id']])) return;   // v200 중단 스위치 — [추가] 브리핑도
       if (Date.now() - t0 > BRIEF_ADM_TIME || mailLeftNow() < BRIEF_ADM_MAIL_MIN) { stop = true; return; }
       const ub = um[String(o.r[BC['카카오id']])] || { areas: [], apts: [] }, myApts = (ub.apts || []).slice(0, s.apts), urg = s.urgPick && ub.urg ? ub.urg : BRIEF_URG.def;
       const pieces = (ub.areas || []).slice(0, Math.min(s.areas, BRIEF_ADM_CHUNK)).map(a => { const S = brief(a.g); return S ? briefPiece(S, a, s.pro, myApts, urg) : null; }).filter(Boolean);
@@ -6842,7 +6869,7 @@ function axMine(k) { const o = axRows().filter(x => String(x.r[AXC['카카오id'
 function axPublic(s) { return s ? { id: s.id, state: s.state, mask: s.mask, at: s.consentAt, v: s.v, prefs: s.prefs, since: s.since, last: s.last } : null; }
 /** 이용 중인 모닝 브리핑(이메일) 행 — 있으면 알림은 브리핑 메일에 함께 들어감 */
 function axBriefMail(k, now) {
-  return myBriefs(k).filter(o => { const s = briefState(o, now || new Date()); return s.active && s.channel === 'email' && String(o.r[BC['연락처']] || '') && !bSkipDailyMail_(o.r[BC['연락처']]); }).pop() || null;
+  return myBriefs(k).filter(o => { const s = briefState(o, now || new Date()); return s.active && s.channel === 'email' && String(o.r[BC['연락처']] || '') && !bDailyStopped_(o.r[BC['연락처']], o.r[BC['카카오id']]); }).pop() || null;   // v200 브리핑이 멈춘 분은 알림을 따로(별도 동의)
 }
 /** 회원 저장 자료의 관심 단지(favs). m 을 주면 한 번 읽은 표에서(하루 발송 때) */
 function axFavsMap() {
@@ -10260,7 +10287,7 @@ function dpPlusBriefs(date, um, brief, M, ix) {
   let n = 0;
   Object.keys(um).forEach(k => {
     const pl = dpPlusFor(k); if (!pl || !pl.mail || done.indexOf(pl.pid) >= 0) return;
-    if (bSkipDailyMail_(pl.mail)) return;
+    if (bDailyStopped_(pl.mail, k)) return;   // v200 중단 스위치
     if (myBriefs(k).some(o => briefState(o, now).active)) return;    // 이용권이 있으면 그쪽 메일에 이미 플러스 한도로 감
     const ub = um[k] || { areas: [], apts: [] }, apts = (ub.apts || []).slice(0, X.apts), urg = ub.urg || BRIEF_URG.def;
     const areas = (ub.areas || []).length ? ub.areas.slice(0, X.areas) : pl.keys.map(key => ({ g: key.slice(0, 5), gn: '', dn: dpSplit(key).dn }));
@@ -15900,7 +15927,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v199';
+const SERVER_VERSION = 'v200';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

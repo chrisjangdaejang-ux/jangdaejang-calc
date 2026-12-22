@@ -16,7 +16,7 @@ function check(name, cond, got) { if (cond) { ok++; console.log('ok   ' + name);
 const K = (sd, code, dong, apt, band) => [sd, code, dong, apt, band].map(v => encodeURIComponent(v).replace(/~/g, '%7E').replace(/!/g, '%21')).join('~');
 const k1 = K('s00', '11710', '가락동', '헬리오시티', '84㎡대'), k2 = K('s00', '11680', '대치동', '은마', '84㎡대'), kc = K('s00', '11680', '개포동', '예시 공고', 'cy2026000123');
 const gs = read('tools/agent-backend.gs');
-check('① 서버 v184 · 요약 줄이 v183 위 · FUTURE_SALE_OPEN = false', /const SERVER_VERSION = 'v1(8[4-9]|9\d)';/.test(gs) && gs.indexOf('v184 변경 요약') > 0 && gs.indexOf('v184 변경 요약') < gs.indexOf('v183 변경 요약') && /\nconst FUTURE_SALE_OPEN = false;/.test(gs));
+check('① 서버 v184 · 요약 줄이 v183 위 · FUTURE_SALE_OPEN = false', /const SERVER_VERSION = 'v(?:1(?:8[4-9]|9\d)|[2-9]\d\d)';/.test(gs) && gs.indexOf('v184 변경 요약') > 0 && gs.indexOf('v184 변경 요약') < gs.indexOf('v183 변경 요약') && /\nconst FUTURE_SALE_OPEN = false;/.test(gs));
 check('① 가격표 그대로(단지 리포트 9,900 · 비교 패키지 29,000 · 청약 9,900)', /single: \{ name: '단지 리포트', amount: 9900/.test(gs) && /pack: +\{ name: '비교 패키지', amount: 29000/.test(gs) && /cy: +\{ name: '청약 당첨 플랜', amount: 9900/.test(gs));
 function env(open) {
   return require('./gs-harness')({ now: '2026-12-20T10:00:00+09:00',

@@ -53,7 +53,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
 
   /* ---------- ② 서버(GAS) — 가짜 시트로 처음부터 끝까지 ---------- */
   const gs = rd('tools/agent-backend.gs');
-  check('② 서버 v174 · 요약 줄 · 접수 창구 연결 · 하루 요약(opsStat.rpt)', /const SERVER_VERSION = 'v1(7[4-9]|[89]\d)';/.test(gs) && gs.indexOf('v174 변경 요약') < gs.indexOf('v171 변경 요약') && /if \(RPT_ACTIONS\[b\.action\]\) return out\(rptDispatch\(b\)\);/.test(gs) && /rpt: \(function \(\) \{ try \{ return rptStat\(new Date\(\)\);/.test(gs));
+  check('② 서버 v174 · 요약 줄 · 접수 창구 연결 · 하루 요약(opsStat.rpt)', /const SERVER_VERSION = 'v(?:1(?:7[4-9]|[89]\d)|[2-9]\d\d)';/.test(gs) && gs.indexOf('v174 변경 요약') < gs.indexOf('v171 변경 요약') && /if \(RPT_ACTIONS\[b\.action\]\) return out\(rptDispatch\(b\)\);/.test(gs) && /rpt: \(function \(\) \{ try \{ return rptStat\(new Date\(\)\);/.test(gs));
   const sec = gs.slice(gs.indexOf('const SH_RPT'), gs.length);
   function Sheet(head) { this.rows = [head.slice()]; }
   Sheet.prototype.getLastRow = function () { return this.rows.length; };

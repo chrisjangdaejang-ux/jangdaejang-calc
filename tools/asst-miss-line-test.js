@@ -12,7 +12,7 @@ const before = (h, a, b) => h.indexOf(a) >= 0 && (h.indexOf(b) < 0 || h.indexOf(
 
 const gs = read('tools/agent-backend.gs');
 check('① 규칙 44(v196 대표 12/22): 주의점은 본문에 자연스럽게 — 한 줄 형식·접힌 칸 없음', /'44\. 먼저 챙겨 주는 비서[^\n]*본문의 주의할 점에 자연스럽게/.test(gs) && !/'44\.[^\n]*설명 더 보기/.test(gs));
-check('① 서버 버전 v145 그대로·머리말에 보강 한 줄', /const SERVER_VERSION = 'v1(4[6-9]|[5-9]\d)';/.test(gs) && /\* v146 변경 요약 한 줄[^\n]*규칙 44 보강/.test(gs));
+check('① 서버 버전 v145 그대로·머리말에 보강 한 줄', /const SERVER_VERSION = 'v(?:1(?:4[6-9]|[5-9]\d)|[2-9]\d\d)';/.test(gs) && /\* v146 변경 요약 한 줄[^\n]*규칙 44 보강/.test(gs));
 try { new Function(gs); check('① 서버 파일 문법', true); } catch (e) { check('① 서버 파일 문법', false, e.message); }
 
 const T1 = '10억 전세면 강남구 84㎡대 단지 여러 곳이 후보예요.\n\n후보 설명이 길게 이어져요. 역까지 거리와 학군 이야기.\n\n놓치기 쉬운 점: HUG 전세보증은 수도권 보증금 7억 원까지라 10억 전세는 가입할 수 없어요.\n\n실거주 예정이세요?';

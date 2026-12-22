@@ -656,7 +656,7 @@ check('확인 안내는 2년에 한 번', !mails.some(a => a[0] && /수신 동�
   check('v84 차단: 다시 검사도 hold 면 briefRecover 가 기다림', T.briefRecover() === 'still-hold' && subs().length === s0);
   BRIEF.qa = { date: '2026-11-22', at: '2026-11-22T09:55+09:00', mode: 'normal', fail: [], checks: [] };
   const rr = T.briefRecover();
-  check('v84 차단 해제: 다시 검사 통과 → 이어 보냄 + 발송 재개 메일', /^resumed:/.test(String(rr)) && props.BRIEF_SENT === '2026-11-22' && ops().some(a => /발송 재개/.test(a[1])), rr);
+  check('v84 차단 해제: 다시 검사 통과 → 이어 보냄 + 발송 재개 메일(v200: 실제로 보낸 통이 있을 때만)', /^resumed:/.test(String(rr)) && props.BRIEF_SENT === '2026-11-22' && (Number(String(rr).split(':')[1]) > 0 ? ops().some(a => /발송 재개/.test(a[1])) : !ops().some(a => /발송 재개/.test(a[1]))), rr);
   const s1 = subs().length;
   check('v84 차단 해제: 다시 돌려도 두 번 안 보냄', T.briefRecover() === 'not-degraded' && T.briefDaily() === undefined && subs().length === s1);
   check('v84 마지막으로 보낸 자료 날짜 기록', props.BRIEF_SENT_IX === '2026-11-22');
