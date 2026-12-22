@@ -40,7 +40,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('① 다른 점검 칸(22:00)은 다시 안내', S.mails.length === 2);
   S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], '');
   r = S.ownerDeviceCheck({ slot: 'morning' });
-  check('① 대표 기기 2대 → 실패(many)·메일', !r.check && r.why === 'many' && r.n === 2 && S.mails.length === 1 && S.ops.length === 1, r);
+  check('① v202 대표 기기 2대(둘 다 대표 카카오 로그인으로 확인) → 정상(둘 다 보냄)·대표 메일 없음', r.check && r.why === '' && r.n === 2 && S.mails.length === 0, r);
   S = mk([row('a', 1, 0, 1)], '');
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① 1대인데 공개 키 없음 → 실패(no_key)', !r.check && r.why === 'no_key' && S.mails.length === 1, r);
