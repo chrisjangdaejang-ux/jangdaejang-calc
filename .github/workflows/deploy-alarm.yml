@@ -9,6 +9,7 @@ permissions:
   contents: read
   issues: write
   actions: read
+  checks: read   # 12/22 실패 주석(::error — 검증 관문 실패 검사 이름·이유) 읽기
 jobs:
   alarm:
     if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main'
@@ -25,8 +26,12 @@ jobs:
           RUN: ${{ github.event.workflow_run.id }}
         run: |
           failed=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[]|select(.conclusion=="failure")|.name+": "+([.steps[]|select(.conclusion=="failure")|.name]|join(", "))]|join(" / ")')
+          # 12/22(대표 10:08 승인): 06:35 1차 관문 실패를 07:45 전에 고칠 수 있게 — 실패 주석(실패 검사 이름·이유)을 경보 댓글에 그대로
+          notes=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[].id' | while read j; do gh api "repos/$REPO/check-runs/$j/annotations" --jq '.[]|select(.annotation_level=="failure" and (.title|test("검증 관문 실패|대표 비서톡 보류")))|"  - "+.title+": "+(.message|.[0:300])' 2>/dev/null; done | head -12)
           body="**$NAME 실패** — 커밋 \`${SHA:0:8}\`
-          - 실패 단계: ${failed:-확인 필요}
+          - 실패 단계: ${failed:-확인 필요}${notes:+
+          - 실패 검사(실행 화면 주석):
+          $notes}
           - 실행 기록: $URL
           - 먼저 본 AI가 '맡음' 댓글 → 원인 수정 PR → 배포 성공·실제 확인 후 '해결' 댓글."
           num=$(gh api "repos/$REPO/issues?state=open&labels=deploy-alarm&per_page=1" --jq '.[0].number // empty')
