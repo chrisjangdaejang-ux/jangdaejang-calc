@@ -399,6 +399,12 @@
     var t = /(\d+)$/.exec(nmNorm(q).replace(/(차|단지)$/, '')); if (!t) return true;
     return (names || []).some(function (x) { return [nmNorm(x), String(x || '').replace(/[\s()]/g, '')].some(function (y) { var m = /(\d+)(차|단지)?$/.exec(y); return m && +m[1] === +t[1]; }); });
   }
+  /** 본 이름 끝 번호가 글 끝 번호와 분명히 다른가(별명이 맞아도 — '가락타운3' 별명 '가락타운2' ← 글 '가락타운2', ChatGPT 교차 검증 12/22) */
+  function tailNumClash(q, apt) {
+    var t = /(\d+)$/.exec(nmNorm(q).replace(/(차|단지)$/, '')); if (!t) return false;
+    var nums = [nmNorm(apt), String(apt || '').replace(/[\s()]/g, '')].map(function (y) { var m = /(\d+)(차|단지)?$/.exec(y); return m ? +m[1] : null; }).filter(function (v) { return v != null; });
+    return nums.length > 0 && nums.indexOf(+t[1]) < 0;
+  }
   function inDong(groups, dong, name) { return dong ? inRegion(groups, { dong: dong }, name) : []; }
   function kmOf(a, b) { if (!a || !b) return null; var dx = (a[0] - b[0]) * 88.2, dy = (a[1] - b[1]) * 111; return Math.sqrt(dx * dx + dy * dy); }
   /** 근처 같은 평형대 단지 ㎡당 비교. xyOf(u) → [경도, 위도] 를 주면 같은 동만이 아니라 반경 R km 안 단지까지(다른 구 단지도 units 에 있으면 함께).
@@ -580,7 +586,7 @@
     normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat,
     prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
-    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameFirst: nameFirst, tailNumOk: tailNumOk, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
+    cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameFirst: nameFirst, tailNumOk: tailNumOk, tailNumClash: tailNumClash, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.JDJ_CHECK = API;
 })(typeof self !== 'undefined' ? self : this);
