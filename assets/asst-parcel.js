@@ -79,6 +79,12 @@
     try { const r = await fetch(u + '/vw/land?pnu=' + pnu, ac ? { signal: ac.signal } : {}); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { if (tm) clearTimeout(tm); }
   }
 
+  /* 공식 열람(정부 사이트): 토지이음 토지이용계획(필지 고유번호로 바로 열림) · 일사편리 부동산 통합 열람(토지·건축물·공시지가 한 번에) */
+  const OFFICIAL = [{ t: '토지이음 토지이용계획 열람', home: 'https://www.eum.go.kr/', pnu: p => 'https://www.eum.go.kr/web/ar/lu/luLandDet.jsp?pnu=' + p + '&mode=search&isNoScr=script&selGbn=umd' },
+    { t: '일사편리 부동산 통합 열람', home: 'https://kras.go.kr:444/' }];
+  /** 화면에서만 쓰는 공식 열람 주소(필지 고유번호 19자리 → 토지이음 그 필지) — 저장·기록하지 않음 */
+  function officialLinks(pnu) { const ok = /^\d{19}$/.test(String(pnu || '')); return OFFICIAL.map(o => ({ t: o.t + (ok && o.pnu ? '(이 필지)' : ''), href: ok && o.pnu ? o.pnu(pnu) : o.home })); }
+
   /* ---------- 3. 비교 거래 ---------- */
   /** 건물 주용도 → 비교할 실거래 종류 */
   function kindOf(j) {
@@ -272,7 +278,11 @@
     const text = [p1, p2, ask].filter(Boolean).join('\n\n');
     const src = [{ t: '국토교통부 건축물대장(건축HUB)' }, { t: '국토교통부 실거래가 신고 자료' }].concat(j.price || j.feat ? [{ t: '국토교통부 개별공시지가·토지특성' }] : []).concat([{ t: '부동산 공시가격 알리미(공시지가 원문)', url: 'https://www.realtyprice.kr/' }]);
     const hy = { kind: 'ai', t: text, tradeTables: T, asOf: [`공적 자료 ${String(j.asOf || '').replace(/-/g, '.')} 조회`, last ? `실거래 ${dKo(first)}~${dKo(last)} 계약` : ''].filter(Boolean), src, parcel: 1 };
+    /* 공식 열람 바로가기(대표 12/22 08:22 — 정부 사이트, 링크만·자동 수집 없음): 대화 기록에 남는 답 칸에는 필지 고유번호 없는 첫 화면 주소만.
+       필지를 바로 여는 주소(PNU)는 필지 상세 화면(parcel/)이 그 자리에서만 만듦 — officialLinks(pnu) */
+    hy.official = OFFICIAL.map(o => ({ t: o.t, href: o.home }));
     if (code && shown.length) hy.links = [{ t: `${S.scope.replace(/^같은 /, '')} ${KIND_T[tk]} 거래 더 보기`, href: `trades/?k=${tk}&g=${code}${emd ? `&d=${encodeURIComponent(emd)}` : ''}&from=${from}` }];
+    hy.links = (hy.links || []).concat(hy.official); delete hy.official;   // 대화 답 칸 단추: 거래 더 보기 + 공식 열람(첫 화면)
     /* AI 근거 묶음(대표 12/21 21:35 'AI 분석·표현은 자유롭게, 사실과 숫자의 근거는 집예보가 통제' — engine #464):
        출처·대상·시점·단위·거래 구분·누락을 붙인 실제 값. 원지번·도로명 번호는 빼고(비식별) 읍면동·면적·금액만. 같은 지번 과거 거래는 공개 자료가 지번을 가려 구분 못 함을 밝힘 */
     const region = String(nm).replace(/\s*(산\s*)?\d.*$/, '');
@@ -296,7 +306,7 @@
     };
     const pre = { tool: 'parcel_info', args: { addr: `${region} (번지 가림)` }, bundle: 1, r: { ok: true, value: bundle } };
     const st = { goal: 'parcel', at: Date.now(), kind, emd, land: Math.round(land), floor: Math.round(floor), mid: est ? est.mid : null, lo: est ? est.lo : null, hi: est ? est.hi : null, shop: !!shop };
-    return { msgs: [{ who: 'bot', hy }], pre, st, j, kind, est };
+    return { msgs: [{ who: 'bot', hy }], pre, st, j, kind, est, pnu: /^\d{19}$/.test(String(j.pnu || '')) ? j.pnu : '' };
   }
 
   /** 앞 답에 이어 '월세 200만 원이에요'·'보증금 3천에 월 250' → 그 임대료로 수익률별 값과 앞 추정 비교(대화 상태 숫자만) */
@@ -315,7 +325,7 @@
     return { msgs: [{ who: 'bot', hy: { kind: 'ai', t: t1, tbl: { cap: `월세 ${nk(rent)}만 원${dep ? `·보증금 ${won(dep)}` : ''} 기준 값(연 임대료 ÷ 수익률${dep ? ' + 보증금' : ''})`, head: ['기준', '값', '앞 추정과 비교'], rows } } }], st: Object.assign({}, st, { at: Date.now(), rent, dep }) };
   }
 
-  const API = { parse, want, lookup, kindOf, scope, estimate, yieldRows, build, follow, won, eok, roundMan, areaTxt };
+  const API = { officialLinks, OFFICIAL, parse, want, lookup, kindOf, scope, estimate, yieldRows, build, follow, won, eok, roundMan, areaTxt };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_APARCEL = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -62,6 +62,8 @@ const E = { today: '2026-12-21', landAddrFull: async addr => { asked.push(addr);
   ok(!/12억|30억|양도세/.test(all), '앞 대화 숫자·세금 말 없음');
   ok(!/(헤이집|밸류맵|디스코|부동산플래닛|네이버|직방|다방|실시간)/.test(all), '다른 서비스 이름·실시간 말 없음');
   ok(hy.links && /^trades\/\?k=bldg&g=12770&d=%ED%9A%8C%EC%A7%84%EB%A9%B4&from=20241221$/.test(hy.links[0].href), '거래 더 보기 링크');
+  ok(hy.links.some(l => l.href === 'https://www.eum.go.kr/' && /토지이음/.test(l.t)) && hy.links.some(l => /kras\.go\.kr/.test(l.href)) && !/pnu=|\d{19}/.test(JSON.stringify(hy)), '답 칸: 공식 열람(토지이음·일사편리) 첫 화면 — 대화 기록에 필지 고유번호 없음');
+  { const ol = AP.officialLinks('1277038025101230004'); ok(ol[0].href === 'https://www.eum.go.kr/web/ar/lu/luLandDet.jsp?pnu=1277038025101230004&mode=search&isNoScr=script&selGbn=umd' && /이 필지/.test(ol[0].t) && /kras\.go\.kr:444/.test(ol[1].href) && AP.officialLinks('')[0].href === 'https://www.eum.go.kr/', '필지 상세: 토지이음 그 필지 바로 열기(화면에서만)'); }
   const preS = JSON.stringify(B.pre), stS = JSON.stringify(B.st);
   ok(!/123-4|125-2|400-1|회진로/.test(preS) && /번지 가림/.test(preS) && preS.length < 3600, 'AI 근거 묶음에 지번·도로명 번호 없음(3,600자 안)');
   const bd = B.pre.r.value;
