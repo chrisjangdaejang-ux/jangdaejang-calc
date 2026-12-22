@@ -815,6 +815,8 @@
       const h = String(x.r.value.head || '').trim(); if (!h || heads.has(h)) continue;
       heads.add(h); out.push(x); if (out.length >= 2) break;
     }
+    /* 지역 조례 건폐율·용적률 카드(asst-rule-tools zordCard — 12/22 제주 계획관리 80%)는 두 장 제한에 밀리지 않게 늘 붙임 */
+    if (!out.some(x => x.r.zord)) { const z = rs.find(x => x && x.r && x.r.ok && x.r.zord); if (z) out.push(z); }
     return out;
   }
   const AMT = '\\d[\\d,.]*\\s*(?:억(?:\\s*\\d[\\d,]*\\s*(?:천\\s*만?|만))?|천\\s*만|천|만)\\s*원?';

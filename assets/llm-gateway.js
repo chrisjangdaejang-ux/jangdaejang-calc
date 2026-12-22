@@ -247,13 +247,41 @@
   const OURS_CALC = /(분담금|취득세|양도세|양도소득세|종부세|종합부동산세|재산세|증여세|상속세|중개보수|복비|대출\s*한도|대출)\s*(?:등\s*)?(?:는|은|가|이)?\s*(?:약\s*|총\s*)?\d[\d,.]*\s*(?:억|천만|만|원)(?![^\s]*\s*(?:이하|이상|초과|미만|까지|넘))/;
   /* 미래 가격 숫자 예측('내년엔 30억')은 집예보가 내지 않음(대표 12/22 남는 금지 ⓒ) · 단지 세대수('5,000세대')는 집예보 단지 자료 항목 — 근거 숫자가 아니면 뺌 */
   const OURS_FUT = /(내년|후년|\d+\s*년\s*(?:뒤|후|안에)|앞으로|향후|장래)[^.!?\n]{0,30}\d[\d,.]*\s*(?:억|천만|만\s*원|원|%)|\d{2,}[\d,]*\s*세대/;
-  function numGuard(text, sources) {
-    const A = allowSet(sources), dropped = [];
+  /* 대표 12/22 '지어낸 시세가 숫자 확인을 빠져나감': 출처 말(국토교통부·실거래 …) 없이 '한림읍 토지는 평당 50만~150만 원'처럼 특정 지역에 붙인 시세·땅값·평당가·전월세 금액도
+     집예보 도구 숫자일 때만 남김. 공사비·건축비 같은 일반 비용, 세율·공제·대출 기준 같은 법정 숫자, 지역 없는 일반 예시는 그대로 */
+  const PRICE_STRONG = /(시세|호가|매매가|매매\s*가격|거래가|실거래|땅값|토지\s*(?:가격|가)|지가|가격대|전세가|전세\s*시세|전셋값|분양가|임대료|월세|보증금|권리금|매물\s*가격|평균\s*가격)/;
+  const PRICE_UNIT = /(평당|3\.3\s*㎡\s*당|㎡\s*당|평\s*당|제곱미터당)/;
+  const MONEY = /\d[\d,.]*\s*(?:억|천만|천\s*만|만\s*원|만원|만|원)/;
+  const COST = /(공사비|건축비|시공비|설계비|철거비|인테리어|조성비|개발비|토목|건설비|리모델링\s*비|운영비|관리비|인건비|객실|1박|숙박비|입장료|체험비|객단가|매출|비용)/;
+  const LAWNUM = /(세율|과세|공제|비과세|중과|감면|취득세|양도세|보유세|종부세|재산세|증여세|상속세|LTV|DSR|DTI|대출\s*한도|기준\s*금액|요건)/;
+  const SIDO_RX = /(서울|부산|대구|인천|광주|대전|울산|세종|제주|서귀포|경기|강원|충북|충남|전북|전남|경북|경남|강남|서초|송파|용산|성수|판교|분당|일산|해운대|수성)/;
+  const DEIX = /(이\s*지역|이\s*동네|이\s*일대|해당\s*지역|이곳|그\s*지역|인근|주변|근처|일대|이\s*땅|해당\s*토지|이\s*단지|이\s*아파트|해당\s*단지)/;
+  const PLACE_NO = /^(지역|구역|지구|관리지역|농림지역|녹지지역|주거지역|상업지역|공업지역|역|동|면|리|시|군|구|도|활동|이동|변동|자동|운동|행동|당시|동시|연구|요구|이면|측면|전면|정면|관리|처리|정리|무리|거리|유리|도시|지도|제도|정도|속도|용도|한도|각도|시도)$/;
+  function placeTokens(users) {
+    const T = new Set();
+    (users || []).forEach(u => String(u || '').replace(/([가-힣]{1,8}?)(특별자치도|특별자치시|특별시|광역시|도|시|군|구|읍|면|동|리)(?=$|[^가-힣]|에|의|은|는|쪽|이|가|을|를|로|에서|근처|인근|주변)/g, (m, a, b) => {
+      const w = a + b; if (PLACE_NO.test(w) || /지역$|구역$|지구$/.test(w)) return m;
+      T.add(w); if (a.length >= 2 && !PLACE_NO.test(a)) T.add(a); return m; }));
+    return [...T].filter(x => x.length >= 2);
+  }
+  /** 특정 지역에 붙인 가격 문장인가(출처 말이 없어도 집예보 수치 항목) */
+  function placePrice(body, toks) {
+    if (!MONEY.test(body)) return false;
+    const strong = PRICE_STRONG.test(body), unit = PRICE_UNIT.test(body);
+    if (!strong && !unit) return false;
+    if (!strong && COST.test(body)) return false;   // '건축비 평당 800만 원' — 일반 비용
+    if (LAWNUM.test(body) && !strong) return false;
+    if (LAWNUM.test(body) && /(이하|초과|미만|이상)/.test(body) && !/(시세|호가|땅값|지가|매매가|거래가)/.test(body)) return false;   // '9억 원 이하 주택 …' 같은 법정 기준
+    return SIDO_RX.test(body) || DEIX.test(body) || (toks || []).some(t => body.indexOf(t) >= 0);
+  }
+  function numGuard(text, sources, users) {
+    const A = allowSet(sources), dropped = [], toks = placeTokens(users || (sources && sources.users) || []);
+    A.add('3.3');   // 3.3㎡(평) 단위 숫자
     const lines = String(text || '').replace(/\r/g, '').split(/\n/).map(line => {
       const parts = line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001');   // '1. ' 같은 목록 번호에서는 자르지 않음
       return parts.filter(p => {
         const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, '');       // 목록 번호는 숫자로 보지 않음
-        if (!OURS.test(body) && !OURS_CALC.test(body) && !OURS_FUT.test(body)) return true;                                  // 집예보 출처 문장이 아니면 일반 답 그대로
+        if (!OURS.test(body) && !OURS_CALC.test(body) && !OURS_FUT.test(body) && !placePrice(body, toks)) return true;                                  // 집예보 출처 문장이 아니면 일반 답 그대로
         const bad = numsOf(body).filter(t => !A.has(nrm(t)));
         if (bad.length) { dropped.push({ s: p.slice(0, 80), n: bad.slice(0, 3) }); return false; }
         return true;
@@ -471,7 +499,7 @@
          숫자 검증층 유지: 끝난 문장은 numGuard 로 대조해 근거 있는 문장만, 아직 쓰는 중인 문장은 숫자가 없을 때만 보여 줌(근거 없는 숫자는 한 번도 화면에 안 나옴).
          최종 답은 지금처럼 전체를 numGuard(+필요하면 재작성) — 화면은 그 답으로 바꿈. 구글 서버 경로면 이 부분은 쓰이지 않음 */
       const view = (req && typeof req.onDelta === 'function') ? req.onDelta : (typeof root.JDJ_ASTREAM_VIEW === 'function' ? root.JDJ_ASTREAM_VIEW : null);
-      const c0 = Date.now(), sv = view ? streamView(view, () => srcs.concat(userTexts), (ms, ai) => { if (lat.first == null) lat.first = ms; if (ai && lat.firstAi == null) lat.firstAi = ms; }, c0) : null;
+      const c0 = Date.now(), sv = view ? streamView(view, () => { const a = srcs.concat(userTexts); a.users = userTexts; return a; }, (ms, ai) => { if (lat.first == null) lat.first = ms; if (ai && lat.firstAi == null) lat.firstAi = ms; }, c0) : null;
       /* ① 미리 계산 결과는 '후보'로만(대표 12/15 '외부 AI 가 말뜻·의도·상황·앞 대화를 먼저 이해한 뒤 집예보 자료를 쓰게'):
          예전에는 화면 낱말 규칙의 결과를 function_call_output(AI 가 직접 고른 도구 결과)로 붙여 규칙이 질문을 잘못 읽으면 AI 가 그 결과에 끌려갔어요.
          이제 start.cand(서버 v144 가 <참고 후보> 블록으로 — 질문과 맞을 때만 근거, 아니면 무시하고 도구를 직접 호출)로 보내요. 맞는 후보면 AI 가 첫 왕복에서 바로 답해 속도 이득은 그대로.
@@ -505,7 +533,7 @@
         }
         won += +r.won || 0; tier = r.tier || tier; model = r.model || model; st.live = true; st.why = '';
         if (r.step === 'final') {
-          const G = numGuard(r.text, srcs.concat(userTexts));
+          const G = numGuard(r.text, srcs.concat(userTexts), userTexts);
           const raw = String(r.text || ''), lead0 = raw.replace(/^[\s*#>-]+/, '').slice(0, 24);
           /* 첫 문장(답의 핵심)이 빠지면 남은 글이 '다만 …'으로 시작해 질문에 답하지 못함 → 한 번 다시 쓰게(실제 AI 대량 시험 12/10 — M0157·M1081·M1681·M2029·M2917) */
           const leadLost = G.dropped.some(d => lead0 && String(d.s || '').replace(/^[\s*#>-]+/, '').slice(0, 24) === lead0);
