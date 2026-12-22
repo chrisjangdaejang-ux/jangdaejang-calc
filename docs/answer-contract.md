@@ -25,6 +25,7 @@
 | `tables[]` | 비교표 `{cap, head[], rows[][], hrefs?, note?, sort_basis, from:'tool'}` | 도구 그대로 |
 | `tradeTables[]` | 최근 거래 표 | 공개 실거래 파일 그대로 |
 | `charts[]` | 그래프용 자료 `{type:'bar'\|'line', cap, unit, x[], series[{name, values[]}], from:'tool', asOf}` | 도구 값만(지금은 거래량 월별 건수) |
+| `mdTables[{cap, head, rows, sort_basis, from:'ai'}]` · `srcLine` | AI 가 본문에 쓴 표(바로 위 '정렬: ○○ 순' 줄) · 끝 '출처·기준일:' 줄 — 서버 v201 0-8 구조. 읽기·시험용(화면은 body 로 그림) | AI 글(숫자 확인 거침) |
 | `kpis[{k, v, s, from:'tool'}]` | 핵심 수치 타일(최대 4) — 지금 화면은 안 그림, 그리면 `numbers()` 에 넣기 | 도구 결과 숫자(hy.nums) |
 | `sources[{t, url}]` · `asOf[]` · `assume[]` | 근거 · 기준(실제 날짜) · 가정 | 도구 |
 | `ask` | 끝 질문 한 줄 | AI 글 |
@@ -56,3 +57,13 @@
 - 구조·도구 변경(Claude)과 화면 변경(제미나이)은 다른 파일이라 동시에 할 수 있다.
 - `assistant/index.html` 은 제미나이 #531 이 크게 바꾸는 중 — Claude 는 이 파일에서 스크립트 줄·`?v=` 번호만 고친다.
 - 디자인 PR은 ChatGPT 독립 검증 뒤 병합한다.
+
+## 5. 답 생성 단계 구조(서버 v201 LLM_SYS 0-8)
+
+AI 는 처음부터 이 순서로 씁니다: ① 첫 문단 핵심 결론 ② **소제목** 2~5개 ③ 비교·순위·기간별 값은 표, 표 바로 위 '정렬: ○○ 순' ④ 마지막 소제목 **주의할 점** 아래 목록 ⑤ 끝 '출처·기준일: …' 한 줄 ⑥ 끝 질문. `answer-schema.js` 가 같은 순서로 읽어 S 를 만들고, 글자만 대체 답(toPlain)도 같은 순서입니다.
+
+## 6. 상설 회귀
+
+- 사례: `tools/ai-live/regress/standing-1223.json`(14개 범주) + `mx-1222.json` — 매일 실제 AI 시험(ai-live-test, 기존 일정)이 등록부로 다시 물음
+- 판정: `node tools/answer-regress.js 결과.json` — 표 누락·그래프 누락·불필요한 카드·틀린 수치·날짜 누락·정렬 오류·412px 가로 넘침·접힌 칸·경쟁사 이름·출처 없는 시세
+- CI: `tools/answer-regress-test.js`(저장된 운영 답으로 판정 + 일부러 틀린 답을 잡는지)

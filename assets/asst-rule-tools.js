@@ -42,6 +42,12 @@
     if (extra.next) v.next = clip(extra.next, 200);
     return v;
   }
+  /** #440 계산표(calcView): 계산 카드(nums)를 표로 — 첫 숫자가 결과, 나머지가 과정. 카드 값 글자 그대로(새로 계산하지 않음) */
+  function cvOf(title, v) {
+    const ns = (v && v.nums || []).filter(n => n && n.k && n.v);
+    if (!ns.length) return null;
+    return { title: clip(title, 60), inputs: [], result: { label: ns[0].k, value: ns[0].v, note: ns[0].s || '' }, rows: ns.slice(1).map(n => ({ label: n.k, value: n.v, note: n.s || '' })).concat((v.rows || []).filter(r => Array.isArray(r) && r.length >= 2 && /\d/.test(r[1])).slice(0, 6).map(r => ({ label: String(r[0]), value: String(r[1]), note: '' }))) };
+  }
   const basisOf = v => [v.head].concat((v.nums || []).map(n => `${n.k}: ${n.v}${n.s ? ` (${n.s})` : ''}`)).filter(Boolean).slice(0, 8);
   function ok(c, extra, src) { const v = cardVal(c, extra); return { ok: true, value: v, basis: basisOf(v), asOf: clip(c && c.asOf, 200), src: src || [] }; }
   function need(a, extra) { const v = Object.assign(cardVal({}, extra), { ask: { t: clip(a.t, 200), why: clip(a.why, 300) } }); if (a.quick && a.quick.length) v.choices = a.quick.slice(0, 4).map(x => clip(Array.isArray(x) ? x[1] : x, 40)); return { ok: false, why: 'need', need: [a.key || 'any'], ask: { key: a.key || 'any', why: clip(a.why, 300) }, value: v }; }
@@ -472,6 +478,8 @@
         const mc = mathCard(q, G);
         if (mc) {   // 제도 안내(rule_info)도 함께 물었으면('세율과 일괄공제 기준') 그 카드 제목을 덧붙임
           if (kind === 'info' && G && G.infoAnswer) { let I = null; try { I = G.infoAnswer(q, { tool: true }); } catch (e) { I = null; } if (I && I.head) { mc.value.lines = (mc.value.lines || []).concat([clip(I.head, 200)]).concat((I.nums || []).slice(0, 3).map(n => clip(`${n.k}: ${n.v}${n.s ? ` (${n.s})` : ''}`, 200))).slice(0, 6); mc.basis = mc.basis.concat([clip(I.head, 200)]).slice(0, 10); } }
+          /* 맨 식('3억 ÷ 3억 5천 = 0.8571')은 계산표로 만들지 않음 — 답의 85.7%와 다르게 보임(12/23) */
+          if (kind === 'calc' && mc.ok && mc.value && !mc.value.calcView && !/^계산 결과$/.test(((mc.value.nums || [])[0] || {}).k || '')) { const cv = cvOf(mc.value.head, mc.value); if (cv) mc.value.calcView = cv; }   // 수익률·월세 전환·월 상환액 등 식 계산 → 계산표(#440)
           return mc;
         }
       }   // 사용자가 준 숫자로 하는 계산(식·월 상환액·산출세액·법정상속분·매입가 상한·본전 매도가)
@@ -598,6 +606,7 @@
         const sr = ((Q && Q.card && Q.card.src) || []).map(k => D.src && D.src[k]).filter(Boolean).map(x => ({ t: x.nm, url: x.url || '' }));
         if (Q && Q.card && !(nx && nx.must)) {
           const o = ok(Q.card, {}, sr); o.value.calc = sc.id; o.value.calcName = clip(sc.t || sc.title || sc.id, 60);
+          { const cv = cvOf(o.value.calcName || o.value.head, o.value); if (cv) o.value.calcView = cv; }   // 대출·중개보수·전세·갈아타기 등 계산기 카드 → 계산표(#440)
           if (nx) { o.value.ask = { t: clip(nx.q && nx.q.t, 200), why: G.whyAsk ? clip(G.whyAsk(nx.key, st.a || {}, null, sc.id), 300) : '' }; o.assume = ['아직 모르는 조건은 계산기 기본값으로 계산했어요 — 알려 주시면 다시 계산해요']; }
           return o;
         }

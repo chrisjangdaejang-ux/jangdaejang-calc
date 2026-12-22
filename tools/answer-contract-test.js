@@ -30,6 +30,8 @@ check('① 주의할 점 항목 2개', S1.cautions.length === 2 && /필지마다
 check('① 놓치기 쉬운 점은 따로', S1.miss.length === 1 && /농지전용/.test(S1.miss[0]));
 check('① 끝 질문', S1.ask === '어떤 방향을 생각하세요?');
 check('① 핵심 수치 타일 자료(kpis)는 도구 숫자(hy.nums)만', AS.build({ t: '답', nums: [{ what: '대출 한도', value: '4억 2,000만 원', basis: '집값 6억 · LTV 70%' }] }).kpis[0].v === '4억 2,000만 원' && AS.build({ t: '대출 한도는 5억이에요' }).kpis.length === 0);
+const SM = AS.build({ t: '결론이에요.\n\n**비교**\n정렬: 최저 가점 낮은 순\n| 단지 | 최저 |\n|---|---|\n| 가 | 27점 |\n| 나 | 28점 |\n\n**주의할 점**\n- 과거 결과예요.\n\n출처·기준일: 청약홈(2026년 11월 13일 기준)' });
+check('① v201 구조: 본문 표의 정렬 기준·출처 줄·주의할 점을 읽음', SM.mdTables.length === 1 && SM.mdTables[0].sort_basis === '최저 가점 낮은 순' && SM.mdTables[0].rows.length === 2 && /2026년 11월 13일/.test(SM.srcLine) && SM.cautions[0] === '과거 결과예요.', SM);
 check('① 질문 성격: 제도(rule)', S1.type === 'rule', S1.type);
 const S2 = AS.build(BY['calc-acq']);
 check('① 계산 질문 → type calc · 계산표 1개', S2.type === 'calc' && S2.calc.length === 1);
@@ -66,6 +68,8 @@ const HS = fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js')
 check('⑤ 혼합 답은 구조→화면으로만 그림(AI 답 본문 직접 조립 없음)', /V.body\(A.build\(hy\)/.test(HS) && !/<div class="hy-lead">/.test(HS));
 const IX = fs.readFileSync(path.join(__dirname, '../assistant/index.html'), 'utf8');
 check('⑤ 내 비서 화면이 구조·화면 파일을 혼합 답보다 먼저 읽음', IX.indexOf('answer-schema.js?v=') > 0 && IX.indexOf('answer-render.js?v=') > IX.indexOf('answer-schema.js?v=') && IX.indexOf('assistant-hybrid.js?v=') > IX.indexOf('answer-render.js?v='));
+const GS = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
+check('⑤ 서버 v201 이상 · 0-8 답 구조 규칙(결론·소제목·정렬 표·주의할 점·출처·기준일) · 다시 쓰기에 정정 말 금지', Number((/const SERVER_VERSION = 'v(\d+)';/.exec(GS) || [])[1]) >= 201 && /'0-8\. 답 구조/.test(GS) && /정렬: ○○ 순/.test(GS) && /출처·기준일: ○○/.test(GS) && /고쳤다는 말 없이 처음 답처럼/.test(GS) && GS.indexOf('v201 변경 요약') < GS.indexOf('v200 변경 요약'));
 check('⑤ 계약 문서', fs.existsSync(path.join(__dirname, '../docs/answer-contract.md')));
 console.log(`\n${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);

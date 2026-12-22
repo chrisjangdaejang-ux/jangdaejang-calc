@@ -35,6 +35,7 @@
   /* #440 계산표(calcView — 대표 12/20·12/22 '어떻게 계산했는지 숨길 이유 없다'): 계산 엔진이 낸 값만 그대로 글로(원 → 만 원 반올림 표기만). 화면은 assets/answer-render.js calcViewsH */
   const wonW = w => man(w) === 0 ? '0원' : won(man(w));
   const cvRow = (label, w, note) => ({ label, value: typeof w === 'string' ? w : wonW(w), note: note || '' });
+  const cvM = (label, m, note) => ({ label, value: typeof m === 'string' ? m : (Math.round(m) === 0 ? '0원' : won(m)), note: note || '' });   // 만 원 단위 값
   const ymKo = ym => { const s = String(ym || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
   const isoKo = iso => ISO.test(String(iso || '')) ? `${iso.slice(0, 4)}년 ${+iso.slice(5, 7)}월 ${+iso.slice(8, 10)}일` : String(iso || '');
   const lastDay = (y, m) => new Date(Date.UTC(+y, +m, 0)).getUTCDate();
@@ -284,7 +285,10 @@
       const by = noInc ? (r.b < r.a ? 'CAP' : 'LTV') : r.by;
       const pay = max > 0 ? Math.round(L.monthly ? L.monthly(max, rate, r.term) : r.pay) : 0;
       const OWN = { none: '무주택', first: '생애 첫 집', one: '1주택(기존 집 처분 조건)' };
-      return { ok: true, value: { max, cashNeed: Math.max(0, a.price - max), by, ltv: r.ltv, ltvAmt: Math.floor(r.a), cap: isFinite(r.b) ? Math.floor(r.b) : null, dsr: noInc ? null : Math.floor(r.d), pay, term: r.term, rate, group: r.g, noIncome: noInc, incomeNeed: r.incomeNeed || 0 },
+      const calcView = { title: '대출 한도 계산', inputs: [cvM('집값', a.price), cvM('연 소득', noInc ? '모름(소득 심사 전 최대)' : a.income), cvM('주택 보유', OWN[own] || own), cvM('금리·기간', `연 ${rate}%${a.rate ? '' : '(가정)'} · ${r.term}년 원리금 균등`)].concat(a.debt ? [cvM('기존 대출 1년 원리금', a.debt)] : []),
+        result: cvM('대출 한도(가장 작은 값)', max, `정하는 규칙: ${BY[by] || by}`),
+        rows: [cvM(`담보 비율(LTV ${Math.round(r.ltv * 100)}%)`, Math.floor(r.a))].concat(isFinite(r.b) ? [cvM('가격대별 최대', Math.floor(r.b))] : [], noInc ? [] : [cvM('소득 기준(DSR)', Math.floor(r.d))], [cvM('한도', max), cvM('필요한 현금(집값 − 한도)', Math.max(0, a.price - max), '취득세·중개보수 별도'), cvM('매달 갚을 돈(원리금)', pay)]) };
+      return { ok: true, value: { max, cashNeed: Math.max(0, a.price - max), by, ltv: r.ltv, ltvAmt: Math.floor(r.a), cap: isFinite(r.b) ? Math.floor(r.b) : null, dsr: noInc ? null : Math.floor(r.d), pay, term: r.term, rate, group: r.g, noIncome: noInc, incomeNeed: r.incomeNeed || 0, calcView },
         basis: [`한도를 정하는 규칙: ${BY[by] || by}`, `담보 비율 ${Math.round(r.ltv * 100)}% → ${won(Math.floor(r.a))}`, isFinite(r.b) ? `가격대별 최대 ${won(Math.floor(r.b))}` : '', noInc ? '' : `소득 기준(DSR) ${won(Math.floor(r.d))}`].filter(Boolean),
         asOf: `대출 규칙 기준일 ${L.R.ASOF} · 규제지역 ${L.R.REG_CHECKED}`, assume: [OWN[own] + ' 기준', `금리 연 ${rate}%${a.rate ? '' : '(가정)'} · ${r.term}년 원리금 균등`, noInc ? '연 소득을 몰라 소득 심사 전 최대예요 — 소득에 따라 더 줄 수 있어요' : '', a.debt ? '' : '다른 대출은 없다고 봤어요'].filter(Boolean),
         src: [{ t: '금융위원회 가계부채 관리방안·은행업감독규정', url: 'https://www.fsc.go.kr/' }] };
@@ -349,7 +353,10 @@
       const need = Math.round(a.buy + a.buy_tax + fb);
       const own = Math.round(net + (a.cash || 0));
       const gap = Math.round(own + a.loan - need);   // + 여유, − 부족
-      return { ok: true, value: { net, sellFee: Math.round(fs), buyFee: Math.round(fb), need, own, loan: a.loan, gap },
+      const calcView = { title: '갈아타기 자금 계산', inputs: [cvM('판 값', a.sale), cvM('살 집 값', a.buy), cvM('새 집 대출', a.loan)].concat(a.cash ? [cvM('가진 현금', a.cash)] : []),
+        result: cvM(gap >= 0 ? '여유' : '부족', Math.abs(gap)),
+        rows: [cvM('판 값', a.sale), cvM('양도세', '-' + won(a.tax)), cvM('중개보수(팔 때)', '-' + won(Math.round(fs)))].concat(a.debt ? [cvM('갚을 대출', '-' + won(a.debt))] : [], [cvM('손에 남는 돈', net), cvM('살 집 값', a.buy), cvM('취득세', a.buy_tax), cvM('중개보수(살 때)', Math.round(fb)), cvM('필요한 돈', need)], a.cash ? [cvM('가진 현금', a.cash)] : [], [cvM('대출', a.loan), cvM(gap >= 0 ? '여유' : '부족', Math.abs(gap), '손에 남는 돈 + 현금 + 대출 − 필요한 돈')]) };
+      return { ok: true, value: { net, sellFee: Math.round(fs), buyFee: Math.round(fb), need, own, loan: a.loan, gap, calcView },
         basis: [`손에 남는 돈 = 판 돈 ${won(a.sale)} − 양도세 ${won(a.tax)} − 중개보수 ${won(fs)}${a.debt ? ` − 갚을 대출 ${won(a.debt)}` : ''}`, `필요한 돈 = 살 집 ${won(a.buy)} + 취득세 ${won(a.buy_tax)} + 중개보수 ${won(fb)}`, `${gap >= 0 ? '여유' : '부족'} = 손에 남는 돈${a.cash ? ' + 가진 현금' : ''} + 대출 − 필요한 돈`],
         asOf: '', assume: [a.debt ? '' : '지금 집에 갚을 대출은 없다고 봤어요', '중개보수는 법정 상한(부가세 포함)이에요 — 협의로 줄 수 있어요', '이사·등기·수리 비용은 따로예요'].filter(Boolean),
         src: [{ t: '공인중개사법 시행규칙 제20조·서울특별시 조례(중개보수 상한)', url: 'https://www.law.go.kr/' }] };
@@ -442,7 +449,8 @@
         if (a.deps != null) { const d = +a.deps, p = Math.min(35, 5 + 5 * d); rows.push(`부양가족 ${d}명 → ${p}점(최대 35점)`); sum += p; max += 35; basis.push('부양가족: 0명 5점, 1명마다 5점씩, 6명 이상 35점(본인 제외)'); }
         if (a.acc_years != null) { const y = +a.acc_years, p = y < 0.5 ? 1 : y < 1 ? 2 : Math.min(17, Math.floor(y) + 2); rows.push(`청약통장 가입 ${y}년 → ${p}점(최대 17점)`); sum += p; max += 17; basis.push('청약통장 가입 기간: 6개월 미만 1점, 6개월~1년 2점, 이후 1년마다 1점, 15년 이상 17점'); }
         const left = a.acc_years == null ? ' — 청약통장 가입 기간 점수(1~17점)를 더하면 총점이에요' : '';
-        return { ok: true, value: { head: `${rows.join(' · ')}${rows.length > 1 ? ` — 이 항목들 합계 ${sum}점(${max === 84 ? '' : `최대 ${max}점, `}총점 만점 84점)` : ' (총점 만점 84점)'}${left}`, say: rows[0] ? `답 첫 문장에 '${rows[0].replace(/\(최대 \d+점\)/, '')}'처럼 항목 점수를 숫자로 말하세요` : '', rows, partial: a.acc_years == null || a.nohome_years == null || a.deps == null, total: sum },
+        const calcView = { title: '청약 가점 계산', inputs: [], result: { label: rows.length > 1 ? '항목 합계' : '점수', value: `${sum}점`, note: max === 84 ? '총점 만점 84점' : `이 항목들 최대 ${max}점 · 총점 만점 84점` }, rows: rows.map(x => { const m = /^(.+?) → (\d+)점\(최대 (\d+)점\)$/.exec(x); return m ? { label: m[1], value: `${m[2]}점`, note: `최대 ${m[3]}점` } : { label: x, value: '', note: '' }; }).filter(x => x.value) };
+        return { ok: true, value: { calcView, head: `${rows.join(' · ')}${rows.length > 1 ? ` — 이 항목들 합계 ${sum}점(${max === 84 ? '' : `최대 ${max}점, `}총점 만점 84점)` : ' (총점 만점 84점)'}${left}`, say: rows[0] ? `답 첫 문장에 '${rows[0].replace(/\(최대 \d+점\)/, '')}'처럼 항목 점수를 숫자로 말하세요` : '', rows, partial: a.acc_years == null || a.nohome_years == null || a.deps == null, total: sum },
           basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요', '무주택 기간은 본인과 세대원(배우자 포함) 모두 집이 없어야 인정돼요 — 가점은 당첨 가능성에만 쓰이고 계약금·중도금 같은 납부액은 바꾸지 않아요'],
           src: [{ t: '청약홈 청약 가점 계산', url: 'https://www.applyhome.co.kr/' }] };
       }
