@@ -85,10 +85,18 @@ srv.listen(0, '127.0.0.1', async () => {
       await p.fill('textarea', x.text); await p.click('#pread');
       await p.waitForFunction(() => { const f = document.getElementById('formBox'), c = document.querySelector('#dres button[data-i]'); return (f && !f.hidden) || (c && !/찾는 중/.test((document.getElementById('msg') || {}).textContent || '')); }, null, { timeout: 25000 }).catch(() => {});
       await sleep(400);
+      /* 바로 고른 단지도 후보 한 줄을 먼저 그린 뒤 평가 칸을 열어요 — 컴퓨터가 바쁘면 그 사이를 '직접 골라야 함'으로 잘못 셌음(12/21: 60건 중 30건 오판) → 평가 칸이 열리는지 잠깐 더 기다림 */
+      await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 4000 }).catch(() => {});
       /* 바로 고르지 않고 후보만 보여 주면: 사람처럼 맨 위 후보를 누르고, '직접 골라야 함'으로 셈 */
-      const manual = await p.evaluate(() => { const f = document.getElementById('formBox'); if (f && !f.hidden) return 0; const c = document.querySelectorAll('#dres button[data-i]'); if (c.length) { c[0].click(); return c.length; } return -1; });
-      if (manual > 0) { rec.warns.push('직접 골라야 함(후보 ' + manual + '개)'); await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 15000 }).catch(() => {}); }
-      const pick = await p.evaluate(() => { const f = document.getElementById('formBox'), hd = f && f.querySelector('b'), sm = f && f.querySelector('b + small'), bd = document.getElementById('fBand');
+      /* 글을 쓴 사람은 자기 단지를 알아요 → 후보 중 진짜 단지가 있으면 그것을 누름(없으면 맨 위). 맨 위만 누르면 차수 없이 쓴 글('아중마을부영' → 3·5·6차)에서 시험 도구가 틀린 단지를 골라 놓고 실패로 셌음(12/22) */
+      const manual = await p.evaluate(apt => { const f = document.getElementById('formBox'); if (f && !f.hidden) return 0; const c = [...document.querySelectorAll('#dres button[data-i]')]; if (c.length) { const i = c.findIndex(b => ((b.querySelector('b') || {}).textContent || '').trim() === apt); (c[i >= 0 ? i : 0]).click(); window.__pos = i; return i >= 0 ? c.length : -c.length; } return -1e9; }, x.apt);
+      const pos = manual > 0 ? await p.evaluate(() => window.__pos) : 0;
+      if (pos >= 3) rec.fails.push('② 진짜 단지가 후보 ' + (pos + 1) + '번째(맨 위 셋 안에 없음 — 사람이 잘못 누르기 쉬움)');
+      else if (pos > 0) rec.warns.push('진짜 단지가 후보 ' + (pos + 1) + '번째');
+      if (manual < 0 && manual > -1e9) rec.fails.push('② 진짜 단지가 후보에 없음(후보 ' + (-manual) + '개)');
+      if (manual !== 0 && manual > -1e9) { rec.warns.push('직접 골라야 함(후보 ' + Math.abs(manual) + '개)'); await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 15000 }).catch(() => {}); }
+      /* 고른 단지는 #picked 안 — 위 '이렇게 읽었어요'(#got)의 굵은 글자는 글에서 읽은 이름이라, 그것을 읽으면 엉뚱한 단지를 골라도 통과로 셌음(12/22) */
+      const pick = await p.evaluate(() => { const f = document.getElementById('formBox'), pk = document.getElementById('picked') || f, hd = pk && pk.querySelector('b'), sm = pk && pk.querySelector('b + small'), bd = document.getElementById('fBand');
         return { apt: hd ? hd.textContent.trim() : '', where: sm ? sm.textContent.trim() : '', band: bd ? bd.value : '', got: (document.getElementById('got') || {}).innerText || '', hint: ((f && f.querySelector('.hint')) || {}).textContent || '', msg: (document.getElementById('msg') || document.querySelector('.msg') || {}).innerText || '' }; });
       Object.assign(rec, { pApt: pick.apt, pWhere: pick.where, pBand: pick.band, got: pick.got.replace(/\s+/g, ' ').slice(0, 300) });
       if (pick.apt) {

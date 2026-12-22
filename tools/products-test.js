@@ -55,7 +55,7 @@ check('표: 모든 상품 줄(listIf 설정이 꺼진 상품 — v94 충전형 �
 /* ② 금액 대조(서버 상품 키 그대로) */
 const gs = read('tools/agent-backend.gs'), pay = read('assets/pay.js'), bc = read('assets/brief-core.js'), cs = read('assets/counsel-core.js'), dc = read('assets/dongne-core.js');
 const amt = (src, id) => { const m = src.match(new RegExp(`\\b${id}:\\s*\\{[^}]*?amount:\\s*(\\d+)`)); return m ? +m[1] : null; };
-['single', 'pack', 'cy'].forEach(id => {
+['single', 'pack', 'danji', 'cy'].forEach(id => {
   check(`${id}: 화면 결제 표(pay.js)와 같은 금액`, amt(pay, id) === C.get(id).amount, [amt(pay, id), C.get(id).amount]);
   check(`${id}: 서버 PRICE 와 같은 금액`, amt(gs.slice(gs.indexOf('const PRICE = {')), id) === C.get(id).amount);
 });
@@ -131,7 +131,7 @@ Object.keys(POST).forEach(f => { const s = read(f);
 check('지킴이 결제 뒤(내 지킴이) 브리핑 칸', read('jeonse/guard/my/index.html').includes("briefCard('watch'") && loadsCat('jeonse/guard/my/index.html'));
 check('등기 바로 확인 결제 뒤 브리핑 칸', read('jeonse/safety/index.html').includes("briefCard('read'"));
 const pv = read('premium/view/index.html');
-check('리포트 끝 브리핑 칸: 청약·단지 리포트 둘 다', (pv.match(/briefAfter\(j\);/g) || []).length === 2);
+check('리포트 끝 브리핑 칸: 청약·미래가치 리포트·단지 리포트(검증 자료)·단지 비교 패키지(검증 자료) 모두', (pv.match(/briefAfter\(j\);/g) || []).length === 4);
 ['report', 'jeonse'].forEach(g => C.LIST.filter(p => p.group === g).forEach(p => check(`유료 상품 ${p.id}: 결제 뒤 브리핑 이유가 있음`, !!BL.R[p.id])));
 const FREE = { 'jeonse/safety/index.html': 'free_jeonse', 'chungyak/price/index.html': 'free_cy', 'quiz/index.html': 'free_quiz', 'temp/index.html': 'free_temp' };
 Object.keys(FREE).forEach(f => check(`무료 결과 화면 가벼운 브리핑 칸: ${f}`, read(f).includes(`briefCard('${FREE[f]}'`) && loadsCat(f)));

@@ -135,7 +135,15 @@ const pg0 = () => require('fs').readFileSync(require('path').join(__dirname, '..
   const K = { hi: [{ a: '한효', p: 40000, up: 292.2 }, { a: '더샵', p: 342000, up: 5.2 }, { a: '직거래', p: 900000, up: 1, x: 1 }],
               drop: [{ a: '보통', p: 90000, dr: -12 }, { a: '의심', p: 50000, dr: -45, sus: 1 }, { a: '큰하락', p: 80000, dr: -25 }] };
   const pk = B.marketPicks(K);
-  check('카드 \'가장 비싼 신고가\' = 금액 1위(직거래·특수 거래 의심 제외), 목록 첫 줄 아님', pk.pricey.a, '더샵');
+  check('카드 \'가장 비싼 신고가\' = 금액 1위(직거래도 후보 — 대표 12/21 10:45), 목록 첫 줄 아님', [pk.pricey.a, pk.pricey.x], ['직거래', 1]);
+  check('직거래 1위면 그다음 중개 거래 신고가 2건(금액 순)', pk.next.map(x => x.a), ['더샵', '한효']);
+  check('특수 거래 의심은 가장 비싼 후보에서 뺌', B.marketPicks({ hi: [{ a: '더샵', p: 342000 }, { a: '의심', p: 900000, sus: 1 }] }).pricey.a, '더샵');
+  check('직거래 아니면 다음 거래 없음', B.marketPicks({ hi: [{ a: '더샵', p: 342000 }, { a: '직', p: 1, x: 1 }] }).next, []);
+  check('엔진 himax_next 가 있으면 그것을 씀', B.marketPicks({ himax: { a: '엔진', x: 1 }, himax_next: [{ a: 'n1' }] }).next.map(x => x.a), ['n1']);
+  check('다음 거래 문장(엔진 rep_next_text 와 같은 말)', B.nextText({ a: '가', b: '84㎡대', d: '가동', p: 350000, x: 1 }, [{ a: '가', b: '84㎡대', d: '가동', p: 342000, dt: 20261203 }, { sd: '서울', gn: '강남구', a: '나', b: '84㎡대', d: '나동', p: 338000, dt: 20261128 }]),
+    '중개 거래 신고가로는 34억 2,000만 원(12/3), 서울 강남구 나 84㎡대 33억 8,000만 원(11/28)이에요.');
+  check('직거래뿐이면 중개 거래 없다고', B.nextText({ a: '가', x: 1 }, []), '중개 거래 신고가는 이번에 없어요.');
+  check('브리핑 카드: 직거래 표기 + 다음 거래 줄', [pg0().includes("x.x ? ' · 직거래' : ''"), pg0().includes('B.nextText(h, pk.next)')], [true, true]);
   check('엔진 himax 가 있으면 그것을 씀', B.marketPicks(Object.assign({ himax: { a: '엔진' } }, K)).pricey.a, '엔진');
   check('카드 \'가장 큰 하락\' = 하락률 1위(특수 거래 의심 제외)', pk.drop.a, '큰하락');
   check('예측 성적: 틀린 해에 두 번 부정(−%p 덜) 안 함', [B.scoreText({ m: '2024-05', h: 2, diff: -1.23 }), B.scoreText({ m: '2024-05', h: 2, diff: 2.5 })],

@@ -165,7 +165,17 @@ const DAY = { v: 1, g: '11710', name: '송파구', sd: '서울', date: '2026-11-
   const all = o.blog.text + '\n' + o.caption.text + '\n' + JSON.stringify(o.cards);
   check('자체 검사: 뺀 문장 없음(만든 문장이 모두 자료와 맞음)', o.probs, []);
   yes('매매 건수·신고가 건수 문장', /매매는 6건이다/.test(o.blog.body) && /그중 신고가가 3건이다/.test(o.blog.body));
-  yes('직거래는 판단에서 뺌 문장', /직거래\(중개 없이 당사자끼리 한 거래\) 1건은 신고가·급매 판단에서 뺐다/.test(o.blog.body));
+  yes('직거래도 함께 세고 따로 밝힘 문장(대표 12/21)', /직거래\(중개 없이 당사자끼리 한 거래\)가 1건 있다\. 빼지 않고 함께 셌고, 직거래는 따로 밝혔다/.test(o.blog.body));
+  /* 대표 12/21 10:45 '직거래라고 표기하고 그다음 거래들도 언급' — 가장 비싼 신고가·거래가 직거래일 때 */
+  {
+    const xr = [{ d: '잠실동', a: '가', b: '84㎡대', p: 350000, dt: '20261203', hi: 1, pm: 300000, pmd: '20250101', x: 1 }, { d: '잠실동', a: '나', b: '84㎡대', p: 342000, dt: '20261203', hi: 1, pm: 300000, pmd: '20250101' }, { d: '잠실동', a: '다', b: '59㎡대', p: 200000, dt: '20261201' }];
+    const ox = PT.compose({ src: PT.source(Object.assign({}, DAY, { trades: xr, urgent: [] }), 'day'), bundle: { g: '11710' }, areaName: '송파구', card: null, seed: 1 });
+    check('직거래 대표: 자체 검사 문제 없음', ox.probs, []);
+    yes('가장 비싼 신고가 (직거래) + 중개 거래 신고가', /가장 비싼 신고가는 가 84㎡대 35억 원\(직거래\)이다\..*중개 거래 신고가로는 나 84㎡대 34억 2,000만 원\(2026\.12\.03\)이다\./.test(ox.blog.body));
+    yes('가장 비싼 거래 (직거래) + 중개 거래로는', /가장 비싼 거래는 가 84㎡대 35억 원\(직거래\)이다\. 중개 거래로는 나 84㎡대 34억 2,000만 원\(2026\.12\.03\), 다 59㎡대 20억 원\(2026\.12\.01\)이다\./.test(ox.blog.body));
+    yes('직거래 1위인데 표기 없으면 뺌', !PT.claimCheck(['가장 비싼 신고가는 가 84㎡대 35억 원이다.'], { rows: xr, urg: [] }).kept.length);
+    yes('다음 중개 거래 금액이 틀리면 뺌', !PT.claimCheck(['중개 거래 신고가로는 20억 원(2026.12.01)이다.'], { rows: xr, urg: [] }).kept.length);
+  }
   yes('특수 거래 의심·비교 거래 적음 안내', /특수 거래 의심 1건/.test(o.blog.body) && /비교 거래가 적은 신고가 1건/.test(o.blog.body));
   yes('가장 비싼 신고가 = 의심 뺀 값', /가장 비싼 신고가는 리센츠 84㎡대 28억 원이다/.test(o.blog.body), o.blog.body);
   yes('가장 많이 오른 곳 = 비교 거래 적음 뺀 값', /가장 많이 오른 곳은 헬리오시티 84㎡대\(\+6\.5%\)/.test(o.blog.body));
@@ -216,14 +226,14 @@ const DAY = { v: 1, g: '11710', name: '송파구', sd: '서울', date: '2026-11-
     const h = rd(f);
     yes(f + ': 검색 제외', h.includes('<meta name="robots" content="noindex">'));
     yes(f + ': 꺼져 있으면 준비 중', /id="closed"/.test(h) && /PT\.on\(\)/.test(h));
-    yes(f + ': pro-tools-core 불러옴', /assets\/pro-tools-core\.js\?v=4/.test(h));
+    yes(f + ': pro-tools-core 불러옴', /assets\/pro-tools-core\.js\?v=6/.test(h));
     yes(f + ': 이전으로 줄', /assets\/back\.js/.test(h));
     yes(f + ': 무료 체험 문구 없음', !/무료 체험/.test(h));
   });
   const sm = rd('sitemap.xml');
   yes('sitemap 에 없음', !/agent\/pro/.test(sm));
   const sw = rd('sw.js');
-  yes('sw: 새 화면·파일 저장 목록', ['./agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=4', './assets/pro-tools.css?v=3'].every(x => sw.includes(`'${x}'`)));
+  yes('sw: 새 화면·파일 저장 목록', ['./agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=6', './assets/pro-tools.css?v=3'].every(x => sw.includes(`'${x}'`)));
   /* 다른 화면 어디에도 링크 없음(꺼져 있는 동안) */
   const linked = ['index.html', 'agent/index.html', 'agent/my/index.html', 'dongne/index.html'].filter(f => fs.existsSync(path.join(ROOT, f)) && /agent\/pro\//.test(rd(f)));
   check('다른 화면에 링크 없음', linked, []);

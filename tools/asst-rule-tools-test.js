@@ -78,7 +78,7 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const post = async b => { seen.push(b); if (b.action === 'llmStatus') return { ok: true, live: true };
     k++;
     if (k === 1) return { ok: true, step: 'tool', tier: 'luna', model: 'gpt-6-luna', won: 0.3, calls: [{ call_id: 'a', name: 'calc_card', arguments: JSON.stringify({ q: '증여세 10억 아파트 성년 자녀 한 명' }) }, { call_id: 'b', name: 'calc_card', arguments: JSON.stringify({ q: '증여세 12억 아파트 성년 자녀 한 명' }) }], items: [{ role: 'user', content: 'x' }] };
-    if (k === 2) { const o = b.items.filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output)); return { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.4, text: `증여세는 ${o[0].value.nums[0].v}예요. 다른 금액은 9억 원이면 1억 7천만 원쯤이에요.` }; }
+    if (k === 2) { const o = b.items.filter(i => i.type === 'function_call_output').map(i => JSON.parse(i.output)); return { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.4, text: `증여세는 ${o[0].value.nums[0].v}예요. 다른 금액은 9억 원이면 증여세는 1억 7천만 원쯤이에요.` }; }
     return { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.2, text: '증여세는 2억 1,825만 원이에요. 다른 금액도 계산해 볼까요?' };
   };
   const gw = LLM.create({ on: true, provider: 'server', mockFallback: true, code: 'jdj-test-2026', dev: 'abcdefgh12345678', post });

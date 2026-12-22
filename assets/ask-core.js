@@ -255,12 +255,12 @@
   }
 
   /* ---------- 비교 값 ---------- */
-  /** 실거래 평균(직거래 제외): 자료 마지막 3개월, 거래가 없으면 최근 12개월. u[11] = [계약일, 전용, 층, 금액, 유형, 신고가] */
+  /** 실거래 평균(직거래 포함, 대표 지시 12/21): 자료 마지막 3개월, 거래가 없으면 최근 12개월. u[11] = [계약일, 전용, 층, 금액, 유형, 신고가] */
   function avgDeal(u, months) {
     const t = (u && u[11]) || [], n = months.length; if (!n) return null;
     for (const span of [3, 12]) {
       const from = String(months[Math.max(0, n - span)]), to = String(months[n - 1]);
-      const pick = t.filter(x => x[4] !== 1 && String(x[0]).slice(0, 6) >= from && String(x[0]).slice(0, 6) <= to && x[3] > 0);
+      const pick = t.filter(x => String(x[0]).slice(0, 6) >= from && String(x[0]).slice(0, 6) <= to && x[3] > 0);
       if (pick.length) return { v: Math.round(pick.reduce((s, x) => s + x[3], 0) / pick.length / 100) * 100, n: pick.length, from, to, span };
     }
     return null;
@@ -385,7 +385,7 @@
       const ht = src.ht;
       if (ht) ht.months.forEach((m, i) => { if (ht.s[i] > 0) line.set(m, ht.s[i]); });
       else if (src.u && src.u[6]) src.months.forEach((m, i) => { const v = src.u[6][i]; if (v > 0) line.set(String(m), M().toPrice(v, src.u[4])); });
-      for (const t of ((src.u && src.u[11]) || [])) if (t[4] !== 1 && t[3] > 0) dots.push([ym(t[0]), t[3], t[0]]);
+      for (const t of ((src.u && src.u[11]) || [])) if (t[3] > 0) dots.push([ym(t[0]), t[3], t[0]]);
     } else if (tab === 'jeonse') {
       const ht = src.ht;
       if (ht) ht.months.forEach((m, i) => { if (ht.j[i] > 0) line.set(m, ht.j[i]); });

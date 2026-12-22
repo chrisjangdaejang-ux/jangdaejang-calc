@@ -15,6 +15,9 @@ const cases=[
  ['final','08:03','cancelled','hold'],
  ['workflow_dispatch','08:03','success','go'],
  ['push','07:59','success','skip'],
+ ['workflow_dispatch','07:45','success','wait'],
+ ['workflow_dispatch','07:08','success','skip'],
+ ['workflow_dispatch','07:45','failure','hold'],
  ['final','21:00','success','skip']
 ];
 for(const [phase,time,gate,act] of cases){
@@ -24,4 +27,4 @@ for(const [phase,time,gate,act] of cases){
  if(act==='wait')assert.equal(r.ms,900000);
 }
 assert.equal(gatePlan({phase:'workflow_dispatch',mode:'plain',now:0}).act,'go');
-console.log('P0 #196 gate fail-closed: 14 checks passed (no network)');
+console.log('P0 #196 gate fail-closed: 17 checks passed (no network)');

@@ -128,7 +128,8 @@
         if (ld && ld.price > 0) { sm = Object.assign({}, sm, { price: ld.price, at: String(ld.at), stale: true }); lastOnly = true; }
       }
       if (!sm || !sm.price) return { ok: false, why: 'nodata' };
-      const all = E.M.trades(u) || [], tr = all.slice(0, 3);
+      const TLr = root.JDJ_TLIST || req('./trade-list.js'), ur = TLr && TLr.tradesWithRecent ? Object.assign(u.slice(), { 11: TLr.tradesWithRecent(u) }) : u;   // 이번 달(신고 중) 계약까지(대표 12/20, price_recent)
+      const all = E.M.trades(ur) || [], tr = all.slice(0, 3);
       /* 신고가 질문(실제 AI 대량 시험 12/10 M0157 '최근에 신고가 나왔어?'에 답하지 못함): 자료에 있는 이 평형 거래 중 가장 높은 값과 날짜 · 가장 최근 거래가 그 값인지 */
       const hi = all.reduce((m, x) => (x && +x.amt > (m ? +m.amt : 0) ? x : m), null), first = all.length ? all[all.length - 1] : null;
       const JS = await jeonseOf(dj, u[3], { price: sm.price, at: sm.at, lastOnly }, E).catch(() => null);
@@ -433,7 +434,7 @@
         if (a.acc_years != null) { const y = +a.acc_years, p = y < 0.5 ? 1 : y < 1 ? 2 : Math.min(17, Math.floor(y) + 2); rows.push(`청약통장 가입 ${y}년 → ${p}점(최대 17점)`); sum += p; max += 17; basis.push('청약통장 가입 기간: 6개월 미만 1점, 6개월~1년 2점, 이후 1년마다 1점, 15년 이상 17점'); }
         const left = a.acc_years == null ? ' — 청약통장 가입 기간 점수(1~17점)를 더하면 총점이에요' : '';
         return { ok: true, value: { head: `${rows.join(' · ')}${rows.length > 1 ? ` — 이 항목들 합계 ${sum}점(${max === 84 ? '' : `최대 ${max}점, `}총점 만점 84점)` : ' (총점 만점 84점)'}${left}`, say: rows[0] ? `답 첫 문장에 '${rows[0].replace(/\(최대 \d+점\)/, '')}'처럼 항목 점수를 숫자로 말하세요` : '', rows, partial: a.acc_years == null || a.nohome_years == null || a.deps == null, total: sum },
-          basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요'],
+          basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요', '무주택 기간은 본인과 세대원(배우자 포함) 모두 집이 없어야 인정돼요 — 가점은 당첨 가능성에만 쓰이고 계약금·중도금 같은 납부액은 바꾸지 않아요'],
           src: [{ t: '청약홈 청약 가점 계산', url: 'https://www.applyhome.co.kr/' }] };
       }
       const b = Object.assign({}, a), m = String(a.married || '').trim();
@@ -656,9 +657,18 @@
   function zoneLim(zone) { const z = String(zone || '').replace(/\s/g, ''); for (const k of Object.keys(ZONE_LIM)) if (z.indexOf(k) >= 0) return { zone: k, bcr: ZONE_LIM[k][0], far: ZONE_LIM[k][1] }; return null; }
   /** 법정 상한으로 본 지을 수 있는 규모(면적 ㎡) — 상한일 뿐 실제 허용치는 조례·계획에 따름 */
   function buildable(zone, area) { const L = zoneLim(zone); if (!L) return null; const a = +area > 0 ? +area : 0; return Object.assign(L, a ? { land: a, foot: Math.floor(a * L.bcr / 100), floor: Math.floor(a * L.far / 100) } : {}); }
-  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함)로 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
+  TOOLS.parcel_info = { t: '땅·주택 공적 정보(공시지가·개별주택가격·토지이용계획)', d: '주소(도로명 또는 지번, 시·구·동까지 포함 — 사용자 글에서 번지가 ○로 가려져 보여도 보이는 그대로 넣으면 집예보가 원래 주소로 조회)로 그 필지·건물의 근거 묶음(대상 물건·인근 유사 실거래·추정·누락)과 그 필지의 개별공시지가(연도별 ㎡당), 단독·다가구 개별주택가격(연도별), 토지특성(면적·지목·용도지역·이용상황·지형·도로접면), 토지이용계획(용도지역·지구·구역 규제), 건축물대장의 큰 건물 한 동(주용도·구조·연면적·사용승인 연도)과 상가·사무실·공장 건물 시가표준액 추정(재산세·증여 취득세 기준값)을 국토교통부·행정안전부 공적 자료로 확인해요. 사용자가 말한 주소만 넣고 지어내지 마세요. 공시가격은 세금 기준값이지 시세가 아니라고 함께 말하세요.',
     args: { addr: { type: 'addr', req: 1 } },
     async run(a, E) {
+      /* 근거 묶음(대표 12/21 22:53 '외부 AI 가 직접 이해하고 집예보 수치만 넣으면 된다' — engine #464): 같은 조회·같은 동네 실거래·추정을 assets/asst-parcel.js 로.
+         AI 에는 지번 없는 근거 묶음(value)만, 화면 표(tradeTables)는 답 칸에 붙음. E.parcelLegacy 면 예전 공시 정보 카드 */
+      const APX = !(E && E.parcelLegacy) && (root.JDJ_APARCEL || (typeof require === 'function' ? (() => { try { return require('./asst-parcel.js'); } catch (e) { return null; } })() : null));
+      if (APX && E && (E.landAddrFull || typeof window !== 'undefined')) {
+        const B = await APX.build(String(a.addr) + ' 시세', E).catch(() => null);
+        if (B && B.rewrite) return { ok: false, why: 'apt', need: ['danji'], value: { msg: `이 주소는 아파트 단지예요. danji_find·recent_trades 로 "${B.rewrite.replace(/\s*시세$/, '')}" 단지 시세를 확인하세요.` } };
+        if (B && B.fail === 'notfound') return { ok: false, why: 'need', need: ['addr'], value: { msg: '주소를 찾지 못했어요 — 시·군·구와 동·리, 번지(또는 도로명·건물 번호)를 함께 알려 주세요' } };
+        if (B && B.pre) { const h = B.msgs[0].hy; return { ok: true, value: Object.assign({}, B.pre.r.value, { links: h.links || [] }), tradeTables: h.tradeTables, links: h.links || [], asOf: (h.asOf || []).join(' · '), src: h.src || [], basis: ['국토교통부 건축물대장·실거래가 신고 자료 — 집예보 조회(지번 가림)'], parcelSt: B.st, parcelAsk: String(h.t || '').split('\n\n').pop() }; }
+      }
       const F = (E && E.landAddr) || (async addr => { const r = await fetch(API0() + '?action=landAddr&addr=' + encodeURIComponent(addr)); return r.ok ? r.json() : null; });
       let j = null; try { j = await F(a.addr); } catch (e) { j = null; }
       if (!j) return { ok: false, why: 'fail' };

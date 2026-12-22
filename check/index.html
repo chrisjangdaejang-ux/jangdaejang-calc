@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<script src="../assets/check-core.js?v=7"></script>
+<script src="../assets/check-core.js?v=14"></script>
 <script>/* 공유하기(안드로이드 [공유] → [집예보])로 받은 글: 다른 스크립트(통계 포함)가 주소를 읽기 전에 꺼내 두고, 주소창에서 바로 지워요(금액이 주소에 남지 않게). 서버·통계로 보내지 않아요. */
 (function () { try { var r = window.JDJ_CHECK.readShare(location.search, location.pathname, location.hash); if (r.text) { window.__JDJ_SHARED = r.text; history.replaceState(null, '', r.clean); } } catch (e) {} })();</script>
 <link rel="manifest" href="../manifest.webmanifest">
@@ -25,15 +25,15 @@
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/pwa.js?v=5" defer></script>
-<script src="../assets/reg-zones.js?v=2"></script>
+<script src="../assets/reg-zones.js?v=3"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
-<script src="../assets/mine-core.js?v=27"></script>
-<script src="../assets/ask-core.js?v=17"></script>
-<script src="../assets/ask.js?v=24"></script>
-<script src="../assets/price-sheet.js?v=34"></script>
+<script src="../assets/mine-core.js?v=29"></script>
+<script src="../assets/ask-core.js?v=18"></script>
+<script src="../assets/ask.js?v=26"></script>
+<script src="../assets/price-sheet.js?v=37"></script>
 <script src="../assets/plain-words.js?v=23"></script>
-<script src="../assets/products.js?v=8"></script>
-<script src="../assets/land-core.js?v=2"></script>
+<script src="../assets/products.js?v=11"></script>
+<script src="../assets/land-core.js?v=3"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -324,10 +324,12 @@ async function findApt(query, locationHint) {
      (화면 실사용 시험 12/19: 대전 목동 평화 1억 2,400 → 서울 목동 평화로 '약 92% 낮은 편'). 이때도 전국 목록에서 같은 동·이름 단지를 더 찾아 후보로 보여 줘요 */
   /* 이미 찾은 단지가 있을 때는 '다른 시·군·구'의 '이름이 똑같은' 단지만 더해요(같은 동네 비슷한 이름 단지까지 더하면 바로 고르던 것도 묻게 됨 — 화원삼주타운·대송현대2) */
   const wideOnly = byKey.size > 0, haveCodes = new Set([...byKey.values()].map(d => d.code));
-  if ((dong || sgg) && (!byKey.size || (dong && !sgg && !sido))) {
+  /* 이름이 똑같은 단지를 못 받았으면(글 '가락타운2' → 이름 찾기가 '가락타운3'만 줌 — 화면 실사용 시험 12/22) 같은 시·군·구 안의 이름이 똑같은 단지도 찾아 더해요 */
+  const exactIn = [...byKey.values()].some(d => normN(d.apt) === normN(locationHint.name));   // 별명으로만 맞은 단지('가락타운3' 별명 '가락타운2')는 셈하지 않음
+  if ((dong || sgg) && (!byKey.size || (dong && !sgg && !sido) || (locationHint.name && !exactIn))) {
     const A = window.JDJ_ASK, nameGroups = await A.nameGroups().catch(() => null);
     const light = nameGroups ? CK.inRegion([...nameGroups.values()], { dong, sgg }, locationHint.name, sggName).filter(d => matchesPlace(d) && matchesNumber(d))
-      .filter(d => !wideOnly || (!haveCodes.has(d.code) && normN(d.apt) === normN(locationHint.name))).slice(0, 6) : [];
+      .filter(d => !wideOnly || ((!haveCodes.has(d.code) || !exactIn) && normN(d.apt) === normN(locationHint.name))).slice(0, 6) : [];
     const sds = [...new Set(light.map(d => d.sd).filter(Boolean))];
     if (sds.length && A.loadSido) await Promise.all(sds.map(sd => A.loadSido(sd).catch(() => null)));
     const G = (A.groups && A.groups()) || new Map();
@@ -340,11 +342,17 @@ async function findApt(query, locationHint) {
   /* 글에 쓴 지역(동·읍·면·리 / 시·군·구) 안에서 이름·차수가 맞는 단지가 딱 하나면 바로 고름(화면 실사용 시험 12/17: '[당산동] 강변래미안'도 매번 직접 골라야 했음) */
   const inReg = (dong || sgg) ? CK.inRegion(list, { dong, sgg }, locationHint.name, sggName) : [];
   if (inReg.length === 1 && list[0] !== inReg[0]) { list.splice(list.indexOf(inReg[0]), 1); list.unshift(inReg[0]); }
+  /* 이름이 맞는 단지가 여럿이면(다른 도시 같은 동·같은 이름 — 대전 중구 '용두'·서울 '용두아파트') 그 단지들을 이름이 전혀 다른 같은 동 단지보다 먼저 보여 줘요
+     (화면 실사용 시험 12/22: '용두동 용두' → 맨 위가 광주 '이안광주첨단아파트'이고 '용두'는 8개 중 7번째였음) */
+  if (inReg.length > 1) { const ord = CK.nameFirst(list, inReg); list.length = 0; list.push(...ord); }
   /* 그 지역에 비슷한 이름이 여럿이어도(화원태왕타운·화원삼주타운, 대송현대1·2, 푸른마을2·3·4) 글에 쓴 이름과 똑같은 단지가 딱 하나면 그것을 바로 골라요
      (화면 실사용 시험 12/19: 맨 위 후보가 다른 단지라 사람이 잘못 누르기 쉬웠음) */
-  const exact = inReg.length > 1 && locationHint.name ? inReg.filter(d => [d.apt].concat(d.al || []).some(n => normN(n) === normN(locationHint.name))) : [];
+  const exactApt = inReg.length > 1 && locationHint.name ? inReg.filter(d => normN(d.apt) === normN(locationHint.name)) : [];   // 본 이름이 똑같은 단지를 별명이 같은 단지보다 먼저(12/22 가락타운2)
+  const exact = exactApt.length ? exactApt : inReg.length > 1 && locationHint.name ? inReg.filter(d => [d.apt].concat(d.al || []).some(n => normN(n) === normN(locationHint.name))) : [];
   if (exact.length === 1 && list[0] !== exact[0]) { list.splice(list.indexOf(exact[0]), 1); list.unshift(exact[0]); }
-  const selected = selectionIsClear ? list[0] : inReg.length === 1 ? inReg[0] : exact.length === 1 ? exact[0] : null;
+  let selected = selectionIsClear ? list[0] : inReg.length === 1 ? inReg[0] : exact.length === 1 ? exact[0] : null;
+  /* 글 이름 끝 번호('가락타운2')와 고른 단지 번호('가락타운3')가 다르면 바로 고르지 않고 물어요(화면 실사용 시험 12/22) */
+  if (selected && (!CK.tailNumOk(locationHint.name, [selected.apt].concat(selected.al || [])) || CK.tailNumClash(locationHint.name, selected.apt))) selected = null;   // 본 이름 번호가 다르면 별명이 맞아도 물어요
   S.hint = (r && r.hint) || null;
   return { list: list.slice(0, 8), selected };
 }
@@ -545,7 +553,8 @@ async function readText(text, auto) {
   S.parsed = p; S.item = null;
   stat('feature_use', { feature: 'check_paste' });
   /* 이름에 '빌라'가 든 아파트(실거래 아파트 자료의 '대우빌라' 등 — 실사용 시험 12/17 통영): 그 지역 아파트 자료에 이름이 맞는 단지가 있으면 아파트로 */
-  if (p.type === 'villa' && S.t === 'apt' && p.name && (p.dong || p.sgg) && !/다세대|연립|도시형/.test(text)) {
+  /* 단, '드림하우스 빌라 전세'처럼 '빌라'를 따로 띄어 쓴 글은 사용자가 종류를 밝힌 것이라 빌라 그대로(12/20 화면 실사용 시험 — 용산 효창동) */
+  if (p.type === 'villa' && S.t === 'apt' && p.name && (p.dong || p.sgg) && !/다세대|연립|도시형/.test(text) && !/(?:^|[\s,·/(\[])빌라(?=[\s,·/)\]]|$)/.test(text)) {
     try { const res0 = await findApt(aptQuery(p), p); if (res0 && res0.list.length && CK.inRegion(res0.list.slice(0, 3), { dong: p.dong, sgg: p.sgg }, p.name, sggName).length) p.type = 'apt'; } catch (e) {}
   }
   if (p.type !== S.t && (auto || S.t === 'apt')) setType(p.type, true);
@@ -578,14 +587,26 @@ async function readText(text, auto) {
       setMode('pick'); fillRegion();
       if (!g) msg('시·군·구를 골라 주세요. 그다음 아래 칸을 확인해 주세요.');
     } else {
-      await ix(); const g = guessSgg(p.sgg, text); if (g) S.region = { sd: sidoOf(g), g };
+      await ix(); let g = guessSgg(p.sgg, text), fd = null; if (!g && p.dong) { fd = await sggFromDong(p.dong, text); g = fd.g; } if (g) S.region = { sd: sidoOf(g), g };
       $('dq').value = p.name || p.dong || ''; setMode('pick'); await fillRegion();
-      if (!g) msg('시·군·구를 고른 뒤 건물 이름으로 찾아 주세요.');
+      if (!g) msg(fd && fd.many.length ? `${p.dong}은(는) ${fd.many.map(c => { const sd = (S.ix.sido.find(x => x.name === S.ix.sgg[c].sido) || {}).short || ''; return sggName(c).startsWith(sd) ? sggName(c) : sd + ' ' + sggName(c); }).join(', ')}에 있어요. 시·군·구를 고른 뒤 건물 이름으로 찾아 주세요.` : '시·군·구를 고른 뒤 건물 이름으로 찾아 주세요.');
       else { let n = 0; const wait = () => S.doc ? search() : (++n < 50 && setTimeout(wait, 200)); setTimeout(wait, 200); }
     }
   }
 }
 /* 글 속 '강남구' 같은 낱말 → 구 코드(이름이 같은 구가 여러 곳이면 시·도 낱말로 가리고, 그래도 여럿이면 고르지 않음) */
+/* 시·군·구 없이 동·읍·면·리만 쓴 오피스텔·빌라 글('법환동 오피스텔 더프라임', '수안보면 온천리 오피스텔 현대리조텔' — 화면 실사용 시험 12/20·12/21):
+   전국 단지 목록에서 그 동이 있는 시·군·구가 딱 한 곳이면 그곳(반곡동처럼 원주·세종 두 곳이면 고르지 않음) */
+async function sggFromDong(dong, text) {
+  const A = window.JDJ_ASK; if (!A || !A.nameGroups || !S.ix) return { g: '', many: [] };
+  const NG = await A.nameGroups().catch(() => null); if (!NG) return { g: '', many: [] };
+  const sds = S.ix.sido.filter(s => (text || '').includes(s.short) || (text || '').includes(s.name)).map(s => s.name);
+  const find = w => { const codes = new Set(); for (const d of NG.values()) if (d && d.code && S.ix.sgg[d.code] && CK.dongHit(d.dong, w) && (!sds.length || sds.includes(S.ix.sgg[d.code].sido))) codes.add(d.code); return [...codes]; };
+  /* '수안보면 온천리'에 아파트가 없으면 읍·면('수안보면')으로 */
+  let cs = find(dong); const em = String(dong).split(' ')[0];
+  if (!cs.length && em !== dong && /(읍|면)$/.test(em)) cs = find(em);
+  return { g: cs.length === 1 ? cs[0] : '', many: cs.length > 1 && cs.length <= 4 ? cs : [] };
+}
 function guessSgg(word, text) {
   if (!S.ix) return '';
   /* 시·군·구가 하나뿐인 시·도('세종시 보람동' — 글에 구 낱말이 없음, 화면 실사용 시험 12/18) */
@@ -842,7 +863,8 @@ async function evalBld(o) {
   const isO = S.t === 'offi';
   if (!isO && !S.villaTo) { const vi = await Jn(DATA + 'villa/index.json'); S.villaTo = vi && vi.to ? String(vi.to) : lastYm(); }
   const vto = isO ? String(doc.to || lastYm()) : S.villaTo;
-  const area = o.area > 0 ? o.area : +u.a || 0;
+  const ag = o.area > 0 ? null : CK.bldAreaGuess(u, isO ? 'offi' : 'villa', o);
+  const area = o.area > 0 ? o.area : ag ? ag.area : +u.a || 0;
   if (!(area > 0)) { $('res').innerHTML = ''; $('fmsg').textContent = '전용 ㎡를 넣어 주세요.'; return; }
   const own = CK.normTrades(isO ? u.t : u.tr, isO ? 'offi' : 'villa'), fl = { floor: o.floor };
   const spans = isO ? [6, 12] : [6, 12, 36];
@@ -857,6 +879,8 @@ async function evalBld(o) {
   const jl = (u.jl || []).map(t => ({ ym: String(t[0]).slice(0, 6), area: +t[1], dep: +t[3] })).filter(t => t.area > 0 && t.dep > 0 && t.ym >= CK.ymAdd(vto, -11));
   const jeon = jl.length ? Math.round(CK.median(jl.map(t => t.dep / t.area)) * area) : 0;
   const nm = bldName(u), who = `${esc(nm)} · ${esc(exclusiveLabel(area, S.parsed && S.parsed.area))}${o.floor ? ' · ' + o.floor + '층' : ''}`;
+  /* 면적을 안 넣었는데 한 건물에 여러 면적이 있으면 가격이 가장 가까운 면적으로 보고 알려 줌(화면 실사용 시험 12/21 '내당동 한샘하이빌 전세 9,400만' → 전용 15.9㎡로 보고 '211% 높은 편·전세가율 508%') */
+  if (ag) $('fmsg').textContent = `전용면적을 넣지 않아 이 건물 거래 중 가격이 가장 가까운 전용 ${ag.area}㎡로 봤어요(이 건물 면적 ${ag.all.join('·')}㎡). 다르면 전용 ㎡를 넣어 주세요.`;
   const tag = scope === 'dong' ? `이 건물 거래가 적어 ${u.d} 비슷한 면적(±20%) ${T_KO[S.t]} 거래로 계산했어요` : (r && r.months > 6 ? `최근 6개월 거래가 ${CK.MIN_DEALS}건이 안 돼 ${r.months}개월로 넓혔어요` : '');
   S.last = { o, r, area };
   let html = '';

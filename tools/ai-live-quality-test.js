@@ -55,7 +55,7 @@ const KN = (users, t) => HY.knownOf(t || '다시', { users, turns: [] }).replace
   check("날짜 '2026.02.12' → '2026년 2월 12일 4억 1,500만 원' 문장 유지", !LG.numGuard('최고가는 2026년 2월 12일 4억 1,500만 원(9층)이에요.', src).dropped.length);
   check("'202609' → '2026년 9월' 유지", !LG.numGuard('가장 최근 거래는 2026년 9월이에요.', src).dropped.length);
   check('근거 없는 숫자는 그대로 지움(1,100만 원 차이·31억)', LG.numGuard('최고가보다 1,100만 원 낮아요. 내년엔 31억이에요.', src).dropped.length === 2);
-  check("'2026.02'가 소수 2026.02로 잘못 들어가 '2026.02'·'0.02' 같은 숫자를 허용하지 않음", LG.numGuard('수익률은 0.02%예요.', src).dropped.length === 1);
+  check("'2026.02'가 소수 2026.02로 잘못 들어가 '2026.02'·'0.02' 같은 숫자를 허용하지 않음", LG.numGuard('집예보 자료로 수익률은 0.02%예요.', src).dropped.length === 1);
 
   /* ④ 새 서버 → 구글 서버 전환 */
   {

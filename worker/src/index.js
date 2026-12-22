@@ -14,11 +14,12 @@ export { Ledger } from './ledger.js';
 import { histOp, HIST } from './chatstore.js';
 import { morning, omTest, omAckCheck, ready as omReady } from './morning.js';
 import { replies } from './reply.js';
+import { txFile } from './txfile.js';
 export { ChatStore } from './chatstore.js';
 
 const S0 = makeEnv({ props: {}, dirty: new Set(), cache: new Map(), alerts: [], salt: '' });   // 순수 함수만 씀(지시문·가리기·요청 본문·응답 읽기)
-const WK_VERSION = 'wk9';   // wk9 대표 원고 알림 기기 수신 확인 점검 — 발송 뒤 10분 넘게 휴대폰 수신 확인(서버 v185 pushAck)이 없으면 원고마다 한 번 운영 메일(대표 12/20 09:00) · wk8 고객 제보 회신(두 AI 교차 검증 통과분)을 제보한 기기에 알림으로(09~21시, engine #410) · wk7 대표 휴대폰 시험 알림(10분 실행이 요청을 가져가 08:00 과 같은 길로)·발송 전 '보내는 중' 칸·07:30 원고 점검(대표 12/18 16:35) · wk6 모든 사용자 공용 아침 원고(daily-msg.json)도 08:00 직접 발송(대표 12/18 13:02) · wk5 대표 아침 비서톡 08:00 직접 발송(원고를 알림에 실어 — morning.js, 대표 12/18) · wk4 일반 공개(코드 없는 방문자·대표 기기)도 이 서버에서 — 하나의 월 예산 · wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
-const FIRST_BYTE_MS = 20000, TOTAL_MS = 60000;
+const WK_VERSION = 'wk11';   // wk11 필지 공시 자료 GET /vw/land(브이월드 — 한국 데이터센터, 비밀값 VWORLD_KEY, #493) · wk10 거래 원자료 보관 파일 읽기 전용 GET /tx/…·/silv/… (R2 jipyebo-data, calc #454 대표 12/20 20:59) · wk9 대표 원고 알림 기기 수신 확인 점검 — 발송 뒤 10분 넘게 휴대폰 수신 확인(서버 v185 pushAck)이 없으면 원고마다 한 번 운영 메일(대표 12/20 09:00) · wk8 고객 제보 회신(두 AI 교차 검증 통과분)을 제보한 기기에 알림으로(09~21시, engine #410) · wk7 대표 휴대폰 시험 알림(10분 실행이 요청을 가져가 08:00 과 같은 길로)·발송 전 '보내는 중' 칸·07:30 원고 점검(대표 12/18 16:35) · wk6 모든 사용자 공용 아침 원고(daily-msg.json)도 08:00 직접 발송(대표 12/18 13:02) · wk5 대표 아침 비서톡 08:00 직접 발송(원고를 알림에 실어 — morning.js, 대표 12/18) · wk4 일반 공개(코드 없는 방문자·대표 기기)도 이 서버에서 — 하나의 월 예산 · wk3 /vwprobe — 브이월드 해외 접속 차단 우회 확인(#316)
+const FIRST_BYTE_MS = 20000, TOTAL_MS = 100000;   // 12/22 답 전체(일반 ChatGPT 길이 — 출력 최대 4,000 토큰)까지 기다림
 const enc = new TextEncoder();
 
 /* ---------- 주소 확인(CORS) ---------- */
@@ -272,11 +273,38 @@ async function vwProbe(req) {
   return o;
 }
 
+/* wk11 필지 공시 자료(#493 — 대표 12/21: 공시지가·토지특성·토지이용계획): 구글 서버(미국)에서는 브이월드가 막혀 있어, 한국 사용자가 부르면 가까운 데이터센터(보통 ICN)에서
+   브이월드 데이터 API 를 대신 부름. 비밀값 VWORLD_KEY(Cloudflare 대시보드에 대표가 한 번 넣음), 등록 주소 VWORLD_DOMAIN(없으면 github.io). 받은 PNU 는 저장·기록하지 않음.
+   GET /vw/land?pnu=19자리 → { ok, colo, feat:{…}, price:[[연도, 원/㎡]], use:[[이름, 포함/저촉]] } · 키가 없으면 { ok:false, why:'nokey' } */
+const VW_LAND = { feat: ['getLandCharacteristics', ['stdrYear', 'lndpclAr', 'lndcgrCodeNm', 'prposArea1Nm', 'prposArea2Nm', 'ladUseSittnNm', 'tpgrphHgCodeNm', 'tpgrphFrmCodeNm', 'roadSideCodeNm', 'pblntfPclnd']],
+  price: ['getIndvdLandPriceAttr', ['stdrYear', 'pblntfPclnd']], use: ['getLandUseAttr', ['prposAreaDstrcCodeNm', 'cnflcAtNm']] };
+async function vwLand(url, env, req) {
+  const pnu = String(url.searchParams.get('pnu') || '').replace(/\D/g, '');
+  if (pnu.length !== 19) return { ok: false, why: 'pnu' };
+  if (!env || !env.VWORLD_KEY) return { ok: false, why: 'nokey' };
+  const host = String((env && env.VWORLD_DOMAIN) || 'chrisjangdaejang-ux.github.io');
+  const one = async k => { const d = VW_LAND[k]; try {
+      const r = await fetch('https://api.vworld.kr/ned/data/' + d[0] + '?key=' + encodeURIComponent(env.VWORLD_KEY) + '&domain=' + encodeURIComponent(host) + '&pnu=' + pnu + '&format=json&numOfRows=50&pageNo=1', { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return { err: 'http' + r.status };
+      const j = await r.json(); let arr = null; (function f(o, n) { if (!o || typeof o !== 'object' || n > 4 || arr) return; if (Array.isArray(o.field)) { arr = o.field; return; } Object.keys(o).forEach(x => f(o[x], n + 1)); })(j, 0);
+      return { rows: (arr || []).map(x => { const y = {}; d[1].forEach(c => { if (x[c] !== undefined && x[c] !== '') y[c] = x[c]; }); return y; }) };
+    } catch (e) { return { err: String((e && e.name) || 'fail').slice(0, 30) }; } };
+  const [fe, pr, us] = await Promise.all([one('feat'), one('price'), one('use')]);
+  const by = rows => { const m = {}; (rows || []).forEach(x => { const y = String(x.stdrYear || ''); if (y) m[y] = x; }); return Object.keys(m).sort().map(y => m[y]); };
+  const f = fe.rows ? by(fe.rows).pop() : null;
+  const o = { ok: !!(f || (pr.rows && pr.rows.length) || (us.rows && us.rows.length)), colo: String(((req && req.cf) || {}).colo || ''), err: [fe.err, pr.err, us.err].filter(Boolean) };
+  if (f) o.feat = { year: f.stdrYear, area: +f.lndpclAr || null, jimok: f.lndcgrCodeNm || '', zone: [f.prposArea1Nm, f.prposArea2Nm].filter(Boolean).join(', '), use: f.ladUseSittnNm || '', height: f.tpgrphHgCodeNm || '', shape: f.tpgrphFrmCodeNm || '', road: f.roadSideCodeNm || '', lp: +f.pblntfPclnd || null };
+  if (pr.rows) o.price = by(pr.rows).map(x => [String(x.stdrYear), +x.pblntfPclnd || null]).filter(x => x[1]).slice(-10);
+  if (us.rows) { const m = {}; us.rows.forEach(x => { const k = x.prposAreaDstrcCodeNm; if (k && !m[k]) m[k] = x.cnflcAtNm || ''; }); o.rules = Object.keys(m).slice(0, 30).map(k => [k, m[k]]); }
+  if (!o.ok) o.why = o.err.length ? 'blocked' : 'empty';
+  return o;
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') { const k = originKind(origin, env); return new Response(null, { status: k ? 204 : 403, headers: k ? cors(origin) : {} }); }
-    if (url.pathname === '/health') return json({ ok: true, v: WK_VERSION, gas: S0.SERVER_VERSION, sha: GAS_SHA.slice(0, 12), key: !!env.OPENAI_API_KEY, test: !!testTok(env), om: omReady(env) }, originKind(origin, env) ? origin : '');
+    if (url.pathname === '/health') return json({ ok: true, v: WK_VERSION, gas: S0.SERVER_VERSION, sha: GAS_SHA.slice(0, 12), key: !!env.OPENAI_API_KEY, test: !!testTok(env), om: omReady(env), tx: !!(env && env.TXB) }, originKind(origin, env) ? origin : '');
     if (req.method === 'POST' && url.pathname === '/chat') {
       try { return await handleChat(req, env, ctx); } catch (e) { return json(fail('server'), originKind(origin, env) ? origin : ''); }
     }
@@ -284,7 +312,9 @@ export default {
       try { return await handleHist(req, env, url.pathname.slice(6)); } catch (e) { return json(fail('server'), originKind(origin, env) === 'site' ? origin : '', 500); }
     }
     if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
+    if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(tx|silv)\//.test(url.pathname)) return txFile(req, env, ctx, originKind(origin, env) ? cors(origin) : {});   // wk10 보관 거래 파일(읽기 전용)
     if (req.method === 'GET' && url.pathname === '/vwprobe') return json(await vwProbe(req), '');   // wk3 공개(값·키 없음)
+    if (req.method === 'GET' && url.pathname === '/vw/land') return json(await vwLand(url, env, req), originKind(origin, env) ? origin : '');   // wk11 필지 공시 자료(한국 데이터센터에서 브이월드)
     return json(fail('notfound'), '', 404);
   },
   async scheduled(ev, env, ctx) {

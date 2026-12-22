@@ -25,10 +25,13 @@
     s = s.slice(0, 60).trim();
     return s.replace(/\[(주소|메일|번호|전화)\]|[\s○]/g, '').length < 2 ? '' : s;
   }
+  /* 단지 이름: 실제 공개 실거래 단지 이름에 홑따옴표가 들어 있음(예: 루원시티SKLeaders') — 지우면 기억한 단지가 자기 거래와 안 맞아
+     '이번 주 새 거래 없음'으로 보이던 것(12/22 가상 사용자 U36). 관심 단지 저장(watch-core)처럼 홑따옴표는 남기고 나머지 기호만 지움(화면은 늘 esc 로 그림) */
+  const aptTxt = (s, n) => String(s == null ? '' : s).replace(/[<>"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
   /* 단지 한 곳: {code, dong, apt, band} 만(지번 없음) */
   function danji(d) {
     if (!d || typeof d !== 'object') return null;
-    const o = { code: String(d.code || ''), dong: txt(d.dong, 20), apt: txt(d.apt, 60), band: txt(d.band, 12) };
+    const o = { code: String(d.code || ''), dong: txt(d.dong, 20), apt: aptTxt(d.apt, 60), band: txt(d.band, 12) };
     return CODE.test(o.code) && o.apt ? o : null;
   }
   const did = d => [d.code, d.dong, d.apt, d.band].join('|');

@@ -34,7 +34,7 @@ const NEW = ['future_value', 'supply_info', 'danji_facility'];
   check('등록: 필수 인자(future_value·danji_facility 는 danji)', TL.TOOLS.future_value.args.danji.req && TL.TOOLS.danji_facility.args.danji.req && !TL.TOOLS.supply_info.args.region.req);
   check('등록: 서버 허용 목록 = 화면 목록', m && JSON.stringify(eval(m[1]).sort()) === JSON.stringify(TL.NAMES.slice().sort()));
   check('등록: 서버 버전 v146(메인 세션 조정)', /const SERVER_VERSION = 'v1(4[6-9]|[5-9]\d)';/.test(gs));
-  check('서버 규칙 46: 네 도구·검증 중·과거 평균·historyNote·추가 호출 1~2개', /'46\. [^']*future_value[^']*future_plans[^']*supply_info[^']*danji_facility[^']*검증 중[^']*과거 평균[^']*historyNote[^']*추가 호출 1~2개/.test(gs));
+  check('서버 규칙 46: 네 도구·검증 중·과거 평균·historyNote·추가 호출 1~2개(켜짐 글 + 공통 글 — 꺼짐 글은 tools/fv-server-gate-test.js)', /'46\. [^']*future_value[^']*' : '46\. [^']*2차 출시 때 열려요[^']*'\) \+ '[^']*future_plans[^']*supply_info[^']*danji_facility[^']*검증 중[^']*과거 평균[^']*historyNote[^']*추가 호출 1~2개/.test(gs));
   check('서버 v146 머리말에 이번 변경 한 줄', /\* v146 변경 요약 한 줄[^\n]*모든 자료 연결[^\n]*future_value/.test(gs));
   const html = read('assistant/index.html'), sw = read('sw.js');
   check('화면: 새 스크립트(요인·적중 기록·자료 도구)가 assistant-tools 앞에', /factors-core\.js\?v=1[\s\S]*trackrec-core\.js\?v=2[\s\S]*asst-data-tools\.js\?v=\d+[\s\S]*assistant-tools\.js\?v=\d+/.test(html));

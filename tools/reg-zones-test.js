@@ -36,11 +36,11 @@ check('조정대상지역 = 투기과열지구와 같은 40곳', JSON.stringify(
 check('규제지역 목록(regList) 40곳', R.regList(D0).length === 40);
 check('분양가상한제(민간택지): 강남·서초·송파·용산만', JSON.stringify(R.listAt('cap', D0)) === JSON.stringify(['11170', '11650', '11680', '11710']));
 check('토지거래허가(아파트): 서울 25개 구 + 경기 15곳', R.listAt('thp', D0, true).length === 40, R.listAt('thp', D0, true).length);
-check('토지거래허가 기간: 서울·경기 12곳 2026.12.31까지, 동탄구·기흥구·구리시 2027.12.31까지',
-  R.thpRows('11440', D0).apt.until === '2026-12-31' && R.thpRows('41465', D0).apt.until === '2026-12-31' && ['41597', '41463', '41310'].every(c => R.thpRows(c, D0).apt.until === '2027-12-31'));
+check('토지거래허가 기간: 서울·경기 12곳 2027.6.30까지(12.18 재지정), 동탄구·기흥구·구리시 2027.12.31까지',
+  R.thpRows('11440', D0).apt.until === '2027-06-30' && R.thpRows('41465', D0).apt.until === '2027-06-30' && ['41597', '41463', '41310'].every(c => R.thpRows(c, D0).apt.until === '2027-12-31'));
 check('토지거래허가: 압구정·여의도·목동·성수 동 단위 2027.4.26까지', ['11680:압구정동', '11560:여의도동', '11470:목동', '11200:성수동1가'].every(x => { const [c, d] = x.split(':'); const r = R.thpRows(c, D0, d).dong; return r && r.until === '2027-04-26'; }));
 check('인천·부산은 지금 규제지역 아님', R.regulated('28185', D0) === false && R.regulated('26350', D0) === false);
-check('기간 끝날(연장 확인 필요) 안내: 2026.12.31 토지거래허가', (R.nextUntil(D0) || {}).d === '2026-12-31');
+check('기간 끝날(연장 확인 필요) 안내: 2027.4.26 토지거래허가(압구정·여의도·목동·성수)', (R.nextUntil(D0) || {}).d === '2027-04-26');
 
 /* ③ 같은 구, 거래 날짜에 따라 다름 */
 const S = (c, d) => R.status(c, d, { kind: 'apt' });
@@ -87,6 +87,16 @@ check('표를 쓰는 화면은 reg-zones.js 를 먼저 불러옴', badOrder, [])
 const V = (read('assets/guide.js').match(/assets\/reg-zones\.js\?v=(\d+)/) || [])[1];
 check('sw.js 미리 저장 목록에 reg-zones.js(최신 번호)', read('sw.js').includes("'./assets/reg-zones.js?v=" + V + "'"));
 check('화면 기준일 문구', /규제지역 기준일 \d{4}\.\d{1,2}\.\d{1,2}/.test(R.basis()) && /regBasis\(\)/.test(read('loan/index.html')) && /JDJ_REG\.basis\(\)/.test(read('assets/tax-box.js')));
+
+/* ⑥ 길잡이·비서 토지거래허가 안내 카드도 이 표에서(지역·기간) — 2026.12.18 재지정 뒤 '강남구도 주소에 따라 다르다'로 답하던 것 */
+{ const G = require(path.join(ROOT, 'assets/guide-core.js')), A = q => G.infoAnswer(q) || {}, J = c => JSON.stringify(c.nums || []);
+  const g = A('강남구 아파트 살 때 토지거래허가 필요해?');
+  check('안내 카드: 강남구 아파트 = 허가 대상 + 2027년 6월 30일까지', g.id === 'land_permit' && /강남구 아파트는 지금 토지거래허가구역/.test(g.head) && /2027년 6월 30일까지/.test(J(g)), g.head);
+  check('안내 카드: 분당(구 없이) = 성남시 분당구 2027년 6월 30일까지', /성남시 분당구/.test(A('분당 아파트 토허 받아야 해?').head || '') && /2027년 6월 30일/.test(J(A('분당 아파트 토허 받아야 해?'))));
+  check('안내 카드: 동탄구·기흥구·구리시 = 2027년 12월 31일까지', ['동탄 아파트 토지거래허가', '기흥구 아파트 토지거래허가', '구리시 아파트 토지거래허가'].every(q => /2027년 12월 31일까지/.test(J(A(q)))));
+  check('안내 카드: 군포시 아파트 = 일괄 지정 아님', /한꺼번에 지정돼 있지 않아요/.test(A('군포시 아파트 토지거래허가 필요?').head || ''));
+  check('안내 카드: 지역 없이 = 서울 25개 구 전체·경기 12곳 2027년 6월 30일까지', /서울 25개 구 전체·경기 12곳 — 2027년 6월 30일까지/.test(J(A('토지거래허가구역 어디야?'))));
+  check('안내 카드: 서울 없는 강서구(부산에도 있음)는 지역을 단정하지 않음', !/강서구 아파트는/.test(A('강서구 아파트 토지거래허가').head || '')); }
 
 /* 기간이 끝난 지정이 있으면 경고(연장·해제 발표 확인 필요) — 실패로 세지는 않음 */
 const nu = R.nextUntil(R.ko ? R.CHECKED : D0), today = R.today();

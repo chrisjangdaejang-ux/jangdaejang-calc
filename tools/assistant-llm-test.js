@@ -68,7 +68,7 @@ const mk = (now, data) => {
   check('서버: 계획 모양 바꾸기(slots 배열 → 칸, 숫자 글자 → 수, 허용 밖 도구 버림)', r.plan && r.plan.slots.sell_name === '은마' && r.plan.slots.salep === 250000 && r.plan.calls.length === 1 && r.plan.calls[0].args.name === '은마' && r.plan.conf === 0.9, r.plan);
   check('요청: store:false · 지시문은 서버에서(instructions) · json_schema strict · 키는 머리글에만', c0 && c0.body.store === false && /전문 상담가/.test(c0.body.instructions) && c0.body.text.format.type === 'json_schema' && c0.body.text.format.strict === true
     && c0.headers.Authorization === 'Bearer test-key-value-not-real' && JSON.stringify(c0.body).indexOf('test-key-value-not-real') < 0, c0 && c0.body);
-  check('요청: Luna 는 추론 none · 최대 출력 900 · 캐시 키', c0.body.reasoning.effort === 'none' && c0.body.max_output_tokens === 900 && /^jdj-asst-plan/.test(c0.body.prompt_cache_key) && !c0.body.include);
+  check('요청: Luna 는 추론 none · 최대 출력 4000(v196 답 전체) · 캐시 키', c0.body.reasoning.effort === 'none' && c0.body.max_output_tokens === 4000 && /^jdj-asst-plan/.test(c0.body.prompt_cache_key) && !c0.body.include);
   const sentTxt = JSON.stringify(c0.body.input);
   check('요청: 서버에서도 전화번호 가림', sentTxt.indexOf('010-1234-5678') < 0 && sentTxt.indexOf('[전화]') >= 0, sentTxt);
   check('응답에 키·지시문이 나가지 않음', JSON.stringify(r).indexOf('test-key') < 0 && JSON.stringify(r).indexOf('전문 상담가') < 0);
@@ -200,7 +200,7 @@ const mk = (now, data) => {
     const gw2 = LLM.create({ on: true, provider: 'server', mockFallback: true, code: 'jdj-test-2026', dev, post: fakePost(b => { seen2.push(b); k2++;
       return k2 === 1 ? { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.2, text: '취득세는 3,300만 원이에요. 보통 2,000만 원 정도예요.' } : { ok: true, step: 'final', tier: 'luna', model: 'gpt-6-luna', won: 0.2, text: '도구로 확인한 금액만 말씀드리면, 집값을 알려 주시면 취득세를 계산해 드릴게요.' }; }) });
     const r2 = await gw2.chat({ text: '취득세 얼마나 나와요?', turns: [], tools: TL.NAMES, today: '2026-12-05' }, async () => ({ ok: false }));
-    check('v100 숫자 검증: 도구 없이 지어낸 숫자 → 한 번 다시 요청(첫 문장 start 다시 보냄) → 고친 답 그대로', r2.ok && r2.fixed === 1 && seen2.length === 2 && seen2[1].fix && seen2[1].start && !seen2[1].items && !r2.dropped.length && /계산해 드릴게요/.test(r2.text) && r2.dropped0.length === 2, r2); }
+    check('v100 숫자 검증: 도구 없이 지어낸 숫자 → 한 번 다시 요청(첫 문장 start 다시 보냄) → 고친 답 그대로', r2.ok && r2.fixed === 1 && seen2.length === 2 && seen2[1].fix && seen2[1].start && !seen2[1].items && !r2.dropped.length && /계산해 드릴게요/.test(r2.text) && r2.dropped0.length === 1, r2); }   // 대표 12/22: '보통 2,000만 원 정도'(일반 범위)는 지우지 않고, 이 사람 세액(취득세는 3,300만 원)만 확인
   /* v100 서버: 숫자 검증 재시도 요청 모양(llmFix) — 방금 답(assistant) + 고정 문장(user), 숫자만 넣음 · 도구 결과 없이도 받음 */
   { const fxs = S.ctx.llmFix ? S.ctx.llmFix({ prev: '취득세는 2,000만 원 <b>이에요', bad: ['2000', 'x<script>'] }) : null;
     check('v100 서버 llmFix: [assistant 방금 답, user 숫자 검증 문장] · 숫자 외 글자·꺾쇠 제거', Array.isArray(fxs) && fxs[0].role === 'assistant' && !/[<>]/.test(fxs[0].content) && fxs[1].role === 'user' && /2000/.test(fxs[1].content) && !/script/.test(fxs[1].content), fxs);

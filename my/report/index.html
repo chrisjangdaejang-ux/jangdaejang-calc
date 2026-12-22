@@ -28,11 +28,11 @@
 <script src="../../assets/config.js?v=17"></script>
 <script src="../../assets/auth.js?v=14"></script>
 <script src="../../assets/savefb.js?v=1"></script>
-<script src="../../assets/mine-core.js?v=27"></script>
-<script src="../../assets/report-core.js?v=5"></script>
+<script src="../../assets/mine-core.js?v=29"></script>
+<script src="../../assets/report-core.js?v=7"></script>
 <script src="../../assets/alerts-core.js?v=5"></script>
 <script src="../../assets/watch-core.js?v=2"></script>
-<script src="../../assets/amem.js?v=5"></script>
+<script src="../../assets/amem.js?v=6"></script>
 <script src="../../assets/watch.js?v=10"></script>
 <script src="../../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -272,7 +272,7 @@ async function drawAdj(c){
   if (a.fl != null) {
     const P = await priceFile(c.p.code), u = P && (P.units || []).find(x => x[1] === c.p.dong && (x[8] || '') === (c.p.jibun || '') && x[2] === c.p.apt && x[3] === c.p.band);
     const r = RC.floorRef(u ? u[11] : [], a.fl, today());
-    bits.push(r && r.med ? `<span class="tgm">내 층 참고</span>최근 1년 이 단지·이 평형 <b>${esc(a.fl - 3)}~${esc(a.fl + 3)}층</b> 실거래 ${r.n}건의 중간값은 <b>${esc(RC.won(r.med))}</b>이에요(${esc(RC.won(r.lo))} ~ ${esc(RC.won(r.hi))}, 직거래 뺌).`
+    bits.push(r && r.med ? `<span class="tgm">내 층 참고</span>최근 1년 이 단지·이 평형 <b>${esc(a.fl - 3)}~${esc(a.fl + 3)}층</b> 실거래 ${r.n}건${r.nx ? `(직거래 ${esc(r.nx)}건 포함)` : ''}의 중간값은 <b>${esc(RC.won(r.med))}</b>이에요(${esc(RC.won(r.lo))} ~ ${esc(RC.won(r.hi))}).`
       : `<span class="tgm">내 층 참고</span>최근 1년 이 단지·이 평형에서 ${esc(a.fl)}층 앞뒤 3개 층 거래가 ${r ? r.n : 0}건이라, 비교 값을 내지 않았어요(3건 이상일 때만).`);
   }
   if (a.ext || a.rem) bits.push(`<span class="tgm">집 상태</span>${a.ext === 'y' ? '발코니 확장' : a.ext === 'n' ? '확장 안 함' : ''}${a.ext && a.rem ? ' · ' : ''}${a.rem === 'y' ? '리모델링 함' : a.rem === 'n' ? '리모델링 안 함' : ''}. 공개 실거래 자료에는 확장·리모델링 여부가 없어서, 이 정보로 숫자를 바꾸지는 않아요. 실제로 팔 때는 집 상태에 따라 값이 달라질 수 있어요.`);

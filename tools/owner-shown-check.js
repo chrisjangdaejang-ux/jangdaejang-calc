@@ -50,7 +50,22 @@ function diag(st, tg, today, days, pl) {
   if (pl && pl.ok) { const own = {}; ((tg && tg.items) || []).forEach(t => { own[String(t.id || '')] = 1; }); out.push('아침 켬 기기 ' + (pl.total || 0) + '대: ' + (pl.items || []).slice(0, 20).map(t => String(t.id || '').slice(0, 6) + '@' + ((/^https:\/\/([^/]+)/.exec(String(t.e || '')) || [])[1] || '?') + (own[String(t.id || '')] ? '(대표)' : '')).join(', ')); }
   return out;
 }
-module.exports = { plan, diag };
+/* 12/22 대표 아침 보고 한 줄(대표 10:08 승인): 오늘 대표 원고가 접수됐는지·휴대폰 수신(ACK)·화면 표시, 안 갔으면 사유 — 09:20 아침 보고가 이 줄을 그대로 옮김 */
+function dayLine(om, st, today) {
+  const hm = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16), dayOf = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
+  if (!st || !st.ok || !Array.isArray(st.ledger)) return '대표 원고 오늘: 확인 못 함(서버 상태 응답 없음)';
+  if (!om || om.date !== today) return '대표 원고 오늘: 보내지 않음 — 사유: 오늘(' + today + ') 원고가 main 에 없음';
+  const mine = st.ledger.filter(x => x && x.mid === om.id && x.msha === om.sha256), ok = mine.filter(x => x.status === 'accepted');
+  if (ok.length) {
+    const a = ok[0], recv = ok.map(x => +x.recv || 0).filter(Boolean).sort()[0], shown = ok.map(x => +x.shown || 0).filter(Boolean).sort()[0];
+    return '대표 원고 오늘: ' + om.id + ' 접수 ' + hm(+a.done || +a.at) + (a.n ? '(기기 ' + (+a.okN || 0) + '/' + a.n + ')' : '') + ' · 휴대폰 수신(ACK) ' + (recv ? hm(recv) : '없음') + ' · 화면 표시 ' + (shown ? hm(shown) : '없음');
+  }
+  const L = (Array.isArray(st.log) ? st.log : []).filter(e => e && dayOf(e.at) === today);
+  const why = L.filter(e => e.mid === om.id && /^(hold|server|info):/.test(String(e.result || ''))).pop() || L.filter(e => e.mid === 'device' && /^check:.*:(none|many|no_key):/.test(String(e.result || ''))).pop();
+  const live = mine.filter(x => x.status === 'claimed').length ? ' (보내는 중 기록 있음)' : '';
+  return '대표 원고 오늘: ' + om.id + ' 보내지 않음' + live + ' — 사유: ' + (why ? String(why.result).replace(/https?:\/\/\S+/g, '[주소]').slice(0, 160) + ' (' + hm(why.at) + ')' : '발송 기록 없음');
+}
+module.exports = { plan, diag, dayLine };
 if (require.main === module) (async () => {
   const tok = process.env.PUSH_TOKEN;
   if (!tok) { console.log('PUSH_TOKEN 없음'); process.exit(1); }
@@ -63,6 +78,8 @@ if (require.main === module) (async () => {
   const k = new Date(Date.now() + 9 * 3600000), today = k.toISOString().slice(0, 10), kstMin = k.getUTCHours() * 60 + k.getUTCMinutes();
   const p = plan(om, st, today, Date.now(), kstMin, omAt);
   console.log('대표 비서톡 표시 확인: ' + p.why);
+  const dl = dayLine(om, st, today); console.log(dl);   // 12/22 아침 보고용 한 줄
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, dl + '\n');
   try { const tg = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushOmTargets', tok }), redirect: 'follow' }).then(x => x.json()).catch(() => null); const pl = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushList', tok, mode: 'm', n: 50 }), redirect: 'follow' }).then(x => x.json()).catch(() => null); diag(st, tg, today, 3, pl).forEach(l => console.log('  ' + l)); } catch (e) { console.log('  진단 실패'); }
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '대표 비서톡 표시 확인: ' + p.why + '\n');
   process.exit(p.ok ? 0 : 1);

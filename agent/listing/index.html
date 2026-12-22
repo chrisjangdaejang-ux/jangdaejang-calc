@@ -9,7 +9,7 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" href="../../assets/icons/zy-favicon-48.png">
 <link rel="apple-touch-icon" href="../../assets/icons/zy-apple-180.png">
-<script src="../../assets/reg-zones.js?v=2"></script>
+<script src="../../assets/reg-zones.js?v=3"></script>
 <script src="../../assets/region-pick.js?v=3"></script>
 <script src="../../assets/pwa.js?v=5" defer data-nobar></script>
 <title>매물 설명서 | 집예보</title>
@@ -21,13 +21,13 @@
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/agents.js"></script>
 <script src="../../assets/auth.js?v=14"></script>
-<script src="../../assets/mine-core.js?v=27"></script>
-<script src="../../assets/price-sheet.js?v=34"></script>
+<script src="../../assets/mine-core.js?v=29"></script>
+<script src="../../assets/price-sheet.js?v=37"></script>
 <script src="../../assets/rank-core.js?v=11"></script>
 <script src="../../tax/tax-engine.js?v=5"></script>
 <script src="../../tax/adjusted-areas.js?v=4"></script>
 <script src="../../assets/pro-report.js?v=7"></script>
-<script src="../../assets/broker-tools.js?v=7"></script>
+<script src="../../assets/broker-tools.js?v=9"></script>
 <script src="../../assets/taskboard-core.js?v=1"></script>
 <script src="../../assets/taskboard.js?v=1"></script>
 <script src="../../assets/conf.js?v=4"></script>
@@ -331,13 +331,13 @@ const tAsOf = a => a ? `${T.ymK(a.to)} 계약분까지${a.at ? `(${T.ymd(a.at)} 
 function sheetHtml(S, prof){
   const ad = prof ? T.adBlock(prof) : null;
   const tr = S.trend, sub = [S.sido, S.gu, S.dong].filter(Boolean).join(' ') + ` · 전용 ${S.area}㎡` + (S.bd ? ` · ${esc(S.bd)}` : '') + (S.fl ? ` · ${esc(S.fl)}` : '');
-  const keyAsk = S.kind === 'danji' ? `<div><div class="k">최근 1년 거래</div><div class="v">${tr.cnt12}건</div><small>이 평형 · 직거래 제외</small></div>` : S.ask ? `<div class="ask"><div class="k">호가 (중개사 입력)</div><div class="v">${T.won(S.ask.amt).replace(' 원','')}</div><small>${S.ask.vs != null ? `시세보다 <b class="${cls(S.ask.vs)}">${pc(S.ask.vs)}</b>` : '비교할 시세가 없어요'}</small></div>`
+  const keyAsk = S.kind === 'danji' ? `<div><div class="k">최근 1년 거래</div><div class="v">${tr.cnt12}건</div><small>이 평형 · 직거래 포함</small></div>` : S.ask ? `<div class="ask"><div class="k">호가 (중개사 입력)</div><div class="v">${T.won(S.ask.amt).replace(' 원','')}</div><small>${S.ask.vs != null ? `시세보다 <b class="${cls(S.ask.vs)}">${pc(S.ask.vs)}</b>` : '비교할 시세가 없어요'}</small></div>`
     : `<div class="ask"><div class="k">호가</div><div class="v" style="font-size:15px;color:#5F6B7A">입력 안 함</div><small>공개된 호가 자료는 없어요</small></div>`;
   const keyPv = `<div class="pv"><div class="k">${SITE} 시세</div><div class="v">${tr.price ? T.won(tr.price).replace(' 원','') : '거래 없음'}</div><small>${tr.kind === 'last' ? `${T.ymK(tr.priceAt)} 마지막 거래 기준` : `최근 3개월 실거래 중간값 · ${T.ymK(tr.priceAt)}`}</small></div>`;
   /* 1 같은 평형 실거래 */
   const t1 = S.trades.rows.length ? `<table><thead><tr><th>계약일</th><th class="n">층</th><th class="n">거래가</th></tr></thead><tbody>${S.trades.rows.map(t => `<tr><td>${esc(t.date)}${t.hi ? '<span class="hi">신고가</span>' : ''}${t.type === '직거래' ? '<span class="hi" style="background:#F2F4F6;color:#4E5968">직거래</span>' : ''}</td><td class="n">${t.floor || '-'}</td><td class="n"><b>${T.won(t.amt).replace(' 원','')}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.trades.miss)}</p>`;
   /* 2 주변 단지 */
-  const t2 = S.near.rows.length ? `<table><thead><tr><th>단지 (직선 거리)</th><th>계약일</th><th class="n">거래가</th></tr></thead><tbody>${S.near.rows.map(r => `<tr><td>${esc(r.apt)} <span style="color:#5F6B7A">${T.mText(r.m)}</span></td><td>${esc(r.date)}</td><td class="n"><b>${T.won(r.amt).replace(' 원','')}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.near.miss)}</p>`;
+  const t2 = S.near.rows.length ? `<table><thead><tr><th>단지 (직선 거리)</th><th>계약일</th><th class="n">거래가</th></tr></thead><tbody>${S.near.rows.map(r => `<tr><td>${esc(r.apt)} <span style="color:#5F6B7A">${T.mText(r.m)}</span></td><td>${esc(r.date)}${r.x ? ' · 직거래' : ''}</td><td class="n"><b>${T.won(r.amt).replace(' 원','')}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.near.miss)}</p>`;
   /* 3 가격 흐름 */
   const t3 = tr.miss ? `<p class="miss">${esc(tr.miss)}</p>` : `${chart(tr)}<p class="sm">평당가(1평 = 3.3㎡당 가격, 만원) · 1년 <b class="${cls(tr.ch1)}">${pc(tr.ch1)}</b> · 3년 <b class="${cls(tr.ch3)}">${pc(tr.ch3)}</b> · 최근 1년 거래 ${tr.cnt12}건</p>`;
   /* 4 학교·역 */

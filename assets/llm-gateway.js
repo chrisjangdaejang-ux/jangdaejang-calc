@@ -240,12 +240,20 @@
     }));
     return A;
   }
+  /* 대표 12/22 10:27 '일반 ChatGPT 답 그대로 + 집예보 수치만': 숫자 확인은 집예보 출처로 말한 문장(집예보·국토교통부 실거래·공시지가·건축물대장·한국부동산원·거래량·중간값 등)만.
+     법정 건폐율·용적률·세율 같은 일반 지식 숫자·일반 범위는 지우지 않음(OURS 에 걸리지 않는 문장은 그대로) */
+  const OURS = /(집예보|최고가|신고가|최저가|국토교통부|국토부|실거래|신고된|공시지가|공시가격|개별주택가격|개별공시|건축물대장|한국부동산원|부동산원|청약홈|거래량|거래\s*건수|\d\s*건\s*(?:거래|신고|계약)|\(\d+\s*건\)|중간값|최근\s*(?:거래|계약)|기준일|asOf)/;
+  /* 이 사람에게 맞춘 세액·대출 한도 금액('취득세는 3,300만 원이에요') — 집예보 계산 도구 숫자로만(규칙 1). '6억 이하면 1%' 같은 법정 기준은 아님 */
+  const OURS_CALC = /(분담금|취득세|양도세|양도소득세|종부세|종합부동산세|재산세|증여세|상속세|중개보수|복비|대출\s*한도|대출)\s*(?:등\s*)?(?:는|은|가|이)?\s*(?:약\s*|총\s*)?\d[\d,.]*\s*(?:억|천만|만|원)(?![^\s]*\s*(?:이하|이상|초과|미만|까지|넘))/;
+  /* 미래 가격 숫자 예측('내년엔 30억')은 집예보가 내지 않음(대표 12/22 남는 금지 ⓒ) · 단지 세대수('5,000세대')는 집예보 단지 자료 항목 — 근거 숫자가 아니면 뺌 */
+  const OURS_FUT = /(내년|후년|\d+\s*년\s*(?:뒤|후|안에)|앞으로|향후|장래)[^.!?\n]{0,30}\d[\d,.]*\s*(?:억|천만|만\s*원|원|%)|\d{2,}[\d,]*\s*세대/;
   function numGuard(text, sources) {
     const A = allowSet(sources), dropped = [];
     const lines = String(text || '').replace(/\r/g, '').split(/\n/).map(line => {
       const parts = line.replace(/(^|[^\d])([.!?。])\s+/g, '$1$2\u0001').split('\u0001');   // '1. ' 같은 목록 번호에서는 자르지 않음
       return parts.filter(p => {
         const body = p.replace(/^\s*(\d{1,2}[.)]|[-*•])\s+/, '');       // 목록 번호는 숫자로 보지 않음
+        if (!OURS.test(body) && !OURS_CALC.test(body) && !OURS_FUT.test(body)) return true;                                  // 집예보 출처 문장이 아니면 일반 답 그대로
         const bad = numsOf(body).filter(t => !A.has(nrm(t)));
         if (bad.length) { dropped.push({ s: p.slice(0, 80), n: bad.slice(0, 3) }); return false; }
         return true;
@@ -290,7 +298,9 @@
   // 앞 대화는 사용자 발화만 사용. 가격을 말한 뒤 예산을 추가해도 과세 대상 가격은 바꾸지 않는다.
   /* 대화 속 부동산 종류(engine #367 12/19 ④ — 분양권 대화에 아파트 후보, 토지→'분양권은?' 뒤 토지 가격으로 답함): 사용자 말에서 마지막으로 말한 종류 */
   const KINDS = [['분양권', /분양권|입주권/], ['오피스텔', /오피스텔/], ['토지', /토지|땅|임야|농지|나대지/], ['상가', /상가|점포/], ['건물', /꼬마빌딩|통건물|빌딩/], ['빌라', /빌라|다세대|연립/], ['단독·다가구', /단독|다가구/], ['아파트', /아파트/]];
-  const kindOf = t => { t = String(t || '').replace(/무주택\S*/g, ''); const k = KINDS.find(([, re]) => re.test(t)); return k ? k[0] : ''; };
+  /* '분양권 말고 아파트로'처럼 뺀 종류는 버리고, 남은 말에서 가장 뒤에 나온 종류(Codex #415 — 배열 첫 항목을 고르던 것) */
+  const kindOf = t => { t = String(t || '').replace(/무주택\S*/g, '').replace(/[가-힣]+\s*(?:은|는)?\s*(?:말고|아니고|빼고|제외하고|대신)/g, ' ');
+    let best = '', at = -1; KINDS.forEach(([k, re]) => { const g = new RegExp(re.source, 'g'); let m; while ((m = g.exec(t))) { if (m.index > at) { at = m.index; best = k; } } }); return best; };
   function kindContext(req) {
     const ms = (req && req.turns || []).filter(x => x && x.r === 'u').slice(-6).map(x => x.t).concat(req ? req.text : '');
     const ks = ms.map(kindOf).filter(Boolean); if (!ks.length) return null;
@@ -357,6 +367,12 @@
     return null;
   }
 
+  /** 답 글에 분양가로 계산한 계약금(10%·20%)과 중도금(60%) 금액이 실제로 있나 — '중도금은 분양가 6억의 60%'처럼 분양가만 있는 글을 금액으로 보지 않음(engine #367 12/20 재시험 MX012 #1) */
+  function hasPayAmounts(text, price) {
+    const core = GC(); if (!core || !core.moneys || !price) return false;
+    const vs = new Set(core.moneys(String(text || '').replace(/\*\*/g, '')).map(m => m.v));
+    return (vs.has(price / 10) || vs.has(price * 2 / 10)) && vs.has(price * 6 / 10);
+  }
   function installmentExample(price, results) {
     // 규칙 자료에 실제로 두 비율이 함께 있을 때만 예시를 보인다. 공고 수치로 단정하지 않는다.
     if (!price || price % 10 || results.some(x=>x.tool==='presale_notice' && x.r && x.r.ok)) return '';
@@ -365,7 +381,9 @@
       const t = JSON.stringify(x.r.value || {});
       return /계약금.{0,45}10\s*[~∼～]\s*20%/.test(t) && /중도금.{0,45}60%/.test(t);
     });
-    if (!basis) return '';
+    /* 이번 왕복에 규칙 안내를 부르지 않았어도(분양가만 고친 턴 — engine #367 12/20 재시험 MX012 #2) 집예보 규칙 자료(guide-core cy_pay)에 두 비율이 있으면 근거로 씀 */
+    const own = () => { try { const G = GC(), K = G && G.infoAnswer && G.infoAnswer('청약 당첨 계약금 중도금 비율', { tool: true }); const t = K && K.id === 'cy_pay' ? JSON.stringify(K.nums || []) : ''; return /계약금.{0,45}10\s*[~∼～]\s*20%/.test(t) && /중도금.{0,45}60%/.test(t); } catch (e) { return false; } };
+    if (!basis && !own()) return '';
     const f = n => GC().won(n);
     return '분양가 ' + f(price) + '의 납부 예시예요. 실제 비율과 일정은 모집공고에서 확인하세요.\n' +
       [1,2].map(k => '계약금 ' + (10*k) + '%라면 ' + f(price*k/10) + ', 중도금 60%는 ' + f(price*6/10) + '(계약금과 합쳐 입주 전 ' + f(price*(k+6)/10) + '), 나머지 잔금은 ' + f(price*(4-k)/10) + '이에요.').join('\n') +
@@ -374,7 +392,7 @@
 
   function create(cfg) {
     cfg = Object.assign({ on: false, provider: 'mock' }, cfg || {});
-    const lim = Object.assign({ msLive: 25000 }, LIMITS, cfg.limits || {});
+    const lim = Object.assign({ msLive: 100000 }, LIMITS, cfg.limits || {});   // 12/22 답 전체(출력 최대 4,000 토큰 — 새 서버 TOTAL_MS 와 같게)
     const st = { spent: +cfg.spent || 0, log: [], live: false, why: '' };   // live: 마지막 요청이 실제 AI 였는지(운영자 표시용)
     const note = (r) => { st.log.push({ at: Date.now(), ok: r.ok, why: r.why || '', won: r.won || 0 }); if (st.log.length > 50) st.log.shift(); return r; };
     function build(req) {
@@ -459,7 +477,7 @@
          이제 start.cand(서버 v144 가 <참고 후보> 블록으로 — 질문과 맞을 때만 근거, 아니면 무시하고 도구를 직접 호출)로 보내요. 맞는 후보면 AI 가 첫 왕복에서 바로 답해 속도 이득은 그대로.
          숫자 확인 허용 글에는 후보 숫자를 넣되, 실제로 답에 쓰인 후보(답에 후보 고유 숫자가 있음)만 결과·근거 목록에 남겨요 */
       const pre = (Array.isArray(req && req.pre) ? req.pre : []).filter(p => p && p.tool && p.r && typeof p.r === 'object' && p.r.ok !== false).slice(0, 3);
-      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, 1400) }));
+      const cands = pre.map(p => ({ tool: p.tool, args: p.args || {}, r: p.r, s: slimOf(p.r).slice(0, p.bundle ? 3600 : 1400) }));   // 근거 묶음(asst-parcel — engine #464)은 잘리지 않게 3,600자
       if (cands.length) { start.cand = cands.map(c => `[${c.tool} ${JSON.stringify(c.args)}] ${c.s}`).join('\n').slice(0, 4500); lat.preN = cands.length; }
       cands.forEach(c => srcs.push(c.s));
       const kinds = kindContext(req);
@@ -502,7 +520,7 @@
           st.spent += won;
           if (priceConflict && !amounts.carry && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
-          if (example && !(/계약금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text) && /중도금.{0,45}[0-9,]+\s*(?:만|천|억)/.test(G.text))) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
+          if (example && !hasPayAmounts(G.text, amounts.presale)) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
           /* 코드가 계산·정리한 근거(사용자 금액 구분·납부 예시)도 결과에 남김 — 화면 근거·시험 채점이 '도구에 없는 숫자'로 보지 않게(engine #367 12/19 재시험: 잔금 9,000만·'칠천'→7,000만이 근거 없음으로 잡힘) */
           const derived = [];
           if (amounts && amounts.fact) derived.push({ tool: 'calc_card', args: { q: '사용자 금액 구분' }, r: { ok: true, value: { fact: amounts.fact }, basis: [amounts.fact] }, derived: 1 });
@@ -557,7 +575,7 @@
     }
     return items;
   }
-  const API = { fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
+  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

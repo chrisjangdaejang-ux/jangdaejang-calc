@@ -156,7 +156,7 @@
 (function(){
   'use strict';
   const R = window.JDJ_REFI, $ = id => document.getElementById(id);
-  const won = v => { v = Math.round(v); const s = v < 0 ? '−' : ''; v = Math.abs(v); const e = Math.floor(v / 1e8), m = Math.round((v % 1e8) / 1e4); if (e && m) return s + e + '억 ' + m.toLocaleString() + '만 원'; if (e) return s + e + '억 원'; if (m) return s + m.toLocaleString() + '만 원'; return s + v.toLocaleString() + '원'; };
+  const won = v => { v = Math.round(v); const s = v < 0 ? '−' : ''; v = Math.abs(v); const w = Math.round(v / 1e4), e = Math.floor(w / 1e4), m = w % 1e4;   /* 만 원 반올림 먼저 — '1억 10,000만 원' 자리올림 방지(calc #481) */ if (e && m) return s + e + '억 ' + m.toLocaleString() + '만 원'; if (e) return s + e + '억 원'; if (m) return s + m.toLocaleString() + '만 원'; return s + v.toLocaleString() + '원'; };
   const num = id => { const x = parseFloat(String($(id).value).replace(/[^0-9.]/g, '')); return isFinite(x) ? x : NaN; };
   const QS = new URLSearchParams(location.search);
   const st = { fee: 0.6, hor: 60 };

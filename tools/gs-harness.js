@@ -60,7 +60,7 @@ module.exports = function makeEnv(o) {
       const u = url.replace(/[?&]v=\d+$/, ''), m = u.match(/jangdaejang-data\/data\/(.+)$/);
       if (m && E.data[m[1]] !== undefined) { const v = typeof E.data[m[1]] === 'function' ? E.data[m[1]]() : E.data[m[1]]; return v ? send(200, v) : send(404, {}); }
       return send(404, {});
-    } }
+    }, fetchAll(reqs) { return (reqs || []).map(r => this.fetch(r.url, r)); } }   // v192 건축물대장 여러 칸 한 번에(bldFull)
   };
   vm.createContext(ctx);
   vm.runInContext(gs + '\n;globalThis.__T = { UC, SC, UH, SSH, AXC, BH: typeof BH !== "undefined" ? BH : null, BC: typeof BC !== "undefined" ? BC : null, hashOf, axTok, alertsDaily, briefDaily, axMorning, qzUid, qzSettle, qzSeasonClose, quizMeetExport, quizVoucherUse, PAID_OPEN, calUserMap, calItemsFor, calWeekKey, reportWeekly };', ctx);

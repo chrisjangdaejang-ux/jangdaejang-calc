@@ -41,8 +41,8 @@ const check = (name, cond, info) => { if (cond) ok++; else { bad++; console.log(
   const t = f.ok ? await TL.run({ id: 'b', tool: 'recent_trades', args: { danji: f.value } }, E) : null;
   check('최근 실거래: 자료 안 최고가·최근 거래가 최고가인지', t && t.ok && t.value.high && t.value.high.amt > 0 && typeof t.value.high.lastIsHigh === 'boolean' && t.basis.some(b => /최고가/.test(b)), t && t.basis);
   /* 숫자 검증: 첫 문장이 빠지면 남은 글의 이음말을 뗌 */
-  const g1 = LLM.numGuard('계약갱신 때 7%까지 올릴 수 있어요. 다만 지역 조례에 따라 달라요.', []);
-  check('숫자 검증: 앞 문장 뺀 뒤 "다만"으로 시작하지 않음', g1.text === '지역 조례에 따라 달라요.' && g1.dropped.length === 1, g1);
+  const g1 = LLM.numGuard('국토교통부 실거래로 보면 최근 거래는 7억이에요. 다만 층·향에 따라 달라요.', []);   // 대표 12/22: 숫자 확인은 집예보 출처 문장만
+  check('숫자 검증: 앞 문장 뺀 뒤 "다만"으로 시작하지 않음', g1.text === '층·향에 따라 달라요.' && g1.dropped.length === 1, g1);
   check('숫자 검증: 빼지 않았으면 그대로', LLM.numGuard('다만 조건에 따라 달라요.', []).text === '다만 조건에 따라 달라요.');
   const gw = fs.readFileSync(path.join(ROOT, 'assets/llm-gateway.js'), 'utf8');
   check('숫자 검증: 첫 문장이 빠지면 한 번 다시 쓰게(leadLost)', /leadLost/.test(gw) && /heavy = leadLost \|\|/.test(gw));

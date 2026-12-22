@@ -30,9 +30,9 @@
 <script src="../assets/config.js?v=17"></script>
 <script src="../assets/auth.js?v=14"></script>
 <script src="../assets/kchat.js?v=4"></script>
-<script src="../assets/mine-core.js?v=27"></script>
-<script src="../assets/price-sheet.js?v=34"></script>
-<script src="../assets/rent-core.js?v=7"></script>
+<script src="../assets/mine-core.js?v=29"></script>
+<script src="../assets/price-sheet.js?v=37"></script>
+<script src="../assets/rent-core.js?v=8"></script>
 <script src="../assets/result.js?v=1"></script>
 <script src="../assets/hug-core.js?v=1"></script>
 <script src="../assets/kk-core.js?v=1"></script>
@@ -280,7 +280,8 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
 const M = window.JDJ_MINE, R = window.JDJ_RENT, P = window.JDJ_PRICE, $ = id => document.getElementById(id);
 const DATA = JB.DATA + 'data/';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const num = s => { const v = parseFloat(String(s || '').replace(/[^\d.]/g, '')); return isFinite(v) ? v : 0; };
+/* 금액 칸: '3억 5,000'·'2억5천'처럼 한글로 넣어도 만 원 숫자로(화면 실사용 시험 12/21 — 예전엔 '3억'을 3만원으로 읽음) */
+const num = s => R.parseMan(s);
 const ym = v => M.ymLabel(v), won = v => M.won(v);
 const updown = v => v == null ? '' : v > 0.0005 ? 'up' : v < -0.0005 ? 'dn' : '';
 const C = {};
@@ -742,6 +743,7 @@ function wire(u, sm){
   const fmtIn = (el, hint) => el.addEventListener('input', () => { const v = Math.round(num(el.value)); el.value = v ? v.toLocaleString() : ''; if (hint) $(hint).textContent = v ? won(v) : ''; });
   ['cJe', 'cWd'].forEach(id => fmtIn($(id), id + 'H')); fmtIn($('cWr'));
   ['cJe', 'cWd', 'cWr', 'cRt'].forEach(id => $(id).addEventListener('input', runCalc));
+  [['cJe', 'cJeH'], ['cWd', 'cWdH']].forEach(([id, hid]) => $(id).addEventListener('input', () => { const v = Math.round(num($(id).value)); $(hid).textContent = v ? won(v) : ''; }));
   $('cFill').onclick = () => { if (!sm.j || !sm.wr) return; $('cJe').value = sm.j.v.toLocaleString(); $('cWd').value = sm.wd ? sm.wd.v.toLocaleString() : '0'; $('cWr').value = sm.wr.v.toLocaleString();
     $('cJeH').textContent = won(sm.j.v); $('cWdH').textContent = sm.wd ? won(sm.wd.v) : ''; runCalc(); };
   $('cClear').onclick = () => { ['cJe', 'cWd', 'cWr', 'cRt'].forEach(id => $(id).value = ''); ['cJeH', 'cWdH'].forEach(id => $(id).textContent = ''); runCalc(); };
@@ -794,7 +796,7 @@ function safetyPanel(c, u, sm){
 }
 function wireSafety(u, sm){
   if (!HG || !$('ksDep')) return;
-  const c = CUR, fmt = (id, hint, keep) => { const el = $(id); if (!el) return; el.addEventListener('input', () => { const v = Math.round(num(el.value)); el.value = v ? v.toLocaleString() : ''; if (hint && !keep) $(hint).textContent = v ? won(v) : ''; }); };
+  const c = CUR, fmt = (id, hint, keep) => { const el = $(id); if (!el) return; el.addEventListener('input', () => { const v = Math.round(num(el.value)); if (!/[억천만백]/.test(el.value)) el.value = v ? v.toLocaleString() : ''; if (hint && !keep) $(hint).textContent = v ? won(v) : ''; }); };
   fmt('ksDep', 'ksDepH'); fmt('senV', 'senH'); fmt('pubV', null); fmt('ksKb', null);
   ['ksDep', 'senV', 'pubV', 'ksKb', 'ksTerm', 'ksDisc', 'ksMulti'].forEach(id => { const el = $(id); if (el) el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', runSafety); });
   /* 공시가격: 우리 공개 자료(그 단지·평형 호별 중간값)를 미리 넣기 — 없으면 직접 입력 */
@@ -930,5 +932,6 @@ init();
 </script>
 <script src="../assets/ad-slot.js?v=8" defer></script>
 <script src="../assets/guide-next.js?v=12" defer></script>
+<script src="../assets/parcel-search.js?v=6" defer></script><script>/* #493 지번·도로명 주소로 찾기(주소는 탭 안에만) */ window.addEventListener('load', function () { try { window.JDJ_PSEARCH && window.JDJ_PSEARCH.auto(); } catch (e) {} });</script>
 </body>
 </html>

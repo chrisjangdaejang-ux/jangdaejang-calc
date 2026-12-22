@@ -8,6 +8,8 @@
 (function (root) {
 'use strict';
 /* REPORT-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/report-test.js 가 비교). */
+/* 미래가치 점수 칸은 미래가치 공개(2차 출시) 때만 — 서버는 FUTURE_OPEN(v187), 화면은 assets/config.js JDJ_FV_ON(FUTURE_ENABLED), 둘 다 없는 시험(node)은 켬 */
+function rpFvOn() { try { if (typeof FUTURE_OPEN !== 'undefined') return FUTURE_OPEN === true; if (typeof window !== 'undefined' && typeof window.JDJ_FV_ON === 'function') return !!window.JDJ_FV_ON(); } catch (e) { return false; } return true; }
 const RP_MAX = 6;                       // 메일 한 통에 싣는 집 수(내 집 먼저, 그다음 관심 단지)
 const RP_JR_LINES = [90, 80];
 const RP_FLOOR_NEAR = 3, RP_FLOOR_MIN = 3, RP_FLOOR_DAYS = 365;   // 층 참고값: 내 층 ±3층 · 3건 이상 · 최근 1년
@@ -97,7 +99,7 @@ function rpLines(c, gname) {
   }
   if (c.rank) out.push({ k: 'rank', h: '동네 순위', t: `${c.p.dong} ${c.rank.same ? '같은 평형대 ' : ''}아파트 ${c.rank.n}곳 중 ${c.rank.r}위` + (c.rank.r0 ? ` · ${rpDiff(c.rank.r, c.rank.r0, '위')}` : ''),
     s: '최근 3.3㎡당 실거래 값이 높은 순서예요.' });
-  if (c.fv) out.push({ k: 'fv', h: '미래가치 점수', t: `${c.fv.v}점` + (c.fv.v0 != null ? ` · ${rpDiff(c.fv.v, c.fv.v0, '점')}` : '') + (c.fv.sr ? ` · 시·도 안 ${Number(c.fv.sr).toLocaleString('en-US')}위` : ''),
+  if (rpFvOn() && c.fv) out.push({ k: 'fv', h: '미래가치 점수', t: `${c.fv.v}점` + (c.fv.v0 != null ? ` · ${rpDiff(c.fv.v, c.fv.v0, '점')}` : '') + (c.fv.sr ? ` · 시·도 안 ${Number(c.fv.sr).toLocaleString('en-US')}위` : ''),
     s: '공개 자료로 따져 본 참고 점수예요. 앞으로의 집값을 정해 주는 숫자는 아니에요.' });
   if (c.jr) out.push({ k: 'jr', h: '전세가율', t: `${Number(c.jr.v).toFixed(1)}%` + (c.jr.v0 != null ? ` · ${rpDiff(Math.round(c.jr.v * 10) / 10, Math.round(c.jr.v0 * 10) / 10, '%')}` : ''),
     s: c.jr.line ? `매매가 대비 전세 보증금 비율이 ${c.jr.line}%를 넘었어요. 이 정도면 집값이 조금만 내려도 보증금을 다 돌려받기 어려워질 수 있어요.` : '매매가 대비 전세 보증금 비율이에요. 높을수록 갭(매매가 − 전세가)이 작아요.' });
@@ -116,14 +118,16 @@ function rpNet(price, loan) {
   if (!(price > 0) || !(loan >= 0) || !isFinite(loan)) return null;
   return { net: price - loan, ratio: Math.round(loan / price * 1000) / 10 };
 }
-/** 층 참고값: 같은 단지·같은 평형 실거래(price/{구}.json units[11]) 가운데 내 층 ±3층 · 최근 1년 · 직거래 뺀 거래의 중간값. 3건 미만이면 null */
+/** 층 참고값: 같은 단지·같은 평형 실거래(price/{구}.json units[11]) 가운데 내 층 ±3층 · 최근 1년 거래(직거래 포함 — 대표 12/21 '모든 거래 그대로')의 중간값.
+    nx = 그중 직거래 수(화면이 'N건(직거래 M건 포함)'으로 밝힘). 3건 미만이면 med null */
 function rpFloorRef(trades, fl, today) {
   fl = Math.round(Number(fl)); if (!isFinite(fl) || fl < -5 || fl > 120 || !Array.isArray(trades)) return null;
   const t = String(today || '').replace(/-/g, ''), lo = (+t.slice(0, 4) - 1) * 10000 + +t.slice(4, 8);
-  const v = trades.filter(x => Array.isArray(x) && x[0] >= lo && x[4] !== 1 && x[2] != null && Math.abs(x[2] - fl) <= RP_FLOOR_NEAR && x[3] > 0).map(x => x[3]).sort((a, b) => a - b);
-  if (v.length < RP_FLOOR_MIN) return { n: v.length, med: null };
+  const use = trades.filter(x => Array.isArray(x) && x[0] >= lo && x[2] != null && Math.abs(x[2] - fl) <= RP_FLOOR_NEAR && x[3] > 0);
+  const v = use.map(x => x[3]).sort((a, b) => a - b), nx = use.filter(x => x[4] === 1).length;
+  if (v.length < RP_FLOOR_MIN) return { n: v.length, nx: nx, med: null };
   const n = v.length, med = n % 2 ? v[(n - 1) / 2] : Math.round((v[n / 2 - 1] + v[n / 2]) / 2);
-  return { n: n, med: med, lo: v[0], hi: v[n - 1] };
+  return { n: n, nx: nx, med: med, lo: v[0], hi: v[n - 1] };
 }
 /** 메일에 실을 집: 내 집(homes) 먼저, 관심 단지(favs) 다음, 같은 집은 한 번, RP_MAX 곳까지 */
 function rpPlaces(homes, favs) {

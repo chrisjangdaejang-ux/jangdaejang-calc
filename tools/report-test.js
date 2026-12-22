@@ -47,7 +47,7 @@ check('v55 적중: 자료가 없으면 줄 없음', !RC.lines(c, '강남구').so
 check('순자산 = 집값 − 대출(비율)', JSON.stringify(RC.net(215000, 80000)) === JSON.stringify({ net: 135000, ratio: 37.2 }) && RC.net(0, 1) === null && RC.net(215000, -1) === null && RC.net(215000, 0).net === 215000);
 const TR = [[20261120, 84.9, 10, 210000, 0, 0], [20261001, 84.9, 12, 220000, 0, 0], [20260801, 84.9, 9, 200000, 0, 0], [20260701, 84.9, 11, 150000, 1, 0], [20250101, 84.9, 10, 100000, 0, 0], [20261102, 84.9, 25, 260000, 0, 0]];
 const fr = RC.floorRef(TR, 10, '2026-11-30');
-check('층 참고값: 내 층 ±3·최근 1년·직거래 뺀 중간값, 3건 미만이면 값 없음', fr.n === 3 && fr.med === 210000 && fr.lo === 200000 && fr.hi === 220000 && RC.floorRef(TR, 25, '2026-11-30').med === null && RC.floorRef(TR, 'x', '2026-11-30') === null, fr);
+check('층 참고값: 내 층 ±3·최근 1년·직거래 포함 중간값(대표 12/21)·직거래 수 nx, 3건 미만이면 값 없음', fr.n === 4 && fr.nx === 1 && fr.med === 205000 && fr.lo === 150000 && fr.hi === 220000 && RC.floorRef(TR, 25, '2026-11-30').med === null && RC.floorRef(TR, 'x', '2026-11-30') === null, fr);
 check('메일 집 고르기: 내 집 먼저·같은 집 한 번·6곳까지', (() => { const h = [P], f = [P, ...Array.from({ length: 8 }, (_, i) => Object.assign({}, P, { apt: 'F' + i }))]; const x = RC.places(h, f); return x.length === 6 && x[0] === P && x.filter(p => p.apt === P.apt).length === 1; })());
 const MH = RC.mailHtml([{ c, g: '강남구', mine: true }], { site: '테스트웹', web: 'https://web.example/', links: { rp: 'https://s.example/exec?action=alertOff&id=X&t=T&rp=1', all: 'https://s.example/exec?action=alertOff&id=X&t=T&all=1' }, sender: { name: '회사', tel: '02-0000-0000', email: 'help@example.com' }, date: '2026-11-30' });
 check('메일: 서비스 이름은 넘겨받은 값, 제목·끄기 링크 두 개·설정 링크·광고 아님', /\[테스트웹\] 11\/30 내 집 성적표 — A아파트/.test(MH.subject) && /rp=1/.test(MH.html) && /all=1/.test(MH.html) && /my\/alerts\//.test(MH.html) && /광고가 아니에요/.test(MH.html) && !/집예보/.test(MH.html) && !/\(광고\)/.test(MH.subject), MH.subject);
@@ -204,13 +204,13 @@ check('알림톡은 꺼진 자리만(RP_ALIMTALK=false)', /const RP_ALIMTALK = f
 
 /* ---------- ④ 화면 ---------- */
 const page = read('my/report/index.html'), center = read('my/alerts/index.html'), sw = read('sw.js');
-check('성적표 화면: 계산 블록·내 집·관심 부품을 싣고 서비스 이름은 설정에서', /report-core\.js\?v=5/.test(page) && /mine-core\.js/.test(page) && /watch\.js\?v=10/.test(page) && /SITE_NAME/.test(page) && !/집예보/.test(page.replace("|| '집예보'", '')) && !/장대장부동산그룹/.test(page));
+check('성적표 화면: 계산 블록·내 집·관심 부품을 싣고 서비스 이름은 설정에서', /report-core\.js\?v=\d+/.test(page) && /mine-core\.js/.test(page) && /watch\.js\?v=10/.test(page) && /SITE_NAME/.test(page) && !/집예보/.test(page.replace("|| '집예보'", '')) && !/장대장부동산그룹/.test(page));
 check('성적표 화면: 경쟁 앱 이름·보장 문구 없음', !/호갱|직방|리치고|아실|다방|네이버 부동산|KB부동산/.test(page) && !/보장|무조건|확실히 오/.test(page));
 check('성적표 화면: 대출·보정은 이 기기(jdj_report_me)와 내 계정에만, 공유 주소에는 공개 칸만', /jdj_report_me/.test(page) && /d\.rp = ME/.test(page) && /shareUrl = p => `\$\{location\.origin\}\$\{BASE\}my\/report\/\?sd=/.test(page) && !/shareUrl[^\n]*loan/.test(page));
 check('성적표 화면: 보정 값은 공식 숫자와 따로("내가 적은 정보")', (page.match(/내가 적은 정보/g) || []).length >= 2 && /공식 숫자와 점수는 바뀌지 않아요/.test(page));
 check('알림 센터: 성적표 메일 켜기(기본 꺼짐)·새 종류 설명·성적표 화면 링크', /id="rp"/.test(center) && /drawRp/.test(center) && /새로 생긴 알림이라 직접 켜야 받아요/.test(center) && /my\/report\//.test(center));
 check('알림 센터: 서버가 새 칸을 모르면 이 기기 값을 지킴', /newSrv\(\)/.test(center) && /S0\.rp = L0\.rp/.test(center));
-check('서비스 워커: 성적표 화면·계산 파일', /'\.\/my\/report\/'/.test(sw) && /report-core\.js\?v=5/.test(sw));
+check('서비스 워커: 성적표 화면·계산 파일', /'\.\/my\/report\/'/.test(sw) && /report-core\.js\?v=\d+/.test(sw));
 check('내 집 시세 화면에서 성적표로', /my\/report\//.test(read('mine/index.html')));
 check('안내 문서: 재배포·alertsInstall·알림톡 템플릿 초안', (d => /reportWeekly/.test(d) && /alertsInstall/.test(d) && /템플릿/.test(d) && /#{/.test(d))(read('docs/alerts.md')));
 

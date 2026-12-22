@@ -44,16 +44,27 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   let br;
   try { br = await pw.chromium.launch(); } catch (e) { console.log('브라우저 실행 불가 — 화면 확인 건너뜀'); srv.close(); console.log(`의견 보내기 단추: ${pass}개 통과, ${fail}개 실패`); process.exitCode = fail ? 1 : 0; return; }
   const SHOTS = process.env.RPT_TAB_SHOTS || '';
-  for (const pg of ['', 'check/', 'map/', 'assistant/']) for (const w of [360, 390, 412, 1280]) {
+  for (const pg of ['', 'check/', 'map/', 'assistant/', 'jeonse/']) for (const w of [360, 390, 412, 1280]) {
     const ctx = await br.newContext({ viewport: { width: w, height: w > 700 ? 900 : 820 }, deviceScaleFactor: 1, isMobile: w < 700, hasTouch: w < 700, serviceWorkers: 'block' });
     const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-    await p.addInitScript(asst => { try { localStorage.setItem('jdj_nick_ask', '1'); if (asst && !sessionStorage.getItem('s')) { sessionStorage.setItem('s', 1); const now = Date.now(); localStorage.setItem('jdj_asst_thread', JSON.stringify({ v: 1, st: null, meta: {}, log: Array.from({ length: 6 }, (_, i) => [{ who: 'me', t: '질문 ' + i, id: 'q' + i, at: now - 9e5 + i * 6e4 }, { who: 'bot', t: '답 ' + i + ' — 전세가와 매매가 차이가 줄어드는 단지는 보증금 안전을 먼저 살펴보는 게 좋아요. '.repeat(3), id: 'a' + i, at: now - 9e5 + i * 6e4 + 3e4 }]).flat() })); } } catch (e) {} }, pg === 'assistant/');
+    await p.addInitScript(asst => { try { localStorage.setItem('jdj_nick_ask', '1'); if (asst && !sessionStorage.getItem('s')) { sessionStorage.setItem('s', 1); const now = Date.now(); localStorage.setItem('jdj_asst_thread', JSON.stringify({ v: 1, st: null, meta: {}, log: Array.from({ length: 6 }, (_, i) => [{ who: 'me', t: '질문 ' + i, id: 'q' + i, at: now - 9e5 + i * 6e4 }, { who: 'bot', t: '답 ' + i + ' — 전세가와 매매가 차이가 줄어드는 단지는 보증금 안전을 먼저 살펴보는 게 좋아요. '.repeat(3), id: 'a' + i, at: now - 9e5 + i * 6e4 + 3e4 }]).flat().concat([{ who: 'bot', offer: 1, dj: 0, djs: [], areas: [], id: 'offer:t1', at: now - 9e5 + 6 * 6e4 }, { who: 'bot', care: { d: '2027-01-05', k: 'cy', t: '청약 접수 마감' }, id: 'care:2027-01-05:cy', at: now - 9e5 + 6 * 6e4 + 1e3 }]) })); } } catch (e) {} }, pg === 'assistant/');
     await p.goto(base + pg, { waitUntil: 'domcontentloaded' });
     await p.waitForTimeout(3200);
     const tag = `${pg || '홈'} ${w}px`;
     for (const sc of [0, 0.5]) {
       await p.evaluate(f => window.scrollTo(0, Math.round(Math.max(document.documentElement.scrollHeight - innerHeight, 0) * f)), sc); await p.waitForTimeout(600);
+      if (pg === 'assistant/') {   /* 12/22 대표 09:05: 내 비서는 떠 있는 단추 없이 비서 답마다 아래 '틀린 내용이 있나요? [오류·의견 ›]' 줄 */
+        const a = await p.evaluate(() => { const f = document.getElementById('jrp-tab'), log = document.querySelector('#chat .gch-log');
+          const bots = [...log.children].filter(e => e.classList.contains('arow') && !/^more:/.test(e.getAttribute('data-mid') || '') && !e.querySelector('.atyp') && !/저는 AI 비서예요/.test(e.textContent) && !/^(offer|care):/.test(e.getAttribute('data-mid') || ''));   // 첫인사·제안 말풍선 빼고
+          const ls = [...log.querySelectorAll('.erl')].map(e => { const b = e.parentElement.getBoundingClientRect(), r = e.getBoundingClientRect(), t = e.querySelector('.erb').getBoundingClientRect(); return { inBub: r.left >= b.left && r.right <= b.right + 1 && r.bottom <= b.bottom + 1, h: Math.round(r.height), bh: Math.round(t.height), mid: e.getAttribute('data-erm'), txt: e.textContent }; });
+          const nudge = [...log.querySelectorAll('[data-mid^="offer:"],[data-mid^="care:"]')], nudgeErl = nudge.filter(e => e.querySelector('.erl')).length;
+          return { float: !!(f && !f.hidden && f.getClientRects().length), nBot: bots.length, ls, nNudge: nudge.length, nudgeErl }; });
+        check(`${tag} 스크롤${sc * 100}%: 제안·권유 말풍선(맞춤 소식 제안·챙겨 줘)에는 '오류·의견' 줄 없음`, a.nNudge >= 1 && a.nudgeErl === 0, { nNudge: a.nNudge, nudgeErl: a.nudgeErl });
+        check(`${tag} 스크롤${sc * 100}%: 떠 있는 '의견' 단추 없음`, !a.float, a.float);
+        check(`${tag} 스크롤${sc * 100}%: 비서 답마다 아래 '틀린 내용이 있나요? 오류·의견 ›' 줄(말풍선 안·높이 36~48px·답 번호)`, a.ls.length === a.nBot && a.nBot >= 6 && a.ls.filter(l => /^a\d$/.test(l.mid)).length === 6 && a.ls.every(l => l.inBub && l.h >= 36 && l.h <= 48 && l.bh >= 28 && l.mid && l.txt === '틀린 내용이 있나요?오류·의견 ›'), a);
+        continue;
+      }
       const m = await p.evaluate(() => {
         const b = document.getElementById('jrp-tab'); if (!b || b.hidden) return { none: 1 };
         const R = b.getBoundingClientRect(), hit = [];
@@ -74,8 +85,18 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `fab-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) }); }
     if (w === 412 || (w === 1280 && pg === '')) {
       const hint1 = await p.evaluate(() => !!document.getElementById('jrp-hint') || localStorage.getItem('jdj_fb_hint') === '1');
-      check(`${tag}: 처음 방문 안내 한 번(표시·기록)`, hint1);
-      await p.click('#jrp-tab'); await p.waitForTimeout(300);
+      if (pg !== 'assistant/') check(`${tag}: 처음 방문 안내 한 번(표시·기록)`, hint1);   // 내 비서는 떠 있는 단추가 없어 안내 말풍선도 없음
+      if (pg === 'assistant/') {   /* 답의 '오류·의견 ›' → 이유 4가지 → 고르면 그 답이 붙은 글 칸 */
+        await p.evaluate(() => { const b = [...document.querySelectorAll('#chat .erl .erb')].pop(); b.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(200);
+        await p.evaluate(() => [...document.querySelectorAll('#chat .erl .erb')].pop().click()); await p.waitForTimeout(400);
+        const rs = await p.evaluate(() => [...document.querySelectorAll('#jrp [data-rs] b')].map(x => x.textContent));
+        check(`${tag}: 오류·의견 → 이유 4가지 먼저`, JSON.stringify(rs) === '["숫자·가격이 틀려요","단지·지역이 달라요","설명이 헷갈려요","기타 의견"]', rs);
+        await p.click('#jrp [data-rs="num"]'); await p.waitForTimeout(200);
+        const f2 = await p.evaluate(() => ({ h: (document.querySelector('#jrp-h') || {}).textContent || '', q: (document.querySelector('#jrp .att q') || {}).textContent || '', ta: !!document.getElementById('jrp-t') }));
+        check(`${tag}: 이유 고르면 (선택) 글 칸 + 그 답 미리 보기`, /^숫자·가격이 틀려요/.test(f2.h) && f2.ta && /^답 5 — 전세가와/.test(f2.q), f2);
+        await p.evaluate(() => { const x = document.querySelector('#jrp .x'); if (x) x.click(); }); await p.waitForTimeout(200);
+        await p.evaluate(() => { const b = document.getElementById('rpOpen'); if (b) b.click(); }); await p.waitForTimeout(300);   // ⚙ 설정 안 '의견 보내기'(일반 의견)
+      } else { await p.click('#jrp-tab'); await p.waitForTimeout(300); }
       const c = await p.evaluate(() => [...document.querySelectorAll('#jrp .pick2 button b')].map(x => x.textContent));
       check(`${tag}: 누르면 두 가지(틀린 정보 알리기·원하는 기능 요청)`, JSON.stringify(c) === '["틀린 정보 알리기","원하는 기능 요청"]', c);
       if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `fab-pick-${(pg || 'home').replace(/\W/g, '')}-${w}.png`) });

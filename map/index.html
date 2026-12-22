@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="집예보">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script src="../assets/reg-zones.js?v=2"></script>
+<script src="../assets/reg-zones.js?v=3"></script>
 <script src="../assets/region-pick.js?v=3"></script>
 <script src="../assets/pwa.js?v=5" defer></script>
 <title data-fv-text="집예보 지도 — 지도에서 단지 시세·미래가치 점수·전세가율 한눈에">집예보 지도 — 지도에서 아파트 시세·전세가율·지역 통계 한눈에</title>
@@ -37,29 +37,29 @@
 <script src="../assets/station-near.js?v=2"></script>
 <script src="../assets/near-core.js?v=3"></script>
 <script src="../assets/fac-view.js?v=1"></script>
-<script src="../assets/mine-core.js?v=27"></script>
+<script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/map-core.js?v=8"></script>
-<script src="../assets/asst-deal-scope.js?v=5"></script>
-<script src="../assets/guide-core.js?v=74"></script>
-<script src="../assets/home-query.js?v=5"></script>
+<script src="../assets/asst-deal-scope.js?v=7"></script>
+<script src="../assets/guide-core.js?v=79"></script>
+<script src="../assets/home-query.js?v=7"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/alerts-core.js?v=5"></script>
 <script src="../assets/watch-core.js?v=2"></script>
-<script src="../assets/amem.js?v=5"></script>
+<script src="../assets/amem.js?v=6"></script>
 <script src="../assets/watch.js?v=10"></script>
 <script src="../assets/period-core.js?v=3"></script>
-<script src="../assets/region-core.js?v=4"></script>
+<script src="../assets/region-core.js?v=5"></script>
 <script src="../assets/region-stats-core.js?v=2"></script>
 <script src="../assets/temp-core.js?v=1"></script>
 <script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/map-engine.js?v=3"></script>
-<script src="../assets/bldmap-core.js?v=3"></script>
-<script src="../assets/bldmap.js?v=3"></script>
+<script src="../assets/bldmap-core.js?v=4"></script>
+<script src="../assets/bldmap.js?v=4"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
-<script src="../assets/price-sheet.js?v=34"></script>
+<script src="../assets/price-sheet.js?v=37"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <script src="../assets/chiprow.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1231,11 +1231,11 @@ function regGu(r, sd, R, ind){
     h = `${nm} <em>${esc(st.main || '자료 없음')}</em>`;
     kv = sr.jr != null ? `<span>${esc(sd.short)} 전체 <b>${Math.round(sr.jr)}%</b></span>` : '';
   } else if (ind.id === 'vol') {
-    const v = RC.vol(x.c);
+    const v = RC.vol(Array.isArray(x.ca) ? x.ca : x.c), vd = Array.isArray(x.ca) && Array.isArray(x.cd) ? RC.vol(x.cd) : null;   // 직거래 포함(calc #488)
     h = `${nm} ${v && v.pct != null ? sgnB(v.pct) : ''}`;
     /* 기간은 실제 날짜로(대표 2026-12-20 08:02 '통계가 있는 날짜로 표기') — 건수 비교라 신고 끝난 달까지(assets/period-core.js volLabel) */
     const VL = volL();
-    kv = v ? `<span>${VL ? esc(VL.span) : '최근 12개월'} <b>${RC.n0(v.y1)}건</b></span>${v.y0 != null ? `<span>그 전 12개월${VL ? '(' + esc(PDC.dayKo(VL.yago.from)) + ' ~ ' + esc(PDC.dayKo(VL.yago.to)) + ')' : ''} <b>${RC.n0(v.y0)}건</b></span>` : ''}` : '';
+    kv = v ? `<span>${VL ? esc(VL.span) : '최근 12개월'} <b>${RC.n0(v.y1)}건</b>${vd && vd.y1 ? `(직거래 ${RC.n0(vd.y1)}건 포함)` : ''}</span>${v.y0 != null ? `<span>그 전 12개월${VL ? '(' + esc(PDC.dayKo(VL.yago.from)) + ' ~ ' + esc(PDC.dayKo(VL.yago.to)) + ')' : ''} <b>${RC.n0(v.y0)}건</b></span>` : ''}` : '';
     if (v && VL) more = `<p class="rp-gpast" data-n="volPeriod">${esc(VL.text)} — 통계 화면과 같은 기준이에요.</p>`;
   } else if (ind.id === 'sup') {
     const s = g.sup || [0, 0, 0, 0];
@@ -1272,8 +1272,8 @@ function regSrc(ind, R, cur){
   const ixn = cur && cur.st && cur.st.src === 'idx' ? ((src.ix || {})[REG.freq === 'w' ? 'ws' : 'ms'] || {}) : null;
   if (ind.id === 'price') return ixn ? `출처: 한국부동산원 ${REG.freq === 'w' ? '주간' : '월간'} 아파트 매매가격지수${ixn.desc ? '(' + esc(ixn.desc) + ' 기준)' : ''}. 평당가는 국토교통부 실거래가(${esc(ymKo(to))}까지).`
     : `출처: 국토교통부 아파트 매매·전월세 실거래가(${esc(ymKo(to))}까지, 직거래·해제 제외). 평당가 = 전용 3.3㎡당 값, 구 안 모든 거래의 3개월 중간값이에요. 증감은 고른 기간 처음 달과 마지막 달 평당가를 비교했어요.`;
-  if (ind.id === 'vol') { const VL = volL(); if (VL) return `출처: 국토교통부 아파트 매매 실거래가(직거래 제외). ${esc(VL.text)}. 이 기간 거래 건수를 그 전 12개월(${esc(PDC.dayKo(VL.yago.from))} ~ ${esc(PDC.dayKo(VL.yago.to))} 계약)과 비교했어요(통계 화면과 같은 기준).`;
-    return `출처: 국토교통부 아파트 매매 실거래가(${esc(ymKo(to))}까지 신고분, 직거래 제외). 신고가 끝난 최근 12개월(${esc(ymKo(RC.ymAdd(to, -12)))}~${esc(ymKo(RC.ymAdd(to, -1)))}) 거래 건수를 그 전 12개월과 비교했어요. 가장 최근 달(${esc(ymKo(to))})은 신고가 아직 들어오는 중이라 비교에서 뺐어요(통계 화면과 같은 기준).`; }
+  if (ind.id === 'vol') { const VL = volL(), DIR = Object.values(IX.sgg || {}).some(x => Array.isArray(x.ca)) ? '직거래 포함, 해제 제외' : '직거래 제외'; if (VL) return `출처: 국토교통부 아파트 매매 실거래가(${DIR}). ${esc(VL.text)}. 이 기간 거래 건수를 그 전 12개월(${esc(PDC.dayKo(VL.yago.from))} ~ ${esc(PDC.dayKo(VL.yago.to))} 계약)과 비교했어요(통계 화면과 같은 기준).`;
+    return `출처: 국토교통부 아파트 매매 실거래가(${esc(ymKo(to))}까지 신고분, ${DIR}). 신고가 끝난 최근 12개월(${esc(ymKo(RC.ymAdd(to, -12)))}~${esc(ymKo(RC.ymAdd(to, -1)))}) 거래 건수를 그 전 12개월과 비교했어요. 가장 최근 달(${esc(ymKo(to))})은 신고가 아직 들어오는 중이라 비교에서 뺐어요(통계 화면과 같은 기준).`; }
   if (ind.id === 'jr') return `출처: 국토교통부 아파트 매매·전월세 실거래가(${esc(ymKo(to))}까지). 전세가율 = 구 전체 전셋값 ÷ 집값이에요.`;
   if (ind.id === 'sup') return `출처: ${esc((src.sup || {}).nm || '청약홈 분양 모집공고')}${(src.sup || {}).at ? '(' + esc(src.sup.at) + ' 확인)' : ''}. 공고의 입주예정월·공급 세대를 더했어요. 재건축·재개발 조합원 몫은 공고에 없어 빠져요.`;
   if (ind.id === 'uns') return `출처: ${esc((src.uns || {}).nm || '')}${(src.uns || {}).ym ? '(' + esc(ymKo(src.uns.ym)) + ' 기준)' : ''}.`;
@@ -1293,8 +1293,8 @@ function regCharts(r, ind){
     barChart(bx, RC.bars(s, P.m).map(b => ({ lab: b.lab, v: b.pct, txt: RC.sgn(b.pct), col: b.pct >= 0 ? RC.COL.up : RC.COL.dn })), true, P.m && P.m <= 12 ? '매매 평당가 월별 증감' : '매매 평당가 해마다 증감(그해 마지막 달 기준)');
   } else if (ind.id === 'vol') {
     box.innerHTML = '';
-    const nM = (r.x.c || []).length;
-    barChart(bx, (r.x.c || []).map((v, i) => ({ lab: (+String(IX.months[i]).slice(4)) === 1 ? String(IX.months[i]).slice(2, 4) + '년' : '', v, txt: `${ymKo(IX.months[i])} ${v}건${i === nM - 1 ? '*' : ''}`, col: i === nM - 1 ? '#B0B8C1' : RC.COL.seq })), false, '월별 매매 건수(최근 3년 · 회색* = 신고 중인 달, 잠정)');
+    const cc = Array.isArray(r.x.ca) ? r.x.ca : (r.x.c || []), nM = cc.length;
+    barChart(bx, cc.map((v, i) => ({ lab: (+String(IX.months[i]).slice(4)) === 1 ? String(IX.months[i]).slice(2, 4) + '년' : '', v, txt: `${ymKo(IX.months[i])} ${v}건${i === nM - 1 ? '*' : ''}`, col: i === nM - 1 ? '#B0B8C1' : RC.COL.seq })), false, '월별 매매 건수(최근 3년 · 회색* = 신고 중인 달, 잠정)');
   } else if (ind.id === 'sup') {
     const s = r.g.sup || [0, 0, 0];
     box.innerHTML = '';
@@ -1784,7 +1784,7 @@ function nationwideAsk(q) {
       const tag = document.createElement('script');
       tag.src = JB.SITE + src; tag.onload = resolve; tag.onerror = reject; document.head.appendChild(tag);
     });
-    nationwideSearch = load('assets/ask-core.js?v=17').then(() => load('assets/ask.js?v=23'))
+    nationwideSearch = load('assets/ask-core.js?v=18').then(() => load('assets/ask.js?v=23'))
       .then(() => window.JDJ_ASK).catch(() => { nationwideSearch = null; return null; });
   }
   return nationwideSearch.then(a => a ? a.ask(q) : null).catch(() => null);
@@ -2021,5 +2021,6 @@ init();
 </script>
 <script src="../assets/ads-proto.js?v=3" data-page="map" defer></script>
 <script src="../assets/ad-slot.js?v=8" defer></script>
+<script src="../assets/parcel-search.js?v=6" defer></script><script>/* #493 지도 검색칸에 지번·도로명 주소를 적으면 필지 상세로(주소는 탭 안에만) */ window.addEventListener('load', function () { try { window.JDJ_PSEARCH && window.JDJ_PSEARCH.hook(document.getElementById('q')); } catch (e) {} });</script>
 </body>
 </html>

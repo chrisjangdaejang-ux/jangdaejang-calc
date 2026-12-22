@@ -5,7 +5,7 @@
    tools/loan-rules-test.js 가 출처·날짜가 모두 붙어 있는지, 계산 예시가 손으로 계산한 값과 같은지 확인해요. */
 (function (root) {
   'use strict';
-  var ASOF = '2026-11-21';   // 기준일: 아래 공식 출처를 마지막으로 확인한 날
+  var ASOF = '2026-12-22';   // 기준일: 아래 공식 출처를 마지막으로 확인한 날
 
   /* ---------- 공식 출처 ---------- (pub: 발표·게시일. 게시일이 따로 없는 상품 안내 페이지는 checked: 확인한 날) */
   var SRC = {
@@ -21,6 +21,7 @@
     kr251015b: { org: '정책브리핑(관계부처 합동 브리핑)', title: '주택시장 안정화 대책 — 부처 브리핑', pub: '2025-10-15', url: 'https://www.korea.kr/briefing/policyBriefingView.do?newsId=156722073' },
     fsc251210: { org: '금융위원회', title: '2025년 11월중 가계대출 동향(잠정) 및 「가계부채 점검회의」 개최(2026년 상반기 스트레스 DSR)', pub: '2025-12-10', url: 'https://www.fsc.go.kr/no010101/85824' },
     fsc260618: { org: '금융위원회', title: '스트레스DSR 3단계 행정지도 변경시행 예고(2026.7.1 시행)', pub: '2026-06-18', url: 'https://better.fsc.go.kr/fsc_new/status/adminMap/PrvntcDetail.do?muNo=144&postNo=5349&stNo=11' },
+    fsc261210: { org: '금융위원회', title: '2026년 11월 가계대출 동향(잠정) 및 「가계부채 점검회의」 개최 — 2027년도 상반기 스트레스 DSR(지방 주담대 2단계 유지)', pub: '2026-12-10', url: 'https://www.fsc.go.kr/no010101/88341' },
     fsc260630: { org: '금융위원회', title: '규제지역 추가 지정 관련 「긴급 가계부채 점검회의」 개최', pub: '2026-06-30', url: 'https://www.fsc.go.kr/no010101/87222' },
     kr260630: { org: '국토교통부·정책브리핑', title: "'동탄·기흥·구리' 3곳 투기과열지구·조정대상지역 지정", pub: '2026-06-30', url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148967354' },
     fsc260813: { org: '금융위원회', title: '부동산 시장 안정을 위한 금융 종합대책 ② — 일관된 수요 관리기조, 청년 등 실수요자 금융지원 강화', pub: '2026-08-13', url: 'https://fsc.go.kr/no040000?cnId=3374' },
@@ -103,8 +104,8 @@
   var STRESS = {
     periods: [
       { id: 'metroReg', scope: '수도권·규제지역 주담대', rate: 3.0, base: 1, stage: 3, src: ['fsc251015', 'fscfaq251015', 'fsc251210', 'fsc260618'], eff: { from: '2025-10-16' } },
-      { id: 'local', scope: '지방 주담대(규제지역 아님)', rate: 1.5, base: 0.5, stage: 2, src: ['fsc250520', 'fsc251210', 'fsc260618'], eff: { from: '2026-07-01', to: '2026-12-31' },
-        note: '지방 주담대는 3단계 대신 기본 적용 50%(2단계)를 2026.12.31까지 유지' }
+      { id: 'local', scope: '지방 주담대(규제지역 아님)', rate: 1.5, base: 0.5, stage: 2, src: ['fsc250520', 'fsc251210', 'fsc260618', 'fsc261210'], eff: { from: '2026-07-01', to: '2027-06-30', ext: { from: '2027-01-01', to: '2027-06-30', src: 'fsc261210' } },
+        note: '지방 주담대는 3단계 대신 기본 적용 50%(2단계)를 유지 — 2026.12.31까지였다가 2026.12.10 발표로 2027.1.1~2027.6.30까지 연장(스트레스 금리 1.5% 그대로)' }
     ],
     /* 금리 유형별 비율 — 금융위원회 표의 '만기 30년' 예시(고정 기간·금리 바뀌는 주기 구간별). 단계 2·3 */
     type: {
@@ -167,9 +168,10 @@
 
   /* ---------- 다가오는 변경(정해진 날짜) ---------- 화면 '곧 바뀌는 규칙'과 모닝 브리핑 정책 목록(엔진 data/policy.json plan)에 같은 날짜로 들어가요 */
   var UPCOMING = [
-    { d: '2026-12-31', t: '지방 주담대 스트레스 DSR 2단계(기본 적용 50%) 유지 기간이 끝나요. 연장 여부는 새 발표를 확인해 반영해요.', src: ['fsc260618'] },
+    { d: '2027-01-01', t: '지방 주담대 스트레스 DSR 2단계(기본 적용 50%, 스트레스 금리 1.5%)가 2027년 6월 30일까지 6개월 더 이어져요.', src: ['fsc261210'] },
     { d: '2027-01-01', t: 'DSR 소득 계산이 바뀌어요: 소득이 20% 넘게 늘면 최근 2년 평균, 30% 넘게 늘면 최근 3년 평균으로 봐요.', src: ['fsc260813', 'kr260814'] },
-    { d: '2027-01-01', t: '1주택자 전세대출 보증 비율이 수도권·규제지역 70%, 그 밖의 지역 80%로 낮아져요.', src: ['fsc260813', 'kr260814'] }
+    { d: '2027-01-01', t: '1주택자 전세대출 보증 비율이 수도권·규제지역 70%, 그 밖의 지역 80%로 낮아져요.', src: ['fsc260813', 'kr260814'] },
+    { d: '2027-06-30', t: '지방 주담대 스트레스 DSR 2단계(기본 적용 50%) 유지 기간이 끝나요. 그 뒤는 새 발표를 확인해 반영해요.', src: ['fsc261210'] }
   ];
 
   /* ---------- 공식 출처로 확인하지 못해 넣지 않은 것 ---------- */
@@ -178,7 +180,7 @@
     '한국은행 예금은행 주택담보대출 평균 금리(2026년 9월) — 공식 보도자료 본문에서 숫자를 확인하지 못해 기본 금리로 쓰지 않음(이용자가 입력)',
     '내집마련 디딤돌대출 금리 — 공식 안내 페이지끼리 금리 범위가 달라 넣지 않음',
     '혼합형·주기형 스트레스 비율의 만기 30년 외 구간표 — 공식 표의 칸 배치를 확인하지 못해 30년 기준 비율만 씀',
-    '2027년 1월 이후 스트레스 금리 — 아직 발표 전',
+    '2027년 상반기 수도권·규제지역 주담대 스트레스 금리 — 금융위 2026.12.10 발표에서 은행연합회 12월 말 고시 예정이라고만 밝혀 아직 숫자 발표 전(지금 3.0%로 계산)',
     '지방(규제지역 아님) DTI — 공식 표에서 확인하지 못해 넣지 않음(DSR로만 계산)',
     '지방에서 1주택자가 기존 집을 팔지 않고 집을 더 살 때 LTV — 공식 발표에서 60%·70% 중 어느 쪽인지 확인하지 못해 2주택 이상(60%)으로 보수적으로 계산하고 화면에 참고로 알림'
   ];
@@ -204,9 +206,10 @@
   function stressPeriod(g, date) {
     date = date || ASOF;
     var P = g === 'local' ? STRESS.periods[1] : STRESS.periods[0];
-    if (g === 'local' && P.eff.to && date > P.eff.to) return { id: 'localAfter', scope: P.scope, rate: P.rate, base: 1, stage: 3, src: ['fsc250520', 'fsc260618'], eff: { from: '2027-01-01' }, confirmed: false };
+    if (g === 'local' && P.eff.to && date > P.eff.to) return { id: 'localAfter', scope: P.scope, rate: P.rate, base: 1, stage: 3, src: ['fsc250520', 'fsc261210'], eff: { from: nextDay(P.eff.to) }, confirmed: false };
     return Object.assign({ confirmed: true }, P);
   }
+  function nextDay(d) { var t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); }
   /** 유형별 비율: rtype var|mix|cyc|fixed, band '5-9'|'9-15'|'15-21'|'21+' */
   function typeRatio(stage, rtype, band) {
     var T = STRESS.type[stage] || STRESS.type[3];

@@ -123,13 +123,15 @@ async function uiChecks(c, site, outDir) {
       let ok = false, why = '';
       try {
         await pg.goto(site.replace(/\/?$/, '/') + 'assistant/', { waitUntil: 'load', timeout: 60000 });
-        ok = await pg.waitForSelector('#chat .gb.bot.om', { timeout: 30000 }).then(() => true).catch(() => false);
-        const v = await pg.evaluate(first => {
-          const e = document.querySelector('#chat .gb.bot.om'); if (!e) return { why: '오늘 원고 말풍선 없음' };
+        /* 대표 원고 말풍선만(data-mid 'om:owner-…') — 같은 모양의 공용 아침 원고('dy:daily-…')를 대표 원고로 세지 않음(12/22) */
+        const OWN = '#chat [data-mid^="om:owner-"] .gb.bot.om, #chat .gb.bot.om[data-mid^="om:owner-"]';
+        ok = await pg.waitForSelector(OWN, { timeout: 30000 }).then(() => true).catch(() => false);
+        const v = await pg.evaluate(([first, OWN]) => {
+          const e = document.querySelector(OWN); if (!e) return { why: '오늘 원고 말풍선 없음' };
           e.scrollIntoView({ block: 'start' });
           const closed = e.closest('details:not([open])'), r = e.getBoundingClientRect(), txt = e.innerText || '';
           return { closed: !!closed, h: r.height, wide: document.documentElement.scrollWidth > window.innerWidth + 1, starts: txt.replace(/\s+/g, ' ').indexOf(first.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 20)) >= 0 };
-        }, c.text.split('\n')[0]);
+        }, [c.text.split('\n')[0], OWN]);
         await pg.waitForTimeout(400);
         await pg.screenshot({ path: path.join(outDir, 'shots', `${name}.png`) });
         if (!ok) why = '30초 안에 오늘 원고가 안 보임';
@@ -217,6 +219,6 @@ if (require.main === module) {
   run({ site: arg('site') || undefined, out: arg('out') || 'gate-out', noUi: process.argv.includes('--no-ui'), noUsers: process.argv.includes('--no-users'), noPaths: process.argv.includes('--no-paths'), users: +arg('users') || undefined, manuscript: arg('manuscript') || undefined, dataDir: arg('data-dir') || undefined, today: arg('today') || undefined }).then(r => {
     console.log(r.md);
     if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, r.md + '\n'); } catch (e) {}
-    if (!r.ok) { console.log('검증 실패: ' + r.fails.join(' · ')); process.exitCode = 1; }
+    if (!r.ok) { console.log('검증 실패: ' + r.fails.join(' · ')); r.fails.slice(0, 8).forEach(f => console.log('::error title=검증 관문 실패::' + String(f).replace(/[\r\n%]/g, ' ').slice(0, 300))); process.exitCode = 1; }   // 12/22 실행 화면 맨 위에 실패 검사 이름·이유(경보 이슈 주소로 바로 보임)
   }).catch(e => { console.log('검증 오류: ' + (e && e.message)); process.exitCode = 1; });
 }

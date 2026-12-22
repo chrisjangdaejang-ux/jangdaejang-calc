@@ -26,9 +26,9 @@
 <script src="../assets/track.js?v=3"></script>
 <script src="../assets/stat.js?v=8"></script>
 <script src="../assets/config.js?v=17"></script>
-<script src="../assets/rent-core.js?v=7"></script>
+<script src="../assets/rent-core.js?v=8"></script>
 <script src="../assets/period-core.js?v=3"></script>
-<script src="../assets/oneroom-core.js?v=4"></script>
+<script src="../assets/oneroom-core.js?v=5"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -364,7 +364,7 @@ function drawSale(){
   if (!st.n){ box.innerHTML = `<div class="empty">최근 1년 동안 이 지역 ${O.bandOf(S.b).label} 매매 신고가 없어요.</div>`; return; }
   const rows = all.slice(0, 10).map(d => `<tr data-ymd="${d.ymd}" data-amt="${d.amt}"><td class="dt">${O.ymdDot(d.ymd)}</td><td><span class="ctag ${d.k}">${O.KL[d.k]}</span> ${esc(nameOf(d))}<small>${esc(d.dong)} · 전용 ${d.area}㎡${d.floor > 0 ? ' · ' + d.floor + '층' : d.floor < 0 ? ' · 지하' : ''}${d.direct ? ' · 직거래' : ''}</small></td><td class="num">${manS(d.amt)}</td></tr>`).join('');
   box.innerHTML = `<div class="stats s2"><div class="st"><div class="k">매매 (보통)</div><div class="v" data-n="sa">${manS(st.amt.med)}</div><div class="d">${st.n.toLocaleString('ko-KR')}건</div></div><div class="st"><div class="k">가운데 절반 범위</div><div class="v">${st.n >= 4 ? mRange(st.amt.p25, st.amt.p75) : '—'}</div><div class="d">${st.n >= 4 ? '너무 싸거나 비싼 4분의 1씩 뺀 범위' : '거래가 적어요'}</div></div></div>
-  <p class="basis" data-n="salePeriod">${esc(CUR.win ? PD.priceLabel(CUR.win, CUR.got) : O.ymKo(st.from) + ' ~ ' + O.ymKo(st.to) + ' 계약')}(전월세와 같은 기간). ${CUR.win ? esc(PD.recentNote(CUR.win, CUR.got)) + ' ' : ''}직거래 ${st.direct.toLocaleString('ko-KR')}건은 가족 간 거래 등이 섞일 수 있어 '보통'·범위 계산에서 뺐어요(아래 목록에는 표시).</p>
+  <p class="basis" data-n="salePeriod">${esc(CUR.win ? PD.priceLabel(CUR.win, CUR.got) : O.ymKo(st.from) + ' ~ ' + O.ymKo(st.to) + ' 계약')}(전월세와 같은 기간). ${CUR.win ? esc(PD.recentNote(CUR.win, CUR.got)) + ' ' : ''}${st.direct ? `직거래 ${st.direct.toLocaleString('ko-KR')}건 포함 — 가족 간 거래 등이 섞일 수 있어 아래 목록에 '직거래'로 표시해요.` : '직거래는 없어요.'}</p>
   <div class="tbl"><table id="sdeals"><thead><tr><th>계약일</th><th>집</th><th class="num">매매가</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function drawHouse(){
@@ -400,5 +400,6 @@ function paintBand(){ document.querySelectorAll('#band [data-b]').forEach(b => {
 init();
 })();
 </script>
+<script src="../assets/parcel-search.js?v=6" defer></script><script>/* #493 지번·도로명 주소로 찾기(주소는 탭 안에만) */ window.addEventListener('load', function () { try { window.JDJ_PSEARCH && window.JDJ_PSEARCH.auto(); } catch (e) {} });</script>
 </body>
 </html>

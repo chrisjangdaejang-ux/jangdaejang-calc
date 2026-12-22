@@ -133,8 +133,8 @@
   function label(ym) { return ym.length === 4 ? ym + '년' : ym.slice(0, 4) + '년 ' + (+ym.slice(4)) + '월'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function won(n) {
-    n = Math.round(n); if (n >= 1e8) { var e = Math.floor(n / 1e8), m = Math.round((n % 1e8) / 1e4); return e + '억' + (m ? ' ' + m.toLocaleString('ko-KR') + '만' : '') + ' 원'; }
-    if (n >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만 원';
+    /* 만 원 단위로 먼저 반올림한 뒤 억·만으로 나눔 — 199,999,999 → '2억 원'(예전 '1억 10,000만 원' 자리올림 오류, 제미나이 T-1 B02·calc #481) */
+    n = Math.round(n); if (n >= 1e4) { var w = Math.round(n / 1e4), e = Math.floor(w / 1e4), m = w % 1e4; if (e) return e.toLocaleString('ko-KR') + '억' + (m ? ' ' + m.toLocaleString('ko-KR') + '만' : '') + ' 원'; return m.toLocaleString('ko-KR') + '만 원'; }
     return n.toLocaleString('ko-KR') + '원';
   }
   /** ㎡당 원 → '㎡당 12만 원(평당 40만 원)' */

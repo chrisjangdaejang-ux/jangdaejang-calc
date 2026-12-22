@@ -151,10 +151,10 @@ check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
   check('서버: region_rank 허용·지시문 규칙', /'region_rank'[,\]]/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')) && /region_rank 로 확인/.test(fs.readFileSync(path.join(__dirname, '..', 'tools', 'agent-backend.gs'), 'utf8')));
 { const gs = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8'), H = require('../assets/assistant-hybrid.js'), T = require('../assets/assistant-tools.js');
   const e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  check('지시문 37~39(참고 꼬리표·특정인 집·고급빌라) + 유명인 스위치 기본 켬', /'37\. 참고 꼬리표/.test(gs) && /'38\. 특정인/.test(gs) && /'39\. 고급빌라/.test(gs) && /const CELEB_PRESS = true;/.test(gs) && /CELEB_PRESS \?/.test(gs));
+  check('지시문 37~39(참고 꼬리표·특정인 집·고급빌라) + 유명인 스위치 기본 켬', /'37\. 일반 지식/.test(gs) && /'38\. 특정인/.test(gs) && /'39\. 고급빌라/.test(gs) && /const CELEB_PRESS = true;/.test(gs) && /CELEB_PRESS \?/.test(gs));
   check('워커 빌드에 유명인 스위치', /'CELEB_PRESS'/.test(fs.readFileSync(path.join(__dirname, '..', 'worker', 'build.js'), 'utf8')));
   const h = H.md('본문이에요.\n**참고 · 일반 정보:** 고급 주택이 많은 동네예요.\n참고 · 언론 보도: 언론에 보도된 건물은 ○○빌이에요.\n참고 · 일반 정보: 3.3㎡당 2억이에요.', e);
-  check('화면: 참고 꼬리표 두 종류·숫자 섞인 참고 줄은 숨김', /<span class="k">참고 · 일반 정보<\/span> 고급 주택/.test(h) && /참고 · 언론 보도<\/span>/.test(h) && !/2억/.test(h), h);
+  check('화면: 참고 꼬리표 두 종류·숫자 섞인 참고 줄도 보임(대표 12/22 일반 숫자 그대로)', /<span class="k">참고 · 일반 정보<\/span> 고급 주택/.test(h) && /참고 · 언론 보도<\/span>/.test(h) && /2억/.test(h), h);
   const a = H.html({ kind: 'ai', t: '첫 문단이에요.\n\n**  **' }, { esc: e, row: 1 });
   check('화면: 빈 \'설명 더 보기\' 숨김', !/설명 더 보기/.test(a), a);
   check('도구: region_rank dong·small', /dong: \{ type: 'str' \}, small: \{ type: 'enum', opts: \['y'\] \}/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8'))); }

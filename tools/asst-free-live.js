@@ -1,0 +1,93 @@
+/* 내 비서 상담형 질문 — 운영(또는 BASE) 화면에서 사용자처럼 실제 AI 로 묻고 답·시간·비용을 모음(대표 12/22 10:19 '챗지피티 답변을 수치 빼고 그대로')
+   실제 AI 호출(action=llm·llmStatus·새 AI 상담 서버)만 통과, 나머지 쓰기·결제·웹 매물 검색은 prodGuard 가 가짜 응답으로 막음. CI 에서는 돌리지 않음(-test.js 아님).
+   실행: NODE_USE_ENV_PROXY=1 node tools/asst-free-live.js 질문.json 결과.json [--shot=제주질문id:경로.png] [--cap=3000]
+   질문.json: [{ id, qs: ['첫 질문', '이어 묻기', …] }]  · 환경 BASE(기본 운영 주소)·CONC(동시 화면, 기본 3)·W(화면 폭, 기본 412) */
+'use strict';
+let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
+const L = require('./e2e/lib');
+const fs = require('fs');
+const BASE = process.env.BASE || 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/';
+const argv = process.argv.slice(2), opt = {}; argv.filter(a => /^--/.test(a)).forEach(a => { const m = /^--([a-z]+)=(.*)$/.exec(a); if (m) opt[m[1]] = m[2]; });
+const [inp, outp] = argv.filter(a => !/^--/.test(a));
+const SETS = JSON.parse(fs.readFileSync(inp, 'utf8'));
+const CAP = +(opt.cap || 3000), W = +(process.env.W || 412);
+const shot = opt.shot ? { id: opt.shot.split(':')[0], path: opt.shot.split(':').slice(1).join(':') } : null;
+let spent = 0;
+async function guard(ctx) {
+  await L.prodGuard(ctx);
+  /* 나중에 건 길이 먼저: 실제 AI 상담(llm·llmStatus)만 진짜 서버로, 나머지는 prodGuard 가짜 응답 */
+  await ctx.route(/script\.google(usercontent)?\.com\/macros\//, async route => {
+    const req = route.request(); let b = {};
+    try { b = req.method() === 'POST' ? JSON.parse(req.postData() || '{}') : Object.fromEntries(new URL(req.url()).searchParams); } catch (e) {}
+    if (b.action === 'llm' || b.action === 'llmStatus' || (req.method() === 'GET' && b.action === 'ping')) return route.continue();
+    return route.fallback();
+  });
+}
+const INIT = () => {
+  try { localStorage.setItem('jdj_asst_seen', '1'); } catch (e) {}
+  window.__TR = [];
+  let H;
+  Object.defineProperty(window, 'JDJ_HYBRID', { configurable: true, get() { return H; }, set(v) {
+    H = v; if (!v || !v.create || v.__w) return; const c0 = v.create; v.__w = 1;
+    v.create = function (o) { const h = c0.call(this, o), h0 = h.handle; h.handle = async function (t, s, i) { const t0 = Date.now(); const r = await h0.call(this, t, s, i);
+      try { const tr = (r && r.trace) || {}; window.__TR.push({ t: String(t).slice(0, 80), ms: Date.now() - t0, live: !!tr.live, won: tr.won || 0, model: tr.model || '', tools: tr.tools || [], rounds: tr.rounds || 0, fixed: tr.fixed || 0, dropped0: (tr.dropped0 || []).map(d => d.n), fb: (r && r.fallback) || '', consult: tr.consult || 0, first: tr.lat && tr.lat.first || null }); } catch (e) {}
+      return r; }; return h; };
+  } });
+};
+(async () => {
+  const b = await chromium.launch();
+  const out = [];
+  const conc = +(process.env.CONC || 3);
+  let idx = 0;
+  async function worker() {
+    while (idx < SETS.length) {
+      if (spent >= CAP) { process.stderr.write('비용 상한 도달 — 멈춤\n'); return; }
+      const S = SETS[idx++];
+      const ctx = await b.newContext({ viewport: { width: W, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+      await guard(ctx);
+      const p = await ctx.newPage(); const errs = [];
+      p.on('pageerror', x => errs.push(String(x.message).slice(0, 160)));
+      await p.addInitScript(INIT);
+      const rec = { id: S.id, turns: [], errs };
+      try {
+        await p.goto(BASE + 'assistant/', { waitUntil: 'load', timeout: 60000 });
+        await p.waitForSelector('#gcIn', { timeout: 30000 });
+        await p.waitForTimeout(2500);
+        for (const q of S.qs) {
+          const n0 = await p.evaluate(() => document.querySelectorAll('#chat .gb.bot').length), k0 = await p.evaluate(() => window.__TR.length);
+          await p.fill('#gcIn', q); await p.press('#gcIn', 'Enter');
+          const t0 = Date.now(); let tx = '', last = '', stable = 0, firstAt = 0;
+          for (let i = 0; i < 420; i++) {
+            await p.waitForTimeout(350);
+            tx = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(x => x.innerText.replace(/[ \t]+/g, ' ')).join('\n/ '), n0).catch(() => '');
+            const busy = await p.evaluate(() => !!document.querySelector('#chat .atyp')).catch(() => false);
+            if (!firstAt && tx.replace(/\s/g, '').length > 40) firstAt = Date.now() - t0;
+            if (tx && tx === last && !busy) { if (++stable >= 5) break; } else stable = 0;
+            last = tx;
+          }
+          const ms = Date.now() - t0 - 5 * 350;
+          const tr = await p.evaluate(k => window.__TR.slice(k), k0);
+          const won = tr.reduce((a, x) => a + (+x.won || 0), 0); spent += won;
+          const btns = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).map(x => Array.from(x.querySelectorAll('.ac a, .ac button')).map(a => a.innerText.trim())).flat(), n0);
+          const more = await p.evaluate(n => Array.from(document.querySelectorAll('#chat .gb.bot')).slice(n).some(x => /설명 더 보기/.test(x.innerText)), n0);
+          rec.turns.push({ q, a: tx.slice(0, 6000), ms, firstAt, won: Math.round(won * 100) / 100, tr, btns, more });
+          process.stderr.write(`  ${S.id} ${(ms / 1000).toFixed(1)}s ${won.toFixed(1)}원 ${tx.length}자 — ${q.slice(0, 30)}\n`);
+        }
+        if (shot && shot.id === S.id) {
+          await p.evaluate(() => { const b = Array.from(document.querySelectorAll('#chat .gb.bot')); const x = b[b.length - 1]; if (x) x.scrollIntoView({ block: 'start' }); });
+          await p.waitForTimeout(600);
+          const bx = await p.evaluate(() => { const me = Array.from(document.querySelectorAll('#chat .gb')).filter(x => !x.classList.contains('bot')).pop(); const r = (me || document.body).getBoundingClientRect(); return Math.max(0, r.top + window.scrollY - 10); });
+          await p.screenshot({ path: shot.path, fullPage: true });
+          rec.shot = shot.path; rec.shotTop = bx;
+        }
+      } catch (e) { rec.err = String(e.message).slice(0, 200); }
+      out.push(rec); process.stderr.write(`. ${S.id} (누적 ${spent.toFixed(1)}원)\n`);
+      fs.writeFileSync(outp, JSON.stringify(out, null, 1));
+      await ctx.close();
+    }
+  }
+  await Promise.all(Array.from({ length: conc }, worker));
+  await b.close();
+  fs.writeFileSync(outp, JSON.stringify(out, null, 1));
+  console.log('끝 — 세트 ' + out.length + ' · 비용 약 ' + spent.toFixed(1) + '원');
+})();

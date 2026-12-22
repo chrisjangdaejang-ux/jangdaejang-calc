@@ -67,6 +67,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pq = async (t, turns) => (await HYB.preTools(t, { turns: turns || [] }, E)).map(p => p.tool + ':' + p.r.value.head).join(' | ');
   check('미리 계산: 뉴스·금리·청약 일정·지역/단지 전월세 시세(해당 질문일 때만)', /news_rates:.*3\.25%/.test(await pq('기준금리 지금 얼마야?')) && /market_lookup:.*13억 5,000만/.test(await pq('잠실엘스 84 전세 시세 얼마야?'))
     && /presale_notice:/.test(await pq('서초 롯데캐슬 아트팰리스 청약 언제야?')) && !/market_lookup/.test(await pq('송파구 아파트 요즘 거래 많이 돼?')) && !/news_rates|market_lookup|presale_notice/.test(await pq('두 채 중 뭐부터 팔아?')));
+  /* 대표 12/21 22:53 (나)단계: 시세 미리 계산(market_lookup)은 낱말 규칙 결과로 남되, AI 켜짐 상담(chatAnswer)에는 붙이지 않음 — AI 가 직접 도구를 부름 */
+  check('AI 켜짐: 시세 규칙 카드(market_lookup)는 미리 붙이지 않고 AI 가 직접 부름', HYB.AI_SELF && HYB.AI_SELF.market_lookup === 1 && /!AI_SELF\[p\.tool\]/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')));
   const kn = HYB.knownOf('한 채는 임대 중', { turns: [U('두 채 중 뭐부터 팔아?')] });
   check("기억한 조건: '두 채 중' → 집 수 2채('한 채는 임대 중'이 집 수를 1채로 덮지 않음)", /집 수 2채/.test(kn) && /임대/.test(kn), kn);
   check('기억한 조건: 현금·월세(단위 없이)·공실', /현금 20억/.test(HYB.knownOf('무주택이고 현금 20억 있어', {})) && /월세 1억에 150/.test(HYB.knownOf('전세 5억 월세 1억에 150 비교', {})) && /공실 두 달/.test(HYB.knownOf('공실 두 달 가정', {})));
@@ -102,11 +104,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   /* 숫자 검증 재시도: 한 문장만 빠지면 재시도 없이 그 문장만 뺌 · 크게 깨지면 지금처럼 한 번 더 */
   posts.length = 0;
-  gw = mk(() => ({ ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: '전세로 가면 대출 1억 원이 필요해요. 전세 보증금은 돌려받지 못할 위험도 함께 봐야 하고, 보증보험 가입 여부를 계약 전에 확인하는 것이 좋아요. 월세는 연말정산 월세 세액공제를 받을 수 있는지도 확인해 보세요. 요즘 평균 금리는 4.2%예요. 다른 금리로도 볼까요?' }));
+  gw = mk(() => ({ ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: '전세로 가면 대출 1억 원이 필요해요. 전세 보증금은 돌려받지 못할 위험도 함께 봐야 하고, 보증보험 가입 여부를 계약 전에 확인하는 것이 좋아요. 월세는 연말정산 월세 세액공제를 받을 수 있는지도 확인해 보세요. 집예보 자료로 요즘 평균 금리는 4.2%예요. 다른 금리로도 볼까요?' }));
   r = await gw.chat({ text: '현금 4억 있어', turns: [U('전세 5억 월세 1억에 150 비교')], today: '2026-12-10' }, async () => ({ ok: false }));
   check('근거 없는 문장 1개(4.2%) → 재시도 없이 그 문장만 빼고 바로 답(서버 1번)', r.ok && posts.length === 1 && !r.fixed && !/4\.2%/.test(r.text) && /대출 1억 원/.test(r.text) && r.dropped.length === 1, { n: posts.length, text: r.text });
   posts.length = 0;
-  gw = mk((b, k) => ({ ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: k === 1 ? '분담금은 2억 원이에요. 공사비가 7% 오르면 3억 원이 돼요. 확인해 볼까요?' : '분담금은 공사비·일반분양가로 정해져요. 확인해 볼까요?' }));
+  gw = mk((b, k) => ({ ok: true, live: true, tier: 'luna', model: 'gpt-6-luna', won: 0.3, step: 'final', text: k === 1 ? '분담금은 2억 원이에요. 공사비가 7% 오르면 분담금은 3억 원이 돼요. 확인해 볼까요?' : '분담금은 공사비·일반분양가로 정해져요. 확인해 볼까요?' }));
   r = await gw.chat({ text: '분담금 얼마나 나올까', turns: [], today: '2026-12-10' }, async () => ({ ok: false }));
   check('근거 없는 문장 2개 이상 → 지금처럼 숫자 검증 재시도 1번', r.ok && posts.length === 2 && posts[1].fix && r.fixed === 1, posts.length);
 
