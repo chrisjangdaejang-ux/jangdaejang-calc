@@ -826,8 +826,8 @@
   const TRD = () => root.JDJ_TREND || (typeof require === 'function' ? (() => { try { return require('./asst-trend.js'); } catch (e) { return null; } })() : null);
   /* 지역 최근 청약 당첨 가점(대표 12/17 13:22 — '서울에서 청약 당첨되려면 몇 점'·'고양시 최근 청약 점수'에 단지 예시 없이 답함) — 로직 assets/asst-cy-scores.js */
   const CYS = () => root.JDJ_CYSCORES || (typeof require === 'function' ? (() => { try { return require('./asst-cy-scores.js'); } catch (e) { return null; } })() : null);
-  TOOLS.cy_scores = { t: '지역 청약 당첨 가점(최저~최고, 단지 예시)', d: '"몇 점이면 당첨·커트라인·당첨선·최근 청약 점수·가점 몇 점에 됐나" 질문에 먼저. region 시·도나 시·군·구(말 안 했으면 assume 에 서울), band 0 60㎡ 이하·1 60~85㎡·2 85㎡ 초과, months 기간, danji 단지 이름. 청약홈 공식 해당지역 가점제 결과 — head·rows(단지별 최저~최고·평균·경쟁률)를 그대로 쓰고, 특별공급은 가점이 아니라 자격·추첨이라고 따로 설명, 끝에 가점이 몇 점인지 묻기.',
-    args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 } },
+  TOOLS.cy_scores = { t: '지역 청약 당첨 가점(최저~최고, 단지 예시)', d: '"몇 점이면 당첨·커트라인·당첨선·최근 청약 점수·가점 몇 점에 됐나" 질문에 먼저. region 시·도나 시·군·구(말 안 했으면 assume 에 서울), band 0 60㎡ 이하·1 60~85㎡·2 85㎡ 초과, months 기간, danji 단지 이름, sort low 최저점 낮은 순(기본; 제일 낮은/커트라인), high 최고점 높은 순, recent 최근 공고순. 청약홈 해당지역 가점제 결과 — low/high의 날짜·해당 주택형 경쟁률 및 rows를 그대로 쓰고, 특별공급은 가점이 아니라 자격·추첨이라고 따로 설명, 끝에 가점이 몇 점인지 묻기.',
+    args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 }, sort: { type: 'enum', opts: ['low', 'high', 'recent'] } },
     async run(a, E) { const X = CYS(); return X ? X.run(a, E) : { ok: false, why: 'nodata' }; } };
   /* 재개발·재건축 구역 순위(대표 12/17 14:20 '광주에서 3억으로 투자할 수 있는 재개발 매물 추천'에 '근거 없어요') — 로직 assets/asst-redev-pick.js */
   const RDP = () => root.JDJ_REDEVPICK || (typeof require === 'function' ? (() => { try { return require('./asst-redev-pick.js'); } catch (e) { return null; } })() : null);
