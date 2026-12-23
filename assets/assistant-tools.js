@@ -210,7 +210,10 @@
         if (!ad0.d || ad0.d > sd0) return { ok: false, why: 'bad', need: ['acq'] };
         const run1 = nb => E.T.cgtNonHouse({ kind: a.kind, acqDate: ad0.d, saleDate: sd0, acqPrice: a.acqp * 1e4, salePrice: a.salep * 1e4, expenses: 0, nonBiz: nb });
         const r = run1(a.nonbiz === 'y'), alt = (a.kind === 'land' || a.kind === 'farmland') && !a.nonbiz ? run1(true) : null;
-        return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: 'none', heavy: 0, ltdRate: r.ltdRate || 0, holdY: r.holdY, rate: r.kindRate, kind: a.kind, saleDate: sd0, acqDate: ad0.d, nonbiz_total: alt ? man(alt.total) : null },
+        /* 계산표(engine #333 매트릭스 — 상가·건물·토지 양도세 답에 표가 없던 것): 엔진 값 그대로 */
+        const cvN = { title: `양도소득세 계산(${r.kindName || '주택 외'})`, inputs: [{ label: '판 값', value: won(a.salep) }, { label: '산 값', value: won(a.acqp) }, { label: '산 날 · 판 날', value: `${ad0.d} · ${sd0}` }], result: { label: '양도세 합계(지방소득세 포함)', value: won(man(r.total)) },
+          rows: [{ label: '양도차익', value: won(man(r.gain)) }, { label: `장기보유특별공제(${Math.round((r.ltdRate || 0) * 100)}% · 보유 ${r.holdY}년)`, value: '-' + won(man(r.ltd || 0)) }, { label: '양도소득금액', value: won(man(r.income || 0)) }, { label: '과세표준(기본공제 뺌)', value: won(man(r.base || 0)) }, { label: `산출세액(${r.kindRate || r.rateText || ''})`, value: won(man(r.tax || 0)) }, { label: '지방소득세(10%)', value: won(man(r.local || 0)) }, { label: '합계', value: won(man(r.total)) }] };
+        return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: 'none', heavy: 0, ltdRate: r.ltdRate || 0, holdY: r.holdY, rate: r.kindRate, kind: a.kind, saleDate: sd0, acqDate: ad0.d, nonbiz_total: alt ? man(alt.total) : null, calcView: cvN },
           basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%`, `세율 ${r.kindRate}`].concat(alt ? [`비사업용 토지라면 ${won(man(alt.total))}(기본세율 + 10%p)`] : []),
           asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.sale_date ? '' : `오늘(${isoKo(E.today)}) 판다고 보고 계산했어요`, '필요경비(취득세·중개보수·수리비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요'].concat((r.notes || []).slice(0, 1)).filter(Boolean),
           src: [{ t: '소득세법 제95조·제104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
