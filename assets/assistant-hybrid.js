@@ -510,6 +510,7 @@
     const f = cyFacts(texts), A2 = Object.assign({}, g.args);
     g.miss = g.miss.filter(k => {
       if (k === 'married') { if (/(결혼|혼인|기혼|신혼|아내|남편|배우자|와이프|신랑)/.test(texts.join(' '))) { A2.married = 'y'; return false; } if (/(미혼|싱글|결혼\s*안)/.test(texts.join(' '))) { A2.married = 'n'; return false; } delete A2.married; return false; }
+      if (k === 'rough') { delete A2.rough; return false; }
       if (k === 'acc_years' || k === 'acc_months') { delete A2.acc_years; delete A2.acc_months; if (f.acc_months != null) A2.acc_months = f.acc_months; return false; }
       if (k === 'nohome_years' || k === 'deps' || k === 'spouse_acc_months') { delete A2[k]; if (f[k] != null) A2[k] = f[k]; return false; }
       return true; });
@@ -621,6 +622,7 @@
       /* engine #440 P0(12/22 운영 재시험 M2TAX#1 '매도가도 7억 원이라고 가정할 경우 양도세 0원'): 양도세 판 값이 산 값과 같은데 사용자가 그 금액을 '팔·매도·양도' 말과 함께 쓴 적이 없으면 AI 가 지어낸 판 값 → 묻기 */
       /* 판 값은 사용자가 '팔·매도·양도' 말과 함께 말한 금액이거나 시세 도구 결과 금액일 때만(앞 답에서 AI 가 예로 든 '8억'으로 계산하던 것 — 12/22 TX3) */
       /* 청약 가점 항목은 그 말 가까이에 있는 숫자만(운영 12/23 '결혼 2년 …'의 2를 무주택 2년으로, 부양가족을 0명으로 넣어 '20점'을 지어내던 것) */
+      if (name === 'chungyak' && k === 'rough') ok = String(v) === 'n' || /(대충|대략|어림|범위|대강|러프)/.test(texts.join(' '));   // '대충'은 사용자가 원할 때만(AI 가 스스로 범위로 돌리지 않게 — 운영 시험 12/24 R1)
       if (name === 'chungyak' && (k === 'nohome_years' || k === 'deps' || k === 'acc_years' || k === 'acc_months' || k === 'spouse_acc_months')) {
         const f = cyFacts(texts);
         if (k === 'acc_years') ok = f.acc_months != null && Math.floor(f.acc_months / 12) === Math.floor(+v);
@@ -1229,7 +1231,9 @@
     /* #440: 계산 도구가 명시적으로 제공한 구조만 표시(임의 수치 생성 금지). 성공 결과별 가정·기준 보존. */
     /* 대표 12/23 22:46: 계산 카드(계산표)는 사용자가 계산을 물었을 때만 — '어떤 청약?'에 '가점 9점' 카드가 붙던 것. 금액·점수·세금·수익률·'~이면?' 같은 말이 있으면 계산 질문 */
     const lastU = (info.turns || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).pop() || '';
-    const calcViews = CALC_Q.test(String(t || '')) || (String(t || '').length <= 30 && /(말고|는\s*[?？]?$|은\s*[?？]?$|도\s*[?？]?$|어때|바꾸|바꿔)/.test(String(t || '')) && CALC_Q.test(lastU)) ? calcViewsOf(r.results) : [];   // '해운대 말고 수영구는?'처럼 앞 계산 질문을 이어 바꾸는 짧은 말도 계산
+    const lastB = (info0.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).pop() || '';
+    const supply = /\d/.test(String(t || '')) && /(알려\s*주|알려주|어떻게\s*되|인가요\s*\?|있으신가요|몇\s*(년|명|개월)|아니라|아니고)/.test(lastB + ' ' + String(t || ''));   // 비서가 물은 값을 답한 말·고쳐 말한 값('3년이 아니라 4년')도 계산 질문
+    const calcViews = supply || CALC_Q.test(String(t || '')) || (String(t || '').length <= 30 && /(말고|는\s*[?？]?$|은\s*[?？]?$|도\s*[?？]?$|어때|바꾸|바꿔)/.test(String(t || '')) && CALC_Q.test(lastU)) ? calcViewsOf(r.results) : [];   // '해운대 말고 수영구는?'처럼 앞 계산 질문을 이어 바꾸는 짧은 말도 계산
     if (calcViews.length) { msg.hy.calcViews = calcViews; msg.hy.t = stripCalcDupMd(msg.hy.t, calcViews); }
     /* 12/22 대표 22:08 구조화 답: 그래프용 자료(도구 값만 — answer-schema chartsOf)·질문 성격 판단용 도구 이름 */
     { const ch = AS() ? AS().chartsOf(r.results) : []; if (ch.length) msg.hy.charts = ch; msg.hy.tools = (r.results || []).map(x => x && x.tool).filter(Boolean).slice(0, 12); }

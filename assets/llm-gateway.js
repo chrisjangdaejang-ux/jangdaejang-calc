@@ -668,6 +668,10 @@
             fix = { prev: raw.slice(0, 3000), bad };
             continue;
           }
+          /* 청약 가점: 이번 도구 총점과 다른 총점을 말하면(앞 답 점수에 끌려 '무주택 4년으로 고쳤는데 27점' — 운영 시험 12/24 R1) 한 번 다시 쓰게 */
+          { const cy = results.filter(x => x && x.tool === 'chungyak' && x.r && x.r.ok && x.r.value && x.r.value.total != null).pop();
+            if (cy && !fixed && round <= ROUNDS) { const T0 = +cy.r.value.total, said = [...raw.replace(/\*\*/g, '').matchAll(/(가점|총점|합계)[^\n.]{0,20}?(\d{1,2})\s*점/g)].map(m => +m[2]);
+              if (said.length && said.some(v => v !== T0) && said.indexOf(T0) < 0) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw.slice(0, 3000), bad: said.filter(v => v !== T0).map(String).slice(0, 4) }; continue; } } }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
           G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로

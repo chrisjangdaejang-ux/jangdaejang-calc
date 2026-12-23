@@ -45,6 +45,9 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
     const T5 = ['배우자 통장 12년, 본인 통장 7년, 무주택 5년, 부양가족 2명이면 청약 가점 몇 점?'], y = H.cyFix(H.groundArgs('chungyak', { nohome_years: 5, deps: 2, acc_years: 12, homeown: 'n', spouse_acc_months: 144 }, T5, [], { today: '2026-12-24' }), T5);
     const yr = await AT.TOOLS.chungyak.run(y.args, {});
     check('② 운영 시험 R1·R5: AI 인자가 사용자 말과 다르면 사용자 말로 바로잡아 계산(정정 4년·결혼=기혼 · 배우자 12년은 배우자 칸, 본인 7년) — 되묻기로 막혀 AI 가 점수를 지어 쓰지 않게', x.miss.length === 0 && x.args.nohome_years === 4 && x.args.married === 'y' && y.miss.length === 0 && y.args.acc_months === 84 && y.args.spouse_acc_months === 144 && yr.ok && yr.value.total === 39, [x, y, yr.value && yr.value.head]); }
+  { const T = ['결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?'], g = H.groundArgs('chungyak', { married: '2024-12-24', homeown: 'n', nohome_years: 2, acc_months: 86, rough: 'y' }, T, [], { today: '2026-12-24' }), x = H.cyFix(g, T);
+    const LGs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'llm-gateway.js'), 'utf8');
+    check('② \'대충\'은 사용자가 말했을 때만(AI 가 rough y·결혼 2년→무주택 2년을 넣어도 빼고 도구가 물음) · 도구 총점과 다른 총점을 말하면 한 번 다시 쓰게', x.miss.length === 0 && x.args.rough == null && x.args.nohome_years == null && x.args.acc_months === 86 && /청약 가점: 이번 도구 총점과 다른 총점/.test(LGs), x); }
   const w1 = await AT.TOOLS.chungyak.run({ acc_months: 86, nohome_years: 3, deps: 1, married: '2024-12-23' }, {});
   check('② 기혼인데 배우자 통장을 모르면 \'최대 3점 더\'를 밝힘(점수는 지어 넣지 않음 — 27점 그대로)', w1.ok && w1.value.total === 27 && /배우자 통장이 있으면 최대 3점 더/.test(w1.value.head), w1.value && w1.value.head);
   /* ② 근거: '결혼 2년'의 2 를 무주택 2년으로 넣거나 부양가족 0명을 지어 넣지 않음 — 가점 항목은 그 말 가까이의 숫자만 */
