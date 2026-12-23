@@ -40,7 +40,7 @@
     ['', '홈', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>', 'tab_home'],
     ['map/', '지도', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>', 'tab_map'],
     MID_VALUE,   // 가운데 칸 — start() 에서 내 비서가 켜져 있으면 MID_ASST 로 바꿔요
-    ['mine/', '내 집', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 17.5s-3-1.8-3-3.7a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 1.9-3 3.7-3 3.7z"/>', 'tab_mine'],
+    ['mine/', '내 집', '<path d="M6.5 4h11a1.5 1.5 0 0 1 1.5 1.5V20l-7-3.6L5 20V5.5A1.5 1.5 0 0 1 6.5 4z"/><path d="M12 13s-2.4-1.5-2.4-3a1.3 1.3 0 0 1 2.4-.6 1.3 1.3 0 0 1 2.4.6c0 1.5-2.4 3-2.4 3z"/>', 'tab_mine'],
     ['all/', '전체', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'tab_all']
   ];
   /* '내 비서' 새 소식 배지 — 오늘(한국 시각) 비서 톡 중 아직 안 본 것의 수. 이 기기 안 기록만 봐요(서버 전송 없음):
@@ -89,7 +89,7 @@
   function start() {
     if (/[?&]embed=1(&|$)/.test(location.search) && window.top !== window) return;   // 다른 화면 위 상담 창(iframe) 안에서는 탭·머리줄을 만들지 않음
     /* 12/18 engine #410: 모든 화면에 '알려주세요'(고객 제보)·닉네임 공용 스크립트 — 한 번만, 늦게 불러 첫 화면을 막지 않음 */
-    try { if (!window.JDJ_REPORT && !document.getElementById('jrp-js')) { var rs = document.createElement('script'); rs.id = 'jrp-js'; rs.src = JB.SITE + 'assets/report.js?v=7'; rs.defer = true; document.head.appendChild(rs); } } catch (e) {}
+    try { if (!window.JDJ_REPORT && !document.getElementById('jrp-js')) { var rs = document.createElement('script'); rs.id = 'jrp-js'; rs.src = JB.SITE + 'assets/report.js?v=8'; rs.defer = true; document.head.appendChild(rs); } } catch (e) {}
     try { if (!window.JDJ_TFIT && !document.getElementById('jtf-js')) { var tf = document.createElement('script'); tf.id = 'jtf-js'; tf.src = JB.SITE + 'assets/table-fit.js?v=1'; tf.defer = true; document.head.appendChild(tf); } } catch (e) {}   // 휴대폰 표: 숫자 중간 끊김 막기·옆으로 밀기 안내(calc #481 B04)
     var ASST = aon();
     if (ASST) T[2] = MID_ASST;
@@ -100,34 +100,34 @@
     if (!cur && /^ask\//.test(rel)) cur = 'all/';   // 단지 비교는 '전체' 안의 화면
     if (!cur && p !== B) cur = '-';
     var st = document.createElement('style');
-    st.textContent = '.jtab{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;background:rgba(255,255,255,.97);border-top:1px solid #E5E8EB;padding:0 0 env(safe-area-inset-bottom);backdrop-filter:saturate(1.4) blur(8px)}' +
+    st.textContent = '.jtab{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;background:rgba(255,255,255,.97);border-top:1px solid var(--line,#E1E8E5);padding:0 0 env(safe-area-inset-bottom);backdrop-filter:saturate(1.4) blur(8px)}' +
       '.jtab nav{display:flex;width:100%;max-width:560px}' +
-      '.jtab a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:#4E5968;text-decoration:none;font-size:12.5px;font-weight:700;white-space:nowrap}.jtab a:focus-visible{outline:3px solid #4338CA;outline-offset:-3px;border-radius:10px}' +
+      '.jtab a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:var(--text-sub,#4A5E63);text-decoration:none;font-size:12.5px;font-weight:700;white-space:nowrap}.jtab a:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:-3px;border-radius:10px}' +
       '.jtab a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
-      '.jtab a.on{color:#4338CA}.jtab a.on svg{stroke-width:2.3}' +
-      /* 가운데 '내 비서': 보라 동그라미가 탭 줄 위로 살짝 올라온 모양 + 안 읽은 톡 수 빨간 배지. 글자 줄은 다른 칸과 같은 높이(아래 맞춤) */
-      '.jtab a.jt-c{justify-content:flex-end;padding-bottom:8px}.jtab .jt-o{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin-top:-22px;border-radius:50%;background:#4338CA;box-shadow:0 0 0 4px #fff,0 6px 14px rgba(67,56,202,.32)}' +
-      '.jtab .jt-o svg{width:25px;height:25px;stroke:#fff;stroke-width:2}.jtab a.jt-c.on .jt-o{background:#3730A3;box-shadow:0 0 0 4px #fff,0 0 0 6px #C9C6F2,0 6px 14px rgba(67,56,202,.32)}.jtab a.jt-c:active .jt-o{transform:scale(.95)}' +
+      '.jtab a.on{color:var(--brand-strong,#096F55)}.jtab a.on svg{stroke:var(--brand,#087F60);stroke-width:2.3}' +
+      /* 가운데 '내 비서': 브랜드 진한 민트 동그라미(CSS 변수 전환 지원) + 안 읽은 톡 수 배지 */
+      '.jtab a.jt-c{justify-content:flex-end;padding-bottom:8px}.jtab .jt-o{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin-top:-22px;border-radius:50%;background:#4338CA;background:var(--jtab-acc,var(--brand,#087F60));box-shadow:0 0 0 4px #fff,0 6px 14px rgba(8,127,96,.28)}' +
+      '.jtab .jt-o svg{width:25px;height:25px;stroke:#fff;stroke-width:2}.jtab a.jt-c.on .jt-o{background:var(--brand-strong,#096F55);box-shadow:0 0 0 4px #fff,0 0 0 6px var(--brand-line,#B8DDD0),0 6px 14px rgba(8,127,96,.28)}.jtab a.jt-c:active .jt-o{transform:scale(.95)}' +
       /* 내 비서 화면 안(jt-here): 이미 와 있으니 동그라미를 줄 안에 납작하게 — 바로 위 입력 칸을 가리지 않게 */
-      '@media(max-width:1023px){.jtab.jt-here .jt-o{width:31px;height:31px;margin-top:0;box-shadow:none}.jtab.jt-here a.jt-c.on .jt-o{box-shadow:0 0 0 3px #DCD9FA}.jtab.jt-here .jt-o svg{width:19px;height:19px}}' +
-      '.jtab .jt-b{position:absolute;top:-5px;right:-9px;box-sizing:border-box;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:11px;background:#E5484D;color:#fff;font-size:11.5px;font-style:normal;font-weight:800;line-height:17px;text-align:center;letter-spacing:-.2px}.jtab .jt-b[hidden]{display:none}' +
+      '@media(max-width:1023px){.jtab.jt-here .jt-o{width:31px;height:31px;margin-top:0;box-shadow:none}.jtab.jt-here a.jt-c.on .jt-o{box-shadow:0 0 0 3px var(--brand-line,#B8DDD0)}.jtab.jt-here .jt-o svg{width:19px;height:19px}}' +
+      '.jtab .jt-b{position:absolute;top:-5px;right:-9px;box-sizing:border-box;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:11px;background:#E5484D;background:var(--up,#C92A2A);color:#fff;font-size:12px;font-style:normal;font-weight:800;line-height:17px;text-align:center;letter-spacing:-.2px}.jtab .jt-b[hidden]{display:none}' +
       'body.jtab-pad{padding-bottom:calc(58px + env(safe-area-inset-bottom))}' +
       '.jdjpwa{bottom:calc(70px + env(safe-area-inset-bottom))!important}' +
       '.jside-t{display:none}@media print{.jtab{display:none}}' +
       /* 머리줄 '찾기'(통합 검색 입구): 누르는 칸 44px, 휴대폰은 돋보기만, PC는 글자 함께 */
-      '.jtop-s>.brand{margin-right:auto}.jtop-s>.badge{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jsrch{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;margin:-4px -6px -4px 0;padding:0 10px;border-radius:12px;color:#333D4B;text-decoration:none;font-size:15px;font-weight:700}' +
-      '.jsrch svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}.jsrch span{position:absolute;left:-9999px}.jsrch:hover{background:#F2F4F6}.jsrch:focus-visible{outline:3px solid #4338CA;outline-offset:-3px}' +
-      '@media(max-width:400px){.jtop-s{gap:8px}.jtop-s .jdj-right{gap:4px}}@media(min-width:1024px){.jsrch{margin-right:0;padding:0 14px;background:#F2F4F6}.jsrch span{position:static}.jsrch svg{width:18px;height:18px}}@media print{.jsrch{display:none}}' +
+      '.jtop-s>.brand{margin-right:auto}.jtop-s>.badge{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jsrch{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;margin:-4px -6px -4px 0;padding:0 10px;border-radius:12px;color:var(--sub,#32464B);text-decoration:none;font-size:15px;font-weight:700}' +
+      '.jsrch svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}.jsrch span{position:absolute;left:-9999px}.jsrch:hover{background:var(--surface-muted,#F1F5F3)}.jsrch:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:-3px}' +
+      '@media(max-width:400px){.jtop-s{gap:8px}.jtop-s .jdj-right{gap:4px}}@media(min-width:1024px){.jsrch{margin-right:0;padding:0 14px;background:var(--surface-muted,#F1F5F3)}.jsrch span{position:static}.jsrch svg{width:18px;height:18px}}@media print{.jsrch{display:none}}' +
       /* PC(1024px 이상): 아래 탭 대신 왼쪽 세로 메뉴. --jsw = 메뉴 폭(본문 왼쪽 여백과 같음) */
-      '@media(min-width:1024px){:root{--jsw:76px}.jtab{top:0;bottom:0;right:auto;width:var(--jsw);flex-direction:column;justify-content:flex-start;padding:12px 8px;background:#fff;border-top:0;border-right:1px solid #E5E8EB;backdrop-filter:none;z-index:45;overflow-y:auto;overscroll-behavior:contain}' +
+      '@media(min-width:1024px){:root{--jsw:76px}.jtab{top:0;bottom:0;right:auto;width:var(--jsw);flex-direction:column;justify-content:flex-start;padding:12px 8px;background:var(--surface,#fff);border-top:0;border-right:1px solid var(--line,#E1E8E5);backdrop-filter:none;z-index:45;overflow-y:auto;overscroll-behavior:contain}' +
       '.jtab nav{flex-direction:column;max-width:none;gap:4px}.jtab a{flex:none;min-height:60px;padding:6px 2px;border-radius:12px;font-size:12.5px;gap:4px}' +
-      '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:#F2F4F6}.jtab a.on{background:#EEEDFB}' +
+      '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:var(--surface-muted,#F1F5F3)}.jtab a.on{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55);box-shadow:inset 3px 0 0 var(--brand,#087F60)}' +
       '.jtab a.jt-c{justify-content:center;padding-bottom:6px}.jtab .jt-o{width:34px;height:34px;margin:0;box-shadow:none}.jtab a.jt-c.on .jt-o{box-shadow:none}.jtab .jt-o svg{width:20px;height:20px}.jtab .jt-b{top:-6px;right:-10px}' +
             'body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:var(--jsw)}.jdjpwa{bottom:16px!important}' +
-      '.jsrch{min-width:240px;justify-content:flex-start;gap:8px;padding:0 16px;border:1px solid #E5E8EB;border-radius:999px;background:#F2F4F6;color:#4E5968;font-weight:500}.jsrch:hover{background:#E9ECEF}}' +
+      '.jsrch{min-width:240px;justify-content:flex-start;gap:8px;padding:0 16px;border:1px solid var(--line,#E1E8E5);border-radius:999px;background:var(--surface-muted,#F1F5F3);color:var(--text-sub,#4A5E63);font-weight:500}.jsrch:hover{background:var(--brand-soft,#E5F5EF);border-color:var(--brand-line,#B8DDD0)}}' +
       '@media(min-width:1280px){:root{--jsw:200px}.jtab{padding:12px}.jtab a{flex-direction:row;justify-content:flex-start;min-height:48px;padding:0 14px;gap:12px;font-size:15.5px}' +
-      '.jside-t{display:flex;align-items:center;gap:10px;margin-top:auto;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:#4E5968;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left}' +
-      '.jside-t:hover{background:#F2F4F6}.jside-t:focus-visible{outline:3px solid #4338CA;outline-offset:-3px}.jside-t svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}' +
+      '.jside-t{display:flex;align-items:center;gap:10px;margin-top:auto;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--text-sub,#4A5E63);font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left}' +
+      '.jside-t:hover{background:var(--surface-muted,#F1F5F3)}.jside-t:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:-3px}.jside-t svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}' +
       '.jtab a.jt-c{justify-content:flex-start;padding:0 8px}.jtab .jt-o{width:32px;height:32px}' +
       'html.jside-c .jtab a.jt-c{justify-content:center;padding:6px 2px}html.jside-c{--jsw:76px}html.jside-c .jtab{padding:12px 8px}html.jside-c .jtab a{flex-direction:column;justify-content:center;min-height:60px;padding:6px 2px;gap:4px;font-size:12.5px}' +
       'html.jside-c .jside-t{justify-content:center;padding:0}html.jside-c .jside-t span{position:absolute;left:-9999px}html.jside-c .jside-t svg{transform:scaleX(-1)}}' +
@@ -168,16 +168,16 @@
     var map = document.body.classList.contains('jm-full'), sb = hd && hd.querySelector('.jsrch');
     var st = document.createElement('style');
     st.textContent = '.jai{display:flex;align-items:center;gap:8px;max-width:960px;margin:10px auto 0;padding:0 16px}' +
-      '.jai form{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:4px 4px 4px 14px;border:1.5px solid #C9C6F2;border-radius:16px;background:#fff;box-shadow:0 2px 10px rgba(67,56,202,.06)}' +
-      '.jai form:focus-within{border-color:#4338CA}.jai svg{flex:none;width:20px;height:20px;stroke:#4338CA;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
-      '.jai input{flex:1;min-width:0;min-height:44px;border:0;outline:0;font:inherit;font-size:16px;color:#191F28;background:none}.jai input::placeholder{color:#8B95A1}' +
-      '.jai button{flex:none;min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:12px;background:#4338CA;color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer}.jai button:focus-visible,.jaip-x:focus-visible{outline:3px solid #4338CA;outline-offset:2px}' +
+      '.jai form{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:4px 4px 4px 14px;border:1.5px solid var(--brand-line,#B8DDD0);border-radius:16px;background:var(--surface,#fff);box-shadow:0 2px 10px rgba(8,127,96,.06)}' +
+      '.jai form:focus-within{border-color:var(--brand,#087F60)}.jai svg{flex:none;width:20px;height:20px;stroke:var(--brand,#087F60);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+      '.jai input{flex:1;min-width:0;min-height:44px;border:0;outline:0;font:inherit;font-size:16px;color:var(--text,#192D32);background:none}.jai input::placeholder{color:var(--text-sub,#4A5E63)}' +
+      '.jai button{flex:none;min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:12px;background:var(--brand,#087F60);color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer}.jai button:hover{background:var(--brand-strong,#096F55)}.jai button:focus-visible,.jaip-x:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:2px}' +
       '@media(max-width:400px){.jai{padding:0 12px}.jai button{padding:0 12px}}@media print{.jai,.jaip{display:none!important}}' +
-      '.jaip{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:#fff}.jaip[hidden]{display:none}' +
-      '.jaip-h{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 6px 0 16px;border-bottom:1px solid #EEF1F5;padding-top:env(safe-area-inset-top)}.jaip-h b{flex:1;font-size:16px;font-weight:900;color:#191F28}' +
-      '.jaip-x{min-width:44px;min-height:44px;border:0;border-radius:12px;background:none;color:#333D4B;font-size:24px;line-height:1;cursor:pointer}.jaip-x:hover{background:#F2F4F6}' +
+      '.jaip{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:var(--surface,#fff)}.jaip[hidden]{display:none}' +
+      '.jaip-h{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 6px 0 16px;border-bottom:1px solid var(--line,#E1E8E5);padding-top:env(safe-area-inset-top)}.jaip-h b{flex:1;font-size:16px;font-weight:900;color:var(--text,#192D32)}' +
+      '.jaip-x{min-width:44px;min-height:44px;border:0;border-radius:12px;background:none;color:var(--sub,#32464B);font-size:24px;line-height:1;cursor:pointer}.jaip-x:hover{background:var(--surface-muted,#F1F5F3)}' +
       '.jaip iframe{flex:1;width:100%;border:0}.jai-bg{display:none}html.jai-lock,html.jai-lock body{overflow:hidden}' +
-      '@media(min-width:1024px){.jaip{left:auto;width:440px;border-left:1px solid #E5E8EB;box-shadow:-8px 0 30px rgba(25,31,40,.12)}html.jai-lock,html.jai-lock body{overflow:auto}}';
+      '@media(min-width:1024px){.jaip{left:auto;width:440px;border-left:1px solid var(--line,#E1E8E5);box-shadow:-8px 0 30px rgba(25,45,50,.12)}html.jai-lock,html.jai-lock body{overflow:auto}}';
     document.head.appendChild(st);
     var P = null, fr = null;
     function close(back) { if (!P || P.hidden) return; P.hidden = true; document.documentElement.classList.remove('jai-lock'); if (back !== false && history.state && history.state.jai) { P._ign = true; history.back(); } if (P._from && P._from.focus) try { P._from.focus({ preventScroll: true }); } catch (e) {} }   // 닫아도 보던 자리 그대로(스크롤 이동 없음)

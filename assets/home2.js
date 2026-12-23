@@ -78,18 +78,20 @@
   }
   /* HOME_GREETING_END */
 
-  /* 바로가기 8개 + 전체 기능 — 지금 홈의 '상황별로 시작하기'·시안(Main.dc.html) 12개 중 자주 쓰는 것. 나머지는 전체 기능에 그대로 */
+  /* 바로가기 8개 + 전체 기능 — 중복 없는 SVG 아이콘으로 구분 */
   var ICON = {
     value: '<path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/>',
-    stats: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+    stats: '<path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/>',
     map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
     buy: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 12.5v4M10 14.5h4"/>',
     jsafe: '<path d="M12 3.5 4.5 6.5v5.5c0 4.4 3.2 7.6 7.5 8.5 4.3-.9 7.5-4.1 7.5-8.5V6.5z"/><path d="m9 12 2 2 4-4"/>',
-    cy: '<path d="M12 3.5 14.6 9l5.9.6-4.4 4 1.3 5.9L12 16.5l-5.4 3 1.3-5.9-4.4-4L9.4 9z"/>',
+    cy: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m12 12.5.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z"/>',
     loan: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
     tax: '<path d="M18 6 6 18"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
     check: '<path d="M4 7h16M4 12h10M4 17h7"/><circle cx="17.5" cy="16.5" r="3"/><path d="m20 19 2 2"/>',
-    all: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'
+    all: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>',
+    sw: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+    timing: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5v4.5l3 2"/>'
   };
   /* 미래가치는 2차 출시(대표 12/04·12/18) — assets/config.js FUTURE_ENABLED 가 true(또는 이 기기 미리 보기 ?preview=fv · jdj_fv_preview=1)일 때만 첫 칸이 미래가치,
      아니면 첫 칸은 부동산 통계(stats/ — 종류별 거래량·월별 흐름, engine #109·calc #380). 지도(map/)와 같은 켜기 값. 미래가치 코드는 지우지 않음 */
@@ -99,6 +101,14 @@
     ['jeonse/safety/', 'jsafe', '전세 안전'], ['chungyak/', 'cy', '청약·분양'], ['loan/', 'loan', '대출 한도'],
     ['tax/', 'tax', '세금 계산'], ['check/', 'check', '매물 평가'], ['all/', 'all', '전체 기능']
   ];
+  /* 핵심 전략 2×2 — 내 집 갈아타기(진한 민트 최우선) · 전월세 갈아타기 타이밍(24개월 비교) · 내 집 마련 · 전세 안전 진단 */
+  var TODAY_T = '오늘 나에게 중요한 것', SET_AREA = '내 동네 정하기', MORE_T = '더 보기', WK_NO = '이번 주 브리핑을 아직 받지 못했어요.', HI_T = '신고가', UPD_T = ' 갱신';
+  var STRATS = [
+    ['switch/', 'sw', '내 집 갈아타기', '매도·매수 자금', 'st-main', ''],
+    ['switch/timing/', 'timing', '전월세 갈아타기 타이밍', '', 'st-hi', '24개월 비교'],
+    ['buy/', 'buy', GO[2][2], '예산·대출', '', ''],
+    ['jeonse/safety/', 'jsafe', '전세 안전 진단', '보증금 점검', '', '']
+  ];
   /* 어떤 부동산인가요(대표 12/16·12/17·12/19 원룸·투룸 추가 — 11칸, 줄 맞춤은 home2.css) '모든 종류의 부동산 카테고리가 보이게', engine #381) — 누르면 그 종류의 지역 통계 검색 → 그래프 → 지도로 이어지는 화면.
      tools/category-e2e-test.js 가 단추마다 지역 4곳 × 휴대폰·PC 로 끝까지 확인해요. 미래가치 점수는 여기서 보여 주지 않아요(2차). */
   var KINDS = [
@@ -106,46 +116,56 @@
     ['mine/?t=c', 'shop', '상가'], ['mine/?t=c&ck=g', 'bld', '건물(통건물)'], ['land/', 'land', '토지'], ['bunyang/', 'presale', '분양·분양권'],
     ['villa/zone/', 'redev', '재개발·재건축'], ['jeonse/', 'rent', '전월세'], ['oneroom/', 'oneroom', '원룸·투룸']
   ];
+  /* 중복 없는 유형별 SVG (아파트≠오피스텔, 빌라≠단독·다가구, 지도≠토지) */
   var KIC = {
     apt: '<path d="M5 20V5.5L12 3l7 2.5V20"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h2M13 16h2M3 20h18"/>',
-    villa: '<path d="M4 20V10l5-4 5 4v10"/><path d="M14 20v-7h6v7M2.5 20h19"/>',
-    offi: '<rect x="6" y="3" width="12" height="17" rx="1.5"/><path d="M9.5 7h5M9.5 10.5h5M9.5 14h5M10.5 20v-2.5h3V20"/>',
-    house: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+    villa: '<path d="M3.5 20V11l4.5-3.5 4.5 3.5v9"/><path d="M12.5 20v-6.5h8V20M2 20h20M6.5 14h2M15.5 16h2"/>',
+    offi: '<rect x="7" y="3" width="10" height="17" rx="1.5"/><path d="M7 8h10M7 12h10M10.5 20v-3h3v3"/>',
+    house: '<path d="M3 11.5 12 4.5l9 7"/><path d="M5.5 10V20h13V10"/><path d="M16 5v2.5M10 20v-5h4v5"/>',
     shop: '<path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M5 9.5V20h14V9.5M4 9.5h16"/><path d="M10 20v-5h4v5"/>',
     bld: '<rect x="4" y="3" width="10" height="17" rx="1"/><path d="M14 9h6v11h-6M7 7h4M7 11h4M7 15h4M3 20h18"/>',
-    land: '<path d="M2.5 19.5 9 9.5l4 5.5 3-3.5 5.5 8z"/><path d="M15 4.5v5M15 4.5h4l-1 1.5 1 1.5h-4"/>',
-    presale: '<path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/>',
+    land: '<path d="M3 18.5 8.5 10l4 5 3-3 5.5 6.5z"/><path d="M15 4v5M15 4h4l-1 1.5 1 1.5h-4"/>',
+    presale: '<path d="M4 20V9l8-4.5L20 9v11"/><path d="M9 20v-6h6v6M12 4.5V2"/>',
     redev: '<path d="M4 20h16M6 20V11l4-3 4 3v9"/><path d="M14 20v-6h4v6M17 4v5M15 6.5h4"/>',
     rent: '<circle cx="8" cy="12" r="4"/><path d="M12 12h8.5M17 12v3M20 12v2.5"/>',
     oneroom: '<path d="M3 19.5V9.5M3 15h18v4.5M21 15v-2.5a2.5 2.5 0 0 0-2.5-2.5H11v5"/><circle cx="7" cy="12" r="1.8"/>'
   };
-  var EX = ['헬리오시티 시세', '현금 3억이면 어디까지?', '전세 만기 준비'];
+  var EX = ['우리 집 시세', '전세 3억 추천', '양도세 계산', '등기부 확인', '청약 가점'];
   var KAKAO = 'https://pf.kakao.com/_UxnzuV';
 
-  function skel() { return '<div class="h2-lab">오늘 나에게 중요한 것</div><div class="h2-sk w"></div><div class="h2-sk"></div>'; }
+  function skel() { return '<div class="h2-lab">' + TODAY_T + '</div><div class="h2-sk w"></div><div class="h2-sk"></div>'; }
 
   function build() {
     var m = document.createElement('main');
     m.className = 'h2m'; m.id = 'home2';
+    var au = asstUrl('') || SITE + 'assistant/';
     m.innerHTML =
       '<section class="h2-ask" aria-labelledby="h2T">'
-      + '<p class="h2-hi"><span id="h2Hi">' + esc(greet()) + '</span> · <b>오늘의 집값, 내일의 집예보</b></p>'
+      + '<div class="h2-badge-row"><span class="h2-badge">AI 질문 · 주소 검색</span><p class="h2-hi"><span id="h2Hi">' + esc(greet()) + '</span> · <b>오늘의 집값, 내일의 집예보</b></p></div>'
       + '<h1 id="h2T">집예보 비서에게 무엇이든 물어보세요</h1>'
       + '<p class="h2-sub">아파트·상가·건물·토지·전월세·세금·청약까지</p>'
-      + '<form class="h2-f" id="h2F" role="search" novalidate><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>'
-      + '<label for="h2Q" style="position:absolute;left:-9999px">집예보 비서에게 질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="궁금한 것을 편하게 적어 주세요">'
-      + '<button type="submit" data-track="home2_ask">묻기</button></form>'
+      + '<form class="h2-f" id="h2F" role="search" novalidate>'
+      + '<svg class="h2-ai-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.1 5.6L20 10.7l-5.9 2.1L12 18.5l-2.1-5.7L4 10.7l5.9-2.1z"/><path d="M19 16.5v3M17.5 18h3"/></svg>'
+      + '<label for="h2Q" style="position:absolute;left:-9999px">질문</label><input id="h2Q" type="search" enterkeyhint="send" autocomplete="off" maxlength="200" placeholder="궁금한 것을 편하게 적어 주세요">'
+      + '<button type="submit" class="h2-send" data-track="home2_ask" aria-label="질문 보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>'
       + '<div class="h2-ex" role="group" aria-label="이렇게 물어보세요">' + EX.map(function (t) { return '<button type="button" data-ex="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
       + '</section>'
       + '<div class="h2-side">'
-      + '<section class="h2-card h2-today" id="h2Today" aria-live="polite" aria-label="오늘 나에게 중요한 것">' + skel() + '</section>'
-      + '<section class="h2-card h2-cont" id="h2Cont" hidden aria-label="최근 상담 이어서 보기"></section>'
+      + '<section class="h2-card h2-today" id="h2Today" aria-live="polite" aria-label="' + TODAY_T + '">' + skel() + '</section>'
+      + '<section class="h2-card h2-cont" id="h2Cont" hidden aria-label="최근 상담"></section>'
+      + '<section class="h2-card h2-my" aria-labelledby="h2MyT"><div class="h2-hd"><h2 id="h2MyT">나의 집예보</h2></div><div class="h2-my-list">'
+      + '<a href="' + esc(SITE + 'my/watch/') + '" data-track="home2_my_watch"><span class="my-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.5 4h11a1.5 1.5 0 0 1 1.5 1.5V20l-7-3.6L5 20V5.5A1.5 1.5 0 0 1 6.5 4z"/><path d="M12 13s-2.4-1.5-2.4-3a1.3 1.3 0 0 1 2.4-.6 1.3 1.3 0 0 1 2.4.6c0 1.5-2.4 3-2.4 3z"/></svg></span><span class="my-t"><b>내 부동산 관리</b></span><span class="my-go" aria-hidden="true">›</span></a>'
+      + '<a href="' + esc(au) + '" data-track="home2_my_asst"><span class="my-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4.5h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-6.5L8 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/></svg></span><span class="my-t"><b>오늘의 비서톡</b></span><span class="my-go" aria-hidden="true">›</span></a>'
+      + '</div></section>'
       + '</div>'
-      + '<section class="h2-card h2-go" aria-labelledby="h2GoT"><div class="h2-hd"><h2 id="h2GoT">무엇을 도와드릴까요</h2></div><nav>'
-      + GO.map(function (g) { return '<a href="' + esc(SITE + g[0]) + '"' + (g[1] === 'all' ? ' class="all"' : '') + ' data-track="home2_go_' + g[1] + '"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICON[g[1]] + '</svg></span>' + esc(g[2]) + '</a>'; }).join('')
+      + '<section class="h2-card h2-strat" aria-labelledby="h2StT"><div class="h2-hd"><h2 id="h2StT">나에게 맞는 부동산 전략</h2></div><nav>'
+      + STRATS.map(function (s) { return '<a href="' + esc(SITE + s[0]) + '"' + (s[4] ? ' class="' + s[4] + '"' : '') + ' data-track="home2_st_' + s[1] + '"><span class="st-top"><span class="st-ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICON[s[1]] + '</svg></span>' + (s[5] ? '<span class="st-tag">' + esc(s[5]) + '</span>' : '') + '</span><span><b>' + esc(s[2]) + '</b>' + (s[3] ? '<small>' + esc(s[3]) + '</small>' : '') + '</span></a>'; }).join('')
+      + '</nav></section>'
+      + '<section class="h2-card h2-go" aria-labelledby="h2GoT"><div class="h2-hd"><h2 id="h2GoT">무엇을 도와드릴까요</h2><span class="h2-pill">자체 데이터</span></div><nav>'
+      + GO.map(function (g, i) { var cls = g[1] === 'all' ? 'all' : (i === 0 ? 'h2-go-hi' : ''); return '<a href="' + esc(SITE + g[0]) + '"' + (cls ? ' class="' + cls + '"' : '') + ' data-track="home2_go_' + g[1] + '"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + ICON[g[1]] + '</svg></span><span>' + esc(g[2]) + (g[1] === 'cy' ? '<small class="go-s">분양권</small>' : '') + '</span></a>'; }).join('')
       + '</nav></section>'
       + '<section class="h2-card h2-kind" aria-labelledby="h2KT" data-cats><div class="h2-hd"><h2 id="h2KT">어떤 부동산인가요</h2></div>'
-      + '<p class="h2-ksub">종류를 고르면 지역별 실거래 시세·그래프·지도로 이어져요</p><nav>'
+      + '<p class="h2-ksub">종류별 실거래 시세·그래프·지도</p><nav>'
       + KINDS.map(function (k) { return '<a href="' + esc(SITE + k[0]) + '" data-track="home2_kind_' + k[1] + '"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">' + KIC[k[1]] + '</svg></span><span class="t">' + esc(k[2]) + (k[3] ? '<small>' + esc(k[3]) + '</small>' : '') + '</span></a>'; }).join('')
       + '</nav></section>'
       + '<section class="h2-card h2-dash" id="h2Dash" hidden aria-labelledby="h2DT"></section>'
@@ -157,7 +177,7 @@
       + '<section class="h2-card h2-news" id="h2News" aria-labelledby="h2NT">'
       + '<div class="h2-hd"><h2 id="h2NT">오늘의 집값 소식</h2><small id="h2At"></small></div>'
       + '<div id="h2NB"><div class="h2-sk w"></div><div class="h2-sk"></div></div>'
-      + '<button type="button" class="h2-more" id="h2More" aria-expanded="false" aria-controls="h2Pan">더 보기 <span aria-hidden="true">▾</span></button>'
+      + '<button type="button" class="h2-more" id="h2More" aria-expanded="false" aria-controls="h2Pan">' + MORE_T + ' <span aria-hidden="true">▾</span></button>'
       + '<div class="h2-pan" id="h2Pan" hidden></div>'
       + '</section>'
       + '<footer class="h2-ft" aria-label="상담·안내">'
@@ -177,12 +197,22 @@
     if (old) old.parentNode.insertBefore(m, old); else document.body.appendChild(m);
 
     $('h2F').addEventListener('submit', function (e) { e.preventDefault(); ask($('h2Q').value); });
+    /* 말로 묻기(대표 12/2 결정 1차 포함): 공용 JDJ_VOICE.attach 만 써요 — 스위치(VOICE_ENABLED)·미지원 브라우저면 마이크 단추 자체가 없고,
+       처음 한 번은 공용 안내·동의(개인정보처리방침 #voice)를 거친 뒤에만 듣기 시작(ChatGPT 12/23 #537 개인정보 P0). 따로 듣기(listen)·자동 전송 경로를 만들지 않음 */
+    var V = window.JDJ_VOICE;
+    if (V && typeof V.attach === 'function') {
+      try {
+        var vh = V.attach({ form: $('h2F'), input: $('h2Q'), from: 'home2', base: SITE, onVoice: function (t) { ask(t); return null; } });
+        if (vh && vh.btn) { vh.btn.classList.add('h2-mic'); vh.btn.setAttribute('aria-label', '말로 묻기'); }
+        if (vh && vh.bar) vh.bar.classList.add('h2-vbar');
+      } catch (e) {}
+    }
     m.querySelector('.h2-ex').addEventListener('click', function (e) { var b = e.target.closest('[data-ex]'); if (b) ask(b.getAttribute('data-ex')); });
     $('h2Pwa').addEventListener('click', function () { if (window.JDJ_PWA && window.JDJ_PWA.install) window.JDJ_PWA.install(); });
     $('h2More').addEventListener('click', function () {
       var p = $('h2Pan'), open = p.hidden; p.hidden = !open;
       this.setAttribute('aria-expanded', open ? 'true' : 'false');
-      this.innerHTML = open ? '접기 <span aria-hidden="true">▴</span>' : '더 보기 <span aria-hidden="true">▾</span>';
+      this.innerHTML = open ? '접기 <span aria-hidden="true">▴</span>' : MORE_T + ' <span aria-hidden="true">▾</span>';
       if (open) T('home2_news_more');
       try { window.dispatchEvent(new Event('resize')); } catch (e) {}
     });
@@ -207,11 +237,11 @@
     var au = asstUrl('') || SITE + 'assistant/';
     if (me) {
       var d = new Date(+me.at || Date.now()), ago = Math.floor((Date.now() - d) / 864e5);
-      el.innerHTML = '<div class="h2-lab">최근 상담 이어서 보기<small>' + (ago <= 0 ? '오늘' : ago === 1 ? '어제' : ago + '일 전') + '</small></div>'
+      el.innerHTML = '<div class="h2-lab">최근 상담<small>' + (ago <= 0 ? '오늘' : ago === 1 ? '어제' : ago + '일 전') + '</small></div>'
         + '<p class="h2-head h2-q">“' + esc(String(me.t).slice(0, 60)) + '”</p>'
         + '<div class="h2-act"><a class="p" href="' + esc(au) + '" data-track="home2_cont">이어서 상담하기</a></div>';
     } else if (bot) {
-      el.innerHTML = '<div class="h2-lab">비서가 먼저 챙긴 내용</div>'
+      el.innerHTML = '<div class="h2-lab">비서 새 소식</div>'
         + '<p class="h2-head">새 소식 ' + bot + '개를 챙겨 두었어요</p>'
         + '<div class="h2-act"><a class="p" href="' + esc(au) + '" data-track="home2_cont_bot">비서 소식 보기</a></div>';
     } else { el.hidden = true; return; }
@@ -221,12 +251,12 @@
   function drawWeekly() {
     if (typeof fetch !== 'function') return;
     fetch(DATA + 'weekly/latest.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (w) {
-      if (!w || !w.kr_line) { $('h2WL').textContent = '이번 주 브리핑을 아직 받지 못했어요.'; return; }
+      if (!w || !w.kr_line) { $('h2WL').textContent = WK_NO; return; }
       var f = String(w.from || '').slice(5).replace('-', '/'), t = String(w.to || '').slice(5).replace('-', '/');
       $('h2WAt').textContent = f && t ? f + '~' + t + (w.status === 'prov' ? ' · 잠정' : '') : '';
       $('h2WL').textContent = firstSentence(String(w.kr_line).replace(/^전국 지난주\([^)]*\) /, '전국 '));
       if (w.w) $('h2WGo').href = SITE + 'weekly/' + encodeURIComponent(w.w) + '/';
-    }).catch(function () { $('h2WL').textContent = '이번 주 브리핑을 아직 받지 못했어요.'; });
+    }).catch(function () { $('h2WL').textContent = WK_NO; });
   }
 
   /* ---------- ③ 오늘 나에게 중요한 것 ---------- */
@@ -251,7 +281,7 @@
     var acts = (au ? '<a class="p" href="' + esc(au) + '" data-track="home2_today_asst">' + (n > 1 ? '모두 보기 · ' + n + '개' : '자세히 보기') + '</a>' : '')
       + (link ? '<a href="' + esc(hrefOf(link.href)) + '"' + (link.ext ? ' target="_blank" rel="noopener noreferrer"' : '') + ' data-track="home2_today_link">' + esc(shortLink(link.t)) + '</a>' : '');
     var head = String(m.head || ''); if (nums.length && head.indexOf(nums[0].v) > 0) head = head.replace(nums[0].v, '').trim();   // 큰 숫자로 따로 보여 주니 제목에서는 빼요(같은 말 반복 금지)
-    $('h2Today').innerHTML = '<div class="h2-lab">오늘 나에게 중요한 것<small>' + esc(shortAt(m.at)) + '</small></div>'
+    $('h2Today').innerHTML = '<div class="h2-lab">' + TODAY_T + '<small>' + esc(shortAt(m.at)) + '</small></div>'
       + '<p class="h2-head">' + esc(head) + '</p>'
       + (nums.length ? '<p class="h2-big"><b>' + esc(nums[0].v) + '</b><small>' + esc(nums[0].k) + '</small></p>' : '')
       + (m.body ? '<p class="h2-one">' + esc(firstSentence(m.body)) + '</p>' : '')
@@ -267,27 +297,27 @@
   }
   function drawTemp() {
     var TP = window.JDJ_TEMP, code = myArea(), au = asstUrl('');
-    var set = au ? '<a href="' + esc(au) + '" data-track="home2_today_set">내 동네 정하기</a>' : '';
+    var set = au ? '<a href="' + esc(au) + '" data-track="home2_today_set">' + SET_AREA + '</a>' : '';
     if (!TP) { drawEmpty(); return Promise.resolve(); }
     return J(TP.DATA + 'index.json').then(function (I) {
       var r = TP.region(I, code) || TP.region(I, 'kr'), s = r && TP.summary(I, r);
       if (!s || s.l == null) { drawEmpty(); return; }
       var tu = SITE + 'temp/' + (code !== 'kr' && TP.region(I, code) ? '?g=' + encodeURIComponent(code) : '');
       var bars = ''; for (var i = 0; i < 5; i++) bars += '<i' + (i <= s.l ? ' style="background:' + s.color + '"' : '') + '></i>';
-      $('h2Today').innerHTML = '<div class="h2-lab">오늘 나에게 중요한 것<small>' + esc((I && I.asof ? String(I.asof).slice(5).replace('-', '/') + ' 계산' : '')) + '</small></div>'
+      $('h2Today').innerHTML = '<div class="h2-lab">' + TODAY_T + '<small>' + esc((I && I.asof ? String(I.asof).slice(5).replace('-', '/') + ' 계산' : '')) + '</small></div>'
         + '<p class="h2-head">' + esc(r.nm) + ' 시장 온도</p>'
         + '<p class="h2-big"><b style="color:' + s.fg + '">' + esc(s.t) + '</b><small>5단계 중 ' + (s.l + 1) + '단계</small></p>'
         + '<div class="h2-meter" aria-hidden="true">' + bars + '</div>'
         + (s.why ? '<p class="h2-one">' + esc(firstSentence(s.why)) + '</p>' : '')
-        + '<div class="h2-act">' + (set ? set.replace('<a ', '<a class="p" ') : '') + '<a href="' + esc(tu) + '" data-track="home2_today_temp">' + (set ? '자세히' : '시장 온도 자세히 보기') + '</a></div>';
+        + '<div class="h2-act">' + (set ? set.replace('<a ', '<a class="p" ') : '') + '<a href="' + esc(tu) + '" data-track="home2_today_temp">' + (set ? '자세히' : '시장 온도 보기') + '</a></div>';
     });
   }
   function drawEmpty() {
     var au = asstUrl('');
-    $('h2Today').innerHTML = '<div class="h2-lab">오늘 나에게 중요한 것</div>'
+    $('h2Today').innerHTML = '<div class="h2-lab">' + TODAY_T + '</div>'
       + '<p class="h2-head">관심 지역을 정해 보세요</p>'
-      + '<p class="h2-one">새 거래·공식 발표·내 일정을 먼저 챙겨 드려요.</p>'
-      + '<div class="h2-act"><a class="p" href="' + esc(au || SITE + 'my/watch/') + '" data-track="home2_today_set">' + (au ? '내 동네 정하기' : '관심 단지 보기') + '</a></div>';
+      + '<p class="h2-one">새 거래와 일정을 먼저 챙겨요.</p>'
+      + '<div class="h2-act"><a class="p" href="' + esc(au || SITE + 'my/watch/') + '" data-track="home2_today_set">' + (au ? SET_AREA : '관심 단지 보기') + '</a></div>';
   }
   function today(M) {
     var A = window.JDJ_ASSIST, MEM = window.JDJ_AMEM, WC = window.JDJ_WATCH_CORE;
@@ -327,14 +357,14 @@
     if (c && c.n) { n = c.n; hi = c.nhi; dr = c.ndrop; top = (c.hi || [])[0] || null; kind = 'today'; at = TD.asOf(Tf.at, td); }
     else if (M && M.kr && M.kr.n) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
     $('h2At').textContent = at ? (kind === 'brief' ? '아침 브리핑 · ' : '') + at : '';
-    if (!kind) { nb.innerHTML = '<p class="h2-one" style="margin-top:12px">오늘 소식을 아직 받지 못했어요. 실거래 공개 자료는 하루 4번 갱신돼요.</p>'; return; }
+    if (!kind) { nb.innerHTML = '<p class="h2-one" style="margin-top:12px">오늘 소식을 아직 받지 못했어요. 하루 4번 갱신돼요.</p>'; return; }
     var row = '';
     if (top && TD) {
       /* 단지 상세: mine/ 은 시·도 없이도 찾아요(engine #176) */
       var href = SITE + 'mine/?d=' + encodeURIComponent([top.g, top.d || '', top.j || '', top.a].join('|')) + (top.b ? '&b=' + encodeURIComponent(top.b) : '');
-      row = '<a class="h2-top" href="' + esc(href) + '" data-track="home2_news_top"><span class="tg">신고가</span><span class="nm">' + esc(top.a) + ' <small>' + esc(top.b || '') + '</small></span><span class="v">' + esc(TD.eok(top.p)) + (top.up != null ? ' <small style="color:#C0272D">+' + Number(top.up).toFixed(1) + '%</small>' : '') + '</span></a>';
+      row = '<a class="h2-top" href="' + esc(href) + '" data-track="home2_news_top"><span class="tg">' + HI_T + '</span><span class="nm">' + esc(top.a) + ' <small>' + esc(top.b || '') + '</small></span><span class="v">' + esc(TD.eok(top.p)) + (top.up != null ? ' <small style="color:var(--up,#C92A2A)">+' + Number(top.up).toFixed(1) + '%</small>' : '') + '</span></a>';
     }
-    nb.innerHTML = '<div class="h2-st"><div><b>' + nf(n) + '</b><small>새 거래</small></div><div><b class="up">' + nf(hi) + '</b><small>신고가</small></div><div><b class="dn">' + nf(dr) + '</b><small>큰 하락</small></div></div>' + row;
+    nb.innerHTML = '<div class="h2-st"><div><b>' + nf(n) + '</b><small>새 거래</small></div><div><b class="up">' + nf(hi) + '</b><small>' + HI_T + '</small></div><div><b class="dn">' + nf(dr) + '</b><small>큰 하락</small></div></div>' + row;
   }
 
   /* ---------- 자료 계기판 · 오늘의 통계(engine #381 대표 12/18 15:58·15:59) ----------
@@ -346,7 +376,7 @@
     var t = x && x.updated ? Date.parse(x.updated) : NaN; if (!isFinite(t)) return '';
     var K = 9 * 3600e3, a = new Date(t + K), n = new Date(Date.now() + K), day = function (d) { return d.getUTCFullYear() * 400 + d.getUTCMonth() * 32 + d.getUTCDate(); };
     var hm = String(a.getUTCHours()).padStart(2, '0') + ':' + String(a.getUTCMinutes()).padStart(2, '0'), diff = Math.round((Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()) - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate())) / 864e5);
-    return diff <= 0 ? '오늘 ' + hm + ' 갱신' : diff === 1 ? '어제 ' + hm + ' 갱신' : (a.getUTCMonth() + 1) + '월 ' + a.getUTCDate() + '일 갱신';
+    return diff <= 0 ? '오늘 ' + hm + UPD_T : diff === 1 ? '어제 ' + hm + UPD_T : (a.getUTCMonth() + 1) + '월 ' + a.getUTCDate() + '일' + UPD_T;
   }
   /* '가장 많이 늘어난/줄어든 곳'은 어느 무리(모집단) 안에서 1등인지 함께 — engine #381 ChatGPT 12/19: '구리시 −71.5%'에 비교 모집단 137개(두 달 모두 100건 이상) 표기 없음.
      전국 합계(kr_total)는 모든 시·군·구를 더한 값이라 모집단 문구를 붙이지 않아요(n_sgg 는 순위용 숫자라 전국 합계와 무관) */
