@@ -961,6 +961,14 @@
     return r && r.ok && r.value && r.value.calcView ? { tool: 'acq_tax', args, r } : null;
   }
   /** 세금·대출 필수 정보 문(門) — 사용자 말에 없으면 { ok:false, why:'need', ask } · 있으면 null. 주택 외(오피스텔·상가·건물·토지) 취득세는 집 수를 묻지 않음(#569 유지) */
+  async function guCode(gu, utexts, E) {
+    const g0 = String(gu || '').trim(); if (!g0) return '';
+    const L = (E && E.sggList) || [], hit = L.filter(x => x && x.name && (x.name === g0 || String(x.name).split(' ').pop() === g0));
+    if (hit.length === 1) return hit[0].code;
+    const AR = ARK(), ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); if (!AR || !ix) return '';
+    for (const q of [(utexts || []).join(' ') + ' ' + g0, g0]) { const r = AR.regionOf(q, ix); if (r && r.kind === 'sgg' && Array.isArray(r.codes) && r.codes.length === 1) return r.codes[0]; }
+    return '';
+  }
   async function needGate(name, a, utexts, E) {
     const all = (utexts || []).join(' '), rough = /(대충|대략|어림|대강|러프|가정해서|알아서)/.test(all);
     if (rough || !/^(loan_limit|afford|acq_tax)$/.test(name)) return null;
@@ -968,7 +976,7 @@
     let regionSaid = !!(a.code || a.gu || a.region || a.group);
     if (!regionSaid) { const AR = ARK(), ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); regionSaid = !!(AR && ix && AR.regionOf(all, ix)) || /(서울|경기|인천|수도권|지방|부산|대구|광주|대전|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주|규제\s*지역|조정|투기)/.test(all); }
     const ask = [];
-    if (name === 'acq_tax') { if (a.kind && a.kind !== 'house') return null; const h = +a.houses || 0; if (h >= 2 && !regionSaid) ask.push(['region', '집이 있는 지역(시·군·구)', '조정대상지역이면 2주택 취득세가 8%, 아니면 1~3%라 수천만 원 달라져요']); }
+    if (name === 'acq_tax') { if (/^(offi|comm|building|land|farmland)$/.test(String(a.kind || ''))) return null; /* 주택 외는 집 수·지역을 묻지 않음(#569) */ const h = +a.houses || 0; if (h >= 2 && !regionSaid) ask.push(['region', '집이 있는 지역(시·군·구)', '조정대상지역이면 2주택 취득세가 8%, 아니면 1~3%라 수천만 원 달라져요']); }
     else {
       /* 대출: 지역을 모르면(담보 비율이 크게 달라짐) 집 보유와 함께 한 번에 물음. 지역을 알면 집 보유는 '무주택 기준'으로 계산하고 가정에 밝힘(기존 #385 화면·카드와 같은 값 유지) */
       if (!ownSaid && !regionSaid) ask.push(['own', '지금 가진 집이 있는지(무주택·1주택·2주택 이상)', '무주택이면 담보 비율(LTV)이 높고, 집이 있으면 한도가 크게 줄거나 대출이 막혀요']);
@@ -977,15 +985,16 @@
     }
     if (!ask.length) return null;
     const A = ask.slice(0, 3);
-    return { ok: false, why: 'need', need: A.map(x => x[0]), ask: { key: 'gate', t: `정확히 계산하려면 ${A.map(x => x[1]).join(', ')}${/[가-힣]$/.test(A[A.length - 1][1]) && (A[A.length - 1][1].slice(-1).charCodeAt(0) - 0xAC00) % 28 ? '을' : '를'} 알려 주세요`, why: '이걸 여쭤보는 이유: ' + A.map(x => x[2]).join(' · '), opts: A.some(x => x[0] === 'own') ? ['무주택이에요', '1주택 있어요', '대충 계산해 줘'] : ['대충 계산해 줘'] },
+    return { ok: false, why: 'need', need: A.map(x => x[0]), ask: { key: 'gate', t: `정확히 계산하려면 ${A.map(x => x[1]).join(', ')}${((w => /[가-힣]$/.test(w) && (w.slice(-1).charCodeAt(0) - 0xAC00) % 28)(A[A.length - 1][1].replace(/\([^()]*\)$/, '').trim())) ? '을' : '를'} 알려 주세요`, why: '이걸 여쭤보는 이유: ' + A.map(x => x[2]).join(' · '), opts: A.some(x => x[0] === 'own') ? ['무주택이에요', '1주택 있어요', '대충 계산해 줘'] : ['대충 계산해 줘'] },
       retry: '규칙(되묻기): 이 항목들은 가정해서 계산하지 말고 ask 의 질문을 그대로(한 번에) 하세요. 지금 말한 조건으로 설명할 수 있는 부분(제도·비율)은 먼저 답해도 돼요. 사용자가 "대충"이라고 하면 가정을 밝히고 다시 부르세요.' };
   }
   /** 청약 법규·자격 질문 → cy_rules(집예보 청약 엔진 조문) 결과를 후보로 먼저(대표 12/24 07:04 — AI 가 기억(옛 법)으로 답하지 않게) */
   async function cyRulesPre(t, E) {
     const q = String(t || ''), T = TL(); if (!T || !T.TOOLS.cy_rules) return null;
-    if (!/(청약|특공|특별\s*공급|1순위|일순위|재당첨|예치금|가점제|추첨제|분양|부양\s*가족\s*(인정|기준))/.test(q)) return null;
+    if (!/(청약|특공|특별\s*공급|1순위|일순위|재당첨|예치금|가점제|추첨제|분양|부양\s*가족\s*(인정|기준)|무주택\s*(기간|기준|예외|인정|으로)|소형\s*저가)/.test(q)) return null;
+    const strong = /((분양권|입주권).{0,10}무주택|재당첨|예치금|가점제|추첨제|소형\s*저가|중복\s*(청약|신청)|둘\s*다\s*넣|같이\s*넣|동시에\s*넣|무주택\s*(기간|기준|예외|인정|으로))/.test(q);   // 이 말만으로 법규 질문
     const which = /(어떤\s*청약|무슨\s*청약|뭐\s*넣|어디\s*넣|어떤\s*걸\s*넣|어떤\s*유형|넣으면\s*좋)/.test(q);
-    if (!which && !/(자격|조건|기준|요건|소득|비율|규정|법|가능|되나|돼\s*\?|될까|뭐야|뭔가요|어떻게|인정|예외|차이|종류|유형|대상|몇\s*(년|명|%|퍼센트)|넣을\s*수|신청할\s*수|있어|있나|해야|야\s*(해|돼|하)|하나요|얼마|알려|기간)/.test(q)) return null;
+    if (!which && !strong && !/(자격|조건|기준|요건|소득|비율|규정|법|가능|되나|돼\s*\?|될까|뭐야|뭔가요|어떻게|인정|예외|차이|종류|유형|대상|몇\s*(년|명|%|퍼센트)|넣을\s*수|신청할\s*수|있어|있나|해야|야\s*(해|돼|하)|하나요|얼마|알려|기간)/.test(q)) return null;
     if (which) {   /* '어떤 청약 넣으면 좋아?' — 말한 조건(혼인·집 보유·통장)으로 특별공급 유형 판정(대표 12/24 '답을 들은 뒤 유형 판정까지') */
       const f = cyFacts([q]), w = cyFix({ args: {}, miss: ['married'] }, [q]).args.married, a = { topic: 'special' };
       const mm = /(?:결혼|혼인)[^\d\n]{0,6}(\d{1,2})\s*년/.exec(q); if (w === 'n') a.married = 'n'; else if (mm) { const d = new Date(String((E && E.today) || '').slice(0, 10) || Date.now()); d.setFullYear(d.getFullYear() - +mm[1]); a.married = d.toISOString().slice(0, 7); } else if (w === 'y') a.married = 'y';
@@ -993,10 +1002,11 @@
       const r = await Promise.resolve(T.run({ id: 'pcr', tool: 'cy_rules', args: a }, E)).catch(() => null);
       return r && r.ok ? { tool: 'cy_rules', args: a, r } : null;
     }
-    const K = [[/재당첨/, 'rewin'], [/신생아/, 'baby'], [/노부모/, 'old'], [/다자녀/, 'multi'], [/생애\s*최초/, 'first'], [/신혼/, 'new'], [/청년/, 'youth'], [/기관\s*추천/, 'inst'], [/이전\s*기관|혁신도시\s*종사/, 'reloc'],
-      [/(가점제|추첨제|추첨\s*비율|가점\s*비율)/, 'ratio'], [/예치금/, 'deposit'], [/부양\s*가족/, 'deps'], [/무주택\s*(기준|예외|인정|으로\s*보|기간\s*(계산|산정|어떻게))/, 'nohome'], [/(1순위|일순위)/, 'rank1'], [/(특공|특별\s*공급)/, 'special']];
+    const K = [[/재당첨/, 'rewin'], [/(중복\s*(청약|신청)|둘\s*다\s*넣|같이\s*넣|동시에\s*넣|둘\s*다\s*(신청|될|가능))/, 'dup'], [/소형\s*저가/, 'smallcheap'], [/(분양권|입주권).{0,10}무주택|무주택.{0,10}(분양권|입주권)/, 'nohome'], [/신생아/, 'baby'], [/노부모/, 'old'], [/다자녀/, 'multi'], [/생애\s*최초/, 'first'], [/신혼/, 'new'], [/청년/, 'youth'], [/기관\s*추천/, 'inst'], [/이전\s*기관|혁신도시\s*종사/, 'reloc'],
+      [/(가점제|추첨제|추첨\s*비율|가점\s*비율)/, 'ratio'], [/예치금/, 'deposit'], [/부양\s*가족/, 'deps'], [/무주택\s*(기준|예외|인정|으로|기간)/, 'nohome'], [/(1순위|일순위)/, 'rank1'], [/(특공|특별\s*공급)/, 'special']];
     const hit = K.find(([re]) => re.test(q)); if (!hit) return null;
     const args = { topic: hit[1] }; if (/민영/.test(q)) args.kind = 'p'; else if (/(국민|공공)/.test(q)) args.kind = 'g';
+    if (hit[1] === 'deposit') { const m = /(\d{2,3})\s*(?:㎡|m2|제곱|평형|형)/.exec(q), p = /(\d{2})\s*평(?!형)/.exec(q); if (m) args.area = +m[1]; else if (p) args.area = Math.round(+p[1] * 3.3058 / 1.3); }
     const r = await Promise.resolve(T.run({ id: 'pcr', tool: 'cy_rules', args }, E)).catch(() => null);
     return r && r.ok ? { tool: 'cy_rules', args, r, show: r.tbl ? 1 : 0 } : null;
   }
@@ -1006,6 +1016,8 @@
     const fu = !CYW.test(String(t || ''));
     const q = !fu ? String(t || '') : (prevU && /(무주택|부양\s*가족|통장|신혼|자녀)/.test(String(t || '')) && !topicsOf(t).length && !/(이제|다른|대신|새로|말고|그만)/.test(String(t || '')) ? prevU + ' ' + String(t || '') : String(t || '')), T = TL(), AR = ARK();   // '이제 대출 상담할게. 소득 6000만원'은 이어 묻기 아님(독립 검증 12/24) if (!T || !T.TOOLS.cy_notices || !T.TOOLS.cy_nearby || !AR) return null;
     if (!/(청약|분양|특공|특별\s*공급|가점|커트라인|컷|당첨)/.test(q)) return null;
+    /* 제도·자격만 묻는 말('서울 청약 예치금 얼마야?')엔 지역 공고 표를 붙이지 않음 — 예정·일정·커트라인·넣을 곳을 물을 때만 */
+    if (/(예치금|재당첨|가점제|추첨제|자격|조건|기준|요건|규정|소득|무주택\s*(기간|기준|예외)|부양\s*가족\s*(인정|기준))/.test(String(t || '')) && !/(예정|일정|접수|커트라인|컷|넣을\s*만|어디|어떤\s*청약|무슨\s*청약|단지|공고|분양\s*하는)/.test(String(t || ''))) return null;
     const ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); if (!ix) return null;
     const full = AR.regionOf(q, ix); if (!full || full.kind === 'amb') return null;
     /* '성남 분당'은 문장 전체로는 '경기 성남'(구 3개) — 낱말('분당')이 그 안의 더 좁은 구를 가리키면 그것으로 */
@@ -1280,6 +1292,8 @@
       /* 재건축·재개발 어림의 매수가(price): 사용자가 말한 금액이 아니면(앞 도구의 후보 진입가 등) '말씀하신 값'으로 표시하지 않게 표시(12/23 운영 매트릭스 재개발-2-0 춘천 '0.9억(말씀하신 값)') */
       if (name === 'redev_value' && g.args && +g.args.price > 0 && !texts.some(x => (GC().moneys(x) || []).some(m => m.v === Math.round(+g.args.price)))) g.args = Object.assign({}, g.args, { price_said: 'n' });
       /* 대표 12/23 22:46 되묻기 원칙(세금·대출): 결과를 크게 바꾸는 필수 정보를 사용자가 말하지 않았으면 가정해서 계산하지 않고 한 번에 2~3개만 물음(이유·선택 단추). '대충'이면 가정을 밝히고 계산 */
+      /* 구 이름(gu)만 넣고 지역 코드(code)가 없으면 코드를 찾아 넣음 — 없으면 세금 도구가 시·도를 몰라 조정대상지역을 '아니요'로 계산(운영 시험 12/24 '마포구야' → 2주택 취득세 660만 원 오답, 맞는 값 5,040만 원). 같은 이름 구가 여럿이면(중구·서구) 그대로 */
+      if (/^(acq_tax|transfer_tax|comp_tax)$/.test(name) && g.args && g.args.gu && !g.args.code) { const c = await guCode(g.args.gu, utexts, E).catch(() => ''); if (c) g.args = Object.assign({}, g.args, { code: c }); }
       if (!blk) { const gt = await needGate(name, g.args || {}, utexts, E).catch(() => null); if (gt) { prior.push({ tool: name, r: gt }); return gt; } }   // 상가·임차처럼 막힌 대화(blk)는 기존 안내 그대로
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
       /* 양도세: 판 값·산 값·산 때는 있는데 실제로 산 기간만 모르면(need rs) — 두 경우(안 살았음·산 날부터 계속 삶)로 계산해 함께 주고 산 기간을 물음
@@ -1772,7 +1786,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, guCode, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

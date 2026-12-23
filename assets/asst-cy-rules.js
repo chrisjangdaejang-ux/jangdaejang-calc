@@ -14,12 +14,14 @@
   const GAPS = {
     rewin: '재당첨 제한 기간(투기과열지구·청약과열지역·분양가상한제 주택 등 지역·주택별 기간)은 집예보 청약 엔진에 아직 정리돼 있지 않아요 — 1순위의 \'과거 5년 이내 세대원 당첨 이력\' 요건만 있어요. 기간은 입주자모집공고문·청약홈 \'청약자격 확인\'으로 확인하세요.',
     multi_score: '다자녀 특별공급 배점표의 항목별 점수(자녀 수·영유아·3세대·무주택기간·거주기간·통장 가입기간)는 집예보 엔진에 항목 이름만 있고 점수는 없어요 — 입주자모집공고문의 배점표를 확인하세요.',
+    dup: '같은 단지에서 특별공급 여러 유형(예: 생애최초와 신혼부부)에 함께 신청할 수 있는지, 특별공급과 일반공급을 함께 넣을 수 있는지, 특별공급 횟수 제한(평생 횟수)은 집예보 청약 엔진에 정리돼 있지 않아요 — 입주자모집공고문의 \'중복 청약\'·\'특별공급 횟수 제한\' 안내와 청약홈에서 확인하세요.',
+    smallcheap: '무주택으로 보는 소형·저가주택의 면적·가격 기준(지역별 공시가격 상한 등)은 집예보 엔진에 숫자로 정리돼 있지 않아요 — 엔진에는 \'소형·저가주택 1채(공고문 기준)\'까지만 있어요. 입주자모집공고문의 무주택 예외 기준을 확인하세요.',
     youth_detail: '청년 특별공급의 소득·자산 기준과 공급 비율은 「공공주택 특별법 시행규칙」과 공고문을 따르며 집예보 엔진에 숫자로 정리돼 있지 않아요.'
   };
   const yn = v => /^(y|yes|네|예|있|true)/i.test(String(v == null ? '' : v)) ? 'y' : /^(n|no|아니|없|false)/i.test(String(v == null ? '' : v)) ? 'n' : '';
   const dateOf = v => { const m = /^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/.exec(String(v || '')); return m ? `${m[1]}-${String(m[2] || 12).padStart(2, '0')}-${String(m[3] || (m[2] ? 1 : 31)).padStart(2, '0')}` : ''; };
 
-  /** a: { topic, kind('p' 민영|'g' 국민·공공), married('y'|'n'|날짜), kids, house('0'|'1'|'2'), baby('y'|'n'), old('y'|'n'), sido, size(0|1|2), reg('y'|'n'), birth, acc_months } */
+  /** a: { topic, area(㎡ — 예치금 구간), kind('p' 민영|'g' 국민·공공), married('y'|'n'|날짜), kids, house('0'|'1'|'2'), baby('y'|'n'), old('y'|'n'), sido, size(0|1|2), reg('y'|'n'), birth, acc_months } */
   function run(a, E) {
     a = a || {}; const C = CYE_(E); if (!C || !C.eligibility) return { ok: false, why: 'nodata' };
     const topic = String(a.topic || 'special');
@@ -36,7 +38,10 @@
     }
     if (topic === 'deposit') {
       const D = C.DEPOSIT, nm = { sb: '서울·부산', metro: '그 밖의 광역시', etc: '그 밖의 지역' }, rows = Object.keys(D).map(k => [nm[k]].concat(D[k].map(v => `${v.toLocaleString('ko-KR')}만 원`)));
-      return base('민영주택 청약 예치기준금액(규칙 별표 2 — 입주자모집공고문 인용 기준)', { value: { rows: rows.map(r => r.join(' · ')) }, tbl: { cap: '민영주택 예치기준금액(주민등록 주소 기준 지역별)', head: ['지역', '85㎡ 이하', '102㎡ 이하', '135㎡ 이하', '모든 면적'], rows } });
+      /* 면적을 말하면 그 구간 값을 바로(실제 AI 시험: '지방 102㎡ 예치금'에 표 칸을 한 칸 밀려 읽어 400만 원이라고 답함) — 102㎡는 '102㎡ 이하' 구간 */
+      const ar = +a.area || 0, band = ar > 0 ? (ar <= 85 ? 0 : ar <= 102 ? 1 : ar <= 135 ? 2 : 3) : -1, bandKo = ['85㎡ 이하', '102㎡ 이하', '135㎡ 이하', '모든 면적(135㎡ 초과)'];
+      const pick = band >= 0 ? `전용 ${ar}㎡는 '${bandKo[band]}' 구간 — ` + Object.keys(D).map(k => `${nm[k]} ${D[k][band].toLocaleString('ko-KR')}만 원`).join(' · ') : '';
+      return base(pick ? `민영주택 청약 예치기준금액: ${pick}` : '민영주택 청약 예치기준금액(규칙 별표 2 — 입주자모집공고문 인용 기준)', { value: Object.assign({ rows: rows.map(r => r.join(' · ')) }, pick ? { answer: pick, say: `답 첫 문장에 '${pick}'을 그대로 쓰세요(표 칸을 옮겨 읽지 않기)` } : {}), tbl: { cap: '민영주택 예치기준금액(주민등록 주소 기준 지역별)', head: ['지역', '85㎡ 이하', '102㎡ 이하', '135㎡ 이하', '모든 면적'], rows } });
     }
     if (topic === 'nohome') {
       const m = C.mistakes({}, {}, ref), home = m.rows.find(r => r.id === 'house'), h0 = m.rows.find(r => r.id === 'home');
