@@ -96,8 +96,8 @@ srv.listen(0, '127.0.0.1', async () => {
       if (manual < 0 && manual > -1e9) rec.fails.push('② 진짜 단지가 후보에 없음(후보 ' + (-manual) + '개)');
       if (manual !== 0 && manual > -1e9) { rec.warns.push('직접 골라야 함(후보 ' + Math.abs(manual) + '개)'); await p.waitForFunction(() => { const f = document.getElementById('formBox'); return f && !f.hidden; }, null, { timeout: 15000 }).catch(() => {}); }
       /* 고른 단지는 #picked 안 — 위 '이렇게 읽었어요'(#got)의 굵은 글자는 글에서 읽은 이름이라, 그것을 읽으면 엉뚱한 단지를 골라도 통과로 셌음(12/22) */
-      const pick = await p.evaluate(() => { const f = document.getElementById('formBox'), pk = document.getElementById('picked') || f, hd = pk && pk.querySelector('b'), sm = pk && pk.querySelector('b + small'), bd = document.getElementById('fBand');
-        return { apt: hd ? hd.textContent.trim() : '', where: sm ? sm.textContent.trim() : '', band: bd ? bd.value : '', got: (document.getElementById('got') || {}).innerText || '', hint: ((f && f.querySelector('.hint')) || {}).textContent || '', msg: (document.getElementById('msg') || document.querySelector('.msg') || {}).innerText || '' }; });
+      const pick = await p.evaluate(() => { const f = document.getElementById('formBox'), pk = document.getElementById('picked') || f, hd = pk && pk.querySelector('b'), sm = pk && (pk.querySelector('.xchk') || pk.querySelector('b + small')), bd = document.getElementById('fBand');
+        return { apt: hd ? hd.textContent.trim() : '', where: sm ? sm.textContent.replace(/^.*[(·]\s*/, '').replace(/\)\s*$/, '').trim() : '',   /* 12/23 디자인 개편(#552): 위치가 <small> → '✓ 주소·법정동 일치 (구 동)' 표시(.xchk) 안으로 옮겨짐 — 옛 자리만 읽어 60건 모두 '다른 곳 단지'로 잘못 셌음 */ band: bd ? bd.value : '', got: (document.getElementById('got') || {}).innerText || '', hint: ((f && f.querySelector('.hint')) || {}).textContent || '', msg: (document.getElementById('msg') || document.querySelector('.msg') || {}).innerText || '' }; });
       Object.assign(rec, { pApt: pick.apt, pWhere: pick.where, pBand: pick.band, got: pick.got.replace(/\s+/g, ' ').slice(0, 300) });
       if (pick.apt) {
         /* 평형을 짐작만 했을 때 화면이 '선택한 평형이 맞아요' 확인을 받음 → 사람처럼 눌러 주고 주의로 셈(12/19 — 안 누르면 결과가 안 나와 '비교 결과 없음'으로 잘못 셌음) */

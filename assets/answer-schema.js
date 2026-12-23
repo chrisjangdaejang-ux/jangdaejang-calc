@@ -25,7 +25,7 @@
 (function (root) {
   'use strict';
   const MISS = /^\s*(?:[-*·•]\s*)?(?:\*\*)?놓치기 쉬운 점\s*(?:\*\*)?\s*[:：]/;
-  const CALC_TOOLS = /^(acq_tax|transfer_tax|comp_tax|loan_limit|afford|switch_funds|switch_recommend|chungyak|calc_card|redev_value)$/;
+  const CALC_TOOLS = /^(acq_tax|transfer_tax|comp_tax|loan_limit|afford|switch_funds|switch_recommend|region_lease|chungyak|calc_card|redev_value)$/;
   /** 기준 줄 중복 빼기: 같은 줄 두 번, 답 글에 이미 그 날짜·기간이 그대로 있는 줄 */
   function dedupAsOf(a, text) {
     const t = String(text || '').replace(/\s/g, ''), seen = {};
@@ -85,8 +85,13 @@
       calc: Array.isArray(hy.calcViews) ? hy.calcViews : [], tables, tradeTables: Array.isArray(hy.tradeTables) ? hy.tradeTables : [],
       charts: (Array.isArray(hy.charts) ? hy.charts : []).filter(validChart),
       mdTables: mdTablesOf(hy.t), srcLine: srcLineOf(hy.t),   // AI 가 본문에 쓴 표(정렬 기준 포함)·출처 줄 — 읽기·시험용, 화면은 본문(body)으로 그림
-      kpis: (Array.isArray(hy.nums) ? hy.nums : []).filter(n => n && n.what && n.value).slice(0, 4).map(n => ({ k: String(n.what), v: String(n.value), s: String(n.basis || ''), from: 'tool' })),   // 핵심 수치 타일용(도구 결과에서 뽑은 숫자만 — assistant-hybrid givenFrom). 화면이 그리면 numbers 에도 포함
+      kpis: (Array.isArray(hy.nums) ? hy.nums : []).filter(n => n && n.what && n.value && !calcHas(hy.calcViews, n.value)).slice(0, 4).map(n => ({ k: String(n.what), v: String(n.value), s: String(n.basis || ''), from: 'tool' })),   // 핵심 수치 타일용(도구 결과에서 뽑은 숫자만 — assistant-hybrid givenFrom). 화면이 그리면 numbers 에도 포함
       sources: Array.isArray(hy.src) ? hy.src.filter(x => x && x.t) : [], asOf: dedupAsOf(hy.asOf, hy.t), assume: Array.isArray(hy.assume) ? hy.assume : [], ask: last };
+  }
+  /** 계산표(calcView)에 이미 있는 금액이면 핵심 수치 타일로 또 그리지 않음(운영 12/23 '강남 상가 12억 취득세' — 같은 4,800만·480만·240만이 타일 3개 + 계산표로 두 번) */
+  function calcHas(cvs, v) {
+    const k = String(v).replace(/\s+/g, ''); if (!Array.isArray(cvs) || !k) return false;
+    return cvs.some(c => c && [].concat(c.result ? [c.result] : [], Array.isArray(c.rows) ? c.rows : [], Array.isArray(c.inputs) ? c.inputs : []).some(x => x && String(x.value == null ? '' : x.value).replace(/\s+/g, '').indexOf(k) >= 0));
   }
   /** 그래프 자료 검사 — x 와 각 series.values 길이가 같고 값은 숫자(또는 null=그달 없음)만 */
   function validChart(c) {

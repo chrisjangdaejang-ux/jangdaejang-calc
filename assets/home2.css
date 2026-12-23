@@ -7,7 +7,7 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2m { max-width: 560px; margin: 0 auto; padding: 0 0 12px; color: var(--text, #192D32); display: flex; flex-direction: column; }
 .h2m > * { min-width: 0; }
 .h2-side { display: contents; }
-.h2-ask { order: 1; } .h2-today { order: 2; } .h2-cont { order: 3; } .h2-go { order: 4; } .h2-kind { order: 5; } .h2-dash { order: 6; } .h2-wk { order: 7; } .h2-news { order: 8; } .h2-ft { order: 9; }
+.h2-ask { order: 1; } .h2-today { order: 2; } .h2-cont { order: 3; } .h2-go { order: 1; } .h2-dash { order: 5; } .h2-wk { order: 6; } .h2-news { order: 7; } .h2-kind { order: 8; } .h2-ft { order: 9; }
 .h2-strat { order: 2; }
 .h2-my { order: 3; }
 .h2m [hidden] { display: none !important; }
@@ -62,6 +62,8 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2-meter i { flex: 1; height: 5px; border-radius: 3px; background: rgba(25,45,50,.12); }
 .h2-act { display: flex; gap: 8px; margin: 10px 0 0; }
 .h2-act a { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface, #FFFFFF); border: 1px solid var(--brand-line, #B8DDD0); color: var(--brand-strong, #096F55); font-size: 14.5px; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* 12/23 화면 잘림 검사: '성남시 분당구 실거래 분석'·'주간 브리핑 보기'가 휴대폰·큰 글씨에서 '…'로 잘렸음 → 두 줄 허용 */
+.h2-act a { white-space: normal; text-overflow: clip; line-height: 1.25; padding: 6px 10px; word-break: keep-all; }
 .h2-act a.p { background: var(--brand, #087F60); border-color: var(--brand, #087F60); color: #FFFFFF; }
 .h2-act a.p:hover { background: var(--brand-strong, #096F55); }
 .h2-sk { height: 16px; margin: 8px 0 0; border-radius: 8px; background: linear-gradient(90deg, rgba(25,45,50,.06), rgba(25,45,50,.11), rgba(25,45,50,.06)); }
@@ -173,7 +175,7 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 }
 /* PC(1024px 이상): 2단 배치 — 왼쪽 히어로·전략 2×2·부동산 찾기·데이터/바로가기·소식, 오른쪽 오늘의 비서톡·최근 상담·나의 집예보 */
 @media (min-width: 1024px) {
-  .h2m { max-width: 1160px; padding: 20px 24px 12px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "ask side" "strat side" "kind side" "go side" "dash side" "wk side" "news side" "ft ft"; gap: 18px 24px; align-items: start; }
+  .h2m { max-width: 1160px; padding: 20px 24px 12px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-areas: "ask side" "go side" "strat side" "dash side" "wk side" "news side" "kind side" "ft ft"; gap: 18px 24px; align-items: start; }
   .h2-strat { grid-area: strat; }
   .h2-kind { grid-area: kind; } .h2-dash { grid-area: dash; }
   .h2-kind nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }

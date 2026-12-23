@@ -185,7 +185,7 @@
     } };
 
   /* 양도세: tax-engine calcCGT 그대로(길잡이 '언제 팔까'와 같은 입력 만들기) */
-  TOOLS.transfer_tax = { t: '양도세', d: 'kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것).',
+  TOOLS.transfer_tax = { t: '양도세', d: 'kind: comm 상가·building 건물·land 토지·farmland 농지면 주택이 아니라 1주택 비과세·거주 질문 없이 계산(hh 는 1). 비사업용 토지면 nonbiz=y. 아파트·빌라·단독·다가구·주거용 오피스텔은 kind 없이(주택). 부담부증여(빚·보증금을 함께 넘기는 증여)에서 주는 분의 양도세면 salep 에 증여 시가, gift_debt 에 넘기는 빚 — 도구가 빚 비율로 양도가·취득가를 나눠 계산(직접 나누지 말 것). 입주권·분양권을 팔 때의 단기 세율(70·60%)은 이 도구가 넣지 않으니 금액을 내지 말고 rule_info 세율 안내로.',
     args: { acq: { type: 'when', req: 1 }, acqp: { type: 'money', req: 1 }, salep: { type: 'money', req: 1 }, hh: { type: 'int', min: 1, max: 3, req: 1 },
     rs_months: { type: 'int', min: 0, max: 720 }, live: { type: 'enum', opts: ['acq', 'none'] }, code: { type: 'code' }, gu: { type: 'str' }, dong: { type: 'str' }, sale_date: { type: 'when' }, acq_adj: { type: 'enum', opts: ['y', 'n'] },
     kind: { type: 'enum', opts: ['comm', 'building', 'land', 'farmland'] }, nonbiz: { type: 'enum', opts: ['y', 'n'] }, gift_debt: { type: 'money' } },
@@ -210,7 +210,10 @@
         if (!ad0.d || ad0.d > sd0) return { ok: false, why: 'bad', need: ['acq'] };
         const run1 = nb => E.T.cgtNonHouse({ kind: a.kind, acqDate: ad0.d, saleDate: sd0, acqPrice: a.acqp * 1e4, salePrice: a.salep * 1e4, expenses: 0, nonBiz: nb });
         const r = run1(a.nonbiz === 'y'), alt = (a.kind === 'land' || a.kind === 'farmland') && !a.nonbiz ? run1(true) : null;
-        return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: 'none', heavy: 0, ltdRate: r.ltdRate || 0, holdY: r.holdY, rate: r.kindRate, kind: a.kind, saleDate: sd0, acqDate: ad0.d, nonbiz_total: alt ? man(alt.total) : null },
+        /* 계산표(engine #333 매트릭스 — 상가·건물·토지 양도세 답에 표가 없던 것): 엔진 값 그대로 */
+        const cvN = { title: `양도소득세 계산(${r.kindName || '주택 외'})`, inputs: [{ label: '판 값', value: won(a.salep) }, { label: '산 값', value: won(a.acqp) }, { label: '산 날 · 판 날', value: `${ad0.d} · ${sd0}` }], result: { label: '양도세 합계(지방소득세 포함)', value: won(man(r.total)) },
+          rows: [{ label: '양도차익', value: won(man(r.gain)) }, { label: `장기보유특별공제(${Math.round((r.ltdRate || 0) * 100)}% · 보유 ${r.holdY}년)`, value: '-' + won(man(r.ltd || 0)) }, { label: '양도소득금액', value: won(man(r.income || 0)) }, { label: '과세표준(기본공제 뺌)', value: won(man(r.base || 0)) }, { label: `산출세액(${r.kindRate || r.rateText || ''})`, value: won(man(r.tax || 0)) }, { label: '지방소득세(10%)', value: won(man(r.local || 0)) }, { label: '합계', value: won(man(r.total)) }] };
+        return { ok: true, value: { total_won: r.total, total: man(r.total), gain: man(r.gain), exempt: 'none', heavy: 0, ltdRate: r.ltdRate || 0, holdY: r.holdY, rate: r.kindRate, kind: a.kind, saleDate: sd0, acqDate: ad0.d, nonbiz_total: alt ? man(alt.total) : null, calcView: cvN },
           basis: [`차익 ${won(man(r.gain))} · 보유 ${r.holdY}년 · 장기보유특별공제 ${Math.round((r.ltdRate || 0) * 100)}%`, `세율 ${r.kindRate}`].concat(alt ? [`비사업용 토지라면 ${won(man(alt.total))}(기본세율 + 10%p)`] : []),
           asOf: `세법 기준일 ${E.T.AS_OF}`, assume: [a.sale_date ? '' : `오늘(${isoKo(E.today)}) 판다고 보고 계산했어요`, '필요경비(취득세·중개보수·수리비 등)는 빼지 않았어요 — 넣으면 세금이 줄어요'].concat((r.notes || []).slice(0, 1)).filter(Boolean),
           src: [{ t: '소득세법 제95조·제104조(국가법령정보센터)', url: 'https://www.law.go.kr/법령/소득세법' }] };
@@ -225,7 +228,9 @@
       const ad = dateOf(a.acq), today = E.today, sd = a.sale_date ? dateOf(a.sale_date).d : today;
       if (!ad.d || ad.d > sd) return { ok: false, why: 'bad', need: ['acq'] };
       const D = (d1, d2) => Math.round((Date.parse(d2) - Date.parse(d1)) / 864e5);
-      const resM = a.rs_months != null ? a.rs_months : a.live === 'acq' ? Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)) : 0;
+      /* AI 가 '산 날부터 쭉 거주'(live acq)와 rs_months 0 을 같이 넣는 일이 있어(운영 12/23 마포 양도세) — 쭉 살았다는 말이 있으면 0개월은 '모름'으로 */
+      const rsM = a.live === 'acq' && !(a.rs_months > 0) ? null : a.rs_months;
+      const resM = rsM != null ? rsM : a.live === 'acq' ? Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)) : 0;
       const adjRaw = d => a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', d, { code: a.code, dong: a.dong }) : false;
       /* 살 때 조정대상지역이었는지 이력표(assets/reg-zones.js — 국토교통부 발표로 확인한 것만)로 판단 못 하는 곳('ask': 일부 지역만 지정·원문 미확인)이고
          결과가 달라지면(1주택·2017.8.3 이후 취득·거주 2년 미만) 묻기 — 두 경우를 실제로 계산해 '이걸 여쭤보는 이유'에 금액 차이(대표 12/5 12:09) */
@@ -254,17 +259,22 @@
   /* temp: 일시적 2주택(예전 집을 기한 안에 팔 예정 — 1주택 세율) · first: 생애최초(본인·배우자 집 가진 적 없음 — 12억 이하 200만 원 한도 감면). 300문항 채점 12/5: 두 경우를 넣을 칸이 없어 8%·감면 없음으로 계산하던 것 */
   /* kind: 부동산 종류(대표 12/10 22:27 — 아파트·빌라·단독·다가구는 주택 세율, 오피스텔·상가·건물·토지 4.6%, 농지 3.4%), corp=y 법인 주택 12% — tax-engine acqTaxKind(화면·규칙 경로와 같은 함수) */
   const KIND_OPTS = ['apt', 'villa', 'dandok', 'dagagu', 'offi', 'comm', 'building', 'land', 'farmland'];
-  TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면). kind: apt 아파트·villa 빌라·dandok 단독·dagagu 다가구(주택 세율) / offi 오피스텔·comm 상가·building 건물·land 토지·farmland 농지(주택 아님 — houses 는 1). 법인이 사면 corp=y.',
-    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4, req: 1 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] }, kind: { type: 'enum', opts: KIND_OPTS }, corp: { type: 'enum', opts: ['y', 'n'] } },
+  TOOLS.acq_tax = { t: '취득세', d: '이미 집이 있는데 예전 집을 팔 예정이면 temp=y(일시적 2주택), 본인·배우자가 집을 가진 적 없으면 first=y(생애최초 감면). kind: apt 아파트·villa 빌라·dandok 단독·dagagu 다가구(주택 세율) / offi 오피스텔·comm 상가·building 건물·land 토지·farmland 농지(주택 아님 — houses 는 1). 법인이 사면 corp=y. 입주권·분양권을 살 때: 입주권은 철거 전이면 주택(houses·price=권리가액+프리미엄), 철거 뒤면 kind land(토지 4.6%) — 단계를 모르면 두 경우를 각각 계산해 표로, 분양권은 살 때 취득세 없이 준공 때 분양가+프리미엄 기준(price)으로 계산.',
+    args: { price: { type: 'money', req: 1 }, houses: { type: 'int', min: 1, max: 4 }, code: { type: 'code' }, gu: { type: 'str' }, over85: { type: 'enum', opts: ['y', 'n'] }, temp: { type: 'enum', opts: ['y', 'n'] }, first: { type: 'enum', opts: ['y', 'n'] }, kind: { type: 'enum', opts: KIND_OPTS }, corp: { type: 'enum', opts: ['y', 'n'] } },
     run(a, E) {
       const adj = a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', E.today, { code: a.code }) === true : false;
       const nonHouse = a.kind && E.T.isHouseKind && !E.T.isHouseKind(a.kind);
       if ((nonHouse || a.corp === 'y') && E.T.acqTaxKind) {
         const k = E.T.acqTaxKind({ kind: a.kind || 'apt', price: a.price * 1e4, corp: a.corp === 'y', over85: a.over85 === 'y' });
-        return { ok: true, value: { total_won: k.total, total: man(k.total), rate: k.rate, heavy: !!k.heavy, why: k.why, kind: k.kind },
+        /* 계산표(engine #333 매트릭스 — 오피스텔·건물 취득세 답에 표가 없던 것): 엔진 값 그대로 나눠 보이기 */
+        const P0 = a.price * 1e4, base = k.acq != null ? k.acq : Math.round(P0 * k.rate), edu = k.edu != null ? k.edu : Math.round(P0 * (k.eduRate || 0)), farm = k.farm != null ? k.farm : Math.round(P0 * (k.farmRate || 0));
+        const calcView = { title: '취득세 계산(주택 외)', inputs: [{ label: '매매가', value: won(a.price) }, { label: '종류', value: String(k.why || '').split('(')[0] || '주택 외' }], result: { label: '취득세 합계(지방교육세·농어촌특별세 포함)', value: won(man(k.total)) },
+          rows: [{ label: `취득세(${Math.round(k.rate * 10000) / 100}%)`, value: won(man(base)) }, { label: `지방교육세(${Math.round((k.eduRate || 0) * 10000) / 100}%)`, value: won(man(edu)) }, { label: `농어촌특별세(${Math.round((k.farmRate || 0) * 10000) / 100}%)`, value: won(man(farm)) }, { label: '합계', value: won(man(k.total)), note: `세율 합계 ${Math.round((k.rate + (k.eduRate || 0) + (k.farmRate || 0)) * 10000) / 100}%` }] };
+        return { ok: true, value: { total_won: k.total, total: man(k.total), rate: k.rate, heavy: !!k.heavy, why: k.why, kind: k.kind, calcView },
           basis: [`세율 ${Math.round(k.rate * 10000) / 100}% — ${k.why}`, `지방교육세 ${Math.round(k.eduRate * 10000) / 100}% · 농어촌특별세 ${Math.round(k.farmRate * 10000) / 100}% 포함`], asOf: `세법 기준일 ${E.T.AS_OF}`,
           assume: (k.notes || []).slice(0, 2), src: [{ t: a.corp === 'y' ? '지방세법 제13조의2(법인 주택 중과)' : '지방세법 제11조 제1항 제7호(주택 외 유상취득)', url: 'https://www.law.go.kr/법령/지방세법' }] };
       }
+      if (!(+a.houses >= 1)) return { ok: false, why: 'need', need: ['houses'], ask: { t: '이번에 사면 세대가 가진 집이 몇 채가 되나요?', why: '주택 취득세는 산 뒤 집 수(1채·2채·3채 이상)에 따라 세율이 1~12%로 달라져요' } };   // 주택 외(오피스텔·상가·건물·토지)는 집 수 없이 계산(12/23 매트릭스 V6 — houses 를 빼고 부르면 인자 오류로 표 없는 답)
       const r = E.T.acqTax({ price: a.price * 1e4, houses: a.houses, adj, over85: a.over85 === 'y', temp: a.temp === 'y' && a.houses === 2, first: a.first === 'y' });
       const pct = x => `${Math.round(x * 100000) / 1000}%`;
       const calcView = { title: '취득세 계산', inputs: [cvRow('매매가', a.price * 1e4), cvRow('취득 뒤 주택 수', `${a.houses}채`), cvRow('조정대상지역', adj ? '예' : '아니요'), cvRow('전용 85㎡ 초과', a.over85 === 'y' ? '예' : '아니요(85㎡ 이하로 계산)')].concat(a.first === 'y' ? [cvRow('생애최초', '예')] : []),
@@ -579,7 +589,7 @@
         basis: [C.ex], asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }], tbl };
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
-  TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·빌딩·꼬마빌딩 · shop 구분상가·사무실 호실 · factory 공장·창고 · land 땅(지목 jimok, 기본 대) · offi 오피스텔 · villa 빌라(연립·다세대) · house 단독·다가구 · rent 상권 임대수익률·임대료·공실률(한국부동산원) · jeonse 아파트·빌라·오피스텔 전세금(전세끼리 비교할 때). region: 시·도나 시·군·구(동만 말하면 dong 에만 — 여의도·송도·성수동. 안 말했으면 비우면 서울). price_min·price_max(만 원): "주변 비슷한 가격"이면 앞 금액의 ±20%. metric: hi 거래가 높은 순 · pp 3.3㎡당 높은 순 · lo 낮은 순. rows 의 위치(가린 지번 그대로)·면적·금액·계약일을 그대로 쓰고, 지번을 채워 넣거나 건물 이름을 지어내지 마세요. 아파트 질문이 아니면 region_rank 대신 이것을 쓰세요. notes 는 rows 뒤 noteHead 로만(1위 금지).',
+  TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·빌딩·꼬마빌딩 · shop 구분상가·사무실 호실 · factory 공장·창고 · land 땅(지목 jimok, 기본 대) · offi 오피스텔 · villa 빌라(연립·다세대) · house 단독·다가구 · rent 상가 임대료·공실률·수익률(임대료 질문에 먼저) · jeonse 아파트·빌라·오피스텔 전세금(전세끼리 비교할 때). region: 시·도나 시·군·구(동만 말하면 dong 에만 — 여의도·송도·성수동. 안 말했으면 비우면 서울). price_min·price_max(만 원): "주변 비슷한 가격"이면 앞 금액의 ±20%. metric: hi 거래가 높은 순 · pp 3.3㎡당 높은 순 · lo 낮은 순. rows 의 위치(가린 지번 그대로)·면적·금액·계약일을 그대로 쓰고, 지번을 채워 넣거나 건물 이름을 지어내지 마세요. 아파트 질문이 아니면 region_rank 대신 이것을 쓰세요. notes 는 rows 뒤 noteHead 로만(1위 금지).',
     args: { kind: { type: 'enum', opts: ['building', 'shop', 'factory', 'land', 'offi', 'villa', 'house', 'rent', 'jeonse'], req: 1 }, region: { type: 'str' }, dong: { type: 'str' }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo'] }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지'] }, price_min: { type: 'money' }, price_max: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, period: { type: 'str', max: 10 } },
     async run(a, E) {
       const NR = root.JDJ_NONRES || req('./asst-nonres.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
@@ -874,6 +884,35 @@
   TOOLS.cy_scores = { t: '지역 청약 당첨 가점(최저~최고, 단지 예시)', d: '"몇 점이면 당첨·커트라인·당첨선·최근 청약 점수·가점 몇 점에 됐나" 질문에 먼저. region 시·도나 시·군·구(말 안 했으면 assume 에 서울), band 0 60㎡ 이하·1 60~85㎡·2 85㎡ 초과, months 기간, danji 단지 이름. 청약홈 공식 해당지역 가점제 결과 — head·rows(단지별 최저~최고·평균·경쟁률)를 그대로 쓰고, 특별공급은 가점이 아니라 자격·추첨이라고 따로 설명, 끝에 가점이 몇 점인지 묻기. order low 가장 낮았던·high 가장 높았던·recent 최근(표 순서·제목에 기준이 나옴, 날짜는 모집공고일 그대로).',
     args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 }, order: { type: 'enum', opts: ['low', 'high', 'recent'] } },
     async run(a, E) { const X = CYS(); return X ? X.run(Object.assign({}, a, { q: (E && (E.q || E.question || E.text)) || a.q || '' }), E) : { ok: false, why: 'nodata' }; } };
+  /* 지역·동 최근 실거래(engine #333 — 실거래 도구화: '삼산동 아파트 최근 실거래 알려줘'에 AI 가 '확인하지 못했어요'라고 쓴 뒤 화면이 표를 붙이던 것 → AI 가 직접 부르는 도구). 표 만들기는 trade-list(검색 화면 trades/ 와 같은 자료) */
+  const HYM = () => root.JDJ_HYBRID || (typeof require === 'function' ? (() => { try { return require('./assistant-hybrid.js'); } catch (e) { return null; } })() : null);
+  const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''] };
+  TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트(오피스텔·빌라·단독·상가·건물·분양권) 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale, deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택). 국토교통부 실거래 그대로(직거래도 표시). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. 단지 하나면 danji_find → recent_trades.',
+    args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 } },
+    async run(a, E) {
+      const H = HYM(), m = AREA_K[a.kind]; if (!H || !H.tradesFor || !m) return { ok: false, why: 'nodata' };
+      const k = a.deal === 'rent' ? m[1] : m[0]; if (!k) return { ok: false, why: 'nomatch', value: { head: '이 종류는 전월세 실거래 공개 목록이 없어요 — nonres_rank(kind rent) 상권 임대료로' } };
+      let G0 = await H.tradesFor(k, { region: a.region, dong: a.dong }, E).catch(() => null), note = '';
+      /* 그 동에 최근 신고된 거래가 없으면 시·군·구 전체로(12/23 매트릭스: '세종 나성동 빌라 최근 거래'가 '목록을 찾지 못했어요') — 동 거래가 없다고 밝힘 */
+      if ((!G0 || !G0.length) && a.dong) { G0 = await H.tradesFor(k, { region: a.region }, E).catch(() => null); if (G0 && G0.length) note = `${a.dong}에는 공개 자료에 최근 신고된 거래가 없어 ${a.region} 전체로 보여 드려요. `; }
+      if (!G0 || !G0.length) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 공개 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
+      const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');
+      return { ok: true, value: { head: note + (G0[0].cap || '최근 실거래'), rows: G0.map(txt) }, tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+    } };
+  /* 지역 매매·전월세 짝(전세가율·수익률·전세가율 높은 곳) — engine #333 12/23 매트릭스: 오피스텔 수익률·빌라 전세 안전·'전세가율 높은 곳'이 지역 숫자 없이 일반론만 */
+  TOOLS.region_lease = { t: '지역 전세가율·월세 수익률(아파트·빌라·오피스텔)', d: '"○○ 오피스텔 수익률·빌라 전세 안전해?·전세가율·전세가율 높은 곳(동네·단지)" 질문에. kind apt·villa·offi, region 시·군·구, dong(선택), area 전용㎡(선택 — ±15%), mode stat(기본: 매매·전세·월세 중간값·전세가율·단순 수익률) · rank(전세가율 높은 동·단지 순위). 최근 1년 국토교통부 매매·전월세 실거래 중간값 — 개별 집의 안전은 그 집 시세·선순위 빚·보증보험으로 따로 확인한다고 함께 말하세요.',
+    args: { kind: { type: 'enum', opts: ['apt', 'villa', 'offi'], req: 1 }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 }, area: { type: 'int', min: 10, max: 300 }, mode: { type: 'enum', opts: ['stat', 'rank'] } },
+    async run(a, E) {
+      const H = HYM(); if (!H || !H.leaseStats) return { ok: false, why: 'nodata' };
+      const r = await H.leaseStats(a.kind, a, E).catch(() => null);
+      if (!r) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
+      if (r.empty) return { ok: true, value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''}에서 최근 1년 매매·전월세가 함께 충분히 신고된 곳이 없어 계산하지 않았어요`, rows: [] }, basis: [r.basis] };
+      const src = [{ t: '국토교통부 실거래가 공개시스템(매매·전월세)', url: 'https://rt.molit.go.kr/' }];
+      if (r.mode === 'rank') return { ok: true, value: { head: r.tbl.cap, rows: r.list.map((x, i) => `${i + 1}. ${x.name} — 전세가율 ${x.ratio}% (매매 ${won(x.sale)} ${x.n}건 · 전세 ${won(x.jeonse)} ${x.jn}건)`), sort_basis: '전세가율 높은 순' }, basis: [r.basis], src, tbl: r.tbl };
+      const o = r.o, cv = o.yld != null ? { title: `${r.where} 단순 수익률(중간값 기준 예시)`, inputs: [{ label: '매매 중간값', value: won(o.sale) }, { label: '월세 중간값', value: `보증금 ${won(o.wdep || 0)} · 월 ${won(o.wmon)}` }], result: { label: '단순 수익률(연)', value: `${o.yld}%` },
+        rows: [{ label: '1년 월세', value: won(o.wmon * 12) }, { label: '실투자(매매 − 보증금)', value: won(o.sale - (o.wdep || 0)) }, { label: '단순 수익률', value: `${o.yld}%`, note: '세금·관리비·공실·중개보수 빼기 전' }] } : null;
+      return { ok: true, value: Object.assign({ head: r.tbl.cap, rows: r.tbl.rows.map(x => x.filter(Boolean).join(' — ')), ratio: o.ratio, yield: o.yld }, cv ? { calcView: cv } : {}), basis: [r.basis], src, tbl: r.tbl };
+    } };
   /* 갈아타기 후보 추천(engine #333 처분 B3 — 화면이 AI 앞에서 답하던 asst-switch-recommend 를 AI 가 부르는 도구로) */
   const SWR = () => root.JDJ_SWITCH_RECOMMEND || (typeof require === 'function' ? (() => { try { return require('./asst-switch-recommend.js'); } catch (e) { return null; } })() : null);
   TOOLS.switch_recommend = { t: '갈아타기 후보 추천(팔고 옮길 집 예산 + 실거래 후보)', d: '"지금 집 팔고 어디로 갈아탈까·옮길 만한 곳 추천" 질문에. sale 판 값(만 원, 필수), cash 가진 현금, debt 남은 대출, tax 양도세(말한 값만), included y=말한 현금에 판 돈이 이미 들어 있음, region·area·commute_to(역)·commute_max(분)·cap(살 집 상한). 쓸 수 있는 돈 → 취득비용을 넣은 새 집 상한 → 아파트 실거래 후보. 갈아탈 때 부족액만 계산하려면 switch_funds.',
