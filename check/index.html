@@ -860,16 +860,16 @@ async function evalApt(o, request) {
       html += `<div class="hd"><div class="ey"><span>월세 매물</span>${xBadge}</div><div class="big">보증금 ${esc(won(o.deposit))} · 월 ${esc(won(o.rent))}</div><p class="who">${who}</p><p class="basis">월세는 보증금과 월세를 바꿔 계산하는 방식이 계약마다 달라 한 숫자로 비교하지 않아요. 이 단지 최근 월세 계약은 <a href="${SITE}jeonse/?sd=${esc(d.sd)}&d=${encodeURIComponent(d.key)}&b=${encodeURIComponent(u[3])}">전월세 시세</a>에서 볼 수 있어요.</p></div>`;
     }
   }
-  /* 점 그림 + 분리된 직거래 스위치(기본 OFF) */
+  /* 점 그림 + 직거래 표기(기본: 전체·직거래 포함 표시, 선택: 직거래 빼고 보기 — 대표 12/21 확정) */
   const dirRowsHtml = directDeals.length
     ? `<ul>${directDeals.slice(0, 6).map(t => `<li><span><span class="dir-tag">직거래</span>${esc(dealDate(t))} · 전용 ${esc(t.area)}㎡${t.floor ? ' · ' + esc(t.floor) + '층' : ''}</span><b>${won(t.amt)}</b></li>`).join('')}</ul>`
     : '<p class="basis" style="margin:0">이 평형 최근 3년 자료에 직거래 기록이 없어요.</p>';
-  const dirSepHtml = `<div class="dir-card"><div class="dir-txt"><b>직거래 따로 보기</b><small>${directDeals.length ? `기본 평가와 분리됨 · 직거래 ${directDeals.length}건 별도 확인` : '기본 평가와 분리됨 · 직거래 없음'}</small></div><label class="dir-sw" aria-label="직거래 따로 보기"><input type="checkbox" id="ckDirSw" role="switch" aria-checked="false"><span class="track" aria-hidden="true"></span></label></div><div id="ckDirBox" class="ck-dir-box" hidden>${dirRowsHtml}</div>`;
+  const dirSepHtml = `<div class="dir-card"><div class="dir-txt"><b>직거래 빼고 보기</b><small id="ckDirSub">${directDeals.length ? `기본: 전체(직거래 ${directDeals.length}건 포함) 표시 중` : '기본: 전체(직거래 포함) 표시 중 · 최근 직거래 없음'}</small></div><label class="dir-sw" aria-label="직거래 빼고 보기"><input type="checkbox" id="ckDirSw" role="switch" aria-checked="false"><span class="track" aria-hidden="true"></span></label></div><div id="ckDirBox" class="ck-dir-box">${dirRowsHtml}</div>`;
   if (r && r.pts.length) {
-    html += `<div class="sec"><h2>${o.kind === 'sale' ? '최근 거래 사이 어디쯤일까요' : '이 평형 최근 매매 거래'}<small>${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 매매 실거래 ${r.n}건(직거래 제외)을 싼 것부터 비싼 것까지 놓았어요. 면적이 조금씩 달라 모두 전용 ${area}㎡로 환산했어요.</small></h2>
+    html += `<div class="sec"><h2>${o.kind === 'sale' ? '최근 거래 사이 어디쯤일까요' : '이 평형 최근 매매 거래'}<small>${esc(CK.ymLabel(r.from))}~${esc(CK.ymLabel(r.to))} 매매 실거래 ${r.n}건을 전용 ${area}㎡로 환산해 싼 것부터 놓았어요. 직거래는 아래에서 '직거래'로 함께 보여 드려요.</small></h2>
       <div class="dots" id="dots"></div>${o.kind === 'sale' ? `<p><b>${esc(CK.rankText(r, o.price))}</b></p>` : ''}${dirSepHtml}</div>`;
   } else {
-    html += `<div class="sec"><h2>직거래 분리 확인</h2>${dirSepHtml}</div>`;
+    html += `<div class="sec"><h2>최근 직거래 내역</h2>${dirSepHtml}</div>`;
   }
   /* 주변 비교 — 가까운 곳부터, 누르면 넓게(대표 12/17 20:43) */
   S.peer = { u, to, pick, d, o, area, R: 0 };
@@ -885,7 +885,14 @@ async function evalApt(o, request) {
   html += paidHtml(o, { apt: d.apt, dn: d.dong, g: d.code, pk: M.premiumKey({ sd: d.sd, code: d.code, dong: d.dong, apt: d.apt, band: u[3] }), villaOrJeonse: o.kind !== 'sale' });
   html += cardBox();
   $('res').innerHTML = html;
-  if ($('ckDirSw')) $('ckDirSw').onchange = e => { const on = !!e.target.checked; e.target.setAttribute('aria-checked', String(on)); if ($('ckDirBox')) $('ckDirBox').hidden = !on; };
+  if ($('ckDirSw')) $('ckDirSw').onchange = e => {
+    const hide = !!e.target.checked;
+    e.target.setAttribute('aria-checked', String(hide));
+    if ($('ckDirBox')) $('ckDirBox').hidden = hide;
+    if ($('ckDirSub')) $('ckDirSub').textContent = hide
+      ? (directDeals.length ? `직거래 ${directDeals.length}건 숨김 (중개 거래만 표시 중)` : '직거래 제외 보기 중 · 최근 직거래 없음')
+      : (directDeals.length ? `기본: 전체(직거래 ${directDeals.length}건 포함) 표시 중` : '기본: 전체(직거래 포함) 표시 중 · 최근 직거래 없음');
+  };
   if (r && r.pts.length) mountDots($('dots'), r.pts, o.kind === 'sale' ? o.price : 0);
   if ($('peerBox')) drawPeers();
   afterRender({ t: 'apt', apt: d.apt, band: u[3], dong: d.dong, sd: d.sd, d: d.key, b: u[3], area, diff: o.kind === 'sale' && r ? r.diff : (o.kind === 'jeonse' && jeon > 0 ? o.price / jeon - 1 : null) }, o, r);

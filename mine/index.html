@@ -488,7 +488,7 @@ const PL = window.JDJ_PLAIN;
 const P = window.JDJ_PRICE;
 const LIST = {}, GROUPS = {}, SMAP = {};
 let CUR = null;                     // 지금 보여 주는 {d(전체 자료 평형), map(점수)}
-const S = { sd: '', code: '', dkey: '', band: '', span: 36, hspan: 36, ar: 0, missingBand: '', showDirect: false };   // ar: 고른 전용㎡(평형 안 전용 타입이 여럿일 때)
+const S = { sd: '', code: '', dkey: '', band: '', span: 36, hspan: 36, ar: 0, missingBand: '', hideDirect: false };   // ar: 고른 전용㎡(평형 안 전용 타입이 여럿일 때)
 
 /* ---------- 저장 ---------- */
 function loadHomes(){ try { return M.parseStore(localStorage.getItem(M.STORE_KEY)); } catch (e) { return []; } }
@@ -783,7 +783,7 @@ function render(d, map, units){
 
   <div class="panel">
     <h2>최근 실거래 (${esc(BN(S.band))})<small>국토교통부 신고 그대로 · 최신순 · <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">원문 보기</a></small></h2>
-    <div class="dir-card" id="dirCard"><div class="dir-txt"><b>직거래 포함</b><small id="dirSub">기본: 중개 거래만 표시</small></div><label class="dir-sw" aria-label="직거래 포함 여부"><input type="checkbox" id="dirInc" role="switch" aria-checked="${S.showDirect ? 'true' : 'false'}"${S.showDirect ? ' checked' : ''}><span class="track" aria-hidden="true"></span></label></div>
+    <div class="dir-card" id="dirCard"><div class="dir-txt"><b>직거래 빼고 보기</b><small id="dirSub">기본: 전체(직거래 포함) 표시 중</small></div><label class="dir-sw" aria-label="직거래 빼고 보기"><input type="checkbox" id="dirInc" role="switch" aria-checked="${S.hideDirect ? 'true' : 'false'}"${S.hideDirect ? ' checked' : ''}><span class="track" aria-hidden="true"></span></label></div>
     <p class="delay-bar" role="note">신고 기한(<b>30일</b>) 안이라 나중에 바뀔 수 있어요 · 최근 계약은 순차 반영돼요.</p>
     <div id="trades">${P.tradesHtml(u0, IX.months, {show:10})}</div>
     ${HT && P.pastYearsHtml ? P.pastYearsHtml(HT, IX.months[0]) : ''}
@@ -1069,17 +1069,17 @@ function wireResult(d, u, sm, AT){
       tr.classList.toggle('is-direct', isDir);
       if (!isDir) return;
       dirTotal++;
-      if (!S.showDirect) { tr.hidden = true; dirHidden++; }
+      if (S.hideDirect) { tr.hidden = true; dirHidden++; }
       else if (!tr.classList.contains('jps-more')) { tr.hidden = false; }
     });
-    if (dirSw) { dirSw.checked = !!S.showDirect; dirSw.setAttribute('aria-checked', String(!!S.showDirect)); }
+    if (dirSw) { dirSw.checked = !!S.hideDirect; dirSw.setAttribute('aria-checked', String(!!S.hideDirect)); }
     if (dirSub) {
-      dirSub.textContent = S.showDirect
-        ? (dirTotal ? `직거래 ${dirTotal}건 함께 표시 중` : '직거래 포함 켜짐 · 최근 3년 직거래 없음')
-        : (dirHidden ? `기본: 중개 거래만 표시 (직거래 ${dirHidden}건 숨김)` : '기본: 중개 거래만 표시');
+      dirSub.textContent = S.hideDirect
+        ? (dirHidden ? `직거래 ${dirHidden}건 숨김 (중개 거래만 표시 중)` : '직거래 제외 보기 중 · 최근 직거래 없음')
+        : (dirTotal ? `기본: 전체(직거래 ${dirTotal}건 포함) 표시 중` : '기본: 전체(직거래 포함) 표시 중');
     }
   }
-  if (dirSw) dirSw.onchange = () => { S.showDirect = !!dirSw.checked; syncDirectRows(); };
+  if (dirSw) dirSw.onchange = () => { S.hideDirect = !!dirSw.checked; syncDirectRows(); };
   if (trBox && window.MutationObserver) {
     new MutationObserver(() => syncDirectRows()).observe(trBox, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
