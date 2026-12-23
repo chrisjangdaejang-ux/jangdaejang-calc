@@ -16,6 +16,10 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
     const r = await T2.run('info', q), cv = r && r.value && r.value.calcView;
     check(`② "${q.slice(0, 24)}…" → 최대 규모 계산표(바닥·연면적·층수 어림)`, cv && cv.rows.length === 3 && (!base || (cv.rows[0].value === base && cv.result.value === gfa)), cv);
   }
+  const cg = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2021-12-23', acqp: 50000, salep: 60000, hh: 1, kind: 'comm', sale_date: '2026-12-23' } }, Object.assign({}, E, { ADJ: { isAdjusted: () => false, info: () => null } }));
+  check('④ 상가 양도세 계산표: 차익·장특공·과표·산출세액·지방세·합계(엔진 값 1,676만 원)', cg.ok && cg.value.total === 1676 && cg.value.calcView && cg.value.calcView.rows.length === 7 && cg.value.calcView.result.value === AT.won(1676), cg.value && cg.value.calcView);
+  const RS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-rule-tools.js'), 'utf8');
+  check('⑤ 계산기 도구 설명: 취득세·양도세·대출 한도 금액은 계산표 도구(acq_tax·transfer_tax·loan_limit)로', /취득세·양도세·대출 한도 금액은 계산표가 나오는 acq_tax·transfer_tax·loan_limit 로/.test(RS));
   const AS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
   check('③ area_trades: 동 거래가 없으면 시·군·구 전체로 + "최근 신고된 거래가 없어" 밝힘', /if \(\(!G0 \|\| !G0\.length\) && a\.dong\)/.test(AS) && /최근 신고된 거래가 없어/.test(AS));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);

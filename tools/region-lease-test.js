@@ -18,5 +18,10 @@ const E = { L, G, today: '2026-12-23', loadAux: p => Promise.resolve(get(p)), ix
   const x = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '없는시 없는구' }, E);
   check('지역을 못 찾으면 지어내지 않음', !x.ok);
   check('서버 허용 목록·지시문 0-11 에 region_lease', /'region_lease'\]/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')) && /region_lease 전세가율/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')));
+  const H = require('../assets/assistant-hybrid.js');
+  const lp = await H.leasePre('경남 창원시 성산구 오피스텔 투자 수익률 어때?', E);
+  check('지역 자료 후보(preTools): 종류+지역+수익률·전세 안전 말이면 region_lease 를 먼저 붙임', lp && lp.tool === 'region_lease' && lp.args.kind === 'offi' && lp.r.value.yield != null, lp && lp.args);
+  check('지역 자료 후보: 지역·종류 없는 일반 질문(전세 사기 예방법)·시세 질문엔 안 붙임', !(await H.leasePre('전세 사기 예방법 알려줘', E)) && !(await H.leasePre('창원시 성산구 오피스텔 시세', E)));
+  check('preTools 가 leasePre 를 부름(맨 앞 후보)', /const l = await leasePre\(t, E\)/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();
