@@ -67,7 +67,16 @@ function dayLine(om, st, today) {
 }
 const hmK = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(11, 16);
 const post = (api, body) => fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' }).then(x => x.json()).catch(() => null);
-module.exports = { plan, diag, dayLine };
+/** v205 도착(rx)·기기 진단(dg) 줄 — 번호 앞 6자만 */
+function rxLines(dg, today) {
+  const hm = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(5, 16).replace('T', ' ');
+  const out = [], rx = (dg && dg.rx) || {}, d = (dg && dg.dg) || {};
+  Object.keys(rx).forEach(k => { const v = rx[k]; if (Array.isArray(v)) out.push('  서비스 워커 도착(rx) ' + k + ' ' + hm(v[0]) + ' ' + v[1]); });
+  Object.keys(d).forEach(k => { const v = d[k]; if (Array.isArray(v)) out.push('  기기 진단 ' + k + ' ' + hm(v[0]) + ' ' + String(v[1]).slice(0, 80)); });
+  if (!out.length) out.push('  서비스 워커 도착(rx)·기기 진단 기록 없음(서버 v205·sw jdj-v834 이후부터)');
+  return out;
+}
+module.exports = { plan, diag, dayLine, rxLines };
 if (require.main === module) (async () => {
   const tok = process.env.PUSH_TOKEN;
   if (!tok) { console.log('PUSH_TOKEN 없음'); process.exit(1); }
@@ -87,9 +96,11 @@ if (require.main === module) (async () => {
   try {
     const dg = await post(api, { action: 'pushDiag', tok });
     if (dg && dg.ok) dg.rows.forEach(x => console.log('  알림 줄 ' + x.id6 + ' 아침 ' + x.m + ' 대표 ' + x.own + ' 키 ' + x.key + ' 만든날 ' + x.made + ' 마지막 도착 ' + (x.arrive || '-') + ' 마지막 열림 ' + (x.open || '-')));
+    /* v205: 서비스 워커 '도착(rx)'(알림을 띄우기 전 — 복호화·실행 성공) · 기기 진단 한 줄(브라우저·앱/탭·서비스 워커 판·알림 허용) */
+    if (dg && dg.ok) rxLines(dg, today).forEach(l => console.log(l));
     ((st && st.ledger) || []).filter(x => x && x.day === today && (x.to && x.to.length || x.resent)).forEach(x => console.log('  기기별 접수 ' + x.mid + ' → ' + (x.to || []).join(',') + (x.resent ? ' · 다시 보냄 ' + hmK(x.resent) + '(' + (x.rok || 0) + ')' : '')));
     const t = st && st.omt;
-    if (t && t.req) console.log('  시험 알림(omt) 요청 ' + hmK(t.req) + ' · 가져감 ' + (t.taken ? hmK(t.taken) : '-') + ' · 보냄 ' + (t.done ? hmK(t.done) + (t.r ? '(' + t.r.okN + '/' + t.r.n + ')' : '') : '-') + ' · 휴대폰 수신 ' + (t.ack ? hmK(t.ack) + '(' + (t.acks || []).join(',') + ')' : '없음'));
+    if (t && t.req) console.log('  시험 알림(omt) 요청 ' + hmK(t.req) + ' · 가져감 ' + (t.taken ? hmK(t.taken) : '-') + ' · 보냄 ' + (t.done ? hmK(t.done) + (t.r ? '(' + t.r.okN + '/' + t.r.n + ')' : '') : '-') + ' · 휴대폰 수신 ' + (t.ack ? hmK(t.ack) + '(' + (t.acks || []).join(',') + ')' : '없음') + (t.r && Array.isArray(t.r.codes) && t.r.codes.length ? ' · 푸시 서비스 응답 ' + t.r.codes.join(',') : ''));
     /* 수동 실행 + tools/om-test-req.json 의 day 가 오늘 + 오늘 대표 기기 다시 연결(device:bind) 기록이 있으면 대표 휴대폰 시험 알림(omt — 원고 아님) 한 번 요청. 30분 안 요청이 있으면 안 함(두 번째 수동 실행은 결과만 봄). 서버가 하루 5번·15분 대기로 다시 막음 */
     const rq = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, 'tools/om-test-req.json'), 'utf8')); } catch (e) { return null; } })();
     const dayOfK = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
