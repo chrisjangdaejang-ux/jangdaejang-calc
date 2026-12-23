@@ -183,7 +183,7 @@ const SECN = { title: '표제부', sum: '요약', gap: '갑구', eul: '을구' }
 /* 지금 주인을 정하는 줄: 보존·소유권 이전·공유자 전원 지분 전부 이전(한 사람 지분만 옮긴 'N번홍길동지분전부이전'은 아님) */
 const FULLOWN = /소유권보존|소유권이전(?!청구권)|전원지분전부이전/;
 const QMISS = { title: '표제부(어떤 집인지)', gap: '갑구(집주인)', eul: '을구(근저당·전세권 등 빚)', eulRows: '을구에 적힌 줄', gapRows: '갑구에 적힌 줄', rows: '권리 줄', amt: '채권최고액·보증금 금액', owner: '지금 집주인(소유자)', share: '공동 소유 지분', end: '마지막 쪽(이하 여백 표시 — 잘렸을 수 있어요)', page: '빠진 쪽', ocr: '흐리게 읽힌 쪽',
-  pageTitle: '표제부 쪽 일부', pageSum: '요약 쪽 일부', pageGap: '갑구 쪽 일부', pageEul: '을구 쪽 일부', strike: '줄 그어진 줄', cross: '요약 쪽과 본문이 다름' };
+  pageTitle: '표제부 쪽 일부', pageSum: '요약 쪽 일부', pageGap: '갑구 쪽 일부', pageEul: '을구 쪽 일부', strike: '줄 그어진 줄', cross: '요약 쪽과 본문이 다름', mix: '다른 집 등기부가 섞였을 수 있음' };
 /* 권리 판단(갑구·을구)과 상관없는 빠진 곳 — 문서 판독 상태는 '일부'로 보여 주되, 위험·안전 판단과 선순위 채권 자동 입력은 막지 않아요(표제부·요약 쪽은 권리 기록이 없어요) */
 const QSOFT = ['pageTitle', 'pageSum'];
 /* ---------- 사진·재구성본 모양 다듬기(12/24 대표 실제 사진: 다른 앱이 다시 그린 '등기사항 재구성' 화면 캡처) ----------
@@ -205,6 +205,35 @@ function unwrap(t) {
     if (f && PEND.test(w[2] + f[1])) { L[i] = w[1] + w[2] + f[1] + w[3]; L[i + 1] = L[i + 1].slice(f[0].length); }
   }
   return L.join('\n');
+}
+/* 여러 등기부 섞임(ChatGPT engine #279 12/24 P0 — 같은 단지 제301호·제302호, 다른 번지를 앞 16자 비교가 놓침):
+   쪽마다 찍히는 '[집합건물/건물/토지] 주소' 머리줄에서 지번(○○동 123-4)·동(제101동)·호(제301호)를 떼어 서로 비교. 고유번호도 비교.
+   → { k: 'multi'(둘 이상 묶음이 각각 2번 넘게 보임 → 막음) | 'unsure'(한 번만 다르게 보임 → 판독 흔들림일 수 있어 '확인 필요') | '', why }
+   가림(*)·판독 흔들림(“ " ')이 있는 칸은 비교하지 않음 */
+function docMix(text) {
+  const t = String(text == null ? '' : text);
+  const ids = {}; (t.match(/\d{4}\s*-\s*\d{4}\s*-\s*\d{6}/g) || []).forEach(x => { const k = x.replace(/\s+/g, ''); ids[k] = (ids[k] || 0) + 1; });
+  const idk = Object.keys(ids);
+  const diff1 = (a, b) => { let d = 0; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) d++; return d; };
+  if (idk.length > 1) { const far = idk.some((a, i) => idk.slice(i + 1).some(b => diff1(a, b) >= 2)); const many = idk.filter(k => ids[k] >= 2).length >= 2; if (far && many) return { k: 'multi', why: '고유번호가 서로 달라요' }; return { k: 'unsure', why: '고유번호가 서로 다르게 읽혔어요' }; }
+  const H = []; let m; const HR = /[\[【「(]\s*(집합\s*건물|건\s*물|토\s*지)\s*[\]】」)]\s*([^\n]{6,140})/g;
+  while ((m = HR.exec(t))) {
+    const a = m[2], MK = /[*＊“”"'’]/;
+    const lot = /([가-힣]{1,8}(?:동|리|가))\s*(\d{1,5}(?:\s*-\s*\d{1,5})?)(?![\d-])/.exec(a), bd = /제\s*([^\s제]{1,6}?)\s*동(?![가-힣])/.exec(a), ho = /제\s*([^\s제]{1,6}?)\s*호/.exec(a);
+    const f = x => x && !MK.test(x) ? x.replace(/\s+/g, '') : '';
+    H.push({ lot: lot ? f(lot[2]) : '', ld: lot ? lot[1] : '', bd: bd ? f(bd[1]) : '', ho: ho ? f(ho[1]) : '', pre: a.replace(/[^가-힣0-9]/g, '').slice(0, 16), kind: m[1].replace(/\s+/g, '') });
+  }
+  if (H.length < 2) return { k: '', why: '' };
+  const lev = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const q = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } } return d[b.length]; };
+  const same = (x, y) => ['lot', 'bd', 'ho'].every(k => !x[k] || !y[k] || x[k] === y[k]) && (!x.ld || !y.ld || lev(x.ld, y.ld) <= 1) && (x.lot && y.lot || lev(x.pre, y.pre) <= 3) && x.kind === y.kind;   // 동 이름은 한 글자 흔들림 허용, 번지 숫자는 정확히
+  /* 서로 맞는 머리줄끼리 묶음 */
+  const G0 = [];
+  H.forEach(h => { const g = G0.find(g => g.every(y => same(h, y))); if (g) g.push(h); else G0.push([h]); });
+  if (G0.length < 2) return { k: '', why: '' };
+  const big = G0.filter(g => g.length >= 2);
+  const what = (a, b) => ['lot', 'bd', 'ho'].filter(k => a[k] && b[k] && a[k] !== b[k]).map(k => ({ lot: '지번', bd: '동', ho: '호수' }[k])).join('·') || '주소';
+  const w = what(G0[0][0], G0[1][0]), why = `쪽마다 적힌 주소의 ${w}${/(지번|동)$/.test(w) ? '이' : '가'} 서로 달라요`;
+  return { k: big.length >= 2 ? 'multi' : 'unsure', why: why };
 }
 /* 쪽 번호: 인터넷등기소 '1/3' · 재구성본 꼬리 '원본발급일시: 2026/12/12 11:15:24 4/7'(사진 판독은 '/'를 '7'·'0'으로 읽어 '477'·'607'이 됨).
    '⟪쪽경계⟫'(사진 한 장의 끝)로 나뉜 사진마다 꼬리 쪽 번호를 모아, 앞 사진 마지막 쪽 다음 쪽이 다음 사진 맨 위에서 바로 끝나면 그 쪽 가운데가 빠진 것.
@@ -440,8 +469,10 @@ function parseText(text, o) {
     }
   }
   if ((o.weak || []).length) add('ocr', `${o.weak.join('·')}쪽 글자가 흐려요`);
+  const mix = docMix(raw0);
+  if (mix.k) add('mix', `${mix.why} — 다른 집 등기부가 섞였는지 확인 필요`);
   /* 갑구는 찾았는데 줄을 하나도 못 나눴어도(날짜를 못 읽은 줄만 있음) 등기부로 보고 '판독 불가'로 — '등기부가 아니에요'로 돌려보내지 않음 */
-  return { ok: gi >= 0 && (gap.length > 0 || unread.some(u => u.sec === 'gap')), asof: asofM ? `${asofM[1]}-${pad2(asofM[2])}-${pad2(asofM[3])}` : '', gap: gap, eul: eul, q: { ok: !miss.length, miss: miss, eulNone: eulNone } };
+  return { mix: mix.k, ok: gi >= 0 && (gap.length > 0 || unread.some(u => u.sec === 'gap')), asof: asofM ? `${asofM[1]}-${pad2(asofM[2])}-${pad2(asofM[3])}` : '', gap: gap, eul: eul, q: { ok: !miss.length, miss: miss, eulNone: eulNone } };
 }
 /** 내가 올린 등기부(parseText 결과) → 진단용 요약. jgParseReg(서버와 같은 계산) 위에 화면 전용 판독 결과를 더해요:
     owners 공동 소유자(이름 가림·지분) · co 공동 소유 · other 그 밖의 권리(지상권 등) · amtMiss 금액을 못 읽은 근저당·전세권 수 · q 판독 상태 · unsure(일부를 못 읽음 → 안전·0원·자동 입력 금지).
@@ -498,7 +529,9 @@ function regSum(reg) {
     sum.flags.trust = true;
   } else sum.trust = null;
   /* 자동 입력 금지 신호: 판독 불완전 또는 신탁(우선수익권은 을구에 안 나와서 '선순위 0원'으로 칠 수 없음) */
-  sum.fillBlock = sum.unsure || !!sum.trust;
+  /* 표제부 일부가 빠지면 권리(갑구·을구) 판단은 그대로지만 '어떤 집인지'(대상)를 다 확인하지 못해 선순위 칸 자동 입력(0원 포함)은 하지 않음(ChatGPT #279 12/24 P0) */
+  sum.idUnsure = !!(sum.q && !sum.q.ok && sum.q.miss.some(z => QSOFT.indexOf(z.k) >= 0 && z.k !== 'pageSum'));
+  sum.fillBlock = sum.unsure || !!sum.trust || sum.idUnsure;
   /* 지금은 효력이 없는 말소 기록(줄 그어진 줄·'N번 …말소'·신탁재산의 귀속) — '없어요'와 함께 '말소된 기록이 있어요'로 알려 줘요(12/24 대표 실제 사진: 말소된 신탁을 위험으로 잘못 보임) */
   const oldK = { trust: 0, jeonse: 0, mort: 0, seize: 0 };
   all.forEach(([x]) => { if (!x || typeof x !== 'object' || x.sub) return; const p0 = String(x.purpose || ''); const p = x.rec ? p0.replace(/^\d+(?:-\d+)?번/, '') : p0;
@@ -530,8 +563,8 @@ function regReport(sum, o) {
   o = o || {}; const F = sum.flags || {}, dep = Number(o.dep) || 0, items = [];
   const Q = sum.q || null, miss0 = Q && !Q.ok ? Q.miss || [] : [], miss = miss0.filter(z => QSOFT.indexOf(z.k) < 0), soft = miss0.filter(z => QSOFT.indexOf(z.k) >= 0), unsure = miss.length > 0;
   const mk = ks => miss.some(z => ks.indexOf(z.k) >= 0);
-  const gapUnk = mk(['gap', 'gapRows', 'page', 'pageGap', 'end', 'ocr', 'strike', 'cross']) || miss.some(z => z.k === 'rows' && /^갑구/.test(z.t));
-  const eulUnk = mk(['eul', 'eulRows', 'page', 'pageEul', 'end', 'ocr', 'amt', 'strike', 'cross']) || miss.some(z => z.k === 'rows' && !/^갑구/.test(z.t)) || (sum.amtMiss > 0);
+  const gapUnk = mk(['gap', 'gapRows', 'page', 'pageGap', 'end', 'ocr', 'strike', 'cross', 'mix']) || miss.some(z => z.k === 'rows' && /^갑구/.test(z.t));
+  const eulUnk = mk(['eul', 'eulRows', 'page', 'pageEul', 'end', 'ocr', 'amt', 'strike', 'cross', 'mix']) || miss.some(z => z.k === 'rows' && !/^갑구/.test(z.t)) || (sum.amtMiss > 0);
   const missT = miss.map(z => z.t).join(' · ');
   const readSt = sum.readSt || (unsure ? '일부' : Q ? '완료' : ''), readV = readSt === '불가' ? '판독 불가 — 원본 확인 필요' : '판독 불완전(일부만 읽음) — 원본 확인 필요';
   if (unsure) items.push({ id: 'read', t: '문서 판독 상태', lv: 'n', v: readV, s: `읽지 못한 곳: ${missT}. 이 부분은 '없음'이나 0원으로 치지 않았어요.`,
@@ -679,7 +712,7 @@ function sess() {
 }
 
 const API = { V: JG_V, DEF: JG_DEF, LV: JG_LV, TYPES: JG_TYPES, ST: JG_ST, ORDER, FREE_STEPS, LINK, typeOf: jgTypeOf, type: jgType, cfgOf: jgCfg, cfg, days: jgDays, monthsTo: jgMonthsTo,
-  price: jgPrice, freeAllow: jgFreeAllow, plan: jgPlan, costOf: jgCostOf, readCostOf: jgReadCostOf, margin: jgMargin, ctaFree: jgCtaFree, sess, uniq: jgUniq, maskName: jgMaskName, wonOf: jgWon, parseReg: jgParseReg, summary: regSum, QMISS, cta: jgCta, what, parseText, pageInfo, dedupe, regReport, privacyNote, aiInput, easyView, simulate, clauses, rowPlain, confirmDoc, MAX_RATE, esc, won, man };
+  price: jgPrice, freeAllow: jgFreeAllow, plan: jgPlan, costOf: jgCostOf, readCostOf: jgReadCostOf, margin: jgMargin, ctaFree: jgCtaFree, sess, uniq: jgUniq, maskName: jgMaskName, wonOf: jgWon, parseReg: jgParseReg, summary: regSum, QMISS, cta: jgCta, what, parseText, pageInfo, dedupe, docMix, regReport, privacyNote, aiInput, easyView, simulate, clauses, rowPlain, confirmDoc, MAX_RATE, esc, won, man };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else root.JDJ_GUARD = API;
 })(typeof window !== 'undefined' ? window : this);

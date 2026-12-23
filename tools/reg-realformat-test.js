@@ -211,22 +211,38 @@ for (let i = 1; i <= Math.round(N / 3); i++) {
     ok('사례1: 전세권 없음 + 말소된 기록 · 선순위 0', x.sum.senior === 0 && /전세권 기록은 있어요/.test(x.it('lien').s), x.it('lien'));
     ok('사례1: 2번(신탁)·을구 1번(전세권)은 말소된 줄로 표시', x.reg.gap.some(y => y.no === '2' && y.ghost && y.cancelled && /신탁/.test(y.purpose)) && x.reg.eul.some(y => y.no === '1' && y.ghost && /전세권/.test(y.purpose)), [x.reg.gap.map(y => [y.no, y.purpose]), x.reg.eul.map(y => [y.no, y.purpose])]);
     ok('사례1: 4-1 부기는 새 권리로 세지 않음', x.reg.gap.some(y => y.no === '4-1'), x.reg.gap.map(y => y.no));
+    ok('사례1: 표제부 일부 없음 → 권리 판단은 그대로, 대상 확인 전이라 선순위 자동 입력은 안 함', !x.sum.unsure && x.sum.fillBlock && x.sum.idUnsure, [x.sum.unsure, x.sum.fillBlock]);
     ok('사례1: 쉽게 읽는 등기부에 판독 불가 문구 없음', !/판독 불가/.test(G.easyView(x.reg)) && /일부 판독/.test(G.easyView(x.reg)));
     /* 같은 문서에서 취소선 표시가 없어도(깨진 글자) 같은 결론 */
     const g = fx({ trust: 'ended', final: 'single', jeonse: 'cancel', mort: 'none', seize: 'none', struck: 'garbled', gapPage: 'none', sum: 'ok', numLost: false });
     if (g) { const y = run(g.text); ok('사례1 변형: 깨진 글자(취소선 못 찾음) — 신탁 위험으로 보지 않음', y.rep.lv === 'g' && !y.sum.flags.trust, [y.rep.lv, y.rep.head]); }
   }
-  /* 여러 등기부 섞임 판단은 reg-upload.js manyDocs — 꼬리마다 '등기사항전부증명서'가 찍혀도 한 건 */
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../assets/reg-upload.js'), 'utf8');
-  const m = /function manyDocs\(t\) \{[\s\S]*?\n    \}/.exec(src);
-  ok('manyDocs 함수 있음', !!m);
-  if (m) {
-    const manyDocs = new Function(m[0] + '; return manyDocs;')();
-    ok('재구성본(쪽마다 꼬리 글자) = 한 건', !manyDocs(recon(5).text));
-    ok('고유번호 둘 = 섞임', manyDocs('고유번호 1111-2222-333333 … 고유번호 4444-5555-666666'));
-    ok('주소 머리줄이 서로 다름 = 섞임', manyDocs('[집합건물] 가상시 가상구 시험동 100 가상아파트 제101동\n…\n[집합건물] 다른시 다른구 다른동 77 다른빌라 제3동'));
-    ok('주소 머리줄 판독 흔들림(3자 이내) = 한 건', !manyDocs('[ 집합건물 ] 가상시 가상구 시험동 100외 3필지 가상타워\n[ 집합건물 ] 가상시 가상구 시헙동 100외 3필지 가상타워'));
+  /* 여러 등기부 섞임(guard-core docMix — ChatGPT #279 12/24 P0): 쪽 꼬리마다 '등기사항전부증명서'가 찍혀도 한 건 · 같은 단지 다른 호수·다른 번지는 막거나 확인 필요 */
+  ok('재구성본(쪽마다 꼬리 글자) = 한 건', !G.docMix(recon(5).text).k);
+  ok('고유번호 둘(각각 여러 번) = 섞임', G.docMix('고유번호 1111-2222-333333 … 고유번호 1111-2222-333333 … 고유번호 4444-5555-666666 … 고유번호 4444-5555-666666').k === 'multi');
+  ok('고유번호 한 자리만 다름(판독 흔들림) = 확인 필요', G.docMix('고유번호 1111-2222-333333 … 고유번호 1111-2222-333383').k === 'unsure');
+  ok('주소 판독 흔들림(3자 이내) = 한 건', !G.docMix('[ 집합건물 ] 가상시 가상구 시험동 100외 3필지 가상타워\n[ 집합건물 ] 가상시 가상구 시헙동 100외 3필지 가상타워').k);
+}
+/* 섞임 변형 대량: 같은 단지 다른 호수·다른 동·다른 번지 × 몇 쪽이 섞였나 × 가림(*) */
+{
+  let cm = 0;
+  for (let i = 1; i <= Math.round(N / 3); i++) {
+    const r = rng(i * 977 + 5), pick2 = a => a[Math.floor(r() * a.length)];
+    const lot = `${10 + Math.floor(r() * 80)}-${1 + Math.floor(r() * 9)}`, bd = 100 + Math.floor(r() * 9), ho = `${1 + Math.floor(r() * 15)}0${1 + Math.floor(r() * 4)}`;
+    const kind = pick2(['ho', 'bd', 'lot', 'none', 'none', 'mask']), nOther = pick2([1, 2, 3]), nMain = 2 + Math.floor(r() * 3);
+    const H = (l, b, h) => `[집합건물] 가상시 가상구 시험동 ${l} 가상아파트 제${b}동 제${String(h).slice(0, -2) || 1}층 제${h}호`;
+    const other = kind === 'ho' ? H(lot, bd, +ho + 1) : kind === 'bd' ? H(lot, bd + 1, ho) : kind === 'lot' ? H(lot.replace(/\d+$/, d => +d + 1), bd, ho) : kind === 'mask' ? H(lot, bd, ho).replace(/제\d+층 제\d+호/, '제***층 제*“*호') : H(lot, bd, ho);
+    const pages = []; for (let k = 0; k < nMain; k++) pages.push(H(lot, bd, ho)); for (let k = 0; k < nOther; k++) pages.push(other);
+    const t = pages.map((p, k) => `${p}\n본문 ${k}`).join('\n⟪쪽경계⟫\n'), x = G.docMix(t);
+    const want = kind === 'none' || kind === 'mask' ? '' : nOther >= 2 ? 'multi' : 'unsure';
+    ok(`섞임 #${i} ${kind} 다른 쪽 ${nOther}장 → ${want || '한 건'}`, x.k === want, x); cm++;
   }
+  /* 섞임이 의심되면 등기부 결과도 '판독 불완전' — 0원·자동 입력 없음 */
+  const base = iros(7).text, t2 = base.replace(/(\[집합건물\][^\n]*?)제1001호/, '$1제1002호');
+  const y = run(t2); ok('호수가 한 쪽만 다른 등기부 → 확인 필요 · 자동 입력 없음', y.sum.unsure && y.sum.fillBlock && y.rep.lv === 'n' && /섞였/.test(JSON.stringify(y.sum.q.miss)), y.sum.q && y.sum.q.miss);
+  console.log('섞임 변형:', cm);
+}
+{
   /* 실제 PDF 사례 2: 동·호수 '108-1203' 뒤 '근저당권자'를 순위번호 줄로 보지 않음 */
   const t2 = iros(3); const y = run(t2.text); ok('사례2: 열람용 스캔 — 판독 완료', !y.sum.unsure, y.sum.q && y.sum.q.miss);
   /* 진짜 빠진 줄은 여전히 잡음(주소 걸러내기가 진짜 못 읽은 줄을 숨기지 않게) */

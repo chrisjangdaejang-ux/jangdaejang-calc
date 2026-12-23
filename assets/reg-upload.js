@@ -224,11 +224,12 @@
       const reg = G.parseText(text, ocr ? { weak: ocr.weak } : null);   // 흐린 쪽 번호도 판독 상태(q)에 — 다 읽지 못하면 '안전'·0원·자동 입력 없음(engine #279 12/23 P0)
       if (!ocr) {
         if (!reg.ok) return bad('notreg', diag(text, null));
+        if (reg.mix === 'multi') return bad('multi');
         text = '';                                                 // 원문 글자는 바로 버림(나눈 줄은 이 화면을 그리는 동안만 기기 메모리에)
         return show(reg);
       }
       text = '';
-      if (manyDocs(ocr.text)) return bad('multi');
+      if (reg.mix === 'multi') return bad('multi');                  // 여러 집 등기부가 섞임(고유번호·지번·동·호수 비교 — guard-core docMix). 한 번만 다르면 '확인 필요'로 결과에 표시
       if (!reg.ok) return bad(ocr.weak.length ? 'weak' : 'notreg', diag(ocr.text, ocr));
       /* 사진에서 읽은 값은 틀릴 수 있어서: 읽은 권리 줄만(이름·주소·주민번호 없이) 먼저 보여 주고, 원본과 맞춘 뒤 반영 */
       const row = (k, x) => [k, (x.no || '') + '번', x.purpose || '', x.at || '', x.amount ? x.amount + '원' : '', x.cancelled ? '(지워진 기록)' : ''].filter(Boolean).join(' ');
@@ -241,17 +242,6 @@
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'regup_ocr' }); } catch (e) {}
       res.querySelector('[data-ru-apply]').addEventListener('click', () => show(reg), { once: true });
     }
-    /* 여러 등기부 섞임 판단(12/24 대표 실제 사진 시험): '등기사항전부증명서' 글자 수로 세면, 쪽마다 머리·꼬리에 그 글자가 찍히는
-       재구성본(발급일시 줄 등)이 한 건인데도 '섞였다'로 막힘 — 고유번호나 '[집합건물/건물/토지] 주소' 머리줄이 서로 다를 때만 섞임으로 봄(사진 글자 흔들림 3자까지는 같은 주소) */
-    function manyDocs(t) {
-      const ids = new Set(String(t).match(/\d{4}-\d{4}-\d{6}/g) || []);
-      if (ids.size > 1) return true;
-      const ad = [];
-      String(t).replace(/\[\s*(집합건물|건물|토지)\s*\]\s*([^\n]{6,80})/g, (m, k, a) => { const v = k + a.replace(/[^가-힣0-9]/g, '').slice(0, 16); if (v.length >= 10) ad.push(v); return m; });
-      const lev = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t2 = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t2; } } return d[b.length]; };
-      for (let i = 1; i < ad.length; i++) if (lev(ad[0], ad[i]) > 3) return true;
-      return false;
-    }
     function show(reg) {
       const sum = render(res, reg, opt);
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'regup' }); } catch (e) {}   // 집계에는 '썼다'만(내용 없음)
@@ -259,6 +249,10 @@
       if (sum.unsure) {                                            // 판독 불가: 선순위 채권 칸에 0원·일부 금액을 자동으로 넣지 않음
         errStat('partial');
         msg(`${sum.readSt === '불가' ? '판독 불가' : '판독 불완전(일부만 읽음)'} — 원본 확인 필요. 읽지 못한 곳: ${(sum.q.miss || []).map(z => z.t).join(' · ')}. 선순위 채권 칸에 자동으로 넣지 않았어요.`, 'err');
+        return;
+      }
+      if (sum.fillBlock && !sum.trust) {                           // 표제부 일부가 빠짐: 권리 판단은 그대로지만 어떤 집인지 확인 전이라 자동 입력 안 함
+        msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건이에요. 다만 ${(sum.q.miss || []).map(z => z.t).join(' · ')} — 어떤 집인지(주소·동·호수) 원본과 맞추기 전이라 선순위 채권 칸에 자동으로 넣지 않았어요.`, 'err');
         return;
       }
       if (sum.fillBlock) {                                         // 신탁: 우선수익권이 을구에 안 나와서 선순위 칸을 자동으로 채우지 않음(ChatGPT #495 신탁 심층)
@@ -289,6 +283,9 @@
     const sim = () => {
       const r = G.simulate({ price: n('simP'), ratio: n('simR') / 100, dep: n('simD'), senior: sum.senior }), out = box.querySelector('[data-sim-out]');
       if (sum.unsure) { out.innerHTML = '<span style="color:#B42318;font-weight:800">등기부 일부를 읽지 못해 앞선 권리 합계를 확정할 수 없어요.</span> 원본 을구의 지워지지 않은 근저당·전세권 금액을 확인한 뒤 전세 안전 점검의 선순위 채권 칸에 직접 넣어 계산해 주세요.'; return; }
+      /* 신탁: 우선수익권(신탁원부)·수탁자 동의·다른 임차인 보증금을 모르면 '전액 남아요'가 거짓일 수 있어 회수액을 계산하지 않음(ChatGPT #279 12/24 P0) */
+      if (sum.trust || (sum.flags && sum.flags.trust)) { out.innerHTML = '<span style="color:#B42318;font-weight:800">신탁된 집이라 돌려받을 금액을 계산하지 않았어요.</span> 신탁원부의 우선수익권(먼저 돈 받을 권리) 금액, 수탁자·우선수익자 임대 동의, 먼저 들어온 다른 세입자 보증금을 확인하기 전에는 앞선 권리 합계를 정할 수 없어요.'; return; }
+      if (sum.fillBlock) { out.innerHTML = '<span style="color:#B42318;font-weight:800">어떤 집인지(표제부) 원본과 맞추기 전이라 계산하지 않았어요.</span> 주소·동·호수가 계약할 집과 같은지 확인한 뒤 전세 안전 점검에서 직접 계산해 주세요.'; return; }
       if (!(n('simP') > 0) || !(n('simD') > 0)) { out.innerHTML = '집값과 내 보증금을 넣으면 계산해 드려요.'; return; }
       out.innerHTML = `예상 매각가 <b>${G.man(r.sale)}</b> − 앞선 권리 <b>${G.man(r.ahead)}</b> → 돌려받을 수 있는 보증금 <b>${G.man(r.back.lo)} ~ ${G.man(r.back.hi)}</b>${r.short > 0 ? `<br><span style="color:#B42318;font-weight:800">최대 ${G.man(r.short)}을(를) 돌려받지 못할 수 있어요.</span>` : '<br><span style="color:#0E7A4F;font-weight:800">이 가정에서는 보증금 전액이 남아요.</span>'}<br><small>범위는 팔릴 비율을 ${Math.round(r.ratio * 100) - 10}%~${Math.round(r.ratio * 100)}%로 놓고 계산했어요.</small>`;
     };
