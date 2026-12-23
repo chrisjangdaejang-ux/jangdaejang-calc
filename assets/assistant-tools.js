@@ -403,8 +403,8 @@
 
   /* 종부세: tax-engine compTax 그대로(engine #167 과세 연도 규칙표). 공시가격은 사용자가 말한 값, 아니면 집예보 공시가격 자료(국토교통부 공동주택 공시가격)에서 단지·평형으로 찾은 값 — 시세로 공시가격을 짐작하지 않음.
      2027년분~는 국회 통과·공포 전 개정법으로 계산한 하한(lowerBound) → '적어도'. 실거주 여부를 모르면 12억 공제로 계산하고 되묻기 표시 */
-  TOOLS.comp_tax = { t: '종부세', d: '공시가격(price)을 모르면 묻지 말고 danji(danji_find 결과)와 area(전용㎡, 34평이면 84)를 넣으세요 — 국토교통부 공시가격 같은 평형 중간값으로 계산해요.',
-    args: { price: { type: 'money' }, danji: { type: 'danji' }, area: { type: 'int', min: 20, max: 300 }, year: { type: 'int', min: 2026, max: 2030 }, one: { type: 'enum', opts: ['y', 'n'] }, resident: { type: 'enum', opts: ['y', 'n'] }, age: { type: 'int', min: 19, max: 110 }, years: { type: 'int', min: 0, max: 60 } },
+  TOOLS.comp_tax = { t: '종부세', d: '공시가격(price)을 모르면 묻지 말고 danji(danji_find 결과)와 area(전용㎡, 34평이면 84)를 넣으세요 — 국토교통부 공시가격 같은 평형 중간값으로 계산해요. 부부 공동명의(50:50)면 joint:"y" — 각자 9억 원 공제 금액과 1세대 1주택 특례(12억 공제·세액공제) 금액을 둘 다 계산해 적은 쪽을 알려 줘요.',
+    args: { price: { type: 'money' }, danji: { type: 'danji' }, area: { type: 'int', min: 20, max: 300 }, year: { type: 'int', min: 2026, max: 2030 }, one: { type: 'enum', opts: ['y', 'n'] }, joint: { type: 'enum', opts: ['y', 'n'] }, resident: { type: 'enum', opts: ['y', 'n'] }, age: { type: 'int', min: 19, max: 110 }, years: { type: 'int', min: 0, max: 60 } },
     async run(a, E) {
       const year = a.year || 2026, one = a.one !== 'n';
       let price = a.price, gs = null;
@@ -417,10 +417,21 @@
       const r = E.T.compTax({ prices: [price * 1e4], one, year, resident: a.resident === 'y' ? true : a.resident === 'n' ? false : undefined, age: a.age || 0, years: a.years || 0 });
       const rule = (E.T.CPT_RULES || []).find(x => x.id === r.rule) || {};
       const gy = gs && gs.y ? +gs.y : 0;
-      return { ok: true, value: { year, price, total_won: r.total, total: man(r.total), lowerBound: !!r.lowerBound, ded: man(r.ded), base: man(r.base), none: r.base <= 0, askResident: one && year >= 2027 && a.resident == null, status: r.status,
+      /* 부부 공동명의(engine #367 12/22 MX058): 각자 공시가격 절반 × 9억 공제(종부세법 제8조) ×2명 vs 1세대 1주택 특례(제10조의2 — 12억 공제·세액공제, 위 r). 같은 엔진 compTax 그대로 */
+      let jt = null;
+      if (a.joint === 'y') {
+        const rj = E.T.compTax({ prices: [price * 1e4 / 2], one: false, year });
+        const sum = rj.total * 2, oneTot = one ? r.total : null;
+        jt = { per_won: rj.total, sum_won: sum, sum: man(sum), per: man(rj.total), none: rj.base <= 0, ded: man(rj.ded),
+          special: one ? man(oneTot) : null, better: one ? (sum < oneTot ? 'joint' : sum > oneTot ? 'special' : 'same') : 'joint' };
+      }
+      return { ok: true, value: { year, price, joint: jt, total_won: r.total, total: man(r.total), lowerBound: !!r.lowerBound, ded: man(r.ded), base: man(r.base), none: r.base <= 0, askResident: one && year >= 2027 && a.resident == null, status: r.status,
           pub: gs ? { v: gs.v, lo: gs.lo, mid: gs.mid, hi: gs.hi, min: gs.min, max: gs.max, n: gs.n, band: gs.band, area: gs.area, d: gs.d, y: gs.y, dflt: gs.dflt, auto: true } : null },
         basis: [`${year}년분 · 공시가격 ${won(price)} − 공제 ${won(man(r.ded))} = ${r.base > 0 ? '과세' : '공제 안이라 종부세 없음'}`, r.base > 0 ? `공정시장가액비율 ${Math.round(r.fmr * 100)}% · 세율 ${r.rateText}` : '', one && r.credit ? `고령·장기보유 세액공제 ${Math.round(r.creditRate * 100)}%` : '',
-          gs ? `공시가격 ${gongsiLine(gs)} — ${dayKo(gs.d) || gs.y + '년'} 기준 국토교통부 공동주택 공시가격` : ''].filter(Boolean),
+          gs ? `공시가격 ${gongsiLine(gs)} — ${dayKo(gs.d) || gs.y + '년'} 기준 국토교통부 공동주택 공시가격` : '',
+          jt ? `부부 공동명의(50:50): 한 사람 공시가격 ${won(price / 2)} − 공제 ${won(jt.ded)} → ${jt.none ? '각자 종부세 없음(0원)' : '한 사람 ' + won(jt.per) + ' × 2명 = ' + won(jt.sum)}` : '',
+          jt && one ? `1세대 1주택 특례(공동명의 신청 시, 12억 공제·세액공제) ${won(man(r.total))} → ${jt.better === 'joint' ? '각자 9억 공제가 더 적어요' : jt.better === 'special' ? '특례 신청이 더 적어요' : '두 방법이 같아요'} — 특례는 9월 16~30일 신청(종합부동산세법 제10조의2)` : '',
+          jt ? '재산세는 집 한 채 기준 세액을 지분대로 나눠 내므로 공동명의로 합계가 줄지 않아요' : ''].filter(Boolean),
         asOf: `세법 기준일 ${E.T.AS_OF}${gs && gs.d ? ` · 공시가격 ${dayKo(gs.d)} 기준` : ''}`,
         assume: [one ? '우리 세대 집이 이 집 하나(1세대 1주택)라고 보고 계산했어요' : '', gs ? '공시가격은 같은 평형 여러 호의 중간값이에요 — 우리 집 동·층에 따라 조금 달라요' : '', gs && gs.dflt ? `평형을 말씀하지 않아 이 단지에서 가장 흔한 ${gs.band} 기준이에요` : '',
           gs && gy && year > gy ? `${year}년분도 ${gy}년 공시가격 그대로라고 보고 계산했어요(새 공시가격은 보통 그해 4월 말 발표)` : '',
