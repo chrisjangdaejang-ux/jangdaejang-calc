@@ -1,4 +1,4 @@
-/* 대표 기기 = 대표 카카오 로그인으로 확인된 '지금 이 휴대폰'(서버 v202 · sw · asst-push heal · worker) — 실행: node tools/owner-device-bind-test.js
+/* 대표 기기 = 대표 카카오 로그인으로 확인된 '지금 이 휴대폰'(서버 v203 · sw · asst-push heal · worker) — 실행: node tools/owner-device-bind-test.js
    대표 12/23 08:44 '아침 비서톡 알림 또 안 왔네? 집예보 웹 안에는 내용이 있는데 — 한 달째'.
    12/23 그대로 재현: 알림 줄 두 개(예전 줄 OLD = 대표=1·고정 대표 번호, 지금 휴대폰 줄 NEW = 대표 아님·공용 원고 dy 를 받음).
    08:00 원고는 OLD 한 곳으로만 → 푸시 서비스 접수 1/1, 휴대폰 수신 없음. 고친 뒤:
@@ -104,7 +104,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   Date.now = () => T + 40 * 60000;
   try { r = S.pushOmNoAck({ mid: MID, msha: MSHA }); } finally { Date.now = realNow; }
   check('④ 경보·다시 보내기는 원고마다 한 번', r.ok && r.skip === 'done', r);
-  check('서버: PUSH_TOKEN 인증 pushOmResent · v202 · 요약 줄 · 사전 점검 2대 정상', /'pushOmResent'\) return pushTok\(b\) \? pushOmResent\(b\)/.test(gs) && /const SERVER_VERSION = 'v(20[2-9]|2[1-9]\d)';/.test(gs) && gs.indexOf('v202 변경 요약') >= 0 && gs.indexOf('v202 변경 요약') < gs.indexOf('v201 변경 요약'));
+  check('서버: PUSH_TOKEN 인증 pushOmResent · v203 · 요약 줄 · 사전 점검 2대 정상', /'pushOmResent'\) return pushTok\(b\) \? pushOmResent\(b\)/.test(gs) && /const SERVER_VERSION = 'v(20[3-9]|2[1-9]\d)';/.test(gs) && gs.indexOf('v203 변경 요약') >= 0 && gs.indexOf('v203 변경 요약') < gs.indexOf('v201 변경 요약'));
 
   /* ---------- Cloudflare 08:00·08:20 ---------- */
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'odb-'));
@@ -199,6 +199,6 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   check('⑥ 처음 받은 원고는 소리 있게(renotify:true)', w.shows.length === 1 && w.shows[0].renotify === true, w);
   check('⑥ 서비스 워커 새 판(jdj-v829 이상) · pushsubscriptionchange 도 공개 키를 보냄', +((/const V = 'jdj-v(\d+)'/.exec(SW) || [])[1] || 0) >= 829 && /pushsubscriptionchange[\s\S]{0,900}j\.keys\.p256dh/.test(SW));
 
-  console.log(`대표 기기 연결(지금 휴대폰 = 대표 기기, v202): ${pass}개 통과, ${fail}개 실패`);
+  console.log(`대표 기기 연결(지금 휴대폰 = 대표 기기, v203): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

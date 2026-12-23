@@ -83,7 +83,7 @@ if (require.main === module) (async () => {
   const dl = dayLine(om, st, today); console.log(dl);   // 12/22 아침 보고용 한 줄
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, dl + '\n');
   try { const tg = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushOmTargets', tok }), redirect: 'follow' }).then(x => x.json()).catch(() => null); const pl = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushList', tok, mode: 'm', n: 50 }), redirect: 'follow' }).then(x => x.json()).catch(() => null); diag(st, tg, today, 3, pl).forEach(l => console.log('  ' + l)); } catch (e) { console.log('  진단 실패'); }
-  /* 12/23 v202: 알림 신청 줄 진단(번호 앞 6자·만든날·마지막 도착·마지막 열림·대표·키 — 주소 없음) · 기기별 접수(to)·다시 보냄 · 시험 알림 결과 */
+  /* 12/23 v203: 알림 신청 줄 진단(번호 앞 6자·만든날·마지막 도착·마지막 열림·대표·키 — 주소 없음) · 기기별 접수(to)·다시 보냄 · 시험 알림 결과 */
   try {
     const dg = await post(api, { action: 'pushDiag', tok });
     if (dg && dg.ok) dg.rows.forEach(x => console.log('  알림 줄 ' + x.id6 + ' 아침 ' + x.m + ' 대표 ' + x.own + ' 키 ' + x.key + ' 만든날 ' + x.made + ' 마지막 도착 ' + (x.arrive || '-') + ' 마지막 열림 ' + (x.open || '-')));

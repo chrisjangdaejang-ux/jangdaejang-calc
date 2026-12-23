@@ -165,7 +165,7 @@ async function ownerMorning(env, now, deps) {
   if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
   const text = JSON.stringify(payloadOf(om)), gone = [], to = [];
   let okN = 0;
-  for (const t of tg.items.slice(0, 10)) {   // 12/23 v202: 대표 카카오 로그인으로 확인된 대표 기기 모두(한 줄만이 아니라) — 기기마다 접수 기록(to)
+  for (const t of tg.items.slice(0, 10)) {   // 12/23 v203: 대표 카카오 로그인으로 확인된 대표 기기 모두(한 줄만이 아니라) — 기기마다 접수 기록(to)
     let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now); } catch (e) { r = { ok: false }; }
     if (r.ok) { okN++; to.push(t.id); } else if (r.gone) gone.push(t.id);
   }
@@ -266,7 +266,7 @@ export async function omAckCheck(env, now, deps) {
   for (const x of due.slice(0, 3)) {
     const r = await call({ action: 'pushOmNoAck', mid: x.mid, msha: x.msha });
     out.push(r && r.ok ? (r.alerted ? 'alerted' : r.skip || 'ok') : 'err');
-    /* 12/23 v202: 08:20 미수신 경보 → 수신 확인 없는 대표 기기(서버가 고름 — 대표 카카오 로그인으로 확인된 기기만)에 같은 원고 한 번 다시. 서버가 resent 로 한 번만 허락 */
+    /* 12/23 v203: 08:20 미수신 경보 → 수신 확인 없는 대표 기기(서버가 고름 — 대표 카카오 로그인으로 확인된 기기만)에 같은 원고 한 번 다시. 서버가 resent 로 한 번만 허락 */
     const items = r && r.ok && Array.isArray(r.resend) ? r.resend.slice(0, 10) : [];
     if (items.length) {
       const om = deps.om !== undefined ? deps.om : await fetchJson(RAW, now), to = [];

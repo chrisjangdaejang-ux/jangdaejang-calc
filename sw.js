@@ -175,7 +175,7 @@ async function omShow(o) {
   if (o.t === 'omt') return { title: o.ti || '집예보 비서 시험 알림', body: o.bd || '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다', pv: true, id: 'omt' };   // 시험: omsend 를 덮어쓰지 않음(내일 원고 표시에 영향 없음)
   const dy = o.t === 'dy';   // dy = 모든 사용자 공용 아침 원고(daily-msg.json) — 화면이 kv/dysend 로 같은 원고(id·해시)를 보여 줌
   /* 12/20: 기기 저장소(IndexedDB)가 늦거나 멈춰도 알림은 꼭 뜨게 — 저장은 1.5초까지만 기다림 */
-  /* 12/23 v202: 08:20 다시 보낸 같은 원고(같은 id)면 소리 없이 같은 알림 자리만 바꿈(중복 표시 막기) */
+  /* 12/23 v203: 08:20 다시 보낸 같은 원고(같은 id)면 소리 없이 같은 알림 자리만 바꿈(중복 표시 막기) */
   let dup = false; try { const was = await Promise.race([kvGet(dy ? 'dysend' : 'omsend'), new Promise(r => setTimeout(() => r(null), 800))]); dup = Array.isArray(was) && was[1] === o.mid; } catch (err) {}
   try { await Promise.race([asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]), new Promise(r => setTimeout(r, 1500))]); } catch (err) {}
   return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup };
