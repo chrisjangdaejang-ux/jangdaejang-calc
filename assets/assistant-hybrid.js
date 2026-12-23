@@ -1144,7 +1144,7 @@
     const gv = givenFrom(r.results), msg = { who: 'bot', hy: Object.assign({ kind: 'ai', t: card.length ? noSelfDeny(r.text) : r.text, links: await linksOf(r.results), asOf: asOfAll(rs), src: srcAll(rs) }, facts ? { facts } : {}, gv.length ? { nums: gv } : {}) };   // v144 nums: 이 답에서 비서가 말한 숫자와 근거(다음 턴 조건표)
     /* #440: 계산 도구가 명시적으로 제공한 구조만 표시(임의 수치 생성 금지). 성공 결과별 가정·기준 보존. */
     const calcViews = calcViewsOf(r.results);
-    if (calcViews.length) msg.hy.calcViews = calcViews;
+    if (calcViews.length) { msg.hy.calcViews = calcViews; msg.hy.t = stripCalcDupMd(msg.hy.t, calcViews); }
     /* 12/22 대표 22:08 구조화 답: 그래프용 자료(도구 값만 — answer-schema chartsOf)·질문 성격 판단용 도구 이름 */
     { const ch = AS() ? AS().chartsOf(r.results) : []; if (ch.length) msg.hy.charts = ch; msg.hy.tools = (r.results || []).map(x => x && x.tool).filter(Boolean).slice(0, 12); }
     /* 순위 '참고' 칸(대표 12/19 06:58 — 이상 거래는 빼지 말고 일반 거래 뒤에 이유와 함께): AI 답에 빠졌으면 그대로 덧붙임 */
@@ -1188,6 +1188,22 @@
     return hit >= Math.min(2, names.length);
   }
   /** 같은 단지를 다룬 AI 본문 마크다운 표(와 바로 위 '정렬:' 줄)를 뺌 — 도구 표(검증된 숫자·정렬 기준·화면 맨 앞 자리)를 하나만 남김(engine #333 처분 B8 · 12/23 매트릭스 2회차: 송파 순위 표가 거래 표 뒤로 밀림) */
+  /* AI 가 계산표(calcView)와 같은 금액을 본문 표로 또 쓰면 뺌(운영 12/23 '해운대 오피스텔 3억 취득세' — 계산표 + '세금 구성' 표 두 개). 표의 금액 칸이 2개 이상이고 모두 계산표에 있을 때만 */
+  function stripCalcDupMd(text, cvs) {
+    const norm = x => String(x == null ? '' : x).replace(/[\s*]/g, ''), have = [];
+    (cvs || []).forEach(c => c && [].concat(c.result ? [c.result] : [], c.rows || [], c.inputs || []).forEach(x => x && have.push(norm(x.value))));
+    const L = String(text || '').split('\n'), isRow = l => /^\s*\|.*\|\s*$/.test(l), out = [];
+    for (let i = 0; i < L.length; i++) {
+      if (!isRow(L[i])) { out.push(L[i]); continue; }
+      let j = i; while (j < L.length && isRow(L[j])) j++;
+      const money = [].concat(...L.slice(i, j).map(l => l.split('|').map(norm))).filter(c => /^-?[\d,.]+(억|만)?[\d,]*(만)?원$/.test(c) || /^-?\d[\d,]*억(\d[\d,]*만)?원$/.test(c));
+      const dup = money.length >= 2 && money.every(c => have.some(h => h.indexOf(c) >= 0));
+      if (dup) { while (out.length && !out[out.length - 1].trim()) out.pop(); if (out.length && /^\s*(?:#{1,4}\s*|\*\*)?[^|]{0,20}(?:\*\*)?\s*$/.test(out[out.length - 1]) && !/[.?!요다]$/.test(out[out.length - 1].trim())) out.pop(); }
+      else out.push(...L.slice(i, j));
+      i = j - 1;
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n');
+  }
   function stripDupMd(text, tbl) {
     const L = String(text || '').split('\n'), isRow = l => /^\s*\|.*\|\s*$/.test(l), out = [];
     for (let i = 0; i < L.length; i++) {
@@ -1580,7 +1596,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
