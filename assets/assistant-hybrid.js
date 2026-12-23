@@ -109,7 +109,7 @@
   /** 금액 v(만 원)를 '팔·매도·양도·판 값' 말과 함께 썼는지(금액 뒤 12자 안 '팔·매도·양도·받', 앞 12자 안 '판 값·매도가·양도가') */
   function saleSaid(v, texts) {
     const G = GC(); if (!G || !G.moneys) return false;
-    const near = (t, at, len) => { const af = t.slice(at + len, at + len + 12), iS = af.search(/(팔|매도|양도|받을|받으|받고)/), iB = af.search(/(샀|사서|사고|산\s|취득|매입|매수|구입|분양|주고)/);   // '12억에 취득했는데 팔 예정'의 12억은 산 값
+    const near = (t, at, len) => { const af = t.slice(at + len, at + len + 12), iS = af.search(/(팔|판다|판대|파는|파면|매도|양도|받을|받으|받고)/), iB = af.search(/(샀|사서|사고|산\s|취득|매입|매수|구입|분양|주고)/);   // '12억에 취득했는데 팔 예정'의 12억은 산 값
       return (iS >= 0 && (iB < 0 || iS < iB)) || /(판\s*값|파는\s*값|매도\s*가|양도\s*가|팔\s*때|팔면)\S{0,4}\s*$/.test(t.slice(Math.max(0, at - 12), at)); };
     return (texts || []).some(t => { t = String(t || ''); return G.moneys(t).some(m => { if (Math.round(m.v) !== Math.round(v) || !m.s) return false;
       for (let at = t.indexOf(m.s); at >= 0; at = t.indexOf(m.s, at + 1)) if (near(t, at, m.s.length)) return true; return false; }); });
@@ -601,6 +601,15 @@
     }
     /* 거래량 종류는 사용자가 이번에 말한 부동산 종류와 같아야 함(대표 12/14 09:57 '세종시 토지거래는 요즘 많이 거래되?' → AI 가 kind house 로 불러 단독·다가구 숫자로 답한 오답).
        말한 종류(토지 / 단독·다가구 / 분양권·입주권)와 AI 가 고른 종류의 갈래가 다르면 말한 종류로 바로잡음. 말한 종류가 없으면 AI 선택 그대로 */
+    /* 양도세 'N년 보유 후 6억에 판다면'(운영 12/23 20턴 대화 L2-14): 사용자는 날짜 대신 보유 기간을 말함 — AI 가 넣은 산 날·판 날의 해 차이가 그 N년과 같으면 지어낸 값이 아님(같은 보유 기간이면 세금이 같음).
+       판 날을 빼고 산 날만 넣었으면 오늘 기준 N년 전과 같을 때 */
+    if (name === 'transfer_tax' && (miss.indexOf('acq') >= 0 || miss.indexOf('sale_date') >= 0)) {
+      const m = /(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|갖고|가지고|들고|있다가|살다가|뒤|후|지나)/.exec(texts.join(' ')), N = m ? +m[1] : 0;
+      const yr = x => +String(x || '').slice(0, 4) || 0, ya = yr(args && args.acq), ys = args && args.sale_date ? yr(args.sale_date) : y0;
+      if (N > 0 && ya > 0 && ys > 0 && ys - ya === N) { ['acq', 'sale_date'].forEach(k => { if (args[k] != null && miss.indexOf(k) >= 0) { out[k] = args[k]; miss.splice(miss.indexOf(k), 1); } }); }
+    }
+    /* 주택 외(상가·건물·토지·농지) 양도세는 집 수와 상관없음 — 도구가 hh 1 로 계산(설명 그대로). 집 수 근거가 없다고 되묻지 않게(취득세 houses 와 같은 원인) */
+    if (name === 'transfer_tax' && /^(comm|building|land|farmland)$/.test(String((args && args.kind) || '')) && miss.indexOf('hh') >= 0) { miss.splice(miss.indexOf('hh'), 1); out.hh = 1; }
     if (name === 'trade_volume' && out.kind) {
       const V = root.JDJ_VOL || (typeof require === 'function' ? require('./volume-core.js') : null), said = V && V.kindOf ? V.kindOf(texts[0]) : '';
       const fam = k => k === 'land' ? 'land' : /^house/.test(k) ? 'house' : /^(apt|villa|off|shop|building|factory)$/.test(k) ? k : k ? 'presale' : '';   // 아파트·빌라·오피스텔·상가·건물·공장은 각각 다른 갈래
