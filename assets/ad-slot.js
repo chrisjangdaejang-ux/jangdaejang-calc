@@ -1,7 +1,7 @@
 /* 집예보 공용 광고 칸 (assets/ad-slot.js) — 위치 계획: docs/ad_slots.md · 광고 상품: /ad/
    페이지에 넣는 법
      <div data-ad-slot="mine_end" data-ad-cat="mine" data-ad-after="#res" hidden></div>
-     <script src="assets/ad-slot.js?v=9" defer></script>
+     <script src="assets/ad-slot.js?v=10" defer></script>
    - data-ad-slot  : 칸 이름(docs/ad_slots.md 표의 slot id)
    - data-ad-cat   : 화면 종류(아래 CATS) — 받을 수 있는 업종과 집예보 안내 광고를 정함
    - data-ad-skip-if : 이 선택자가 보이면 칸을 숨김(예: 모닝 브리핑 전용 광고 자리가 그날 광고로 채워졌을 때)
@@ -58,7 +58,8 @@
   function houseAd(kind) {
     var S = site();
     var H = {
-      brief: { title: S + ' 모닝 브리핑 7일 무료', text: '매일 아침 7시, 관심 동네의 새 실거래·신고가·급매·청약 소식을 받아 보세요. 자동 결제는 없어요.', link: B + 'brief/subscribe/', cta: '7일 무료로 받아 보기' },
+      /* 대표 12/23 19시(engine #71): 구형 '모닝 브리핑 7일 무료' 자체 광고 중단 → 무료 주간 실거래 동향(weekly/, 매주 월요일 갱신)으로. id 는 house_brief 그대로(칸 배정 유지) */
+      brief: { title: '이번 주 우리 동네 실거래 동향', text: '지난주 아파트 매매 건수와 신고가 비율을 매주 월요일 정리해요. 무료로 바로 볼 수 있어요.', link: B + 'weekly/', cta: '주간 동향 보기' },
       agent: { title: S + ' 중개사 플러스', text: '손님에게 보낼 아침 브리핑 카드, 매물 설명서, 주간 블로그·인스타 글을 한 번에 준비해 드려요.', link: B + 'brief/subscribe/?p=brief_pro_plus', cta: '중개사 플러스 보기' },
       dev:   { title: S + ' 분양가 비교 리포트', text: '시행사·분양대행사용 — 예정 분양가가 주변 시세와 비교해 어디쯤인지 숫자로 보여 드려요.', link: B + 'pro/developer/', cta: '리포트 보기' },
       loan:  { title: '내 대출 한도는 얼마?', text: '집값·지역·연소득만 넣으면 LTV·DSR 중 무엇이 한도를 막는지 바로 알려 드려요. 회원가입 없이 무료.', link: B + 'loan/', cta: '대출 한도 계산' },
