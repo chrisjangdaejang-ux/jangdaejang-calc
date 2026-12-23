@@ -62,6 +62,8 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2-meter i { flex: 1; height: 5px; border-radius: 3px; background: rgba(25,45,50,.12); }
 .h2-act { display: flex; gap: 8px; margin: 10px 0 0; }
 .h2-act a { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface, #FFFFFF); border: 1px solid var(--brand-line, #B8DDD0); color: var(--brand-strong, #096F55); font-size: 14.5px; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* 12/23 화면 잘림 검사: '성남시 분당구 실거래 분석'·'주간 브리핑 보기'가 휴대폰·큰 글씨에서 '…'로 잘렸음 → 두 줄 허용 */
+.h2-act a { white-space: normal; text-overflow: clip; line-height: 1.25; padding: 6px 10px; word-break: keep-all; }
 .h2-act a.p { background: var(--brand, #087F60); border-color: var(--brand, #087F60); color: #FFFFFF; }
 .h2-act a.p:hover { background: var(--brand-strong, #096F55); }
 .h2-sk { height: 16px; margin: 8px 0 0; border-radius: 8px; background: linear-gradient(90deg, rgba(25,45,50,.06), rgba(25,45,50,.11), rgba(25,45,50,.06)); }
