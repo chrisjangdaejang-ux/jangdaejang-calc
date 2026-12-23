@@ -168,9 +168,9 @@ const FREE_STEPS = [
    '3번근저당권설정등기말소' 같은 줄이 있으면 그 순위번호는 지워진 것으로 봐요. 맨 뒤 '주요 등기사항 요약'은 같은 내용이 겹쳐서 읽지 않아요.
    파일·이름·주민번호는 어디에도 보내지 않고, 이 함수는 이름을 가린 결과만 돌려줘요. */
 const PURP = '(?:[0-9]+(?:-[0-9]+)?번)?[가-힣0-9()·\\s]{0,30}?(?:소유권보존|소유권이전청구권가등기|소유권이전|지분전부이전|지분일부이전|지분이전|근저당권설정|근저당권변경|근저당권이전|근저당권일부이전|저당권설정|저당권변경|전세권설정|전세권변경|전세권이전|주택임차권|임차권설정|임차권등기|지상권설정|구분지상권설정|지역권설정|권리질권|근질권|환매특약|예고등기|가압류|압류|가처분|임의경매개시결정|강제경매개시결정|경매개시결정|신탁|말소회복|회복|말소|등기명의인표시변경|경정|변경|가등기)(?:등기)?';
-const ROW = new RegExp('(?:^|\\s)(\\d{1,3}(?:-\\d{1,3})?)\\s+(' + PURP + ')\\s+(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일\\s*(?:제\\s*[\\d,]+\\s*호)?', 'g');
+const ROW = new RegExp('(?:^|\\s)(\\d{1,3}(?:-\\d{1,3})?)\\s*(?![번년월일호\\d])(' + PURP + ')\\s+(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일\\s*(?:제\\s*[\\d,]+\\s*호)?', 'g');
 /* 줄 시작처럼 보이는 곳(순위번호 + 권리 이름) — ROW 로 못 나눈 줄(날짜·접수 글자를 못 읽은 줄)을 찾아 '판독 불가'로 돌리는 데 써요 */
-const CAND = /(?:^|\s)(\d{1,3}(?:-\d{1,3})?)\s+((?:\d+(?:-\d+)?번)?[가-힣]{0,24}?(?:소유권|근저당|저당권|전세권|임차권|지상권|지역권|질권|환매|압류|가처분|경매|신탁|가등기|예고등기|말소|회복|지분))/g;
+const CAND = /(?:^|\s)(\d{1,3}(?:-\d{1,3})?)\s*(?![번년월일호\d])((?:\d+(?:-\d+)?번)?[가-힣]{0,24}?(?:소유권|근저당|저당권|전세권|임차권|지상권|지역권|질권|환매|압류|가처분|경매|신탁|가등기|예고등기|말소|회복|지분))/g;
 const HOLDER = /(소유자|공유자|근저당권자|저당권자|전세권자|임차권자|지상권자|지역권자|질권자|채권자|가처분권자|수탁자|가등기권자|권리자)\s+((?:주식회사|\(주\)|유한회사|재단법인|사단법인)?\s*[가-힣A-Za-z0-9()·]{1,30}(?:\s*(?:주식회사|은행|캐피탈|금고|조합|저축은행|대부))?)/;
 const SHARE = /지분\s*(\d{1,4})\s*분\s*의\s*(\d{1,4})/g;
 const pad2 = n => String(n).padStart(2, '0');
@@ -214,12 +214,16 @@ function parseText(text, o) {
       if (ms.some(x => at > x.i && at < x.end)) continue;               // 이미 나눈 줄의 목적 칸 안
       unread.push({ sec: name, no: c[1], purpose: c[2] });
     }
+    /* 첫 줄 앞에 권리 글자가 남아 있으면(줄 번호·날짜를 못 읽어 통째로 빠진 줄) 판독 불가 */
+    const pre = part.slice(0, ms.length ? ms[0].i : part.length).replace(/【[^】]{0,12}】|\(\s*소\s*유\s*권[^)]{0,30}\)|순\s*위\s*번\s*호|등\s*기\s*목\s*적|접\s*수|등\s*기\s*원\s*인|권\s*리\s*자\s*및\s*기\s*타\s*사\s*항|[갑을]\s*구|소유권에\s*관한\s*사항|소유권\s*이외의\s*권리에\s*관한\s*사항/g, ' ');
+    if (ms.length && /(채권최고액|전세금|보증금|청구금액|근저당|저당권|전세권|임차권|지상권|지역권|압류|가처분|경매|신탁|소유권|소유자|공유자)/.test(pre)) unread.push({ sec: name, no: '첫', purpose: '앞부분' });
     ms.forEach((x, k) => {
       const raw = part.slice(x.end, k + 1 < ms.length ? ms[k + 1].i : undefined), body = stripId(raw);
       const am = /(?:채권최고액|전세금|임차보증금|보증금|청구금액)\s*금?\s*([\d,OoIl]+)\s*원?/.exec(body);
       let amount = '', amtBad = false;
       if (am) { if (/^\d{1,3}(?:,\d{3})*$|^\d{4,}$/.test(am[1]) && /원/.test(body.slice(am.index, am.index + am[0].length + 2))) amount = am[1]; else amtBad = true; }
       else if (/채권최고액|전세금|임차보증금/.test(body)) amtBad = true;
+      if ((body.match(/채권최고액|전세금|임차보증금|청구금액/g) || []).length >= 2) unread.push({ sec: name, no: x.no, purpose: '다음 줄과 붙어 읽힘' });   // 두 줄이 한 줄로 붙음(다음 줄 번호를 못 읽음)
       const h = HOLDER.exec(body);
       const cause = /(임의경매로\s*인한\s*매각|강제경매로\s*인한\s*매각|협의분할에\s*의한\s*상속|신탁재산의\s*귀속|매매|증여|상속|신탁|공매|판결|교환|재산분할|설정계약|해지|해제|가압류결정|압류|임차권등기명령|경매개시결정)/.exec(body);
       /* 공동 소유(지분): '공유자 지분 2분의 1 홍길동 …' 또는 '공유자 홍길동 지분 2분의 1' */
@@ -264,6 +268,8 @@ function parseText(text, o) {
   else if (!gap.length) add('gapRows');
   if (ei < 0) { if (!eulNone) add('eul'); }
   else if (!eul.length && !/기록사항없음/.test(eulPart.replace(/\s+/g, ''))) add('eulRows');
+  /* '말소사항 포함' 등기부는 순위번호(본번)가 1부터 빠짐없이 이어져요 → 빠진 번호 = 못 읽은 줄 */
+  if (/말\s*소\s*사\s*항\s*포\s*함/.test(s)) [['gap', gap], ['eul', eul]].forEach(([nm, a]) => { const ns0 = a.map(x => +x.no.split('-')[0]).filter(n => n > 0); if (!ns0.length) return; const mx = Math.max.apply(null, ns0); for (let i = 1; i <= mx; i++) if (ns0.indexOf(i) < 0) unread.push({ sec: nm, no: String(i), purpose: '번호 없음' }); });
   unread.forEach(u => add('rows', `${u.sec === 'eul' ? '을구' : '갑구'} ${u.no}번 줄(${u.purpose.replace(/^\d+(?:-\d+)?번/, '').slice(0, 12)})`));
   gap.concat(eul).forEach(x => { if (!x.at && !x.rec) add('rows', `${x.no}번 줄 날짜`); });
   eul.forEach(x => { if (x.cancelled || x.sub) return; const t = jgTypeOf(x.purpose); if ((t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad)) add('amt', `을구 ${x.no}번 ${t === 'lease' ? '임차보증금' : /전세권/.test(x.purpose) ? '전세금' : '채권최고액'}`); });
