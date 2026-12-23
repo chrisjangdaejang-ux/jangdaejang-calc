@@ -301,6 +301,25 @@
      첫 문장(결론)과 숫자가 든 문장은 그대로 — 문장을 지우지 않고 자리만 바꿈. 프롬프트 예시 말('이렇게 쓰는 게 가장 유력해요.')을 그대로 베낀 첫 문장은 뗌 */
   const CAUT_HEAD = /^(다만|하지만|그러나|단,|단\s|물론|이는|이 수치는|이 값은|이 계산은|실제로는|실제 허용)/;
   const CAUT_BODY = /(아니|않|다르|다를|달라|보장|확인해야|확인이 필요|확인하세요|제한될|제한이|줄어|허가|규제|이론|상한|검토해야|주의|불가)/;
+  /** 청약 가점 총점 검증 — 이번 턴 chungyak 결과 총점(T)과 다른 '내 총점' 숫자들. 범위(rough)·결과 없음이면 [] */
+  const CY_CMP = /(비교|단지|지난|과거|당첨|커트라인|컷|평균|가운데|최저|최고|만점|최대|범위|경쟁률|기준선|사례)/;
+  function cyTotalBad(text, results) {
+    const cy = (results || []).filter(x => x && x.tool === 'chungyak' && x.r && x.r.ok && x.r.value && x.r.value.total != null).pop(); if (!cy) return [];
+    const T = +cy.r.value.total, items = new Set(JSON.stringify(cy.r.value).match(/\d+/g) || []), bad = [];
+    String(text || '').replace(/\*\*/g, '').split(/(?<=[.!?。])\s+|\n+/).forEach(sn => {
+      if (CY_CMP.test(sn)) return;
+      for (const m of sn.matchAll(/(?:가점|총점|합계|점수)\s*(?:은|는|이|가|:|=)?\s*(?:총\s*|약\s*|모두\s*)?(\d{1,2})\s*점/g)) if (+m[1] !== T) bad.push(+m[1]);
+      /* '27점입니다/이에요'처럼 끝맺는 점수가 도구 결과에 없는 숫자면(항목 점수·총점 어디에도 없음) */
+      for (const m of sn.matchAll(/(\d{1,2})\s*점\s*(?:입니다|이에요|예요|이며|으로\s*계산)/g)) if (+m[1] !== T && !items.has(m[1])) bad.push(+m[1]);
+    });
+    return [...new Set(bad)];
+  }
+  function cyTotalFix(text, results) {
+    const cy = (results || []).filter(x => x && x.tool === 'chungyak' && x.r && x.r.ok && x.r.value && x.r.value.total != null).pop(); if (!cy) return text;
+    const bad = new Set(cyTotalBad(text, results).map(String));
+    const keep = String(text || '').split(/\n/).map(line => line.split(/(?<=[.!?。])\s+/).filter(sn => !(bad.size && [...(sn.replace(/\*\*/g, '').match(/\d{1,2}(?=\s*점)/g) || [])].some(n => bad.has(n)) && !CY_CMP.test(sn))).join(' ')).join('\n');
+    return String(cy.r.value.head || '').split(' — ')[0] + ` — 총점 ${cy.r.value.total}점이에요.\n\n` + keep.trim();
+  }
   function leadFirst(text) {
     let t = String(text || '');
     t = t.replace(/^(\s*)(?:\*\*)?이렇게 (?:쓰는|하는) (?:게|것이) (?:가장 )?유력해요\s*[.:：]?(?:\*\*)?\s*/, '$1').replace(/^(\s*)(?:\*\*)?(?:핵심\s*)?결론\s*[:：]\s*(?:\*\*)?\s*/, '$1');   // 지시문 말('핵심 결론:')을 꼬리표로 베낀 것
@@ -668,10 +687,11 @@
             fix = { prev: raw.slice(0, 3000), bad };
             continue;
           }
-          /* 청약 가점: 이번 도구 총점과 다른 총점을 말하면(앞 답 점수에 끌려 '무주택 4년으로 고쳤는데 27점' — 운영 시험 12/24 R1) 한 번 다시 쓰게 */
-          { const cy = results.filter(x => x && x.tool === 'chungyak' && x.r && x.r.ok && x.r.value && x.r.value.total != null).pop();
-            if (cy && !fixed && round <= ROUNDS) { const T0 = +cy.r.value.total, said = [...raw.replace(/\*\*/g, '').matchAll(/(가점|총점|합계)[^\n.]{0,20}?(\d{1,2})\s*점/g)].map(m => +m[2]);
-              if (said.length && said.some(v => v !== T0) && said.indexOf(T0) < 0) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw.slice(0, 3000), bad: said.filter(v => v !== T0).map(String).slice(0, 4) }; continue; } } }
+          /* 청약 가점: 본문의 '내 가점 총점'이 이번 도구 총점과 다르면 한 번 다시 쓰게, 다시 써도 다르면 그 문장을 빼고 도구 결과 문장을 앞에(운영 시험 12/24 R1 '고쳤는데 27점' · 독립 검증: 총점 여럿·'27점입니다.' 단독)
+             비교 단지·지난 당첨·커트라인·평균·최대·만점 문장은 내 점수가 아니라 빼고 봄 */
+          { const cyBad = cyTotalBad(raw, results);
+            if (cyBad.length && !fixed && round <= ROUNDS) { fixed = 1; if (sv) sv.reset(); fix = { prev: raw.slice(0, 3000), bad: cyBad.map(String).slice(0, 4) }; continue; }
+            if (cyBad.length) G.text = cyTotalFix(G.text, results); }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
           G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
@@ -732,7 +752,7 @@
     }
     return items;
   }
-  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, sortCellNum, fundSlots, dropEmptyTables };
+  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, cyTotalBad, cyTotalFix, sortCellNum, fundSlots, dropEmptyTables };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);

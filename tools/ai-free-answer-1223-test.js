@@ -32,6 +32,44 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
     const cvd = H.calcViewsOf([{ tool: 'acq_tax', r: a1.r }, { tool: 'acq_tax', r: Object.assign({}, a1.r, { assume: ['가정: 개인 매수'] }) }]);
     check('① 같은 계산표가 두 번(미리 계산 + AI 재호출) 나오지 않음 — 한 장, 가정 줄은 합침', cvd.length === 1 && cvd[0].assume.indexOf('가정: 개인 매수') >= 0, cvd.length);
     check('① 주택 외 취득세 + 금액 → acq_tax 계산표를 후보로 먼저(AI 가 규칙 안내만 불러 계산표가 빠지던 것) · 주택·양도세는 아님', a1 && a1.args.kind === 'comm' && a1.r.value.total === 920 && a1.r.value.calcView && a2 == null && a3 == null, a1 && a1.args); }
+  /* 독립 검증 12/24 02:33 HOLD 변형 대량 — 부정·정정·해지·없음·모름·미혼·이혼·사별·범위 초과 · 짧은 주제 전환 · 총점 상충 */
+  { const Fx = (...t) => H.cyFacts(t);
+    const CASES = [
+      [['배우자 통장은 없어요', '배우자 통장 12년, 본인 통장 7년'], f => f.spouse_acc_months === 'none' && f.acc_months === 84],
+      [['아내는 청약통장 안 만들었어', '아내 통장 3년'], f => f.spouse_acc_months === 'none'],
+      [['남편 통장은 해지했어요', '남편 통장 5년'], f => f.spouse_acc_months === 'none'],
+      [['배우자 통장은 잘 모르겠어', '배우자 통장 2년'], f => f.spouse_acc_months_unknown === true && f.spouse_acc_months == null],
+      [['청약통장 7년이 아니라 해지했어요', '본인 통장 7년'], f => f.acc_months === 'none'],
+      [['청약통장은 없어요', '통장 10년'], f => f.acc_months === 'none'],
+      [['통장은 가입 안 했어요'], f => f.acc_months === 'none'],
+      [['통장 기간은 잘 모르겠어요', '통장 10년'], f => f.acc_months_unknown === true],
+      [['무주택 기간은 몰라요', '무주택 5년'], f => f.nohome_years_unknown === true && f.nohome_years == null],
+      [['부양가족은 잘 몰라', '부양가족 2명'], f => f.deps_unknown === true],
+      [['부양가족 10명으로 정정', '부양가족 2명'], f => f.deps === 6],
+      [['부양가족 없어요', '부양가족 3명'], f => f.deps === 0],
+      [['무주택 7년이 아니라 3년'], f => f.nohome_years === 3],
+      [['무주택 5년 아니고 4년이야'], f => f.nohome_years === 4],
+      [['통장 12년이 아니라 9년'], f => f.acc_months === 108],
+      [['무주택 4년으로 할게', '무주택 3년이고 부양가족 1명'], f => f.nohome_years === 4 && f.deps === 1],
+      [['아내 통장 2년 6개월이야', '통장 7년'], f => f.spouse_acc_months === 30 && f.acc_months === 84],
+    ];
+    const badF = CASES.filter(([t, ok]) => !ok(Fx(...t))).map(([t]) => [t[0], Fx(...t)]);
+    check(`④ 청약 사실 부정·정정·해지·없음·모름·범위 초과 변형 ${CASES.length}개 — 최근 말의 상태(없음·모름)가 앞 숫자를 이김`, !badF.length, badF);
+    const W = [['결혼 안 했어요. 미혼입니다', 'n'], ['미혼이에요', 'n'], ['아직 결혼 전이에요', 'n'], ['이혼했어요', 'n'], ['사별했어요', 'n'], ['돌싱이에요', 'n'], ['결혼 3년 차예요', 'y'], ['아내랑 둘이 살아요', 'y'], ['신혼부부예요', 'y']];
+    const badW = W.filter(([t, w]) => H.cyFix({ args: {}, miss: ['married'] }, [t]).args.married !== w).map(([t]) => [t, H.cyFix({ args: {}, miss: ['married'] }, [t]).args.married]);
+    check(`④ 결혼 여부: 미혼·이혼·사별·'결혼 안 했어요'를 기혼보다 먼저(${W.length}개)`, !badW.length, badW);
+    const n1 = await AT.TOOLS.chungyak.run(H.cyFix({ args: { acc_months: 84, nohome_years: 5, deps: 2 }, miss: [] }, ['청약통장 7년이 아니라 해지했어요', '본인 통장 7년, 무주택 5년, 부양가족 2명']).args, {});
+    const n2 = await AT.TOOLS.chungyak.run(H.cyFix({ args: { married: 'y', spouse_acc_months: 144, acc_months: 84, nohome_years: 5, deps: 2 }, miss: [] }, ['배우자 통장은 없어요', '배우자 통장 12년, 본인 통장 7년, 무주택 5년, 부양가족 2명']).args, {});
+    const n3 = await AT.TOOLS.chungyak.run(H.cyFix({ args: { acc_months: 84, nohome_years: 5, deps: 2 }, miss: [] }, ['무주택 기간은 몰라요', '본인 통장 7년, 무주택 5년, 부양가족 2명']).args, {});
+    check('④ 해지 → 통장 0점(가점제 불가 안내) · 배우자 통장 없음 → 배우자 점수·\'최대 3점 더\' 없음 · 무주택 모름 → 확정 점수 대신 물음', n1.ok && n1.value.total === 27 && /통장 없음/.test(n1.value.head) && n2.ok && n2.value.total === 36 && !/배우자/.test(n2.value.head) && !n3.ok && /무주택 기간/.test(n3.ask.t), [n1.value && n1.value.head, n2.value && n2.value.head, n3.ask]);
+    const P = ['상가 건물 월세 150만원 임차할까?'], SW = [['이제 대전 청약 알려줘', P, true], ['서울 아파트 청약은?', P, true], ['이번에는 청약 가점 계산해줘', P, true], ['다른 질문인데 양도세 알려줘', P, true], ['세금은?', ['마포 래미안 시세 얼마야?'], false], ['양도세는?', ['마포 아파트 9억 사면 취득세?'], false], ['대출은 얼마나 돼?', ['마포 아파트 9억 사면 취득세?'], false], ['청약 가점은?', ['대전 청약 예정인 곳'], false], ['그 집 팔면 양도세는?', ['마포 래미안 시세?'], false]];
+    const badS = SW.filter(([t, u, e]) => H.topicSwitch(t, { users: u }) !== e).map(([t]) => t);
+    check(`④ 짧은 말도 새 주제를 밝히면 전환(이제·이번에는·다른·자기 지역) · 같은 주제·짧은 이어 묻기는 유지(${SW.length}개)`, !badS.length, badS);
+    const L = require('../assets/llm-gateway.js'), R = [{ tool: 'chungyak', r: { ok: true, value: { total: 29, head: '무주택 기간 4년 → 10점(최대 32점) · 부양가족 1명 → 10점(최대 35점) · 청약통장 가입 7년 2개월 → 9점(최대 17점) — 청약 가점 총점 29점(만점 84점)' } } }];
+    const TB = [['청약 가점은 29점입니다. 총점은 27점입니다.', [27]], ['27점입니다. 청약 가점을 다시 확인해 보세요.', [27]], ['총점은 27점입니다.', [27]], ['청약 가점은 29점이에요. 무주택 10점, 부양 10점, 통장 9점이에요.', []], ['분당 비교 단지 최저 당첨 가점은 37점이었어요. 내 가점은 29점이에요.', []], ['가점은 29점(무주택 4년 10점)이에요.', []]];
+    const badT = TB.filter(([t, e]) => JSON.stringify(L.cyTotalBad(t, R)) !== JSON.stringify(e)).map(([t]) => [t, L.cyTotalBad(t, R)]);
+    const fixed = L.cyTotalFix('청약 가점은 29점입니다. 총점은 27점입니다. 신혼부부 특공을 보세요.', R);
+    check(`④ 총점 검증: 상충(29·27)·단독 '27점입니다'·비교 단지 점수 구분(${TB.length}개) · 다시 써도 틀리면 틀린 문장을 빼고 도구 결과로`, !badT.length && !/27점/.test(fixed) && /총점 29점/.test(fixed), [badT, fixed]); }
   /* ② 청약 가점 */
   const a1 = await AT.TOOLS.chungyak.run({ acc_years: 7 }, {}), a2 = await AT.TOOLS.chungyak.run({ acc_years: 7, rough: 'y' }, {}), a3 = await AT.TOOLS.chungyak.run({ nohome_years: 5, deps: 3, acc_years: 10 }, {});
   check('② 통장 7년만 → 일부 점수(9점) 안 내고 무주택 기간·부양가족 수를 한 번에 물음(왜 묻는지·대충 선택)', !a1.ok && a1.need.join() === 'nohome_years,deps' && /무주택 기간.*부양가족 수.*를 함께 알려 주세요/.test(a1.ask.t) && /이걸 여쭤보는 이유/.test(a1.ask.why) && a1.ask.opts.indexOf('대충 범위로 알려 줘') >= 0, a1);
@@ -52,7 +90,7 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
     check('② 운영 시험 R1·R5: AI 인자가 사용자 말과 다르면 사용자 말로 바로잡아 계산(정정 4년·결혼=기혼 · 배우자 12년은 배우자 칸, 본인 7년) — 되묻기로 막혀 AI 가 점수를 지어 쓰지 않게', x.miss.length === 0 && x.args.nohome_years === 4 && x.args.married === 'y' && y.miss.length === 0 && y.args.acc_months === 84 && y.args.spouse_acc_months === 144 && yr.ok && yr.value.total === 39, [x, y, yr.value && yr.value.head]); }
   { const T = ['결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?'], g = H.groundArgs('chungyak', { married: '2024-12-24', homeown: 'n', nohome_years: 2, acc_months: 86, rough: 'y' }, T, [], { today: '2026-12-24' }), x = H.cyFix(g, T);
     const LGs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'llm-gateway.js'), 'utf8');
-    check('② \'대충\'은 사용자가 말했을 때만(AI 가 rough y·결혼 2년→무주택 2년을 넣어도 빼고 도구가 물음) · 도구 총점과 다른 총점을 말하면 한 번 다시 쓰게', x.miss.length === 0 && x.args.rough == null && x.args.nohome_years == null && x.args.acc_months === 86 && /청약 가점: 이번 도구 총점과 다른 총점/.test(LGs), x); }
+    check('② \'대충\'은 사용자가 말했을 때만(AI 가 rough y·결혼 2년→무주택 2년을 넣어도 빼고 도구가 물음) · 도구 총점과 다른 총점을 말하면 한 번 다시 쓰게', x.miss.length === 0 && x.args.rough == null && x.args.nohome_years == null && x.args.acc_months === 86 && /cyTotalBad\(raw, results\)/.test(LGs), x); }
   const w1 = await AT.TOOLS.chungyak.run({ acc_months: 86, nohome_years: 3, deps: 1, married: '2024-12-23' }, {});
   check('② 기혼인데 배우자 통장을 모르면 \'최대 3점 더\'를 밝힘(점수는 지어 넣지 않음 — 27점 그대로)', w1.ok && w1.value.total === 27 && /배우자 통장이 있으면 최대 3점 더/.test(w1.value.head), w1.value && w1.value.head);
   /* ② 근거: '결혼 2년'의 2 를 무주택 2년으로 넣거나 부양가족 0명을 지어 넣지 않음 — 가점 항목은 그 말 가까이의 숫자만 */

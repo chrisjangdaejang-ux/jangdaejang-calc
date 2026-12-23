@@ -491,31 +491,53 @@
   /** 청약 가점 사실(사용자 말) — 가장 최근 말이 이김(이번 말 → 앞 말 최근 순) · '7년이 아니라 3년'은 3년 · 배우자 통장은 본인 통장과 따로 · '8개월'처럼 달만 말해도.
       독립 검증 12/24: '배우자 통장 12년, 본인 통장 7년'→12, '무주택 7년이 아니라 3년'→7, '부양가족 3명이 아니라 1명'→3, '청약통장 8개월'→없음 이던 것 */
   function cyFacts(texts) {
-    const SP = /(배우자|아내|남편|와이프|신랑|부인)/, out = {};
+    /* 각 항목은 상태로 기록: 숫자(유효값) · none(없음·해지·미가입) · unknown(모름) — 최근 말에서 정한 상태는 앞 말이 덮지 않음(독립 검증 12/24: '배우자 통장은 없어요' 뒤에 앞 '12년'이 살아나던 것) */
+    const SP = /(배우자|아내|남편|와이프|신랑|부인)/, out = {}, done = new Set();
     const order = [String((texts || [])[0] || '')].concat((texts || []).slice(1).map(String).reverse());
     const ym = (y, m) => (y != null && y !== '' ? +y * 12 : 0) + (m != null && m !== '' ? +m : 0);
+    const UNK = /(몰라|모르|모름|생각\s*안\s*나|\uAE30\uC5B5\s*안|확실하지|잘\s*모)/, NONE = /(없어|없음|없고|없습니다|없다|해지|안\s*만들|만든\s*적\s*없|미가입|가입\s*안)/;
     for (const raw of order) {
       const x = raw.replace(/(\d{1,2})\s*(년|명|개월)\s*(?:이|가)?\s*아니(?:라|고)\s*,?\s*/g, '');   // 고쳐 말한 앞 값은 지움
       const last = (re, fn) => { let v = null; for (const m of x.matchAll(re)) { const r = fn(m); if (r != null) v = r; } return v; };
-      if (out.nohome_years == null) { const v = last(/무주택[^\d\n]{0,8}(\d{1,2})\s*년/g, m => +m[1]); if (v != null) out.nohome_years = v; }
-      if (out.deps == null) { const v = last(/부양\s*가족[^\d\n]{0,12}(\d)\s*명/g, m => +m[1]); if (v != null) out.deps = v; else if (/(부양\s*가족\s*(?:은|는)?\s*(?:없|0)|혼자\s*살|1인\s*가구)/.test(x)) out.deps = 0; }
-      if (out.spouse_acc_months == null) { const v = last(/(?:배우자|아내|남편|와이프|신랑|부인)(?:의|는|은|도)?\s*(?:청약\s*)?(?:통장|청약\s*(?:저축|예금|부금))(?:은|는|이|가|도)?[^\d\n,]{0,6}(?:(\d{1,2})\s*년)?\s*(?:(\d{1,2})\s*개월)?/g, m => (m[1] || m[2]) ? ym(m[1], m[2]) : null); if (v != null) out.spouse_acc_months = v; }
-      if (out.acc_months == null) { const v = last(/(통장|청약\s*(?:저축|예금|부금)|가입|납입)[^\d\n]{0,10}(?:(\d{1,2})\s*년)?\s*(?:(\d{1,2})\s*개월)?/g, m => { if (!(m[2] || m[3])) return null; const pre = x.slice(0, m.index).split(/[,.;!?]|이고|그리고|본인|내\s*명의|제\s*명의/).pop(); if (SP.test(pre)) return null; return ym(m[2], m[3]); }); if (v != null) out.acc_months = v; }
+      const set = (k, v) => { if (!done.has(k) && v != null) { done.add(k); if (v !== 'unknown') out[k] = v; else out[k + '_unknown'] = true; } };
+      /* 문장(쉼표·마침표로 나눈 조각) 단위로 없음·모름 판단 */
+      const parts = x.split(/[,.;!?\n]|그리고|이고|인데/).map(z => z.trim()).filter(Boolean);
+      for (const z of parts) {
+        if (/무주택/.test(z) && !/\d/.test(z) && UNK.test(z)) set('nohome_years', 'unknown');
+        if (/부양\s*가족/.test(z) && !/\d/.test(z) && UNK.test(z)) set('deps', 'unknown');
+        if (SP.test(z) && /(통장|청약)/.test(z) && !/\d/.test(z)) { if (NONE.test(z)) set('spouse_acc_months', 'none'); else if (UNK.test(z)) set('spouse_acc_months', 'unknown'); }
+        if (!SP.test(z) && /(통장|청약\s*(?:저축|예금|부금))/.test(z) && !/\d\s*(년|개월)/.test(z)) { if (NONE.test(z)) set('acc_months', 'none'); else if (UNK.test(z)) set('acc_months', 'unknown'); }
+      }
+      set('nohome_years', last(/무주택[^\d\n]{0,8}(\d{1,2})\s*년/g, m => +m[1]));
+      { const v = last(/부양\s*가족[^\d\n]{0,12}(\d{1,2})\s*명/g, m => Math.min(6, +m[1]));   // 6명 이상은 같은 점수(35점) — 6으로
+        if (v != null) set('deps', v); else if (/(부양\s*가족\s*(?:은|는)?\s*(?:없|0)|혼자\s*살|1인\s*가구)/.test(x)) set('deps', 0); }
+      set('spouse_acc_months', last(/(?:배우자|아내|남편|와이프|신랑|부인)(?:의|는|은|도)?\s*(?:청약\s*)?(?:통장|청약\s*(?:저축|예금|부금))(?:은|는|이|가|도)?[^\d\n,]{0,6}(?:(\d{1,2})\s*년)?\s*(?:(\d{1,2})\s*개월)?/g, m => (m[1] || m[2]) ? ym(m[1], m[2]) : null));
+      set('acc_months', last(/(통장|청약\s*(?:저축|예금|부금)|가입|납입)[^\d\n]{0,10}(?:(\d{1,2})\s*년)?\s*(?:(\d{1,2})\s*개월)?/g, m => { if (!(m[2] || m[3])) return null; const pre = x.slice(0, m.index).split(/[,.;!?]|이고|그리고|본인|내\s*명의|제\s*명의/).pop(); if (SP.test(pre)) return null; return ym(m[2], m[3]); }));
     }
     return out;
   }
+
   function cyFix(g0, texts) {
-    const g = { args: g0.args, miss: g0.miss.slice() };
-        /* AI 가 넣은 가점 항목이 사용자 말과 다르면(정정 '3년이 아니라 4년'을 놓침·배우자 통장 12년을 본인 것으로) 사용자 말 값으로 바로잡고, 말하지 않은 항목은 빼서 도구가 물음(운영 시험 12/24 R1·R5 — 되묻기로 막혀 AI 가 점수를 지어 표로 씀) */
-    const f = cyFacts(texts), A2 = Object.assign({}, g.args);
+    /* AI 가 넣은 가점 항목이 사용자 말과 다르면(정정 '3년이 아니라 4년'을 놓침·배우자 통장 12년을 본인 것으로) 사용자 말 값으로 바로잡고, 말하지 않았거나 '모름'인 항목은 빼서 도구가 물음.
+       '없음·해지'는 그대로 반영(통장 없음 → no_acc · 배우자 통장 없음 → spouse_none). 결혼 여부는 부정·미혼·이혼·사별을 먼저 봄(독립 검증 12/24 '결혼 안 했어요. 미혼입니다' → 기혼 오답) */
+    const g = { args: g0.args, miss: g0.miss.slice() }, all = (texts || []).join(' ');
+    const f = cyFacts(texts), A2 = Object.assign({}, g.args), num = v => typeof v === 'number' && Number.isFinite(v);
+    const wed = () => { const cur = String((texts || [])[0] || ''), pick = x => /(미혼|싱글|결혼\s*(?:은\s*)?(?:안|않|전|아직)|결혼\s*안\s*했|혼자\s*살|이혼|사별|돌싱)/.test(x) ? 'n' : /(결혼|혼인|기혼|신혼|아내|남편|배우자|와이프|신랑)/.test(x) ? 'y' : ''; return pick(cur) || pick((texts || []).slice(1).reverse().join(' ')); };
     g.miss = g.miss.filter(k => {
-      if (k === 'married') { if (/(결혼|혼인|기혼|신혼|아내|남편|배우자|와이프|신랑)/.test(texts.join(' '))) { A2.married = 'y'; return false; } if (/(미혼|싱글|결혼\s*안)/.test(texts.join(' '))) { A2.married = 'n'; return false; } delete A2.married; return false; }
+      if (k === 'married') { const w = wed(); if (w) A2.married = w; else delete A2.married; return false; }
       if (k === 'rough') { delete A2.rough; return false; }
-      if (k === 'acc_years' || k === 'acc_months') { delete A2.acc_years; delete A2.acc_months; if (f.acc_months != null) A2.acc_months = f.acc_months; return false; }
-      if (k === 'nohome_years' || k === 'deps' || k === 'spouse_acc_months') { delete A2[k]; if (f[k] != null) A2[k] = f[k]; return false; }
+      if (k === 'acc_years' || k === 'acc_months') { delete A2.acc_years; delete A2.acc_months; return false; }
+      if (k === 'nohome_years' || k === 'deps' || k === 'spouse_acc_months') { delete A2[k]; return false; }
       return true; });
-    if (f.acc_months != null && A2.acc_years != null && Math.floor(f.acc_months / 12) === Math.floor(+A2.acc_years)) { delete A2.acc_years; A2.acc_months = f.acc_months; }   // 7년 → 7년 2개월(달까지)
-    if (f.spouse_acc_months != null && A2.spouse_acc_months == null) A2.spouse_acc_months = f.spouse_acc_months;
+    /* 사용자 말 상태로 맞춤 — 최근 말이 이김 */
+    if (f.acc_months === 'none') { delete A2.acc_years; delete A2.acc_months; A2.no_acc = 'y'; }
+    else if (num(f.acc_months)) { if (A2.acc_years == null || Math.floor(f.acc_months / 12) !== Math.floor(+A2.acc_years) || A2.acc_months == null) { delete A2.acc_years; A2.acc_months = f.acc_months; } }
+    else if (f.acc_months_unknown) { delete A2.acc_years; delete A2.acc_months; }
+    ['nohome_years', 'deps'].forEach(k => { if (num(f[k])) A2[k] = f[k]; else if (f[k + '_unknown']) delete A2[k]; });
+    if (f.spouse_acc_months === 'none') { delete A2.spouse_acc_months; A2.spouse_none = 'y'; }
+    else if (num(f.spouse_acc_months)) A2.spouse_acc_months = f.spouse_acc_months;
+    else if (f.spouse_acc_months_unknown) delete A2.spouse_acc_months;
+    if (A2.married == null || A2.married === 'y' || /^\d/.test(String(A2.married))) { const w = wed(); if (w === 'n') { A2.married = 'n'; delete A2.spouse_acc_months; } }
     return { args: A2, miss: g.miss };
   }
   function groundArgs(name, args, texts, prior, ctx) {
@@ -624,9 +646,9 @@
       /* 청약 가점 항목은 그 말 가까이에 있는 숫자만(운영 12/23 '결혼 2년 …'의 2를 무주택 2년으로, 부양가족을 0명으로 넣어 '20점'을 지어내던 것) */
       if (name === 'chungyak' && k === 'rough') ok = String(v) === 'n' || /(대충|대략|어림|범위|대강|러프)/.test(texts.join(' '));   // '대충'은 사용자가 원할 때만(AI 가 스스로 범위로 돌리지 않게 — 운영 시험 12/24 R1)
       if (name === 'chungyak' && (k === 'nohome_years' || k === 'deps' || k === 'acc_years' || k === 'acc_months' || k === 'spouse_acc_months')) {
-        const f = cyFacts(texts);
-        if (k === 'acc_years') ok = f.acc_months != null && Math.floor(f.acc_months / 12) === Math.floor(+v);
-        else ok = f[k] != null && f[k] === +v;
+        const f = cyFacts((ctx && ctx.utexts) || texts);   // 사용자 말만(앞 비서 답·카드 숫자는 사용자 사실로 쓰지 않음)
+        if (k === 'acc_years') ok = typeof f.acc_months === 'number' && Math.floor(f.acc_months / 12) === Math.floor(+v);
+        else ok = typeof f[k] === 'number' && f[k] === +v;
       }
       if (name === 'transfer_tax' && k === 'salep') ok = saleSaid(+v, texts) || prior.some(p => p && /^(recent_trades|danji_find|danji_compare|market_lookup|parcel_info|nonres_rank)$/.test(p.tool) && p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(Math.round(+v))) >= 0);
       if (ok) out[k] = v; else miss.push(k);
@@ -1130,7 +1152,9 @@
   const TOPIC = { cy: /(청약|분양|특공|특별\s*공급|가점|당첨|커트라인)/, tax: /(취득세|양도세|양도소득세|종부세|종합부동산세|재산세|증여세|상속세|세금)/, lease: /(전세|월세|보증금|임대료|세입자|임차)/, loan: /(대출|LTV|DSR|이자|금리)/i, buy: /(시세|실거래|매매|사면|살까|매수|팔면|매도)/ };
   const topicsOf = x => Object.keys(TOPIC).filter(k => TOPIC[k].test(String(x || '')));
   function topicSwitch(t, info) {
-    const q = String(t || '').trim(); if (q.length < 25 || /(그\s*(집|호실|단지|건물|땅|곳|거|오피스텔|아파트|상가)|이\s*(집|호실|단지|건물)|앞에서|아까|방금|위에서|말한|말씀한)/.test(q)) return false;
+    const q = String(t || '').trim(); if (/(그\s*(집|호실|단지|건물|땅|곳|거|오피스텔|아파트|상가)|이\s*(집|호실|단지|건물)|앞에서|아까|방금|위에서|말한|말씀한)/.test(q)) return false;
+    /* 짧은 말(25자 미만)은 새 주제임을 스스로 밝힐 때만 — '이제·이번에는·다른·새로·주제' 같은 말이나 자기 지역(시·도·시·군·구)을 말함. '세금은?'처럼 짧은 이어 묻기는 앞 조건 유지(독립 검증 12/24: '이제 대전 청약 알려줘'·'서울 아파트 청약은?'·'이번에는 청약 가점 계산해줘') */
+    if (q.length < 25 && !/(이제|이번에는|이번엔|이번에|다른\s*(거|것|얘기|질문)|새로|주제|그건\s*그렇고|별개로)/.test(q) && !/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|[가-힣]{1,5}(?:특별시|광역시|시|군|구)(?=\s|$|[^가-힣]|에|의|은|는|쪽))/.test(q)) return false;
     const cur = topicsOf(q); if (!cur.length) return false;
     const us = (info && Array.isArray(info.users) && info.users.length ? info.users.map(String) : ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || ''))).filter(x => x.trim() !== q).slice(-2);
     if (!us.length) return false;
@@ -1160,7 +1184,8 @@
           if (rr && rr.ok && rr.value && /이자가 한 달/.test(String(rr.value.head || ''))) { prior.push({ tool: 'rule_info', r: rr }); return rr; } } }
       if (name === 'parcel_info') { const APc = APC(), pp = APc && (APc.want(t) || APc.parse(t)); if (pp) args = Object.assign({}, args, { addr: pp.addr }); }   // AI 에는 가린 주소 — 조회는 이 기기에서 사용자가 쓴 원래 주소로
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
-      const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
+      const utexts = card.length ? texts.slice(0, texts.length - card.length) : texts;   // 사용자 말만(소식 카드 글 제외)
+      const g = groundArgs(name, args, texts, prior, { utexts, today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
       /* 주택 외(오피스텔·상가·건물·토지) 취득세는 집 수와 상관없음 — 사용자가 집 수를 말하지 않았다고 되묻지 않게(12/23 운영 '강남 상가 12억 취득세'가 houses 근거 없음으로 ask_user → 표 없는 답) */
       if (name === 'acq_tax' && /^(offi|comm|building|land|farmland)$/.test(String((args && args.kind) || ''))) { g.miss = (g.miss || []).filter(k => k !== 'houses'); if (g.args) { g.args = Object.assign({}, g.args); delete g.args.houses; } }
       /* calc #385: 주택 매수 대출(loan_limit·afford) — 지역 구분은 대화의 실제 지역에서만(같은 지역이면 그대로), 매매가는 금액 역할대로(예산·보증금·불분명한 금액으로 바꾸지 않음) */
@@ -1193,7 +1218,7 @@
       const loanQ = q => /(대출|한도|LTV|DSR|빌릴|융자)/i.test(String(q || '')) && !/(월\s*상환|원리금|상환액|이자\s*(얼마|차이))/.test(String(q || ''));
       if (blk && g.miss.length && (name === 'calc_card' || name === 'consult_topic') && loanQ(args && args.q)) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }
       /* 청약 가점 항목만 근거가 없으면 그 항목을 빼고 도구를 부름 — 도구가 빠진 항목만 한 번에 묻는 말(이유·'대충' 선택)을 돌려줌 */
-      if (name === 'chungyak' && g.miss.length) { const fx = cyFix(g, texts); g.args = fx.args; g.miss = fx.miss; }
+      if (name === 'chungyak') { const fx = cyFix(g, utexts); g.args = fx.args; g.miss = fx.miss; }
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } };
         /* engine #440 P0: 판 값을 모르면 세액을 말하지 않음 — 산 값과 같게 두거나 아무 값을 가정해 '0원'·'약 ○원'을 말하지 말고 물음. '지금 시세로'면 단지 시세를 확인해 '시세 기준 예시'라고 밝히고 계산 */
         if (name === 'transfer_tax' && g.miss.indexOf('salep') >= 0) o.msg = '판 값(매도가)을 사용자가 말하지 않았어요. 산 값과 같다고 두거나 다른 값을 가정해 양도세(0원 포함)를 말하지 마세요. 얼마에 팔 예정인지 물어보세요. 사용자가 "지금 시세로"라고 했으면 danji_find → recent_trades 로 시세를 확인한 뒤 그 값을 salep 에 넣고 "시세 기준 예시"라고 밝혀 계산하세요.';
