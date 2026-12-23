@@ -129,6 +129,7 @@ body.jm-full>.top{position:relative;flex:none}
 .mtool-btn[aria-expanded="true"],.mtool-btn.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-strong)}
 .mtool-btn .cnt{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--brand);color:#fff;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
 .mtool-btn .cnt[hidden]{display:none}
+.mtool-btn[hidden],.mlist-open[hidden],.map-fs-exit[hidden]{display:none!important}   /* 지역 분석 모드에서 drawControls() 가 hidden=true 로 숨기는 [상세 필터]가 inline-flex 에 덮여 남지 않게(ChatGPT 12/23 04:33 디자인 QA) */
 .mtool-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .row1>.cr-box{flex:1 1 100%}   /* 칩 줄: assets/chiprow.js — PC는 여러 줄, 휴대폰은 넘기기 + 흐림 + › + '필터 더보기' */
 .lgrp{display:contents}   /* '지도에 함께 보기' 묶음: 휴대폰 한 줄에선 칩과 나란히, PC·펼침에선 따로 한 줄 */
