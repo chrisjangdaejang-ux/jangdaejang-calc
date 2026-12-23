@@ -16,7 +16,7 @@ let pass = 0, fail = 0;
 function check(name, cond, extra) { if (cond) pass++; else { fail++; console.log('  실패:', name, extra !== undefined ? JSON.stringify(extra).slice(0, 700) : ''); } }
 
 const TODAY = '2026-12-05';
-const REAL = JSON.parse(read('tools/fixtures/cy-notices-20261221.json')).rows || [];   // 12/23 매일 바뀌는 실제 공고 파일 대신 고정본(12/22 자료 갱신으로 ⑤ 매수 제안 조건 공고가 빠져 전체 시험이 막힘)
+const REAL = JSON.parse(read('tools/fixtures/cy-notices-1222.json')).rows || [];   // 12/23: 매일 바뀌는 cy/notices.json 대신 고정 사본(12/22) — 자료 갱신으로 시험이 깨지지 않게
 /* 시험용: 경기 과거 자료 없는 민영 공고(칸 비움) · 이미 마감된 공고(빠져야 함) */
 const NOCUT = { no: 'T0001', n: '시험 자료없음 단지', sd: '경기도', g: '용인시 처인구', ad: '경기도 용인시 처인구 시험동', k: '민영', pb: '20261201', sp: ['20261220', '20261220'], r1: ['20261221', '20261221'], rc: ['20261220', '20261222'], pw: '20261229', f: [], ty: [['084.0000A', 84.0, 10, 5, 50000]], cut: [{ band: 1, insufficient: true, nCx: 0, nRows: 0 }] };
 const DONE = { no: 'T0002', n: '시험 마감 단지', sd: '경기도', g: '용인시 처인구', ad: '경기도 용인시 처인구 시험동', k: '민영', pb: '20261101', sp: ['20261110', '20261110'], r1: ['20261111', '20261111'], rc: ['20261110', '20261112'], pw: '20261120', f: [], ty: [['059.0000A', 59.0, 10, 5, 40000]], cut: [{ band: 0, lo: 30, hi: 40, avg: 35, scope: '같은 시', nCx: 5, nRows: 9, from: '202501', to: '202610' }] };
