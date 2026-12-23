@@ -162,17 +162,64 @@
       .catch(e => { W = null; throw Object.assign(new Error('ocr'), { code: 'ocr' }); }));
   }
   /** canvas → { text, conf(0~100) }. prog(0~1, 단계) 로 진행 알림. 처음 한 번은 엔진·한국어 자료(약 5MB)를 이 사이트에서 받아요 */
-  async function ocr(canvas, base, prog) {
+  async function ocr(canvas, base, prog, opt) {
     onLog = m => { if (prog && m && typeof m.progress === 'number') prog(m.progress, m.status === 'recognizing text' ? 'read' : 'load'); };
     const w = await worker(base);
-    const r = await w.recognize(canvas);
+    const r = await w.recognize(canvas, {}, opt && opt.strike ? { text: true, blocks: true } : undefined);
     onLog = null;
-    return { text: (r && r.data && r.data.text) || '', conf: Math.round((r && r.data && r.data.confidence) || 0) };
+    const text = (r && r.data && r.data.text) || '', conf = Math.round((r && r.data && r.data.confidence) || 0);
+    if (!(opt && opt.strike)) return { text: text, conf: conf };
+    /* 말소(줄 그어진 글자) 찾기 — 사진 판독(OCR)은 취소선을 글자로 남기지 않아서(12/24 대표 실제 사진: 말소된 신탁·전세권 줄이 깨진 글자로 읽혀
+       앞 줄 '소유권보존'에 '신탁'이 붙어 위험으로 잘못 나옴) 낱말 상자 가운데를 가로지르는 선을 그림에서 직접 찾아요. 선이 그어진 낱말은 '⟪말소선⟫' 표시로 바꿔요 */
+    let lines = [];
+    try {
+      const lt = [];
+      ((r.data && r.data.blocks) || []).forEach(b => (b.paragraphs || []).forEach(pa => (pa.lines || []).forEach(l => { lt.push(String(l.text || '').replace(/\n$/, '')); lines.push((l.words || []).map(wd => ({ t: wd.text || '', b: wd.bbox }))); })));
+      if (!lines.length) return { text: text, conf: conf, struck: 0 };
+      const ctx = canvas.getContext('2d'), img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const S = strikes(img, lines);
+      if (!S.n) return { text: text, conf: conf, struck: 0 };
+      return { text: lines.map((l, i) => S.hit[i].some(Boolean) ? strikeLine(l, S.hit[i]) : lt[i]).join('\n'), conf: conf, struck: S.n };
+    } catch (e) { return { text: text, conf: conf, struck: 0 }; }
+  }
+  const STRIKE = '⟪말소선⟫';
+  /** 한 줄 낱말 → 글자(줄 그어진 낱말 묶음은 표시 하나로) */
+  function strikeLine(words, hit) {
+    /* 한국어 낱말 상자는 글자 하나씩 나오기도 해서, 상자 사이가 글자 높이의 35%보다 좁으면 붙여 써요 */
+    let out = '', prev = null;
+    words.forEach((w, j) => {
+      const b = w.b || {}, h = Math.max(1, (b.y1 || 0) - (b.y0 || 0)), sp = !prev || (b.x0 || 0) - (prev.x1 || 0) > h * 0.35 ? ' ' : '';
+      if (hit && hit[j]) { if (!/⟪말소선⟫$/.test(out)) out += ' ' + STRIKE; }
+      else out += (/⟪말소선⟫$/.test(out) ? ' ' : sp) + w.t;
+      prev = b;
+    });
+    return out.trim();
+  }
+  /** 그림(ImageData 모양 {width,height,data}) + 줄별 낱말 상자 → { n: 줄 그어진 낱말 수, hit: [[true|false…]…] }.
+      낱말 상자 가운데 높이(25~80%)에서 한 줄 픽셀이 낱말 폭 대부분을 끊김 없이 이어 가면 취소선 — 글자는 글자 사이가 비어 있어서 이렇게 길게 이어지지 않아요.
+      빨간 선(재구성 앱·컬러 출력): 폭 60% 이상 · 검은 선(흑백 출력·스캔): 폭 85% 이상이고 낱말이 2글자 이상 넓이일 때만 */
+  function strikes(img, lines) {
+    const W = img.width, H = img.height, D = img.data; let n = 0;
+    const red = i => D[i] > 140 && D[i] - D[i + 1] > 60 && D[i] - D[i + 2] > 60 && Math.abs(D[i + 1] - D[i + 2]) < 40;   // 빨강(주황 띠·배경은 아님)
+    const dark = i => D[i] * 0.3 + D[i + 1] * 0.59 + D[i + 2] * 0.11 < 110;
+    const run = (y, x0, x1, f) => { let best = 0, cur = 0, gap = 0; for (let x = x0; x <= x1; x++) { if (f((y * W + x) * 4)) { cur += gap + 1; gap = 0; if (cur > best) best = cur; } else if (cur && gap < 2) gap++; else { cur = 0; gap = 0; } } return best; };
+    const hit = lines.map(ws => ws.map(w => {
+      const b = w.b || {}, x0 = Math.max(0, b.x0 | 0), x1 = Math.min(W - 1, b.x1 | 0), y0 = Math.max(0, b.y0 | 0), y1 = Math.min(H - 1, b.y1 | 0), bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      if (bw < 8 || bh < 6) return false;
+      /* 선은 얇아요: 긴 줄이 이어진 높이가 낱말 높이의 30%를 넘으면 색 띠·검은 바탕(앱 머리줄 등)이라 취소선이 아님 */
+      const band = (f, need) => { let rows = 0, any = 0; for (let y = y0; y <= y1; y++) { const ok = run(y, x0, x1, f) >= need; if (ok) { rows++; if (y >= y0 + bh * 0.25 && y <= y0 + bh * 0.8) any = 1; } } return any && rows <= Math.max(2, bh * 0.3); };
+      let warm = 0, tot = 0; for (let y = y0; y <= y1; y += 2) for (let x = x0; x <= x1; x += 2) { const i = (y * W + x) * 4; tot++; if (D[i] - D[i + 2] > 60) warm++; }
+      if (warm > tot * 0.35) return false;                                                // 주황·빨강 바탕(안내 띠) 위 글자
+      const on = band(red, bw * 0.6) || (bw >= bh * 2 && band(dark, bw * 0.85));
+      if (on) n++;
+      return on;
+    }));
+    return { n: n, hit: hit };
   }
   /** 읽기 멈춤·화면 닫음 → 엔진 끄기(메모리 돌려줌) */
   async function ocrStop() { const p = W; W = null; onLog = null; if (p) try { (await p).terminate(); } catch (e) {} }
 
-  const API = { LIM, kindOf, check, mask, detect, hasText, pdfOpen, pdfPageText, pdfRender, imageCanvas, thumb, ocr, ocrStop };
+  const API = { LIM, kindOf, check, mask, detect, hasText, pdfOpen, pdfPageText, pdfRender, imageCanvas, thumb, ocr, ocrStop, strikes, strikeLine, STRIKE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_DOCREAD = API;
 })(typeof window !== 'undefined' ? window : this);

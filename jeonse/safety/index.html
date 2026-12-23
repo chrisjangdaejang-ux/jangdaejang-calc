@@ -31,14 +31,14 @@
 <script src="../../assets/gongsi.js?v=5"></script>
 <script src="../../assets/jsafe-core.js?v=5"></script>
 <script src="../../assets/region-stats-core.js?v=2"></script>
-<script src="../../assets/doc-check.js?v=2"></script>
+<script src="../../assets/doc-check.js?v=4"></script>
 <script src="../../assets/join-nudge.js?v=1"></script>
 <script src="../../assets/diag.js?v=1"></script>
 <script src="../../assets/products.js?v=12"></script>
 <script src="../../assets/config.js?v=32"></script>
 <script src="../../assets/agents.js"></script>
-<script src="../../assets/guard-core.js?v=8"></script>
-<script src="../../assets/reg-upload.js?v=5"></script>
+<script src="../../assets/guard-core.js?v=10"></script>
+<script src="../../assets/reg-upload.js?v=7"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
@@ -429,7 +429,7 @@ $('bands').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) retu
    돌아올 때 넣은 금액은 이 탭에 30분만(JS.hand, 길잡이와 같은 길 ?from=guide). */
 let LAST_PRICE = 0;
 function regFill(sum){
-  if (!(sum && sum.senior >= 0) || sum.unsure) return;   // 판독 불가(일부를 못 읽음)면 선순위 채권 칸을 채우지 않음(engine #279 12/23 P0)
+  if (!(sum && sum.senior >= 0) || sum.unsure || sum.fillBlock) return;   // 판독 불가(일부를 못 읽음)면 선순위 채권 칸을 채우지 않음(engine #279 12/23 P0)
   $('sen').value = sum.senior ? Math.round(sum.senior).toLocaleString() : '0'; $('senH').textContent = '등기부에서 읽은 값이에요(' + (sum.senior ? JS.won(sum.senior) : '없음') + '). 고쳐도 돼요.';
   if (num($('dep').value) > 0) run();
 }
@@ -478,7 +478,7 @@ function regInit(){
     if (!r || !r.ok) { $('gMsg').textContent = (r && r.err) || '등기부를 열지 못했어요. 결제 상태는 고객문의로 확인해 드려요.'; return; }
     $('gMsg').textContent = '';
     const box = document.createElement('div'); $('gRead').innerHTML = '<p class="hint">열람(참고용) 결과예요. 정식 발급본(제출용)이 아니고, 이 화면에서만 보여 드려요(저장하지 않아요). 필요하면 PDF로 저장 · 인쇄를 눌러 두세요.</p>'; $('gRead').appendChild(box);
-    regFill(JDJ_REGUP.render(box, r.reg, Object.assign({}, regOpt, { print: true })));
+    regFill(JDJ_REGUP.render(box, r.reg, Object.assign({}, regOpt, { print: true, src: 'server' })));
     if (window.JDJ_PRODUCTS) $('gRead').insertAdjacentHTML('beforeend', JDJ_PRODUCTS.briefCard('read', { g: S.code, dn: S.dong || '' }));   // 결제 뒤: 모닝 브리핑 잇기
   })();
 }

@@ -114,7 +114,7 @@
      PDF 글자가 없으면(스캔) 쪽마다 그림으로 바꿔, JPG·PNG·HEIC 사진은 그대로 — 이 기기 안 OCR(doc-read.js · tesseract, 외부로 안 보냄)로 읽어요 */
   function loadDoc(base) {
     if (root.JDJ_DOCREAD) return Promise.resolve(root.JDJ_DOCREAD);
-    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'assets/doc-read.js?v=2'; s.onload = () => root.JDJ_DOCREAD ? ok(root.JDJ_DOCREAD) : no(fail('ocrlib')); s.onerror = () => no(fail('ocrlib')); document.head.appendChild(s); });
+    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'assets/doc-read.js?v=3'; s.onload = () => root.JDJ_DOCREAD ? ok(root.JDJ_DOCREAD) : no(fail('ocrlib')); s.onerror = () => no(fail('ocrlib')); document.head.appendChild(s); });
   }
   /** 파일 종류를 내용 앞부분으로(휴대폰은 종류·확장자가 비어 오기도 해요): pdf · jpg · png · heic · '' */
   async function sniff(f) {
@@ -139,7 +139,7 @@
         const c = await pages[i]();
         try {
           let r;
-          try { r = await D.ocr(c, base, (v, st) => say(st === 'load' ? '처음 한 번만 글자 읽기 도구를 준비해요(약 5MB)…' : `${label} 글자 읽는 중 ${Math.round((v || 0) * 100)}%`)); }
+          try { r = await D.ocr(c, base, (v, st) => say(st === 'load' ? '처음 한 번만 글자 읽기 도구를 준비해요(약 5MB)…' : `${label} 글자 읽는 중 ${Math.round((v || 0) * 100)}%`), { strike: true }); }   // 줄 그어진(말소) 글자 표시
           catch (e) { throw fail('ocrlib', e); }
           const t = D.mask(r.text || '');
           out.push(t);
@@ -147,7 +147,7 @@
         } finally { c.width = c.height = 0; }
       }
     } finally { try { await D.ocrStop(); } catch (e) {} }
-    return { text: out.join('\n').replace(/[【[(〈]\s*([갑을])\s*구\s*[】\])〉]/g, '【 $1 구 】'), weak };
+    return { text: out.join('\n⟪쪽경계⟫\n').replace(/[【[(〈]\s*([갑을])\s*구\s*[】\])〉]/g, '【 $1 구 】'), weak };
   }
 
   function mount(el, opt) {
@@ -224,11 +224,12 @@
       const reg = G.parseText(text, ocr ? { weak: ocr.weak } : null);   // 흐린 쪽 번호도 판독 상태(q)에 — 다 읽지 못하면 '안전'·0원·자동 입력 없음(engine #279 12/23 P0)
       if (!ocr) {
         if (!reg.ok) return bad('notreg', diag(text, null));
+        if (reg.mix === 'multi') return bad('multi');
         text = '';                                                 // 원문 글자는 바로 버림(나눈 줄은 이 화면을 그리는 동안만 기기 메모리에)
         return show(reg);
       }
       text = '';
-      if ((ocr.text.match(/등기사항(?:전부|일부)증명서/g) || []).length > 1) return bad('multi');
+      if (reg.mix === 'multi') return bad('multi');                  // 여러 집 등기부가 섞임(고유번호·지번·동·호수 비교 — guard-core docMix). 한 번만 다르면 '확인 필요'로 결과에 표시
       if (!reg.ok) return bad(ocr.weak.length ? 'weak' : 'notreg', diag(ocr.text, ocr));
       /* 사진에서 읽은 값은 틀릴 수 있어서: 읽은 권리 줄만(이름·주소·주민번호 없이) 먼저 보여 주고, 원본과 맞춘 뒤 반영 */
       const row = (k, x) => [k, (x.no || '') + '번', x.purpose || '', x.at || '', x.amount ? x.amount + '원' : '', x.cancelled ? '(지워진 기록)' : ''].filter(Boolean).join(' ');
@@ -247,10 +248,19 @@
       if (opt.onReg) opt.onReg(reg);                               // 중개사 확인·설명서 칸 보조(같은 기기 안 — 못 읽은 칸은 '원본 확인'으로 나감)
       if (sum.unsure) {                                            // 판독 불가: 선순위 채권 칸에 0원·일부 금액을 자동으로 넣지 않음
         errStat('partial');
-        msg(`판독 불가 — 원본 확인 필요. 읽지 못한 곳: ${(sum.q.miss || []).map(z => z.t).join(' · ')}. 선순위 채권 칸에 자동으로 넣지 않았어요.`, 'err');
+        msg(`${sum.readSt === '불가' ? '판독 불가' : '판독 불완전(일부만 읽음)'} — 원본 확인 필요. 읽지 못한 곳: ${(sum.q.miss || []).map(z => z.t).join(' · ')}. 선순위 채권 칸에 자동으로 넣지 않았어요.`, 'err');
         return;
       }
-      msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.`, 'ok');
+      if (sum.fillBlock && !sum.trust) {                           // 표제부 일부가 빠짐: 권리 판단은 그대로지만 어떤 집인지 확인 전이라 자동 입력 안 함
+        msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건이에요. 다만 ${(sum.q.miss || []).map(z => z.t.replace(/ — 사진에 빠져 있어요$/, '')).join(' · ')}이(가) 사진에 없어요 — 어떤 집인지(주소·동·호수) 원본과 맞추기 전이라 선순위 채권 칸에 자동으로 넣지 않았어요.`, 'err');
+        return;
+      }
+      if (sum.fillBlock) {                                         // 신탁: 우선수익권이 을구에 안 나와서 선순위 칸을 자동으로 채우지 않음(ChatGPT #495 신탁 심층)
+        msg('다 읽었어요. 신탁된 집이라 신탁원부의 우선수익권 금액을 확인하기 전에는 선순위 채권 칸에 자동으로 넣지 않았어요.', 'err');
+        return;
+      }
+      const soft = sum.q && !sum.q.ok ? (sum.q.miss || []).map(z => z.t).join(' · ') : '';   // 표제부·요약 쪽만 빠짐 — 권리 판단은 그대로
+      msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.${soft ? ` 일부 판독: ${soft}. 집 주소·면적은 원본으로 확인하세요.` : ''}`, 'ok');
       if (opt.onResult) opt.onResult(sum);
     }
   }
@@ -258,7 +268,7 @@
   function render(box, reg, opt) {
     opt = opt || {}; style();
     const base = opt.base || '', sum = G.summary ? G.summary(reg) : G.parseReg(reg), dep0 = opt.dep ? opt.dep() : 0, price0 = opt.price ? opt.price() : 0;
-    const rep = G.regReport(sum, { dep: dep0 });
+    const rep = G.regReport(sum, { dep: dep0, src: opt.src || '', ai: !!opt.ai });
     box.innerHTML = '<div data-ru-dg></div>' + G.easyView(reg, { brand: typeof opt.brand === 'function' ? opt.brand() : opt.brand }) + `<section class="sim" aria-labelledby="simT"><h3 id="simT">내 보증금 순서 — 참고 계산</h3>
       <small>집이 경매로 팔린다고 가정하고, 나보다 앞선 권리(을구 근저당·전세권 등 합계)를 먼저 빼면 내 보증금이 얼마나 남는지 단순하게 계산해요. 법률 판단이 아니라 참고 계산이에요.</small>
       <div class="g"><div><label for="simP">집값(시세, 만원)</label><input id="simP" inputmode="numeric" value="${price0 ? Math.round(price0).toLocaleString() : ''}" placeholder="예: 50,000"></div>
@@ -273,6 +283,9 @@
     const sim = () => {
       const r = G.simulate({ price: n('simP'), ratio: n('simR') / 100, dep: n('simD'), senior: sum.senior }), out = box.querySelector('[data-sim-out]');
       if (sum.unsure) { out.innerHTML = '<span style="color:#B42318;font-weight:800">등기부 일부를 읽지 못해 앞선 권리 합계를 확정할 수 없어요.</span> 원본 을구의 지워지지 않은 근저당·전세권 금액을 확인한 뒤 전세 안전 점검의 선순위 채권 칸에 직접 넣어 계산해 주세요.'; return; }
+      /* 신탁: 우선수익권(신탁원부)·수탁자 동의·다른 임차인 보증금을 모르면 '전액 남아요'가 거짓일 수 있어 회수액을 계산하지 않음(ChatGPT #279 12/24 P0) */
+      if (sum.trust || (sum.flags && sum.flags.trust)) { out.innerHTML = '<span style="color:#B42318;font-weight:800">신탁된 집이라 돌려받을 금액을 계산하지 않았어요.</span> 신탁원부의 우선수익권(먼저 돈 받을 권리) 금액, 수탁자·우선수익자 임대 동의, 먼저 들어온 다른 세입자 보증금을 확인하기 전에는 앞선 권리 합계를 정할 수 없어요.'; return; }
+      if (sum.fillBlock) { out.innerHTML = '<span style="color:#B42318;font-weight:800">어떤 집인지(표제부) 원본과 맞추기 전이라 계산하지 않았어요.</span> 주소·동·호수가 계약할 집과 같은지 확인한 뒤 전세 안전 점검에서 직접 계산해 주세요.'; return; }
       if (!(n('simP') > 0) || !(n('simD') > 0)) { out.innerHTML = '집값과 내 보증금을 넣으면 계산해 드려요.'; return; }
       out.innerHTML = `예상 매각가 <b>${G.man(r.sale)}</b> − 앞선 권리 <b>${G.man(r.ahead)}</b> → 돌려받을 수 있는 보증금 <b>${G.man(r.back.lo)} ~ ${G.man(r.back.hi)}</b>${r.short > 0 ? `<br><span style="color:#B42318;font-weight:800">최대 ${G.man(r.short)}을(를) 돌려받지 못할 수 있어요.</span>` : '<br><span style="color:#0E7A4F;font-weight:800">이 가정에서는 보증금 전액이 남아요.</span>'}<br><small>범위는 팔릴 비율을 ${Math.round(r.ratio * 100) - 10}%~${Math.round(r.ratio * 100)}%로 놓고 계산했어요.</small>`;
     };

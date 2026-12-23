@@ -20,7 +20,7 @@
   const IROS = 'https://www.iros.go.kr/', GOV24 = 'https://www.gov.kr/', HOMETAX = 'https://www.hometax.go.kr/', WETAX = 'https://www.wetax.go.kr/', RTMS = 'https://rtms.molit.go.kr/';
   /* ---------- 서류 종류 ---------- */
   const KINDS = {
-    trust: { n: '신탁원부', tier: 1, re: /신탁원부/, why: '등기부 갑구에 "신탁"이 있으면 집의 법적 주인은 신탁회사(수탁자)예요. 원래 집주인이 혼자 임대할 권한이 있는지, 누구 동의가 필요한지가 이 서류에 적혀 있어요.',
+    trust: { n: '신탁원부', tier: 1, re: /신탁원부/, why: '등기부 갑구에 "신탁"이 있으면 집의 법적 주인은 수탁자(보통 신탁회사, 개인일 수도 있어요)예요. 원래 집주인이 혼자 임대할 권한이 있는지, 누구 동의가 필요한지가 이 서류에 적혀 있어요.',
       get: [{ t: '대법원 인터넷등기소에서 신탁원부를 열람·발급해요(등기부 갑구의 "신탁" 줄에 적힌 신탁원부 번호로).', u: IROS }, { t: '인터넷 발급이 안 되는 경우가 있어요. 그때는 가까운 등기소에 가서 발급받아요.' }, { t: '집주인 동의 없이 누구나 확인할 수 있어요.' }] },
     move: { n: '전입세대확인서', tier: 1, re: /전입세대\s*(확인서|열람)/, why: '그 집 주소에 이미 전입해 사는 세대(먼저 들어온 세입자)가 있는지 보여 줘요. 나보다 먼저 들어온 세입자의 보증금은 경매 때 나보다 먼저 돌려받을 수 있어요.',
       get: [{ t: '주민센터(행정복지센터)에서 신청해요. 집주인(소유자)은 정부24에서도 볼 수 있어요.', u: GOV24 }, { t: '계약 전에는 집주인 동의(위임장·신분증 사본 등)가 필요해요. 계약한 뒤에는 임대차계약서를 가지고 세입자가 신청할 수 있어요.' }] },
@@ -58,12 +58,22 @@
   /* ---------- 서류별 확인 결과(f = [{ lv: r 위험·y 주의·g 괜찮아요·n 확인 필요, t, s }]) ---------- */
   function readTrust(s) {
     const f = [], t = s.replace(/\s+/g, '');
-    f.push({ lv: 'y', t: '신탁된 집이에요', s: '법적 주인은 신탁회사(수탁자)예요. 임대할 권한과 보증금을 돌려줄 책임이 누구에게 있는지 이 서류로 확인해야 해요.' });
-    if (/(임대|전세|임차)/.test(t) && /(수탁자|우선수익자)[^.。]{0,40}(동의|승낙|승인)/.test(t)) f.push({ lv: 'r', t: '임대하려면 신탁회사·우선수익자 동의가 필요하다는 조항이 보여요', s: '동의서(수탁자·우선수익자 서명) 없이 원래 집주인과만 계약하면 보증금을 보호받기 어려울 수 있어요. 동의서 원본을 꼭 받으세요.' });
+    /* 수탁자: 신탁회사로 단정하지 않음(개인·일반 법인일 수도 — ChatGPT engine #279 12/24 P1) */
+    const tm = /수탁자\s*[:：]?\s+((?:주식회사\s*|\(주\)\s*)?[가-힣A-Za-z0-9()]{2,20}(?:\s*주식회사)?)/.exec(String(s)), bad = tm && /^(및|와|과|에게|동의|승낙|승인|우선수익자|위탁자)/.test(tm[1]);
+    const who = tm && !bad ? tm[1].replace(/\s+/g, '') : '', corp = /(주식회사|\(주\)|신탁|은행|자산|금융)/.test(who);
+    f.push({ lv: 'y', t: '신탁된 집이에요', s: `법적 주인은 수탁자${who ? (corp ? '(신탁회사)' : '(개인 또는 일반 법인일 수 있어요 — 신탁회사로 단정하지 않아요)') : '(보통 신탁회사지만 개인일 수도 있어요)'}예요. 임대할 권한과 보증금을 돌려줄 책임이 누구에게 있는지 이 서류로 확인해야 해요.` });
+    /* 임대 조항: 동의가 '필요하다'와 '필요 없다'를 구분(부정어) — 둘 다 보이거나 애매하면 '확인 필요'. 사진 판독 글자는 부정어를 놓칠 수 있어 '필요 없다'도 초록으로 두지 않음 */
+    const cls = t.split(/[.。]|(?=제\d+조)/).filter(x => /(임대|전세|임차)/.test(x) && /(수탁자|우선수익자)/.test(x) && /(동의|승낙|승인)/.test(x));
+    const C = '(?:동의|승낙|승인)', need = new RegExp(`${C}[^.]{0,8}(?:없이|아니하고|않고)[^.]{0,40}(?:할수없|하지못|못한다|금지|불가)|${C}(?:을|를)?(?:받아야|얻어야|받은후|얻은후|요한다|요함|필요하다|필요함|필요합니다|받아|얻어)|${C}(?:이|가)?필요(?:하|함|합)`);
+    const noNeed = new RegExp(`${C}[^.]{0,8}(?:없이|아니하고|않고)[^.]{0,40}(?:할수있|가능)|${C}(?:은|는|이|가|을|를)?(?:필요(?:없|하지않|치않)|요하지(?:아니|않))|${C}불요`);
+    const yes = cls.some(x => need.test(x) && !noNeed.test(x)), no = cls.some(x => noNeed.test(x));
+    if (yes && !no) f.push({ lv: 'r', t: '임대하려면 수탁자·우선수익자 동의가 필요하다는 조항이 보여요', s: '동의서(수탁자·우선수익자 서명) 없이 원래 집주인과만 계약하면 보증금을 보호받기 어려울 수 있어요. 동의서 원본을 꼭 받으세요.' });
+    else if (no && !yes) f.push({ lv: 'y', t: '동의가 필요 없다는 조항으로 읽혀요 — 원문 확인 필요', s: '부정어(없이·아니한다)를 사진에서 잘못 읽으면 뜻이 정반대가 돼요. 해당 조항 원문과, 그 조항이 누구(위탁자·수탁자)의 임대를 말하는지 직접 확인해 주세요.' });
+    else if (cls.length) f.push({ lv: 'n', t: '동의 조항이 있지만 필요한지 아닌지 확정하지 못했어요', s: '조항 뜻이 엇갈리거나 흐려요. 원문을 직접 읽고 전문가에게 확인해 주세요.' });
     else if (/(임대|임차)/.test(t)) f.push({ lv: 'y', t: '임대에 관한 조항이 있어요', s: '누가 임대할 수 있는지, 보증금은 누가 돌려주는지 해당 조항을 직접 읽고 전문가에게 확인해 주세요.' });
     else f.push({ lv: 'n', t: '임대에 관한 조항을 찾지 못했어요', s: '사진이 흐리거나 쪽이 빠졌을 수 있어요. 모든 쪽을 올리거나 원본을 확인해 주세요.' });
     if (/우선수익자/.test(t)) f.push({ lv: 'y', t: '우선수익자(보통 대출해 준 금융회사)가 있어요', s: '경매·처분 때 우선수익자가 먼저 돈을 받을 수 있어요. 우선수익 금액을 확인해 주세요.' });
-    return { f };
+    return { f, who: who ? (corp ? 'corp' : 'person') : '' };
   }
   function readMove(s) {
     const t = s.replace(/[ \t]+/g, ' '), f = [];
@@ -79,11 +89,27 @@
     const re = /(보증금|임차\s*보증금)\s*[:：]?\s*(금\s*)?([\d,]{4,})\s*(만\s*원|원)?/g; let m;
     while ((m = re.exec(s))) { const v = manOf(m[3], m[4] || (String(m[3]).replace(/[^0-9]/g, '').length <= 6 ? '만원' : '원')); if (v > 0) amts.push(v); }
     /* 표 머리글 '보증금 (원)'·'보증금(만원)' 아래 칸에 금액만 있는 서식(Codex P1 PR #134) — 머리글 뒤 쉼표 금액을 그 단위로 */
+    /* ChatGPT 12/23 13:09 (4): '보증금 (원) 차임(원)' 머리글 아래 한 줄의 차임(월세)까지 보증금으로 더해 2건 1억2100만으로 읽던 것 →
+       머리글에서 금액 칸 순서(보증금·차임·월세…)를 읽고, 각 줄에서 보증금 칸 자리의 금액만. 칸 수와 줄의 금액 수가 안 맞으면 짐작하지 않고 '읽지 못함' */
+    let ambig = false;
     if (!amts.length) { const h = /보증금\s*[(（]\s*(만\s*원|원)\s*[)）]/.exec(s);
-      if (h) { const unit = h[1], tail = s.slice(h.index + h[0].length), re2 = /(?<![\d.\-])(\d{1,3}(?:,\d{3})+|\d{5,})(?![\d.\-])/g; let m2;
-        while ((m2 = re2.exec(tail))) { const v = manOf(m2[1], unit); if (v > 0) amts.push(v); } } }
+      if (h) { const unit = h[1], ls = s.lastIndexOf('\n', h.index) + 1, le = s.indexOf('\n', h.index), head = s.slice(ls, le < 0 ? undefined : le);
+        const MONEY = /^(?:\d{1,3}(?:,\d{3})+|\d{5,}|0)$/, isMoneyCol = c => /^(보증금|차임|월세|관리비|임대료)/.test(c);
+        const hcols = (le < 0 ? head.slice(h.index - ls) : head).replace(/\s*[(（][^)）]*[)）]/g, '').trim().split(/\s+/).filter(c => le >= 0 || isMoneyCol(c));
+        const mcols = hcols.filter(isMoneyCol), di = hcols.findIndex(c => /^보증금/.test(c)), mi = mcols.findIndex(c => /^보증금/.test(c));
+        const take = n => { const v = manOf(n, unit); if (v > 0) amts.push(v); };
+        if (le >= 0) s.slice(le + 1).split('\n').forEach(ln => {
+          const tk = ln.trim().split(/\s+/).filter(Boolean), money = tk.filter(t => MONEY.test(t)); if (!money.length) return;
+          if (mcols.length <= 1 && money.length === 1) take(money[0]);
+          else if (tk.length === hcols.length && MONEY.test(tk[di])) take(tk[di]);   // 머리글 칸과 줄 칸 수가 같음 → 보증금 칸 자리
+          else if (money.length === mcols.length) take(money[mi]);                   // 금액 칸끼리 순서로
+          else ambig = true; });
+        else { const money = s.slice(h.index + h[0].length).trim().split(/\s+/).filter(t => MONEY.test(t)), k = Math.max(1, mcols.length);
+          if (money.length && money.length % k === 0) for (let i = mi < 0 ? 0 : mi; i < money.length; i += k) take(money[i]); else if (money.length) ambig = true; }
+        if (ambig) amts.length = 0; } }
     const sum = amts.reduce((a, b) => a + b, 0), none = !amts.length && /(내역\s*없음|부여\s*현황\s*없음|해당\s*없음)/.test(s);
-    if (amts.length) f.push({ lv: sum > 0 ? 'y' : 'g', t: `확정일자를 받은 보증금 ${amts.length}건 · 합계 ${man(sum)}`, s: '나보다 먼저 확정일자를 받은 보증금은 경매 때 나보다 먼저 돌려받아요. 아래 "모아서 보기"에서 시세와 함께 계산해요.' });
+    if (ambig) f.push({ lv: 'n', t: '보증금 칸과 차임(월세) 칸을 구분하지 못했어요', s: '표의 칸이 붙어 읽혀 어느 금액이 보증금인지 알 수 없어요. 금액을 짐작해 더하지 않았어요 — 표가 잘 보이게 다시 찍거나 원본을 확인해 주세요.' });
+    else if (amts.length) f.push({ lv: sum > 0 ? 'y' : 'g', t: `확정일자를 받은 보증금 ${amts.length}건 · 합계 ${man(sum)}`, s: '나보다 먼저 확정일자를 받은 보증금은 경매 때 나보다 먼저 돌려받아요. 아래 "모아서 보기"에서 시세와 함께 계산해요.' });
     else if (none) f.push({ lv: 'g', t: '확정일자 받은 다른 계약이 없다고 나와요', s: '잔금 날 다시 한 번 확인하면 더 안전해요.' });
     else f.push({ lv: 'n', t: '보증금 금액을 읽지 못했어요', s: '표의 보증금 칸이 잘 보이게 다시 찍어 주세요.' });
     /* 읽지 못하면 seniorDep 없음(null) — 0원으로 확정해 '모아서 보기'를 초록으로 만들던 것(Codex P1 PR #134). '내역 없음'이 보일 때만 0원 */
@@ -132,10 +158,13 @@
     const price = +x.price || 0, dep = +x.dep || 0, debt = +x.debt || 0, sdep = +x.seniorDep || 0;
     if (!(price > 0) || !(dep > 0)) return { ok: false, need: [!(price > 0) ? 'price' : '', !(dep > 0) ? 'dep' : ''].filter(Boolean) };
     const total = debt + sdep + dep, pct = Math.round(total / price * 1000) / 10;
-    const lv = pct >= 90 ? 'r' : pct >= 80 ? 'y' : 'g';
-    return { ok: true, total, pct, lv, head: `선순위와 내 보증금을 합치면 시세의 ${pct}%예요`,
-      s: `채권최고액 ${man(debt)} + 먼저 들어온 보증금 ${man(sdep)} + 내 보증금 ${man(dep)} = ${man(total)} · 시세 ${man(price)}. ${lv === 'r' ? '90% 이상이면 집값이 조금만 내려도 보증금을 다 돌려받지 못할 위험이 커요.' : lv === 'y' ? '80~90%는 주의가 필요한 구간이에요.' : '80% 미만이에요. 그래도 잔금 날 서류를 한 번 더 확인해 주세요.'}`,
-      miss: [!(debt > 0) && !x.regRead ? '등기부(채권최고액)' : '', !x.fixdRead ? '확정일자 부여현황(먼저 들어온 보증금)' : ''].filter(Boolean) };
+    const miss = [!(debt > 0) && !x.regRead ? '등기부(채권최고액)' : '', !x.fixdRead ? '확정일자 부여현황(먼저 들어온 보증금)' : ''].filter(Boolean);
+    /* ChatGPT 12/23 13:09 (4): 확정일자 부여현황을 못 읽었는데 먼저 들어온 보증금을 0원으로 보고 '괜찮아요'(초록)로 보이던 것 → 빠진 서류가 있으면 초록 대신 '확인 필요', 0원 대신 '확인 못 함' */
+    const base = pct >= 90 ? 'r' : pct >= 80 ? 'y' : 'g', lv = miss.length && base === 'g' ? 'n' : base;
+    const debtT = debt > 0 ? man(debt) : x.regRead ? '0원(등기부에 없음)' : '확인 못 함(등기부 미확인)', sdepT = !x.fixdRead ? '확인 못 함(확정일자 부여현황 미확인)' : man(sdep);
+    return { ok: true, total, pct, lv, partial: miss.length > 0, head: miss.length ? `확인된 금액만 합치면 시세의 ${pct}%예요 — 빠진 서류가 있어 확정할 수 없어요` : `선순위와 내 보증금을 합치면 시세의 ${pct}%예요`,
+      s: `채권최고액 ${debtT} + 먼저 들어온 보증금 ${sdepT} + 내 보증금 ${man(dep)} = ${miss.length ? '확인된 것만 ' : ''}${man(total)} · 시세 ${man(price)}. ${lv === 'r' ? '90% 이상이면 집값이 조금만 내려도 보증금을 다 돌려받지 못할 위험이 커요.' : lv === 'y' ? '80~90%는 주의가 필요한 구간이에요.' : lv === 'n' ? '빠진 서류의 금액이 더해지면 비율이 올라가요. 빠진 서류를 올린 뒤 다시 봐 주세요.' : '80% 미만이에요. 그래도 잔금 날 서류를 한 번 더 확인해 주세요.'}`,
+      miss };
   }
   const LVT = { r: '위험', y: '주의', g: '괜찮아요', n: '확인 필요' };
   const EXPERT = '이 결과는 올린 서류의 글자를 읽어 정리한 참고 정보예요. 법률 판단이 아니니 계약 전에 공인중개사·법무사·변호사 등 전문가와 함께 확인해 주세요.';
