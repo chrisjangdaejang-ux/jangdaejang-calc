@@ -1,0 +1,20 @@
+/* engine #333 — 실제 AI 시험 질문 대기열(tools/ai-live/queue): 정기 실행에만 붙고, 폴더 세트도 읽음 · 실행: node tools/ai-live-queue-test.js */
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os');
+const R = require('./ai-live/run.js');
+let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; console.log('✗ ' + k, x !== undefined ? JSON.stringify(x).slice(0, 400) : ''); } else console.log('✓ ' + k); };
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aiq-'));
+fs.mkdirSync(path.join(base, 'tools/ai-live/queue'), { recursive: true }); fs.mkdirSync(path.join(base, 'sets'), { recursive: true });
+fs.writeFileSync(path.join(base, 'sets/a.json'), JSON.stringify({ items: [{ id: 'A1', q: '질문 하나' }] }));
+fs.writeFileSync(path.join(base, 'tools/ai-live/queue/gpt-1223.json'), JSON.stringify({ items: [{ id: 'Q1', q: '대전 청약 예정인곳 어디이고 예상 커트라인은?' }] }));
+const ev = process.env.GITHUB_EVENT_NAME;
+process.env.GITHUB_EVENT_NAME = 'workflow_dispatch';
+check('수동 실행: 준 세트만', R.loadSets('sets/a.json', base).map(x => x.id).join() === 'A1');
+check('폴더 세트: tools/ai-live/queue 를 주면 그 안 파일', R.loadSets('tools/ai-live/queue', base).map(x => x.id).join() === 'Q1');
+process.env.GITHUB_EVENT_NAME = 'schedule';
+check('정기 실행: 대기열 질문이 함께 붙음(세트 이름 = 파일 이름)', R.loadSets('sets/a.json', base).map(x => x.id + ':' + x.set).join() === 'A1:a,Q1:gpt-1223');
+process.env.AI_LIVE_QUEUE = '0';
+check('AI_LIVE_QUEUE=0 이면 안 붙음', R.loadSets('sets/a.json', base).length === 1);
+delete process.env.AI_LIVE_QUEUE; if (ev === undefined) delete process.env.GITHUB_EVENT_NAME; else process.env.GITHUB_EVENT_NAME = ev;
+check('저장소 대기열 폴더·안내 있음', fs.existsSync(path.join(__dirname, 'ai-live', 'queue', 'README.md')));
+console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);

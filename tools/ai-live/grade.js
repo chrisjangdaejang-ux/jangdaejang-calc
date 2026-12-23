@@ -4,7 +4,7 @@
      ① 기본(assets/asst-llm-eval.js grade): 실제 AI 답인가(규칙 대체 아님) · 빈 답 · 질문 세트의 필수 말(has)·금지 말(not) · 단정·권유·다른 앱 · 첫 발화에 기대 도구를 썼나(의도)
      ② 숫자 근거(독립 대조): 답의 숫자가 도구 결과·사용자 글·앞 카드에 있는가(assets/llm-gateway.js allowSet 과 같은 규칙으로 따로 다시 셈 — 화면 검증층이 놓친 것을 잡음)
      ③ 메뉴·카드로 끝남: 실제 AI 문장 답이 아니라 메뉴·카드·되묻기만 남음
-     ④ 글 모양: 표(|)·제목(#)·링크 문법 · 1,200자 넘음
+     ④ 글 모양: 깨진 표·날 링크 문법 · 결론 늦음(첫 문장 단서·가정) — 표·제목 허용, 1,200자 넘음은 경고(12/23 #522·v201)
      ⑤ 되물음 반복: 앞에서 사용자가 이미 말한 값을 다시 물음(현금·소득·무주택·집 수 — 같은 대화 안)
      느림(25초 넘음)은 실패가 아니라 경고(warn)로만 */
 'use strict';
@@ -16,9 +16,9 @@ const SG = require(path.join(__dirname, '..', 'sanity', 'grade.js'));   // 상�
 
 const CAT = [
   ['mx', /^조합:/], ['live', /^실제 AI 답 아님/], ['empty', /^빈 답/], ['ban', /^단정·권유·다른 앱/], ['intent', /^도구 안 씀|의도 오인/], ['num', /숫자/],
-  ['sense', /^상식:/], ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김/], ['reask', /^되물음 반복|재사용 실패/], ['judge', /^채점:|\(채점\)$/], ['ctx', /대상 전환|문맥/], ['check', /./]];
+  ['sense', /^상식:/], ['menu', /^메뉴·카드로 끝남/], ['shape', /^글 모양|^너무 김|^결론 늦음/], ['reask', /^되물음 반복|재사용 실패/], ['judge', /^채점:|\(채점\)$/], ['ctx', /대상 전환|문맥/], ['check', /./]];
 const CAT_KO = { mx: '조합 조건 놓침(지역·종류·거래·가격대·정정 — matrix)', live: '실제 AI 답 아님(규칙 대체·한도·오류)', empty: '빈 답', ban: '단정·투자 권유·다른 앱 이름', intent: '질문 의도 오인(맞는 도구 안 씀)', num: '숫자 근거 없음·숫자 불일치',
-  sense: '상식 오류(가린 지번·억/만 원·평↔㎡ — tools/sanity)', menu: '메뉴·카드로 끝남', shape: '글 모양(표·제목·너무 김)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', judge: '채점 AI 기준표 감점(의도·문맥·자연스러움·전문성·틀린 사실·권유)', check: '그 밖의 필수·금지 말' };
+  sense: '상식 오류(가린 지번·억/만 원·평↔㎡ — tools/sanity)', menu: '메뉴·카드로 끝남', shape: '글 모양(깨진 표·링크·결론 늦음)', reask: '이미 말한 조건 다시 물음', ctx: '연속 대화 대상·문맥 놓침', judge: '채점 AI 기준표 감점(의도·문맥·자연스러움·전문성·틀린 사실·권유)', check: '그 밖의 필수·금지 말' };
 function catOf(f) { for (const [k, re] of CAT) if (re.test(f)) return k; return 'check'; }
 
 /** 답 글의 숫자 중 근거(도구 결과·사용자 글·앞 카드·오늘 날짜)에 없는 것 */
@@ -42,6 +42,28 @@ function reasked(text, prevUser) {
   ASKED.forEach(([k, has, ask]) => { if (has.test(said) && qs.some(s => ask.test(s))) out.push(k); });
   return out;
 }
+/** 깨진 표(구분 줄 없음·칸 수 다름)·날 링크 문법만 — 제대로 된 표·제목은 통과(12/23) */
+function shapeIssues(txt) {
+  const out = [], L = String(txt || '').split('\n');
+  for (let i = 0; i < L.length; i++) {
+    if (!/^\s*\|.*\|\s*$/.test(L[i])) continue;
+    let j = i; while (j + 1 < L.length && /^\s*\|.*\|\s*$/.test(L[j + 1])) j++;
+    const blk = L.slice(i, j + 1), cols = r => r.trim().replace(/^\||\|$/g, '').split('|').length;
+    if (blk.length < 2 || !/^\s*\|?\s*:?-{2,}/.test(blk[1])) out.push('표 구분 줄 없음');
+    else if (blk.some(r => cols(r) !== cols(blk[0]))) out.push('표 칸 수 다름');
+    i = j;
+  }
+  if (/\]\(https?:/.test(txt)) out.push('링크 문법');
+  return Array.from(new Set(out));
+}
+/** 첫 문장이 결론 대신 단서·가정·기준일로 시작(서버 leadFirst 와 같은 기준) */
+function leadLate(txt) {
+  const first = String(txt || '').replace(/^\s*(#{1,4}\s[^\n]*\n|\*\*[^*\n]{1,20}\*\*\s*\n)/, '').replace(/^[\s*]+/, '');
+  if (!/^(다만|하지만|그러나|참고로|가정\s*:|세법\s*기준일은|기준일은)/.test(first)) return false;
+  /* 결론 숫자가 든 '가정: … 660만 원이에요'·'다만 … 4.6%' 문장은 그대로 둠(서버 leadFirst·calc #536·#538 과 같은 기준) */
+  const s1 = (first.match(/^[\s\S]*?(?:[.!?](?=\s|$)|\n|$)/) || [first])[0];
+  return !/\d/.test(s1);
+}
 /** x = 발화(asst-llm-eval turnsOf 한 줄) · ans = 화면 시험 고리 답 · ctx = { prevUser[], card[] } → { fails[], warns[], cats[] } */
 function grade(x, ans, ctx) {
   ctx = ctx || {}; ans = ans || {};
@@ -52,10 +74,13 @@ function grade(x, ans, ctx) {
   if (ans.live && txt) {
     const bad = numUnsupported(txt, (ans.res || []).concat(ctx.prevRes || []), [x.t].concat(ctx.clean ? [ctx.clean] : [], ctx.prevUser || [], ctx.card || [], [ctx.today || '']));
     if (bad.length) fails.push('숫자 근거 없음(' + bad.slice(0, 2).join(' / ').slice(0, 120) + ')');
-    if (/(^|\n)\s*\|.*\|/.test(txt) || /(^|\n)#{1,4}\s/.test(txt) || /\]\(https?:/.test(txt)) fails.push('글 모양(표·제목·링크 문법)');
-    /* 비교·투자 판단 질문은 규칙 49 답 모양(조건부 결론·항목 비교·유리한 경우 둘·공통 리스크)이라 1,600자까지(12/16 회귀 은마 vs 잠실주공5단지 1,220자가 '너무 김'으로 실패) */
+    /* 12/23 — 대표 #522(줄이지 않음·표·계산표 허용)·서버 v201 구조화 답(소제목·표+정렬 줄)에 맞춤: 표·제목은 실패 아님, 깨진 표·날 링크만 실패.
+       길이는 실패가 아니라 경고, 대신 첫 문장이 '다만·가정:·세법 기준일은…'으로 결론을 미루면 실패(engine #367 12/22 ⑤) */
+    const shape = shapeIssues(txt);
+    if (shape.length) fails.push('글 모양(' + shape.join('·') + ')');
     const lim = /(중에?|vs|비교|어느\s*(쪽|곳|게)|어디가|투자\s*가치|오를까)/.test(String(x.t || '')) ? 1600 : 1200;
-    if (txt.length > lim) fails.push('너무 김(' + txt.length + '자)');
+    if (txt.length > lim) warns.push('김(' + txt.length + '자)');
+    if (leadLate(txt)) fails.push('결론 늦음(첫 문장이 단서·가정·기준일)');
     SG.gradeText(txt).forEach(v => (v.sev === 'fatal' ? fails : warns).push('상식: ' + v.why));   // tools/sanity/grade.js — 화면에 나간 글의 상식 오류
     const ra = reasked(txt, ctx.prevUser);
     if (ra.length) fails.push('되물음 반복(' + ra.join('·') + ')');
@@ -163,4 +188,4 @@ function markdown(sum, rows, meta) {
   bad.slice(0, 80).forEach(r => L.push(`- **${r.sid}#${r.i}** ${String(r.q).slice(0, 80)} → ${r.fails.join(' · ').slice(0, 200)}\n  - 답: ${String(r.text || r.why || '').replace(/\s+/g, ' ').slice(0, 220)}\n  - 도구: ${(r.tools || []).join(', ') || '없음'}${r.judge && r.judge.why ? `\n  - 채점 AI: ${r.judge.s}/8 ${r.judge.why}` : ''}`));
   return L.join('\n') + '\n';
 }
-module.exports = { dialogEvidence, dialogNote, applyJudge, grade, summary, serverReport, markdown, numUnsupported, reasked, catOf, CAT_KO };
+module.exports = { dialogEvidence, dialogNote, applyJudge, grade, shapeIssues, leadLate, summary, serverReport, markdown, numUnsupported, reasked, catOf, CAT_KO };

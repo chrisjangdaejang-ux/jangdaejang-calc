@@ -36,9 +36,25 @@ function serve(root) {
   return new Promise(res => srv.listen(0, '127.0.0.1', () => res({ srv, port: srv.address().port })));
 }
 /** 질문 세트 여러 개 → 항목 목록(id 에 세트 머리 글자) */
+/* engine #333(12/23 대표 09:25 ③ 오류 발견 자동화): ChatGPT 질문 생성기가 tools/ai-live/queue/*.json(같은 { items } 꼴)에 새 질문을 올리면
+   매일 03:23 정기 실행(실제 AI 시험 — 순환·예산 상한 그대로)이 함께 돌림. 워크플로 파일은 그대로. 끄기: AI_LIVE_QUEUE=0. 세트 자리에 폴더를 주면 그 안 *.json 전부 */
+const QUEUE_DIR = 'tools/ai-live/queue';
+function setFiles(list, base) {
+  const out = [];
+  String(list || 'assistant/llm-sample.json').split(',').map(s => s.trim()).filter(Boolean).forEach(f => {
+    const p = path.resolve(base || '.', f);
+    if (fs.existsSync(p) && fs.statSync(p).isDirectory()) fs.readdirSync(p).filter(x => /\.json$/.test(x)).sort().forEach(x => out.push(path.join(f, x)));
+    else out.push(f);
+  });
+  if (process.env.GITHUB_EVENT_NAME === 'schedule' && process.env.AI_LIVE_QUEUE !== '0' && !String(list || '').split(',').some(f => f.trim().replace(/\/$/, '') === QUEUE_DIR)) {
+    const q = path.resolve(base || '.', QUEUE_DIR);
+    if (fs.existsSync(q) && fs.statSync(q).isDirectory()) fs.readdirSync(q).filter(x => /\.json$/.test(x)).sort().forEach(x => out.push(path.join(QUEUE_DIR, x)));
+  }
+  return out;
+}
 function loadSets(list, base) {
   const items = [];
-  String(list || 'assistant/llm-sample.json').split(',').map(s => s.trim()).filter(Boolean).forEach(f => {
+  setFiles(list, base).forEach(f => {
     const S = JSON.parse(fs.readFileSync(path.resolve(base || '.', f), 'utf8'));
     (S.items || []).forEach(it => items.push(Object.assign({ set: path.basename(f, '.json') }, it)));
   });
@@ -352,5 +368,5 @@ async function main() {
   await browser.close(); srv.close();
   if (/^notlive|^error/.test(stop) && !rows.length) process.exitCode = 1;
 }
-module.exports = { args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main };
+module.exports = { setFiles, QUEUE_DIR, args, loadSets, pick, serve, resBrief, warmProbe, speedOf, main };
 if (require.main === module) main().catch(e => { console.log('실제 AI 시험 실행기 오류: ' + String(e && e.message || e).slice(0, 200)); process.exitCode = 1; });
