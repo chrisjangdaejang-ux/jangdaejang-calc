@@ -874,6 +874,19 @@
   TOOLS.cy_scores = { t: '지역 청약 당첨 가점(최저~최고, 단지 예시)', d: '"몇 점이면 당첨·커트라인·당첨선·최근 청약 점수·가점 몇 점에 됐나" 질문에 먼저. region 시·도나 시·군·구(말 안 했으면 assume 에 서울), band 0 60㎡ 이하·1 60~85㎡·2 85㎡ 초과, months 기간, danji 단지 이름. 청약홈 공식 해당지역 가점제 결과 — head·rows(단지별 최저~최고·평균·경쟁률)를 그대로 쓰고, 특별공급은 가점이 아니라 자격·추첨이라고 따로 설명, 끝에 가점이 몇 점인지 묻기. order low 가장 낮았던·high 가장 높았던·recent 최근(표 순서·제목에 기준이 나옴, 날짜는 모집공고일 그대로).',
     args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 }, order: { type: 'enum', opts: ['low', 'high', 'recent'] } },
     async run(a, E) { const X = CYS(); return X ? X.run(Object.assign({}, a, { q: (E && (E.q || E.question || E.text)) || a.q || '' }), E) : { ok: false, why: 'nodata' }; } };
+  /* 지역·동 최근 실거래(engine #333 — 실거래 도구화: '삼산동 아파트 최근 실거래 알려줘'에 AI 가 '확인하지 못했어요'라고 쓴 뒤 화면이 표를 붙이던 것 → AI 가 직접 부르는 도구). 표 만들기는 trade-list(검색 화면 trades/ 와 같은 자료) */
+  const HYM = () => root.JDJ_HYBRID || (typeof require === 'function' ? (() => { try { return require('./assistant-hybrid.js'); } catch (e) { return null; } })() : null);
+  const AREA_K = { apt: ['apt', 'rent'], offi: ['offi', 'orent'], villa: ['villa', 'vrent'], house: ['house', 'hrent'], shop: ['comm', ''], building: ['bldg', ''], presale: ['presale', ''] };
+  TOOLS.area_trades = { t: '지역·동 최근 실거래(기간별 거래 수·중간값 + 최근 계약)', d: '"○○동·○○구 아파트(오피스텔·빌라·단독·상가·건물·분양권) 최근 실거래·거래 내역·요즘 얼마에 팔렸나·전월세 계약" 질문에. kind apt·offi·villa·house·shop·building·presale, deal sale(매매·기본)·rent(전월세 — 상가·건물·분양권 제외), region 시·군·구(세종은 세종), dong 동·읍·면(선택). 국토교통부 실거래 그대로(직거래도 표시). 결과 표를 화면이 그대로 보여 주니 숫자는 head·rows 그대로 쓰세요. 단지 하나면 danji_find → recent_trades.',
+    args: { kind: { type: 'enum', opts: Object.keys(AREA_K), req: 1 }, deal: { type: 'enum', opts: ['sale', 'rent'] }, region: { type: 'str', req: 1, max: 40 }, dong: { type: 'str', max: 12 } },
+    async run(a, E) {
+      const H = HYM(), m = AREA_K[a.kind]; if (!H || !H.tradesFor || !m) return { ok: false, why: 'nodata' };
+      const k = a.deal === 'rent' ? m[1] : m[0]; if (!k) return { ok: false, why: 'nomatch', value: { head: '이 종류는 전월세 실거래 공개 목록이 없어요 — nonres_rank(kind rent) 상권 임대료로' } };
+      const G0 = await H.tradesFor(k, { region: a.region, dong: a.dong }, E).catch(() => null);
+      if (!G0 || !G0.length) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 공개 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
+      const txt = g => [g.cap || g.label || ''].concat((g.rows || []).slice(0, 6).map(r => (Array.isArray(r) ? r : [r]).join(' · ')), g.note ? [g.note] : []).filter(Boolean).join('\n');
+      return { ok: true, value: { head: G0[0].cap || '최근 실거래', rows: G0.map(txt) }, tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+    } };
   /* 갈아타기 후보 추천(engine #333 처분 B3 — 화면이 AI 앞에서 답하던 asst-switch-recommend 를 AI 가 부르는 도구로) */
   const SWR = () => root.JDJ_SWITCH_RECOMMEND || (typeof require === 'function' ? (() => { try { return require('./asst-switch-recommend.js'); } catch (e) { return null; } })() : null);
   TOOLS.switch_recommend = { t: '갈아타기 후보 추천(팔고 옮길 집 예산 + 실거래 후보)', d: '"지금 집 팔고 어디로 갈아탈까·옮길 만한 곳 추천" 질문에. sale 판 값(만 원, 필수), cash 가진 현금, debt 남은 대출, tax 양도세(말한 값만), included y=말한 현금에 판 돈이 이미 들어 있음, region·area·commute_to(역)·commute_max(분)·cap(살 집 상한). 쓸 수 있는 돈 → 취득비용을 넣은 새 집 상한 → 아파트 실거래 후보. 갈아탈 때 부족액만 계산하려면 switch_funds.',
