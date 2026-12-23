@@ -48,10 +48,10 @@
 <script src="../assets/amem.js?v=6"></script>
 <script src="../assets/watch.js?v=10"></script>
 <script src="../assets/kchat.js?v=4"></script>
-<script src="../assets/plain-words.js?v=23"></script>
+<script src="../assets/plain-words.js?v=24"></script>
 <script src="../assets/products.js?v=11"></script>
 <script src="../assets/premium-teaser.js?v=2"></script>
-<script src="../assets/narrative.js?v=33"></script>
+<script src="../assets/narrative.js?v=34"></script>
 <script src="../assets/temp-core.js?v=1"></script>
 <script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/strength.js?v=6"></script>
@@ -65,10 +65,10 @@
 <script src="../assets/kcost-view.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/mine-core.js?v=29"></script>
-<script src="../assets/check-core.js?v=14"></script>
+<script src="../assets/check-core.js?v=15"></script>
 <script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/ask.js?v=26"></script>
-<script src="../assets/price-sheet.js?v=37"></script>
+<script src="../assets/price-sheet.js?v=38"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/offi-core.js?v=8"></script>
 <script src="../assets/offi-view.js?v=22"></script>
@@ -567,6 +567,8 @@ async function showDanji(key, band, opt){
   const d0 = g.get(key); if (!d0) return;
   const same = S.dkey === key && S.band === band;
   S.dkey = key; S.code = d0.code;
+  /* 없는 평형으로 들어오면(링크·공유·검색의 ?b=84㎡대 — 이 단지엔 49·59㎡대만, calc #481·12/23 대표 지시) 아무 말 없이 다른 평형으로 바꾸지 않고 맨 위에 한 줄로 알려 줌 */
+  S.bandMiss = band && !d0.bands.some(u => u[3] === band) ? String(band) : '';
   if (!band || !d0.bands.some(u => u[3] === band)) band = M.defaultBand(d0.bands);   // 84㎡대 우선, 단 거래가 드문 84㎡대(예: 1층 전용 타입)면 가장 많이 거래된 평형
   if (!same) S.ar = opt && +opt.ar > 0 ? +opt.ar : 0;                 // 다른 단지·평형으로 바꾸면 고른 전용면적을 비움(저장한 내 집이면 render 가 저장값으로)
   S.band = band;
@@ -589,16 +591,25 @@ async function showDanji(key, band, opt){
   if (!d.bands.length){ $('res').innerHTML = '<div class="empty">이 단지의 시세 자료를 찾지 못했어요.</div>'; return; }
   if (!d.bands.some(x => x[3] === S.band)) S.band = d.bands[0][3];
   CUR = { d, map, units: su, g: sg, hf, scoreWait: !!scoreP };
-  render(d, map, su);
+  render(d, map, su); bandMissNote(d);
   if (scoreP) scoreP.then(m => {
     if (!CUR || CUR.d !== d) return;          // 그 사이 다른 단지·평형으로 바뀜
     CUR.map = m; CUR.scoreWait = false;
-    const y = scrollY; render(CUR.d, CUR.map, CUR.units); scrollTo(0, y);
+    const y = scrollY; render(CUR.d, CUR.map, CUR.units); bandMissNote(CUR.d); scrollTo(0, y);
   });
   hqNote(d).catch(() => {});
   if (window.JDJ_AMEM) { try { JDJ_AMEM.add('search', {code:d.code, dong:d.dong, apt:d.apt, band:S.band}); } catch (e) {} }   // 내 비서 기억: 동의한 사람만·이 기기 안에만(지번·금액 없이)
   if (opt && opt.scroll) window.scrollTo({top: 0, behavior: 'smooth'});
   stat(d);
+}
+/* 찾은 평형이 이 단지에 없을 때 안내 카드(다른 평형을 고르면 사라짐) */
+function bandMissNote(d){
+  const old = document.getElementById('bandMiss'); if (old) old.remove();
+  const want = S.bandMiss; if (!want || !d || want === S.band) return;
+  const el = document.createElement('div'); el.id = 'bandMiss'; el.className = 'hqnote'; el.setAttribute('role', 'status');
+  el.innerHTML = `<b>${esc(BN(want.replace(/\u2060/g, '')))} 거래가 이 단지엔 없어요</b> <span>최근 3년 매매 신고에 이 평형이 없어서 대신 ${esc(BN(S.band))} 거래를 보여 드려요.</span>`
+    + `<small>이 단지에서 거래된 평형: ${esc(d.bands.map(b => BN(b[3])).join(' · '))} — 위 평형 단추로 바꿔 볼 수 있어요.</small>`;
+  $('res').prepend(el);
 }
 /* 조건으로 집 찾기에서 온 단지(?hq= — assets/home-query.js, engine #168): 내 비서·지도와 같은 조건 검사로 이 단지가 어느 조건에 맞고, 무엇을 확인 못 했는지 맨 위 한 줄 */
 async function hqNote(d){
@@ -714,7 +725,7 @@ function render(d, map, units){
 
   <div class="panel">
     <h2>최근 실거래 (${esc(BN(S.band))})<small>국토교통부 신고 그대로 · 최신순 · <a href="https://rt.molit.go.kr/" target="_blank" rel="noopener">원문 보기</a></small></h2>
-    <div id="trades">${P.tradesHtml(u0, IX.months, {show:10})}</div>
+    <div id="trades">${P.tradesHtml(u0, IX.months, {show:10, ar:S.ar})}</div>
     ${HT && P.pastYearsHtml ? P.pastYearsHtml(HT, IX.months[0]) : ''}
     <details class="msum"><summary>월별 요약 보기 (최근 12개월)</summary>
     <div class="tbl"><table><thead><tr><th>월·거래</th><th class="num">평당가<br><small>3개월 중앙</small></th><th class="num">${ALT ? `전용 ${u[4]}㎡` : esc(BN(S.band))}<br><small>환산 시세</small></th></tr></thead><tbody>${mrows.join('')}</tbody></table></div>

@@ -569,8 +569,14 @@
       if (a.price_max) opt.pMax = a.price_max; if (a.price_min) opt.pMin = a.price_min;
       const R = AR.rank(units, ix.months || [], E.M, opt), C = AR.card(R, rg, metric, c => ((ix.sgg || {})[c] || {}).name || '');
       if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: C.head, next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };   // 대표 7문 '주변 비슷한 가격'(12/12 48964881989 — 아파트 0건에서 멈춤)
-      return { ok: true, value: { head: C.head, rows: C.ex2.map(r => r.join(' — ')), total: R.total },
-        basis: [C.ex], asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+      /* engine #333(12/23): 로컬 순위 카드를 AI 앞에서 없앤 뒤 AI 가 표 없이 1위만 말하던 것(운영 '대구에서 가장 비싼 아파트는?' 표 0개) → 도구가 순위 표를 줌.
+         AI 본문 표가 같은 단지를 다루면 화면은 도구 표를 빼요(hybrid dupTbl) */
+      const SB = { hi: '최근 거래가(총액) 높은 순', pp: '전용 3.3㎡당 가격 높은 순', lo: '최근 거래가(총액) 낮은 순', vol: '최근 1년 거래 많은 순' }[metric] || '';
+      const o0 = +a.offset || 0, gn = c => ((ix.sgg || {})[c] || {}).name || '', rows5 = R.rows.slice(0, 5);
+      const tbl = { cap: `${C.head} — ${SB}(${C.asOf})`, sort_basis: SB, head: metric === 'vol' ? ['순위·단지', '최근 1년 거래'] : ['순위·단지', '전용', '최근 거래가', '전용 3.3㎡당', '기준'],
+        rows: rows5.map((d, i) => { const nm = `${o0 + i + 1}. ${gn(d.code) ? gn(d.code) + ' ' : ''}${d.dong} ${d.apt}`; return metric === 'vol' ? [nm, `${d.cnt12}건`] : [nm, `${d.area}㎡`, `약 ${won(d.price)}`, won(d.ppy), `${ymKo(d.at)} · 6개월 ${d.n6}건`]; }) };
+      return { ok: true, value: { head: C.head, rows: C.ex2.map(r => r.join(' — ')), total: R.total, sort_basis: SB },
+        basis: [C.ex], asOf: C.asOf, src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }], tbl };
     } };
   /* 비주거 순위(engine docs/collab/58 3순위, 대표 12/12 14:24 — 건물·상가·토지·공장·창고 질문에 가진 자료로 답, 아파트 순위로 바꿔치기 금지): assets/asst-nonres.js */
   TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·빌딩·꼬마빌딩 · shop 구분상가·사무실 호실 · factory 공장·창고 · land 땅(지목 jimok, 기본 대) · offi 오피스텔 · villa 빌라(연립·다세대) · house 단독·다가구 · rent 상권 임대수익률·임대료·공실률(한국부동산원) · jeonse 아파트·빌라·오피스텔 전세금(전세끼리 비교할 때). region: 시·도나 시·군·구(동만 말하면 dong 에만 — 여의도·송도·성수동. 안 말했으면 비우면 서울). price_min·price_max(만 원): "주변 비슷한 가격"이면 앞 금액의 ±20%. metric: hi 거래가 높은 순 · pp 3.3㎡당 높은 순 · lo 낮은 순. rows 의 위치(가린 지번 그대로)·면적·금액·계약일을 그대로 쓰고, 지번을 채워 넣거나 건물 이름을 지어내지 마세요. 아파트 질문이 아니면 region_rank 대신 이것을 쓰세요. notes 는 rows 뒤 noteHead 로만(1위 금지).',
@@ -620,7 +626,9 @@
         quick = sib.filter((x, i) => has[i]).map(([k, f, b]) => [`~${rg.short || rg.name}${dong ? ' ' + dong : ''} ${b}도 같은 기준으로 보여 줘`, `${b}도 보기`]);
         kindNote = BS && BS.KIND_NOTE ? [BS.KIND_NOTE[a.kind]].filter(Boolean) : undefined;
       }
-      return { ok: true, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
+      /* engine #333: AI 가 표를 안 쓰면 화면이 이 표로(순위·값 두 칸 — 줄 글 그대로, 숫자 새로 만들지 않음) */
+      const nrTbl = Array.isArray(R.lines) && R.lines.length >= 2 ? { cap: `${R.head}${R.asOf ? ` (${R.asOf})` : ''}`, sort_basis: (a.metric || 'hi') === 'lo' ? '낮은 순' : '높은 순', head: ['순위·대상', '값·기준'], rows: R.lines.map(l => { const s0 = String(l), i = s0.indexOf(' — '); return i > 0 ? [s0.slice(0, i), s0.slice(i + 3)] : [s0, '']; }) } : null;
+      return { ok: true, tbl: nrTbl || undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
   const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';
@@ -866,6 +874,11 @@
   TOOLS.cy_scores = { t: '지역 청약 당첨 가점(최저~최고, 단지 예시)', d: '"몇 점이면 당첨·커트라인·당첨선·최근 청약 점수·가점 몇 점에 됐나" 질문에 먼저. region 시·도나 시·군·구(말 안 했으면 assume 에 서울), band 0 60㎡ 이하·1 60~85㎡·2 85㎡ 초과, months 기간, danji 단지 이름. 청약홈 공식 해당지역 가점제 결과 — head·rows(단지별 최저~최고·평균·경쟁률)를 그대로 쓰고, 특별공급은 가점이 아니라 자격·추첨이라고 따로 설명, 끝에 가점이 몇 점인지 묻기. order low 가장 낮았던·high 가장 높았던·recent 최근(표 순서·제목에 기준이 나옴, 날짜는 모집공고일 그대로).',
     args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 }, order: { type: 'enum', opts: ['low', 'high', 'recent'] } },
     async run(a, E) { const X = CYS(); return X ? X.run(Object.assign({}, a, { q: (E && (E.q || E.question || E.text)) || a.q || '' }), E) : { ok: false, why: 'nodata' }; } };
+  /* 갈아타기 후보 추천(engine #333 처분 B3 — 화면이 AI 앞에서 답하던 asst-switch-recommend 를 AI 가 부르는 도구로) */
+  const SWR = () => root.JDJ_SWITCH_RECOMMEND || (typeof require === 'function' ? (() => { try { return require('./asst-switch-recommend.js'); } catch (e) { return null; } })() : null);
+  TOOLS.switch_recommend = { t: '갈아타기 후보 추천(팔고 옮길 집 예산 + 실거래 후보)', d: '"지금 집 팔고 어디로 갈아탈까·옮길 만한 곳 추천" 질문에. sale 판 값(만 원, 필수), cash 가진 현금, debt 남은 대출, tax 양도세(말한 값만), included y=말한 현금에 판 돈이 이미 들어 있음, region·area·commute_to(역)·commute_max(분)·cap(살 집 상한). 쓸 수 있는 돈 → 취득비용을 넣은 새 집 상한 → 아파트 실거래 후보. 갈아탈 때 부족액만 계산하려면 switch_funds.',
+    args: { sale: { type: 'money', req: 1 }, cash: { type: 'money' }, debt: { type: 'money' }, tax: { type: 'money' }, included: { type: 'enum', opts: ['y', 'n'] }, cap: { type: 'money' }, region: { type: 'str', max: 40 }, area: { type: 'int', min: 20, max: 300 }, commute_to: { type: 'str', max: 30 }, commute_max: { type: 'int', min: 5, max: 120 } },
+    async run(a, E) { const X = SWR(); return X && X.tool ? X.tool(a, E, { won, run: (c, E2) => run(c, E2) }) : { ok: false, why: 'nodata' }; } };
   /* 청약 진행·예정 공고 + 비교군(engine #333 처분 C · #489 · calc #544 — '대전 청약 예정인 곳·예상 커트라인'): 문장 해석 없이 AI 가 준 인자로 공고 자료 검색 — 로직 assets/asst-cy-notices.js */
   const CYN = () => root.JDJ_CYNOTICE || (typeof require === 'function' ? (() => { try { return require('./asst-cy-notices.js'); } catch (e) { return null; } })() : null);
   TOOLS.cy_notices = { t: '청약 진행·예정 공고(지역·단지)', d: '"○○ 청약 예정·분양 예정·지금 접수 중·곧 청약하는 곳·청약 일정" 질문에 먼저. region 시·도(약칭 대전·정식 대전광역시)나 시·군·구, name 단지 이름(선택), status upcoming 접수 전·접수 중·발표 전(기본)·open 접수 중만·all. 청약홈 모집공고 그대로 — 일정·주택형(전용·일반 세대·분양가)·단계. 예상 커트라인·당첨 가점을 물으면 이어서 cy_nearby(no)로 비교 단지 결과를 보여 주고, 표는 예정 단지 → 비교군 순서. 없으면 없다고(다른 지역 단지를 대신 쓰지 않기).',
@@ -888,7 +901,7 @@
     async run(a, E) { const X = ADT(); return X && X.redevZone ? X.redevZone(a, E) : { ok: false, why: 'nodata' }; } };
   /* 재건축·재개발 투자 가치 어림 — 대표 12/16 16:02 '현재 시세 + 추가 분담금 = 총투자금, 같은 구 신축급 시세로 완공 뒤 가치, 어느 쪽이 투자 가치가 더 있을지'(로직 asst-data-tools redevValue) */
   TOOLS.redev_value = { t: '재건축·재개발 투자 가치 어림(총투자금·분담금·완공 뒤 가치·차익)', d: '재건축·재개발 단지 비교·투자 가치·총투자금·분담금 질문에(redev_zone 다음 또는 바로). zones: 구역·단지 이름 1~4개 쉼표로(예 "은마, 잠실주공5단지"). 사용자가 말한 값만: price(매수가 만 원, 한 곳), prices("은마 31억, 잠실주공5 38억" 여러 곳), contrib/contribs(아는 분담금), land(대지지분 평), new_area(받을 전용㎡, 기본 84), cost(공사비 3.3㎡당 만 원). 현재 시세+분담금 어림(낮음·중간·높음)+취득세=총투자금, 같은 구 신축 시세로 완공 뒤 가치(지금 가격 기준), 예상 차익·완공 예상. 모두 추정 — 결과의 범위와 assume 을 함께 말하고 확정 수익처럼 말하지 않기.',
-    args: { zones: { type: 'str', req: 1, max: 120 }, known: { type: 'enum', opts: ['y', 'n'] }, price: { type: 'money' }, prices: { type: 'str', max: 120 }, contrib: { type: 'money' }, contribs: { type: 'str', max: 120 }, land: { type: 'int', min: 1, max: 200, dec: 1 }, new_area: { type: 'int', min: 20, max: 300 }, cost: { type: 'int', min: 300, max: 3000 }, assume: { type: 'str', max: 160 } },
+    args: { zones: { type: 'str', req: 1, max: 120 }, known: { type: 'enum', opts: ['y', 'n'] }, price: { type: 'money' }, price_said: { type: 'enum', opts: ['y', 'n'] }, prices: { type: 'str', max: 120 }, contrib: { type: 'money' }, contribs: { type: 'str', max: 120 }, land: { type: 'int', min: 1, max: 200, dec: 1 }, new_area: { type: 'int', min: 20, max: 300 }, cost: { type: 'int', min: 300, max: 3000 }, assume: { type: 'str', max: 160 } },
     async run(a, E) { const X = ADT(); return X && X.redevValue ? X.redevValue(a, E) : { ok: false, why: 'nodata' }; } };
   /* future_plans 덧붙임: 철도 단계별 과거 가격 변화(rail.json) · 단지 주변 개발사업(devproj.json) — 계획 자료에 없는 개발사업 이름(예 GBC·잠실 MICE)도 찾음 */
   { const FP = TOOLS.future_plans, run0 = FP.run;
