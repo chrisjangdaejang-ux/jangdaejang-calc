@@ -26,6 +26,16 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
   check('⑦ 취득세·양도세 질문엔 계산기 카드를 미리 붙이지 않음(AI 가 계산표 도구를 부르게)', /if \(!follow && !\/\(취득세\|양도세\|양도소득세\)\/\.test\(t\)\) qs\.splice\(1, 0, \['calc_card', t\]\)/.test(HS));
   check('⑧ 주택 외 kind 를 넣은 acq_tax 는 규칙 안내로 바꾸지 않음(계산표 유지) — 주택 세율로 부를 때만 바꿈', /nonRes\(t\) && !\(g\.args && \/\^\(offi\|comm\|building\|land\|farmland\)\$\/\.test/.test(HS));
   check('⑨ 주택 외 취득세는 집 수 근거가 없어도 되묻지 않음(houses 를 miss 에서 뺌)', /if \(name === 'acq_tax' && \/\^\(offi\|comm\|building\|land\|farmland\)\$\/\.test\(String\(\(args && args\.kind\) \|\| ''\)\)\) \{ g\.miss = \(g\.miss \|\| \[\]\)\.filter\(k => k !== 'houses'\)/.test(HS));
+  /* ⑩ 운영 12/23 '마포 2017년 6억 → 12억, 1주택 계속 거주': AI 가 live acq 와 rs_months 0 을 같이 넣어 0개월 거주로 계산 → 조정지역을 되묻고 표 없음 */
+  const EA = Object.assign({}, E, { ADJ: { isAdjusted: () => 'ask', info: () => null } });
+  const m0 = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2017', acqp: 60000, salep: 120000, hh: 1, rs_months: 0, live: 'acq', gu: '마포구', sale_date: '2026-12-23' } }, EA);
+  const m1 = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2017', acqp: 60000, salep: 120000, hh: 1, live: 'acq', gu: '마포구', sale_date: '2026-12-23' } }, EA);
+  const m2 = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2021-06', acqp: 60000, salep: 120000, hh: 1, rs_months: 6, gu: '마포구', sale_date: '2026-12-23' } }, EA);
+  check('⑩ 쭉 거주(live acq)+rs_months 0 은 쭉 거주로 계산 — 되묻지 않고 계산표(rs_months 없을 때와 같은 값) · 실제 6개월 거주는 그대로 조정지역 질문', m0.ok && m1.ok && m0.value.total === m1.value.total && m0.value.residM > 24 && m0.value.calcView && !m2.ok && m2.need[0] === 'adj', [m0.value, m2.need]);
+  const SC = require('../assets/answer-schema.js'), cvC = (await AT.run({ id: 'x', tool: 'acq_tax', args: { price: 120000, kind: 'comm' } }, E)).value.calcView;
+  const kp = SC.build({ kind: 'ai', t: '결론\n\n본문', calcViews: [cvC], nums: [{ what: '취득세', value: '4,800만 원', basis: 'x' }, { what: '농어촌특별세', value: '240만 원', basis: 'x' }, { what: '대출 한도', value: '9억 원', basis: '' }] }).kpis;
+  check('⑪ 계산표에 이미 있는 금액은 핵심 수치 타일로 또 그리지 않음(계산표 없는 숫자는 유지)', kp.length === 1 && kp[0].v === '9억 원', kp);
+  check('⑫ 주택 외 취득세 \'이렇게 이해했어요\'는 \'집값\'·집 수 대신 \'상가 매매가\' 등', /nk \? nk \+ ' 매매가' : '집값'/.test(HS) && /a\.houses && !nk/.test(HS));
   const AS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
   check('③ area_trades: 동 거래가 없으면 시·군·구 전체로 + "최근 신고된 거래가 없어" 밝힘', /if \(\(!G0 \|\| !G0\.length\) && a\.dong\)/.test(AS) && /최근 신고된 거래가 없어/.test(AS));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);

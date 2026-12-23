@@ -228,7 +228,9 @@
       const ad = dateOf(a.acq), today = E.today, sd = a.sale_date ? dateOf(a.sale_date).d : today;
       if (!ad.d || ad.d > sd) return { ok: false, why: 'bad', need: ['acq'] };
       const D = (d1, d2) => Math.round((Date.parse(d2) - Date.parse(d1)) / 864e5);
-      const resM = a.rs_months != null ? a.rs_months : a.live === 'acq' ? Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)) : 0;
+      /* AI 가 '산 날부터 쭉 거주'(live acq)와 rs_months 0 을 같이 넣는 일이 있어(운영 12/23 마포 양도세) — 쭉 살았다는 말이 있으면 0개월은 '모름'으로 */
+      const rsM = a.live === 'acq' && !(a.rs_months > 0) ? null : a.rs_months;
+      const resM = rsM != null ? rsM : a.live === 'acq' ? Math.max(0, Math.floor(D(ad.d, sd) / 30.4375)) : 0;
       const adjRaw = d => a.code || a.gu ? E.ADJ.isAdjusted(sdOf(a.code || ''), a.gu || '', d, { code: a.code, dong: a.dong }) : false;
       /* 살 때 조정대상지역이었는지 이력표(assets/reg-zones.js — 국토교통부 발표로 확인한 것만)로 판단 못 하는 곳('ask': 일부 지역만 지정·원문 미확인)이고
          결과가 달라지면(1주택·2017.8.3 이후 취득·거주 2년 미만) 묻기 — 두 경우를 실제로 계산해 '이걸 여쭤보는 이유'에 금액 차이(대표 12/5 12:09) */
