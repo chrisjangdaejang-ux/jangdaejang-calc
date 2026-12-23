@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v206 변경 요약 한 줄(대표 12/23 11:50 시험 알림 — 푸시 서비스 접수 1/1인데 휴대폰 표시·수신 확인 없음): ① pushAck t=rx = 서비스 워커가 알림을 받아 복호화·실행됨(띄우기 전 '도착' — PUSH_RX, 번호 앞 6자 최근 10대, 수신 확인으로 치지 않음) ② 수신 확인 se = 꾸민 알림 실패 뒤 기본 알림으로 띄운 오류 이름(showerr 로그) ③ pushSub dg = 기기 진단 한 줄(브라우저·홈 화면 앱/탭·서비스 워커 판·알림 허용 — PUSH_DG) ④ pushDiag 에 rx·dg. 대표 지정·발송 규칙은 v204 그대로. 되돌리기: v205.
  * v205 변경 요약 한 줄(engine #333 처분 B3): 도구 switch_recommend(갈아타기 후보 추천 — 화면이 AI 앞에서 답하던 경로를 AI 가 부르는 도구로) 허용. 비용 변화 없음. 되돌리기: v204.
  * v204 변경 요약 한 줄(대표 12/23 08:44 '아침 비서톡 알림 또 안 왔다 — 한 달째'): 대표 기기 = 대표 카카오 로그인으로 확인된 '지금 이 휴대폰' — ① pushSub 대표 세션이면 그 줄 대표=1 + 고정 대표 번호(PUSH_TEST_DEVICE_ID)를 그 줄로(ownerCurBind) ② 08:00 원고는 대표=1 기기 모두, 기기마다 접수 기록 to ③ 2번 연속 접수·미수신이고 다른 대표 기기는 받았으면 대표 표시 뗌(ownerStalePlan — 마지막 1대는 안 뗌) ④ 08:20 미수신 경보가 수신 없는 대표 기기에 같은 원고 한 번 다시(pushOmNoAck resend → pushOmResent) ⑤ 사전 점검: 대표 기기 2대 이상도 정상. v168 원칙 그대로(대표 아닌 기기 자동 지정 없음). 되돌리기: v201.
  * v203 변경 요약 한 줄(대표 12/23 09:01 · engine #333·#489 · calc #544): 도구 cy_notices·cy_nearby 허용 + LLM_SYS 0-10(청약 예정 → 비교군 순서). 비용 변화 없음. 되돌리기: v202.
@@ -14940,6 +14941,7 @@ function pushSub(b) {
   const m = Number(b.m) === 0 ? 0 : 1, g = pushCodes(b.g).join(',');
   const i = rows.findIndex(r => String(r[0]) === uKey(id)), ky = pushKeyCell(b.k), own = pushOwnerOf(b);
   pushHeadFix(sh);
+  pushDgSave(id, b.dg);   // v206 기기 진단(브라우저 종류·판·화면 방식·서비스 워커 판·알림 허용 — 개인 정보 없음)
   if (i >= 0) {
     sh.getRange(i + 2, 3, 1, 2).setValues([[m, g]]);
     if (ky) sh.getRange(i + 2, 8).setValue(ky);
@@ -14952,6 +14954,24 @@ function pushSub(b) {
   if (own === 1) ownerCurBind(id, rows.concat([[uKey(id), '', m, g, today, '', today, ky, 1]]));
   return { ok: true, id, k: !!ky, o: own === 1 ? 1 : 0 };
 }
+/* v206 기기 진단 한 줄(화면 asst-push.js dgOf): 'sb31|tab|v837|granted|push:granted' 같은 모양만 — 번호 앞 6자 → [시각, 글] 최근 10대.
+   어느 브라우저(삼성 인터넷 sb·크롬 cr)·홈 화면 앱(app)/탭(tab)·실제로 돌고 있는 서비스 워커 판·알림 허용 상태인지 — 대표에게 휴대폰 설정을 정확히 안내하려고 */
+function pushDgPlan(m, id6, dg, now) {
+  const o = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  o[id6] = [now, dg];
+  const keys = Object.keys(o).filter(x => /^[a-f0-9]{6}$/.test(x) && Array.isArray(o[x])).sort((a, b) => (+o[b][0] || 0) - (+o[a][0] || 0)).slice(0, 10), out = {};
+  keys.forEach(x => { out[x] = o[x]; });
+  return out;
+}
+function pushDgSave(id, dg) {
+  try {
+    dg = String(dg || ''); if (!/^[a-z0-9|.:_-]{3,80}$/.test(dg)) return false;
+    const P = PropertiesService.getScriptProperties();
+    P.setProperty('PUSH_DG', JSON.stringify(pushDgPlan(pushDgGet(P), String(id).slice(0, 6), dg, Date.now())));
+    return true;
+  } catch (e) { return false; }
+}
+function pushDgGet(P) { try { const m = JSON.parse(P.getProperty('PUSH_DG') || 'null'); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (e) { return {}; } }
 /* ===== v204 대표 기기 = 대표 카카오 로그인으로 확인된 '지금 이 휴대폰'(대표 12/23 08:44 '한 달째 아침 알림이 안 온다') =====
    12/23 원인: 대표=1 표시와 고정 대표 번호(PUSH_TEST_DEVICE_ID)가 예전 알림 줄(20f4e1)에 남아 있었고, 08:00 원고는 그 줄 1곳으로만 감 —
    푸시 서비스는 '받았다'(1/1)고 했지만 휴대폰은 받지 못함(수신 확인 없음). 같은 휴대폰의 다른 알림 줄(3934f8)은 공용 원고(dy)를 받고 있었음.
@@ -15144,6 +15164,7 @@ function omTestDone(b) {
   if (!st.req || Number(b.req) !== Number(st.req)) return { ok: false, err: 'req' };
   const num = x => Math.max(0, Math.floor(Number(x) || 0));
   st.done = Date.now(); st.r = { n: num(b.n), okN: num(b.okN), gone: num(b.gone), own: num(b.own), noKey: num(b.noKey) };
+  const codes = (Array.isArray(b.codes) ? b.codes : []).map(String).filter(x => /^[a-f0-9]{6}:[a-z0-9-]{1,5}$/.test(x)).slice(0, 10); if (codes.length) st.r.codes = codes;   // v206 wk13 기기마다 푸시 서비스 응답 번호
   P.setProperty('OM_TEST', JSON.stringify(st)); return { ok: true };
 }
 function pushTestClaim(b) {
@@ -15264,6 +15285,8 @@ function pushAck(b) {
   if (i < 0) return { ok: true, saved: false };
   const P = PropertiesService.getScriptProperties(), now = Date.now();
   try { sh.getRange(i + 2, 6).setValue(ymd(new Date())); } catch (e) {}   // 마지막 도착(기기가 실제로 받은 날)
+  if (b.t === 'rx') return pushRxSave(P, id, b.k, now);   // v206 서비스 워커 '도착' 신호(띄우기 전) — 수신 확인(ack)으로 치지 않음
+  if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
   if (b.t === 'omt') { const st = omTestGet(P), a6 = Array.isArray(st.acks) ? st.acks : []; if (!st.req || a6.indexOf(id.slice(0, 6)) >= 0 || a6.length >= 5) return { ok: true, saved: false }; if (!st.ack) { st.ack = now; st.ackBy = id.slice(0, 6); } st.acks = a6.concat([id.slice(0, 6)]); P.setProperty('OM_TEST', JSON.stringify(st)); return { ok: true, saved: true }; }   // v204 기기마다 시험 알림 수신(앞 6자)
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
   if (!p || p.dup) return { ok: true, saved: false };
@@ -15273,6 +15296,23 @@ function pushAck(b) {
   ownerStaleSweep(P, id);   // v204 다른 대표 기기가 받았는데 2번 연속 못 받은 대표 줄은 대표 표시를 뗌
   return { ok: true, saved: true };
 }
+/* v206(대표 12/23 11:50 시험 알림 — 푸시 서비스 접수 1/1, 휴대폰 표시·수신 확인 없음): 서비스 워커가 대표 원고(om)·시험 알림(omt)을 받아
+   복호화·실행까지 됐다는 '도착' 신호. 알림 신청 줄에 있는 번호만, 번호 앞 6자 → [시각, 종류] 최근 10대만(주소·키·본문 없음).
+   도착은 있는데 수신 확인이 없으면 '띄우기 실패', 도착도 없으면 '휴대폰(브라우저)까지 안 옴'. 대표 기기 판정·발송 기록은 바꾸지 않음 */
+function pushRxPlan(m, id6, k, now) {
+  const o = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  o[id6] = [now, /^(om|omt)$/.test(String(k || '')) ? String(k) : 'x'];
+  const keys = Object.keys(o).filter(x => /^[a-f0-9]{6}$/.test(x) && Array.isArray(o[x])).sort((a, b) => (+o[b][0] || 0) - (+o[a][0] || 0)).slice(0, 10), out = {};
+  keys.forEach(x => { out[x] = o[x]; });
+  return out;
+}
+function pushRxSave(P, id, k, now) {
+  let m = null; try { m = JSON.parse(P.getProperty('PUSH_RX') || 'null'); } catch (e) { m = null; }
+  P.setProperty('PUSH_RX', JSON.stringify(pushRxPlan(m, id.slice(0, 6), k, now)));
+  return { ok: true, saved: true, rx: true };
+}
+/** v206 진단(pushDiag)·시험 알림 상태에 붙이는 도착 기록 {번호 앞 6자: [시각, 종류]} */
+function pushRxGet(P) { try { const m = JSON.parse(P.getProperty('PUSH_RX') || 'null'); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (e) { return {}; } }
 /** v185 Cloudflare: 발송(접수) 뒤 10분 넘게 기기 수신 확인이 없을 때 — 원고마다 한 번 기록 + 운영 메일(대체물은 보내지 않음) */
 function pushOmNoAckPlan(ledger, b, now) {
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || ''))) return { err: 'bad' };
@@ -15322,8 +15362,8 @@ function pushOmResent(b) {
 }
 /** v185 알림 신청 줄 진단(PUSH_TOKEN, 읽기 전용): 번호 앞 6자·호스트·아침·만든날·마지막 도착·마지막 열림·대표·공개 키 여부만 */
 function pushDiag() {
-  const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [], d = v => v instanceof Date ? ymd(v) : String(v || '').slice(0, 10);
-  return { ok: true, n: rows.length, rows: rows.slice(0, 40).map(r => ({ id6: String(r[0] || '').slice(1, 7), host: (/^'?https:\/\/([^/]+)/.exec(String(r[1] || '')) || [])[1] || '', m: Number(r[2]) === 1 ? 1 : 0, made: d(r[4]), arrive: d(r[5]), open: d(r[6]), own: Number(r[8]) === 1 ? 1 : 0, key: String(r[7] || '') ? 1 : 0 })) };
+  const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [], d = v => v instanceof Date ? ymd(v) : String(v || '').slice(0, 10), P = PropertiesService.getScriptProperties();
+  return { ok: true, rx: pushRxGet(P), dg: pushDgGet(P), n: rows.length, rows: rows.slice(0, 40).map(r => ({ id6: String(r[0] || '').slice(1, 7), host: (/^'?https:\/\/([^/]+)/.exec(String(r[1] || '')) || [])[1] || '', m: Number(r[2]) === 1 ? 1 : 0, made: d(r[4]), arrive: d(r[5]), open: d(r[6]), own: Number(r[8]) === 1 ? 1 : 0, key: String(r[7] || '') ? 1 : 0 })) };
 }
 function pushTestNote(b) {
   /* v196 검증 관문 통과 기록(gate:ok — 메일 없음): Cloudflare 08:00 은 이 원고의 마지막 관문 기록이 보류일 때만 막음(06:35 실패 → 07:45 통과면 보냄) */
@@ -16008,7 +16048,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v205';
+const SERVER_VERSION = 'v206';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

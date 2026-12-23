@@ -235,12 +235,14 @@ export async function omTest(env, now, deps) {
   if (!tk || !tk.ok || !tk.take) return { act: 'skip', why: tk && tk.ok ? 'none' : 'server' };
   const items = Array.isArray(tk.items) ? tk.items.slice(0, 10) : [], text = JSON.stringify(testPayload(now));
   let okN = 0, gone = 0;
+  const codes = [];   // wk13 기기마다 푸시 서비스 응답 번호(201 등 — 대표 12/23 '접수 1/1'만으로는 어디서 막혔는지 몰랐음)
   for (const t of items) {
-    let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now); } catch (e) { r = { ok: false }; }
+    let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now); } catch (e) { r = { ok: false, code: 'err' }; }
     if (r.ok) okN++; else if (r.gone) gone++;
+    codes.push(String(t.id || '').slice(0, 6) + ':' + String(r.code || '-'));
   }
-  await call({ action: 'omTestDone', req: tk.req, n: items.length, okN, gone, own: tk.own || 0, noKey: tk.noKey || 0 });
-  return { act: 'test', n: items.length, okN, gone };
+  await call({ action: 'omTestDone', req: tk.req, n: items.length, okN, gone, own: tk.own || 0, noKey: tk.noKey || 0, codes });
+  return { act: 'test', n: items.length, okN, gone, codes };
 }
 
 /* ---------- wk9 기기 수신 확인 점검(대표 12/20 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네') ----------

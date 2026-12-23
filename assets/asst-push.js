@@ -27,15 +27,30 @@
     try { var j = sub && sub.toJSON ? sub.toJSON() : null, k = j && j.keys; if (k && /^[A-Za-z0-9_-]{80,100}$/.test(String(k.p256dh || '')) && /^[A-Za-z0-9_-]{16,32}$/.test(String(k.auth || ''))) return { p: String(k.p256dh), a: String(k.auth) }; } catch (e) {}
     return null;
   }
-  function subBody(endpoint, opt, pv, prev, keys) {
+  function subBody(endpoint, opt, pv, prev, keys, dg) {
     opt = opt || {};
     var g = opt.urgent ? (opt.codes || []).map(String).filter(function (c, i, a) { return CODE.test(c) && a.indexOf(c) === i; }).slice(0, 3) : [];
     var b = { action: 'pushSub', e: String(endpoint || ''), m: opt.morning === false ? 0 : 1, g: g, pv: pv ? 1 : 0 };
     if (/^[a-f0-9]{32}$/.test(String(prev || ''))) b.prev = String(prev);
     if (keys && /^[A-Za-z0-9_-]{80,100}$/.test(String(keys.p || '')) && /^[A-Za-z0-9_-]{16,32}$/.test(String(keys.a || ''))) b.k = { p: String(keys.p), a: String(keys.a) };   // 원고를 알림에 직접 실을 때 쓰는 공개 키
     var st = sessOf();   // 12/18 20:14 대표 시험: 대표 휴대폰이 '미리 보기' 기기가 아니어서 세션을 안 보냄 → 서버가 대표 기기로 표시 못 함(보낼 대표 기기 0대).
+    if (typeof dg === 'string' && /^[a-z0-9|.:_-]{3,80}$/.test(dg)) b.dg = dg;   // 12/23 v206 기기 진단 한 줄(dgOf — 브라우저 종류·판·앱/탭·서비스 워커 판·알림 허용, 개인 정보 없음)
     if (/^[0-9a-f]{64}$/.test(st)) b.s = st;   // 카카오 로그인한 기기면 세션을 보내고, 서버가 운영자 계정인지 직접 확인해 '대표 기기'로 표시(대표가 아닌 계정은 0 — 기기 번호 자동 재지정 아님, v168 보안 원칙 그대로)   // 미리 보기 기기만: 카카오 로그인 세션 → 서버가 대표 운영자 계정인지 확인해 '대표 기기'로 표시(기기 번호 자동 재지정 대신 — ChatGPT 보안 검토 v168)   // #196 예전 기기 번호(주소가 바뀌었을 때 대표 기기 연결을 서버가 옮기도록 — 번호만)
     return b;
+  }
+  /* 12/23 v206 기기 진단(대표 12/23 '비서톡 알림 안 왔는데?' — 푸시 서비스는 받았다는데 휴대폰은 조용함): 어느 브라우저(삼성 인터넷 sb·크롬 cr + 큰 판 번호)인지,
+     홈 화면 앱(app)인지 탭(tab)인지, 이 기기에서 실제로 돌고 있는 서비스 워커 판(저장소 이름 jdj-v…), 서비스 워커 상태(a 실행 중·w 대기·i 설치 중), 알림 허용(n:)·푸시 허용(p:)만.
+     → 'sb31|tab|v837|a1w0i0|n:granted|p:granted'. 알림 주소·키·이름·위치는 넣지 않아요 */
+  function dgOf(r) {
+    try {
+      var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '', m = /SamsungBrowser\/(\d+)/.exec(ua) || null, c = m ? null : /Chrome\/(\d+)/.exec(ua);
+      var br = m ? 'sb' + m[1] : c ? 'cr' + c[1] : /Firefox\/(\d+)/.test(ua) ? 'ff' : /Safari\//.test(ua) ? 'sf' : 'ot';
+      var st = r ? 'a' + (r.active ? 1 : 0) + 'w' + (r.waiting ? 1 : 0) + 'i' + (r.installing ? 1 : 0) : 'r0';
+      var n = typeof Notification !== 'undefined' ? String(Notification.permission) : 'none';
+      var cv = root.caches && root.caches.keys ? root.caches.keys().then(function (ks) { return ks.filter(function (k) { return /^jdj-v\d+$/.test(k); }).map(function (k) { return k.slice(4); }).sort().slice(-2).join('.') || 'v0'; }).catch(function () { return 'v0'; }) : Promise.resolve('v0');
+      var pp = r && r.pushManager && r.pushManager.permissionState ? r.pushManager.permissionState({ userVisibleOnly: true }).then(String).catch(function () { return 'err'; }) : Promise.resolve('none');
+      return Promise.all([cv, pp]).then(function (a) { return [br, standalone() ? 'app' : 'tab', a[0], st, 'n:' + n, 'p:' + a[1]].join('|').toLowerCase().replace(/[^a-z0-9|.:_-]/g, '').slice(0, 80); }).catch(function () { return ''; });
+    } catch (e) { return Promise.resolve(''); }
   }
   var PREV = 'jdj_apush_prev';   // 알림을 끈 뒤 다시 켤 때 쓰는 예전 기기 번호(32자 해시만)
   function prevId() { var s = load(); return s.id || ls.get(PREV) || ''; }
@@ -80,7 +95,7 @@
           if (!r) return { ok: false, why: 'support' };
           return r.pushManager.getSubscription().then(function (old) { return old || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) }); })
             .then(function (sub) {
-              return post(subBody(sub.endpoint, opt, pv, prevId(), keysOf(sub))).then(function (res) {
+              return dgOf(r).then(function (dg) { return post(subBody(sub.endpoint, opt, pv, prevId(), keysOf(sub), dg)); }).then(function (res) {
                 if (!res || !res.ok || !res.id) return { ok: false, why: 'server' };
                 ls.set(STORE, JSON.stringify({ kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
@@ -137,7 +152,7 @@
               if (!force && !made && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
               if (!force && s.u && !(s.g && s.g.length) && !made && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
               if (sm) s.hs = Date.now();
-              return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub))).then(function (res) {
+              return dgOf(r).then(function (dg) { return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub), dg)); }).then(function (res) {
                 if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: made ? 'resub' : 'sync', why: 'server' }; }
                 s.id = res.id; s.ep = ep; s.h = today(); if (keysOf(sub)) s.kv = 1; if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
                 return { ok: true, act: made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
@@ -160,7 +175,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

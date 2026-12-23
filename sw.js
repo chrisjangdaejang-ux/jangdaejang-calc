@@ -150,15 +150,18 @@ self.addEventListener('pushsubscriptionchange', e => {
    서버에 다시 묻지 않고 바로 띄우고, 화면이 같은 원고를 보여 주도록 [오늘, id, 해시]만 남겨요(화면이 사이트 원고 파일의 해시를 다시 확인). 모양이 틀리면 예전 길 */
 /* 12/20 서버 v185 기기 수신 확인(대표 09:00 '비서톡으로는 안 왔고 앱에 들어가니 와 있네' — 푸시 서비스가 받았다는 기록만 있고 휴대폰이 받았는지 몰랐음):
    대표 원고(om)·시험 알림(omt)을 띄운 뒤 이 기기 번호(알림 주소 SHA-256 앞 32자 — 서버 알림 신청 줄 번호와 같음)와 원고 id·해시만 서버에 알림. 본문·주소는 보내지 않음 */
-async function pushAckSend(o) {
+async function pushAckSend(o, stage, se) {
   try {
-    if (!o || (o.t !== 'om' && o.t !== 'omt' && o.t !== 'dy')) return;   // 12/23 dy(공용 원고)도 '이 기기가 받음'만(서버 마지막 도착 날짜 — 어느 알림 줄이 살아 있는지)
+    if (!o || (o.t !== 'om' && o.t !== 'omt' && o.t !== 'dy')) return;
+    if (stage === 'rx' && o.t === 'dy') return;   // 12/23 v206 '도착' 신호는 대표 원고·시험 알림만(공용 원고 기기 수백 대가 서버를 두 번 부르지 않게)   // 12/23 dy(공용 원고)도 '이 기기가 받음'만(서버 마지막 도착 날짜 — 어느 알림 줄이 살아 있는지)
     const sub = await self.registration.pushManager.getSubscription(); if (!sub || !sub.endpoint) return;
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(sub.endpoint))));
     const id = Array.from(h).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
     const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
     if (!/^https:\/\/script\.google\.com\//.test(String(api || ''))) return;
-    const body = o.t === 'omt' ? { action: 'pushAck', t: 'omt', id } : o.t === 'dy' ? { action: 'pushAck', t: 'dy', id } : { action: 'pushAck', t: 'om', id, mid: o.mid, msha: o.msha };
+    let body = o.t === 'omt' ? { action: 'pushAck', t: 'omt', id } : o.t === 'dy' ? { action: 'pushAck', t: 'dy', id } : { action: 'pushAck', t: 'om', id, mid: o.mid, msha: o.msha };
+    if (stage === 'rx') body = { action: 'pushAck', t: 'rx', k: o.t, id };   // v206 알림을 띄우기 전 '서비스 워커가 알림을 받음'(복호화·실행 성공) — 띄우기 실패와 아예 안 옴을 가려냄
+    else if (se) body.se = String(se).replace(/[^A-Za-z]/g, '').slice(0, 24);   // v206 꾸민 알림이 실패해 기본 알림으로 다시 띄웠을 때 그 오류 이름만
     await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) }).catch(() => null);
   } catch (err) {}
 }
@@ -204,11 +207,20 @@ async function rpShow(o) {
   try { await asstKeep({ id: 'rp:' + o.rid, t: Date.now(), kind: 'reply', head, body: o.re, why: '접수번호 ' + o.rid }); } catch (err) {}
   return { title: '집예보 비서', body: head + (o.bd ? ' — ' + o.bd : ''), pv: false, id: 'rp:' + o.rid };
 }
+/* 12/23 v206(대표 12/23 '비서톡 알림 안 왔는데?' — 푸시 서비스는 받았다는데 휴대폰 수신 확인이 없음):
+   ① 알림을 띄우기 전에 '도착(rx)' 신호를 따로 보냄 — 서버 기록으로 '휴대폰까지 안 옴(브라우저·휴대폰 쪽)'과 '와서 띄우다 실패'를 가려냄
+   ② 꾸민 알림(아이콘·배지·다시 울림)이 실패하면 글자만 있는 기본 알림으로 한 번 더 띄움(그때도 수신 확인에 오류 이름만) */
+function pushShow(t) {
+  const data = { u: asstUrl(t.pv, t.id) };
+  return self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data })
+    .then(() => '', err => self.registration.showNotification(t.title, { body: t.body, data }).then(() => (err && err.name) || 'Error'));
+}
 self.addEventListener('push', e => {
   const om = omPayload(e), rp = om ? null : rpPayload(e);
-  e.waitUntil((om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
-    .then(t => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: asstUrl(t.pv, t.id) } }))
-    .then(() => pushAckSend(om)));   // 알림을 띄운 뒤에만 수신 확인(띄우기 실패면 확인을 보내지 않아 경보가 감)
+  const rx = om ? pushAckSend(om, 'rx') : Promise.resolve();
+  e.waitUntil(Promise.all([rx, (om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
+    .then(t => pushShow(t))
+    .then(se => pushAckSend(om, '', se))]));   // 알림을 띄운 뒤에만 수신 확인(띄우기 실패면 확인을 보내지 않아 경보가 감)
 });
 /* 알림 누름 → 내 비서 열기. 이미 열린 창이 있어도 '진짜로 새로 불러오기'(주소에 n=시각을 붙여 같은 쪽 안 이동이 되지 않게).
    예전엔 주소 끝(#m=)만 다른 주소로 옮겨서 브라우저가 새로 불러오지 않고 열려 있던 예전 판 화면을 그대로 앞으로 가져왔어요
