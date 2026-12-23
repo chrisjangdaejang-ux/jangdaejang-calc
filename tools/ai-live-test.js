@@ -180,7 +180,13 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   check('채점: 근거 없는 숫자 → num', g.cats.indexOf('num') >= 0, g);
   g = G.grade(x, { live: false, why: 'chat:num', text: '' }, {}); check('채점: 실제 AI 답 아님 → live', g.cats.indexOf('live') >= 0, g);
   g = G.grade(x, { live: true, kind: 'card', text: '취득세' , tools: ['calc_card'] }, {}); check('채점: 메뉴·카드로 끝남', g.cats.indexOf('menu') >= 0, g);
-  g = G.grade(x, { live: true, kind: 'hy', text: '| 취득세 | 표 |\n|---|---|', tools: ['calc_card'] }, {}); check('채점: 표 문법 → shape', g.cats.indexOf('shape') >= 0, g);
+  /* 12/23 #522·v201: 제대로 된 표·제목은 통과, 깨진 표·결론 늦음·날 링크만 shape, 1,200자 넘음은 경고 */
+  g = G.grade(x, { live: true, kind: 'hy', text: '| 취득세 | 표 |\n|---|---|', tools: ['calc_card'] }, {}); check('채점: 제대로 된 표 → shape 아님', g.cats.indexOf('shape') < 0, g);
+  g = G.grade(x, { live: true, kind: 'hy', text: '| 취득세 | 표 |\n| 1 | 2 |', tools: ['calc_card'] }, {}); check('채점: 구분 줄 없는 표 → shape', g.cats.indexOf('shape') >= 0, g);
+  g = G.grade(x, { live: true, kind: 'hy', text: '| 항목 | 값 |\n|---|---|\n| 취득세 | 1 | 2 |', tools: ['calc_card'] }, {}); check('채점: 칸 수 다른 표 → shape', g.cats.indexOf('shape') >= 0, g);
+  g = G.grade(x, { live: true, kind: 'hy', text: '다만 세율은 달라질 수 있어요. 취득세는 계산해 보면 이래요.', tools: ['calc_card'] }, {}); check('채점: 첫 문장 단서 → 결론 늦음', g.fails.some(f => /^결론 늦음/.test(f)) && g.cats.indexOf('shape') >= 0, g);
+  g = G.grade(x, { live: true, kind: 'hy', text: '**핵심**\n취득세는 이래요. ' + '가'.repeat(1300), tools: ['calc_card'] }, {}); check('채점: 1,200자 넘음은 경고만', !g.fails.some(f => /너무 김/.test(f)) && g.warns.some(w => /^김\(/.test(w)), g);
+  g = G.grade(x, { live: true, kind: 'hy', text: '[링크](https://a.b)', tools: ['calc_card'] }, {}); check('채점: 날 링크 문법 → shape', g.cats.indexOf('shape') >= 0, g);
   g = G.grade(Object.assign({}, x, { first: false, checks: [] }), { live: true, kind: 'hy', text: '현금은 얼마 있으세요?', tools: [] }, { prevUser: ['현금 3억 있어'] });
   check('채점: 이미 말한 현금 다시 물음 → reask', g.cats.indexOf('reask') >= 0, g);
   g = G.grade(x, { live: true, kind: 'hy', text: '취득세 꼭 사세요. 직방 보세요', tools: ['calc_card'] }, {}); check('채점: 권유·다른 앱 → ban', g.cats.indexOf('ban') >= 0, g);
