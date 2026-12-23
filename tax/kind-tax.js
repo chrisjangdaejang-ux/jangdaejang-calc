@@ -4,7 +4,8 @@
 (function (root) {
   'use strict';
   const T = () => root.JDJ_TAX, L = () => root.JDJ_LOAN;
-  const won = w => { w = Math.round(w / 10000); const e = Math.floor(w / 10000), m = w % 10000; return (e ? e.toLocaleString('ko-KR') + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + (w ? ' 원' : '0원'); };
+  /* 12/23 화면 시험: 손해 보고 팔면 '차익 -9억 -4,900만 원'처럼 빼기표가 두 번 붙었음 → 빼기표는 맨 앞 한 번만 */
+  const won = w => { if (w < 0 && Math.round(-w / 10000)) return '−' + won(-w); w = Math.round(w / 10000); const e = Math.floor(w / 10000), m = w % 10000; return (e ? e.toLocaleString('ko-KR') + '억' : '') + (m ? (e ? ' ' : '') + m.toLocaleString('ko-KR') + '만' : '') + (w ? ' 원' : '0원'); };
   const pct = r => (Math.round(r * 10000) / 100) + '%';
   const num = el => { const v = parseInt(String(el && el.value || '').replace(/[^\d]/g, ''), 10); return v > 0 ? v : 0; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
