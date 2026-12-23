@@ -1066,6 +1066,8 @@
       if (name === 'parcel_info') { const APc = APC(), pp = APc && (APc.want(t) || APc.parse(t)); if (pp) args = Object.assign({}, args, { addr: pp.addr }); }   // AI 에는 가린 주소 — 조회는 이 기기에서 사용자가 쓴 원래 주소로
       try { if (root.JDJ_ASTAGE) root.JDJ_ASTAGE(STAGE[name] || '자료 확인 중'); } catch (e) {}
       const g = groundArgs(name, args, texts, prior, { today: E.today, bot: (info.turns || []).filter(x => x && x.r === 'b').map(x => String(x.t || '')).slice(-3), G: E.G, ex: { sgg: E.sggList || [], sido: E.sidoList || [] } });
+      /* 주택 외(오피스텔·상가·건물·토지) 취득세는 집 수와 상관없음 — 사용자가 집 수를 말하지 않았다고 되묻지 않게(12/23 운영 '강남 상가 12억 취득세'가 houses 근거 없음으로 ask_user → 표 없는 답) */
+      if (name === 'acq_tax' && /^(offi|comm|building|land|farmland)$/.test(String((args && args.kind) || ''))) { g.miss = (g.miss || []).filter(k => k !== 'houses'); if (g.args) { g.args = Object.assign({}, g.args); delete g.args.houses; } }
       /* calc #385: 주택 매수 대출(loan_limit·afford) — 지역 구분은 대화의 실제 지역에서만(같은 지역이면 그대로), 매매가는 금액 역할대로(예산·보증금·불분명한 금액으로 바꾸지 않음) */
       let fixA = [];
       if (DS && scope && DS.HOUSE_BUY_TOOLS[name]) {
