@@ -46,102 +46,135 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
 <script src="../../assets/tabbar.js?v=11" defer></script>
+<style id="tone">/* 집예보 진한 민트(#087F60) 브랜드 토큰 · [data-theme="blue"] 1줄 복원 보존 */
+:root,[data-theme="mint"]{
+  --brand:#087F60;--brand-strong:#096F55;--brand-soft:#E5F5EF;--brand-line:#B8DDD0;
+  --blue:#087F60;--blue-d:#096F55;--blue-l:#E5F5EF;
+  --bg:#F7F9F8;--surface:#FFFFFF;--surface-muted:#F1F5F3;--line:#E1E8E5;--line2:#EDF2F0;
+  --text:#192D32;--text-sub:#4A5E63;--sub:#32464B;--sub2:#4A5E63;--gray:#F1F5F3;--gray2:#F7F9F8;
+  --up:#C92A2A;--down:#1D4ED8;--warn:#B45309;
+  --focus-ring:rgba(8,127,96,.38);--focus-soft:rgba(8,127,96,.16);
+}
+[data-theme="blue"]{
+  --brand:#1D4ED8;--brand-strong:#1E40AF;--brand-soft:#EFF6FF;--brand-line:#BFDBFE;
+  --blue:#1D4ED8;--blue-d:#1E40AF;--blue-l:#EFF6FF;
+  --bg:#F6F8FC;--surface:#FFFFFF;--surface-muted:#F1F5F9;--line:#E2E8F0;--line2:#EEF2F6;
+  --text:#182230;--text-sub:#475569;--sub:#334155;--sub2:#475569;--gray:#F1F5F9;--gray2:#F8FAFC;
+  --focus-ring:rgba(29,78,216,.38);--focus-soft:rgba(29,78,216,.15);
+}
+body{background:var(--bg);color:var(--text)}
+.brand .bi [fill="#4338CA"]{fill:var(--brand)}
+.jbk{background:rgba(255,255,255,.97)!important;border-bottom:1px solid var(--line)}
+.jbk-btn.jbk-btn{color:var(--brand-strong)!important;border-color:var(--brand-line)!important;background:var(--surface)!important}
+.jbk-btn.jbk-btn:hover{background:var(--brand-soft)!important;border-color:var(--brand)!important}
+</style>
 <style>
-.wrap{max-width:860px;margin:0 auto;padding:18px 16px 60px}
+.wrap{max-width:860px;margin:0 auto;padding:18px 16px calc(88px + env(safe-area-inset-bottom))}
 h1{font-size:clamp(26px,6vw,38px);margin:6px 0 8px}
 .lead{margin:0 0 16px;font-size:16px;color:var(--sub2);word-break:keep-all}
-.swtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--gray);border-radius:14px;padding:5px;margin:4px 0 16px}
+.swtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface-muted);border-radius:14px;padding:5px;margin:4px 0 16px}
 .swtabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border-radius:10px;text-decoration:none;color:var(--sub2);font-weight:800;font-size:16px;line-height:1.25}
-.swtabs a small{font-size:12.5px;font-weight:500;color:#6B7684}
-.swtabs a[aria-current]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.panel{margin:14px 0}
+.swtabs a small{font-size:12.5px;font-weight:500;color:var(--text-sub)}
+.swtabs a[aria-current]{background:#fff;color:var(--brand-strong);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.panel{margin:14px 0;min-width:0;max-width:100%}
 .panel h2 small{display:block;font-size:13.5px;font-weight:500;color:var(--sub2);margin-top:4px;letter-spacing:0}
 .homes{display:flex;flex-wrap:wrap;gap:8px}
 .homes button{font:inherit;font-size:15px;font-weight:700;min-height:48px;padding:6px 14px;border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:12px;cursor:pointer;text-align:left;line-height:1.35}
-.homes button small{display:block;font-size:12.5px;font-weight:500;color:#6B7684}
-.homes button[aria-pressed=true]{background:var(--blue-l);border-color:var(--blue);color:var(--blue-d)}
+.homes button small{display:block;font-size:12.5px;font-weight:500;color:var(--text-sub)}
+.homes button[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong)}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pick .full{grid-column:1/-1}
 .pick label,.lb{display:block;font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px}
 .pick select,.pick input{width:100%;font:inherit;font-size:16px;padding:0 12px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);min-width:0}
-.pick input:focus,.pick select:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(67,56,202,.15)}
+.pick input:focus,.pick select:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--focus-soft)}
 @media(max-width:520px){.pick{grid-template-columns:1fr}}
+.dep-q{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dep-q button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand-strong);cursor:pointer;white-space:nowrap}
+.dep-q button:hover{border-color:var(--brand)}
+.dep-q button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
 .hint{font-size:13.5px;color:var(--sub2);margin-top:4px;line-height:1.5;word-break:keep-all}
 .sres{display:grid;gap:6px;margin-top:8px}
 .sres button{font:inherit;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:48px;cursor:pointer;color:var(--text)}
 .sres button small{display:block;font-size:13.5px;color:var(--sub2)}
 .bands{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .bands button,.chips button,.fl button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 14px;border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:999px;cursor:pointer;white-space:nowrap}
-.bands button[aria-pressed=true],.fl button[aria-pressed=true]{background:var(--blue-l);border-color:var(--blue);color:var(--blue-d)}
+.bands button[aria-pressed=true],.fl button[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
-.chips button span{margin-left:4px;color:#8B95A1}
-.seg2{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--gray);border-radius:12px;padding:4px}
+.chips button span{margin-left:4px;color:var(--text-sub)}
+.seg2{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--surface-muted);border-radius:12px;padding:4px}
 .seg2.c2{grid-template-columns:1fr 1fr}
 .seg2 button{font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:var(--sub2);min-height:44px;padding:4px 8px;border-radius:9px;cursor:pointer;line-height:1.25}
-.seg2 button[aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.seg2 button small{display:block;font-size:12.5px;font-weight:500;color:#6B7684}
-.seg2 button:disabled{color:#B0B8C1;cursor:default}
+.seg2 button[aria-pressed=true]{background:#fff;color:var(--brand-strong);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg2 button small{display:block;font-size:12.5px;font-weight:500;color:var(--text-sub)}
+.seg2 button:disabled{color:#94A3A8;cursor:default}
 .gap{margin-top:14px}
 .more2{margin-top:16px;border-top:1px solid var(--line2);padding-top:4px}
-.more2>summary{display:flex;align-items:center;min-height:48px;font-size:16px;font-weight:800;color:var(--blue);cursor:pointer}
+.more2>summary{display:flex;align-items:center;min-height:48px;font-size:16px;font-weight:800;color:var(--brand-strong);cursor:pointer}
 .sh{font-size:15px;font-weight:900;margin:16px 0 8px}
 .ck{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:600;cursor:pointer}
-.ck input{width:20px;height:20px;flex:none}
+.ck input{width:20px;height:20px;flex:none;accent-color:var(--brand)}
 .ckrow{display:flex;flex-wrap:wrap;gap:4px 16px}
-.mc{margin:8px 0 0;background:var(--gray2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6}
+.mc{margin:8px 0 0;background:var(--surface-muted);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6}
 .mc b{font-variant-numeric:tabular-nums}
 .mc .tot{font-size:16px;font-weight:900}
-.pkw summary{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:800;color:var(--blue);cursor:pointer}
+.pkw summary{display:flex;align-items:center;min-height:44px;font-size:15px;font-weight:800;color:var(--brand-strong);cursor:pointer}
 .pkw[open] summary{margin-bottom:8px}
-#loanNote details summary{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--blue);cursor:pointer}
-.ta-in{background:#FBF8EF;border:1px solid #EFE6CC;border-radius:12px;padding:10px 12px;font-size:14px;color:var(--sub);line-height:1.55;margin:0 0 12px;word-break:keep-all}
-button.go{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:16px;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+#loanNote details summary{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--brand-strong);cursor:pointer}
+.ta-in{background:var(--brand-soft);border:1px solid var(--brand-line);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--brand-strong);line-height:1.55;margin:0 0 12px;word-break:keep-all}
+.cand-notice{margin:8px 0 12px;padding:9px 12px;border-radius:10px;background:var(--surface-muted);font-size:13px;color:var(--text-sub);line-height:1.55;word-break:keep-all}
+.cand-notice b{color:var(--text)}
+button.go{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:16px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+button.go:hover{background:var(--brand-strong)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}
 @media(max-width:640px){.stats{grid-template-columns:1fr 1fr}.stats .st:last-child{grid-column:1/-1}}
-.st{background:var(--gray);border-radius:14px;padding:10px 12px;min-width:0}
-.st.key{background:var(--blue-l)}
+.st{background:var(--surface-muted);border-radius:14px;padding:11px 13px;min-width:0}
+.st.key{background:var(--brand-soft);border:1px solid var(--brand-line)}
+.st.key .k{color:var(--brand-strong)}
 .st .k{font-size:13.5px;color:var(--sub2);font-weight:700}
-.st .v{font-size:19px;font-weight:900;letter-spacing:-.4px;line-height:1.3;word-break:keep-all;font-variant-numeric:tabular-nums}
+.st .v{font-size:19px;font-weight:900;letter-spacing:-.4px;line-height:1.3;word-break:keep-all;font-variant-numeric:tabular-nums;color:var(--text)}
 .st .d{font-size:13px;color:var(--sub2);line-height:1.4;word-break:keep-all}
 @media(max-width:640px){.st .v{font-size:17px}}
-.nt{background:#FBF8EF;border-left:4px solid var(--gold);border-radius:0 12px 12px 0;padding:12px 14px;font-size:14.5px;line-height:1.6;margin:10px 0;word-break:keep-all}
-.nt a{color:var(--blue);font-weight:700}
+.nt{background:#FFF8EC;border-left:4px solid var(--warn);border-radius:0 12px 12px 0;padding:12px 14px;font-size:14.5px;line-height:1.6;margin:10px 0;word-break:keep-all}
+.nt a{color:var(--brand-strong);font-weight:700}
 .rtabs{margin:12px 0 10px}
 .fl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .cards{display:grid;gap:10px}
 .cand{border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;background:#fff;min-width:0}
 .cand h3{margin:0;font-size:18px;font-weight:900;letter-spacing:-.3px;line-height:1.35;overflow-wrap:anywhere}
-.cand h3 .cnt.hf{color:#9A5B00;background:#FFF4DB}
-.cand h3 .cnt{display:inline-block;font-size:13px;font-weight:800;color:var(--pos);background:var(--pos-l);border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:2px}
+.cand h3 .cnt.hf{color:var(--warn);background:#FEF3C7}
+.cand h3 .cnt{display:inline-block;font-size:13px;font-weight:800;color:var(--brand-strong);background:var(--brand-soft);border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:2px}
 .cand .loc{font-size:14px;color:var(--sub2);margin-top:2px;word-break:keep-all}
 .cand .pr{margin:8px 0 2px;font-size:15px;word-break:keep-all}
 .cand .pr b{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
 .cand .pr small{display:block;font-size:13px;color:var(--sub2)}
-.cand .save{font-size:20px;font-weight:900;color:var(--pos)}
+.cand .save{font-size:20px;font-weight:900;color:var(--brand-strong)}
 .gains{list-style:none;padding:0;margin:8px 0 4px;display:flex;flex-wrap:wrap;gap:6px}
-.gains li{font-size:13.5px;font-weight:700;color:var(--blue-d);background:var(--blue-l);border-radius:8px;padding:4px 9px;word-break:keep-all}
-.gains li.sf{color:var(--pos);background:var(--pos-l)}
+.gains li{font-size:13.5px;font-weight:700;color:var(--brand-strong);background:var(--brand-soft);border-radius:8px;padding:4px 9px;word-break:keep-all}
+.gains li.sf{color:var(--brand-strong);background:var(--brand-soft);border:1px solid var(--brand-line)}
 .facts{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:4px;font-size:14px;color:var(--sub);line-height:1.5}
 .facts li{word-break:keep-all;overflow-wrap:anywhere}
 .facts b{color:var(--text)}
-.facts .ref{display:inline-block;font-size:12.5px;font-weight:800;color:#6B7684;border:1px solid #C5CCD6;border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
-.facts .bad{color:var(--neg)}.facts .good{color:var(--pos)}
-.cand .src{font-size:12.5px;color:#6B7684;line-height:1.55;margin:8px 0 0;word-break:keep-all}
-.cand .lk{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px;font-weight:800;color:var(--blue);text-decoration:none}
-.more{display:block;width:100%;min-height:48px;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--blue);cursor:pointer}
+.facts .ref{display:inline-block;font-size:12.5px;font-weight:800;color:var(--text-sub);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:1px}
+.facts .bad{color:var(--up)}.facts .good{color:var(--brand-strong)}
+.cand .src{font-size:12.5px;color:var(--text-sub);line-height:1.55;margin:8px 0 0;word-break:keep-all}
+.cand .lk{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px;font-weight:800;color:var(--brand-strong);text-decoration:none}
+.more{display:block;width:100%;min-height:48px;margin-top:10px;border:1px solid var(--brand-line);border-radius:12px;background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--brand-strong);cursor:pointer}
 .empty{padding:22px 16px;text-align:center;color:var(--sub2);border:1px dashed var(--line);border-radius:14px;background:#fff;font-size:15px;line-height:1.6;word-break:keep-all}
 .note{font-size:13.5px;color:var(--sub2);line-height:1.6;word-break:keep-all}
 .fc h3{font-size:17px;margin:0 0 6px}
-.fc .tagr{font-size:12.5px;font-weight:800;color:#6B7684;border:1px solid #C5CCD6;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:2px}
-table.bt{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
-table.bt td,table.bt th{padding:8px 6px;border-bottom:1px solid var(--line2);text-align:left}
+.fc .tagr{font-size:12.5px;font-weight:800;color:var(--text-sub);border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;margin-top:8px}
+table.bt{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table.bt td,table.bt th{padding:8px 6px;border-bottom:1px solid var(--line2);text-align:left;white-space:nowrap}
+table.bt td:first-child{white-space:normal;word-break:keep-all}
 table.bt td:last-child,table.bt th:last-child{text-align:right;white-space:nowrap}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .acts a,.acts button{display:inline-flex;align-items:center;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--text);font:inherit;font-size:15px;font-weight:800;text-decoration:none;cursor:pointer}
-.acts .main{background:var(--blue);border-color:var(--blue);color:#fff}
+.acts .main{background:var(--brand);border-color:var(--brand);color:#fff}
+.acts .main:hover{background:var(--brand-strong)}
 .disc{font-size:13.5px;color:var(--sub2);line-height:1.7;margin-top:22px;border-top:1px solid var(--line2);padding-top:14px;word-break:keep-all}
 .disc ul{margin:6px 0 0;padding-left:18px}
-.disc a{color:var(--blue)}
+.disc a{color:var(--brand-strong)}
 </style>
 <link rel="stylesheet" href="../../assets/result.css?v=3">
 <script src="../../assets/back.js?v=8" defer></script>
@@ -176,7 +209,7 @@ table.bt td:last-child,table.bt th:last-child{text-align:right;white-space:nowra
   <section class="panel" id="condSec" aria-labelledby="condT">
     <h2 id="condT">조건<small>모든 칸은 넣지 않아도 돼요. 금액은 이 기기에만 저장하고 서버·주소·공유 링크로 보내지 않아요.</small></h2>
     <div class="ta-in" id="taIn" hidden></div>
-    <div class="pick"><div class="full"><label for="dep">지금 내 보증금 (만원)</label><input id="dep" inputmode="numeric" placeholder="예: 60,000"><div class="hint" id="depH"></div></div></div>
+    <div class="pick"><div class="full"><label for="dep">지금 내 보증금 (만원)</label><input id="dep" inputmode="numeric" placeholder="예: 60,000"><div class="dep-q" id="depQuick" role="group" aria-label="보증금 빠른 선택"><button type="button" data-dep="10000" aria-pressed="false">전세 1억</button><button type="button" data-dep="30000" aria-pressed="false">전세 3억</button><button type="button" data-dep="50000" aria-pressed="false">전세 5억</button></div><div class="hint" id="depH"></div></div></div>
     <div class="gap"><span class="lb" id="kindL">집 형태</span><div class="seg2" id="kind" role="group" aria-labelledby="kindL"></div></div>
     <div class="pick gap"><div class="full"><label for="band">평형</label><select id="band"></select><div class="hint">방 개수 자료는 없어서 평형(전용면적)으로 골라요.</div></div></div>
     <div class="gap"><span class="lb" id="modeL">찾을 곳</span><div class="seg2 c2" id="mode" role="group" aria-labelledby="modeL"></div></div>
@@ -350,7 +383,7 @@ function moveHint(){ const v = $('moveAt').value; $('moveAtH').textContent = v &
 function drawCmode(){ $('cmode').querySelectorAll('[data-c]').forEach(b => { b.setAttribute('aria-pressed', S.cmode === b.dataset.c); b.onclick = () => { S.cmode = S.cmode === b.dataset.c ? '' : b.dataset.c; drawCmode(); }; }); }
 function hhHint(){ const v = $('hh').value; $('hhH').textContent = v === 'elem' ? '초등학교는 학구도로 배정돼 거리 자료로 알 수 없어요. 중학교 학군 지표를 조금 더 무겁게 봐요.' : v === 'mid' || v === 'high' ? '가까운 중학교 학군 지표를 두 배로 무겁게 봐요.' : v === 'newly' ? '신혼부부 전세대출 정보도 함께 보여 드려요.' : ''; }
 
-function depHint(){ const v = num($('dep').value); $('depH').textContent = v ? won(v) : ''; }
+function depHint(){ const v = num($('dep').value); $('depH').textContent = v ? won(v) : ''; document.querySelectorAll('#depQuick [data-dep]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.dep === v))); }
 function jlHint(){ const v = num($('jl').value); $('jlH').textContent = v ? won(v) : ''; }
 function fmtIn(el, after){ el.addEventListener('input', () => { const v = num(el.value); el.value = v ? v.toLocaleString() : ''; after(); }); }
 const BANDS = ['', '40㎡ 이하', '49㎡대', '59㎡대', '74㎡대', '84㎡대', '99㎡대', '114㎡대', '135㎡대'];
@@ -532,6 +565,7 @@ function draw(){
   const list = S.tab === 'better' ? T.filt(better, S.need) : (L.O.safeOnly ? cheap.filter(r => r.safe === true) : cheap);
   const curTxt = cur && cur.med > 0 ? `${won(cur.med)}` : '자료 부족';
   let x = `<div class="panel"><h2>결과<small>${esc(L.sc.how)} · ${esc(T.KIND[L.kind].label)} ${esc(L.band || '모든 평형')}</small></h2>
+    <p class="cand-notice"><b>실거래 기반 추천 후보예요.</b> 지금 당장 계약 가능한 매물 목록이 아니라 국토교통부 전월세 실거래 기준 후보예요(30일 신고 기한으로 최근 수치는 달라질 수 있어요). 실제 계약 가능 매물은 중개사·현장에서 확인해 주세요.</p>
     <section class="rf-v" aria-label="결론"><div class="rf-k">내 예산 ${esc(won(L.budget))}으로 찾은 곳</div>
       <div class="rf-big"><b class="num">${better.length.toLocaleString()}곳</b><span class="rf-chg">예산 근처 더 나은 집</span></div>
       <p class="rf-one">같은 보증금으로 더 나은 집 ${better.length.toLocaleString()}곳, 같은 조건에 더 싼 집 ${cheap.length.toLocaleString()}곳이 있어요.</p></section>
@@ -595,10 +629,10 @@ async function runBuy(){
   for (const g of gs) { const [P, TG] = await Promise.all([dataJ('price/' + g + '.json'), dataJ('today/g/' + g + '.json')]); all.push(...T.buyFit(P, g, LN, M, L.sc.list, L.band, L.dep, cash, inc, TG)); }
   T.buySort(all);
   if (!all.length) { out.innerHTML = `<p class="note" style="margin-top:10px">지금 입력으로는 이 지역 ${esc(L.band || '')} 아파트 가운데 살 수 있는 단지가 없어요(보증금 + 현금 ${esc(won(L.dep + cash))}, 연소득 ${inc ? esc(won(inc)) : '미입력'}).</p>`; return; }
-  const top = all.slice(0, 5), b = top[0];
+  const top = all.slice(0, 5), b = top[0], fvOn = !!(window.JDJ_FV_ON && window.JDJ_FV_ON());
   out.innerHTML = `<p style="font-size:18px;font-weight:900;margin:12px 0 4px">전세 보증금 + 대출로 살 수 있는 단지 ${all.length.toLocaleString()}곳</p>
-    <table class="bt"><thead><tr><th>단지</th><th>시세</th><th>대출</th></tr></thead><tbody>${top.map(r => `<tr><td>${esc(r.d + ' ' + r.a + ' ' + r.b)}${r.fv != null ? `<br><small class="note">미래가치 ${r.fv}점</small>` : ''}</td><td>${esc(won(r.price))}</td><td>${esc(won(r.L))}</td></tr>`).join('')}</tbody></table>
-    <p class="note">대출 한도·필요 현금은 내 집 마련 계산기와 같은 규칙(무주택, ${esc({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' }[b.grp] || '')}, 금리 연 ${b.rate}% 가정)으로 계산했어요. 시세는 국토교통부 매매 실거래 최근 3개월 중간값이에요. 미래가치 점수는 공개 자료로 따져 본 참고 점수예요.</p>
+    <div class="tbl"><table class="bt"><thead><tr><th>단지</th><th>시세</th><th>대출</th></tr></thead><tbody>${top.map(r => `<tr><td>${esc(r.d + ' ' + r.a + ' ' + r.b)}${fvOn && r.fv != null ? `<br><small class="note">미래가치 ${r.fv}점</small>` : ''}</td><td>${esc(won(r.price))}</td><td>${esc(won(r.L))}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note">대출 한도·필요 현금은 내 집 마련 계산기와 같은 규칙(무주택, ${esc({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' }[b.grp] || '')}, 금리 연 ${b.rate}% 가정)으로 계산했어요. 시세는 국토교통부 매매 실거래 최근 3개월 중간값이에요.${fvOn ? ' 미래가치 점수는 공개 자료로 따져 본 참고 점수예요.' : ''}</p>
     <div class="acts"><a href="${BASE}buy/" data-track="tsw_to_buy">내 집 마련 계산기에서 자세히 ›</a><a href="${BASE}mine/calendar/#ta" data-track="tsw_to_calendar">전세 만기 알림 받기 ›</a></div>`;
 }
 
@@ -640,6 +674,7 @@ async function init(){
   if (!IX){ $('homeNow').textContent = '자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
   fillSido(); drawHomes(); drawBand(); drawKind(); drawMode(); drawSrc();
   fmtIn($('dep'), () => { depHint(); jlHint(); }); fmtIn($('jl'), jlHint);
+  if ($('depQuick')) $('depQuick').addEventListener('click', e => { const b = e.target.closest('[data-dep]'); if (!b) return; const v = +b.dataset.dep || 0; $('dep').value = v ? v.toLocaleString() : ''; depHint(); jlHint(); });
   ['cash2', 'rentMax', 'lo', 'hi', 'mv', 'ageMax', 'inc2'].forEach(id => fmtIn($(id), () => { if (id === 'cash2') $('cash2H').textContent = num($('cash2').value) ? won(num($('cash2').value)) : ''; }));
   optLoad(); drawCmode(); hhHint();
   const lw = () => { $('loanW').hidden = !$('useLoan').checked; }; $('useLoan').onchange = lw; lw();

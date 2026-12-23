@@ -50,95 +50,124 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/aplus.css?v=50">
+<style id="tone">/* 집예보 진한 민트(#087F60) 브랜드 토큰 · [data-theme="blue"] 1줄 복원 보존 */
+:root,[data-theme="mint"]{
+  --brand:#087F60;--brand-strong:#096F55;--brand-soft:#E5F5EF;--brand-line:#B8DDD0;
+  --blue:#087F60;--blue-d:#096F55;--blue-l:#E5F5EF;
+  --bg:#F7F9F8;--surface:#FFFFFF;--surface-muted:#F1F5F3;--line:#E1E8E5;--line2:#EDF2F0;
+  --text:#192D32;--text-sub:#4A5E63;--sub:#32464B;--sub2:#4A5E63;--gray:#F1F5F3;--gray2:#F7F9F8;
+  --up:#C92A2A;--down:#1D4ED8;--warn:#B45309;
+  --focus-ring:rgba(8,127,96,.38);--focus-soft:rgba(8,127,96,.16);
+}
+[data-theme="blue"]{
+  --brand:#1D4ED8;--brand-strong:#1E40AF;--brand-soft:#EFF6FF;--brand-line:#BFDBFE;
+  --blue:#1D4ED8;--blue-d:#1E40AF;--blue-l:#EFF6FF;
+  --bg:#F6F8FC;--surface:#FFFFFF;--surface-muted:#F1F5F9;--line:#E2E8F0;--line2:#EEF2F6;
+  --text:#182230;--text-sub:#475569;--sub:#334155;--sub2:#475569;--gray:#F1F5F9;--gray2:#F8FAFC;
+  --focus-ring:rgba(29,78,216,.38);--focus-soft:rgba(29,78,216,.15);
+}
+body{background:var(--bg);color:var(--text)}
+.brand .bi [fill="#4338CA"]{fill:var(--brand)}
+.jbk{background:rgba(255,255,255,.97)!important;border-bottom:1px solid var(--line)}
+.jbk-btn.jbk-btn{color:var(--brand-strong)!important;border-color:var(--brand-line)!important;background:var(--surface)!important}
+.jbk-btn.jbk-btn:hover{background:var(--brand-soft)!important;border-color:var(--brand)!important}
+</style>
 <style>
-.wrap{max-width:1040px;margin:0 auto;padding:22px 16px 40px}
-.eye{font-size:14px;font-weight:800;color:#7D6210;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding:22px 16px calc(88px + env(safe-area-inset-bottom))}
+.eye{font-size:14px;font-weight:800;color:var(--brand-strong);margin:0}
 h1{font-size:clamp(26px,6.4vw,32px);margin:2px 0 8px;letter-spacing:-.6px}
 .lead{margin:0 0 16px;font-size:16px;color:var(--sub2);line-height:1.6;max-width:640px;word-break:keep-all}
 .lay{display:flex;flex-direction:column}
 .lay.need .side{order:-1}
 @media(min-width:960px){.lay,.lay.need{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:24px;align-items:start}.lay.need .side{order:0}}
-.sec{margin:0 0 18px}
+.sec{margin:0 0 18px;min-width:0;max-width:100%}
 .sec>h2{font-size:19px;font-weight:900;letter-spacing:-.4px;margin:0 0 10px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .sec>h2 small{font-size:13.5px;font-weight:500;color:var(--sub2)}
-.card{border:1px solid var(--line);border-radius:18px;padding:16px;background:#fff;box-shadow:0 2px 8px rgba(25,31,40,.04)}
+.card{border:1px solid var(--line);border-radius:18px;padding:16px;background:var(--surface);box-shadow:0 2px 8px rgba(25,45,50,.04);min-width:0;max-width:100%}
 .flt{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .flt button{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:14.5px;font-weight:800;color:var(--sub);cursor:pointer}
-.flt button[aria-pressed=true]{border-color:var(--blue);background:var(--blue-l);color:var(--blue)}
+.flt button[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-strong)}
 .mon{margin:18px 0 8px;font-size:15px;font-weight:900;color:var(--sub)}
 .mon:first-child{margin-top:0}
 .ev{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line2)}
 .ev:last-child{border-bottom:0}
-.dt{flex:none;width:58px;border-radius:14px;background:var(--creamc);border:1px solid var(--creamb);text-align:center;padding:7px 0 6px}
+.dt{flex:none;width:58px;border-radius:14px;background:var(--brand-soft);border:1px solid var(--brand-line);text-align:center;padding:7px 0 6px}
 .dt b{display:block;font-size:22px;font-weight:900;line-height:1.1;color:var(--text);font-variant-numeric:tabular-nums}
-.dt small{display:block;font-size:12.5px;color:#8A6A12;font-weight:800}
-.ev.now .dt{background:var(--neg-l);border-color:#F6C9B5}.ev.now .dt small{color:var(--neg)}
+.dt small{display:block;font-size:12.5px;color:var(--brand-strong);font-weight:800}
+.ev.now .dt{background:var(--neg-l);border-color:#F6C9B5}.ev.now .dt small{color:var(--up)}
 .ev .tx{flex:1;min-width:0}
-.ev .tg{display:inline-block;font-size:12.5px;font-weight:800;border-radius:6px;padding:1px 7px;margin:0 4px 3px 0;background:var(--gray);color:var(--sub2);white-space:nowrap}
-.ev .tg.dd{background:#FBF3DC;color:#8A6A12}.ev.now .tg.dd{background:var(--neg-l);color:var(--neg)}
+.ev .tg{display:inline-block;font-size:12.5px;font-weight:800;border-radius:6px;padding:1px 7px;margin:0 4px 3px 0;background:var(--surface-muted);color:var(--sub2);white-space:nowrap}
+.ev .tg.dd{background:var(--brand-soft);color:var(--brand-strong)}.ev.now .tg.dd{background:var(--neg-l);color:var(--up)}
+.ev .tg.legal{background:#FEF3C7;color:var(--warn)}
+.ev .tg.rec{background:var(--brand-soft);color:var(--brand-strong);border:1px solid var(--brand-line)}
 .ev .tt{display:block;font-size:16px;font-weight:900;line-height:1.45;word-break:keep-all}
 .ev .nm{display:block;font-size:13.5px;color:var(--sub2);margin:1px 0 0}
 .ev .ss{display:block;font-size:14.5px;color:var(--sub);line-height:1.6;margin-top:4px;word-break:keep-all}
-.ev .pp{display:block;font-size:14.5px;color:#8A6A12;font-weight:700;line-height:1.55;margin-top:4px;word-break:keep-all}
-.ev .est{display:block;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--gray2);font-size:14px;line-height:1.55;color:var(--sub)}
+.ev .pp{display:block;font-size:14.5px;color:var(--warn);font-weight:700;line-height:1.55;margin-top:4px;word-break:keep-all}
+.ev .est{display:block;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--surface-muted);font-size:14px;line-height:1.55;color:var(--sub)}
 .ev .est b{color:var(--text)}
 .ev .sr{display:block;font-size:12.5px;color:var(--sub2);margin-top:4px;line-height:1.55;overflow-wrap:anywhere}
 .ev .sr a{color:var(--sub2)}
-.ev .go{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:800;color:var(--blue);text-decoration:none}
-.hm{border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 10px}
+.ev .go{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:800;color:var(--brand-strong);text-decoration:none}
+.lease-links{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.lease-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand-strong);font-size:13.5px;font-weight:800;text-decoration:none;white-space:nowrap}
+.hm{border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 10px;background:var(--surface)}
 .hm:last-child{margin-bottom:0}
 .hm h3{margin:0 0 2px;font-size:16.5px;font-weight:900;word-break:keep-all}
 .hm .lc{margin:0 0 8px;font-size:13.5px;color:var(--sub2)}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 10px}
 .seg button{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--sub);cursor:pointer}
-.seg button[aria-pressed=true]{border-color:var(--blue);background:var(--blue-l);color:var(--blue)}
+.seg button[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-strong)}
 .fl{display:block;margin:0 0 10px}
 .fl span{display:block;font-size:14px;font-weight:800;color:var(--sub);margin:0 0 4px}
 .fl small{display:block;font-size:13px;color:var(--sub2);margin:3px 0 0;line-height:1.5}
-.fl input{width:100%;box-sizing:border-box;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:16px;background:#fff}
+.fl input,.fl select{width:100%;box-sizing:border-box;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:16px;background:#fff;color:var(--text)}
+.fl input:focus,.fl select:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--focus-soft)}
 .hn{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .hn button{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--sub);cursor:pointer}
-.hn button[aria-pressed=true]{border-color:var(--blue);background:var(--blue-l);color:var(--blue)}
-.save{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-size:16px;font-weight:900;cursor:pointer;margin:6px 0 0}
-.msg{margin:8px 0 0;font-size:14px;line-height:1.55;color:var(--sub2)}.msg.ok{color:var(--pos)}.msg.err{color:var(--neg)}
-.mail{background:var(--creamc);border-color:var(--creamb)}
-.mail p{margin:0 0 8px;font-size:15px;color:var(--sub);line-height:1.6;word-break:keep-all}
-.mail a.btn2{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:#fff;border:1.5px solid var(--blue);color:var(--blue);font-weight:900;text-decoration:none;font-size:15.5px}
+.hn button[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-strong)}
+.save{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:inherit;font-size:16px;font-weight:900;cursor:pointer;margin:6px 0 0}
+.save:hover{background:var(--brand-strong)}
+.msg{margin:8px 0 0;font-size:14px;line-height:1.55;color:var(--sub2)}.msg.ok{color:var(--brand-strong)}.msg.err{color:var(--up)}
+.mail{background:var(--brand-soft);border-color:var(--brand-line)}
+.mail p{margin:0 0 8px;font-size:15px;color:var(--text);line-height:1.6;word-break:keep-all}
+.mail a.btn2{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:#fff;border:1.5px solid var(--brand);color:var(--brand-strong);font-weight:900;text-decoration:none;font-size:15.5px}
 .empty{padding:20px 16px;border-radius:16px;border:1px dashed var(--line);text-align:center;color:var(--sub);line-height:1.65;font-size:15px}
-.empty a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 14px;margin:10px 4px 0;border-radius:12px;background:var(--blue-l);color:var(--blue);font-weight:800;text-decoration:none}
+.empty a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 14px;margin:10px 4px 0;border-radius:12px;background:var(--brand-soft);color:var(--brand-strong);font-weight:800;text-decoration:none}
 .note{margin:14px 0 0;font-size:13px;color:var(--sub2);line-height:1.65}
-.ta{margin:12px 0 0;padding:12px;border-radius:14px;background:var(--creamc);border:1px solid var(--creamb)}
-.ta h4{margin:0 0 4px;font-size:15.5px;font-weight:900}
+.ta{margin:12px 0 0;padding:12px;border-radius:14px;background:var(--brand-soft);border:1px solid var(--brand-line)}
+.ta h4{margin:0 0 4px;font-size:15.5px;font-weight:900;color:var(--brand-strong)}
 .ta .sm{font-size:13px;color:var(--sub2);line-height:1.55;margin:2px 0 8px}
 .ta .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-.ta .chips button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-.ta select,.ta input[type=text]{width:100%;box-sizing:border-box;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font:inherit;font-size:15.5px;background:#fff;margin:0 0 8px}
+.ta .chips button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--brand-line);background:#fff;color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.ta select,.ta input[type=text]{width:100%;box-sizing:border-box;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font:inherit;font-size:15.5px;background:#fff;color:var(--text);margin:0 0 8px}
 .ta .seg{margin:0 0 8px}
 .ck{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer}
-.ck input{width:22px;height:22px;accent-color:var(--blue);flex:none;margin:0}
-.dv{border-top:1px dashed var(--creamb);margin:8px 0 0;padding:8px 0 0}
+.ck input{width:22px;height:22px;accent-color:var(--brand);flex:none;margin:0}
+.dv{border-top:1px dashed var(--brand-line);margin:8px 0 0;padding:8px 0 0}
 .dv small{display:block;font-size:12.5px;color:var(--sub2);line-height:1.5}
-.tr{border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px;background:#fff}
+.tr{border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px;background:var(--surface);min-width:0;max-width:100%}
 .tr:last-child{margin-bottom:0}
 .tr h3{margin:0 0 2px;font-size:17px;font-weight:900}
-.tr h4{margin:14px 0 6px;font-size:15px;font-weight:900;color:var(--sub)}
+.tr h4{margin:14px 0 6px;font-size:15px;font-weight:900;color:var(--brand-strong)}
 .tr ul{margin:0;padding:0 0 0 18px;font-size:14.5px;line-height:1.65}
-.tr .big{font-size:16px;font-weight:900;color:var(--pos);margin:6px 0 2px}
-.tr .nt{font-size:14px;line-height:1.6;color:var(--sub);background:var(--gray2);border-radius:10px;padding:9px 11px;margin:6px 0 0;word-break:keep-all}
-.tr .nt a{color:var(--blue);font-weight:800}
+.tr .big{font-size:16px;font-weight:900;color:var(--brand-strong);margin:6px 0 2px}
+.tr .nt{font-size:14px;line-height:1.6;color:var(--sub);background:var(--surface-muted);border-radius:10px;padding:9px 11px;margin:6px 0 0;word-break:keep-all}
+.tr .nt a{color:var(--brand-strong);font-weight:800}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 .tr table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:4px 0 0}
-.tr th,.tr td{padding:7px 4px;border-bottom:1px solid var(--line2);text-align:right}
-.tr th:first-child,.tr td:first-child{text-align:left}
+.tr th,.tr td{padding:7px 6px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+.tr th:first-child,.tr td:first-child{text-align:left;white-space:normal;word-break:keep-all}
 .tr th{font-size:12.5px;color:var(--sub2);font-weight:700}
 .tr .ref{font-size:12.5px;color:var(--sub2);line-height:1.55;margin:6px 0 0}
 
 .note a{color:var(--sub2)}
-.pvf{margin:10px 0 0;padding:12px;border-radius:14px;background:#F7F4FF;border:1px solid #E4DCFA}
-.pvf h4{margin:0 0 4px;font-size:15.5px;font-weight:900}
+.pvf{margin:10px 0 0;padding:12px;border-radius:14px;background:var(--brand-soft);border:1px solid var(--brand-line)}
+.pvf h4{margin:0 0 4px;font-size:15.5px;font-weight:900;color:var(--brand-strong)}
 .pvf .sm{font-size:13px;color:var(--sub2);line-height:1.55;margin:2px 0 8px}
 .pvf .seg{grid-template-columns:repeat(3,1fr);margin:0 0 6px}
 .pvf .seg button{font-size:14px;min-height:44px}
-.pvf .auto{display:block;font-size:12.5px;color:#5B3FB0;font-weight:700;margin:0 0 8px}
+.pvf .auto{display:block;font-size:12.5px;color:var(--brand-strong);font-weight:700;margin:0 0 8px}
 </style>
 <script src="../../assets/back.js?v=8" defer></script>
 </head>
@@ -316,14 +345,19 @@ function drawEvents(){
     return;
   }
   let mon = '', h = '';
+  if (FLT === 'all' || FLT === 'lease') {
+    h += `<div class="lease-links" aria-label="임대차 보호 바로가기"><a href="${BASE}jeonse/safety/" data-track="cal_to_jsafe">전세 안전 점검 ›</a><a href="${BASE}jeonse/checklist/" data-track="cal_to_jcheck">전입신고·확정일자·보증보험 체크리스트 ›</a><a href="${BASE}switch/rent/" data-track="cal_to_tswitch">전세 갈아타기 ›</a></div>`;
+  }
+  const LEGAL_K = { renewO: 1, renewC: 1, end: 1, rent: 1, move: 1 }, REC_K = { ta: 1, tchk: 1, tins: 1 };
   shown.forEach(e => {
     const m = e.d.slice(0, 7);
     if (m !== mon) { mon = m; h += `<div class="mon">${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월</div>`; }
     const live = e.start && e.start <= t && e.d >= t, past = e.d < t;
     const dd = e.sub === 'new' ? `새 공고 · ${C.ko(e.d)}` : e.sub === 'ta' ? (e.dd > 0 ? `${e.dd}일 뒤 알림` : '이번 알림') : past ? (e.end && e.end >= t ? `${C.ko(e.end)}까지` : '지났어요') : live ? `진행 중 · ${e.dd === 0 ? '오늘 마감' : `${e.dd}일 남음`}` : e.dd === 0 ? '오늘' : `${e.dd}일 뒤`;
     const span = e.start && e.start !== e.d ? `${C.ko(e.start)}~${C.ko(e.d)}` : e.end && e.end !== e.d && e.k !== 'rent' && e.sub !== 'new' && e.sub !== 'ta' ? `${C.ko(e.d)}~${C.ko(e.end)}` : '';
+    const dRole = LEGAL_K[e.k] ? '<span class="tg legal">법적 기한</span>' : REC_K[e.k] ? '<span class="tg rec">사전 권장</span>' : '';
     h += `<div class="ev${live || (e.dd >= 0 && e.dd <= 7) ? ' now' : ''}"><div class="dt"><b>${+e.d.slice(8, 10)}</b><small>${C.dow(e.d)}요일</small></div><div class="tx">
-      <span class="tg dd">${esc(dd)}</span><span class="tg">${esc(KINDS[kindOf(e.k)])}</span>${span ? `<span class="tg">${esc(span)}</span>` : ''}
+      <span class="tg dd">${esc(dd)}</span><span class="tg">${esc(KINDS[kindOf(e.k)])}</span>${dRole}${span ? `<span class="tg">${esc(span)}</span>` : ''}
       <span class="tt">${esc(e.t)}</span>${e.name && e.k !== 'cy' ? `<span class="nm">${esc(e.name)}</span>` : ''}${e.sample ? '<span class="nm">집을 가진 분 모두에게 해당하는 날짜예요</span>' : ''}
       <span class="ss">${esc(e.s)}</span>${e.p ? `<span class="pp">${esc(e.p)}</span>` : ''}${estHtml(e)}
       ${e.u ? `<a class="go" href="${esc(e.u)}" target="_blank" rel="noopener">청약홈 공고 보기 ›</a>` : ''}${e.go ? `<a class="go" href="${BASE}${esc(e.go)}">갈아타기 손익 계산 ›</a>` : ''}${srcHtml(e)}${moveCta(e, t)}</div></div>`;
@@ -528,17 +562,17 @@ async function drawTa(){
         if (!R) x += `<p class="ref">매수 비교는 아파트로만 계산해요.</p>`;
         else if (!R.length) x += `<p class="ref">지금 입력으로는 희망 지역 ${esc(T.band || '')} 아파트 가운데 살 수 있는 단지가 없어요(보증금 + 현금 ${esc(C.won(dep + (ME.cash || 0)))}, 연소득 ${ME.inc ? esc(C.won(ME.inc)) : '미입력'}).</p>`;
         else {
-          const opp = ME.opp == null ? 3 : +ME.opp, top = R.slice(0, 5), N = R.length, LN = window.JDJ_LOAN;
-          x += `<p class="big">전세 보증금 + 대출로 살 수 있는 단지 ${N}곳</p><table><thead><tr><th>단지</th><th>시세</th><th>대출</th><th>미래가치</th></tr></thead><tbody>${top.map((r, i) => `<tr><td>${esc(r.d + ' ' + r.a)}</td><td>${esc(C.won(r.price))}</td><td>${esc(C.won(r.L))}</td><td>${r.fv == null ? '-' : r.fv + '점 · ' + (i + 1) + '위'}</td></tr>`).join('')}</tbody></table>`;
+          const opp = ME.opp == null ? 3 : +ME.opp, top = R.slice(0, 5), N = R.length, LN = window.JDJ_LOAN, fvOn = !!(window.JDJ_FV_ON && window.JDJ_FV_ON());
+          x += `<p class="big">전세 보증금 + 대출로 살 수 있는 단지 ${N}곳</p><div class="tbl"><table><thead><tr><th>단지</th><th>시세</th><th>대출</th>${fvOn ? '<th>미래가치</th>' : ''}</tr></thead><tbody>${top.map((r, i) => `<tr><td>${esc(r.d + ' ' + r.a)}</td><td>${esc(C.won(r.price))}</td><td>${esc(C.won(r.L))}</td>${fvOn ? `<td>${r.fv == null ? '-' : r.fv + '점 · ' + (i + 1) + '위'}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
           const b = top[0], intr = Math.round(b.L * b.c.rate / 100 / 12), cashIn = Math.max(0, b.cashUse), oppBuy = Math.round(cashIn * opp / 100 / 12), oppJ = Math.round(dep * opp / 100 / 12);
           let tax = null; try { const gi = window.JDJ_GONGSI ? await JDJ_GONGSI.get({ code: b.g, dong: b.d, jibun: b.j, apt: b.a, band: b.b }) : null; if (gi && gi.v > 0 && window.JDJ_TAX) tax = Math.round(JDJ_TAX.propertyTax({ price: gi.v * 10000, one: true }).total / 10000 / 12); } catch (e) {}
-          x += `<p class="ref" style="margin-top:8px"><b>한 달 비용 비교(참고)</b> — 미래가치 점수 1위 후보 ${esc(b.a)} 기준</p><table><tbody>
+          x += `<p class="ref" style="margin-top:8px"><b>한 달 비용 비교(참고)</b> — ${fvOn ? '미래가치 점수 1위 ' : '대표 '}후보 ${esc(b.a)} 기준</p><div class="tbl"><table><tbody>
             <tr><td>매수: 대출 이자(연 ${b.c.rate}% 가정)</td><td>${esc(C.won(intr))}</td></tr>
             <tr><td>매수: 보유세(재산세, 1주택 기준)</td><td>${tax == null ? '공시가격 자료 없음' : esc(C.won(tax))}</td></tr>
             <tr><td>매수: 넣은 내 돈 기회비용(연 ${opp}%)</td><td>${esc(C.won(oppBuy))}</td></tr>
             <tr><td><b>매수 합계</b></td><td><b>${esc(C.won(intr + (tax || 0) + oppBuy))}</b></td></tr>
-            <tr><td>전세: 보증금 기회비용(연 ${opp}%)</td><td>${esc(C.won(oppJ))}</td></tr></tbody></table>
-            <p class="ref">대출 한도·필요 현금은 내 집 마련 계산기와 같은 규칙(무주택, ${esc({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' }[b.c.g] || '')} 기준)으로 계산했어요. 원금 상환·집값 변화·취득세는 한 달 비용에 넣지 않았어요. 미래가치 점수는 공개 자료로 따져 본 참고 점수예요. 기회비용 금리는 예금 이자 정도로 가정한 값이에요. <a href="${BASE}buy/" data-track="ta_to_buy">내 집 마련 계산기에서 자세히 ›</a></p>`;
+            <tr><td>전세: 보증금 기회비용(연 ${opp}%)</td><td>${esc(C.won(oppJ))}</td></tr></tbody></table></div>
+            <p class="ref">대출 한도·필요 현금은 내 집 마련 계산기와 같은 규칙(무주택, ${esc({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' }[b.c.g] || '')} 기준)으로 계산했어요. 원금 상환·집값 변화·취득세는 한 달 비용에 넣지 않았어요.${fvOn ? ' 미래가치 점수는 공개 자료로 따져 본 참고 점수예요.' : ''} 기회비용 금리는 예금 이자 정도로 가정한 값이에요. <a href="${BASE}buy/" data-track="ta_to_buy">내 집 마련 계산기에서 자세히 ›</a></p>`;
         }
       }
     }
