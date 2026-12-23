@@ -1,7 +1,7 @@
 /* 집예보 공용 광고 칸 (assets/ad-slot.js) — 위치 계획: docs/ad_slots.md · 광고 상품: /ad/
    페이지에 넣는 법
      <div data-ad-slot="mine_end" data-ad-cat="mine" data-ad-after="#res" hidden></div>
-     <script src="assets/ad-slot.js?v=8" defer></script>
+     <script src="assets/ad-slot.js?v=9" defer></script>
    - data-ad-slot  : 칸 이름(docs/ad_slots.md 표의 slot id)
    - data-ad-cat   : 화면 종류(아래 CATS) — 받을 수 있는 업종과 집예보 안내 광고를 정함
    - data-ad-skip-if : 이 선택자가 보이면 칸을 숨김(예: 모닝 브리핑 전용 광고 자리가 그날 광고로 채워졌을 때)
@@ -198,7 +198,11 @@
       + '.jas-house .jas-c{border-color:#D4D1F5;box-shadow:0 1px 6px rgba(67,56,202,.06)}.jas-house .jas-c:hover{border-color:#4338CA}'
       + '.jas-tag.jas-own{background:#4338CA;border-color:#4338CA;color:#fff}'
       + '.jas-house [data-ad-id="house_brief"]{background:#FFF9EA;border-color:#EED9A4}.jas-house [data-ad-id="house_brief"]:hover{border-color:#D9B95C}'
-      + '.jas-house [data-ad-id="house_brief"] .jas-ic{background:#FFE7A8}.jas-house [data-ad-id="house_brief"] .jas-ic svg{stroke:#9A6B00}';
+      + '.jas-house [data-ad-id="house_brief"] .jas-ic{background:#FFE7A8}.jas-house [data-ad-id="house_brief"] .jas-ic svg{stroke:#9A6B00}'
+      /* 12/23 화면 잘림 검사: 제목('우리 집 집값 예보 — 지금과 앞으로')이 휴대폰 보통 글자에서도 '…'로 잘렸음 → 두 줄까지 접고, 칸 높이는 '최소'로(큰 글씨면 칸이 늘어남) */
+      + '.jas .jas-c{height:auto;min-height:76px;padding-top:8px;padding-bottom:8px}.jas.jas-top{height:auto;min-height:58px}.jas .jas-c.jas-bar{min-height:58px;padding-top:6px;padding-bottom:6px}'
+      + '.jas .jas-t b{white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;word-break:keep-all}'
+      + '.jas .jas-h small{white-space:normal;text-overflow:clip}';
     document.head.appendChild(st);
   })();
   /* 모닝 브리핑 권유(assets/brief-cta.js): 광고 칸이 있는 화면이면 함께 불러옴(맞춤 권유·바닥 띠·누름 기록) */

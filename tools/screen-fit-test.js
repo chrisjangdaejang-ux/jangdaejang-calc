@@ -16,6 +16,7 @@ const WIDTHS = (process.env.WIDTHS || (FULL ? '360,390,412,1280' : '360,412,1280
 const SCALES = (process.env.SCALES || (FULL ? '1,1.3,1.6' : '1,1.6')).split(',').map(Number);
 const OUT = process.env.SCREEN_FIT_OUT || '/tmp/page-sweep/screen-fit.json';
 const SHOTS = process.env.SCREEN_FIT_SHOTS || '';
+const MUST_FIT = /(^|>)(button|a)[.#>]|(^|>)(button|a)$|jas-t|jas-h|h2-act/;   // 보통 글자에서 잘리면 안 되는 곳(단추·안내 띠 제목·홈 바로 가기 단추)
 const MEMO = new Map();
 const gs = f => { if (!JD) return null; if (MEMO.has(f)) return MEMO.get(f); let b = null; for (const ref of ['FETCH_HEAD', 'HEAD']) { try { b = execFileSync('git', ['-C', JD, 'show', ref + ':' + f], { maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] }); break; } catch (e) {} } MEMO.set(f, b); return b; };
 const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -164,6 +165,8 @@ const sleep = ms => new Promise(ok => setTimeout(ok, ms));
         await p.evaluate(() => { window.dispatchEvent(new Event('resize')); }).catch(() => {});
         await sleep(400);
         const m = await p.evaluate(MEASURE, w).catch(e => ({ W: w, warns: [], fails: [{ t: '④ 검사 오류', txt: e.message.slice(0, 80) }] }));
+        /* 12/23: 보통 글자(100%) 휴대폰에서 안내 띠 제목·단추 글자가 '…'로 잘리면 실패(대표가 보는 그대로 잘림) — 긴 단지 이름 목록(.nm) 같은 의도된 줄임은 주의로 둠 */
+        if (sc === 1 && w < 600) for (let i = m.warns.length - 1; i >= 0; i--) { const f = m.warns[i]; if (/… 표시/.test(f.t) && MUST_FIT.test(f.el)) { m.fails.push(Object.assign({}, f, { t: '② 보통 글자인데 단추·안내 제목이 … 로 잘림' })); m.warns.splice(i, 1); } }
         const rec = { page: name, url, w, scale: sc, W: m.W, docSW: m.docSW, fails: m.fails, warns: m.warns, errs: errs.slice(0, 3) };
         out.push(rec);
         if (SHOTS && m.fails.length) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${(url || 'home').replace(/[\/?=]+/g, '_')}-${w}-${Math.round(sc * 100)}.png`), fullPage: true }).catch(() => {}); }
