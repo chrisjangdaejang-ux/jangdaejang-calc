@@ -40,6 +40,11 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
     F('배우자 통장 12년, 본인 통장 7년').acc_months === 84 && F('배우자 통장 12년, 본인 통장 7년').spouse_acc_months === 144 && F('본인 통장 7년, 배우자 통장 12년').acc_months === 84
     && F('무주택 7년이 아니라 3년').nohome_years === 3 && F('부양가족 3명이 아니라 1명이야').deps === 1 && F('청약통장 8개월').acc_months === 8
     && F('무주택 4년으로 할게', '무주택 3년이고 부양가족 1명').nohome_years === 4, [F('배우자 통장 12년, 본인 통장 7년'), F('무주택 4년으로 할게', '무주택 3년이고 부양가족 1명')]);
+  { const T = ['아 무주택 3년이 아니라 4년이야', '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?', '무주택 3년이고 부양가족은 아내 1명이야'];
+    const x = H.cyFix(H.groundArgs('chungyak', { nohome_years: 3, deps: 1, acc_months: 86, married: '2024', homeown: 'n' }, T, [], { today: '2026-12-24' }), T);
+    const T5 = ['배우자 통장 12년, 본인 통장 7년, 무주택 5년, 부양가족 2명이면 청약 가점 몇 점?'], y = H.cyFix(H.groundArgs('chungyak', { nohome_years: 5, deps: 2, acc_years: 12, homeown: 'n', spouse_acc_months: 144 }, T5, [], { today: '2026-12-24' }), T5);
+    const yr = await AT.TOOLS.chungyak.run(y.args, {});
+    check('② 운영 시험 R1·R5: AI 인자가 사용자 말과 다르면 사용자 말로 바로잡아 계산(정정 4년·결혼=기혼 · 배우자 12년은 배우자 칸, 본인 7년) — 되묻기로 막혀 AI 가 점수를 지어 쓰지 않게', x.miss.length === 0 && x.args.nohome_years === 4 && x.args.married === 'y' && y.miss.length === 0 && y.args.acc_months === 84 && y.args.spouse_acc_months === 144 && yr.ok && yr.value.total === 39, [x, y, yr.value && yr.value.head]); }
   const w1 = await AT.TOOLS.chungyak.run({ acc_months: 86, nohome_years: 3, deps: 1, married: '2024-12-23' }, {});
   check('② 기혼인데 배우자 통장을 모르면 \'최대 3점 더\'를 밝힘(점수는 지어 넣지 않음 — 27점 그대로)', w1.ok && w1.value.total === 27 && /배우자 통장이 있으면 최대 3점 더/.test(w1.value.head), w1.value && w1.value.head);
   /* ② 근거: '결혼 2년'의 2 를 무주택 2년으로 넣거나 부양가족 0명을 지어 넣지 않음 — 가점 항목은 그 말 가까이의 숫자만 */

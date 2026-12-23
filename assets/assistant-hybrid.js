@@ -504,6 +504,19 @@
     }
     return out;
   }
+  function cyFix(g0, texts) {
+    const g = { args: g0.args, miss: g0.miss.slice() };
+        /* AI 가 넣은 가점 항목이 사용자 말과 다르면(정정 '3년이 아니라 4년'을 놓침·배우자 통장 12년을 본인 것으로) 사용자 말 값으로 바로잡고, 말하지 않은 항목은 빼서 도구가 물음(운영 시험 12/24 R1·R5 — 되묻기로 막혀 AI 가 점수를 지어 표로 씀) */
+    const f = cyFacts(texts), A2 = Object.assign({}, g.args);
+    g.miss = g.miss.filter(k => {
+      if (k === 'married') { if (/(결혼|혼인|기혼|신혼|아내|남편|배우자|와이프|신랑)/.test(texts.join(' '))) { A2.married = 'y'; return false; } if (/(미혼|싱글|결혼\s*안)/.test(texts.join(' '))) { A2.married = 'n'; return false; } delete A2.married; return false; }
+      if (k === 'acc_years' || k === 'acc_months') { delete A2.acc_years; delete A2.acc_months; if (f.acc_months != null) A2.acc_months = f.acc_months; return false; }
+      if (k === 'nohome_years' || k === 'deps' || k === 'spouse_acc_months') { delete A2[k]; if (f[k] != null) A2[k] = f[k]; return false; }
+      return true; });
+    if (f.acc_months != null && A2.acc_years != null && Math.floor(f.acc_months / 12) === Math.floor(+A2.acc_years)) { delete A2.acc_years; A2.acc_months = f.acc_months; }   // 7년 → 7년 2개월(달까지)
+    if (f.spouse_acc_months != null && A2.spouse_acc_months == null) A2.spouse_acc_months = f.spouse_acc_months;
+    return { args: A2, miss: g.miss };
+  }
   function groundArgs(name, args, texts, prior, ctx) {
     const y0 = +String((ctx && ctx.today) || '').slice(0, 4) || 0;
     const T = TL(), spec = (T.TOOLS[name] || {}).args || {}, out = {}, miss = [];
@@ -1168,7 +1181,7 @@
       const loanQ = q => /(대출|한도|LTV|DSR|빌릴|융자)/i.test(String(q || '')) && !/(월\s*상환|원리금|상환액|이자\s*(얼마|차이))/.test(String(q || ''));
       if (blk && g.miss.length && (name === 'calc_card' || name === 'consult_topic') && loanQ(args && args.q)) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }
       /* 청약 가점 항목만 근거가 없으면 그 항목을 빼고 도구를 부름 — 도구가 빠진 항목만 한 번에 묻는 말(이유·'대충' 선택)을 돌려줌 */
-      if (name === 'chungyak' && g.miss.length && g.miss.every(k => /^(nohome_years|deps|acc_years)$/.test(k))) { g.args = Object.assign({}, g.args); g.miss.forEach(k => { delete g.args[k]; }); g.miss = []; }
+      if (name === 'chungyak' && g.miss.length) { const fx = cyFix(g, texts); g.args = fx.args; g.miss = fx.miss; }
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } };
         /* engine #440 P0: 판 값을 모르면 세액을 말하지 않음 — 산 값과 같게 두거나 아무 값을 가정해 '0원'·'약 ○원'을 말하지 말고 물음. '지금 시세로'면 단지 시세를 확인해 '시세 기준 예시'라고 밝히고 계산 */
         if (name === 'transfer_tax' && g.miss.indexOf('salep') >= 0) o.msg = '판 값(매도가)을 사용자가 말하지 않았어요. 산 값과 같다고 두거나 다른 값을 가정해 양도세(0원 포함)를 말하지 마세요. 얼마에 팔 예정인지 물어보세요. 사용자가 "지금 시세로"라고 했으면 danji_find → recent_trades 로 시세를 확인한 뒤 그 값을 salep 에 넣고 "시세 기준 예시"라고 밝혀 계산하세요.';
@@ -1672,7 +1685,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
