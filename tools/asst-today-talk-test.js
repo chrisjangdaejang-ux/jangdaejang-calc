@@ -17,7 +17,7 @@ assert.equal(more.open,false);   // '소식 n개 더 보기'는 처음엔 접힌
 assert.equal(badge.textContent,'오늘 톡 3개');
 assert.ok(h.indexOf('숫자 출처·저장 안내')<h.indexOf('</aside>'));
 assert.ok(!h.includes('<footer class="foot">'));
-assert.ok(h.includes('html,body{background-color:#F4F6FA'));
+assert.ok(h.includes('html,body{background-color:#F4F6FA') || (h.includes('html,body{background-color:var(--a-bg)') && /--a-bg:var\(--bg\)/.test(h) && /--bg:#F7F9F8/.test(h)));   // 밝은 바탕(대표 12/7) — 진한 민트 토큰(#534)이면 --a-bg → --bg #F7F9F8
 assert.ok(h.includes('PUSH.test(p.title, p.body, url)')&&h.includes('var id=items.count?items.rows[0].id'));
 /* 대표 12/19 08:14: 알림으로 열어도 오늘 날짜부터 위에 — 오늘 기준점이 없을 때만 오늘 톡 → 맨 아래 */
 assert.ok(h.includes('if (hid || pushEntry()) { if (showTodayTalk()) return; bottom(); return; }') && h.indexOf('var a = anchorEl(); if (a) { jump(a); return; }') < h.indexOf('if (hid || pushEntry()) { if (showTodayTalk())'));
