@@ -236,7 +236,14 @@ function dedupe(raw) {
     const A = foots(imgs[i - 1]), B = foots(imgs[i]);
     if (A.length) {
       const last = A[A.length - 1], same = B.find(f => f.n === last.n);
-      if (same) { imgs[i - 1] = imgs[i - 1].slice(0, last.end); imgs[i] = imgs[i].slice(same.end); continue; }
+      if (same) {
+        /* 겹친 부분은 한 번만 — 앞 장 꼬리 뒤(다음 쪽 윗부분)와 다음 장의 같은 부분 중 줄 시작(순위번호+목적+날짜)을 더 많이 읽은 쪽을 남김(한쪽 판독이 번호를 놓쳐도) */
+        const tA = imgs[i - 1].slice(last.end), nA = tA.split('\n').length, restB = imgs[i].slice(same.end), lb = restB.split('\n'), segB = lb.slice(0, nA).join('\n');
+        const rowsN = t => (t.match(/(?:^|\n)\s*\d{1,3}(?:-\d{1,3})?\s+[가-힣0-9번]{2,30}\s+\d{4}\s*년/g) || []).length;
+        imgs[i - 1] = imgs[i - 1].slice(0, last.end);
+        imgs[i] = rowsN(tA) > rowsN(segB) ? tA + '\n' + lb.slice(nA).join('\n') : restB;
+        continue;
+      }
     }
     const tail = (A.length ? imgs[i - 1].slice(A[A.length - 1].end) : imgs[i - 1]).split('\n').slice(-40).map(norm).filter(l => l.length >= 6);
     if (!tail.length) continue;
@@ -319,6 +326,9 @@ function parseText(text, o) {
       let amount = '', amtBad = false;
       if (am) { if (/^\d{1,3}(?:,\d{3})*$|^\d{4,}$/.test(am[1]) && /원/.test(body.slice(am.index, am.index + am[0].length + 2))) amount = am[1]; else amtBad = true; }
       else if (/채권최고액|전세금|임차보증금/.test(body)) amtBad = true;
+      /* 순위번호를 못 읽은 줄이 앞 줄에 붙음: 몸통 안에 '권리 이름 + 날짜'(새 줄의 시작 모양)가 있으면 못 읽은 줄 — 말소 줄에 살아 있는 근저당이 붙어 사라지던 것(12/24 화면 시험) */
+      { const br = /(?:^|\s)(?:[^\s\d]{1,2}\s+)?(근저당권설정|저당권설정|전세권설정|주택임차권|임차권설정|가압류|압류|가처분|임의경매개시결정|강제경매개시결정|소유권이전청구권가등기|소유권이전|지분이전|신탁)\s+(\d{4})\s*년\s*\d{1,2}\s*월/.exec(body);
+        if (br) unread.push({ sec: name, no: x.no, purpose: br[1], t: `${name === 'eul' ? '을구' : '갑구'} ${x.no}번 다음 줄(${br[1]} — 순위번호를 못 읽음)` }); }
       if ((body.match(/채권최고액|전세금|임차보증금|청구금액/g) || []).length >= 2) unread.push({ sec: name, no: x.no, purpose: '다음 줄과 붙어 읽힘' });   // 두 줄이 한 줄로 붙음(다음 줄 번호를 못 읽음)
       const h = HOLDER.exec(body);
       const cause = /(임의경매로\s*인한\s*매각|강제경매로\s*인한\s*매각|협의분할에\s*의한\s*상속|신탁재산의\s*귀속|매매|증여|상속|신탁|공매|판결|교환|재산분할|설정계약|해지|해제|가압류결정|압류|임차권등기명령|경매개시결정)/.exec(body);
@@ -401,7 +411,7 @@ function parseText(text, o) {
   /* 못 나눈 줄이라도 그 번호를 다른 줄이 'N번 …말소'로 지웠으면(말소회복 없음) 지워진 줄 — 내용을 몰라도 지금 효력은 없음(줄 그어진 글자가 깨져 읽힌 것) */
   const struckIn = { gap: /⟪말소선⟫/.test(gapPart), eul: /⟪말소선⟫/.test(eulPart) };   // 두 근거(그림의 취소선 + 지운 기록)가 같이 있을 때만 — 숫자 오독으로 엉뚱한 번호를 지우지 않게
   for (let i = unread.length - 1; i >= 0; i--) { const u = unread[i], n = String(u.no).split('-')[0]; if (struckIn[u.sec] && /^\d+$/.test(n) && !/붙어/.test(u.purpose) && (secRefs[u.sec] || {})[n]) unread.splice(i, 1); }
-  unread.forEach(u => add('rows', `${u.sec === 'eul' ? '을구' : '갑구'} ${u.no}번 줄(${u.purpose.replace(/^\d+(?:-\d+)?번/, '').slice(0, 12)})`));
+  unread.forEach(u => u.t ? add('rows', u.t) : add('rows', `${u.sec === 'eul' ? '을구' : '갑구'} ${u.no}번 줄(${u.purpose.replace(/^\d+(?:-\d+)?번/, '').slice(0, 12)})`));
   gap.concat(eul).forEach(x => { if (!x.at && !x.ghost) add('rows', `${x.no}번 줄 날짜${x.badDay ? `(${x.badDay} — 달력에 없는 날)` : ''}`); });
   eul.forEach(x => { if (x.cancelled || x.sub) return; const t = jgTypeOf(x.purpose); if ((t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad)) add('amt', `을구 ${x.no}번 ${t === 'lease' ? '임차보증금' : /전세권/.test(x.purpose) ? '전세금' : '채권최고액'}`); });
   if (!/이\s*하\s*여\s*백/.test(s + ' ' + tail) && !tail && !(pg && !pg.lost.length && pg.seenLast)) add('end');   // 쪽 꼬리 'M/M'까지 다 보이면 끝까지 있는 것

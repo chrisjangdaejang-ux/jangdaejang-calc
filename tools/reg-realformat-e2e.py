@@ -106,7 +106,7 @@ CASES = {
   'recon-full':     ('recon', {'trust': 'ended', 'jeonse': 'cancel', 'skip': 0}, 'g', '0', ['단독 소유', '말소된(끝난)']),
   'recon-mortgage': ('recon', {'trust': 'ended', 'jeonse': 'cancel', 'mort': 1, 'skip': 0}, 'y', '18,000', ['1억']),
   'recon-trust':    ('recon', {'trust': 'live', 'jeonse': 'none', 'skip': 0}, 'r', '', ['신탁']),
-  'recon-noref':    ('recon', {'trust': 'ended', 'jeonse': 'cancel', 'noref': 1, 'skip': 0}, 'n', '', ['줄이 그어져']),
+  'recon-noref':    ('recon', {'trust': 'ended', 'jeonse': 'cancel', 'noref': 1, 'skip': 0}, 'n', '', ['원본 확인']),
   'iros-scan':      ('iros', {}, 'y', '24,000', ['2억', '단독 소유']),
   'iros-scan-2':    ('iros', {'second': 1}, 'y', '24,000', ['2억', '단독 소유']),
 }

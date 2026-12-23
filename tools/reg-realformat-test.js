@@ -35,7 +35,7 @@ function recon(seed) {
     struck: pick(r, ['marker', 'marker', 'garbled', 'clean']),   // 말소 줄이 판독에 어떻게 나오나: 취소선 표시 · 깨진 글자 · 그대로 읽힘
     wrap: r() < 0.6, sub41: r() < 0.5, pipes: r() < 0.5, mask: pick(r, ['진**', '진어', '진*“', '진']),
     ftr: pick(r, ['ocr', 'ocr', 'plain']), title: r() < 0.5,      // '(말소사항 포함)' 제목을 제대로 읽었나
-    sum: pick(r, ['none', 'ok', 'ok', 'conflict']),               // 맨 뒤 요약 쪽
+    sum: pick(r, ['none', 'ok', 'ok', 'conflict']), numLost: r() < 0.25,               // 맨 뒤 요약 쪽
     gapPage: pick(r, ['none', 'none', 'titleMid', 'titleMid', 'gapMid', 'eulMid', 'lost', 'lostEul', 'unrefStrike'])
   };
   if (S.trust === 'live' && S.final === 'co') S.final = 'single';
@@ -84,10 +84,10 @@ function recon(seed) {
   }
   if (S.mort !== 'none') {
     const no = ++eno, L = [`${no}      근저당권설정${P}2016년 2월 3일     2016년 2월 3일     채권최고액 금180,000,000원`, '제55551호          설정계약            채무자 진**', '가상시 가상구 가상아파트 108-1203', '근저당권자 가상은행 110111-0000000', '가상시 중구 가상로1가 75'];
-    if (S.mort === 'live') { eul.push(...L); E.liens++; E.senior += 18000; }
+    if (S.mort === 'live') { if (S.numLost) { L[0] = L[0].replace(/^\d+/, pick(r, ["'", '', '그', '>'])); E.hard = true; } eul.push(...L); E.liens++; E.senior += 18000; }   // 순위번호를 못 읽은 살아 있는 근저당 — 앞 줄에 붙어 사라지면 안 됨
     else { eul.push(...struck(no, L)); eul.push(`${++eno}       ${no}번근저당권설정등기말소      2018년 5월 2일        2018년 5월 2일`, '제55552호          해지'); }
   }
-  if (S.gapPage === 'unrefStrike') { E.hard = true; if (S.struck === 'marker') eul.push(`${++eno + 1} ⟪말소선⟫`, '⟪말소선⟫'); else S.gapPage = 'none', E.hard = false; }   // 지운 기록 없는 취소선 → 확인 필요
+  if (S.gapPage === 'unrefStrike') { if (S.struck === 'marker') E.hard = true, eul.push(`${++eno + 1} ⟪말소선⟫`, '⟪말소선⟫'); else S.gapPage = 'none'; }   // 지운 기록 없는 취소선 → 확인 필요
   /* 쪽: 1 안내 · 2~3 표제부 · 4 표제부(전유) · 5 갑구 · 6 을구 · 7 요약 */
   const pages = [
     { sec: 'cover', L: ['가상부동산', '집합건물 등기사항 재구성', S.title ? '(말소사항 포함)' : '맘소사히       함)', '주의사항', '본 문서는 2026년 12월 12일 발급된 등기사항전부증명서를 가공한 문서로 법적인 효력을 갖지 않으며,'] },
@@ -201,7 +201,7 @@ for (let i = 1; i <= Math.round(N / 3); i++) {
 {
   const c = recon(1); c.S = null;
   const fx = (S) => { for (let i = 1; i < 50000; i++) { const z = recon(i); if (Object.keys(S).every(k => z.S[k] === S[k])) return z; } return null; };
-  const real1 = fx({ trust: 'ended', final: 'single', jeonse: 'cancel', mort: 'none', seize: 'none', struck: 'marker', gapPage: 'titleMid', sum: 'ok', wrap: true, sub41: true });
+  const real1 = fx({ trust: 'ended', final: 'single', jeonse: 'cancel', mort: 'none', seize: 'none', struck: 'marker', gapPage: 'titleMid', sum: 'ok', wrap: true, sub41: true, mask: '진**', numLost: false });
   ok('대표 사례 1(재구성본 캡처) 모양을 만들 수 있음', !!real1);
   if (real1) {
     const x = run(real1.text);
@@ -213,7 +213,7 @@ for (let i = 1; i <= Math.round(N / 3); i++) {
     ok('사례1: 4-1 부기는 새 권리로 세지 않음', x.reg.gap.some(y => y.no === '4-1'), x.reg.gap.map(y => y.no));
     ok('사례1: 쉽게 읽는 등기부에 판독 불가 문구 없음', !/판독 불가/.test(G.easyView(x.reg)) && /일부 판독/.test(G.easyView(x.reg)));
     /* 같은 문서에서 취소선 표시가 없어도(깨진 글자) 같은 결론 */
-    const g = fx({ trust: 'ended', final: 'single', jeonse: 'cancel', mort: 'none', seize: 'none', struck: 'garbled', gapPage: 'none', sum: 'ok' });
+    const g = fx({ trust: 'ended', final: 'single', jeonse: 'cancel', mort: 'none', seize: 'none', struck: 'garbled', gapPage: 'none', sum: 'ok', numLost: false });
     if (g) { const y = run(g.text); ok('사례1 변형: 깨진 글자(취소선 못 찾음) — 신탁 위험으로 보지 않음', y.rep.lv === 'g' && !y.sum.flags.trust, [y.rep.lv, y.rep.head]); }
   }
   /* 여러 등기부 섞임 판단은 reg-upload.js manyDocs — 꼬리마다 '등기사항전부증명서'가 찍혀도 한 건 */
