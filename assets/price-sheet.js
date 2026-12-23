@@ -120,7 +120,8 @@
     const row = (t, i) => { const sp = sups[i], su = sp ? unitOf(t.amt, sp) : 0, dc = t.type === '직거래' ? ' jps-dirrow' : ''; return `<tr data-ar="${+t.area}"${i >= show ? ` class="jps-more${dc}" hidden` : dc ? ` class="${dc.trim()}"` : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${sp ? `<b class="jps-pyh">${Math.round(sp / PYc)}평형</b><br><small>공급 ${Math.round(sp * 10) / 10}㎡ · 전용 ${t.area}㎡(${pyl(t.area)}평)</small>` : `전용 ${t.area}㎡<br><small>(${pyl(t.area)}평) · 평형 확인 중</small>`}${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? '<span class="jps-new" title="그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래">신고가</span>' : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${su ? `<br><small class="jps-pp">평형 기준 평당 ${su.toLocaleString()}만</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">전용 기준 3.3㎡당 ${t.ppy.toLocaleString()}만</small>` : ''}</td></tr>`; };
     /* 직거래 포함/빼고 보기(대표 12/21: 모든 거래 그대로 + 직거래 표기 → 기본은 '포함', 끄면 목록에서만 숨김. 시세 계산은 원래대로 직거래 제외) */
     const nDir = list.filter(t => t.type === '직거래').length;
-    const dirSw = nDir ? `<label class="jps-dirsw"><input type="checkbox" data-jps-dir checked> 직거래 포함해서 보기 <small>(${nDir}건)</small></label>` : '';
+    const ownSw = typeof document !== 'undefined' && document.getElementById && document.getElementById('dirCard');   // 화면이 자기 직거래 스위치를 두면(내 집 시세 — 제미나이 #552) 목록 스위치는 그리지 않음
+    const dirSw = nDir && !ownSw ? `<label class="jps-dirsw"><input type="checkbox" data-jps-dir checked> 직거래 포함해서 보기 <small>(${nDir}건)</small></label>` : '';
     /* 같은 평형대 안 전용면적 칩(engine #403·12/23 대표): 84㎡대에 84.8·84.88·84.97㎡처럼 다른 타입이 섞이면 칩으로 한 타입만 보게.
        opts.ar(고른 전용면적) → 그 칩, opts.fixArea(지도 핀) → 거래가 가장 많은 타입으로 처음부터 고정, 그 밖엔 '전체' */
     const arN = new Map(); list.forEach(t => { const a = +t.area; if (a > 0) arN.set(a, (arN.get(a) || 0) + 1); });

@@ -44,11 +44,7 @@ const mp = R('map/index.html');
 ok(/P\.tradesHtml\(u, IX\.months, \{ show: 5, fixArea: true, kind: hqKind\(\) \}\)/.test(mp) && /function hqKind\(\)/.test(mp), '지도 핀: 전용면적 고정 + 조건 검색 월세·전세 탭');
 ok(/data-jps-kind0=/.test(R('assets/price-sheet.js')) && /const k0=w\.dataset\.jpsKind0/.test(R('assets/price-sheet.js')), '실거래 탭: 처음 탭(kind) 열기');
 
-/* ③ 단지 리포트 PDF: 워터마크는 본문 밖 여백에만(가운데 큰 비스듬한 글씨 없음) */
-const pdf = R('assets/danji-report-pdf.js');
-ok(!/opacity: 0\.045, rotate: PL\.degrees\(32\)/.test(pdf) && /rotate: PL\.degrees\(90\)/.test(pdf) && /x: L \/ 2 \+ ws \* 0\.35/.test(pdf), 'PDF 워터마크: 양쪽 여백 세로 · 본문 위 겹침 없음');
-const view = R('premium/view/index.html');
-ok(!/font-size:1[0-2](\.\d)?px/.test(view.split('\n').slice(60, 80).join('\n')), '리포트 웹 화면: 글자 13px 이상');
+/* ③ 단지 리포트 PDF 워터마크·리포트 화면 글자 크기는 제미나이 #552(디자인)가 같은 곳을 고쳐 그쪽으로 넘김 */
 
 console.log(`\n12/23 화면 기능 시험: ${n - fail}/${n} 통과`);
 process.exit(fail ? 1 : 0);
