@@ -329,10 +329,71 @@
       if (lines.length > 1) { lines.splice(1, 0, items); paras[hi] = lines.join('\n'); }
       else paras.splice(hi + 1, 0, items);
     } else {
-      const last = paras.length - 1, ask = last > 0 && /\?\s*$/.test(paras[last].trim());
-      paras.splice(ask ? last : paras.length, 0, '**주의할 점**\n' + items);
+      /* 끝의 '출처·기준일:' 줄과 끝 질문(물음표가 든 짧은 문단) 앞에 둠 — 12/23 운영 ST-SHOP-rent: 끝 질문 뒤에 '주의할 점'이 붙던 것 */
+      let at = paras.length;
+      while (at - 1 > 0 && (/^\s*(?:\*\*)?\s*출처\s*[·・]?\s*기준일?\s*[:：]/.test(paras[at - 1].trim()) || (/[?？]/.test(paras[at - 1]) && paras[at - 1].trim().length <= 160 && !/^\s*[-*•|]/.test(paras[at - 1])))) at--;
+      paras.splice(at, 0, '**주의할 점**\n' + items);
     }
     return paras.join('\n\n');
+  }
+
+  /* ---------- 12/23 표 정렬 확인(대표 12/22 22:08 ⑦ '정렬 오류') ----------
+     AI 가 쓴 마크다운 표 바로 위 '정렬: ○○ 높은/낮은 순' 줄을 표와 맞춤. 숫자·글자는 바꾸지 않고 줄 순서와 정렬 설명만 고침.
+     ① 기준 칸이 표에 있고 줄이 그 순서가 아니면 → 그 칸 값으로 줄을 다시 놓음(같은 값·읽지 못한 값은 원래 순서, 읽지 못한 값은 뒤로)
+     ② 기준 말이 표의 어느 칸에도 없으면(운영 ST-SHOP-rent '정렬: 소득수익률 높은 순'인데 표에 수익률 칸 없음·줄도 그 순서 아님) → '정렬: 자료 순서'로 */
+  const SORT_DESC = /(높은|많은|비싼|큰|넓은|긴|최근|최신|늦은|새)\s*(?:것\s*)?순/, SORT_ASC = /(낮은|적은|싼|작은|좁은|짧은|오래된|이른|빠른)\s*(?:것\s*)?순/;
+  const SORT_SYN = [['가격', '금액', '값', '매매가', '거래가', '실거래가', '시세', '가운데값', '중간값', '분양가', '보증금', '전세가', '월세', '임대료'], ['날짜', '일', '계약일', '거래일', '공고일', '모집공고일', '발표일', '시점', '최근', '최신', '연월', '월'],
+    ['가점', '점수', '최저 가점', '당첨 가점', '커트라인'], ['면적', '전용', '평형', '㎡', '평'], ['거래량', '건수', '거래 건수'], ['상승률', '변동률', '오른 폭', '변동'], ['수익률', '임대수익률', '소득수익률']];
+  function sortCellNum(c) {
+    const s0 = String(c == null ? '' : c).replace(/\*\*/g, '').trim();
+    const d = /(\d{4})\s*[.\-\/년]\s*(\d{1,2})(?:\s*[.\-\/월]\s*(\d{1,2}))?/.exec(s0);
+    if (d && +d[1] > 1900 && +d[1] < 2100) return +d[1] * 10000 + (+d[2]) * 100 + (+d[3] || 0);
+    const s = s0.replace(/,/g, ''), re = /(-?\d+(?:\.\d+)?)\s*(억|천\s*만|천|만)?/g, U = { 억: 1e8, 천만: 1e7, 천: 1e7, 만: 1e4 };
+    let m, v = 0, n = 0, end = -1;
+    while ((m = re.exec(s))) {
+      if (n && m.index - end > 2) break;
+      const u = (m[2] || '').replace(/\s/g, '');
+      v += +m[1] * (U[u] || 1); n++; end = m.index + m[0].length;
+      if (!u) break;
+    }
+    return n ? v : null;
+  }
+  function sortCol(key, head) {
+    const nz = x => String(x || '').replace(/\*\*/g, '').replace(/\([^)]*\)/g, '').replace(/[\s·・]/g, '');
+    const k = nz(key); if (!k) return -1;
+    const H = head.map(nz);
+    let i = H.findIndex(h => h && (h.indexOf(k) >= 0 || (h.length >= 2 && k.indexOf(h) >= 0))); if (i >= 0) return i;
+    const g = SORT_SYN.find(ws => ws.some(w => k.indexOf(nz(w)) >= 0));
+    if (g) { i = H.findIndex(h => g.some(w => nz(w).length >= 1 && h.indexOf(nz(w)) >= 0)); if (i >= 0) return i; }
+    const bi = x => { const o = []; for (let j = 0; j + 1 < x.length; j++) o.push(x.slice(j, j + 2)); return o; }, kb = bi(k);
+    i = H.findIndex(h => { const hb = bi(h), hit = kb.filter(b => hb.indexOf(b) >= 0).length; return hit >= Math.min(2, kb.length); });
+    return i;
+  }
+  function sortFix(text) {
+    const t = String(text || ''); if (t.indexOf('정렬') < 0 || t.indexOf('|') < 0) return t;
+    const L = t.split('\n'), cells = l => { const x = String(l || '').trim(); return /^\|.*\|$/.test(x) ? x.slice(1, -1).split('|').map(c => c.trim()) : null; };
+    for (let i = 0; i < L.length; i++) {
+      const sm = /^(\s*(?:\*\*)?\s*정렬\s*[:：]\s*)(.+?)(\s*(?:\*\*)?\s*)$/.exec(L[i]); if (!sm) continue;
+      let j = i + 1; while (j < L.length && !L[j].trim()) j++;
+      if (j < L.length && !cells(L[j]) && /^[^|]{2,60}$/.test(L[j].trim()) && cells(L[j + 1])) j++;   // 정렬 줄과 표 사이 표 제목 한 줄
+      const head = cells(L[j]), sep = cells(L[j + 1]);
+      if (!head || !sep || sep.length !== head.length || !sep.every(x => /^:?-{3,}:?$/.test(x))) continue;
+      let k = j + 2; const rows = []; while (k < L.length && cells(L[k]) && cells(L[k]).length === head.length) { rows.push(L[k]); k++; }
+      if (rows.length < 2) continue;
+      const basis = sm[2], rc = /^(최근|최신|오래된)\s*(.+?)\s*순\s*$/.exec(basis);   // '최근 계약일 순'
+      const dir = rc ? (rc[1] === '오래된' ? 1 : -1) : SORT_DESC.test(basis) ? -1 : SORT_ASC.test(basis) ? 1 : 0;
+      if (!dir) continue;   // '가나다순'·'지역별' 같은 말은 그대로
+      const key = (rc ? rc[2] : basis.replace(SORT_DESC, '').replace(SORT_ASC, '')).replace(/(이|가|은|는|이\s*|가\s*)$/, '').replace(/\s*(기준|으로|로)\s*$/, '').trim();
+      const ci = sortCol(key, head);
+      if (ci < 0) { if (key.replace(/\s/g, '').length >= 2) L[i] = sm[1] + '자료 순서' + sm[3]; continue; }
+      const vals = rows.map(r => sortCellNum(cells(r)[ci])), got = vals.filter(v => v != null);
+      if (got.length < 2) continue;
+      let ok = true; for (let a = 1, prev = null; a <= vals.length; a++) { const v = vals[a - 1]; if (v == null) continue; if (prev != null && (dir > 0 ? v < prev : v > prev)) { ok = false; break; } prev = v; }
+      if (ok || head.some(h => /^(순위|등수|번호|No\.?|#)$/i.test(h.replace(/\*\*/g, '').trim()))) continue;   // 순위 칸이 있는 표는 줄을 옮기지 않음(순위 숫자와 어긋나지 않게)
+      const ix = rows.map((r, a) => a).sort((a, b) => { const x = vals[a], y = vals[b]; if (x == null && y == null) return a - b; if (x == null) return 1; if (y == null) return -1; return x === y ? a - b : dir * (x - y); });
+      const sorted = ix.map(a => rows[a]); for (let a = 0; a < sorted.length; a++) L[j + 2 + a] = sorted[a];
+    }
+    return L.join('\n');
   }
 
   /* ---------- v14 흘려보내기 화면 글(숫자 검증 유지) ----------
@@ -588,7 +649,7 @@
           }
           if (G.dropped.length && !fixed) dropped0 = G.dropped.slice(0, 6);
           st.spent += won;
-          G.text = leadFirst(G.text);   // 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
+          G.text = sortFix(leadFirst(G.text));   // 표 정렬 확인(12/23) · 실질 답 먼저 — 첫 문단의 주의 문장은 '주의할 점'으로
           if (priceConflict && !amounts.carry && !results.some(x => x.tool === 'acq_tax' && x.r.ok && +x.args.price === amounts.price)) G.text = amounts.fact;
           const example = amounts && installmentExample(amounts.presale, results);
           if (example && !hasPayAmounts(G.text, amounts.presale)) G.text = example + (G.text ? '\n\n' + G.text : '');   // 계약금만 말하고 중도금 금액이 없으면 납부 예시를 붙임(engine #367 12/19 MX012 #1·#2)
@@ -646,7 +707,7 @@
     }
     return items;
   }
-  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst };
+  const API = { OURS, fitItems, create, mask, tokens, wonOf, LIMITS, PRICE, USD, ADAPTERS, mockPlan, mockAdapter, MODELS, ROUNDS, CONF_MIN, pickModel, toolDefs, numGuard, allowSet, liveText, streamView, leadFirst, sortFix, sortCellNum, fundSlots };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_LLM = API;
 })(typeof window !== 'undefined' ? window : globalThis);
