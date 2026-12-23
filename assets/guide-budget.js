@@ -557,7 +557,7 @@
   }
   function resultCss(H) {
     if (typeof document === 'undefined' || document.querySelector('link[href*="result.css"]')) return;
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = (H.BASE || '') + 'assets/result.css?v=3'; document.head.appendChild(l);
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = (H.BASE || '') + 'assets/result.css?v=4'; document.head.appendChild(l);
   }
   /** 첫 화면 즉답 카드: 대출 계산은 바로, 단지 목록은 자료가 오면 */
   async function instant(ans, H) {

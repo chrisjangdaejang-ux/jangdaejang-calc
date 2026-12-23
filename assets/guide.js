@@ -254,8 +254,8 @@
   const solveUrl = (id, extra) => BASE + 'solve/?s=' + encodeURIComponent(id) + (extra || '');
 
   /* ---------- 미리 불러오기(첫 카드를 1초 안에) ---------- */
-  const ENGINES = ['assets/reg-zones.js?v=3', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=7', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=3', 'assets/guide-redev.js?v=6', 'assets/guide-budget.js?v=4'];
-  const ENG_OK = { 'assets/reg-zones.js?v=3': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=7': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=3': 'JDJ_REDEV', 'assets/guide-redev.js?v=6': 'JDJ_GREDEV', 'assets/guide-budget.js?v=4': 'JDJ_GBUDGET' };
+  const ENGINES = ['assets/reg-zones.js?v=3', 'assets/sale-status.js?v=1', 'assets/loan-rules.js?v=4', 'tax/tax-engine.js?v=5', 'tax/adjusted-areas.js?v=4', 'assets/loan-core.js?v=7', 'assets/hug-core.js?v=1', 'chungyak/cy-engine.js?v=8', 'assets/redev-core.js?v=4', 'assets/guide-redev.js?v=7', 'assets/guide-budget.js?v=5'];
+  const ENG_OK = { 'assets/reg-zones.js?v=3': 'JDJ_REG', 'assets/sale-status.js?v=1': 'JDJ_SALE', 'assets/loan-rules.js?v=4': 'JDJ_LOAN_RULES', 'tax/tax-engine.js?v=5': 'JDJ_TAX', 'tax/adjusted-areas.js?v=4': 'JDJ_ADJ', 'assets/loan-core.js?v=7': 'JDJ_LOAN', 'assets/hug-core.js?v=1': 'JDJ_HUG', 'chungyak/cy-engine.js?v=8': 'JDJ_CYE', 'assets/redev-core.js?v=4': 'JDJ_REDEV', 'assets/guide-redev.js?v=7': 'JDJ_GREDEV', 'assets/guide-budget.js?v=5': 'JDJ_GBUDGET' };
   /* 같은 파일은 한 번만 붙임(미리 받기와 실제 질문이 겹쳐도 두 번 받지 않음 — 2026-12-09 속도) */
   const SCR = {};
   function script(src) { return SCR[src] || (SCR[src] = new Promise(res => { const x = document.createElement('script'); x.src = BASE + src; x.onload = res; x.onerror = () => { delete SCR[src]; res(); }; document.head.appendChild(x); })); }
@@ -284,7 +284,7 @@
   /* 재개발 예산·재건축 몸테크(scenarios.json ext:"redev") — 화면·계산은 assets/guide-redev.js, 여기서는 쓰는 도구만 넘겨요 */
   /* 보유 현금 + 대출로 살 수 있는 서울 아파트(대표 질문, scenarios.json ext:"budget") — 화면·계산은 assets/guide-budget.js */
   const XM = sc => !sc || !sc.ext ? null : sc.ext === 'budget' ? root.JDJ_GBUDGET || null : root.JDJ_GREDEV || null;
-  const XSRC = { budget: 'assets/guide-budget.js?v=4', redev: 'assets/guide-redev.js?v=6', adcheck: 'assets/adcheck-view.js?v=1' };
+  const XSRC = { budget: 'assets/guide-budget.js?v=5', redev: 'assets/guide-redev.js?v=7', adcheck: 'assets/adcheck-view.js?v=2' };
   const GXon = sc => !!XM(sc);
   function unitsOf(sid) {
     const MC = root.JDJ_MINE;
@@ -775,7 +775,7 @@
         if (inp.danji && asks.indexOf('danji') >= 0) { S.a.danji = inp.danji; S.from.danji = '찾은 단지'; }
       }
       if (sc.ext) {   // 재개발 예산·재건축 몸테크(assets/guide-redev.js) · 현금 + 대출 서울 아파트(assets/guide-budget.js): 즉답 + 카드 안 좁히는 질문
-        if (!root.JDJ_GREDEV) await script('assets/guide-redev.js?v=6');
+        if (!root.JDJ_GREDEV) await script('assets/guide-redev.js?v=7');
         if (sc.ext === 'budget' && !root.JDJ_GBUDGET) await script(XSRC.budget);
         if (!root.JDJ_LOAN) await warm();
         stat('guide_open', { s: sc.id, from: qs.get('from') || '' });
@@ -1175,7 +1175,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         }
         d = sg.pick;
       }
-      if (!root.JDJ_GONGSI) await script('assets/gongsi.js?v=5');
+      if (!root.JDJ_GONGSI) await script('assets/gongsi.js?v=6');
       const GS = root.JDJ_GONGSI; if (!GS) { ST.gsWhy = 'load'; return null; }
       const f = await GS.load(d.code).catch(() => null); if (!f || !f.u) { ST.gsWhy = 'load'; return null; }
       const o = { code: d.code, dong: d.dong, jibun: d.jibun, apt: d.apt }; let dflt = false;
@@ -1218,7 +1218,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           ST._n = R.n;
         }
       } else if (sc.ext) {
-        if (!root.JDJ_GREDEV) await script('assets/guide-redev.js?v=6');
+        if (!root.JDJ_GREDEV) await script('assets/guide-redev.js?v=7');
         if (sc.ext === 'budget' && !root.JDJ_GBUDGET) await script(XSRC.budget);
         if (sc.ext === 'budget' && root.JDJ_GBUDGET) { if (!ST.nf) ST.nf = root.JDJ_GBUDGET.init(sc.id, {}, D); try { card = await root.JDJ_GBUDGET.chatCard(ST, gxH({ sc }, D, IX)); } catch (e) { card = null; } ST._n = card ? card.n : 0; }
         else if (root.JDJ_GREDEV) { if (!ST.nf) ST.nf = root.JDJ_GREDEV.init(sc.id, {}, D); try { card = await root.JDJ_GREDEV.chatCard(ST, gxH({ sc }, D, IX)); } catch (e) { card = null; } ST._n = card ? card.n : 0; }
@@ -1366,7 +1366,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* 홈 검색창 등 혼합 비서가 없는 화면: 주소를 적으면 필지 상세 화면으로 바로(대표 12/21 22:40 '지번 검색 자체가 없다' — assets/parcel-search.js, 주소는 탭 안에만) */
       if (t && qv === undefined && !btn && !o.hybrid && /\d/.test(t) && /[가-힣](동|리|가|로|길)\s*(산\s*)?\d/.test(t) && !(ST && ST.id && !ST.done && ST.asked)) {
         if (!root.JDJ_APARCEL) await script('assets/asst-parcel.js?v=6').catch(() => null);
-        if (!root.JDJ_PSEARCH) await script('assets/parcel-search.js?v=6').catch(() => null);
+        if (!root.JDJ_PSEARCH) await script('assets/parcel-search.js?v=7').catch(() => null);
         const pw = root.JDJ_APARCEL && root.JDJ_APARCEL.want(t);
         if (pw && root.JDJ_PSEARCH) { stat('guide_parcel', { v: 'page' }); bot('그 주소의 필지·건물 정보와 같은 동네 실거래, 시세 추정을 필지 상세 화면에서 보여 드릴게요.'); save(); paint(); root.JDJ_PSEARCH.go(pw.addr); return; }
       }

@@ -5,7 +5,7 @@
    내 비서는 아직 일반 공개 전(assets/config.js ASSISTANT_ENABLED=false — 공개는 대표 승인): 켜졌거나 이 기기 미리 보기(jdj_assistant_preview)일 때만
    가운데가 '내 비서'이고, 그 전에는 가운데가 예전처럼 '미래가치'(value/ 모음 화면)예요 — 준비 중 화면으로 가는 칸을 모두에게 보이지 않게.
    UI/UX 1차 개편(대표 승인 2026-11-30, engine #49 계획서 4장): '고민 찾기'는 모든 화면 머리줄 오른쪽 '찾기' 버튼(돋보기)으로 — 누르면 첫 화면 찾기 칸(./#q, 길잡이가 켜지면 solve/)으로.
-   <script src="assets/tabbar.js?v=11" defer></script> 만 넣으면 휴대폰은 화면 맨 아래, PC(1024px 이상)는 왼쪽 세로 메뉴가 된다(지금 화면 탭은 보라).
+   <script src="assets/tabbar.js?v=12" defer></script> 만 넣으면 휴대폰은 화면 맨 아래, PC(1024px 이상)는 왼쪽 세로 메뉴가 된다(지금 화면 탭은 보라).
    PC 세로 메뉴(#49 ③, 계획서 '왼쪽 세로 메뉴(접기 가능)'): 1024~1279px은 좁은 줄(그림 위 글자, 76px), 1280px 이상은 넓은 메뉴(200px)이고
    맨 아래 '메뉴 접기'로 좁은 줄로 바꿀 수 있다(이 기기에만 기억 — localStorage jdj_side_c). 본문은 body 왼쪽 여백만큼 오른쪽으로 비켜난다.
    머리줄 '찾기'는 PC에서 검색창 모양(돋보기 + '단지·고민 찾기')으로 넓힌다 — 누르면 휴대폰과 같은 곳으로 간다.
@@ -89,7 +89,7 @@
   function start() {
     if (/[?&]embed=1(&|$)/.test(location.search) && window.top !== window) return;   // 다른 화면 위 상담 창(iframe) 안에서는 탭·머리줄을 만들지 않음
     /* 12/18 engine #410: 모든 화면에 '알려주세요'(고객 제보)·닉네임 공용 스크립트 — 한 번만, 늦게 불러 첫 화면을 막지 않음 */
-    try { if (!window.JDJ_REPORT && !document.getElementById('jrp-js')) { var rs = document.createElement('script'); rs.id = 'jrp-js'; rs.src = JB.SITE + 'assets/report.js?v=8'; rs.defer = true; document.head.appendChild(rs); } } catch (e) {}
+    try { if (!window.JDJ_REPORT && !document.getElementById('jrp-js')) { var rs = document.createElement('script'); rs.id = 'jrp-js'; rs.src = JB.SITE + 'assets/report.js?v=9'; rs.defer = true; document.head.appendChild(rs); } } catch (e) {}
     try { if (!window.JDJ_TFIT && !document.getElementById('jtf-js')) { var tf = document.createElement('script'); tf.id = 'jtf-js'; tf.src = JB.SITE + 'assets/table-fit.js?v=1'; tf.defer = true; document.head.appendChild(tf); } } catch (e) {}   // 휴대폰 표: 숫자 중간 끊김 막기·옆으로 밀기 안내(calc #481 B04)
     var ASST = aon();
     if (ASST) T[2] = MID_ASST;

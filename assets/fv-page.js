@@ -2,7 +2,7 @@
    쓰는 화면: value/ · track/ · track/detail/ · guide/method/ (화면 코드는 그대로 두고, 미래가치가 꺼져 있으면 본문 대신 안내만 보여요)
    켜기 값: assets/config.js FUTURE_ENABLED(=== true) · 이 기기 미리 보기 ?preview=fv · localStorage jdj_fv_preview=1 — config.js JDJ_FV_ON 과 같은 규칙
    (config.js 를 싣지 않는 화면도 같은 값이 되도록 여기서 직접 셈). <head> 안에서 동기로 실어 본문이 잠깐이라도 보이지 않게 해요.
-   <script src="…/assets/fv-page.js?v=2" data-base="../"></script> — data-base = 사이트 첫 화면까지 상대 경로. 시험: node tools/fv-gate-test.js ⑥ */
+   <script src="…/assets/fv-page.js?v=3" data-base="../"></script> — data-base = 사이트 첫 화면까지 상대 경로. 시험: node tools/fv-gate-test.js ⑥ */
 (function () {
   'use strict';
   var D = typeof document === 'object' ? document : null; if (!D) return;
