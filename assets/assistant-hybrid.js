@@ -959,6 +959,26 @@
     const args = { price: ms[0], kind }, r = await Promise.resolve(T.run({ id: 'pq', tool: 'acq_tax', args }, E)).catch(() => null);
     return r && r.ok && r.value && r.value.calcView ? { tool: 'acq_tax', args, r } : null;
   }
+  /** 세금·대출 필수 정보 문(門) — 사용자 말에 없으면 { ok:false, why:'need', ask } · 있으면 null. 주택 외(오피스텔·상가·건물·토지) 취득세는 집 수를 묻지 않음(#569 유지) */
+  async function needGate(name, a, utexts, E) {
+    const all = (utexts || []).join(' '), rough = /(대충|대략|어림|대강|러프|가정해서|알아서)/.test(all);
+    if (rough || !/^(loan_limit|afford|acq_tax)$/.test(name)) return null;
+    const ownSaid = /(무주택|집\s*(이\s*)?없|1주택|2주택|3주택|다주택|한\s*채|두\s*채|세\s*채|\d\s*채|집\s*(이|을|한\s*채)?\s*(있|가지)|갈아타|처분\s*조건|생애\s*최초|첫\s*집|(전세|월세|반전세)\s*(살|사는|거주)|세\s*살)/.test(all);   // 전세·월세로 살고 있으면 보통 무주택 — 계산하되 가정에 밝힘(도구 기본 무주택)
+    let regionSaid = !!(a.code || a.gu || a.region || a.group);
+    if (!regionSaid) { const AR = ARK(), ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); regionSaid = !!(AR && ix && AR.regionOf(all, ix)) || /(서울|경기|인천|수도권|지방|부산|대구|광주|대전|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주|규제\s*지역|조정|투기)/.test(all); }
+    const ask = [];
+    if (name === 'acq_tax') { if (a.kind && a.kind !== 'house') return null; const h = +a.houses || 0; if (h >= 2 && !regionSaid) ask.push(['region', '집이 있는 지역(시·군·구)', '조정대상지역이면 2주택 취득세가 8%, 아니면 1~3%라 수천만 원 달라져요']); }
+    else {
+      /* 대출: 지역을 모르면(담보 비율이 크게 달라짐) 집 보유와 함께 한 번에 물음. 지역을 알면 집 보유는 '무주택 기준'으로 계산하고 가정에 밝힘(기존 #385 화면·카드와 같은 값 유지) */
+      if (!ownSaid && !regionSaid) ask.push(['own', '지금 가진 집이 있는지(무주택·1주택·2주택 이상)', '무주택이면 담보 비율(LTV)이 높고, 집이 있으면 한도가 크게 줄거나 대출이 막혀요']);
+      if (!regionSaid) ask.push(['region', '살 집의 지역', '서울·경기 규제지역이면 담보 비율이 낮아 한도가 수천만~억 원 달라져요']);
+      /* 소득은 묻지 않음 — 소득 없이도 담보(LTV) 상한은 계산되고 결과에 '소득 기준(DSR) 확정 전'을 밝힘(기존 calc #385) */
+    }
+    if (!ask.length) return null;
+    const A = ask.slice(0, 3);
+    return { ok: false, why: 'need', need: A.map(x => x[0]), ask: { key: 'gate', t: `정확히 계산하려면 ${A.map(x => x[1]).join(', ')}${/[가-힣]$/.test(A[A.length - 1][1]) && (A[A.length - 1][1].slice(-1).charCodeAt(0) - 0xAC00) % 28 ? '을' : '를'} 알려 주세요`, why: '이걸 여쭤보는 이유: ' + A.map(x => x[2]).join(' · '), opts: A.some(x => x[0] === 'own') ? ['무주택이에요', '1주택 있어요', '대충 계산해 줘'] : ['대충 계산해 줘'] },
+      retry: '규칙(되묻기): 이 항목들은 가정해서 계산하지 말고 ask 의 질문을 그대로(한 번에) 하세요. 지금 말한 조건으로 설명할 수 있는 부분(제도·비율)은 먼저 답해도 돼요. 사용자가 "대충"이라고 하면 가정을 밝히고 다시 부르세요.' };
+  }
   async function cyPre(t, E, info) {
     /* 이어 묻기('무주택 3년이고 부양가족은 아내 1명이야')는 앞 청약 질문의 지역으로 — 청약 낱말이 없는 짧은 가점 항목 말일 때만 */
     const CYW = /(청약|분양|특공|특별\s*공급|가점|커트라인|컷|당첨)/, prevU = ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).reverse().find(x => CYW.test(x)) || '';
@@ -1235,6 +1255,8 @@
       if (name === 'nonres_rank' && !(g.args && g.args.period)) { const pk = rankPeriod(t, info.turns); if (pk) g.args = Object.assign({}, g.args, { period: pk }); }
       /* 재건축·재개발 어림의 매수가(price): 사용자가 말한 금액이 아니면(앞 도구의 후보 진입가 등) '말씀하신 값'으로 표시하지 않게 표시(12/23 운영 매트릭스 재개발-2-0 춘천 '0.9억(말씀하신 값)') */
       if (name === 'redev_value' && g.args && +g.args.price > 0 && !texts.some(x => (GC().moneys(x) || []).some(m => m.v === Math.round(+g.args.price)))) g.args = Object.assign({}, g.args, { price_said: 'n' });
+      /* 대표 12/23 22:46 되묻기 원칙(세금·대출): 결과를 크게 바꾸는 필수 정보를 사용자가 말하지 않았으면 가정해서 계산하지 않고 한 번에 2~3개만 물음(이유·선택 단추). '대충'이면 가정을 밝히고 계산 */
+      if (!blk) { const gt = await needGate(name, g.args || {}, utexts, E).catch(() => null); if (gt) { prior.push({ tool: name, r: gt }); return gt; } }   // 상가·임차처럼 막힌 대화(blk)는 기존 안내 그대로
       let res = await T.run({ id: 'c', tool: name, args: g.args }, E);
       /* 양도세: 판 값·산 값·산 때는 있는데 실제로 산 기간만 모르면(need rs) — 두 경우(안 살았음·산 날부터 계속 삶)로 계산해 함께 주고 산 기간을 물음
          (12/23 운영 양도세 이어 묻기 5회 중 TF1: need 로 끝나 세액 없이 '양도차익 6억'만, 다른 회차는 거주 0개월 가정 한 가지만 — 답이 회차마다 달랐던 것) */
@@ -1726,7 +1748,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -15,7 +15,7 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   const mkGw = call => ({ cfg: { on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678' }, adapter: () => ({ ready: () => true }), state: { srvLive: true, live: true },
     chat: async (req, cb) => { const r = await cb(call.name, call.args); return { ok: true, text: '가정: 무주택·연 4.5% 기준이면 …', results: [{ tool: call.name, args: call.args, r }], won: 0.3, tier: 'luna', model: 'gpt-6-luna', rounds: 2 }; } });
   const run = async (q, call) => { const H = HYB.create({ gw: mkGw(call), E }); const o = await H.handle(q, null, { live: true, first: 1, turns: [], users: [] }); return o && o.trace && o.trace.res ? o.trace : o; };
-  const q1 = '연봉 7천이면 대출 얼마나 나와요?';
+  const q1 = '연봉 7천이면 대출 대충 얼마나 나와요?';
   const t1 = await run(q1, { name: 'loan_limit', args: { price: 80000, income: 7000, own: 'none', rate: 4, assume: '무주택·수도권 8억 아파트·연 4%·40년 만기' } });
   const r1 = t1 && t1.res && t1.res[0] && t1.res[0].r;
   check('assume 있음: 사용자가 말 안 한 집값 8억·금리 4% 통과 → 계산됨(ok)·결과에 가정 표시', r1 && r1.ok === true && /^가정: 무주택/.test(r1.assumed), t1 && t1.res);
@@ -43,7 +43,10 @@ let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; con
   /* 대표 12/23 22:46: 한 항목이라도 빠지면 일부 점수를 내지 않고 빠진 항목만 물음 · '대충'(rough y)이면 범위 · 세 항목 다 있으면 총점 */
   const c1r = await TL.run({ id: 'x', tool: 'chungyak', args: { homeown: 'n', deps: 3, nohome_years: 5, rough: 'y' } }, E), c1a = await TL.run({ id: 'x', tool: 'chungyak', args: { homeown: 'n', deps: 3, nohome_years: 5, acc_years: 10 } }, E);
   check('청약: 무주택 5년·부양가족 3명만 → 통장 기간을 물음(일부 점수 안 냄) · 대충이면 33~49점 범위 · 통장 10년까지 → 44점(생년월일 안 물음)', !c1.ok && c1.need.join() === 'acc_years' && /통장 가입 기간/.test(c1.ask.t) && c1r.ok && c1r.value.range.join() === '33,49' && c1a.ok && c1a.value.total === 44, [c1, c1r.value && c1r.value.range]);
-  const t5 = await run('연봉 7천이면 대출 얼마나 나와요?', { name: 'afford', args: { income: 7000, region: '서울', rate: 4.5, assume: '무주택·연 4.5%' } });
+  const t0 = await run('연봉 7천이면 대출 얼마나 나와요?', { name: 'loan_limit', args: { price: 80000, income: 7000, own: 'none', rate: 4, assume: '무주택·수도권 8억 아파트·연 4%' } });
+  const r0 = t0 && t0.res && t0.res[0] && t0.res[0].r;
+  check('되묻기(대표 12/23 22:46): \'대충\' 없이 집 보유·지역을 말하지 않았으면 가정해서 계산하지 않고 한 번에 물음(이유·선택 단추)', r0 && !r0.ok && r0.ask && r0.ask.key === 'gate' && /가진 집/.test(r0.ask.t) && /지역/.test(r0.ask.t) && /이걸 여쭤보는 이유/.test(r0.ask.why) && r0.ask.opts.indexOf('대충 계산해 줘') >= 0, r0);
+  const t5 = await run('연봉 7천이면 대출 대충 얼마나 나와요?', { name: 'afford', args: { income: 7000, region: '서울', rate: 4.5, assume: '무주택·연 4.5%' } });
   const r5 = t5 && t5.res && t5.res[0] && t5.res[0].r;
   check('assume: 사용자가 말 안 한 지역(서울)은 빼고 계산(ok)', r5 && r5.ok === true && r5.value.regionKnown === false, r5);
   /* v158 단지 비교 표 */
