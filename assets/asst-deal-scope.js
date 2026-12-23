@@ -200,6 +200,8 @@
       /* 낱말 없이 '500만으로 정정할게요'·'7억으로 바꿔 주세요': 앞에서 말한 주 금액(가격·보증금·예산·현금)이 하나뿐이면 그 금액을 고친 것 */
       if (!unclear && !lab && /^(으로|로)?(정정|바꿔|바꿀|바꾸|변경|수정|고쳐|고칠)/.test(after)) { const mains = (prevRoles || []).filter(r => /^(price|deposit|budget|cash)$/.test(r)); if (mains.length === 1) role = mains[0]; else { unclear = true; guess = ''; } }
       if (!unclear && !lab && role === 'price' && (prevRoles || []).length && !/^(이면|면|라면|이라면|짜리|정도면|쯤이면|에사|에살|에매수|으로사|로사)/.test(after) && !/(사려|살까|사면|매수|매매|매물)/.test(f)) { unclear = true; guess = ''; }
+      /* '6억에 판다면·팔면·매도'의 금액은 팔 값 — 매매가(산 값)를 고친 것으로 읽어 '고친 금액: 매매가 5억 → 6억'이 되던 것(운영 12/23 20턴 대화 L2-14) */
+      if (role === 'price' && /^(?:원)?(?:정도|쯤)?(?:에|으로|로)(?:팔|판다|판대|파는|파면|매도|양도|내놓)/.test(aftF)) role = '';
       if (unclear) role = '';
       out.push({ v: m.v, role, said: m.s.trim(), i: m.i, lab, unclear, guess });
     });
