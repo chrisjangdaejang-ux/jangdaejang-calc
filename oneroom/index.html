@@ -35,29 +35,63 @@
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="stylesheet" href="../assets/layout.css?v=5">
+<style id="tone">/* 집예보 진한 민트(#087F60) 브랜드 토큰 · [data-theme="blue"] 1줄 복원 보존 */
+:root,[data-theme="mint"]{
+  --brand:#087F60;--brand-strong:#096F55;--brand-soft:#E5F5EF;--brand-line:#B8DDD0;
+  --blue:#087F60;--blue-d:#096F55;--blue-l:#E5F5EF;
+  --bg:#F7F9F8;--surface:#FFFFFF;--surface-muted:#F1F5F3;--line:#E1E8E5;--line2:#EDF2F0;
+  --text:#192D32;--text-sub:#4A5E63;--sub:#32464B;--sub2:#4A5E63;--gray:#F1F5F3;--gray2:#F7F9F8;
+  --up:#C92A2A;--down:#1D4ED8;--warn:#B45309;
+  --focus-ring:rgba(8,127,96,.38);--focus-soft:rgba(8,127,96,.16);
+}
+[data-theme="blue"]{
+  --brand:#1D4ED8;--brand-strong:#1E40AF;--brand-soft:#EFF6FF;--brand-line:#BFDBFE;
+  --blue:#1D4ED8;--blue-d:#1E40AF;--blue-l:#EFF6FF;
+  --bg:#F6F8FC;--surface:#FFFFFF;--surface-muted:#F1F5F9;--line:#E2E8F0;--line2:#EEF2F6;
+  --text:#182230;--text-sub:#475569;--sub:#334155;--sub2:#475569;--gray:#F1F5F9;--gray2:#F8FAFC;
+  --focus-ring:rgba(29,78,216,.38);--focus-soft:rgba(29,78,216,.15);
+}
+body{background:var(--bg);color:var(--text)}
+.brand .bi [fill="#4338CA"]{fill:var(--brand)}
+.jbk{background:rgba(255,255,255,.97)!important;border-bottom:1px solid var(--line)}
+.jbk-btn.jbk-btn{color:var(--brand-strong)!important;border-color:var(--brand-line)!important;background:var(--surface)!important}
+.jbk-btn.jbk-btn:hover{background:var(--brand-soft)!important;border-color:var(--brand)!important}
+.mapj{border-color:var(--brand-line)!important;color:var(--brand-strong)!important;background:var(--brand-soft)!important}
+.mapj-b .mapj{background:var(--brand)!important;border-color:var(--brand)!important;color:#fff!important}
+.psq.psq{background:var(--brand-soft)!important;border:1px solid var(--brand-line)!important;border-radius:16px}
+.psq.psq b{color:var(--text)!important}
+.psq.psq input{border-color:var(--line)!important;color:var(--text)!important}
+.psq.psq input:focus{outline:0;border-color:var(--brand)!important;box-shadow:0 0 0 3px var(--focus-soft)}
+.psq.psq button{background:var(--brand)!important;color:#fff!important}
+.psq.psq button:hover{background:var(--brand-strong)!important}
+.psq.psq p{color:var(--text-sub)!important}
+</style>
 <style>
-.wrap{max-width:860px;margin:0 auto;padding:22px 16px 60px}
+.wrap{max-width:860px;margin:0 auto;padding:22px 16px calc(88px + env(safe-area-inset-bottom))}
 h1{font-size:clamp(26px,6vw,36px);margin:6px 0 8px;word-break:keep-all}
 .lead{margin:0 0 14px;font-size:16px;color:var(--sub2);line-height:1.65;word-break:keep-all}
-.panel{margin:14px 0}
+.panel{margin:14px 0;min-width:0;max-width:100%}
 .panel h2 small{display:block;font-size:13.5px;font-weight:500;color:var(--sub2);margin-top:4px;letter-spacing:0}
 .sz{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
-.sz div{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff;min-width:0}
-.sz b{display:block;font-size:16px;font-weight:900}
+.sz div{border:1px solid var(--line);border-radius:14px;padding:11px 13px;background:var(--surface);min-width:0}
+.sz b{display:block;font-size:16px;font-weight:900;color:var(--text)}
 .sz span{display:block;font-size:13.5px;color:var(--sub2);line-height:1.5;word-break:keep-all}
+.sz .kind-tag{display:inline-block;margin-bottom:4px;font-size:12px;font-weight:800;color:var(--brand-strong);background:var(--brand-soft);border-radius:6px;padding:1px 7px}
 .sz p{grid-column:1/-1;margin:0;font-size:13px;color:var(--sub2);line-height:1.55;word-break:keep-all}
 .pick{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .pick label{display:block;font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px}
 .pick select{width:100%;font:inherit;font-size:16px;padding:0 12px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);min-width:0}
+.pick select:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--focus-soft)}
 @media(max-width:600px){.pick{grid-template-columns:1fr 1fr}.pick .dw{grid-column:1/-1}}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--gray);border-radius:14px;padding:5px;margin:12px 0 0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface-muted);border-radius:14px;padding:5px;margin:12px 0 0}
 .seg button{font:inherit;font-size:15.5px;font-weight:800;border:0;background:transparent;color:var(--sub2);min-height:48px;padding:0 6px;border-radius:10px;cursor:pointer;line-height:1.25}
-.seg button small{display:block;font-size:12.5px;font-weight:600;color:#8B95A1}
-.seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg button small{display:block;font-size:12.5px;font-weight:600;color:var(--text-sub)}
+.seg button.on{background:#fff;color:var(--brand-strong);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .dhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
 .dhead h2{font-size:22px;margin:0;font-weight:900;letter-spacing:-.5px;line-height:1.3;word-break:keep-all}
 .dhead .loc{font-size:14px;color:var(--sub2);margin-top:2px;word-break:keep-all}
 .loc .nw{display:inline-block}
+.delay-bar{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--surface-muted);font-size:13px;color:var(--text-sub);line-height:1.5;word-break:keep-all}
 .mapj-row{margin:0}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 6px}
 @media(max-width:640px){.stats{grid-template-columns:1fr 1fr}.stats .st:first-child{grid-column:1/-1}}
@@ -69,10 +103,11 @@ td.kd small{white-space:nowrap}
 td.hv{white-space:normal;word-break:keep-all}
 td.hv small{white-space:normal}
 #house th.num{white-space:normal}
-.st{background:var(--gray);border-radius:14px;padding:10px 12px;min-width:0}
-.st.key{background:#EEEDFB}
+.st{background:var(--surface-muted);border-radius:14px;padding:11px 13px;min-width:0}
+.st.key{background:var(--brand-soft);border:1px solid var(--brand-line)}
+.st.key .k{color:var(--brand-strong)}
 .st .k{font-size:13.5px;color:var(--sub2);font-weight:700}
-.st .v{font-size:21px;font-weight:900;letter-spacing:-.4px;line-height:1.3;word-break:keep-all;font-variant-numeric:tabular-nums}
+.st .v{font-size:21px;font-weight:900;letter-spacing:-.4px;line-height:1.3;word-break:keep-all;font-variant-numeric:tabular-nums;color:var(--text)}
 @media(max-width:400px){.st .v{font-size:18px}}
 .st .d{font-size:13.5px;color:var(--sub2);line-height:1.45;word-break:keep-all}
 .basis{font-size:13.5px;color:var(--sub2);line-height:1.6;margin:6px 0 0;word-break:keep-all}
@@ -81,9 +116,9 @@ td.hv small{white-space:normal}
 .chead small{font-size:13px;color:var(--sub2)}
 .chart{position:relative;width:100%;min-height:200px}
 .chart svg{display:block;overflow:visible}
-.chart .tip{position:absolute;pointer-events:none;background:#191F28;color:#fff;font-size:13px;line-height:1.45;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%);z-index:2}
+.chart .tip{position:absolute;pointer-events:none;background:#192D32;color:#fff;font-size:13px;line-height:1.45;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%);z-index:2}
 .chart .none{padding:18px 10px;text-align:center;color:var(--sub2);font-size:14.5px}
-.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;max-width:100%}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-size:13.5px;color:var(--sub2);font-weight:700;padding:8px 6px;border-bottom:2px solid var(--line);white-space:nowrap}
 td{padding:9px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
@@ -91,23 +126,24 @@ td.num,th.num{text-align:right;white-space:nowrap}
 td small{display:block;color:var(--sub2);font-size:12.5px}
 td.dt{white-space:nowrap}
 @media(max-width:520px){table{font-size:14px}th,td{padding-left:4px;padding-right:4px}}
-.ctag{display:inline-block;font-size:12px;font-weight:800;line-height:18px;padding:0 6px;border-radius:5px;white-space:nowrap;background:var(--gray);color:var(--sub2)}
-.ctag.o{background:#EEEDFB;color:#3730A3}.ctag.v{background:#E7F6EF;color:#0B6E48}.ctag.r{background:#FFF3D6;color:#8A5A00}
-.morebtn{font:inherit;font-size:14px;font-weight:700;width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--sub);cursor:pointer}
-.calc{border:1px solid #D4D1F5;background:#F5F8FF;border-radius:16px;padding:14px}
+.ctag{display:inline-block;font-size:12px;font-weight:800;line-height:18px;padding:0 6px;border-radius:5px;white-space:nowrap;background:var(--surface-muted);color:var(--sub2)}
+.ctag.o{background:var(--brand-soft);color:var(--brand-strong)}.ctag.v{background:#E5F5EF;color:#096F55}.ctag.r{background:#FEF3C7;color:var(--warn)}
+.morebtn{font:inherit;font-size:14px;font-weight:700;width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--brand-strong);cursor:pointer}
+.calc{border:1px solid var(--brand-line);background:var(--brand-soft);border-radius:16px;padding:14px}
 .calc .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media(max-width:700px){.calc .row{grid-template-columns:1fr 1fr}}
-.calc label{display:block;font-size:14px;font-weight:700;margin-bottom:4px;word-break:keep-all}
+.calc label{display:block;font-size:14px;font-weight:700;margin-bottom:4px;word-break:keep-all;color:var(--text)}
 .calc input{width:100%;font:inherit;font-size:16px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);min-width:0}
+.calc input:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--focus-soft)}
 .cres{margin-top:12px;background:#fff;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.7;word-break:keep-all}
 .note{font-size:13.5px;color:var(--sub2);line-height:1.6;word-break:keep-all}
 .loading,.empty{padding:26px 16px;text-align:center;color:var(--sub2);border:1px dashed var(--line);border-radius:14px;background:#fff;font-size:15px;word-break:keep-all}
 .disc{font-size:13.5px;color:var(--sub2);line-height:1.7;margin-top:22px;border-top:1px solid var(--line2);padding-top:14px;word-break:keep-all}
-details.tv summary{cursor:pointer;font-weight:700;font-size:14px;min-height:44px;display:flex;align-items:center;color:var(--sub)}
+details.tv summary{cursor:pointer;font-weight:700;font-size:14px;min-height:44px;display:flex;align-items:center;color:var(--brand-strong)}
 .links{display:grid;gap:8px;grid-template-columns:repeat(2,1fr)}
 @media(max-width:640px){.links{grid-template-columns:1fr}}
 .links a{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:60px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--text);background:#fff}
-.links b{font-size:16px}.links small{font-size:13.5px;color:var(--sub2)}
+.links b{font-size:16px;color:var(--text)}.links small{font-size:13.5px;color:var(--sub2)}
 [hidden]{display:none!important}
 </style>
 <script src="../assets/back.js?v=8" defer></script>
@@ -123,9 +159,9 @@ details.tv summary{cursor:pointer;font-weight:700;font-size:14px;min-height:44px
   <h1>우리 동네 원룸·투룸,<br><em>보통 얼마</em>에 계약할까요</h1>
   <p class="lead">빌라·오피스텔·단독·다가구의 작은 집을 한데 모아, 국토교통부 실거래로 월세·보증금·전세가 보통 얼마인지, 최근 계약과 달마다의 흐름을 보여 드려요.</p>
   <div class="sz" id="szBox">
-    <div><b>원룸</b><span>전용 33㎡(약 10평) 이하</span></div>
-    <div><b>투룸</b><span>전용 33㎡ 초과 ~ 60㎡(약 18평) 이하</span></div>
-    <p>실거래 신고에는 방 개수가 없어서, 집 안 넓이(전용면적)로 나눈 대략적인 구분이에요. 같은 넓이라도 방 구조는 다를 수 있어요.</p>
+    <div><span class="kind-tag">주거 형태</span><b>원룸</b><span>전용 33㎡(약 10평) 이하</span></div>
+    <div><span class="kind-tag">주거 형태</span><b>투룸</b><span>전용 33㎡ 초과 ~ 60㎡(약 18평) 이하</span></div>
+    <p>원룸·투룸은 전용면적 기준의 주거 형태 구분이에요(빌라·오피스텔·단독·다가구 건축물 유형과는 별도로 표기하며 중복 집계하지 않아요). 같은 넓이라도 방 구조는 다를 수 있어요.</p>
   </div>
 
   <section class="panel" id="findSec" aria-labelledby="findT">
@@ -242,6 +278,7 @@ function render(){
   $('res').innerHTML = `
   <div class="panel">
     <div class="dhead"><div><h2>${esc(place)} ${B.label} 시세</h2><div class="loc">빌라·오피스텔 ${esc(B.desc)}</div><div class="loc" data-n="periodText">${period.split(' · ').map(x => `<span class="nw">${esc(x)}</span>`).join(' · ')}<span data-n="period" hidden>${st.from}-${st.to}</span></div></div><div class="mapj-row">${mapBtn}</div></div>
+    <p class="delay-bar">실거래 신고 기한(30일)에 따라 최근 1~2개월 수치는 달라질 수 있어요 · 전체 거래(직거래 포함) 기준</p>
     ${none ? `<div class="empty" id="noDeals" style="margin-top:12px">${span} 계약 중에 이 지역 빌라·오피스텔 ${B.label} 신규 전월세 계약이 신고되지 않았어요.${S.dong ? ' 동을 \'동 전체\'로 바꿔 보세요.' : ''} 아래 단독·다가구 자료가 있으면 함께 확인해 보세요.</div>` : `
     <div class="stats" id="sts">
       <div class="st key"><div class="k">월세 (보통)</div><div class="v" data-n="wr">${w.n ? '월 ' + rentS(w.rent.med) : '—'}</div><div class="d">${w.n ? '보증금 ' + manS(w.dep.med) + ' · ' + w.n.toLocaleString('ko-KR') + '건' : '월세 계약이 없어요'}</div></div>
@@ -340,8 +377,11 @@ function drawCharts(){
   CUR.ser = s;
   const rf = (v, ax) => ax ? Math.round(v) + '만' : `월 ${rentS(v)}`;
   const jf = (v, ax) => ax ? (v >= 10000 ? (Math.round(v / (ax < 1000 ? 100 : 1000)) / (ax < 1000 ? 100 : 10)) + '억' : Math.round(v).toLocaleString('ko-KR') + '만') : manS(v);
-  line($('chW'), s.months, s.rent, rf, '#4338CA');
-  line($('chJ'), s.months, s.jeon, jf, '#0B8A5A');
+  const cs = getComputedStyle(document.documentElement);
+  const cBrand = cs.getPropertyValue('--brand').trim() || '#087F60';
+  const cStrong = cs.getPropertyValue('--brand-strong').trim() || '#096F55';
+  line($('chW'), s.months, s.rent, rf, cBrand);
+  line($('chJ'), s.months, s.jeon, jf, cStrong);
   $('chTbl').innerHTML = `<table><thead><tr><th>달</th><th class="num">월세 중간값</th><th class="num">전세 중간값</th></tr></thead><tbody>${s.months.map((mm, i) => [mm, i]).reverse().map(([mm, i]) => `<tr><td>${O.ymKo(mm)}${mm > O.closedTo(m.to) ? '<small class="pend">신고 중(잠정)</small>' : ''}</td><td class="num">${s.rent[i] == null ? '—' : rentS(s.rent[i])}<small>${s.nr[i]}건</small></td><td class="num">${s.jeon[i] == null ? '—' : manS(s.jeon[i])}<small>${s.nj[i]}건</small></td></tr>`).join('')}</tbody></table>`;
 }
 function calc(){
