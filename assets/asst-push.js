@@ -111,25 +111,37 @@
       ① 브라우저 구독이 사라졌으면 조용히 다시 만들고(허용이 이미 있어 묻지 않음) ② 알림 주소가 바뀌었거나 오늘 아직 안 알렸으면 서버에 다시 알려요(예전 번호 함께 → 대표 기기 연결도 옮김).
       서버가 지운 줄도 이걸로 다시 생겨요. 허용을 끈 기기는 건드리지 않아요. → {ok, act:'none'|'resub'|'sync', why} */
   function sessMark() { var t = sessOf(); return /^[0-9a-f]{64}$/.test(t) ? t.slice(0, 8) : ''; }
+  /* 12/23 v204(대표 08:44 '한 달째 아침 알림이 안 온다'): 대표=1 표시가 예전 알림 줄(다른 기기 번호)에 남고, 휴대폰의 지금 알림 줄은 대표로 이어지지 않았음.
+     그래서 앱을 열 때마다: ① 지금 알림 주소의 기기 번호(SHA-256 앞 32자 — 서버·서비스 워커와 같은 계산)가 저장된 번호와 다르면 바로 다시 알림
+     ② 이 기기에 번호 기록이 없어도(저장소가 지워졌는데 알림 구독은 살아 있는 경우) 카카오 로그인 상태면 지금 알림 주소를 서버에 알림
+     ③ 로그인 상태인데 서버가 이 기기를 대표 기기로 확인해 주지 않았으면(o≠1) 10분에 한 번까지 다시 알림 — 서버가 세션으로 대표 계정인지 직접 확인(v168 그대로) */
+  function idOf(ep) {
+    try { if (!root.crypto || !root.crypto.subtle || typeof TextEncoder === 'undefined') return Promise.resolve(''); return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(ep))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 32); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); }
+  }
   function heal(force) {
     var s = load();
-    if (!s.id || !support() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return Promise.resolve({ ok: true, act: 'none' });
+    if (!support() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return Promise.resolve({ ok: true, act: 'none' });
+    if (!s.id && !sessMark()) return Promise.resolve({ ok: true, act: 'none' });   // 알림을 켠 적 없고 로그인도 안 한 기기는 건드리지 않음
     return key().then(function (k) {
       if (!k) return { ok: false, act: 'none', why: 'nokey' };
       return reg().then(function (r) {
         if (!r) return { ok: false, act: 'none', why: 'support' };
         return r.pushManager.getSubscription().then(function (old) {
+          if (!old && !s.id) return { ok: true, act: 'none' };   // 기록도 구독도 없음 = 알림을 켠 적 없음(로그인만으로 새로 구독하지 않음)
           var made = !old;
           return (old ? Promise.resolve(old) : r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k) })).then(function (sub) {
-            var ep = String(sub.endpoint || '').slice(-24), moved = !!(s.ep && s.ep !== ep);
-            var needKeys = !s.kv && !!keysOf(sub);   // 예전에 켠 기기: 공개 키를 아직 안 보냈으면 한 번 보냄(12/18 원고 직접 싣기)
-            var needOwn = !!sessMark() && s.os !== sessMark();   // 로그인 세션이 새로 생겼거나 바뀌었으면 한 번 다시 알림(대표 기기 표시)
-            if (!force && !made && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
-            if (!force && s.u && !(s.g && s.g.length) && !made && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
-            return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub))).then(function (res) {
-              if (!res || !res.ok || !res.id) return { ok: false, act: made ? 'resub' : 'sync', why: 'server' };
-              s.id = res.id; s.ep = ep; s.h = today(); if (keysOf(sub)) s.kv = 1; if (sessMark()) s.os = sessMark(); s.o = res.o ? 1 : 0; ls.set(STORE, JSON.stringify(s));
-              return { ok: true, act: made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
+            return idOf(sub.endpoint).then(function (cur) {
+              var ep = String(sub.endpoint || '').slice(-24), moved = !s.id || !!(s.ep && s.ep !== ep) || !!(cur && cur !== s.id);
+              var needKeys = !s.kv && !!keysOf(sub);   // 예전에 켠 기기: 공개 키를 아직 안 보냈으면 한 번 보냄(12/18 원고 직접 싣기)
+              var sm = sessMark(), needOwn = !!sm && (s.os !== sm || (s.o !== 1 && Date.now() - (+s.hs || 0) > 10 * 60e3));   // 로그인 세션이 새로 생겼거나 바뀌었거나, 아직 대표 기기 확인 전이면 다시 알림
+              if (!force && !made && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
+              if (!force && s.u && !(s.g && s.g.length) && !made && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
+              if (sm) s.hs = Date.now();
+              return post(subBody(sub.endpoint, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, keysOf(sub))).then(function (res) {
+                if (!res || !res.ok || !res.id) { if (sm) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: made ? 'resub' : 'sync', why: 'server' }; }
+                s.id = res.id; s.ep = ep; s.h = today(); if (keysOf(sub)) s.kv = 1; if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
+                return { ok: true, act: made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
+              });
             });
           });
         });
@@ -148,7 +160,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2,7 +2,7 @@
    주소는 모두 이 파일 위치 기준(./) — 예전 주소(github.io/jangdaejang-calc/)와 새 도메인 첫 화면(/) 모두 같은 파일로 동작 */
 const BASE = new URL('./', self.location).pathname;   // 예전 주소에선 jangdaejang-calc 폴더, 새 도메인에선 맨 앞(/)
 const DATA_PATH = '/jangdaejang-data/';               // 예전 주소에서만 같은 주소(새 도메인에서는 다른 사이트라 캐시 안 함)
-const V = 'jdj-v830';
+const V = 'jdj-v831';
 const SHELL = ['./', './all/', './value/', './buy/', './switch/', './switch/rent/', './assets/switch-pick.js?v=1', './assets/doc-check.js?v=2', './buy/report/', './villa/', './villa/zone/', './assets/redev-core.js?v=3', './villa/z/', './villa/calc/', './assets/redev-calc.js?v=2', './assets/redev-zone.js?v=2', './assets/redev-zone.css?v=1', './assets/redev-calc-page.js?v=2', './chungyak/', './bunyang/', './bunyang/agency/', './bunyang/check/', './assets/adcheck-core.js?v=1', './assets/adcheck-view.js?v=1', './partner/', './tax/', './tax/transfer/', './tax/count/', './tax/cost/', './tax/changes/', './loan/checklist/', './loan/refi/', './assets/refi-core.js?v=1', './premium/', './premium/r/', './mine/', './check/', './assets/check-core.js?v=14', './ask/', './map/', './rank/', './jeonse/', './oneroom/', './assets/period-core.js?v=3', './assets/oneroom-core.js?v=5', './stats/', './assets/stats-page.js?v=2', './assets/volume-core.js', './jeonse/checklist/', './jeonse/safety/', './assets/jsafe-core.js?v=5', './jeonse/guard/', './jeonse/guard/what/', './assets/guard-core.js?v=7', './assets/reg-upload.js?v=4', './assets/doc-read.js?v=2', './assets/doc-attach.js?v=5', './assets/guard.css?v=3', './assets/diag.js?v=1', './assets/diag.css?v=1', './terms/', './refund/', './privacy/', './about/', './track/', './guide/method/', './factors/', './ad/', './login/', './brief/', './brief/subscribe/', './brief/manage/', './weekly/', './temp/', './press/',
   './tax/tax-engine.js?v=5', './tax/tax-verified.js?v=1', './tax/tax-trust.js?v=3', './tax/house-count.js?v=1', './tax/changes-data.js?v=1', './assets/closing-core.js?v=1', './assets/buy-total.js?v=1', './assets/loan-rates.js?v=4', './assets/step-wizard.js?v=2', './assets/reg-zones.js?v=3', './tax/adjusted-areas.js?v=4', './tax/tax-ui.js?v=12', './tax/transfer-engine.js?v=3', './tax/transfer/transfer-ui.js?v=5', './assets/gongsi.js?v=5', './assets/tax-box.js?v=11', './assets/consult-sheet.js?v=1', './switch/switch-core.js?v=9', './assets/tswitch-core.js?v=3', './assets/rec-core.js?v=9', './assets/rent-core.js?v=8', './assets/hug-core.js?v=1', './assets/kk-core.js?v=1', './assets/mine-core.js?v=29', './assets/ask-core.js?v=18', './assets/ask.js?v=26', './assets/price-sheet.js?v=37', './assets/offi-core.js?v=8', './assets/offi-view.js?v=22', './assets/bldmap-core.js?v=4', './assets/bldmap.js?v=4', './assets/comm-core.js?v=8', './assets/comm-view.js?v=18', './assets/villa-core.js?v=2', './assets/villa-view.js?v=12', './assets/community.js?v=5', './assets/counsel-core.js?v=6', './assets/counsel.js?v=6', './assets/dongne-core.js?v=2', './assets/dongne.js?v=2', './assets/savefb.js?v=1', './tax/offi-tax.js?v=1', './assets/plain-words.js?v=23', './chungyak/cy-engine.js?v=8',
   './assets/agents.js', './assets/lead.js?v=4', './assets/config.js?v=32', './assets/auth.js?v=14', './assets/acct-sync.js?v=4', './assets/hist-sync.js?v=2', './assets/acct-consent.js?v=2', './assets/area-watch.js?v=9', './assets/ads.js?v=7', './assets/kchat.js?v=4', './assets/vendor/qrcode-generator.js?v=1.4.4', './assets/region-notes.js', './assets/policy-view.js?v=3', './assets/devproj-view.js?v=4', './assets/narrative.js?v=33', './assets/products.js?v=11', './assets/premium-teaser.js?v=2', './assets/track.js?v=3', './assets/stat.js?v=8', './assets/brief-core.js?v=13', './assets/weekly-core.js?v=6', './assets/weekly-view.js?v=11', './assets/weekly.css?v=6', './assets/press-view.js?v=4', './assets/broker-tools.js?v=9', './agent/listing/', './agent/content/', './agent/pro/', './agent/pro/report/', './agent/pro/post/', './assets/pro-tools-core.js?v=6', './assets/pro-tools.css?v=3', './assets/taskboard-core.js?v=1', './assets/taskboard.js?v=1',
@@ -141,7 +141,8 @@ self.addEventListener('pushsubscriptionchange', e => {
       const old = e.oldSubscription, opts = (old && old.options) || null;
       const sub = e.newSubscription || (opts && opts.applicationServerKey ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: opts.applicationServerKey }) : null);
       const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
-      if (sub && api) await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0 }) }).catch(() => null);
+      let k = null; try { const j = sub && sub.toJSON ? sub.toJSON() : null; if (j && j.keys && j.keys.p256dh && j.keys.auth) k = { p: String(j.keys.p256dh), a: String(j.keys.auth) }; } catch (x) {}   // 12/23 새 알림 줄에도 공개 키(원고를 알림에 실으려면 필요)
+      if (sub && api) await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0 }, k ? { k } : {})) }).catch(() => null);
     } catch (err) {}
   })());
 });
@@ -151,13 +152,13 @@ self.addEventListener('pushsubscriptionchange', e => {
    대표 원고(om)·시험 알림(omt)을 띄운 뒤 이 기기 번호(알림 주소 SHA-256 앞 32자 — 서버 알림 신청 줄 번호와 같음)와 원고 id·해시만 서버에 알림. 본문·주소는 보내지 않음 */
 async function pushAckSend(o) {
   try {
-    if (!o || (o.t !== 'om' && o.t !== 'omt')) return;
+    if (!o || (o.t !== 'om' && o.t !== 'omt' && o.t !== 'dy')) return;   // 12/23 dy(공용 원고)도 '이 기기가 받음'만(서버 마지막 도착 날짜 — 어느 알림 줄이 살아 있는지)
     const sub = await self.registration.pushManager.getSubscription(); if (!sub || !sub.endpoint) return;
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(sub.endpoint))));
     const id = Array.from(h).map(b => ('0' + b.toString(16)).slice(-2)).join('').slice(0, 32);
     const api = self.JDJ_PUSH_API || (await fetch(BASE + 'assets/agents.js').then(r => r.text()).then(t => (/const API = '([^']+)'/.exec(t) || [])[1]).catch(() => ''));
     if (!/^https:\/\/script\.google\.com\//.test(String(api || ''))) return;
-    const body = o.t === 'omt' ? { action: 'pushAck', t: 'omt', id } : { action: 'pushAck', t: 'om', id, mid: o.mid, msha: o.msha };
+    const body = o.t === 'omt' ? { action: 'pushAck', t: 'omt', id } : o.t === 'dy' ? { action: 'pushAck', t: 'dy', id } : { action: 'pushAck', t: 'om', id, mid: o.mid, msha: o.msha };
     await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) }).catch(() => null);
   } catch (err) {}
 }
@@ -174,8 +175,10 @@ async function omShow(o) {
   if (o.t === 'omt') return { title: o.ti || '집예보 비서 시험 알림', body: o.bd || '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다', pv: true, id: 'omt' };   // 시험: omsend 를 덮어쓰지 않음(내일 원고 표시에 영향 없음)
   const dy = o.t === 'dy';   // dy = 모든 사용자 공용 아침 원고(daily-msg.json) — 화면이 kv/dysend 로 같은 원고(id·해시)를 보여 줌
   /* 12/20: 기기 저장소(IndexedDB)가 늦거나 멈춰도 알림은 꼭 뜨게 — 저장은 1.5초까지만 기다림 */
+  /* 12/23 v204: 08:20 다시 보낸 같은 원고(같은 id)면 소리 없이 같은 알림 자리만 바꿈(중복 표시 막기) */
+  let dup = false; try { const was = await Promise.race([kvGet(dy ? 'dysend' : 'omsend'), new Promise(r => setTimeout(() => r(null), 800))]); dup = Array.isArray(was) && was[1] === o.mid; } catch (err) {}
   try { await Promise.race([asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]), new Promise(r => setTimeout(r, 1500))]); } catch (err) {}
-  return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid };
+  return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup };
 }
 /* 12/18 engine #410 고객 제보 회신 {t:'rp', rid, ti, bd, re} — 내 비서 대화 줄(inbox)에 넣고, 닉네임(jdj_asst/kv/nick)이 있으면 '○○님' */
 function rpPayload(e) {
@@ -204,7 +207,7 @@ async function rpShow(o) {
 self.addEventListener('push', e => {
   const om = omPayload(e), rp = om ? null : rpPayload(e);
   e.waitUntil((om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
-    .then(t => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: true, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: asstUrl(t.pv, t.id) } }))
+    .then(t => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: asstUrl(t.pv, t.id) } }))
     .then(() => pushAckSend(om)));   // 알림을 띄운 뒤에만 수신 확인(띄우기 실패면 확인을 보내지 않아 경보가 감)
 });
 /* 알림 누름 → 내 비서 열기. 이미 열린 창이 있어도 '진짜로 새로 불러오기'(주소에 n=시각을 붙여 같은 쪽 안 이동이 되지 않게).

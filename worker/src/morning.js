@@ -163,14 +163,14 @@ async function ownerMorning(env, now, deps) {
   /* v172 보내기 전 '보내는 중' 칸 — 예전 GitHub 길·다음 10분 실행과 겹쳐 보내지 않게. 칸을 못 만들면 보내지 않음(다음 10분 실행이 다시) */
   const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day }, 30000);
   if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
-  const text = JSON.stringify(payloadOf(om)), gone = [];
+  const text = JSON.stringify(payloadOf(om)), gone = [], to = [];
   let okN = 0;
-  for (const t of tg.items.slice(0, 10)) {
+  for (const t of tg.items.slice(0, 10)) {   // 12/23 v204: 대표 카카오 로그인으로 확인된 대표 기기 모두(한 줄만이 아니라) — 기기마다 접수 기록(to)
     let r; try { r = await (deps.sendOne || sendOne)(t, text, env, now); } catch (e) { r = { ok: false }; }
-    if (r.ok) okN++; else if (r.gone) gone.push(t.id);
+    if (r.ok) { okN++; to.push(t.id); } else if (r.gone) gone.push(t.id);
   }
   let led = null;
-  for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmLedger', request: cl.request, mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone }, 30000);   // 결과 기록은 세 번까지(기록이 빠지면 다음 실행이 다시 보낼 수 있어서)
+  for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmLedger', request: cl.request, mid: om.id, msha: om.sha256, day, n: tg.items.length, okN, gone, to }, 30000);   // 결과 기록은 세 번까지(기록이 빠지면 다음 실행이 다시 보낼 수 있어서)
   return { act: 'send', n: tg.items.length, okN, gone: gone.length, recorded: !!(led && led.ok) };
 }
 
@@ -263,6 +263,19 @@ export async function omAckCheck(env, now, deps) {
   const due = noAckDue(st, kstDay(now), now);
   if (!due.length) return { act: 'skip', why: st && st.ok ? 'none' : 'status' };
   const out = [];
-  for (const x of due.slice(0, 3)) { const r = await call({ action: 'pushOmNoAck', mid: x.mid, msha: x.msha }); out.push(r && r.ok ? (r.alerted ? 'alerted' : r.skip || 'ok') : 'err'); }
+  for (const x of due.slice(0, 3)) {
+    const r = await call({ action: 'pushOmNoAck', mid: x.mid, msha: x.msha });
+    out.push(r && r.ok ? (r.alerted ? 'alerted' : r.skip || 'ok') : 'err');
+    /* 12/23 v204: 08:20 미수신 경보 → 수신 확인 없는 대표 기기(서버가 고름 — 대표 카카오 로그인으로 확인된 기기만)에 같은 원고 한 번 다시. 서버가 resent 로 한 번만 허락 */
+    const items = r && r.ok && Array.isArray(r.resend) ? r.resend.slice(0, 10) : [];
+    if (items.length) {
+      const om = deps.om !== undefined ? deps.om : await fetchJson(RAW, now), to = [];
+      const body = JSON.stringify(payloadOf(om && om.id === x.mid && om.sha256 === x.msha ? om : { id: x.mid, sha256: x.msha, date: x.day, text: '' }));   // 원고 파일이 바뀌었으면 제목·첫 줄 없이(누르면 화면이 같은 id·해시 원고를 보여 줌)
+      let okN = 0;
+      for (const t of items) { let s2; try { s2 = await (deps.sendOne || sendOne)(t, body, env, now, null, 'jdjom'); } catch (e) { s2 = { ok: false }; } if (s2 && s2.ok) { okN++; to.push(t.id); } }
+      await call({ action: 'pushOmResent', mid: x.mid, msha: x.msha, n: items.length, okN, to });
+      out.push('resent:' + okN + '/' + items.length);
+    }
+  }
   return { act: 'noack', n: due.length, r: out };
 }
