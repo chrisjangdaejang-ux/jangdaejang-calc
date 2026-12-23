@@ -14,8 +14,8 @@ const FP_ADDR = 'fp-owner@example.invalid';   // 대표 지문 자리에 넣는 
 const FP_RE = /const BRIEF_OWNER_MAIL_FP = \[[^\]]*\];/;
 
 function load({ scope = 'owner', prop = {}, admin = true, bm = false, partners = [], only = null, monday = false } = {}) {
-  let src = GS.replace(FP_RE, `const BRIEF_OWNER_MAIL_FP = ['${fp(FP_ADDR)}'];`);
-  if (scope !== 'owner') src = src.replace("const BRIEF_DAILY_STOP = 'owner';", `const BRIEF_DAILY_STOP = '${scope}';`);
+  /* v210 기본값이 'all'(구독자 전원 중단)로 바뀜 — 'owner' 범위 논리(대표·운영자만 막고 다른 가입자는 그대로)는 되돌릴 때 쓰는 길이라 계속 시험: 기본 scope='owner' 로 바꿔 넣고 봄 */
+  let src = GS.replace(FP_RE, `const BRIEF_OWNER_MAIL_FP = ['${fp(FP_ADDR)}'];`).replace(/const BRIEF_DAILY_STOP = '[a-z]+';[^\n]*/, `const BRIEF_DAILY_STOP = '${scope}';`);
   const state = Object.assign({}, prop), logs = [], writes = [], mail = [], kakao = [], bmSent = [], tasks = [], ops = [], alerts = [];
   const props = { getProperty: k => (k in state ? state[k] : null), setProperty: (k, v) => { state[k] = String(v); return props; } };
   const c = vm.createContext({
@@ -80,8 +80,8 @@ const tos = arr => arr.map(m => String(m.to || m).trim().replace(/^'/, '').trim(
 const noOwner = (got, what) => { for (const t of tos(got)) assert.ok(!OWNER_MAILS.includes(t) && !OWNER_PHONES.includes(t), `${what}: 대표 쪽으로 나감 ${t}`); };
 
 // ---------- 0. 스위치 자체 ----------
-test('스위치 기본값 owner · 실제 대표 수신처 지문 2개(주소 원문 없음) · 이메일 주소 원문이 서버 코드에 없음', () => {
-  assert.match(GS, /const BRIEF_DAILY_STOP = 'owner';/);
+test('스위치 기본값 all(v210 대표 12/23 22:40 — 구독자 전원 중단) · 실제 대표 수신처 지문 2개(주소 원문 없음) · 이메일 주소 원문이 서버 코드에 없음', () => {
+  assert.match(GS, /const BRIEF_DAILY_STOP = 'all';/);
   const m = GS.match(FP_RE); assert.ok(m); const list = m[0].match(/'[0-9a-f]{64}'/g) || []; assert.equal(list.length, 2);
   assert.ok(!/hanmail\.net/i.test(GS.slice(GS.indexOf('const BRIEF_DAILY_STOP'), GS.indexOf('function briefMail('))), '대표 주소 원문 금지');
 });

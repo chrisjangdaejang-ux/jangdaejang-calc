@@ -13,7 +13,8 @@ const P = { sd: 's00', code: '11710', dong: '잠실동', jibun: '19', apt: '잠�
 const KEY = '잠실동|19|잠실엘스|84㎡대';
 let RIXDATE = '2026-11-23';
 const RG = { v: 1, g: '11710', date: '2026-11-30', pd: '', wk: null, u: { [KEY]: [313000, 2, 70, 55.0, 9, 1, '202610', 30, [[20261020, 12, 313000, 0, 0]]] }, p: {}, d: {} };
-const E = require('./gs-harness')({ now: '2026-11-30T07:10:00+09:00', data: {
+/* v210: 판매 끝·구독자 전원 일일 발송 중단 전의 '브리핑 안에 성적표' 논리를 보는 시험이라 두 스위치를 예전 값으로(판매 끝 상태는 tools/brief-closed-test.js) */
+const E = require('./gs-harness')({ patch: gs => gs.replace('const BRIEF_SALE_CLOSED = true;', 'const BRIEF_SALE_CLOSED = false;').replace(/const BRIEF_DAILY_STOP = '[a-z]+';/, "const BRIEF_DAILY_STOP = 'owner';"), now: '2026-11-30T07:10:00+09:00', data: {
   'index.json': { sgg: { '11710': { name: '송파구', sido: '서울특별시' } }, sido: [] }, 'chungyak/notices.json': { rows: [] },
   'report/index.json': () => ({ date: RIXDATE }), 'report/g/11710.json': () => Object.assign({}, RG, { date: RIXDATE }),
   'brief/index.json': () => ({ date: E.kday() }), 'brief/market.json': { date: '2026-11-30', lines: ['전국 요약'] },

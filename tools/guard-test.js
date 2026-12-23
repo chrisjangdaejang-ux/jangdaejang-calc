@@ -44,7 +44,7 @@ if (SPV) {
 }
 check('② 화면에 가격·무료 수를 직접 쓰지 않음(설정에서 읽음)', !/900원|1,500원|10,800|2,900|1,900원/.test(read('jeonse/guard/index.html').replace(/<head>[^]*<\/head>/, '')) && /data-gd-extra/.test(read('jeonse/guard/index.html')) && /data-gd-free/.test(read('jeonse/guard/index.html')));
 const PREM = read('premium/index.html');
-check('② 상품 안내(premium/#freepaid): 지킴이 회원 무료 · 등기 바로 확인 1,500원 · 추가 집 월 900원(설정과 같은 숫자)', /지킴이[^<]*회원 집 1곳 무료\(모닝 브리핑 구독자는 3곳\)/.test(PREM) && PREM.includes(`1건 ${SC.read.toLocaleString('ko-KR')}원`) && PREM.includes(`월 ${SC.extra.toLocaleString('ko-KR')}원`));
+check('② 상품 안내(premium/#freepaid): 지킴이 회원 무료 · 등기 바로 확인 1,500원 · 추가 집 월 900원(설정과 같은 숫자)', /지킴이[^<]*회원 집 1곳 무료\(이미 모닝 브리핑 이용권이 있는 분은 3곳\)/.test(PREM) && PREM.includes(`1건 ${SC.read.toLocaleString('ko-KR')}원`) && PREM.includes(`월 ${SC.extra.toLocaleString('ko-KR')}원`));
 check('② 전세 안전 점검 미리 보기: 쉽게 읽는 등기부 · 가격은 설정에서', /쉽게 읽는 등기부/.test(read('jeonse/safety/index.html')) && /data-gd-read/.test(read('jeonse/safety/index.html')));
 
 /* ③ 종류 */

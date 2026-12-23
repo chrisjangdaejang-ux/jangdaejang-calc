@@ -1,6 +1,7 @@
 'use strict';
 const vm=require("node:vm"),fs=require("node:fs"),assert=require("node:assert/strict"),test=require("node:test");
-const script = new vm.Script(fs.readFileSync(process.env.BACKEND || __dirname+'/agent-backend.gs','utf8'));
+// v210(대표 12/23 22:40): 서버 기본값이 'all'(구독자 전원 중단)로 바뀜 — 이 시험은 'owner' 범위(대표만 막고 다른 가입자는 그대로) 논리를 보는 것이라 그 값으로 바꿔 넣고 봐요. 'all' 은 tools/brief-stop-test.js 가 봐요
+const script = new vm.Script(fs.readFileSync(process.env.BACKEND || __dirname+'/agent-backend.gs','utf8').replace(/const BRIEF_DAILY_STOP = '[a-z]+';[^\n]*/, "const BRIEF_DAILY_STOP = 'owner';"));
 const target='owner@example.invalid', other='not-owner@example.invalid', day='2026-12-21';
 function ctx({opt=target,admin=true,degraded=false,channel='email',extra=false,partner=false,partnerMail=target,rp=false,hold=false}={}) {
   const state={BRIEF_OWNER_EXCLUDE_DAILY_EMAIL:opt},logs=[],writes=[],mail=[],tasks=[],alerts=[];

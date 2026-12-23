@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v210 변경 요약 한 줄(대표 12/23 22:40 · engine #71·#388): 모닝 브리핑(매일 메일) 판매 끝 — BRIEF_SALE_CLOSED(새 체험·이용권 주문·요금제 올리기 거절, 조회·해지·환불·결제 승인 마무리는 그대로) · 구형 일일 발송 중단 범위 owner → all(구독자 전원, 지금은 대표만). 비서톡·주간 브리핑·별도 동의 알림 그대로. 비용 변화 없음. 되돌리기: v209.
  * v209 변경 요약 한 줄(engine #333 매트릭스): 도구 region_lease(지역 아파트·빌라·오피스텔 전세가율·월세 수익률 — 같은 건물 매매·전월세 짝, 전세가율 높은 동·단지) 허용 · 0-11 에 연결. 비용 변화 없음. 되돌리기: v208.
  * v208 변경 요약 한 줄(engine #333 매트릭스 4회차): LLM_SYS 0-11 지역 질문은 지역 자료 도구 먼저(다가구·오피스텔 수익률·빌라 전세 안전이 일반론만으로 답하던 것). 비용 변화 없음. 되돌리기: v207.
  * v207 변경 요약 한 줄(engine #333 실거래 도구화): 도구 area_trades(지역·동 최근 실거래 — 기간별 거래 수·중간값·최근 계약) 허용. 비용 변화 없음. 되돌리기: v206.
@@ -3746,7 +3747,12 @@ function briefCommon(b) {
 }
 
 /* 7일 무료 체험 (카카오 계정당 1번) */
+/* v210 대표 12/23 22:40 확정(engine #71·#388): 모닝 브리핑(매일 메일) 새 판매 끝 — 새 체험·이용권 주문·요금제 올리기 거절.
+   이미 산 이용권의 조회(briefMine)·동네 바꾸기(briefUpdate)·해지(briefStop)·환불(briefRefund)·결제 승인 마무리(briefConfirm)는 그대로. 화면 assets/brief-core.js CLOSED 와 짝. 되돌리기: false */
+const BRIEF_SALE_CLOSED = true;
+const BRIEF_SALE_CLOSED_MSG = '모닝 브리핑(매일 메일)은 새로 신청을 받지 않아요. 매일 아침 소식은 무료 비서톡으로 받고, 주간 브리핑 구독은 출시 예정이에요.';
 function briefTrial(b) {
+  if (BRIEF_SALE_CLOSED) throw new Error(BRIEF_SALE_CLOSED_MSG);
   const c = briefCommon(b);
   if (myBriefs(c.u.k).some(o => bIsTrial(o.r[BC['상품']]))) throw new Error('무료 체험은 계정마다 한 번만 쓸 수 있어요. 이용권으로 이어서 받아 보세요.');
   if (myBriefs(c.u.k).some(o => briefState(o, new Date()).active)) throw new Error('이미 받고 있는 브리핑이 있어요.');
@@ -3761,6 +3767,7 @@ function briefTrial(b) {
 
 /* 이용권 주문 만들기: '주문' 시트(기존 결제 흐름) + '브리핑구독' 결제대기 행 */
 function briefOrder(b) {
+  if (BRIEF_SALE_CLOSED) throw new Error(BRIEF_SALE_CLOSED_MSG);
   const P = BRIEF_PRICE[b.product];
   if (!P || !P.show) throw new Error('상품을 다시 골라 주세요.');
   if (!b.agree) throw new Error('이용권·환불 안내에 동의해 주세요.');
@@ -3956,6 +3963,7 @@ function briefChange(b) {
   const u = sessionUser(b.s), c = briefChangePlan(u, b);
   if (c.nxt.id === c.cur.id) { setB(c.o.row, '다음요금제', ''); return { ok: true, kind: 'same', sub: briefState(mySub(u, b.id), new Date()) }; }
   if (!c.up) { setB(c.o.row, '다음요금제', c.nxt.id); return { ok: true, kind: 'next', sub: briefState(mySub(u, b.id), new Date()) }; }
+  if (BRIEF_SALE_CLOSED) throw new Error(BRIEF_SALE_CLOSED_MSG);   // v210 요금제 올리기(차액 결제)도 새 판매라 거절
   if (!b.agree) throw new Error('요금제 바꾸기·환불 안내에 동의해 주세요.');
   const bn = c.nxt.broker && (String(b.broker || '').trim() || !bHasBroker(c.o)) ? bBrokerNo(b.broker) : null;   // 이미 적어 둔 등록번호가 있으면 그대로 씀
   if (bn && !bn.ok) throw new Error(bn.err + ' 중개사 요금제는 중개사 전용 할인가라서 등록번호를 확인해요.');
@@ -5072,7 +5080,7 @@ function bPieceLabel(p) {
    범위: 'owner' = 운영자(BRIEF_ADMIN_IDS) 카카오 계정의 모든 구독 행 + 그 행들의 수신 주소 + 스크립트 계정 주소 + BRIEF_OWNER_EXCLUDE_DAILY_EMAIL(쉼표로 여러 개) + 대표 수신처 지문(주소 원문은 저장소에 없음).
          'all' = 구형 일일 브리핑 모두 중단(스크립트 속성 BRIEF_DAILY_STOP=all 로도 켬 — 속성은 넓히기만, 좁히기 불가). 'off' = 예전대로(코드 수정으로만).
    영향 없음: 비서톡(Cloudflare 웹 푸시 morning.js) · 주간 일반·전문가 브리핑 · 월요일 성적표·관심 단지 알림(별도 동의 — 브리핑에 섞여 가던 분은 따로 감) · 만료·결제·정리 후처리 · 자료 수집·품질 검사. */
-const BRIEF_DAILY_STOP = 'owner';
+const BRIEF_DAILY_STOP = 'all';   // v210 대표 12/23 22:40: 모닝 브리핑(매일 메일)을 무료 비서톡으로 대체 — 구독자 전원(지금은 대표만) 구형 일일 발송 중단. 되돌리기: 'owner'
 const BRIEF_OWNER_MAIL_FP = ['ac0aa1055f21994410b76e4e7e86474e03c14a9571dd5eb244d91aa58c3d210b', '51445ce843faa5d32e462b308b8ffe7b1c68980b758deee491d6b2b9510a8e0d'];   // sha256('jdj-brief-stop|'+주소) — 대표 기존 수신처 2곳
 let bStopCfg_ = null;
 function bStopNorm_(v) { return String(v == null ? '' : v).trim().replace(/^'/, '').trim().toLowerCase(); }
@@ -16052,7 +16060,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v209';
+const SERVER_VERSION = 'v210';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

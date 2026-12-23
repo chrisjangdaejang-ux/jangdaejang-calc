@@ -76,22 +76,22 @@
       delivery: '결제 즉시 웹 화면 + PDF 저장 + 달력 파일', validity: '결제일부터 90일 열람(당첨자 발표 뒤 자료가 내려가면 요청 시 PDF로 보내 드려요)', refund: REPORT_REFUND, refundHref: 'refund/',
       href: 'chungyak/', cta: '청약 공고에서 고르기',
       sample: { title: '예시 공고 · 84A형', rows: [['계약일 2027. 1. 12.', '계약금 10% 8,900만 원'], ['중도금 1~6회', '회차마다 5,340만 원 — 중도금 대출(이자후불제)'], ['잔금 2029. 6.', '3억 5,600만 원 — 잔금 대출 한도 2억 4,000만 원'], ['모자라는 날', '2029. 6. 잔금일에 4,200만 원 부족'], ['넣을 곳 1순위', '예시 공고 59B형 — 예상 커트라인보다 내 가점 6점 여유']] } },
-    { id: 'brief', group: 'brief', name: '모닝 브리핑 기본', sub: '1개월 이용권', amount: 3900, unit: '1개월',
+    { id: 'brief', group: 'brief', listIf: 'BRIEF_SALE_OPEN', name: '모닝 브리핑 기본', sub: '1개월 이용권', amount: 3900, unit: '1개월',
       includes: ['매일 아침 7시대, 관심 지역 3곳의 새 실거래·신고가·급매 정리', '관심 단지 3개의 새 거래 알림', '오늘의 부동산 시장(전국)과 청약·정책 코너 7개'],
       excludes: BRIEF_EX, delivery: '매일 아침 이메일(받을 곳은 구독 관리에서 바꿔요)', validity: '결제일부터 30일', refund: BRIEF_REFUND, refundHref: 'refund/#brief',
       href: 'brief/subscribe/?p=brief', cta: '기본으로 받기',
       sample: { title: '예시 · 2026년 11월 27일 아침', rows: [['예시동 새 매매', '12건 · 그중 신고가 2건'], ['관심 단지', '예시아파트 84㎡ 9억 8,000만 원(11. 24. 계약)'], ['급매 신호', '최근 2년 최고가보다 10% 넘게 낮은 거래 1건'], ['이번 주 청약', '예시 공고 접수 2곳']] } },
-    { id: 'brief_plus', group: 'brief', name: '모닝 브리핑 플러스', sub: '1개월 이용권', amount: 5900, unit: '1개월',
+    { id: 'brief_plus', group: 'brief', listIf: 'BRIEF_SALE_OPEN', name: '모닝 브리핑 플러스', sub: '1개월 이용권', amount: 5900, unit: '1개월',
       includes: ['관심 지역 10곳·관심 단지 10개로 늘려 받기', '기본 요금제에 있는 것 모두', '매물 설명서 한 달 10장', '주간 블로그·인스타 글(지역 1곳)'],
       excludes: BRIEF_EX, delivery: '매일 아침 이메일 + 화면에서 만드는 글·설명서', validity: '결제일부터 30일', refund: BRIEF_REFUND, refundHref: 'refund/#brief',
       href: 'brief/subscribe/?p=brief_plus', cta: '플러스로 받기',
       sample: { title: '예시 · 관심 지역 10곳 묶음', rows: [['예시동 외 9곳', '새 매매 47건 · 신고가 6건'], ['관심 단지 10개', '새 거래 3건'], ['매물 설명서', '예시아파트 84㎡ 한 장 만들기(이번 달 10장 중 1장)']] } },
-    { id: 'brief_pro', group: 'brief', name: '모닝 브리핑 중개사용', sub: '1개월 이용권 · 중개사무소 등록번호 필요', amount: 4900, unit: '1개월',
+    { id: 'brief_pro', group: 'brief', listIf: 'BRIEF_SALE_OPEN', name: '모닝 브리핑 중개사용', sub: '1개월 이용권 · 중개사무소 등록번호 필요', amount: 4900, unit: '1개월',
       includes: ['관심 지역 10곳·관심 단지 10개', '손님께 할 이야기 3줄(복사 버튼)', '손님에게 보낼 카드 이미지', '매물 설명서 한 달 30장', '주간 블로그·인스타 글(지역 1곳)'],
       excludes: BRIEF_EX.concat(['중개사무소 등록번호가 확인되어야 해요.']), delivery: '매일 아침 이메일 + 화면에서 만드는 카드·글', validity: '결제일부터 30일', refund: BRIEF_REFUND, refundHref: 'refund/#brief',
       href: 'brief/subscribe/?p=brief_pro', cta: '중개사용으로 받기',
       sample: { title: '예시 · 손님께 할 이야기', rows: [['1', '예시동 84㎡는 이번 주 2건이 9억 원대에 거래됐어요.'], ['2', '같은 평형 최근 2년 최고가보다 4% 낮은 수준이에요.'], ['3', '근처 예시 공고 청약 접수가 다음 주에 열려요.']] } },
-    { id: 'brief_pro_plus', group: 'brief', name: '중개사 플러스', sub: '모닝 브리핑 1개월 이용권 · 중개사무소 등록번호 필요', amount: 9900, unit: '1개월',
+    { id: 'brief_pro_plus', group: 'brief', listIf: 'BRIEF_SALE_OPEN', name: '중개사 플러스', sub: '모닝 브리핑 1개월 이용권 · 중개사무소 등록번호 필요', amount: 9900, unit: '1개월',
       includes: ['관심 지역 20곳·관심 단지 30개, 중개사용에 있는 것 모두', '내 손님 브리핑: 손님 10명까지 손님별 브리핑', '급매 알림 기준 직접 정하기(5~20%, 기본 10%)', '주간 시장 리포트: 내 이름이 들어간 PDF', '매물 설명서 한 달 150장, 주간 블로그·인스타 글(지역 5곳)'],
       excludes: BRIEF_EX.concat(['중개사무소 등록번호가 확인되어야 해요.']), delivery: '매일 아침 이메일 + 주간 PDF + 화면에서 만드는 카드·글', validity: '결제일부터 30일', refund: BRIEF_REFUND, refundHref: 'refund/#brief',
       href: 'brief/subscribe/?p=brief_pro_plus', cta: '중개사 플러스로 받기',
@@ -240,6 +240,7 @@
   /** 모든 유료 상품 표(상품 안내 premium/) */
   /* listIf: 그 설정(assets/config.js)이 true 일 때만 '유료 상품 한눈에 보기' 표(premium/)에 나옴 — 상품 안내 칸(box)은 그대로 씀.
      v94(대표 12/8 14:09 '충전형 판매만 보류'): 하트 묶음·이사 포인트는 CHARGE_SALE_OPEN, 단건 결제 3종은 기능이 열린 날(COUNSEL_ENABLED·MOVE_ENABLED)부터 */
+  /* 대표 12/23 22:40: 모닝 브리핑 이용권 4종은 새로 팔지 않아 상품 표에서 뺌(listIf BRIEF_SALE_OPEN — config 에 없음). 이미 산 분의 구독 관리 칸(box)은 그대로 */
   function listed(p) { return shown(p) && (!p.listIf || cfg()[p.listIf] === true); }
   function table(ids) {
     style(); ids = ids || P.filter(listed).map(function (p) { return p.id; });
