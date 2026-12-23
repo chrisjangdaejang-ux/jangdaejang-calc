@@ -441,9 +441,9 @@ body.bm .mwrap{background:#EEF1F4}
         html += `<div class="bm-stats"><div><div class="k">최근 ${S.yr}년 땅 거래</div><div class="v">${r.n.toLocaleString()}건</div></div>
           <div><div class="k">그중 지분거래</div><div class="v">${r.h.toLocaleString()}건</div><div class="d">${r.r != null ? `거래의 ${Math.round(r.r * 100)}%` : ''}</div></div></div>`;
         const pj = Object.keys(r.pj);
-        if (pj.length) html += `<table class="bm-tbl"><thead><tr><th>지목</th><th class="n">3년 거래</th><th class="n">${un === 'p' ? '3.3㎡당' : '㎡당'} 가운데</th><th class="n">가운데 50% 범위</th></tr></thead><tbody>${pj.map(j => { const v = r.pj[j];
+        if (pj.length) html += `<table class="bm-tbl"><thead><tr><th>지목</th><th class="n">3년 거래</th><th class="n">${un === 'p' ? '3.3㎡당' : '㎡당'} 중간 가격</th><th class="n">흔한 가격대</th></tr></thead><tbody>${pj.map(j => { const v = r.pj[j];
           return `<tr><td>${esc(j)}</td><td class="n">${(v[0] || 0).toLocaleString()}건</td><td class="n">${v[2] != null ? esc(BC.landPrice(v[2], un)) : '자료가 부족해요'}</td><td class="n">${v[1] != null && v[3] != null ? `${esc(BC.landPrice(v[1], un))}~${esc(BC.landPrice(v[3], un))}` : '-'}</td></tr>`; }).join('')}</tbody></table>
-          <p class="bm-src">지목별 가격은 최근 3년 일반 거래(지분거래 뺌) 기준이고, 거래가 5건보다 적으면 비워 둬요. 가운데 50% 범위 = 거래를 가격 순으로 줄 세웠을 때 가운데 절반이 들어가는 범위예요.</p>`;
+          <p class="bm-src">지목별 가격은 최근 3년 일반 거래(지분거래 뺌) 기준이고, 거래가 5건보다 적으면 비워 둬요. 중간 가격 = 거래를 가격 순으로 줄 세웠을 때 한가운데 값 · 흔한 가격대 = 가장 싼 4분의 1과 가장 비싼 4분의 1을 뺀, 거래 절반이 몰린 가격 범위예요.</p>`;
       }
       html += `<div class="bm-acts"><a href="${esc(SITE + 'land/?c=' + encodeURIComponent(o.g) + '&e=' + encodeURIComponent(o.dong))}" data-track="bmap_to_land">이 동네 땅 위험 신호 확인하기 ›</a>${share}</div>
         <p class="bm-src">자료: ${esc(IDX.src.land)} · ${esc(ymL(f.doc.l && f.doc.l.to))} 계약분까지 · 해제 거래는 뺐어요.</p></div>`;
