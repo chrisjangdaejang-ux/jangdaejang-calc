@@ -641,7 +641,7 @@
   const EST_BANNER = '집예보 어림(추정·참고용) — 감정평가·관리처분 뒤 크게 달라질 수 있어요';
   const RV_SRC = [{ t: '뉴시스 2026.9.14 — 목동 재건축 공사비도 평당 1000만원 시대(목동 4단지 1,010만 원·압구정 1,103~1,167만 원)', url: 'https://newsis.com/view/NISX20260914_0003788928' },
     { t: '더팩트 2025.7.17 — 강남 재건축 평당 공사비 1000만원 훌쩍(여의도 대교 1,120만 원·압구정2 1,150만 원)', url: 'https://news.tf.co.kr/read/economy/2224932.htm' }];
-  const eok = m => { if (m == null || !isFinite(m)) return ''; const v = Math.round(m / 1000) / 10; return (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace(/\.0$/, '') + '억'; };
+  const eok = m => { if (m == null || !isFinite(m)) return ''; if (Math.abs(m) < 10000) return (m < 0 ? '−' : '') + Math.round(Math.abs(m)).toLocaleString('ko-KR') + '만';   /* 1억 아래는 만 원(12/23 운영 '취득세 어림 0억') */ const v = Math.round(m / 1000) / 10; return (v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace(/\.0$/, '') + '억'; };
   const eokS = m => (m > 0 ? '+' : '') + eok(m);
   const eok2 = m => (Math.round(m / 100) / 100).toFixed(2) + '억';
   /** 낮음~높음(중간) — 한쪽 가정이 계산 불가면 되는 값만 이름 붙여서 */
@@ -781,7 +781,7 @@
       if (dj) { band = dj.rows.slice().sort((x, y) => (+y[5] || 0) - (+x[5] || 0))[0]; now = bandNow(band, E); }
       const pSaid = priceL.find(x => nameHit(x.name, z.n, part)) || (parts.length === 1 && +a.price > 0 ? { v: +a.price } : null);
       if (!pSaid && parts.length > 1 && +a.price > 0 && !priceL.length && pi === 0) it.notes.push('매수가가 하나뿐이라 어느 단지 값인지 몰라 실거래 시세로 계산했어요 — prices 에 "단지 금액"으로 각각 알려 주세요');
-      if (pSaid) { it.price = pSaid.v; it.priceHow = '말씀하신 매수가'; }
+      if (pSaid) { it.price = pSaid.v; it.priceHow = a.price_said === 'n' && !priceL.length ? '앞 조회의 후보 진입가(사용자가 말한 값 아님)' : '말씀하신 매수가'; }
       else if (now) { it.price = now.price; it.priceHow = `${band[3]}(전용 ${band[4]}㎡) ${now.last ? `마지막 실거래 달(${ymKo(now.at)}) 중간값` : `최근 3개월 실거래 중간값(${ymKo(now.at)})`}`; }
       if (dj) { it.danji = dj.d; it.band = band ? band[3] : ''; it.area = band ? band[4] : 0; }
       if (!(it.price > 0)) { const kx = KE ? [kMpS, KE.avg > 0 ? `공개된 평균 분담금 ${eok(KE.avg)}(${kLab})` : ''].filter(Boolean).join(' · ') : '';
