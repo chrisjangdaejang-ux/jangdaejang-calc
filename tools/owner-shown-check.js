@@ -90,9 +90,12 @@ if (require.main === module) (async () => {
     ((st && st.ledger) || []).filter(x => x && x.day === today && (x.to && x.to.length || x.resent)).forEach(x => console.log('  기기별 접수 ' + x.mid + ' → ' + (x.to || []).join(',') + (x.resent ? ' · 다시 보냄 ' + hmK(x.resent) + '(' + (x.rok || 0) + ')' : '')));
     const t = st && st.omt;
     if (t && t.req) console.log('  시험 알림(omt) 요청 ' + hmK(t.req) + ' · 가져감 ' + (t.taken ? hmK(t.taken) : '-') + ' · 보냄 ' + (t.done ? hmK(t.done) + (t.r ? '(' + t.r.okN + '/' + t.r.n + ')' : '') : '-') + ' · 휴대폰 수신 ' + (t.ack ? hmK(t.ack) + '(' + (t.acks || []).join(',') + ')' : '없음'));
-    /* 수동 실행 + tools/om-test-req.json 의 day 가 오늘이면 대표 휴대폰 시험 알림(omt — 원고 아님) 한 번 요청. 30분 안 요청이 있으면 안 함(두 번째 수동 실행은 결과만 봄). 서버가 하루 5번·15분 대기로 다시 막음 */
+    /* 수동 실행 + tools/om-test-req.json 의 day 가 오늘 + 오늘 대표 기기 다시 연결(device:bind) 기록이 있으면 대표 휴대폰 시험 알림(omt — 원고 아님) 한 번 요청. 30분 안 요청이 있으면 안 함(두 번째 수동 실행은 결과만 봄). 서버가 하루 5번·15분 대기로 다시 막음 */
     const rq = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, 'tools/om-test-req.json'), 'utf8')); } catch (e) { return null; } })();
-    if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && rq && rq.day === today && !(t && t.req && Date.now() - t.req < 30 * 60000)) {
+    const dayOfK = ms => new Date(Number(ms || 0) + 9 * 3600000).toISOString().slice(0, 10);
+    const bound = ((st && st.log) || []).filter(e => e && e.mid === 'device' && /^device:bind /.test(String(e.result || '')) && dayOfK(e.at) === today).pop();   // 오늘 대표 세션으로 지금 휴대폰이 대표 기기로 다시 이어졌을 때만
+    if (bound) console.log('  대표 기기 다시 연결 ' + hmK(bound.at) + ' — ' + String(bound.result).slice(0, 40));
+    if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && rq && rq.day === today && bound && !(t && t.req && t.req > bound.at && Date.now() - t.req < 30 * 60000)) {
       const q = await post(api, { action: 'omTestReq', tok });
       console.log('  시험 알림 요청: ' + (q && q.ok ? (q.pending ? '이미 대기 중' : '접수 ' + hmK(q.at) + ' — Cloudflare 10분 실행이 보냄') : '실패 ' + ((q && q.err) || '')));
     }
