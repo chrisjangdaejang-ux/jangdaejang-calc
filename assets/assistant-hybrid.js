@@ -1132,7 +1132,7 @@
       if (nr && String(msg.hy.t || '').indexOf(nr.r.value.noteHead) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nr.r.value.noteHead + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
-    const tbls = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick' || x.tool === 'cy_notices' || x.tool === 'cy_nearby' || x.tool === 'switch_recommend' || x.tool === 'region_rank' || x.tool === 'nonres_rank') && x.r && x.r.ok && x.r.tbl);
+    const tbls = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick' || x.tool === 'cy_notices' || x.tool === 'cy_nearby' || x.tool === 'switch_recommend' || x.tool === 'region_rank' || x.tool === 'nonres_rank' || x.tool === 'region_lease') && x.r && x.r.ok && x.r.tbl);
     const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();   // 청약 예정 + 비교군: 표 칸은 예정 단지 먼저(비교군은 AI 본문 표·문장으로 — #489)   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
     if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; if (dupTbl(v.tbl, msg.hy.t)) msg.hy.t = stripDupMd(msg.hy.t, v.tbl); msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
     /* 집 찾기 결과가 없거나(조건 안 맞음) 오피스텔·빌라 순위(nonres_rank)일 때도 '비슷한 다른 종류' 단추 */
@@ -1221,8 +1221,47 @@
     }
     const dong = /^[가-힣0-9]{1,10}[동리가로읍면]$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
     const rows = L.filter(all, { dong });
+    if (a.raw) return { code, gu: ((ix.sgg || {})[code] || {}).name || '', all, rows, dong };
     if (!rows.length) return null;
     return L.groups(hit.k, rows, { g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong });
+  }
+  /** 지역 매매·전월세 짝 통계(engine #333 12/23 — 오피스텔 수익률·빌라 전세 안전·전세가율 높은 곳): 같은 시·군·구(·동)의 최근 1년 매매 중간값과 전세·월세 중간값 → 전세가율·단순 수익률.
+      mode 'rank' 는 동별(아파트는 단지별) 전세가율 높은 순. 면적대(area ±15%)를 주면 그 면적만. 모두 공개 실거래 값 그대로의 중간값 — 추정 없음 */
+  async function leaseStats(kind, a, E) {
+    const SK = { apt: ['apt', 'rent', '아파트'], villa: ['villa', 'vrent', '빌라(연립·다세대)'], offi: ['offi', 'orent', '오피스텔'] }[kind]; if (!SK) return null;
+    const L = TLS(); if (!L) return null;
+    const [S, R] = await Promise.all([tradesFor(SK[0], Object.assign({}, a, { raw: 1 }), E), tradesFor(SK[1], Object.assign({}, a, { raw: 1 }), E)]);
+    if (!S || !R) return null;
+    const today = String(E.today || '').replace(/-/g, '') || new Date().toISOString().slice(0, 10).replace(/-/g, ''), from = String(+today.slice(0, 4) - 1) + today.slice(4, 8);
+    const ar = +a.area > 0 ? +a.area : 0, inA = r => !ar || (r.area >= ar * 0.85 && r.area <= ar * 1.15), recent = r => String(r.date || '').replace(/\D/g, '') >= from;
+    const sale = S.rows.filter(r => r.amt > 0 && recent(r) && inA(r)), rent = R.rows.filter(r => r.dep != null && recent(r) && inA(r));
+    const jeon = rent.filter(r => !(r.mon > 0)), wol = rent.filter(r => r.mon > 0);
+    const med = L.med, won = L.won || (v => v + '만 원');
+    /* 전세가율·수익률은 같은 건물(같은 동·같은 이름)의 매매와 전세·월세를 짝지어 ㎡당으로 — 지역 전체 중간값끼리 나누면 신축 전세와 오래된 매매가 섞여
+       '전세가율 141%·231%'가 나오던 것(12/23 시험). 건물별 값의 가운데 값을 지역 값으로, 짝지은 건물 수를 함께 */
+    const mdn = v => { if (!v.length) return null; const x = v.slice().sort((p, q) => p - q), n = x.length; return n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2; };
+    const bk = r => `${r.dong}|${String(r.name || '').replace(/\s/g, '')}` + (kind === 'apt' ? '|' + Math.round(r.area) : '');   // 아파트는 같은 단지·같은 면적끼리
+    const pair = (sl, jl, wl) => { const B = new Map(); const add = (l, f) => l.forEach(r => { if (!(r.area > 0) || !String(r.name || '').trim()) return; (B.get(bk(r)) || B.set(bk(r), { s: [], j: [], w: [] }).get(bk(r)))[f].push(r); });
+      add(sl, 's'); add(jl, 'j'); add(wl, 'w'); const rs = [], ys = [];
+      B.forEach(b => { const sp = mdn(b.s.map(r => r.amt / r.area)); if (!sp) return; const jp = mdn(b.j.map(r => r.dep / r.area)); if (jp) rs.push(jp / sp);
+        const wm = mdn(b.w.map(r => r.mon / r.area)), wd = mdn(b.w.map(r => r.dep / r.area)) || 0; if (wm && sp > wd) ys.push(wm * 12 / (sp - wd)); });
+      return { rb: rs.length, yb: ys.length, ratio: rs.length >= 3 ? Math.round(mdn(rs) * 1000) / 10 : null, yld: ys.length >= 3 ? Math.round(mdn(ys) * 1000) / 10 : null }; };
+    const one = (sl, jl, wl) => Object.assign({ n: sl.length, jn: jl.length, wn: wl.length, sale: med(sl.map(r => r.amt)), jeonse: med(jl.map(r => r.dep)), wdep: med(wl.map(r => r.dep)), wmon: med(wl.map(r => r.mon)) }, pair(sl, jl, wl));
+    const where = [S.gu, S.dong].filter(Boolean).join(' '), band = ar ? ` · 전용 ${Math.round(ar * 0.85)}~${Math.round(ar * 1.15)}㎡` : '';
+    const basis = `${where} ${SK[2]} 최근 1년(${from.slice(0, 4)}.${+from.slice(4, 6)}.${+from.slice(6, 8)}~) 국토교통부 매매·전월세 실거래 중간값${band} — 전세가율·단순 수익률은 같은 건물(단지)의 매매와 전세·월세를 짝지어 전용 ㎡당으로 계산한 건물별 값의 가운데 값(짝지은 건물 3곳 이상일 때만), 수익률 = 월세 × 12 ÷ (매매 − 월세 보증금), 세금·관리비·공실 빼기 전`;
+    if (a.mode === 'rank') {
+      const key = r => kind === 'apt' ? `${r.dong} ${r.name}` : r.dong, G = new Map();
+      sale.forEach(r => { const k = key(r); if (!k.trim()) return; (G.get(k) || G.set(k, { s: [], j: [], w: [] }).get(k)).s.push(r); });
+      jeon.forEach(r => { const g = G.get(key(r)); if (g) g.j.push(r); }); wol.forEach(r => { const g = G.get(key(r)); if (g) g.w.push(r); });
+      const list = [...G.entries()].map(([k, g]) => Object.assign({ name: k }, one(g.s, g.j, g.w))).filter(x => x.ratio != null).sort((x, y) => y.ratio - x.ratio).slice(0, 10);
+      if (!list.length) return { empty: true, basis };
+      return { mode: 'rank', where, list, basis, tbl: { cap: `${where} ${SK[2]} 전세가율 높은 ${kind === 'apt' ? '단지' : '동'} — 전세가율 높은 순(같은 건물 매매·전세 짝 3곳 이상)${band}`, sort_basis: '전세가율 높은 순',
+        head: [kind === 'apt' ? '단지' : '동', '매매 중간값', '전세 중간값', '전세가율', '거래 수(매매·전세)'], rows: list.map((x, i) => [`${i + 1}. ${x.name}`, won(x.sale), won(x.jeonse), `${x.ratio}%`, `${x.n}·${x.jn}건 · 짝 ${x.rb}${kind === 'apt' ? '개 면적' : '곳'}`]) } };
+    }
+    const o = one(sale, jeon, wol);
+    if (!o.n && !rent.length) return { empty: true, basis };
+    return { mode: 'stat', where, o, basis, tbl: { cap: `${where} ${SK[2]} 매매·전월세 중간값(최근 1년${band})`, head: ['항목', '값', '거래 수'],
+      rows: [['매매 중간값', o.sale != null ? won(o.sale) : '-', `${o.n}건`], ['전세 중간값', o.jeonse != null ? won(o.jeonse) : '-', `${o.jn}건`], ['월세(보증금·월세) 중간값', o.wmon != null ? `${won(o.wdep || 0)} · 월 ${won(o.wmon)}` : '-', `${o.wn}건`], ['전세가율(같은 건물 짝)', o.ratio != null ? `${o.ratio}%` : '-', `짝 ${o.rb}곳`], ['단순 수익률(연, 같은 건물 짝)', o.yld != null ? `${o.yld}%` : '-', `짝 ${o.yb}곳`]] } };
   }
 
   /* ---------- 전체 ---------- */
@@ -1520,7 +1559,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, tradesFor, preQs, preTools, fundsPre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

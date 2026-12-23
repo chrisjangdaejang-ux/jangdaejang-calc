@@ -450,6 +450,16 @@
     if (!c) return null;
     const o = ok({ head: c.value.head, nums: c.value.nums, rows: c.value.rows, lines: c.value.lines, asOf: c.asOf }, {}, c.src);
     o.basis = (c.basis || []).concat(o.basis).slice(0, 10); o.zord = 1; o.value.zord = 1;
+    /* 땅 면적을 말했으면 최대 규모 계산표(engine #333 매트릭스 — '계획관리지역 땅 300평에 얼마나 지을 수 있어?'에 표 없이 글만): 대지 × 건폐율 = 바닥 면적 상한, 대지 × 용적률 = 연면적 상한 */
+    const am = /(\d[\d,.]*)\s*(평|㎡|제곱미터|m2)/.exec(String(q || '')), NS = c.value.nums || [], n0 = NS[0], nb = NS.find(x => /건폐율/.test(x.k) && !/용적률/.test(x.k)), nf = NS.find(x => /용적률/.test(x.k) && !/건폐율/.test(x.k));
+    let rm = n0 && /건폐율\s*(\d+(?:\.\d+)?)%\s*·\s*용적률\s*(\d+(?:\.\d+)?)%/.exec(String(n0.v || ''));
+    if (!rm && nb && nf) { const b1 = /(\d+(?:\.\d+)?)%/.exec(nb.v), f1_ = /(\d+(?:\.\d+)?)%/.exec(nf.v); if (b1 && f1_) rm = [null, b1[1], f1_[1]]; }   // 조례 값이 칸 두 개로 올 때(제주 등)
+    if (am && rm) {
+      const v = +am[1].replace(/,/g, ''), sq = am[2] === '평' ? v * 3.305785 : v, py = am[2] === '평' ? v : v / 3.305785, bc = +rm[1] / 100, fa = +rm[2] / 100, f1 = x => (Math.round(x * 10) / 10).toLocaleString('ko-KR');
+      o.value.calcView = { title: '최대로 지을 수 있는 규모(법정 상한)', inputs: [{ label: '대지 면적', value: `${f1(sq)}㎡(${f1(py)}평)` }, { label: nb && nf ? String(nb.k).replace(/ 건폐율.*$/, '') : String(n0.k || '용도지역'), value: `건폐율 ${rm[1]}% · 용적률 ${rm[2]}%` }],
+        result: { label: '연면적 상한(대지 × 용적률)', value: `${f1(sq * fa)}㎡(${f1(py * fa)}평)` },
+        rows: [{ label: `바닥 면적 상한(대지 × 건폐율 ${rm[1]}%)`, value: `${f1(sq * bc)}㎡(${f1(py * bc)}평)` }, { label: `연면적 상한(대지 × 용적률 ${rm[2]}%)`, value: `${f1(sq * fa)}㎡(${f1(py * fa)}평)` }, { label: '층수 어림(연면적 ÷ 바닥 면적)', value: `${f1(fa / bc)}층 안팎`, note: '도로·주차·높이·개발행위허가 기준으로 더 작아질 수 있어요' }] };
+    }
     return o;
   }
 
