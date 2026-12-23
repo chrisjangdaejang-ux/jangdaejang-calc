@@ -114,7 +114,7 @@
      PDF 글자가 없으면(스캔) 쪽마다 그림으로 바꿔, JPG·PNG·HEIC 사진은 그대로 — 이 기기 안 OCR(doc-read.js · tesseract, 외부로 안 보냄)로 읽어요 */
   function loadDoc(base) {
     if (root.JDJ_DOCREAD) return Promise.resolve(root.JDJ_DOCREAD);
-    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'assets/doc-read.js?v=2'; s.onload = () => root.JDJ_DOCREAD ? ok(root.JDJ_DOCREAD) : no(fail('ocrlib')); s.onerror = () => no(fail('ocrlib')); document.head.appendChild(s); });
+    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'assets/doc-read.js?v=3'; s.onload = () => root.JDJ_DOCREAD ? ok(root.JDJ_DOCREAD) : no(fail('ocrlib')); s.onerror = () => no(fail('ocrlib')); document.head.appendChild(s); });
   }
   /** 파일 종류를 내용 앞부분으로(휴대폰은 종류·확장자가 비어 오기도 해요): pdf · jpg · png · heic · '' */
   async function sniff(f) {
@@ -139,7 +139,7 @@
         const c = await pages[i]();
         try {
           let r;
-          try { r = await D.ocr(c, base, (v, st) => say(st === 'load' ? '처음 한 번만 글자 읽기 도구를 준비해요(약 5MB)…' : `${label} 글자 읽는 중 ${Math.round((v || 0) * 100)}%`)); }
+          try { r = await D.ocr(c, base, (v, st) => say(st === 'load' ? '처음 한 번만 글자 읽기 도구를 준비해요(약 5MB)…' : `${label} 글자 읽는 중 ${Math.round((v || 0) * 100)}%`), { strike: true }); }   // 줄 그어진(말소) 글자 표시
           catch (e) { throw fail('ocrlib', e); }
           const t = D.mask(r.text || '');
           out.push(t);
@@ -147,7 +147,7 @@
         } finally { c.width = c.height = 0; }
       }
     } finally { try { await D.ocrStop(); } catch (e) {} }
-    return { text: out.join('\n').replace(/[【[(〈]\s*([갑을])\s*구\s*[】\])〉]/g, '【 $1 구 】'), weak };
+    return { text: out.join('\n⟪쪽경계⟫\n').replace(/[【[(〈]\s*([갑을])\s*구\s*[】\])〉]/g, '【 $1 구 】'), weak };
   }
 
   function mount(el, opt) {
@@ -228,7 +228,7 @@
         return show(reg);
       }
       text = '';
-      if ((ocr.text.match(/등기사항(?:전부|일부)증명서/g) || []).length > 1) return bad('multi');
+      if (manyDocs(ocr.text)) return bad('multi');
       if (!reg.ok) return bad(ocr.weak.length ? 'weak' : 'notreg', diag(ocr.text, ocr));
       /* 사진에서 읽은 값은 틀릴 수 있어서: 읽은 권리 줄만(이름·주소·주민번호 없이) 먼저 보여 주고, 원본과 맞춘 뒤 반영 */
       const row = (k, x) => [k, (x.no || '') + '번', x.purpose || '', x.at || '', x.amount ? x.amount + '원' : '', x.cancelled ? '(지워진 기록)' : ''].filter(Boolean).join(' ');
@@ -240,6 +240,17 @@
       msg('사진에서 읽은 금액·순위·지워진 기록 여부는 틀릴 수 있어요. 아래 줄을 등기부 원본과 맞춰 본 뒤 눌러 주세요.', 'ok');
       if (root.jdjStat) try { root.jdjStat('feature_use', { feature: 'regup_ocr' }); } catch (e) {}
       res.querySelector('[data-ru-apply]').addEventListener('click', () => show(reg), { once: true });
+    }
+    /* 여러 등기부 섞임 판단(12/24 대표 실제 사진 시험): '등기사항전부증명서' 글자 수로 세면, 쪽마다 머리·꼬리에 그 글자가 찍히는
+       재구성본(발급일시 줄 등)이 한 건인데도 '섞였다'로 막힘 — 고유번호나 '[집합건물/건물/토지] 주소' 머리줄이 서로 다를 때만 섞임으로 봄(사진 글자 흔들림 3자까지는 같은 주소) */
+    function manyDocs(t) {
+      const ids = new Set(String(t).match(/\d{4}-\d{4}-\d{6}/g) || []);
+      if (ids.size > 1) return true;
+      const ad = [];
+      String(t).replace(/\[\s*(집합건물|건물|토지)\s*\]\s*([^\n]{6,80})/g, (m, k, a) => { const v = k + a.replace(/[^가-힣0-9]/g, '').slice(0, 16); if (v.length >= 10) ad.push(v); return m; });
+      const lev = (a, b) => { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t2 = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t2; } } return d[b.length]; };
+      for (let i = 1; i < ad.length; i++) if (lev(ad[0], ad[i]) > 3) return true;
+      return false;
     }
     function show(reg) {
       const sum = render(res, reg, opt);
@@ -254,7 +265,8 @@
         msg('다 읽었어요. 신탁된 집이라 신탁원부의 우선수익권 금액을 확인하기 전에는 선순위 채권 칸에 자동으로 넣지 않았어요.', 'err');
         return;
       }
-      msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.`, 'ok');
+      const soft = sum.q && !sum.q.ok ? (sum.q.miss || []).map(z => z.t).join(' · ') : '';   // 표제부·요약 쪽만 빠짐 — 권리 판단은 그대로
+      msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.${soft ? ` 일부 판독: ${soft}. 집 주소·면적은 원본으로 확인하세요.` : ''}`, 'ok');
       if (opt.onResult) opt.onResult(sum);
     }
   }
