@@ -27,7 +27,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
       fetch: async (u, o) => {
         if (/agents\.js$/.test(String(u))) return { text: async () => "const API = 'https://script.google.com/macros/s/TEST/exec';" };
         const bb = o && o.body ? JSON.parse(o.body) : null;
-        if (bb && bb.t === 'rx') { rxs.push(bb); order0.push('rx'); return { ok: true, json: async () => ({ ok: true }) }; }   // v205 도착 신호는 따로 모음
+        if (bb && bb.t === 'rx') { rxs.push(bb); order0.push('rx'); return { ok: true, json: async () => ({ ok: true }) }; }   // v206 도착 신호는 따로 모음
         posts.push({ u: String(u), b: bb }); order.push('ack'); order0.push('ack'); return { ok: true, json: async () => ({ ok: true }) };
       }
     };
@@ -56,14 +56,14 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   check('① 시험 알림(omt)도 수신 확인(t=omt, 원고 id 없음)', r4.posts.length === 1 && r4.posts[0].b.t === 'omt' && !('mid' in r4.posts[0].b) && r4.posts[0].b.id === r4.id, r4.posts);
   const r5 = await run({ t: 'rp', rid: 'r0123456789abcd', bd: 'x', re: 'y' });
   check('① 고객 회신(rp) 등 다른 알림은 수신 확인을 보내지 않음', r5.posts.length === 0, r5.posts);
-  /* v205(대표 12/23 11:50 시험 알림 — 접수 1/1, 휴대폰 표시·수신 확인 없음): 띄우기 전 '도착(rx)' · 꾸민 알림 실패 → 기본 알림 */
-  check('① v205 원고 알림: 띄우기 전에 도착(rx) 1번 — 기기 번호·종류만(원고 id·본문 없음)', r1.rxs.length === 1 && JSON.stringify(Object.keys(r1.rxs[0]).sort()) === '["action","id","k","t"]' && r1.rxs[0].k === 'om' && r1.rxs[0].id === r1.id && r1.order0.indexOf('rx') < r1.order0.indexOf('ack'), r1);
-  check('① v205 시험 알림(omt)도 도착(rx)', r4.rxs.length === 1 && r4.rxs[0].k === 'omt', r4.rxs);
-  check('① v205 띄우기 실패여도 도착(rx)은 남음(아예 안 온 것과 구분) · 수신 확인은 없음', r3.rxs.length === 1 && r3.posts.length === 0, r3);
-  check('① v205 고객 회신(rp)·공용 원고(dy)는 도착 신호 없음(서버 호출 늘리지 않음)', r5.rxs.length === 0 && (await run({ t: 'dy', mid: 'daily-20261220-v1', msha: 'b'.repeat(64), day: '2026-12-20', ti: 't', bd: 'b' })).rxs.length === 0);
+  /* v206(대표 12/23 11:50 시험 알림 — 접수 1/1, 휴대폰 표시·수신 확인 없음): 띄우기 전 '도착(rx)' · 꾸민 알림 실패 → 기본 알림 */
+  check('① v206 원고 알림: 띄우기 전에 도착(rx) 1번 — 기기 번호·종류만(원고 id·본문 없음)', r1.rxs.length === 1 && JSON.stringify(Object.keys(r1.rxs[0]).sort()) === '["action","id","k","t"]' && r1.rxs[0].k === 'om' && r1.rxs[0].id === r1.id && r1.order0.indexOf('rx') < r1.order0.indexOf('ack'), r1);
+  check('① v206 시험 알림(omt)도 도착(rx)', r4.rxs.length === 1 && r4.rxs[0].k === 'omt', r4.rxs);
+  check('① v206 띄우기 실패여도 도착(rx)은 남음(아예 안 온 것과 구분) · 수신 확인은 없음', r3.rxs.length === 1 && r3.posts.length === 0, r3);
+  check('① v206 고객 회신(rp)·공용 원고(dy)는 도착 신호 없음(서버 호출 늘리지 않음)', r5.rxs.length === 0 && (await run({ t: 'dy', mid: 'daily-20261220-v1', msha: 'b'.repeat(64), day: '2026-12-20', ti: 't', bd: 'b' })).rxs.length === 0);
   const r6 = await run(om, { richFail: true });
-  check('① v205 꾸민 알림(아이콘·배지) 실패 → 글자만 기본 알림으로 다시 띄우고 수신 확인에 오류 이름(se)만', r6.shows.length === 2 && !r6.shows[1].icon && !r6.shows[1].badge && r6.posts.length === 1 && r6.posts[0].b.t === 'om' && r6.posts[0].b.se === 'TypeError', r6);
-  check('① v205 정상일 때 수신 확인에 se 없음', !('se' in r1.posts[0].b), r1.posts[0].b);
+  check('① v206 꾸민 알림(아이콘·배지) 실패 → 글자만 기본 알림으로 다시 띄우고 수신 확인에 오류 이름(se)만', r6.shows.length === 2 && !r6.shows[1].icon && !r6.shows[1].badge && r6.posts.length === 1 && r6.posts[0].b.t === 'om' && r6.posts[0].b.se === 'TypeError', r6);
+  check('① v206 정상일 때 수신 확인에 se 없음', !('se' in r1.posts[0].b), r1.posts[0].b);
 
   /* ② 서버(실제 함수) */
   const SIM = require('./owner-server-sim.js');
@@ -114,20 +114,20 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const dg = s.post({ action: 'pushDiag', tok: s.token });
   check('② pushDiag: 줄 수·번호 앞 6자·호스트만(주소·키 없음)', dg.ok && dg.n === 1 && dg.rows[0].id6 === s.devId.slice(0, 6) && dg.rows[0].host === 'fcm.googleapis.com' && !/gate-sim-owner-device/.test(JSON.stringify(dg)), dg);
   check('② pushDiag 는 토큰 필요', s.post({ action: 'pushDiag', tok: 'x' }).err === 'auth');
-  /* v205 도착(rx)·기기 진단(dg) */
+  /* v206 도착(rx)·기기 진단(dg) */
   const ack0 = JSON.parse(s.prop('OM_TEST')).ack;
   let rx = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: 'f'.repeat(32) });
-  check('② v205 알림 신청 줄에 없는 번호의 도착(rx)은 기록 안 함', rx.ok && rx.saved === false && !s.prop('PUSH_RX'), rx);
+  check('② v206 알림 신청 줄에 없는 번호의 도착(rx)은 기록 안 함', rx.ok && rx.saved === false && !s.prop('PUSH_RX'), rx);
   now += 1000;
   rx = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s.devId });
   const rxm = JSON.parse(s.prop('PUSH_RX') || '{}');
-  check('② v205 도착(rx) → PUSH_RX {번호 앞 6자: [시각, 종류]} · 수신 확인(ack)으로 치지 않음', rx.ok && rx.rx === true && rxm[s.devId.slice(0, 6)] && rxm[s.devId.slice(0, 6)][0] === now && rxm[s.devId.slice(0, 6)][1] === 'omt' && JSON.parse(s.prop('OM_TEST')).ack === ack0 && Object.keys(rxm).length === 1, [rx, rxm]);
+  check('② v206 도착(rx) → PUSH_RX {번호 앞 6자: [시각, 종류]} · 수신 확인(ack)으로 치지 않음', rx.ok && rx.rx === true && rxm[s.devId.slice(0, 6)] && rxm[s.devId.slice(0, 6)][0] === now && rxm[s.devId.slice(0, 6)][1] === 'omt' && JSON.parse(s.prop('OM_TEST')).ack === ack0 && Object.keys(rxm).length === 1, [rx, rxm]);
   const dg2 = s.post({ action: 'pushDiag', tok: s.token });
-  check('② v205 pushDiag 에 도착 기록(rx)', dg2.ok && dg2.rx && dg2.rx[s.devId.slice(0, 6)][1] === 'omt' && dg2.dg && typeof dg2.dg === 'object', dg2);
-  check('② v205 도착 기록은 최근 10대만', (() => { const SB = {}; vm.createContext(SB); vm.runInContext(gs.slice(gs.indexOf('function pushRxPlan'), gs.indexOf('function pushRxSave')), SB); let m = {}; for (let i = 0; i < 15; i++) m = SB.pushRxPlan(m, ('00000' + i.toString(16)).slice(-6), 'om', 1000 + i); return Object.keys(m).length === 10 && m['00000e'] && !m['000000']; })());
-  check('② v205 기기 진단(dg) 모양 검사: 허용 글자만', /function pushDgSave\(id, dg\)[\s\S]{0,120}\/\^\[a-z0-9\|\.:_-\]\{3,80\}\$\//.test(gs) && /pushDgSave\(id, b\.dg\)/.test(gs));
+  check('② v206 pushDiag 에 도착 기록(rx)', dg2.ok && dg2.rx && dg2.rx[s.devId.slice(0, 6)][1] === 'omt' && dg2.dg && typeof dg2.dg === 'object', dg2);
+  check('② v206 도착 기록은 최근 10대만', (() => { const SB = {}; vm.createContext(SB); vm.runInContext(gs.slice(gs.indexOf('function pushRxPlan'), gs.indexOf('function pushRxSave')), SB); let m = {}; for (let i = 0; i < 15; i++) m = SB.pushRxPlan(m, ('00000' + i.toString(16)).slice(-6), 'om', 1000 + i); return Object.keys(m).length === 10 && m['00000e'] && !m['000000']; })());
+  check('② v206 기기 진단(dg) 모양 검사: 허용 글자만', /function pushDgSave\(id, dg\)[\s\S]{0,120}\/\^\[a-z0-9\|\.:_-\]\{3,80\}\$\//.test(gs) && /pushDgSave\(id, b\.dg\)/.test(gs));
   const se = s.post({ action: 'pushAck', t: 'om', id: s.devId, mid, msha, se: 'TypeError' });
-  check('② v205 수신 확인 se(오류 이름) → 로그 showerr:번호 앞 6자:이름', se.ok && (s.post({ action: 'pushTestStatus', tok: s.token }).log || []).some(x => x.result === 'showerr:' + s.devId.slice(0, 6) + ':TypeError'), se);
+  check('② v206 수신 확인 se(오류 이름) → 로그 showerr:번호 앞 6자:이름', se.ok && (s.post({ action: 'pushTestStatus', tok: s.token }).log || []).some(x => x.result === 'showerr:' + s.devId.slice(0, 6) + ':TypeError'), se);
   check('② 수신 확인 요청 분기는 잠금 안에서(기록을 바꾸므로)', gs.indexOf("if (b.action === 'pushAck') return pushAck(b);") > gs.indexOf('return withLock(() => {', gs.indexOf('function pushDispatch')));
 
   /* ③ Cloudflare 10분 실행 */

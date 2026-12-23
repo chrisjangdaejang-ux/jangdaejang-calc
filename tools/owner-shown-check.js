@@ -73,7 +73,7 @@ function rxLines(dg, today) {
   const out = [], rx = (dg && dg.rx) || {}, d = (dg && dg.dg) || {};
   Object.keys(rx).forEach(k => { const v = rx[k]; if (Array.isArray(v)) out.push('  서비스 워커 도착(rx) ' + k + ' ' + hm(v[0]) + ' ' + v[1]); });
   Object.keys(d).forEach(k => { const v = d[k]; if (Array.isArray(v)) out.push('  기기 진단 ' + k + ' ' + hm(v[0]) + ' ' + String(v[1]).slice(0, 80)); });
-  if (!out.length) out.push('  서비스 워커 도착(rx)·기기 진단 기록 없음(서버 v205·sw jdj-v835 이후부터)');
+  if (!out.length) out.push('  서비스 워커 도착(rx)·기기 진단 기록 없음(서버 v206·sw jdj-v837 이후부터)');
   return out;
 }
 module.exports = { plan, diag, dayLine, rxLines };
