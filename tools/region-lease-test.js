@@ -17,7 +17,7 @@ const E = { L, G, today: '2026-12-23', loadAux: p => Promise.resolve(get(p)), ix
   check('면적대(전용 30㎡ ±15%)를 주면 그 면적만(거래 수 줄어듦)', a.ok && /26~35㎡|25~35㎡|26~34㎡/.test(a.tbl.cap) && parseInt(a.tbl.rows[0][2]) <= parseInt(r.tbl.rows[0][2]), [a.tbl.cap, a.tbl.rows[0], r.tbl.rows[0]]);
   const x = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '없는시 없는구' }, E);
   check('지역을 못 찾으면 지어내지 않음', !x.ok);
-  check('서버 허용 목록·지시문 0-11 에 region_lease', /'region_lease'\]/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')) && /region_lease 전세가율/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')));
+  check('서버 허용 목록·지시문 0-11 에 region_lease', /'region_lease'(, '[a-z_]+')*\]/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')) && /region_lease 전세가율/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')));
   const H = require('../assets/assistant-hybrid.js');
   const lp = await H.leasePre('경남 창원시 성산구 오피스텔 투자 수익률 어때?', E);
   check('지역 자료 후보(preTools): 종류+지역+수익률·전세 안전 말이면 region_lease 를 먼저 붙임', lp && lp.tool === 'region_lease' && lp.args.kind === 'offi' && lp.r.value.yield != null, lp && lp.args);

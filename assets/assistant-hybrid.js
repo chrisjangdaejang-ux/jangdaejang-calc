@@ -920,6 +920,7 @@
     /* 지역 빌라·오피스텔·아파트 전세 안전·전세가율·월세 수익률(12/23 매트릭스 5회차 — '대전 유성구 빌라 전세 안전할까?' 4번 중 3번 일반 설명만): 지역 전세가율 자료(region_lease)를 후보로 먼저 붙임 */
     { const l = await leasePre(t, E).catch(() => null); if (l) { out.unshift(l); if (out.length > 3) out.length = 3; } }
     { const a = await acqPre(t, E).catch(() => null); if (a) { out.unshift(a); if (out.length > 3) out.length = 3; } }
+    { const c = await cyRulesPre(t, E).catch(() => null); if (c) { out.unshift(c); if (out.length > 3) out.length = 3; } }
     { const c = await cyPre(t, E, info).catch(() => null); if (c && c.length) { out.unshift(...c); if (out.length > 3) out.length = 3; } }
     return out;
   }
@@ -978,6 +979,26 @@
     const A = ask.slice(0, 3);
     return { ok: false, why: 'need', need: A.map(x => x[0]), ask: { key: 'gate', t: `정확히 계산하려면 ${A.map(x => x[1]).join(', ')}${/[가-힣]$/.test(A[A.length - 1][1]) && (A[A.length - 1][1].slice(-1).charCodeAt(0) - 0xAC00) % 28 ? '을' : '를'} 알려 주세요`, why: '이걸 여쭤보는 이유: ' + A.map(x => x[2]).join(' · '), opts: A.some(x => x[0] === 'own') ? ['무주택이에요', '1주택 있어요', '대충 계산해 줘'] : ['대충 계산해 줘'] },
       retry: '규칙(되묻기): 이 항목들은 가정해서 계산하지 말고 ask 의 질문을 그대로(한 번에) 하세요. 지금 말한 조건으로 설명할 수 있는 부분(제도·비율)은 먼저 답해도 돼요. 사용자가 "대충"이라고 하면 가정을 밝히고 다시 부르세요.' };
+  }
+  /** 청약 법규·자격 질문 → cy_rules(집예보 청약 엔진 조문) 결과를 후보로 먼저(대표 12/24 07:04 — AI 가 기억(옛 법)으로 답하지 않게) */
+  async function cyRulesPre(t, E) {
+    const q = String(t || ''), T = TL(); if (!T || !T.TOOLS.cy_rules) return null;
+    if (!/(청약|특공|특별\s*공급|1순위|일순위|재당첨|예치금|가점제|추첨제|분양|부양\s*가족\s*(인정|기준))/.test(q)) return null;
+    const which = /(어떤\s*청약|무슨\s*청약|뭐\s*넣|어디\s*넣|어떤\s*걸\s*넣|어떤\s*유형|넣으면\s*좋)/.test(q);
+    if (!which && !/(자격|조건|기준|요건|소득|비율|규정|법|가능|되나|돼\s*\?|될까|뭐야|뭔가요|어떻게|인정|예외|차이|종류|유형|대상|몇\s*(년|명|%|퍼센트)|넣을\s*수|신청할\s*수|있어|있나|해야|야\s*(해|돼|하)|하나요|얼마|알려|기간)/.test(q)) return null;
+    if (which) {   /* '어떤 청약 넣으면 좋아?' — 말한 조건(혼인·집 보유·통장)으로 특별공급 유형 판정(대표 12/24 '답을 들은 뒤 유형 판정까지') */
+      const f = cyFacts([q]), w = cyFix({ args: {}, miss: ['married'] }, [q]).args.married, a = { topic: 'special' };
+      const mm = /(?:결혼|혼인)[^\d\n]{0,6}(\d{1,2})\s*년/.exec(q); if (w === 'n') a.married = 'n'; else if (mm) { const d = new Date(String((E && E.today) || '').slice(0, 10) || Date.now()); d.setFullYear(d.getFullYear() - +mm[1]); a.married = d.toISOString().slice(0, 7); } else if (w === 'y') a.married = 'y';
+      if (typeof f.acc_months === 'number') a.acc_months = f.acc_months; if (/무주택/.test(q)) a.house = 0;
+      const r = await Promise.resolve(T.run({ id: 'pcr', tool: 'cy_rules', args: a }, E)).catch(() => null);
+      return r && r.ok ? { tool: 'cy_rules', args: a, r } : null;
+    }
+    const K = [[/재당첨/, 'rewin'], [/신생아/, 'baby'], [/노부모/, 'old'], [/다자녀/, 'multi'], [/생애\s*최초/, 'first'], [/신혼/, 'new'], [/청년/, 'youth'], [/기관\s*추천/, 'inst'], [/이전\s*기관|혁신도시\s*종사/, 'reloc'],
+      [/(가점제|추첨제|추첨\s*비율|가점\s*비율)/, 'ratio'], [/예치금/, 'deposit'], [/부양\s*가족/, 'deps'], [/무주택\s*(기준|예외|인정|으로\s*보|기간\s*(계산|산정|어떻게))/, 'nohome'], [/(1순위|일순위)/, 'rank1'], [/(특공|특별\s*공급)/, 'special']];
+    const hit = K.find(([re]) => re.test(q)); if (!hit) return null;
+    const args = { topic: hit[1] }; if (/민영/.test(q)) args.kind = 'p'; else if (/(국민|공공)/.test(q)) args.kind = 'g';
+    const r = await Promise.resolve(T.run({ id: 'pcr', tool: 'cy_rules', args }, E)).catch(() => null);
+    return r && r.ok ? { tool: 'cy_rules', args, r, show: r.tbl ? 1 : 0 } : null;
   }
   async function cyPre(t, E, info) {
     /* 이어 묻기('무주택 3년이고 부양가족은 아내 1명이야')는 앞 청약 질문의 지역으로 — 청약 낱말이 없는 짧은 가점 항목 말일 때만 */
@@ -1239,6 +1260,9 @@
       if (blk && g.miss.length && (name === 'calc_card' || name === 'consult_topic') && loanQ(args && args.q)) { const gd = Object.assign({ tool: name }, DS.guide(scope, name)); prior.push({ tool: name, r: gd }); return gd; }
       /* 청약 가점 항목만 근거가 없으면 그 항목을 빼고 도구를 부름 — 도구가 빠진 항목만 한 번에 묻는 말(이유·'대충' 선택)을 돌려줌 */
       if (name === 'chungyak') { const fx = cyFix(g, utexts); g.args = fx.args; g.miss = fx.miss; }
+      /* 청약 법규 도구의 사용자 조건은 선택 — 근거 없는 조건은 빼고 법규만(지어낸 조건으로 판정하지 않음). 결혼 여부는 사용자 말로 */
+      if (name === 'cy_rules' && g.miss.length) { const A2 = Object.assign({}, g.args); g.miss = g.miss.filter(k => { if (k === 'topic') return true; delete A2[k]; return false; });
+        if (args && args.married != null && A2.married == null) { const w = cyFix({ args: {}, miss: ['married'] }, utexts).args.married; if (w) A2.married = w; } g.args = A2; }
       if (g.miss.length) { const G = GC(), o = { ok: false, why: 'ask_user', need: g.miss, ask: { key: g.miss[0], why: G && G.whyAsk ? G.whyAsk(g.miss[0], {}, null) : '' } };
         /* engine #440 P0: 판 값을 모르면 세액을 말하지 않음 — 산 값과 같게 두거나 아무 값을 가정해 '0원'·'약 ○원'을 말하지 말고 물음. '지금 시세로'면 단지 시세를 확인해 '시세 기준 예시'라고 밝히고 계산 */
         if (name === 'transfer_tax' && g.miss.indexOf('salep') >= 0) o.msg = '판 값(매도가)을 사용자가 말하지 않았어요. 산 값과 같다고 두거나 다른 값을 가정해 양도세(0원 포함)를 말하지 마세요. 얼마에 팔 예정인지 물어보세요. 사용자가 "지금 시세로"라고 했으면 danji_find → recent_trades 로 시세를 확인한 뒤 그 값을 salep 에 넣고 "시세 기준 예시"라고 밝혀 계산하세요.';
@@ -1299,7 +1323,7 @@
       if (nr && String(msg.hy.t || '').indexOf(nr.r.value.noteHead) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nr.r.value.noteHead + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
     msg.hy.cond = condOf((r.results || []).filter(x => x && x.pre).map(x => ({ tool: x.tool, args: saidArgs(x.tool, x.args, texts) })).concat(used), { t, E, links: msg.hy.links });
     /* 예산·통근 단지 찾기: 추천 순 표(먼저 3곳)와 [전체 N곳 보기]·[넓은 면적순]·[금액 낮은 순] 단추를 답에 그대로 — 고객이 원하는 쪽으로 범위를 좁혀 고르게(대표 12/15 13:31) */
-    const tbls = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_scores' || x.tool === 'redev_pick' || x.tool === 'cy_notices' || x.tool === 'cy_nearby' || x.tool === 'switch_recommend' || x.tool === 'region_rank' || x.tool === 'nonres_rank' || x.tool === 'region_lease') && x.r && x.r.ok && x.r.tbl);
+    const tbls = (r.results || []).filter(x => x && (x.tool === 'budget_search' || x.tool === 'cy_rules' || x.tool === 'cy_scores' || x.tool === 'redev_pick' || x.tool === 'cy_notices' || x.tool === 'cy_nearby' || x.tool === 'switch_recommend' || x.tool === 'region_rank' || x.tool === 'nonres_rank' || x.tool === 'region_lease') && x.r && x.r.ok && x.r.tbl);
     const bsr = tbls.filter(x => x.tool === 'cy_notices').pop() || tbls.pop();   // 청약 예정 + 비교군: 표 칸은 예정 단지 먼저(비교군은 AI 본문 표·문장으로 — #489)   // cy_scores: 지역 청약 당첨 가점 단지 예시 표(12/17)
     if (bsr) { const v = bsr.r; if (Array.isArray(v.tradeTables)) msg.hy.tradeTables = v.tradeTables; if (dupTbl(v.tbl, msg.hy.t)) msg.hy.t = stripDupMd(msg.hy.t, v.tbl); msg.hy.tbl = { cap: v.tbl.cap, head: v.tbl.head, rows: v.tbl.rows, hrefs: Array.isArray(v.tbl.hrefs) ? v.tbl.hrefs : undefined }; if (Array.isArray(v.quick) && v.quick.length) msg.hy.quick = v.quick.slice(0, 7); }   // 7개: 전체 보기·순서 바꾸기 + 비슷한 다른 종류(빌라·원룸·아파트)·전세↔월세(대표 12/16 21:33)
     /* 청약: 예정 공고 표 아래에 주변 지난 당첨 결과(가점·경쟁률) 표도 — 커트라인을 가늠할 자료(대표 12/23 22:46 '주변 청약 완료 단지 가점·경쟁률을 보여 줘야지') */
@@ -1748,7 +1772,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, cyFix, acqPre, needGate, cyRulesPre, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
