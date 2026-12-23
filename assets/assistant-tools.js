@@ -626,7 +626,9 @@
         quick = sib.filter((x, i) => has[i]).map(([k, f, b]) => [`~${rg.short || rg.name}${dong ? ' ' + dong : ''} ${b}도 같은 기준으로 보여 줘`, `${b}도 보기`]);
         kindNote = BS && BS.KIND_NOTE ? [BS.KIND_NOTE[a.kind]].filter(Boolean) : undefined;
       }
-      return { ok: true, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
+      /* engine #333: AI 가 표를 안 쓰면 화면이 이 표로(순위·값 두 칸 — 줄 글 그대로, 숫자 새로 만들지 않음) */
+      const nrTbl = Array.isArray(R.lines) && R.lines.length >= 2 ? { cap: `${R.head}${R.asOf ? ` (${R.asOf})` : ''}`, sort_basis: (a.metric || 'hi') === 'lo' ? '낮은 순' : '높은 순', head: ['순위·대상', '값·기준'], rows: R.lines.map(l => { const s0 = String(l), i = s0.indexOf(' — '); return i > 0 ? [s0.slice(0, i), s0.slice(i + 3)] : [s0, '']; }) } : null;
+      return { ok: true, tbl: nrTbl || undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
   const ymDotG = v => v ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : '';

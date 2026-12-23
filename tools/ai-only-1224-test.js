@@ -24,6 +24,6 @@ const E = { L, T: TX, G, today: '2026-12-23' };
   const H = require('../assets/assistant-hybrid.js'), t = { rows: [['1. 수성구 범어동 두산위브더제니스', 'x'], ['2. 수성구 범어동 힐스테이트범어', 'y']] };
   check('표 하나: AI 본문 표가 같은 단지면 도구 순위 표 뺌(순위 번호·구·동 앞말 빼고 단지 이름으로)', H.dupTbl(t, '| 순위 | 단지 |\n|---|---|\n| 1 | 범어동 두산위브더제니스 |\n| 2 | 범어동 힐스테이트범어 |') && !H.dupTbl(t, '1위는 두산위브더제니스예요.') && H.dupTbl({ rows: [['서구 대전도안 라온프라이빗', 'a']] }, '| 단지 | 일정 |\n|---|---|\n| 대전도안 라온프라이빗 | 12/29 |'));
   const TS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
-  check('순위 도구가 표(정렬 기준 포함)를 줌 · 화면은 AI 가 표를 안 쓰면 도구 표로(운영: 대구 순위 표 0개)', /sort_basis: SB, head: metric === 'vol'/.test(TS) && /x\.tool === 'region_rank'\) && x\.r && x\.r\.ok && x\.r\.tbl/.test(HS));
+  check('순위 도구가 표(정렬 기준 포함)를 줌 · 화면은 AI 가 표를 안 쓰면 도구 표로(운영: 대구 순위 표 0개)', /sort_basis: SB, head: metric === 'vol'/.test(TS) && /x\.tool === 'region_rank' \|\| x\.tool === 'nonres_rank'\) && x\.r && x\.r\.ok && x\.r\.tbl/.test(HS));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();
