@@ -12,8 +12,9 @@ const NOT_SAFE = (n, x) => {   // 판독 불가 공통 단언
   ok(n + ' → 등기부로는 인식', x.reg.ok, x.reg);
   ok(n + ' → 판독 상태 불완전(q.ok=false)', x.reg.q && (x.reg.q.ok === false || x.sum.unsure), x.reg.q);
   ok(n + ' → 전체 판정이 괜찮아요(g)·주의(y)가 아님', x.rep && x.rep.lv !== 'g' && x.rep.lv !== 'y', x.rep && [x.rep.lv, x.rep.head]);
-  ok(n + ' → "판독 불가 — 원본 확인 필요" 안내 + 읽지 못한 곳', x.rep && /판독 불가 — 원본 확인 필요/.test(x.rep.head + x.rep.items.map(i => i.v).join()) && /읽지 못한 곳/.test(x.rep.sub), x.rep && [x.rep.head, x.rep.sub]);
-  ok(n + ' → "큰 위험 신호는 보이지 않아요" 없음', x.rep && !/큰 위험 신호는 보이지 않아요/.test(x.rep.head));
+  ok(n + ' → "판독 불완전(일부만 읽음)/판독 불가 — 원본 확인 필요" 안내 + 읽지 못한 곳', x.rep && /(판독 불완전\(일부만 읽음\)|판독 불가) — 원본 확인 필요/.test(x.rep.head + x.rep.items.map(i => i.v).join()) && /읽지 못한 곳/.test(x.rep.sub), x.rep && [x.rep.head, x.rep.sub]);
+  ok(n + ' → "특이사항 없음" 없음', x.rep && !/특이사항 없음|큰 위험 신호는 보이지 않아요/.test(x.rep.head));
+  ok(n + ' → 문서 판독 상태 "일부"(권리 상태와 따로)', x.rep && x.rep.readSt === '일부' && x.sum.readSt === '일부', x.rep && x.rep.readSt);
   ok(n + ' → sum.unsure=true(선순위 자동 입력 금지 신호)', x.sum && x.sum.unsure === true);
 };
 const EULX = (t, a, b) => { const i = t.indexOf('【 을 구 】'); return i < 0 ? t : t.slice(0, i) + t.slice(i).replace(a, b); };
@@ -21,9 +22,9 @@ const EULX = (t, a, b) => { const i = t.indexOf('【 을 구 】'); return i < 0
 /* ---------- ① 정상 ---------- */
 { const x = run(FX('normal.txt'));
   ok('정상: 판독 완료(q.ok)', x.reg.ok && x.reg.q.ok && x.reg.q.eulNone, x.reg.q);
-  ok('정상: 괜찮아요(g) · 선순위 없어요', x.rep.lv === 'g' && x.it('lien').v === '없어요' && x.sum.senior === 0, [x.rep.lv, x.it('lien')]);
+  ok('정상: 괜찮아요(g) · 선순위 없어요', x.rep.lv === 'g' && x.it('lien').v === '확인된 것 없음' && x.sum.senior === 0 && x.rep.head === '확인된 등기상 특이사항 없음 — 계약 안전 보장 아님' && x.rep.readSt === '완료', [x.rep.lv, x.it('lien')]);
   ok('정상: 집주인 한*상(단독) · 2016.08부터', x.sum.owner === '한*상' && x.sum.ownerAt === '2016-08-01' && !x.sum.co, [x.sum.owner, x.sum.ownerAt]);
-  ok('정상: 을구 기록사항 없음이 적힌 경우만 "좋은 신호"', /좋은 신호/.test(G.easyView(x.reg)));
+  ok('정상: 을구 기록사항 없음이 적힌 경우만 "확인된 근저당·전세권은 없어요(계약 안전 보장은 아니에요)"', /확인된 근저당·전세권은 없어요\(계약 안전 보장은 아니에요\)/.test(G.easyView(x.reg)) && !/좋은 신호/.test(G.easyView(x.reg)));
 }
 { const x = run(FX('normal-lien.txt'));
   ok('정상(근저당): 판독 완료 · 주의(y) · 선순위 2.4억', x.reg.q.ok && x.rep.lv === 'y' && x.sum.senior === 24000 && x.sum.liens.length === 1, [x.reg.q, x.rep.lv, x.sum.senior]);
@@ -38,7 +39,7 @@ const EULX = (t, a, b) => { const i = t.indexOf('【 을 구 】'); return i < 0
 /* ---------- ③ 말소 ---------- */
 { const x = run(FX('cancelled.txt'));
   ok('말소: 판독 완료', x.reg.q.ok, x.reg.q);
-  ok('말소: 근저당(변경 포함)·전세권 말소 → 선순위 0 · 없어요', x.sum.senior === 0 && x.sum.liens.length === 0 && x.it('lien').v === '없어요', x.sum);
+  ok('말소: 근저당(변경 포함)·전세권 말소 → 선순위 0 · 없어요', x.sum.senior === 0 && x.sum.liens.length === 0 && x.it('lien').v === '확인된 것 없음', x.sum);
   ok('말소: 가압류·경매·신탁(신탁재산의 귀속으로 말소) 모두 없어요', !x.sum.flags.seize && !x.sum.flags.auction && !x.sum.flags.trust, x.sum.flags);
   ok('말소: 지금 집주인 = 신탁재산 귀속 받은 표*상', x.sum.owner === '표*상', x.sum.owner);
   ok('말소: 괜찮아요(g)', x.rep.lv === 'g', [x.rep.lv, x.rep.items.map(i => i.id + i.lv)]);
@@ -51,13 +52,13 @@ const L = FX('normal-lien.txt');
   NOT_SAFE('ChatGPT①을구 누락', x);
   ok('ChatGPT①을구 누락: 선순위 "확인 못 함"(0원·없어요 아님)', x.it('lien').lv === 'n' && x.it('lien').v === '확인 못 함', x.it('lien'));
   ok('ChatGPT①을구 누락: 임차권등기도 "확인 못 함"', x.it('lease').lv === 'n', x.it('lease'));
-  ok('ChatGPT①을구 누락: 쉽게 읽는 등기부가 "좋은 신호"라 하지 않음', !/좋은 신호/.test(G.easyView(x.reg)) && /을구를 읽지 못했어요/.test(G.easyView(x.reg)));
+  ok('ChatGPT①을구 누락: 쉽게 읽는 등기부가 "확인된 근저당·전세권은 없어요"라 하지 않음', !/확인된 근저당·전세권은 없어요|좋은 신호/.test(G.easyView(x.reg)) && /을구를 읽지 못했어요/.test(G.easyView(x.reg)));
   ok('ChatGPT①을구 누락: 중개사 확인·설명서 을구 칸이 "해당 없음"이 아님', !/해당 없음/.test(G.confirmDoc(x.reg).eul), G.confirmDoc(x.reg).eul);
 }
 { const x = run(EULX(L, '2021년5월3일 제5101호 2021년5월3일', '2O21넌5윌3일 제51O1호 2021년5월3일'));   // ChatGPT ② 근저당 줄 날짜 판독 실패
   NOT_SAFE('ChatGPT②근저당 날짜 판독 실패', x);
   ok('ChatGPT②: 읽지 못한 곳에 을구 1번 줄', x.rep.miss.some(z => z.k === 'rows' && /을구 1번/.test(z.t)), x.rep.miss);
-  ok('ChatGPT②: 선순위 0원으로 안 보임', x.it('lien').v !== '없어요' && !/^0원/.test(x.it('lien').v), x.it('lien'));
+  ok('ChatGPT②: 선순위 0원으로 안 보임', x.it('lien').v !== '없어요' && x.it('lien').v !== '확인된 것 없음' && !/^0원/.test(x.it('lien').v), x.it('lien'));
 }
 { const x = run(EULX(L, '채권최고액 금240,000,000원', '채권최고액 금24O,OOO,OOO'));   // ChatGPT ③ 채권최고액 판독 실패
   NOT_SAFE('ChatGPT③채권최고액 판독 실패', x);
@@ -114,9 +115,9 @@ ok('스캔(글자 없음) → ok=false', !G.parseText('   \n  ').ok);
 const RU = R('assets/reg-upload.js'), DA = R('assets/doc-attach.js'), JS = R('jeonse/safety/index.html');
 ok('reg-upload: 판독 결과(q)를 넘기고 흐린 쪽 번호 전달', /G\.parseText\(text,\s*ocr \? \{ weak: ocr\.weak \}/.test(RU));
 ok('reg-upload: 요약은 summary(판독 상태 포함)로', /G\.summary \? G\.summary\(reg\)/.test(RU));
-ok('reg-upload: 판독 불가면 onResult(선순위 자동 입력) 호출 안 함', /if \(sum\.unsure\)[\s\S]{0,400}return;[\s\S]{0,200}opt\.onResult/.test(RU));
+ok('reg-upload: 판독 불가면 onResult(선순위 자동 입력) 호출 안 함', /if \(sum\.unsure\)[\s\S]{0,500}return;[\s\S]{0,400}if \(sum\.fillBlock\)[\s\S]{0,300}return;[\s\S]{0,300}opt\.onResult/.test(RU));
 ok('reg-upload: 판독 불가면 참고 계산에 "보증금 전액이 남아요" 안 보임', /sum\.unsure\) \{ out\.innerHTML/.test(RU));
 ok('doc-attach: 판독 불가면 모아서 보기에 채권최고액·등기부 읽음 등록 안 함', /!sum\.unsure/.test(DA) && /weak:/.test(DA));
-ok('전세 안전 점검: regFill 이 판독 불가 결과를 넣지 않음', /function regFill\(sum\)\{\s*if \(!\(sum && sum\.senior >= 0\) \|\| sum\.unsure\)/.test(JS));
+ok('전세 안전 점검: regFill 이 판독 불가 결과를 넣지 않음', /function regFill\(sum\)\{\s*if \(!\(sum && sum\.senior >= 0\) \|\| sum\.unsure \|\| sum\.fillBlock\)/.test(JS));
 console.log(`등기부 판독 안전 관문(정상·위험·말소·판독 불가 + ChatGPT 재현 6건): ${pass} 통과 · ${fail} 실패`);
 if (fail) process.exitCode = 1;

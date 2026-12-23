@@ -30,9 +30,13 @@
     const liens = P(eul, /(근저당|저당권|전세권설정|전세권변경|임차권)/).filter(x => !/말소/.test(x.purpose));
     const debt = liens.reduce((a, x) => a + wonOf(x.amount), 0);
     let A;
-    if (!liens.length) A = { lv: 'g', t: '집에 걸린 담보 대출(근저당)이 없어요', s: '을구에 지워지지 않은 근저당·전세권이 보이지 않아요.' };
+    const trustOn = live(gap).some(x => x.trust || (/신탁/.test(x.purpose || '') && !/말소|귀속/.test(x.purpose || ''))), joint = liens.filter(x => x.joint).length;
+    if (!liens.length && trustOn) A = { lv: 'n', t: '을구 담보 대출은 없어요 — 신탁 우선수익권은 확인 못 함', s: '신탁된 집은 대출해 준 곳이 신탁원부의 우선수익자로 들어가 을구에 안 보일 수 있어요. 신탁원부로 우선수익권 금액을 확인하기 전에는 앞선 돈을 0원으로 보지 않아요.' };
+    else if (!liens.length) A = { lv: 'g', t: '집에 걸린 담보 대출(근저당)이 없어요', s: '을구에 지워지지 않은 근저당·전세권이 보이지 않아요.' };
     else if (price > 0) { const r = debt / price; A = { lv: r >= 0.6 ? 'r' : r >= 0.3 ? 'y' : 'g', t: `담보 대출 채권최고액 ${man(debt)} — 시세의 ${Math.round(r * 100)}%`, s: r >= 0.6 ? '먼저 갚아야 할 빚이 시세의 60%를 넘어요. 보증보험 가입이 어렵고 경매 때 보증금이 뒤로 밀려요.' : r >= 0.3 ? '빚이 적지 않아요. 아래 "경매 후 남는 돈"에서 내 보증금이 안전한지 꼭 보세요.' : '빚이 시세에 비해 많지 않아요. 잔금 날 늘지 않았는지 다시 확인해요.' }; }
     else A = { lv: 'y', t: `담보 대출 채권최고액 ${man(debt)}`, s: '시세를 넣으면 시세 대비 비율로 판정해 드려요.' };
+    if (joint && A.lv === 'g') A.lv = 'y';
+    if (joint) A.s += ` 공동담보 ${joint}건은 다른 부동산과 함께 잡힌 대출이라 이 집 몫의 실제 빚을 알 수 없어요 — 공동담보목록으로 관련 물건을 확인하세요.`;
     const seize = P(gap, /(압류|가압류)/), lease = P(eul, /임차권/).concat(P(gap, /임차권/));
     const B = seize.length || lease.length ? { lv: 'r', t: [seize.length ? `압류·가압류 ${seize.length}건` : '', lease.length ? `임차권등기 ${lease.length}건` : ''].filter(Boolean).join(' · ') + '이 남아 있어요', s: seize.length ? '집주인이 갚지 못한 빚·세금으로 집이 묶여 있다는 뜻이에요. 지워지지 않으면 계약하지 않는 것이 일반적인 안전 기준이에요.' : '앞선 세입자가 보증금을 돌려받지 못하고 나간 기록이에요. 집주인의 보증금 반환 능력을 꼭 확인해요.' }
       : { lv: 'g', t: '집주인 쪽 압류·가압류·임차권등기가 없어요', s: '갑구·을구에 지워지지 않은 압류·가압류·임차권등기가 보이지 않아요.' };
@@ -40,9 +44,9 @@
     if (P(gap, /경매개시/).length) bad.push('경매개시결정');
     if (P(gap, /가처분/).length) bad.push('가처분');
     if (P(gap, /가등기/).length) bad.push('가등기');
-    if (P(gap, /신탁/).length && !P(gap, /신탁.*말소|신탁재산귀속/).length) bad.push('신탁');
+    if (trustOn) bad.push('신탁');
     const share = P(gap, /지분/).length;
-    const C = bad.length ? { lv: 'r', t: `소유권에 ${bad.join('·')}이(가) 있어요`, s: bad.indexOf('경매개시결정') >= 0 ? '이미 경매 절차가 시작된 집이에요.' : bad.indexOf('신탁') >= 0 ? '법적 주인이 신탁회사예요. 신탁원부와 신탁회사 동의서를 꼭 확인해요.' : '소유권이 다툼 중이거나 다른 사람에게 넘어갈 수 있는 상태예요.' }
+    const C = bad.length ? { lv: 'r', t: `소유권에 ${bad.join('·')}이(가) 있어요`, s: bad.indexOf('경매개시결정') >= 0 ? '이미 경매 절차가 시작된 집이에요.' : bad.indexOf('신탁') >= 0 ? '법적 주인이 수탁자(보통 신탁회사)예요. 신탁원부와 수탁자·우선수익자 동의서를 꼭 확인해요.' : '소유권이 다툼 중이거나 다른 사람에게 넘어갈 수 있는 상태예요.' }
       : share ? { lv: 'y', t: '여러 사람이 지분으로 나눠 가진 집이에요', s: '공유자 모두(또는 지분 과반)의 동의로 계약해야 해요. 계약 상대가 누구인지 확인해요.' }
       : { lv: 'g', t: '소유권에 걸린 제한이 보이지 않아요', s: '가처분·가등기·경매개시결정·신탁이 보이지 않아요.' };
     return [{ k: 'loan', n: '담보 대출', ...A }, { k: 'owner', n: '집주인', ...B }, { k: 'title', n: '소유권', ...C }];
@@ -146,7 +150,7 @@
   }
   function insights(reg, today) {
     const gap = reg && reg.gap || [], eul = reg && reg.eul || [], out = [];
-    gap.filter(x => /신탁/.test(x.purpose || '') && !/말소/.test(x.purpose || '')).forEach(x => out.push({ k: 'trust', t: `${x.at.slice(0, 4)}년 ${x.cancelled ? '신탁이 설정됐다가 지금은 지워졌어요' : '신탁이 설정돼 지금도 남아 있어요'}`, s: x.cancelled ? '지금은 신탁이 아니지만, 과거에 신탁회사로 소유권이 넘어갔던 집이에요.' : '법적 주인이 신탁회사예요. 신탁원부를 꼭 확인해요.' }));
+    gap.filter(x => /신탁/.test(x.purpose || '') && !/말소/.test(x.purpose || '')).forEach(x => out.push({ k: 'trust', t: `${x.at.slice(0, 4)}년 ${x.cancelled ? '신탁이 설정됐다가 지금은 지워졌어요' : '신탁이 설정돼 지금도 남아 있어요'}`, s: x.cancelled ? '지금은 신탁이 아니지만, 과거에 수탁자에게 소유권이 넘어갔던 집이에요.' : '법적 주인이 수탁자예요. 신탁원부를 꼭 확인해요.' }));
     eul.filter(x => /전세권설정/.test(x.purpose || '') && wonOf(x.amount) > 0).forEach(x => out.push({ k: 'jeonse', t: `${x.at.slice(0, 4)}년 전세권 ${man(wonOf(x.amount))} 설정${x.cancelled ? ' → 이후 말소' : ''}`, s: '그 무렵 이 집의 전세 보증금 수준을 짐작할 수 있는 참고 기록이에요.' }));
     const owners = gap.filter(x => /(소유권이전|소유권보존)/.test(x.purpose || '') && !/(가등기|청구권|말소)/.test(x.purpose || ''));
     const last = owners[owners.length - 1];

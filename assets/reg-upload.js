@@ -247,7 +247,11 @@
       if (opt.onReg) opt.onReg(reg);                               // 중개사 확인·설명서 칸 보조(같은 기기 안 — 못 읽은 칸은 '원본 확인'으로 나감)
       if (sum.unsure) {                                            // 판독 불가: 선순위 채권 칸에 0원·일부 금액을 자동으로 넣지 않음
         errStat('partial');
-        msg(`판독 불가 — 원본 확인 필요. 읽지 못한 곳: ${(sum.q.miss || []).map(z => z.t).join(' · ')}. 선순위 채권 칸에 자동으로 넣지 않았어요.`, 'err');
+        msg(`${sum.readSt === '불가' ? '판독 불가' : '판독 불완전(일부만 읽음)'} — 원본 확인 필요. 읽지 못한 곳: ${(sum.q.miss || []).map(z => z.t).join(' · ')}. 선순위 채권 칸에 자동으로 넣지 않았어요.`, 'err');
+        return;
+      }
+      if (sum.fillBlock) {                                         // 신탁: 우선수익권이 을구에 안 나와서 선순위 칸을 자동으로 채우지 않음(ChatGPT #495 신탁 심층)
+        msg('다 읽었어요. 신탁된 집이라 신탁원부의 우선수익권 금액을 확인하기 전에는 선순위 채권 칸에 자동으로 넣지 않았어요.', 'err');
         return;
       }
       msg(`다 읽었어요. 지워지지 않은 근저당·전세권 등 ${sum.liens.length}건을 찾았어요. 원본과 꼭 맞춰 보세요.`, 'ok');
@@ -258,7 +262,7 @@
   function render(box, reg, opt) {
     opt = opt || {}; style();
     const base = opt.base || '', sum = G.summary ? G.summary(reg) : G.parseReg(reg), dep0 = opt.dep ? opt.dep() : 0, price0 = opt.price ? opt.price() : 0;
-    const rep = G.regReport(sum, { dep: dep0 });
+    const rep = G.regReport(sum, { dep: dep0, src: opt.src || '', ai: !!opt.ai });
     box.innerHTML = '<div data-ru-dg></div>' + G.easyView(reg, { brand: typeof opt.brand === 'function' ? opt.brand() : opt.brand }) + `<section class="sim" aria-labelledby="simT"><h3 id="simT">내 보증금 순서 — 참고 계산</h3>
       <small>집이 경매로 팔린다고 가정하고, 나보다 앞선 권리(을구 근저당·전세권 등 합계)를 먼저 빼면 내 보증금이 얼마나 남는지 단순하게 계산해요. 법률 판단이 아니라 참고 계산이에요.</small>
       <div class="g"><div><label for="simP">집값(시세, 만원)</label><input id="simP" inputmode="numeric" value="${price0 ? Math.round(price0).toLocaleString() : ''}" placeholder="예: 50,000"></div>

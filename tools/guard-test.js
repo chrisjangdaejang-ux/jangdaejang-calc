@@ -66,7 +66,7 @@ check('④ 이름 가리기(법인·기관은 그대로)', G.maskName('홍길동
 check('④ 등기부가 아닌 글자는 ok=false', !G.parseText('아무 글자 2026년1월1일').ok && !G.parseText('').ok);
 const ra = G.regReport(sa, { dep: 30000 }), rb = G.regReport(sb, {});
 check('④ 진단: A 주의 · B 위험(신호 4개 이상) · 할 일에 무료 변동 알림·해석', ra.lv === 'y' && rb.lv === 'r' && rb.items.filter(i => i.lv === 'r').length >= 4 && ra.todo.some(t => t.id === 'free') && ra.todo.some(t => t.id === 'what'), [ra.lv, rb.lv]);
-check('④ 쉽게 읽는 등기부: 지워진 기록 표시 · 실제 빚 범위는 "일반적으로" + 출처', /지워진 기록/.test(G.easyView(A)) && /일반적으로/.test(G.easyView(A)) && /fsc\.go\.kr/.test(G.easyView(A)) && !/김가상|박시험/.test(G.easyView(A)));
+check('④ 쉽게 읽는 등기부: 지워진 기록 표시 · 채권최고액을 실제 빚으로 일괄 추정하지 않음(ChatGPT 12/23 (5))', /지워진 기록/.test(G.easyView(A)) && !/일반적으로 실제 빌린 돈/.test(G.easyView(A)) && /채권최고액\(최대 한도\)/.test(G.easyView(A)) && /대출잔액 확인서/.test(G.easyView(A)) && !/김가상|박시험/.test(G.easyView(A)));
 check('④ 쉽게 읽는 등기부: 중개사 이름·사무소 넣기', /가상공인중개사사무소/.test(G.easyView(A, { brand: { name: '홍길동', office: '가상공인중개사사무소', tel: '02-000-0000' } })));
 const sim = G.simulate({ price: 50000, ratio: 0.8, dep: 30000, senior: 18000 });
 check('④ 내 보증금 순서 참고 계산: 40,000 − 18,000 = 22,000(80%) · 70%면 17,000 · 모자람 13,000', sim.sale === 40000 && sim.back.hi === 22000 && sim.back.lo === 17000 && sim.short === 13000, sim);

@@ -67,7 +67,23 @@ check('첨부: 서류 점검 연결(창 메모리 CHK, 닫으면 지움)', /let 
 const atChk = AT.slice(AT.indexOf('async function chkLib'), AT.indexOf('/* ---------- 상태(이 창 메모리에만)'));
 check('첨부 서류 점검 코드: 전송·저장 없음', !/(fetch\(|sendBeacon|localStorage|sessionStorage|jdjStat)/.test(atChk));
 const PG = rd('jeonse/safety/index.html');
-check('전세 안전 점검 화면: 계약 전 서류 안내', /doc-check\.js\?v=2/.test(PG) && /JDJ_DOCCHK\.guideHtml\(\{ upload: !!\(window\.JDJ_SITE && JDJ_SITE\.ATTACH_ENABLED === true\) \}\)/.test(PG));
+check('전세 안전 점검 화면: 계약 전 서류 안내', /doc-check\.js\?v=3/.test(PG) && /JDJ_DOCCHK\.guideHtml\(\{ upload: !!\(window\.JDJ_SITE && JDJ_SITE\.ATTACH_ENABLED === true\) \}\)/.test(PG));
+
+/* ChatGPT 12/23 13:09 (4) 독립 재현: 차임(월세) 칸을 보증금으로 더하던 것 · 확정일자 미확인인데 초록·선순위 0원 */
+R = C.read('fixd', '확정일자 부여현황\n보증금 (원) 차임(원)\n201호 120,000,000 1,000,000');
+check('ChatGPT④ 보증금·차임 두 칸 → 1건 1억 2,000만 원(차임 100만 원 안 더함)', R.cnt === 1 && R.seniorDep === 12000 && /1건 · 합계 1억 2,000만 원/.test(R.f[0].t), R);
+R = C.read('fixd', '확정일자 부여현황\n호수 보증금 (원) 차임(원) 확정일자\n201호 120,000,000 1,000,000 2024.01.02\n301호 50,000,000 0 2024.03.02');
+check('여러 줄·차임 0원·확정일자 칸 → 2건 1억 7,000만 원', R.cnt === 2 && R.seniorDep === 17000, R);
+R = C.read('fixd', '확정일자 부여현황 보증금 (원) 차임(원) 201호 120,000,000 1,000,000 301호 50,000,000 500,000');
+check('한 줄로 붙어 읽힌 표 → 보증금 칸만 2건 1억 7,000만 원', R.cnt === 2 && R.seniorDep === 17000, R);
+R = C.read('fixd', '확정일자 부여현황\n보증금 (원) 차임(원)\n201호 120,000,000');
+check('칸 수가 안 맞으면 짐작하지 않음(읽지 못함·0원 확정 안 함)', R.cnt === 0 && R.seniorDep === null && R.unread && R.f[0].lv === 'n', R);
+K = C.combine({ price: 40000, dep: 20000, debt: 0, regRead: true, fixdRead: false });
+check('ChatGPT④ 확정일자 미확인 → 초록 아님·"확인 못 함"·선순위 0원 단정 안 함', K.ok && K.lv === 'n' && K.partial && /확인 못 함/.test(K.s) && !/먼저 들어온 보증금 0/.test(K.s) && /확정할 수 없어요/.test(K.head), K);
+K = C.combine({ price: 40000, dep: 20000, debt: 0, seniorDep: 25000, regRead: true, fixdRead: true });
+check('입력 완비 → 112.5% 위험 그대로', K.lv === 'r' && K.pct === 112.5 && !K.partial, K);
+K = C.combine({ price: 40000, dep: 36000, regRead: true, fixdRead: false });
+check('미확인이어도 확인된 것만으로 90% 넘으면 위험 유지', K.lv === 'r', K);
 
 console.log(`계약 전 서류 점검: ${pass} 통과 · ${fail} 실패`);
 process.exit(fail ? 1 : 0);

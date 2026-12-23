@@ -100,14 +100,14 @@ body.dat-lock{overflow:hidden}`;
   /* 등기부 분석은 기존 파일 그대로(전세 안전 점검·지킴이와 같은 판정) — 처음 필요할 때만 불러옴 */
   async function regLibs(base) {
     loadCss(base + 'assets/diag.css?v=1');
-    await loadJs(base + 'assets/guard-core.js?v=8', () => !!root.JDJ_GUARD);
+    await loadJs(base + 'assets/guard-core.js?v=9', () => !!root.JDJ_GUARD);
     await loadJs(base + 'assets/diag.js?v=1', () => !!root.JDJ_DIAG);
-    await loadJs(base + 'assets/reg-upload.js?v=5', () => !!root.JDJ_REGUP);
+    await loadJs(base + 'assets/reg-upload.js?v=6', () => !!root.JDJ_REGUP);
   }
 
   /* 계약 전 서류 점검(assets/doc-check.js — 대표 12/12 09:45): 신탁원부·전입세대확인서·확정일자 부여현황·납세증명서·중개대상물 확인·설명서 등 */
   async function chkLib(base) {
-    await loadJs(base + 'assets/doc-check.js?v=2', () => !!root.JDJ_DOCCHK);
+    await loadJs(base + 'assets/doc-check.js?v=3', () => !!root.JDJ_DOCCHK);
     const C = root.JDJ_DOCCHK; if (C && !document.getElementById('dckCss')) { const x = document.createElement('style'); x.id = 'dckCss'; x.textContent = C.CSS; document.head.appendChild(x); }
     return C || null;
   }
@@ -123,7 +123,7 @@ body.dat-lock{overflow:hidden}`;
       ${R.ok ? `<ul class="dck-f"><li class="lv-${R.lv}"><b>${C.LVT[R.lv]}</b> ${esc(R.head)}<small>${esc(R.s)}</small></li></ul>${R.miss.length ? `<p class="dck-l">아직 안 올린 서류: ${esc(R.miss.join(', '))}</p>` : ''}` : '<p class="dck-l">내 보증금과 시세를 넣으면 계산해요(이 기기에서만).</p>'}<p class="dck-x">${esc(C.EXPERT)}</p></section>`;
   }
   /* 등기부 읽은 뒤 한눈에 판정·경매 후 남는 돈·최우선변제·가상 심사·꼭 할 일·요약·이력(assets/reg-insight.js — 대표 12/12 11:22·11:23) — 조건은 이 창 메모리(CHK.o)에만 */
-  async function insLib(base) { await loadJs(base + 'assets/print-brand.js?v=1', () => !!root.JDJ_PRINTBRAND).catch(() => {}); await loadJs(base + 'assets/reg-insight.js?v=2', () => !!root.JDJ_REGIN); const R = root.JDJ_REGIN; if (R && !document.getElementById('riCss')) { const x = document.createElement('style'); x.id = 'riCss'; x.textContent = R.CSS; document.head.appendChild(x); } return R; }
+  async function insLib(base) { await loadJs(base + 'assets/print-brand.js?v=1', () => !!root.JDJ_PRINTBRAND).catch(() => {}); await loadJs(base + 'assets/reg-insight.js?v=3', () => !!root.JDJ_REGIN); const R = root.JDJ_REGIN; if (R && !document.getElementById('riCss')) { const x = document.createElement('style'); x.id = 'riCss'; x.textContent = R.CSS; document.head.appendChild(x); } return R; }
   const SEL = (k, label, opts, v) => `<label>${label} <select data-ri="${k}">${opts.map(([a, b]) => `<option value="${a}"${String(v == null ? '' : v) === a ? ' selected' : ''}>${b}</option>`).join('')}</select></label>`;
   const NUM = (k, label, v) => `<label>${label} <input type="number" inputmode="numeric" data-ri="${k}" value="${v || ''}"></label>`;
   function insFormHtml(o) {
@@ -313,7 +313,7 @@ body.dat-lock{overflow:hidden}`;
           root.JDJ_REGUP.render(box.querySelector('[data-reg]'), reg, { base: BASE });
           /* 계약 전 서류 점검: 등기부 채권최고액 합계를 모아서 보기에 */
           /* 판독 불가(갑구·을구·금액·쪽 일부를 못 읽음)면 채권최고액 합계·'등기부 읽음'을 모아서 보기에 넣지 않음 — 0원·빠진 금액이 안전처럼 보이지 않게 */
-          try { const C = await chkLib(BASE), G = root.JDJ_GUARD, sum = G.summary ? G.summary(reg) : G.parseReg(reg); if (C && sum && !sum.unsure) { chk().debt = sum.senior || 0; chk().read.reg = 1; chk().reg = reg; box.querySelector('[data-reg]').insertAdjacentHTML('afterend', combineHtml()); bindCombine(box); } } catch (e) {}
+          try { const C = await chkLib(BASE), G = root.JDJ_GUARD, sum = G.summary ? G.summary(reg) : G.parseReg(reg); if (C && sum && !sum.unsure && !sum.fillBlock) { chk().debt = sum.senior || 0; chk().read.reg = 1; chk().reg = reg; box.querySelector('[data-reg]').insertAdjacentHTML('afterend', combineHtml()); bindCombine(box); } } catch (e) {}
           try { if (await insLib(BASE)) { box.querySelector('[data-reg]').insertAdjacentHTML('beforebegin', insHtml()); bindIns(box); } } catch (e) {}
         }
       } catch (e) { box.querySelector('[data-reg]').innerHTML = `<p class="dat-warn">${TXT.regFail}</p>`; }
