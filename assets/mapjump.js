@@ -80,16 +80,16 @@
   function css() {
     if (typeof document === 'undefined' || document.getElementById('mapjCss')) return;
     var st = document.createElement('style'); st.id = 'mapjCss';
-    st.textContent = '.mapj{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid #4338CA;background:#fff;color:#4338CA;font:inherit;font-size:15px;font-weight:800;text-decoration:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}'
+    st.textContent = '.mapj{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--brand-line,#B8DDD0);background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55);font:inherit;font-size:15px;font-weight:800;text-decoration:none;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}'
       + '.mapj svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}'
-      + '.mapj:hover{background:#F0F5FF}.mapj:focus-visible{outline:3px solid rgba(67,56,202,.35);outline-offset:2px}'
+      + '.mapj:hover{background:var(--brand-soft,#E5F5EF);border-color:var(--brand,#087F60)}.mapj:focus-visible{outline:3px solid var(--focus-ring,rgba(8,127,96,.38));outline-offset:2px}'
       + '.mapj-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}'
-      + '.mapj-b{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:16px 0;padding:14px 16px;border:1px solid #DCE5F7;border-radius:16px;background:#F5F8FF}'
-      + '.mapj-b p{margin:0;font-size:15px;font-weight:700;color:#191F28;line-height:1.5;word-break:keep-all}'
-      + '.mapj-b .mapj{justify-content:center;min-height:50px;border-radius:14px;background:#4338CA;color:#fff;border-color:#4338CA;font-size:16px}'
-      + '.mapj-b .mapj:hover{background:#3730A3}'
+      + '.mapj-b{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:16px 0;padding:14px 16px;border:1px solid var(--brand-line,#B8DDD0);border-radius:16px;background:var(--brand-soft,#E5F5EF)}'
+      + '.mapj-b p{margin:0;font-size:15px;font-weight:700;color:var(--text,#192D32);line-height:1.5;word-break:keep-all}'
+      + '.mapj-b .mapj{justify-content:center;min-height:50px;border-radius:14px;background:var(--brand,#087F60);color:#fff;border-color:var(--brand,#087F60);font-size:16px}'
+      + '.mapj-b .mapj:hover{background:var(--brand-strong,#096F55)}'
       + '.mapj-w{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:100%}'
-      + '.mapj-n{display:block;font-size:12.5px;font-weight:600;color:#4E5968;line-height:1.4;word-break:keep-all}.mapj-b .mapj-n{text-align:center}';
+      + '.mapj-n{display:block;font-size:12.5px;font-weight:600;color:var(--text-sub,#4A5E63);line-height:1.4;word-break:keep-all}.mapj-b .mapj-n{text-align:center}';
     document.head.appendChild(st);
   }
   /** 이 단추가 여는 지도가 무엇인지 — 단추 글자와 설명(engine #381 ChatGPT 12/19: 빌라·오피스텔·단독 전월세·원룸 등의 '지도에서 보기'가

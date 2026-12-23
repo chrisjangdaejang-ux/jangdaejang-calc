@@ -61,7 +61,7 @@ h1{font-size:clamp(25px,6vw,34px);margin:4px 0 6px}
 .chips a{flex:none;font-size:14.5px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;padding:0 13px;border:1px solid var(--line);border-radius:999px;color:var(--sub);text-decoration:none;background:#fff;white-space:nowrap}
 .chips a[aria-current="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
 .chips a small{font-weight:500;margin-left:4px;opacity:.8}
-.one{background:#F5F4FD;border:1px solid #D4D1F5;border-radius:16px;padding:16px 18px;margin:0 0 14px}
+.one{background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);border-radius:16px;padding:16px 18px;margin:0 0 14px}
 .one h2{font-size:15px;font-weight:800;color:var(--blue);margin:0 0 6px}
 .one p{margin:0 0 6px;font-size:16.5px;line-height:1.65;color:var(--text)}
 .one p.c{font-size:15.5px;color:var(--sub)}
@@ -92,12 +92,12 @@ h1{font-size:clamp(25px,6vw,34px);margin:4px 0 6px}
 .box small{color:var(--sub2)}
 .more{display:block;width:100%;margin:10px 0 0;min-height:46px;font:inherit;font-size:15px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:12px;cursor:pointer}
 .pro3{counter-reset:p;list-style:none;margin:0;padding:0}
-.pro3 li{position:relative;padding:12px 14px 12px 46px;border:1px solid #D4D1F5;background:#F8FAFF;border-radius:14px;margin:0 0 8px;font-size:16px;line-height:1.6}
+.pro3 li{position:relative;padding:12px 14px 12px 46px;border:1px solid var(--brand-line,#B8DDD0);background:#F8FAFF;border-radius:14px;margin:0 0 8px;font-size:16px;line-height:1.6}
 .pro3 li:before{counter-increment:p;content:counter(p);position:absolute;left:14px;top:12px;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center}
 .row2{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
 .cardwrap{margin:8px 0 0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--gray)}
 .cardwrap .scale{transform-origin:0 0}
-.cta{margin:26px 0 0;padding:18px;border-radius:18px;background:linear-gradient(180deg,#F5F4FD,#fff);border:1px solid #D4D1F5}
+.cta{margin:26px 0 0;padding:18px;border-radius:18px;background:linear-gradient(180deg,#E5F5EF,#fff);border:1px solid var(--brand-line,#B8DDD0)}
 .cta h2{font-size:20px;font-weight:900;margin:0 0 6px}
 .cta p{margin:0 0 10px;font-size:15px;color:var(--sub);line-height:1.6}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
@@ -138,7 +138,7 @@ details.how p{font-size:14.5px;color:var(--sub);line-height:1.65;margin:4px 0 10
 .bc .ar{margin:44px 0 0;font-size:72px;font-weight:900;letter-spacing:-2px;line-height:1.15}
 .bc .ar small{display:block;font-size:30px;font-weight:700;color:var(--blue);letter-spacing:-.5px;margin:0 0 8px}
 .bc .st{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:40px 0 0}
-.bc .st div{background:#F5F4FD;border-radius:24px;padding:22px 24px}
+.bc .st div{background:var(--brand-soft,#E5F5EF);border-radius:24px;padding:22px 24px}
 .bc .st b{display:block;font-size:58px;font-weight:900;letter-spacing:-1.5px;line-height:1.15}
 .bc .st small{display:block;font-size:24px;font-weight:700;color:var(--sub2);line-height:1.3}
 .bc .st .hi b{color:var(--neg)}
@@ -174,7 +174,7 @@ details.how p{font-size:14.5px;color:var(--sub);line-height:1.65;margin:4px 0 10
 .who b{display:block;font-size:16px;margin:0 0 2px}
 .cards3{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}
 .fc{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:6px}
-.fc.main{border-color:#D4D1F5;background:#F8FAFF}
+.fc.main{border-color:var(--brand-line,#B8DDD0);background:#F8FAFF}
 .fc h3{margin:0;font-size:17.5px;font-weight:900;display:flex;align-items:center;gap:8px}
 .fc h3 .n{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px}
 .fc p{margin:0;font-size:15px;line-height:1.6;color:var(--text);word-break:keep-all}
@@ -192,7 +192,7 @@ details.how p{font-size:14.5px;color:var(--sub);line-height:1.65;margin:4px 0 10
 .trust b{display:block;font-size:16px;margin:0 0 4px}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
 .plan{border:1px solid var(--line);border-radius:18px;padding:16px;background:#fff}
-.plan.pro{border-color:#D4D1F5;background:#F8FAFF}
+.plan.pro{border-color:var(--brand-line,#B8DDD0);background:#F8FAFF}
 .plan h3{margin:0 0 4px;font-size:17px}
 .plan .pr{font-size:28px;font-weight:900;margin:0 0 6px}
 .plan .pr small{font-size:14px;font-weight:600;color:var(--sub2)}
@@ -206,16 +206,16 @@ details.how p{font-size:14.5px;color:var(--sub);line-height:1.65;margin:4px 0 10
 .faq details{border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin:0 0 8px;background:#fff}
 .faq summary{cursor:pointer;font-weight:800;min-height:46px;display:flex;align-items:center;font-size:15.5px}
 .faq p{margin:2px 0 12px;font-size:15px;color:var(--sub);line-height:1.65}
-.sl-end{margin:34px 0 0;padding:22px 16px;border-radius:20px;background:linear-gradient(180deg,#F5F4FD,#fff);border:1px solid #D4D1F5;text-align:center}
+.sl-end{margin:34px 0 0;padding:22px 16px;border-radius:20px;background:linear-gradient(180deg,#E5F5EF,#fff);border:1px solid var(--brand-line,#B8DDD0);text-align:center}
 .sl-end h2{margin:0 0 8px;font-size:22px}
 .sl-pick{margin:30px 0 0;border-top:1px solid var(--line);padding-top:18px}
 .sl-pick h2{font-size:18px;margin:0 0 4px}
-.mini{border:1px solid #D4D1F5;background:#F5F4FD;border-radius:14px;padding:10px 14px;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14.5px;line-height:1.5}
+.mini{border:1px solid var(--brand-line,#B8DDD0);background:var(--brand-soft,#E5F5EF);border-radius:14px;padding:10px 14px;margin:0 0 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14.5px;line-height:1.5}
 .mini .btn{min-height:44px;padding:0 14px;font-size:14.5px}
 @media(min-width:900px){.wrap.sales{max-width:960px}}
 /* ---- 처음 온 분 안내(맨 위) ---- */
 .bi{padding-bottom:0}
-.bi .bi-in{border:1px solid #D4D1F5;background:#F5F4FD;border-radius:18px;padding:16px 16px 14px}
+.bi .bi-in{border:1px solid var(--brand-line,#B8DDD0);background:var(--brand-soft,#E5F5EF);border-radius:18px;padding:16px 16px 14px}
 .bi .bi-k{margin:0 0 4px;font-size:14px;font-weight:800;color:var(--blue)}
 .bi h2{margin:0 0 10px;font-size:20px;font-weight:900;line-height:1.4;word-break:keep-all}
 .bi ol{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
@@ -345,7 +345,7 @@ function marketHtml(M){
     ${M.ev && M.evsd && M.ev[M.evsd[M.rise[0].sd]] ? `<p class="sub" style="margin-top:6px">${esc(B.evText(M.ev[M.evsd[M.rise[0].sd]], M.rise[0].sd))}</p>` : ''}</div>`;
   /* 순위 변화(전국) */
   if (M.rank && ((M.rank.up || []).length || (M.rank.down || []).length)) h += `<div class="sec"><h2>미래가치 순위가 크게 바뀐 단지 <small>${esc(M.rank.from.slice(5).replace('-', '/'))} → ${esc(M.rank.to.slice(5).replace('-', '/'))}</small></h2>
-    ${fold([].concat(M.rank.up || [], M.rank.down || []).map(r => { const x = B.rankText(r); return `<li><div class="nm"><b>${esc(x.name)}</b><small>${esc(x.where)} · 시·도 안 등수</small></div><div class="pr"><b style="color:${x.up ? '#C2410C' : '#3730A3'}">${esc(x.mv)}</b><small>${esc(x.val)}</small></div></li>`; }), 4, 'mk')}</div>`;
+    ${fold([].concat(M.rank.up || [], M.rank.down || []).map(r => { const x = B.rankText(r); return `<li><div class="nm"><b>${esc(x.name)}</b><small>${esc(x.where)} · 시·도 안 등수</small></div><div class="pr"><b style="color:${x.up ? '#C2410C' : '#096F55'}">${esc(x.mv)}</b><small>${esc(x.val)}</small></div></li>`; }), 4, 'mk')}</div>`;
   /* 청약 기회 */
   const cyo = (M.cyopp || []).filter(n => (n.low || []).length), mm = MYCY ? B.cyMatch(M.cyopp, MYCY.score) : [];
   h += `<div class="sec"><h2>청약 기회</h2><p class="sub">접수가 끝나지 않은 공고 중 분양가가 주변 신축·준신축 시세 대비 '하위 구간에 가까운' 면적대예요(${esc(B.SITE)} 청약 분양가 분석).</p>
@@ -531,7 +531,7 @@ function render(S, M){
   /* 미래가치 순위 변화 */
   const rk = S.rank, rkl = rk ? [].concat(rk.up || [], rk.down || []).filter(r => !dn || r.d === dn) : [];
   h += `<section class="sec" aria-labelledby="h-k"><h2 id="h-k">이번 주 미래가치 순위가 크게 바뀐 단지</h2>
-    ${!rk ? '<div class="empty">순위 기록을 모으는 중이에요. 일주일 뒤부터 보여 드려요.</div>' : rkl.length ? `<p class="sub">${esc(S.sd || '')} 안 등수, ${esc(rk.from.slice(5).replace('-', '/'))} → ${esc(rk.to.slice(5).replace('-', '/'))} 기록 비교(10계단 이상).</p><ul class="tl">${rkl.map(r => { const x = B.rankText(r); return `<li><div class="nm"><b>${esc(x.name)}</b><small>${esc(r.d)}</small></div><div class="pr"><b style="color:${x.up ? '#C2410C' : '#3730A3'}">${esc(x.mv)}</b><small>${esc(x.val)}</small></div></li>`; }).join('')}</ul>` : '<div class="empty">이번 주에는 10계단 넘게 바뀐 단지가 없어요.</div>'}</section>`;
+    ${!rk ? '<div class="empty">순위 기록을 모으는 중이에요. 일주일 뒤부터 보여 드려요.</div>' : rkl.length ? `<p class="sub">${esc(S.sd || '')} 안 등수, ${esc(rk.from.slice(5).replace('-', '/'))} → ${esc(rk.to.slice(5).replace('-', '/'))} 기록 비교(10계단 이상).</p><ul class="tl">${rkl.map(r => { const x = B.rankText(r); return `<li><div class="nm"><b>${esc(x.name)}</b><small>${esc(r.d)}</small></div><div class="pr"><b style="color:${x.up ? '#C2410C' : '#096F55'}">${esc(x.mv)}</b><small>${esc(x.val)}</small></div></li>`; }).join('')}</ul>` : '<div class="empty">이번 주에는 10계단 넘게 바뀐 단지가 없어요.</div>'}</section>`;
   /* 전세 */
   h += `<section class="sec" aria-labelledby="h-r"><h2 id="h-r">${esc(B.windowText(wr) || '새로 올라온')} 전세 <small>${v.jeonse.length}건${v.monthly != null ? ` · 월세 ${v.monthly}건` : ''}</small></h2>
     <p class="sub">${esc(B.windowDetail(wr))}. 갱신 계약은 이전 보증금과 비교해 보여 드려요.</p>

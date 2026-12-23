@@ -21,7 +21,7 @@
   ];
   const PERIODS = [{ id: '1y', t: '1년', m: 12 }, { id: '3y', t: '3년', m: 36 }, { id: '5y', t: '5년', m: 60 }, { id: '10y', t: '10년', m: 120 }, { id: 'all', t: '전체', m: 0 }];
   const FEW = 20;           // 최근 3개월 거래가 이보다 적으면 '거래 적음'(중간값이 몇 건에 흔들림) — 화면 표시 기준
-  const COL = { up: '#E5484D', dn: '#4338CA', flat: '#6B7684', few: '#B0B8C1', seq: '#6D4AFF', na: '#B0B8C1', sale: '#6D4AFF', jeon: '#0E8A7A' };
+  const COL = { up: '#E5484D', dn: '#1D4ED8', flat: '#6B7684', few: '#B0B8C1', seq: '#087F60', na: '#B0B8C1', sale: '#087F60', jeon: '#0E7490' };
 
   /* ---------- 연월 ---------- */
   /* 신고 끝난 달(완결월) 공용 규칙 — assets/period-core.js(지도·통계·원룸이 같은 함수). 화면에서는 이 파일보다 먼저 실음 */

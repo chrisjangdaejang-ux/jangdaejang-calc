@@ -333,8 +333,8 @@
     const path = a => a.map((p, i) => (i ? 'L' : 'M') + sx(p[0]).toFixed(1) + ' ' + sy(p[1]).toFixed(1)).join(' ');
     const ticks = [y0, (y0 + y1) / 2, y1].map(y => `<text x="${Lm - 6}" y="${sy(y) + 4}" text-anchor="end">${Math.round(y).toLocaleString('ko-KR')}</text><line x1="${Lm}" x2="${W - Rm}" y1="${sy(y)}" y2="${sy(y)}" stroke="#E5E8EB"/>`).join('');
     const xl = [0, Math.round(n / 2), n].map(i => `<text x="${sx(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n ? 'end' : 'middle'}">${ymDot(T.months[i])}</text>`).join('');
-    const dots = v.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="3" fill="${T.few[p[0]] ? '#fff' : '#4338CA'}" stroke="#4338CA" stroke-width="1.5"/>`).join('');
-    return `<svg class="dr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 3년 3.3㎡당 실거래 중간값(만원)"><g font-size="11" fill="#6B7684">${ticks}${xl}</g>${sg.length > 1 ? `<path d="${path(sg)}" fill="none" stroke="#9AA4B2" stroke-width="1.5" stroke-dasharray="4 3"/>` : ''}<path d="${path(v)}" fill="none" stroke="#4338CA" stroke-width="2"/>${dots}</svg>`;
+    const dots = v.map(p => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="3" fill="${T.few[p[0]] ? '#fff' : '#087F60'}" stroke="#087F60" stroke-width="1.5"/>`).join('');
+    return `<svg class="dr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 3년 3.3㎡당 실거래 중간값(만원)"><g font-size="11" fill="#6B7684">${ticks}${xl}</g>${sg.length > 1 ? `<path d="${path(sg)}" fill="none" stroke="#9AA4B2" stroke-width="1.5" stroke-dasharray="4 3"/>` : ''}<path d="${path(v)}" fill="none" stroke="#087F60" stroke-width="2"/>${dots}</svg>`;
   }
   function svgVol(R) {
     const T = R.trend, W = 640, H = 110, Lm = 52, Rm = 10, Tm = 8, Bm = 22, n = T.cnt.length, mx = Math.max(1, ...T.cnt);

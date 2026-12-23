@@ -46,9 +46,9 @@
     + '.fcs-m.done{background:#e7f6ec;color:#17803d}.fcs-m.now{background:#fff3dc;color:#9a5b00}.fcs-m.next{background:#eef0f3;color:#555}'
     + '.fcs-t b{display:block;font-size:14.5px}.fcs-t small{display:block;font-size:13px;color:var(--sub2,#777);line-height:1.5}'
     + '.fcs-c{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.fcs-c .fcs-m{margin:0;font-size:12.5px;padding:3px 8px}'
-    + '.fcs-d summary{display:flex;align-items:center;min-height:44px;margin-top:6px;font-size:14.5px;font-weight:700;color:var(--blue,#4338CA);cursor:pointer;list-style:none}'
+    + '.fcs-d summary{display:flex;align-items:center;min-height:44px;margin-top:6px;font-size:14.5px;font-weight:700;color:var(--blue,#087F60);cursor:pointer;list-style:none}'
     + '.fcs-d summary::-webkit-details-marker{display:none}.fcs-d summary::after{content:"";width:8px;height:8px;margin-left:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s}'
-    + '.fcs-d[open] summary::after{transform:rotate(-135deg) translateY(-2px)}.fcs-d summary:focus-visible{outline:3px solid var(--blue,#4338CA);outline-offset:2px;border-radius:8px}.fcs-d .fcs-l{margin-top:4px}';
+    + '.fcs-d[open] summary::after{transform:rotate(-135deg) translateY(-2px)}.fcs-d summary:focus-visible{outline:3px solid var(--blue,#087F60);outline-offset:2px;border-radius:8px}.fcs-d .fcs-l{margin-top:4px}';
   // 다크 모드 배경만 어둡게 바꾸던 줄 삭제(engine #204 ChatGPT 지적): 사이트 전체가 밝은 화면이라 글자는 검정 그대로 → 어두운 칸에 검은 글씨가 됐음
 
   function mount(doc) {

@@ -20,14 +20,14 @@
   var st = D.createElement('style'); st.id = 'jdjFvPageCss';
   st.textContent = 'html.fv-off main>*:not(.fvp){display:none!important}'
     + '.fvp{max-width:560px;margin:28px auto 40px;padding:26px 22px;background:#fff;border:1px solid var(--line,#E5E8EB);border-radius:20px;text-align:center}'
-    + '.fvp .ic{width:52px;height:52px;margin:0 auto 12px;border-radius:16px;background:var(--blue-l,#EEF2FF);color:var(--blue,#4338CA);display:flex;align-items:center;justify-content:center}'
+    + '.fvp .ic{width:52px;height:52px;margin:0 auto 12px;border-radius:16px;background:var(--blue-l,#E5F5EF);color:var(--brand-strong,#096F55);display:flex;align-items:center;justify-content:center}'
     + '.fvp .ic svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}'
     + '.fvp h1{margin:0 0 8px;font-size:22px;letter-spacing:-.5px;line-height:1.4;word-break:keep-all}'
     + '.fvp p{margin:0 auto 18px;max-width:440px;color:var(--sub2,#4E5968);font-size:15.5px;line-height:1.65;word-break:keep-all}'
     + '.fvp .gl{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}'
     + '.fvp .gl a{display:flex;flex-direction:column;justify-content:center;min-height:64px;padding:10px 14px;border:1px solid var(--line,#E5E8EB);border-radius:14px;color:var(--text,#191F28);text-decoration:none;background:var(--bg2,#F7F8FA)}'
     + '.fvp .gl a b{font-size:15.5px;line-height:1.35}.fvp .gl a small{font-size:13px;color:var(--sub2,#4E5968);line-height:1.4;margin-top:2px}'
-    + '.fvp .gl a:focus-visible{outline:3px solid var(--blue,#4338CA);outline-offset:2px}'
+    + '.fvp .gl a:focus-visible{outline:3px solid var(--blue,#087F60);outline-offset:2px}'
     + 'html.fv-off .jbk-bc{display:none!important}'   /* 돌아가기 줄의 화면 이름(예측 적중 기록 등)도 가림 */
     + '@media(max-width:340px){.fvp .gl{grid-template-columns:1fr}}';
   (D.head || D.documentElement).appendChild(st);

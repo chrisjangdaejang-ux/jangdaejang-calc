@@ -196,8 +196,8 @@
     if (document.getElementById('jasOwnCss')) return;
     var st = document.createElement('style'); st.id = 'jasOwnCss';
     st.textContent = '.jas.jas-house{background:#F3F7FF;border-color:#D6E3FF}.jas.jas-top.jas-house{background:none;border:0}'
-      + '.jas-house .jas-c{border-color:#D4D1F5;box-shadow:0 1px 6px rgba(67,56,202,.06)}.jas-house .jas-c:hover{border-color:#4338CA}'
-      + '.jas-tag.jas-own{background:#4338CA;border-color:#4338CA;color:#fff}'
+      + '.jas-house .jas-c{border-color:var(--brand-line,#B8DDD0);box-shadow:0 1px 6px rgba(8,127,96,.06)}.jas-house .jas-c:hover{border-color:var(--brand,#087F60)}'
+      + '.jas-tag.jas-own{background:var(--brand,#087F60);border-color:var(--brand,#087F60);color:#fff}'
       + '.jas-house [data-ad-id="house_brief"]{background:#FFF9EA;border-color:#EED9A4}.jas-house [data-ad-id="house_brief"]:hover{border-color:#D9B95C}'
       + '.jas-house [data-ad-id="house_brief"] .jas-ic{background:#FFE7A8}.jas-house [data-ad-id="house_brief"] .jas-ic svg{stroke:#9A6B00}'
       /* 12/23 화면 잘림 검사: 제목('우리 집 집값 예보 — 지금과 앞으로')이 휴대폰 보통 글자에서도 '…'로 잘렸음 → 두 줄까지 접고, 칸 높이는 '최소'로(큰 글씨면 칸이 늘어남) */

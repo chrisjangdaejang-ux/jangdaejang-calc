@@ -46,7 +46,7 @@
 .cs pre{margin:0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;background:var(--gray,#F5F6F8);border:1px solid var(--line,#E5E8EB);border-radius:12px;padding:12px 14px;font:inherit;font-size:14.5px;line-height:1.65;max-height:40vh;overflow:auto;user-select:all;-webkit-user-select:all}
 .cs .cs-b{display:flex;gap:8px;margin-top:14px}
 .cs .cs-b>*{flex:1;min-height:50px;border-radius:12px;font:inherit;font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;border:0}
-.cs .cs-c{background:var(--blue-l,#E8F3FF);color:var(--blue,#1B64DA)}
+.cs .cs-c{background:var(--blue-l,#E8F3FF);color:var(--brand-strong,#096F55)}
 .cs .cs-c.ok{background:#ECF8F2;color:#0B5C3B}
 .cs .cs-o{background:var(--blue,#3182F6);color:#fff}
 .cs .cs-n{margin:10px 0 0;font-size:13px;color:var(--sub,#4E5968)}`;

@@ -17,12 +17,12 @@
   function site() { return ((root.JDJ_SITE || {}).SITE_NAME || '').trim() || '집예보'; }
 
   /* ---------- 첫 화면·관련 화면 칸 ---------- */
-  var CSS = '.jpro{display:block;margin:14px 0;padding:16px 16px 14px;border-radius:18px;background:linear-gradient(135deg,#F4F0FF,#FBF8EF);border:1px solid #E4DCFA;color:#191F28;text-decoration:none}' +
-    '.jpro .k{display:inline-block;font-size:12px;font-weight:800;color:#5B3FB0;background:#fff;border-radius:999px;padding:2px 9px;margin:0 0 6px}' +
+  var CSS = '.jpro{display:block;margin:14px 0;padding:16px 16px 14px;border-radius:18px;background:linear-gradient(135deg,#E5F5EF,#FBF8EF);border:1px solid var(--brand-line,#B8DDD0);color:#191F28;text-decoration:none}' +
+    '.jpro .k{display:inline-block;font-size:12px;font-weight:800;color:var(--brand,#087F60);background:#fff;border-radius:999px;padding:2px 9px;margin:0 0 6px}' +
     '.jpro b.h{display:block;font-size:18px;font-weight:900;letter-spacing:-.4px;line-height:1.35;margin:0 0 4px}' +
     '.jpro span.s{display:block;font-size:14.5px;color:#4E5968;line-height:1.55;word-break:keep-all}' +
-    '.jpro ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.jpro li{font-size:13px;font-weight:700;color:#3E4754;background:#fff;border:1px solid #ECE7F8;border-radius:999px;padding:3px 10px}' +
-    '.jpro .go{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;font-size:15px;font-weight:800;color:#5B3FB0}';
+    '.jpro ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.jpro li{font-size:13px;font-weight:700;color:#3E4754;background:#fff;border:1px solid var(--brand-soft,#E5F5EF);border-radius:999px;padding:3px 10px}' +
+    '.jpro .go{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;font-size:15px;font-weight:800;color:var(--brand,#087F60)}';
   function css() { if (typeof document === 'undefined' || document.getElementById('jproCss')) return; var s = document.createElement('style'); s.id = 'jproCss'; s.textContent = CSS; document.head.appendChild(s); }
   /** where: 'home' | 'calendar' | 'alerts' | 'mine' | 'zone' — 화면마다 첫 줄만 조금 다르게 */
   function card(where) {

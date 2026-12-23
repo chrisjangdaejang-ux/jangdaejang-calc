@@ -71,7 +71,7 @@
       relayout: () => map.invalidateSize(),
       shape(kind, pts, st, onTap) {
         st = st || {};
-        const o = { color: st.color || '#6D4AFF', weight: st.weight || 3, opacity: st.opacity == null ? 0.9 : st.opacity, dashArray: st.dash ? '8 7' : null,
+        const o = { color: st.color || '#087F60', weight: st.weight || 3, opacity: st.opacity == null ? 0.9 : st.opacity, dashArray: st.dash ? '8 7' : null,
           lineCap: 'round', interactive: !!onTap, bubblingMouseEvents: false };
         const g = kind === 'area' ? L.polygon(pts, Object.assign(o, { fill: true, fillColor: st.fill || o.color, fillOpacity: st.fillOpacity == null ? 0.12 : st.fillOpacity }))
           : L.polyline(pts, o);
@@ -119,7 +119,7 @@
       shape(kind, pts, st, onTap) {
         st = st || {};
         const ll = a => a.map(p => new K.LatLng(p[0], p[1]));
-        const o = { strokeWeight: st.weight || 3, strokeColor: st.color || '#6D4AFF', strokeOpacity: st.opacity == null ? 0.9 : st.opacity, strokeStyle: st.dash ? 'shortdash' : 'solid', zIndex: 1 };
+        const o = { strokeWeight: st.weight || 3, strokeColor: st.color || '#087F60', strokeOpacity: st.opacity == null ? 0.9 : st.opacity, strokeStyle: st.dash ? 'shortdash' : 'solid', zIndex: 1 };
         const g = kind === 'area' ? new K.Polygon(Object.assign(o, { path: pts.map(ll), fillColor: st.fill || o.strokeColor, fillOpacity: st.fillOpacity == null ? 0.12 : st.fillOpacity }))
           : new K.Polyline(Object.assign(o, { path: ll(pts) }));
         g.setMap(map);

@@ -49,8 +49,8 @@
   }
   /** 정식 공개 전 미리 보기로만 켜졌을 때만 '미리 보기' 표시 */
   const pvOnly = () => { const S = root.JDJ_SITE; return !(S && S.ATTACH_ENABLED === true); };
-  const CSS = `#chat .gch-in .dat-btn,.dat-btn{flex:none;width:44px;height:44px;min-height:44px;border-radius:50%;border:1.5px solid var(--a-in-bd,#CFCAF5);background:var(--a-in,#fff);color:var(--a-nm,#4338CA);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;align-self:center;box-shadow:none}
-#chat .gch-in .dat-btn svg,.dat-btn svg{width:22px;height:22px}.dat-btn:focus-visible{outline:3px solid #A5B4FC;outline-offset:2px}
+  const CSS = `#chat .gch-in .dat-btn,.dat-btn{flex:none;width:44px;height:44px;min-height:44px;border-radius:50%;border:1.5px solid var(--a-in-bd,#B8DDD0);background:var(--a-in,#fff);color:var(--a-nm,#087F60);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;align-self:center;box-shadow:none}
+#chat .gch-in .dat-btn svg,.dat-btn svg{width:22px;height:22px}.dat-btn:focus-visible{outline:3px solid var(--brand-line,#B8DDD0);outline-offset:2px}
 .dat-ov{position:fixed;inset:0;z-index:1000;background:rgba(17,24,39,.45);display:flex;align-items:flex-end;justify-content:center}
 @media(min-width:720px){.dat-ov{align-items:center;padding:24px}}
 .dat{background:#fff;color:#191F28;width:100%;max-width:720px;max-height:92vh;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:0 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box;-webkit-overflow-scrolling:touch}
@@ -60,9 +60,9 @@
 .dat p{font-size:14.5px;line-height:1.6;margin:10px 0;word-break:keep-all}.dat-pv{display:inline-block;font-size:12.5px;font-weight:800;color:#7A4A00;background:#FFF4E5;border-radius:999px;padding:2px 9px;margin-top:10px}
 .dat-priv{background:#F2F4F6;border-radius:12px;padding:10px 12px;font-size:14px!important;color:#333D4B}
 .dat-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.dat-pick.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.dat-pick label{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:96px;border:1.5px solid #D4D1F5;border-radius:16px;background:#F7F6FF;color:#3730A3;cursor:pointer;text-align:center;padding:8px 6px;box-sizing:border-box}
+.dat-pick label{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:96px;border:1.5px solid var(--brand-line,#B8DDD0);border-radius:16px;background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55);cursor:pointer;text-align:center;padding:8px 6px;box-sizing:border-box}
 .dat-pick label b{font-size:15.5px}.dat-pick label small{font-size:12.5px;color:#4E5968;line-height:1.35;word-break:keep-all}.dat-pick label svg{width:26px;height:26px}
-.dat-pick input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.dat-pick label:focus-within{outline:3px solid #A5B4FC;outline-offset:2px}
+.dat-pick input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.dat-pick label:focus-within{outline:3px solid var(--brand-line,#B8DDD0);outline-offset:2px}
 .dat-tips{margin:4px 0 0;padding-left:20px;font-size:13.5px;line-height:1.6;color:#4E5968}.dat-tips li{margin:2px 0;word-break:keep-all}
 .dat-msg{font-size:14px;line-height:1.55;margin:8px 0;padding:8px 12px;border-radius:12px;background:#FEF3F2;color:#B42318;word-break:keep-all}.dat-msg:empty{display:none}.dat-msg.ok{background:#E7F6EF;color:#0E7A4F}
 .dat-list{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
@@ -75,11 +75,11 @@
 .dat-it.wait img{opacity:.4}
 .dat-pw{display:flex;gap:6px;flex-wrap:wrap;align-items:center;border:1px solid #F5C77E;background:#FFF8EC;border-radius:12px;padding:10px;margin:8px 0}
 .dat-pw p{margin:0 0 4px!important;flex-basis:100%;font-size:14px!important}.dat-pw input{flex:1;min-width:140px;font:inherit;font-size:16px;min-height:44px;border:1px solid #E5E8EB;border-radius:10px;padding:0 10px}
-.dat-pw button,.dat-row button,.dat-row label.b{font:inherit;font-size:15px;font-weight:800;min-height:48px;padding:0 16px;border-radius:14px;border:1.5px solid #D4D1F5;background:#fff;color:#3730A3;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative}
-.dat-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.dat-row .p{background:#4338CA;border-color:#4338CA;color:#fff;flex:1 1 220px}.dat-row .q{color:#4E5968;border-color:#E5E8EB}
+.dat-pw button,.dat-row button,.dat-row label.b{font:inherit;font-size:15px;font-weight:800;min-height:48px;padding:0 16px;border-radius:14px;border:1.5px solid var(--brand-line,#B8DDD0);background:#fff;color:var(--brand-strong,#096F55);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative}
+.dat-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.dat-row .p{background:var(--brand,#087F60);border-color:var(--brand,#087F60);color:#fff;flex:1 1 220px}.dat-row .q{color:#4E5968;border-color:#E5E8EB}
 .dat-row label.b input{position:absolute;width:1px;height:1px;opacity:0}
-.dat-bar{height:8px;border-radius:999px;background:#EEF0F3;overflow:hidden;margin:10px 0}.dat-bar i{display:block;height:100%;background:#4338CA;width:0;transition:width .3s}
-.dat-res .dat-sum{border:1.5px solid #D4D1F5;border-radius:16px;padding:12px 14px;margin:12px 0;background:#FBFAFF}
+.dat-bar{height:8px;border-radius:999px;background:#EEF0F3;overflow:hidden;margin:10px 0}.dat-bar i{display:block;height:100%;background:var(--brand,#087F60);width:0;transition:width .3s}
+.dat-res .dat-sum{border:1.5px solid var(--brand-line,#B8DDD0);border-radius:16px;padding:12px 14px;margin:12px 0;background:var(--brand-soft,#E5F5EF)}
 .dat-sum h3{font-size:17px;margin:0 0 6px}.dat-sum ul{list-style:none;margin:6px 0 0;padding:0;font-size:14px;line-height:1.6}.dat-sum li{display:flex;gap:6px}.dat-sum li i{font-style:normal;font-weight:800;min-width:16px}
 .dat-sum li.no{color:#A15C07}.dat-pgs{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.dat-pgs span{font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 8px;background:#F2F4F6;color:#4E5968}.dat-pgs span.w{background:#FFF4E5;color:#7A4A00}
 .dat-warn{background:#FFF8EC;border:1px solid #F5C77E;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;color:#7A4A00;margin:10px 0;word-break:keep-all}
