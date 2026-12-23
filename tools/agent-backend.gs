@@ -6,6 +6,7 @@
  *   · v94 = 단건 결제(상담 제안·상담 요청 수락 각 3,900원·이사 연락처 열람 기존 규모별 값 1건 카드 결제, 72시간 미열람 자동 취소) + 충전형(하트·이사 포인트) 새 판매만 보류. 결제 잠금(PAID_OPEN=false) 그대로라 지금은 열리지 않음.
  *   · v95 = 프리미엄 리포트 열람 기간 기준 정리 — 새 주문은 결제 즉시 90일(카드사 심사 시험 결제 포함), 1년은 2026-12-08 전에 이미 결제 완료된 기존 주문만.
  *
+ * v207 변경 요약 한 줄(engine #333 실거래 도구화): 도구 area_trades(지역·동 최근 실거래 — 기간별 거래 수·중간값·최근 계약) 허용. 비용 변화 없음. 되돌리기: v206.
  * v206 변경 요약 한 줄(대표 12/23 11:50 시험 알림 — 푸시 서비스 접수 1/1인데 휴대폰 표시·수신 확인 없음): ① pushAck t=rx = 서비스 워커가 알림을 받아 복호화·실행됨(띄우기 전 '도착' — PUSH_RX, 번호 앞 6자 최근 10대, 수신 확인으로 치지 않음) ② 수신 확인 se = 꾸민 알림 실패 뒤 기본 알림으로 띄운 오류 이름(showerr 로그) ③ pushSub dg = 기기 진단 한 줄(브라우저·홈 화면 앱/탭·서비스 워커 판·알림 허용 — PUSH_DG) ④ pushDiag 에 rx·dg. 대표 지정·발송 규칙은 v204 그대로. 되돌리기: v205.
  * v205 변경 요약 한 줄(engine #333 처분 B3): 도구 switch_recommend(갈아타기 후보 추천 — 화면이 AI 앞에서 답하던 경로를 AI 가 부르는 도구로) 허용. 비용 변화 없음. 되돌리기: v204.
  * v204 변경 요약 한 줄(대표 12/23 08:44 '아침 비서톡 알림 또 안 왔다 — 한 달째'): 대표 기기 = 대표 카카오 로그인으로 확인된 '지금 이 휴대폰' — ① pushSub 대표 세션이면 그 줄 대표=1 + 고정 대표 번호(PUSH_TEST_DEVICE_ID)를 그 줄로(ownerCurBind) ② 08:00 원고는 대표=1 기기 모두, 기기마다 접수 기록 to ③ 2번 연속 접수·미수신이고 다른 대표 기기는 받았으면 대표 표시 뗌(ownerStalePlan — 마지막 1대는 안 뗌) ④ 08:20 미수신 경보가 수신 없는 대표 기기에 같은 원고 한 번 다시(pushOmNoAck resend → pushOmResent) ⑤ 사전 점검: 대표 기기 2대 이상도 정상. v168 원칙 그대로(대표 아닌 기기 자동 지정 없음). 되돌리기: v201.
@@ -15561,7 +15562,7 @@ const LLM_FX0 = 1450, LLM_BUDGET0 = 500000, LLM_DAY0 = 500000,   // v104 대표 
 const LLM_MAX_OUT = { luna: 4000, sol: 3000 }, LLM_EFFORT = { luna: 'none', sol: 'low' };
 const LLM_MAX_BODY = 160000, LLM_MAX_TEXT = 600, LLM_TURNS = 6, LLM_TURN_LEN = 200;
 const LLM_TOOL_NAMES = ['danji_find', 'price_trend', 'cy_scores', 'redev_pick', 'recent_trades', 'danji_compare', 'transfer_tax', 'acq_tax', 'loan_limit', 'switch_funds', 'reg_check', 'comp_tax', 'chungyak', 'redev_stage', 'redev_zone', 'redev_value', 'future_plans', 'trade_volume', 'region_stats', 'future_value', 'supply_info', 'danji_facility',
-  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'cy_notices', 'cy_nearby', 'switch_recommend'];   // v205 switch_recommend(갈아타기 후보 — engine #333 처분 B3)   // v203 cy_notices(청약 진행·예정 공고 — 지역·단지)·cy_nearby(비교군 당첨 결과) — engine #333·#489·calc #544   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
+  'market_lookup', 'presale_notice', 'consult_topic', 'life_info', 'near_station', 'home_search', 'rule_info', 'calc_card', 'news_rates', 'parcel_info', 'public_stats', 'region_rank', 'nonres_rank', 'villa_gap', 'afford', 'budget_search', 'cy_notices', 'cy_nearby', 'switch_recommend', 'area_trades'];   // v207 area_trades(지역·동 최근 실거래 — engine #333 실거래 도구화)   // v205 switch_recommend(갈아타기 후보 — engine #333 처분 B3)   // v203 cy_notices(청약 진행·예정 공고 — 지역·단지)·cy_nearby(비교군 당첨 결과) — engine #333·#489·calc #544   // v109 parcel_info(주소 → 공시지가·개별주택가격·토지특성·토지이용계획) · public_stats(COFIX·주택구입부담·공사비·토지소유·산업단지·생활인구·음식점)   // v87 future_plans · v88 trade_volume · v89 region_stats(동네 구성 통계) · v100 규칙 상담 모듈 9종(화면 assets/asst-rule-tools.js — 시세·청약 공고·주제 상담·생활·역·조건 찾기·제도·계산기·뉴스/금리)
 const LLM_SLOTS = ['sell_name', 'buy_name', 'salep', 'buyp', 'acq', 'acqp', 'hh', 'rs', 'rs_years', 'income', 'price', 'cash', 'debt', 'own', 'region', 'area', 'pub', 'resident', 'year', 'age', 'hold_years'];
 const LLM_ACTIONS = { llm: 1, llmStatus: 1, llmEval: 1, aiUsage: 1, betaJoin: 1, betaLink: 1, wkSync: 1, webList: 1 };   // v103 wkSync: 새 AI 상담 서버(Cloudflare Workers) 사용액·알림   // v101 aiUsage(두 AI 시험 토큰)·betaJoin(지인 베타 링크 기기)·betaLink(대표 — 링크 복사)   // v100 llmEval: 대표 기기 실제 AI 표본 시험 결과(숫자만) 저장
 /* v98 일반 공개(대표 2026-12-09 09:54 '다른 사람들도 실제 사용하는 것처럼'): 스크립트 속성 LLM_PUBLIC=1 일 때만 시험 코드 없는 기기도 받음(기본 꺼짐 — 처리방침 AI 국외 이전 항목 공개 뒤).
@@ -16048,7 +16049,7 @@ function llmCall(b) {
    예산: owner·test·pub = LLM_BUDGET_KRW 안(기존 5만 원) · beta = 월 비상 상한 BETA_HARD_CAP_KRW(기본 5만 원) 따로. 대화 원문은 어디에도 저장하지 않음(숫자만).
    베타 원칙(대표 13:23 '집예보 자체 답으로 이어지면 망신'): 기기·하루 값은 경고 기준(대표 알림만, 차단 없음). 차단은 월 비상 상한 하나 — 그 뒤에도 20분 안에 이어지는 대화는 기기당 30번까지 마무리(유예).
      유예로 넘을 수 있는 최대액 = 활성 기기 수 × 30번 × 호출 최대 비용(6.2 Sol 약 49원) → 5대 약 7,400원 · 8대 약 11,800원(보통은 Luna 라 수백 원). 남용(기기 하루 BETA_DEV_MAX 300번 또는 1분 15번)만 그 기기 속도 제한 + 알림. */
-const SERVER_VERSION = 'v206';
+const SERVER_VERSION = 'v207';
 const AI_TEST_DAY0 = 500000, AI_TEST_DEV_DAY0 = 3000;
 const BETA_CAP0 = 50000, BETA_DEV_WARN0 = 60, BETA_DAY_WARN0 = 3000, BETA_EXPECT0 = 1500, BETA_DEV_MAX0 = 300, BETA_N_WARN0 = 8, BETA_MIN_MAX = 15, BETA_GRACE_MIN = 20, BETA_GRACE_N = 30;
 const OPS_ALERT_WF = 'https://api.github.com/repos/chrisjangdaejang-ux/jangdaejang-calc/actions/workflows/owner-alert.yml/dispatches';

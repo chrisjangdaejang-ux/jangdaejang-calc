@@ -1191,11 +1191,24 @@
     const L = TLS(), AR = ARK(); if (!L || !AR || !E || !E.loadAux) return null;
     const R = (results || []).filter(x => x && x.tool);
     if (R.some(x => x.tool === 'cy_scores' || x.tool === 'chungyak')) return null;   // 청약 답에는 매매 거래 표를 붙이지 않음(대표 12/20 정정)
-    const hit = R.filter(x => x.r && x.r.ok && TRADE_KIND[x.tool]).map(x => ({ x, k: TRADE_KIND[x.tool][String((x.args || {}).kind || '')] })).filter(o => o.k).pop();
+    let hit = R.filter(x => x.r && x.r.ok && TRADE_KIND[x.tool]).map(x => ({ x, k: TRADE_KIND[x.tool][String((x.args || {}).kind || '')] })).filter(o => o.k).pop();
+    /* 시세 도구(market_lookup — 짧은 질문 q 하나)도 지역·종류가 분명하면 같은 최근 거래 표(engine #333 매트릭스 3회차: '삼산동 아파트 최근 실거래 알려줘'에 표 0개 — #411 거래 답 원칙) */
+    if (!hit) { const m = R.filter(x => x.tool === 'market_lookup' && x.r && x.r.ok && x.args && x.args.q).pop();
+      if (m) { const q = String(m.args.q), rent = /(전세|월세|전월세|임대)/.test(q);
+        const k = /오피스텔/.test(q) ? (rent ? 'orent' : 'offi') : /(빌라|다세대|연립)/.test(q) ? (rent ? 'vrent' : 'villa') : /(단독|다가구)/.test(q) ? (rent ? 'hrent' : 'house') : /(상가|건물|빌딩|토지|땅|공장|창고|분양권|입주권)/.test(q) ? '' : (rent ? 'rent' : 'apt');
+        const dm = /([가-힣]{1,6}\d?(?:동|읍|면|가))(?=\s|$)/.exec(q.replace(/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)\S*\s*/, ''));
+        if (k) hit = { x: { tool: 'market_lookup', args: { region: q.replace(/(아파트|오피스텔|빌라|다세대|연립|단독주택|단독|다가구|매매|전세|월세|전월세|시세|실거래|최근|거래|가격|얼마|알려\s*줘|어때|요즘)\S*/g, ' ').replace(/\s+/g, ' ').trim(), dong: dm ? dm[1] : '' } }, k }; } }
     if (!hit) return null;
-    const a = hit.x.args || {}, ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null); if (!ix) return null;
+    return tradesFor(hit.k, hit.x.args || {}, E);
+  }
+  /** 종류(trade-list KINDS)·지역(region)·동(dong) → 최근 거래 표 묶음(기간별 거래 수·중간값 + 최근 계약) | null — 도구 area_trades 도 같은 함수(engine #333 실거래 도구화) */
+  async function tradesFor(k, a, E) {
+    const L = TLS(), AR = ARK(); if (!L || !AR || !E || !E.loadAux || !L.KINDS[k]) return null;
+    const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null); if (!ix) return null;
+    const hit = { k };
     let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
-    if (!code) { const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix); if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = rg.codes[0]; }
+    if (!code) { const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix); if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = rg.codes[0];
+      else if (rg && rg.kind === 'sido') { const cs = Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c] || {}).sido === rg.name); if (cs.length === 1) code = cs[0]; } }   // 시·군·구가 하나뿐인 시·도(세종)
     if (!code) return null;   // 시·도 전체·여러 구는 목록이 너무 넓어 붙이지 않음(답의 순위 표가 대신)
     const K = L.KINDS[hit.k];
     /* 원자료 전체 연도별 파일(tx, calc #454)이 있는 종류는 같은 공용 읽기(loadTx)로 최근 1년 — 검색 화면(trades/)과 같은 자료 */
@@ -1507,7 +1520,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, preQs, preTools, fundsPre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, tradesFor, preQs, preTools, fundsPre, rsCases, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);
