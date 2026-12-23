@@ -167,66 +167,180 @@ const FREE_STEPS = [
    글자 모양(인터넷등기소 양식): 【 갑 구 】(소유권) · 【 을 구 】(소유권 이외 권리) 표의 한 줄 = 순위번호 · 등기목적 · 접수(2020년3월5일 제12345호) · 등기원인 · 권리자 및 기타사항.
    '3번근저당권설정등기말소' 같은 줄이 있으면 그 순위번호는 지워진 것으로 봐요. 맨 뒤 '주요 등기사항 요약'은 같은 내용이 겹쳐서 읽지 않아요.
    파일·이름·주민번호는 어디에도 보내지 않고, 이 함수는 이름을 가린 결과만 돌려줘요. */
-const PURP = '(?:[0-9]+(?:-[0-9]+)?번)?[가-힣0-9()·\\s]{0,30}?(?:소유권보존|소유권이전청구권가등기|소유권이전|근저당권설정|근저당권변경|근저당권이전|저당권설정|전세권설정|전세권변경|주택임차권|임차권설정|임차권등기|예고등기|가압류|압류|가처분|임의경매개시결정|강제경매개시결정|경매개시결정|신탁|말소|등기명의인표시변경|변경|가등기)(?:등기)?';
+const PURP = '(?:[0-9]+(?:-[0-9]+)?번)?[가-힣0-9()·\\s]{0,30}?(?:소유권보존|소유권이전청구권가등기|소유권이전|지분전부이전|지분일부이전|지분이전|근저당권설정|근저당권변경|근저당권이전|근저당권일부이전|저당권설정|저당권변경|전세권설정|전세권변경|전세권이전|주택임차권|임차권설정|임차권등기|지상권설정|구분지상권설정|지역권설정|권리질권|근질권|환매특약|예고등기|가압류|압류|가처분|임의경매개시결정|강제경매개시결정|경매개시결정|신탁|말소회복|회복|말소|등기명의인표시변경|경정|변경|가등기)(?:등기)?';
 const ROW = new RegExp('(?:^|\\s)(\\d{1,3}(?:-\\d{1,3})?)\\s+(' + PURP + ')\\s+(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일\\s*(?:제\\s*[\\d,]+\\s*호)?', 'g');
-const HOLDER = /(소유자|공유자|근저당권자|저당권자|전세권자|임차권자|채권자|가처분권자|수탁자|가등기권자)\s+((?:주식회사|\(주\)|유한회사|재단법인|사단법인)?\s*[가-힣A-Za-z0-9()·]{1,30}(?:\s*(?:주식회사|은행|캐피탈|금고|조합|저축은행|대부))?)/;
+/* 줄 시작처럼 보이는 곳(순위번호 + 권리 이름) — ROW 로 못 나눈 줄(날짜·접수 글자를 못 읽은 줄)을 찾아 '판독 불가'로 돌리는 데 써요 */
+const CAND = /(?:^|\s)(\d{1,3}(?:-\d{1,3})?)\s+((?:\d+(?:-\d+)?번)?[가-힣]{0,24}?(?:소유권|근저당|저당권|전세권|임차권|지상권|지역권|질권|환매|압류|가처분|경매|신탁|가등기|예고등기|말소|회복|지분))/g;
+const HOLDER = /(소유자|공유자|근저당권자|저당권자|전세권자|임차권자|지상권자|지역권자|질권자|채권자|가처분권자|수탁자|가등기권자|권리자)\s+((?:주식회사|\(주\)|유한회사|재단법인|사단법인)?\s*[가-힣A-Za-z0-9()·]{1,30}(?:\s*(?:주식회사|은행|캐피탈|금고|조합|저축은행|대부))?)/;
+const SHARE = /지분\s*(\d{1,4})\s*분\s*의\s*(\d{1,4})/g;
 const pad2 = n => String(n).padStart(2, '0');
 function stripId(s) { return String(s || '').replace(/\d{6}\s*-\s*[\d*]{7}/g, ' ').replace(/\d{6}\s*-\s*\*+/g, ' '); }
-/** PDF 글자 → reg { asof, gap:[…], eul:[…], ok } — jgParseReg 에 넣는 모양. ok=false 면 등기부 모양이 아님 */
-function parseText(text) {
-  let s = String(text == null ? '' : text).replace(/\r/g, '\n').replace(/[ 　]/g, ' ');
-  const cut = s.search(/주\s*요\s*등\s*기\s*사\s*항\s*요\s*약/); if (cut > 0) s = s.slice(0, cut);
+/* 판독 상태 사전 — 사용자에게 보이는 '읽지 못한 곳' 문구 */
+const QMISS = { title: '표제부(어떤 집인지)', gap: '갑구(집주인)', eul: '을구(근저당·전세권 등 빚)', eulRows: '을구에 적힌 줄', gapRows: '갑구에 적힌 줄', rows: '권리 줄', amt: '채권최고액·보증금 금액', owner: '지금 집주인(소유자)', share: '공동 소유 지분', end: '마지막 쪽(이하 여백 표시 — 잘렸을 수 있어요)', page: '빠진 쪽', ocr: '흐리게 읽힌 쪽' };
+/** PDF·사진 글자 → reg { asof, gap:[…], eul:[…], ok, q } — jgParseReg 에 넣는 모양. ok=false 면 등기부 모양이 아님.
+    q = 판독 상태 { ok: 모든 칸을 끝까지 읽었는지, miss:[{ k, t 읽지 못한 곳 }], eulNone: 을구 '기록사항 없음'이 적혀 있는지 }.
+    o = { weak: [흐린 쪽 번호…] } (사진·스캔 판독에서). q.ok=false 면 화면은 '안전'·0원·자동 입력을 하지 않아요(engine #279 12/23 P0). */
+function parseText(text, o) {
+  o = o || {};
+  let s = String(text == null ? '' : text).replace(/\r/g, '\n').replace(/[ 　]/g, ' ');
   s = s.replace(/\s+/g, ' ');
-  const asofM = /(?:열람|발급)\s*일시\s*:?\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(s);
+  let tail = '';
+  const cut = s.search(/주\s*요\s*등\s*기\s*사\s*항\s*요\s*약/); if (cut > 0) { tail = s.slice(cut); s = s.slice(0, cut); }
+  const asofM = /(?:열람|발급)\s*일시\s*:?\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(s) || /(?:열람|발급)\s*일시\s*:?\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(tail);
   /* 12/19 대표 휴대폰 '등기부 모양을 찾지 못했어요': 한글 PDF로 인쇄한 등기부(글자 없는 그림)·사진은 기기 안 OCR 이 【 】 괄호를 「·[·( 등으로 읽어요.
      → 괄호를 못 찾으면 바로 뒤 '( 소유권에 관한 사항 )'·'( 소유권 이외의 권리에 관한 사항 )' 문구로 갑구·을구를 찾음(을구를 못 찾아 근저당이 갑구로 섞이는 것도 막음) */
   const fsec = (br, tail) => { const i = s.search(br); if (i >= 0) return i; const m = tail.exec(s); return m ? Math.max(0, m.index - 12) : -1; };
   let gi = fsec(/【\s*갑\s*구\s*】/, /소\s*유\s*권\s*에\s*관\s*한/);
   const ei = fsec(/【\s*을\s*구\s*】/, /소\s*유\s*권\s*이\s*외/);
-  if (gi < 0) { const m = /(?:^|\s)\d{1,3}\s+소\s*유\s*권\s*(?:보\s*존|이\s*전)/.exec(ei > 0 ? s.slice(0, ei) : s); if (m) gi = Math.max(0, m.index - 1); }   // 갑구 제목을 통째로 못 읽어도 첫 소유권 줄부터
+  const ti = fsec(/【\s*표\s*제\s*부\s*】/, /(?:건\s*물\s*의\s*표\s*시|토\s*지\s*의\s*표\s*시|표\s*시\s*번\s*호)/);
+  let gapNoTitle = false;
+  if (gi < 0) { const m = /(?:^|\s)\d{1,3}\s+소\s*유\s*권\s*(?:보\s*존|이\s*전)/.exec(ei > 0 ? s.slice(0, ei) : s); if (m) { gi = Math.max(0, m.index - 1); gapNoTitle = true; } }   // 갑구 제목을 통째로 못 읽어도 첫 소유권 줄부터
   const sec = (a, b) => a < 0 ? '' : s.slice(a, b > a ? b : undefined);
-  const rows = part => {
+  const unread = [];
+  const rows = (part, name) => {
     const out = [], ms = [];
     let m; ROW.lastIndex = 0;
-    while ((m = ROW.exec(part))) ms.push({ i: m.index, end: ROW.lastIndex, no: m[1], purpose: m[2].replace(/\s+/g, ''), at: `${m[3]}-${pad2(m[4])}-${pad2(m[5])}` });
+    while ((m = ROW.exec(part))) {
+      const lead = m[0].length - m[0].replace(/^\s+/, '').length;
+      ms.push({ i: m.index + lead, end: ROW.lastIndex, no: m[1], purpose: m[2].replace(/\s+/g, ''), at: `${m[3]}-${pad2(m[4])}-${pad2(m[5])}`, okDate: +m[4] >= 1 && +m[4] <= 12 && +m[5] >= 1 && +m[5] <= 31 });
+    }
+    /* 못 나눈 줄: 순위번호 + 권리 이름이 보이는데 ROW 로 나뉜 줄 시작이 아닌 곳 */
+    const starts = ms.map(x => x.i);
+    let c; CAND.lastIndex = 0;
+    while ((c = CAND.exec(part))) {
+      const at = c.index + (c[0].length - c[0].replace(/^\s+/, '').length);
+      if (/^\s*[년월일호]/.test(part.slice(at + c[1].length, at + c[1].length + 2))) continue;
+      if (starts.some(i => Math.abs(i - at) <= 1)) continue;
+      if (ms.some(x => at > x.i && at < x.end)) continue;               // 이미 나눈 줄의 목적 칸 안
+      unread.push({ sec: name, no: c[1], purpose: c[2] });
+    }
     ms.forEach((x, k) => {
-      const body = stripId(part.slice(x.end, k + 1 < ms.length ? ms[k + 1].i : undefined));
-      const amt = /(?:채권최고액|전세금|임차보증금|청구금액)\s*금?\s*([\d,]+)\s*원/.exec(body), h = HOLDER.exec(body);
-      const cause = /(임의경매로\s*인한\s*매각|강제경매로\s*인한\s*매각|협의분할에\s*의한\s*상속|매매|증여|상속|신탁|공매|판결|교환|재산분할|설정계약|해지|해제|가압류결정|압류|임차권등기명령|경매개시결정)/.exec(body);
-      out.push({ no: x.no, purpose: x.purpose, at: x.at, cause: cause ? cause[1].replace(/\s+/g, ' ') : '', amount: amt ? amt[1] : '', holder: h ? h[2].trim() : '', cancelled: false });
+      const raw = part.slice(x.end, k + 1 < ms.length ? ms[k + 1].i : undefined), body = stripId(raw);
+      const am = /(?:채권최고액|전세금|임차보증금|보증금|청구금액)\s*금?\s*([\d,OoIl]+)\s*원?/.exec(body);
+      let amount = '', amtBad = false;
+      if (am) { if (/^\d{1,3}(?:,\d{3})*$|^\d{4,}$/.test(am[1]) && /원/.test(body.slice(am.index, am.index + am[0].length + 2))) amount = am[1]; else amtBad = true; }
+      else if (/채권최고액|전세금|임차보증금/.test(body)) amtBad = true;
+      const h = HOLDER.exec(body);
+      const cause = /(임의경매로\s*인한\s*매각|강제경매로\s*인한\s*매각|협의분할에\s*의한\s*상속|신탁재산의\s*귀속|매매|증여|상속|신탁|공매|판결|교환|재산분할|설정계약|해지|해제|가압류결정|압류|임차권등기명령|경매개시결정)/.exec(body);
+      /* 공동 소유(지분): '공유자 지분 2분의 1 홍길동 …' 또는 '공유자 홍길동 지분 2분의 1' */
+      const owners = []; let sm; SHARE.lastIndex = 0;
+      while ((sm = SHARE.exec(body))) {
+        const aft = /^\s*(?:공유자\s*)?((?:주식회사\s*)?[가-힣]{2,12}(?:주식회사)?)/.exec(body.slice(SHARE.lastIndex)), bef = /(?:공유자|소유자)\s+([가-힣]{2,12})\s*$/.exec(body.slice(Math.max(0, sm.index - 24), sm.index));
+        const nm = aft && !/^(?:공유자|소유자|지분|주소|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주)/.test(aft[1]) ? aft[1] : bef ? bef[1] : '';
+        owners.push({ name: nm, num: +sm[2], den: +sm[1] });
+      }
+      const cut2 = []; let em; const EMB = /(\d+(?:-\d+)?)번\s*[가-힣]{0,20}?등기\s*말소(?!\s*회복)/g;
+      while ((em = EMB.exec(body))) cut2.push(em[1]);
+      const pur = x.purpose.replace(/^(\d+(?:-\d+)?번)([가-힣]{2,4})(지분)/, (q0, a, b, d) => a + jgMaskName(b) + d);   // '2번홍길동지분전부이전' → 이름 가림
+      out.push({ no: x.no, purpose: pur, at: x.okDate ? x.at : '', cause: cause ? cause[1].replace(/\s+/g, ' ') : '', amount: amount, amtBad: amtBad, holder: h ? h[2].trim() : '', role: h ? h[1] : '', owners: owners, cut: cut2,
+        trust: !/귀속/.test(body) && (/신탁원부/.test(body) || /수탁자/.test(body) || (cause && cause[1] === '신탁')), cancelled: false });
     });
-    /* 말소: 'N번…말소' → 그 순위(N, N-1…)를 지움. 말소 줄 자체는 권리가 아니라 지워진 기록이라 같이 지움 */
-    out.forEach(x => { const c = /^(\d+(?:-\d+)?)번.*말소/.exec(x.purpose); if (c) { out.forEach(y => { if (y.no === c[1] || y.no.split('-')[0] === c[1].split('-')[0] && c[1].indexOf('-') < 0) y.cancelled = true; }); x.cancelled = true; } });
-    /* 변경(부기 N-1): 채권최고액이 바뀌면 원래 줄 금액을 바꿈 */
-    out.forEach(x => { if (/변경/.test(x.purpose) && /-/.test(x.no) && x.amount) { const base = out.find(y => y.no === x.no.split('-')[0] && !y.cancelled); if (base) base.amount = x.amount; x.cancelled = true; } });
+    /* 순서대로: 'N번…말소' → 그 순위(N, N-1…)를 지움 · 'N번…회복'(말소회복) → 지웠던 N번을 다시 살림 · 줄 안의 'N번…등기말소'(신탁재산의 귀속 등)도 지움 */
+    const hit = (y, n) => y.no === n || (n.indexOf('-') < 0 && y.no.split('-')[0] === n);
+    const isAct = y => /^\d+(?:-\d+)?번/.test(y.purpose) && /(말소|회복)/.test(y.purpose);
+    out.forEach(x => {
+      const c1 = /^(\d+(?:-\d+)?)번.*?(말소회복|회복|말소)/.exec(x.purpose);
+      if (c1 && c1[2] === '말소') { out.forEach(y => { if (y !== x && hit(y, c1[1]) && !isAct(y)) y.cancelled = true; }); x.cancelled = true; x.rec = 1; }
+      else if (c1) { out.forEach(y => { if (y !== x && hit(y, c1[1]) && !isAct(y)) y.cancelled = false; }); x.cancelled = true; x.rec = 1; x.restore = c1[1]; }
+      (x.cut || []).forEach(n => out.forEach(y => { if (y !== x && hit(y, n) && !isAct(y)) y.cancelled = true; }));
+    });
+    /* 부기(N-1) 변경·이전·경정: 원래 줄을 바꾸는 기록 — 채권최고액이 바뀌면 원래 줄 금액을 바꾸고, 새 권리로 세지 않음 */
+    out.forEach(x => {
+      if (!/-/.test(x.no) || !/(변경|이전|경정)/.test(x.purpose) || /소유권이전/.test(x.purpose) && !/^\d+(?:-\d+)?번/.test(x.purpose)) return;
+      const base = out.find(y => y.no === x.no.split('-')[0]);
+      if (base && x.amount && /변경/.test(x.purpose)) { base.amount = x.amount; base.amtBad = false; }
+      x.sub = 1; if (x.amount) x.cancelled = true;
+    });
     return out;
   };
-  const gap = rows(sec(gi, ei)), eul = rows(sec(ei, -1));
-  return { ok: gi >= 0 && (gap.length > 0), asof: asofM ? `${asofM[1]}-${pad2(asofM[2])}-${pad2(asofM[3])}` : '', gap: gap, eul: eul };
+  const gapPart = sec(gi, ei > gi ? ei : -1), eulPart = sec(ei, -1);
+  const gap = rows(gapPart, 'gap'), eul = rows(eulPart, 'eul');
+  /* ---------- 판독 상태(빠진 칸이 있으면 '안전'으로 보이지 않게) ---------- */
+  const miss = [], add = (k, t) => { if (!miss.some(z => z.k === k && z.t === t)) miss.push({ k: k, t: t || QMISS[k] }); };
+  const ns = (tail + ' ' + s).replace(/\s+/g, '');
+  const eulNone = /을구\)?[^가-힣0-9]{0,6}기록사항없음/.test(ns) || /소유권이외의권리에관한사항\)?[^가-힣0-9]{0,6}기록사항없음/.test(ns);
+  if (ti < 0) add('title');
+  if (gi < 0) add('gap');
+  else if (!gap.length) add('gapRows');
+  if (ei < 0) { if (!eulNone) add('eul'); }
+  else if (!eul.length && !/기록사항없음/.test(eulPart.replace(/\s+/g, ''))) add('eulRows');
+  unread.forEach(u => add('rows', `${u.sec === 'eul' ? '을구' : '갑구'} ${u.no}번 줄(${u.purpose.replace(/^\d+(?:-\d+)?번/, '').slice(0, 12)})`));
+  gap.concat(eul).forEach(x => { if (!x.at && !x.rec) add('rows', `${x.no}번 줄 날짜`); });
+  eul.forEach(x => { if (x.cancelled || x.sub) return; const t = jgTypeOf(x.purpose); if ((t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad)) add('amt', `을구 ${x.no}번 ${t === 'lease' ? '임차보증금' : /전세권/.test(x.purpose) ? '전세금' : '채권최고액'}`); });
+  if (!/이\s*하\s*여\s*백/.test(s + ' ' + tail) && !tail) add('end');
+  const pm = []; let pq; const PG = /(?:^|\s)(\d{1,2})\s*\/\s*(\d{1,2})(?=\s|$)/g; while ((pq = PG.exec(s + ' ' + tail))) { if (/지분\s*$/.test((s + ' ' + tail).slice(Math.max(0, pq.index - 6), pq.index + 1))) continue; const a = +pq[1], b = +pq[2]; if (a >= 1 && b >= 2 && a <= b) pm.push([a, b]); }
+  if (pm.length >= 2) { const tot = Math.max.apply(null, pm.map(p => p[1])), seen = {}; pm.filter(p => p[1] === tot).forEach(p => { seen[p[0]] = 1; }); const lost = []; for (let i = 1; i <= tot; i++) if (!seen[i]) lost.push(i); if (lost.length && lost.length < tot) add('page', `${lost.join('·')}쪽(전체 ${tot}쪽 중)`); }
+  if ((o.weak || []).length) add('ocr', `${o.weak.join('·')}쪽 글자가 흐려요`);
+  return { ok: gi >= 0 && (gap.length > 0), asof: asofM ? `${asofM[1]}-${pad2(asofM[2])}-${pad2(asofM[3])}` : '', gap: gap, eul: eul, q: { ok: !miss.length, miss: miss, eulNone: eulNone } };
 }
-/** 진단 한 장(assets/diag.js 모양). sum = jgParseReg 결과, o = { dep 보증금(만원, 기기에만), base 사이트 주소 } */
+/** 내가 올린 등기부(parseText 결과) → 진단용 요약. jgParseReg(서버와 같은 계산) 위에 화면 전용 판독 결과를 더해요:
+    owners 공동 소유자(이름 가림·지분) · co 공동 소유 · other 그 밖의 권리(지상권 등) · amtMiss 금액을 못 읽은 근저당·전세권 수 · q 판독 상태 · unsure(일부를 못 읽음 → 안전·0원·자동 입력 금지).
+    서버 열람 결과처럼 q 가 없는 모양은 jgParseReg 와 같아요. */
+function regSum(reg) {
+  reg = reg && typeof reg === 'object' ? reg : {};
+  const keep = a => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object' && !x.sub && !x.rec);
+  const G0 = keep(reg.gap), E0 = keep(reg.eul);
+  const sum = jgParseReg({ asof: reg.asof, gap: G0, eul: E0 });
+  const liveG = G0.filter(x => !x.cancelled), liveE = E0.filter(x => !x.cancelled);
+  if (liveG.some(x => x.trust)) sum.flags.trust = true;
+  const own = liveG.filter(x => (/소유권보존|소유권이전/.test(x.purpose) && !/가등기/.test(x.purpose)));
+  const last = own[own.length - 1], shareRows = liveG.filter(x => /지분/.test(x.purpose));
+  const grp = last ? own.filter(x => x.no === last.no || (x.at && x.at === last.at)) : [];
+  const owners = [];
+  grp.forEach(x => (x.owners || []).forEach(w => owners.push({ name: jgMaskName(w.name), num: w.num, den: w.den })));
+  sum.co = owners.length >= 2 || grp.some(x => x.role === '공유자') || shareRows.length > 0;
+  sum.owners = owners;
+  const extra = [];
+  if (sum.co) {
+    if (owners.length) sum.owner = owners.map(w => `${w.name || '이름 확인 필요'}(지분 ${w.den}분의 ${w.num})`).join(' · ');
+    const tot = owners.reduce((v, w) => v + (w.den > 0 ? w.num / w.den : 0), 0);
+    if (shareRows.length || !owners.length || Math.abs(tot - 1) > 0.001) extra.push({ k: 'share', t: QMISS.share + (shareRows.length ? '(지분이 따로 옮겨진 기록이 있어요)' : '') });
+  }
+  sum.other = liveG.concat(liveE).filter(x => jgTypeOf(x.purpose) === 'other' && !/(등기명의인표시|경정|변경|소유권보존|지분)/.test(x.purpose)).map(x => ({ no: x.no, purpose: x.purpose, at: x.at }));
+  sum.amtMiss = liveE.filter(x => { const t = jgTypeOf(x.purpose); return (t === 'mortgage' || t === 'lease') && (!x.amount || x.amtBad); }).length;
+  sum.q = reg.q ? { ok: reg.q.ok && !extra.length, miss: (reg.q.miss || []).concat(extra), eulNone: !!reg.q.eulNone } : null;
+  sum.unsure = !!(sum.q && !sum.q.ok);
+  return sum;
+}
+/** 진단 한 장(assets/diag.js 모양). sum = regSum(또는 jgParseReg) 결과, o = { dep 보증금(만원, 기기에만), base 사이트 주소 }.
+    판독 상태(sum.q)에 읽지 못한 곳이 있으면 '괜찮아요'·'없어요'·0원을 보여 주지 않고 '판독 불가 — 원본 확인 필요'(engine #279 12/23 P0) */
 function regReport(sum, o) {
   o = o || {}; const F = sum.flags || {}, dep = Number(o.dep) || 0, items = [];
+  const Q = sum.q || null, miss = Q && !Q.ok ? Q.miss || [] : [], unsure = miss.length > 0;
+  const mk = ks => miss.some(z => ks.indexOf(z.k) >= 0);
+  const gapUnk = mk(['gap', 'gapRows', 'page', 'end', 'ocr']) || miss.some(z => z.k === 'rows' && /^갑구/.test(z.t));
+  const eulUnk = mk(['eul', 'eulRows', 'page', 'end', 'ocr', 'amt']) || miss.some(z => z.k === 'rows' && !/^갑구/.test(z.t)) || (sum.amtMiss > 0);
+  const missT = miss.map(z => z.t).join(' · ');
+  if (unsure) items.push({ id: 'read', t: '판독 상태', lv: 'n', v: '판독 불가 — 원본 확인 필요', s: `읽지 못한 곳: ${missT}. 이 부분은 '없음'이나 0원으로 치지 않았어요.`,
+    why: ['사진·스캔이 흐리거나, 쪽이 빠졌거나, 표 모양이 달라 일부를 읽지 못하면 위험 신호를 놓칠 수 있어요.', '그래서 다 읽지 못한 등기부는 안전하다고 보여 드리지 않아요. 인터넷등기소에서 받은 PDF 원본(말소사항 포함, 전체 쪽)을 다시 올리거나 원본을 직접 확인해 주세요.'] });
   const recent = sum.ownerAt && sum.asof ? (jgT(sum.asof) - jgT(sum.ownerAt)) / 864e5 < 92 : false;
-  items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: sum.owner ? (recent ? 'y' : 'g') : 'n', v: sum.owner ? `${sum.owner}${sum.ownerAt ? ` · ${sum.ownerAt.slice(0, 7).replace('-', '.')}부터` : ''}` : '읽지 못했어요',
+  if (sum.co) items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: 'y', v: sum.owner ? `공동 소유 · ${sum.owner}` : '공동 소유 — 지분 확인 필요',
+    s: '여러 사람이 함께 가진 집이에요. 계약은 공유자 모두(또는 정식 위임을 받은 사람)와 해야 하고, 지분은 원본으로 꼭 맞춰 보세요.',
+    why: ['공동 소유 집은 한 사람과만 계약하면 나중에 다른 공유자가 문제를 삼을 수 있어요.', '임대는 보통 지분의 과반수 동의가 필요해요. 계약서에 공유자 모두의 이름·도장을 받는 게 안전해요.'] });
+  else items.push({ id: 'own', t: '집주인(갑구 소유자)', lv: sum.owner ? (recent ? 'y' : 'g') : 'n', v: sum.owner ? `${sum.owner}${sum.ownerAt ? ` · ${sum.ownerAt.slice(0, 7).replace('-', '.')}부터` : ''}` : '읽지 못했어요',
     s: sum.owner ? (recent ? '최근 3개월 안에 집주인이 바뀌었어요. 계약서의 임대인과 같은 사람인지 꼭 맞춰 보세요.' : '계약서의 임대인 이름과 같은지 맞춰 보세요(이름은 이 화면에서도 가려서 보여 드려요).') : '등기부의 소유자 줄을 찾지 못했어요. 원본에서 직접 확인해 주세요.',
     why: ['등기부 갑구 맨 아래쪽 소유권 이전 줄의 소유자가 지금 집주인이에요.', '계약은 반드시 이 사람(또는 정식 위임을 받은 사람)과 해야 해요.'] });
-  const nL = (sum.liens || []).length;
-  items.push({ id: 'lien', t: '선순위 채권(을구 근저당·전세권 등)', lv: nL ? 'y' : 'g', v: nL ? man(sum.senior) : '없어요',
-    s: nL ? `${nL}건 · ${sum.liens.map(l => `${l.kind} ${man(l.amt)}${l.at ? ` (${l.at.replace(/-/g, '.')})` : ''}`).join(', ')}${dep > 0 ? ` · 내 보증금과 합치면 ${man(sum.senior + dep)}` : ''}` : '지워지지 않은 근저당·전세권이 보이지 않아요.',
-    why: ['근저당의 채권최고액은 은행이 경매 때 나보다 먼저 가져갈 수 있는 최대 금액이에요(실제 빚보다 보통 120~130% 높게 잡아요).', '집값(시세)에서 이 금액을 빼고도 내 보증금이 남는지 봐야 해요. 전세 안전 점검의 선순위 채권 칸에 이 합계를 넣어 계산해요.'] });
-  const flag = (id, on, t, yes, no, why) => items.push({ id: id, t: t, lv: on ? 'r' : 'g', v: on ? '있어요' : '없어요', s: on ? yes : no, why: why });
-  flag('seize', F.seize, '압류·가압류·가처분', '집주인의 빚 때문에 집이 묶여 있어요. 계약 전이라면 정리(말소)된 것을 확인하기 전에는 계약하지 않는 게 안전해요.', '보이지 않아요.', ['압류·가압류가 있으면 경매로 넘어갈 수 있고, 세금 압류는 보증금보다 먼저 가져갈 수 있어요.']);
-  flag('auction', F.auction, '경매개시결정', '이미 경매가 시작된 집이에요. 계약하면 보증금을 잃을 위험이 매우 커요.', '보이지 않아요.', ['경매가 시작된 뒤 들어온 세입자는 보호받기 어려워요.']);
-  flag('trust', F.trust, '신탁', '집의 법적 주인이 신탁회사예요. 신탁 원부로 임대 권한(신탁회사 동의)을 꼭 확인하세요.', '보이지 않아요.', ['신탁된 집은 집주인 이름만 믿고 계약하면 안 돼요. 신탁회사 동의 없는 계약은 보호받기 어려울 수 있어요.']);
-  flag('lease', F.lease, '임차권등기', '앞선 세입자가 보증금을 못 받고 나간 기록이에요. 집주인이 보증금을 돌려주기 어려운 상황일 수 있어요.', '보이지 않아요.', ['임차권등기가 남아 있는 집은 새 세입자의 최우선변제도 제한될 수 있어요.']);
+  const nL = (sum.liens || []).length, lienTx = nL ? sum.liens.map(l => `${l.kind} ${l.amt ? man(l.amt) : '금액 확인 못 함'}${l.at ? ` (${l.at.replace(/-/g, '.')})` : ''}`).join(', ') : '';
+  const lienWhy = ['근저당의 채권최고액은 은행이 경매 때 나보다 먼저 가져갈 수 있는 최대 금액이에요(실제 빚보다 보통 120~130% 높게 잡아요).', '집값(시세)에서 이 금액을 빼고도 내 보증금이 남는지 봐야 해요. 전세 안전 점검의 선순위 채권 칸에 이 합계를 넣어 계산해요.'];
+  if (eulUnk) items.push({ id: 'lien', t: '선순위 채권(을구 근저당·전세권 등)', lv: 'n', v: nL && sum.senior > 0 ? `확인된 것만 ${man(sum.senior)} — 전체는 확인 못 함` : '확인 못 함',
+    s: `${nL ? `읽은 것: ${nL}건 · ${lienTx}. ` : ''}을구를 끝까지 읽지 못해 합계를 확정할 수 없어요. 선순위 채권 칸에 자동으로 넣지 않았어요 — 원본 을구의 지워지지 않은 근저당·전세권 금액을 직접 더해 넣어 주세요.`, why: lienWhy });
+  else items.push({ id: 'lien', t: '선순위 채권(을구 근저당·전세권 등)', lv: nL ? 'y' : 'g', v: nL ? man(sum.senior) : '없어요',
+    s: nL ? `${nL}건 · ${lienTx}${dep > 0 ? ` · 내 보증금과 합치면 ${man(sum.senior + dep)}` : ''}` : (Q && Q.eulNone ? '등기부에 을구 기록사항이 없다고 적혀 있어요.' : '지워지지 않은 근저당·전세권이 보이지 않아요.'), why: lienWhy });
+  const flag = (id, on, t, yes, no, why, unk) => items.push({ id: id, t: t, lv: on ? 'r' : unk ? 'n' : 'g', v: on ? '있어요' : unk ? '확인 못 함' : '없어요', s: on ? yes : unk ? '읽은 부분에는 보이지 않지만, 읽지 못한 곳이 있어 없다고 할 수 없어요. 원본에서 직접 확인해 주세요.' : no, why: why });
+  flag('seize', F.seize, '압류·가압류·가처분', '집주인의 빚 때문에 집이 묶여 있어요. 계약 전이라면 정리(말소)된 것을 확인하기 전에는 계약하지 않는 게 안전해요.', '보이지 않아요.', ['압류·가압류가 있으면 경매로 넘어갈 수 있고, 세금 압류는 보증금보다 먼저 가져갈 수 있어요.'], gapUnk);
+  flag('auction', F.auction, '경매개시결정', '이미 경매가 시작된 집이에요. 계약하면 보증금을 잃을 위험이 매우 커요.', '보이지 않아요.', ['경매가 시작된 뒤 들어온 세입자는 보호받기 어려워요.'], gapUnk);
+  flag('trust', F.trust, '신탁', '집의 법적 주인이 신탁회사예요. 신탁 원부로 임대 권한(신탁회사 동의)을 꼭 확인하세요.', '보이지 않아요.', ['신탁된 집은 집주인 이름만 믿고 계약하면 안 돼요. 신탁회사 동의 없는 계약은 보호받기 어려울 수 있어요.'], gapUnk);
+  flag('lease', F.lease, '임차권등기', '앞선 세입자가 보증금을 못 받고 나간 기록이에요. 집주인이 보증금을 돌려주기 어려운 상황일 수 있어요.', '보이지 않아요.', ['임차권등기가 남아 있는 집은 새 세입자의 최우선변제도 제한될 수 있어요.'], eulUnk);
   if (F.notice) flag('notice', true, '예고등기', '이 집을 두고 소송이 있었거나 진행 중이라는 기록이에요. 결과에 따라 집주인 권리가 바뀔 수 있어요.', '', ['예고등기는 2011년에 없어진 제도지만 그 전 기록은 남아 있을 수 있어요.']);
-  flag('prov', F.prov, '가등기', '다른 사람이 이 집을 넘겨받기로 예약해 둔 기록이에요. 나중에 소유권이 넘어가면 내 계약이 흔들릴 수 있어요.', '보이지 않아요.', ['소유권이전청구권 가등기가 본등기로 바뀌면 그 뒤 생긴 권리는 지워질 수 있어요.']);
+  flag('prov', F.prov, '가등기', '다른 사람이 이 집을 넘겨받기로 예약해 둔 기록이에요. 나중에 소유권이 넘어가면 내 계약이 흔들릴 수 있어요.', '보이지 않아요.', ['소유권이전청구권 가등기가 본등기로 바뀌면 그 뒤 생긴 권리는 지워질 수 있어요.'], gapUnk);
+  if ((sum.other || []).length) items.push({ id: 'other', t: '그 밖의 권리(지상권·지역권 등)', lv: 'y', v: `${sum.other.length}건`,
+    s: `${sum.other.map(x => `${x.no}번 ${x.purpose}${x.at ? ` (${x.at.replace(/-/g, '.')})` : ''}`).join(', ')} — 집예보가 자동으로 풀이하지 않는 권리예요. 무슨 뜻인지 원본과 중개사·법률 전문가에게 꼭 확인하세요.`,
+    why: ['지상권은 다른 사람이 이 땅을 쓸 권리, 지역권은 이웃 땅을 위해 이 땅을 쓰게 하는 권리예요. 집 사용이나 경매 때 영향을 줄 수 있어요.'] });
   const r = items.filter(i => i.lv === 'r'), y = items.filter(i => i.lv === 'y');
-  const lv = r.length ? 'r' : y.length ? 'y' : items.some(i => i.lv === 'n') ? 'n' : 'g';
-  return { title: '내가 뗀 등기부 진단', lv: lv,
-    head: r.length ? `위험 신호 ${r.length}개 — 계약 전에 꼭 정리됐는지 확인하세요` : y.length ? `주의할 점 ${y.length}개 — 금액과 날짜를 한 번 더 보세요` : lv === 'n' ? '일부를 읽지 못했어요 — 원본에서 직접 확인해 주세요' : '큰 위험 신호는 보이지 않아요',
-    sub: r.length ? r.map(i => i.t).join(' · ') : y.length ? y.map(i => i.t).join(' · ') : '잔금 직전에 등기부를 한 번 더 떼어 그사이 바뀐 게 없는지 확인하세요',
+  const lv = r.length ? 'r' : unsure ? 'n' : y.length ? 'y' : items.some(i => i.lv === 'n') ? 'n' : 'g';
+  return { title: '내가 뗀 등기부 진단', lv: lv, unsure: unsure, miss: miss.slice(),
+    head: r.length ? `위험 신호 ${r.length}개 — 계약 전에 꼭 정리됐는지 확인하세요${unsure ? ' (일부는 읽지 못했어요)' : ''}` : unsure ? '판독 불가 — 원본 확인 필요' : y.length ? `주의할 점 ${y.length}개 — 금액과 날짜를 한 번 더 보세요` : lv === 'n' ? '일부를 읽지 못했어요 — 원본에서 직접 확인해 주세요' : '큰 위험 신호는 보이지 않아요',
+    sub: unsure ? `읽지 못한 곳: ${missT}${r.length ? ' · 위험: ' + r.map(i => i.t).join(' · ') : ''}` : r.length ? r.map(i => i.t).join(' · ') : y.length ? y.map(i => i.t).join(' · ') : '잔금 직전에 등기부를 한 번 더 떼어 그사이 바뀐 게 없는지 확인하세요',
     asof: sum.asof ? `등기부 ${sum.asof.replace(/-/g, '.')} 기준` : '', items: items,
     todo: [
       { id: 'again', t: '잔금 직전에 등기부를 한 번 더 떼어 보기', s: '계약한 날과 잔금 날 사이에 새 대출·압류가 생길 수 있어요.', href: LINK.iros.u, ext: 1, ln: LINK.iros.n },
@@ -244,6 +358,9 @@ const CAUSE_KO = { '매매': '사서(매매)', '증여': '증여받아', '상속
 const MAX_RATE = { lo: 1.1, hi: 1.2, src: { n: '금융위원회 「생활밀착형 금융관행 개선 추진」(2013.11.29) — 시중은행 주택담보대출 근저당 설정비율 관행 120%(일부 110%)', u: 'https://fsc.go.kr/no010101/70927' } };
 function rowPlain(x, sec) {
   const t = jgTypeOf(x.purpose), who = jgMaskName(x.holder), d = x.at ? x.at.replace(/-/g, '.') : '', amt = jgWon(x.amount);
+  if (/^\d+(-\d+)?번/.test(x.purpose) && /회복/.test(x.purpose)) return `${d}에 ${x.purpose.match(/^\d+(-\d+)?/)[0]}번 줄의 지워졌던 권리를 다시 살렸어요(말소회복). 그 권리는 지금도 살아 있어요.`;
+  if (/-/.test(x.no) && /이전/.test(x.purpose) && /^\d+(-\d+)?번/.test(x.purpose) && !/지분/.test(x.purpose)) return `${d}에 ${x.no.split('-')[0]}번 줄의 권리를 ${who || '다른 사람'}에게 넘겼어요. 권리(금액)는 그대로 남아 있어요.`;
+  if (/지분/.test(x.purpose)) return `${d}에 공동 소유자 지분이 옮겨졌어요${who ? `(${who})` : ''}. 지금 누가 얼마나 가졌는지 원본으로 꼭 맞춰 보세요.`;
   if (/^\d+(-\d+)?번/.test(x.purpose) && /말소/.test(x.purpose)) return `${d}에 ${x.purpose.match(/^\d+(-\d+)?/)[0]}번 줄의 권리를 지웠다는 기록이에요.`;
   if (/변경/.test(x.purpose) && /-/.test(x.no)) return `${d}에 ${x.no.split('-')[0]}번 줄의 내용을 바꿨어요${amt ? `(채권최고액 → ${man(amt)})` : ''}. 바뀐 값이 원래 줄에 반영돼요.`;
   if (/소유권보존/.test(x.purpose)) return `${who || '첫 주인'}이(가) 이 집의 첫 주인으로 등기했어요(${d}). 새로 지은 집은 보통 이 줄부터 시작해요.`;
@@ -257,16 +374,19 @@ function rowPlain(x, sec) {
   if (t === 'trust') return `${d}에 집을 신탁회사${who ? `(${who})` : ''}에 맡겼어요. 법적인 주인은 신탁회사예요.`;
   if (t === 'notice') return `${d}에 이 집 등기를 두고 소송이 있다는 예고등기가 됐어요.`;
   if (t === 'release') return `${d}에 권리 하나를 지웠다는 기록이에요.`;
+  if (/지상권/.test(x.purpose)) return `${who || '다른 사람'}이(가) 이 땅을 쓸 수 있는 지상권을 등기했어요(${d}). 집예보가 자동으로 풀이하지 않는 권리라 원본과 전문가에게 꼭 확인하세요.`;
+  if (/지역권|질권|환매/.test(x.purpose)) return `${d} · ${x.purpose} — 집예보가 자동으로 풀이하지 않는 권리예요. 원본과 전문가에게 꼭 확인하세요.`;
   return `${d} · ${x.purpose}${x.cause ? ` (${x.cause})` : ''}`;
 }
 /** 쉽게 읽는 등기부 HTML. o = { brand: {name, office, tel, logo} 중개사 설명용(선택) } */
 function easyView(reg, o) {
   o = o || {};
-  const tag = x => { if (x.cancelled) return `<span class="ez-tag" style="background:#F2F4F6;color:#6B7684">지워진 기록</span>`; const T = jgType(jgTypeOf(x.purpose)); return T.id === 'other' || /소유권보존/.test(x.purpose) ? '' : `<span class="ez-tag" style="background:${TAGC[T.lv]}14;color:${TAGC[T.lv]}">${esc(T.n)}</span>`; };
-  const rows = (a, sec) => (a || []).length ? `<ol class="ez-rows">${a.map(x => `<li class="${x.cancelled ? 'ez-off' : ''}"><span class="ez-no">${esc(x.no)}</span><div><b>${esc(x.purpose)}</b> ${tag(x)}<p>${esc(rowPlain(x, sec))}</p></div></li>`).join('')}</ol>` : `<p class="ez-none">${sec === 'eul' ? '을구에 적힌 권리가 없어요. 근저당·전세권이 없다는 뜻이라 좋은 신호예요.' : '읽은 줄이 없어요.'}</p>`;
+  const Q = reg.q || null, unsure = !!(Q && !Q.ok);
+  const tag = x => { if (x.rec && x.restore) return `<span class="ez-tag" style="background:#F2F4F6;color:#6B7684">회복 기록</span>`; if (x.cancelled) return `<span class="ez-tag" style="background:#F2F4F6;color:#6B7684">지워진 기록</span>`; const T = jgType(jgTypeOf(x.purpose)); return T.id === 'other' || /소유권보존/.test(x.purpose) ? '' : `<span class="ez-tag" style="background:${TAGC[T.lv]}14;color:${TAGC[T.lv]}">${esc(T.n)}</span>`; };
+  const rows = (a, sec) => (a || []).length ? `<ol class="ez-rows">${a.map(x => `<li class="${x.cancelled ? 'ez-off' : ''}"><span class="ez-no">${esc(x.no)}</span><div><b>${esc(x.purpose)}</b> ${tag(x)}<p>${esc(rowPlain(x, sec))}</p></div></li>`).join('')}</ol>` : `<p class="ez-none">${sec === 'eul' ? (!Q || Q.eulNone ? '을구에 적힌 권리가 없어요. 근저당·전세권이 없다는 뜻이라 좋은 신호예요.' : '을구를 읽지 못했어요. 근저당·전세권이 없다는 뜻이 아니에요 — 원본에서 직접 확인해 주세요.') : '읽은 줄이 없어요.'}</p>`;
   const B = o.brand && o.brand.name ? `<div class="ez-brand">${o.brand.logo ? `<img src="${esc(o.brand.logo)}" alt="" width="40" height="40">` : ''}<div><b>${esc(o.brand.office || '')} ${esc(o.brand.name)}</b><small>${o.brand.tel ? '문의 ' + esc(o.brand.tel) + ' · ' : ''}손님 설명용으로 정리했어요</small></div></div>` : '';
   return `<section class="ez" aria-label="쉽게 읽는 등기부">${B}
-    <h3>쉽게 읽는 등기부${reg.asof ? ` <small>${esc(reg.asof.replace(/-/g, '.'))} 열람 기준</small>` : ''}</h3>
+    <h3>쉽게 읽는 등기부${reg.asof ? ` <small>${esc(reg.asof.replace(/-/g, '.'))} 열람 기준</small>` : ''}</h3>${unsure ? `<p class="ez-none" style="color:#B42318;font-weight:700">판독 불가 — 원본 확인 필요 · 읽지 못한 곳: ${esc(Q.miss.map(z => z.t).join(' · '))}. 아래는 읽은 부분만이에요.</p>` : ''}
     <div class="ez-part"><h4>표제부 <small>어떤 집인가요</small></h4><p>집의 주소·건물 구조·면적이 적힌 곳이에요. 계약서의 주소·동·호수와 똑같은지 먼저 맞춰 보세요.</p></div>
     <div class="ez-part"><h4>갑구 <small>누가 주인인가요 · 집을 묶는 권리</small></h4>${rows(reg.gap, 'gap')}</div>
     <div class="ez-part"><h4>을구 <small>집에 걸린 빚 · 다른 사람의 권리</small></h4>${rows(reg.eul, 'eul')}</div>
@@ -299,12 +419,12 @@ function clauses(sum) {
    최신 개정 서식은 국가법령정보센터에서 확인. 이름은 가린 값이라 중개사가 원본 등기부로 직접 채우고 확인해야 해요. */
 const CONFIRM_SRC = { n: '공인중개사법 시행규칙 [별지 제20호서식] 중개대상물 확인·설명서[Ⅰ](주거용 건축물) — 최신 개정본은 국가법령정보센터에서 확인', u: 'https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EA%B3%B5%EC%9D%B8%EC%A4%91%EA%B0%9C%EC%82%AC%EB%B2%95%EC%8B%9C%ED%96%89%EA%B7%9C%EC%B9%99' };
 function confirmDoc(reg) {
-  const sum = jgParseReg(reg), F = sum.flags, live = a => (a || []).filter(x => !x.cancelled);
+  const sum = regSum(reg), F = sum.flags, live = a => (a || []).filter(x => !x.cancelled && !x.sub && !x.rec), Q = reg.q || null;
   const own = `소유자: ${sum.owner || '(원본 확인)'}${sum.ownerAt ? ` · ${sum.ownerAt.replace(/-/g, '.')} 소유권 취득` : ''}`;
   const gapEtc = live(reg.gap).filter(x => ['seize', 'auction', 'trust', 'notice'].indexOf(jgTypeOf(x.purpose)) >= 0 || /가등기/.test(x.purpose))
     .map(x => `${x.purpose}(${x.at.replace(/-/g, '.')} 접수${x.amount ? ` · 청구 ${man(jgWon(x.amount))}` : ''}${x.holder ? ` · ${jgMaskName(x.holder)}` : ''})`);
   const eul = live(reg.eul).filter(x => !/^\d+(-\d+)?번/.test(x.purpose)).map(x => `${x.purpose}(${x.at.replace(/-/g, '.')} 접수${x.amount ? ` · ${/전세/.test(x.purpose) ? '전세금' : /임차/.test(x.purpose) ? '임차보증금' : '채권최고액'} ${man(jgWon(x.amount))}` : ''}${x.holder ? ` · ${jgMaskName(x.holder)}` : ''})`);
-  return { gap: [own].concat(gapEtc.length ? gapEtc : ['소유권 외 갑구 권리: 없음']).join('\n'), eul: eul.length ? eul.join('\n') : '해당 없음', asof: sum.asof, flags: F, src: CONFIRM_SRC,
+  return { gap: [own].concat(gapEtc.length ? gapEtc : ['소유권 외 갑구 권리: 없음']).join('\n'), eul: eul.length ? eul.join('\n') + (sum.unsure ? '\n(일부를 읽지 못했어요 — 원본 을구로 직접 확인해 주세요)' : '') : (!Q || Q.eulNone ? '해당 없음' : '(을구를 읽지 못했어요 — 원본 을구로 직접 적어 주세요)'), asof: sum.asof, unsure: sum.unsure, flags: F, src: CONFIRM_SRC,
     note: '자동으로 읽은 값이에요. 원본 등기사항증명서와 한 줄씩 맞춰 보고, 소유자 이름은 원본으로 직접 적어 주세요. 확인·설명 책임은 개업공인중개사에게 있어요.' };
 }
 
@@ -319,7 +439,7 @@ function sess() {
 }
 
 const API = { V: JG_V, DEF: JG_DEF, LV: JG_LV, TYPES: JG_TYPES, ST: JG_ST, ORDER, FREE_STEPS, LINK, typeOf: jgTypeOf, type: jgType, cfgOf: jgCfg, cfg, days: jgDays, monthsTo: jgMonthsTo,
-  price: jgPrice, freeAllow: jgFreeAllow, plan: jgPlan, costOf: jgCostOf, readCostOf: jgReadCostOf, margin: jgMargin, ctaFree: jgCtaFree, sess, uniq: jgUniq, maskName: jgMaskName, wonOf: jgWon, parseReg: jgParseReg, cta: jgCta, what, parseText, regReport, easyView, simulate, clauses, rowPlain, confirmDoc, MAX_RATE, esc, won, man };
+  price: jgPrice, freeAllow: jgFreeAllow, plan: jgPlan, costOf: jgCostOf, readCostOf: jgReadCostOf, margin: jgMargin, ctaFree: jgCtaFree, sess, uniq: jgUniq, maskName: jgMaskName, wonOf: jgWon, parseReg: jgParseReg, summary: regSum, QMISS, cta: jgCta, what, parseText, regReport, easyView, simulate, clauses, rowPlain, confirmDoc, MAX_RATE, esc, won, man };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else root.JDJ_GUARD = API;
 })(typeof window !== 'undefined' ? window : this);
