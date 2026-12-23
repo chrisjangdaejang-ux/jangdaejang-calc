@@ -111,7 +111,7 @@
   }
 
   /* ---------- 화면 ---------- */
-  var CSS = '#jrp-tab{position:fixed;right:12px;bottom:16px;z-index:9990;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 11px;border:1px solid #B8DDD0;border-radius:999px;background:#fff;color:#096F55;font:800 13.5px/1 system-ui,sans-serif;letter-spacing:-.2px;box-shadow:0 4px 14px rgba(25,31,40,.16);cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .16s,transform .16s}' +
+  var CSS = '#jrp-tab{position:fixed;right:12px;bottom:16px;z-index:9990;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px 0 11px;border:1px solid #B8DDD0;border-radius:999px;background:#fff;color:#096F55;font:800 13.5px/1 system-ui,sans-serif;letter-spacing:-.2px;box-shadow:0 4px 14px rgba(25,31,40,.16);cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .16s,transform .16s}' +
     '#jrp-tab svg{width:18px;height:18px;flex:none}#jrp-tab:hover{border-color:#087F60}#jrp-tab:active{transform:scale(.97)}#jrp-tab.jrp-min{opacity:.35}' +
     '#jrp-tab.jrp-ico{width:44px;height:44px;padding:0;justify-content:center;gap:0}#jrp-tab.jrp-ico span{display:none}#jrp-tab.jrp-ico svg{width:20px;height:20px}' +   /* 휴대폰 스크롤 중: 글자 없이 아이콘만(대표 12/21 16:39, calc #481) */
     '@media(prefers-reduced-motion:reduce){#jrp-tab{transition:none}}' +
