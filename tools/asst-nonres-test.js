@@ -140,7 +140,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('58 문서 3순위: 순위 카드가 답 못 하는 말(수익률·임대·전세·이유·비슷한)은 규칙이 가로채지 않음 · AI 연결 중엔 지역 되묻기도 AI 에게', /\(수익\|임대\|전세\|월세\|세입\|이유\|왜\|어떻게\|주변\|비슷한\)/.test(GJ) && /if \(\(!rg \|\| rg\.kind === 'amb'\) && aiLiveNow\) rI = null;/.test(GJ));
     check('서버 규칙 35(v126): 그중 임대수익률·비슷한 가격', /그중 임대수익률이 높은 곳/.test(fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8')));
     const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8'), page = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
-    check('서버: 허용 도구에 nonres_rank', /'region_rank', 'nonres_rank'(, 'villa_gap')?(, 'afford')?(, 'budget_search')?\]/.test(gs));
+    check('서버: 허용 도구에 nonres_rank', /'region_rank', 'nonres_rank'(, 'villa_gap')?(, 'afford')?(, 'budget_search')?(, '[a-z_]+')*\]/.test(gs));
     check('서버 규칙 35: 비주거는 아파트 순위로 바꾸지 않고 nonres_rank · "확인할 수 없어요"로 끝내지 않음', /아파트 순위\(region_rank\)로 바꾸지 말고 nonres_rank/.test(gs) && /"자료로 확인할 수 없어요"로 끝내지 않는다/.test(gs));
     check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종 + 전세 3종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|land\|offi\|villa\|house\|rent\|rent\\\/v\|rent\\\/o(\|rent\\\/d)?\)\$/.test(page));
   }

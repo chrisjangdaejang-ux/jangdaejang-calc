@@ -43,7 +43,7 @@ const annuity = (ratePct, years) => { const i = ratePct / 1200, n = years * 12; 
   check('afford: 현금 없이 연봉만이면 되묻지 않고 소득 기준 대출 한도만(현금 0 지어내지 않음 — 살 수 있는 집값 범위는 계산 안 함, 12/16 v156)', MN.ok === true && MN.value.noCash === true && MN.value.dsrPrincipal > 0 && !MN.value.range, MN);
   check('afford: 인자 확인(허용 목록·모양) · 모르는 인자 버림', TL.checkCall({ tool: 'afford', args: { income: 6000, cash: 15000, junk: 1 } }).ok && TL.checkCall({ tool: 'afford', args: { income: '6천' } }).ok === false && TL.NAMES.indexOf('afford') >= 0);
   const defs = LLM.toolDefs();
-  check('afford: 도구 설명 600자 안 · 서버 허용 목록(LLM_TOOL_NAMES)에 있음', defs.find(d => d.name === 'afford').description.length <= 600 && /'villa_gap', 'afford'(, 'budget_search')?\]/.test(gs));
+  check('afford: 도구 설명 600자 안 · 서버 허용 목록(LLM_TOOL_NAMES)에 있음', defs.find(d => d.name === 'afford').description.length <= 600 && /'villa_gap', 'afford'(, 'budget_search')?(, '[a-z_]+')*\]/.test(gs));
   const gArgs = HYB.groundArgs('afford', { income: 6000, cash: 15000, own: 'none', rate: 7 }, [S001[0]], [], { today: '2026-12-15' });
   check('afford: 사용자가 말하지 않은 금리(7%)는 지어낸 값으로 막고, 말한 연소득·현금은 통과', gArgs.miss.indexOf('rate') >= 0 && gArgs.args.income === 6000 && gArgs.args.cash === 15000, gArgs);
 
@@ -160,7 +160,7 @@ const annuity = (ratePct, years) => { const i = ratePct / 1200, n = years * 12; 
 {
   const gs = require('fs').readFileSync(require('path').join(__dirname, 'agent-backend.gs'), 'utf8');
   const ok44 = /'44\. 먼저 챙겨 주는 비서/.test(gs) && /질문을 하나만 그 이유와 함께/.test(gs) && /제안 없이 짧게 마친다/.test(gs);
-  const ok45 = /'45\. [^']*budget_search[^']*"자료가 없다"고 답하기 전에 반드시 먼저 부른다/.test(gs) && /'afford', 'budget_search'\]/.test(gs);
+  const ok45 = /'45\. [^']*budget_search[^']*"자료가 없다"고 답하기 전에 반드시 먼저 부른다/.test(gs) && /'afford', 'budget_search'(, '[a-z_]+')*\]/.test(gs);
   console.log((ok44 ? '  통과: ' : '  실패: ') + '규칙 44 — 묻지 않은 중요한 것 1~2가지 + 질문 하나, 끝내면 제안 없음');
   console.log((ok45 ? '  통과: ' : '  실패: ') + '규칙 45 — 금액·통근 조건이면 자료 없다 하기 전에 budget_search, 서버 허용');
   if (!(ok44 && ok45)) process.exitCode = 1;

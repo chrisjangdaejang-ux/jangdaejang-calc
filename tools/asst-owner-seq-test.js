@@ -74,7 +74,10 @@ srv.listen(0, async () => {
     { const r0 = await ask('서울 제일 비싼 상가는?'); check(`${prof}: 열자마자(상태 확인 3초 전) 물어도 실제 AI — 규칙 주제 카드로 안 빠짐`, r0.llm && !/임대료와 땅으로 따져요/.test(r0.text), r0); }
     for (const [city, gu] of (prof === 'owner' ? SEQ : SEQ.slice(0, 1))) {
       const t = `${prof} ${city}`;
-      let r = await ask(`${city}에서 가장 비싼 아파트는?`);
+      /* engine #333(12/23): 실제 AI 가 켜진 기기면 순위 질문도 AI 가 먼저(region_rank 도구) — 로컬 순위 카드가 AI 앞에 나오면 실패. AI 꺼짐(미리 보기·시험 코드 없음)이면 예전 규칙 카드 검사 그대로 */
+      const aiTurn = async (q, n) => { const r = await ask(q); if (!r.llm) return r; check(`${t} ${n}: AI 켜짐 → 실제 AI 먼저(action=llm)·로컬 순위 카드 없음·폴백 문구 없음`, !r.h3 && !r.rows.length && !FALLBACK.test(r.text), r); check(`${t} ${n}: 넘침 없음`, r.over === 0 && r.sw <= 412, { over: r.over, sw: r.sw }); return null; };
+      let r = await aiTurn(`${city}에서 가장 비싼 아파트는?`, '①');
+      if (!r) { for (const [q, n] of [['3.3㎡당 가장 비싼 순으로', '②'], ['84㎡만', '③'], [`${gu}만`, '④'], ['왜 이렇게 비싸요?', '⑤']]) { const rr = await aiTurn(q, n); if (rr) check(`${t} ${n}: 앞 차례가 AI 였으면 이어 묻기도 AI 먼저`, false, rr); } continue; }
       await pg.screenshot({ path: `${OUT}/${prof}-${city}-1.png`, fullPage: false });
       check(`${t} ①: 순위 카드(폴백 아님)`, /가장|높은/.test(r.h3) && !FALLBACK.test(r.text), r);
       check(`${t} ①: 제목 곳 수 = 줄 수(1~5)`, cnt(r.h3) === r.rows.length && r.rows.length >= 1 && r.rows.length <= 5, { h3: r.h3, n: r.rows.length });

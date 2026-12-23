@@ -866,6 +866,14 @@
   TOOLS.cy_scores = { t: '지역 청약 당첨 가점(최저~최고, 단지 예시)', d: '"몇 점이면 당첨·커트라인·당첨선·최근 청약 점수·가점 몇 점에 됐나" 질문에 먼저. region 시·도나 시·군·구(말 안 했으면 assume 에 서울), band 0 60㎡ 이하·1 60~85㎡·2 85㎡ 초과, months 기간, danji 단지 이름. 청약홈 공식 해당지역 가점제 결과 — head·rows(단지별 최저~최고·평균·경쟁률)를 그대로 쓰고, 특별공급은 가점이 아니라 자격·추첨이라고 따로 설명, 끝에 가점이 몇 점인지 묻기. order low 가장 낮았던·high 가장 높았던·recent 최근(표 순서·제목에 기준이 나옴, 날짜는 모집공고일 그대로).',
     args: { region: { type: 'str' }, band: { type: 'enum', opts: ['0', '1', '2'] }, months: { type: 'int', min: 3, max: 36 }, danji: { type: 'str', max: 40 }, order: { type: 'enum', opts: ['low', 'high', 'recent'] } },
     async run(a, E) { const X = CYS(); return X ? X.run(Object.assign({}, a, { q: (E && (E.q || E.question || E.text)) || a.q || '' }), E) : { ok: false, why: 'nodata' }; } };
+  /* 청약 진행·예정 공고 + 비교군(engine #333 처분 C · #489 · calc #544 — '대전 청약 예정인 곳·예상 커트라인'): 문장 해석 없이 AI 가 준 인자로 공고 자료 검색 — 로직 assets/asst-cy-notices.js */
+  const CYN = () => root.JDJ_CYNOTICE || (typeof require === 'function' ? (() => { try { return require('./asst-cy-notices.js'); } catch (e) { return null; } })() : null);
+  TOOLS.cy_notices = { t: '청약 진행·예정 공고(지역·단지)', d: '"○○ 청약 예정·분양 예정·지금 접수 중·곧 청약하는 곳·청약 일정" 질문에 먼저. region 시·도(약칭 대전·정식 대전광역시)나 시·군·구, name 단지 이름(선택), status upcoming 접수 전·접수 중·발표 전(기본)·open 접수 중만·all. 청약홈 모집공고 그대로 — 일정·주택형(전용·일반 세대·분양가)·단계. 예상 커트라인·당첨 가점을 물으면 이어서 cy_nearby(no)로 비교 단지 결과를 보여 주고, 표는 예정 단지 → 비교군 순서. 없으면 없다고(다른 지역 단지를 대신 쓰지 않기).',
+    args: { region: { type: 'str', max: 40 }, name: { type: 'str', max: 60 }, status: { type: 'enum', opts: ['upcoming', 'open', 'all'] } },
+    async run(a, E) { const X = CYN(); return X ? X.runNotices(a, E) : { ok: false, why: 'nodata' }; } };
+  TOOLS.cy_nearby = { t: '청약 비교군 당첨 결과(예정 단지의 커트라인 가늠)', d: 'cy_notices 결과의 no(공고 번호)나 name, 또는 region·area(전용㎡)로. 같은 시·군·구(3곳 미만이면 시·도)·최근 3년·전용 ±15㎡·해당지역 1순위 가점제 지난 당첨 결과 — 단지별 모집공고일·전용·당첨 가점 최저·평균·최고·경쟁률. basis 의 비교 기준을 답에 그대로 적고, 예측이 아니라 지난 결과로 가늠한다고 말하세요.',
+    args: { no: { type: 'str', max: 20 }, name: { type: 'str', max: 60 }, region: { type: 'str', max: 40 }, area: { type: 'int', min: 10, max: 300 } },
+    async run(a, E) { const X = CYN(); return X ? X.runNearby(a, E) : { ok: false, why: 'nodata' }; } };
   /* 재개발·재건축 구역 순위(대표 12/17 14:20 '광주에서 3억으로 투자할 수 있는 재개발 매물 추천'에 '근거 없어요') — 로직 assets/asst-redev-pick.js */
   const RDP = () => root.JDJ_REDEVPICK || (typeof require === 'function' ? (() => { try { return require('./asst-redev-pick.js'); } catch (e) { return null; } })() : null);
   TOOLS.redev_pick = { t: '재개발·재건축 구역 추천(지역·예산 → 순위)', d: '"OO에서 N억으로 투자할 재개발·재건축 추천·매물·어디가 좋아" 질문에 먼저. region 시·도나 시·군·구, budget 쓸 수 있는 돈(만 원), kind rd 재개발·rb 재건축, n 3·5. 결과의 순위·이유(단계·세대수·구역 동네 빌라 실거래 진입가·같은 구 신축 84㎡ 시세·예산 안 여부)를 그대로 쓰고, 1순위 총투자금은 redev_value 로 이어서. 예측 아님.',

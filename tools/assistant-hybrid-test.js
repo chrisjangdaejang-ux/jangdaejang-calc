@@ -308,7 +308,7 @@ function moneyAudit(msgs, trace, userVals) {
     /* 고르기 */
     check('연결됨: 규칙이 알아들은 종부세 질문도 실제 AI 경로로', HYB.route(Q, null, { ruleTop: 'prop_tax', live: true }));
     check('연결 안 됨: 종부세 + 단지 이름이면 혼합 경로(공시가격 자동 조회 — engine #168), 단지 이름 없으면 규칙 경로 그대로', HYB.route(Q, null, { ruleTop: 'prop_tax' }) && HYB.route(Q, null, { ruleTop: 'prop_tax', live: false }) && !HYB.route('종부세 얼마 나와요', null, { ruleTop: 'prop_tax' }));
-    check('연결됨: 짧은 인사·맞장구는 규칙 경로', !HYB.route('안녕하세요', null, { live: true }) && !HYB.route('감사합니다!', null, { live: true }) && !HYB.route('네', null, { live: true }));
+    check('연결됨: 짧은 인사·맞장구도 AI 가(engine #333 처분 — 로컬 정형 답 0) · 단추는 규칙 경로', HYB.route('안녕하세요', null, { live: true }) && HYB.route('감사합니다!', null, { live: true }) && HYB.route('네', null, { live: true }) && !HYB.route('안녕하세요', null, { live: true, btn: true }));
     check('연결됨: 단추 응답은 규칙 경로', !HYB.route('강남구 청담동 청담2차이-편한세상', null, { live: true, btn: true }));
     check('연결됨: 길잡이가 묻는 중 단순 숫자 답(16억이요·5년)은 규칙 경로, 새 질문은 AI 경로', !HYB.route('16억이요', null, { live: true, guideBusy: true }) && !HYB.route('5년', null, { live: true, guideBusy: true }) && HYB.route('은마 팔고 잠실 사면 양도세 얼마예요?', null, { live: true, guideBusy: true }));
     check('연결됨: 단순 질문(취득세 얼마예요)도 AI 경로 — 품질 우선(00-PRIORITIES 1-1)', HYB.route('취득세 얼마예요', null, { ruleTop: 'acq_tax', live: true }));
