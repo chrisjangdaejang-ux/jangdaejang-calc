@@ -488,6 +488,22 @@
     }
     return pk;
   }
+  /** 청약 가점 사실(사용자 말) — 가장 최근 말이 이김(이번 말 → 앞 말 최근 순) · '7년이 아니라 3년'은 3년 · 배우자 통장은 본인 통장과 따로 · '8개월'처럼 달만 말해도.
+      독립 검증 12/24: '배우자 통장 12년, 본인 통장 7년'→12, '무주택 7년이 아니라 3년'→7, '부양가족 3명이 아니라 1명'→3, '청약통장 8개월'→없음 이던 것 */
+  function cyFacts(texts) {
+    const SP = /(배우자|아내|남편|와이프|신랑|부인)/, out = {};
+    const order = [String((texts || [])[0] || '')].concat((texts || []).slice(1).map(String).reverse());
+    const ym = (y, m) => (y != null && y !== '' ? +y * 12 : 0) + (m != null && m !== '' ? +m : 0);
+    for (const raw of order) {
+      const x = raw.replace(/(\d{1,2})\s*(년|명|개월)\s*(?:이|가)?\s*아니(?:라|고)\s*,?\s*/g, '');   // 고쳐 말한 앞 값은 지움
+      const last = (re, fn) => { let v = null; for (const m of x.matchAll(re)) { const r = fn(m); if (r != null) v = r; } return v; };
+      if (out.nohome_years == null) { const v = last(/무주택[^\d\n]{0,8}(\d{1,2})\s*년/g, m => +m[1]); if (v != null) out.nohome_years = v; }
+      if (out.deps == null) { const v = last(/부양\s*가족[^\d\n]{0,12}(\d)\s*명/g, m => +m[1]); if (v != null) out.deps = v; else if (/(부양\s*가족\s*(?:은|는)?\s*(?:없|0)|혼자\s*살|1인\s*가구)/.test(x)) out.deps = 0; }
+      if (out.spouse_acc_months == null) { const v = last(/(?:배우자|아내|남편|와이프|신랑|부인)(?:의|는|은|도)?\s*(?:청약\s*)?(?:통장|청약\s*(?:저축|예금|부금))(?:은|는|이|가|도)?[^\d\n,]{0,6}(?:(\d{1,2})\s*년)?\s*(?:(\d{1,2})\s*개월)?/g, m => (m[1] || m[2]) ? ym(m[1], m[2]) : null); if (v != null) out.spouse_acc_months = v; }
+      if (out.acc_months == null) { const v = last(/(통장|청약\s*(?:저축|예금|부금)|가입|납입)[^\d\n]{0,10}(?:(\d{1,2})\s*년)?\s*(?:(\d{1,2})\s*개월)?/g, m => { if (!(m[2] || m[3])) return null; const pre = x.slice(0, m.index).split(/[,.;!?]|이고|그리고|본인|내\s*명의|제\s*명의/).pop(); if (SP.test(pre)) return null; return ym(m[2], m[3]); }); if (v != null) out.acc_months = v; }
+    }
+    return out;
+  }
   function groundArgs(name, args, texts, prior, ctx) {
     const y0 = +String((ctx && ctx.today) || '').slice(0, 4) || 0;
     const T = TL(), spec = (T.TOOLS[name] || {}).args || {}, out = {}, miss = [];
@@ -593,12 +609,9 @@
       /* 판 값은 사용자가 '팔·매도·양도' 말과 함께 말한 금액이거나 시세 도구 결과 금액일 때만(앞 답에서 AI 가 예로 든 '8억'으로 계산하던 것 — 12/22 TX3) */
       /* 청약 가점 항목은 그 말 가까이에 있는 숫자만(운영 12/23 '결혼 2년 …'의 2를 무주택 2년으로, 부양가족을 0명으로 넣어 '20점'을 지어내던 것) */
       if (name === 'chungyak' && (k === 'nohome_years' || k === 'deps' || k === 'acc_years' || k === 'acc_months' || k === 'spouse_acc_months')) {
-        const all = texts.join(' \n '), num = re => { const m = re.exec(all); return m ? +m[1] : null; };
-        if (k === 'nohome_years') ok = num(/무주택[^\d\n]{0,8}(\d{1,2})\s*년/) === +v;
-        else if (k === 'acc_years') { const m = /(통장|청약\s*(?:저축|예금|부금)|가입)[^\d\n]{0,10}(\d{1,2})\s*년/.exec(all); ok = !!m && +m[2] === Math.floor(+v); }
-        else if (k === 'acc_months' || k === 'spouse_acc_months') { const sp = k === 'spouse_acc_months', re = sp ? /(배우자|아내|남편|와이프)[^\n]{0,14}?(?:통장|청약|가입)[^\d\n]{0,8}(\d{1,2})\s*년(?:\s*(\d{1,2})\s*개월)?/g : /(통장|청약\s*(?:저축|예금|부금)|가입|납입)[^\d\n]{0,10}(\d{1,2})\s*년(?:\s*(\d{1,2})\s*개월)?/g;
-          ok = [...all.matchAll(re)].some(m => +m[2] * 12 + (+m[3] || 0) === +v); }
-        else ok = num(/부양\s*가족[^\d\n]{0,12}(\d)\s*명/) === +v || (+v === 0 && /(부양\s*가족\s*(?:은|는)?\s*(?:없|0)|혼자\s*살|1인\s*가구)/.test(all));
+        const f = cyFacts(texts);
+        if (k === 'acc_years') ok = f.acc_months != null && Math.floor(f.acc_months / 12) === Math.floor(+v);
+        else ok = f[k] != null && f[k] === +v;
       }
       if (name === 'transfer_tax' && k === 'salep') ok = saleSaid(+v, texts) || prior.some(p => p && /^(recent_trades|danji_find|danji_compare|market_lookup|parcel_info|nonres_rank)$/.test(p.tool) && p.r && p.r.ok && JSON.stringify(p.r.value || {}).indexOf(String(Math.round(+v))) >= 0);
       if (ok) out[k] = v; else miss.push(k);
@@ -903,7 +916,7 @@
     /* 이어 묻기('무주택 3년이고 부양가족은 아내 1명이야')는 앞 청약 질문의 지역으로 — 청약 낱말이 없는 짧은 가점 항목 말일 때만 */
     const CYW = /(청약|분양|특공|특별\s*공급|가점|커트라인|컷|당첨)/, prevU = ((info && info.turns) || []).filter(x => x && x.r === 'u').map(x => String(x.t || '')).reverse().find(x => CYW.test(x)) || '';
     const fu = !CYW.test(String(t || ''));
-    const q = !fu ? String(t || '') : (prevU && /(무주택|부양\s*가족|통장|신혼|자녀|소득)/.test(String(t || '')) ? prevU + ' ' + String(t || '') : String(t || '')), T = TL(), AR = ARK(); if (!T || !T.TOOLS.cy_notices || !T.TOOLS.cy_nearby || !AR) return null;
+    const q = !fu ? String(t || '') : (prevU && /(무주택|부양\s*가족|통장|신혼|자녀)/.test(String(t || '')) && !topicsOf(t).length && !/(이제|다른|대신|새로|말고|그만)/.test(String(t || '')) ? prevU + ' ' + String(t || '') : String(t || '')), T = TL(), AR = ARK();   // '이제 대출 상담할게. 소득 6000만원'은 이어 묻기 아님(독립 검증 12/24) if (!T || !T.TOOLS.cy_notices || !T.TOOLS.cy_nearby || !AR) return null;
     if (!/(청약|분양|특공|특별\s*공급|가점|커트라인|컷|당첨)/.test(q)) return null;
     const ix = E && (E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null)); if (!ix) return null;
     const full = AR.regionOf(q, ix); if (!full || full.kind === 'amb') return null;
@@ -1659,7 +1672,7 @@
   }
   const cssOf = () => ((AV() || {}).CSS || '');   // 글 모양(CSS)도 assets/answer-render.js 로(12/22)
 
-  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
+  const API = { saleSaid, AI_SELF, rankPeriod, webWant, webCtx, webH, formLinks, condOf, condLinks, saidArgs, COND_T, create, route, gwLive, futureLive, grounded, sanitize, html, get CSS() { return cssOf(); }, SLOT, GOALS, groundArgs, aptPageHref, linksOf, md, tblH, dedupAsOf, noSelfDeny, dupTbl, stripDupMd, stripCalcDupMd, tradesFor, leaseStats, preQs, preTools, fundsPre, leasePre, cyPre, rsCases, CALC_Q, topicSwitch, cyFacts, knownOf, knownGot, knownFull, ctabOf, givenFrom, givenFromText, nonRes, addKnown, botAsked, preCard, PRE_TAG, calcViewsOf, _autoTrades: autoTrades };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_HYBRID = API;
 })(typeof window !== 'undefined' ? window : globalThis);

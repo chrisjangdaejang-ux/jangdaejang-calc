@@ -30,10 +30,18 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
   /* ② 청약 가점 */
   const a1 = await AT.TOOLS.chungyak.run({ acc_years: 7 }, {}), a2 = await AT.TOOLS.chungyak.run({ acc_years: 7, rough: 'y' }, {}), a3 = await AT.TOOLS.chungyak.run({ nohome_years: 5, deps: 3, acc_years: 10 }, {});
   check('② 통장 7년만 → 일부 점수(9점) 안 내고 무주택 기간·부양가족 수를 한 번에 물음(왜 묻는지·대충 선택)', !a1.ok && a1.need.join() === 'nohome_years,deps' && /무주택 기간.*부양가족 수.*를 함께 알려 주세요/.test(a1.ask.t) && /이걸 여쭤보는 이유/.test(a1.ask.why) && a1.ask.opts.indexOf('대충 범위로 알려 줘') >= 0, a1);
-  check('② \'대충\'(rough y)이면 빠진 항목은 최저~최고 범위로(16~76점)와 가정을 밝힘 · 세 항목 다 있으면 총점 44점', a2.ok && a2.value.range.join() === '16,76' && /대충/.test(a2.value.calcView.result.label) && a3.ok && a3.value.total === 44 && a3.value.calcView.result.value === '44점', [a2.value && a2.value.range, a3.value && a3.value.total]);
+  check('② \'대충\'(rough y)이면 빠진 항목은 최저~최고 범위로(14~76점 — 무주택은 0점부터)와 가정을 밝힘 · 세 항목 다 있으면 총점 44점', a2.ok && a2.value.range.join() === '14,76' && /대충/.test(a2.value.calcView.result.label) && a3.ok && a3.value.total === 44 && a3.value.calcView.result.value === '44점', [a2.value && a2.value.range, a3.value && a3.value.total]);
   check('② 도구 설명: 일부 점수만 내지 말고 그 질문을 · 대충이면 rough y', /일부 점수만 내지 말고 그 질문을 하세요/.test(AT.TOOLS.chungyak.d) && /rough y/.test(AT.TOOLS.chungyak.d) && AT.TOOLS.chungyak.d.length <= 600);
   const b1 = await AT.TOOLS.chungyak.run({ acc_months: 86, nohome_years: 3, deps: 1 }, {}), b2 = await AT.TOOLS.chungyak.run({ acc_months: 86, deps: 1, homeown: 'y' }, {}), b3 = await AT.TOOLS.chungyak.run({ acc_months: 86, nohome_years: 3, deps: 1, spouse_acc_months: 30 }, {});
   check('② 통장 7년 2개월(86개월) → 9점(공용 청약 엔진 점수표) · 집 있음 → 무주택 0점(물을 필요 없음) · 배우자 통장 2년 6개월 → +3점(17점 한도)', b1.ok && b1.value.total === 27 && /7년 2개월/.test(b1.value.head) && b2.ok && b2.value.total === 19 && b3.ok && b3.value.total === 30, [b1.value && b1.value.head, b2.value && b2.value.total, b3.value && b3.value.total]);
+  /* 독립 검증 12/24 P1①: 역할(본인/배우자)·정정('A가 아니라 B')·달만 말한 통장 */
+  const F = (...t) => H.cyFacts(t);
+  check('② 청약 사실 읽기: 배우자 12년·본인 7년 → 본인 84개월·배우자 144개월 · \'무주택 7년이 아니라 3년\'→3 · \'부양가족 3명이 아니라 1명\'→1 · \'청약통장 8개월\'→8개월 · 최근 말이 이김',
+    F('배우자 통장 12년, 본인 통장 7년').acc_months === 84 && F('배우자 통장 12년, 본인 통장 7년').spouse_acc_months === 144 && F('본인 통장 7년, 배우자 통장 12년').acc_months === 84
+    && F('무주택 7년이 아니라 3년').nohome_years === 3 && F('부양가족 3명이 아니라 1명이야').deps === 1 && F('청약통장 8개월').acc_months === 8
+    && F('무주택 4년으로 할게', '무주택 3년이고 부양가족 1명').nohome_years === 4, [F('배우자 통장 12년, 본인 통장 7년'), F('무주택 4년으로 할게', '무주택 3년이고 부양가족 1명')]);
+  const w1 = await AT.TOOLS.chungyak.run({ acc_months: 86, nohome_years: 3, deps: 1, married: '2024-12-23' }, {});
+  check('② 기혼인데 배우자 통장을 모르면 \'최대 3점 더\'를 밝힘(점수는 지어 넣지 않음 — 27점 그대로)', w1.ok && w1.value.total === 27 && /배우자 통장이 있으면 최대 3점 더/.test(w1.value.head), w1.value && w1.value.head);
   /* ② 근거: '결혼 2년'의 2 를 무주택 2년으로 넣거나 부양가족 0명을 지어 넣지 않음 — 가점 항목은 그 말 가까이의 숫자만 */
   const g1 = H.groundArgs('chungyak', { nohome_years: 2, deps: 0, acc_years: 7 }, ['결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?'], [], { today: '2026-12-23' });
   const g2 = H.groundArgs('chungyak', { nohome_years: 3, deps: 1, acc_years: 7 }, ['무주택 3년이고 부양가족은 아내 1명이야', '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?'], [], { today: '2026-12-23' });
@@ -55,6 +63,8 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
     check('③ cyPre: \'성남 분당\' → 분당구로 좁혀 cy_notices + cy_nearby 를 미리 붙임', Array.isArray(c) && c.length === 2 && c[0].tool === 'cy_notices' && /분당구/.test(c[0].args.region) && c[1].tool === 'cy_nearby', c && c.map(x => [x.tool, x.args]));
     const cf = await H.cyPre('무주택 3년이고 부양가족은 아내 1명이야', E, { turns: [{ r: 'u', t: '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?' }] });
     check('③ 이어 묻기(가점 항목만 말함)도 앞 청약 질문의 지역(분당구)으로 공고·주변 결과를 붙임(앞 답에 표가 있으니 꼭 보이기는 안 함)', Array.isArray(cf) && cf.length === 2 && /분당구/.test(cf[0].args.region) && cf.every(x => !x.show), cf && cf.map(x => x.args));
+    const cl = await H.cyPre('이제 대출 상담할게. 소득 6000만원', E, { turns: [{ r: 'u', t: '결혼 2년, 청약저축 본인 7년2개월, 성남 분당, 어떤 청약?' }] });
+    check('③ 주제를 바꾼 말(\'이제 대출 상담할게. 소득 6000만원\')에는 앞 청약 지역 공고를 붙이지 않음', cl == null, cl && cl.map(x => x.tool));
     const c2 = await H.cyPre('신혼부부 특공 조건이 뭐야?', E), c3 = await H.cyPre('마포 아파트 시세', E);
     check('③ cyPre: 지역 없는 청약 질문·청약 아닌 질문은 붙이지 않음', c2 == null && c3 == null, [c2, c3]);
   }

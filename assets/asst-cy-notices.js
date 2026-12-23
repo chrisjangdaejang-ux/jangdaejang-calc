@@ -115,17 +115,20 @@
     if (cxN(use) < 3) { use = base; scope = gu ? `같은 시·군·구(${gu}) 결과가 ${cxN(sameGu)}곳뿐이라 ${short(R.sido)} 전체` : `${short(R.sido)} 전체`; }
     if (!use.length) return { ok: true, value: { head: `${scope}에서 최근 3년 비슷한 면적(±15㎡)의 해당지역 가점제 당첨 결과가 없어요`, n: 0 }, basis: [`비교 기준: ${scope} · 최근 3년 · 전용 ±15㎡ · 해당지역 1순위 가점제`], src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }] };
     const G = new Map();
-    use.forEach(r => { const k = r[10] || r[1]; let g = G.get(k); if (!g) G.set(k, g = { gu: r[0], name: r[1], pb: d8(r[11]) || String(r[2]), ar: new Set(), lo: 99, hi: 0, av: [], rt: [] });
+    /* 단지·전용면적별로 따로(독립 검증 12/24: 단지의 모든 면적을 한 줄로 묶어 최저·최고·경쟁률이 서로 다른 주택형에서 나와 한 면적의 커트라인처럼 보이던 것) */
+    use.forEach(r => { const k = (r[10] || r[1]) + '|' + Math.round(+r[3]); let g = G.get(k); if (!g) G.set(k, g = { gu: r[0], name: r[1], pb: d8(r[11]) || String(r[2]), ar: new Set(), lo: 99, hi: 0, av: [], rt: [] });
       g.ar.add(Math.round(+r[3])); g.lo = Math.min(g.lo, +r[6]); g.hi = Math.max(g.hi, +r[8] || +r[6]); if (+r[7] > 0) g.av.push(+r[7]); if (+r[9] > 0) g.rt.push(+r[9]); });
+    /* 면적을 모르면(공고 대상·면적 없이 지역만) 단지마다 전용 84㎡에 가장 가까운 주택형 한 줄 — 단지를 더 많이 보이고 면적을 섞지 않음 */
+    if (!areas.length) { const best = new Map(); for (const [k, g] of G) { const key = k.split('|')[0], a0 = [...g.ar][0], b = best.get(key); if (!b || Math.abs(a0 - 84) < Math.abs([...b[1].ar][0] - 84)) best.set(key, [k, g]); } for (const k of [...G.keys()]) if (![...best.values()].some(v => v[0] === k)) G.delete(k); }
     const cx = [...G.values()].map(g => ({ gu: g.gu, name: g.name, pb: g.pb, areas: [...g.ar].sort((x, y) => x - y), lo: g.lo, hi: g.hi, avg: g.av.length ? Math.round(g.av.reduce((x, y) => x + y, 0) / g.av.length * 10) / 10 : null, rate: g.rt.length ? Math.round(Math.max(...g.rt) * 10) / 10 : null }))
-      .sort((x, y) => String(y.pb).localeCompare(String(x.pb))).slice(0, 8);
+      .sort((x, y) => String(y.pb).localeCompare(String(x.pb)) || x.areas[0] - y.areas[0]).slice(0, 10);
     const los = cx.map(c => c.lo).sort((x, y) => x - y), mid = los.length ? los[Math.floor((los.length - 1) / 2)] : null;
-    const basis = `비교 기준: ${scope} · 최근 3년(${ko(from)}~) · ${areas.length ? `전용 ${areas.map(Math.round).filter((v, i, s) => s.indexOf(v) === i).join('·')}㎡ ±15㎡` : '모든 면적'} · 해당지역 1순위 가점제 당첨 결과(위치 좌표·민영/국민 구분은 결과 자료에 없어 쓰지 않음)`;
-    return { ok: true, value: { head: `${tgt ? tgt.n + ' ' : ''}비교 단지 ${cx.length}곳(${scope}) — 단지별 최저 당첨 가점 ${los[0]}~${los[los.length - 1]}점, 가운데 ${mid}점`, target: tgt ? { no: tgt.no, name: tgt.n } : null, scope, n: cx.length, items: cx,
+    const basis = `비교 기준: ${scope} · 최근 3년(${ko(from)}~) · ${areas.length ? `전용 ${areas.map(Math.round).filter((v, i, s) => s.indexOf(v) === i).join('·')}㎡ ±15㎡` : '단지마다 전용 84㎡에 가장 가까운 주택형(면적을 말하지 않음)'} · 해당지역 1순위 가점제 당첨 결과(위치 좌표·민영/국민 구분은 결과 자료에 없어 쓰지 않음)`;
+    return { ok: true, value: { head: `${tgt ? tgt.n + ' ' : ''}비교 주택형 ${cx.length}개(${new Set(cx.map(c => c.name)).size}개 단지, ${scope}) — 주택형별 최저 당첨 가점 ${los[0]}~${los[los.length - 1]}점, 가운데 ${mid}점(일반공급 해당지역 1순위 가점제)`, target: tgt ? { no: tgt.no, name: tgt.n } : null, scope, n: cx.length, items: cx,
         rows: cx.map(c => `${c.gu} ${c.name} (${ko(c.pb)} 모집공고) — 전용 ${c.areas.join('·')}㎡ · 당첨 가점 최저 ${c.lo}점${c.avg != null ? ` · 평균 ${c.avg}점` : ''} · 최고 ${c.hi}점${c.rate != null ? ` · 최고 경쟁률 ${c.rate}대 1` : ''}`),
         sort_basis: '최근 모집공고 순', notes: ['지난 결과라 이번 공고의 당첨선을 보장하지 않아요 — 분양가·입지·세대수·경쟁률에 따라 달라져요.', '특별공급·추첨제 당첨자는 가점과 관계없어 넣지 않았어요.'] },
       basis: [basis], asOf: [`청약홈 공개 당첨 결과(집예보 집계)`], src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }],
-      tbl: { cap: `${tgt ? tgt.n + ' ' : ''}비교군 지난 청약 결과 — 최근 모집공고 순 · ${basis.replace(/^비교 기준: /, '')}`, sort_basis: '최근 모집공고 순', head: ['단지', '모집공고일', '전용', '당첨 가점(최저·평균·최고)', '경쟁률'],
+      tbl: { cap: `${tgt ? tgt.n + ' ' : ''}주변 지난 청약 결과(일반공급 가점제 · 주택형별, 특별공급 제외) — 최근 모집공고 순 · ${basis.replace(/^비교 기준: /, '')}`, sort_basis: '최근 모집공고 순', head: ['단지', '모집공고일', '전용', '당첨 가점(최저·평균·최고)', '경쟁률'],
         rows: cx.map(c => [`${c.gu} ${c.name}`, dot(c.pb), `${c.areas.join('·')}㎡`, `${c.lo}·${c.avg != null ? c.avg : '-'}·${c.hi}점`, c.rate != null ? `${c.rate}:1` : '-']) } };
   }
 

@@ -474,7 +474,7 @@
         const jo = (w, x, y) => { const c = String(w).replace(/\([^()]*\)$/, '').trim().slice(-1).charCodeAt(0) - 0xAC00; return w + (c >= 0 && c % 28 ? x : y); }, nm = ks => ks.map(k => KO[k].replace(/\(.*\)$/, '')).join('·');
         if (lack.length && a.rough !== 'y') return { ok: false, why: 'need', need: lack, ask: { key: 'cy_score', t: `청약 가점을 정확히 내려면 ${jo(lack.map(k => KO[k]).join('·'), '을', '를')}${lack.length > 1 ? ' 함께' : ''} 알려 주세요`,
           why: '이걸 여쭤보는 이유: 가점은 무주택 기간(최대 32점)·부양가족(35점)·통장 기간(17점)을 더한 84점 만점이라, 한 항목만 빠져도 총점이 수십 점 달라져요', opts: ['대충 범위로 알려 줘'] } };
-        const rough = lack.length > 0, lo0 = { nohome_years: 2, deps: 5, acc_years: 1 }, hi0 = { nohome_years: 32, deps: 35, acc_years: 17 };
+        const rough = lack.length > 0, lo0 = { nohome_years: 0, deps: 5, acc_years: 1 }, hi0 = { nohome_years: 32, deps: 35, acc_years: 17 };
         const rows = [], basis = []; let sum = 0, max = 0;
         if (own) { rows.push('무주택 기간 집 있음 → 0점(최대 32점)'); max += 32; basis.push('세대원 중 집을 가진 사람이 있으면 무주택 기간 점수는 0점이에요'); }
         else if (a.nohome_years != null) { const y = +a.nohome_years, p = y < 1 ? 2 : Math.min(32, 2 * (Math.floor(y) + 1)); rows.push(`무주택 기간 ${y}년 → ${p}점(최대 32점)`); sum += p; max += 32; basis.push('무주택 기간: 1년 미만 2점, 1년마다 2점씩, 15년 이상 32점'); }
@@ -484,8 +484,11 @@
           const ownP = sc(accM), p = Math.min(17, ownP + sp), ym = m => `${Math.floor(m / 12) ? Math.floor(m / 12) + '년' : ''}${m % 12 ? (Math.floor(m / 12) ? ' ' : '') + (m % 12) + '개월' : ''}` || '0개월';
           rows.push(`청약통장 가입 ${ym(accM)}${spm != null ? ` + 배우자 ${ym(spm)}(${sp}점)` : ''} → ${p}점(최대 17점)`); sum += p; max += 17; basis.push('청약통장 가입 기간: 6개월 미만 1점, 6개월~1년 2점, 이후 1년마다 1점, 15년 이상 17점' + (spm != null ? ' · 배우자 통장은 가입 기간의 50%로 최대 3점, 합쳐 17점 한도' : '')); }
         const lo = sum + lack.reduce((x, k) => x + lo0[k], 0), hi = sum + lack.reduce((x, k) => x + hi0[k], 0);
-        const left = rough ? ` — 모르는 ${nm(lack)}에 따라 총점 ${lo}~${hi}점(대충 범위)` : '';
-        const calcView = { title: '청약 가점 계산', inputs: [], result: rough ? { label: '총점 범위(대충)', value: `${lo}~${hi}점`, note: `모르는 항목 ${jo(nm(lack), '은', '는')} 최저~최고로 넣음 · 만점 84점` } : { label: '총점', value: `${sum}점`, note: '총점 만점 84점' }, rows: rows.map(x => { const m = /^(.+?) → (\d+)점\(최대 (\d+)점\)$/.exec(x); return m ? { label: m[1], value: `${m[2]}점`, note: `최대 ${m[3]}점` } : { label: x, value: '', note: '' }; }).filter(x => x.value) };
+        /* 배우자 통장(최대 3점, 합쳐 17점 한도 — 2024.3.25~): 기혼인데 배우자 통장을 모르면 '최대 몇 점 더'를 밝힘(점수를 지어 넣지 않음) */
+        const wed = a.married && !/^(n|no|미혼|아니요|아니오)$/i.test(String(a.married)), accP = accM == null ? null : Math.min(17, (m => m < 6 ? 1 : m < 12 ? 2 : Math.min(17, 2 + Math.floor(m / 12)))(accM));
+        const spUp = wed && a.spouse_acc_months == null && accP != null ? Math.min(3, 17 - accP) : 0;
+        const left = (rough ? ` — 모르는 ${nm(lack)}에 따라 총점 ${lo}~${hi}점(대충 범위)` : '') + (spUp ? ` · 배우자 통장이 있으면 최대 ${spUp}점 더(배우자 가입 기간을 알려 주시면 반영)` : '');
+        const calcView = { title: '청약 가점 계산', inputs: [], result: rough ? { label: '총점 범위(대충)', value: `${lo}~${hi}점`, note: `모르는 항목 ${jo(nm(lack), '은', '는')} 최저~최고로 넣음${lack.indexOf('nohome_years') >= 0 ? '(무주택 기간은 만 30세 미만 미혼이거나 집이 있으면 0점)' : ''} · 만점 84점` } : { label: '총점', value: `${sum}점`, note: '총점 만점 84점' }, rows: rows.map(x => { const m = /^(.+?) → (\d+)점\(최대 (\d+)점\)$/.exec(x); return m ? { label: m[1], value: `${m[2]}점`, note: `최대 ${m[3]}점` } : { label: x, value: '', note: '' }; }).filter(x => x.value) };
         return { ok: true, value: { calcView, head: `${rows.join(' · ')}${!rough ? ` — 청약 가점 총점 ${sum}점(만점 84점)` : ' (총점 만점 84점)'}${left}`, say: rows[0] ? `답 첫 문장에 '${rows[0].replace(/\(최대 \d+점\)/, '')}'처럼 항목 점수를 숫자로 말하세요` : '', rows, partial: rough, total: rough ? null : sum, range: rough ? [lo, hi] : null },
           basis, asOf: '주택공급에 관한 규칙 별표1 가점제 기준', assume: ['무주택 기간은 만 30세(그 전에 혼인했으면 혼인신고일)부터 센 기간이 기준이에요 — 말씀하신 기간이 그 기준과 같다고 보고 계산했어요', '부양가족은 같은 주민등록표에 올라 있는 가족(직계존속은 3년 이상)만 인정돼요', '무주택 기간은 본인과 세대원(배우자 포함) 모두 집이 없어야 인정돼요 — 가점은 당첨 가능성에만 쓰이고 계약금·중도금 같은 납부액은 바꾸지 않아요'],
           src: [{ t: '청약홈 청약 가점 계산', url: 'https://www.applyhome.co.kr/' }] };
